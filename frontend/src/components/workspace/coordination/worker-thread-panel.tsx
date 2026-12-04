@@ -1,7 +1,15 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, ChevronDown, File, Maximize2, Square, X } from "lucide-react";
+import {
+  AtSign,
+  Bot,
+  ChevronDown,
+  File,
+  Maximize2,
+  Square,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import {
   useEffect,
@@ -39,6 +47,7 @@ import {
   submitCoordinationInput,
   useCoordinationTask,
   type TaskSummary,
+  workerDisplayTitle,
 } from "@/core/coordination";
 import { useI18n } from "@/core/i18n/hooks";
 import {
@@ -142,7 +151,8 @@ function WorkerConversation({
   onStreamingTaskChange: (taskId: string | null) => void;
 }) {
   const { t } = useI18n();
-  const { tasks, openTask, close } = useWorkerPanel();
+  const { tasks, openTask, close, canReference, referenceTask } =
+    useWorkerPanel();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -152,6 +162,9 @@ function WorkerConversation({
   const replyPromptId = useId();
   const { task, assignment, execution } = item;
   const threadId = assignment?.thread_id;
+  const belongsToCurrentThread = tasks.some(
+    (entry) => entry.task.id === task.id,
+  );
   const [settings] = useThreadSettings(threadId ?? task.id);
   const metadata = useThreadMetadata(threadId);
   const stream = useThreadStream({
@@ -369,6 +382,23 @@ function WorkerConversation({
           <WorkerStatusDot status={status} />
           {statusLabel}
         </span>
+        {canReference && belongsToCurrentThread && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            title={t.coordinationTasks.referenceInChat}
+            aria-label={t.coordinationTasks.referenceInChat}
+            onClick={() =>
+              referenceTask(task.id, {
+                title: workerDisplayTitle(item, t.pages.untitled),
+                workerThreadId: assignment?.thread_id,
+              })
+            }
+          >
+            <AtSign className="size-4" />
+          </Button>
+        )}
         {canCancel && (
           <Button
             type="button"
