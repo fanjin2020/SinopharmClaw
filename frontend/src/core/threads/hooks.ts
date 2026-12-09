@@ -1983,6 +1983,18 @@ export function useCoalescedStreamMessages(
   return isStreaming && snapshot !== null ? snapshot : messages;
 }
 
+function mergeRunCreatedThread(
+  snapshot: AgentThread,
+  cached: AgentThread,
+): AgentThread {
+  return {
+    ...snapshot,
+    ...cached,
+    metadata: { ...snapshot.metadata, ...cached.metadata },
+    values: { ...snapshot.values, ...cached.values },
+  };
+}
+
 export function upsertThreadInSearchCache(
   queryClient: QueryClient,
   thread: AgentThread,
@@ -2008,18 +2020,7 @@ export function upsertThreadInSearchCache(
         if (index !== existingIndex) {
           return t;
         }
-        return {
-          ...thread,
-          ...t,
-          metadata: {
-            ...(thread.metadata ?? {}),
-            ...(t.metadata ?? {}),
-          },
-          values: {
-            ...thread.values,
-            ...t.values,
-          },
-        };
+        return mergeRunCreatedThread(thread, t);
       });
     },
   );
@@ -2053,18 +2054,7 @@ export function upsertThreadInInfiniteCache(
         ...page,
         threads: page.threads.map((t) =>
           t.thread_id === thread.thread_id
-            ? {
-                ...thread,
-                ...t,
-                metadata: {
-                  ...(thread.metadata ?? {}),
-                  ...(t.metadata ?? {}),
-                },
-                values: {
-                  ...thread.values,
-                  ...t.values,
-                },
-              }
+            ? mergeRunCreatedThread(thread, t)
             : t,
         ),
       }));
@@ -2771,7 +2761,7 @@ export function useThreadStream({
       handleStreamStart(meta.thread_id, meta.run_id);
       if (!hiddenFromThreadLists) {
         const now = new Date().toISOString();
-        upsertThreadInSearchCache(queryClient, {
+        const snapshot: AgentThread = {
           thread_id: meta.thread_id,
           created_at: now,
           updated_at: now,
@@ -2785,22 +2775,9 @@ export function useThreadStream({
             artifacts: [],
           },
           interrupts: {},
-        });
-        upsertThreadInInfiniteCache(queryClient, {
-          thread_id: meta.thread_id,
-          created_at: now,
-          updated_at: now,
-          metadata: context.agent_name
-            ? { agent_name: context.agent_name }
-            : {},
-          status: "busy",
-          values: {
-            title: t.pages.newChat,
-            messages: [],
-            artifacts: [],
-          },
-          interrupts: {},
-        });
+        };
+        upsertThreadInSearchCache(queryClient, snapshot);
+        upsertThreadInInfiniteCache(queryClient, snapshot);
       }
       if (context.agent_name && !isMock) {
         void getAPIClient()
