@@ -216,6 +216,11 @@ type PendingSend = {
    * identity that keeps a late finish from retiring another send's draft.
    */
   humanMessageId?: string;
+  /**
+   * The run id this send was accepted under. A finish or metadata frame from
+   * another run on the same thread must not retire this send's draft.
+   */
+  acceptedRunId?: string;
   options?: SendMessageOptions;
   settled: boolean;
   promise: Promise<void>;
@@ -2431,28 +2436,56 @@ export function useThreadStream({
    * released still gets its `onSent` here when the acceptance names its thread.
    */
   const acceptPendingSend = useCallback(
-    (threadId?: string) => {
+    (threadId?: string, runId?: string, messageIds?: ReadonlySet<string>) => {
       const pending = pendingSendRef.current;
       // A released send is retired only by an acceptance that names its own
-      // thread: either the id it was submitted with or the id the SDK created for
-      // it (`onThreadId`). A send with a known thread id never adopts another
-      // chat's frame; that is how a released new-chat attempt keeps its draft
-      // until its own run is acknowledged.
+      // run or its own submitted message. A bare thread id cannot distinguish
+      // its run from a later send on the same conversation.
       let retiredReleased = false;
       if (threadId) {
         const released = releasedSendsRef.current;
-        // Identity only. A released attempt whose created thread was never
-        // reported cannot claim a frame: that would retire a draft whose run
-        // never started. Such an attempt is dropped when its request fails
-        // instead of adopting another chat's acceptance.
-        const match = released.findIndex(
-          (send) =>
-            send.threadId === threadId || send.serverThreadId === threadId,
-        );
+        const match = released.findIndex((send) => {
+          if (send.threadId !== threadId && send.serverThreadId !== threadId) {
+            return false;
+          }
+          if (!runId && !messageIds) {
+            return false;
+          }
+          if (
+            runId &&
+            send.acceptedRunId !== undefined &&
+            send.acceptedRunId !== runId
+          ) {
+            return false;
+          }
+          if (
+            messageIds &&
+            (!send.humanMessageId || !messageIds.has(send.humanMessageId))
+          ) {
+            return false;
+          }
+          // Run-only evidence cannot identify a released attempt that never
+          // recorded its run; wait for its finished state or its own error.
+          // A newer pending send on the same thread makes the run ambiguous,
+          // so keep that attempt's draft untouched.
+          const newerPendingOnThread =
+            pendingSendRef.current !== null &&
+            pendingSendRef.current !== send &&
+            (pendingSendRef.current.threadId === threadId ||
+              pendingSendRef.current.serverThreadId === threadId);
+          return (
+            Boolean(messageIds) ||
+            (Boolean(runId) && !newerPendingOnThread) ||
+            send.acceptedRunId !== undefined
+          );
+        });
         if (match >= 0) {
           const [accepted] = released.splice(match, 1);
           retiredReleased = true;
           if (accepted) {
+            if (runId) {
+              accepted.acceptedRunId = runId;
+            }
             forgetUnboundSend(accepted);
             try {
               accepted.options?.onSent?.();
@@ -2468,6 +2501,20 @@ export function useThreadStream({
         }
       }
       if (!pending || pending.settled) {
+        return;
+      }
+      if (
+        runId &&
+        pending.acceptedRunId !== undefined &&
+        pending.acceptedRunId !== runId
+      ) {
+        return;
+      }
+      if (
+        messageIds &&
+        pending.humanMessageId !== undefined &&
+        !messageIds.has(pending.humanMessageId)
+      ) {
         return;
       }
       // A new-chat send may carry only the page's placeholder id: the run's frame
@@ -2495,6 +2542,9 @@ export function useThreadStream({
         })
       ) {
         return;
+      }
+      if (runId) {
+        pending.acceptedRunId = runId;
       }
       pending.settled = true;
       pendingSendRef.current = null;
@@ -2602,7 +2652,7 @@ export function useThreadStream({
         startedRef.current = true;
       }
       setOnStreamThreadId(_threadId);
-      acceptPendingSend(_threadId);
+      acceptPendingSend(_threadId, _runId);
     },
     [acceptPendingSend],
   );
@@ -2790,19 +2840,18 @@ export function useThreadStream({
     onMetadataEvent(data) {
       // The run's metadata frame means the Gateway accepted this send even
       // when the response header is unreadable (e.g. a proxy that hides
-      // Content-Location). Only the thread it names can be accepted: an
-      // id-less acceptance could retire a newer send from an older stream, so a
-      // frame without `thread_id` is not an acceptance at all — the stream's
-      // start/finish callbacks still settle the send.
-      const eventThreadId =
-        typeof data === "object" &&
-        data !== null &&
-        "thread_id" in data &&
-        typeof (data as { thread_id?: unknown }).thread_id === "string"
-          ? (data as { thread_id: string }).thread_id
+      // Content-Location). Both ids are required: a thread-only frame from an
+      // older stream on the same conversation cannot identify this send.
+      const metadata =
+        typeof data === "object" && data !== null
+          ? (data as { thread_id?: unknown; run_id?: unknown })
           : undefined;
-      if (eventThreadId) {
-        acceptPendingSend(eventThreadId);
+      const eventThreadId =
+        typeof metadata?.thread_id === "string" ? metadata.thread_id : undefined;
+      const eventRunId =
+        typeof metadata?.run_id === "string" ? metadata.run_id : undefined;
+      if (eventThreadId && eventRunId) {
+        acceptPendingSend(eventThreadId, eventRunId);
       }
     },
     onUpdateEvent(data, { mutate }) {
@@ -3001,24 +3050,28 @@ export function useThreadStream({
       }
     },
     onFinish(state, run) {
-      // A stream that finished without an explicit run metadata frame still
-      // created its run, so its send must not stay pending forever. But that
-      // frame names nothing: when an older stream finishes after another send
-      // took the ref, settling "the pending send" would retire the newer
-      // draft. Only the send whose own message is in the finished state can
-      // be settled by it (#8092 review).
+      // Only the send whose own message is in the finished state can be
+      // settled by it. A thread id alone is not enough: an older stream on the
+      // same thread can finish while a newer send is pending (#8092 review).
+      const finishedIds = messageIdsOfThreadState(state);
       if (run?.thread_id) {
-        acceptPendingSend(run.thread_id);
+        acceptPendingSend(run.thread_id, run.run_id, finishedIds);
       } else {
         const settling = pendingSendRef.current;
-        const finishedIds = messageIdsOfThreadState(state);
         if (
           settling &&
           (finishedIds.size === 0 ||
             (settling.humanMessageId !== undefined &&
               finishedIds.has(settling.humanMessageId)))
         ) {
-          acceptPendingSend(settling.serverThreadId ?? settling.threadId);
+          // Last-resort settle for a client whose stream reports no run at
+          // all. A non-empty state still has to own this send's message; an
+          // empty state cannot be disambiguated further without run metadata.
+          acceptPendingSend(
+            settling.serverThreadId ?? settling.threadId,
+            undefined,
+            finishedIds.size === 0 ? undefined : finishedIds,
+          );
         }
       }
       settlePendingApproval(false);

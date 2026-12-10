@@ -939,6 +939,43 @@ test("a metadata-free finish from an older stream keeps a newer send pending", a
   expect(onSent).toHaveBeenCalledTimes(1);
 });
 
+test("a run-bearing finish from an older stream keeps a newer send pending", async () => {
+  stubUploadFetch(async () => {
+    throw new Error("no upload expected");
+  });
+  const { result } = await renderThreadStream("thread-1");
+  const onSent = rs.fn();
+  let send: Promise<unknown> | undefined;
+  act(() => {
+    send = result.current.sendMessage(
+      "thread-1",
+      { text: "Hello", files: [] },
+      undefined,
+      { onSent },
+    );
+  });
+  await flushFrames();
+
+  // The older stream names the same conversation and a run, but its finished
+  // state does not contain this send's human message.
+  await act(async () => {
+    mocks.callbacks.onFinish?.(
+      { values: { messages: [{ id: "older-send", type: "human" }] } },
+      { thread_id: "thread-1", run_id: "older-run" },
+    );
+  });
+  expect(onSent).not.toHaveBeenCalled();
+
+  // Its own creation still settles it.
+  await act(async () => {
+    mocks.callbacks.onCreated?.({ thread_id: "thread-1", run_id: "own-run" });
+  });
+  await act(async () => {
+    await send;
+  });
+  expect(onSent).toHaveBeenCalledTimes(1);
+});
+
 test("drops a released new-chat send when its server thread is used again", async () => {
   stubUploadFetch(async () => {
     throw new Error("no upload expected");
