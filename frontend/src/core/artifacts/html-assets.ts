@@ -13,6 +13,18 @@ function trimURLWhitespace(value: string) {
   return value.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, "");
 }
 
+function isFragmentLink(value: string) {
+  return trimURLWhitespace(value).startsWith("#");
+}
+
+function absolutePreviewUrl(value: string, base: string) {
+  try {
+    return new URL(value, base).href;
+  } catch {
+    return value;
+  }
+}
+
 /** Locate CSS URL tokens without treating comments or ordinary strings as URLs. */
 async function rewriteCss(
   css: string,
@@ -204,7 +216,7 @@ export async function prepareHtmlPreview(
     resolveRelative = false,
     integrity?: string,
   ): Promise<{ url: string; browserLoaded: boolean }> {
-    if (!value || trimURLWhitespace(value).startsWith("#"))
+    if (!value || isFragmentLink(value))
       return { url: value, browserLoaded: true };
     let target: URL | null;
     try {
@@ -299,7 +311,11 @@ export async function prepareHtmlPreview(
   try {
     const document = new DOMParser().parseFromString(content, "text/html");
     const baseElement = document.querySelector("base[href]");
-    preserveLocalFragments = baseElement?.getAttribute("href")?.trim() === "";
+    const links = Array.from(document.querySelectorAll("a[href], area[href]"));
+    preserveLocalFragments =
+      baseElement?.getAttribute("href")?.trim() === "" ||
+      (!baseElement &&
+        links.some((link) => isFragmentLink(link.getAttribute("href")!)));
     let base = source.href;
     if (baseElement) {
       try {
@@ -311,14 +327,19 @@ export async function prepareHtmlPreview(
     if (preserveLocalFragments) {
       // Keep native fragment navigation, including reports that disable scripts.
       // Other hyperlinks need an absolute destination in the opaque preview.
-      for (const link of document.querySelectorAll("a[href], area[href]")) {
+      for (const link of links) {
         const href = link.getAttribute("href")!;
-        if (trimURLWhitespace(href).startsWith("#")) continue;
-        try {
-          link.setAttribute("href", new URL(href, base).href);
-        } catch {
-          // Leave malformed destinations for the browser to reject.
-        }
+        if (isFragmentLink(href)) continue;
+        link.setAttribute("href", absolutePreviewUrl(href, base));
+      }
+      // Embedded documents stay browser-loaded and need absolute URLs here.
+      for (const element of document.querySelectorAll(
+        "iframe[src], object[data]",
+      )) {
+        const attribute = element.localName === "iframe" ? "src" : "data";
+        const value = element.getAttribute(attribute)!;
+        if (trimURLWhitespace(value))
+          element.setAttribute(attribute, absolutePreviewUrl(value, base));
       }
     }
     for (const element of document.querySelectorAll(
@@ -386,15 +407,15 @@ export async function prepareHtmlPreview(
     // base after inlining assets to avoid starting duplicate stylesheet loads.
     if (!preserveLocalFragments) baseElement?.setAttribute("href", base);
     signal?.throwIfAborted();
+    const prepared = Array.from(document.childNodes, (node) =>
+      node === document.documentElement
+        ? document.documentElement.outerHTML
+        : new XMLSerializer().serializeToString(node),
+    ).join("");
     return {
-      content: appendHtmlPreviewBaseHref(
-        Array.from(document.childNodes, (node) =>
-          node === document.documentElement
-            ? document.documentElement.outerHTML
-            : new XMLSerializer().serializeToString(node),
-        ).join(""),
-        artifactUrl,
-      ),
+      content: preserveLocalFragments
+        ? prepared
+        : appendHtmlPreviewBaseHref(prepared, artifactUrl),
       failedResources,
     };
   } finally {

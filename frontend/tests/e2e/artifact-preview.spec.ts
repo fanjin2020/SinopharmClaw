@@ -252,7 +252,19 @@ test.describe("Artifact preview stability", () => {
         fixture.name === "empty"
           ? `<script src="/public/review-integrity.js" crossorigin="anonymous" integrity="${wrongIntegrity}"></script><link rel="stylesheet" href="/public/review-integrity.css" crossorigin="anonymous" integrity="${wrongIntegrity}">`
           : "";
-      const content = `${fixture.base}<link rel="stylesheet" href="style.css" integrity="${integrity}"><script src="app.js"></script>${browserResources}<h1>Authenticated report</h1><img id="chart" src="chart.png"><a href="details.html">Details</a><a href=" &#x09;#details&#x0A; ">Jump to section</a><div style="height:1500px"></div><h2 id="details">Report section</h2>`;
+      const embeddedAssets =
+        fixture.name === "default"
+          ? `<iframe title="Embedded chart" src="//${new URL(baseURL!).host}/preview-iframe-chart"></iframe><object data="preview-object.svg"></object>`
+          : "";
+      const content = `${fixture.base}<link rel="stylesheet" href="style.css" integrity="${integrity}"><script src="app.js"></script>${browserResources}<h1>Authenticated report</h1><img id="chart" src="chart.png"><a href="details.html">Details</a><a href=" &#x09;#details&#x0A; ">Jump to section</a>${embeddedAssets}<div style="height:1500px"></div><h2 id="details">Report section</h2>`;
+      if (embeddedAssets) {
+        await page.route("**/preview-iframe-chart", (route) =>
+          route.fulfill({
+            contentType: "text/html",
+            body: "<h1>Quarterly revenue</h1>",
+          }),
+        );
+      }
       const publicRequests: string[] = [];
       await page.route("**/public/review-integrity.*", async (route) => {
         const script = route.request().url().endsWith(".js");
@@ -284,12 +296,20 @@ test.describe("Artifact preview stability", () => {
         },
       ]);
       const resources: Array<{ filename: string; authenticated: boolean }> = [];
+      let objectRequested = false;
       await page.route(
         `**/api/threads/${threadId}/artifacts/mnt/user-data/outputs/**`,
         async (route) => {
           const filename = new URL(route.request().url()).pathname
             .split("/")
             .pop()!;
+          if (filename === "preview-object.svg") {
+            objectRequested = route.request().resourceType() === "document";
+            return route.fulfill({
+              contentType: "image/svg+xml",
+              body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="green"/></svg>',
+            });
+          }
           const headers = await route.request().allHeaders();
           const authenticated =
             headers.cookie?.includes("access_token=preview-session") ?? false;
@@ -383,20 +403,28 @@ test.describe("Artifact preview stability", () => {
         .toBe(1);
       expect(resources).toHaveLength(4);
       expect(resources.every((resource) => resource.authenticated)).toBe(true);
-      if (fixture.name.startsWith("empty")) {
+      if (embeddedAssets) {
+        const chart = frame.frameLocator('iframe[title="Embedded chart"]');
+        await expect(
+          chart.getByRole("heading", { name: "Quarterly revenue" }),
+        ).toBeVisible();
+        await expect.poll(() => objectRequested).toBe(true);
+      }
+      if (fixture.name === "default" || fixture.name.startsWith("empty")) {
         await frame.getByRole("link", { name: "Jump to section" }).click();
         await expect
           .poll(() =>
-            frame.locator("body").evaluate(() => ({
-              protocol: location.protocol,
-              hash: location.hash,
-              reached:
-                Math.abs(
-                  document.getElementById("details")!.getBoundingClientRect()
-                    .top,
-                ) < innerHeight,
-              scrolled: scrollY > 0,
-            })),
+            frame.locator("body").evaluate(() => {
+              const section = document.getElementById("details");
+              return {
+                protocol: location.protocol,
+                hash: location.hash,
+                reached:
+                  section !== null &&
+                  Math.abs(section.getBoundingClientRect().top) < innerHeight,
+                scrolled: scrollY > 0,
+              };
+            }),
           )
           .toEqual({
             protocol: "data:",
