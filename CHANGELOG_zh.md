@@ -630,6 +630,11 @@
 
 ### 修复
 
+- **对话：** 新会话首条消息的运行请求被拒绝时，不再丢失草稿。
+  输入框保留文字（刷新后草稿仍在），新会话欢迎态恢复。`thread.submit` 本身不再等同于发送成功：
+  只有 Gateway 接受了这次运行，发送才会 resolve，因此一次性的输入框状态在确认接收时才清理，
+  而不是在派发时清理。仅为这次被拒发送而由 Gateway 准入创建的 0 消息会话会保留下来；
+  要安全识别并删除它，需要后端提供条件删除。([#8092])
 - **知识：** 检索条目不再能在预算裁剪后失去其所引用的证据而存留。provider 可以用 `RetrievalHit.depends_on`
   （一组去重的、从 1 开始的更早命中位置）声明某个命中所需的证据，而 tool-output 预算此前独立裁剪各条目，
   因此被保留的条目可能丢失其 `Evidence: result [n]` 行背后的结果，或内联引用的摘录与来源记录。格式化
@@ -16084,6 +16089,9 @@ DeerFlow 2.0 是围绕"超级智能体"框架的彻底重写，核心包含子�
 [#8058]: https://github.com/bytedance/deer-flow/pull/8058
 [#8061]: https://github.com/bytedance/deer-flow/pull/8061
 [#8064]: https://github.com/bytedance/deer-flow/pull/8064
+[#8092]: https://github.com/bytedance/deer-flow/pull/8092
+
+
 [#8066]: https://github.com/bytedance/deer-flow/pull/8066
 [#8068]: https://github.com/bytedance/deer-flow/pull/8068
 [#8069]: https://github.com/bytedance/deer-flow/issues/8069
