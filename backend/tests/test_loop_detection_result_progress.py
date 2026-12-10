@@ -16,6 +16,7 @@ from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionM
 from deerflow.agents.middlewares.read_before_write_middleware import READ_MARK_KEY, ReadBeforeWriteMiddleware
 from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
 from deerflow.agents.middlewares.tool_output_budget_middleware import ToolOutputBudgetMiddleware
+from deerflow.agents.middlewares.tool_result_meta import PROGRESS_GUARD_ERROR_TYPE, TOOL_META_KEY
 from deerflow.agents.thread_state import ThreadState
 
 
@@ -450,3 +451,142 @@ def test_compacted_history_cannot_settle_a_different_call_occurrence():
 
     assert not update["messages"][0].tool_calls
     assert loop.consume_stop_reason("history") == "loop_capped"
+
+
+@pytest.mark.parametrize("message_id", [None, ""])
+def test_missing_or_empty_ai_message_id_tracks_progress(message_id):
+    loop = LoopDetectionMiddleware(warn_threshold=3, hard_limit=5)
+    messages = []
+    for index in range(6):
+        messages.append(AIMessage(id=message_id, content="", tool_calls=[_call("poll_job", {"id": "job-1"})]))
+        update = loop.after_model({"messages": messages}, _runtime())
+        assert update is None
+        messages.append(ToolMessage(content=f"progress={index * 20}%", tool_call_id="call_0"))
+
+    assert loop.consume_stop_reason("history") is None
+
+
+@pytest.mark.parametrize("message_id", [None, ""])
+def test_missing_or_empty_ai_message_id_still_rejects_stale_message_settlement(message_id):
+    loop = LoopDetectionMiddleware(hard_limit=3)
+    call = _call("inspect_job", {})
+    latest = AIMessage(id=message_id, content="", tool_calls=[call])
+    loop.after_model({"messages": [latest]}, _runtime())
+    for index in range(2):
+        # Different AIMessage instance with no ID must not settle the recorded observation.
+        stale = AIMessage(id=message_id, content="", tool_calls=[call])
+        result = ToolMessage(content=f"old state {index}", tool_call_id="call_0")
+        latest = AIMessage(id=message_id, content="", tool_calls=[call])
+        update = loop.after_model({"messages": [stale, result, latest]}, _runtime())
+
+    assert not update["messages"][0].tool_calls
+    assert loop.consume_stop_reason("history") == "loop_capped"
+
+
+def test_progress_guard_blocked_tool_with_varying_args_triggers_hard_stop():
+    loop = LoopDetectionMiddleware(warn_threshold=3, hard_limit=5)
+    runtime = _runtime()
+    messages = []
+    hard_stop_update = None
+    for index in range(5):
+        messages.append(AIMessage(id=f"turn-{index}", content="", tool_calls=[_call("web_search", {"query": f"retry {index}"})]))
+        update = loop.after_model({"messages": messages}, runtime)
+        if update is not None:
+            hard_stop_update = update
+            break
+        messages.append(
+            ToolMessage(
+                content="Tool 'web_search' is blocked for the rest of this run.",
+                tool_call_id="call_0",
+                status="error",
+                additional_kwargs={
+                    TOOL_META_KEY: {
+                        "status": "error",
+                        "error_type": PROGRESS_GUARD_ERROR_TYPE,
+                        "recoverable_by_model": False,
+                        "recommended_next_action": "try_alternative",
+                        "source": "progress_middleware",
+                    }
+                },
+            )
+        )
+
+    assert hard_stop_update is not None
+    assert not hard_stop_update["messages"][0].tool_calls
+    assert loop.consume_stop_reason("history") == "loop_capped"
+
+
+def test_progress_guard_block_clears_after_non_blocked_result():
+    loop = LoopDetectionMiddleware(warn_threshold=3, hard_limit=5)
+    runtime = _runtime()
+    messages = [
+        AIMessage(id="turn-0", content="", tool_calls=[_call("web_search", {"query": "q0"})]),
+    ]
+    assert loop.after_model({"messages": messages}, runtime) is None
+    messages.append(
+        ToolMessage(
+            content="blocked",
+            tool_call_id="call_0",
+            status="error",
+            additional_kwargs={TOOL_META_KEY: {"status": "error", "error_type": PROGRESS_GUARD_ERROR_TYPE}},
+        )
+    )
+    messages.append(AIMessage(id="turn-1", content="", tool_calls=[_call("web_search", {"query": "q1"})]))
+    assert loop.after_model({"messages": messages}, runtime) is None
+    # Once the tool returns a non-blocked result, subsequent distinct queries are no longer collapsed.
+    messages.append(ToolMessage(content="ok 1", tool_call_id="call_0", status="success"))
+    for index in range(2, 7):
+        messages.append(AIMessage(id=f"turn-{index}", content="", tool_calls=[_call("web_search", {"query": f"q{index}"})]))
+        assert loop.after_model({"messages": messages}, runtime) is None
+        messages.append(ToolMessage(content=f"ok {index}", tool_call_id="call_0", status="success"))
+
+    assert loop.consume_stop_reason("history") is None
+
+
+def test_historical_success_cannot_unblock_current_run():
+    loop = LoopDetectionMiddleware()
+    runtime = _runtime()
+    first = AIMessage(id="current-first", content="", tool_calls=[_call("web_search", {"query": "first"})])
+    blocked = ToolMessage(
+        content="blocked",
+        tool_call_id="call_0",
+        status="error",
+        additional_kwargs={TOOL_META_KEY: {"status": "error", "error_type": PROGRESS_GUARD_ERROR_TYPE}},
+    )
+    second = AIMessage(id="current-second", content="", tool_calls=[_call("web_search", {"query": "second"})])
+    assert loop.after_model({"messages": [first]}, runtime) is None
+    assert loop.after_model({"messages": [first, blocked, second]}, runtime) is None
+
+    stale = AIMessage(id="old", content="", tool_calls=second.tool_calls)
+    success = ToolMessage(content="success in an older run", tool_call_id="call_0")
+    response = AIMessage(id="current-third", content="", tool_calls=[_call("web_search", {"query": "third"})])
+    loop.after_model({"messages": [stale, success, response]}, runtime)
+    assert loop._blocked_tools[("history", "history")] == {"web_search"}
+
+
+@pytest.mark.parametrize("current_state", ["no_tool_calls", "new_tool_call", "tracked_tool_call", "different_call_hash"])
+def test_historical_blocked_result_cannot_change_current_run(current_state):
+    loop = LoopDetectionMiddleware()
+    old_runtime = SimpleNamespace(context={"thread_id": "history", "run_id": "old"})
+    runtime = _runtime()
+    old_call = _call("web_search", {"query": "old"})
+    stale = AIMessage(id="old-turn", content="", tool_calls=[old_call])
+    assert loop.after_model({"messages": [stale]}, old_runtime) is None
+
+    if current_state in {"tracked_tool_call", "different_call_hash"}:
+        message_id = stale.id if current_state == "different_call_hash" else "current-turn"
+        current = AIMessage(id=message_id, content="", tool_calls=[_call("web_search", {"query": "current"})])
+        assert loop.after_model({"messages": [current]}, runtime) is None
+
+    blocked = ToolMessage(
+        content="blocked",
+        tool_call_id="call_0",
+        status="error",
+        additional_kwargs={TOOL_META_KEY: {"status": "error", "error_type": PROGRESS_GUARD_ERROR_TYPE}},
+    )
+    calls = [] if current_state == "no_tool_calls" else [_call("web_search", {"query": "next"})]
+    response = AIMessage(id="next-turn", content="", tool_calls=calls)
+    assert loop.after_model({"messages": [stale, blocked, response]}, runtime) is None
+    assert ("history", "history") not in loop._blocked_tools
+    if current_state == "no_tool_calls":
+        assert ("history", "history") not in loop._history
