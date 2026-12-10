@@ -83,7 +83,7 @@ for (const agent of [false, true]) {
       );
       await page
         .locator("[data-sidebar='sidebar']")
-        .getByRole("button", { name: /Settings and more/ })
+        .getByRole("button", { name: "Settings", exact: true })
         .click();
       await page.keyboard.press("Escape");
       await page.evaluate(() =>
@@ -205,7 +205,7 @@ test("custom agent automatic default does not become an account preference", asy
   await page.goto("/workspace/agents/researcher/chats/new");
   await page
     .locator("[data-sidebar='sidebar']")
-    .getByRole("button", { name: /Settings and more/ })
+    .getByRole("button", { name: "Settings", exact: true })
     .click();
   await page.keyboard.press("Escape");
   await page.evaluate(() =>
@@ -282,7 +282,7 @@ test("automatic model fallback cannot overwrite a slowly loaded account preferen
   // AuthProvider into a session account with a deliberately slow preference GET.
   await page
     .locator("[data-sidebar='sidebar']")
-    .getByRole("button", { name: /Settings and more/ })
+    .getByRole("button", { name: "Settings", exact: true })
     .click();
   await page.keyboard.press("Escape");
   await page.evaluate(() =>

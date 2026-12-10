@@ -5,6 +5,22 @@ import { expect, test } from "@playwright/test";
 import { MOCK_THREAD_ID, mockLangGraphAPI } from "./utils/mock-api";
 
 test.describe("Sidebar navigation", () => {
+  test("settings opens directly from the sidebar", async ({ page }) => {
+    mockLangGraphAPI(page);
+    await page.goto("/workspace/chats/new");
+
+    const sidebar = page.locator("[data-sidebar='sidebar']:visible");
+    const settings = sidebar.getByRole("button", {
+      name: "Settings",
+      exact: true,
+    });
+    await expect(settings).toHaveAttribute("aria-haspopup", "dialog");
+    await settings.click();
+    await expect(
+      page.getByRole("dialog", { name: "Settings", exact: true }),
+    ).toBeVisible();
+  });
+
   test.describe("collapsed mobile navigation", () => {
     test.use({ hasTouch: true });
     for (const width of [390, 767]) {
@@ -60,7 +76,7 @@ test.describe("Sidebar navigation", () => {
           drawer.getByTestId("projects-display-mode-toggle"),
         ).toBeVisible();
         await expect(
-          drawer.getByText("Settings and more", { exact: true }),
+          drawer.getByRole("button", { name: "Settings", exact: true }),
         ).toBeVisible();
         await expect(
           page.locator("a[href='/workspace/agents']:visible"),

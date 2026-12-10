@@ -82,6 +82,8 @@ the menu and close it after selection, including the section already open.
 └── /chats/[thread_id]   # A specific chat page
 ```
 
+The workspace sidebar **Settings** button opens the settings dialog directly.
+
 ## Configuration
 
 ### Environment Variables

@@ -116,8 +116,9 @@ test.describe("IM channels", () => {
       sidebar.getByRole("button", { name: "Connected" }),
     ).toHaveCount(8);
 
-    await sidebar.getByRole("button", { name: /Settings and more/ }).click();
-    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await sidebar
+      .getByRole("button", { name: "Settings", exact: true })
+      .click();
     await page.getByRole("button", { name: "Channels" }).click();
 
     await expect(
@@ -805,9 +806,8 @@ for (const entry of ["sidebar", "settings"] as const) {
       const sidebar = page.locator("[data-sidebar='sidebar']");
       if (entry === "settings") {
         await sidebar
-          .getByRole("button", { name: /Settings and more/ })
+          .getByRole("button", { name: "Settings", exact: true })
           .click();
-        await page.getByRole("menuitem", { name: "Settings" }).click();
         await page
           .getByRole("button", { name: "Channels", exact: true })
           .click();
