@@ -24,7 +24,7 @@ from weakref import WeakKeyDictionary
 from langgraph._internal._constants import CONFIG_KEY_CALL
 
 from deerflow.sandbox.acquire_serialization import AcquireSerializer
-from deerflow.sandbox.exceptions import SandboxNotFoundError, SandboxRuntimeError
+from deerflow.sandbox.exceptions import SandboxCapacityExceededError, SandboxNotFoundError, SandboxRuntimeError
 from deerflow.sandbox.recovery import SandboxInstanceRef, SandboxRecoveryDrainRequired, supports_instance_recovery
 
 if TYPE_CHECKING:
@@ -195,6 +195,28 @@ class _InstanceReturn:
 
 
 @dataclass(slots=True)
+class _AsyncAcquireGroup:
+    callers: int = 0
+    capacity_error: SandboxCapacityExceededError | None = None
+
+
+def _snapshot_capacity_error(error: SandboxCapacityExceededError) -> SandboxCapacityExceededError:
+    # A provider may use an exception subclass with a different constructor.
+    snapshot = SandboxCapacityExceededError(
+        error.message,
+        active=error.active,
+        warm=error.warm,
+        reserved=error.reserved,
+        transitioning=error.transitioning,
+        replicas=error.replicas,
+        retry_after_seconds=error.retry_after_seconds,
+        reason=error.reason,
+    )
+    snapshot.details = error.details.copy()
+    return snapshot
+
+
+@dataclass(slots=True)
 class _ClientLifecycleObservation:
     revision: int = 0
     readers: int = 0
@@ -246,6 +268,7 @@ class SandboxLeaseManager:
         self._serializer = AcquireSerializer[tuple[str, str]](
             thread_name_prefix="sandbox-execution-lease",
         )
+        self._async_acquires: dict[tuple[str, str], _AsyncAcquireGroup] = {}
         self._bindings_by_owner: dict[str, _LeaseBinding] = {}
         self._owners_by_sandbox: dict[_LeaseResource, set[str]] = {}
         self._release_pending_by_sandbox: set[_LeaseResource] = set()
@@ -259,6 +282,22 @@ class SandboxLeaseManager:
     @staticmethod
     def _thread_key(thread_id: str, user_id: str) -> tuple[str, str]:
         return user_id, thread_id
+
+    @asynccontextmanager
+    async def _hold_async_acquire(self, key: tuple[str, str]) -> AsyncIterator[_AsyncAcquireGroup]:
+        # Enroll before waiting for the serializer, so queued callers can see
+        # a capacity failure even if the provider never installs a binding.
+        with self._metadata_lock:
+            group = self._async_acquires.setdefault(key, _AsyncAcquireGroup())
+            group.callers += 1
+        try:
+            async with self._serializer.hold_async(key):
+                yield group
+        finally:
+            with self._metadata_lock:
+                group.callers -= 1
+                if group.callers == 0 and self._async_acquires.get(key) is group:
+                    del self._async_acquires[key]
 
     def _request_return_locked(self, resource: _LeaseResource, owner_id: str, key: tuple[str, str]) -> None:
         self._release_pending_by_sandbox.add(resource)
@@ -581,6 +620,19 @@ class SandboxLeaseManager:
                 raise
         return await self._provider.acquire_instance_async(thread_id, user_id=user_id)
 
+    async def _acquire_with_capacity_result(self, owner_id: str, key: tuple[str, str], group: _AsyncAcquireGroup) -> _LeaseResource:
+        try:
+            return await self._provider_acquire_async(owner_id, key)
+        except SandboxCapacityExceededError as error:
+            if error.reason == "capacity":
+                snapshot = _snapshot_capacity_error(error)
+                with self._metadata_lock:
+                    group.capacity_error = snapshot
+                    # The failure belongs to enrolled callers. A newly arriving
+                    # request gets a fresh attempt even as older waiters unwind.
+                    del self._async_acquires[key]
+            raise
+
     def _acquire_and_bind(
         self,
         owner_id: str,
@@ -619,10 +671,14 @@ class SandboxLeaseManager:
         thread_id: str,
         user_id: str,
         key: tuple[str, str],
+        group: _AsyncAcquireGroup,
         *,
         release_on_last: bool,
     ) -> SandboxInstanceRef:
-        acquire_task = asyncio.create_task(self._provider_acquire_async(owner_id, key))
+        if group.capacity_error is not None:
+            # Each caller raises its own exception so tracebacks stay separate.
+            raise _snapshot_capacity_error(group.capacity_error)
+        acquire_task = asyncio.create_task(self._acquire_with_capacity_result(owner_id, key, group))
         try:
             resource = await asyncio.shield(acquire_task)
         except asyncio.CancelledError as cancellation:
@@ -859,7 +915,7 @@ class SandboxLeaseManager:
     ) -> SandboxInstanceRef:
         """Async acquire while preserving the provider's own async hook."""
         key = self._thread_key(thread_id, user_id)
-        async with self._serializer.hold_async(key):
+        async with self._hold_async_acquire(key) as group:
             if self._instance_leases and (failed := self._failed_scope_returns(key)):
                 await run_sync_lifecycle_operation(self._settle_returns, failed)
             existing_ref = self._active_owner_binding(
@@ -874,6 +930,7 @@ class SandboxLeaseManager:
                 thread_id,
                 user_id,
                 key,
+                group,
                 release_on_last=release_on_last,
             )
 
@@ -890,7 +947,7 @@ class SandboxLeaseManager:
     ) -> SandboxInstanceRef:
         """Async atomic retain-or-replace transition for a persisted sandbox."""
         key = self._thread_key(thread_id, user_id)
-        async with self._serializer.hold_async(key):
+        async with self._hold_async_acquire(key) as group:
             if self._instance_leases and (failed := self._failed_scope_returns(key)):
                 await run_sync_lifecycle_operation(self._settle_returns, failed)
             existing_ref = self._active_owner_binding(
@@ -920,6 +977,7 @@ class SandboxLeaseManager:
                 thread_id,
                 user_id,
                 key,
+                group,
                 release_on_last=acquire_release_on_last,
             )
 

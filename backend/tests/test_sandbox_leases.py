@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from deerflow.sandbox.exceptions import SandboxNotFoundError
+from deerflow.sandbox.exceptions import SandboxCapacityExceededError, SandboxNotFoundError
 from deerflow.sandbox.lease import (
     SandboxLeaseManager,
     acquire_sandbox_client_lease,
@@ -597,13 +597,198 @@ async def test_async_lazy_acquires_share_one_release_boundary() -> None:
     provider = _LeaseProvider()
     manager = SandboxLeaseManager(provider)
 
-    await manager.acquire_async("child-a", "thread-1", user_id="user-1")
-    await manager.acquire_async("child-b", "thread-1", user_id="user-1")
+    assert await asyncio.gather(
+        manager.acquire_async("child-a", "thread-1", user_id="user-1"),
+        manager.acquire_async("child-b", "thread-1", user_id="user-1"),
+    ) == ["shared", "shared"]
 
     await manager.release_async("child-a")
     assert provider.release_calls == []
     await manager.release_async("child-b")
     assert provider.release_calls == ["shared"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("sibling_owner", "reuse", "cancel_first"),
+    [("owner", False, False), ("sibling", True, False), ("sibling", False, True)],
+)
+async def test_overlapping_async_acquires_share_capacity_failure_and_allow_retry(sibling_owner, reuse, cancel_first) -> None:
+    acquire_started = asyncio.Event()
+    allow_failure = asyncio.Event()
+    sibling_entered = asyncio.Event()
+
+    class CapacityProvider(_LeaseProvider):
+        async def acquire_async(self, thread_id=None, *, user_id=None):
+            sandbox_id = self.acquire(thread_id, user_id=user_id)
+            if len(self.acquire_calls) == 1:
+                acquire_started.set()
+                await allow_failure.wait()
+                raise SandboxCapacityExceededError(active=2, replicas=2, retry_after_seconds=7)
+            return sandbox_id
+
+    provider = CapacityProvider()
+    manager = SandboxLeaseManager(provider)
+
+    async def acquire_sibling():
+        sibling_entered.set()
+        if reuse:
+            return await manager.reuse_or_acquire_ref_async(sibling_owner, "expired", thread_id="thread-1", user_id="user-1")
+        return await manager.acquire_ref_async(sibling_owner, "thread-1", user_id="user-1")
+
+    first = asyncio.create_task(manager.acquire_ref_async("owner", "thread-1", user_id="user-1"))
+    tasks = [first]
+    try:
+        await acquire_started.wait()
+        tasks.append(asyncio.create_task(acquire_sibling()))
+        await sibling_entered.wait()
+        if cancel_first:
+            first.cancel()
+        allow_failure.set()
+        failure, sibling_result = await asyncio.gather(*tasks, return_exceptions=True)
+
+        assert isinstance(failure, asyncio.CancelledError if cancel_first else SandboxCapacityExceededError)
+        assert isinstance(sibling_result, SandboxCapacityExceededError)
+        assert sibling_result.details["active"] == 2
+        assert sibling_result.details["replicas"] == 2
+        assert sibling_result.details["retry_after_seconds"] == 7
+        if not cancel_first:
+            assert sibling_result.details == failure.details
+            assert sibling_result is not failure
+        assert provider.acquire_calls == [("thread-1", "user-1")]
+        assert manager.binding_for("owner") is None
+        assert manager.binding_for(sibling_owner) is None
+
+        ref = await manager.acquire_ref_async("owner", "thread-1", user_id="user-1")
+        assert ref.sandbox is provider.sandbox
+        assert provider.acquire_calls == [("thread-1", "user-1")] * 2
+        await manager.release_async("owner")
+        assert provider.release_calls == ["shared"]
+    finally:
+        allow_failure.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        manager.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("reason", ["capacity", "shutdown"])
+async def test_async_capacity_failure_only_applies_to_already_waiting_acquires(reason) -> None:
+    acquire_started = asyncio.Event()
+    allow_failure = asyncio.Event()
+    reuse_started = asyncio.Event()
+    allow_reuse_check = asyncio.Event()
+    older_entered = asyncio.Event()
+    later_entered = asyncio.Event()
+
+    class ProviderCapacityError(SandboxCapacityExceededError):
+        def __init__(self, *, pool):
+            super().__init__(f"{pool} unavailable", reason=reason, retry_after_seconds=7)
+            self.details["pool"] = pool
+
+    class CapacityProvider(_InstanceProvider):
+        async def acquire_instance_async(self, thread_id=None, *, user_id=None):
+            ref = self.acquire_instance(thread_id, user_id=user_id)
+            if len(self.acquire_calls) == 1:
+                acquire_started.set()
+                await allow_failure.wait()
+                raise ProviderCapacityError(pool="test-pool")
+            return ref
+
+        async def check_cached_sandbox_async(self, ref):
+            reuse_started.set()
+            await allow_reuse_check.wait()
+            return False
+
+    provider = CapacityProvider()
+    manager = SandboxLeaseManager(provider)
+
+    async def older_acquire():
+        older_entered.set()
+        return await manager.reuse_or_acquire_ref_async("older", "shared", thread_id="thread-1", user_id="user-1")
+
+    async def later_acquire():
+        later_entered.set()
+        return await manager.acquire_ref_async("later", "thread-1", user_id="user-1")
+
+    first = asyncio.create_task(manager.acquire_ref_async("first", "thread-1", user_id="user-1"))
+    tasks = [first]
+    try:
+        await acquire_started.wait()
+        older = asyncio.create_task(older_acquire())
+        tasks.append(older)
+        await older_entered.wait()
+        allow_failure.set()
+        with pytest.raises(ProviderCapacityError) as caught:
+            await first
+        caught.value.details.pop("retry_after_seconds")
+
+        await reuse_started.wait()
+        later = asyncio.create_task(later_acquire())
+        tasks.append(later)
+        await later_entered.wait()
+        allow_reuse_check.set()
+        if reason == "capacity":
+            with pytest.raises(SandboxCapacityExceededError, match="test-pool unavailable") as sibling:
+                await older
+            assert sibling.value.details["retry_after_seconds"] == 7
+            assert sibling.value.details["pool"] == "test-pool"
+        else:
+            assert (await older).sandbox is provider.sandbox
+
+        ref = await later
+        assert ref.sandbox is provider.sandbox
+        assert provider.acquire_calls == [("thread-1", "user-1")] * (2 if reason == "capacity" else 3)
+        await manager.release_async("older")
+        assert provider.released_refs == []
+        await manager.release_async("later")
+        assert provider.released_refs == [ref]
+    finally:
+        allow_failure.set()
+        allow_reuse_check.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        manager.close()
+
+
+@pytest.mark.anyio
+async def test_cancelled_waiter_does_not_cancel_other_owners_acquire() -> None:
+    acquire_started = asyncio.Event()
+    allow_acquire = asyncio.Event()
+    waiter_entered = asyncio.Event()
+
+    class PendingProvider(_LeaseProvider):
+        async def acquire_async(self, thread_id=None, *, user_id=None):
+            acquire_started.set()
+            await allow_acquire.wait()
+            return self.acquire(thread_id, user_id=user_id)
+
+    provider = PendingProvider()
+    manager = SandboxLeaseManager(provider)
+
+    async def acquire_waiter():
+        waiter_entered.set()
+        return await manager.acquire_ref_async("waiter", "thread-1", user_id="user-1")
+
+    first = asyncio.create_task(manager.acquire_ref_async("owner", "thread-1", user_id="user-1"))
+    tasks = [first]
+    try:
+        await acquire_started.wait()
+        waiter = asyncio.create_task(acquire_waiter())
+        tasks.append(waiter)
+        await waiter_entered.wait()
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+
+        allow_acquire.set()
+        assert (await first).sandbox is provider.sandbox
+        assert manager.binding_for("waiter") is None
+        assert provider.acquire_calls == [("thread-1", "user-1")]
+        await manager.release_async("owner")
+        assert provider.release_calls == ["shared"]
+    finally:
+        allow_acquire.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        manager.close()
 
 
 @pytest.mark.anyio
