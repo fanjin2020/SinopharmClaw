@@ -90,8 +90,8 @@ class FileManagedSubagentStore(ManagedSubagentStore):
         tmp_path: Path | None = None
         try:
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", dir=path.parent, suffix=".tmp", delete=False) as handle:
-                # Record the staged path before writing: a failing ``write``/``fsync``
-                # must still reach the cleanup below, or the temp file leaks silently.
+                # 在写作前记录所上演的路径:一个失败 ``write`` /
+                # ``fsync`` 仍然必须到达下面的清理，否则临时文件会悄悄地泄露出。
                 tmp_path = Path(handle.name)
                 handle.write(payload)
                 handle.flush()

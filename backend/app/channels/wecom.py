@@ -22,9 +22,9 @@ from app.channels.notification_groups import notification_group_display_name, we
 
 logger = logging.getLogger(__name__)
 
-# Exceptions that mean the transport failed, not the message. ``websockets``
-# is the SDK's socket layer and forwards its close exception unchanged
-# through ``send_message``; it is not an OSError subclass.
+# 表示传输失败的例外，而不是消息。 ``websockets``
+# 是 SDK 的套接层，并且通过 ``send_message``
+# 将它的近乎例外不改变。它不是OSError子类。
 _TRANSPORT_EXCEPTIONS: tuple[type[BaseException], ...] = (ConnectionError, TimeoutError, OSError)
 try:
     from websockets.exceptions import ConnectionClosed as _WsConnectionClosed
@@ -33,10 +33,10 @@ except Exception:  # pragma: no cover - absent only when the SDK itself is missi
 else:
     _TRANSPORT_EXCEPTIONS = (*_TRANSPORT_EXCEPTIONS, _WsConnectionClosed)
 
-# The SDK surfaces a platform rejection of a sent frame (non-zero ``errcode``
-# in the ACK) as ``RuntimeError`` with this prefix, from the same call that
-# raises ``RuntimeError`` for a closed socket. The prefix is what tells a
-# verdict about the message apart from a transport failure.
+# SDK 显示一个平台拒绝发送帧(在 ACK 中为非零
+# ``errcode`` ),作为 ``RuntimeError``,
+# 而这个前缀来自为闭塞而发出的呼号 ``RuntimeError``,
+# 前缀是除了运输故障之外，还表明对消息的判断。
 _WECOM_ACK_REJECTION_PREFIX = "Reply ack error"
 
 
@@ -52,12 +52,12 @@ def _open_binary(path: str):
     return open(path, "rb")
 
 
-# The WeCom bot protocol caps message content at 20480 UTF-8 bytes, for both
-# passive stream replies and active markdown pushes.
+# 机器人协议 WeCom 以20480 UTF -8字节
+# 为标出消息内容，既用于被动流回音，也用于主动下调出标出。
 _WECOM_MAX_CONTENT_BYTES = 20480
 _TRUNCATION_MARKER = "\n\n... (truncated)"
-# One push must not flood the chat with an unbounded run of messages: keep the
-# first few chunks and collapse the rest into one truncated tail.
+# 不得用无限制的语句来冲出聊天口: 保留
+# 最初的几块并倒入其余的一截被截断的尾巴。
 _WECOM_MAX_CHUNK_BATCH = 10
 
 
@@ -95,12 +95,12 @@ def _split_for_byte_limit(text: str, limit: int) -> list[str]:
         if cut <= 0:
             cut = len(window)
         else:
-            # Keep the delimiter on this chunk's tail: the sequential messages
-            # must round-trip to the original text exactly.
+            # 将分隔符保留在这个块的尾部:
+            # 相继的邮件必须精确地绕行到正文。
             cut += 1
         if cut == 0:
-            # limit is narrower than one whole character; take it anyway so
-            # the loop always advances.
+            # 限制比整个字符范围窄。 无论如何，
+            # 把它拿去， 这样循环总是进步。
             cut = 1
         chunks.append(remaining[:cut])
         remaining = remaining[cut:]
@@ -120,10 +120,10 @@ class WeComChannel(Channel):
         self._lifecycle_lock = asyncio.Lock()
         self._ws_frames: dict[str, dict[str, Any]] = {}
         self._ws_stream_ids: dict[str, str] = {}
-        # Optimistic until the SDK reports a disconnect: start() hands us a
-        # live client that is connecting/reconnecting. Cleared on disconnect
-        # and restored after a successful send so proactive push can park
-        # without burning the outbox retry budget during a transport outage.
+        # 乐观到 SDK 报告断开: 启动( ) 给
+        # 我们一个连接/ 重联的活客户端。 在成功发
+        # 送后清除断开并恢复了。 如此主动的推力可以在
+        # 运输中断时不烧掉发箱重试预算的情况下停车。
         self._ws_transport_up = False
         self._ws_send_locks: dict[str, asyncio.Lock] = {}
         self._ws_send_lock_users: dict[str, int] = {}
@@ -136,8 +136,8 @@ class WeComChannel(Channel):
             host_values = list(raw_hosts)
         else:
             host_values = []
-        # Host suffixes; a leading ``*.`` is stripped so ``*.example.com`` and
-        # ``example.com`` behave identically (mirrors WechatChannel._coerce_host_suffixes).
+        # 主机后缀。一头 ``*.`` 被剥去，所以 ``*.example.com`` 和 ``example.com``
+        # 行为相同(模仿 WechatChannel._coerce_host_seffixes).
         normalized_hosts: set[str] = set()
         for host in host_values:
             text = str(host).strip().lower().lstrip(".")
@@ -245,10 +245,10 @@ class WeComChannel(Channel):
         clear_pending_messages = getattr(ws_manager, "_clear_pending_messages", None)
 
         if inspect.iscoroutinefunction(async_disconnect) and callable(stop_heartbeat) and callable(clear_pending_messages):
-            # wecom-aibot-python-sdk 1.0.2 makes disconnect() synchronous and
-            # discards the task created for _async_disconnect(). Perform its
-            # synchronous bookkeeping here so DeerFlow can own and await the
-            # actual SDK shutdown operation without scheduling a duplicate.
+            # wecom-aibot-python-sdk 1.0.2 使
+            # 断开()同步并丢弃为_async_disconnect()所
+            # 创建的任务。在这里进行同步记账，这样 DeerFlow 就可
+            # 以拥有并等待实际 SDK 的关闭操作，而无需排出重复的运行。
             try:
                 if hasattr(ws_client, "_started"):
                     ws_client._started = False
@@ -288,8 +288,8 @@ class WeComChannel(Channel):
                     try:
                         await asyncio.shield(drain_future)
                     except asyncio.CancelledError:
-                        # Caller cancellation still propagates, but only after
-                        # the channel-owned tasks have completed their cleanup.
+                        # 呼叫取消仍然在传播，但只有在频
+                        # 道拥有的任务完成后才能进行清理。
                         await drain_future
                         raise
             finally:
@@ -326,9 +326,9 @@ class WeComChannel(Channel):
         """
         if not self._running or not self._ws_client:
             raise ChannelUnavailable("WeCom channel is not connected")
-        # Ask the SDK first when it already knows the socket is closed: that
-        # fails fast and skips the retry/sleep storm. The except branch below
-        # still parks a closed socket the SDK only discovers during the send.
+        # 当它已经知道套接字已关闭时， 先询问 SDK: 失败
+        # 得快， 并跳过重试/ 睡眠风暴。 除了下面的分支，
+        # 仍然会停放一个只存在于发送时的 SDK 封闭套接字。
         if getattr(self._ws_client, "is_connected", True) is False:
             self._ws_transport_up = False
             raise ChannelUnavailable("WeCom websocket is not connected")
@@ -346,30 +346,30 @@ class WeComChannel(Channel):
                     operation_name="notification send",
                 )
             else:
-                # Known disconnect: one probe so a silent SDK reconnect can
-                # recover, without the 3× retry/sleep storm burning shutdown
-                # and poll time while the socket is still down.
+                # 已知断开:一个探测器，这样一个静默地 SDK
+                # 的再连接就可以恢复，不用3×重试/睡眠风
+                # 暴燃烧关闭并进行投票，而套接字仍然会倒下。
                 ack = await _send_once()
         except ChannelUnavailable:
             raise
         except RuntimeError as exc:
             if str(exc).startswith(_WECOM_ACK_REJECTION_PREFIX):
-                # The platform answered and said no (bad chatid, user out of
-                # range, ...). The frame went out and the ACK came back on
-                # this socket, so the transport is up; the rejection itself
-                # counts like any other deterministic failure.
+                # 平台回答并说没有(糟糕的聊天，用户超出范围,
+                # ...... )。 框架被打开， 并且
+                # ACK 回到了这个套接字上， 所以运输量上升。
+                # 拒绝本身就如同其他任何决定性的失败一样。
                 self._ws_transport_up = True
                 raise
-            # Everything else the SDK raises as RuntimeError is transport-side:
-            # a socket that is not open, a connection dropped while an ACK was
-            # pending. Park the outbox row until the SDK reconnects instead of
-            # charging the delivery a counted attempt per poll for a fault
-            # that is not its own.
+            # 其它的都一样 SDK 升为 RuntimeError 运输侧 :
+            # 连接在等待 ACK 时会下降。
+            # 将排出栏停放到 SDK 重新连接
+            # 时，而不是向交付者收取一次计数
+            # 的试运行费，因为不是自己的故障。
             self._ws_transport_up = False
             raise ChannelUnavailable(f"WeCom transport unavailable: {exc}") from exc
         except _TRANSPORT_EXCEPTIONS as exc:
-            # Dead/flapping transport, including the socket layer's own close
-            # exception, which the SDK forwards unchanged. Same treatment.
+            # 死活/相扇运输，包括套接字层本身的近似例
+            # 外， SDK 转发时没有变化。同样处理。
             self._ws_transport_up = False
             raise ChannelUnavailable(f"WeCom transport unavailable: {exc}") from exc
         errcode = None
@@ -421,12 +421,12 @@ class WeComChannel(Channel):
 
     async def _send_attachment_feedback(self, msg: OutboundMessage, failed: list[ResolvedAttachment]) -> None:
         if not msg.thread_ts or msg.thread_ts not in self._ws_frames:
-            # send() without a frame uses the proactive API. A failed upload
-            # must not silently switch from the original reply to that path.
+            # 没有框架的 send () 使用主动 API。
+            # 上传失败时， 不得默默地从原始回复切换到该路径。
             logger.warning("[WeCom] attachment feedback unavailable: reply context expired")
             return
-        # The final stream is already finished. Reply with text on the same
-        # inbound frame instead of reopening that stream or pushing elsewhere.
+        # 最后一行已全部完成。 用同一输入框上的文
+        # 本回复， 而不是重开该流或推到其它位置。
         try:
             text = _clip_to_byte_limit(attachment_delivery_text(msg, failed), _WECOM_MAX_CONTENT_BYTES)
             await self._ws_client.reply(self._ws_frames[msg.thread_ts], {"msgtype": "text", "text": {"content": text}})
@@ -590,7 +590,7 @@ class WeComChannel(Channel):
         if body.get("chatid") is not None:
             inbound_metadata["chatid"] = body.get("chatid")
         inbound = self._make_inbound(
-            chat_id=user_id,  # keep user's conversation in memory
+            chat_id=user_id,  # 保持用户对话记忆
             user_id=user_id,
             text=text,
             msg_type=inbound_type,
@@ -598,7 +598,7 @@ class WeComChannel(Channel):
             files=files or [],
             metadata=inbound_metadata,
         )
-        inbound.topic_id = user_id  # keep the same thread
+        inbound.topic_id = user_id  # 保持不变会话
 
         stream_id = generate_req_id("stream")
         self._ws_frames[msg_id] = frame
@@ -631,9 +631,9 @@ class WeComChannel(Channel):
             inbound = await attach_connection_identity(inbound, repo=self._connection_repo, provider="wecom", workspace_id=workspace_id, fallback_without_workspace=False)
             if inbound.connection_id:
                 return inbound
-            # Pre-group-target versions stored group bindings under the bot ID,
-            # without chatid. Preserve that existing chat identity, but never
-            # let a new private binding authorize an unbound group.
+            # 组前目标版本存储了组装入bot下 ID,
+            # 没有聊天符。 保有已存在的聊天身份，但
+            # 绝不让新的私人绑定授权一个未绑定的组。
             legacy = await self._connection_repo.find_connection_by_external_identity(provider="wecom", external_account_id=inbound.user_id, workspace_id=aibotid)
             metadata = legacy.get("metadata") if isinstance(legacy, Mapping) else None
             if isinstance(metadata, Mapping) and metadata.get("chattype") == "group" and "chatid" not in metadata and metadata.get("aibotid") == aibotid:
@@ -727,12 +727,12 @@ class WeComChannel(Channel):
             )
             return
 
-        # No replyable frame (e.g. a scheduled-task push): a stream reply is one
-        # stream per reply and cannot split mid-way, but this path can, so the
-        # full text goes out as sequential markdown messages. Each send awaits,
-        # so hold a per-chat lock across the whole batch: manager workers run
-        # concurrently, and two long pushes to the same chat would otherwise
-        # interleave chunks (A1, B1, A2, B2) and break the sequential contract.
+        # 无可回复的框架 e.g. 排程任务推: 流回是
+        # 每回一个流，不能中途分割，但此路径可以，因此
+        # 全文会作为相继的标记下消息出出。 每发信件都会
+        # 等待， 所以在整个批次中按每个聊天的锁: 管
+        # 理者同时运行， 两次长时间推到同一个聊天会不然
+        # 互出分块 A1, B1, A2, B2 )并打破相继的合同。
         async with self._ws_send_locks_guard:
             lock = self._ws_send_locks.setdefault(msg.chat_id, asyncio.Lock())
             self._ws_send_lock_users[msg.chat_id] = self._ws_send_lock_users.get(msg.chat_id, 0) + 1
@@ -748,9 +748,9 @@ class WeComChannel(Channel):
         finally:
             async with self._ws_send_locks_guard:
                 self._ws_send_lock_users[msg.chat_id] -= 1
-                # Reclaim only while nobody else is queued on this chat's lock;
-                # the guard serializes the check so a waiter can never end up
-                # holding a fresh lock for a chat whose batch is mid-flight.
+                # 只有在没有人排队时才能恢复这场聊天的锁上;
+                # 警卫会把支票序列化这样服务员就永
+                # 远不能拿着新锁聊天了并且是中途的
                 if self._ws_send_lock_users[msg.chat_id] == 0:
                     self._ws_send_lock_users.pop(msg.chat_id, None)
                     self._ws_send_locks.pop(msg.chat_id, None)

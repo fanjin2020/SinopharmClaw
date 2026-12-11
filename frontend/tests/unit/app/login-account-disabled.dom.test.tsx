@@ -13,8 +13,8 @@ import { AuthDisabledContext, useAuth } from "@/core/auth/AuthProvider";
 import type * as Setup from "@/core/auth/setup";
 import { enUS } from "@/core/i18n/locales/en-US";
 
-// Keep the real module (AuthDisabledContext must be the same object the
-// page consumes); override only the hook.
+// 保留真实的模块 AuthDisabledContext
+// 必须是页所消耗的同一个对象。只覆盖钩子。
 rs.mock("@/core/auth/AuthProvider", () => ({
   ...(rs.requireActual<typeof AuthProviderModule>(
     "@/core/auth/AuthProvider",
@@ -116,7 +116,7 @@ test("a direct /login visit with a suspended session states the reason", () => {
     </AuthDisabledContext.Provider>,
   );
 
-  // SSR verdict, not a login attempt: the message is present on mount.
+  // SSR 判决，不是登录尝试:消息在挂载上存在。
   expect(screen.getByText(enUS.login.errors.account_disabled)).toBeTruthy();
 });
 
@@ -136,7 +136,7 @@ test("sign-up keeps the backend message so a disabled account cannot be probed",
   render(<LoginPage />);
 
   await waitFor(() => screen.getByRole("button", { name: enUS.login.signIn }));
-  // Switch to the register form, then submit against the same 401 code.
+  // 切换到注册表，然后对同为401代码提交。
   fireEvent.click(
     screen.getByRole("button", { name: enUS.login.noAccountSignUp }),
   );

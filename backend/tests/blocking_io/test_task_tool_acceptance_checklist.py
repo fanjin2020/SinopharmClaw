@@ -29,8 +29,8 @@ from langchain_core.messages import ToolMessage
 
 from deerflow.subagents.config import SubagentConfig
 
-# importlib.import_module binds the real module: the package attribute
-# ``deerflow.tools.builtins.task_tool`` is shadowed by the StructuredTool.
+# importlib.import_module 将真实的模块绑定:包属性
+# ``deerflow.tools.builtins.task_tool`` 被 StructuredTool 所阴影。
 task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
 
 pytestmark = pytest.mark.asyncio
@@ -47,7 +47,7 @@ def _blocking_probe_reader(probe_file: Path):
     """A content reader that performs real blocking file IO."""
 
     def read(_runtime, path: str) -> str:
-        # Real filesystem IO: trips the strict gate when it runs on the loop.
+        # 真实文件系统 IO:在环行时会出行严格的出行门。
         return probe_file.read_text(encoding="utf-8")
 
     return read
@@ -115,9 +115,9 @@ def _patch_task_tool_boundary(monkeypatch, tmp_path: Path) -> None:
     )
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _id: _completed_result())
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: lambda _event: None)
-    # Pre-existing blocking call (managed-subagents registry resolves the
-    # config base dir via os.getcwd on the loop) unrelated to this anchor —
-    # scoped out so the test stays pinned to the checklist offload.
+    # 先前存在的阻断呼叫(管理-subagents register)
+    # 解决了与这个锚无关的配置基dir os.getcwd,这个
+    # 基dir(round)被扩展出，因此测试仍被固定在清单下载上。
     monkeypatch.setattr(task_tool_module, "get_available_subagent_names", lambda **kwargs: ["general-purpose"])
 
     async def _no_sleep(_: float) -> None:
@@ -130,8 +130,8 @@ def _patch_task_tool_boundary(monkeypatch, tmp_path: Path) -> None:
 async def test_acceptance_checklist_file_leaf_is_offloaded(monkeypatch, tmp_path):
     """The completed branch runs file-leaf stat+read off the event loop."""
     (tmp_path / "probe.txt").write_text("probe body", encoding="utf-8")
-    # The size probe stats the real host path (local sandbox), so the
-    # criterion's target must exist on disk.
+    # 大小探测器按住真实主机路径(本地沙箱)
+    # ,因此标准的目标必须在磁盘上存在。
     (tmp_path / "user-data" / "outputs").mkdir(parents=True, exist_ok=True)
     (tmp_path / "user-data" / "outputs" / "report.md").write_text("real body", encoding="utf-8")
     _patch_task_tool_boundary(monkeypatch, tmp_path)

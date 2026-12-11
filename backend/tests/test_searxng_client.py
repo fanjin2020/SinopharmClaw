@@ -231,7 +231,7 @@ class TestSearxngClient:
             def _get(url, params=None, headers=None):
                 mock_resp = MagicMock()
                 mock_resp.status_code = 200
-                # Page 1 parses; page 2 is the proxy/captive-portal HTML page.
+                # 第1页剖析。 第2页为代用/封接-portal HTML 页。
                 mock_resp.json.return_value = {"results": first_page} if params["pageno"] == 1 else "upstream maintenance"
                 mock_resp.raise_for_status.return_value = None
                 return mock_resp
@@ -404,14 +404,14 @@ class TestSearxngTools:
     async def test_web_search_tool_with_max_results(self, mock_get_client):
         """web_search_tool respects max_results config."""
         mock_client = MagicMock()
-        # Return 10 results; the tool should slice to max_results=3
+        # 返回10个结果。工具应切成 max_results =3
         mock_client.search = AsyncMock(return_value=[{"title": f"Result {i}", "url": f"https://example.com/{i}", "content": f"Desc {i}"} for i in range(10)])
         mock_get_client.return_value = mock_client
 
         with patch("deerflow.community.searxng.tools._get_tool_config", return_value={"max_results": "3"}):
             await tools.web_search_tool.ainvoke("test query")
 
-        # Verify that search was called with max_results=3 (coerced from string)
+        # 验证搜索用 max_results = 3( 强制从字符串中)
         mock_client.search.assert_called_once()
         call_kwargs = mock_client.search.call_args.kwargs
         assert call_kwargs["max_results"] == 3
@@ -423,9 +423,9 @@ class TestSearxngTools:
         mock_client.search = AsyncMock(return_value=[])
         mock_get_client.return_value = mock_client
 
-        # ``max_results:`` left blank in config.yaml loads as None; a word is a
-        # typo an operator can just as easily make. Neither is a reason to stop
-        # searching -- every sibling provider falls back to the default.
+        # ``max_results:`` 在 config.yaml 中留
+        # 下了空白负载作为 None;一个单词是一个字，操作员可以同样容易地
+        # 进行打字。也没有理由停止搜索——每个兄弟姐妹提供方都回到默认状态。
         for raw in (None, "many"):
             with patch("deerflow.community.searxng.tools._get_tool_config", return_value={"max_results": raw}):
                 result = await tools.web_search_tool.ainvoke("test query")

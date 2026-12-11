@@ -110,7 +110,7 @@ def test_thread_state_endpoints_are_mode_invariant(_stub_app_config, monkeypatch
     monkeypatch.undo()
     delta = _run_gateway_flow("delta", monkeypatch)
     assert full == delta
-    # Guard against a vacuous pass: the flow must have observed real messages.
+    # 防一出空出道:流出必已观察出真实消息。
     assert full["thread_messages"], "expected seeded messages in the thread response"
     assert any(full["history_messages"]), "expected history snapshots with messages"
 
@@ -182,7 +182,7 @@ def test_full_mode_gateway_rejects_delta_thread_with_409(_stub_app_config, monke
         lambda assistant_id=None: lambda config: full_graph,
     )
 
-    # Seed through the delta graph so the checkpoint carries the delta marker.
+    # 通过三角洲图进行播种，所以检查点会携带三角洲标记。
     delta_graph = _build_reply_graph("delta", checkpointer)
     config: dict[str, Any] = {"configurable": {"thread_id": _THREAD_ID}}
     inject_checkpoint_mode(config, "delta")
@@ -256,7 +256,7 @@ def test_full_mode_state_reads_degrade_to_raw_checkpointer_when_factory_fails(_s
             ("human", "question-1", "h1"),
             ("ai", "answer-3", "a3"),
         ]
-        # next/tasks are not derivable without the compiled graph.
+        # 下个/任务没有编译的图表就无法产生。
         assert state_response.json()["next"] == []
 
         history_response = client.post(f"/api/threads/{_THREAD_ID}/history", json={"limit": 10})
@@ -265,8 +265,8 @@ def test_full_mode_state_reads_degrade_to_raw_checkpointer_when_factory_fails(_s
         assert len(entries) >= 2
         assert all(entry["created_at"] for entry in entries)
 
-        # History pagination: config.checkpoint_id is the *inclusive* anchor
-        # (pregel semantics), so the degraded path must include it too.
+        # 历史平面: config.checkpoint_id 是"包容"的
+        # *主锚(pregel semics),因此退化的路径也必须包括它。
         anchor_id = entries[1]["checkpoint_id"]
         paged_response = client.post(f"/api/threads/{_THREAD_ID}/history", json={"limit": 10, "before": anchor_id})
         assert paged_response.status_code == 200, paged_response.text
@@ -292,8 +292,8 @@ def test_full_mode_state_reads_degrade_to_raw_checkpointer_when_factory_fails(_s
             ("ai", "answer-3", "a3"),
         ]
 
-        # The fail-closed gate still applies on the degraded path: a delta
-        # checkpoint is a precise 409, never silently served as partial state.
+        # 倒闭的大门仍然适用于已退化的路径:一三角洲检
+        # 查点是精确的409,从未默默地作为局部状态。
         delta_graph = _build_reply_graph("delta", checkpointer)
         delta_config: dict[str, Any] = {"configurable": {"thread_id": "thread-degraded-delta"}}
         inject_checkpoint_mode(delta_config, "delta")

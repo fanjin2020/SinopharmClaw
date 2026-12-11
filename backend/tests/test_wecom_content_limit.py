@@ -44,7 +44,7 @@ class TestClipToByteLimit:
         assert _clip_to_byte_limit(text, _WECOM_MAX_CONTENT_BYTES) == text
 
     def test_multibyte_cut_never_splits_a_character(self):
-        # One 3-byte character straddling the budget cut.
+        # 一个3字节的特征跨越预算削减。
         text = "a" * 100 + "汉" * 100
         clipped = _clip_to_byte_limit(text, 105)
         assert clipped.endswith("(truncated)")
@@ -68,13 +68,13 @@ class TestSplitForByteLimit:
         assert len(chunks) > 1
         for chunk in chunks:
             assert _byte_len(chunk) <= _WECOM_MAX_CONTENT_BYTES
-        # Exact round trip: the sequential messages must rebuild the original
-        # text byte for byte, delimiters included.
+        # 精确的回程: 相继的邮件必须重建原
+        # 文本字节， 用于字节， 包括分隔符。
         assert "".join(chunks) == text
 
     def test_boundary_newline_lands_on_chunk_tail(self):
-        # Regression for the review on #5148: a boundary delimiter used to be
-        # stripped by lstrip, so one newline per split silently vanished.
+        # 重新检讨#5148:一个边界
+        # 划分者曾经被lstrip剥去,
         text = "ab\ncd\n" + "x" * (_WECOM_MAX_CONTENT_BYTES * 2)
         chunks = _split_for_byte_limit(text, _WECOM_MAX_CONTENT_BYTES)
         assert "".join(chunks) == text
@@ -93,9 +93,9 @@ class TestSplitForByteLimit:
         assert "".join(chunks) == text
 
     def test_limit_narrower_than_one_character_still_advances(self):
-        # limit=3 cannot hold even one 4-byte emoji: the window decodes to an
-        # empty string and a hard cut of 0 would spin forever. The split must
-        # take the character anyway and terminate with content intact.
+        # 限制=3 连一个4字节的emoji都无法持有:
+        # 窗口解码为空字符串，而硬剪接为 0 将永远旋转。
+        # 分拆必须无论如何取下字符，并以内容完好地终止。
         chunks = _split_for_byte_limit("😀" * 5, 3)
         assert "".join(chunks) == "😀" * 5
         assert len(chunks) == 5
@@ -107,7 +107,7 @@ class TestSplitForByteLimit:
         for chunk in chunks:
             assert _byte_len(chunk) <= _WECOM_MAX_CONTENT_BYTES
         assert chunks[-1].endswith(_TRUNCATION_MARKER)
-        # The kept prefix is verbatim; only the collapsed tail is clipped.
+        # 所保存的前缀是逐字记录。只有倒塌的尾巴被剪接。
         assert "".join(chunks[:-1]) == text[: _WECOM_MAX_CONTENT_BYTES * (_WECOM_MAX_CHUNK_BATCH - 1)]
 
     def test_split_under_cap_is_not_marked(self):
@@ -117,8 +117,8 @@ class TestSplitForByteLimit:
         assert not chunks[-1].endswith(_TRUNCATION_MARKER)
 
     def test_cap_clips_the_unsplit_remainder(self, monkeypatch):
-        # The cap must apply inside the loop: the remainder past the kept
-        # chunks is clipped whole, never fully split just to be discarded.
+        # 盖子必须在回环内应用:所保存的块被剪去后所剩
+        # 的部位全部被剪去，永远不能完全被切去而被丢弃。
         import app.channels.wecom as wecom_module
 
         seen = {}
@@ -219,8 +219,8 @@ class TestSendWsChatSerialization:
         class RecordingClient:
             async def send_message(self, chat_id, body):
                 sent.append((chat_id, body["markdown"]["content"]))
-                # Yield so a lockless batch would interleave with the other
-                # coroutine after every single chunk.
+                # 将无锁的批量与其它
+                # 的皮质相接每一块后
                 await asyncio.sleep(0)
 
         ch._ws_client = RecordingClient()
@@ -252,13 +252,13 @@ class TestSendWsChatSerialization:
 
         _run(both())
         contents = [content for _, content in sent]
-        # Either batch order is fine; what matters is no interleaving.
+        # 任何批量订单都很好， 重要的是不要分开。
         assert contents in (chunks_a + chunks_b, chunks_b + chunks_a)
 
     def test_staggered_waiter_keeps_one_lock_and_registry_drains(self):
-        # The interleaving this fix exists for: the waiter must queue on the
-        # same lock while the holder's cleanup runs, never end up holding a
-        # fresh lock mid-batch, and the registry must drain once both finish.
+        # 连接此固定符存在:服务员必须在持卡人的清
+        # 理运行时同锁排队，永远不要最后握有一款新
+        # 鲜的锁中接克，登记器一旦完成后必须排出。
         ch, sent = self._recording_channel()
         text_a = "\n".join(f"先行批 第{i}段 " + "字" * 50 for i in range(400))
         text_b = "\n".join(f"后到批 第{i}段 " + "文" * 50 for i in range(400))
@@ -268,8 +268,8 @@ class TestSendWsChatSerialization:
 
         async def staggered():
             holder = asyncio.create_task(ch._send_ws(self._push("c1", text_a)))
-            # Let the holder get mid-batch, then queue the waiter on the same
-            # chat so its registration overlaps the holder's later chunks.
+            # 让持卡人得到中段的批次，然后排队服务员在同一
+            # 聊天上，这样注册就会与持卡人的后期块相重叠。
             for _ in range(3):
                 await asyncio.sleep(0)
             waiter = asyncio.create_task(ch._send_ws(self._push("c1", text_b)))
@@ -277,7 +277,7 @@ class TestSendWsChatSerialization:
 
         _run(staggered())
         contents = [content for _, content in sent]
-        # The holder started first and keeps the lock, so its batch is first.
+        # 持枪者先起后扣锁，因此其批次为先。
         assert contents == chunks_a + chunks_b
         assert ch._ws_send_locks == {}
         assert ch._ws_send_lock_users == {}
@@ -292,7 +292,7 @@ class TestSendWsChatSerialization:
         ch, sent = self._recording_channel()
         text = "x" * (_WECOM_MAX_CONTENT_BYTES * 12)
         _run(ch._send_ws(self._push("c1", text)))
-        assert sent  # the batch went out
+        assert sent  # 货运出去了
         assert ch._ws_send_locks == {}
         assert ch._ws_send_lock_users == {}
 
@@ -318,16 +318,16 @@ class TestSendWsChatSerialization:
             )
 
         _run(both())
-        # Different chats may interleave freely, but each chat's own chunks
-        # must arrive in order and complete.
+        # 不同的聊天可能自由进行互通，但每个
+        # 聊天的自有块必须有序地到达并完成。
         assert [c for chat, c in sent if chat == "chat-a"] == _split_for_byte_limit(text_a, _WECOM_MAX_CONTENT_BYTES)
         assert [c for chat, c in sent if chat == "chat-b"] == _split_for_byte_limit(text_b, _WECOM_MAX_CONTENT_BYTES)
 
 
 class TestEmojiBoundaries:
     def test_split_all_emoji_input_terminates_and_preserves(self):
-        # 4-byte emoji only: a byte cut lands mid-character, and the split must
-        # carry that character into the next chunk rather than dropping it.
+        # 4字节的emoji:一个字节切出地的中性，分
+        # 出地必须将这个字符带入下个块来，而不是丢出。
         text = "😀" * 10000
         chunks = _split_for_byte_limit(text, _WECOM_MAX_CONTENT_BYTES)
         assert len(chunks) == 2

@@ -29,8 +29,8 @@ class RuntimeFeatures:
 
     sandbox: bool | AgentMiddleware = True
     memory: bool | AgentMiddleware = False
-    # Explicit memory config for direct create_deerflow_agent(features=...) callers.
-    # The lead-agent AppConfig path passes resolved_app_config.memory directly.
+    # 明确记忆为直通 create_deerflow_agent (地貌=.)的来电者配置。
+    # 领跑特派员 AppConfig 人)出道 resolved_app_config 人). 相传直接出道。
     memory_config: MemoryConfig | None = None
     summarization: Literal[False] | AgentMiddleware = False
     subagent: bool | AgentMiddleware = False
@@ -42,7 +42,7 @@ class RuntimeFeatures:
 
 
 # ---------------------------------------------------------------------------
-# Middleware positioning decorators
+# 中件定位装饰器
 # ---------------------------------------------------------------------------
 
 

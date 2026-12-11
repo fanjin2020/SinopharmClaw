@@ -114,8 +114,8 @@ def _make_async_lifecycle_delegate(hook: str):
     return delegate
 
 
-# Async variants are named explicitly: startswith("a") would also catch the
-# sync after_model/after_agent.
+# Async变体被明确命名: startwith ("a") 也
+# 会接住同步 after_model / after_agent.
 _ASYNC_HOOKS = frozenset(hook for hook in (*_WRAP_HOOKS, *_LIFECYCLE_HOOKS) if hook[1:].startswith(("wrap", "before", "after")))
 
 
@@ -179,11 +179,11 @@ class IsolatedMiddleware(AgentMiddleware):
             inner_name = getattr(inner, "name", type(inner).__name__)
             name = f"extension:{source}:{inner_name}"
         self._name = graph_safe_middleware_name(name)
-        # Mirror the declared-contribution attributes LangChain reads off the
-        # middleware instance (factory.py: m.tools, m.state_schema,
-        # m.transformers). state_schema is a class attribute on the base but
-        # must be per-instance here: cached subclasses are shared across
-        # middlewares whose schemas differ.
+        # 镜像所申报的贡献属性 LangChain 从中软件实例
+        # factory.py 读取: m.tools,
+        # m.state_schema, m.transformers.
+        # state_schema 是基上的一个类属性，
+        # 但必须在这里进行平分:缓分类由不同策略的中软件共享。
         self.tools = getattr(inner, "tools", [])
         self.transformers = getattr(inner, "transformers", ())
         self.state_schema = getattr(inner, "state_schema", AgentMiddleware.state_schema)
@@ -253,9 +253,9 @@ class IsolatedMiddleware(AgentMiddleware):
             handler_error_traceback = None
             handler_succeeded = False
             try:
-                # The first contract slice is observational: a contributed
-                # wrapper may inspect the request but cannot substitute a new
-                # one after the host's policy/authorization layers have run.
+                # 第一个合同片段是观察:一个贡献的
+                # 包装器可以检查请求，但不能在主
+                # 机的政策/授权层运行后替换新的。
                 handler_result = handler(request)
             except BaseException as exc:
                 handler_error = exc

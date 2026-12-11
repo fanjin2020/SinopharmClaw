@@ -46,7 +46,7 @@ class TestHonchoConfig:
                 "unknown_key": True,
             }
         )
-        assert cfg.base_url == "https://api.honcho.dev"  # trailing slash stripped
+        assert cfg.base_url == "https://api.honcho.dev"  # 被剥去后
         assert cfg.workspace_overrides == {"user-1": "shared"}
         assert cfg.user_peer_overrides == {"user-1": "alice"}
         assert cfg.read_fail_closed is True
@@ -116,7 +116,7 @@ class TestHonchoConfig:
         if expected:
             assert HonchoConfig.from_backend_config(backend_config).allow_insecure_http is True
         else:
-            # The opt-in stays off, so the plaintext-http key guard still fires.
+            # 选择进入时不要动，所以Plaintext-http键后卫仍然起火。
             with pytest.raises(ValueError, match="allow_insecure_http"):
                 HonchoConfig.from_backend_config(backend_config)
 
@@ -395,10 +395,10 @@ class _FakeClient:
         self.calls: list[tuple[str, tuple]] = []
         self.representation_text = "ajayr likes concise answers"
         self.raise_on: str | None = None
-        # Which exception type _maybe_raise raises; default matches the real
-        # HonchoClient's contract. Tests override this to a non-HonchoRequestError
-        # (e.g. RuntimeError) to prove the manager's boundary excepts are broad,
-        # not narrowly typed to the client's own exception class.
+        # 哪个例外类型 _maybe_raise 升起。 默认匹配真实
+        # HonchoClient合同测试将它覆盖到非
+        # ...HonchoRequestError (e.g. RuntimeError),
+        # 以证明管理者的边界除外是宽的，而不是狭义地打入客户自己的例外类。
         self.raise_exc_cls: type[BaseException] = HonchoRequestError
         self.closed = False
         self.search_results = [{"content": "found", "peer_id": "deerflow", "session_id": "df-t", "created_at": "2026-01-01"}]
@@ -468,8 +468,8 @@ class TestHonchoManagerWrite:
     def test_add_maps_messages_to_peers(self):
         mgr, fake = _manager(workspace_overrides={"u1": "shared"}, user_peer_overrides={"u1": "alice"})
         mgr.add("t-1", [_msg("human", "please check the deploy"), _msg("ai", "deploy is green"), _msg("tool", "ignored")], user_id="u1")
-        # Session ids share the user-id path's collision-resistant derivation;
-        # computed, not hardcoded (see test_add_prefix_workspace_for_unmapped_user).
+        # 会话 IDs 共享用户- id 路径的相撞阻力衍生;
+        # 计算，未用硬码(见 test_add_prefix_workspace_for_unmapped_user )。
         sid = f"df-{_stable_id('t-1')}"
         assert ("messages", ("shared", sid, (("alice", "please check the deploy"), ("deerflow", "deploy is green")))) in fake.calls
         assert ("set_peers", ("shared", sid, ("alice", "deerflow"))) in fake.calls
@@ -487,16 +487,16 @@ class TestHonchoManagerWrite:
     def test_add_prefix_workspace_for_unmapped_user(self):
         mgr, fake = _manager()
         mgr.add("t-2", [_msg("human", "x")], user_id="bob@example.com")
-        # Computed via the same _stable_id formula the manager uses, not
-        # hardcoded, so this test doesn't silently drift from the real
-        # collision-resistant derivation (see TestHonchoIdentityDerivation).
+        # 通过管理器使用的同_stable_id公式计算，不是硬码，
+        # 因此这个测试不会从真正的抗相撞衍生物中默默地漂移(参见
+        # TestHonchoIdentityDerivation.
         expected_peer = _stable_id("bob@example.com")
         assert fake.calls[0] == ("peer", (f"deerflow-u-{expected_peer}", expected_peer))
 
     def test_add_swallows_backend_errors(self):
         mgr, fake = _manager()
         fake.raise_on = "messages"
-        mgr.add("t-3", [_msg("human", "x")], user_id="u1")  # must not raise
+        mgr.add("t-3", [_msg("human", "x")], user_id="u1")  # 不得举起
 
     def test_add_swallows_non_honcho_exceptions(self):
         """The boundary except is broad (except Exception), not narrowly typed
@@ -506,7 +506,7 @@ class TestHonchoManagerWrite:
         mgr, fake = _manager()
         fake.raise_on = "messages"
         fake.raise_exc_cls = RuntimeError
-        mgr.add("t-6", [_msg("human", "x")], user_id="u1")  # must not raise
+        mgr.add("t-6", [_msg("human", "x")], user_id="u1")  # 不得举起
 
     def test_add_truncates_long_content(self):
         mgr, fake = _manager(message_char_limit=10)
@@ -742,9 +742,9 @@ class TestHonchoIdentityDerivation:
         mgr, _ = _manager()
         raw_a = "user.name@example.com"
         raw_b = "user-name@example.com"
-        # Precondition: these two distinct raw ids really do collide under
-        # plain sanitize_id -- otherwise this test would not exercise the bug
-        # the collision-resistant derivation fixes.
+        # 先决条件:这两个不同的生化物确实在平原
+        # 下相撞 sanitize_id,否则这
+        # 项试验不会使虫子产生出抗相撞的衍生物。
         assert sanitize_id(raw_a) == sanitize_id(raw_b)
 
         ws_a, ws_b = mgr._workspace(raw_a), mgr._workspace(raw_b)
@@ -754,8 +754,8 @@ class TestHonchoIdentityDerivation:
 
     def test_user_peer_never_empty_for_degenerate_raw_id(self):
         mgr, _ = _manager()
-        # "!!!" sanitizes to "" (every character stripped); the default
-        # derivation must still produce a non-empty, usable peer/workspace id.
+        # “!” 将“ ” (每个字符都被剥去) 消毒。 默认的衍
+        # 生必须仍然产生一个非空的、 可用的对等/ 工作空间 ID。
         assert sanitize_id("!!!") == ""
         peer = mgr._user_peer("!!!")
         assert peer != ""

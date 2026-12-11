@@ -260,8 +260,8 @@ def test_keyed_lock_table_late_arrival_cannot_bypass_queued_waiter() -> None:
     time.sleep(0.05)
     assert not third_entered.is_set(), "third must queue on the live entry, not enter"
 
-    # Hand the entry off: first leaves, exactly one queued waiter gets in
-    # and parks inside its body on its release event.
+    # 将条目交给下: 首先是叶子，一个排队的侍者
+    # 进入， 并且停在身体内部， 在其释放活动上。
     release_first.set()
     first.join(timeout=10)
     deadline = time.monotonic() + 5
@@ -269,9 +269,9 @@ def test_keyed_lock_table_late_arrival_cannot_bypass_queued_waiter() -> None:
         time.sleep(0.01)
     assert second_entered.is_set() != third_entered.is_set(), "exactly one waiter holds the entry"
 
-    # A late arrival while a waiter is still queued must join the live
-    # entry (and therefore stay out until that waiter leaves), never enter
-    # through a freshly created second lock.
+    # 晚到时，当服务员仍在排队时，必须加入现
+    # 场入口(因此，在服务员离开之前，不要
+    # 离开),从不通过新创造的第二道锁进入。
     fourth = threading.Thread(target=participant, args=("fourth", fourth_started, fourth_entered, None))
     fourth.start()
     assert fourth_started.wait(timeout=5)

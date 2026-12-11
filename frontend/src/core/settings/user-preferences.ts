@@ -14,14 +14,14 @@ import { activatePreferences } from "./store";
 
 const PREFIX = "deerflow.preferences.";
 
-// The UI language the user reads DeerFlow in, reported by the I18nProvider.
-// The Gateway words scheduled-task IM notices in the account's `locale`
-// preference, so a running preference session keeps that preference equal
-// to this value (see `startUserPreferences`).
+// 使用者所读的 UI 语言 DeerFlow,由 I18nProvider 报告。
+// 电话网关已排定任务的单词 IM 账户中的通知 `locale`
+// 优先级，因此运行中的优先级保持该优先级与该值相等
+// (参见 `startUserPreferences`).
 let uiLocale: Locale | null = null;
 const uiLocaleListeners = new Set<() => void>();
 
-/** Record the UI language; a signed-in session saves it as `locale` when the account's differs. */
+/** 记录 UI 语言。在账户的不同时，一个签名的会话将其保存为 `locale`。 */
 export function reportUiLocale(locale: Locale) {
   if (uiLocale === locale) return;
   uiLocale = locale;
@@ -29,12 +29,12 @@ export function reportUiLocale(locale: Locale) {
 }
 
 /**
- * Keep the account's `locale` preference equal to the UI language: called by
- * the I18nProvider with its current locale (initial cookie/browser language
- * and every switch). Only a signed-in session with session auth writes it;
- * with auth disabled nothing is sent and the Gateway falls back to
- * `channel_connections.notification_locale`. Failures retry in the
- * background like the other preferences and never surface.
+ * 保持账户的 `locale` 偏好与 UI 语言相等:由
+ * I18nProvider 调用其当前语言(初始cookie/
+ * 浏览器语言和每个开关),只有有会话认证的签名会话才能写出;
+ * 自动失效的“不”字段被发送，网关则被退回到
+ * `channel_connections.notification_locale`。
+ * 失败在背景中重复，与其他首选项一样，永远不会浮出水面。
  */
 export function useSyncLocalePreference(locale: Locale) {
   useEffect(() => {
@@ -59,10 +59,10 @@ export function preferencesFromSettings(settings: LocalSettings): Preferences {
   };
 }
 
-/** Network lifecycle is attached to the authenticated workspace, never render. */
+/** 网络生命周期被附着在经过认证的工作空间上，从不渲染。 */
 export function startUserPreferences(userId: string) {
   const key = `${PREFIX}${userId}`;
-  // sessionStorage is tab-local; a sibling tab cannot overwrite our outbox.
+  // sessionStorage 是标签本地化的。 兄弟姐妹标签不能覆盖我们的发件箱。
   const outbox = `${key}.pending`;
   const abort = new AbortController();
   let stopped = false;
@@ -84,8 +84,8 @@ export function startUserPreferences(userId: string) {
       },
     );
     if (response.status === 409 || response.status === 403) {
-      // A cookie can switch accounts in another tab before useAuth updates.
-      // Keep this account's outbox, but never retry it under the new identity.
+      // 饼干可以在 useAuth 更新前在另一个分页中切换账户。
+      // 保留这个账户的发包箱， 但从来没有在新身份下重新尝试它。
       stop();
     }
     if (!response.ok)
@@ -93,22 +93,22 @@ export function startUserPreferences(userId: string) {
     return response;
   };
   let apply: (value: Preferences) => void = () => undefined;
-  // What the account currently holds (confirmed plus pending edits), whether
-  // the server's copy has been read at least once, and whether that Gateway
-  // knows the `locale` preference (an older one rejects unknown fields, which
-  // would hold every other preference edit in the outbox).
+  // 账户目前持有什么(确认加待编辑),服务器的
+  // 复制是否至少读过一次，以及网关是否知道
+  // `locale` 的偏好(一个更老的拒绝未知
+  // 字段，它会让出箱中的其他偏好都保留编辑).
   let effective: Preferences = {};
   let remoteLoaded = false;
   let localeSupported = false;
-  // The UI language this session last reconciled with the account.
+  // 本次会话最后一次与账户对账的 UI 语言。
   let syncedLocale: Locale | null = null;
   const syncLocale = () => {
     if (stopped || !remoteLoaded || !localeSupported || uiLocale === null)
       return;
-    // Once per session (after the first read) and on every language switch.
-    // A later read showing another device's language is not written back, so
-    // two devices in different languages do not overwrite each other on
-    // every focus.
+    // 每会(先读后)和每语言开关一次。
+    // 后一读会显示另一个设备的语言
+    // 不回写，因此不同语言的两个设
+    // 备不会在每一个焦点上相覆盖。
     if (syncedLocale === uiLocale) return;
     syncedLocale = uiLocale;
     if (effective.locale === uiLocale) return;
@@ -139,7 +139,7 @@ export function startUserPreferences(userId: string) {
       apply: (value) => {
         effective = value;
         apply(value);
-        // After the first read: save the UI language if the account differs.
+        // 第一篇后读作:如果账户有差异，则保留 UI 语言。
         syncLocale();
       },
       savePending: (value) => {

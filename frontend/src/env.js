@@ -3,8 +3,8 @@ import { z } from "zod";
 
 export const env = createEnv({
   /**
-   * Specify your server-side environment variables schema here. This way you can ensure the app
-   * isn't built with invalid env vars.
+   * 在此指定您的服务器侧环境变量方案。 这样您可以
+   * 确保应用程序不是用无效的内存 vars 构建。
    */
   server: {
     GITHUB_OAUTH_TOKEN: z.string().optional(),
@@ -14,8 +14,8 @@ export const env = createEnv({
   },
 
   /**
-   * Specify your client-side environment variables schema here. This way you can ensure the app
-   * isn't built with invalid env vars. To expose them to the client, prefix them with
+   * 在此指定您的客户端环境变量方案。 这样您可以确保应用程序不是用
+   * 无效的内存 vars 构建的。 要向客户端曝光， 请在前置中添加
    * `NEXT_PUBLIC_`.
    */
   client: {
@@ -25,8 +25,8 @@ export const env = createEnv({
   },
 
   /**
-   * You can't destruct `process.env` as a regular object in the Next.js edge runtimes (e.g.
-   * middlewares) or client-side so we need to destruct manually.
+   * 你无法摧毁 `process.env` 作为常规对象在 Next.js 边缘运行时间( O)e.g.
+   * 中间软件)或客户端方，所以我们需要手动去除。
    */
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
@@ -38,13 +38,13 @@ export const env = createEnv({
     GITHUB_OAUTH_TOKEN: process.env.GITHUB_OAUTH_TOKEN,
   },
   /**
-   * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially
-   * useful for Docker builds.
+   * 运行 `build` 或减减 `dev` 与
+   * `SKIP_ENV_VALIDATION` 以跳过内存验证。这对 Docker 建楼。
    */
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   /**
-   * Makes it so that empty strings are treated as undefined. `SOME_VAR: z.string()` and
-   * `SOME_VAR=''` will throw an error.
+   * 使得空字符串被视作未定义的字符串 `SOME_VAR: z.string()`
+   * 和 `SOME_VAR=''` 会丢出一个错误。
    */
   emptyStringAsUndefined: true,
 });

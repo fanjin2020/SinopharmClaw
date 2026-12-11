@@ -35,7 +35,7 @@ def test_existing_file_returns_full_signature(tmp_path: Path):
     mtime, size, digest = signature
     assert mtime == cfg.stat().st_mtime
     assert size == cfg.stat().st_size
-    assert isinstance(digest, str) and len(digest) == 64  # sha256 hexdigest
+    assert isinstance(digest, str) and len(digest) == 64  # 沙256六级
 
 
 def test_content_change_changes_signature_even_with_same_mtime_and_size(tmp_path: Path):
@@ -47,16 +47,16 @@ def test_content_change_changes_signature_even_with_same_mtime_and_size(tmp_path
     assert before is not None
     recorded_mtime, recorded_size = before[0], before[1]
 
-    cfg.write_text('{"server": "srv9"}', encoding="utf-8")  # same length, different content
+    cfg.write_text('{"server": "srv9"}', encoding="utf-8")  # 相同的长度，不同的内容
     os.utime(cfg, (recorded_mtime, recorded_mtime))
-    assert cfg.stat().st_mtime == recorded_mtime  # guard: mtime truly unchanged
-    assert cfg.stat().st_size == recorded_size  # guard: size truly unchanged too
+    assert cfg.stat().st_mtime == recorded_mtime  # 守护: 时间真的没有变化
+    assert cfg.stat().st_size == recorded_size  # 守护:大小也完全不变
 
     after = get_config_signature(cfg)
     assert after is not None
     assert after[0] == before[0]
     assert after[1] == before[1]
-    assert after[2] != before[2]  # only the digest catches the swap
+    assert after[2] != before[2]  # 只有文摘能接取交换
 
 
 def test_signature_type_alias_shape():
@@ -86,7 +86,7 @@ def test_read_config_with_signature_describes_exactly_the_bytes_it_returns(tmp_p
     data, signature = read_config_with_signature(cfg)
 
     assert data == b"log_level: info\n"
-    assert signature == get_config_signature(cfg)  # a stable file yields the same signature either way
+    assert signature == get_config_signature(cfg)  # 稳定文件生成相同的签名， 无论是哪种方式
     assert signature[1] == len(data)
     assert signature[2] == hashlib.sha256(data).hexdigest()
 
@@ -117,7 +117,7 @@ def test_read_config_with_signature_signs_the_bytes_even_when_stat_is_stale(tmp_
     def stat_then_grow(self: Path, *args, **kwargs):
         nonlocal fired
         result = original_stat(self, *args, **kwargs)
-        if self == cfg and not fired:  # the file grows between the stat and the read
+        if self == cfg and not fired:  # 文件在 stat 和读取之间增长
             fired = True
             with cfg.open("ab") as handle:
                 handle.write(b"# appended after stat\n")
@@ -142,7 +142,7 @@ def test_read_config_with_signature_hashes_the_bytes_it_returns_not_a_second_rea
     def read_then_rewrite(self: Path):
         nonlocal fired
         data = original_read_bytes(self)
-        if self == cfg and not fired:  # the file is rewritten right after the first read
+        if self == cfg and not fired:  # 文件在第一次读取后正重写
             fired = True
             cfg.write_bytes(b"log_level: debug\n")
         return data

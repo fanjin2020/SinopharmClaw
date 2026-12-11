@@ -36,8 +36,8 @@ def test_unmarked_location_raises_instead_of_scanning_nothing(tmp_path: Path):
 
 
 def test_cli_shims_delegate_to_their_detectors(capsys: pytest.CaptureFixture[str]):
-    # conftest puts scripts/ on sys.path; --help proves the shim resolves and
-    # invokes the right detector main without running a scan.
+    # conftest将脚本/放入 sys.path; --help
+    # 证明了shim解析并引用了右侧的探测器主干线而无需运行扫描。
     import detect_blocking_io_static
     import detect_thread_boundaries
     import scan_changed_blocking_io

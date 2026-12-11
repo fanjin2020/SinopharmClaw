@@ -55,16 +55,16 @@ from deerflow.config import get_app_config
 
 logger = logging.getLogger(__name__)
 
-# Keyed Search API: full surface, higher limits, needs YDC_API_KEY.
+# 键入搜索 API:全平面，更高限度，需要 YDC_API_KEY.
 _YOUCOM_SEARCH_ENDPOINT = "https://api.you.com/v1/search"
-# Keyless endpoint: no auth header, free tier. Sending a key here is rejected.
+# 无密钥端点: 没有认证头， 自由级。 在此发送密钥被拒绝。
 _YOUCOM_KEYLESS_ENDPOINT = "https://api.you.com/v1/agents/search"
 _DEFAULT_MAX_RESULTS = 5
-# You.com clamps `count` to 1-100 server-side; clamp here too to mirror it.
+# You.com 夹子 `count` 到服务器侧1-100;夹子在这里也来做镜像。
 _MAX_RESULTS_CAP = 100
 _TIMEOUT_S = 30.0
-# Actionable hints for the failures an operator can actually fix. Any other
-# status just reports its code.
+# 操作员可以实际修复的故障的可操
+# 作提示。 其它状态只报告其代码。
 _STATUS_HINTS = {
     401: "invalid or expired YDC_API_KEY",
     402: "You.com credit balance depleted",
@@ -174,9 +174,9 @@ async def web_search_tool(query: str, max_results: int | None = None) -> str:
         query: Search keywords describing what you want to find. Be specific for better results.
         max_results: Maximum number of search results to return. If omitted, uses the configured value (default 5). Clamped to 1-100.
     """
-    # Config resolution can read files; keep it off the event loop.
+    # 配置解析可以读取文件。 使其远离事件循环。
     api_key, configured_max_results = await asyncio.to_thread(_resolve_tool_settings, "web_search")
-    # Honor the caller-supplied max_results; fall back to config only when omitted.
+    # 荣誉呼叫者提供 max_results;只有在省略时才恢复到配置。
     if max_results is None:
         max_results = configured_max_results
     count = _DEFAULT_MAX_RESULTS if max_results is None else _count_for_request(max_results)
@@ -205,8 +205,8 @@ async def web_search_tool(query: str, max_results: int | None = None) -> str:
     sections = data.get("results")
     if not isinstance(sections, dict):
         sections = {}
-    # `count` applies per section, so web + news together can exceed it. Web
-    # results lead; the merged list is trimmed back to what the caller asked for.
+    # `count` 每个区块适用，因此web+新闻一起可
+    # 以超过。 Web结果领先。合并列表被修剪回调者要求的。
     results = [r for section in ("web", "news") for r in (sections.get(section) or []) if isinstance(r, dict)]
     if not results:
         return json.dumps({"error": "No results found", "query": query}, ensure_ascii=False)

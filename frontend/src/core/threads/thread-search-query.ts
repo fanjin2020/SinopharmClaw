@@ -59,8 +59,8 @@ export function buildThreadsSearchQueryOptions(
       const initialOffset = params.offset ?? 0;
       const DEFAULT_PAGE_SIZE = 50;
 
-      // Preserve prior semantics: if a non-positive limit is explicitly provided,
-      // delegate to a single search call with the original parameters.
+      // 保留前语义:如果明确给出了非正值限制，
+      // 则授权给一个带有原始参数的单一搜索呼叫。
       if (maxResults !== undefined && maxResults <= 0) {
         const response =
           await apiClient.threads.search<AgentThreadState>(params);

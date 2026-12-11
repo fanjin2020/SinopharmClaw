@@ -88,9 +88,9 @@ def test_gateway_reads_the_key_from_the_app_secret(replicas: str) -> None:
 
     assert reference["name"].endswith("-app")
     assert reference["key"] == CREDENTIALS_KEY_ENV_VAR
-    # Optional so a user-managed existingAppSecret without the key still boots: the
-    # Gateway's own startup gate refuses a multi-instance deployment that stores
-    # credentials without it, and leaves the others alone.
+    # 如此选择用户管理 existingAppSecret,
+    # 没有了钥匙还靴: 网关自己的起步门拒绝多
+    # 层部署，没有它就存储凭据，而让其他的单独存在。
     assert reference["optional"] is True
 
 

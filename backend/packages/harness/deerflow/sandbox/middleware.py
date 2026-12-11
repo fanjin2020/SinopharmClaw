@@ -91,17 +91,17 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
     def _prepare_agent_skill_projection(self, thread_id: str, *, user_id: str):
         """Build the run's physical skill view before any sandbox is reused."""
         if not self._owns_agent_skill_projection:
-            # Subagents inherit the lead's thread id and sandbox state. Their
-            # skill lists scope discovery/activation only; rebuilding here
-            # would widen or narrow the shared filesystem for every concurrent
-            # agent using this sandbox.
+            # 子智能体继承线索会话编号和编号沙箱状
+            # 态。他们的技能只列出范围发现/激活。
+            # 在这里重建将扩大或缩小每个并行文件
+            # 的共享系统。 智能体使用此选项沙箱。
             return None
 
         from deerflow.config.paths import get_paths
 
-        # Preserve the zero-copy shared view for ordinary threads. A thread
-        # that previously used a restricted Agent keeps its stable mount root;
-        # an unrestricted run repopulates that root with all enabled skills.
+        # 保留普通的零副本共享视图会话。 A 会话
+        # 之前使用限制的智能体保持其稳定的上架根;
+        # 使用所有启用的技能，无限制地运行会重新聚集根。
         if self._available_skills is None and not get_paths().thread_skills_view_dir(thread_id, user_id=user_id).exists():
             return None
 
@@ -109,9 +109,9 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
         if not provider.supports_agent_skill_isolation:
             if self._available_skills is not None:
                 raise SandboxRuntimeError(f"Sandbox provider {provider.__class__.__name__} cannot enforce per-Agent skill filesystem isolation")
-            # The thread projection may have been created under a different
-            # provider. An unrestricted run does not need that policy view and
-            # may safely use this provider's ordinary shared skill behavior.
+            # 预测会话可能是在不同的提供方下创建的。
+            # 不受限制的运行不需要这种政策观点，并且可以
+            # 安全地使用这个提供方普通的共享技能行为。
             return None
 
         from deerflow.config import get_app_config
@@ -237,26 +237,26 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
         projection = self._prepare_agent_skill_projection(thread_id, user_id=user_id)
         owner_id = ensure_sandbox_lease_owner(runtime.context)
 
-        # Preserve lazy initialization for threads that use the shared view.
-        # A policy-scoped view is acquired eagerly so an old shared-view
-        # sandbox cannot survive into this run through checkpoint state.
+        # 保留懒惰初始化，用于会话使用同感视图。
+        # 政策性观点被急切地获得，所以旧的共
+        # 享观点沙箱无法活到这一步检查点状态。
         if self._lazy_init and projection is None:
-            # Bind the execution lease only when a sandbox-backed tool actually
-            # touches the persisted sandbox. Runs that only answer or return a
-            # terminal Command must not leave an unused owner behind when the
-            # graph bypasses after_agent.
+            # 只有在沙盒后的工具实际触及到持续沙箱时
+            # 才将执行租赁捆绑起来。运行时，只有回答或
+            # 返回终端命令时，不能在图 after_agent
+            # 绕行时将未使用的所有者留下。
             return super().before_agent(state, runtime)
 
         existing_sandbox_id = self._read_sandbox_id_from_state(state)
         if existing_sandbox_id is None or projection is not None:
-            # Phase 3: enforce sandbox:execute authorization before acquiring
-            # (eager path). On deny, skip the eager acquisition instead of
-            # raising: an exception here is outside any tool call, so it would
-            # surface as a run-level graph error rather than the RFC §9
-            # friendly ToolMessage. Shared-view runs skip and defer to the lazy
-            # gate inside ``ensure_sandbox_initialized``. Policy-scoped runs
-            # abort here because retaining an older checkpointed sandbox would
-            # bypass the new filesystem view.
+            # 阶段3: 在获取(eager path)前执行沙箱: 在获
+            # 取(eager path)之前执行授权。 在拒绝时， 跳过
+            # 急于获取而不是升起: 这里有一个例外工具调用， 因此它会作
+            # 为一个运行级的图表错误浮出水面， 而不是 RFC §9 友
+            # 好 ToolMessage。 共享视图会跳过并服从懒惰者。
+            # 门内 ``ensure_sandbox_initialized``。
+            # Policy- spectord 运行在此中
+            # 止， 因为保留一个旧的检查点沙箱将绕过新的文件系统视图。
             try:
                 authorize_sandbox_execution(
                     context=runtime.context or {},
@@ -264,9 +264,9 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
                 )
             except SandboxAuthorizationError:
                 if projection is not None:
-                    # An explicit skill policy cannot leave a checkpointed,
-                    # previously shared sandbox reusable by downstream tools.
-                    # Abort this run before the model can reach that state.
+                    # 明确的技能政策不能让以前共用
+                    # 的检查站沙箱重新使用下游工具。
+                    # 在模型到达状态前中止运行。
                     raise
                 logger.info("Sandbox execution denied for this role; skipping eager sandbox acquisition (thread_id=%s)", thread_id)
                 return None
@@ -326,9 +326,9 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
             if not isinstance(message, HumanMessage):
                 continue
             candidate = read_human_input_response(message.additional_kwargs)
-            # A network decision is actionable only when it is the current
-            # user turn. Stop at the newest HumanMessage so an older persisted
-            # card response cannot be re-applied after ordinary conversation.
+            # 网络决定只有在当前用户转弯时才能被执行。 请
+            # 停止最新 HumanMessage, 因此在普
+            # 通对话后无法重新应用一个更古老的恒定卡响应。
             if candidate is None or candidate["source"] != NETWORK_POLICY_HUMAN_INPUT_SOURCE:
                 return
             response = candidate
@@ -369,10 +369,10 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
 
         existing_sandbox_id = self._read_sandbox_id_from_state(state)
         if existing_sandbox_id is None or projection is not None:
-            # Phase 3: enforce sandbox:execute authorization before acquiring
-            # (eager path, async counterpart of the gate in before_agent). On
-            # deny, shared-view runs skip and defer to the lazy tool gate;
-            # policy-scoped runs abort before an older sandbox can be reused.
+            # 阶段3:在获取前执行沙箱:执行授权(eager
+            # path,同门对应的 before_agent )
+            # . 拒绝时，共享视图会跳过并服从懒惰的工具门;
+            # 政策范围运行在老一点沙箱可以再利用之前中止。
             try:
                 await authorize_sandbox_execution_async(
                     context=runtime.context or {},
@@ -431,16 +431,16 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
 
     @override
     def before_model(self, state: SandboxMiddlewareState, runtime: Runtime) -> dict | None:
-        # LangChain registers both halves of this hook as one graph node. An
-        # async-only override would make compiled invoke()/stream() fail even
-        # with prewarm disabled. Sync runs retain ordinary lazy acquisition.
+        # LangChain 将这个钩子的一半都登记为一个图节点。
+        # 仅使用一个自动连接即可使编译的引用( () /stream
+        # 失败， 即使预温已禁用。 Sync 运行保留普通的懒取。
         return super().before_model(state, runtime)
 
     @override
     async def abefore_model(self, state: SandboxMiddlewareState, runtime: Runtime) -> dict | None:
-        # This deliberately starts but does not await acquisition. The model's
-        # first response then overlaps Docker startup; the first sandbox tool
-        # claims the same task through ensure_sandbox_initialized_async().
+        # 这本作有意开始但并不等待获得。 模型的第一个响应随后重叠了
+        # Docker 启动。 第一个沙箱工具声称通过
+        # ensure_sandbox_initialized_async ()完成同样的任务。
         if self._lazy_init and state.get("sandbox") is None:
             start_sandbox_prewarm(state, runtime)
         return await super().abefore_model(state, runtime)
@@ -451,8 +451,8 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
         if sandbox is not None:
             sandbox_id = sandbox["sandbox_id"]
             if fork_restored:
-                # The wrapped value replays the parent thread's sandbox state;
-                # releasing it here would evict the parent's warm sandbox.
+                # 包裹值重放母体会话的状态沙箱;
+                # 释放它会驱赶父母的温暖沙箱。
                 logger.info(f"Not releasing fork-restored sandbox {sandbox_id}")
                 return None
             logger.info(f"Releasing sandbox {sandbox_id}")
@@ -475,7 +475,7 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
                 provider.release(sandbox_id)
             return None
 
-        # No sandbox to release
+        # 否沙箱，可释放
         return super().after_agent(state, runtime)
 
     @override
@@ -485,8 +485,8 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
         if sandbox is not None:
             sandbox_id = sandbox["sandbox_id"]
             if fork_restored:
-                # The wrapped value replays the parent thread's sandbox state;
-                # releasing it here would evict the parent's warm sandbox.
+                # 包裹值重放母体会话的状态沙箱;
+                # 释放它会驱赶父母的温暖沙箱。
                 logger.info(f"Not releasing fork-restored sandbox {sandbox_id}")
                 return None
             logger.info(f"Releasing sandbox {sandbox_id}")
@@ -505,22 +505,22 @@ class SandboxMiddleware(AgentMiddleware[SandboxMiddlewareState]):
             )
             return None
 
-        # No sandbox to release
+        # 否沙箱，可释放
         return await super().aafter_agent(state, runtime)
 
     # ------------------------------------------------------------------
-    # Tool-call wrappers: persist lazily-acquired sandbox state into the
-    # graph state via Command(update=...).
+    # 工具调用包装:通过命令(update
+    # =.)将持续懒惰获得沙箱状态入图态。
     #
     # Background:
-    #   ``ensure_sandbox_initialized*`` in ``deerflow.sandbox.tools`` mutates
-    #   ``runtime.state["sandbox"]`` directly. That mutation is local to the
-    #   current tool invocation and is NOT picked up by LangGraph's channel
-    #   reducer, so subsequent graph steps (and downstream consumers such as
-    #   ``ToolOutputBudgetMiddleware`` and the sub-agent ``task_tool``)
-    #   cannot observe the sandbox id. Wrapping the tool call lets us detect
-    #   a fresh lazy init by diffing the state snapshot before/after the
-    #   handler and emit a proper state update via ``Command``.
+    #   ``ensure_sandbox_initialized*``
+    #   ``deerflow.sandbox.tools`` 中的变异 ``runtime.state["sandbox"]``
+    #   直接。 该变异是本地到当前工具引用的，被 LangGraph
+    #   的通道减速器所取取出 NOT,因此后续的图级(和下游消费者如
+    #   ``ToolOutputBudgetMiddleware`` 和子代理 ``task_tool`` ).
+    #   无法观察沙箱编号。 工具调用透过处理器
+    #   在前/后播放状态快照， 并发布一个适当
+    #   的状态更新， ``Command``.
     # ------------------------------------------------------------------
 
     @staticmethod

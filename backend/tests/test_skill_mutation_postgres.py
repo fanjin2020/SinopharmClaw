@@ -63,7 +63,7 @@ async def test_run_deletion_waits_for_publication_source_share_lock():
             await asyncio.gather(deleting, return_exceptions=True)
         await async_engine.dispose()
         sync_engine.dispose()
-        # Exact, randomly-created test schema only; never a configured schema.
+        # 精确， 随机创建的测试计划。 从未配置过的计划。
         with admin.begin() as connection:
             connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
         admin.dispose()

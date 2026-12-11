@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 set -e
 
-# Colors for output
+# 输出的颜色
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+NC='\033[0m' # 无颜色
 
-# Get script directory
+# 获取脚本目录
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 DOCKER_DIR="$PROJECT_ROOT/docker"
 
-# Docker Compose command with project name.
-# Use a filename relative to DOCKER_DIR (we always `cd` there) so Windows
-# Docker Desktop does not receive a Git Bash `/c/...` path it cannot open.
+# Docker Compose 命令有项目名称。
+# 使用相对 DOCKER_DIR 的文件名( 我们总是 `cd` ) 所以 Windows
+# Docker 桌面没有获得 Git Bash `/c/...` 路径， 它无法打开。
 COMPOSE_FILE="docker-compose-dev.yaml"
-# Dev stack project name. `logs --prod` swaps both values for the production
-# stack started by `make up` (scripts/deploy.sh: project `deer-flow`).
+# Dev stack 项目名称。 `logs --prod` 将两个值相换为由 `make up`
+# 开始的生产堆栈(scripts/ deploy.sh: project `deer-flow`.).
 COMPOSE_PROJECT="deer-flow-dev"
-# Selected by require_compose_version: prefer the V2 plugin, else hyphenated binary.
-# Kept as an array so "docker compose" stays two words under set -u / quoting.
+# 由 require_compose_version 所选: 更喜欢 V2 插件，其他为连字符二进制。
+# 将“ docker Compose ” 保留在集合- u/ 引用下两个字。
 COMPOSE_BIN=(docker compose)
 
 _refresh_compose_cmd() {
@@ -28,9 +28,9 @@ _refresh_compose_cmd() {
 }
 _refresh_compose_cmd
 
-# Both compose files mark their env_file entries optional with the long-form
-# `- path: ... / required: false` syntax, understood by Compose v2.24.0 and up.
-# Older clients abort while parsing the file, before any preflight below can run.
+# 两个 Compose 文件都用长式 `- path:... / required: false`
+# 语法来标记它们的 env_file 条目可选性，由 Compose v2.24.0和上通理解。
+# 旧客户端在解析文件时中止， 之前， 下面的任何飞行前都可以运行。
 COMPOSE_MIN_VERSION="2.24.0"
 
 ensure_from_example() {
@@ -61,12 +61,12 @@ require_compose_file() {
     exit 1
 }
 
-# Prefer the Compose V2 plugin (`docker compose`); fall back to the legacy
-# hyphenated binary (`docker-compose`) when the plugin is missing. Whatever
-# binary answers is retained in COMPOSE_BIN / COMPOSE_CMD so start/logs/stop/
-# restart use the same executable. Must run in the current shell (not $(...))
-# so the COMPOSE_BIN assignment survives. Direct callers get no such check:
-# see CONTRIBUTING.md.
+# 更喜欢 Compose V2 插件( 切换为`docker compose`);
+# 倒回遗留的连字符二进制(`docker-compose`) 插件丢失时。无论二
+# 进制答案保留在 COMPOSE_BIN / COMPOSE_CMD 因此，启动/日
+# 志/停止/重新启动使用相同的可执行文件。必须在当前 shell 中运行(不是$(.
+# )),所以 COMPOSE_BIN 任务存活。直接呼叫者不会得到这样的检查 :
+# 见 CONTRIBUTING.md.
 _probe_compose() {
     local out
 
@@ -88,8 +88,8 @@ _probe_compose() {
     return 1
 }
 
-# Fail with an actionable message instead of the parser error an older client
-# emits for the optional env_file syntax.
+# 无法使用可操作消息代替解析器错误， 旧客
+# 户端会为可选语法 env_file 发布。
 require_compose_version() {
     local raw major minor min_major min_minor
 
@@ -122,38 +122,38 @@ require_compose_version() {
     exit 1
 }
 
-# Compose interpolates ${DEER_FLOW_ROOT} into host-side paths
-# (DEER_FLOW_HOST_BASE_DIR, THREADS_HOST_PATH) that AIO/provisioner sandbox
-# modes bind-mount. Unset, those render as /backend/.deer-flow — a plausible
-# looking absolute path on the wrong root, so mounts silently miss the checkout.
+# Compose 插值 ${DEER_FLOW_ROOT} 输入主机侧路径( E)
+# DEER_FLOW_HOST_BASE_DIR, THREADS_HOST_PATH),
+# 该 AIO/ 备注沙箱模式绑定挂载。未设置，那些渲染为 /backend/.deer-flow
+# —— 一条看似是非的绝对路径，在错误的根上，所以默默地挂起，错过了结账。
 ensure_deer_flow_root() {
     if [ -z "$DEER_FLOW_ROOT" ]; then
         export DEER_FLOW_ROOT="$PROJECT_ROOT"
     fi
 }
 
-# Read-only with respect to configuration; safe for logs/stop/restart.
+# 配置只读。对日志/站/启动安全。
 compose_preflight() {
     require_compose_file
     require_compose_version
     ensure_deer_flow_root
 }
 
-# Only `start` may create files. Compose env_file entries fail closed on Windows
-# when .env is missing ("The specified file cannot be found" /
-# "Le fichier spécifique est introuvable").
+# 只有 start 可以创建文件。Windows
+# 下缺少 .env 时，Compose 的
+# env_file 会拒绝继续，并报告文件找不到。
 ensure_env_files() {
     ensure_from_example "$PROJECT_ROOT/.env" "$PROJECT_ROOT/.env.example" ".env"
     ensure_from_example "$PROJECT_ROOT/frontend/.env" "$PROJECT_ROOT/frontend/.env.example" "frontend/.env"
 }
 
-# start runs Compose from docker/ without --env-file, so ${VAR} interpolation in
+# 启动从 Docker/ 运行 Compose, 不包含 -- env- file, 所以 ${VAR} 插入
 # docker-compose-dev.yaml sees the shell only, never the checkout .env. Export
-# the .env values that interpolation consumes; a value already set in the shell
-# (even empty) wins, as it does for Compose. AUTH_TRUSTED_PROXIES and
-# DEER_FLOW_CREDENTIALS_KEY belong here because the Gateway's `environment:`
-# entries (defaulting to nginx and to empty) outrank the same keys loaded through
-# env_file and would replace the operator's values.
+# 内插所消耗的.env值。 已经设置在外壳(甚至空)中的值获胜，如同
+# 它对于 Compose. AUTH_TRUSTED_PROXIES
+# 和 DEER_FLOW_CREDENTIALS_KEY 一样，因为
+# 网关's `environment:` 's(默认为nginx和空)
+# 条目的分数超过所装入的同键 env_file,并将取代操作者的值。
 load_proxy_env_from_dotenv() {
     local env_file="$PROJECT_ROOT/.env"
     local var
@@ -184,23 +184,23 @@ detect_sandbox_mode() {
     bash "$SCRIPT_DIR/sandbox-mode.sh" "$PROJECT_ROOT/config.yaml"
 }
 
-# Cleanup function for Ctrl+C
+# Ctrl+C 的清理函数
 cleanup() {
     echo ""
     echo -e "${YELLOW}Operation interrupted by user${NC}"
     exit 130
 }
 
-# Set up trap for Ctrl+C
+# 为 Ctrl+C 设置陷阱
 trap cleanup INT TERM
 
 docker_available() {
-    # Check that the docker CLI exists
+    # 请检查docker CLI 是否存在
     if ! command -v docker >/dev/null 2>&1; then
         return 1
     fi
 
-    # Check that the Docker daemon is reachable
+    # 检查一下 Docker 可达守护进程
     if ! docker info >/dev/null 2>&1; then
         return 1
     fi
@@ -208,7 +208,7 @@ docker_available() {
     return 0
 }
 
-# Initialize: pre-pull the sandbox image so first Pod startup is fast
+# 初始化: 预装沙箱图像， 所以第一个 Pod 启动速度快
 init() {
     echo "=========================================="
     echo "  DeerFlow Init — Pull Sandbox Image"
@@ -217,11 +217,11 @@ init() {
 
     SANDBOX_IMAGE="enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest"
 
-    # Detect sandbox mode from config.yaml
+    # 检测沙箱模式来自 config.yaml
     local sandbox_mode
     sandbox_mode="$(detect_sandbox_mode)"
 
-    # Skip image pull for local sandbox mode (no container image needed)
+    # 跳过本地沙箱模式的图像拉动( 不需要容器图像)
     if [ "$sandbox_mode" = "local" ]; then
         echo -e "${GREEN}Detected local sandbox mode — no Docker image required.${NC}"
         echo ""
@@ -271,7 +271,7 @@ init() {
     echo -e "${YELLOW}Next step: make docker-start${NC}"
 }
 
-# Start Docker development environment
+# 启动 Docker 发展环境
 start() {
     local sandbox_mode
     local services
@@ -287,7 +287,7 @@ start() {
     echo "=========================================="
     echo ""
 
-    # Validate the toolchain before creating any config files below.
+    # 在下面创建任何配置文件之前验证工具链。
     compose_preflight
 
     sandbox_mode="$(detect_sandbox_mode)"
@@ -298,14 +298,14 @@ start() {
         COMPOSE_CMD="$COMPOSE_CMD --profile provisioner"
     fi
 
-    # Only aio mode (AioSandboxProvider without provisioner_url) needs the host
-    # Docker socket. Mount it via the opt-in docker-compose.dood.yaml overlay so
-    # the default (local) and provisioner modes never expose the host daemon.
-    # Mounting the socket = root-equivalent host control; see SECURITY.md.
+    # 只有aio模式 AioSandboxProvider 没有 provisioner_url,
+    # 需要主机 Docker 套接字。通过选入模式 docker-compose.dood.yaml
+    # 挂载它，所以默认(局部)和提供模式永远不暴露主机守护进程。
+    # 正在挂载套接字 = root等同主机控件。见 SECURITY.md.
     if [ "$sandbox_mode" = "aio" ]; then
         local docker_socket="${DEER_FLOW_DOCKER_SOCKET:-/var/run/docker.sock}"
         if [ ! -S "$docker_socket" ]; then
-            # On Windows (Git Bash / MSYS), Docker Desktop mounts the default
+            # 在 Windows (Git Bash / MSYS ), Docker 桌面挂载默认
             # /var/run/docker.sock into containers even though no host socket file exists.
             if [ "$docker_socket" = "/var/run/docker.sock" ] && [[ "$(uname -s)" =~ ^(MINGW|MSYS|CYGWIN) ]] && docker info >/dev/null 2>&1; then
                 :
@@ -327,12 +327,12 @@ start() {
     fi
     echo ""
     
-    # Set by compose_preflight above; shown because the provisioner turns it into
-    # host-side bind-mount paths.
+    # 由上方 compose_preflight 设定。
+    # 显示是因为提供方将其变为主机侧绑定挂载路径。
     echo -e "${BLUE}Using DEER_FLOW_ROOT=$DEER_FLOW_ROOT${NC}"
     echo ""
 
-    # Ensure config.yaml exists before starting.
+    # 确保 config.yaml 在开始前存在。
     if [ ! -f "$PROJECT_ROOT/config.yaml" ]; then
         if [ -f "$PROJECT_ROOT/config.example.yaml" ]; then
             cp "$PROJECT_ROOT/config.example.yaml" "$PROJECT_ROOT/config.yaml"
@@ -354,8 +354,8 @@ start() {
         fi
     fi
 
-    # Ensure extensions_config.json exists as a file before mounting.
-    # Docker creates a directory when bind-mounting a non-existent host path.
+    # 确保 extensions_config.json 在挂起前作为文件存在。
+    # Docker 绑定挂载不存在的主机路径时创建目录。
     if [ ! -f "$PROJECT_ROOT/extensions_config.json" ]; then
         if [ -f "$PROJECT_ROOT/extensions_config.example.json" ]; then
             cp "$PROJECT_ROOT/extensions_config.example.json" "$PROJECT_ROOT/extensions_config.json"
@@ -386,8 +386,8 @@ start() {
     echo ""
 }
 
-# View Docker logs. The dev stack (make docker-start) is the default;
-# `--prod` tails the production stack started by `make up` (scripts/deploy.sh).
+# 查看 Docker 日志。 dev 堆栈( make docker- start) 是默认的;
+# `--prod` 尾接由 `make up` 起步的生产堆栈(标本/ deploy.sh.
 logs() {
     local service=""
     local is_prod=0
@@ -414,13 +414,13 @@ logs() {
     done
 
     if [ "$is_prod" = 1 ]; then
-        # Target the same project deploy.sh started. Relative paths: this
-        # runs with cwd=$DOCKER_DIR.
+        # 目标相同的项目 deploy.sh 已经开始。相对
+        # 路径:运行时带 cwd= $DOCKER_DIR.
         COMPOSE_FILE="docker-compose.yaml"
         COMPOSE_PROJECT="deer-flow"
-        # deploy.sh exports these before every compose invocation so the
-        # volume specs in docker-compose.yaml interpolate; without them even
-        # `logs` fails to parse the file on checkouts without a .env.
+        # deploy.sh 在每次引用 Compose 之前都出口这些，因
+        # 此 docker-compose.yaml 中量的分解插入。没有它
+        # 们 `logs`,甚至无法在不使用.env的情况下解析出账的文件。
         export DEER_FLOW_HOME="${DEER_FLOW_HOME:-$PROJECT_ROOT/backend/.deer-flow}"
         export DEER_FLOW_CONFIG_PATH="${DEER_FLOW_CONFIG_PATH:-$DEER_FLOW_HOME/config.yaml}"
         export DEER_FLOW_EXTENSIONS_CONFIG_PATH="${DEER_FLOW_EXTENSIONS_CONFIG_PATH:-$DEER_FLOW_HOME/extensions_config.json}"
@@ -428,9 +428,9 @@ logs() {
         export BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET:-placeholder}"
         export DEER_FLOW_INTERNAL_AUTH_TOKEN="${DEER_FLOW_INTERNAL_AUTH_TOKEN:-placeholder}"
     elif [ -z "$service" ]; then
-        # The dev and production stacks use different compose projects, so
-        # `make docker-logs` after `make up` would exit with empty output;
-        # point at the production entry point instead of staying silent.
+        # dev和生产堆栈使用不同的 Compose 项目，因此
+        # `make up` 之后的 `make docker-logs` 将空出;
+        # 点在生产入口而不是保持沉默。
         if [ -z "$(cd "$DOCKER_DIR" && $COMPOSE_CMD ps -q 2>/dev/null)" ]; then
             echo -e "${YELLOW}No dev containers are running.${NC}"
             echo "Started the production stack with 'make up'? View its logs with 'make prod-logs'."
@@ -439,16 +439,16 @@ logs() {
 
     compose_preflight
 
-    # The provisioner is profile-gated in docker-compose-dev.yaml. Enable the
-    # profile for dev logs that need to include it; --prod uses a different file.
+    # 提供方在 docker-compose-dev.yaml 中以配置为主。
+    # 启用需要包含它的dev日志的配置文件。 --prod使用不同的文件。
     if [ "$is_prod" = 0 ]; then
         if [ "$service" = "provisioner" ] || { [ -z "$service" ] && [ "$(detect_sandbox_mode)" = "provisioner" ]; }; then
             COMPOSE_CMD="$COMPOSE_CMD --profile provisioner"
         fi
     fi
 
-    # Append --env-file only after compose_preflight(): its Compose detection
-    # may rebuild COMPOSE_CMD, which would drop anything appended before it.
+    # 仅于 compose_preflight ():其 Compose 探测器可重建
+    # COMPOSE_CMD 后再加附--env-file,再将所附加的任何物都丢掉。
     if [ "$is_prod" = 1 ] && [ -f "$PROJECT_ROOT/.env" ]; then
         COMPOSE_CMD="$COMPOSE_CMD --env-file ../.env"
     fi
@@ -464,18 +464,18 @@ logs() {
     cd "$DOCKER_DIR" && $COMPOSE_CMD logs -f $service
 }
 
-# Stop Docker development environment
+# 停止 Docker 开发环境
 stop() {
     compose_preflight
     echo "Stopping Docker development services..."
-    # Include profile-gated services so a running provisioner is removed too.
+    # 包含配置配置服务， 因此运行的提供器也被删除。
     cd "$DOCKER_DIR" && $COMPOSE_CMD --profile provisioner down
     echo "Cleaning up sandbox containers..."
     bash "$SCRIPT_DIR/cleanup-containers.sh" deer-flow-sandbox 2>/dev/null || true
     echo -e "${GREEN}✓ Docker services stopped${NC}"
 }
 
-# Restart Docker development environment
+# 重新启动 Docker 发展环境
 restart() {
     local sandbox_mode
 
@@ -498,7 +498,7 @@ restart() {
     echo ""
 }
 
-# Show help
+# 显示帮助
 help() {
     echo "DeerFlow Docker Management Script"
     echo ""
@@ -521,7 +521,7 @@ help() {
 }
 
 main() {
-    # Main command dispatcher
+    # 主要指挥调度员
     case "$1" in
         init)
             init

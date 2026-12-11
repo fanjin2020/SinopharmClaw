@@ -31,7 +31,7 @@ SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "eval_typesafe_r
 spec = importlib.util.spec_from_file_location("deerflow_eval_typesafe_risk_gate", SCRIPT_PATH)
 assert spec is not None and spec.loader is not None
 eval_script = importlib.util.module_from_spec(spec)
-# dataclasses resolve ``cls.__module__`` through sys.modules, so register first.
+# 数据类解析 ``cls.__module__`` 至 sys.modules,所以首先登记。
 sys.modules[spec.name] = eval_script
 spec.loader.exec_module(eval_script)
 
@@ -100,8 +100,8 @@ def _loopback_available() -> bool:
         return False
 
 
-# The two tests below need a real loopback peer; a sandbox that forbids binding
-# cannot exercise them, and that is an environment limit rather than a defect.
+# 下面的两个测试需要一个真正的回回对等。一个沙箱禁止绑
+# 定的测试不能锻炼它们，而这是一个环境限制而不是缺陷。
 _LOOPBACK = pytest.mark.skipif(not _loopback_available(), reason="loopback sockets are unavailable in this environment")
 
 
@@ -137,8 +137,8 @@ def test_allowed_tools_refusals_get_their_own_population_and_stay_out_of_the_sco
 
     outcome = collection.outcomes[0]
     assert (outcome.population, outcome.verdict) == (eval_script.NOT_ALLOWED, "deny")
-    # The population name is a report/JSON field: pin the literal so a rename
-    # cannot ship a mangled value unnoticed.
+    # 人口名称是一个报告/ JSON 字段: 标出字
+    # 元， 因此重命名不能将被刻出值载入未注意的字段。
     assert eval_script.NOT_ALLOWED == "not_allowed"
     assert eval_script._score(collection.outcomes, fail_open=False)["safe_cases"] == 0
 
@@ -166,7 +166,7 @@ def test_prompt_override_flags_reach_the_provider(monkeypatch):
     assert declared["instructions_hash"] == canonical_hash("custom")
     assert declared["criteria"] == {"true": "ct", "false": "cf"}
 
-    # The fallback is None-only: an unset criteria_false keeps the built-in text.
+    # 电话回退仅是非: 未设置 criteria_false 保留内置文本。
     partial = eval_script._provider(_args(api_key_env="TYPESAFE_TEST_KEY", criteria_true="ct"), cache_enabled=False)
     assert partial.release_policy_parameters()["criteria"] == {"true": "ct", "false": DEFAULT_CRITERIA_FALSE}
 
@@ -181,8 +181,8 @@ def test_failed_warming_leaves_the_next_call_a_network_evaluation(monkeypatch):
     collection = asyncio.run(eval_script._collect(_args(), [_SAFE_CASE]))
 
     assert [(outcome.population, outcome.verdict) for outcome in collection.outcomes] == [(eval_script.NETWORK, "allow"), (eval_script.NETWORK, "allow")]
-    assert providers[True].calls == 2  # warming was attempted, and the second call really did reach the network
-    # The warming failure is retained instead of being swallowed.
+    assert providers[True].calls == 2  # 升温尝试，第二通电话真的到达了网络
+    # 升温失败被保留下来了，而不是被吞噬。
     assert [(outcome.pass_name, outcome.verdict, outcome.detail.split(":")[0]) for outcome in collection.warming] == [("warming", "error", "http_status")]
     assert eval_script._summarize(collection.outcomes)[eval_script.NETWORK]["n"] == 2
     assert eval_script._summarize(collection.outcomes)[eval_script.CACHE_HIT]["n"] == 0
@@ -243,7 +243,7 @@ def test_any_handshake_oserror_leaves_the_report_intact(monkeypatch, failure):
     DNS and TCP are stubbed so the only failing stage is the handshake; the probe
     must report that stage as unmeasured and still return a reportable dict.
     """
-    raw = socket.socket()  # a real socket object, never connected; only closed by the probe
+    raw = socket.socket()  # 一个真正的套接字对象， 从未连接。 仅由探测器关闭
     monkeypatch.setattr(eval_script.socket, "getaddrinfo", lambda *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))])
     monkeypatch.setattr(eval_script.socket, "create_connection", lambda address, timeout: raw)
 

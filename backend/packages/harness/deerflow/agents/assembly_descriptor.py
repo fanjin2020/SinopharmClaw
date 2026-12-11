@@ -38,10 +38,10 @@ from deerflow.tools.tool_provenance import resolve_tool_provenance
 
 logger = logging.getLogger(__name__)
 
-# Fields on a model profile that are pure identity/presentation metadata: they
-# never reach the provider constructor (see ``create_chat_model``'s own
-# exclude set) and renaming/re-describing a model must not look like a
-# behaviour change. ``use`` is surfaced separately as ``provider``.
+# 模型剖面上纯身份/呈现元数据:它们从未到达提供方构造器(参见
+# ``create_chat_model`` 自己的排除设定)
+# ,而重命名/重描述一个模型时，决不能看起来像行为变化。
+# ``use`` 被单独地浮出水面以 ``provider``.
 _MODEL_METADATA_FIELDS = frozenset(
     {
         "name",
@@ -51,10 +51,10 @@ _MODEL_METADATA_FIELDS = frozenset(
         "use",
         "context_window",
         "pricing",
-        # ``reasoning`` is deliberately *not* excluded: as a bool or level
-        # string it is ChatOllama's native provider kwarg, and as a declared
-        # contract its dialect/history change the request payload. Both must
-        # move the assembly fingerprint (issue #5073, PR #5780 review).
+        # ``reasoning`` 被故意*不*排除:作为bul或
+        # 等弦，它是 ChatOllama 的土生土长提供方克瓦克),
+        # 作为申报的合同，它的方言/历史改变了请求请求数据。 两者必
+        # 须移动集合指纹(问题#5073, PR 审查#5780).
     }
 )
 _MIDDLEWARE_PUBLIC_FIELDS = (
@@ -430,9 +430,9 @@ def _skill_content_hash(skill: object) -> str | None:
     if not isinstance(skill_file, Path):
         return None
     try:
-        # Same read as ``skill_activation_middleware._read_skill_content``, whose
-        # content this digest is defined to describe: ``utf-8-sig`` so a BOM a
-        # Windows editor wrote is not part of the digest.
+        # 与 ``skill_activation_middleware._read_skill_content``
+        # 相同，其内容本摘要被定义为: ``utf-8-sig``
+        # 所以 BOM Windows编辑所写的一款不作为摘要的一部分。
         content = skill_file.read_text(encoding="utf-8-sig")
     except OSError:
         return None
@@ -468,7 +468,7 @@ def build_assembly_descriptor(
         {
             "name": str(getattr(skill, "name", "")),
             "description": str(getattr(skill, "description", "")),
-            # None preserves legacy allow-all; an empty declaration allows no business tools.
+            # None 保留了所有允许的遗产。空的宣告不允许商业工具。
             "allowed_tools": None if (allowed_tools := getattr(skill, "allowed_tools", None)) is None else sorted(str(item) for item in allowed_tools),
             "content_hash": _skill_content_hash(skill),
             "secrets_autonomous": bool(getattr(skill, "secrets_autonomous", True)),

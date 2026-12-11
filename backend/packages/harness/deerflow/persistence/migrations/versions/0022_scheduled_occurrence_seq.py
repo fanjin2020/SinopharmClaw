@@ -23,8 +23,8 @@ def upgrade() -> None:
     from deerflow.persistence.migrations._helpers import safe_add_column
 
     safe_add_column("scheduled_tasks", sa.Column("last_occurrence_seq", sa.BigInteger(), nullable=False, server_default="0"))
-    # Caller clocks cannot reconstruct the admission order or prove which
-    # historical launches were counted. Preserve NULL for both legacy fields.
+    # 呼叫钟无法重建接收命令或证明哪些历史发射被计算在内。
+    # Preserve NULL 用于两个遗留领域。
     safe_add_column("scheduled_task_runs", sa.Column("occurrence_seq", sa.BigInteger(), nullable=True))
     safe_add_column("scheduled_task_runs", sa.Column("launch_accounted", sa.Boolean(), nullable=True))
     indexes = {index["name"] for index in sa.inspect(op.get_bind()).get_indexes("scheduled_task_runs")}

@@ -1,8 +1,8 @@
 /**
- * Raised after the shared fetcher has started a login redirect for a 401.
+ * 在共享取取器开始登录重定向401后提升。
  *
- * Callers may use this type to avoid showing a second, misleading API error
- * while the browser is already navigating to the authentication flow.
+ * 呼叫者可能使用此类型来避免显示第二个，误导性
+ * API 的错误，而浏览器已经在导航到认证流。
  */
 export class UnauthorizedError extends Error {
   constructor() {
@@ -12,21 +12,21 @@ export class UnauthorizedError extends Error {
 }
 
 /**
- * A failed Gateway REST response.
+ * A失败网关 REST 响应。
  *
- * `message` keeps the historical meaning (a string `detail`, else
- * `detail.message`, else the caller's fallback), so callers that only read
- * `error.message` are unchanged. Coded errors
- * (`detail: { code, message, params }`) also expose `code` and `params` for
- * localized UI copy; `rawMessage` is the server's own text for a "Details"
+ * `message` 保留了历史意义(一串 `detail`,一说 `detail.message`,
+ * 一说是呼叫者回退),因此，只读 `error.message` 的
+ * 呼叫者不变。 coded mistake `detail: { code, message, params }`
+ * 也曝光了 `code` 和 `params`,用于本
+ * 地化 UI 的复制。 `rawMessage` 是服务器自己为"细节"而发的文本。
  * disclosure.
  */
 export class GatewayApiError extends Error {
   readonly status: number;
-  /** `detail.code` for a coded error, `"invalid_request"` for FastAPI's list detail, else null. */
+  /** `detail.code` 对于一个被编码的错误， `"invalid_request"` 对于 FastAPI 的列表细节， 否则 null. */
   readonly code: string | null;
   readonly params: Record<string, unknown>;
-  /** The server's message (string detail, `detail.message`, or the list's `msg`s); "" when there was none. */
+  /** 服务器的讯息(字符串细节， `detail.message`,或列表的 `msg` s); ""当时没有。 */
   readonly rawMessage: string;
 
   constructor({
@@ -55,7 +55,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Interpret a FastAPI error body (`{ detail }`) without throwing. */
+/** 解释 a FastAPI 出错体 `{ detail }` 不掷出。 */
 export function parseGatewayApiError(
   body: unknown,
   status: number,
@@ -82,7 +82,7 @@ export function parseGatewayApiError(
     });
   }
   if (Array.isArray(detail)) {
-    // FastAPI's own validation body: malformed JSON or a wrong field type.
+    // FastAPI 自有的验证机构:畸形 JSON 或误作场型。
     const rawMessage = detail
       .map((item) =>
         isRecord(item) && typeof item.msg === "string" ? item.msg : "",
@@ -107,13 +107,13 @@ export function parseGatewayApiError(
 }
 
 /**
- * Throw a GatewayApiError from a failed Gateway REST response.
+ * 投出一个失败的网关 REST 响应 GatewayApiError.
  *
- * Parses the FastAPI error envelope (`{ detail: string }`, the coded
- * `{ detail: { code, message, params } }`, or FastAPI's validation list) and
- * falls back to the caller-provided message when the body is missing or has
- * no message. Shared by the domain API modules (channels, scheduled tasks) so
- * the envelope format is interpreted in exactly one place.
+ * 解析 FastAPI 错误信封 `{ detail: string }`,
+ * 编码 `{ detail: { code, message, params } }`,
+ * 或 FastAPI 验证表等，
+ * 并回落到机身缺失或无消息时的呼叫人提供的消息。 共享域名 API
+ * 模块(通道，预定任务),所以信封格式完全在一个地方被解释。
  */
 export async function throwGatewayApiError(
   response: Response,

@@ -32,10 +32,10 @@ import jwt
 
 logger = logging.getLogger(__name__)
 
-# How long an App JWT lives. GitHub caps this at 10 minutes; we use 9 to
-# leave headroom for the request itself.
+# 应用时间有多长 JWT 生活，我们的生活。 GitHub
+# 10分钟后封顶。我们用9分钟离开前厅，以进行请求。
 _APP_JWT_TTL_SECONDS = 9 * 60
-# Refresh installation tokens this many seconds before they expire.
+# 刷新安装符号在过期前的多秒内。
 _INSTALLATION_TOKEN_LEEWAY_SECONDS = 5 * 60
 
 _APP_ID_ENV = "GITHUB_APP_ID"
@@ -52,19 +52,19 @@ class GitHubAppAuthError(RuntimeError):
 @dataclass
 class _CachedToken:
     token: str
-    expires_at: float  # epoch seconds
+    expires_at: float  # 时空秒
 
 
 _token_cache: dict[int, _CachedToken] = {}
-# Per-installation locks so a cold mint for installation A does not block
-# concurrent lookups (cache hits OR independent cold mints) for any other
-# installation. A single process-wide lock would serialize the entire
-# fleet behind one slow GitHub /access_tokens roundtrip; this map gives
-# each installation its own ~hundreds-of-ms HTTPS critical section while
-# letting unrelated installations proceed concurrently.
+# 安装时会锁住，因此安装时的冷薄荷A不会阻断同时进行的检查
+# (切入器点击) OR 用于其他安装的独立冷薄荷。一个单一
+# 的全过程锁将整个机队在慢后序列化 GitHub
+# /access_tokens 圆通。 此地图给出了每个安装的自
+# 身 ~hundreds-of-ms HTTPS 关键部分
+# 允许无关的设施同时进行。
 _install_locks: dict[int, asyncio.Lock] = {}
-# Guards the _install_locks map itself — only held while we look up /
-# insert the per-installation lock, never while we hold one.
+# 守护_install_locks地图本身——只保
+# 留了我们向上看/插入每安装锁，永远不要保留一个。
 _install_locks_lock = asyncio.Lock()
 
 
@@ -125,11 +125,11 @@ def mint_app_jwt(*, now: float | None = None) -> str:
     """
     issued_at = int(now if now is not None else time.time())
     payload = {
-        # GitHub recommends iat 60s in the past to tolerate clock skew.
+        # GitHub 建议过去iat 60s容忍时钟skew.
         "iat": issued_at - 60,
         "exp": issued_at + _APP_JWT_TTL_SECONDS,
-        # iss must be a string in current pyjwt; GitHub accepts the
-        # numeric App id rendered as a decimal string.
+        # ass必须是当前 pyjwt 中的字符串。 GitHub
+        # 接受作为小数字符串而被渲染的数值 App id。
         "iss": str(app_id()),
     }
     return jwt.encode(payload, load_app_private_key(), algorithm="RS256")
@@ -154,9 +154,9 @@ async def _request_new_installation_token(
             raise GitHubAppAuthError(f"Failed to mint installation token (status={resp.status_code} body={resp.text!r})")
         data = resp.json()
         token = data["token"]
-        # GitHub returns ISO8601 expires_at; we just bake in a 60-minute
-        # life and let the leeway handle the rest. Trusting the wall
-        # clock instead of parsing ISO is fine here.
+        # GitHub 返回 ISO8601 expires_at;
+        # 我们只是60分钟时间烤出一粒，让回旋余地处理其
+        # 余的。 信任墙上钟而不是解析 ISO 在这里是好的。
         expires_at = time.time() + 60 * 60
         return _CachedToken(token=token, expires_at=expires_at)
 
@@ -200,10 +200,10 @@ async def mint_installation_token(
     if installation_id <= 0:
         raise GitHubAppAuthError(f"installation_id must be positive, got {installation_id!r}")
 
-    # Fast path: lock-free cache hit. The dict is mutated only inside
-    # the per-installation lock below, and Python dict reads of an
-    # existing key are atomic, so seeing a stale-but-still-valid entry
-    # here is fine (it's the same logic as the locked check, just
+    # 快路径: 无锁定缓存被击中。 命令只在下面的每块安装锁内被变
+    # 异， Python 命令读取了已有的密钥是原子的， 所以在
+    # 这里看到一个 stale- but- still- valid
+    # enter是好的( 它和锁定的检查一样的逻辑， just
     # earlier).
     if not force_refresh:
         cached = _token_cache.get(installation_id)
@@ -212,8 +212,8 @@ async def mint_installation_token(
 
     lock = await _lock_for(installation_id)
     async with lock:
-        # Double-check: another coroutine for the same installation may
-        # have just minted while we were waiting for this lock.
+        # 双检查:同一装置的另一道皮管可
+        # 能刚刚在等待这个锁时被点燃了。
         cached = _token_cache.get(installation_id)
         if cached is not None and not force_refresh and cached.expires_at - _INSTALLATION_TOKEN_LEEWAY_SECONDS > time.time():
             return cached.token

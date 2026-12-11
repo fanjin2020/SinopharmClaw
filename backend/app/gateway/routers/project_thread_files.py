@@ -51,8 +51,8 @@ class ThreadFileGroup(BaseModel):
     display_name: str | None = None
     updated_at: str
     files: list[ThreadFileEntry]
-    #: True when this thread's file list was cut at ``file_limit`` — the
-    #: per-group report behind the envelope's OR-ed ``truncated``.
+    #: True 当此会话的文件列表被剪去时为 ``file_limit``
+    #-:信封后方的每组报告 OR -ed ``truncated``.
     truncated: bool
 
 
@@ -65,7 +65,7 @@ class ThreadFilesResponse(BaseModel):
 
 
 def _not_found() -> HTTPException:
-    # Fail closed: foreign projects are indistinguishable from missing ones.
+    # 失败时拒绝访问:外国项目与缺失项目是分不开的。
     return HTTPException(status_code=404, detail="Project not found")
 
 
@@ -120,7 +120,7 @@ async def list_project_thread_files(
     """
     if await get_project_repo(request).get(project_id) is None:
         raise _not_found()
-    # One extra row decides whether another page exists; it is never rendered.
+    # 附加一行决定另一个页面是否存在。它从未被渲染出。
     rows = await get_thread_store(request).search(
         project_id=project_id,
         archived=False,
@@ -139,8 +139,8 @@ async def list_project_thread_files(
         try:
             entries, thread_truncated = await _list_thread_files(paths, user_id=user_id, thread_id=thread_id, file_limit=file_limit)
         except ValueError:
-            # A member row whose id cannot resolve to thread storage is
-            # skipped rather than failing the whole view.
+            # 无法确定会话存储的一行成员
+            # 被跳过而不是整个视图失败。
             logger.warning("Skipping thread-files listing for unresolvable thread id: %s", thread_id)
             continue
         truncated = truncated or thread_truncated

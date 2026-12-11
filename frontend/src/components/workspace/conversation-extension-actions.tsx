@@ -32,7 +32,7 @@ import { useI18n } from "@/core/i18n/hooks";
 
 import { Tooltip } from "./tooltip";
 
-/** Shared host slot used by the chat toolbar AND every sidebar conversation. */
+/** 聊天工具栏使用的共享主机槽 AND,每边栏对话。 */
 export function ConversationExtensionActions({
   context,
   placement = "toolbar",

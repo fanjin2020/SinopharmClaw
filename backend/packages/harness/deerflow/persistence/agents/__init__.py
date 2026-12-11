@@ -87,8 +87,8 @@ def get_agent_store() -> AgentStore:
     except FileNotFoundError:
         if os.getenv("DEER_FLOW_CONFIG_PATH"):
             raise
-        # ``get_app_config()`` also loads optional nested config files. Only
-        # fall back when the main config itself is absent.
+        # ``get_app_config()`` 也加载可
+        # 选的嵌入式配置文件。只有在主配置本身缺失时才返回。
         try:
             AppConfig.resolve_config_path()
         except FileNotFoundError:

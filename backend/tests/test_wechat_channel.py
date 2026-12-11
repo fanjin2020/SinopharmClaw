@@ -732,7 +732,7 @@ def test_connect_code_bypasses_allowed_users_filter(tmp_path: Path):
 
             bus.publish_inbound = capture  # type: ignore[method-assign]
 
-            # The newcomer ("blocked-user") is not in allowed_users yet, but a valid
+            # 新来者( “ blocked- user) 尚未在 allowed_users 中， 但有效。
             # /connect code must still bootstrap their first bind.
             channel = WechatChannel(
                 bus=bus,
@@ -753,7 +753,7 @@ def test_connect_code_bypasses_allowed_users_filter(tmp_path: Path):
             assert len(connections) == 1
             assert connections[0]["provider"] == "wechat"
             assert connections[0]["external_account_id"] == "blocked-user"
-            # The connect-code reply was sent and no normal inbound was published.
+            # 连接码回复被发送，没有发布正常的输入。
             channel._send_connection_reply.assert_awaited_once()
             assert published == []
         finally:
@@ -1720,7 +1720,7 @@ def test_poll_loop_one_bad_message_does_not_permanently_lose_its_siblings(monkey
         bus.publish_inbound = capture  # type: ignore[method-assign]
 
         aes_key = b"1234567890abcdef"
-        non_block_aligned_ciphertext = b"\x01\x02\x03\x04\x05"  # 5 bytes: not a multiple of 16
+        non_block_aligned_ciphertext = b"\x01\x02\x03\x04\x05"  # 5 字节: 16 的倍数
 
         msg_good_1 = {
             "message_type": 1,
@@ -1778,12 +1778,12 @@ def test_poll_loop_one_bad_message_does_not_permanently_lose_its_siblings(monkey
 
         channel._download_cdn_bytes = _fake_download  # type: ignore[method-assign]
 
-        # _handle_update is intentionally left as the REAL implementation so
-        # message 2 hits the genuine cryptography ValueError. To keep the test
-        # deterministic without depending on the bug/fix under test, force the
-        # poll loop to stop after exactly one getupdates cycle via
-        # _ensure_authenticated (called at the top of every iteration, before
-        # any message is processed) rather than via message content.
+        # _handle_update 故意留下作为 REAL 执
+        # 行中， 因此消息 2 点击真正的密码 ValueError。
+        # 为了保持测试确定性，而不取决于测试中的错误/固定，
+        # 迫使在准确一个更新周期之后停止投票循环。
+        # _ensure_authenticated (称为每集的顶端，之前)
+        # 而不是通过信件内容处理。
         real_ensure_authenticated = channel._ensure_authenticated
         auth_calls = {"n": 0}
 
@@ -1800,15 +1800,15 @@ def test_poll_loop_one_bad_message_does_not_permanently_lose_its_siblings(monkey
         with caplog.at_level(logging.INFO, logger="app.channels.wechat"):
             await channel._poll_loop()
 
-        # Message 1 and message 3 must both survive message 2's failure.
+        # 信息1和信息3必须同时幸存信息2的失败。
         assert [m.text for m in published] == ["message one", "message three"]
 
-        # Message 2's failure must be logged, not silently swallowed.
+        # 消息2的失败必须被记录下来，而不是默默地吞噬。
         messages = [record.getMessage() for record in caplog.records]
         assert any("msg-2-bad" in message for message in messages)
 
-        # The cursor must reflect that the whole batch was attempted -- both
-        # in memory and in the persisted state file used to resume polling.
+        # 光标必须反映，整个批次都曾尝试过 -- --
+        # 无论是在记忆还是用于恢复投票的顽固状态档案中。
         assert channel._get_updates_buf == "cursor-after-batch"
         persisted = json.loads((state_dir / "wechat-getupdates.json").read_text(encoding="utf-8"))
         assert persisted["get_updates_buf"] == "cursor-after-batch"
@@ -1830,8 +1830,8 @@ def test_state_cursor_is_loaded_from_disk(tmp_path: Path):
         bus=MessageBus(),
         config={"bot_token": "bot-token", "state_dir": str(state_dir)},
     )
-    # State load moved out of __init__ (it does filesystem IO that would block
-    # the async path); mirror start() by loading explicitly here.
+    # 状态负载移出 __init_( 它确实有文件系统 IO,
+    # 从而阻断了 Aync 路径); 镜像启动， 明确在此加载。
     channel._load_state()
 
     assert channel._get_updates_buf == "cursor-123"
@@ -1851,8 +1851,8 @@ def test_auth_state_is_loaded_from_disk(tmp_path: Path):
         bus=MessageBus(),
         config={"state_dir": str(state_dir), "qrcode_login_enabled": True},
     )
-    # State load moved out of __init__ (it does filesystem IO that would block
-    # the async path); mirror start() by loading explicitly here.
+    # 状态负载移出 __init_( 它确实有文件系统 IO,
+    # 从而阻断了 Aync 路径); 镜像启动， 明确在此加载。
     channel._load_state()
 
     assert channel._bot_token == "saved-token"
@@ -1991,10 +1991,10 @@ def test_save_auth_state_tightens_preexisting_loose_file(tmp_path: Path):
     channel._save_auth_state(status="confirmed", bot_token="bound-token", ilink_bot_id="bot-1")
 
     assert json.loads(auth_path.read_text(encoding="utf-8"))["bot_token"] == "bound-token"
-    # Atomic write leaves no temp-file residue behind.
+    # 原子写作后没有留下临时文件残留物。
     assert list(state_dir.glob("*.tmp")) == []
-    # Keep the platform-independent half running on Windows; only the mode-bit
-    # half of the "owner-only inode" contract is unobservable there.
+    # 保持平台独立半个运行在Windows上。只有"
+    # 只有所有者独行"合同中模式位半个无法在那里观测。
     if os.name == "nt":
         pytest.skip(_POSIX_MODE_BITS_REASON)
     assert (auth_path.stat().st_mode & 0o777) == 0o600
@@ -2033,7 +2033,7 @@ def test_save_auth_state_chmod_failure_is_logged_not_warned(tmp_path: Path, capl
 
 
 # ---------------------------------------------------------------------------
-# Inbound media download cap + destination allowlist
+# 进入媒体下载上限+目的地许可列表
 # ---------------------------------------------------------------------------
 
 
@@ -2042,21 +2042,21 @@ def test_is_allowed_media_url_suffix_boundaries():
 
     channel = WechatChannel(MessageBus(), config={"bot_token": "test-token"})
 
-    # Platform CDN defaults (plus the configured cdn_base_url host) are allowed.
+    # 允许平台 CDN 默认(加上已配置的 cdn_base_url 主机).
     assert channel._is_allowed_media_url("https://novac2c.cdn.weixin.qq.com/c2c/x?token=1")
     assert channel._is_allowed_media_url("https://cdn.weixin.qq.com/image.bin")
-    # Dot-boundary suffix matching: lookalike hosts never match.
+    # 点-界后缀匹配:外观像主机永远不匹配。
     assert not channel._is_allowed_media_url("https://notqq.com/image.bin")
     assert not channel._is_allowed_media_url("https://qq.com.evil.io/image.bin")
     assert not channel._is_allowed_media_url("https://cdn.example/image.bin")
-    # Loopback/private targets and non-HTTP schemes are rejected outright.
+    # 循环/私人目标和非 HTTP 计划被彻底拒绝。
     assert not channel._is_allowed_media_url("http://127.0.0.1:8001/api/user")
     assert not channel._is_allowed_media_url("http://169.254.169.254/latest/meta-data")
     assert not channel._is_allowed_media_url("file:///etc/passwd")
 
-    # Operator suffixes extend the allowlist; the configured cdn_base_url host
-    # is admitted automatically so a custom CDN endpoint keeps working. A
-    # leading ``*.`` (DNS habit) normalizes to the bare suffix.
+    # 操作员后缀扩展了允许列表。所配置的 cdn_base_url
+    # 主机自动被接受，因此一个自定义 CDN 端点继续工作。
+    # A lead ``*.`` DNS 习惯将常态化为赤后缀。
     custom = WechatChannel(
         MessageBus(),
         config={
@@ -2108,7 +2108,7 @@ def test_handle_update_skips_media_from_disallowed_host(tmp_path: Path):
             }
         )
 
-        # The image is dropped and, with no text either, nothing is published.
+        # 图像被丢弃，没有文本，也没有发表任何内容。
         assert published == []
         downloads_dir = tmp_path / "downloads"
         assert not downloads_dir.exists() or not list(downloads_dir.iterdir())
@@ -2162,7 +2162,7 @@ def test_handle_update_http_download_failure_is_sanitized_not_raised(tmp_path: P
         finally:
             await channel._client.aclose()
 
-        # The image is dropped and, with no text either, nothing is published.
+        # 图像被丢弃，没有文本，也没有发表任何内容。
         assert published == []
 
     with caplog.at_level(logging.WARNING, logger="app.channels.wechat"):
@@ -2171,7 +2171,7 @@ def test_handle_update_http_download_failure_is_sanitized_not_raised(tmp_path: P
     assert "BearerSecret" not in caplog.text
     assert "QuerySecret" not in caplog.text
     assert "/private/" not in caplog.text
-    # The operator still sees what failed and for which host.
+    # 操作员仍然看到什么失败，以及哪个主机失败。
     assert "HTTPStatusError (403)" in caplog.text
     assert "cdn.weixin.qq.com" in caplog.text
 
@@ -2184,8 +2184,8 @@ class _FakeStreamResponse:
     def raise_for_status(self) -> None:
         return None
 
-    # Deliberately no aiter_bytes: the reader must consume undecoded bytes, so
-    # an accidental switch back to the decoding iterator fails loudly here.
+    # 故意地第 aiter_bytes:读者必须消耗未解码的字
+    # 节，因此一个意外的切换回解码的标点符在这里响亮地失败了。
     async def aiter_raw(self):
         for chunk in self._chunks:
             yield chunk
@@ -2217,9 +2217,9 @@ def test_download_cdn_bytes_aborts_when_stream_exceeds_cap():
         channel = WechatChannel(MessageBus(), config={"bot_token": "test-token"})
         channel._client = _FakeStreamingClient([b"abc", b"def"])  # type: ignore[assignment]
 
-        # 6 bytes total vs a 5-byte cap: aborted mid-stream before full read.
+        # 6字节总和与5字节相接:在全读前被中游中止。
         assert await channel._download_cdn_bytes("https://cdn.weixin.qq.com/x", max_bytes=5) is None
-        # At/under the cap and with the cap disabled the chunks are joined as before.
+        # 封顶下和被禁用封顶的块将像以前一样被加入。
         assert await channel._download_cdn_bytes("https://cdn.weixin.qq.com/x", max_bytes=6) == b"abcdef"
         assert await channel._download_cdn_bytes("https://cdn.weixin.qq.com/x", max_bytes=None) == b"abcdef"
         assert await channel._download_cdn_bytes("https://cdn.weixin.qq.com/x", max_bytes=0) == b"abcdef"
@@ -2261,11 +2261,11 @@ def test_download_cdn_bytes_rejects_compressed_response_before_decode(caplog):
         channel = WechatChannel(MessageBus(), config={"bot_token": "test-token"})
         channel._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))  # type: ignore[assignment]
         try:
-            # Cap disabled: the old aiter_bytes() code path would happily
-            # return the 8 MiB decompressed payload here.
+            # Cap已禁用:旧 aiter_bytes ()代码
+            # 路径将乐于将此处被解压的8 MiB 请求数据送回。
             assert await channel._download_cdn_bytes("https://cdn.weixin.qq.com/x", max_bytes=None) is None
-            # With a cap in place the rejection still happens for the encoding,
-            # before any decode/size accounting.
+            # 设置了上限后， 编码的拒绝仍然会发
+            # 生， 之前任何解码/ 大小的会计。
             assert await channel._download_cdn_bytes("https://cdn.weixin.qq.com/x", max_bytes=1024 * 1024) is None
         finally:
             await channel._client.aclose()
@@ -2274,7 +2274,7 @@ def test_download_cdn_bytes_rejects_compressed_response_before_decode(caplog):
         _run(go())
 
     assert "Content-Encoding" in caplog.text
-    assert "exceeds" not in caplog.text  # rejected for the encoding, not the size
+    assert "exceeds" not in caplog.text  # 拒绝编码， 而不是大小
     assert seen_requests[0].headers.get("accept-encoding") == "identity"
 
 
@@ -2322,8 +2322,8 @@ def test_boundary_sized_inbound_image_survives_pkcs7_padding(tmp_path: Path):
             config={"bot_token": "test-token", "state_dir": str(tmp_path), "max_inbound_image_bytes": 32},
         )
         aes_key = b"1234567890abcdef"
-        plaintext = b"\x89PNG\r\n\x1a\n" + b"x" * 24  # exactly 32 bytes, valid PNG magic
-        encrypted = _encrypt_aes_128_ecb(plaintext, aes_key)  # 48 bytes > 32-byte limit
+        plaintext = b"\x89PNG\r\n\x1a\n" + b"x" * 24  # 完全 32 字节， 有效 PNG 魔法
+        encrypted = _encrypt_aes_128_ecb(plaintext, aes_key)  # 48字节 > 32字节限制
         assert len(encrypted) == 48
         channel._client = _FakeStreamingClient([encrypted])  # type: ignore[assignment]
 

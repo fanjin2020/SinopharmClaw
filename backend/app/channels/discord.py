@@ -34,22 +34,22 @@ logger = logging.getLogger(__name__)
 
 _DISCORD_MAX_MESSAGE_LEN = 2000
 
-# Bound for outbound work scheduled onto the Discord client's event loop.
-# Discord API calls normally return in well under a second; anything still
-# pending after this is a dead or wedged client, not a slow response.
+# 锁定预定的出局工作到 Discord 客户端的事件环路。
+# Discord API 通常在一秒内就呼叫返回。在此之后任
+# 何未决的都是一个已死或被楔形的客户端，而不是一个缓慢的反应。
 DISCORD_OUTBOUND_TIMEOUT_SECONDS = 30.0
 
-# File uploads carry an unbounded-size payload with no per-channel size cap
-# (unlike Feishu/Telegram's send_file limits), so they get their own, larger
-# bound: a 50 MB artifact over a ~5 Mbps uplink takes ~80 s to push, and a
-# large 429 retry-after inside discord.py can extend that further. Cancelling
-# a healthy upload mid-transfer would report it as failed, so the bound here
-# only exists to convert a wedged client into a logged failure.
+# 文件上传携带了无限制大小请求数据而无每道尺寸上限(与飞舒/泰勒格
+# 拉姆 send_file 的限制不同),因此它们得到了自己的，更大
+# 的约束:一个50( MB 个产物，超过一个~5Mbps上行链路~
+# 80需要推取，一个大429个后回行盘 discord.py 可以进
+# 一步扩展。 取消健康的上传中转会报告失败，所以这里的绑定程序是:
+# 仅用于将已粘接的客户端转换为登录失败。
 DISCORD_UPLOAD_TIMEOUT_SECONDS = 120.0
 
-# Match Discord's default non-Nitro upload ceiling for inbound attachments.
+# Match Discord 默认的非 Nitro 上传天花板，用于输入附件。
 DISCORD_MAX_INBOUND_FILE_BYTES = 25 * 1024 * 1024
-# Bot Authorization is only attached for these CDN host suffixes.
+# 博特授权只为这些 CDN 主机后缀所附加。
 DISCORD_CDN_HOST_SUFFIXES = frozenset({"discordapp.net", "discordapp.com", "discord.com"})
 
 
@@ -131,26 +131,26 @@ class DiscordChannel(Channel):
         self._thread_mode: bool = config.get("thread_mode", self._mention_only)
         self._allowed_channels: frozenset[str] = _parse_allowed_channels(config.get("allowed_channels"))
 
-        # Session tracking: channel_id -> Discord thread_id (in-memory, persisted to JSON).
-        # Uses a dedicated JSON file next to the channel store's state, separate from
-        # the ChannelStore itself, which maps IM conversations to DeerFlow thread IDs.
+        # 会话跟踪: channel_id - > Discord thread_id (在记忆中，坚持到 JSON.
+        # 使用一个专用 JSON 文件，位于频道商店状态相邻，与 ChannelStore
+        # 本身相分离，它将 IM 对话图 DeerFlow 会话ID相通。
         self._active_threads: dict[str, str] = {}
-        # Dedupe claims recorded for messages not yet committed to the bus, by
-        # Discord message id. Each is settled once: a commit hands it to the
-        # queue (the manager releases it if shutdown discards the message),
-        # every other outcome releases it, and stop() releases what is left.
+        # Dedupe 对尚未承诺使用总线的信息的索赔， 由
+        # Discord 消息 id 记录。 每个信息都解决一次:
+        # 将信息交给队列( 如果关闭则管理者释放信息), 所
+        # 有其他结果都会释放信息， 并停止( ) 释放剩余信息。
         self._unsettled_claims: dict[str, InboundMessage] = {}
         self._unsettled_claims_lock = threading.Lock()
-        # Reverse-lookup set for O(1) thread ID checks (avoids O(n) scan of _active_threads.values()).
+        # O(1)会话 ID 检查(避免O(n)扫描_active_threads.values())的倒置检查。
         self._active_thread_ids: set[str] = set()
-        # Lock protecting _active_threads and the JSON file from concurrent access.
-        # _run_client (Discord loop thread) and the main thread both read/write.
+        # 使用锁保护 _active_threads 和 JSON 文件，避免并发访问。
+        # _run_client 在 Discord 事件循环线程运行，主线程也会读写状态。
         self._thread_store_lock = threading.Lock()
-        # Set once _load_active_threads() has run: the in-memory map is then a
-        # faithful view of the file, so stop() may flush it. It stays False when
-        # start() bails before the load (missing bot_token, discord import
-        # error) — ChannelService then stops the instance, and an ungated flush
-        # would overwrite the persisted mappings with an empty snapshot (#2897).
+        # _load_active_threads() 执行后才
+        # 设置该标志。此时内存映射与文件一致，stop() 可以写
+        # 回。若 start() 在加载前因缺少 bot_token
+        # 或导入 Discord 失败而退出，则保留 False，
+        # 防止停止时用空快照覆盖持久化映射（#2897）。
         self._thread_store_loaded = False
         channels_dir = getattr(config.get("channel_store"), "channels_dir", None)
         if channels_dir is not None:
@@ -158,20 +158,20 @@ class DiscordChannel(Channel):
         else:
             self._thread_store_path = Path.home() / ".deer-flow" / "channels" / "discord_threads.json"
 
-        # Typing indicator management
+        # 输入指标管理
         self._typing_tasks: dict[str, asyncio.Task] = {}
-        # Messages whose hand-off is pending or committed, per typing task. A
-        # failed hand-off may stop the indicator only when no other message
-        # still relies on it (see ``_acknowledge_after_handoff``).
+        # 正在或已经执行的每一份打字任务中的信息。只有在没有其
+        # 他信息仍然依赖时，才能停止发送(见
+        # ``_acknowledge_after_handoff`` )。
         self._typing_dependents: dict[asyncio.Task, int] = {}
 
-        # Strong references for this channel's in-flight ack-reaction tasks.
-        # The event loop keeps only weak references to scheduled tasks, so a
-        # bare ``asyncio.create_task`` could be garbage-collected mid-flight
-        # and silently drop the acknowledgment reaction (same retention
-        # pattern as the deferred subagent cleanup in #4928). Instance-level
-        # on purpose, matching ``_typing_tasks``: one channel's shutdown must
-        # not cancel another instance's in-flight reactions.
+        # 强烈地引用了这个频道的飞行中相克反应任务。
+        # 事件环绕只保留了对计划任务的微弱引用，因此一赤
+        # ``asyncio.create_task`` 可能是被垃圾收
+        # 集的中空并默地放弃承认反应(与被推迟的子智能体清理在#
+        # 4928中相同). exact-level, 匹配
+        # ``_typing_tasks``:一个通道的关闭必须关闭。
+        # 而不是取消另一个实例的飞行反应。
         self._ack_reaction_tasks: set[asyncio.Task[None]] = set()
 
         self._client = None
@@ -238,11 +238,11 @@ class DiscordChannel(Channel):
             except Exception:
                 logger.exception("[Discord] failed to load thread mappings")
                 return
-            # The in-memory map is now a superset of the on-disk store (empty
-            # when the file is absent), so stop() may safely flush it. Until
-            # this point — a start() that bailed on a missing bot_token or a
-            # discord import error, which ChannelService then stops — the map is
-            # empty and flushing would clobber the file with {}.
+            # 内嵌映射图现在是盘上存储的超集(文件缺席时为空),
+            # 所以停止()可以安全地冲出。 在此之前——一个
+            # 在缺失 bot_token 上弃置的起步()或不相
+            # 通的导入错误，然后停止 ChannelService
+            # ——映射是空的，并冲出会将文件与QQ相撞。
             self._thread_store_loaded = True
 
     def _record_thread_mapping(self, channel_id: str, thread_id: str) -> None:
@@ -294,14 +294,14 @@ class DiscordChannel(Channel):
         self.bus.unsubscribe_outbound(self._on_outbound)
         await self._close_and_drain_threadsafe_futures()
 
-        # Best-effort durability: flush in-memory thread mappings so the most
-        # recent channel->thread mapping survives a hard shutdown (process
-        # killed between a thread creation and its background persistence
-        # write). The create path already persists off the event loop after
-        # each new thread, so this is a safety net, not the primary write path.
-        # Gated on _thread_store_loaded: a stop() taken before the initial load
-        # has an empty in-memory map, and flushing it would overwrite the file
-        # with {} — the #2897 data loss this PR exists to prevent.
+        # 最佳耐用性: 冲出相模会话映射， 因此最近
+        # 的通道- > 会话映射在硬关中幸存( 程序
+        # 在会话创建和背景持续写入之间被杀死 )。 每
+        # 次新建会话后， 创建路径已经停止了事件循环，
+        # 所以这是一个安全网， 不是主写入路径。
+        # 用 _thread_store_loaded
+        # 控制写回。初次加载前调用 stop() 时内存映
+        # 射为空，直接写回会覆盖已有文件（#2897）。
         if self._thread_store_loaded:
             try:
                 await self._persist_thread_mappings_async()
@@ -313,10 +313,10 @@ class DiscordChannel(Channel):
         if discord_loop is None or discord_loop is current_loop:
             await self._cancel_ephemeral_tasks()
         elif discord_loop.is_running():
-            # Serialize cleanup with _start_typing()/_schedule_ack_reaction()
-            # on the owning loop.  The
-            # loop may exit between is_running() and scheduling, so neither
-            # scheduling nor waiting is allowed to block the rest of stop().
+            # 在所属事件循环中依次清理 _start_typing()
+            # 和 _schedule_ack_reaction
+            # ()。循环可能在 is_running() 检查后退出，
+            # 因此调度与等待都不能阻塞 stop() 的其他操作。
             cleanup_coro = self._cancel_ephemeral_tasks()
             try:
                 cleanup_future = asyncio.run_coroutine_threadsafe(cleanup_coro, discord_loop)
@@ -349,21 +349,21 @@ class DiscordChannel(Channel):
                     logger.exception("[Discord] error while closing client")
 
         if self._thread:
-            # The client thread normally exits right after the close above, but
-            # a timed-out close or a slow ``_run_client()`` drain can keep it
-            # alive for the whole join timeout; keep that wait off the loop.
+            # 客户端会话通常在上方关闭后立即出站，但一个超时
+            # 关闭或慢 ``_run_client()`` 排
+            # 出可以保持整个接合超时的活性。保持那个等回路。
             await asyncio.to_thread(self._thread.join, timeout=10)
             self._thread = None
 
-        # _run_client() normally drains these tasks in its finally block.  If
-        # the owning loop was stopped externally before that cleanup ran, only
-        # discard the stale references here; awaiting them from this loop would
-        # raise a cross-loop RuntimeError.
+        # _run_client () 通常会把这些任
+        # 务排出最后块。 如果在清理运行前自有循环被外部
+        # 停止， 只丢弃这里的已过时引用。 等待这些引
+        # 用将会引起交叉循环 RuntimeError。
         if discord_loop and discord_loop is not current_loop and not discord_loop.is_running():
             self._discard_ephemeral_tasks()
 
-        # Claims the stopped loop left unsettled: a release refused after intake
-        # closed, or a hand-off cancelled before it ran. None was committed.
+        # 声称停止的循环未定:在收货后拒绝释
+        # 放，或在其运行前取消交接。 None
         with self._unsettled_claims_lock:
             leftover = list(self._unsettled_claims.values())
             self._unsettled_claims.clear()
@@ -416,7 +416,7 @@ class DiscordChannel(Channel):
             raise
 
     async def send(self, msg: OutboundMessage) -> None:
-        # Stop typing indicator once we're sending the response
+        # 发送回复后停止输入指示器
         await self._run_on_discord_loop(self._stop_typing(msg.chat_id, msg.thread_ts))
 
         target = await self._resolve_target(msg)
@@ -440,11 +440,11 @@ class DiscordChannel(Channel):
             return False
 
         try:
-            # Read the attachment off the event loop (open + read are blocking IO),
-            # then hand discord.py an in-memory buffer. The bytes are consumed while
-            # ``target.send`` runs on ``_discord_loop``; once that future resolves the
-            # buffer can be reclaimed, so this avoids leaking a file handle on both the
-            # success and failure paths.
+            # 将附件从事件循环中读取( 打开后 + 读取被屏蔽) IO),然后手(手),然后手(手),手(手),然后手(手),手
+            # (手),然后手(手),然后手(手),然后手(手),然后手(手),然后手(手),然后手(手),然后手),然后手(手),
+            # 然后手(手),然后手),然后手(手),然后手(手),然后手(手),然后手),然后手(手),然后手(手),然后手(手)
+            # ,然后手(手) discord.py 内元缓冲器。字节被消耗，同时 ``target.send`` 运行在
+            # ``_discord_loop``;一旦未来解决了缓冲，就可以被再取回，这样可以避免在成功和失败路径上泄露一个文件控件。
             data = await asyncio.to_thread(self._read_attachment_bytes, str(attachment.actual_path))
             file = self._discord_module.File(io.BytesIO(data), filename=attachment.filename)
             await self._run_on_discord_loop(target.send(file=file), timeout=DISCORD_UPLOAD_TIMEOUT_SECONDS)
@@ -464,18 +464,18 @@ class DiscordChannel(Channel):
             return None
         target_id = thread_ts or chat_id
         if target_id in self._typing_tasks:
-            return None  # Already typing for this target
+            return None  # 已经为此目标打入
 
         async def _typing_loop():
-            # The loop's first failure logs at WARNING, so an indicator that
-            # never works (missing permission, sustained 429s) shows at the
-            # default level; later ticks drop to DEBUG so retries cannot flood.
+            # 循环的第一个故障日志在 WARNING,因此一个永远无
+            # 法工作(失去权限，持续了429s)的指标显示在默认的
+            # 级别。后来勾选会下降到 DEBUG,因此回流无法被淹。
             failure_level = logging.WARNING
             try:
                 while True:
                     try:
-                        # discord.py 2.x removed ``trigger_typing()``; awaiting
-                        # ``typing()`` sends one indicator (~10s on screen).
+                        # discord.py 2.x被移除 ``trigger_typing()``;
+                        # 等待 ``typing()`` 发送一个指示数 ~10s上屏幕。
                         await channel.typing()
                     except Exception:
                         logger.log(failure_level, "[Discord] failed to send typing indicator to %s", target_id, exc_info=True)
@@ -597,18 +597,18 @@ class DiscordChannel(Channel):
 
         text = (message.content or "").strip()
         files = self._extract_inbound_files(message)
-        # File-only messages have empty content; still admit them when attachments exist.
+        # 仅文件信件有空内容。 当附件存在时仍然承认它们。
         if not text and not files:
             return
 
         if self._discord_module is None:
             return
 
-        # Determine whether the bot is mentioned in this message
+        # 确定此信件中是否提及该机器人
         user = self._client.user if self._client else None
         if user:
             bot_mention = user.mention  # <@ID>
-            alt_mention = f"<@!{user.id}>"  # <@!ID> (ping variant)
+            alt_mention = f"<@!{user.id}>"  # ! ID > (平面变种)
             standard_mention = f"<@{user.id}>"
         else:
             bot_mention = None
@@ -616,21 +616,21 @@ class DiscordChannel(Channel):
             standard_mention = ""
         has_mention = (bot_mention and bot_mention in message.content) or (alt_mention and alt_mention in message.content) or (standard_mention and standard_mention in message.content)
 
-        # Strip mention from text for processing
+        # 从文本中去掉提及处理
         if has_mention:
             text = text.replace(bot_mention or "", "").replace(alt_mention or "", "").replace(standard_mention or "", "").strip()
-            # Don't return early if text is empty — still process the mention (e.g., create thread)
-            # or a captionless attachment that arrived with an @mention.
+            # 如果文本为空， 请不要提前返回。 仍处理提及 e.g,
+            # 创建会话， 或者一个带@ mention 的无标题附件。
 
         connect_code = self._pending_connect_code(text)
         if connect_code and await self._bind_connection_from_connect_code(message, connect_code):
             return
 
         # /connect is a local control-plane command and is consumed above. For
-        # ordinary messages, reserve the shared intake slot before any Discord
-        # API call, thread mapping write, or connection-identity query. The
-        # provisional routing fields are used only for overload logging; the
-        # final message is built after thread routing completes.
+        # 普通信件，在任何 Discord 之前保
+        # 留共享的录入槽 API 打电话会话映射写
+        # 入， 或连接身份查询。 临时路由字段仅用
+        # 于超载记录。 最后信件建于会话线路通车。
         msg_type = InboundMessageType.COMMAND if is_known_channel_command(text) else InboundMessageType.CHAT
         provisional = self._make_inbound(
             chat_id=str(message.channel.id),
@@ -672,8 +672,8 @@ class DiscordChannel(Channel):
         """Finish Discord routing while owning one bounded intake slot."""
         reservation_transferred = False
         files = files or []
-        # Every instance's session receives every MESSAGE_CREATE; the one that
-        # wins this message's dedupe claim is the only one to create a thread.
+        # 每个实例的会话都收到每个 MESSAGE_CREATE;
+        # 赢得此消息去dupe 的主张的只有创建会话的。
         claim = self._make_inbound(
             chat_id=str(message.channel.id),
             user_id=str(message.author.id),
@@ -681,19 +681,19 @@ class DiscordChannel(Channel):
             metadata={"guild_id": str(guild.id) if guild else None, "channel_id": str(message.channel.id), "message_id": str(message.id)},
         )
         try:
-            # --- Determine thread/channel routing and typing target ---
+            # --- 确定线程/通道路径和打字目标 ---
             thread_id = None
             chat_id = None
-            typing_target = None  # The Discord object to type into
+            typing_target = None  # 输入的 Discord 对象
 
             if isinstance(message.channel, self._discord_module.Thread):
-                # --- Message already inside a thread ---
+                # -- -- 已在 a会话内发文 -- --
                 thread_obj = message.channel
                 thread_id = str(thread_obj.id)
                 chat_id = str(thread_obj.parent_id or thread_obj.id)
                 typing_target = thread_obj
 
-                # If this is a known active thread, process normally
+                # 如果这是已知的活性会话， 通常处理
                 if thread_id in self._active_thread_ids:
                     inbound = self._make_inbound(
                         chat_id=chat_id,
@@ -716,27 +716,27 @@ class DiscordChannel(Channel):
                     await self._acknowledge_after_handoff(message, handoff, typing_target=typing_target, chat_id=chat_id, thread_id=thread_id)
                     return
 
-                # Thread not tracked (orphaned) — create new thread and handle below
+                # 会话没有跟踪(孤儿)——创建新的会话，处理下面的(cleep)
                 logger.debug("[Discord] message in orphaned thread %s, will create new thread", thread_id)
                 thread_id = None
                 typing_target = None
 
-            # At this point we're guaranteed to be in a channel, not a thread
-            # (the Thread case is handled above). Apply mention_only for all
-            # non-thread messages — no special case needed.
+            # 此时我们保证在一条频道，而不是会话(上接了
+            # 会话个案件),对所有非线条信息应用
+            # mention_only ——不需要特殊的情况。
             channel_id = str(message.channel.id)
 
-            # Check if there's an active thread for this channel
+            # 检查是否有此频道的运行中会话
             if channel_id in self._active_threads:
-                # respect mention_only: if enabled, only process messages that mention the bot
-                # (unless the channel is in allowed_channels)
-                # Messages within a thread are always allowed through (continuation).
-                # At this code point we know the message is in a channel, not a thread
-                # (Thread case handled above), so always apply the check.
+                # 尊重 mention_only:如果启用，则只允许
+                # 通过(继续)提及bot的处理信件(除非频道在
+                # allowed_channels 中)a会话内的信件。
+                # 在这个代码点，我们知道消息在一个通道，而不是
+                # 一个会话(上面处理的会话，所以总是应用检查。
                 if self._mention_only and not has_mention and channel_id not in self._allowed_channels:
                     logger.debug("[Discord] skipping no-@ message in channel %s (not in thread)", channel_id)
                     return
-                # mention_only + fresh @ → create new thread instead of routing to existing one
+                # mention_only +新鲜@ → 创建新会话，而不是向现有线路
                 if self._mention_only and has_mention:
                     thread_obj = await self._create_thread_once_claimed(message, claim)
                     if thread_obj is not None:
@@ -753,18 +753,18 @@ class DiscordChannel(Channel):
                         chat_id = channel_id
                         typing_target = message.channel
                 else:
-                    # Existing session → route to the existing thread
+                    # 现有会话 – 通往现有会话的路线会话
                     target_thread_id = self._active_threads[channel_id]
                     logger.debug("[Discord] routing message in channel %s to existing thread %s", channel_id, target_thread_id)
                     thread_id = target_thread_id
                     chat_id = channel_id
                     typing_target = await self._get_channel_or_thread(target_thread_id)
             elif self._mention_only and not has_mention and channel_id not in self._allowed_channels:
-                # Not mentioned and not in an allowed channel → skip
+                # 未提及且未在允许的频道中 ~ 跳过
                 logger.debug("[Discord] skipping message without mention in channel %s", channel_id)
                 return
             elif self._mention_only and has_mention:
-                # First mention in this channel → create thread
+                # 第一次在此频道提及 ~ 创建会话
                 thread_obj = await self._create_thread_once_claimed(message, claim)
                 if thread_obj is not None:
                     target_thread_id = str(thread_obj.id)
@@ -772,35 +772,35 @@ class DiscordChannel(Channel):
                     await self._persist_thread_mappings_async()
                     thread_id = target_thread_id
                     chat_id = channel_id
-                    typing_target = thread_obj  # Type into the new thread
+                    typing_target = thread_obj  # 类型入新会话
                     logger.info("[Discord] created thread %s in channel %s for user %s", target_thread_id, channel_id, message.author.display_name)
                 else:
-                    # Fallback: thread creation failed (disabled/permissions), reply in channel
+                    # 回退: 会话创建失败(残疾/允许),在频道中回复
                     logger.info("[Discord] thread creation failed in channel %s, falling back to channel replies", channel_id)
                     thread_id = channel_id
                     chat_id = channel_id
-                    typing_target = message.channel  # Type into the channel
+                    typing_target = message.channel  # 输入频道
             elif self._thread_mode:
-                # thread_mode but mention_only is False → create thread anyway for conversation grouping
+                # thread_mode 但是 mention_only 是 False ~ 创建会话无论是对话组
                 thread_obj = await self._create_thread_once_claimed(message, claim)
                 if thread_obj is None:
-                    # Thread creation failed (disabled/permissions), fall back to channel replies
+                    # 会话创建失败( 残疾/ 允许), 倒回频道回复
                     logger.info("[Discord] thread creation failed in channel %s, falling back to channel replies", channel_id)
                     thread_id = channel_id
                     chat_id = channel_id
-                    typing_target = message.channel  # Type into the channel
+                    typing_target = message.channel  # 输入频道
                 else:
                     target_thread_id = str(thread_obj.id)
                     self._record_thread_mapping(channel_id, target_thread_id)
                     await self._persist_thread_mappings_async()
                     thread_id = target_thread_id
                     chat_id = channel_id
-                    typing_target = thread_obj  # Type into the new thread
+                    typing_target = thread_obj  # 类型入新会话
             else:
-                # No threading — reply directly in channel
+                # 无线程——直接在频道中回复
                 thread_id = channel_id
                 chat_id = channel_id
-                typing_target = message.channel  # Type into the channel
+                typing_target = message.channel  # 输入频道
 
             inbound = self._make_inbound(
                 chat_id=chat_id,
@@ -829,7 +829,7 @@ class DiscordChannel(Channel):
             if not reservation_transferred:
                 reservation.release()
                 if claim.dedupe_claimed:
-                    # Refused once stop() closed cross-loop intake; stop() then releases it.
+                    # 拒绝一次停止()关闭的交叉径入。停止()然后释放。
                     message_id = claim.metadata["message_id"]
                     self._submit_threadsafe_coroutine(self._release_unsettled_claim(message_id), self._main_loop, name="release_inbound_claim", msg_id=message_id)
 
@@ -843,22 +843,22 @@ class DiscordChannel(Channel):
         """Run ``MessageBus.claim_inbound`` on the Gateway loop, where the dedupe store's engine lives."""
         future = self._submit_threadsafe_coroutine_future(self._claim_on_gateway_loop(claim), self._main_loop, name="claim_inbound", msg_id=claim.metadata.get("message_id"))
         if future is None:
-            return False  # the Gateway loop is gone; the hand-off would be refused as well
+            return False  # 已经没有了网关环路， 交接也会被拒绝
         try:
             return await asyncio.shield(asyncio.wrap_future(future))
         except asyncio.CancelledError:
             if not future.cancelled():
                 raise
-            return False  # drained by stop()
+            return False  # 以站点排出( )
         except Exception:
-            # Fail open like the dedupe store itself: the worker still dedupes.
+            # 失败时允许访问如去德多普商店本身:工人仍被去德多普。
             logger.warning("[Discord] inbound dedupe claim failed for message %s; continuing", claim.metadata.get("message_id"), exc_info=True)
             return True
 
     async def _claim_on_gateway_loop(self, claim: InboundMessage) -> bool:
         claimed = await self.bus.claim_inbound(claim)
         if claim.dedupe_claimed:
-            # Registered with the claim itself, so no later exit path can lose it.
+            # 登记在索赔本身，因此以后任何退出路径都不可能失去它。
             with self._unsettled_claims_lock:
                 self._unsettled_claims[claim.metadata["message_id"]] = claim
         return claimed
@@ -927,11 +927,11 @@ class DiscordChannel(Channel):
         except asyncio.CancelledError:
             if not handoff.cancelled():
                 raise
-            committed = False  # drained by stop()
+            committed = False  # 以站点排出( )
         except Exception:
-            committed = False  # the submission finalizer already logged it
+            committed = False  # 已登录的提交定稿器
         if committed:
-            # Keep this message's hold until a reply stops the indicator.
+            # 保持这个消息的搁置，直到回复停止指示器。
             self._schedule_ack_reaction(message)
             return
         if typing_task is None:
@@ -990,9 +990,9 @@ class DiscordChannel(Channel):
         )
         if not scheduled:
             logger.warning("[Discord] main loop not running, cannot bind channel connection")
-        # Handled either way so a bind attempt never reaches the agent as a chat
-        # turn; an unscheduled bind leaves the code unconsumed, so the user can
-        # retry it after the Gateway restarts.
+        # 处理任意一种方式，所以绑定尝试从不会作为聊
+        # 天转弯到达智能体。不定期绑定会使代码无法
+        # 被满足，因此用户可以在网关重启后重新尝试。
         return True
 
     async def _bind_connection_from_connect_code_on_main(self, message, code: str) -> bool:
@@ -1088,7 +1088,7 @@ class DiscordChannel(Channel):
                 continue
 
             if content is None:
-                # Stream aborted for size; encoding refusals raise above.
+                # 流因大小而中止。 编码拒绝值上升至以上。
                 unavailable.append(f"{filename} ({size_limit_notice})")
                 continue
 
@@ -1199,7 +1199,7 @@ class DiscordChannel(Channel):
                     "filename": filename,
                     "mime_type": mime_type,
                     "size": cls._file_size(size_raw),
-                    # CDN URL only — Authorization is attached in receive_file when available.
+                    # CDN URL 授权仅附于 receive_file 随时可以使用。
                     "url": url.strip(),
                 }
             )
@@ -1237,7 +1237,7 @@ class DiscordChannel(Channel):
             if self._discord_module is None:
                 return None
 
-            # Only TextChannel (type 0) and NewsChannel (type 10) support threads
+            # 仅 TextChannel (类型0)和 NewsChannel (类型10)支持会话
             channel_type = message.channel.type
             if channel_type not in (
                 self._discord_module.ChannelType.text,
@@ -1326,8 +1326,8 @@ class DiscordChannel(Channel):
             if split_at <= 0:
                 split_at = _DISCORD_MAX_MESSAGE_LEN
             else:
-                # Keep the delimiter on this chunk's tail so consecutive
-                # Discord messages reconstruct the original text exactly.
+                # 将分隔符保留在这个块的尾部上， 这样连
+                # 续的 Discord 信件会重建正文。
                 split_at += 1
             chunks.append(remaining[:split_at])
             remaining = remaining[split_at:]

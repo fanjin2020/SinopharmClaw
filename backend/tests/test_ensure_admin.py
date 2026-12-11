@@ -53,7 +53,7 @@ def _make_session_factory(admin_row=None):
     session = AsyncMock()
     session.execute = AsyncMock(return_value=execute_result)
 
-    # Async context manager
+    # Async 上下文管理器
     session_cm = AsyncMock()
     session_cm.__aenter__ = AsyncMock(return_value=session)
     session_cm.__aexit__ = AsyncMock(return_value=False)
@@ -63,7 +63,7 @@ def _make_session_factory(admin_row=None):
     return sf
 
 
-# ── First boot: no admin → return early ──────────────────────────────────
+# ── 首次启动时找不到管理员，提前返回 ──
 
 
 def test_first_boot_does_not_create_admin():
@@ -94,7 +94,7 @@ def test_first_boot_skips_migration():
     store.asearch.assert_not_called()
 
 
-# ── Admin exists: migration runs when admin row found ────────────────────
+# QQ 管理员存在: 当管理员行找到 QQ 时， 迁移运行。
 
 
 def test_admin_exists_triggers_migration():
@@ -152,7 +152,7 @@ def test_admin_exists_no_store_skips_migration():
 
             asyncio.run(_ensure_admin_user(app))
 
-    # No assertion needed — just verify no crash
+    # 不需要任何断言，只要核实一下，就够了
 
 
 def test_admin_exists_session_factory_none_skips_migration():
@@ -187,11 +187,11 @@ def test_migration_failure_is_non_fatal():
         with patch("deerflow.persistence.engine.get_session_factory", return_value=sf):
             from app.gateway.app import _ensure_admin_user
 
-            # Should not raise
+            # 不应该加薪
             asyncio.run(_ensure_admin_user(app))
 
 
-# ── Section 5.1-5.6 upgrade path: orphan thread migration ────────────────
+# 第5.1至5.6节升级路径:孤儿会话人) 迁移。
 
 
 def test_migrate_orphaned_threads_stamps_user_id_on_unowned_rows():
@@ -205,7 +205,7 @@ def test_migrate_orphaned_threads_stamps_user_id_on_unowned_rows():
     """
     from app.gateway.app import _migrate_orphaned_threads
 
-    # Three orphan items + one already-owned item that should be left alone.
+    # 三所孤品+一所已得之物，应自出而去。
     items = [
         SimpleNamespace(key="t1", value={"metadata": {"title": "old-thread-1"}}),
         SimpleNamespace(key="t2", value={"metadata": {"title": "old-thread-2"}}),
@@ -213,8 +213,8 @@ def test_migrate_orphaned_threads_stamps_user_id_on_unowned_rows():
         SimpleNamespace(key="t4", value={"metadata": {"user_id": "someone-else", "title": "preserved"}}),
     ]
     store = AsyncMock()
-    # asearch returns the entire batch on first call, then an empty page
-    # to terminate _iter_store_items.
+    # 搜索返回第一个调用时的整批， 然后是空页来
+    # 终止 _iter_store_items。
     store.asearch = AsyncMock(side_effect=[items, []])
     aput_calls: list[tuple[tuple, str, dict]] = []
 
@@ -225,17 +225,17 @@ def test_migrate_orphaned_threads_stamps_user_id_on_unowned_rows():
 
     migrated = asyncio.run(_migrate_orphaned_threads(store, "admin-id-42"))
 
-    # Three orphan rows migrated, one preserved.
+    # 三道孤行迁移，一道被保存。
     assert migrated == 3
     assert len(aput_calls) == 3
     rewritten_keys = {call[1] for call in aput_calls}
     assert rewritten_keys == {"t1", "t2", "t3"}
-    # Each rewrite carries the new user_id; titles preserved where present.
+    # 每件重写都带有新的 user_id;标题保留在现时。
     by_key = {call[1]: call[2] for call in aput_calls}
     assert by_key["t1"]["metadata"]["user_id"] == "admin-id-42"
     assert by_key["t1"]["metadata"]["title"] == "old-thread-1"
     assert by_key["t3"]["metadata"]["user_id"] == "admin-id-42"
-    # The pre-owned item must NOT have been rewritten.
+    # 预有物品 NOT 必须被重写。
     assert "t4" not in rewritten_keys
 
 
@@ -265,7 +265,7 @@ def test_iter_store_items_walks_multiple_pages():
 
     page_a = [SimpleNamespace(key=f"t{i}", value={"metadata": {}}) for i in range(2)]
     page_b = [SimpleNamespace(key=f"t{i + 2}", value={"metadata": {}}) for i in range(2)]
-    page_c: list = []  # short page → loop terminates
+    page_c: list = []  # 短页 ~ 循环终止
 
     store = AsyncMock()
     store.asearch = AsyncMock(side_effect=[page_a, page_b, page_c])
@@ -275,7 +275,7 @@ def test_iter_store_items_walks_multiple_pages():
 
     keys = asyncio.run(_collect())
     assert keys == ["t0", "t1", "t2", "t3"]
-    # Three asearch calls: full batch, full batch, empty terminator
+    # 三通搜索电话:全批，全批，空的终结器
     assert store.asearch.await_count == 3
 
 
@@ -292,5 +292,5 @@ def test_iter_store_items_terminates_on_short_page():
 
     keys = asyncio.run(_collect())
     assert keys == ["t0", "t1", "t2"]
-    # Only one call — no terminator probe needed because len(batch) < page_size
+    # 只打一通电话——不需要终止探测器，因为len(批) < page_size
     assert store.asearch.await_count == 1

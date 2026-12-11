@@ -117,15 +117,15 @@ def test_install_lock_waits_for_real_windows_contention(tmp_path) -> None:
             with lark_cli._exclusive_install_lock(lock_path, threading.Lock()):
                 acquired.set()
                 release.wait(timeout=30)
-        except BaseException as exc:  # surfaced via the assertion below
+        except BaseException as exc:  # 以下文所述方式浮出水面
             errors.append(exc)
 
     thread = threading.Thread(target=contender, daemon=True)
     thread.start()
     try:
-        # Keep the region locked past LK_LOCK's ~10s give-up window before
-        # releasing it: a blocking-mode contender dies there, a retrying one
-        # acquires as soon as the holder lets go.
+        # 将区域锁定在 LK_LOCK 的~10s放弃
+        # 窗口上，然后释放:一个阻隔-模式竞争者在那
+        # 里死亡，一旦持有者放行，就立即获得重新试取。
         time.sleep(12)
         holder.seek(0)
         msvcrt.locking(holder.fileno(), msvcrt.LK_UNLCK, 1)

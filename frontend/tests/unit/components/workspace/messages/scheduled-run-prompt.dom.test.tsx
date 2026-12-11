@@ -40,10 +40,10 @@ afterEach(() => {
 const NOTE = "Mention Sam by name";
 
 /**
- * The live-recorded run thread's launch (scheduled run 2 of the per-minute
- * checklist task), with a standing note added so the
- * launched text carries both host-written parts (stop-rule paragraph and the
- * notes wrapper), as a real launch with notes does.
+ * 活录跑会话的出道(计划每分钟出道核对表
+ * 任务跑出2个),并加上了站点注，因此出
+ * 道的文字既能携带主机写作部分(站站规则
+ * 段和笔记包装),就像带笔记的真正出道。
  */
 function launch() {
   const { messages } = loadScheduledThread("minute-run");
@@ -92,7 +92,7 @@ describe("ScheduledRunPrompt", () => {
     expect(
       screen.getByRole("link", { name: /Open task/ }).getAttribute("href"),
     ).toBe(`/workspace/scheduled-tasks?task_id=${origin.task_id}`);
-    // Collapsed by default.
+    // 默认折叠。
     expect(screen.queryByTestId("scheduled-run-instructions")).toBeNull();
 
     fireEvent.click(
@@ -154,8 +154,8 @@ describe("ScheduledRunPrompt", () => {
 
     function viewerIn(timeZone: string) {
       const RealDateTimeFormat = Intl.DateTimeFormat;
-      // Only the zone lookup (`Intl.DateTimeFormat()` with no arguments)
-      // changes; every formatter still formats for real.
+      // 仅查找区域 `Intl.DateTimeFormat()`,
+      // 没有参数。每个格式仍然为真实。
       rs.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
         ...args: ConstructorParameters<typeof Intl.DateTimeFormat>
       ) {
@@ -171,7 +171,7 @@ describe("ScheduledRunPrompt", () => {
 
     const at = (origin: ScheduledOrigin) => ({
       ...origin,
-      // 01:00 UTC is 09:00 in Shanghai.
+      // 01:00 UTC 是上海市的09:00.
       scheduled_for: "2026-10-07T01:00:00+00:00",
     });
 

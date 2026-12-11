@@ -26,15 +26,15 @@ SearchTool = Literal["grep", "find"]
 
 _STATUS_PREFIX = "__DF_SEARCH_STATUS__:"
 _MISSING_ROOT = "missing"
-# head closing the pipe after the limit kills the search with SIGPIPE: a
-# successful truncation, not an error.
+# 限制后头关闭管子会以 SIGPIPE
+# 杀死搜索:成功切换，而不是出错。
 _SIGPIPE = 141
-# Statuses of a complete search. grep: 0 = matches, 1 = no match. Everything
-# else fails, even after printed results.
+# 完整搜索状态。 grep: 0=匹配， 1=无匹
+# 配， 其他所有失败， 即使打印结果之后也是如此。
 _OK_STATUSES: dict[str, tuple[int, ...]] = {"grep": (0, 1, _SIGPIPE), "find": (0, _SIGPIPE)}
-# grep 2 / find 1 usually mean an unreadable file or subdirectory. Printed
-# results are then incomplete and callers have no partial-result channel, so
-# the error tells the agent to narrow the search instead.
+# grep 2 / find 1 通常指一个无法读取的
+# 文件或子目录。 打印的结果随后是不完整的， 呼叫者没有
+# 部分结果的通道， 因此错误告诉智能体来缩小搜索范围。
 _READ_ERROR_STATUS: dict[str, int] = {"grep": 2, "find": 1}
 
 
@@ -52,13 +52,13 @@ def remote_search_command(search: str, root: str, *, limit: int) -> str:
     Pass the same ``limit`` to :func:`parse_remote_search_output`.
     """
     quoted = shlex.quote(root)
-    # One extra line is the truncation signal; the parser drops it.
+    # 一条额外的行是调速信号。解析器将其丢出。
     n = int(limit) + 1
-    # ``set +e`` stays outermost (pinned by existing tests); the rest runs in a
-    # ( ... ) subshell: a bare ``exit`` in the implicit persistent session kills
-    # the session's shell process and the AIO server's response path hangs
-    # forever; a subshell ``exit`` only kills the subshell, so the session
-    # survives and the exit code propagates unchanged.
+    # ``set +e`` 保持最外端(由已存在的测试支撑);
+    # 其余运行在一个(.)子壳中:一个被隐含的持久性会话中的光
+    # ``exit`` 会杀死会话的外壳过程并 AIO 服务
+    # 器的响应路径会永远地被悬挂。一个子壳 ``exit``
+    # 只会杀死子壳，所以会话存活了下来，退出代码传播没有改变。
     return (
         f"set +e; ( if [ ! -e {quoted} ]; then printf '%s\\n' {_STATUS_PREFIX}{_MISSING_ROOT}; exit 0; fi; "
         f'_st=/tmp/df_search_$$; {{ {search}; echo $? > "$_st"; }} | head -n {n}; '
@@ -78,8 +78,8 @@ def parse_remote_search_output(stdout: str | None, root: str, *, tool: SearchToo
         OSError: The search did not complete (missing binary, unreadable
             root or subtree, invalid invocation) or its status was lost.
     """
-    # Split on "\n" only: splitlines() would also split on characters that are
-    # legal in Linux filenames. Callers keep their own per-line handling.
+    # 仅在"\n"上拆分: 拆分线( ) 也会在 Linux
+    # 文件名中合法字符上拆分。 呼叫者会保留自己的每行处理。
     lines = (stdout or "").split("\n")
     if lines and lines[-1] == "":
         lines.pop()

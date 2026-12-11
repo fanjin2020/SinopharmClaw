@@ -183,7 +183,7 @@ test("takes over a failed same-tab reconnect with bounded recovery", async () =>
   await flushFrames();
   expect(streamMockState.joinStream).not.toHaveBeenCalled();
 
-  // The SDK keeps its pointer when its single reconnect fails.
+  // 单次重联失败时 SDK 保留了指针。
   act(() => failActiveRecoveredStream());
   await flushFrames();
   expect(streamMockState.joinStream).toHaveBeenCalledTimes(1);
@@ -251,8 +251,8 @@ test.each(["success", "error", "timeout", "interrupted"])(
     const { unmount } = renderThread();
     await flushFrames();
 
-    // This hook never streamed the run, so completedRunIdsRef cannot guard
-    // it; only the server-reported status keeps recovery from rejoining.
+    // 这个钩子从未流出运行，所以 completedRunIdsRef
+    // 无法守护。只有服务器报告状态保持恢复状态才能重新返回。
     act(() => failActiveRecoveredStream());
     act(() => resolveRuns([{ ...ACTIVE_RUN, status } as Run]));
     await flushFrames();
@@ -422,12 +422,12 @@ test.each(["submitted", "same-tab reconnect"])(
     await flushFrames();
     expect(streamMockState.joinStream).not.toHaveBeenCalled();
 
-    // The SDK removes its pointer before onFinish. Keep the runs refetch
-    // pending so the effect still sees the previous "running" snapshot.
+    // SDK 将它之前的指针去掉 onFinish。 保留运行
+    // 回移等待， 这样效果仍然可以看到之前的" 运行" 快照。
     apiMockState.listRuns.mockImplementation(
       () =>
         new Promise(() => {
-          // Keep the cached running snapshot until the hook unmounts.
+          // 将缓存的运行快照保存到钩子卸载。
         }),
     );
     act(() => {
@@ -482,7 +482,7 @@ test("still recovers a different active run after an earlier run finishes", asyn
   apiMockState.listRuns.mockImplementation(
     () =>
       new Promise(() => {
-        // Keep the cached running snapshot until the hook unmounts.
+        // 将缓存的运行快照保存到钩子卸载。
       }),
   );
   act(() => {

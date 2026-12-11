@@ -99,8 +99,8 @@ async def test_expired_owner_cannot_write_after_takeover(cluster):
     await b.recover({"run_id": run_id}, session)
     with pytest.raises(ValueError, match="lease lost"):
         await asyncio.to_thread(a.store.put, "alice", old)
-    # Restore the stale owner after takeover; its next renewal must kill only
-    # its own worker and leave the successor and shared record untouched.
+    # 收购后恢复被废的主人。下一次续约只能杀死
+    # 自己的工人，让继承人和共享的记录不受侵犯。
     await a.follow_lease(a.entries[run_id])
     for _ in range(200):
         record = await b.get({"run_id": run_id}, session)
@@ -244,8 +244,8 @@ async def test_cancel_keeps_lease_until_child_cleanup_finishes(cluster, monkeypa
     run_id = (await a.launch({"request_id": "cleanup-lease", "script": script, "args": {}}, context(runs)))["run_id"]
     await asyncio.wait_for(runs.entered.wait(), 5)
     try:
-        # Agent admission signals before the supervisor persists its run ID.
-        # Wait for that commit so remote cancel does not race its revision CAS.
+        # 智能体督导员继续运行前的入院信号 ID.
+        # 等待这个承诺远程取消不会与修改相违背 CAS.
         async with asyncio.timeout(5):
             while True:
                 record = await b.get({"run_id": run_id}, context(runs))
@@ -254,7 +254,7 @@ async def test_cancel_keeps_lease_until_child_cleanup_finishes(cluster, monkeypa
                 await asyncio.sleep(0.01)
         await b.cancel({"run_id": run_id}, context(runs))
         await asyncio.wait_for(cleaning.wait(), 5)
-        # The supervisor has stopped its worker but is still draining the child.
+        # 主管已经停止了工人，但儿童仍在排水。
         async with asyncio.timeout(5):
             while run_id in a.processes:
                 await asyncio.sleep(0.01)
@@ -417,7 +417,7 @@ async def test_expired_cancelling_can_finish_cleanup_and_delete(cluster, saturat
     await poll(a, runs, run_id, "paused")
     await a.stop()
 
-    # Crash image of cancel_recovered after persisting cancelling, before cleanup.
+    # 持续取消后， 在清理前崩溃的图像 cancel_recovered。
     def crash():
         with closing(b.store.connect()) as db, db:
             import json
@@ -427,7 +427,7 @@ async def test_expired_cancelling_can_finish_cleanup_and_delete(cluster, saturat
             db.execute("UPDATE workflows SET status='cancelling',data=? WHERE id=?", (json.dumps(record), run_id))
             db.execute("UPDATE extension_execution_leases SET expires_at=0 WHERE resource_id=?", (run_id,))
             if saturated:
-                # Other active rows already consume both budget ceilings.
+                # 其他活动行已经消耗了两个预算上限。
                 for i in range(max(b.config["max_workflows"], b.config["max_workflows_per_owner"])):
                     other = copy.deepcopy(record)
                     other.update(id=f"occupied-{i}", status="running")
@@ -454,7 +454,7 @@ async def test_reads_do_not_wait_for_cluster_budget_lock(cluster):
     await poll(a, runs, run_id, "completed")
     with psycopg.connect(b.store.dsn) as blocker:
         blocker.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
-        # A real held advisory lock makes the old read path hit lock_timeout.
+        # 真正的被扣的咨询锁让旧读道被击中 lock_timeout.
         assert (await asyncio.to_thread(b.store.get, "alice", run_id))["status"] == "completed"
         assert [r["id"] for r in await asyncio.to_thread(b.store.list, "alice")] == [run_id]
         assert await asyncio.to_thread(b.store.list, "other") == []

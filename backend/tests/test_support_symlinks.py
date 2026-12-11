@@ -13,7 +13,7 @@ def test_creates_real_symlink_when_the_host_allows_it(tmp_path: Path) -> None:
     target.write_text("payload", encoding="utf-8")
     link = tmp_path / "link.txt"
 
-    symlink_or_skip(link, target)  # skips itself on hosts without the privilege
+    symlink_or_skip(link, target)  # 跳过没有特权的主机
 
     assert link.is_symlink()
     assert link.read_text(encoding="utf-8") == "payload"

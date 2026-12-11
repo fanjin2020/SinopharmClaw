@@ -23,16 +23,16 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..config import DeerMemConfig
 
-# user_id charset + sanitization (mirrors the host's make_safe_user_id so
-# existing per-user buckets line up after migration).
+# user_id Charset + sanitization (模仿宿主的
+# make_safe_user_id ),因此在迁移后，现有的每个用户桶会排出一行。
 _SAFE_USER_ID_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
 _UNSAFE_USER_ID_CHAR_RE = re.compile(r"[^A-Za-z0-9_\-]")
 _SAFE_USER_ID_DIGEST_HEX_LEN = 16
 
-# agent_name validation (inlined; was deer-flow's AGENT_NAME_PATTERN).
+# agent_name 验证(内含。原为"鹿流" AGENT_NAME_PATTERN.
 AGENT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
-# Internal bucket used when callers omit ``agent_name``.  The underscores keep
-# it outside the public custom-agent namespace accepted by AGENT_NAME_PATTERN.
+# 调用者忽略 ``agent_name`` 时使用的内置桶。 下划线将其保留
+# 在 AGENT_NAME_PATTERN 所接受的公共定制代理命名空间之外。
 DEFAULT_AGENT_BUCKET = "__default__"
 
 
@@ -120,7 +120,7 @@ def memory_file_path(
             validate_agent_name(agent_name)
         bucket = root / "users" / uid
         return bucket / manifest_filename
-    # Legacy: no user_id
+    # 遗产:否 user_id
     if agent_name is not None:
         validate_agent_name(agent_name)
     bucket = root

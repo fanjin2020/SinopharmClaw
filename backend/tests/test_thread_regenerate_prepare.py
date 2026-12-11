@@ -1093,7 +1093,7 @@ def test_prepare_edit_regenerate_payload_prefers_checkpoint_lineage():
     assert walk.await_count == 1
     head_checkpoint = walk.await_args.args[1]
     assert head_checkpoint.config["configurable"]["checkpoint_id"] == "ckpt-head"
-    # Legacy checkpoints without parent links still degrade to the bounded scan.
+    # 遗产检查点没有父链接的仍然会降解为有界扫描。
     assert response.checkpoint["checkpoint_id"] == "ckpt-empty"
 
 
@@ -1310,9 +1310,9 @@ def test_prepare_edit_regenerate_payload_rejects_active_goal():
 @pytest.mark.parametrize(
     "latest_values",
     [
-        # Clearing a met goal leaves only its record.
+        # 清除一个已经实现的球门只留下了它的纪录。
         {"goal_outcome": {"status": "achieved", "objective": "finish", "reply_message_id": "ai-1"}},
-        # POST /state stores an unbuilt goal the history head does not show as active.
+        # POST /state 存储着一个历史头没有显示为活性的未建入的目标。
         {"goal": {"objective": "finish"}},
     ],
     ids=["met-goal-record", "goal-without-status"],

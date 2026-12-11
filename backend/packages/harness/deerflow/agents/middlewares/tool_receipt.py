@@ -48,9 +48,9 @@ TOOL_RECEIPT_LEDGER_KEY = "deerflow_tool_receipt_ledger"
 _HASH_LEN = 16
 _RENDER_CHAR_BUDGET = 2000
 
-#: Single source of truth for the citation wire format. Id assignment, ledger
-#: validation, the model-facing prompt example, and the parent-side verifier
-#: all derive from these — the format changes in exactly one place.
+#:引用线条格式的单一真源。 Id 分配，分类账:
+#验证，模型-facing 迅速示例，和父侧验证
+#器:都来源于这些——格式在准确一个位置上的变化。
 RECEIPT_ID_PREFIX = "r"
 _MAX_RECEIPT_ID_DIGITS = 10
 
@@ -60,8 +60,8 @@ def receipt_id(position: int) -> str:
     return f"{RECEIPT_ID_PREFIX}{position}"
 
 
-#: ``[r2]`` bare or ``[r2 write_file]`` anchored. The optional label lets the
-#: verifier sanity-check claim-evidence coherence.
+#: ``[r2]`` 赤或圆 ``[r2 write_file]``
+#锁定。可选标签允许: 验证者理智- 检查索赔- 证据的一致性。
 CITATION_RE = re.compile(rf"\[{RECEIPT_ID_PREFIX}(\d+)(?:\s+([A-Za-z_][\w.-]*))?\]")
 
 
@@ -76,9 +76,9 @@ def parse_citations(text: str) -> list[tuple[str, str | None]]:
     citations: list[tuple[str, str | None]] = []
     for match in CITATION_RE.finditer(text):
         digits = match.group(1)
-        # Model output is untrusted.  Bound the decimal string before int()
-        # so an enormous citation id cannot trip Python's conversion limit and
-        # turn an otherwise successful task into a verification exception.
+        # 模型输出是不可信的。 在 int () 之前将小数点字符串
+        # 连接起来， 因此巨大的引用 id 无法绊倒 Python
+        # 的转换限制， 并且将一个本来成功的任务变成一个验证例外。
         if len(digits) > _MAX_RECEIPT_ID_DIGITS:
             continue
         rid = receipt_id(int(digits))
@@ -91,10 +91,10 @@ def parse_citations(text: str) -> list[tuple[str, str | None]]:
 
 
 class ToolReceipt(TypedDict):
-    id: str  # display id, assigned by extract_tool_receipts ("r1"..)
+    id: str  # 显示 id, 由 extract_tool_receipts ("r1". ) 指定。
     tool_call_id: str
     tool_name: str
-    status: str  # success | error | partial_success (from deerflow_tool_meta)
+    status: str  # 成功 QQ 出错 QQ partial_success (出自 deerflow_tool_meta )
     args_sha256: str
     output_sha256: str
     output_bytes: int
@@ -227,11 +227,11 @@ def render_tool_receipts_with_snapshot(
         return "", []
     lines = [
         "## Tool receipts (execution record)",
-        # The example is generated from format_citation/parse_citations' shared
-        # format so the instruction can never drift from the verifier.
+        # 示例来自 format_citation /
+        # parse_citations 的共享格式，因此指令永远不能从核查者中漂移。
         f"Cite receipt ids (e.g. {format_citation(receipt_id(1), 'write_file')}) in your final report for every claim about an action you took.",
-        # Anti-automation-bias (design rule 4): the ledger always states its
-        # evidence boundary so the model never reads provenance as endorsement.
+        # 反自動-比斯(设计规则4):分类账总是会说
+        # 明其证据边界，因此模型从未将出处视为背书。
         "Execution evidence only — receipts record that a call happened and its status; they do not validate claim correctness or task acceptance.",
     ]
     receipt_lines = [f"- [{receipt['id']}] {receipt['tool_name']} status={receipt['status']} args_sha256={receipt['args_sha256']} output_sha256={receipt['output_sha256']} bytes={receipt['output_bytes']}" for receipt in receipts]

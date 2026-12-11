@@ -26,7 +26,7 @@ unit-tested without dragging in alembic's import-time machinery.
 
 from __future__ import annotations
 
-# Tables owned by LangGraph -- alembic must never propose DDL for them.
+# LangGraph 所拥有的表格 -- -- alembic绝对不能为其提出 DDL。
 LANGGRAPH_OWNED_TABLES: frozenset[str] = frozenset(
     {
         "checkpoints",
@@ -37,10 +37,10 @@ LANGGRAPH_OWNED_TABLES: frozenset[str] = frozenset(
 )
 
 
-#: Table-name prefixes owned by loaded extensions. An extension brings its own
-#: MetaData and its own migration chain, so its tables are absent from
-#: Base.metadata; without this, autogenerate would reflect them and propose
-#: dropping them.
+#: 表格名前缀为已加载扩展所拥有。 扩展会带给自己
+#的: MetaData 和自己的迁移链， 因此其
+#表格没有包含在: Base.metadata; 没
+#有此选项， 自动生成会反映它们并提议: 丢弃它们。
 EXTENSION_TABLE_PREFIXES: set[str] = set()
 
 
@@ -108,16 +108,16 @@ def register_configured_extension_table_prefixes(config_path: str | None = None)
     try:
         path = AppConfig.resolve_config_path(config_path)
     except FileNotFoundError:
-        # A clean checkout has no config.yaml, so there is nothing declared and
-        # nothing to exclude. Not an error.
+        # 清退的支票没有 config.yaml,所
+        # 以没有申报，也没有什么可以排除的。不是错误。
         return ()
 
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as exc:
-        # Refusing here is the point of the whole filter: if the declarations
-        # cannot be read, the exclusion cannot be guaranteed, and a silently
-        # unfiltered autogenerate is exactly the outcome this prevents.
+        # 拒绝这里是整个过滤器的要点:如果声
+        # 明不能被读取，排除就不能保证，默默
+        # 地不过滤地自发就是这个阻止的结果。
         raise RuntimeError(f"could not read extension table prefixes from {path}: {exc}") from exc
 
     registered: list[str] = []
@@ -126,15 +126,15 @@ def register_configured_extension_table_prefixes(config_path: str | None = None)
             continue
         prefix = entry.get("table_prefix")
         if not isinstance(prefix, str) or not prefix:
-            # Absent, null, empty, or the wrong type: nothing to exclude. This reader
-            # parses raw YAML precisely so it never imports the extension, which
-            # also means ``ExtensionSpec`` never validates what it sees -- so it
-            # must skip whatever that model would reject (``min_length=1`` there)
-            # instead of adjudicating it. Raising here would put the verdict in
-            # the wrong process twice over: alembic is not where an operator
-            # expects to hear that config.yaml is malformed, and Gateway startup
-            # runs this same module through ``bootstrap_schema``, so a raise
-            # would take the Gateway down with a message about migrations.
+            # 不存在， null, 空的， 或错误的类型: 没有什么可以排除的。
+            # 这个读者将扩展 YAML 完全描述为原始的， 所以它从来不进
+            # 口扩展， 这意味着 ``ExtensionSpec`` 也绝不验
+            # 证它所看到的 — 因此它必须跳过该模式会拒绝的
+            # ``min_length=1``, 而不是裁决它。 提高这里的评断会让判决生效。
+            # 错误的过程两次重复: alembic 不是一个操作员希
+            # 望听到 config.yaml 畸形的地方， 网关启
+            # 动程序运行这个相同的模块到 ``bootstrap_schema``,
+            # 所以加薪会带去网关一个关于迁移的信息。
             continue
         register_extension_table_prefix(prefix)
         registered.append(prefix)

@@ -42,10 +42,10 @@ This backend already delivers multi-instance resolution when `root` points at a 
 
 ```yaml
 blob_storage:
-  enabled: true                # default false
-  backend: local_fs            # folder name under storage/backends/, or module.Class / module:Class
+  enabled: true                # 默认 false
+  backend: local_fs            # 存储/后端/ 或 module.Class / 模块: Class 下的文件夹名称
   backend_config:
-    root: /mnt/shared/deerflow-blobs   # default: {runtime_home}/blobs, absolute
+    root: /mnt/shared/deerflow-blobs   # 默认值: { runtime_home } /blobs,绝对值
 ```
 
 Fail-fast on an unresolvable backend (`ValueError`), mirroring `MemoryConfig.manager_class`: blobs are persistent state, so silently substituting a different backend would strand previously written content.

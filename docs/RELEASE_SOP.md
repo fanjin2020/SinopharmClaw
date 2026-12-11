@@ -18,18 +18,18 @@ the next development version.
 VER=2.0.0
 REPO=bytedance/deer-flow
 
-# All merged milestone PRs: number, title, labels
+# 所有合并的里程碑式公关:编号、标题、标签
 gh search prs --repo $REPO --milestone "$VER" --merged --limit 300 \
   --json number,title,labels \
   --jq 'sort_by(.number) | .[] | "#\(.number)\t\(.title)\t\([.labels[].name]|join(","))"' \
   > /tmp/milestone_details.txt
 
-# Sorted PR numbers + total count
+# 排序 PR 数字+总数
 gh search prs --repo $REPO --milestone "$VER" --merged --limit 300 \
   --json number --jq '[.[].number]|sort|.[]' > /tmp/milestone_prs.txt
-wc -l /tmp/milestone_prs.txt   # <-- this is the authoritative merged-PR count
+wc -l /tmp/milestone_prs.txt   # < -- 这是权威合并 -- PR 计数
 
-# Contributors (login -> display name via `gh api users/<login>`)
+# 贡献者(login - > 显示名通过 `gh api users/<login>` )
 gh search prs --repo $REPO --milestone "$VER" --merged --limit 300 \
   --json author --jq '[.[].author.login]'
 ```
@@ -40,7 +40,7 @@ gh search prs --repo $REPO --milestone "$VER" --merged --limit 300 \
 
    ```bash
    grep -oE '\[#[0-9]+\]' CHANGELOG.md | grep -oE '[0-9]+' | sort -n -u > /tmp/changelog_prs.txt
-   comm -23 /tmp/milestone_prs.txt /tmp/changelog_prs.txt   # the missing PRs
+   comm -23 /tmp/milestone_prs.txt /tmp/changelog_prs.txt   # 缺少的公关
    ```
 
 2. **Categorize** each missing PR (by its conventional-commit title/labels) into
@@ -71,7 +71,7 @@ gh search prs --repo $REPO --milestone "$VER" --merged --limit 300 \
      | sort -n | uniq | while read n; do
        printf '[#%s]: https://github.com/bytedance/deer-flow/pull/%s\n' "$n" "$n"
      done > /tmp/refs.txt
-   # then splice /tmp/refs.txt after the release-tag line
+   # 之后再相接 /tmp/refs.txt,在放出-立方行后
    ```
 
 ## 3. Update `CHANGELOG_zh.md`
@@ -138,7 +138,7 @@ Then confirm no project-version leftovers:
 git grep -nI '2\.0\.0' -- . \
   ':(exclude)CHANGELOG.md' ':(exclude)CHANGELOG_zh.md' ':(exclude)docs/RELEASE_NOTES_v2.0.0.md' \
   ':(exclude)backend/uv.lock' ':(exclude)frontend/pnpm-lock.yaml'
-# expect: only unrelated dependency pins remain
+# 期望:仅剩无关的依赖性指针
 ```
 
 ## 7. Publish

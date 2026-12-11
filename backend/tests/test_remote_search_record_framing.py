@@ -31,8 +31,8 @@ from deerflow.community.tenki.sandbox import TenkiSandbox
 
 _ROOT = "/mnt/user-data/workspace"
 
-# Characters that end a line for ``str.splitlines()`` but are legal in a Linux
-# filename and inside grep output.
+# 字符结束行为 ``str.splitlines()``,
+# 但以Linux文件名和grep输出内为合法。
 NON_LF_SEPARATORS = [
     pytest.param("\r", id="carriage-return"),
     pytest.param("\v", id="vertical-tab"),
@@ -127,9 +127,9 @@ class _TenkiSandbox:
         self.id = "tenki-remote"
 
 
-# Tenki rewrites the DeerFlow virtual prefix into its writable home dir, so its
-# search output (and the paths it reports back through ``_virtual_path``) carry
-# the home-dir form rather than ``/mnt/user-data``.
+# Tenki将 DeerFlow 虚拟前缀重写到其可写出的主目录中，
+# 因此其搜索输出(以及它通过 ``_virtual_path`` 报告
+# 回路)带有主目录形式而不是 ``/mnt/user-data``.
 _TENKI_HOME = "/home/tenki"
 
 

@@ -22,7 +22,7 @@ class RAGFlowKnowledgeProvider:
     capabilities = CAPABILITIES
 
     def __init__(self, app_config: Any):
-        # Construction performs no I/O; credentials remain in the adapter.
+        # 建筑性能为I/O;适配器中保留凭据。
         self.settings, _ = resolve_ragflow_retrieval_settings(app_config)
         if self.settings is None:
             raise LookupError("Knowledge retrieval is not configured")

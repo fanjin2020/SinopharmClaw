@@ -72,10 +72,10 @@ describe("normalizeServerGoal", () => {
     expect(normalizeServerGoal(undefined)).toBeUndefined();
     expect(normalizeServerGoal(goal)).toBe(goal);
     expect(normalizeServerGoal(null)).toBeNull();
-    // POST /state can store an active goal without timestamps: still a goal.
+    // POST /state 可以存储一个没有时间戳的活进球:仍然是个入球。
     const bare = { objective: "finish", status: "active" };
     expect(normalizeServerGoal(bare)).toBe(bare);
-    // It can also store a dict that is not an active goal.
+    // 也可以存储一个不是积极目标的指令。
     expect(normalizeServerGoal({ objective: "finish" })).toBeNull();
     expect(normalizeServerGoal({ ...goal, status: "paused" })).toBeNull();
     expect(normalizeServerGoal({ status: "active" })).toBeNull();
@@ -87,10 +87,10 @@ describe("normalizeGoalStatusRead", () => {
   it("keeps what the backend treats as an active goal, and nothing else", () => {
     const goal = makeGoal();
     expect(normalizeGoalStatusRead(goal)).toBe(goal);
-    // Stored without created_at: still active on the server, so edit is 409.
+    // 已存储不包含 created_at: 仍在服务器上活动，所以编辑为 409.
     const bare = { objective: "finish", status: "active" };
     expect(normalizeGoalStatusRead(bare)).toBe(bare);
-    // No status: the server allows the edit, so this is no goal.
+    // 没有状态:服务器允许编辑，所以这不是目标。
     expect(normalizeGoalStatusRead({ objective: "finish" })).toBeNull();
     expect(normalizeGoalStatusRead({ ...goal, status: "paused" })).toBeNull();
     expect(normalizeGoalStatusRead({ status: "active" })).toBeNull();

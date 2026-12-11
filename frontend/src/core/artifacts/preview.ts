@@ -179,9 +179,9 @@ export function appendHtmlPreviewBaseHref(
     return content;
   }
 
-  // A real base tag requires this text; avoid constructing a DOM for other reports.
+  // 一个真正的底标记需要此文本。 避免为其他报告构建一个 DOM。
   if (/base/i.test(content)) {
-    // Template contents are inert: parse tags without running scripts or loading assets.
+    // 模板内容为惰性:解析标记而无需运行脚本或加载资产。
     const template = document.createElement("template");
     template.innerHTML = content;
     if (template.content.querySelector("base")) {
@@ -191,9 +191,9 @@ export function appendHtmlPreviewBaseHref(
 
   const baseHref = htmlBaseHref(url, currentHref);
   const baseElement = `<base href="${escapeHtmlAttribute(baseHref)}">`;
-  // "(?:\s[^>]*)?" keeps the tag-name boundary so `<header>` (a common
-  // leading tag in agent-generated fragments) is not mistaken for `<head>`;
-  // mirrors appendHtmlPreviewScrollRestoration below.
+  // 正则中的 "(?:\s[^>]*)?" 保留标签名边界，避免
+  // 把智能体片段开头常见的 <header> 当作 <head>。
+  // 下有镜相 appendHtmlPreviewScrollRestoration.
   if (/<head(?:\s[^>]*)?>/i.test(content)) {
     return content.replace(
       /<head(?:\s[^>]*)?>/i,

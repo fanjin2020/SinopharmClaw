@@ -67,12 +67,12 @@ class OpenVikingMemoryManager(MemoryManager):
             url=self._config.base_url,
             api_key=self._config.api_key,
             timeout=self._config.timeout_seconds,
-            # An explicit mapping disables the SDK's ovcli.conf header fallback.
+            # 明确的映射会禁用 SDK 's ovcli.conf header 回退。
             extra_headers={},
             commit_policy=commit_policy,
         )
-        # The recorder owns one recovery-aware SDK client. Retrieval borrows the
-        # same handle, so this backend has one connection pool and one owner.
+        # 收录者拥有一个恢复意识 SDK 客户端。 Retrival
+        # 借用了相同的手柄，因此这个后端有一个连接池和一个所有者。
         self._client = self._recorder.client
         self._retriever = integration["OpenVikingRetriever"](
             client=self._client,
@@ -133,8 +133,8 @@ class OpenVikingMemoryManager(MemoryManager):
         agent_name: str | None = None,
         user_id: str | None = None,
     ) -> None:
-        # Preserve DeerFlow's existing pre-compaction behavior. This backend
-        # commits every accepted capture, so add_nowait needs no separate mode.
+        # 保存 DeerFlow 现有的预共通行为。 此后端将执行每个
+        # 接受的捕获， 因此 add_nowait 不需要单独的模式。
         self._write_conversation(
             thread_id,
             messages,

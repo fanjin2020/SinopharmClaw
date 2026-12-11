@@ -1,8 +1,8 @@
 import type { User } from "./types";
 
 /**
- * Route permissions surfaced by `GET /api/v1/auth/me` (RFC #4063 Phase 4).
- * Kept in lockstep with `Permissions` in `backend/app/gateway/authz.py`.
+ * 路由权限由 `GET /api/v1/auth/me` RFC #4063)4阶段浮出水面。
+ * 与 `Permissions` 相锁入 `backend/app/gateway/authz.py`.
  */
 export const PERMISSIONS = {
   THREADS_DELETE: "threads:delete",
@@ -11,14 +11,14 @@ export const PERMISSIONS = {
 } as const;
 
 /**
- * Whether the current user may perform a route-permission-gated action.
+ * 当前用户是否可以执行一个路由许可动作。
  *
- * The permission list is advisory UI state, not enforcement: a missing list
- * (pre-Phase-4 backend, or a credential that never resolved permissions —
- * serialized as `null`) or a not-yet-loaded user is treated as permissive so
- * a mixed old-backend/new-frontend deploy never hides actions the caller can
- * still perform. The Gateway's `@require_permission` route guards remain the
- * single enforcement point.
+ * 许可列表为咨询状态 UI,而非执行:缺失列表(前4阶段
+ * 后端，或从未解决权限的证书——序列为 `null` )或
+ * 未装入的用户被视作允许，因此混合的旧后端/新前端部署永
+ * 远不会隐藏呼叫者仍然能执行的行动。 网关's
+ * `@require_permission` 路由守卫仍然保留着。
+ * 单执行点。
  */
 export function hasPermission(
   user: Pick<User, "permissions"> | null | undefined,

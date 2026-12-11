@@ -5,8 +5,8 @@ from collections.abc import Sequence
 
 from langgraph.channels import BinaryOperatorAggregate
 
-# Call-local resolved arguments shared by artifact resolution and note admission.
-# This key belongs only to ToolRuntime.state, never checkpointed ThreadState.
+# 人工溶解和注解的同名地方解决论证。
+# 此密钥只属于 ToolRuntime. state, 从未检查过 ThreadState.
 RESOLVED_TOOL_CALL_ARGS_KEY = "__resolved_tool_call_args"
 
 MAX_NOTES = 8
@@ -85,7 +85,7 @@ def merge_task_notes(left: dict | None, right: dict | None) -> dict:
             merged.pop(key, None)
         else:
             merged.update(normalize_task_notes({key: value}))
-    # Tools reject new keys at capacity; also bound externally supplied state.
+    # 工具拒绝新的按键， 并绑定外部供应状态。
     return dict(list(merged.items())[-MAX_NOTES:])
 
 

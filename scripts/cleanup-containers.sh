@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
 #
-# cleanup-containers.sh - Clean up DeerFlow sandbox containers
+# cleanup-containers.sh - 清理 DeerFlow 沙箱容器
 #
-# This script cleans up both Docker and Apple Container runtime containers
-# to ensure compatibility across different container runtimes.
+# 这个脚本对 Docker 和"苹果集装箱"运行时两
+# 个容器进行清理，以确保不同集装箱运行时间的相容性。
 #
 
 set -e
 
 PREFIX="${1:-deer-flow-sandbox}"
 
-# Colors for output
+# 输出的颜色
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+NC='\033[0m' # 无颜色
 
 echo "Cleaning up sandbox containers with prefix: ${PREFIX}"
 
-# Function to clean up Docker containers
+# 清理 Docker 集装箱的功能
 cleanup_docker() {
     if command -v docker &> /dev/null; then
         echo -n "Checking Docker containers... "
-        # Docker's name filter matches substrings. Check the returned names as
-        # well so a container like not-deer-flow-sandbox is never stopped.
+        # Docker 的名称过滤器匹配子字符串。 请检查返回的名称，
+        # 这样一个像非鹿流- sasandbox 的容器就永远不会停止。
         DOCKER_LIST=$(docker ps --filter "name=${PREFIX}-" --format '{{.ID}} {{.Names}} {{.Status}}' 2>/dev/null || true)
         docker_ids=()
         docker_rows=()
@@ -48,16 +48,16 @@ cleanup_docker() {
     fi
 }
 
-# Function to clean up Apple Container containers
+# 清理苹果集装箱的功能
 cleanup_apple_container() {
     if command -v container &> /dev/null; then
         echo -n "Checking Apple Container containers... "
 
-        # List all containers and filter by name
+        # 按名称列出所有容器和过滤器
         CONTAINER_LIST=$(container list --format json 2>/dev/null || echo "[]")
 
         if [ "$CONTAINER_LIST" != "[]" ] && [ -n "$CONTAINER_LIST" ]; then
-            # Extract container IDs that match our prefix
+            # 提取与前缀相匹配的容器ID
             CONTAINER_IDS=$(echo "$CONTAINER_LIST" | CLEANUP_CONTAINER_PREFIX="$PREFIX" python3 -c '
 import json
 import os
@@ -99,7 +99,7 @@ except:
     fi
 }
 
-# Clean up both runtimes
+# 清理两个运行时间
 cleanup_docker
 cleanup_apple_container
 

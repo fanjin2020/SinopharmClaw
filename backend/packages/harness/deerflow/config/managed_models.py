@@ -113,8 +113,8 @@ class ManagedModel(BaseModel):
                 raise ValueError("This provider requires an API key")
             settings = resolve_preset_model(self.provider, self.model, api_key)
         if self.reasoning is not None:
-            # Remove derived legacy fields/templates when an admin supplies a
-            # contract. Protocol dialect is still interpreted by the factory.
+            # 当管理员提供合同时去除衍生出遗留的字
+            # 段/ 平板。 协议方言仍然由工厂解释。
             for field in ("reasoning", "supports_thinking", "supports_reasoning_effort"):
                 settings.pop(field, None)
             if self.reasoning.thinking == "unsupported":
@@ -156,13 +156,13 @@ class ManagedModelStore:
     def _cipher(self, *, create: bool = False):
         from cryptography.fernet import Fernet
 
-        # An empty key file is an older release's interrupted first save: it
-        # encrypted nothing, so it is recoverable exactly when no catalog exists.
+        # 空密钥文件是旧版本的被先行中断保存:它加密了
+        # 无一文，因此在不存在目录时它是可完全恢复的。
         if not self.key_path.exists() or not self.key_path.read_bytes().strip():
             if not create or self.path.exists():
                 raise ValueError("Managed model encryption key is missing; restore it from backup")
-            # Exclusive create (replacing an abandoned empty file): a peer sharing
-            # the runtime home that published first keeps its key.
+            # 独家创建( 替换已丢弃的空文件):
+            # 共享首先发布其密钥的同级共享运行时。
             read_or_create_secret_file(self.key_path, lambda: Fernet.generate_key().decode("ascii"))
         return Fernet(self.key_path.read_bytes())
 
@@ -173,7 +173,7 @@ class ManagedModelStore:
             raw = json.loads(self._cipher().decrypt(self.path.read_bytes()))
             return [ManagedModel.model_validate(item) for item in raw]
         except Exception:
-            # Never include provider secrets or decrypted validation inputs.
+            # 绝不包括提供方秘密或被解密的验证输入。
             raise ValueError("Cannot read managed models; check the catalog and encryption key") from None
 
     def save(self, config: ManagedModel, *, expected_revision: str | None, reserved_names: set[str] | None = None) -> ManagedModel:
@@ -198,7 +198,7 @@ class ManagedModelStore:
             if config.provider != "openai-compatible" and config.enabled and not (secret and secret.get_secret_value()):
                 raise ManagedModelInputError("This provider requires an API key; enter a key or disable the model")
             display_name = config.display_name or f"{get_managed_model_provider(config.provider).display_name} · {config.model}"[:100]
-            # Validate capability overrides before any encrypted write.
+            # 加密写入前验证能力。
             candidate = config.model_copy(update={"api_key": secret})
             if config.enabled:
                 try:
@@ -225,8 +225,8 @@ class ManagedModelStore:
             os.replace(temporary, path)
         finally:
             if temporary is not None:
-                # Discarding the temporary must not replace the outcome of the
-                # write (or of a failed ``os.replace``) with a cleanup error.
+                # 暂时弃用不得以清理出错来取而代之的写出结果
+                # (或失败 ``os.replace`` ).
                 cleanup_failed_atomic_write(temporary)
 
 

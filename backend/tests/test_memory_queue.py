@@ -134,8 +134,8 @@ def test_finishing_worker_reschedules_once_when_reprocess_pending() -> None:
     created_timer = MagicMock()
 
     def _enqueue_more_while_processing(**_kwargs) -> bool:
-        # Simulate a new update arriving mid-processing so the finally block sees
-        # remaining work and reschedules exactly once.
+        # 模拟一个新的更新到达中处理，最后块可以
+        # 看到剩余的工作，并精确地重新安排一次。
         queue._items.append(ConversationContext(thread_id="thread-2", messages=["second"], agent_name="lead_agent"))
         return True
 
@@ -253,11 +253,11 @@ def test_process_queue_forwards_trace_id_to_updater() -> None:
 
 
 # ---------------------------------------------------------------------------
-# shutdown_flush / flush_sync (graceful-shutdown drain) — review carry-overs.
-# The queue is a daemon-timer + in-memory buffer, so anything pending at
-# process exit is lost. flush_sync drains it within a hard timeout, joining an
-# in-flight worker first so contexts a debounce Timer already pulled out of the
-# queue are not lost either.
+# shutdown_flush / flush_sync (高丽-下行排水口)——审查结转。
+# 队列是守护进程-时器+内膜缓冲器，因此进程退出
+# 时待处理的任何物品都会丢失。 flush_sync
+# 排出在困难的超时， 首先加入飞行中工人所以
+# 背景是防抖已经从队列中拔出的时间器也没有丢失。
 # ---------------------------------------------------------------------------
 
 _QUEUE_MODULE = "deerflow.agents.memory.backends.deermem.deermem.core.queue"
@@ -304,16 +304,16 @@ def test_flush_sync_returns_false_when_flush_exceeds_timeout() -> None:
     release = threading.Event()
 
     def _slow_flush() -> None:
-        # Block until the test releases us (well past the flush_sync timeout).
+        # 屏蔽到测试释放我们(远远超过 flush_sync 超时).
         release.wait(timeout=5.0)
 
     with patch.object(queue, "flush", side_effect=_slow_flush):
         completed = queue.flush_sync(timeout=0.1)
 
     assert completed is False
-    # The queue was not drained because flush() never returned.
+    # 排队没有被排出， 因为冲号( ) 从未返回。
     assert queue.pending_count == 1
-    # Release the daemon thread so it does not linger past the test.
+    # 释放守护进程线程，以免它停留在测试之后。
     release.set()
 
 
@@ -336,7 +336,7 @@ def _run_inflight_worker(queue: MemoryUpdateQueue, release: threading.Event) -> 
 
     thread = threading.Thread(target=_inflight, name="fake-inflight-worker", daemon=True)
     thread.start()
-    # Wait until the fake worker has claimed _processing.
+    # 等待假工人声称_processing.
     while not queue.is_processing:
         time.sleep(0.005)
     return thread
@@ -367,7 +367,7 @@ def test_flush_sync_returns_true_when_inflight_worker_finishes_in_budget() -> No
     release = threading.Event()
     inflight = _run_inflight_worker(queue, release)
 
-    # Let the in-flight worker finish well within the budget.
+    # 让机上人员在预算范围内完成
     release.set()
 
     completed = queue.flush_sync(timeout=5.0)
@@ -404,7 +404,7 @@ def test_flush_sync_skips_inter_item_delay_on_drain_path() -> None:
 
     assert completed is True
     assert queue.pending_count == 0
-    # No inter-item rate-limit sleep on the drain path.
+    # 排水道上没有限速的间断睡眠。
     mock_sleep.assert_not_called()
     assert mock_updater.update_memory.call_count == 3
 
@@ -497,7 +497,7 @@ def test_cancel_by_agent_does_not_touch_in_flight_batch() -> None:
     removed = queue.cancel_by_agent("bob", user_id="u1")
     assert removed == 1
     assert queue.pending_count == 0
-    # Simulate the worker finishing the already-pulled context.
+    # 模拟工人完成已启动的上下文。
     mock_updater.update_memory(
         messages=in_flight[0].messages,
         thread_id=in_flight[0].thread_id,

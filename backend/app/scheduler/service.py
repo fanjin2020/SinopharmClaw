@@ -96,8 +96,8 @@ def _chat_event_payload(task, occurrence, event: str, *, run_number: int | None)
     end_at = _as_utc_or_none(getattr(task, "end_at", None))
     run_status = getattr(occurrence, "status", None) if occurrence is not None else None
     launched = occurrence is not None and occurrence.run_id is not None
-    # The agent that ran it (edits are refused while a run is active), so the
-    # run link opens on that agent's route, not the originating chat's.
+    # 运行它的智能体 (编辑在运行活动时被拒绝),所以运
+    # 行链接打开了该智能体的路线，而不是由来已久的聊天。
     agent = getattr(task, "assistant_id", None)
     return {
         "task_title": title or None,
@@ -129,9 +129,9 @@ def _event_time(task, occurrence) -> datetime:
     return _as_utc_or_none(getattr(occurrence, "finished_at", None)) or _as_utc_or_none(getattr(task, "updated_at", None)) or datetime.now(UTC)
 
 
-# One IM message per occurrence (or idle finish): the first event of this
-# order that the transition produced. A once task's ``task_finished`` is never
-# the message (its run event says the same thing), see ``_notice_event``.
+# 每起事件(或闲作完)一个 IM 消息:过渡产生的这个顺序的第一个
+# 事件。 A一次任务 ``task_finished`` 从来不
+# 是消息(它运行事件),参见 ``_notice_event``.
 _NOTICE_PRIORITY: tuple[str, ...] = ("task_stopped", "task_paused", "task_finished", "run_failed", "run_unmet", "run_completed")
 NOTIFICATION_PAYLOAD_VERSION = 2
 
@@ -183,7 +183,7 @@ def _notice_payload(task, occurrence, event: str, reason: str | None, *, locale:
     }
     verdict = getattr(occurrence, "goal_verdict", None) if occurrence is not None else None
     if run_status == "success" and getattr(occurrence, "goal_objective", None) is not None and isinstance(verdict, dict) and verdict.get("satisfied") is True:
-        # Present only when a goal was met; True when it relied on an assumption.
+        # 只有在目标达到时才出现。 True 因为它依赖于一个假设。
         payload["relied_on_assumption"] = verdict.get("relied_on_assumption") is True
     stop_condition = getattr(task, "stop_condition", None)
     if event == "task_stopped" and isinstance(stop_condition, str) and stop_condition.strip():
@@ -193,11 +193,11 @@ def _notice_payload(task, occurrence, event: str, reason: str | None, *, locale:
     return payload
 
 
-# Shared so the active-row fast path and the atomic-admission conflict path
-# return byte-identical outcomes for the same active-occurrence condition.
+# 共享了活动行走快道和原子-承认冲突道，
+# 返回了相同活动发生条件的字节-同义结果。
 _ACTIVE_RUN_CONFLICT_ERROR = "task already has an active run"
-# A manual trigger whose task changed between read and admission. The REST
-# trigger and the chat trial map this exact outcome error to ``task_changed``.
+# 一个手动触发器，任务在读取和录取之间有所变化。 触发器 REST 和
+# 聊天试验将这个精确的结果错误映射到 ``task_changed``。
 TASK_CHANGED_ERROR = "scheduled task changed before trigger admission"
 _RESTART_RECOVERY_ERROR = RUN_ERROR_RESTARTED
 _LEASE_RECOVERY_ERROR = RUN_ERROR_LEASE_LOST
@@ -229,24 +229,24 @@ class ScheduledTaskService:
         self._poll_interval_seconds = poll_interval_seconds
         self._lease_seconds = lease_seconds
         self._max_concurrent_runs = max_concurrent_runs
-        # Per-owner cap on launching/running rows (0 = off). It never exceeds
-        # the global cap, so with the defaults (3 global, 2 per owner) one
-        # owner always leaves a slot for everyone else.
+        # 启动/运行行上的所有人上限(0=关闭 )。 它从未
+        # 超过全球上限，因此，默认值(3个全球上限，每个所有人
+        # 2个上限)时，一个所有人总是给其他人留下一个空档。
         self._max_concurrent_runs_per_user = min(max_concurrent_runs_per_user, max_concurrent_runs) if max_concurrent_runs_per_user > 0 else 0
         self._queue_timeout_seconds = queue_timeout_seconds
         self._multi_instance = multi_instance
         self._run_lease_grace_seconds = run_lease_grace_seconds
-        # Notification outbox wiring (issue #4254): both repos must be present
-        # for IM notices. The finalization observer stages them in the outcome's
-        # transaction (it reads bindings in that session); the delivery worker
-        # sends. Either being None sends no IM notices.
+        # 通知发件箱接线( 问题) #4254: 两种重置
+        # 必须同时存在 IM 最终确定的观察员将这些结果列
+        # 入成果。 事务 (其内容是在该届会议上的约束);接
+        # 生员发送。 None 发送不 IM 通知，请留言
         self._connection_repo = connection_repo
         self._notification_repo = notification_repo
         self._resolve_human_input_request = resolve_human_input_request
-        # Whether scheduled runs get stop_scheduled_task (scheduler.tool_enabled).
-        # Decides how a launch phrases the user's stop rule (stop_rule.launch_prompt).
-        # None (production) reads the live config at each launch, the same source
-        # the run itself uses to grant the tool; a bool is a fixed test override.
+        # 计划运行是否获得 stop_scheduled_task scheduler.tool_enabled.
+        # 决定一出发口语如何使用户停止规则 stop_rule. launch_prompt.
+        # None (生产) 在每次发射时读取活配置， 运行
+        # 本身用来授予工具的同源。 bul是固定的测试覆盖。
         self._own_stop_available = own_stop_available
         self._lease_owner = f"{socket.gethostname()}:{uuid.uuid4().hex}"
         self._task: asyncio.Task | None = None
@@ -278,8 +278,8 @@ class ScheduledTaskService:
         return self._task is not None and not self._task.done()
 
     def _install_finalization_observers(self) -> None:
-        # Always installed: chat events need no outbox. The IM step checks the
-        # outbox wiring at call time, so a detached outbox keeps chat events.
+        # 总是安装: 聊天事件不需要发包箱。 IM 步骤检查通
+        # 话时间的发包线， 因此一个脱发的发包会保留聊天事件。
         for repository in (self._task_repo, self._task_run_repo):
             register = getattr(repository, "set_finalization_observer", None)
             if callable(register):
@@ -366,13 +366,13 @@ class ScheduledTaskService:
         group_connection_id = getattr(task, "notification_group_connection_id", None)
         if not bindings and not group_connection_id:
             return
-        # Serialize with opt-out only when there is a potential recipient.
+        # 只有在有潜在接收者时，才以选择退出方式进行序列化。
         preferences = await ImNotificationPreferencesRepository.get_in_session(session, task.user_id, lock_owner=True)
         bindings = [
             binding
             for binding in bindings
             if preferences.get(binding.provider, False)
-            # QQ group member OpenIDs are not the C2C recipient namespace.
+            # QQ 组成员OpenIDs不是 C2C 收件人名空间。
             and (binding.provider != "qq" or ((binding.metadata_json or {}).get("chat_type") == "c2c" and (binding.workspace_id or "").endswith(":c2c")))
         ]
         payload = _notice_payload(task, occurrence, event, reason, locale=await self._owner_locale(session, task.user_id))
@@ -381,10 +381,10 @@ class ScheduledTaskService:
         if group_connection_id:
             group_row = await session.scalar(select(ChannelConnectionRow).where(ChannelConnectionRow.id == group_connection_id))
             if group_row is None:
-                # Normal disconnects soft-revoke ChannelConnectionRow (status="revoked"),
-                # keeping group_row.provider intact. If the row was hard-deleted after a
-                # prior delivery, recover its provider from the outbox history before
-                # falling back to legacy "feishu".
+                # 正常断开软调 ChannelConnectionRow
+                # (状态="被撤销"),保持了 group_row.
+                # 提供者完好无损，如果在之前交付后该行被硬删除，
+                # 那么在倒回"费修"后，从出道口历史中取回其提供方。
                 from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
 
                 prior_provider = await session.scalar(
@@ -402,8 +402,8 @@ class ScheduledTaskService:
             else:
                 group_provider = None
             if group_provider and preferences.get(group_provider, False):
-                # Keep the selected binding identity even if it was removed: the
-                # worker records an explicit failed delivery after its owner check.
+                # 保留选定的约束性身份，即使它被移除:工
+                # 人在检查其所有人后记录明确失败的交付。
                 recipients.append((group_provider, group_connection_id, {**payload, "target_type": "group"}))
         for provider, target, notice_payload in recipients:
             await self._notification_repo.enqueue_in_session(
@@ -429,7 +429,7 @@ class ScheduledTaskService:
         try:
             value = await session.scalar(select(UserPreferenceRow.value).where(UserPreferenceRow.user_id == user_id, UserPreferenceRow.key == "locale"))
         except (ValueError, TypeError, KeyError):
-            # Undecodable stored JSON (json.JSONDecodeError is a ValueError).
+            # 无可解码存储 JSON json.JSONDecodeError 是a ValueError.
             return None
         return value if isinstance(value, str) and value in NOTIFICATION_LOCALES else None
 
@@ -459,15 +459,15 @@ class ScheduledTaskService:
                 if finalized:
                     logger.info("Finalized %d scheduled occurrence(s) from terminal durable runs", finalized)
             except Exception:
-                # The pass already isolates per-occurrence failures; a remaining
-                # failure (e.g. the candidate query) must not skip admission or
-                # queue draining for this poll.
+                # 通行证已经隔离了每起事故的失败。剩下
+                # 的失败 e.g. 候选人查询)绝不能
+                # 跳过录取或排队排出排队进行这次投票。
                 logger.exception("Failed to reconcile terminal scheduled runs")
         await self._expire_waiting_runs(now=now)
         await self._drain_queue(now=now)
-        # Admission and execution capacity are separate. Due occurrences are
-        # persisted even when all execution slots are busy; claim_queued_run()
-        # applies the global launch budget under the database lock.
+        # 接纳和执行能力是分开的。即使所有执行时间都繁
+        # 忙，也继续发生适当事件。 claim_queued_run
+        # 在数据库锁下适用全球发射预算。
         claimed = await self._task_repo.claim_due_tasks(
             now=now,
             lease_owner=self._lease_owner,
@@ -481,16 +481,16 @@ class ScheduledTaskService:
     def _is_overlap_conflict(exc: Exception) -> bool:
         if isinstance(exc, ConflictError):
             return True
-        # ``start_run`` converts a run-manager admission conflict into this
-        # typed HTTP 409. Other 409s (idempotency-key mismatch, thread or
-        # assistant drift) are permanent launch failures; retrying them would
-        # keep the occurrence queued until the queue timeout.
+        # ``start_run`` 将运行管理器的入场
+        # 冲突转换为此键 HTTP )409. 其他
+        # 409s(偶联键不匹配，会话或助手漂移)是永久发射
+        # 失败。重试它们会保持出场排队状态直到队列超时。
         #
-        # Keep the import local to avoid changing the scheduler module's
-        # load-time import graph. The scheduler is wired by the Gateway, where
-        # ``app.gateway.services`` is already loaded, so this lookup is
-        # guaranteed; do not make it optional without moving the
-        # classification to a dependency that is always importable here.
+        # 将导入本地端保留，以避免更改调度器模块的负载时
+        # 间导入图。 调度器由网关接线， 其中
+        # ``app.gateway.services`` 已经
+        # 装入， 因此此搜索得到保证。 不将分类移到这里
+        # 总是可以导入的依赖性， 则不能使其具有可选性。
         from app.gateway.services import BusyThreadConflict
 
         return isinstance(exc, BusyThreadConflict)
@@ -498,9 +498,9 @@ class ScheduledTaskService:
     @staticmethod
     def _task_status_for_failure(task: dict[str, Any], *, trigger: str) -> str:
         if trigger == "manual":
-            # A failed manual trigger must not consume the task's scheduled
-            # future: a `once` task with run_at still ahead would otherwise be
-            # flipped to "failed" and never claimed again.
+            # 失败的手动触发器不能消耗任务预定的未来:一个
+            # `once` 任务与 run_at 仍然在前
+            # 面，否则会被翻转为"失败",再也没有声称过。
             return task.get("status") or "enabled"
         if task["schedule_type"] == "once":
             return "failed"
@@ -508,16 +508,16 @@ class ScheduledTaskService:
 
     @staticmethod
     def _task_status_for_launch(task: dict[str, Any], *, trigger: str, next_at: datetime | None) -> str:
-        # The task-level status to write once _launch_run has produced a live
-        # run. A `once` task stays "running" until handle_run_completion
-        # observes the real terminal outcome; declaring "completed" at launch
-        # would stick if the run fails or the process dies (startup
-        # reconciliation is cancel_stuck_once_tasks). A manual trial before
-        # the run time (``next_at`` still set) is not that run: like a failed
-        # trial, it must not consume the task's scheduled future. Keep this in
-        # step with projection.once_run_still_scheduled, which applies the same
-        # rule when the trial finalizes; if they disagree, a trial parks the
-        # task in "running" and the stuck-once recovery ends up owning it.
+        # 一次写入的任务级别状态 _launch_run 已经产生了一
+        # 个活跑。 `once` 任务将“运行”到
+        # handle_run_completion 观察真正的终端结果。 如果运行失败
+        # 或进程失效， 在启动时宣布“ 完成” 将粘住( 启动调节为
+        # cancel_stuck_once_tasks) 手动审判前
+        # 运行时间 ``next_at`` 尚未设定 )。 运行时间不是运行
+        # 时间: 与失败的测试一样， 它不能消耗任务预定的未来。 保持与
+        # projection.once_run_still_scheduled
+        # 同步， 当审判结束时， 规则是相同的。 如果它们不同意， 则
+        # 一个测试会将任务“ 运行” 隐藏起来， 并且卡通恢复最终会拥有它。
         if task["schedule_type"] == "once" and (trigger != "manual" or next_at is None):
             return "running"
         if trigger == "manual" and task.get("status") == "paused":
@@ -563,13 +563,13 @@ class ScheduledTaskService:
         try:
             validate_thread_id(execution_thread_id)
         except ValueError as exc:
-            # Rows persisted before the thread-id contract was centralized may
-            # hold IDs that were valid then (dots, unlimited length) but fail
-            # the canonical pattern now. Route through the normal failure
-            # bookkeeping instead of raising: an uncaught ValueError here would
-            # surface as HTTP 500 on manual trigger and, in the poller, abort
-            # the rest of the claimed batch every cycle while the task itself
-            # is never marked with last_error.
+            # 线条编号合同集中之前，行会一直存在，可能持有当
+            # 时有效的ID(凹陷，无限长度),但现在的卡通模
+            # 式失败。 通过正常故障记账方式而不是提高:这里
+            # 未发现 ValueError 的路由会浮出
+            # HTTP )500个手动触发器，在计票人中，中止
+            # 索赔批次的其余部分是每个周期，而任
+            # 务本身从未标有 last_error
             task_status = self._task_status_for_failure(task, trigger=trigger)
             await self._task_repo.update_after_launch(
                 task["id"],
@@ -637,17 +637,17 @@ class ScheduledTaskService:
                 "error": TASK_CHANGED_ERROR,
             }
 
-        # Scheduled admission inserted the queue row and released its parent
-        # lease in one transaction. Manual admission verified that this task
-        # snapshot was still current under the same parent lock.
+        # 排行式录取插入了队列行并发布了其
+        # 母租借地事务。 手动录取证实，这
+        # 个任务快照仍然在同一母锁下进行。
         queued = {
             "id": task_run_id,
             "task_id": task["id"],
             "thread_id": execution_thread_id,
             "trigger": trigger,
-            # Freeze the admitted occurrence time in the synthetic row: the
-            # provenance below must be identical if this launch is retried at a
-            # later now, or start_run's idempotency key sees a different request.
+            # 冻结合成行中已承认的发生时间:如果这次发射在
+            # 稍后再次试验，或 start_run 's
+            # 幂等性键看到不同的请求，下面的出处必须相同。
             "scheduled_for": now,
         }
         return await self._attempt_queued_run(task, queued, now=now)
@@ -699,19 +699,19 @@ class ScheduledTaskService:
         if claimed is None:
             return self._queued_result(task_run_id, execution_thread_id)
 
-        # Track whether _launch_run has produced a live run. A bookkeeping
-        # failure after launch must retain the non-terminal slot so a later
-        # poll cannot start the same occurrence twice.
+        # 追踪_launch_run是否产生了一次活
+        # 跑。 发射后记账失败必须保留非终端插槽，
+        # 所以以后的民意测验不能两度启动相同的事件。
         launched_run_id: str | None = None
         launched_thread_id: str | None = None
         launch_succeeded = False
         try:
-            # Goals, notes, the stop rule and the previous-run reference apply
-            # to every task, whether a chat or the tasks page created it.
+            # 目标，注释，停止规则和先前运行的引用适用
+            # 于每个任务，无论是聊天还是创建的任务页面。
             metadata = {"scheduled_task_id": task["id"], "scheduled_task_run_id": task_run_id, "scheduled_trigger": trigger, "scheduled_context_mode": task.get("context_mode")}
             if task.get("origin_thread_id") is not None:
-                metadata["scheduled_tool_created"] = True  # informational only
-            # The stop rule is composed only here, never stored in the prompt.
+                metadata["scheduled_tool_created"] = True  # 仅限信息停止规则只在此构
+            # 成， 从未存储在提示中。
             prompt = launch_prompt(task["prompt"], task.get("stop_condition"), can_stop=await self._can_stop_itself())
             notes = task.get("standing_notes") or []
             if notes:
@@ -754,8 +754,8 @@ class ScheduledTaskService:
                 last_error=None,
                 increment_run_count=True,
                 task_run_id=task_run_id,
-                # Same race as the run-row write above: a fast-failing run's
-                # completion hook may have already finalized a `once` task.
+                # 与上方跑行所写相同的赛跑:快快跑所写的"完成
+                # 钩"可能已经完成了一项 `once` 任务。
                 protect_terminal=True,
             )
             return {
@@ -777,15 +777,15 @@ class ScheduledTaskService:
             next_at = self._next_run_at_after_launch(task, trigger=trigger, now=now)
 
             if launch_succeeded:
-                # _launch_run succeeded, so a run is live even though
-                # post-launch bookkeeping raised. Keep the task-run row
-                # "running" so it keeps holding the task's single active slot
-                # (preventing a duplicate launch on the next dispatch) and
-                # persist the run_id on the parent task for recovery /
-                # reconciliation / cancellation. These writes are best-effort:
-                # if the DB is still down the row stays "queued" -- still
-                # active, still holding the slot -- so we log and still report
-                # the run as launched so callers know a run is in flight.
+                # _launch_run成功，所以尽管
+                # 发射后记账提高了，运行还是直播。 保
+                # 留任务运行行"运行",使其继续持有任务
+                # 单个活槽(防止在下发时重复出动),并
+                # 坚持 run_id 母任务回收。 /
+                # 校正/ 取消。 这些写法是最佳的 :
+                # 如果 DB 还在下行保持"排队"——仍然
+                # 活动，仍然保持插槽——所以我们记录并报告发
+                # 射的跑道，这样呼叫者知道跑道正在飞行中。
                 task_status = self._task_status_for_launch(task, trigger=trigger, next_at=next_at)
                 try:
                     await self._record_launched_run(
@@ -809,13 +809,13 @@ class ScheduledTaskService:
                         last_run_at=now,
                         last_run_id=launched_run_id,
                         last_thread_id=launched_thread_id,
-                        # The bookkeeping exception is an infrastructure-level
-                        # transient, not a run-level failure: the run launched
-                        # and is still in flight. Clear last_error like the
-                        # success path so the task list does not show an error
-                        # on a task whose run is actively running; the real
-                        # terminal outcome is written by handle_run_completion.
-                        # The transient itself is logged above.
+                        # 记账例外是基础设施层面的瞬态，而不
+                        # 是运行层面的失败:运行启动且仍在飞
+                        # 行中。清晰 last_error 就
+                        # 像成功路径一样，任务列表不会显示运
+                        # 行在积极运行中的任务的错误。真实的
+                        # 终端结果由 handle_run_completion 来写。
+                        # 瞬间本身在上方被记录下来。
                         last_error=None,
                         increment_run_count=True,
                         task_run_id=task_run_id,
@@ -835,8 +835,8 @@ class ScheduledTaskService:
                     "error": str(exc),
                 }
 
-            # _launch_run itself failed (or a step before it did): no live run
-            # was created, so it is safe to release the active slot.
+            # _launch_run 本身失败(或之前的一
+            # 步):没有创建活跑，因此可以安全地释放活槽。
             finalized = await self._task_run_repo.fail_launching_run(
                 task_run_id,
                 task_id=task["id"],
@@ -867,9 +867,9 @@ class ScheduledTaskService:
         one the run row shows once the launch is accounted.
         """
         trigger = queued["trigger"]
-        # Use the occurrence's admitted time for every trigger. A manual trial
-        # retried by the queue drain must reproduce the first request's origin;
-        # falling back to the retry clock changes start_run's idempotent input.
+        # 使用每次触发时的允许时间。 排队排出线
+        # 进行人工重试必须复制第一个请求的出处;
+        # 倒回重试时钟变化 start_run 's 幂等输入。
         scheduled_for = _as_utc(queued.get("scheduled_for")) or now
         run_number = None
         number_lookup = getattr(self._task_run_repo, "run_number", None)
@@ -897,7 +897,7 @@ class ScheduledTaskService:
             if not _zone_is_placeholder(task):
                 title = f"{title} · {scheduled_for.astimezone(ZoneInfo(task['timezone'])):%m-%d %H:%M}"
             elif run_number is not None:
-                # No zone the reader would recognise: name the run, not a UTC time.
+                # 读者不会认出哪个区域: 说出跑步的时间，不是 UTC 时间。
                 title = f"{title} · #{run_number}"
         return origin, title
 
@@ -954,7 +954,7 @@ class ScheduledTaskService:
         trigger: str,
     ) -> dict[str, Any]:
         if active["status"] == "queued":
-            # No new occurrence was admitted; the caller reports the waiting one.
+            # 没有发现新的情况。呼叫者报告等待者。
             return self._queued_result(active["id"], active["thread_id"], existing=True)
         return self._active_run_conflict_result(thread_id)
 
@@ -991,10 +991,10 @@ class ScheduledTaskService:
                     finished_at=now,
                 )
                 continue
-            # Pausing suppresses automatic occurrences, but a manual trigger is
-            # an explicit request and has always been allowed to run without
-            # resuming the schedule. A later pause still cancels an already
-            # queued manual row atomically in pause_with_queue_cancellation().
+            # 暂停会抑制自动发生， 但手动触发是一个明确的请求，
+            # 并且总是允许运行而不恢复时间表。 稍后的暂停仍然会
+            # 取消一个已经排队的手动行， 解析到
+            # pause_with_queue_cancellation ()。
             if task.get("status") == "paused" and queued["trigger"] != "manual":
                 await self._task_run_repo.update_status(
                     queued["id"],
@@ -1034,8 +1034,8 @@ class ScheduledTaskService:
                 terminal_status = "unmet"
                 error = (verdict.get("stand_down_reason") if isinstance(verdict, dict) else None) or "no_verdict"
         elif record.status.value == "interrupted":
-            # Distinct from "failed": an interrupt (user cancel, same-thread
-            # takeover) carries no error and is not an execution failure.
+            # 与"失败"区分:中断(用户取消，
+            # 同线接管)不带出错，不是执行失败。
             terminal_status = "interrupted"
             error = record.error or RUN_ERROR_INTERRUPTED
         elif record.status.value in {"error", "timeout"}:
@@ -1050,10 +1050,10 @@ class ScheduledTaskService:
         completion_kwargs = {}
         if metadata.get("scheduled_goal_objective") is not None:
             completion_kwargs["goal_verdict"] = getattr(record, "goal_verdict", None)
-        # The outcome and its notices (chat event, IM outbox row) commit in one
-        # transaction: the finalization observer stages them. A completion
-        # that recorded nothing (another run's occurrence, already finalized
-        # by recovery) announces nothing.
+        # 结果及其通知(聊天活动， IM 出栏行)
+        # 以一事务的形式承诺:最终完成观察者将分期
+        # 完成。 完成记录无一记录(另一起运行的发
+        # 生，已经通过恢复而完成)则宣布无一记录。
         await self._task_repo.complete_run(
             task_id,
             user_id=user_id,
@@ -1130,9 +1130,9 @@ class ScheduledTaskService:
             group_connection_id = group_connection_id.strip()
 
         async with session_factory() as session:
-            # Cheap read-only pre-gate: runtime notices are opt-in (default False),
-            # so runs for users who have not enabled this event exit without
-            # scanning bindings, querying thread metadata, or taking write locks.
+            # 便宜只读预出门: 运行时通知是选择入门(默
+            # 认出 False ),因此运行给没有扫描
+            # 绑定，查询会话元数据，或者取出写锁的用户。
             unlocked_preferences = await ImNotificationPreferencesRepository.get_in_session(
                 session,
                 user_id,
@@ -1249,11 +1249,11 @@ class ScheduledTaskService:
             await self._reconcile_active_state(now=datetime.now(UTC))
             self._skip_next_lease_reconciliation = True
         else:
-            # This destructive sweep is safe only while Gateway lifespan awaits
-            # start(): no request or poll admission can create a run owned by
-            # this process yet. Complete occurrence -> parent recovery before
-            # returning; moving either pass into run_once() can interrupt live
-            # work or race manual admission.
+            # 这场毁灭性的扫荡行动只在网关寿命等待开始(
+            # ): 任何请求或民意调查的承认都无法创
+            # 建此进程拥有的运行。 完整发生 - > 母
+            # 恢复后返回。 移动到任一通过 run_once
+            # ()可以中断现场工作或种族人工录取。
             try:
                 stale = await self._task_run_repo.mark_stale_active_runs(error=restart_error)
                 if stale:
@@ -1262,9 +1262,9 @@ class ScheduledTaskService:
                 logger.exception("Failed to sweep stale scheduled task runs at startup")
                 raise
             try:
-                # The run rows above are only half the story: a launched `once`
-                # task is parked in "running" until the (now dead) completion hook
-                # would have finalized it.
+                # 上面跑行只占了一半的故事:一个启动
+                # `once` 的任务被"跑"停放，
+                # 直到(现在已死)完成的钩子最终敲定。
                 stuck = await self._task_repo.cancel_stuck_once_tasks(error=restart_error)
                 if stuck:
                     logger.warning("Reconciled %d stuck once task(s) after restart", stuck)
@@ -1309,8 +1309,8 @@ class ScheduledTaskService:
             try:
                 await self.run_once(now=datetime.now(UTC))
             except Exception:
-                # A transient DB error (e.g. SQLite "database is locked") must
-                # not kill the poller task for the rest of the process life.
+                # 瞬间 DB 出错 e.g. SQLite "
+                # 数据库被锁",在过程后半生不得杀死传粉员任务。
                 logger.exception("Scheduled task poll failed; retrying next interval")
             try:
                 await asyncio.wait_for(

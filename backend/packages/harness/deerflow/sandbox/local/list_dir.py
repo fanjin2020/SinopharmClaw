@@ -62,7 +62,7 @@ def list_dir(path: str, max_depth: int = 2) -> list[str]:
             post_fix = "/" if item.is_dir() else ""
             result.append(str(item_resolved) + post_fix)
 
-            # Recurse into subdirectories if not at max depth
+            # 如果在最大深度时不重排为子目录
             if item.is_dir() and current_depth < max_depth:
                 _traverse(item, current_depth + 1)
 

@@ -131,7 +131,7 @@ test("history load failure is retriable and switching tasks resets the page", as
   await expect(rowOf(page, "execution-50")).toBeVisible();
   await page.getByTestId("scheduled-task-item-other").click();
   await expect(rowOf(page, "other-execution")).toBeVisible();
-  // Back on page 1 of a one-run history: no pager, and the count shows.
+  // 单行本历史第1页回:不传呼机，计数显示。
   await expect(
     page.getByRole("navigation", { name: "Run history pages" }),
   ).toHaveCount(0);
@@ -201,7 +201,7 @@ test("Chinese history navigation and empty results are localized", async ({
   await expect(
     nav.getByRole("button", { name: "更早的运行", exact: true }),
   ).toBeDisabled();
-  // An empty history is localized and needs no pager.
+  // 空历史是本地化的，不需要调用。
   await page.getByTestId("scheduled-task-item-empty").click();
   await expect(page.getByText("还没有运行", { exact: true })).toBeVisible();
   await expect(

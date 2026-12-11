@@ -14,14 +14,14 @@ from sqlalchemy.sql.expression import ColumnElement
 from sqlalchemy.sql.visitors import InternalTraversal
 from sqlalchemy.types import Boolean, TypeEngine
 
-# Key is interpolated into compiled SQL; restrict charset to prevent injection.
+# 密钥被插入到编译 SQL;限制字符集以防止注射。
 _KEY_CHARSET_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
 
-# Allowed value types for metadata filter values (same set accepted by JsonMatch).
+# 允许的元数据滤波器值的值类型(与 JsonMatch 所接受的相同).
 ALLOWED_FILTER_VALUE_TYPES: tuple[type, ...] = (type(None), bool, int, float, str)
 
-# Keep filter inputs portable: SQLite cannot bind integers outside signed
-# 64-bit range. Stored JSON numbers may still be larger on either backend.
+# 保持过滤输入可移植性: SQLite 无法绑定签名的64位
+# 范围以外的整数。 存储 JSON 数字在后端可能仍然较大。
 _INT64_MIN = -(2**63)
 _INT64_MAX = 2**63 - 1
 
@@ -119,9 +119,9 @@ class JsonMatch(ColumnElement):
             raise TypeError(f"JsonMatch value must be None, bool, int, float, or str; got: {type(value).__name__!r}")
         self.column = column
         self.key = key
-        # Python considers True == 1 == 1.0 and gives them the same hash.
-        # Include the JSON filter type in SQLAlchemy's cache key so a compiled
-        # boolean predicate can never be reused for a numeric query (or vice versa).
+        # Python 认为 True、1 和 1.0 相等，并为它们分配相同的哈希值。
+        # 在 SQLAlchemy 的缓存密钥中包含 JSON 过滤类型，
+        # 因此一个编译的布尔上方永远不能被再用于数字查询(反之亦然)。
         self.value_type = type(value).__name__
         self.value = value
         super().__init__()
@@ -135,8 +135,8 @@ class _Dialect:
     num_types: tuple[str, ...]
     num_cast: str
     int_types: tuple[str, ...]
-    # PostgreSQL ->> returns the JSON number spelling; SQLite json_extract
-    # returns a native integer or a (possibly lossy) real for large integers.
+    # PostgreSQL -QQ返回 JSON 数字拼写。 SQLite 返回
+    # json_extract 一个本土整数或(可能丢失)一个为大整数所真实的。
     int_as_text: bool
     string_type: str
     bool_type: str | None
@@ -179,23 +179,23 @@ def _build_clause(compiler: SQLCompiler, typeof: str, extract: str, value: objec
     if value is None:
         return f"{typeof} = '{dialect.null_type}'"
     if isinstance(value, bool):
-        # bool check must precede int check — bool is a subclass of int in Python
+        # 检查时必须先检查 – 检查时检查是 Python 的子类。
         bool_str = "true" if value else "false"
         if dialect.bool_type is None:
             return f"{typeof} = '{bool_str}'"
         return f"({typeof} = '{dialect.bool_type}' AND {extract} = '{bool_str}')"
     if isinstance(value, int):
         if dialect.int_as_text:
-            # JSON integer spellings are canonical except for -0. Comparing
-            # text avoids overflowing BIGINT (or even NUMERIC) on stored values
-            # and still excludes decimal/exponent spellings from int filters.
+            # JSON 整数拼写是可通的，除了-0.. 比较文本
+            # 避免了存储值上溢出 BIGINT (甚至 NUMERIC
+            # ),仍然将小数/速成拼写排除在入滤器之外。
             bp = _bind(compiler, str(value), String(), **kw)
             comparison = f"{extract} IN ({bp}, '-0')" if value == 0 else f"{extract} = {bp}"
         else:
             bp = _bind(compiler, value, BigInteger(), **kw)
-            # json_type reports 'integer' for oversized JSON integers too, but
-            # json_extract returns REAL. Casting that REAL to INTEGER clamps it
-            # to an int64 boundary and would create a false positive.
+            # json_type 报告超大小 JSON 整数的"整数",但
+            # json_extract 返回 REAL. 铸造 REAL 到
+            # INTEGER 将其夹入一英寸64的边界并会产生 false 正数。
             comparison = f"typeof({extract}) = 'integer' AND {extract} = {bp}"
         return f"({_type_check(typeof, dialect.int_types)} AND {comparison})"
     if isinstance(value, float):

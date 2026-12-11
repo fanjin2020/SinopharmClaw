@@ -66,14 +66,14 @@ def test_empty_file_with_non_empty_old_str_reports_not_found(tmp_path, monkeypat
 
 
 def test_empty_file_with_empty_old_str_returns_ok(tmp_path, monkeypatch) -> None:
-    # An empty old_str is a no-op edit and remains a benign "OK" on an empty file.
+    # 空 old_str 是一款不开放编辑，在空文件中仍然是一款良性 " OK "。
     result, _ = _str_replace(tmp_path, monkeypatch, old_str="")
     assert result == "OK"
 
 
 def test_non_empty_file_with_empty_old_str_is_a_no_op(tmp_path, monkeypatch) -> None:
-    # The same no-op contract has to hold once the file has content: str.replace("")
-    # would otherwise insert new_str at every character boundary.
+    # 同样的禁入合同必须在文件内容 str.replace
+    # ("")在每个字符边界上插入 new_str 时持有。
     source = "def main():\n    return 1\n"
     result, after = _str_replace(tmp_path, monkeypatch, old_str="", new_str="# header\n", content=source)
     assert result == "OK"

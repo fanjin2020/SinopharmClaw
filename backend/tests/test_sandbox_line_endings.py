@@ -78,7 +78,7 @@ def test_read_file_returns_crlf_as_stored(tmp_path) -> None:
 
 
 def test_ranged_read_file_still_joins_lines_with_lf(tmp_path) -> None:
-    # Ranged reads join selected lines with "\n" in every provider; keep that.
+    # 范围读取将所选行与"\n"相接，每行提供方。保留此数。
     path = tmp_path / "crlf.txt"
     path.write_bytes(CRLF_SOURCE)
 
@@ -86,9 +86,9 @@ def test_ranged_read_file_still_joins_lines_with_lf(tmp_path) -> None:
 
 
 def test_ranged_read_line_numbers_agree_with_count_file_lines(tmp_path) -> None:
-    # The gate's block message and read_file's truncation marker number lines
-    # with count_file_lines over the full read; ranged reads must end lines at
-    # the same place, so a bare CR is content, not a line break.
+    # 闸口的块通电和 read_file 的分叉标记号行以
+    # count_file_lines 为全读。行距读取必
+    # 须在同一地结束行，所以一赤 CR 是内容，不是换行。
     path = tmp_path / "mixed.txt"
     path.write_bytes(b"a\rb\r\nc\nd")
     sandbox = LocalSandbox("t")
@@ -100,8 +100,8 @@ def test_ranged_read_line_numbers_agree_with_count_file_lines(tmp_path) -> None:
 
 
 def test_grep_line_numbers_are_the_lines_ranged_read_file_returns(tmp_path) -> None:
-    # grep ends lines where read_file does, so a hit's line_number is the
-    # start_line that reads it back, even with a bare CR inside a line.
+    # grep会将行 read_file 所行之处，所以一击 line_number
+    # 是回读的 start_line,即使一行内有赤色 CR.
     path = tmp_path / "mixed.txt"
     path.write_bytes(b"alpha\nlineB\rbeta\ngamma\r\n")
     sandbox = LocalSandbox("t")
@@ -147,7 +147,7 @@ def test_str_replace_single_line_edit_leaves_other_crlf_lines_alone(tmp_path, mo
 
 
 def test_str_replace_lines_inserted_after_a_single_line_anchor_are_crlf(tmp_path, monkeypatch) -> None:
-    # old_str has no newline to translate, so only the file decides new_str's.
+    # old_str 没有新线可翻译，所以只有文件决定了 new_str 's.
     result, after = _str_replace(tmp_path, monkeypatch, CRLF_SOURCE, old_str="second", new_str="second\nextra")
 
     assert result == "OK"
@@ -188,8 +188,8 @@ def test_str_replace_on_a_crlf_file_still_reports_a_missing_old_str(tmp_path, mo
 
 
 def test_str_replace_matches_crlf_from_a_provider_that_reads_raw(monkeypatch) -> None:
-    # Remote providers already returned CRLF untranslated, so an LF old_str
-    # spanning lines never matched there either.
+    # 远程提供方已经返回 CRLF 未翻译，所
+    # 以 LF old_str 横行也从不匹配
     sandbox = MagicMock()
     sandbox.id = "remote"
     sandbox.read_file.return_value = "first\r\nsecond\r\n"
@@ -204,8 +204,8 @@ def test_str_replace_matches_crlf_from_a_provider_that_reads_raw(monkeypatch) ->
 
 
 def test_read_before_write_content_changes_when_only_line_endings_change(tmp_path, monkeypatch) -> None:
-    # The gate hashes read_current_file_content; a CRLF -> LF rewrite by
-    # another process must invalidate the model's earlier read.
+    # 门接 read_current_file_content; a
+    # CRLF -> LF 被另一个过程重写必须使模型先前读取的无效。
     runtime = _local_runtime(tmp_path)
     target = tmp_path / "outputs" / "file.txt"
     _use_local_sandbox(monkeypatch)

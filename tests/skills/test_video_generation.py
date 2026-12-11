@@ -62,7 +62,7 @@ def test_minimax_full_flow(monkeypatch, tmp_path):
             assert params["file_id"] == "F1"
             return FakeResp({"file": {"download_url": "https://dl/v.mp4"},
                              "base_resp": {"status_code": 0}})
-        return FakeResp(content=b"MP4DATA")  # the actual download
+        return FakeResp(content=b"MP4DATA")  # 实际下载
 
     monkeypatch.setattr(vid.requests, "post", fake_post)
     monkeypatch.setattr(vid.requests, "get", fake_get)
@@ -131,8 +131,8 @@ def test_minimax_poll_timeout(monkeypatch):
 
 
 def test_minimax_task_fail_keeps_task_context(monkeypatch, tmp_path):
-    # A Fail status takes priority over the generic base_resp check, so the
-    # error keeps the task_id and the task-level failure message.
+    # 失败状态比通用 base_resp 检查优先，因
+    # 此错误保留了 task_id 和任务级的失败消息。
     monkeypatch.setenv("MINIMAX_API_KEY", "m")
 
     def fake_post(url, headers=None, json=None, **kw):
@@ -161,7 +161,7 @@ def test_gemini_download_raises_on_http_error(monkeypatch, tmp_path):
     out = tmp_path / "sub" / "v.mp4"
     with pytest.raises(requests.HTTPError):
         vid.download("https://dl/v.mp4", str(out))
-    assert calls["timeout"]  # a timeout is now passed
+    assert calls["timeout"]  # 暂停时间已经通过
     assert not out.exists()
 
 
@@ -192,7 +192,7 @@ def test_gemini_post_raises_on_http_error(monkeypatch, tmp_path):
 
 
 def test_gemini_poll_is_bounded(monkeypatch):
-    # The MiniMax path bounds its polling; the Gemini operation path must too.
+    # MiniMax 路限制着它的投票。 Gemini 路行动道路也必须行。
     polls = {"count": 0}
 
     def fake_get(url, headers=None, **kw):
@@ -206,8 +206,8 @@ def test_gemini_poll_is_bounded(monkeypatch):
 
 
 def test_gemini_operation_error_is_reported(monkeypatch, tmp_path):
-    # A finished operation carrying an error must not surface as a KeyError on
-    # the missing "response" field.
+    # 带出出错的完成操作不得在缺失"应答"
+    # 字段上以 KeyError 出出错。
     monkeypatch.setenv("GEMINI_API_KEY", "g")
 
     def fake_post(url, headers=None, json=None, **kw):

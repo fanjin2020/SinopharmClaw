@@ -439,7 +439,7 @@ describe("artifact URL helpers", () => {
       },
     ] as Parameters<typeof collectThreadArtifactPaths>[1];
 
-    // Reopened thread: the /history head carries no artifacts.
+    // 重开会话: /history 头部无出土产物。
     expect(collectThreadArtifactPaths([], messages)).toEqual([
       "/mnt/user-data/outputs/a.md",
       "/mnt/user-data/outputs/b.zip",
@@ -448,7 +448,7 @@ describe("artifact URL helpers", () => {
       "/mnt/user-data/outputs/a.md",
       "/mnt/user-data/outputs/b.zip",
     ]);
-    // Without present_files the state array is returned as-is.
+    // 没有 present_files,状态阵列就按正态返回。
     expect(collectThreadArtifactPaths(state, [messages[0]!])).toBe(state);
   });
 

@@ -34,10 +34,10 @@ def _is_leading_mention_token(token: str) -> bool:
     """
     if not token:
         return False
-    # Slack / Discord style: <@U123> or <@!U123> or <@U123|name>
+    # Slack 或 Discord 支持 <@U123>、<@!U123> 和 <@U123|name> 三种格式。
     if token.startswith("<@") and token.endswith(">"):
         return True
-    # Feishu / DingTalk / generic: @_user_1, @bot, @nickname
+    # 飞书、钉钉与通用提及格式包括 @_user_1、@bot 和 @nickname。
     if token.startswith("@") and len(token) > 1:
         return True
     return False

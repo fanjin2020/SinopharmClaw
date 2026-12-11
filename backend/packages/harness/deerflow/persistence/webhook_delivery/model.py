@@ -20,11 +20,11 @@ from deerflow.persistence.base import Base
 class WebhookDeliveryRow(Base):
     __tablename__ = "webhook_deliveries"
 
-    # Composite primary key mirrors ChannelManager._inbound_dedupe_key exactly:
-    # (channel, workspace_id, chat_id, message_id). Using the four columns
-    # directly avoids any string-joined surrogate key — important because the
-    # components can contain characters (e.g. NUL) that are illegal in a single
-    # Postgres TEXT column, and keeps the ON CONFLICT target natural.
+    # 复合主键镜像 ChannelManager. _ inbound_dedupe_key 精确:
+    # (渠道， workspace_id, chat_id,
+    # message_id)使用四列直接避免了任何字符串相接的代键——由于
+    # 组件可以包含字符而很重要(.e.g. NUL) 在一个邮递站内非
+    # 法 TEXT 栏中，并保留 ON CONFLICT 目标自然。
     channel: Mapped[str] = mapped_column(String(64), nullable=False)
     workspace_id: Mapped[str] = mapped_column(String(512), nullable=False)
     chat_id: Mapped[str] = mapped_column(String(512), nullable=False)

@@ -63,16 +63,16 @@ class ChannelLeaseRepository(Protocol):
 
 class RenewOutcome(enum.Enum):
     RENEWED = "renewed"
-    #: The database rejected the renewal: another owner or a newer epoch holds the row.
+    #:数据库拒绝续作:另一个所有者或更新的时代持有行。
     LOST = "lost"
-    #: The renewal errored or timed out; the lease may or may not still be ours.
+    #:续约错误或超时。租约可能或可能仍属于我们。
     UNCONFIRMED = "unconfirmed"
 
 
 @dataclass(frozen=True)
 class _Held:
     epoch: int
-    #: Local monotonic time by which a peer may be able to take the lease.
+    #: 本地单调时间，同伴可以在此时接租。
     deadline: float
 
 
@@ -92,8 +92,8 @@ class ChannelLeadership:
         self.owner_id = owner_id
         self.lease_seconds = float(lease_seconds)
         self.grace_seconds = float(grace_seconds)
-        # ``channels.leader_lease.lease_seconds`` documents renewal every
-        # ``lease_seconds // 3`` seconds; the config floor of 3 keeps it >= 1.
+        # ``channels.leader_lease.lease_seconds`` 文档
+        # 更新每 ``lease_seconds // 3`` 秒;3的配置层保持了QQ 1.
         self.renew_interval = float(max(1, int(lease_seconds) // 3))
         self.operation_timeout = max(0.5, self.renew_interval / 2)
         self._clock = clock
@@ -101,7 +101,7 @@ class ChannelLeadership:
         self._observed: dict[str, ChannelLeaseState] = {}
         self._locks: dict[str, asyncio.Lock] = {}
 
-    # -- local view -----------------------------------------------------
+    # ——地取景------------------------------------------------------------------------------------------------------------------------------------------------------------- ------------
 
     def now(self) -> float:
         return self._clock()
@@ -143,7 +143,7 @@ class ChannelLeadership:
         """Drop the local hold without touching the row (the lease is lost or past its deadline)."""
         self._held.pop(provider, None)
 
-    # -- database operations ---------------------------------------------
+    # - 数据库操作 -- - 数据 - 数据 - 数据 - 数据
 
     async def acquire(self, provider: str) -> bool:
         """Hold ``provider``'s lease, taking it if free; ``False`` while a peer holds it or on error."""
@@ -157,7 +157,7 @@ class ChannelLeadership:
                 logger.warning("Could not acquire the %s channel leader lease; retrying on the next renewal tick", provider, exc_info=True)
                 return False
             if grant is None:
-                # A peer holds the row, so any local record is stale.
+                # 同行持有行，所以任何本地记录都是被扭曲的。
                 self._held.pop(provider, None)
                 await self._observe(provider)
                 return False

@@ -87,7 +87,7 @@ def test_wrap_tool_call_overwrites_tool_supplied_receipt():
     result = middleware.wrap_tool_call(request, lambda req: message)
 
     receipt = result.additional_kwargs[TOOL_RECEIPT_KEY]
-    assert receipt["output_bytes"] == 2  # recomputed from the real content, not 999
+    assert receipt["output_bytes"] == 2  # 重算出真实内容，不是999
     assert receipt["created_at"] != "1970-01-01T00:00:00+00:00"
 
 
@@ -146,7 +146,7 @@ def test_wrap_model_call_no_receipts_no_injection():
         return MagicMock()
 
     middleware.wrap_model_call(request, handler)
-    assert seen["request"] is request  # untouched passthrough
+    assert seen["request"] is request  # 未触动的传出
 
 
 def test_wrap_model_call_stamps_extended_response_ledger():
@@ -178,7 +178,7 @@ def test_delegation_only_mode_skips_plain_conversation():
         return MagicMock()
 
     middleware.wrap_model_call(request, handler)
-    assert seen["request"] is request  # no completed delegation -> no ledger
+    assert seen["request"] is request  # 没有完成的代表团 - > 没有分类账
 
 
 def test_delegation_only_mode_renders_when_processing_subagent_result():
@@ -219,7 +219,7 @@ def test_delegation_only_mode_ignores_delegations_from_earlier_turns():
         return MagicMock()
 
     middleware.wrap_model_call(request, handler)
-    assert seen["request"] is request  # old delegation is outside the current turn
+    assert seen["request"] is request  # 旧代表团不在轮到现在的时候
 
 
 def test_delegation_only_mode_scopes_past_hidden_framework_messages():
@@ -290,7 +290,7 @@ def test_composed_chain_stamps_receipt_on_blocked_write():
     middlewares = _build({"sandbox": {"use": "test"}})
     chain = _tool_call_segment(middlewares, ("ToolReceiptMiddleware", "ReadBeforeWriteMiddleware", "ToolErrorHandlingMiddleware"))
     assert [type(m).__name__ for m in chain] == ["ToolReceiptMiddleware", "ReadBeforeWriteMiddleware", "ToolErrorHandlingMiddleware"]
-    # File exists with content v1 but was never read -> the write is blocked.
+    # 文件存在内容 v1, 但从未读取 - > 写入被屏蔽。
     chain[1]._content_reader = lambda _runtime, _path: "v1"
     terminal = MagicMock(return_value=ToolMessage(content="OK", tool_call_id="call-1", name="write_file"))
 
@@ -315,7 +315,7 @@ def test_composed_chain_stamps_receipt_on_warn_rebuilt_result():
     result = _compose_tool_chain(chain, terminal)(_tool_call_request("bash", {"command": "pip install cowsay"}))
 
     terminal.assert_called_once()
-    assert "medium-risk" in str(result.content)  # warn note appended
+    assert "medium-risk" in str(result.content)  # 附上警告说明
     receipt = (result.additional_kwargs or {}).get(TOOL_RECEIPT_KEY)
     assert receipt is not None, "warn-rebuilt result must still carry a receipt"
     assert receipt["tool_name"] == "bash"

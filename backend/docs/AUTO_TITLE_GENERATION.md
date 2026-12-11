@@ -23,7 +23,7 @@ Title 存储在 **`ThreadState.title`** 中，而非 thread metadata：
 ```python
 class ThreadState(AgentState):
     sandbox: SandboxState | None = None
-    title: str | None = None  # ✅ Title stored here
+    title: str | None = None  # QQ 标题存储于此
 ```
 
 ### 持久化说明

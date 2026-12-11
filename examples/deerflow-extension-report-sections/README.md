@@ -1,65 +1,23 @@
-# Report sections — sectioned long-form writing plugin example
+# 分节报告扩展
 
-For the shared edit → test → packaging check → install workflow, see the
-[existing-example guide](../README.md).
+扩展为长篇报告提供章节拆分、分节生成和结果归并的工具契约。
 
-A compact example of a **stateful model tool**: the agent writes a 万字-scale
-long report section by section with `save_section`, and a final
-`section_index=999` call assembles every stored section into one markdown
-document. The assembled report is returned as a tool artifact (visible in the
-UI) with only a short status summary re-entering the model context, so the
-full document never consumes the agent's context budget.
+## 安装
 
-Assembly drops a section's leading heading when it restates the section title
-(models habitually open each section with `# <title>` while the assembler
-already emits `## <title>`), which otherwise produces doubled headings across
-the whole report. Sections are scoped per user and per thread in the plugin's
-own SQLite file — no host database or host-internal imports.
+在仓库根目录安装示例，并按扩展的配置要求启用。
 
-## Deployment
-
-Install this directory using the existing trusted Python extension manager.
-From `backend/`:
-
-```sh
-uv run deerflow extensions install ../examples/deerflow-extension-report-sections --yes
+```bash
+make extension-install SOURCE=./examples/deerflow-extension-report-sections
 ```
 
-Then set the deployment-owned `config` on the registered plugin entry before
-restarting Gateway. Example configuration:
+## 使用
 
-```yaml
-plugins:
-  - use: deerflow_extension_report_sections:install
-    enabled: true
-    config:
-      enabled: true
-      storage_path: /var/lib/deerflow/report-sections.sqlite
-```
+在测试会话中提供报告大纲，观察分节任务、生成结果及失败回收。保留引用来源与章节归属。
 
-The outer `enabled` controls package loading; `config.enabled` controls the
-tool contribution. Mount a persistent writable directory for `storage_path`.
-The file stores user section data, not deployment settings.
+## 验证
 
-## Tool contract
+从 `backend` 目录运行对应回归测试。
 
-`save_section(section_index, title, content)`:
-
-- `section_index=0` — store the outline (passed through unwrapped on assembly).
-- `1..N` — store one chapter (keep each call within roughly 1200–2000
-  characters to stay inside the per-completion output budget; hard cap 24000).
-- `999` with `title="__assemble__"` — assemble all stored sections into
-  `report-<topic>.md`, delivered as an artifact. Assemblies over 60 KiB are
-  refused with a clear status; the sections remain stored.
-
-The tool result envelope is capped at 64 KiB by the host; this example keeps
-the model-visible content to one status line and carries the document in the
-artifact.
-
-## Tests
-
-From the DeerFlow checkout root with the backend environment prepared:
-
-```sh
-uv run --project backend --no-sync python -m pytest backend/tests/test_report_sections_extension.py -q
+```bash
+uv run pytest tests/test_report_sections_extension.py -q
 ```

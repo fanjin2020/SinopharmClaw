@@ -41,7 +41,7 @@ for (const backend of [
     const revoke = rs.spyOn(URL, "revokeObjectURL");
     const importer = rs.fn(async (url: string) => {
       expect(url.startsWith("blob:")).toBe(true);
-      // Read the actual blob without using the spied HTTP fetch.
+      // 读取实际的blob而不使用监视器 HTTP 获取。
       const { resolveObjectURL } = await import("node:buffer");
       expect(await resolveObjectURL(url)?.text()).toBe(code);
       expect(revoke).not.toHaveBeenCalled();

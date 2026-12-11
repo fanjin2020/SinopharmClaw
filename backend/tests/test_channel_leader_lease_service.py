@@ -50,7 +50,7 @@ def test_ensure_ready_channels_ignores_non_provider_keys(caplog):
     'Unknown channel type'; silence would hide the typo).
     """
     service = ChannelService(channels_config={"telegram": {"enabled": False}})
-    # Simulate a later configure/overlay that put non-provider dicts back into the live config.
+    # 模拟一个后期配置/覆盖， 将非提供者的指令重新放入活配置。
     service._config["leader_lease"] = {"enabled": "auto"}
     service._config["telegam"] = {"enabled": True, "bot_token": "x"}
     service._config["disabled_typo"] = {"enabled": False}
@@ -64,7 +64,7 @@ def test_ensure_ready_channels_ignores_non_provider_keys(caplog):
     warnings = [record.message for record in caplog.records if record.levelname == "WARNING"]
     assert len(warnings) == 1, warnings
     assert warnings[0].startswith("Ignoring channels.telegam:")
-    assert "telegram" in warnings[0]  # the registry is listed so the operator sees the right spelling
+    assert "telegram" in warnings[0]  # 注册列表， 操作员可以查看正确的拼写
     assert "leader_lease" not in "\n".join(warnings)
 
 
@@ -91,7 +91,7 @@ def test_enabled_transport_providers_reads_config_yaml_channels():
 def test_enabled_transport_providers_includes_ui_connectable_providers():
     connections = {"enabled": True, "telegram": {"enabled": True, "bot_username": "bot"}, "feishu": {"enabled": True}, "slack": {"enabled": False}}
     assert enabled_transport_providers(_app_config(connections=connections)) == ["feishu", "telegram"]
-    # The master switch off: nothing can be connected from the UI.
+    # 主关:从 UI 起，无一能接通。
     connections["enabled"] = False
     assert enabled_transport_providers(_app_config(connections=connections)) == []
 

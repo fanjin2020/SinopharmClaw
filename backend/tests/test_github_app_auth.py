@@ -41,7 +41,7 @@ def set_github_env(monkeypatch: pytest.MonkeyPatch, private_key_pem: str) -> Non
 
 
 # ---------------------------------------------------------------------------
-# JWT tests
+# JWT 测试
 # ---------------------------------------------------------------------------
 
 
@@ -67,7 +67,7 @@ def test_mint_app_jwt_exp_is_within_10_min(set_github_env: None) -> None:
     now = 1700000000.0
     token = mint_app_jwt(now=now)
     payload = jwt.decode(token, options={"verify_signature": False})
-    # iat should be ~60s before now, exp ~9 min after now
+    # iat 应该 ~60s 之前， exp ~9 过了几分钟
     assert payload["iat"] == int(now) - 60
     assert payload["exp"] == int(now) + 9 * 60
 
@@ -76,7 +76,7 @@ def test_mint_app_jwt_verifies_with_its_own_key(set_github_env: None) -> None:
     import jwt
 
     token = mint_app_jwt()
-    # Extract the public key from the PEM so we can verify RS256.
+    # 从 PEM 中提取公用钥匙，以便我们核实 RS256.
     from cryptography.hazmat.primitives import serialization
 
     priv = serialization.load_pem_private_key(load_app_private_key().encode(), password=None)
@@ -92,7 +92,7 @@ def test_mint_app_jwt_verifies_with_its_own_key(set_github_env: None) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Installation token tests
+# 安装标志测试
 # ---------------------------------------------------------------------------
 
 
@@ -132,7 +132,7 @@ async def test_mint_installation_token_caches_second_call(set_github_env: None) 
         t1 = await mint_installation_token(42, client=client)
         t2 = await mint_installation_token(42, client=client)
     assert t1 == "tok-1"
-    assert t2 == "tok-1"  # from cache, not re-minted
+    assert t2 == "tok-1"  # 从缓存中， 不重命名
     assert call_count == 1
 
 
@@ -168,7 +168,7 @@ async def test_mint_installation_token_refreshes_expired_token(set_github_env: N
     transport = httpx.MockTransport(handler)
     async with httpx.AsyncClient(transport=transport) as client:
         t1 = await mint_installation_token(42, client=client)
-        # The leeway is huge so the next call should re-mint.
+        # 空间很大，所以下一个电话应该重新点燃。
         t2 = await mint_installation_token(42, client=client)
     assert t1 == "tok-1"
     assert t2 == "tok-2"
@@ -193,19 +193,19 @@ async def test_mint_installation_token_raises_on_bad_id(set_github_env: None) ->
 async def test_mint_installation_token_without_client(set_github_env: None) -> None:
     """Uses an internal httpx client when none is passed."""
     transport = _make_token_transport(99)
-    async with httpx.AsyncClient(transport=transport) as _:  # dummy, not actually used
+    async with httpx.AsyncClient(transport=transport) as _:  # 假人，实际上没有使用
         pass
-    # The mint_installation_token call will create its own client, but
-    # we can't intercept it. Instead, test that it works with the
-    # default transport by passing None — this hits the real network.
-    # We skip this edge in unit tests; the test with explicit client
-    # covers the logic. Let's just verify the function signature is
+    # 电话 mint_installation_token 调用将
+    # 创建自己的客户端， 但我们无法截取它。 相反，测试它是否通
+    # 过传输来与默认的传输工作 None - 这打中了真正的网络。
+    # 我们在单位测试中跳过这个边缘。 带有明确客户
+    # 端的测试覆盖了逻辑。 让我们只是验证函数签名是
     # correct.
     pass
 
 
 # ---------------------------------------------------------------------------
-# Per-installation lock concurrency
+# 安装锁并发
 # ---------------------------------------------------------------------------
 
 
@@ -248,17 +248,17 @@ async def test_cold_mints_for_different_installations_run_concurrently(set_githu
         task_a = asyncio.create_task(mint_installation_token(1, client=client))
         task_b = asyncio.create_task(mint_installation_token(2, client=client))
 
-        # Both mints must reach their handler before either gets to
-        # return — proves they're NOT serialized behind one global lock.
+        # 两种薄荷在两种药都得到回药之前必须到达它们的处
+        # 理器——证明它们 NOT 被串行于一个全球锁后。
         await asyncio.wait_for(a_in_flight.wait(), timeout=2.0)
         await asyncio.wait_for(b_in_flight.wait(), timeout=2.0)
 
-        # Release in reverse order to also prove there's no global
-        # FIFO ordering — installation B can complete before A.
+        # 以倒置的方式放出，以同样证明没有全球
+        # FIFO 订购——安装B可以在A之前完成。
         b_release.set()
         b_token = await asyncio.wait_for(task_b, timeout=2.0)
         assert b_token == "tok-B"
-        assert not task_a.done()  # A still parked, holding its own lock
+        assert not task_a.done()  # 一只还停着的，自己拿着锁
 
         a_release.set()
         a_token = await asyncio.wait_for(task_a, timeout=2.0)
@@ -286,17 +286,17 @@ async def test_concurrent_mints_for_same_installation_dedupe(set_github_env: Non
 
     transport = httpx.MockTransport(handler)
     async with httpx.AsyncClient(transport=transport) as client:
-        # Kick off two coroutines before the handler can finish. The
-        # first one enters the lock and starts the HTTPS call; the
-        # second waits for the lock.
+        # 在操作者完成前先踢出两道管弦
+        # 乐，第一道进入锁后启动
+        # HTTPS 呼叫。第二道等待锁。
         task_1 = asyncio.create_task(mint_installation_token(42, client=client))
         task_2 = asyncio.create_task(mint_installation_token(42, client=client))
-        # Wait until the first mint is parked in the handler so both
-        # tasks are guaranteed to have reached the lock check.
+        # 等到第一个薄荷在处理器中停放，
+        # 这两个任务都保证能到达锁检查。
         await asyncio.sleep(0.05)
         release.set()
         results = await asyncio.gather(task_1, task_2)
 
-    # Both got the same token, minted exactly once.
+    # 都一样， 精确地计算一次。
     assert results[0] == results[1] == "tok-1"
     assert call_count == 1

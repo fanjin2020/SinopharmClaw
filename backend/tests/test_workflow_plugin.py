@@ -269,7 +269,7 @@ async def test_cancel_during_admission_tracks_then_cancels_child(plugin):
     result = await launch(plugin, "return await agent({stepId:'a',agentRef:'lead_agent',task:'blocked'});")
     await asyncio.wait_for(plugin[3].admission.wait(), 5)
     await plugin[1]["cancel"]({"run_id": result["run_id"]}, context(plugin[3]))
-    # Response is deliberately delayed until after cancellation was requested.
+    # 答复被故意推迟，直到要求取消。
     plugin[3].return_admission.set()
     final = await done(plugin, result["run_id"])
     assert final["status"] == "cancelled"
@@ -471,8 +471,8 @@ async def test_global_concurrency_and_owner_admission_caps(plugin):
     first = await plugin[1]["launch"]({"request_id": "first", "script": script}, context(runs))
     await asyncio.wait_for(runs.entered.wait(), 5)
     second = await plugin[1]["launch"]({"request_id": "second", "script": script}, context(runs, "bob"))
-    # Wait until the second workflow has persisted a queued step, before asserting
-    # the shared slot prevented admission (no timing-only concurrency assertion).
+    # 等待第二工作流程持续排队步骤，然后坚持
+    # 共享槽阻止录取(并非只限时间并发断言).
     async with asyncio.timeout(5):
         while not (await plugin[1]["get"]({"run_id": second["run_id"]}, context(runs, "bob")))["steps"]:
             await asyncio.sleep(0.002)
@@ -507,7 +507,7 @@ async def test_model_tool_dispatch_uses_stamped_principal_and_handle(plugin):
 
     from deerflow.extensions.plugin_tools import build_plugin_tools
 
-    # Exercise the production model-tool wrapper, not only the action handler.
+    # 锻炼出生产模型-工具包装器，而不只是动作处理器。
     class ScopedRuns(Runs):
         def for_plugin(self, namespace):
             assert namespace == "community.workflows"
@@ -573,7 +573,7 @@ async def test_pending_agent_wait_does_not_consume_worker_turns(plugin, monkeypa
     runs.release.set()
     final = await done(plugin, result["run_id"])
     assert final["status"] == "completed", final
-    # Idle waiting must not round-trip to the worker every poll interval.
+    # 不得在每次投票间隔期间都到工人身边等。
     assert len(sent) <= 5, len(sent)
 
 
@@ -588,8 +588,8 @@ async def test_worker_exit_while_agent_pending_fails_promptly(plugin):
     process.kill()
     await asyncio.wait_for(process.wait(), 3)
 
-    # A dead idle worker must fail before the workflow's 60-second deadline,
-    # without waiting for the blocked Agent to complete by itself.
+    # 已死亡的闲工必须在工作流程的60秒截止时间
+    # 之前失败，而不必等待被封锁的智能体自行完成。
     await asyncio.wait_for(service.wait_idle(result["run_id"]), 3)
     final = await actions["get"]({"run_id": result["run_id"]}, context(runs))
     assert final["status"] == "failed", final
@@ -626,8 +626,8 @@ async def test_cancel_while_agent_pending_stops_promptly(plugin):
     await asyncio.sleep(0.3)
     started = time.monotonic()
     await actions["cancel"]({"run_id": result["run_id"]}, context(runs))
-    # Cancel latency is ~4 ms locally; the budget also covers the store writes
-    # and process reaping, which can spike on a loaded CI runner.
+    # 取消延迟是~4ms) 当地。预算还涵盖商店的写作和
+    # 收割过程，这可以给一个装入 CI 跑道的跑道上钉上。
     await asyncio.wait_for(service.wait_idle(result["run_id"]), 3)
     assert time.monotonic() - started < 3
     final = await actions["get"]({"run_id": result["run_id"]}, context(runs))
@@ -645,8 +645,8 @@ async def test_cancel_while_agent_pending_stops_promptly(plugin):
 )
 async def test_spinning_script_still_hits_turn_limit(plugin, monkeypatch, script):
     service = plugin[2]
-    # Exercise the frame cap without racing 50 durable frame commits against
-    # the fixture's short wall deadline on loaded CI runners.
+    # 使用无赛跑50个耐用相框的车架盖，对装入
+    # 的测试夹具跑道的短墙期限 CI 做出承诺。
     monkeypatch.setattr(sys.modules[type(service).__module__], "TURN_LIMIT", 3)
     monkeypatch.setitem(service.config, "timeout_seconds", 30)
     result = await launch(plugin, script)
@@ -944,7 +944,7 @@ async def test_phase2_fail_closed_checkpoint_and_restart(plugin, script):
         with pytest.raises(ValueError):
             await actions["delete"]({"run_id": run_id}, context(runs))
         await service.stop()
-        # Simulate a crash-retained record and a new Gateway instance.
+        # 模拟一个空难保留记录和一个新的网关实例。
         record = await asyncio.to_thread(service.store.get, "alice", run_id)
         record["status"] = "paused"
         await asyncio.to_thread(service.store.put, "alice", record)

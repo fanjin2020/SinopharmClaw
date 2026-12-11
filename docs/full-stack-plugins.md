@@ -330,7 +330,7 @@ async def read_permissions(namespace: str, request: Request):
         principal = await arequire_plugin_management(request, namespace, scope="read")
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    ...  # read the enterprise's own policy store
+    ...  # 读取企业自己的政策存储
 
 @router.put("/{namespace}/permissions")
 async def write_permissions(namespace: str, request: Request):
@@ -338,7 +338,7 @@ async def write_permissions(namespace: str, request: Request):
         principal = await arequire_plugin_management(request, namespace, scope="write")
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    ...  # validate delegation/scope, then commit
+    ...  # 验证授权/范围，然后承诺
 ```
 
 - The helper asks the host's configured provider, with the host's trusted

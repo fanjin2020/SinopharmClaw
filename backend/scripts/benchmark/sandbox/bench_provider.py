@@ -66,7 +66,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-# ── Output schema ───────────────────────────────────────────────────────
+# 输出计划
 
 
 @dataclass
@@ -85,7 +85,7 @@ class BenchResult:
     warm_hit: bool | None = None
     success: bool = True
     error: str | None = None
-    # Provider config snapshot (written once per batch)
+    # 提供方配置快照(每批写一次)
     replicas: int | None = None
     idle_timeout: float | None = None
     health_check_skip_seconds: float | None = None
@@ -94,7 +94,7 @@ class BenchResult:
     sandbox_id: str | None = None
     users: int = 1
     run_id: str | None = None
-    # These are instantaneous provider snapshots, not Docker/VM resource metrics.
+    # 这些是即时提供方快照，而不是多克/ VM 资源度量。
     active_at_acquire: int | None = None
     warm_at_acquire: int | None = None
     cleanup_ms: float = 0.0
@@ -102,7 +102,7 @@ class BenchResult:
     fault_injected: bool = False
 
 
-# ── Workloads ───────────────────────────────────────────────────────────
+# 工作负荷
 
 WORKLOADS: dict[str, str] = {
     "noop": "true",
@@ -120,7 +120,7 @@ print("done")
 PY""",
 }
 
-# state_reuse is a two-step workload; handled separately
+# state_reuse 是两步工作量。分别处理
 _STATE_WRITE = """python - <<'PY'
 from pathlib import Path
 Path("/tmp/warm_state.txt").write_text("benchmark-state-42")
@@ -133,7 +133,7 @@ print(Path("/tmp/warm_state.txt").read_text())
 PY"""
 
 
-# ── Provider factories ──────────────────────────────────────────────────
+# ── 提供方工厂工厂
 
 
 def _stub_config(sandbox_attrs: dict[str, Any] | None = None) -> types.SimpleNamespace:
@@ -265,8 +265,8 @@ def _make_opensandbox_provider(config: dict[str, Any]) -> tuple[Any, dict[str, A
     from deerflow.config.app_config import get_app_config, pop_current_app_config, push_current_app_config
 
     class BenchmarkOpenSandboxProvider(OpenSandboxProvider):
-        # Production cleanup logs failures and continues. A benchmark must still
-        # attempt every cleanup, but cannot report a successful run afterwards.
+        # 生产清理记录失败并持续。 基准必须尝
+        # 试每次清理，但不能报告随后的成功运行。
         def __init__(self):
             self._cleanup_failures: set[str] = set()
             super().__init__()
@@ -282,13 +282,13 @@ def _make_opensandbox_provider(config: dict[str, Any]) -> tuple[Any, dict[str, A
             with self._lock:
                 failed = sorted(self._cleanup_failures)
             if failed:
-                # Report resource identities for manual cleanup, never arbitrary
-                # SDK exception text that might contain connection credentials.
+                # 报告人工清理的资源身份，绝不任意
+                # SDK 可能包含连接凭据的例外文本。
                 raise RuntimeError(f"OpenSandbox benchmark cleanup unconfirmed for remote IDs: {', '.join(failed)}")
 
         def destroy(self, sandbox_id: str) -> None:
-            # The runner calls this after release. Reuse the provider's owner of
-            # identity removal instead of separately editing its three maps.
+            # 跑者在发布后拨打此调取。 重新使用提供方身
+            # 份清除的主人， 而不是单独编辑其三张地图。
             with self._acquire_serializer.hold(sandbox_id):
                 self._invalidate_sandbox(sandbox_id, reason="benchmark_no_warmpool")
             self._check_cleanup()
@@ -302,14 +302,14 @@ def _make_opensandbox_provider(config: dict[str, Any]) -> tuple[Any, dict[str, A
     app_config = get_app_config()
     overrides = {key: config[key] for key in ("replicas", "idle_timeout", "image") if config.get(key) is not None}
     sandbox_config = app_config.sandbox.model_copy(update=overrides)
-    # Preserve resolved connection/environment settings without mutating either
-    # the caller's config or a module-global getter used by another provider.
+    # 保存解析的连接/环境设置， 不改变调用者的配
+    # 置或另一个调用的一个模块- 全球获取器提供方。
     push_current_app_config(app_config.model_copy(update={"sandbox": sandbox_config}))
     try:
         provider = BenchmarkOpenSandboxProvider()
     finally:
         pop_current_app_config()
-    # Only non-secret benchmark dimensions leave the factory.
+    # 工厂只有非秘密的基准尺寸。
     return provider, {key: provider._config[key] for key in ("image", "replicas", "idle_timeout")}
 
 
@@ -320,7 +320,7 @@ PROVIDER_FACTORIES: dict[str, Callable] = {
 }
 
 
-# ── Warm-hit tracking ───────────────────────────────────────────────────
+# 热-打追踪。
 _WARM_HIT_STATE = threading.local()
 
 
@@ -367,8 +367,8 @@ def _evict_from_warm(provider: Any, sandbox_id: str) -> None:
         if entry is not None and backend is not None and backend.is_alive(entry[0]):
             raise RuntimeError(f"Container still alive after destroy: {sandbox_id}")
     elif callable(getattr(provider, "_invalidate_box", None)):
-        # BoxLite has no public destroy; its terminal-invalidation path owns all
-        # identity/health-check bookkeeping and propagates close failures.
+        # BoxLite 没有公开破坏。其终端验证路径拥
+        # 有所有的身份/健康检查簿记，并传播了近乎失败。
         provider._invalidate_box(sandbox_id, reason="benchmark_no_warmpool")
     else:
         raise RuntimeError("Provider has no supported benchmark destroy adapter")
@@ -396,7 +396,7 @@ def _pool_counts(provider: Any) -> tuple[int | None, int]:
         return count_active() if callable(count_active) else None, len(provider._warm_pool)
 
 
-# ── Core benchmark runner ───────────────────────────────────────────────
+# 核心基准执行者
 
 
 def _run_one_turn(
@@ -444,7 +444,7 @@ def _run_one_turn(
             acquired_barrier.wait(timeout=120)
         active_count, warm_count = _pool_counts(provider)
         if acquired_barrier is not None:
-            # Keep every acquired client alive until all snapshots are taken.
+            # 保持所有客户的生命直到所有快照被取走
             acquired_barrier.wait(timeout=120)
             barrier_wait_ms = (time.perf_counter() - t_barrier) * 1000
 
@@ -463,8 +463,8 @@ def _run_one_turn(
             output = sandbox.execute_command(cmd, timeout=30)
         finally:
             run_ms = (time.perf_counter() - t_c) * 1000
-        # Sandbox.execute_command is a text API. Both adapters render nonzero
-        # exits in-band; AIO also reports indeterminate/terminated sessions.
+        # Sandbox.execute_command 是文本 API.
+        # 两个适配器都以波段制出非零出。 AIO 还报告不定/终止会话。
         if output.startswith("Error:") or re.search(r"(?:Exit Code:|Command exited with code)\s*-?[1-9]\d*", output) or "command outcome is unknown" in output.casefold() or "command was terminated" in output.casefold():
             raise RuntimeError(output)
 
@@ -587,8 +587,8 @@ def _run_scenario(
     scope_lock_guard = threading.Lock()
 
     def _run_one(i: int, barrier: threading.Barrier | None = None) -> BenchResult:
-        # Repeated state turns stay paired per user; every invocation gets a
-        # fresh namespace, so an earlier process cannot masquerade as cold.
+        # 重复状态会让每个用户保持对齐。每次引用都会得到一
+        # 个新的命名空间，因此一个更早的过程不能伪装为冷。
         user_index = (i // 2 if is_state_reuse else i) % users
         user_id = f"bench-user-{user_index}"
         if scenario == "cold_unique_thread":
@@ -637,8 +637,8 @@ def _run_scenario(
     else:
         with ThreadPoolExecutor(max_workers=concurrency) as pool:
             if scenario == "replica_pressure":
-                # Real simultaneous active clients, including the last partial
-                # batch. Barrier failures abort peers rather than leak holders.
+                # 真实的同时运行客户端， 包括最后的一整
+                # 批。 屏蔽失败中止对等器而不是泄漏控件。
                 for start in range(0, iterations, concurrency):
                     batch = range(start, min(start + concurrency, iterations))
                     barrier = threading.Barrier(len(batch))
@@ -748,7 +748,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-# ── Main ────────────────────────────────────────────────────────────────
+# ── 主入口 ──
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -778,7 +778,7 @@ def main(argv: list[str] | None = None) -> int:
         "idle_timeout": args.idle_timeout,
         "health_check_skip_seconds": args.health_check_skip_seconds,
         "image": args.image,
-        # Never discover/clean containers belonging to a user's regular stack.
+        # 永远不要发现/清理属于用户普通堆栈的容器。
         "container_prefix": f"deerflow-bench-{args.run_id}",
     }
 
@@ -792,7 +792,7 @@ def main(argv: list[str] | None = None) -> int:
             f.write(header)
 
     try:
-        # --- Warm-up (not measured) ---
+        # -- -- -- 暖和(未测量) -- --
         if args.warmup_iterations > 0:
             print(
                 f"Warming up ({args.warmup_iterations} turn(s))...",
@@ -817,15 +817,15 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Warm-up failed: {warmup.error}", file=sys.stderr)
                     return 1
 
-        # --- Idle-timeout scenario: special handling ---
+        # -- -- 时间不长:特殊处理 -- --
         if args.scenario == "idle_timeout":
             return _run_idle_timeout_scenario(provider, args, output_path, config_used)
 
-        # --- Replica pressure scenario: special handling ---
+        # -- -- 复制压力情况:特殊处理 -- --
         if args.scenario == "replica_pressure":
             return _run_replica_pressure_scenario(provider, args, output_path, config_used)
 
-        # --- Standard scenarios ---
+        # -- -- 标准设想方案 -- --
         print(
             f"Running: provider={args.provider} scenario={args.scenario} workload={args.workload} concurrency={args.concurrency} iterations={args.iterations}",
             file=sys.stderr,
@@ -855,8 +855,8 @@ def main(argv: list[str] | None = None) -> int:
             provider.shutdown()
         except Exception as exc:
             if args.provider == "opensandbox":
-                # Preserve failed final cleanup in the existing provider-row
-                # format so summarize.py cannot turn a failed run green.
+                # 保留当前提供者- row 格式中失败的最后清理， 因此
+                # summarize.py 无法将失败的运行变为绿色。
                 elapsed = (time.perf_counter() - cleanup_started) * 1000
                 failure = BenchResult(
                     provider=args.provider,
@@ -917,7 +917,7 @@ def _run_idle_timeout_scenario(
         )
         results.append(r1)
 
-        # Sleep past the idle timeout, then force-reap
+        # 睡过闲暇的超时，然后强取胜
         print(f"  Sleeping {idle + 1}s then force-reaping...", file=sys.stderr)
         time.sleep(idle + 1)
         provider._reap_expired_warm(idle_timeout=idle)
@@ -992,7 +992,7 @@ def _print_summary(results: list[BenchResult], args: argparse.Namespace) -> None
     def _p(arr: list[float], pct: int) -> float:
         if len(arr) < 2:
             return arr[0] if arr else 0.0
-        # Match summarize.py: inclusive, linearly interpolated percentiles.
+        # 匹配 summarize.py:包含，线性插值百分位数。
         return statistics.quantiles(arr, n=100, method="inclusive")[pct - 1]
 
     a = [r.acquire_ms for r in ok]

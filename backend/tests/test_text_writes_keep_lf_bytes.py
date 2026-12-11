@@ -53,15 +53,15 @@ def _windows_text_writes(monkeypatch):
         closefd=True,
         opener=None,
     ):
-        # ``Path.open`` passes newline positionally while ``os.fdopen`` and
-        # ``NamedTemporaryFile`` pass it by keyword, so both are spelled out.
+        # ``Path.open`` 通过新行位置，而 ``os.fdopen`` 和
+        # ``NamedTemporaryFile`` 则通过关键词，所以两者都拼出。
         if "b" not in mode and any(flag in mode for flag in "wax+") and newline is None:
             newline = "\r\n"
         return real_open(file, mode, buffering, encoding, errors, newline, closefd, opener)
 
     monkeypatch.setattr(io, "open", translating_open)
-    # ``builtins.open`` is the same function object under a separate binding;
-    # writers that call the builtin directly must be translated too.
+    # ``builtins.open`` 是单独装订下的同一种函数对象。 2.
+    # 直接称呼内建的作家也必须被翻译出。
     monkeypatch.setattr(builtins, "open", translating_open)
     try:
         yield

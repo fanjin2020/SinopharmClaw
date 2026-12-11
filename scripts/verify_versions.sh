@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Verify that every project version source agrees.
+# 验证每个项目版本源都同意。
 #
-# Sources checked:
-#   deploy/helm/deer-flow/Chart.yaml             — version + appVersion
-#   backend/pyproject.toml                       — version
-#   backend/packages/harness/pyproject.toml      — deerflow-harness version
-#   frontend/package.json                        — version
-#   backend/uv.lock                              — root + harness entries, via `uv lock --check`
+# 已检查来源 :
+#   部署/helm/deer-flow/ Chart.yaml -版本+
+#   appVersion 后端/ pyproject.toml -版本后端
+#   /包装/harness/ pyproject.toml -已脱出
+#   -harness前端/ package.json -已脱出-后端/ uv.lock
+#   -已脱出-根+被取出，通过 `uv lock --check`.
 #
-# Usage:
-#   scripts/verify_versions.sh             # all sources must be mutually equal
-#   scripts/verify_versions.sh 2.1.0       # all sources must equal 2.1.0
+# 用法 :
+#   脚本/ verify_versions.sh #所有出处必须是相等脚本/
+#   verify_versions.sh 2.1.0# 所有出处必须等同 2.1.0
 #
-# Exit status is 0 when consistent, 1 otherwise. The release workflows
-# (.github/workflows/chart.yaml and container.yaml) call this on v* tags — via
-# the reusable .github/workflows/verify-versions.yml — to gate publishing when
-# a version source was forgotten. Requires `uv` on PATH for the lock check.
+# 退出状态为 0 当一致， 1 否则。 发布工作流程(. github/work flows/)
+# chart.yaml 财务报告和已审计财务报表 container.yaml)通过可
+# 再使用的.github/workflows/调用 v* 标签。verify-versions.yml
+# ——当一个版本来源被遗忘时，要发布出门。 `uv` 打开 PATH 锁检查。
 
 set -uo pipefail
 
@@ -45,7 +45,7 @@ LOCK_VERSION=$(awk -v name="$PY_NAME" '
   $0 == "name = \"" name "\"" { root = 1 }
   root && /^version = / { gsub(/"/, "", $3); print $3; exit }
 ' "$UV_LOCK")
-# Display only: `uv lock --check` below is what passes or fails the lock.
+# 仅显示以下 `uv lock --check` 是通过或失败锁的部位。
 [ -n "$LOCK_VERSION" ] || LOCK_VERSION="(root entry not found; 'uv lock --check' is authoritative)"
 
 printf 'Chart.yaml version:     %s\n' "$CHART_VERSION"
@@ -55,8 +55,8 @@ printf 'harness/pyproject.toml: %s\n' "$HARNESS_VERSION"
 printf 'frontend/package.json:  %s\n' "$JS_VERSION"
 printf 'backend/uv.lock:        %s\n' "$LOCK_VERSION"
 
-# mismatch <name> <actual> <expected>: prints a GitHub Actions annotation and
-# returns 1 when they differ, 0 when equal.
+# 错配 < name > < react > < expected >: 打
+# 印 a GitHub 动作注释， 当动作不同时返回 1, 当相等时返回 0。
 mismatch() {
   if [ "$2" != "$3" ]; then
     echo "::error::$1 is '$2' but expected '$3'." >&2
@@ -83,11 +83,11 @@ else
   mismatch "frontend/package.json"  "$JS_VERSION"   "$CHART_VERSION" || status=1
 fi
 
-# backend/uv.lock records the root package version in uv's PEP 440 form
-# (2.1.0-rc0 is stored as 2.1.0rc0), so let uv judge whether it still matches
-# pyproject.toml instead of re-implementing the normalization. A stale lock
-# passes the checks above, then fails the backend image's `uv sync --locked`
-# after the chart and the other images are already published.
+# 后端/ uv.lock 记录了 uv's PEP 中根包版本 440
+# 个形式 (2.1.0-rc0 被存储为 2.1.0rc0), 所以让
+# uv 判断它是否仍然匹配 pyproject.toml 而不是重新执行
+# 正常化。 一个 stale 锁通过上面的检查， 然后在图表和其他图像已
+# 经发布之后， 后端的图像 `uv sync --locked` 失败。
 if ! command -v uv >/dev/null 2>&1; then
   echo "::error::uv is required to check backend/uv.lock; install it from https://docs.astral.sh/uv/." >&2
   status=1

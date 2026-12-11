@@ -82,17 +82,17 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
         self._config = config
         self._lock = threading.Lock()
 
-        # Keyed strictly by run_id (clobber-safe) and bounded (leak-safe)
+        # 严格以 run_id 为键，防止互相覆盖，并限制容量以防泄漏。
         self._warned: BoundedDict[str, bool] = BoundedDict(1000)
         self._pending_warnings: BoundedDict[str, list[str]] = BoundedDict(1000)
         self._seen_messages: BoundedDict[str, dict[str, tuple[int, int]]] = BoundedDict(1000)
         self._cumulative_usage: BoundedDict[str, TokenUsage] = BoundedDict(1000)
-        # Stop reason set when the hard-stop fires. NOT cleared by
-        # ``_clear_run_state``/``after_agent`` so the executor can consume it
-        # after the run returns; bounded so abandoned runs cannot leak.
+        # 停止理性设定当坚守的火。 NOT 清关出处
+        # ``_clear_run_state``/``after_agent``
+        # 执行器可以在运行返回后消耗它。 被如此被废弃的运行不能漏出。
         self._stop_reason: BoundedDict[str | None, str] = BoundedDict(1000)
-        # id(Runtime.control) -> (control, generated key) for invocations
-        # without a context run_id; released in ``after_agent``.
+        # id Runtime.control - > (控制，生成密钥) 用于无
+        # 上下文的引用 run_id; 在 ``after_agent`` 中发布。
         self._fallback_run_ids: BoundedDict[int, tuple[object, str]] = BoundedDict(1000)
 
     def release_policy_parameters(self) -> dict[str, object]:
@@ -134,12 +134,12 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
         run_id = self._context_run_id(runtime)
         if run_id is not None:
             return run_id
-        # Same anchor as LoopDetectionMiddleware: ``id(runtime)`` changes from
-        # one graph node to the next, ``Runtime.control`` does not. The key is a
-        # generated token rather than the address, which can be reused once the
-        # object is collected. Unlike loop detection, ``execution_info.run_id``
-        # is skipped on purpose: without a context run_id the budget is per
-        # invocation, not per RunnableConfig run.
+        # 与 LoopDetectionMiddleware 相同的锚:
+        # ``id(runtime)`` 从一个图表节点到另一个图表节点的更改
+        # ``Runtime.control``。 密钥是生成的符号，而不是地址， 一旦
+        # 收集对象即可重新使用。 与循环检测不同， ``execution_info.run_id``
+        # 故意跳过: 没有上下文 run_id 预算是每个
+        # 引用， 不按 RunnableConfig 运行。
         control = getattr(runtime, "control", None)
         anchor = control if control is not None else runtime
         with self._lock:
@@ -147,7 +147,7 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
             if entry is None or entry[0] is not anchor:
                 entry = (anchor, f"__invocation__:{uuid.uuid4().hex}")
                 self._fallback_run_ids[id(anchor)] = entry
-            # Least recently used goes first, so a full map never evicts an active invocation.
+            # 使用最近最少的先， 所以一个完整的地图从来没有驱逐一个积极的引用。
             self._fallback_run_ids.move_to_end(id(anchor))
             return entry[1]
 
@@ -161,8 +161,8 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
 
     @staticmethod
     def _stop_reason_key(runtime: Runtime, run_id: str) -> str | None:
-        # SubagentExecutor consumes the stop reason with its raw run_id, which
-        # is None when the parent run has none.
+        # SubagentExecutor 用生地
+        # run_id 消耗停站原因，即当母跑无。 None.
         ctx = getattr(runtime, "context", None)
         if isinstance(ctx, dict) and "run_id" in ctx and (ctx["run_id"] is None or isinstance(ctx["run_id"], str)):
             return ctx["run_id"]
@@ -180,7 +180,7 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
         if not self._config.enabled:
             return
 
-        # Mark all old messages from previous runs as 'seen' so they don't count toward THIS run's budget
+        # 将以往所有旧消息标为“ 可见”, 这样它们就不会算到 THIS 运行的预算
         messages = state.get("messages", [])
         if not messages:
             return
@@ -207,9 +207,9 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
             return
         run_id = self._get_run_id(runtime)
         if self._context_run_id(runtime) is not None:
-            # A Gateway run re-enters the graph for hidden goal continuations
-            # under the same run_id, and they share this run's budget. Keep the
-            # usage and warning state; before_agent rebuilds the seen map.
+            # A 网关运行在相同的 run_id 下重新进入隐藏目
+            # 标续作的图中，他们分享了这一跑的预算。 保持使用和
+            # 警告状态。 before_agent 重建所见地图。
             with self._lock:
                 self._seen_messages.pop(run_id, None)
             return
@@ -265,10 +265,10 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
                     input_tokens = usage.get("input_tokens", 0)
                     output_tokens = usage.get("output_tokens", 0)
 
-                    # Check what previously recorded for this exact message
+                    # 请检查是否为此信件记录了先前的
                     prev_input, prev_output = seen.get(msg.id, (0, 0))
 
-                    # Calculate if any new tokens were added (handles retroactive subagent tokens)
+                    # 计算是否添加了新的令牌(处理可追溯子智能体令牌)
                     diff_input = max(0, input_tokens - prev_input)
                     diff_output = max(0, output_tokens - prev_output)
 
@@ -302,13 +302,13 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
 
             if highest_fraction >= self._config.hard_stop_threshold:
                 logger.warning("Token budget hard stop triggered for run %s: %s limit exceeded", run_id, trigger_reason)
-                # Record the stop reason so the executor can surface
-                # ``stop_reason=token_capped`` to the lead after the run
-                # returns (the hard stop itself does not raise). See
+                # 记录停止原因， 以便执行者可以浮出水面
+                # ``stop_reason=token_capped``
+                # 返回后引导(硬站本身不会提高)。
                 # ``consume_stop_reason``.
                 self._stop_reason[self._stop_reason_key(runtime, run_id)] = "token_capped"
-                # Also write to runtime.context so the lead worker can read it
-                # without needing a reference to this middleware instance (#4176).
+                # 也写到 runtime.context,这样领头工人
+                # 就可以读取它，而不需要参考这个中间软件实例#4176.
                 ctx = getattr(runtime, "context", None)
                 if isinstance(ctx, dict):
                     ctx["stop_reason"] = "token_capped"
@@ -320,7 +320,7 @@ class TokenBudgetMiddleware(AgentMiddleware[AgentState]):
                 percent = highest_fraction * 100
                 warn_text = _BUDGET_WARNING_MSG.format(reason=trigger_reason, used=trigger_used, budget=trigger_budget, percent=percent)
                 logger.info("Token budget warning triggered for run %s: %s limit at %.1f%%", run_id, trigger_reason, percent)
-                # queue warning for wrap_model_call
+                # 队列警告 wrap_model_call
                 warnings = self._pending_warnings.setdefault(run_id, [])
                 warnings.append(warn_text)
                 return None

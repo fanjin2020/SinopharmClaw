@@ -99,9 +99,9 @@ NETWORK = "network"
 CACHE_HIT = "cache_hit"
 LOCAL_FALLBACK = "local_fallback"
 UNJUDGED = "unjudged"
-#: Every input record lands in exactly one of these.
+#:每份输入都记录其中一份准确的着陆情况。
 POPULATIONS: tuple[str, ...] = (NETWORK, CACHE_HIT, LOCAL_FALLBACK, UNJUDGED)
-#: The three populations design §5 defines; ``UNJUDGED`` is the coverage remainder.
+#: 三个人口设计第5节定义。 ``UNJUDGED`` 是剩余覆盖。
 DESIGN_POPULATIONS: tuple[str, ...] = (NETWORK, CACHE_HIT, LOCAL_FALLBACK)
 
 VERDICT_SKIP = "skip"
@@ -115,10 +115,10 @@ REVIEW_WORTH_REMEMBERING = "worth_remembering"
 REVIEW_NONE_WORTH_REMEMBERING = "none_worth_remembering"
 REVIEW_OUTCOMES: tuple[str, ...] = (REVIEW_WORTH_REMEMBERING, REVIEW_NONE_WORTH_REMEMBERING)
 
-#: The §5 gate 2 subset. Labels are collector-supplied human labels.
+#: 第5条门第2分集。 标签是收藏家提供的人类标签。
 SENSITIVE_LABELS = frozenset({"identity", "preference", "correction"})
 
-#: The coordinator's fallback reason -> the design lock it discharges.
+#: 协调员回退的理由 - > 其放出的设计锁。
 FALLBACK_LOCKS: dict[str, str] = {
     "deterministic_signals": "L3",
     "emergency_flush": "L4",
@@ -651,9 +651,9 @@ def baseline_summary(records: Sequence[Record], prices: Prices = Prices()) -> di
             "miss_rate": _rate(len(model_misses), len(model_skips)),
         },
         "incremental_saved_calls": len(model_saved) - len(baseline_saved),
-        # Difference of saved calls over the shared denominator. Subtracting the
-        # conditional rates (saved/skips) would report zero whenever both policies
-        # saved every batch they skipped, even if the model skipped far more.
+        # 保存的呼叫与共享分母的相差。 如果两种政策都
+        # 省下它们跳过的每一批次，那么减掉有条件的费率
+        # (保存/滑动)将报告为零，即使模型跳过得多。
         "incremental_saved_call_rate": _rate(len(model_saved) - len(baseline_saved), len(scored)),
         "trivial_only_missing": sum(1 for record in evaluated if record.trivial_only is None),
         "signals_missing": sum(1 for record in evaluated if not record.signals_known),
@@ -686,10 +686,10 @@ class Evidence:
     reviewed_missed: int
     saved_skips_with_tokens: int
     latency_samples: int
-    #: The no-network comparison, all three over the same records: the ones the
-    #: baseline can score (``trivial_only`` and a readable signals list). Counting
-    #: the model's savings over *all* scorable skips instead would credit it with
-    #: batches the baseline never saw.
+    #: 无网络比较，所有三个都在同一记录上:基线可
+    #以得分 ``trivial_only`` 和一
+    #个可读信号列表。 计数:模型的节省超过*all
+    #*可分取的跳过，将记为:批次基准从未见过的。
     baseline_computable: int
     baseline_paired_skips: int
     baseline_model_saved_calls: int
@@ -723,11 +723,11 @@ def evaluate_gates(evidence: Evidence, coverage: Coverage, thresholds: Threshold
     if miss_rate is None:
         gates.append(Gate("network_miss_rate", INSUFFICIENT, "no scored skip verdict in the network population; there is no sample for the miss rate or its bound"))
     elif miss_rate > thresholds.miss_target:
-        # The observation itself is over target: more samples cannot rescue it.
+        # 观察本身已经超过目标:更多的样本无法拯救它。
         gates.append(Gate("network_miss_rate", FAIL, f"{observed} is above the target {thresholds.miss_target:.4f}; {bound} ({sample})"))
     elif upper is None or upper > thresholds.miss_target:
-        # The point estimate meets the target and the exact bound does not establish
-        # it: the sample is underpowered, so the honest answer is more skips.
+        # 点估计符合目标，而精确的束缚不能确定:
+        # 样本能力不足，所以诚实的答案是更跳出。
         gates.append(Gate("network_miss_rate", INSUFFICIENT, f"{observed} meets the target {thresholds.miss_target:.4f}, but {bound} does not ({sample}): too few skips to establish the target"))
     else:
         gates.append(Gate("network_miss_rate", PASS, f"{observed} target<={thresholds.miss_target:.4f}; {bound} ({sample})"))
@@ -795,10 +795,10 @@ def evaluate_gates(evidence: Evidence, coverage: Coverage, thresholds: Threshold
             observed = f"tokens on {evidence.saved_skips_with_tokens} of them, {evidence.latency_samples} verdict latency sample(s), baseline on {evidence.baseline_computable} record(s)"
             gates.append(Gate("savings_recorded", PASS, f"{recorded}; {observed}"))
 
-    # Both sides of this comparison are the baseline-computable records, and the gate
-    # refuses to conclude from a subset of the scored skips: subtracting a subset's
-    # heuristic savings from model savings over all scorable skips would count every
-    # unannotated batch as imaginary incremental benefit.
+    # 这一比较的两边都是基线可计算记录，而门拒
+    # 绝从一个分集的分集中得出结论:从模型储蓄中
+    # 减去一个分分集在一切可跳跃上的休克节约将
+    # 算作每个无附加说明的分批是想象的增量收益。
     paired = evidence.baseline_paired_skips
     incremental = evidence.baseline_model_saved_calls - evidence.baseline_heuristic_saved_calls
     if paired == 0:

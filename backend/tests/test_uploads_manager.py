@@ -167,15 +167,15 @@ class TestDeduplicateFilename:
         assert seen == {"a.txt", "a_1.txt"}
 
     def test_max_length_name_stays_within_filename_limit(self):
-        # A 255-byte name passes normalize_filename; the deduplicated name
-        # must not exceed that limit, or the write path rejects it.
+        # 255字节名口 normalize_filename;
+        # 去相的名口不得超过这个限制，或写道拒绝。
         name = "a" * 251 + ".txt"
         seen = {name}
         deduped = claim_unique_filename(name, seen)
         assert deduped != name
         assert deduped.endswith("_1.txt")
         assert len(deduped.encode("utf-8")) <= 255
-        # The truncated result must round-trip through normalize_filename.
+        # 截断结果必须通 normalize_filename 回转。
         assert normalize_filename(deduped) == deduped
 
     def test_max_length_collisions_stay_unique_across_truncation(self):
@@ -187,13 +187,13 @@ class TestDeduplicateFilename:
         assert len(second.encode("utf-8")) <= 255
 
     def test_multibyte_stem_is_truncated_on_a_codepoint_boundary(self):
-        # 85 CJK chars × 3 bytes = 255 bytes.
+        # 85 CJK 字符×3字节=255字节。
         name = "深" * 85
         seen = {name}
         deduped = claim_unique_filename(name, seen)
         assert len(deduped.encode("utf-8")) <= 255
         assert deduped.endswith("_1")
-        # No replacement characters / decode artifacts.
+        # 没有替换字符 / 解码产物。
         deduped.encode("utf-8").decode("utf-8")
 
     def test_short_names_keep_existing_dedupe_shape(self):
@@ -210,7 +210,7 @@ class TestValidatePathTraversal:
     def test_inside_base_ok(self, tmp_path):
         child = tmp_path / "file.txt"
         child.touch()
-        validate_path_traversal(child, tmp_path)  # no exception
+        validate_path_traversal(child, tmp_path)  # 无例外
 
     def test_outside_base_raises(self, tmp_path):
         outside = tmp_path / ".." / "evil.txt"
@@ -247,9 +247,9 @@ class TestWriteUploadFileNoSymlink:
 
         with pytest.raises(FileExistsError):
             write_upload_file_no_symlink(tmp_path, "notes.txt", b"new attachment", exclusive=True)
-        # Default collision retries keep both aliases intact. POSIX still
-        # rejects a pre-existing multi-link destination; Windows cannot use its
-        # stale link count to reject files published through a staging link.
+        # 默认相撞回击保留了两个别名的完整。 POSIX 仍然
+        # 拒绝一个先前存在的多链接目的地。 Windows 无法
+        # 使用其已失效的链接计数来拒绝通过中转链接发布的文件。
         if os.name == "nt":
             renamed = write_upload_file_no_symlink(tmp_path, "notes.txt", b"new attachment")
             assert renamed.name == "notes_1.txt"
@@ -322,8 +322,8 @@ class TestWriteUploadFileNoSymlink:
 
         def synchronized_open(path, flags, *args, **kwargs):
             if os.path.basename(path) == filename and flags & os.O_CREAT:
-                # All writers complete their pre-open checks before any can
-                # create the shared name. Keep the actual filesystem open.
+                # 所有写作者在创建共享名称之前完成打
+                # 开前的检查。 保留实际的文件系统。
                 first_claim.wait()
             return real_open(path, flags, *args, **kwargs)
 
@@ -342,8 +342,8 @@ class TestWriteUploadFileNoSymlink:
             assert path.read_bytes() == payload
 
     def test_collision_fallback_without_no_follow_support_preserves_existing_file(self, tmp_path, monkeypatch):
-        # When O_NOFOLLOW is absent (Windows), the function falls back to a
-        # dual-lstat + fstat approach — which must also refuse to truncate.
+        # 当 O_NOFOLLOW 缺席(Windows)时，函数
+        # 会回落到双升态+fstat态的方法——它也必须拒绝分叉。
         monkeypatch.delattr(os, "O_NOFOLLOW", raising=False)
         existing = tmp_path / "notes.txt"
         existing.write_bytes(b"old contents")
@@ -357,8 +357,8 @@ class TestWriteUploadFileNoSymlink:
     def test_fallback_without_no_follow_support_succeeds(self, tmp_path, monkeypatch):
         monkeypatch.delattr(os, "O_NOFOLLOW", raising=False)
 
-        # When O_NOFOLLOW is absent (Windows), the function falls back to
-        # a dual-lstat + fstat approach and succeeds.
+        # 当 O_NOFOLLOW 缺席(Windows)
+        # 时，该函数会回落到双升态+ftat态并成功。
         result = write_upload_file_no_symlink(tmp_path, "notes.txt", b"hello")
         assert result == tmp_path / "notes.txt"
         assert (tmp_path / "notes.txt").read_bytes() == b"hello"
@@ -874,13 +874,13 @@ class TestCleanupStaleUploadStagingFiles:
             ".upload-zero.part": fake_stat(0),
         }
 
-        # A degenerate zero inode matches nothing, not even a sibling reporting
-        # the same degenerate zero.
+        # 堕入零极的无与伦比甚至连
+        # 兄弟都报告着同样的堕入零
         assert not _staging_name_shares_inode_with_sibling(siblings, ".upload-zero.part", fake_stat(0))
         assert not _staging_name_shares_inode_with_sibling(siblings, ".upload-new.part", fake_stat(0))
-        # A real shared-inode alias is still detected.
+        # 仍然检测出一个真正的共享阴极化名。
         assert _staging_name_shares_inode_with_sibling(siblings, ".upload-alias.part", fake_stat(42))
-        # A different device never matches, even with the same inode number.
+        # 不同的设备从不匹配，即使与同码的inode号码相同。
         assert not _staging_name_shares_inode_with_sibling(siblings, ".upload-alias.part", fake_stat(42, dev=2))
 
     def test_sweep_scans_each_uploads_dir_once(self, tmp_path, monkeypatch):
@@ -1048,7 +1048,7 @@ class TestDeleteFileSafe:
 
         assert result["success"] is True
         assert not (tmp_path / "a.pdf").exists()
-        # a.md belongs to a.docx; deleting a.pdf used to remove it.
+        # a.md 属于 a.docx;删除 a.pdf 用来去除。
         assert (tmp_path / "a.md").read_text(encoding="utf-8") == "converted from the docx"
         assert (tmp_path / "a_1.md").read_text(encoding="utf-8") == "converted from the pdf"
 

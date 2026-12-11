@@ -28,9 +28,9 @@ export type ProjectPatchInput = {
 };
 
 /**
- * A thread row as returned by ``GET /api/projects/{id}/threads``: the thread
- * metadata store's search shape (``metadata`` carries
- * ``deerflow_project_id``; ``display_name`` is the wire title).
+ * A 会话行由 ``GET /api/projects/{id}/threads``
+ * 回: 会话元数据店的搜索形状 ``metadata`` 所携带
+ * ``deerflow_project_id``; ``display_name`` 所携带的是铁丝头。
  */
 export type ProjectThread = {
   thread_id: string;
@@ -43,9 +43,9 @@ export type ProjectThread = {
 export type ProjectDocumentSourceKind = "upload" | "output";
 
 /**
- * One active shelf row as returned by the project documents API
- * (``ProjectDocumentResponse``, spec §6.5). Internal columns (``user_id``,
- * ``stored_relpath``, trash fields) never leave the server.
+ * 工程文件返回的一行活性架列 API ``ProjectDocumentResponse``,
+ * spec § 6.5. 内部列 ``user_id``,
+ * ``stored_relpath``,倒数字段) 永不离开服务器。
  */
 export type ProjectDocument = {
   id: string;
@@ -53,9 +53,9 @@ export type ProjectDocument = {
   size_bytes: number;
   sha256: string;
   /**
-   * Read-time integrity (§11): true when the row's original bytes are
-   * missing or size-mismatched. Authoritative at list render — the row
-   * shows the content-missing badge without any preview probe.
+   * 读取时完整性 (§11): true 当行的原字节缺失或大
+   * 小相匹配时。 roperitative at list
+   * compare- 该行显示内容缺失的徽章而没有任何预览探测。
    */
   content_missing: boolean;
   source_thread_id: string | null;
@@ -63,14 +63,14 @@ export type ProjectDocument = {
   source_name: string | null;
   created_at: string;
   updated_at: string;
-  /** Best-effort LLM-generated one-line description; null when absent. */
+  /** 最佳效果 LLM - 生成一行描述。 null 缺席时。 */
   summary?: string | null;
 };
 
 /**
- * Body of ``POST /api/projects/{id}/documents/from-thread`` (spec §6.5):
- * ``name`` locates the source file inside the thread, ``shelf_name`` is the
- * optional display name on the shelf (defaults to ``name``).
+ * 体 ``POST /api/projects/{id}/documents/from-thread`` (第6.5段):
+ * ``name`` 定位源文件在会话， ``shelf_name``
+ * 是架上可选的显示名(默认为 ``name`` ).
  */
 export type PromoteThreadFileInput = {
   thread_id: string;
@@ -80,11 +80,11 @@ export type PromoteThreadFileInput = {
 };
 
 /**
- * Result of ``POST …/documents/{document_id}/attach-to-thread/{thread_id}``:
- * the ingested thread upload the composer adds to its attachment list.
+ * 成果 ``POST …/documents/{document_id}/attach-to-thread/{thread_id}``:
+ * 被摄入会话上传作曲者会加入到其附件列表中。
  */
 export type AttachProjectDocumentResult = {
-  /** Client draft provenance for deduplicating picker selections. */
+  /** 用于解开拾取者选择的客户代号出处。 */
   source_document_id?: string;
   source_project_id?: string;
   filename: string;
@@ -93,7 +93,7 @@ export type AttachProjectDocumentResult = {
   artifact_url: string;
 };
 
-/** One file entry inside a member thread of the conversation-files view. */
+/** 对话文件视图中一个成员会话内部的文件条目。 */
 export type ProjectThreadFile = {
   kind: ProjectDocumentSourceKind;
   name: string;
@@ -102,16 +102,16 @@ export type ProjectThreadFile = {
   artifact_url: string;
 };
 
-/** One member-thread group of the conversation-files view (spec §7.4). */
+/** 对话文件视图(spec §7.4)的一个成员行走组。 */
 export type ProjectThreadFileGroup = {
   thread_id: string;
   /**
-   * The member thread's title. Nullable on the wire like ``ProjectThread``:
-   * the thread meta row starts as ``null`` and is filled by title generation.
+   * 成员会话的头衔，铁丝网上可不写作" ``ProjectThread``:
+   * 元行会话开始为 ``null``,由标题生成来填充。
    */
   display_name?: string | null;
   updated_at: string;
   files: ProjectThreadFile[];
-  /** True when the thread's files were cut at the request's file_limit. */
+  /** True 当会话的档案被按要求剪去时" file_limit. */
   truncated: boolean;
 };

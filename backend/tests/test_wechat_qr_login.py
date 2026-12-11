@@ -313,14 +313,14 @@ async def test_pairing_wait_and_redirect_keep_polling_with_submitted_code(login,
 
     login.request.return_value = response
     result = await login.poll("alice", session["id"], apply, verify_code="123456")
-    # The browser automatically polls scanned sessions, but waits for input
-    # when verification_required has no network error.
+    # 浏览器自动进行扫描，但当
+    # verification_required 没有网络出错时等待输入。
     assert result["status"] == "scanned"
     assert result["error"] is None
     assert "123456" not in str(result)
     apply.assert_not_awaited()
 
-    # No resubmission from the browser is needed, even after multiple waits.
+    # 即使经过多次等待，也无需从浏览器重新提交。
     login.request.return_value = {"status": "wait"}
     result = await login.poll("alice", session["id"], apply)
     assert result["status"] == "scanned"

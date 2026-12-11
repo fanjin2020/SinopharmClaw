@@ -40,7 +40,7 @@ async def test_0037_chains_after_0036_in_single_migration_chain():
     assert script.get_revision(RUNTIME_IM_NOTICES).down_revision == CHANNEL_LEASES
     assert script.get_revision(CHANNEL_RUNTIME_CONFIGS).down_revision == RUNTIME_IM_NOTICES
     assert script.get_revision(REVISION).down_revision == PREVIOUS
-    # alembic_version.version_num is VARCHAR(32).
+    # alembic_version. version_num 为 VARCHAR (32.
     assert len(REVISION) <= 32
 
 
@@ -50,9 +50,9 @@ def _engine(tmp_path, backend):
     uri = os.environ.get("TEST_POSTGRES_URI")
     if not uri:
         pytest.skip("requires TEST_POSTGRES_URI (real Postgres migration)")
-    # Translate libpq sslmode to asyncpg ssl rather than dropping it: a URI
-    # that requests verify-ca/verify-full must not silently fall back to an
-    # unverified connection (tests/AGENTS.md "PostgreSQL batch fixtures").
+    # 将libpq sslmode翻译为asyncpg ssl而不是将其丢弃: a
+    # URI,即要求验证-ca/验证-full不能默地回落到未经验证的连接上(
+    # 测试/ AGENTS.md " PostgreSQL 批测试夹具) " )。
     schema = f"doc_summaries_{uuid.uuid4().hex}"
     return create_async_engine(asyncpg_test_url(uri), connect_args=build_asyncpg_connect_args(schema)), schema
 
@@ -83,7 +83,7 @@ async def test_0037_upgrade_keeps_rows_and_downgrade_drops_summary(tmp_path, bac
         assert columns["summary"]["nullable"] and columns["summary"]["default"] is None
         async with engine.connect() as conn:
             row = (await conn.execute(sa.text("SELECT name, size_bytes, summary FROM project_documents WHERE id='d1'"))).one()
-        # No backfill: the pre-existing row keeps a NULL summary.
+        # 编号回填:已存在的行保留了 NULL 一行摘要。
         assert tuple(row) == ("notes.txt", 10, None)
 
         async with engine.begin() as conn:

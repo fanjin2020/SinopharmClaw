@@ -21,8 +21,8 @@ from deerflow.utils.atomic_write import cleanup_failed_atomic_write
 
 logger = logging.getLogger(__name__)
 
-# Bound for the best-effort temp-dir cleanup so a stalled filesystem (e.g. NFS)
-# cannot hold back the install outcome propagating out of the finally block.
+# 以最佳临时目录清理为约束， 因此一个被停滞的文件系
+# 统 e.g. NFS 不能阻止安装结果传播到最后块。
 _INSTALL_TMP_CLEANUP_TIMEOUT_SECONDS = 5.0
 
 
@@ -50,16 +50,16 @@ class LocalSkillStorage(SkillStorage):
             self._app_config = config
             self._host_root: Path = config.skills.get_skills_path()
         else:
-            # Keep app_config as-is (may be None). This host_path constructor is used by
-            # tests and non-user-scoped storage; eagerly calling get_app_config() here would
-            # break config-free environments (e.g. CI). The skill_scan.enabled kill switch is
-            # resolved lazily at scan time by skill_scan_enabled(), which also picks up
-            # hot-reloaded config, so a None here is honored, not ignored.
+            # 保留 app_config as- is( 可能是 ) (可能是 ) None。
+            # 这个。 host_path 用于测试和无用户范围存储。急切呼叫 get_app_config
+            # () 这里将打破无配置环境( )e.g. CI). The
+            # skill_scan. 启用的杀机开关在扫描时懒散地解析 skill_scan_enabled
+            # (),它也取出热重装的配置，所以 None 这儿是荣耀，而不是被忽略。
             self._app_config = app_config
             self._host_root = resolve_path(host_path)
 
     # ------------------------------------------------------------------
-    # Abstract operation implementations
+    # 抽象操作实施
     # ------------------------------------------------------------------
 
     def get_skills_root_path(self) -> Path:
@@ -83,11 +83,11 @@ class LocalSkillStorage(SkillStorage):
                 dir_names[:] = sorted(name for name in dir_names if not name.startswith("."))
                 if SKILL_MD_FILE not in file_names:
                     continue
-                # A directory containing SKILL.md is a package boundary. Any
-                # nested SKILL.md files belong to that package's supporting
-                # resources (for example eval fixtures), not to the runtime
-                # skill registry. Namespace directories without SKILL.md still
-                # recurse, preserving layouts such as public/team/helper.
+                # 包含 SKILL.md 的目录是一个包边界。 任何
+                # 嵌入 SKILL.md 文件都属于该包的辅助资源(
+                # 例如 eval 测试夹具), 而不是属于运行时技能
+                # 注册。 NANSSACT 目录没有 SKILL.md,
+                # 仍然会重现， 保留公共/ 团队/ 帮助等布局。
                 dir_names.clear()
                 yield category, category_path, Path(current_root) / SKILL_MD_FILE
 
@@ -97,10 +97,10 @@ class LocalSkillStorage(SkillStorage):
         with managed_read(self):
             if not self.custom_skill_exists(name):
                 raise FileNotFoundError(f"Custom skill '{name}' not found.")
-            # Read BOM-tolerantly so a SKILL.md saved by a Windows editor does not
-            # return its BOM as the first character of the content this API hands
-            # back. The frontmatter path tolerates the BOM via ``_FRONTMATTER_RE``
-            # instead, which only covers the front matter, not this whole-file read.
+            # 读取 BOM - 宽容地读取， 因此由 Windows 编辑器保
+            # 存的 SKILL.md 无法返回 BOM 作为内容的第一个字符，
+            # 手握 API。 前题路径可以容忍 BOM, 而不是
+            # ``_FRONTMATTER_RE``, 它只覆盖前题， 而不是阅读整个文件。
             return (self.get_custom_skill_dir(name) / SKILL_MD_FILE).read_text(encoding="utf-8-sig")
 
     def write_custom_skill(self, name: str, relative_path: str, content: str) -> None:
@@ -109,9 +109,9 @@ class LocalSkillStorage(SkillStorage):
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp_path = None
             try:
-                # newline="" publishes the caller's bytes: a default text write
-                # turns LF into os.linesep, so a SKILL.md written on Windows
-                # reached disk with CRLF that the API never returned.
+                # 新行=""发布呼叫者字节:默认文本写出 LF 后转成
+                # os.linesep,所以Windows上所写的
+                # SKILL.md 用 CRLF 到达磁盘，使 API 从未返回。
                 with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", delete=False, dir=str(target.parent)) as tmp_file:
                     tmp_path = Path(tmp_file.name)
                     tmp_file.write(content)
@@ -133,8 +133,8 @@ class LocalSkillStorage(SkillStorage):
         path = Path(archive_path)
         custom_dir = self._host_root / "custom"
 
-        # The per-file security scan is an async LLM call and must stay on the
-        # event loop; every filesystem phase around it runs in a worker thread.
+        # 每个文件的安全扫描是Async LLM 的呼叫，必须停留
+        # 在事件循环上。它周围的每个文件系统相相位运行在工人线程中。
         tmp = await asyncio.to_thread(tempfile.mkdtemp)
         try:
             skill_dir, skill_name, target = await asyncio.to_thread(self._prepare_skill_archive, path, Path(tmp), custom_dir, archive_path)
@@ -242,10 +242,10 @@ class LocalSkillStorage(SkillStorage):
         removal = ((SkillCategory.CUSTOM, Path(name)),)
         with self._skill_projection_mutation(remove=removal, names=(name,)):
             if target.is_symlink():
-                # An operator-linked package (see
-                # ``_is_external_skill_directory_symlink``): the skill is the
-                # link, and the external tree is not ours to delete.
-                # ``shutil.rmtree`` refuses symlinks, so unlink instead.
+                # 一个操作员链接的软件包(参见
+                # ``_is_external_skill_directory_symlink``:
+                # 技能是链接，外部树不是要删除的。
+                # ``shutil.rmtree`` 拒绝同音，所以取而代之的是去解相通。
                 target.unlink()
             elif target.exists():
                 shutil.rmtree(target)
@@ -270,9 +270,9 @@ class LocalSkillStorage(SkillStorage):
         payload = {"ts": datetime.now(UTC).isoformat(), **record}
         history_path = self.get_skill_history_file(name)
         history_path.parent.mkdir(parents=True, exist_ok=True)
-        # JSONL records are LF-delimited on every host: a translated record
-        # boundary made read_history and any raw-byte reader describe different
-        # revisions of the same entry.
+        # JSONL 记录是 LF - 限定在每个主机上:
+        # 一个已译出的记录边界 read_history,
+        # 任何生字节读取器都描述对同条目的不同修改。
         with history_path.open("a", encoding="utf-8", newline="") as f:
             f.write(json.dumps(payload, ensure_ascii=False))
             f.write("\n")
@@ -283,7 +283,7 @@ class LocalSkillStorage(SkillStorage):
         if not history_path.exists():
             return []
         records: list[dict] = []
-        # JSONL boundaries are newlines, not Unicode separators inside JSON strings.
+        # JSONL 边界是新线，不是Unicode分隔符 JSON 字符串内部。
         for line in history_path.read_text(encoding="utf-8").split("\n"):
             if not line.strip():
                 continue

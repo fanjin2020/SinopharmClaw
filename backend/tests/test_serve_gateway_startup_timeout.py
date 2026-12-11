@@ -13,8 +13,8 @@ from support.shell import require_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Stub process launches and readiness/time, retaining serve.sh's admission,
-# timeout forwarding, failure diagnostics and cleanup, plus the real wait loop.
+# 分解过程发射和准备/时间，保留 serve.sh 的
+# 收录，超时转发，故障诊断和清理，外加真实的等回回回回。
 _PRELUDE = r"""
 git() { return 1; }
 pgrep() { return 1; }

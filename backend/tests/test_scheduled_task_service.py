@@ -179,7 +179,7 @@ async def test_service_claims_and_dispatches_due_task():
     assert run_repo.created["task_id"] == "task-1"
     assert run_repo.updated[0][1]["status"] == "running"
     assert run_repo.updated[0][1]["protect_terminal"] is True
-    # `once` terminal status is owned by handle_run_completion, not the launch.
+    # `once` 终端状态由 handle_run_completion 拥有，不是发射。
     assert task_repo.updated[1]["status"] == "running"
 
 
@@ -816,7 +816,7 @@ async def test_manual_trigger_with_active_run_returns_conflict_without_launching
 
     assert result["outcome"] == "conflict"
     assert launched == []
-    # Nothing was scheduled to happen, so no run-history row is recorded.
+    # 本来没有安排什么事情发生所以没有记录任何历史记录
     assert run_repo.created is None
     assert result["task_run_id"] is None
 
@@ -934,9 +934,9 @@ class _StatefulRunRepo:
     async def update_status(self, run_record_id: str, **kwargs) -> bool:
         self.updates.append((run_record_id, kwargs))
         if self._updates_raised < self._fail_updates:
-            # The launch-path queued->running write fails AFTER _launch_run has
-            # already returned a live run_id. Some tests fail both attempts to
-            # pin the last-resort active-slot behavior.
+            # 启动路径队列- > 运行中写入失败 AFTER
+            # _launch_run 已经返回了现场 run_id。
+            # 有些测试失败了两次尝试将最后一种活性片段行为定下。
             self._updates_raised += 1
             raise RuntimeError("simulated transient DB error on queued->running write")
         row = self.rows.get(run_record_id)
@@ -1019,29 +1019,29 @@ async def test_post_launch_bookkeeping_failure_does_not_release_active_slot():
     task = dict(task_repo.rows[0])
 
     first = await service.dispatch_task(task, now=now, trigger="scheduled")
-    # The run launched despite the post-launch bookkeeping error; the
-    # outcome and run_id reflect that a live run is in flight.
+    # 尽管发射后记账出错，但发射跑道的运行情况。
+    # 结果和 run_id 反映直播跑道正在飞行。
     assert first["outcome"] == "launched"
     assert first["run_id"] == "run-1"
-    assert first["error"] is not None  # the bookkeeping error is surfaced, not hidden
+    assert first["error"] is not None  # 记账出错已浮出水面，而非隐藏
 
-    # Second dispatch must observe the active slot held by run-1 and NOT
-    # launch a duplicate. On main (bug) this would launch run-2 here.
+    # 第二发信处必须观察运行1和 NOT 的运行槽，发射
+    # 一个重复。在主(bug)上，这将会在这里发射运行2。
     second = await service.dispatch_task(task, now=now, trigger="scheduled")
     assert len(launched) == 1, launched
     assert second["outcome"] == "conflict", second
 
-    # The launched run_id is retained on the task-run row (status "running",
-    # not "failed") so reconciliation / cancellation can still reach it.
+    # 启动的 run_id 保留在任务运行行上(状态"运
+    # 行",不是"失败"),所以调节/取消仍然可以达到。
     first_row_id = run_repo.created[0]["run_record_id"]
     assert run_repo.rows[first_row_id]["status"] == "running"
     assert run_repo.rows[first_row_id]["run_id"] == "run-1"
 
-    # The bookkeeping transient is NOT surfaced as the parent task's
-    # last_error: the run launched and is still in flight, so the task list
-    # must not show an error on an actively running task (matching the
-    # success path's clear-on-launch model). The real terminal outcome is
-    # written by handle_run_completion.
+    # 记账瞬间为 NOT 出场为母任务"
+    # last_error:运行启动并仍在飞行中，因此任
+    # 务列表不得显示主动运行任务出错(匹配成功路径
+    # 的通畅发射模式),真实的终端结果由
+    # handle_run_completion 来写。
     assert task_repo.updated[1]["last_error"] is None
 
 
@@ -1145,8 +1145,8 @@ async def test_pre_launch_failure_still_releases_active_slot():
 
     assert result["outcome"] == "failed"
     assert result["run_id"] is None
-    # launch was attempted (and raised), so exactly one launch attempt, and
-    # the row is terminal -> the slot is released for the next dispatch.
+    # 发射尝试(并升起),所以精确地说，发射尝试一次，
+    # 而行是终端 - > 槽被放出，用于下一次发射。
     assert len(launched) == 1
     first_row_id = run_repo.created[0]["run_record_id"]
     assert run_repo.rows[first_row_id]["status"] == "failed"
@@ -1169,7 +1169,7 @@ async def test_malformed_launch_result_still_retains_active_slot():
 
     async def fake_launch(**kwargs):
         launched.append(kwargs)
-        # Live run started, but the result payload is malformed.
+        # 直播运行开始，但结果请求数据不正确。
         return {"thread_id": kwargs["thread_id"]}
 
     task_repo = DummyTaskRepo(
@@ -1203,13 +1203,13 @@ async def test_malformed_launch_result_still_retains_active_slot():
     task = dict(task_repo.rows[0])
 
     first = await service.dispatch_task(task, now=now, trigger="scheduled")
-    # Launch succeeded, so the outcome is "launched" (a run is in flight)
-    # even though the result unpacking raised; run_id is unknown.
+    # 发射成功，因此结果为"发射"(一跑正在飞行
+    # 中),即使所起拆卸结果不明。 run_id.
     assert first["outcome"] == "launched"
     assert first["run_id"] is None
 
-    # Second dispatch must observe the active slot still held (row stays in
-    # an active status, NOT "failed") and NOT launch a duplicate.
+    # 第二发所必须观察仍然被持有的活性槽(行行行停留在活
+    # 性状态下， NOT "失败")和 NOT 发射重复。
     second = await service.dispatch_task(task, now=now, trigger="scheduled")
     assert len(launched) == 1, launched
     assert second["outcome"] == "conflict", second
@@ -1229,7 +1229,7 @@ async def test_manual_trigger_is_queued_when_global_budget_exhausted():
     row = _once_task_row(task_id="task-budget", status="enabled")
     row.update({"schedule_type": "cron", "schedule_spec": {"cron": "* * * * *"}, "overlap_policy": "enqueue"})
     task_repo = DummyTaskRepo([row])
-    # active_count equals max_concurrent_runs → budget is exhausted
+    # active_count 等于 max_concurrent_runs 预算已用尽
     run_repo = DummyRunRepo(active_count=3)
     service = ScheduledTaskService(
         task_repo=task_repo,
@@ -1259,7 +1259,7 @@ async def test_manual_trigger_proceeds_when_global_budget_available():
     row = _once_task_row(task_id="task-ok", status="enabled")
     row.update({"schedule_type": "cron", "schedule_spec": {"cron": "* * * * *"}, "overlap_policy": "enqueue"})
     task_repo = DummyTaskRepo([row])
-    # active_count is 2, max_concurrent_runs is 3 → one slot left
+    # active_count 是2, max_concurrent_runs 是3 ~ 左一档。
     run_repo = DummyRunRepo(active_count=2)
     service = ScheduledTaskService(
         task_repo=task_repo,
@@ -1277,9 +1277,9 @@ async def test_manual_trigger_proceeds_when_global_budget_available():
 
 
 # ---------------------------------------------------------------------------
-# IM notices (issue #4254, RFC #6340 N1). The finalization observer stages one
-# notice per occurrence in the transaction that records the outcome; the
-# delivery worker sends it. These tests drive the real SQLite repositories.
+# IM 通知(签发) #4254, RFC #6340
+# N1最终确定的观察员在事务记录结果的，由接生
+# 员发送。这些测试驱动真正的 SQLite 存储器。
 # ---------------------------------------------------------------------------
 
 NOTICE_NOW = datetime(2026, 10, 6, 8, tzinfo=UTC)
@@ -1538,7 +1538,7 @@ async def test_auto_pause_sends_one_merged_notice(outbox):
         await _complete(outbox, occurrence_id, run_id, status="unmet", error=code)
     assert (await outbox.tasks.get("task-a", user_id=NOTICE_OWNER))["status"] == "paused"
     notices = await _notices(outbox)
-    # Runs 1 and 2 each send their unmet notice; run 3 sends only the merged pause.
+    # 运行 1 和 2, 各自发送未完成的通知。运行 3 仅发送合并的暂停。
     assert [(row["event"], row["task_run_id"]) for row in notices] == [
         ("run_unmet", "task-run-task-a-1"),
         ("run_unmet", "task-run-task-a-2"),
@@ -1622,7 +1622,7 @@ async def test_once_task_sends_only_its_run_event(outbox, trigger, status, expec
     await _bind(outbox)
     occurrence_id, run_id = await _occurrence(outbox, trigger=trigger)
     await _complete(outbox, occurrence_id, run_id, status=status, error="goal_not_met_yet" if status == "unmet" else None)
-    # A once task's own outcome is its notice; no separate task_finished.
+    # 一次任务本身的结果是它的通知。没有单独的 task_finished.
     assert [row["event"] for row in await _notices(outbox)] == expected
 
 
@@ -1674,7 +1674,7 @@ async def test_recovered_success_notifies_exactly_once(outbox):
     await _task(outbox)
     await _bind(outbox)
     occurrence_id, run_id = await _occurrence(outbox, durable_status="success")
-    # The completion hook never ran (crash); lease reconciliation finalizes it.
+    # 完成钩从未运行(崩溃);租赁调节最终结束。
     assert await outbox.runs.reconcile_active_runs(error="lease lost", now=NOTICE_NOW) == 1
     assert await outbox.runs.reconcile_active_runs(error="lease lost", now=NOTICE_NOW) == 0
     await outbox.service.handle_run_completion(
@@ -1851,8 +1851,8 @@ async def test_launch_passes_user_language_origin_and_run_thread_title(trigger):
         "standing_notes": ["用 develop 分支"],
     }
     assert run_repo.number_calls == ([task_run_id] if trigger == "scheduled" else [])
-    # The launched text carries the host-written stop rule and notes block; the
-    # origin keeps only the user's own words.
+    # 所推出的文本带有主机写站规则和注
+    # 释块。出处只保留用户自有的单词。
     assert launch["prompt"].startswith(origin["instructions"])
     assert "stop_scheduled_task" in launch["prompt"] and "<standing_notes>" in launch["prompt"]
     assert launch["title"] == "检查发布清单 · 10-07 09:00"
@@ -1924,9 +1924,9 @@ async def test_manual_trial_retry_reuses_the_admitted_origin():
     first = await service.dispatch_task(task_repo.rows[0], now=admitted, trigger="manual")
     assert first["outcome"] == "queued"
 
-    # The immediate launch was busy, so the occurrence was requeued with the
-    # admitted scheduled_for. Draining it at a later clock must reproduce the
-    # first request's origin rather than embedding the retry time.
+    # 即时发射时间繁忙，因此事件与被承认的
+    # scheduled_for 重排。 排入后钟必须
+    # 复制第一个请求的出处，而不要嵌入重试时间。
     await service._drain_queue(now=admitted + timedelta(hours=2))
 
     assert len(launches) == 2, launches

@@ -24,8 +24,8 @@ def openapi_spec() -> dict:
     """Build the OpenAPI spec for the Gateway app once per module."""
     from app.gateway.app import app
 
-    # ``app.openapi()`` caches the result on the FastAPI instance, so reset to
-    # force a fresh generation pass that triggers any duplicate-id warnings.
+    # ``app.openapi()`` 缓存了 FastAPI 实
+    # 例上的结果，因此重置以强制新一代的通关，触发任何重复的ID警告。
     app.openapi_schema = None
     return app.openapi()
 

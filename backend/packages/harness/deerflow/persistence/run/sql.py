@@ -65,8 +65,8 @@ class RunRepository(RunStore):
 
     @staticmethod
     def _live_lease_predicate(session: AsyncSession, lease=RunRow.lease_expires_at):
-        # PostgreSQL clock_timestamp is evaluated after the row lock below,
-        # unlike transaction-start now(). SQLite evaluates its clock at UPDATE.
+        # PostgreSQL clock_timestamp 与当前开始的交易不同，
+        # 在下面的行锁定后进行评估。 SQLite 评估其时钟 : UPDATE.
         if session.bind.dialect.name == "postgresql":
             return lease > func.clock_timestamp()
         return func.julianday(lease) > func.julianday("now")
@@ -118,13 +118,13 @@ class RunRepository(RunStore):
     @staticmethod
     def _row_to_dict(row: RunRow) -> dict[str, Any]:
         d = row.to_dict()
-        # Remap JSON columns to match RunStore interface
+        # 重映射 JSON 列以匹配 RunStore 接口
         d["metadata"] = d.pop("metadata_json", {})
         d["kwargs"] = d.pop("kwargs_json", {})
         d["idempotency_request"] = d.pop("idempotency_request_json", None)
-        # Convert datetime to ISO string for consistency with MemoryRunStore.
-        # SQLite drops tzinfo on read despite ``DateTime(timezone=True)`` —
-        # ``coerce_iso`` normalizes naive datetimes as UTC.
+        # 将日期时间转换为 ISO 字符串，以与 MemoryRunStore 一致。
+        # SQLite 读取时会减少tzinfo,尽管 ``DateTime(timezone=True)``
+        # - ``coerce_iso`` 将天真的日期时间正常化为 UTC.
         for key in ("created_at", "updated_at", "lease_expires_at", "cancel_requested_at"):
             val = d.get(key)
             if isinstance(val, datetime):
@@ -334,10 +334,10 @@ class RunRepository(RunStore):
                     and_(RunRow.created_at == cursor_dt, RunRow.run_id < before_run_id),
                 )
             )
-        # Keyset pages filter on (created_at, run_id) after thread_id. Existing
-        # indexes are (thread_id) and (thread_id, status), so each page still
-        # sorts matching rows. A covering (thread_id, created_at, run_id) index
-        # is a follow-up if deep paging shows up in profiles.
+        # 键盘集页面过滤器在( E)created_at, run_id之后
+        # thread_id现有指数是(thread_id)和(第1款)thread_id,
+        # 状态),因此每个页面仍然排序匹配行。A 覆盖(thread_id,
+        # created_at, run_id)如果在剖面图中出现深页显示，索引是后续的。
         stmt = stmt.order_by(RunRow.created_at.desc(), RunRow.run_id.desc()).limit(limit)
         async with self._sf() as session:
             result = await session.execute(stmt)
@@ -417,11 +417,11 @@ class RunRepository(RunStore):
             values["stop_reason"] = stop_reason
         if goal_verdict is not None:
             values["goal_verdict"] = self._safe_json(goal_verdict)
-        # Guard: only transition rows that are still active. ``interrupted`` is
-        # included because the rollback path goes ``running → interrupted``
-        # (cancel acknowledged) then ``interrupted → error`` (task finalize).
-        # ``error`` and ``success`` remain locked so a peer's takeover (or a
-        # completed run) cannot be overwritten by a late writer.
+        # 只处理仍处于活动状态的行。回滚先在确认取消时从
+        # running 转为 interrupted，再在任务收尾时转
+        # 为 error，所以需要包括 interrupted。
+        # ``error`` 和 ``success`` 仍然被锁
+        # 住，因此同行的收购(或完成跑步)不能被后期的写作者所覆写。
         async with self._sf() as session:
             values["change_seq"] = await self._next_change_seq(session)
             conditions = [RunRow.run_id == run_id, RunRow.status.in_(("pending", "running", "interrupted"))]
@@ -518,10 +518,10 @@ class RunRepository(RunStore):
         async with self._sf() as session:
             if session.bind.dialect.name == "sqlite":
                 await session.execute(text("BEGIN IMMEDIATE"))
-            # The run-row lock serializes snapshot creation and cleanup on PG;
-            # SQLite's immediate transaction supplies the equivalent fence.
-            # Acquire locks in a separate statement: READ COMMITTED must take a
-            # fresh snapshot after waiting for an in-flight snapshot creator.
+            # 跑行锁将快照创建和清理 PG;
+            # SQLite "即时"事务供应等同的栅栏。
+            # 获取单独声明的锁: READ COMMITTED
+            # 在等待飞行中快照创建者后必须取出一副新鲜快照。
             await session.execute(select(RunRow.run_id).where(*conditions).with_for_update())
             await session.execute(delete(CompletedRunSnapshotRow).where(CompletedRunSnapshotRow.run_id.in_(select(RunRow.run_id).where(*conditions))))
             count = await session.scalar(select(func.count()).select_from(RunRow).where(*conditions)) or 0
@@ -732,9 +732,9 @@ class RunRepository(RunStore):
             subagent += r.subagent_tokens
             middleware += r.middleware_tokens
 
-            # ``or {}`` covers rows written before ``token_usage_by_model``
-            # existed (the column is NULL on a manual ALTER ADD COLUMN without
-            # backfill); fresh rows always carry the journal-produced dict.
+            # ``or {}`` 覆盖了之前 ``token_usage_by_model``
+            # 所写的行(栏为 NULL 一出手书上 ALTER ADD
+            # COLUMN,没有回填);新鲜行总是会携带由日记所出自的"道克".
             usage_by_model = r.token_usage_by_model or {}
             if usage_by_model:
                 for model, usage in usage_by_model.items():
@@ -761,7 +761,7 @@ class RunRepository(RunStore):
         }
 
     # ------------------------------------------------------------------
-    # Multi-worker run ownership methods
+    # 多工人经营所有权方法
     # ------------------------------------------------------------------
 
     async def update_lease(
@@ -1079,9 +1079,9 @@ class RunRepository(RunStore):
         }
 
         async with self._sf() as session:
-            # Keep the global clock -> run-row lock order used by every other
-            # mutator. One position covers this atomic set of changes; run_id
-            # provides deterministic ordering within the position.
+            # 保留每个其它变异者所用的全局时钟 - > 运
+            # 行行锁顺序。 一个位置覆盖了这个原子的一组变
+            # 化。 run_id 提供了位置内的定序命令。
             change_seq = await self._next_change_seq(session)
             if execution_fence is not None:
                 from deerflow.persistence.extension_leases.fence import lock_execution_fence
@@ -1107,24 +1107,24 @@ class RunRepository(RunStore):
                 for row in result.scalars():
                     lease_expired = False
                     if row.lease_expires_at is not None:
-                        # SQLite drops tzinfo on read despite
-                        # ``DateTime(timezone=True)`` (see ``_row_to_dict``).
-                        # Treat naive values as UTC — same convention as
-                        # ``coerce_iso`` — so the Python-side comparison
-                        # against the aware ``cutoff`` does not raise
-                        # ``TypeError: can't compare offset-naive and
-                        # offset-aware datetimes`` when heartbeat is enabled
-                        # on SQLite.
+                        # SQLite 读取时会减少tzinfo,尽管
+                        # ``DateTime(timezone=True)`` (见 ``_row_to_dict``.
+                        # 将天真值视为 UTC ——与 ``coerce_iso``
+                        # 相同——因此,Python-side与知觉 ``cutoff``
+                        # 的比较不会在心跳启动时提高
+                        # ``TypeError: can't compare offset-naive and offset-aware datetimes``
+                        # 。
+                        # 于 SQLite 上， 于 (.
                         row_lease = row.lease_expires_at
                         if row_lease.tzinfo is None:
                             row_lease = row_lease.replace(tzinfo=UTC)
                         lease_expired = row_lease < cutoff
                         if row_lease >= cutoff and row.owner_worker_id != owner_worker_id:
-                            # Live run owned by another worker — we cannot
-                            # interrupt it and the partial unique index would
-                            # reject our INSERT anyway. Surface as
-                            # ConflictError so the caller gets a clean signal
-                            # instead of a retry loop on IntegrityError.
+                            # 由另一个工人拥有的活体运行 — — 我们不能打断
+                            # 它，部分独特的指数无论如何都会拒绝我们 INSERT。
+                            # Surface as ConflictError,
+                            # 所以呼叫者得到的是干净的信号而不是
+                            # 在 IntegrityError 上重试的回路。
                             raise ConflictError(f"Thread {thread_id} already has an active run owned by another worker")
                     if row.operation_kind != "run" and not lease_expired:
                         raise ConflictError(f"Thread {thread_id} has an active checkpoint write")

@@ -130,7 +130,7 @@ class TestRoundTrip:
             deleted = client.delete(f"/api/projects/{pid}/documents/{doc['id']}")
             assert deleted.status_code == 204
 
-            # Trashed rows are invisible to every endpoint.
+            # 被破坏的行是隐形的每个端点。
             assert client.get(f"/api/projects/{pid}/documents").json()["total"] == 0
             assert client.get(f"/api/projects/{pid}/documents/{doc['id']}/content").status_code == 404
             assert client.delete(f"/api/projects/{pid}/documents/{doc['id']}").status_code == 404
@@ -145,7 +145,7 @@ class TestRoundTrip:
             assert second.status_code == 200
             body = second.json()
             assert body["deduplicated"] is True
-            # First name wins (§10.9); no second row or file was published.
+            # 初名胜 (§10.9); 没有发布第二行或文件。
             assert body["document"]["name"] == "first.txt"
             assert body["document"]["id"] == first.json()["document"]["id"]
             assert client.get(f"/api/projects/{pid}/documents").json()["total"] == 1
@@ -186,8 +186,8 @@ class TestListContentMissing:
             _upload(client, pid, "healthy.txt", b"fine")
             missing = _upload(client, pid, "missing.txt", b"was here").json()["document"]
             truncated = _upload(client, pid, "truncated.txt", b"full bytes").json()["document"]
-            # No derived companion exists (conversion is lazy): the original
-            # alone decides integrity.
+            # 没有衍生的伴生存在(转换是懒
+            # 惰的):原生独活决定了诚信。
             _upload(client, pid, "no-companion.txt", b"original only")
 
             async def _damage() -> None:
@@ -212,7 +212,7 @@ class TestUploadValidation:
         app = _build_app(tmp_path)
         with TestClient(app) as client:
             pid = _create_project(client)["id"]
-            # 252 ASCII chars + one 3-byte CJK char = 255 UTF-8 bytes exactly.
+            # 252 ASCII 字符+ 1个3字节 CJK 字符=255 UTF - 8字节精确。
             name_255 = "a" * 252 + "项"
             assert len(name_255.encode("utf-8")) == 255
             ok = _upload(client, pid, name_255, b"x")
@@ -232,9 +232,9 @@ class TestUploadValidation:
             assert renamed.status_code == 201
             assert renamed.json()["document"]["name"] == "display.txt"
 
-            # An empty name field is indistinguishable from omission on the
-            # wire and falls back to the multipart filename; whitespace-only
-            # and separator-bearing names are rejected server-side.
+            # 一个空名字段与线上遗漏无法区分，
+            # 并倒回多部分文件名。 空
+            # 白名和含有分隔符的名称被拒绝。
             for bad in ("   ", "a/b.txt", "a\\b.txt", ".."):
                 rejected = client.post(f"/api/projects/{pid}/documents", files={"file": ("raw.txt", b"x")}, data={"name": bad})
                 assert rejected.status_code == 400, bad
@@ -283,17 +283,17 @@ class TestFailClosed:
             pid = _create_project(client)["id"]
             doc = _upload(client, pid, "a.txt", b"a").json()["document"]
 
-            # Missing project (the POST carries its required multipart file).
+            # 缺失的项目 POST 载有其所需的多部分文件。
             assert client.get("/api/projects/nope/documents").status_code == 404
             assert client.post("/api/projects/nope/documents", files={"file": ("a.txt", b"a")}).status_code == 404
             assert client.get("/api/projects/nope/documents/x/content").status_code == 404
             assert client.delete("/api/projects/nope/documents/x").status_code == 404
 
-            # Missing document.
+            # 失踪文件。
             assert client.get(f"/api/projects/{pid}/documents/nope/content").status_code == 404
             assert client.delete(f"/api/projects/{pid}/documents/nope").status_code == 404
 
-            # Foreign user sees nothing, anywhere.
+            # 外国用户在任何地方都看不到任何东西。
             foreign = _as_user("user-b")
             assert client.get(f"/api/projects/{pid}/documents", headers=foreign).status_code == 404
             assert _upload(client, pid, "b.txt", b"b", headers=foreign).status_code == 404
@@ -312,7 +312,7 @@ class TestFailClosed:
                 pid = _create_project(client)["id"]
                 assert client.post(f"/api/projects/{pid}/archive").status_code == 200
             else:
-                # Charset-safe but longer than one path component: 404, not 500.
+                # 安全但长于一个路径组件:404,不是500.
                 pid = "a" * 300
             with patch.object(project_documents, "stage_document_bytes", new_callable=AsyncMock, wraps=project_documents.stage_document_bytes) as stage:
                 assert _upload(client, pid, "a.txt", b"body").status_code == 404
@@ -325,8 +325,8 @@ class TestFailClosed:
         real_stage = project_documents.stage_document_bytes
 
         async def _archive_then_stage(*args, **kwargs):
-            # Lose the race: the project is archived between the early check
-            # and the shelf insert, whose row lock is the authority.
+            # 输掉比赛:项目存档于早期检查
+            # 和架子插入之间，其行锁为权威。
             await app.state.project_repo.set_status(kwargs["project_id"], "archived")
             return await real_stage(*args, **kwargs)
 
@@ -355,15 +355,15 @@ class TestArchivedMatrix:
             doc = _upload(client, pid, "a.txt", b"alpha").json()["document"]
             assert client.post(f"/api/projects/{pid}/archive").status_code == 200
 
-            # Reads stay available (§8.4).
+            # 阅读内容保留(第8.4节)。
             assert client.get(f"/api/projects/{pid}/documents").json()["total"] == 1
             assert client.get(f"/api/projects/{pid}/documents/{doc['id']}/content").status_code == 200
 
-            # Mutations fail closed.
+            # 变相失败时拒绝访问。
             assert _upload(client, pid, "b.txt", b"b").status_code == 404
             assert client.delete(f"/api/projects/{pid}/documents/{doc['id']}").status_code == 404
 
-            # Restore re-opens the shelf.
+            # 恢复重新打开货架。
             assert client.post(f"/api/projects/{pid}/restore").status_code == 200
             assert _upload(client, pid, "b.txt", b"b").status_code == 201
             assert client.delete(f"/api/projects/{pid}/documents/{doc['id']}").status_code == 204
@@ -394,7 +394,7 @@ class TestProjectDeleteTrashesShelf:
             for row in rows:
                 assert row is not None and row["trashed_at"]
                 assert row["trash_origin"] == {"project_id": pid, "project_name": "Doomed"}
-            # No active row may reference the deleted project.
+            # 任何活动行都不得引用已删除的工程。
             assert client.get(f"/api/projects/{pid}/documents").status_code == 404
 
 
@@ -420,8 +420,8 @@ class TestActiveContentForcedToDownload:
         app = _build_app(tmp_path)
         with TestClient(app) as client:
             pid = _create_project(client)["id"]
-            # ``+xml`` subtypes count as active content (SVG carries script;
-            # XHTML is namespaced HTML).
+            # ``+xml`` 子类型计为活性内容 SVG 并带有脚本;
+            # XHTML 是名空间 HTML.
             for name, data in (
                 ("icon.svg", b'<svg xmlns="http://www.w3.org/2000/svg"/>'),
                 ("page.xhtml", b'<html xmlns="http://www.w3.org/1999/xhtml"/>'),
@@ -612,11 +612,11 @@ class TestDeleteScopesToTheUrlProject:
             project_b = _create_project(client, name="B")
             doc = _upload(client, project_b["id"], "b.txt", b"b").json()["document"]
 
-            # Both projects owned: the URL project must still match the row.
+            # 两个项目都拥有: URL 项目仍须与行相匹配。
             assert client.delete(f"/api/projects/{project_a['id']}/documents/{doc['id']}").status_code == 404
             assert client.get(f"/api/projects/{project_b['id']}/documents/{doc['id']}/content").status_code == 200
 
-            # Same-project delete still works.
+            # 同项目删除仍然有效。
             assert client.delete(f"/api/projects/{project_b['id']}/documents/{doc['id']}").status_code == 204
             assert client.get(f"/api/projects/{project_b['id']}/documents/{doc['id']}/content").status_code == 404
 
@@ -634,8 +634,8 @@ class TestDeleteScopesToTheUrlProject:
 
             anyio.run(_restore_into_b)
 
-            # The row now lives on B's shelf: A's URL fails closed and the
-            # document stays active under B.
+            # 活行现在活在B的架上: A's URL
+            # 失败被关闭，文档仍然活活在 B.
             assert client.delete(f"/api/projects/{project_a['id']}/documents/{doc['id']}").status_code == 404
             assert client.get(f"/api/projects/{project_b['id']}/documents/{doc['id']}/content").status_code == 200
             assert client.delete(f"/api/projects/{project_b['id']}/documents/{doc['id']}").status_code == 204
@@ -769,7 +769,7 @@ class TestStagingFailureCleanup:
                 real_stage = project_documents.stage_document_bytes
 
                 async def archive_then_stage(*args, **kwargs):
-                    # The locked insert rejects a project archived after admission.
+                    # 锁定的插入拒绝一个在录取后存档的项目。
                     await app.state.project_repo.set_status(kwargs["project_id"], "archived")
                     return await real_stage(*args, **kwargs)
 
@@ -788,7 +788,7 @@ class TestStagingFailureCleanup:
             monkeypatch.setattr(Path, "unlink", discard)
             warning = MagicMock(wraps=atomic_write.logger.warning)
             monkeypatch.setattr(atomic_write.logger, "warning", warning)
-            # This stdlib handler raises from emit when its delayed open fails.
+            # 此 stdlib 处理器在延迟打开失败时会从发射中升起。
             handler = logging.FileHandler(tmp_path / "missing-logs" / "gateway.log", delay=True)
             handler.emit = MagicMock(wraps=handler.emit)
             if failure == "logging":

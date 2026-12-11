@@ -23,7 +23,7 @@ error: Your local changes to the following files would be overwritten by merge
    ```bash
    git stash
    git pull origin main
-   git stash pop  # Restore changes later if needed
+   git stash pop  # 必要时稍后恢复更改
    ```
 
 3. Option C: Discard local changes (use with caution)
@@ -526,10 +526,10 @@ ps aux | grep -E "(uvicorn|next|nginx)" | grep -v grep
 
 #### View Service Logs
 ```bash
-# View all logs
+# 查看全部日志
 tail -f logs/*.log
 
-# View specific service logs
+# 查看特定服务日志
 tail -f logs/gateway.log
 tail -f logs/frontend.log
 tail -f logs/nginx.log

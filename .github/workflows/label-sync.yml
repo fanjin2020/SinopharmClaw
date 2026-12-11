@@ -1,8 +1,8 @@
 name: Label Sync
 
-# Keeps repository labels in sync with the declarative source of truth
-# (.github/labels.yml). Runs whenever that file changes on main, and can be
-# triggered manually. Additive/update-only — never deletes labels.
+# 保持寄存器标签与真实声明源(.github/
+# labels.yml )同步。当文件在主上更改时运行，
+# 并可以手动触发。添加/更新只 – 永远不删除标签。
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Must match backend/Dockerfile's UV_IMAGE tag; pinned by backend/tests/test_ci_uv_version_pin.py
+          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
           version: "0.11.1"
 
       - name: Sync labels

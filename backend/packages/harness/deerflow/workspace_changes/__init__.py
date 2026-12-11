@@ -34,11 +34,11 @@ __all__ = [
 
 
 def __getattr__(name: str):
-    # `.api` reads `deerflow.runtime.user_context` for the AUTO sentinel, and
-    # importing that package runs `deerflow.runtime`'s init, which imports
-    # `.runs` -> `worker` -> this package. Resolving it lazily keeps this
-    # package importable as a process's first import instead of failing with
-    # ImportError while its own names are still unbound.
+    # `.api` 读取 `deerflow.runtime.user_context`
+    # 财务报告和审定财务报表以及 AUTO 发送器，导入该软件包运行
+    # `deerflow.runtime`输入的 `.runs` ->
+    # `worker` - > 此软件包。 解析后， 它将这个软件包作为进程的第一个导
+    # 入而可以导入， 而不是失败。 ImportError 却连自己的名字都没有
     if name == "get_workspace_changes_response":
         from .api import get_workspace_changes_response
 

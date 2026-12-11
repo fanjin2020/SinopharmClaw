@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-MAX_RESULTS = 5  # Max tools returned per search
+MAX_RESULTS = 5  # 每次搜索返回最大工具
 MAX_REGEX_PATTERN_CHARS = 256
 MAX_REGEX_FIELD_CHARS = 65_536
 REGEX_QUERY_TIMEOUT_SECONDS = 0.1
@@ -66,8 +66,8 @@ def _compile_catalog_regex(pattern: str) -> regex.Pattern[str]:
     if len(pattern) > MAX_REGEX_PATTERN_CHARS:
         raise ToolSearchLimitError(f"Regex pattern exceeds the {MAX_REGEX_PATTERN_CHARS}-character budget.")
     try:
-        # Keep Python re's accepted syntax and invalid-pattern literal fallback;
-        # do not accidentally enable regex-only features such as recursion.
+        # 保留 Python 已接受语法和无效字形回退;
+        # 无法意外启用 recursion 等仅使用 regex 特性。
         re.compile(pattern, re.IGNORECASE)
     except re.error:
         pattern = re.escape(pattern)
@@ -90,8 +90,8 @@ def _catalog_searchable(t: BaseTool) -> str:
     description = t.description or ""
     for field, value in (("name", t.name), ("description", description)):
         if len(value) > MAX_REGEX_FIELD_CHARS:
-            # Names and source labels are external data; keep diagnostics bounded
-            # even when the name itself is the oversized field.
+            # 名称和源标签是外部数据。即使名称本身
+            # 是超大小的字段，也要保持有边框的诊断。
             tool_label = repr(t.name[:128]) + (" (truncated)" if len(t.name) > 128 else "")
             source = get_mcp_source(t)
             server_name = source["server_name"][:128] if source else None
@@ -103,12 +103,12 @@ def _catalog_searchable(t: BaseTool) -> str:
     return f"{t.name} {description}"
 
 
-# ── Catalog ──
+# ── 目录 ──
 
 
-# NOTE: frozen=True without slots=True keeps __dict__, which is what lets the
+# NOTE: 被冻结= True 无槽= True 保留 = (dit_),这是让
 # @cached_property fields below cache (they write to instance.__dict__, bypassing
-# the frozen __setattr__). Do NOT add slots=True or hash/names break at runtime.
+# 将“ ” 和“ ”。 NOT 添加插槽=( 秒数)True 或散列/ 名称断开时间运行时。
 @dataclass(frozen=True)
 class DeferredToolCatalog:
     """Immutable catalog of deferred tools. Pure search, no mutation."""
@@ -131,10 +131,10 @@ class DeferredToolCatalog:
             return []
 
         if query.startswith("select:"):
-            # No cap: ``select:`` names the tools explicitly, so returning a
-            # subset silently drops schemas the model asked for by name. Mirrors
-            # ``SkillCatalog.search`` (``skills/catalog.py``); the ranked modes
-            # below stay capped at ``MAX_RESULTS``.
+            # 无封顶: ``select:`` 明确命名工具，所以返回子集默默
+            # 地放下了名下要求的模型。 Mirrers
+            # ``SkillCatalog.search`` ``skills/catalog.py``
+            # ); 被排在封顶下的模式为 ``MAX_RESULTS``.
             wanted = {n.strip() for n in query[7:].split(",")}
             return [t for t in self.tools if t.name in wanted]
 
@@ -144,7 +144,7 @@ class DeferredToolCatalog:
         if query.startswith("+"):
             parts = query[1:].split(None, 1)
             if not parts:
-                return []  # bare "+" with no required token — nothing to require
+                return []  # 赤色“ +” 没有必需的符号—— 无需要
             required = parts[0].lower()
             candidates = [t for t in self.tools if required in t.name.lower()]
             if len(parts) > 1:
@@ -195,8 +195,8 @@ def _rank_catalog_keywords(query: str, tools: tuple[BaseTool, ...]) -> list[Base
 
 
 def _catalog_regex_score(compiled: regex.Pattern[str], t: BaseTool, deadline: float) -> int:
-    # Count without materializing every captured substring in findall(). The
-    # same deadline covers every candidate and every match, including empty ones.
+    # 计算时没有实现 findall () 中每个抓取的子字符串。
+    # 相同的截止日期涵盖每个候选人和每场比赛， 包括空的比赛。
     matches = compiled.finditer(_catalog_searchable(t), timeout=_remaining_regex_time(deadline))
     count = 0
     for _ in matches:
@@ -205,7 +205,7 @@ def _catalog_regex_score(compiled: regex.Pattern[str], t: BaseTool, deadline: fl
     return count
 
 
-# ── Setup / tool ──
+# QQ 设置/ 工具QQ
 
 
 @dataclass(frozen=True)
@@ -289,11 +289,11 @@ def build_deferred_tool_setup(candidate_tools: list[BaseTool], *, enabled: bool)
     the caller's build-time selection.
     """
     if not enabled:
-        # Deferral disabled: defer nothing; the model binds every tool as before.
+        # 延迟禁用:不延迟。模式像以前一样约束每个工具。
         return DeferredToolSetup(None, frozenset(), None)
     deferred = [t for t in candidate_tools if is_mcp_tool(t)]
     if not deferred:
-        # Enabled, but no MCP tool to defer: same empty result, different reason.
+        # 启用了，但没有 MCP 工具来延后:相同的空结果，不同的理由。
         return DeferredToolSetup(None, frozenset(), None)
     catalog = DeferredToolCatalog(tuple(deferred))
     return DeferredToolSetup(build_tool_search_tool(catalog), catalog.names, catalog.hash)
@@ -321,9 +321,9 @@ def assemble_deferred_tools(candidate_tools: list[BaseTool], *, enabled: bool) -
 
 
 def _routing_priority(value: Any) -> int:
-    # Produces the typed priority stored in the routing index. McpRoutingMiddleware
-    # ._normalize_index re-parses this defensively (it is built to accept arbitrary
-    # serialized data), so keep the two coercion rules in sync if either changes.
+    # 生成存储在路由索引中的打出优先级。 McpRoutingMiddleware._
+    # 正态化_index 重新分解此防守性(它被构建
+    # 为接受任意序列化数据),因此如果两个规则有两处改变，就保持同步。
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -331,8 +331,8 @@ def _routing_priority(value: Any) -> int:
 
 
 def _routing_keywords(value: Any) -> list[str]:
-    # See _routing_priority: McpRoutingMiddleware._normalize_index re-normalizes
-    # keywords defensively; keep both coercion rules aligned.
+    # 见_routing_priority: McpRoutingMiddleware.
+    # _normalize_index 防御性地重新规范关键词。 使两种胁迫规则保持一致。
     if not isinstance(value, list):
         return []
     return [keyword for keyword in (str(item).strip() for item in value) if keyword]
@@ -378,7 +378,7 @@ def build_mcp_routing_middleware(
     return McpRoutingMiddleware(routing_index, deferred_setup.catalog_hash, top_k)
 
 
-# Prompt rendering
+# 快速渲染
 
 
 def get_deferred_tools_prompt_section(*, deferred_names: frozenset[str] = frozenset()) -> str:
@@ -396,8 +396,8 @@ def get_deferred_tools_prompt_section(*, deferred_names: frozenset[str] = frozen
     """
     if not deferred_names:
         return ""
-    # Names come verbatim from external MCP servers; escape so a crafted tool
-    # name cannot close this block and forge a framework tag. Mirrors
+    # 名称来自外部 MCP 服务器。 越出， 因此一个被精心制
+    # 作的工具名称无法关闭此块并伪造框架标签。 Mirrors
     # get_skill_index_prompt_section.
     names = "\n".join(html.escape(name, quote=False) for name in sorted(deferred_names))
     return f"<available-deferred-tools>\n{names}\n</available-deferred-tools>"
@@ -431,8 +431,8 @@ def get_mcp_routing_hints_prompt_section(tools: Iterable[BaseTool], *, deferred_
 
     lines = ["<mcp_routing_hints>"]
     for priority, tool_name, keywords in sorted(hints, key=lambda item: (-item[0], item[1])):
-        # tool_name comes verbatim from the external MCP server; escape at render
-        # (keep the raw name for the deferred_names membership check above).
+        # tool_name 来自外部的 MCP 服务器。在渲染时出逃
+        # (上面保留 deferred_names 会员资格的原始名).
         esc_name = html.escape(tool_name, quote=False)
         lines.append(f"When the user's request involves {_format_keyword_list(keywords)}:")
         if tool_name in deferred_names:

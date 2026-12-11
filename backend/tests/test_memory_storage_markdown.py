@@ -155,8 +155,8 @@ def test_unlocked_read_skips_fact_deleted_after_directory_listing(storage: FileM
         nonlocal raced
         if fact_path.stem == "fact_drop" and not raced:
             raced = True
-            # Another writer commits the delete after the unlocked read listed
-            # the fact directory but before it opened this file.
+            # 另外一个写入器在解锁后读取了包含事实目录的
+            # 列表后， 但打开了此文件之前， 执行删除。
             storage.delete_fact("fact_drop", user_id="alice", agent_name="agent-a")
         return parse_fact_markdown(fact_path)
 
@@ -200,8 +200,8 @@ def test_deermem_read_survives_fact_deleted_by_another_worker(tmp_path: Path, mo
         return parse_fact_markdown(fact_path)
 
     monkeypatch.setattr(storage_module, "_parse_fact_markdown", parse_after_concurrent_delete)
-    # Previously MemoryCorruptionError: a 500 from the memory API and an empty
-    # memory block in the prompt.
+    # 原 MemoryCorruptionError:
+    # 从记忆 API 起一500个，即时出一空记忆块。
     memory = reader.get_memory(user_id="alice")
 
     assert raced

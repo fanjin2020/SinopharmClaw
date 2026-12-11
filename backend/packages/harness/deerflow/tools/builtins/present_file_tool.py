@@ -112,7 +112,7 @@ def present_file_tool(
             update={"messages": [ToolMessage(f"Error: {exc}", tool_call_id=tool_call_id)]},
         )
 
-    # The merge_artifacts reducer will handle merging and deduplication
+    # 减少 merge_artifacts 的装置将处理合并和分解
     return Command(
         update={
             "artifacts": normalized_paths,

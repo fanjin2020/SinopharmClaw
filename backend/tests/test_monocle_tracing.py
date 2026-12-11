@@ -19,8 +19,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-# monocle_apptrace is an optional extra (pinned in the dev group); skip the whole
-# module in minimal installs instead of erroring at collection.
+# monocle_apptrace 是可选的额外(被被绑在
+# dev组中);在最小安装中跳过整个模块，而不是在收集时出错。
 pytest.importorskip("monocle_apptrace")
 
 from deerflow.config import is_monocle_tracing_enabled
@@ -41,8 +41,8 @@ _TRACING_ENV = (
 def clear_monocle_env(monkeypatch):
     for name in _TRACING_ENV:
         monkeypatch.delenv(name, raising=False)
-    # The setup-completed flag is process-global; reset it so a test that runs
-    # (mocked) setup cannot change how later tests observe the embedded hint.
+    # 设置完成的旗是进程-全局。重置它这样运行模拟
+    # 的的测试无法改变后来的测试如何观察嵌入的提示。
     monkeypatch.setattr("deerflow.tracing.monocle._setup_completed", False)
     reset_tracing_config()
     yield
@@ -102,7 +102,7 @@ def test_warns_on_non_file_exporter(monkeypatch, caplog):
     warnings = [r.message for r in caplog.records if "beyond the local" in r.message]
     assert warnings, "expected an off-box exporter warning"
     assert "s3" in warnings[0]
-    assert "Langfuse" not in warnings[0]  # only mentioned when Langfuse is co-enabled
+    assert "Langfuse" not in warnings[0]  # 只在朗福斯联合运营时才提到
 
 
 def test_off_box_warning_mentions_langfuse_when_co_enabled(monkeypatch, caplog):
@@ -125,7 +125,7 @@ def test_off_box_warning_mentions_langfuse_when_co_enabled(monkeypatch, caplog):
 
 
 def test_no_off_box_warning_for_file_exporter(monkeypatch, caplog):
-    monkeypatch.setenv("MONOCLE_TRACING", "true")  # default exporter is file
+    monkeypatch.setenv("MONOCLE_TRACING", "true")  # 默认导出者为文件
     reset_tracing_config()
     monkeypatch.setattr("monocle_apptrace.setup_monocle_telemetry", lambda **kw: None)
 
@@ -231,9 +231,9 @@ def test_embedded_hint_when_enabled_but_uninitialized(monkeypatch, caplog):
     reset_tracing_config()
     monkeypatch.setattr("deerflow.tracing.monocle._setup_completed", False)
 
-    # Scoped to the factory's logger: earlier tests in the suite may have run
-    # configure_logging(), which pins an explicit INFO level on the hierarchy
-    # that a root-level caplog.at_level(DEBUG) would not override.
+    # 被限制在工厂的伐木机上:早先在套房中的测试可能已经运行了
+    # configure_logging (),这把一个明确的 INFO 级别钉在了根层
+    # caplog.at_level ( DEBUG )不会被超越的分级上。
     with caplog.at_level(logging.DEBUG, logger="deerflow.tracing.factory"):
         assert build_tracing_callbacks() == []
 
@@ -394,7 +394,7 @@ def test_gateway_lifespan_survives_monocle_setup_failure(caplog):
                 pass
 
         with caplog.at_level(logging.ERROR, logger="app.gateway.app"):
-            asyncio.run(drive())  # completes despite the raising setup
+            asyncio.run(drive())  # 尽管设置了升起，但完成
 
     setup_spy.assert_called_once_with()
     assert any("Monocle tracing setup failed" in r.message for r in caplog.records)

@@ -108,7 +108,7 @@ def test_shutdown_snapshot_includes_dispatch_already_admitted(monkeypatch) -> No
         try:
             accepted = dispatch_system_model_observation(coro, "shutdown-race")
             if accepted:
-                # The fake submitter deliberately does not schedule this coroutine.
+                # 假呈报者故意不安排这种克罗提宁。
                 coro.close()
         finally:
             dispatch_done.set()

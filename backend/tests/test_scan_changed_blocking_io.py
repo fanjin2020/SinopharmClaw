@@ -92,14 +92,14 @@ def test_find_changed_blocking_io_surfaces_only_changed_candidate(tmp_path: Path
     all_findings = [f.to_dict() for f in static.scan_file(src, repo_root=tmp_path)]
     rmtree_line = next(f["location"]["line"] for f in all_findings if f["blocking_call"]["symbol"] == "shutil.rmtree")
 
-    # Stub only the git boundary; the static scan runs for real against tmp_path.
+    # 仅静态扫描显示出相距 tmp_path
     monkeypatch.setattr(
         changed,
         "changed_python_lines",
         lambda base, repo_root: {"agents.py": {rmtree_line}},
     )
-    # Base content identical to head: every finding already existed, so only
-    # the changed-line selection contributes (and the union must not double).
+    # 基础内容与头完全相同:每个发现都已经存在，所以
+    # 只有被更改的行选择才有贡献(而工会决不能加倍).
     monkeypatch.setattr(
         changed,
         "base_python_contents",
@@ -160,12 +160,12 @@ def test_select_findings_new_vs_base_matches_by_stable_key(tmp_path: Path) -> No
     head_findings = [f.to_dict() for f in static.scan_file(head, repo_root=tmp_path)]
 
     base_findings = changed.scan_python_contents({"mod.py": textwrap.dedent(_SYNC_HELPER_BASE).strip() + "\n"})
-    assert base_findings == []  # no async exposure at base -> detector is silent
+    assert base_findings == []  # 基地 - > 探测器没有同位素接触， 静默
 
     new = changed.select_findings_new_vs_base(head_findings, base_findings)
     assert [f["blocking_call"]["symbol"] for f in new] == ["path.read_text"]
 
-    # Same content at base and head -> nothing is new, regardless of line drift.
+    # 基部和头部内容相同 - > 无论行向漂移，没有什么新鲜事。
     assert changed.select_findings_new_vs_base(head_findings, head_findings) == []
 
 

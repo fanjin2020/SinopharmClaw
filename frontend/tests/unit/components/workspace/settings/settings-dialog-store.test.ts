@@ -8,7 +8,7 @@ import {
 } from "@/components/workspace/settings/settings-dialog-store";
 
 afterEach(() => {
-  // Reset shared module state between tests.
+  // 测试之间重置共享模块状态。
   setSettingsDialogOpen(false);
 });
 
@@ -43,7 +43,7 @@ test("notifies subscribers only on real state changes", () => {
   });
 
   openSettingsDialog("notification");
-  // Opening again on the same section is a no-op and must not re-notify.
+  // 在同一节再次开放是无保留的，不得重新通知。
   openSettingsDialog("notification");
   expect(notifications).toBe(1);
 
@@ -52,6 +52,6 @@ test("notifies subscribers only on real state changes", () => {
 
   unsubscribe();
   openSettingsDialog("about");
-  // No further notifications after unsubscribe.
+  // 取消订阅后不再通知。
   expect(notifications).toBe(2);
 });

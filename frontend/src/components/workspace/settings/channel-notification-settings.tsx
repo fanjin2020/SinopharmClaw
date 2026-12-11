@@ -76,7 +76,7 @@ function UserChannelNotifications({ userId }: { userId: string }) {
         request.signal,
       );
       if (request.signal.aborted) return;
-      // An older focus/refetch result must not overwrite the confirmed PATCH.
+      // 更古老的焦点/反射结果不能覆盖确认的 PATCH.
       await client.cancelQueries({ queryKey });
       if (request.signal.aborted) return;
       client.setQueryData<typeof query.data>(queryKey, (previous) =>

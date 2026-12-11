@@ -91,21 +91,21 @@ spec:
           workingDir: /app
           command: ["sh", "-c"]
           args:
-            {{- /* With the bundled provisioner disabled, the default config still
-                  references $PROVISIONER_API_KEY; the harness refuses to start on
-                  an unset variable but resolves an empty one to "". The chart
-                  cannot see whether `secrets`/`existingSecret` carry the key (a
-                  user-managed provider Secret often holds only model keys), and an
-                  explicit env entry would override an envFrom value, so the shell
-                  defaults the variable to "" only when nothing else set it. An
-                  external provisioner's key is never touched and the gateway boots
-                  as it did before the key existed, failing sandbox calls at use
-                  time. With the bundled provisioner the key is injected below and
-                  required, so no default is needed.
-                  The command execs uv so it replaces sh as the container's PID 1:
-                  a forking `sh -c` has no SIGTERM handler, so the kubelet's
-                  SIGTERM would be dropped and the graceful-shutdown budget
-                  below would never start (#6835). */}}
+            {{- /* 捆绑的提供器被禁用后，默认的配置仍然引用
+                  $PROVISIONER_API_KEY;被套接字拒绝从一个未设置的变量上
+                  开始，但将空的变量解决为". ) 图表无法看到 `secrets`
+                  / `existingSecret` 是否携带了
+                  密钥(一个用户管理提供方密钥常常只持有模型密钥),并且一个
+                  已明确 env 条目将超过一个 envFrom
+                  值， 所以只有没有其它设置时， shell 才
+                  会默认变量为“ ”。 外部提供方的密钥从未被触碰
+                  过， 并且像在密钥存在之前一样网关靴子在使用时
+                  无法拨打沙箱。 密钥通过捆绑的提供方在下面注入。
+                  ,因此不需要默认。
+                  命令执行uv 所以它取代了sh作为容器的 PID:
+                  a forking `sh -c` 没有 SIGTERM
+                  处理器，因此kubelet's SIGTERM 将被放弃，
+                  而下面的优雅-shutdown预算永远不会开始#6835. */}}
             - {{ if not .Values.provisioner.enabled }}export PROVISIONER_API_KEY="${PROVISIONER_API_KEY:-}" && {{ end }}cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --workers 1 --timeout-graceful-shutdown {{ .Values.gateway.uvicornGracefulShutdownSeconds | int }}
           env:
             - name: CI
@@ -191,10 +191,10 @@ spec:
             # upgrade, so set multiInstance: true before scaling that way.
             - name: DEER_FLOW_MULTI_INSTANCE
               value: {{ include "deer-flow.gatewayMultiInstance" . | quote }}
-            {{- /* PostgreSQL DSN — only mounted when postgres is configured
-                  (bundled StatefulSet, external databaseUrl, or an existing
-                  Secret). In sqlite/memory mode the env is omitted and
-                  config.yaml's database.postgres_url is never read. */ -}}
+            {{- /* PostgreSQL DSN ——只有在邮递器配置(被捆绑
+                  StatefulSet,外部 databaseUrl,或已有的密语)时才被安装。
+                  sqlite/memory模式中,env被省略了，而 config.yaml
+                  's database.postgres_url 则从未被读取。 */ -}}
             {{- $pgConfigured := or .Values.postgresql.enabled .Values.postgresql.external.databaseUrl (include "deer-flow.databaseUserSecret" .) -}}
             {{- if $pgConfigured }}
             - name: DATABASE_URL
@@ -203,10 +203,10 @@ spec:
                   name: {{ include "deer-flow.databaseUrlSecret" . }}
                   key: database-url
             {{- end }}
-            {{- /* Redis stream-bridge URL — only mounted when redis is configured
-                  (bundled StatefulSet, external URL, or an existing Secret).
-                  Drives cross-pod SSE delivery (PR #3191). redis-py connects via
-                  raw TCP so HTTP_PROXY/NO_PROXY do not apply. */ -}}
+            {{- /* Redis 溪桥 URL ——只有在重分解配置(被捆绑
+                  StatefulSet,外分解 URL,或已存在的秘密)时才被挂起。
+                  驱动出行跨波 SSE 接送 PR 接通#3191. redis-py通过
+                  生接接 TCP,因此 HTTP_PROXY / NO_PROXY 不适用。 */ -}}
             {{- if (include "deer-flow.redisConfigured" .) }}
             - name: DEER_FLOW_STREAM_BRIDGE_REDIS_URL
               valueFrom:
@@ -245,10 +245,10 @@ spec:
               port: http
             initialDelaySeconds: 30
             periodSeconds: 20
-          {{- /* preStop sleep so the Service/ingress deregisters the pod and
-                  in-flight requests drain before SIGTERM begins graceful shutdown
-                  (which runs the memory queue drain). 0 / unset disables it.
-                  Counts against terminationGracePeriodSeconds. */ -}}
+          {{- /* preStop 入睡，所以服务/女招待在 SIGTERM
+                  开始平滑关闭之前就解除了吊舱和飞机内要求的
+                  排水管(运行记忆排水管). 0/未设置则使其失效。
+                  计数与 terminationGracePeriodSeconds 相抵。 */ -}}
           {{- if and .Values.gateway.preStopSleepSeconds (gt (.Values.gateway.preStopSleepSeconds | int) 0) }}
           lifecycle:
             preStop:

@@ -418,8 +418,8 @@ def test_app_config_coerces_commented_out_object_sections(tmp_path, monkeypatch)
 
     config = AppConfig.from_file(str(config_path))
 
-    # Each present-but-null object section falls back to a real default config
-    # object of the expected type (not merely non-None).
+    # 每个当前但null对象部分都回落到预期
+    # 类型的真实默认配置对象(不仅仅是非无).
     assert type(config.memory).__name__ == "MemoryConfig"
     assert type(config.summarization).__name__ == "SummarizationConfig"
     assert type(config.guardrails).__name__ == "GuardrailsConfig"
@@ -552,8 +552,8 @@ def test_get_app_config_reloads_when_content_digest_changes_without_metadata(tmp
         real_read_config_with_signature = app_config_module._read_config_with_signature
 
         def stale_metadata_reader(path: Path):
-            # The loader signs the bytes it parses; on a mount with stale
-            # metadata its stat sees the same stale mtime/size as the probe.
+            # 装载器在它所描述的字节上签名。在一个有 stale 元数据的挂载
+            # 上，它的stad看到与探测器相同的 stale mtime/大小。
             data, current_signature = real_read_config_with_signature(path)
             return data, (initial_signature[0], initial_signature[1], current_signature[2])
 
@@ -750,12 +750,12 @@ def test_get_app_config_keeps_persistence_runtime_singletons_when_checkpointer_u
 
 
 def test_get_app_config_does_not_reset_persistence_singletons_when_database_changes(tmp_path, monkeypatch):
-    # ``database`` is a restart-required field: the ORM engine is built once at
-    # startup and never rebuilt on a config.yaml edit. Resetting only the sync
-    # checkpointer/store singletons on a live ``postgres_schema`` change would
-    # half-migrate the deployment (new checkpoint/store tables in the new schema,
-    # ORM rows still in the old one). So a ``database`` change must NOT trigger a
-    # partial reset -- the operator must restart.
+    # ``database`` 是一个重启需要的字段: ORM 引擎在启动时
+    # 就已经建成一次，并且从未在 config.yaml 编辑上重建。 重置
+    # 只可以在直播 ``postgres_schema`` 上同步检查器/
+    # 存储单通的更改会半缩放部署(新计划中的新检查站/存储表， ORM 行仍
+    # 在旧计划中),所以 ``database`` 更改必须触发 a NOT
+    # 部分重置 -- 操作员必须重新启动。
     config_path = tmp_path / "config.yaml"
     extensions_path = tmp_path / "extensions_config.json"
     _write_extensions_config(extensions_path)
@@ -939,8 +939,8 @@ def test_get_memory_config_falls_back_on_broken_config(tmp_path, monkeypatch):
         _reset_config_singletons()
 
 
-# The two judging modes as an operator writes them. `mode: off` is spelled the way
-# config.example.yaml ships it and the way a rollback types it.
+# 两种判断方式是操作者写作的。 `mode: off` 用拼写方式来
+# 表示 config.example.yaml 船舶的航道和回滚方式。
 _MODES_CONFIG = """\
 sandbox:
   use: deerflow.sandbox.local:LocalSandboxProvider
@@ -1019,7 +1019,7 @@ def test_get_app_config_keeps_extensions_snapshot_while_extensions_file_is_half_
         get_app_config()
         loaded = peek_loaded_app_config()
 
-        # The non-atomic overwrite fallback can expose a truncated document.
+        # 非原子覆盖回退可以出出一个被截断的文档。
         extensions_path.write_text('{"mcpServers": {', encoding="utf-8")
 
         assert get_app_config().extensions.middlewares == ["pkg.first:FirstMiddleware"]
@@ -1073,12 +1073,12 @@ def test_get_app_config_follows_writer_reload_and_injected_extensions_config(tmp
     try:
         assert get_app_config().extensions.middlewares == ["pkg.first:FirstMiddleware"]
 
-        # A writer in this process reloads after its own write.
+        # 在此过程中的作者在自己写完之后会重新装入。
         _peer_writes_extensions(extensions_path, middlewares=["pkg.second:SecondMiddleware"])
         reload_extensions_config()
         assert get_app_config().extensions.middlewares == ["pkg.second:SecondMiddleware"]
 
-        # An injected instance is pinned, and the AppConfig snapshot follows it.
+        # 注射的病例被固定， AppConfig 快照紧随其后。
         set_extensions_config(ExtensionsConfig(middlewares=["pkg.injected:InjectedMiddleware"]))
         assert get_app_config().extensions.middlewares == ["pkg.injected:InjectedMiddleware"]
     finally:

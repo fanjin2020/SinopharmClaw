@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-# Real-engine regressions require explicitly prepared optional dependencies.
+# 真正的回归需要明确准备的可选依赖。
 duckdb = pytest.importorskip("duckdb")
 pytest.importorskip("openpyxl")
 SCRIPT = (
@@ -48,8 +48,8 @@ def test_each_input_keeps_a_distinct_queryable_table(
             analysis["_load_csv"](con, csv_file(tmp_path / str(i), name, i), table_map)
         assert list(table_map.values()) == expected
         assert len(table_map) == len(names)
-        # Map-driven SQL queries and summaries must select the same data as the
-        # canonical SQL name printed by inspect; no alias may redirect that name.
+        # 由地图驱动 SQL 的查询和摘要必须选择与通过检查所打印
+        # 的舟名 SQL 相同的数据。任何别名都不得重新定向该名。
         for i, table in enumerate(expected, 1):
             output = analysis["action_query"](
                 con, f'SELECT value FROM "{table}"', table_map
@@ -66,7 +66,7 @@ def test_cache_reopen_keeps_all_duplicate_inputs(analysis, tmp_path):
     with duckdb.connect(str(db)) as con:
         for file in files:
             analysis["_load_csv"](con, file, table_map)
-    # Exercise the actual JSON persistence used on a cache hit.
+    # 练习缓存命中实际使用的 JSON 持久性。
     analysis["save_table_map"].__globals__["CACHE_DIR"] = str(tmp_path)
     key = analysis["compute_files_hash"](files)
     analysis["save_table_map"](key, table_map)
@@ -95,7 +95,7 @@ def test_cache_identity_changes_when_file_is_renamed(analysis, tmp_path):
 
 
 def test_cache_identity_preserves_file_boundaries(analysis, tmp_path):
-    # Both streams concatenate to b"abc", but their per-file data differs.
+    # 这两种流相交到b"abc",但其每个文件的数据不同。
     files = [tmp_path / "a.csv", tmp_path / "b.csv"]
     files[0].write_bytes(b"a")
     files[1].write_bytes(b"bc")
@@ -115,15 +115,15 @@ def test_relocating_the_same_named_inputs_reuses_cache(analysis, tmp_path):
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX surrogateescaped filenames")
 def test_cache_hash_accepts_non_utf8_filesystem_names(analysis):
-    # Even an unreadable POSIX argv path must reach load_files' warning, rather
-    # than crashing in the hash function's fallback encoding.
+    # 甚至一个不可读 POSIX argv路径必须达到
+    # load_files '警告，而不是崩溃于散列函数' 回退编码。
     path = os.fsdecode(b"/missing/report-\xff.csv")
     assert len(analysis["compute_files_hash"]([path])) == 64
 
 
 def test_excel_duplicate_sheet_names_keep_their_data(analysis, tmp_path):
-    # Optional real-spatial integration: no download from the default test run.
-    # Supply an already installed official extension directory to opt in.
+    # 可选真空间集成:默认测试运行时没有下载。
+    # 提供已安装的官方扩展目录供选择使用。
     extension_dir = os.environ.get("DEERFLOW_TEST_SPATIAL_DIRECTORY")
     if not extension_dir:
         pytest.skip(
@@ -165,8 +165,8 @@ def test_cli_cache_reopen_and_reorder_select_the_requested_sources(
     import sys
 
     connect = duckdb.connect
-    # Redirect only the official extension location. All loading, INSTALL/LOAD,
-    # SQL, file hashing, database reopening, and CLI actions remain production code.
+    # 只重新定向正式扩展位置。 所有加载 INSTALL / LOAD,
+    # SQL,文件散列，数据库重新打开，和 CLI 动作仍为生产代码。
     monkeypatch.setattr(
         duckdb,
         "connect",
@@ -234,8 +234,8 @@ def test_original_aliases_work_on_read_only_cache(analysis, tmp_path):
     table_map = {}
     with duckdb.connect(str(db)) as con:
         analysis["_load_csv"](con, csv_file(tmp_path, "sales-2026.csv", 7), table_map)
-    # Double quotes are valid SQL alias characters, but Windows forbids them
-    # in disk filenames. Exercise alias escaping independently of the CSV path.
+    # 双引号是有效的 SQL 别名，但Windows禁止它们在
+    # 磁盘文件名中使用。 锻炼别名独立于 CSV 路径而出行。
     table_map['sales-"2026'] = table_map.pop("sales-2026")
     before = db.read_bytes()
     with duckdb.connect(str(db), read_only=True) as con:

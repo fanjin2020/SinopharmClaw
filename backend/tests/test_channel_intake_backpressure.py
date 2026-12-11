@@ -147,8 +147,8 @@ async def test_fixed_worker_pool_bounds_handler_and_queue_tasks(tmp_path: Path) 
 
         assert bus.inbound_queue.qsize() == 3
         assert len(manager._worker_tasks) == 2
-        # The handlers execute inline in the fixed workers. There must not be a
-        # separate task per admitted message waiting on a semaphore.
+        # 操作者在固定的工人中执行内置任务。 不允许在等
+        # 待一个 semapore 的消息中单独有任务。
         assert not any(getattr(task.get_coro(), "__name__", "") == "hold_handler" for task in asyncio.all_tasks())
 
         release_handlers.set()
@@ -247,8 +247,8 @@ async def test_stop_cancels_after_grace_drops_queue_and_releases_dedupe(tmp_path
 
     dedupe_key = manager._inbound_dedupe_key(active)
     assert dedupe_key is not None
-    # Cancellation must make the delivery retryable instead of black-holing it
-    # in the dedupe store until TTL expiry.
+    # 取消必须使交货可以重新试运行，而不是在去dupe
+    # 商店中装入黑色的套装，直到 TTL 到期。
     assert await manager._inbound_dedupe_store.try_record(dedupe_key) is False
 
 

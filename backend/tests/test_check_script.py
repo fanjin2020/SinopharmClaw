@@ -79,9 +79,9 @@ def test_check_script_uses_shared_pnpm_runner():
 
 
 def test_check_script_resolves_runner_paths_independently_of_cwd(monkeypatch):
-    # Reproduce invoking the entry point with a relative script path from the
-    # repository root. Before the fix, `__file__` stayed relative and the
-    # runner became `scripts/pnpm.py`, which later broke after cwd changed.
+    # 重用寄存器根的相对脚本路径来引用切入点。 在固定前，
+    # `__file__` 保持相对关系， 跑者变为
+    # `scripts/pnpm.py`, 而在 cwd 更改后， 后断了。
     monkeypatch.chdir(REPO_ROOT)
     check_script = _load_script(Path("scripts/check.py"), "deerflow_check_script_paths")
 

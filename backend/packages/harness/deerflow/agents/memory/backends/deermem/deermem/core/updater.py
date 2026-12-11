@@ -40,11 +40,11 @@ from .storage import (
 logger = logging.getLogger(__name__)
 
 
-# Thread pool for offloading sync memory updates when called from an async
-# context.  Unlike the previous asyncio.run() approach, this runs *sync*
-# model.invoke() calls — no event loop is created, so the langchain async
-# httpx client pool (globally cached via @lru_cache) is never touched and
-# cross-loop connection reuse is impossible.
+# 线程卸载同步记忆的池，从aync上下文调用时更新。 与以前的
+# asyncio.run 方法不同， 此方法运行 * sync *
+# model.invoke () 调用 —— 没有创建事件循环， 因此
+# Langchain async httpx 客户端池( 通过@
+# lru_cache 全球缓存) 从未被触碰过， 跨行连接再利用是不可能的。
 _SYNC_MEMORY_UPDATER_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
     max_workers=4,
     thread_name_prefix="memory-updater-sync",
@@ -52,10 +52,10 @@ _SYNC_MEMORY_UPDATER_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
 atexit.register(lambda: _SYNC_MEMORY_UPDATER_EXECUTOR.shutdown(wait=False))
 
 
-# Data-access + fact-CRUD functions (_save_memory_to_file / get_memory_data /
+# 数据访问+事实- CRUD 函数(_save_memory_to_file / get_memory_data /
 # reload_memory_data / import_memory_data / clear_memory_data / create_memory_fact /
-# delete_memory_fact / update_memory_fact) moved into MemoryUpdater as instance
-# methods (use self._storage). See the class below.
+# delete_memory_fact / update_memory_fact) 已搬入
+# MemoryUpdater 实例方法(使用 self._storage。。 参见下面的类。
 def _validate_confidence(confidence: float) -> float:
     """Validate persisted fact confidence so stored JSON stays standards-compliant."""
     if not math.isfinite(confidence) or confidence < 0 or confidence > 1:
@@ -218,8 +218,8 @@ def _normalize_memory_update_fact(fact: Any) -> dict[str, Any] | None:
         except (OverflowError, ValueError):
             return None
     elif isinstance(raw_confidence, int):
-        # Range-check before float(): an unbounded JSON integer such as 10**400
-        # raises OverflowError in float() and would fail the whole batch.
+        # 浮点()前的测距:一个无限制 JSON 整数，如10**
+        # 400起 OverflowError 起),将整个批次失效。
         if not 0 <= raw_confidence <= 1:
             _log_dropped_confidence(raw_confidence)
             return None
@@ -230,13 +230,13 @@ def _normalize_memory_update_fact(fact: Any) -> dict[str, Any] | None:
         return None
 
     if not math.isfinite(raw_confidence) or not 0.0 <= raw_confidence <= 1.0:
-        # Out-of-range confidence (for example a model emitting 95 or 1.5) is
-        # malformed like every other shape above: drop this item instead of
-        # letting the storage layer reject the whole update. A rejected batch
-        # never advances the extraction watermark, so the same paid call would
-        # otherwise repeat on every turn. Values are dropped, never rescaled:
-        # silently rewriting the scale would change the confidence-threshold
-        # semantics, and the warning makes a percentage-scale model visible.
+        # 外部置信度(例如一个模式释放出95或1.5)与
+        # 上面的每一个形状一样，都存在畸形: 放弃此项目，
+        # 而不是让存储层拒绝整个更新。 被拒绝的批
+        # 次从未推进取出水印， 因此同样的付费呼叫会在每
+        # 个转折时重复。 数值被放弃， 永远不会调整 :
+        # 默地重写了这个比例表会改变置信阈值的语
+        # 义，而警告则使一个百分率模型可以被看到。
         _log_dropped_confidence(raw_confidence)
         return None
 
@@ -251,16 +251,16 @@ def _normalize_memory_update_fact(fact: Any) -> dict[str, Any] | None:
         if normalized_source_error:
             normalized_fact["sourceError"] = normalized_source_error
 
-    # Fact lifetime (expected_valid_days): optional LLM-assigned review window.
-    # Validated via the shared _read_expected_valid_days rule (reject bool, require
-    # finite, coerce to int, keep only positive); cap applied in _apply_updates.
+    # 事实寿命 expected_valid_days:可选 LLM - 指定审查窗口。
+    # 通过共享_read_expected_valid_days规则(拒绝布尔，要
+    # 求有限制，强制输入，只保留正数);在_apply_updates中应用了上限。
     evd = _read_expected_valid_days(fact)
     if evd is not None:
         normalized_fact["expected_valid_days"] = evd
 
-    # Scope classification is extraction-only metadata. Preserve it through
-    # structural normalization so _apply_updates can fail closed per item, but
-    # never copy it into the persisted fact_entry.
+    # 范围分类是只提取元数据。 通过结构正常化来保护它，以
+    # 便 _apply_updates 能够失败时拒绝访问每
+    # 件物品，但永远不要复制到持续 fact_entry.
     for field in _FACT_CLASSIFICATION_FIELDS:
         normalized_value = _normalize_gate_label(fact.get(field))
         if normalized_value is not None:
@@ -295,9 +295,9 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
     normalized_facts_to_remove: list[dict[str, Any]] = []
     if isinstance(facts_to_remove, list):
         for entry in facts_to_remove:
-            # Preserve the legacy string form as an unclassified removal. The
-            # apply-layer gate will reject it as missing instead of continuing
-            # to allow an unscoped destructive mutation.
+            # 保存遗留字符串表作为未分类去除。
+            # 应用层门将拒绝它为缺失， 而
+            # 不是继续允许无分辨的破坏性突变。
             if isinstance(entry, str):
                 fact_id = entry.strip()
                 if fact_id:
@@ -316,9 +316,9 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
             if isinstance(reason, str) and reason.strip():
                 normalized_removal["reason"] = reason.strip()
             if "replacementFactIndex" in entry:
-                # Preserve invalid values too: the apply layer must reject an
-                # invalid dependency rather than silently treating it as a pure
-                # removal and deleting the old fact.
+                # 也保留无效值:应用层必须拒绝
+                # 无效的依赖，而不是默默地把
+                # 它当作纯粹去除并删除旧事实。
                 normalized_removal["replacementFactIndex"] = entry.get("replacementFactIndex")
             normalized_facts_to_remove.append(normalized_removal)
     normalized_new_facts = []
@@ -338,7 +338,7 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
             0,
         )
 
-    # ── Normalize staleness review removals ──
+    # 将清除工作标准化
     stale_removals_raw = update_data.get("staleFactsToRemove")
     normalized_stale_removals: list[dict[str, str]] = []
     if isinstance(stale_removals_raw, list):
@@ -356,7 +356,7 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
                 }
             )
 
-    # ── Normalize staleness review lifetime extensions ──
+    # 将Staleness审查寿命延长
     stale_extensions_raw = update_data.get("staleFactsToExtend")
     normalized_stale_extensions: list[dict[str, Any]] = []
     if isinstance(stale_extensions_raw, list):
@@ -366,14 +366,14 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
             fact_id = entry.get("id")
             if not isinstance(fact_id, str) or not fact_id:
                 continue
-            # extend_by_days: accept int/float (reject bool), coerce to int, keep > 0.
-            # A fractional value in (0, 1) coerces to 0 and is dropped here so the
-            # apply path never silently writes a zero-delta extension.
+            # extend_by_days:接受入/出(回弹出出出布尔),强迫入入，保持 > 0.
+            # 分数值在 (0, 1) 中强制为 0, 并被丢在这里，
+            # 因此应用路径永远不会默写出一个 0- delta 扩展。
             raw_extend = entry.get("extend_by_days")
             if isinstance(raw_extend, (int, float)) and not isinstance(raw_extend, bool):
-                # int() raises on a non-finite float (a JSON number such as 1e400 parses
-                # to inf), which would fail the whole batch; drop it like any other
-                # unusable value. An int is kept as-is, including values beyond float range.
+                # int () 在非无限浮点上加高(a JSON 个数， 如
+                # 1e400 剖析为 inf), 整个批次都会失败。 把它像其它任何
+                # 无法使用值一样放下。 将一个入点保持为正数， 包括超过浮点的值。
                 extend_by = int(raw_extend) if isinstance(raw_extend, int) or math.isfinite(raw_extend) else 0
                 if extend_by > 0:
                     reason = entry.get("reason", "")
@@ -385,7 +385,7 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
                         }
                     )
 
-    # ── Normalize consolidation decisions ──
+    # 将合并决定正常化
     consolidation_raw = update_data.get("factsToConsolidate")
     normalized_consolidation: list[dict[str, Any]] = []
     if isinstance(consolidation_raw, list):
@@ -395,8 +395,8 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
             source_ids = entry.get("sourceIds")
             if not isinstance(source_ids, list) or not source_ids:
                 continue
-            # dict.fromkeys preserves order while deduplicating so ["f1","f1"]
-            # collapses to ["f1"] and is correctly rejected as a single-source merge.
+            # dict.fromkeys 在去除时维护秩序 ["f1","f1"].
+            # 崩溃为 ["f1"],并且被正确拒绝为单源合并。
             clean_ids = list(dict.fromkeys(sid for sid in source_ids if isinstance(sid, str) and sid))
             if len(clean_ids) < 2:
                 continue
@@ -406,15 +406,15 @@ def _normalize_memory_update_data(update_data: dict[str, Any]) -> dict[str, Any]
             content = consolidated.get("content")
             if not isinstance(content, str) or not content.strip():
                 continue
-            # Normalize confidence: reject booleans (bool subclasses int, so the
-            # isinstance check alone would silently accept True/False), coerce to float,
-            # and reject non-finite values - matching _normalize_memory_update_fact.
+            # 将信心正常化:拒绝布尔分类(bool sublases int,因此
+            # 仅静态检查即可默地接受True/False),强迫浮出水面，拒绝非无限
+            # 值-匹配_normalize_memory_update_fact.
             _raw_conf = consolidated.get("confidence", 0.9)
             if isinstance(_raw_conf, bool) or not isinstance(_raw_conf, (int, float)):
                 _norm_conf = 0.9
             else:
-                # float() raises on an unbounded JSON integer such as 10**400, which
-                # would fail the whole batch; fall back like any other invalid value.
+                # flob () 在不绑定的 JSON 整数上起起， 如
+                # 10**400, 将失败整个批。 像其它无效值一样倒回。
                 try:
                     _f = float(_raw_conf)
                 except OverflowError:
@@ -470,9 +470,9 @@ def _parse_memory_update_response(response_content: Any) -> dict[str, Any]:
     raise json.JSONDecodeError("No valid memory update JSON object found", response_text, 0)
 
 
-# Matches sentences that describe a file-upload *event* rather than general
-# file-related work.  Deliberately narrow to avoid removing legitimate facts
-# such as "User works with CSV files" or "prefers PDF export".
+# 匹配描述文件上载 *event * 而非一般文件相关工作
+# 的句子。 故意缩小， 以避免删除合法的事实， 如“ 用
+# 户与 CSV 文件合作” 或“ 偏好 PDF 导出 ”。
 _UPLOAD_SENTENCE_RE = re.compile(
     r"[^.!?]*\b(?:"
     r"upload(?:ed|ing)?(?:\s+\w+){0,3}\s+(?:file|files?|document|documents?|attachment|attachments?)"
@@ -490,7 +490,7 @@ def _strip_upload_mentions_from_memory(memory_data: dict[str, Any]) -> dict[str,
     Uploaded files are session-scoped; persisting upload events in long-term
     memory causes the agent to search for non-existent files in future sessions.
     """
-    # Scrub summaries in user/history sections
+    # 用户/历史部分摘要
     for section in ("user", "history"):
         section_data = memory_data.get(section, {})
         for _key, val in section_data.items():
@@ -499,7 +499,7 @@ def _strip_upload_mentions_from_memory(memory_data: dict[str, Any]) -> dict[str,
                 cleaned = re.sub(r"  +", " ", cleaned)
                 val["summary"] = cleaned
 
-    # Also remove any facts that describe upload events
+    # 并删除描述上传事件的事实
     facts = memory_data.get("facts", [])
     if facts:
         memory_data["facts"] = [f for f in facts if not _UPLOAD_SENTENCE_RE.search(f.get("content", ""))]
@@ -596,7 +596,7 @@ def _raise_if_duplicate_fact_content(memory_data: dict[str, Any], content_key: s
             raise ValueError("Duplicate fact")
 
 
-# ── Staleness review helpers ──────────────────────────────────────────────
+# ── 过期检查辅助函数 ──
 
 
 def _parse_fact_datetime(raw: str) -> datetime | None:
@@ -608,8 +608,8 @@ def _parse_fact_datetime(raw: str) -> datetime | None:
         return None
     try:
         result = datetime.fromisoformat(raw)
-        # Naive datetimes (no tzinfo) would cause TypeError when compared
-        # with the timezone-aware cutoff.  Assume UTC for safety.
+        # 与时区-认识截断相比，自然日期(无tz730)会造成
+        # TypeError. Assume UTC for safety.
         if result.tzinfo is None:
             result = result.replace(tzinfo=UTC)
         return result
@@ -641,9 +641,9 @@ def _read_expected_valid_days(fact: dict[str, Any]) -> int | None:
     if isinstance(raw, bool):
         return None
     if isinstance(raw, int):
-        evd = raw  # arbitrary-precision int; never routed through float()
+        evd = raw  # 任意精度入。 从未通过浮点线( )
     elif isinstance(raw, float) and math.isfinite(raw):
-        evd = int(raw)  # coerce before the positivity guard
+        evd = int(raw)  # 绝对守护前的强制
     else:
         return None
     return evd if evd > 0 else None
@@ -709,9 +709,9 @@ def _select_stale_candidates(
         if review_reference is None:
             continue
         effective_age = _effective_fact_staleness_age(fact, config)
-        # now - timedelta(days=effective_age) can overflow datetime.min when
-        # effective_age is a huge persisted value; a window that large means the
-        # fact cannot yet be stale, so skip it rather than aborting the cycle.
+        # 现在 - Timdelta( days= effective_age ) 可
+        # 能会溢出 datetime.min 当 effective_age 是一个巨大
+        # 的持续值。 一个巨大的窗口意味着事实尚不能被扭曲，所以跳过它而不是中止循环。
         cutoff = _safe_add_days(now, -effective_age)
         if cutoff is not None and review_reference < cutoff:
             candidates.append(fact)
@@ -741,16 +741,16 @@ def _build_staleness_section(
         conf = _coerce_source_confidence(fact)
         review_reference = _parse_fact_datetime(fact.get("lastConfirmedAt", "")) or _parse_fact_datetime(fact.get("createdAt", ""))
         reviewed_short = review_reference.date().isoformat() if review_reference is not None else ""
-        # quote=False: content is in element-text position (inside <stale_facts>
-        # tags, never an attribute value), so only <, >, & can break structure -
-        # leave ' and " untouched. Mirrors the convention in prompt.py #4028.
+        # 引文= False:内容处于元素文本位置(内置 < stale_facts
+        # > 标记，从未为属性值),因此只有 <, >, & 可以断裂结构 -
+        # 离开 ' 和 " 未被更改。在 prompt.py #4028中镜像公约。
         content = html.escape(str(fact.get("content", "")), quote=False)
         effective_age = _effective_fact_staleness_age(fact, config)
         lines.append(f'- [{fid} | {cat} | {conf:.2f} | {reviewed_short} | valid:{effective_age}d] "{content}"')
     return load_prompt("staleness_review", prompts_dir=prompts_dir, agent_name=agent_name).format(stale_facts="\n".join(lines))
 
 
-# ── Consolidation helpers ───────────────────────────────────────────────
+# ++ 合并帮助者 ++
 
 
 def _select_consolidation_candidates(
@@ -795,7 +795,7 @@ def _build_consolidation_section(
     """
     if not candidates:
         return ""
-    # Prioritise the most fragmented categories; alphabetical tiebreak for stability.
+    # 优先排列最分散的类别。按字母顺序排列，以打破连接，实现稳定。
     sorted_candidates = sorted(candidates.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     parts: list[str] = []
     for cat, group in sorted_candidates[:max_groups]:
@@ -886,7 +886,7 @@ def _message_identity(msg: Any) -> tuple[str, ...] | None:
     return ("content", msg_type, hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 
-# DeerMem is portable; the host test pins this map to its UI allowlist.
+# DeerMem 是可携带的。主机测试将这张地图钉入了它的 UI 许可列表。
 _MEMORY_UI_LANGUAGES = {"en-US": "English", "zh-CN": "Simplified Chinese"}
 
 
@@ -920,16 +920,16 @@ class MemoryUpdater:
         self._llm = llm
         self._prompts_dir = prompts_dir
         self._callbacks = callbacks
-        # Watermark: last-extracted message identity per (thread_id, user_id,
-        # agent_name). This process caches it in a bounded LRU
-        # (config.watermark_max_keys) so a long-lived gateway handling many
-        # threads cannot grow it without limit, and writes it through to the
-        # storage's per-agent sidecar so a restart or a peer replica sharing the
-        # storage root continues from it. A key missing from both re-extracts
-        # one batch on that thread's next turn.
+        # 水印: 上次提取的信件身份 per thread_id,
+        # user_id, agent_name. 这个过程缓存它在一个被
+        # 绑定的 LRU config.watermark_max_keys
+        # 中，所以一个处理许多会话的长寿网关无法无限地生长它，
+        # 并写到存储的 per 代理侧车服务所以重新开始或对等复制分享
+        # 存储根继续从中取出。在这两个键上缺少一个键，
+        # 可以重新取出一个批次的取出会话的下个转弯。
         self._watermarks: OrderedDict[tuple[str | None, str | None, str | None], tuple[str, ...] | None] = OrderedDict()
 
-    # ── Data access + fact CRUD (formerly module-level functions; use self._storage) ──
+    # ++数据访问+事实 CRUD (原模块级函数。使用 self._storage ) ++
 
     def _save_memory_to_file(
         self,
@@ -1030,8 +1030,8 @@ class MemoryUpdater:
         """Persist imported memory data via the injected storage."""
         if not isinstance(memory_data, dict):
             raise ValueError("memory_data")
-        # Replacement imports must not turn malformed facts into deletions.
-        # Validate before lenient compatibility normalization or any storage read.
+        # 替换进口不得将错误事实变为删除。
+        # 在宽大兼容性正常化之前验证， 或读取任何存储。
         raw_facts = memory_data.get("facts")
         if not isinstance(raw_facts, list) or any(not isinstance(fact, dict) or not isinstance(fact.get("content"), str) or not fact["content"].strip() for fact in raw_facts):
             raise ValueError("memory_data.facts must be a list of facts with non-empty content")
@@ -1199,11 +1199,11 @@ class MemoryUpdater:
         if getattr(type(self._storage), "apply_changes", None) is not MemoryStorage.apply_changes:
             for attempt in range(3):
                 memory_data = self.get_memory_data(agent_name, user_id=user_id) if attempt == 0 else self.reload_memory_data(agent_name, user_id=user_id)
-                # Duplicate rejection lives inside the conflict-retry loop so
-                # it is re-evaluated against the fresh snapshot after every
-                # revision conflict: two concurrent creators of the same
-                # content cannot both store it (the loser reloads, sees the
-                # winner's fact, and is rejected here).
+                # 重复拒绝的设定在冲突-重试循环中，
+                # 因此每次修订冲突后都会根据
+                # 新快照重新评价: 两个同时拥有相
+                # 同内容的创建者不能同时存储(失
+                # 败者重新装入， 看见胜者的事实,
                 _raise_if_duplicate_fact_content(memory_data, candidate_key)
                 updated_memory = dict(memory_data)
                 updated_memory["facts"], capacity_decision, shadow_decision = self._select_for_capacity(
@@ -1239,11 +1239,11 @@ class MemoryUpdater:
                         raise
                     logger.info("Retrying capped fact creation from a fresh snapshot after a revision conflict")
             raise AssertionError("bounded create retry did not return or raise")
-        # Legacy single-file path: same duplicate-rejection contract as the
-        # apply_changes path above. A revision-conflicted save (False) reloads
-        # the fresh snapshot and re-runs the duplicate check, so a concurrent
-        # creator's commit is rejected with ValueError("Duplicate fact")
-        # instead of surfacing as a generic save failure.
+        # 遗留单文件路径: 与上面的 apply_changes
+        # 路径相同的重复拒绝合同。 修订相冲突保存
+        # False 重新装入了新的快照并重新运行重复检查， 因
+        # 此同时创建者的承诺被 ValueError ("重复
+        # 事实") 拒绝， 而不是作为通用保存失败来表面化。
         for attempt in range(3):
             memory_data = self.get_memory_data(agent_name, user_id=user_id) if attempt == 0 else self.reload_memory_data(agent_name, user_id=user_id)
             _raise_if_duplicate_fact_content(memory_data, candidate_key)
@@ -1260,8 +1260,8 @@ class MemoryUpdater:
                     agent_name=agent_name,
                     user_id=user_id,
                 )
-                # If the cap evicted the just-added (lower-confidence) fact,
-                # signal via None so callers don't report a dangling id as
+                # 如果盖子将刚加到(低信任度)的事实驱出，信号通过
+                # None,所以呼叫者不会报告一个被拖住的ID为:
                 # "added".
                 stored = any(f.get("id") == fact_id for f in updated_memory["facts"])
                 return updated_memory, (fact_id if stored else None)
@@ -1428,23 +1428,23 @@ class MemoryUpdater:
 
         correction_hint = self._build_signal_hints(signals)
 
-        # Manual-fact signal: tag high-trust user-authored facts with a [MANUAL]
-        # prefix in the prompt's current_memory and instruct the model to preserve
-        # them unless the new conversation is an explicit, unambiguous correction.
+        # 手动事实信号:标记高信任用户写实的事实，并加有[ MANUAL ]
+        # 提示中前缀 current_memory,并指
+        # 示模型保留它们，除非新的对话是明确、明确的更正。
         display_memory = current_memory
         if self._has_manual_facts(current_memory):
             display_memory = _memory_with_manual_markers(current_memory)
             manual_hint = "NOTE: Facts marked [MANUAL] are high-trust user-authored edits. Update them only when the new conversation is an explicit, unambiguous correction; otherwise preserve them as-is."
             correction_hint = (correction_hint + "\n" + manual_hint).strip() if correction_hint else manual_hint
 
-        # ── Build staleness review section ──
+        # 建构固态审查部分
         staleness_section = ""
         if config.staleness_review_enabled:
             stale_candidates = _select_stale_candidates(current_memory, config)
             if len(stale_candidates) >= config.staleness_min_candidates:
                 staleness_section = _build_staleness_section(stale_candidates, config, prompts_dir=self._prompts_dir, agent_name=agent_name)
 
-        # ── Build consolidation section ──
+        # 建构合并部分
         consolidation_section = ""
         if config.consolidation_enabled:
             consolidation_candidates = _select_consolidation_candidates(current_memory, config)
@@ -1467,14 +1467,14 @@ class MemoryUpdater:
         prompt = load_prompt_messages("memory_update", variables, agent_name=agent_name, prompts_dir=self._prompts_dir)
         language_preference = _memory_language_preference(messages)
         if language_preference:
-            # Per-run preference is data, not part of the cached system text.
+            # 运行偏好是数据，而不是缓存系统文本的一部分。
             for index, message in enumerate(prompt):
                 if message.type == "human":
                     prompt[index] = message.model_copy(update={"content": f"{language_preference}\n\n{message.content}"})
                     break
         if config.prompt_prepend or config.prompt_append:
-            # Extend trusted instructions only, after formatting the original
-            # template. Conversation/memory data stays in its human message.
+            # 仅在格式化了原始模板之后， 才会扩展信任的
+            # 指令。 对话/ 模拟数据会留在其人类信息中。
             for index, message in enumerate(prompt):
                 if message.type == "system":
                     content = "\n\n".join(part for part in (config.prompt_prepend, message.content, config.prompt_append) if part)
@@ -1584,17 +1584,17 @@ class MemoryUpdater:
             extracted = update_data.get("newFacts", [])
             extracted_list = extracted if isinstance(extracted, list) else []
             metrics["facts_extracted"] = len(extracted_list)
-            # facts_passed_confidence / rejected_low_confidence are populated
-            # inside _apply_updates at the real confidence-filter site, so the
-            # metric tracks the actual filter rather than a re-derived copy here.
+            # facts_passed_confidence /
+            # rejected_low_confidence 真实的置信-过滤器站点内有人口
+            # _apply_updates,因此公尺跟踪实际的过滤器而不是这里的再生拷贝。
         if getattr(type(self._storage), "apply_changes", None) is not MemoryStorage.apply_changes:
             for attempt in range(3):
                 capacity_decisions: list[tuple[FactEvictionDecision, FactEvictionDecision | None]] = []
-                # Deep-copy before in-place mutation so a failed commit cannot
-                # corrupt the cached snapshot. On a manifest conflict the
-                # complete extraction result is reapplied to a fresh document;
-                # its trim/consolidation/delete decisions are snapshot-wide and
-                # must never be replayed as disjoint point writes.
+                # 深复制到原地突变前， 失败的行为无
+                # 法损坏缓存快照。 在明显的冲突上，
+                # 完整提取结果重新应用到新文档中 ;
+                # 其三相/相合/相合/相去甚远的决定是
+                # 一目了然的，绝不能像断开的点来重现。
                 updated_memory = self._apply_updates(
                     copy.deepcopy(current_memory),
                     update_data,
@@ -1640,8 +1640,8 @@ class MemoryUpdater:
                     current_memory = self.reload_memory_data(agent_name, user_id=user_id)
                     logger.info("Retrying extracted memory update from a fresh snapshot after a revision conflict")
             raise AssertionError("bounded extracted-update retry did not return or raise")
-        # Deep-copy before in-place mutation so a subsequent save() failure
-        # cannot corrupt the still-cached original object reference.
+        # 深复制在位突变前， 因此后续保存( )
+        # 失败不能损坏仍然被标记的原始对象引用。
         capacity_decisions = []
         updated_memory = self._apply_updates(
             copy.deepcopy(current_memory),
@@ -1900,30 +1900,30 @@ class MemoryUpdater:
         try:
             watermark_key = (thread_id, user_id, agent_name)
             if bypass_watermark:
-                # Emergency flush: extract the carried subset in full.
+                # 紧急冲出: 全部取出带载子集。
                 feed_messages = messages
             else:
                 feed_messages = self._feed_after_watermark(watermark_key, messages)
             if not feed_messages:
                 logger.debug("Memory update skipped: no new messages since watermark (thread=%s)", thread_id)
                 return True
-            # Re-detect signals on the post-watermark feed so extraction hints
-            # reference only turns the LLM will actually see. The admission-time
-            # ``signals`` (detected on the full conversation in DeerMem) already
-            # served their purpose (backpressure admission at enqueue); the hint
-            # is a soft nudge and must not point at turns the watermark excluded.
+            # 水印后馈送上的再被检测到的信号，因此提取提示只
+            # 会让 LLM 的参考值变为实际所见。 录取时
+            # 间 ``signals`` (在 DeerMem
+            # 的完整交谈中被检测出)已经达到了目的背压。
+            # 提示是一个软的下调， 不得将水印排除在外。
             feed_signals = detect_signals(feed_messages, patterns_dir=self._config.patterns_dir)
-            # The judge's L3 veto reads the whole batch, not the hint window: a skip
-            # consumes every turn fed here (it advances the watermark), so an explicit
-            # signal anywhere in the batch has to keep that batch out of judging. The
-            # extraction hint above keeps the default 6-message window -- a hint points
-            # at recent turns, a veto answers for the batch.
+            # 法官 L3 的否决读取了整批，而不是提示窗口:跳
+            # 过会消耗这里所输入的每一个转折(它推进了水印),
+            # 因此在批次中任何地方都有一个明确的信号必须避免该批
+            # 次的判断。上面的提取提示会保留默认的6个消息窗口
+            # — — 近代转折时的提示点，即批次的否决答案。
             batch_signals = detect_signals(feed_messages, patterns_dir=self._config.patterns_dir, window=None)
             batch_text = format_conversation_for_update(feed_messages)
-            # The memory judge (when the host injected one) runs here: still off the
-            # turn path, before any LLM call, on exactly the text the extractor would
-            # see -- no second truncation. ``judge=False`` (the shutdown drain) and a
-            # ``None`` hook both leave the batch unjudged.
+            # 记忆法官(当主机注入一个)跑到这里:仍然在转弯道上，在
+            # 任何 LLM 呼叫之前，完全按照提取器所看到的案文—
+            # —没有第二次截取。 ``judge=False`` (
+            # 关闭排出道)和 ``None`` 一钩都使批量未判断。
             verdict = self._judge_batch(
                 self._config.judge if judge else None,
                 batch_text=batch_text,
@@ -1939,16 +1939,16 @@ class MemoryUpdater:
             if isinstance(verdict_payload, dict):
                 metrics.update({key: value for key, value in verdict_payload.items() if value is not None})
             if getattr(verdict, "skip", False):
-                # The pre-screen decided this batch is not worth a call: consume it
-                # and advance the watermark (nothing else runs -- no prompt, no
-                # invoke, no apply). Advancing is what makes the saving real; leaving
-                # the watermark put would re-judge a longer batch every turn and the
-                # digest-keyed cache could never hit.
+                # 预选屏幕决定这批不值得调用: 消耗它并推进
+                # 水印( 没有其他的运行 — 没有快速、 没
+                # 有引用、 没有应用 )。 推进是节省真实
+                # 的。 离开水印会在每个转弯时重新判断一个更
+                # 长的批次， 并且摘要键缓存永远不会被击中。
                 if not bypass_watermark:
                     self._watermark_set(watermark_key, _message_identity(messages[-1]))
                 success = True
-                # The judge record is this batch's only trace, so emit it even though
-                # no LLM call happened (the finally-block gate reads this flag).
+                # 法官的记录是这批唯一可追踪的，所以尽管没有 LLM 的呼
+                # 叫发生了(最后的被挡住的大门读了这面旗帜),还是发出它。
                 attempted = True
                 logger.info("Memory extraction skipped by the pre-screen (thread=%s)", thread_id)
                 return True
@@ -1956,9 +1956,9 @@ class MemoryUpdater:
             prepared = self._prepare_update_prompt(
                 messages=feed_messages,
                 agent_name=agent_name,
-                # Hint text takes the union (deterministic + model hints); the
-                # reinforcement evidence gate below still reads the deterministic
-                # set only, so a model verdict can never confirm a fact (S4).
+                # 提示文本取下结合(定型+模型提示);
+                # 下面的加固证据门仍然只读取定型集，因此
+                # 模型判断永远无法确认一个事实 S4.
                 signals=frozenset(feed_signals) | (model_hints if isinstance(model_hints, frozenset) else frozenset()),
                 user_id=user_id,
                 conversation_text=batch_text,
@@ -1972,10 +1972,10 @@ class MemoryUpdater:
             if model is None:
                 raise RuntimeError("DeerMem memory update requested but no LLM is configured (set memory.backend_config.model in config).")
             invoke_config: dict[str, Any] = {"run_name": "memory_agent"}
-            # Pre-LLM-call observability hook (e.g. langfuse): merge trace
-            # metadata into invoke_config before the call so a tracer emits a
-            # span at the LLM boundary. None = no tracing (langfuse not
-            # hard-required). Subsumes the former backend_config.tracing_callback.
+            # 前- LLM -呼叫可观察钩 e.g. langfuse:在呼叫前将微量元数据合并为
+            # invoke_config,这样一来，微量子在 LLM 边界上发出一个横跨。 None
+            # =没有追踪(langfuse not hard-required). subsumes
+            # the or backend_config. tracing_callback.
             if self._callbacks is not None:
                 self._callbacks.on_memory_llm_call(
                     invoke_config,
@@ -1989,13 +1989,13 @@ class MemoryUpdater:
             started = time.monotonic()
             try:
                 response = model.invoke(prompt, config=invoke_config)
-            # Deliberately broader than `Exception` so no terminal path of the
-            # provider call goes unobserved. This is NOT about asyncio
-            # cancellation: this whole method runs on a worker thread (the
-            # debounce timer, or the executor `update_memory` offloads to), and
-            # cancelling the awaiting side never interrupts a running thread, so
-            # `CancelledError` cannot arrive here. Reporting costs nothing on
-            # this path either way — the hook below is a non-blocking submit.
+            # 故意比 `Exception` 要宽，所以提供
+            # 方呼叫的终端路径都无法观察。这是 NOT 关
+            # 于取消代理:这一整个方法运行在工人线程(防抖计
+            # 时器或执行器 `update_memory`
+            # 卸载)上，取消等待方从不中断运行线程，因此,
+            # `CancelledError` 报告无论从哪条
+            # 路来说都没有任何代价——下面的钩子是非阻塞的提交。
             except BaseException as exc:
                 self._notify_llm_result(
                     invoke_config,
@@ -2024,10 +2024,10 @@ class MemoryUpdater:
                 signals=frozenset(feed_signals),
             )
             if success and not bypass_watermark:
-                # Advance the watermark to the last message fed (the feed is a
-                # suffix, so this is messages[-1]). Skipped on the emergency
+                # 将水印提前到最后一个被发送的信件( 种子是
+                # 后缀， 所以这是信件 【-1】。 紧急时跳过
                 # path -- the subset's last message is older than the
-                # conversation's latest, so advancing from it would regress.
+                # 对话的最新消息，所以从中前进会倒退。
                 self._watermark_set(watermark_key, _message_identity(messages[-1]))
             return success
         except json.JSONDecodeError as e:
@@ -2037,19 +2037,19 @@ class MemoryUpdater:
             logger.exception("Memory update failed: %s", e)
             return False
         finally:
-            # Emit metrics even when _finalize_update (or invoke) raises, so the
-            # observability callback sees exception failures (parse errors,
-            # storage errors after retry) rather than only the happy path. The
-            # pre-attempt early returns (no new messages, empty conversation, no
-            # model) do not emit, matching the prior behavior.
+            # 即使_finalize_update(或引用)
+            # 提出时,Emit 度量衡也会出现例外的失败(
+            # parse errors,重试后存储错误),而
+            # 不是只看到幸福路径。预操作的早期返回(没有新
+            # 消息，空谈，没有模型)不会发出，匹配前作行为。
             if attempted:
                 if not success:
-                    # A failed extraction persisted nothing, so the apply-site
-                    # counter must not be published. The evaluation script scores a
-                    # present counter even on ``success=False`` (it is treated as an
-                    # outcome, not a censored failure), which would register a
-                    # rejected commit as a missed memory. Absent + failed is censored
-                    # -- the honest reading (persistent-mutation contract).
+                    # 无法提取的操作没有持续，所以不能公布应用
+                    # 程序站台。评估脚本甚至可以在
+                    # ``success=False`` 上(它被视作
+                    # 结果，而不是审查失败)给一个当前计数器
+                    # 评分，它将将被拒绝的承诺登记为遗漏记忆。
+                    # ——诚实阅读(持久性-默特克合同).
                     metrics.pop("mutations_accepted", None)
                 self._emit_extraction_metrics(
                     metrics,
@@ -2087,9 +2087,9 @@ class MemoryUpdater:
                 model_name=model_name,
             )
         except Exception:
-            # Only the hook's own failures are non-fatal. `SystemExit` /
-            # `KeyboardInterrupt` mean the process is going down and must not be
-            # swallowed by an observability path.
+            # 只有钩子本身的故障是非致命的。 `SystemExit`
+            # / `KeyboardInterrupt`
+            # 意味着这个过程正在下降，决不能被可观察路径所吞噬。
             logger.warning("Memory LLM result hook failed (non-fatal)", exc_info=True)
 
     def update_memory(
@@ -2194,12 +2194,12 @@ class MemoryUpdater:
         """
         config = self._config
         now = utc_now_iso_z()
-        # Mutations that actually landed, counted at their real apply sites. New
-        # facts are counted only after they survive capacity enforcement (and any
-        # consolidation pass), not at the append. This is the pre-screen's "worth
-        # remembering" signal: a batch whose only effect was a summary rewrite
-        # counts zero, so a skip that dropped it is not a missed memory
-        # (pre-screening design §5).
+        # 实际落地的变相，在真实应用站点计算。新
+        # 事实只有在能力执行(和任何合并通行证)结
+        # 束后才会算，而不是在附件。这是预屏的"
+        # 价值记忆"信号:一个唯一效果是简要重写的
+        # 批次计为零，所以一个跳出它不是错的记忆
+        # (预选设计§5).
         mutations_accepted = 0
         scope_gate_rejections: dict[str, dict[str, int]] = {
             "facts": {"missing": 0, "scope": 0, "durability": 0, "authority": 0},
@@ -2211,11 +2211,11 @@ class MemoryUpdater:
         def reject_by_scope_gate(kind: str, reason: str) -> None:
             scope_gate_rejections[kind][reason] += 1
 
-        # Explicit confirmation is distinct from extraction duplication. The
-        # deterministic gate is batch-level: it proves only that a human
-        # message among the last six filtered messages matched a reinforcement
-        # pattern. The LLM remains responsible for binding that signal to an
-        # existing id, which must be user-scoped and carry a non-empty reason.
+        # 明确确认与提取重复不同。 确定性门是批
+        # 量级的: 它只证明过去六条被过滤的信息
+        # 中的人文信息符合强化模式。 LLM 仍然
+        # 负责将该信号绑定在现有的ID上， 其必
+        # 须使用用户扫描， 并带有非空心的理由。
         tracks_hybrid_signals = config.fact_eviction_policy == EVICTION_POLICY_HYBRID_V1 or config.fact_eviction_shadow_enabled
         if tracks_hybrid_signals and "reinforcement" in signals:
             reinforced_ids = {
@@ -2223,10 +2223,10 @@ class MemoryUpdater:
                 for entry in update_data.get("factsToReinforce", [])
                 if isinstance(entry, dict) and entry.get("scope") == "user" and isinstance(entry.get("reason"), str) and entry["reason"].strip() and isinstance(entry.get("id"), str)
             }
-            # Only an id that actually exists can be confirmed. A nonexistent
-            # target changes nothing, so counting it would report an accepted
-            # mutation that never landed (the pre-screen evaluation reads the
-            # counter as "worth remembering").
+            # 只有实际存在的id才能被确认。 不
+            # 存在的目标改变不了什么，所以计数它会
+            # 报告一个从未登陆过的被接受的突变(
+            # 预屏评价将计数器读作"价值记忆").
             reinforced_ids &= {fact.get("id") for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
             if reinforced_ids:
                 current_memory["facts"] = [
@@ -2241,7 +2241,7 @@ class MemoryUpdater:
                 ]
                 mutations_accepted += len(reinforced_ids)
 
-        # Update user sections
+        # 更新用户部分
         user_updates = update_data.get("user", {})
         for section in ["workContext", "personalContext", "topOfMind", "cognitiveStyle"]:
             section_data = user_updates.get(section, {})
@@ -2256,7 +2256,7 @@ class MemoryUpdater:
                     "updatedAt": now,
                 }
 
-        # Update history sections
+        # 更新历史部分
         history_updates = update_data.get("history", {})
         for section in ["recentMonths", "earlierContext", "longTermBackground"]:
             section_data = history_updates.get(section, {})
@@ -2271,27 +2271,27 @@ class MemoryUpdater:
                     "updatedAt": now,
                 }
 
-        # ── Staleness review: removals + lifetime extensions ──
-        # Both operations share one staleness-candidate guardrail pass and one
-        # candidate_ids set. proposed_remove_ids is hoisted out of the removals
-        # sub-block so it covers ALL LLM-proposed removals, not just the ones
-        # the per-cycle cap actually deleted: a fact the LLM wanted to remove
-        # must never be silently extended even when the cap spares it.
+        # ── 过期记忆审核处理移除与延长有效期 ──
+        # 两种操作共用一次候选集校验和同一份
+        # candidate_ids。proposed_remove_ids
+        # 在子块外保存，覆盖模型建议移除
+        # 的全部事实，包括本轮受数量限制而未执行的建议。
+        # 即使帽子没有了，也绝不能无声地延长。
         stale_removals = update_data.get("staleFactsToRemove", [])
         stale_extensions = update_data.get("staleFactsToExtend", [])
         has_staleness_ops = (isinstance(stale_removals, list) and stale_removals) or (isinstance(stale_extensions, list) and stale_extensions)
         if has_staleness_ops:
-            # Deterministic guardrail: intersect with actual staleness candidates
-            # so an LLM slip that emits a protected-category or non-aged fact id
-            # is silently rejected.  Runs unconditionally so the apply-layer
-            # protection is independent of model behavior AND of the
-            # staleness_review_enabled flag.  Guard against legacy / hand-edited
-            # facts that predate the id field: an aged, non-protected fact with
-            # no "id" is a valid staleness candidate but has no id to intersect
-            # against, so skip it here instead of raising KeyError.
+            # 决定性的守护者:与实际的固态候选人相交，这样
+            # LLM 的滑倒就使得一个受保护的类别或非年
+            # 龄的事实id被默默地拒绝。 运行时无条件，应用
+            # 层的保护独立于 staleness_review_enabled
+            # 旗下模式行为 AND。
+            # id字段之前的事实:一个没有“id”的年老、不受保护的
+            # 事实是一个有效的固态候选，但又没有可以相交叉的ID,所以，
+            # 不要在这里提起 KeyError,而不要在这里提出。
             candidate_ids = {f["id"] for f in _select_stale_candidates(current_memory, config) if f.get("id") is not None}
 
-            # ── Removals ──
+            # ── 移除 ──
             proposed_remove_ids: set[str] = set()
             if isinstance(stale_removals, list) and stale_removals:
                 proposed_remove_ids = {entry["id"] for entry in stale_removals if isinstance(entry, dict) and "id" in entry}
@@ -2300,10 +2300,10 @@ class MemoryUpdater:
                 if not stale_ids_to_remove:
                     stale_removals = []
                 else:
-                    # Safety cap: limit max staleness removals per cycle.  When
-                    # the LLM returns more than the cap, keep only the
-                    # lowest-confidence entries up to the limit so the most
-                    # questionable facts are removed first.
+                    # 安全性上限: 限制每个周期的最大固
+                    # 态清除。 当 LLM 返回超过上
+                    # 限时， 只保留最小的自信条目到上限，
+                    # 所以最有疑问的事实将被先删除。
                     max_stale = config.staleness_max_removals_per_cycle
                     if len(stale_ids_to_remove) > max_stale:
                         stale_facts = [f for f in current_memory.get("facts", []) if f.get("id") in stale_ids_to_remove]
@@ -2312,7 +2312,7 @@ class MemoryUpdater:
 
                     current_memory["facts"] = [f for f in current_memory.get("facts", []) if f.get("id") not in stale_ids_to_remove]
 
-                # Log removals for observability
+                # 可观察性日志清除
                 for entry in stale_removals:
                     if isinstance(entry, dict) and entry.get("id") in stale_ids_to_remove:
                         logger.info(
@@ -2321,19 +2321,19 @@ class MemoryUpdater:
                             entry.get("reason", "no reason provided"),
                         )
 
-            # ── Lifetime extensions ──
-            # Recalibrate expected_valid_days for facts the LLM chose to keep.
-            # Eligible facts are stale candidates that the LLM did NOT propose
-            # for removal - including those that survived only because the
-            # per-cycle cap prevented their deletion.  The new window is
-            # min(days_since + extend_by_days, staleness_max_extension_days).
-            # Extensions use an absolute ceiling rather than the creation-time
-            # multiplier cap: they are deliberate review decisions and must be
-            # able to advance the window beyond the original creation cap, but
-            # an absolute bound prevents timedelta overflow and LLM misfire.
+            # · 寿命延长 · 调整 expected_valid_days
+            # 事实和争论 LLM 选择保留。
+            # 符合资格的事实是，被否决的候选人是: LLM 已经 NOT 提议
+            # 删除 - 包括仅因每周期上限阻止删除而幸存的窗口。新窗口为分钟
+            # ( 分钟)days_since + extend_by_days,
+            # staleness_max_extension_days).
+            # 延长使用绝对上限，而不是设定时间乘数上
+            # 限:它们是有意的审查决定，必须能够超
+            # 越原设定上限推进窗口，但绝对约束可以防
+            # 止时间delta溢出和 LLM 误射。
             if isinstance(stale_extensions, list) and stale_extensions:
-                # Exclude all LLM-proposed removals, not just the trimmed set,
-                # so a cap-surviving proposed-removal fact is never extended.
+                # 不包括所有 LLM -拟议的清除量，而不仅仅是被压缩的
+                # 一套，因此，一个上限-存活的拟议清除量事实从未被扩大。
                 extendable_ids = candidate_ids - proposed_remove_ids
                 ext_by_id = {e["id"]: e for e in stale_extensions if isinstance(e, dict) and isinstance(e.get("id"), str) and e["id"] in extendable_ids}
                 if ext_by_id:
@@ -2346,12 +2346,12 @@ class MemoryUpdater:
                         if ext is not None:
                             extend_by = ext.get("extend_by_days")
                             if isinstance(extend_by, (int, float)) and not isinstance(extend_by, bool):
-                                extend_by_int = int(extend_by)  # coerce before guard
+                                extend_by_int = int(extend_by)  # 守卫前先胁迫
                                 if extend_by_int > 0:
                                     created = _parse_fact_datetime(fact.get("createdAt", ""))
                                     if created is None:
-                                        # Unreachable: _select_stale_candidates already
-                                        # excludes facts with unparseable createdAt.
+                                        # 无法获取:_select_stale_candidates
+                                        # 已经排除了不可获取的事实 createdAt。
                                         updated_facts.append(fact)
                                         continue
                                     days_since = int((now_utc - created).total_seconds() // 86400)
@@ -2367,40 +2367,40 @@ class MemoryUpdater:
                         updated_facts.append(fact)
                     current_memory["facts"] = updated_facts
 
-        # Add new facts
+        # 添加新事实
         existing_fact_keys = {fact_key for fact_key in (_fact_content_key(fact.get("content")) for fact in current_memory.get("facts", [])) if fact_key is not None}
         new_facts = update_data.get("newFacts", [])
-        # Creation-time lifetime cap shared with the consolidation path below, so
-        # both fact-creation sites apply the identical bound in one place.
+        # 创建时间-寿命上限与下面的合并路径共享，因
+        # 此两个事实创建站点在一个地方适用相同的约束。
         creation_cap = int(config.staleness_age_days * config.staleness_max_lifetime_multiplier)
-        # Two independent accept filters govern new facts: the deterministic
-        # scope gate and this confidence threshold. Each is counted at its own
-        # filter site so neither metric can drift from the filter it reports:
-        # ``facts_passed_confidence`` counts threshold-passers even when the
-        # scope gate rejects them, and the scope-gate counters increment
-        # whether or not the confidence check passes. Duplicate / empty /
-        # over-cap facts that pass the threshold are still counted here -- the
-        # metric is a confidence-gate signal (the host's rejection-rate
-        # warning monitors confidence filtering, not dedup / over-cap), not a
-        # persisted-fact count.
+        # 两种独立的接受过滤器都制约着新的事实:定能范
+        # 围门和这个信任阈值。每个都在其过滤器的站点内计
+        # 算，因此它所报过滤器上的任何度量都不能漂移:
+        # ``facts_passed_confidence``
+        # 即使瞄准门拒绝，也算入出入限通行
+        # 证，而瞄准门反递增，无论信任检查是否通过。重复
+        # /空/超封度超过门槛的事实在这里仍然被计算在
+        # 内——衡量标准是一个入限信号(主机的拒绝率)
+        # 警告显示器过滤信心，而不是解
+        # 禁/超高盖),而不是持续实数。
         passed_threshold = 0
         replacement_fact_keys: dict[int, str] = {}
-        # Fact IDs appended by this pass. They count as accepted mutations only
-        # if they survive to the final fact set (see the metrics block): capacity
-        # enforcement can evict one immediately, and a later consolidation can
-        # consume one as a source.
+        # 由此证书所附加的事实身份。 只有幸存
+        # 到最终事实集(参见标准块)时，它们才算
+        # 作可接受的变异:能力执法可以立即驱逐
+        # 一个，而后期的合并可以消耗一个作为源。
         added_fact_ids: list[str] = []
-        # Existing fact IDs a near-duplicate merge actually changed (confidence
-        # raised). Counted under the same survival rule: a no-op merge (proposed
-        # confidence not higher) changed nothing and must not count.
+        # 现有事实 ID 几乎重复的合并实际上已经改变( 信
+        # 心的提高 )。 在同一生存规则下计算: 不可合并(
+        # 提议的信任度不高), 改变不了任何， 也不应该数。
         changed_merge_ids: set[str] = set()
-        # Legacy id-less facts cannot be matched by id, so they are tracked by
-        # object identity; the target dicts stay alive in the memory being edited.
+        # 遗留的id-less facts不能与id相匹配，所以它
+        # 们被对象身份所跟踪。被编辑的记忆中目标dicts活下来。
         changed_merge_facts: dict[int, dict[str, Any]] = {}
-        # A correction must keep its proposed content, not inherit an older
-        # paraphrase. Also avoid strengthening any proposed removal target,
-        # including stale targets retained by candidate guards or the cap.
-        # This only excludes dedup matches; removal validation remains below.
+        # 更正必须保留其拟议内容，而不是继承更古
+        # 老的句子，并避免强化任何拟议去除目标，
+        # 包括候选人警卫或上限所保留的陈旧目标。
+        # 这只排除了去除匹配。去除验证仍然在下面。
         removal_proposals = [removal for key in ("factsToRemove", "staleFactsToRemove") for removal in (update_data.get(key) if isinstance(update_data.get(key), list) else []) if isinstance(removal, dict)]
         removal_target_ids = {removal["id"] for removal in removal_proposals if isinstance(removal.get("id"), str)}
         replacement_indices = {index for removal in removal_proposals if isinstance(index := removal.get("replacementFactIndex"), int) and not isinstance(index, bool) and index >= 0}
@@ -2420,22 +2420,22 @@ class MemoryUpdater:
             normalized_content = raw_content.strip()
             fact_key = _fact_content_key(normalized_content)
             if fact_key is None:
-                # Empty / whitespace-only content: skip it the same way the
-                # non-string guard above does, instead of appending a blank
-                # fact that violates the non-empty-content invariant.
+                # 空/ 白空只包含内容: 跳过它与上面
+                # 的非弦守护者一样， 而不是附加一个
+                # 违反非空- 内容的不变量的空白事实。
                 continue
-            # Remember every eligible replacement's content key even when it is
-            # already present. A paired removal is safe only if the post-trim
-            # memory contains this content under an ID other than its target.
+            # 记住每个符合条件的替换对象的内容密钥， 即使
+            # 它已经存在。 双切删除只有在后切换时才安全。
+            # 记忆包含此内容的下方为 ID 目标之外。
             replacement_fact_keys[fact_index] = fact_key
             if fact_key in existing_fact_keys:
                 continue
 
-            # Write-side near-duplicate gate (issue #5252): a proposed new fact
-            # that paraphrases an existing same-category fact merges into it
-            # instead of being appended. The existing id/content/createdAt stay
-            # authoritative; source follows only a confidence increase, never
-            # an unconfirmed lower-confidence restatement.
+            # 笔记侧近复制门(问题#5252:一个拟议中的新事
+            # 实，即将一个同一类事实的原词拼写成一个同一类的事实，
+            # 而不是附加在后面。 现有的id/content/
+            # createdAt 仍然具有权威性。来源只是遵
+            # 循信心的增强，而从来不是未经证实的低信心的重述。
             if config.fact_dedup_enabled and fact_index not in replacement_indices:
                 merge_target = _find_dedup_merge_target(
                     normalized_content,
@@ -2453,9 +2453,9 @@ class MemoryUpdater:
                     if confidence > existing_confidence:
                         merge_target["confidence"] = confidence
                         merge_target["source"] = thread_id or "unknown"
-                        # This merge persisted a change to an existing fact, so it
-                        # is a mutation outcome too -- but only once we know the
-                        # target survives (the count below checks the final set).
+                        # 这种合并持续了对现有事实的改变，因此它
+                        # 也是一个变异的结果——但只有我们知道目标
+                        # 存活下来(下面的计数检查最终的设定).
                         merge_target_id = merge_target.get("id")
                         if isinstance(merge_target_id, str):
                             changed_merge_ids.add(merge_target_id)
@@ -2463,9 +2463,9 @@ class MemoryUpdater:
                             changed_merge_facts[id(merge_target)] = merge_target
                     if metrics is not None:
                         metrics["facts_merged_dedup"] = metrics.get("facts_merged_dedup", 0) + 1
-                    # New proposals have no durable ID yet. Log their batch
-                    # index, not personal fact text; this is a proposed write,
-                    # not a claim that persistence has already succeeded.
+                    # 新提案还没有持久 ID,记录其批量索
+                    # 引，而不是个人事实文本。这是一份拟议书
+                    # 写，而不是关于持久性已经成功的宣称。
                     logger.info(
                         "Near-duplicate fact merge proposed: target_id=%s proposal_index=%d confidence_raised=%s",
                         merge_target.get("id"),
@@ -2489,19 +2489,19 @@ class MemoryUpdater:
                     fact_entry["sourceError"] = normalized_source_error
             evd = _read_expected_valid_days(fact)
             if evd is not None:
-                # Apply the creation-time cap so the LLM cannot assign an
-                # unbounded lifetime that defers staleness review indefinitely.
-                # Extensions (staleFactsToExtend) bypass this cap via their own
-                # staleness_max_extension_days ceiling because they represent a
-                # deliberate review decision, not an unchecked initial assignment.
+                # 应用创建时间上限， 因此 LLM 无法指定无限
+                # 期地推迟 Staleness 重审的无限制寿命。
+                # 延长 staleFactsToExtend 通过自己的上限
+                # staleness_max_extension_days 绕过这一
+                # 上限，因为它们代表的是有意的审查决定，而不是不加控制的初始任务。
                 fact_entry["expected_valid_days"] = min(evd, creation_cap)
             current_memory["facts"].append(fact_entry)
             existing_fact_keys.add(fact_key)
             added_fact_ids.append(fact_entry["id"])
 
-        # Enforce one capacity policy across automatic, manual, and import
-        # writes. Usage comes from a separate sidecar, so scoring never rewrites
-        # canonical fact timestamps merely because a query recalled them.
+        # 使用来自单独的侧车服务，因此，
+        # 仅仅因为查询提醒了它们，就永
+        # 远不要重写空洞的事实时间戳。
         current_memory["facts"], capacity_decision, shadow_decision = self._select_for_capacity(
             current_memory["facts"],
             agent_name=agent_name,
@@ -2510,10 +2510,10 @@ class MemoryUpdater:
         if capacity_decision is not None and capacity_decisions is not None:
             capacity_decisions.append((capacity_decision, shadow_decision))
 
-        # Remove contradicted facts only after replacements have passed both
-        # gates and survived deduplication/trimming. Task-local contradictions
-        # cannot delete user memory, and a failed paired replacement cannot
-        # degrade into a delete-only update.
+        # 只有在替换既通过闸门又幸存了去除
+        # /切换后，才会删除相矛盾的事实。
+        # 任务本地矛盾不能删除用户记忆，失败
+        # 的对接替换不能降解为只删除更新。
         fact_ids_to_remove: set[str] = set()
         for removal in update_data.get("factsToRemove", []):
             if not isinstance(removal, dict):
@@ -2539,52 +2539,52 @@ class MemoryUpdater:
             fact_ids_to_remove.add(fact_id)
 
         if fact_ids_to_remove:
-            # Count only targets that actually existed: a scope-valid removal of
-            # a nonexistent id deletes nothing, so counting it would report an
-            # accepted mutation that never landed (the pre-screen evaluation
-            # reads the counter as "worth remembering").
+            # 只计算实际存在的目标:一个范围验证的去
+            # 除一个不存在的id不删除任何内容，因此
+            # 计数它会报告一个从未上岸的被接受的突变
+            # (预屏评价将计数器读作"价值记忆").
             landed_removals = fact_ids_to_remove & {fact.get("id") for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
             if landed_removals:
                 current_memory["facts"] = [fact for fact in current_memory.get("facts", []) if fact.get("id") not in landed_removals]
                 mutations_accepted += len(landed_removals)
 
-        # ── Memory consolidation ──
-        # Runs after the max_facts trim so source facts that were just evicted
-        # (low confidence, pushed out by high-confidence newFacts) are absent
-        # from fact_index and rejected by the existence guardrail - preventing
-        # the only real data-loss scenario where sources are deleted but the
-        # merged replacement is itself trimmed away.  Because consolidation
-        # always removes ≥2 facts and adds 1, running it after trim cannot push
-        # the total above max_facts.
-        # Gate on the feature flag at apply time so a config change that races
-        # with a debounced update does not silently merge facts the operator
-        # intended to keep separate.
+        # ── 记忆合并 ++ 运行于 max_facts
+        # 将那些被赶出去的事实剪掉(信心低落，被
+        # 高自信推出) newFacts) 缺席
+        # fact_index 并被存在守护链条所拒绝 -
+        # 防止唯一真正的数据损失情景，即删除来源，但
+        # 合并替换本身已经修剪。 因为合并总是消除了
+        # \\ 2 的事实， 并增加了 1, 修剪后
+        # 运行它不能推动以上总数 max_facts。
+        # 应用时特征旗上的门，所以一个配置变
+        # 化使得与已防抖更新相竞不会默默地
+        # 将操作者打算保持分离的事实相融合。
         if config.consolidation_enabled:
             consolidation_decisions = update_data.get("factsToConsolidate", [])
             if isinstance(consolidation_decisions, list) and consolidation_decisions:
                 fact_index = {f.get("id"): f for f in current_memory.get("facts", []) if isinstance(f, dict)}
                 max_groups = config.consolidation_max_groups_per_cycle
                 max_sources = config.consolidation_max_sources
-                # Creation-time lifetime cap shared with the newFacts path: an
-                # inherited expected_valid_days is clamped so a merge of long-lived
-                # sources cannot defer first review indefinitely.
+                # 与 newFacts 路径共享的创建时间-寿命上限:
+                # 一个被继承的 expected_valid_days
+                # 被夹住，因此长生源的合并不能无限期地推迟第一次审查。
                 creation_cap = int(config.staleness_age_days * config.staleness_max_lifetime_multiplier)
                 ids_consumed: set[str] = set()
                 new_consolidated: list[dict[str, Any]] = []
                 merge_count = 0
 
-                # Mirror the staleness-pass guardrail: build the set of IDs the LLM
-                # was legitimately allowed to see as candidates (excludes protected
-                # categories and categories below the threshold).  Any LLM slip that
-                # proposes a protected or ineligible fact ID is rejected here regardless
-                # of model behaviour, matching how staleness intersects with
-                # _select_stale_candidates before applying removals.  Skip id-less
-                # legacy facts (they can never be targeted by the id-based source set).
+                # 镜像 Staleness-Pass 守护栏:
+                # 构建一套合法允许将 LLM 视为候选人的ID
+                # (不包括低于门槛的保护类别和类别)。 任何
+                # LLM 提出受保护或不合格事实的滑行 ID 在
+                # 此被否决，而不论模式行为如何，与停滞如何相交。
+                # _select_stale_candidates,然后应用去除。 Skip id-least
+                # facts(它们永远不能成为id-based source set的目标).
                 allowed_source_ids = {f["id"] for group in _select_consolidation_candidates(current_memory, config).values() for f in group if f.get("id") is not None}
 
-                # Iterate all decisions and count successes rather than pre-slicing,
-                # so guard failures on early decisions cannot silently starve valid
-                # later ones from the configured merge budget.
+                # 将所有的决定都进行统计，并计算成功与否，而不是预
+                # 先分配，因此，对早期决定的失败进行防范，不能默默
+                # 地使后来从所配置的合并预算中产生的决定变得无效。
                 for decision in consolidation_decisions:
                     if merge_count >= max_groups:
                         break
@@ -2592,16 +2592,16 @@ class MemoryUpdater:
                     source_ids = decision.get("sourceIds", [])
                     consolidated = decision.get("consolidated", {})
 
-                    # Guardrail: all source IDs must exist in the post-trim index,
-                    # must not already be consumed by an earlier merge this cycle,
-                    # and must be in allowed_source_ids - the set built from
-                    # _select_consolidation_candidates, which excludes categories in
-                    # staleness_protected_categories (default: "correction").  This
-                    # mirrors the staleness apply-time check and ensures explicit user
-                    # feedback is never silently merged away regardless of model behaviour.
+                    # Guardrail:所有源ID必须在后切入索引中存在，不能被更早
+                    # 的合并周期所消耗，而且必须在其中 allowed_source_ids
+                    # - 搭建的一组 _select_consolidation_candidates,
+                    # 其中不包括
+                    # staleness_protected_categories (默认: “ 更正 ” )。 此
+                    # 镜像了 Staleness 应用时间检查，并确保明
+                    # 确的用户反馈无论模式行为如何，都不会默默地被合并。
                     if any(sid in ids_consumed or sid not in fact_index or sid not in allowed_source_ids for sid in source_ids):
                         continue
-                    # Guardrail: 2..max_sources per group
+                    # 护卫:每组2. max_sources
                     if not (2 <= len(source_ids) <= max_sources):
                         continue
 
@@ -2614,33 +2614,33 @@ class MemoryUpdater:
                         continue
 
                     source_confidences = [_coerce_source_confidence(fact_index[sid]) for sid in source_ids]
-                    # _coerce_source_confidence already clamps each value to [0, 1],
-                    # so max(source_confidences) ≤ 1.0 by contract.
+                    # _coerce_source_confidence已经将每个值夹入[0, 1]
+                    # ,因此最大 source_confidences 以合同方式夹入了 1.0。
                     max_source_conf = max(source_confidences)
 
-                    # Use the LLM's returned confidence, capped at the source maximum so
-                    # consolidation cannot inflate confidence.  Clamp to [0, 1] first so
-                    # out-of-range values (e.g. 1.5) never leak even if the cap is later
-                    # relaxed.  Falls back to max_source_conf when absent or malformed.
+                    # 使用 LLM 的回置信心， 封顶在源头最大处， 所以合并
+                    # 不能增加信任。 粘接到 [0, 1] 首先如此的离线值
+                    # e.g. 1. 5) 永远不会漏出， 即使盖子后来放松了。
+                    # 当缺失或变形时会掉回 max_source_conf。
                     raw_llm_conf = consolidated.get("confidence")
                     if isinstance(raw_llm_conf, (int, float)) and not isinstance(raw_llm_conf, bool) and math.isfinite(float(raw_llm_conf)):
                         fact_confidence = min(max(0.0, min(float(raw_llm_conf), 1.0)), max_source_conf)
                     else:
                         fact_confidence = max_source_conf
 
-                    # Skip merges whose result would fall below the storage threshold -
-                    # same gate applied to newFacts, so consolidation never admits
-                    # facts that the normal ingestion path would reject.
+                    # 跳过结果会低于存储阈值的合并 - 相同
+                    # 的门适用于 newFacts,所以合并
+                    # 永远不会承认正常摄入路径会拒绝的事实。
                     if fact_confidence < config.fact_confidence_threshold:
                         continue
 
-                    # Carry the newest source's createdAt so the staleness clock
-                    # reflects the age of the underlying information, not when
-                    # synthesis happened.  consolidatedAt records the merge time
-                    # for audit without resetting staleness eligibility.
-                    # Use _parse_fact_datetime for crash-safe, timezone-aware comparison:
-                    # a numeric createdAt would make string max() raise TypeError, and
-                    # mixed Z/+00:00 formats sort wrong lexicographically.
+                    # 携带最新的来源 createdAt,因此所
+                    # 储存的沉积时钟反映了基础信息的年代，而不是
+                    # 合成发生时。 consolidatedAt
+                    # 记录了合并的审计时间而未重新设定沉积资格。
+                    # 使用_parse_fact_datetime进行相撞安全，时区感知比较:
+                    # a 数字 createdAt 将使字符串最大()加高
+                    # TypeError,混合的Z/+00:00格式按词典排列错误。
                     _fallback_dt = _parse_fact_datetime(now) or datetime.now(UTC)
                     _source_dts = [_parse_fact_datetime(fact_index[sid].get("createdAt") or "") or _fallback_dt for sid in source_ids]
                     _newest_dt = max(_source_dts)
@@ -2655,40 +2655,40 @@ class MemoryUpdater:
                         "source": "consolidation",
                         "consolidatedFrom": list(source_ids),
                     }
-                    # Propagate sourceError from any source fact so correction
-                    # context (what went wrong and why) is not silently lost.
+                    # 任何来源事实的推进门 sourceError,如此校
+                    # 正上下文(出了什么问题，为什么),并没有默默地丢失。
                     source_errors = list(dict.fromkeys(e for sid in source_ids if isinstance((e := fact_index[sid].get("sourceError")), str) and e.strip()))
                     if source_errors:
                         new_fact["sourceError"] = "\n".join(source_errors)
 
-                    # Inherit expected_valid_days from the sources so the merged
-                    # fact keeps the lifetime signal of the underlying information
-                    # rather than silently degrading to the global staleness_age_days.
-                    # The merged fact is re-reviewed at the EARLIEST source review
-                    # deadline (createdAt + effective lifetime): a merge combines
-                    # details from every source, and a volatile sub-detail (e.g.
-                    # evd=7) must not inherit a stable source's 3650-day window and
-                    # escape staleness review for years - staleness KEEP/REMOVE is the
-                    # only path that re-validates a merged fact, so biasing toward the
-                    # soonest deadline keeps uncertain merges re-checked sooner.
-                    # Every source participates, including legacy facts without an
-                    # explicit evd: their effective lifetime is the configured global
-                    # staleness_age_days (matching _effective_fact_staleness_age's
-                    # read-time fallback), so a legacy source's default 90-day window
-                    # is not silently swallowed by a long-lived sibling. The deadline
-                    # is expressed relative to the merged fact's createdAt (the newest
-                    # source's), so a source already past its deadline yields a
-                    # minimal positive window (review next cycle) rather than the
-                    # global fallback, which would otherwise defer an overdue review.
-                    # Capped at the creation-time multiplier (hoisted above the loop)
-                    # like any new fact so consolidation cannot defer first review
-                    # indefinitely.
-                    # Compute each source's absolute review deadline
-                    # (createdAt + effective lifetime). A huge persisted evd can
-                    # overflow datetime arithmetic; _safe_add_days returns None
-                    # then, and the source falls back to the global lifetime's
-                    # deadline - the same treatment as a legacy (no-evd) source,
-                    # so one malformed field cannot abort the merge.
+                    # 由来源 expected_valid_days 继承，
+                    # 因此合并的事实保持了基本信息的生命信号，而不是默
+                    # 默地贬低全球 staleness_age_days.
+                    # 合并的事实在 EARLIEST 源审查截止日期
+                    # createdAt +有效寿命)被重新审查:合并后结合了
+                    # 来自每个来源的细节，并具有起伏不定的子细节 e.g.
+                    # evd=7) 决不能继承稳定来源的3650天窗口
+                    # 并逃避了多年的沉闷审查——沉闷 KEEP /
+                    # REMOVE 是唯一重新验证合并事实的途径，因此
+                    # 偏向最快的最后期限会更早地重新检查不确定的合并。
+                    # 每一个来源都参与，包括没有明确evd的遗留事实:其有效
+                    # 寿命是配置的全球范围。 staleness_age_days
+                    # (比对) _effective_fact_staleness_age
+                    # 读取时间回退),所以遗留来源
+                    # 默认的90天窗口并不是被一个长寿的兄弟姐妹默默地吞噬。
+                    # 相对于合并事实 createdAt (
+                    # 最新来源),一个来源已经超过期限，因此
+                    # 产生一个最小的正窗口(审查下一个周期),
+                    # 而不是全球回退，否则将推迟逾期的审查。
+                    # 被设定时间乘数所覆盖(被热于循环)
+                    # ,就像任何新的事实一样，所以
+                    # 合并不能无限期地推迟第一次审查。
+                    # 计算每个来源的绝对审查期限 createdAt
+                    # 年+有效寿命 )。 一个巨大的持续时间
+                    # evd可以超过日期算术;_safe_add_days
+                    # 返回 None,而源回到全球寿命期
+                    # 限——与遗产(no-evd)来源的待遇相同,
+                    # 因此，一个不正确的字段不能中止合并。
                     global_age = config.staleness_age_days
                     source_deadlines: list[datetime] = []
                     for sid, dt in zip(source_ids, _source_dts):
@@ -2698,14 +2698,14 @@ class MemoryUpdater:
                             deadline = _safe_add_days(dt, global_age) or _newest_dt
                         source_deadlines.append(deadline)
                     earliest_deadline = min(source_deadlines)
-                    # int(total_seconds() // 86400) avoids the .days toward-zero
-                    # truncation inconsistency flagged in #4143; a negative result
-                    # (a source already past its deadline) is clamped below.
+                    # int total_seconds //
+                    # 86400) 避免了#4143所标出零分折的相差。
+                    # 负结果(一个已经超过期限的来源) 被封住。
                     days_until_earliest = int((earliest_deadline - _newest_dt).total_seconds() // 86400)
-                    # A non-positive value means a source is already past its
-                    # deadline (the merge itself was the overdue review) - surface
-                    # a minimal positive window so the merged fact is re-reviewed
-                    # next cycle instead of inheriting the global fallback.
+                    # 非正值表示来源已经超过期限(合并
+                    # 本身是逾期的审查)-表面显示最小
+                    # 正窗口，因此合并的事实会在下个周
+                    # 期重新审查，而不是继承全球回退。
                     inherited_evd = max(days_until_earliest, 1)
                     new_fact["expected_valid_days"] = min(inherited_evd, creation_cap)
 
@@ -2723,21 +2723,21 @@ class MemoryUpdater:
                     current_memory["facts"].extend(new_consolidated)
                     mutations_accepted += merge_count
 
-        # Finalization scrubs upload-event facts (session-scoped) from the memory it
-        # persists; apply that here, before scoring survival, so a fact accepted by
-        # the apply but dropped by the scrub is not counted as a landed mutation
-        # (the shadow evaluation reads a positive count on a skip as a lost memory).
+        # 最终化将它记忆上传的事实(session-scoped)
+        # 从上传到上传。在此应用，在分分存活之
+        # 前，被应用程序接受但被洗涤掉的事实不算作是被着
+        # 陆突变(阴影评价显示跳过一个正数为丢失记忆).
         current_memory = _strip_upload_mentions_from_memory(current_memory)
 
-        # Count new facts and changed near-duplicate targets only once they survive
-        # capacity enforcement. A proposed fact can pass the confidence gate and be
-        # appended, then be immediately evicted by _select_for_capacity; a merge
-        # target can be evicted the same way. Counting either would report an
-        # accepted mutation even though the persistent facts are unchanged, and the
-        # pre-screen evaluation reads any positive mutations_accepted on a skip as a
-        # lost memory (memory/AGENTS.md, "worth remembering"). Scoring against the
-        # final fact set also excludes a fact a later consolidation consumed as a
-        # source, whose merge is counted separately.
+        # 计算新事实和改变的近似重复目标只有在它们能执行之后
+        # 才会发生。一个拟议的事实可以通过信任门并附加，然后
+        # 立即被_select_for_capacity 驱逐。
+        # 合并目标可以同样的方式被驱逐。即使持续的事实没有
+        # 改变，但计算中要么报告可接受的突变，要么报告情况。
+        # 预屏幕评价读取了跳跃上的任何正值 mutations_accepted,
+        # 作为丢失的记忆(memory/ AGENTS.md,
+        # "Worth remembering"). 对照最终事实集
+        # 进行分解还排除了后来作为来源消耗的合并，其合并被分别计算出。
         final_fact_ids = {fact.get("id") for fact in current_memory.get("facts", []) if isinstance(fact, dict)}
         mutations_accepted += sum(1 for fact_id in added_fact_ids if fact_id in final_fact_ids)
         mutations_accepted += sum(1 for fact_id in changed_merge_ids if fact_id in final_fact_ids)

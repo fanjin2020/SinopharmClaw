@@ -18,8 +18,8 @@ BROWSER_PATTERN = r"^/api/threads/[^/]+/browser/stream"
 def _assert_browser_websocket_config(config: str, *, helm_defaults: bool = False) -> None:
     block = extract_location_block(config, f"~ {BROWSER_PATTERN}")
 
-    # nginx selects the first matching regex, so the generic threads location
-    # must not swallow the WebSocket handshake before this location is reached.
+    # nginx选择第一个匹配的正则克，因此通用会话位置在
+    # 到达此位置之前，决不能吞下 WebSocket 握手。
     regex_locations = re.findall(r"^\s*location\s+~\s+([^\{]+)\{", config, re.M)
     first_match = next((pattern.strip() for pattern in regex_locations if re.match(pattern.strip(), "/api/threads/thread-42/browser/stream")), None)
     assert first_match == BROWSER_PATTERN
@@ -39,8 +39,8 @@ def _assert_browser_websocket_config(config: str, *, helm_defaults: bool = False
         assert re.search(r"^\s*" + re.escape(directive) + r"\s*$", block, re.M), f"Live Browser location is missing {directive}"
 
     if helm_defaults:
-        # Connecting to Gateway and sending the upgrade request use nginx's 60s
-        # defaults; the read timeout above keeps quiet WebSockets open.
+        # 连接到网关并发送升级请求使用nginx的60s默
+        # 认。上面的读出时保持了安静 WebSockets.
         for directive in ("proxy_connect_timeout", "proxy_send_timeout"):
             assert not re.search(r"^\s*" + directive + r"\s+", block, re.M), f"Helm Live Browser location should use the default {directive}"
 

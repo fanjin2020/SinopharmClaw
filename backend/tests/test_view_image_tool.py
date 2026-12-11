@@ -14,7 +14,7 @@ view_image_module = importlib.import_module("deerflow.tools.builtins.view_image_
 
 PNG_BYTES = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
-# Minimal 1x1 transparent GIF (starts with the "GIF89a" magic bytes).
+# 最小 1x1 透明 GIF (从"GIF89a"魔法字节开始).
 GIF_BYTES = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 
 

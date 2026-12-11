@@ -78,9 +78,9 @@ async def _stats_sqlite(saver: AsyncSqliteSaver, thread_id: str) -> dict[str, in
 
 def _make_graph(saver: Any) -> Any:
     def call_probe_tool(state: dict[str, Any]) -> dict[str, Any]:
-        # the oversized result never flows through this node: the probe
-        # injects the (possibly externalized) ToolMessage via aupdate_state
-        # below, so the graph only provides a checkpointed state container
+        # 超大的结果从未通过这个节点: 探测器通过下面
+        # aupdate_state 注入(可能外出)
+        # ToolMessage, 因此图中只提供了一个检查状态的容器
         return {}
 
     builder = StateGraph(ProbeState)
@@ -107,8 +107,8 @@ async def _run_path(
         thread_id = f"probe-{label}"
         config = {"configurable": {"thread_id": thread_id}}
 
-        # invoke the tool through the middleware's wrap (or raw), then persist
-        # the resulting ToolMessage into graph state and take a checkpoint
+        # 通过中间软件的包(或生)来引用工具，然后将结果
+        # ToolMessage 坚持到图态并取出检查点
         oversized = "A" * result_bytes
         request = SimpleNamespace(
             tool_call={"name": PROBE_TOOL, "id": "probe-call-1"},

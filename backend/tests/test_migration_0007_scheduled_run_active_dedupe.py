@@ -55,11 +55,11 @@ def _seed_pre_0007_with_duplicates(db_path: Path) -> None:
     try:
         Base.metadata.create_all(sync_engine)
         with sync_engine.begin() as conn:
-            # Drop only the partial unique index — its absence is what permits
-            # duplicate active rows to exist in the first place.
+            # 只放下部分独有的索引——它缺失
+            # 是允许重复活行存在的最初因素。
             conn.execute(sa.text("DROP INDEX IF EXISTS uq_scheduled_task_run_active"))
-            # Stamp at 0006 so bootstrap takes the versioned branch and runs
-            # ``alembic upgrade head`` (which is what executes 0007.upgrade()).
+            # 印花在0006 所以靴子拉链取出版本分支并运行
+            # ``alembic upgrade head`` (这就是执行0007.upplate ()).
             conn.execute(sa.text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))
             conn.execute(sa.text("DELETE FROM alembic_version"))
             conn.execute(sa.text("INSERT INTO alembic_version (version_num) VALUES ('0006_agents')"))
@@ -68,7 +68,7 @@ def _seed_pre_0007_with_duplicates(db_path: Path) -> None:
         with Session(sync_engine) as session:
             session.add_all(
                 [
-                    # Task with three active rows: two older duplicates + newest.
+                    # 任务有三行活动:两相更古老的复制品+最新。
                     ScheduledTaskRunRow(
                         id="run-old-a",
                         task_id="task-dup",
@@ -96,7 +96,7 @@ def _seed_pre_0007_with_duplicates(db_path: Path) -> None:
                         status="queued",
                         created_at=base + timedelta(seconds=60),
                     ),
-                    # A single-active-row task: must be left untouched.
+                    # 单行行任务:必须不加任何影响。
                     ScheduledTaskRunRow(
                         id="run-solo",
                         task_id="task-solo",
@@ -106,7 +106,7 @@ def _seed_pre_0007_with_duplicates(db_path: Path) -> None:
                         status="running",
                         created_at=base,
                     ),
-                    # A terminal row: must stay terminal.
+                    # 终端列:必须保持终端。
                     ScheduledTaskRunRow(
                         id="run-done",
                         task_id="task-done",
@@ -149,35 +149,35 @@ async def test_migration_supersedes_duplicate_active_runs_before_unique_index(tm
     try:
         runs = _fetch_runs(db_path)
 
-        # 0007 keeps the newest duplicate, then 0015 deliberately interrupts
-        # that pre-existing queued row before durable queue semantics begin.
+        # 0007保留了最新的重复，然后0015在持
+        # 久队列语义开始前故意打断了已经存在的排行。
         newest_status, newest_error, newest_finished_at = runs["run-newest"]
         assert newest_status == "interrupted"
         assert "gateway upgraded" in (newest_error or "")
         assert newest_finished_at is not None
 
-        # Older duplicate active rows are superseded with an explanatory error
-        # and a finished_at timestamp (mark_stale_active_runs orphan semantics).
+        # 旧相重复活性行被解释错误和 finished_at 倍加
+        # mark_stale_active_runs 孤儿语义所取代。
         for run_id in ("run-old-a", "run-old-b"):
             status, error, finished_at = runs[run_id]
             assert status == "interrupted", (run_id, status)
             assert "uq_scheduled_task_run_active" in (error or ""), (run_id, error)
             assert finished_at is not None, run_id
 
-        # Untouched tasks: single active row stays active, terminal stays terminal.
+        # 未触及的任务:单行活性保持活性，终端活性保持站端。
         assert runs["run-solo"][0] == "running"
         assert runs["run-done"][0] == "success"
 
-        # The partial unique index was successfully created — the upgrade did
-        # not abort with ``UNIQUE constraint failed``.
+        # 部分独有的指数被成功创建——升级没有以
+        # ``UNIQUE constraint failed`` 中止。
         assert _index_exists(db_path, "uq_scheduled_task_run_active")
 
         with sqlite3.connect(db_path) as raw:
             version_row = raw.execute("SELECT version_num FROM alembic_version").fetchone()
         assert version_row[0] == _get_head_revision()
 
-        # Sanity: the invariant the index enforces now holds — at most one
-        # active row per task_id.
+        # 卫生:指数的不变量现在维持着——
+        # 最多每行活行一行 task_id.
         with sqlite3.connect(db_path) as raw:
             dupes = raw.execute("SELECT task_id, COUNT(*) FROM scheduled_task_runs WHERE status IN ('queued', 'running') GROUP BY task_id HAVING COUNT(*) > 1").fetchall()
         assert dupes == []

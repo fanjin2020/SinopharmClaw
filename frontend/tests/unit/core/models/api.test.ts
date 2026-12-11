@@ -56,8 +56,8 @@ test("loadModels rejects unsuccessful gateway responses", async () => {
 });
 
 test("loadModels exposes the typed 401 redirect error", async () => {
-  // `search` and `hash` are always strings on a real Location; the redirect
-  // target is built from pathname + search + hash so the stub carries all three.
+  // `search` 和 `hash` 总是在真实位置上被字符串。转
+  // 引目标由路径名+搜索+散列来构建，所以活字接字会将所有三个都载入。
   const location = {
     href: "",
     pathname: "/workspace/chats",

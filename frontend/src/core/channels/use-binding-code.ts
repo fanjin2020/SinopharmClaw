@@ -10,7 +10,7 @@ import { startConnectionPoll, type ConnectPollHandle } from "./connect-poll";
 import { channelConnectionsQueryKey, channelProviderQueryKey } from "./hooks";
 import type { ChannelProviderId } from "./types";
 
-/** A binding code shown to the user, with the moment it stops working. */
+/** 向用户显示一个约束性代码， 并且它停止工作的时刻。 */
 export type PendingBindingCode = {
   code: string;
   expiresAt: number;
@@ -23,14 +23,14 @@ export type BindingCodeStage =
   | "error"
   | "expired";
 
-// The backend's code lifetime, for a response that omits or garbles `expires_in`.
+// 后端的代码寿命，用于一个省略或被套接字 `expires_in` 的反应。
 const DEFAULT_CODE_LIFETIME_S = 600;
 
 /**
- * Link the signed-in user to a provider whose bot accepts `/connect <code>`:
- * reuse a code the user may already have copied or mint one, keep it on screen
- * until it expires, and poll until the bot reports the binding. Unmounting
- * stops the poll; `retry` starts over.
+ * 将登录用户链接到一个提供方其机器人接受 `/connect <code>`:
+ * 重新使用用户可能已经复制或刻录过代码， 保留在屏
+ * 幕上直到其过期， 并进行民意调查直到机器人报告约束。
+ * 卸载会停止民意调查。 `retry` 开始。
  */
 export function useBindingCode({
   provider,
@@ -38,9 +38,9 @@ export function useBindingCode({
   bindingToResume,
 }: {
   provider: ChannelProviderId;
-  /** The provider already reports a connection, so no code is needed. */
+  /** 提供方已经报告连接，所以不需要代码。 */
   alreadyConnected?: boolean;
-  /** Reused until its original deadline instead of minting another code. */
+  /** 重用到原定的最后期限，而不是刻出另一个代码。 */
   bindingToResume?: PendingBindingCode | null;
 }) {
   const queryClient = useQueryClient();
@@ -74,12 +74,12 @@ export function useBindingCode({
         queryKey: channelConnectionsQueryKey,
       });
     };
-    // Defer one tick so Strict Mode's setup/cleanup probe cannot mint a
-    // second code.
+    // 暂停一分机，所以严格模式的设
+    // 置/清理探测器不能薄荷第二码。
     const start = setTimeout(() => {
       void (async () => {
-        // The caller's provider can be stale (a runtime-setup response does
-        // not include existing user bindings), so check before minting.
+        // 呼叫器提供方可以被 stale (运行时设置的
+        // 响应不包括已有的用户绑定),所以在计时前检查。
         const current = await queryClient.fetchQuery({
           queryKey: channelProviderQueryKey,
           queryFn: listChannelProviders,
@@ -96,8 +96,8 @@ export function useBindingCode({
           connected();
           return;
         }
-        // Keep a command the user may already have copied, with its original
-        // deadline, instead of sending them back for another one.
+        // 保存一个用户可能已经复制的命令， 并附有其最
+        // 初的最后期限， 而不是把它们送回另一个命令。
         let nextBinding = bindingToResume;
         if (!nextBinding || nextBinding.expiresAt <= Date.now()) {
           const result = await connectChannelProvider(provider);
@@ -149,14 +149,14 @@ export function useBindingCode({
 
   return {
     stage,
-    /** The latest code shown; kept after expiry so a restart can hand it back. */
+    /** 显示的最新代码。 过期后保留， 以便重启可以将其还原。 */
     binding,
     command: binding ? `/connect ${binding.code}` : "",
-    /** Why the last attempt failed, while `stage` is "error". */
+    /** 最后一次尝试为何失败，而 `stage` 则是"过错". */
     error,
     copied,
     copyFailed,
-    /** Record a clipboard write of `command`; every attempt starts uncopied. */
+    /** 记录剪贴板写作 `command`;每次尝试都开始不复制。 */
     reportCopy: (ok: boolean) => {
       if (ok) {
         setCopied(true);
@@ -165,7 +165,7 @@ export function useBindingCode({
         setCopyFailed(true);
       }
     },
-    /** Start a new attempt: reuse `bindingToResume` if still valid, else mint. */
+    /** 开始新的尝试:再利用 `bindingToResume` 如果仍然有效，否则会被薄荷。 */
     retry: () => setAttempt((value) => value + 1),
   };
 }

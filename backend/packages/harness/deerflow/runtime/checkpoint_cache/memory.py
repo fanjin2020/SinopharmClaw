@@ -41,8 +41,8 @@ class MemoryCheckpointHistoryCache:
                 self._data.move_to_end(key)
                 self._hits += 1
                 found[key] = entry
-        # Entries are privately owned and never changed after publication. Copy
-        # outside the registry lock: user payloads can implement __deepcopy__.
+        # 条目为私有，发布后从未更改。 复制出注
+        # 册锁外:用户有效载荷可以执行_深复制_.
         return {key: _copy_entry(entry) for key, entry in found.items()}
 
     def set_many(self, entries: dict[str, dict[str, Any]]) -> None:

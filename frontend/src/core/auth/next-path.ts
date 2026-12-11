@@ -1,8 +1,8 @@
 export const DEFAULT_AUTH_NEXT_PATH = "/workspace";
 
-// The URL parser deletes tab, LF and CR before parsing, so `/\n//evil.example`
-// passes the `//` check below and then navigates to `//evil.example`.
-// Reject every C0 control and DEL rather than only the three it strips.
+// 解析器 URL 在解析前删除了分页 LF 和 CR,因此 `/\n//evil.example`
+// 通过下面的 `//` 检查，然后导航到 `//evil.example`.
+// 拒绝每个 C0 和 DEL 控制，而不是只取消三个控制。
 function hasControlCharacter(value: string): boolean {
   for (let index = 0; index < value.length; index++) {
     const code = value.charCodeAt(index);

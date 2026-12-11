@@ -10,15 +10,15 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
-// Recorded live (fixtures/scheduled/live-minute.json): the per-minute chat
-// and the conversation of its run 2; the UI runs in both locales over them.
+// 录音直播(fixtures/chedured/ live-minute.json:
+// 每分钟聊天一次，并进行跑步2的谈话。 UI 在他们上面的两个地段运行。
 const take = liveMinuteTake();
 
 const COPY = {
   en: {
     scheduled: "Scheduled run",
     unread: "Unread",
-    // The origin marker's label stays in the row name of an unread run.
+    // 起源标记的标签保留在未读运行的行名中。
     unreadLabel: (title: string) => `Scheduled run, ${title}, unread`,
     feishu: "From Feishu",
     feishuChip: "Feishu",
@@ -51,7 +51,7 @@ const GITHUB_THREAD: MockThread = {
   },
 };
 
-/** The recorded run's thread, marked as a scheduled run. */
+/** 记录的跑步会话，被标为预定跑步。 */
 const scheduledRun = (overrides: Partial<MockThread> = {}): MockThread => ({
   ...take.runThread,
   metadata: { deerflow_origin: { kind: "schedule" } },
@@ -62,7 +62,7 @@ const sidebar = (page: Page) => page.locator("[data-sidebar='sidebar']");
 const sidebarRow = (page: Page, threadId: string) =>
   sidebar(page).locator(`a[href='/workspace/chats/${threadId}']`);
 
-/** Activity-feed requests (their query strings) and full page loads. */
+/** 活动信息请求(他们的查询字符串)和完整页面负载。 */
 function trackRequests(page: Page) {
   const activity: string[] = [];
   const loads = { count: 0 };
@@ -97,12 +97,12 @@ for (const lang of LOCALES) {
     await expect(sidebarRow(page, take.chatThread.thread_id)).toBeVisible({
       timeout: 15_000,
     });
-    // The first poll only seeds the cursor.
+    // 第一次民意测验只播下光标
     await expect.poll(() => requests.activity.length).toBeGreaterThan(0);
     expect(requests.activity[0]).not.toContain("cursor=");
     await expect(sidebarRow(page, runThreadId)).toHaveCount(0);
 
-    // The scheduler starts a run in a new thread while the user stays on
+    // 用户在新运行时会话开始运行调度器
     // chat A.
     api.upsertThread({
       ...take.runThread,
@@ -117,7 +117,7 @@ for (const lang of LOCALES) {
     const loadsBefore = requests.loads.count;
     await page.clock.fastForward(16_000);
 
-    // Within one poll, without a reload.
+    // 在一次投票中，没有重新装入。
     const row = sidebarRow(page, runThreadId);
     await expect(row).toBeVisible();
     expect(requests.loads.count).toBe(loadsBefore);
@@ -129,7 +129,7 @@ for (const lang of LOCALES) {
     await expect(dot).toHaveAttribute("title", copy.unread);
     await expectNoRawIdentifiers(sidebar(page));
 
-    // IM and GitHub threads carry their origin too, already read.
+    // IM 和 GitHub (会话也携带其出处，已读取。
     const feishu = sidebarRow(page, FEISHU_THREAD.thread_id);
     await expect(feishu.getByRole("img", { name: copy.feishu })).toBeVisible();
     await expect(feishu).toContainText(copy.feishuChip);
@@ -137,7 +137,7 @@ for (const lang of LOCALES) {
     const github = sidebarRow(page, GITHUB_THREAD.thread_id);
     await expect(github.getByRole("img", { name: copy.github })).toBeVisible();
 
-    // Opening the run marks it read on the server and the dot goes away.
+    // 打开它在服务器上读到的跑步标记，点就会消失。
     await row.click();
     await page.waitForURL(`**/workspace/chats/${runThreadId}`);
     await expect(row).toHaveAttribute("data-active", "true");
@@ -145,7 +145,7 @@ for (const lang of LOCALES) {
     await page.clock.runFor(1_500);
     await expect.poll(() => api.readRequests).toEqual([runThreadId]);
 
-    // Back on chat A, the run stays read: the cache and the server agree.
+    // 回放聊天A,运行会保留读取:缓存和服务器同意。
     await sidebarRow(page, take.chatThread.thread_id).click();
     await page.waitForURL(`**/workspace/chats/${take.chatThread.thread_id}`);
     await page.clock.fastForward(16_000);
@@ -172,8 +172,8 @@ test("a read on another device clears the dot after the next poll", async ({
   });
   await expect.poll(() => requests.activity.length).toBeGreaterThan(0);
 
-  // Another device opened the run: the server's read clock moves and the
-  // thread is read there.
+  // 另一个设备打开了运行:服务器的
+  // 读取时钟移动，会话读取在那里。
   api.upsertThread(scheduledRun({ unread: false }));
   api.bumpReadVersion();
   await page.clock.fastForward(16_000);
@@ -201,7 +201,7 @@ test("the chats page shows the same origin marker and unread dot", async ({
   );
   await expect(run.getByRole("img", { name: COPY.zh.scheduled })).toBeVisible();
   await expect(run.getByTestId("thread-unread-dot")).toBeVisible();
-  // The label replaces the row's name; the time stays as its description.
+  // 标签取代行名。时间作为描述。
   const timeId = await run.getAttribute("aria-describedby");
   expect(timeId).toBeTruthy();
   await expect(run.locator(`[id="${timeId}"]`)).toBeVisible();

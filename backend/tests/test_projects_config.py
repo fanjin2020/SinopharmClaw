@@ -58,8 +58,8 @@ def test_explicit_values_are_honored():
     ("key", "value"),
     [
         ("instructions_max_bytes", "not-a-number"),
-        ("instructions_max_bytes", 255),  # below ge=256
-        ("instructions_max_bytes", 262145),  # above le=262144
+        ("instructions_max_bytes", 255),  # 低于256格
+        ("instructions_max_bytes", 262145),  # 高于 262144 欧元
         ("shelf_index_max_entries", 0),
         ("shelf_index_max_entries", 501),
         ("shelf_index_max_bytes", 511),
@@ -67,17 +67,17 @@ def test_explicit_values_are_honored():
         ("trash_retention_days", 0),
         ("trash_retention_days", 3651),
         ("trash_retention_days", True),
-        # Fractional floats must fall back too: accepting int(512.5) would let
-        # the ORIGINAL fractional value reach Pydantic and fail the whole config.
+        # 小分浮点必须倒回:接受int(512.5)会使
+        # ORIGINAL 分值到达 Pydantic 并失败整个配置。
         ("instructions_max_bytes", 512.5),
         ("shelf_index_max_bytes", 1024.5),
         ("trash_retention_days", 30.5),
-        # Non-finite floats escape int() (OverflowError/ValueError) entirely.
+        # 非无限浮起(活出 ()) OverflowError / ValueError 完全。
         ("instructions_max_bytes", float("inf")),
         ("instructions_max_bytes", float("-inf")),
         ("instructions_max_bytes", float("nan")),
         ("shelf_index_max_entries", float("inf")),
-        # Absurdly large ints exceed the bounds even though Python holds them.
+        # 虽有 Python,但大面积的地块却超过了界限。
         ("instructions_max_bytes", 10**400),
     ],
 )

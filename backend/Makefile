@@ -19,7 +19,7 @@ dev:
 gateway:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run --locked uvicorn app.gateway.app:app --host 127.0.0.1 --port 8001
 
-# Run all four duration-balanced shards locally; wait for every shard on failure.
+# 在当地运行所有四个持续平衡的硬盘。 等待每一个失败的硬盘。
 TEST_JOBS ?= 4
 TEST_SHARD_TARGETS := test-shard-1 test-shard-2 test-shard-3 test-shard-4
 .PHONY: test test-shard $(TEST_SHARD_TARGETS)
@@ -35,14 +35,14 @@ test-live:
 test-blocking-io:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest tests/blocking_io -q --tb=short
 
-# Run the backend unit-test suite as one shard of a parallel CI split.
+# 运行后端单元测试套件，作为平行 CI 分出的一个硬体。
 #   SPLITS = total number of shards; GROUP = 1-based shard index.
 # Duration-aware: `least_duration` balances the shards by real wall-clock cost
-# read from .test_durations. Shards only READ that file (no --store-durations),
-# so concurrent CI jobs cannot race writes on it. Refresh it with
-# `make test-shard-durations` after a meaningful change to the test set.
-# `make test-shard SPLITS=4 GROUP=2` runs shard 2 of 4; a bare `make test-shard`
-# runs the whole offline suite as a single split; `make test` runs all four shards.
+# 读取。 test_durations。 沙德只读取文件 READ (没有 -- --
+# 商店- 期限), 所以并行 CI 的工作不能在其中写作。 在对测试集进行有意义的
+# 修改后， 用 `make test-shard-durations` 重新刷新它。
+# `make test-shard SPLITS=4 GROUP=2` 运行于4个硬体的2;一头赤
+# `make test-shard` 运行于整个下行套房作为单分。 `make test` 运行于所有四个硬体。
 SPLITS ?= 1
 GROUP ?= 1
 DURATIONS_FILE ?= .test_durations
@@ -51,9 +51,9 @@ test-shard:
 		(echo "error: $(DURATIONS_FILE) is missing; run 'make test-shard-durations' to regenerate the duration baseline" >&2; exit 1)
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest -m "not live" --ignore=tests/blocking_io --splits $(SPLITS) --group $(GROUP) --splitting-algorithm least_duration --durations-path=$(DURATIONS_FILE) tests/ -q
 
-# Regenerate .test_durations from the full offline (non-live, non-blocking-I/O)
-# suite so duration-aware sharding reflects real wall-clock cost. Run locally or
-# in a periodic job, then commit the refreshed file.
+# 重生。 test_durations 从全线下( 非活， 非屏
+# 蔽- I/ O) 套件中复制。 如此长的感知到的硬化反映了真
+# 实的墙上小时成本。 本地运行或定期运行， 然后输入更新的文件。
 test-shard-durations:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest -m "not live" --ignore=tests/blocking_io --store-durations --clean-durations --durations-path=$(DURATIONS_FILE) tests/ -q
 
@@ -67,13 +67,13 @@ format:
 detect-blocking-io:
 	@PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run python ../scripts/detect_blocking_io_static.py --output ../.deer-flow/blocking-io-findings.json
 
-# Generate a new alembic revision by autogenerating the diff against the live
-# ORM models. Usage: make migrate-rev MSG="add foo column to runs"
-# The Gateway runs `alembic upgrade head` automatically at startup via
-# `bootstrap_schema`, so there is intentionally no `migrate` / `migrate-stamp`
-# target -- the single execution path keeps ops mistakes off the table.
-# The script builds a fresh temp SQLite at head, then diffs the live models
-# against it, so a clean checkout does NOT need a pre-existing ./data/deerflow.db.
+# 通过自动生成diff对活 ORM 模型生成新的 alembic修订。
+# Usage: make migration-rev MSG ="add foo 栏
+# 来运行" 网关启动时自动运行 `alembic upgrade head`
+# 至 `bootstrap_schema`,所以故意没有 `migrate`
+# / `migrate-stamp` 目标——单行执行路径使操作错误远离桌面。
+# 剧本头部新建了临时 SQLite,然后对它进行活模式的分解，因此清
+# 出 NOT 确实需要先有。 /data/deerflow.db..
 migrate-rev:
 	@if [ -z "$(MSG)" ]; then echo 'usage: make migrate-rev MSG="describe the change"'; exit 1; fi
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run python scripts/_autogen_revision.py "$(MSG)"

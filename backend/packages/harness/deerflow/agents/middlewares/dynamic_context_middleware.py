@@ -73,28 +73,28 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Upper bound (seconds) for a single _inject() offload.  If the warm-up at
-# gateway startup failed silently, the first request may still hit a cold
-# tiktoken BPE download that blocks until the OS TCP timeout (~26 min).
-# This cap ensures the request degrades gracefully instead of hanging.
+# 单人上行( 秒) _inject()卸载。如果热身在网关启动
+# 失败， 第一个请求可能仍会击中一个寒冷的 tiktoken
+# BPE 下载该块直到 OS TCP 超时( E)~26 分钟。
+# 这种盖能确保请求被降解平滑地而不会被吊起。
 _INJECT_TIMEOUT_SECONDS = 5.0
 
-#: Hard bound on the current-turn query forwarded to the memory backend for
-#: query-aware fact ranking. Keeps ranking cost deterministic regardless of
-#: message length.
+#: 将当前转会查询的硬绑在转发到记忆后
+#端的: 查询- 了解事实的排名上。 保
+#持排名成本确定性， 不管: 消息长度。
 _INJECTION_QUERY_MAX_CHARS = 1000
 
 _DATE_RE = re.compile(r"<current_date>([^<]+)</current_date>")
 _DYNAMIC_CONTEXT_REMINDER_KEY = "dynamic_context_reminder"
-# Authoritative injected date, carried in additional_kwargs of the date
-# SystemMessage. Detection reads this instead of regex-parsing message content,
-# so it is never exposed to user-influenceable memory content.
+# 权威注入日期，载于 additional_kwargs 日期
+# SystemMessage. 侦测读了这个内容而不是
+# regex-parsing消息内容，因此它从未被暴露在用户可影响的内容记忆。
 _REMINDER_DATE_KEY = "reminder_date"
 _SUMMARY_MESSAGE_NAME = "summary"
 
 # ``INJECTED_USER_MESSAGE_ID_SUFFIX`` / ``strip_injected_user_message_id_suffix``
-# are defined in ``deerflow.utils.messages`` and re-exported here, where the
-# ID-swap they describe actually happens. Existing importers keep working.
+# 定义在 ``deerflow.utils.messages``
+# 并重新出口到这里，在那里 ID现今的进口商继续工作
 __all__ = [
     "INJECTED_USER_MESSAGE_ID_SUFFIX",
     "DynamicContextMiddleware",
@@ -115,10 +115,10 @@ def _date_timezone() -> tzinfo | None:
     try:
         return ZoneInfo(raw)
     except (ZoneInfoNotFoundError, ValueError, OSError):
-        # Only configuration-shaped failures degrade to server-local. A
-        # BlockingError-style guard (blocking-I/O regression suite) or any
-        # unrelated exception must propagate instead of being misread as an
-        # invalid timezone name.
+        # 只有配置形状的失败会降解为服务器-本地。 A
+        # BlockingError -风格的守护(
+        # blocking-I/O回归套件)或任何不相干
+        # 例外必须被传播，而不是被误读为无效的时区名。
         logger.warning("Invalid %s=%r; falling back to the server-local timezone", _DATE_TIMEZONE_ENV, raw)
         return None
 
@@ -219,9 +219,9 @@ def _extract_date(content: str) -> str | None:
 
 def is_dynamic_context_reminder(message: object) -> bool:
     """Return whether *message* is a hidden dynamic-context reminder."""
-    # DEPRECATED: HumanMessage reminders only exist in pre-PR checkpoints.
-    # Once all active checkpoints are migrated, the HumanMessage branch can be
-    # removed and this function can check SystemMessage exclusively.
+    # DEPRECATED: HumanMessage 提醒只存在于前- PR 检查点。
+    # 一旦所有活动检查点迁移，可以去除 HumanMessage
+    # 分支，并且这个函数可以完全检查 SystemMessage.
     return isinstance(message, (HumanMessage, SystemMessage)) and bool(message.additional_kwargs.get(_DYNAMIC_CONTEXT_REMINDER_KEY))
 
 
@@ -243,10 +243,10 @@ def _last_injected_date(messages: list) -> str | None:
         structured = msg.additional_kwargs.get(_REMINDER_DATE_KEY)
         if isinstance(structured, str) and structured:
             return structured
-        # Backward-compat for checkpoints written before reminder_date existed:
-        # the date lived in content. Scope the regex to SystemMessage so it never
-        # runs on the user-influenceable memory HumanMessage (preserves the OWASP
-        # role separation from #3630 and closes the memory date-spoofing hole).
+        # 后相比于检查点前所写的 reminder_date 存在:
+        # 内容中的日期。正则范围为 SystemMessage 所以
+        # 它从不运行在用户影响上记忆 HumanMessage (
+        # 保留 OWASP 角色分离 #3630 关闭记忆枣花入洞。
         if isinstance(msg, SystemMessage):
             content_str = msg.content if isinstance(msg.content, str) else str(msg.content)
             date = _extract_date(content_str)
@@ -263,12 +263,12 @@ def _is_user_injection_target(message: object) -> bool:
         return False
     if message.name == _SUMMARY_MESSAGE_NAME:
         return False
-    # Prevent recursive ID-swap: a message whose ID ends with "__user" was
-    # produced by a prior _make_reminder_and_user_messages call and must not
-    # be processed again — doing so causes unbounded suffix growth
-    # (id__user__user__user...) and ghost-message re-execution.
-    # Using endswith (not substring "in") avoids false positives on IDs that
-    # happen to contain "__user" in the middle.
+    # 防止递归 ID- 扫地:一个消息，他的 ID 结尾为 "__user
+    # " 是由先前的 _make_reminder_and_user_messages
+    # 不得再次处理——这样做会导致无限制后缀增长(
+    # id__user__user__user...)和鬼信息重审执行。
+    # 使用端口(不是下弦"入")可避免 false
+    # ID上出现正数，而正数恰好在中间含有"_用户".
     if message.id and str(message.id).endswith(INJECTED_USER_MESSAGE_ID_SUFFIX):
         return False
     return True
@@ -311,12 +311,12 @@ class SubagentDateContextMiddleware(AgentMiddleware):
 
     @override
     async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
-        # _inject() can resolve DEER_FLOW_DATE_TIMEZONE through ZoneInfo,
-        # which reads the OS zone database (or the tzdata wheel) on a cold
-        # cache. SubagentDateContextMiddleware runs on the async subagent path,
-        # where no assembly observer necessarily warmed that resolution first,
-        # so the injection is offloaded like DynamicContextMiddleware does (see
-        # #3402) to keep filesystem work off the event loop.
+        # _inject()可以解析 DEER_FLOW_DATE_TIMEZONE
+        # 至 ZoneInfo,它读取了冷藏地上 OS 区数据库(或tzdata turn)
+        # . SubagentDateContextMiddleware 运行在
+        # async 子智能体路径上，在那里，没有集合观察者必然先给这个分辨率取暖，所以
+        # 注射像 DynamicContextMiddleware 一样被卸载(见).
+        # #3402),以保持文件系统的工作脱离事件循环。
         try:
             return await asyncio.wait_for(
                 asyncio.to_thread(self._inject),
@@ -400,12 +400,12 @@ class DynamicContextMiddleware(AgentMiddleware):
         self._agent_name = agent_name
         self._app_config = app_config
         self._memory_enabled = memory_enabled
-        # Message ID of the ``__memory`` block this instance injected during
-        # the current run's ``before_agent`` (assembly is per run). The
-        # request-time journal selection trusts a non-checkpointed ``__memory``
-        # message only when it carries this ID — a flagged memory message that
-        # is neither checkpoint-proven nor self-produced cannot forge the
-        # run's recorded memory identity.
+        # 消息 ID 会议日程和议程 ``__memory``
+        # 阻断此实例在当前运行期间注入 ``before_agent``
+        # 请求时间日记选择信任一个未检查的选项
+        # ``__memory`` 信件只随附此信件 ID -
+        # 标记记忆既非检查站证明，也非自我制作的讯息不能伪造
+        # 运行记录记忆身份。
         self._injected_memory_message_id: str | None = None
 
     def release_policy_parameters(self) -> dict[str, object]:
@@ -488,7 +488,7 @@ class DynamicContextMiddleware(AgentMiddleware):
         if not self._memory_enabled:
             return False
         if self._app_config is None and not allow_io:
-            return None  # get_memory_config() may reload config.yaml from disk.
+            return None  # get_memory_config ()可以从磁盘上重新装入 config.yaml.
         try:
             memory_config = self._app_config.memory if self._app_config else get_memory_config()
             if not memory_config.enabled or not memory_config.injection_enabled:
@@ -555,9 +555,9 @@ class DynamicContextMiddleware(AgentMiddleware):
                 )
             )
 
-        # model_copy preserves response_metadata and any other message fields
-        # that a hand-built HumanMessage call would silently drop, while the
-        # explicit id keeps the {id}__user swap described in the docstring.
+        # model_copy 保留 response_metadata
+        # 和手动构造 HumanMessage 时可能丢失的其他字段。显式
+        # ID 则保留文档字符串描述的 {id}__user 替换行为。
         messages.append(
             original.model_copy(
                 update={"id": f"{stable_id}{INJECTED_USER_MESSAGE_ID_SUFFIX}"},
@@ -581,17 +581,17 @@ class DynamicContextMiddleware(AgentMiddleware):
         )
 
         if last_date is None:
-            # ── First turn: inject full reminder as a SystemMessage ─────
+            # ── 第一轮把完整提醒作为 SystemMessage 注入 ──
             #
-            # Scan from the end so the reminder attaches to the LAST user
-            # injection target.  Normally that is also the only message.  But
-            # when an earlier turn ended without any reminder — e.g. the async
-            # ``abefore_agent`` degraded path skipped injection on a timeout —
-            # history already holds multiple turns and the ID-swap's
-            # ``{id}__user`` copy is APPENDED by ``add_messages``; choosing an
-            # earlier message here would move the old first user prompt to the
-            # tail, ahead of the latest question, and the model would answer
-            # the stale first message as if it were the current turn.
+            # 从尾端扫描， 提醒会附在 LAST 用户注入目标。
+            # 通常这也是唯一的信息。 但是当一个更早的转折
+            # 结束时， 没有提醒。 e.g。 自动同步
+            # ``abefore_agent`` 已退化路径在超时跳过
+            # 注入——历史已经存在多个转折和 ID- 扫地取来
+            # ``{id}__user`` 副本为 APPENDED
+            # 由 ``add_messages`` 来取。在这里选择
+            # 更早的消息会将旧的第一用户的提示移动到尾部，领先于最新
+            # 的问题，而模型会回答被扭曲的第一条消息，仿佛是当前转折。
             target_idx = next((i for i in reversed(range(len(messages))) if _is_user_injection_target(messages[i])), None)
             if target_idx is None:
                 return {"messages": memory_removals} if memory_removals else None
@@ -605,10 +605,10 @@ class DynamicContextMiddleware(AgentMiddleware):
             return {"messages": [*memory_removals, *result_msgs]}
 
         if last_date == current_date:
-            # ── Same day: nothing to do ──────────────────────────────────────────
+            # ── 日期未变时保持原状态 ──
             return {"messages": memory_removals} if memory_removals else None
 
-        # ── Midnight crossed: inject date-update reminder as a SystemMessage ──
+        # ── 日期跨过午夜，注入 SystemMessage 日期更新提醒 ──
         last_human_idx = next((i for i in reversed(range(len(messages))) if _is_user_injection_target(messages[i])), None)
         if last_human_idx is None:
             return {"messages": memory_removals} if memory_removals else None
@@ -625,15 +625,15 @@ class DynamicContextMiddleware(AgentMiddleware):
 
     @override
     async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
-        # The opt-out cleanup is an in-memory ownership check and must not be
-        # coupled to the time-boxed date/memory injection worker. Even if that
-        # worker times out, stale recalled memory must be gone before the next
-        # model call.
+        # 选择退出清理是一次模拟所有权检
+        # 查，不能与定时日期/模拟注射工人
+        # 结合。 即使该工人出局，在下次
+        # 模式调用之前必须停止记忆的重复。
         memory_removals = self._disabled_memory_removals(list(state.get("messages", [])))
-        # The warm path uses only this call's config and already-loaded class.
-        # Cold discovery/config reload shares the injection's bounded worker,
-        # never a second executor job after the timeout. Keep this value local:
-        # a late worker must not overwrite another run's timeout policy.
+        # 温道只使用这个调用配置和已经装入的类。
+        # 冷发现/ 配置重装共享注射的受限工人， 超
+        # 时后再没有第二个执行者任务。 请保留此值 :
+        # 晚工不能凌驾于另一跑步的超时政策之上
         read_failures_are_fatal = self._read_failures_are_fatal(allow_io=False)
 
         def inject_with_policy():
@@ -642,17 +642,17 @@ class DynamicContextMiddleware(AgentMiddleware):
                 read_failures_are_fatal = self._read_failures_are_fatal()
             return self._inject(state, runtime)
 
-        # _inject() performs synchronous file I/O (memory JSON loading) and
-        # potentially blocking network calls (tiktoken encoding download on
-        # first use).  Offload to a thread so the event loop is never blocked
-        # — a blocking call here starves all concurrent HTTP handlers (auth,
-        # SSE heartbeats, etc.).  See issue #3402.
+        # _inject () 执行同步文件 I/O记忆 JSON
+        # 加载) 和可能阻断网络呼叫(tiktoken 编码下载在
+        # 第一次使用时)。 卸入到 a会话， 因此事件循环永远不会
+        # 被阻断 —— 这里的阻断呼叫会饿死所有同时处理者 HTTP
+        # (auth, SSE 心跳等)。 见问题 #3402。
         #
-        # Bounded timeout: if startup warm-up failed silently (e.g. network
-        # blip during deploy), the first request's cold tiktoken download can
-        # block for tens of minutes (OS TCP timeout).  Time-box injection so
-        # the request degrades gracefully (no new dynamic-context update)
-        # rather than hanging. Frozen context already in state remains active.
+        # 被设定超时: 如果启动热身失败静默 e.g. 网络
+        # blip在部署时， 第一个请求的冷tiktoken下载
+        # 可以屏蔽数十分钟 OS TCP 超时。 时间框注射
+        # 使得请求降解平滑地 (没有新的动态-context更
+        # 新) 而不是挂起。 已处于状态的冷冻上下文仍然活跃。
         try:
             result = await asyncio.wait_for(
                 asyncio.to_thread(inject_with_policy),
@@ -661,8 +661,8 @@ class DynamicContextMiddleware(AgentMiddleware):
         except TimeoutError as exc:
             from deerflow.agents.memory import MemoryReadError
 
-            # A worker that never started (or is still resolving policy) leaves
-            # the policy unknown. Fail closed without waiting for that worker.
+            # 从未开始(或仍在解决政策)的工人，政策就无
+            # 人知晓。 失败时拒绝访问而不等待那个工人。
             if read_failures_are_fatal is not False:
                 raise MemoryReadError("Required memory context retrieval timed out") from exc
             logger.warning(
@@ -844,14 +844,14 @@ class DynamicContextMiddleware(AgentMiddleware):
         request = self._assemble_client_request(request)
         request = self._assemble_language_request(request)
         response = handler(request)
-        # Record only after the call succeeded: a failed assembly must not
-        # claim the context was delivered.
+        # 仅在呼叫成功后才能录制:失败
+        # 的集合不能声称上下文已经送达。
         self._record_context_event(request.messages, getattr(request, "runtime", None), project_block, documents_block)
         return response
 
     @override
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]) -> ModelCallResult:
-        # Pure in-memory rendering: no I/O, so it stays on the event loop.
+        # 纯入膜渲染:没有I/O,所以它停留在事件回路上。
         request, project_block, documents_block = self._assemble_project_request(request)
         request = self._assemble_client_request(request)
         request = self._assemble_language_request(request)

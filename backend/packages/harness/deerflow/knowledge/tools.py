@@ -67,7 +67,7 @@ async def execute_knowledge_search(query: str, runtime: Runtime, *, tool_name: s
     except PermissionError:
         return "Error: The selected knowledge scope is not accessible.", None
     except Exception as exc:
-        # Provider exceptions may contain credentials or resource identifiers.
+        # 提供方例外可能包含凭据或资源识别符。
         logger.warning("Knowledge retrieval failed (%s)", type(exc).__name__)
         return "Error: Knowledge retrieval failed; check the provider and selected scope.", None
 

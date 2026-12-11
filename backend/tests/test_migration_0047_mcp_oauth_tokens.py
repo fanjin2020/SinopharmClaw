@@ -50,7 +50,7 @@ async def test_0047_remains_in_the_single_migration_chain():
     assert script.get_revision("0048_extension_execution_leases").down_revision == REVISION
     assert script.get_revision(REVISION).down_revision == PREVIOUS
     assert script.get_revision(PREVIOUS).down_revision == "0045_completed_run_evidence"
-    # alembic_version.version_num is VARCHAR(32).
+    # alembic_version. version_num 为 VARCHAR (32.
     assert len(REVISION) <= 32
 
 
@@ -125,15 +125,15 @@ async def test_0047_creates_the_table_matching_the_orm_and_downgrades_cleanly(tm
         shape = await _shape(engine)
         assert set(shape["columns"]) == COLUMNS
         assert shape["pk"]["constrained_columns"] == ["scope", "owner_user_id", "server_key"]
-        assert shape["pk"]["name"] in ("pk_mcp_oauth_tokens", None)  # SQLite does not report constraint names
-        # Token columns are empty while the first refresh is claimed; the key never is.
+        assert shape["pk"]["name"] in ("pk_mcp_oauth_tokens", None)  # SQLite 不报告约束名 Token 列为
+        # 空， 而第一个刷新请求为空。 密钥永远不是。
         assert {name for name, column in shape["columns"].items() if column["nullable"]} == NULLABLE
-        # ``make migrate-rev`` would propose nothing: the revision matches the ORM model.
+        # ``make migrate-rev`` 将无动于衷:修订与 ORM 模式一致。
         assert await _orm_diff(engine) == []
 
         async with engine.begin() as conn:
             await conn.execute(sa.insert(McpOAuthTokenRow).values(**_row()))
-            # A personal connection may reuse a deployment server's name.
+            # 个人连接可能重新使用部署服务器的名称。
             await conn.execute(sa.insert(McpOAuthTokenRow).values(**_row(scope="personal", owner_user_id="user-1")))
         with pytest.raises(sa.exc.IntegrityError):
             async with engine.begin() as conn:

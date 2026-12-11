@@ -14,8 +14,8 @@ const mcpMockState = rs.hoisted(() => ({
   servers: {} as Record<string, unknown>,
 }));
 
-// A server carrying config this page never renders: it must survive a write
-// that only meant to add or remove some other entry.
+// 包含此页面配置的服务器永远不会使: 它必须
+// 活过一个仅意在添加或去除一些其他条目的写入。
 const DURABLE_TASK_SERVER = {
   enabled: true,
   description: "Remote tools",
@@ -130,7 +130,7 @@ function twoServers() {
   });
 }
 
-/** The targeted mutation variables handed to the last call. */
+/** 目标变异变量交接到最后呼叫。 */
 function lastMutation() {
   const call = mcpMockState.updateMutate.mock.calls.at(-1);
   return call?.[0] as Record<string, unknown>;

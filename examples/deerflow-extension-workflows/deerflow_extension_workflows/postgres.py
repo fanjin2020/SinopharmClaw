@@ -40,8 +40,8 @@ class PostgresStore(Store):
     def __init__(self, dsn, holder, config):
         self.dsn, self.holder, self.config = dsn, holder, config
         with closing(self.connect()) as db, db:
-            # Fail closed until the host schema (including the admission fence)
-            # is installed in this same database/search_path.
+            # 失败时拒绝访问，直到主机的schema(包括入场围
+            # 栏)安装在这个同名数据库/ search_path.
             db.execute("SELECT 1 FROM extension_execution_leases LIMIT 0")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS workflows (id TEXT PRIMARY KEY, owner TEXT NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL, "
@@ -72,8 +72,8 @@ class PostgresStore(Store):
                 raw.execute("SET TRANSACTION READ ONLY")
             raw.execute("SET LOCAL lock_timeout = '5s'")
             raw.execute("SET LOCAL statement_timeout = '10s'")
-            # Serializes budget counts and mutations across all replicas. No
-            # host/Agent IO happens in this extension transaction.
+            # 在所有复制品中将预算计数和变异进行序列化。
+            # 本扩展事务中没有主机/代理机 IO 发生。
             if not readonly:
                 raw.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
             return Connection(raw)
@@ -191,7 +191,7 @@ class PostgresStore(Store):
             db.execute("DELETE FROM workflow_slots WHERE workflow=? AND step=?", (record["id"], step))
 
     def save_definition(self, owner, name, version, script):
-        # Explicit columns: PostgreSQL also stores an ordering identity.
+        # 明细栏: PostgreSQL 还存储了订购身份。
         with closing(self.connect()) as db, db:
             existing = db.execute("SELECT 1 FROM workflow_definitions WHERE owner=? AND name=? AND version=?", (owner, name, version)).fetchone()
             if not existing and db.execute("SELECT count(*) FROM workflow_definitions WHERE owner=?", (owner,)).fetchone()[0] >= 100:
@@ -240,7 +240,7 @@ class PostgresStore(Store):
             db.execute("DELETE FROM workflow_artifacts WHERE owner=? AND workflow=?", (owner, run_id))
             db.execute("DELETE FROM workflow_controls WHERE workflow=?", (run_id,))
             db.execute("DELETE FROM workflows WHERE owner=? AND id=?", (owner, run_id))
-            # Keep the lease generation tombstone: deletion never resets fencing.
+            # 保留租界一代墓碑:删除后永远不再重置围栏。
 
     def database_identity(self):
         with closing(self.connect(readonly=True)) as db:

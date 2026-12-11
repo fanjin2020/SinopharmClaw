@@ -15,8 +15,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _workflow() -> dict:
-    # BaseLoader preserves GitHub Actions' `on` key rather than treating it as
-    # YAML 1.1's boolean True.
+    # BaseLoader 保留了 GitHub " `on` "行动"键，
+    # 而不是把它当作 YAML )1.1's bolean True 处理。
     return yaml.load((REPO_ROOT / ".github/workflows/skill-review-ci.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
 

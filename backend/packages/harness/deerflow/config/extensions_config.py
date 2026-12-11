@@ -172,9 +172,9 @@ class McpContextHeadersConfig(BaseModel):
                 raise ValueError("headers_from_context.headers must not contain a blank header name")
             if not isinstance(secret_key, str) or not secret_key.strip():
                 raise ValueError(f"headers_from_context.headers[{header_name!r}] must name a non-blank secret key from config.context.secrets")
-            # HTTP field names are case-insensitive, so two spellings of one
-            # header are one header with two candidate values, and which one
-            # reaches the remote would depend on dict ordering.
+            # HTTP 字段名是大小写不敏感，所以
+            # 一个头的两个拼写是两个候选值的一头，
+            # 一个到达远程将依赖于dict命令。
             lowered = header_name.lower()
             if lowered in seen:
                 raise ValueError(f"headers_from_context.headers maps the same HTTP header under two spellings ({seen[lowered]!r} and {header_name!r}); header names are case-insensitive, so keep only one")
@@ -274,12 +274,12 @@ class McpServerConfig(BaseModel):
     @field_validator("headers")
     @classmethod
     def _validate_header_names(cls, value: dict[str, str]) -> dict[str, str]:
-        # HTTP field names are case-insensitive, so two spellings of one header
-        # are one field with two candidate values. The adapter copies the static
-        # mapping verbatim, so both would reach the wire; a later per-request or
-        # OAuth override only replaces one spelling, leaving the other to leak a
-        # shared credential across tenant authority. Reject at config time so a
-        # bad mapping cannot reach the connection.
+        # HTTP 字段名称是大小写不敏感，所以一个头的
+        # 两个拼写是一个字段，有两个候选值。适配器复制了
+        # 静态映射的逐字记录，这样两者都能到达线。以后
+        # 按要求或 OAuth 只覆盖一个拼写，而另一个
+        # 则让一个字母泄露给租户当局。在配置时拒绝这样。
+        # 无法到达连接的不良映射。
         seen: dict[str, str] = {}
         for header_name in value:
             lowered = header_name.lower()
@@ -510,9 +510,9 @@ class ExtensionsConfig(BaseModel):
                 if path.exists():
                     return path
 
-            # Extensions are optional: unlike the explicit config_path/env-var
-            # branches above, finding nothing here is the expected case, so
-            # return None rather than raising.
+            # 扩展是可选的:与上面的明文 config_path
+            # /env-var分支不同，这里找不到什么
+            # 是预期的情况，所以返回 None 而不是提高。
             return None
 
     @classmethod
@@ -544,7 +544,7 @@ class ExtensionsConfig(BaseModel):
         """
         resolved_path = cls.resolve_config_path(config_path)
         if resolved_path is None:
-            # Return empty config if extensions config file is not found
+            # 找不到扩展配置文件时返回空配置
             return cls(mcp_servers={}, skills={})
 
         return cls._from_path_with_signature(resolved_path)[0]
@@ -579,9 +579,9 @@ class ExtensionsConfig(BaseModel):
                 return config
             env_value = os.getenv(config[1:])
             if env_value is None:
-                # Unresolved placeholder — store empty string so downstream
-                # consumers (e.g. MCP servers) don't receive the literal "$VAR"
-                # token as an actual environment value.
+                # 未解的占位符——存储空字符串，这样下游消
+                # 费者 e.g. MCP 服务器)不会收到
+                # 字面符号" $VAR "作为实际环境值。
                 return ""
             return env_value
 
@@ -621,42 +621,42 @@ class ExtensionsConfig(BaseModel):
         """
         skill_config = self.skills.get(skill_name)
         if skill_config is None:
-            # Default to enabled for all skill categories
+            # 默认为所有技能类别启用
             return skill_category in ("public", "custom", "legacy", "integrations")
         return skill_config.enabled
 
 
-# Process-wide cache of the parsed ``extensions_config.json``. The file is
-# edited at runtime (MCP and skill updates through the Gateway API or
-# ``DeerFlowClient``), and in a multi-worker or multi-instance deployment the
-# process that writes it is usually not the one that later reads it: every
-# Gateway process shares one ``extensions_config.json`` on the same volume.
-# Writers reload their own process explicitly; every other process has to
-# notice the change by itself. ``get_extensions_config()`` therefore
-# revalidates the cached instance against the resolved path and the file's
-# ``(mtime, size, sha256)`` signature, the same freshness contract
-# ``get_app_config()`` applies to ``config.yaml`` and ``deerflow.mcp.cache``
-# applies to its tools cache. The local-bash absolute path allowlist is
-# derived from this cache, so a stale copy is a security drift between
-# replicas, not merely a stale tool list.
+# 解析后全流程缓存 ``extensions_config.json``.
+# 文件编辑时间为运行时 MCP,技能更新通过网关 API
+# 或 ``DeerFlowClient`` ),在多工或多工
+# 部署中写出的过程通常不是后来读出的过程:每个网关进程在同一卷上共
+# 享一个 ``extensions_config.json``.
+# 作家们明确重新装入自己的程序。其他每个程序都必须自己注意到这一变化。
+# ``get_extensions_config()`` 因此，根据解决的路径和文件
+# 的签名 ``(mtime, size, sha256)``,重新验证缓存实
+# 例，同样的新鲜度合同 ``get_app_config()`` 适用于
+# ``config.yaml`` 和 ``deerflow.mcp.cache``
+# 应用到其工具缓存中。本地-bash绝对路径允许列表来自此缓存，
+# 因此，一个 stale copy 是复制件之间的安全漂移，而
+# 不只是一个 stale solve profile list.
 _extensions_config: ExtensionsConfig | None = None
 _extensions_config_path: Path | None = None
 _extensions_config_signature: ConfigSignature | None = None
 _extensions_config_is_custom = False
-# The explicit ``config_path`` the cached revision was loaded from, when
-# ``reload_extensions_config(config_path=...)`` chose a file that default
-# resolution would not. The probe and later reloads follow that file until
-# ``reset_extensions_config()`` or an argument-less reload; probing the
-# default resolution instead would either flip the cache back to the default
-# file or pin a stale copy of the explicit one.
+# 缓存版本的明文 ``config_path`` 是从
+# ``reload_extensions_config(config_path=...)``
+# 选择默认解析度不会的文件时被装入的。 探测器和后来的
+# 再装入会跟随该文件直到 ``reset_extensions_config()``
+# 或无参数重装。 检测默认解析度会将缓存翻回默认值
+# 文档或刻出一个隐藏的文本。
 _extensions_config_source: str | None = None
-# ``(path, signature)`` of the on-disk revision that most recently could not
-# be loaded after a successful load (file gone, truncated or invalid). The
-# cache keeps serving the last-known-good configuration and warns once per
-# such revision rather than on every call.
+# ``(path, signature)`` 的
+# 上盘修改，即最近一个成功加载(文件已丢失、已截
+# 取或无效)后无法加载。缓存继续服务于最后已知的好
+# 配置，并警告每次修改一次，而不是每次调用一次。
 _extensions_config_rejected: tuple[Path | None, ConfigSignature | None] | None = None
-# Serializes probe-compare-reload so two concurrent reloads cannot leave the
-# cache holding one revision's content under another revision's signature.
+# 序列化了探测器-compare-再装入，因此两个并发的
+# 再装入不能让缓存在另一个修订签名下持有一个修订的内容。
 _extensions_config_lock = threading.Lock()
 
 
@@ -917,8 +917,8 @@ def get_extensions_config() -> ExtensionsConfig:
             return _extensions_config
 
         try:
-            # Parse the probed file: a second search could publish an empty
-            # config if that file disappeared before parsing.
+            # 解析被探测的文件: 如果在解析前文件
+            # 已消失， 第二次搜索可以发布空配置。
             loaded, loaded_signature = ExtensionsConfig._from_path_with_signature(current_path)
         except Exception as exc:
             _keep_last_known_good(current_path, current_signature, "Extensions config at %s changed but could not be loaded (%s)", current_path, _describe_load_failure(exc))
@@ -932,22 +932,22 @@ def get_extensions_config() -> ExtensionsConfig:
         return loaded
 
 
-#: Serializes read-modify-write cycles on ``extensions_config.json`` across every
-#: writer. Both the skills router (skill enable/disable) and the MCP router
-#: (server config updates) read this file, merge a change and write it back.
-#: While each RMW ran inline on the event loop they were implicitly serialized;
-#: once a writer offloads its RMW to a worker thread the loop is free to
-#: interleave the other writer inside the read->write window, and the second
-#: write silently drops the first one's change.
+#: 将每个: 写入器 ``extensions_config.json``
+#上的读取- 修改- 写入周期序列化。 无论是技能路由器( 技能启用/ 失效),
+#还是 MCP 路由器: (服务器配置更新) 读取此文件， 合并更改并写回。
+#: 虽然每个 RMW 在事件环线上运行，但被暗地里连载;
+#:一旦一个作家将其 RMW 卸下给一个工人
+#线程，循环就可以自由:将另一个作家放入读取-
+#>写出窗口内，第二个:默地写出第一个变化。
 #:
-#: This is a ``threading.Lock`` rather than an ``asyncio.Lock``, and it must be
-#: acquired *inside* the worker that performs the RMW. An asyncio lock held
-#: around ``await asyncio.to_thread(...)`` protects only the awaiting task: if
-#: that task is cancelled the context manager releases immediately while the
-#: worker thread keeps writing, letting a second writer in. Owning the lock from
-#: the worker keeps it held until the write and reload actually finish. It also
-#: has no event-loop affinity, so writers running on different loops still
-#: exclude each other.
+#: 这是 ``threading.Lock`` 而不是 ``asyncio.Lock``,
+#必须: 获得 * 执行 RMW 的工人。 所持的
+#Asyncio 锁: 左右 ``await asyncio.to_thread(...)``
+#仅保护等待的任务: 如果: 取消该任务， 则上下文管理
+#器立即释放， 而: 工人线程则继续写作， 让第二个作家进入。 拥有锁从。
+#:工人一直保持到写出并重新装入实际完
+#成。它也:没有事件-loop亲和，所以
+#作者运行在不同循环上仍然:相互排斥。
 extensions_config_write_lock = threading.Lock()
 
 

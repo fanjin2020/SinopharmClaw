@@ -16,8 +16,8 @@ rs.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The composer's model selector is irrelevant to stop gating; keep the
-// react-query + network machinery out of the way entirely.
+// 作曲家的型号选择器与停止取笑无关。
+// 使反应-平滑+网络机械完全远离。
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
     models: [],
@@ -119,16 +119,16 @@ describe("InputBox stop gating (runs:cancel)", () => {
   });
 
   it("keeps the base Submit accessible name when stop is not denied", () => {
-    // Regression: passing an explicitly-undefined aria-label clobbered
-    // PromptInputSubmit's default aria-label="Submit" via JSX spread,
-    // stripping the submit control's accessible name in every
-    // non-denied state (e2e locates the button by that name). Query by
-    // role + name so the assertion resolves the accessible name the
-    // same way e2e and assistive tech do, not via the raw attribute.
+    // 递回:通过一个明确未定义的 aria- label 块
+    // PromptInputSubmit 默认 aria- label
+    // =" 提交",通过 JSX 展开， 将提交控制器的可访
+    // 问名称从每个不可拒绝状态中剥去(e2e 以该名称定位按钮)。
+    // 以角色+名称进行查询， 这样断言就可以解决可访问名称。
+    // e2e和辅助技术的相同方式，而不是通过原始属性。
     renderComposer({ onStop: rs.fn() });
 
-    // getByRole throws when no button exposes the "Submit" accessible
-    // name, which is exactly the regression being guarded.
+    // getByRole 当没有按钮暴露出"投降"
+    // 可访问的名称时会抛出，这恰恰是被守护的回归。
     const submit = screen.getByRole("button", { name: "Submit" });
     expect(submit.tagName).toBe("BUTTON");
   });

@@ -57,9 +57,9 @@ class TestNotificationDeliveryRepository:
 
     @pytest.mark.anyio
     async def test_enqueue_is_idempotent_per_run_event_target(self, repo):
-        # (task_run_id, event, provider, target) is the idempotency key the
-        # issue design calls for: a retried completion hook must not enqueue
-        # a second notification for the same outcome.
+        # (task_run_id,事件， 提供方，
+        # 目标)是: 幂等性关键是问题设计要求:重
+        # 试完成钩不得为同样的结果发出第二次通知。
         first = await repo.enqueue(**_enqueue_kwargs())
         second = await repo.enqueue(**_enqueue_kwargs(payload={"summary": "different"}))
 
@@ -98,8 +98,8 @@ class TestNotificationDeliveryRepository:
 
     @pytest.mark.anyio
     async def test_claim_leaves_excluded_providers_pending_for_their_lease_holder(self, repo):
-        # Under the IM leader lease an instance that does not hold a provider's
-        # transport leaves its rows to the holder instead of claiming and parking them.
+        # 根据 IM 领导人租赁的一例，不持有提供
+        # 方的运输权留给持有人，而不是主张和停放。
         await repo.enqueue(**_enqueue_kwargs(provider="wecom"))
         await repo.enqueue(**_enqueue_kwargs(provider="feishu", target="ou_owner"))
 
@@ -168,8 +168,8 @@ class TestNotificationDeliveryRepository:
         claimed = await racing_repo.claim_due_deliveries(now=datetime.now(UTC), limit=10)
 
         assert fired["done"] is True
-        # Exactly one row remains for this worker; the rival-owned row must
-        # not be in the result set even though the due-id view still saw it.
+        # 这名工人只留下一行。竞争对手拥有的一行，即
+        # 使正当观点仍然看到，也绝不能在设定的结果中。
         assert len(claimed) == 1
 
     @pytest.mark.anyio
@@ -195,7 +195,7 @@ class TestNotificationDeliveryRepository:
         stuck = await repo.enqueue(**_enqueue_kwargs(task_run_id="run-stuck"))
         await repo.claim_due_deliveries(now=datetime.now(UTC), limit=1)
 
-        # Freshly claimed rows are not stale yet.
+        # 新提出的一行尚未停止。
         assert await repo.reset_stale_sending_rows(now=datetime.now(UTC), timeout=timedelta(minutes=10)) == 0
 
         assert await repo.reset_stale_sending_rows(now=datetime.now(UTC) + timedelta(minutes=11), timeout=timedelta(minutes=10)) == 1
@@ -247,8 +247,8 @@ class TestNotificationDeliveryRepository:
 
     @pytest.mark.anyio
     async def test_mark_failed_terminal_finalises_at_once_whatever_the_budget(self, repo):
-        # Used when the delivery can never become valid again (the owner
-        # disconnected the target): no backoff, no parking, budget untouched.
+        # 当交付永远无法再次成为有效时使用(所有者断
+        # 开目标):没有后退，没有停车，预算未被改变。
         delivery = await repo.enqueue(**_enqueue_kwargs())
 
         claimed = (await repo.claim_due_deliveries(now=datetime.now(UTC), limit=1))[0]
@@ -262,8 +262,8 @@ class TestNotificationDeliveryRepository:
 
     @pytest.mark.anyio
     async def test_terminal_states_are_sticky(self, repo):
-        # A late write from a crash handler or a stale claimant must neither
-        # reopen a finished row nor relabel it.
+        # 失事处理者或 Stale 索赔人的逾期写作既
+        # 不必须重新打开一行已填好，也不能重新贴上标签。
         dropped = await repo.enqueue(**_enqueue_kwargs())
         dropped_claim = (await repo.claim_due_deliveries(now=datetime.now(UTC), limit=1))[0]
         await repo.mark_failed(dropped["id"], claim_token=dropped_claim["claim_token"], error="target is no longer connected", terminal=True)
@@ -341,7 +341,7 @@ class TestNotificationDeliveryRepository:
             updated = await repo.mark_failed(claimed[0]["id"], claim_token=claimed[0]["claim_token"], error="boom")
 
         assert updated["status"] == "failed"
-        # A failed (exhausted) row is never claimed again.
+        # 失败( 已耗尽) 行再也不会被要求。
         assert await repo.claim_due_deliveries(now=datetime.now(UTC) + timedelta(days=1), limit=1) == []
 
     @pytest.mark.anyio

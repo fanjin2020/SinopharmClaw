@@ -1,9 +1,9 @@
 /**
- * Shared mock helpers for E2E tests.
+ * 共享模拟助推器，用于 E2E 测试。
  *
- * Intercepts all LangGraph / Backend API endpoints so tests can run without
- * a real backend.  Each test file imports `mockLangGraphAPI` and
- * `handleRunStream` from here.
+ * 截取全部 LangGraph /后端 API 端点，这样测试就可以
+ * 运行而不有一个真正的后端。 每个测试文件导入 `mockLangGraphAPI`
+ * 和 `handleRunStream` 从这里。
  */
 
 import { readFileSync } from "node:fs";
@@ -14,25 +14,25 @@ import type { Page, Route } from "@playwright/test";
 import type { GoalState, ThreadGoalOutcome } from "@/core/threads/types";
 
 // ---------------------------------------------------------------------------
-// Constants — deterministic IDs used across tests
+// 常数——通过测试使用的确定性身份证
 // ---------------------------------------------------------------------------
 
 export const MOCK_THREAD_ID = "00000000-0000-0000-0000-000000000001";
 export const MOCK_THREAD_ID_2 = "00000000-0000-0000-0000-000000000002";
 export const MOCK_SIDECAR_THREAD_ID = "00000000-0000-0000-0000-0000000000aa";
 export const MOCK_RUN_ID = "00000000-0000-0000-0000-000000000099";
-// Keep in sync with frontend runtime thread utils and the backend thread_meta
-// constant; the mock must mirror the same metadata contract for pin ordering.
+// 与前端运行时会话utils和后端 thread_meta
+// 常数保持同步。模拟必须照出相同的元数据定出针头的合同。
 export const THREAD_PINNED_METADATA_KEY = "deerflow_pinned";
 
-// Keep in sync with frontend runtime thread utils and the backend thread_meta
-// constant; the mock must mirror the same metadata contract for project
+// 与前端运行时会话utils和后端 thread_meta
+// 常数保持同步。模拟必须照搬相同的元数据项目合同
 // membership.
 export const THREAD_PROJECT_METADATA_KEY = "deerflow_project_id";
 
 /**
- * The keys the Gateway's POST /history head may carry, from the goal contract
- * the backend router test also reads (`contracts/thread_goal_contract.json`).
+ * 钥匙网关's POST /history 头部可能携带，从球门合同中，后端路由器测试
+ * 也读作(`contracts/thread_goal_contract.json`).
  */
 const HISTORY_HEAD_KEYS: readonly string[] = (
   JSON.parse(
@@ -51,7 +51,7 @@ const MOCK_AUTH_USER = {
 };
 
 // ---------------------------------------------------------------------------
-// Types
+// 类型
 // ---------------------------------------------------------------------------
 
 export type MockThread = {
@@ -64,11 +64,11 @@ export type MockThread = {
   artifacts?: string[];
   goal?: GoalState | Record<string, unknown> | null;
   /**
-   * The record of a met goal (`mockGoalOutcome`). Runs keep it, like the
-   * backend; PUT and DELETE /goal drop it.
+   * 已实现入球的记录 `mockGoalOutcome`. runs keep
+   * it, 如后端。 PUT 和 DELETE /goal 将其放下。
    */
   goal_outcome?: ThreadGoalOutcome | null;
-  /** Thread search `unread` (a server-originated run changed since it was opened); default false. */
+  /** 会话搜索 `unread` (自开通以来服务器原生的运行更改了);默认 false. */
   unread?: boolean;
 };
 
@@ -147,13 +147,13 @@ export type MockAPIOptions = {
   agents?: MockAgent[];
   skills?: MockSkill[];
   scheduledTasks?: MockScheduledTask[];
-  /** Initial run history per task id (newest first), served by the runs route. */
+  /** 初始运行历史每任务id(最新第一),由运行路线服务。 */
   scheduledTaskRuns?: Record<string, MockScheduledTaskRun[]>;
-  /** Lifecycle events per originating chat id, served by `/api/threads/{id}/scheduled-task-events`. */
+  /** 使用寿命周期事件，每起源头聊天id,服务于 `/api/threads/{id}/scheduled-task-events`. */
   scheduledTaskEvents?: Record<string, MockScheduledTaskEvent[]>;
   /**
-   * `/api/channels/providers` entries (the list is empty and disabled when
-   * omitted). `proactive_notifications` defaults to true only for `wecom`.
+   * `/api/channels/providers` 条目(列表被省略后为空并被禁用).
+   * `proactive_notifications` 默认为 true 仅用于 `wecom`.
    */
   channelProviders?: MockChannelProvider[];
   uploadLimits?: {
@@ -166,14 +166,14 @@ export type MockAPIOptions = {
     browserControlEnabled?: boolean;
     mcpTasksEnabled?: boolean;
     knowledgeScopeSelectionEnabled?: boolean;
-    /** Existing task flags default to true; optional group notifications default to false. */
+    /** 现有任务旗默认为 true;可选组通知默认为 false。 */
     scheduledTasks?: {
       available?: boolean;
       running?: boolean;
       toolEnabled?: boolean;
       groupNotifications?: boolean;
     };
-    /** Emitted as `thread_activity`; unavailable unless enabled, so nothing polls by default. */
+    /** 被确认为 `thread_activity`;除非启用，否则无法进行，因此默认情况下没有民意调查。 */
     threadActivity?: {
       available?: boolean;
     };
@@ -181,7 +181,7 @@ export type MockAPIOptions = {
   runStreamHandler?: (route: Route) => Promise<void>;
 };
 
-/** One `/api/threads/{id}/scheduled-task-events` row; omitted fields are null. */
+/** 1行 `/api/threads/{id}/scheduled-task-events`;省略字为 null. */
 export type MockScheduledTaskEvent = {
   id: string;
   task_id: string;
@@ -208,40 +208,40 @@ export type MockChannelProvider = {
   proactive_notifications?: boolean;
 };
 
-/** One server-originated run change reported by the mocked `/api/thread-activity`. */
+/** 由服务器产生的一个运行变化，报告模拟的 `/api/thread-activity`. */
 export type MockThreadActivityEntry = {
   thread_id: string;
-  /** Default `"schedule"`; `null` is the caller's own interactive run (never listed). */
+  /** 默认 `"schedule"`; `null` 是呼叫者自己的交互运行(从未列出). */
   origin_kind?: "schedule" | "im_channel" | "github" | "extension" | null;
   status?: string;
 };
 
-/** Handles a spec can use to drive the mocked backend after `mockLangGraphAPI`. */
+/** 处理 spec可以用于驱动模拟的后端后端 `mockLangGraphAPI`. */
 export type MockAPIController = {
-  /** Add or replace a thread in the thread search results. */
+  /** 在会话搜索结果中添加或替换 a 会话。 */
   upsertThread: (thread: MockThread) => void;
-  /** A thread as the mock now stores it, e.g. the goal a PUT /goal saved. */
+  /** A 会话作为模拟现在存储它， e.g. 被保存的入球 a PUT /goal. */
   getThread: (threadId: string) => MockThread | undefined;
   /**
-   * While on, PUT and DELETE /goal return the Gateway's 409 for a thread
-   * with a run in flight.
+   * 继续 PUT 财务报告和已审计财务报表 DELETE
+   * /goal 返回网关409年的一岁会话跑去飞行
    */
   setGoalWritesBusy: (busy: boolean) => void;
-  /** Record run changes; the next activity poll after the seed returns them. */
+  /** 记录运行更改。种子后下一次的活动民调返回。 */
   pushThreadActivity: (...entries: MockThreadActivityEntry[]) => void;
-  /** Simulate a read on another device (raises `read_version`). */
+  /** 在另一个设备上模拟一个读取( 集合 `read_version` ). */
   bumpReadVersion: () => void;
   /**
-   * Replace the scheduled tasks every task route serves (the list, one task,
-   * a chat's tasks), e.g. to flip a task to paused or delete it.
+   * 替换每个任务路径所服务的任务(列表，一个任务，聊
+   * 天任务), e.g. 翻转一个任务来暂停或删除。
    */
   setScheduledTasks: (tasks: MockScheduledTask[]) => void;
-  /** Replace the lifecycle events of an originating chat. */
+  /** 替换原聊天的生命周期事件。 */
   setScheduledTaskEvents: (
     threadId: string,
     events: MockScheduledTaskEvent[],
   ) => void;
-  /** Thread ids of every `POST /api/threads/{id}/read`, in order. */
+  /** 会话分出每 `POST /api/threads/{id}/read` 个活字，以序为一。 */
   readonly readRequests: readonly string[];
 };
 
@@ -325,7 +325,7 @@ export type MockScheduledTaskRun = {
   summary?: string | null;
 };
 
-/** Fill the response fields newer backends always send, so older fixtures stay valid. */
+/** 填充响应字段新后端总是发送，所以更老测试夹具仍然有效。 */
 function scheduledTaskResponse(task: MockScheduledTask) {
   return {
     context_mode: "fresh_thread_per_run",
@@ -362,7 +362,7 @@ const CLEARABLE_TASK_FIELDS = [
   "notification_group_connection_id",
 ] as const;
 
-/** PATCH/resume semantics: a present key replaces the value; `null` clears the clearable fields. */
+/** PATCH /再取语义:一个现取键来取代值。 `null` 清除可清除的字段。 */
 function applyClearableTaskFields(
   task: MockScheduledTask,
   payload: Record<string, unknown>,
@@ -429,7 +429,7 @@ function mockMessageRunId(message: unknown, fallback: string) {
   return fallback;
 }
 
-/** The visible messages a run stream request submits. */
+/** 运行流请求提交的可见消息。 */
 export function visibleRunInputMessages(route: Route) {
   try {
     const body = route.request().postDataJSON() as {
@@ -488,7 +488,7 @@ function mockStreamMessages(
   ];
 }
 
-/** The thread a run stream request targets (path first, then the body). */
+/** 跑道请求目标会话是先走路径，然后是正体。 */
 export function runStreamThreadId(route: Route) {
   const pathThreadId = /\/threads\/([^/]+)\/runs\/stream/.exec(
     new URL(route.request().url()).pathname,
@@ -516,12 +516,12 @@ export function runStreamThreadId(route: Route) {
   }
 }
 
-/** The backend's `is_active_goal`: only an active goal is projected or met. */
+/** 后端的 `is_active_goal`:只预测或实现一个活的目标。 */
 function isActiveGoal(goal: MockThread["goal"]): goal is GoalState {
   return goal?.status === "active";
 }
 
-/** An active goal as PUT /goal stores it; `overrides` sets counts or a check. */
+/** 活动目标为 PUT /goal 存储。 `overrides` 设置计数或支票。 */
 export function mockGoal(
   objective: string,
   overrides: Partial<GoalState> = {},
@@ -541,8 +541,8 @@ export function mockGoal(
 }
 
 /**
- * The record the backend writes when it clears a met goal
- * (runtime/goal.py `build_goal_outcome`), anchored to `replyMessageId`.
+ * 记录后端在清除已实现目标(runtime/ goal.py
+ * `build_goal_outcome` )后写出，被锚定到 `replyMessageId`.
  */
 export function mockGoalOutcome(
   goal: Pick<
@@ -571,9 +571,9 @@ export function mockGoalOutcome(
 // ---------------------------------------------------------------------------
 
 /**
- * Mock all LangGraph API endpoints that the frontend calls on page load and
- * during message sending.  Without these mocks the pages would hang waiting
- * for a real backend.
+ * 模拟所有 LangGraph API 端
+ * 点，前端在页面上和发送信件时都会调用，没有
+ * 这些模拟对象，页面就会挂起等真正的后端。
  */
 export function mockLangGraphAPI(
   page: Page,
@@ -664,8 +664,8 @@ export function mockLangGraphAPI(
       available: options?.features?.threadActivity?.available ?? false,
     },
   };
-  // Thread activity feed: a run-change log ordered by `seq`, plus the
-  // per-user read clock. Cursors are "<seq>:<run id>".
+  // 会话活性种子:由 `seq` 所订购的运行更改日志，加上每个用户读
+  // 取时钟。 Cursors are "<seq>:<run id>".
   const activityLog: Array<
     Required<MockThreadActivityEntry> & { seq: number }
   > = [];
@@ -684,8 +684,8 @@ export function mockLangGraphAPI(
     ];
   };
 
-  // The materialized thread state. Like a checkpoint, it has no `goal` key
-  // before a goal is set or after a clear, and `goal_outcome` only once met.
+  // 实现状态会话，与a检查点一样，它没有 `goal` 在设定目标之
+  // 前或明确之后的钥匙， `goal_outcome` 只有一次达到。
   const threadStateValues = (thread: MockThread): Record<string, unknown> => ({
     title: thread.title ?? "Untitled",
     messages: thread.messages ?? [
@@ -705,10 +705,10 @@ export function mockLangGraphAPI(
     ...(thread.goal_outcome ? { goal_outcome: thread.goal_outcome } : {}),
   });
 
-  // The POST /history head: only the contract's `history_head_keys`, with
-  // `goal` only while active and `goal_outcome` only when achieved (threads.py
-  // get_thread_history). `artifacts` is mock-only: the real head lacks it,
-  // but the artifact specs preload their artifacts through it.
+  // 电话 POST /history 头:只有合同 `history_head_keys`,
+  // 与 `goal` 仅在活动时 `goal_outcome` 只有在实现
+  // 时(threads.py get_thread_history).
+  // `artifacts` 仅是模拟:真正的头部缺乏它，但产物的规格预先将他们的产物装入其中。
   const historyHeadValues = (thread: MockThread) => {
     const state = threadStateValues(thread);
     const projected = HISTORY_HEAD_KEYS.filter(
@@ -760,8 +760,8 @@ export function mockLangGraphAPI(
       if (thread.thread_id !== threadId) {
         return thread;
       }
-      // Preserve ``updated_at`` for pin/unpin metadata changes; the search mock
-      // below mirrors the Gateway's server-side pinned-first ordering.
+      // 给针/下针元数据的保温 ``updated_at``;
+      // 下面的搜索模拟镜像了网关服务器侧被封住的第一订单。
       updated = {
         ...thread,
         metadata: {
@@ -786,7 +786,7 @@ export function mockLangGraphAPI(
     return updated;
   };
 
-  // Auth — keep workspace tests independent from a real gateway session.
+  // Auth – 保持工作空间测试独立于一个真实的网关会话。
   void page.route("**/api/v1/auth/me", (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({
@@ -842,9 +842,9 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Thread activity feed (`GET /api/thread-activity`): 503 when unavailable,
-  // like a memory-backed Gateway; no cursor seeds; a cursor returns the
-  // logged changes after it (deduped by thread, latest last).
+  // 会话活性饲料 `GET /api/thread-activity`
+  // :503 当没有时，像内存后支撑网关。没有光标种
+  // 子。光标返回了被记录的后变化(由会话更新而来，最新为上).
   void page.route(/\/api\/thread-activity(?:\?|$)/, (route) => {
     if (route.request().method() !== "GET") {
       return route.fallback();
@@ -909,8 +909,8 @@ export function mockLangGraphAPI(
     });
   });
 
-  // Mark read (`POST /api/threads/{id}/read`): raises `read_version` only
-  // when the thread was unread, like the Gateway.
+  // 马克读作 `POST /api/threads/{id}/read`:
+  // 只有在会话未读时才提出 `read_version`,像网关一样。
   void page.route(/\/api\/threads\/[^/]+\/read$/, (route) => {
     if (route.request().method() !== "POST") {
       return route.fallback();
@@ -939,8 +939,8 @@ export function mockLangGraphAPI(
     });
   });
 
-  // Lifecycle events of an originating chat. Rows outlive their task, so
-  // this route never looks at the task list.
+  // 初始聊天的生命周期事件。 列比任务活
+  // 取长， 因此此路径从不查看任务列表。
   void page.route(
     /\/api\/threads\/[^/]+\/scheduled-task-events(?:\?|$)/,
     (route) => {
@@ -1062,7 +1062,7 @@ export function mockLangGraphAPI(
       const taskId = decodeURIComponent(
         new URL(route.request().url()).pathname.split("/").at(-2) ?? "",
       );
-      // Optional renewal body: `max_runs` / `end_at`, `null` clears that cap.
+      // 选取续发机体: `max_runs` / `end_at`, `null` 清除了该盖。
       const renewal = (() => {
         try {
           return (route.request().postDataJSON() ?? {}) as Record<
@@ -1278,7 +1278,7 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Thread search — sidebar thread list & chats list page
+  // 会话搜索 — 侧边栏会话列表和聊天列表页面
   void page.route(/\/api\/(?:langgraph\/)?threads\/search$/, async (route) => {
     let body = sortThreadSearchResults(threads).map(threadSearchResult);
 
@@ -1314,7 +1314,7 @@ export function mockLangGraphAPI(
         }
       }
     } catch {
-      // No / invalid JSON body — fall back to returning the full list.
+      // 否/无效 JSON 体相——倒回完整名单。
     }
 
     const sliced =
@@ -1327,7 +1327,7 @@ export function mockLangGraphAPI(
     });
   });
 
-  // Thread create — called when user sends first message in a new chat
+  // 会话创建——当用户在新聊天中发送第一个消息时调用
   void page.route("**/api/langgraph/threads", (route) => {
     if (route.request().method() === "POST") {
       const threadId =
@@ -1335,8 +1335,8 @@ export function mockLangGraphAPI(
           ? (route.request().postDataJSON() as { thread_id?: string } | null)
               ?.thread_id
           : undefined) ?? MOCK_THREAD_ID;
-      // Like the Gateway, a repeat create of a requested id returns the
-      // thread as it is, e.g. with the goal a /goal command saved first.
+      // 和网关一样，重复创建一个被请求的id返回会话原样，
+      // e.g. 目标a /goal 命令先被保存。
       const existing = options?.honorRequestedThreadId
         ? threads.find((thread) => thread.thread_id === threadId)
         : undefined;
@@ -1376,7 +1376,7 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Thread update (PATCH) — metadata update after creation
+  // 会话更新 PATCH -元数据创建后更新
   void page.route("**/api/langgraph/threads/*", (route) => {
     const threadId = decodeURIComponent(
       new URL(route.request().url()).pathname.split("/").at(-1) ?? "",
@@ -1435,17 +1435,17 @@ export function mockLangGraphAPI(
         project_id?: string;
       };
       const threadId = body.thread_id ?? MOCK_SIDECAR_THREAD_ID;
-      // The backend stamps `metadata.deerflow_project_id` from the assigned
-      // project_id column; mirror that so project membership is readable.
+      // 后端邮票 `metadata.deerflow_project_id`
+      // 出自被分配的 project_id 一栏。镜中如此项目成员可读。
       const metadata = {
         ...body.metadata,
         ...(body.project_id
           ? { [THREAD_PROJECT_METADATA_KEY]: body.project_id }
           : {}),
       };
-      // Mirror the backend idempotency contract: a repeat POST for an
-      // existing thread_id returns the record unchanged (goal and other
-      // state intact) instead of resetting it.
+      // 镜像后端幂等性合同:对已存在的
+      // thread_id 重复 POST,返回记录
+      // 不变(目标和其他状态完整)而不再重置。
       const existing = threads.find((thread) => thread.thread_id === threadId);
       if (existing) {
         return route.fulfill({
@@ -1515,11 +1515,11 @@ export function mockLangGraphAPI(
       const threadId = decodeURIComponent(
         new URL(route.request().url()).pathname.split("/").at(-1) ?? "",
       );
-      // Mirror the gateway's `require_existing=True` ownership guard: deleting
-      // an already-removed thread 404s. `useDeleteThread` first deletes via the
-      // LangGraph route (which drops the thread_meta row) and then hits this
-      // route, so this reproduces the real double-delete 404 the frontend must
-      // treat as idempotent success.
+      // 镜像网关's `require_existing=True`
+      // 所有权守护:删除已删除的会话 404 s.
+      // `useDeleteThread` 先通过 LangGraph 路线删除
+      // (该路线将 thread_meta 行降下),再点击这条路
+      // 线，因此这复制了真正的双去除 404 前端必须视同幂等成功。
       if (!threads.some((thread) => thread.thread_id === threadId)) {
         return route.fulfill({
           status: 404,
@@ -1535,8 +1535,8 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Projects API — Phase 1 default-empty mocks so existing specs are
-  // unaffected; project-aware specs register their own routes on top.
+  // 项目 API ——第一阶段默认空取模拟对象，因此现有的分
+  // 块不受影响。分块项目——有意识分块在上方登记自己的路线。
   void page.route(/\/api\/projects(\?|$)/, (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({
@@ -1548,10 +1548,10 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Phase 2 project/trash API — default-empty mocks so project-unaware specs
-  // are unaffected; project specs seed rows via MockAPIOptions and drive the
-  // stateful routes below (upload -> shelf -> attach -> trash -> restore ->
-  // purge mirrors the gateway's lifecycle, spec §6.5/§8).
+  // 第二阶段项目/废物 API ——默认空模拟对象，因此项目-不动规
+  // 格没有受到影响。项目种子行通过MockAPI选项，驱动下面的状态
+  // 路径(上载 - > 架 - > 附加 - > 垃圾 - > 恢复
+  // - > 清洗镜像网关的生命周期， spec 第6.5/§8段)。
 
   const json = (status: number, body: unknown) => ({
     status,
@@ -1588,10 +1588,10 @@ export function mockLangGraphAPI(
     return route.fulfill(json(200, project));
   });
 
-  // Registered after the catch-all ``/api/projects/{id}`` route so the last-
-  // registered-wins order lets ``config`` resolve here instead of 404ing as
-  // a project id — the gateway declares the route before ``/{project_id}``
-  // for the same reason.
+  // 登记在全覆盖 ``/api/projects/{id}``
+  // 路线之后，所以最后的注册-赢命令 ``config`` 让
+  // 此处解决，而不是作为项目id的404ing——网关出于同样的
+  // 原因宣布了之前 ``/{project_id}`` 的路线。
   void page.route(/\/api\/projects\/config$/, (route) => {
     if (route.request().method() !== "GET") {
       return route.fallback();
@@ -2057,8 +2057,8 @@ export function mockLangGraphAPI(
       });
     }
 
-    // Every goal write also drops the met record (runtime/goal.py
-    // write_thread_goal), so an older "Goal met" cannot come back.
+    // 每个入球写出也都会降低甲板记录(runtime/ goal.py
+    // write_thread_goal ),因此一个更老的"入球"无法再出现。
     if (route.request().method() === "DELETE") {
       if (matchingThread) {
         matchingThread.goal = null;
@@ -2103,9 +2103,9 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Token usage — the chat header polls this per thread. Without a mock the
-  // request falls through to a gateway that is not running under Playwright,
-  // and a 401 there redirects the whole page to /login mid-test.
+  // 用户名: 聊天头投票数会话。没有模拟请求的完成
+  // 是网关无法运行在下面 Playwright,然后
+  // 一个401将整页重定向到 /login 中试。
   void page.route("**/api/threads/*/token-usage", (route) => {
     if (route.request().method() === "GET") {
       const threadId = /\/api\/threads\/([^/]+)\/token-usage/.exec(
@@ -2129,7 +2129,7 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // MCP background tasks — same fallthrough-to-401 problem as token-usage.
+  // MCP 背景任务——与符用相同的倒入------------------------------------------------ 问题。
   void page.route("**/api/threads/*/mcp-tasks*", (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({
@@ -2141,8 +2141,8 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Workspace changes — the run-scoped badge query. Unmocked it 401s against
-  // the absent gateway and the fetcher redirects the page to /login.
+  // 工作空间变化——运行范围徽章查询。 解密了它401s
+  // 与缺席网关，取取出者将页面重定向为 /login.
   void page.route("**/api/threads/*/runs/*/workspace-changes*", (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({
@@ -2168,11 +2168,11 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Thread history — useStream fetches state history on mount
+  // 会话历史—— useStream 取出上山的州史。
   void page.route("**/api/langgraph/threads/*/history", (route) => {
     const url = route.request().url();
 
-    // For threads that exist in our mock data, return history with messages
+    // 对于我们模拟数据中存在的会话，回回历史与消息
     const matchingThread = threads.find((t) => url.includes(t.thread_id));
     if (matchingThread) {
       return route.fulfill({
@@ -2190,7 +2190,7 @@ export function mockLangGraphAPI(
       });
     }
 
-    // New threads — empty history
+    // 新建会话-空历史。
     return route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -2198,7 +2198,7 @@ export function mockLangGraphAPI(
     });
   });
 
-  // Thread state — getState for individual thread
+  // 会话州—— getState 针对个人会话
   void page.route("**/api/langgraph/threads/*/state", (route) => {
     const url = new URL(route.request().url());
     const threadId = decodeURIComponent(url.pathname.split("/").at(-2) ?? "");
@@ -2250,9 +2250,9 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // The URL carries a query string (e.g. `?limit=10&offset=0`), which Playwright
-  // glob `*` does NOT cross, so we match with a regex anchored to `/runs`
-  // followed by `?` or end-of-string.  This must NOT match `/runs/stream`.
+  // URL 型搭载了查询字符串 e.g. `?limit=10&offset=0`,
+  // Playwright glob `*` 做 NOT,因此我们与一个挂起的正格子搭配到 `/runs`,
+  // 然后是 `?` 或倒弦接接接。这必须 NOT 相配到 `/runs/stream`.
   void page.route(/\/api\/langgraph\/threads\/[^/]+\/runs(\?|$)/, (route) => {
     if (route.request().method() === "GET") {
       const url = route.request().url();
@@ -2310,7 +2310,7 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Run stream — returns a minimal SSE response with an AI message
+  // 运行流——以 AI 消息返回最小响应 SSE。
   const handleMockRunStream =
     options?.runStreamHandler ??
     ((route: Route) => {
@@ -2330,7 +2330,7 @@ export function mockLangGraphAPI(
         metadata: existingThread?.metadata,
         messages: mockStreamMessages(route),
       });
-      // Values frames carry every set channel and no key for an unset one.
+      // 值框包含每个设定的通道，没有未设定的通道的密钥。
       return handleRunStream(route, {
         ...(goal ? { goal } : {}),
         ...(goalOutcome ? { goal_outcome: goalOutcome } : {}),
@@ -2343,9 +2343,9 @@ export function mockLangGraphAPI(
     handleMockRunStream,
   );
 
-  // Models list — model picker dropdown
-  // Agent settings also read these catalogs. Keep ordinary UI specs independent
-  // of any real Gateway listening locally; catalog-specific specs override them.
+  // 模型列表 — 模型取取器下放智能体设置也读取这些目录。
+  // 保持普通 UI 的 specs独立于任何真实网
+  // 关本地监听。 分类特定 specs 凌驾于它们之上。
   void page.route("**/api/subagents", (route) =>
     route.request().method() === "GET"
       ? route.fulfill({ json: { subagents: [] } })
@@ -2371,8 +2371,8 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // General UI specs do not choose a model. Model-control specs can override
-  // this preview just as they override the empty model list above.
+  // 通用 UI 的 specs 不选择模型。 模型控制
+  // specs 可以在上面覆盖空模型列表时覆盖此预览。
   void page.route("**/api/models/resolve", (route) => {
     if (route.request().method() === "POST") {
       return route.fulfill({
@@ -2389,9 +2389,9 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Feature flags — frontend gates UI (e.g. agents/browser) on these. Default to
-  // enabled so existing tests exercise the normal path; tests that need the
-  // disabled state override this route after calling mockLangGraphAPI.
+  // 特性旗 — 前端门 UI ( e.g. 代理/ 浏览器)。
+  // 默认可以让现有的测试能够运行正常路径。 需要禁用状态的测试
+  // 在调用 mockLangGraphAPI 后会超过此路径。
   void page.route("**/api/features", (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({
@@ -2447,7 +2447,7 @@ export function mockLangGraphAPI(
     route.fulfill({ json: { mcp_servers: {} } }),
   );
 
-  // Skills list — capability center and slash autocomplete
+  // 技能清单——能力中心和自裁完成
   void page.route("**/api/capabilities/catalog", (route) =>
     route.fulfill({
       contentType: "application/json",
@@ -2692,7 +2692,7 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Follow-up suggestions — input box auto-suggest after AI response
+  // 后续建议——输入框自动建议 AI 后
   void page.route("**/api/threads/*/suggestions", (route) => {
     if (route.request().method() === "POST") {
       return route.fulfill({
@@ -2704,7 +2704,7 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Agents list — sidebar & gallery page
+  // 智能体列表 — 侧边栏和相册页面
   void page.route("**/api/agents", (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({
@@ -2716,7 +2716,7 @@ export function mockLangGraphAPI(
     return route.fallback();
   });
 
-  // Individual agent — agent chat page
+  // 个人智能体-智能体聊天页
   void page.route("**/api/agents/*", (route) => {
     if (route.request().method() === "GET") {
       const url = route.request().url();
@@ -2749,7 +2749,7 @@ export function mockLangGraphAPI(
         activityLog.push({
           seq: activitySeq,
           thread_id: entry.thread_id,
-          // Server-originated unless a spec passes `null` (an interactive run).
+          // 除非一个光谱通过 `null` (交互式运行),否则由服务器生成。
           origin_kind:
             entry.origin_kind === undefined ? "schedule" : entry.origin_kind,
           status: entry.status ?? "success",
@@ -2776,8 +2776,8 @@ export function mockLangGraphAPI(
 // ---------------------------------------------------------------------------
 
 /**
- * Build a minimal SSE stream that the LangGraph SDK can parse.
- * The stream returns a single AI message: "Hello from DeerFlow!".
+ * 构建一条最小的 SSE 溪流，由 LangGraph SDK 来解析。
+ * 溪回一单曲 AI 消息:"你好从 DeerFlow!".
  */
 export function handleRunStream(
   route: Route,

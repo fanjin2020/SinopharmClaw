@@ -38,7 +38,7 @@ def _read(runtime, **kwargs) -> str:
 
 def test_following_the_markers_reads_the_whole_file_without_gap_or_overlap(tmp_path, monkeypatch) -> None:
     runtime = _local_runtime(tmp_path)
-    lines = [f"{i:05d} " + "x" * (50 + i % 7) for i in range(1, 2601)]  # 2,600 lines of ~57 chars, > 150k chars
+    lines = [f"{i:05d} " + "x" * (50 + i % 7) for i in range(1, 2601)]  # 2 600行~57字符， > 150克字符
     content = "\n".join(lines) + "\n"
     (tmp_path / "uploads" / "long.txt").write_text(content, encoding="utf-8", newline="\n")
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
@@ -80,8 +80,8 @@ def _follow_markers(runtime, content: str) -> tuple[str, list[str]]:
             segments.append(result if result.endswith("\n") else result + "\n")
             return "".join(segments), forms
         if "cut inside line" in result:
-            # A fallback cut ends mid-line and its marker starts with a newline;
-            # drop the partial line, the continuation re-reads it whole.
+            # A 回退切出中线并用新线开始其标记;
+            # 将部分行，续作再读为全行。
             kept = result[: result.find("\n... [truncated:")]
             kept = kept[: kept.rfind("\n") + 1]
         else:
@@ -96,7 +96,7 @@ def _follow_markers(runtime, content: str) -> tuple[str, list[str]]:
             assert "... [truncated:" not in line, "a single-line read the marker promised came back truncated"
             segments.append(line + "\n")
             if whole.group(3) is None:
-                return "".join(segments), forms  # that line was the last one
+                return "".join(segments), forms  # 这条线是最后一道
             kwargs = {"start_line": int(whole.group(3))}
             continue
         match = _CONTINUE.search(result)
@@ -133,7 +133,7 @@ def test_a_line_longer_than_max_chars_is_pointed_at_bash_not_at_a_read(tmp_path,
     assert "cut inside line 2 of 302 lines" in result
     assert "Continue with start_line" not in result and "Read that line whole" not in result
     assert "cut -c" in result
-    # No read_file call can return that line whole, so bash is the only honest pointer.
+    # 号码 read_file 的电话可以回那条线，所以击打是唯一诚实的指针。
     assert "... [truncated:" in _read(runtime, start_line=2, end_line=2)
 
 
@@ -141,7 +141,7 @@ def test_a_ranged_read_ending_in_a_blank_line_reports_the_full_span(tmp_path, mo
     runtime = _local_runtime(tmp_path)
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
-    content = "".join(f"{i:05d} " + "x" * 51 + "\n" for i in range(1, 3001)) + "\n"  # 3,001 lines, the last one blank
+    content = "".join(f"{i:05d} " + "x" * 51 + "\n" for i in range(1, 3001)) + "\n"  # 3 001行，最后一行空白
     (tmp_path / "uploads" / "long.txt").write_text(content, encoding="utf-8", newline="\n")
     assert "of 3001 lines" in _read(runtime)
     assert "of 2-3001 lines" in _read(runtime, start_line=2)
@@ -181,7 +181,7 @@ def test_a_start_line_only_read_cut_inside_the_files_last_line_names_nothing_fur
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
     content = "a\n" + "x" * 40000 + "\n" + "y" * 49900 + "\n"
     (tmp_path / "uploads" / "long.txt").write_text(content, encoding="utf-8", newline="\n")
-    result = _read(runtime, start_line=2)  # no end_line: the read runs to the end of the file
+    result = _read(runtime, start_line=2)  # 否 end_line: 读取到文件的结尾
     assert "cut inside line 3 of 2-3 lines" in result
     assert "Read that line whole with start_line=3, end_line=3]" in result
     assert "then continue" not in result
@@ -192,7 +192,7 @@ def test_a_blank_line_named_by_a_marker_reads_as_empty_not_as_past_the_end(tmp_p
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
     lines = [f"{i:05d} line" for i in range(1, 1099)] + ["y" * 49800, ""] + [f"{i:05d} after" for i in range(1, 401)]
-    content = "\n".join(lines) + "\n"  # line 1100 is blank, 400 lines follow it
+    content = "\n".join(lines) + "\n"  # 11100行是空白的,400行跟着它
     (tmp_path / "uploads" / "long.txt").write_text(content, encoding="utf-8", newline="\n")
     result = _read(runtime, start_line=958, end_line=1100)
     assert "Read that line whole with start_line=1099, end_line=1099, then continue with start_line=1100]" in result

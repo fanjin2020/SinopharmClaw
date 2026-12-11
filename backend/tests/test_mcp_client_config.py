@@ -157,8 +157,8 @@ def test_build_servers_config_drops_only_the_server_with_an_illegal_header(caplo
     with caplog.at_level(logging.ERROR, logger="deerflow.mcp.client"):
         servers_config = build_servers_config(config)
 
-    # One bad server does not take the others down with it, and the log that
-    # explains the drop does not carry the value either.
+    # 一个坏服务器不会用它来取下其他
+    # 的，解释投放的日志也不会带出值。
     assert set(servers_config) == {"healthy"}
     assert "static-secret" not in caplog.text
 

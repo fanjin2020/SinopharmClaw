@@ -61,9 +61,9 @@ SUBAGENT_RECEIPT_VERDICT_KEY = "subagent_receipt_verdict"
 SUBAGENT_ACCEPTANCE_VERDICT_KEY = "subagent_acceptance_verdict"
 SUBAGENT_METADATA_TEXT_MAX_CHARS = 2000
 
-#: The producer always emits ``hashlib.sha256(...).hexdigest()`` — 64
-#: lowercase hex chars. Readers enforce the same shape so a corrupted
-#: relay value cannot masquerade as a digest.
+#:出品人总是出品 ``hashlib.sha256(...).hexdigest()``
+#——64:小写六分法字符。
+#读者执行同一种形状，这样就堕落了:接力值不能被伪装成文摘。
 _SHA256_HEX_RE = re.compile(r"[0-9a-f]{64}")
 
 SubagentStatusValue = Literal[
@@ -74,12 +74,12 @@ SubagentStatusValue = Literal[
     "polling_timed_out",
 ]
 
-#: Enumeration of every value ``subagent_status`` may take. Mirrors the
-#: ``valid_status_values`` array in the shared fixture; the contract test
-#: pins them against each other. Capped runs do NOT get their own status
-#: value (#3875 Phase 2): a cap that still produced output is ``completed``
-#: and a cap with no output is ``failed``, with the reason carried on the
-#: additive ``subagent_stop_reason`` field so old consumers keep working.
+#: 每一个值 ``subagent_status`` 的编号可能取取出。
+#镜像共享测试夹具中的: ``valid_status_values`` 阵
+#列。 合同测试: 将它们相接而来。 Capped runs do NOT 获
+#得自己的状态: 值 #3875 第2阶段: 仍然输出的上限为
+#``completed``; 和无输出的上限为 ``failed``, 其原因载在了。
+#:添加剂 ``subagent_stop_reason`` 田地，所以老消费者继续工作。
 SUBAGENT_STATUS_VALUES: tuple[SubagentStatusValue, ...] = (
     "completed",
     "failed",
@@ -88,8 +88,8 @@ SUBAGENT_STATUS_VALUES: tuple[SubagentStatusValue, ...] = (
     "polling_timed_out",
 )
 
-#: Why a guardrail cap ended a run early. Carried on the additive
-#: ``subagent_stop_reason`` field, never as a status enum value.
+#:为什么护栏盖提前结束了跑道。 载入添加剂上:
+#``subagent_stop_reason`` 字段，从不作为状态enum值。
 SubagentStopReasonValue = Literal["token_capped", "turn_capped", "loop_capped", "model_length_capped"]
 
 SUBAGENT_STOP_REASON_VALUES: tuple[SubagentStopReasonValue, ...] = (
@@ -99,8 +99,8 @@ SUBAGENT_STOP_REASON_VALUES: tuple[SubagentStopReasonValue, ...] = (
     "model_length_capped",
 )
 
-#: Human-readable label folded into the model-visible result text when a cap
-#: fired, e.g. ``Task Succeeded (capped: token budget). Result: ...``.
+#: 人可读标签被折叠入模型-可见结果文本中，当一个盖:被发， e.g.
+#``Task Succeeded (capped: token budget). Result:...``.
 _STOP_REASON_LABELS: dict[SubagentStopReasonValue, str] = {
     "token_capped": "token budget",
     "turn_capped": "turn budget",
@@ -108,21 +108,21 @@ _STOP_REASON_LABELS: dict[SubagentStopReasonValue, str] = {
     "model_length_capped": "model output length limit",
 }
 
-#: Statuses that carry a recoverable result in ``subagent_result_brief`` /
-#: ``subagent_result_sha256``. Only ``completed`` — and a capped run that
-#: produced usable partial work surfaces as ``completed`` (+ ``stop_reason``),
-#: so its work survives on the wire the same way a clean success does. Other
-#: non-completed statuses carry only ``subagent_error``.
+#: 具有可收回结果的状态 ``subagent_result_brief`` /
+#: ``subagent_result_sha256``仅使用 ``completed``
+#——并封顶跑道:生产出可用部分活出表面为: ``completed``
+#(+ ``stop_reason``),:所以它的工作在线上生存，就像一
+#个干净的成功一样。其他:未完成状态只携带 ``subagent_error``.
 _RESULT_BEARING_STATUSES: frozenset[SubagentStatusValue] = frozenset({"completed"})
 
-#: Read-side normalization for status values that previously appeared in
-#: checkpointed thread history but are no longer produced. ``max_turns_reached``
-#: was emitted by Phase 1 (#3949) and lives in persisted
-#: ``ToolMessage.additional_kwargs``; #3980 removed it from the producer and the
-#: contract fixture, but the reader still maps it to its Phase 2 cap equivalent
-#: so historical data resolves terminally (with the cap on ``stop_reason``)
-#: instead of stranding as ``in_progress`` in the delegation ledger. The frontend
-#: ``subtask-result.ts`` keeps a parallel deprecated alias for the same reason.
+#: 读取边正常化， 以表示先前出现在: 检查了会话历史，但不再生
+#产。 ``max_turns_reached``: 由第一阶段#
+#3949 发布， 生活持续: ``ToolMessage.additional_kwargs``;
+##3980 将其从制作人和合
+#同中移除: 测试夹具， 但读者仍然将其映射到第二阶段的等值封顶。
+#:所以历史数据最终解决(封顶为 ``stop_reason`` ):而不是在
+#代表团分类账中被搁浅为 ``in_progress``. 前端:
+#``subtask-result.ts`` 出于同样的原因，保持了平行被贬损的别名。
 _LEGACY_STATUS_NORMALIZATION: dict[str, SubagentStopReasonValue] = {
     "max_turns_reached": "turn_capped",
 }
@@ -186,8 +186,8 @@ def make_subagent_additional_kwargs(
     if status in _RESULT_BEARING_STATUSES and isinstance(result, str) and result.strip():
         payload[SUBAGENT_RESULT_BRIEF_KEY] = _bound_metadata_text(result)
         payload[SUBAGENT_RESULT_SHA256_KEY] = hashlib.sha256(result.encode("utf-8")).hexdigest()
-    # Only ``completed`` (a clean success, or a capped run whose partial work
-    # survived) suppresses the error blob; every other status carries it.
+    # 只有 ``completed`` (一个干净的成功，或者一个部
+    # 分工作活下来的被封顶的跑)压制了错误。其他每一个状态都带有错误。
     if status != "completed" and isinstance(error, str) and error.strip():
         payload[SUBAGENT_ERROR_KEY] = _bound_metadata_text(error)
     if stop_reason is not None:
@@ -272,9 +272,9 @@ def format_subagent_result_message(
         detail = error_text or "Task polling timed out."
         return detail, detail
 
-    # ``failed`` — including a turn-capped run that produced no usable output
-    # (``stop_reason=turn_capped``): the cap note is folded in so the lead can
-    # tell a broken subagent from one that simply ran out of turn budget.
+    # ``failed`` ——包括一个没有可使用输出的转盘
+    # ``stop_reason=turn_capped`` 跑道: 起盘的回盘被折叠起来，
+    # 以便主角能从一个简单的转盘预算用完的回盘中分辨出一个被打破的子智能体。
     detail = error_text or "Task failed."
     if capped:
         if detail == "Task failed.":
@@ -291,13 +291,13 @@ def read_subagent_result_metadata(
     if not additional_kwargs:
         return None
     raw_status = additional_kwargs.get(SUBAGENT_STATUS_KEY)
-    # Legacy checkpointed values (#3949) are no longer produced (#3980) but
-    # survive in persisted history. Normalize them before the validity check so
-    # they resolve terminally instead of returning ``None`` (which would strand
-    # the delegation entry as ``in_progress``). A legacy ``max_turns_reached``
-    # carried a recovered partial, so a payload that still has ``result_brief``
-    # maps to the Phase 2 ``completed + turn_capped`` shape (partial survives on
-    # the wire); one with no result maps to ``failed + turn_capped``.
+    # 遗留值检查值( 以#3949不再生产(#3980),但生存在持续
+    # 的历史中。在有效性检查前使其正常化，以便最终解决而不是返回
+    # ``None`` (将代表团的条目标为: ``in_progress``
+    # 遗产 ``max_turns_reached`` 带了部分
+    # 回收的所以请求数据仍然有，没有 ``result_brief``
+    # 地图为第2阶段 ``completed + turn_capped`` 形状(部
+    # 分活于铁丝网上);无结果地图为 ``failed + turn_capped``.
     legacy_stop_reason = _LEGACY_STATUS_NORMALIZATION.get(raw_status) if isinstance(raw_status, str) else None
     if legacy_stop_reason is not None:
         raw_result_brief = additional_kwargs.get(SUBAGENT_RESULT_BRIEF_KEY)
@@ -316,7 +316,7 @@ def read_subagent_result_metadata(
             payload["result_sha256"] = raw_hash
     if status != "completed" and isinstance(raw_error, str) and raw_error.strip():
         payload["error"] = _bound_metadata_text(raw_error)
-    # An explicit stop_reason on the wire wins; else the synthesized legacy reason.
+    # 铁丝网上的明确 stop_reason 获胜。否则合成后遗症的原因。
     raw_stop_reason = additional_kwargs.get(SUBAGENT_STOP_REASON_KEY)
     if isinstance(raw_stop_reason, str) and raw_stop_reason in SUBAGENT_STOP_REASON_VALUES:
         payload["stop_reason"] = raw_stop_reason

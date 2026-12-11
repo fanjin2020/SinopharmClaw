@@ -42,9 +42,9 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
-# One base64 chunk stays well under Linux MAX_ARG_STRLEN (128 KiB per argv entry),
-# and 60000 is a multiple of 4 so each chunk is a self-contained base64 unit whose
-# decoded bytes concatenate losslessly.
+# 一个碱基64块在Linux MAX_ARG_STRLEN (128
+# KiB per argv 条目)下保存得非常好，而60000是4的倍数，
+# 因此每个块是一个自成一体的碱基 64单元，其解码的字节节节收缩失落。
 _B64_CHUNK = 60000
 
 
@@ -61,8 +61,8 @@ class BoxliteBox(Sandbox):
             per-call ``env`` (request-scoped secrets).
     """
 
-    #: Every call is a fresh ``sh -lc`` exec in the box — no shell state
-    #: survives into the next command.
+    #:每一次呼叫都是新出 ``sh -lc`` 的"
+    #快取"("快取")——没有外壳状态:活入下个指令。
     persistent_shell_sessions = False
 
     TERMINAL_ERROR_MARKERS = (
@@ -110,7 +110,7 @@ class BoxliteBox(Sandbox):
             return False
         return any(marker in msg for marker in cls.TERMINAL_ERROR_MARKERS)
 
-    # ── bridge helpers ──────────────────────────────────────────────────
+    # 桥上帮手
 
     def _exec(
         self,
@@ -155,7 +155,7 @@ class BoxliteBox(Sandbox):
         with self._lock:
             return self._closed
 
-    # ── path safety (mirrors community/e2b_sandbox) ─────────────────────
+    # · 道路安全(镜像社区/ e2b_sandbox )
 
     @staticmethod
     def _guard_traversal(path: str) -> str:
@@ -168,11 +168,11 @@ class BoxliteBox(Sandbox):
         return normalized
 
     def _resolve_path(self, path: str) -> str:
-        # The provider materialises the /mnt/user-data prefix on the box rootfs,
-        # so DeerFlow's virtual paths are used as-is; we only reject traversal.
+        # 电话提供方实现 /mnt/user-data 框根的前缀，所以
+        # DeerFlow'虚拟路径被作为-is使用。我们只拒绝向外转。
         return self._guard_traversal(path)
 
-    # ── command execution ───────────────────────────────────────────────
+    # 命令执行 {}
 
     def execute_command(
         self,
@@ -193,17 +193,17 @@ class BoxliteBox(Sandbox):
         The bridge deadline produces exit code 124. SDK wait failures returned
         as ``ExecResult(exit_code=-1)`` retain -1 if they reach us first.
         """
-        _validate_extra_env(env)  # POSIX env-var key rule; raises ValueError on a bad key
+        _validate_extra_env(env)  # POSIX env-var键规则。 在坏键上起 ValueError
         if self.is_closed:
             return "Error: sandbox has been closed"
         merged_env = {**self._default_env, **(env or {})} or None
         try:
             result = self._exec("sh", "-lc", command, env=merged_env, timeout=timeout)
         except TimeoutError:
-            # The loop bridge raises builtin TimeoutError on its deadline.
-            # SimpleBox.exec converts SDK wait failures to exit_code=-1;
-            # those returned results use the nonzero-exit branch below.
-            # Match Local/AIO/Tenki's marker for the bridge timeout outcome.
+            # 环通桥在截止日期上提升了内建 TimeoutError.
+            # SimpleBox.exec转换 SDK 等失败为 exit_code =-1;.
+            # 返回的结果使用下面的非零出行分支。
+            # 匹配本地/ AIO /天基的标出桥超时结果。
             return "Error: command timed out\nExit Code: 124"
         except Exception as e:
             logger.error("Failed to execute command in BoxLite box %s: %s", self.id, e)
@@ -216,12 +216,12 @@ class BoxliteBox(Sandbox):
         else:
             output = stdout or stderr
         if result.exit_code not in (0, None):
-            # Mirror LocalSandbox: preserve a nonzero exit in the output text
-            # even when the command produced output (see e2b_sandbox).
+            # 镜像 LocalSandbox:即使命令输出时，在输
+            # 出文本中保留一个非零退出(见 e2b_sandbox.
             output = f"{output}\nExit Code: {result.exit_code}" if output else f"Command exited with code {result.exit_code}"
         return output if output else "(no output)"
 
-    # ── file operations ─────────────────────────────────────────────────
+    # QQ 文件操作QQ
 
     def read_file(
         self,
@@ -241,8 +241,8 @@ class BoxliteBox(Sandbox):
         if start_line is None and end_line is None:
             return content
         lines = split_file_lines(content)
-        # Clamp like LocalSandbox.read_file: a negative start would otherwise
-        # wrap around through Python's negative-index slicing.
+        # 类似 LocalSandbox. read_file:
+        # 负起动会被包绕到 Python 的负指数切片上。
         start = max(start_line or 1, 1)
         end = max(end_line, 0) if end_line is not None else len(lines)
         return "\n".join(lines[start - 1 : end])
@@ -261,7 +261,7 @@ class BoxliteBox(Sandbox):
                 raise OSError(f"cannot create parent of '{resolved}': {(mk.stderr or '').strip()}")
 
         b64 = base64.b64encode(data).decode("ascii")
-        if not b64:  # empty file — create/truncate without piping
+        if not b64:  # 空文件 — 不设管道创建/ truncate
             r = self._sh(f": {'>>' if append else '>'} {shlex.quote(resolved)}")
             if r.exit_code not in (0, None):
                 raise OSError(f"write '{resolved}' failed: {(r.stderr or '').strip()}")
@@ -284,9 +284,9 @@ class BoxliteBox(Sandbox):
         if stripped != allowed and not stripped.startswith(f"{allowed}/"):
             raise PermissionError(f"Access denied: path must be under '{VIRTUAL_PATH_PREFIX}': '{path}'")
 
-        # Limit the remote read itself, including a one-byte overflow probe.
-        # sh lacks pipefail: encode head's status with the payload so base64
-        # success cannot hide a missing file or a partial read failure.
+        # 限制遥控读取本身，包括一字节外溢探测器。
+        # sh缺乏管故障:编码头的状态与请求数据，所以
+        # Base64 成功无法隐藏一个缺失的文件或部分读取失败。
         script = f"{{ head -c {limit + 1} {shlex.quote(normalized)}; printf '\\n__DF_READ_STATUS__:%s\\n' \"$?\"; }} | base64"
         r = self._sh(script)
         if r.exit_code not in (0, None):
@@ -319,18 +319,18 @@ class BoxliteBox(Sandbox):
         types = ("f", "d") if include_dirs else ("f",)
         type_expr = " -o ".join(f"-type {t}" for t in types)
         hard_limit = max(max_results * 4, max_results + 50)
-        # -H follows a symlinked search root, as list_dir does.
+        # -H跟随同义搜索根，如 list_dir.
         search = f"find -H {shlex.quote(resolved)} \\( {type_expr} \\) -print 2>/dev/null"
         r = self._sh(remote_search_command(search, resolved, limit=hard_limit))
-        # A missing root or a failed find must not read as "no files matched" (#5376).
+        # 缺少根或找不到的查找不能读取为"没有匹配的文件"#5376.
         output = parse_remote_search_output(r.stdout, resolved, tool="find", limit=hard_limit)
 
         matches: list[str] = []
         root = resolved.rstrip("/") or "/"
         root_prefix = root if root == "/" else f"{root}/"
-        # Records are LF-delimited; other splitlines() boundaries can be path characters.
+        # 记录为 LF - 已限定。其他分行()边界可以是路径字符。
         for entry in output.text.split("\n"):
-            # Do NOT strip: trailing whitespace can be part of the filename.
+            # do NOT 条: 后行白空间可以是文件名的一部分。
             if not entry or (entry != root and not entry.startswith(root_prefix)):
                 continue
             if should_ignore_path_under_root(entry, root):
@@ -340,10 +340,10 @@ class BoxliteBox(Sandbox):
                 continue
             if path_matches(pattern, rel_path):
                 matches.append(entry)
-                # Look one match past the cap before deciding: returning on the
-                # max-th match cannot tell a search that held exactly
-                # ``max_results`` from one that held more, so an exhausted tree
-                # was reported as truncated.
+                # 回到最大值的比赛上， 无法从一个持有
+                # 更多数据的人身上得知究竟有多少
+                # ``max_results``, 因此，
+                # 一条被耗尽的树被报告为被截断了。
                 if len(matches) > max_results:
                     return matches[:max_results], True
         return matches, output.truncated
@@ -358,17 +358,17 @@ class BoxliteBox(Sandbox):
         case_sensitive: bool = False,
         max_results: int = 100,
     ) -> tuple[list[GrepMatch], bool]:
-        # Sanity-check a regex pattern as a Python regex at the boundary (grep uses
-        # POSIX ERE, but this catches gross errors); a literal needs no validation.
-        # grep receives the RAW pattern: -F matches it literally, -E as a regex.
+        # Sanity-检查一个正则克 Python 的图案作为边界上的一个正则克(
+        # grep用法 POSIX ERE,但这个数据捕获出总错误);一个字形不需要验证。
+        # grep接收到 RAW 模式:-F与它字面匹配,-E作为正格克。
         if not literal:
             re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
 
         resolved = self._resolve_path(path)
-        # busybox+GNU-portable flags: -r recursive, -H always print the filename
-        # (including when path is a single file), -n line numbers, -I skip
-        # binary, -E/-F regex vs fixed. --include and -m are omitted for busybox
-        # portability; glob-scoping and the result cap are applied in Python.
+        # 兼容 BusyBox 和 GNU 的参数包括 -r 递归、-H 始
+        # 终输出文件名、-n 行号、-I 跳过二进制，以及 -E/-F 选
+        # 择正则或固定字符串。为兼容 BusyBox，不用 --include
+        # 和 -m，改由 Python 限制 glob 范围及结果数量。
         flags = ["-r", "-H", "-n", "-I"]
         if not case_sensitive:
             flags.append("-i")
@@ -376,14 +376,14 @@ class BoxliteBox(Sandbox):
         total_cap = max(max_results * 4, max_results + 50)
         search = "grep " + " ".join(flags) + f" -e {shlex.quote(pattern)} {shlex.quote(resolved)} 2>/dev/null"
         r = self._sh(remote_search_command(search, resolved, limit=total_cap))
-        # A missing root, a missing grep or an unreadable tree must not read as "no matches" (#5376).
+        # 缺少根，缺失的grep或无法读取的树不得读取为"没有匹配"#5376.
         output = parse_remote_search_output(r.stdout, resolved, tool="grep", limit=total_cap)
 
         root = resolved.rstrip("/") or "/"
         root_prefix = root if root == "/" else f"{root}/"
         matches: list[GrepMatch] = []
         truncated = output.truncated
-        # Keep non-LF separators inside filenames and matched text intact.
+        # 将非 LF 分隔器保存在文件名内，匹配的文本完整无缺。
         for raw in output.text.split("\n"):
             try:
                 file_path, line_no_str, line_text = raw.split(":", 2)
@@ -396,16 +396,16 @@ class BoxliteBox(Sandbox):
             if should_ignore_path_under_root(file_path, root):
                 continue
             if glob is not None:
-                # Match the caller's real directory scope: a pattern like
-                # "src/*.js" must not broaden to every *.js in the tree. Same
-                # helper, same relative-to-root semantics as glob() above.
+                # 匹配呼叫者真实的目录范围: 一定不能将“ src/ *
+                # .js” 这样的模式扩展至树上的每一个*.js。 帮助
+                # 者相同， 相对根基语义与上面的 glob( ) 相同。
                 if file_path != root and not file_path.startswith(root_prefix):
                     continue
                 rel_path = posixpath.basename(file_path) if file_path == root else file_path[len(root) :].lstrip("/")
                 if not path_matches(glob, rel_path):
                     continue
             matches.append(GrepMatch(path=file_path, line_number=line_number, line=truncate_line(line_text)))
-            # Same one-match-past-the-cap rule as glob() above.
+            # 与上面的glob()相同的一相对-后相接-后相接规则。
             if len(matches) > max_results:
                 return matches[:max_results], True
         return matches, truncated

@@ -104,11 +104,11 @@ export function WechatQRLogin({
       void poll(code);
     };
 
-    // Defer one tick so Strict Mode's setup/cleanup probe cannot start a
-    // second server session and invalidate the QR the user is scanning.
+    // 延迟一分机， 因此严格模式的设置/清理探测器无法启动
+    // 第二个服务器会话， 并且使用户正在扫描的 QR 无效。
     const startTimer = setTimeout(() => {
-      // Let a pending start finish so its session can still be cancelled if the
-      // dialog was closed before the server returned its ID.
+      // 让一个待决的开始结束， 如果在服务器返回其
+      // ID 之前对话框关闭， 则其会话仍然可以取消。
       void startWechatQRLogin()
         .then((result) => {
           if (stopped) {
@@ -117,8 +117,8 @@ export function WechatQRLogin({
           }
           sessionId = result.id;
           expiryTimer = setTimeout(() => {
-            // Let an in-flight confirmation finish saving credentials. The
-            // server also checks expiry before applying a polling response.
+            // 让飞行中确认完成节省凭据。 服
+            // 务器在应用投票响应前也检查过期。
             if (stopped || polling) return;
             controller.abort();
             clearTimeout(timer);

@@ -45,23 +45,23 @@ class TestOpenAICompatibleContentFilterDetector:
         assert d.detect(_ai()) is None
 
     def test_non_string_finish_reason_passes_through(self):
-        # Some adapters may stash an enum or dict — must not raise.
+        # 一些适配器可能藏匿一个电文或电文——不能提起。
         d = OpenAICompatibleContentFilterDetector()
         assert d.detect(_ai(response_metadata={"finish_reason": 42})) is None
         assert d.detect(_ai(response_metadata={"finish_reason": {"value": "content_filter"}})) is None
 
     def test_falls_back_to_additional_kwargs(self):
-        # Legacy adapters surface finish_reason via additional_kwargs.
+        # 后遗症适配器表面 finish_reason 至 additional_kwargs.
         d = OpenAICompatibleContentFilterDetector()
         hit = d.detect(_ai(additional_kwargs={"finish_reason": "content_filter"}))
         assert hit is not None
 
     def test_configurable_extra_values(self):
-        # Chinese providers sometimes use bespoke tokens.
+        # 中文提供方有时会使用说出语的活字。
         d = OpenAICompatibleContentFilterDetector(finish_reasons=["content_filter", "sensitive", "violation"])
         assert d.detect(_ai(response_metadata={"finish_reason": "sensitive"})) is not None
         assert d.detect(_ai(response_metadata={"finish_reason": "violation"})) is not None
-        # Original token still matches.
+        # 原始的代号仍然匹配。
         assert d.detect(_ai(response_metadata={"finish_reason": "content_filter"})) is not None
 
     def test_carries_azure_content_filter_results(self):
@@ -93,7 +93,7 @@ class TestAnthropicRefusalDetector:
         assert d.detect(_ai(response_metadata={"stop_reason": "max_tokens"})) is None
 
     def test_anthropic_does_not_steal_finish_reason(self):
-        # An OpenAI message must not accidentally trip the Anthropic detector.
+        # 一条 OpenAI 信息不得意外地绊倒了Anthropic探测器。
         assert AnthropicRefusalDetector().detect(_ai(response_metadata={"finish_reason": "content_filter"})) is None
 
 
@@ -101,13 +101,13 @@ class TestGeminiSafetyDetector:
     def test_default_set_covers_documented_reasons(self):
         d = GeminiSafetyDetector()
         for reason in (
-            # text safety
+            # 文本安全
             "SAFETY",
             "BLOCKLIST",
             "PROHIBITED_CONTENT",
             "SPII",
             "RECITATION",
-            # image safety
+            # 图像安全
             "IMAGE_SAFETY",
             "IMAGE_PROHIBITED_CONTENT",
             "IMAGE_RECITATION",
@@ -118,10 +118,10 @@ class TestGeminiSafetyDetector:
         d = GeminiSafetyDetector()
         assert d.detect(_ai(response_metadata={"finish_reason": "STOP"})) is None
         # MAX_TOKENS / LANGUAGE / NO_IMAGE / OTHER / IMAGE_OTHER /
-        # MALFORMED_FUNCTION_CALL / UNEXPECTED_TOOL_CALL are intentionally
-        # excluded from the default set — they are either normal termination,
-        # capability mismatches, too broad (OTHER), or tool-call protocol
-        # errors. See GeminiSafetyDetector docstring.
+        # MALFORMED_FUNCTION_CALL /
+        # UNEXPECTED_TOOL_CALL 被故意排除在默认设定之外——它们要么是正
+        # 常终止，能力不匹配，过于宽泛 OTHER,要么是工具调用协议出错。
+        # 见 GeminiSafetyDetector docstring.
         for reason in (
             "MAX_TOKENS",
             "LANGUAGE",
@@ -155,7 +155,7 @@ class TestDefaultDetectorSet:
         assert names == {"openai_compatible_content_filter", "openai_responses_content_filter", "anthropic_refusal", "gemini_safety"}
 
     def test_default_set_returns_fresh_list(self):
-        # Caller mutation must not affect later calls.
+        # 呼叫者突变不得影响后继呼叫。
         first = default_detectors()
         first.clear()
         second = default_detectors()

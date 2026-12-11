@@ -58,7 +58,7 @@ class ReplyLocaleResolver:
         return await resolve_reply_locale(owner_user_id, session_factory=self.session_factory, default_locale=self.default_locale)
 
 
-# Platform names in replies; zh-CN uses the web UI's Chinese names where it has them.
+# 回复中的平台名称;zh- CN 使用网名 UI 的中文名称，所在位置为有。
 _PROVIDER_NAMES: dict[str, dict[str, str]] = {
     "en-US": {
         "buzz": "Buzz",
@@ -74,8 +74,8 @@ _PROVIDER_NAMES: dict[str, dict[str, str]] = {
     "zh-CN": {"dingtalk": "钉钉", "feishu": "飞书", "wechat": "微信", "wecom": "企业微信"},
 }
 
-# Replies to ``/connect <code>`` (Telegram: the ``/start <code>`` deep link).
-# ``{provider}`` is the platform's name. The English wording predates the table.
+# 答复 ``/connect <code>`` (电报: ``/start <code>`` 深通。
+# ``{provider}`` 是平台名称，英文措辞早于表。
 CONNECT_REPLY_TEXT: dict[str, dict[str, str]] = {
     "en-US": {
         "connected": "{provider} connected to DeerFlow.",
@@ -102,6 +102,6 @@ def connect_reply_text(key: str, *, provider: str, locale: str) -> str:
     name = _PROVIDER_NAMES[locale].get(provider) or _PROVIDER_NAMES[DEFAULT_NOTIFICATION_LOCALE].get(provider) or provider
     template = CONNECT_REPLY_TEXT[locale][key]
     if not _LATIN_NAME.match(name):
-        # As on the web: a Latin name keeps its spaces ("Slack 已连接"), a Chinese one does not ("飞书已连接").
+        # 如在网络上:拉丁名保留了它的空间("Slack Q"),而中文名则没有("Q").
         template = template.replace(" {provider}", "{provider}").replace("{provider} ", "{provider}")
     return template.format(provider=name)

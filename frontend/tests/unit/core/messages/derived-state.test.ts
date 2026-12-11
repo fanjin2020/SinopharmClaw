@@ -258,7 +258,7 @@ describe("scheduled run threads and schedule cards", () => {
   });
 
   it("keeps a schedule card inside its turn for usage", () => {
-    // Live: create (after a read_file), trial, edit, pause, resume.
+    // 活:创建(a后 read_file ),试想，编辑，暂停，恢复。
     const { messages } = loadScheduledThread("weekday-chat");
     const groups = deriveStableMessageGroups(messages, false, [], false);
     const { byGroupIndex } = deriveAssistantTurnUsageState(groups);
@@ -266,8 +266,8 @@ describe("scheduled run threads and schedule cards", () => {
       group.type === "assistant:scheduled-task" ? [index] : [],
     );
     expect(cardIndexes).toHaveLength(5);
-    // The create turn has three model calls (read_file, schedule_task,
-    // reply); the others two. The card splits none of them.
+    // 创作转会有三个模式调用 read_file,
+    // schedule_task,回答。另外两个，卡片没有分出它们。
     cardIndexes.forEach((index, turn) => {
       expect(byGroupIndex[index]).toBeNull();
       expect(groups[index + 1]?.type).toBe("assistant");

@@ -104,9 +104,9 @@ function isHumanInputMode(value: unknown): value is HumanInputMode {
   );
 }
 
-// Field names that collide with JavaScript Object.prototype members. Form
-// values live in a plain object keyed by field name, so these would resolve
-// to inherited properties instead of user input.
+// 与相撞的字段名称 JavaScript
+// Object.prototype 成员。形式值生活在由字段名键入的
+// 平面对象中，这样这些值将决定继承属性而不是用户输入。
 const RESERVED_FIELD_NAMES = new Set([
   "__proto__",
   "constructor",
@@ -135,9 +135,9 @@ export function readHumanInputFormValue(
 export function buildInitialHumanInputFormValues(
   fields: HumanInputField[],
 ): Record<string, HumanInputFormValue> {
-  // Checkboxes are booleans that default to an explicit "no" — without the
-  // seed an untouched checkbox would be indistinguishable from an unanswered
-  // field and silently vanish from the submitted summary.
+  // 复选框是布尔语，默认为明确的"否"——没有
+  // 种子，一个未被更改的复选框就与一个未解字段
+  // 是分不开的，并且从提交的摘要中默默地消失。
   const values: Record<string, HumanInputFormValue> = {};
   for (const field of fields) {
     if (field.type === "checkbox") {
@@ -184,8 +184,8 @@ function parseOptions(value: unknown): HumanInputOption[] | undefined {
     if (
       !isNonEmptyString(id) ||
       !isNonEmptyString(label) ||
-      // An empty option value crashes Radix <SelectItem value="">; a
-      // malformed/replayed artifact must fall back to plain text instead.
+      // 空选项值会崩溃 Radix < SelectItem
+      // 值=" >; 一个不正确/重放的产物必须倒回纯文本中去。
       !isNonEmptyString(optionValue) ||
       seenIds.has(id) ||
       seenValues.has(optionValue)
@@ -292,8 +292,8 @@ export function parseHumanInputRequest(
   if (value.input_mode === "form" && (!fields || fields.length === 0)) {
     return null;
   }
-  // Version/mode binding: `form` is a v2 construct and v2 defines nothing
-  // else — a mismatched pair is a malformed payload, not a variant.
+  // 版本/模式装订: `form` 是v2构造，而v2则
+  // 定义了别无他法——一对不匹配是错构请求数据，不是变体。
   if ((value.input_mode === "form") !== (value.version === 2)) {
     return null;
   }
@@ -446,14 +446,14 @@ export function deriveHumanInputThreadState(
       continue;
     }
 
-    // Legacy-frontend fallback: a v1-only frontend renders a v2 request as
-    // plain text and the user answers through the normal composer, so the
-    // reply carries no human_input_response metadata. The reply closes only
-    // the LATEST unanswered request — the one the user was presumably
-    // answering. Nothing guarantees at most one outstanding request across
-    // runs, and closing them all would silently swallow older decisions with
-    // the same text; an older request left open simply becomes the active
-    // card again.
+    // 后继-前端回退:一个只由v1的前端使v2请求成为了纯文本，
+    // 用户通过普通作曲方式回答，所以答复中包含有"
+    // human_input_response 元数据". 答复只关闭
+    // 了 LATEST 未答复的请求——用户大概正在回答的请求。
+    // 最多没有一个保证可以解决整个请求中一个没有解决的请求。
+    // 运行，关闭它们就会默默地吞下旧的
+    // 决定，使用相同的文本。一个旧的请求
+    // 被打开，就只是再次成为活的卡片。
     if (message.type === "human" && isVisibleMessage(message) && !response) {
       const latestUnansweredId = [...requestOrder]
         .reverse()
@@ -551,10 +551,10 @@ export function buildHumanInputFormSubmissionValue(
   request: HumanInputRequest,
   values: Record<string, HumanInputFormValue>,
 ) {
-  // The readable summary alone is ambiguous ("a: x; B: y" could come from
-  // several field mappings), so the submitted value appends the full record
-  // as one JSON block keyed by stable field names — labels/names may contain
-  // the separators themselves, so only whole-record JSON is collision-free.
+  // 可读摘要单是模糊的("a:x; B:y"可能来
+  // 自多处字段映射),因此所提交的值附加以一个
+  // JSON 块键入了完整记录——标签/名可能包含分隔
+  // 符本身，因此只有全记录 JSON 是无相撞的。
   const record: Record<string, HumanInputFormValue> = {};
   for (const field of request.fields ?? []) {
     const value = readHumanInputFormValue(values, field.name);

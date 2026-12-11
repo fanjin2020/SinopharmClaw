@@ -29,7 +29,7 @@ Commands run directly on the host machine's filesystem. There is no container is
 ```yaml
 sandbox:
   use: deerflow.sandbox.local:LocalSandboxProvider
-  allow_host_bash: false # default; set to true only for fully trusted workflows
+  allow_host_bash: false # 默认。 仅为完全信任的工作流程设置为 true
 ```
 
 ### Container-based AIO Sandbox
@@ -42,25 +42,25 @@ Commands run in an isolated container (Docker on Linux/Windows, or Apple Contain
 sandbox:
   use: deerflow.community.aio_sandbox:AioSandboxProvider
 
-  # Optional: container image (default shown below)
+  # 可选: 容器图像( 默认显示于下)
   image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
 
-  # Optional: max concurrent containers (default: 3, LRU eviction when exceeded)
+  # 可选:最大同时存在容器(默认:3 LRU 超过时被拆出)
   replicas: 3
 
-  # Optional: container name prefix (default: deer-flow-sandbox)
+  # 可选:容器名称前缀( 默认: 鹿- 流量- 沙盒)
   container_prefix: deer-flow-sandbox
 
-  # Optional: idle timeout in seconds (default: 600)
+  # 可选: 空闲超时数秒( 默认: 600)
   idle_timeout: 600
 
-  # Optional: custom mounts
+  # 可选: 自定义挂载
   mounts:
     - host_path: /path/on/host
       container_path: /home/user/shared
       read_only: false
 
-  # Optional: environment variables injected into the container
+  # 可选:插入容器的环境变量
   environment:
     API_KEY: $MY_API_KEY
 ```
@@ -78,36 +78,36 @@ Commands run in an [E2B](https://e2b.dev) cloud micro-VM. Each thread is bound t
 sandbox:
   use: deerflow.community.e2b_sandbox:E2BSandboxProvider
 
-  # Required: e2b API key. Falls back to the E2B_API_KEY environment variable.
+  # 需要: e2b API 键。 返回到 E2B_API_KEY 环境变量。
   api_key: $E2B_API_KEY
 
-  # Optional: e2b sandbox template id (default: code-interpreter-v1)
+  # 可选:e2b 沙箱模板 id (默认:代码解释-v1)
   template: code-interpreter-v1
 
-  # Optional: self-hosted e2b deployment domain
+  # 可选:自办的e2b部署域
   # domain: e2b.dev
 
-  # Optional: directory inside the sandbox that backs /mnt/user-data
+  # 可选:目录在沙箱背对背 /mnt/user-data
   # (default: /home/user)
   home_dir: /home/user
 
-  # Optional: server-enforced idle timeout in seconds (default: 600, max 86400).
-  # The provider refreshes this on every release so warm sandboxes stay alive.
+  # 可选:服务器强制闲置超时数以秒计(默认:600, 最大86400).
+  # 提供方在每一次释放时都会重新发出这个声音，这样温暖地沙箱保持活命。
   idle_timeout: 600
 
-  # Optional: max concurrent sandboxes per gateway process (default: 3).
-  # When exceeded, the least-recently-used warm sandbox is killed.
+  # 可选:最大并行沙箱/网关进程(默认:3).
+  # 超过时，使用最少的热能沙箱会被杀死。
   replicas: 3
 
-  # Optional: one-shot upload of host files into the sandbox at start.
-  # Read-only mounts are chmod'd to read-only after upload.
+  # 可选:一发将主机文件上传到沙箱开始。
+  # 只读上传后，上载为chmod'd到只读。
   mounts:
     - host_path: /path/on/host
       container_path: /home/user/shared
       read_only: false
 
-  # Optional: environment variables forwarded to the sandbox on create.
-  # Values starting with "$" are resolved from the host environment.
+  # 可选:环境变量被传送到关于创建的沙箱。
+  # 从"$"开始的数值从主办环境解决。
   environment:
     OPENAI_API_KEY: $OPENAI_API_KEY
 ```
@@ -197,13 +197,13 @@ The sandbox tools limit output size to keep the agent's context manageable. Thes
 sandbox:
   use: deerflow.sandbox.local:LocalSandboxProvider
 
-  # bash uses middle-truncation (head + tail)
+  # 击打使用中转( 头+尾)
   bash_output_max_chars: 20000
 
-  # read_file uses head-truncation
+  # read_file 使用头调音
   read_file_output_max_chars: 50000
 
-  # ls uses head-truncation
+  # 使用头调值
   ls_output_max_chars: 20000
 ```
 
@@ -217,7 +217,7 @@ The `LocalSandbox` runs commands directly on the host. By default, the `bash` to
 
 ```yaml
 sandbox:
-  allow_host_bash: true # Dangerous: grants the agent shell access to your machine
+  allow_host_bash: true # 危险:允许智能体外壳进入您的机器
 ```
 
 Even without `bash`, the agent can still read and write files through the dedicated file tools.

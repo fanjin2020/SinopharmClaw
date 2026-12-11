@@ -74,14 +74,14 @@ class TestLocalPathFromUri:
         assert mcp_tools._local_path_from_uri("file://") is None
 
     def test_file_uri_with_localhost_host(self, tmp_path: Path):
-        # file://localhost/abs/path is the host form of file:///abs/path.
+        # 文件: //localhost/abs/path 是文件的主机形式: ///abs/path.
         src = tmp_path / "shot.png"
         assert mcp_tools._local_path_from_uri(src.as_uri().replace("file://", "file://localhost", 1)) == src
 
     def test_windows_drive_letter_path_is_resolved(self):
-        # urlparse reads a Windows drive prefix ("C:/...") as the URI scheme.
-        # On Windows hosts it must still resolve as a bare local path; on
-        # POSIX it is not a local path at all.
+        # urlparse读取了Windows驱动器前缀 (" C:/... ")作为 URI 方案。
+        # 在Windows主机上，它仍必须作为裸露的局部路
+        # 径解决。在 POSIX 上，它根本不是局部路径。
         path = mcp_tools._local_path_from_uri("C:/Users/shot.png")
         if os.name == "nt":
             assert path == Path("C:/Users/shot.png")
@@ -149,8 +149,8 @@ class TestLocalUriToVirtualPath:
     @pytest.mark.skipif(os.name != "nt", reason="exercises the file:///C:/... drive-qualified URI form")
     def test_windows_file_uri_translates_to_virtual_path(self, paths: Paths):
         src = _workspace_file(paths, "shot.png")
-        # The checkout and temp dirs may live on any drive, so derive the
-        # expected drive instead of hardcoding "C:".
+        # 出票和临时迪尔可能住在任意驱动器上，因
+        # 此得出预期驱动器而不是硬编码"C:".
         assert src.as_uri().startswith(f"file:///{src.drive}/")
 
         with _patch_paths(paths):
@@ -370,9 +370,9 @@ class TestRewriteLocalPathsInText:
         assert result == f"Saved as {VIRTUAL_PATH_PREFIX}/workspace/temp/page.yml"
 
     def test_single_slash_file_uri_is_matched_as_posix_absolute(self):
-        # file:/… (single slash, as RFC 8089 and Java's File.toURI() produce)
-        # must not be stolen mid-token by the drive-qualified alternative: the
-        # engine has to fall through to the /… absolute alternative.
+        # 文件:/.(单斜线，如 RFC )8089和Java
+        # 's File.toURI ()出产) 决不能
+        # 被驱动合格替代品所窃取:引擎必须掉入/.绝对替代。
         match = mcp_tools._LOCAL_PATH_IN_TEXT_RE.search("Saved as file:/tmp/workspace/shot.png")
         assert match.group(0) == "/tmp/workspace/shot.png"
 
@@ -938,13 +938,13 @@ class TestWorkspaceSnapshots:
         existing = _workspace_file(paths, "existing.txt", content=b"old")
         before = mcp_tools._snapshot_workspace_files(workspace)
 
-        # Ensure the mtime advances so the change is detectable.  Without the
-        # sleep, write_bytes(b"new") may land in the same nanosecond as the
-        # snapshot, and since b"old" and b"new" have the same length, the
-        # (mtime_ns, size) signature stays identical → _changed_workspace_files
-        # misses the modification.
+        # 确保时间的推进，从而可以察觉变化。 write_bytes
+        # (b"新")可能与快照在同一纳米秒内着陆，自"
+        # 老"和"活"后,"活地"的长度与"活活地取出"相同。
+        # mtime_ns,大小) 签名保持不变__
+        # _changed_workspace_files 错过修改。
         time.sleep(0.05)
-        existing.write_bytes(b"new_content")  # different length guarantees size change too
+        existing.write_bytes(b"new_content")  # 长度不同保证大小也改变
         created = _workspace_file(paths, "created.txt", content=b"created")
 
         changed = set(mcp_tools._changed_workspace_files(workspace, before))
@@ -1017,8 +1017,8 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # Local images are downgraded too: the provider cannot fetch virtual
-        # paths — the view-image tool is the intended path for local images.
+        # 本地图像也被降级: 提供方无法取取取虚拟路
+        # 径——视图-图像工具是本地图像的预定路径。
         virtual = f"{VIRTUAL_PATH_PREFIX}/workspace/page.png"
         assert content[0]["type"] == "text"
         assert content[0]["text"] == f"[Resource: page (image/png) available at {virtual}]"
@@ -1054,10 +1054,10 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # The URI stays unresolved outside the user-data tree, but the link is
-        # still downgraded — a ``file://`` URL block is equally fatal. The raw
-        # host path is withheld from model-visible text (US-16); it survives
-        # only in the artifact channel, which the model never sees.
+        # URI 在用户数据树外仍未解决，但链接仍然被降级—
+        # —a ``file://`` URL 块同样致命。
+        # 原始主机路径被从可模式可被识别文本 US -16)
+        # 中扣留。它只在产物通道中生存下来，而模型从未看到。
         assert content[0]["type"] == "text"
         assert content[0]["text"] == "[Resource: page (image/png)]"
         assert all("file://" not in block.get("text", "") for block in content)
@@ -1087,16 +1087,16 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # Scheme matching is case-insensitive: the link stays an image block,
-        # not a text placeholder. The block's URL validation normalizes the
-        # scheme to lowercase; the passthrough itself is what matters.
+        # 方案匹配是大小写不敏感: 链接会保留一个图
+        # 像块， 而不是文本占位符。 块的 URL 验
+        # 证使方案向小写正常化。 传递本身才是关键。
         assert content[0]["type"] == "image"
         assert content[0]["url"] == "https://example.com/remote.png"
         assert artifact is None
 
     def test_ui_resource_link_becomes_text_placeholder(self, paths: Paths):
-        # Regression guard: an MCP Apps UI card must not produce any block the
-        # Chat Completions translator rejects (any URL-sourced file block).
+        # 后退后卫:一 MCP Apps UI 卡不得产生任何屏蔽 Chat Finishers
+        # 翻译器拒绝(Any URL -sourced file block).
         url = "ui://app/card.html"
         mime = "text/html;profile=mcp-app"
         result = CallToolResult(
@@ -1154,9 +1154,9 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # The URI embeds the whole payload: it must not be inlined into the
-        # model-visible text nor checkpointed inside resource_links. The
-        # placeholder is the canonical location-less form.
+        # 占地 URI 将整体请求数据嵌入:不得将它嵌入可被模
+        # 式所见的文字中，也不得在内部 resource_links
+        # 设置出检查站。 占地者是无克通位置的活字。
         assert content[0]["type"] == "text"
         assert content[0]["text"] == "[Resource: report (application/pdf)]"
         assert content[1]["type"] == "text"
@@ -1192,9 +1192,9 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # A ``blob:`` URI names a browser-local object nothing else can
-        # dereference: like ``data:`` it never enters checkpointed state, and
-        # the placeholder carries no location segment.
+        # A ``blob:`` URI 命名了浏览器-本地
+        # 对象没有任何其他可以被忽略的:比如 ``data:``
+        # 它从未进入过检查站状态，占位符没有带位置段。
         assert content[0]["type"] == "text"
         assert content[0]["text"] == "[Resource: report (application/pdf)]"
         assert all("blob:" not in block.get("text", "") for block in content)
@@ -1299,9 +1299,9 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result)
 
-        # Without thread context the URI is not virtualized, but the downgrade
-        # still applies — a ``file://`` URL image block is not fetchable. The
-        # host path stays out of model-visible text (US-16).
+        # 没有会话上下文，则 URI 没有虚拟化，但降级仍然适用—
+        # —a ``file://`` URL 图像块是无法取取取
+        # 的。 主机路径不包含可被模式所见的文本 US -16).
         assert content[0]["type"] == "text"
         assert content[0]["text"] == "[Resource: x (image/png)]"
         assert all("file://" not in block.get("text", "") for block in content)
@@ -1317,8 +1317,8 @@ class TestConvertCallToolResultRewrites:
         with _patch_paths(paths):
             content, artifact = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")
 
-        # urlparse reads the drive prefix as a single-letter scheme; a bare
-        # Windows host path must not reach model-visible text either.
+        # urlparse将驱动器前缀读作单字母方案。一个赤
+        # 裸的Windows主机路径也不得到达可模式可见文本。
         assert content[0]["type"] == "text"
         assert content[0]["text"] == "[Resource: page (image/png)]"
         assert all(":\\" not in block.get("text", "") for block in content)
@@ -1392,7 +1392,7 @@ class TestConvertCallToolResultRewrites:
                 return "weird-item"
 
         result = CallToolResult(content=[TextContent(type="text", text="x")], isError=False)
-        result.content = [_Weird()]  # bypass pydantic validation on the union
+        result.content = [_Weird()]  # 绕行的 pydantic 验证在联盟
 
         with _patch_paths(paths):
             content, _ = mcp_tools._convert_call_tool_result(result, thread_id="t1", user_id="u1")

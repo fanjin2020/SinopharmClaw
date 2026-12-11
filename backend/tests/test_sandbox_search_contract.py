@@ -65,7 +65,7 @@ class _Transport:
 
     def find_files(self, *, path: str, glob: str):
         self.check(path)
-        # Python's filesystem glob is independent of DeerFlow's path_matches.
+        # Python的文件系统 glob 独立于 DeerFlow's path_matches.
         matches = sorted(p for p in filesystem_glob.glob(filesystem_glob.escape(str(Path(path))) + "/" + glob, recursive=True) if Path(p).is_file())
         return SimpleNamespace(data=SimpleNamespace(files=matches))
 
@@ -156,8 +156,8 @@ def ignored_name_tree(tmp_path):
 
 
 def _relative_paths(paths, root):
-    # Directory suffixes and inclusion of the requested root are legitimate
-    # provider presentation differences; names and descendants must agree.
+    # 目录后缀并包含所请求的根提供方表达
+    # 式差异是合法的。名字和后人必须同意。
     return {Path(path.rstrip("/")).relative_to(root).as_posix() for path in paths if Path(path.rstrip("/")) != root}
 
 
@@ -247,10 +247,10 @@ def test_grep_case_insensitive_and_file_scope(provider, tree):
     ids=["dot", "space", "brackets", "backslash", "plus"],
 )
 def test_grep_literal_matches_regex_metacharacters(provider, tmp_path, pattern, line):
-    # A literal pattern is matched verbatim: the sandbox must hand the RAW
-    # pattern to ``grep -F``. Re-escaping it first (``alpha\.beta``) makes
-    # fixed-string grep search for the backslash as part of the text, so an
-    # exact line never matches (#5626).
+    # 字面图案是逐字匹配的: 沙箱必须把 RAW 模式交到
+    # ``grep -F``. 重取它为先
+    # ``alpha\.beta`` 使固定字符串的grep搜索回斜线作
+    # 为文本的一部分，所以精确的一行永远不匹配 #5626.
     root = tmp_path / "literal"
     root.mkdir()
     (root / "sample.txt").write_text(f"header\n{line}\ntrailer\n", encoding="utf-8")
@@ -273,8 +273,8 @@ def test_grep_literal_finds_long_lines_with_bounded_prefix_summaries(provider, t
 
     matches, truncated = provider.sandbox.grep(str(search_root), pattern, literal=True, case_sensitive=case_sensitive)
 
-    # Search the full eligible line even when the fixed-length preview ends
-    # before the needle. `truncated` describes result limits, not preview text.
+    # 搜索完整的合格行，即使固定长度预览在针前结束。
+    # `truncated` 描述结果限制，而不是预览文本。
     assert [(match.path, match.line_number, match.line) for match in matches] == [(str(target), 2, "x" * 197 + "...")]
     assert truncated is False
 

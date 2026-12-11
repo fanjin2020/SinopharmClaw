@@ -65,7 +65,7 @@ async def test_legacy_directory_and_surviving_higher_seq(tmp_path):
     store = JsonlRunEventStore(tmp_path)
     assert await store.delete_by_run("t1", "legacy") == 1
     assert (await store.put(**event("r1")))["seq"] == 10
-    # The persisted floor is 9; recovery must also consider newer run records.
+    # 持续的最低楼层为9;回收工作还必须考虑更新的记录。
     assert (await JsonlRunEventStore(tmp_path).put(**event("r2")))["seq"] == 11
 
 

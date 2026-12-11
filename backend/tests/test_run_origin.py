@@ -36,7 +36,7 @@ CONTRACT = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "thre
 
 
 # ---------------------------------------------------------------------------
-# The origin value itself
+# 原产地值本身
 # ---------------------------------------------------------------------------
 
 
@@ -108,22 +108,22 @@ def test_origin_kind_of_tolerates_missing_metadata():
 def test_request_origin_trusts_only_host_state_and_internal_callers():
     origin = {"kind": "im_channel", "provider": "slack"}
     body = {DEERFLOW_ORIGIN_KEY: origin}
-    # Session/PAT/API callers: the body copy is ignored.
+    # 会/ PAT / API 来电:身体副本被忽略。
     assert resolve_request_origin(SimpleNamespace(state=SimpleNamespace(auth_source="session")), body) is None
     assert resolve_request_origin(SimpleNamespace(state=SimpleNamespace(auth_source="pat")), body) is None
     assert resolve_request_origin(SimpleNamespace(), body) is None
-    # The internal channel caller may declare it; invalid shapes still drop.
+    # 内道呼叫器可能声明它。无效的形状仍然会下降。
     internal = SimpleNamespace(state=SimpleNamespace(auth_source="internal"))
     assert resolve_request_origin(internal, body) == origin
     assert resolve_request_origin(internal, {DEERFLOW_ORIGIN_KEY: {"kind": "schedule", "x": 1}}) is None
     assert resolve_request_origin(internal, None) is None
-    # A host-set origin wins over anything in the body.
+    # 宿主的起源胜过身体中的一切
     host = SimpleNamespace(state=SimpleNamespace(auth_source="internal", run_origin={"kind": "schedule"}))
     assert resolve_request_origin(host, body) == {"kind": "schedule"}
 
 
 # ---------------------------------------------------------------------------
-# Run admission through a real Gateway composition (SQL run store, real graph)
+# 以真网关的成分 SQL 运行入库(运行商店，真实图)
 # ---------------------------------------------------------------------------
 
 _USER = User(email="origin@example.com")
@@ -225,7 +225,7 @@ async def test_session_caller_cannot_forge_an_origin_in_body_metadata(gateway):
     stored = await app.state.run_store.get(record.run_id, user_id=None)
     assert DEERFLOW_ORIGIN_KEY not in stored["metadata"]
     assert DEERFLOW_ORIGIN_KEY not in await _checkpoint_metadata(app, "forged-body")
-    # The thread this run auto-created carries no marker either.
+    # 这条会话自动创建的运行车也无标记。
     assert DEERFLOW_ORIGIN_KEY not in (await app.state.thread_store.get("forged-body", user_id=None))["metadata"]
 
 
@@ -250,15 +250,15 @@ async def test_client_origin_in_config_metadata_is_dropped(gateway, monkeypatch)
     assert await _origin_kind(sf, record.run_id) is None
     assert DEERFLOW_ORIGIN_KEY not in await _checkpoint_metadata(app, "forged-config")
 
-    # An internal caller's server-resolved origin overrides a conflicting copy.
+    # 一个内部呼叫器的服务器解析源头可以覆盖一个相冲突的副本。
     origin = {"kind": "im_channel", "provider": "slack"}
     body = _body(metadata={DEERFLOW_ORIGIN_KEY: origin}, config={"metadata": {DEERFLOW_ORIGIN_KEY: {"kind": "extension"}}})
     record = await _start(app, _internal_request(app), body, "internal-config")
     assert captured["config"]["metadata"][DEERFLOW_ORIGIN_KEY] == origin
     assert record.metadata[DEERFLOW_ORIGIN_KEY] == origin
     assert await _origin_kind(sf, record.run_id) == "im_channel"
-    # LangGraph copies only scalar config metadata into checkpoints, so the
-    # origin object lives on the run (record and runs.origin_kind), not there.
+    # LangGraph 只复制了scalar config 元数据入检查点，因此原
+    # 出地物体活在跑道上(记录和 runs.origin_kind ),而不是那里。
     assert DEERFLOW_ORIGIN_KEY not in await _checkpoint_metadata(app, "internal-config")
 
 
@@ -350,7 +350,7 @@ async def test_extension_handle_marks_its_threads_and_runs(gateway, monkeypatch,
 
 
 # ---------------------------------------------------------------------------
-# IM channels and GitHub: the manager declares the origin on every run call
+# 频道 IM 和 GitHub:每一次跑电话，经理都申报来源
 # ---------------------------------------------------------------------------
 
 

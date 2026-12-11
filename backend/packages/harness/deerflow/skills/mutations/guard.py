@@ -137,8 +137,8 @@ class SkillMutationRuntime:
         try:
             digest = capture_package(root).digest
         except ValueError:
-            # Old APIs retain their broader asset support. Such assets cannot
-            # enter the new automatic API; each legacy write invalidates CAS.
+            # 旧的API保留了更广泛的资产支持。这些资产不能进
+            # 入新的自动 API;每个遗留的会写作无效 CAS。
             import uuid
 
             digest = "unsupported-" + uuid.uuid4().hex
@@ -159,7 +159,7 @@ class SkillMutationRuntime:
 
     @contextmanager
     def writer(self, storage, names):
-        # The caller already owns the projection/user guard, on one worker.
+        # 呼叫者已经拥有投影/用户的警卫，在一个工人身上。
         self.ensure_readable(storage)
         for name in names:
             digest, enabled, exists = self.state(storage, name)
@@ -167,8 +167,8 @@ class SkillMutationRuntime:
         try:
             yield
         except BaseException:
-            # Keep the marker: the next guarded access must conservatively
-            # advance the version even if a failed writer restored old bytes.
+            # 保留标记:即使失败的编剧恢复了旧字节，
+            # 下一个被守护的访问也必须保守地推进版本。
             raise
         else:
             for name in names:

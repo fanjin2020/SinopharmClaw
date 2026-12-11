@@ -19,12 +19,12 @@ REPRESENTATIVE_LIVE_NODE_IDS = (
 )
 
 
-# A Python child on Windows cannot boot from a scrubbed environment: without
-# SystemRoot, `import asyncio` dies with WinError 10106 (winsock provider init),
-# and tempfile cannot resolve a usable directory without TEMP/TMP/USERPROFILE.
-# These base system variables carry no credentials, so passing them through
-# keeps the isolation contract (no API keys, no real .env) intact while letting
-# the child start at all. POSIX behavior is unchanged.
+# Windows上的A Python 儿童不能从被擦拭的环境中启动:没有 SystemRoot,
+# `import asyncio` 死亡后 WinError )10106 (winsock 提供方 init)
+# ),Timfile无法解决一个没有 TEMP / TMP / USERPROFILE 的可用目录。
+# 这些基系统变量携带了凭据号，所以通过它们可以保持隔
+# 离合同(没有 API 键，没有真实的.env)完整地
+# 进行，同时让孩子开始 POSIX 的行为是不变的。
 _WINDOWS_BASE_ENV_VARS = (
     "SystemRoot",
     "windir",
@@ -161,11 +161,11 @@ _BASE_ENV_KEYS = frozenset(
 )
 
 
-# Representative values for the Windows base variables. The contract test
-# below seeds them so its assertions do not depend on which optional
-# variables the host happens to export: a host without TEMP/TMP still lets
-# CPython fall back to %USERPROFILE%\AppData\Local\Temp, so an unseeded
-# assertion would fail on valid host configurations.
+# Windows 基准变量的代表性值。 合同测试在它们下面种
+# 子， 所以它的说法并不取决于主机导出哪个可选变量: 没有
+# TEMP / TMP 的宿主仍然让CPython 返回%
+# USERPROFILE \ AppData \ Local
+# Temp, 因此一个未种子的断言会失败于有效的宿主配置。
 _SEEDED_WINDOWS_BASE_ENV = {
     "SystemRoot": r"C:\Windows",
     "windir": r"C:\Windows",
@@ -192,9 +192,9 @@ def test_child_env_stays_isolated_but_bootable_on_windows(monkeypatch: pytest.Mo
 
     extra = set(env) - _BASE_ENV_KEYS - {LIVE_OPT_IN, "CI"}
     if os.name == "nt":
-        # Exactly the base system variables pass through — never credentials.
-        # The seeded set covers the bootability-critical names: SystemRoot for
-        # winsock init, TEMP/TMP/USERPROFILE for tempfile resolution.
+        # 完全就是基系统变量通过——永远凭据。
+        # 被播种的套装涵盖了可启动性关键名: SystemRoot Winock
+        # init, TEMP / TMP / USERPROFILE 为临时文件溶解。
         assert extra == set(_WINDOWS_BASE_ENV_VARS)
     else:
         assert not extra
@@ -234,9 +234,9 @@ def test_documentation_matches_live_test_commands() -> None:
 def test_default_ci_workflow_does_not_opt_in_to_live_tests() -> None:
     workflow = (REPO_ROOT / ".github" / "workflows" / "backend-unit-tests.yml").read_text(encoding="utf-8")
 
-    # Assert the exact sharded caller, not the substring `make test` (which
-    # `make test-shard` also contains). Otherwise a regression that re-points the
-    # workflow at live tests could slip through as a vacuous substring check.
+    # 确定精确的被打压的呼叫器，而不是下弦 `make test`
+    # `make test-shard`,否则在现场测
+    # 试中重新标出工作流程的回归可能作为空虚的下弦检查而滑过。
     assert "make test-shard" in workflow
     assert LIVE_OPT_IN not in workflow
 
@@ -248,8 +248,8 @@ def test_ci_unit_test_workflow_runs_duration_aware_shards() -> None:
     assert "make test-shard SPLITS=4" in workflow
     assert "GROUP=${{ matrix.shard }}" in workflow
 
-    # The sharded command must select the offline suite and balance the shards by
-    # real wall-clock cost (duration-aware), not fall back to an even split.
+    # 被压抑的指令必须选择离线套件，并用真实的墙钟
+    # 成本(时间-意识)来平衡压抑，而不能回到平分。
     command = _dry_run_make_target("test-shard", "SPLITS=4", "GROUP=2")
 
     assert "--splits 4" in command
@@ -259,11 +259,11 @@ def test_ci_unit_test_workflow_runs_duration_aware_shards() -> None:
     assert "--splitting-algorithm least_duration" in command
     assert "--durations-path=.test_durations" in command
 
-    # The repo must ship a duration baseline. Without it pytest-split silently
-    # degrades to an even (count-based) split, so this is a fail-closed contract.
+    # 时间基线仓库必须运出。如果没有时间基线,pytest-split
+    # 静静地降解为平分(计数),那么这是一份失败的合同。
     assert (BACKEND_ROOT / ".test_durations").exists()
 
-    # The full-suite entry point stays offline-only.
+    # 完全的入网点只保留离线。
     full_command = _dry_run_make_target("test")
     assert 'pytest -m "not live"' in full_command
     assert "--ignore=tests/blocking_io" in full_command

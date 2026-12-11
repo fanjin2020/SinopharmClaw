@@ -96,18 +96,18 @@ from deerflow.utils.atomic_write import cleanup_failed_atomic_write
 logger = logging.getLogger(__name__)
 
 INTEGRATION_ID = "lark-cli"
-# Matches the Gateway image/npm pin. Used when the runtime binary is unavailable
-# or reports an unparsable version.
+# 匹配网关图像/ npm 的 pin。 当运行时
+# 二进制无法使用或报告不可解析的版本时， 使用。
 FALLBACK_LARK_CLI_VERSION = "v1.0.65"
 LARK_CLI_NPM_VERSION = FALLBACK_LARK_CLI_VERSION.removeprefix("v")
 LARK_CLI_NPM_PACKAGE = "@larksuite/cli"
-# ``lark-cli`` is a native binary (installed by the npm package's Node wrapper)
-# and npm itself always write UTF-8 to a pipe, so every capture of their output
-# must be decoded as UTF-8 rather than with the host locale. On a host whose ANSI
-# code page is not UTF-8 (cp936, cp1252) the locale decode silently mangles every
-# non-ASCII field -- ``auth status --json`` reports a CJK ``userName``, documents
-# titles come back garbled -- and can kill the pipe reader thread outright when a
-# byte sequence is invalid in the code page, leaving ``stdout`` as ``None``.
+# ``lark-cli`` 是一款本土二进制(由npm包的节点收发器安装),npm本
+# 身总是将 UTF -8)写入管子上，所以其输出的每个捕获必须被解码为 UTF -8)
+# 而不能与主机本地人一起。 在主机上，其 ANSI 代码页不是 UTF -8 (
+# cp936,cp1252), 地域解码为每个非 ASCII 字段 --
+# ``auth status --json`` 报告 a CJK, ``userName``,文档
+# 标题会重新被粘合 -- -- 当一个字节序列在代码页中无效时，可以直
+# 接杀死管读器会话，离开 ``stdout`` 为 ``None``.
 LARK_CLI_SUBPROCESS_ENCODING = "utf-8"
 LARK_CLI_GITHUB_REPO = "larksuite/cli"
 LARK_CLI_LATEST_RELEASE_API = f"https://api.github.com/repos/{LARK_CLI_GITHUB_REPO}/releases/latest"
@@ -133,14 +133,14 @@ LARK_CLI_LINUX_ARCHES = ("amd64", "arm64")
 LARK_CLI_RUNTIME_MANIFEST_FILE = ".deerflow-lark-cli-runtime.json"
 LARK_CLI_FLOW_STATE_FILE = ".deerflow-lark-cli-flow.json"
 
-# Pattern B (issue #4338): loopback URL the sandbox shim uses to reach the broker
-# sidecar. LARK_BROKER_URL_ENV is imported from the broker module so the shim,
-# server, and Gateway overlay share one source of truth.
+# B. 模式(问题) #4338: 回回转 URL 编号沙箱辛姆用它联
+# 系经纪人侧车服务。 LARK_BROKER_URL_ENV 是从经纪人
+# 模块导入的，所以 shim、 服务器，以及网关覆被分享一个真理来源。
 LARK_BROKER_SANDBOX_URL = "http://127.0.0.1:8788"
 
-# Arch-dispatch launcher for the sandbox runtime layout. Shared by the Gateway
-# writer (`_write_lark_cli_sandbox_launcher`) and the `docker/lark-cli-init`
-# init image so the two producers of `bin/lark-cli` never drift.
+# 出道沙箱运行时布局的Arch-distatch发射装置。 由网关编剧
+# `_write_lark_cli_sandbox_launcher` 和 `docker/lark-cli-init`
+# 相接而来，由 `bin/lark-cli` 的两位制作人所同住。
 LARK_CLI_SANDBOX_LAUNCHER_SCRIPT = """#!/bin/sh
 set -eu
 case "$(uname -m)" in
@@ -186,7 +186,7 @@ LARK_SKILL_NAMES: tuple[str, ...] = (
     "lark-workflow-standup-report",
 )
 LARK_SKILL_NAME_SET = frozenset(LARK_SKILL_NAMES)
-# Allow long installs to finish without waiting indefinitely on a stuck holder.
+# 允许长时间安装完成，而不无限期地等待被卡住的持卡人。
 _INSTALL_LOCK_TIMEOUT_SECONDS = 15 * 60
 _LARK_INSTALL_THREAD_LOCK = threading.Lock()
 _LARK_RUNTIME_INSTALL_THREAD_LOCK = threading.Lock()
@@ -360,13 +360,13 @@ def _ensure_and_harden_windows_credential_tree(paths: Paths, root: Path) -> None
     pinned: list[_WindowsTreeHandle] = []
     try:
         chain = _credential_chain_paths(paths.base_dir, root)
-        # The trusted base is the storage root; create it if absent, then open it
-        # by name (it is deliberately allowed to be a reparse point).
+        # 被信任的基是存储根。如果缺失则创建出基，
+        # 再用名来打开(被故意允许为再生点).
         chain[0].mkdir(parents=True, exist_ok=True)
         base_handle = _open_windows_pinned(chain[0], access=_WINDOWS_PIN_ACCESS, reject_reparse=False)
         pinned.append(base_handle)
 
-        # Pin the ancestor chain from the base down to the credential root.
+        # 将祖先的链从基底下至证书根。
         parent = base_handle
         for component in chain[1:]:
             is_root = component == chain[-1]
@@ -376,7 +376,7 @@ def _ensure_and_harden_windows_credential_tree(paths: Paths, root: Path) -> None
             pinned.append(parent)
         root_handle = parent
 
-        # Handle-relative hardening walk.
+        # 基于目录句柄执行受约束的遍历。
         _walk_and_harden_windows_handle(root, root_handle, owner_sid, root)
     finally:
         for handle in reversed(pinned):
@@ -394,7 +394,7 @@ def _private_lark_temp_dir(*, prefix: str, dir: Path | None = None):
     """
     with tempfile.TemporaryDirectory(prefix=prefix, dir=str(dir) if dir else None) as temp_dir:
         root = Path(temp_dir)
-        # No credential has been written yet — establish the boundary first.
+        # 尚未写出任何证书——先确定边界。
         _establish_private_directory_boundary(root)
         yield root
 
@@ -430,8 +430,8 @@ def _walk_and_harden(root: Path, apply_: Callable[[Path, str], None]) -> None:
             if kind == "dir":
                 pending.extend(path.iterdir())
         except FileNotFoundError:
-            # Atomic publication may remove a descendant at any walk step.
-            # Losing the root itself is a broken credential boundary.
+            # 原子出版可以在任何走道步骤上去除后人。
+            # 失去根本身是破碎的证书边界。
             if path == root:
                 raise
 
@@ -518,18 +518,18 @@ def _windows_private_security_information() -> int:
     return 0x00000001 | 0x00000004 | 0x80000000
 
 
-# --- Handle-relative Windows credential-tree walker -------------------------
+# --- 手接相接的视窗认证- 树行走者- --
 #
-# The secret-bearing Lark CLI tree is hardened with *handle-relative* primitives.
-# A ``no-FILE_SHARE_DELETE`` handle is not a rename barrier on its own (``os.rename``
-# of a directory is authorized by the object's DELETE right or the parent's
-# DELETE_CHILD, and does not require re-opening the directory for DELETE). So the
-# walker never re-resolves a pathname at all: it opens the tree once, then
-# enumerates and opens/creates every child *relative* to an already-open parent
-# handle (``RootDirectory``), and inspects/hardens from the handle. A pathname
-# swap can therefore not redirect the walker's validation, ACL update, or traversal.
+# 密生的拉克 CLI 树被硬化为"手相相相通"*原始种。
+# A ``no-FILE_SHARE_DELETE`` 手柄本身不
+# 是重命名屏障( Name``os.rename`` 对象的目录授权
+# DELETE 或父母的 DELETE_CHILD,并且不需要重
+# 新打开目录。 DELETE。所以行者永远不重解路径名: 它打开了树
+# 一次，然后列举并打开/创建每个孩子 * 关系 * 已经打开的家长
+# 手柄 ``RootDirectory``,以及检查/从手柄上硬化。
+# 因此，路径名交换不能重定向行走者的验证， ACL 更新，或转弯。
 
-_FILE_LIST_DIRECTORY = 0x0001  # == FILE_READ_DATA when the target is a file
+_FILE_LIST_DIRECTORY = 0x0001  # === FILE_READ_DATA 当目标为文件时
 _FILE_READ_ATTRIBUTES = 0x0080
 _READ_CONTROL = 0x00020000
 _WRITE_DAC = 0x00040000
@@ -538,26 +538,26 @@ _SYNCHRONIZE = 0x00100000
 _FILE_SHARE_READ = 0x00000001
 _FILE_SHARE_WRITE = 0x00000002
 _WINDOWS_NORMAL_SHARE = _FILE_SHARE_READ | _FILE_SHARE_WRITE
-# An exclusive (share=0) directory handle makes ``SetSecurityInfo`` skip automatic
-# propagation of an inheritable ACE into existing children, so we can apply the final
-# owner-only OI|CI DACL to a directory *before* walking its (as-yet-unvalidated) children.
+# 独家(共享=0)目录手柄使 ``SetSecurityInfo`` 自动
+# 将可继承 ACE 的自动传播给现有子女，因此我们可以将最终的独家 OI
+# - CI DACL 应用到目录 * 之前* 正在行走其(尚未确认)子女。
 _WINDOWS_EXCLUSIVE_SHARE = 0
 _OPEN_EXISTING = 3
 _FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
 _FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
 _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
-# Ancestors are carried only to retain the opened object's identity so children can
-# be opened *relative* to them via ``RootDirectory``; they are never hardened, so a
-# read-only handle (attributes + synchronize) is enough.
+# 祖先被携带只是为了保留所打开物体的身份，这样孩子们可以通
+# 过 ``RootDirectory`` 来被打开*相亲*;
+# 他们从不被硬化，因此一个只读手柄(属性+同步)就足够了。
 _WINDOWS_PIN_ACCESS = _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
-# The credential root and its descendants get ``SetSecurityInfo`` on the open
-# handle, so they additionally need read-control plus write-DAC / write-owner.
-# Native Windows requires READ_CONTROL for this particular SetSecurityInfo path
-# in addition to WRITE_DAC / WRITE_OWNER — verified empirically: omitting it
-# yields ERROR_ACCESS_DENIED (WinError 5). ``FILE_LIST_DIRECTORY`` is needed on
-# directory handles so ``GetFileInformationByHandleEx`` can enumerate them. We
-# deliberately do *not* request ``FILE_READ_EA``.
+# 证书根及其后人得到 ``SetSecurityInfo`` 开
+# 口的手柄，所以他们还需要读取控制加写- DAC /写出所有者。
+# 需要原始窗口 READ_CONTROL 特别是这个 SetSecurityInfo 路
+# 径外加 WRITE_DAC / WRITE_OWNER ——经经验核实:省去产量
+# ERROR_ACCESS_DENIED (WinError 5).
+# ``FILE_LIST_DIRECTORY`` 需要目录控件， 所以 ``GetFileInformationByHandleEx``
+# 说不定我们是故意的 ``FILE_READ_EA``.
 _WINDOWS_HARDEN_ACCESS = _WINDOWS_PIN_ACCESS | _READ_CONTROL | _WRITE_DAC | _WRITE_OWNER | _FILE_LIST_DIRECTORY
 
 
@@ -1090,8 +1090,8 @@ def _walk_and_harden_windows_handle(root_path: Path, root_handle: _WindowsTreeHa
             child = frame.handle.open_child(name)
             stack.append(_WindowsWalkFrame(frame.path / name, child, close_when_done=True))
     except BaseException:
-        # A hard-linked/reparse descendant raises mid-walk; close every open child frame's
-        # handle so nothing leaks (the caller owns the root handle and closes it separately).
+        # 一个硬链接/复发后人会提高中行。关闭每个开口的小孩
+        # 帧的手柄，所以不会漏出(呼叫者拥有根柄并单独关闭).
         for frame in reversed(stack):
             if frame.close_when_done:
                 frame.handle.close()
@@ -1279,7 +1279,7 @@ def _publish_bytes_atomically(path: Path, content: bytes) -> None:
     temporary = Path(temporary_name)
     try:
         handle = os.fdopen(fd, "wb")
-        fd = None  # The file object now owns the descriptor.
+        fd = None  # 文件对象现在拥有描述符。
         with handle:
             handle.write(content)
             handle.flush()
@@ -1455,8 +1455,8 @@ def _write_lark_flow_generation_locked(user_id: str, generation: str, *, device_
     ensure_lark_cli_credential_tree(user_id)
     state: dict[str, Any] = {"generation": generation}
     if device_code is not _LARK_FLOW_DEVICE_CODE_UNSET:
-        # Only the digest is persisted; the single-use bearer code itself
-        # stays in memory.
+        # 只有摘要才持续。单用途无
+        # 记名码本身仍保留在记忆。
         state["device_code_digest"] = _lark_login_code_digest(device_code)
     _write_json_file_atomic(_lark_flow_state_path(user_id), state)
 
@@ -1464,9 +1464,9 @@ def _write_lark_flow_generation_locked(user_id: str, generation: str, *, device_
 def _advance_lark_flow_generation_locked(user_id: str) -> str:
     generation = uuid4().hex
     _write_lark_flow_generation_locked(user_id, generation)
-    # A new flow supersedes every in-flight login run for this user: the
-    # orphaned process would otherwise keep polling a device code the caller
-    # can no longer complete.
+    # 新的流量取代了该用户的每个飞
+    # 行登录:否则，孤机程序将保
+    # 留投票员无法完成的设备代码。
     _abandon_lark_login_runs(user_id)
     return generation
 
@@ -1741,15 +1741,15 @@ def _resolve_sandbox_runtime_readiness(
         caps = _probe_provisioner_capabilities(config)
         if caps is None:
             return "init-container", False, "Could not reach the provisioner to confirm the lark-cli runtime image.", True
-        # Pattern B (broker) supersedes Pattern A (init-container binary) when
-        # the provisioner has a broker image configured.
+        # 模式 B(经纪人) 取代了当提供方配置了经纪人图像时
+        # 的模式 A(init-container 二进制)。
         if caps["lark_cli_broker_image"]:
             return "broker", True, None, True
         if caps["lark_cli_init_image"]:
             return "init-container", True, None, True
         return "init-container", False, "The provisioner has no lark-cli runtime image configured (LARK_CLI_INIT_IMAGE / LARK_CLI_BROKER_IMAGE).", True
 
-    # Local AIO: Gateway-download runtime dir.
+    # 本地 AIO:出入口-下行负荷运行时 dir.
     runtime_dir = lark_cli_managed_sandbox_dir()
     try:
         _validate_lark_cli_sandbox_runtime(runtime_dir)
@@ -1758,22 +1758,22 @@ def _resolve_sandbox_runtime_readiness(
     return "gateway-download", True, None, True
 
 
-# Machine-readable marker the provisioner attaches to a lark
-# provisioning-config conflict (409/503) so the Gateway drops its cached
-# broker capability observation. Keep in sync with docker/provisioner/app.py.
+# 提供方在云雀提供-配置冲突(409/503)中附加的可读
+# 机器标记，因此网关会降低其缓存的经纪人能力观察。与
+# Docker/proposeer/ app.py 保持同步。
 PROVISIONER_CAPABILITY_REFRESH_HEADER = "X-DeerFlow-Capability-Refresh"
 PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER = "lark-broker"
 LARK_BROKER_MODE_TTL_SECONDS = 60
-# Negative results (broker not active) are cached longer than positive ones: a
-# non-broker remote-provisioner deployment stays non-broker for the life of the
-# process far more often than it flips on, so this keeps the hot bash path from
-# re-probing every minute. A positive result still refreshes on the shorter TTL.
+# 负结果(broduc not active)比正结果缓存时
+# 间长:非经纪人远程提供人员部署在过程的寿命期间会比它所翻
+# 转的时间多得多地停留在非经纪人，这样就使得热门的打击路径无
+# 法每分钟重新检测。 积极结果在短 TTL 上仍然不断更新。
 LARK_BROKER_MODE_NEGATIVE_TTL_SECONDS = 300
-# Tight admission probe budget, separate from the Settings status probe (5s).
-# Command execution uses the sandbox's attested mode and never probes here.
+# 紧凑入院探险预算，与"设置"状态探险(5s)相分离。
+# 命令执行使用沙箱的验证模式，并在此不进行探测。
 LARK_BROKER_MODE_PROBE_TIMEOUT_SECONDS = 1.5
 LARK_BROKER_MODE_PROBE_RETRY_SECONDS = 1.5
-# Only cache/flight bookkeeping holds this lock; HTTP and waiting never do.
+# 只有缓存/飞行簿记有这个锁。 HTTP 等待永远不会做。
 _LARK_BROKER_MODE_CACHE_LOCK = threading.Lock()
 _LARK_BROKER_MODE_PROBES: dict[tuple[str, str], Future[bool]] = {}
 
@@ -1856,24 +1856,24 @@ def sandbox_lark_broker_active(config: AppConfig | None = None, *, observed_mode
 
     if not probe_owner:
         if cached is not None:
-            # A probe another caller started does not invalidate this caller's
-            # still-fresh observation; only a contradictory attestation waits.
+            # 另一位呼叫者开始的探测不会使这位呼叫者
+            # 仍然新鲜的观察无效。只有矛盾的证明等待。
             fresh = _fresh_broker_observation(cached, time.monotonic(), observed_mode)
             if fresh is not None:
                 return fresh
         return flight.result()
 
     try:
-        # One flight per endpoint/auth identity shares success AND failure.
-        # It also orders observations without blocking unrelated endpoints.
+        # 每个端点/自动身份一个飞行共享成功 AND.
+        # 它还命令进行观察，而不阻断无关的终点。
         caps = _probe_provisioner_capabilities(config, timeout=LARK_BROKER_MODE_PROBE_TIMEOUT_SECONDS)
         active = caps.get("lark_cli_broker_image") if isinstance(caps, dict) else None
         now = time.monotonic()
         if isinstance(active, bool):
             entry = _LarkBrokerModeCacheEntry(active, now)
         else:
-            # Backoff is separate from confirmation freshness: failure never
-            # authorizes False or extends a previous observation's TTL.
+            # 后退与确认新鲜是分开的:失败从未授权
+            # False 或延长了先前的观察' TTL.
             entry = _LarkBrokerModeCacheEntry(
                 cached.active if cached is not None else None,
                 cached.confirmed_at if cached is not None else 0.0,
@@ -1883,7 +1883,7 @@ def sandbox_lark_broker_active(config: AppConfig | None = None, *, observed_mode
             cache[cache_key] = entry
         flight.set_result(active if isinstance(active, bool) else _known_broker_requirement(entry.active))
     except BaseException as exc:
-        # Publish every outcome so waiters cannot be stranded by an exception.
+        # 公布每个结果，服务员不能因例外而搁浅。
         flight.set_exception(exc)
     finally:
         with _LARK_BROKER_MODE_CACHE_LOCK:
@@ -2101,14 +2101,14 @@ def install_lark_integration(
         sandbox_version = str(installed_manifest.get("version") or resolved_version or FALLBACK_LARK_CLI_VERSION)
         _ensure_managed_sandbox_lark_cli(sandbox_version)
 
-    # Install does not change credentials, but it shares the mutation-status
-    # discipline: snapshot the credential-derived fields under the credential
-    # lock so a concurrent app switch or auth flow landing during the unlocked
-    # runtime probe cannot mix newer credential state into this response. The
-    # snapshot's auth probe runs `lark-cli auth status` as a subprocess
-    # (worst case its 8s timeout), so a concurrent same-user mutation may now
-    # wait on the lock for that duration — an accepted trade-off since install
-    # itself never mutates credentials.
+    # 安装过程使用同一套变更状态保护。在持
+    # 有凭据锁时获取相关字段的快照，避免
+    # 探测时新到达的认证或切换应用动作混入
+    # 响应。认证探测用子进程执行
+    # lark-cli auth status。
+    # (最糟糕的情况是它8s超时),因此，同时出现
+    # 的同一用户突变现在可能要等待锁上的时间，这
+    # 是经过接受的权衡，因为安装本身从未变异凭据。
     with _lark_credential_lock(user_id):
         credential_snapshot = _read_lark_credential_snapshot(user_id, verify_auth=False)
     status = _get_lark_mutation_status(user_id, config, credential_snapshot=credential_snapshot)
@@ -2220,10 +2220,10 @@ def complete_lark_config(
         expires_in=expires_in or 300,
     )
     if not result.get("client_secret") and _tenant_brand(result) == "lark":
-        # Lark CLI starts polling on the Feishu accounts host for both brands.
-        # For Lark tenants that response can include user_info.tenant_brand and
-        # client_id but omit client_secret; polling the Lark accounts host with
-        # the same device_code returns the complete app credentials.
+        # 拉克 CLI 开始投票飞舒账户主机两地品牌。
+        # 对于拉克租户，反应可包括: user_info.tenant_brand 财务报告
+        # 和已审计财务报表 client_id 省略( E) client_secret;
+        # 投票 Lark 账户主机， 相同 device_code 返回完整的应用程序凭据。
         result = _poll_lark_app_registration(
             device_code=device_code,
             brand="lark",
@@ -2293,43 +2293,43 @@ def set_lark_app_credentials(
     )
 
 
-# Single-flight device-login runs.
+# 单飞装置-日志运行。
 #
-# ``lark-cli auth login --device-code`` performs a non-atomic transaction:
-# poll the IdP, redeem the device code, fetch user info, then persist the
-# credentials. Redeeming is externally visible and irreversible (the code is
-# single-use), so killing the process mid-transaction strands the flow: the
-# code is consumed but nothing was saved, and a retry with the same code fails
-# with ``device_code is invalid``. The process lifecycle is therefore owned by
-# the flow generation — one shared background run per ``(user_id,
-# generation)`` that polls attach to — and never by an HTTP request's wait
+# ``lark-cli auth login --device-code`` 执行非原子事务:
+# 浏览 IdP, 赎回设备代码， 获取用户信息， 然后坚持凭据。
+# Redeeming 外部可见且不可逆(代码是单用), 因
+# 此将过程的中切换线段断绝: 代码被消耗了， 但没有任何保存，
+# 并且一个使用同一代码的重试失败了
+# ``device_code is invalid``。 因此， 过程寿命周期由拥有。
+# ——每 ``(user_id, generation)``
+# 次投票所附带的共享背景——绝不是 HTTP 要求的等待
 # budget.
 #
-# ``GATEWAY_WORKERS > 1`` has no request affinity, so the same single-flight is
-# mirrored onto the filesystem: the owner records its CLI in a per-generation
-# marker file and publishes the outcome in a result file (first writer wins)
-# before removing the marker. Polls landing on a non-owner worker wait on
-# those files instead of spawning a second CLI, and supersession terminates
-# the marker's CLI, so a login owned by one worker cannot keep writing
-# credentials after another worker replaced the flow.
+# ``GATEWAY_WORKERS > 1`` 没有请
+# 求亲和性，所以相同的单飞被镜像到文件系统中:所有者在每
+# 代标记文件中记录其 CLI,并在删除标记前在结果文件中公
+# 布结果(第一作曲者获胜). Polls登陆非所有者工人
+# 在这些文件上等待而不是产出第二作 CLI,超级会话结束
+# 标记的 CLI,因此，一个工人拥有的登录号
+# 在另一个工人取代了流动后无法继续写作凭据。
 
-# A login attempt is only terminated by the flow lifecycle (superseding
-# generation, device-code reissue, or test teardown) or by this reaper bound,
-# which comfortably covers the device code's server-side lifetime.
+# 登录尝试仅由流出生命周期(超接生成，设备代
+# 码再发，或测试拆解)或被这个收割者束缚而终
+# 止，这舒适地涵盖了设备代码的服务器侧寿命。
 _LARK_LOGIN_ATTEMPT_MAX_SECONDS = 600
 
-# Bound an unpublished result after the CLI is first observed to have exited.
-# Login duration itself must never consume this publication grace.
+# 首次观察到 CLI 未公布的结果已经退出。
+# 登录时间本身决不能消耗这种出版优雅。
 _LARK_LOGIN_OWNER_ALIVE_GRACE_SECONDS = 10.0
 
-# A finished run's outcome stays attachable briefly so late/duplicate polls
-# return the same result instead of re-consuming an already-redeemed code.
+# 完成的运行结果可以短暂地附加如此晚/重复的投票结
+# 果返回相同的结果而不是重新消耗已经被删除的代码。
 _LARK_LOGIN_RUN_RETENTION_SECONDS = 120.0
 
 _LARK_LOGIN_WAIT_TIMEOUT_MESSAGE = "Timed out waiting for Lark/Feishu authorization. Complete authorization in the browser, then try again."
 _LARK_LOGIN_RESULT_UNAVAILABLE_MESSAGE = "The Lark authorization attempt ended without a durable result. Restart the authorization flow."
 
-# Poll cadence for waiters attached to a login run owned by another worker.
+# 服务员的电话卡附属于另一个工人的登录
 _LARK_LOGIN_FOREIGN_POLL_SECONDS = 0.2
 
 _LARK_LOGIN_OUTCOME_PENDING = object()
@@ -2346,8 +2346,8 @@ class _LarkLoginRun:
         self.generation = generation
         self.device_code = device_code
         self.done = threading.Event()
-        # Serializes outcome publication: supersession takes the lock and wins
-        # deterministically once it has fired, even over a completed outcome.
+        # 串行结果出版物:超会话扣锁，一旦发射
+        # 就取得决定性胜利，甚至超过完成的结果。
         self.outcome_lock = threading.Lock()
         self.outcome: dict[str, Any] | BaseException | object = _LARK_LOGIN_OUTCOME_PENDING
         self.process: subprocess.Popen[str] | None = None
@@ -2412,11 +2412,11 @@ def _terminate_pid(pid: int | None) -> None:
                 kernel32.TerminateProcess(handle, 1)
                 kernel32.CloseHandle(handle)
         return
-    # POSIX: the login CLI is its own session/group leader, so kill the whole
-    # group — but only while the pid still matches that shape. Between the
-    # owner reaping the CLI and the marker sweep, the pid can be recycled; a
-    # recycled pid that landed in this worker's own group (any plain
-    # subprocess child) must never be group-killed.
+    # POSIX:登录 CLI 是自己的会话/组组长，所
+    # 以杀死整个组——但只有被活化的活化体仍然符合这个形状。
+    # 在主人收割 CLI 和被打入标记的扫荡之间，可以
+    # 回收活化。一个被回收的活化的活化体，落在这个工人自己
+    # 的组(任何平地子进程的孩子)中，绝不能被集体杀死。
     with suppress(OSError):
         if _pid_alive(pid) and os.getpgid(pid) == pid:
             os.killpg(pid, signal.SIGKILL)
@@ -2465,7 +2465,7 @@ def _read_live_lark_login_marker_locked(user_id: str, generation: str, device_co
     if owner_alive and not cli_alive:
         exit_observed_at = marker.get("cli_exit_observed_at")
         if not isinstance(exit_observed_at, (int, float)):
-            # The credential lock serializes peers establishing this deadline.
+            # 证书锁会连锁设定这个期限的同伴。
             marker["cli_exit_observed_at"] = time.time()
             ensure_lark_cli_credential_tree(user_id)
             _write_json_file_atomic(path, marker)
@@ -2474,8 +2474,8 @@ def _read_live_lark_login_marker_locked(user_id: str, generation: str, device_co
             return marker
     if cli_alive:
         _terminate_pid(cli_pid)
-    # A dead attempt may have redeemed its single-use code. Keep the marker
-    # until supersession so another poll cannot silently retry that code.
+    # 死亡尝试可能已经赎回了它的单用代码。 将标记保存
+    # 到超断面， 这样另一张民调就不能默默地重试该代码。
     raise ValueError(_LARK_LOGIN_RESULT_UNAVAILABLE_MESSAGE)
 
 
@@ -2510,9 +2510,9 @@ def _publish_lark_login_outcome_locked(user_id: str, generation: str, digest: st
             logger.exception("Failed to remove a finished Lark login marker.")
         return outcome
 
-    # A result write may fail after the CLI already redeemed the code. Retain
-    # a terminal receipt on the existing marker instead of exposing an empty
-    # slot that another worker could fill with a second CLI.
+    # 结果是写在 CLI 已赎回代码后可能失败。
+    # 保留一个终端收据在现有的标记上，而不是暴露一
+    # 个空位，让另一个工人可以填充第二个 CLI。
     if not isinstance(outcome, LarkFlowSupersededError):
         outcome = ValueError(_LARK_LOGIN_RESULT_UNAVAILABLE_MESSAGE)
     if isinstance(previous, dict) and not isinstance(outcome, LarkFlowSupersededError):
@@ -2522,8 +2522,8 @@ def _publish_lark_login_outcome_locked(user_id: str, generation: str, digest: st
         ensure_lark_cli_credential_tree(user_id)
         _write_json_file_atomic(marker_path, marker)
     except Exception:
-        # If even the fallback cannot be written, the original marker still
-        # prevents respawning; its exit-observation grace bounds foreign waits.
+        # 如果连回退都写不出来，则原始的标记仍然
+        # 阻止再发。其出站-观察宽度会约束外出等。
         logger.exception("Failed to retain the Lark login failure on its marker.")
     return outcome
 
@@ -2561,8 +2561,8 @@ def _await_lark_login_result(user_id: str, generation: str, device_code: str, wa
             return payload
         marker = _read_json_object_file(marker_path)
         if marker is None:
-            # The owner publishes before removing its marker; re-read to
-            # cover publication between the first read and marker removal.
+            # 所有人在去除其标记之前会发表。再读以覆
+            # 盖第一次去除读取和去除标记之间的出版。
             return _read_json_object_file(result_path) or {"ok": False, "kind": "value", "error": _LARK_LOGIN_RESULT_UNAVAILABLE_MESSAGE}
         terminal = marker.get("outcome")
         if isinstance(terminal, dict):
@@ -2638,8 +2638,8 @@ def _lark_login_run_worker(run: _LarkLoginRun) -> None:
     except BaseException as exc:
         outcome = exc
     try:
-        # Mirror ``_run_lark_cli_json``: re-harden any plaintext token files
-        # the CLI wrote before the run is observable as finished.
+        # 镜像 ``_run_lark_cli_json``: 重新
+        # 加固任何在运行前所写的 CLI 已读完成的平文本符号文件。
         try:
             ensure_lark_cli_credential_tree(run.user_id)
         except Exception as hardening_exc:
@@ -2699,8 +2699,8 @@ def _evict_stale_lark_login_run_locked(run: _LarkLoginRun) -> None:
     """Drop a stale registry entry: fence its files, terminate its run, wake waiters as superseded."""
     with _LARK_LOGIN_RUNS_LOCK:
         _LARK_LOGIN_RUNS.pop((run.user_id, run.generation), None)
-    # Publish + sweep idempotently: the cross-worker abandon normally did this
-    # already, and first-writer-wins keeps a raced worker publication intact.
+    # 出版+扫码:跨行工人通常已经放弃了，第一
+    # 作"赢"则保持了"竞相"工人出版物的完整。
     digest = _lark_login_code_digest(run.device_code)
     _publish_lark_login_outcome_locked(run.user_id, run.generation, digest, LarkFlowSupersededError("This Lark integration flow was superseded by a newer action."))
     process = run.process
@@ -2753,14 +2753,14 @@ def _get_or_start_lark_login_run(user_id: str, *, generation: str, device_code: 
             _evict_stale_lark_login_run_locked(stale)
         _prune_lark_login_files_locked(user_id)
         if _lark_login_result_path(user_id, generation, _lark_login_code_digest(device_code)).is_file() or _read_live_lark_login_marker_locked(user_id, generation, device_code) is not None:
-            # Another Gateway worker owns (or just finished) this run.
+            # 另一名网关工人拥有(或刚刚完成)这次运行。
             return _ForeignLarkLoginRun(user_id, generation, device_code)
         run = _LarkLoginRun(user_id, generation, device_code)
         args = [path, "auth", "login", "--device-code", device_code, "--json"]
         run.thread = threading.Thread(target=_lark_login_run_worker, args=(run,), name=f"lark-login-{generation[:8]}", daemon=True)
         try:
-            # Reserve shared storage before starting an irreversible device
-            # login, then record its pid before exposing it to local waiters.
+            # 开始不可逆设备登录前保留共享存储，然
+            # 后记录其pid后再向当地服务员曝光。
             _write_lark_login_marker_locked(user_id, run)
             run.process = _spawn_lark_login_process(args, user_id=user_id)
             _write_lark_login_marker_locked(user_id, run)
@@ -2804,8 +2804,8 @@ def _abandon_lark_login_runs(user_id: str) -> None:
         victims = [run for run in _LARK_LOGIN_RUNS.values() if run.user_id == user_id]
         for run in victims:
             _LARK_LOGIN_RUNS.pop((run.user_id, run.generation), None)
-    # Publish "superseded" before killing so the owner's worker keeps it over
-    # the killed CLI's exit error (first writer wins).
+    # 杀前公布"被超",所以主人公的工人保留了
+    # 被害 CLI 出局错误(第一作人获胜).
     root = _lark_cli_credential_root(user_id)
     for marker_path in root.glob(".login-run-*.json"):
         marker = _read_json_object_file(marker_path)
@@ -2828,8 +2828,8 @@ def _abandon_lark_login_runs(user_id: str) -> None:
                 with suppress(OSError):
                     process.kill()
         with run.outcome_lock:
-            # Supersession wins deterministically once fired — even over a
-            # completed outcome the worker published first.
+            # 超级会话一旦被炒就赢得决定性的胜利—
+            # —甚至超过工人首先公布的完成的结果。
             run.outcome = LarkFlowSupersededError("This Lark integration flow was superseded by a newer action.")
             if run.finished_at is None:
                 run.finished_at = time.monotonic()
@@ -2885,12 +2885,12 @@ def start_lark_auth(
         device_code = str(data.get("device_code") or "").strip()
         if not verification_url or not device_code:
             raise ValueError("lark-cli did not return a verification_url and device_code.")
-        # Fence the flow to the freshly issued code only on mint success: a
-        # failed reissue leaves the previous code attachable (base behavior),
-        # while a delayed poll for a replaced code can never claim the slot.
+        # 将流到刚发布的代码仅在薄荷成功时才被封住:一次失败的
+        # 再发会留下了之前的代码可附加(base actory)
+        # ,而被替换代码的延迟民意调查则永远不能要求该位。
         _write_lark_flow_generation_locked(user_id, generation, device_code=device_code)
-        # A freshly issued device code replaces any in-flight login run that
-        # is still polling a previous code for this flow.
+        # 一个新发布的设备代码取代任何仍在投票的飞
+        # 行中登录，而该记录是以前对这种流动的代码。
         _abandon_lark_login_runs(user_id)
 
     return LarkAuthStartResult(
@@ -2989,13 +2989,13 @@ def _install_managed_gateway_lark_cli(version: str) -> LarkCliProbe:
 
     install_root = lark_cli_managed_gateway_dir()
     install_root.mkdir(parents=True, exist_ok=True)
-    # NOTE: this runs @larksuite/cli's install scripts (postinstall fetches the
-    # platform lark-cli binary), so `--ignore-scripts` is not viable here — the
-    # CLI would be unusable without it. The tradeoff: an admin-triggered install
-    # executes the official package's install scripts (and those of its deps)
-    # with Gateway privileges, so a supply-chain compromise of that package is
-    # the blast radius. This mirrors the pinned `npm install -g` in the Gateway
-    # Dockerfile; both are gated behind the admin install action.
+    # NOTE: 运行@larkssuite/cli的安装脚本(postinstall
+    # 获取平台lark-cli 二进制),所以
+    # `--ignore-scripts` 在这里不可行——没有它 CLI 将
+    # 无法使用。权衡:一个可控的安装器会执行官方软件包的安装脚本(及
+    # 其下限),并具有网关权限，因此该软件包的供应链折中方案就是:
+    # 爆炸半径，这与被钉住的镜像 `npm install -g`
+    # 输入网关 Dockerfile; 两者都被门在管理员安装动作后。
     result = subprocess.run(
         [
             npm,
@@ -3051,8 +3051,8 @@ def _lark_endpoints(brand: str) -> dict[str, str]:
 
 
 def _request_lark_app_registration_begin(brand: str) -> dict[str, Any]:
-    # lark-cli uses the Feishu accounts endpoint for the begin step, then
-    # switches to the tenant brand only if the poll response indicates Lark.
+    # 拉克-克利使用飞舒账户的终点作为起步，然后在
+    # 民意调查答复显示拉克的情况下，切换到租户品牌。
     accounts_url = _lark_endpoints("feishu")["accounts"] + _LARK_APP_REGISTRATION_PATH
     body = urllib.parse.urlencode(
         {
@@ -3070,8 +3070,8 @@ def _request_lark_app_registration_begin(brand: str) -> dict[str, Any]:
 
 def _build_lark_config_verification_url(brand: str, user_code: str) -> str:
     base = f"{_lark_endpoints(brand)['open']}/page/cli"
-    # lpv/ocv mirror the *runtime* lark-cli client version doing the auth, which
-    # is the server-side Gateway binary — not the latest available skill-pack
+    # lpv/ocv 镜像 * 运行时 * lark-cli 客户
+    # 端版本做认证，这是服务器侧网关二进制——不是最新的可用技能包
     # version.
     runtime_version = _resolve_runtime_lark_cli_version()
     query = urllib.parse.urlencode(
@@ -3303,9 +3303,9 @@ def _run_lark_cli_json(
         except subprocess.TimeoutExpired as exc:
             raise TimeoutError("Timed out waiting for Lark/Feishu authorization. Complete authorization in the browser, then try again.") from exc
     finally:
-        # OAuth commands may create new plaintext token files after the
-        # pre-command environment guard has run. Re-harden every file even on
-        # timeout or CLI failure before returning control to the Gateway.
+        # OAuth 命令可以在命令前环境守护运行后创建出
+        # 新的平文本符号文件。即使按时运行，或 CLI
+        # 在将控制还原到网关之前，重新调整每个文件的硬度。
         ensure_lark_cli_credential_tree(user_id)
 
     return _lark_cli_json_result(result.returncode, result.stdout, result.stderr, allow_empty_success=allow_empty_success)
@@ -3578,10 +3578,10 @@ def _install_lark_skills_from_archive_locked(
             target.rename(backup)
         staging_target.rename(target)
         if backup is not None:
-            # Best-effort: the new skills are already live after the rename, so a
-            # transient error deleting the old backup must not flip a successful
-            # install into a failure (the except-branch restore guard would also
-            # not fire because ``target`` now exists with the new content).
+            # 最佳:在重命名后新技能已经活了，所以删除
+            # 旧备份的瞬态错误不能将成功的安装翻转为失
+            # 败(除子队恢复后后卫也不会开火，因为
+            # ``target`` 现在存在有新内容).
             shutil.rmtree(backup, ignore_errors=True)
         return tuple(sorted(extracted)), content_sha
     except Exception:

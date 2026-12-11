@@ -36,7 +36,7 @@ def replace_main(root, content: bytes, *, operation_id: str) -> None:
                 if written <= 0:
                     raise OSError("short publication write")
                 offset += written
-            # Preserve regular permissions, never propagate setuid/setgid/sticky.
+            # 保留常规权限， 绝不传播 setuid/ setgid/ sticky。
             os.fchmod(fd, stat.S_IMODE(original.st_mode) & 0o777)
             os.fsync(fd)
         finally:
@@ -52,10 +52,10 @@ def replace_main(root, content: bytes, *, operation_id: str) -> None:
                 except FileNotFoundError:
                     pass
                 except OSError:
-                    # The publication outcome is already decided; a leftover
-                    # temp is reported here and detected again by
-                    # ``assert_temporary_absent``, so it must not replace that
-                    # outcome with the cleanup error.
+                    # 出版结果已经决定。这里报告一个剩余临时
+                    # 值，并且由 ``assert_temporary_absent``
+                    # 再次检测出，
+                    # 因此它决不能以清理出的错误来取而代之。
                     logger.warning("Failed to remove skill mutation temporary %s", temporary, exc_info=True)
         finally:
             os.close(directory)
@@ -175,8 +175,8 @@ def publish_prepared(repository, storage, operation_id: str) -> None:
     try:
         replace_main(storage.get_custom_skill_dir(name), package.main_content.encode("utf-8"), operation_id=operation_id)
     except Exception:
-        # A response failure after replace must never look like ordinary refusal.
-        # Journal classification distinguishes not-written, written and uncertain.
+        # 替换后的反应失败绝不能像普通的拒绝。
+        # 期刊分类区分了非作文，作文和不确定。
         resolve_prepared(repository, storage, operation_id)
         return
     with repository.sessions.begin() as session:

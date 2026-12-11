@@ -82,7 +82,7 @@ export function isNotificationGroup(connection: ChannelConnection): boolean {
   );
 }
 
-/** The Gateway still validates ownership and the binding when the task is saved. */
+/** 网关仍然验证了当任务被保存时的所有权和约束。 */
 export function notificationGroups(
   connections: readonly ChannelConnection[],
 ): ChannelConnection[] {
@@ -116,8 +116,8 @@ export function notificationGroupName(
   if (!connection) return null;
   const name = connection.workspace_name?.trim();
   if (!name) return null;
-  // Older bindings used raw platform IDs as generated labels. Require a real
-  // group name or an owner-chosen label before making them selectable.
+  // 旧绑定使用原始平台ID作为生成的标签。 需要
+  // 真组名或所有者选择的标签后， 才能进行选择。
   if (connection.provider === "qq") {
     const groupId = qqGroupId(connection);
     if (groupId && name === `QQ group (${groupId})`) return null;

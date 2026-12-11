@@ -28,16 +28,16 @@ import { projectIdOfThread } from "@/core/threads/utils";
 import { isIMEComposing } from "@/lib/ime";
 
 /**
- * "Move to project" submenu for a thread's dropdown menu: active projects
- * (check mark on the current one), "New project…" (opens the create dialog),
- * and "Remove from project" when the thread is assigned. Archived projects
- * never appear because only the "active" list is queried.
+ * 将一个会话的下拉菜单的“ 移动到投影” 子菜单: 活动项
+ * 目( 请检查当前项目上的标记), “ 新建项目...
+ * ” (打开创建对话框), 当指定会话时“ 从项目中删除
+ * ”。 归档的项目从未出现， 因为只询问“ 活动” 列表。
  *
- * Renders ONLY menu content. DropdownMenuContent unmounts its children when
- * the menu closes, so the create dialog lives outside the menu: the
- * "New project…" item delegates to `onNewProject`, and the caller mounts
- * `NewProjectDialog` as a sibling of the DropdownMenu (the same pattern the
- * rename dialog uses in `ThreadSidebarItem`).
+ * 菜单内容 ONLY 菜单内容 DropdownMenuContent
+ * 关闭时卸载了孩子，所以创建对话框生活在菜单之外:"新项目"项目代表
+ * 到 `onNewProject`,呼叫者挂载 `NewProjectDialog`
+ * 作为 DropdownMenu 的同名兄弟会(与
+ * `ThreadSidebarItem` 中重命名对话框所用的模式相同).
  */
 export function MoveToProjectMenu({
   thread,
@@ -53,9 +53,9 @@ export function MoveToProjectMenu({
 
   const currentProjectId = projectIdOfThread(thread);
 
-  // Presentational only: the move mutation lives on the persistent
-  // `ThreadSidebarItem` (this submenu unmounts when the dropdown closes, so
-  // a mutation owned here would lose its error handling on failure).
+  // 演示:移动突变活在持久性 `ThreadSidebarItem`
+  // (这个子菜单在滴出后会卸载，
+  // 因此这里拥有的突变会失去故障时的错误处理)上。
   const handleMove = useCallback(
     (projectId: string | null) => {
       if (projectId === currentProjectId) {
@@ -107,10 +107,10 @@ export function MoveToProjectMenu({
 }
 
 /**
- * "New project" dialog for the move-to-project flow. Must be mounted
- * OUTSIDE the thread's DropdownMenuContent (as a sibling of the
- * DropdownMenu) so it survives the menu closing. On successful create, the
- * thread is moved into the new project.
+ * 移动到项目流的“ 新项目” 对话框。 必须挂载 OUTSIDE
+ * 会话 DropdownMenuContent (作
+ * 为 DropdownMenu 的兄弟姐妹), 这样它才能
+ * 在菜单关闭后幸存下来。 在成功创建时， 会话被移入新项目。
  */
 export function NewProjectDialog({
   thread,

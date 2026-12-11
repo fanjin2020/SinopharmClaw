@@ -35,7 +35,7 @@ async def test_unicode_event_values_round_trip(tmp_path: Path, separator: str, w
     else:
         saved = await store.put(**event)
 
-    # The writer already emits valid JSON: this must be repaired on the read side.
+    # 已发出有效的 JSON: 这必须用读取的侧面修复。
     raw = (tmp_path / "threads/thread-1/runs/run-1.jsonl").read_bytes()
     assert separator.encode("utf-8") in raw
     assert json.loads(raw) == saved
@@ -50,7 +50,7 @@ async def test_unicode_event_values_round_trip(tmp_path: Path, separator: str, w
 @pytest.mark.anyio
 @pytest.mark.parametrize("separator", SEPARATORS, ids=SEPARATOR_IDS)
 async def test_reopen_recovers_seq_from_existing_unicode_record(tmp_path: Path, separator: str):
-    # Seed a pre-existing file directly: changing only the writer cannot fix it.
+    # 直接种子了先前存在的文件: 更改仅更改写作者无法修复它。
     path = tmp_path / "threads/thread-1/runs/run-1.jsonl"
     path.parent.mkdir(parents=True)
     record = {
@@ -101,7 +101,7 @@ async def test_physical_lines_keep_controls_and_skip_malformed_records(tmp_path:
     store = JsonlRunEventStore(base_dir=tmp_path)
     saved = await store.put(thread_id="thread-1", run_id="run-1", event_type="llm.ai.response", category="message", content="ordinary\n你好\r\ntext")
     path = tmp_path / "threads/thread-1/runs/run-1.jsonl"
-    # Blank lines, malformed JSON, and a final record without a trailing newline.
+    # 空白行，畸形 JSON,并创下没有后继新行的终极纪录。
     path.write_bytes(newline.join(["", "not-json", "  ", json.dumps(saved, ensure_ascii=False)]).encode("utf-8"))
 
     reopened = JsonlRunEventStore(base_dir=tmp_path)

@@ -40,8 +40,8 @@ def test_gateway_trusts_the_bundled_nginx_service_by_default(variant: str):
     services = compose["services"]
 
     assert EXPECTED_ENTRY in services["gateway"]["environment"]
-    # The default resolves only while the proxy is the service named ``nginx``
-    # on a network the Gateway shares.
+    # 默认解决时，代理方是网关股份上网络
+    # 上命名的服务 ``nginx``.
     assert set(services["nginx"]["networks"]) & set(services["gateway"]["networks"])
 
 
@@ -75,8 +75,8 @@ def _render(tmp_path: Path, variant: str, env_file: str | None) -> dict:
 @pytest.mark.parametrize(
     ("env_file", "expected"),
     [(None, "nginx"), ("AUTH_TRUSTED_PROXIES=\n", "nginx"), ("AUTH_TRUSTED_PROXIES=10.0.0.0/8,edge-proxy\n", "10.0.0.0/8,edge-proxy")],
-    # An explicitly empty value is not direct mode here: every browser request
-    # comes through nginx, so it would only bring back the shared lockout.
+    # 这里明确空值不是直接模式:每个浏览器请求都
+    # 会通过nginx,所以只会带回共享的封锁。
     ids=["default", "explicitly-empty", "operator-override"],
 )
 def test_real_compose_renders_the_default_and_keeps_an_operator_override(tmp_path, variant: str, env_file: str | None, expected: str):

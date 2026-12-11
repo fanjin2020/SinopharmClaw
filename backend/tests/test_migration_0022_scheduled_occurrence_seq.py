@@ -34,8 +34,8 @@ async def migration_database(request, tmp_path):
         if not uri:
             pytest.skip("requires TEST_POSTGRES_URI (real Postgres migration)")
         parts = urlsplit(uri)
-        # CI passes a sync ``postgresql://...?sslmode=disable`` URL; the async
-        # engine needs the asyncpg driver and rejects libpq-only query keys.
+        # CI 通过同步 ``postgresql://...?sslmode=disable``
+        # URL;Aync引擎需要Ayncpg驱动程序，并拒绝libpq-只查询键。
         scheme = "postgresql+asyncpg" if parts.scheme in {"postgres", "postgresql"} else parts.scheme
         query = urlencode([(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key not in {"sslmode", "channel_binding"}])
         uri = urlunsplit(parts._replace(scheme=scheme, query=query))
@@ -111,9 +111,9 @@ async def test_upgrade_preserves_legacy_rows_and_allocates_from_one(migration_da
     assert task.last_occurrence_seq == 0
     assert task.run_count == 7
 
-    # The current repository maps columns introduced after 0022. First pin
-    # the 0022 migration shape above, then finish the normal startup upgrade
-    # before exercising the current writer against its supported schema.
+    # 当前的寄存器映射在 0022 之后的列。 首先
+    # 将 0022 迁移形状标上上面， 然后完成正常的
+    # 启动升级， 然后用它支持的策略来操作当前编目。
     await asyncio.to_thread(command.upgrade, cfg, "head")
     factory = async_sessionmaker(engine, expire_on_commit=False)
     await ScheduledTaskRunRepository(factory).create(
@@ -138,7 +138,7 @@ async def test_upgrade_preserves_legacy_rows_and_allocates_from_one(migration_da
 async def test_migration_retry_and_downgrade_preserve_history(migration_database):
     engine, cfg = migration_database
     await asyncio.to_thread(command.upgrade, cfg, REVISION)
-    # A retry can encounter the additive DDL already applied before stamping.
+    # 重试可遇到在加盖印花前已经应用的添加剂 DDL.
     await asyncio.to_thread(command.stamp, cfg, PREVIOUS)
     await asyncio.to_thread(command.upgrade, cfg, REVISION)
     async with engine.connect() as connection:

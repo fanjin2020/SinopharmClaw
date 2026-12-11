@@ -86,7 +86,7 @@ def test_watermark_skips_already_extracted_messages() -> None:
     updater.update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 1
 
-    # Same messages again -> nothing new since the watermark -> skipped, no LLM call.
+    # 相同的消息再次 - > 自水印后没有新消息 - > 跳过，号码 LLM 呼叫。
     result = updater.update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert result is True
     assert llm.invoke_count == 1
@@ -99,7 +99,7 @@ def test_watermark_feeds_only_new_messages_on_growth() -> None:
     updater.update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 1
 
-    # Append a new turn; only the new turn is fed (watermark = prior length).
+    # 附加一新转弯。只有新转弯被给入(水印=上行长度).
     messages += _msgs("second")
     updater.update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 2
@@ -109,7 +109,7 @@ def test_watermark_is_per_thread() -> None:
     llm = _FakeLLM()
     updater = MemoryUpdater(_config(), _FakeStorage(), llm)
     messages = _msgs("first")
-    # Thread t1 extracts; thread t2 has its own watermark (starts at 0).
+    # 会话t1提取。 会话t2有自有的水印(起于0).
     updater.update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     updater.update_memory(messages, thread_id="t2", agent_name="a", user_id="u")
     assert llm.invoke_count == 2
@@ -121,8 +121,8 @@ def test_watermark_resets_when_conversation_shrinks() -> None:
     long_msgs = _msgs("first", "second", "third")
     updater.update_memory(long_msgs, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 1
-    # A shorter message list (e.g. after summarization) must not get stuck at a
-    # watermark past the end; it re-extracts from the start.
+    # 短消息列表 e.g. Summaryization
+    # 后， 不得被卡入过尾端的水印。 它从起取出再取出。
     short_msgs = _msgs("only")
     updater.update_memory(short_msgs, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 2
@@ -143,11 +143,11 @@ def test_watermark_front_removal_does_not_skip_pending_tail() -> None:
     """
     llm = _FakeLLM()
     updater = MemoryUpdater(_config(), _FakeStorage(), llm)
-    msgs = _msgs("a", "b", "c")  # [H a, A ra, H b, A rb, H c, A rc]
-    updater._watermarks[("t1", "u", "a")] = _message_identity(msgs[3])  # ...A rb extracted
-    surviving = msgs[2:]  # summarization removed the front pair
+    msgs = _msgs("a", "b", "c")  # [H a, A ra, H b, A rb, H c, A rc] (韩语).
+    updater._watermarks[("t1", "u", "a")] = _message_identity(msgs[3])  # ...提取出一个 RB
+    surviving = msgs[2:]  # 组合去掉前对
     updater.update_memory(surviving, thread_id="t1", agent_name="a", user_id="u")
-    # The pending tail (H c, A rc) was fed -> exactly one extraction.
+    # 悬后尾巴(Hc, A rc)被喂入 -- > 完全一次取出。
     assert llm.invoke_count == 1
 
 
@@ -159,15 +159,15 @@ def test_emergency_flush_bypasses_watermark_and_does_not_regress() -> None:
     and skip the real tail on the next normal feed)."""
     llm = _FakeLLM()
     updater = MemoryUpdater(_config(), _FakeStorage(), llm)
-    msgs = _msgs("a", "b")  # [H a, A ra, H b, A rb]
+    msgs = _msgs("a", "b")  # [Ha, A ra, H b, A rb] (韩语).
     key = ("t1", "u", "a")
-    updater._watermarks[key] = _message_identity(msgs[1])  # ...A ra extracted; H b, A rb pending
-    # Emergency flush of the front subset about to be removed.
+    updater._watermarks[key] = _message_identity(msgs[1])  # ...a ra 提取。 H b, A
+    # rb 等待即将被取出的前子集的紧急冲出。
     updater.update_memory(msgs[:2], thread_id="t1", agent_name="a", user_id="u", bypass_watermark=True)
-    assert llm.invoke_count == 1  # subset extracted in full
-    # Watermark did not regress to the subset's last message.
+    assert llm.invoke_count == 1  # 完整水印中提取的子集没
+    # 有退到子集的上一条消息。
     assert updater._watermarks[key] == _message_identity(msgs[1])
-    # A subsequent normal feed of the full conversation still extracts the tail.
+    # 随后的正常的全对话的活泼仍然能取出尾巴。
     updater.update_memory(msgs, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 2
 
@@ -179,19 +179,19 @@ def test_watermark_cache_is_bounded_lru() -> None:
     llm = _FakeLLM()
     updater = MemoryUpdater(_config(watermark_max_keys=2), _FakeStorage(), llm)
     msgs = _msgs("first")
-    # Three distinct threads fill the cache (cap=2); the least-recently-used
-    # key (t1) is evicted.
+    # 3个不同的会话填充缓存(cap=2);
+    # 最近使用最少的密钥(t1)被拆出。
     updater.update_memory(msgs, thread_id="t1", agent_name="a", user_id="u")
     updater.update_memory(msgs, thread_id="t2", agent_name="a", user_id="u")
     updater.update_memory(msgs, thread_id="t3", agent_name="a", user_id="u")
     assert len(updater._watermarks) == 2
     assert ("t1", "u", "a") not in updater._watermarks  # evicted (LRU)
-    # t1's next turn finds no watermark -> re-extracts one batch (not skipped).
+    # t1的下个转弯找不到水印 - > 重新摘录了一批( 未跳过)。
     updater.update_memory(msgs, thread_id="t1", agent_name="a", user_id="u")
-    assert llm.invoke_count == 4  # t1, t2, t3, then t1 re-extract
+    assert llm.invoke_count == 4  # t1, t2, t3, 然后t1 重取
 
 
-# ── Persisted watermark (``.metadata/watermarks.json``) ──────────────────
+# 受污染的水印(``.metadata/watermarks.json``) ──────────────────
 
 
 class _RecordingLLM(_FakeLLM):
@@ -223,7 +223,7 @@ def test_watermark_survives_a_restart(tmp_path: Path) -> None:
     _file_updater(tmp_path, first_llm).update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert first_llm.invoke_count == 1
 
-    # A new process starts with an empty LRU but reads the persisted watermark.
+    # 一个新的过程始于空 LRU,但读取了持续的水印。
     llm = _RecordingLLM()
     restarted = _file_updater(tmp_path, llm)
     assert restarted.update_memory(messages, thread_id="t1", agent_name="a", user_id="u") is True
@@ -251,7 +251,7 @@ def test_peer_updaters_continue_from_each_others_watermark(tmp_path: Path) -> No
     assert llm_b.invoke_count == 1
     assert "reply-first" not in llm_b.prompts[0]
 
-    # Replica A's cache still points at the first turn; the sidecar is further.
+    # 复制A的缓存在第一转弯时仍然会点。 侧车服务更远。
     messages += _msgs("third")
     replica_a.update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert llm_a.invoke_count == 2
@@ -275,7 +275,7 @@ def test_clearing_memory_removes_the_persisted_watermark(tmp_path: Path) -> None
     updater.clear_all_memory_data(user_id="u")
     assert not _sidecar(tmp_path).parent.exists()
 
-    # A fresh process finds no watermark for the cleared scope.
+    # 新鲜的流程找不到清理范围的水印。
     llm = _RecordingLLM()
     _file_updater(tmp_path, llm).update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 1
@@ -292,7 +292,7 @@ def test_persisted_watermarks_are_capped_by_watermark_max_keys(tmp_path: Path) -
     restarted = _file_updater(tmp_path, llm, watermark_max_keys=2)
     restarted.update_memory(messages, thread_id="t3", agent_name="a", user_id="u")
     assert llm.invoke_count == 0
-    # The least-recently-advanced thread was dropped: it re-extracts one batch.
+    # 最新最不先进会话被放弃:它再取出一批。
     restarted.update_memory(messages, thread_id="t1", agent_name="a", user_id="u")
     assert llm.invoke_count == 1
 
@@ -381,7 +381,7 @@ def test_file_storage_round_trips_extraction_watermarks_without_a_manifest_write
     storage.set_extraction_watermark("t1", ["id", "m1"], agent_name="a", user_id="u")
     storage.set_extraction_watermark("t2", ["id", "m2"], agent_name="a", user_id="u")
     assert storage.get_extraction_watermark("t1", agent_name="a", user_id="u") == ["id", "m1"]
-    # A watermark is not memory content: no manifest (and no revision) is written.
+    # 水印不是记忆内容:没有写明(和没有修订).
     assert not (tmp_path / "users" / "u" / "memory.json").exists()
 
     storage.set_extraction_watermark("t1", None, agent_name="a", user_id="u")
@@ -430,7 +430,7 @@ def test_unreadable_watermark_sidecar_is_never_replaced(tmp_path: Path, monkeypa
         storage.set_extraction_watermark("t3", ["id", "m3"], agent_name="a", user_id="u")
     with pytest.raises(OSError):
         storage.set_extraction_watermark("t1", None, agent_name="a", user_id="u")
-    # Through the updater the extraction still succeeds; only the write-through is skipped.
+    # 通过更新器， 提取仍然成功。 只有写入被跳过。
     llm = _RecordingLLM()
     assert MemoryUpdater(config, storage, llm).update_memory(_msgs("first"), thread_id="t3", agent_name="a", user_id="u") is True
     assert llm.invoke_count == 1

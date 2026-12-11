@@ -47,9 +47,9 @@ class LangfuseTracingConfig(BaseModel):
             raise ValueError(f"Langfuse tracing is enabled but required settings are missing: {', '.join(missing)}")
 
 
-# Manual mirror of monocle_apptrace's supported exporters, kept local so a typo
-# fails at startup with a clear message instead of an opaque upstream error.
-# Update this tuple when a monocle_apptrace bump adds or renames an exporter.
+# 手动镜像 monocle_apptrace 支持的导出者，在启
+# 动时保留本地的打字失败，并带有清晰的信息而不是不透明错误上游。
+# 当一个 monocle_apptrace 突起增加或重命名为出口商时， 更新此拖转。
 _MONOCLE_EXPORTERS = ("file", "console", "okahu", "s3", "blob", "gcs")
 
 
@@ -62,8 +62,8 @@ class MonocleTracingConfig(BaseModel):
 
     @property
     def is_enabled(self) -> bool:
-        # Unlike the siblings' is_configured, no credential check here: that is
-        # exporter-dependent and lives in validate(), run at Gateway startup.
+        # 与兄弟姐妹 is_configured 不同，这里没有证
+        # 书检查:这是依赖出口商的，生活在验证(),运行于网关启动。
         return self.enabled
 
     @property

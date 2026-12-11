@@ -1,7 +1,7 @@
 import { normalizeMemoryPayload } from "./import-memory";
 import type { UserMemory } from "./types";
 
-/** Normalize API/import payloads (unknown → UserMemory). Throws if invalid. */
+/** 规范化 API /进口有效载荷(未知)- UserMemory。如果无效，则投掷。 */
 export function normalizeUserMemory(value: unknown): UserMemory {
   const normalized = normalizeMemoryPayload(value, {
     invalidFactStrategy: "drop",

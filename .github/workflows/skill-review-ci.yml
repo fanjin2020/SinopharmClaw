@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Test imports must not leave .pyc files in the reviewed skill packages.
+      # 测试导入不能将.pyc文件留在已审查的技能包中。
       PYTHONDONTWRITEBYTECODE: "1"
 
     steps:
@@ -56,7 +56,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Keep this aligned with backend/Dockerfile and the review job below.
+          # 将此与后端/ Dockerfile 和下面的审查任务保持一致。
           version: "0.11.1"
 
       - name: Install skill test dependencies
@@ -89,7 +89,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Must match backend/Dockerfile's UV_IMAGE tag; pinned by backend/tests/test_ci_uv_version_pin.py
+          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
           version: "0.11.1"
 
       - name: Install backend dependencies

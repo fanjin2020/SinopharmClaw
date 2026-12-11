@@ -56,8 +56,8 @@ type MCPPluginManagerProps = {
 
 export function MCPPluginManager(props: MCPPluginManagerProps) {
   const { config, isLoading, error } = useMCPConfig(props.scope);
-  // Keep the directory mounted while MCP discovery completes. Replacing the
-  // entire subtree can swallow a click on an independently available plugin.
+  // 在 MCP 发现完成的同时保持目录挂载。
+  // 取代整个子树可以吞下点击一个独立可用的插件。
   return (
     <MCPServerList
       {...props}
@@ -101,7 +101,7 @@ function MCPServerList({
   try {
     previewEntries = Object.entries(parseMCPServerDefinition(definition));
   } catch {
-    /* JSON can be incomplete while typing. */
+    /* JSON 在打字时可以不完全。 */
   }
   const previewEntry = previewEntries[0];
   const previewName =

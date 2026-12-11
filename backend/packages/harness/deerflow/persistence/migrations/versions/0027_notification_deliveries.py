@@ -22,8 +22,8 @@ def upgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     if inspector.has_table("notification_deliveries"):
-        # Idempotent: a DB whose full-metadata create_all already provisioned
-        # the table (e.g. a fresh DB) must not have it re-created here.
+        # 幂等: a DB,其全元数据 create_all 已经提供
+        # 了表 e.g. a fresh DB 决不能在这里重新创建。
         return
     op.create_table(
         "notification_deliveries",
@@ -45,8 +45,8 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("sent_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id", name="pk_notification_deliveries"),
-        # Idempotency key from the issue design: one notification per
-        # (task_run_id, event, provider, target), enforced at the DB layer.
+        # 幂等性问题设计中的密钥:每(task_run_id,
+        # 事件， 提供方目标),在 DB 层。
         sa.UniqueConstraint(
             "task_run_id",
             "event",

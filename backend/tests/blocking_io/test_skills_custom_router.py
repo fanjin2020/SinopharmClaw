@@ -53,7 +53,7 @@ def _isolate_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _admin_request() -> Request:
-    # AuthMiddleware normally supplies this state; keep the real admin check.
+    # AuthMiddleware 通常供应这种状态。 保持真正的管理检查。
     user = SimpleNamespace(id=UUID("11111111-2222-3333-4444-555555555555"), system_role="admin")
     return Request({"type": "http", "headers": [], "state": {"user": user}})
 

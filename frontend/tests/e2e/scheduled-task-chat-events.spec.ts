@@ -17,14 +17,14 @@ import {
 } from "./utils/scheduled-fixtures";
 
 test.describe.configure({ mode: "serial" });
-// The live takes were recorded in Asia/Shanghai; pin the zone as the other
-// live-take specs do, so CI (UTC) renders the recorded times.
+// 现场拍摄记录在亚洲/上海。将区划与其他现场拍摄的镜头一
+// 样，因此 CI UTC 使记录的时间变得像所记录的那样。
 test.use({ timezoneId: "Asia/Shanghai" });
 
-// Recorded live (fixtures/scheduled/live-*.json), Chinese conversations; the
-// UI runs in both locales over them. `minute`: the agent pauses the task in
-// run 2. `weekday`: one chat with five turns (create, trial, edit, pause,
-// resume), each its own recorded run.
+// 录音活(fixtures/chedured/live-*.json)
+// ,中文对话。 UI 在两个地块上运行。 `minute`: 智
+// 能体在跑跑跑2( `weekday` 中暂停任务:用五个转弯(创
+// 建，审判，编辑，暂停，恢复)进行一回聊天，每个回跑都有自己的记录。
 const minute = liveMinuteTake();
 const weekday = liveTake("weekday");
 
@@ -43,7 +43,7 @@ const COPY = {
   },
   zh: {
     label: "定时任务通知",
-    // A Chinese title takes no space before the predicate.
+    // 中文标题在上方前不占用空间。
     stopped: (title: string, condition: string) =>
       `${title}已由智能体暂停。停止条件已满足：${condition}`,
     autoPaused: (title: string) => `${title}已自动暂停：连续 3 次未达成目标。`,
@@ -55,7 +55,7 @@ const COPY = {
   },
 } as const;
 
-/** The recorded task right after creation: active, nothing run yet. */
+/** 创建后记录的任务: 活动， 还没有运行。 */
 function freshTask(take: LiveTake): MockScheduledTask {
   return {
     ...take.task,
@@ -71,7 +71,7 @@ function freshTask(take: LiveTake): MockScheduledTask {
   };
 }
 
-/** An unrelated page-created task, so the tasks page is not empty. */
+/** 一份不相关的页面创建任务，所以任务页面不是空的。 */
 function otherTask(take: LiveTake, lang: "en" | "zh"): MockScheduledTask {
   return {
     ...take.task,
@@ -83,7 +83,7 @@ function otherTask(take: LiveTake, lang: "en" | "zh"): MockScheduledTask {
   };
 }
 
-/** The recorded run ids of the origin chat's turns, oldest first. */
+/** 记录的起源聊天的跑道代号，最古老的第一。 */
 function turnRunIds(take: LiveTake): string[] {
   return (take.chatThread.messages ?? []).flatMap((message) => {
     const { type, run_id } = message as { type?: string; run_id?: unknown };
@@ -91,7 +91,7 @@ function turnRunIds(take: LiveTake): string[] {
   });
 }
 
-/** The chat's newest run when the event was recorded (its placement anchor). */
+/** 聊天在事件录制时最新运行(其放入主播). */
 const chatRunId = (take: LiveTake) => turnRunIds(take).at(-1) ?? null;
 
 function stopEvent(
@@ -116,7 +116,7 @@ function stopEvent(
   };
 }
 
-/** The user's second question in the recorded chat (the trial request). */
+/** 用户在所录聊天中的第二个问题(审判请求). */
 function trialQuestion(take: LiveTake): string {
   const humans = (take.chatThread.messages ?? []).filter(
     (message) => (message as { type?: string }).type === "human",
@@ -128,7 +128,7 @@ function trialQuestion(take: LiveTake): string {
 const lines = (page: Page) => page.getByTestId("scheduled-task-event-line");
 const cards = (page: Page) => page.getByTestId("scheduled-task-card");
 
-/** Index of the message group a node is rendered in. */
+/** 消息组索引中给出了节点。 */
 function groupIndexOf(locator: Locator): Promise<number> {
   return locator.evaluate((node) =>
     Number(
@@ -186,8 +186,8 @@ for (const lang of LOCALES) {
     const api = await openChat(page, lang, take);
     await expect(lines(page)).toHaveCount(0);
 
-    // The recorded final state: run 2 asked the schedule to stop, and the
-    // backend wrote the event in the same transaction.
+    // 收录的最终状态:跑出2要求时间
+    // 表停止，后端将事件写入同名事务。
     api.setScheduledTasks([take.task]);
     api.setScheduledTaskEvents(take.chatThread.thread_id, [stopEvent(take)]);
     await page.clock.fastForward(16_000);
@@ -204,7 +204,7 @@ for (const lang of LOCALES) {
     await expect(line.locator("strong")).toHaveText(take.task.title);
     await expect(line).toHaveAttribute("data-task-id", take.task.id);
 
-    // At the end of the last turn, after its card.
+    // 倒数倒数后，在牌后
     expect(await groupIndexOf(line)).toBe(await lastGroupIndex(page));
     expect(
       await cards(page)
@@ -241,7 +241,7 @@ for (const lang of LOCALES) {
   test(`${lang}: a line follows its run's turn, and one without an anchor goes to the tail`, async ({
     page,
   }) => {
-    // The weekday chat: one recorded run per turn.
+    // 周日聊天:每回录一次。
     await openChat(page, lang, weekday, {
       tasks: [weekday.task],
       events: [
@@ -264,7 +264,7 @@ for (const lang of LOCALES) {
     const tail = page.locator('[data-event-id="evt-tail"]');
     await expect(anchored).toContainText(copy.autoPaused(weekday.task.title));
 
-    // Anchored: the end of the "create" turn, right before the next question.
+    // 安克:"创造"转会的结束，正中下个问题。
     const anchoredGroup = await groupIndexOf(anchored);
     expect(anchoredGroup).toBeLessThan(await lastGroupIndex(page));
     const nextGroupText = await anchored.evaluate(
@@ -280,7 +280,7 @@ for (const lang of LOCALES) {
       anchoredGroup,
     );
 
-    // No message carries the anchor: the tail.
+    // 没有消息带锚:尾。
     expect(await groupIndexOf(tail)).toBe(await lastGroupIndex(page));
   });
 
@@ -290,7 +290,7 @@ for (const lang of LOCALES) {
     await openChat(page, lang, take, {
       tasks: [take.task],
       events: [
-        // Served newest first on purpose; the chat orders by time.
+        // 首次主动服务。 聊天命令按时间。
         stopEvent(take, {
           id: "evt-finished",
           event: "task_finished",

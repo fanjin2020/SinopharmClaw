@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 import { mockLangGraphAPI } from "./utils/mock-api";
 
-// A relative link in an assistant message (`[Report](final-report.md)`) must
-// open the thread artifact it names. Left as a relative href, the browser
-// resolves it to /workspace/chats/final-report.md and the chat page then loads
-// the file name as a thread id.
+// 助理信件中的相对链接 `[Report](final-report.md)`
+// 必须打开它命名的会话产物。 左起为相对的href,
+// 浏览器将其解决为 /workspace/chats/final-report.md
+// 并聊天页再将文件名加载为会话id.
 const THREAD_ID = "00000000-0000-0000-0000-000000007315";
 const REPORT_NAME = "final-report.md";
 const REPORT_PATH = `/mnt/user-data/outputs/${REPORT_NAME}`;
@@ -62,7 +62,7 @@ test("relative report link in a message opens the thread artifact", async ({
   await expect(reportLink).toHaveAttribute("href", REPORT_API);
   await expect(reportLink).toHaveAttribute("target", "_blank");
 
-  // A relative link that names no artifact renders as text, not an anchor.
+  // 名称没有产物的相对链接是文本，而不是锚。
   await expect(page.getByText("missing appendix")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "missing appendix" }),
@@ -80,7 +80,7 @@ test("relative report link in a message opens the thread artifact", async ({
   await expect(page).toHaveURL(new RegExp(`/workspace/chats/${THREAD_ID}$`));
 });
 
-// The present_files message text is rendered outside MessageListItem.
+// 消息文本 present_files 在外传出 MessageListItem.
 test("links in the present_files message text resolve to artifacts", async ({
   page,
 }) => {
@@ -122,9 +122,9 @@ test("links in the present_files message text resolve to artifacts", async ({
   }
 });
 
-// A reopened thread rebuilds its values from the Gateway's POST /history head,
-// which carries messages but not `artifacts`. Links and the artifact panel
-// must still find the files from the present_files call in the messages.
+// 重新打开的会话从网关的 POST 头部 /history 重建出
+// 它的值，头部载有信息，但不会 `artifacts`. 链接和产物
+// 板仍然必须在消息中找到 present_files 调用的文件。
 test("reopened thread without state artifacts still resolves links and lists files", async ({
   page,
 }, testInfo) => {
@@ -138,7 +138,7 @@ test("reopened thread without state artifacts still resolves links and lists fil
       {
         thread_id: THREAD_ID,
         title: "Reopened thread",
-        // No `artifacts`: mirrors the real /history head.
+        // 号 `artifacts`:倒镜真相 /history 头相。
         messages: [
           {
             type: "human",
@@ -195,7 +195,7 @@ test("reopened thread without state artifacts still resolves links and lists fil
   }
   await page.screenshot({ path: testInfo.outputPath("reopened-message.png") });
 
-  // The artifact panel (and its header button) is fed the same way.
+  // 产物面板(及其头扣)的喂食方式相同。
   await page.getByTestId("artifact-trigger").click();
   const panel = page.locator("#artifacts");
   for (const file of ["change-notes.md", "calculations.zip"]) {

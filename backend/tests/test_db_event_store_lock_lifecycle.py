@@ -17,7 +17,7 @@ class _PausedDeleteSession:
     def __init__(self, scalar_started: asyncio.Event, allow_scalar: asyncio.Event) -> None:
         self._scalar_started = scalar_started
         self._allow_scalar = allow_scalar
-        # Deletion now allocates the evidence-retention change sequence too.
+        # 删除现在也分配了证据保留更改序列。
         self.bind = SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
 
     async def __aenter__(self):
@@ -27,8 +27,8 @@ class _PausedDeleteSession:
         return False
 
     def get_bind(self):
-        # Non-PostgreSQL dialect: ``_acquire_thread_mutation_fence`` must not
-        # emit advisory-lock SQL here — the in-process lock is the only fence.
+        # 非波斯克勒SQL方言: ``_acquire_thread_mutation_fence``
+        # 决不能在此出出咨询-锁 SQL ——过程内锁是唯一的栅栏。
         return None
 
     def begin(self):
@@ -77,8 +77,8 @@ async def test_delete_waiter_handoff_keeps_one_write_lock_generation():
     delete_task = asyncio.create_task(store.delete_by_thread("t1", user_id=None))
     await asyncio.sleep(0)
 
-    # B1 contract: deletion is queued behind the existing holder instead of
-    # running concurrently with it.
+    # B1 合同:删除排在已存在的持
+    # 有人后面，而不是与其同时运行。
     assert not scalar_started.is_set()
     assert not delete_task.done()
 
@@ -87,14 +87,14 @@ async def test_delete_waiter_handoff_keeps_one_write_lock_generation():
     await asyncio.sleep(0)
     assert not waiter_entered.is_set()
 
-    # Resume deletion first, then release the holder. asyncio.Lock.release()
-    # marks the lock unlocked before the queued waiter resumes, so the old
-    # implementation can evict the registry entry in that handoff window.
+    # 恢复删除，然后释放持有人。
+    # asyncio.Lock.release 在队列服务员恢复前标记解
+    # 锁，因此旧的执行可以将登记册条目驱逐出交接窗口。
     old_lock.release()
     del old_lock
 
-    # Delete now owns the same generation, and the queued writer is still
-    # waiting behind it.
+    # 现在删除拥有同代，排
+    # 队的编剧仍在等待后。
     await asyncio.wait_for(scalar_started.wait(), timeout=5)
     assert not waiter_entered.is_set()
 
@@ -103,8 +103,8 @@ async def test_delete_waiter_handoff_keeps_one_write_lock_generation():
     await waiter_entered.wait()
 
     try:
-        # The waiter still owns the old generation. Any later writer must
-        # resolve that exact lock rather than creating a concurrent generation.
+        # 服务员仍然拥有旧世代。 任何后期的作家都
+        # 必须解决这个问题，而不是同时产生一代人。
         assert store._get_write_lock("t1") is old_lock_ref()
     finally:
         release_waiter.set()

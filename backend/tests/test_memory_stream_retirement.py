@@ -62,7 +62,7 @@ async def test_attachment_queued_behind_retirement_reports_gap(monkeypatch, oper
     bridge = MemoryStreamBridge(queue_maxsize=capacity)
     await bridge.publish("attach-window", "messages", "earlier")
     cursor = bridge._streams["attach-window"].events[0].id if with_cursor else None
-    # With capacity one, this makes the cursor the exact last evicted event.
+    # 有了能力一，光标就成为了最后一次被驱离的事件。
     await bridge.publish("attach-window", "messages", "unread")
     if ended:
         await bridge.publish_end("attach-window")
@@ -118,7 +118,7 @@ async def test_retirement_wakes_a_waiting_subscriber(monkeypatch, operation, pub
         await bridge.publish(run, "message", {"text": "partial"})
         cursor = (await anext(stream)).id
     else:
-        # Establish an empty subscription, then wait on its real Condition.
+        # 建立空订阅， 然后等待它的真实条件。
         initial = bridge.subscribe(run, heartbeat_interval=0.001)
         try:
             assert await anext(initial) is HEARTBEAT_SENTINEL

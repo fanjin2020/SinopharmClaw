@@ -43,15 +43,15 @@ async def check_batch_acceptance(
     runtime = SimpleNamespace(state={"thread_data": thread_data}, context=context, config={"configurable": {"thread_id": thread_id}})
     lease = None
     try:
-        # Evidence-only / unsupported conditions need no sandbox. File checks
-        # use an authorized, owner-scoped holder of the shared thread sandbox.
+        # 仅凭证据/无支持的条件需要编号沙箱。 文件检查使用
+        # 一个经授权的，所有者范围范围的共享持有人会话沙箱。
         if any(parse_file_criterion(criterion) is not None for criterion in criteria):
             await authorize_sandbox_execution_async(context=context, app_config=app_config)
             provider = await run_sync_lifecycle_operation(get_sandbox_provider)
             lease = await acquire_sandbox_client_lease(provider, thread_id, user_id=user_id, owner_prefix="batch-acceptance")
             runtime.state["sandbox"] = {"sandbox_id": lease.sandbox_id}
             context[SANDBOX_LEASE_OWNER_CONTEXT_KEY] = lease.owner_id
-        # Drain blocking reads before releasing the holder, including shutdown.
+        # 排水阻断在释放持有人之前读取，包括关闭。
         return await run_sync_lifecycle_operation(check_acceptance_criteria, criteria, runtime=runtime, thread_data=thread_data, bash_executions=bash_executions)
     finally:
         if lease is not None:

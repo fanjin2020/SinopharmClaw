@@ -201,7 +201,7 @@ def test_strip_data_url_removes_base64_from_hidden_messages():
     result = strip_data_url_image_blocks(messages)
     assert len(result) == 1
     content = result[0]["content"]
-    # Only text blocks remain
+    # 仅保留文本块
     assert content == [
         {"type": "text", "text": "Here are the images:"},
         {"type": "text", "text": "- file.jpg (image/jpeg)"},
@@ -283,11 +283,11 @@ def test_strip_data_url_mixed_messages():
     ]
     result = strip_data_url_image_blocks(messages)
     assert len(result) == 3
-    # First message untouched
+    # 第一个消息未更改
     assert result[0]["content"] == "Please analyze this image"
-    # Hidden message: image_url stripped, text kept
+    # 隐藏消息: image_url 已剥去， 保存文本
     assert result[1]["content"] == [{"type": "text", "text": "Here are the images:"}]
-    # AI message untouched
+    # AI 消息没有改变
     assert result[2]["content"] == "I can see a landscape"
 
 
@@ -318,7 +318,7 @@ def test_serialize_channel_values_for_api_strips_base64():
     assert result["title"] == "My thread"
     assert len(result["messages"]) == 2
     assert result["messages"][0]["content"] == "hello"
-    # base64 block stripped, text block kept
+    # 剥去基数64块， 保留文本块
     assert result["messages"][1]["content"] == [{"type": "text", "text": "images:"}]
 
 
@@ -353,7 +353,7 @@ def test_serialize_values_mode_strips_base64_from_hidden_messages():
         ],
     }
     result = serialize(state, mode="values")
-    # the hidden message survives (count/order preserved) but the data: block is gone
+    # 隐藏消息存续( 保留了 ) 但数据: 块已消失
     assert len(result["messages"]) == 1
     assert "data:image/png;base64" not in json.dumps(result)
     assert result["messages"][0]["content"] == [{"type": "text", "text": "context"}]

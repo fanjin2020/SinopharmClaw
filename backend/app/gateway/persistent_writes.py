@@ -40,7 +40,7 @@ async def run_drained_write[**P, T](
         except expected_errors:
             raise
         except Exception as exc:
-            # Non-cancelled failures are logged again by the outer route handler.
+            # 未取消的故障再次被外出路线处理器记录。
             logger.error("%s failed (%s)", action, type(exc).__name__)
             raise
 

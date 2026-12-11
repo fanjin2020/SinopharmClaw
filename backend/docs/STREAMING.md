@@ -226,7 +226,7 @@ return "".join(chunks.get(last_id, ()))
 
 ```python
 seen_ids: set[str] = set()           # values 路径内部 dedup
-streamed_ids: set[str] = set()       # messages → values 跨模式 dedup
+streamed_ids: set[str] = set()       # 信件 + 值 + 解开
 counted_usage_ids: set[str] = set()  # 完整消息的 usage 已核算
 historical_message_ids: set[str] = set()  # 续聊时隔离先前回合
 streamed_usage_by_id: dict[str, dict[str, int]] = {}  # 同 id 的 chunk 用量之和
@@ -333,7 +333,7 @@ Custom 事件还有一条独立回归边界：`get_stream_writer()` 产生的 ch
 真正的防线是**显式断言 "messages" mode 被订阅 + 用真实 chunk shape mock**：
 
 ```python
-# tests/test_client.py::test_messages_mode_emits_token_deltas
+# 测试/test_client.py::test_messages_mode_emits_token_deltas
 agent.stream.return_value = iter([
     ("messages", (AIMessageChunk(content="Hel", id="ai-1"), {})),
     ("messages", (AIMessageChunk(content="lo ", id="ai-1"), {})),
@@ -342,7 +342,7 @@ agent.stream.return_value = iter([
 ])
 # ...
 assert [e.data["content"] for e in ai_text_events] == ["Hel", "lo ", "world!"]
-assert len(ai_text_events) == 3  # values snapshot must NOT re-synthesize
+assert len(ai_text_events) == 3  # 值快照必须 NOT 重新合成大小
 assert "messages" in agent.stream.call_args.kwargs["stream_mode"]
 ```
 

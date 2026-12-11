@@ -171,7 +171,7 @@ class Store:
         administrator(principal)
         with closing(self.connect()) as db:
             revision, policy = self._snapshot(db)
-        # Operator configuration, endpoints and credential references never leave Store.
+        # 运算符配置，端点和证书引用都永远不会离开 Store.
         return {
             "revision": revision,
             "policy": policy.model_dump(mode="json", exclude_unset=True),
@@ -183,7 +183,7 @@ class Store:
         administrator(principal)
         policy = PlatformPolicy.model_validate(data)
         self.validate(policy)
-        # Preserve absent-vs-null default_tool semantics across persistence/round trips.
+        # 保存在持续/回转行程中缺席-vs-null default_tool 语义。
         serialized = policy.model_dump_json(exclude_unset=True)
         if len(serialized.encode("utf-8")) > 1024 * 1024:
             raise ValueError("Policy exceeds 1 MiB")
@@ -208,8 +208,8 @@ class Store:
             groups = tree.resource_groups(state.resources)
         except ValueError:
             raise PermissionError("Space contains an unavailable operator resource") from None
-        # Keep listing and detail admission identical after operator tool revocation.
-        # Intersect base tools per connection without constructing resource responses.
+        # 操作员工具被撤销后，继续保持上市和详细记录。
+        # 每条连接的互通基工具，不构建资源响应。
         for connection, base_tools in groups.values():
             default = tree.default_tool(state, connection.id)
             if tree.connections[connection.id].enabled and default is not None and default not in tree.tools(state, connection.id) & base_tools:

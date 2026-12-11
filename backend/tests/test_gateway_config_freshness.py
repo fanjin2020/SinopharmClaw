@@ -92,8 +92,8 @@ def test_get_config_reflects_file_mtime_reload(tmp_path, monkeypatch):
     client = TestClient(app)
     assert client.get("/probe").json() == {"log_level": "info"}
 
-    # Edit the file and bump its mtime — simulating a maintainer changing
-    # max_tokens / model settings in production while the gateway is live.
+    # 编辑文件并缓冲其mtime——模拟一个维护者在生产中变
+    # 化 max_tokens /模型设置，而网关则在直播。
     _write_config_yaml(config_file, log_level="debug")
     future_mtime = config_file.stat().st_mtime + 5
     os.utime(config_file, (future_mtime, future_mtime))
@@ -135,11 +135,11 @@ def test_edit_landing_during_load_is_applied_on_the_next_call(tmp_path, monkeypa
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
     assert get_app_config().log_level == "info"
 
-    _write_config_yaml(config_file, log_level="warning")  # edit #1: triggers a reload
-    _install_edit_during_load(monkeypatch, config_file, log_level="debug")  # edit #2: lands mid-load
+    _write_config_yaml(config_file, log_level="warning")  # 编辑 # 1 : 触发重装
+    _install_edit_during_load(monkeypatch, config_file, log_level="debug")  # 编辑 # 2 : 中重着陆
 
-    assert get_app_config().log_level == "warning"  # the load that was in flight parsed edit #1
-    assert get_app_config().log_level == "debug"  # edit #2 must be visible on the very next call
+    assert get_app_config().log_level == "warning"  # 飞行中分析的一号载荷
+    assert get_app_config().log_level == "debug"  # 编辑 # 2 必须可见于下一个呼叫
 
 
 def test_recorded_signature_is_the_signature_of_the_parsed_content(tmp_path, monkeypatch):
@@ -159,7 +159,7 @@ def test_recorded_signature_is_the_signature_of_the_parsed_content(tmp_path, mon
     assert recorded is not None
     assert recorded[1] == len(parsed_bytes)
     assert recorded[2] == hashlib.sha256(parsed_bytes).hexdigest()
-    assert recorded != app_config_module._get_config_signature(config_file)  # disk already holds edit #2
+    assert recorded != app_config_module._get_config_signature(config_file)  # 磁盘已持有编辑 2
 
 
 def test_parsed_content_is_the_signed_content_even_across_an_edit_and_revert(tmp_path, monkeypatch):
@@ -175,24 +175,24 @@ def test_parsed_content_is_the_signed_content_even_across_an_edit_and_revert(tmp
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
     assert get_app_config().log_level == "info"
 
-    _write_config_yaml(config_file, log_level="warning")  # edit #1: triggers a reload
+    _write_config_yaml(config_file, log_level="warning")  # 编辑 # 1 : 触发重装
     real_read = app_config_module._read_config_with_signature
     fired = False
 
     def read_then_edit(path):
         nonlocal fired
         result = real_read(path)
-        if not fired:  # edit #2 lands right after the signed read, before parsing
+        if not fired:  # 编辑 # 2 块在签名读取后， 分析前
             fired = True
             _write_config_yaml(config_file, log_level="debug")
         return result
 
     monkeypatch.setattr(app_config_module, "_read_config_with_signature", read_then_edit)
 
-    assert get_app_config().log_level == "warning"  # what was signed is what was parsed
+    assert get_app_config().log_level == "warning"  # 签的是什么被解析
 
-    _write_config_yaml(config_file, log_level="warning")  # edit #3 reverts edit #2; disk matches the recorded signature again
-    assert get_app_config().log_level == "warning"  # correct for the disk; a re-reading loader would serve "debug" here forever
+    _write_config_yaml(config_file, log_level="warning")  # 编辑 # 3 重回编辑 # 2; 磁盘再次匹配所录签名
+    assert get_app_config().log_level == "warning"  # 磁盘的正确性。 重读加载器将永远服务于“ 调试”。
 
 
 def test_get_config_respects_runtime_context_override(tmp_path, monkeypatch):
@@ -238,8 +238,8 @@ def test_run_context_app_config_reflects_yaml_edit(tmp_path, monkeypatch):
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_file))
 
     app = FastAPI()
-    # Sentinel values for the rest of the RunContext wiring — we only care
-    # about ``ctx.app_config`` for this assertion.
+    # 其余 RunContext 线路的哨兵值——我们只关
+    # 心 ``ctx.app_config`` 这一说法。
     app.state.checkpointer = MagicMock()
     app.state.store = MagicMock()
     app.state.run_event_store = MagicMock()
@@ -262,8 +262,8 @@ def test_run_context_app_config_reflects_yaml_edit(tmp_path, monkeypatch):
     os.utime(config_file, (future_mtime, future_mtime))
 
     second = client.get("/run-ctx-log-level").json()
-    # app_config follows the edit; run_events_config stays frozen to the
-    # startup snapshot we wrote onto app.state above.
+    # app_config 跟随编辑。 run_events_config
+    # 被冻结到上面我们写到 app.state 的启动快照上。
     assert second == {"log_level": "debug", "run_events_config": {"frozen": "startup"}}
 
 

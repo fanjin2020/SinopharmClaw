@@ -59,7 +59,7 @@ def test_skill_manage_create_and_patch(monkeypatch, tmp_path):
     config = _make_config(skills_root)
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
     monkeypatch.setattr("deerflow.skills.security_scanner.get_app_config", lambda: config)
-    # Patch get_paths so UserScopedSkillStorage resolves user dirs under tmp_path
+    # 补丁 get_paths 所以 UserScopedSkillStorage 解决了 tmp_path 下的用户 dirs
     from deerflow.config.paths import Paths
 
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
@@ -96,7 +96,7 @@ def test_skill_manage_create_and_patch(monkeypatch, tmp_path):
         1,
     )
     assert "Patched custom skill" in patch_result
-    # User-scoped: custom skills written under users/default/skills/custom/
+    # 用户范围:用户/默认/技能/客户/客户/下写自定义技能
     user_custom = tmp_path / "users" / "default" / "skills" / "custom"
     assert "Patched skill" in (user_custom / "demo-skill" / "SKILL.md").read_text(encoding="utf-8")
     assert refresh_calls == [("refresh", "default"), ("refresh", "default")]
@@ -285,8 +285,8 @@ def _setup_demo_skill_with_binary_asset(monkeypatch, tmp_path):
     monkeypatch.setattr(skill_manage_module, "scan_skill_content", lambda *args, **kwargs: _async_result("allow", "ok"))
     runtime = _make_runtime(user_id="default")
     anyio.run(skill_manage_module.skill_manage_tool.coroutine, runtime, "create", "demo-skill", _skill_content("demo-skill"))
-    # A binary support file as a .skill archive install would leave it (the
-    # installer only rejects *executable* binaries).
+    # 作为.skill 存档安装的二进制支持文件会
+    # 离开它(安装器只拒绝 *可执行的* 二进制).
     skill_dir = tmp_path / "users" / "default" / "skills" / "custom" / "demo-skill"
     (skill_dir / "assets" / "nested").mkdir(parents=True)
     (skill_dir / "assets" / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe\x00")
@@ -298,7 +298,7 @@ def _history_records(skill_dir: Path) -> list[dict]:
     import json
 
     history_file = skill_dir.parent.parent / "history" / "demo-skill.jsonl"
-    if not history_file.exists():  # storage layouts differ; fall back to a search
+    if not history_file.exists():  # 存储布局不同。 返回搜索
         history_file = next(p for p in skill_dir.parent.parent.rglob("*.jsonl") if "demo-skill" in p.name)
     return [json.loads(line) for line in history_file.read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -441,7 +441,7 @@ def test_skill_manage_per_user_isolation(monkeypatch, tmp_path):
     monkeypatch.setattr(skill_manage_module, "refresh_user_skills_system_prompt_cache_async", _refresh)
     monkeypatch.setattr(skill_manage_module, "scan_skill_content", lambda *args, **kwargs: _async_result("allow", "ok"))
 
-    # Alice creates a skill
+    # 爱丽丝创造出一种技能
     runtime_alice = _make_runtime(user_id="alice")
     result_a = anyio.run(
         skill_manage_module.skill_manage_tool.coroutine,
@@ -452,7 +452,7 @@ def test_skill_manage_per_user_isolation(monkeypatch, tmp_path):
     )
     assert "Created custom skill" in result_a
 
-    # Bob creates a different skill
+    # 鲍勃创造出不同的技能
     runtime_bob = _make_runtime(user_id="bob")
     result_b = anyio.run(
         skill_manage_module.skill_manage_tool.coroutine,
@@ -463,18 +463,18 @@ def test_skill_manage_per_user_isolation(monkeypatch, tmp_path):
     )
     assert "Created custom skill" in result_b
 
-    # Verify separate directories
+    # 校验单独的目录
     alice_dir = tmp_path / "users" / "alice" / "skills" / "custom" / "alice-skill"
     bob_dir = tmp_path / "users" / "bob" / "skills" / "custom" / "bob-skill"
     assert alice_dir.exists()
     assert bob_dir.exists()
-    # No cross-contamination
+    # 无交叉污染
     assert not (tmp_path / "users" / "alice" / "skills" / "custom" / "bob-skill").exists()
     assert not (tmp_path / "users" / "bob" / "skills" / "custom" / "alice-skill").exists()
 
 
-# --- tracing wiring: the in-graph choke point (see the INVARIANT in
-# packages/harness/deerflow/agents/lead_agent/agent.py) ---
+# --- 追踪接线:内图的窒息点(见 INVARIANT,包件/发条/
+# 鹿出/剂/ lead_agent / agent.py ) -- --
 
 
 def test_scan_or_raise_does_not_attach_model_tracing(monkeypatch, tmp_path):
@@ -513,7 +513,7 @@ def test_scan_or_raise_does_not_attach_model_tracing(monkeypatch, tmp_path):
     assert create_kwargs["attach_tracing"] is False
 
 
-# --- per-(user, skill) lock across event loops (#5846) ---
+# -- -- -- /(用户，技能)锁定跨事件环#5846 -- --
 
 
 class _ParkingStorage:
@@ -535,7 +535,7 @@ class _ParkingStorage:
         try:
             if not self.entered.is_set():
                 self.entered.set()
-                # Bounded so a broken lock cannot hang pytest teardown.
+                # 被撞到，一个破锁不能吊死活活的撕裂。
                 assert self.release.wait(5), "test never released the parked holder"
             self.deleted.append(name)
             self.callers.append(history_meta["thread_id"])
@@ -578,8 +578,8 @@ def _delete(user_id: str, name: str, *, thread_id: str = "thread-1"):
 
 
 def test_skill_manage_same_skill_sync_calls_do_not_hang_across_event_loops(monkeypatch):
-    # ToolNode runs same-turn sync calls on separate threads; the sync wrapper
-    # gives each one its own asyncio.run loop.
+    # ToolNode 在单独的会话运行同转的同步呼叫。同步
+    # 收发器给每个单曲各自一个回路 asyncio.run.
     arrivals = threading.Semaphore(0)
     storage = _park_skill_mutations(monkeypatch, arrivals.release)
     results = {}
@@ -629,8 +629,8 @@ def test_skill_manage_lock_waiters_leave_workers_for_other_skills(monkeypatch):
             assert await asyncio.to_thread(storage.entered.wait, 5)
             tasks += [asyncio.create_task(_delete("alice", "busy-skill")) for _ in range(2)]
             await asyncio.wait_for(waiters_parked.wait(), 5)
-            # The holder parks one worker; the waiters must leave the other free
-            # for another skill and for the same skill of another user.
+            # 持枪者将一个工人停放。服务员必须让另一个工人
+            # 自由使用另一种技能和另一个使用者的同样技能。
             assert await asyncio.wait_for(_delete("alice", "other-skill"), 5) == "Deleted custom skill 'other-skill'."
             assert await asyncio.wait_for(_delete("bob", "busy-skill"), 5) == "Deleted custom skill 'busy-skill'."
             assert not holder.done()
@@ -662,11 +662,11 @@ def test_skill_manage_cancelled_lock_waiter_neither_waits_nor_strands_the_skill(
         try:
             await asyncio.wait_for(all_parked.wait(), 5)
             waiters[0].cancel()
-            # asyncio.wait, not wait_for: a waiter that shields its wait from
-            # cancellation must fail this test, not deadlock against the lock we hold.
+            # asyncio.wait,没有 wait_for:一个侍从者，掩
+            # 护它的等待不被取消，必须失败这个测试，而不是对我们所持锁的僵局。
             await asyncio.wait({waiters[0]}, timeout=5)
             assert waiters[0].cancelled(), "cancellation waited for the holder"
-            # Cancel the next waiter in the same step as the release, before it can re-acquire.
+            # 取消下一位侍从与发行同步，再重新获得。
             held = False
             await lock.__aexit__(None, None, None)
             waiters[1].cancel()
@@ -687,23 +687,23 @@ def test_skill_manage_cancelled_lock_waiter_neither_waits_nor_strands_the_skill(
 
 
 def test_skill_manage_lock_rejects_release_when_unlocked():
-    # Like asyncio.Lock: releasing a lock nobody holds is an error, not a no-op.
+    # 像是 asyncio.Lock: 释放一个无人持有的锁是错误，而不是一个不开放。
     lock = skill_manage_module._get_lock("alice", "unlocked-skill")
     with pytest.raises(RuntimeError):
         asyncio.run(lock.__aexit__(None, None, None))
 
 
 def test_skill_manage_same_skill_waiters_keep_arrival_order(monkeypatch):
-    # Same-turn calls on one skill can depend on each other (patch a->b, then
-    # b->c). The gateway runs them on one loop, where they must take the lock in
-    # the order they reached it, as asyncio.Lock did.
+    # 同一回合调用一种技能可以互相依赖(patch a->
+    # b,再取b->c). 网关运行它们在一个循环上，他们必
+    # 须按到达的顺序取出锁，如 asyncio.Lock。
     async def scenario():
         lock = skill_manage_module._get_lock("alice", "ordered-skill")
         await lock.__aenter__()
         arrived = asyncio.Event()
         storage = _park_skill_mutations(monkeypatch, arrived.set)
         storage.entered.set()
-        # The thread id only tags each call in the storage record.
+        # id会话只标记存储记录中的每个调用。
         calls = [f"call-{i}" for i in range(8)]
         waiters = []
         try:
@@ -720,9 +720,9 @@ def test_skill_manage_same_skill_waiters_keep_arrival_order(monkeypatch):
 
 
 def test_skill_manage_later_call_does_not_overtake_a_parked_waiter(monkeypatch):
-    # The storage lookup runs before the lock, so a later call can reach the
-    # lock in the same loop step as a release. As with asyncio.Lock, it must
-    # queue behind the call already waiting instead of taking the lock first.
+    # 存储搜索在锁定前运行， 因此后继呼叫可以在与发布时相同
+    # 的循环步骤中到达锁定。 和 asyncio.Lock 一
+    # 样， 它必须排队在已经等待的呼叫后， 而不是先取锁定。
     async def scenario():
         lock = skill_manage_module._get_lock("alice", "fair-skill")
         await lock.__aenter__()
@@ -738,7 +738,7 @@ def test_skill_manage_later_call_does_not_overtake_a_parked_waiter(monkeypatch):
             if func is skill_manage_module.get_or_new_user_skill_storage and asyncio.current_task() is late:
                 lookup_parked.set()
                 await finish_lookup.wait()
-                # Resume straight into the lock, with no thread hop in between.
+                # 继续直入锁口，中间没有会话跳出。
                 return func(*args, **kwargs)
             return await to_thread(func, *args, **kwargs)
 
@@ -751,7 +751,7 @@ def test_skill_manage_later_call_does_not_overtake_a_parked_waiter(monkeypatch):
             late = asyncio.create_task(_delete("alice", "fair-skill", thread_id="late"))
             tasks.append(late)
             await asyncio.wait_for(lookup_parked.wait(), 5)
-            # Release while the later call's lookup completes in the same step.
+            # 发布的同时后呼的搜索也在同一步完成。
             finish_lookup.set()
             held = False
             await lock.__aexit__(None, None, None)

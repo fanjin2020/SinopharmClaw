@@ -517,7 +517,7 @@ export function MemorySettingsPage() {
             ) : null}
 
             <div className="flex flex-col gap-3">
-              {/* Row 1: search + filter tabs */}
+              {/* 第1行:搜索+过滤标签 */}
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
                 <Input
                   value={query}
@@ -549,7 +549,7 @@ export function MemorySettingsPage() {
                 </ToggleGroup>
               </div>
 
-              {/* Row 2: actions — constructive group on the left, destructive separated to the right */}
+              {/* 第2行:行动——左边的建设性团体，将破坏性的团体分开到右边 */}
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   ref={fileInputRef}
@@ -604,10 +604,10 @@ export function MemorySettingsPage() {
                   className="size-full min-w-0 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
                   {...streamdownPlugins}
                   components={toStreamdownComponents({
-                    // Defense in depth on top of the rehype-sanitize step in
-                    // streamdownPlugins: memory summaries are LLM/stored
-                    // content, so never render an unsafe href (javascript:,
-                    // data:, …) as a clickable anchor.
+                    // 深度防御在重回原声-sanitize step上
+                    // streamdownPlugins: 记忆摘要为
+                    // LLM /存储内容，因此绝不让不安全的href(
+                    // javascript:,数据:,.)成为可点击的锚。
                     a: createMarkdownLinkComponent(),
                   })}
                 >

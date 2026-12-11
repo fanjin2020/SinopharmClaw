@@ -6,9 +6,9 @@ const frontendURL =
 const skipWebServer = process.env.PLAYWRIGHT_SKIP_WEB_SERVER === "1";
 
 /**
- * Auth-enabled E2E coverage for the login and setup pages. The default config
- * runs with auth disabled so workspace tests can skip a real session; that
- * would SSR-redirect these pages before page.route() can exercise recovery.
+ * 启用自动登录和设置页面的覆盖度 E2E。 默认配置包含已禁用自动
+ * 操作， 因此工作空间测试可以跳过一个真实的会话。 这将 SSR
+ * - 重新引导这些页面， 然后再运行恢复 page.route。
  */
 export default defineConfig({
   testDir: "./tests/e2e-auth",

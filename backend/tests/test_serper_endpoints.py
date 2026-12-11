@@ -113,7 +113,7 @@ def test_endpoint_and_key_use_one_config_snapshot(serper, monkeypatch, tool_name
 def test_invalid_base_url_fails_before_transport_without_exposing_value(serper, monkeypatch, caplog, tool_name, source, base_url):
     if source == "tool-config":
         serper.configs[tool_name]["base_url"] = base_url
-        # Invalid explicit overrides must not send the key to a fallback host.
+        # 无效的显式超接不能将密钥发送到一个回退主机。
         monkeypatch.setenv("SERPER_BASE_URL", "https://fallback.example")
     else:
         monkeypatch.setenv("SERPER_BASE_URL", base_url)

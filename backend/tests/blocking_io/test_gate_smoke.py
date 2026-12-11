@@ -34,8 +34,8 @@ async def test_gate_catches_unoffloaded_blocking_io_in_deerflow_module(tmp_path:
 
 
 async def test_gate_catches_hostname_resolution_on_the_loop() -> None:
-    # Blockbuster's default rules miss module-level socket.getaddrinfo; the
-    # project rule must catch a synchronous SSRF-guard lookup on the loop.
+    # Blockbuster的默认规则会错过模块级别 socket.getaddrinfo;
+    # 项目规则必须抓住同步 SSRF - 环上守护查询。
     from deerflow.community.url_safety import resolve_host_addresses
 
     with pytest.raises(BlockingError):

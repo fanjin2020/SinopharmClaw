@@ -1,25 +1,25 @@
 /**
- * Fence and indented-code detection shared by the render path
- * (`streamdown/preprocess.ts`) and the export scrub
- * (`messages/utils.ts::stripInternalMarkers`). Kept dependency-free: both
- * consumers already depend on each other's module graph, so the regexes live
- * in a leaf module they can import without a cycle.
+ * 栅栏和缩进码检测由渲染道 `streamdown/preprocess.ts`
+ * 和导出洗涤道
+ * `messages/utils.ts::stripInternalMarkers`
+ * 共同使用。 保持无依赖性:两个消费者已经依靠对方的模块图，
+ * 因此regexs生活在一个没有循环就可以导入的叶模块中。
  */
 export const INDENTED_CODE_RE = /^(?: {4}|\t)/;
 
-// Marker-aware: tracks the opening character and run length, so a tilde fence
-// containing a shorter backtick run (or a 4-backtick block containing a
-// 3-backtick run) does not prematurely close the fence.
+// 标记-意识:跟踪开口字符并跑出长度，因此
+// 包含更短回转跑(或包含3回转运行的4回
+// 转行区块)的平板围栏不会过早地关闭栅栏。
 export const FENCE_MARKER_RE = /^ {0,3}(`{3,}|~{3,})/;
 
 /**
- * Whether `line` closes the fenced block opened by `fence`.
+ * 是否 `line` 关闭了由 `fence` 所打开的栅栏区块。
  *
- * Stricter than a bare marker match: a closing fence may not carry an info
- * string, so ``` ```python ``` is content of an outer ``` fence rather than its
- * end. Every fence consumer has to apply this, otherwise the block ends early
- * and whatever follows — a leaked ``<project>`` block on the render path, real
- * user content on the export path — is treated as prose.
+ * 严格于赤裸的标记匹配:关闭的栅栏可能不会搭载信息串，因此
+ * ``` ``` 蟒蛇 ``` is content of an outer ```
+ * 栅栏而非其端。 每个栅栏消费者必须应用这个方法，否则
+ * 块会提早结束，不管接下来是什么——在渲染道上漏出 ``<project>``
+ * 块，出口道上真实的用户内容——都被当作出品人处理。
  */
 export function isClosingFence(line: string, fence: string): boolean {
   const trimmedLine = line.trimEnd();

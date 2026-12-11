@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-# Intentional private import: these tests lock the OpenAI serialization boundary
-# that strict providers reject when assistant tool-call names or arguments are malformed.
+# 有意私自导入:这些测试将严格提供方的 OpenAI
+# 序列化边界锁入当助理工具调用名称或参数不正确时拒绝的。
 from langchain_openai.chat_models.base import _convert_message_to_dict
 
 from deerflow.agents.middlewares.dangling_tool_call_middleware import (
@@ -104,7 +104,7 @@ class TestBuildPatchedMessagesPatching:
         ]
         patched = mw._build_patched_messages(msgs)
         assert patched is not None
-        # Original AI + 2 synthetic ToolMessages
+        # 原 AI +2合成 ToolMessages
         assert len(patched) == 3
         tool_msgs = [m for m in patched if isinstance(m, ToolMessage)]
         assert len(tool_msgs) == 2
@@ -119,7 +119,7 @@ class TestBuildPatchedMessagesPatching:
         ]
         patched = mw._build_patched_messages(msgs)
         assert patched is not None
-        # HumanMessage, AIMessage, synthetic ToolMessage, HumanMessage
+        # HumanMessage,相声，合成 ToolMessage, HumanMessage
         assert len(patched) == 4
         assert isinstance(patched[0], HumanMessage)
         assert isinstance(patched[1], AIMessage)
@@ -230,12 +230,12 @@ class TestBuildPatchedMessagesPatching:
         assert patched[1].status == "error"
 
     def test_raw_fallback_is_skipped_when_invalid_view_carries_the_same_call(self):
-        # The raw additional_kwargs payload is a fallback serialization of the
-        # same calls; the provider reaches for it only when BOTH structured
-        # views are empty (see _normalize_tool_call_ids). Collecting it while
-        # invalid_tool_calls is non-empty counts the call twice and emits two
-        # ToolMessages for one id — the duplicate-id shape strict providers
-        # reject with HTTP 400.
+        # 生下来的 additional_kwargs 请求数据是一个回退
+        # 同一电话的序列化。 提供方只有当 BOTH 结构视图为空(参见
+        # _normalize_tool_call_ids。在收集的时候
+        # invalid_tool_calls 非空的计算两次， 并发出两
+        # 次 ToolMessages 一个代号的重复代号形状很严格提供方
+        # 与 HTTP )400拒绝。
         mw = DanglingToolCallMiddleware()
         msgs = [
             AIMessage.model_construct(
@@ -638,7 +638,7 @@ class TestBuildPatchedMessagesPatching:
         patched = mw._build_patched_messages(msgs)
 
         assert patched is not None
-        # The orphan is dropped; call_1's result is regrouped right after its AIMessage.
+        # 孤儿被抛弃。 call_1 结果在孤儿被消灭后立即重新组合。
         assert isinstance(patched[0], AIMessage)
         assert isinstance(patched[1], ToolMessage)
         assert patched[1].tool_call_id == "call_1"
@@ -671,9 +671,9 @@ class TestBuildPatchedMessagesPatching:
         """A ToolMessage whose tool_call_id is None is always an orphan —
         no valid tool call uses ``None`` as its id — and must be dropped."""
         mw = DanglingToolCallMiddleware()
-        # Use model_construct to bypass pydantic validation (ToolMessage requires
-        # a string tool_call_id at construction, but a corrupt serialized payload
-        # or edge-case provider could still produce None at runtime).
+        # 使用 model_construct 绕行活字验证 ToolMessage
+        # 需要在构造时使用字符串 tool_call_id,但
+        # 腐败的串行请求数据或边缘相克提供方仍能生成 None 于运行时。
         none_id_orphan = ToolMessage.model_construct(content="ghost", tool_call_id=None)
         msgs = [
             _ai_with_tool_calls([_tc("bash", "call_1")]),
@@ -880,11 +880,11 @@ class TestMalformedToolCallIdRecovery:
         payload = _convert_message_to_dict(patched[0])
         assert payload["tool_calls"][0]["id"] == recovered_id
         assert patched[1].tool_call_id == recovered_id
-        # The unread view keeps the provider's value rather than a second invented id.
+        # 未读视图保留了提供方的值，而不是第二个被发明的ID.
         assert patched[0].additional_kwargs["tool_calls"][0]["id"] == ""
-        # ...which is only safe while the serializer ignores raw once structured exists.
-        # If that ever changes, the id="" above would ride onto the wire as a second
-        # tool_calls entry and cause the 400 this recovery exists to prevent.
+        # 仅当已有结构化数据时序列化器会忽略原始数据，因此此时才安全。
+        # 如果情况有变，上面的id="会骑上电线作为第二
+        # tool_calls 入门，并导致400的这种回收存在以阻止。
         assert len(payload["tool_calls"]) == 1
 
     def test_raw_view_shadowed_by_invalid_calls_gets_no_placeholder(self):
@@ -920,7 +920,7 @@ class TestMalformedToolCallIdRecovery:
         patched = mw._build_patched_messages(msgs)
 
         assert patched is not None
-        # Assert on the serialized request, because that is where a strict provider rejects.
+        # 坚持序列化请求，因为严格提供方就是拒绝此请求的地方。
         wire = [_convert_message_to_dict(m) for m in patched]
         call_ids = [tc["id"] for m in wire if m["role"] == "assistant" for tc in m.get("tool_calls", [])]
         result_ids = [m["tool_call_id"] for m in wire if m["role"] == "tool"]
@@ -963,8 +963,8 @@ class TestMalformedToolCallIdRecovery:
         """
         mw = DanglingToolCallMiddleware()
         msgs = [
-            _ai_with_tool_calls([_tc("bash", "")]),  # interrupted: never produced a result
-            _ai_with_tool_calls([_tc("bash", "")]),  # retried, and this one ran
+            _ai_with_tool_calls([_tc("bash", "")]),  # 中断:从未产生结果
+            _ai_with_tool_calls([_tc("bash", "")]),  # 重审，这个跑
             ToolMessage(content="REAL RESULT", tool_call_id="", name="bash"),
         ]
 
@@ -1158,7 +1158,7 @@ class TestWrapModelCall:
 
         result = mw.wrap_model_call(request, handler)
 
-        # Verify override was called with the patched messages
+        # 校验覆盖被调用到补丁信件
         request.override.assert_called_once()
         call_kwargs = request.override.call_args
         passed_messages = call_kwargs.kwargs["messages"]
@@ -1194,7 +1194,7 @@ class TestAwrapModelCall:
 
         result = await mw.awrap_model_call(request, handler)
 
-        # Verify override was called with the patched messages
+        # 校验覆盖被调用到补丁信件
         request.override.assert_called_once()
         call_kwargs = request.override.call_args
         passed_messages = call_kwargs.kwargs["messages"]

@@ -14,22 +14,22 @@ static/browser_history/*.gif
 log/
 log/*
 
-# Virtual environments
+# 虚拟环境
 .venv
 venv/
 
-# User config file
+# 用户配置文件
 config.yaml
 
 # Langgraph
 .langgraph_api
 
-# Sandbox runtime working dir — pre-created and excluded from uvicorn reload
-# (scripts/serve.sh, docker/dev-entrypoint.sh). Anchored so it does not match
-# the source package backend/packages/harness/deerflow/sandbox/.
+# 沙箱运行时工作 dir——被预先创建并排除出乌维克再装入(scripts/
+# serve.sh, docker/ dev-entrypoint.sh ). 安乔
+# 德因此无法与源包后端/后端/包装/harness/鹿流/sandbox/相匹配。
 /sandbox/
 
-# Claude Code settings
+# Claude 代码设置
 .claude/settings.local.json
 
 # pytest --basetemp workaround dirs (sandbox tmp_path permission)

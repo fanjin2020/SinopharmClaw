@@ -52,11 +52,11 @@ def should_check_csrf(request: Request) -> bool:
 
     route_path = get_request_route_path(request)
     path = route_path.rstrip("/")
-    # Exempt host-owned endpoints that implement their own request posture.
+    # 豁免执行自己要求的状态的宿主拥有的终点。
     if path in _CSRF_EXEMPT_EXACT_PATHS:
         return False
-    # Inbound webhooks authenticate themselves via provider-specific signatures
-    # (e.g. GitHub's X-Hub-Signature-256), not the CSRF double-submit cookie.
+    # 入站 Webhook 通过提供商特定签名 e.g 自我认证。 GitHub
+    # 的X-Hub-Signature-256),而不是 CSRF 双子子饼。
     if route_path.startswith("/api/webhooks/"):
         return False
     return True
@@ -103,7 +103,7 @@ def _normalize_origin(origin: str) -> str | None:
     if scheme not in {"http", "https"} or not parsed.hostname:
         return None
 
-    # Browser Origin is only scheme/host/port. Reject URL-shaped or credentialed values.
+    # 浏览器源代码仅为 scheme/host/port。 拒绝 URL- 形状或认证值。
     if parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
         return None
 
@@ -128,14 +128,14 @@ def get_configured_cors_origins() -> set[str]:
     return _configured_cors_origins()
 
 
-# Response headers a split-origin browser client must be able to read. Only the
-# CORS-safelisted set is visible to JS by default, and the created run's id
-# travels in `Content-Location` — the LangGraph SDK resolves run metadata from
-# it, so withholding it leaves such a client unable to learn its own run id.
-# `X-Trace-Id` is listed for the same reason: TraceMiddleware puts it on every
-# response as the correlation id to quote in a bug report, and unexposed it is
-# readable on same-origin nginx deployments but invisible to exactly the
-# split-origin clients that cannot see the Gateway's logs either.
+# 响应头标一个分块源浏览器客户端必须能够读取。 CORS- 安
+# 全列表集可见于 JS 默认情况下，创建的运行的 ID 将运
+# 行于 `Content-Location` —— 已经
+# LangGraph SDK 解析运行元数据无法从中得知自己的身份
+# 列出 `X-Trace-Id` 的原因与相同:
+# TraceMiddleware 将其作为关联ID
+# 在错误报告中引用，未暴露在同源正金刚部署上，但对无
+# 法看到网关分出日志的完全分出客户来说是看不见的。
 CORS_EXPOSED_HEADERS: tuple[str, ...] = ("Content-Location", TRACE_ID_HEADER)
 
 
@@ -229,14 +229,14 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             )
 
         if should_check_csrf(request) and not _is_auth and request.headers.get("authorization") is None:
-            # Bearer-authenticated requests (PAT, #4849) are exempt from the
-            # cookie double-submit check only — the cross-site origin check on
-            # auth endpoints above still runs for every request. Safety rests
-            # on AuthMiddleware's strict Bearer precedence: an invalid Bearer
-            # header is a 401 there, so a cross-site attacker cannot ride a
-            # victim's cookie by padding a garbage Authorization header, and a
-            # cross-site request carrying a custom Authorization header at all
-            # requires a CORS preflight the attacker cannot obtain.
+            # 熊克 PAT, #4849 认证请求只免去饼干双投放检
+            # 查——对上面的认证端点的交叉站点检查仍然在运行，每个请
+            # 求都使用。 安全性依赖于 AuthMiddleware
+            # 严格的熊克(Bearer)优先:无效的熊克(Bearer)
+            # 头部是那里一个401个，所以跨站点攻击者不能骑一。
+            # 被害人的饼干通过贴上垃圾授权头， 和跨
+            # 场请求携带一个自定义授权头， 完全需
+            # 要 CORS 攻击者无法获得的飞行前。
             cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
             header_token = request.headers.get(CSRF_HEADER_NAME)
 
@@ -254,25 +254,25 @@ class CSRFMiddleware(BaseHTTPMiddleware):
 
         response = await call_next(request)
 
-        # For auth endpoints that set up session, also set CSRF cookie.
-        # Session-creating handlers may stamp the final access-token max_age on
-        # request.state; mirroring it here keeps the double-submit cookie pair
-        # from diverging across HTTPS, localhost, and sandbox deployments.
+        # 对于设置会话的认证端点，也设置了 CSRF cookie.
+        # 生成会话的处理器可能盖上 request.state 上最后
+        # 的存取端 max_age 的印记。在此镜像时，可以避免双投饼
+        # 对在 HTTPS, localhost 和沙箱部署上的差异。
         if _is_auth and request.method == "POST" and not getattr(request.state, SKIP_AUTH_CSRF_COOKIE_STATE_ATTR, False):
-            # Generate a new CSRF token for the session
+            # 为会话生成新的 CSRF 令牌
             csrf_token = generate_csrf_token()
             secure, max_age = auth_csrf_cookie_settings(request)
             response.set_cookie(
                 key=CSRF_COOKIE_NAME,
                 value=csrf_token,
-                httponly=False,  # Must be JS-readable for Double Submit Cookie pattern
+                httponly=False,  # 必须是 JS - 可读双提交 Cookie 模式
                 secure=secure,
                 samesite="strict",
-                # Match the access_token cookie's lifetime (auth.py::_set_session_cookie)
-                # so the double-submit pair never diverges. A session-only csrf_token is
-                # evicted when iOS Safari terminates a home-screen PWA while the persistent
-                # access_token survives — leaving the user "logged in" but unable to make
-                # any state-changing request (403 "CSRF token missing").
+                # 匹配 access_token 饼干的寿命 auth.py *
+                # _set_session_cookie),所以双子投递对决永不相差。
+                # Safari在 iOS 终止家用屏幕 PWA 时被逐出会话 csrf_token,
+                # 而持续 access_token 则活下来了——让用户"登录
+                # ",但无法提出任何改变状态的请求(403" CSRF 令牌缺失").
                 max_age=max_age,
             )
 

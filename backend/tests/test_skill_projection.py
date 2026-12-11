@@ -579,8 +579,8 @@ def test_targeted_removal_drift_check_raises_when_underlying_unlink_swallows_err
 
     from deerflow.skills import projection as projection_module
 
-    # Simulate Windows Path.unlink(missing_ok=True) semantics where file-in-path
-    # returns ENOENT and is swallowed, so underlying removal would not raise ENOTDIR.
+    # 模拟Windows Path.unlink missing_ok = True 语义上
+    # 的文件-in-path回 ENOENT 并被吞入，因此基础去除不会提高 ENOTDIR.
     monkeypatch.setattr(projection_module, "_remove_projection_entry", lambda _target: None)
 
     with pytest.raises(NotADirectoryError, match="Projection namespace drifted to a file"):
@@ -623,7 +623,7 @@ def test_ensure_user_projection_uses_fresh_global_state_across_workers(projectio
         assert manifest.is_file()
         rebuilt_manifest = manifest.read_text(encoding="utf-8")
 
-        # The rebuilt manifest must not mark the stale visible view as fresh.
+        # 重建的明细表不得将已腐烂的可见的视野标为新鲜。
         ensure_skill_projections(env.storage)
         assert not target.exists()
         assert manifest.read_text(encoding="utf-8") == rebuilt_manifest

@@ -122,22 +122,22 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
         if not hasattr(assistant_msg, "tool_calls") or not assistant_msg.tool_calls:
             return False
 
-        # Get all tool call IDs from the assistant message
+        # 从助理消息中获取全部工具调用ID
         tool_call_ids = {tool_call.get("id") for tool_call in assistant_msg.tool_calls if tool_call.get("id")}
 
-        # Find the index of the assistant message
+        # 查找助理消息的索引
         try:
             assistant_idx = messages.index(assistant_msg)
         except ValueError:
             return False
 
-        # Get all ToolMessages after the assistant message
+        # 助理消息后全部获取 ToolMessages
         completed_tool_ids = set()
         for msg in messages[assistant_idx + 1 :]:
             if isinstance(msg, ToolMessage) and msg.tool_call_id:
                 completed_tool_ids.add(msg.tool_call_id)
 
-        # Check if all tool calls have been completed
+        # 检查是否全部工具调用完成
         return tool_call_ids.issubset(completed_tool_ids)
 
     @staticmethod
@@ -275,10 +275,10 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             provenance_identifies_other_source = expected_sha256 is not None and source_sandbox_id != sandbox_id
 
             if provenance_identifies_other_source:
-                # The current client belongs to a different generation (or the
-                # image was originally read from the host). Reproduce the exact
-                # historical bytes rather than letting an unrelated same-path
-                # file in the replacement sandbox win.
+                # 当前客户端属于不同的一代(或者图像最
+                # 初是从主机读取). Replode
+                # the 准确的历史字节，而不是让一
+                # 个不相干同路径文件在替换中沙箱取胜。
                 if actual_path and allow_host_copy:
                     host_data_url = cls._read_host_image_as_data_url(
                         actual_path,
@@ -306,9 +306,9 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
                 )
 
             if not provenance_matches_live and expected_sha256 is None:
-                # A legacy checkpoint cannot prove which sandbox generation
-                # supplied these bytes. Do not silently reinterpret historical
-                # image context through a newly active remote filesystem.
+                # 一个遗产检查点无法证明哪个沙箱世代提
+                # 供了这些字节。不要默默地通过新活动
+                # 的远程文件系统重新解释历史图像背景。
                 return None
 
             try:
@@ -359,12 +359,12 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
         """
         viewed_images = state.get("viewed_images", {})
         if not viewed_images:
-            # Return a properly formatted text block, not a plain string array
+            # 返回一个格式化的文本块， 而不是纯字符串数组
             return [{"type": "text", "text": "No images have been viewed."}]
 
-        # Select newest first so older entries cannot consume the budget before
-        # the image that triggered this model call. Preserve chronological
-        # output and the upstream per-image omission placeholders.
+        # 首先选择最新内容， 因此旧条目无法在启
+        # 动此模式调用图像之前消耗预算。 保留时
+        # 间顺序输出和每个图像省略的占位符上游。
         content_blocks: list[str | dict] = [{"type": "text", "text": "Here are the images you've viewed:"}]
         selected: list[list[dict]] = []
         encoded_bytes = 0
@@ -382,7 +382,7 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             estimated_bytes = 4 * ((expected_size + 2) // 3) if isinstance(expected_size, int) and expected_size >= 0 else _MAX_CONTEXT_BASE64_BYTES + 1
             estimated_chars = estimated_bytes + len(f"data:{mime_type};base64,")
             blocks = [{"type": "text", "text": f"\n- **{image_path}** ({mime_type})"}]
-            # Failed reads also consume slots, bounding potentially remote read attempts.
+            # 读取失败也会消耗槽， 以潜在远程读取尝试为范围。
             if attempted_images >= min(_MAX_CONTEXT_IMAGES, self._max_injected_images) or encoded_bytes + estimated_bytes > _MAX_CONTEXT_BASE64_BYTES or admitted_chars + estimated_chars > self._max_injected_total_chars:
                 omitted += 1
                 blocks.append({"type": "text", "text": "  (omitted: image injection budget reached; call view_image again to re-view this image)"})
@@ -391,7 +391,7 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             attempted_images += 1
             admitted_chars += estimated_chars
 
-            # Read the image file on-demand and encode as base64 for the model
+            # 点名后读取图像文件， 编码为模型的基数64
             data_url = self._read_image_as_data_url(
                 state,
                 image_path,
@@ -434,30 +434,30 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
         if not messages:
             return False
 
-        # Get the last assistant message
+        # 获取最后的助理消息
         last_assistant_msg = self._get_last_assistant_message(messages)
         if not last_assistant_msg:
             return False
 
-        # Check if it has view_image tool calls
+        # 请检查access-date=中的日期值 (帮助) 是否 view_image 工具调用
         if not self._has_view_image_tool(last_assistant_msg):
             return False
 
-        # Check if all tools have been completed
+        # 检查所有工具是否已经完成
         if not self._all_tools_completed(messages, last_assistant_msg):
             return False
 
-        # Skip when image details are already present. ``_inject`` has stripped
-        # this middleware's own messages by now, so what remains are unmarked
-        # ones from checkpoints written before the marker existed -- those cannot
-        # be told apart from user-authored text with certainty, so they are left
-        # in place and simply not duplicated.
+        # 当图像细节已经存在时跳过。 ``_inject``
+        # 现在已经剥去这个中间件的自带信件， 所以
+        # 在标记存在之前所写的检查点剩下的没有标记的留言
+        # —— 这些不能被明确告知， 除了用户写的文本之
+        # 外， 因此它们被保留在原地， 并且完全不重复。
         assistant_idx = messages.index(last_assistant_msg)
         for msg in messages[assistant_idx + 1 :]:
             if isinstance(msg, HumanMessage):
                 content_str = str(msg.content)
                 if "Here are the images you've viewed" in content_str or "Here are the details of the images you've viewed" in content_str:
-                    # Already added, don't add again
+                    # 已经添加了，别再添加了
                     return False
 
         return True
@@ -509,8 +509,8 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             user_id = resolve_runtime_user_id(request.runtime)
             thread_data = (request.state or {}).get("thread_data")
             if isinstance(thread_data, Mapping):
-                # ThreadDataMiddleware may use a custom Paths base. Bind its
-                # selected root to this run before using it to resolve a host copy.
+                # ThreadDataMiddleware 可能使用自定义路
+                # 径基础。 将其选中的根绑入此运行后， 才能用它解决主机副本。
                 root_name = image_path.removeprefix(f"{VIRTUAL_PATH_PREFIX}/").split("/", 1)[0]
                 root_path = thread_data.get(f"{root_name}_path")
                 if not isinstance(root_path, str) or not root_path:
@@ -547,14 +547,14 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             warrants -- one freshly built message, or none -- leaving the
             original request untouched when there is nothing to change
         """
-        # This middleware owns the image context and rebuilds it from
-        # ``viewed_images`` on every call, so drop any copy already in the list.
-        # A thread checkpointed by the earlier before_model/after_model pair can
-        # carry one that reached state but was never removed (the run died during
-        # the model call); left in place it would ride along in every later
-        # request for the life of the thread. Matching requires both the reserved
-        # ID prefix and the server-owned marker, and Gateway strips that marker
-        # from client input, so this can never drop a user-authored message.
+        # 这个中间软件拥有图像上下文，并且从 ``viewed_images``
+        # 每通呼叫中重建，所以将已经放在列表中的任何副本都放下。
+        # 由更早的 before_model /
+        # after_model 对口的A会话可以携带一个已到达状态
+        # 但从未被移除的跑道(在模式呼叫中被取消);在以后的
+        # 每一次请求中都会留下它去搭载会话。 相配需要保留
+        # ID 前缀和服务器拥有的标记，以及网关标记的条。
+        # 从客户端输入，所以这绝不可能掉入用户授权的消息。
         messages, should_inject, needs_authorization = self._image_injection_plan(request)
         dropped_stranded = len(messages) != len(request.messages)
         if dropped_stranded:
@@ -570,13 +570,13 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             try:
                 authorize_sandbox_execution(context=self._authorization_context(request), app_config=safe_app_config())
             except SandboxAuthorizationError:
-                # A restored view may predate a role/policy change. Never read
-                # its host mirror or remote sandbox for an unauthorized request.
+                # 恢复的视图可能比角色/政策变化早。 不
+                # 允许为未经授权的请求读取主镜或远程沙箱。
                 return request.override(messages=messages) if dropped_stranded else request
 
-        # Mixed content (text + images) for the model only, so hide it from the
-        # chat UI and IM channels (matches the other middleware-injected context
-        # messages) even though it never leaves this request.
+        # 仅用于模型的混合内容(文本+图像),所以隐藏在
+        # 聊天 UI 和 IM 频道(匹配其他中相软件被
+        # 注入上下文消息)上，尽管它从未离开过这个请求。
         image_content = self._create_image_details_message(
             request.state or {},
             host_path_allowed=lambda image_path, actual_path: self._host_path_matches_request(request, image_path, actual_path),
@@ -591,9 +591,9 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
         request: ModelRequest,
         handler: Callable[[ModelRequest], ModelResponse],
     ) -> ModelCallResult:
-        # Sync injection executes inline on this call stack. There is no detached
-        # worker to drain: an outer sandbox lease cannot reach its finally/release
-        # boundary until this blocking read returns or raises.
+        # 同步注入执行此调用堆栈的内置。 没有脱落的
+        # 工人需要排出: 外侧沙箱租赁无法到达其最终
+        # / 释放边界， 直至此阻断读取返回或升出。
         return handler(self._inject(request))
 
     @override
@@ -602,10 +602,10 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelCallResult:
-        # Image reads + base64 encoding can be slow (up to 20MB), so offload the
-        # blocking work without allowing cancellation to outlive a sandbox
-        # client operation. The outer run lease may release the client as soon as
-        # cancellation propagates.
+        # 图像读取了+ Base64 编码可以慢(
+        # 可达20MB),因此卸载被封杀的工作而不
+        # 允许被取消以超过一个沙箱客户端操作。 外
+        # 跑租赁可能会在取消推广后立即释放客户端。
         messages, _, needs_authorization = self._image_injection_plan(request)
         if needs_authorization:
             from deerflow.authz.sandbox_authz import authorize_sandbox_execution_async, safe_app_config_async
@@ -614,8 +614,8 @@ class ViewImageMiddleware(AgentMiddleware[ViewImageMiddlewareState]):
             try:
                 await authorize_sandbox_execution_async(context=self._authorization_context(request), app_config=await safe_app_config_async())
             except SandboxAuthorizationError:
-                # Still sweep any old model-only image context before handing
-                # the request on; do not schedule a read in a worker.
+                # 仍然在将请求递交之前扫描任何旧的只使用模
+                # 型的图像上下文。 不要在工人中安排读取。
                 return await handler(request.override(messages=messages))
 
         injected_request = await run_sync_lifecycle_operation(self._inject, request, authorization_checked=True)

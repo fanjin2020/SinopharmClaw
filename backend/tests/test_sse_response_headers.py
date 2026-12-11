@@ -99,7 +99,7 @@ def test_sse_route_headers(client, method: str, path: str, json_body: dict | Non
     response, body = _stream(test_client, method, path.format(run_id=run_id), **kwargs)
     _assert_sse_headers(response)
     if creates_run:
-        # Only the two routes that create a run point at it.
+        # 只有两条路能创造出跑点
         assert response.headers["content-location"] == f"/api/threads/{THREAD_ID}/runs/{run_id}"
     else:
         assert "content-location" not in response.headers

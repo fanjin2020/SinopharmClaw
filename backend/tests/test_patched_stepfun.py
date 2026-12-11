@@ -19,7 +19,7 @@ def _make_model(**kwargs):
 
 
 # ---------------------------------------------------------------------------
-# Basic properties
+# 基本属性
 # ---------------------------------------------------------------------------
 
 
@@ -36,7 +36,7 @@ def test_lc_secrets_contains_stepfun_api_key_mapping():
 
 
 # ---------------------------------------------------------------------------
-# _extract_reasoning helper
+# _extract_reasoning 帮助者
 # ---------------------------------------------------------------------------
 
 
@@ -67,7 +67,7 @@ def test_extract_reasoning_missing_returns_sentinel():
 
 
 # ---------------------------------------------------------------------------
-# Request payload replay (_get_request_payload)
+# 请求请求数据再播放 _get_request_payload.
 # ---------------------------------------------------------------------------
 
 
@@ -126,7 +126,7 @@ def test_reasoning_content_is_noop_when_missing():
 
 
 # ---------------------------------------------------------------------------
-# Streaming reasoning capture (_convert_chunk_to_generation_chunk)
+# 捕获流式推理内容，参见 _convert_chunk_to_generation_chunk。
 # ---------------------------------------------------------------------------
 
 
@@ -201,7 +201,7 @@ def test_convert_chunk_noop_when_no_reasoning():
 
 
 # ---------------------------------------------------------------------------
-# Non-streaming reasoning capture (_create_chat_result)
+# 非流式传输推理抓取( _create_chat_result) 中
 # ---------------------------------------------------------------------------
 
 

@@ -49,8 +49,8 @@ def test_function_strictness_survives_tool_followup(monkeypatch, shape, strict, 
             return converted
 
         if "strict" in function:
-            # Exercise a converter-emitted setting without claiming the locked
-            # LangChain release currently adds strictness to BaseTool schemas.
+            # 进行转换器-放出设置，而不要求锁定 LangChain
+            # 放出，目前为 BaseTool 出图增加了严格性。
             monkeypatch.setattr(function_calling, "convert_to_openai_function", convert_with_strict)
     original_definition = copy.deepcopy(definition)
     expected_tool = {"type": "function", **function}

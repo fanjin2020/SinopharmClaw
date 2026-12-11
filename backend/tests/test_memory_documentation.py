@@ -24,13 +24,13 @@ MEMORY_GUIDES = (
     Path("frontend/src/content/zh/harness/memory.mdx"),
 )
 
-# A root that never collides with the placeholders the guides spell out.
+# 根从不与占位符相撞向导所拼写。
 PROBE_ROOT = "/deer-flow-test-root"
 PROBE_USER_ID = "probe-user"
 PROBE_AGENT_NAME = "Probe-Agent"
 
-# The pre-abstraction per-agent manifest file. DeerMem writes agent state under
-# ``agents/{agent_name}/facts/`` instead, so a guide naming this path is stale.
+# 预取的 pr- agent express file. DeerMem 写作智能体下为
+# ``agents/{agent_name}/facts/``,所以命名这条路径的向导是 stale.
 LEGACY_PER_AGENT_FILE = "agents/{agent_name}/memory.json"
 
 
@@ -80,9 +80,9 @@ def test_guide_documents_the_scoped_manifest_and_facts_paths(path: Path, probe_l
     content = _guide_text(path)
     memory_rel, facts_rel = probe_layout
 
-    # Guides spell the resolved layout with placeholders, so re-spell the real paths
-    # the same way before comparing. ``agent_facts_directory`` already folded the
-    # mixed-case probe name, hence the lowercase replacement.
+    # 指南用占位符拼写解析的布局，因此在比较前重新以同样的方式播
+    # 放真实路径。 ``agent_facts_directory``
+    # 已经将混合大小写探测器名称折叠，从而替换了小写。
     def spelled(rel: str) -> str:
         return rel.replace(PROBE_USER_ID, "{user_id}").replace(PROBE_AGENT_NAME.lower(), "{agent_name}")
 

@@ -26,7 +26,7 @@ class _FakeAgent:
     def __init__(self) -> None:
         self.captured_config: dict | None = None
         self.metadata: dict = {}
-        # Worker may assign these attributes; need them to exist.
+        # 工人可以指定这些属性。需要它们存在。
         self.checkpointer = None
         self.store = None
         self.interrupt_before_nodes: list[str] = []
@@ -34,7 +34,7 @@ class _FakeAgent:
 
     async def astream(self, graph_input, *, config, stream_mode, **kwargs):
         self.captured_config = config
-        # Empty async generator — no chunks produced.
+        # 空的同位素生成器——没有产生块。
         return
         yield  # pragma: no cover (makes this an async generator)
 
@@ -137,8 +137,8 @@ async def test_run_agent_injects_langfuse_metadata(monkeypatch):
     assert fake_agent.captured_config is not None, "astream was not invoked"
     metadata = fake_agent.captured_config.get("metadata") or {}
     assert metadata.get("langfuse_session_id") == "thread-xyz"
-    # conftest.py autouse fixture injects ``test-user-autouse`` into the
-    # contextvar — the worker should read it via ``get_effective_user_id``.
+    # conftest.py 自動用测试夹具注入上下文 ``test-user-autouse``
+    # ——工人应读取通过 ``get_effective_user_id``.
     user_id = metadata.get("langfuse_user_id")
     assert user_id == "test-user-autouse", f"expected test-user-autouse, got {user_id}"
     assert metadata.get("langfuse_trace_name") == "lead-agent"
@@ -316,7 +316,7 @@ async def test_run_agent_uses_context_user_id_over_contextvar(monkeypatch):
     )
 
     metadata = fake_agent.captured_config.get("metadata") or {}
-    # context.user_id wins over the contextvar's ``test-user-autouse``.
+    # context.user_id 胜出上下文瓦尔 ``test-user-autouse``.
     assert metadata.get("langfuse_user_id") == "real-end-user"
 
 
@@ -417,15 +417,15 @@ async def test_run_agent_preserves_caller_metadata_overrides(monkeypatch):
     )
 
     metadata = fake_agent.captured_config.get("metadata") or {}
-    # Caller-supplied keys win.
+    # 呼叫者提供的密钥获胜。
     assert metadata["langfuse_session_id"] == "custom-session-id"
     assert metadata["langfuse_user_id"] == "explicit-user"
-    # ...except deerflow_trace_id, which the server issues. Honouring the
-    # caller here would let the persisted run point at an id that matches
-    # neither the response header nor the log lines for the same request.
+    # ... 除了 deerflow_trace_id, 服务
+    # 器会发出。 向这里的呼叫者致敬， 会使持续运行点在一个ID
+    # 上， ID 既不匹配响应头， 也不匹配同一请求的日志行。
     assert metadata[DEERFLOW_TRACE_METADATA_KEY] != "explicit-deerflow-trace"
     assert metadata[DEERFLOW_TRACE_METADATA_KEY] == fake_agent.captured_config["context"][DEERFLOW_TRACE_METADATA_KEY]
-    # Worker still fills in keys that the caller didn't set.
+    # 工人仍然填写着打电话者没有设置的密钥。
     assert metadata["langfuse_trace_name"] == "lead-agent"
 
 

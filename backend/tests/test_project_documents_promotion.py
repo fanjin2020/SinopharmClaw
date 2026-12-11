@@ -245,13 +245,13 @@ class TestFromThread:
             assert doc["source_thread_id"] == "thread-1"
             assert doc["source_kind"] == "upload"
             assert doc["source_name"] == "notes.txt"
-            # The source is untouched — a copy, never a move.
+            # 源头未受侵犯——抄袭，从不动。
             assert source.read_bytes() == b"hello shelf"
-            # The shelf serves the copied bytes.
+            # 架子为复制的字节服务。
             content = client.get(f"/api/projects/{pid}/documents/{doc['id']}/content")
             assert content.status_code == 200
             assert content.content == b"hello shelf"
-            # Provenance is returned by the shelf listing as well.
+            # 证据也通过架子清单予以退回。
             listed = client.get(f"/api/projects/{pid}/documents").json()["documents"]
             assert listed[0]["source_thread_id"] == "thread-1"
             assert listed[0]["source_kind"] == "upload"
@@ -269,7 +269,7 @@ class TestFromThread:
             assert response.status_code == 201
             doc = response.json()["document"]
             assert doc["name"] == "q3-results.csv"
-            # The rename is exactly what makes source_name a consumed column.
+            # 重命名正是使 source_name 被消耗的一栏。
             assert doc["source_name"] == "result.csv"
             assert doc["source_kind"] == "output"
 
@@ -286,7 +286,7 @@ class TestFromThread:
             assert response.status_code == 200
             body = response.json()
             assert body["deduplicated"] is True
-            # The first writer's row, name and provenance win (§10.9).
+            # 第一作曲家行，名和出处取胜(§10.9).
             assert body["document"]["id"] == existing["id"]
             assert body["document"]["name"] == "first.txt"
             assert body["document"]["source_thread_id"] is None
@@ -298,20 +298,20 @@ class TestFromThread:
             _seed_thread(app, "thread-1")
             _thread_file("thread-1", "upload", "real.txt", b"real")
 
-            # Path traversal and subdirectory names are confinement failures.
+            # 路径转录和子目录名称是封存失败。
             assert _promote(client, pid, thread_id="thread-1", kind="upload", name="../real.txt").status_code == 404
             assert _promote(client, pid, thread_id="thread-1", kind="upload", name="sub/real.txt").status_code == 404
-            # Missing file.
+            # 失踪文件。
             assert _promote(client, pid, thread_id="thread-1", kind="upload", name="nope.txt").status_code == 404
-            # kind/name mismatch: the file lives in uploads, not outputs.
+            # 类型/名称不匹配:文件存在于上传，而不是输出。
             assert _promote(client, pid, thread_id="thread-1", kind="output", name="real.txt").status_code == 404
-            # Missing thread.
+            # 失踪会话人).
             assert _promote(client, pid, thread_id="thread-nope", kind="upload", name="real.txt").status_code == 404
-            # Foreign thread.
+            # 外语会话。
             _seed_thread(app, "thread-foreign", user_id="user-b")
             _thread_file("thread-foreign", "upload", "real.txt", b"real", user_id="user-b")
             assert _promote(client, pid, thread_id="thread-foreign", kind="upload", name="real.txt").status_code == 404
-            # Missing/foreign project.
+            # 失踪/外国项目。
             assert _promote(client, "proj-nope", thread_id="thread-1", kind="upload", name="real.txt").status_code == 404
             assert _promote(client, pid, thread_id="thread-1", kind="upload", name="real.txt", headers=_as_user("user-b")).status_code == 404
 
@@ -339,7 +339,7 @@ class TestFromThread:
                 pid = _create_project(client)["id"]
                 assert client.post(f"/api/projects/{pid}/archive").status_code == 200
             else:
-                # Charset-safe but longer than one path component: 404, not 500.
+                # 安全但长于一个路径组件:404,不是500.
                 pid = "a" * 300
             with patch.object(project_documents, "stage_document_bytes", new_callable=AsyncMock, wraps=project_documents.stage_document_bytes) as stage:
                 assert _promote(client, pid, thread_id="thread-1", kind="upload", name="real.txt").status_code == 404
@@ -352,8 +352,8 @@ class TestFromThread:
         real_stage = project_documents.stage_document_bytes
 
         async def _archive_then_stage(*args, **kwargs):
-            # Lose the race: the project is archived between the early check
-            # and the shelf insert, whose row lock is the authority.
+            # 输掉比赛:项目存档于早期检查
+            # 和架子插入之间，其行锁为权威。
             await app.state.project_repo.set_status(kwargs["project_id"], "archived")
             return await real_stage(*args, **kwargs)
 
@@ -426,7 +426,7 @@ class TestAttach:
         provider = _mounted_provider()
         with TestClient(app) as client, patch.object(uploads, "get_sandbox_provider", return_value=provider):
             pid = _create_project(client)["id"]
-            # Seed a document accepted before reserved-name validation existed.
+            # 种子在保留名称验证存在之前接受的文件。
             with patch.object(project_documents, "validate_shelf_filename", return_value=filename):
                 doc = client.post(f"/api/projects/{pid}/documents", files={"file": ("notes.txt", b"legacy document")}, data={"name": filename}).json()["document"]
             _seed_thread(app, "thread-1")
@@ -462,7 +462,7 @@ class TestAttach:
             assert target.read_bytes() == b"attach me"
             provider.acquire_async.assert_not_awaited()
             provider.get.assert_not_called()
-            # The shelf row and its bytes are untouched by the attach.
+            # 架行及其字节被附着物所未受。
             assert client.get(f"/api/projects/{pid}/documents/{doc['id']}/content").status_code == 200
 
     def test_attach_non_mounted_syncs_original_and_converted(self, tmp_path):
@@ -523,7 +523,7 @@ class TestAttach:
             assert response.status_code == 200
             assert (_thread_uploads("thread-1") / "local-only.txt").read_bytes() == b"host bytes"
             acquire.assert_awaited_once()
-            # Denial skipped allocation entirely: no sandbox, no sync.
+            # 拒绝全部跳过分配: 不沙箱， 没有同步。
             provider.acquire_async.assert_not_awaited()
             provider.get.assert_not_called()
             sandbox.update_file.assert_not_called()
@@ -547,8 +547,8 @@ class TestAttach:
 
             assert response.status_code == 500
             assert not (_thread_uploads("thread-1") / "never.txt").exists()
-            # open() raised after acquiring the lease; the route's cleanup
-            # scope released the partially acquired holder.
+            # 获得租赁后提出的(),路线的清
+            # 理范围释放了部分获得的持有人。
             release.assert_awaited_once()
 
     def test_attach_keeps_os_error_text_out_of_500(self, tmp_path, caplog):
@@ -580,8 +580,8 @@ class TestAttach:
 
             response = _attach(client, pid, doc["id"], "thread-1")
 
-            # Ordinary uploads behavior for sync-phase failures: the request
-            # fails but the host file stays in the thread uploads dir.
+            # 普通上传同步相相失败的行为:请求失
+            # 败了，但主机文件留在了会话上传目录。
             assert response.status_code == 500
             assert (_thread_uploads("thread-1") / "kept.txt").read_bytes() == b"stays on host"
 
@@ -598,7 +598,7 @@ class TestAttach:
 
             assert response.status_code == 200
             assert (_thread_uploads("thread-1") / "archived.txt").read_bytes() == b"from archive"
-            # The archived shelf is read, never mutated: the row stays active.
+            # 存档架被读取，从未变异:行会保持活性。
             listed = client.get(f"/api/projects/{pid}/documents").json()
             assert listed["total"] == 1
 
@@ -610,20 +610,20 @@ class TestAttach:
             doc = _upload(client, pid, "a.txt", b"a").json()["document"]
             _seed_thread(app, "thread-1")
 
-            # Missing/foreign document, wrong project shelf, missing thread.
+            # 丢失/外出文件，项目架错，丢失会话。
             assert _attach(client, pid, "doc-nope", "thread-1").status_code == 404
             other_pid = _create_project(client, name="Q")["id"]
             assert _attach(client, other_pid, doc["id"], "thread-1").status_code == 404
             assert _attach(client, pid, doc["id"], "thread-nope").status_code == 404
-            # Foreign target thread the caller cannot write.
+            # 外道目标会话呼叫者不能写。
             _seed_thread(app, "thread-foreign", user_id="user-b")
             assert _attach(client, pid, doc["id"], "thread-foreign").status_code == 404
-            # Foreign caller sees nothing.
+            # 外来者见一无所取。
             assert _attach(client, pid, doc["id"], "thread-1", headers=_as_user("user-b")).status_code == 404
-            # Trashed documents are not attachable.
+            # 已损坏的文件不可附加。
             assert client.delete(f"/api/projects/{pid}/documents/{doc['id']}").status_code == 204
             assert _attach(client, pid, doc["id"], "thread-1").status_code == 404
-            # Nothing was ever written to the target thread.
+            # 从未写过任何文字给目标会话。
             assert not (_thread_uploads("thread-1") / "a.txt").exists()
 
     def test_attach_missing_content_is_409(self, tmp_path):
@@ -689,7 +689,7 @@ class TestThreadFiles:
             output_entry = files[("output", "out.csv")]
             assert output_entry["artifact_url"] == "/api/threads/thread-1/artifacts/mnt/user-data/outputs/out.csv"
             assert [f["name"] for f in by_id["thread-2"]["files"]] == ["only.txt"]
-            # Threads outside the project never appear.
+            # 会话项目外从未出现。
             _seed_thread(app, "thread-outsider")
             _thread_file("thread-outsider", "upload", "stray.txt", b"stray")
             assert len(client.get(f"/api/projects/{pid}/thread-files").json()["groups"]) == 2
@@ -725,7 +725,7 @@ class TestThreadFiles:
             assert body["truncated"] is True
             assert body["groups"][0]["truncated"] is True
             assert len(body["groups"][0]["files"]) == 2
-            # Within the cap there is no truncation.
+            # 帽内没有短发
             body = client.get(f"/api/projects/{pid}/thread-files?file_limit=3").json()
             assert body["truncated"] is False
             assert len(body["groups"][0]["files"]) == 3
@@ -815,7 +815,7 @@ class _SimulatedPurge:
     def run(self) -> None:
         try:
             self.result = anyio.run(self._purge)
-        except BaseException as exc:  # surfaced in assertions
+        except BaseException as exc:  # 浮出水面的断言
             self.error = exc
 
     async def _purge(self) -> bool:
@@ -866,8 +866,8 @@ class TestAttachUniqueNaming:
             body = response.json()
             assert body["filename"] == "report_1.txt"
             assert body["virtual_path"] == "/mnt/user-data/uploads/report_1.txt"
-            # The pre-existing thread file is untouched; the shelf copy
-            # landed under the claimed unique name.
+            # 先前存在的会话文件没有被更改。
+            # 货架副本以声称的独特名称落地。
             assert existing.read_bytes() == b"original thread bytes"
             assert (_thread_uploads("thread-1") / "report_1.txt").read_bytes() == b"shelf bytes"
 
@@ -921,9 +921,9 @@ class TestAttachAtomicReservation:
             second = _upload(client, pid, "race.txt", b"second-bytes").json()["document"]
             _seed_thread(app, "thread-1")
 
-            # Both sessions seed from the SAME pre-race listing before either
-            # can reserve, so both claim "race.txt"; the O_EXCL reservation
-            # serializes them and the loser retries as "race_1.txt".
+            # 两会 SAME 赛前的赛事上标出种子后，双方才能保留，因
+            # 此两会都称" race.txt "; O_EXCL 保留会
+            # 将它们和输家的回想序列化为" race_1.txt)".
             real_list = uploads.list_files_in_dir
             seeded = threading.Barrier(2)
 
@@ -995,8 +995,8 @@ class TestAttachAtomicReservation:
             contents = {path.name: path.read_bytes() for path in _thread_uploads("thread-1").iterdir()}
             assert sorted(contents) == ["report.md", "report.pdf", "report_1.md", "report_1.pdf"]
             assert sorted(contents[name] for name in ("report.pdf", "report_1.pdf")) == sorted([b"first-pdf", b"second-pdf"])
-            # Each companion carries its own source's conversion — neither
-            # companion overwrote the other.
+            # 每个同伴都背负着自己来源的转换
+            # ——无论是同伴都无法压倒对方。
             companions = sorted((contents["report.md"], contents["report_1.md"]))
             assert companions == sorted([b"converted:first-pdf", b"converted:second-pdf"])
 
@@ -1018,8 +1018,8 @@ class TestAttachVsPurgeSerialization:
             purge_thread.start()
             assert purge.row_locked.wait(timeout=10)
 
-            # The attach attempt blocks on the purge's write lock (SQLite
-            # BEGIN IMMEDIATE + busy timeout), then finds the row gone.
+            # 接上清洗的写入锁上的图案块 SQLite BEGIN
+            # IMMEDIATE +忙取出后，发现行已去。
             attach_holder: dict[str, Any] = {}
 
             def do_attach() -> None:
@@ -1027,7 +1027,7 @@ class TestAttachVsPurgeSerialization:
 
             attach_thread = threading.Thread(target=do_attach)
             attach_thread.start()
-            # Let the attach reach its lock wait, then let purge finish.
+            # 让附件到达锁等，然后让清洗完成。
             threading.Event().wait(0.3)
             purge.proceed.set()
             purge_thread.join(timeout=15)
@@ -1046,8 +1046,8 @@ class TestAttachVsPurgeSerialization:
             doc = _upload(client, pid, "race.txt", b"race bytes").json()["document"]
             _seed_thread(app, "thread-1")
 
-            # Hold the attach's under-lock copy at a barrier while the purge
-            # attempt starts; the purge then waits for the attach's commit.
+            # 在清理尝试开始时，将附件的下锁副本放
+            # 在屏障上。清洗之后，则等待附件的执业。
             import deerflow.projects.documents as documents_mod
 
             real_copy = documents_mod._copy_original_under_lock
@@ -1061,7 +1061,7 @@ class TestAttachVsPurgeSerialization:
                 real_copy(paths, staging_path, user_id=user_id, row=row)
 
             purge = _SimulatedPurge(app, doc["id"])
-            purge.proceed.set()  # no barrier needed inside purge itself
+            purge.proceed.set()  # 内部没有隔离
 
             with patch.object(documents_mod, "_copy_original_under_lock", gated_copy):
                 attach_holder: dict[str, Any] = {}
@@ -1075,8 +1075,8 @@ class TestAttachVsPurgeSerialization:
 
                 purge_thread = threading.Thread(target=purge.run)
                 purge_thread.start()
-                # Give the purge a moment to reach its (blocked) lock wait —
-                # it cannot proceed until the attach's transaction commits.
+                # 让清洗人员有时间到达它的(被锁)锁等
+                # 待——它不能继续，直到附件事务承诺。
                 threading.Event().wait(0.3)
                 purge_started.set()
                 attach_thread.join(timeout=15)
@@ -1084,6 +1084,6 @@ class TestAttachVsPurgeSerialization:
 
             assert attach_holder["response"].status_code == 200
             assert purge.error is None
-            # The attach's staged copy completed before purge could unlink:
-            # the thread received the full bytes, never a partial file.
+            # 附加的已完成的平面复制, 在清理之前可以解开链接 :
+            # , 以会话字节表示， 绝不是部分文件。
             assert (_thread_uploads("thread-1") / "race.txt").read_bytes() == b"race bytes"

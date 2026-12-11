@@ -32,7 +32,7 @@ test("project document lifecycle: upload → shelf → attach → trash → rest
 }) => {
   mockLangGraphAPI(page, seedProject());
 
-  // Upload joins the shelf.
+  // 上传加入架子。
   await openDocumentsTab(page);
   await page.getByTestId("project-documents-upload-input").setInputFiles({
     name: "notes.txt",
@@ -41,7 +41,7 @@ test("project document lifecycle: upload → shelf → attach → trash → rest
   });
   await expect(page.getByText("notes.txt", { exact: true })).toBeVisible();
 
-  // Attach hands the thread's composer a completed attachment.
+  // 将会话作曲家的作曲手交给一个完成的附着。
   await page
     .getByRole("button", { name: "Attach to chat", exact: true })
     .click();
@@ -54,7 +54,7 @@ test("project document lifecycle: upload → shelf → attach → trash → rest
     "notes.txt",
   );
 
-  // Move to trash behind its retention-window confirmation.
+  // 移动到保留窗口确认的后方的垃圾堆中。
   await openDocumentsTab(page);
   await page
     .getByRole("button", { name: "Move to trash", exact: true })
@@ -68,7 +68,7 @@ test("project document lifecycle: upload → shelf → attach → trash → rest
     .click();
   await expect(page.getByText("No documents yet")).toBeVisible();
 
-  // Trash view: origin project + retention, then restore into the origin.
+  // 倒存视图:出自原生项目+保留后再还原出自原生。
   await page.goto("/workspace/trash", { waitUntil: "domcontentloaded" });
   await expect(page.getByText("notes.txt", { exact: true })).toBeVisible();
   await expect(page.getByText(/from Alpha/)).toBeVisible();
@@ -76,7 +76,7 @@ test("project document lifecycle: upload → shelf → attach → trash → rest
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(page.getByText("Trash is empty.")).toBeVisible();
 
-  // Restored row is back on the shelf; trash it again, then purge for good.
+  // 恢复行被重新放回了货架上。再丢弃一次，然后永远地清洗。
   await openDocumentsTab(page);
   await expect(page.getByText("notes.txt", { exact: true })).toBeVisible();
   await page
@@ -111,8 +111,8 @@ test("Empty trash permanently deletes every freshly trashed row", async ({
       project_id: PROJECT_ID,
       name,
       size_bytes: 32,
-      // Trashed a minute ago: far inside the 30-day retention window, so the
-      // action cannot lean on the retention sweep to delete them.
+      // 一分钟前被撞:在30天的留存窗口
+      // 里，所以动作不能靠留存扫描来删除。
       trashed_at: trashedAt,
       trash_origin: { project_id: PROJECT_ID, project_name: "Alpha" },
     })),
@@ -133,7 +133,7 @@ test("Empty trash permanently deletes every freshly trashed row", async ({
     .getByRole("button", { name: "Empty trash", exact: true })
     .click();
 
-  // The confirmation promised both rows; both are gone.
+  // 双方承诺两行，但都不见了。
   await expect(page.getByText("Trash is empty.")).toBeVisible();
   await expect(page.getByText("one.txt", { exact: true })).toHaveCount(0);
   await expect(page.getByText("two.txt", { exact: true })).toHaveCount(0);
@@ -154,7 +154,7 @@ test("the shelf paginates past the first page and the trash confirmation names t
   });
 
   await openDocumentsTab(page);
-  // First page: 100 of 120 loaded, with a Load more affordance.
+  // 第一页:120个装货的100个，加载量更高。
   await expect(page.getByText("Showing 100 of 120")).toBeVisible();
   await expect(page.getByText("doc-099.txt", { exact: true })).toBeVisible();
   await expect(page.getByText("doc-119.txt", { exact: true })).toHaveCount(0);
@@ -163,8 +163,8 @@ test("the shelf paginates past the first page and the trash confirmation names t
   await expect(page.getByText("doc-119.txt", { exact: true })).toBeVisible();
   await expect(page.getByTestId("project-documents-load-more")).toHaveCount(0);
 
-  // The confirmation names the server-configured 7-day window, not the
-  // 30-day default.
+  // 确认名称为服务器配置了7天
+  // 窗口，而不是30天默认值。
   await page
     .getByRole("button", { name: "Move to trash", exact: true })
     .first()
@@ -187,7 +187,7 @@ test("the trash view paginates and counts down the configured retention window",
       project_id: PROJECT_ID,
       name: `trash-${String(index).padStart(3, "0")}.txt`,
       size_bytes: 64,
-      // Trashed 10 days ago: past the configured 7-day window.
+      // 10天前被撞:过了配置的7天窗口。
       trashed_at: new Date(Date.now() - 10 * 86_400_000).toISOString(),
       trash_origin: { project_id: PROJECT_ID, project_name: "Alpha" },
     })),
@@ -236,8 +236,8 @@ test("a project member thread renders no injected <project> text in the message 
   await expect(list.getByText("all green", { exact: true })).toBeVisible({
     timeout: 15_000,
   });
-  // Project context is injected request-side only: no <project> block, and no
-  // instructions text, ever reaches the rendered conversation.
+  // 工程上下文仅被注入请求- 侧: 没有“ project
+  // ” 块， 也没有指令文本， 从未到达已提供的对话。
   await expect(list.getByText(/<project>/)).toHaveCount(0);
   await expect(list.getByText(/Always answer in haiku/)).toHaveCount(0);
 });

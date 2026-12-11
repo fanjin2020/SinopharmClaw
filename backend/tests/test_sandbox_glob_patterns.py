@@ -46,8 +46,8 @@ def _rel(paths: list[str], root: Path) -> set[str]:
         ("src/**/sub/*.py", {"src/pkg/sub/deep.py"}),
         ("docs/*.md", {"docs/a.md"}),
         ("**/docs/*.md", {"docs/a.md", "vendor/docs/b.md"}),
-        # Unchanged behavior pinned elsewhere: a leading ``**/`` also matches
-        # at the root, and a pattern without "/" matches a basename anywhere.
+        # 被固定在其他地方的未改变行为:一个领先 ``** /``
+        # 也和根相匹配，一个没有"/"的图案与任何地方的基名相匹配。
         ("**/*.py", {"src/top.py", "src/pkg/mid.py", "src/pkg/sub/deep.py"}),
         ("*.md", {"docs/a.md", "vendor/docs/b.md"}),
     ],

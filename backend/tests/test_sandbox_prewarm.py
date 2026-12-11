@@ -240,8 +240,8 @@ async def test_replaced_provider_is_not_claimed_or_released_by_wrong_manager(set
     replacement = Provider()
     reset_sandbox_provider()
     set_sandbox_provider(replacement)
-    # Reset owns destruction of old clients; a late claim must neither reuse
-    # that detached provider nor release the new provider through its old handle.
+    # 重新设置自己对旧客户的破坏。逾期的主张既不
+    # 得再利用拆卸提供方的旧手柄来释放新提供方。
     client = await ensure_sandbox_initialized_async(rt)
     assert client is replacement.get("alice/thread")
     assert old.released == ["alice/thread"]
@@ -750,7 +750,7 @@ async def test_direct_sdk_graph_does_not_leak_speculation(setup, monkeypatch, en
             result = await task
             assert result["messages"][-1].content == "No execution needed"
 
-        # Observe the graph's own terminal state, before test teardown.
+        # 观察图本身的终端状态，在测试倒闭前。
         assert provider.clients == {}
         assert get_sandbox_lease_manager(provider).binding_for(context["sandbox_lease_owner_id"]) is None
         assert not prewarm._permits
@@ -761,7 +761,7 @@ async def test_direct_sdk_graph_does_not_leak_speculation(setup, monkeypatch, en
         if not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-        # Failure-only hygiene does not supply the graph's execution boundary.
+        # 仅以卫生为目的不能提供图的行刑边界。
         handle = context.get("__deerflow_sandbox_prewarm")
         if handle is not None:
             await handle.close()

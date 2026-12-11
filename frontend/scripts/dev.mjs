@@ -18,10 +18,10 @@ export function getDevBundler(_platform = process.platform, env = process.env) {
     }
     return override;
   }
-  // Keep Webpack as the cross-platform default while #5132's Turbopack
-  // PostCSS worker leak remains unfixed in a stable Next.js release. Retain
-  // the platform parameter so restoring the platform-aware default stays a
-  // small change once the upstream fix is stable and verified on macOS/Linux.
+  // 保留 Webpack 作为跨平台默认值，而#5132的
+  // Turbopack PostCSS工人的出行漏出仍被固定
+  // Next.js 放行中未被固定。 保留平台参数，这样在上游固
+  // 定值稳定并验证 macOS /Linux上保持了小的改变。
   return "webpack";
 }
 
@@ -47,10 +47,10 @@ export function getNextDevArgs(
 ) {
   const nextArgs = extraArgs[0] === "--" ? extraArgs.slice(1) : extraArgs;
   const args = ["dev", `--${getDevBundler(platform, env)}`, ...nextArgs];
-  // Windows reserves dynamic TCP port ranges (Hyper-V / WSL2 / winnat) that can
-  // make Next's default 0.0.0.0 bind fail with EACCES while a loopback bind on
-  // the same port succeeds. Bind loopback by default; an explicit
-  // --hostname/-H passthrough still opts into a wider interface.
+  // Windows 保留动态 TCP 端口范围(Hyper-V / WSL2
+  // / winnat)),它可以让 Next 默认的 0.0.0.0
+  // 绑定以 EACCES 失败而同一端口的回回扣成功。 默认情况下被套回。
+  // 一个明确的 --hostname/-H 传通仍然选择进入更宽的界面。
   if (platform === "win32" && !hasHostnameOverride(nextArgs)) {
     args.push("--hostname", "127.0.0.1");
   }

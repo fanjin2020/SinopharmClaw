@@ -18,12 +18,12 @@ from blockbuster import BlockBuster, BlockBusterFunction, BlockingError
 
 _SCANNED_MODULES: tuple[str, ...] = ("app", "deerflow")
 
-# Add DeerFlow-local rules here only when Blockbuster's default rule set misses
-# a generic blocking primitive used by production code. If a path is invisible
-# because no test exercises it, add a production-path runtime anchor instead.
+# 添加 DeerFlow - 本地规则在此仅当 Blockbuster
+# 默认规则设定错过了生产代码使用的通用封存原始时。 如
+# 果路径由于没有进行测试而隐形， 请添加一个生产路径运行时锚。
 _PROJECT_BLOCKING_RULES: tuple[tuple[str, BlockBusterFunction], ...] = (
-    # Blockbuster wraps socket.socket methods but not the module-level resolver,
-    # and the SSRF guard in deerflow.community.url_safety resolves hostnames.
+    # 被块包 socket.socket 的方法，但不包括模块级解析器，而
+    # deerflow.community.url_safety 中 SSRF 的护卫解决了主机名。
     ("socket.getaddrinfo", BlockBusterFunction(None, "socket.getaddrinfo", scanned_modules=list(_SCANNED_MODULES))),
 )
 

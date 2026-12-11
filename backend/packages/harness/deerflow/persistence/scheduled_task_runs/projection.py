@@ -46,7 +46,7 @@ def account_launch(task: ScheduledTaskRow, occurrence: ScheduledTaskRunRow, run_
     if legacy and task.last_run_id == run_id:
         return False
     task.run_count += 1
-    # A stale occurrence may change the count, but not the current projection's
-    # timestamp. Callers that also project a result explicitly set updated_at.
+    # 分数发生可能改变计数，但不能改变当前投影的时间戳。
+    # 同样明确投影结果的调用者 updated_at。
     flag_modified(task, "updated_at")
     return True

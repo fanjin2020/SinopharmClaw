@@ -56,9 +56,9 @@ class _ContentFilteredModel(BaseChatModel):
         return "fake-content-filtered"
 
     def bind_tools(self, tools, **kwargs):
-        # create_agent binds tools onto the model; we don't actually need
-        # to bind anything since responses are hard-coded, but the method
-        # must not raise.
+        # create_agent 将工具绑入
+        # 模型。我们实际上不需要绑定任何东西，
+        # 因为回复是硬码的，但方法决不能提出。
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
@@ -106,22 +106,22 @@ def test_content_filter_with_tool_calls_does_not_invoke_tool_node():
     agent = create_agent(
         model=_ContentFilteredModel(),
         tools=[write_file],
-        # Inspector first so its after_model is registered; Safety last in
-        # the list so it executes first under LIFO (matches production wiring).
+        # 检查官首先将登记其 after_model; 安全列
+        # 在清单的最后，因此首先在 LIFO 下执行(生产线)。
         middleware=[inspector, SafetyFinishReasonMiddleware()],
     )
 
     result = agent.invoke({"messages": [HumanMessage(content="write me a report")]})
 
-    # Critical assertion: the dangerous truncated tool call must NOT have
-    # been executed. This is the entire point of the middleware.
+    # 批评性断言:危险截断工具调用必须
+    # NOT 已执行。这是中间软件的全部点。
     assert _TOOL_INVOCATIONS == [], f"write_file was invoked despite content_filter: {_TOOL_INVOCATIONS}"
 
-    # Final AIMessage has no tool calls left.
+    # 最后的AIMessage没有工具调用了。
     final_ai = next(m for m in reversed(result["messages"]) if isinstance(m, AIMessage))
     assert final_ai.tool_calls == []
 
-    # Observability stamp is present.
+    # 观察所出印相。
     record = final_ai.additional_kwargs.get("safety_termination")
     assert record is not None
     assert record["detector"] == "openai_compatible_content_filter"
@@ -130,14 +130,14 @@ def test_content_filter_with_tool_calls_does_not_invoke_tool_node():
     assert record["suppressed_tool_call_count"] == 1
     assert record["suppressed_tool_call_names"] == ["write_file"]
 
-    # User-facing explanation is appended.
+    # 用户介绍说明附后。
     assert "safety-related signal" in final_ai.content
-    # Original partial text preserved (we don't throw away what the user
-    # already saw in the stream — see middleware docstring).
+    # 原作部分文本被保留(我们不会丢弃用户在
+    # 流中已经看到的东西——见中件多克弦).
     assert "Weekly Politics" in final_ai.content
 
-    # finish_reason on response_metadata is preserved (so SSE / converters
-    # downstream still see the real provider reason).
+    # 保留 response_metadata 上 finish_reason
+    # 的(也因此 SSE /转换器下游仍然看到真实提供方的理由。
     assert final_ai.response_metadata.get("finish_reason") == "content_filter"
 
 
@@ -208,11 +208,11 @@ def test_content_filter_without_tool_calls_passes_through_unchanged():
     result = agent.invoke({"messages": [HumanMessage(content="hi")]})
     final_ai = next(m for m in reversed(result["messages"]) if isinstance(m, AIMessage))
 
-    # Content untouched.
+    # 内容未变。
     assert final_ai.content == "Partial answer truncated by safety filter"
-    # No safety_termination stamp because we didn't intervene.
+    # 号 safety_termination 邮票，因为我们没有介入。
     assert "safety_termination" not in final_ai.additional_kwargs
-    # tool node never ran (there were no tool calls in the first place).
+    # 工具节点从未运行( 最初没有工具调用 )。
     assert _TOOL_INVOCATIONS == []
 
 
@@ -250,18 +250,18 @@ def test_content_filter_empty_no_tool_calls_is_backfilled_not_persisted_empty():
     result = agent.invoke({"messages": [HumanMessage(content="a sensitive question")]})
     final_ai = next(m for m in reversed(result["messages"]) if isinstance(m, AIMessage))
 
-    # The poison condition: the persisted assistant message must not be empty.
+    # 毒药条件:坚持的助手信息不得为空。
     assert isinstance(final_ai.content, str)
     assert final_ai.content.strip(), "empty assistant message would be rejected by strict providers on the next turn"
     assert "safety-related signal" in final_ai.content
     assert "returned no content" in final_ai.content
 
-    # Observability stamp present with zero suppressed tool calls.
+    # 以零压制工具调用为单位存在的可观察性邮票。
     record = final_ai.additional_kwargs.get("safety_termination")
     assert record is not None
     assert record["suppressed_tool_call_count"] == 0
 
-    # Real provider reason preserved for downstream SSE / converters.
+    # 真实提供方理由保存为下游 SSE /转换器。
     assert final_ai.response_metadata.get("finish_reason") == "content_filter"
     assert _TOOL_INVOCATIONS == []
 

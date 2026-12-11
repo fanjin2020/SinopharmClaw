@@ -61,7 +61,7 @@ def _list_assistants() -> list[AssistantResponse]:
     """List all available assistants from config."""
     assistants = [_get_default_assistant()]
 
-    # Also include custom agents from config.yaml agents directory
+    # 还包括 config.yaml 智能体目录中的定制智能体
     try:
         from deerflow.config.agents_config import list_custom_agents
 
@@ -70,7 +70,7 @@ def _list_assistants() -> list[AssistantResponse]:
             assistants.append(
                 AssistantResponse(
                     assistant_id=agent_cfg.name,
-                    graph_id="lead_agent",  # All agents use the same graph
+                    graph_id="lead_agent",  # 所有智能体都使用相同的图表
                     name=agent_cfg.name,
                     config={},
                     metadata={"created_by": "user"},
@@ -92,8 +92,8 @@ async def search_assistants(body: AssistantSearchRequest | None = None) -> list[
 
     Returns all registered assistants (lead_agent + custom agents from config).
     """
-    # _list_assistants reads custom agents through the sync agent store (file IO
-    # or a DB round trip), so keep it off the event loop.
+    # _list_assistants 读取自定义智能体通过同步智能体
+    # 存储( 文件) IO 或一个 DB 绕来绕去，所以不要让事情循环。
     assistants = await asyncio.to_thread(_list_assistants)
 
     if body and body.graph_id:

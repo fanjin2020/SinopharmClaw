@@ -57,8 +57,8 @@ async def web_search_tool(query: str, time_range: SearchTimeRange | None = None)
         query: The query to search for.
         time_range: Optional relative publication/update window. Use only when the request requires recent results.
     """
-    # Config resolution stats and hashes the config files; keep it off the event
-    # loop, and build the client from the same read.
+    # 配置分辨率 stats并散开配置文件。 使其
+    # 不包含事件循环， 并从同一读取的构建客户端。
     config = (await asyncio.to_thread(get_app_config)).get_tool_config("web_search")
     max_results = 5
     if config is not None and "max_results" in config.model_extra:
@@ -104,7 +104,7 @@ async def web_fetch_tool(url: str) -> str:
     Args:
         url: The URL to fetch the contents of.
     """
-    # Config resolution stats and hashes the config files; keep it off the event loop.
+    # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
     client = await asyncio.to_thread(_get_tavily_client, "web_fetch")
     try:
         res = await client.extract([url])
@@ -122,7 +122,7 @@ async def web_fetch_tool(url: str) -> str:
     if not results:
         return "Error: No results found"
     result = results[0]
-    # Extract results guarantee a URL and content, but not a page title.
+    # 摘录结果保证a URL 和内容，但并非一个页标题。
     title = result.get("title") or result.get("url") or url
     raw_content = result.get("raw_content")
     if not isinstance(raw_content, str):

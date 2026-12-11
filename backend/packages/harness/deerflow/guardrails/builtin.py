@@ -11,10 +11,10 @@ class AllowlistProvider:
     policy_version = "1.0.0"
 
     def __init__(self, *, allowed_tools: list[str] | None = None, denied_tools: list[str] | None = None):
-        # Distinguish "no allowlist configured" (None -> allow all) from an
-        # explicitly empty allowlist ([] -> allow nothing). A truthiness test
-        # would collapse [] into None and fail open, letting every tool through
-        # when the operator intended to permit none.
+        # 区分“ 不配置允许列表” None - > 允许全部)
+        # 从一个明确空的允许列表 ([ ] - > 不允许任
+        # 何内容。 真实度测试会崩溃为 None 失败时允许访
+        # 问， 当操作员打算允许任何内容时， 让每个工具都通过。
         self._allowed = set(allowed_tools) if allowed_tools is not None else None
         self._denied = set(denied_tools) if denied_tools else set()
 

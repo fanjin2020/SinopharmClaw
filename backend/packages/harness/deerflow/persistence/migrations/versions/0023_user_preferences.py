@@ -10,7 +10,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Legacy bootstrap and create_all-based recovery may already have the table.
+    # 遗留物靴子和 create_all 基于恢复的药具可能已经有表格。
     if sa.inspect(op.get_bind()).has_table("user_preferences"):
         return
     op.create_table(

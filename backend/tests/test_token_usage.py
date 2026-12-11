@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from deerflow.client import DeerFlowClient
 
 # ---------------------------------------------------------------------------
-# _serialize_message — usage_metadata passthrough
+# _serialize_message- usage_metadata 通关。
 # ---------------------------------------------------------------------------
 
 
@@ -76,7 +76,7 @@ class TestSerializeMessageUsageMetadata:
 
 
 # ---------------------------------------------------------------------------
-# Cumulative usage tracking (simulated, no real agent)
+# 累计使用情况跟踪(模拟，无实智能体)
 # ---------------------------------------------------------------------------
 
 
@@ -109,7 +109,7 @@ class TestCumulativeUsageTracking:
     def test_missing_usage_keys_treated_as_zero(self):
         """Missing keys in usage dict should be treated as 0."""
         cumulative = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
-        usage = {"input_tokens": 50}  # missing output_tokens, total_tokens
+        usage = {"input_tokens": 50}  # 缺少 output_tokens, total_tokens
         cumulative["input_tokens"] += usage.get("input_tokens", 0) or 0
         cumulative["output_tokens"] += usage.get("output_tokens", 0) or 0
         cumulative["total_tokens"] += usage.get("total_tokens", 0) or 0
@@ -118,7 +118,7 @@ class TestCumulativeUsageTracking:
     def test_empty_usage_metadata_stays_zero(self):
         """No usage metadata should leave cumulative at zero."""
         cumulative = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
-        # Simulate: AI message without usage_metadata
+        # 模拟: AI 消息没有 usage_metadata
         usage = None
         if usage:
             cumulative["input_tokens"] += usage.get("input_tokens", 0) or 0
@@ -126,7 +126,7 @@ class TestCumulativeUsageTracking:
 
 
 # ---------------------------------------------------------------------------
-# stream() integration — usage_metadata in end event and messages-tuple
+# 串流()集成—— usage_metadata,端事件和消息集成
 # ---------------------------------------------------------------------------
 
 
@@ -177,7 +177,7 @@ class TestStreamUsageIntegration:
         ):
             events = list(client.stream("hi", thread_id="t1"))
 
-        # Find the AI text messages-tuple event
+        # 查找 AI 短信- tupple事件
         ai_text_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and e.data.get("content") == "Hello!"]
         assert len(ai_text_events) == 1
         event_data = ai_text_events[0].data
@@ -213,7 +213,7 @@ class TestStreamUsageIntegration:
         ):
             events = list(client.stream("hi", thread_id="t1"))
 
-        # Find the end event
+        # 查找结束事件
         end_events = [e for e in events if e.type == "end"]
         assert len(end_events) == 1
         end_data = end_events[0].data
@@ -239,12 +239,12 @@ class TestStreamUsageIntegration:
         ):
             events = list(client.stream("hi", thread_id="t1"))
 
-        # messages-tuple AI event should NOT have usage_metadata
+        # 消息集 AI 事件应该 NOT 有 usage_metadata
         ai_text_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and e.data.get("content") == "Hello!"]
         assert len(ai_text_events) == 1
         assert "usage_metadata" not in ai_text_events[0].data
 
-        # end event should still exist but with zero usage
+        # 结束事件应该仍然存在， 但使用为零
         end_events = [e for e in events if e.type == "end"]
         assert len(end_events) == 1
         usage = end_events[0].data.get("usage", {})
@@ -280,12 +280,12 @@ class TestStreamUsageIntegration:
         ):
             events = list(client.stream("search", thread_id="t1"))
 
-        # Final AI text event should have usage_metadata
+        # 最后 AI 文本活动应 usage_metadata
         ai_text_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and e.data.get("content") == "Here is the answer."]
         assert len(ai_text_events) == 1
         assert ai_text_events[0].data["usage_metadata"]["total_tokens"] == 300
 
-        # end event should have cumulative usage
+        # 终止事件应具有累积使用
         end_events = [e for e in events if e.type == "end"]
         assert end_events[0].data["usage"]["input_tokens"] == 350
         assert end_events[0].data["usage"]["output_tokens"] == 125

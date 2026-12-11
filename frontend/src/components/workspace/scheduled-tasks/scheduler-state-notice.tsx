@@ -6,9 +6,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useI18n } from "@/core/i18n/hooks";
 
 /**
- * Explains a server without the scheduler (`available: false`, the page has
- * nothing to show) or with automatic runs off (`running: false`, tasks stay
- * visible and can still run once now, but none can be created).
+ * 解释一个服务器没有调度器 `available: false`,
+ * 页面没有显示)或自动运行关闭 `running: false`,
+ * 任务保持可见，现在仍然可以运行一次，但无法创建。
  */
 export function SchedulerStateNotice({
   available,

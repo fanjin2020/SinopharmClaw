@@ -18,9 +18,9 @@ from deerflow.utils.thread_id import ThreadId
 
 router = APIRouter(prefix="/api/threads/{thread_id}/subagent-batches", tags=["subagent-batches"])
 _ITEM_STATUSES = {"pending", "queued", "leased", "running", "succeeded", "failed", "cancelled"}
-# A full row holds up to max_result_chars of report plus as much evidence JSON:
-# 2M characters at the config ceiling. Export loads one page into memory (and
-# decodes its JSON on the event loop) before streaming it, so keep pages small.
+# 整行人顶住 max_result_chars 报告内容及证据 JSON:
+# 2M 字符在配置天花板上。 导出一页到记忆 (并在事
+# 件循环上解码其 JSON ), 从而保持页面的分量。
 _RESULTS_EXPORT_PAGE_SIZE = 10
 
 

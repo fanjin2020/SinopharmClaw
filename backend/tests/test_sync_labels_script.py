@@ -18,8 +18,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The script imports pyyaml at module load; the stub keeps these tests hermetic
-# (pyyaml is not a backend dependency — the Makefile runs the script with
+# 脚本在模块负载时导入 pyyaml; stub 保留这些测试的母体(
+# pyyaml 不是后端依赖性 ) —— Makefile 运行脚本时使用
 # `uv run --with pyyaml`).
 STUB_YAML = """\
 def safe_load(text):
@@ -87,8 +87,8 @@ def test_success_path_emits_utf8_glyphs_into_non_utf8_stdout(script_checkout: Pa
 
     result = _run(script_checkout, tmp_path, bin_dir, "--repo", "octo/demo")
 
-    # Before the fix this crashed with UnicodeEncodeError after the label was
-    # already created on GitHub.
+    # 在固定它之前，它与 UnicodeEncodeError
+    # 已经创建了标签在 GitHub.
     assert result.returncode == 0, result.stderr
     assert "✓ test-label".encode() in result.stdout
     assert "Done — 1 labels in sync.".encode() in result.stdout
@@ -100,8 +100,8 @@ def test_gh_failure_decodes_utf8_and_reports_gracefully(script_checkout: Path, t
 
     result = _run(script_checkout, tmp_path, bin_dir, "--repo", "octo/demo")
 
-    # Before the fix the UTF-8 stderr was decoded with the host codec and
-    # raised UnicodeDecodeError instead of printing the failure line.
+    # 在固定 UTF -8( stderr 之前，用主机编码器解码并
+    # 提升 UnicodeDecodeError 而不再打印出故障行。
     assert result.returncode == 1, result.stdout
     assert "✗ test-label: 中文 失败".encode() in result.stderr
     assert b"1 label(s) failed to sync" in result.stderr
@@ -110,7 +110,7 @@ def test_gh_failure_decodes_utf8_and_reports_gracefully(script_checkout: Path, t
 
 
 def test_dry_run_works_under_ascii_stdout(script_checkout: Path, tmp_path: Path):
-    # No gh on PATH: the dry run must not invoke it.
+    # PATH 号上没有gh:干跑不得引用。
     result = _run(script_checkout, tmp_path, None, "--dry-run")
 
     assert result.returncode == 0, result.stderr

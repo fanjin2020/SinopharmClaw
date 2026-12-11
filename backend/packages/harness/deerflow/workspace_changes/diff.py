@@ -100,7 +100,7 @@ def get_changed_paths(before: WorkspaceSnapshot, after: WorkspaceSnapshot) -> se
     for path in set(before.files) | set(after.files):
         before_file = before.files.get(path)
         after_file = after.files.get(path)
-        # Absence from a partial scan does not prove creation or deletion.
+        # 部分扫描缺失不能证明创建或删除。
         if (before_file is None and before.truncated) or (after_file is None and after.truncated):
             continue
         if before_file and after_file and _same_file(before_file, after_file):
@@ -129,11 +129,11 @@ def _status(
     before_file: FileSnapshot | None,
     after_file: FileSnapshot | None,
 ) -> WorkspaceChangeStatus:
-    # A symlink now occupying a path that was not already a symlink is always
-    # surfaced distinctly - whether it is brand new (before_file is None) or it
-    # just replaced a regular file (before_file is None => "deleted" would
-    # otherwise be reported even though the path is still alive on disk, just
-    # as a symlink that may point anywhere on the host).
+    # 现在占据着一条尚未形成同义词的路径的同义词总是会明显地浮出
+    # 水面——无论它是全新的(S.before_file 实值
+    # None)或者它只是替换了正则文件(before_file
+    # 实值 None QQ"被删除"否则会被报告，即使路径在磁盘
+    # 上仍然活了下来，就像一个可能指向主机上任何地方的同义链接。
     before_was_symlink = before_file is not None and before_file.symlink
     after_is_symlink = after_file is not None and after_file.symlink
     if after_is_symlink and not before_was_symlink:
@@ -204,10 +204,10 @@ def _snapshot_text(file: FileSnapshot | None) -> str | None:
         return file.text
     if file.text_path:
         try:
-            # The cache is published byte-exactly (the scanner pins
-            # newline="\n"), so read it back without newline translation:
-            # universal newlines would silently rewrite a decoded CRLF
-            # snapshot into LF text and corrupt the served content.
+            # 缓存的字节正写(扫描器针出新行="
+            # \n"),所以不需新行翻译就读回:
+            # 通用新行将默默地将已解码 CRLF 的
+            # 快照重写为 LF 文本并腐蚀服务内容。
             with open(file.text_path, encoding="utf-8", newline="") as cached:
                 return cached.read()
         except OSError:
@@ -218,11 +218,11 @@ def _snapshot_text(file: FileSnapshot | None) -> str | None:
 def _count_diff_lines(lines: list[str]) -> tuple[int, int]:
     additions = 0
     deletions = 0
-    # difflib.unified_diff always emits the two file headers ("--- a/…" then
-    # "+++ b/…") first; skip them by position. A prefix test can't tell them
-    # apart from a hunk-body line whose content starts with "-- "/"++ " (e.g. a
-    # deleted SQL comment "-- get users" becomes the diff line "--- get users"),
-    # which would then be dropped from the count.
+    # difflib.unified_diff 总是先发出两个文件
+    # 头("--- a/."后取"-- b/.");按位置跳过。 前
+    # 缀测试除了一个hunk-body行之外无法告诉他们，其内容起
+    # 于"--"/"++" e.g. 一个被删除的 SQL 注释"-
+    # 获得用户"成为diff行"--获得用户",然后从计数中去掉。
     for line in lines[2:]:
         if line.startswith("+"):
             additions += 1

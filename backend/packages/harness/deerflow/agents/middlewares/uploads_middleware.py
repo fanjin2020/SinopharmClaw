@@ -184,7 +184,7 @@ class UploadsMiddleware(AgentMiddleware[UploadsMiddlewareState]):
             if size < 0 or not math.isfinite(size / 1024):
                 return 0
         except (TypeError, ValueError, OverflowError):
-            # Both int(value) and the subsequent KB division can overflow.
+            # int(值)和后期 KB 的分会都可能溢出。
             return 0
         return size
 
@@ -221,8 +221,8 @@ class UploadsMiddleware(AgentMiddleware[UploadsMiddlewareState]):
                 if uploads_dir is not None and not (uploads_dir / filename).is_file():
                     continue
             except (OSError, ValueError) as error:
-                # Invalid references and unavailable entries are per-file
-                # failures; they must not suppress valid sibling uploads.
+                # 无效的引用和无法获取的条目是每个文件
+                # 的失败。它们不得压制有效的兄弟上传。
                 logger.debug("Skipping uploaded file %r after %s during its filesystem probe: %s", filename, type(error).__name__, error)
                 continue
             files.append(
@@ -254,7 +254,7 @@ class UploadsMiddleware(AgentMiddleware[UploadsMiddlewareState]):
         if not isinstance(last_message, HumanMessage):
             return {"uploaded_files": []}
 
-        # Resolve uploads directory for existence checks
+        # 解析上传存在检查目录
         thread_id = (runtime.context or {}).get("thread_id")
         if thread_id is None:
             try:
@@ -265,7 +265,7 @@ class UploadsMiddleware(AgentMiddleware[UploadsMiddlewareState]):
                 pass
         uploads_dir = self._paths.sandbox_uploads_dir(thread_id, user_id=resolve_runtime_user_id(runtime)) if thread_id else None
 
-        # Get newly uploaded files from the current message's additional_kwargs.files
+        # 从当前信件的 additional_kwargs 中获取新上传的文件。 files
         new_files = self._files_from_kwargs(last_message, uploads_dir) or []
         if not new_files:
             if (last_message.additional_kwargs or {}).get("files"):
@@ -274,13 +274,13 @@ class UploadsMiddleware(AgentMiddleware[UploadsMiddlewareState]):
                     thread_id,
                     uploads_dir,
                 )
-            # Clear stale uploaded_files so list_uploaded_files doesn't
-            # exclude files that became historical after the previous turn.
+            # 清史 uploaded_files,所以
+            # list_uploaded_files 不排除上回转会后成为历史的档案。
             return {"uploaded_files": []}
 
         context_files, omitted_files = self._select_files_for_context(new_files)
 
-        # Attach outlines to context files
+        # 上下文文件附加大纲
         if uploads_dir:
             for file in context_files:
                 phys_path = uploads_dir / file["filename"]
@@ -290,7 +290,7 @@ class UploadsMiddleware(AgentMiddleware[UploadsMiddlewareState]):
 
         logger.debug(f"Current uploads: {[f['filename'] for f in new_files]}")
 
-        # Create files message and prepend to the last human message content
+        # 创建文件消息并预存到最后的人类消息内容
         files_message = self._create_files_message(
             context_files,
             omitted_files=omitted_files if omitted_files else None,

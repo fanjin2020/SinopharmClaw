@@ -49,40 +49,40 @@ from deerflow.tools.types import Runtime
 
 logger = logging.getLogger(__name__)
 
-# MCP tool names arrive verbatim from external (potentially hostile/compromised)
-# servers. A tool name is only ever a function identifier: the provider's
-# function-calling API validates it against this same charset at bind time. But
-# deferred (tool_search) MCP tools are withheld from binding, so that provider
-# check never runs on their names — they only ever live in the system-prompt
-# string, where a crafted name (newlines, markdown, angle brackets) could forge
-# framework prompt structure. Canonicalizing at the load boundary constrains
-# both bound and deferred names to the same safe identifier charset, mirroring
-# the load-time validation skill names get (skills/storage/skill_storage.py).
+# MCP 工具名从外部(潜在敌对/妥协)服务器逐字到达。
+# 工具名只是函数标识符:提供方函数调用 API 在约
+# 束时间验证它是否与这个字符集相同。但是推迟
+# tool_search ) MCP 工具不具有约束力，因此提
+# 供方检查从未运行过它们的名字——它们只生活在系统即时
+# 字符串，其中一个被精心设计的名称(新线、标记下、角括号)可以构
+# 建框架的快捷结构。在负载边界上进行刻度化会约束绑定名称和被推
+# 迟名称，使其与相同的安全标识字符集相匹配，并反映负载时验证技能
+# 名称获得(技能/存储/ skill_storage.py ).
 _VALID_MCP_TOOL_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 
-# Matches local-file references embedded in free text returned by an MCP server.
-# Some servers (notably Playwright's ``browser_take_screenshot``) report saved
-# files only as text/markdown links rather than ``ResourceLink`` blocks. Those
-# references may be absolute paths, ``file://`` URIs, or paths relative to the
-# server process cwd (e.g. ``temp/page.yml``, ``./shot.png``). Each match is
-# only rewritten when it resolves to an existing file inside the thread's
-# user-data tree. URL spans are excluded before applying the path matchers so
-# a URL query/fragment cannot be mistaken for a generated local file.
+# 匹配嵌入在自由文本中的本地文件引用， 由 MCP 服务器返回。
+# 一些服务器(特别是 Playwright 's ``browser_take_screenshot``
+# )报告保存的文件仅作为文本/马克下行链接而不是
+# ``ResourceLink`` 块。这些引用可能是绝对路径 ``file://`` URI,或者
+# 相对于服务器进程 cwd e.g. ``temp/page.yml``,
+# ``./shot.png`` 的路径。每个匹配只有在解决了会话's内部已有文件时才会被重写。
+# 用户数据树。 URL 跨度在应用路径匹配符之前被排除，
+# 因此一个 URL 查询/分解不能被误认为是生成的本地文件。
 _LOCAL_PATH_IN_TEXT_RE = re.compile(
-    r"(?:file://)?/[^\s'\"<>|*?]+"  # POSIX absolute path or file:// URI
-    r"|file://[A-Za-z]:[^\s'\"<>|*?]+"  # file://C:/… — some Windows tools skip the third slash
-    # Windows drive-qualified absolute path; the lookbehind keeps a word
-    # character before the colon (file:/…, id:/…) on the earlier alternatives
+    r"(?:file://)?/[^\s'\"<>|*?]+"  # POSIX 绝对路径或文件: // URI
+    r"|file://[A-Za-z]:[^\s'\"<>|*?]+"  # 文件: //C:/.-一些Windows工具跳过第三
+    # 个斜线 Windows 驱动器合格绝对路径。外观在先端
+    # 的分号(文件:/., id:/.)上保留了单词字符。
     r"|(?<![\w.-])[A-Za-z]:[\\/][^\s'\"<>|*?]+"
-    # path relative to the server cwd (Windows servers print "\" separators)
+    # 相对于服务器 cwd( Windows 服务器打印“\” 分隔符) 的路径
     r"|(?:\.{0,2}[\\/]|[\w.-]+[\\/])[^\s'\"<>|*?]+"
 )
 
-# Require :// so labels such as "Saved:temp/page.yml" remain local references.
-# At least two scheme characters leave Windows drive paths to local handling.
+# 要求: //,因此"saved:temp/ page.yml "等标签仍然是本地参考。
+# 至少有两个方案字符将Windows驱动路径留给本地处理。
 _URL_SCHEME_IN_TEXT_RE = re.compile(r"(?<![\w.+/\\-])(?P<scheme>[A-Za-z][A-Za-z0-9+.-]+)://")
 
-# Trailing characters that are punctuation/markup rather than part of a path.
+# 被拖入的字符是分音符/标记而不是路径的一部分。
 _TEXT_PATH_TRAILING_CHARS = ".,;:!?)]}>\"'`"
 
 _FILE_SNAPSHOT = dict[Path, tuple[int, int]]
@@ -103,14 +103,14 @@ def _local_path_from_uri(uri: str, *, base_dir: Path | None = None) -> Path | No
     except ValueError:
         return None
     if parsed.scheme == "file":
-        # url2pathname converts the "/C:/..." form a file URI's path takes on
-        # Windows into a drive-qualified "C:\..." path; on POSIX it is identity.
-        # It already percent-decodes, so no extra unquote here, and it can
-        # reject odd Windows spellings with OSError — leave those untouched.
+        # url2pathname将" /C: /... "转换为文件 URI ",形成
+        # Windows的路径被转换为有驱动条件的路径" C:\... ";在 POSIX 上是身份。
+        # 它已经是百分率解码，所以这里没有额外的未引用，它可以拒绝用OSError
+        # (英语:OSError)拼写出来的奇特Windows——让那些不动的。
         netloc = parsed.netloc
         if netloc and netloc.lower() != "localhost":
-            # Some Windows tools emit file://C:/… (two slashes): the drive
-            # lands in the URI authority. Any other host is not a local file.
+            # 一些 Windows 工具发出文件: //C: / (两次鞭打):
+            # 驱动器在 URI 权限中着陆。 任何其他主机都不是本地文件。
             if len(netloc) != 2 or not netloc[0].isalpha() or netloc[1] != ":":
                 return None
             url_path = f"/{netloc}{parsed.path}"
@@ -121,8 +121,8 @@ def _local_path_from_uri(uri: str, *, base_dir: Path | None = None) -> Path | No
         except OSError:
             return None
     elif len(parsed.scheme) == 1 and parsed.scheme.isalpha():
-        # urlparse reads a Windows drive prefix ("C:\...") as the URI scheme;
-        # the original string is a bare local path, not a remote URI.
+        # urlparse读取了Windows驱动器前缀 (" C:\... ")作为 URI 方案;
+        # 原始字符串是一条裸露的本地路径，而不是一个远程 URI.
         raw = uri
     elif parsed.scheme == "":
         raw = uri
@@ -178,8 +178,8 @@ def _local_uri_to_virtual_path(
     try:
         relative = real.relative_to(user_data_root)
     except ValueError:
-        # The file lives outside this thread's user-data mount; we cannot
-        # express it as a virtual path, so leave the original reference as-is.
+        # 文件生活在此会话用户数据挂载之外。 我们不能
+        # 把它表达为虚拟路径， 所以将原始引用留作正文。
         logger.debug("MCP path rewrite skipped outside user-data tree: %s", real)
         return None
 
@@ -273,11 +273,11 @@ def _sub_outside_remote_urls(pattern: re.Pattern[str], replacement: Callable[[re
             char = text[end]
             if char.isspace() or (char in '<>"`|' and not escaped):
                 break
-            # An apostrophe is a delimiter only for a single-quoted URL.
+            # aposrope 仅为单引号 URL 的分界线。
             if single_quoted and char == "'" and not escaped:
                 break
-            # Stop at the Markdown destination's closing paren, not at balanced
-            # or escaped parentheses inside the URL. Adjacent links stay local.
+            # 停止在Markdown目的地的关闭站， 而不是平
+            # 衡或被放出括号中的 URL。 相邻链接留在本地。
             if in_markdown_link and not escaped:
                 if char == "(":
                     depth += 1
@@ -336,12 +336,12 @@ def _rewrite_unique_bare_filenames(
 
     rewritten = text
     for name in sorted(unique, key=len, reverse=True):
-        # Do not rewrite inside longer paths/words, with either path separator.
-        # A final sentence period is allowed, but ".bak" or another segment is not.
+        # 不重写较长路径/ 字段， 使用路径分隔符。
+        # 允许有最后一句的句子期，但".bak"或另一段则不。
         pattern = re.compile(rf"(?<![\w./\\-]){re.escape(name)}(?!(?:[\w/\\-]|\.[\w]))")
-        # A callable replacement, not a template: the virtual path is built from
-        # the real file's relative path, where a backslash is an ordinary
-        # character, so it must never be read as a regex escape.
+        # 可调用替换，不是模板:虚拟路径由真实文
+        # 件的相对路径所建，其中回击为普通字符，
+        # 因此绝对不能被读取为regex出逃。
         rewritten_text, count = _sub_outside_remote_urls(pattern, lambda _match: unique[name], rewritten)
         if count:
             logger.debug("MCP bare filename rewrite: %s -> %s", name, unique[name])
@@ -362,7 +362,7 @@ def _rewrite_changed_paths_with_spaces(
     for path in changed_files:
         spellings = [str(path)]
         if path.anchor == "/":
-            # Some servers print file URIs without percent-encoding spaces.
+            # 一些服务器打印文件 URI 时没有 %- 编码空格。
             spellings.extend((f"file:{path}", f"file://{path}"))
         if source_base_dir is not None:
             try:
@@ -385,8 +385,8 @@ def _rewrite_changed_paths_with_spaces(
         destinations = candidates[spelling]
         if len(destinations) != 1 or spelling not in rewritten:
             continue
-        # Whitespace after an unquoted spelling may continue a longer filename.
-        # Require punctuation or the end of the text instead of rewriting a prefix.
+        # 未引用拼写后的白空间可能延续较长的文件名。
+        # 需要用平分或文字结尾来代替重写前缀。
         pattern = re.compile(rf"(?<![\w./\\-]){re.escape(spelling)}(?!(?:[\w\s/\\-]|\.[\w]))")
         replacement = next(iter(destinations))
         rewritten, _ = _sub_outside_remote_urls(pattern, lambda _match: replacement, rewritten)
@@ -417,8 +417,8 @@ def _rewrite_local_paths_in_text(
 
     def _replace(match: re.Match[str]) -> str:
         token = match.group(0)
-        # A path can end a sentence ("saved as temp/a.png."); strip trailing
-        # punctuation and restore it after the (possibly rewritten) path.
+        # 一个路径可以结束句子("保存为titur/ a.png
+        # "); 条状走出出出点后再恢复到(可能重写)路径后。
         stripped = token.rstrip(_TEXT_PATH_TRAILING_CHARS)
         trailing = token[len(stripped) :]
         if stripped not in translated_by_source:
@@ -512,18 +512,18 @@ def _convert_call_tool_result(
     from langchain_core.tools import ToolException
     from mcp.types import AudioContent, EmbeddedResource, ImageContent, ResourceLink, TextContent, TextResourceContents
 
-    # Pass ToolMessage through directly (interceptor short-circuit).
+    # 直接通过 ToolMessage 通过(接入器短路).
     if isinstance(call_tool_result, ToolMessage):
         return call_tool_result, None
 
-    # Pass LangGraph Command through directly when langgraph is installed.
+    # 安装朗格法时直接通过指令 LangGraph.
     try:
         from langgraph.types import Command
 
         if isinstance(call_tool_result, Command):
             return call_tool_result, None
     except ImportError:
-        # langgraph is optional; if unavailable, continue with standard MCP content conversion.
+        # langraph是可选的。如果没有，继续标准 MCP 内容转换。
         pass
 
     def _resolve_link_url(uri: str) -> str:
@@ -533,9 +533,9 @@ def _convert_call_tool_result(
         return rewritten if rewritten is not None else uri
 
     def _resolve_text(text: str) -> str:
-        # Servers like Playwright report saved files only as plain text, with no
-        # ResourceLink to hook into. Scan the text for local paths and translate
-        # them so the produced files are readable through the sandbox/artifact API.
+        # 服务器 Playwright 报告只保存为纯文本， 无法连接
+        # ResourceLink。 请扫描本地路径的文本， 并翻译它们，
+        # 这样生成的文件可以通过沙盒/ artifact API 读取。
         if thread_id is None or user_id is None:
             return text
         return _rewrite_local_paths_in_text(
@@ -546,7 +546,7 @@ def _convert_call_tool_result(
             changed_files=changed_files,
         )
 
-    # Convert MCP content blocks to LangChain content blocks.
+    # 将 MCP 内容块转换为 LangChain 内容块。
     lc_content = []
     resource_links: list[dict[str, Any]] = []
     for item in call_tool_result.content:
@@ -562,27 +562,27 @@ def _convert_call_tool_result(
             if mime and mime.startswith("image/") and url.lower().startswith(("http://", "https://")):
                 lc_content.append(create_image_block(url=url, mime_type=mime))
             elif url.lower().startswith(("data:", "blob:")):
-                # ``data:``/``blob:`` URIs never enter state: a ``data:`` URI
-                # embeds the whole payload, so inlining it would put megabytes
-                # of base64 into model-visible text and into checkpointed
-                # ``resource_links``; a ``blob:`` URI names a browser-local
-                # object nothing else can dereference. ``image/*`` links are
-                # downgraded here too, by design: the conversion layer keeps
-                # NEW inline payloads out of state, while the read-time
-                # middleware passes persisted ``data:`` image blocks through
-                # (it only heals blocks already in checkpoints). Neither is
-                # referenceable, so the raw URI is dropped from the artifact
-                # channel and the placeholder omits the location segment.
+                # ``data:``/``blob:`` URIs 从未进入状态:
+                # a ``data:`` URI 嵌入整个请求数据，这样它就
+                # 可以将大字节的基数64 输入可被模型识别的文本和检查的文本中
+                # ``resource_links``; a ``blob:``
+                # URI 名称浏览器-本地对象。 ``image/*`` 链接为
+                # 此处也通过设计降级:转换层将 NEW 内含
+                # 有效载荷保存出状态，而读取时中件通过时则会
+                # 持续 ``data:`` 图像块穿过(它只会
+                # 治愈已经存在于检查点中的块). ) 也不可
+                # 能参考，所以原始 URI 从产物中被丢出。
+                # 频道和占位符省略位置段。
                 lc_content.append(create_text_block(text=resource_placeholder_text(name=item.name or "unnamed", mime_type=mime)))
             else:
-                # URL-sourced file blocks are rejected by Chat Completions
-                # serialization (langchain-core), which bricks the thread once
-                # the result is checkpointed. Downgrade every other link to a
-                # text placeholder and keep the structured link in the artifact
-                # channel. The placeholder shows the location only when the
-                # resolved URL carries no host-path risk — a raw ``file://``
-                # URI or bare host path is withheld from model-visible text
-                # but still recorded in the artifact channel.
+                # URL - 来源文件块被 Chat Reformisions
+                # serialization(
+                # langchain-core) 拒绝， 一旦检查结果被设置
+                # 为会话。 将其它链接降级到文本占位符上， 并将结构
+                # 化链接保存在产物通道中。 占位符仅在当时显示位置。
+                # 解决 URL 没有宿主路径风险——一个生
+                # ``file://`` URI 或赤主路径被从可被
+                # 模式可见的文本中扣去，但仍被记录在产物通道中。
                 lc_content.append(
                     create_text_block(
                         text=resource_placeholder_text(
@@ -665,8 +665,8 @@ def _make_session_pool_tool(
     The configured ``tool_interceptors`` (OAuth, custom) are preserved and
     applied on every call before invoking the pooled session.
     """
-    # Strip only prefixes added by the adapter. An unprefixed server may expose
-    # a tool whose own name happens to start with ``<server_name>_``.
+    # 仅取出适配器添加的前缀。 未被固定的服务器可能会暴露一个工具，
+    # 它的自名恰好以 ``<server_name>_`` 为开头。
     original_name = tool.name
     prefix = f"{server_name}_"
     if tool_name_prefix and original_name.startswith(prefix):
@@ -688,9 +688,9 @@ def _make_session_pool_tool(
     ) -> Any:
         thread_id = _extract_thread_id(runtime)
         user_id = resolve_runtime_user_id(runtime)
-        # Scope the pooled session by user *and* thread. Filesystem isolation is
-        # per-(user_id, thread_id), so a thread_id alone could otherwise let two
-        # users with a colliding thread_id share one stateful MCP session.
+        # 用户 * 和 * 会话的集合会话范围。 文件系统隔离是 per-
+        # user_id, thread_id, 因此， 仅是 thread_id,
+        # 就可以让两个碰撞 thread_id 的用户共享一个状态会话 MCP。
         thread_incarnation = runtime_thread_incarnation(runtime)
         scope_key = mcp_session_scope_key(
             user_id=user_id,
@@ -698,33 +698,33 @@ def _make_session_pool_tool(
             thread_incarnation=thread_incarnation,
         )
         session_connection = dict(connection)
-        # cwd/temp pinning and the workspace snapshot only matter for stdio
-        # servers, which run as local subprocesses writing to a real filesystem.
-        # SSE/HTTP servers have no local cwd to pin, so skip the filesystem work
-        # entirely for them (avoids needless dir creation and recursive walks).
+        # cwd/temp pinning和工作空间快照只为stdio服务
+        # 器的要事，这些服务器作为本地子进程运行，写入一个真实的文件系统。
+        # SSE / HTTP 服务器没有本地的cwd来标注，所以跳过文
+        # 件系统完全为他们工作(避免不必要的 dir 创建和递归行走).
         is_stdio = session_connection.get("transport", "stdio") == "stdio"
         source_base_dir: Path | None = None
         process_cwd: Path | None = None
         before_files: _FILE_SNAPSHOT | None = None
         if is_stdio:
             paths = get_paths()
-            # Bundle the synchronous filesystem prep (dir creation, temp-dir
-            # setup, pre-call snapshot) and run it off the event loop — the
-            # snapshot walks the whole workspace and would otherwise block.
+            # 将同步文件系统预发(dir创建,tim-dir
+            # 设置，预调快照)捆绑并运行出事件回路—
+            # —快照会将整个工作空间行走，否则会被屏蔽。
             source_base_dir, tmp_dir, before_files = await asyncio.to_thread(_prepare_stdio_workspace, paths, thread_id=thread_id, user_id=user_id)
-            # Stdio MCP servers resolve relative output links against their
-            # process cwd. Keep that cwd inside the thread's mounted user-data
-            # tree so files produced by tools like Playwright land where the
-            # sandbox/artifact API can serve them and their references can be
-            # translated to virtual paths.
+            # Stdio MCP 服务器对照其进程 cwd
+            # 解决相对输出链接。 将 cwd 保存在会话挂载
+            # 的用户数据树内，这样就能够由工具生成的文件，如
+            # Playwright 土地，沙盒/艺术 API
+            # 能够为它们服务，其引用可以被翻译为虚拟路径。
             configured_cwd = session_connection.get("cwd", str(source_base_dir))
             session_connection["cwd"] = str(configured_cwd)
             process_cwd = Path(configured_cwd)
-            # Pin the subprocess temp dir under the same mounted tree. Tools that
-            # default to the OS temp dir (Node's os.tmpdir(), Python's tempfile,
-            # many CLIs) then write inside user-data instead of an unreachable
-            # host path — the tool-agnostic counterpart to fixing the cwd. Merge
-            # rather than replace any operator-provided env.
+            # 将子进程临时目录固定在同一挂载树下。 默认为 OS 临时目录
+            # (Node's os.tmpdir ()), Python
+            # 临时文件， 许多 CLI) 的工具， 然后在用户数据内部写
+            # 入， 而不是无法访问的主机路径 —— 用于修复 cwd 的
+            # 工具不可知对应器。 合并而不是替换任何操作员提供的 env。
             session_env = dict(session_connection.get("env") or {})
             session_env.setdefault("TMPDIR", str(tmp_dir))
             session_env.setdefault("TMP", str(tmp_dir))
@@ -738,9 +738,9 @@ def _make_session_pool_tool(
                 binding=binding,
             )
         elif effective_domain == "deployment":
-            # Compatibility for direct unit-test fakes that construct this
-            # wrapper without going through get_mcp_tools(). Production
-            # discovery always supplies the explicit binding above.
+            # 用于直接单元测试的不经过测试而构造这个包装
+            # 的假件的兼容性 get_mcp_tools
+            # (. 生产发现总是提供上面明确的约束。)
             session_request = pool.get_session(server_name, scope_key, session_connection)
         else:
             session_request = pool.get_session(
@@ -750,20 +750,20 @@ def _make_session_pool_tool(
                 domain=effective_domain,
             )
         if session_init_timeout is not None:
-            # Cancellation here is safe: MCPSessionPool.get_session owns the
-            # teardown of a session stuck mid-creation (it signals close and
-            # waits for the owner task's __aexit__ to run in its own task),
-            # so a hung server cannot leak a session or block the turn.
+            # 这里的取消是安全的: MCPSessionPool.get_session
+            # 拥有一个会话被卡入中创建的撕裂(
+            # 它信号关闭并等待所有者任务 _ aexit_)在它自己
+            # 的任务中运行),因此挂载服务器不能泄露会话或阻断转弯。
             try:
                 session = await asyncio.wait_for(
                     session_request,
                     timeout=session_init_timeout,
                 )
             except TimeoutError:
-                # Surface the timeout at the same log level as discovery
-                # timeouts: the tool call still fails with a TimeoutError the
-                # model can react to, but operators need the WARNING to
-                # diagnose tool-call failures caused by hung MCP sessions.
+                # 显示与发现超时相同的日志级别: 工具调用仍
+                # 然失败的 TimeoutError 模型可
+                # 以作出反应，但操作员需要 WARNING 诊
+                # 断被吊死导致的工具呼叫故障 MCP 届会。
                 logger.warning(
                     "MCP session initialization for server '%s' timed out after %.1fs",
                     server_name,
@@ -775,8 +775,8 @@ def _make_session_pool_tool(
 
         domain_kwargs = {"domain": effective_domain} if effective_domain != "deployment" else {}
 
-        # Build common call_tool kwargs once — only add keys when needed so
-        # existing call-sites that assert on exact arguments are not affected.
+        # 一次建立常见 call_tool 克瓦)——只有在需要时才会
+        # 添加密钥，因此，对确切的参数主张的现有呼叫站点不会受到影响。
         call_kwargs: dict[str, Any] = {}
         if tool_call_timeout:
             call_kwargs["read_timeout_seconds"] = timedelta(seconds=tool_call_timeout)
@@ -785,8 +785,8 @@ def _make_session_pool_tool(
             from langchain_mcp_adapters.interceptors import MCPToolCallRequest
 
             async def base_handler(request: MCPToolCallRequest) -> Any:
-                # Preserve interceptor-injected headers for stdio MCP calls by
-                # forwarding them through MCP call meta.
+                # 保存截取器-注射头用于stdio MCP 的呼
+                # 叫，通过 MCP 转发。 call meta.
                 kwargs = dict(call_kwargs)
                 if request.headers:
                     if isinstance(request.headers, Mapping):
@@ -825,11 +825,11 @@ def _make_session_pool_tool(
                 **domain_kwargs,
             )
 
-        # The after-call snapshot diff only feeds bare-filename correlation in
-        # free text, so skip the second recursive walk when there is no text
-        # content to rewrite. Both the diff and the per-token path resolution
-        # inside _convert_call_tool_result touch the filesystem, so run them off
-        # the event loop.
+        # 后呼快取 diff 只输入免费文本中的光文件名关
+        # 联， 所以当没有文本内容可重写时跳过第二个递归行。
+        # dift 和 per-token 路径解析度
+        # _convert_call_tool_result
+        # 都触及文件系统， 因此将它们从事件循环中运行。
         changed_files: list[Path] | None = None
         if is_stdio and before_files is not None and _result_has_text_content(call_tool_result):
             changed_files = await asyncio.to_thread(_changed_workspace_files, source_base_dir, before_files)
@@ -1071,8 +1071,8 @@ def _prepare_server_client(
         target_logger=logger,
     )
     if initial_oauth_header and transport in ("sse", "http"):
-        # Case-insensitive write: a static header spelled 'authorization'
-        # must be replaced, not joined on the wire by a second field.
+        # 大小写不敏感:必须替换拼写为"授权"
+        # 的静态头，不得将第二个字段与线上相接。
         connection["headers"] = apply_header_overrides(
             connection.get("headers", {}),
             {"Authorization": initial_oauth_header},
@@ -1117,10 +1117,10 @@ async def _discover_server_tools(
             )
 
         if prepared_client.session_init_timeout is not None:
-            # Timeout tool discovery (subprocess spawn + initialize +
-            # tools/list) so a hung stdio server cannot block agent
-            # construction indefinitely. This runs per server so one slow
-            # server does not prevent healthy siblings from contributing.
+            # 超时工具发现( 子进程产物+初始化 + 工具/
+            # 列表), 因此挂起的 stdio 服务器无法
+            # 无限期地阻断智能体构造。 这样每个服务器运行，
+            # 所以一个慢服务器不会阻碍健康兄弟姐妹的贡献。
             try:
                 server_tools = await asyncio.wait_for(discovery, timeout=prepared_client.session_init_timeout)
             except TimeoutError:
@@ -1140,10 +1140,10 @@ async def _discover_server_tools(
     except (asyncio.CancelledError, StaleMCPBindingError, McpTaskConfigurationError):
         raise
     except Exception as e:
-        # Never interpolate ``e`` nor attach its traceback: ``ExtensionsConfig``
-        # resolves ``$VAR`` before validation, so a discovery error message can
-        # embed a resolved-credential request URL. Keep the server name and the
-        # exception type for diagnosis.
+        # 绝不在验证前插入 ``e`` 或附加其回溯:
+        # ``ExtensionsConfig`` 解决
+        # ``$VAR``,因此发现错误消息可以嵌入已解析的证
+        # 书请求 URL. 保留服务器名和例外类型进行诊断。
         logger.warning(
             "Skipping MCP server '%s' after tool discovery failed (%s)",
             server_name,
@@ -1224,8 +1224,8 @@ def _wrap_discovered_server_tools(
             connection_scope=connection_scope,
         )
 
-    # Grouped results are directly usable by the cache/adapters that consume
-    # them, so sync invocation is patched inside each server's group.
+    # 分组结果被消耗它们的缓存/调整器直接使
+    # 用，因此同步引用在每个服务器组内被补丁。
     for tool in current_server_tools:
         if getattr(tool, "func", None) is None and getattr(tool, "coroutine", None) is not None:
             tool.func = make_sync_tool_wrapper(tool.coroutine, tool.name)
@@ -1245,11 +1245,11 @@ async def _resolve_discovery_config(
 ) -> ExtensionsConfig:
     """Resolve and authorize config outside the public discovery error handler."""
     if extensions_config is None:
-        # NOTE: We use ExtensionsConfig.from_file() instead of get_extensions_config()
-        # to always read the latest configuration from disk. This ensures that changes
-        # made through the Gateway API (which runs in a separate process) are immediately
-        # reflected when initializing MCP tools. Callers that need to prove which
-        # revision produced these tools pass the instance they snapshotted instead.
+        # NOTE: 我们使用 ExtensionsConfig. from_file
+        # 而不是 get_extensions_config 来
+        # 总是从磁盘上读取最新的配置。这确保了通过网关 API (在单
+        # 独过程中运行)的修改在初始化 MCP 工具时立即得到反映。
+        # 需要证明这些工具是哪个版本产生的呼叫者通过他们所描绘的例子。
         extensions_config = ExtensionsConfig.from_file()
 
     if personal_user_id is None:
@@ -1281,9 +1281,9 @@ def _prepare_server_discovery(
     requested = set(all_enabled) if server_names is None else set(server_names) & set(all_enabled)
     selected_names = [name for name in all_enabled if name in requested]
     if not selected_names:
-        # Distinguish "nothing is enabled" from "the caller's selection matched
-        # nothing". Unknown or disabled names are dropped per the documented
-        # selection contract, but that must not be reported as an empty config.
+        # 区分“ 无启用” 与“ 呼叫者的选择
+        # 匹配无任何 ”。 未知或已禁用的名称
+        # 会被删除， 但不可能被报告为空配置。
         if server_names is None:
             logger.info("No enabled MCP servers configured")
         else:
@@ -1337,8 +1337,8 @@ async def _discover_and_wrap_prepared(
     extensions_config = prepared.config
     oauth_token_manager = OAuthTokenManager.from_extensions_config(extensions_config, owner_user_id=prepared.personal_user_id) if prepared.connection_scope == "personal" else get_mcp_task_oauth_token_manager(extensions_config)
 
-    # Only selected, valid connections reach this point. Selected-but-invalid
-    # servers are intentionally not contacted for OAuth headers (F1 contract).
+    # 只有选中的，有效的连接到达了这一点。 被选中但无效
+    # 的服务器被故意不联系 OAuth 头 F1 合同。
     initial_oauth_headers = await get_initial_oauth_headers(
         extensions_config,
         token_manager=oauth_token_manager,
@@ -1492,7 +1492,7 @@ async def get_mcp_tools(
     except (McpTaskConfigurationError, StaleMCPBindingError):
         raise
     except Exception as e:
-        # Only the exception type is logged: the message/traceback can carry a
-        # resolved-credential request URL (see ``_discover_server_tools``).
+        # 只有例外类型被登录:消息/追踪可以携带解析的证书请求 URL
+        # (参见 ``_discover_server_tools``.
         logger.error("Failed to load MCP tools (%s)", type(e).__name__)
         return []

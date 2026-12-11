@@ -295,7 +295,7 @@ async def test_actual_graph_compaction_checkpoint_resume(scoped, content_shape, 
     first = await graph.ainvoke(initial, config=config, context=scoped.context) if async_mode else graph.invoke(initial, config=config, context=scoped.context)
     assert first["task_history"]["batches"]
     assert all("ZX-731" not in str(m.content) for m in first["messages"])
-    # Rebuild the graph against the same saver, as a separate client invocation.
+    # 重建图表以对应同一保护者， 作为单独的客户端引用。
     resumed = create_agent(StaticModel(), tools=[], middleware=[DurableContextMiddleware(task_continuity_enabled=True)], state_schema=ThreadState, checkpointer=saver)
     resume_input = {"messages": [HumanMessage(content="Resume the saved task")]}
     second = await resumed.ainvoke(resume_input, config=config, context=scoped.context) if async_mode else resumed.invoke(resume_input, config=config, context=scoped.context)
@@ -624,7 +624,7 @@ def test_concurrent_capture_serializes_retention_decisions(scoped, monkeypatch, 
     real_connect = sqlite3.connect
     first_locked, second_ready, release_first = threading.Event(), threading.Event(), threading.Event()
     config = TaskContinuityConfig(enabled=True, max_batches=1)
-    # Create the schema before exercising competing transactions.
+    # 在进行相竞之前创建计划事务。
     state = {"task_history": archive.capture({}, scoped, [HumanMessage(content="initial", id="initial")], config)}
     calls = 0
 

@@ -45,7 +45,7 @@ def test_resolve_thread_continue_returns_most_recent():
 
 
 def test_close_is_a_noop_without_a_loop():
-    # Headless sessions have no persistence loop; close() must be safe.
+    # 无头会话没有持久性循环。关闭()必须安全。
     _session(THREADS).close()
 
 

@@ -70,7 +70,7 @@ class _FakeRepo:
         if user is None:
             raise UserNotFoundError(f"User {user_id} no longer exists")
         if user.system_role == "admin" and system_role != "admin":
-            # Active admins only (disabled admins cannot authenticate).
+            # 仅活动管理员(残疾管理员不能认证).
             active = sum(1 for u in self.users.values() if u.system_role == "admin" and not getattr(u, "disabled", False))
             if active <= 1:
                 raise LastAdminRemainsError("cannot demote the last remaining admin")
@@ -84,7 +84,7 @@ def _make_client(monkeypatch, *, caller: User, repo: _FakeRepo, roles: set[str] 
     app.include_router(admin_users.router)
     app.dependency_overrides[get_user_repository] = lambda: repo
     if roles is not None:
-        # Lives for the whole test: the routes call the helper at request time.
+        # 活取全试:线路按要求时间拨打助攻。
         monkeypatch.setattr(admin_users, "assignable_role_names", lambda: roles)
     return TestClient(app)
 
@@ -143,8 +143,8 @@ def test_missing_user_404(monkeypatch):
     admin = _make_user(system_role="admin")
     client = _make_client(monkeypatch, caller=admin, repo=_FakeRepo([admin]), roles={"admin", "user", "guest"})
 
-    # The vanished-row race now surfaces as UserNotFoundError from the
-    # single serialized write, mapped to the same 404 the route always meant.
+    # 消失的一行种族现在从单一的连载文字
+    # UserNotFoundError 中浮出水面,
     assert _patch(client, _make_user(), "guest").status_code == 404
 
 
@@ -269,31 +269,31 @@ def test_stale_credential_snapshot_cannot_restore_revoked_role(tmp_path):
                 id=admin.id,
                 email=admin.email,
                 password_hash="new-hash",
-                system_role="admin",  # read BEFORE the demotion
+                system_role="admin",  # 改为 BEFORE 降级
                 token_version=admin.token_version + 1,
             )
 
-            # The demotion lands first (single-column write).
+            # 降级先落地(单列写出).
             demoted = await repo.update_system_role(str(admin.id), "user")
             assert demoted.system_role == "user"
 
-            # The password change resumes with its stale snapshot: credentials
-            # are written, the revoked role is NOT restored (and the returned
-            # object mirrors the row, not the snapshot).
+            # 密码更改以其 stale快照恢复: 凭
+            # 据被写入，被撤销的角色被恢复 NOT
+            # (而返回的对象会镜像行，而不是快照).
             after = await repo.update_user(stale_snapshot)
             assert after.password_hash == "new-hash"
             assert after.system_role == "user"
             assert (await repo.get_user_by_id(str(admin.id))).system_role == "user"
 
-            # Field isolation the other way: a role change never touches
-            # credentials or token_version.
+            # 场外隔离另类:角色变化从不触及凭
+            # 据或 token_version.
             await repo.update_system_role(str(admin.id), "guest")
             row = await repo.get_user_by_id(str(admin.id))
             assert row.password_hash == "new-hash"
             assert row.system_role == "guest"
 
-            # The last-admin invariant lives inside the serialized write:
-            # demoting the only remaining admin raises, and the row is intact.
+            # 最后一位无常的演员住在连载的书中:
+            # 降级唯一剩下的管理员升起，行完好无损。
             try:
                 await repo.update_system_role(str(other.id), "user")
             except LastAdminRemainsError:
@@ -379,16 +379,16 @@ def test_disable_then_demote_self_strands_no_admin(monkeypatch):
     repo = _FakeRepo([admin, other])
     client = _make_client(monkeypatch, caller=admin, repo=repo, roles={"admin", "user"})
 
-    # Disable B first.
+    # 先禁用B型车
     assert client.patch(f"/api/v1/admin/users/{other.id}", json={"disabled": True}).status_code == 200
 
-    # Self-demotion now strands: only A remains active.
+    # 自我解禁现在连线:只有A仍然活跃。
     demote = client.patch(f"/api/v1/admin/users/{admin.id}", json={"system_role": "user"})
     assert demote.status_code == 409
     assert repo.users[str(admin.id)].system_role == "admin"
 
-    # Combined self demote+disable has the same outcome (role write first,
-    # active-count guard fires).
+    # 综合自降+残疾产生相同的结
+    # 果(作用先写，活计后守火).
     combined = client.patch(f"/api/v1/admin/users/{admin.id}", json={"system_role": "user", "disabled": True})
     assert combined.status_code == 409
     assert repo.users[str(admin.id)].system_role == "admin"
@@ -428,10 +428,10 @@ def test_langgraph_authenticate_rejects_suspended_session():
         import app.gateway.deps as deps_module
         from app.gateway import langgraph_auth
 
-        # Point the cached provider at THIS test's repo (module-level
-        # caches otherwise leak a previous test's closed engine), and put
-        # the previous values back afterwards so later tests that call
-        # get_local_provider() do not see this test's closed engine.
+        # 将缓存提供方指向 THIS 测试的仓库(模块级缓存
+        # 否则会泄露出之前测试的闭合引擎),然后将之前的数值放
+        # 回之后的测试，这样以后的测试调用
+        # get_local_provider ()看不到这个测试的闭合引擎。
         saved_repo = deps_module._cached_repo
         saved_provider = deps_module._cached_local_provider
         deps_module._cached_repo = repo
@@ -479,8 +479,8 @@ def test_browser_ws_authenticator_rejects_suspended_session():
         import app.gateway.deps as deps_module
         from app.gateway.routers.browser import _authenticate_ws
 
-        # Same cache hygiene as the authenticate test above: restore the
-        # module-level caches so this test's closed engine does not leak.
+        # 与上面的认证测试相同的缓存卫生:恢复模块
+        # 级缓存，这样这个测试的闭合引擎就不会出漏。
         saved_repo = deps_module._cached_repo
         saved_provider = deps_module._cached_local_provider
         deps_module._cached_repo = repo
@@ -526,14 +526,14 @@ def test_repo_set_disabled_field_scoped_and_last_active_admin():
             assert disabled_first.password_hash == "h1"
             assert disabled_first.system_role == "admin"
 
-            # The credential writer never touches lifecycle state: a stale
-            # snapshot with disabled=False does not re-enable the account.
+            # 证书写作人从未触及生命周期状态:有被禁用=
+            # False 的被禁用快照无法重新启用账户。
             stale = User(id=first.id, email=first.email, password_hash="h3", system_role="admin")
             after = await repo.update_user(stale)
             assert after.password_hash == "h3"
             assert after.disabled is True
 
-            # Only one ACTIVE admin remains: disabling it raises, row intact.
+            # 仅存一 ACTIVE 管理员:使其起落架，行完好。
             try:
                 await repo.set_disabled(str(second.id), True)
             except LastActiveAdminError:
@@ -545,8 +545,8 @@ def test_repo_set_disabled_field_scoped_and_last_active_admin():
             restored = await repo.set_disabled(str(first.id), False)
             assert restored.disabled is False
 
-            # The role-demotion guard counts ACTIVE admins only: disable
-            # one of two, then demoting the remaining active admin raises.
+            # 角色解职后卫计数 ACTIVE 管理员:禁
+            # 用2个中的1个，再降级其余的主动管理员起降。
             await repo.set_disabled(str(first.id), True)
             from app.gateway.auth.repositories.base import LastAdminRemainsError as _LAR
 
@@ -583,7 +583,7 @@ def test_disabled_account_rejected_at_login_and_flagged_for_resolvers():
             await repo.set_disabled(str(user.id), True)
             provider = LocalAuthProvider(repository=repo)
 
-            # The CORRECT password: only the disabled gate can reject it.
+            # CORRECT 口令:只有被禁用之门才能拒绝。
             assert await provider.authenticate({"email": "d@example.com", "password": "correct-horse"}) is None
             fetched = await provider.get_user(str(user.id))
             assert fetched is not None and fetched.disabled is True

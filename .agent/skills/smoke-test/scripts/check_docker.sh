@@ -6,7 +6,7 @@ echo "  Checking Docker Environment"
 echo "=========================================="
 echo ""
 
-# Check whether Docker is installed
+# 检查是否安装 Docker
 if command -v docker >/dev/null 2>&1; then
     echo "✓ Docker is installed"
     docker --version
@@ -16,7 +16,7 @@ else
 fi
 echo ""
 
-# Check the Docker daemon
+# 检查一下 Docker 守护进程
 if docker info >/dev/null 2>&1; then
     echo "✓ Docker daemon is running normally"
 else
@@ -26,7 +26,7 @@ else
 fi
 echo ""
 
-# Check Docker Compose
+# 检查 Docker Compose
 if docker compose version >/dev/null 2>&1; then
     echo "✓ Docker Compose is available"
     docker compose version
@@ -36,7 +36,7 @@ else
 fi
 echo ""
 
-# Check port 2026
+# 请检查2026端口
 if ! command -v lsof >/dev/null 2>&1; then
     echo "✗ lsof is required to check whether port 2026 is available"
     exit 1

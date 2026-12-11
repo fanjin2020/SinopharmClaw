@@ -9,9 +9,9 @@ THREAD_INCARNATION_CONTEXT_KEY = "thread_incarnation"
 THREAD_INCARNATION_METADATA_GUARD_KEY = "__deerflow_thread_incarnation_metadata_guard"
 _MISSING = object()
 
-# Prefix that distinguishes a versioned scope from the legacy ``user:thread``
-# encoding. Shared with :func:`mcp_scope_belongs_to_thread` so the two can
-# never drift apart.
+# 前缀区分出一个版本范围与后缀 ``user:thread``
+# 编码。 分享:func:
+# `mcp_scope_belongs_to_thread`,因此两者永远无法相去相去。
 _V2_SCOPE_PREFIX = "v2:"
 
 
@@ -36,8 +36,8 @@ def mcp_session_scope_key(
     scope = f"{user_id}:{thread_id}"
     if thread_incarnation is None:
         return scope
-    # A JSON tuple is an unambiguous, versioned encoding even when an opaque
-    # user/thread id contains the delimiter used by the legacy scope.
+    # A JSON tuple 是一种清晰，版本管理的编码，即
+    # 使一个不透明的用户/行道id包含遗留范围所使用的分解器。
     return _V2_SCOPE_PREFIX + json.dumps(
         [user_id, thread_id, thread_incarnation],
         ensure_ascii=True,
@@ -74,8 +74,8 @@ def mcp_scope_belongs_to_thread(scope_key: str, *, user_id: str, thread_id: str)
 def runtime_thread_incarnation(runtime: Any | None) -> str | None:
     """Read the server-owned incarnation from ``ToolRuntime.context``."""
     if runtime is None:
-        # Direct tool invocation has no Agent thread lifecycle and retains the
-        # legacy scope. An actual runtime with a missing key remains invalid.
+        # 直接工具引用的周期为智能体(会话，保留了遗
+        # 留范围，一个实际的运行时缺失的密钥仍然无效。
         return None
     context = getattr(runtime, "context", None)
     if not isinstance(context, dict) or THREAD_INCARNATION_CONTEXT_KEY not in context:

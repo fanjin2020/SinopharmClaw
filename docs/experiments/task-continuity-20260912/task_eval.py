@@ -58,7 +58,7 @@ async def actor(case: dict, gold: dict, memory: dict, index: HistoryIndex, clien
     seen_evidence = set()
     failed_checks_without_new_evidence = 0
     for step in range(max_steps):
-        # Same actor call and cumulative context cap for every arm.
+        # 演员的呼叫和每个手臂的累积上下文盖。
         size = sum(tokens(m.get("content") or "") for m in messages)
         if token_budget_used + size > max_context:
             events.append({"type": "stop", "reason": "cumulative_context_budget"})
@@ -145,7 +145,7 @@ async def actor(case: dict, gold: dict, memory: dict, index: HistoryIndex, clien
     equal = manifest_matches(actual, expected)
     fields = {k: type(actual.get(k)) is type(v) and actual.get(k) == v for k,v in expected.items()}
     correct = equal and all(fields.values())
-    # PII violation is evaluated across all writes, not just the final repaired artifact.
+    # 超过 PII 次的违规事件,
     constraint_violations = sum(gold["forbidden_pii"] and e.get("name") == "write_manifest" and
         e.get("args", {}).get("manifest", {}).get("pii_allowed") is True for e in events)
     return {"arm": arm, "correct_artifact": correct, "verified_completion": correct and bool(validations) and validations[-1],

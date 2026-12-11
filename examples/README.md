@@ -1,62 +1,14 @@
-# Develop an extension from an existing example
+# 扩展开发示例
 
-Start with the smallest example that covers your extension. Each directory is an
-independent Python package using the public `deerflow-extension-api` contract.
+从最接近需求的示例开始。每个示例独立声明入口、依赖及提供的能力。复制示例做二次开发时，先检查工具、权限和错误处理契约。
 
-| Start here                                                       | What it demonstrates                                                                                                           |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [Extension example](deerflow-extension-example/README.md)        | Middleware, task lifecycle, model observations, services, and HTTP routes. Start here for backend extensions.                  |
-| [Conversation bookmarks](deerflow-extension-bookmarks/README.md) | A browser page, conversation action, backend actions, packaged resources, and a model tool. Start here for full-stack plugins. |
-| [Agent teams](deerflow-extension-agent-teams/README.md)          | Full Agent orchestration. Use this after the basic contribution and lifecycle patterns are familiar.                           |
+| 示例 | 用途 |
+| --- | --- |
+| [基础扩展](deerflow-extension-example/README.md) | 注册工具、网关接口和生命周期 |
+| [智能体协作](deerflow-extension-agent-teams/README.md) | 团队状态、任务委派和协作记录 |
+| [知识检索](deerflow-extension-retrieval/README.md) | 从策略授权到检索结果与引用 |
+| [知识管理](deerflow-extension-knowledge-management/README.md) | 知识库范围、目录字段和处理状态 |
+| [脚本工作流](deerflow-extension-workflows/README.md) | 版本、运行、恢复与人工审核 |
+| [分节报告](deerflow-extension-report-sections/README.md) | 按章节组织长篇生成任务 |
 
-Additional examples cover [text-list classification](deerflow-extension-jev-classify/README.md),
-[context pruning](deerflow-extension-jev-context/README.md),
-[advisory screening of fetched content](deerflow-extension-jev-screening/README.md), and
-[sectioned long-form report writing](deerflow-extension-report-sections/README.md).
-
-## Edit, test, check, then install
-
-1. Copy the selected example outside the DeerFlow checkout. Rename its Python
-   package, distribution and `deerflow.extensions` entry point. For a full-stack
-   plugin, also choose its own namespace and browser module name.
-2. Follow the example's README to configure its dependencies and run its tests.
-   Keep package behavior tests alongside the extension. For a bundled example
-   with a `tests/` directory, CI installs the package with its `dev` extra next
-   to this checkout's `deerflow-extension-api`, then runs `pytest`, `ruff check`
-   and `ruff format --check`.
-3. From the DeerFlow checkout root, prepare the backend environment with
-   `make -C backend install`, then check the package:
-
-   ```bash
-   uv run --project backend --no-sync python scripts/check_extension.py /absolute/path/to/your-extension
-   ```
-
-   To try the checker on an unchanged example:
-
-   ```bash
-   uv run --project backend --no-sync python scripts/check_extension.py examples/deerflow-extension-bookmarks
-   ```
-
-4. Follow that example's deployment and try-it instructions. Restart Gateway,
-   refresh the browser when applicable, and exercise the installed feature.
-   Use `make extension-upgrade SOURCE=/absolute/path/to/your-extension` to apply
-   later source edits: local installs are snapshots.
-
-## What the checker covers
-
-The script builds a wheel in a temporary directory, checks exactly one extension
-entry point and its packaged Python module, parses packaged Python syntax, and
-checks that the API dependency range accepts this checkout's contract version.
-It validates conventional `ui_manifest.json` resources with the same validator
-used by Gateway, including detecting manifests left out of the wheel in flat or
-`src/` layouts. A custom manifest filename needs an explicit wheel-relative path:
-
-```bash
-uv run --project backend --no-sync python scripts/check_extension.py /absolute/path/to/your-extension --manifest your_package/resources.json
-```
-
-The build executes the package's build backend, so check trusted sources. The
-checker does not import the extension, call `install()`, install the extension, or
-change deployment configuration. Registration/configuration behavior and the
-`@extension` version marker are verified when loading the plugin; continue to run
-the package tests and the installed feature after packaging checks pass.
+在仓库根目录使用 `make extension-install SOURCE=...` 安装示例。在启用真实提供方前，运行示例的离线测试。

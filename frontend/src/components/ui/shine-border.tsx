@@ -6,26 +6,26 @@ import { cn } from "@/lib/utils";
 
 interface ShineBorderProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
-   * Width of the border in pixels
+   * 边框宽度， 以像素为单位
    * @default 1
    */
   borderWidth?: number;
   /**
-   * Duration of the animation in seconds
+   * 动画持续时间( 秒)
    * @default 14
    */
   duration?: number;
   /**
-   * Color of the border, can be a single color or an array of colors
+   * 边框颜色，可以是单一颜色或颜色的数组
    * @default "#000000"
    */
   shineColor?: string | string[];
 }
 
 /**
- * Shine Border
+ * 闪光边框
  *
- * An animated background border effect component with configurable properties.
+ * 动画背景边框效果组件，具有可配置属性。
  */
 export function ShineBorder({
   borderWidth = 1,

@@ -53,7 +53,7 @@ READ_TARGET = plugin_management_target(NAMESPACE, MANAGEMENT_READ_PART)
 WRITE_TARGET = plugin_management_target(NAMESPACE, MANAGEMENT_WRITE_PART)
 
 
-# --- Shared helpers ------------------------------------------------------------
+# --- 共享辅助函数 ---
 
 
 class _RecordingProvider:
@@ -150,7 +150,7 @@ def _plain_request(*, user: object = _DEFAULT_USER, auth_source: str = AUTH_SOUR
     return SimpleNamespace(app=app, state=SimpleNamespace(user=user, auth_source=auth_source), headers={})
 
 
-# --- 1. The public guard -------------------------------------------------------
+# -- 1.公所所护。.
 
 
 _GUARD_PRINCIPAL = ExtensionPrincipal("u1")
@@ -269,7 +269,7 @@ async def test_async_guard_fails_closed_on_a_sync_resolver_and_on_errors():
             await arequire_plugin_management(request, NAMESPACE)
 
 
-# --- 2. The decision layer -----------------------------------------------------
+# --- 第二层决策 ---
 
 
 def test_action_decision_uses_the_composed_target(monkeypatch):
@@ -558,7 +558,7 @@ async def test_batch_filter_failure_follows_fail_closed(monkeypatch, fail_closed
         assert await afilter_plugin_management(principal=_principal(), app_config=config, candidates=[READ_TARGET]) == frozenset({READ_TARGET})
 
 
-# --- 3. The host-installed resolvers -------------------------------------------
+# -- -- 3. 宿主内置解相 -- --.
 
 
 def _plugin_extensions(*, namespace: str = NAMESPACE) -> object:
@@ -608,7 +608,7 @@ def test_installed_resolver_is_a_noop_while_authorization_is_disabled(host_app):
 
     assert resolver(request, NAMESPACE, "read") is True
     assert resolver(request, NAMESPACE, "write") is True
-    # And the public helper therefore allows an enterprise route.
+    # 因此，公共帮助者允许企业的路线。
     assert require_plugin_management(request, NAMESPACE, scope="write").user_id == "user-1"
 
 
@@ -742,7 +742,7 @@ def test_installed_resolver_applies_the_failure_policy(host_app, fail_closed: bo
     assert resolver(_plain_request(app=host_app), NAMESPACE, "read") is expected
 
 
-# --- 4. Provider lifecycle -----------------------------------------------------
+# -- 4. 提供方生命周期 -- -- —— —— —— —— —— —— —— —— —— —— —— —— ——
 
 
 def _loop_affine_module(monkeypatch: pytest.MonkeyPatch) -> tuple[str, list]:
@@ -846,7 +846,7 @@ def test_the_sync_slot_never_reuses_a_loop_provider(monkeypatch):
     assert sync_provider.loop is None
     assert principal is not None
 
-    # The sync caller keeps its own slot on the next call.
+    # 同步呼叫器在下一场呼叫时保持自己的插槽。
     assert gateway_authz.resolve_plugin_authorization(_plain_request())[0] is sync_provider
     assert len(constructed) == 2
 

@@ -61,26 +61,26 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Poll cadence for terminal-state waits in both the interrupted unwind and the
-# deferred registry cleaner.
+# 终端状态的波尔卡登斯在被中断的
+# 无风和被推迟的登记清除器中等待。
 _SUBAGENT_POLL_INTERVAL_SECONDS = 5.0
 
-# How long the generic-error unwind waits for a terminal result before
-# re-raising. This is deliberately a short grace period, not the full
-# ``max_poll_count`` budget: a subagent blocked inside a long model/tool call
-# may not observe cooperative cancellation for the whole execution timeout
-# (~31 minutes by default), and an unrelated poller failure must not stall
-# the parent run that long. The remaining lifecycle is handed to the deferred
-# cleaner on the persistent subagent loop.
+# 通用的超音速的倒风等待终端结果多久才能重新升级。 这
+# 是故意短的宽限期，而不是整个 ``max_poll_count``
+# 预算:a子智能体被堵在了一个长的模型
+# /工具呼叫中，可能无法观察到合作取消整个执行暂停~
+# 31分钟的默认时间，一个无关的传票人失败也绝不能拖延。
+# 剩下的寿命周期由延后的清洁
+# 剂在连续子智能体循环上进行。
 _UNEXPECTED_EXIT_GRACE_SECONDS = 5.0
 
-# A hard timeout returns to the lead immediately while cleanup stays owned on
-# the isolated loop. Retain its terminal result for this bounded usage-tail
-# window so callbacks emitted during cleanup are not lost.
+# 清除时， 困难的超时返回到主线上， 并且仍然保
+# 留在孤立的回路上。 保留其终端结果用于此有限制
+# 的用户尾窗口， 因此清除时发出的调用不会丢失。
 _TERMINAL_USAGE_TAIL_POLLS = 12
 
-# Sentinel returned by ``_peek_subagent_result`` when the registry entry exists
-# but cannot be read (persistent status-lookup / status-object failure).
+# 哨兵在 ``_peek_subagent_result`` 登
+# 记册条目存在但无法读取时返回(持久状态-查看/状态-对象失败)。
 _STATUS_UNREADABLE = object()
 
 _explicit_execution_capacity: ContextVar[SubagentExecutionCapacity | None] = ContextVar(
@@ -141,7 +141,7 @@ class _ParentLoopMiddlewareRecorderProxy:
                     dict(kwargs),
                 )
             except RuntimeError:
-                # The loop may close between is_closed() and scheduling.
+                # 环线可能接近 is_closed 和排行。
                 logger.debug("Dropping subagent middleware event after parent loop shutdown")
 
     @property
@@ -159,8 +159,8 @@ class _ParentLoopMiddlewareRecorderProxy:
             self._closed = True
         if self._loop.is_closed():
             return
-        # record_middleware holds _state_lock through call_soon_threadsafe, so
-        # all accepted callbacks are already ahead of this continuation.
+        # record_middleware 持有_state_lock通过
+        # call_soon_threadsafe,所以所有被接受的回调都已经领先于此续作。
         await asyncio.sleep(0)
 
 
@@ -276,17 +276,17 @@ async def _finalize_interrupted_subagent(
             else:
                 terminal_result = waited
         except asyncio.CancelledError:
-            # The shielded wait surfaces an outer cancellation here. The
-            # cancellation branch REQUIRES this absorb — re-raising would
-            # abort the unwind before the deferred-cleanup attachment. The
-            # generic-error branch shares this helper, so a cancellation
-            # landing inside its grace wait is absorbed too; that branch
-            # re-checks task.cancelling() after the unwind and re-raises
-            # CancelledError so the node still ends as an interrupted run
-            # (see the unwind call site in task_tool).
+            # 屏蔽的等待会在这里浮出一个外部取消。
+            # 取消分支 REQUIRES 这个吸收
+            # 器将中止在推迟清除附件之前的风。 通
+            # 用的反光分支共享此帮助， 因此取消的降
+            # 落在其宽度等待器内也被吸收。 该分支
+            # 复检 task.cancelling ()取出后再取出出"
+            # 倒风"和"倒出" CancelledError,因此节点仍
+            # 以中断跑道而结束(参见倒风呼叫站址于 task_tool.
             pass
 
-        # Report whatever the subagent collected (even if we timed out).
+        # 报告所收集的子智能体，即使我们超时。
         final_result = terminal_result
         final_terminal = False
         if final_result is not None:
@@ -300,9 +300,9 @@ async def _finalize_interrupted_subagent(
                 final_terminal = _is_subagent_terminal(peek)
 
         if unreadable:
-            # The entry exists but cannot be read; the terminal-gated sync
-            # cleanup cannot be trusted here. Attach the deferred cleaner,
-            # whose last resort force-removes unreadable entries.
+            # 此条目存在但无法读取。 在此无法信任
+            # 终端同步清理。 请附加延迟清除器，
+            # 其最后手段强制移动无法读取的条目。
             _schedule_deferred_subagent_cleanup(runtime, execution_id, trace_id, max_polls)
             return
 
@@ -375,15 +375,15 @@ def _deliver_final_usage_report(
         )
         return
     try:
-        # A lambda, not plain arguments: call_soon_threadsafe forwards keyword
-        # arguments to the loop machinery (only ``context`` is its own), so
-        # passing ``final=True`` through it raises TypeError.
+        # 羊肉(Lambda),不是平庸的论据: call_soon_threadsafe
+        # 将关键词参数转发给循环机械(只有 ``context`` 是它自己
+        # 的),所以通过它 ``final=True`` 提高 TypeError.
         report_loop.call_soon_threadsafe(lambda: _report_usage_records(usage_recorder, result, final=True))
     except Exception:
-        # Loop closed between the capture and this call, or scheduling was
-        # rejected — same drop rationale and same info-level visibility.
-        # Never-raise by contract: delivery problems must not block the
-        # caller's registry removal.
+        # 循环在抓取和这个呼叫之间关闭，或者排行被否
+        # 决——相同的降位理由和相同的信息级别能见度。
+        # 合同中从未提出过:交货问题
+        # 不得阻碍打电话者的登记去除。
         logger.info(
             "Dropping deferred final usage report for execution %s: parent loop closed before delivery (%d usage records unaccounted)",
             execution_id,
@@ -433,16 +433,16 @@ async def _deferred_cleanup_subagent_task(
             execution_done = getattr(result, "execution_done_event", None)
             if isinstance(execution_done, threading.Event) and not execution_done.is_set():
                 if cleanup_poll_count >= max_polls:
-                    # Non-pinned callers have not requested registry removal
-                    # yet. The supervisor must reap it when the fence opens.
+                    # 未绑定的呼叫者尚未要求删除登记。
+                    # 监管者必须在栅栏打开时收割登记簿。
                     cleanup_background_task(execution_id)
                     logger.warning(f"[trace={trace_id}] Deferred cleanup for terminal execution {execution_id} timed out after {cleanup_poll_count} polls")
                     return
                 await asyncio.sleep(_SUBAGENT_POLL_INTERVAL_SECONDS)
                 cleanup_poll_count += 1
                 continue
-            # Never-raise by contract: delivery problems (closed parent loop)
-            # are logged inside and must not block the registry removal.
+            # 合同中从未提出过:交货问题(封闭的母
+            # 环)在内部记录，不得阻碍登记处的去除。
             _deliver_final_usage_report(usage_recorder, result, report_loop, execution_id=execution_id)
             cleanup_background_task(execution_id)
             return
@@ -462,10 +462,10 @@ def _log_cleanup_failure(cleanup_task: asyncio.Task[None] | concurrent.futures.F
         logger.error(f"[trace={trace_id}] Deferred cleanup failed for execution {execution_id}: {exc}")
 
 
-# Strong references to scheduled deferred cleanups. The event loop only keeps
-# weak references to tasks, so an unreferenced cleanup could be garbage
-# collected mid-poll; entries hold either an asyncio task (caller-loop
-# fallback) or a concurrent future (persistent subagent loop).
+# 强烈引用预定的被推迟清理。 事件循环只保留对
+# 任务的微弱引用， 所以一个没有参考的清理可以是
+# 垃圾中波收集。 条目要么是主动任务( 调用器
+# - 调用回退 ), 要么是同时的未来子智能体。
 _deferred_cleanup_tasks: set[asyncio.Task[None] | concurrent.futures.Future] = set()
 
 
@@ -496,9 +496,9 @@ def bind_task_tool(
             _explicit_app_config.reset(config_token)
             _explicit_execution_capacity.reset(capacity_token)
 
-    # The source tool may carry a sync func around the unbound coroutine (set
-    # in place by _ensure_sync_invocable_tool) or none at all; either way the
-    # copy's sync path must go through the bound coroutine.
+    # 源工具可能携带一个同步真菌绕行无约束的克罗通(由
+    # _ensure_sync_invocable_tool设置),也可能完全没
+    # 有。无论哪一种方式，副本的同步路径都必须通过被约束的克罗通。
     return task_tool.model_copy(
         update={
             "coroutine": bound_coroutine,
@@ -525,12 +525,12 @@ def _schedule_deferred_subagent_cleanup(
     unwind path that is already handling an error.
     """
     logger.debug(f"[trace={trace_id}] Scheduling deferred cleanup for execution {execution_id}")
-    # Resolve both cross-loop dependencies here, on the unwind path's loop:
-    # the parent run's loop, so the deferred final usage report can be
-    # delivered back onto the loop that owns the RunJournal (see
-    # ``_deliver_final_usage_report``), and the usage recorder itself, so the
-    # cleaner retains only the handler instead of pinning the whole
-    # ``runtime`` (journal + event store) for its whole poll budget.
+    # 在此解析两个交叉滚动依赖， 以倒行道的回路 :
+    # ,所以延迟的最终使用报告可以被送回拥有 RunJournal
+    # (参见 ``_deliver_final_usage_report``
+    # )的循环，使用记录器本身，因此
+    # 清洁者只保留处理器，而不是将整张 ``runtime``
+    # (journal+事件存储)用于其整个民意调查预算。
     try:
         report_loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
     except RuntimeError:
@@ -547,8 +547,8 @@ def _schedule_deferred_subagent_cleanup(
     try:
         cleanup_handle = run_on_isolated_subagent_loop(coro)
     except Exception:
-        # The persistent loop can be temporarily fenced while retained
-        # shutdown ownership is still exiting; keep cleanup on the caller loop.
+        # 持续回路可以在保留停机所有权时
+        # 暂时被围住。保持对回路的清理。
         logger.warning(
             f"[trace={trace_id}] Persistent subagent loop unavailable for deferred cleanup of {execution_id}; falling back to the caller loop",
             exc_info=True,
@@ -556,8 +556,8 @@ def _schedule_deferred_subagent_cleanup(
         try:
             cleanup_handle = asyncio.create_task(coro)
         except Exception:
-            # No caller loop either — close the coroutine so it is not left
-            # un-awaited, and let the unwind's error handling take over.
+            # 也没有呼叫器循环——关闭接线管，以免
+            # 它被置之不理，让接线管的错误处理接管。
             coro.close()
             raise
     _deferred_cleanup_tasks.add(cleanup_handle)
@@ -711,8 +711,8 @@ def _task_result_command(
 ) -> Command:
     content, metadata_error = format_subagent_result_message(status, result=result, error=error, stop_reason=stop_reason)
     if acceptance_verdict is not None:
-        # RFC #4651 PR4: the rendered checklist rides the model-visible result
-        # text; metadata carries the structured verdict for the ledger/judge.
+        # RFC #4651 PR4: 制成的清单载有可显示模型
+        # 的结果文本。 元数据将分类账/法官的结构性判决纳入其中。
         content = f"{content}\n\n{render_acceptance_section(acceptance_verdict)}"
     artifact = cited_source_artifact(source_messages or [], content, include_omissions=True)
     if knowledge_sources:
@@ -722,7 +722,7 @@ def _task_result_command(
         if artifact is None:
             artifact = unified_artifact
         else:
-            # Preserve the native RAGFlow envelope for existing history and batch readers.
+            # 为已有的历史和批量阅读器保留原生的RAGFlow信封。
             artifact = {**artifact, "retrieval_sources": unified_artifact["knowledge_sources"], "knowledge_sources_version": 1}
     return Command(
         update={
@@ -880,8 +880,8 @@ async def task_tool(
     else:
         available_subagent_names = get_available_subagent_names(app_config=runtime_app_config, allowed_subagents=allowed_subagents) if runtime_app_config is not None else get_available_subagent_names(allowed_subagents=allowed_subagents)
 
-    # Preserve the dedicated sandbox-policy guidance before the generic
-    # registry/policy membership gate filters bash from the visible catalog.
+    # 在通用登记册/政策会员大门从可见目录中过滤出
+    # " 闪光 " 之前，保留专用沙盒政策指导。
     if subagent_type == "bash":
         host_bash_allowed = is_host_bash_allowed(runtime_app_config) if runtime_app_config is not None else is_host_bash_allowed()
         if not host_bash_allowed:
@@ -891,7 +891,7 @@ async def task_tool(
                 error=LOCAL_BASH_SUBAGENT_DISABLED_MESSAGE,
             )
 
-    # Get subagent configuration
+    # 获取子智能体配置
     config = get_subagent_config(subagent_type, app_config=runtime_app_config) if runtime_app_config is not None else get_subagent_config(subagent_type)
     if config is None or subagent_type not in available_subagent_names:
         if available_subagent_names:
@@ -906,18 +906,18 @@ async def task_tool(
             status="failed",
             error=error,
         )
-    # Rejected delegations must not serialize the retained history. Capture
-    # after delegation validation, before child setup (including tool loading).
+    # 被拒绝的代表团不得将保留的历史序列化。在代表
+    # 团验证后，在儿童设置(包括工具加载)前抓取。
     context_snapshot = ParentContextSnapshot.from_state(runtime.state) if context_mode == "snapshot" and runtime is not None else None
 
-    # Build config overrides
+    # 构建配置覆盖
     overrides: dict = {}
 
-    # Skills are loaded by SubagentExecutor per-session (aligned with Codex's pattern:
-    # each subagent loads its own skills based on config, injected as conversation items).
-    # No longer appended to system_prompt here.
+    # 技能由 SubagentExecutor 每会话(与 Codex 模式相匹配)加载:
+    # 每一个子智能体都根据配置装入自己的技能，被注入作为对话项目。
+    # 不再附 system_prompt 于此处。
 
-    # Extract parent context from runtime
+    # 从运行时提取父上下文
     sandbox_state = None
     thread_data = None
     uploaded_files = None
@@ -934,31 +934,31 @@ async def task_tool(
         if isinstance(parent_uploaded_files, list) and all(
             isinstance(entry, dict) and isinstance(entry.get("filename"), str) and bool(entry["filename"]) and Path(entry["filename"]).name == entry["filename"] for entry in parent_uploaded_files
         ):
-            # Only a complete, validated boundary can safely exclude same-run
-            # files. SubagentExecutor snapshots it synchronously before work
-            # crosses to the isolated event loop.
+            # 只有完整，经验证的边界才能安全排除同运行的
+            # 文件。 SubagentExecutor
+            # 在工作跨入孤立的事件循环之前同步地快照。
             uploaded_files = parent_uploaded_files
             upload_state_available = True
         thread_id = runtime.context.get("thread_id") if runtime.context else None
         if thread_id is None:
             thread_id = runtime.config.get("configurable", {}).get("thread_id")
 
-        # Try to get parent model from configurable
+        # 尝试从可配置的父模型中获取
         parent_model = metadata.get("model_name")
 
-        # Get or generate trace_id for distributed tracing
+        # 获取或生成 trace_id 用于分布式跟踪
         trace_id = metadata.get("trace_id") or str(uuid.uuid4())[:8]
 
-    # Get user_id for tracing (uses standard resolution order)
+    # 获取 user_id 以进行追踪( 使用标准分辨率命令)
     user_id = resolve_runtime_user_id(runtime)
 
-    # Propagate the authenticated runtime context so delegated tool calls are
-    # evaluated by GuardrailMiddleware with the same identity/attribution as
-    # the lead agent. Sourced from the server-side context written by
-    # inject_authenticated_user_context (and run_id by the run worker); stays
-    # None when absent (e.g. internal-auth runs) so guardrail behavior is
-    # unchanged. Without this, role-aware policy silently mis-attributes any
-    # tool call delegated to a subagent (user_role=None).
+    # 支持认证运行时授权的上下文工具调用由 GuardrailMiddleware
+    # 与领导者身份/归属相同智能体。来源于服务器侧
+    # 上下文，由 inject_authenticated_user_context
+    # (和 run_id 以经营者发誓， None
+    # 缺席时( 4月1日)e.g内部的自动运行),所以护卫行为是
+    # 没有这一点，角色意识政策就默默地错误地将任何工具调用
+    # 委托给子智能体 user_role = None )。
     parent_context = runtime.context if runtime is not None else None
     parent_context = parent_context if isinstance(parent_context, dict) else {}
     requested_model = parent_context.get("subagent_model_name")
@@ -981,22 +981,22 @@ async def task_tool(
     oauth_provider = parent_context.get("oauth_provider")
     oauth_id = parent_context.get("oauth_id")
     run_id = parent_context.get("run_id")
-    # IM-channel sender identity: group chats share one thread across senders,
-    # so delegated bash commands need the dispatching turn's channel_user_id.
+    # IM - 频道发送者身份: 分组聊天在发送者之间共享一个会话，因
+    # 此授权的bash命令需要发送转弯 channel_user_id.
     channel_user_id = parent_context.get("channel_user_id")
-    # Propagate authorization identity: is_internal (strict bool) and
-    # authz_attributes (validated Mapping, copied). These follow the same
-    # server-side provenance as user_role/oauth — see inject_authenticated_user_context.
+    # 推进授权身份 : is_internal (收缩的口号)和 authz_attributes
+    # (验证映射，复制) 这些都跟随相同的服务器侧出处。 user_role/oauth
+    # ——见 inject_authenticated_user_context.
     is_internal = parent_context.get("is_internal") is True
     authz_attributes = normalize_authz_attributes(parent_context.get("authz_attributes"))
-    # The run's immutable extension snapshot, published by the run worker. Stays
-    # None outside that path (embedded client, standalone LangGraph Server), where
-    # the executor keeps its process-singleton fallback.
+    # 运行的不可变速扩展快照，由运行的工人发布。 Stays
+    # None 在路径外(嵌入客户端，独立 LangGraph
+    # Server),执行者在此保留其进程- singleton 回退。
     run_extensions = resolve_run_extensions(parent_context)
-    # Request-level correlation id, distinct from the short ``trace_id`` above
-    # that labels this one subagent execution in log prefixes. The parent
-    # runtime context is authoritative (worker._bind_trace_id always fills it);
-    # the ambient fallback covers tools invoked outside a Gateway run.
+    # 请求级别关联 id,不同于短 ``trace_id`` 上面
+    # 的标签这个子智能体执行日志前缀。父运行时上下文具有权威性( E)
+    # worker._bind_trace_id 总是充满它);
+    # 环境回退涵盖在网关运行之外援引的工具。
     deerflow_trace_id = resolve_trace_id(parent_context.get(DEERFLOW_TRACE_METADATA_KEY))
     knowledge_scope = None
     if KNOWLEDGE_SCOPE_RUNTIME_KEY in parent_context:
@@ -1009,22 +1009,22 @@ async def task_tool(
     if overrides:
         config = replace(config, **overrides)
 
-    # Get available tools (excluding task tool to prevent nesting)
-    # Lazy import to avoid circular dependency
+    # 获取可用的工具(不包括防止巢穴的任
+    # 务工具) Lazy导入来避免循环依赖
     from deerflow.tools import get_available_tools
 
-    # Inherit parent agent's tool_groups so subagents respect the same restrictions
+    # 继承父智能体's tool_groups 所以，我们... 子智能体遵守同样的限制
     parent_tool_groups = metadata.get("tool_groups")
     resolved_app_config = runtime_app_config
     if config.model == "inherit" and parent_model is None and resolved_app_config is None:
         resolved_app_config = get_app_config()
     effective_model = resolve_subagent_model_name(config, parent_model, app_config=resolved_app_config)
 
-    # Subagents should not have subagent tools enabled (prevent recursive
-    # nesting). Ordinary task subagents receive a snapshot of the parent's
-    # current-run uploads below, so historical upload discovery is safe when
-    # that state channel is present. Non-standard callers without the channel
-    # remain fail-closed instead of misclassifying current uploads as history.
+    # 子智能体不应该启用子智能体工具( 防止递归巢穴
+    # )。 普通任务子智能体接收到父当前运行的上传
+    # 到下面的快照， 因此当该状态频道出现时， 历史上
+    # 传发现是安全的。 没有频道的非标准呼叫者仍然会
+    # 失败关闭， 而不是将当前上传错误的分类为历史。
     available_tools_kwargs = {
         "model_name": effective_model,
         "groups": parent_tool_groups,
@@ -1035,13 +1035,13 @@ async def task_tool(
         available_tools_kwargs["mcp_plugins"] = metadata["mcp_plugins"]
     if resolved_app_config is not None:
         available_tools_kwargs["app_config"] = resolved_app_config
-    # Assemble off-loop: tool assembly may block on MCP cache initialization,
-    # which must not stall the calling event loop (issue #5172).
+    # 集合出- loop: 工具组装可能屏蔽 MCP 缓存初始化，
+    # 这不能拖住调用事件循环( issue #5172 )。
     if run_extensions is not None:
         available_tools_kwargs["extensions"] = run_extensions
     tools = await run_assembly(get_available_tools, **available_tools_kwargs)
 
-    # Create executor
+    # 创建执行器
     executor_kwargs = {
         "config": config,
         "tools": tools,
@@ -1061,16 +1061,16 @@ async def task_tool(
         "authz_attributes": authz_attributes,
         "deerflow_trace_id": deerflow_trace_id,
         "knowledge_scope": knowledge_scope,
-        # RFC #4651 PR3: lead-supplied acceptance criteria are handed to the
-        # executor, which appends them to the subagent's task HumanMessage as
-        # untrusted data (sanitized and boundary-framed by
-        # InputSanitizationMiddleware). The subagent's SystemMessage carries
-        # only a framework-owned pointer note, so criterion text can never gain
-        # system-channel authority over framework instructions.
+        # RFC #4651 PR3: 将铅提供接受标准交给执行人，
+        # 执行人将其附在子智能体任务 HumanMessage
+        # 数据(由 InputSanitizationMiddleware)
+        # . The 子智能体's SystemMessage
+        # 只携带框架自有指针，所以标准文本永远不能获得
+        # 系统-渠道对框架指示的权力。
         "acceptance_criteria": acceptance_criteria,
     }
-    # Carry the host-captured lifecycle, including legacy None, without
-    # inventing a legacy scope for missing context or re-reading thread state.
+    # 携带被主机抓取的生命周期，包括遗存 None,
+    # 而未为缺失上下文或再读会话状态创造出后遗存范围。
     if THREAD_INCARNATION_CONTEXT_KEY in parent_context:
         executor_kwargs["thread_incarnation"] = parent_context[THREAD_INCARNATION_CONTEXT_KEY]
     if context_snapshot is not None:
@@ -1078,9 +1078,9 @@ async def task_tool(
     middleware_recorder = None
     parent_journal = parent_context.get("__run_journal")
     if parent_journal is not None:
-        # The task tool runs on the parent run's loop. Pass only a proxy across
-        # the isolated-subagent boundary so middleware persistence is delivered
-        # on the loop that owns the RunJournal and its event store.
+        # 任务工具运行在母运行的循环上。 只传递一个代理服务器
+        # 跨越隔离- 助推边界， 因此中间软件持续性会通过拥
+        # 有 RunJournal 及其事件存储的循环来传递。
         middleware_recorder = _ParentLoopMiddlewareRecorderProxy(
             parent_journal,
             asyncio.get_running_loop(),
@@ -1097,25 +1097,25 @@ async def task_tool(
         executor_kwargs["execution_capacity"] = explicit_capacity
     executor = SubagentExecutor(**executor_kwargs)
 
-    # Keep the provider tool-call ID for stream/message correlation, but use a
-    # server-generated execution ID for process-wide background task control.
+    # 保留提供方工具调用 ID 用于流/消息关联，但使
+    # 用服务器生成的执行 ID 用于全过程背景任务控制。
     execution_id = executor.execute_async(prompt, task_id=tool_call_id)
 
-    # Poll for task completion in backend (removes need for LLM to poll)
+    # 后端的完成任务投票(需要 LLM 进行投票)
     poll_count = 0
     last_status = None
-    last_message_count = 0  # Track how many AI messages we've already sent
-    # Polling timeout: execution timeout + 60s buffer, checked every 5s
+    last_message_count = 0  # 追踪我们已经发送过多少 AI 消息 Polling
+    # 超时:执行超时+60s缓冲，每5s检查一次
     max_poll_count = (config.timeout_seconds + 60) // 5
 
     logger.info(f"[trace={trace_id}] Started background task {tool_call_id} (execution_id={execution_id}, subagent={subagent_type}, timeout={config.timeout_seconds}s, polling_limit={max_poll_count} polls)")
 
     writer = get_stream_writer()
     try:
-        # Send Task Started message. This is a real await point (registered
-        # handlers run here), so it belongs inside the guarded region: an emit
-        # failure must take the same cooperative-cancel + deferred-cleanup
-        # path as any other unexpected exit, not leak the background entry.
+        # 发送任务启动消息。 这是一个真实的等待点( 注
+        # 册处理器运行于此), 因此它属于被监视区域 :
+        # 发射失败必须采用与其他意外退出相同的合作-
+        # 取消 + 推迟清理路径， 而不是泄露背景条目。
         await aemit_custom_event(
             {
                 "type": "task_started",
@@ -1143,21 +1143,21 @@ async def task_tool(
                     error=error,
                 )
 
-            # Log status changes for debugging
+            # 调试的日志状态变化
             if result.status != last_status:
                 logger.info(f"[trace={trace_id}] Task {tool_call_id} execution {execution_id} status: {result.status.value}")
                 last_status = result.status
 
-            # The collector publishes cumulative records. Reuse one snapshot for
-            # both live progress and the terminal event so the frontend can
-            # replace, rather than add, its per-task total.
+            # 收藏者会发布累积记录。 重复使用一个即时显
+            # 示， 既用于直播进度， 也用于终端事件， 这
+            # 样前端可以替换而不是添加其每个任务的总数。
             usage = _summarize_usage(getattr(result, "token_usage_records", None))
 
-            # Check for new AI messages and send task_running events
+            # 请检查dext-dext-text=中的日期值 (帮助) 检查新消息 AI 并发送事件 task_running
             ai_messages = result.ai_messages or []
             current_message_count = len(ai_messages)
             if current_message_count > last_message_count:
-                # Send task_running event for each new message
+                # 发送 task_running 每条新消息的事件
                 for i in range(last_message_count, current_message_count):
                     message = ai_messages[i]
                     await aemit_custom_event(
@@ -1165,7 +1165,7 @@ async def task_tool(
                             "type": "task_running",
                             "task_id": tool_call_id,
                             "message": message,
-                            "message_index": i + 1,  # 1-based index for display
+                            "message_index": i + 1,  # 显示基于 1 的索引
                             "total_messages": current_message_count,
                             "usage": usage,
                             "model_name": effective_model,
@@ -1175,7 +1175,7 @@ async def task_tool(
                     logger.info(f"[trace={trace_id}] Task {tool_call_id} sent message #{i + 1}/{current_message_count}")
                 last_message_count = current_message_count
 
-            # Check if task completed, failed, or timed out
+            # 检查任务是否完成、 失败或超时
             if result.status == SubagentStatus.COMPLETED:
                 _report_subagent_usage(runtime, result)
                 await aemit_custom_event(
@@ -1190,23 +1190,23 @@ async def task_tool(
                 )
                 logger.info(f"[trace={trace_id}] Task {tool_call_id} completed after {poll_count} polls")
                 cleanup_background_task(execution_id)
-                # stop_reason carries a guardrail cap (token_capped / turn_capped)
-                # when the run was ended early but still produced a final answer
-                # — the work survives on result_brief like a clean success.
-                # RFC #4651 PR2: cross-check the report's [rN] citations
-                # against the harvested receipts once, here — the only point
-                # holding the full (untruncated) report text. receipts=None
-                # means no harvest happened (receipts_enabled=false, or the
-                # run ended before streaming): skip, keeping disabled
-                # deployments exactly pre-PR2. An empty list is a real
-                # harvest (zero stamped calls) and still gets a verdict.
+                # stop_reason 搭载了护栏盖 token_capped
+                # / turn_capped,当跑步提前结束但仍产生最后答
+                # 案——活活在 result_brief 如同一清二楚的成功。
+                # RFC #4651 PR2: 一次对照收
+                # 讫的收据核对报告[rN]的引文，这里——
+                # 唯一持有完整(未刷)报告文本的点。None
+                # 表示没有收获(receipts_enabled
+                # =false:跳过，保留禁用
+                # 完全在预部署 PR2。 空列表是真实收成
+                # ( 0 印出电话), 并且仍然得到判决。
                 receipts = getattr(result, "tool_receipts", None)
                 receipt_verdict = verify_receipt_citations(result.result or "", receipts) if receipts is not None else None
-                # RFC #4651 PR4: deterministic acceptance checklist. Runs only
-                # when the delegation carried criteria; offloaded because the
-                # file leaves perform sandbox IO. Failure-isolated like the
-                # citation check — a checker error never changes the outcome,
-                # the result just flows back without a checklist verdict.
+                # RFC #4651 PR4:定型验收清单
+                # 仅在代表团携带标准时运行。因为文件离开而
+                # 卸载沙箱 IO 与引用检查一样被隔离的
+                # 失败——一个检查器错误永远不会改变结果，
+                # 结果只是在没有核对清单裁决的情况下返回。
                 acceptance_verdict = None
                 if acceptance_criteria:
                     try:
@@ -1246,9 +1246,9 @@ async def task_tool(
                 )
                 logger.error(f"[trace={trace_id}] Task {tool_call_id} failed: {result.error}")
                 cleanup_background_task(execution_id)
-                # A turn-capped run with no usable output surfaces as failed +
-                # stop_reason=turn_capped; the cap note lets the lead tell "out
-                # of budget" from "broken subagent".
+                # 一次被盖住而无可用输出表面的转盘运行作为失败 +
+                # stop_reason = turn_capped;
+                # 盖注让主角从"中断子智能体"中分出"预算外".
                 return _task_result_command(
                     tool_call_id=tool_call_id,
                     status="failed",
@@ -1313,13 +1313,13 @@ async def task_tool(
                     source_messages=getattr(result, "ai_messages", None),
                 )
 
-            # Still running, wait before next poll
+            # 还在跑，下次投票前再走
             await asyncio.sleep(5)
             poll_count += 1
 
-            # Polling timeout as a safety net (in case thread pool timeout doesn't work)
-            # Set to execution timeout + 60s buffer, in 5s poll intervals
-            # This catches edge cases where the background task gets stuck
+            # 投票超时作为安全网(如果线程池出时无效)
+            # 设定执行超时 + 60s 缓冲，在5s的
+            # 民意调查间隔中捕获背景任务被卡住的边缘案例
             if poll_count > max_poll_count:
                 timeout_minutes = config.timeout_seconds // 60
                 logger.error(f"[trace={trace_id}] Task {tool_call_id} polling timed out after {poll_count} polls (should have been caught by thread pool timeout)")
@@ -1334,9 +1334,9 @@ async def task_tool(
                     },
                     writer=writer,
                 )
-                # The task may still be running in the background. Signal cooperative
-                # cancellation and schedule deferred cleanup to remove the entry from
-                # _background_tasks once the background thread reaches a terminal state.
+                # 任务可能仍在背景中运行。 Signal Cooperation
+                # 取消并安排了被推迟的清理，以便在背景线程达到终端状
+                # 态后将条目从 _background_tasks中移除。
                 request_cancel_background_task(execution_id)
                 _schedule_deferred_subagent_cleanup(runtime, execution_id, trace_id, max_poll_count)
                 message = f"Task polling timed out after {timeout_minutes} minutes. This may indicate the background task is stuck. Status: {result.status.value}"
@@ -1350,11 +1350,11 @@ async def task_tool(
                     source_messages=getattr(result, "ai_messages", None),
                 )
     except asyncio.CancelledError:
-        # Signal the background subagent thread to stop cooperatively, then
-        # wait for the terminal result so the final token usage snapshot is
-        # reported to the parent RunJournal before the parent worker persists
-        # get_completion_data(). A failure here must not replace the
-        # CancelledError that is already in flight.
+        # 信号背景子智能体会话以合作方式停止， 然后等待终端
+        # 结果， 这样最后的符号使用快照会报告给父公司
+        # RunJournal 父母的劳动者继续工作之前
+        # get_completion_data() 此处的失败
+        # 绝不能取代 CancelledError 已经飞了
         try:
             request_cancel_background_task(execution_id)
         except Exception:
@@ -1365,15 +1365,15 @@ async def task_tool(
         await _finalize_interrupted_subagent(runtime, execution_id, trace_id, max_poll_count)
         raise
     except Exception:
-        # Unexpected poller failure (emit error, status-lookup bug, writer
-        # failure, ...). Mirror the cancellation unwind: stop the subagent
-        # cooperatively, report its final usage, and remove the registry entry —
-        # synchronously when it already reached terminal, otherwise via
-        # deferred cleanup pinned to the process-owned subagent loop so it
-        # survives asyncio.run() teardown on the synchronous tool path. The
-        # unwind is bounded by a short grace period (not the full execution
-        # timeout) and never lets a failing status accessor or cancellation
-        # request replace the original exception.
+        # 无法预料的传票器故障( 错误、 状态查看错误、
+        # 写入失败，. )。 镜像取消的倒风: 合作停止子
+        # 智能体， 报告其最终用途， 并删除注册项 —— 当
+        # 它已经到达终端时同步删除， 否则通过延迟清理，
+        # 固定在进程拥有的子智能体循环中， 从而将其删除。
+        # 幸存 asyncio.run () 在同步
+        # 工具路径上撕毁。未打开的风段以一个短的宽限
+        # 期(而不是完全执行的超时)为界，绝不允许一
+        # 个失败状态访问器或取消请求取代原来的例外。
         try:
             request_cancel_background_task(execution_id)
         except Exception:
@@ -1384,11 +1384,11 @@ async def task_tool(
         await _finalize_interrupted_subagent(runtime, execution_id, trace_id, max_poll_count, grace_seconds=_UNEXPECTED_EXIT_GRACE_SECONDS)
         current_task = asyncio.current_task()
         if current_task is not None and current_task.cancelling():
-            # A graph-node cancellation landed inside the grace wait and was
-            # absorbed by the shared unwind (its never-raise contract catches
-            # CancelledError so the deferred-cleanup attachment still runs).
-            # Honour it here rather than reporting a tool failure: the node
-            # must end as an interrupted run, not a failed tool call.
+            # 取消图节点在宽限期等待中着陆，被共享的倒风所
+            # 吸收(它从未产生合同渔获量 CancelledError,
+            # 因此推迟清理附件仍然运行)。
+            # 以此来纪念它，而不是报告工具失败:节点必
+            # 须作为中断跑道而结束，而不是失败工具调用。
             raise asyncio.CancelledError
         raise
     finally:

@@ -26,7 +26,7 @@ def _render_chart(*settings: str) -> list[dict]:
     helm = shutil.which("helm")
     if helm is None:
         pytest.skip("helm is unavailable")
-    # Pin the generated app secrets so a render is reproducible.
+    # 将生成的应用秘密压入，这样一个渲染就可以复制出。
     command = [helm, "template", RELEASE, str(CHART), "--set", "existingAppSecret=fixed-app-secret"]
     for setting in settings:
         command.extend(["--set", setting])
@@ -54,11 +54,11 @@ def _postgres_secrets(documents: list[dict]) -> list[str]:
         (("postgresql.existingSecret=custom-pg",), "custom-pg"),
         (("postgresql.external.existingSecret=ext-pg",), "ext-pg"),
         (("postgresql.existingSecret=custom-pg", "postgresql.external.existingSecret=ext-pg"), "ext-pg"),
-        # Falsy non-string values are how people spell "not set" in values.yaml.
-        # The old if/else-if treated them as unset, and the helper has to keep
-        # doing that: `or` returns its last operand even when it is falsy, which
-        # would name the Secret `false`. `default ""` yields an empty string
-        # instead, so the chart-managed branch is taken.
+        # Falsy非弦值是人们在 values.yaml 中拼出"不设定"的方式。
+        # 旧的如果/else-if将它们当作未设置，帮助者必须不断
+        # 这样做: `or` 即使它变了发作，也要返回它最后的操作，
+        # 它会命名为"秘密" `false`. `default ""`
+        # 产生一个空字符串取而代之，所以图管理的分支被取去。
         (("postgresql.existingSecret=false",), None),
         (("postgresql.external.existingSecret=false", "postgresql.existingSecret=false"), None),
     ],
@@ -79,16 +79,16 @@ def test_gateway_and_postgres_resolve_the_same_secret(settings: tuple[str, ...],
     assert gateway_ref["key"] == "database-url"
     assert postgres_ref["key"] == "postgres-password"
 
-    # The point of the shared helper: both consumers name the same Secret, so a
-    # source added to one of them cannot silently split the credentials.
+    # 共享帮助者点:双方消费者都取出同一种"秘密"(
+    # Secret),因此其中之一添加的源头不能默分凭据。
     assert gateway_ref["name"] == postgres_ref["name"]
 
     secrets = _postgres_secrets(documents)
     if expected is None:
-        # Chart-managed branch: the chart creates the Secret the consumers name.
+        # 图表管理的分支:图表创建了消费者名"秘密".
         assert secrets == [gateway_ref["name"]]
     else:
-        # User-managed branches: the Secret must already exist, so rendering one
-        # would shadow the operator's.
+        # 用户管理的分支: 密件必须已经存
+        # 在， 因此渲染一个会给操作员阴影。
         assert gateway_ref["name"] == expected
         assert secrets == []

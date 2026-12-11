@@ -36,16 +36,16 @@ def test_safe_url_preserves_password_for_postgres() -> None:
 
 
 def test_safe_url_escapes_percent_for_configparser() -> None:
-    # URL-encoded ``@`` in password -> raw ``%40`` in URL -> ConfigParser
-    # would treat it as an interpolation marker.
+    # URL- 编码 ``@`` 密码 - > 原始 ``%40``
+    # 内 URL -> ConfigParser 把它当作插入标记
     engine = _fake_engine("postgresql://alice:p%40ss@db.example.com/app")
     safe = _alembic_safe_url(engine)
     assert "p%%40ss" in safe, f"percent not doubled, ConfigParser will fail: {safe}"
 
 
 def test_alembic_config_accepts_url_with_percent_and_round_trips() -> None:
-    # The whole point: build_config should not raise, and the URL alembic
-    # reads back should match the original (single ``%``, real password).
+    # 整点: build_config 不应起取出， URL
+    # alembic 读取回取出应同原(单 ``%``,正密码)相匹配。
     original = "postgresql://alice:p%40ss@db.example.com/app"
     engine = _fake_engine(original)
     cfg = _get_alembic_config(engine)
@@ -54,27 +54,27 @@ def test_alembic_config_accepts_url_with_percent_and_round_trips() -> None:
 
 
 def test_sqlite_url_does_not_double_percent_unnecessarily() -> None:
-    # No percent in the URL -> no escaping needed -> output equals input.
+    # 在 URL 中% - > 没有需要的逃出 - > 输出等于输入。
     engine = _fake_engine("sqlite+aiosqlite:///tmp/db.sqlite")
     safe = _alembic_safe_url(engine)
     assert safe == "sqlite+aiosqlite:///tmp/db.sqlite"
 
 
 def test_escape_url_for_alembic_doubles_only_percent_signs() -> None:
-    # Shared helper used by both ``bootstrap._alembic_safe_url`` and
-    # ``scripts/_autogen_revision._alembic_config`` -- pins the round-trip
-    # rule so any future URL/ConfigParser corner case is fixed in one place.
+    # 双方使用的共用助手 ``bootstrap._alembic_safe_url`` 和
+    # ``scripts/_autogen_revision._alembic_config`` --
+    # -- 定出往返规则，因此任何未来 URL / ConfigParser 角箱固定在一个地方。
     assert _escape_url_for_alembic("postgresql://a:p%40ss@h/d") == "postgresql://a:p%%40ss@h/d"
     assert _escape_url_for_alembic("sqlite:///x.db") == "sqlite:///x.db"
-    # Idempotency is intentionally NOT a property -- doubling is one-way;
-    # callers must escape exactly once on the way into set_main_option.
+    # 幂等性是故意的 NOT 财产 -- -- 双倍是单向的;
+    # 电话员必须在进入 set_main_option 的路上逃出一次。
     assert _escape_url_for_alembic("a%%b") == "a%%%%b"
 
 
 def test_alembic_config_forwards_postgres_schema_option() -> None:
-    # The custom schema must reach env.py so the alembic-spawned engine can
-    # pin its search_path; otherwise alembic_version + migration DDL land in
-    # ``public`` while the ORM tables land in the custom schema.
+    # 定制的schema必须到达 env.py,这样，由 alembic-spawnd引擎可
+    # 以将它 search_path 钉住。否则 alembic_version +迁移
+    # DDL 在 ``public`` 中着陆而 ORM 在定制的schema中会将地表固定。
     engine = _fake_engine("postgresql://a:b@h/d")
     cfg = _get_alembic_config(engine, postgres_schema="deerflow")
     assert cfg.get_main_option("deerflow_pg_schema") == "deerflow"

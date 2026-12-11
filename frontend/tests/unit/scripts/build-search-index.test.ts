@@ -46,7 +46,7 @@ beforeEach(async () => {
   api.addHTMLFile.mockReset().mockResolvedValue({ errors: [] });
   api.writeFiles.mockReset().mockImplementation(async ({ outputPath }) => {
     await mkdir(outputPath, { recursive: true });
-    // Like Pagefind, only write new hashed assets; leave previous files alone.
+    // 和Pagefind一样，只写出新的散列资产。留下前个文件。
     await writeFile(
       path.join(outputPath, `fragment-${api.writeFiles.mock.calls.length}`),
       "indexed content",

@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-# Imported at collection time: importing the Gateway app reads package
-# metadata, which is not the startup path under test.
+# 收取时间被导入:导入网关app读取
+# 包元数据，这不是测试中的启动路径。
 from app.gateway.app import _load_credentials_cipher
 from deerflow.config.credentials_key import CREDENTIALS_KEY_ENV_VAR, CREDENTIALS_KEY_FILENAME, reset_credentials_cipher
 from deerflow.config.paths import Paths

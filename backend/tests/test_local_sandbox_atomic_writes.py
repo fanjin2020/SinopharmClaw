@@ -97,8 +97,8 @@ def test_successful_save_preserves_bytes_verbatim(tmp_path, sandbox, existing, c
 
     sandbox.write_file("/mnt/user-data/outputs/report.md", content)
 
-    # Markdown is a document, so write_file stores it verbatim: container-path
-    # translation is limited to executable content (see
+    # Markdown是一个文档，所以 write_file
+    # 将它逐字存储: 容器路径翻译仅限于可执行内容(参见
     # test_local_sandbox_content_path_translation.py).
     assert target.read_bytes() == content.encode("utf-8")
     assert sandbox.read_file("/mnt/user-data/outputs/report.md") == content
@@ -341,7 +341,7 @@ def test_overwrite_preserves_existing_extended_acl(tmp_path, sandbox):
     assert after == before
     assert target.read_bytes() == b"new\n"
 
-    # Keep the comparison sensitive to both lost and changed permissions.
+    # 保持比较对丢失和更改权限的敏感性。
     subprocess.run(["chmod", "-N", str(target)], check=True, capture_output=True)
     assert _darwin_acl_bytes(target) == empty
     subprocess.run(["chmod", "+a", "nobody deny write", str(target)], check=True, capture_output=True)
@@ -454,7 +454,7 @@ def test_linux_overwrite_preserves_acl_and_attributes(tmp_path, sandbox):
 
     target = tmp_path / "report.md"
     target.write_bytes(b"old\n")
-    # Linux posix_acl_xattr_header(version=2), followed by tag/perm/id entries.
+    # Linux posix_acl_xattr_header (版本=2),后有标记/perm/id条目。
     entries = [(1, 6, 0xFFFFFFFF), (2, 0, 65534), (4, 0, 0xFFFFFFFF), (16, 4, 0xFFFFFFFF), (32, 0, 0xFFFFFFFF)]
     acl = struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *entry) for entry in entries)
     os.setxattr(target, "system.posix_acl_access", acl)

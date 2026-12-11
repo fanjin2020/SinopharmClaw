@@ -3,9 +3,9 @@ import { getBackendBaseURL } from "../config";
 
 import { eventsToSteps, type SubtaskStep } from "./steps";
 
-/** Default per-request page size; matches the events endpoint's default. */
+/** 每请求页大小默认。匹配事件端点的默认值。 */
 const SUBTASK_STEPS_PAGE_SIZE = 500;
-/** Safety bound on pagination so a misbehaving cursor can't loop forever. */
+/** 安全绑在了平板电脑上所以一个不端的光标不能永远循环 */
 const SUBTASK_STEPS_MAX_PAGES = 100;
 
 type FetchedEvent = Parameters<typeof eventsToSteps>[0][number] & {
@@ -13,14 +13,14 @@ type FetchedEvent = Parameters<typeof eventsToSteps>[0][number] & {
 };
 
 /**
- * Fetch a subtask's persisted step history for a historical run (#3779).
+ * 获取一个子任务的持续步骤历史的历史历史历史#3779.
  *
- * Scoped server-side to this `taskId` (and to `subagent.step` events) and paged
- * forward with an `after_seq` cursor until a short page or a page that fails to
- * advance the cursor, so the run-wide event limit can never truncate a
- * subagent's step timeline — even for long runs or runs with several subagents.
- * Used by the subtask card to backfill steps on expand when the live SSE steps
- * are gone (e.g. after a page reload).
+ * 扩展服务器侧 `taskId` (和 `subagent.step`
+ * 事件),并用一个 `after_seq` 光标向前页，
+ * 直到一个短页或一个页未能推进光标，因此，全跑事件限制永远不能截
+ * 断一个子智能体的步态时间表——即使是长跑或有数个子智能体的跑。
+ * 由子任务卡使用到回填活口 SSE 步被取消
+ * 后 e.g 的扩展步(再重新装入一页后).
  */
 export async function fetchSubtaskSteps(
   threadId: string,
@@ -58,16 +58,16 @@ export async function fetchSubtaskSteps(
     const lastSeq = batch[batch.length - 1]?.seq;
     if (lastSeq === undefined) {
       events.push(...batch);
-      break; // can't advance the cursor; stop rather than refetch page 0 forever
+      break; // 无法向光标前推进。 停止而非永久翻转页 0
     }
     if (afterSeq !== undefined && lastSeq <= afterSeq) {
-      // The store contract is `seq > after_seq`, so a full page whose last seq
-      // fails to advance the cursor is stale or malformed. Drop that page and
-      // return the pages already accumulated, matching the missing-`seq`
-      // fallback above: the expand-backfill caller swallows a rejection and
-      // resets its one-shot guard, so throwing here would render an empty card
-      // and replay the same futile requests on every expand. `mergeSteps`
-      // dedupes by `message_index`, so the retained prefix stays correct.
+      // 商店合同是 `seq > after_seq`,所
+      // 以一个完整页，其最后的后遗症未能推进光标是 Stale
+      // 或错误的。 放下该页并返回已经积累的页， 匹配
+      // 上面的缺失 `seq` 回退: 扩展回填呼叫器会吞下
+      // 一个拒绝并重置其一发后卫， 因此在这里扔出一个空卡
+      // 并在每次扩展时重放同样的徒劳请求。 `mergeSteps`
+      // 由 `message_index` 重放，所以保留前缀仍然正确。
       break;
     }
 

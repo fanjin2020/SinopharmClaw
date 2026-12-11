@@ -19,7 +19,7 @@ import pytest
 from deerflow.runtime.events.store.jsonl import JsonlRunEventStore
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -28,7 +28,7 @@ def _make_store(base_dir: Path) -> JsonlRunEventStore:
 
 
 # ---------------------------------------------------------------------------
-# Write-lock: per-thread lock exists and is reused
+# 写入- 锁定: 每行锁存在， 并且被重用
 # ---------------------------------------------------------------------------
 
 
@@ -59,7 +59,7 @@ async def test_get_write_lock_different_threads_get_different_locks():
 
 
 # ---------------------------------------------------------------------------
-# Seq monotonicity under concurrent puts
+# 同一地点下的单一性
 # ---------------------------------------------------------------------------
 
 
@@ -89,7 +89,7 @@ async def test_concurrent_puts_different_threads_independent_seqs():
 
 
 # ---------------------------------------------------------------------------
-# put_batch: assigns monotonic seqs and preserves per-run files
+# put_batch:指定单音节后缀并保存每个运行的文件
 # ---------------------------------------------------------------------------
 
 
@@ -123,7 +123,7 @@ async def test_put_batch_writes_mixed_run_ids_to_their_run_files():
 
 
 # ---------------------------------------------------------------------------
-# _ensure_seq_loaded: recovers max_seq from disk after fresh store init
+# _ensure_seq_loaded:在新店入股后从磁盘上取回 max_seq
 # ---------------------------------------------------------------------------
 
 
@@ -142,7 +142,7 @@ async def test_ensure_seq_loaded_recovers_from_disk():
 
 
 # ---------------------------------------------------------------------------
-# asyncio.to_thread regression guard
+# asyncio.to_thread 回归后卫
 # ---------------------------------------------------------------------------
 
 
@@ -167,9 +167,9 @@ async def test_put_offloads_write_via_to_thread():
 
 
 # ---------------------------------------------------------------------------
-# put_batch failure rollback: a failed append must not leave partial records
-# so a caller re-buffering the batch on retry does not produce duplicates.
-# Regression for deer-flow PR #4082 (review feedback from willem-bd).
+# put_batch 故障倒转:一个失败的附加不得留下部
+# 分记录，因此在重试上重新缓冲批次的呼叫者不会产生重复。
+# 鹿流回放 PR #4082(审查从willem-bd得到的反馈).
 # ---------------------------------------------------------------------------
 
 
@@ -183,7 +183,7 @@ async def test_put_batch_failure_rolls_back_no_partial_records(monkeypatch):
     real_append = jsonl_mod.JsonlRunEventStore._append_records
 
     def failing_append(self, path, records):
-        # Write half the lines, then raise to simulate disk-full mid-batch.
+        # 写出一半的行，再升起来模拟磁盘满分的中段相。
         path.parent.mkdir(parents=True, exist_ok=True)
         mid = len(records) // 2
         partial = "".join(json.dumps(r, default=str, ensure_ascii=False) + "\n" for r in records[:mid])
@@ -205,21 +205,21 @@ async def test_put_batch_failure_rolls_back_no_partial_records(monkeypatch):
             }
             for i in range(4)
         ]
-        # First attempt — fails after partial output; expect raise. The
-        # in-memory seq counter is advanced because reservation happens under
-        # the lock, but the partial file contents must be rolled back.
+        # 第一次尝试——在部分输出后失败。 期望提
+        # 升。 内存后继计数器是先行的， 因为保
+        # 留发生在锁下， 但部分文件内容必须回滚。
         with pytest.raises(OSError):
             await store.put_batch(events)
 
-        # Retry the full batch with the real append, matching worker.py's
-        # re-buffer path. Verify persisted contents below, not only return
-        # values, so a duplicate or partial disk write cannot pass unnoticed.
+        # 用真实的附加件重试整批， 匹配 worker.py
+        # 的再缓冲路径。 校验内容持续在下面， 不
+        # 仅返回值， 所以复制或部分磁盘写入不能被忽略。
         monkeypatch.setattr(jsonl_mod.JsonlRunEventStore, "_append_records", real_append)
         records = await store.put_batch(events)
         persisted_events = await store.list_events("t1", "r1")
 
-    # The batch succeeded on retry, every event ended up exactly once on disk,
-    # and seqs are still strictly monotonic.
+    # 批次在重试中成功，每起事件最终在磁盘上
+    # 完全一次，而后各起事件仍然严格地是单调。
     assert len(records) == 4, f"Expected 4 records, got {len(records)}"
     seqs = [r["seq"] for r in records]
     assert seqs == sorted(seqs) and len(set(seqs)) == 4, f"seqs not unique monotonic: {seqs}"
@@ -311,7 +311,7 @@ async def test_mixed_run_batch_logs_error_when_rollback_fails(monkeypatch, caplo
 
 
 # ---------------------------------------------------------------------------
-# Read methods are non-blocking (asyncio.to_thread path exercised)
+# 阅读方法为非阻塞 asyncio.to_thread 路径
 # ---------------------------------------------------------------------------
 
 
@@ -337,7 +337,7 @@ async def test_count_messages_accurate_after_concurrent_writes():
 
 
 # ---------------------------------------------------------------------------
-# delete_by_thread and delete_by_run use the write lock
+# delete_by_thread 和 delete_by_run 使用写入锁
 # ---------------------------------------------------------------------------
 
 
@@ -377,7 +377,7 @@ async def test_delete_methods_accept_the_gateway_owner_scope():
 
 
 # ---------------------------------------------------------------------------
-# DB put_batch: rejects mixed-thread batches
+# DB put_batch:拒绝混合线条批次
 # ---------------------------------------------------------------------------
 
 

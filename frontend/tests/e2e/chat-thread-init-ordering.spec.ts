@@ -3,16 +3,16 @@ import { expect, test } from "@playwright/test";
 import { handleRunStream, mockLangGraphAPI } from "./utils/mock-api";
 
 /**
- * Regression for https://github.com/bytedance/deer-flow/issues/2746.
+ * 退后 https://github.com/bytedance/deer-flow/issues/2746.
  *
- * On a brand-new chat, the LangGraph SDK's useStream eagerly fetches
- * `/threads/{id}/history` the moment it receives a thread id, and the
- * frontend's own `useThreadRuns` fires `GET /threads/{id}/runs` for the same
- * reason.  Both endpoints assume the thread already exists on the backend;
- * if the frontend forwards the (client-generated) thread id before
- * `POST /runs/stream` has actually created the thread, both calls 404 in
- * production.  This test pins the request ordering so the regression cannot
- * re-appear silently.
+ * 一次全新的聊天中， LangGraph SDK's useStream 急
+ * 切地取来 `/threads/{id}/history` 即是它收到一个会
+ * 话 ID,前端的自有的 `useThreadRuns` 火灾
+ * `GET /threads/{id}/runs` 都以同样的理由来假设会话已存在于后端;
+ * 如果前端转发了 `POST /runs/stream`
+ * id 之前的(客户生成的)会话 id,则
+ * 两者都创建了会话，它们都称404为生产。这个测试将
+ * 命令请求固定在了位置，因此回归不能静默地再出现。
  */
 test.describe("Chat: thread API request ordering on first send", () => {
   test("does not call /history or GET /runs before /runs/stream is initiated", async ({
@@ -25,9 +25,9 @@ test.describe("Chat: thread API request ordering on first send", () => {
       seq: number;
     };
     const events: EventLog[] = [];
-    // Monotonic sequence number — Date.now() is millisecond-resolution and
-    // would let two requests share a timestamp, which would defeat the
-    // strict-ordering assertions below.
+    // 音序号—— Date.now ()
+    // 是毫秒分辨，并让两个请求共享一个时间
+    // 戳，这样会挫败下面的严格顺序说法。
     let nextSeq = 0;
 
     page.on("request", (req) => {
@@ -49,9 +49,9 @@ test.describe("Chat: thread API request ordering on first send", () => {
 
     mockLangGraphAPI(page);
 
-    // Slow down /runs/stream so any pre-create /history or /runs request
-    // would land well before the stream returns metadata, widening the
-    // race window the bug used to exploit.
+    // 慢下来 /runs/stream,所以任何预创
+    // /history 或 /runs 的请求都会在溪流回
+    // 流元数据之前降落，拓宽了被虫子用来开发的赛跑窗口。
     await page.route(
       "**/api/langgraph/threads/*/runs/stream",
       async (route) => {
@@ -71,7 +71,7 @@ test.describe("Chat: thread API request ordering on first send", () => {
     await textarea.fill("Hello");
     await textarea.press("Enter");
 
-    // Wait for streaming response so all init requests have a chance to fire.
+    // 等待流回的响应，所以所有请求都有机会开火。
     await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
       timeout: 15_000,
     });

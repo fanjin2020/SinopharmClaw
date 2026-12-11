@@ -27,8 +27,8 @@ MAX_AGENT_OUTPUT_TOKENS = 200_000
 
 
 def _validate_display_name(value: object) -> object:
-    # Check before trimming so leading/trailing controls cannot disappear.
-    # Keep ordinary RTL text, ZWNJ in Persian/Indic text and ZWJ in emoji.
+    # 在调整前检查一下， 这样引导/ 拖动控制无法消失。
+    # 保持平平 RTL 文本， ZWNJ 以波斯语/印地语文本和 ZWJ 以emoji语。
     if isinstance(value, str):
         if re.search(r"[\x00-\x1f\x7f-\x9f\u00ad\u061c\u200b\u200e-\u200f\u2028-\u202e\u2060-\u2069\ufeff]", value):
             raise ValueError("Display name must not contain control characters or invisible formatting controls")
@@ -62,21 +62,21 @@ def _blank_to_none(value: str | None) -> str | None:
 class GitHubTriggerConfig(BaseModel):
     """Per-event trigger filter inside a :class:`GitHubBinding`."""
 
-    # If set, only these GitHub action values fire the agent. None means "any
-    # action allowed". Example: ["opened"] for pull_request restricts the agent
-    # to only respond to brand-new PRs.
+    # 如果设定， 只有这些 GitHub 动作值点火智
+    # 能体。 None 表示“允许的任何动作”。
+    # pull_request 限制智能体只回应全新的公关。
     actions: list[str] | None = None
-    # If True, comment events only fire when the bot login is @-mentioned in
-    # the comment body. Ignored on non-comment events.
+    # 如果 True,则评论事件仅在评论正文中当被bot登录为
+    # "@-mentioned"时才起火。 忽略了非评论事件。
     require_mention: bool = False
-    # GitHub logins whose events bypass require_mention. Lets a repo owner
-    # talk to the bot without typing the handle every time.
+    # GitHub 登录其事件绕行 require_mention.
+    # Lets a 仓库所有人与机器人交谈，不每次都打出手柄。
     allow_authors: list[str] = Field(default_factory=list)
-    # Override the global default bot mention login for this trigger only.
-    # Useful when one agent answers as @bot-a and another as @bot-b. A
-    # whitespace-only value is normalized to None (see ``_blank_to_none``) so
-    # it is treated as unset and falls through to ``github.bot_login`` instead
-    # of being compared against literally.
+    # 覆盖全局默认的 bot 仅提及此触发的登录。
+    # 当一个智能体回答为@bot-a,另一个(bot-b)时有用。一
+    # 个只使用白空间的值被归正为 None (见
+    # ``_blank_to_none`` ),所以它被作为未被设定并被传递到
+    # ``github.bot_login``,而不是被与字面上进行比较。
     mention_login: str | None = None
 
     @field_validator("mention_login")
@@ -88,48 +88,48 @@ class GitHubTriggerConfig(BaseModel):
 class GitHubBinding(BaseModel):
     """One (agent, repo) binding with per-event trigger overrides."""
 
-    # GitHub "owner/name" string.
+    # GitHub "所有者/名"字符串。
     repo: str
-    # Event name → trigger override. Missing keys fall back to the dispatcher's
-    # default trigger for that event.
+    # 事件名称 ~ 触发器超常。 缺少
+    # 的密钥会回到发送器的默认触发器上。
     triggers: dict[str, GitHubTriggerConfig] = Field(default_factory=dict)
 
 
 class GitHubAgentConfig(BaseModel):
     """Top-level ``github:`` block on a custom agent's ``config.yaml``."""
 
-    # GitHub App installation id used to mint per-repo access tokens. The
-    # ``ChannelManager`` mints a 1h installation token from this and injects it
-    # into ``run_context["github_token"]``, which the ``bash`` tool exposes to
-    # the agent's sandbox as ``GH_TOKEN`` / ``GITHUB_TOKEN``. The agent then
-    # uses ``gh`` to read repo state, push branches, and post comments itself.
-    # None means no token is minted: the agent still runs but cannot push or
-    # post (effectively read-only via unauthenticated ``gh`` for public repos,
-    # or fully blind for private ones).
+    # GitHub 用于每repo访问符的薄荷相接器。 ``ChannelManager``
+    # 薄荷从此注入1h的安装符 ``run_context["github_token"]``,
+    # 该 ``bash`` 工具暴露于智能体's
+    # 沙箱作为 ``GH_TOKEN`` / ``GITHUB_TOKEN``。
+    # 该词智能体然后使用 ``gh`` 改为仓库州，推分行，并贴出评论本身。
+    # None 表示没有刻出任何符号: 智能体仍然运
+    # 行，但不能按下或张贴(有效) 只读通过未经认证
+    # ``gh`` 以便公开地收回，或秘密地收回,
     installation_id: int | None = None
-    # GitHub App login this agent posts as (e.g. ``llm-gateway-ai`` for the
-    # ``llm-gateway-ai[bot]`` App identity, without the ``[bot]`` suffix).
-    # The dispatcher's self-event gate uses this to recognize webhook
-    # deliveries triggered by this agent's own activity, regardless of what
-    # ``mention_login`` the agent uses for trigger matching. None means
-    # "fall back to mention_login / agent name", which is fine when those
-    # match the bot identity, but should be set explicitly when they differ.
-    # A whitespace-only value is normalized to None (see ``_blank_to_none``)
-    # so it is treated as unset and falls through the rest of the chain.
+    # GitHub App登录此智能体帖为 e.g. ``llm-gateway-ai`` 为
+    # ``llm-gateway-ai[bot]`` App身份，没有 ``[bot]`` 后缀。
+    # 调度员自发出事的门使用这个来识别由这个智能体自己活动所触
+    # 发的 Webhook 交付，无论智能体用于触发匹配的
+    # ``mention_login`` 是什么 None,意思是
+    # "倒回 mention_login /智能体",这些匹配
+    # 了机器人身份的门牌就很好，但当它们有分歧时应该明确设定。
+    # 白空一单值被正常化为 None (参见 ``_blank_to_none``
+    # ),因此它被作为未定值处理并掉入链中的其他部分。
     bot_login: str | None = None
-    # Override the default github-channel ``recursion_limit`` (250). GitHub
-    # runs are autonomous and long-running by nature — clone, explore, edit,
-    # test, push, comment — but the right ceiling varies a lot by workload:
-    # a review-only agent might be happy at 50, a multi-file refactor agent
-    # might need 500+. Setting None means "use the channel default (250)".
-    # Any positive integer is honored verbatim — including values below the
-    # channel default and below the global 100-step floor — so an explicit
-    # safety setting like ``recursion_limit: 50`` halts the agent at 50
-    # super-steps as configured. Values <=0 are ignored (treated as None)
-    # — a negative/zero limit would halt the agent before the first step.
+    # 取代默认的github-channel ``recursion_limit``
+    # (250) GitHub 运行是自主的，按性质来说是长期运行的——
+    # 克隆，探索，编辑，测试，推，评论——但正确的上限因工作量而有很大的不同:
+    # 仅审查智能体可能在50分时快乐，多文件重构智能体可能需要500
+    # +. Setting None 表示"使用频道默认(250)".
+    # 任何正整数都按逐字记录——包括频道默认值以下和全球
+    # 100步下限以下的数值——来表示，因此，一个明确的
+    # 安全环境，如 ``recursion_limit: 50``
+    # 停止运行智能体。值为%\0 被忽略(作
+    # 为 None——负/零限制将停止智能体第一步之前,
     recursion_limit: int | None = None
-    # Repos this agent is bound to. Empty list = bound to nothing = the agent
-    # never fires from a webhook, even if it has a ``github:`` block.
+    # 重置此选项智能体。空列表 = 绑定为无 = 键智能体永远不要从
+    # 一个火 Webhook即使它有一个 ``github:`` 块。
     bindings: list[GitHubBinding] = Field(default_factory=list)
 
     @field_validator("bot_login")
@@ -212,51 +212,51 @@ class AgentConfig(BaseModel):
     description: str = ""
     model: str | None = None
     tool_groups: list[str] | None = None
-    # skills controls which skills are discoverable and may be activated by the
-    # agent. allowed-tools is compatibility metadata only and never restricts
+    # 技能控制，这些技能是可以发现的，并且可以被智能
+    # 体激活。 允许的工具是兼容性的元数据，从不限制
     # tools:
-    # - None (or omitted): load all enabled skills (default fallback behavior)
-    # - [] (explicit empty list): disable all skills
-    # - ["skill1", "skill2"]: load only the specified skills
+    # - None (或省略):装入所有已启用的技能(默认回退行为)
+    # - [](显式空列表):禁用所有技能
+    # - ["skill1","skill2"]:只装入指定技能
     skills: list[str] | None = None
-    # Stable MCP installation IDs. None inherits all; [] selects none.
-    # This is tool selection, not a replacement for host authorization.
+    # 平稳 MCP 安装ID. None 继承全部。 [] 选择无。
+    # 这是工具选择，而不是替换主机授权。
     mcp_plugins: list[str] | None = None
-    # Default for new Gateway turns; explicit message scope overrides it.
-    # Kept outside managed fields so harness self-updates preserve the binding.
+    # 默认新网关转弯。明确消息范围会超过它。
+    # 将控制在管理下的字段之外，从而利用自我更新来保存约束。
     knowledge_scope: KnowledgeScope | None = None
-    # Controls which deployment-level subagents this custom agent may invoke:
-    # None = all currently enabled definitions, [] = none, list = allowlist.
-    # The default Lead Agent has no AgentConfig and therefore keeps access to
-    # the full catalog.
+    # 部署级别子智能体的管制，这一惯例智能体可以:
+    # None = 所有目前启用的定义， [] = 无， 列表 = 允许列表。
+    # 默认的铅智能体有"无" AgentConfig,
+    # 因此保持了对完整目录的访问。
     allowed_subagents: list[str] | None = None
-    # Per-agent LLM sampling overrides (temperature / max_tokens) layered on top
-    # of the referenced model profile. None = no overrides (issue #4336).
+    # 被引用模型剖面图上层的活性剂 LLM 采样超常(温度/
+    # max_tokens ) None =无超常(问题#4336).
     model_settings: AgentModelSettings | None = None
-    # Per-agent thinking-mode default. None = do not override the runtime
-    # default (a request-supplied thinking flag still wins over this).
+    # per-agent-though-mode默认。
+    # None =不比运行时默认(请求提供的思想旗仍然胜过此).
     thinking_enabled: bool | None = None
-    # Per-agent reasoning-effort default for models that support it. None = do
-    # not override (a request-supplied reasoning_effort still wins over this).
+    # 支持它的模型的代理推理-努力默认值 None =不压倒(
+    # 请求-提供 reasoning_effort 仍然胜出).
     reasoning_effort: Literal["low", "medium", "high"] | None = None
-    # Disable every memory path for stateless execution-oriented agents while
-    # preserving the global memory configuration for all other agents.
+    # 禁用面向无国籍执行的每个路径记忆智能体，
+    # 同时保留全局记忆配置所有其它路径智能体。
     memory_enabled: bool = True
-    # Optional binding to GitHub repositories so this agent can respond to
-    # webhook events from the gateway dispatcher. None means "no GitHub
-    # integration", which is the case for every existing agent.
+    # 可选约束性 GitHub 仓库是这样智能体能够响应 Webhook
+    # 事件引起的影响网关调度员 None 意思是"不，我...
+    # " ."我...". GitHub 综合”,每个现有智能体。
     github: GitHubAgentConfig | None = None
 
 
-# Fields explicitly managed by agent-update surfaces. Anything else declared
-# on :class:`AgentConfig` — currently ``github``, and any future field — is
-# preserved verbatim by :func:`preserve_non_managed_fields` so update surfaces
-# do not silently drop hand-authored configuration. Some surfaces expose only a
-# subset of these managed fields (for example, the harness ``update_agent``
-# tool does not accept model-behavior arguments), so they must carry their
-# unsupported managed fields forward explicitly when rewriting config.yaml.
-# ``name`` is included because updaters always re-emit it from the directory
-# name (it must never come from the request body).
+# 由代理更新的表面明确管理。在: class: `AgentConfig`
+# 上申报的任何东西—— 目前 ``github`` 和任何未来的字段—— 都
+# 用: func克: `preserve_non_managed_fields`
+# 字段来逐字保存， 因此更新的表面不会默地放下手写的配置。 有些表面只
+# 暴露这些管理字段的子集(例如: 绳子 ``update_agent`` )
+# 工具不接受模式行为参数，因此它们在重写
+# config.yaml 时必须明确将非支持的管理字段向前移动。
+# ``name`` 被包含在内，因为更新者总是
+# 从目录名中重新发送(它决不能来自请求正文).
 MANAGED_AGENT_CONFIG_FIELDS: frozenset[str] = frozenset(
     {
         "name",
@@ -317,8 +317,8 @@ def resolve_agent_dir(name: str, *, user_id: str | None = None) -> Path:
     paths = get_paths()
     effective_user = user_id or get_effective_user_id()
     user_path = paths.user_agent_dir(effective_user, name)
-    # Require config.yaml to confirm this is a genuine agent directory,
-    # not a leftover from memory/storage writes (see #3390).
+    # 要求 config.yaml 确认这是真智能体
+    # 目录，而不是内存/存储所留下的(见#3390.
     if user_path.exists() and (user_path / "config.yaml").exists():
         return user_path
 
@@ -351,7 +351,7 @@ def load_agent_config(name: str | None, *, user_id: str | None = None) -> AgentC
     """
     if name is None:
         return None
-    # Lazy import: the store package imports back from this module.
+    # 懒惰导入:商店包从本模块导入回。
     from deerflow.persistence.agents import get_agent_store
 
     return get_agent_store().get(name, user_id=user_id)
@@ -378,10 +378,10 @@ def load_agent_soul(agent_name: str | None, *, user_id: str | None = None) -> st
         soul_path = get_paths().base_dir / SOUL_FILENAME
         if not soul_path.exists():
             return None
-        # ``utf-8-sig`` drops the BOM a Windows editor (Notepad, PowerShell 5.1)
-        # prepends. ``str.strip()`` does not remove U+FEFF, so reading this as
-        # plain ``utf-8`` would make the mark the first character of the text
-        # injected into the lead agent's system prompt.
+        # ``utf-8-sig`` 将 BOM Windows编辑器(
+        # Notepad, PowerShell 5.1) 预置器
+        # ``str.strip()`` 的去除U+ FEFF,因此读这个为平平平
+        # ``utf-8``,将使标记成为注入到铅智能体的文本的第一个字符的提示。
         content = soul_path.read_text(encoding="utf-8-sig").strip()
         return content or None
     from deerflow.persistence.agents import get_agent_store

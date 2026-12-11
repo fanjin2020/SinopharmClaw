@@ -39,17 +39,17 @@ def model_visible_location(url: str | None) -> str | None:
     if not url:
         return None
     if url == VIRTUAL_PATH_PREFIX or url.startswith(VIRTUAL_PATH_PREFIX + "/"):
-        # Exact virtual root or a slash-delimited descendant. A plain prefix
-        # match would also admit siblings such as ``/mnt/user-data-backups``,
-        # leaking the deployment's directory layout into model-visible text.
+        # 精确的虚拟根或被斜线所限制的后人。 平面前缀匹配也会接纳
+        # 兄弟姐妹， 如 ``/mnt/user-data-backups``,
+        # 将部署的目录布局泄露到可模式可见的文本中。
         return url
     try:
         scheme = urlparse(url).scheme
     except ValueError:
         return None
     if not scheme or scheme in ("file", "data", "blob") or (len(scheme) == 1 and scheme.isalpha()):
-        # Bare host path, ``file://`` URI, inline payload, browser-local
-        # object, or Windows drive path.
+        # 赤出主机路径 ``file://`` URI,内置请
+        # 求数据，浏览器-本地对象，或Windows驱动路径。
         return None
     return url
 

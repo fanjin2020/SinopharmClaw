@@ -114,7 +114,7 @@ describe("authenticated workspace preferences", () => {
           reasoning_effort: "high",
         },
       });
-      // A later unrelated write must not restore the stale display setting.
+      // 后期不相关的书写不能恢复已过时的显示设置。
       act(() => updateLocalSettings("tokenUsage", { headerTotal: false }));
       expect(getLocalSettings().projectsDisplayMode).toBe("flat");
       await act(async () => {
@@ -274,7 +274,7 @@ describe("authenticated workspace preferences", () => {
 
   it("does not write an unchanged cache back in response to a storage event", async () => {
     mocks.fetch.mockResolvedValue(Response.json({ mode: "pro" }));
-    // Each HTTP request needs its own readable Response body.
+    // 每个 HTTP 请求都需要自己的可读反应机构。
     mocks.fetch.mockImplementation(async () => Response.json({ mode: "pro" }));
     render(<Workspace />);
     await screen.findByText("true:default:pro");

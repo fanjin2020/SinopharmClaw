@@ -52,13 +52,13 @@ def _has_index(table: str, name: str) -> bool:
 def upgrade() -> None:
     from deerflow.persistence.migrations._helpers import safe_add_column
 
-    # Denormalized run origin (NULL = interactive or legacy) and the per-thread
-    # change clock index used by unread checks.
+    # 非正态运行源 NULL = 交互或遗
+    # 留)和未读检查使用的每行变化时钟索引。
     safe_add_column("runs", sa.Column("origin_kind", sa.String(32), nullable=True))
     if not _has_index("runs", "ix_runs_thread_change_seq"):
         op.create_index("ix_runs_thread_change_seq", "runs", ["thread_id", "change_seq"])
 
-    # Per-user read markers.
+    # 用户读取标记。
     if not _has_table("thread_read_markers"):
         op.create_table(
             "thread_read_markers",
@@ -71,7 +71,7 @@ def upgrade() -> None:
     if not _has_index("thread_read_markers", "ix_thread_read_markers_thread_id"):
         op.create_index("ix_thread_read_markers_thread_id", "thread_read_markers", ["thread_id"])
 
-    # Per-user monotonic read clock, one row per user.
+    # 用户单音读取时钟，每用户一行。
     if not _has_table("thread_read_versions"):
         op.create_table(
             "thread_read_versions",
@@ -80,7 +80,7 @@ def upgrade() -> None:
             sa.PrimaryKeyConstraint("user_id", name="pk_thread_read_versions"),
         )
 
-    # Durable lifecycle events for the originating chat.
+    # 持续使用周期事件用于原声聊天。
     if not _has_table("scheduled_task_events"):
         op.create_table(
             "scheduled_task_events",

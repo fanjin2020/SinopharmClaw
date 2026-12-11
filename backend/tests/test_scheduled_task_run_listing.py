@@ -90,9 +90,9 @@ def test_summary_is_bounded():
     assert run_summary(None) is None
 
 
-# The final reply of run 1 of the live acceptance task (ux-audit/impl/live/S5-runs.json,
-# task-run-f83bbe9076644db0b7cf4907e9911d08, thread c18ee7af-…), recorded on DeepSeek Flash.
-# Demo data; the names are fictional.
+# 现场接收任务第1跑的最后答复(ux-audit/impl/live/)S5-runs.json,任务运行
+# -f83bbe9076644db0b7cf4907e9911d08, 会话记录在 DeepSeek 闪电
+# 德莫数据。名字为虚构。
 LIVE_RUN_1_REPLY = (
     "清单中还有 2 项未完成：\n\n"
     "- **Publish the Docker image** — 负责人：Sam Okafor\n"
@@ -105,24 +105,24 @@ LIVE_RUN_2_REPLY = "已按停止规则暂停该定时任务：清单中所有条
 def test_a_lead_in_line_carries_the_list_that_follows_it():
     from deerflow.persistence.scheduled_task_runs.sql import run_summary
 
-    # Recorded live: the first line alone ("清单中还有 2 项未完成：") said nothing.
+    # 真实运行记录表明，首行 “清单中还有 2 项未完成：” 本身没有提供待办内容。
     assert run_summary(LIVE_RUN_1_REPLY) == "清单中还有 2 项未完成：Publish the Docker image — 负责人：Sam Okafor；Post the release notes — 负责人：Nora Lind"
-    # A first line that is a full sentence (colon inside, not at the end) stays as it is.
+    # 第一行为满句(结肠入内，不是出尾)则会保持原样。
     assert run_summary(LIVE_RUN_2_REPLY) == LIVE_RUN_2_REPLY
 
 
 def test_lead_in_list_variants():
     from deerflow.persistence.scheduled_task_runs.sql import run_summary
 
-    # No list after the colon: the line is returned unchanged.
+    # 结号后没有列表:行返回不变。
     assert run_summary("Two items are still open:\n\nSee the checklist for details.") == "Two items are still open:"
     assert run_summary("还有 2 项未完成：") == "还有 2 项未完成："
-    # Numbered list, English: "; " between items, a space after the colon.
+    # 编号列表，英文: ";" 在项目之间，一个在冒号后的位置。
     assert run_summary("Still open:\n1. Publish the image — Sam\n2) Post the notes — Nora\n\nNothing else changed.") == "Still open: Publish the image — Sam; Post the notes — Nora"
-    # Markdown bold, links, code and task checkboxes are stripped from the items; the list ends at the first prose line.
+    # 标出粗体，链接，代码和任务复选框从项目中剥去。列表以第一出品行为结束。
     assert run_summary("**Open items:**\n\n- [ ] **Publish** the [image](https://example.test) — `Sam`\n* [x] Post the notes — Nora\nThat is all.\n- not part of it") == "Open items: Publish the image — Sam; Post the notes — Nora"
-    # The script of the summary text picks the separator, also with an ASCII colon,
-    # which keeps a space after it (a full-width "：" does not need one).
+    # 摘要文本的脚本选择了分隔符，也带有 ASCII 克
+    # 号，它之后保留了一块空格(一个全宽":"不需要".
     assert run_summary("未完成的条目:\n- 发布镜像\n- 发布说明") == "未完成的条目: 发布镜像；发布说明"
 
 

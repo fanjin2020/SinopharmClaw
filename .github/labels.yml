@@ -1,22 +1,22 @@
-# Declarative label source of truth for DeerFlow.
+# 声明性标签来源真相 DeerFlow.
 #
-# This file is the single source of truth for repository labels used by the
-# auto-labeling workflow (.github/workflows/triage.yml). Auto-labelers can only
-# apply labels that already exist, so every label applied by that workflow MUST
-# be declared here; scripts/check_label_declarations.py enforces that pair.
+# 此文件是自动标签工作流程(.github/workflows/
+# triage.yml )所使用的寄存器标签的单一真伪来源。 自动标签只能应用已经
+# 存在的标签，因此该工作流程所应用的每个标签 MUST 在此被声明。脚本/
+# check_label_declarations.py 强制执行该对。
 #
-# Apply with:  uv run --with pyyaml python scripts/sync_labels.py [--repo OWNER/NAME]
-# CI keeps it in sync via .github/workflows/label-sync.yml (runs on changes here).
+# 应用:uv跑 --with pyyaml python脚本/ sync_labels.py [--repo OWNER / NAME ]
+# CI 通过.github/workflows/ label-sync.yml 保持同步(运行于此处的更改上).
 #
-# Sync is additive/update-only: it creates or updates the labels listed below
-# and never deletes labels that are not listed.
+# 同步是添加/更新的:它创建或更新以
+# 下所列标签，绝不删除未列出的标签。
 #
 # Color = 6-digit hex without the leading '#'.
 
 labels:
-  # ── Type ─────────────────────────────────────────────────────────────────
-  # Mostly GitHub defaults; declared here so colors/descriptions stay stable
-  # and so issue templates can rely on them existing.
+  # QQ Type 大部分 GitHub
+  # 默认。在此声明，颜色/描述保持稳
+  # 定，因此出问题模板可以依赖它们存在。
   - name: bug
     color: d73a4a
     description: Something isn't working
@@ -30,8 +30,8 @@ labels:
     color: d876e3
     description: Further information is requested
 
-  # ── Area (auto, by changed paths — see workflows/triage.yml) ──────────────
-  # Mirrors the "Surface area" section of the pull request template.
+  # QQ区域(自发，由已改变路径来进行——参见工作流程/
+  # triage.yml ) QQ镜像了拉出请求模板的"沙面区域"部分。
   - name: "area:frontend"
     color: c5def5
     description: Next.js frontend under frontend/
@@ -60,7 +60,7 @@ labels:
     color: c5def5
     description: Dependency manifests / lockfiles
 
-  # ── Size (auto, by additions + deletions — see workflows/triage.yml) ──────
+  # ++删除的自发大小 – 参见工作流程/ triage.yml + +.
   - name: "size/XS"
     color: "009900"
     description: PR changes < 20 lines
@@ -77,7 +77,7 @@ labels:
     color: ee5500
     description: PR changes 700+ lines
 
-  # ── Risk (auto, by changed paths — see workflows/triage.yml) ──────────────
+  # 风险(自动，按已改变的路径)——见工作流程/ triage.yml ——
   - name: "risk:low"
     color: 0e8a16
     description: "Low risk: docs / i18n / assets only"
@@ -88,7 +88,7 @@ labels:
     color: b60205
     description: "High risk: backend API, agents, sandbox, auth, deps, CI"
 
-  # ── Priority (manual) ─────────────────────────────────────────────────────
+  # ── 手动设置的优先级 ──
   - name: P0
     color: b60205
     description: Critical priority
@@ -99,7 +99,7 @@ labels:
     color: e99695
     description: Normal priority
 
-  # ── Status (auto + manual) ────────────────────────────────────────────────
+  # ++ 状态(自动+ 手册) ++
   - name: needs-triage
     color: fef2c0
     description: Awaiting maintainer triage
@@ -113,7 +113,7 @@ labels:
     color: 5319e7
     description: A maintainer is reviewing this PR
 
-  # ── Contributor ───────────────────────────────────────────────────────────
+  # ── 贡献者 ──
   - name: first-time-contributor
     color: c2e0c6
     description: First contribution to this repository — be welcoming

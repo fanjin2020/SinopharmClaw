@@ -7,12 +7,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * An active goal as the backend judges one (`status` "active"), so a
- * malformed or inactive `goal` in history, worker frames or a status read
- * never renders, and the bar and the edit lock agree with the server. POST
+ * 主动目标作为后端判断一个 `status` "活"),
+ * 因此在历史，工人帧或状态读取中出现畸形或不活动
+ * `goal`,从未使出，而栏和编辑锁与服务器一致。 POST
  * /state and run input can store one without `created_at`/`updated_at`.
- * `goal_outcome` is not folded here: only the worker's clear writes it,
- * never through `updates`.
+ * 此处 `goal_outcome` 不折叠:只
+ * 有工人写得清楚，从未通过 `updates`.
  */
 export function isGoalState(value: unknown): value is GoalState {
   return (
@@ -73,8 +73,8 @@ function mergeToolArtifacts(
   incoming: unknown,
 ): ArtifactEntry[] | undefined {
   if (!Array.isArray(incoming)) return undefined;
-  // Same-handle updates replace metadata without moving first-seen order.
-  // Capture can append a retention directive after its entries.
+  // 同手更新替换元数据而无需移动一眼顺序。
+  // 抓取可以附加一个保存指令在其条目后。
   const byHandle = new Map<string, ArtifactEntry>();
   for (const item of [...(existing ?? []), ...incoming]) {
     if (isArtifactEntry(item)) byHandle.set(item.handle, item);
@@ -97,14 +97,14 @@ function mergeToolArtifacts(
 }
 
 /**
- * Fold a LangGraph `updates` frame into the state fields rendered by the chat
- * UI. Updates are grouped by node name and carry reducer inputs, not complete
- * state snapshots, so these fields must mirror the reducers in
- * `deerflow.agents.thread_state` rather than being shallowly assigned.
+ * 将 a LangGraph `updates` 帧被倒入聊天
+ * UI 所渲染的状态域。 更新按节点名称和载减输入来分组，不完全
+ * 的状态快照，因此这些域必须反射 `deerflow.agents.thread_state`
+ * 中被简化的被分配到浅薄的状态域。
  *
- * `messages` is deliberately excluded. The SDK's `messages-tuple` manager owns
- * chunk assembly and same-id replacement; applying the node's messages update
- * through `mutate` as well would duplicate messages and bypass chunk merging.
+ * 故意排除 `messages`. SDK 的
+ * `messages-tuple` 管理器拥有块组装和同位相换。 应用节点
+ * 的更新消息通过 `mutate` 也会重复信件并绕行块合并。
  */
 export function reduceThreadStateUpdates(
   previous: AgentThreadState,
@@ -147,8 +147,8 @@ export function reduceThreadStateUpdates(
       }
     }
 
-    // DeerFlow's merge_todos treats null as "this node did not touch todos"
-    // and an empty list as an explicit clear.
+    // DeerFlow ' merge_todos 将"这个节点没有触摸到todo" null 视为""""""""""""""""""""""""""""""""""""""""""""""""
+    // """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
     if (
       Object.hasOwn(update, "todos") &&
       update.todos !== null &&
@@ -158,7 +158,7 @@ export function reduceThreadStateUpdates(
       hasPatch = true;
     }
 
-    // merge_goal likewise preserves the prior goal for null writes.
+    // merge_goal 同样保留了先前的目标: null 写作。
     if (
       Object.hasOwn(update, "goal") &&
       update.goal !== null &&

@@ -26,44 +26,44 @@ from deerflow.agents.thread_state import ArtifactEntry
 _HANDLE_PREFIX = "art_"
 _HANDLE_LENGTH = 8
 
-# Virtual sandbox path prefix (used by local stdio MCP servers whose files live
-# inside the mounted user-data tree).
+# 虚拟沙箱路径前缀(被本地stdio MCP
+# 服务器所使用，其文件活在挂载的用户数据树内。
 _SANDBOX_PATH_PREFIX = "/mnt/user-data/"
 _SANDBOX_PATH_PATTERN = re.compile(r"/mnt/user-data/\S+")
 
-# Delimiters a tool result may wrap a path in. A delimited span is one value, so a
-# filename inside it keeps its spaces; the bare token scan below keeps its
-# whitespace boundary, because nothing tells it where such a name would end.
+# 分隔符 a工具结果可能将路径包入。 划定的跨度是一个值，
+# 因此它内部的文件名会保留它的空格。 光子扫描会保留它
+# 的白相空间边界， 因为没有任何东西显示它会结束这个名称。
 _REF_QUOTE_DELIMITERS = {'"': '"', "'": "'", "`": "`", "“": "”", "‘": "’", "「": "」", "『": "』"}
 _REF_LINE_BOUNDARY_PATTERN = re.compile(r"[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
 _SPAN_BARE = "bare"
 _SPAN_QUOTED = "quoted"
 _SPAN_UNTERMINATED = "unterminated"
 
-# Scan complete URLs before checking the path, so extensions in query strings
-# cannot truncate a reference or turn a non-file URL into a file artifact.
+# 在检查路径之前扫描完整的URL,因此查询字符串中的扩展不能截
+# 断一个引用，也不能将一个非文件 URL 变成一个文件的产物。
 _REMOTE_URL_PATTERN = re.compile(r"https?://[^\s\"'`<>]+")
 _REMOTE_FILE_EXTENSION_PATTERN = re.compile(r"\.(?:png|jpg|jpeg|gif|html|pdf|csv|json|txt|log|md|xlsx?|docx?|zip)\Z", re.IGNORECASE)
 
-# Structured-content keys whose string values are treated as concrete
-# references (paths, URLs, remote task ids) rather than opaque payload.
-# Deliberately excludes generic result keys such as `output`/`outputs`: their
-# values are usually prose, and path-shaped refs inside them are already caught
-# by the free-text scan over tool content.
+# 结构化内容键，其字符串值被作为具体参考(路径,
+# URL,远程任务ID)而不是不透明请求数据处理。
+# 故意排除通用结果键，如 `output` /
+# `outputs`:它们的值通常是活字，其内部的
+# 路径形回放已经被自由文本扫描到工具内容上被捕获。
 _STRUCTURED_REF_KEYS = frozenset({"file", "files", "file_path", "path", "url", "urls"})
 _STRUCTURED_TASK_KEYS = frozenset({"task_id", "job_id"})
 
-# Characters stripped from detected refs: prose punctuation plus the closing
-# quotes/brackets/backticks that markdown- and JSON-formatted tool output
-# commonly wraps paths in, including CJK punctuation. `\S+` would otherwise
-# consume them into `real_ref`.
+# 从检测到的回放中剥去的字符:取出道具的出声标出后加
+# 上收尾引号/括号/回放，并 JSON -格式化工具
+# 输出通常会将路径包裹在其中，包括 CJK 出声标出
+# `\S+`,否则会消耗到 `real_ref`.
 _REF_TRAILING_NOISE_CHARS = ".,;:)]}\"'`\u3002\uff0c\uff1b\uff1a\u3001\uff09\u3011\u300b\u300d\u300f\u201d\u2019"
 _REF_CLOSING_DELIMITERS = {")": "(", "]": "[", "}": "{", "）": "（", "】": "【", "》": "《", "」": "「", "』": "『", "”": "“", "’": "‘"}
 
-# Content-block and structured-key refs are trusted only in these shapes.
-# `data:`/`blob:` URIs can carry arbitrarily large embedded payloads (MCP
-# embedded resources) that must never enter thread state, tool args, or crowd
-# out the render budget; other schemes are equally unresolvable downstream.
+# 内容块和结构化键回放只信任这些形状。
+# `data:` / `blob:` 铀RI可以任意携带大型
+# 嵌入式有效载荷 MCP,而这种有效载荷绝不能进入会话状态，
+# 工具的正弦，或者挤出所提供预算。其他计划同样无法解决下游。
 
 _ARTIFACT_RENDER_CHAR_BUDGET = 3000
 _STRUCTURED_DATA_MAX_BYTES = 4096
@@ -152,8 +152,8 @@ def _strip_ref_trailing_noise(raw: str) -> str:
             unmatched_openers[char] += 1
         elif (opener := _REF_CLOSING_DELIMITERS.get(char)) and unmatched_openers[opener]:
             unmatched_openers[opener] -= 1
-            # An opener outside the detected token is prose; an opener inside
-            # it makes this closer part of a literal directory name or URL.
+            # 被检测到的符号外的开口是道出。其内开口使
+            # 这个字形目录名称更接近的部分或 URL.
             end = max(end, index + 1)
     return raw[:end]
 
@@ -171,8 +171,8 @@ def _classify_span(text: str, start: int) -> tuple[str, int | None]:
         return _SPAN_BARE, None
     line_break = _REF_LINE_BOUNDARY_PATTERN.search(text, start)
     line_end = line_break.start() if line_break else len(text)
-    # Odd backslash runs escape the wrapper; even runs leave it unescaped.
-    # Exclude only the wrapper marker, without decoding backslashes in the path.
+    # 奇倒斜跑从包装上逃出。甚至跑跑也让它无法逃脱。
+    # 仅排除包装标记，不为路径中回扣解码。
     escape_start = start - 1
     while escape_start and text[escape_start - 1] == "\\":
         escape_start -= 1
@@ -209,8 +209,8 @@ def _detect_refs_in_text(text: str) -> list[dict[str, str]]:
         cursor = start + 1
         kind, span_end = _classify_span(text, start)
         if kind == _SPAN_UNTERMINATED:
-            # The opener says the path runs past this point or onto another line; a
-            # whitespace-truncated prefix would name a file that does not exist.
+            # 打开者说路径会经过此点或到另一行。一个白
+            # 空空间的通缩前缀会给一个不存在的文件取名。
             continue
         if kind == _SPAN_QUOTED:
             assert span_end is not None
@@ -395,10 +395,10 @@ def extract_artifacts_from_result(
     seen_refs: set[str] = set()
 
     def _add_unique(**fields: Any) -> None:
-        # Several sources can surface the same ref for one result — e.g. the
-        # conversion layer's ``resource_links`` channel plus the placeholder
-        # text it wrote into a content block. Keep the first entry per ref so
-        # one resource never gets two handles; earlier (typed) sources win.
+        # 多个源可以对一个结果 e.g 进行相同的回放。 转换层的
+        # ``resource_links`` 通道加上它写入
+        # 内容块的占位符文本。 保留每个回放的第一个条目， 这样一
+        # 个资源就永远得不到两个手柄。 更早( 类型d) 源胜出。
         if fields["real_ref"] in seen_refs:
             return
         seen_refs.add(fields["real_ref"])
@@ -452,9 +452,9 @@ def extract_artifacts_from_result(
         block_type = block.get("type", "")
 
         if block_type in {"file", "image"}:
-            # Standard LangChain blocks keep URL/MIME at the top level. Select
-            # one shape before validation so conflicting legacy fields cannot
-            # replace an invalid standard URL or supply unrelated MIME metadata.
+            # 标准 LangChain 区块在顶层保存 URL / MIME.
+            # 在验证之前选择一个形状，这样相冲突后遗留的字段不能取
+            # 代无效的标准 URL 或供应无关的标准 MIME (元数据。
             source = block if "url" in block else block.get("source") or {}
             if not isinstance(source, dict):
                 continue

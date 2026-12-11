@@ -21,20 +21,20 @@ _MINIMAL_SKILL_MD = "---\nname: demo\ndescription: A demo skill\n---\n\nBody.\n"
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
-        # A single `evals/fixtures/` segment: the behaviour that already worked.
+        # 单曲 `evals/fixtures/` 段:已经奏效的行为。
         ("evals/fixtures/blocked/SKILL.md", True),
         ("evals/fixtures/blocked/scripts/run.py", True),
-        # The fixtures directory itself is not *under* it.
+        # 测试夹具目录本身没有被*under*它。
         ("evals/fixtures", False),
-        # An earlier plain `evals` segment must not mask a later `evals/fixtures`.
+        # 更早平地 `evals` 段不得掩盖后地 `evals/fixtures`.
         ("evals/cases/inner/evals/fixtures/blocked/SKILL.md", True),
         ("evals/cases/inner/evals/fixtures", False),
-        # Same depth as the row above, only the leading directory differs: this
-        # isolates the short circuit from path depth.
+        # 与上行的深度相同，只有主目录
+        # 不同:这隔离了短路与路径深度。
         ("evals/fixtures/inner/evals/fixtures/blocked/SKILL.md", True),
-        # More than two `evals` segments.
+        # 超过两段 `evals` 段).
         ("evals/cases/a/evals/cases/b/evals/fixtures/blocked/SKILL.md", True),
-        # No `evals` segment, or no `fixtures` directly after one.
+        # 编号 `evals`,或一后为 `fixtures`.
         ("SKILL.md", False),
         ("scripts/run.py", False),
         ("evals/cases/inner/SKILL.md", False),

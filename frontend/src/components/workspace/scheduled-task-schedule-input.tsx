@@ -95,7 +95,7 @@ export function ScheduledTaskScheduleInput({
   initial: ScheduleValue;
   onChange: (value: ScheduleValue) => void;
   scheduleTypeLocked?: boolean;
-  /** Server floor for intervals (`/api/features`); the default when unknown. */
+  /** 间隔的服务器层 `/api/features`;未知时的默认。 */
   minIntervalSeconds?: number;
 }) {
   const { t, locale } = useI18n();
@@ -123,10 +123,10 @@ export function ScheduledTaskScheduleInput({
       : "",
   );
 
-  // Minute-precision wall time cannot retain seconds or identify the later
-  // occurrence of a repeated DST time. Keep the mounted task's original
-  // instant while its schedule fields match, even if the parent echoes edits
-  // back through initial. Task switches remount this component with a key.
+  // 分钟精度墙时间不能保留秒数或识别重复时间
+  // DST 的后发时间。在任务调度字段匹配时，
+  // 保持挂载任务的原始瞬间，即使母进程通过初
+  // 始编辑回放。任务切换器会用密钥重挂此组件。
   const [initialOnce] = useState(() =>
     initial.schedule_type === "once" && initial.schedule_spec.run_at
       ? {
@@ -151,16 +151,16 @@ export function ScheduledTaskScheduleInput({
     : null;
   const invalidOnceTime = scheduleType === "once" && !!runAtLocal && !onceRunAt;
 
-  // Hold the latest onChange in a ref so the effect below does not depend on
-  // it. This avoids a re-render loop: if the parent passes an inline
-  // onChange (new reference each render), depending on it directly would
-  // re-fire the effect every render and call onChange again, looping.
+  // 以回放方式保存最新 onChange, 以便以下效果不
+  // 取决于它。 这避免了重发回放循环: 如果母体通过内线
+  // onChange ( 每个输入新引用), 则直接重新
+  // 点出每次渲染和调用 onChange 的效果， 循环。
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  // Emit on every change including mount. On mount this syncs the parent with
-  // the browser-detected timezone and the canonicalized cron, so the submitted
-  // value always matches what the user sees in the preview.
+  // 发送每个更改， 包括挂载。 挂载时， 父程序
+  // 会与浏览器检测到的时区和被扫描的克通同步，
+  // 因此所提交的值总是与用户在预览中看到的匹配。
   useEffect(() => {
     if (scheduleType === "once") {
       const unchanged =
@@ -174,9 +174,9 @@ export function ScheduledTaskScheduleInput({
       return;
     }
     if (scheduleType === "interval") {
-      // Existing API-approved intervals may be below the default UI floor.
-      // Preserve their cadence on edit/duplicate until the amount or unit is
-      // explicitly changed; the server owns the configurable minimum.
+      // 现有 API - 批准的间隔可能低于默认 UI 下限。
+      // 在编辑/复制时保留其粗略性，直到明确更
+      // 改数量或单位。服务器拥有可配置最小值。
       const amount = intervalEdited
         ? clampIntervalAmount(intervalAmount, intervalUnit, minIntervalSeconds)
         : intervalAmount;
@@ -224,7 +224,7 @@ export function ScheduledTaskScheduleInput({
         merged.dayOfMonth = 1;
       }
       if (next === "custom" && preset !== "custom") {
-        // Open the current schedule, not a daily fallback or an older draft.
+        // 打开当前时刻表，不做每日回退或更老的草稿。
         merged.raw = serializeCron(preset, prev);
       }
       return merged;
@@ -400,8 +400,8 @@ export function ScheduledTaskScheduleInput({
             max={maxIntervalAmount(intervalUnit)}
             value={intervalAmountText}
             onChange={(e) => {
-              // Do not clamp on every keystroke: typing 90 would otherwise
-              // become 9 -> 60, then 600. Emit/blur still apply the floor.
+              // 不要夹住每根键盘:打出90字就会变成9->60,
+              // 然后是600。Emit/blur仍然在使用下一层。
               const raw = e.target.value;
               setIntervalEdited(true);
               setIntervalAmountText(raw);

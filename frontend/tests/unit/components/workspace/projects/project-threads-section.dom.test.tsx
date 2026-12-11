@@ -7,7 +7,7 @@ import { I18nProvider } from "@/core/i18n/context";
 import type { ProjectThreadsQueryResult } from "@/core/projects";
 import type { ProjectThread } from "@/core/projects/types";
 
-// Keep the row links inert under happy-dom; only the href wiring matters.
+// 将行链接保持为活泼的幸福。只有花花线线很重要。
 rs.mock("next/link", () => {
   const MockLink = ({
     href,
@@ -68,8 +68,8 @@ describe("ProjectThreadsSection", () => {
     const rowDivs = [...links].map((link) => link.firstElementChild);
     expect(rowDivs[0]?.classList.contains("border-b")).toBe(true);
     expect(rowDivs[1]?.classList.contains("border-b")).toBe(true);
-    // Only the final data row drops the divider — the check must hold even
-    // when virtualization mounts just a window of rows.
+    // 只有最后的数据行会放下分页符——即使
+    // 虚拟化只挂一行窗口，检查也必须被持有。
     expect(rowDivs[2]?.classList.contains("border-b")).toBe(false);
   });
 

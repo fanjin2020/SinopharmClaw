@@ -20,7 +20,7 @@ def test_make_history_key_is_stable_and_scoped():
     k2 = make_history_key("ckpt-hist:v1:db0", "t1", "", "c1", "messages")
     assert k1 == k2
     assert k1.startswith("ckpt-hist:v1:db0:t1:")
-    # ns / checkpoint / channel each change the key
+    # ns / 检查点 / 信道每个更改密钥
     assert k1 != make_history_key("ckpt-hist:v1:db0", "t1", "sub", "c1", "messages")
     assert k1 != make_history_key("ckpt-hist:v1:db0", "t1", "", "c2", "messages")
     assert k1 != make_history_key("ckpt-hist:v1:db0", "t1", "", "c1", "todos")
@@ -67,7 +67,7 @@ def test_caller_mutation_after_set_does_not_leak():
 def test_lru_evicts_oldest_and_counts():
     cache = MemoryCheckpointHistoryCache(max_entries=2)
     cache.set_many({"a": _entry("a"), "b": _entry("b")})
-    cache.get_many(["a"])  # refresh a
+    cache.get_many(["a"])  # 刷新一个
     cache.set_many({"c": _entry("c")})  # evicts b
     assert cache.get_many(["b"]) == {}
     assert cache.get_many(["a"]) != {}
@@ -88,8 +88,8 @@ def test_delete_thread_purges_only_that_thread():
     prefix = "ckpt-hist:v1:db0"
     t1_keys = [make_history_key(prefix, "t1", "", f"c{i}", "messages") for i in range(3)]
     t2_key = make_history_key(prefix, "t2", "", "c0", "messages")
-    # A thread_id that is a prefix of another must not over-match: the stem
-    # ends with ':' so "t1" never matches "t10"'s keys.
+    # A thread_id,是另一个的前缀，不能过分相配:
+    # 干子以":"结尾，所以"t1"永远不匹配"t10"的键。
     t10_key = make_history_key(prefix, "t10", "", "c0", "messages")
     cache.set_many({k: _entry(k) for k in [*t1_keys, t2_key, t10_key]})
 

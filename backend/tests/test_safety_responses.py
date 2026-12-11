@@ -90,7 +90,7 @@ async def test_sdk_safety_calls_removed_from_replay(sdk_model, streaming, argume
     cleaned = update["messages"][0]
     assert not cleaned.tool_calls and not cleaned.invalid_tool_calls
     assert cleaned.response_metadata == original.response_metadata
-    assert original.tool_calls or original.invalid_tool_calls  # no mutation
+    assert original.tool_calls or original.invalid_tool_calls  # 无变异
     assert runtime.context["stop_reason"] == "safety_capped"
     assert cleaned.additional_kwargs["safety_termination"]["suppressed_tool_call_count"] == 1
     history = [HumanMessage(content="probe"), cleaned, HumanMessage(content="continue")]

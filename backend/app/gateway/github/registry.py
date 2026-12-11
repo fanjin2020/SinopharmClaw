@@ -62,13 +62,13 @@ class GitHubAgentMatch:
     trigger: GitHubTriggerConfig
 
 
-# Cache: (signature, registry). ``signature`` is the store's opaque change
-# token — identical token → registry is still valid, skip the reload.
+# 快取 (签名， 注册) ``signature`` 是
+# 商店的不透明更改符-同名符- 注册仍然有效， 跳过重载。
 _Registry = dict[tuple[str, str], list[GitHubAgentMatch]]
 _cache: tuple[Hashable, _Registry] | None = None
-# Threading lock (not asyncio): build_github_agent_registry is invoked
-# from asyncio.to_thread in the dispatcher, so the lock is acquired on
-# the worker thread. A plain Lock is the right primitive here.
+# 绳锁(不是Ayncio): build_github_agent_registry
+# 是从调度器 asyncio.to_thread
+# 中被引用的，所以锁被获得在工人上线程。 平原锁在这里是右原始。
 _cache_lock = threading.Lock()
 
 
@@ -90,10 +90,10 @@ def _build_index(agents: list[tuple[str, AgentConfig]]) -> _Registry:
             for event, override in binding.triggers.items():
                 resolved = _resolved_trigger(event, {event: override})
                 if resolved is None:
-                    # ``_resolved_trigger`` only returns None when the
-                    # event is not in the dict we passed — by construction
-                    # it is here, so this branch is unreachable. Keep the
-                    # guard for type-checker happiness.
+                    # ``_resolved_trigger``
+                    # 只有在事件不在我们通过的地道时才返回
+                    # None ——通过建造它就在这里，所以这
+                    # 个分行是无法到达的，保持守住打字员的幸福。
                     continue
                 index.setdefault((binding.repo, event), []).append(GitHubAgentMatch(user_id=user_id, agent=cfg, trigger=resolved))
     return index

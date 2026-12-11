@@ -31,7 +31,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from starlette.requests import Request
 
-# Pre-import so the router's lazy imports are cached no-ops under the gate.
+# 预先进口，所以路由器的懒惰进口在门下被缓存出"无".
 import deerflow.persistence.models  # noqa: F401
 from app.gateway.auth import login_throttle
 from app.gateway.routers import auth as auth_router
@@ -94,7 +94,7 @@ async def test_locked_ip_policy_resolution_does_not_block_loop(store) -> None:
     """A locked IP floods the endpoint: every request resolves the policy on
     the way to 429, and that resolution must stay off the event loop."""
     for _ in range(_POLICY["max_attempts"]):
-        await store.record_failure(_CLIENT_IP, **_POLICY)  # sentence running
+        await store.record_failure(_CLIENT_IP, **_POLICY)  # 句子正在运行
 
     with pytest.raises(HTTPException) as exc_info:
         await auth_router.login_local(_request(), Response(), _form(), remember_me=True)
@@ -111,7 +111,7 @@ async def test_failed_login_recording_does_not_block_loop(store, monkeypatch) ->
             return None
 
     monkeypatch.setattr(auth_router, "get_local_provider", lambda: _Provider())
-    await store.record_failure(_CLIENT_IP, **_POLICY)  # counting, not locked
+    await store.record_failure(_CLIENT_IP, **_POLICY)  # 计数， 不锁定
 
     with pytest.raises(HTTPException) as exc_info:
         await auth_router.login_local(_request(), Response(), _form(), remember_me=True)
@@ -149,7 +149,7 @@ async def test_store_reset_and_probe_do_not_block_loop(store) -> None:
     await store.reset(_CLIENT_IP)
 
     assert await store.get(_CLIENT_IP) is None
-    await store.reset(_CLIENT_IP)  # idempotent on a clean IP
+    await store.reset(_CLIENT_IP)  # 幂等干净地 IP
 
 
 async def test_trusted_proxy_hostname_resolution_does_not_block_loop(store, monkeypatch) -> None:
@@ -169,12 +169,12 @@ async def test_trusted_proxy_hostname_resolution_does_not_block_loop(store, monk
         }
     )
     for _ in range(_POLICY["max_attempts"]):
-        await store.record_failure(_CLIENT_IP, **_POLICY)  # the forwarded client is locked
+        await store.record_failure(_CLIENT_IP, **_POLICY)  # 已锁定转发客户端
     try:
         with pytest.raises(HTTPException) as exc_info:
             await auth_router.login_local(request, Response(), _form(), remember_me=True)
     finally:
         auth_router._trusted_proxy_host_cache.clear()
 
-    # 429 proves the lockout was looked up under X-Real-IP, i.e. "localhost" resolved.
+    # 429证明，封锁是在X-Real IP, i.e 下被查获的。 " localhost "
     assert exc_info.value.status_code == 429

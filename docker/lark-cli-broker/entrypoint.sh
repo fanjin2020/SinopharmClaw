@@ -1,14 +1,14 @@
 #!/bin/sh
-# DeerFlow lark-cli broker entrypoint (Pattern B, issue #4338).
+# DeerFlow 拉克-克利经纪人入场点(Pattern B, issue #4338.).
 #
-# Dispatches to one of two modes on the broker script:
+# 向经纪人脚本上的两种模式之一发送:
 #
-#   install-shim [dest]   write the shim + runtime marker into the shared
-#                         emptyDir (init-container mode), then exit 0.
-#   serve                 run the broker HTTP server on loopback (sidecar mode).
+#   安装- sim [dest] 写 sim + 运行时标记为共享
+#                         emptyDir (init-container模式),然后出站为0.
+#   管理经纪人 HTTP 循环服务器( N)侧车服务模式)。
 #
-# The script and its shared helpers live under /opt/broker and use only the
-# Python standard library; no harness installation is needed in this image.
+# 脚本及其共享的帮助者生活在 /opt/broker 下，
+# 只使用 Python 标准库。在此图像中不需要安装被带。
 set -eu
 
 MODULE="/opt/broker/lark_broker.py"

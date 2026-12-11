@@ -7,8 +7,8 @@ import yaml
 
 def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
     """Parse a SKILL.md file, returning (name, description, full_content)."""
-    # utf-8-sig strips the BOM that Windows editors prepend, matching the
-    # runtime parser and quick_validate.py.
+    # utf-8-sig 将Windows编辑器预开的 BOM 条条取
+    # 出，与运行时剖面和 quick_validate.py 相匹配。
     content = (skill_path / "SKILL.md").read_text(encoding="utf-8-sig")
     lines = content.split("\n")
 
@@ -24,8 +24,8 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
     if end_idx is None:
         raise ValueError("SKILL.md missing frontmatter (no closing ---)")
 
-    # Use the same YAML semantics as quick_validate.py and the runtime loader.
-    # Stripping quotes manually changes escaped strings, comments and block scalars.
+    # 使用与 quick_validate.py 和运行时加载器相同的 YAML 语义。
+    # 取出手动更改所逃出字符串，注释和块块分解。
     try:
         frontmatter = yaml.safe_load("\n".join(lines[1:end_idx]))
     except yaml.YAMLError as exc:

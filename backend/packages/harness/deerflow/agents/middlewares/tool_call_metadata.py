@@ -7,16 +7,16 @@ from typing import Any
 
 from langchain_core.messages import AIMessage
 
-# Content block types that provider adapters re-serialize as tool calls,
-# mapped to the keys (in priority order) holding the id that pairs with
-# ``AIMessage.tool_calls[*]["id"]``. These mirror the content surfaces in
-# ``tool_call_args``. Anthropic re-emits a ``tool_use`` block whose id is
-# absent from ``tool_calls``; the OpenAI Responses input builder re-emits
-# every ``function_call``/``custom_tool_call`` block, whose ``id`` is the
-# ``fc_…`` item id and whose ``call_id`` is the tool-call id; Google GenAI
-# ``function_call`` blocks carry the tool-call id in ``id``, or none at all;
-# LangChain v1 ``tool_call``/``tool_call_chunk`` blocks convert back to any of
-# these shapes.
+# 内容块类型提供方适配器重排为工具调用，被映射到键上(按优先顺序),并持有与
+# ``AIMessage.tool_calls[*]["id"]`` 相配的ID.
+# 这些内容块与 ``tool_call_args`` 中的内容表面相映射。
+# Anthropic re-emits a ``tool_use`` 块，其id
+# 没有出现在 ``tool_calls``; OpenAI 响应输入构建器再映射
+# 每一块 ``function_call`` / ``custom_tool_call``,其
+# ``id`` 为 ``fc_…`` 项id并 ``call_id`` 为工具调用id;Google
+# GenAI ``function_call`` 块在 ``id`` 中携带工具调用id,或根本没有;
+# LangChain v1 ``tool_call`` /
+# ``tool_call_chunk`` 块会转换回任何这些形状。
 _CONTENT_TOOL_CALL_ID_KEYS: dict[str, tuple[str, ...]] = {
     "tool_use": ("id",),
     "function_call": ("call_id", "id"),
@@ -60,7 +60,7 @@ def _sync_content_tool_call_blocks(content: Any, retained_calls: list[dict[str, 
         return content
 
     retained_ids = {call["id"] for call in retained_calls if isinstance(call.get("id"), str) and call["id"]}
-    # (block, is a tool-call block, the call id it carries or None when id-less)
+    # (block,是工具呼叫块，它携带的被调用id,或者 None 当id-leased)
     entries: list[tuple[Any, bool, str | None]] = []
     for block in content:
         id_keys = _tool_call_block_id_keys(block)

@@ -92,9 +92,9 @@ class TestDetectors:
         assert [d.name for d in _DETECTORS] == ["email", "api_key", "national_id", "credit_card", "phone"]
 
     def test_cn_resident_id_with_luhn_valid_digits_not_mislabeled_as_card(self):
-        # 110105194912310150 passes both the GB 11643 checksum and Luhn; the
-        # national-id detector must claim it before the credit-card detector
-        # (review finding on #5527, reproduced at 0a2a9d0).
+        # 110105194912310150 通过了 GB )
+        # 11643 验收和Luhn;国家标识检测器必须在信用卡检测器
+        # #5527前进行申报(复核结果，转载于0a2a9d0).
         messages, _ = _run_model_call(_make_middleware(), [HumanMessage("id 110105194912310150")])
         assert f"id {ID_L150}" in messages[0].content
 
@@ -181,8 +181,8 @@ class TestDetectors:
         assert messages[0].content == original
 
     def test_willem_vector_numeric_check_digit_redacted(self):
-        # Review vector on #5527: numeric-check-digit resident ID whose digits
-        # also pass Luhn must render NATIONAL_ID, not CREDIT_CARD.
+        # 复核矢量在#5527:数字-检查-数字居民 ID,其数字也必须通过
+        # Luhn NATIONAL_ID,而不是 CREDIT_CARD.
         messages, _ = _run_model_call(_make_middleware(), [HumanMessage("id 110105197506150239")])
         assert f"id {ID_W239}" in messages[0].content
 
@@ -196,8 +196,8 @@ class TestDetectors:
         assert messages[0].content == original
 
     def test_cjk_adjacent_identifiers_redacted(self):
-        # Python \b treats CJK as word characters; the digit-aware lookarounds
-        # must still catch identifiers glued to Chinese labels.
+        # Python \b将 CJK 字字当作字。数字
+        # -意识的取景方仍必须接取粘有中国标签的标识符。
         messages, _ = _run_model_call(
             _make_middleware(),
             [HumanMessage("身份证11010519491231002X 手机号13800138000 信用卡4111 1111 1111 1111")],
@@ -227,7 +227,7 @@ class TestDetectors:
 
 
 # ---------------------------------------------------------------------------
-# Model-call boundary
+# 模拟边界
 # ---------------------------------------------------------------------------
 
 
@@ -251,11 +251,11 @@ class TestModelCallBoundary:
         assert messages[0].additional_kwargs["custom"] == "v"
 
     def test_redacted_user_message_preserves_other_fields(self):
-        # The rewrite must not drop fields it does not touch: a hand-built
-        # constructor call silently loses response_metadata and every other
-        # field outside content/id/name/additional_kwargs. The tool-result
-        # seam in this same middleware already rebuilds with model_copy for
-        # exactly that reason.
+        # 重写时不能掉入它不触及的字段:手建的构造器静默地呼叫
+        # 输 response_metadata 和所有其它字
+        # 段，其内容/id/name/ additional_kwargs
+        # 除外。这个中间件中的工具-结果接合器已
+        # 经与 model_copy 完全因为这个原因重建了。
         original = HumanMessage(
             content="alice@example.com",
             id="msg-1",
@@ -271,10 +271,10 @@ class TestModelCallBoundary:
         assert messages[0].response_metadata == {"source": "gateway"}
 
     def test_preserved_metadata_is_not_shared_with_the_original(self):
-        # model_copy is shallow: without an explicit copy the rewritten message
-        # and the original would hold the same response_metadata dict, so
-        # writing metadata on the model-facing message would mutate the
-        # request message retained in thread state.
+        # model_copy 是浅:没有明确的副本重写电
+        # 文，而原件将持有相同的 response_metadata
+        # dict,所以在模型-立面电文上写
+        # 作元数据会使保留在会话状态下的请求电文发生变异。
         original = HumanMessage(
             content="alice@example.com",
             response_metadata={"source": "gateway", "nested": {"k": "v"}},
@@ -286,9 +286,9 @@ class TestModelCallBoundary:
         assert request.messages[0].response_metadata["source"] == "gateway"
 
     def test_redaction_survives_a_content_block_that_cannot_be_copied(self):
-        # A caller can put a value whose copy raises into a block. The rewrite
-        # must still happen: letting the copy failure escape would fail the
-        # whole request open and hand raw PII to the model.
+        # 呼叫者可以将一个其副本升起的值放入块中。
+        # 重写仍然必须发生: 让副本失败逃出会使
+        # 整个请求失败， 并手生到模型上 PII。
         class NoCopy:
             def __deepcopy__(self, memo):
                 raise RuntimeError("cannot copy this block value")
@@ -345,17 +345,17 @@ class TestModelCallBoundary:
         )
         messages, _ = _run_model_call(_make_middleware(), [original])
         assert messages[0].content[0] == f"reach me at {EMAIL_ALICE}"
-        # LangChain rebuilds content blocks on construction, so compare by value.
+        # LangChain 重建了建筑上的内容块，因此按价值比较。
         assert messages[0].content[1] == image_block
         assert messages[0].content[2] == f"or {EMAIL_BOB_ORG}"
-        # The original message object is untouched.
+        # 原始消息对象未受影响。
         assert original.content[0] == "reach me at alice@example.com"
 
     def test_rebuilt_user_message_does_not_alias_the_original_content(self):
-        # _redact_content appends untouched blocks by reference, so the
-        # rebuilt message must copy the container: without the copy, mutating
-        # a non-text block on the redacted message would write through to the
-        # message kept in thread state.
+        # _redact_content 附加未
+        # 被引用的块，所以重建后的信件必须复制容
+        # 器:没有复制，在已编辑的信件上变换出一个
+        # 非文本块会写入保存在会话状态中的信件。
         image_block = {"type": "image_url", "image_url": {"url": "https://example.com/a.png"}}
         original = HumanMessage(["alice@example.com", image_block])
         messages, _ = _run_model_call(_make_middleware(), [original])
@@ -363,8 +363,8 @@ class TestModelCallBoundary:
         assert original.content[1]["image_url"]["url"] == "https://example.com/a.png"
 
     def test_json_block_payload_redacted_leafwise(self):
-        # Providers that serialize json blocks onto the text channel (MindIE)
-        # would otherwise ship the payload raw: the block has no text field.
+        # 提供方，将json块序列化到文本通道(Mindie)
+        # ,否则会将请求数据生地载运:块没有文本字段。
         original = HumanMessage(content=[{"type": "json", "json": {"email": "alice@example.com", "age": 30}}])
         messages, _ = _run_model_call(_make_middleware(), [original])
         block = messages[0].content[0]
@@ -385,15 +385,15 @@ class TestModelCallBoundary:
         assert content[0] is block
 
     def test_json_block_double_encoded_string_redacted(self):
-        # A string leaf holding serialized JSON is still just text to the
-        # detectors; the regex scan must reach inside it.
+        # 串叶所持的串叶 JSON 仍然只是给探
+        # 测器的文字。正格克扫描必须到达其内部。
         original = HumanMessage(content=[{"type": "json", "json": {"payload": '{"email": "alice@example.com"}'}}])
         messages, _ = _run_model_call(_make_middleware(), [original])
         assert messages[0].content[0]["json"]["payload"] == f'{{"email": "{EMAIL_ALICE}"}}'
 
 
 # ---------------------------------------------------------------------------
-# Tool boundary
+# 工具边界
 # ---------------------------------------------------------------------------
 
 
@@ -486,7 +486,7 @@ class TestToolBoundary:
         new_message = final.update["messages"][0]
         assert new_message.content == f"page says {EMAIL_ALICE}"
         assert new_message.additional_kwargs["deerflow_tool_transforms"][-1]["kind"] == "pii_redaction"
-        # The original Command and its message are untouched.
+        # 原"指挥部"及其"消息"未受任何影响。
         assert tool_message.content == "page says alice@example.com"
 
     def test_command_without_tool_messages_passthrough(self):
@@ -527,12 +527,12 @@ class TestToolBoundary:
         assert final.content[0]["json"] == {"row": {"email": EMAIL_ALICE}}
         transforms = final.additional_kwargs["deerflow_tool_transforms"]
         assert transforms[-1]["kind"] == "pii_redaction"
-        # The original message is untouched.
+        # 原始消息未受侵袭。
         assert result.content[0]["json"]["row"]["email"] == "alice@example.com"
 
     def test_command_placeholder_numbering_continues_across_messages(self):
-        # One redactor spans the whole Command result, so placeholder numbers
-        # stay continuous across the ToolMessages it carries (review follow-up).
+        # 一个重排者横跨整个命令结果，所以占位数在它携带的
+        # ToolMessages 之间保持连续(审查后续).
         first = ToolMessage(content="alice@example.com", tool_call_id="c1", name="web_fetch")
         second = ToolMessage(content="then bob@example.org and alice@example.com", tool_call_id="c2", name="web_fetch")
         result = Command(update={"messages": [first, second]})
@@ -558,14 +558,14 @@ class TestToolBoundary:
 
 
 # ---------------------------------------------------------------------------
-# Provider channel: MindIE json serialization must inherit redaction
+# 提供方频道: Mindie json 序列化必须继承编辑
 # ---------------------------------------------------------------------------
 
 
 class TestMindieJsonChannel:
     def test_redacted_user_json_block_remains_dropped_by_mindie(self):
-        # User JSON still participates in redaction for other providers;
-        # MindIE renders JSON only in tool results.
+        # 用户 JSON 仍然参与其他编辑提供方;
+        # Mindie只用工具结果来制作 JSON.
         from deerflow.models.mindie_provider import _fix_messages
 
         messages, _ = _run_model_call(
@@ -592,7 +592,7 @@ class TestMindieJsonChannel:
 
 
 # ---------------------------------------------------------------------------
-# release policy declaration
+# 发布政策声明
 # ---------------------------------------------------------------------------
 
 
@@ -619,7 +619,7 @@ def test_config_defaults_are_consistent(config):
 
 
 # ---------------------------------------------------------------------------
-# Chain wiring
+# 链线
 # ---------------------------------------------------------------------------
 
 
@@ -662,7 +662,7 @@ class TestChainWiring:
 
 
 # ---------------------------------------------------------------------------
-# Shared seams: compaction input + durable-context reinjection (#3190 review)
+# 共享接合:收缩输入+再喷出耐用连接#3190
 # ---------------------------------------------------------------------------
 
 
@@ -704,8 +704,8 @@ class TestDurableContextReinjection:
         mw = self._make_dc(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
         request = _StateRequest({"summary_text": "summary of alice@example.com"}, [HumanMessage("hi")])
         final = mw._inject(request)
-        # insert_after_leading_system_messages puts the injected pair up front:
-        # [authority SystemMessage, durable-context data block, original…].
+        # insert_after_leading_system_messages 将被注入的一对放在前方:
+        # [权威 SystemMessage. 耐用-文本数据块，原。 ].
         block = final.messages[1].content
         assert EMAIL_ALICE in block and "alice@example.com" not in block
 
@@ -764,7 +764,7 @@ class _RecordingPiiModel(FakeToolCallingModel):
         text = get_buffer_string(messages)
         self.seen.append(text)
         if self.echo_summary:
-            # Preserve the exact placeholder received, rather than inventing one.
+            # 保存收到的确切占位符，而不是发明一个。
             token = re.search(r"\[EMAIL_[a-z]{27}\]", text).group(0)
             return ChatResult(generations=[ChatGeneration(message=AIMessage(content=f"Alice's email is {token}"))])
         return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
@@ -837,8 +837,8 @@ def test_compiled_graph_keeps_summary_and_retained_pii_distinct(async_mode):
 
 def test_existing_placeholder_text_passes_through_and_new_value_gets_token():
     config = PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET)
-    # Placeholder text is not a detector match, so pre-existing tokens pass
-    # through unchanged while the new raw value gets its own token.
+    # 占位符文本不是检测器匹配，所以已存在的活字
+    # 符号通过时不变，而新生值则获得自有活字符号。
     assert redact_text("Alice [EMAIL_1], Bob bob@example.com", config) == f"Alice [EMAIL_1], Bob {EMAIL_BOB_COM}"
 
 
@@ -875,14 +875,14 @@ def test_title_redacts_identifiers_before_field_truncation():
     config = _wiring_app_config(pii_redaction=PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     prompt, fallback = TitleMiddleware(app_config=config)._build_title_prompt({"messages": [HumanMessage(content="x " * 246 + "alice@example.com"), AIMessage(content="done")]})
     assert "alice" not in prompt
-    assert fallback.endswith("alice@example.com")  # Local display fallback preserves the original user text.
+    assert fallback.endswith("alice@example.com")  # 本地显示回退保存了原始用户文本。
 
 
 def test_minted_tokens_survive_later_detectors():
-    # Review round 7 on #5577: hex digests carry digit runs that later
-    # digit-anchored detectors re-scan, corrupting minted tokens into nested
-    # placeholders (user280@example.com -> [EMAIL_…[PHONE_…]…]). Base-26
-    # letters contain no digits, so the token survives the full pinned order.
+    # 7回评#5577:六分文摘所携带的数位跑道是后来的数位
+    # -安卓探测器再扫描后，将已磨成的活符腐烂成被窝的占位符
+    # (用户280@ example.com -> [
+    # EMAIL_. [ PHONE_.].].])......
     result = redact_text("contact user280@example.com today", PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     assert result.startswith("contact [EMAIL_") and result.endswith("] today")
     assert result.count("[") == 1 and result.count("]") == 1
@@ -890,8 +890,8 @@ def test_minted_tokens_survive_later_detectors():
 
 
 def test_token_secret_scopes_linkability():
-    # Review round 10: unkeyed digests are publicly computable fingerprints,
-    # linkable across deployments. A deployment secret scopes the tokens.
+    # 审查第10轮:未密钥摘要为可公开计算指
+    # 纹，可互通部署，部署后可秘密瞄准标志。
     cfg_a = PiiRedactionConfig(enabled=True, token_secret="deployment-a-secret-value")
     cfg_b = PiiRedactionConfig(enabled=True, token_secret="deployment-b-secret-value")
     assert redact_text("alice@example.com", cfg_a) != redact_text("alice@example.com", cfg_b)
@@ -906,11 +906,11 @@ def test_hmac_tokens_still_letters_only():
 
 
 def test_enabled_config_rejects_missing_or_weak_token_secret():
-    # Review round 11 on #5577: with token_secret optional, the default
-    # enabled configuration minted empty-key HMAC digests — publicly
-    # computable, globally linkable fingerprints of the raw values. Enabling
-    # redaction now requires a usable deployment key, with the unkeyed mode
-    # gone entirely.
+    # 十一轮审查会议 #5577: 与
+    # token_secret 选项，默认启用的配置
+    # HMAC 文摘 — — 原始值的可公
+    # 开计算、可全球链接的指纹。 允许编辑现在
+    # 需要可用的部署密钥，未按键模式完全消失。
     with pytest.raises(ValidationError):
         PiiRedactionConfig(enabled=True)
     with pytest.raises(ValidationError):
@@ -926,9 +926,9 @@ def test_disabled_config_still_defaults_off_without_secret():
 
 
 def test_user_message_boundary_mints_the_keyed_token():
-    # The request-scoped redactor must carry the configured deployment key
-    # like every other seam: _process_request built its redactor without the
-    # token key, so user-message placeholders silently diverged from
-    # redact_text / tool-result / memory-queue placeholders for the same value.
+    # 请求扫描重置器必须像其他切换器一样携带所配置的部署密钥
+    # :_process_request 在没有符号密钥的情况下建
+    # 起其重置密钥，所以用户信息占位符默默地与 redact_text
+    # /工具-结果/内存-队列占位器相去甚远，值相同。
     messages, _ = _run_model_call(_make_middleware(), [HumanMessage("Contact alice@example.com")])
     assert messages[0].content == f"Contact {EMAIL_ALICE}"

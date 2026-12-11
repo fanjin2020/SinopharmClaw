@@ -29,7 +29,7 @@ from deerflow.runtime.journal import RunJournal
 from deerflow.runtime.runs.store.memory import MemoryRunStore
 
 # ---------------------------------------------------------------------------
-# Test doubles
+# 测试双倍
 # ---------------------------------------------------------------------------
 
 
@@ -68,7 +68,7 @@ def _journal() -> RunJournal:
 
 
 # ---------------------------------------------------------------------------
-# RunJournal: per-call model accounting
+# RunJournal:按召见模式核算。
 # ---------------------------------------------------------------------------
 
 
@@ -142,15 +142,15 @@ class TestJournalByModel:
         """The fix's headline behavior: subagent on a different model no longer
         steals tokens from the lead model bucket."""
         j = _journal()
-        # Lead emits 10 tokens on lead-model.
+        # 铅模上发出10个符号
         j.on_llm_end(
             _make_llm_response(usage={"input_tokens": 6, "output_tokens": 4, "total_tokens": 10}, model_name="lead-model"),
             run_id=uuid4(),
             parent_run_id=None,
             tags=["lead_agent"],
         )
-        # Subagent ran on subagent-model and reports 25 tokens via the
-        # external-records bridge (the path SubagentTokenCollector uses).
+        # 子智能体运行于子剂型上，并通过外出记录桥(路径
+        # SubagentTokenCollector 使用)报告出25个符。
         j.record_external_llm_usage_records(
             [
                 {
@@ -169,10 +169,10 @@ class TestJournalByModel:
             "subagent-model": {"input_tokens": 15, "output_tokens": 10, "total_tokens": 25},
         }
         assert data["total_tokens"] == 35
-        # by_caller stays accurate too.
+        # by_caller 也保持准确。
         assert data["lead_agent_tokens"] == 10
         assert data["subagent_tokens"] == 25
-        # Invariant the issue calls out: by_model sums to total_tokens.
+        # 问题不尽相同: by_model 至 total_tokens
         assert sum(b["total_tokens"] for b in data["token_usage_by_model"].values()) == data["total_tokens"]
 
     def test_subagent_record_without_model_falls_back_to_unknown(self) -> None:
@@ -198,8 +198,8 @@ class TestJournalByModel:
         rid = uuid4()
         usage = {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15}
         j.on_llm_end(_make_llm_response(usage=usage, model_name="lead-model"), run_id=rid, parent_run_id=None, tags=["lead_agent"])
-        # Same langchain run_id firing twice (real callbacks do this) must
-        # not inflate either total_tokens or the per-model bucket.
+        # 同一连锁 run_id 发射两次(真实的回叫这样做),
+        # 不得向上充气 total_tokens 或每桶型号。
         j.on_llm_end(_make_llm_response(usage=usage, model_name="lead-model"), run_id=rid, parent_run_id=None, tags=["lead_agent"])
         data = j.get_completion_data()
         assert data["total_tokens"] == 15
@@ -243,7 +243,7 @@ class TestJournalByModel:
 
 
 # ---------------------------------------------------------------------------
-# Store aggregation: invariants and parity across MemoryRunStore + RunRepository
+# 储存总量:变化数和所有 MemoryRunStore + RunRepository 的平价
 # ---------------------------------------------------------------------------
 
 
@@ -285,7 +285,7 @@ async def _seed_run(store, *, run_id: str, model_name: str | None, completion: d
 
 
 _RUN_FIXTURES = [
-    # 1. Run where subagent and middleware ran on different models than lead.
+    # 1. 运行于子智能体和中相器件运行于与铅不同的模型上。
     _completed_run(
         "run-1",
         model_name="lead-model",
@@ -299,7 +299,7 @@ _RUN_FIXTURES = [
             "middleware-model": {"input_tokens": 30, "output_tokens": 20, "total_tokens": 50},
         },
     ),
-    # 2. Another run, lead on a *different* lead model — exercises multi-run merge.
+    # 2. 另一跑道，领先于"不同"的"领跑"模式——练习多跑道并列。
     _completed_run(
         "run-2",
         model_name="lead-model-b",
@@ -309,9 +309,9 @@ _RUN_FIXTURES = [
             "lead-model-b": {"input_tokens": 50, "output_tokens": 30, "total_tokens": 80},
         },
     ),
-    # 3. Legacy row written before this fix: empty token_usage_by_model. Must
-    #    fall back to (model_name, total_tokens) instead of disappearing from
-    #    by_model entirely.
+    # 3. 写在本平面前的遗存行: 为空 token_usage_by_model.
+    #    必须倒回 model_name,
+    #    total_tokens 而不是完全从 by_model 消失。
     _completed_run(
         "run-3",
         model_name="legacy-model",
@@ -329,7 +329,7 @@ async def _seed_all(store) -> None:
 
 def _assert_aggregate_shape(agg: dict) -> None:
     """Pin the contract that powers /api/threads/{id}/token-usage."""
-    # The headline totals stay the simple SUMs.
+    # 标题总和保留了简单的SUM.
     assert agg["total_tokens"] == 300 + 80 + 42
     assert agg["total_runs"] == 3
     assert agg["by_caller"] == {
@@ -337,16 +337,16 @@ def _assert_aggregate_shape(agg: dict) -> None:
         "subagent": 150,
         "middleware": 50,
     }
-    # The core fix: subagent / middleware models show up in by_model with their
-    # real tokens; the lead-model bucket is NOT inflated with subagent tokens.
+    # 核心修补: 子智能体 / 中间软件模型出现于 by_model
+    # 他们的真面目。 铅模桶是 NOT 被夸大为子智能体标志。
     assert agg["by_model"]["lead-model"] == {"tokens": 100, "runs": 1}
     assert agg["by_model"]["subagent-model"] == {"tokens": 150, "runs": 1}
     assert agg["by_model"]["middleware-model"] == {"tokens": 50, "runs": 1}
     assert agg["by_model"]["lead-model-b"] == {"tokens": 80, "runs": 1}
-    # Legacy fallback path — empty token_usage_by_model maps to the row's
-    # ``model_name`` with the full total_tokens.
+    # 后遗症回退路径——空出 token_usage_by_model 行道
+    # ``model_name`` 以全取 total_tokens 为正行道。
     assert agg["by_model"]["legacy-model"] == {"tokens": 42, "runs": 1}
-    # Invariant from issue #3645.
+    # 问题不常见#3645.
     assert sum(b["tokens"] for b in agg["by_model"].values()) == agg["total_tokens"]
 
 
@@ -406,7 +406,7 @@ async def test_include_active_picks_up_running_progress_snapshot(tmp_path):
     repo = await _make_sql_repo(tmp_path)
     try:
         await repo.put("run-active", thread_id=_THREAD, status="pending")
-        # Transition to running so update_run_progress' status guard fires.
+        # 向运行中的过渡 update_run_progress 状态后卫起火。
         await repo.update_status("run-active", "running")
         await repo.update_run_progress(
             "run-active",
@@ -418,7 +418,7 @@ async def test_include_active_picks_up_running_progress_snapshot(tmp_path):
                 "lead-model": {"input_tokens": 40, "output_tokens": 30, "total_tokens": 70},
             },
         )
-        # Default (completed-only) excludes running runs.
+        # 默认( 仅完成) 排除运行运行。
         completed_only = await repo.aggregate_tokens_by_thread(_THREAD)
         assert completed_only["total_runs"] == 0
         assert completed_only["by_model"] == {}
@@ -432,10 +432,10 @@ async def test_include_active_picks_up_running_progress_snapshot(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Prompt-cache-hit accounting (powers cache-aware cost estimation in
+# 快速缓存-冲击会计(在
 # /api/console): cache_read_tokens is a *sparse* bucket key — present only
-# when a provider reported cache hits — so pre-existing bucket shapes and
-# exact-equality assertions above stay valid.
+# 当一个提供方报告缓存被击中时——如此先前
+# 存在的桶形和上面的精确平等断言仍然有效。
 # ---------------------------------------------------------------------------
 
 
@@ -451,7 +451,7 @@ class TestJournalCacheRead:
             parent_run_id=None,
             tags=["lead_agent"],
         )
-        # Second call without cache hits still accumulates into the same bucket.
+        # 第二次呼叫时没有缓存命中，仍然会累积到同一个桶。
         j.on_llm_end(
             _make_llm_response(usage={"input_tokens": 50, "output_tokens": 5, "total_tokens": 55}, model_name="m"),
             run_id=uuid4(),
@@ -562,6 +562,6 @@ class TestJournalCacheRead:
         )
         records = collector.snapshot_records()
         assert len(records) == 1
-        # Sparse record shape: no explicit 0 when the provider reported no
-        # cache hits (record_external_llm_usage_records treats absent as 0).
+        # Sparse记录形状:当提供方报告没有缓存点击
+        # record_external_llm_usage_records 时，没有明确 0 处理缺席为 0.
         assert "cache_read_tokens" not in records[0]

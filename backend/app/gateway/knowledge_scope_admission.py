@@ -15,7 +15,7 @@ from deerflow.knowledge_scope import (
     execution_scope,
 )
 
-RAGFLOW_KNOWLEDGE_SEARCH_PROVIDER = RAGFLOW_KNOWLEDGE_TOOL  # Legacy import compatibility.
+RAGFLOW_KNOWLEDGE_SEARCH_PROVIDER = RAGFLOW_KNOWLEDGE_TOOL  # 遗留导入兼容性。
 
 
 def assistant_supports_knowledge_scope(
@@ -33,8 +33,8 @@ def assistant_supports_knowledge_scope(
         return False
     if not get_knowledge_capabilities(app_config, extensions=extensions).supports("search"):
         return False
-    # The main assistant has no custom-agent config row. Its knowledge tool is
-    # controlled solely by the app-level provider configuration.
+    # 主助手没有自定义代理配置行，其知识
+    # 工具完全由app级提供方配置控制。
     if assistant_id == "lead_agent":
         return True
     if agent_config is None:
@@ -104,8 +104,8 @@ def admit_message_knowledge_scope(
         target_index = scoped_indexes[0]
         raw_scope = messages[target_index].additional_kwargs[KNOWLEDGE_SCOPE_KEY]
     else:
-        # Resolve only new turns here. Recovery (including a legacy None
-        # snapshot) must never pick up a subsequently edited agent default.
+        # 在此只解决新转弯。 回收( 包括遗产 None
+        # shapt) 绝不能找到一个随后编辑的默认值智能体。。
         raw_scope = getattr(agent_config, "knowledge_scope", None)
         if raw_scope is None:
             return None

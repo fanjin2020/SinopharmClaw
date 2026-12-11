@@ -30,8 +30,8 @@ async def test_0046_additive_upgrade_and_nullable_recovery_metadata(tmp_path):
     config = bootstrap._get_alembic_config(engine)
     try:
         await asyncio.to_thread(bootstrap._upgrade, config, "0045_completed_run_evidence")
-        # The historical create_all bootstrap uses today's metadata. Remove
-        # exactly the new, empty tables to represent a real 0045 installation.
+        # 历史 create_all 拖曳拖曳使用今天的元数据。
+        # 删除精确的新空表格， 以代表一个真正的 0045 安装。
         async with engine.begin() as connection:
             for table in sorted(TABLES):
                 await connection.execute(sa.text(f'DROP TABLE IF EXISTS "{table}"'))

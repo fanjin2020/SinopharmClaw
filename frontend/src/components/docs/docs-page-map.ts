@@ -1,7 +1,7 @@
 import type { PageMapItem } from "nextra";
 
-// Nextra's generated page map also contains unrelated App Router pages. Only
-// these top-level content directories belong under /{lang}/docs.
+// Nextra生成的页面地图中也包含不相关的 App Router
+// 页面。 只有这些顶级内容目录属于 /{lang} /docs. 下
 export const DOCS_CONTENT_ROOTS = [
   "application",
   "harness",

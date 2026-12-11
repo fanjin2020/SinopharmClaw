@@ -104,7 +104,7 @@ class TestPurgeFiles:
         assert purged is True
         assert not original.exists()
         assert not derived.exists()
-        # Empty parents rmdir'd best-effort; the documents dir itself stays.
+        # 空的家长 Rmdir'd 最好。 文档 dir本身会保留。
         assert not namespace.exists()
         assert not namespace.parent.exists()
         assert documents_dir.is_dir()
@@ -116,7 +116,7 @@ class TestPurgeFiles:
         project = await env.projects.create(name="P", user_id=_USER)
         row = await _add(env, project["id"], name="notes.txt", data=b"hello")
         original = original_file_path(env.paths, user_id=_USER, row=row)
-        original.unlink()  # bytes already gone; no conversion ever existed
+        original.unlink()  # 字节已去。 从未存在过转换
         await _trash(env, row)
 
         purged = await env.docs.purge(row["id"], remove_files=make_purge_file_remover(env.paths, user_id=_USER), user_id=_USER)
@@ -181,7 +181,7 @@ class TestPurgeFiles:
         with pytest.raises(OSError):
             await env.docs.purge(row["id"], remove_files=remover, user_id=_USER)
 
-        # Partial filesystem progress happened, but the row was retained.
+        # 部分文件系统进展发生，但该行被保留。
         assert not original.exists()
         still = await env.docs.get(row["id"], include_trashed=True, user_id=_USER)
         assert still is not None and still["trashed_at"]
@@ -329,7 +329,7 @@ class TestRestoreService:
         assert outcome == "restored"
         assert restored["project_id"] == target["id"]
         assert restored["stored_relpath"] == row["stored_relpath"]
-        # The bytes never moved and still serve (§10.6).
+        # 字节从未移动过，至今仍在服务(§10.6).
         assert original.read_bytes() == b"hello shelf"
 
     async def test_restore_with_missing_content_leaves_row_trashed(self, env):
@@ -417,8 +417,8 @@ class TestLifecycleCycles:
         assert restored_original != new_original
         assert restored_original.read_bytes() == b"same bytes"
         assert new_original.read_bytes() == b"same bytes"
-        # Trash it again from its new project, then purge: cleanup stays
-        # confined to the restored row's own namespace.
+        # 重新从新项目中回收它，然后清洗:清理工
+        # 作将一直限制在恢复的行自己的命名空间。
         await _trash(env, restored)
         purged = await env.docs.purge(old["id"], remove_files=make_purge_file_remover(env.paths, user_id=_USER), user_id=_USER)
         assert purged is True
@@ -469,7 +469,7 @@ class TestRetentionSweep:
 
         row = await _add(env, project["id"], name="keep.txt", data=b"keep")
         protected = original_file_path(env.paths, user_id=_USER, row=row)
-        _age(protected, hours=25)  # old on disk, but a row references it
+        _age(protected, hours=25)  # 磁盘上旧有，但一行都参考了
 
         report = await run_trash_retention_sweep(env.docs, env.paths, retention_days=30, user_id=_USER)
 
@@ -534,7 +534,7 @@ class TestRetentionSweep:
         row = await _add(env, project["id"], name="gone.txt", data=b"gone")
         original_file_path(env.paths, user_id=_USER, row=row).unlink()
 
-        # Younger than the guard: not flagged.
+        # 比警卫还年轻:没有标记。
         report = await run_trash_retention_sweep(env.docs, env.paths, retention_days=30, user_id=_USER)
         assert row["id"] not in report.content_missing
 
@@ -544,7 +544,7 @@ class TestRetentionSweep:
 
         assert row["id"] in report.content_missing
         assert any("content" in record.message and row["id"] in record.message for record in caplog.records)
-        # Detection never deletes: the row survives intact (§15.17).
+        # 检测永不删除:行活得完好无损(§15.17).
         assert await env.docs.get(row["id"], user_id=_USER) is not None
 
     async def test_size_mismatch_flagged_same_as_missing(self, env):
@@ -581,7 +581,7 @@ class TestRetentionSweep:
         await _trash(env, bad)
         await _trash(env, good)
         old = datetime.now(UTC) - timedelta(days=31)
-        await _set_column(bad["id"], trashed_at=old - timedelta(days=1))  # oldest first
+        await _set_column(bad["id"], trashed_at=old - timedelta(days=1))  # 长者第一
         await _set_column(good["id"], trashed_at=old)
 
         real_unlink = Path.unlink

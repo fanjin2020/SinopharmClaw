@@ -103,17 +103,17 @@ export function shouldRestartSpeechRecognition(
   return lastError === null || lastError === "no_speech";
 }
 
-// Scripts written without spaces between words and the punctuation that
-// surrounds them: Han (Chinese), kana (Japanese), CJK symbols/punctuation,
-// and their full-width/half-width compatibility forms. Korean Hangul is
-// deliberately absent — Korean uses eojeol spaces, so it is joined like any
-// space-delimited script. Boundaries compare single UTF-16 code units, so
-// supplementary-plane Han (CJK Ext B+) never matches; fine for ASR output.
+// 所写文字无字与所环绕的平分间:汉文(中文),克纳(日文),
+// CJK 符号/平分，以及它们的全宽/半宽相容形式。
+// Korean Hangul 故意缺席 – 韩语使用
+// eojeol 空格，所以像任意的空间限制脚本一样被加入。
+// Bundaries 比较单相 UTF- 16个代码单位，所以
+// 补充飞机:汉 CJK Ext B+ 永远不匹配。对 ASR 输出可罚款。
 const NO_SPACE_SCRIPT_BOUNDARY =
   /[\u3000-\u303f\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uff9f]/;
 
-// These leading marks attach to the preceding text. Keep the rule directional:
-// a sentence-ending mark on the left still needs a space before the next word.
+// 这些主标记附在前面的文字上。 保持规则的方向 :
+// 左侧的句号在下一个字之前仍需要空间。
 const NO_SPACE_BEFORE_PUNCTUATION = /[,.;:!?%…)\]}]/;
 
 function joinTranscriptSegments(left: string, right: string): string {
@@ -125,10 +125,10 @@ function joinTranscriptSegments(left: string, right: string): string {
   }
   const lastChar = left.trimEnd().slice(-1);
   const firstChar = right.trimStart().slice(0, 1);
-  // Space-delimited scripts need an explicit separator when a provider does
-  // not pad its results (WebKit trims final transcripts), otherwise the last
-  // finalized word glues onto the next segment. No-space scripts (Chinese,
-  // Japanese) keep the plain concatenation they always had.
+  // 空间限定脚本需要一个明确的分隔符，当一个提供
+  // 方没有将其结果 WebKit 剪接到最后的笔录
+  // 上时，否则最后敲定的字胶会粘上下段。 无空间
+  // 脚本(中文，日文)保留他们一直拥有的平地调和。
   if (
     !lastChar ||
     !firstChar ||

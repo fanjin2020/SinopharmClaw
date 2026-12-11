@@ -32,8 +32,8 @@ from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/test-only", tags=["test-only"])
 
-# Mirror runtime/journal.py: human prompts are recorded as ``llm.human.input``
-# and assistant turns as ``llm.ai.response``; both land in ``category="message"``.
+# 镜像运行时间/journal.py:人类的提示被记录为: ``llm.human.input`` 助理转
+# 身 ``llm.ai.response``两种土地都位于 ``category="message"``.
 _EVENT_TYPE = {"human": "llm.human.input", "ai": "llm.ai.response"}
 
 
@@ -45,8 +45,8 @@ class SeedMessage(BaseModel):
 
 class SeedRun(BaseModel):
     run_id: str
-    # ISO timestamp; RunManager.list_by_thread sorts newest-first by created_at,
-    # so a later created_at must mean a later run for the ordering to be faithful.
+    # ISO 倍贴。 RunManager. list_by_thread 由 created_at
+    # 来排序最新一等，所以后期 created_at 必然意味着命令要忠实的后期跑步。
     created_at: str
     messages: list[SeedMessage]
 
@@ -70,8 +70,8 @@ async def seed_runs(body: SeedRunsBody, request: Request) -> dict:
     event_store = request.app.state.run_event_store
 
     for run in body.runs:
-        # user_id defaults (AUTO) to the request's auth context, matching the
-        # browser session that will read these runs back via GET /runs.
+        # user_id 默认 AUTO 为请求的认证上下文，匹配
+        # 将读取这些内容的浏览器会话通过 GET /runs. 返回
         await run_store.put(
             run.run_id,
             thread_id=body.thread_id,
@@ -93,8 +93,8 @@ async def seed_runs(body: SeedRunsBody, request: Request) -> dict:
                     "created_at": run.created_at,
                 }
             )
-        # One batch per run so seq is monotonic and run1's messages precede
-        # run2's; the gateway reads them back per-run anyway.
+        # 单音节和run1的信息在run2
+        # 之前。 网关反正，每跑一次就读回去
         await event_store.put_batch(events)
 
     return {"ok": True, "thread_id": body.thread_id, "runs": len(body.runs)}

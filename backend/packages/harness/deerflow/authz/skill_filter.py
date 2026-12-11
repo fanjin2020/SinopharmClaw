@@ -155,9 +155,9 @@ def filter_available_skills_by_authorization(
     When ``authorization.enabled`` is false, returns *available_skills*
     unchanged (no-op).
     """
-    # Guard against Mock/SimpleNamespace app_config objects in tests that
-    # don't carry a real AuthorizationConfig. getattr avoids AttributeError
-    # and the ``is not True`` identity check avoids truthy Mock attributes.
+    # 防摩克/ SimpleNamespace app_config 测试中不携带真相
+    # AuthorizationConfig.. getatr 避取
+    # AttributeError 和 ``is not True`` 身份检查避免了真相模拟属性。
     if authorization is None:
         authorization = resolve_skill_authorization(context, app_config)
     if authorization is None:
@@ -166,22 +166,22 @@ def filter_available_skills_by_authorization(
 
     principal = authorization.principal
 
-    # If the agent already allows no skills, nothing to filter.
+    # 如果智能体已经允许没有技能，则没有过滤功能。
     if available_skills is not None and len(available_skills) == 0:
         return available_skills
 
-    # Resolve the candidate set: the agent allowlist (if set), or all known
-    # skill names from config (so authorization constrains the "no allowlist"
-    # case too). When ``available_skills is None`` and the configured-skill
-    # resolution fails (storage I/O error), we must NOT silently return ``None``
-    # — that would bypass authorization entirely (every skill becomes
-    # activatable/loadable). Instead we fall through to the same fail-closed /
-    # fail-open handling as a provider error below.
+    # 解决候选人问题: 智能体允许列表( 如果设置), 或所有已知的配
+    # 置技巧名称( 因此授权也会限制“ 无允许列表” 大小写)。
+    # ``available_skills is None`` 和配置的技能
+    # 解析失败(存储 I/O 错误),我们必须 NOT 悄悄返回( 静
+    # 静地返回) ``None`` ——将完全绕过授权(每门技能都变成
+    # 可操作/ 可装入。 相反， 我们被与下
+    # 面的提供方错误一样的 / 打开失败处理。
     if available_skills is not None:
         candidates = sorted(available_skills)
     elif candidate_skill_names is not None:
-        # Caller already loaded skills from disk (e.g. subagent executor) —
-        # reuse the names instead of calling load_skills again.
+        # 调用者已经从磁盘上装入技能 e.g. 子智能体执行者—
+        # —重新使用名字而不是再次调用 load_skills.
         candidates = candidate_skill_names
     else:
         try:
@@ -191,8 +191,8 @@ def filter_available_skills_by_authorization(
             return set() if fail_closed else available_skills
 
     if not candidates:
-        # Genuinely no skills configured (or agent allowlist is empty after
-        # filtering) — ``None`` here is safe because there is nothing to authorize.
+        # 真正地，没有配置的技能(或智能体允许列表在过滤后是空的)
+        # —— ``None`` 这里是安全的，因为没有授权。
         return available_skills
 
     try:
@@ -203,10 +203,10 @@ def filter_available_skills_by_authorization(
         logger.warning("Authorization provider failed while filtering available skills", exc_info=True)
         return set() if fail_closed else available_skills
 
-    # Defensive intersection with the candidate set: the provider contract says
-    # results must be a subset of candidates, but we only validated list[str].
-    # A buggy custom provider could otherwise inject extra skill names and
-    # expand an explicit agent allowlist. Mirrors filter_resources_by_authorization.
+    # 与候选人的防御性交接点:提供方合同说结果必须
+    # 是候选人的子集，但我们只验证名单[str].
+    # 一种buggy自定义提供方可以另外注入技能名称并扩展一个明文智能体的许可列表。
+    # Mirrers filter_resources_by_authorization.
     allowed_names = set(allowed)
     return {name for name in candidates if name in allowed_names}
 

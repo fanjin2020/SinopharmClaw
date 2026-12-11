@@ -1,12 +1,12 @@
-# Normalize line endings to LF for all text files
+# 将所有文本文件的行尾规范化为 LF
 * text=auto eol=lf
 
-# Shell scripts and makefiles must always use LF
+# 贝壳脚本和制作文件必须始终使用 LF
 *.sh text eol=lf
 Makefile text eol=lf
 **/Makefile text eol=lf
 
-# Common config/source files
+# 常见配置/ 源文件
 *.yml text eol=lf
 *.yaml text eol=lf
 *.toml text eol=lf
@@ -22,11 +22,11 @@ Makefile text eol=lf
 *.html text eol=lf
 *.env text eol=lf
 
-# Windows scripts
+# 窗口脚本
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
-# Binary assets
+# 二等资产
 *.png binary
 *.jpg binary
 *.jpeg binary

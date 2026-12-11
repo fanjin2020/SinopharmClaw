@@ -49,13 +49,13 @@ def _make_app(*, system_role: str) -> FastAPI:
     return app
 
 
-# (method, path, json_body) for every endpoint that must require admin.
-# Under per-user skill isolation, list_custom_skills is open to normal users
-# (they see only their own skills), so it is NOT in this list.
-# All other mutating endpoints write/read global shared state and must be
-# admin-only. PUT /api/skills/{name} is included: toggling enabled writes
-# the shared extensions_config.json (for PUBLIC skills) and changes every
-# tenant's injected skill set.
+# (方法，路径， json_body ),用于每个需要管理员的端点。
+# 在每个用户技能隔离下， list_custom_skills 向
+# 正常用户开放(他们只看到自己的技能),因此在本列表中是 NOT.
+# 所有其他突变的终点写入/读取全局共享状态，必须只管理。 PUT
+# /api/skills/ {name}包含: togling energy
+# expert写出共享 extensions_config.json
+# (用于 PUBLIC )技能，并更改每个租户所注入的技能集。
 _GUARDED_ENDPOINTS = [
     ("post", "/api/skills/install", {"thread_id": "t1", "path": "mnt/user-data/outputs/x.skill"}),
     ("post", "/api/skills/reload", None),
@@ -130,9 +130,9 @@ def test_basic_skill_listing_stays_open_to_normal_users(monkeypatch):
         ]
 
     app = _make_app(system_role="user")
-    # list_skills reads config.authorization.fail_closed even when
-    # authorization is disabled (mirroring list_models); give the fake the
-    # real disabled shape so the open-to-normal-users path stays exercised.
+    # list_skills 读作 config.authorization.fail_closed,
+    # 即使授权被禁用(mirroring list_models
+    # );给假的被禁用的真实形状，这样开放到正常的用户路径仍然被行使。
     app.dependency_overrides[get_config] = lambda: SimpleNamespace(authorization=AuthorizationConfig(enabled=False))
     monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: SimpleNamespace(load_skills=_load_skills))
     with TestClient(app) as client:
@@ -177,9 +177,9 @@ def test_enable_toggle_allowed_for_admin(monkeypatch, tmp_path):
         ]
 
     app = _make_app(system_role="admin")
-    # Not a real LocalSkillStorage instance, so _write_extensions_skill_state's
-    # projection-mutation branch is skipped (nullcontext) and it reads the
-    # config_path fresh via ExtensionsConfig.from_file.
+    # 不是一个真实的 LocalSkillStorage 实例，所以_write_extensions_skill_state
+    # 的投影-mutation分支被跳过(nullcontext),它读
+    # 取了 config_path 新鲜到 ExtensionsConfig. from_file.
     monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: SimpleNamespace(load_skills=_load_skills))
     monkeypatch.setattr(skills_router, "reload_extensions_config", lambda: None)
     monkeypatch.setattr(skills_router.ExtensionsConfig, "resolve_config_path", staticmethod(lambda _config_path=None: config_path))

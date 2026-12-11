@@ -61,8 +61,8 @@ def upgrade() -> None:
             sa.Column("updated_at", sa.Double(), nullable=False),
             sa.PrimaryKeyConstraint("key", name="pk_channel_thread_bindings"),
         )
-    # Serves ``list_entries(channel_name)``; guarded separately so a table
-    # left behind by an interrupted attempt still gets its index.
+    # 服务 ``list_entries(channel_name)``;
+    # 单独保管，这样一个被中断的尝试所留下的桌子仍然得到它的索引。
     if not _has_index():
         op.create_index(_INDEX, _TABLE, ["channel_name", "chat_id"])
 

@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 
 const replace = rs.fn();
 const push = rs.fn();
-// Next's app router object is stable across renders; a fresh object per call
-// would re-run every effect that depends on it.
+// 下一个应用的路由器对象在相交点上稳定。每个
+// 调用的新对象会重新运行依赖于它的每一个效果。
 const router = { push, replace };
 const redirect = rs.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT ${url}`);
@@ -73,7 +73,7 @@ async function renderAuthRoute(result: AuthResult, page: ReactNode) {
 }
 
 beforeEach(() => {
-  // The auth pages fetch plain path strings.
+  // 认证页面获取纯路径字符串。
   globalThis.fetch = rs.fn(async (input: string) =>
     input.endsWith("/api/v1/auth/me")
       ? jsonResponse(user)
@@ -88,8 +88,8 @@ afterEach(() => {
 
 describe("auth routes with a signed-in session", () => {
   it("sends the SSO callback to its next path", async () => {
-    // The Gateway sets the session cookie on the same redirect that lands
-    // here, so the layout always sees this request as authenticated.
+    // 网关设定会话饼干的方向与着陆到这里的方
+    // 向相同，所以布局总是将这个请求视为认证。
     searchParams = new URLSearchParams({ next: DEEP_LINK });
 
     await renderAuthRoute({ tag: "authenticated", user }, <AuthCallbackPage />);
@@ -99,8 +99,8 @@ describe("auth routes with a signed-in session", () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
-  // `/\n//…` and `/\t//…` become `//evil.example/phish` once the URL parser
-  // deletes the control character.
+  // `/\n//…` 和 `/\t//…` 一旦 URL 解析器删除
+  // 控制字符，则成为 `//evil.example/phish`.
   const UNSAFE_NEXT = [
     "//evil.example/phish",
     "/\n//evil.example/phish",

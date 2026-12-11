@@ -5,10 +5,10 @@ import { modelControlDisplayText } from "@/core/messages/model-control";
 
 import type { AgentThread, AgentThreadContext } from "./types";
 
-// Namespaced to match other internal metadata keys (``deerflow_sidecar``,
-// ``deerflow_branch``) so it cannot collide with a future feature or a
-// client-supplied key. Keep in sync with the backend thread_meta constant and
-// the E2E mock-api constant.
+// 命名空间可以匹配其他内部元数据密钥 ``deerflow_sidecar``,
+// ``deerflow_branch`` ),
+// 因此无法与未来的特性或客户端提供的密钥相碰撞。 保持与后端
+// thread_meta 常数和 E2E 模拟-api常数同步。
 export const THREAD_PINNED_METADATA_KEY = "deerflow_pinned";
 export const THREAD_ARCHIVED_METADATA_KEY = "deerflow_archived";
 
@@ -16,9 +16,9 @@ export function isThreadArchived(thread: Pick<AgentThread, "metadata">) {
   return thread.metadata?.[THREAD_ARCHIVED_METADATA_KEY] === true;
 }
 
-// Reserved metadata key recording a thread's project membership
-// (``metadata.deerflow_project_id``). Keep in sync with the backend
-// thread_meta constant and the E2E mock-api constant.
+// 保留元数据密钥记录 a会话的项目成员
+// ``metadata.deerflow_project_id``. 保持与后端
+// thread_meta 常数和 E2E 模拟-api常数同步。
 export const THREAD_PROJECT_METADATA_KEY = "deerflow_project_id";
 
 export type ChannelThreadSource = {
@@ -36,8 +36,8 @@ type ThreadRouteTarget =
     };
 
 /**
- * The custom agent owning a thread, from its run context first and then its
- * stored metadata; undefined for default-agent conversations.
+ * 习惯智能体拥有 a 会话，从它的运行上下文先到
+ * 存储后到被保存后到元数据。未定义默认代理对话。
  */
 export function agentNameOfThread(thread: {
   context?: Pick<AgentThreadContext, "agent_name"> | null;
@@ -73,8 +73,8 @@ export function textOfMessage(message: Message) {
   if (typeof message.content === "string") {
     return message.content;
   } else if (Array.isArray(message.content)) {
-    // Flat join ("") for single-line consumers (input box, titles); the rendered
-    // body uses extractContentFromMessage, which joins multi-part content with "\n".
+    // 平分加入 ("") 用于单行消费者(输入框，标题); 渲染体使用
+    // extractContentFromMessage,将多部分内容与"\n"相接。
     const text = message.content
       .map((part) =>
         typeof part === "string" ? part : part.type === "text" ? part.text : "",
@@ -86,8 +86,8 @@ export function textOfMessage(message: Message) {
 }
 
 /**
- * The thread's title, or `untitledLabel` when it has none. UI callers pass
- * the localized `t.pages.untitled`; export filenames keep the English default.
+ * 电话会话其标题，或 `untitledLabel` 当它没有。 UI 呼叫者通
+ * 过本地化 `t.pages.untitled`;导出文件名时保留了英文默认值。
  */
 export function titleOfThread(thread: AgentThread, untitledLabel = "Untitled") {
   return thread.values?.title ?? untitledLabel;
@@ -121,8 +121,8 @@ export function sortPinnedThreads<T extends Pick<AgentThread, "metadata">>(
 }
 
 /**
- * English fallback names for providers without a localized
- * `threads.origin.providers.*` entry (and for callers without translations).
+ * 英文回退名称为:提供方，没有本地化
+ * `threads.origin.providers.*` 条目(和没有翻译的来电者).
  */
 const CHANNEL_PROVIDER_LABELS: Record<string, string> = {
   buzz: "Buzz",
@@ -138,9 +138,9 @@ const CHANNEL_PROVIDER_LABELS: Record<string, string> = {
 };
 
 /**
- * A provider's display name: the localized `threads.origin.providers.*` entry
- * when `t` is given and knows it, else the English name, else the raw id (an
- * unknown provider only).
+ * A 提供方的显示名: 本地化
+ * `threads.origin.providers.*` 输入时 `t` 被给予
+ * 并知道，否则是英文名，否则是生代号(一个未知的提供方).
  */
 export function labelOfChannelProvider(
   provider: string,

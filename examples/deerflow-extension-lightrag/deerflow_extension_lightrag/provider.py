@@ -72,7 +72,7 @@ def normalize_relations(data: dict) -> RetrievalResult:
                 normalized = normalize_retrieval_result({"chunks": [chunks[key]], "references": references})
                 if not normalized.hits:
                     continue
-                # Reserve one hit for the edge and one for the bounded-view note.
+                # 准备一发子弹击中边缘，一发子弹击中边缘，还有一发子弹击中边缘的视野。
                 if len(hits) >= 98:
                     evidence_omitted = True
                     break
@@ -80,8 +80,8 @@ def normalize_relations(data: dict) -> RetrievalResult:
                 evidence_positions[key] = len(hits)
             positions.append(evidence_positions[key])
         if positions:
-            # Evidence precedes its users, so prefix budgeting cannot leave an
-            # emitted edge referring to a chunk omitted by the shared formatter.
+            # 证据在使用者之前，因此前缀预算编制不能
+            # 留下一个被共享的要事省略的块的出出边。
             evidence_refs = ", ".join(f"result [{position}]" for position in positions)
             hits.append(RetrievalHit(content=f"Evidence: {evidence_refs}.\n{path}"))
         elif evidence_omitted:

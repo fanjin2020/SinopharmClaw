@@ -505,9 +505,9 @@ test.describe("Artifact preview stability", () => {
     const artifactsPanel = page.locator("#artifacts");
     await expect(artifactsPanel.getByText("report.md")).toBeVisible();
 
-    // Anchors keep rehype-sanitize's user-content- clobber prefix (see
-    // rehypeScopedSlug), so the heading id — and the translated fragment
-    // link that scrolls to it — are both prefixed.
+    // Anchors 保持rehype-sanitize的用户-
+    // 内容-块块前缀(参见 rehypeScopedSlug ),
+    // 所以标题id——和滚动到它的被翻译出分块链接——都是前缀。
     const targetHeading = artifactsPanel.locator("h2#user-content-概述");
     await expect(targetHeading).toHaveCount(1);
     await artifactsPanel.getByRole("link", { name: "概述" }).click();
@@ -650,7 +650,7 @@ test.describe("Artifact preview stability", () => {
 
     await page.goto(`/workspace/chats/${PRESENTED_THREAD_ID}`);
 
-    // The file card in the message list shows the basename only.
+    // 信件列表中的文件卡只显示底名。
     await expect(page.getByText("presented-report.md")).toBeVisible({
       timeout: 15_000,
     });
@@ -750,11 +750,11 @@ test.describe("Artifact preview stability", () => {
     const artifactsPanel = page.locator("#artifacts");
     await expect(artifactsPanel.getByText("report.pdf")).toBeVisible();
 
-    // Chromium blocks its built-in PDF viewer inside a sandbox="" iframe, so
-    // PDFs render unsandboxed; the endpoint declares application/pdf and the
-    // Gateway adds X-Content-Type-Options: nosniff, so the response cannot be
-    // reinterpreted as active markup. Non-PDF previewable binaries (images,
-    // audio, video) keep the sandbox.
+    // Chromium将它的内置取景器 PDF 阻断在 a 沙箱 =
+    // ") Iframe 内，因此PDFs渲染出未发箱。端点宣布应用
+    // /pdf和网关添加了 X-Content-Type-option:
+    // nosniff,因此无法将响应重新被解释为活性标记。
+    // Non- PDF 可预览二进取符(图像，音频，视频)保留沙箱。
     const urlOfArtifactIframe = artifactsPanel.locator(
       'iframe[title="report.pdf"]',
     );

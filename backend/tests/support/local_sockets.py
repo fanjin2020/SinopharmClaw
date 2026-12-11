@@ -83,7 +83,7 @@ class StalledWebSocketServer:
             await writer.drain()
             self.accepted.set()
             while await reader.read(65536):
-                pass  # swallow pings, data and the close frame; never answer
+                pass  # 吞入平话、数据和近距离。 永远不回答
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
         finally:
@@ -136,7 +136,7 @@ class LocalHttpServer:
             self.accepted.set()
             if self.stall:
                 while await reader.read(65536):
-                    pass  # hold the request open until the client gives up
+                    pass  # 将请求打开，直到客户放弃
                 return
             payload = json.dumps(self.body).encode("utf-8")
             writer.write((f"HTTP/1.1 {self.status} X\r\nContent-Type: application/json\r\nContent-Length: {len(payload)}\r\nConnection: close\r\n\r\n").encode("ascii") + payload)

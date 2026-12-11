@@ -48,7 +48,7 @@ rs.mock("@/core/auth/AuthProvider", () => ({
   useAuth: () => ({ user: null }),
 }));
 
-// Inspect the source passed to the editor without bundling CodeMirror.
+// 查取源头未捆绑 CodeMirror 就传给了编辑。
 rs.mock("@/components/workspace/code-editor", () => ({
   CodeEditor: ({ value, language }: { value: string; language: string }) => (
     <pre data-testid="artifact-source" data-language={language}>
@@ -138,9 +138,9 @@ afterEach(() => {
 
 describe("ArtifactFileDetail browser-preview iframe", () => {
   it("renders a PDF in an iframe WITHOUT the sandbox attribute", () => {
-    // Chromium blocks its built-in PDF viewer inside sandbox=""; the bytes
-    // are safe inline because the endpoint declares application/pdf with
-    // X-Content-Type-Options: nosniff.
+    // Chromium 屏蔽了它的内置取景器 PDF 沙箱=");
+    // 字节是安全的内接，因为端点宣布了X-Content-Type-options
+    // 的应用程序/pdf: nosniff.
     const { container } = renderDetail("/mnt/user-data/outputs/report.pdf");
     const frame = container.querySelector("iframe");
     if (!(frame instanceof HTMLIFrameElement)) {
@@ -150,8 +150,8 @@ describe("ArtifactFileDetail browser-preview iframe", () => {
     expect(frame.getAttribute("src")).toBe(
       `/backend/api/threads/${THREAD_ID}/artifacts/mnt/user-data/outputs/report.pdf`,
     );
-    // Untitled frames have no accessible name (the sibling preview iframe
-    // keeps "Artifact preview"); dropping this regressed WCAG frame titles.
+    // 无标题框架没有可访问的名称( 兄弟姐妹预览 iframe 保留“
+    // Artifact preview ” ); 放下这个已退缩的 WCAG 框架标题。
     expect(frame.getAttribute("title")).toBe("report.pdf");
   });
 

@@ -95,9 +95,9 @@ def _compat_document(memory_data: dict[str, Any]) -> dict[str, Any]:
 class DeerMem(MemoryManager):
     """Default memory backend: file-backed facts + debounced LLM extraction."""
 
-    # Backend-private dependencies are PrivateAttr (not pydantic fields): they
-    # are non-pydantic objects (storage / llm / queue) that must NOT participate
-    # in validation / serialization. Built once in model_post_init from
+    # 后端-私有依赖是 PrivateAttr (不是平地字段):它
+    # 们是非平地对象(存储 / llm / 队列),必须 NOT 参与
+    # 验证/序列化。在 model_post_init 中建有一次。
     # self.backend_config -> DeerMemConfig.
     _config: Any = PrivateAttr(default=None)
     _storage: Any = PrivateAttr(default=None)
@@ -106,10 +106,10 @@ class DeerMem(MemoryManager):
     _queue: Any = PrivateAttr(default=None)
     _trivial_patterns: Any = PrivateAttr(default=None)
 
-    # DeerMem implements search() (case-insensitive substring over stored facts),
-    # so it is valid for mode="tool" (the base invariant validator requires this
-    # for tool mode). Backends without real search inherit the False default and
-    # cannot be used with mode="tool".
+    # DeerMem 执行搜索 () (对存储的事实不敏
+    # 感大小写),因此它对于模式="工具"有效(基础的
+    # 不变量验证器需要这个工具模式). 后端不真实搜索继
+    # 承了 False 默认，不能使用模式="工具").
     supports_search: ClassVar[bool] = True
     supports_agent_scoped_management: ClassVar[bool] = True
 
@@ -122,31 +122,31 @@ class DeerMem(MemoryManager):
         """
         self._config = DeerMemConfig.from_backend_config(self.backend_config)
         self._storage = create_storage(self._config)
-        # Signal-detection patterns (externalized YAML; ``patterns_dir`` override
-        # or bundled defaults = pre-externalization behavior). Loaded once at
-        # construction and reused by ``_prepare_update``'s detect_* calls.
-        # Pre-load trivial + signal patterns at construction so a misconfigured
-        # patterns_dir (missing / invalid yaml) surfaces at startup, not on the
-        # first update. Compiled patterns are cached by load_patterns.
+        # 信号检测模式(外部化 YAML; ``patterns_dir``
+        # 超接或捆绑默认 = 前外接行为)。 在构造时装入一次，再由
+        # ``_prepare_update`` 的检测- 调用重用。
+        # 预装琐事+信号模式在构造时，所以一个在启动时被错误配置
+        # patterns_dir (丢失/无效的yaml)的表面，而不是在第一次
+        # 更新时被忽略。 编译的模式被 load_patterns 缓存。
         self._trivial_patterns = load_patterns("trivial", patterns_dir=self._config.patterns_dir)
         for _signal_name in SIGNAL_NAMES:
             load_patterns(_signal_name, patterns_dir=self._config.patterns_dir)
-        # host_llm (host-injected default model) takes precedence over build_llm(model)
-        # so zero-config DeerMem (empty `model`) still extracts via the app default,
-        # mirroring pre-abstraction `model_name: null`. Standalone (no factory) -> None.
+        # host_llm (被主机注入的默认模式) 优先于 build_llm (模式)
+        # 所以零配置 DeerMem (空出 `model` ) 通过应用默认仍然取出，镜
+        # 像预取 `model_name: null`. 独立(无工厂) - > None.
         self._llm = self._config.host_llm if self._config.host_llm is not None else build_llm(self._config.model)
         self._updater = MemoryUpdater(self._config, self._storage, self._llm, prompts_dir=self._config.prompts_dir, callbacks=self.callbacks)
-        # Retrieval is derived data. The first search for a scope lazily
-        # rebuilds it; Gateway warm-up performs the full rebuild off-loop.
+        # 检索是衍生出的数据。 第一次搜索范围懒散
+        # 地重建它。 网关热身完成全部的脱落重建。
         self._retrieval_lock = threading.RLock()
         self._retrieval_warmed_scopes: set[tuple[str | None, str | None]] = set()
         self._retrieval_fully_warmed = False
-        # Validate the *global* explicit prompt templates at construction so a
-        # misconfigured prompts_dir surfaces at startup rather than as a silent
-        # dropped update. Per-agent overrides ({prompts_dir}/{agent}/*.yaml)
-        # cannot be known here -- they are validated lazily at first use and
-        # logged at ERROR by the updater's exception handler.
-        # fact_extraction is dormant (not wired to any runtime caller); excluded.
+        # 验证构造时的 * global * 明确快速模板， 从而配置错误
+        # prompts_dir 启动时的表面， 而不是一个静态的已丢弃
+        # 更新。 per- agent overs ({prompts_dir}
+        # /{智能体}/ *. yaml) 在这里无法知晓 --
+        # 它们一开始被验证为懒惰，并在 ERROR 由更新器的例外处理器。
+        # fact_extraction 是休眠状态(不与任何运行时呼叫者接通);不包括在内。
         if self._config.prompts_dir is not None:
             _dummy_vars = {
                 "current_memory": "{}",
@@ -190,13 +190,13 @@ class DeerMem(MemoryManager):
                 host_llm_factory = host_hooks.get("host_llm_factory")
                 if host_llm_factory is not None:
                     config_dict["host_llm"] = host_llm_factory()
-        # callbacks is a base MemoryManager field (not DeerMemConfig); pass through.
-        # config_dict carries the host hooks merged above so model_post_init can
-        # parse them into DeerMemConfig (self._config, PrivateAttr). After wiring,
-        # restore backend_config to the pure data the host passed (no injected
-        # hooks) so the field stays serializable and matches the README contract
-        # ("host hooks arrive as from_config kwargs, NOT in backend_config") --
-        # the hooks live in self._config, not the backend_config field.
+        # 调回是 MemoryManager 球场(不是 DeerMemConfig;通过。
+        # config_dict 将主机钩子放在上面 model_post_init 能够
+        # 解析它们 DeerMemConfig (self._config, PrivateAttr。
+        # 接线后，恢复 backend_config 以切入主机所传递的纯数据(
+        # 无注入钩), 因此字段仍可序列化并匹配 README 合同(“宿主钩”以
+        # from_config 矮子们， NOT 内 backend_config") --
+        # 钩子住在里面 self._config,而不是 backend_config 字段中选择的字段。
         instance = cls(backend_config=config_dict, mode=mode, callbacks=host_hooks.get("callbacks"))
         instance.backend_config = dict(backend_config or {})
         return instance
@@ -211,7 +211,7 @@ class DeerMem(MemoryManager):
         """
         self._config.judge = judge
 
-    # ── Write ────────────────────────────────────────────────────────────
+    # 写作 :
     def add(
         self,
         thread_id: str,
@@ -231,13 +231,13 @@ class DeerMem(MemoryManager):
         if prepared is None:
             return
         filtered, signals = prepared
-        # DeerMem owns the queue, so it owns the backpressure degradation: a
-        # QueueFull here is logged + dropped so memory backpressure degrades to
-        # "update skipped" rather than propagating into
-        # MemoryMiddleware.after_agent and breaking the agent run (peer
-        # middlewares self-guard the same way). The dropped update is re-fed
-        # next turn (the middleware passes the full conversation each cycle, and
-        # the watermark does not advance on a non-enqueued turn).
+        # DeerMem 拥有队列，所以它拥有背压退化:a
+        # QueueFull 这里有记录 + 掉下来了所以记忆背压降解
+        # 为“ 更新跳过” 而不是传播到
+        # MemoryMiddleware.after_agent 并打破智能体运行(
+        # 类似中间软件的自控方式相同)。 已丢弃的更新被重新填充
+        # 下一个转弯(中间软件通过每个周期的完整
+        # 对话，而水印不会在非排程转弯上推进).
         try:
             self._queue.add(
                 thread_id=thread_id,
@@ -267,10 +267,10 @@ class DeerMem(MemoryManager):
         if prepared is None:
             return
         filtered, signals = prepared
-        # Defense-in-depth: the emergency path always admits under backpressure
-        # (see _enqueue_locked), so QueueFull is not expected here -- but the
-        # emergency flush is invoked from summarization_hook, so a propagated
-        # exception would break summarization. Catch + log to be safe.
+        # 防御深度:紧急路径总是承认在下方背压 (见
+        # _enqueue_locked),这样 QueueFull 这里不期
+        # 望 - 但紧急冲水是从 summarization_hook,
+        # 因此一个被宣传的例外会打破归纳。抓取+日志以安全。
         try:
             self._queue.add_nowait(
                 thread_id=thread_id,
@@ -305,7 +305,7 @@ class DeerMem(MemoryManager):
         signals = detect_signals(filtered, patterns_dir=self._config.patterns_dir)
         return filtered, frozenset(signals)
 
-    # ── Read ─────────────────────────────────────────────────────────────
+    # ── 读取 ──
     def get_context(
         self,
         user_id: str | None,
@@ -336,8 +336,8 @@ class DeerMem(MemoryManager):
         relevance_enabled = self._config.retrieval_relevance_enabled and bool(query and query.strip())
         corpus_idf = None
         if relevance_enabled and self._config.retrieval_relevance_weight > 0:
-            # Use the selected user/agent corpus, before budget-pool partitioning,
-            # with the same bounded tokenizer and IDF as unfiltered search.
+            # 使用所选用户/代理工具，在预算集合分拆前，使用相
+            # 同的有边框的标语符和 IDF 作为未过滤的搜索。
             facts = memory_data.get("facts", [])
             if isinstance(facts, list) and facts:
                 corpus_idf = build_idf([tokenize(fact["content"]) for fact in facts if isinstance(fact, dict) and isinstance(fact.get("content"), str)])
@@ -399,8 +399,8 @@ class DeerMem(MemoryManager):
                     user_id=user_id,
                 )
             except Exception:
-                # Usage is an eviction hint, never canonical memory. A sidecar
-                # write failure must not make memory_search lose its results.
+                # 用法是一种驱逐暗示，绝不是空想记忆。 A 侧车服务写作
+                # 失败绝不能造成 memory_search 结果被丢失。
                 logger.warning("Failed to record memory-search access heat", exc_info=True)
         return results
 
@@ -515,7 +515,7 @@ class DeerMem(MemoryManager):
                 if result.get("supported") and not result.get("fatal"):
                     self._retrieval_warmed_scopes.add(key)
 
-    # ── Manage ───────────────────────────────────────────────────────────
+    # 管理 QQ 管理 QQ
     def get_memory(
         self,
         *,
@@ -525,9 +525,9 @@ class DeerMem(MemoryManager):
         memory_data = _call_backend(lambda: self._updater.get_memory_data(agent_name=_resolve_agent_name(agent_name), user_id=user_id))
         return _compat_document(memory_data)
 
-    # delete_memory / export_memory inherit the base tier-2 default (raise
-    # NotImplementedError) -- they are dead contract (zero callers; /memory/export
-    # routes via get_memory), so DeerMem no longer repeats the raise.
+    # delete_memory / export_memory 继承了基数第2级的默认(cause
+    # NotImplementedError )——他们都是死合同(0个呼叫者。
+    # /memory/export 通向 get_memory 的路线),因此 DeerMem 不再重复加价。
 
     def cancel_by_agent(
         self,
@@ -554,8 +554,8 @@ class DeerMem(MemoryManager):
         user_id: str | None = None,
         agent_name: str | None = None,
     ) -> dict[str, Any]:
-        # Cancel same-scope pending extraction before and after clearing so a
-        # stale debounce timer cannot rewrite facts during/after the clear.
+        # 清除之前和之后取消相同范围提取， 从而停
+        # 止防抖定时器不能在清除期间/之后重写事实。
         self.cancel_by_agent(agent_name, user_id=user_id)
         if agent_name is None:
             memory_data = _call_backend(lambda: self._updater.clear_all_memory_data(user_id=user_id))
@@ -581,7 +581,7 @@ class DeerMem(MemoryManager):
         )
         return _compat_document(imported)
 
-    # ── Lifecycle ───────────────────────────────────────────────────────
+    # 生命周期
     def shutdown_flush(self, timeout: float) -> bool:
         """Drain the debounce queue within ``timeout`` on graceful shutdown.
 
@@ -598,7 +598,7 @@ class DeerMem(MemoryManager):
         """Close derived retrieval resources after pending updates drain."""
         self._storage.close()
 
-    # ── Tier 3 hooks (override the base defaults; warm/reload/fact CRUD) ──
+    # ++ 第三级钩( 覆盖了基数默认。 温暖/ 重载/ 事实 CRUD ) +++
     def warm(self) -> bool:
         """Pre-warm DeerMem's token-counting resources.
 

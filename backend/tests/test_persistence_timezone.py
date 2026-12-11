@@ -63,7 +63,7 @@ async def test_run_event_timestamp_preserves_instant_after_sqlite_round_trip(tmp
             written = await store.put(**event)
 
         assert written["created_at"] == expected
-        # A new query must read the persisted clock value, not the ORM identity map.
+        # 新的查询必须读取持续时钟值，而不是 ORM 身份地图。
         fetched = await store.list_events("t-tz", "r-tz", user_id=None)
         assert len(fetched) == 1
         assert fetched[0]["created_at"] == expected
@@ -87,8 +87,8 @@ async def test_thread_meta_emits_tz_aware_timestamps(tmp_path):
         _assert_tz_aware(created["created_at"], context="thread_meta.create.created_at")
         _assert_tz_aware(created["updated_at"], context="thread_meta.create.updated_at")
 
-        # Second read from DB exercises the same _row_to_dict path on a
-        # value that SQLite has round-tripped (where tzinfo is lost).
+        # 第二读取自 DB 练习相同 _row_to_dict 路径
+        # 中的值 SQLite 已绕行( tzinfo 丢失的地方)。
         fetched = await repo.get("t-tz", user_id="u1")
         _assert_tz_aware(fetched["created_at"], context="thread_meta.get.created_at")
         _assert_tz_aware(fetched["updated_at"], context="thread_meta.get.updated_at")

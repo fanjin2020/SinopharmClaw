@@ -75,17 +75,17 @@ def _is_self_event(
     if not isinstance(sender_login, str):
         return False
 
-    # Strip the GitHub bot suffix — ``llm-gateway-ai[bot]`` → ``llm-gateway-ai``.
+    # 剥去 GitHub bot后缀- ``llm-gateway-ai[bot]`` - ``llm-gateway-ai``.
     if sender_login.endswith("[bot]"):
         sender_login = sender_login[:-5]
 
-    # Build the self-identity set: explicit bot_login wins, then every
-    # mention_login the agent declares across its bindings (the agent's
-    # posting identity is global, so we don't narrow to the current event).
-    # ``agent.name`` is a TRUE fallback — only added when nothing explicit
-    # was configured, so an operator who set ``bot_login`` correctly does
-    # not also accidentally filter a real user whose login matches the
-    # agent directory name.
+    # 建立自我认同的设定:明确 bot_login 获胜，然
+    # 后每 mention_login,智能体，就在其约束智
+    # 能体的张贴身份是全球性的，所以我们不会局限于当前事件。
+    # ``agent.name`` 是一款 TRUE 回
+    # 退——只有在没有配置出任何明确内容时才添加，所以设
+    # 置 ``bot_login`` 的操作员正确不会不
+    # 慎地过滤一个登录与智能体目录名称相匹配的真实用户。
     self_logins: set[str] = set()
     bot_login = github.bot_login
     if isinstance(bot_login, str) and bot_login.strip():
@@ -214,7 +214,7 @@ async def fanout_event(
         "fired_agents": [...], "skipped": [{"agent": "...", "reason": "..."}]}``.
         Useful for operator visibility when redelivering events via smee.
     """
-    # 1. Extract (repo, number).
+    # 1. 摘录仓库，编号。
     target = extract_target(event, payload)
     if target is None:
         logger.info(
@@ -226,11 +226,11 @@ async def fanout_event(
 
     repo, number = target
 
-    # 2. Bound-agent lookup. The registry is mtime-cached internally so
-    #    the warm path is iterdir + stat only — but the cold path (and
-    #    every first call after an operator edit) parses every
-    #    config.yaml on disk. Run it off the event loop in both cases so
-    #    a slow filesystem can't push us past GitHub's 10s timeout.
+    # 2. 搜索对象。 登记器内部是 mtime- clacted 的，
+    #    所以温和的路径是 irdir + stat 的 – 但冷路(
+    #    以及操作员编辑后的每个第一次通话) 显示磁盘上的每一
+    #    config.yaml。 在两种情况下运行它从事件循环中运行， 这
+    #    样一个慢文件系统无法将我们推过 GitHub 10 个超时。
     registry = await asyncio.to_thread(build_github_agent_registry)
     matches = lookup_agents(registry, repo, event)
     if not matches:
@@ -242,45 +242,45 @@ async def fanout_event(
 
     sender_login = (payload.get("sender") or {}).get("login")
 
-    # 3. Redundant review-comment fan-out filter — see
-    #    :func:`_is_redundant_review_comment`. Whether the PAYLOAD has the
-    #    shape of review fan-out is a property of the event and computed
-    #    once here, but whether that fan-out is safe to DROP is a property
-    #    of the individual binding: only a binding that also has its own
-    #    ``pull_request_review`` trigger on this repo, WITHOUT that trigger
-    #    itself requiring a mention, has a *guaranteed* independent path to
-    #    the review's content — so the actual suppression decision is made
-    #    per-agent below (next to the self-event gate), not here.
-    #    ``review_trigger_by_binding`` reuses :func:`lookup_agents` against
-    #    the registry we just built — a binding only appears in the
-    #    ``(repo, "pull_request_review")`` slot if it explicitly lists that
-    #    event under its own ``triggers:`` (opt-in per binding, see
-    #    ``triggers.py``) — so this does not duplicate any trigger-matching
-    #    logic, and it stays correctly scoped to this repo (an agent with a
-    #    second binding on a *different* repo does not count). It maps to
-    #    the binding's *resolved* :class:`GitHubTriggerConfig` (not just
-    #    membership) so the per-agent gate below can also check
-    #    ``require_mention`` — see the ``require_mention`` gap note on
-    #    :func:`_is_redundant_review_comment` for why a mention-gated review
-    #    trigger cannot be trusted as coverage (PR #4131 review, Medium
-    #    finding, willem-bd).
+    # 3. 重复评论-评论扇出滤镜 — 见: func:
+    #    `_is_redundant_review_comment`.
+    #    是否 PAYLOAD 有评论扇出外形是
+    #    事件属性， 并在此计算一次， 但该扇出外是否安全到
+    #    DROP 是个人约束的属性: 只有约束本身也有的
+    #    ``pull_request_review`` 触
+    #    发这个仓库， WITHOUT 触发本身需要提及，有一
+    #    条*保证* 独立的路径来查看审查的内容——所以实际
+    #    的压制决定是下面的代理人(紧接自事门),而不是这里。
+    #    ``review_trigger_by_binding`` 再利用:func:
+    #    `lookup_agents` 与我们刚建立的登记册相对抗——如果在
+    #    ``(repo, "pull_request_review")`` 槽中明确
+    #    列出该事件，则只出现在 ``triggers:`` 槽中(每捆绑的选择性输
+    #    入，见 ``triggers.py`` )——因此，这不会重复任何触发匹配。
+    #    逻辑，它正确地被限定为仓库(一个智能体),第二个约束在*
+    #    different *仓库上并不算。 它绘制了约束的*解 [:类
+    #    `GitHubTriggerConfig` (不仅仅是成员),所以下
+    #    面的每个代理大门也可以检查 ``require_mention``
+    #    ——见 ``require_mention`` 的空白注解。
+    #    :func: `_is_redundant_review_comment`,
+    #    因为为什么一个被提及的审查触发器不能被信任
+    #    为覆盖 PR #4131审查，中查,willem-bd).
     is_redundant_review_comment = event == "pull_request_review_comment" and _is_redundant_review_comment(payload)
     review_trigger_by_binding: dict[tuple[str, str], GitHubTriggerConfig] = {(m.user_id, m.agent.name): m.trigger for m in lookup_agents(registry, repo, "pull_request_review")} if is_redundant_review_comment else {}
 
     for match in matches:
         agent = match.agent
-        # ``cfg.github`` is non-None on every match by construction —
-        # the registry only emits agents that declared a ``github:`` block.
+        # ``cfg.github`` 每一个匹配的构造中都是非无
+        # 的——注册只发出智能体宣布为 ``github:`` 块。
         github = agent.github
         assert github is not None
         trigger = match.trigger
 
-        # 4. Self-event gate — skip events triggered by this agent's own
-        #    bot account. Other bots (Copilot, CodeRabbit, Dependabot, …)
-        #    are legitimate signals and pass through. The identity set is
-        #    derived from the agent's whole ``github`` config (bot_login
-        #    plus every mention_login it declares) so we don't have to
-        #    re-walk the bindings here.
+        # 4. 自相机门 — 跳过由此智能体自己的 bot 账户所触发的事件。
+        #    其他 bots( copilot, CodeRabbit,
+        #    Departbot,.)) 是合法信号和通过。 身份集来自智能
+        #    体整体 ``github`` 配置( bot_login 加上
+        #    它所宣布的每个 mention_login ), 所以我们不必
+        #    重新走这里的束缚。
         if _is_self_event(event, payload, agent.name, github):
             logger.info(
                 "github_fanout: agent=%s skipped (reason=self_event, sender=%s)",
@@ -290,75 +290,75 @@ async def fanout_event(
             skipped.append({"agent": agent.name, "reason": "self_event"})
             continue
 
-        # 5. Trigger filter — computed once, up front, rather than right
-        #    before its own gate further below. ``default_mention_login``
-        #    mirrors the precedence used by ``_is_self_event`` above, then
-        #    extended with the operator default from
+        # 5. 触发过滤器——在前面一次计算，而不是在下面更远的自
+        #    有闸门之前。 ``default_mention_login``
+        #    反射上面 ``_is_self_event``
+        #    所用的优先级，然后随着操作员默认从
         #    ``channels.github.default_mention_login``:
         #
-        #   1. ``trigger.mention_login`` — per-event override (handled
-        #      inside ``event_should_fire``; we only pass the fallback).
-        #   2. ``github.bot_login`` — the agent's own App identity.
-        #   3. ``operator_default_mention_login`` — the global default
-        #      from ``config.yaml`` ``channels.github.default_mention_login``,
-        #      threaded through from the router.
-        #   4. ``agent.name`` — last-resort fallback so the chain always
-        #      resolves to something usable.
+        #   1. ``trigger.mention_login`` ——每事的超接(
+        #      处理内部 ``event_should_fire``;我们只通过回退。
+        #   2. ``github.bot_login`` - 智能体自有App身份。
+        #   3. ``operator_default_mention_login`` -从
+        #      ``config.yaml`` 起的全球默认值
+        #      ``channels.github.default_mention_login``,从路由器中被线通。
+        #   4. ``agent.name`` ——最后的回
+        #      路回退，所以链条总是解决一些可以使用的东西。
         #
-        # An operator who sets ``channels.github.default_mention_login:
-        # deerflow-bot`` reasonably expects every ``@deerflow-bot``
-        # mention to gate on that handle by default. The previous version
-        # of this expression skipped step 3 entirely, so an agent named
-        # ``coder`` with ``require_mention: true`` and no per-trigger or
-        # per-agent override silently required ``@coder`` mentions instead
-        # of ``@deerflow-bot``.
+        # 设置" channels.github.default_mention_login "的操作员:
+        # 鹿花-相 `` reasonably expects every `` @deerflow-相 `` mention to gate on that handle by default. The previous version of this expression skipped step 3 entirely, so an agent named `` 编码器 `` with `` require_mention: true `` and no per-trigger or per-agent override silently required `` @coder\\倒相提及)
         #
-        # ``github.bot_login`` is normalized (whitespace-only -> None) by
-        # ``GitHubAgentConfig``'s field validator, so this ``or`` chain
-        # correctly falls through a misconfigured ``bot_login: "   "``
-        # instead of comparing mentions against a literal whitespace
-        # string. ``operator_default_mention_login`` is a plain function
-        # argument (not a validated model field), so it is normalized here
+        #
+        #
+        #
+        # ,第 ``@deerflow-bot`` 号)
+        #
+        # ``github.bot_login`` 由 ``GitHubAgentConfig``
+        # 的字段验证器来规范(白空-> None ),因此
+        # 这个 ``or`` 链正确地掉入了被错配置 ``bot_login: " "``
+        # 的字段来代替比对引用的字段白空字符串。
+        # ``operator_default_mention_login`` 是一个平通函数。
+        # 参数(不是有效的模型字段),因此此处已规范化
         # explicitly.
         #
-        # Computing this here (rather than at its old location right before
-        # its own gate) lets the redundant-review-comment gate just below
-        # also consult the verdict for a more precise skip reason, instead
-        # of always reporting ``redundant_review_comment`` even when this
-        # binding's own trigger would have skipped the event anyway for an
-        # unrelated reason (PR #4131 review, Minor finding, willem-bd).
-        # ``event_should_fire`` is a pure function of its arguments, so
-        # computing it once here and reusing it below is not a behavior
-        # change from calling it at the old step 6 location.
+        # 计算这里的这个(而不是在它自己的门前的旧位置)
+        # ,让下面的冗余审查-评论门也参考判决，以更精
+        # 确的跳过理由，而不是总是报告
+        # ``redundant_review_comment``,即
+        # 使这个约束的触发器会为了一个事件而跳过事件。
+        # 无关原因 PR #4131审查，小发现,Willem-bd)。
+        # ``event_should_fire`` 是
+        # 其论据的一个纯粹的函数，因此计算一次在这里，再用
+        # 到下面并不是从旧的第六步位置调用它的行为变化。
         operator_default = (operator_default_mention_login or "").strip() or None
         default_mention_login = github.bot_login or operator_default or agent.name
         fire, reason = event_should_fire(event, payload, trigger, default_mention_login)
 
-        # 6. Redundant review-comment gate, per binding (PR #4131 review —
-        #    willem-bd / zhfeng). Only suppress THIS binding's companion
-        #    comment when it is also registered for ``pull_request_review``
-        #    on this repo AND that trigger's own ``require_mention`` is not
-        #    set — i.e. it has an unconditional, independent path to the
-        #    review content that makes the companion comment genuinely
-        #    redundant *for it*. A binding registered for
-        #    ``pull_request_review_comment`` alone never receives the
-        #    parent review event at all, so it still fires here even though
-        #    the payload has the fan-out shape. A binding whose review
-        #    trigger DOES require a mention is also not treated as covered:
-        #    this ``pull_request_review_comment`` payload never carries the
-        #    review's own top-level body, so there is no way to verify from
-        #    here whether that mention check would actually pass for the
-        #    paired review event — see the ``require_mention`` gap note on
-        #    :func:`_is_redundant_review_comment`.
+        # 6. 重复审查-评论门，每门装订(PR #4131 检讨——
+        #    willem-bd/zhfeng.只压制。 THIS 当同时注册时， 绑定的
+        #    同义注释 ``pull_request_review`` 上面这
+        #    个仓库 AND 扳机是自己的开动器是自己 ``require_mention``
+        #    未设置—— i.e它拥有一条无条件的、独立的通往
+        #    评论内容让伴评真正重复。 仅注册为
+        #    ``pull_request_review_comment``
+        #    的绑定内容就完全没有
+        #    收到母评事， 因此即使请求数据带有扇出形
+        #    状， 仍然在这里发火。 约束其检讨的绑定
+        #    需要提及的情况 DOES 也不属于涵盖范围:
+        #    这个 ``pull_request_review_comment``
+        #    请求数据从来没有携带过审查的顶级机构，所以无法从这里
+        #    核实是否真的通过对等审查活动的提及检查——见“......
+        #    ``require_mention`` 空白说明:已关闭 :
+        #    `_is_redundant_review_comment`.
         #
-        #    When this binding IS suppressed as redundant, the skip reason
-        #    prefers this binding's own trigger verdict (``reason`` from
-        #    step 5 above) over the generic ``redundant_review_comment``
-        #    label whenever that verdict is ALSO a skip — e.g. this
-        #    companion's own ``pull_request_review_comment`` trigger
-        #    separately requires a mention it doesn't have. The event is
-        #    skipped either way; this only makes the logged reason more
-        #    useful for operator debugging (PR #4131 review, Minor finding,
+        #    当这个约束 IS 被压制为多余时，跳跃理由倾向于这个约束本身的触
+        #    发裁决(上方第5步为 ``reason``,而不是通用的
+        #    ``redundant_review_comment`` 标签，只要
+        #    这个裁决是 ALSO 跳跃—— e.g. 这个伴奏自己的
+        #    ``pull_request_review_comment`` 触发。
+        #    单独需要提及它没有。事件会以任意方式跳
+        #    过。这只会使记录的原因更有利于操作员调试
+        #    PR #4131 复议， 次要发现,
         #    willem-bd).
         review_trigger = review_trigger_by_binding.get((match.user_id, agent.name))
         if is_redundant_review_comment and review_trigger is not None and not review_trigger.require_mention:
@@ -374,7 +374,7 @@ async def fanout_event(
             skipped.append({"agent": agent.name, "reason": skip_reason})
             continue
 
-        # 7. Apply the trigger filter's verdict from step 5.
+        # 7. 应用触发过滤器从第五步的判断。
         if not fire:
             logger.info(
                 "github_fanout: agent=%s skipped (reason=%s)",
@@ -384,48 +384,48 @@ async def fanout_event(
             skipped.append({"agent": agent.name, "reason": reason})
             continue
 
-        # 8. Build prompt + publish inbound message onto the bus.
+        # 8. 将 prooper + 发布入境消息建立到总线上。
         prompt = build_prompt(event, payload)
         thread_id = resolve_thread_id(repo, number, agent.name)
 
-        # We hand the ChannelManager a deterministic thread id via the
-        # store so its _lookup_thread_id() hits on first arrival and
-        # reuses the same thread on subsequent webhooks for the same
-        # (PR, agent) pair. The store key is
-        # ``("github", repo, f"{number}:{agent_name}")``, so each agent
-        # bound to the same PR gets its own store row — coder and
-        # reviewer on ``owner/repo#7`` never collide.
-        # (The store accepts a pre-known thread id; manager will fall
-        # through to _create_thread() the very first time.)
+        # 我们交出 ChannelManager 决断论会话穿过店里，就这
+        # 样 _lookup_thread_id(一) 第一次抵达时的打击
+        # 和再利用会话之后的 Webhook 用于同一用途(PR, 智能
+        # 体)对。存储密钥是
+        # ``("github", repo, f"{number}:{agent_name}")``,所以每个智能体
+        # 绑定在同 PR 的"一行"获得自己的"一行"——编码和审
+        # 查员"上" ``owner/repo#7`` 从不相撞".
+        # (商店接受一个被预先称为会话的ID;管理器将倒
+        # 入到_create_thread()的首个版本。
         topic_id = f"{number}:{agent.name}"
-        # Inbound dedupe identity for ChannelManager._is_duplicate_inbound,
-        # mirroring the stable per-message id the other channels stamp (Slack
-        # `ts`, Telegram `message_id`, WeChat/WeCom `message_id`, …) that the
-        # dedupe added in PR #3584 keys on. ``X-GitHub-Delivery`` is GitHub's
-        # globally-unique per-delivery GUID; it is reused verbatim on any
-        # redelivery of the same event. GitHub does not automatically retry
-        # a failed delivery — every redelivery is explicit: the repo/App
-        # "Redeliver" button, the REST API, or an operator's own recovery
-        # script (see
+        # 输入去除身份 ChannelManager.is_drept_incomplete,
+        # 反映稳定的每通消息 id 其他频道印花( Slack) `ts`,电报
+        # `message_id`, WeChat/WeCom `message_id`,
+        # ),去除后添加到 PR #3584 键入。 ``X-GitHub-Delivery``
+        # 实值 GitHub在全球独一无二的每一次交货 GUID; 任意一个
+        # 同一事件再交付。 GitHub 没有自动重试
+        # 失败的交付——每次再交付都是明确的:
+        # repo/App"Redelivers"按钮，
+        # REST API,或操作员自己的恢复脚本(参见
         # https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries).
-        # Keying on the GUID lets the manager absorb those replays (within
-        # the in-memory dedupe TTL — see ``INBOUND_DEDUPE_TTL_SECONDS`` in
-        # ``app.channels.manager``; a late manual "Redeliver" or one after a
-        # Gateway restart is not deduped) instead of re-running the agent
-        # (and its real side effects, e.g. a duplicate PR comment). One
-        # delivery fans out to N agents
-        # across potentially N different owning users, so the per-message id
-        # is scoped to (delivery, user, agent): an identical redelivery
-        # reproduces the same triples (deduped) while two agents matching the
-        # same delivery — including two different users who each bind an
-        # agent of the same name to the same repo+event — keep distinct ids
-        # and both still fire. ``ChannelManager._inbound_dedupe_key`` indexes
-        # on (channel, workspace_id, chat_id, message_id); workspace_id and
-        # chat_id are both the repo here, so match.user_id is the only thing
-        # that can separate two users in that key — see
+        # 键入 GUID 让管理器吸收这些重放( 在内存的调试中) TTL
+        # - 看见了 ``INBOUND_DEDUPE_TTL_SECONDS``
+        # 内 ``app.channels.manager``; 后期
+        # 手册“Redelivers”或后期手册网关重新启动不是去除),而是
+        # 重运行智能体 (及其真正的副作用， e.g复制 PR 评论). 1
+        # 发送风扇通过潜在的N不同拥有用户向N智能体
+        # 发送，因此每个消息的ID被范围到(交付，用户，
+        # 智能体):一个相同的再发送复制了相同的三
+        # 重(dedup),而两个智能体匹配相同的发送
+        # ——包括两个不同的用户，每个用户绑定一个。
+        # 智能体名称改为: 仓库+活性——保持鲜明的ID并同时保持两种发作。
+        # ``ChannelManager._inbound_dedupe_key`` 指数(渠道、
+        # workspace_id, chat_id, message_id);
+        # workspace_id 财务报告和已审计财务报表 chat_id 两者都是仓库
+        # 这儿，所以 match.user_id 唯一能将两个用户分开的就是那个键——看
         # test_dedupe_identity_distinguishes_same_agent_name_across_users.
-        # Left None when the header is absent, so the manager fails open (no
-        # dedupe) exactly as before rather than collapsing distinct deliveries.
+        # 当头部缺席时左出 None,因此管理器完全如前
+        # 地打开(没有去dupe),而不是崩溃不同的交付。
         dedupe_message_id = f"{delivery_id}:{match.user_id}:{agent.name}" if delivery_id else None
         msg = InboundMessage(
             channel_name="github",
@@ -434,26 +434,26 @@ async def fanout_event(
             text=prompt,
             msg_type=InboundMessageType.CHAT,
             topic_id=topic_id,
-            # owner_user_id drives which user bucket the run executes in
-            # (custom agent lookup, sandbox, memory).
+            # owner_user_id 驱动哪个用户将运行
+            # 执行的行走方式(海关智能体查询，沙箱，记忆).
             owner_user_id=match.user_id,
-            # Tenant key the manager's dedupe requires (it fails closed without
-            # one, to avoid collapsing two workspaces). The repo is globally
-            # unique and always present — mirrors Telegram/WeChat keying the
-            # workspace on the chat id.
+            # 管理器的解调器需要的租户密钥(没有一个就关闭
+            # 了，以避免两个工作空间倒塌). 仓库是全球独
+            # 一无二的，并且始终存在——镜像Telegram/
+            # WeChat 在聊天id上键入工作空间。
             workspace_id=repo,
             metadata={
-                # Stable inbound-dedupe id keyed by the manager — see
-                # ``dedupe_message_id`` above.
+                # 由经理按键的入行式稳定代号——见上文
+                # ``dedupe_message_id``.
                 "message_id": dedupe_message_id,
-                # Routes to the right custom agent inside the manager:
-                # _resolve_run_params() pulls this and writes it into
+                # 管理器内部的正确定制路线智能体:
+                # _resolve_run_params (一九七三○年一月一日)拉出这个并写入
                 # run_context["agent_name"].
                 "agent_name": agent.name,
-                # Carried through the manager into OutboundMessage.metadata
-                # so GitHubChannel.send() has the (repo, number, installation)
-                # context for its log line. The channel does not post — agents
-                # do that themselves via `gh` during the run.
+                # 通过管理器运入 OutboundMessage.metadata,
+                # 因此 GitHubChannel.send
+                # ()有仓库，数字，安装的日志行上下文，
+                # 频道在运行期间不发——智能体自己通过 `gh`.
                 "github": {
                     "repo": repo,
                     "number": number,
@@ -463,11 +463,11 @@ async def fanout_event(
                     "recursion_limit": github.recursion_limit,
                     "thread_id": thread_id,
                 },
-                # Deterministic thread id for the manager's first-create path:
-                # _create_thread passes this to client.threads.create(thread_id=...)
-                # so the same (repo, number) always maps to the same LangGraph
-                # thread even if the channel store JSON is wiped. Subsequent
-                # deliveries reuse it via the store mapping.
+                # 管理员初创路径的定義会话 id:
+                # _create_thread 把这个递给
+                # client.threads.create(thread_id=.),故同为一相。
+                # 仓库，数字)总是将地图映射到相同的位置 LangGraph
+                # 会话即使频道存储 JSON 之后的交货通过商店映射再利用它。
                 "preferred_thread_id": thread_id,
             },
         )

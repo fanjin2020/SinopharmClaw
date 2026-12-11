@@ -1,19 +1,19 @@
-# Dedicated ignore-file for the lark-cli-broker image.
+# 专为云雀克力经纪人形象而设的被忽略文件。
 #
-# BuildKit uses this instead of the repo-root .dockerignore for builds that pass
-# `-f docker/lark-cli-broker/Dockerfile` (docker/build-push-action, `docker build`).
-# The root .dockerignore excludes the whole `docker/` tree, but this image builds
-# from a repo-root context and must COPY:
+# BuildKit 使用此选项来构建. dockerignore 的回转根。
+# `-f docker/lark-cli-broker/Dockerfile` (打工/建-推-动作， `docker build`).
+# .dockerignore根排除了整个树 `docker/`,
+# 但这个图像是从回根上下文所建，必须 COPY:
 #   - docker/lark-cli-init/build-runtime.sh
 #   - docker/lark-cli-broker/entrypoint.sh
-#   - backend/packages/harness/deerflow/integrations/lark_broker.py
-# so `docker/` and `backend/` must NOT be excluded here. Patterns are relative to
-# the build context root (the repo root).
+#   - 后端/包装/病情/衰竭/整合/lark_broker.py 这么说
+# `docker/` 财务报告和已审计财务报表 `backend/` 必须
+# NOT 模式是相对于构建上下文根(即仓库根), (中文(简体) ).
 
 .git
 *.log
 
-# Python noise (keep backend sources; only drop build artifacts)
+# Python 噪音(保持后端来源。只滴出建筑产物)
 **/__pycache__/
 *.py[cod]
 .venv/
@@ -21,7 +21,7 @@ backend/.venv/
 backend/htmlcov/
 backend/.coverage
 
-# Components this image never needs
+# 图像不需要组件
 frontend/
 docs/
 skills/

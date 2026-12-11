@@ -1,25 +1,25 @@
-# DeerFlow — Docker-out-of-Docker (DooD) overlay (OPT-IN, NOT loaded by default)
+# DeerFlow -多克-出道道克(DooD) 覆盘 OPT - IN, NOT 默认装入。
 #
-# Mounts the host Docker socket into the gateway container so that
-# AioSandboxProvider running in pure-Docker mode — config.yaml:
+# 将主机 Docker 插座挂入网关容器，以便 AioSandboxProvider
+# 以纯道克模式运行—— config.yaml:
 #   sandbox.use: deerflow.community.aio_sandbox:AioSandboxProvider
-# with NO provisioner_url — can start per-thread sandbox containers via the
-# host Docker daemon.
+# 与 NO provisioner_url –
+# 可以通过主机 Docker 启动每行道沙箱容器。
 #
 # SECURITY: the host Docker socket grants the gateway container
-# root-equivalent control of the host. Only load this overlay when you have
-# explicitly chosen aio (DooD) sandbox mode and accept that trade-off. The
-# default LocalSandboxProvider and the provisioner/Kubernetes mode do NOT need
-# it and never load this file. See backend/docs/CONFIGURATION.md Security Note 
-# section for the full threat model.
+# 该配置涉及主机的高权限访问，仅在明确采用 aio（DooD）沙
+# 箱时加载。LocalSandboxProvider 和
+# Kubernetes 沙箱供给模式使用各自的配置。参见
+# backend/docs/CONFIGURATION.md 的安全说明。
+# 完全威胁模式的章节。
 #
-# scripts/deploy.sh and scripts/docker.sh append this overlay automatically
-# only when detect_sandbox_mode() returns "aio". Manual use:
+# 脚本/ deploy.sh 和脚本/ docker.sh 仅当
+# detect_sandbox_mode () 返回"aio"时自动附加此内容。 手动使用:
 #   docker compose -f docker-compose.yaml -f docker-compose.dood.yaml up -d
 #
-# Compatible with both docker-compose.yaml (prod) and docker-compose-dev.yaml
-# (dev): both define a `gateway` service, and Compose merges this volume entry
-# onto it. DEER_FLOW_DOCKER_SOCKET defaults to /var/run/docker.sock.
+# 与 docker-compose.yaml (prod)和 docker-compose-dev.yaml
+# (dev)两者兼容:两者都定义了 `gateway` 服务， Compose 将本卷项合并到它上。
+# DEER_FLOW_DOCKER_SOCKET 默认为 /var/run/docker.sock.
 services:
   gateway:
     volumes:

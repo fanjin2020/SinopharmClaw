@@ -195,7 +195,7 @@ for (const locale of ["en-US", "zh-CN"] as const) {
       `**/api/langgraph/threads/${threadId}/runs/${runId}`,
       (route) => route.fulfill({ json: run() }),
     );
-    // Stream actual SSE bytes so the pending assertion runs before any tool receipt.
+    // 流出实际 SSE 字节， 因此在接收任何工具之前， 将进行待决的断言。
     let finishStream: (() => void) | undefined;
     const server = createServer((_request, response) => {
       response.writeHead(200, {

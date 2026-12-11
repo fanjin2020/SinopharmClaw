@@ -8,7 +8,7 @@ import pytest
 from deerflow.skills.catalog import MAX_QUERY_CHARS, MAX_RESULTS, SkillCatalog, _normalize_search_text
 from deerflow.skills.types import Skill, SkillCategory
 
-# ── Fixtures ──────────────────────────────────────────────────────────────────
+# ── 测试夹具 ──────────────────────────────────────────────────────────────────
 
 
 def _make_skill(
@@ -52,7 +52,7 @@ def catalog(sample_skills: list[Skill]) -> SkillCatalog:
     return SkillCatalog(tuple(sample_skills))
 
 
-# ── Name property ─────────────────────────────────────────────────────────────
+# 名称属性 {}
 
 
 def test_names_returns_frozenset(catalog: SkillCatalog):
@@ -69,7 +69,7 @@ def test_empty_catalog_names():
     assert catalog.names == frozenset()
 
 
-# ── Exact selection (select:) ─────────────────────────────────────────────────
+# QQ 精确选择( 选择 :) @ info
 
 
 def test_select_single(catalog: SkillCatalog):
@@ -142,7 +142,7 @@ def test_search_normalizes_catalog_metadata_once(catalog: SkillCatalog):
             assert normalized_inputs.count(skill.description) == 1
 
 
-# ── Required-prefix search (+) ────────────────────────────────────────────────
+# ── 用加号指定必需前缀的搜索 ──
 
 
 def test_required_prefix_filters_by_name(catalog: SkillCatalog):
@@ -173,7 +173,7 @@ def test_required_prefix_keeps_single_letter_semantics():
     assert [skill.name for skill in catalog.search("+r")] == ["r-analysis"]
 
 
-# ── Free-text intent search ───────────────────────────────────────────────────
+# QQ 自由文本意图搜索QQ
 
 
 def test_keyword_matches_name(catalog: SkillCatalog):
@@ -189,9 +189,9 @@ def test_keyword_matches_description(catalog: SkillCatalog):
 
 def test_name_match_scores_higher_than_description(catalog: SkillCatalog):
     """When both name and description match, name match should rank first."""
-    # 'data-analysis' name matches 'data', description also matches 'data'
-    # 'deep-research' description matches 'data' (no, it doesn't)
-    # Let's use 'chart' — matches chart-visualization by name
+    # “数据分析”名称与“数据”相匹配,“数据”描述
+    # 也与“数据”“深入研究”描述相匹配(不，它不)
+    # 让我们使用“图表”——按名称匹配图表-可视化
     result = catalog.search("chart")
     assert result[0].name == "chart-visualization"
 
@@ -304,12 +304,12 @@ def test_long_query_is_bounded_and_does_not_raise(catalog: SkillCatalog):
 
 def test_max_results_cap(catalog: SkillCatalog):
     """Free-text search should cap results at MAX_RESULTS."""
-    # 'generation' matches many descriptions
+    # “ 生成” 匹配许多描述
     result = catalog.search("generation")
     assert len(result) <= MAX_RESULTS
 
 
-# ── Edge cases ────────────────────────────────────────────────────────────────
+# 边缘案件
 
 
 def test_frozen_catalog_is_hashable(catalog: SkillCatalog):

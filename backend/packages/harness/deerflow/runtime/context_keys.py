@@ -5,17 +5,17 @@ from typing import Final
 
 CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY: Final[str] = "__deerflow_pre_run_message_ids"
 
-# Server-authored checkpoint metadata that binds materialized state to the
-# agent policy which produced it. The sentinel is intentionally not a valid
-# custom-agent name, so a missing/invalid legacy value cannot be confused with
-# the default agent and accidentally authorize a memory write.
+# 服务器授权检查点元数据将实现状态与生成它
+# 的智能体政策相联，哨兵故意不是有效的定
+# 制代理名称，因此缺失/无效的后遗症值不能
+# 与默认智能体相混淆，并意外授权记忆写作。
 CHECKPOINT_AGENT_NAME_METADATA_KEY: Final[str] = "deerflow_agent_name"
 DEFAULT_AGENT_NAME_METADATA_VALUE: Final[str] = "__default__"
 
-# Server-owned pinned project snapshot for a run, resolved once at admission
-# (spec §7.1). Holds ``{project_id, name, instructions, shelf, shelf_hash}``.
-# Clients can never supply it: it is popped from both run-config sections at
-# Gateway admission and refused by the run worker's runtime-context merge.
+# 服务器自控被封存的项目快照，在输入时解决一次(spec §7.1),持有
+# ``{project_id, name, instructions, shelf, shelf_hash}``.
+# 客户端永远不能提供它:它从两个运行配置的分节网
+# 关被跳出，被运行工人的运行时间-文本合并拒绝。
 PROJECT_CONTEXT_KEY: Final[str] = "__deerflow_project_context"
 
 

@@ -34,7 +34,7 @@ from deerflow.mcp_scope import mcp_session_scope_key
 from deerflow.runtime.user_context import reset_current_user, set_current_user
 
 logger = logging.getLogger(__name__)
-# Cached callers retain personal credentials and OAuth state in memory.
+# 隐蔽呼叫者保留个人凭据和 OAuth 状态记忆。
 _MAX_PERSONAL_CALLERS = 128
 
 
@@ -82,8 +82,8 @@ class McpTaskToolCaller:
         self._personal_callers_lock = threading.Lock()
         self._oauth_token_manager = oauth_token_manager or get_mcp_task_oauth_token_manager(extensions_config)
         context_headers_interceptor = build_context_headers_interceptor(extensions_config)
-        # Built once so the two chains keep an identical interceptor order and a
-        # custom ``mcpInterceptors`` builder is invoked exactly once.
+        # 建造过一次，所以两条链条保持相同的截取命令，一个自定义
+        # ``mcpInterceptors`` 的构造器被精确地引用过一次。
         self._submit_interceptors = build_mcp_tool_interceptors(
             extensions_config,
             oauth_builder=lambda config: build_oauth_tool_interceptor(
@@ -92,15 +92,15 @@ class McpTaskToolCaller:
             ),
             context_headers_builder=lambda _config: context_headers_interceptor,
         )
-        # Submitting a durable task is awaited inline inside the Agent's tool
-        # call, so ``config.context.secrets`` is still reachable through the
-        # ambient LangGraph runtime and the submit goes out under the caller's
-        # own credential. The later status/cancel polls are driven by the task
-        # runtime long after that run ended: there is no run context to read, so
-        # the fail-closed interceptor would deny every poll. Those keep using
-        # configured credentials, including user_auth for the persisted owner
-        # (see docs/MCP_SERVER.md), which is what
-        # ``build_context_headers_interceptor`` warns about at startup.
+        # 提交持久任务的工作正等待智能体的工具调用的内部，所以
+        # ``config.context.secrets`` 环
+        # 境仍然可以达到 LangGraph 运行时的， 而提交
+        # 要通过来电者的证书。 之后的状态/ 取消投票会受到任务运
+        # 行时的驱动， 任务结束很久: 没有运行的上下文， 所以
+        # 关闭的截取器会否定所有民调。 凭据，包括: user_auth
+        # 用于固定所有者(见文件/MCP_SERVER.md)
+        # ,这是什么
+        # ``build_context_headers_interceptor`` 警告启动时。
         if context_headers_interceptor is None:
             self._interceptors = self._submit_interceptors
         else:
@@ -165,8 +165,8 @@ class McpTaskToolCaller:
             if server is None or not server.enabled:
                 raise McpTaskConnectionUnavailableError("Personal MCP task connection is missing, disabled or changed")
             if caller is None:
-                # A personal name can equal a deployment name. Never consult
-                # the deployment OAuth state or startup snapshot for this path.
+                # 个人姓名可以等同于部署名称。 绝不为此路
+                # 径查阅部署 OAuth 状态或启动快照。
                 caller = McpTaskToolCaller(snapshot.config, oauth_token_manager=OAuthTokenManager.from_extensions_config(snapshot.config, owner_user_id=user_id))
                 self._personal_callers[user_id] = (snapshot, caller)
             return caller
@@ -200,10 +200,10 @@ class McpTaskToolCaller:
             pool = get_session_pool()
             binding = None
             if isinstance(pool, MCPSessionPool):
-                # Resolve the opaque binding from the base connection before
-                # per-call workspace cwd/TMP variables are added. Direct unit
-                # tests may inject a lightweight fake pool; the production
-                # singleton always takes the binding-aware path.
+                # 在添加每个调用的工作空间 cwd/
+                # TMP 变量之前， 解析从基线连接的不透
+                # 明绑定。 直接单位测试可以注入一个轻量级
+                # 假池。 生产单通总是采取绑定意识路径。
                 binding = pool.ensure_binding(
                     server_name,
                     normalized_connection_fingerprint(connection),
@@ -264,8 +264,8 @@ class McpTaskToolCaller:
                 connection.get("headers") or {},
                 {"Authorization": authorization},
             )
-        # Only HTTP/SSE servers with enabled user_auth need an ambient owner.
-        # Leave other custom-interceptor contexts unchanged.
+        # 只有 HTTP / SSE 具有被启用 user_auth 的服务器需要环境所有者。
+        # 对其他自定义的阻塞语境保持不变。
         user_auth = server_config.user_auth
         return await self._invoke(
             session=None,
@@ -338,15 +338,15 @@ class McpTaskToolCaller:
                 )
             captured: BaseException | None = None
             call_result: Any | None = None
-            # Bound transport entry and initialization together, keeping the
-            # adapter's AnyIO context managers in the same task for cleanup.
+            # 将运输输入和初始化结合起来，使适配器的
+            # AnyIO上下文管理器在同一任务中保持清空。
             try:
                 async with (
                     asyncio.timeout(session_init_timeout_seconds) as init_timeout,
                     create_session(effective_connection) as remote_session,
                 ):
                     await remote_session.initialize()
-                    # Tool calls have their own independent timeout below.
+                    # 工具调用下方有各自的独立超时。
                     init_timeout.reschedule(None)
                     try:
                         call = remote_session.call_tool(
@@ -361,7 +361,7 @@ class McpTaskToolCaller:
                             )
                         else:
                             call_result = await call
-                    except BaseException as exc:  # preserve adapter disconnect semantics
+                    except BaseException as exc:  # 保存适配器断开语义
                         captured = exc
             except TimeoutError:
                 if not init_timeout.expired():
@@ -382,11 +382,11 @@ class McpTaskToolCaller:
 
             handler = wrapped
 
-        # Durable status/cancel calls run after the originating Agent turn, so
-        # there is no LangGraph runtime from which the user-scoped auth
-        # interceptor can resolve an identity. Bind the persisted task owner for
-        # the duration of this call, leaving the live submit context untouched.
-        # ContextVar state keeps parallel polls for different users isolated.
+        # 持续状态/取消呼叫在原发地智能体转弯后运行，
+        # 所以没有 LangGraph 运行时，用户扫描
+        # 的认证截取器可以从中解析身份。在此呼叫期间固
+        # 定任务所有人被捆绑，使活提交上下文没有被改变。
+        # ContextVar 州对不同用户进行平行投票隔离。
         user_context_token = set_current_user(_TaskOwner(id=background_user_id)) if background_user_id is not None else None
         try:
             return await handler(

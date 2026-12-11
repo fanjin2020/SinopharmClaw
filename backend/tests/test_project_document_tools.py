@@ -83,7 +83,7 @@ class TestListProjectDocuments:
     async def test_limit_is_clamped_at_200(self, env):
         await _shelve(env, name="a.txt", data=b"a")
         result = json.loads(await _list_project_documents_impl(_runtime(project_id=env.project["id"]), offset=0, limit=5000))
-        assert len(result["documents"]) == 1  # clamp accepted, no error
+        assert len(result["documents"]) == 1  # 已接受夹口， 无错误
 
     async def test_trashed_rows_disappear_live(self, env):
         row = await _shelve(env, name="a.txt", data=b"a")
@@ -107,8 +107,8 @@ class TestListProjectDocuments:
         result = json.loads(await _list_project_documents_impl(_runtime(project_id=env.project["id"]), offset=0, limit=10))
         entry = result["documents"][0]
         assert entry["summary"] is not None
-        # LLM-processed untrusted content cannot forge framework tags at the
-        # tool exit either, same channel as the name.
+        # LLM - 处理后未信任的内容不能在
+        # 工具出站处伪造框架标记，与名称相同。
         assert "</documents>" not in entry["summary"]
         assert "季度报告" in entry["summary"]
 
@@ -167,10 +167,10 @@ class TestReadProjectDocument:
         runtime = _runtime(project_id=env.project["id"])
         first = json.loads(await _read_project_document_impl(runtime, document_id=row["id"], offset=0, limit=100))
         assert first["content"] == "# converted markdown"
-        # Served from the document-owned derived/converted.md companion.
+        # 服务于文档所属的衍生/ converted.md 伴行。
         derived = documents_mod.converted_markdown_path(env.paths, user_id=_USER, row=row)
         assert derived.is_file()
-        # Second read uses the cache without converting again.
+        # 二读使用缓存而无需再转换。
         second = json.loads(await _read_project_document_impl(runtime, document_id=row["id"], offset=0, limit=100))
         assert second["content"] == "# converted markdown"
 
@@ -262,14 +262,14 @@ class TestInsertFailureNamespacePreservation:
         result = await add_staged_document(env.docs, env.paths, user_id=_USER, project_id=env.project["id"], name="keep.txt", staged=staged)
 
         assert failed
-        # The row committed: the insert is reported as success and the
-        # namespace (and its bytes) survive.
+        # 所承诺行: 插入报告为成功并
+        # 命名空间(及其字节)活下来。
         assert result is not None and result[1] is True
         row = result[0]
         assert original_file_path(env.paths, user_id=_USER, row=row).read_bytes() == b"precious bytes"
 
-        # A re-upload of identical bytes dedup-hits the healthy row — no
-        # self-perpetuating broken row, and the content reads.
+        # 重载同义字节去除-击出健康行—
+        # —没有自相残缺的行，内容读取。
         staged2 = await stage_document_bytes(env.paths, user_id=_USER, project_id=env.project["id"], chunks=[b"precious bytes"], max_bytes=1 << 20)
         result2 = await add_staged_document(env.docs, env.paths, user_id=_USER, project_id=env.project["id"], name="keep.txt", staged=staged2)
         assert result2 is not None and result2[1] is False
@@ -295,7 +295,7 @@ class TestInsertFailureNamespacePreservation:
         with pytest.raises(RuntimeError, match="simulated pre-commit failure"):
             await add_staged_document(env.docs, env.paths, user_id=_USER, project_id=env.project["id"], name="gone.txt", staged=staged)
 
-        # Confirmed rollback: no row, staging removed, namespace collected.
+        # 确认回滚:没有行，中转被移除，名称空间被收集。
         assert failed
         assert await env.docs.count_active(env.project["id"], user_id=_USER) == 0
         assert not staged.staging_path.exists()
@@ -319,8 +319,8 @@ class TestInsertFailureNamespacePreservation:
             nonlocal fired
             if not fired and isinstance(instance, ProjectDocumentRow):
                 fired = True
-                # The commit already happened; a concurrent trash lands before
-                # the recovery's liveness check.
+                # 承诺已经发生。在恢复
+                # 前同时有垃圾堆放地。
                 await env.docs.trash(instance.id, user_id=_USER)
                 raise RuntimeError("simulated post-commit refresh failure")
             return await real_refresh(self, instance, *args, **kwargs)
@@ -330,13 +330,13 @@ class TestInsertFailureNamespacePreservation:
         with pytest.raises(RuntimeError, match="simulated post-commit refresh failure"):
             await add_staged_document(env.docs, env.paths, user_id=_USER, project_id=env.project["id"], name="raced.txt", staged=staged)
 
-        # The namespace survived on disk and no active row appeared.
+        # 名称空间在磁盘上幸存了下来，没有出现活行。
         documents_dir = env.paths.project_documents_dir(_USER, env.project["id"])
         survivors = list(documents_dir.rglob("raced.txt"))
         assert len(survivors) == 1
         assert survivors[0].read_bytes() == b"recoverable bytes"
         assert await env.docs.count_active(env.project["id"], user_id=_USER) == 0
-        # The teeth: the trashed row restores with its content intact.
+        # 取出"出自""出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出
         trashed = await env.docs.list_trashed(limit=10, offset=0, user_id=_USER)
         row = next(r for r in trashed if r["name"] == "raced.txt")
         outcome, _restored = await restore_document(env.docs, env.paths, user_id=_USER, document_id=row["id"], target_project_id=env.project["id"])
@@ -399,8 +399,8 @@ class TestBoundedReads:
         assert first["total_chars"] == len(payload)
         assert first["content"] == payload[:8000].decode()
 
-        # With the count cache warm, an early page must not touch anywhere
-        # near the whole file.
+        # 计数缓存温暖，一个早期的页面不
+        # 得触碰到任何接近整个文件的地方。
         state = {"bytes": 0}
         real_open = open
 
@@ -495,7 +495,7 @@ class TestReadOriginalIntegrity:
         runtime = _runtime(project_id=env.project["id"])
         first = json.loads(await _read_project_document_impl(runtime, document_id=row["id"], offset=0, limit=100))
         assert first["content"] == "# converted markdown"
-        # The companion is valid only for the lifetime of its owning original.
+        # 伴生只有效于其自有原生的一生。
         original_file_path(env.paths, user_id=_USER, row=row).unlink()
         result = json.loads(await _read_project_document_impl(runtime, document_id=row["id"], offset=0, limit=100))
         assert "error" in result
@@ -541,7 +541,7 @@ class TestConversionSerialization:
     @staticmethod
     def _gated_convert(started: threading.Event, finish: threading.Event):
         async def fake_convert(file_path, output_path=None):
-            # Stall after the output exists, so every cleanup path has a file to remove.
+            # 在输出存在后Stall,所以每个清理路径都有要删除的文件。
             output_path.write_text("# converted markdown", encoding="utf-8")
             started.set()
             assert finish.wait(10)
@@ -559,11 +559,11 @@ class TestConversionSerialization:
         monkeypatch.setattr("deerflow.projects.tools._resolve_auto_convert", lambda: True)
         row = await _shelve(env, name="report.docx", data=b"\x00docx-bytes")
 
-        # Driven through the agent tool, the path a first read actually takes.
+        # 驱动通过智能体工具， 第一次读取的路径实际使用。
         read = asyncio.create_task(_read_project_document_impl(_runtime(project_id=env.project["id"]), document_id=row["id"], offset=0, limit=100))
         try:
             assert await asyncio.to_thread(started.wait, 10)
-            # Another user's thread-metadata write lands while the conversion is still running.
+            # 另一个用户的线程-元数据在转换还在运行时会写入地块。
             await asyncio.wait_for(ThreadMetaRepository(env.sf).create("t-unrelated", user_id="u2"), 5)
         finally:
             finish.set()
@@ -585,8 +585,8 @@ class TestConversionSerialization:
         assert await env.docs.trash(row["id"], user_id=_USER) is True
         outcome, restored = await env.docs.restore(row["id"], target_project_id=target["id"], user_id=_USER)
         assert outcome == "restored"
-        # Restore re-points the row without moving bytes: the namespace stays
-        # under the source project while staging happens under the target.
+        # 恢复重点行而不移动字节:名称空间
+        # 在目标下进行时会停留在源项目下。
         assert restored["project_id"] == target["id"]
         assert restored["stored_relpath"].startswith(f"{env.project['id']}/")
 
@@ -611,11 +611,11 @@ class TestConversionSerialization:
         finally:
             finish.set()
         served, reason = await conversion
-        # The locked revalidation finds the row gone, so the staged output is
-        # discarded instead of published after the purge.
+        # 被锁的再验证发现行已去掉，因此所
+        # 上演的输出被丢弃而未被清理后发表。
         assert (served, reason) == (None, "content_missing")
         assert await env.docs.get(row["id"], include_trashed=True, user_id=_USER) is None
-        # The output never lived in the namespace, so purge removed all of it.
+        # 输出从没有在命名空间中存在过，所以被清洗去掉了所有。
         assert not env.paths.project_document_path(_USER, row["stored_relpath"]).exists()
         assert self._no_temp_left(env, row)
 
@@ -660,8 +660,8 @@ class TestConversionSerialization:
             assert await asyncio.wait_for(env.docs.purge(row["id"], remove_files=make_purge_file_remover(env.paths, user_id=_USER), user_id=_USER), 5) is True
         finally:
             finish.set()
-        # The failure is revalidated under the lock: the row is gone, so the
-        # reason is content_missing rather than binary.
+        # 故障被重新验证在锁下:行已去，故其原因为
+        # content_missing 而非二进制。
         assert await conversion == (None, "content_missing")
         assert self._no_temp_left(env, row)
 
@@ -678,8 +678,8 @@ class TestConversionSerialization:
         assert await asyncio.to_thread(started.wait, 10)
         conversion.cancel()
         await asyncio.sleep(0.2)
-        # The worker cannot be interrupted: the cancellation waits for it, so
-        # the staged output is removed after the worker's last write.
+        # 工人不能被打断:取消等待，所以在
+        # 工人最后写完后会去掉所上演的输出。
         assert not conversion.done()
         finish.set()
         with pytest.raises(asyncio.CancelledError):
@@ -770,7 +770,7 @@ class TestConversionSingleFlight:
         try:
             assert await asyncio.to_thread(started.wait, 10)
             followers = [read(), read()]
-            # A follower on another event loop, like the isolated subagent loop.
+            # 另一事件回路的跟随者，如被隔离的子智能体回路。
             other_loop = asyncio.create_task(asyncio.to_thread(asyncio.run, ensure_converted_markdown(env.docs, env.paths, user_id=_USER, row=row, auto_convert=True)))
             await asyncio.sleep(0.2)
             assert len(calls) == 1
@@ -825,8 +825,8 @@ class TestConversionSingleFlight:
             finish.set()
         with pytest.raises(asyncio.CancelledError):
             await leader
-        # The cancelled leader published nothing; the follower converted again
-        # instead of inheriting the cancellation.
+        # 被取消的领头人没有发表任何内容。
+        # 后续者再次皈依，而不再继承取消。
         assert await follower == (derived, None)
         assert len(calls) == 2
         assert documents_mod._inflight_conversions == {}

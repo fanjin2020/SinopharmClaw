@@ -60,14 +60,14 @@ def test_subagent_deferral_recipe_hides_then_promotes():
             bound.append([getattr(t, "name", None) for t in tools])
             return self
 
-    # The subagent build path (executor._build_initial_state): policy-filtered
-    # tools -> assemble_deferred_tools appends tool_search, fail-closed.
+    # 电话子智能体构建路径( E)executor._build_initial_state: 政策过滤工
+    # 具 - > assemble_deferred_tools 附录 tool_search,失败关闭。
     filtered = [active_tool, tag_mcp_tool(mcp_calc), tag_mcp_tool(mcp_other)]
     final_tools, setup = assemble_deferred_tools(filtered, enabled=True)
     assert "tool_search" in [t.name for t in final_tools]
     assert setup.deferred_names == frozenset({"mcp_calc", "mcp_other"})
 
-    # The subagent injects the section into its single SystemMessage.
+    # 电话子智能体将区域注入其单项 SystemMessage.
     section = get_deferred_tools_prompt_section(deferred_names=setup.deferred_names)
     assert "<available-deferred-tools>" in section
     assert "mcp_calc" in section and "mcp_other" in section
@@ -76,10 +76,10 @@ def test_subagent_deferral_recipe_hides_then_promotes():
     turn2 = AIMessage(content="done")
     model = RecordingModel(messages=iter([turn1, turn2]))
 
-    # The middleware DeferredToolFilterMiddleware is exactly what
-    # build_subagent_runtime_middlewares attaches for this setup (locked by
-    # tests/test_tool_error_handling_middleware.py); the subagent build passes
-    # system_prompt=None with state_schema=ThreadState.
+    # 中间器件 DeferredToolFilterMiddleware 正是
+    # build_subagent_runtime_middlewares 为这种设置所附加的(被测试/
+    # test_tool_error_handling_middleware.py 所锁); 子智能体所建出行口 system_prompt
+    # = None 所接通的 state_schema = ThreadState 所接通的。
     graph = create_agent(
         model=model,
         tools=final_tools,
@@ -91,12 +91,12 @@ def test_subagent_deferral_recipe_hides_then_promotes():
     result = asyncio.run(graph.ainvoke({"messages": [SystemMessage(content=section), HumanMessage(content="use the deferred calculator", id="user-1")]}))
 
     assert len(bound) >= 2, f"expected >=2 model binds, got {bound}"
-    # Turn 1: both deferred MCP tools hidden from the subagent's model binding.
+    # 转一:两个被推迟 MCP 的工具都隐藏在子智能体的模型装订上。
     assert "mcp_calc" not in bound[0] and "mcp_other" not in bound[0]
-    # Turn 2: the searched tool is promoted; the un-searched one stays hidden.
+    # 转二:被搜索工具被推广。被未搜索工具被隐藏。
     assert "mcp_calc" in bound[1]
     assert "mcp_other" not in bound[1]
-    # Promotion recorded in graph state, scoped by catalog hash.
+    # 晋升记录为图态，范围由目录散列所决定。
     assert result["promoted"] == {
         "catalog_hash": setup.catalog_hash,
         "names": ["mcp_calc"],
@@ -144,9 +144,9 @@ def test_subagent_builder_emits_working_deferred_filter():
         circuit_breaker=CircuitBreakerConfig(failure_threshold=7, recovery_timeout_sec=11),
     )
 
-    # The exact call executor._create_agent makes. Pull the filter the builder
-    # produced (not a hand-rolled one) so its wiring - deferred set + catalog hash -
-    # is what's under test.
+    # 准确的呼叫 executor._create_agent,
+    # 将所生产的(不是手卷的)构建器的过滤器拉出， 因此
+    # 它的线线线- 推迟集 + 分类散列 - 是正在测试的。
     middlewares = build_subagent_runtime_middlewares(app_config=app_config, model_name="test-model", deferred_setup=setup)
     deferred_filters = [m for m in middlewares if isinstance(m, DeferredToolFilterMiddleware)]
     assert len(deferred_filters) == 1, f"builder must emit exactly one deferred filter, got {[type(m).__name__ for m in middlewares]}"
@@ -155,10 +155,10 @@ def test_subagent_builder_emits_working_deferred_filter():
     turn2 = AIMessage(content="done")
     model = RecordingModel(messages=iter([turn1, turn2]))
 
-    # Run only the builder-produced filter (the component under test). The other
-    # runtime middlewares need sandbox/thread infra to *execute*, so running the
-    # full stack here would be flaky; their attachment + ordering before Safety is
-    # locked in tests/test_tool_error_handling_middleware.py.
+    # 只运行构建器生产的过滤器( 测试中的组件)。 其它运行时中件需要
+    # 沙盒/ 线程到 * 执行 *, 因此在此运行整个堆栈会是片状的。
+    # 在安全性被锁定在测试/ test_tool_error_handling_middleware.py
+    # 之前， 它们的附件+ 命令。
     graph = create_agent(
         model=model,
         tools=final_tools,
@@ -169,10 +169,10 @@ def test_subagent_builder_emits_working_deferred_filter():
     result = asyncio.run(graph.ainvoke({"messages": [SystemMessage(content=section), HumanMessage(content="use the deferred calculator", id="user-1")]}))
 
     assert len(bound) >= 2, f"expected >=2 model binds, got {bound}"
-    # Turn 1: both deferred MCP tools hidden - the builder-produced filter is active.
+    # 第1回:两个被推迟 MCP 的工具都隐藏着——由构建器出产的滤波器是活性的。
     assert "mcp_calc" not in bound[0] and "mcp_other" not in bound[0]
-    # Turn 2: the searched tool is promoted - proves the builder wired the catalog
-    # hash correctly (a wrong hash would leave mcp_calc hidden here).
+    # 转二:搜索工具被推广 - 证明建筑者将目录散列线线接通
+    # 正确(错误的散列会留到这里隐藏 mcp_calc ).
     assert "mcp_calc" in bound[1]
     assert "mcp_other" not in bound[1]
     assert result["promoted"] == {

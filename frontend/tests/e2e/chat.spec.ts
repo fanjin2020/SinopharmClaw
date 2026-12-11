@@ -8,10 +8,10 @@ import {
 
 test.describe("Project-scoped submit staleness", () => {
   test.beforeEach(async ({ page }) => {
-    // A settled conversation to switch to mid-submit. Seeded at setup (not
-    // created during the test): opening a session-created thread page in the
-    // mock races the empty-thread redirect, while a setup-seeded thread is
-    // the stable pattern other specs rely on.
+    // 定点对话切换到中子。 种子在设置上
+    // (测试期间没有创建):打开会话-
+    // 创建会话页模拟与空行方向赛，而设置
+    // -种子会话是其他切入的稳定的图案。
     mockLangGraphAPI(page, {
       threads: [
         {
@@ -45,11 +45,11 @@ test.describe("Project-scoped submit staleness", () => {
   test("switching conversations during goal preparation drops the stale continuation", async ({
     page,
   }) => {
-    // Regression: the goal PUT registers its AbortController only after the
-    // project pre-create resolves, so the thread-change cleanup cannot abort
-    // an in-flight prepare. Navigating away while preparation is pending
-    // must drop the continuation — no goal save, composer clear, or
-    // abandoned run may touch the newly opened conversation.
+    // 后退:目标 PUT 只在项目预创建后
+    // AbortController 才登记，因此线程
+    // 变化清理不能中止飞行准备。在准备等待时的导
+    // 航离开必须放弃续作 — 任何目标保存，作曲清
+    // 晰，或被废弃的运行都不能触碰新打开的对话。
     const textarea = page.getByPlaceholder(/how can i assist you/i);
     const settledChat = page.getByRole("link", {
       name: "Settled chat",
@@ -76,17 +76,17 @@ test.describe("Project-scoped submit staleness", () => {
     await expect(textarea).toBeVisible({ timeout: 15_000 });
     await textarea.fill("/goal finish all tests");
     await textarea.press("Enter");
-    // The project pre-create must actually be in flight before we navigate:
-    // releasing a request that was never intercepted would make the
-    // assertions pass without exercising the stale continuation at all.
+    // 预设项目必须在飞行中进行，然后我们才能导航:
+    // 如果放出从未被截获的请求，那么这种说
+    // 法就完全没有被通过，完全没有被暂停。
     await intercepted;
 
-    // Switch conversations while the project pre-create is held.
+    // 在项目预创建时切换对话。
     await settledChat.click();
     await expect(page).toHaveURL(new RegExp(`/chats/${MOCK_THREAD_ID}$`));
     releaseCreate();
-    // Let any stale continuation run to completion before asserting: a goal
-    // PUT that fires late must still be caught.
+    // 任何暂时的续作在坚持之前都要完成:一个
+    // 晚点起火的目标 PUT 仍必须被抓住。
     await page.waitForTimeout(1500);
     await expect(page.getByText("finish all tests")).toBeHidden();
     await expect.poll(() => goalPuts.length).toBe(0);
@@ -97,11 +97,11 @@ test.describe("Project-scoped submit staleness", () => {
   test("dropping the project scope mid-submission resets the thread identity", async ({
     page,
   }) => {
-    // Regression: the sidebar "New chat" link leaves /new?project=… for
-    // plain /new without a pathname change, so the thread identity and the
-    // submission fences keyed on `threadId` survive the navigation. The
-    // abandoned submission must not start a run against the previous
-    // scope's pre-created thread or rewrite the URL to it.
+    // 后退:侧栏"新聊天"链接叶 /new?project
+    // =. 对于平原 /new,没有路径名变化，因此
+    // 会话身份和被键入 `threadId` 的提交栏
+    // 在导航上幸存了下来。 被废弃的提交不得与之前范围预
+    // 先创建会话相悖而启动跑步或将 URL 重写为它。
     const textarea = page.getByPlaceholder(/how can i assist you/i);
     const runStreams: string[] = [];
     page.on("request", (request) => {
@@ -118,15 +118,15 @@ test.describe("Project-scoped submit staleness", () => {
     await expect(textarea).toBeVisible({ timeout: 15_000 });
     await textarea.fill("run inside the project");
     await textarea.press("Enter");
-    // The project pre-create must be in flight before navigating away.
+    // 工程预创必须在出航前即已出航。
     await intercepted;
 
     await page.getByRole("link", { name: "New chat", exact: true }).click();
     await expect(page).toHaveURL(/\/workspace\/chats\/new$/);
     releaseCreate();
 
-    // The stale submission must not start a run for the previous scope's
-    // identity, nor rewrite the URL to it.
+    // 所提交的陈旧文件不得为先前范围的身份
+    // 启动运行，也不得将 URL 重写为它。
     await page.waitForTimeout(1500);
     await expect.poll(() => runStreams.length).toBe(0);
     await expect(page).toHaveURL(/\/workspace\/chats\/new$/);
@@ -435,8 +435,8 @@ test.describe("Chat workspace", () => {
     await textarea.fill("Send this immediately");
     await textarea.press("Enter");
 
-    // The attachment is still uploading, so the send is not dispatched yet:
-    // the draft stays stored, and a reload or a failed upload cannot lose it.
+    // 附件中仍然在上传， 因此发送尚未发出 :
+    // 草稿保留，重新装入或上传失败不能丢失。
     await page.waitForTimeout(500);
     expect(
       await page.evaluate(() =>
@@ -452,8 +452,8 @@ test.describe("Chat workspace", () => {
       timeout: 10_000,
     });
 
-    // Dispatch retired the draft, and nothing scheduled before it may write
-    // the accepted text back.
+    // 调度局把草案撤回了并且没有安
+    // 排任何时间它可以写回接受的文本
     await page.waitForTimeout(500);
     expect(
       await page.evaluate(() =>
@@ -461,7 +461,7 @@ test.describe("Chat workspace", () => {
       ),
     ).not.toContain("Send this immediately");
 
-    // A new user edit must still save, even when it repeats the accepted text.
+    // 新用户编辑仍然必须保存，即使它重复了已接受的文本。
     await page
       .getByPlaceholder(/how can i assist you/i)
       .fill("Send this immediately");
@@ -593,8 +593,8 @@ test.describe("Chat workspace", () => {
   });
 
   test("cancels an in-flight polish request", async ({ page }) => {
-    // Hold the polish response open so the request stays in flight while we
-    // exercise the cancel affordance.
+    // 保持光速反应， 请求保持飞
+    // 行， 而我们行使取消支付。
     let releasePolish!: () => void;
     const polishHeld = new Promise<void>((resolve) => {
       releasePolish = resolve;
@@ -624,8 +624,8 @@ test.describe("Chat workspace", () => {
 
     await page.getByTestId("cancel-polish-input-button").click();
 
-    // Cancelling aborts the request, re-enables the composer, and leaves the
-    // original draft untouched (no rewrite applied).
+    // 取消取消请求，重新启用作曲家，并
+    // 保留原稿未被更改(没有应用重写).
     await expect(page.getByText("Polishing input...")).toBeHidden();
     await expect(textarea).toBeEnabled();
     await expect(textarea).toHaveValue("summarize report");
@@ -823,10 +823,10 @@ test.describe("Chat workspace", () => {
   test("goal command assigns the project before saving the goal", async ({
     page,
   }) => {
-    // Regression: the goal PUT endpoint materializes a missing thread row
-    // itself, so the project-scoped thread create must land first — an
-    // unassigned row would make the later idempotent createThread return it
-    // without assigning the requested project.
+    // 后退:目标 PUT 终点实现一行缺失会话，
+    // 因此所设定的项目会话必须先着陆——未
+    // 指定行会让后行幂等 createThread
+    // 在不分配所请求的项目的情况下返回。
     const events: string[] = [];
     let createProjectId: string | null = null;
     page.on("request", (request) => {
@@ -989,7 +989,7 @@ test.describe("Chat workspace", () => {
 
     await expect.poll(() => streamCalled, { timeout: 10_000 }).toBeTruthy();
 
-    // The AI response should appear in the chat
+    // 聊天时 AI 的答复
     await expect(page.getByText("Hello from DeerFlow!")).toBeVisible({
       timeout: 10_000,
     });

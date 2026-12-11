@@ -7,10 +7,10 @@ import type { FeaturesResponse } from "@/core/features/api";
 import type { UserMemory } from "@/core/memory/types";
 
 /**
- * Resolve Gateway REST calls for the read-only demo without contacting a backend.
- * Returns null for assets, mock routes, and unrelated origins so normal fetching
- * can continue. Settings reuse existing same-origin fixtures; unknown API routes
- * and writes fail locally rather than silently leaking out to a configured Gateway.
+ * 解网关 REST 呼吁在未与后端联系的情况下进行只读演示。
+ * 返回 null 资产， 模拟设置重用已存在的
+ * 同源源测试夹具。 未知数 API 路由和写入
+ * 本地失败， 而不是静悄悄地泄露到配置的网关。
  */
 export async function staticApiResponse(
   input: string,
@@ -57,7 +57,7 @@ export async function staticApiResponse(
       ? new Response(null, { status: response.status })
       : response;
   }
-  // These routes already own the demo settings data; do not maintain a second copy.
+  // 这些路由已经拥有演示设置数据。 不维护第二个副本。
   if (["skills", "mcp/config", "integrations/lark/status"].includes(path)) {
     return globalThis.fetch(new URL(`/mock/api/${path}`, origin).href, init);
   }
@@ -115,8 +115,8 @@ export async function staticApiResponse(
       break;
     }
     default:
-      // The LangGraph static client already supplies the demo transcript.
-      // There is no additional durable history or live token usage to fetch.
+      // LangGraph 的静态客户端已经提供了演示文稿。
+      // 没有其他的可持久历史或活的象征来获取。
       if (/^threads\/[^/]+\/messages\/page$/.test(path)) {
         data = { data: [], has_more: false, next_before_seq: null };
       } else if (/^threads\/[^/]+\/token-usage$/.test(path)) {

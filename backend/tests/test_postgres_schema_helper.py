@@ -42,8 +42,8 @@ class TestCreateSchemaSql:
 
     @pytest.mark.parametrize("schema", ['a"; DROP SCHEMA public; --', "MySchema", "a b", "deerflow\n"])
     def test_rejects_non_plain_identifier(self, schema):
-        # Defense-in-depth: the SQL-emitting boundary re-validates so a caller
-        # that bypasses the pydantic config validator cannot inject.
+        # 防御深度: SQL - 出界重新验证这样绕过
+        # pydantic 配置验证器的调用器无法注入。
         with pytest.raises(ValueError):
             create_schema_sql(schema)
 
@@ -59,8 +59,8 @@ class TestDsnWithSearchPath:
     def test_appends_options_query_encoded(self):
         dsn = "postgresql://u:p@h:5432/db"
         out = dsn_with_search_path(dsn, "deerflow")
-        # libpq only decodes %XX in URI query values; '+' is NOT treated as a
-        # space. The space MUST therefore be encoded as %20, never as '+'.
+        # libpq 只解码%XX 内 URI 查询值。 “ +” 是 NOT
+        # 将空格当作空格。 MUST 因此，编码为% 20, 而不是“ +”。
         assert "+" not in out
         assert "options=-c%20search_path%3Ddeerflow" in out
         parts = urlsplit(out)
@@ -76,14 +76,14 @@ class TestDsnWithSearchPath:
 
     @staticmethod
     def _raw_query(out: str) -> dict[str, str]:
-        # Read the pairs back undecoded: parse_qs applies the HTML-form rule that
-        # turns '+' into a space, which is exactly the rule libpq does NOT apply.
+        # 将对子读回未编码: parse_qs 应用了将"+"转换为空格的
+        # HTML -形式规则，这恰恰是libpq所应用的规则 NOT.
         return dict(pair.split("=", 1) for pair in urlsplit(out).query.split("&") if pair)
 
     def test_preserves_plus_in_existing_query_value(self):
-        # A '+' in a parameter value is a literal plus for libpq, so rewriting it
-        # into '%20' silently changes the value the server receives: 'web+app'
-        # would arrive as 'web app'.
+        # 参数值中的"+"是一个libpq的字面加法，所以将
+        # 它重写为"%20",悄悄地更改了服务器收到的值:
+        # "web+app"将以"webapp"的形式到达。
         dsn = "postgresql://u:p@h:5432/db?application_name=web+app"
         out = dsn_with_search_path(dsn, "deerflow")
         assert self._raw_query(out)["application_name"] == "web+app"
@@ -140,8 +140,8 @@ class TestDsnWithSearchPath:
         assert conninfo_to_dict(out)["options"] == "-c statement_timeout=5000 -c search_path=deerflow"
 
     def test_normalizes_sqlalchemy_driver_scheme(self):
-        # DatabaseConfig.postgres_url may carry a +asyncpg suffix; the libpq DSN
-        # produced for psycopg must drop the driver and still inject search_path.
+        # DatabaseConfig. postgres_url 可能携带+asyncpg后缀。为
+        # psycopg所生产的libpq DSN 必须放下驱动器并仍然注射 search_path.
         dsn = "postgresql+asyncpg://u:p@h:5432/db"
         out = dsn_with_search_path(dsn, "deerflow")
         parts = urlsplit(out)
@@ -166,10 +166,10 @@ class TestDsnWithSearchPath:
         assert parts.path == "/db"
 
     def test_preserves_option_value_containing_space(self):
-        # libpq's options parameter separates args on spaces unless they are
-        # backslash-escaped. shlex.join would emit single-quotes, which libpq
-        # treats as literal characters and would corrupt the option. A token
-        # carrying a space must round-trip as a single backslash-escaped token.
+        # libpq 选项参数在空格上将参数区分开来， 除非它们被反
+        # 斜- escaped. shlex.join 会发出单引号，
+        # libpq 将它作为字元处理， 并会损坏选项。 带空格的
+        # 符符必须作为单回斜- escaped sords来回行走。
         from deerflow.persistence.postgres_schema import _merge_search_path_option
 
         merged = _merge_search_path_option(r"-c application_name=My\ App", "deerflow")
@@ -178,9 +178,9 @@ class TestDsnWithSearchPath:
         assert merged.endswith("-c search_path=deerflow")
 
     def test_preserves_option_value_containing_tab(self):
-        # Non-space whitespace (TAB/CR/LF) inside an existing escaped token must
-        # also be re-escaped on re-join, otherwise libpq re-tokenizes on the bare
-        # whitespace byte and the round-trip is lossy.
+        # 已存在的出逃信物内的非空地白相 TAB / CR /
+        # LF 也必须在再接回后被重新逃出，否则libpq
+        # 会将赤白相间的字节上重新接通，而来回行走会是失落的。
         from deerflow.persistence.postgres_schema import (
             _merge_search_path_option,
             _split_libpq_options,
@@ -188,7 +188,7 @@ class TestDsnWithSearchPath:
 
         merged = _merge_search_path_option("-c application_name=My\\\tApp", "deerflow")
         assert "'" not in merged
-        # The tab-bearing value must round-trip back to a single token.
+        # 标签值必须回转到一个单一的符号。
         tokens = _split_libpq_options(merged)
         assert "application_name=My\tApp" in tokens
         assert merged.endswith("-c search_path=deerflow")

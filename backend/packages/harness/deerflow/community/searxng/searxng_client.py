@@ -22,11 +22,11 @@ class SearxngResponseError(ValueError):
 class SearxngClient:
     """Client for SearXNG meta search engine API."""
 
-    # SearXNG's search API has no ``limit`` parameter: ``/search`` answers with
-    # one page of results (the instance's ``results_per_page``, 10 by default)
-    # and ignores a limit it is handed. A ``max_results`` larger than a page
-    # therefore has to be collected by walking ``pageno``. Cap the walk so an
-    # unexpectedly large ``max_results`` cannot fan out into unbounded requests.
+    # SearXNG的搜索 API 没有 ``limit`` 参数: ``/search``
+    # 以一页结果(案例为 ``results_per_page``,默认为10)
+    # 回答，忽略了它所传递的限度。 A ``max_results`` 大于一页的要通过
+    # 走行 ``pageno`` 来收集。 Cap the walk so uncredible
+    # making ``max_results`` 无法被扇出无所限的请求。
     _MAX_PAGES = 5
 
     def __init__(self, base_url: str) -> None:
@@ -72,8 +72,8 @@ class SearxngClient:
                 if limit is not None and len(collected) >= limit:
                     return collected
 
-            # A page that adds nothing new means the instance is repeating
-            # itself or the query is exhausted -- ask for no more.
+            # 添加新内容的一页意味着实例正在重复，或
+            # 者查询已经用尽 -- -- 不再要求。
             if added == 0:
                 break
 

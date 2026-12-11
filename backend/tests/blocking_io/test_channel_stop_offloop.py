@@ -37,8 +37,8 @@ pytestmark = pytest.mark.asyncio
 async def test_slack_stop_closes_real_socket_mode_client_off_loop() -> None:
     from slack_sdk.socket_mode import SocketModeClient
 
-    # Never connected: construction alone starts the SDK's worker threads,
-    # which is what close() has to join.
+    # 永不连接:仅建筑就开始 SDK 工
+    # 人会话，这是()必须加入的紧密关系。
     socket_client = SocketModeClient(app_token="xapp-test")
     channel = SlackChannel(bus=MessageBus(), config={})
     channel._socket_client = socket_client

@@ -27,7 +27,7 @@ class OIDCProviderConfig(BaseModel):
         description="How the client authenticates at the token endpoint",
     )
 
-    # ── User provisioning ─────────────────────────────────────────────
+    # 用户提供 QQ
     auto_create_users: bool = Field(
         default=True,
         description="Automatically create a DeerFlow user on first SSO login",
@@ -45,11 +45,11 @@ class OIDCProviderConfig(BaseModel):
         description="Users with these email addresses are automatically granted the admin role on first login",
     )
 
-    # ── PKCE / nonce ──────────────────────────────────────────────────
+    # ── PKCE /无 ++++
     pkce_enabled: bool = Field(default=True, description="Enable PKCE (S256) for the authorization code flow")
     nonce_enabled: bool = Field(default=True, description="Include and validate the nonce claim in ID tokens")
 
-    # ── Endpoint overrides (for providers with non-standard discovery) ─
+    # 终点超接(用于提供方，非标准发现) −
     authorization_endpoint: str | None = Field(default=None)
     token_endpoint: str | None = Field(default=None)
     userinfo_endpoint: str | None = Field(default=None)

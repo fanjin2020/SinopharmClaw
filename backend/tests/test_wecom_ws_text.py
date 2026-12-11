@@ -28,8 +28,8 @@ def _run(coro):
 
 def _channel() -> WeComChannel:
     ch = WeComChannel(bus=MessageBus(), config={})
-    # Bypass the real websocket publish path so the test exercises only the
-    # frame-parsing logic in _on_ws_text.
+    # 绕过真实的websocket发布路径，所以测试练
+    # 习时只使用_on_ws_text中的帧分解逻辑。
     ch._publish_ws_inbound = AsyncMock()  # type: ignore[method-assign]
     return ch
 
@@ -39,7 +39,7 @@ class TestOnWsTextQuoteParsing:
         ch = _channel()
         frame: dict[str, Any] = {"body": {"quote": None}}
         _run(ch._on_ws_text(frame))
-        # Empty text and empty quote -> handler returns early, no publish.
+        # 空文本和空引号 - > 处理器提前返回， 不发布。
         ch._publish_ws_inbound.assert_not_called()
 
     def test_quote_text_is_null_does_not_crash(self):
@@ -55,9 +55,9 @@ class TestOnWsTextQuoteParsing:
         ch._publish_ws_inbound.assert_not_called()
 
     def test_text_with_null_quote_still_publishes(self):
-        # This is the crash the fix targets: a real text message that also
-        # carries a null ``quote`` (e.g. quoting a non-text message) used to
-        # raise AttributeError before reaching _publish_ws_inbound.
+        # 这是崩溃固定目标: 一个真实的短信，它也带有一个 null
+        # ``quote`` (e.g。引用一条非文本信息) AttributeError
+        # 在达到之前 _publish_ws_inbound.
         ch = _channel()
         frame: dict[str, Any] = {"body": {"text": {"content": "hello"}, "quote": None}}
         _run(ch._on_ws_text(frame))

@@ -84,18 +84,18 @@ from deerflow.subagents.report_contract import MAX_ACCEPTANCE_CRITERIA, normaliz
 CHECK_SOURCE = "acceptance_checklist"
 CHECK_REQUIREMENT = "delegation_acceptance_criteria"
 
-#: Anti-automation-bias: model-visible verdict text always states its boundary
-#: (same fixed line the citation layer renders).
+#: Anti-automation-bias: 模式可见
+#判决文本总是说明其边界: (引用层所制成的同同一固定线).
 _LIMITATION = "execution evidence only, does not validate claim correctness"
 
-#: Bounds for untrusted evidence text folded into leaf details.
+#: 为不可信证据文本所设置的界限折叠成叶子细节。
 _DETAIL_MAX_CHARS = 160
 
-#: Remote providers (E2B/OpenSandbox/BoxLite/Tenki/AIO) return an
-#: ``"Error: ..."`` string from ``read_file`` instead of raising — the same
-#: prefix convention ``tool_result_meta`` uses to classify tool errors. A
-#: returned error string is NOT file content: treating it as such would
-#: report a missing file as existing (and non-empty, and read-back-ok).
+#远程提供方 (E2B/OpenSandbox/BoxLite/天基/ 时间AIO
+#返回一个: ``"Error: ..."`` 字符串从 ``read_file``
+#而不是提出——相同的:前缀公约 ``tool_result_meta`` 用
+#于对工具错误进行分类。 A: 返回错误字符串为 NOT 文件内容: 将它作为文件
+#处理 : 报告缺失的文件为已存在( 和不空， 和 read- back-ok)。
 _PROVIDER_ERROR_PREFIX = "Error:"
 
 _FILE_LEAF_RE = re.compile(r"^file:(?P<path>.+?)\s+(?P<mode>exists|non-empty)$", re.IGNORECASE)
@@ -104,25 +104,25 @@ _CSV_FILE_LEAF_RE = re.compile(r"^file:(?P<path>.+?)\s+csv-columns:(?P<columns>.
 _FILE_WRITTEN_RE = re.compile(r"^file_written:(?P<path>.+)$", re.IGNORECASE)
 _TESTS_PASSED_RE = re.compile(r"^tests_passed:(?P<command>.+)$", re.IGNORECASE)
 
-#: Byte budget for the content read behind ``file:`` leaves — the same scale
-#: at which ``read_file_output_max_chars`` caps the read tool's output. A
-#: larger deliverable is proven by the size probe alone instead of
-#: loading ~2× its size (decoded text plus the utf-8 re-encode used for the
-#: byte count) onto the worker thread, once per ``file:`` criterion.
+#: 后面读取的内容的字节预算 ``file:`` 留下——同比例:
+#在比例上 ``read_file_output_max_chars``
+#将读取工具的输出封上。 A:较大的可交付性由大小探测器单独
+#证明，而不用: 加载~2×其大小(已解码文本加上用于:字节计数的
+#utf-8重编码)到工人上线程，一次为每 ``file:`` 标准。
 _FILE_CONTENT_READ_CAP_BYTES = 50_000
 
-#: Test-runner summary shapes recognized in a recorded bash output tail.
-#: Pass shapes require an explicit success summary; fail shapes require an
-#: explicit failure or error record. An output carrying neither is not evidence either
-#: way (UNVERIFIED), and fail shapes win over pass shapes when both appear.
+#: 测试运行器摘要形状在被记录的出击后尾部中识别出来。
+#: 传出形状需要明确的成功摘要。 失败形状需要: 明确
+#失败或错误记录。 输出中既无证据: way
+#UNVERIFIED, 失败形状在两种都出现时都会胜过传出形状。
 _TEST_PASS_SHAPE_RE = re.compile(
     r"\b[1-9]\d*\s+passed\b"  # pytest / jest: "5 passed" (zero is not a pass)
     r"|\ball tests passed\b",
     re.IGNORECASE | re.MULTILINE,
 )
 
-# Go's lowercase, same-line prefix must not consume unittest's uppercase OK
-# annotations (or a package name on a later line).
+# Go的小写，同行前缀不得消耗Unitest
+# 的大写 OK 注解(或后行上的一个包名).
 _GO_TEST_PASS_SHAPE_RE = re.compile(r"^ok[ \t]+\S", re.MULTILINE)
 _UNITTEST_RESULT_LINE_RE = re.compile(r"^OK(?:[ \t]+\([^\r\n]*\))?[ \t]*\r?$", re.MULTILINE)
 _UNITTEST_SUCCESS_SUMMARY_RE = re.compile(
@@ -147,9 +147,9 @@ def _unittest_test_summary_holds(text: str) -> bool:
     return False
 
 
-# Node's TAP/spec reporters share the same ordered counters. Individual TAP
-# points (including skipped/todo tests) are not a complete run summary and
-# must not be mistaken for Go's package-level `ok` record above.
+# 节点 TAP / spec reporters共享相同的定点
+# 计数器。 个人 TAP 分数(包括跳出/去取测试)并不是一个
+# 完整的跑出汇总，不能被误认为Go的包级 `ok` 以上记录。
 _NODE_TEST_POINT_RE = re.compile(r"^[ \t]*(?:\#[ \t]+Subtest:[^\r\n]*|(?:not )?ok[ \t]+[0-9]+(?:[ \t]+[-#][^\r\n]*|[ \t]*)|[✔✖﹣▶⚠][ \t]+[^\r\n]*)\r?$", re.MULTILINE)
 _ANSI_SGR_RE = re.compile(r"\x1b\[[0-9;:]*m")
 _NODE_TEST_SUMMARY_RE = re.compile(
@@ -179,14 +179,14 @@ def _node_test_summary_outcome(text: str) -> Literal["passed", "failed", "unveri
     return "passed" if positive else "unverified" if complete else None
 
 
-#: Zero-test evidence vetoes the pass shapes the count-bearing alternatives
-#: cannot see: "0 passed", go's no-test markers, unittest "Ran 0 tests".
+#:零测试证据否决了通过塑造了有计数的选项 :不能看到:
+#"0通过",去"无测"标记，单位测试"Ran 0测试".
 _TEST_ZERO_SHAPE_RE = re.compile(r"\b0\s+passed\b|\[no test files\]|\[no tests to run\]|\bRan 0 tests\b", re.IGNORECASE)
 
 _GO_ZERO_TEST_LINE_RE = re.compile(r"^(?:ok|\?)[ \t]+\S+[^\r\n]*\[(?:no test files|no tests to run)\][ \t]*\r?$", re.MULTILINE)
 
-# ``go test -v`` is the only shape that records what actually happened inside a
-# package: one ``--- PASS|FAIL|SKIP:`` line per case.
+# ``go test -v`` 是记录一个包裹内实际发生情况的唯一形
+# 状:每件一行 ``--- PASS|FAIL|SKIP:`` 行).
 _GO_TEST_RESULT_LINE_RE = re.compile(r"^[ \t]*--- (PASS|FAIL|SKIP):", re.MULTILINE)
 
 
@@ -206,9 +206,9 @@ def _go_package_summary_is_evidence(text: str) -> bool:
     return not results or "PASS" in results
 
 
-# Cargo emits separate summaries for unit, integration and documentation
-# targets. Only complete successful records may qualify an empty sibling;
-# a bare success banner or clipped counters cannot erase zero-test evidence.
+# 货物单独发布单元、集成和文献目标摘要。只
+# 有完整的成功记录才能使兄弟兄弟有资格空出;
+# 光是成功的标语或被剪接的计数器无法抹去零测试证据。
 _CARGO_SUCCESS_SUMMARY_RE = re.compile(
     r"^[ \t]*test result: ok\.[ \t]+(?P<passed>0|[1-9][0-9]{0,8}) passed;[ \t]+0 failed;"
     r"[ \t]+[0-9]{1,9} ignored;[ \t]+[0-9]{1,9} measured;[ \t]+[0-9]{1,9} filtered out;"
@@ -224,8 +224,8 @@ def _without_empty_cargo_targets(text: str) -> str:
     return _CARGO_SUCCESS_SUMMARY_RE.sub(lambda match: "" if match["passed"] == "0" else match[0], text)
 
 
-# A successful build can skip every test. Require runner counts instead of
-# accepting Maven/Gradle's build banner as positive test evidence.
+# 一个成功的构建可以跳过每次测试。 需要跑者计数， 而不是接
+# 受 Maven/ Gradle 的构建横幅作为正测试证据。
 _MAVEN_TEST_SUMMARY_RE = re.compile(
     r"^[ \t]*(?:\[(?:INFO|WARNING|ERROR)\][ \t]*)?Tests run:[ \t]*(?P<total>[0-9]+),[ \t]*"
     r"Failures:[ \t]*(?P<failed>[0-9]+),[ \t]*Errors:[ \t]*(?P<errors>[0-9]+),[ \t]*"
@@ -237,8 +237,8 @@ _GRADLE_TEST_SUMMARY_RE = re.compile(
     r"(?:,[ \t]*(?P<skipped>[0-9]+) skipped)?[ \t]*\r?$",
     re.MULTILINE,
 )
-# Preserve the command-attribution guard for build strings, even though these
-# strings no longer suffice as positive test evidence.
+# 保留命令-归属的守护以建立字符串，尽
+# 管这些字符串已经不足以作为正测试证据。
 _BUILD_SUCCESS_RE = re.compile(r"\bBUILD SUCCESS(?:FUL)?\b", re.IGNORECASE)
 
 
@@ -253,8 +253,8 @@ def _build_test_summary_holds(text: str) -> bool | None:
     positive = False
     for pattern in (_MAVEN_TEST_SUMMARY_RE, _GRADLE_TEST_SUMMARY_RE):
         for match in pattern.finditer(text):
-            # Bounded tool tails may still contain enormous decimal strings;
-            # leave these unverified instead of hitting Python's int limit.
+            # 被捆绑的工具尾巴可能仍然含有巨大的小数字符串;
+            # 留下这些未经验证的，而不是打出 Python 的入分限。
             fields = match.groupdict()
             if any(len(value) > 9 for value in fields.values() if value is not None):
                 continue
@@ -272,30 +272,30 @@ def _build_test_summary_holds(text: str) -> bool | None:
 
 _TEST_FAIL_SHAPE_RE = re.compile(
     r"\b[1-9]\d*[ \t]+failed\b"  # pytest / jest: same-line "1 failed", never a diagnostic location on the previous line
-    r"|\b[1-9]\d*[ \t]+errors?\b"  # pytest: "1 error" — an errored collection means part of the selection never ran
-    r"|^FAILED\b"  # unittest summary line
-    r"|^ERROR\s+\S"  # pytest short summary: "ERROR tests/unit/test_auth.py"
-    r"|test result: FAILED"  # cargo test
-    r"|^FAIL\s+\S"  # go test: "FAIL\tpkg/path"
-    r"|\bBUILD FAILURE\b",  # maven / gradle
+    r"|\b[1-9]\d*[ \t]+errors?\b"  # pytest:" 1 错误"——一个错误的收藏，是指从未运行的选中的一部分
+    r"|^FAILED\b"  # 单位测试摘要行
+    r"|^ERROR\s+\S"  # 试验简况: " ERROR 试验/单元/ test_auth.py "
+    r"|test result: FAILED"  # 货物测试
+    r"|^FAIL\s+\S"  # 进行测试: " FAIL \tpkg/ath"
+    r"|\bBUILD FAILURE\b",  # 母体/ 格氏
     re.IGNORECASE | re.MULTILINE,
 )
 
 
 class AcceptanceLeaf(TypedDict):
-    criterion: str  # original criterion text (bounded)
-    family: str  # file_exists | file_non_empty | file_json_valid | file_csv_columns | file_written | tests_passed | undecidable
-    checked: bool  # a deterministic check ran
-    holds: bool  # checked AND the condition holds; always False when unchecked
-    detail: str  # short evidence note (bounded)
+    criterion: str  # 标准文本原件(已绑定)
+    family: str  # file_exists | file_non_empty | file_json_valid | file_csv_columns | file_written | tests_passed 无法判定
+    checked: bool  # 检查了决定性
+    holds: bool  # 检查 AND 条件是否有效。如果不加限制，则总是 False
+    detail: str  # 简短证据说明(已附载)
 
 
 class AcceptanceVerdict(TypedDict):
     source: str
     requirement: str
     leaves: list[AcceptanceLeaf]
-    unchecked: list[str]  # criteria with no deterministic check (PR5 judge input)
-    all_hold: bool  # every leaf checked and holds
+    unchecked: list[str]  # 标准，不进行确定性检查 PR5 法官投入)
+    all_hold: bool  # 检查和保存的叶子
 
 
 def parse_file_criterion(criterion: str) -> tuple[str, str] | None:
@@ -349,8 +349,8 @@ def _resolve_scoped_path(path: str, thread_data: Mapping[str, Any] | None, *, re
     candidate = path.strip()
     if not candidate:
         return None
-    # Lazy import: sandbox.tools pulls the provider stack, and this package is
-    # imported in cycles with deerflow.tools (same pattern as report_contract).
+    # 懒惰进口: sandbox.tools 拉出提供方堆栈，这个包被循环进口，与
+    # deerflow.tools (模式与 report_contract 相同).
     from deerflow.sandbox.tools import replace_virtual_path
 
     candidate = replace_virtual_path(candidate, thread_data)  # type: ignore[arg-type]
@@ -363,10 +363,10 @@ def _resolve_scoped_path(path: str, thread_data: Mapping[str, Any] | None, *, re
         root_normalized = os.path.normpath(root)
         if normalized == root_normalized or normalized.startswith(root_normalized + os.sep):
             if resolve_symlinks:
-                # The lexical check is not enough on the local sandbox: a
-                # symlink inside the workspace can point outside the scoped
-                # roots (e.g. into uploads), and the later read would follow
-                # it. Canonicalize both sides before accepting the scope.
+                # 词典检查在本地沙箱上是不够的:工作空
+                # 间内部的同义链接可以指向被范围化的根
+                # 外 e.g. 上传，后被读取者会跟着
+                # 它来。 坎诺尼化两侧后才能接受范围。
                 canonical = os.path.realpath(normalized)
                 canonical_root = os.path.realpath(root_normalized)
                 if canonical != canonical_root and not canonical.startswith(canonical_root + os.sep):
@@ -376,8 +376,8 @@ def _resolve_scoped_path(path: str, thread_data: Mapping[str, Any] | None, *, re
     return None
 
 
-# A failed existence test can mean EACCES. Prove a searchable ancestor and
-# canonical containment before reporting absence; broken symlinks stay uncertain.
+# 失败的存在测试可以指: EACCES. 在报告缺席前证
+# 明一个可搜索的祖先和犬科封存。断开的同义词仍然不确定。
 _REMOTE_ABSENCE_GUARD = (
     'if [ ! -e "$1" ]; then '
     '[ ! -L "$1" ] || { echo NONREGULAR; exit 0; }; '
@@ -394,21 +394,21 @@ _REMOTE_ABSENCE_GUARD = (
 )
 
 
-#: Remote size-probe script (POSIX sh, positional params: ``$1`` path,
-#: ``$2`` mount root). Answers a bare byte count for a regular file, or one
-#: of ``NOFILE`` / ``UNREADABLE`` / ``NONREGULAR`` / ``ESCAPED``. Everything
-#: runs from a fresh ``env -i`` shell with absolute-path utilities, so a
-#: completed subagent's shell state cannot steer it; ``stat`` never opens
-#: content, so a FIFO cannot block. Containment is canonicalized: the file's
-#: ``realpath`` must stay under the mount root's ``realpath``. The canonical
-#: root — not the literal spelling — is the reference because e2b and Tenki
-#: realize ``/mnt/user-data`` as a symlink to the home dir by default; a
-#: canonical root is also exactly what the provider's own read path
-#: resolves, so the probe and the later read-back stay consistent. A
-#: leaf-level symlink is rejected outright by the non-dereferencing
-#: ``stat -c %F``; an intermediate dir-link escape under a sane root still
-#: lands outside the canonical root (ESCAPED). GNU stat labels zero-byte
-#: regular files as ``regular empty file``; both regular-file labels qualify.
+#: 远程大小- 探测脚本 POSIX s, 位置参数: ``$1`` 路径
+#``$2`` root. 回答普通文件的赤字节数， 或一个: of ``NOFILE``
+#/ ``UNREADABLE`` / ``NONREGULAR``
+#``ESCAPED``. 一切: 从有绝对路径的新鲜 ``env -i`` 外壳上跑
+#出， 所以: 已完成子智能体外壳状态不能引导它。 ``stat`` 永远不打开。
+#:内容，所以 a FIFO 不能被阻。 封存被cononican:文
+#件的: ``realpath`` 必须被留在"山根"下
+#``realpath``. 克onicot: root-而不是字面拼写，是参考，
+#因为e2b和Tenki:默认实现 ``/mnt/user-data``
+#作为与家用目录的同音。 a:: 犬根也正是提供方自己的读取路径。
+#: 解析，所以探测器和后回读时保持相容。 A: 叶平相接链被不引
+#用者直接拒绝 : ``stat -c %F``; 中间的
+#dir-link 逃出在理智根下仍然: 在犬根外地(ESCAPED).
+#GNU stat 标签为 0字节: 正则文件为
+#``regular empty file``;两个正则文件标签都符合条件。
 _SIZE_PROBE_INNER_SCRIPT = (
     _REMOTE_ABSENCE_GUARD + 't=$(/usr/bin/stat -c %F -- "$1") || { echo UNREADABLE; exit 0; }; '
     'case "$t" in "regular file"|"regular empty file") ;; *) echo NONREGULAR; exit 0 ;; esac; '
@@ -463,13 +463,13 @@ def _probe_file_size(runtime: Any, resolved: str, thread_data: Mapping[str, Any]
         if is_local_sandbox(runtime):
             host_path = _resolve_local_read_path(resolved, thread_data)
             if host_path == resolved:
-                # A mount-mapped virtual path: only the provider's mount
-                # table resolves it, and the parent cannot stat that.
+                # 挂载的虚拟路径: 只有提供方的挂载
+                # 表能解决它， 而父目录不能按此进行。
                 return None
             stat_result = os.stat(host_path)
             return stat_result.st_size if stat.S_ISREG(stat_result.st_mode) else None
         sandbox = ensure_sandbox_initialized(runtime)
-        root = "/".join(resolved.split("/")[:4])  # the /mnt/user-data/{workspace|outputs} mount root
+        root = "/".join(resolved.split("/")[:4])  # 显示根 /mnt/user-data/ {工作空间 {输出}
         output = sandbox.execute_command(
             f"/usr/bin/env -i /bin/sh -c {shlex.quote(_SIZE_PROBE_INNER_SCRIPT)} probe {shlex.quote(resolved)} {shlex.quote(root)}",
             env={"_DEERFLOW_SIZE_PROBE": "1"},
@@ -477,10 +477,10 @@ def _probe_file_size(runtime: Any, resolved: str, thread_data: Mapping[str, Any]
     except FileNotFoundError:
         raise
     except Exception:
-        # Best-effort optimization over provider-specific failure modes; the
-        # caller degrades to UNVERIFIED. Runs only inside the offloaded
-        # checklist call, so this broad catch cannot mask a BlockingError on
-        # the event loop (same precedent as _safe_load_agent_config).
+        # 相对于特定提供者的故障模式，最佳优化。调用器被降格为
+        # UNVERIFIED. 仅在卸载的核对表呼叫中运行，因此这个宽
+        # 度的捕获不能掩盖事件回路上的a BlockingError
+        # (与_safe_load_agent_config相同).
         return None
     text = str(output or "").strip()
     if text == "NOFILE":
@@ -488,15 +488,15 @@ def _probe_file_size(runtime: Any, resolved: str, thread_data: Mapping[str, Any]
     return int(text) if text.isdigit() else None
 
 
-#: Remote read-probe script (POSIX sh, positional params: ``$1`` path,
-#: ``$2`` mount root). Answers ``READABLE`` / ``UNREADABLE`` (or one of the
-#: shared ``NOFILE`` / ``NONREGULAR`` / ``ESCAPED`` rejections). The same
-#: fresh-shell, absolute-path, non-dereferencing, canonicalized-containment
-#: discipline as ``_SIZE_PROBE_INNER_SCRIPT``; only then one bounded open
-#: (``head -c 1``) proves the file can be opened for reading — ``stat``
-#: alone cannot: a mode-000 deliverable stats fine while any open raises
-#: EACCES, and metadata must not stand in for ``file_written``'s read-back
-#: claim. The regular-file gate runs first, so no FIFO or device is ever
+#:远程读取-probe脚本 POSIX s,位置参数: ``$1`` 路径: ``$2``
+#root. Answers ``READABLE`` / ``UNREADABLE``
+#(或其中之一: 共享 ``NOFILE`` / ``NONREGULAR`` /
+#``ESCAPED`` 拒绝) 同一: 新鲜壳，绝对通路， 不引用， 被可禁用: 纪律
+#为 ``_SIZE_PROBE_INNER_SCRIPT``; 只有一个被约束的开口。
+#: ``head -c 1`` )证明文件可以打开阅读—— ``stat``:
+#单凭:一个模式-000可交付数据是好的，而任何开放的提升:
+#EACCES,和元数据决不能代表 ``file_written`` 的回读:
+#主张。普通文件的大门是先运行的，所以没有 FIFO 或设备是永远的。
 #: opened.
 _READ_PROBE_INNER_SCRIPT = (
     _REMOTE_ABSENCE_GUARD + 't=$(/usr/bin/stat -c %F -- "$1") || { echo UNREADABLE; exit 0; }; '
@@ -530,8 +530,8 @@ def _probe_file_readable(runtime: Any, resolved: str, thread_data: Mapping[str, 
         if is_local_sandbox(runtime):
             host_path = _resolve_local_read_path(resolved, thread_data)
             if host_path == resolved:
-                # A mount-mapped virtual path: only the provider's mount
-                # table resolves it, and the parent cannot open that.
+                # 挂载的虚拟路径: 只有提供方的挂载
+                # 表才能解决它， 而父进程无法打开。
                 return None
             try:
                 with open(host_path, "rb") as handle:
@@ -540,14 +540,14 @@ def _probe_file_readable(runtime: Any, resolved: str, thread_data: Mapping[str, 
             except OSError:
                 return False
         sandbox = ensure_sandbox_initialized(runtime)
-        root = "/".join(resolved.split("/")[:4])  # the /mnt/user-data/{workspace|outputs} mount root
+        root = "/".join(resolved.split("/")[:4])  # 显示根 /mnt/user-data/ {工作空间 {输出}
         output = sandbox.execute_command(
             f"/usr/bin/env -i /bin/sh -c {shlex.quote(_READ_PROBE_INNER_SCRIPT)} probe {shlex.quote(resolved)} {shlex.quote(root)}",
             env={"_DEERFLOW_SIZE_PROBE": "1"},
         )
     except Exception:
-        # Same failure-isolation precedent as _probe_file_size: best-effort
-        # over provider-specific failure modes; the caller degrades.
+        # 与_probe_file_size相同的故障-同位化先
+        # 例是: 相对于提供者特定故障模式，最优。 呼叫器会降解。
         return None
     text = str(output or "").strip()
     if text == "READABLE":
@@ -557,7 +557,7 @@ def _probe_file_readable(runtime: Any, resolved: str, thread_data: Mapping[str, 
     return None
 
 
-# Encode content with the read exit code; the outer marker detects provider truncation, and file content cannot forge the exit code.
+# 带有已读出出站代码的编码内容。外标检测出提供方截取，而文件内容无法伪造出站代码。
 _JSON_READ_INNER_SCRIPT = (
     _REMOTE_ABSENCE_GUARD + 't=$(/usr/bin/stat -c %F -- "$1") || exit 1; '
     'case "$t" in "regular file"|"regular empty file") ;; *) exit 1 ;; esac; '
@@ -598,7 +598,7 @@ def _read_bounded_file_content(runtime: Any, resolved: str, thread_data: Mapping
         except (binascii.Error, ValueError):
             return None
         return payload[:-4] if payload.endswith(b"\n000") else None
-    # Reuse live sandbox authorization; persisted local sandbox IDs cannot bypass revoked permissions.
+    # 重新使用活沙箱授权。坚持本地沙箱ID不能绕过被撤销的许可。
     authorize_sandbox_execution(context=getattr(runtime, "context", None) or {}, app_config=safe_app_config())
     host_path = _resolve_local_read_path(resolved, thread_data)
     if host_path == resolved:
@@ -608,7 +608,7 @@ def _read_bounded_file_content(runtime: Any, resolved: str, thread_data: Mapping
         if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
             return None
         content = bytearray()
-        # Disable buffered read-ahead; continue short reads to EOF or cap plus one to distinguish complete from truncated content.
+        # 禁用缓冲读取头。 继续短读为 EOF 或盖加一，以区分完整和短读内容。
         while len(content) <= _FILE_CONTENT_READ_CAP_BYTES:
             if deadline is not None and time.monotonic() >= deadline:
                 return None
@@ -649,7 +649,7 @@ def _check_json_file(base: AcceptanceLeaf, runtime: Any, resolved: str, thread_d
         base["detail"] = "complete JSON content unavailable within the read cap"
         return base
     try:
-        # Validate numeric syntax without converting large integers or overflowing floating-point values.
+        # 验证数值语法，而不会转换出大整数或溢出浮点值。
         json.loads(content.decode("utf-8"), parse_constant=_reject_json_constant, parse_int=str, parse_float=str)
     except (UnicodeDecodeError, json.JSONDecodeError, _NonStandardJSONConstant):
         base["checked"] = True
@@ -698,7 +698,7 @@ def _check_csv_header(base: AcceptanceLeaf, runtime: Any, resolved: str, thread_
     except (OSError, SandboxError):
         base["detail"] = "bounded CSV read failed"
         return base
-    # Remote transport owns its timeouts; start the parser budget after it returns.
+    # 远程运输拥有其超时。返回后启动剖析器预算。
     if deadline is None:
         deadline = time.monotonic() + 5
     if time.monotonic() >= deadline:
@@ -707,8 +707,8 @@ def _check_csv_header(base: AcceptanceLeaf, runtime: Any, resolved: str, thread_
     if content is None or len(content) != min(probed_size, _FILE_CONTENT_READ_CAP_BYTES + 1):
         base["detail"] = "complete CSV prefix unavailable within the read cap"
         return base
-    # Surrogate escape lets an invalid or split UTF-8 sequence in a data row
-    # remain irrelevant. Validate UTF-8 only in the consumed header below.
+    # 代理逃脱让数据行中的无效或分拆 UTF -8序列仍然
+    # 无关紧要。 校验 UTF -8仅在下方被消耗的页眉中。
     text = content.decode("utf-8-sig", errors="surrogateescape")
     stream = io.StringIO(text, newline="")
     complete = len(content) == probed_size
@@ -722,7 +722,7 @@ def _check_csv_header(base: AcceptanceLeaf, runtime: Any, resolved: str, thread_
         if str(exc) == "unexpected end of data" and not complete:
             base["detail"] = "CSV header incomplete within the read cap"
             return base
-        # A syntax error already observed in the header cannot be repaired by later data rows.
+        # 在标题中已经观察到的语法错误无法被后期的数据行所修复。
         malformed = True
         header = []
     except MemoryError:
@@ -773,8 +773,8 @@ def _check_file_leaf(
     csv_columns: list[str] | None = None,
 ) -> AcceptanceLeaf:
     criterion_path = path.strip()
-    # Lazy imports: the sandbox helpers pull the provider stack, and this
-    # package is imported in cycles with deerflow.tools (same pattern as
+    # 懒惰进口:沙箱帮助者拉出提供方堆栈，这个包被循环
+    # 地导入到 deerflow.tools (模式与
     # report_contract).
     from deerflow.sandbox.exceptions import SandboxError, SandboxFileNotFoundError
     from deerflow.sandbox.tools import is_local_sandbox
@@ -786,16 +786,16 @@ def _check_file_leaf(
     if family in ("file_json_valid", "file_csv_columns") and is_local_sandbox(runtime):
         from deerflow.authz.sandbox_authz import authorize_sandbox_execution, safe_app_config
 
-        # Authorize before canonicalization or metadata probes can disclose file existence.
+        # 在被禁闭之前授权，或者元数据探针可以披露文件存在。
         try:
             authorize_sandbox_execution(context=getattr(runtime, "context", None) or {}, app_config=safe_app_config())
         except SandboxError:
             base["detail"] = "sandbox access denied; file unverified"
             return base
 
-    # Symlink escapes are a local-sandbox concern (host-visible links); remote
-    # providers resolve paths inside the sandbox where the parent cannot
-    # canonicalize, so the check stays lexical there.
+    # 共通出逃是本地-散放箱的关心(host-可被看
+    # 见的链接);远程提供方解析出父母无法被坎通化的
+    # 沙箱内部的路径，所以检查时会停留在此处有通俗。
     resolved = _resolve_scoped_path(criterion_path, thread_data, resolve_symlinks=is_local_sandbox(runtime))
     if resolved is None:
         base["detail"] = "path is outside the shared thread workspace" if thread_data else "shared thread workspace unavailable"
@@ -807,10 +807,10 @@ def _check_file_leaf(
         base["detail"] = "file does not exist"
         return base
     if probed_size is None:
-        # The size could not be established by a bounded probe (unreadable or
-        # non-regular file, mount-mapped path, probe unavailable). Reading the
-        # content anyway could materialize an unbounded deliverable on the
-        # worker — degrade to UNVERIFIED instead.
+        # 无法用有界探测器(无法读取或非常规文件、挂
+        # 载路径、无法取出探针)来确定其大小。 阅读
+        # 内容无论如何都可能实现无界可交付给工人 —
+        # — 反而会降解为 UNVERIFIED。
         base["detail"] = "file size could not be established by a bounded probe; content not read"
         return base
     if family == "file_csv_columns" and csv_columns is not None:
@@ -818,13 +818,13 @@ def _check_file_leaf(
     if family == "file_json_valid":
         return _check_json_file(base, runtime, resolved, thread_data, probed_size)
     if probed_size > _FILE_CONTENT_READ_CAP_BYTES:
-        # Large deliverable: the size probe proved the file exists, is
-        # regular, and is non-empty (size > cap > 0) — answering the
-        # existence/non-empty leaves without loading content (and its utf-8
-        # re-encode) onto the worker. Metadata is NOT read-back, though: a
-        # mode-000 file stats fine while any open raises EACCES, so
-        # ``file_written`` additionally requires a bounded one-byte open
-        # probe; without its proof the leaf stays UNVERIFIED.
+        # 大型可交付性:大小探测器证明文件存在，是正则的，并
+        # 且是非空(大小 > 上限 > 0)的——在不装载内
+        # 容的情况下(及其utf-8重编码)回答存在/非空叶。
+        # 元数据是 NOT 回读，不过:一个模式-000
+        # 文件数据很好，而任何开放的加价 EACCES,所以
+        # ``file_written`` 另外需要有界一字节开
+        # 口探针。没有其证明，叶子会留下 UNVERIFIED.
         base["checked"] = True
         base["holds"] = True
         if family == "file_non_empty":
@@ -841,15 +841,15 @@ def _check_file_leaf(
             base["detail"] = f"exists, {probed_size} bytes (size probe; content not loaded)"
         return base
     try:
-        content = content_reader(runtime, resolved)  # resolved is the virtual read path
+        content = content_reader(runtime, resolved)  # 解析为虚拟读取路径
     except (FileNotFoundError, SandboxFileNotFoundError):
         base["checked"] = True
         base["detail"] = "file does not exist"
         return base
     except UnicodeDecodeError:
-        # A binary deliverable (PDF, image, spreadsheet): undecodable bytes
-        # prove the file exists and is non-empty — a valid outcome for every
-        # file leaf, not an error.
+        # 二进制可交付文件 PDF,图像，电子表格:
+        # 不可解码字节证明文件存在，且不为空—
+        # —每个文件叶都是有效的结果，而不是出错。
         base["checked"] = True
         base["holds"] = True
         base["detail"] = "binary file (undecodable as text)"
@@ -858,11 +858,11 @@ def _check_file_leaf(
         base["detail"] = _bound_detail(f"read failed: {exc}")
         return base
     if not is_local_sandbox(runtime) and content.startswith(_PROVIDER_ERROR_PREFIX):
-        # A missing/inaccessible file on a REMOTE provider comes back as an
-        # error string, not an exception — the check ran and the file cannot
-        # be confirmed, so the leaf deterministically does not hold. The
-        # local sandbox raises instead, so an ``Error:``-prefixed string from
-        # it is genuine file content and must not be classified as a failure.
+        # 缺少/无法读取的文档 REMOTE 提供方返回
+        # 时为错误字符串，而非例外——检查运行了文件无法确
+        # 认，因此叶片确定性不坚固。本地沙箱而不是升，所
+        # 以一个 ``Error:``-prefixed
+        # 其中的字符串是真实的文件内容，不得归类为失败。
         base["checked"] = True
         base["detail"] = _bound_detail(f"read returned an error: {content}")
         return base
@@ -872,7 +872,7 @@ def _check_file_leaf(
         base["holds"] = byte_count > 0
         base["detail"] = f"{byte_count} bytes" if byte_count > 0 else "file is empty"
     elif family == "file_written":
-        # Existence + read-back: the persisted bytes are retrievable.
+        # 存在 + 重读: 持续字节可以检索。
         base["holds"] = True
         base["detail"] = f"read-back ok, {byte_count} bytes"
     else:  # file_exists
@@ -882,40 +882,40 @@ def _check_file_leaf(
 
 
 _SHELL_OPERATORS = ";&|"
-#: Leading ``VAR=value`` assignments are environment setup, not the executable.
+#:领跑 ``VAR=value`` 任务是环境设置，而不是可执行。
 _ENV_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _WINDOWS_DRIVE_QUALIFIED_RE = re.compile(r"^[A-Za-z]:")
 _WINDOWS_DRIVE_ABSOLUTE_RE = re.compile(r"^[A-Za-z]:/")
 _WINDOWS_UNC_ABSOLUTE_RE = re.compile(r"^//[^/]+/[^/]+(?:/|$)")
-#: A generated 8.3 component has at most six legal stem characters before a
-#: one-digit ``~N`` tail and may retain an extension of at most three legal
-#: characters. Lexical normalization cannot prove that it differs from the
-#: corresponding long name on a volume where short-name generation is active.
+#:一个生成的8.3元件在一:一位数 ``~N``
+#后方最多有六个法律干字符，并且最多可以保留
+#三个法律的延伸:字符。 莱克西尔正常化不能证明
+#它与一:在短名生成活跃的卷上对应的长名有不同。
 _WINDOWS_SHORT_NAME_COMPONENT_RE = re.compile(r"^[A-Za-z0-9$%_'@~`!(){}^#&-]{1,6}~[1-9](?:\.[A-Za-z0-9$%_'@~`!(){}^#&-]{1,3})?$")
-#: PowerShell paths may name a provider/PSDrive before ``:`` (for example,
-#: ``FileSystem::C:/tmp`` or ``External:/tmp``). Those forms are absolute in
-#: PowerShell but look relative to POSIX path normalization.
+#: PowerShell 路径可能命名为提供/PSDrive在 ``:`` 之前(例如:
+#``FileSystem::C:/tmp`` 或 ``External:/tmp``
+#). 这些形式在 PowerShell 中是绝对的，但相对 POSIX 路径正常化。
 _POWERSHELL_DRIVE_QUALIFIED_RE = re.compile(r"^[^/\\:]+:")
-#: A provider-qualified filesystem path carries either a drive designator or
-#: a UNC root after PowerShell's ``Provider::`` prefix. Keep that delimiter
-#: distinct from pytest's later ``::nodeid`` separator.
+#: 提供商合格的文件系统路径，或带有驱动器代号，或: a UNC 根在后
+#面 PowerShell's ``Provider::`` 前缀。保留此
+#分隔符: 区别 pytest 的后缀 ``::nodeid`` 分分仪。
 _POWERSHELL_PROVIDER_QUALIFIED_RE = re.compile(r"^[^/\\:]+::(?P<path>(?:[^/\\:]+:|//))")
-#: Unlike drive-letter paths, a named PSDrive may have a multi-character name.
-#: A separator after the colon distinguishes root-anchored from drive-relative
-#: spellings whose resolution depends on that PSDrive's remembered location.
+#: 与驱动字母路径不同，一个被命名的PSDrive可能有一个多字符的名称。
+#: 结肠后分隔符区分root-anchored和驱动器
+#相接的:其解析度取决于PSDrive所记忆位置的拼音。
 _POWERSHELL_DRIVE_ABSOLUTE_RE = re.compile(r"^[^/\\:]+:/")
-#: ``cmd.exe`` expands paired-percent environment references before running
-#: the command. Without shell provenance, a token such as ``%TEMP%`` cannot
-#: be treated as the literal relative path seen by the POSIX parser.
+#: ``cmd.exe`` 在运行前会扩展成对-%的环境引用: 命
+#令。 没有 shell出处， 诸如 ``%TEMP%`` 等符号不
+#能: 被作为 POSIX parser 所看到的字面相对路径处理。
 _CMD_ENV_EXPANSION_RE = re.compile(r"%[^%\r\n]+%")
 _CMD_DELAYED_ENV_EXPANSION_RE = re.compile(r"![^!\r\n]+!")
-#: Shells supported by ``LocalSandbox`` do not agree on Bash brace expansion.
-#: The evidence currently records no shell kind, so matching must reject it
-#: before a POSIX parser can turn the expression into one harmless-looking
+#:由 ``LocalSandbox`` 支持的壳体不同意巴什韧带扩张。
+#: 目前的证据没有显示外壳类型， 因此匹配必须拒绝:
+#在 POSIX 剖析器将表达式变成无害外观之前
 #: token.
 _BASH_BRACE_EXPANSION_RE = re.compile(r"\{[^{}\r\n]*(?:,|\.\.)[^{}\r\n]*\}")
-#: PowerShell treats seven typographic single and double quotes as string
-#: delimiters, while POSIX ``shlex`` retains them as ordinary token characters.
+#: PowerShell 将七个打字单和双引号作为字符串: 分隔
+#符，而 POSIX ``shlex`` )保留为普通的符符符字符。
 _POWERSHELL_QUOTE_DELIMITERS = frozenset("‘’‚‛“”„")
 
 
@@ -951,8 +951,8 @@ def _normalize_cd_scope_path(path: str) -> tuple[str, bool] | None:
     """
     slash_path = path.replace("\\", "/")
     if slash_path.startswith(("//?/", "//./")):
-        # Win32 device namespaces can alias ordinary drive/UNC paths, but the
-        # lexical checker has no filesystem provenance to resolve them.
+        # Win32设备命名空间可以别名普通驱动器/
+        # UNC 路径，但词典检查器没有文件系统出处来解决。
         return None
     if _POWERSHELL_DRIVE_QUALIFIED_RE.match(slash_path) and not _WINDOWS_DRIVE_QUALIFIED_RE.match(slash_path):
         return None
@@ -1009,19 +1009,19 @@ def _cd_target_in_scope(target: str, thread_data: Mapping[str, Any] | None) -> b
     if not target or target == "-" or target.startswith("~"):
         return False
     if ".." in target.replace("\\", "/").split("/"):
-        # Lexical cleanup is not proof of containment: the OS follows a
-        # directory symlink before resolving the following ``..`` component.
+        # 活化清理并不是遏制的证据: OS 在解决以下
+        # ``..`` 组件之前遵循目录的同义链接。
         return False
-    # After shell-dependent spellings have failed closed, keep deterministic
-    # POSIX lexical semantics even when this checker itself runs on Windows.
+    # 在依赖 shell 的拼写失败后，即使这个检查器本身运行
+    # 在Windows上，仍要保持定语 POSIX 的词汇语义。
     normalized_target = _normalize_cd_scope_path(target)
     if normalized_target is None:
         return False
     normalized, is_windows_absolute = normalized_target
     if _thread_uses_windows_paths(thread_data) and normalized.startswith("/") and not is_windows_absolute:
-        # ``/mnt/...`` is absolute under Bash but drive-rooted under
-        # PowerShell. Without the executing shell, a Windows workspace cannot
-        # prove that the virtual POSIX spelling stayed inside its data root.
+        # ``/mnt/...`` 在巴什语下是绝对的，但在
+        # PowerShell 下是根植的驱动器。 没有执行外壳，一个Windows
+        # 工作空间无法证明虚拟 POSIX 拼写保留在其数据根中。
         return False
     if normalized.startswith("/") or is_windows_absolute:
         roots = [VIRTUAL_PATH_PREFIX]
@@ -1074,7 +1074,7 @@ def _is_silent_segment(tokens: list[str], thread_data: Mapping[str, Any] | None 
     """
     stripped = _strip_env_assignments(tokens)
     if not stripped:
-        return True  # pure VAR=value assignments
+        return True  # 纯 VAR =价值分配
     executable = os.path.basename(stripped[0])
     args = stripped[1:]
     if executable == "cd":
@@ -1084,16 +1084,16 @@ def _is_silent_segment(tokens: list[str], thread_data: Mapping[str, Any] | None 
         if _carries_summary_shape(target) or _EXPANSION_CHAR_RE.search(target) or _GLOB_CHAR_RE.search(target):
             return False
         return _cd_target_in_scope(target, thread_data)
-    # pushd/popd (print the stack), umask/ulimit (print forms), export/unset
-    # (see the docstring), source/. and every other executable are not
-    # provably silent.
+    # 按下/ 流行( 打印堆栈), umask/ ulimit
+    # ( 打印表), 导出/ 设置( 见多克字符串),
+    # 源/. 以及所有其他可执行文件都无法证明是沉默。
     return False
 
 
-#: Runner options whose value *excludes* a target instead of running it
-#: (pytest ``--ignore``/``--deselect`` and the generic skip/exclude family).
-#: A criterion matching such a value would affirm tests that were explicitly
-#: deselected, so negated tokens are ineligible as match evidence.
+#: 运行者选项，其值 * 不包括* 目标而未运行它: (pytest
+#``--ignore`` / ``--deselect`` 和通用跳出/ 排除家族).
+#: 匹配这种值的标准将确认明确存在的测试:
+#取消选取，因此否定的符号不合格为匹配证据。
 _NEGATING_OPTION_TOKENS = frozenset({"--ignore", "--ignore-glob", "--deselect", "--exclude", "--exclude-glob", "--skip", "--skip-file"})
 
 
@@ -1253,17 +1253,17 @@ def _negation_overlaps(criterion_token: str, negated_value: str, *, windows_path
     a_kind = _selection_path_kind(criterion_token)
     b_kind = _selection_path_kind(negated_value)
     if a_kind != b_kind:
-        # Relative selections resolve against an unrecorded cwd, and Windows
-        # can resolve POSIX-rooted spellings against the current drive or map
-        # a drive onto a UNC share. Cross-family spellings can therefore alias
-        # even when their lexical prefixes differ.
+        # 相对选择可以解决未记录的cwd,而Windows
+        # 可以解决 POSIX - 将固定的拼写与当前驱
+        # 动器或将驱动器映射到一个 UNC 共享上。 因
+        # 此，跨家族拼写即使其词汇前缀不同，也可以被别名。
         return True
     a_volume = _windows_volume_identifier(criterion_token)
     b_volume = _windows_volume_identifier(negated_value)
     if a_volume is not None and b_volume is not None and a_volume != b_volume:
-        # Distinct drive letters can alias through SUBST or mapped drives, and
-        # distinct UNC roots can alias through DFS, DNS, or share mappings.
-        # The execution evidence records none of that volume provenance.
+        # 区别驱动字母可以别名通过 SUBST 或映射驱动器，而区
+        # 别 UNC 根可以别名通过 DFS, DNS,或共享映射。
+        # 执行证据没有记录任何数量的来源。
         return True
     if a_kind == "relative":
         a_path, _a_nodeid = _selection_path_parts(criterion_token)
@@ -1271,9 +1271,9 @@ def _negation_overlaps(criterion_token: str, negated_value: str, *, windows_path
         a_is_drive_relative = bool(_WINDOWS_DRIVE_QUALIFIED_RE.match(a_path.replace("\\", "/")))
         b_is_drive_relative = bool(_WINDOWS_DRIVE_QUALIFIED_RE.match(b_path.replace("\\", "/")))
         if a_is_drive_relative != b_is_drive_relative:
-            # ``tests/x`` and ``D:tests/x`` can name the same path when the
-            # process cwd and D:'s remembered cwd coincide. Neither value is
-            # absolute, and the execution evidence carries neither cwd.
+            # 当进程 cwd 和 D 时 ``tests/x`` 和
+            # ``D:tests/x`` 可以指定相同的路径。 记住
+            # cwd 的值是绝对的， 而执行证据中也没有 cwd。
             return True
     a, a_nodeid, a_is_windows = _normalize_selection_path(criterion_token, windows_path_context=windows_path_context)
     b, b_nodeid, b_is_windows = _normalize_selection_path(negated_value, windows_path_context=windows_path_context)
@@ -1282,8 +1282,8 @@ def _negation_overlaps(criterion_token: str, negated_value: str, *, windows_path
     if a == b:
         return _nodeids_overlap(a_nodeid, b_nodeid)
     if a_is_windows != b_is_windows:
-        # A drive-relative spelling can resolve to the same path as an
-        # ordinary relative token, but the per-drive cwd is not recorded.
+        # 驱动相通的拼写可以和普通的相对符一样解决
+        # 同道，但每道驱动相通的cwd没有被记录。
         return True
     separator = "\\" if a_is_windows else "/"
     a_prefix = a if a.endswith(separator) else a + separator
@@ -1330,16 +1330,16 @@ def _shell_parse_line(line: str, *, posix: bool = True) -> tuple[str | None, lis
                 ops.append(token)
             elif not segments and leading_op is None:
                 leading_op = token
-            # A doubled operator (``cmd ;; esac`` style) attaches no
-            # following segment; it can never make evidence more provable,
-            # so it is simply not recorded.
+            # 双倍运算符 ``cmd;; esac``
+            # 样式不附加后段。它永远不能使证据
+            # 更能被证明，所以它根本就没有被记录。
         else:
             current.append(token)
     if current:
         segments.append(current)
-    # ops[i] is the operator following segment i; a trailing operator (e.g.
-    # ``make test &``) leaves ops as long as segments and must stay visible —
-    # backgrounding makes the execution unprovable.
+    # 操作[i]是继一段之后的操作者。是后继操作者 e.g.
+    # ``make test &`` ),只要部分和必
+    # 须保持可见，就离开行动——背景使得执行无法被证实。
     return leading_op, segments, ops
 
 
@@ -1370,12 +1370,12 @@ def _shell_parse(command: str, *, posix: bool = True) -> tuple[list[list[str]], 
             return None
         leading_op, line_segments, line_ops = parsed
         if not line_segments:
-            continue  # blank line: no command, no separator effect
+            continue  # 空白行: 无命令， 无分隔符效果
         if segments and len(ops) < len(segments):
-            # The previous line ended without an operator: the newline
-            # itself separates the two commands — with the continuation
-            # operator this line opens with (``cmd1\\n&& cmd2``), not a
-            # hardcoded ``;``.
+            # 上行结束时没有接线员:新行本身将两
+            # 个命令分开——由接线员
+            # ``cmd1\\n&& cmd2`` 来接通，
+            # 而本行开口不是硬码 ``;``.
             ops.append(leading_op or ";")
         segments.extend(line_segments)
         ops.extend(line_ops)
@@ -1563,31 +1563,31 @@ def _segment_pollutes_state(tokens: list[str]) -> bool:
     if not stripped:
         return False
     if os.path.basename(stripped[0]) in ("export", "unset"):
-        # ``export NAME`` marks the inherited value for later children,
-        # ``export NAME=…`` sets it, ``unset NAME`` removes it — all mutate
-        # the state the matched run executes in. (An argument-less
-        # ``export`` prints the environment; the silence check rejects it.)
+        # ``export NAME`` 标志着后期孩子的继承价值，
+        # ``export NAME=…`` 设置了它， ``unset NAME``
+        # 去掉它——所有匹配的运行执行的状态都变了。 (
+        # 无参数 ``export`` 打印出环境。沉默检查拒绝它。 )
         return bool(stripped[1:])
     return False
 
 
-#: Tokens whose runtime expansion the matcher cannot see: command/parameter
-#: substitution (``$(cat args)``, ``$TARGET``, backticks). In the matched
-#: span a substitution can inject selection-changing flags or an unknown
-#: exclusion; anywhere it makes the run's arguments unknowable.
+#: 键盘，其运行时扩展后匹配者无法看到: 命令/参数:
+#替换 ``$(cat args)``, ``$TARGET``,
+#后缀。 相匹配的: 跨替换可以注入选择变化的旗帜
+#或未知的: 排除。 任何地方，它都使得跑跑的论据不可知。
 _EXPANSION_CHAR_RE = re.compile(r"[$`]")
-#: Glob metacharacters in an *extra* executed token: the expanded file set
-#: is unknowable — and crafted option-looking filenames (``-k``/``smoke``)
-#: turn a widening glob into an invisible narrowing. Criterion tokens are
-#: matched literally, so a criterion-side glob stays self-consistent.
+#额外执行参数中的 glob
+#展开结果无法预先确定。条件
+#一侧的参数按字面匹配，保证
+#glob 规则的判断一致。
 _GLOB_CHAR_RE = re.compile(r"[*?[]")
 
 
-#: Options that consume the NEXT token as their value (separate form), so
-#: that token is not a positional target: the negating family (the value
-#: names what did NOT run), selection flags, and the output/config family.
-#: Glued forms (``--opt=value``) need no entry — the whole token is an
-#: option either way.
+#: 消耗 NEXT 符号作为它们的值( 单独形式),
+#因此 : 该符号不是一个位置目标: 否定家族( 值 :
+#名称) NOT 运行),选择旗，以及输出/配置家族。
+#: Glued form ``--opt=value``
+#不需要输入——整个符号是: 选择任意。
 _VALUE_TAKING_OPTION_TOKENS = frozenset(
     {
         "-k",
@@ -1616,10 +1616,10 @@ _VALUE_TAKING_OPTION_TOKENS = frozenset(
     }
 )
 
-#: A criterion argument scopes the run's selection only when it is path-like
-#: (``tests/security``, ``tests/test_auth.py``); dotted module names, make
-#: targets, and bare runner invocations leave the runner default in charge,
-#: so extra positionals after them narrow rather than widen.
+#:标准参数只当运行的路径类似时才对运行的选择范围进行范围:
+#``tests/security``, ``tests/test_auth.py``;
+#点化模块名， 使: 目标， 光跑者引用
+#让跑者默认负责，: 如此外加位置， 之后它们会缩小而不是扩大。
 _CRITERION_PATHLIKE_ARG_RE = re.compile(r"[/\\]|\.(?:py|jsx?|tsx?|go|rs|java|rb|php)$")
 
 
@@ -1658,15 +1658,15 @@ def _criterion_positional_args(expected: list[str]) -> list[str] | None:
 
 def _criterion_scopes_selection(expected: list[str]) -> bool:
     positionals = _criterion_positional_args(expected)
-    # Unknown arity (None) fails closed: no scoped-selection proof.
+    # 未知的ality None 失败关闭: 没有范围选择证明。
     return positionals is not None and any(_CRITERION_PATHLIKE_ARG_RE.search(token) for token in positionals)
 
 
-#: Extra flags that provably do not change *which* tests run: verbosity,
-#: output formatting, parallelism, coverage, exit-on-failure. Anything else
-#: (``-k``/``-m`` selection, ``--lf``, ``--collect-only``, ``-c`` config,
-#: ``-p`` plugins, …) makes the recorded run a *different* test selection
-#: than the criterion's and must not anchor it.
+#: 额外标记， 证明不会改变 * 测试 * 运行的: 动词 : 输出
+#格式化， 并行化， 覆盖度， 退出失败。 其他的: ()``-k``/
+#``-m`` 选择， ``--lf``, ``--collect-only``,
+#``-c`` 配置， : ``-p`` 插件,...)使
+#所记录的运行成为"不同*测试选择": 而不是标准的，并且不能锁定它。
 _EXTRA_TOKEN_SAFE_RE = re.compile(
     r"^(-[vqxsl]+|-r\S*|-n\d*"
     r"|--verbose|--quiet|--capture=\S+|--tb=\S+|--color=\S+"
@@ -1720,55 +1720,55 @@ def _segment_matches(expected: list[str], actual: list[str], *, windows_path_con
     otherwise.
     """
     if _effective_env_assignments(expected) != _effective_env_assignments(actual):
-        # The environment is part of the invocation: an assignment the
-        # criterion does not make, or makes with a different value, can
-        # change or skip execution — no variable is provably inert across
-        # repositories, so only an exactly equal environment matches. The
-        # comparison is the effective name → final-value mapping, not the
-        # raw token set: distinct-name order is insignificant, but a
-        # repeated name is last-wins — ``CI=0 CI=1`` vs ``CI=1 CI=0`` are
-        # equal sets with opposite effective ``CI`` values.
+        # 环境是援引的一部分:标准没有
+        # 作出或以不同价值作出的转让可
+        # 以改变或跳过执行——没有变量在
+        # 存储器之间可以证明是惰性的，
+        # 因此只有完全相同的环境匹配。
+        # 生代号集:自取名顺序无关紧要，但重复名称为"最后胜利
+        # "-. ``CI=0 CI=1`` 比较
+        # ``CI=1 CI=0`` 与反效果相等 ``CI`` 数值。
         return "unprovable"
     expected = _strip_env_assignments(expected)
     actual = _strip_env_assignments(actual)
     if not expected or not actual:
         return "no_match"
     if any(_EXPANSION_CHAR_RE.search(token) for token in (*expected, *actual)):
-        # A substitution expands at runtime to arguments the matcher cannot
-        # see — hidden flags (``pytest tests/security $(cat args)``) or
-        # unknown targets (``pytest $T``).
+        # 替代在运行时扩展为匹配者无法看见的参数——隐藏旗帜
+        # ``pytest tests/security $(cat args)``
+        # 或未知目标 ``pytest $T``.
         return "unprovable"
     if expected[0] != actual[0]:
-        # A ``..`` component makes the executable's identity lexically
-        # unprovable: ``os.path.normpath`` collapses ``link/../pytest`` to
-        # ``pytest`` TEXTUALLY, but the OS resolves ``..`` AFTER following
-        # symlinks — with ``link`` → ``/tmp/attacker/subdir`` the executed
-        # binary is ``/tmp/attacker/pytest``, not the project-local
-        # ``./pytest`` the normalized form claims. Two tokens that normalize
-        # alike can name different binaries, so any parent-traversal
-        # component on either side fails closed. (An identical token on
-        # both sides skips this branch entirely — the criterion and the
-        # execution then name the same odd path, which is fine.)
+        # A ``..`` 组件使得可执行文件的身份在逻辑上无法证明: ``os.path.normpath``
+        # 倒塌 ``link/../pytest`` 至 ``pytest``
+        # TEXTUALLY,但 OS 在同音后解决了 ``..`` AFTER —
+        # —与 ``link`` - ``/tmp/attacker/subdir`` 被执
+        # 行的二进制是 ``/tmp/attacker/pytest``,而不是项目-局部。
+        # ``./pytest`` 正常化表单的主张。
+        # 两个恢复正常的符号可以指定不同的二进制，
+        # 因此两侧的任何父向组件都无法关闭。 (
+        # 两侧的同一种符号完全跳过这个分支—— 标准
+        # 和执行后指定相同的奇异路径， 也很好。 )
         if ".." in expected[0].replace("\\", "/").split("/") or ".." in actual[0].replace("\\", "/").split("/"):
             return "unprovable"
         # Path-spelling is judged on the RAW token, not the normalized form:
-        # ``./pytest`` names the project-local file, but normpath collapses
-        # it to bare ``pytest`` — deciding on the normalized form would let a
-        # PATH lookup or ``/tmp/fake/pytest`` stand in for the explicit
-        # local executable the criterion asked for.
+        # ``./pytest`` 命名项目本地文件，但规范路径
+        # 崩溃使其暴露 ``pytest`` ——决定正常化表
+        # 格将使 PATH 查询或 ``/tmp/fake/pytest``
+        # 站出来，以证明所要求的标准可以明确执行。
         if "/" in expected[0] or "\\" in expected[0]:
-            # An explicitly path-spelled criterion names THAT executable: a
-            # same-basename binary at a different path (or a bare PATH lookup
-            # resolving who-knows-where) may select a different environment —
-            # only a path-spelled execution of the same normalized path is
-            # evidence for it (``venv/bin/pytest`` ≡ ``./venv/bin/pytest``).
+            # 明确路径拼写的标准名 THAT 可执行文件: 不同路径
+            # (或赤色 PATH 的查找解决谁知道哪里)的同基名二进
+            # 制可以选择不同的环境——只有同一正态路径的路径拼写执行才
+            # 能为其提供证据 ``venv/bin/pytest``
+            # --- ``./venv/bin/pytest``.
             if "/" not in actual[0] and "\\" not in actual[0]:
                 return "no_match"
             if _normalize_executable(expected[0]) != _normalize_executable(actual[0]):
                 return "no_match"
         elif os.path.basename(expected[0]) != os.path.basename(actual[0]):
-            # A bare criterion deliberately leaves the runner to PATH, so any
-            # path spelling of the same executable name is evidence for it.
+            # 一个赤裸裸的标准故意让跑道 PATH 出行，
+            # 所以任何同一可执行名的路径拼写都是它的证据。
             return "no_match"
     option_positions, negated = _negated_positions(actual)
     consumed: set[int] = {0}
@@ -1787,37 +1787,37 @@ def _segment_matches(expected: list[str], actual: list[str], *, windows_path_con
         if not found:
             return "no_match"
     if negated and not _criterion_scopes_selection(expected):
-        # A criterion with no positional selection target (bare ``pytest``,
-        # ``make test``) stands for the runner's DEFAULT selection: any
-        # negating option narrows it, and there is no consumed criterion
-        # token for the overlap check below to catch it with —
-        # ``pytest --ignore tests/security`` never ran the selection the
-        # criterion means.
+        # 没有职位选择目标的标准(平方公尺) ``pytest``,
+        # ``make test``代表跑者赛跑者 DEFAULT
+        # 选择:任何否定选项都会缩小其范围，下面的重叠检查没有
+        # 被消耗的标准符号来捕捉到它——
+        # ``pytest --ignore tests/security`` 从未运行选择
+        # 标准意味着。
         return "unprovable"
-    # An expected target negated elsewhere in the same command was excluded
-    # even though a positional occurrence matched — the passing summary comes
-    # from the remaining targets. The overlap check is by path/nodeid
-    # prefix, not exact token equality: excluding a SUB-PATH of the
-    # criterion's target (``pytest tests --deselect tests/unit/test_auth.py``)
-    # means the excluded tests never ran, so the summary does not cover the
-    # criterion's selection; excluding a PARENT (``pytest tests/unit
-    # --ignore tests``) excludes the target itself. Unrelated exclusions
-    # (``--ignore tests/slow`` against ``pytest tests/unit``) keep matching.
+    # 同一命令中其他地方的预期目标被否定，但排除了，尽
+    # 管位置发生情况与该目标相符——通过的摘要来自其余
+    # 目标。 SUB-PATH 目标(第1款)
+    # ``pytest tests --deselect tests/unit/test_auth.py``
+    # )
+    # 表示被排除的测试从未运行，因此汇总并不涵盖标准的选择。排除 a PARENT
+    # ``pytest tests/unit --ignore tests``
+    # 将目标本身排除在外。 无关联的排除 ``--ignore tests/slow``
+    # 与 ``pytest tests/unit`` 保持匹配。
     negated_values = [_negated_value(actual[position]) for position in negated]
     if any(_EXPANSION_CHAR_RE.search(value) or _GLOB_CHAR_RE.search(value) or ".." in value.replace("\\", "/").split("/") for value in negated_values):
-        # An unknown, glob, or parent-traversal exclusion (``--ignore $X``,
+        # 未知、模糊或父母与另一方的排斥 ``--ignore $X``,
         # ``--ignore tests/slow*``, ``--ignore link/../tests/security``):
-        # the overlap check cannot reason about what did not run — the
-        # ``..`` form because lexical prefixes lie (the OS follows ``link``
-        # before resolving ``..``, so a textually unrelated value can name
-        # the criterion's target).
+        # 重叠检查不能说明什么没有运行—— ``..``
+        # 表，因为词汇前缀是谎言 OS,在解
+        # 决 ``..`` 之前是 ``link``,
+        # 所以文本上无关的值可以命名标准的目标。
         return "unprovable"
     compared_values = [actual[position] for position in consumed if position != 0] + negated_values
     if negated_values and any(_has_ambiguous_windows_component(value, windows_path_context=windows_path_context) for value in compared_values):
         return "unprovable"
     if negated_values and any(_has_parent_path_component(actual[position]) for position in consumed if position != 0):
-        # The matched target itself may normalize onto an excluded path, but
-        # collapsing its ``..`` components would be unsound across symlinks.
+        # 匹配的目标本身可能向被排除的路径正常化，但崩溃的
+        # ``..`` 组件将无法在连锁关系上正常运行。
         return "unprovable"
     if any(_negation_overlaps(actual[position], value, windows_path_context=windows_path_context) for position in consumed if position != 0 for value in negated_values):
         return "unprovable"
@@ -1825,18 +1825,18 @@ def _segment_matches(expected: list[str], actual: list[str], *, windows_path_con
         if position in consumed or position in negated or position in option_positions:
             continue
         if _EXPANSION_CHAR_RE.search(token) or _GLOB_CHAR_RE.search(token):
-            # An extra token whose expansion or glob result is unknowable —
-            # it may inject flags (``$(cat args)``) or option-looking
-            # filenames that narrow the run invisibly.
+            # 扩展或光滑结果不可知的附加符文——它可能
+            # 注入旗帜 ``$(cat args)``
+            # 或可选择的外观文件名来隐形地缩小跑道。
             return "unprovable"
         if token.startswith("-"):
             if not _EXTRA_TOKEN_SAFE_RE.fullmatch(token):
                 return "unprovable"
         elif not _criterion_scopes_selection(expected):
-            # A bare criterion (``python -m unittest``, bare ``pytest``) means
-            # the runner's default selection; an extra positional NARROWS it
-            # to specific targets (``pkg.OneTest``), so the recorded run is a
-            # different selection than the criterion's — unprovable.
+            # 赤色标准 ``python -m unittest``,
+            # 赤色 ``pytest`` 指跑者默认选择。外加位置
+            # NARROWS 指特定目标 ``pkg.OneTest``,
+            # 因此所记录的跑步是不同于标准的选择——无法证明。
             return "unprovable"
     return "match"
 
@@ -1858,9 +1858,9 @@ def _span_attributable(ops_before: list[str], ops_within: list[str], ops_after: 
     - ``&`` (background) and exotic punctuation runs are never provable.
     """
     if any(op != ";" for op in ops_after):
-        # A trailing ``&`` (backgrounding) or dangling conditional means the
-        # recorded status is not the matched command's own outcome. A
-        # trailing ``;`` is everyday shell punctuation and harmless.
+        # 跟踪 ``&`` (背景) 或拖曳条件意
+        # 味着记录状态不是匹配命令本身的结果。 跟踪
+        # ``;`` 是日常的外壳穿插和无害的。
         return False
     for op in ops_within:
         if op == ";":
@@ -1898,11 +1898,11 @@ def _criterion_connectors_preserved(expected_ops: list[str], executed_within_ops
     trailing = expected_ops[len(executed_within_ops) :]
     if any(op != ";" for op in trailing):
         return False
-    # Trailing criterion ``;`` operators are validated above; the pairwise
-    # comparison covers only the connector prefix between the span's
-    # segments, or a criterion spelled ``make test;`` (one more operator
-    # than connectors) would raise on the strict zip — and the task tool
-    # discards the whole verdict on an exception.
+    # 上面验证了 Trailing 标准
+    # ``;`` 运算符。对接法的比较只涵盖跨度
+    # 段之间的连接器前缀，或者拼接的标准
+    # ``make test;`` 会提高严格的
+    # 拉链上——任务工具会放弃整个例外判断。
     for expected_op, executed_op in zip(expected_ops[: len(executed_within_ops)], executed_within_ops, strict=True):
         if expected_op == executed_op:
             continue
@@ -1936,7 +1936,7 @@ def _commands_match(
     actual_raw_parsed = _shell_parse(executed_command, posix=False)
     needs_shell_provenance = _command_requires_shell_provenance(criterion_command) or _command_requires_shell_provenance(executed_command)
     if expected_parsed is None or actual_parsed is None:
-        # Malformed shell: only exact normalized equality survives.
+        # 畸形外壳:只有完全正常化的平等才能活下来。
         expected_norm = _normalize_command(criterion_command)
         if not expected_norm or expected_norm != _normalize_command(executed_command):
             return "no_match"
@@ -1956,8 +1956,8 @@ def _commands_match(
     windows_path_context = _thread_uses_windows_paths(thread_data)
     for start in range(len(actual) - span + 1):
         if any(_segment_pollutes_state(segment) for segment in actual[:start]):
-            # A preceding segment mutated shell state the matcher cannot see
-            # (PATH/exports): nothing later is provable.
+            # 前段变异外壳状态为火柴无法看见
+            # PATH /出:以后没有东西可以证明。
             saw_unprovable = True
             continue
         outcomes = [_segment_matches(expected[i], actual[start + i], windows_path_context=windows_path_context) for i in range(span)]
@@ -1966,14 +1966,14 @@ def _commands_match(
         if any(outcome == "unprovable" for outcome in outcomes):
             saw_unprovable = True
             continue
-        # The exit status is attributable only to the command's last segment.
+        # 退出状态只能归因于指挥部的最后一段。
         if start + span != len(actual):
             saw_unprovable = True
             continue
         if not _criterion_connectors_preserved(expected_ops, ops[start : start + span - 1], executed_success):
-            # Textually equal segments wired with weaker control flow than the
-            # criterion's (an expected ``&&`` executed as ``;``) — a failed
-            # preceding step may have been bypassed.
+            # 文字等同的分线，其控制流比标准弱(
+            # 预期 ``&&``,以 ``;``
+            # 执行)——前一步失败可能已经绕过。
             saw_unprovable = True
             continue
         if _span_attributable(ops[:start], ops[start : start + span - 1], ops[start + span - 1 :], executed_success):
@@ -1992,14 +1992,14 @@ def _commands_match(
     return "unprovable" if saw_unprovable else "no_match"
 
 
-#: ``<``/``>`` are ordinary word characters to the parser (only ``;&|`` are
-#: punctuation), so a redirection in the matched final segment is invisible
-#: to the matcher: ``pytest tests/ > /dev/null`` still matches, while the
-#: runner's real summary went to the redirection target and the recorded
-#: tail carries whatever remains — text any preceding segment (or nothing)
-#: produced. Any token carrying a redirection char makes the tail
-#: non-attributable. (``&>``/``2>&1`` already degrade upstream: the bare
-#: ``&`` parses as an operator and breaks span/exit attribution.)
+#: ``<``/``>`` 普通字字符到解析器( 只有)
+#``;&|`` : puncture),所以对应的末段中的重
+#定向是隐形的: 给匹配者: ``pytest tests/ > /dev/null``
+#仍然匹配，而跑者的真实摘要则去
+#向方向定位目标并记录:尾部随所剩的——文本中任何前段(或无)
+#:生产出。 任何带有重定向字符的符文使尾部:不可取号。 ("活"
+#字:"活"字。``&>``/``2>&1`` 已降解上游赤裸的:
+#``&`` 将操作员描述为一个操作员，并打破跨度/出处归属。 )
 _REDIRECTION_CHAR_RE = re.compile(r"[<>]")
 
 
@@ -2020,7 +2020,7 @@ def _output_attribution(executed_command: str, thread_data: Mapping[str, Any] | 
     """
     parsed = _shell_parse(executed_command)
     if parsed is None:
-        return None  # unparseable commands already fell back to exact equality
+        return None  # 无法解析的命令已经返回到完全平等
     segments, _ops = parsed
     if any(_REDIRECTION_CHAR_RE.search(token) for token in segments[-1]):
         return "matched segment redirects its output; the recorded tail is not test evidence"
@@ -2029,9 +2029,9 @@ def _output_attribution(executed_command: str, thread_data: Mapping[str, Any] | 
     return None
 
 
-# With complete Node counters present, only independently shaped sibling runner
-# summaries may contribute evidence. Bare "N passed/errors" in program logs
-# cannot override those counters. Keep the legacy loose fallback without Node.
+# 完整的节点计数器已经存在，只有独立形状的接地手跑者摘要才能提供证据。 程
+# 序日志中的"N通过/errors"没有了这些计数器，不能覆盖这些计数器。
+# leave the legnance 回退 without Node.
 _SIBLING_TEST_SUMMARY_RE = re.compile(
     r"^[ \t=]*(?:[0-9]+ (?:passed|failed|errors?|warnings?|skipped|deselected|xfailed|xpassed)(?:, )?)+ in [0-9]+(?:\.[0-9]+)?s"
     r"(?: \((?:[0-9]+ days?, )?[0-9]+:[0-5][0-9]:[0-5][0-9]\))?[ \t=]*\r?$"
@@ -2050,20 +2050,20 @@ def summarize_test_output(output: str) -> Literal["passed", "failed", "unverifie
     It is execution evidence, not an acceptance verdict: consumers must still
     enforce command matching, exit status, output attribution and shell provenance.
     """
-    # Test names are arbitrary data, not runner summaries. Exclude TAP/spec
-    # point labels from negative/zero evidence too (`test('1 failed', ...)`).
+    # 测试名称是任意数据，而不是跑道摘要。将 TAP /分点标签也从
+    # 负/零证据中排除 `test('1 failed',...)`。
     text = _NODE_TEST_POINT_RE.sub("", _ANSI_SGR_RE.sub("", output))
     build_summary = _build_test_summary_holds(text)
     node_summary = _node_test_summary_outcome(text)
     if node_summary is not None:
-        # A complete Node report owns its family. Recognizable sibling reports
-        # still participate (for make/test scripts running several frameworks).
-        # Retain pytest warnings/durations and Go per-case markers too: these
-        # are part of the sibling evidence, not disposable diagnostic text.
+        # 完整的节点报告拥有其家族。 不可识别的兄弟会报告
+        # 仍然参与( 对于运行多个框架的制作/测试脚本)。
+        # 保留pytest警告/期限和Go / 个案标记:
+        # 这些是兄弟间证据的一部分，而不是一次性诊断文本。
         text = "\n".join(match[0] for pattern in (_SIBLING_TEST_SUMMARY_RE, _MAVEN_TEST_SUMMARY_RE, _GRADLE_TEST_SUMMARY_RE) for match in pattern.finditer(text))
     if _TEST_FAIL_SHAPE_RE.search(text) or build_summary is False or node_summary == "failed":
         return "failed"
-    # Empty packages/targets cannot veto complete positive sibling evidence.
+    # 空包/目标不能否决完整的正兄弟证据。
     summary_text = _without_empty_cargo_targets(_GO_ZERO_TEST_LINE_RE.sub("", text))
     go_ok = _GO_TEST_PASS_SHAPE_RE.search(summary_text) and _go_package_summary_is_evidence(summary_text)
     passing = _TEST_PASS_SHAPE_RE.search(summary_text) or go_ok or _unittest_test_summary_holds(summary_text) or build_summary is True or node_summary == "passed"
@@ -2084,34 +2084,34 @@ def _check_tests_passed_leaf(command: str, bash_executions: list[dict[str, Any]]
             thread_data=thread_data,
         )
         if outcome == "match" and execution.get("command_truncated"):
-            # The recorded command lost its suffix to the evidence cap; a
-            # selection-changing tail (``-k smoke``) may have been cut away.
+            # 被记录的命令被后缀丢失到证据封顶。一个选择变化的
+            # 尾巴 ``-k smoke`` 可能已经被切去。
             outcome = "unprovable"
         if outcome != "no_match":
             matches.append((outcome, execution))
     if not matches:
         base["detail"] = "no matching bash execution recorded"
         return base
-    # The latest matching run is decisive: earlier failing attempts superseded
-    # by a later pass must not fail the leaf.
+    # 最新的匹配跑有决定性:早些失败的尝试
+    # 被后期的通关所取代，决不能让叶子出错。
     latest_outcome, latest = matches[-1]
     if latest_outcome == "unprovable":
         base["detail"] = "recorded command is truncated; the match cannot be proven" if latest.get("command_truncated") else "matching segment cannot be proven to have executed"
         return base
     shell_persistent = latest.get("shell_persistent")
     if shell_persistent is not False:
-        # Provenance comes from the harvest stamp (``_harvest_bash_executions``
-        # resolves ``Sandbox.persistent_shell_sessions`` against the sandbox
-        # recorded in the state that CARRIED the evidence — the subagent's own
-        # graph state — never the parent task runtime, which has no
-        # ``sandbox`` key when the parent delegated before touching one).
-        # True: the matched run shared one persistent shell with every earlier
-        # call — any of them (including one since capped away or compacted
-        # out) could have exported PATH or redefined the runner. None: the
-        # producing sandbox could not be identified OR never declared its
-        # session semantics (a custom provider's silence is not fresh-shell
-        # proof) — fail closed either way. Re-execution belongs to the
-        # read-only verifier (RFC §6).
+        # 证明来自收割邮票(``_harvest_bash_executions``
+        # 决定 ``Sandbox.persistent_shell_sessions``
+        # 反对: 沙箱记录在州内
+        # CARRIED 证据—— 子智能体自己的图表状态——从不执行父任务运
+        # 行时，没有 ``sandbox`` 键，当父母在触摸前授权)。
+        # True:匹配的运行与先前的每次呼叫共用一
+        # 个恒定外壳——其中任何一次(包括自封后或收缩
+        # 后)都可以出口 PATH 或者重新定义跑者
+        # None: 生产沙箱无法识别 OR 从未声
+        # 明会话语义( 习惯) 提供方沉默不是新鲜的
+        # ——失败时拒绝访问 ——无论哪种方式。
+        # 重新执行属于只读验证人 RFC 第6条。
         if shell_persistent is True:
             base["detail"] = "recorded bash evidence comes from a persistent shell session; earlier calls' state cannot be proven clean"
         else:
@@ -2122,20 +2122,20 @@ def _check_tests_passed_leaf(command: str, bash_executions: list[dict[str, Any]]
         base["checked"] = True
         marker = latest.get("status_marker")
         if isinstance(marker, str) and marker.strip():
-            # The recorded failure comes from a trailing exit marker, which
-            # the harness cannot distinguish from the command's own output
-            # ending in the same shape — report what was actually seen.
+            # 所记录的失败出自一个后遗症出道标记，
+            # 而这个标记被用管子无法区别于命令本身以
+            # 同形状结束的输出——报告实际看到的。
             base["detail"] = f"recorded output carries an exit marker ({_bound_detail(marker)}); the harness cannot tell it from the command's own text"
         else:
             base["detail"] = f"latest matching run recorded status={status or 'unknown'}"
         return base
     unattributable = _output_attribution(str(latest.get("command") or ""), thread_data)
     if unattributable is not None:
-        # Neither a pass nor a fail shape here can be trusted either way.
+        # 这里的传球和失败形状都无法相信
         base["detail"] = unattributable
         return base
-    # New harvests classify the full ToolMessage before truncating its tail.
-    # Legacy entries have only the tail; retain their existing conservative check.
+    # 新收成在截断尾巴前将全 ToolMessage 分出。
+    # 后遗症条目只有尾。保留了它们现有的保守检查。
     summary = latest.get("test_summary")
     if summary not in ("passed", "failed", "unverified"):
         summary = summarize_test_output(str(latest.get("output_tail") or ""))
@@ -2174,8 +2174,8 @@ def check_acceptance_criteria(
         return None
 
     if content_reader is None:
-        # Lazy import: sandbox.tools pulls the provider stack (see
-        # _resolve_scoped_path).
+        # 懒惰导入: sandbox.tools 拉出提供方堆
+        # 栈(参见_resolve_scoped_path).
         from deerflow.sandbox.tools import read_current_file_content
 
         content_reader = read_current_file_content

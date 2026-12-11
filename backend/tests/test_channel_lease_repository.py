@@ -93,7 +93,7 @@ async def test_first_acquire_creates_the_row_and_a_peer_is_refused_while_it_is_l
 
     state = await b.get("telegram")
     assert (state.owner_id, state.epoch, state.live, state.transport_running) == ("A", 1, True, False)
-    # Providers are independent rows.
+    # 提供方为独立的行。
     assert (await b.acquire("discord", "B", ttl_seconds=TTL, grace_seconds=GRACE)).epoch == 1
     assert [s.provider for s in await a.list_all()] == ["discord", "telegram"]
 
@@ -104,7 +104,7 @@ async def test_renew_extends_only_the_holders_epoch_and_reports_the_transport(db
 
     assert await a.renew("telegram", "A", grant.epoch, ttl_seconds=TTL, transport_running=True) is True
     assert (await a.get("telegram")).transport_running is True
-    # Another owner, or the right owner at a stale epoch, cannot renew.
+    # 另一所有者，或处于一个已过时时代的右所有者，不能续订。
     assert await a.renew("telegram", "B", grant.epoch, ttl_seconds=TTL, transport_running=True) is False
     assert await a.renew("telegram", "A", grant.epoch + 1, ttl_seconds=TTL, transport_running=True) is False
     assert await a.renew("slack", "A", 1, ttl_seconds=TTL, transport_running=True) is False
@@ -125,14 +125,14 @@ async def test_a_peer_takes_an_expired_lease_only_after_the_grace_period(db):
     a, b = db.repo(0), db.repo(1)
     first = await a.acquire("telegram", "A", ttl_seconds=TTL, grace_seconds=GRACE)
 
-    await db.set_expiry("telegram", seconds_from_now=-(GRACE - 2))  # expired, still inside the grace window
+    await db.set_expiry("telegram", seconds_from_now=-(GRACE - 2))  # 过期， 仍在优雅窗口内
     assert await b.acquire("telegram", "B", ttl_seconds=TTL, grace_seconds=GRACE) is None
     assert (await b.get("telegram")).live is False
 
     await db.set_expiry("telegram", seconds_from_now=-(GRACE + 2))
     taken = await b.acquire("telegram", "B", ttl_seconds=TTL, grace_seconds=GRACE)
     assert taken is not None and taken.epoch == first.epoch + 1
-    # The previous holder is fenced out of the new epoch.
+    # 前持者被围出新纪元。
     assert await a.renew("telegram", "A", first.epoch, ttl_seconds=TTL, transport_running=True) is False
     assert await a.release("telegram", "A", first.epoch) is False
     assert (await a.get("telegram")).owner_id == "B"
@@ -156,10 +156,10 @@ async def test_release_hands_the_lease_over_at_once(db):
     assert await a.release("telegram", "A", grant.epoch) is True
     state = await b.get("telegram")
     assert (state.live, state.transport_running) == (False, False)
-    # No waiting out lease + grace after a release.
+    # 释放后不准等待租赁+优待。
     taken = await b.acquire("telegram", "B", ttl_seconds=TTL, grace_seconds=GRACE)
     assert taken is not None and taken.epoch == grant.epoch + 1
-    # A second release at the old epoch cannot undo the new holder's lease.
+    # 在旧时代的第二次发行无法解除新持有者的租赁。
     assert await a.release("telegram", "A", grant.epoch) is False
     assert (await b.get("telegram")).live is True
 

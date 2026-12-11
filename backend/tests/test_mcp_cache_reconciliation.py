@@ -59,9 +59,9 @@ from deerflow.mcp.tools import ServerDiscoveryResult
 
 _MISSING = object()
 
-# ``_applied_mcp_revision`` is the process-local reconciliation baseline; it must
-# be snapshotted/restored like the published-cache globals so no state leaks
-# between tests.
+# ``_applied_mcp_revision``
+# 是进程-局部调节基线。它必须被像已公布的缓存全球
+# 一样被快照/恢复，这样测试之间就不会出现状态泄露。
 _TRACKED_GLOBALS = (
     "_mcp_tools_cache",
     "_cache_initialized",
@@ -132,7 +132,7 @@ def reconciler():
     cache_module._initializing_generation = None
     cache_module._cache_generation = 0
     session_pool_module.reset_session_pool()
-    # A task server's frozen snapshot is process-global.
+    # 任务服务器被冻结的快照是全局进程
     set_mcp_task_config_snapshot(None)
 
     try:
@@ -343,7 +343,7 @@ def _fingerprint(servers: dict, name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Classification and selective retirement
+# 分类和选择性退休
 # ---------------------------------------------------------------------------
 
 
@@ -450,7 +450,7 @@ async def test_disabling_a_server_tombstones_only_that_server(reconciler, monkey
     await _wait_until(lambda: log["exited"].get("cmd-A") == 1)
     assert log["exited"].get("cmd-B") is None
 
-    # Deleting the entry entirely must behave identically.
+    # 删除条目必须完全相同。
     _write_config(cfg, {"B": _stdio("cmd-B")})
     assert _binding(pool, "A").fingerprint is None
 
@@ -722,8 +722,8 @@ async def test_committed_response_failure_still_finishes_retired_pool(reconciler
 
     monkeypatch.setattr(mcp_router, "_mcp_server_responses_from_raw", fail_response)
 
-    # The raw file already carries a changed interceptor chain. The Gateway
-    # write commits that exact revision, forcing a conservative full reset.
+    # 原始文件已经包含一个已改变的截取器链。 网
+    # 关写入会执行精确的修改， 强制保守的全重置。
     _write_config(cfg, {"A": _stdio("cmd-A")}, interceptors=["changed.interceptor"])
 
     with pytest.raises(HTTPException) as exc_info:
@@ -1036,7 +1036,7 @@ async def test_committed_handoff_reconciles_every_changed_server_in_one_revision
 
 
 # ---------------------------------------------------------------------------
-# Applied baseline and state machine
+# 应用基线和状态机器
 # ---------------------------------------------------------------------------
 
 
@@ -1090,7 +1090,7 @@ async def test_consecutive_connection_changes_keep_advancing_the_baseline(reconc
         _write_config(cfg, {"A": _stdio(command)})
         assert cache_module.refresh_mcp_cache_if_active() is True
         epochs.append(_binding(pool, "A").epoch)
-        # The tool cache never republishes between the transitions.
+        # 工具缓存在过渡之间永远不会重排。
         assert cache_module._cache_initialized is False
         assert cache_module._mcp_tools_cache is None
         assert session_pool_module.get_session_pool() is pool
@@ -1273,14 +1273,14 @@ async def test_failed_reconciliation_does_not_commit_a_new_baseline(reconciler, 
     assert _binding(pool, "A") is binding_before
     assert cache_module._cache_initialized is True
 
-    # Retrying converges instead of being stuck behind the failed attempt.
+    # 重试会合，而不是被卡在失败的尝试后。
     assert cache_module.refresh_mcp_cache_if_active() is True
     assert cache_module._applied_mcp_revision is not baseline
     assert _binding(pool, "A").fingerprint == _fingerprint({"A": _stdio("cmd-A2")}, "A")
 
 
 # ---------------------------------------------------------------------------
-# Deterministic concurrency and failure recovery
+# 决定性并发和故障回收
 # ---------------------------------------------------------------------------
 
 
@@ -1318,7 +1318,7 @@ async def test_superseded_discovery_result_is_fenced_during_flight(reconciler, m
     assert _binding(pool, "A") is binding_after
     assert _binding(pool, "A").fingerprint == _fingerprint({"A": _stdio("cmd-A2")}, "A")
 
-    # A direct retry must succeed without any extra lazy refresh.
+    # 直接重试必须成功，而不必再多喝一顿懒散的新鲜酒。
     _install_discovery(monkeypatch)
     published = await asyncio.wait_for(cache_module.initialize_mcp_tools(), 5)
     assert [tool.name for tool in published] == ["A"]
@@ -1355,7 +1355,7 @@ async def test_late_binding_seed_cannot_resurrect_a_superseded_revision(reconcil
     release.set()
     assert await asyncio.wait_for(owner, 5) == []
 
-    # The superseded discovery never seeded its own (v1) binding.
+    # 被取代的发现从未产生过自己的(v1)约束。
     assert _binding(pool, "A") is binding_after
     assert _binding(pool, "A").fingerprint == _fingerprint({"A": _stdio("cmd-A2")}, "A")
     assert cache_module._cache_initialized is False
@@ -1447,8 +1447,8 @@ async def test_concurrent_reconcilers_serialize_read_and_apply(reconciler, monke
     second.join(timeout=5)
 
     assert not first.is_alive() and not second.is_alive()
-    # Exactly one transition ran: the second reader observed the revision the
-    # first had already applied and therefore never classified a second time.
+    # 完全是一个转变:第二读者注意到，第一次已
+    # 经适用了修订，因此从未对第二次进行分类。
     assert calls == ["enter", "exit"]
     assert results == {"first": True, "second": False}
     assert _binding(pool, "A").fingerprint == _fingerprint({"A": _stdio("cmd-A2")}, "A")
@@ -1474,15 +1474,15 @@ async def test_slow_teardown_does_not_block_reconciling_another_server(reconcile
         assert cache_module.refresh_mcp_cache_if_active() is True
         await _wait_until(lambda: log["exit_started"].get("cmd-A1") == 1)
 
-        # A's owner is now parked inside __aexit__; B's transition must still finish.
+        # A的车主现在停在_aexit_;B的过渡仍然必须完成。
         _write_config(cfg, {**servers, "A": _stdio("cmd-A2"), "B": _stdio("cmd-B2")})
         assert cache_module.refresh_mcp_cache_if_active() is True
         assert _binding(pool, "B").fingerprint == _fingerprint({"B": _stdio("cmd-B2")}, "B")
         assert _binding(pool, "C") is binding_c
         assert cache_module._applied_mcp_revision.stdio_connections["B"] == _fingerprint({"B": _stdio("cmd-B2")}, "B")
     finally:
-        # Never leave an owner parked in __aexit__: the loop shutdown would
-        # block cancelling it and mask the real assertion failure.
+        # 绝不让业主停在_aexit_:
+        # 循环关闭会阻止取消,
         exit_gate.set()
 
     await _wait_until(
@@ -1561,8 +1561,8 @@ async def test_shared_reset_outranks_selective_reconciliation(reconciler, monkey
     log = _session_log()
     await _initialize(monkeypatch, cfg, {"A": _stdio("cmd-A1"), "B": _stdio("cmd-B1")}, log)
 
-    # A would be selectively reconciled, but a reset marker published by another
-    # worker arrives in the same window and must take precedence.
+    # A会有选择地调和，但另一个工人公布的
+    # 重置标记会在同一窗口到达，必须优先。
     _write_config(cfg, {"A": _stdio("cmd-A2"), "B": _stdio("cmd-B1")})
     _write_remote_marker(cfg, "remote-worker-reset")
     assert cache_module.refresh_mcp_cache_if_active() is True
@@ -1627,7 +1627,7 @@ async def test_stale_wrapper_cannot_open_a_session_after_reconciliation(reconcil
 
 
 # ---------------------------------------------------------------------------
-# Failure modes and conservative uncertainty
+# 失败模式和保守的不确定性
 # ---------------------------------------------------------------------------
 
 
@@ -1770,7 +1770,7 @@ async def test_applied_baseline_never_carries_resolved_credentials(reconciler, m
 
 
 # ---------------------------------------------------------------------------
-# Claimed-revision recovery and reset precedence
+# 索赔的修改后追回和重定优先
 # ---------------------------------------------------------------------------
 
 
@@ -1792,7 +1792,7 @@ async def test_claimed_revision_reconciles_a_preexisting_stale_binding(reconcile
     log = _session_log()
     _record_sessions(monkeypatch, log)
 
-    # A durable task call binds A(v1) before the tool cache ever initialized.
+    # 持久任务调用在工具缓存初始化之前绑定 A( v1)。
     stale = pool.ensure_binding("A", _fingerprint({"A": _stdio("cmd-A1")}, "A"), domain="deployment")
     await pool.get_session("A", "task:1", {"transport": "stdio", "command": "cmd-A1"}, binding=stale)
     assert log["created"]["cmd-A1"] == 1
@@ -1834,12 +1834,12 @@ async def test_unpublished_deployment_cache_never_retires_personal_sessions(reco
     _write_config(cfg, {"A": _stdio("cmd-A1")})
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
 
-    # No deployment cache, no applied baseline and no discovery: a deployment
-    # config change is not a reason to touch the shared pool at all.
+    # 没有部署缓存、没有应用基线和发现:部
+    # 署配置变化根本不是触摸共享池的理由。
     assert cache_module.refresh_mcp_cache_if_active() is False
     assert session_pool_module.get_session_pool() is pool
 
-    # The first deployment discovery reconciles only deployment bindings.
+    # 第一次部署发现只调节部署的束缚。
     _install_discovery(monkeypatch)
     published = await cache_module.initialize_mcp_tools()
     assert [tool.name for tool in published] == ["A"]
@@ -1847,7 +1847,7 @@ async def test_unpublished_deployment_cache_never_retires_personal_sessions(reco
     assert pool._bindings[("personal", "A")] is personal_binding
     assert _entry(pool, "A", domain="personal")[0] is personal_session
 
-    # And so does every later deployment-only transition.
+    # 以后的每一个只有部署的过渡过程也是这样。
     _write_config(cfg, {"A": _stdio("cmd-A2")})
     assert cache_module.refresh_mcp_cache_if_active() is True
     assert session_pool_module.get_session_pool() is pool
@@ -1881,14 +1881,14 @@ async def test_shared_reset_during_discovery_fences_the_selective_commit(reconci
         entered.set()
         await release.wait()
 
-    # v2 is observed and applied, then a discovery for v2 parks mid-flight.
+    # v2被观测和应用，然后为v2公园在飞行中途发现。
     _write_config(cfg, {"A": _stdio("cmd-A2")})
     assert cache_module.refresh_mcp_cache_if_active() is True
     _install_discovery(monkeypatch, before_bindings=_park)
     claim = asyncio.create_task(cache_module.initialize_mcp_tools())
     await asyncio.wait_for(entered.wait(), 1)
 
-    # Another worker publishes a reset generation and this process resets fully.
+    # 另一个工人出版重置的一代，这个过程完全重新进行。
     marker_path = cache_module._cache_reset_marker_path(cfg)
     assert cache_module.publish_mcp_tools_cache_reset() is not None
     assert session_pool_module.get_session_pool() is not pool
@@ -1897,14 +1897,14 @@ async def test_shared_reset_during_discovery_fences_the_selective_commit(reconci
     release.set()
     assert await asyncio.wait_for(claim, 5) == []
 
-    # The stale claim neither revived the retired pool nor swallowed the reset.
+    # stale 索赔既没有恢复退休池，也没有吞下重新设置。
     assert pool._retired is True
     assert session_pool_module.get_session_pool() is not pool
     assert cache_module._cache_reset_marker_signature is None
     assert cache_module._applied_mcp_revision is None
     assert cache_module._cache_initialized is False
 
-    # A fresh initialization adopts the *new* marker generation.
+    # 新的初始化采用 * 新* 标记生成。
     _install_discovery(monkeypatch)
     assert [tool.name for tool in await asyncio.wait_for(cache_module.initialize_mcp_tools(), 5)] == ["A"]
     assert cache_module._cache_reset_marker_signature == get_config_signature(marker_path)
@@ -1926,8 +1926,8 @@ async def test_shared_reset_published_before_a_claim_is_not_swallowed(reconciler
     await _initialize(monkeypatch, cfg, {"A": _stdio("cmd-A1"), "B": _stdio("cmd-B1")}, log)
     binding_b = _binding(pool, "B")
 
-    # A(v2) is applied selectively, so B keeps its session and the tool cache is
-    # empty; this leaves no published baseline to re-check the marker against.
+    # A(v2)有选择地被应用，因此B保持它的会话，
+    # 工具缓存为空。这没有公布的基线来重新检查标记。
     _write_config(cfg, {"A": _stdio("cmd-A2"), "B": _stdio("cmd-B1")})
     assert cache_module.refresh_mcp_cache_if_active() is True
     assert _binding(pool, "B") is binding_b
@@ -1940,7 +1940,7 @@ async def test_shared_reset_published_before_a_claim_is_not_swallowed(reconciler
 
     assert [tool.name for tool in published] == ["A", "B"]
     assert cache_module._cache_initialized is True
-    # The reset retired the pool that still held B, instead of being adopted.
+    # 重置后将仍然被B所持有的游泳池退役，而不再被采纳。
     assert pool._retired is True
     assert session_pool_module.get_session_pool() is not pool
     await _wait_until(lambda: log["exited"].get("cmd-B1") == 1)
@@ -1972,7 +1972,7 @@ async def test_first_claim_tombstones_a_deployment_binding_the_config_dropped(re
         binding=personal_binding,
     )
 
-    # The first revision this process ever claims declares B, not A.
+    # 第一次修订程序是宣布B而不是A。
     _write_config(cfg, {"B": _stdio("cmd-B1")})
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
     _install_discovery(monkeypatch)
@@ -2093,8 +2093,8 @@ async def test_first_claim_atomically_tombstones_a_concurrently_retained_server(
     def _reconcile_with_racing_retainer(active, removed, *, domain="deployment", retire_unlisted=False, force_rebind=()):
         if not interleaved["done"]:
             interleaved["done"] = True
-            # The durable caller slips in after the cache listed the retained
-            # names and before the reconciliation is applied.
+            # 持久呼叫器在缓存列出保留的
+            # 名字后以及在对账之前会滑入。
             interleaved["binding"] = pool.ensure_binding(
                 "A",
                 _fingerprint({"A": _stdio("cmd-A1")}, "A"),
@@ -2117,12 +2117,12 @@ async def test_first_claim_atomically_tombstones_a_concurrently_retained_server(
     assert [tool.name for tool in published] == ["B"]
     assert interleaved["done"] is True, "the racing durable binding was never installed"
     assert session_pool_module.get_session_pool() is pool
-    # A was retained by the pool, is not declared by this revision, and the
-    # enumerating + applying happened under one lock, so it is tombstoned.
+    # A被池子所保留，本修订时没有宣布，
+    # 并用一锁进行点数+应用，故被墓碑。
     assert _binding(pool, "A") is not interleaved["binding"]
     assert _binding(pool, "A").fingerprint is None
     assert _binding(pool, "B").fingerprint == _fingerprint({"B": _stdio("cmd-B1")}, "B")
-    # The in-lock enumeration stays domain-scoped.
+    # 内置的点数仍保留域范围。
     assert pool._bindings[("personal", "A")] is personal_binding
     assert _entry(pool, "A", domain="personal")[0] is personal_session
     assert log["exited"].get("cmd-personal-A") is None
@@ -2151,10 +2151,10 @@ async def test_rejected_hot_change_keeps_background_task_callers_working(reconci
     _write_config(cfg, {"A": _task_server("cmd-A2")})
     assert cache_module.refresh_mcp_cache_if_active() is True
 
-    # The rejected revision never became the applied baseline...
+    # 被拒绝的修订从未成为应用基准。.
     assert cache_module._applied_mcp_revision is None
-    # ...so the background caller rebinds from its frozen startup configuration
-    # instead of being fenced by an epoch it can never satisfy.
+    # ...所以背景呼叫者从被冻结的起动配置中重
+    # 新组合，而不是被它永远无法满足的时代所围住。
     active_pool = session_pool_module.get_session_pool()
     binding = active_pool.ensure_binding("A", startup_fingerprint, domain="deployment")
     session = await active_pool.get_session("A", "task:1", startup_connection, binding=binding)
@@ -2198,20 +2198,20 @@ async def test_rejected_revision_installs_no_epoch_and_no_tombstone(reconciler, 
         assert cache_module._initializing_generation is None
         assert session_pool_module.get_session_pool() is pool
 
-    # The frozen caller's session was never retired by a rejected revision, and
-    # no rejected revision was published.
+    # 被冻结的"召客会"从未被否决的修改
+    # 所退休，也没有被否决的修改被公布。
     assert log["exited"].get("cmd-A1") is None
     assert cache_module._cache_initialized is False
     assert cache_module._mcp_tools_cache is None
 
-    # A corrected configuration recovers on the next attempt without a restart.
+    # 更正后的配置在下次尝试中恢复，而不重新启动。
     _write_config(cfg, startup)
     published = await cache_module.initialize_mcp_tools()
     assert [tool.name for tool in published] == ["A"]
     assert cache_module._cache_initialized is True
-    # The first successful claim with no trusted applied baseline
-    # conservatively re-epochs every active deployment binding, because a
-    # same-fingerprint ABA is indistinguishable from a compatible rebind.
+    # 第一项没有可信赖的应用基线的主张成功，保
+    # 守地重新对每次主动部署绑定进行时间，因为同
+    # 名指印 ABA 与相容的再接合无法区分。
     rebound = _binding(pool, "A")
     assert rebound is not durable
     assert rebound.epoch > durable.epoch
@@ -2271,8 +2271,8 @@ async def test_rejected_revision_still_tears_down_the_pool_a_shared_reset_retire
     await pool.get_session("A", "task:1", startup_connection, binding=durable)
     assert log["created"]["cmd-A1"] == 1
 
-    # A shared reset retires the pool, and the revision loaded right after it is
-    # rejected by the frozen task snapshot.
+    # 共享重置让池子退役，修改后被被被
+    # 冻结的任务快照所拒绝，立即被加载。
     _write_config(cfg, {"A": _task_server("cmd-A2")})
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
     marker_path = _write_remote_marker(cfg, "reset-then-rejected-revision")
@@ -2287,7 +2287,7 @@ async def test_rejected_revision_still_tears_down_the_pool_a_shared_reset_retire
     assert cache_module._initializing_generation is None
     assert cache_module._cache_reset_marker_signature == get_config_signature(marker_path)
 
-    # The retired pool's owner observes exactly one close signal.
+    # 退休的游泳池老板观察到一个近距离信号
     await _wait_until(
         lambda: log["exited"].get("cmd-A1") == 1,
         message="the retired pool's owner must still be torn down",
@@ -2295,10 +2295,10 @@ async def test_rejected_revision_still_tears_down_the_pool_a_shared_reset_retire
     assert log["exit_started"]["cmd-A1"] == 1
     assert log["exited"]["cmd-A1"] == 1
 
-    # The rejected revision was never installed in the replacement pool.
+    # 被拒绝的修改从未被安装在替换池中。
     assert ("deployment", "A") not in replacement._bindings
 
-    # Restoring the startup configuration initializes normally.
+    # 恢复启动配置的启动正常初始化。
     _write_config(cfg, startup)
     published = await cache_module.initialize_mcp_tools()
     assert [tool.name for tool in published] == ["A"]
@@ -2325,7 +2325,7 @@ async def test_reader_waiting_for_discovery_still_cleans_a_retired_pool(reconcil
     _write_config(cfg, servers)
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
 
-    # A persistent session established before discovery starts.
+    # 发现前建立持续会议
     connection = build_servers_config(ExtensionsConfig.model_validate({"mcpServers": servers}))["A"]
     binding = pool.ensure_binding("A", normalized_connection_fingerprint(connection), domain="deployment")
     await pool.get_session("A", "task:1", connection, binding=binding)
@@ -2338,7 +2338,7 @@ async def test_reader_waiting_for_discovery_still_cleans_a_retired_pool(reconcil
         entered.set()
         await release.wait()
 
-    # No sessions from this stub, so the exit log only counts the pre-discovery owner.
+    # 此根根没有会话， 因此退出日志只计算出发现前的拥有者。
     _install_discovery(monkeypatch, after_bindings=_park, create_sessions=False)
     claim = asyncio.create_task(cache_module.initialize_mcp_tools())
     await asyncio.wait_for(entered.wait(), 1)
@@ -2371,7 +2371,7 @@ async def test_reader_waiting_for_discovery_still_cleans_a_retired_pool(reconcil
     reader.join(timeout=10)
     assert not reader.is_alive(), "the cache reader did not settle"
 
-    # Fencing alone is not the assertion: the retired pool's owner must have exited.
+    # 单凭费克宁不是这个说法:退休的游泳池老板一定是已经离开。
     assert pool._retired is True
     assert session_pool_module.get_session_pool() is not pool
     await _wait_until(
@@ -2409,8 +2409,8 @@ def test_committed_cold_path_fences_binding_inserted_after_the_retained_check(re
     release = threading.Event()
 
     def _retained(*, domain="deployment"):
-        # The check observes no deployment state, then the writer is parked
-        # before it acts on that observation.
+        # 检查没有显示部署状态，然后写手就停
+        # 在了车站，然后就对观察结果采取行动。
         observed = real_retained(domain=domain)
         checked.set()
         assert release.wait(timeout=5)
@@ -2438,12 +2438,12 @@ def test_committed_cold_path_fences_binding_inserted_after_the_retained_check(re
     assert thread.is_alive() is False
     inserted = injected["binding"]
     current = pool._bindings[("deployment", "A")]
-    # The concurrently inserted binding must be superseded before the baseline
-    # is recorded: it can never be reported as an installed epoch.
+    # 在记录基准之前，必须取代同时插入的装
+    # 订:它永远不能作为已安装的时代报告。
     assert current is not inserted
     assert current.epoch > inserted.epoch
     assert cache_module._applied_mcp_revision is not None
-    # The deployment-only reconciliation must leave the personal domain alone.
+    # 仅部署的调节必须让个人领域独有。
     assert pool._bindings[("personal", "A")] is personal
 
 
@@ -2459,7 +2459,7 @@ async def test_tombstone_only_change_advances_applied_tokens(reconciler, monkeyp
     servers = {"A": _stdio("cmd-A"), "B": _stdio("cmd-B")}
     await _initialize(monkeypatch, cfg, servers, log)
 
-    # A controlled writer deletes A, recording a tombstone token.
+    # 受控写作人删除A,记录出墓碑活字。
     raw_ab = {"mcpServers": servers, "skills": {}}
     raw_b = {"mcpServers": {"B": _stdio("cmd-B")}, "skills": {}}
     raw_b[LIFECYCLE_KEY] = plan_mcp_lifecycle(raw_ab, raw_b)
@@ -2470,7 +2470,7 @@ async def test_tombstone_only_change_advances_applied_tokens(reconciler, monkeyp
     binding_b = _binding(pool, "B")
     entry_b = _entry(pool, "B")
 
-    # W2 re-adds A then deletes it again: B is unchanged, but A's tombstone moves.
+    # W2 再加A后再去掉: B不变，但A的墓碑动作。
     raw_ab2 = {"mcpServers": {"A": _stdio("cmd-A"), "B": _stdio("cmd-B")}, "skills": {}}
     raw_ab2[LIFECYCLE_KEY] = plan_mcp_lifecycle(raw_b, raw_ab2)
     raw_b2 = {"mcpServers": {"B": _stdio("cmd-B")}, "skills": {}}
@@ -2478,21 +2478,21 @@ async def test_tombstone_only_change_advances_applied_tokens(reconciler, monkeyp
     cfg.write_text(json.dumps(raw_b2), encoding="utf-8")
     assert raw_b2[LIFECYCLE_KEY]["servers"]["A"] != tombstone
 
-    # No active server changed, so this is a no-op for sessions...
+    # 没有更改活动服务器， 因此此为会话的禁用...
     assert cache_module.refresh_mcp_cache_if_active() is False
     assert _binding(pool, "B") is binding_b
     assert _entry(pool, "B") is entry_b
-    # ...but the applied token map must not lag the consumed shared version.
+    # ...但是应用的符号映射不能落后于所消耗的共享版本。
     assert cache_module._applied_mcp_revision.lifecycle_tokens["A"] == raw_b2[LIFECYCLE_KEY]["servers"]["A"]
 
 
 # ---------------------------------------------------------------------------
-# Selective eviction of per-server discovery results
+# 选择性驱逐每服务器发现结果
 #
-# ``_server_tool_cache`` is populated by the publish path. These tests seed it
-# the way a real publish would and then drive the *reconciliation* entry points,
-# so eviction is exercised through the same locked transition the cache hot paths
-# use - never by calling the eviction helper directly.
+# 使用 ``_server_tool_cache`` 的发
+# 布路径。 这些测试将它作为种子， 以真实发布的方式， 然后
+# 驱动 * 和解 * 的切入点， 因此驱逐是通过相同的锁定
+# 的转换方式进行缓存热路径 — 绝不直接给驱逐帮助者打电话。
 # ---------------------------------------------------------------------------
 
 
@@ -2584,8 +2584,8 @@ async def test_selective_eviction_read_side_lifecycle_token_change(reconciler, m
     _seed_stdio_entry(pool, servers, "A")
     binding_a = _binding(pool, "A")
 
-    # Identical server config, but a peer advanced A's lifecycle token while B's
-    # is unchanged, so only A must be re-discovered.
+    # 同樣的伺服器配置，但同等相高级A的生命周期
+    # 符而B的则不变，所以只有A必须被重新发现。
     cfg.write_text(json.dumps(_lifecycle_raw(servers, {"A": "3" * 32, "B": "2" * 32})), encoding="utf-8")
 
     assert cache_module.refresh_mcp_cache_if_active() is True
@@ -2806,5 +2806,5 @@ async def test_metadata_change_reuses_b_and_keeps_a_session(reconciler, monkeypa
     assert cache_module._server_tool_cache["B"].result.tools[0] is tool_b
     assert _binding(pool, "A") is binding_a
     assert _entry(pool, "A")[0] is session_a
-    assert log["created"]["cmd-A"] == 1  # A's stdio process was not respawned
+    assert log["created"]["cmd-A"] == 1  # A 的 stdio 进程没有重生
     assert session_pool_module.get_session_pool() is pool

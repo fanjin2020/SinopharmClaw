@@ -85,21 +85,21 @@ def test_add_swallows_queue_full_so_backpressure_does_not_break_caller(deermem_d
     import logging
 
     dm = _deermem_with_fake_llm(backend_config={"storage_path": str(deermem_data_dir), "queue_max_depth": 1})
-    # Stop the debounce timer so enqueued items stay pending (the cap persists
-    # across the second add instead of being drained by a timer fire).
+    # 停止防抖定时器，这样排列的物品仍然待处理(封
+    # 顶会一直被第二个加成而不会被定时器起火排出)。
     dm._queue._schedule_timer = lambda *a, **k: None
 
     conv = [HumanMessage("Please explain quantum computing in detail"), AIMessage("Quantum computing uses qubits and superposition.")]
-    # First add fills the queue to its depth cap (non-signal, new key).
+    # 首先添加将队列填充到它的深度盖(非信号，新密钥).
     dm.add("thread-A", conv, agent_name="lead_agent", user_id="u")
     assert dm._queue.pending_count == 1
 
-    # Second add for a different key hits the cap -> QueueFull internally. It
-    # must be caught: no exception escapes DeerMem.add.
+    # 另一种键的后加键在内部击出盖- > QueueFull,
+    # 必须抓住:无例外出局 DeerMem.add.
     with caplog.at_level(logging.WARNING, logger="deerflow.agents.memory.backends.deermem.deer_mem"):
         dm.add("thread-B", conv, agent_name="lead_agent", user_id="u")
     assert "rejected under backpressure" in caplog.text
-    # thread-B was rejected (not enqueued); only thread-A remains.
+    # 线索- B 被拒绝( 未被排列); 只有线索- A 遗存。
     assert dm._queue.pending_count == 1
 
 
@@ -107,7 +107,7 @@ def test_di_construction_owns_dependencies():
     dm = DeerMem(backend_config={"max_facts": 50, "storage_path": "/tmp/x"})
     assert dm._config.max_facts == 50
     assert dm._storage is not None and dm._updater is not None and dm._queue is not None
-    # dependencies are wired (DI), not globals:
+    # 依赖是线 DI,而不是全局:
     assert dm._updater._storage is dm._storage
     assert dm._queue._updater is dm._updater
 
@@ -122,7 +122,7 @@ def test_from_config_keeps_backend_config_pure_of_injected_hooks(deermem_data_di
     def _keep(ak):
         return False
 
-    trace_cm = object()  # sentinel; trace_context_manager is typed Any
+    trace_cm = object()  # sentinel; trace_context_manager 键入任意
     fake_llm = _FakeLLM()
     dm = DeerMem.from_config(
         backend_config={"storage_path": str(deermem_data_dir), "max_facts": 20},
@@ -132,11 +132,11 @@ def test_from_config_keeps_backend_config_pure_of_injected_hooks(deermem_data_di
         host_llm_factory=lambda: fake_llm,
         callbacks=None,
     )
-    # hooks reached DeerMemConfig (PrivateAttr) -- wired, not lost
+    # 接通了 DeerMemConfig PrivateAttr -有线，没有丢失
     assert dm._config.should_keep_hidden_message is _keep
     assert dm._config.trace_context_manager is trace_cm
     assert dm._config.host_llm is fake_llm
-    # backend_config field is the pure original data (no injected hooks)
+    # backend_config 字段是纯正的原始数据(无注射钩)
     assert dm.backend_config == {"storage_path": str(deermem_data_dir), "max_facts": 20}
     assert "should_keep_hidden_message" not in dm.backend_config
     assert "trace_context_manager" not in dm.backend_config
@@ -144,8 +144,8 @@ def test_from_config_keeps_backend_config_pure_of_injected_hooks(deermem_data_di
 
 
 def test_zero_config_defaults_run_non_llm_ops(deermem_data_dir):
-    dm = DeerMem(backend_config=None)  # zero config
-    assert dm._llm is None  # no model -> no LLM
+    dm = DeerMem(backend_config=None)  # 零配置
+    assert dm._llm is None  # 无型号 - > 否 LLM
     dm.import_memory(
         {"version": "1.0", "lastUpdated": "", "user": {}, "history": {}, "facts": [{"id": "f", "content": "x", "category": "c", "confidence": 0.5, "createdAt": "", "source": "m"}]},
         user_id="u",
@@ -320,7 +320,7 @@ def test_scoped_clear_preserves_shared_summaries(deermem_data_dir):
 
 def test_callbacks_optional_no_langfuse(deermem_data_dir):
     dm = _deermem_with_fake_llm({"model": {"provider": "openai", "model": "gpt-x", "api_key": "k", "base_url": "u"}})
-    assert dm.callbacks is None  # no callbacks = no langfuse (not hard-required)
+    assert dm.callbacks is None  # 无回调 = 没有朗格弗斯( 不硬性要求)
     dm.add(
         thread_id="t2",
         messages=[HumanMessage(content="hi"), AIMessage(content="hello")],
@@ -328,21 +328,21 @@ def test_callbacks_optional_no_langfuse(deermem_data_dir):
         user_id="u2",
         trace_id="t-99",
     )
-    dm._queue.flush()  # no callbacks, no error, update completes
+    dm._queue.flush()  # 没有回调， 没有错误， 更新完成
 
 
 def test_hide_from_ui_default_skip_hook_keeps():
     hidden = HumanMessage(content="secret", additional_kwargs={"hide_from_ui": True})
     normal = HumanMessage(content="hi")
     ai = AIMessage(content="hello")
-    # default (no hook) -> hide_from_ui skipped
+    # 默认( 无钩子) - > hide_from_ui 跳过
     assert hidden not in filter_messages_for_memory([hidden, normal, ai])
-    # hook returns True -> hidden kept
+    # 钩钩返回 True - > 隐藏保存
     assert hidden in filter_messages_for_memory([hidden, normal, ai], should_keep_hidden_message=lambda ak: True)
 
 
 def test_storage_class_empty_uses_filememorystorage():
-    # empty storage_class (default) -> FileMemoryStorage directly, no importlib (portable, zero noise)
+    # 空的 storage_class (默认) - > FileMemoryStorage 直接，无导入(便携式，零噪音)
     dm = DeerMem(backend_config=None)
     assert dm._config.storage_class == ""
     assert isinstance(dm._storage, FileMemoryStorage)
@@ -364,8 +364,8 @@ def test_portability_only_abc_contract_imports_deerflow():
     assert "memory.manager import MemoryConflictError, MemoryCorruptionError, MemoryManager" in deerflow_imports[0][1]
 
 
-# Minimal vendored host contract (what another agent would ship). DeerMem only
-# needs this ABC -- nothing else from a host.
+# 最小的供应商东道合同智能体将装运)。 DeerMem
+# 只需要这个合同 ABC -- -- 而不是一个东道方。
 _VENDORED_MANAGER_PY = '''
 """Vendored host contract (pydantic BaseModel + three-tier ABC) for the portability demo."""
 from abc import abstractmethod
@@ -451,15 +451,15 @@ def test_portability_vendor_to_other_agent(tmp_path, monkeypatch):
     import deerflow.agents.memory.backends.deermem as pkg
 
     src = Path(pkg.__file__).parent
-    # Vendored host package with a minimal manager.py (the contract).
+    # 最低额 manager.py 的供应商主机包(合同)。
     host_pkg = tmp_path / "otheragent"
     host_pkg.mkdir()
     (host_pkg / "__init__.py").write_text("", encoding="utf-8")
     (host_pkg / "manager.py").write_text(_VENDORED_MANAGER_PY, encoding="utf-8")
-    # Copy the DeerMem backend folder.
+    # 复制后端文件夹 DeerMem.
     dst_pkg = tmp_path / "otheragent_deermem"
     shutil.copytree(src, dst_pkg)
-    # Repoint the single ABC-contract import line to the vendored manager.
+    # 将单行 ABC -合同进口线重新划入出货商经理。
     deer_mem_file = dst_pkg / "deer_mem.py"
     text = deer_mem_file.read_text(encoding="utf-8")
     contract_import = "from deerflow.agents.memory.manager import MemoryConflictError, MemoryCorruptionError, MemoryManager"
@@ -475,7 +475,7 @@ def test_portability_vendor_to_other_agent(tmp_path, monkeypatch):
     try:
         mod = importlib.import_module("otheragent_deermem.deer_mem")
         assert hasattr(mod, "DeerMem")
-        dm = mod.DeerMem(backend_config=None)  # zero config, self._llm=None
+        dm = mod.DeerMem(backend_config=None)  # 0 配置， self._llm = None
         dm.import_memory(
             {"version": "1.0", "lastUpdated": "", "user": {}, "history": {}, "facts": [{"id": "f", "content": "y", "category": "c", "confidence": 0.5, "createdAt": "", "source": "m"}]},
             user_id="ua",
@@ -500,14 +500,14 @@ def test_per_user_memory_path_matches_host_safe_user_id(deermem_data_dir):
     from deerflow.config.paths import make_safe_user_id
 
     user_id = "test-user-123@example.com"
-    # storage_path mirrors what the host factory injects (runtime_home / base_dir)
+    # storage_path 镜像出主厂所注入的 runtime_home / base_dir.
     dm = DeerMem(backend_config={"storage_path": str(deermem_data_dir)})
     dm.create_fact("User prefers concise answers", category="preference", agent_name="default", user_id=user_id)
 
     expected_safe = make_safe_user_id(user_id)
     expected_file = deermem_data_dir / "users" / expected_safe / "memory.json"
     assert expected_file.is_file(), f"memory not at expected per-user path: {expected_file}"
-    # DeerMem used the host-identical safe_user_id (not some other encoding).
+    # DeerMem 使用了主机-同名 safe_user_id (不是其他编码).
     user_dirs = [p.name for p in (deermem_data_dir / "users").iterdir() if p.is_dir()]
     assert user_dirs == [expected_safe], f"safe_user_id diverged from host: {user_dirs}"
 
@@ -520,13 +520,13 @@ def test_create_fact_trims_to_max_and_signals_eviction(deermem_data_dir):
     confidence wins) and returns ``None`` when the cap evicts the new fact, so
     the tool reports "not stored" instead of a dangling id + false "added".
     """
-    # DeerMemConfig enforces max_facts >= 10, so fill the cap with 10 high-conf facts.
+    # DeerMemConfig 执行 max_facts 10,所以填上封面 10个高机密的事实。
     dm = DeerMem(backend_config={"max_facts": 10, "storage_path": str(deermem_data_dir)})
     for i in range(10):
         _, fid = dm.create_fact(f"high{i}", category="context", confidence=0.9, user_id="u1")
         assert fid is not None
 
-    # Cap is full (10 facts); a lower-confidence 11th is evicted, not stored.
+    # 盖被满(10个事实);下等信心十一被逐出，不是被收贮。
     memory_data, evicted_id = dm.create_fact("low_evicted", category="context", confidence=0.1, user_id="u1")
     assert evicted_id is None
     assert "low_evicted" not in {f["content"] for f in memory_data["facts"]}
@@ -539,8 +539,8 @@ def test_search_survives_non_float_confidence(deermem_data_dir):
     not crash the sort. Re-adds the regression guard deleted with the monolithic
     test_search_memory_facts_sort_survives_non_float_stored_confidence."""
     dm = DeerMem(backend_config={"storage_path": str(deermem_data_dir)})
-    # create_fact validates confidence to float, so seed non-float via import
-    # (simulating imported / legacy data that bypasses _validate_confidence).
+    # create_fact 验证了浮起的信心，因此种子通过导入(模拟被导入
+    # /绕行_validate_confidence的后遗症数据)进行非浮起。
     dm.import_memory(
         {
             "user": {},
@@ -554,8 +554,8 @@ def test_search_survives_non_float_confidence(deermem_data_dir):
         user_id="u1",
     )
     results = dm.search("query", top_k=10, user_id="u1")
-    # No TypeError; all three match "query"; ranked by coerced confidence desc:
-    # b("0.9"->0.9) > a(None->0.5)=c("high"->0.5), stable so a before c.
+    # 编号 TypeError;所有三个相匹配"克来";由被胁迫的信心德克排名:
+    # b ("0.9"->0.9") > a(无->0.5)=c("高"->0.5),稳定于c之前的等。
     assert [r["id"] for r in results] == ["b", "a", "c"]
 
 
@@ -629,20 +629,20 @@ def test_interrupted_legacy_migration_retry_recovers_aliased_category(deermem_da
 
     native_normalize = deermem_storage._normalize_category
     monkeypatch.setattr(deermem_storage, "_normalize_category", _legacy_alias_normalize_category)
-    dm.get_memory(agent_name="researcher", user_id="u1")  # the old Gateway commits the migration
-    legacy_path.write_bytes(retained)  # ... and stops before the unlink
+    dm.get_memory(agent_name="researcher", user_id="u1")  # 旧的网关进行迁移
+    legacy_path.write_bytes(retained)  # ..在解开链接之前停下来
     monkeypatch.setattr(deermem_storage, "_normalize_category", native_normalize)
 
-    # The retry must complete recovery instead of raising a conflict.
+    # 重新试验必须完成恢复，而不是引起冲突。
     document = dm.get_memory(agent_name="researcher", user_id="u1")
     assert not legacy_path.exists()
     fact = next(f for f in document["facts"] if f["id"] == "fact_interrupted_personal")
-    # The already-committed Markdown fact is adopted as-is, not rewritten.
+    # 已经承诺的马克下架事实被作为现在采用，而不是重写。
     assert (fact["category"], fact.get("categoryExtension")) == ("other", "personal")
 
-    # Recovery must not relax genuine conflicts: a retained JSON label that
-    # disagrees with the committed alias still stops the migration and keeps
-    # the legacy file for a human decision.
+    # 恢复决不能放松真正的冲突:与所承诺的别名
+    # 有分歧的被保留 JSON 的标签仍然阻止了
+    # 移徙，并将遗留的档案保存在人类的决定上。
     payload = json.loads(retained)
     payload["facts"][0]["category"] = "work"
     legacy_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -980,15 +980,15 @@ def test_is_human_clarification_response_matches_host_read():
     cases = [
         {},
         {"human_input_response": {}},
-        payload(),  # valid text response
-        payload(response_kind="option", option_id="o1"),  # valid option response
-        payload(response_kind="option"),  # option without option_id -> not valid
-        payload(value=""),  # empty value -> not valid
-        payload(source=""),  # empty source -> not valid
-        payload(version=2),  # wrong version -> not valid
-        payload(kind="other"),  # wrong kind -> not valid
+        payload(),  # 有效文本响应
+        payload(response_kind="option", option_id="o1"),  # 有效的选项响应
+        payload(response_kind="option"),  # 选项，不使用 option_id - > 不有效
+        payload(value=""),  # 空值 - > 不合法
+        payload(source=""),  # 空源 - > 无效
+        payload(version=2),  # 错误的版本 - > 不合法
+        payload(kind="other"),  # 错误的种类 - > 无效
         {"human_input_response": "not a mapping"},
-        {"other_key": 1},  # no human_input_response key
+        {"other_key": 1},  # 否 human_input_response 密钥
     ]
     for ak in cases:
         host_keeps = read_human_input_response(ak) is not None
@@ -1003,7 +1003,7 @@ def test_build_llm_returns_none_when_no_model_configured():
     from deerflow.agents.memory.backends.deermem.deermem.core.llm import build_llm
 
     assert build_llm(None) is None
-    assert build_llm(DeerMemModelConfig()) is None  # model=None default
+    assert build_llm(DeerMemModelConfig()) is None  # 型号= None 默认
 
 
 def test_build_llm_degrades_to_none_on_init_failure(caplog):
@@ -1038,7 +1038,7 @@ def test_from_backend_config_warns_on_unknown_keys(caplog):
     with caplog.at_level("WARNING", logger=cfg_logger):
         cfg = DeerMemConfig.from_backend_config({"storage_path": "/tmp/x", "storage_pat": "/tmp/y"})
 
-    # known key parsed; unknown key ignored but warned about
+    # 已知密钥解析。 未知密钥被忽略但警告
     assert cfg.storage_path == "/tmp/x"
     assert any("Unknown backend_config keys" in r.message for r in caplog.records)
     assert any("storage_pat" in r.message for r in caplog.records)
@@ -1070,9 +1070,9 @@ def test_from_backend_config_null_values_fall_back_to_defaults():
 
     cfg = DeerMemConfig.from_backend_config({"model": None, "debounce_seconds": None, "storage_path": "/tmp/x"})
 
-    # None entries fall back to field defaults; real values still parse
+    # None 项会回到字段默认值。 实际值仍然分析
     assert isinstance(cfg.model, DeerMemModelConfig)
-    assert cfg.model.model is None  # default = no extraction LLM configured
+    assert cfg.model.model is None  # 默认 = 没有配置提取 LLM
     assert cfg.debounce_seconds == DeerMemConfig().debounce_seconds
     assert cfg.storage_path == "/tmp/x"
 

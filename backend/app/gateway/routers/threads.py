@@ -117,27 +117,27 @@ def _checkpoint_mode_http_error(exc: Exception, thread_id: str) -> HTTPException
     return HTTPException(status_code=503, detail=str(exc))
 
 
-# Metadata keys that the server controls; clients are not allowed to set
-# them. Pydantic ``@field_validator("metadata")`` strips them on every
-# inbound model below so a malicious client cannot reflect a forged
-# owner identity through the API surface. Defense-in-depth — the
-# row-level invariant is still ``threads_meta.user_id`` populated from
-# the auth contextvar; this list closes the metadata-blob echo gap.
-# ``deerflow_origin`` marks a thread the server created for a schedule or an
-# extension; only the server sets it (``create_thread`` below, run admission).
+# 服务器控制的密钥元数据，客户端不允许设置。 Pydantic
+# ``@field_validator("metadata")`` 将
+# 密钥剥去下方的每个入站模型上，这样恶意客户端就不能通过 API 表
+# 面反映出伪造的主人身份。 ) 防守深入——行平平面的变相体
+# ``threads_meta.user_id`` 仍然被居住于从地表。
+# ; 此列表将关闭元数据- blob 的回声缺口。
+# ``deerflow_origin`` 标记为会话为一个调度或扩展所创建的服
+# 务器。只有服务器设置它 ``create_thread`` 下面，运行录用。
 _SERVER_RESERVED_METADATA_KEYS: frozenset[str] = frozenset({"owner_id", "user_id", THREAD_PROJECT_METADATA_KEY, DEERFLOW_ORIGIN_KEY})
 _SIDECAR_METADATA_KEY = "deerflow_sidecar"
 _BRANCH_METADATA_KEY = "deerflow_branch"
 _BRANCH_TITLE_SEQUENCE_METADATA_KEY = "branch_title_sequence"
-# Thread-scoped runtime channels a branch must NOT inherit from its parent:
-# ``sandbox.sandbox_id`` binds path mappings and the release lifecycle to the
-# *parent* thread, so copying it would make the branch read/write the parent's
-# workspace (bypassing the per-branch user-data clone) and release the
-# parent's sandbox after its first run; the branch lazily acquires its own
-# sandbox keyed by its own thread_id instead. ``thread_data`` is recomputed
-# from the branch's thread_id by ThreadDataMiddleware on every run.
-# task_history binds source batches to the parent's archive scope. Notes may
-# carry over, but the branch must not advertise that archive as available.
+# 线范围运行时频道分支必须 NOT 继承其父的:
+# ``sandbox.sandbox_id`` 将路径映射和释放
+# 生命周期绑定在*parent * 会话上，因此复制后会让分支读
+# 取/写入母的工作空间(通过每个分支的用户数据克隆),并在首次运行
+# 后释放母子沙箱。分支懒惰地获得自己的沙箱由自己的 thread_id
+# 键取而代之。 ``thread_data`` 被重编。
+# 由分行 thread_id by ThreadDataMiddleware 进行每跑一次。
+# task_history 将源批次绑定在母的存档范围上。
+# Notes可能结转，但分支不得在可用的情况下发布该存档的广告。
 _BRANCH_EXCLUDED_CHANNELS = frozenset({"sandbox", "thread_data", "task_history"})
 _BRANCH_GOAL_CHANNELS = frozenset({"goal", GOAL_OUTCOME_CHANNEL})
 _BRANCH_HISTORY_SCAN_LIMIT = 200
@@ -446,7 +446,7 @@ async def _branch_sibling_records(thread_store: Any, parent_thread_id: str) -> l
 
 
 # ---------------------------------------------------------------------------
-# Response / request models
+# 答复/请求模式
 # ---------------------------------------------------------------------------
 
 
@@ -467,8 +467,8 @@ class _MetadataRedactingResponse(BaseModel):
 class ThreadResponse(_MetadataRedactingResponse):
     """Response model for a single thread."""
 
-    # ThreadMetaStore records include internal lifecycle fields such as
-    # ``incarnation``. Keep the HTTP response as an explicit public projection.
+    # ThreadMetaStore 记录包括内部生命周期域，如
+    # ``incarnation``. 保持 HTTP 响应作为明确的公开预测。
     model_config = ConfigDict(extra="ignore")
 
     thread_id: str = Field(description="Unique thread identifier")
@@ -501,8 +501,8 @@ class ThreadCreateRequest(BaseModel):
     @field_validator("assistant_id")
     @classmethod
     def _assistant_id_names_an_agent(cls, value: str | None) -> str | None:
-        # State reads build a run config from the stored value, so reject it
-        # here as run creation does. The caller's spelling is kept.
+        # 状态读取从存储值中构建一个运行配置， 因
+        # 此在此拒绝运行创建。 调用者的拼写被保存。
         custom_agent_name(value)
         return value
 
@@ -651,13 +651,13 @@ class ThreadBranchResponse(BaseModel):
     parent_checkpoint_id: str
     branched_from_message_id: str
     workspace_clone_mode: str
-    # "seeded" | "skipped_empty" | "failed" — whether the parent history was
-    # copied into the branch's run-event feed (see branch_thread).
+    # "种子""QQ" skipped_empty ""出道"——母
+    # 史是否被抄入分行跑事变的活字(参见 branch_thread.
     history_seed_mode: str
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -669,7 +669,7 @@ def _delete_thread_data(thread_id: str, paths: Paths | None = None, *, user_id: 
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError:
-        # Not critical — thread data may not exist on disk
+        # 不重要——会话数据可能不存在磁盘
         logger.debug("No local thread data to delete for %s", sanitize_log_param(thread_id))
         return ThreadDeleteResponse(success=True, message=f"No local data for {thread_id}")
     except Exception as exc:
@@ -800,14 +800,14 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     """Delete a thread while its durable exclusive reservation is held."""
     from app.gateway.deps import get_thread_store
 
-    # One owner identity for every cleanup step below: the filesystem bucket, the
-    # persisted runs/events/feedback and the thread_meta row all belong to the
-    # same owner, so they must not resolve their scope independently.
+    # 下方的清理步骤都有一个所有者身份:文件系统桶，坚
+    # 持运行/活动/回馈和 thread_meta 行
+    # 都属于同一位所有者，因此他们不能独立解决其范围。
     user_id = get_effective_user_id()
 
-    # Legacy IDs may predate the canonical filesystem-safe contract. They can
-    # still be removed from metadata/checkpoint stores, but must never be
-    # interpolated into a host path during cleanup.
+    # 遗留ID可能比Cononical文件系统安全
+    # 合同早，它们仍然可以从元数据/检查点存储处
+    # 被删除，但在清理过程中决不能被插入主机路径。
     try:
         validate_thread_id(thread_id)
     except ValueError:
@@ -816,13 +816,13 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
             message="Skipped local data cleanup for legacy thread ID",
         )
     else:
-        # rmtree over a large workspace must not stall the loop. Drained, not
-        # bare-awaited: cancelling the await abandons the worker, not the
-        # removal, so the reservation would release while files are still
-        # being deleted under a run that has just been admitted.
+        # 大型工作空间的Rmtree不能拖住循环。
+        # 排水，不能光是等待:取消等待会放弃工人，
+        # 而不是取消，因此保留将会在文件被删除时释
+        # 放，而文件却在刚刚被接受的运行中被删除。
         response = await await_drained(run_file_io(_delete_thread_data, thread_id, user_id=user_id))
 
-    # Remove checkpoints (best-effort)
+    # 删除检查点(最佳效果)
     checkpointer = getattr(request.app.state, "checkpointer", None)
     if checkpointer is not None:
         try:
@@ -831,10 +831,10 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
         except Exception:
             logger.debug("Could not delete checkpoints for thread %s (not critical)", sanitize_log_param(thread_id))
 
-    # Remove historical runs (best-effort). Only ``operation_kind == "run"`` rows
-    # are deleted, so the durable thread-operation reservation protecting this
-    # very request survives until ``reserve_thread_operation`` exits. Third-party
-    # RunStore implementations that predate the capability are skipped.
+    # 删除历史运行( 最佳)。 只有 ``operation_kind == "run"``
+    # 行被删除， 因此保护此请求的持久线程操作
+    # 保留一直持续到 ``reserve_thread_operation``
+    # 退出。 能力之前的第三方 RunStore 执行被跳过。
     try:
         delete_runs = getattr(get_run_store(request), "delete_by_thread", None)
         if delete_runs is not None:
@@ -842,21 +842,21 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     except Exception:
         logger.debug("Could not delete run records for thread %s (not critical)", sanitize_log_param(thread_id))
 
-    # Remove persisted run events (best-effort). These are the user-visible
-    # conversation history, not a cache: leaving them behind makes a deleted
-    # thread's feed readable again through GET /threads/{id}/messages. A legacy
-    # store that predates the owner-scoped signature is still called, with the
-    # old contract.
+    # 删除持续运行事件(最优),这些是用户可见的对
+    # 话历史，而不是缓存:留下它们就使得被删除的会
+    # 话的种子可以通过 GET /threads/
+    # {id} /messages. 旧的合约，
+    # 仍然叫一个在拥有者范围签名之前的后遗症商店。
     try:
         delete_events = get_run_event_store(request).delete_by_thread
         await delete_events(thread_id, **_event_delete_owner_kwargs(delete_events, user_id))
     except Exception:
         logger.debug("Could not delete run events for thread %s (not critical)", sanitize_log_param(thread_id))
 
-    # Remove persisted feedback best-effort. This cleans existing rows; fencing
-    # already-admitted writes across thread deletion is a separate lifecycle
-    # concern. The memory backend legitimately sets ``feedback_repo = None``, so
-    # the optional accessor is used here.
+    # 删除持续反馈的最佳效果。 这清除了已有行。 已接
+    # 受的栏杆写到会话整个删除是一个单独的生命周期问题。
+    # 记忆后端合法设定 ``feedback_repo = None``,
+    # 因此这里使用可选访问器。
     try:
         feedback_repo = getattr(request.app.state, "feedback_repo", None)
         if feedback_repo is not None:
@@ -864,21 +864,21 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     except Exception:
         logger.debug("Could not delete feedback for thread %s (not critical)", sanitize_log_param(thread_id))
 
-    # Remove thread_meta row (best-effort) — required for sqlite backend
-    # so the deleted thread no longer appears in /threads/search.
+    # 删除 thread_meta 行(最优)——Sqlite后端需要，
+    # 因此已删除会话不再出现在 /threads/search. 中
     try:
         thread_store = get_thread_store(request)
         await thread_store.delete(thread_id, user_id=user_id)
     except Exception:
         logger.debug("Could not delete thread_meta for %s (not critical)", sanitize_log_param(thread_id))
 
-    # Remove the chat's scheduled-task lifecycle lines (best-effort). They are
-    # display-only history of this chat; the tasks themselves are untouched.
-    # This runs after the thread_meta delete: the finalization observer writes
-    # a line only while that row exists, and holds a share lock on it (FOR
-    # SHARE) until its transaction commits. A thread_meta delete racing a
-    # finalization therefore commits after the line, and this step removes it,
-    # so a task finishing during the delete cannot leave a line behind.
+    # 删除聊天的预定任务生命周期行( 最好- 尽力)。
+    # 它们只是此聊天的显示历史。 任务本身没有被更改。
+    # 这条线在 thread_meta 删除后运行:最后敲
+    # 定观察员只写一条行存在时，并在该行 FOR SHARE
+    # 上挂有股权锁，直到其事务承诺为止。 A
+    # thread_meta 删除了赛跑最后敲定，因此在行后承诺，这一
+    # 步骤将其删除，因此在删除期间完成的任务不能留下一行。
     try:
         task_event_repo = getattr(request.app.state, "scheduled_task_event_repo", None)
         if task_event_repo is not None:
@@ -886,8 +886,8 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     except Exception:
         logger.debug("Could not delete scheduled task events for thread %s (not critical)", sanitize_log_param(thread_id))
 
-    # Remove every user's read marker for the thread (best-effort): the thread
-    # is gone, so its unread state is meaningless for all of them.
+    # 移除每个用户的读取标记会话(最优等): 会话已经去掉
+    # 了，因此它的未读状态对于他们所有人来说都是毫无意义的。
     try:
         thread_read_repo = getattr(request.app.state, "thread_read_repo", None)
         if thread_read_repo is not None:
@@ -895,27 +895,27 @@ async def _delete_thread_data_with_reservation(thread_id: str, request: Request)
     except Exception:
         logger.debug("Could not delete read markers for thread %s (not critical)", sanitize_log_param(thread_id))
 
-    # Tear down any live browser session (best-effort). Sessions are keyed only
-    # by thread_id, so leaving one alive after the owner deletes the thread lets
-    # a later caller who guesses the id reuse the retained page/cookies.
+    # 撕下任何活浏览器会话( Best- effort)。 会话只有按
+    # 下 thread_id 键， 所以在主人删除会话后留下一个活的，
+    # 让一个后继的呼叫者猜测 id 重用所保留的页面/ cookie。
     try:
         from deerflow.community.browser_automation import get_browser_session_manager
 
         await get_browser_session_manager().close_session(thread_id)
     except ImportError:
-        pass  # Playwright is an optional dependency.
+        pass  # Playwright 是可选的依赖。
     except Exception:
         logger.debug("Could not close browser session for %s (not critical)", sanitize_log_param(thread_id))
 
-    # Tear down persistent MCP sessions scoped to this user/thread (best-effort).
-    # The same invariant as the browser session above applies, and harder: a
-    # persistent stdio MCP server such as Playwright keeps retained pages and
-    # cookies, and its leaked owner task plus subprocess keep holding memory and
-    # file descriptors. Scope keys encode user/thread/incarnation, so the whole
-    # thread identity is closed across every incarnation -- a legacy
-    # (incarnation-less) scope and a newer versioned scope are both stale once
-    # the thread is gone, and reading the current incarnation here would race a
-    # concurrently minted one. See #5188.
+    # 拆掉持续 MCP 会话，范围为此用户/行(最优).
+    # 与上面浏览器会话相同的不常态适用，更难:一个恒定的stdio
+    # MCP 服务器，如 Playwright 保留了被保留的页
+    # 面和cookie,其被泄露的拥有者任务外加子进程一直持有记忆和
+    # 文件描述符。 Spector key 编码用户/线程/化身，
+    # 因此整个会话身份在每一个化身之间都关闭 -- -- 这是遗产
+    # (无化身)范围和更新的版本范围在会话消
+    # 失后都会变质，在这里读取目前的化身会
+    # 同时进行一个被磨制的。 见#5188.
     try:
         from deerflow.mcp.session_pool import get_session_pool
 
@@ -973,20 +973,20 @@ async def create_thread(body: ThreadCreateRequest, request: Request) -> ThreadRe
     now = now_iso()
     thread_owner_user_id = get_trusted_internal_owner_user_id(request)
     thread_owner_kwargs = {"user_id": thread_owner_user_id} if thread_owner_user_id else {}
-    # ``body.metadata`` is already stripped of server-reserved keys by
-    # ``ThreadCreateRequest._strip_reserved`` — see the model definition.
-    # A server-side caller (an extension handle) marks the thread it creates;
-    # request.state is never HTTP input.
+    # ``body.metadata`` 已经由
+    # ``ThreadCreateRequest._strip_reserved`` 剥去服务器保留键——见模型定义。
+    # 服务器侧调用器(扩展手柄)标记它创建的会话;
+    # request.state 从来就没有 HTTP 投入。
     metadata = dict(body.metadata)
     if (origin := admit_origin(getattr(request.state, "run_origin", None))) is not None:
         metadata[DEERFLOW_ORIGIN_KEY] = origin
 
-    # Idempotency: return existing record when already present
+    # 幂等性: 已存在时返回已存在的记录
     existing_record = await _resolve_existing_thread(thread_store, thread_id, thread_owner_user_id, thread_owner_kwargs)
     if existing_record is not None:
         return _existing_thread_response(thread_id, existing_record)
 
-    # Write thread_meta so the thread appears in /threads/search immediately
+    # 写作 thread_meta 所以会话立即出现在 /threads/search 中
     from deerflow.persistence.projects import ProjectNotAssignableError
 
     try:
@@ -998,33 +998,33 @@ async def create_thread(body: ThreadCreateRequest, request: Request) -> ThreadRe
             project_id=body.project_id,
         )
     except ProjectNotAssignableError:
-        # Fail closed: missing, foreign, or archived projects are
-        # indistinguishable at the API surface.
+        # 失败时拒绝访问: 失踪，外出，或存档
+        # 的项目在 API 地表是无法区分的。
         raise HTTPException(status_code=404, detail="Project not found") from None
     except ThreadOwnershipConflictError:
-        # Do not reveal that a caller-chosen id belongs to another user.
+        # 不要透露一个呼叫者选择的ID属于另一个用户。
         raise HTTPException(status_code=404, detail="Thread not found") from None
     except IntegrityError:
-        # The idempotency read above and this insert are not atomic: a
-        # concurrent request for the same thread_id can commit in between, so
-        # the SQL-backed store rejects ours on the duplicate primary key.
-        # Honour the documented idempotency contract by resolving the
-        # now-existing record — running the same owner reconciliation the fast
-        # path does — instead of surfacing the conflict as a 500. The memory
-        # store serializes same-id creates under its per-thread lock and keeps
-        # its historical overwrite behavior, so it does not reach this branch.
+        # 上面读取的幂等性和这个插入不是原子:同时提出的同样
+        # thread_id 请求可以在两者之间执行，所以
+        # SQL 支持的商店拒绝我们在重复的主键上的操作。
+        # 履行已记录下来的幂等性合同，解决了现在存在
+        # 的记录——运行快速路径所实现的同一位所有者调
+        # 节——而不是将冲突表面化为500. 记忆商
+        # 店将同一位身份的序列化，放在它的每行锁下，保
+        # 持其历史覆盖行为，因此它不会到达这个分支。
         existing_record = await _resolve_existing_thread(thread_store, thread_id, thread_owner_user_id, thread_owner_kwargs)
         if existing_record is not None:
             return _existing_thread_response(thread_id, existing_record)
-        # A duplicate-key error with no row we can read back is a real failure.
+        # 重复键错误，没有行可以读回，是真正的失败。
         logger.exception("Failed to write thread_meta for %s", sanitize_log_param(thread_id))
         raise HTTPException(status_code=500, detail="Failed to create thread")
     except Exception:
-        # Any non-race failure must surface, not be silently swallowed as a 200.
+        # 非种族失败者必须露出面来，不要默默地被吞下作为200分。
         logger.exception("Failed to write thread_meta for %s", sanitize_log_param(thread_id))
         raise HTTPException(status_code=500, detail="Failed to create thread")
 
-    # Write an empty checkpoint so state endpoints work immediately
+    # 写入空检查点所以状态端点立即工作
     config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
     try:
         ckpt_metadata = {
@@ -1041,10 +1041,10 @@ async def create_thread(body: ThreadCreateRequest, request: Request) -> ThreadRe
         raise HTTPException(status_code=500, detail="Failed to create thread")
 
     logger.info("Thread created: %s", sanitize_log_param(thread_id))
-    # Respond from the persisted record — the store stamps
-    # ``metadata.deerflow_project_id`` from the assigned project_id column, so
-    # echoing ``body.metadata`` here would omit the membership the retry path
-    # (``_existing_thread_response``) reports.
+    # 从持续的记录中——从分配的 project_id 一栏中——得到的商店
+    # 邮票 ``metadata.deerflow_project_id``,
+    # 因此，在这里重复 ``body.metadata``,会省略会员的重试
+    # 路径 ``_existing_thread_response`` 报告。
     return _existing_thread_response(thread_id, created_record)
 
 
@@ -1106,11 +1106,11 @@ async def _branch_thread_with_reservation(
         target_human_id,
     )
 
-    # Workspace files are not checkpointed, so they only reflect the *current* thread
-    # state. Cloning them onto a branch from an older turn would leak files created
-    # after that turn (message history rolls back, workspace would not). Restrict the
-    # best-effort clone to branches taken from the latest turn so history and workspace
-    # stay consistent.
+    # 工作空间文件没有检查， 因此它们只反映 *
+    # current * 会话状态。 把它们从旧转弯上克隆
+    # 到分支上会泄露该转弯后创建的文件( 消息历史卷回
+    # 滚， 工作空间不会 )。 将最佳克隆限制在从最近
+    # 转弯取走的分支上， 因此历史和工作空间保持不变。
     branch_from_latest_turn = await _branch_targets_latest_turn(source_accessor, source_config, target_message_ids)
 
     new_thread_id = str(uuid.uuid4())
@@ -1122,12 +1122,12 @@ async def _branch_thread_with_reservation(
         "branch_parent_message_id": body.message_id,
         "branch_created_at": now,
     }
-    # A branch extends its source conversation, so the new row inherits the
-    # source thread's project membership — an unassigned branch would surface
-    # under Recent chats instead of the source thread's project group. The
-    # store re-validates the project inside the insert (same fail-closed path
-    # as create/move), and the inherited id may be stale only when the project
-    # was archived or deleted after the source read.
+    # 分支扩展其源对话，所以新行继承源会话的项目
+    # 成员——一个未指派的分支会在最近聊天下浮出
+    # 源会话的项目组下。 商店重新验证插入内的工
+    # 程(与已关闭的路径相同为创建/移动),所继
+    # 承的id可能只有在项目时才会被 stale
+    # 被存档或删除，因为来源读取。
     from deerflow.persistence.projects import ProjectNotAssignableError
 
     source_project_id = (source_metadata or {}).get(THREAD_PROJECT_METADATA_KEY)
@@ -1147,16 +1147,16 @@ async def _branch_thread_with_reservation(
     thread_owner_user_id = get_trusted_internal_owner_user_id(request)
     thread_owner_kwargs = {"user_id": thread_owner_user_id} if thread_owner_user_id else {}
 
-    # Copy materialized values with replace semantics: reducer channels must
-    # not re-merge an already-aggregated value, so every copied reducer value
-    # is wrapped in Overwrite (not just messages).
+    # 复制已实现的值为替换语义:减相通道不能
+    # 重现已经汇总的值，因此每个被复制的减相
+    # 值都被包入了"覆盖"(不仅仅是消息).
     branch_accessor, new_config = build_checkpoint_state_mutation_accessor(
         request,
         thread_id=new_thread_id,
         as_node="branch",
-        # The branch write carries the full materialized snapshot; use the
-        # source assistant's effective schema so extension middleware channels
-        # survive instead of being silently discarded as unknown channels.
+        # 分支写法携带了全部被实现的快照。使用
+        # 源助手的有效策略来活活，从而扩展中软
+        # 件通道而不是被默地丢弃作为未知通道。
         state_schema=graph_state_schema(getattr(source_accessor, "graph", None)),
     )
     branch_reducer_fields = graph_reducer_channels(getattr(branch_accessor, "graph", None))
@@ -1174,17 +1174,17 @@ async def _branch_thread_with_reservation(
             else:
                 values[key] = value
         if replaces is not None:
-            # The head write lands on the replay base, so goal state the head
-            # lacks (write_thread_goal pops goal and goal_outcome) would keep
-            # the base's value. Clear it so the branch matches its source turn.
+            # 头部写出在回放的地基上，所以目标状态是头部缺少
+            # write_thread_goal 个出放入入球和 goal_outcome
+            # 个出放出球),可以保持地基值。 清除后分支才能与源头转出相匹配。
             for key in (_BRANCH_GOAL_CHANNELS & dict(replaces.values).keys()) - source_values.keys():
                 values[key] = Overwrite(None) if key in branch_reducer_fields else None
         if display_name is not None:
             values["title"] = display_name
         return values
 
-    # Stamp both synthetic checkpoints with the branch-creation time because
-    # serializers fall back to metadata when snapshot.created_at is absent.
+    # 印出两种合成检查点并带有分枝-生成时间，因为序列器回落
+    # 到元数据出行时 snapshot.created_at.
     checkpoint_metadata_updates = {
         **checkpoint_agent_binding_metadata(getattr(snapshot, "metadata", None)),
         **branch_metadata,
@@ -1217,8 +1217,8 @@ async def _branch_thread_with_reservation(
     try:
         custom_agent_name(branch_assistant_id)
     except ValueError:
-        # Read compatibility for legacy records must not copy an invalid id
-        # into a new thread. Preserve every valid spelling as create does.
+        # 读取相容性后， 遗留记录不能将无效的 id 复
+        # 制到新的会话。 保存每个有效的拼写， 如创建。
         branch_assistant_id = None
 
     async def _write_branch_row(project_id: str | None) -> None:
@@ -1240,19 +1240,19 @@ async def _branch_thread_with_reservation(
     try:
         await _write_branch_row(source_project_id)
     except ProjectNotAssignableError:
-        # The source project became unassignable (archived, or deleted in a
-        # race that cleared the source row's membership after our read): keep
-        # the branch usable as an unassigned thread — the pre-inheritance
-        # behavior for sources without an active project.
+        # 源项目变得不可分(在读完后清除了源
+        # 行成员的比赛中存档或被删除):
+        # 保持分支作为未分出会话可用——在没
+        # 有活动项目的情况下源的继承前行为。
         await _write_branch_row(None)
 
-    # The thread feed (GET /messages, /messages/page) reads the run-event
-    # store, not checkpoints, and a fresh branch has no run_events — so the
-    # inherited history would vanish from the UI as soon as the branch's
-    # first run refreshes the feed (#4380 problem 2). Seed the branch's
-    # run_events from the same checkpoint snapshot the branch was created
-    # from. Best-effort: on failure the branch stays usable, with history
-    # visible only through the checkpoint overlay until it is re-branched.
+    # 电话会话种子( 数据)GET /messages,
+    # /messages/page)读出运行事件商店，而不是检查点，而新鲜的
+    # 树枝没有 run_events - 这样继承的历史就会从 UI
+    # 分公司一经首次运行，就立即刷新种子(#4380 问题2:种
+    # 子分支 run_events 发文日期: 检查点抓取分支创建
+    # 最佳效果: 失败时， 分支仍然可用，
+    # 历史只能通过检查点覆盖到重新分行为止。
     try:
         seed_events = build_branch_history_seed_events(
             _checkpoint_messages(snapshot),
@@ -1295,8 +1295,8 @@ async def search_threads(body: ThreadSearchRequest, request: Request) -> list[Th
     from deerflow.persistence.thread_meta import InvalidMetadataFilterError
 
     repo = get_thread_store(request)
-    # Three-state project filter: key absent → no filter; explicit null →
-    # unassigned threads only; string → members of that project.
+    # 三态工程过滤器:键缺失 → 没有过滤器。 明文
+    # null → 未指定会话。 字符串 → 该项目的成员。
     project_filter = body.project_id if "project_id" in body.model_fields_set else PROJECT_FILTER_UNSET
     try:
         rows = await repo.search(
@@ -1314,9 +1314,9 @@ async def search_threads(body: ThreadSearchRequest, request: Request) -> list[Th
         ThreadResponse(
             thread_id=r["thread_id"],
             status=r.get("status", "idle"),
-            # ``coerce_iso`` heals legacy unix-second values that
-            # ``MemoryThreadMetaStore`` historically wrote with ``time.time()``;
-            # SQL-backed rows already arrive as ISO strings and pass through.
+            # ``coerce_iso`` 治愈了历史记载的 ``MemoryThreadMetaStore``
+            # 与 ``time.time()`` 的遗存一秒值;
+            # SQL - 后排已经以 ISO 字符串到达并经过。
             created_at=coerce_iso(r.get("created_at", "")),
             updated_at=coerce_iso(r.get("updated_at", "")),
             metadata=r.get("metadata", {}),
@@ -1373,10 +1373,10 @@ async def patch_thread(thread_id: ThreadId, body: ThreadPatchRequest, request: R
     if record is None:
         raise HTTPException(status_code=404, detail=f"Thread {thread_id} not found")
 
-    # ``body.metadata`` already stripped by ``ThreadPatchRequest._strip_reserved``.
-    # Pin/unpin and archive/restore are not conversation activity, so it must not bump ``updated_at``.
-    # Other metadata PATCH callers keep the public endpoint's existing recency
-    # contract unless they get their own explicit no-touch API surface.
+    # ``body.metadata`` 已经剥离 ``ThreadPatchRequest._strip_reserved``.
+    # 平/下平和存档/重置不是对话活动，所以不能颠倒 ``updated_at``.
+    # 其他元数据 PATCH 呼叫者保留了公有端点现有的复
+    # 健合同，除非他们得到自己的明确无触地 API 表面。
     touch = not _is_organization_metadata_patch(body.metadata)
     try:
         await thread_store.update_metadata(thread_id, body.metadata, touch=touch)
@@ -1384,7 +1384,7 @@ async def patch_thread(thread_id: ThreadId, body: ThreadPatchRequest, request: R
         logger.exception("Failed to patch thread %s", sanitize_log_param(thread_id))
         raise HTTPException(status_code=500, detail="Failed to update thread")
 
-    # Re-read to get the merged metadata and the store's timestamp decision.
+    # 重读取合并元数据和店铺时间戳决定。
     record = await thread_store.get(thread_id) or record
     return ThreadResponse(
         thread_id=thread_id,
@@ -1549,10 +1549,10 @@ def _thread_compact_response(result: ThreadCompactionResult) -> ThreadCompactRes
 @require_permission("threads", "write", owner_check=True, require_existing=True)
 async def compact_thread(thread_id: ThreadId, body: ThreadCompactRequest, request: Request) -> ThreadCompactResponse:
     """Manually summarize old thread context while preserving the visible history."""
-    # Compaction writes only base-schema channels (messages + summary_text);
-    # every other channel — including middleware-contributed ones — is carried
-    # forward by checkpoint fork inheritance, so the base-schema mutation
-    # graph is sufficient (and avoids building the full lead graph per call).
+    # 压缩只写出基-中导通道(消息+ summary_text );
+    # 每一条其他通道——包括中相相器所分分出的一个——
+    # 由检查点分叉继承来承接，因此基-schema变
+    # 相图已经足够了(并避免了每通通通建立完整的铅图。
     try:
         accessor, _ = build_checkpoint_state_mutation_accessor(
             request,
@@ -1598,8 +1598,8 @@ async def compact_thread(thread_id: ThreadId, body: ThreadCompactRequest, reques
 @require_permission("threads", "read", owner_check=True)
 async def get_thread_state(thread_id: ThreadId, request: Request) -> ThreadStateResponse:
     """Get the latest materialized graph state for a thread."""
-    # Resolve through the thread's assistant so custom middleware channels
-    # appear in the response instead of being dropped by the default schema.
+    # 通过会话的助手解析，所以自定义的中件通道出现在
+    # 响应中，而不是被默认的 schema 所丢弃。
     try:
         accessor, config = await build_thread_checkpoint_state_accessor(request, thread_id=thread_id)
     except _CHECKPOINT_MODE_ERRORS as exc:
@@ -1627,8 +1627,8 @@ async def get_thread_state(thread_id: ThreadId, request: Request) -> ThreadState
     values = serialize_channel_values_for_api(snapshot.values)
     messages = values.get("messages")
     if isinstance(messages, list) and messages:
-        # Same reason as the history endpoint: a client reading the checkpoint
-        # over REST needs the feed position the stream would have stamped.
+        # 与历史终点相同的原因:一个客户端读取了检
+        # 查点上 REST 需要该流被盖的回馈位置。
         values["messages"] = await stamp_messages_with_seq(_optional_run_event_store(request), thread_id, messages)
 
     return ThreadStateResponse(
@@ -1650,7 +1650,7 @@ async def update_thread_state(thread_id: ThreadId, body: ThreadStateUpdateReques
     from app.gateway.deps import get_thread_store
 
     thread_store = get_thread_store(request)
-    # Validate external roles before materializing a graph or reserving a write.
+    # 验证外部角色，然后实现图或保留出一写。
     values = strip_server_owned_state_metadata(dict(body.values or {}))
     checkpoint_id = body.checkpoint_id
     checkpoint_ns = ""
@@ -1685,8 +1685,8 @@ async def update_thread_state(thread_id: ThreadId, body: ThreadStateUpdateReques
             raise HTTPException(status_code=404, detail=detail)
 
     mutation_node = body.as_node or "manual_state_update"
-    # Resolve through the shared boundary (thread metadata -> assistant_id ->
-    # effective schema) so extension middleware channels stay writable.
+    # 通过共享边界会话元数据 - > assistant_id - >
+    # 有效的 schema) 解析，所以扩展中软件通道仍然可以写出。
     accessor_kwargs: dict[str, Any] = {
         "thread_id": thread_id,
         "as_node": mutation_node,
@@ -1708,7 +1708,7 @@ async def update_thread_state(thread_id: ThreadId, body: ThreadStateUpdateReques
         reducer_fields = THREAD_STATE_REDUCER_FIELDS
     updates = {key: Overwrite(value) if key in reducer_fields else value for key, value in values.items()}
     if "goal" in values and (writable_channels is None or GOAL_OUTCOME_CHANNEL in writable_channels):
-        # This goal writer bypasses write_thread_goal; drop the met record the same way.
+        # 这个入球写作机绕行 write_thread_goal;同样将已实现的记录降下。
         updates[GOAL_OUTCOME_CHANNEL] = None
     try:
         async with reserve_checkpoint_write(request, thread_id, user_id=get_effective_user_id()):
@@ -1854,9 +1854,9 @@ async def _persist_run_history_metadata_background(
                 message_run_ids=authoritative_message_run_ids,
             )
     except ConflictError:
-        # A live run or another checkpoint writer owns the thread. The mapping
-        # is a read-through optimization, so the next history request can retry
-        # instead of racing a user-visible state mutation.
+        # 一个活跑或另一个检查点的编剧拥有会话。
+        # 映射是一种读取优化，因此下个历史请求可
+        # 以重试而不是赛跑一个用户可视状态突变。
         logger.debug("Skipped run-history metadata migration for busy thread %s", sanitize_log_param(thread_id))
     except Exception:
         logger.warning("Failed to persist run-history metadata for thread %s", sanitize_log_param(thread_id), exc_info=True)
@@ -1918,9 +1918,9 @@ async def get_thread_history(
                     try:
                         from app.gateway.routers.thread_runs import stamp_turn_duration_on_last_ai
 
-                        # Human messages define turn boundaries. New checkpoints
-                        # carry the completed turns' durations in metadata, so the
-                        # messages channel stays unchanged.
+                        # 人类信息定义了转弯边界。 New
+                        # 检查点在元数据中承载了完成的转
+                        # 弯的长度，因此消息通道保持不变。
                         checkpoint_run_durations = _checkpoint_run_durations(metadata)
                         checkpoint_run_message_ids = _checkpoint_run_message_ids(metadata)
                         current_turn_run_id = None
@@ -1956,14 +1956,14 @@ async def get_thread_history(
                             elif current_turn_run_id:
                                 msg.setdefault("run_id", current_turn_run_id)
 
-                        # Runs referenced by this checkpoint's AI messages but
-                        # absent from duration metadata are either legacy
-                        # (never migrated) or just completed. Exact attribution
-                        # has its own completeness condition: duration-only
-                        # checkpoints written before #4949 still need their AI
-                        # IDs correlated and persisted. Correlate once via the
-                        # event store, then hydrate only the run rows whose
-                        # durations are actually required.
+                        # 引用此检查点信件的运行 AI,但
+                        # 缺失的时间元数据不是遗产(从未迁
+                        # 移)就是刚刚完成。 精确属性有
+                        # 其自身的完整性条件:仅持续时间检
+                        # 查点在#4949之前需要其 AI
+                        # ID 关联并持续。 一次通
+                        # 过事件存储器校正， 然后将
+                        # 实际需要时间的运行行水合。
                         resolved_run_durations = dict(checkpoint_run_durations)
                         missing_run_ids = turn_run_ids - set(checkpoint_run_durations)
                         if missing_run_ids or legacy_ai_message_ids:
@@ -1984,12 +1984,12 @@ async def get_thread_history(
                                     else {}
                                 )
                             except Exception:
-                                # A failed exact lookup must not masquerade as a
-                                # successful boundary attribution. Removing the
-                                # synthesized ids leaves the response incomplete
-                                # rather than deterministically wrong. Durations
-                                # backed by persisted mappings remain provable
-                                # and should still survive this degraded path.
+                                # 无法准确查找不能伪装成成
+                                # 功的边界归属。 删除已合
+                                # 成的ID使回复不完整，而不
+                                # 是确定错误。 持续绘图所
+                                # 支持的时间仍然可以证明。
+                                # 并且应该仍然能活过这条已退化的道路。
                                 for msg in serialized_msgs:
                                     if msg.get("type") == "ai" and msg.get("id") in ai_message_ids:
                                         msg.pop("run_id", None)
@@ -2006,10 +2006,10 @@ async def get_thread_history(
                                 if exact_run_id:
                                     msg["run_id"] = exact_run_id
 
-                            # Cache the complete audited attribution, including
-                            # boundary fallbacks for IDs with no event. Without
-                            # those negative-result entries, every history read
-                            # would rescan the same pre-event-store prefix.
+                            # 缓存完整的已审计归属， 包括没
+                            # 有事件标识的边界倒置。 如果没
+                            # 有这些负结果条目， 所读历史都
+                            # 会重新扫描同一事件前存储前缀。
                             message_run_ids_to_persist = {
                                 message_id: run_id
                                 for msg in serialized_msgs
@@ -2024,10 +2024,10 @@ async def get_thread_history(
                             )
                             resolved_run_durations.update(run_durations)
 
-                            # Intentional, best-effort write-on-read migration:
-                            # persist both exact attribution and duration after
-                            # the response so subsequent reads stay exact without
-                            # waiting on an active stream's checkpoint lock.
+                            # 有意地， 最好地写入读取的移入 :
+                            # 持续在反应后精确的归属和持续
+                            # 时间，因此，随后的读取要准确，
+                            # 而不等待在活流的检查点锁上。
                             if required_run_ids or message_run_ids_to_persist:
                                 background_tasks.add_task(
                                     _persist_run_history_metadata_background,
@@ -2040,9 +2040,9 @@ async def get_thread_history(
                                     audited_message_ids=ai_message_ids,
                                 )
 
-                        # Stamp only after exact attribution is final. Stamping
-                        # the synthesized boundary first can leave its duration
-                        # attached to a message whose run ID is later corrected.
+                        # 印花在准确归属为最终之后。首先将被合成
+                        # 的边界印花，可以将其持续时间附在一条消
+                        # 息上，该消息的运行 ID 后来被纠正。
                         stamp_turn_duration_on_last_ai(
                             serialized_msgs,
                             resolved_run_durations,
@@ -2051,10 +2051,10 @@ async def get_thread_history(
                     except Exception:
                         logger.warning("Failed to inject turn_duration for thread %s", sanitize_log_param(thread_id), exc_info=True)
 
-                    # The stream stamps `values` frames as they are published, but a
-                    # client that only opens a conversation never sees one — this is
-                    # the read it does instead, and without a seq a rescued early turn
-                    # has no absolute position to be placed at (#4666).
+                    # 流出邮票 `values` 发布时的帧，
+                    # 但只打开对话的客户端从未看到过——
+                    # 这是它所看到的读取，没有后继被拯救的早
+                    # 期转折没有绝对位置可被放置#4666.
                     values["messages"] = await stamp_messages_with_seq(
                         _optional_run_event_store(request),
                         thread_id,
@@ -2065,9 +2065,9 @@ async def get_thread_history(
 
             next_tasks = list(snapshot.next or ())
 
-            # Strip LangGraph internal keys from metadata
+            # 脱去 LangGraph 内部密钥来自元数据
             user_meta = {k: v for k, v in metadata.items() if k not in ("created_at", "updated_at", "step", "source", "writes", "parents", "run_durations", RUN_MESSAGE_IDS_METADATA_KEY)}
-            # Keep step for ordering context
+            # 保持顺序上下文的步数
             if "step" in metadata:
                 user_meta["step"] = metadata["step"]
 

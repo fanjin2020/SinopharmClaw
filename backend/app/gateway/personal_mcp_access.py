@@ -22,8 +22,8 @@ async def personal_mcp_authority():
     async def check(owner: str) -> bool:
         if asyncio.get_running_loop() is loop:
             return await _is_current_admin(owner)
-        # Synchronous tool discovery runs on assembly workers with their own
-        # loops. Keep the shared database pool on the Gateway's owning loop.
+        # 同步工具发现运行在装配工人身上，他们有自己
+        # 的循环。保持共享数据库池在网关的自有循环上。
         return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(_is_current_admin(owner), loop))
 
     previous = set_personal_mcp_admin_checker(check)

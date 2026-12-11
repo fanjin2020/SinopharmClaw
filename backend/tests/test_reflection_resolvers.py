@@ -28,7 +28,7 @@ def test_resolve_variable_reports_install_hint_for_missing_google_transitive_dep
     """Missing transitive dependency should still return actionable install guidance."""
 
     def fake_import_module(module_path: str):
-        # Simulate provider module existing but a transitive dependency (e.g. `google`) missing.
+        # 模拟提供方模块，但缺少过渡性依赖 e.g. `google` ).
         raise ModuleNotFoundError("No module named 'google'", name="google")
 
     monkeypatch.setattr(resolvers, "import_module", fake_import_module)
@@ -37,7 +37,7 @@ def test_resolve_variable_reports_install_hint_for_missing_google_transitive_dep
         resolve_variable("langchain_google_genai:ChatGoogleGenerativeAI")
 
     message = str(exc_info.value)
-    # Even when a transitive dependency is missing, the hint should still point to the provider package.
+    # 即使缺少了过渡依赖性，提示仍应指向提供方套件。
     assert "uv add langchain-google-genai" in message
 
 

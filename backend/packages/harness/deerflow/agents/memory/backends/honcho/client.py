@@ -21,7 +21,7 @@ class HonchoRequestError(RuntimeError):
 
 class HonchoClient:
     def __init__(self, config: HonchoConfig, *, transport: httpx.BaseTransport | None = None) -> None:
-        # `transport` exists so tests can inject httpx.MockTransport (Mem0Client precedent).
+        # `transport` 存在， 测试可以注入 httpx.MockTransport (Mem0Client 说明
         headers = {"Content-Type": "application/json"}
         if config.api_key:
             headers["Authorization"] = f"Bearer {config.api_key}"

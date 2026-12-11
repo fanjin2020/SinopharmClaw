@@ -28,7 +28,7 @@ let preferenceEdit:
   | ((before: LocalSettings, after: LocalSettings) => void)
   | undefined;
 
-/** Activate only after the workspace has identified the account. */
+/** 仅在工作空间识别出账户后激活。 */
 export function activatePreferences(
   initial: Preferences,
   edit: (before: LocalSettings, after: LocalSettings) => void,
@@ -72,7 +72,7 @@ function persistLocalOnlySettings() {
     saveLocalSettings(baseSettings);
     return;
   }
-  // Account preferences never leak back into the legacy shared-origin key.
+  // 账户首选项不会泄露回遗留的共享源密钥中。
   const legacy = getLocalSettings();
   saveLocalSettings({
     ...baseSettings,
@@ -133,8 +133,8 @@ function mergeSettingsSection<K extends keyof LocalSettings>(
 function readSharedSettings(): LocalSettings {
   const local = getLocalSettings();
   if (!preferenceEdit) return local;
-  // Device-local fields still follow other tabs, including key removal and
-  // storage.clear(). The legacy key must never replace account preferences.
+  // 设备本地字段仍然跟随其他标签，包括密钥去除和
+  // storage.clear (. ) 后遗症密钥绝不能取代账户偏好。
   return {
     ...local,
     notification: baseSettings.notification,
@@ -212,7 +212,7 @@ export const updateLocalSettings: LocalSettingsSetter = (key, value) => {
   emitChange();
 };
 
-/** Explicit conversation-only selection; never edits account/base preferences. */
+/** 明确只对口选择。从不编辑账户/基准首选项。 */
 export function selectThreadModel(threadId: string, modelName: string) {
   ensureBaseSettingsLoaded();
   ensureStorageListenerRegistered();
@@ -255,7 +255,7 @@ export function updateThreadSettings<K extends keyof LocalSettings>(
   emitChange();
 }
 
-/** Model availability/default resolution is not an explicit account edit. */
+/** 模式可用/ 默认解析不是明确的账户编辑。 */
 export function resolveThreadContext(
   threadId: string,
   context: Partial<LocalSettings["context"]>,
@@ -265,8 +265,8 @@ export function resolveThreadContext(
     return;
   }
   baseSettings = mergeSettingsSection(baseSettings, "context", context);
-  // Preserve explicit thread overrides, but do not create one from a temporary
-  // fallback: it would mask the account model when a slow GET finally arrives.
+  // 保留显式会话可被覆盖，但不要从临时回退中创建出:
+  // 当一个慢号 GET 最终到达时，它会掩盖账户模式。
   if (getThreadModelSnapshot(threadId) && "model_name" in context) {
     threadModelNames.set(threadId, context.model_name);
     saveThreadModelName(threadId, context.model_name);

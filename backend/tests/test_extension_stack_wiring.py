@@ -15,11 +15,11 @@ from deerflow.extensions.stack import PLACEMENT_ANCHORS
 
 
 def _app_config() -> AppConfig:
-    # AppConfig.sandbox has no default (`use` is a required field), so a bare
-    # AppConfig() always fails pydantic validation in this repo. The brief's
-    # verbatim test code assumed a default-constructible AppConfig; every
-    # other builder test in this suite (e.g. test_lead_agent_model_resolution.py)
-    # supplies this same minimal sandbox stanza for the same reason.
+    # AppConfig.sandbox 没有默认( )`use` 是一个需要的字
+    # 段),所以一个赤裸的 AppConfig() 总是不能在此进行 pydantic
+    # 验证仓库。该简介的逐字记录代码假设默认可构造 AppConfig;
+    # 本套间中其他每个建构者测试( )e.g.
+    # test_lead_agent_model_resolution.py(a) 提供同样最低的沙箱斯通沙为同因。
     return AppConfig(sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
 
 
@@ -280,8 +280,8 @@ def test_core_ordering_table_is_enforced_against_a_real_stack(monkeypatch):
     from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
     from deerflow.extensions import ordering as ordering_mod
 
-    # InputSanitization is the outermost wrapper and ToolErrorHandling sits deep
-    # in the tail, so demanding the reverse is a constraint the real stack breaks.
+    # InputSanitization 是最外层的收发机并
+    # ToolErrorHandling 坐入尾部深处，因此要求倒转是真正的堆放断裂的制约。
     impossible = (
         ordering_mod.OrderingConstraint(
             outer=ToolErrorHandlingMiddleware,
@@ -302,7 +302,7 @@ def test_core_ordering_table_is_enforced_against_a_real_stack(monkeypatch):
 def test_core_ordering_table_passes_on_the_unmodified_stack():
     """The real stack must satisfy the real constraints — otherwise the test
     above would pass for the wrong reason."""
-    _lead_stack()  # must not raise
+    _lead_stack()  # 不得举起
 
 
 def test_ordering_violation_raises_and_names_the_extension():
@@ -317,12 +317,12 @@ def test_ordering_violation_raises_and_names_the_extension():
         assert_ordering(stack, {1: "demo:install"}, constraints)
 
 
-# --- AgentBuildContext.policy -----------------------------------------------
+# -- AgentBuildContext. 政策---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 #
-# Extensions read ctx.policy to adapt metering/behaviour to the limits the
-# host actually enforces. Both builders must fill it from the resolved
-# AppConfig — the field defaults to an all-disabled snapshot, so an omission
-# is silent and hands extensions wrong values.
+# 扩展为 ctx.policy, 以适应主机实
+# 际执行的极限。 两种构建者必须从解析
+# AppConfig 中填充它 —— 字段默认为全残快
+# 照， 因此一个省略是沉默， 手延伸错误的值。
 
 
 class _CtxCapture:

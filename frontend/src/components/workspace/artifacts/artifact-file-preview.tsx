@@ -279,7 +279,7 @@ export function ArtifactFilePreview({
     return (
       <div className="size-full overflow-auto px-4 py-3">
         <SafeStreamdown
-          // Streamdown memoizes blocks by content, not the image URL resolver.
+          // 被递减的记忆按内容来分块，而不是图像 URL 解析器。
           key={JSON.stringify([scrollKey, filepath, threadId, Boolean(isMock)])}
           className="min-w-0"
           {...artifactMarkdownPlugins}
@@ -308,11 +308,11 @@ export function ArtifactFilePreview({
           ref={iframeRef}
           className="min-h-0 w-full flex-1"
           title="Artifact preview"
-          // allow-scripts is needed for the scroll-restoration injected
-          // script (appendHtmlPreviewScrollRestoration) which communicates
-          // via postMessage. allow-same-origin is deliberately omitted: the
-          // opaque origin prevents access to parent.document and cookies,
-          // and postMessage(..., "*") works fine from it.
+          // 允许- scription 需要用于通过 postMessage
+          // 进行通信的卷轴恢复注入脚本
+          // appendHtmlPreviewScrollRestoration. 允许- 相同- 来源被故
+          // 意省略: 不透明来源阻碍访问 parent.document 和
+          // 饼干， postMessage (., " *") 效果也很好。
           sandbox="allow-scripts allow-forms"
           src={currentPreview?.url}
         />

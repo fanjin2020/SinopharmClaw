@@ -1,6 +1,6 @@
 import type { ScheduledTask } from "./types";
 
-/** Literal, case-insensitive title/prompt matching; blank queries match all tasks. */
+/** 字面，大小写不敏感标题/即时匹配。空白查询匹配所有任务。 */
 export function matchesScheduledTaskQuery(
   task: Pick<ScheduledTask, "title" | "prompt">,
   query: string,

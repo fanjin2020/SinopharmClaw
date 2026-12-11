@@ -71,7 +71,7 @@ async def test_async_oversized_structured_payload_is_rejected_before_serializati
         raise AssertionError("Do not serialize oversized MCP payloads on the loop")
 
     message = ToolMessage(id="huge", content="done", tool_call_id="make", artifact={"structured_content": {"opaque": "x" * 1000000}})
-    # Ledger identity uses json.dumps too; only intercept the actual payload.
+    # 编目身份也使用 json.dumps;只截取了实际的请求数据。
     encode = registry.json.dumps
 
     def guarded_encode(value, *args, **kwargs):

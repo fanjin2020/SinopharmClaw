@@ -109,12 +109,12 @@ class TestDeerMemSearch:
         ]
         mgr = _deer_mem_with_facts(facts)
 
-        # Must not raise TypeError during the confidence sort.
+        # 必须在信任时 TypeError 才能提高。
         results = mgr.search("Fact")
 
         assert len(results) == 3
-        # Highest real confidence still sorts first; null (coerced to 0.5) sits
-        # between the 0.9 and 0.2 facts.
+        # 最高真实信心仍然在先。 null (强迫
+        # 到0.5)坐落在0.9和0.2的事实之间。
         assert results[0]["content"] == "Fact high"
         assert {r["content"] for r in results} == {"Fact high", "Fact with null confidence", "Fact low"}
 
@@ -155,11 +155,11 @@ class TestDeerMemSearch:
         ]
         mgr = _deer_mem_with_facts(facts)
 
-        # top_k=1 without category -> the single highest-confidence fact (context, 0.95)
+        # top_k =1 无类别 - > 单一最高信任事实(context, 0.95)
         assert mgr.search("uv", top_k=1)[0]["category"] == "context"
-        # top_k=1 WITH category=preference -> the preference fact (0.9), not
-        # starved by the higher-confidence context facts that would otherwise
-        # occupy the top_k slice first.
+        # top_k =1 WITH 类别=偏好 -
+        # > 偏好事实(0.9),不因高自信背景
+        # 事实而饿死，否则将先占据 top_k 片。
         pref = mgr.search("uv", top_k=1, category="preference")
         assert len(pref) == 1
         assert pref[0]["category"] == "preference"

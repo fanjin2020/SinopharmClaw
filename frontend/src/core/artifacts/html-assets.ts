@@ -7,7 +7,7 @@ const MAX_CSS_DEPTH = 8;
 const MAX_INLINE_BYTES = 24 * 1024 * 1024;
 const EMPTY_RESOURCE = "data:,";
 
-/** Locate CSS URL tokens without treating comments or ordinary strings as URLs. */
+/** 定位 CSS URL 符号，而不将注释或普通字符串作为 URL 处理。 */
 async function rewriteCss(
   css: string,
   replace: (value: string, stylesheet: boolean) => Promise<string>,
@@ -89,7 +89,7 @@ async function rewriteCss(
   return result + css.slice(copied);
 }
 
-/** Follow srcset URL boundaries, including commas within data URLs. */
+/** 遵循srcset URL 边界，包括数据URL内的逗号。 */
 async function rewriteSrcset(
   value: string,
   replace: (url: string) => Promise<string>,
@@ -121,9 +121,9 @@ async function rewriteSrcset(
 }
 
 /**
- * Load only this thread's artifact resources with the parent's session. The
- * sandbox remains opaque; data URLs work across that origin boundary whereas
- * parent-owned Blob URLs are blocked by Chromium's storage partition checks.
+ * 只装入此选项会话用于父会话的产物资源。 沙箱仍然不透明。
+ * 数据 URL 工作跨越源代码边界， 而父公司的 Blob
+ * URL 则被 Chromium 的存储分区检查所封禁。
  */
 export async function prepareHtmlPreview(
   content: string,
@@ -139,7 +139,7 @@ export async function prepareHtmlPreview(
   const route = /^(.*\/api\/threads\/[^/]+\/artifacts\/)/.exec(
     source.pathname,
   )?.[1];
-  // Public demos and non-thread document previews retain their existing path.
+  // 公共演示和非线性文档预览保留了它们现有的路径。
   if (!route || !["http:", "https:"].includes(source.protocol))
     return unchanged;
 
@@ -199,8 +199,8 @@ export async function prepareHtmlPreview(
       return value;
     }
     if (!target) {
-      // An inlined stylesheet has no original URL of its own. Keep resources
-      // outside the allowed route browser-loaded at their original location.
+      // 内置样式表没有自己的原始 URL。 保
+      // 留在允许的路由浏览器的原位置外的资源。
       return resolveRelative ? new URL(value, base).href : value;
     }
     const fragment = target.hash;
@@ -223,8 +223,8 @@ export async function prepareHtmlPreview(
     loading.add(key);
     try {
       controller.signal.throwIfAborted();
-      // A failed optional asset must not trigger the API client's page-wide
-      // login redirect. The top-level document load keeps that auth policy.
+      // 失败的可选资产不能触发客户端的 API 全页
+      // 登录重定向。 顶级文档负载保留了此认证策略。
       const response = await globalThis.fetch(target.href, {
         credentials: "include",
         signal: controller.signal,
@@ -329,7 +329,7 @@ export async function prepareHtmlPreview(
             element.getAttribute("integrity") ?? undefined,
           );
           element.setAttribute("href", rewritten);
-          // Fetch checked the original bytes. Rewritten CSS has a new hash.
+          // 获取已检查的字节。 重写 CSS 时有新散列。
           if (rewritten !== value) element.removeAttribute("integrity");
         }
       }

@@ -1,6 +1,6 @@
 import type { Model, ModelReasoningCapabilities } from "./types";
 
-/** The vocabulary DeerFlow's mode presets and legacy profiles use. */
+/** 词汇 DeerFlow 模式预设和遗留描述文件的使用。 */
 export const GENERIC_REASONING_EFFORTS = [
   "minimal",
   "low",
@@ -11,9 +11,9 @@ export const GENERIC_REASONING_EFFORTS = [
 export type GenericReasoningEffort = (typeof GENERIC_REASONING_EFFORTS)[number];
 
 /**
- * An effort value sent to the Gateway. Provider contracts may add values
- * outside the generic set (for example `max` or `xhigh`), so this stays open
- * while keeping autocomplete for the generic ones.
+ * 发送给网关.提供方合同的功值可能在通用套件(例如
+ * `max` 或 `xhigh` )之外添加价值，
+ * 因此，在为通用套件保持自动完成的同时，仍保持开放。
  */
 export type ReasoningEffortValue = GenericReasoningEffort | (string & {});
 
@@ -34,9 +34,9 @@ const UNSUPPORTED: ModelReasoningCapabilities = {
 };
 
 /**
- * Normalize a model's reasoning capabilities. Prefers the contract projected
- * by the Gateway and falls back to the legacy booleans for older backends, so
- * every caller reads one shape.
+ * 将模型的推理能力正常化。 偏好网关所
+ * 预测的合同， 并回到旧后端的后置布
+ * 林， 所以每个呼叫者都读取一个形状。
  */
 export function getReasoningCapabilities(
   model: Model | null | undefined,
@@ -65,7 +65,7 @@ export function isThinkingRequired(model: Model | null | undefined): boolean {
   return getReasoningCapabilities(model).thinking === "required";
 }
 
-/** Effort values the UI may offer for this model, in display order. */
+/** 努力值 UI 可能为这个模型提供，按显示顺序排列。 */
 export function getReasoningEffortOptions(
   model: Model | null | undefined,
 ): string[] {
@@ -73,13 +73,13 @@ export function getReasoningEffortOptions(
 }
 
 /**
- * Map a requested effort onto a value the model accepts.
+ * 将请求的尝试映射到模型接受的值上。
  *
- * - `undefined` stays `undefined` (the Gateway applies the contract default).
- * - Legacy profiles keep only their advertised generic values. A remembered
- *   contract-only value is dropped when the user switches models.
- * - Declared contracts keep accepted values, map generic values through the
- *   contract's aliases, and otherwise fall back to the contract default.
+ * - `undefined` 留 `undefined` (网关适用合同违约)。
+ * - 遗留配置只保留其公布的通用值。用户切
+ *   换模型时，只保留一个被记住的合同值。
+ * - 已申报的合同保留了公认的价值，通过合同的
+ *   别名绘制通用价值图，否则就回到合同违约。
  */
 export function resolveReasoningEffort(
   model: Model | null | undefined,
@@ -109,8 +109,8 @@ export function resolveReasoningEffort(
 }
 
 /**
- * Clamp a chat mode to what the model supports: no thinking mode on a model
- * without thinking, and never `flash` on a model whose thinking is required.
+ * 将聊天模式刻入模型支持的内容:没有思维模式的模型上没有
+ * 思维模式，从没有 `flash` 刻入需要思维的模型上。
  */
 export function getResolvedMode(
   mode: InputMode | undefined,
@@ -129,7 +129,7 @@ export function getResolvedMode(
   return mode ?? "pro";
 }
 
-/** The effort a mode preset implies, mapped onto the model's contract. */
+/** 模式预设的工程被标注在模型的合同上 */
 export function reasoningEffortForMode(
   mode: InputMode,
   model: Model | null | undefined,

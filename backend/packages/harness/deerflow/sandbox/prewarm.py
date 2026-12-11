@@ -44,9 +44,9 @@ _COMMAND_RE = re.compile(
 )
 _TRACEBACK_RE = re.compile(r"(?:Traceback \(most recent call last\)|^\s*File [\"'].+[\"'], line \d+)", re.MULTILINE)
 
-# Identity keyed and bounded by live speculative handles. A lock, rather than an
-# asyncio semaphore, also covers the isolated subagent loop. No provider IO runs
-# under it. Real tool acquisitions never queue behind this optional budget.
+# 身份由活的投机手柄键入并捆绑。锁而不是一个Ayncio
+# semapore也覆盖了孤立的子智能体循环。编号提供方 IO
+# 运行在它下面。真正的工具获取从来不排在这个可选预算后面。
 _permit_lock = threading.Lock()
 _permits: dict[int, tuple[SandboxProvider, int]] = {}
 
@@ -119,13 +119,13 @@ class SandboxPrewarm:
             sandbox = config.sandbox
             if not getattr(sandbox, "prewarm", False) or not sandbox.use.endswith(":AioSandboxProvider"):
                 return None
-            # Startup policy is run-scoped, but authorization must be fresh;
-            # claiming later does not replace the ordinary tool's fresh gate.
+            # 启动政策是运行范围，但授权必须是新鲜的;
+            # 声称以后不会取代普通工具的新门。
             await authorize_sandbox_execution_async(context=self.context, app_config=await safe_app_config_async())
             self.provider = get_initialized_sandbox_provider()
             if self.provider is None:
-                # Only AIO opts in here; its constructor performs filesystem and
-                # backend setup, so keep that work off the model's event loop.
+                # 只有 AIO 选择在此。它的构造器执行文件系
+                # 统和后端设置，所以保持该模型的事件回路的工作。
                 self.provider = await run_sync_lifecycle_operation(get_sandbox_provider)
             self.manager = get_sandbox_lease_manager(self.provider)
             limit = getattr(sandbox, "prewarm_max_concurrent", 1)
@@ -166,7 +166,7 @@ class SandboxPrewarm:
             try:
                 await self.task
             except asyncio.CancelledError:
-                pass  # The manager reconciles any provider result before this.
+                pass  # 经理在此之前核对任何提供方结果。
             finally:
                 if self.manager is not None:
                     try:
@@ -174,22 +174,22 @@ class SandboxPrewarm:
                     except AcquireSerializerClosed:
                         if get_initialized_sandbox_provider() is self.provider:
                             raise
-                        # Provider reset/shutdown already detached its manager.
-                        # That lifecycle owns its remaining clients; raw release
-                        # here could close a sibling still using the old provider.
+                        # 提供方重设/下沉已经拆卸了它的管理器。
+                        # 生命周期拥有剩下的客户。 原始释放在这里
+                        # 可以关闭一个仍然使用旧的提供方的兄弟姐妹。
                         logger.debug("Prewarm provider detached; its lifecycle owns final cleanup")
         finally:
             self._return_permit()
-            # A closed marker prevents repeated speculation in goal continuations
-            # without retaining the authorization/config snapshot indefinitely.
+            # 封闭的标记可以防止在目标续作中重复猜
+            # 测，而不会无限期地保留授权/配置快照。
             self.context.clear()
 
     async def close(self) -> None:
         self.closed = True
         if self._cleanup_task is None:
             self._cleanup_task = asyncio.create_task(self._cleanup(), name=f"sandbox-prewarm-cleanup:{self.owner_id}")
-        # after_agent and the execution finally may both arrive here. Keep the
-        # same task reachable through repeated cancellation and reentrant cleanup.
+        # after_agent,执行最终可能同时到达这里。
+        # 通过重复取消和再入清理来保持同一任务可达到。
         await await_drained(self._wait_for_cleanup())
 
     async def _wait_for_cleanup(self) -> None:

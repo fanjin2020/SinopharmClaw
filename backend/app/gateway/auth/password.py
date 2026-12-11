@@ -52,8 +52,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
         return bcrypt.checkpw(plain_password.encode("utf-8"), bcrypt_hash.encode("utf-8"))
     except ValueError:
-        # bcrypt raises ValueError for malformed or corrupt hashes (e.g., invalid salt).
-        # Fail closed rather than crashing the request.
+        # bcrypt 抬高 ValueError 对于不整形或腐败的散列物 e.g,无效盐).
+        # 失败时拒绝访问而不是崩溃请求。
         return False
 
 

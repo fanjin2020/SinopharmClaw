@@ -16,8 +16,8 @@ def _head_and_marker(result: str) -> tuple[str, str]:
     idx = result.rfind("... [truncated:")
     assert idx != -1, "truncation marker missing"
     marker = result[idx:]
-    # Complete-line cuts keep the source newline; character cuts insert one
-    # solely to separate the marker from the partial source line.
+    # 整行切开保留出自新行。字符切开插入
+    # 一条，仅将标记从部分出自行相分离。
     head_end = idx - 1 if "cut inside line" in marker else idx
     return result[:head_end], marker
 
@@ -40,7 +40,7 @@ def _line_containing(output: str, char_index: int) -> int:
 
 
 # ---------------------------------------------------------------------------
-# _truncate_bash_output
+# _truncate_bash_output (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -80,7 +80,7 @@ class TestTruncateBashOutput:
         not silently discard failure status — the floor keeps it."""
         result = _truncate_bash_output("1 passed\nExit Code: 1", 10)
         assert result.endswith("\nExit Code: 1")
-        assert len(result) <= 32  # the marker-preserving floor
+        assert len(result) <= 32  # 标记保留层
 
     def test_small_limit_without_marker_uses_the_floor(self):
         result = _truncate_bash_output("x" * 500, 10)
@@ -128,18 +128,18 @@ class TestTruncateBashOutput:
     def test_skipped_chars_count_is_correct(self):
         output = "A" * 25000
         result = _truncate_bash_output(output, 20000)
-        # Extract the reported skipped count and verify it equals len(output) - kept.
-        # (kept = max_chars - marker_max_len, where marker_max_len is computed from
-        # the worst-case marker string — so the exact value is implementation-defined,
-        # but it must equal len(output) minus the chars actually preserved.)
+        # 提取所报跳过的次数并验证其等同为 len(输出) - 保存。
+        # (kept = max_chars - marker_max_len,其中
+        # marker_max_len 是从最坏的标记字符串中计算出来的——所以
+        # 确切的数值是执行定义的，但它必须等于len(输出)减去实际保存的字符。 )
         import re
 
         m = re.search(r"(\d+) chars skipped", result)
         assert m is not None
         reported_skipped = int(m.group(1))
-        # Verify the number is self-consistent: head + skipped + tail == total
+        # 检查数量一致性，即 head + skipped + tail == total。
         assert reported_skipped > 0
-        # The marker reports exactly the chars between head and tail
+        # 标记精确地报告头和尾之间的字符
         head_and_tail = len(output) - reported_skipped
         assert result.startswith(output[: head_and_tail // 2])
 
@@ -148,7 +148,7 @@ class TestTruncateBashOutput:
         assert _truncate_bash_output(output, 0) == output
 
     def test_50_50_split(self):
-        # head and tail should each be roughly max_chars // 2
+        # 头和尾应该各有各的 max_chars // 2
         output = "H" * 20000 + "M" * 10000 + "T" * 20000
         result = _truncate_bash_output(output, 20000)
         assert result[:100] == "H" * 100
@@ -157,9 +157,9 @@ class TestTruncateBashOutput:
     def test_small_max_chars_does_not_crash(self):
         output = "A" * 1000
         result = _truncate_bash_output(output, 10)
-        # Limits below the marker-preserving floor (32) are raised so a
-        # failing command's exit marker always fits; see
-        # _BASH_OUTPUT_MIN_LIMIT_CHARS.
+        # 低于保留标记所需长度 32 的上限会被提高，确
+        # 保失败命令的退出标记完整。参见
+        # _BASH_OUTPUT_MIN_LIMIT_CHARS。
         assert len(result) <= 32
 
     def test_result_never_exceeds_max_chars_various_sizes(self):
@@ -170,7 +170,7 @@ class TestTruncateBashOutput:
 
 
 # ---------------------------------------------------------------------------
-# _truncate_read_file_output
+# _truncate_read_file_output (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -218,8 +218,8 @@ class TestTruncateReadFileOutput:
         assert "end_line" in result
 
     def test_marker_reports_the_line_the_cut_lands_in(self):
-        # Shape from #5475: a multi-line file whose old marker gave only a
-        # character count, leaving the model to compute the resume line.
+        # 从#5475:一个多行文件，其旧的标记
+        # 只给出了字符计数，留下模型来计算复行。
         output = "".join(f"def fn_{i}():\n    return {i}\n" for i in range(3000))
         result = _truncate_read_file_output(output, 50000)
         head, marker = _head_and_marker(result)
@@ -227,14 +227,14 @@ class TestTruncateReadFileOutput:
         total_lines = output.count("\n")
         assert f"of {total_lines} lines" in marker
         assert f"start_line={cut_line}" in marker
-        # The no-gap contract: the reported line is the one holding the first
-        # hidden character (computed independently from line spans).
+        # 无差距合同:报告线是持有第一个
+        # 隐藏字符(计算时独立于行跨)的。
         assert _line_containing(output, len(head)) + 1 == cut_line
 
     def test_first_hidden_character_always_belongs_to_reported_line(self):
-        # Whatever size the cut lands at — mid-line or exactly after a
-        # newline — the reported line is the one holding the first hidden
-        # character, so resuming at start_line=<reported> leaves no gap.
+        # 无论割取地大小如何，中线或正过一线后，报告的取取
+        # 地线是第一个隐藏的取地线，因此恢复到
+        # start_line " 已取取出地",没有留下任何空白。
         lines = [f"line-{i}-with-padding\n" for i in range(1, 3001)]
         output = "".join(lines)
         for max_chars in [1000, 5000, 20000, 50000]:
@@ -254,20 +254,20 @@ class TestTruncateReadFileOutput:
         assert f"of {output.count(chr(10))}" in marker
 
     def test_ranged_read_reports_absolute_lines(self):
-        # Ranged reads hand a slice to the truncator; reported lines must be
-        # absolute file lines or the resume hint loops back onto the slice's
-        # own start (the repro from the #5478 review: start_line=831 kept
-        # suggesting start_line=831 forever).
+        # 范围读取切片到切片符。报告行必须是绝对的文件
+        # 行或恢复提示回回切片自始(从#5478评论中
+        # 重写出: start_line =831一直
+        # 暗示 start_line =831永远).
         slice_lines = [f"row-{i}-content\n" for i in range(1, 5171)]
         slice_output = "".join(slice_lines)
-        offset = 830  # slice starts at absolute line 831
+        offset = 830  # 切片从绝对行 831 开始
         result = _truncate_read_file_output(slice_output, 50000, line_offset=offset)
         head, marker = _head_and_marker(result)
         absolute_cut = offset + _line_containing(slice_output, len(head)) + 1
         absolute_last = offset + len(slice_lines)
         assert f"of {offset + 1}-{absolute_last} lines" in marker
         assert f"start_line={absolute_cut}" in marker
-        assert absolute_cut > offset + 1  # resume strictly advances
+        assert absolute_cut > offset + 1  # 严格恢复预付款
 
     def test_ranged_read_zero_offset_keeps_full_read_semantics(self):
         output = "".join(f"line-{i}-with-padding\n" for i in range(3000))
@@ -297,17 +297,17 @@ class TestTruncateReadFileOutput:
         result = _truncate_read_file_output(output, 50000)
         kept_text = result[: result.index("... [truncated:")]
         shown = kept_text.count("\n")
-        # What read_file(start_line=shown + 1) returns is exactly the unread remainder.
+        # 何 read_file start_line =shown + 1) 返回正是未读的剩余部分。
         assert output[len(kept_text) :] == "\n".join(lines[shown:]) + "\n"
 
     def test_long_line_at_the_cut_falls_back_to_a_char_cut_that_names_the_line(self):
         output = "a\nb\n" + "X" * 60000
         result = _truncate_read_file_output(output, 50000)
         assert result.startswith("a\nb\nXXXX")
-        assert result.count("X") > 49000  # the line boundary at char 4 is not used: it would drop the whole budget
+        assert result.count("X") > 49000  # 切入时不使用线条边界:它会降低整个预算
         assert f"of {len(output)} chars" in result
         assert "cut inside line 3 of 3 lines" in result
-        # Re-reading line 3 could only be truncated to the same head, so it is not offered as the continuation.
+        # 复读3号线只能被截到同名站头，因此不作为续站提供。
         assert "Continue with start_line" not in result
         assert "longer than a read can return" in result and "cut -c" in result
         assert "start_line/end_line" in result
@@ -315,10 +315,10 @@ class TestTruncateReadFileOutput:
 
     def test_fallback_names_the_line_when_it_fits_a_fresh_read(self):
         lines = [f"line {i}" for i in range(1, 2001)]
-        lines[1499] = "L" * 6000  # a long line at the cut, but one a fresh read can return whole
+        lines[1499] = "L" * 6000  # 切出一行长，但一行新读可以回整行
         output = "\n".join(lines) + "\n"
-        # The cut lands about 5,000 chars into the long line: past the 4,096-char slack, so the
-        # boundary is not used, while the whole 6,000-char line still fits a fresh read.
+        # 被切割出约5000个花瓶入长线:经过了4,096个花筒的懒惰，所以没
+        # 有使用分界线，而整个6000个花桶的花筒仍然适合取出一款新鲜的读物。
         max_chars = len("\n".join(lines[:1499])) + 1 + 5000 + 300
         result = _truncate_read_file_output(output, max_chars)
         assert "cut inside line 1500 of 2000 lines" in result
@@ -327,7 +327,7 @@ class TestTruncateReadFileOutput:
 
     def test_ranged_read_marker_uses_file_line_numbers(self):
         lines = [f"line {i} " + "y" * (i % 50) for i in range(1, 3001)]
-        # A ranged read from line 744 returns the file's lines 744.., renumbered from 1 by the provider.
+        # 范围从第744行返回文件的行744. 从第1行提供方重新编号。
         output = "\n".join(lines[743:]) + "\n"
         result = _truncate_read_file_output(output, 50000, line_offset=743)
         kept_text = result[: result.index("... [truncated:")]
@@ -342,10 +342,10 @@ class TestTruncateReadFileOutput:
         assert "cut inside line 13 of 11-13 lines" in result
 
     def test_a_line_exactly_as_long_as_the_budget_is_kept_as_a_complete_line(self):
-        # Sweep budgets around the marker size so that for some max_chars the
-        # first line's newline sits exactly at the char budget. A named
-        # continuation must always move past line 1; naming line 1 again would
-        # send the model in a circle.
+        # 绕着标记大小扫地预算，以便一些
+        # max_chars 第一行的新线完全坐落在
+        # Char预算上。 命名的续作必须总是移动过
+        # 一行。命名一行再次会将模型以圆形发送出。
         output = "\n".join("x" * 40 for _ in range(100)) + "\n"
         seen_boundary_at_40 = False
         for max_chars in range(200, 420):
@@ -365,7 +365,7 @@ class TestTruncateReadFileOutput:
         assert seen_boundary_at_40
 
     def test_a_ranged_read_never_names_its_own_first_line_as_the_continuation(self):
-        output = "\n".join("x" * 40 for _ in range(100)) + "\n"  # the provider's slice for start_line=2
+        output = "\n".join("x" * 40 for _ in range(100)) + "\n"  # 编号提供方切片为 start_line=2
         for max_chars in range(200, 420):
             result = _truncate_read_file_output(output, max_chars, line_offset=1)
             if result == output:
@@ -376,14 +376,14 @@ class TestTruncateReadFileOutput:
 
     def test_fallback_offers_a_single_line_read_when_only_the_line_alone_fits(self):
         tail = "".join(f"tail {i}\n" for i in range(200))
-        # Longer than what a read carrying a marker keeps, but not longer than max_chars:
-        # read_file(start_line=2, end_line=2) returns it whole.
+        # 超过一个持标记的读数，但不超过 max_chars:
+        # read_file start_line =2, end_line =2)回还了整个。
         output = "a\n" + "y" * 49900 + "\n" + tail
         result = _truncate_read_file_output(output, 50000)
         assert "cut inside line 2 of 202 lines" in result
         assert "Read that line whole with start_line=2, end_line=2, then continue with start_line=3" in result
         assert _truncate_read_file_output("y" * 49900, 50000) == "y" * 49900
-        # Longer than max_chars: no read_file call can return it, so bash is the only honest pointer.
+        # 长于 max_chars:不 read_file 呼叫可以还回，所以击是唯一的诚实指针。
         output = "a\n" + "y" * 50001 + "\n" + tail
         result = _truncate_read_file_output(output, 50000)
         assert "Continue with start_line" not in result and "Read that line whole" not in result
@@ -398,14 +398,14 @@ class TestTruncateReadFileOutput:
             assert not result.startswith("0001")
 
     def test_a_joined_slice_counts_an_empty_last_line(self):
-        # Providers return a ranged read as lines joined with newlines, so a
-        # trailing newline there is an empty last line, not a terminator.
+        # 提供方返回一个读取的行与新行相接的行，所以后
+        # 行的新行有一行空去的最后一行，而不是终结行。
         lines = [f"line {i} " + "y" * (i % 50) for i in range(1, 3000)] + [""]
-        output = "\n".join(lines)  # 3000 lines ending with a blank one
+        output = "\n".join(lines)  # 3 000行以空白行结尾
         result = _truncate_read_file_output(output, 50000, line_offset=1, joined_lines=True)
         assert "of 2-3001 lines" in result
         result = _truncate_read_file_output(output + "\n", 50000)
-        assert "of 3000 lines" in result  # a whole-file read: the trailing newline terminates the last line
+        assert "of 3000 lines" in result  # 完整文件读取: 后继的新行终止了最后一行
 
     def test_single_line_read_form_names_no_continuation_after_the_last_line(self):
         result = _truncate_read_file_output("a\n" + "y" * 50000, 50000)
@@ -415,12 +415,12 @@ class TestTruncateReadFileOutput:
         assert "Read that line whole with start_line=2, end_line=2, then continue with start_line=3]" in result
 
     def test_single_line_read_form_keeps_naming_the_next_line_for_a_bounded_slice(self):
-        # A ranged read's slice may stop before the end of the file (an
-        # end_line below its length), so the line after its last line can
-        # still exist; naming it costs at most a harmless "exceeds file length".
+        # 被读取的切片可能在文件末端之前停止(长度低于其后
+        # 一行 end_line ),因此其最后一行后一行
+        # 仍然可以存在。最多以无害"超过文件长度"来命名。
         result = _truncate_read_file_output("a\n" + "y" * 50000, 50000, line_offset=1000, joined_lines=True, ends_at_eof=False)
         assert "Read that line whole with start_line=1002, end_line=1002, then continue with start_line=1003]" in result
-        # A start_line-only read runs to the end of the file, so its last line is the file's last line.
+        # A start_line - 只读到文件的结尾，所以其最后一行是文件的最后一行。
         result = _truncate_read_file_output("a\n" + "y" * 50000, 50000, line_offset=1000, joined_lines=True, ends_at_eof=True)
         assert "Read that line whole with start_line=1002, end_line=1002]" in result
 
@@ -431,7 +431,7 @@ class TestTruncateReadFileOutput:
         assert "of 3000 lines" in result
 
     def test_tail_is_not_preserved(self):
-        # head-truncation: tail should be cut off
+        # 头-下:尾部应被切去
         output = "H" * 50000 + "TAIL_SHOULD_NOT_APPEAR"
         result = _truncate_read_file_output(output, 50000)
         assert "TAIL_SHOULD_NOT_APPEAR" not in result
@@ -449,7 +449,7 @@ class TestTruncateReadFileOutput:
 
 
 # ---------------------------------------------------------------------------
-# _truncate_ls_output
+# _truncate_ls_output (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 

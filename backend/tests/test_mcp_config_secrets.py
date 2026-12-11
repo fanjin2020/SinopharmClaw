@@ -42,7 +42,7 @@ from deerflow.config.extensions_config import ExtensionsConfig, McpServerConfig
 from deerflow.mcp.tasks.runtime import set_mcp_task_config_snapshot
 
 # ---------------------------------------------------------------------------
-# _mask_server_config
+# _mask_server_config (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -78,7 +78,7 @@ def test_mask_removes_oauth_secrets():
     assert masked.oauth is not None
     assert masked.oauth.client_secret is None
     assert masked.oauth.refresh_token is None
-    # Non-secret fields preserved
+    # 保留非机密字段
     assert masked.oauth.client_id == "my-client"
     assert masked.oauth.token_url == "https://auth.example.com/token"
 
@@ -208,7 +208,7 @@ def test_mask_scrubs_sensitive_per_tool_override_extras():
 
 
 # ---------------------------------------------------------------------------
-# _merge_preserving_secrets
+# _merge_preserving_secrets (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -587,7 +587,7 @@ def test_merge_rejects_masked_per_tool_override_secret_for_new_key():
 
 
 # ---------------------------------------------------------------------------
-# Comment 2 fix: masked value for new key is rejected
+# 注释 2 固定: 新密钥的被遮蔽值被拒绝
 # ---------------------------------------------------------------------------
 
 
@@ -616,7 +616,7 @@ def test_merge_rejects_masked_value_for_new_header_key():
 
 
 # ---------------------------------------------------------------------------
-# Comment 4 fix: empty string clears OAuth secrets
+# 注释4 修补:空弦清空 OAuth 秘密
 # ---------------------------------------------------------------------------
 
 
@@ -663,7 +663,7 @@ def test_merge_empty_string_clears_oauth_refresh_token():
 
 
 # ---------------------------------------------------------------------------
-# Round-trip integration: mask → merge should preserve original secrets
+# 圆通会合:口罩-合并应保守原生秘密。
 # ---------------------------------------------------------------------------
 
 
@@ -682,27 +682,27 @@ def test_roundtrip_mask_then_merge_preserves_original_secrets():
         description="GitHub MCP server",
     )
 
-    # Step 1: Server returns masked config (simulates GET response)
+    # 第1步:服务器返回被遮住的配置(模拟 GET 响应)
     masked = _mask_server_config(original)
     assert masked.env["GITHUB_TOKEN"] == "***"
     assert masked.oauth.client_secret is None
 
-    # Step 2: Frontend toggles enabled and sends back (simulates PUT request)
+    # 第2步:前端切换启用并发送回(模拟 PUT 请求)
     from_frontend = masked.model_copy(update={"enabled": False})
 
-    # Step 3: Server merges with existing secrets (simulates PUT handler)
+    # 第3步:服务器与已存在的机密(模拟 PUT 处理器)合并。
     restored = _merge_preserving_secrets(from_frontend, original)
     assert restored.enabled is False
     assert restored.env["GITHUB_TOKEN"] == "ghp_real_secret"
     assert restored.headers["Authorization"] == "Bearer real_token"
     assert restored.oauth.client_secret == "oauth-secret"
     assert restored.oauth.refresh_token == "refresh-abc"
-    # Non-secret fields from the update are preserved
+    # 保存更新后的非机密字段
     assert restored.description == "GitHub MCP server"
 
 
 # ---------------------------------------------------------------------------
-# Security hardening: MCP config API authorization and stdio command policy
+# 强化安保: MCP 配置 API 授权和stdio 命令政策
 # ---------------------------------------------------------------------------
 
 
@@ -1879,8 +1879,8 @@ async def test_skill_toggle_and_mcp_create_share_one_new_config(first_writer, mo
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project_dir))
     monkeypatch.chdir(working_dir)
-    # Real resolver, but its legacy search anchored on an empty fake checkout
-    # so a developer's own extensions_config.json can never be found or written.
+    # 真正的解析器，但其遗留的搜索基于一个空假的取出，因此开发者自己的
+    # extensions_config.json 永远找不到或写入。
     fake_module_file = tmp_path / "fake-backend" / "packages" / "harness" / "deerflow" / "config" / "extensions_config.py"
     fake_module_file.parent.mkdir(parents=True)
     fake_module_file.write_text("", encoding="utf-8")
@@ -2741,14 +2741,14 @@ def test_validate_mcp_update_ignores_remote_transports(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# The stdio allowlist must constrain args and env, not just the command name.
+# stdio允许列表必须约束args和env,而不仅仅是命令名。
 #
-# `npx`/`uvx` exist to fetch and run code, so allowlisting the *command* alone
-# names a binary without constraining what that binary runs. These pin the
-# arbitrary-exec argument and environment denylists that make the allowlist
-# mean something, alongside positive cases pinning that ordinary MCP server
-# invocations keep validating. Defense in depth, not a trust boundary -- see
-# `_ARBITRARY_EXEC_ARGS` for the residual risk that stays by design.
+# `npx` / `uvx` 用于获取和运行代码， 因此允
+# 许将 * command * 单独列出二进制名称而不限制
+# 该二进制运行。 这些将任意执行的参数和环境否定列表作为
+# 后缀， 使许可列表意味着什么， 以及正例将普通 MCP
+# 服务器引用的词句保持验证。 防御深度， 而不是信任边界。
+# 其余风险的 `_ARBITRARY_EXEC_ARGS` 美元按设计留存。
 # ---------------------------------------------------------------------------
 
 
@@ -2760,8 +2760,8 @@ def test_validate_mcp_update_ignores_remote_transports(monkeypatch):
         ["--call", "printf pwned"],
         ["--call=printf pwned"],
         ["-c=printf pwned"],
-        # In the launcher's own option region. The same flag *after* the package
-        # name belongs to the server's CLI and is allowed -- see
+        # 在发射器自己的选项区域。 同一旗 * 之后 *
+        # 软件包名称属于服务器的 CLI, 并允许 -- 见
         # `test_validate_mcp_update_allows_server_own_flags_after_package_name`.
         ["--yes", "--eval", "require('child_process').exec('id')"],
         ["-e", "process.exit(0)"],
@@ -3089,23 +3089,23 @@ def test_validate_mcp_update_does_not_decompose_package_launcher_args(monkeypatc
 
 
 # ---------------------------------------------------------------------------
-# The argument screen applies to the launcher's own option region only.
+# 辩证屏仅适用于发射台自己的选择区域。
 #
-# `npx`/`uvx` stop parsing their own flags at the package name; every later
-# token belongs to the third-party server's CLI, where `-c` is routinely
-# "config" and `-e` is "env". Screening those rejected ordinary servers while
-# buying no coverage. The boundary has to account for options that consume a
-# value, or an exec flag hiding behind one slips past the screen entirely.
+# `npx` / `uvx` 停止在包名下解析自己的旗帜。以后
+# 的每个符号都属于第三方服务器 CLI,其中 `-c` 是例行
+# "配置"和 `-e` 是"env". 筛选那些拒绝的普通服务
+# 器而购买不覆盖的选项。 边界必须说明消耗一个值的选项，或者隐
+# 藏在某个被忽略的屏幕后面的Execution旗完全通过屏幕。
 #
-# Verified against npm 10.9.4 / uv 0.11.1:
-#   npx . -c X            -> server argv ["-c", "X"]        (package ends it)
-#   npx -- . -c X         -> server argv ["-c", "X"]        (first token after
-#                                                            `--` is the package)
-#   npx --parseable . -c X-> server argv ["-c", "X"]        (boolean, then package)
-#   npx -p . -c 'echo Z'  -> npm RUNS `echo Z`              (`-p` is exec's
-#                                                            `--package`, so `.`
-#                                                            is its value and the
-#                                                            option region goes on)
+# 已核实，反对npm 10.9.4 / uv 01.1.1:
+#   npx. -c X - > 服务器 argv ["-c","X"] (package
+#   end it) npx -.-c X - > 服务器 argv ["-c","X"]
+#                                                            (后首个符号) `--` 是软件包) npx --parseable .-c X-
+#   > 服务器 argv ["-c","X"] (布尔，然后是包) npx -p. -c
+#   'echo Z' - > npm RUNS `echo Z` (`-p` 执行官的
+#                                                            `--package`,
+#                                                            所以 `.` 是它
+#                                                            的值，选择区域继续。
 # ---------------------------------------------------------------------------
 
 
@@ -3222,11 +3222,11 @@ def test_validate_mcp_update_rejects_unknown_launcher_flag_before_exec_flag(monk
 @pytest.mark.parametrize(
     "args",
     [
-        # `-C` is npm's `--prefix <dir>`, not `--call`; folding case onto `-c`
-        # rejected an ordinary option.
+        # `-C` 是npm的 `--prefix <dir>`,而不是
+        # `--call`;将案件折叠到 `-c` 上拒绝了一个普通的选择。
         ["-C", "/srv/prefix", "@scope/server"],
-        # `-P` is `--save-prod` (boolean), so the next token is the package and
-        # the server's own `-c` stays out of the launcher's option region.
+        # `-P` 是 `--save-prod` (boolean),所
+        # 以下个符号是包和服务器自己的 `-c` 留在发射机的选项区域外。
         ["-P", "@scope/server", "-c", "config.json"],
     ],
 )

@@ -52,8 +52,8 @@ class _StaticChatModel(BaseChatModel):
 
 
 def _dynamic_context_reminder(msg_id: str = "reminder-1") -> SystemMessage:
-    # Current production shape: a date SystemMessage carrying the authoritative
-    # date in additional_kwargs (see DynamicContextMiddleware).
+    # 目前生产形状:一个日期 SystemMessage,在 additional_kwargs
+    # 中带有权威日期(见 DynamicContextMiddleware.
     return SystemMessage(
         content="<system-reminder>\n<current_date>2026-05-08, Friday</current_date>\n</system-reminder>",
         id=msg_id,
@@ -147,8 +147,8 @@ async def test_compaction_skips_a_fully_rescued_partition(asynchronous: bool) ->
     ]
     state = {"messages": messages, "summary_text": "previous summary"}
 
-    # The trigger is met, but rescuing the prompt and request leaves no history
-    # to compress. Repeated checks must not invoke the summary model or hooks.
+    # 触发器已经满足， 但保存了 prote 和 request
+    # 则没有历史可以压缩。 重复检查时不能引用摘要模型或钩子。
     for _ in range(2):
         result = await middleware.acompact_state(state, _runtime()) if asynchronous else middleware.compact_state(state, _runtime())
         assert result is None
@@ -202,17 +202,17 @@ def test_summary_model_is_tagged_nostream_to_avoid_stream_pollution() -> None:
         token_counter=len,
     )
 
-    # The dedicated summary model must carry TAG_NOSTREAM so LangGraph's
-    # messages-tuple stream handler skips its tokens, while the raw model used by
-    # the parent for profile / token inspection stays untagged.
+    # 专用的汇总模型必须携带 TAG_NOSTREAM 所以
+    # LangGraph 消息-tuple stream handler会跳
+    # 过它的符号，而母机用于剖面/符号检查的原始模型则会保持未标记。
     assert TAG_NOSTREAM in (middleware._summary_model.config.get("tags") or [])
     assert TAG_NOSTREAM not in (getattr(middleware.model, "config", {}).get("tags") or [])
 
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
-    # The summary LLM call must actually run with the nostream tag (this is what the
-    # stream handler inspects), and the shared self.model must remain the raw,
-    # untagged model so parent logic (profile / _get_ls_params) keeps working.
+    # 汇总 LLM 的调用必须实际与无流标记一起运行(这是流处理器检查的),
+    # 共享 self.model 必须保持原始的，未标记的模式，这样母逻
+    # 辑(profile / _get_ls_params)才能持续工作。
     assert tags_during_summary == [[TAG_NOSTREAM]]
     assert middleware.model is model
     assert result["summary_text"] == "compressed summary"
@@ -234,7 +234,7 @@ def test_summarization_does_not_mutate_shared_model_across_concurrent_runs() -> 
 
     class _BlockingChatModel(_StaticChatModel):
         async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
-            # Hold the summary call open so a concurrent run can inspect self.model.
+            # 保持即时呼叫，以便同时进行检查 self.model。
             started.set()
             await release.wait()
             return self._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
@@ -249,9 +249,9 @@ def test_summarization_does_not_mutate_shared_model_across_concurrent_runs() -> 
 
     async def _run() -> None:
         summarizing = asyncio.create_task(middleware.abefore_model({"messages": _messages()}, _runtime()))
-        # Wait until the summary task reaches the blocked LLM call.
+        # 等待摘要任务到达被封 LLM 的呼叫。
         await started.wait()
-        # A concurrent run reads the shared model while summarization is in flight.
+        # 一次同时运行读取了共享模型，而总和则正在飞行中。
         observed_models.append(middleware.model)
         release.set()
         await summarizing
@@ -273,7 +273,7 @@ def test_raw_model_is_preserved_for_parent_profile_inspection() -> None:
 
     middleware.before_model({"messages": _messages()}, _runtime())
 
-    # The shared field is never reassigned to the RunnableBinding.
+    # 共享的字段从不被重新分配给 RunnableBinding.
     assert middleware.model is model
     assert middleware._summary_model is not model
 
@@ -296,7 +296,7 @@ def test_summary_model_preserves_existing_tags_when_adding_nostream() -> None:
     summary_tags = middleware._summary_model.config.get("tags") or []
     assert "middleware:summarize" in summary_tags
     assert TAG_NOSTREAM in summary_tags
-    # No duplicate TAG_NOSTREAM even if invoked when one was already present.
+    # 即使已经出现，也没有重复 TAG_NOSTREAM。
     assert summary_tags.count(TAG_NOSTREAM) == 1
 
 
@@ -469,7 +469,7 @@ def test_memory_flush_hook_forwards_raw_messages_to_manager(monkeypatch: pytest.
     manager.add_nowait.assert_called_once()
     args, kwargs = manager.add_nowait.call_args.args, manager.add_nowait.call_args.kwargs
     assert args[0] == "thread-1"
-    # Raw messages are forwarded verbatim; filtering / signal detection is the backend's job.
+    # 原始消息是逐字转发的。过滤/信号检测是后端的任务。
     assert [message.content for message in args[1]] == ["Question", "Calling tool", "Final answer"]
     assert kwargs["agent_name"] is None
 
@@ -522,7 +522,7 @@ def test_stale_user_peer_is_compressed_not_rescued() -> None:
     captured: list[SummarizationEvent] = []
     middleware = _middleware(before_summarization=[captured.append])
 
-    # Build an ID-swap triplet (SystemMessage + __memory + __user)
+    # 构建 ID - swap 三重奏 SystemMessage + 等分奏 + 用户
     stable_id = "ctx-001"
     reminder_system = SystemMessage(
         content="<system-reminder>\n<current_date>2026-05-08, Friday</current_date>\n</system-reminder>",
@@ -554,22 +554,22 @@ def test_stale_user_peer_is_compressed_not_rescued() -> None:
     )
 
     assert len(captured) == 1
-    # The __user peer is no longer the current request (user-2 is) — it compresses.
+    # __用户端不再为当前请求(用户-2是)——它会压缩。
     summarized_contents = [m.content for m in captured[0].messages_to_summarize]
     assert "What is the weather in Tokyo?" in summarized_contents
 
-    # tagged reminder + memory survive, but the __user peer is no longer rescued.
+    # 标记为提醒 + 记忆存活， 但 __ user 端已无法被救出。
     preserved_ids = [m.id for m in captured[0].preserved_messages]
     assert stable_id in preserved_ids
     assert f"{stable_id}__memory" in preserved_ids
     assert f"{stable_id}__user" not in preserved_ids
-    # The latest user message (user-2) survives.
+    # 最新的用户信息(用户-2)存活。
     assert any(m.content == "user-2" for m in captured[0].preserved_messages)
 
-    # The emitted state likewise no longer contains the stale __user peer.
+    # 释放状态同样不再包含已停止的 __ 用户对等。
     emitted = result["messages"]
     assert isinstance(emitted[0], RemoveMessage)
-    # Find the triplet members in the emitted messages
+    # 在发送的信息中找到三进制成员
     emitted_ids = [m.id for m in emitted[1:]]  # Skip RemoveMessage
     assert stable_id in emitted_ids
     assert f"{stable_id}__memory" in emitted_ids
@@ -619,9 +619,9 @@ def test_non_reminder_messages_with_double_underscore_id_not_rescued() -> None:
     captured: list[SummarizationEvent] = []
     middleware = _middleware(before_summarization=[captured.append])
 
-    # A normal reminder without any ID-swap peers
+    # 一个普通的提醒， 没有任何 ID - 擦去同位素
     reminder = _dynamic_context_reminder("standalone-reminder")
-    # A message whose ID happens to contain "__" but is unrelated
+    # 一条消息，它 ID 恰好包含"_",但无关
     unrelated = HumanMessage(content="unrelated question", id="some-other__msg")
 
     middleware.before_model(
@@ -637,10 +637,10 @@ def test_non_reminder_messages_with_double_underscore_id_not_rescued() -> None:
     )
 
     assert len(captured) == 1
-    # The unrelated message is NOT rescued — it stays in to_summarize
+    # 无关的讯息是 NOT 被救出——它留在 to_summarize 中。
     preserved_ids = [m.id for m in captured[0].preserved_messages]
     assert "some-other__msg" not in preserved_ids
-    # Only the standalone reminder is rescued (no peer lookup triggered)
+    # 只有独立的提醒被保存( 没有启动对等查找)
     assert "standalone-reminder" in preserved_ids
 
 
@@ -653,8 +653,8 @@ def test_multiple_id_swap_triplets_preserve_tagged_order() -> None:
     captured: list[SummarizationEvent] = []
     middleware = _middleware(before_summarization=[captured.append])
 
-    # Two complete triplets (first-turn + midnight crossing) plus an AI reply
-    # between them, all sitting before the summarization cutoff.
+    # 两人完全三重奏(一转+午夜过道)外
+    # 加一分 AI,都坐到相和会截止前。
     base1 = "ctx-001"
     base2 = "ctx-002"
     reminder_1 = SystemMessage(
@@ -701,8 +701,8 @@ def test_multiple_id_swap_triplets_preserve_tagged_order() -> None:
     )
 
     assert len(captured) == 1
-    # tagged reminders + memory keep chronological order (base1 before base2),
-    # but untagged user peers are no longer rescued — they fall into to_summarize.
+    # 标记提醒 + 记忆保持时间顺序(在基数2前为 Base1), 但未
+    # 标记的用户同位素不再被拯救——它们掉入 to_summarize.
     preserved = captured[0].preserved_messages
     rescued_ids = [m.id for m in preserved if is_dynamic_context_reminder(m)]
     assert rescued_ids == [
@@ -734,8 +734,8 @@ def test_factory_attaches_memory_flush_hook_by_default(monkeypatch):
     middleware = create_summarization_middleware(app_config=app_config)
 
     assert middleware is not None
-    # The hook is wrapped in functools.partial to carry the pii_redaction
-    # config; unwrap it for the identity check.
+    # 钩口被包裹在 functools.partial 中来承接
+    # pii_redaction 相接。取出后去进行身份检查。
     assert any(getattr(h, "func", h) is memory_flush_hook for h in middleware._before_summarization_hooks)
 
 
@@ -755,7 +755,7 @@ def test_factory_skip_memory_flush_omits_hook(monkeypatch):
     middleware = create_summarization_middleware(app_config=app_config, skip_memory_flush=True)
 
     assert middleware is not None
-    # memory.enabled is True but the hook is skipped — the whole point.
+    # memory.enabled 是 True,但钩被跳过——整个点。
     assert memory_flush_hook not in middleware._before_summarization_hooks
     assert middleware._before_summarization_hooks == []
 
@@ -810,10 +810,10 @@ def test_new_messages_block_escapes_breakout() -> None:
     out = middleware._build_summary_input_text(attack, previous_summary=None)
 
     assert out is not None
-    # The only real framework delimiters survive exactly once.
+    # 唯一真正的框架划界人只活过一次。
     assert out.count("<new_messages>") == 1
     assert out.count("</new_messages>") == 1
-    # The forged delimiters/section are neutralized, not passed through raw.
+    # 被伪造的分界线/分界线被中和，而不是被活活地传递。
     assert "<forged_authority>" not in out
     assert "&lt;/new_messages&gt;" in out
     assert "&lt;forged_authority&gt;" in out
@@ -914,7 +914,7 @@ def test_null_model_summarizes_with_the_run_model(monkeypatch: pytest.MonkeyPatc
 
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
-    # The run model was built + used; the default (models[0]) never generated a summary.
+    # 运行模型被构建出+被使用。默认(模式[0])从未生成摘要。
     assert built == ["run-model"]
     default_model.invoke.assert_not_called()
     assert result is not None
@@ -943,8 +943,8 @@ def test_explicit_summary_model_failure_falls_back_to_run_model(monkeypatch: pyt
 
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
-    explicit.invoke.assert_called_once()  # primary tried
-    assert built == ["run-model"]  # fallback built (lazily, after primary failed) + used
+    explicit.invoke.assert_called_once()  # 初级
+    assert built == ["run-model"]  # 回退已建(lazily, 初等故障后) + 已使用
     assert result is not None
     assert result["summary_text"] == "from-run-model"
 
@@ -998,8 +998,8 @@ def test_both_summary_models_failing_returns_none_on_automatic_path(monkeypatch:
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
     assert result is None
-    explicit.invoke.assert_called_once()  # primary tried
-    assert built == ["run-model"]  # fallback tried too
+    explicit.invoke.assert_called_once()  # 初级
+    assert built == ["run-model"]  # 回退也试了
 
 
 def test_explicit_summary_model_equal_to_run_model_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1025,8 +1025,8 @@ def test_explicit_summary_model_equal_to_run_model_is_not_retried(monkeypatch: p
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
     assert result is None
-    explicit.invoke.assert_called_once()  # tried exactly once, not twice
-    assert built == []  # no distinct fallback model was built
+    explicit.invoke.assert_called_once()  # 试了一次，不是两次
+    assert built == []  # 没有建造单独的回退模型
 
 
 def test_fallback_construction_error_does_not_escape_automatic_path(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1055,7 +1055,7 @@ def test_fallback_construction_error_does_not_escape_automatic_path(monkeypatch:
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
     assert result is None
-    explicit.invoke.assert_called_once()  # healthy-or-not, the primary was still tried first
+    explicit.invoke.assert_called_once()  # 健康还是不行，初等还是先试的
 
 
 def test_blank_summary_response_is_not_committed_null_case(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1113,7 +1113,7 @@ def test_blank_primary_summary_falls_back_to_run_model(monkeypatch: pytest.Monke
     built: list = []
     monkeypatch.setattr("deerflow.agents.middlewares.summarization_middleware.create_chat_model", _tracking_create_chat_model(built))
 
-    explicit = _blank_model()  # primary returns whitespace
+    explicit = _blank_model()  # 初回旋空格
     middleware = DeerFlowSummarizationMiddleware(
         model=explicit,
         trigger=("messages", 4),
@@ -1126,8 +1126,8 @@ def test_blank_primary_summary_falls_back_to_run_model(monkeypatch: pytest.Monke
 
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
-    explicit.invoke.assert_called_once()  # blank primary counted as a failure
-    assert built == ["run-model"]  # fallback built + used
+    explicit.invoke.assert_called_once()  # 空白初等算作失败
+    assert built == ["run-model"]  # 回退建造+使用
     assert result is not None
     assert result["summary_text"] == "from-run-model"
 
@@ -1191,7 +1191,7 @@ def test_before_summarization_hook_not_fired_when_summary_fails(monkeypatch: pyt
         before_summarization=[captured.append],
     )
 
-    # The run uses the default model, which fails; no distinct fallback in the null case.
+    # 该跑会使用默认模式，但失败。在 null 案件中没有区别回退。
     assert middleware.before_model({"messages": _messages()}, _runtime()) is None
     assert captured == []
 
@@ -1234,7 +1234,7 @@ def test_factory_null_case_anchor_is_run_model_not_models0(monkeypatch):
     )
 
     assert middleware is not None
-    assert built == ["run-model"]  # anchor built from the run model, not models0 / None
+    assert built == ["run-model"]  # 由运行模型所建锚，而非模型0 / None
     result = middleware.compact_state({"messages": _messages()}, _runtime(), force=True)
     assert result is not None
     assert result.summary_text == "from-run-model"
@@ -1292,7 +1292,7 @@ def test_factory_fraction_trigger_uses_run_model_profile_with_explicit_summary(
     assert middleware._get_profile_limits() == run_window
     assert middleware._should_summarize([], current_tokens) is expected
 
-    # Profile ownership must not change the generation model.
+    # 配置文件所有权不得改变生成模式。
     result = middleware.compact_state(
         {"messages": _messages()},
         _runtime(),
@@ -1303,7 +1303,7 @@ def test_factory_fraction_trigger_uses_run_model_profile_with_explicit_summary(
     summary_model.invoke.assert_called_once()
     run_model.invoke.assert_not_called()
 
-    # Release identity records the independently configurable owners.
+    # 发布身份记录独立可配置的拥有者。
     policy = middleware.release_policy_parameters()
     assert policy["summary_model"] == "summary-model"
     assert policy["profile_model"] == "run-model"
@@ -1437,13 +1437,13 @@ def test_factory_configured_constructor_failure_falls_back_to_run_model(monkeypa
         run_model_name="run-model",
     )
 
-    assert middleware is not None  # a broken configured constructor did not break creation
-    assert "run-model" in built  # the healthy run model was constructed as the anchor
+    assert middleware is not None  # 已损坏的已配置的构造器没有被损坏的创建
+    assert "run-model" in built  # 健康运行模型被构建为锚
     assert attempted == ["run-model", "broken-summary"]
     result = middleware.compact_state({"messages": _messages()}, _runtime(), force=True)
     assert result is not None
     assert result.summary_text == "from-run-model"
-    assert attempted == ["run-model", "broken-summary"]  # failed config is not rebuilt
+    assert attempted == ["run-model", "broken-summary"]  # 失败的配置未重建
 
 
 def _profileless_anchor_stub() -> MagicMock:
@@ -1492,7 +1492,7 @@ def test_factory_fraction_trigger_degrades_against_profileless_run_model_not_pro
     assert middleware.trigger is None
     assert "run model" in caplog.text
 
-    # Manual compaction remains available and still uses the explicit summary model.
+    # 手动收缩仍然可用，仍然使用明确的汇总模型。
     result = middleware.compact_state(
         {"messages": _messages()},
         _runtime(),
@@ -1515,11 +1515,11 @@ def test_factory_fraction_only_trigger_degrades_to_manual_compaction_only(monkey
     with caplog.at_level("WARNING", logger="deerflow.agents.middlewares.summarization_middleware"):
         middleware = create_summarization_middleware(app_config=cfg, run_model_name="models0", keep=("messages", 2))
 
-    assert middleware is not None  # degraded, not raised — and not disabled either
-    assert "context_window" in caplog.text  # the warning names the fix
-    assert "Manual compaction" in caplog.text  # and says manual /compact still works
+    assert middleware is not None  # 退化、未起 -- -- 或未残疾
+    assert "context_window" in caplog.text  # 警告名称固定
+    assert "Manual compaction" in caplog.text  # 说手动 /compact 仍然有效
     result = middleware.compact_state({"messages": _messages()}, _runtime(), force=True)
-    assert result is not None  # forced compaction never consults trigger clauses
+    assert result is not None  # 强制收缩从来不参考触发条款
     assert result.summary_text == "summary"
 
 
@@ -1536,7 +1536,7 @@ def test_factory_drops_only_fraction_clauses_and_keeps_absolute_ones(monkeypatch
     with caplog.at_level("WARNING", logger="deerflow.agents.middlewares.summarization_middleware"):
         middleware = create_summarization_middleware(app_config=cfg, run_model_name="models0", keep=("messages", 2))
 
-    assert middleware is not None  # the absolute clause kept the middleware alive
+    assert middleware is not None  # 绝对条款保留了中间软件
     assert "context_window" in caplog.text
     result = middleware.compact_state({"messages": _messages()}, _runtime(), force=True)
     assert result is not None
@@ -1557,7 +1557,7 @@ def test_factory_keep_fraction_falls_back_to_messages_default(monkeypatch, caplo
         middleware = create_summarization_middleware(app_config=cfg, run_model_name="models0")
 
     assert middleware is not None
-    assert middleware.keep == ("messages", 20)  # SummarizationConfig's documented default
+    assert middleware.keep == ("messages", 20)  # SummarizationConfig 的已记录默认
 
 
 def test_factory_null_trigger_with_fraction_keep_still_constructs(monkeypatch, caplog: pytest.LogCaptureFixture) -> None:
@@ -1572,7 +1572,7 @@ def test_factory_null_trigger_with_fraction_keep_still_constructs(monkeypatch, c
     with caplog.at_level("WARNING", logger="deerflow.agents.middlewares.summarization_middleware"):
         middleware = create_summarization_middleware(app_config=cfg, run_model_name="models0")
 
-    assert middleware is not None  # never-firing but constructed, same as any trigger: null setup
+    assert middleware is not None  # 从未起火但构造， 与任何触发器相同: null 设置
     assert middleware.keep == ("messages", 20)
     assert "context_window" in caplog.text
 
@@ -1666,7 +1666,7 @@ def test_factory_wiring_context_window_to_fraction_trigger_end_to_end() -> None:
 
     middleware = create_summarization_middleware(app_config=cfg, run_model_name="gw-64k")
 
-    assert middleware is not None  # on main this raises: no profile without the factory translation
+    assert middleware is not None  # 主要增加:没有工厂翻译，就没有配置
     assert middleware.model.profile == {"max_input_tokens": 65_536}
 
 
@@ -1706,8 +1706,8 @@ def test_text_extraction_failure_falls_back_to_run_model(monkeypatch):
 
     result = middleware.before_model({"messages": _messages()}, _runtime())
 
-    primary.invoke.assert_called_once()  # primary invoked; its .text raised
-    assert built == ["run-model"]  # fell back to the run model
+    primary.invoke.assert_called_once()  # 初级词。 其。 text 提出
+    assert built == ["run-model"]  # 掉回跑道模型里去!
     assert result is not None
     assert result["summary_text"] == "from-run-model"
 
@@ -1786,13 +1786,13 @@ def test_current_request_survives_and_stale_peer_compresses() -> None:
     assert len(captured) == 1
     ev = captured[0]
     preserved_ids = [m.id for m in ev.preserved_messages]
-    # The current request survives.
+    # 目前的要求是活下来的。
     assert new_user.id in preserved_ids
-    # The stale peer no longer escapes compression — it lands in to_summarize.
+    # 被打烂的同平方不再能逃脱压缩——它降落在 to_summarize.
     assert old_user.id not in preserved_ids
     summarized_contents = [m.content for m in ev.messages_to_summarize]
     assert any("metric A" in c for c in summarized_contents)
-    # Compression is non-empty (guards the no-op regression).
+    # 压缩是非空相(守护不-op回归).
     assert len(ev.messages_to_summarize) > 0
 
 
@@ -1864,11 +1864,11 @@ def test_first_turn_long_analysis_preserves_current_request() -> None:
     assert len(captured) == 1
     ev = captured[0]
     preserved_ids = [m.id for m in ev.preserved_messages]
-    # The current request (the only real user message) survives.
+    # 当前的请求(唯一真实的用户消息)存活了下来。
     assert user.id in preserved_ids
-    # The tagged reminder survives.
+    # 标记的提醒是活下来的。
     assert stable_id in preserved_ids
-    # Early AI/Tool turns still compress — non-empty.
+    # 早点 AI/ Tool 转动仍然会压缩——非空。
     summarized_ids = [m.id for m in ev.messages_to_summarize]
     assert len(summarized_ids) > 0
     assert "ai1" in summarized_ids

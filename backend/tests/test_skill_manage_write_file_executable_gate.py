@@ -28,10 +28,10 @@ import pytest
 
 skill_manage_module = importlib.import_module("deerflow.tools.skill_manage_tool")
 
-#: Paths the shared code-file rule classifies as executable content, with content
-#: that exercises the three clauses: a code suffix outside ``scripts/``, a
-#: ``scripts/``-looking directory that is not the package root, and a shebang on
-#: an extensionless file.
+#: 路径共享代码文件规则分类为可执行内容， 内容 : 练习
+#三条: 外部的代码后缀 ``scripts/``, a :
+#``scripts/``-looking 不属于软件包根的
+#目录， 以及一个 shebang 上的 : 无扩展名文件。
 CODE_SUPPORT_FILES = [
     ("references/scripts/helper.py", "print('hello')\n", "nested-scripts-python"),
     ("templates/my-scripts/run.sh", "#!/bin/bash\necho hello\n", "dir-name-ending-in-scripts"),
@@ -39,8 +39,8 @@ CODE_SUPPORT_FILES = [
     ("references/scripts/hook", "#!/bin/sh\necho hello\n", "extensionless-shebang"),
 ]
 
-#: Paths that stay on the static tier: Markdown/data support files, plus an
-#: extensionless file without a shebang.
+#: 停留在静态阶梯上的路径:Markdown/数
+#据支持文件，外加:无扩展文件而无shebang.
 STATIC_SUPPORT_FILES = [
     ("references/scripts/overview.md", "# Overview\n\nNotes about the helper scripts.\n", "nested-scripts-markdown"),
     ("templates/my-scripts/setup.md", "# Setup\n\nSteps.\n", "dir-name-ending-in-scripts-markdown"),
@@ -275,8 +275,8 @@ def test_write_file_writes_support_file_when_moderation_warns(monkeypatch, tmp_p
     ids=[case for _, _, case in CODE_SUPPORT_FILES],
 )
 def test_write_file_rejects_code_support_file_when_moderation_unavailable_and_fail_open(monkeypatch, tmp_path, path, content):
-    # ``security_fail_closed: false`` only relaxes *non-executable* content; code
-    # stays blocked because an ``executable=True`` scan never fails open.
+    # ``security_fail_closed: false`` 只放出 * 不执行
+    # * 内容。 代码因 ``executable=True`` 扫描从未被打开而被屏蔽。
     runtime, skill_dir = _use_real_moderation_and_make_it_unavailable(monkeypatch, tmp_path, security_fail_closed=False)
 
     with pytest.raises(ValueError, match="Security scan blocked the write"):
@@ -319,8 +319,8 @@ def test_write_file_writes_support_file_when_moderation_unavailable_and_fail_ope
         ("scripts/run.sh", True),
         ("scripts/sub/run.sh", True),
         ("scripts\\run.sh", True),
-        # The shared predicate treats a bare ``scripts`` as a member too; the
-        # storage layer rejects it as a support path before classification.
+        # 共享的上游将光 ``scripts`` 也视
+        # 为成员。存储层拒绝将其作为分类前的支持路径。
         ("scripts", True),
         ("references/scripts/overview.md", False),
         ("/scripts/run.sh", False),

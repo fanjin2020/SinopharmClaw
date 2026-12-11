@@ -413,7 +413,7 @@ test.describe("IM channels", () => {
     await setupDialog.getByLabel("Bot token").fill("xoxb-ui");
     await setupDialog.getByRole("button", { name: "Save and connect" }).click();
 
-    // The binding step keeps the "Connect Slack" title; the form is gone.
+    // 绑定步骤保留"Connect Slack"的头衔。形式已去。
     await expect(page.getByLabel("Bot token")).toBeHidden();
     const bindingDialog = page.getByRole("dialog", { name: "Connect Slack" });
     await expect(
@@ -621,8 +621,8 @@ test("WeChat QR setup keeps account binding separate and supports manual entry",
     path: testInfo.outputPath("wechat-binding-preview.png"),
     animations: "disabled",
   });
-  // Moving the command to the phone can take the user out of the bot screen.
-  // Rescanning must recover in-place and keep that already-copied command.
+  // 将命令移动到手机可以将用户从bot屏幕上取出。
+  // 重新扫描必须恢复原地并保持已经复制的命令。
   const startsBeforeRetry = starts;
   confirm = false;
   await dialog.getByRole("button", { name: "Scan again", exact: true }).click();
@@ -840,7 +840,7 @@ for (const entry of ["sidebar", "settings"] as const) {
       await dialog
         .getByRole("button", { name: "Scan again", exact: true })
         .click();
-      // Saved providers normally default to the token tab; recovery must force QR.
+      // 保存提供方通常默认为符号标签。恢复必须强制 QR.
       await expect(
         page.getByRole("dialog").filter({
           has: page.getByRole("img", { name: "WeChat login QR code" }),
@@ -883,15 +883,15 @@ test.describe("scheduled task updates per app", () => {
           .filter(({ provider }) => ["feishu", "wecom"].includes(provider))
           .map((provider) => ({
             ...provider,
-            // This fixture advertises push only for WeCom.
+            // 这个测试夹具广告只推 WeCom.
             proactive_notifications: provider.provider === "wecom",
           })),
       );
 
       await page.goto("/workspace/chats/new?settings=channels");
       const dialog = page.getByRole("dialog", { name: copy.dialog });
-      // Cards carry the provider's name in the UI language, the same label
-      // the thread origin markers use, not the backend's English name.
+      // 卡片上还带有提供方语言中 UI 的"名",与会
+      // 话原产地标记使用的同名标签，而不是后端的英文名。
       const card = (name: string) =>
         dialog.locator("[data-slot='item']").filter({ hasText: name });
       const wecomCard = card(copy.wecom);
@@ -907,7 +907,7 @@ test.describe("scheduled task updates per app", () => {
         await expect(feishuCard).not.toContainText("Feishu");
       }
 
-      // The sidebar's channel list says the same.
+      // 侧栏频道列表亦有说法。
       await page.keyboard.press("Escape");
       const sidebar = page.locator("[data-sidebar='sidebar']");
       const lines = sidebar.getByTestId("channel-scheduled-updates");

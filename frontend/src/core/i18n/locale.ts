@@ -40,7 +40,7 @@ export function normalizeLocale(locale: string | null | undefined): Locale {
   return DEFAULT_LOCALE;
 }
 
-// Helper function to detect browser locale
+// 检测浏览器本地化的帮助功能
 export function detectLocale(): Locale {
   if (typeof window === "undefined") {
     return DEFAULT_LOCALE;

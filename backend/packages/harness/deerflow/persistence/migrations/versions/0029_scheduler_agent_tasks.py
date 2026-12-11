@@ -50,7 +50,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # The rollback binary recognizes failed but cannot interpret unmet.
+    # 回滚二进制识别失败， 但无法解释未实现。
     op.execute(sa.text("UPDATE scheduled_task_runs SET status = 'failed' WHERE status = 'unmet'"))
     indexes = {index["name"] for index in sa.inspect(op.get_bind()).get_indexes("scheduled_tasks")}
     if _INDEX in indexes:

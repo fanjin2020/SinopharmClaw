@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import { mockLangGraphAPI } from "./utils/mock-api";
 
-// The viewer's zone differs from the task's, so a result that leans on either
-// UTC or the browser zone shows up as a wrong time.
+// 取景者的区域与任务的不同，因此一个结果要么靠
+// 上 UTC,要么浏览器区域显示为错误的时间。
 test.use({ timezoneId: "Asia/Shanghai" });
 
 test("a date-only run_at shows and edits as midnight in the task's zone", async ({
@@ -27,8 +27,8 @@ test("a date-only run_at shows and edits as midnight in the task's zone", async 
         title: "Date-only task",
         prompt: "Summarize",
         schedule_type: "once",
-        // As a chat-created task can store it; the server runs it at
-        // 2027-12-07 00:00 America/New_York.
+        // 作为聊天所创建的任务可以存储。服务器运行时间为2027-12-07
+        // 00:00 America/ New_York.
         schedule_spec: { run_at: "2027-12-07" },
         timezone: "America/New_York",
         status: "enabled",
@@ -43,13 +43,13 @@ test("a date-only run_at shows and edits as midnight in the task's zone", async 
     ],
   });
 
-  // The schedule line drops the year inside the current year and turns
-  // relative ("Tomorrow") in the final week, so pin "now" well before the run.
+  // 时刻表行将本年度内年份降为"同",并在最后一周转出
+  // 相("明日"),因此在跑出之前就先把"现在"打入".
   await page.clock.setFixedTime(new Date("2026-10-01T00:00:00Z"));
   await page.goto("/workspace/scheduled-tasks");
   const detail = page.getByTestId("scheduled-task-detail");
-  // The schedule line itself, read from run_at. The separate next-run line
-  // comes from the server's next_run_at and was right even before.
+  // 排行表本身，读自 run_at. 单独的下行从服务器
+  // 的 next_run_at 中出行，甚至之前也是对的。
   await expect(
     detail.getByText("Once, Dec 7, 2027 00:00 (America/New_York)", {
       exact: true,
@@ -63,6 +63,6 @@ test("a date-only run_at shows and edits as midnight in the task's zone", async 
   await form.getByLabel("Title", { exact: true }).fill("Renamed task");
   await form.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect.poll(() => patches.length).toBe(1);
-  // Only the title changed, so the stored run_at is not rewritten.
+  // 只有标题被更改，所以所储存的 run_at 没有被重写。
   expect(patches[0]).not.toHaveProperty("schedule_spec");
 });

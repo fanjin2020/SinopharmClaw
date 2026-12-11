@@ -32,14 +32,14 @@ except ImportError:
         "Missing openpyxl. Prepare this Python environment with: python -m pip install duckdb openpyxl"
     ) from None
 
-# Cache directory for persistent DuckDB databases
+# 持久 DuckDB 数据库缓存目录
 CACHE_DIR = os.path.join(tempfile.gettempdir(), ".data-analysis-cache")
 TABLE_MAP_SUFFIX = ".table_map.json"
 
 
 def compute_files_hash(files: list[str]) -> str:
     """Hash the ordered names and contents that determine the loaded table map."""
-    # A new namespace also prevents reuse of maps built by the old allocator.
+    # 一个新的命名空间也阻止了旧的分管者所建地图的再使用。
     hasher = hashlib.sha256(b"data-analysis-inputs-v2\0")
     for file_path in files:
         name = os.fsencode(os.path.basename(file_path))
@@ -51,12 +51,12 @@ def compute_files_hash(files: list[str]) -> str:
                 while chunk := f.read(8192):
                     file_hasher.update(chunk)
         except OSError:
-            # Keep unreadable paths distinct, including POSIX surrogate escapes.
+            # 保持无法读取的路径相区别，包括 POSIX 代孕出逃。
             hasher.update(b"missing\0")
             file_hasher = hashlib.sha256(os.fsencode(file_path))
         else:
             hasher.update(b"readable\0")
-        # Fixed-width digests preserve file boundaries, even for empty files.
+        # 固定宽的文摘保存了文件边界，即使是空文件。
         hasher.update(file_hasher.digest())
     return hasher.hexdigest()
 
@@ -113,7 +113,7 @@ def _allocate_table_names(name: str, table_map: dict[str, str]) -> tuple[str, st
     while table_name.casefold() in reserved:
         table_name = f"{base}_{counter}"
         counter += 1
-    # An original name must never redirect an earlier canonical SQL name.
+    # 原名决不能改变更早的克恩克 SQL 名称的方向。
     alias = table_name if name.casefold() in reserved else name
     return alias, table_name
 
@@ -215,13 +215,13 @@ def action_inspect(con: duckdb.DuckDBPyConnection, table_map: dict[str, str]) ->
         output_parts.append(f'Table: {original_name} (SQL name: "{table_name}")')
         output_parts.append(f"{'=' * 60}")
 
-        # Get row count
+        # 获取行数
         row_count = con.execute(
             f"SELECT COUNT(*) FROM {_quote_identifier(table_name)}"
         ).fetchone()[0]
         output_parts.append(f"Rows: {row_count}")
 
-        # Get column info
+        # 获取列信息
         columns = con.execute(f"DESCRIBE {_quote_identifier(table_name)}").fetchall()
         output_parts.append(f"\nColumns ({len(columns)}):")
         output_parts.append(f"{'Name':<30} {'Type':<15} {'Nullable'}")
@@ -230,7 +230,7 @@ def action_inspect(con: duckdb.DuckDBPyConnection, table_map: dict[str, str]) ->
             col_name, col_type, nullable = col[0], col[1], col[2]
             output_parts.append(f"{col_name:<30} {col_type:<15} {nullable}")
 
-        # Get non-null counts per column
+        # 每栏获得非无数
         col_names = [col[0] for col in columns]
         non_null_parts = []
         for c in col_names:
@@ -246,7 +246,7 @@ def action_inspect(con: duckdb.DuckDBPyConnection, table_map: dict[str, str]) ->
         except Exception:
             pass
 
-        # Sample data (first 5 rows)
+        # 样本数据(前5行)
         output_parts.append("\nSample data (first 5 rows):")
         try:
             sample = con.execute(
@@ -275,8 +275,8 @@ def action_query(
 ) -> str:
     """Execute a SQL query and return/export results."""
     try:
-        # Let DuckDB resolve identifiers without rewriting SQL literals, column
-        # names, comments, or CTEs. Temporary views also work on read-only caches.
+        # 让 DuckDB 不重写 SQL 字节、 列名、 注释
+        # 或 CTEs 解决标识符。 临时视图也会处理只读缓存。
         for original_name, table_name in table_map.items():
             if original_name != table_name:
                 con.execute(
@@ -295,11 +295,11 @@ def action_query(
         print(error_msg)
         return error_msg
 
-    # Format output
+    # 格式输出
     if output_file:
         return _export_results(columns, rows, output_file)
 
-    # Print as table
+    # 打印为表格
     return _format_table(columns, rows)
 
 
@@ -310,17 +310,17 @@ def _format_table(columns: list[str], rows: list[tuple]) -> str:
         print(msg)
         return msg
 
-    # Calculate column widths
+    # 计算列宽度
     col_widths = [len(str(c)) for c in columns]
     for row in rows:
         for i, val in enumerate(row):
             col_widths[i] = max(col_widths[i], len(str(val)))
 
-    # Cap column width
+    # 顶盖列宽度
     max_width = 40
     col_widths = [min(w, max_width) for w in col_widths]
 
-    # Build table
+    # 构建表格
     parts = []
     header = " | ".join(str(c).ljust(col_widths[i]) for i, c in enumerate(columns))
     separator = "-+-".join("-" * col_widths[i] for i in range(len(columns)))
@@ -376,15 +376,15 @@ def _export_results(columns: list[str], rows: list[tuple], output_file: str) -> 
             record = {}
             for i, col in enumerate(columns):
                 val = row[i]
-                # Handle non-JSON-serializable types
+                # 处理非 JSON - 可序列型
                 if hasattr(val, "isoformat"):
                     val = val.isoformat()
                 elif isinstance(val, (bytes, bytearray)):
                     val = val.hex()
                 record[col] = val
             records.append(record)
-        # Reject non-JSON numbers, including nested values, before touching the
-        # destination so a failed export cannot overwrite an existing result.
+        # 在触及目的地之前， 拒绝非 JSON 数字， 包
+        # 括嵌入值， 因此一个失败的导出无法覆盖已有的结果。
         serialized = json.dumps(
             records, indent=2, ensure_ascii=False, default=str, allow_nan=False
         )
@@ -415,7 +415,7 @@ def action_summary(
     table_map: dict[str, str],
 ) -> str:
     """Generate statistical summary for a table."""
-    # Resolve table name
+    # 解析表格名称
     resolved = _quote_identifier(table_map.get(table_name, table_name))
 
     try:
@@ -451,7 +451,7 @@ def action_summary(
         quoted_col = _quote_identifier(col_name)
         output_parts.append(f"\n--- {col_name} ({col[1]}) ---")
 
-        # Check base type (strip parameterized parts)
+        # 检查碱基类型( 字符串参数化部件)
         base_type = re.sub(r"\(.*\)", "", col_type).strip()
 
         if base_type in numeric_types:
@@ -502,7 +502,7 @@ def action_summary(
                 output_parts.append(f"  top     : {stats[2]}")
                 output_parts.append(f"  nulls   : {stats[3]}")
 
-                # Show top 5 values
+                # 显示上五位值
                 top_vals = con.execute(f"""
                     SELECT {quoted_col}, COUNT(*) as freq
                     FROM {resolved}
@@ -558,19 +558,19 @@ def main():
     )
     args = parser.parse_args()
 
-    # Validate arguments
+    # 验证参数
     if args.action == "query" and not args.sql:
         parser.error("--sql is required for 'query' action")
     if args.action == "summary" and not args.table:
         parser.error("--table is required for 'summary' action")
 
-    # Compute file hash for caching
+    # 计算缓存的文件散列
     files_hash = compute_files_hash(args.files)
     db_path = get_cache_db_path(files_hash)
     cached_table_map = load_table_map(files_hash)
 
     if cached_table_map and os.path.exists(db_path):
-        # Cache hit: connect to existing DB
+        # 快取击打: 连接到已有的 DB
         logger.info(f"Cache hit! Using cached database: {db_path}")
         con = duckdb.connect(db_path, read_only=True)
         table_map = cached_table_map
@@ -578,20 +578,20 @@ def main():
             f"Loaded {len(table_map)} table(s) from cache: {', '.join(table_map.keys())}"
         )
     else:
-        # Cache miss: load files and persist to DB
+        # 缓存错失: 装入文件并坚持到 DB
         logger.info("Loading files (first time, will cache for future use)...")
         con = duckdb.connect(db_path)
         table_map = load_files(con, args.files)
 
         if not table_map:
             logger.error("No tables were loaded. Check file paths and formats.")
-            # Clean up empty DB file
+            # 清理空 DB 文件
             con.close()
             if os.path.exists(db_path):
                 os.remove(db_path)
             sys.exit(1)
 
-        # Save table map for future cache lookups
+        # 保存表格映射到未来的缓存查看
         save_table_map(files_hash, table_map)
         logger.info(
             f"\nLoaded {len(table_map)} table(s): {', '.join(table_map.keys())}"

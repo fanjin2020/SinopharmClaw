@@ -36,7 +36,7 @@ export function MessageReasoning({
     }
     if (!hasStreamed.current) return;
 
-    // Close only after a live stream, never after mounting historical content.
+    // 只有在流出时才关闭历史内容不断增长后才关闭
     const timer = setTimeout(() => setOpen(false), 1000);
     return () => clearTimeout(timer);
   }, [isLoading]);

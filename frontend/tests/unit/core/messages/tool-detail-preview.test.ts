@@ -43,7 +43,7 @@ describe("formatToolDetail", () => {
     const original = { secret: "keep-me" };
     const value = {
       "k…": original,
-      // Leave two characters for the next key, which used to become "k…".
+      // 留下两个字符作为下个键，它曾经变成"k...".
       padding: "x".repeat(
         TOOL_PREVIEW_LIMIT - "k…secretkeep-mepadding".length - 2,
       ),
@@ -223,7 +223,7 @@ it("coalesces accessor, depth and budget tail markers", () => {
   expect(JSON.parse(formatToolDetail(wide).text)).toEqual([42, "…"]);
 });
 
-// Text is already the tool's representation; parsing it again is lossy.
+// 文本已经是工具的表示。 再次分析它很不灵验。 Name
 it.each([
   "9223372036854775807",
   '{"run_id":9223372036854775807}',

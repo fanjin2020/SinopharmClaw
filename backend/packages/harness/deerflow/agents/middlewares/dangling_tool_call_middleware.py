@@ -31,9 +31,9 @@ from langchain_core.messages import ToolMessage
 
 logger = logging.getLogger(__name__)
 
-# Workaround for issue #2894: malformed write_file calls can carry huge Markdown
-# payloads in invalid tool-call args. Keep recovery error details short so the
-# synthetic ToolMessage does not echo large or malformed content back to the model.
+# 工作周期#2894: 错误的 write_file 呼叫可以在无效的工
+# 具呼叫参数中携带巨大的Markdown有效载荷。请缩短恢复错误的细节，
+# 这样合成 ToolMessage 不会回溯到模型中大型或畸形的内容。
 _MAX_RECOVERY_ERROR_DETAIL_LEN = 500
 _UNKNOWN_TOOL_NAME = "unknown_tool"
 _EMPTY_TOOL_NAME_ERROR = "Tool call could not be executed because its name was missing or empty."
@@ -195,12 +195,12 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
             normalized.append(normalized_call)
 
         raw_tool_calls = (getattr(msg, "additional_kwargs", None) or {}).get("tool_calls") or []
-        # The raw payload is a fallback serialization of the same calls: the
-        # OpenAI serializer reaches for it only once BOTH structured views are
-        # empty (mirrors the gating in _normalize_tool_call_ids).  Collecting
-        # it while invalid_tool_calls is non-empty would count the same call
-        # twice and emit two ToolMessages for one id — the exact duplicate-id
-        # shape strict providers reject.
+        # 生下来的请求数据是一个回退同一电话的序列化: OpenAI
+        # 连载器只够它一次 BOTH 结构化视图为空( 模仿在
+        # _normalize_tool_call_ids。在收集的时候
+        # invalid_tool_calls 非空将计算两次相同的
+        # 呼叫， 并发出两次 ToolMessages 确切的重复代号
+        # 形状严格提供方拒绝。
         if not tool_calls and not getattr(msg, "invalid_tool_calls", None):
             for raw_tc in raw_tool_calls:
                 if not isinstance(raw_tc, dict):
@@ -250,9 +250,9 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
             name = tool_call.get("name")
             error = tool_call.get("error")
             error_text = error[:_MAX_RECOVERY_ERROR_DETAIL_LEN] if isinstance(error, str) and error else ""
-            # Workaround for issue #2894: malformed write_file calls can carry huge Markdown
-            # payloads in invalid tool-call args. Keep recovery guidance actionable without
-            # echoing large or malformed content back to the model.
+            # 工作周期为#2894: 调用错误 write_file 可
+            # 以在无效的工具调用参数中携带巨大的Markdown有效载
+            # 荷。保持恢复指导可操作，而不与大型或变形内容回溯到模型中。
             if name == "write_file":
                 details = f" Parser error: {error_text}" if error_text else ""
                 return (
@@ -371,13 +371,13 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
         logic treat the call like any other, mirroring the empty-name recovery.
         """
         rewritten: dict[int, object] = {}
-        # Malformed calls from the most recent AIMessage that are still unanswered.
-        # Walking in document order and resetting here is what scopes a result to the
-        # turn that issued it: a result never answers a call from an earlier turn, so
-        # an earlier dangling call must not consume a later turn's result.
+        # 最近AIMessage的电话有问题，仍未得到答复。
+        # 依文件顺序走并重设这里是产生它转弯的范畴:
+        # 结果从来不会响应早先转弯的呼声，所以
+        # 更早的一叫就决不能消耗后转的取出的结果。
         open_calls: list[dict] = []
-        # Whether this turn's results line up 1:1 with its malformed calls, which is what
-        # lets position break a tie between otherwise indistinguishable siblings.
+        # 是否这个回合的结果与它的错误的呼叫排出1:1, 这就
+        # 是让我们的位置打破一种领会在否则无法区分的兄弟姐妹。
         positional = False
 
         for index, msg in enumerate(messages):
@@ -393,11 +393,11 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
                     ("call", structured, "tool_calls"),
                     ("invalid", invalid, "invalid_tool_calls"),
                 ]
-                # The raw payload is a fallback view of the same calls, so relabel it only when
-                # it is the view actually serialized: the OpenAI serializer reaches for it only
-                # once *both* structured views are empty. Minting an id for a shadowed raw view
-                # would owe a placeholder to a call the provider never sees, putting an orphan
-                # tool result on the wire.
+                # 生下来的请求数据是一个回退相同调用时， 仅当它实
+                # 际为序列化的取用时， 才重新标记: OpenAI
+                # 序列器只达到 * * 结构视图均为空后。 为阴
+                # 影原始视图刻出一个 ID, 需要占位符使用一个调
+                # 用提供方永远看不见，把孤儿安置在工具结果电线上。
                 if not structured and not invalid and isinstance(raw_tool_calls, list):
                     sources.append(("raw", raw_tool_calls, "additional_kwargs"))
 
@@ -414,8 +414,8 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
                     rewritten[index] = msg.model_copy(update=update)
                 continue
 
-            # Re-point an already-paired result at its call's new id so the pairing
-            # below keeps it instead of dropping it as an orphan.
+            # 重新点出一个已经放过的结果以它调用的新id,
+            # 所以下面的配对保持它而不是把它作为孤儿。
             if not isinstance(msg, ToolMessage) or _valid_tool_call_id(msg.tool_call_id):
                 continue
             synthetic = _claim_synthetic_id(open_calls, msg, positional)
@@ -454,12 +454,12 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
         for msg in normalized:
             if isinstance(msg, ToolMessage):
                 if msg.tool_call_id in tool_call_ids:
-                    continue  # Will be re-emitted after its AIMessage
-                # Orphan: ToolMessage whose originating AIMessage tool_call is
-                # no longer in the request (e.g. removed by summarization).
-                # Drop it silently from the model request so strict providers
-                # do not reject it with HTTP 400. Persisted state is untouched;
-                # this only affects the single model call.
+                    continue  # 在其AIMessage 孤儿之后将重新接收:
+                # ToolMessage,其原作AIMessage
+                # tool_call 不再被请求 e.g.被总结去除。
+                # 默地从模型要求中删去，这样严格提供
+                # 方不会用 HTTP )400拒绝它。
+                # 这只影响到单一模式的呼叫。
                 drop_count += 1
                 continue
 
@@ -468,8 +468,8 @@ class DanglingToolCallMiddleware(AgentMiddleware[AgentState]):
             if getattr(msg, "type", None) != "ai":
                 continue
 
-            # Intentionally inspect the original message so empty names can be
-            # classified before the sanitized message replaces them.
+            # 有意检查原始消息，以便在被消毒的
+            # 消息替换之前，可以对空名进行分类。
             for tc in self._message_tool_calls(msg):
                 tc_id = tc.get("id")
                 if not tc_id:

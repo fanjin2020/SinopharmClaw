@@ -22,9 +22,9 @@ def upgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     if inspector.has_table("scheduled_tasks"):
-        # Idempotent: a DB whose full-metadata create_all already provisioned
-        # both scheduled-task tables (e.g. legacy test seeds) must not have them
-        # re-created here.
+        # 幂等: a DB,其全元数据 create_all
+        # 已经提供了两个已排定的任务表 e.g.
+        # 遗留的试种子，一定不能在这里再被再生。
         return
     op.create_table(
         "scheduled_tasks",

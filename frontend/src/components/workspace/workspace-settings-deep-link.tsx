@@ -9,8 +9,8 @@ import {
   useSettingsDialog,
 } from "./settings";
 
-// Record form: the compiler enforces one entry per SettingsSection, so a new
-// section cannot silently stay unreachable from `?settings=` deep links.
+// 记录表:编译器执行每 SettingsSection 一条目，因此
+// 新一节不能默默地从 `?settings=` 深链接中保持无法到达。
 const SETTINGS_SECTIONS: Record<SettingsSection, true> = {
   models: true,
   users: true,
@@ -25,18 +25,18 @@ const SETTINGS_SECTIONS: Record<SettingsSection, true> = {
 
 function asSettingsSection(value: string | null): SettingsSection | null {
   if (!value) return null;
-  // `=== true` rejects inherited keys ("toString" in obj is true) that both
-  // `in` and bare indexing would admit.
+  // `=== true` 拒绝继承的密钥(" toString "在
+  // obj中是 true ),而" `in` "和"赤裸"索引都承认。
   return SETTINGS_SECTIONS[value as SettingsSection] === true
     ? (value as SettingsSection)
     : null;
 }
 
 /**
- * Bridges the `?settings=<section>` query param to the shared settings dialog
- * store. It does not mount its own dialog — a single {@link SettingsDialogHost}
- * renders the one dialog — so a deep link can never race a second dialog opened
- * from the nav menu or command palette.
+ * 将 `?settings=<section>` 查询参数连接到共享
+ * 设置对话框。 它不会挂载自己的对话框 — 单个的QQlink
+ * SettingsDialogHost } 使一个对话框成为 – 因此
+ * 深层链接永远不能与从导航菜单或命令调色板打开的第二个对话框相竞争。
  */
 export function WorkspaceSettingsDeepLink() {
   const router = useRouter();

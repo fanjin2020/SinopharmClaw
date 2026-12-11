@@ -15,9 +15,9 @@ permissions:
 
 jobs:
   default-install-collection:
-    # The main job installs --extra postgres; this job proves the documented
-    # contributor path (uv sync --group dev, no extras) still collects the
-    # whole suite, so optional-dependency imports must stay lazy.
+    # 主工作安装--extra后置。此工作证明了有文件记载的贡
+    # 献者路径(uv synd --groupdev,没有额
+    # 外)仍然收集整个套房，因此可选的依赖性进口必须保持懒惰。
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -34,7 +34,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Must match backend/Dockerfile's UV_IMAGE tag; pinned by backend/tests/test_ci_uv_version_pin.py
+          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
           version: "0.11.1"
 
       - name: Install backend dependencies (documented default)
@@ -50,11 +50,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      # Duration-aware split: `make test-shard` balances the shards by real
-      # wall-clock cost from backend/.test_durations (read-only for shards, so
-      # concurrent jobs never race writes on it). Every test runs exactly once.
-      # Fail-fast is off so a failing shard reports its tests without cancelling
-      # its peers.
+      # 时间- 意识分拆 : `make test-shard`
+      # 以后端/ 实际的墙点成本来平衡硬盘。
+      # test_durations (只读任何测试都得进行一次
+      # 失败的快感已经消失所以失败的硬性
+      # 报告它的测试，而不取消它的同龄人。
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
@@ -98,7 +98,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Must match backend/Dockerfile's UV_IMAGE tag; pinned by backend/tests/test_ci_uv_version_pin.py
+          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
           version: "0.11.1"
 
       - name: Install backend dependencies
@@ -108,10 +108,10 @@ jobs:
       - name: Run unit tests of backend (shard ${{ matrix.shard }} of 4)
         working-directory: backend
         env:
-          # Expose the job's Postgres service to the cross-pod dedupe integration
-          # tests (issue #4120), which read DEDUPE_TEST_POSTGRES_URL. Without this
-          # mapping those tests silently skip and the headline capability is never
-          # exercised in CI.
+          # 将岗位的Postgres服务向跨波多德(英语:Postgres)
+          # 的调试(issue #4120)进行曝光，该测试为
+          # DEDUPE_TEST_POSTGRES_URL,没有这
+          # 一图，这些测试就默默跳过，标题能力在 CI 中从未行使过。
           DEERFLOW_TEST_WORKFLOW_POSTGRES: ${{ env.TEST_POSTGRES_URI }}
           DEDUPE_TEST_POSTGRES_URL: ${{ env.TEST_POSTGRES_URI }}
         run: make test-shard SPLITS=4 GROUP=${{ matrix.shard }}

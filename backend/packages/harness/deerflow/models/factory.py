@@ -13,8 +13,8 @@ from deerflow.tracing import build_tracing_callbacks
 
 logger = logging.getLogger(__name__)
 
-# ``ModelConfig`` fields that describe the profile rather than configure the
-# provider client. They are stripped before the constructor sees the profile.
+# 描述配置而非配置提供方客户端的字段 ``ModelConfig``,
+# 在构建者看到配置之前，它们会被剥离。
 _MODEL_METADATA_FIELDS: frozenset[str] = frozenset(
     {
         "use",
@@ -24,19 +24,19 @@ _MODEL_METADATA_FIELDS: frozenset[str] = frozenset(
         "description",
         "supports_thinking",
         "supports_reasoning_effort",
-        # Declarative reasoning contract (issue #5073); consumed by the
-        # normalization layer, never a provider kwarg.
+        # 声明推理合同(问题#5073;常
+        # 态层所消耗，从未有提供方克瓦克).
         "reasoning",
         "when_thinking_enabled",
         "when_thinking_disabled",
         "thinking",
         "supports_vision",
-        # Runtime/UI metadata used to size the context indicator. Provider
-        # clients do not accept this as a model-constructor argument.
+        # 运行时间/ UI 元数据用于上下文指示器大
+        # 小。 提供方客户端不接受这个模型构建者论证。
         "context_window",
-        # Presentation-only metadata (consumed by the console's cost
-        # display) — must never reach the provider client, which would
-        # forward unknown kwargs into the completion request payload.
+        # 仅演示元数据(由控制台成本显示所消耗)
+        # ——绝对不能到达提供方客户端，该客户端会
+        # 将未知的克瓦格转发到完成请求请求数据。
         "pricing",
         "request_admission",
     }
@@ -50,19 +50,19 @@ def _deep_merge_dicts(base: dict | None, override: dict) -> dict:
         if isinstance(value, dict) and isinstance(merged.get(key), dict):
             merged[key] = _deep_merge_dicts(merged[key], value)
         elif isinstance(value, dict):
-            # Copy, don't alias: *override* is usually a template straight from
-            # the cached ``ModelConfig`` (see ``_merge_settings``).
+            # 复制，不要用别名: *override * 通常是一个从缓存 ``ModelConfig``
+            # 直接取出(参见 ``_merge_settings`` )的模板。
             merged[key] = copy.deepcopy(value)
         else:
             merged[key] = value
     return merged
 
 
-# The two spellings of the vLLM/Qwen chat-template thinking switch: the legacy
-# ``thinking`` alias DeerFlow documented first and ``enable_thinking``, which
-# vLLM's Qwen reasoning parser reads. ``VllmChatModel`` maps the alias onto
-# ``enable_thinking`` just before sending; other OpenAI-compatible classes
-# forward both keys as written.
+# 两种拼写 vLLM /Quen聊天-template思维开关: 后传
+# ``thinking`` 别名 DeerFlow 先被记载为"出"和"出"
+# ``enable_thinking``, vLLM 的"出"推理解说
+# ``VllmChatModel`` 将别名刻入"出"
+# ``enable_thinking`` 上。其他OpenAI相容的类将两键都按正文转发。
 _VLLM_THINKING_SWITCHES = ("thinking", "enable_thinking")
 
 
@@ -82,10 +82,10 @@ def _merge_settings(settings: dict, payload: dict) -> None:
         if isinstance(value, dict) and isinstance(settings.get(key), dict):
             settings[key] = _deep_merge_dicts(settings[key], value)
         elif isinstance(value, dict):
-            # Never hand the constructor (or a later in-place edit here) the
-            # template's own mapping: payloads come straight from the cached
-            # ``ModelConfig``, and a shared reference would leak one call's
-            # adjustments into every later ``create_chat_model`` for that profile.
+            # 绝不要将模板本身的绘图(或稍后的编辑)交给构造者:
+            # 有效载荷直接来自缓存 ``ModelConfig``,
+            # 共享的参考信息会将一个调用调整泄露给以后每隔
+            # ``create_chat_model`` 该剖面图。
             settings[key] = copy.deepcopy(value)
         else:
             settings[key] = value
@@ -132,8 +132,8 @@ def _merge_thinking_payload(settings: dict, payload: dict) -> None:
     if len(declared) != 1:
         return
     value = next(iter(declared.values()))
-    # In-place is safe: ``_merge_settings`` / ``_deep_merge_dicts`` copy every
-    # template mapping they store, so ``merged_kwargs`` is never the config's own dict.
+    # 入地安全: ``_merge_settings`` / ``_deep_merge_dicts`` 复
+    # 制了他们所储存的每一个模板映射，所以 ``merged_kwargs`` 从来不是被被配置者自己的地条。
     for key in _VLLM_THINKING_SWITCHES:
         if key not in declared and key in merged_kwargs:
             merged_kwargs[key] = value
@@ -163,9 +163,9 @@ def _infer_dialect(effective_wte: dict) -> str:
     """
     extra_body = effective_wte.get("extra_body")
     if not isinstance(extra_body, dict):
-        # ``ModelConfig.when_thinking_enabled`` accepts unvalidated nested values,
-        # so a truthy non-mapping ``extra_body`` reaches this heuristic; like a
-        # null value it carries no payload shape to infer from.
+        # ``ModelConfig.when_thinking_enabled``
+        # 接受未经验证的巢值，因此一个真实的不映射 ``extra_body`` 达
+        # 到了这个高压。就像一个 null 值，它携带了没有请求数据形状的来推断出。
         extra_body = {}
     thinking = extra_body.get("thinking")
     if isinstance(thinking, dict) and thinking.get("type"):
@@ -234,17 +234,17 @@ def _apply_legacy_thinking_settings(
         _merge_thinking_payload(settings, effective_wte)
     if not thinking_enabled:
         if model_config.when_thinking_disabled is not None:
-            # User-provided disable settings win on conflicts; profile keys survive.
+            # 用户提供的禁用设置在冲突上获胜。配置键存活了下来。
             _merge_thinking_payload(settings, model_config.when_thinking_disabled)
         elif has_thinking_settings and ((effective_wte.get("extra_body") or {}).get("thinking") or {}).get("type"):
-            # OpenAI-compatible gateway: thinking is nested under extra_body
+            # OpenAI相容网关:思维被巢于 extra_body 下。
             _merge_thinking_payload(settings, {"extra_body": {"thinking": {"type": "disabled"}}})
             settings["reasoning_effort"] = "minimal"
         elif has_thinking_settings and (disable_chat_template_kwargs := _vllm_disable_chat_template_kwargs((effective_wte.get("extra_body") or {}).get("chat_template_kwargs") or {})):
-            # vLLM uses chat template kwargs to switch thinking on/off.
+            # vLLM 使用聊天模板 kwargs来进行开/关思维。
             _merge_thinking_payload(settings, {"extra_body": {"chat_template_kwargs": disable_chat_template_kwargs}})
         elif has_thinking_settings and (effective_wte.get("thinking") or {}).get("type"):
-            # Native langchain_anthropic: thinking is a direct constructor parameter
+            # 原生 langchain_anthropic: 思维是直接构造参数
             settings["thinking"] = {"type": "disabled"}
 
 
@@ -276,11 +276,11 @@ def _apply_contract_thinking_settings(
       model without an effort contract never forwards ``reasoning_effort``.
     """
     dialect = contract.dialect if contract.dialect != "auto" else _infer_dialect(effective_wte)
-    # Both directions mirror whichever vLLM switch the template declares, so a
-    # template using the older ``thinking`` key never also grows ``enable_thinking``.
-    # ``when_thinking_enabled`` holds unvalidated nested values: a truthy
-    # non-mapping ``extra_body`` has no ``chat_template_kwargs`` to mirror and is
-    # treated as absent, like the null values the ``or {}`` defaults already cover.
+    # 双向镜视器以 vLLM 为单位切换模板，因此使用旧 ``thinking``
+    # 键的模板也从未增长 ``enable_thinking``.
+    # ``when_thinking_enabled`` 持有未经验证的巢值:一个真实的不映
+    # 射 ``extra_body`` 没有 ``chat_template_kwargs``
+    # 镜像，被作为缺席处理，就像 null 所值的 ``or {}`` 默认已经覆盖了。
     extra_body = effective_wte.get("extra_body")
     chat_template_kwargs = (extra_body.get("chat_template_kwargs") or {}) if isinstance(extra_body, dict) else {}
     if thinking_enabled:
@@ -293,9 +293,9 @@ def _apply_contract_thinking_settings(
     else:
         _merge_thinking_payload(settings, _dialect_payload(dialect, enabled=False, chat_template_kwargs=chat_template_kwargs))
     if contract.effort is None or contract.effort.path != "reasoning_effort":
-        # A custom path is the only effort wire format for this contract.
-        # Drop a generic key supplied by model_overrides as well as stale
-        # settings on a ModelConfig mutated after load-time validation.
+        # 定制路径是本合同唯一的努力线格式。
+        # 将 model_overrides 提供的通用密钥和
+        # ModelConfig 在负载时间验证后变换的 Stale 设置放下。
         settings.pop("reasoning_effort", None)
     if contract.effort is not None and requested_reasoning_effort is not None and not codex_handles_generic_effort:
         _set_dotted_setting(settings, contract.effort.path, requested_reasoning_effort)
@@ -334,7 +334,7 @@ def _normalize_openai_base_url(model_class: type, model_settings_from_config: di
     if "api_base" not in model_settings_from_config:
         return
     if "base_url" in model_settings_from_config or "openai_api_base" in model_settings_from_config:
-        # Canonical key already present; drop the alias to avoid a duplicate-intent kwarg.
+        # 已存在的 Canonical 密钥。 放下别名来避免重复的刻录 kwarg。
         model_settings_from_config.pop("api_base", None)
         logger.warning("Model config sets both an endpoint key (base_url/openai_api_base) and 'api_base'; using the former and ignoring 'api_base'.")
         return
@@ -371,7 +371,7 @@ def _warn_unknown_model_settings(model_class, model_name: str, model_settings_fr
         alias = getattr(field, "alias", None)
         if alias:
             valid_names.add(alias)
-    # Standard kwargs the factory injects or the OpenAI client accepts beyond declared fields.
+    # 工厂注射的标准克瓦格或 OpenAI 客户接受超出申报的字段。
     valid_names |= {
         "model",
         "model_kwargs",
@@ -392,14 +392,14 @@ def _warn_unknown_model_settings(model_class, model_name: str, model_settings_fr
         )
 
 
-# Default chunk-gap budget for OpenAI-compatible streaming responses.
+# OpenAI 兼容流式传输响应的默认块- gap 预算。
 #
-# langchain-openai raises ``StreamChunkTimeoutError`` after this many seconds
-# without receiving a chunk. Its own default is 120s, which is too aggressive for
-# reasoning models (DeepSeek-R1, Doubao-thinking, GPT-5) whose first chunk can
-# legitimately take 90~150s. We default to 240s so the streaming layer rarely
-# trips on long thinking pauses; the LLMErrorHandlingMiddleware still retries
-# (budget=2) if a real stall happens. Users can override per-model in config.yaml.
+# 朗链-openai在这么多秒后就上升了 ``StreamChunkTimeoutError``,
+# 却没有得到一个块。它自身的默认值是120s,这对推理模型
+# DeepSeek - R1,杜拜思维， GPT -5)来说太激进了。它们的第一块
+# 可以合法地取回90~150s。 我们默认为240s,因此流出层很少在长时间思维
+# 中暂停。 LLMERORHandlingMiddleware 仍然在重复运行。
+# 如果出现真正的停顿， (预算=2) 用户可以在 config.yaml 中推翻每个模型。
 _DEFAULT_STREAM_CHUNK_TIMEOUT_SECONDS: float = 240.0
 
 
@@ -440,84 +440,84 @@ def _apply_stream_chunk_timeout_default(model_class: type, model_settings_from_c
     model_settings_from_config["stream_chunk_timeout"] = _DEFAULT_STREAM_CHUNK_TIMEOUT_SECONDS
 
 
-# gpt-6 family must use the OpenAI Responses API when tools are attached.
+# gpt-6 家族在附载工具时必须使用 OpenAI 响应 API.
 #
-# The locked ``langchain-openai==1.2.1`` still routes tool use through
-# ``/v1/chat/completions`` for every model that is not in its hard-coded
-# ``_RESPONSES_API_ONLY_PREFIXES`` tuple (gpt-5-pro style names only). OpenAI
-# rejects function tools for the gpt-6 family on that endpoint ("Function tools
-# with reasoning_effort are not supported for gpt-6.<x> in /v1/chat/completions"),
-# so a gpt-6 model configured with ``langchain_openai:ChatOpenAI`` plus any tool
-# fails every tool call with a 400. Newer langchain-openai (1.7.1+) added a
-# ``gpt-6 + tools`` → Responses API branch; backport that behaviour here so the
-# pinned dependency does not silently break the whole gpt-6 family.
+# 锁定的 ``langchain-openai==1.2.1`` 仍然通过
+# ``/v1/chat/completions`` 使用经过的路由工具，用于其硬码 ``_RESPONSES_API_ONLY_PREFIXES``
+# tuple (只使用gpt-5-pro样式名称)中未输入的每个
+# 模型。 OpenAI 拒绝该端点上的gpt-6家族的功能工具("带有 reasoning_effort
+# 的功能工具不支持gpt-6.<x> /v1/chat/completions "),
+# 因此，一个配置为 ``langchain_openai:ChatOpenAI`` 的 gpt-6
+# 模型加上任何工具都失败了。 每工具调用一个有 400. Newer langchain-openai
+# (1.7.1+) 添加了一个 ``gpt-6 + tools`` – 响应
+# API 分支。 后端的后端的输出， 这样被绑定的依赖性不会默默地打破整个 gpt-6 家族。
 #
-# The model factory creates the client before any tool is bound, so a
-# "gpt-6 + tools" check is not expressible at this point — the injection is
-# necessarily broader than upstream's bind-time routing. Two gates keep that
-# blast radius small:
+# 模型厂在任何工具被捆绑之前创建客户端，
+# 因此此时无法表示"gpt-6+工具"
+# 的检查——注射范围必然比上游捆绑时间
+# 的路由要宽。 两个门保持了爆炸半径小:
 #
-# * **Custom endpoints are never touched.** ``_normalize_openai_base_url`` ran
-#   just above, so an OpenAI-compatible gateway/proxy configured via
-#   ``base_url``/``openai_api_base`` already lands in ``model_settings_from_config``;
-#   those deployments (LiteLLM, vLLM, one-api, …) often lack ``/responses`` and
-#   must not be silently re-pointed. ``AzureChatOpenAI`` is skipped too: it
-#   subclasses ``BaseChatOpenAI``, and Azure's Responses API additionally
-#   requires ``api-version >= 2025-04-01-preview``. A gateway wired purely via
-#   the ``OPENAI_BASE_URL``/``OPENAI_API_BASE`` environment variables (the openai
-#   SDK's fallback when no ``base_url`` is passed) is also treated as a custom
-#   endpoint. Known blind spot: a ``BaseChatOpenAI`` subclass that declares its
-#   own ``api_base`` field (ChatDeepSeek-style) skips
-#   ``_normalize_openai_base_url``, so its ``api_base`` never becomes ``base_url``
-#   and is invisible to this gate.
-# * **The injection is logged**, so an operator can trace why their model began
-#   calling ``/responses`` even before they diagnose a failure.
+# * ** 海关端口从未被接过。 ** ``_normalize_openai_base_url`` 仅在上
+#   面跑出，因此一个与OpenAI兼容的网关/代用网关通过 ``base_url`` /
+#   ``openai_api_base`` 已降落在 ``model_settings_from_config`` 中;
+#   这些部署(LiteLLM, vLLM, 1-api,.)常常缺乏 ``/responses``,
+#   而且不能默默地重新点出 ``AzureChatOpenAI``,也省略了:它分级
+#   ``BaseChatOpenAI``,而Azure的答复 API 还需要
+#   ``api-version >= 2025-04-01-preview``. A网关纯粹通过 ``OPENAI_BASE_URL``
+#   / ``OPENAI_API_BASE`` 环境变量(开口)进行线接通。
+#   SDK 's 回退',当"号"被通过时" ``base_url`` 也被当作一个自
+#   定的终点。 已知的盲点: a ``BaseChatOpenAI`` 子类，它宣布自
+#   己的 ``api_base`` 田地 ChatDeepSeek -tyle)跳过
+#   ``_normalize_openai_base_url``,因此它的
+#   ``api_base`` 从来没有变成 ``base_url``,并且是这个大门看不见的。
+# * **注射被记录**,所以操作员可以追踪他们的模型为何在
+#   诊断失败之前就开始呼叫 ``/responses``.
 #
 # Behaviour:
 #
-# * An explicit ``use_responses_api`` always wins (true or false) — it is the
-#   operator's routing decision, even on a custom endpoint or Azure.
-# * Otherwise a ``BaseChatOpenAI`` subclass whose ``model`` starts with ``gpt-6``
-#   gets ``use_responses_api: true`` + ``output_version: responses/v1`` injected,
-#   unless the model targets a custom endpoint (``base_url``/``openai_api_base``,
-#   or a set ``OPENAI_BASE_URL``/``OPENAI_API_BASE`` env var) or is an
+# * 明确 ``use_responses_api`` 总是取胜 true 或
+#   false ——是操作者的路线决定，即使是在自定义终点或Azure上也是如此。
+# * 否则，一个子类 ``BaseChatOpenAI``,其 ``model`` 起自 ``gpt-6`` 得到
+#   ``use_responses_api: true`` + ``output_version: responses/v1``
+#   注入，除非模型瞄准自定义终点 ``base_url`` / ``openai_api_base``,或
+#   一组 ``OPENAI_BASE_URL`` / ``OPENAI_API_BASE`` env var)或是一种
 #   ``AzureChatOpenAI``.
-# * An explicit ``output_version`` alone (without ``use_responses_api``) implies
-#   the operator expects Responses formatting: their value is preserved and
-#   ``use_responses_api: true`` is still injected, so the issue #6841 400s do not
-#   silently reappear.
-# * Any other model family or client (e.g. ChatAnthropic) is left untouched.
+# * 仅一个明示 ``output_version`` (没有
+#   ``use_responses_api`` )就意味着操作者期望回复格式
+#   化:其值被保留并 ``use_responses_api: true``
+#   仍然被注入，因此问题#6841)400s不会默默地再出现。
+# * 其他任何模范家庭或客户 e.g. ChatAnthropic )都未受影响。
 def _apply_openai_responses_api_default(model_class: type, model_settings_from_config: dict) -> None:
     if not issubclass(model_class, BaseChatOpenAI):
         return
     model_name = model_settings_from_config.get("model")
     if not isinstance(model_name, str) or not model_name.lower().startswith("gpt-6"):
         return
-    # An explicit routing choice always wins, even on a custom endpoint or Azure.
+    # 明确的路由选择总是会取胜，即使在自定义终点或Azure上也是如此。
     if "use_responses_api" in model_settings_from_config:
         return
-    # A custom endpoint means the operator already owns routing: OpenAI-compatible
-    # gateways/proxies (LiteLLM, vLLM, one-api) configured via base_url /
-    # openai_api_base (canonicalized just above by _normalize_openai_base_url),
-    # and Azure deployments, rarely implement /responses (Azure's additionally
-    # needs api-version >= 2025-04-01-preview). Leave them untouched. The Azure
-    # check walks the MRO so it also covers env-configured Azure deployments
-    # (which leave azure_endpoint out of the model settings) and any subclass.
+    # 自定义端点指运营商已经拥有的路由: OpenAI-兼容网关/代理(LiteLLM,
+    # vLLM, 1-api)通过配置 base_url / openai_api_base
+    # (上面的分类数字为 _normalize_openai_base_url)和阿苏尔
+    # 部署，很少执行 /responses (Azure的额外需要api-version
+    # QX2025-04-01-preview). 任由它们不受影响。 The Azure.
+    # 检查走行 MRO, 也涵盖 env 配置 Azure 部署(
+    # 模式设置中留下 azure_endpoint ) 和任何子类。
     if any(getattr(base, "__name__", "") == "AzureChatOpenAI" for base in model_class.__mro__):
         return
     if any(key in model_settings_from_config for key in ("base_url", "openai_api_base", "azure_endpoint")):
         return
-    # A gateway can also be wired purely through the environment: the openai SDK
-    # falls back to OPENAI_BASE_URL/OPENAI_API_BASE when no base_url is passed,
-    # so a gpt-6 model behind an env-var-wired gateway would otherwise be
-    # re-pointed at <gateway>/responses — the exact regression the endpoint gate
-    # exists to avoid. Treat a set env var like an explicit endpoint.
+    # A网关也可以通过环境纯接线:开口 SDK 回落到
+    # OPENAI_BASE_URL / OPENAI_API_BASE,当
+    # 通过无 base_url 时，所以在外接网关后再用gpt-6型
+    # 号重接后接以 < 网关> /responses ——端口门存
+    # 在确切的回归来避免。 将外接的入口像一个明确的终点一样对待。
     if os.getenv("OPENAI_BASE_URL") or os.getenv("OPENAI_API_BASE"):
         return
     if "output_version" in model_settings_from_config:
-        # Operator pinned an output version — implying Responses formatting —
-        # without enabling routing. Honor the value but still turn the default on,
-        # otherwise gpt-6 stays on /v1/chat/completions and re-exposes #6841.
+        # 操作员在不启用路由的情况下绑定输出版本—— 表示回复格式化。
+        # 遵守该值但仍打开默认值， 否则 gpt-6 将保留在
+        # /v1/chat/completions 上并重曝光 #6841。。
         model_settings_from_config["use_responses_api"] = True
         logger.debug(
             "gpt-6 model '%s': enabling OpenAI Responses API routing (use_responses_api=true) with operator output_version=%r",
@@ -570,44 +570,44 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
     model_class = resolve_class(model_config.use, BaseChatModel)
     model_settings_from_config = model_config.model_dump(exclude_none=True, exclude=set(_MODEL_METADATA_FIELDS))
     if isinstance(model_config.reasoning, bool | str):
-        # Before the capability contract, ``reasoning`` was an unrestricted
-        # provider kwarg. ChatOllama uses the boolean form and, for gpt-oss
-        # style models, the ``low|medium|high`` level string; keep forwarding
-        # both on the legacy path even though contract metadata is excluded
+        # 在能力合同签订之前， ``reasoning`` 是无限制的
+        # 提供方克瓦克 ChatOllama 使用布尔形式，对于gpt-os
+        # 样式模型，则使用 ``low|medium|high``
+        # 等分串。尽管合同元数据被排除在外，但继续沿遗留路径转发两者
         # above.
         model_settings_from_config["reasoning"] = model_config.reasoning
-    # Layer per-caller sampling overrides (e.g. a custom agent's temperature /
-    # max_tokens) on top of the profile. Ignore None so an unset override never
-    # clobbers a configured profile value. Applied here — before the thinking
-    # and Codex transforms below — so provider-specific normalization (Codex
-    # dropping max_tokens, thinking disable-paths) still governs the merged
-    # value exactly as it would a profile-native one.
+    # 层层/ 调用器采样覆盖 e.g。 配置图上有一个自定义智能体温度
+    # / max_tokens。 忽略 None, 因此未设置的覆盖永
+    # 远不会对配置图值进行拼接。 应用在这里 — — 在思维和代码转换
+    # 到下面之前 — — 所以， 提供者特定的正常化( Codex
+    # disapp max_tokens, 思维禁用路径) 仍然支配着合并
+    # 价值与它是一个剖面图内在的。
     if model_overrides:
         model_settings_from_config.update({key: value for key, value in model_overrides.items() if value is not None})
-    # The per-request reasoning effort layers the same way. The regular lead-agent
-    # build forwards the key even when None (neither the request nor the custom
-    # agent chose one), so it must leave kwargs: a profile that also yields
-    # reasoning_effort would otherwise hand the constructor the keyword twice.
-    # Codex validates and maps the requested value itself below.
+    # 请求推理工作层相同。 常规的导引代理将键向前构建， 即使
+    # 当 None (既非请求， 也不是习惯智能体 ) 时，
+    # 它必须留下 kwargs: 也可以生成
+    # reasoning_effort 的配置文件会将关键字两次交给构建者。
+    # 代码验证和绘制下面请求的值本身。
     from deerflow.models.openai_codex_provider import CodexChatModel
 
     is_codex_model = issubclass(model_class, CodexChatModel)
     requested_reasoning_effort = kwargs.pop("reasoning_effort", None)
-    # Compute effective when_thinking_enabled by merging in the `thinking` shortcut field.
-    # The `thinking` shortcut is equivalent to setting when_thinking_enabled["thinking"].
+    # 计算有效 when_thinking_enabled,方法是在 `thinking` 快捷字段中合并。
+    # `thinking` 快捷键相当于设置 when_thinking_enabled ["想"].
     has_thinking_settings = (model_config.when_thinking_enabled is not None) or (model_config.thinking is not None)
     effective_wte: dict = dict(model_config.when_thinking_enabled) if model_config.when_thinking_enabled else {}
     if model_config.thinking is not None:
         merged_thinking = {**(effective_wte.get("thinking") or {}), **model_config.thinking}
         effective_wte = {**effective_wte, "thinking": merged_thinking}
 
-    # One normalized reasoning policy for every caller (issue #5073): the lead
-    # agent, subagents, summarization, title generation and one-shot utilities
-    # all land here, so required thinking, unsupported thinking and restricted
-    # effort vocabularies are enforced in exactly one place.
+    # 每个征召者都有一个正常的推理政策(问题#
+    # 5073:领先者智能体，子智能体，概括，产权产
+    # 生和一发一发的公用事业，所以需要思考，无支
+    # 持的思考和受限的努力词汇完全在一个地方执行。
     contract = resolve_reasoning_contract(model_config)
-    # Codex's legacy/default-path adapter writes the generic constructor key.
-    # A declared custom path takes precedence even for a Codex subclass.
+    # Codex的遗留/默认-路径适配器会写出通用的构造器密钥。
+    # 已声明的自定义路径， 即使对于一个 Codex 子类， 也优先。
     codex_handles_generic_effort = is_codex_model and (contract.source == "legacy" or contract.effort is None or contract.effort.path == "reasoning_effort")
     if contract.source == "legacy" and thinking_enabled and has_thinking_settings and not contract.supports_thinking:
         raise ValueError(f"Model {name} does not support thinking. Set `supports_thinking` to true in the `config.yaml` to enable thinking.") from None
@@ -619,10 +619,10 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
         logger.info("Model '%s': reasoning request adjusted by its capability contract (%s)", name, ", ".join(resolved_reasoning.adjustments))
     requested_reasoning_effort = resolved_reasoning.reasoning_effort
     if contract.source == "legacy":
-        # Profiles without a ``reasoning:`` block keep the historical payload
-        # path, driven by the caller's raw thinking flag; the only change from
-        # the pre-contract factory is that its templates deep-merge (see the
-        # function docstring) instead of replacing whole settings.
+        # 没有 ``reasoning:`` 块的配置
+        # 保存了由呼叫者生动思维旗所驱动的历史请求数据
+        # 路径。与合同前工厂的唯一变化是其模板被深层地
+        # (参见函数多克弦)所取代而不再取代整个设置。
         _apply_legacy_thinking_settings(
             model_settings_from_config,
             model_config,
@@ -647,20 +647,20 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
             codex_handles_generic_effort=codex_handles_generic_effort,
         )
 
-    # Normalize the api_base -> base_url alias FIRST, so the downstream OpenAI-compatible
-    # heuristics (stream_usage default below / stream_chunk_timeout) see the canonical endpoint key.
+    # 将 api_base -> base_url 同名词 FIRST 正常化，因此下游OpenAI相容的heuritics
+    # stream_usage 默认值下/ stream_chunk_timeout 参见"犬形"终点键。
     _normalize_openai_base_url(model_class, model_settings_from_config)
     _apply_stream_chunk_timeout_default(model_class, model_settings_from_config)
-    # gpt-6 + tools must route through the Responses API (see the helper docstring).
+    # gpt-6 + 工具必须通过resinance API 进行路由(参见帮助docstring).
     _apply_openai_responses_api_default(model_class, model_settings_from_config)
 
-    # For Codex Responses API models: map thinking mode to reasoning_effort
+    # 对于 Codex 响应 API 模型: 地图思维模式到 reasoning_effort
     if is_codex_model:
-        # The ChatGPT Codex endpoint currently rejects max_tokens/max_output_tokens.
+        # ChatGPT代码的终点目前拒绝 max_tokens / max_output_tokens.
         model_settings_from_config.pop("max_tokens", None)
 
         if codex_handles_generic_effort:
-            # Use explicit reasoning_effort from frontend if provided (low/medium/high)
+            # 如果提供(低/中/高),则使用前端的明示 reasoning_effort
             if not thinking_enabled:
                 model_settings_from_config["reasoning_effort"] = "none"
             elif requested_reasoning_effort in ("low", "medium", "high", "xhigh"):
@@ -668,28 +668,28 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
             elif "reasoning_effort" not in model_settings_from_config:
                 model_settings_from_config["reasoning_effort"] = "medium"
 
-    # For MindIE models: enforce conservative retry defaults.
-    # Timeout normalization is handled inside MindIEChatModel itself.
+    # 对于MindIE模型:执行保守的重试默认。
+    # 超时正常化由MindieChatModel本身处理。
     if getattr(model_class, "__name__", "") == "MindIEChatModel":
-        # Enforce max_retries constraint to prevent cascading timeouts.
+        # 强制实施 max_retries 限制，防止出现相伴而行的超时。
         model_settings_from_config["max_retries"] = model_settings_from_config.get("max_retries", 1)
 
-    # Ensure stream_usage is enabled so that token usage metadata is available
-    # in streaming responses.  LangChain's BaseChatOpenAI only defaults
-    # stream_usage=True when no custom base_url/api_base is set, so models
-    # hitting third-party endpoints (e.g. doubao, deepseek) silently lose
-    # usage data.  We default it to True unless explicitly configured.
+    # 保证 stream_usage 启用以启用符号使用元数据可在流回式回复中找
+    # 到。 LangChain's BaseChatOpenAI 仅默认
+    # stream_usage=True 当没有习惯时 base_url/api_base
+    # 设定，所以模型击中第三方端点(e.g. doubao, deepseek)
+    # 默默地丢失了使用数据。我们默认它为 True 除非有明确的配置。
     if "stream_usage" not in model_settings_from_config and "stream_usage" not in kwargs:
         if "stream_usage" in getattr(model_class, "model_fields", {}):
             model_settings_from_config["stream_usage"] = True
 
-    # Translate the declared context window into the langchain profile so
-    # profile-dependent features (e.g. SummarizationMiddleware fraction triggers,
-    # which resolve thresholds from profile["max_input_tokens"]) work for
-    # third-party OpenAI-compatible models whose SDK ships no profile of its
-    # own (#3103). ``profile`` is a metadata-only BaseChatModel field
-    # (exclude=True) and never reaches the provider request payload. An
-    # explicit profile from a caller or model_overrides is never clobbered.
+    # 将所申报的上下文窗口翻译为Langchain剖面图依赖性特征 e.g.
+    # SummarizationMiddleware 分点触发器，从剖面图
+    # 解决阈值[" max_input_tokens ] " 为第三方
+    # OpenAI兼容模型工作，其 SDK 船舶没有自己的剖面图#3103.
+    # ``profile`` 是一个只元数据 BaseChatModel 字段。
+    # (不包括) = True, 并且从未达到提供方请求请求数据。
+    # 呼叫者或 model_overrides 的清晰描述从未被打乱。
     translate_context_window = bool(model_config.context_window) and "profile" not in kwargs and "profile" not in model_settings_from_config
 
     if model_config.request_admission is not None:
@@ -698,8 +698,8 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
         if "rate_limiter" in kwargs or "rate_limiter" in model_settings_from_config:
             raise ValueError("request_admission cannot be combined with a custom rate_limiter")
         model_settings_from_config["rate_limiter"] = get_request_admission(name, model_config.request_admission)
-        # SDK-internal retries do not re-enter BaseChatModel's admission hook.
-        # Keep retries at the middleware layer where each attempt is paced.
+        # SDK- 内部复试不复入 BaseChatModel入会钩。
+        # 继续重试在中间软件层，每一次尝试都以速度进行。
         if "max_retries" in model_class.model_fields:
             kwargs.pop("max_retries", None)
             model_settings_from_config["max_retries"] = 0
@@ -713,12 +713,12 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
     model_instance = model_class(**effective_model_settings)
 
     if translate_context_window:
-        # Applied *after* construction and merged into the provider's inferred
-        # profile: passing ``profile`` to the constructor would REPLACE the whole
-        # inferred metadata (tool_calling, structured_output, io capabilities,
-        # output limits) with just this one key. The declared window wins on
-        # max_input_tokens itself — the operator set it precisely because the
-        # inferred (or absent) value doesn't match their gateway.
+        # * 工程后合并为提供方'被推断的剖面:通过 ``profile``
+        # 给建筑师的 REPLACE 整个推断元数据 (
+        # tool_calling, structured_output,
+        # io容量， 输出限制) 仅此一键。 已宣布窗口获胜
+        # max_input_tokens 操作员之所以设置它，正是因为
+        # 推断(或缺失)值与其网关不符。
         inferred_profile = getattr(model_instance, "profile", None)
         model_instance.profile = {**(inferred_profile or {}), "max_input_tokens": model_config.context_window}
 

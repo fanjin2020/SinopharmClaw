@@ -433,15 +433,15 @@ def test_bootstrap_assembly_uses_filtered_skill_set(monkeypatch, skills_allow, d
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: object())
     monkeypatch.setattr(lead_agent_module, "create_agent", lambda **kwargs: kwargs)
     monkeypatch.setattr(lead_agent_module, "build_tracing_callbacks", lambda: [])
-    # Emulate the real loader's allowlist filtering so the allowed case keeps
-    # the bootstrap skill and the denied case drops it.
+    # 模拟真实加载器的允许列表过滤，这样允许的大
+    # 小写会保留靴子夹技能并被否定的大小写会丢掉。
     monkeypatch.setattr(
         lead_agent_module,
         "_load_enabled_available_skills",
         lambda available_skills, **kwargs: [s for s in (SimpleNamespace(name="bootstrap"), SimpleNamespace(name="other")) if available_skills is None or s.name in available_skills],
     )
-    # Emulate the real setup mapping (bootstrap_skills -> skill_names) without
-    # depending on SkillCatalog internals; the real mapping has its own tests.
+    # 模拟真实设置的地图 bootstrap_skills -> skill_names,
+    # 而不依赖于内部地图 SkillCatalog;真实地图有自己的测试。
     monkeypatch.setattr(
         lead_agent_module,
         "build_skill_search_setup",
@@ -472,6 +472,6 @@ def test_bootstrap_assembly_uses_filtered_skill_set(monkeypatch, skills_allow, d
     expected_available = {"bootstrap"} if "bootstrap" in skills_allow else set()
     assert captured["middlewares"]["available_skills"] == expected_available
     assert captured["prompt"]["available_skills"] == expected_available
-    # The empty index must survive as a set, never round-trip through None.
+    # 空出指数必须作为一个集合生存，永远不要通过 None 来回走。
     assert captured["prompt"]["skill_names"] == expected_names
     assert captured["prompt"]["skill_names"] is not None or expected_names is None

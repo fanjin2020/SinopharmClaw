@@ -41,7 +41,7 @@ export function BrowserViewProvider({ children }: { children: ReactNode }) {
         return prev;
       }
       if (prev?.screenshot !== frame.screenshot) {
-        // A new browser frame arrived — surface the panel automatically.
+        // 一个新的浏览器框架已经到来——自动地表面显示面板。
         setOpen(true);
       }
       return frame;

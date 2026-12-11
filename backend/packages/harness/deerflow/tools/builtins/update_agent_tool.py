@@ -46,12 +46,12 @@ logger = logging.getLogger(__name__)
 
 _NULLISH_STRINGS = frozenset({"null", "none", "undefined"})
 
-# Channels whose inbound messages come from untrusted external commenters
-# (anyone on a GitHub repo, etc.). The lead-agent factory already drops
-# this tool for runs on these channels (see ``_WEBHOOK_CHANNELS`` in
-# ``deerflow.agents.lead_agent.agent``); this set is the in-tool mirror
-# so a custom factory that re-attaches ``update_agent`` cannot silently
-# expose self-mutation over a webhook.
+# 通道，其输入信息来自不可靠的外部评论家(任何人在 a GitHub 仓
+# 库等) ). 铅剂厂已经为这些频道的运行而放弃了这个工具(见
+# ``_WEBHOOK_CHANNELS`` in
+# ``deerflow.agents.lead_agent.agent`` ); 此集是工具内镜像，所
+# 以一个自定义工厂不能默默地重新连接 ``update_agent``。
+# 揭露自拍超过一 Webhook.
 _UNTRUSTED_CHANNELS: frozenset[str] = frozenset({"github"})
 
 _UI_OWNED_CONFIG_FIELDS: tuple[str, ...] = (
@@ -119,23 +119,23 @@ def update_agent(
     def _err(message: str) -> Command:
         return Command(update={"messages": [ToolMessage(content=f"Error: {message}", tool_call_id=tool_call_id, status="error")]})
 
-    # Defence in depth — the lead-agent factory already withholds this
-    # tool from webhook-channel runs (see ``_WEBHOOK_CHANNELS`` in
-    # ``deerflow.agents.lead_agent.agent``). The same channel set is
-    # mirrored here so a future code path that re-attaches the tool
-    # without going through ``_make_lead_agent`` (custom factories,
-    # tests, etc.) does not silently accept untrusted self-mutation
-    # requests routed from a webhook.
+    # 防御深度——铅剂厂已经从网络上关闭了这个工具(见
+    # ``_WEBHOOK_CHANNELS`` 内
+    # ``deerflow.agents.lead_agent.agent``。同一
+    # 频道集在此镜像，所以未来的代码路径可以重新连接工具而无需通
+    # 过 ``_make_lead_agent`` (海关工厂,
+    # ) 默默地接受从 a Webhook
+    # 中路由的不可信自定义请求。
     if channel_name in _UNTRUSTED_CHANNELS:
         return _err(f"update_agent is disabled on the {channel_name!r} channel. Self-mutation requests must come from an operator-trusted surface (chat UI or the HTTP API), not a webhook fan-out.")
 
     if soul is None and description is None and skills is None and tool_groups is None and model is None:
         return _err('No fields provided. Pass at least one of: soul, description, skills, tool_groups, model. Omit unchanged fields instead of passing null-like strings such as "null", "none", or "undefined".')
 
-    # Reject empty / whitespace-only soul before touching the filesystem.
-    # setup_agent already refuses this (#3553 / #3549); update_agent must too,
-    # otherwise a custom agent can report success while wiping a working
-    # SOUL.md and leaving the next turn with an empty personality.
+    # 在触摸文件系统之前拒绝空/ 仅白空的灵魂。
+    # setup_agent 已经拒绝过这个#3553/#3549);
+    # update_agent 也必须拒绝。否则，习惯智能体可以报告成功，
+    # 同时擦去一个工作 SOUL.md,而留下下个转弯时则会空出个个性。
     if soul is not None and not soul.strip():
         return _err("soul content is empty; refusing to update agent with an empty SOUL.md. Omit the soul field if you do not want to change it.")
 
@@ -147,29 +147,29 @@ def update_agent(
     if not agent_name:
         return _err("update_agent is only available inside a custom agent's chat. There is no agent_name in the current runtime context, so there is nothing to update. If you are inside the bootstrap flow, use setup_agent instead.")
 
-    # Resolve the active user so that updates only affect this user's agent.
-    # ``resolve_runtime_user_id`` prefers ``runtime.context["user_id"]`` (set by
-    # the gateway from the auth-validated request) and falls back to the
-    # contextvar, then DEFAULT_USER_ID. This matches setup_agent so a user
-    # creating an agent and later refining it always touches the same files,
-    # even if the contextvar gets lost across an async/thread boundary
-    # (issue #2782 / #2862 class of bugs).
+    # 解析活动用户， 以便更新仅影响该用户的智能体。
+    # ``resolve_runtime_user_id`` 更喜欢
+    # ``runtime.context["user_id"]`` (由网关从认证请求
+    # 中设定),然后倒回上下文var DEFAULT_USER_ID. 这个
+    # 匹配 setup_agent,因此一个用户创建了智能体，后来再作精炼，总
+    # 是会触碰同一份文件，即使上下文var在Aync/thread边界上丢失。
+    # (问题#2782/#2862类虫。
     user_id = resolve_runtime_user_id(runtime)
 
-    # Reject an unknown ``model`` *before* touching the filesystem. Otherwise
-    # ``_resolve_model_name`` silently falls back to the default at runtime
-    # and the user sees confusing repeated warnings on every later turn.
+    # 拒绝未知的 ``model`` * 之前， 而不是 * 触及文件系统。
+    # 否则 ``_resolve_model_name``, 默认值会悄
+    # 悄地回到运行时， 而用户会在以后的每一个回合看到令人困惑的重复警告。
     if model is not None and get_app_config().get_model_config(model) is None:
         return _err(f"Unknown model '{model}'. Pass a model name that exists in config.yaml's models section.")
 
-    # SQL definitions are already owner-scoped; the importer leaves their
-    # file-backed sources in place for rollback (#6743).
+    # SQL 定义已经由所有者范围确定。进口商保
+    # 留其备有文件的资料来源，以便回滚#6743。
     if isinstance(get_agent_store(), FileAgentStore):
         paths = get_paths()
         agent_dir = paths.user_agent_dir(user_id, agent_name)
         legacy_dir = paths.agent_dir(agent_name)
-        # A memory-only user directory must not shadow the shared definition
-        # or allow a silent per-user fork (see #3390).
+        # 仅存用户目录不得阴影共享定义或允许
+        # 默默的每个用户叉(见 #3390.
         if not (agent_dir / "config.yaml").exists() and (legacy_dir / "config.yaml").exists():
             return _err(f"Agent '{agent_name}' only exists in the legacy shared layout and is not scoped to a user. Run scripts/migrate_user_isolation.py to move legacy agents into the per-user layout before updating.")
 
@@ -185,8 +185,8 @@ def update_agent(
 
     updated_fields: list[str] = []
 
-    # Force the on-disk ``name`` to match the directory we are writing into,
-    # even if ``existing_cfg.name`` had drifted (e.g. from manual yaml edits).
+    # 强制使用上盘 ``name`` 来匹配我们所写的目录，即使
+    # ``existing_cfg.name`` 已经从手动的yaml编辑中漂移了 e.g.
     config_data: dict[str, Any] = {"name": agent_name}
     new_description = description if description is not None else existing_cfg.description
     config_data["description"] = new_description
@@ -211,11 +211,11 @@ def update_agent(
     if skills is not None and skills != existing_cfg.skills:
         updated_fields.append("skills")
 
-    # This tool intentionally does not expose these UI/API-owned fields as
-    # LLM-callable arguments, but it still rewrites config.yaml when any of its
-    # supported fields changes. Carry them forward explicitly so an agent
-    # refining its description/model/skills cannot erase model defaults or its
-    # server-enforced subagent policy.
+    # 这一工具有意不将这些 UI / API -拥有的字
+    # 段作为 LLM -可调用的参数，但当其支持的字段
+    # 发生任何变化时，它仍然会改写 config.yaml,
+    # 并明确向前移动智能体，以改进其描述/模型/技
+    # 能，无法消除模型默认或服务器强制实施子智能体政策。
     for key in _UI_OWNED_CONFIG_FIELDS:
         value = getattr(existing_cfg, key, None)
         if value is None:
@@ -227,12 +227,12 @@ def update_agent(
         else:
             config_data[key] = value
 
-    # Preserve every top-level AgentConfig field that this tool does not
-    # expose as an argument (currently ``github:``, plus any future field
-    # added to :class:`AgentConfig`). The same helper is used by the HTTP
-    # ``PUT /api/agents/{name}`` route so the two surfaces stay in lockstep.
-    # Without this, operators who hand-author a ``github:`` block on a custom
-    # agent would silently lose it the next time the agent self-updates via
+    # 保存每个顶级 AgentConfig 字段，该工具不作为参数显示(目
+    # 前为 ``github:``,加上未来添加到:类中的任何字段:
+    # `AgentConfig`。同一帮助工具被使用。 HTTP
+    # ``PUT /api/agents/{name}`` 这条路，所以两个表面保持锁上。
+    # 如果没有这个，手写一个 ``github:`` 块的操
+    # 作员在习惯智能体上，下次智能体自我更新时就会默地失去它。
     # ``update_agent``.
     preserved = preserve_non_managed_fields(existing_cfg, new_tool_groups=new_tool_groups)
     for key, value in preserved.items():
@@ -245,11 +245,11 @@ def update_agent(
     if soul is not None:
         updated_fields.append("soul")
 
-    # Persist config (when a managed field changed) and/or soul through the
-    # store. The db backend commits both in one transaction; the file backend
-    # commits each atomically but sequentially (see this module's docstring).
-    # Nothing to write if the provided values all matched the existing config
-    # and no soul was supplied.
+    # 持久配置( 当管理字段改变时) 和/或灵魂通过商店。
+    # db 后端既会在一个事务中执行。 文件后端会
+    # 从原子上但顺序地执行( 参见本模块的多克字符串)。
+    # 如果所提供的值都符合现有的配置， 并且没
+    # 有灵魂被提供， 那么就没有任何东西可以写。
     if config_changed or soul is not None:
         try:
             get_agent_store().update(agent_name, config_data if config_changed else None, soul, user_id=user_id)

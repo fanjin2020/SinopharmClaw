@@ -68,7 +68,7 @@ def _chain_error_then_receipt(request, handler):
 
 
 # ---------------------------------------------------------------------------
-# Direct-result controls: bare ToolMessages already normalize and receipt as error
+# 直接结果控制: 已完全正常 ToolMessages, 接收为错误
 # ---------------------------------------------------------------------------
 
 
@@ -94,7 +94,7 @@ def test_bare_success_tool_message_normalizes_and_receipts_as_success():
 
 
 # ---------------------------------------------------------------------------
-# normalize_tool_result Command wrappers
+# normalize_tool_result 命令包装器
 # ---------------------------------------------------------------------------
 
 
@@ -161,7 +161,7 @@ def test_normalize_command_without_messages_passthrough():
 
 
 # ---------------------------------------------------------------------------
-# ToolErrorHandlingMiddleware stamps Command results on sync and async paths
+# ToolErrorHandlingMiddleware 邮票命令同步和同步路径的结果
 # ---------------------------------------------------------------------------
 
 
@@ -189,7 +189,7 @@ async def test_error_handling_normalizes_command_async():
 
 
 # ---------------------------------------------------------------------------
-# ToolProgressMiddleware assesses the matching Command message
+# ToolProgressMiddleware 评估匹配的命令信件
 # ---------------------------------------------------------------------------
 
 
@@ -279,7 +279,7 @@ def test_progress_and_error_handling_chain_counts_command_error():
 
 
 # ---------------------------------------------------------------------------
-# Receipts use normalized Command status (error, not default success)
+# 接收使用正常命令状态( 错误， 不是默认成功)
 # ---------------------------------------------------------------------------
 
 
@@ -290,7 +290,7 @@ def test_command_error_receipt_is_error_not_success():
     result = _chain_error_then_receipt(request, lambda _req: command)
 
     message = result.update["messages"][0]
-    assert message.status == "success"  # producer did not set status="error"
+    assert message.status == "success"  # 制作方未设置状态="错误"
     assert _meta(message)["status"] == "error"
     assert message.additional_kwargs[TOOL_RECEIPT_KEY]["status"] == "error"
 
@@ -338,7 +338,7 @@ def test_receipt_stamps_only_matching_command_message():
 
 
 # ---------------------------------------------------------------------------
-# Real tools through the error-handling + receipt chain
+# 通过错误处理+接收链的真正工具
 # ---------------------------------------------------------------------------
 
 

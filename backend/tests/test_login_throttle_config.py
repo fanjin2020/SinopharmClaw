@@ -184,7 +184,7 @@ def test_lazy_resolution_uses_live_config_and_installs_once(monkeypatch, session
     first = login_throttle.resolve_and_install_from_live_config()
     assert isinstance(first, SqlLoginThrottleStore)
     assert login_throttle.installed_login_throttle_store() is first
-    # A second resolver racing the first keeps the already installed store.
+    # 第二座解析器赛车，第一个是保留已经安装的商店。
     assert login_throttle.resolve_and_install_from_live_config() is first
 
 

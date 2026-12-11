@@ -101,8 +101,8 @@ test.describe("Workspace changes", () => {
     await expect(page.getByText("Edited 2 files")).toBeVisible({
       timeout: 15_000,
     });
-    // The human prompt carries the same run_id, but the badge must only render
-    // under the assistant turn — never under the user's message.
+    // 人行快活的口令同样 run_id,但警徽必须
+    // 只在助手转弯下——从不在用户留言下"出"出。
     await expect(page.getByText("Edited 2 files")).toHaveCount(1);
     await expect(page.getByText("outputs/report.md")).toBeVisible();
     await expect(page.getByText("notes.txt")).toBeVisible();
@@ -125,10 +125,10 @@ test.describe("Workspace changes", () => {
   test("renders one badge for a run that ends in two assistant bubbles", async ({
     page,
   }) => {
-    // Answer text the model emitted mid-run that never gained a tool call
-    // settles into its own terminal assistant bubble, so this run owns two.
-    // The card is resolved from (threadId, runId) alone, so rendering it per
-    // message painted the identical summary twice (#4555).
+    // 答: 中跑模式发出的中跑从未获得工具调用的算盘会
+    // 沉入自己的终端助理泡沫， 所以这个运行拥有两个。
+    // 单从 threadId, runId 解决卡片，
+    // 因此每条电文就将其画出同一份摘要两次#4555.
     mockLangGraphAPI(page, {
       threads: [
         {
@@ -207,8 +207,8 @@ test.describe("Workspace changes", () => {
     });
     await expect(page.getByText("Edited 1 file")).toHaveCount(1);
 
-    // The surviving card belongs to the run's last bubble, matching how run
-    // duration anchors its own run-scoped display.
+    // 幸存卡属于跑道上个泡相，匹配跑道
+    // 持续时间如何锁定自己跑道的显示。
     const assistantTurns = page.locator("[data-assistant-turn]");
     await expect(assistantTurns).toHaveCount(2);
     await expect(assistantTurns.nth(0).getByText("Edited 1 file")).toHaveCount(

@@ -46,7 +46,7 @@ const suspended: AdminUser = {
   disabled: true,
   oauth_provider: null,
 };
-// Pre-gap-3 backends omit `disabled` entirely — absent means not disabled.
+// 预gap-3后端完全省略 `disabled` ——缺席意味着不禁用。
 const legacyRow: AdminUser = {
   id: "u-legacy",
   email: "legacy@example.com",
@@ -68,8 +68,8 @@ function rowFor(email: string) {
 
 beforeEach(() => {
   rs.mocked(useAuth).mockReturnValue(auth("admin"));
-  // Seed the static-mode gate per test so a `true` override cannot leak into
-  // the next case via a surviving mock implementation.
+  // 每次试验都播下静态-模式门，因此 `true`
+  // 超接不能通过幸存模拟的执行而漏入下个病例。
   rs.mocked(isStaticWebsiteOnly).mockReturnValue(false);
   rs.mocked(loadAdminUsers).mockResolvedValue([admin, suspended, legacyRow]);
 });
@@ -98,8 +98,8 @@ test("non-admin sees the admin-only note and loads nothing", () => {
 });
 
 test("static-website demo shows the admin-only note and loads nothing", () => {
-  // The static demo user is nominally an admin; only the mode gate stops
-  // the doomed /api/v1/admin/users query.
+  // 静态演示用户名义上是一个管理员。只有模式门停止了已注
+  // 定的 /api/v1/admin/users 查询。
   rs.mocked(isStaticWebsiteOnly).mockReturnValue(true);
   mount();
   expect(screen.getByText(enUS.settings.users.adminOnly)).toBeTruthy();
@@ -142,8 +142,8 @@ test("disable toggle PATCHes only the disabled field and refreshes", async () =>
       disabled: true,
     }),
   );
-  // The invalidation refires the active list query, so the row's status
-  // flips without a manual reload.
+  // 无效状态重新点燃活动列表查询，
+  // 所以行状态翻转时不需要手动重装。
   await waitFor(() => expect(loadAdminUsers).toHaveBeenCalledTimes(2));
 });
 
@@ -210,7 +210,7 @@ test("a non-gateway failure falls back to the localized copy", async () => {
 });
 
 test("a failed load shows one alert with the localized copy", async () => {
-  // mockRejectedValueOnce outranks the beforeEach default for the mount query.
+  // mockRejectedValueOnce 超过了挂载查询的 beforeEach 默认值。
   rs.mocked(loadAdminUsers).mockRejectedValueOnce(new Error("gateway down"));
   mount();
 

@@ -39,13 +39,13 @@ DINGTALK_API_BASE = "https://api.dingtalk.com"
 
 _TOKEN_REFRESH_MARGIN_SECONDS = 300
 
-# stop() budget for the dingtalk-stream thread: ask its private loop to close
-# the socket (bounded by the close timeout) and stop, then join the thread.
+# stop() 用于 dingtalk- stream 会话的预算: 要
+# 求其私自循环关闭套接字( 以关闭超时为限制) 并停止， 然后加入会话。
 DINGTALK_STOP_TIMEOUT_SECONDS = 5
 DINGTALK_STREAM_CLOSE_TIMEOUT_SECONDS = 2
-# Deadline for the Stream ticket request (the SDK's own has none).
+# 串通票申请的截止日期 SDK 号票没有)。
 DINGTALK_STREAM_TICKET_TIMEOUT_SECONDS = 30
-# Retry pacing copied from DingTalkStreamClient.start() (dingtalk-stream 0.24).
+# 重试节奏沿用 DingTalkStreamClient.start()（dingtalk-stream 0.24）。
 _DINGTALK_STREAM_RETRY_SECONDS = 10
 _DINGTALK_STREAM_ERROR_RETRY_SECONDS = 3
 
@@ -54,9 +54,9 @@ _CONVERSATION_TYPE_GROUP = "2"
 
 _MAX_UPLOAD_SIZE_BYTES = 20 * 1024 * 1024
 
-# Inbound attachments are buffered in memory before being persisted and synced
-# into the sandbox, so bound them. DingTalk chats accept far larger files than
-# an agent can usefully read; oversized ones surface as a failed-load marker.
+# 入境附件在被坚持并同步到沙箱之前被缓冲记忆，因此绑定它
+# 们。 DingTalk 聊天接受远大于智能体的文件，
+# 可以有用地读取。超大小的则会被表面作为出错的载重标记。
 _MAX_INBOUND_FILE_SIZE_BYTES = 50 * 1024 * 1024
 
 
@@ -128,9 +128,9 @@ def _split_markdown_table_row(row: str) -> list[str]:
     for this reason; doing so is out of scope here — this helper is
     intentionally not a general Markdown parser.
     """
-    # ``(?<!\\)`` inspects only one preceding character, so the second
-    # backslash of ``\\|`` is mistaken for an escaping backslash and the
-    # pipe is kept whole. See the boundary note in the docstring above.
+    # ``(?<!\\)`` 检查的只是前面的一个字符，
+    # 因此 ``\\|`` 的第二次回击被误认为是出逃
+    # 回击并保持了管子整体。 见上文道克弦中的边界注。
     cells = re.split(r"(?<!\\)\|", row.strip())
     if cells and cells[0] == "":
         cells.pop(0)
@@ -140,16 +140,16 @@ def _split_markdown_table_row(row: str) -> list[str]:
 
 
 def _convert_markdown_table(text: str) -> str:
-    # DingTalk sampleMarkdown does not render pipe-delimited tables.
+    # DingTalk sampleMarkdown 不使管状受限的表成为有限制的。
     lines = text.split("\n")
     result: list[str] = []
     i = 0
     while i < len(lines):
         line = lines[i]
-        # Detect table: header row followed by separator row
+        # 检测表: 头行后接分隔行
         if i + 1 < len(lines) and line.strip().startswith("|") and _TABLE_SEPARATOR_RE.match(lines[i + 1].strip()):
             headers = _split_markdown_table_row(line)
-            i += 2  # skip header + separator
+            i += 2  # 跳过页眉+分隔符
             while i < len(lines) and lines[i].strip().startswith("|"):
                 cells = _split_markdown_table_row(lines[i])
                 for h, c in zip(headers, cells):
@@ -195,21 +195,21 @@ class DingTalkChannel(Channel):
         self._card_template_id: str = config.get("card_template_id", "")
         self._card_track_ids: dict[str, str] = {}
         self._dingtalk_client: Any = None
-        # The SDK thread's private loop and client, published under _stream_lock
-        # once constructed so stop() can shut them down from the Gateway loop.
+        # 电话 SDK 会话私有回路和客户端， 发布在 _stream_lock
+        # 下， 一旦构建到此站点( ) 可以关闭它们。 网关循环。
         self._stream_client: Any = None
         self._stream_loop: asyncio.AbstractEventLoop | None = None
         self._stream_lock = threading.Lock()
         self._incoming_messages: dict[str, Any] = {}
         self._incoming_messages_lock = threading.Lock()
         self._card_repliers: dict[str, Any] = {}
-        # Serialize inbound-file writes into the uploads directory to avoid
-        # racing writers clobbering one another (mirrors FeishuChannel).
+        # 串行输入文件写入上传目录，以避免赛车作家互相打
+        # 骂(mirrors FeishuChannel.
         self._file_write_lock = threading.Lock()
-        # Strong references to the per-message stream handler tasks. asyncio only
-        # keeps a weak reference to a task once it awaits, so a dropped
-        # ``create_task`` result can be garbage-collected mid-execution and its
-        # exception never observed; the done callback keeps the set bounded.
+        # 强烈引用了每条消息流处理器的任务。 asyncio只在
+        # 等待时对任务保持了微弱的引用，因此一个被丢弃
+        # ``create_task`` 的结果可以是垃圾收集的中执行，并
+        # 且它的例外从未被观察到。 已完成的回调会保持设定的界限。
         self._background_tasks: set[asyncio.Task[Any]] = set()
 
     @property
@@ -255,8 +255,8 @@ class DingTalkChannel(Channel):
     async def stop(self) -> None:
         self._running = False
         self.bus.unsubscribe_outbound(self._on_outbound)
-        # Signal the SDK thread first so its loop winds down while the
-        # Gateway-side drain below runs.
+        # 信号 SDK 会话首先发出，所以它的环向风向下
+        # 降，而Gateway-side排水管下方则运行。
         self._request_stream_shutdown()
         await self._close_and_drain_threadsafe_futures()
 
@@ -266,8 +266,8 @@ class DingTalkChannel(Channel):
         self._card_repliers.clear()
         self._card_track_ids.clear()
         if self._thread:
-            # The thread exits once its loop has stopped; keep the join off the
-            # event loop because a wedged SDK call can still use up the budget.
+            # 其回路停止后会话退出。因为一个接通了 SDK 的电
+            # 话仍然可以用上预算，所以将连接子从事件回路中退出。
             thread = self._thread
             await asyncio.to_thread(thread.join, timeout=DINGTALK_STOP_TIMEOUT_SECONDS)
             if thread.is_alive():
@@ -289,8 +289,8 @@ class DingTalkChannel(Channel):
         try:
             loop.call_soon_threadsafe(self._begin_stream_shutdown, loop, client)
         except RuntimeError:
-            # The loop closed between the snapshot and the call: the thread is
-            # already on its way out and the join below observes that.
+            # 截图和呼叫之间的循环关闭:会话已
+            # 经出道，下面的同道观察到了这一点。
             logger.debug("[DingTalk] stream loop already closed before shutdown could be scheduled")
 
     def _begin_stream_shutdown(self, loop: asyncio.AbstractEventLoop, client: Any) -> None:
@@ -307,9 +307,9 @@ class DingTalkChannel(Channel):
                     logger.debug("[DingTalk] stream close did not complete cleanly", exc_info=True)
                 if abort_connection_transport(websocket):
                     logger.warning("[DingTalk] stream close handshake did not finish within %ss; transport aborted", DINGTALK_STREAM_CLOSE_TIMEOUT_SECONDS)
-                    await asyncio.sleep(0)  # let connection_lost run before the loop stops
+                    await asyncio.sleep(0)  # 让 connection_lost 在循环停止前运行
         except asyncio.CancelledError:
-            # The thread is already draining this loop; leave it to that.
+            # 会话已经耗尽了这个循环，就让它去掉。
             raise
         loop.stop()
 
@@ -331,12 +331,12 @@ class DingTalkChannel(Channel):
         conversation_type, sender_staff_id, conversation_id = self._resolve_routing(msg)
         robot_code = self._client_id
 
-        # Card mode: stream update to existing AI card
+        # 卡片模式:向已存在的 AI 卡片进行流更新
         source_key = self._make_card_source_key_from_outbound(msg)
         out_track_id = self._card_track_ids.get(source_key)
 
-        # ``card_template_id`` enables ``runs.stream`` (non-final + final outbounds).
-        # If card creation failed, skip non-final chunks to avoid duplicate messages.
+        # ``card_template_id`` 实现 ``runs.stream`` (非最终+最终出局).
+        # 如果卡片创建失败， 请跳过非最终块来避免信件重复。
         if self._card_template_id and not out_track_id and not msg.is_final:
             return
 
@@ -365,7 +365,7 @@ class DingTalkChannel(Channel):
             else:
                 await self._send_p2p_message(robot_code, sender_staff_id, msg.text)
 
-        # Non-card mode: send sampleMarkdown with retry
+        # 非卡模式: 发送 sampleMarkdown 并重试
         await self._send_with_retry(
             send_markdown,
             max_retries=_max_retries,
@@ -448,7 +448,7 @@ class DingTalkChannel(Channel):
             logger.exception("[DingTalk] failed to send file: %s", attachment.filename)
             return False
 
-    # -- stream client (runs in dedicated thread) --------------------------
+    # --流客户端(运行于专用会话) -- --
 
     def _run_stream(self, client_id: str, client_secret: str) -> None:
         loop = asyncio.new_event_loop()
@@ -464,7 +464,7 @@ class DingTalkChannel(Channel):
             )
             with self._stream_lock:
                 if not self._running:
-                    # stop() ran before the client existed: never dial.
+                    # stop() 在客户端存在之前运行: 永远不要拨号。
                     return
                 self._stream_loop = loop
                 self._stream_client = client
@@ -505,7 +505,7 @@ class DingTalkChannel(Channel):
                     logger.error("[DingTalk] open connection failed")
                     await asyncio.sleep(_DINGTALK_STREAM_RETRY_SECONDS)
                     continue
-                # The ticket in ``connection`` is a credential; log the endpoint only.
+                # 入站票 ``connection`` 为凭证票。只登录出站点。
                 logger.info("[DingTalk] stream endpoint is %s", connection.get("endpoint"))
                 uri = f"{connection['endpoint']}?ticket={quote_plus(connection['ticket'])}"
                 async with websockets.connect(uri) as websocket:
@@ -625,9 +625,9 @@ class DingTalkChannel(Channel):
                 logger.debug("[DingTalk] ignoring message from non-allowed user: %s", sender_staff_id)
                 return
 
-            # Log only metadata (length, not content) so message text never reaches
-            # INFO logs, and only after the allowed_users gate so blocked senders are
-            # not logged at all.
+            # 仅记录元数据 (长度，不包含内容),所以消息文本
+            # 从未到达 INFO 日志，只有在 allowed_users
+            # 闸口被封锁的发送者才完全没有被登录。
             logger.info(
                 "[DingTalk] parsed message: conv_type=%s, msg_id=%s, sender=%s(%s), text_len=%d, files=%d",
                 conversation_type,
@@ -638,12 +638,12 @@ class DingTalkChannel(Channel):
                 len(files),
             )
 
-            # DingTalk group chats often deliver "@bot /new" with the mention left
-            # in the text (Slack/Discord strip their own bot mention upstream).
-            # Skip a leading mention only for the command path so ordinary chat
-            # keeps @mentions intact for the agent; the stripped form also flows
-            # into the inbound so ChannelManager._handle_command parses the bare
-            # command. Mirrors FeishuChannel.
+            # DingTalk 群聊经常会发送"@bot /new ",文本中留
+            # 下了提及(Slack/Discord 条条自有的bot 提及上游。
+            # 略去只针对命令路径的首字母引用， 这样普通聊天可以保持
+            # @mentions 完整地为智能体。 剥去的表单也会流入输入的行中
+            # ChannelManager._ handle_command
+            # 剖析赤裸的命令。 Mirrors FeishuChannel。
             command_text = strip_leading_mentions(text)
             if _is_dingtalk_command(command_text):
                 msg_type = InboundMessageType.COMMAND
@@ -651,18 +651,18 @@ class DingTalkChannel(Channel):
             else:
                 msg_type = InboundMessageType.CHAT
 
-            # P2P: topic_id=None (single thread per user, like Telegram private chat)
-            # Group: topic_id=msg_id (each new message starts a new topic, like Feishu)
+            # P2P: topic_id = None (单曲会话，每名用户，如Telegram私人聊天) 组: topic_id
+            # = msg_id (每条新消息会开启一新话题，如飞书等) 互联网档案馆的存檔，存档日期2013-10-21.
             topic_id: str | None = msg_id if conversation_type == _CONVERSATION_TYPE_GROUP else None
 
-            # chat_id uses conversation_id for groups, sender_staff_id for P2P
+            # chat_id 用于组别 conversation_id, sender_staff_id 用于 P2P
             chat_id = conversation_id if conversation_type == _CONVERSATION_TYPE_GROUP else sender_staff_id
 
-            # An empty chat_id does not identify a conversation, and ChannelStore keys on it:
-            # a P2P message with no sender keys to the literal "dingtalk:", so every such
-            # message from every user shares one thread and one history. Mirrors the guard the
-            # WeChat channel already applies (wechat.py, `if not chat_id: return`) and the one
-            # this file's own bind path applies before persisting a connection.
+            # 空 chat_id 不识别对话， ChannelStore 其上键:
+            # a P2P 消息， 字面上没有发送"dingtal:" 的密钥， 因此
+            # 每个用户的每条这样的消息都共享一个会话和一个历史。 镜像守护 WeChat
+            # 通道已经应用 wechat.py, `if not chat_id: return`,
+            # 而这个文件本身的绑定路径在持续连接之前适用。
             if not chat_id:
                 logger.warning(
                     "[DingTalk] ignoring message with no conversation identity: conv_type=%s, msg_id=%s",
@@ -720,7 +720,7 @@ class DingTalkChannel(Channel):
             return _extract_text_from_rich_text(message.rich_text_content.rich_text_list).strip()
         return ""
 
-    # -- inbound: file attachments -----------------------------------------
+    # --入:文件附件 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     @staticmethod
     def _extract_files(message: Any) -> list[dict[str, Any]]:
@@ -748,9 +748,9 @@ class DingTalkChannel(Channel):
             try:
                 codes = message.get_image_list() or []
             except Exception:
-                # Log rather than swallow: without this, a richText message whose
-                # SDK image parse fails looks identical to one that simply has no
-                # inline images, which is hard to diagnose if the SDK shape changes.
+                # 日志而不是吞:没有这个，一个 richText 消息，
+                # 其 SDK 图像解析失败看起来与一个完全没有内含图
+                # 像的邮件完全相同，如果 SDK 形状改变，很难诊断。
                 logger.warning("[DingTalk] failed to read inline images from richText message", exc_info=True)
                 codes = []
             for idx, code in enumerate(codes):
@@ -796,9 +796,9 @@ class DingTalkChannel(Channel):
                 continue
             file_type = "image" if f.get("type") == "image" else "file"
             filename = f.get("filename") if isinstance(f.get("filename"), str) else ""
-            # Per-attachment isolation: the manager awaits receive_file without a
-            # try, so anything escaping here would kill the chat turn with no
-            # reply — the silent-drop failure mode this feature exists to fix.
+            # 被附着隔离:管理者在没有尝试的情况下等待
+            # receive_file,所以任何在这里逃跑都会在没有回复的情况下
+            # 杀死聊天转弯——这个功能存在静音-滴出故障模式来修复。
             try:
                 virtual_path = await self._receive_single_file(download_code, file_type, filename, thread_id, user_id=user_id)
             except Exception:
@@ -833,13 +833,13 @@ class DingTalkChannel(Channel):
         """
         content = await self._download_by_code(download_code)
         if not content:
-            # Neutral on purpose: None covers several reasons (non-200
-            # download exchange, missing downloadUrl, oversize abort,
-            # transport failure), each already logged with its accurate
-            # reason inside _download_by_code — the empty-bytes case lands
-            # here too. Logging here keeps the skip observable at the
-            # receive level instead of vanishing silently (the wechat
-            # channel's callers and the manager reader use the same shape).
+            # None 可表示多种跳过原因，包括下
+            # 载交换状态码异常、缺少 downloadUrl、
+            # 文件超限或传输错误。
+            # _download_by_code 已记
+            # 录具体原因，空字节数据也进入此分支。
+            # 接受关卡而不是默默地消失( Wechat
+            # 频道的呼叫器和管理员的读者使用相同的形状).
             logger.warning("[DingTalk] inbound file download returned no content, skipping: file=%s", filename or "(unnamed)")
             return ""
 
@@ -847,25 +847,25 @@ class DingTalkChannel(Channel):
         effective_user_id = user_id or get_effective_user_id()
 
         default_ext = "png" if file_type == "image" else "bin"
-        # ``download_code`` is attacker-controllable webhook data, so restrict it to
-        # a safe character set before embedding it in the fallback name. This keeps
-        # the fallback safe by construction instead of relying on a later write
-        # failure to reject a name that escaped the uploads directory.
+        # ``download_code`` 是攻击者可控
+        # Webhook 数据，所以在嵌入回退名称之前，将其
+        # 限制在安全字符集内。这通过构建来保持回退的安全，而
+        # 不是依赖后期的写作失败拒绝一个逃脱上传目录的名字。
         code_token = re.sub(r"[^A-Za-z0-9_-]", "", download_code)[-12:] or "attachment"
         fallback_name = f"dingtalk_{code_token}.{default_ext}"
-        # normalize_filename strips directory components and rejects traversal
-        # patterns ("..", backslash paths, over-long names); fall back to the
-        # sanitized generated name if the platform-supplied filename is rejected.
+        # normalize_filename 将目录组件条出并拒
+        # 绝 traversal type (.),回斜道，超长名。
+        # 如果拒绝平台提供的文件名， 则回落到已消毒生成的名称。
         try:
             safe_filename = normalize_filename(filename or fallback_name)
         except ValueError:
             safe_filename = fallback_name
 
         def _persist() -> Path:
-            # Directory prep, the uniqueness claim, and the write are blocking
-            # filesystem IO — the whole sequence stays off the event loop.
-            # Exclusive creation also protects against publishers outside this
-            # channel instance's lock.
+            # 目录准备，独有性主张，和写作屏蔽了文件
+            # 系统 IO ——整个序列都远离事件循环。
+            # 独家创作也保护了出版
+            # 商在这个频道实例锁外。
             paths.ensure_thread_dirs(thread_id, user_id=effective_user_id)
             uploads_dir = paths.sandbox_uploads_dir(thread_id, user_id=effective_user_id).resolve()
             with self._file_write_lock:
@@ -879,9 +879,9 @@ class DingTalkChannel(Channel):
 
         try:
             resolved_target = await asyncio.to_thread(_persist)
-            # Root-written uploads are 0o600, which the non-root sandbox cannot
-            # read on a bind-mounted thread dir; grant group/other read like the
-            # channel manager's inbound-file path and the HTTP upload route.
+            # root-write上传为0o600,非root沙箱无法在
+            # 绑定挂载上读取会话 dir;Grant group/其他
+            # 读取方式如频道管理器的入行文件路径和 HTTP 上传路径。
             await asyncio.to_thread(apply_upload_sandbox_permits, resolved_target, stat.S_IRGRP | stat.S_IROTH)
         except (OSError, UnsafeUploadPathError):
             logger.exception("[DingTalk] failed to persist downloaded file: %s", safe_filename)
@@ -901,15 +901,15 @@ class DingTalkChannel(Channel):
                 release_on_last=True,
             )
             if not synced:
-                # Mirror Feishu: the agent's non-local sandbox cannot see this
-                # file, so returning the virtual path would hand the model a
-                # path that reads as nothing — surface a failed-load marker.
+                # 镜花飞舒: 智能体"非本地"沙箱无法看到这个
+                # 文件，因此回还虚拟路径会将一个读作一无所取
+                # 的路径交给模型——表面是一出故障的载荷标记。
                 logger.warning("[DingTalk] sandbox not found after acquire, dropping attachment: %s", virtual_path)
                 return ""
         except Exception:
-            # Same failure mode as the sandbox-is-None branch: the bytes never
-            # reached the agent's sandbox, so the virtual path would read as
-            # nothing. Mirror Feishu and surface a failed-load marker.
+            # 与沙盒-is-None分支相同的失败模式:字节从未达
+            # 到智能体's沙箱，因此虚拟路径会读作一无所有。
+            # Mirror Feischu并表面显示一个失败的负载标记。
             logger.exception("[DingTalk] failed to sync downloaded file into non-local sandbox: %s", virtual_path)
             return ""
 
@@ -923,9 +923,9 @@ class DingTalkChannel(Channel):
         2. ``GET downloadUrl`` -> binary content
         """
         try:
-            # Token acquisition stays inside the try: the manager awaits
-            # receive_file without a try, so a token failure escaping here would
-            # abort the whole chat turn instead of degrading to a failed-load marker.
+            # 托肯收购会留在尝试中:管理者在没有尝试的情况下等待
+            # receive_file,因此在这里逃出一个象征性的失
+            # 败会中止整个聊天转会而不是贬低到一个失败的负载标记。
             token = await self._get_access_token()
             async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
                 response = await client.post(
@@ -944,9 +944,9 @@ class DingTalkChannel(Channel):
                     logger.warning("[DingTalk] messageFiles/download returned no downloadUrl")
                     return None
 
-                # Stream with a size cap: the bytes are buffered in memory before
-                # being persisted, so an oversized attachment must be refused
-                # before it is fully read, not after.
+                # 以大小上限来流:字节被缓冲于记忆后
+                # 再被坚持，因此在完全读取之前，而
+                # 不是后，必须拒绝一个超大小的附加。
                 chunks: list[bytes] = []
                 total = 0
                 async with client.stream("GET", download_url, follow_redirects=True) as file_response:
@@ -971,8 +971,8 @@ class DingTalkChannel(Channel):
     ) -> None:
         try:
             inbound = await self._attach_connection_identity(inbound)
-            # Running reply must finish before commit so AI card tracks are
-            # registered before the manager emits streaming outbounds.
+            # 运行中回复必须在承诺之前完成 AI
+            # 卡轨登记，然后管理器发出流出。
             await self._send_running_reply(chat_id, inbound)
             if reservation is None:
                 await self.bus.publish_inbound(inbound)
@@ -1094,7 +1094,7 @@ class DingTalkChannel(Channel):
         except Exception:
             logger.exception("[DingTalk] failed to send running reply for chat=%s", chat_id)
 
-    # -- DingTalk API helpers ----------------------------------------------
+    # -- DingTalk API 助者---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     async def _get_access_token(self) -> str:
         if self._cached_token and time.monotonic() < self._token_expires_at:
@@ -1105,7 +1105,7 @@ class DingTalkChannel(Channel):
             async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
                 response = await client.post(
                     f"{DINGTALK_API_BASE}/v1.0/oauth2/accessToken",
-                    json={"appKey": self._client_id, "appSecret": self._client_secret},  # DingTalk API field names
+                    json={"appKey": self._client_id, "appSecret": self._client_secret},  # DingTalk API 字段名称
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -1121,7 +1121,7 @@ class DingTalkChannel(Channel):
                 now = time.monotonic()
                 try:
                     expires_in = int(raw_expires_in)
-                    # A lifetime within the refresh margin is already stale.
+                    # 刷新距离内的一生已经沉闷了
                     if expires_in <= _TOKEN_REFRESH_MARGIN_SECONDS:
                         raise ValueError
                     expires_at = now + expires_in - _TOKEN_REFRESH_MARGIN_SECONDS
@@ -1200,8 +1200,8 @@ class DingTalkChannel(Channel):
         *,
         at_user_ids: list[str] | None = None,  # noqa: ARG002
     ) -> None:
-        # at_user_ids accepted for call-site compatibility but not passed to the API
-        # (sampleMarkdown does not support @mentions).
+        # at_user_ids 接受呼叫站点兼容性，但并未被传递到
+        # API sampleMarkdown 不支持@mentions.
         text = _adapt_markdown_for_dingtalk(text)
         token = await self._get_access_token()
 
@@ -1223,7 +1223,7 @@ class DingTalkChannel(Channel):
             else:
                 logger.warning("[DingTalk] group send response: %s", data)
 
-    # -- AI Card streaming helpers -------------------------------------------
+    # -- AI 通卡流助行 -- ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _make_card_source_key(self, inbound: InboundMessage) -> str:
         m = inbound.metadata
@@ -1290,7 +1290,7 @@ class DingTalkChannel(Channel):
             failed=is_error,
         )
 
-    # -- media upload --------------------------------------------------------
+    # --媒体上传 -- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     async def _upload_media(self, file_path: str | Path, media_type: str) -> str | None:
         try:
@@ -1364,9 +1364,9 @@ class _DingTalkMessageHandler:
         import dingtalk_stream
 
         incoming_message = dingtalk_stream.ChatbotMessage.from_dict(callback.data)
-        # Stash the raw callback payload: dingtalk_stream does not parse ``file``
-        # (document) messages, so DingTalkChannel._extract_files reads the file
-        # descriptor (downloadCode / fileName) from it.
+        # 将原始回调请求数据: dingtalk_stream 不解析 ``file``
+        # (文件)消息，所以 DingTalkChannel. _extract_files
+        # 读取了从中取出的文件描述符 downloadCode / fileName ).
         incoming_message._df_raw_data = callback.data
         self._channel._on_chatbot_message(incoming_message)
         return dingtalk_stream.AckMessage.STATUS_OK, "OK"

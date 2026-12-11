@@ -76,32 +76,32 @@ def test_next_run_at_for_cron_uses_timezone():
 
 def test_next_run_at_for_cron_skips_duplicate_fixed_hour_run_on_dst_fallback():
     """A fixed-hour task runs once per day on DST fall-back (Vixie cron contract)."""
-    # Europe/Berlin fall-back: 2026-10-25 03:00 CEST turns back to 02:00 CET.
-    # 02:30 is ambiguous and occurs twice.
+    # 欧洲/柏林倒计时:2026-10-25 03:00 CEST 回转至02:00 CET.
+    # 02:30模棱两可，发生两次。
     now = datetime(2026, 10, 24, 12, 0, tzinfo=UTC)
     first = next_run_at("cron", {"cron": "30 2 * * *"}, "Europe/Berlin", now=now)
     assert first == datetime(2026, 10, 25, 0, 30, tzinfo=UTC)  # 02:30 CEST (+02:00)
 
     second = next_run_at("cron", {"cron": "30 2 * * *"}, "Europe/Berlin", now=first)
-    assert second == datetime(2026, 10, 26, 1, 30, tzinfo=UTC)  # 02:30 CET (+01:00) next day
+    assert second == datetime(2026, 10, 26, 1, 30, tzinfo=UTC)  # 02:30 CET (+01:00) 第二天(下午3点)
 
-    # America/New_York fall-back: 2026-11-01 02:00 EDT turns back to 01:00 EST.
-    # 01:30 is ambiguous and occurs twice.
+    # 美洲/ New_York 倒计时:2026-11-01:02:00( EDT 回转至01:00( EST.
+    # 01:30模棱两可，发生两次。
     ny_now = datetime(2026, 10, 31, 12, 0, tzinfo=UTC)
     ny_first = next_run_at("cron", {"cron": "30 1 * * *"}, "America/New_York", now=ny_now)
     assert ny_first == datetime(2026, 11, 1, 5, 30, tzinfo=UTC)  # 01:30 EDT (-04:00)
 
     ny_second = next_run_at("cron", {"cron": "30 1 * * *"}, "America/New_York", now=ny_first)
-    assert ny_second == datetime(2026, 11, 2, 6, 30, tzinfo=UTC)  # 01:30 EST (-05:00) next day
+    assert ny_second == datetime(2026, 11, 2, 6, 30, tzinfo=UTC)  # 01:30 EST (次日-05:00) (中文(简体) ).
 
-    # Australia/Sydney fall-back (Southern Hemisphere): 2027-04-04 03:00 AEDT (+11:00) turns back to 02:00 AEST (+10:00).
-    # 02:30 is ambiguous and occurs twice.
+    # 澳大利亚/悉尼倒回(南半球):2027-04-04 03:00( AEDT (+11:00)回回转至02:00( AEST (+10:00).
+    # 02:30模棱两可，发生两次。
     syd_now = datetime(2027, 4, 3, 12, 0, tzinfo=UTC)
     syd_first = next_run_at("cron", {"cron": "30 2 * * *"}, "Australia/Sydney", now=syd_now)
     assert syd_first == datetime(2027, 4, 3, 15, 30, tzinfo=UTC)  # 02:30 AEDT (+11:00)
 
     syd_second = next_run_at("cron", {"cron": "30 2 * * *"}, "Australia/Sydney", now=syd_first)
-    assert syd_second == datetime(2027, 4, 4, 16, 30, tzinfo=UTC)  # 02:30 AEST (+10:00) next day
+    assert syd_second == datetime(2027, 4, 4, 16, 30, tzinfo=UTC)  # 02:30 AEST (+10:00) 第二天(下午3: 00),我和他一起工作，但她却被送去医院。
 
 
 def test_next_run_at_for_cron_spring_forward_does_not_skip_day():
@@ -112,7 +112,7 @@ def test_next_run_at_for_cron_spring_forward_does_not_skip_day():
     assert first == datetime(2027, 3, 28, 1, 0, tzinfo=UTC)  # 03:00 CEST (+02:00)
 
     second = next_run_at("cron", {"cron": "30 2 * * *"}, "Europe/Berlin", now=first)
-    assert second == datetime(2027, 3, 29, 0, 30, tzinfo=UTC)  # 02:30 CEST next day
+    assert second == datetime(2027, 3, 29, 0, 30, tzinfo=UTC)  # 第二天02: 30( CEST (中文(简体) ).
 
 
 def test_next_run_at_for_cron_wildcards_fire_in_repeated_dst_hour():
@@ -130,12 +130,12 @@ def test_next_run_at_for_cron_wildcards_fire_in_repeated_dst_hour():
     dt3 = next_run_at("cron", {"cron": "0 * * * *"}, "Europe/Berlin", now=dt2)
     assert dt3 == datetime(2026, 10, 25, 2, 0, tzinfo=UTC)
 
-    # Step-minute schedule (*/15 2 * * *) fires in both occurrences of the repeated hour
+    # 时间间隔(* /15 2 * * *) 重复时段两次起火
     now_step = datetime(2026, 10, 24, 23, 45, tzinfo=UTC)
     step_first = next_run_at("cron", {"cron": "*/15 2 * * *"}, "Europe/Berlin", now=now_step)
     assert step_first == datetime(2026, 10, 25, 0, 0, tzinfo=UTC)  # 02:00 CEST
 
-    # Hour range schedule (0 0-23 * * *) is semantically hourly and fires in both occurrences
+    # 小时射程表(0 0-23 * * *)是时空相接的，两次都发生火灾
     range_dt1 = next_run_at("cron", {"cron": "0 0-23 * * *"}, "Europe/Berlin", now=now)
     assert range_dt1 == datetime(2026, 10, 25, 0, 0, tzinfo=UTC)  # 02:00 CEST (+02:00)
 
@@ -145,7 +145,7 @@ def test_next_run_at_for_cron_wildcards_fire_in_repeated_dst_hour():
     range_dt3 = next_run_at("cron", {"cron": "0 0-23 * * *"}, "Europe/Berlin", now=range_dt2)
     assert range_dt3 == datetime(2026, 10, 25, 2, 0, tzinfo=UTC)  # 03:00 CET (+01:00)
 
-    # Hour list schedule (0 1,2,3 * * *) also fires in both occurrences of hour 2
+    # 时间列表(0 1,2,3 * * *)同时在2小时的两次发生中也起火。
     list_dt1 = next_run_at("cron", {"cron": "0 1,2,3 * * *"}, "Europe/Berlin", now=now)
     assert list_dt1 == datetime(2026, 10, 25, 0, 0, tzinfo=UTC)  # 02:00 CEST
 
@@ -183,7 +183,7 @@ def test_next_run_at_for_interval_ignores_timezone():
 
 
 def test_next_run_at_for_interval_does_not_catch_up_from_a_stale_now():
-    # A late poller must schedule from the compute instant, not fill missed beats.
+    # 迟到的传票人必须从计算瞬间排出时间，而不是填充被错过的节拍。
     now = datetime(2026, 7, 1, 0, 10, tzinfo=UTC)
     result = next_run_at(
         "interval",

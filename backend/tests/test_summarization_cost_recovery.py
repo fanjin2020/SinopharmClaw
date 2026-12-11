@@ -107,7 +107,7 @@ async def _compact(middleware, state, asynchronous):
 async def test_near_budget_carry_recovers_with_default_counter_and_complete_source(asynchronous):
     model = FreeModel(hard_limit=8)
     middleware = _middleware(model, budget=4000, default_counter=True)
-    # Default approximate counter, not a custom tiny-budget token model.
+    # 默认近似计数器，不是自定义的微小预算符号模型。
     low, high, previous = 0, 32000, ""
     while low <= high:
         middle = (low + high) // 2
@@ -160,8 +160,8 @@ async def test_64_chunk_policy_aborts_without_committing_any_partial_result(monk
         result = await middleware.abefore_model(state, runtime) if asynchronous else middleware.before_model(state, runtime)
         assert result is None
 
-    # The fake has its own independent 70-call stop to keep a broken product
-    # guard free and bounded; hitting that fake stop is NOT passing this test.
+    # 假货有自己的独立70呼叫站，以保持破损的产品被自
+    # 由并有界限。打出假货站就是 NOT 通过这个测试。
     assert 0 < len(model.prompts) <= 64
     assert model.guard_hits == 0
     assert state == original
@@ -263,8 +263,8 @@ async def test_counter_input_work_grows_with_source_without_full_suffix_rescans(
         input_characters = counter.input_characters
         _assert_full_source_and_budget(model, selected, CountingChars(), 512)
         work.append(input_characters)
-    # Four times the source may have fixed overhead and chunk-boundary effects;
-    # allow generous slack, while rejecting the old full-suffix quadratic term.
+    # 来源可能有固定间接费用和块状边界效应的四倍;
+    # 允许宽宏大量地放纵，同时拒绝旧的全后缀四重词。
     assert work[1] <= work[0] * 5.5, f"counter input work grew superlinearly: {work}"
 
 
@@ -284,8 +284,8 @@ async def test_exactly_64_chunks_can_finish_with_an_extra_fallback_attempt(async
     primary, fallback = FailFirstModel(), FreeModel()
     budget = 64
     middleware = _middleware(primary, budget=budget, anchor_model_name="primary", configured_model_name="primary", run_model_name="fallback", prebuilt_models={"fallback": fallback})
-    # A full one-character carry leaves 63 source characters per bounded call.
-    # A single serialized line avoids optional newline boundary adjustments.
+    # 一个完整的一字符携带每名受限呼叫63个源字符。
+    # 单行串行可避免可选的新线边界调整。
     text = _text((budget - 1) * 64 - len("Human: "))
     selected = [HumanMessage(content=text, id="old-user")]
     state = {"messages": [*selected, HumanMessage(content="current", id="current-user"), AIMessage(content="recent", id="current-ai")], "summary_text": "S"}
@@ -339,8 +339,8 @@ async def test_weighted_unicode_counter_can_exceed_character_count_without_losin
     def weighted_tokens(messages):
         return sum(1 if character.isascii() else 5 for message in messages for character in message.content)
 
-    # Unique numeric labels ensure every source fragment has a distinct prompt,
-    # so no-op cache reuse cannot hide repeated source from the model recorder.
+    # 独特的数字标签确保了每个源片段都有明显的快取，因此
+    # 没有op缓存再利用无法从模型记录器中隐藏重复的源。
     text = " ".join(f"{index:03d}中🦉e\u0301火<{index:03d}>&" for index in range(40))
     state, selected = _state(text, "S")
     serialized = get_buffer_string(selected)

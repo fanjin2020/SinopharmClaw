@@ -66,7 +66,7 @@ const BADGE_TONE: Record<string, string> = {
   danger: "bg-destructive/10 text-destructive",
 };
 
-// One deep-link helper for the card, the run prompt and the chat event lines.
+// 一张深通卡的帮助站，运行快取和聊天事件行。
 export { taskPagePath };
 
 function Row({
@@ -96,10 +96,10 @@ function isNotFound(error: unknown): boolean {
 }
 
 /**
- * The live card a `schedule_task` result renders as in chat (mockups m1/m2).
- * The tool's snapshot paints first; the task is then read from the API and
- * polled while the card is on screen, so it follows pauses, runs and edits
- * made anywhere. Buttons call the REST API directly: a click is consent.
+ * 现场卡 a `schedule_task` 的结果是聊天(mockups m1/m2).
+ * 工具的快照先作画。然后从 API 读取任务，并在屏幕上
+ * 显示卡片时进行民意调查，因此它跟随任何地点的暂停，运行和
+ * 编辑。 按钮直接叫作 REST API:点击是同意的。
  */
 export function ScheduledTaskCard({
   result,
@@ -166,13 +166,13 @@ export function ScheduledTaskCard({
     reachedAt: outcome?.kind === "pausedByAgent" ? (outcome.at ?? null) : null,
   });
 
-  // The footer already says trial runs don't count.
+  // 脚印上已经说审判不算数了
   const capLines = stops.secondary.filter(
     (line) => line !== st.stop.trialsDontCount,
   );
 
-  // Pause and trigger errors are toasted by their hooks; resume handles
-  // `limits_exhausted` inline, so it reports the rest itself.
+  // 暂停和触发错误被它们的钩子所烤。恢复手柄
+  // `limits_exhausted` 内入，因此它自己报告其余部分。
   const reportResumeError = (error: Error) => {
     if (!shouldReportScheduledTaskError(error)) return;
     toastScheduledTaskError(

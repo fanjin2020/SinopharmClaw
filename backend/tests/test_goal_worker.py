@@ -525,7 +525,7 @@ async def test_goal_worker_defers_satisfied_goal_completion_even_after_hard_stop
         run_stop_reason=run_stop_reason,
     )
 
-    # A hard stop does not veto completion, but delivery must still succeed.
+    # 硬制止不会否决完成，但交付必须仍然成功。
     assert isinstance(continuation, worker._GoalCompletionCandidate)
     assert await read_thread_goal(checkpointer, thread_id) == continuation.goal
 
@@ -544,9 +544,9 @@ async def test_goal_worker_stands_down_when_no_progress_repeats(monkeypatch):
         reason="The same work remains.",
         evidence_summary="No new verification evidence.",
     )
-    # Seed the prior evaluation with the SAME visible assistant evidence the worker
-    # will recompute, so the no-progress breaker recognises the stalled turn even
-    # though the evaluator may reword its free-text reason.
+    # 将前期评估与 SAME 可见的助理证据进行种子，
+    # 工人将重新计算，因此，无进展断路器承认了这一停滞
+    # 的转折，尽管评价人员可能重新表述其自由文字理由。
     evidence_signature = latest_visible_assistant_signature(messages)
     await write_thread_goal(
         checkpointer,
@@ -764,8 +764,8 @@ async def test_goal_worker_stands_down_when_thread_changes_before_continuation(m
     assert continuation is None
     latest_goal = await read_thread_goal(inner, thread_id)
     assert latest_goal is not None
-    # Without the fix this is 2 (double-bumped). It must be 1: one real
-    # continuation attempt was committed and then stood down, not two.
+    # 答案是“没有固定的，这是2个(双击 )。 它必须
+    # 是1:一次真正的持续尝试，然后是站倒，而不是两次。
     assert latest_goal["continuation_count"] == 1
     assert latest_goal["last_evaluation"]["stand_down_reason"] == "thread_changed_before_continuation"
 
@@ -858,8 +858,8 @@ async def test_goal_worker_records_a_failed_evaluator_call(outcome, error_type, 
     assert evaluation["stand_down_reason"] == "evaluator_failed"
     assert evaluation["reason"] == f"The goal evaluator did not return a verdict ({error_type})."
     assert evaluation["evidence_summary"] == ""
-    # Only the exception type: neither a provider's error message nor the model's answer
-    # is stored or streamed, since they can carry request details.
+    # 只有例外类型:既未存储或流出一个提供方错误消息，
+    # 也未输入模型的答案，因为它们可以携带请求细节。
     assert "request-detail-7f3a" not in repr(latest_goal)
     assert [event for event, _ in bridge.events] == ["values"]
     assert "request-detail-7f3a" not in repr(bridge.events)
@@ -980,7 +980,7 @@ async def test_goal_worker_records_nothing_when_the_conversation_cannot_be_read(
         evaluator_model_factory=lambda: model,
     )
 
-    # A failure before the evaluator is asked is not an evaluator failure: nothing is recorded.
+    # 在向评估人员提出询问之前的失败不是评估人员失败:没有记录任何结果。
     assert continuation is None
     latest_goal = await read_thread_goal(checkpointer, thread_id)
     assert latest_goal is not None
@@ -998,7 +998,7 @@ def test_stand_down_reason_uses_documented_default_caps_when_missing():
     unmet = GoalEvaluation(satisfied=False, blocker="goal_not_met_yet", reason="", evidence_summary="")
 
     assert worker._stand_down_reason(bare_goal, unmet, no_progress_count=0) is None
-    # And the two gate functions agree on the same bare goal.
+    # 而两个出入口功能也一致一致地达成同一赤裸入球。
     from deerflow.runtime.goal import should_continue_goal
 
     assert should_continue_goal(bare_goal, unmet, no_progress_count=0) is True
@@ -1105,7 +1105,7 @@ async def test_run_agent_passes_the_run_stop_reason_to_the_goal_loop(monkeypatch
 
         def astream(self, input_payload, **kwargs):
             self.inputs.append(input_payload)
-            # TokenBudgetMiddleware stamps the cap into the run's runtime context.
+            # TokenBudgetMiddleware 将盖子打入跑道上下文运行时。
             kwargs["config"]["configurable"]["__pregel_runtime"].context["stop_reason"] = "token_capped"
 
             async def _gen():
@@ -1300,29 +1300,29 @@ async def test_persist_goal_evaluation_does_not_regress_continuation_count_on_ra
     checkpointer = InMemorySaver()
     thread_id = "race-count-thread"
     await _seed_goal_thread(checkpointer, thread_id=thread_id, goal_text="Race test")
-    # Simulate a racing continuation: bump the persisted continuation_count to 2
-    # before calling _persist_goal_evaluation with a next_count computed from
-    # stale state (count=1 → next=2).
+    # 模拟赛车续作: 击出恒定 continuation_count 呼叫
+    # 前为 2 _persist_goal_evaluation 带一个
+    # next_count 从陈旧状态(计数=1 = 下个= 2)计算。
     existing_goal = await read_thread_goal(checkpointer, thread_id)
     assert existing_goal is not None
     bumped_goal = attach_goal_evaluation(
         existing_goal,
         GoalEvaluation(satisfied=False, blocker="goal_not_met_yet", reason="racing", evidence_summary=""),
         run_id="racing-run",
-        continuation_count=2,  # racing continuation already bumped to 2
+        continuation_count=2,  # 赛车续作已撞入2个
     )
     await write_thread_goal(checkpointer, thread_id, bumped_goal)
 
-    # Now call _persist_goal_evaluation with continuation_count=2 computed from
-    # stale state (old count was 1).  The guard should detect current_count=2
-    # and write max(2, 2+1) = 3.
+    # 现在打电话 _persist_goal_evaluation 与
+    # continuation_count=2 计算出 Stale 状态(旧数为 1),警
+    # 卫应探测到 current_count=2并写出最大值(2,2+1)=3.
     bridge = _CollectingBridge()
     result = await worker._persist_goal_evaluation(
         bridge=bridge,
         checkpointer=checkpointer,
         thread_id=thread_id,
         run_id="run-late",
-        goal=existing_goal,  # stale goal with continuation_count=1
+        goal=existing_goal,  # 目标为 continuation_count =1
         evaluation=GoalEvaluation(
             satisfied=False,
             blocker="goal_not_met_yet",
@@ -1330,12 +1330,12 @@ async def test_persist_goal_evaluation_does_not_regress_continuation_count_on_ra
             evidence_summary="Work remains.",
         ),
         no_progress_count=1,
-        continuation_count=2,  # computed from stale state: stale_count(1) + 1
+        continuation_count=2,  # 从陈旧状态计算: stale_count (1)+1
     )
 
     assert result is not None
-    # Without the guard this would be 2 (stale computation wins).  With the
-    # guard it must be 3 (current_count + 1 taken inside the lock).
+    # 没有警卫，这个是2(Stale计算胜出),有了警卫，它必
+    # 须是3( current_count +1),在锁内取出。
     assert result["continuation_count"] == 3
 
 

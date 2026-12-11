@@ -64,12 +64,12 @@ class ProjectDocumentResponse(BaseModel):
     source_name: str | None = None
     created_at: str
     updated_at: str
-    #: Best-effort LLM-generated one-line description; NULL when
-    #: generation is disabled, pending, failed, or the source is ineligible.
+    #: Best-Effect LLM - 生成一行描述。
+    #NULL 当: 生成已禁用，待发，失效，或源不合格时。
     summary: str | None = None
-    #: Read-time truth (never a persisted column): the immutable original is
-    #: missing or size-mismatched — external interference, §8.3/§11. The
-    #: derived companion is not the integrity anchor; the original is.
+    #:读取时间真言(绝不是一列坚持不变):不可改变
+    #的原作是:缺少或大小相匹配——外出干涉,§8.3/
+    #§11. :衍生出伴星不是完整性锚。原作是。
     content_missing: bool = False
 
 
@@ -106,13 +106,13 @@ def _to_response(row: dict, *, content_missing: bool = False) -> ProjectDocument
 
 
 def _not_found() -> HTTPException:
-    # Fail closed: foreign projects/documents are indistinguishable from missing.
+    # 失败时拒绝访问:外国项目/文件与缺失是分不开的。
     return HTTPException(status_code=404, detail="Project document not found")
 
 
-#: Non-text MIME families a browser renders inline WITHOUT executing script
-#: on the application origin (the sandboxed preview iframe navigates to the
-#: content endpoint). Active content (HTML/XML family) is never viewable.
+#: 非文本( X) MIME 内置内线 WITHOUT 执行脚本
+#: 在应用程序源头上( 沙盒预览 iframe 导航到 : 内
+#容端点)。 活动内容( )HTML/XML 家庭)永远无法观看。
 _INLINE_VIEWABLE_MIME_PREFIXES = ("image/", "audio/", "video/")
 
 
@@ -182,9 +182,9 @@ async def list_project_documents(
     repo = get_project_document_repo(request)
     rows = await repo.list_active(project_id, limit=limit, offset=offset)
     total = await repo.count_active(project_id)
-    # Read-time integrity truth for the whole page in ONE offloaded pass:
-    # files can only change via external interference, so the list surfaces
-    # content_missing without a schema column (§8.3/§11).
+    # 阅读时间完整性真相， 整个页面在 ONE 卸载的通行证:
+    # 文件只能通过外部干扰来改变，因此列表表面 content_missing
+    # 没有了"计划"一栏(§8..3/§11).
     intact = await run_file_io(_content_intact_batch, get_paths(), user_id=get_effective_user_id(), rows=rows)
     return ProjectDocumentListResponse(
         documents=[_to_response(row, content_missing=not ok) for row, ok in zip(rows, intact, strict=True)],
@@ -227,7 +227,7 @@ async def upload_project_document(
     except ShelfUploadTooLargeError:
         raise HTTPException(status_code=413, detail=f"File too large: {display_name}")
     except ValueError:
-        # Unsafe project_id charset — fail closed, indistinguishable from missing.
+        # 不安全 project_id 克塞特-失败时拒绝访问，与失踪无异。
         raise _not_found()
     if staged.size_bytes == 0:
         await _discard_staged_copy(staged.staging_path)
@@ -246,11 +246,11 @@ async def upload_project_document(
         raise _not_found()
     row, created = result
     if not created:
-        # Dedup hit: same body, 200 instead of 201 — the first writer's name
-        # and provenance win (§10.9).
+        # 地德普打:同身出场,200取而代之为201
+        # ——第一位作家名和出处取胜(§10.9).
         response.status_code = 200
     else:
-        # Best-effort: off by default; no-op when unwired/disabled (§6.1).
+        # 最佳效果:默认关闭。未接通/已失效时不开放(第6.1节)。
         enqueue_summary(document_id=row["id"], project_id=project_id, user_id=user_id)
     return ProjectDocumentUploadResponse(document=_to_response(row), deduplicated=not created)
 
@@ -343,7 +343,7 @@ async def promote_thread_file_to_shelf(
     except ShelfUploadTooLargeError:
         raise HTTPException(status_code=413, detail=f"File too large: {display_name}")
     except ValueError:
-        # Unsafe project_id charset — fail closed, indistinguishable from missing.
+        # 不安全 project_id 克塞特-失败时拒绝访问，与失踪无异。
         raise _not_found()
     if staged.size_bytes == 0:
         await _discard_staged_copy(staged.staging_path)
@@ -364,11 +364,11 @@ async def promote_thread_file_to_shelf(
         raise _not_found()
     row, created = result
     if not created:
-        # Dedup hit: same body, 200 instead of 201 — the first writer's name
-        # and provenance win (§10.9).
+        # 地德普打:同身出场,200取而代之为201
+        # ——第一位作家名和出处取胜(§10.9).
         response.status_code = 200
     else:
-        # Best-effort: off by default; no-op when unwired/disabled (§6.1).
+        # 最佳效果:默认关闭。未接通/已失效时不开放(第6.1节)。
         enqueue_summary(document_id=row["id"], project_id=project_id, user_id=user_id)
     return ProjectDocumentUploadResponse(document=_to_response(row), deduplicated=not created)
 
@@ -409,7 +409,7 @@ async def attach_project_document_to_thread(
     except ShelfContentMissingError:
         raise HTTPException(status_code=409, detail="content_missing")
     except ValueError:
-        # Unsafe project_id charset — fail closed, indistinguishable from missing.
+        # 不安全 project_id 克塞特-失败时拒绝访问，与失踪无异。
         raise _not_found()
     if staged is None:
         raise _not_found()
@@ -421,7 +421,7 @@ async def attach_project_document_to_thread(
             await service.open()
             file_info = await service.ingest_chunks(read_file_chunks(staged_path, chunk_size=UPLOAD_CHUNK_SIZE), display_name=row["name"])
         except UnsafeFilenameError as exc:
-            # Legacy shelf rows may predate current upload-name validation.
+            # 遗留的架列可能早于当前上传名验证。
             await service.cleanup_written()
             raise HTTPException(status_code=400, detail=f"Cannot attach {row['name']}: {exc}. Download it, rename it, and upload it directly to the thread.")
         except UnsafeUploadDestinationError as exc:
@@ -434,13 +434,13 @@ async def attach_project_document_to_thread(
             logger.error(f"Failed to attach {row['name']} to thread {thread_id}: {exc}")
             await service.cleanup_written()
             raise HTTPException(status_code=500, detail=f"Failed to upload {row['name']}.")
-        # Sync-phase failures (permissions/provider sync) follow ordinary
-        # uploads: they propagate and the host files stay in place.
+        # 同步相相失败(permissions/professor
+        # synd)跟随普通上传:它们传播，主机文件保持原地。
         await service.finalize()
     finally:
-        # The staged copy is best-effort, so its removal can never replace the
-        # caller's outcome; ``aclose()`` is this endpoint's only teardown and must
-        # still run when the removal fails.
+        # 所上演的复制品是最佳的，因此其去除永远无法取代
+        # 来电者的结果。 ``aclose()`` 是这
+        # 个终点唯一的被撕毁，在去除失败时仍然必须运行。
         await _discard_staged_copy(staged_path)
         await service.aclose()
     return AttachDocumentResponse(
@@ -481,10 +481,10 @@ async def get_project_document_content(
 
     paths = get_paths()
     user_id = get_effective_user_id()
-    # Validate the immutable ORIGINAL (existence AND recorded size, the one
-    # shared §8.3 check) before selecting EITHER serving path: the derived
-    # companion is only servable while its owning original validates (§6.2) —
-    # a deleted or truncated original is ``content_missing``, never a healthy
+    # 验证不可变 ORIGINAL (存在 AND 记录大小，共享
+    # 的§8.3检查)后再选择 EITHER 服务路径: 衍生的伴
+    # 行仅可被保存而其自有的原始验证(§6.2)——被删除或被截取的
+    # 正本是 ``content_missing``,永远不能健康
     # preview.
     if not await check_document_content(paths, user_id=user_id, row=row):
         raise HTTPException(status_code=409, detail="content_missing")
@@ -493,9 +493,9 @@ async def get_project_document_content(
     serving_path = original
     media_type: str | None = None
     filename = row["name"]
-    # The converted-markdown companion is a PREVIEW aid only: an explicit
-    # download always serves the immutable original bytes under the original
-    # filename — never a format that changed because an agent once read it.
+    # 被转换-马克下方的伴奏只是 PREVIEW 辅助:
+    # 一个明确的下载总是服务于原文件名下不可变的原字节
+    # ——从不是一种因为一个智能体曾经读过而改变的格式。
     if not download and await run_file_io(derived.is_file):
         serving_path = derived
         media_type = "text/markdown"
@@ -506,20 +506,20 @@ async def get_project_document_content(
     if media_type is None and not download and await run_file_io(is_text_file_by_content, serving_path):
         media_type = "text/plain"
 
-    # Inline only what a browser can display WITHOUT running script on the
-    # application origin: passive text, the converted-markdown companion, and
-    # browser-viewable binaries (PDF, image, audio, video — the sandboxed
-    # preview iframe navigates here). Active content (HTML or any XML family
-    # type, including ``+xml`` subtypes such as SVG) is ALWAYS an attachment
-    # regardless of ``download``, exactly like the artifacts router, and
-    # ``download=true`` attaches everything.
+    # 仅将浏览器可以显示的 WITHOUT 运行的脚本在应用程序
+    # 源头中:被动文本，被转换-马克下同为同为，浏览器-可查看二
+    # 进制 PDF,图像，音频，视频-沙盒预览iframe导航在此。
+    # 活性内容 HTML 或任何 XML 家族类型，包括
+    # SVG 等 ``+xml`` 子类型是 ALWAYS 附件。
+    # 不论 ``download``, 完全像产物的路由
+    # 器， ``download=true`` 随附一切。
     inline = not download and media_type is not None and _is_inline_viewable_mime_type(media_type)
     return FileResponse(
         serving_path,
         media_type=media_type or "application/octet-stream",
         filename=filename,
-        # nosniff: a declared PDF/image/etc. must never be reinterpreted as
-        # HTML — the transport-level guarantee behind unsandboxed PDF preview.
+        # nosniff:一个已宣布的 PDF /image/etc. 永远
+        # 不能被重新解释为 HTML ——未发包后运输级别保证 PDF 预览。
         headers={"X-Content-Type-Options": "nosniff"},
         content_disposition_type="inline" if inline else "attachment",
     )

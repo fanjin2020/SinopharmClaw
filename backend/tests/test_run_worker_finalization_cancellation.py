@@ -311,8 +311,8 @@ async def test_shutdown_drains_terminal_worker_after_durable_commit(monkeypatch,
             shutdown_entered.set()
 
         monkeypatch.setattr(run.manager, "stop_heartbeat", stop_heartbeat)
-        # A short drain budget is allowed to expire, but must not cancel or
-        # retire the still-owned finalizer. A subsequent drain can finish it.
+        # 短期排水预算可以到期，但不得取消或退休仍然拥
+        # 有的排水最后结算者。 之后的排水就可以完成。
         await run.manager.shutdown(timeout=0.01)
         assert not run.worker.done()
         shutdown_entered.clear()

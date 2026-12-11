@@ -22,11 +22,11 @@ const SettingsDialog = dynamic(
 );
 
 /**
- * The single application-wide Settings dialog instance.
+ * 单一的全应用程序设置对话框实例。
  *
- * Mounted once at the workspace root; every entry point (nav menu, command
- * palette, deep link) opens it through the shared store rather than mounting
- * its own dialog.
+ * 在工作空间根上挂一次。每个入站点(
+ * 导航菜单，命令调色板，深链接)通过共
+ * 享商店打开，而不是自挂自有对话框。
  */
 export function SettingsDialogHost() {
   const { open, section } = useSettingsDialog();

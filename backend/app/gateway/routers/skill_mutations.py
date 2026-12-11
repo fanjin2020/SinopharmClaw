@@ -24,7 +24,7 @@ async def _invoke(request, method, *args, **kwargs):
         status = {"NOT_FOUND_OR_FORBIDDEN": 404, "NOT_FOUND": 404, "NEEDS_REPAIR": 409, "REVISION_CONFLICT": 409}.get(exc.code, 503)
         raise HTTPException(status_code=status, detail=exc.code) from None
     except Exception:
-        # SQL parameters may contain package bytes. No raw exception response.
+        # SQL 参数可能包含包字节。 无原始例外响应。
         raise HTTPException(status_code=503, detail="UNAVAILABLE") from None
 
 

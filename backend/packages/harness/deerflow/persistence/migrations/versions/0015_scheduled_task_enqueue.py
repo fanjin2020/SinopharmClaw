@@ -37,10 +37,10 @@ def _replace_active_index(*, statuses: str) -> None:
 def upgrade() -> None:
     from deerflow.persistence.migrations._helpers import safe_add_column
 
-    # Before this revision, ``queued`` was a transient pre-launch marker and
-    # startup interrupted crash leftovers.  Durable enqueue gives the same
-    # value a new meaning, so preserve the old restart behavior at the upgrade
-    # boundary instead of launching an occurrence that may already have run.
+    # 本次修订前 ``queued`` 是瞬态发射
+    # 前标记和启动被中断的崩溃后遗留物。 持久平整
+    # 赋予了相同的值新的意义，因此保留升级边界上原
+    # 有的重启行为，而不是启动可能已经运行的出错。
     op.execute(
         sa.text("UPDATE scheduled_task_runs SET status = 'interrupted', error = 'interrupted: gateway upgraded before the queued run reached a terminal state', finished_at = COALESCE(finished_at, CURRENT_TIMESTAMP) WHERE status = 'queued'")
     )
@@ -63,7 +63,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     from deerflow.persistence.migrations._helpers import safe_drop_column
 
-    # A deployment must not leave a status unknown to the old scheduler.
+    # 部署不得使旧调度器人不知身份。
     op.execute(sa.text("UPDATE scheduled_task_runs SET status = 'queued', lease_owner = NULL, lease_expires_at = NULL WHERE status = 'launching'"))
     op.execute(sa.text("UPDATE scheduled_tasks SET overlap_policy = 'skip' WHERE overlap_policy = 'enqueue'"))
     _replace_active_index(statuses="'queued', 'running'")

@@ -64,20 +64,20 @@ class RenewOutcome(enum.Enum):
     lease belongs to a peer, and re-taking it is the #4206 cross-instance kill.
     """
 
-    #: Still ours; TTL refreshed.
+    #: 还是我们的。 TTL 刷新了。
     RENEWED = "renewed"
-    #: No lease present (expired, or the store lost its state). Free to re-claim.
+    #:没有租赁在场(到期，或商店失去状态),可以自由重新索回。
     LAPSED = "lapsed"
-    #: A peer holds it, or it is being torn down. Do not re-take.
+    #: 同伴持有，或正在被撕毁，不要重取。
     LOST = "lost"
 
 
 class SandboxOwnershipStore(abc.ABC):
     """Cross-instance ownership leases for sandbox containers."""
 
-    #: Whether this store coordinates instances beyond the current process.
-    #: ``False`` means peers cannot see our leases, so every container looks like
-    #: an orphan to them — single-instance deployments only.
+    #: 此存储是否协调当前进程以外的实例。
+    #: ``False`` 意味着同伴不能看到我们的租约，所以每
+    #个集装箱都看起来像:对他们来说是一个孤儿——只进行单次部署。
     supports_cross_process: bool = False
 
     @property

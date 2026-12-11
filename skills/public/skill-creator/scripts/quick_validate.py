@@ -12,13 +12,13 @@ def validate_skill(skill_path):
     """Basic validation of a skill"""
     skill_path = Path(skill_path)
 
-    # Check SKILL.md exists
+    # 检查 SKILL.md 存在
     skill_md = skill_path / 'SKILL.md'
     if not skill_md.exists():
         return False, "SKILL.md not found"
 
-    # Read and validate frontmatter. ``utf-8-sig`` decodes plain UTF-8 unchanged
-    # and strips the BOM that Windows editors prepend, matching the runtime parser.
+    # 读取并验证前置事项。 ``utf-8-sig`` 解码平原 UTF -8)
+    # 不变并去除 Windows 编辑器预开的 BOM,相匹配运行时 parser.
     try:
         content = skill_md.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
@@ -26,35 +26,35 @@ def validate_skill(skill_path):
     if not content.startswith('---'):
         return False, "No YAML frontmatter found"
 
-    # Extract frontmatter. Allow trailing whitespace on the delimiters, like
-    # the runtime parser in backend/packages/harness/deerflow/skills/frontmatter.py.
+    # 提取前题。 允许在分隔符上后方显示空白， 如运行时后端
+    # /包装/病情/鹿群/技能/frontmatter.py.
     match = re.match(r'^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)', content, re.DOTALL)
     if not match:
         return False, "Invalid frontmatter format"
 
     frontmatter_text = match.group(1)
 
-    # Parse YAML frontmatter
+    # 解析 YAML 前题
     try:
         frontmatter = yaml.safe_load(frontmatter_text)
         if not isinstance(frontmatter, dict):
             return False, "Frontmatter must be a YAML dictionary"
-        # YAML permits non-string keys; downstream validation expects strings.
+        # YAML 允许非字符串密钥。 下游验证需要字符串。
         frontmatter = {str(key): value for key, value in frontmatter.items()}
     except yaml.YAMLError as e:
         return False, f"Invalid YAML in frontmatter: {e}"
 
-    # Define allowed properties. Keep this in sync with the runtime schema in
-    # backend/packages/harness/deerflow/skills/frontmatter.py and the field
-    # rules in backend/packages/harness/deerflow/skills/validation.py: a skill
-    # that the runtime accepts must not be rejected here before packaging.
+    # 定义允许的属性。保持此特性与运行时后端/包装/病情/鹿
+    # 群/技能/frontmatter.py 和外地规则，如
+    # 后端/包装/痛苦/鹿群/技能/validation.py:
+    # 一种技能，即运行时接受的，在包装之前，不得在此拒绝。
     ALLOWED_PROPERTIES = {
         'name', 'description', 'license', 'allowed-tools', 'argument-hint',
         'required-secrets', 'secrets-autonomous', 'metadata', 'compatibility',
         'version', 'author',
     }
 
-    # Check for unexpected properties (excluding nested keys under metadata)
+    # 检查出乎意料的属性( 不包括元数据下的嵌入键)。
     unexpected_keys = set(frontmatter.keys()) - ALLOWED_PROPERTIES
     if unexpected_keys:
         return False, (
@@ -62,47 +62,47 @@ def validate_skill(skill_path):
             f"Allowed properties are: {', '.join(sorted(ALLOWED_PROPERTIES))}"
         )
 
-    # Check required fields
+    # 检查需要的字段
     if 'name' not in frontmatter:
         return False, "Missing 'name' in frontmatter"
     if 'description' not in frontmatter:
         return False, "Missing 'description' in frontmatter"
 
-    # Extract name for validation
+    # 提取用于验证的名称
     name = frontmatter.get('name', '')
     if not isinstance(name, str):
         return False, f"Name must be a string, got {type(name).__name__}"
     name = name.strip()
     if not name:
         return False, "Name cannot be empty"
-    # Check naming convention (kebab-case: lowercase with hyphens)
+    # 检查命名会议( kebab- case: 有连字符的小写)
     if not re.match(r'^[a-z0-9-]+$', name):
         return False, f"Name '{name}' should be kebab-case (lowercase letters, digits, and hyphens only)"
     if name.startswith('-') or name.endswith('-') or '--' in name:
         return False, f"Name '{name}' cannot start/end with hyphen or contain consecutive hyphens"
-    # Check name length (max 64 characters per spec)
+    # 检查名称长度( 最大每 spec 有64个字符)
     if len(name) > 64:
         return False, f"Name is too long ({len(name)} characters). Maximum is 64 characters."
 
-    # Extract and validate description
+    # 提取和验证说明
     description = frontmatter.get('description', '')
     if not isinstance(description, str):
         return False, f"Description must be a string, got {type(description).__name__}"
     description = description.strip()
     if not description:
         return False, "Description cannot be empty"
-    # Check for angle brackets
+    # 检查角括号
     if '<' in description or '>' in description:
         return False, "Description cannot contain angle brackets (< or >)"
-    # Check description length (max 1024 characters per spec)
+    # 请检查access-date=中的日期值 (帮助) 描述长度(每个字符最多1024个)
     if len(description) > 1024:
         return False, f"Description is too long ({len(description)} characters). Maximum is 1024 characters."
 
-    # The runtime validator does not inspect `compatibility` (export.py only
-    # coerces it), so this script must not reject values the runtime accepts.
+    # 运行时验证器不检查 `compatibility` ( export.py,
+    # 只强制检查，因此这个脚本决不能拒绝运行时所接受的价值观。
 
-    # Validate allowed-tools with the same shape rules as the runtime parser
-    # (backend/packages/harness/deerflow/skills/parser.py).
+    # 验证与运行时发音相同的允许工具(后端/包装/
+    # 发音/鹿流/技能/ parser.py ).
     allowed_tools = frontmatter.get('allowed-tools')
     if allowed_tools is not None:
         if isinstance(allowed_tools, str):
@@ -142,8 +142,8 @@ def validate_skill(skill_path):
         else:
             return False, "allowed-tools must be a space-separated string or list of strings"
 
-    # Validate the DeerFlow-specific declarations with the same shapes the
-    # runtime validator enforces, so a malformed skill fails before packaging.
+    # 验证 DeerFlow -形状相同的特定声明运
+    # 行时验证器执行，因此在包装前出现畸形技能故障。
     required_secrets = frontmatter.get('required-secrets')
     if required_secrets is not None and not isinstance(required_secrets, list):
         return False, "required-secrets must be a list"

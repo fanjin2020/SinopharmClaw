@@ -339,7 +339,7 @@ channels:
   buzz:
     enabled: true
     relay_url: wss://buzz.example.com
-    private_key: $BUZZ_PRIVATE_KEY   # hex or nsec1…
+    private_key: $BUZZ_PRIVATE_KEY   # 十六进制或nsec1...
 ```
 
 Then enable user bindings in `channel_connections`:
@@ -347,10 +347,10 @@ Then enable user bindings in `channel_connections`:
 ```yaml
 channel_connections:
   enabled: true
-  # Auth-enabled deployments require ordinary IM messages to come from a
-  # connected DeerFlow user by default. Set this to false only for legacy
-  # operator-owned/open-bot deployments that intentionally route unbound
-  # platform users to platform-ID user buckets.
+  # 自动启用的部署需要普通 IM 消息，默认来自一个
+  # 连接的 DeerFlow 用户。 设定为 false,
+  # 仅用于有意将平台用户无限制地传送到平台的
+  # ID 用户桶的遗留操作员拥有/开放机器人部署。
   require_bound_identity: true
 
   telegram:

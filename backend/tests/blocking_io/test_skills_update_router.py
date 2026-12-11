@@ -47,8 +47,8 @@ pytestmark = pytest.mark.asyncio
 
 
 def _admin_request() -> SimpleNamespace:
-    # ``require_admin_user`` reads ``request.state.user``; AuthMiddleware normally
-    # stamps it. A SimpleNamespace is enough for the direct-call tests.
+    # ``require_admin_user`` 读作 ``request.state.user``;
+    # AuthMiddleware 通常将其盖上。 A SimpleNamespace 足够直接呼叫测试。
     user = SimpleNamespace(id=UUID("11111111-2222-3333-4444-555555555555"), system_role="admin")
     return SimpleNamespace(state=SimpleNamespace(user=user))
 
@@ -74,8 +74,8 @@ def _patch_config_infra(monkeypatch, config_path: Path, *, reload_hook=None) -> 
     monkeypatch.setattr("app.gateway.routers.skills.get_extensions_config", lambda: shared_config)
     monkeypatch.setattr("app.gateway.routers.skills.reload_extensions_config", reload_hook or (lambda: None))
     monkeypatch.setattr(skills_router.ExtensionsConfig, "resolve_config_path", staticmethod(lambda _path=None: config_path))
-    # PUBLIC toggles drop every user's prompt cache; the handler offloads this
-    # sync call, so a no-op keeps the test focused on the config write.
+    # PUBLIC 切换会将每个用户的快取缓存放下。处理器会
+    # 卸下这个同步调用，因此一个不操作会使测试专注于配置写入。
     monkeypatch.setattr("app.gateway.routers.skills.clear_skills_system_prompt_cache", lambda: None)
     return shared_config
 
@@ -87,7 +87,7 @@ async def test_update_skill_does_not_block_event_loop(tmp_path: Path, monkeypatc
     result = await update_skill("demo-skill", SkillUpdateRequest(enabled=False), _admin_request(), SimpleNamespace())
 
     assert result.name == "demo-skill"
-    # the real config write ran off the loop
+    # 真正的配置写从循环中跑出
     assert await asyncio.to_thread(config_path.exists)
 
 
@@ -105,13 +105,13 @@ async def test_update_skill_writes_from_snapshot_without_mutating_singleton(tmp_
     result = await update_skill("demo-skill", SkillUpdateRequest(enabled=False), _admin_request(), SimpleNamespace())
 
     assert result.name == "demo-skill"
-    # The cached singleton must not have been mutated: the new skill only exists
-    # in the deep copy that was serialized to disk.
+    # 缓存单通一定没有被变异:新技能只
+    # 存在于被串行到磁盘的深层复制中。
     assert "demo-skill" not in shared_config.skills
     config_text = await asyncio.to_thread(config_path.read_text, encoding="utf-8")
     written = json.loads(config_text)
-    # A new file is seeded with the cached skill states only. The cached model
-    # holds $VAR-resolved values, so none of its other fields are serialized.
+    # 一个新文件只能被缓存技能状态所种子。 缓存模式持有
+    # $VAR - 已解析的值， 因此其其他字段都没有序列化。
     assert written == {
         "skills": {
             "existing-skill": {"enabled": True},
@@ -136,14 +136,14 @@ async def test_update_skill_persists_state_when_source_omits_skills(tmp_path: Pa
     assert written["middlewares"] == ["pkg:Middleware"]
 
 
-@pytest.mark.allow_blocking_io  # gate-exempt: needs real worker-thread overlap to observe serialization
+@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的工人行走重叠来观察序列化
 async def test_update_skill_serializes_concurrent_writes(tmp_path: Path, monkeypatch) -> None:
     state_lock = threading.Lock()
     counters = {"active": 0, "max": 0}
 
     def _tracking_reload() -> None:
-        # Runs inside the offloaded RMW worker (off the loop), so the sleep that
-        # widens the overlap window is allowed under the gate.
+        # 跑入被卸载 RMW 的工人内部(出环),
+        # 因此可以让能拓宽相重叠窗口的睡眠入门下。
         with state_lock:
             counters["active"] += 1
             counters["max"] = max(counters["max"], counters["active"])
@@ -158,11 +158,11 @@ async def test_update_skill_serializes_concurrent_writes(tmp_path: Path, monkeyp
         update_skill("demo-skill", SkillUpdateRequest(enabled=True), _admin_request(), SimpleNamespace()),
     )
 
-    # The shared threading.Lock must serialize the offloaded read-modify-write.
+    # 共享 threading.Lock 必须将已卸载的已读-修改-写作序列。
     assert counters["max"] == 1
 
 
-@pytest.mark.allow_blocking_io  # gate-exempt: needs real worker-thread overlap to observe serialization
+@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的工人行走重叠来观察序列化
 async def test_skill_and_mcp_config_writes_are_serialized(tmp_path: Path, monkeypatch) -> None:
     """A skill toggle and an MCP update must not interleave on extensions_config.json.
 
@@ -191,11 +191,11 @@ async def test_skill_and_mcp_config_writes_are_serialized(tmp_path: Path, monkey
         with state_lock:
             counters["active"] -= 1
 
-    # Skills side: real _write_extensions_skill_state (and its lock) runs.
+    # 技能方面:真实_write_extensions_skill_state(并有其锁)运行。
     _patch_config_infra(monkeypatch, config_path, reload_hook=_enter_rmw)
 
-    # MCP side: real _apply_mcp_config_update (and its lock) runs; only admin,
-    # validation and the reload are stubbed.
+    # MCP 一面:真_apply_mcp_config_update
+    # (并被锁入)运行。只有admin,验证和重装被被被打出。
     async def _noop_admin(_request, **_kwargs) -> None:
         return None
 
@@ -216,7 +216,7 @@ async def test_skill_and_mcp_config_writes_are_serialized(tmp_path: Path, monkey
     assert counters["max"] == 1
 
 
-@pytest.mark.allow_blocking_io  # gate-exempt: needs real worker-thread overlap to observe serialization
+@pytest.mark.allow_blocking_io  # 闸门- 免检: 需要真正的工人行走重叠来观察序列化
 async def test_cancelled_writer_keeps_the_lock_until_its_worker_finishes(tmp_path: Path, monkeypatch) -> None:
     """Cancelling the awaiting task must not release the RMW to another writer.
 
@@ -243,8 +243,8 @@ async def test_cancelled_writer_keeps_the_lock_until_its_worker_finishes(tmp_pat
     mcp_handoff_finished = threading.Event()
 
     def _skills_reload() -> None:
-        # Inside the real _write_extensions_skill_state, under the lock, after the
-        # config write has already been committed to disk.
+        # 在真_write_extensions_skill_state
+        # 内部，在锁下，在已承诺将配置写入磁盘之后。
         with order_lock:
             order.append("skills-enter")
         skills_inside.set()
@@ -270,17 +270,17 @@ async def test_cancelled_writer_keeps_the_lock_until_its_worker_finishes(tmp_pat
     skills_task = asyncio.create_task(update_skill("demo-skill", SkillUpdateRequest(enabled=False), _admin_request(), SimpleNamespace()))
     assert await asyncio.to_thread(skills_inside.wait, 5), "skills worker never entered the critical section"
 
-    # Cancel the awaiting task while its worker thread is still inside the RMW.
-    # The drained route task absorbs the cancellation until its tail settles,
-    # so it is not awaited here: the MCP writer starts while the cancelled
-    # caller's worker still owns the section.
+    # 取消等待的任务，而工人线程人)仍在 RMW 人)之内。
+    # 被排出的道路任务吸收了取消，直到其尾部
+    # 平息，所以这里不等待: MCP 的写作开
+    # 始，而被取消的呼叫者工人仍然拥有该段。
     skills_task.cancel()
 
     mcp_task = asyncio.create_task(mcp_router.update_mcp_configuration(_admin_request(), McpConfigUpdateRequest(mcp_servers={})))
     await asyncio.sleep(0.1)
 
-    # The cancelled request's worker still owns the section while its drained
-    # tail is in flight.
+    # 被取消的请求的工人仍然拥有该部
+    # 分，而其被排出尾巴的正在飞行。
     with order_lock:
         assert "mcp-enter" not in order, f"MCP writer entered while the cancelled worker was still inside: {order}"
 
@@ -292,5 +292,5 @@ async def test_cancelled_writer_keeps_the_lock_until_its_worker_finishes(tmp_pat
     with order_lock:
         assert order == ["skills-enter", "skills-exit", "mcp-enter"], order
 
-    # The non-cancelled writer still completed its committed handoff.
+    # 未被取消资格的作家仍然完成了承诺的交接。
     assert mcp_handoff_finished.is_set()

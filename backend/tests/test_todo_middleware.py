@@ -295,12 +295,12 @@ class TestToolCallIntentOrError:
         assert _has_tool_call_intent_or_error(_ai_with_tool_finish_reason()) is True
 
     def test_langchain_ai_message_tool_fields_are_explicitly_handled(self):
-        # Sentinel for LangChain compatibility: if future AIMessage versions add
-        # new top-level tool/function-call fields, this test should fail. When
-        # it does, update `_has_tool_call_intent_or_error()` so the completion
-        # reminder guard explicitly decides whether each new field means "not a
-        # clean final answer"; the helper has a matching comment pointing back
-        # to this sentinel.
+        # 提醒 LangChain 兼容性:如果未来的AIMessage
+        # 版本添加了新的顶级工具/功能调用字段，则此测试应该失败。当测
+        # 试完成时，更新 `_has_tool_call_intent_or_error()`,
+        # 因此补全提醒后卫明确决定每个新字段是
+        # 否意味着"不是干净的最终答案";帮助者有一个匹配的注释指向后方
+        # 来到这个哨兵。
         tool_related_fields = {name for name in AIMessage.model_fields if "tool" in name.lower() or ("function" in name.lower() and "call" in name.lower())}
         assert tool_related_fields <= {"tool_calls", "invalid_tool_calls"}
 
@@ -396,7 +396,7 @@ class TestAfterModel:
 
         mw.wrap_model_call(request, handler)
         content = seen[0].messages[-1].content
-        assert "Step 1" not in content  # completed — should not appear
+        assert "Step 1" not in content  # 已完成——不应出现
         assert "Step 2" in content
         assert "Step 3" in content
 
@@ -528,7 +528,7 @@ class TestWrapModelCall:
         sent = seen[0]
         assert sent.system_message is not None
         assert "write_todos" in sent.system_message.text
-        # No pending reminder — messages must not be augmented.
+        # 任何有待提醒的——信息都不得增加。
         assert sent.messages == [HumanMessage(content="hi")]
 
     def test_pending_reminder_is_injected_once(self):
@@ -556,8 +556,8 @@ class TestWrapModelCall:
         assert isinstance(injected, HumanMessage)
         assert injected.name == "todo_completion_reminder"
 
-        # Second call: the reminder was drained, so only the system prompt is
-        # injected and the original messages pass through untouched.
+        # 二通:提醒被排出，所以只有系统提
+        # 示被注入，而原始消息通过未受干扰。
         seen.clear()
         assert mw.wrap_model_call(request, handler) == "response"
         assert len(seen) == 1
@@ -584,7 +584,7 @@ class TestWrapModelCall:
         assert mw.wrap_model_call(request, flaky_handler) == "response"
 
         assert [len(_todo_completion_reminders(messages)) for messages in sent] == [1, 1]
-        # Restoring is not a new reminder: the retry must not spend the cap.
+        # 复出不是新提醒:复出不得花出盖子。
         assert mw._completion_reminder_count_for_runtime(runtime) == 1
         assert mw._drain_completion_reminders(runtime) == []
 
@@ -645,9 +645,9 @@ class TestTodoMiddlewareAgentGraphIntegration:
 
         assert result["todos"] == [{"content": "Step 1", "status": "pending"}]
 
-        # Regression for bytedance/deer-flow#4714: the model request must carry
-        # the `write_todos` system prompt (injected by the base class), otherwise
-        # the model never produces a todo list.
+        # bytedance/deer-flow的回转#4714:
+        # 模型请求必须携带 `write_todos` 系统快取
+        # (由基类注入),否则模型永远不会产生一个待办事宜列表。
         first_model_call = model.seen_messages[0]
         assert isinstance(first_model_call[0], SystemMessage)
         assert "write_todos" in first_model_call[0].text
@@ -757,8 +757,8 @@ class TestTodoMiddlewareAgentGraphIntegration:
             context={"thread_id": "retry-thread", "run_id": "retry-run"},
         )
 
-        # write_todos, the premature exit, the failed attempt and its retry, then
-        # the second reminder: the retry did not spend the two-reminder cap.
+        # write_todos,出道过早，尝试失败并
+        # 被重试，再作第二次提醒:重试没有花出双复机盖。
         assert [len(_todo_completion_reminders(messages)) for messages in model.seen_messages] == [0, 0, 1, 1, 1]
         assert result["messages"][-1].content == "premature final 3"
 
@@ -815,8 +815,8 @@ class TestRunScopedReminderCleanup:
         assert mw.after_model(state, stale_runtime) is not None
         assert mw.after_model(state, other_thread_runtime) is not None
 
-        # Simulate a model call that drained the pending message, followed by an
-        # abnormal run end where after_agent did not clear the reminder count.
+        # 模拟一个排出待发信件的模型调用，然后是异常运行结束，
+        # 因为 after_agent 没有清除提醒计数。
         assert mw._drain_completion_reminders(stale_runtime)
         assert mw._completion_reminder_count_for_runtime(stale_runtime) == 1
 
@@ -835,8 +835,8 @@ class TestRunScopedReminderCleanup:
         state = {"messages": [_ai_no_tool_calls()], "todos": _incomplete_todos()}
         assert mw.after_model(state, first_runtime) is not None
 
-        # Simulate the normal model request path: pending reminder is consumed,
-        # but the run count remains until after_agent() or stale cleanup.
+        # 模拟普通模型请求路径:待补提醒被消耗，但运行计数仍会一直到
+        # after_agent ()或 stale cleanup.
         assert mw._drain_completion_reminders(first_runtime)
         assert mw._completion_reminder_count_for_runtime(first_runtime) == 1
 

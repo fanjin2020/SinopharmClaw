@@ -19,13 +19,13 @@ from typing import Any, ClassVar, Final
 
 from deerflow.runtime.user_context import AUTO, _AutoSentinel
 
-# Cross-component metadata key. Keep in sync with
+# 交叉组件元数据密钥。 保持同步。
 # ``frontend/src/core/threads/utils.ts`` and
 # ``frontend/tests/e2e/utils/mock-api.ts``.
 THREAD_PINNED_METADATA_KEY = "deerflow_pinned"
 THREAD_ARCHIVED_METADATA_KEY = "deerflow_archived"
 
-# Cross-component metadata key. Keep in sync with
+# 交叉组件元数据密钥。 保持同步。
 # ``frontend/src/core/threads/utils.ts`` and
 # ``frontend/tests/e2e/utils/mock-api.ts``.
 THREAD_PROJECT_METADATA_KEY = "deerflow_project_id"

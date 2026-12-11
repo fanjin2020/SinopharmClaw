@@ -14,8 +14,8 @@ from support.shell import require_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Keep the complete launcher and detector, replacing process/service operations.
-# Stop at dependency synchronization, before any service can be launched.
+# 保留完整的发射装置和探测器，以取代过程/服务操作。
+# 在启动任何服务前停止依赖同步。
 _PRELUDE = """
 git() { return 1; }
 lsof() { return 1; }

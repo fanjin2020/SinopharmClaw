@@ -36,9 +36,9 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 
-# What h11 refuses inside a field value (its field_vchar is ``[^\x00\s]``):
-# NUL and the vertical-whitespace characters. SP/HTAB are legal separators
-# *between* visible characters but not at either end.
+# h11拒绝的字段值(其 field_vchar 是 ``[^\x00\s]`` ):
+# NUL 和垂直-白相间的字符。 SP / HTAB
+# 是法律上在 * 可见字符之间分隔的符，但两端都不同。
 _FORBIDDEN_HEADER_VALUE_CHARS = re.compile(r"[\x00\n\x0b\x0c\r]")
 
 

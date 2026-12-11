@@ -17,51 +17,51 @@ from __future__ import annotations
 import fnmatch
 import os
 
-# Case-insensitive wildcard patterns for secret-looking variable names. Matched
-# against the upper-cased variable name. Benign system vars (PATH, HOME, SHELL,
-# LANG, PWD, TMPDIR, VIRTUAL_ENV, PYTHONPATH, ...) contain none of these tokens
-# and are therefore preserved.
+# 密相可变名称的大小写无区分通配符模式。 匹配到大写可变名称。
+# Benign system vars ()PATH, HOME,
+# SHELL, LANG, PWD, TMPDIR, VIRTUAL_ENV,
+# PYTHONPATH,.)中没有任何这些符文，因此被保存。
 _SECRET_NAME_PATTERNS: tuple[str, ...] = (
     "*KEY*",
     "*SECRET*",
     "*TOKEN*",
-    # ``*PASS*`` subsumes the full ``PASSWORD``/``PASSWD`` spellings *and* the
-    # ubiquitous abbreviated form (``DB_PASS``, ``SMTP_PASS``, ``MYSQL_PASS``, ...),
-    # whose plaintext value is the password itself. It also covers ``PGPASSFILE``
-    # (libpq's ``.pgpass`` locator).
+    # ``*PASS*`` 包含完整的 ``PASSWORD`` / ``PASSWD``
+    # 拼音 *和 * 无所不在的缩写形式 ``DB_PASS``, ``SMTP_PASS``,
+    # ``MYSQL_PASS``,. 其平话值为密码本身，它也涵盖
+    # ``PGPASSFILE`` (libpq's ``.pgpass`` 定位符).
     #
-    # It deliberately also catches the ``*_ASKPASS`` credential helpers
-    # (``GIT_ASKPASS``, ``SSH_ASKPASS``, ``SUDO_ASKPASS``). Those name a *program*
-    # rather than a secret, but that program exists to hand the caller a
-    # credential — inheriting the pointer is the same leak class this module
-    # closes, so scrubbing them is intended, not incidental.
+    # 其还刻意地抓住了 ``*_ASKPASS`` 证书助推器
+    # ``GIT_ASKPASS``, ``SSH_ASKPASS``,
+    # ``SUDO_ASKPASS``. 这些名词是*程序*
+    # 而不是秘密，但该程序的存在是为了给呼叫者一个证书——继承指针
+    # 是这个模块关闭的同一类漏出类，所以擦擦是有意的，不是偶然的。
     #
-    # Incidental names that merely contain ``PASS`` (``COMPASS_*``, ``BYPASS_*``)
-    # are scrubbed too. That is the fail-safe direction for this module: a skill
-    # that genuinely needs any scrubbed name declares it via required-secrets.
-    # Benign ``PWD``/``OLDPWD`` carry no ``PASS`` substring and are unaffected.
+    # 仅包含 ``PASS`` (98730) ``COMPASS_*``
+    # ``BYPASS_*`` 的偶然名称也被擦去。 这是本模块的
+    # 故障安全方向: 真正需要任何擦去名称的技巧通过需要的机密来宣布它。
+    # 贝尼尼 ``PWD`` / ``OLDPWD`` 携带号 ``PASS`` 子串并不受影响。
     "*PASS*",
     "*CREDENTIAL*",
-    "*DSN*",  # data source name — almost always a connection string with a password
+    "*DSN*",  # 数据源名称——几乎总是带密码的连接字符串
 )
 
-# Connection-string / credential-bearing variable names that carry no
-# KEY/SECRET/TOKEN/DSN substring but routinely embed a password (e.g.
-# ``postgresql://user:pw@host/db``). A blanket ``*URL*`` block is intentionally
-# avoided — it would strip benign service URLs a skill may legitimately read.
-# A skill that genuinely needs one of these must declare it via required-secrets
-# (the caller then supplies it through context.secrets, and injection wins).
+# 连接-字符串 / 证书- 包含的可变名称， 包含编号 KEY / SECRET
+# / TOKEN / DSN 子字符串， 但通常会嵌入密码 e.g.
+# ``postgresql://user:pw@host/db``一条被子
+# ``*URL*`` 故意避免设置块，这样可以剥去一种技能可以合法读取的良性服务URL。
+# 真正需要其中一种技能的技巧必须通过要求的机密加以宣布(呼叫者
+# 然后通过 context.secrets 提供，注射获胜)。
 #
-# The same reasoning covers the credential sources those clients read directly.
-# ``MYSQL_PWD`` and ``REDISCLI_AUTH`` are the documented no-flag credential
-# sources for ``mysql`` and ``redis-cli``. ``REDIS_AUTH`` is *not* canonical for
-# any standard Redis client — it is blocked defensively because client libraries
-# and deployment charts commonly set it. ``PGSERVICEFILE`` is the Postgres analog:
-# libpq reads the ``pg_service.conf`` it points at (which may carry a password
-# field) with no flag; its sibling ``PGPASSFILE`` is already caught by ``*PASS*``.
-# These need exact entries: ``PWD``/``AUTH``/``SERVICEFILE`` cannot be wildcarded,
-# since ``*PWD*`` would strip ``PWD``/``OLDPWD`` and no shared token is unique to
-# them. (``*PASS*`` already covers ``PGPASSWORD``, ``MYSQL_PASSWORD``, ``DB_PASS``,
+# 同样的理由包括客户直接阅读的证书来源。
+# ``MYSQL_PWD`` 和 ``REDISCLI_AUTH`` 是记录的无旗证书来
+# 源，用于 ``mysql`` 和 ``redis-cli``. ``REDIS_AUTH``
+# 是任何标准的客户端的 * 不* 犬科 Redis ——它被防御性地封锁，因为客户
+# 端库和部署图通常设置它。 ``PGSERVICEFILE`` 是Postgres模拟:
+# libpq读取它指向 ``pg_service.conf`` 的(可能带一个密码字段)没
+# 有旗帜。它的同父异母 ``PGPASSFILE`` 已经被 ``*PASS*`` 所抓住。
+# 这些需要准确的条目: ``PWD``/``AUTH``/``SERVICEFILE`` 无法通配符， 因为
+# ``*PWD*`` 脱去 ``PWD``/``OLDPWD`` 任何共同的标志，对他们来说都是独一无二的。``*PASS*``
+# 已经覆盖 ``PGPASSWORD``, ``MYSQL_PASSWORD``, ``DB_PASS``,
 # ``PGPASSFILE``, ...)
 _BLOCKED_EXACT_NAMES: frozenset[str] = frozenset(
     {
@@ -84,13 +84,13 @@ _BLOCKED_EXACT_NAMES: frozenset[str] = frozenset(
         "REDISCLI_AUTH",
         "REDIS_AUTH",
         "PGSERVICEFILE",
-        # ``SSH_AUTH_SOCK`` points at the host's ssh-agent socket. A sandbox
-        # subprocess that inherits it can sign and authenticate with every key
-        # the agent holds (git push, ssh logins) without ever reading a key
-        # file — the same credential-*pointer* leak class as the ``*_ASKPASS``
-        # helpers deliberately scrubbed by ``*PASS*`` above. No wildcard fits
-        # (``*AUTH*`` would strip benign names and ``SOCK`` is not unique to
-        # credentials), so it needs an exact entry.
+        # ``SSH_AUTH_SOCK`` 位于主机 ssh- agent
+        # 套接字的点。 A 沙箱继承它的子进程可以用每个键签名和认
+        # 证智能体持有( 快速推， sh 登录), 从未读取过密钥文件 —
+        # — 与证书- * 指针* 的漏出类相同。 ``*_ASKPASS``
+        # 帮助者故意擦洗 ``*PASS*`` 上方。没有通配符
+        # ``*AUTH*`` 将剥去良性名称，
+        # ``SOCK`` 并非独有凭据，因此需要精确的入录。
         "SSH_AUTH_SOCK",
     }
 )

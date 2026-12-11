@@ -19,7 +19,7 @@ def test_runtime_config_round_trips_non_ascii_with_legacy_locale(tmp_path, monke
     named_temporary_file = runtime_config_store.tempfile.NamedTemporaryFile
 
     def locale_temporary_file(*args, **kwargs):
-        # Simulate a legacy host default only when the writer omits encoding.
+        # 模拟一个遗留主机默认仅在编剧省略编码时。
         kwargs.setdefault("encoding", locale_encoding)
         return named_temporary_file(*args, **kwargs)
 

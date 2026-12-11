@@ -120,8 +120,8 @@ test.describe("Integrations settings", () => {
     ).toBeVisible();
     await popup.close();
 
-    // The app installs a compatibility shim during startup. Remove it here to
-    // model environments where Clipboard API access disappears at copy time.
+    // 应用程序在启动时安装兼容 shim。 将它删除到此
+    // 处， 以模拟剪贴板 API 访问在复制时消失的环境。
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
@@ -147,7 +147,7 @@ test.describe("Integrations settings", () => {
   }) => {
     mockLangGraphAPI(page);
 
-    // Deep link opens the shared dialog on Integrations.
+    // 深链接打开关于整合的共享对话框。
     await page.goto("/workspace/capabilities?tab=plugins&plugin=lark");
     const dialog = page.getByRole("dialog", { name: "Lark / Feishu" });
     await expect(dialog).toBeVisible();
@@ -156,16 +156,16 @@ test.describe("Integrations settings", () => {
       page.getByRole("dialog", { name: "Lark / Feishu" }),
     ).toHaveCount(1);
 
-    // Close the modal before using the sidebar. While the modal is open, the
-    // background is intentionally inert and Playwright should not be able to
-    // click sidebar controls there.
+    // 在使用侧边栏前关闭模式。 虽然模式是打
+    // 开的， 但背景是故意惰性的，
+    // Playwright 不应该点击该侧边栏控制。
     await page.keyboard.press("Escape");
     await expect(
       page.getByRole("dialog", { name: "Lark / Feishu" }),
     ).toHaveCount(0);
 
-    // Opening again from the nav menu must still use the same shared host, not
-    // mount a second SettingsDialog instance.
+    // 从导航菜单再次打开必须仍然使用相同的共享主机，而不
+    // 是挂载第二个 SettingsDialog 实例。
     const sidebar = page.locator("[data-sidebar='sidebar']");
     await sidebar
       .getByRole("button", { name: "Settings", exact: true })
@@ -248,8 +248,8 @@ test.describe("Integrations settings", () => {
       page.getByText("Installed 3 Lark/Feishu skills."),
     ).toBeVisible();
 
-    // Sandbox-runtime readiness row surfaces once the init-container runtime is
-    // reported ready, so a green UI can't hide a chat-time command-not-found.
+    // 沙盒-跑时准备行一出，一旦报告入内-集装箱运行时就已就
+    // 绪，一出绿色 UI 就无法隐藏聊天-时间命令-未找到。
     await expect(dialog.getByText("Sandbox runtime")).toBeVisible();
     await expect(
       dialog.getByText("Provisioned by init container"),
@@ -304,8 +304,8 @@ test.describe("Integrations settings", () => {
   }) => {
     mockLangGraphAPI(page);
 
-    // A configured + CLI-available account is the precondition for surfacing
-    // the "Change Lark app" control.
+    // 一个配置的 + CLI - 可用账户是"Change
+    // Lark app" 控制上表面的前提条件。
     const configuredStatus = configuredLarkStatus();
     await page.route("**/api/integrations/lark/status", async (route) => {
       await route.fulfill({
@@ -371,7 +371,7 @@ test.describe("Integrations settings", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Lark / Feishu CLI")).toBeVisible();
 
-    // Reveal the switch form and submit new app credentials.
+    // 揭开开开开关表并提交新app 凭据。
     await dialog.getByRole("button", { name: "Change Lark app" }).click();
     await expect(
       dialog.getByText("Switch to a different Lark app"),
@@ -397,7 +397,7 @@ test.describe("Integrations settings", () => {
         brand: "feishu",
       });
 
-    // Switching a bot immediately drives the new app's browser authorization.
+    // 切换一个bot立即驱动了新应用程序的浏览器授权。
     await expect
       .poll(() => authStartRequest)
       .toEqual({

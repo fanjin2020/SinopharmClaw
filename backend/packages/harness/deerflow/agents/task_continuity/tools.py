@@ -80,13 +80,13 @@ def _has_note_capacity(runtime: Runtime, notes: dict, key: str) -> bool:
         return False
     message = next((message for message in reversed(runtime.state.get("messages", [])) if isinstance(message, AIMessage)), None)
     if message is None or not any(call["id"] == runtime.tool_call_id for call in message.tool_calls):
-        # Direct tool calls may have no model batch; retain the single-call capacity check.
+        # 直通工具调用可能没有型号批量。保留单调容量检查。
         return True
     reserved: set[str] = set()
     for call in message.tool_calls:
         if call["name"] != "task_note":
             continue
-        # Use middleware-resolved batch arguments when available, matching execution; otherwise use raw arguments.
+        # 可用时使用中件已解析的批量参数，匹配执行。否则使用原始参数。
         args = runtime.state.get(RESOLVED_TOOL_CALL_ARGS_KEY, {}).get(call["id"], call["args"])
         if not isinstance(args, dict):
             continue
@@ -101,7 +101,7 @@ def _has_note_capacity(runtime: Runtime, notes: dict, key: str) -> bool:
             continue
         if candidate not in notes and len(reserved) < available:
             reserved.add(candidate)
-    # Do not borrow slots from sibling deletions or runtime failures: they have not committed and may be denied.
+    # 不要借过兄弟会删除或运行时失败的空档:它们没有犯过，可能被拒绝。
     return key in reserved
 
 
@@ -148,8 +148,8 @@ async def _atask_note(runtime: Runtime, key: str, content: str, source_ids: list
     return await run_file_io(_task_note, runtime, key, content, source_ids)
 
 
-# Both execution modes are required: Gateway runs asynchronously, while
-# DeerFlowClient.stream drives a synchronous graph.
+# 两种执行模式都需要: 网关同步运行，而
+# DeerFlowClient. stream驱动同步图。
 history_search = StructuredTool.from_function(_history_search, coroutine=_ahistory_search, name="history_search")
 history_read = StructuredTool.from_function(_history_read, coroutine=_ahistory_read, name="history_read")
 task_note = StructuredTool.from_function(_task_note, coroutine=_atask_note, name="task_note")

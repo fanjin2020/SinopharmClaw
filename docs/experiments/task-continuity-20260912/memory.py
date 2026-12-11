@@ -16,7 +16,7 @@ async def build_memory(case: dict, client: LiveClient, *, forced_stages: list[li
     cid = case["id"]
     records = case["records"]
     if forced_stages is None:
-        # Preserve recent records separately, and compact only the old prefix.
+        # 保留最近的记录， 并压缩只保留旧的前缀。
         recent, count = [], 0
         for record in reversed(records):
             n = tokens(render_history([record]))

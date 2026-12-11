@@ -21,13 +21,13 @@ export function ModelLoadErrorBanner({
   const { t } = useI18n();
   const { user } = useAuth();
   const [isRetrying, setIsRetrying] = useState(false);
-  // Observe the shared query without starting it. Model consumers remain in
-  // charge of loading; this single observer only centralizes their feedback.
+  // 观察共享查询而不启动它。模型消费者仍然负
+  // 责加载。这个单一观察者只集中他们的反馈。
   const { error, isFetching, refetch } = useModels({ enabled: false });
   const visibleErrorRef = useRef<Error | null>(null);
 
-  // TanStack clears an empty query's error while another observer refetches.
-  // Keep the banner stable until that shared request either succeeds or fails.
+  // TanStack 在另一个观察者反射时清除了空查询错误。
+  // 保持旗子的稳定，直到共享请求成功或失败。
   if (error) {
     visibleErrorRef.current = error;
   } else if (!isFetching) {
@@ -44,9 +44,9 @@ export function ModelLoadErrorBanner({
     }
   };
 
-  // The shared fetcher has already started a login redirect for this error.
-  // Rendering a model-specific warning during navigation would be duplicate
-  // and misleading feedback.
+  // 共享获取器已经针对此错误开始登录方向调整。
+  // 在导航过程中发出针对具体模型的
+  // 警告将是重复的和误导性的反馈。
   if (
     (!visibleError && !isRetrying) ||
     visibleError instanceof UnauthorizedError ||

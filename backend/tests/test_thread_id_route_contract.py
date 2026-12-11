@@ -28,12 +28,12 @@ from fastapi.testclient import TestClient
 
 ROUTERS_DIR = Path(__file__).resolve().parent.parent / "app" / "gateway" / "routers"
 
-# (handler name) route handlers deliberately allowed to keep ``thread_id: str``.
+# (手取名) 路由处理器故意允许保留 ``thread_id: str``.
 STATIC_WHITELIST = {"delete_thread_data"}
 
-# (method, path) routes deliberately excluded from the runtime 422 sweep.
+# (方法，路径) 路线被故意排除在运行时)422扫地道外。
 RUNTIME_WHITELIST = {
-    ("DELETE", "/api/threads/{thread_id}"),  # legacy-cleanup escape hatch
+    ("DELETE", "/api/threads/{thread_id}"),  # 遗留的清除出逃舱门
 }
 
 BAD_THREAD_ID = "bad.thread.id"
@@ -108,7 +108,7 @@ def _collect_thread_id_routes():
                 continue
             methods = getattr(route, "methods", None)
             if methods is None:
-                continue  # websocket routes — covered by the dedicated test below
+                continue  # 网络锁路——以下专门测试涵盖的路线
             for method in sorted(methods):
                 if (method, path) in RUNTIME_WHITELIST:
                     continue
@@ -175,13 +175,13 @@ def test_noncanonical_thread_id_gets_422(router_name, method, path):
     module = importlib.import_module(f"app.gateway.routers.{router_name}")
     app = make_authed_test_app()
     app.include_router(module.router)
-    # get_config 503s when no config.yaml exists (CI), and dependency solving
-    # precedes path-param validation — override it so the 422 contract is
-    # exercised regardless of the environment.
+    # get_config 503s,如果不存在
+    # config.yaml CI,依赖性解决先于路径-参数验证
+    # ——超越它，因此无论环境如何,422合同都是执行的。
     app.dependency_overrides[get_config] = MagicMock()
 
     url = path.replace("{thread_id}", BAD_THREAD_ID)
-    # Other path params get a harmless canonical placeholder.
+    # 其他路径的抛物物得到一个无害的犬类占地器。
     url = re.sub(r"\{(\w+)(?::path)?\}", "x", url)
 
     with TestClient(app, raise_server_exceptions=False) as client:
@@ -191,7 +191,7 @@ def test_noncanonical_thread_id_gets_422(router_name, method, path):
             response = client.delete(url)
         elif method in {"POST", "PUT", "PATCH"}:
             response = client.request(method, url, json={})
-        else:  # WEBSOCKET etc. — not expected in the sweep
+        else:  # WEBSOCKET 等——扫荡中未预料到。
             pytest.skip(f"unsupported method {method}")
 
     assert response.status_code == 422, f"{method} {path} -> {response.status_code}: {response.text[:300]}"

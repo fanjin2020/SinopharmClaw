@@ -50,7 +50,7 @@ def translate(event: _StreamEventLike) -> list[Action]:
         if isinstance(title, str) and title.strip():
             return [ThreadTitle(title=title.strip())]
         return []
-    # "custom" events are not rendered incrementally.
+    # "海关"事件不是递增的。
     return []
 
 
@@ -90,9 +90,9 @@ def _translate_message(data: Any) -> list[Action]:
 
 
 def _as_str(value: Any) -> str:
-    # Provider stream chunks can carry an explicit ``None`` id/name (the key is
-    # present, so ``.get(k, "")`` would return None, and ``str(None) == "None"``
-    # — a truthy value that would defeat the empty-id guard downstream).
+    # 提供方溪口块可以携带一个明确 ``None`` id/名(键已存在，所以
+    # ``.get(k, "")`` 会返回 None,和
+    # ``str(None) == "None"`` ——这个真实值会击败空地的"卫"下游。
     return "" if value is None else str(value)
 
 
@@ -107,7 +107,7 @@ def stream_actions(client: _ClientLike, message: str, *, thread_id: str | None =
         for event in client.stream(message, thread_id=thread_id, **kwargs):
             yield from translate(event)
             if event.type == "end":
-                return  # RunEnded already emitted by translate()
+                return  # RunEnded 已经通过翻译() 释放
         yield RunEnded()
     except Exception as exc:  # noqa: BLE001 - surface any model/runtime error in-UI
         yield AssistantError(str(exc) or exc.__class__.__name__)

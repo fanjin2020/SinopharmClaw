@@ -368,8 +368,8 @@ async def test_delayed_atomic_interrupted_ack_cannot_restart_acknowledged_error(
     admission = asyncio.create_task(manager.create_or_reject("thread", multitask_strategy="rollback"))
     try:
         await asyncio.wait_for(committed.wait(), 1)
-        # A previously registered terminal writer can finish while admission
-        # awaits its older interrupted response under the manager lock.
+        # 之前注册的终端编剧可以在录取等待其更
+        # 早的被中断的响应时在管理器锁下完成。
         outcome = TerminalCommitProof(RunStatus.error, "final error", None, None)
         assert await manager._terminal_operation(record, outcome, lambda: store.update_status(record.run_id, "error", error="final error", owner_worker_id="owner"))
         assert manager._has_final_terminal_ack(record)

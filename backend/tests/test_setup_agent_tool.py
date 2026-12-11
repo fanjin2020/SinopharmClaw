@@ -13,7 +13,7 @@ import pytest
 
 from deerflow.tools.builtins.setup_agent_tool import setup_agent
 
-# --- Helpers ---
+# - 帮手 - -
 
 
 class _DummyRuntime(SimpleNamespace):
@@ -46,7 +46,7 @@ def _call_setup_agent(tmp_path: Path, soul: str, description: str, agent_name: s
         )
 
 
-# --- Agent name validation tests ---
+# ---智能体名称验证测试--
 
 
 def test_setup_agent_rejects_invalid_agent_name_before_writing(tmp_path, monkeypatch):
@@ -78,7 +78,7 @@ def test_setup_agent_rejects_absolute_agent_name_before_writing(tmp_path, monkey
     assert not (Path(absolute_agent) / "SOUL.md").exists()
 
 
-# --- Data loss prevention tests ---
+# -- -- 数据损失预防测试 -- --
 
 
 class TestSetupAgentNoDataLoss:
@@ -93,7 +93,7 @@ class TestSetupAgentNoDataLoss:
         old_soul.write_text("original soul content", encoding="utf-8")
 
         with patch("deerflow.tools.builtins.setup_agent_tool.get_paths", return_value=_make_paths_mock(tmp_path)), patch("deerflow.config.agents_config.get_paths", return_value=_make_paths_mock(tmp_path)):
-            # Force soul_file.write_text to raise after directory already exists
+            # 强制 soul_file. write_text 在目录已经存在后加起
             with patch("yaml.dump", side_effect=OSError("disk full")):
                 setup_agent.func(
                     soul="new soul",
@@ -101,9 +101,9 @@ class TestSetupAgentNoDataLoss:
                     runtime=_make_runtime(),
                 )
 
-        # Directory must still exist
+        # 目录必须仍然存在
         assert agent_dir.exists(), "Pre-existing agent directory was deleted on failure"
-        # Original SOUL.md should still be on disk (not deleted by rmtree)
+        # 原 SOUL.md 仍应放入磁盘(不是被rmtree删除)
         assert old_soul.exists(), "Pre-existing SOUL.md was deleted on failure"
 
     def test_new_agent_dir_cleaned_up_on_failure(self, tmp_path: Path):
@@ -120,7 +120,7 @@ class TestSetupAgentNoDataLoss:
                     runtime=_make_runtime(),
                 )
 
-        # Newly created directory should be cleaned up
+        # 新创建的目录应当清理
         assert not agent_dir.exists(), "Newly created agent directory was not cleaned up on failure"
 
     def test_successful_setup_creates_files(self, tmp_path: Path):
@@ -153,7 +153,7 @@ class TestSetupAgentNoDataLoss:
         assert not default_dir.exists()
 
 
-# --- Empty soul guard tests  ---
+# - 空心的守护测试
 
 
 class TestSetupAgentEmptySoulGuard:
@@ -237,9 +237,9 @@ class TestSetupAgentGlobalSoulAtomicPublish:
         monkeypatch.setattr(os, "replace", _boom)
         result = self._write_global_soul(tmp_path, "replacement soul")
 
-        # A truncating write would have emptied SOUL.md before failing, leaving
-        # every later run with a persona file missing its instructions;
-        # publishing through a temporary file cannot.
+        # 短写在失败前会被清空 SOUL.md,留
+        # 下以后每次有个人文件的运行都会丢失其指令;
+        # 通过临时文件发布不能。
         assert soul_path.read_text(encoding="utf-8") == "original global soul"
         assert list(tmp_path.glob("*.tmp")) == []
         assert "Error" in result.update["messages"][0].content
@@ -271,9 +271,9 @@ class TestSetupAgentGlobalSoulAtomicPublish:
         monkeypatch.setattr(os, "chmod", spy_chmod)
         self._write_global_soul(tmp_path, "replacement soul")
 
-        # The staged temporary — not the published file — carries the target's
-        # mode into the replace, so the published file never takes mkstemp's
-        # 0600 and a re-publish keeps a mode an operator set.
+        # 所上演的临时文件——不是已公布的文件——将目标模式
+        # 带入了替换，因此已公布的文件从不取出mkstemp
+        # 的0600,再出一个版本保留一个模式的操作员集。
         assert chmod_calls, "the temporary must be chmod'ed before the replace"
         temporary, mode = chmod_calls[0]
         assert temporary.name.endswith(".tmp")
@@ -304,9 +304,9 @@ class TestSetupAgentGlobalSoulAtomicPublish:
         monkeypatch.setattr(tempfile, "NamedTemporaryFile", _FailingStagingHandle)
         result = self._write_global_soul(tmp_path, "replacement soul")
 
-        # The staging failure happens before the replace, so the previous file
-        # survives and the delete=False temporary is cleaned up rather than
-        # orphaned in base_dir.
+        # 中继失败发生在替换之前，所以以前的文件存活
+        # 下来，删除= False 的临时文件被清
+        # 理而不是在 base_dir 中成为孤儿。
         assert soul_path.read_text(encoding="utf-8") == "original global soul"
         assert list(tmp_path.glob("*.tmp")) == []
         assert "Error" in result.update["messages"][0].content

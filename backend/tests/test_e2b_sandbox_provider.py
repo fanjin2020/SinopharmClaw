@@ -39,7 +39,7 @@ from deerflow.sandbox.acquire_serialization import AcquireSerializer
 from deerflow.sandbox.exceptions import SandboxCapacityExceededError
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Fakes for the e2b SDK
+# e2b的假象 SDK
 # ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -1731,7 +1731,7 @@ def test_is_sandbox_gone_error_matches_known_signatures():
     assert f(RuntimeError("Paused sandbox abcdef not found"))
     assert f(Exception("The sandbox was not found: due to timeout"))
     assert f(Exception("sandbox not found"))
-    # Unrelated errors must not flip the dead flag.
+    # 不相关的错误不能翻转已死旗。
     assert not f(Exception("Connection reset by peer"))
     assert not f(ValueError("invalid path"))
 
@@ -1872,7 +1872,7 @@ def test_execute_command_forwards_env_and_timeout_to_commands_run():
     assert args == ("echo $TOK",)
     assert kwargs["envs"] == {"TOK": "secret-v"}
     assert kwargs["timeout"] == 120
-    # The secret must not be smuggled into the command string.
+    # 不得将秘密偷运入命令串。
     assert "secret-v" not in args[0]
 
 
@@ -1907,7 +1907,7 @@ def test_execute_command_rejects_invalid_env_key():
     sb = _make_sandbox(client)
     with pytest.raises(ValueError, match="extra_env key"):
         sb.execute_command("echo hi", env={"X;rm -rf /;Y": "v"})
-    # The SDK was never reached — validation happens before commands.run.
+    # 从未达到 SDK ——验证发生前 commands.run.
     assert client.commands.calls == []
 
 
@@ -2215,15 +2215,15 @@ def test_reclaim_warm_pool_sandbox_returns_none_on_seed_mismatch(monkeypatch):
     _install_fake_sdk(monkeypatch, p)
     p._warm_pool["sb-other"] = ("some-other-seed", 12345.0)
     assert p._reclaim_warm_pool_sandbox("t1", user_id="u1") is None
-    # The unrelated entry must remain untouched.
+    # 无关的条目必须保持未受干扰。
     assert "sb-other" in p._warm_pool
 
 
 def _assert_lease_dropped(p, sandbox_id: str) -> None:
     assert sandbox_id not in p._owned_sandbox_ids
     assert p._ownership.owner(sandbox_id) is None
-    # The renewer re-claims a lapsed lease it still tracks, so a single
-    # leftover ID would hold the shared lease until shutdown.
+    # 续约者重新要求它仍然追踪到的过期租约，因此，一
+    # 个单独的剩余 ID 将持有共享租约，直到停用。
     p._refresh_owned_leases()
     assert sandbox_id not in p._owned_sandbox_ids
     assert p._ownership.owner(sandbox_id) is None
@@ -2272,7 +2272,7 @@ def test_acquire_releases_lease_of_reaped_warm_pool_sandbox(monkeypatch, tmp_pat
 
 
 def _transient_error(*_args, **_kwargs):
-    # Not one of the trusted gone signatures: the VM may still be alive.
+    # 信众所去的签名中没有一个: VM 可能还活着。
     raise RuntimeError("connection reset by peer")
 
 
@@ -2302,7 +2302,7 @@ def test_acquire_keeps_lease_when_warm_pool_reconnect_fails_transiently(monkeypa
     assert warm_id not in p._warm_pool
     assert warm_id in p._owned_sandbox_ids
     assert p._ownership.owner(warm_id) == p._owner_id
-    # Eviction releases the lease once the VM's state is known.
+    # 一旦 VM 状态公布，驱逐就解除租赁。
     assert warm_id in p._eviction_tombstones
 
 
@@ -2323,7 +2323,7 @@ def test_dead_sandbox_lease_release_failure_does_not_block_rebuild(monkeypatch, 
     fresh_id = p.acquire("t1", user_id="u1")
 
     assert fresh_id != dead_id
-    # Without a renewer the shared lease expires on its own TTL.
+    # 没有续约者，共享租赁将自行到期 TTL。
     assert dead_id not in p._owned_sandbox_ids
 
 
@@ -2587,9 +2587,9 @@ def test_reconcile_adopts_canonical_after_restart_loses_local_state(monkeypatch)
 
 
 def test_reconcile_never_probes_or_adopts_a_warm_pool_sandbox(monkeypatch):
-    # Regression for #5550: a warm-pool sandbox is locally tracked, so
-    # reconciliation must not connect() to it (connect refreshes the remote
-    # expiry and keeps the idle VM alive) nor adopt it back into _sandboxes.
+    # 递归 #5550: 一个温暖的池沙箱被本地跟踪，
+    # 因此对齐不能连接( )。 (连接刷新远程过期并保持闲
+    # 置) VM 也不要把它带回 _sandboxes.
     p = _make_provider()
     fake_cls = _install_fake_sdk(monkeypatch, p)
     fake_cls.list_return = [_info("sb-warm", "u1", "t1")]
@@ -2618,8 +2618,8 @@ def test_reconcile_never_probes_a_locally_active_sandbox(monkeypatch):
     assert fake_cls.connect_calls == []
     assert stats.adopted == 0
     assert p._sandboxes["sb-active"].client is client
-    # The active VM's remote TTL is still refreshed through the cached client
-    # so a turn longer than idle_timeout is not killed mid-execution.
+    # 活取 VM 的远程 TTL 仍然通过缓存客户端刷新，因此
+    # 转会比 idle_timeout 长，不会被中执行所杀。
     assert client.timeouts_set == [1800]
 
 
@@ -2645,7 +2645,7 @@ class _ReconciliationClock:
 
 def _bind_clock(monkeypatch, vm):
     mod = importlib.import_module("deerflow.community.e2b_sandbox.e2b_sandbox_provider")
-    # Patch this module's time binding, not the process-global time module.
+    # 补补此模块的时间约束，而不是进程-全局时间模块。
     monkeypatch.setattr(mod, "time", SimpleNamespace(time=lambda: vm.now, monotonic=lambda: vm.now))
 
 
@@ -2664,8 +2664,8 @@ def test_active_vm_survives_reconciliation_intervals(monkeypatch, idle_timeout, 
     provider._thread_sandboxes[provider._thread_key("t1", "u1")] = "sb-active"
     provider._publish_ownership("sb-active")
 
-    # First pass at 10s, then the configured 60s maintenance cadence.
-    # Reach beyond the initial 300s default without running a real clock.
+    # 10分先通过，然后配置60分的维修卡登斯。
+    # 到达300s初始默认值之后， 无需运行一个真实的时钟。
     for tick in range(10, interval * 6 + 11, interval):
         vm.now = tick
         assert vm.now < vm.expiry, f"active VM expired at t={vm.expiry:g} before reconciliation t={tick} (idle_timeout={idle_timeout})"
@@ -2681,8 +2681,8 @@ def test_peer_owned_live_vm_keeps_shared_capacity_until_remote_disappearance(mon
         provider._owner_id = owner
         provider._ownership = FakeOwnershipStore(leases, owner_id=owner)
     store = _install_shared_deployment_capacity(old, peer, contender)
-    # Stateful model of a one-slot shared ledger, using the production provider's
-    # reserve path. Redis is replaced only at the store boundary.
+    # 使用生产提供方储备路径的一分位共享分类账的
+    # 可声明模式 Redis 只在存储边界被替换。
     tracked = {"sb-peer"}
     reservations = set()
     released_while_live = []
@@ -2718,7 +2718,7 @@ def test_peer_owned_live_vm_keeps_shared_capacity_until_remote_disappearance(mon
     old.release("sb-peer")
     assert "sb-peer" in old._warm_pool
 
-    # Peer takeover and renewal shortly before the old parked deadline.
+    # 同行接管和续约不久前旧停放期限。
     vm.now = 590
     peer_client = FakeClient(sandbox_id="sb-peer")
     monkeypatch.setattr(peer_client, "set_timeout", vm.set_timeout)
@@ -2732,8 +2732,8 @@ def test_peer_owned_live_vm_keeps_shared_capacity_until_remote_disappearance(mon
     attempts = []
 
     def list_during_concurrent_reservation(_metadata):
-        # Deterministic interleaving: reserve after local sweep and before remote
-        # inventory reconciliation can restore a prematurely removed record.
+        # 定義相接:在本地扫描后和远程存货对
+        # 账前保留，可以恢复被提前删除的记录。
         try:
             token = contender._reserve_capacity("t-new", "u-new")
         except SandboxCapacityExceededError:
@@ -2751,8 +2751,8 @@ def test_peer_owned_live_vm_keeps_shared_capacity_until_remote_disappearance(mon
 
 
 def test_reconcile_sweeps_expired_warm_pool_entry(monkeypatch):
-    # Drop old local bookkeeping, but let the remote inventory (including its
-    # missing-entry grace period) decide when shared capacity can be freed.
+    # 放弃旧的本地记账，但让远程盘点(包括其缺
+    # 失入帐宽限期)决定何时可以释放共享容量。
     p = _make_provider(idle_timeout=600)
     fake_cls = _install_fake_sdk(monkeypatch, p)
     store = _install_shared_deployment_capacity(p)
@@ -2811,8 +2811,8 @@ def test_reconcile_kills_remote_duplicate_of_a_warm_pool_sandbox(monkeypatch):
 
 
 def test_reconcile_adoption_recheck_treats_warm_pool_as_local(monkeypatch):
-    # A sandbox released into the warm pool while reconciliation is mid-probe
-    # must not be promoted back to active by the adoption path.
+    # A 沙箱在调和为中试时放入
+    # 取暖池，决不能被取道而复活。
     p = _make_provider()
     fake_cls = _install_fake_sdk(monkeypatch, p)
     fake_cls.list_return = [_info("sb-race", "u1", "t1")]
@@ -3580,7 +3580,7 @@ def test_recreated_sandbox_restores_saved_thread_files(monkeypatch, tmp_path, ho
     paths.ensure_thread_dirs("t1", user_id="u1")
     (paths.sandbox_uploads_dir("t1", user_id="u1") / "input.bin").write_bytes(b"\x00\xff")
     (paths.acp_workspace_dir("t1", user_id="u1") / "result.md").write_text("ACP result", encoding="utf-8")
-    # Neither another owner nor another thread may supply the restored bytes.
+    # 无论是另一个所有者还是另一个会话，都不得提供已恢复的字节。
     for user_id, thread_id in [("u2", "t1"), ("u1", "t2")]:
         paths.ensure_thread_dirs(thread_id, user_id=user_id)
         (paths.sandbox_outputs_dir(thread_id, user_id=user_id) / "private.txt").write_text("private", encoding="utf-8")
@@ -3728,7 +3728,7 @@ def test_thread_restore_shared_limit_requires_saved_data_remediation(monkeypatch
             assert clients[-1].killed and clients[-1].closed
             assert not provider._sandboxes
             assert provider._reserved_slots == 0
-        # Only changing the persisted data resolves a deterministic budget breach.
+        # 只有改变持续的数据才能解决决定性的预算违约问题。
         first.unlink()
         sandbox_id = provider.acquire("t1", user_id="u1")
         assert provider.get(sandbox_id) is not None
@@ -4002,8 +4002,8 @@ def test_sync_outputs_to_host_removes_manifest_entries_for_deleted_files(monkeyp
 def test_sync_outputs_to_host_preserves_trailing_space_in_filename(monkeypatch, tmp_path):
     p = _make_provider()
     _setup_paths(monkeypatch, tmp_path)
-    # "report " (trailing space) is a legal Linux filename; the NUL-delimited
-    # listing preserves it, but a .strip() on each entry would truncate it.
+    # " 报告 " (training space) 是 Linux 文件名。
+    # NUL - 有限列表保留它， 但是每个条目上的。 strip() 将会切换它。
     listing = "5\t2.000000000\t/home/user/outputs/report \x00"
     files = FakeFilesAPI(store={"/home/user/outputs/report ": b"hello"})
     cmds = FakeCommandsAPI([SimpleNamespace(stdout=listing, stderr="", exit_code=0)])
@@ -4020,10 +4020,10 @@ def test_sync_outputs_to_host_preserves_trailing_space_in_filename(monkeypatch, 
 def test_sync_outputs_to_host_skips_mtime_restoration_on_overflow(monkeypatch, tmp_path):
     p = _make_provider()
     _setup_paths(monkeypatch, tmp_path)
-    # os.utime raises OverflowError (not OSError) when the ns value is out of
-    # range; the exact threshold is platform-dependent (macOS clamps, Linux
-    # raises), so force the failure deterministically and assert the file is
-    # still written and the manifest still updated.
+    # os.utime 在ns值超出范围时会提高
+    # OverflowError (不是OSError);准确的阈值
+    # 是平台依赖 macOS 夹口,Linux起),因此强
+    # 制确定故障，并断言文件仍然是被写入的，且该表仍然更新。
     listing = "5\t1720000000.1234567890\t/home/user/outputs/far-future.txt\x00"
     files = FakeFilesAPI(store={"/home/user/outputs/far-future.txt": b"hello"})
     cmds = FakeCommandsAPI([SimpleNamespace(stdout=listing, stderr="", exit_code=0)])
@@ -4196,8 +4196,8 @@ def test_read_file_supports_bounded_ranges():
     assert sb.read_file("/mnt/user-data/workspace/range.txt", start_line=2, end_line=4) == "line 2\nline 3\nline 4"
     assert sb.read_file("/mnt/user-data/workspace/range.txt", start_line=4) == "line 4\nline 5"
     assert sb.read_file("/mnt/user-data/workspace/range.txt", end_line=2) == "line 1\nline 2"
-    # A start past EOF comes back empty rather than raising, and a negative
-    # start reads from the first line instead of wrapping around.
+    # 一个起步过去 EOF 是空而来而不是
+    # 起步，负起步从一行读取而不是被包入。
     assert sb.read_file("/mnt/user-data/workspace/range.txt", start_line=99) == ""
     assert sb.read_file("/mnt/user-data/workspace/range.txt", start_line=-1) == "line 1\nline 2\nline 3\nline 4\nline 5"
     assert sb.read_file("/mnt/user-data/workspace/range.txt", end_line=-1) == ""
@@ -4240,7 +4240,7 @@ def test_sync_outputs_to_host_stops_at_file_count_cap(monkeypatch, tmp_path):
 def test_sync_outputs_to_host_stops_at_total_byte_budget(monkeypatch, tmp_path):
     """A pass stops before the cumulative download exceeds ``_MAX_SYNC_TOTAL_BYTES``."""
     p = _make_provider()
-    p._MAX_SYNC_TOTAL_BYTES = 25  # fits two 10-byte files, not a third
+    p._MAX_SYNC_TOTAL_BYTES = 25  # 符合两个10字节文件， 而不是第三个
     _setup_paths(monkeypatch, tmp_path)
 
     names = ["a.txt", "b.txt", "c.txt"]
@@ -4260,7 +4260,7 @@ def test_sync_outputs_to_host_stops_at_total_byte_budget(monkeypatch, tmp_path):
 def test_sync_outputs_to_host_stops_at_deadline(monkeypatch, tmp_path):
     """A zero wall-clock budget aborts the pass before any download."""
     p = _make_provider()
-    p._SYNC_DEADLINE_SECONDS = 0  # monotonic() >= deadline on the first entry
+    p._SYNC_DEADLINE_SECONDS = 0  # 单音节( ) QQ 第一次输入的截止时间
     _setup_paths(monkeypatch, tmp_path)
 
     listing = "5\t2.000000000\t/home/user/outputs/a.txt\x00"
@@ -4282,8 +4282,8 @@ def test_sync_outputs_to_host_truncated_pass_preserves_stale_manifest(monkeypatc
     _setup_paths(monkeypatch, tmp_path)
     thread_dir = Paths(base_dir=tmp_path).thread_dir("t1", user_id="u1")
     thread_dir.mkdir(parents=True, exist_ok=True)
-    # A prior-sync entry for a file absent from this listing. A complete pass
-    # would prune it as deleted; a truncated pass must leave it for next time.
+    # 列出文件时需要先同步的条目。 完整的通行证
+    # 会显示为已删除。 短短的通行证必须留到下次。
     (thread_dir / ".e2b-output-sync.json").write_text(
         json.dumps(
             {
@@ -4303,8 +4303,8 @@ def test_sync_outputs_to_host_truncated_pass_preserves_stale_manifest(monkeypatc
     p._sync_outputs_to_host(sb, thread_id="t1", user_id="u1")
 
     manifest = json.loads((thread_dir / ".e2b-output-sync.json").read_text(encoding="utf-8"))
-    assert "outputs/kept.txt" in manifest["files"]  # un-reached entry survives
-    assert "outputs/a.txt" in manifest["files"]  # the one download is recorded
+    assert "outputs/kept.txt" in manifest["files"]  # 未到达的入口存活
+    assert "outputs/a.txt" in manifest["files"]  # 下载记录
     assert len(files.read_calls) == 1
 
 
@@ -4325,8 +4325,8 @@ def test_sync_outputs_to_host_converges_across_passes(monkeypatch, tmp_path):
     names = ["a.txt", "b.txt", "c.txt", "d.txt"]
     listing = "".join(f"5\t2.000000000\t/home/user/outputs/{n}\x00" for n in names)
     files = FakeFilesAPI(store={f"/home/user/outputs/{n}": b"hello" for n in names})
-    # One listing per pass; both passes share the same host tree, manifest and
-    # files API (so downloads accumulate and the manifest carries over).
+    # 每张通行证上一张。两张通行证共用同一主机树，出站单
+    # 和 API 文件(因此下载会累积，出站单会结转).
     cmds = FakeCommandsAPI(
         [
             SimpleNamespace(stdout=listing, stderr="", exit_code=0),
@@ -4336,7 +4336,7 @@ def test_sync_outputs_to_host_converges_across_passes(monkeypatch, tmp_path):
     sb = _make_sandbox(FakeClient(commands=cmds, files=files), sandbox_id="sb-converge")
     out_dir = _outputs_dir(tmp_path)
 
-    # Pass 1: the file cap stops the pass after a, b.
+    # 通口:文件盖会先于a,b后停止通口。
     p._sync_outputs_to_host(sb, thread_id="t1", user_id="u1")
     assert sorted(f.name for f in out_dir.iterdir()) == ["a.txt", "b.txt"]
     assert [r[0] for r in files.read_calls] == [
@@ -4344,8 +4344,8 @@ def test_sync_outputs_to_host_converges_across_passes(monkeypatch, tmp_path):
         "/home/user/outputs/b.txt",
     ]
 
-    # Pass 2: a, b are manifest hits skipped before the budget check, so the cap
-    # is spent draining the deferred tail c, d rather than re-downloading a, b.
+    # 出道口2:a,b是预算检查前跳出出出好的出道口，因此
+    # 花出上限来排出被推迟的尾巴c,d而不是再下放 a,b.
     p._sync_outputs_to_host(sb, thread_id="t1", user_id="u1")
     assert sorted(f.name for f in out_dir.iterdir()) == ["a.txt", "b.txt", "c.txt", "d.txt"]
     assert [r[0] for r in files.read_calls] == [
@@ -4357,7 +4357,7 @@ def test_sync_outputs_to_host_converges_across_passes(monkeypatch, tmp_path):
 
 
 def test_download_file_uses_streaming_read_and_returns_full_bytes():
-    payload = b"A" * (128 * 1024)  # 128 KiB — well below the cap.
+    payload = b"A" * (128 * 1024)  # 128 KiB——远低于盖。
     files = FakeFilesAPI(store={"/home/user/outputs/small.bin": payload})
     client = FakeClient(files=files)
     sb = _make_sandbox(client, sandbox_id="sb-stream-1")
@@ -4382,7 +4382,7 @@ def test_download_file_streaming_raises_efbig_before_full_buffering():
         def __init__(self) -> None:
             self.bytes_yielded = 0
             self.closed = False
-            self._chunk = b"X" * (1024 * 1024)  # 1 MiB per chunk
+            self._chunk = b"X" * (1024 * 1024)  # 每块1米B
 
         def __iter__(self):
             return self
@@ -4390,8 +4390,8 @@ def test_download_file_streaming_raises_efbig_before_full_buffering():
         def __next__(self) -> bytes:
             if self.closed:
                 raise StopIteration
-            # Yield up to ``cap + a bit`` — the caller must abort before
-            # actually buffering all of that in memory.
+            # ield至 ``cap + a bit`` ——
+            # 在实际缓冲记忆中的所有情况之前，呼叫者必须中止。
             if self.bytes_yielded > cap + 4 * len(self._chunk):
                 raise StopIteration
             self.bytes_yielded += len(self._chunk)
@@ -4459,7 +4459,7 @@ def test_sync_outputs_to_host_skips_oversize_files(monkeypatch, tmp_path):
 
     oversize = e2b_sb_mod._MAX_DOWNLOAD_SIZE + 1
     listing = f"{oversize}\t2.000000000\t/home/user/outputs/huge.bin\x00"
-    files = FakeFilesAPI()  # no store entry: any read attempt would raise
+    files = FakeFilesAPI()  # 没有存储项: 任何读取尝试都会提高
     cmds = FakeCommandsAPI([SimpleNamespace(stdout=listing, stderr="", exit_code=0)])
     client = FakeClient(commands=cmds, files=files)
     sb = _make_sandbox(client, sandbox_id="sb-sync-oversize")
@@ -4472,18 +4472,18 @@ def test_sync_outputs_to_host_skips_oversize_files(monkeypatch, tmp_path):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# grep() directory-scoped glob filtering
+# grep () 目录范围被擦拭的 glob 过滤
 #
-# Real GNU grep's ``--include=PATTERN`` matches by basename only, at any
-# depth -- it cannot express the directory-scoping portion of a pattern like
-# ``src/*.js``. These tests can't invoke a real grep binary (the command
-# runs remotely inside the e2b VM via the mocked ``client.commands.run``), so
-# they instead supply the raw stdout a real broadened ``--include=*.js``
-# grep would actually return (matches from every directory, not just the
-# intended one) and assert ``E2BSandbox.grep`` narrows it down to the
-# caller's real directory scope via ``path_matches`` -- the same helper
-# ``glob()`` already uses -- exactly as verified empirically against a real
-# GNU grep binary during development of this fix.
+# 真实 GNU 格瑞普的枪 ``--include=PATTERN`` 仅按基准
+# 名匹配， 任何深度 -- 它不能表达图案的目录范围 ``src/*.js``。
+# 这些测试不能引用真正的grep 二进制(命令远程运行在 e2b 内部) VM
+# 通过模拟的 ``client.commands.run``故他们以生的给养
+# 代替生的给养。 stdout 真正的宽度 ``--include=*.js``
+# grep会实际上返回(从每个目录中匹配，而不只是预期的),并
+# 断言 ``E2BSandbox.grep`` 通过
+# ``path_matches`` -同一个帮助者 ``glob()``
+# 已经使用-在开发此测试夹具时，它缩小到呼叫者真正的目录范
+# 围，这与实证上对一个真实的 GNU grep二进制完全一样。
 # ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -4563,7 +4563,7 @@ def test_grep_single_file_path_with_matching_glob():
     assert truncated is False
 
 
-# Capacity enforcement tests (#4339)
+# 能力执法测试#4339
 
 
 def test_deployment_capacity_reserves_commits_and_rejects_globally(monkeypatch) -> None:
@@ -4716,7 +4716,7 @@ def test_capacity_reject_policy_raises_when_full(monkeypatch):
     assert exc_info.value.retry_after_seconds > 0
     assert exc_info.value.details["code"] == "SANDBOX_CAPACITY_EXCEEDED"
     assert exc_info.value.details["retryable"] is True
-    assert len(fake_cls.create_calls) == 1  # no second create
+    assert len(fake_cls.create_calls) == 1  # 无第二个创建
 
 
 def test_capacity_reject_frees_slot_on_release(monkeypatch):
@@ -4789,7 +4789,7 @@ def test_capacity_wait_policy_succeeds_when_slot_freed(monkeypatch):
     t.start()
     barrier.wait()
 
-    # Give the waiter a moment to block on the condition.
+    # 给服务员一点时间来挡住条件
     time.sleep(0.2)
 
     p.release(sid1)
@@ -4807,7 +4807,7 @@ def test_capacity_burst_policy_allows_limited_overflow(monkeypatch):
     _install_fake_sdk(monkeypatch, p)
 
     sids = []
-    for i in range(3):  # replicas(1) + burst(2) = 3
+    for i in range(3):  # 复制品(1)+爆破品(2)=3
         sids.append(p.acquire(f"t{i}", user_id=f"u{i}"))
     assert len(sids) == 3
     assert len(p._sandboxes) == 3
@@ -5171,7 +5171,7 @@ def test_tombstone_retry_of_missing_sandbox_frees_retained_slot(monkeypatch):
 
     with pytest.raises(SandboxCapacityExceededError) as excinfo:
         p.acquire("t2", user_id="u2")
-    # A state-unknown failure keeps the slot retained, and the error reports it.
+    # 状态未知的失败会保留槽，错误会报告它。
     assert excinfo.value.transitioning == 1
     assert p._eviction_tombstones == {sid}
     assert p._transitioning_slots == 1
@@ -5372,7 +5372,7 @@ async def test_e2b_acquire_async_uses_dedicated_executor(monkeypatch):
     assert thread_names == ["e2b-sandbox-acquire_0"]
 
 
-# ── Race-condition regression tests ──────────────────────────────────────
+# 赛事条件回归测试
 
 
 def test_capacity_release_holds_slot_during_transition(monkeypatch):
@@ -5854,11 +5854,11 @@ def test_discovery_reports_busy_capacity_without_killing_remote_vm(monkeypatch):
     bootstrap = MagicMock()
     monkeypatch.setattr(p, "_bootstrap_sandbox_paths", bootstrap)
 
-    # Fill the single slot.
+    # 填入单槽。
     p.acquire("t1", user_id="u1")
     bootstrap.reset_mock()
 
-    # Discovery finds a matching sandbox.
+    # 发现发现匹配沙箱。
     fake_cls.list_return = [
         SimpleNamespace(
             sandbox_id="sb-remote",
@@ -6192,9 +6192,9 @@ def test_mount_upload_result_is_frozen():
 
 
 def test_list_dir_preserves_trailing_space_in_filename():
-    # "notes.txt " (trailing space) is a legal Linux filename; find prints it
-    # verbatim, one entry per line, so a per-line strip() corrupts the name and
-    # every follow-up file API call on the listed path misses the real file.
+    # " notes.txt "(training space)是一个合法
+    # 的Linux文件名。查找其逐字打印，每行一个条目，因此每行条()会
+    # 腐蚀名称和每个后续文件 API 在所列出的路径上呼叫错过了真实文件。
     listing = SimpleNamespace(stdout="/home/user/notes.txt \n/home/user/sub\n\n__DF_FIND_STATUS__:0\n", stderr="", exit_code=0)
     client = FakeClient(commands=FakeCommandsAPI([listing]))
     sb = _make_sandbox(client)
@@ -6220,8 +6220,8 @@ def test_list_dir_raises_when_client_closed():
 
 @pytest.mark.parametrize("marker, error", [("missing", FileNotFoundError), ("1", OSError)])
 def test_list_dir_classifies_empty_failure(marker, error):
-    # The listing script exits 1 for both; the SDK raises CommandExitException,
-    # whose stdout still carries the status marker the parser classifies by.
+    # 上市脚本出口1,两者均出。 SDK 起 CommandExitException,
+    # 其 stdout 仍然带有由解析器分类的状态标记。
     client = FakeClient(commands=FakeCommandsAPI([_raise_exit(f"\n__DF_FIND_STATUS__:{marker}\n", "", 1)]))
     sb = _make_sandbox(client)
 
@@ -6250,8 +6250,8 @@ def test_list_dir_raises_oserror_when_find_exit_is_not_missing_path():
 
 
 def test_list_dir_uses_find_H_to_dereference_start_point():
-    # find defaults to -P, so a symlink start point (E2B /mnt/acp-workspace)
-    # would produce empty stdout and raise FileNotFoundError without -H.
+    # 查找默认为-P,因此一个同义链接起站点 E2B /mnt/acp-workspace
+    # )会产生空 stdout 并加高 FileNotFoundError 而无-H.
     listing = SimpleNamespace(stdout="/mnt/acp-workspace\n\n__DF_FIND_STATUS__:0\n", stderr="", exit_code=0)
     commands = FakeCommandsAPI([listing])
     sb = _make_sandbox(FakeClient(commands=commands))
@@ -6273,9 +6273,9 @@ def test_glob_preserves_trailing_space_in_filename():
 
 @pytest.mark.parametrize("missing_exc", [FileNotFoundError, FileNotFoundException])
 def test_append_creates_file_when_file_does_not_exist(missing_exc):
-    # Append has no native write mode, so a missing file must still create one
-    # containing only the new fragment. Both the e2b SDK exception and the
-    # stdlib one used by FakeFilesAPI / compatible clients count as not-found.
+    # 附录没有本地写模式， 因此缺少的文件仍然必须创建只包含新
+    # 片段的文件。 e2b SDK 例外和 FakeFilesAPI
+    # /相容客户端使用的stdlib 都算作未找到。
     class MissingFilesAPI(FakeFilesAPI):
         def read(self, path: str, *, format: str | None = None):
             self.read_calls.append((path, format))
@@ -6290,9 +6290,9 @@ def test_append_creates_file_when_file_does_not_exist(missing_exc):
 
 
 def test_append_does_not_overwrite_when_read_fails(caplog):
-    # If the pre-read fails for any reason other than not-found, we cannot
-    # confirm the existing contents. Continuing would write only the tail and
-    # destroy the original file. Fail closed: raise, and never call write.
+    # 如果预读失败的原因除了找不到之外， 我们无法确
+    # 认已有的内容。 继续只会写尾部并销毁原始文件。
+    # 失败时拒绝访问: 提高， 永远不要调用写入。
     existing = b"important report body"
 
     class TimeoutFilesAPI(FakeFilesAPI):
@@ -6313,9 +6313,9 @@ def test_append_does_not_overwrite_when_read_fails(caplog):
 
 
 def test_append_accumulates_existing_content():
-    # The rewrite exists to keep read-modify-write. If someone later drops
-    # `existing` and writes only the tail, the not-found / fail-closed tests
-    # would still pass.
+    # 重写存在以保留读取- 修改- 写入。 如果有
+    # 人后来掉入 `existing` 并只写尾部，
+    # 未找到 / 已失败的关闭测试仍然会通过。
     files = FakeFilesAPI(store={"/home/user/outputs/report.txt": b"hello"})
     sb = _make_sandbox(FakeClient(files=files))
 
@@ -6325,8 +6325,8 @@ def test_append_accumulates_existing_content():
 
 
 def test_append_decodes_bytes_preimage():
-    # FakeFilesAPI.read() returns str for valid utf-8. A bytes pre-image is
-    # what hits the decode branch before concatenation.
+    # FakeFilesAPI.read () 返回 str 以获取
+    # 有效的 utf- 8. A字节预成像是连接前击出解码分支的元素。
     class BytesFilesAPI(FakeFilesAPI):
         def read(self, path: str, *, format: str | None = None):
             self.read_calls.append((path, format))
@@ -6340,7 +6340,7 @@ def test_append_decodes_bytes_preimage():
     assert files.write_calls == [("/home/user/outputs/report.txt", "hello world")]
 
 
-# ── Remote grep/glob failure contract against a real POSIX sh (#5376) ─────────
+# 远地grep/glob 失败合同对真假 POSIX sh( 简洁的)#5376) ─────────
 
 _RS_POSIX = pytest.mark.skipif(
     os.name == "nt" or any(shutil.which(tool) is None for tool in ("sh", "head", "grep", "find")),
@@ -6380,8 +6380,8 @@ class _RsShellCommands:
 
     def run(self, cmd: str, envs: dict[str, str] | None = None, **kwargs) -> SimpleNamespace:
         self.calls.append(cmd)
-        # ``sh -c`` (not ``-lc``) keeps a login profile from overriding the fake PATH.
-        # Decode bytes ourselves so text-mode universal newlines cannot alter CR in paths/content.
+        # ``sh -c`` (不是 ``-lc`` )保持登录配置，防止凌驾于假人 PATH.
+        # 解码字节本身，所以文本-模式通用新行在路径/内容中不能被更改 CR.
         proc = subprocess.run(["sh", "-c", cmd], capture_output=True, env=self._env, check=False)
         return SimpleNamespace(stdout=proc.stdout.decode("utf-8"), stderr=proc.stderr.decode("utf-8"), exit_code=proc.returncode)
 
@@ -6485,10 +6485,10 @@ def test_remote_search_keeps_real_matches_and_genuine_no_match(tmp_path):
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 51, False), ("grep", 52, True), ("glob", 51, False), ("glob", 52, True)])
 def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tmp_path, op, entries, truncated) -> None:
-    # max_results=1 caps the raw stream at 51 lines, and every line falls outside
-    # the glob, so nothing survives the Python-side filter. Only the cap decides
-    # whether that empty result is complete; reporting it as such reads as "no
-    # matches" while an in-scope file may sit past the cap.
+    # max_results =1 将生流封入51
+    # 行，每行都掉入克格布外，因此没有活出平通
+    # 侧滤波器。 只有盖来决定空出结果是否完整。报
+    # 告时这样读作"无相"而镜内文件可能坐过盖。
     (tmp_path / "other").mkdir()
     for index in range(entries):
         (tmp_path / "other" / f"f{index}.js").write_text("needle\n", encoding="utf-8")
@@ -6505,10 +6505,10 @@ def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tm
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 1, False), ("grep", 2, True), ("glob", 1, False), ("glob", 2, True)])
 def test_remote_search_exactly_full_is_not_truncated(tmp_path, op, entries, truncated) -> None:
-    # max_results=1 over a tree holding one in-scope match is a complete result:
-    # the Python-side loop used to return on the max-th match without looking for
-    # one more, so an exhausted search over a one-match tree read as cut off. A
-    # second match keeps that report honest.
+    # max_results =1 过一棵树持有一相机在镜中匹配是完全的结果:
+    # Python- side 循环用于返回最大匹配，
+    # 而无需再寻找一个， 因此对一对被读取为被切除
+    # 的树进行疲惫的搜索。 第二对匹配保持了报告诚实。
     (tmp_path / "src").mkdir()
     for index in range(entries):
         (tmp_path / "src" / f"f{index}.js").write_text("needle\n", encoding="utf-8")
@@ -6526,9 +6526,9 @@ def test_remote_search_exactly_full_is_not_truncated(tmp_path, op, entries, trun
 @_RS_POSIX
 @pytest.mark.parametrize(("entries", "truncated"), [(50, False), (51, True)])
 def test_remote_grep_reports_single_file_overflow(tmp_path, entries, truncated) -> None:
-    # The shell command must retain one more match per file than the caller's
-    # cap. Otherwise 51 matches in this single file look complete at a cap of
-    # 50 because the raw-output cap is not reached.
+    # shell 命令必须保留一个比调用者的上限多一
+    # 个匹配符。 否则， 此单文件中的51个匹配符会完
+    # 全使用50个上限符， 因为未达到原始输出上限。
     source = tmp_path / "src.py"
     source.write_text("needle\n" * entries, encoding="utf-8")
 
@@ -6605,8 +6605,8 @@ def test_reconcile_renewal_cannot_overwrite_concurrent_release(monkeypatch, thre
         renewing = executor.submit(provider._reconcile_remote_sandboxes)
         try:
             assert renewal_started.wait(5)
-            # One blocked VM must not hold the provider-wide state lock or
-            # prevent a different VM's lifecycle operation from completing.
+            # 一个被封 VM 不得持有全供应商的国锁
+            # 或阻止不同的 VM 生命周期操作完成。
             executor.submit(provider.release, "sb-unrelated").result(timeout=5)
             releasing = executor.submit(release)
             assert release_reached.wait(5)
@@ -6697,7 +6697,7 @@ def test_warm_sweep_rechecks_entry_after_reclaim_and_release(monkeypatch, repark
         try:
             assert snapshot_taken.wait(5)
             assert provider.acquire("t1", user_id="u1") == "sb-race"
-            # A clock adjustment can give the new entry the old timestamp.
+            # 时钟调整可以给新条目提供旧时标。
             vm.now = reparked_at
             provider.release("sb-race")
         finally:
@@ -6948,8 +6948,8 @@ def test_release_owns_final_timeout_after_inflight_active_renewal(monkeypatch, t
             assert unrelated.timeouts_set == [30]
             released = pool.submit(release)
             assert release_started.wait(5)
-            # A warm timeout cannot be sent while an older active write is
-            # still in flight. The bounded wait gives the contender a turn.
+            # 当旧的活性文字仍在飞行中时， 无法发
+            # 送温暖的超时。 限定的等让竞争者转弯。
             wrote_idle_early = idle_written.wait(0.1)
         finally:
             finish_renewal.set()
@@ -7034,8 +7034,8 @@ def test_warm_sweep_rechecks_snapshot_after_lifecycle_wait(monkeypatch, transiti
         nonlocal first
         if first:
             first = False
-            # The sweep has already captured old_entry. A competing operation
-            # completes before it acquires the lifecycle lock.
+            # 扫荡已经捕获了 old_entry,一场
+            # 相竞的操作在获得生命周期锁之前就完成了。
             if transition == "repark":
                 provider._warm_pool[sid] = (old_entry[0], time.monotonic())
             else:
@@ -7085,7 +7085,7 @@ def test_slow_active_timeout_does_not_expire_ownership(monkeypatch):
     now = [0.0]
     owner = MemoryOwnershipStore(owner_id=provider._owner_id, ttl_seconds=40, time_source=lambda: now[0])
     peer = MemoryOwnershipStore(owner_id="peer", ttl_seconds=40, time_source=lambda: now[0])
-    # Exercise real expiry and peer claims against one shared lease table.
+    # 对照一个共享租赁表进行实际到期和同行索赔。
     peer._leases = owner._leases
     peer._lock = owner._lock
     provider._ownership = owner
@@ -7106,8 +7106,8 @@ def test_slow_active_timeout_does_not_expire_ownership(monkeypatch):
         writer = pool.submit(provider._reconcile_remote_sandboxes)
         try:
             assert writing.wait(5)
-            # Renewal must finish before the control-plane request returns,
-            # for both this VM and the rest of the ownership renewal pass.
+            # 更新必须在控制飞机要求返回之前完成，因为这
+            # 一 VM 和其余的所有权更新证都包括在内。
             pool.submit(provider._refresh_owned_leases).result(timeout=1)
             now[0] = 41.0
             for sid in ("sb-slow", "sb-other"):

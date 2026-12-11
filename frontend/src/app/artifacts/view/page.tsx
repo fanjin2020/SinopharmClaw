@@ -31,12 +31,12 @@ export async function generateMetadata({
 }
 
 /**
- * Gate the window, keeping the artifact reachable across a re-login.
+ * 打开窗户，把产物穿过一个再登录。
  *
- * `ARTIFACT_VIEWER_ROUTE` alone identifies nothing — the target is entirely in
- * the query string — so an expired session has to carry the full address into
- * `next`, or the user lands on the default workspace with no way back to the
- * document they opened.
+ * 单是 `ARTIFACT_VIEWER_ROUTE`
+ * 就无法识别任何信息——目标完全在查询字符串中——所以
+ * 一个已过期的会话必须将完整的地址带入 `next`,或
+ * 者用户在默认的工作空间上着陆，无法返回他们打开的文档。
  */
 async function requireViewerAccess(target: ArtifactViewerTarget | null) {
   if (target && !requiresAuthenticatedViewer(target)) {
@@ -53,7 +53,7 @@ async function requireViewerAccess(target: ArtifactViewerTarget | null) {
         ),
       );
     case "account_disabled":
-      // No `next`: a disabled account cannot sign back in to recover it.
+      // 编号 `next`:一个已停用账户不能重新签名以收回。
       redirect(ACCOUNT_DISABLED_LOGIN_URL);
     case "needs_setup":
     case "system_setup_required":
@@ -61,9 +61,9 @@ async function requireViewerAccess(target: ArtifactViewerTarget | null) {
     case "config_error":
       throw new Error(result.message);
     case "gateway_unavailable":
-      // Render anyway: the viewer surfaces its own load failure with a
-      // download link, which beats bouncing a detached window to a page the
-      // user did not ask for.
+      // 朗德反正:取景者用下载链接来显示
+      // 自己的负载失败，这把将一个已脱开
+      // 的窗口跳到用户没有要求的一页上。
       return;
     default:
       assertNever(result);

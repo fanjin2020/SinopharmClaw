@@ -55,19 +55,19 @@ class MarkdownMemoryStorage(FileMemoryStorage):
         if not path.exists():
             return None
         try:
-            # utf-8-sig, matching the base loader: a BOM does not make the
-            # summary unreadable, so it must not trigger the quarantine path.
+            # utf-8-sig,匹配了基载: a BOM
+            # 不会使摘要无法被读取，因此它不能触发隔离路径。
             raw = path.read_text(encoding="utf-8-sig")
         except UnicodeError as exc:
             logger.warning("Cannot decode memory summary %s as UTF-8: %s", path, exc)
-            # Invalid text has the same quarantine contract as an unparseable
-            # summary below: preserve its bytes before allowing a rebuild.
+            # 无效的文本与下面的不可分解摘要有相同
+            # 的隔离合同:在允许重建之前保留其字节。
             self._quarantine_unreadable(path)
             return None
         except OSError as exc:
-            # A failed read does not establish that the bytes are corrupt.
-            # Match the default storage error contract, preserving the file
-            # and preventing a write from rebuilding over a transient failure.
+            # 失败的读取不能确定字节是否腐败。
+            # 匹配默认存储出错合同， 保存
+            # 文件并阻止写入重建过瞬态失败。
             raise MemoryStorageCorruption(f"Failed to read memory summary {path}: {exc}") from exc
 
         parsed: dict[str, Any] | None = None
@@ -78,11 +78,11 @@ class MarkdownMemoryStorage(FileMemoryStorage):
         if isinstance(value, dict):
             parsed = value
         else:
-            # Not a JSON object: the opt-in Markdown summary is accepted only
-            # through its lossless fenced ```memory-json block. No structured
-            # fallback -- a best-effort section parse cannot reproduce the
-            # manifest schema (object-shaped user/history) and previously
-            # crashed load()/save() on the files it claimed to tolerate.
+            # 不是一个 JSON 对象: 选择入住的Markdown
+            # 汇总只能通过无损的被围起来的QQMemory-json
+            # 块来接受。 没有结构化回退 -- -- 一个最优
+            # 的分区不能复制它声称容忍的文件上的显示的图案(对象形状
+            # 的用户/历史)和先前被撞倒的负载 /save ()。
             parsed = _parse_markdown_memory(raw)
 
         if parsed is not None:
@@ -110,5 +110,5 @@ class MarkdownMemoryStorage(FileMemoryStorage):
             path.replace(target)
             logger.warning("Quarantined unreadable memory summary as %s", target)
         except OSError as exc:
-            # Quarantine is best-effort: keep the tolerant-read guarantee.
+            # 出入境检疫最优表现:坚持宽容阅读保障。
             logger.error("Could not quarantine unreadable memory summary %s: %s", path, exc)

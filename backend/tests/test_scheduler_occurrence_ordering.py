@@ -158,8 +158,8 @@ async def test_late_launch_preserves_newer_result_and_counts_once(occurrence_dat
         launches["a"] = kwargs
         entered.set()
         await release.wait()
-        # Model a real run becoming terminal before its slow launch call
-        # returns. Scheduled occurrence states are only changed by the service.
+        # 在启动时返回时先建模一个真正的运行成
+        # 为终端。 计划发生状态只由服务更改。
         await durable_a.put(run_a, thread_id=kwargs["thread_id"], user_id="user-order", status="running", metadata=kwargs["metadata"])
         await durable_a.update_status(run_a, "success")
         return {"run_id": run_a, "thread_id": kwargs["thread_id"]}
@@ -182,9 +182,9 @@ async def test_late_launch_preserves_newer_result_and_counts_once(occurrence_dat
     service_b = _service(tasks_b, occurrences_b, launch_b, multi) if multi else service_a
     peer = _service(tasks_recovery, occurrences_recovery, unexpected_launch, multi) if multi else service_a
     scheduled_at = now - timedelta(seconds=1) if multi else now + timedelta(days=1)
-    # SQLite drives manual trials ahead of the run time so its poller cannot
-    # claim the task; such trials leave the once task enabled. Postgres
-    # launches the due run itself, so its outcome finalizes the task.
+    # 时间 SQLite 提前了人工试验，因此其传
+    # 票人无法声称任务。这样的试验让一次任务得以完
+    # 成。 后期启动正常运行，结果最终完成了任务。
     success_status, failure_status = ("completed", "failed") if multi else ("enabled", "enabled")
     await tasks_a.create(
         task_id=task_id,
@@ -210,8 +210,8 @@ async def test_late_launch_preserves_newer_result_and_counts_once(occurrence_dat
     try:
         await asyncio.wait_for(entered.wait(), 10)
         assert (await occurrences_b.list_by_task(task_id))[0]["status"] == "launching"
-        # Explicit scheduler time expires the launch claim and then the queue;
-        # no sleeps or direct terminal occurrence writes are needed.
+        # 明确调度器发射期限已过，然后排队;
+        # 不需要睡眠或直接的终端事件。
         await peer.run_once(now=now + timedelta(seconds=30))
         expired = (await occurrences_b.list_by_task(task_id))[0]
         assert expired["status"] == "failed"
@@ -231,8 +231,8 @@ async def test_late_launch_preserves_newer_result_and_counts_once(occurrence_dat
         release.set()
         await asyncio.wait_for(revived.wait(), 10)
         if interrupt_before_parent:
-            # The revival transaction committed, but dispatch has not yet
-            # performed the parent launch accounting.
+            # 已承诺恢复事务，但调
+            # 度尚未进行母发射核算。
             dispatch.cancel()
             with suppress(asyncio.CancelledError):
                 await dispatch
@@ -256,8 +256,8 @@ async def test_late_launch_preserves_newer_result_and_counts_once(occurrence_dat
             statuses = dict((await session.execute(select(ScheduledTaskRunRow.run_id, ScheduledTaskRunRow.status).where(ScheduledTaskRunRow.task_id == task_id))).all())
         assert statuses == ({run_a: "success", run_b: "failed"} if newer_occurrence else {run_a: "success"})
 
-        # Repeated completion and recovery must neither re-project old state
-        # nor account either successful launch a second time.
+        # 重复完成和复原既不能重新预测旧状
+        # 态，也不能说明第二次发射是否成功。
         await service_a.handle_run_completion(_completion(run_a, launches["a"], RunStatus.success))
         assert await _parent_projection(factories[1], task_id) == after
         if newer_occurrence:

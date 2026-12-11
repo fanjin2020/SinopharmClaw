@@ -15,7 +15,7 @@ import pytest
 
 from deerflow.skills.skillscan import scan_skill_dir
 
-# The canonical rendering plus the renamed/respaced payloads from the report.
+# 罐装渲染外加报告重命名/重排的有效载荷。
 FORK_BOMB_VARIANTS = {
     "canonical": ":(){ :|:& };:",
     "renamed": "bomb(){ bomb|bomb& };bomb",
@@ -48,11 +48,11 @@ def test_fork_bomb_variants_are_blocked(tmp_path: Path, payload: str) -> None:
 @pytest.mark.parametrize(
     "script",
     [
-        "greet() { echo hi; }",  # function body without pipe or background job
-        "count() { cat access.log | wc -l; }",  # pipeline without a background job
-        "wait_for() { sleep 5 & }",  # background job without a pipe
-        "backup() { rsync -a src/ | logger & }",  # pipeline that never names the function itself
-        "sort data.txt | uniq &",  # background pipeline without a function definition
+        "greet() { echo hi; }",  # 没有管子或背景工作的函数体
+        "count() { cat access.log | wc -l; }",  # 没有背景工作的管道
+        "wait_for() { sleep 5 & }",  # 没有管子的背景工作
+        "backup() { rsync -a src/ | logger & }",  # 从未命名函数本身的管道
+        "sort data.txt | uniq &",  # 缺少函数定义的背景管道
     ],
 )
 def test_near_miss_shapes_are_not_fork_bombs(tmp_path: Path, script: str) -> None:

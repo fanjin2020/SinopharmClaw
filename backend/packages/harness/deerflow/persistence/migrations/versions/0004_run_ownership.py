@@ -93,19 +93,19 @@ def upgrade() -> None:
     safe_add_column("runs", sa.Column("owner_worker_id", sa.String(length=128), nullable=True))
     safe_add_column("runs", sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True))
 
-    # Idempotent index creation: the legacy bootstrap path runs create_all
-    # (which creates the index from the ORM __table_args__) before upgrade
-    # head, so the migration must not fail when the index already exists.
+    # 幂等指数创建:遗留的靴子路径运行 create_all
+    # (在升级头部前从 ORM -table_args_)
+    # 创建出指数，因此当指数已经存在时，迁移决不能失败。
     insp = sa.inspect(op.get_bind())
     existing = {ix["name"] for ix in insp.get_indexes("runs")}
     if "ix_runs_lease" not in existing:
         with op.batch_alter_table("runs", schema=None) as batch_op:
             batch_op.create_index("ix_runs_lease", ["lease_expires_at"], unique=False)
     if "uq_runs_thread_active" not in existing:
-        # Cancel duplicate active rows first so the partial UNIQUE index can
-        # be built on DBs that already violate the invariant. No-op on clean
-        # DBs (the common path -- create_all already created the index, so
-        # this branch only runs on legacy DBs that pre-date the index).
+        # 取消重复活动行，所以部分 UNIQUE 索引可以建立
+        # 在已经违反不变量的DB上。在干净的DB(常见路径 --
+        # create_all )上没有操作，这个分支已经创
+        # 建了索引，因此这个分支只在索引之前的遗留 DB上运行。
         _dedupe_active_runs_per_thread()
         with op.batch_alter_table("runs", schema=None) as batch_op:
             batch_op.create_index(

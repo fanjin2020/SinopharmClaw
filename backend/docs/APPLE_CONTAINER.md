@@ -33,13 +33,13 @@ This provides better performance on Apple Silicon Macs while maintaining compati
 
 ### Installation:
 ```bash
-# Download from GitHub releases
+# 从 GitHub 版下载
 # https://github.com/apple/container/releases
 
-# Verify installation
+# 验证安装
 container --version
 
-# Start the service
+# 开始服务
 container system start
 ```
 
@@ -65,7 +65,7 @@ Both runtimes use nearly identical command syntax:
 
 **Container Startup:**
 ```bash
-# Apple Container
+# 苹果集装箱
 container run --rm -d -p 8080:8080 -v /host:/container -e KEY=value image
 
 # Docker
@@ -74,11 +74,11 @@ docker run --rm -d -p 8080:8080 -v /host:/container -e KEY=value image
 
 **Container Cleanup:**
 ```bash
-# Apple Container (with --rm flag)
-container stop <id>  # Auto-removes due to --rm
+# 苹果集装箱(有--rm旗)
+container stop <id>  # 应付--rm的自动搬走
 
 # Docker (with --rm flag)
-docker stop <id>     # Auto-removes due to --rm
+docker stop <id>     # 应付--rm的自动搬走
 ```
 
 ### Implementation Details
@@ -113,7 +113,7 @@ Both runtimes use OCI-compatible images. The default image works with both:
 ```yaml
 sandbox:
   use: deerflow.community.aio_sandbox:AioSandboxProvider
-  image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest  # Default image
+  image: enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest  # 默认图像
 ```
 
 Make sure your images are available for the appropriate architecture:
@@ -128,7 +128,7 @@ Make sure your images are available for the appropriate architecture:
 **Best Practice**: Pre-pull the image during setup:
 
 ```bash
-# From project root
+# 从工程根
 make setup-sandbox
 ```
 
@@ -141,10 +141,10 @@ This command will:
 **Manual pre-pull**:
 
 ```bash
-# Using Apple Container
+# 使用苹果容器
 container image pull enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
 
-# Using Docker
+# 使用 Docker
 docker pull enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
 ```
 
@@ -158,10 +158,10 @@ The project includes a unified cleanup script that handles both runtimes:
 
 **Usage:**
 ```bash
-# Clean up all DeerFlow sandbox containers
+# 清理所有 DeerFlow 沙箱集装箱
 ./scripts/cleanup-containers.sh deer-flow-sandbox
 
-# Custom prefix
+# 自定义前缀
 ./scripts/cleanup-containers.sh my-prefix
 ```
 
@@ -169,8 +169,8 @@ The project includes a unified cleanup script that handles both runtimes:
 
 All cleanup commands in `Makefile` automatically handle both runtimes:
 ```bash
-make stop   # Stops all services and cleans up containers
-make clean  # Also deletes local runtime data (backend/.deer-flow) and logs
+make stop   # 停止所有服务并清理容器
+make clean  # 并删除本地运行时数据( 后端/ 鹿流) 和日志
 ```
 
 ## Testing
@@ -204,7 +204,7 @@ These tests mock the runtime commands and require neither Docker nor the Apple C
 
 3. Check logs for detection:
    ```bash
-   # Look for detection message in application logs
+   # 在应用程序日志中查找检测消息
    grep "container runtime" logs/*.log
    ```
 
@@ -212,7 +212,7 @@ These tests mock the runtime commands and require neither Docker nor the Apple C
 
 1. Manually check running containers:
    ```bash
-   # Apple Container
+   # 苹果集装箱
    container list
 
    # Docker
@@ -229,7 +229,7 @@ These tests mock the runtime commands and require neither Docker nor the Apple C
 - Apple Container should be faster on Apple Silicon
 - If experiencing issues, you can force Docker by temporarily renaming the `container` command:
    ```bash
-   # Temporary workaround - not recommended for permanent use
+   # 临时工作----不建议永久使用
    sudo mv /opt/homebrew/bin/container /opt/homebrew/bin/container.bak
    ```
 

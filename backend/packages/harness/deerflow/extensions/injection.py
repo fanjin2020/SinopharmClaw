@@ -80,21 +80,21 @@ def inject_middlewares(
     if not collected:
         return result, {}, diagnostics
 
-    # Sort by declared order, then by registration order, so the outcome is
-    # reproducible regardless of dict iteration details.
+    # 按宣布的命令排序，然后按登记命令排序，
+    # 所以不管命令的重复细节，结果都可以复制。
     ordered = sorted(enumerate(collected), key=lambda item: (item[1][1].order, item[0]))
 
-    # Insert inner-most positions first: each insertion shifts the indices of
-    # everything after it, so working from the back keeps earlier anchors valid.
+    # 首先插入最内侧位置:每次插入都会将所有东西的指
+    # 数转移后，因此从后部工作保持了更早的锚的正确性。
     #
-    # `priority` records each contribution's position in `ordered` (already
-    # sorted by declared order, then registration order). It breaks ties when
-    # two contributions resolve to the *same* target index: inserting always
-    # pushes the previous occupant of that index outward, so to make the
-    # higher-priority (earlier in `ordered`) contribution end up outermost, it
-    # must be the *last* one inserted at that index. Sorting by (index,
-    # priority) descending achieves that: lower-priority items are processed
-    # — and therefore inserted, and therefore displaced outward — first.
+    # `priority` 记录了 `ordered` 中(
+    # 已经按已宣布的顺序排序，然后按登记顺序排序)每笔捐款的
+    # 位置。 当两个捐款决心实现*相同*目标指数时，它会断开
+    # 联系:插入总是将该指数的前一个占位者推向外，从而使更高
+    # 优先级(更早于 `ordered` )捐款最终最外向。
+    # 排序后，按(指数、优先顺序)递
+    # 减的顺序可以实现:首先处理低优先
+    # 项目，然后插入，然后向外转移。
     resolved: list[tuple[int, int, str, object]] = []
     for priority, (_, (source, placement)) in enumerate(ordered):
         anchor = anchors.get(placement.placement)
@@ -108,8 +108,8 @@ def inject_middlewares(
             logger.warning("Extension %s: %s", source, message)
         resolved.append((index, priority, source, placement.middleware))
 
-    # LangChain requires names to be unique across the complete stack and uses
-    # them as trace identities and, for before/after hooks, LangGraph node IDs.
+    # LangChain 要求名字在完整的堆栈中具有独有性，并用作
+    # 痕量身份，对于钩子前/钩后， LangGraph 节点ID.
     used_names = {getattr(middleware, "name", type(middleware).__name__) for middleware in result}
     runtime_diagnostic_sink = isolation_diagnostic_sink if isolation_diagnostic_sink is not None else diagnostics.append
     for index, priority, source, middleware in sorted(resolved, key=lambda item: (item[0], item[1]), reverse=True):

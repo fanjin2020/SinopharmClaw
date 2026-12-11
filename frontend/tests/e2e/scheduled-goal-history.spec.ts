@@ -149,7 +149,7 @@ test("goal runs show their outcome; raw text stays behind Details", async ({
     "Couldn't check the goal; the run itself may be fine",
   );
 
-  // An unknown goal code is not shown as text until Details is opened.
+  // 未知的目标代码在打开细节之前不显示为文本。
   const unknown = rowOf(page, "unknown");
   await expect(unknown.getByTestId("scheduled-run-goal")).toHaveText(
     "Goal not met",

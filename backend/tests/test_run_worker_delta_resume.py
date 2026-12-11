@@ -112,7 +112,7 @@ async def test_linearizes_a_delta_resume_onto_the_head():
     )
 
     assert [message.id for message in resumed] == ["h1", "a1"]
-    # The selector is consumed: the run continues on the (rewritten) head.
+    # 选择器被消耗:运行在(重写)头上继续。
     assert "checkpoint_id" not in config["configurable"]
     new_head = await accessor.aget(_run_config("thread-1"))
     assert _ids(new_head) == ["h1", "a1"]
@@ -241,7 +241,7 @@ async def test_regenerating_in_a_branched_thread_does_not_resurrect_the_old_answ
             thread_id="branch",
             run_id="run-regen",
         )
-        # The regenerate run replays the same human message and answers again.
+        # 再生者跑回了同样的人类信息，再次回答。
         await graph.ainvoke({"messages": [HumanMessage(content="q2", id="h2")]}, config)
 
         final = await accessor.aget(_run_config("branch"))

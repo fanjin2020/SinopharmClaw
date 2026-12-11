@@ -13,7 +13,7 @@ except ImportError:  # pragma: no cover - non-Unix fallback
     termios = None
     tty = None
 
-# ── ANSI colours ──────────────────────────────────────────────────────────────
+# ++ ANSI 颜色 ++
 
 def _supports_color() -> bool:
     return hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
@@ -49,7 +49,7 @@ def inverse(text: str) -> str:
     return _c(text, "7")
 
 
-# ── UI primitives ─────────────────────────────────────────────────────────────
+# ── 基础界面组件 ──
 
 def print_header(title: str) -> None:
     width = max(len(title) + 4, 44)

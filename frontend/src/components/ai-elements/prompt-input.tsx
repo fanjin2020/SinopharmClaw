@@ -76,7 +76,7 @@ import {
 import { toast } from "sonner";
 
 // ============================================================================
-// Provider Context & Types
+// 提供方上下文类型
 // ============================================================================
 
 export type AttachmentsContext = {
@@ -97,7 +97,7 @@ export type TextInputContext = {
 export type PromptInputControllerProps = {
   textInput: TextInputContext;
   attachments: AttachmentsContext;
-  /** INTERNAL: Allows PromptInput to register its file textInput + "open" callback */
+  /** INTERNAL:允许 PromptInput 注册其文件 textInput +"开通"回调 */
   __registerFileInput: (
     ref: RefObject<HTMLInputElement | null>,
     open: () => void,
@@ -124,7 +124,7 @@ export const usePromptInputController = () => {
   return ctx;
 };
 
-// Optional variants (do NOT throw). Useful for dual-mode components.
+// 可选变体(do NOT srow). 有用双模组件。
 const useOptionalPromptInputController = () =>
   useContext(PromptInputController);
 
@@ -147,18 +147,18 @@ export type PromptInputProviderProps = PropsWithChildren<{
 }>;
 
 /**
- * Optional global provider that lifts PromptInput state outside of PromptInput.
- * If you don't use it, PromptInput stays fully self-managed.
+ * 升起 PromptInput 的可选全球提供方在 PromptInput 外状态。
+ * 不使用它， PromptInput 保持完全的自管。
  */
 export function PromptInputProvider({
   initialInput: initialTextInput = "",
   children,
 }: PromptInputProviderProps) {
-  // ----- textInput state
+  // -- -- -- textInput 状态
   const [textInput, setTextInput] = useState(initialTextInput);
   const clearInput = useCallback(() => setTextInput(""), []);
 
-  // ----- attachments state (global when wrapped)
+  // -- -- -- -- 附加状态( 包裹时为全局)
   const [attachmentFiles, setAttachmentFiles] = useState<
     (PromptInputFilePart & { id: string })[]
   >([]);
@@ -206,11 +206,11 @@ export function PromptInputProvider({
     });
   }, []);
 
-  // Keep a ref to attachments for cleanup on unmount (avoids stale closure)
+  // 保留附件的回执，以便在卸载上进行清理(避免暂停关闭)
   const attachmentsRef = useRef(attachmentFiles);
   attachmentsRef.current = attachmentFiles;
 
-  // Cleanup blob URLs on unmount to prevent memory leaks
+  // 清理未挂载的 blob URL 以防止记忆出漏
   useEffect(() => {
     return () => {
       for (const f of attachmentsRef.current) {
@@ -268,13 +268,13 @@ export function PromptInputProvider({
 }
 
 // ============================================================================
-// Component Context & Hooks
+// 组件上下文和钩
 // ============================================================================
 
 const LocalAttachmentsContext = createContext<AttachmentsContext | null>(null);
 
 export const usePromptInputAttachments = () => {
-  // Dual-mode: prefer provider if present, otherwise use local
+  // 双模:如果存在，则偏好提供方，否则使用本地
   const provider = useOptionalProviderAttachments();
   const local = useContext(LocalAttachmentsContext);
   const context = provider ?? local;
@@ -448,14 +448,14 @@ export type PromptInputProps = Omit<
   HTMLAttributes<HTMLFormElement>,
   "onSubmit" | "onError"
 > & {
-  accept?: string; // e.g., "image/*" or leave undefined for any
+  accept?: string; // e.g.,"图像/*"或未定义的任意
   disabled?: boolean;
   multiple?: boolean;
-  // When true, accepts drops anywhere on document. Default false (opt-in).
+  // 当 true, 接受文档中任意位置的空投。 默认 false (opt- in)。
   globalDrop?: boolean;
-  // Render a hidden input with given name and keep it in sync for native form posts. Default false.
+  // 用给定的名称创建隐藏输入， 并保持本地格式的同步。 默认 false。
   syncHiddenInput?: boolean;
-  // Minimal constraints
+  // 最小制约因素
   maxFiles?: number;
   maxFileSize?: number; // bytes
   onError?: (err: {
@@ -482,7 +482,7 @@ export const PromptInput = ({
   children,
   ...props
 }: PromptInputProps) => {
-  // Try to use a provider controller if present
+  // 如果存在， 尝试使用一个提供方控制器
   const controller = useOptionalPromptInputController();
   const usingProvider = !!controller;
 
@@ -490,13 +490,13 @@ export const PromptInput = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
-  // ----- Local attachments (only used when no provider)
+  // -- -- -- -- 本地附件(仅在无提供方时使用)
   const [items, setItems] = useState<(PromptInputFilePart & { id: string })[]>(
     [],
   );
   const files = usingProvider ? controller.attachments.files : items;
 
-  // Keep a ref to files for cleanup on unmount (avoids stale closure)
+  // 保留文件的回执， 以清理未挂载的文件( 避免 stale 关闭)
   const filesRef = useRef(files);
   filesRef.current = files;
   const providerTextRef = useRef("");
@@ -521,7 +521,7 @@ export const PromptInput = ({
 
       return patterns.some((pattern) => {
         if (pattern.endsWith("/*")) {
-          const prefix = pattern.slice(0, -1); // e.g: image/* -> image/
+          const prefix = pattern.slice(0, -1); // e.g:图像/*->图像/
           return f.type.startsWith(prefix);
         }
         return f.type === pattern;
@@ -631,25 +631,25 @@ export const PromptInput = ({
     [onError],
   );
 
-  // Let provider know about our hidden file input so external menus can call openFileDialog()
+  // 通知提供方我们隐藏的文件输入，以便外部菜单可以调用 openFileDialog ()
   useEffect(() => {
     if (!usingProvider) return;
     controller.__registerFileInput(inputRef, () => inputRef.current?.click());
   }, [usingProvider, controller]);
 
-  // Note: File input cannot be programmatically set for security reasons
-  // The syncHiddenInput prop is no longer functional
+  // 注:由于安全原因，文件输入无法程序设置
+  // syncHiddenInput 道具已不起作用
   useEffect(() => {
     if (syncHiddenInput && inputRef.current && files.length === 0) {
       inputRef.current.value = "";
     }
   }, [files, syncHiddenInput]);
 
-  // Attach drop handlers on nearest form and document (opt-in)
+  // 将处理器附加在最近的窗体和文档上( opt- in)
   useEffect(() => {
     const form = formRef.current;
     if (!form) return;
-    if (globalDrop) return; // when global drop is on, let the document-level handler own drops
+    if (globalDrop) return; // 当全局跳出时， 让文档级别处理器自己跳出
 
     const onDragOver = (e: DragEvent) => {
       if (e.dataTransfer?.types?.includes("Files")) {
@@ -721,7 +721,7 @@ export const PromptInput = ({
         add(accepted);
       }
     }
-    // Reset input value to allow selecting files that were previously removed
+    // 重置输入值， 以便选择先前删除的文件
     event.currentTarget.value = "";
   };
 
@@ -765,13 +765,13 @@ export const PromptInput = ({
           return (formData.get("message") as string) || "";
         })();
 
-    // Reset form immediately after capturing text to avoid race condition
-    // where user input during async blob conversion would be lost
+    // 在抓取文本后立即重置表格，以避免竞态条件用户在
+    // Aync blob 转换过程中输入会丢失的文字
     if (!usingProvider) {
       form.reset();
     }
 
-    // Convert blob URLs to data URLs asynchronously
+    // 同步将 blob URL 转换为数据 URL
     const submittedFileIds = files.map((file) => file.id);
     const clearSubmittedState = () => {
       const currentFileIds = new Set(filesRef.current.map((file) => file.id));
@@ -793,12 +793,12 @@ export const PromptInput = ({
     Promise.all(
       files.map(async ({ id, ...item }) => {
         if (item.file instanceof File) {
-          // Downstream upload prep reads the preserved File directly.
+          // 下游上传预览直接读取所保存的文件。
           return item;
         }
         if (item.url && item.url.startsWith("blob:")) {
           const dataUrl = await convertBlobUrlToDataUrl(item.url);
-          // If conversion failed, keep the original blob URL
+          // 如果转换失败， 请保留原块 URL
           return {
             ...item,
             url: dataUrl ?? item.url,
@@ -811,29 +811,29 @@ export const PromptInput = ({
         try {
           const result = onSubmit({ text, files: convertedFiles }, event);
 
-          // Handle both sync and async onSubmit
+          // 处理同步和同步 onSubmit
           if (result instanceof Promise) {
             result
               .then(() => {
                 clearSubmittedState();
               })
               .catch(() => {
-                // Don't clear on error - user may want to retry
+                // 无法清除错误 - 用户可能想要重试
               });
           } else {
-            // Sync function completed without throwing, clear attachments
+            // 不丢弃、 清除附件同步功能
             clearSubmittedState();
           }
         } catch {
-          // Don't clear on error - user may want to retry
+          // 无法清除错误 - 用户可能想要重试
         }
       })
       .catch(() => {
-        // Don't clear on error - user may want to retry
+        // 无法清除错误 - 用户可能想要重试
       });
   };
 
-  // Render with or without local provider
+  // 有无本地风提供方
   const inner = (
     <PromptInputValidationContext.Provider value={sanitizeIncomingFiles}>
       <input
@@ -893,8 +893,8 @@ export const PromptInputTextarea = ({
   const compositionEndedAtRef = useRef(0);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
-    // Drop the post-compositionend Enter before parent handlers (the skill
-    // catalog and prompt history) can treat it as a plain Enter.
+    // 在父处理器(技能目录和即时历史)能够将其作为平面
+    // Enter 处理之前，将后置分解 Enter。
     if (isCompositionConfirmEnter(e, compositionEndedAtRef.current)) {
       e.preventDefault();
       return;
@@ -912,7 +912,7 @@ export const PromptInputTextarea = ({
       }
       e.preventDefault();
 
-      // Check if the submit button is disabled before submitting
+      // 检查提交按钮在提交前是否已禁用
       const form = e.currentTarget.form;
       const submitButton = form?.querySelector(
         'button[type="submit"]',
@@ -1083,8 +1083,8 @@ export const PromptInputActionMenuItem = ({
   <DropdownMenuItem className={cn(className)} {...props} />
 );
 
-// Note: Actions that perform side-effects (like opening a file dialog)
-// are provided in opt-in modules (e.g., prompt-input-attachments).
+// 注:在选择入内模块 e.g 中提供了执行副作用
+// (如打开文件对话框)的动作，即即时输入-附加。
 
 export type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton> & {
   status?: ChatStatus;

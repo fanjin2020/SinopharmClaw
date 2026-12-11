@@ -49,11 +49,11 @@ class McpRoutingMiddleware(AgentMiddleware[AgentState]):
 
     @staticmethod
     def _normalize_index(routing_index: McpRoutingIndex) -> dict[str, tuple[int, tuple[str, ...]]]:
-        # Defensive re-normalization: this middleware is built to accept arbitrary
-        # serialized routing data, not only the output of
-        # tool_search._routing_priority / _routing_keywords. In practice it is a
-        # no-op over the builder's output; keep the coercion rules aligned with
-        # those two helpers if either side changes.
+        # 防御再常化:这个中间软件的构建目的，是接受任意序列化
+        # 的路由数据，而不仅是输出 tool_search.
+        # _routing_priority/
+        # _routing_keywords. 实际上它是建设者输出的禁行。
+        # 如果任何一方改变，则保持强制规则与这两个帮助者一致。
         normalized: dict[str, tuple[int, tuple[str, ...]]] = {}
         for raw_name, raw_entry in routing_index.items():
             name = str(raw_name)
@@ -131,8 +131,8 @@ class McpRoutingMiddleware(AgentMiddleware[AgentState]):
             (self._catalog_hash or "")[:8],
             names,
         )
-        # Adding turn_id replaces the legacy envelope in merge_promoted, so
-        # carry its same-turn search names through before the filter runs.
+        # 添加 turn_id 取代了 merge_promoted
+        # 中遗留的封口，因此在过滤器运行前携带同名的转弯搜索名。
         promoted_update = {
             "catalog_hash": self._catalog_hash,
             "names": sorted(already_promoted | set(names)) if migrate_legacy else names,

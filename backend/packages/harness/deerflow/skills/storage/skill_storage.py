@@ -35,7 +35,7 @@ def walk_skill_directories(root: Path) -> Iterable[tuple[str, list[str], list[st
         try:
             resolved = current_path.resolve(strict=True)
         except (OSError, RuntimeError):
-            # The directory may have disappeared or its link changed mid-scan.
+            # 该目录可能已消失， 或其链接更改了中扫描。
             dir_names.clear()
             continue
         if any(resolved == real_path for _, real_path in ancestors):
@@ -75,7 +75,7 @@ class SkillStorage(ABC):
         return []
 
     # ------------------------------------------------------------------
-    # Static protocol helpers (not storage-specific)
+    # 静态协议帮助器( 不针对存储)
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -116,9 +116,9 @@ class SkillStorage(ABC):
         with tempfile.TemporaryDirectory() as tmp_dir:
             temp_skill_dir = Path(tmp_dir) / SkillStorage.validate_skill_name(name)
             temp_skill_dir.mkdir(parents=True, exist_ok=True)
-            # The validator must see the bytes the caller submitted: on Windows
-            # a default text write stores CRLF, so the scan would judge text the
-            # skill file never holds.
+            # 验证器必须看到所提交的调用符的字节:在
+            # Windows上一个默认的文本写存储 CRLF,
+            # 因此扫描会判断技能文件从未持有的文本。
             (temp_skill_dir / SKILL_MD_FILE).write_text(content, encoding="utf-8", newline="")
             is_valid, message, parsed_name = _validate_skill_frontmatter(temp_skill_dir)
             if not is_valid:
@@ -182,7 +182,7 @@ class SkillStorage(ABC):
         return target
 
     # ------------------------------------------------------------------
-    # Abstract atomic operations (storage-medium specific)
+    # 抽象原子操作(储存-中型特定)
     # ------------------------------------------------------------------
 
     @abstractmethod
@@ -305,7 +305,7 @@ class SkillStorage(ABC):
         """
 
     # ------------------------------------------------------------------
-    # Concrete path helpers (layout is part of the SKILL.md protocol)
+    # 混凝土路径帮助器( layout 是 SKILL.md 协议的一部分)
     # ------------------------------------------------------------------
 
     def get_container_root(self) -> str:
@@ -343,7 +343,7 @@ class SkillStorage(ABC):
         return self.get_skills_root_path() / SkillCategory.CUSTOM.value / ".history" / f"{normalized_name}.jsonl"
 
     # ------------------------------------------------------------------
-    # Final template-method flows
+    # 最后模板方法流动
     # ------------------------------------------------------------------
 
     def load_skills(self, *, enabled_only: bool = False) -> list[Skill]:
@@ -365,12 +365,12 @@ class SkillStorage(ABC):
 
         skills = list(skills_by_name.values())
 
-        # Merge enabled state from extensions config (re-read every call so
-        # changes made by another process are picked up immediately).
-        # All skill categories (PUBLIC, LEGACY, CUSTOM) respect the
-        # extensions_config enabled/disabled state.  CUSTOM skills default
-        # to enabled when no explicit config entry exists (so newly
-        # installed skills appear active without requiring a manual toggle).
+        # 从扩展配置中合并启用状态( 重读每个调用，
+        # 因此立即取取由另一个进程作出的更改)。
+        # 所有技能类别(PUBLIC, LEGACY, CUSTOM
+        # 尊重 extensions_config 启用/ 已失
+        # 效状态。 CUSTOM 技能默认在不存在明确的配置条目时
+        # 启用(所以新安装的技能看起来是活跃的，不需要手动切换).
         try:
             from deerflow.config.extensions_config import ExtensionsConfig
 

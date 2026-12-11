@@ -34,12 +34,12 @@ router = APIRouter(prefix="/api/console", tags=["console"])
 _ACTIVE_STATUSES = ("pending", "running")
 _FAILED_STATUSES = ("error", "timeout")
 
-# Cap the error excerpt in list responses; the full text stays on the run row.
+# 在列表回复中将错误摘要加上页。 全文保留在运行行上。
 _ERROR_EXCERPT_CHARS = 300
 
 
 # ---------------------------------------------------------------------------
-# Response models
+# 反应模式
 # ---------------------------------------------------------------------------
 
 
@@ -114,7 +114,7 @@ class ConsoleUsageResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -136,7 +136,7 @@ def _as_utc(dt: datetime | None) -> datetime | None:
 
 
 # ---------------------------------------------------------------------------
-# Pricing — real spend estimation
+# 定价——实际支出估计
 # ---------------------------------------------------------------------------
 
 
@@ -144,9 +144,9 @@ class _ModelPricing(NamedTuple):
     input_per_million: float
     output_per_million: float
     currency: str
-    # Price for prompt-cache-hit input tokens. None → hits are billed at the
-    # full input price (conservative upper bound for providers that don't
-    # discount, or when the operator hasn't configured the hit price).
+    # 快速-cache-hit输入令牌的价格
+    # None – 点击按全输入价格(不打折扣的保守上
+    # 限提供方，或当操作员未配置出点击价格)计费。
     input_cache_hit_per_million: float | None = None
 
 
@@ -340,8 +340,8 @@ async def console_stats(request: Request) -> ConsoleStatsResponse:
             total_cost = round(cost_sum, 6) if cost_sum is not None else None
 
     try:
-        # Filesystem scan; resolves the effective user internally (AuthMiddleware
-        # sets the context for real requests, "default" in no-auth mode).
+        # 文件系统扫描。解决内部有效用户 AuthMiddleware
+        # 设置真实请求的上下文,"默认"为"无自动"模式。
         agents = await asyncio.to_thread(list_custom_agents)
         total_agents = len(agents)
     except Exception:  # pragma: no cover - defensive: stats must not 500 on a bad agents dir
@@ -478,7 +478,7 @@ async def console_usage(
         local_date = ((created + tz_delta).date()).isoformat()
         bucket = day_buckets.get(local_date)
         if bucket is None:
-            # Row sits just outside the local window (UTC-window over-fetch); skip.
+            # 行就坐落在本地窗口外 UTC - 窗口过比。 跳出。
             continue
         run_tokens = row.total_tokens or 0
         bucket.total_tokens += run_tokens
@@ -518,14 +518,14 @@ async def console_usage(
                 if _usage_is_missing(usage):
                     missing_models.add(model.lower())
                     if price is not None:
-                        # Configured name/provider-ID aliases share this entry;
-                        # equal rates on an unrelated model are not aliases.
+                        # 配置的名称/提供者- ID 别名共享此条目;
+                        # 在一个无关的模型上，同等比率不是别名。
                         missing_model_prices.add(id(price))
                 if price is not None:
                     model_cost = _token_cost(int(usage.get("input_tokens") or 0), int(usage.get("output_tokens") or 0), price, int(usage.get("cache_read_tokens") or 0))
                     entry.cost = round((entry.cost or 0.0) + model_cost, 6)
         elif row.model_name and run_tokens > 0:
-            # Legacy rows predating token_usage_by_model: fall back to the run's model.
+            # 后遗行出道前 token_usage_by_model:倒回跑道的模特。
             entry = by_model.setdefault(row.model_name, ConsoleUsageModelBreakdown())
             entry.tokens += run_tokens
             entry.input_tokens += row.total_input_tokens or 0
@@ -533,8 +533,8 @@ async def console_usage(
             if run_cost is not None:
                 entry.cost = round((entry.cost or 0.0) + run_cost, 6)
 
-    # Missing usage stays unknown even if a later known bucket or legacy row
-    # shares this model. Do not restore its quote by treating None as zero.
+    # 即使后来已知的桶或后遗行都分享这个模型， 仍然无法得知
+    # 是否使用缺失。 不要将它引用的 None 当作零来恢复。
     for model, entry in by_model.items():
         price = _lookup_pricing(pricing, model)
         if model.lower() in missing_models or (price is not None and id(price) in missing_model_prices):

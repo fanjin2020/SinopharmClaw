@@ -427,13 +427,13 @@ async def test_create_with_project_id_fails_closed(store):
         with pytest.raises(ProjectNotAssignableError):
             await store.create("t-proj", project_id="p1")
 
-        # Nothing persisted, and the store's project filter fails closed too.
+        # 没有什么坚持， 和商店的项目过滤器也未能关闭。
         assert await store.search() == []
         assert await store.search(project_id="p1") == []
 
-        # Unscoped creates still work.
+        # 无法瞄准的生成仍然工作。
         await store.create("t-plain")
         assert [r["thread_id"] for r in await store.search()] == ["t-plain"]
 
-        # Membership moves report rejection (never a silent unassign).
+        # 会员移动报告拒绝(从未默不作声的不指定).
         assert await store.set_project("t-plain", "p1") is False

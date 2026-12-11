@@ -107,7 +107,7 @@ async def test_cancellation_and_budget(transport, caplog, monkeypatch, backoff, 
 
     entered = asyncio.Event()
     clock = [10.0]
-    # Replace only the provider's observation clock, never asyncio's clock.
+    # 只替换提供方的观察钟， 永远不要 Ayncio 的钟。
     monkeypatch.setattr(jina, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     loop = asyncio.get_running_loop()
 
@@ -132,8 +132,8 @@ async def test_cancellation_and_budget(transport, caplog, monkeypatch, backoff, 
     try:
         await entered.wait()
         if budget:
-            # Production classifies budget expiry against its original deadline.
-            # Preserve that test by expiring the loop clock too, after admission.
+            # 生产按原定期限对预算到期进行分类。
+            # 进院后，通过结束循环时钟来保留测试。
             original_time = loop.time
             monkeypatch.setattr(loop, "time", lambda: original_time() + 31)
             assert "budget exhausted" in await task
@@ -237,7 +237,7 @@ async def test_measured_recovery_wait(transport, caplog, monkeypatch):
     real_sleep = asyncio.sleep
 
     async def measured_sleep(delay):
-        await real_sleep(0)  # Preserve a cancellation point; no deadline is advanced.
+        await real_sleep(0)  # 保留一个取消点。没有提前截止日期。
         clock[0] += 0.125
 
     monkeypatch.setattr(asyncio, "sleep", measured_sleep)

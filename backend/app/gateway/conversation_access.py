@@ -32,8 +32,8 @@ _TRUNCATION_GUIDANCE = (
 )
 _UNAVAILABLE = {"status": "unavailable", "messages": [], "next_cursor": None, "has_more": False, "notice": "The referenced conversation or its visible history is unavailable."}
 _MAX_SEQ = 2**63 - 1
-# Returned instead of an empty part whose continuation repeats the requested
-# offset, which would make the agent loop on an identical call.
+# 返回，而不是一个空的，其继续重复了请求
+# 的抵消，这将让智能体循环在同一个呼叫中。
 _BUDGET_TOO_SMALL = {
     "status": "output_budget_too_small",
     "messages": [],
@@ -74,8 +74,8 @@ def _visible_text(row: dict) -> tuple[str, str] | None:
     if isinstance(content, str):
         text = content
     elif isinstance(content, list):
-        # Never concatenate reasoning/image/tool blocks just because they also
-        # have a `text` member. Only user-visible text blocks cross this port.
+        # 永远不要仅仅因为有 `text` 成员而将推理/图像
+        # /工具块连为一体。只有用户可见的文本块会跨过此端口。
         text = "\n".join(block["text"] for block in content if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str))
     else:
         return None
@@ -202,20 +202,20 @@ def _prepare_owner_bound_conversation_reader(
     event_store = run_context.event_store
 
     def json_room(thread_id: str) -> int | None:
-        # Reserve the largest envelope so a result can only come in under the budget.
+        # 保留最大的封套，这样的结果只能由预算支付。
         envelope = {"status": "ok", "thread_id": thread_id, "messages": [], "has_more": False, "next_cursor": "9" * 19, "truncated": False, "notice": _NOTICE + _TRUNCATION_GUIDANCE}
         return None if output_limit is None else output_limit - len(_json(envelope))
 
     async def owned_scan(thread_id: str, **scan: Any) -> tuple[list[dict], bool] | None:
         """Scan the visible rows of an owned source; ``None`` when it is unavailable."""
         try:
-            # Strict ownership deliberately excludes legacy shared/unowned rows.
+            # 严格的所有权故意排除了遗产共享/无所有权行。
             source = await thread_store.get(thread_id, user_id=user_id)
             if source is None or source.get("user_id") != user_id:
                 return None
             rows, has_more = await read_visible_message_page(event_store=event_store, run_manager=run_manager, thread_id=thread_id, user_id=user_id, **scan)
-            # Recheck ownership after storage yields (including deletion during
-            # a read); a stale local event feed must not reopen a deleted source.
+            # 存储收益后重新检查所有者( 包括读取时删除);
+            # 已过时的本地事件种子不得重开被删除的源。
             source = await thread_store.get(thread_id, user_id=user_id)
             if source is None or source.get("user_id") != user_id:
                 return None
@@ -235,7 +235,7 @@ def _prepare_owner_bound_conversation_reader(
             found[row["seq"]] = (role, text[offset : offset + _PAGE_TEXT_LIMIT], len(text))
             return True
 
-        # Bound the scan to the requested row instead of walking the history.
+        # 将扫描绑到请求的行上， 而不是走历史。
         scanned = await owned_scan(thread_id, limit=1, before_seq=message_seq + 1, after_seq=message_seq - 1, message_filter=include_target, batch_size=2)
         if scanned is None or not scanned[0] or message_seq not in found:
             return _json(_UNAVAILABLE)
@@ -277,8 +277,8 @@ def _prepare_owner_bound_conversation_reader(
             if parsed is None:
                 return False
             role, text = parsed
-            # The scan accepts at most limit + 1 rows. One extra character
-            # preserves truncation detection without retaining oversized text.
+            # 扫描最多接受限制+1行。一个额外字符
+            # 保留了短跑检测，而不保留超大小文本。
             parsed_text[row["seq"]] = (role, text[: _MESSAGE_TEXT_LIMIT + 1])
             return True
 
@@ -286,8 +286,8 @@ def _prepare_owner_bound_conversation_reader(
         if scanned is None or not scanned[0]:
             return _json(_UNAVAILABLE)
         rows, has_more = scanned
-        # Size the page by what the model receives. A message that does not fit
-        # starts the next page; only a page's first message can be cut to fit.
+        # 按模型接收的大小大小大小页面。 不符合此条件的信件会从
+        # 下一页开始。 只有页面的第一个消息可以切换为符合该条件。
         room = json_room(thread_id)
         messages: list[dict] = []
         text_used = json_used = 0

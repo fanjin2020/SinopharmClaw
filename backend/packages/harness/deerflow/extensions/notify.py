@@ -64,8 +64,8 @@ def _host_is_cancelling() -> bool:
     try:
         task = asyncio.current_task()
     except RuntimeError:
-        # Synchronous hook sites (agent assembly) can run with no loop at all,
-        # and "no loop" means there is no host task being cancelled.
+        # 同步钩站点智能体装配可以运行，完全没有
+        # 回路,"无回路"表示没有被取消主机任务。
         return False
     return task is not None and task.cancelling() > 0
 
@@ -92,9 +92,9 @@ def notify_agent_assembled(descriptor: object, extensions: object | None = None)
         except asyncio.CancelledError:
             if _host_is_cancelling():
                 raise
-            # Same rule as the awaited hooks: an observer raising it on its own
-            # must not skip its successors, and must not turn graph
-            # construction into a deferred interrupt.
+            # 与等待的钩子一样的规则:一个观察
+            # 员独自抚养它，决不能跳过它的后继者，
+            # 决不能把图建变成被推迟的中断。
             logger.exception(
                 "Extension %s: on_agent_assembled raised CancelledError for %s",
                 source,
@@ -118,14 +118,14 @@ async def _notify_each(
     """Invoke contributors in order, fail-open, within one shared budget."""
     loop = asyncio.get_running_loop()
     deadline = None if timeout is None else loop.time() + timeout
-    # ``budget_spent`` latches once the shared budget runs out, so the skip
-    # decision never depends on a second clock read. The loop runs a scheduled
-    # timeout up to one ``clock_resolution`` *early* (``BaseEventLoop._run_once``
-    # compares each handle's ``_when`` against ``now + clock_resolution``), so on
-    # a coarse clock — Windows' ~15.6 ms against budgets as small as 20 ms —
-    # ``loop.time()`` can still sit strictly before ``deadline`` at the moment
-    # the budget has in fact expired. That raced both the log classification and
-    # the skip of later contributors (#6453).
+    # ``budget_spent`` 一旦共享预算用完，跳转决定就永远不取决于第二个时钟的
+    # 读取。循环运行一个预定的超时，最多为 ``clock_resolution`` * 早
+    # * ``BaseEventLoop._run_once``, 将每个手柄的 ``_when``
+    # 相较于 ``now + clock_resolution``, 因此在一个粗
+    # 时钟上 — Windows' ~15.6 ms 与预算相比， 其长度为20 ms 等。
+    # ``loop.time()`` 还能坐得更严格一点
+    # ``deadline`` 预算事实上已经到期。这既
+    # 包括日志分类，也包括以后的缴款人跳过(#6453).
     budget_spent = False
     for source, contributor in contributors:
         timeout_scope: asyncio.Timeout | None = None
@@ -149,18 +149,18 @@ async def _notify_each(
                     timeout,
                 )
                 continue
-            # ``asyncio.timeout`` records whether *it* expired, so the handler
-            # below never re-reads the clock to tell a spent budget from a
-            # ``TimeoutError`` the contributor raised on its own.
+            # ``asyncio.timeout`` 记录了*it *是
+            # 否过期，所以下面的操作者从不重读时钟，从捐款者自己筹集的
+            # ``TimeoutError`` 一个用完的预算中分辨出来。
             timeout_scope = asyncio.timeout(remaining)
             async with timeout_scope:
                 await call
         except TimeoutError:
             if timeout_scope is not None and timeout_scope.expired():
                 budget_spent = True
-                # Budget exhaustion mid-hook is the same expected operational
-                # condition as the skip above, so it stays a warning rather
-                # than a hook failure with an asyncio-internal traceback.
+                # 预算耗尽中关与上行跳出相同的预期运行条
+                # 件，因此它保持了警告而不是钩式故障，带
+                # 有Ayncio-Internal回溯。
                 logger.warning(
                     "Extension %s: %s timed out for task %s; the %.1fs notification budget was spent",
                     source,
@@ -169,8 +169,8 @@ async def _notify_each(
                     timeout,
                 )
             else:
-                # A TimeoutError the contributor raised on its own is a hook
-                # failure like any other.
+                # 贡献者自己筹集的A TimeoutError
+                # 是钩子故障，与其他任何一种一样。
                 logger.exception(
                     "Extension %s: %s failed for task %s",
                     source,
@@ -180,9 +180,9 @@ async def _notify_each(
         except asyncio.CancelledError:
             if _host_is_cancelling():
                 raise
-            # The contributor raised it, so containing it keeps one broken
-            # extension from skipping its successors — and, at the task-stop
-            # site, from turning a run's cleanup into a deferred interrupt.
+            # 撰稿人提出，因此封存它，避免了一个中断
+            # 的分机，以免其继任者跳过——在任务停止站
+            # 站点，避免把跑道清理变成被推迟的中断。
             logger.exception(
                 "Extension %s: %s raised CancelledError for task %s",
                 source,
@@ -198,14 +198,14 @@ async def _notify_each(
             )
 
 
-# Gateway registers its serving loop here. Subagents can run on isolated event
-# loops, but extension resources must always be touched on the loop where they
-# were started.
+# 网关在这里注册它的服务循环。 子智
+# 能体可以在孤立的事件循环上运行，但扩
+# 展资源必须总是被接入启动的循环上。
 _notify_loop: asyncio.AbstractEventLoop | None = None
 _pending_dispatches: set[concurrent.futures.Future[None]] = set()
 _warned_no_loop = False
 _system_observations_enabled = True
-# Serializes detached-dispatch admission with shutdown suspension and snapshots.
+# 以停机和快照的方式进行隔离式发送式接收序列化。
 _dispatch_state_lock = threading.Lock()
 
 
@@ -226,8 +226,8 @@ async def drain_extension_notify_dispatches(*, timeout: float = 5.0) -> None:
     extension observer from holding Gateway teardown forever.
     """
     suspend_extension_system_observations()
-    # Once suspension owns the same lock as dispatch admission, no new future
-    # can be registered; completed futures may still be removed by callbacks.
+    # 一旦中止与调度接收拥有同一种锁，则无法注
+    # 册新的未来。完成的期货仍可通过调回来去取。
     with _dispatch_state_lock:
         pending = tuple(_pending_dispatches)
     if not pending:
@@ -431,15 +431,15 @@ async def observe_system_model_call(
     try:
         response = await invoke()
     except asyncio.CancelledError as exc:
-        # Cancellation is a terminal path as well: interrupt/rollback admission
-        # and shutdown both cancel the run task, so a user sending a follow-up
-        # mid-run routinely ends a goal or summarization call here, with the
-        # provider tokens already spent. Awaiting observers would be unreliable
-        # — a repeated cancel interrupts that await before any of them runs — so
-        # this reports through the same non-blocking submission the synchronous
-        # memory bridge uses, then propagates the cancellation untouched. A
-        # deployment with no registered notify loop drops it, exactly as that
-        # bridge does.
+        # 取消也是一条终端路径:中断/回滚承认和关闭都
+        # 取消了运行的任务，因此，一个用户发送后续中跑
+        # 会在这里例行结束一个目标或总称呼叫，已经花费了
+        # 提供方个令牌。等待观察者是不可靠的——重复取
+        # 消中断，等待其中任何一个命令运行之前——所以
+        # 报告通过同样的非屏蔽提交记
+        # 忆使用桥接，然后宣传取消没
+        # 有被改变。没有注册通知的部
+        # 署会像该桥一样，将其丢出。
         dispatch_system_model_observation(
             notify_system_model_call(
                 extensions,
@@ -516,12 +516,12 @@ def dispatch_system_model_observation(
                     exc_info=True,
                 )
                 return False
-            # Registration is part of admission: shutdown cannot suspend and
-            # snapshot between the enabled check and this insertion.
+            # 注册是承认的一部分:关闭不能中止，
+            # 在允许的检查和插入之间进行快照。
             _pending_dispatches.add(future)
             submitted = True
-        # Register outside the lock because add_done_callback may run inline for
-        # an already-completed Future; the callback acquires the same lock.
+        # 锁外注册是因为 add_done_callback
+        # 可能为已经完成的未来运行内线。回调获得同锁。
         future.add_done_callback(_discard_pending_dispatch)
         return True
     finally:

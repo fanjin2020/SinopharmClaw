@@ -121,11 +121,11 @@ def _iter_declared(middleware: object) -> tuple[Any, ...]:
     if tools is None:
         return ()
     if not isinstance(tools, (list, tuple)):
-        # Fail loudly, not a warning-and-skip: LangChain's factory iterates
-        # the attribute as-is, so a non-sequence container (set, generator,
-        # dict_values, ...) would still bind with no Layer-1 decision. Only
-        # reachable on the authorization-enabled paths — when authorization
-        # is disabled this module never inspects the stack.
+        # 失败， 而不是警告和滑行: LangChain 的
+        # 工厂将属性按- 键排列， 因此一个非序列容器( 设置、
+        # 生成器， dict_values ) 仍然会与
+        # 无层-1 的判定相接。 只有授权启用的路径上才能到达
+        # — 当授权被禁用时， 这个模块永远不会检查堆栈。
         raise DeclaredToolViewError(
             f"Middleware {_middleware_name(middleware)} ({type(middleware).__name__}) declares 'tools' as {type(tools).__name__}, not a list/tuple; LangChain would iterate and bind it unchecked. Declare tools as a list or tuple."
         )
@@ -176,9 +176,9 @@ def decide_declared_tools(
     declared name, matching ``filter_tools_by_authorization``'s keep-all
     behavior.
     """
-    # Dedupe by first occurrence of the name: two middlewares declaring the
-    # same never-submitted name must reach the provider as one candidate, so
-    # counting or audit-logging providers see each name once.
+    # Dedupe通过名字的首次出现:两个宣布同样从
+    # 未提交名字的中件必须像一名候选人一样到达提供方，
+    # 所以计数或审计-博客提供方每个名字都见一次。
     seen: set[str] = set()
     new_declarations: list[BaseTool] = []
     for tool in declared:

@@ -71,11 +71,11 @@ def test_override_does_not_mutate_the_base():
 # ---------------------------------------------------------------------------
 # illegal_header_value_reason
 #
-# The boundary mirrors what the transport enforces: the MCP clients hand
-# ``dict[str, str]`` headers to httpx, which encodes ``str`` values as ASCII
-# (raising UnicodeEncodeError before h11 ever sees the value); h11's
-# field_vchar is ``[^\x00\s]`` with SP/HTAB allowed only between visible
-# characters. Values the transport accepts must not be rejected here.
+# 边界镜像运输所执行的: MCP 客户手 ``dict[str, str]``
+# 以 httpx 为编码的页眉 ``str`` 值为 ASCII
+# (提高) UnicodeEncodeError 之前H11的曾经看到该值)
+# ;h11's field_vchar 实值 ``[^\x00\s]``
+# 与 SP/HTAB 仅允许在可见字符之间。在此不可拒绝传输接受的值。
 # ---------------------------------------------------------------------------
 
 
@@ -91,7 +91,7 @@ def test_override_does_not_mutate_the_base():
         " leading-space",
         "trailing-space ",
         "trailing-tab\t",
-        "caf\xe9",  # Latin-1 high byte: h11 would send it, but httpx encodes str values as ASCII first
+        "caf\xe9",  # 拉丁文-1高字节:h11会发送，但 httpx 编码为 ASCII 首发
         "\u043f\u0430\u0440\u043e\u043b\u044c",
     ],
 )
@@ -105,7 +105,7 @@ def test_transport_rejected_values_are_flagged(value):
         "Bearer sk-token",
         "Bearer abc\tdef",
         "two words",
-        "a\x7fb",  # DEL: ASCII-encodable, and h11's field_vchar accepts it
+        "a\x7fb",  # DEL: ASCII - 可编码,h11's field_vchar 接受。
     ],
 )
 def test_transport_accepted_values_are_not_flagged(value):
@@ -144,7 +144,7 @@ def test_validator_mirrors_the_mcp_http_client_encoding_boundary():
 
 
 # ---------------------------------------------------------------------------
-# Static header spelling validation
+# 静态头拼写验证
 # ---------------------------------------------------------------------------
 
 
@@ -190,7 +190,7 @@ def test_gateway_rejects_static_header_case_insensitive_duplicates():
 
 
 # ---------------------------------------------------------------------------
-# The credential interceptors
+# 证书拦截器
 # ---------------------------------------------------------------------------
 
 

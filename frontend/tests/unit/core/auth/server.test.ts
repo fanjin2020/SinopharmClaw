@@ -177,7 +177,7 @@ describe("getServerSideUser — gateway_unavailable contract (issue #3493)", () 
   });
 });
 
-// ── account_disabled contract (RFC #4063 gap 3) ────────────────────
+// ── account_disabled 契约（RFC #4063 的第 3 项缺口） ──
 
 describe("getServerSideUser — account_disabled contract", () => {
   let saved: EnvSnapshot;
@@ -251,9 +251,9 @@ describe("getServerSideUser — account_disabled contract", () => {
   });
 });
 
-// ── email contract ─────────────────────────────────────────────────
+// 电子邮件合同 QQ
 
-// Each address is one the backend registers with EmailStr and returns from
+// 每个地址都是一个后端的 EmailStr 登记册，并返回
 // /auth/me as shown (IDN domains come back in Unicode).
 const BACKEND_ACCEPTED_EMAILS = [
   "a&b@example.com",
@@ -335,7 +335,7 @@ describe("userSchema email", () => {
   });
 });
 
-// ── system_role contract (RFC #4063 gap 2) ─────────────────────────
+// ── system_role 契约（RFC #4063 的第 2 项缺口） ──
 
 describe("userSchema system_role", () => {
   test("accepts a provider-configured custom role verbatim", () => {

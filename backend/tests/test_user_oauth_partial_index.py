@@ -105,7 +105,7 @@ async def test_oauth_identity_uniqueness_enforced_end_to_end():
         with pytest.raises(ValueError, match="OAuth account already linked"):
             await repo.create_user(duplicate)
 
-        # two plain-password accounts (NULL, NULL) must coexist without conflict
+        # 两个普通字账户 NULL, NULL 必须共存，不得有冲突
         plain_a = User(
             id=uuid.uuid4(),
             email="plain-a@example.com",
@@ -129,7 +129,7 @@ async def test_oauth_identity_uniqueness_enforced_end_to_end():
             token_version=0,
         )
         await repo.create_user(plain_a)
-        await repo.create_user(plain_b)  # must not raise
+        await repo.create_user(plain_b)  # 不得举起
     finally:
         async with engine.begin() as conn:
             await conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))

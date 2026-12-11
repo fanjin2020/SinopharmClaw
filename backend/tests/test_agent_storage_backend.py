@@ -38,7 +38,7 @@ def _cfg(agent_backend: str, db_backend: str, sqlite_dir: str = "/tmp/agent-stor
     )
 
 
-# -- make_agent_store selection --------------------------------------------
+# -- 选择 make_agent_store --
 
 
 def test_file_is_the_default_backend():
@@ -54,7 +54,7 @@ def test_db_backend_on_memory_database_is_rejected():
         make_agent_store(_cfg("db", "memory"))
 
 
-# -- startup validation (deps) ---------------------------------------------
+# --启动验证(分解) ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_validation_rejects_db_on_memory_database():
@@ -63,8 +63,8 @@ def test_validation_rejects_db_on_memory_database():
 
 
 def test_validation_allows_file_and_db_on_sql(tmp_path):
-    _validate_agent_storage(_cfg("file", "memory"))  # no raise
-    _validate_agent_storage(_cfg("db", "sqlite", str(tmp_path)))  # no raise
+    _validate_agent_storage(_cfg("file", "memory"))  # 无加薪
+    _validate_agent_storage(_cfg("db", "sqlite", str(tmp_path)))  # 无加薪
 
 
 def test_validation_warns_on_file_under_multiworker_postgres(monkeypatch, caplog):
@@ -78,7 +78,7 @@ def test_validation_warns_on_file_under_multiworker_postgres(monkeypatch, caplog
     assert any("not visible across workers" in r.message for r in caplog.records)
 
 
-# -- importer: file layout → db --------------------------------------------
+# -- 导入器将文件布局迁入数据库 --
 
 
 @pytest.fixture()
@@ -110,8 +110,8 @@ def _patch_importer(monkeypatch, cfg):
     async def _noop_init(_):
         return None
 
-    # Pre-create the schema (stand in for the alembic bootstrap the real run
-    # does, which also creates the sqlite directory).
+    # 预创建 schema( 代表真实运行时的
+    # alembic 靴子， 也创建 sqlite 目录)。
     pathlib.Path(cfg.database.sqlite_dir).mkdir(parents=True, exist_ok=True)
     engine = create_engine(cfg.database.app_sync_sqlalchemy_url)
     Base.metadata.create_all(engine, tables=[AgentRow.__table__, ManagedSubagentRow.__table__])
@@ -144,7 +144,7 @@ def test_importer_is_idempotent(file_home, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["migrate_agents_to_db"])
 
     assert importer.main() == 0
-    # Second run must not raise on the already-present rows.
+    # 第二次比赛不得在已经到来的一行中进行。
     assert importer.main() == 0
     dest = SqlAgentStore(cfg.database.app_sync_sqlalchemy_url)
     assert len(dest.list_all()) == 2
@@ -192,8 +192,8 @@ def test_legacy_source_only_blocks_file_backed_updates(tmp_path, monkeypatch, ba
     load_agents_api_config_from_dict({"enabled": True})
     try:
         if backend == "db":
-            # Real file discovery, import and SQL writes; only the unrelated
-            # schema bootstrap is replaced by the fixture's real SQLite DDL.
+            # 真实文件的发现，导入和 SQL 写作。只有无关的"计
+            # 划"靴子被测试夹具真实 SQLite DDL 所取代。
             importer = _patch_importer(monkeypatch, cfg)
             monkeypatch.setattr(sys, "argv", ["migrate_agents_to_db"])
             assert importer.main() == 0
@@ -263,18 +263,18 @@ def test_read_free_functions_dispatch_to_db_backend(file_home, monkeypatch):
     DB, not from node-local files — so on-disk agents are invisible and db agents
     are visible everywhere."""
     cfg = _cfg("db", "sqlite", str(file_home / "db"))
-    _patch_importer(monkeypatch, cfg)  # creates the schema
+    _patch_importer(monkeypatch, cfg)  # 创建计划
     monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: cfg)
 
     from deerflow.config.agents_config import list_custom_agents, load_agent_config, load_agent_soul
 
-    # The file store seeded 'reviewer'/'planner' on disk; the db is empty, so
-    # the free functions (now db-backed) do not see them.
+    # 文件商店在磁盘上种子了"审查者"/"计划者";
+    # db是空的，因此自由函数(现在的db后置)看不到。
     assert list_custom_agents(user_id="u1") == []
     with pytest.raises(FileNotFoundError):
         load_agent_config("reviewer", user_id="u1")
 
-    # An agent written to the shared db is visible through the same free functions.
+    # 给共享db写作的一通智能体通过相同的自由函数可见。
     SqlAgentStore(cfg.database.app_sync_sqlalchemy_url).create("dbonly", {"name": "dbonly", "description": "shared"}, "db soul", user_id="u1")
     assert [c.name for c in list_custom_agents(user_id="u1")] == ["dbonly"]
     assert load_agent_config("dbonly", user_id="u1").description == "shared"
@@ -282,10 +282,10 @@ def test_read_free_functions_dispatch_to_db_backend(file_home, monkeypatch):
 
 
 def test_file_create_race_maps_file_exists_to_agent_exists(tmp_path, monkeypatch):
-    # TOCTOU: the existence guard passes (no agent yet), but a concurrent create
-    # wins the race so mkdir(exist_ok=False) raises FileExistsError. The store
-    # must translate that to AgentExistsError so the router returns 409, not a
-    # generic 500 — matching SqlAgentStore's IntegrityError path.
+    # TOCTOU:存在后卫(尚未通过智能体),但同时产生的一个创造者赢得了比赛，所以mkdir
+    # exist_ok = False )上升 FileExistsError. 商店
+    # 必须将此译为 AgentExistsError,所以路由器返回了409,而不是一个通用的
+    # 500——匹配 SqlAgentStore 's IntegrityError 路径。
     import pathlib
 
     from deerflow.persistence.agents.base import AgentExistsError
@@ -305,7 +305,7 @@ def test_file_create_race_maps_file_exists_to_agent_exists(tmp_path, monkeypatch
         fs.create("racy", {"name": "racy"}, "soul", user_id="u1")
 
 
-# -- graph-subprocess config resolution (db backend's core cross-process invariant) --
+# - 图形子进程配置分辨率(db后端的核心跨进程不变量) --
 
 
 def _write_min_config(path, extra: dict) -> None:
@@ -332,10 +332,10 @@ def test_get_agent_store_resolves_db_backend_from_on_disk_config(tmp_path, monke
     _write_min_config(cfg_path, {"agent_storage": {"backend": "db"}, "database": {"backend": "sqlite", "sqlite_dir": str(tmp_path / "db")}})
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(cfg_path))
     try:
-        reset_app_config()  # force a fresh read from the on-disk file
+        reset_app_config()  # 强制从磁盘上的文件读取新内容
         assert isinstance(get_agent_store(), SqlAgentStore)
     finally:
-        reset_app_config()  # don't leak the custom config into other tests
+        reset_app_config()  # 不要把自定义配置泄露到其他测试中
 
 
 def test_get_agent_store_falls_back_to_file_without_config(tmp_path, monkeypatch):
@@ -397,7 +397,7 @@ def test_get_agent_store_propagates_malformed_yaml(tmp_path, monkeypatch):
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(cfg_path))
     try:
         reset_app_config()
-        with pytest.raises(yaml.YAMLError):  # ParserError/ScannerError, previously swallowed
+        with pytest.raises(yaml.YAMLError):  # ParserError / ScannerError,以前吞咽。
             get_agent_store()
     finally:
         reset_app_config()
@@ -417,9 +417,9 @@ def test_get_agent_store_does_not_fallback_when_extensions_config_is_missing(tmp
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(tmp_path / "missing-extensions.json"))
     try:
         reset_app_config()
-        # Startup scenario: an already-loaded extensions singleton would keep
-        # its last-known-good copy when the file disappears, so clear it to
-        # exercise the first load, which must still fail loudly.
+        # 启动方案:一个已经装入的扩展单通在文件
+        # 消失后会保留其最后已知的好副本，这样清晰
+        # 地进行第一次装入，这仍然必须大声失败。
         reset_extensions_config()
         with pytest.raises(FileNotFoundError, match="Extensions config"):
             get_agent_store()

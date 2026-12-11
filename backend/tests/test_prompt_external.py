@@ -25,8 +25,8 @@ from deerflow.agents.memory.backends.deermem.deermem.core.prompt import (
 
 
 def test_load_prompt_returns_bundled_defaults() -> None:
-    # The injected text sections are non-empty, carry their role line, and
-    # preserve .format placeholders. (memory_update is chat, tested below.)
+    # 被注入的文本部分是非空的，带有其角色行，并保存.format
+    # 占位符。 memory_update 是聊天，下面测试。
     sr = load_prompt("staleness_review")
     assert "Staleness Review" in sr
     assert "{stale_facts}" in sr
@@ -42,8 +42,8 @@ def test_load_prompt_returns_bundled_defaults() -> None:
 
 
 def test_shim_constants_equal_load_prompt_default() -> None:
-    # The injected-section shim aliases each load the bundled default
-    # (byte-identical), so updater.py's ``CONST.format(...)`` behaves unchanged.
+    # 被注入的 shim 区别名每个装入捆绑的默认值(字节-同),所以 updater.py
+    # 's ``CONST.format(...)`` 的行为没有改变。
     assert STALENESS_REVIEW_PROMPT == load_prompt("staleness_review")
     assert CONSOLIDATION_PROMPT == load_prompt("consolidation")
     assert FACT_EXTRACTION_PROMPT == load_prompt("fact_extraction")
@@ -55,32 +55,32 @@ def test_load_prompt_missing_raises() -> None:
 
 
 def test_load_prompt_custom_prompts_dir(tmp_path: Path) -> None:
-    # prompts_dir (global override): a custom default file wins over bundled.
+    # prompts_dir (全局覆寫):一个自定义默认文件胜过捆绑。
     (tmp_path / "memory_update.yaml").write_text('format: text\nversion: "9.9"\ntemplate: |\n  CUSTOM GLOBAL PROMPT\n', encoding="utf-8")
     result = load_prompt("memory_update", prompts_dir=str(tmp_path))
     assert "CUSTOM GLOBAL PROMPT" in result
-    # A name with no file in the custom dir -> FileNotFoundError (no fallback to bundled).
+    # 自定义 dir - > FileNotFoundError (没有回退 ) 中没有文件的名称来捆绑)。
     with pytest.raises(FileNotFoundError):
         load_prompt("staleness_review", prompts_dir=str(tmp_path))
 
 
 def test_load_prompt_agent_override_resolves(tmp_path: Path) -> None:
-    # agent_name override: {prompts_dir}/{agent_name}/{name}.yaml wins over the
-    # default {prompts_dir}/{name}.yaml; absent override falls back to default.
+    # agent_name 超接: { prompts_dir }/{ agent_name }}/{名}
+    # .yaml胜过默认的{ prompts_dir }/{名}. yaml; 缺席的超接会回落到默认状态。
     (tmp_path / "memory_update.yaml").write_text('format: text\nversion: "1.0"\ntemplate: |\n  DEFAULT PROMPT\n', encoding="utf-8")
     (tmp_path / "researcher").mkdir()
     (tmp_path / "researcher" / "memory_update.yaml").write_text('format: text\nversion: "1.0"\ntemplate: |\n  RESEARCHER-SPECIFIC PROMPT\n', encoding="utf-8")
-    # Agent "researcher" has an override -> custom template.
+    # 智能体"研究者"有一个超标->自定义模板。
     assert "RESEARCHER-SPECIFIC PROMPT" in load_prompt("memory_update", agent_name="researcher", prompts_dir=str(tmp_path))
-    # Agent "other" has no override dir -> falls back to the default.
+    # 智能体 "other" 没有覆盖 dir - > 回到默认状态。
     assert "DEFAULT PROMPT" in load_prompt("memory_update", agent_name="other", prompts_dir=str(tmp_path))
-    # "researcher" override does NOT leak into "other" (isolation).
+    # "研究者"的超接功能确实 NOT 会被泄露到"其他"(同化).
     other = load_prompt("memory_update", agent_name="other", prompts_dir=str(tmp_path))
     assert "RESEARCHER-SPECIFIC" not in other
 
 
 def test_load_prompt_messages_returns_system_user() -> None:
-    # Chat form: system (static rules) + user (dynamic placeholders).
+    # 聊天形式:系统(静态规则)+用户(动态占位符).
     variables = {
         "current_memory": "CM-VAL",
         "conversation": "CONV-VAL",
@@ -92,12 +92,12 @@ def test_load_prompt_messages_returns_system_user() -> None:
     assert len(messages) == 2
     assert isinstance(messages[0], SystemMessage)
     assert isinstance(messages[1], HumanMessage)
-    # System carries the static rules + JSON schema (single braces after .format).
+    # 系统携带了静态规则+ JSON schema(.format后单接接).
     assert "memory management system" in messages[0].content
     assert '"user": {' in messages[0].content
     assert "{{" not in messages[0].content
     assert "Return ONLY valid JSON" in messages[0].content
-    # User carries the 5 dynamic placeholders, all substituted.
+    # 用户携带5个动态占位符，全部被替换。
     assert "CM-VAL" in messages[1].content
     assert "CONV-VAL" in messages[1].content
     assert "CH-VAL" in messages[1].content
@@ -107,8 +107,8 @@ def test_load_prompt_messages_returns_system_user() -> None:
 
 
 def test_load_prompt_messages_system_byte_stable_across_vars() -> None:
-    # The system message has no variables -> renders byte-identical regardless of
-    # the per-call vars (prefix-cache friendly, mirrors lead agent's static system).
+    # 系统消息没有变量 - > 使字节- 等同， 不管每声调的
+    # vars (前缀- cache 友好， 镜像铅智能体的静态系统)。
     vars_a = {
         "current_memory": "AAA",
         "conversation": "AAA",
@@ -126,12 +126,12 @@ def test_load_prompt_messages_system_byte_stable_across_vars() -> None:
     sys_a = load_prompt_messages("memory_update", vars_a)[0].content
     sys_b = load_prompt_messages("memory_update", vars_b)[0].content
     assert sys_a == sys_b
-    # And neither contains the per-call values (vars are in user, not system).
+    # 并且也没有包含每叫值(vars在用户中，而不是系统).
     assert "AAA" not in sys_a
     assert "BBB" not in sys_b
 
 
 def test_load_prompt_messages_missing_raises() -> None:
-    # No chat yaml for staleness_review -> FileNotFoundError.
+    # 不得聊天 staleness_review -> FileNotFoundError.
     with pytest.raises(FileNotFoundError):
         load_prompt_messages("staleness_review", {})

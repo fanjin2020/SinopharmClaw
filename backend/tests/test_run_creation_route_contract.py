@@ -8,8 +8,8 @@ from pathlib import Path
 
 ROUTERS_DIR = Path(__file__).resolve().parent.parent / "app" / "gateway" / "routers"
 
-# These scheduled-task mutations create or re-enable work that the background
-# scheduler later launches through the normal Gateway run lifecycle.
+# 这些被安排的任务突变创造了或重新启用的工作，
+# 而后背景调度器通过正常网关运行生命周期而发射。
 SCHEDULED_RUN_ENABLING_HANDLERS = {
     "create_scheduled_task",
     "update_scheduled_task",

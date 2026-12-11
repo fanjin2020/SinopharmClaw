@@ -54,7 +54,7 @@ def test_resolves_configured_backend(manager_class: str, expected: type[MemoryMa
     set_memory_config(MemoryConfig(manager_class=manager_class))
     manager = get_memory_manager()
     assert isinstance(manager, expected)
-    # singleton: a second call returns the same instance
+    # 单通: 二通调回同一实例
     assert get_memory_manager() is manager
 
 
@@ -73,7 +73,7 @@ def test_noop_runs_with_empty_memory() -> None:
     assert manager.get_context(user_id="u") == ""
     assert manager.search("anything") == []
     assert manager.get_memory(user_id="u") == {"facts": []}
-    # writes are no-ops; memory stays empty
+    # 写入为无。 记忆保持空
     manager.add("t", [], agent_name=None, user_id="u")
     manager.add_nowait("t", [], agent_name=None, user_id="u")
     assert manager.get_memory(user_id="u") == {"facts": []}
@@ -86,7 +86,7 @@ def test_tier3_hooks_have_defaults_noop_inherits() -> None:
     it supports (covered elsewhere)."""
     set_memory_config(MemoryConfig(manager_class="noop"))
     noop = get_memory_manager()
-    assert noop.warm() is None  # inherited default (nothing to warm)
+    assert noop.warm() is None  # 继承默认值( 无任何温暖)
     with pytest.raises(NotImplementedError):
         noop.reload_memory(user_id="u")
     with pytest.raises(NotImplementedError):
@@ -101,9 +101,9 @@ def test_tier3_hooks_have_defaults_noop_inherits() -> None:
 def test_deermem_search_works_delete_export_are_stubs() -> None:
     set_memory_config(MemoryConfig(manager_class="deermem"))
     deermem = get_memory_manager()
-    # search is implemented (substring match) -- returns a list, does not raise.
+    # 搜索已执行( substring match) -- -- 返回列表， 不提高。
     assert isinstance(deermem.search("q", user_id="u"), list)
-    # delete_memory / export_memory remain unimplemented stubs this phase.
+    # delete_memory / export_memory 仍未执行，使这一阶段的工作停滞不前。
     with pytest.raises(NotImplementedError):
         deermem.delete_memory(user_id="u")
     with pytest.raises(NotImplementedError):
@@ -133,8 +133,8 @@ def test_migration_drops_file_style_legacy_storage_path(caplog) -> None:
     with caplog.at_level("WARNING", logger="deerflow.config.memory_config"):
         load_memory_config_from_dict({"storage_path": "memory.json", "max_facts": 50})
     cfg = get_memory_config()
-    assert "storage_path" not in cfg.backend_config  # file-style dropped
-    assert cfg.backend_config.get("max_facts") == 50  # non-file legacy still migrates
+    assert "storage_path" not in cfg.backend_config  # 文件样式已删除
+    assert cfg.backend_config.get("max_facts") == 50  # 仍在迁移的非文件遗留
     assert any("looks like a file path" in r.message for r in caplog.records)
 
 
@@ -149,7 +149,7 @@ def test_empty_storage_path_factory_injects_runtime_home(tmp_path, monkeypatch) 
     manager = get_memory_manager()
     assert Path(manager._config.storage_path) == tmp_path
     manager.create_fact("hello", user_id="u1", agent_name="test-agent")
-    # per-user dir created under the injected runtime_home root
+    # 在注入的根下创建的每个用户目录 runtime_home
     user_dirs = [p.name for p in (tmp_path / "users").iterdir() if p.is_dir()]
     assert len(user_dirs) == 1
 
@@ -189,7 +189,7 @@ def test_deermem_shutdown_flush_drains_a_pending_update() -> None:
     reset_memory_manager()
     set_memory_config(MemoryConfig(manager_class="deermem"))
     deermem = get_memory_manager()
-    # Inject a mock updater so no real LLM call is made; both items "succeed".
+    # 输入 a 模拟更新器，所以没有真实 LLM 调用。 两个项目"成功".
     mock_updater = MagicMock()
     mock_updater.update_memory.return_value = True
     deermem._queue._updater = mock_updater

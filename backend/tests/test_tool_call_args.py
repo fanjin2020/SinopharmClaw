@@ -59,7 +59,7 @@ class TestRewriteToolCallArgs:
 
         rewritten = rewrite_tool_call_args(message, {"call-1": NEW_ARGS})
 
-        # AIMessage validation copies tool-call dicts at construction, so identity is against the message's own list.
+        # AIMessage验证复制了构建时的工具调用命令，所以身份与消息自己的列表相悖。
         assert rewritten.tool_calls[1] is message.tool_calls[1]
         assert rewritten.tool_calls[1]["args"] == other["args"]
         assert rewritten.tool_calls[0]["args"] == NEW_ARGS
@@ -300,7 +300,7 @@ class TestProviderSerializers:
         from langchain_anthropic.chat_models import _format_messages
 
         rewritten = rewrite_tool_call_args(_v1_message(), {"call-1": NEW_ARGS})
-        # Mirrors ChatAnthropic._get_request_payload's v1 translation step.
+        # 镜像 ChatAnthropic. get_ request_pailload's v1 翻译步骤。
         tcs = [{"type": "tool_call", "name": tc["name"], "args": tc["args"], "id": tc.get("id")} for tc in rewritten.tool_calls]
         translated = rewritten.model_copy(update={"content": _convert_from_v1_to_anthropic(rewritten.content, tcs, "anthropic")})
 
@@ -339,7 +339,7 @@ class TestResponseChainInvalidation:
         assert rewritten[2].tool_calls[0]["args"] == NEW_ARGS
         assert rewritten[0] is messages[0]
         assert rewritten[3] is messages[3]
-        # Stored history keeps its chain ids and arguments.
+        # 被存储的历史保持其链式的ID和参数。
         assert messages[1].response_metadata["id"] == "resp_a"
         assert messages[2].response_metadata["id"] == "resp_b"
         assert messages[4].response_metadata["id"] == "resp_c"
@@ -433,7 +433,7 @@ class TestPairToolCallResults:
 
     def test_non_ai_messages_and_non_dict_calls_are_ignored(self):
         ai = AIMessage(content="", tool_calls=[self._call("call-1")])
-        ai.tool_calls.append("not-a-dict")  # malformed provider payload
+        ai.tool_calls.append("not-a-dict")  # 畸形提供方请求数据
 
         occurrences = pair_tool_call_results([HumanMessage(content="go"), ToolMessage(content="stray", tool_call_id="call-9"), ai])
 
@@ -441,7 +441,7 @@ class TestPairToolCallResults:
 
     def test_accessors_tolerate_malformed_calls(self):
         ai = AIMessage(content="", tool_calls=[self._call("call-1")])
-        # Malformed provider payloads can only get here past construction-time validation.
+        # 变形提供方有效载荷只能在这里获得过去的施工时间验证。
         ai.tool_calls[0]["args"] = "not-a-dict"
         del ai.tool_calls[0]["name"]
 
@@ -540,10 +540,10 @@ class TestDuplicateIdsWithinOneMessage:
 
     def test_message_with_only_duplicated_ids_passes_through_by_identity(self):
         message = self._message()
-        message.tool_calls.pop()  # leave the two ``dup`` calls only
+        message.tool_calls.pop()  # 仅保留两个 ``dup``
 
         assert rewrite_messages_tool_call_args([message], lambda _m, tool_call: {"content": "[elided]"}) is None
-        assert rewrite_tool_call_args(message, {"dup": {"content": "[elided]"}}) is not message  # the low-level rewriter itself stays id-keyed
+        assert rewrite_tool_call_args(message, {"dup": {"content": "[elided]"}}) is not message  # 低级重写器本身仍保持 id- key 键
 
     def test_unhashable_sibling_id_neither_crashes_nor_blocks_the_rewrite(self):
         """Review on #5374 (round 3): a list/dict id from a malformed payload must be skipped, not hashed."""

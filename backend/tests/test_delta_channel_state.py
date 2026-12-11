@@ -289,7 +289,7 @@ def _delta_channel(schema: type) -> DeltaChannel:
 def test_snapshot_frequency_parametrizes_delta_schema() -> None:
     schema = get_thread_state_schema("delta", 250)
     assert _delta_channel(schema).snapshot_frequency == 250
-    # Cached per frequency, and the default keeps DeltaThreadState identity.
+    # 每频率缓存，而默认保留了 DeltaThreadState 身份。
     assert get_thread_state_schema("delta", 250) is schema
     assert get_thread_state_schema("delta") is DeltaThreadState
     assert get_thread_state_schema("delta", 10) is DeltaThreadState
@@ -300,7 +300,7 @@ def test_frozen_snapshot_frequency_drives_default_delta_schema(monkeypatch: pyte
 
     monkeypatch.setattr(checkpoint_mode, "_frozen_checkpoint_snapshot_frequency", 500)
     assert _delta_channel(get_thread_state_schema("delta")).snapshot_frequency == 500
-    # An explicit argument always wins over the frozen value.
+    # 明确的论点总是胜过被冻结的价值。
     assert _delta_channel(get_thread_state_schema("delta", 250)).snapshot_frequency == 250
 
 

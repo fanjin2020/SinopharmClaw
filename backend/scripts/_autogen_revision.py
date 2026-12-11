@@ -48,8 +48,8 @@ MIGRATIONS_DIR = BACKEND_DIR / "packages/harness/deerflow/persistence/migrations
 def _alembic_config(url: str) -> Config:
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
-    # Shared with ``bootstrap._alembic_safe_url`` so the ConfigParser ``%``
-    # interpolation rule lives in one place.
+    # 与 ``bootstrap._alembic_safe_url``
+    # 同住，所以 ConfigParser ``%`` 插法统治在一个地方。
     cfg.set_main_option("sqlalchemy.url", _escape_url_for_alembic(url))
     return cfg
 

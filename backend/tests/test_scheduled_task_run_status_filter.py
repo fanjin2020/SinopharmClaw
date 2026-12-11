@@ -36,7 +36,7 @@ async def history(monkeypatch):
         async with engine.begin() as connection:
             await connection.run_sync(ScheduledTaskRow.__table__.create)
             await connection.run_sync(ScheduledTaskRunRow.__table__.create)
-            # History rows join their durable run for token totals and summaries.
+            # 历史行加入其持久跑步，以表示总计和摘要。
             await connection.run_sync(RunRow.__table__.create)
         sf = async_sessionmaker(engine, expire_on_commit=False)
         async with sf() as session:

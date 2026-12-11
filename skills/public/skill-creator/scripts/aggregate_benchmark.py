@@ -87,7 +87,7 @@ def load_run_results(benchmark_dir: Path) -> dict:
     Returns dict keyed by config name (e.g. "with_skill"/"without_skill",
     or "new_skill"/"old_skill"), each containing a list of run results.
     """
-    # Support both layouts: eval dirs directly under benchmark_dir, or under runs/
+    # 支持两种布局: eval dirs 直接在 benchmark_dir 下， 或运行/ 下
     runs_dir = benchmark_dir / "runs"
     if runs_dir.exists():
         search_dir = runs_dir
@@ -113,11 +113,11 @@ def load_run_results(benchmark_dir: Path) -> dict:
             except ValueError:
                 eval_id = eval_idx
 
-        # Discover config directories dynamically rather than hardcoding names
+        # 动态地发现配置目录而不是硬编码名称
         for config_dir in sorted(eval_dir.iterdir()):
             if not config_dir.is_dir():
                 continue
-            # Skip non-config directories (inputs, outputs, etc.)
+            # 跳过非配置目录( 输入、 输出等)
             if not list(config_dir.glob("run-*")):
                 continue
             config = config_dir.name
@@ -139,7 +139,7 @@ def load_run_results(benchmark_dir: Path) -> dict:
                     print(f"Warning: Invalid JSON in {grading_file}: {e}")
                     continue
 
-                # Extract metrics
+                # 提取参数
                 result = {
                     "eval_id": eval_id,
                     "run_number": run_number,
@@ -149,7 +149,7 @@ def load_run_results(benchmark_dir: Path) -> dict:
                     "total": grading.get("summary", {}).get("total", 0),
                 }
 
-                # Read recorded tokens independently of the grading duration.
+                # 与分级时间无关的读取已记录的符号。
                 timing = grading.get("timing", {})
                 result["time_seconds"] = timing.get("total_duration_seconds", 0.0)
                 timing_file = run_dir / "timing.json"
@@ -167,22 +167,22 @@ def load_run_results(benchmark_dir: Path) -> dict:
                 except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
                     print(f"Warning: Unable to read timing data in {timing_file}: {e}")
 
-                # Extract metrics if available
+                # 可用的提取参数
                 metrics = grading.get("execution_metrics", {})
                 result["tool_calls"] = metrics.get("total_tool_calls", 0)
-                # Keep the legacy proxy only when no token count was recorded.
+                # 只有在没有记录到任何符号数时，才保留遗留的代理。
                 if result.get("tokens") is None:
                     result["tokens"] = metrics.get("output_chars", 0)
                 result["errors"] = metrics.get("errors_encountered", 0)
 
-                # Extract expectations — viewer requires fields: text, passed, evidence
+                # 提取期望——查看器需要字段:文本，通过，证据
                 raw_expectations = grading.get("expectations", [])
                 for exp in raw_expectations:
                     if "text" not in exp or "passed" not in exp:
                         print(f"Warning: expectation in {grading_file} missing required fields (text, passed, evidence): {exp}")
                 result["expectations"] = raw_expectations
 
-                # Extract notes from user_notes_summary
+                # 摘录 user_notes_summary 的注释
                 notes_summary = grading.get("user_notes_summary", {})
                 notes = []
                 notes.extend(notes_summary.get("uncertainties", []))
@@ -225,7 +225,7 @@ def aggregate_results(results: dict) -> dict:
             "tokens": calculate_stats(token_counts)
         }
 
-    # Calculate delta between the first two configs (if two exist)
+    # 计算前两个配置之间的三角形( 如果有两个)
     if len(configs) >= 2:
         primary = run_summary.get(configs[0], {})
         baseline = run_summary.get(configs[1], {})
@@ -253,7 +253,7 @@ def generate_benchmark(benchmark_dir: Path, skill_name: str = "", skill_path: st
     results = load_run_results(benchmark_dir)
     run_summary = aggregate_results(results)
 
-    # Build runs array for benchmark.json
+    # 构建运行数组 benchmark.json
     runs = []
     for config in results:
         for result in results[config]:
@@ -275,7 +275,7 @@ def generate_benchmark(benchmark_dir: Path, skill_name: str = "", skill_path: st
                 "notes": result["notes"]
             })
 
-    # Determine eval IDs from results
+    # 确定结果的 eval ID 值
     eval_ids = sorted(set(
         r["eval_id"]
         for config in results.values()
@@ -294,7 +294,7 @@ def generate_benchmark(benchmark_dir: Path, skill_name: str = "", skill_path: st
         },
         "runs": runs,
         "run_summary": run_summary,
-        "notes": []  # To be filled by analyzer
+        "notes": []  # 由分析器填充
     }
 
     return benchmark
@@ -305,7 +305,7 @@ def generate_markdown(benchmark: dict) -> str:
     metadata = benchmark["metadata"]
     run_summary = benchmark["run_summary"]
 
-    # Determine config names (excluding "delta")
+    # 确定配置名称( 不包括“ delta ”)
     configs = [k for k in run_summary if k != "delta"]
     config_a = configs[0] if len(configs) >= 1 else "config_a"
     config_b = configs[1] if len(configs) >= 2 else "config_b"
@@ -329,22 +329,22 @@ def generate_markdown(benchmark: dict) -> str:
     b_summary = run_summary.get(config_b, {})
     delta = run_summary.get("delta", {})
 
-    # Format pass rate
+    # 格式化通过率
     a_pr = a_summary.get("pass_rate", {})
     b_pr = b_summary.get("pass_rate", {})
     lines.append(f"| Pass Rate | {a_pr.get('mean', 0)*100:.0f}% ± {a_pr.get('stddev', 0)*100:.0f}% | {b_pr.get('mean', 0)*100:.0f}% ± {b_pr.get('stddev', 0)*100:.0f}% | {delta.get('pass_rate', '—')} |")
 
-    # Format time
+    # 格式化时间
     a_time = a_summary.get("time_seconds", {})
     b_time = b_summary.get("time_seconds", {})
     lines.append(f"| Time | {a_time.get('mean', 0):.1f}s ± {a_time.get('stddev', 0):.1f}s | {b_time.get('mean', 0):.1f}s ± {b_time.get('stddev', 0):.1f}s | {delta.get('time_seconds', '—')}s |")
 
-    # Format tokens
+    # 格式化符号
     a_tokens = a_summary.get("tokens", {})
     b_tokens = b_summary.get("tokens", {})
     lines.append(f"| Tokens | {a_tokens.get('mean', 0):.0f} ± {a_tokens.get('stddev', 0):.0f} | {b_tokens.get('mean', 0):.0f} ± {b_tokens.get('stddev', 0):.0f} | {delta.get('tokens', '—')} |")
 
-    # Notes section
+    # 注解节
     if benchmark.get("notes"):
         lines.extend([
             "",
@@ -388,10 +388,10 @@ def main():
         print(f"Directory not found: {args.benchmark_dir}")
         sys.exit(1)
 
-    # Generate benchmark
+    # 生成基准
     benchmark = generate_benchmark(args.benchmark_dir, args.skill_name, args.skill_path)
 
-    # Determine output paths
+    # 确定输出路径
     output_json = args.output or (args.benchmark_dir / "benchmark.json")
     output_md = output_json.with_suffix(".md")
 
@@ -406,7 +406,7 @@ def main():
         f.write(markdown)
     print(f"Generated: {output_md}")
 
-    # Print summary
+    # 打印摘要
     run_summary = benchmark["run_summary"]
     configs = [k for k in run_summary if k != "delta"]
     delta = run_summary.get("delta", {})

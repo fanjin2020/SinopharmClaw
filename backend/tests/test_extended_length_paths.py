@@ -29,8 +29,8 @@ from deerflow.utils import host_paths
     ],
 )
 def test_windows_extended_spelling(monkeypatch, raw, expected):
-    # Patch this module's OS binding, never the process-wide os.name (pathlib
-    # and pytest need to keep using the actual host's path implementation).
+    # 补丁此模块的 OS 绑定，永不全过程 os.name
+    # (路径和pytest需要继续使用实际主机路径执行).
     monkeypatch.setattr(host_paths, "os", SimpleNamespace(name="nt", path=ntpath))
     assert str(host_paths.extended_length_path(Path(raw))) == expected
 

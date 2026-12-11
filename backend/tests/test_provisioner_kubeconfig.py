@@ -24,7 +24,7 @@ def test_wait_for_kubeconfig_accepts_file(tmp_path, provisioner_module):
 
     provisioner_module.KUBECONFIG_PATH = str(kubeconfig_file)
 
-    # Should return immediately without raising.
+    # 立即回来，不要养活他
     provisioner_module._wait_for_kubeconfig(timeout=1)
 
 

@@ -118,12 +118,12 @@ async def test_telemetry_failure_does_not_affect_call_or_event(monkeypatch):
     monkeypatch.setattr("deerflow.runtime.journal._rendered_request_size", explode)
     monkeypatch.setattr("deerflow.runtime.journal._llm_caller_category", explode)
     rid = uuid4()
-    journal.on_chat_model_start({}, [[HumanMessage(content="hi")]], run_id=rid, tags=["lead_agent"])  # must not raise
+    journal.on_chat_model_start({}, [[HumanMessage(content="hi")]], run_id=rid, tags=["lead_agent"])  # 不得举起
     usage = {"input_tokens": 3, "output_tokens": 2, "total_tokens": 5}
-    journal.on_llm_end(_response(usage=usage), run_id=rid, tags=["lead_agent"])  # must not raise
+    journal.on_llm_end(_response(usage=usage), run_id=rid, tags=["lead_agent"])  # 不得举起
 
     (event,) = await _events(journal, store, "llm.ai.response")
-    assert event["metadata"]["usage"] == usage  # pre-existing fields intact
+    assert event["metadata"]["usage"] == usage  # 原已存在的字段完整无损
     assert event["metadata"]["caller"] == "lead_agent"
     assert "langchain_run_id" not in event["metadata"]
     assert journal._total_tokens == 5
@@ -143,7 +143,7 @@ async def test_llm_error_without_prior_start_records_unavailable_request_size():
     assert meta["caller_category"] == "subagent"
     assert meta["error_type"] == "ValueError"
     assert meta["provider"] is None and meta["model"] is None
-    assert "request_chars" not in meta  # unavailable, not fabricated
+    assert "request_chars" not in meta  # 无法使用，不是伪造
 
 
 @pytest.mark.anyio
@@ -164,7 +164,7 @@ async def test_replayed_on_llm_end_keeps_canonical_request_metadata(initial_usag
         metadata={"ls_provider": "anthropic", "ls_model_name": "requested-model"},
     )
     response_metadata = {"model_name": "canonical-model", "finish_reason": "stop"}
-    # The first callback has missing or zero usage; the adjacent replay fills it in.
+    # 第一个回调缺少或零使用。相邻的重放则填入。
     journal.on_llm_end(_response(usage=initial_usage, response_metadata=response_metadata), run_id=rid, parent_run_id=parent_id, tags=["lead_agent"])
     assert journal._pending_llm_response is not None
     canonical_metadata = dict(journal._pending_llm_response.events[0]["metadata"])
@@ -185,7 +185,7 @@ async def test_replayed_on_llm_end_keeps_canonical_request_metadata(initial_usag
     assert meta == {**canonical_metadata, "usage": usage, **usage}
     assert event["content"]["usage_metadata"] == usage
     assert event["content"]["response_metadata"] == response_metadata
-    assert meta["request_message_chars"] == len("question")  # canonical request size preserved
+    assert meta["request_message_chars"] == len("question")  # 保留了犬科请求大小
     assert meta["request_message_count"] == 1
     assert meta["langchain_run_id"] == str(rid)
     assert meta["langchain_parent_run_id"] == str(parent_id)
@@ -267,8 +267,8 @@ async def test_summarization_noop_detected_and_call_not_skipped():
     middleware = _summarizer("same summary")
 
     result = middleware.compact_state(_state("same summary"), runtime, force=True)
-    assert result is not None and result.summary_text == "same summary"  # behavior unchanged
-    assert middleware.model.invoke.call_count == 1  # call NOT skipped
+    assert result is not None and result.summary_text == "same summary"  # 行为不变
+    assert middleware.model.invoke.call_count == 1  # 调用 NOT 跳过
     assert middleware.summary_noop_count == 1
 
     middleware.compact_state(_state("different"), runtime, force=True)

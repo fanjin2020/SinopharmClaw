@@ -13,7 +13,7 @@ import type {
 
 export type HostServices = Omit<FrontendServices, "callBackend">;
 
-/** Namespace comes from the installed page snapshot, never from action input. */
+/** 命名空间来自已安装的页面快照，从未来自动作输入。 */
 export function bindFrontendServices(
   base: HostServices,
   entry: FrontendContribution,
@@ -59,7 +59,7 @@ async function visibleConversation(context: ConversationActionContext) {
       )
     ).values?.messages ??
     [];
-  // Reuse the export's visibility and internal-marker rules for both host slots.
+  // 重用导出时的能见度和内部标记规则，用于两个主机档。
   return JSON.parse(formatThreadAsJSON(context.thread, messages)) as {
     messages: { id?: string; type: string; content: string }[];
   };
@@ -73,7 +73,7 @@ export async function latestVisibleAnswer(context: ConversationActionContext) {
   return answer ? { id: answer.id!, text: answer.content } : null;
 }
 
-/** Resolve live routing metadata through the authenticated host API, including legacy bookmarks. */
+/** 通过认证的主机 API 解决活路由元数据，包括遗存书签。 */
 export async function openConversation(
   threadId: string,
   navigate: (path: string) => void,

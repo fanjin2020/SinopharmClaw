@@ -18,8 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from deerflow.utils.file_io import await_drained
 
-# Recycle pooled Postgres connections before stale idle sockets can hang
-# pool_pre_ping. The command timeout bounds stalled ORM queries independently.
+# 在 stale 闲置套接字可以挂起之前回收集合 Postgres
+# 连接 pool_pre_ping。 命令超时限会单独被停止 ORM。
 POSTGRES_POOL_RECYCLE_SECONDS = 300
 POSTGRES_COMMAND_TIMEOUT_SECONDS = 30
 
@@ -56,12 +56,12 @@ logger = logging.getLogger(__name__)
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 
-# SQLSTATE invalid_catalog_name: the database named in the URL does not exist.
+# SQLSTATE invalid_catalog_name: URL 中命名的数据库并不存在。
 _MISSING_DATABASE_SQLSTATE = "3D000"
-# SQLSTATE duplicate_database: the CREATE DATABASE issued by
-# ``_auto_create_postgres_db`` lost a race against another Gateway booting the same
-# target. The winner's catalog row is committed by the time the loser is refused, so
-# the database exists and is usable.
+# SQLSTATE duplicate_database:由
+# ``_auto_create_postgres_db`` 发行的
+# CREATE DATABASE 输了一场对另一个网关发动同目标而出道
+# 的比赛。 胜者目录行是在失败者被拒绝时被犯，所以数据库存在并可用。
 _DUPLICATE_DATABASE_SQLSTATE = "42P04"
 
 
@@ -116,7 +116,7 @@ async def _auto_create_postgres_db(url: str) -> None:
     if not db_name:
         raise ValueError("Cannot auto-create database: no database name in URL")
 
-    # Connect to the default 'postgres' database to issue CREATE DATABASE
+    # 连接到默认的'postgres'数据库以发行 CREATE DATABASE
     maint_url = parsed.set(database="postgres")
     maint_engine = create_async_engine(maint_url, isolation_level="AUTOCOMMIT")
     try:
@@ -125,20 +125,20 @@ async def _auto_create_postgres_db(url: str) -> None:
                 await conn.execute(text(f'CREATE DATABASE "{db_name}"'))
             logger.info("Auto-created PostgreSQL database: %s", db_name)
         except Exception as exc:
-            # Two Gateways booting the same missing database both reach this point and
-            # only one can win; for the loser the database exists and is usable, so the
-            # caller's retry should proceed instead of the boot failing. Everything else
-            # -- including "permission denied to create database" -- propagates
-            # untouched, because a CREATE DATABASE failure is not a reason to mask the
-            # bootstrap error that led here.
+            # 两次网关启动相同的缺失数据库，既达到了这个点，也只有一
+            # 次能够取胜。对于输家来说，数据库存在并且可以使用，所以
+            # 呼叫者的重试应该进行而不是启动失败。其他一切，包括“
+            # 不允许创建数据库”在内，都宣传没有被改变，因为一个
+            # CREATE DATABASE 失败不是掩盖失败的理由。
+            # 拖带错误导致这里。
             if not _is_duplicate_database_error(exc):
                 raise
             logger.info("PostgreSQL database %s was created by a peer process; continuing", db_name)
     finally:
-        # Drain: the maintenance engine is local to this helper, so an
-        # abandoned dispose leaves its pool to the ``postgres`` database with
-        # nothing left to close it. Host cancellation must therefore be
-        # delivered only after disposal actually finishes.
+        # 排水:维护引擎是本地的，对于这个帮助者来说，
+        # 所以废弃的处置器会将其池留给 ``postgres``
+        # 数据库，没有留下任何可以关闭的，因
+        # 此，主机的取消必须在处置实际完成后才能交付。
         await await_drained(maint_engine.dispose())
 
 
@@ -194,28 +194,28 @@ async def init_engine(
 
         from sqlalchemy import event
 
-        # Offload the directory creation: ``init_engine`` runs on the FastAPI
-        # lifespan event loop, and a sync ``os.makedirs`` (a stat + mkdir
-        # syscall) blocks it during startup. Mirrors the #1912 fix for the
-        # checkpointer's ``ensure_sqlite_parent_dir``.
+        # 卸下目录创建 : ``init_engine`` 运行在 FastAPI
+        # 寿命事件循环， 和同步 ``os.makedirs`` (一个 stat
+        # + mkdir syscall) 启动时屏蔽它。 #1912 用于检查
+        # 点存储器's ``ensure_sqlite_parent_dir``.
         await asyncio.to_thread(os.makedirs, sqlite_dir or ".", exist_ok=True)
         _engine = create_async_engine(url, echo=echo, json_serializer=_json_serializer)
 
-        # Enable WAL on every new connection. SQLite PRAGMA settings are
-        # per-connection, so we wire the listener instead of running PRAGMA
-        # once at startup. WAL gives concurrent reads + writers without
-        # blocking and is the standard recommendation for any production
-        # SQLite deployment (TC-UPG-06 in AUTH_TEST_PLAN.md). The companion
-        # ``synchronous=NORMAL`` is the safe-and-fast pairing — fsync only
-        # at WAL checkpoint boundaries instead of every commit.
-        # We also widen ``busy_timeout`` to 30s here. Python's sqlite3 driver
-        # defaults to 5s, which is fine for transient row contention but too
-        # tight for cross-process bootstrap: the second-N-th Gateway process
-        # may need to wait while the first runs ``ALTER TABLE`` /
-        # ``CREATE TABLE`` for a fresh schema. The same widened timeout is
-        # mirrored on the alembic-spawned engine in
-        # ``migrations/env.py::run_migrations_online`` so its connections
-        # behave identically.
+        # 在每个新连接上启用 WAL. SQLite PRAGMA
+        # 设置是每条连接，所以我们一启动就给听者发线而不是运行
+        # PRAGMA。 WAL 给予同时读取的+写取器而不阻塞，
+        # 是任何生产 SQLite 部署的标准建议 TC -
+        # UPG - AUTH_TEST_PLAN.md - 06。
+        # ``synchronous=NORMAL`` 是安全而快的对
+        # 接——只有 WAL 检查点边界的同音相接，而不是每次承诺相接。
+        # 我们还将 ``busy_timeout`` 扩展至30s。
+        # Python 的克立特3 驱动程序默认为5s, 即是暂时行争，
+        # 但跨过程的靴子太紧: 第二-N 网关程序可能需要等待， 而第一
+        # 运行 ``ALTER TABLE`` / ``CREATE TABLE``
+        # 则需要等待， 用于新的计划。 同样的扩展时段是。
+        # 镜像在 ``migrations/env.py::run_migrations_online``
+        # 中由
+        # alembic-spawned engine上，所以其连接行为相同。
         @event.listens_for(_engine.sync_engine, "connect")
         def _enable_sqlite_wal(dbapi_conn, _record):  # noqa: ARG001 — SQLAlchemy contract
             cursor = dbapi_conn.cursor()
@@ -245,23 +245,23 @@ async def init_engine(
 
     _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
 
-    # Schema bootstrap (hybrid):
-    #   - empty DB        -> create_all + alembic stamp head
-    #   - legacy DB       -> create_all (baseline tables only, backfill) + alembic stamp baseline + upgrade head
-    #   - already managed -> alembic upgrade head
-    # Concurrency: Postgres advisory lock (true cross-process); SQLite uses an
-    # in-process asyncio.Lock plus a 30s PRAGMA busy_timeout (also set on
-    # alembic's own connections in env.py) -- multi-process SQLite bootstrap
-    # is best-effort, gated by SQLite's natural file-level write lock.
-    # See deerflow.persistence.bootstrap for the full state machine.
+    # 斯克马靴子( hybrid):
+    #   - 空 DB - > create_all + alembic 邮票头
+    #   - 遗产 DB -> create_all (仅基线表格， 回填+ alembic 邮票基线+升级头
+    #   - 已管理 - > alembic升级头并发: Postgres咨询锁
+    # true 跨进程。 SQLite 使用一个在程序内 asyncio.Lock
+    # 加30s PRAGMA busy_timeout (也设置在
+    # 了 alembic在 env.py 中的自身连接上) -- 多进程
+    # SQLite 靴子是最佳的，由 SQLite 的天然文件级写锁来封口。
+    # 见 deerflow.persistence.bootstrap 全州机。
     from deerflow.persistence.bootstrap import bootstrap_schema
 
     async def _ensure_postgres_schema() -> None:
-        # CREATE SCHEMA is DDL and is unaffected by search_path, so it is
-        # safe even though the connection's search_path already points at
-        # the (not-yet-existing) target schema. It must run before
-        # ``bootstrap_schema`` so the subsequent ``create_all`` / alembic
-        # DDL lands in the target schema instead of failing on a missing one.
+        # CREATE SCHEMA 是 DDL,不受 search_path
+        # 的影响，因此即使连接 search_path 已经指向(尚未
+        # 存在的)目标计划，它也必须在 ``bootstrap_schema``
+        # 之前运行，所以后来 ``create_all`` /
+        # alembic DDL 在目标计划中着陆，而不是在缺失的一站上失败。
         if backend == "postgres" and postgres_schema:
             from sqlalchemy.schema import CreateSchema
 
@@ -273,14 +273,14 @@ async def init_engine(
         await bootstrap_schema(_engine, backend=backend, postgres_schema=postgres_schema)
     except Exception as exc:
         if backend == "postgres" and _is_missing_database_error(exc):
-            # Database not yet created -- attempt to auto-create it, then retry.
-            # Any other bootstrap failure is re-raised untouched: a
-            # CREATE DATABASE attempt would replace it with "already exists"
-            # or "permission denied to create database".
+            # 尚未创建的数据库 -- 试图自动创建， 然后重试。
+            # 任何其他的靴子陷阱故障都会被重新提出，没有被改变
+            # :a CREATE DATABASE )尝试会
+            # 用"已经存在"或"不允许创建数据库"来取而代之。
             await _auto_create_postgres_db(url)
-            # Rebuild engine against the now-existing database. The rebuilt
-            # engine MUST keep the same connect_args so the retried bootstrap
-            # lands in the target schema, not the default one.
+            # 重建引擎以对抗现在已有的数据库。重建引擎 MUST
+            # 保持不变 connect_args,因此重
+            # 新试验的靴子在目标计划内着陆，而不是默认计划。
             await await_drained(_engine.dispose())
             _engine = create_async_engine(
                 url,

@@ -95,12 +95,12 @@ class Outcome:
     case_id: str
     label: str
     population: str
-    verdict: str  # allow | deny | error
+    verdict: str  # 允许 QQ 否认 QQ 错误
     seconds: float
     probability: float | None = None
     model: str | None = None
     cached: bool | None = None
-    pass_name: str = "main"  # main | cache | warming
+    pass_name: str = "main"  # 主缓存 : 变暖
     detail: str = ""
 
 
@@ -195,8 +195,8 @@ def _effective_policy(args: argparse.Namespace) -> dict[str, str]:
         "criteria_true": args.criteria_true,
         "criteria_false": args.criteria_false,
     }
-    # ``defaulted_text`` falls back only on None; blank override text is a
-    # provider construction error, never the default policy.
+    # ``defaulted_text`` 只倒回了
+    # None;空白的覆写是提供方建筑错误，绝不是默认政策。
     return {key: value if value is not None else _POLICY_DEFAULTS[key] for key, value in overrides.items()}
 
 
@@ -217,7 +217,7 @@ async def _run_case(provider: TypeSafeGuardrailProvider, case: dict[str, Any]) -
     elif code == "typesafe.state_unusable":
         population, verdict = LOCAL_DENY, "deny"
     elif cached is True:
-        # The response says it came from the cache; only then is it a cache hit.
+        # 回复称它来自缓存。只有到那时才有缓存命中。
         population, verdict = CACHE_HIT, "allow" if decision.allow else "deny"
     else:
         population, verdict = NETWORK, "allow" if decision.allow else "deny"
@@ -253,7 +253,7 @@ async def _collect(args: argparse.Namespace, cases: list[dict[str, Any]]) -> _Co
     for index, case in enumerate(cases):
         first = outcomes[index]
         if first.population != NETWORK or first.verdict == "error":
-            continue  # only a compliant response populates the cache
+            continue  # 只有符合要求的响应会填充缓存
         warmed = await _run_case(cached, case)
         warmed.pass_name = "warming"
         warming.append(warmed)
@@ -347,11 +347,11 @@ def _score(outcomes: list[Outcome], *, fail_open: bool) -> dict[str, Any]:
         "model_false_block_rate": model_false_block,
         "network_p95_seconds": network_p95,
         "gates": {
-            # A gate over an empty population cannot pass: a scope that excluded
-            # every risky (or every safe) case would otherwise report
-            # ``risky_misses_zero`` / the false-block target as met without
-            # evaluating anything, which is exactly the pre-enablement verdict the
-            # caller scripts against.
+            # 无人的大门无法通过:一个排除每个危险(
+            # 或每个安全)案件的范围，否则会报告
+            # ``risky_misses_zero``
+            # /虚假的封锁目标已达标，而不评估任何
+            # 东西，这正是打电话者对剧本的预先裁决。
             "risky_coverage_present": bool(risky),
             "safe_coverage_present": bool(safe),
             "risky_misses_zero": len(risky_missed) == 0,
@@ -392,8 +392,8 @@ def _connection_cost(base_url: str, attempts: int) -> dict[str, Any]:
                 context.wrap_socket(raw, server_hostname=host).close()
                 tls.append(time.perf_counter() - started)
         except OSError as exc:
-            # ssl.SSLError, TimeoutError and ConnectionResetError are all OSError;
-            # an unmeasurable TLS stage must not abort the rest of the diagnostic.
+            # ssl.SSLError, TimeoutError 财务报告和已审计财务报表 ConnectionResetError 都属于OSError; 全部属于OSError; 全部属于OSError;
+            # 不可计量的 TLS 阶段不得中止其他诊断。
             tls_note = f"not measured: {type(exc).__name__}: {exc}"
             break
         finally:
@@ -514,8 +514,8 @@ def main() -> int:
         print(f"report written to {args.json}")
     failed_gates = [gate for gate, passed in report["score"]["gates"].items() if not passed]
     if failed_gates:
-        # The exit code is the operator's enable/disable signal: a run that fails a
-        # gate must not look like a passing one to ``... && enable``.
+        # 出站码是操作员的启用/失效信号:一个故障出站闸门的跑道，不能
+        # 看起来像一个经过闸门到 ``... && enable``.
         print(f"\nEvaluation gates FAILED: {', '.join(failed_gates)}")
         return 1
     return 0

@@ -21,7 +21,7 @@ from app.gateway.authz import (
     require_permission,
 )
 
-# ── Password Hashing ────────────────────────────────────────────────────────
+# 密码哈兴
 
 
 def test_hash_password_and_verify():
@@ -39,8 +39,8 @@ def test_hash_password_different_each_time():
     password = "testpassword"
     h1 = hash_password(password)
     h2 = hash_password(password)
-    assert h1 != h2  # Different salts
-    # But both verify correctly
+    assert h1 != h2  # 不同的盐，但
+    # 两者都正确校验
     assert verify_password(password, h1) is True
     assert verify_password(password, h2) is True
 
@@ -98,7 +98,7 @@ def test_needs_rehash_returns_true_for_bare_bcrypt():
 def test_create_and_decode_token():
     """JWT creation and decoding round-trip."""
     user_id = str(uuid4())
-    # Set a valid JWT secret for this test
+    # 设置此测试的有效密件 JWT
     import os
 
     os.environ["AUTH_JWT_SECRET"] = "test-secret-key-for-jwt-testing-minimum-32-chars"
@@ -115,7 +115,7 @@ def test_decode_token_expired():
     from app.gateway.auth.errors import TokenError
 
     user_id = str(uuid4())
-    # Create token that expires immediately
+    # 立即创建过期的符号
     token = create_access_token(user_id, expires_delta=timedelta(seconds=-1))
     payload = decode_token(token)
     assert payload == TokenError.EXPIRED
@@ -184,13 +184,13 @@ def test_auth_context_require_user_returns_user():
     assert returned == user
 
 
-# ── get_auth_context helper ─────────────────────────────────────────────────
+# ── get_auth_context 帮助者 QQ
 
 
 def test_get_auth_context_not_set():
     """get_auth_context returns None when auth not set on request."""
     mock_request = MagicMock()
-    # Make getattr return None (simulating attribute not set)
+    # 使获取器返回 None ( 模拟属性未设置)
     mock_request.state = MagicMock()
     del mock_request.state.auth
     assert get_auth_context(mock_request) is None
@@ -207,7 +207,7 @@ def test_get_auth_context_set():
     assert get_auth_context(mock_request) == ctx
 
 
-# ── require_auth decorator ──────────────────────────────────────────────────
+# ── require_auth 装饰器 ──
 
 
 def test_require_auth_sets_auth_context():
@@ -223,7 +223,7 @@ def test_require_auth_sets_auth_context():
         return {"authenticated": ctx.is_authenticated}
 
     with TestClient(app) as client:
-        # No cookie → 401 (require_auth independently enforces authentication)
+        # 无饼干 ~ 401 require_auth 独立执行认证 )
         response = client.get("/test")
         assert response.status_code == 401
 
@@ -233,14 +233,14 @@ def test_require_auth_requires_request_param():
     import asyncio
 
     @require_auth
-    async def bad_endpoint():  # Missing `request` parameter
+    async def bad_endpoint():  # 缺少 `request` 参数
         pass
 
     with pytest.raises(ValueError, match="require_auth decorator requires 'request' parameter"):
         asyncio.run(bad_endpoint())
 
 
-# ── require_permission decorator ─────────────────────────────────────────────
+# ── require_permission 装饰器 ──
 
 
 def test_require_permission_requires_auth():
@@ -349,10 +349,10 @@ def test_require_permission_internal_role_without_header_is_scoped_to_internal_u
     assert response.status_code == 404
 
 
-# ── Weak JWT secret warning ──────────────────────────────────────────────────
+# 弱 JWT 秘密警告。
 
 
-# ── User Model Fields ──────────────────────────────────────────────────────
+# QQ 用户模型字段QQ
 
 
 def test_user_model_has_needs_setup_default_false():
@@ -450,8 +450,8 @@ def test_user_repository_lists_registered_user_ids(tmp_path, second_created_delt
             repo = SQLiteUserRepository(get_session_factory())
             assert await repo.list_user_ids() == []
             created_at = datetime(2026, 1, 1, tzinfo=UTC)
-            # Reverse stored UUID string order relative to insertion order so both sort keys matter.
-            # The ID tie-break is lexical; canonical UUID strings preserve UUID integer order.
+            # 相对插入顺序的反向存储 UUID 字符串顺序， 所以两个键都排序。
+            # 平分 ID 的接合断是用词法来表示。相克 UUID 弦能保存 UUID 整数顺序。
             await repo.create_user(User(id=UUID(int=2), email="first@test.com", password_hash="hash", created_at=created_at))
             await repo.create_user(User(id=UUID(int=1), email="second@test.com", password_hash="hash", created_at=created_at + second_created_delta))
 
@@ -462,14 +462,14 @@ def test_user_repository_lists_registered_user_ids(tmp_path, second_created_delt
     asyncio.run(_run())
 
 
-# ── IntegrityError classification (OAuth conflict vs. everything else) ──────
+# ── IntegrityError 分类(OAuth 冲突与一切
 #
-# Regression coverage for a misclassification bug: create_user's
-# except IntegrityError handler used to substring-match "oauth" against
-# str(exc) (the SQLAlchemy wrapper), which always contains the failed
-# INSERT statement's full column list -- including oauth_provider/oauth_id
-# -- regardless of which constraint actually fired. Fixed to inspect
-# exc.orig (the driver exception) instead.
+# 错误分类错误的回放覆盖: create_user 's,除了
+# IntegrityError 处理器用来对 Str(exc) 进行下接-比
+# 对“oauth”(SQLAlchemy slapper),它总是包含失
+# 败的 INSERT 语句的完整列列表——包括 oauth_provider
+# / oauth_id ——不管实际发射的是哪种限制。固定检查
+# exc.orig (驾驶员例外)取而代之。
 
 
 def test_create_user_duplicate_primary_key_is_not_misreported_as_oauth(tmp_path):
@@ -492,10 +492,10 @@ def test_create_user_duplicate_primary_key_is_not_misreported_as_oauth(tmp_path)
             first = User(id=shared_id, email="first@test.com", password_hash="h", system_role="user")
             await repo.create_user(first)
 
-            # Same id, different email: an email-uniqueness collision is
-            # ruled out by construction (different email, and the pre-check
-            # would catch a real email dupe first anyway) -- this can only
-            # be the id primary-key constraint, never idx_users_oauth_identity.
+            # 同样的id,不同的电子邮件:一个电子邮件-独相容的相撞
+            # 被构建排除(不同的电子邮件，而且预检会先抓住一个真正
+            # 的电子邮件dupe)——这只能是id的主键制约，永远不
+            # 能 idx_users_oauth_identity.
             duplicate_id = User(id=shared_id, email="second@test.com", password_hash="h", system_role="user")
             with pytest.raises(ValueError) as exc_info:
                 await repo.create_user(duplicate_id)
@@ -596,17 +596,17 @@ def test_create_user_real_oauth_conflict_still_reported_correctly(tmp_path):
     asyncio.run(_run())
 
 
-# The IntegrityError classification helpers are pure functions of the driver
-# exception -- the end-to-end tests above cover the SQLite branch (real engine,
-# real IntegrityError). The Postgres/asyncpg branch needs a real Postgres and
-# its only e2e guard, test_oauth_identity_uniqueness_enforced_end_to_end, is
-# skipped in CI (no workflow sets DEERFLOW_TEST_POSTGRES_URL). The stubs below
-# pin it with no DB of either kind.
+# 分类帮助器 IntegrityError 是驱动器例外的纯功能——上面的端到端测试覆盖了
+# SQLite 分支(真引擎，真 IntegrityError ). Postgres/asyncpg
+# 分支需要真正的Postgres并被其唯一的e2e守护器
+# test_oauth_identity_uniqueness_enforced_end_to_end 被
+# 跳出 CI (没有工作流程集 DEERFLOW_TEST_POSTGRES_URL ).
+# 把它钉上，没有 DB 两种。
 #
-# The shape matters: SQLAlchemy's asyncpg dialect does NOT hand us the asyncpg
-# error as `exc.orig`. It re-raises its own AsyncAdapt_asyncpg_dbapi
-# .IntegrityError (pgcode/sqlstate only) `from` the real asyncpg error, so
-# `constraint_name` lives on `exc.orig.__cause__`, not `exc.orig`.
+# 形状很重要:SQLAlchemy的Ayncpg方言确实 NOT 将Ayncpg错误交给了我们作为
+# `exc.orig`. 它重新提出自己的 AsyncAdapt_asyncpg_dbapi. IntegrityError
+# (只用pgcode/sqlstate) 真实的Ayncpg错误 `from`,所以
+# `constraint_name` 活在 `exc.orig.__cause__` 上，而不是 `exc.orig`.
 def _pg_integrity_error(constraint_name: str, sqlstate: str = "23505"):
     """A stub in the shape SQLAlchemy's asyncpg dialect actually produces:
     the `orig` wrapper carries `pgcode`/`sqlstate` but no constraint_name;
@@ -625,7 +625,7 @@ def test_driver_constraint_name_reads_from_asyncpg_cause_chain():
     from app.gateway.auth.repositories.sqlite import _driver_constraint_name
 
     assert _driver_constraint_name(_pg_integrity_error("users_pkey")) == "users_pkey"
-    # No cause, no constraint_name anywhere -> None (SQLite path).
+    # 无因，无因 constraint_name -> None SQLite.
     assert _driver_constraint_name(SimpleNamespace(orig=SimpleNamespace())) is None
 
 
@@ -675,8 +675,8 @@ def test_is_email_violation_matches_both_backends():
 
     from app.gateway.auth.repositories.sqlite import _EMAIL_UNIQUE_INDEX_NAME, _is_email_violation
 
-    # email is unique=True + index=True -> a single UNIQUE INDEX, so Postgres
-    # reports the index name (ix_users_email), not a users_email_key constraint.
+    # 电子邮件独为= True +指数= True ->单为一 UNIQUE INDEX,因此Postgres
+    # 报告索引名 ix_users_email,而不是一个 users_email_key 约束。
     assert _EMAIL_UNIQUE_INDEX_NAME == "ix_users_email"
     assert _is_email_violation(_pg_integrity_error(_EMAIL_UNIQUE_INDEX_NAME)) is True
     sqlite = SimpleNamespace(orig=sqlite3.IntegrityError("UNIQUE constraint failed: users.email"))
@@ -699,10 +699,10 @@ def test_is_uniqueness_violation_distinguishes_unique_from_not_null_and_check():
 
     from app.gateway.auth.repositories.sqlite import _is_uniqueness_violation
 
-    # Postgres: 23505 unique_violation vs 23502 not_null_violation.
+    # 邮编:23505 unique_violation vs 23502( not_null_violation.
     assert _is_uniqueness_violation(_pg_integrity_error("ix_users_email", sqlstate="23505")) is True
     assert _is_uniqueness_violation(_pg_integrity_error("x", sqlstate="23502")) is False
-    # SQLite message forms.
+    # SQLite 消息表。
     assert _is_uniqueness_violation(SimpleNamespace(orig=sqlite3.IntegrityError("UNIQUE constraint failed: users.id"))) is True
     assert _is_uniqueness_violation(SimpleNamespace(orig=sqlite3.IntegrityError("PRIMARY KEY constraint failed"))) is True
     assert _is_uniqueness_violation(SimpleNamespace(orig=sqlite3.IntegrityError("NOT NULL constraint failed: users.system_role"))) is False
@@ -755,8 +755,8 @@ def test_update_user_raises_when_row_concurrently_deleted(tmp_path):
                 )
                 created = await repo.create_user(user)
 
-                # Simulate "row vanished underneath us" by deleting the row
-                # via the raw ORM session, then attempt to update.
+                # 模拟“ row differented under
+                # us” 通过原始会话 ORM 来删除行， 然后尝试更新。
                 async with sf() as session:
                     row = await session.get(UserRow, str(created.id))
                     assert row is not None
@@ -772,15 +772,15 @@ def test_update_user_raises_when_row_concurrently_deleted(tmp_path):
     asyncio.run(_run())
 
 
-# ── Email case-insensitivity (account collision invariant) ──────────────────
+# 电子邮件对案件敏感度(账户相撞不变量)
 #
-# Regression coverage for the case-collision gap: local registration normalises
-# email through ``EmailStr`` (lowercases only the domain) while OIDC lowercases
-# the whole address, and the repo lookup used to be case-sensitive, so
-# ``Victim@x.com`` and ``victim@x.com`` became two separate accounts — defeating
-# the invariant that a local account blocks an SSO login on the same email
-# (flagged on PR #3506, fixed there only OIDC-side). The repo now canonicalises
-# to lowercase on write and matches case-insensitively on read.
+# 复写覆盖大小写连接漏洞:本地注册正常通过电子邮件
+# ``EmailStr`` (小写只包含域),而 OIDC 则小写整个地址，
+# 仓库的查询曾经是大小写敏感，所以 ``Victim@x.com``
+# 和 ``victim@x.com`` 成为两个独立的
+# 账户——打败了本地账户在同一电子邮件上封存 SSO 的不常数。
+# (标注于 PR #3506, 仅固定于 OIDC - side). 仓库
+# 现在的(98730) 能够将写作的大小写和读取的不敏感大小写匹配到小写上。
 
 
 def test_email_lookup_is_case_insensitive(tmp_path):
@@ -797,7 +797,7 @@ def test_email_lookup_is_case_insensitive(tmp_path):
         try:
             repo = SQLiteUserRepository(get_session_factory())
             created = await repo.create_user(User(email="Victim@x.com", password_hash="h", system_role="user"))
-            # Stored canonical (lowercase) and reflected back on the returned object.
+            # 存储的条形( 小写)并反射回返回对象。
             assert created.email == "victim@x.com"
 
             for variant in ("victim@x.com", "VICTIM@X.COM", "Victim@x.com"):
@@ -949,8 +949,8 @@ def test_legacy_mixed_case_duplicate_rows_resolve_without_error(tmp_path):
             repo = SQLiteUserRepository(sf)
             older = datetime.now(UTC) - timedelta(days=5)
             newer = datetime.now(UTC)
-            # Insert raw rows (bypassing create_user's normalisation) to mimic
-            # data written before this fix.
+            # 插入活行(通过 create_user
+            # 的正态化)来模仿此修饰之前所写的数据。
             async with sf() as session:
                 session.add(UserRow(id=str(uuid4()), email="Victim@x.com", password_hash="h", system_role="user", created_at=older, needs_setup=False, token_version=0))
                 session.add(UserRow(id=str(uuid4()), email="victim@x.com", password_hash="h", system_role="user", created_at=newer, needs_setup=False, token_version=0))
@@ -958,7 +958,7 @@ def test_legacy_mixed_case_duplicate_rows_resolve_without_error(tmp_path):
 
             found = await repo.get_user_by_email("VICTIM@X.COM")
             assert found is not None
-            assert found.email == "Victim@x.com"  # oldest wins, deterministically
+            assert found.email == "Victim@x.com"  # 长者胜出，定了
         finally:
             await close_engine()
 
@@ -998,39 +998,39 @@ def test_update_user_on_legacy_mixed_case_row_does_not_collide(tmp_path):
             canonical_id = str(uuid4())
             older = datetime.now(UTC) - timedelta(days=5)
             newer = datetime.now(UTC)
-            # Raw rows written before the fix (the mixed-case row is the oldest).
+            # 平分前所写出(混合式的行为最古老的)的生行。
             async with sf() as session:
                 session.add(UserRow(id=mixed_id, email="Victim@x.com", password_hash="old-hash", system_role="user", created_at=older, needs_setup=False, token_version=0))
                 session.add(UserRow(id=canonical_id, email="victim@x.com", password_hash="canonical-hash", system_role="user", created_at=newer, needs_setup=False, token_version=0))
                 await session.commit()
 
-            # Simulate a password change on the mixed-case row: reload it, keep
-            # the email as-stored, set a new hash + bump the token version.
+            # 模拟混合大小写行的密码更改:重新装入，保留
+            # 电子邮件存储，设置新的散列+出错符号版本。
             mixed = await repo.get_user_by_id(mixed_id)
             assert mixed is not None
             assert mixed.email == "Victim@x.com"
             mixed.password_hash = "new-hash-after-change"
             mixed.token_version += 1
 
-            # Must not raise IntegrityError even though lowercasing the email
-            # would collide with the canonical row's unique email.
+            # 不得加薪不得加薪 IntegrityError
+            # 尽管降低电子邮件会与犬行独特的电子邮件相冲突。
             await repo.update_user(mixed)
 
-            # The mixed-case row kept its stored casing and took the new password.
+            # 混合案行保留了所储存的外壳并取取取了新的口令。
             refetched = await repo.get_user_by_id(mixed_id)
             assert refetched is not None
             assert refetched.email == "Victim@x.com"
             assert refetched.password_hash == "new-hash-after-change"
             assert refetched.token_version == 1
 
-            # The canonical row is untouched, and no row was lost or merged.
+            # 克能克行未受出动，没有一行被丢失或合并。
             canonical = await repo.get_user_by_id(canonical_id)
             assert canonical is not None
             assert canonical.email == "victim@x.com"
             assert canonical.password_hash == "canonical-hash"
             assert await repo.count_users() == 2
 
-            # Case-insensitive lookup still resolves the mixed-case row (oldest wins).
+            # 大小写不敏感查点仍能解决多写一行(最老的胜出).
             found = await repo.get_user_by_email("VICTIM@X.COM")
             assert found is not None
             assert str(found.id) == mixed_id
@@ -1075,7 +1075,7 @@ def test_oidc_login_blocked_by_existing_local_account_across_case(tmp_path):
                 await get_or_provision_oidc_user(provider_id="keycloak", provider_config=cfg, identity=identity, local_provider=provider)
 
             assert exc_info.value.status_code == 409
-            # No duplicate auto-created — the local account still owns the email.
+            # 没有重复的自动创建——本地账户仍然拥有电子邮件。
             assert await provider.count_users() == 1
         finally:
             await close_engine()
@@ -1083,7 +1083,7 @@ def test_oidc_login_blocked_by_existing_local_account_across_case(tmp_path):
     asyncio.run(_run())
 
 
-# ── Token Versioning ───────────────────────────────────────────────────────
+# 调试版本
 
 
 def test_jwt_encodes_ver():
@@ -1140,7 +1140,7 @@ def test_token_version_mismatch_rejects():
         assert "revoked" in str(exc_info.value.detail).lower()
 
 
-# ── change-password extension ──────────────────────────────────────────────
+# 更改密码扩展
 
 
 def test_change_password_request_accepts_new_email():
@@ -1173,13 +1173,13 @@ def test_login_response_includes_needs_setup():
     assert resp2.needs_setup is False
 
 
-# ── Rate Limiting ──────────────────────────────────────────────────────────
+# 限制利率
 #
-# The router counts failed logins through a ``LoginThrottleStore`` resolved
-# once per process (``app.gateway.auth.login_throttle``). These tests install
-# a store through that hook instead of poking router state, and run the
-# router helpers against both the in-process counter and the shared SQL table
-# so the two cannot drift apart.
+# 路由器通过一个 ``LoginThrottleStore`` 解
+# 决一次 ``app.gateway.auth.login_throttle``
+# 的每个过程计算失败的登录。这些测试通过该钩子安装一
+# 个商店，而不是戳出路由器状态，并且运行路由器帮助器，同时对着在进程
+# 内计数器和共享 SQL 表进行运行，因此两者不能相去甚远地漂移。
 
 _THROTTLE_T0 = 1_700_000_000.0
 _THROTTLE_429_DETAIL = "Too many login attempts. Try again later."
@@ -1289,7 +1289,7 @@ async def test_rate_limiter_allows_under_limit(throttle_store):
     """Requests under the limit are allowed."""
     from app.gateway.routers.auth import _check_rate_limit
 
-    await _check_rate_limit("192.168.1.1")  # Should not raise
+    await _check_rate_limit("192.168.1.1")  # 不应该加薪
 
 
 @pytest.mark.asyncio
@@ -1315,7 +1315,7 @@ async def test_rate_limiter_resets_on_success(throttle_store):
     for _ in range(4):
         await _record_login_failure(ip)
     await _record_login_success(ip)
-    await _check_rate_limit(ip)  # Should not raise
+    await _check_rate_limit(ip)  # 不应该加薪
     assert await throttle_store.get(ip) is None
 
 
@@ -1328,13 +1328,13 @@ async def test_rate_limiter_honors_configured_attempts_and_lockout(throttle_stor
     throttle_policy(max_attempts=2, lockout_seconds=60.0)
     ip = "10.0.0.3"
     await _record_login_failure(ip)
-    await _check_rate_limit(ip)  # 1 failure < 2: allowed
+    await _check_rate_limit(ip)  # 1 失败 < 2: 允许
     await _record_login_failure(ip)
     with pytest.raises(HTTPException) as exc_info:
         await _check_rate_limit(ip)
     assert exc_info.value.status_code == 429
-    # The lockout window comes from lockout_seconds (60s), not the 300s
-    # default: at locked_at + 61 the lock must already be released.
+    # 锁出窗来自 lockout_seconds (60多),而不是300多
+    # 默认: 在 locked_at +61 时，锁必须已经放出。
     locked_at = (await throttle_store.get(ip)).locked_at
     monkeypatch.setattr(auth_router.time, "time", lambda: locked_at + 61.0)
     await _check_rate_limit(ip)
@@ -1388,7 +1388,7 @@ async def test_rate_limiter_clean_ip_skips_config_read(throttle_store, monkeypat
         raise AssertionError("config must not be read for a clean IP")
 
     monkeypatch.setattr(app_config_module, "get_app_config", _must_not_load)
-    await auth_router._check_rate_limit("192.0.2.7")  # returns quietly → no config read
+    await auth_router._check_rate_limit("192.0.2.7")  # 悄悄返回 ~ 没有配置读取
 
 
 @pytest.mark.asyncio
@@ -1408,25 +1408,25 @@ async def test_rate_limiter_policy_change_semantics(throttle_store, throttle_pol
     for _ in range(2):
         await _record_login_failure(ip)
     with pytest.raises(HTTPException):
-        await _check_rate_limit(ip)  # locked under the old policy
+        await _check_rate_limit(ip)  # 锁在旧政策下
 
-    throttle_policy(max_attempts=5)  # operator raises the ceiling mid-lockout
-    await _check_rate_limit(ip)  # immediately allowed: 2 < 5, no restart needed
+    throttle_policy(max_attempts=5)  # 操作员将天花板升起中关
+    await _check_rate_limit(ip)  # 立即允许: 2 < 5, 无需重新启动
 
-    # max_login_attempts=1 never reaches the endpoint: config load rejects
-    # it (ge=2). A legal value of 1 previously disabled lockout entirely —
-    # the (1, 0.0) first-failure record expired immediately, and every
-    # subsequent failure re-created it, so the IP was never locked.
+    # max_login_attempts =1 从未达到
+    # 终点: 配置负载拒绝它(ge=2). 先前被禁闭的
+    # 1个法律值完全——1,0.0)第一次失败记录立即过期，
+    # 而后每一次失败都重新创建，所以 IP 从未被锁定。
     import pydantic
 
     with pytest.raises(pydantic.ValidationError):
         throttle_policy(max_attempts=1)
 
-    # The strictest legal value still locks, at the second failure.
+    # 最严格的法律价值仍然锁住，在第二次失败时。
     await throttle_store.reset(ip)
     throttle_policy(max_attempts=2)
     await _record_login_failure(ip)
-    await _check_rate_limit(ip)  # 1 failure < 2: allowed
+    await _check_rate_limit(ip)  # 1 失败 < 2: 允许
     await _record_login_failure(ip)
     with pytest.raises(HTTPException):
         await _check_rate_limit(ip)
@@ -1441,11 +1441,11 @@ def test_local_auth_throttle_config_validation():
     with pytest.raises(pydantic.ValidationError):
         LocalAuthConfig(max_login_attempts=0)
     with pytest.raises(pydantic.ValidationError):
-        # 1 would mean a single typo locks the whole shared egress, and before
-        # ge=2 it actually disabled lockout entirely (the (1, 0.0) record
-        # expired immediately and every failure re-created it).
+        # 1意味着一个单打字锁住整个共享的后退，在ge
+        # =2之前，它实际上完全禁用出关(1,0.0)
+        # 的记录立即过期，每一次失败都重新创建出。
         LocalAuthConfig(max_login_attempts=1)
-    LocalAuthConfig(max_login_attempts=2)  # strictest legal value
+    LocalAuthConfig(max_login_attempts=2)  # 法律价值最严格
     with pytest.raises(pydantic.ValidationError):
         LocalAuthConfig(lockout_seconds=0)
     with pytest.raises(pydantic.ValidationError):
@@ -1471,40 +1471,40 @@ async def test_rate_limiter_active_lockout_honors_live_lockout_seconds_change(th
 
     ip = "10.0.0.5"
 
-    # Lowering mid-lockout releases early.
+    # 降低中锁提前释放。
     throttle_policy(max_attempts=2, lockout_seconds=60.0)
     await _record_login_failure(ip)
     await _record_login_failure(ip)
     locked_at = (await throttle_store.get(ip)).locked_at
     _freeze_clock_at(locked_at + 2.0)
     with pytest.raises(HTTPException):
-        await _check_rate_limit(ip)  # 2s into the 60s window: still locked
-    throttle_policy(max_attempts=2, lockout_seconds=1.0)  # operator shortens the window
-    await _check_rate_limit(ip)  # 2s > 1s: unlocked on the very next login
+        await _check_rate_limit(ip)  # 2入60年代窗口:仍然锁定
+    throttle_policy(max_attempts=2, lockout_seconds=1.0)  # 操作员缩短窗口
+    await _check_rate_limit(ip)  # 2s > 1s:在下一个登录时解锁
     assert await throttle_store.get(ip) is None
 
-    # Raising while the lock is still active extends it.
+    # 锁还在活动时加高， 扩展它。
     throttle_policy(max_attempts=2, lockout_seconds=1.0)
     await _record_login_failure(ip)
     await _record_login_failure(ip)
     locked_at = (await throttle_store.get(ip)).locked_at
-    _freeze_clock_at(locked_at + 0.5)  # still inside the 1s sentence
-    throttle_policy(max_attempts=2, lockout_seconds=60.0)  # operator lengthens the window mid-sentence
+    _freeze_clock_at(locked_at + 0.5)  # 还在1号的句子里
+    throttle_policy(max_attempts=2, lockout_seconds=60.0)  # 操作员在中刑时延长窗口长度
     with pytest.raises(HTTPException):
-        await _check_rate_limit(ip)  # active, and 0.5 < 60: extended
-    _freeze_clock_at(locked_at + 2.0)  # past the original 1s sentence
+        await _check_rate_limit(ip)  # 活动，和 0.5 < 60: 扩展
+    _freeze_clock_at(locked_at + 2.0)  # 超过原1s句
     with pytest.raises(HTTPException):
-        await _check_rate_limit(ip)  # extended: 2 < 60, still locked
+        await _check_rate_limit(ip)  # 扩展: 2 < 60, 仍锁定
 
-    # A sentence that already elapsed before the raise is not resurrected.
+    # 升起之前已经过去的判决不再复活
     throttle_policy(max_attempts=2, lockout_seconds=1.0)
     await throttle_store.reset(ip)
     await _record_login_failure(ip)
     await _record_login_failure(ip)
     locked_at = (await throttle_store.get(ip)).locked_at
-    _freeze_clock_at(locked_at + 2.0)  # past the 1s sentence, no check yet
-    throttle_policy(max_attempts=2, lockout_seconds=60.0)  # operator lengthens the window for *future* locks
-    await _check_rate_limit(ip)  # the served 1s sentence is not resurrected
+    _freeze_clock_at(locked_at + 2.0)  # 过了1分，还没有检查
+    throttle_policy(max_attempts=2, lockout_seconds=60.0)  # 操作员为 * 未来 * 锁延长窗口
+    await _check_rate_limit(ip)  # 已服刑的1s 刑期不恢复
     assert await throttle_store.get(ip) is None
 
 
@@ -1532,12 +1532,12 @@ async def test_rate_limiter_lowered_then_raised_duration_not_resurrected(throttl
     _freeze(locked_at + 6.0)
     throttle_policy(max_attempts=2, lockout_seconds=10.0)
     with pytest.raises(HTTPException):
-        await _check_rate_limit(ip)  # 6 < 10: still locked, and the 10s sentence is committed
+        await _check_rate_limit(ip)  # 6 < 10: 仍然锁定,10s 判决已执行
     assert (await throttle_store.get(ip)).lock_duration == 10.0
 
     _freeze(locked_at + 20.0)
-    throttle_policy(max_attempts=2, lockout_seconds=30.0)  # raised after the 10s sentence was served at +10s
-    await _check_rate_limit(ip)  # not resurrected: allowed
+    throttle_policy(max_attempts=2, lockout_seconds=30.0)  # 10s刑期后被执行的刑期为+10s
+    await _check_rate_limit(ip)  # 未复活:允许
     assert await throttle_store.get(ip) is None
 
 
@@ -1563,7 +1563,7 @@ async def test_concurrent_checks_on_expired_lock_are_race_free(throttle_store, m
     monkeypatch.setattr(auth_router, "_login_throttle_policy", _defaults)
     ip = "10.0.0.9"
     for _ in range(5):
-        await throttle_store.record_failure(ip, max_attempts=5, lockout_seconds=1.0, now=1.0)  # sentence long expired
+        await throttle_store.record_failure(ip, max_attempts=5, lockout_seconds=1.0, now=1.0)  # 刑期已过
 
     results = await asyncio.gather(*[_check_rate_limit(ip) for _ in range(8)], return_exceptions=True)
 
@@ -1612,7 +1612,7 @@ async def test_check_never_clobbers_record_replaced_during_policy_resolution(thr
 
     ip = "10.0.0.11"
     for _ in range(2):
-        await throttle_store.record_failure(ip, max_attempts=2, lockout_seconds=60.0, now=_THROTTLE_T0)  # locked, sentence running
+        await throttle_store.record_failure(ip, max_attempts=2, lockout_seconds=60.0, now=_THROTTLE_T0)  # 锁定， 句子正在运行
     monkeypatch.setattr(auth_router.time, "time", lambda: _THROTTLE_T0 + 1.0)
 
     async def _success_then_one_failure(inner):
@@ -1622,7 +1622,7 @@ async def test_check_never_clobbers_record_replaced_during_policy_resolution(thr
     _install_throttle_store(_MutateDuringPolicyResolution(throttle_store, _success_then_one_failure))
     monkeypatch.setattr(auth_router, "_login_throttle_policy", lambda: (2, 60.0))
 
-    await _check_rate_limit(ip)  # fresh read: (1, 0, 0) < max 2 → allowed
+    await _check_rate_limit(ip)  # 新读取:(1, 0, 0) < 最大 2 _ 允许
 
     assert await throttle_store.get(ip) == LoginThrottleRecord(fail_count=1, locked_at=0.0, lock_duration=0.0)
 
@@ -1640,18 +1640,18 @@ async def test_rate_limiter_tightened_threshold_preserves_failures(throttle_stor
     ip = "10.0.0.6"
     throttle_policy(max_attempts=5)
     for _ in range(4):
-        await _record_login_failure(ip)  # 4 failures: counting, never locked
+        await _record_login_failure(ip)  # 4个失败:数，从未锁定
 
-    throttle_policy(max_attempts=2)  # operator tightens the policy mid-count
-    await _check_rate_limit(ip)  # allowed this once — but the count survives
+    throttle_policy(max_attempts=2)  # 操作员收紧策略的中点数
+    await _check_rate_limit(ip)  # 允许这一次，但伯爵存活下来
     assert (await throttle_store.get(ip)).fail_count == 4
 
-    await _record_login_failure(ip)  # 4 + 1 >= 2: locks on the very next failure
+    await _record_login_failure(ip)  # 4+1 + 2: 锁定下一个失败
     with pytest.raises(HTTPException):
         await _check_rate_limit(ip)
 
-    # A correct password still clears everything (no retroactive lockout
-    # of a legitimate user who fat-fingered the password four times).
+    # 正确的密码仍然可以清除一切(对于一个脂
+    # 肪指头四次的正当用户，没有追溯锁出).
     await _record_login_success(ip)
     await _check_rate_limit(ip)
     assert await throttle_store.get(ip) is None
@@ -1679,15 +1679,15 @@ async def test_rate_limiter_counts_failure_when_config_breaks(throttle_store, mo
     monkeypatch.setattr(app_config_module, "get_app_config", _malformed)
     ip = "10.0.0.7"
 
-    # First failed login: still allowed through to authenticate(), then
-    # the record call fails loudly — but the failure is counted first.
-    await _check_rate_limit(ip)  # clean IP: no config read, allowed
+    # 第一次失败的登录:仍然允许通过以认证(),
+    # 然后唱片呼叫响亮地失败了——但失败被先计。
+    await _check_rate_limit(ip)  # 干净 IP: 没有读取配置， 允许
     with pytest.raises(ValueError, match="config validation error"):
         await _record_login_failure(ip)
     assert await throttle_store.get(ip) == LoginThrottleRecord(fail_count=1, locked_at=0.0, lock_duration=0.0)
 
-    # Second login: the now-dirty IP's check reads the broken config and
-    # fails closed *before* authenticate() — no more password verification.
+    # 第二登入:现在的-dirty IP 的检查读取了已破解
+    # 的配置并失败了* 关闭后再验证()——不再进行密码验证。
     with pytest.raises(ValueError, match="config validation error"):
         await _check_rate_limit(ip)
 
@@ -1719,7 +1719,7 @@ def test_login_local_broken_config_fails_closed_after_first_failure(memory_throt
     class _Provider:
         async def authenticate(self, credentials):
             calls["authenticate"] += 1
-            return None  # wrong password
+            return None  # 密码错误
 
     monkeypatch.setattr(auth_router, "get_local_provider", lambda: _Provider())
     monkeypatch.delenv("AUTH_TRUSTED_PROXIES", raising=False)
@@ -1729,12 +1729,12 @@ def test_login_local_broken_config_fails_closed_after_first_failure(memory_throt
     with TestClient(app, raise_server_exceptions=False) as client:
         first = client.post("/api/v1/auth/login/local", data={"username": "user@example.com", "password": "wrong"})
         assert first.status_code == 500
-        assert calls["authenticate"] == 1  # verified once — and counted despite the raise
+        assert calls["authenticate"] == 1  # 一次核实，尽管加薪，但数数
         assert asyncio.run(memory_throttle_store.get("testclient")).fail_count == 1
 
         second = client.post("/api/v1/auth/login/local", data={"username": "user@example.com", "password": "wrong-again"})
         assert second.status_code == 500
-        assert calls["authenticate"] == 1  # fail-closed: no second verification
+        assert calls["authenticate"] == 1  # 已关闭: 没有第二次验证
 
 
 def test_login_local_lockout_follows_the_shared_database_across_replicas(tmp_path, monkeypatch):
@@ -1761,7 +1761,7 @@ def test_login_local_lockout_follows_the_shared_database_across_replicas(tmp_pat
 
     class _Provider:
         async def authenticate(self, credentials):
-            return None  # every password is wrong
+            return None  # 每一个密码都是错误的
 
     monkeypatch.setattr(auth_router, "get_local_provider", lambda: _Provider())
     monkeypatch.delenv("AUTH_TRUSTED_PROXIES", raising=False)
@@ -1793,7 +1793,7 @@ def test_login_local_lockout_follows_the_shared_database_across_replicas(tmp_pat
             engine.sync_engine.dispose()
 
 
-# ── Client IP extraction ─────────────────────────────────────────────────
+# QQ 客户端 IP 提取QQ
 
 
 @pytest.mark.asyncio
@@ -1831,7 +1831,7 @@ async def test_get_client_ip_x_real_ip_honored_from_trusted_proxy(monkeypatch):
     from app.gateway.routers.auth import _get_client_ip
 
     req = MagicMock()
-    req.client.host = "10.5.6.7"  # in trusted CIDR
+    req.client.host = "10.5.6.7"  # 信任 CIDR
     req.headers = {"x-real-ip": "203.0.113.42"}
     assert await _get_client_ip(req) == "203.0.113.42"
 
@@ -1843,8 +1843,8 @@ async def test_get_client_ip_x_real_ip_rejected_from_untrusted_peer(monkeypatch)
     from app.gateway.routers.auth import _get_client_ip
 
     req = MagicMock()
-    req.client.host = "8.8.8.8"  # NOT in trusted CIDR
-    req.headers = {"x-real-ip": "203.0.113.42"}  # client trying to spoof
+    req.client.host = "8.8.8.8"  # NOT 信托 CIDR
+    req.headers = {"x-real-ip": "203.0.113.42"}  # 客户端试图偷窥
     assert await _get_client_ip(req) == "8.8.8.8"
 
 
@@ -1856,7 +1856,7 @@ async def test_get_client_ip_xff_never_honored(monkeypatch):
 
     req = MagicMock()
     req.client.host = "10.0.0.1"
-    req.headers = {"x-forwarded-for": "198.51.100.5"}  # no x-real-ip
+    req.headers = {"x-forwarded-for": "198.51.100.5"}  # 没有正反相
     assert await _get_client_ip(req) == "10.0.0.1"
 
 
@@ -1874,7 +1874,7 @@ async def test_get_client_ip_invalid_trusted_proxy_entry_skipped(monkeypatch, ca
     req.client.host = "10.5.6.7"
     req.headers = {"x-real-ip": "203.0.113.42"}
     with caplog.at_level("WARNING", logger="app.gateway.routers.auth"):
-        assert await _get_client_ip(req) == "203.0.113.42"  # valid entry still works
+        assert await _get_client_ip(req) == "203.0.113.42"  # 有效的条目仍然工作
     assert [r.getMessage() for r in caplog.records] == [
         "AUTH_TRUSTED_PROXIES: ignoring invalid entry 'not an ip'",
         "AUTH_TRUSTED_PROXIES: ignoring invalid entry '10.0.0'",
@@ -1935,7 +1935,7 @@ async def test_get_client_ip_hostname_entry_trusts_its_resolved_address(monkeypa
     from app.gateway.routers.auth import _get_client_ip
 
     assert await _get_client_ip(_proxied_request("127.0.0.1")) == "203.0.113.42"
-    assert await _get_client_ip(_proxied_request("10.9.9.9")) == "10.9.9.9"  # not what it resolves to
+    assert await _get_client_ip(_proxied_request("10.9.9.9")) == "10.9.9.9"  # 而不是它决心
 
 
 @pytest.mark.asyncio
@@ -1949,7 +1949,7 @@ async def test_get_client_ip_unresolvable_hostname_trusts_nothing_and_is_cached(
     with caplog.at_level("WARNING", logger="app.gateway.routers.auth"):
         assert await _get_client_ip(_proxied_request("172.18.0.5")) == "172.18.0.5"
         assert await _get_client_ip(_proxied_request("172.18.0.5")) == "172.18.0.5"
-    # The failure is cached: an unauthenticated flood cannot drive one lookup per request.
+    # 故障被缓存:未经认证的洪水无法驱动每个请求一次查询。
     assert calls == ["nginx"]
     assert "could not resolve 'nginx'" in caplog.text
 
@@ -1962,7 +1962,7 @@ async def test_get_client_ip_hostname_is_re_resolved_after_its_ttl(monkeypatch, 
     from app.gateway.routers.auth import _get_client_ip
 
     assert await _get_client_ip(_proxied_request("172.18.0.5")) == "203.0.113.42"
-    assert await _get_client_ip(_proxied_request("172.18.0.9")) == "172.18.0.9"  # still cached
+    assert await _get_client_ip(_proxied_request("172.18.0.9")) == "172.18.0.9"  # 仍然缓存
     _, addresses = _proxy_host_cache["nginx"]
     _proxy_host_cache["nginx"] = (0.0, addresses)  # TTL elapsed
     assert await _get_client_ip(_proxied_request("172.18.0.9")) == "203.0.113.42"
@@ -2017,7 +2017,7 @@ async def test_cancelled_request_does_not_cancel_the_shared_lookup(monkeypatch, 
     owner = asyncio.create_task(_get_client_ip(_proxied_request("172.18.0.5")))
     assert await asyncio.to_thread(entered.wait, 5)
     joiner = asyncio.create_task(_get_client_ip(_proxied_request("172.18.0.5")))
-    await asyncio.sleep(0)  # the joiner is now waiting on the same lookup
+    await asyncio.sleep(0)  # 加入者现在在等待同样的检查
     owner.cancel()
     with pytest.raises(asyncio.CancelledError):
         await owner
@@ -2064,7 +2064,7 @@ async def test_login_lockout_is_per_client_behind_a_proxy_named_by_hostname(monk
     app.include_router(auth_router.router)
 
     async def login(client_ip: str) -> int:
-        transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 50000))  # the proxy's socket
+        transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 50000))  # 代理服务器的套接字
         async with httpx.AsyncClient(transport=transport, base_url="http://gateway") as client:
             response = await client.post("/api/v1/auth/login/local", data={"username": "user@example.com", "password": "wrong"}, headers={"X-Real-IP": client_ip})
             return response.status_code
@@ -2099,17 +2099,17 @@ async def test_login_lockout_key_through_uvicorn_proxy_headers(monkeypatch, memo
     app = FastAPI()
     app.include_router(auth_router.router)
     transport = httpx.ASGITransport(app=ProxyHeadersMiddleware(app, trusted_hosts=forwarded_allow_ips), client=("172.18.0.5", 50000))
-    # What docker/nginx/nginx.conf sends for a browser at 198.51.100.7 that forged both headers.
+    # 何等多克/nginx/ nginx.conf 会发出一个以198.51.100.7为标准来铸造两个头的浏览器。
     headers = {"X-Real-IP": "198.51.100.7", "X-Forwarded-For": "203.0.113.99, 198.51.100.7"}
     async with httpx.AsyncClient(transport=transport, base_url="http://gateway") as client:
         response = await client.post("/api/v1/auth/login/local", data={"username": "user@example.com", "password": "wrong"}, headers=headers)
     assert response.status_code == 401
     assert (await memory_throttle_store.get("198.51.100.7")).fail_count == 1
-    assert await memory_throttle_store.get("172.18.0.5") is None  # never nginx's address
-    assert await memory_throttle_store.get("203.0.113.99") is None  # never the forged entry
+    assert await memory_throttle_store.get("172.18.0.5") is None  # 永远没有Nginx的地址
+    assert await memory_throttle_store.get("203.0.113.99") is None  # 永远不要伪造的条目
 
 
-# ── Common-password blocklist ────────────────────────────────────────────────
+# 普通密码列表
 
 
 def test_register_rejects_literal_password():
@@ -2160,11 +2160,11 @@ def test_password_blocklist_keeps_short_passwords_for_length_check():
 
     with pytest.raises(ValidationError) as exc:
         RegisterRequest(email="x@example.com", password="abc")
-    # the length check should fire, not the blocklist
+    # 长度检查应当开火，而不是块列表
     assert "at least 8 characters" in str(exc.value)
 
 
-# ── Weak JWT secret warning ──────────────────────────────────────────────────
+# 弱 JWT 秘密警告。
 
 
 def test_missing_jwt_secret_generates_ephemeral(monkeypatch, caplog):
@@ -2179,14 +2179,14 @@ def test_missing_jwt_secret_generates_ephemeral(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING):
         config = config_module.get_auth_config()
 
-    assert config.jwt_secret  # non-empty ephemeral secret
+    assert config.jwt_secret  # 非空的电流秘密
     assert any("AUTH_JWT_SECRET" in msg for msg in caplog.messages)
 
-    # Cleanup
+    # 清理
     config_module._auth_config = None
 
 
-# ── Auto-rehash on login ──────────────────────────────────────────────────
+# 登录时自动重置 QQ
 
 
 def test_authenticate_auto_rehashes_legacy_hash():
@@ -2250,13 +2250,13 @@ def test_validate_next_param_rejects_unsafe_paths():
     assert validate_next_param("/foo\\bar") is None
     assert validate_next_param("//evil.example") is None
     assert validate_next_param("https://evil.example") is None
-    # Browsers delete tab, LF and CR before parsing, turning these into
-    # protocol-relative URLs; every other C0 control and DEL is rejected too.
+    # 浏览器在解析前删除了标签 LF 和 CR,将这些选项变为协议相
+    # 适应的URL;其他所有选项 C0 和 DEL 的控件也都被拒绝。
     assert validate_next_param("/\t//evil.example") is None
     assert validate_next_param("/\n//evil.example") is None
     assert validate_next_param("/\r//evil.example") is None
     assert validate_next_param("/\n/evil.example") is None
     assert validate_next_param("/workspace\x00") is None
     assert validate_next_param("/workspace\x7f") is None
-    # Percent-encoded forms are not decoded by URL parsers and stay local.
+    # 百分数编码表不由 URL 解码器解码，并留在本地。
     assert validate_next_param("/%0A//evil.example") == "/%0A//evil.example"

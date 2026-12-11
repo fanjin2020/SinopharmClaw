@@ -26,10 +26,10 @@ export function buildSidecarThreadMetadata(
     throw new Error("At least one sidecar context is required.");
   }
 
-  // Keep `referenced_message_ids`, `referenced_message_roles`, and
-  // `sidecar_context_count` 1:1 parallel with `contexts` so consumers can zip
-  // them safely (two fragments of the same source message would otherwise make
-  // a deduped id array shorter than the role array).
+  // 保留 `referenced_message_ids`,
+  // `referenced_message_roles`,以及 `sidecar_context_count`
+  // 1:1 与 `contexts` 这样消费者就可以安全地将其拉
+  // 上(同一源消息的两个片段，否则会使被去duded id 阵列比角色阵列更短。
   const referencedMessageIds = contexts.map(
     (context) => context.messageId ?? "",
   );

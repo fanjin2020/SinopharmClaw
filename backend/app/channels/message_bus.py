@@ -20,20 +20,20 @@ logger = logging.getLogger(__name__)
 DEFAULT_INBOUND_QUEUE_MAXSIZE = 1000
 
 PENDING_CLARIFICATION_METADATA_KEY = "pending_clarification"
-# Full ``human_input`` payload (artifact of the ask_clarification tool message),
-# attached to the final outbound so channels can render richer affordances
-# (e.g. Feishu button cards) for option-based clarifications.
+# 完整 ``human_input`` 请求数据(工具消息的艺术
+# ask_clarification ),附在最终出道后，使频道能够更富有
+# 的支付能力 e.g. Feischu 按钮卡),用于基于选项的澄清。
 HUMAN_INPUT_REQUEST_METADATA_KEY = "human_input_request"
-# A channel-synthesized human-input answer (e.g. a Feishu card button click),
-# carried on the inbound so the manager can attach it to the human message's
-# additional_kwargs for the Gateway's human_input protocol.
+# 通道合成人输入答 e.g. 飞舒卡扣点击),在入境后进行，
+# 以便管理者将其附在人文信息" additional_kwargs
+# "上，用于网关" human_input 协议。
 HUMAN_INPUT_RESPONSE_METADATA_KEY = "human_input_response"
 RESOLVED_FROM_PENDING_CLARIFICATION_METADATA_KEY = "resolved_from_pending_clarification"
-# Adapter-owned bytes may use this transient key while crossing the channel
-# boundary. ChannelManager consumes and removes it before persisting metadata.
+# 适配器自有字节在跨越通道边界时可能使用此瞬态键。
+# ChannelManager 持续前会消耗并去除它元数据。
 INBOUND_FILE_CONTENT_KEY = "_content"
-# Only adapters can supply a callable cleanup capability; a path in provider
-# metadata never grants deletion authority. Consume it before persisting files.
+# 只有适配器可以提供可调用清理能力。在提供方元数据中
+# 路径从不授予删除权限。在持续文件之前，先进行配置。
 INBOUND_FILE_CLEANUP_KEY = "_cleanup"
 
 
@@ -49,8 +49,8 @@ async def cleanup_inbound_files(files: list[dict[str, Any]]) -> None:
             try:
                 callback()
             except Exception as exc:
-                # A diagnostic failure must not hide the primary error or
-                # prevent the remaining owned attachments from being released.
+                # 诊断失败不得隐藏主错误或
+                # 阻止剩余自有附件被放出。
                 with suppress(Exception):
                     logger.warning("Failed to clean up inbound attachment staging: %s", type(exc).__name__)
 
@@ -58,7 +58,7 @@ async def cleanup_inbound_files(files: list[dict[str, Any]]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Message types
+# 信件类型
 # ---------------------------------------------------------------------------
 
 
@@ -224,8 +224,8 @@ class MessageBus:
             raise ValueError("inbound_queue_maxsize must be a positive integer")
 
         self._inbound_queue: asyncio.Queue[InboundMessage] = asyncio.Queue(maxsize=inbound_queue_maxsize)
-        # Provider callbacks may reserve capacity from SDK-owned threads before
-        # scheduling async identity/ack preparation on the Gateway loop.
+        # 提供方回调器可能从 SDK - 拥有会话的回调器中预留
+        # 容量，然后在网关回调器上排出Aync身份/ack准备。
         self._inbound_admission_lock = threading.Lock()
         self._inbound_queued = 0
         self._inbound_reservations: set[object] = set()
@@ -236,7 +236,7 @@ class MessageBus:
         self._inbound_claim: InboundClaim | None = None
         self._inbound_claim_release: InboundClaimRelease | None = None
 
-    # -- inbound -----------------------------------------------------------
+    # --入-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出
 
     async def publish_inbound(self, msg: InboundMessage) -> None:
         """Admit a message immediately or raise instead of waiting for space.
@@ -398,7 +398,7 @@ class MessageBus:
         """Expose the queue for read-only size/empty inspection."""
         return self._inbound_queue
 
-    # -- outbound ----------------------------------------------------------
+    # --出行去去去来去去入去去。 ......
 
     def subscribe_outbound(self, callback: OutboundCallback) -> None:
         """Register an async callback for outbound messages."""

@@ -77,7 +77,7 @@ class TestProvenanceForwarding:
         forwarded = provider.requests[0].context["tool_provenance"]
         assert forwarded["source"] == "plugin:acme.search"
         assert forwarded["namespace"] == "acme.search"
-        # The opaque identity never leaves the guardrail layer.
+        # 模糊的身份永远不能离开护栏层。
         assert "tool_identity" not in provider.requests[0].context
 
     def test_mis_attributed_plugin_tag_is_dropped(self):
@@ -106,11 +106,11 @@ class TestIdentityBoundExemption:
 
         assert decision.allow is True
         assert decision.policy_id == "authz:infrastructure"
-        assert provider.requests == []  # no provider call for the exempt tool
+        assert provider.requests == []  # 否提供方请求使用免责工具
 
     def test_same_named_foreign_tool_is_not_exempt(self):
         host_tool = _tool("tool_search")
-        foreign_tool = _tool("tool_search")  # same name, different object
+        foreign_tool = _tool("tool_search")  # 同名， 不同对象
         provider = _CapturingProvider(allow=False)
         adapter = GuardrailAuthorizationAdapter(provider, infrastructure_tools=[host_tool])
 
@@ -130,7 +130,7 @@ class TestIdentityBoundExemption:
 
         assert decision.allow is False
         assert len(provider.requests) == 1
-        # The label still flows as display context — it just decides nothing.
+        # 标签仍然作为显示上下文而流动——它只是决定什么。
         assert provider.requests[0].context["tool_provenance"]["source"] == "builtin"
 
     def test_tool_none_request_goes_to_the_provider(self):

@@ -135,7 +135,7 @@ def _recording_provider_class_path(monkeypatch: pytest.MonkeyPatch, name: str) -
     return f"{name}:Provider"
 
 
-# --- Allow and deny ------------------------------------------------------------
+# --- 允许与拒绝 ---
 
 
 def test_allowed_action_reaches_the_handler_once(plugin_app, monkeypatch):
@@ -192,7 +192,7 @@ def test_no_policy_for_the_resource_is_unrestricted(plugin_app):
     assert len(calls) == 1
 
 
-# --- Failure policy ------------------------------------------------------------
+# ---失败政策--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_provider_error_denies_under_fail_closed(plugin_app, monkeypatch):
@@ -229,7 +229,7 @@ def test_unresolvable_provider_proceeds_under_fail_open(plugin_app):
     assert len(calls) == 1
 
 
-# --- Compatibility -------------------------------------------------------------
+# --相合性-相相通性-同为相通相通的相通。
 
 
 def test_disabled_authorization_is_a_noop(plugin_app):

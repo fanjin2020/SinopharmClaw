@@ -65,8 +65,8 @@ const UPLOAD_RESPONSE: UploadResponse = {
 };
 
 /**
- * Hold the upload POST open until the test resolves it, so the optimistic
- * bubble can be observed both while uploading and after the upload lands.
+ * 将上传 POST 打开直到测试解决，因此乐观的气泡
+ * 既可以在上传时被观察到，也可以在上传地后被观察到。
  */
 function stubDeferredUploadFetch() {
   let resolveUpload: (() => void) | undefined;
@@ -196,8 +196,8 @@ test("keeps quote and conversation reference chips on the optimistic bubble thro
     await sendPromise;
   });
 
-  // The server has not echoed the human yet, so the optimistic copy is
-  // still the bubble on screen.
+  // 服务器还没有回放人类，所以乐观的
+  // 复制品仍然是屏幕上所显示的泡沫。
   const uploaded = displayedHuman(result.current.thread.messages);
   const submitCalls = streamMockState.submit.mock.calls as unknown as Array<
     [{ messages: Message[] }]

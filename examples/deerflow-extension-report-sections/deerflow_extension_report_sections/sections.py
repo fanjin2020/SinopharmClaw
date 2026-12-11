@@ -10,8 +10,8 @@ ASSEMBLE_TITLE = "__assemble__"
 
 MAX_TITLE_CHARS = 200
 MAX_CONTENT_CHARS = 24_000
-# The host caps every plugin tool envelope at 64 KiB; leave room for the
-# status text and JSON escaping before refusing an oversized assembly.
+# 主机封盖每个插件工具封封封以64 KiB;为状态
+# 文本留有空间并 JSON 出走后拒绝超大小的组装。
 MAX_DOCUMENT_BYTES = 60_000
 
 _DDL = """CREATE TABLE IF NOT EXISTS report_sections (

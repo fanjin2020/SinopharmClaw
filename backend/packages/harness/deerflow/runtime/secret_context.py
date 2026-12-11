@@ -20,20 +20,20 @@ from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 
 from deerflow.trace_context import DEERFLOW_TRACE_METADATA_KEY
 
-# Reserved sub-key of the run context that holds request-scoped secrets supplied
-# by the caller. Source of truth for what a skill *may* receive.
+# 保存了运行上下文的子密钥， 包含呼叫者提供的请
+# 求范围的秘密。 真实来源为 * 可能接受的技能。
 SECRETS_CONTEXT_KEY = "secrets"
 
-# Reserved sub-key holding the secrets resolved for the currently activated skill
-# (binding point A). Written by the skill-activation middleware, read by the bash
-# tool. Both reserved keys are stripped from trace payloads (see tracing redactor).
+# 保留子键为当前激活的技能解密( 绑定点 A)。 由技能激活中
+# 间软件编写， 由 bash 工具读取。 这两个保留键都从跟踪有
+# 效载荷中剥取( 见 track reductioners)。
 ACTIVE_SECRETS_CONTEXT_KEY = "__active_skill_secrets"
 
-# Reserved HISTORICAL sub-key that once held the active skill tool-policy
-# decision for one model step. The policy was removed, but the key stays
-# reserved so existing payloads containing it remain redacted (see tracing
-# redactor); its value must stay stripped from every observable
-# serialization surface.
+# 保留了 HISTORICAL 子键，曾经将
+# 主动技能政策决定作为一个示范步骤。 该政策
+# 被删除，但关键保留了下来，因此包含该工具
+# 的现有有效载荷仍然被修改(见追踪重排器);
+# 其价值必须从每个可观察到的序列化表面剥去。
 SKILL_TOOL_POLICY_DECISION_CONTEXT_KEY = "__skill_tool_policy_decision"
 
 LEGACY_AUTH_TOKEN_METADATA_KEY = "auth_token"
@@ -128,14 +128,14 @@ def read_slash_skill_source_paths(context: Any, *, owner_token: str) -> tuple[st
     return tuple(dict.fromkeys(paths))
 
 
-# Reserved run-context key holding the per-model-step ``skill:activate``
-# decisions for persisted ``skill_context`` entry paths, keyed by normalized
-# container SKILL.md path. Published by the skill-activation middleware (async
-# hook: reused from the prepass snapshot; sync hook: one scan + sync
-# authorize) and consumed by the durable-context renderer so the model-visible
-# "Active skills" reminder stops advertising skills the provider now denies.
-# Names only — never secret values. Authenticated by the chain-local owner
-# token, same contract as the slash source above.
+# 保留了按模式步骤 ``skill:activate`` 决
+# 定的运行文本键，用于坚持 ``skill_context``
+# 进入路径，按规范化容器 SKILL.md 路径键。由
+# 技能激活中间软件(同步钩:从前传快照中再用。同步钩:一次扫
+# 描+同步授权)发布，由耐用文本渲染器消耗，从而可以显示模型
+# 提醒停止广告技能，现在提供方否认。
+# 名称 – 永远不隐秘的值。 由链条本地
+# 所有者代号认证， 与上面的斜线源相同。
 _SKILL_ENTRY_DECISIONS_KEY = "__skill_entry_activation_decisions"
 
 
@@ -166,28 +166,28 @@ def read_skill_entry_decisions(context: Any, *, owner_token: str) -> dict[str, b
     return decisions
 
 
-# Private run-context keys the skill-activation middleware uses to carry secret
-# bindings across a run. Only ``secrets`` / ``__active_skill_secrets`` hold
-# secret values; the slash source holds a middleware-chain owner token, while
-# the audit keys hold names only. All are listed so the redaction allowlist
-# remains a complete guard.
+# 私有的运行语句键， 技能激活中间软件用于在整个运行中携
+# 带密件。 只有 ``secrets`` /
+# ``__active_skill_secrets`` 持有密件值。
+# 斜线源持有中端软件链所有者符， 而审计键只持有名称。
+# 所有这些都列出来， 因此编辑许可列表仍然是完整的守护。
 _SLASH_SECRET_SOURCE_KEY = "__slash_skill_secret_source"
 _SECRETS_BINDING_AUDIT_KEY = "__skill_secrets_binding_audit"
 
-# Identity of the latest slash activation that has already fired in this run, so
-# the reminder injection, skill disk read, and ``activate`` audit event happen
-# once per user slash command rather than on every model call of the tool loop.
-# The reminder is injected into the per-call model request only and never written
-# back to graph state, so a scan of ``request.messages`` cannot detect a prior
-# activation on the 2nd..Nth model call — the run context is the only signal that
-# survives (mirroring ``_SLASH_SECRET_SOURCE_KEY``). Holds the message id / content
-# digest plus the activation it produced (skill content, never a secret value), so
-# a retry of the activation call can replay the same reminder; listed below to
-# keep the redaction guard complete.
+# 本次运行中已经发射的最新斜线活化的识别，因此提醒注入，技能
+# 盘读取，以及 ``activate`` 审计事件，一旦每
+# 个用户斜线命令发生，而不是在工具回路的每个模型调取上发生。
+# 提醒只被注入到每个调用模式请求中，并且从未被写回到图态，因此扫描
+# ``request.messages`` 无法在2th.Nth模式调用中检
+# 测到之前激活的信号——运行上下文是唯一存活的信号(mirroring
+# ``_SLASH_SECRET_SOURCE_KEY`` ). 持有
+# 消息id/内容摘要并加上它所产生的活化(技能内容，从不秘密值),所以。
+# 激活调用重试可以重放相同的提醒。
+# 以下列出， 以保持编辑后卫的完整。
 _SLASH_SKILL_ACTIVATION_RUN_KEY = "__slash_skill_activation_run"
 
-# Run-context keys whose values are request-scoped secrets and must be stripped
-# before a context mapping is serialized anywhere observable (traces, logs).
+# 运行的文本密钥，其值是请求范围的秘密，必须在上下文映
+# 射被串行到任何可观察到的地方(追踪、日志)之前被剥去。
 REDACTED_CONTEXT_KEYS = frozenset(
     {
         SECRETS_CONTEXT_KEY,

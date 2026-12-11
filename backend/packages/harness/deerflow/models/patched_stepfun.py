@@ -33,19 +33,19 @@ def _extract_reasoning(value: Any) -> str | object:
     ``reasoning_content`` (deepseek-style). Check both fields.
     """
     if isinstance(value, Mapping):
-        # Check reasoning_content first (deepseek-style), then reasoning (default)
+        # 请检查date=中的日期值 (帮助) reasoning_content 先检查(深搜索式),再检查推理(默认)
         for field in ("reasoning_content", "reasoning"):
             if field in value and value[field] is not None:
                 return value[field]
         return _MISSING
 
-    # Pydantic / SDK object attributes
+    # Pydantic / SDK 对象属性
     for field in ("reasoning_content", "reasoning"):
         attr = getattr(value, field, _MISSING)
         if attr is not _MISSING and attr is not None:
             return attr
 
-    # Some SDK versions store extra fields in model_extra
+    # 一些 SDK 版本存储了 model_extra 中的额外字段
     model_extra = getattr(value, "model_extra", None)
     if isinstance(model_extra, Mapping):
         for field in ("reasoning_content", "reasoning"):
@@ -71,7 +71,7 @@ class PatchedChatStepFun(ChatOpenAI):
     def lc_secrets(self) -> dict[str, str]:
         return {"api_key": "STEPFUN_API_KEY", "openai_api_key": "STEPFUN_API_KEY"}
 
-    # --- Request payload replay ---
+    # -- -- 请求请求数据重播 -- --
 
     def _get_request_payload(
         self,
@@ -92,7 +92,7 @@ class PatchedChatStepFun(ChatOpenAI):
 
         return payload
 
-    # --- Streaming reasoning capture ---
+    # - 流出推理记录 - -
 
     def _convert_chunk_to_generation_chunk(
         self,
@@ -121,7 +121,7 @@ class PatchedChatStepFun(ChatOpenAI):
 
         return generation_chunk
 
-    # --- Non-streaming reasoning capture ---
+    # - 非流性推理捕捉 - -
 
     def _create_chat_result(
         self,

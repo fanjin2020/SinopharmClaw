@@ -50,9 +50,9 @@ DEFAULT_RETRY_BACKOFF = 0.5
 
 ENDPOINT_PATH = "/v1/systemone"
 
-#: The keys a consumer ``config`` and the top-level ``typesafe:`` block may set.
-#: Anything else in a consumer ``config`` is that consumer's own policy (thresholds,
-#: questions, scope) and is deliberately not read here.
+#:消费者的钥匙 ``config`` 和顶层的 ``typesafe:`` 块可能设置。
+#:消费者中的其他任何 ``config`` 都是消
+#费者自己的政策(门槛,:问题，范围),在此刻意不读。
 CONNECTION_FIELDS = (
     "api_key",
     "api_key_env",
@@ -64,8 +64,8 @@ CONNECTION_FIELDS = (
     "retry_backoff",
 )
 
-#: The one consumer mode this layer must understand: nothing is resolved, nothing
-#: is constructed, no credential is looked up (design §4 rule 4).
+#:这个层必须理解的消费模式是:没有解决，没有解决，
+#没有解决:构建，没有证书被查取(设计§4规则4).
 MODE_OFF = "off"
 
 
@@ -81,9 +81,9 @@ class TypeSafeConnection:
     deadline_seconds: float
     max_attempts: int
     retry_backoff: float
-    #: Which request path the endpoint serves. It belongs to the *dialect*, not the operator:
-    #: a connection whose base URL points at another service must not report a System One URL, so
-    #: every consumer resolves it through the backend it is about to call.
+    #: 终点所服务的请求路径。 它属于 *dialect *,而不是操作员 :
+    #:一个其基数 URL 在另一服务站点的连接，不得报告一个System
+    #One URL,因此:每个消费者通过它即将呼叫的后端解决。
     endpoint_path: str = ENDPOINT_PATH
 
     @property
@@ -146,9 +146,9 @@ def resolve_connection(
     api_key = _resolve_credential(override, fallback, api_key_env)
     if not isinstance(api_key, str) or not api_key:
         raise ValueError(f"{provider_label} requires an API key: pass 'api_key' in {configuration_source} or set the {api_key_env} environment variable")
-    # Shape only, and never echoed: a key that cannot travel as a header value is a
-    # configuration error here instead of a per-call protocol error whose message
-    # carries the whole ``Bearer`` header into the guardrail's exception log.
+    # 形状只，而从未重复:不能作为头值行走的密钥是这里
+    # 的配置错误，而不是每叫协议错误，其消息将整条
+    # ``Bearer`` 头带入了守护符的例外日志。
     api_key = credential_text("api_key", api_key)
 
     base_url = _validated_base_url(_first(override, fallback, "base_url", DEFAULT_BASE_URL))
@@ -221,9 +221,9 @@ def _first(override: Mapping[str, object], fallback: Mapping[str, object], key: 
     return default
 
 
-#: Schemes an endpoint base may use. ``http`` is allowed for any host on purpose:
-#: an internal http endpoint is a legitimate deployment, and TLS policy is the
-#: operator's. What is rejected is a base that no request could ever use.
+#: 任意允许任何主机使用一个端点基数的方案 ``http``:
+#: 内部 http 端点是合法部署， TLS 政策是:
+#操作员的。 被拒绝的是没有任何请求能够使用的基点。
 _BASE_URL_SCHEMES = frozenset({"http", "https"})
 
 
@@ -266,7 +266,7 @@ def _validated_base_url(value: object) -> str:
         raise ValueError("base_url must not contain whitespace or control characters")
     try:
         parts = urlsplit(value)
-        parts.port  # a malformed port is a per-request httpx error; fail it here instead
+        parts.port  # 一个错误的端口是每个请求的 httpx 错误。 此处失败。
     except ValueError as exc:
         raise ValueError(f"base_url is not a usable URL: {exc}") from None
     if parts.scheme not in _BASE_URL_SCHEMES or not parts.netloc:

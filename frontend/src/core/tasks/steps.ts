@@ -1,13 +1,13 @@
 /**
- * Subtask step model shared by the live (SSE) and reload (fetched) paths.
+ * 由活 SSE 共享的子任务步法模型并重载(相接)路径。
  *
- * Issue #3779: the subtask card used to keep only the latest subagent message,
- * so earlier steps flashed by and nothing survived a reload. A `SubtaskStep` is
- * the normalized, renderable unit of subagent progress — one assistant turn
- * (`kind: "ai"`, carrying its tool-call requests) or one tool result
- * (`kind: "tool"`, carrying the tool's output). The backend persists the same
- * shape as `subagent.step` run-event content; `messageToStep` mirrors that
- * shaping for the live `task_running` event, which still carries the raw message.
+ * 问题#3779:只保留最新消息子智能体的子任务卡，所以
+ * 较早的步骤被闪出而无一幸存的重载。 A `SubtaskStep`
+ * 是子智能体进度的常态可变单位——一个助手转
+ * 弯 `kind: "ai"`,携带其工具调用请求)或一个
+ * 工具结果 `kind: "tool"`,携带工具输出。
+ * 形状为 `subagent.step` 运行活动内容。 `messageToStep`
+ * 镜像为现场塑造 `task_running` 事件，它仍然带有原始信息。
  */
 
 export interface SubtaskStepToolCall {
@@ -54,7 +54,7 @@ function contentToText(content: unknown): string {
   return "";
 }
 
-/** Normalize a raw subagent message (live `task_running` payload) into a step. */
+/** 将一原始子智能体消息(活 `task_running` 请求数据)正常化为一步。 */
 export function messageToStep(
   message: RawMessage,
   messageIndex: number,
@@ -79,16 +79,16 @@ export function messageToStep(
 }
 
 /**
- * Steps to render in the subtask card timeline (#3779). Interleaves the
- * subagent's assistant turns and tool steps, ordered by `message_index`:
+ * 将动作在子任务卡的时间线#3779中渲染出。 Interleave the
+ * 子智能体助手转动和工具步骤， 由 `message_index` 命令:
  *
- * - tool steps are always kept (one "the subagent ran <tool>" row each);
- * - AI steps are kept only when they carry visible reasoning text — a turn that
- *   only requests tools (blank text) adds no information beyond the tool rows
- *   that follow it, so it is dropped;
- * - when the task is `completed`, a trailing AI step with no tool_calls is the
- *   subagent's final answer, which the card already renders as `task.result`,
- *   so it is dropped here to avoid showing the answer twice.
+ * - 工具步骤总是保留(每个行有"子智能体跑出"一行);
+ * - AI 步骤只有在带有可见推理文本时才保留
+ *   ——这一转弯只要求工具(空白文本)在后面的
+ *   工具行之外不添加任何信息，所以它被丢掉;
+ * - 当任务是 `completed` 时，一个后继 AI 步骤的编号为
+ *   tool_calls 是子智能体最后的答案，卡片已经作为
+ *   `task.result` 给出，所以在此放入来，以避免两次显示答案。
  */
 export function stepsForDisplay(
   steps: SubtaskStep[] | undefined,
@@ -114,10 +114,10 @@ type RunEvent = {
 };
 
 /**
- * Map persisted run events (from `GET /{rid}/events`) into the subtask's steps,
- * keeping only `subagent.step` events for `taskId` and ordering by message_index.
- * The persisted `content` already matches the step shape (it is what the backend
- * `build_subagent_step` produced), so this filters, projects, and sorts (#3779).
+ * 地图一直运行事件(从 `GET /{rid}/events` )进入子任务的步子，只保留
+ * `subagent.step` 事件 `taskId`,订购者为 message_index.
+ * 持续 `content` 已经与阶地形状相匹配(这是后端 `build_subagent_step`
+ * 所生产的东西),因此这种滤波器，项目和种类#3779都已经相匹配了。
  */
 export function eventsToSteps(
   events: RunEvent[],
@@ -148,9 +148,9 @@ export function eventsToSteps(
 }
 
 /**
- * Merge `incoming` steps into `existing`, deduping by `message_index` (incoming
- * wins) and keeping the result ordered. Used to reconcile live SSE steps with
- * steps fetched on expand without double-rendering shared indices.
+ * 合并 `incoming` 步骤为 `existing`, 拆分
+ * `message_index`, 并保持结果命令。 用于调和活
+ * 化 SSE 步骤和扩展取入的步骤， 而不重复交替交替的共享指数。
  */
 export function mergeSteps(
   existing: SubtaskStep[],

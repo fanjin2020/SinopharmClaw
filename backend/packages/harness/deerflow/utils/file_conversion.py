@@ -22,7 +22,7 @@ from pathlib import Path
 from deerflow.config.app_config import get_app_config
 from deerflow.utils.file_io import await_drained, run_file_io
 
-# Backward-compat re-exports — outline extraction moved to file_outline.py.
+# 后相相再出——提纲提取移到 file_outline.py.
 from deerflow.utils.file_outline import (  # noqa: F401
     MAX_OUTLINE_ENTRIES,
     extract_outline,
@@ -30,7 +30,7 @@ from deerflow.utils.file_outline import (  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
-# File extensions that should be converted to markdown
+# 转换为下标的文件扩展名
 CONVERTIBLE_EXTENSIONS = {
     ".pdf",
     ".ppt",
@@ -41,11 +41,11 @@ CONVERTIBLE_EXTENSIONS = {
     ".docx",
 }
 
-# If pymupdf4llm produces fewer characters *per page* than this threshold,
-# the PDF is likely image-based or encrypted — fall back to MarkItDown.
-# Rationale: normal text PDFs yield 200-2000 chars/page; image-based PDFs
-# yield close to 0. 50 chars/page gives a wide safety margin.
-# Falls back to absolute 200-char check when page count is unavailable.
+# 如果pymupdf4llm生成的字符*每页*比这个阈值要少，那么
+# PDF 很可能是以图像为基础的或加密的——倒回 MarkItDown.
+# 理由:普通文本 PDF 输出出200-2000个字符/页。以图像
+# 为基础的 PDF 输出出近0.50个字符/页，具有很宽的安全余地。
+# 无法计分时， 返回到绝对的 200 小时检查。
 _MIN_CHARS_PER_PAGE = 50
 
 
@@ -74,7 +74,7 @@ def _pymupdf_output_too_sparse(text: str, file_path: Path) -> bool:
                 pass
     if pages is not None and pages > 0:
         return (chars / pages) < _MIN_CHARS_PER_PAGE
-    # Fallback: absolute threshold when page count is unavailable
+    # 回退: 无法计算页数时的绝对阈值
     return chars < 200
 
 
@@ -114,17 +114,17 @@ def _do_convert(file_path: Path, pdf_converter: str) -> str:
     is_pdf = file_path.suffix.lower() == ".pdf"
 
     if is_pdf and pdf_converter != "markitdown":
-        # Try pymupdf4llm first (auto or explicit)
+        # 先尝试 pymupdf4llm( 自动或明确)
         pymupdf_text = _convert_pdf_with_pymupdf4llm(file_path)
 
         if pymupdf_text is not None:
-            # pymupdf4llm is installed
+            # pymupdf4llm 已安装
             if pdf_converter == "pymupdf4llm":
-                # Explicit — use as-is regardless of output length
+                # 明确——不论输出长度，均作为现用。
                 return pymupdf_text
-            # auto mode: fall back if output looks like a failed parse.
-            # Use chars-per-page to distinguish image-based PDFs (near 0) from
-            # legitimately short documents.
+            # 自动模式: 如果输出看起来像失败的剖析， 则向后退。
+            # 使用字符- 每页区分基于图像的
+            # PDF(接近0) 与合法短文档。
             if not _pymupdf_output_too_sparse(pymupdf_text, file_path):
                 return pymupdf_text
             logger.warning(
@@ -132,7 +132,7 @@ def _do_convert(file_path: Path, pdf_converter: str) -> str:
                 len(pymupdf_text.strip()),
                 file_path.name,
             )
-        # pymupdf4llm not installed or fallback triggered → use MarkItDown
+        # 未安装或回退触发 - 使用 MarkItDown
 
     return _convert_with_markitdown(file_path)
 
@@ -156,27 +156,27 @@ async def convert_file_to_markdown(file_path: Path, output_path: Path | None = N
     """
     try:
         pdf_converter = _get_pdf_converter()
-        # Compressed size cannot predict parsing cost (e.g. a small XLSX can
-        # contain many cells). Always offload, and drain across cancellation so
-        # the caller retains its source until the converter finishes reading.
+        # 压缩大小无法预测解析成本 e.g. 一个小
+        # XLSX 可以包含许多单元格。总是卸载，并排出整个取
+        # 消，所以呼叫者保留其源头直到转换器完成阅读为止。
         text = await await_drained(asyncio.to_thread(_do_convert, file_path, pdf_converter))
 
         md_path = output_path if output_path is not None else file_path.with_suffix(".md")
-        # Drain the write-back across caller cancellation: run_file_io awaits
-        # run_in_executor, so a plain await would unwind while the worker is
-        # still writing and leave the partial output behind for the caller's
-        # scope to trip over. await_drained delivers the cancellation only
-        # after the worker finished, so the cleanup below sees a settled file.
+        # 将回写排出到呼叫者取消: run_file_io 等
+        # 待 run_in_executor,因此在工人仍在写
+        # 作时，平地等待会松动，将部分输出留到呼叫者的范围去
+        # 绊倒。 await_drained 只有在工人完成后
+        # 才能送出取消，所以下面的清理会看到一个已解决的文件。
         try:
             await await_drained(run_file_io(md_path.write_text, text, encoding="utf-8"))
         except asyncio.CancelledError:
             try:
                 await await_drained(run_file_io(md_path.unlink, missing_ok=True))
             except Exception:
-                # Cleanup must not shadow the cancellation: an unlink failure
-                # escaping this handler used to be swallowed by the broad
-                # handler below as an ordinary conversion failure, leaving
-                # both the caller's cancellation and the staging file behind.
+                # 清除不能遮蔽取消: 脱钩失败
+                # 逃离这个处理器被下面的宽处理
+                # 器吞噬为普通转换失败， 将呼叫
+                # 器的取消和中转文件都留下了。
                 logger.exception("Failed to remove partial conversion output %s after cancellation", md_path)
             raise
 
@@ -187,15 +187,15 @@ async def convert_file_to_markdown(file_path: Path, output_path: Path | None = N
         return None
 
 
-# Regex for bold-only lines that look like section headings.
-# Targets SEC filing structural headings that pymupdf4llm renders as **bold**
-# rather than # Markdown headings (because they use same font size as body text,
-# distinguished only by bold+caps formatting).
+# 用于显示类似节标题的只显示粗体的行的正则。
+# 目标 SEC 提交 pymupdf4llm 制作的结构标题
+# 为 ** bold** 而不是 # Markdown 标题(
+# 因为它们使用与正文相同的字体大小，仅用粗体+盖格式区分).
 #
-# Pattern requires ALL of:
-#   1. Entire line is a single **...** block (no surrounding prose)
-#   2. Starts with a recognised structural keyword:
-#      - ITEM / PART / SECTION (with optional number/letter after)
+# 模式要求 ALL:
+#   1. 全线为单******块(没有周围的通俗字).
+#   2. 以识别的结构关键字开始 :
+#      - ITEM / PART / SECTION (在之后有可选编号/字母)
 #      - SCHEDULE, EXHIBIT, APPENDIX, ANNEX, CHAPTER
 
 _ALLOWED_PDF_CONVERTERS = {"auto", "pymupdf4llm", "markitdown"}

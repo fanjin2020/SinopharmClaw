@@ -109,20 +109,20 @@ def is_skill_enabled(self, skill_name: str, skill_category: str) -> bool:
     Returns:
         True if enabled, False otherwise
     """
-    # Try new format first: {category}:{name}
+    # 先尝试新格式 : {类别}:{名称}
     skill_key = self.get_skill_key(skill_name, skill_category)
     skill_config = self.skills.get(skill_key)
     if skill_config is not None:
         return skill_config.enabled
 
-    # Fallback to old format for backward compatibility: {name}
-    # Only check old format if category is 'public' to avoid conflicts
+    # 回退改为旧格式的后向兼容性: {name} 如
+    # 果分类为“ 公用”, 只检查旧格式以避免冲突。
     if skill_category == "public":
         skill_config = self.skills.get(skill_name)
         if skill_config is not None:
             return skill_config.enabled
 
-    # Default to enabled for public & custom skills
+    # 默认启用公共自定义技能( C)
     return skill_category in ("public", "custom")
 ```
 
@@ -148,7 +148,7 @@ def is_skill_enabled(self, skill_name: str, skill_category: str) -> bool:
 ```python
 skills = []
 
-# Scan public and custom directories
+# 扫描公共目录和自定义目录
 for category in ["public", "custom"]:
     category_path = skills_path / category
     # ... 扫描技能目录 ...
@@ -160,24 +160,24 @@ for category in ["public", "custom"]:
 **修改后**:
 ```python
 skills = []
-category_skill_names = {}  # Track skill names per category to detect duplicates
+category_skill_names = {}  # 追踪每个类别的技能名称以检测重复
 
-# Scan public and custom directories
+# 扫描公共目录和自定义目录
 for category in ["public", "custom"]:
     category_path = skills_path / category
     if not category_path.exists() or not category_path.is_dir():
         continue
 
-    # Initialize tracking for this category
+    # 初始化此类的跟踪
     if category not in category_skill_names:
         category_skill_names[category] = {}
 
-    # Each subdirectory is a potential skill
+    # 每个小目录都是潜在的技能
     for skill_dir in category_path.iterdir():
         # ... 扫描逻辑 ...
         skill = parse_skill_file(skill_file, category=category)
         if skill:
-            # Validate: each category cannot have duplicate skill names
+            # 校验: 每个类别不能有重复的技能名称
             if skill.name in category_skill_names[category]:
                 existing_path = category_skill_names[category][skill.name]
                 raise ValueError(
@@ -233,12 +233,12 @@ def _find_skill_by_name(
             )
         return skill
     
-    # If no category provided, check if there are multiple skills with the same name
+    # 如果没有提供类别， 请检查是否有多种技能使用同名
     matching_skills = [s for s in skills if s.name == skill_name]
     if len(matching_skills) == 0:
         raise HTTPException(status_code=404, detail=f"Skill '{skill_name}' not found")
     elif len(matching_skills) > 1:
-        # Multiple skills with same name - require category
+        # 多种同名技能 - 需要类别
         categories = [s.category for s in matching_skills]
         raise HTTPException(
             status_code=400,
@@ -289,7 +289,7 @@ async def get_skill(skill_name: str, category: str | None = None) -> SkillRespon
         skill = _find_skill_by_name(skills, skill_name, category)
         return _skill_to_response(skill)
     except ValueError as e:
-        # ValueError indicates duplicate skill names in a category
+        # ValueError 表示某类中的重复技能名称
         logger.error(f"Invalid skills configuration: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
     except HTTPException:
@@ -339,35 +339,35 @@ async def update_skill(skill_name: str, request: SkillUpdateRequest) -> SkillRes
 )
 async def update_skill(skill_name: str, request: SkillUpdateRequest, category: str | None = None) -> SkillResponse:
     try:
-        # Find the skill to verify it exists
+        # 找到验证它存在的技巧
         skills = load_skills(enabled_only=False)
         skill = _find_skill_by_name(skills, skill_name, category)
 
-        # Get or create config path
+        # 获取或创建配置路径
         config_path = ExtensionsConfig.resolve_config_path()
         # ... 配置路径处理 ...
 
-        # Load current configuration
+        # 装入当前配置
         extensions_config = get_extensions_config()
 
-        # Use the new format key: {category}:{name}
+        # 使用新格式密钥 : {类别}:{名称}
         skill_key = ExtensionsConfig.get_skill_key(skill.name, skill.category)
         extensions_config.skills[skill_key] = SkillStateConfig(enabled=request.enabled)
 
-        # Convert to JSON format (preserve MCP servers config)
+        # 转换为 JSON 格式( 保留 MCP 服务器配置)
         config_data = {
             "mcpServers": {name: server.model_dump() for name, server in extensions_config.mcp_servers.items()},
             "skills": {name: {"enabled": skill_config.enabled} for name, skill_config in extensions_config.skills.items()},
         }
 
-        # Write the configuration to file
+        # 将配置写入文件
         with open(config_path, "w") as f:
             json.dump(config_data, f, indent=2)
 
-        # Reload the extensions config to update the global cache
+        # 重新装入扩展配置以更新全局缓存
         reload_extensions_config()
 
-        # Reload the skills to get the updated status (for API response)
+        # 重新装入技能以获得更新状态(用于 API 响应)
         skills = load_skills(enabled_only=False)
         updated_skill = next((s for s in skills if s.name == skill.name and s.category == skill.category), None)
 
@@ -381,7 +381,7 @@ async def update_skill(skill_name: str, request: SkillUpdateRequest, category: s
         return _skill_to_response(updated_skill)
 
     except ValueError as e:
-        # ValueError indicates duplicate skill names in a category
+        # ValueError 表示某类中的重复技能名称
         logger.error(f"Invalid skills configuration: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
     except HTTPException:
@@ -409,7 +409,7 @@ async def update_skill(skill_name: str, request: SkillUpdateRequest, category: s
 
 **修改前**:
 ```python
-# Check if skill already exists
+# 检查是否已经存在技能
 target_dir = custom_skills_dir / skill_name
 if target_dir.exists():
     raise HTTPException(status_code=409, detail=f"Skill '{skill_name}' already exists. Please remove it first or use a different name.")
@@ -417,13 +417,13 @@ if target_dir.exists():
 
 **修改后**:
 ```python
-# Check if skill directory already exists
+# 检查是否已经存在技能目录
 target_dir = custom_skills_dir / skill_name
 if target_dir.exists():
     raise HTTPException(status_code=409, detail=f"Skill directory '{skill_name}' already exists. Please remove it first or use a different name.")
 
-# Check if a skill with the same name already exists in custom category
-# This prevents duplicate skill names even if directory names differ
+# 检查自定义类别中是否已经存在同名技能
+# 防止重复技能名称， 即使目录名称不同
 try:
     existing_skills = load_skills(enabled_only=False)
     duplicate_skill = next(
@@ -437,8 +437,8 @@ try:
                    f"(located at: {duplicate_skill.skill_dir}). Please remove it first or use a different name."
         )
 except ValueError as e:
-    # ValueError indicates duplicate skill names in configuration
-    # This should not happen during installation, but handle it gracefully
+    # ValueError 表示配置中的重复技能
+    # 名称安装时不应发生这种情况，而是处理平滑地
     logger.warning(f"Skills configuration issue detected during installation: {e}")
     raise HTTPException(
         status_code=500,

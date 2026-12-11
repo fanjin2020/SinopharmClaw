@@ -82,10 +82,10 @@ def test_same_value_shares_token_across_turns(monkeypatch):
 
 
 def test_existing_placeholder_in_later_message_keeps_identity_stable(monkeypatch):
-    # Round-5 review on #5577: sequential numbering made an unchanged
-    # message's token depend on batch contents (a higher existing placeholder
-    # in a later batch would shift it, breaking OpenViking capture dedup).
-    # Value-derived tokens keep the unchanged message's identity stable.
+    # 回合5审查#5577:顺序编号使消息的符号不变
+    # 取决于批量内容(以后批次中较高现有占位符会移
+    # 动，被打破 OpenViking 捕获去掉).
+    # 出值符使未变电文的身份保持稳定。
     mw, manager = _middleware(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     alice_token = redact_text("alice@example.com", PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     messages = [
@@ -120,9 +120,9 @@ def _flush_hook_call(monkeypatch, pii_config, messages):
 
 
 def test_compaction_flush_hook_redacts_queued_payload(monkeypatch):
-    # Review round 2 on #5577: the compaction-triggered memory_flush_hook
-    # queues messages that compaction is about to remove from state, so the
-    # after-agent redaction can never repair a raw batch queued here.
+    # 评分第2轮在#5577:收缩-触发
+    # memory_flush_hook 排出收缩即将从状态去掉的消
+    # 息，因此后剂的校正永远无法修复这里所排入的生批。
     queued = _flush_hook_call(
         monkeypatch,
         PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET),
@@ -163,8 +163,8 @@ def test_compaction_flush_hook_does_not_capture_when_memory_is_disabled(monkeypa
 
 
 def test_tool_call_args_redacted(monkeypatch):
-    # OpenViking-style retention keeps the full message object, including
-    # parsed tool_calls and provider-format arguments in additional_kwargs.
+    # OpenViking - 有风格的保留保留了完整的消息对象，包括解析
+    # tool_calls 和提供方-格式的参数 additional_kwargs.
     mw, manager = _middleware(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     ai = AIMessage(
         content="",
@@ -184,8 +184,8 @@ def test_tool_call_args_redacted(monkeypatch):
 
 
 def test_non_text_block_text_field_redacted(monkeypatch):
-    # DeerMem's format_conversation_for_update reads the "text" value of any
-    # dict block, not only type=="text" — the helper must follow.
+    # DeerMem's format_conversation_for_update
+    # 读出任何dict块的"文本"值，不仅有text=(text)——帮助者必须跟随。
     mw, manager = _middleware(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     call = _run(mw, manager, monkeypatch, [HumanMessage([{"type": "custom_card", "text": "alice@example.com"}])])
     block = call.args[1][0].content[0]
@@ -193,7 +193,7 @@ def test_non_text_block_text_field_redacted(monkeypatch):
 
 
 def test_tool_argument_keys_redacted(monkeypatch):
-    # Review round 6: tool arguments can carry user data in mapping keys.
+    # 审查第6轮:工具参数可以在映射密钥时携带用户数据。
     mw, manager = _middleware(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     ai = AIMessage(
         content="",
@@ -208,9 +208,9 @@ def test_tool_argument_keys_redacted(monkeypatch):
 
 
 def test_distinct_identities_keep_distinct_tokens():
-    # Review round 6: a 24-bit truncation collided distinct identities; at
-    # 128 bits the review's collision pair stays distinct, including when
-    # both appear together in one message.
+    # 第6轮:24位截断与众不同的身份相撞;
+    # 128位时，评审的相撞对保持了相差，
+    # 包括当两者在一个信息中一起出现时。
     cfg = PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET)
     a = redact_text("contact3513@example.com", cfg)
     b = redact_text("contact3727@example.com", cfg)
@@ -220,10 +220,10 @@ def test_distinct_identities_keep_distinct_tokens():
 
 
 def test_original_user_content_provenance_redacted(monkeypatch):
-    # Review round 12 on #5577: UploadsMiddleware preserves the raw user turn
-    # in additional_kwargs.original_user_content, so a redacted content alone
-    # still leaks the raw value to the memory backend. The queued copy must
-    # redact the provenance field too, and the thread-state message must stay
+    # 12回评#5577: UploadsMiddleware 保留了原始
+    # 用户的回评 additional_kwargs.
+    # original_user_content,因此仅一个被编辑的内容仍然会将原始值泄露给记
+    # 忆后端。 排队副本也必须将出处字段也编辑好，而线条状态信息必须保留。
     # untouched.
     mw, manager = _middleware(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     original = HumanMessage("reach alice@example.com", additional_kwargs={ORIGINAL_USER_CONTENT_KEY: "reach alice@example.com"})
@@ -237,8 +237,8 @@ def test_original_user_content_provenance_redacted(monkeypatch):
 
 
 def test_original_user_content_redacted_in_compaction_flush_hook(monkeypatch):
-    # Same provenance leak through the compaction-triggered hook, which shares
-    # redact_queued_messages: one fix must cover both enqueues.
+    # 相同的出处通过收缩-触发钩子泄露，该钩子共用
+    # redact_queued_messages:一个接头必须覆盖两个接头。
     queued = _flush_hook_call(
         monkeypatch,
         PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET),
@@ -260,11 +260,11 @@ def _human_input_response(value: str) -> dict:
 
 
 def test_human_input_response_value_redacted(monkeypatch):
-    # Review round 13 on #5577: clarification replies keep the raw user answer
-    # in additional_kwargs.human_input_response.value (DeerMem reads that
-    # mapping), so the queued copy must redact the value while preserving the
-    # protocol fields. The same message also carries original_user_content —
-    # both rewrites must survive in one merged additional_kwargs update.
+    # 13回想#5577:澄清答复保留了原始用户的回答 additional_kwargs.
+    # human_input_response.value
+    # DeerMem 读取了"映射",所以排队副本必须在保留协议字段的同时重写出数
+    # 值。 同一信息还携带了 original_user_content ——
+    # 两个重写必须活在一个合并后 additional_kwargs 更新中。
     mw, manager = _middleware(PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET))
     original = HumanMessage(
         "my email is alice@example.com",
@@ -293,8 +293,8 @@ def test_human_input_response_value_redacted(monkeypatch):
 
 
 def test_human_input_response_redacted_in_compaction_flush_hook(monkeypatch):
-    # Same leak through the compaction-triggered hook, which shares
-    # redact_queued_messages: one fix must cover both enqueues.
+    # 同样的出漏通过收缩-触发钩，它共用
+    # redact_queued_messages:一个固定必须覆盖两个被子。
     queued = _flush_hook_call(
         monkeypatch,
         PiiRedactionConfig(enabled=True, token_secret=_TOKEN_SECRET),

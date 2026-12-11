@@ -16,11 +16,11 @@ type SidecarThreadSearchClient = {
   };
 };
 
-// The find-then-create flow is two independent round-trips with no backend
-// upsert, so a double-click on "Ask in side chat" or two callers racing on the
-// same parent thread can each create a duplicate sidecar thread. Coalesce
-// concurrent creates for the same parent behind a single in-flight promise so
-// only one thread is created; the entry is cleared once it settles.
+// 寻常相机的回流是两个独立的圆通相机，没有后端上调，
+// 因此双击"询问侧聊天"或两个呼叫者在同一个母相机上
+// 进行竞速会话，可以各产生一个重复相机侧车服务会话。
+// Coalesce同时为同一个母相机在单个飞行承诺后
+// 创建，所以只创建一个会话。一旦结算，条目就被清除。
 const inFlightCreates = new Map<string, Promise<AgentThread>>();
 
 export async function createSidecarThread({

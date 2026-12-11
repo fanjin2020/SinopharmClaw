@@ -54,11 +54,11 @@ async def test_repeated_screenshots_with_one_filename_keep_every_capture(tmp_pat
 
 @pytest.mark.asyncio
 async def test_a_name_claimed_after_the_choice_is_not_replaced(tmp_path, monkeypatch):
-    # A peer (another tool call, or the user) can create a name after the
-    # publisher chose it. Simulate that window at the publication step itself:
-    # right before a link or replace lands the capture on a visible name, a
-    # peer claims that name. Only a publication that refuses occupied names at
-    # that step keeps the peer file.
+    # 端点( 另一端工具调用， 或用户) 可以在出版
+    # 商选择后创建名称。 在出版步骤本身模拟该窗口:
+    # 链接或替换之前，将捕获移到可见名称上，
+    # 一个对等方声称该名称。只有在该步骤上
+    # 拒绝使用名称的出版物保存对等方文件。
     link, replace = os.link, os.replace
     claimed: list[Path] = []
 
@@ -153,7 +153,7 @@ async def test_a_staged_capture_swapped_for_a_symlink_never_publishes_its_target
     assert "artifacts" not in result.update
     assert "Error: could not capture screenshot" in result.update["messages"][0].content
     assert list(outputs.iterdir()) == []
-    # The host file never gains a name in outputs/, not even briefly.
+    # 主机文件在输出/ 中从未获得名称， 甚至没有短暂的。
     assert link_counts and set(link_counts) == {1}
 
 
@@ -182,11 +182,11 @@ def _open_descriptors_for(target: os.stat_result) -> list[int]:
 @pytest.mark.skipif(not os.path.isdir("/dev/fd"), reason="needs /dev/fd to list open descriptors")
 @pytest.mark.asyncio
 async def test_the_staged_capture_stays_open_while_it_is_linked(tmp_path, monkeypatch):
-    # Linux filesystems hand a freed inode number to the next file at once, so
-    # a capture whose descriptor is closed before the link lets a swapped-in
-    # file reuse its number and pass the identity check. macOS rarely reuses
-    # numbers, so the swap tests above only catch that there; pin the guard
-    # itself: an open descriptor keeps the staged inode allocated.
+    # Linux文件系统将释放出的一个inode数一次递给下个
+    # 文件，因此在链接之前，一个被关闭的描述符让一个互换入的
+    # 文件重新使用其数并通过身份检查。 macOS 很少重复使
+    # 用数字，因此在上方的互换测试只抓住那里。 将守门员自己
+    # 钉上:一个打开的描述符保持了所分配的已平分的inode.
     link = os.link
     open_at_link: list[list[int]] = []
 

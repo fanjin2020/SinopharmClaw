@@ -1,7 +1,7 @@
 export interface MCPServerConfig extends Record<string, unknown> {
   enabled: boolean;
   description: string;
-  /** Display-only metadata; never passed to the MCP transport. */
+  /** 仅显示元数据。从未被传递到 MCP 运输。 */
   presentation?: Record<string, unknown>;
 }
 

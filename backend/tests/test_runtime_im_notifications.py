@@ -151,7 +151,7 @@ def test_extract_unanswered_human_input_request_distinguishes_pending_and_answer
         "source": "ask_clarification",
     }
 
-    # Answered by a structured human_input_response -> no longer pending.
+    # 由结构化 human_input_response ---- > 不再等待答复。
     answered_user = HumanMessage(
         content="us-east",
         additional_kwargs={
@@ -167,7 +167,7 @@ def test_extract_unanswered_human_input_request_distinguishes_pending_and_answer
     )
     assert extract_unanswered_human_input_request([HumanMessage(content="Deploy it"), pending_ai, prompt_tool, answered_user]) is None
 
-    # Followed by a plain user message in the conversation -> no longer pending.
+    # 之后是对话中的纯用户消息 - > 不再等待了。
     assert extract_unanswered_human_input_request([HumanMessage(content="Deploy it"), pending_ai, prompt_tool, HumanMessage(content="Use us-east")]) is None
 
 
@@ -337,7 +337,7 @@ async def test_worker_rechecks_human_input_pending_and_drops_resolved_requests(e
         row = await session.get(NotificationDeliveryRow, claimed["id"])
         assert (row.status, row.last_error) == ("failed", "human_input_request_already_resolved")
 
-    # Still-pending request delivers normally.
+    # 仍在等待的请求通常能提供。
     await service.handle_run_completion(
         _make_run(
             run_id="run-live-ask",
@@ -378,12 +378,12 @@ async def test_unpersisted_terminal_status_does_not_emit_premature_success_notif
         {"run_completed": True, "human_input_requested": True},
     )
 
-    # Case 1: in-memory RunRecord explicitly marked terminal_status_persisted=False.
+    # 案例1:内存 RunRecord 明确标注 terminal_status_persisted = False。
     unpersisted_record = _make_run(run_id="run-unpersisted-flag", status=RunStatus.success)
     unpersisted_record.terminal_status_persisted = False
     await service.handle_run_completion(unpersisted_record)
 
-    # Case 2: durable RunRow still says "running" because terminal persistence failed.
+    # 案例2:耐用 RunRow 仍然说"跑",因为终端持续失败。
     async with sessions() as session, session.begin():
         session.add(
             RunRow(
@@ -400,7 +400,7 @@ async def test_unpersisted_terminal_status_does_not_emit_premature_success_notif
     async with sessions() as session:
         assert (await session.scalars(select(NotificationDeliveryRow))).all() == []
 
-    # Case 3: RunManager.set_status marks terminal_status_persisted=False when store write fails.
+    # 案例3: RunManager.set_status 标记 terminal_status_persisted=False 当商店写入失败时。
     class FailingRunStore:
         async def put(self, run_id, **kwargs):
             return None
@@ -500,8 +500,8 @@ async def test_sqlite_lock_owner_materializes_rows_and_serializes_opt_out(env):
     from deerflow.persistence.user.im_notifications import ImNotificationPreferenceRow
 
     sessions, preferences, _, service = env
-    # Before any patch, get_in_session(lock_owner=True) on SQLite materializes the 4 provider rows
-    # so SQLite acquires an immediate write lock on the transaction's first statement.
+    # 在任何补丁之前， get_in_session lock_owner = True
+    # 上 SQLite 实现4行提供方，因此 SQLite 在事务上获得一对即刻写锁。
     async with sessions() as session, session.begin():
         locked = await ImNotificationPreferencesRepository.get_in_session(
             session,
@@ -520,8 +520,8 @@ async def test_sqlite_lock_owner_materializes_rows_and_serializes_opt_out(env):
         service.handle_run_completion(_make_run(run_id="run-concurrent-optout", status=RunStatus.success)),
         preferences.patch("alice", {"run_completed": False}),
     )
-    # After opt-out completes, re-enabling must never leave a pending row from before opt-out
-    # if the opt-out ran after enqueue, nor enqueue a row if opt-out ran before enqueue.
+    # 在选择退出完成后，如果选择退出在被选中后运行，则重新启用决不能从选
+    # 择退出前留下一行待决。如果选择退出在被选中前运行，则不得排出一行。
     final_events = await preferences.get_event_preferences("alice")
     assert final_events["run_completed"] is False
     async with sessions() as session:
@@ -666,7 +666,7 @@ async def test_gateway_notification_delivery_human_input_closure_works_in_both_c
     )
     worker = app.state.notification_delivery_worker
     try:
-        # 1. Unanswered request in checkpoint -> gateway closure returns True and delivers.
+        # 1. 未经答复的要求，载于检查点->网关封地回 True 并交付。
         await service.handle_run_completion(
             _make_run(
                 run_id=f"run-gw-live-{mode}",
@@ -678,7 +678,7 @@ async def test_gateway_notification_delivery_human_input_closure_works_in_both_c
         await worker.run_once(now=datetime.now(UTC))
         assert len(sent_messages) == 1
 
-        # 2. User answers in checkpoint -> gateway closure returns False and marks terminal failed.
+        # 2. 用户答案在检查点 -> 网关关闭返回 False 并标记终端失败。
         answer_msg = HumanMessage(
             content="Yes",
             id="h-gw-2",

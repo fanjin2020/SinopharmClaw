@@ -107,30 +107,30 @@ Summarization is configured in `config.yaml` under the `summarization` key:
 ```yaml
 summarization:
   enabled: true
-  model_name: null  # null = summarize with the run's own model (see below); or name a lightweight model
+  model_name: null  # null =以跑步本身的型号进行总结(见下文);或取名轻量级型号。
 
-  # Trigger conditions (OR logic - any condition triggers summarization)
+  # 触发条件( OR 逻辑 - 任何条件触发总和)
   trigger:
     - type: tokens
       value: 4000
-    # Additional triggers (optional)
-    # - type: messages
+    # 附加触发器( 可选)
+    # - 类型:消息
     #   value: 50
-    # - type: fraction
-    #   value: 0.8  # 80% of model's max input tokens
+    # - 类型:分数值:0.8#
+    #   80%的模型最大输入符
 
-  # Context retention policy
+  # 保留内容的政策
   keep:
     type: messages
     value: 20
 
-  # Token trimming for summarization call
+  # 用于归纳调用
   trim_tokens_to_summarize: 4000
 
-  # Custom summary prompt (optional)
+  # 自定义摘要提示( 可选)
   summary_prompt: null
 
-  # Tool names treated as skill file reads for the durable skill_context channel
+  # 工具名， 作为技能文件为持久 skill_context 通道读取
   skill_file_read_tool_names:
     - read_file
     - read
@@ -178,7 +178,7 @@ summarization:
    ```yaml
    trigger:
      type: fraction
-     value: 0.8  # 80% of max input tokens
+     value: 0.8  # 最大输入符的80%
    ```
 
    The percentage resolves from the **active run model's** declared
@@ -209,17 +209,17 @@ trigger:
 
 **Examples:**
 ```yaml
-# Keep most recent 20 messages
+# 保留最近20个信件
 keep:
   type: messages
   value: 20
 
-# Keep most recent 3000 tokens
+# 保留最近3000个令牌
 keep:
   type: tokens
   value: 3000
 
-# Keep most recent 30% of model's max input tokens
+# 保留模型中最近30%的最大输入符
 keep:
   type: fraction
   value: 0.3
@@ -344,12 +344,12 @@ The middleware intelligently preserves message context:
    ```yaml
    keep:
      type: messages
-     value: 25  # Start higher, reduce if needed
+     value: 25  # 开始高点， 必要时减少
    ```
 
 3. **Trim strategically**: Limit tokens sent to summarization model
    ```yaml
-   trim_tokens_to_summarize: 4000  # Prevents expensive summarization calls
+   trim_tokens_to_summarize: 4000  # 防止昂贵的求和电话
    ```
 
 4. **Monitor and iterate**: Track summary quality and adjust configuration
@@ -433,7 +433,7 @@ summarization:
 ```yaml
 summarization:
   enabled: true
-  model_name: gpt-4o-mini  # Lightweight model for cost efficiency
+  model_name: gpt-4o-mini  # 成本效率的轻量级模型
   trigger:
     - type: tokens
       value: 6000
@@ -452,10 +452,10 @@ summarization:
   model_name: gpt-4o-mini
   trigger:
     type: fraction
-    value: 0.7  # 70% of model's max input
+    value: 0.7  # 70%的模型最大输入
   keep:
     type: fraction
-    value: 0.3  # Keep 30% of max input
+    value: 0.3  # 保留最大输入的30%
   trim_tokens_to_summarize: 4000
 ```
 
@@ -463,14 +463,14 @@ summarization:
 ```yaml
 summarization:
   enabled: true
-  model_name: gpt-4  # Use full model for high-quality summaries
+  model_name: gpt-4  # 使用完整的模型来编写高质量的摘要
   trigger:
     type: tokens
     value: 8000
   keep:
     type: messages
-    value: 40  # Keep more context
-  trim_tokens_to_summarize: null  # No trimming
+    value: 40  # 保持更多上下文( L)
+  trim_tokens_to_summarize: null  # 切换
 ```
 
 ## References

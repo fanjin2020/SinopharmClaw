@@ -16,8 +16,8 @@ rs.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The composer's model selector is irrelevant to skill-suggestion alignment;
-// keep the react-query + network machinery out of the way entirely.
+// 作曲家的模型选择器与技能-建议对齐无关;
+// 使反应-平滑+网络机械完全远离道。
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
     models: [],
@@ -29,11 +29,11 @@ rs.mock("@/core/models/hooks", () => ({
   }),
 }));
 
-// The server-side resource-level filter (GET /api/skills filtered by
-// filter_resources(principal, "skill", ...)) is what produces an empty
-// catalog for a denied role. Pin the composer wiring against that shape:
-// useSkills returning [] must degrade to a builtin-only dropdown, never a
-// broken or fully-vanishing catalog.
+// 服务器侧资源级过滤器 GET /api/skills 被
+// filter_resources (主语"skill",.)过滤，是生成
+// 一个被否定角色的空目录的。 Pin 作曲家的接线线与这个形状相对:
+// useSkills 返回 [] 必须被降解为内
+// 置的仅被降级， 永远不能被破损或完全废弃的目录。
 rs.mock("@/core/skills/hooks", () => ({
   useSkills: () => ({
     skills: [],
@@ -105,8 +105,8 @@ describe("InputBox command suggestions with an empty (denied) catalog", () => {
 
     typeSlashQuery(container, "/");
 
-    // The dropdown survives the empty catalog and offers exactly the builtin
-    // commands (/goal, /compact) — no phantom skill rows, no crash.
+    // 下放能活过空地目录，并给出了确切的内建命令 /goal,
+    // /compact ——没有幽灵技能行，没有崩溃。
     const listbox = screen.getByRole("listbox", {
       name: "Command suggestions",
     });
@@ -120,8 +120,8 @@ describe("InputBox command suggestions with an empty (denied) catalog", () => {
   it("hides the dropdown when an empty catalog matches nothing more specifically", () => {
     const { container } = renderComposer();
 
-    // No builtin matches "nosuch" and the catalog is empty, so the dropdown
-    // must be absent — same silent behavior as an unmatched query today.
+    // 没有内建匹配"nosuch",目录为空，所以下放
+    // 必须缺席——与今天的无相匹配的查询一样无声行为。
     typeSlashQuery(container, "/nosuch");
 
     expect(

@@ -15,7 +15,7 @@ export function extensionMentionId(ref: ExtensionMention) {
   return JSON.stringify([ref.namespace, ref.provider, ref.id]);
 }
 
-/** Draft references and submitted metadata are untrusted labels, never authority. */
+/** 参考和提交元数据草案是无信誉的标签，永远不是权威。 */
 export function parseExtensionMention(
   id: string,
   label: string,

@@ -82,7 +82,7 @@ async def test_refresh_and_adoption_through_the_store_do_not_block_the_event_loo
 
     first = OAuthTokenManager.from_extensions_config(CONFIG, token_store=store)
     assert await first.get_authorization_header("reports") == "Bearer access-1"
-    # A second process adopts the stored token without a refresh.
+    # 第二个过程采用存储的代号而不刷新。
     second = OAuthTokenManager.from_extensions_config(CONFIG, token_store=store)
     assert await second.get_authorization_header("reports") == "Bearer access-1"
     assert token_endpoint == ["refresh-0"]
@@ -93,7 +93,7 @@ async def test_waiting_on_a_peer_lease_does_not_block_the_event_loop(tmp_path, t
     session_factory = await asyncio.to_thread(_session_factory, tmp_path / "oauth.db")
     store = _store(session_factory)
     key = McpOAuthTokenKey.for_server("reports", None)
-    # A peer claimed the refresh and never finished it.
+    # 有个同伴声称他喝得烂醉却没喝完
     assert await asyncio.to_thread(store.claim, key, fingerprint=oauth_config_fingerprint(CONFIG.mcp_servers["reports"].oauth), expected_version=None)
 
     manager = OAuthTokenManager.from_extensions_config(CONFIG, token_store=store)

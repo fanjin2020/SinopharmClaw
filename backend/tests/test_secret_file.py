@@ -180,8 +180,8 @@ def test_concurrent_replacers_of_an_abandoned_empty_file_converge(tmp_path: Path
 
     def run(index: int) -> None:
         def generate() -> str:
-            # Stagger the replacements so an early replacer would otherwise
-            # read back its own value before a later one overwrites it.
+            # 将替换符重新设置， 以便早期替换符
+            # 在后期替换符之前能够读取它自己的值。
             threading.Event().wait(0.01 * index)
             return f"value-{index}"
 

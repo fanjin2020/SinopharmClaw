@@ -51,24 +51,24 @@ def test_parse_env_extras_drops_shell_metacharacters(capsys):
     (uv itself will reject unknown extras with its own error), but `;`, `&`,
     backticks, parentheses, slashes, etc. are stripped.
     """
-    # Pure-metacharacter inputs collapse to empty.
+    # 纯元化输入倒入为空。
     assert detect.parse_env_extras(";") == []
     assert detect.parse_env_extras("$(whoami)") == []
     assert detect.parse_env_extras("`echo bad`") == []
-    assert detect.parse_env_extras("postgres;evil") == []  # single token, contains `;`
-    # Splitting on whitespace yields ['rm'] which is identifier-shaped, but the
-    # destructive bits (`;`, `-rf`, `/`) are dropped.
+    assert detect.parse_env_extras("postgres;evil") == []  # 单相符，包含 `;` 在白相空间的分化出
+    # ['rm'],是标识符形状的，但破坏性位
+    # `;`, `-rf`, `/` 被丢弃。
     assert detect.parse_env_extras("; rm -rf /") == ["rm"]
     err = capsys.readouterr().err
     assert "ignoring invalid UV_EXTRAS entry" in err
-    assert "';'" in err  # confirms the dangerous token was reported and dropped
+    assert "';'" in err  # 证实危险标志被报告并丢弃
 
 
 def test_parse_env_extras_rejects_leading_digits_and_punctuation():
     """Names must start with a letter — pyproject extras follow this shape."""
     assert detect.parse_env_extras("1postgres") == []
     assert detect.parse_env_extras("-postgres") == []
-    # Hyphens and underscores inside the name are fine.
+    # 名字里面的连字符和下划线都很好
     assert detect.parse_env_extras("post_gres") == ["post_gres"]
     assert detect.parse_env_extras("post-gres") == ["post-gres"]
 
@@ -125,7 +125,7 @@ def test_section_value_does_not_descend_into_grandchildren():
         "  nested:",
         "    backend: postgres",
     ]
-    # Only the immediate child level counts — keeps the parser predictable.
+    # 只有儿童直接等级才算数——保持可预见性。
     assert detect.section_value(yaml_lines, "database", "backend") == "sqlite"
 
 
@@ -446,7 +446,7 @@ def test_detect_from_config_ollama_in_setup_wizard_output(tmp_path):
         ),
         encoding="utf-8",
     )
-    # Pin the layout under test, so a writer change fails here rather than silently passing.
+    # 将布局按下测试， 因此一个写法更改会在这里失败， 而不是默默地通过。
     assert "\nmodels:\n- " in cfg.read_text(encoding="utf-8")
     assert "ollama" in detect.detect_from_config(cfg)
 
@@ -493,21 +493,21 @@ def test_detect_from_config_combines_ollama_and_postgres(tmp_path):
 def test_detect_from_config_combines_postgres_and_redis(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text("database:\n  backend: postgres\nstream_bridge:\n  type: redis\n")
-    # Sorted unique extras across all detectors.
+    # 在所有探测器上排序出独特的额外设备。
     assert detect.detect_from_config(cfg) == ["postgres", "redis"]
 
 
 def test_detect_from_config_dedupes_when_both_present(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text("checkpointer:\n  type: postgres\ndatabase:\n  backend: postgres\n")
-    # Sorted unique extras, no double-counting.
+    # 排序出独有外加，不重复计算。
     assert detect.detect_from_config(cfg) == ["postgres"]
 
 
 def test_detect_from_config_combines_buzz_with_postgres(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text("database:\n  backend: postgres\nchannels:\n  buzz:\n    enabled: true\n")
-    # Existing postgres/redis/browser detection is unaffected by the new rule.
+    # 现有的邮购/Redis/浏览器检测不受新规则的影响。
     assert detect.detect_from_config(cfg) == ["buzz", "postgres"]
 
 
@@ -570,7 +570,7 @@ def test_resolve_extras_root_config_takes_precedence(isolated_cwd):
     sub = isolated_cwd / "backend"
     sub.mkdir()
     (sub / "config.yaml").write_text("database:\n  backend: postgres\n")
-    # Root config.yaml is checked first, matching the precedence in serve.sh.
+    # 根 config.yaml 被先检查， 匹配 serve.sh 中的优先。
     assert detect.resolve_extras() == []
 
 
@@ -588,7 +588,7 @@ def test_resolve_extras_prefers_project_root_config(isolated_cwd, monkeypatch, c
 
     assert detect.find_config_file() == config
     assert detect.resolve_extras() == ["ollama", "postgres"]
-    # The detector runs before dependency sync, so its CLI must work without site packages.
+    # 探测器在依赖同步之前运行，因此其 CLI 必须工作，没有站点包。
     result = subprocess.run([sys.executable, "-S", str(DETECT_SCRIPT_PATH)], capture_output=True, text=True, check=True)
     assert result.stdout == "--extra ollama --extra postgres"
 

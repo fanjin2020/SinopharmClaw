@@ -26,13 +26,13 @@ from .runs import (
 from .serialization import serialize, serialize_channel_values, serialize_channel_values_for_api, serialize_lc_object, serialize_messages_tuple, strip_data_url_image_blocks
 from .store import get_store, make_store, reset_store, store_context
 
-# NOTE: ``RedisStreamBridge`` is intentionally not re-exported — ``redis`` is an
-# optional extra and importing it here would load ``redis.asyncio`` in every
-# process. Import it from ``deerflow.runtime.stream_bridge.redis`` when needed.
+# NOTE: ``RedisStreamBridge`` 是有意不再出口的—— ``redis`` 是一
+# 种可选的额外产品，在此进口将在每个过程中装载 ``redis.asyncio``,必要时从
+# ``deerflow.runtime.stream_bridge.redis`` 进口。
 from .stream_bridge import END_SENTINEL, HEARTBEAT_SENTINEL, MemoryStreamBridge, StreamBridge, StreamEvent, StreamGap, StreamItem, StreamProducerLeaseState, make_stream_bridge
 
 __all__ = [
-    # checkpoint state
+    # 检查点状态
     "CheckpointStateAccessor",
     "build_state_mutation_graph",
     # checkpointer
@@ -55,7 +55,7 @@ __all__ = [
     "STARTUP_ORPHAN_RECOVERY_ERROR",
     "UnsupportedStrategyError",
     "run_agent",
-    # serialization
+    # 序列化
     "serialize",
     "serialize_channel_values",
     "serialize_channel_values_for_api",

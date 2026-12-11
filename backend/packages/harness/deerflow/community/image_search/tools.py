@@ -67,9 +67,9 @@ def _search_images(
     if license_image:
         kwargs["license_image"] = license_image
 
-    # DDGS 9.14.1 can raise its "No results found." sentinel after a backend
-    # exceeds the dispatcher deadline. Only a returned empty collection proves
-    # an empty search; propagate every exception to the async error boundary.
+    # DDGS 9.14.1 可以在后端超过调度器最后期限后提升
+    # 它的"找不到结果" sentinel。 只有返回的空收藏才
+    # 能证明是空搜索。 将所有例外都传播到 Aync 错误边界。
     results = ddgs.images(query, **kwargs)
     return list(results) if results else []
 
@@ -109,8 +109,8 @@ async def image_search_tool(
     """
 
     def search_with_config() -> list[dict]:
-        # Both config loading and DDGS perform blocking I/O. Keep the entire
-        # search setup in one worker so neither can stall the agent event loop.
+        # 配置加载和 DDGS 都执行封堵 I/O. 将整个搜索设
+        # 置保存在一个工人中，这样两个操作都无法拖住智能体事件回路。
         config = get_app_config().get_tool_config("image_search")
         resolved_max_results = max_results
         if config is not None and "max_results" in config.model_extra:

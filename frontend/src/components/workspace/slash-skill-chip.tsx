@@ -3,10 +3,10 @@ import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Shared visual for a `@skill` activation, used both as a removable chip in the
- * composer and as a read-only chip in the chat transcript. Keeping a single
- * source of truth means the two stay in lockstep instead of drifting apart in
- * their Tailwind classes.
+ * 共享视觉用于 a `@skill` 活化，
+ * 既用作作曲家可移动芯片，也用作聊天记录中只
+ * 读芯片。 保持单一的真谛源意味着两个在锁步中
+ * 停留，而不是在他们的"尾风"课中分道扬镳。
  */
 const CHIP_BASE_CLASS =
   "border-primary/20 bg-primary/10 text-primary inline-flex h-6 shrink-0 items-center rounded-md border px-1.5 font-mono text-xs leading-none font-medium shadow-xs";
@@ -20,7 +20,7 @@ export function SlashSkillChip({
 }: {
   name: string;
   className?: string;
-  /** When provided, the chip renders as a removable button with a close icon. */
+  /** 提供时，芯片会以可移动按钮的形式制作并带有相近图标。 */
   onRemove?: () => void;
   removeLabel?: string;
   disabled?: boolean;

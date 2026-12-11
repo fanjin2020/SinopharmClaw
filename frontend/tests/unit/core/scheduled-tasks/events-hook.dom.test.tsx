@@ -108,12 +108,12 @@ describe("useThreadScheduledTaskEvents", () => {
     const { hook } = setup("chat-1");
     await waitFor(() => expect(hook.result.current.data).toEqual([EVENT]));
     expect(eventRequests()).toHaveLength(1);
-    // The route's maximum, so a busy chat does not lose its oldest lines.
+    // 路线最大，所以繁忙的聊天不会失去最古老的行。
     expect(String(eventRequests()[0]![0])).toBe(
       "/api/threads/chat-1/scheduled-task-events?limit=200",
     );
-    // The chat's task list is empty (the task was deleted); the events
-    // query does not depend on it.
+    // 聊天任务列表为空(任务被删
+    // 除);事件查询不依赖于它。
     expect(mocks.fetchThreadTasks).toHaveBeenCalledWith("chat-1");
   });
 
@@ -146,7 +146,7 @@ describe("useThreadScheduledTaskEvents", () => {
     );
     expect(eventRequests()).toHaveLength(1);
 
-    // Same task list again: nothing changes.
+    // 任务列表再次相同: 无变化。
     await act(async () => {
       await client.refetchQueries({
         queryKey: ["scheduled-tasks", "thread", "chat-1"],

@@ -137,12 +137,12 @@ def safe_extract_skill_archive(
 
     infos = zip_ref.infolist()
     if len(infos) > max_entries:
-        # Early-abort before any per-member work below — mirrors the same
-        # early-abort in skillscan/orchestrator.py::scan_archive_preflight
-        # (its comment: "a huge member count is a bounded DoS vector even
-        # when the total size is small"). That scan is optional
-        # (skill_scan.enabled); this check must hold unconditionally since
-        # it lives in the extraction path every install goes through.
+        # 早期在下面的每个成员工作之前进行——在技能can/
+        # orchestrator.py 中反映同样的早期恢复
+        # scan_archive_preflight *(它的评论是:"一个巨大的成
+        # 员计数是有限的DoS向量，即使总大小很小"). 扫描是可选的
+        # skill_scan. 启用的。这个检查必须无条件进行，因为
+        # 它生活在每一个装置经过的取出道上。
         raise ValueError(f"Skill archive contains too many entries ({len(infos)} > {max_entries}).")
 
     for info in infos:

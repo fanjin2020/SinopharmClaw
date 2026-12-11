@@ -125,7 +125,7 @@ test("a run finishing on the latest page refreshes the task queries", async () =
   await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
   const filters = invalidate.mock.calls[0]?.[0];
   expect(filters?.queryKey).toEqual(["scheduled-tasks"]);
-  // The history itself is not refetched again by its own invalidation.
+  // 历史本身不再被它自己的无效性所取代。
   expect(
     filters?.predicate?.({
       queryKey: ["scheduled-tasks", "runs", "task-a", 0],

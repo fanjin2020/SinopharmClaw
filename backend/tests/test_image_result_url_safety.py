@@ -201,11 +201,11 @@ async def test_text_search_providers_screen_result_urls(provider, url, expected)
         if inspect.isawaitable(raw):
             raw = await raw
     payload = json.loads(raw)
-    # Some providers return a bare list, others a {"results": [...]} envelope.
+    # 有些提供方返回了赤裸的列表，另一些则返回了{"结果": [......]}的信封。
     rows = payload["results"] if isinstance(payload, dict) else payload
     assert [row["url"] for row in rows] == [expected]
     assert rows[0]["title"] == "t"
-    # The snippet key differs by provider ("content" or "snippet").
+    # 片段键不同提供方("内容"或"片段").
     assert "c" in (rows[0].get("content"), rows[0].get("snippet"))
 
 

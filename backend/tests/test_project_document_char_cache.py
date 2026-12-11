@@ -41,8 +41,8 @@ async def test_hit_promotion_cannot_race_with_eviction(tmp_path, monkeypatch):
 
         def __enter__(self):
             if hit_ready.is_set():
-                # Signal before acquiring: a correct implementation holds the
-                # lock across the paused lookup and subsequent promotion.
+                # 获取前的信号:正确执行会把锁锁
+                # 锁在暂停的望取和随后的升空上。
                 writer_progress.set()
             self.lock.acquire()
 
@@ -62,7 +62,7 @@ async def test_hit_promotion_cannot_race_with_eviction(tmp_path, monkeypatch):
         try:
             return await documents.document_char_count(document_id="other", sha256="sha-other", path=other_path)
         finally:
-            # Without the lock, insertion completes and evicts the paused hit.
+            # 没有锁，插入完成并驱出被暂停的命中。
             writer_progress.set()
 
     tasks = [asyncio.create_task(documents.document_char_count(document_id=hot_key[0], sha256=hot_key[1], path=hot_path))]

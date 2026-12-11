@@ -23,9 +23,9 @@ from deerflow.sandbox import tools as tools_module
 from deerflow.sandbox.tools import write_file_tool
 from deerflow.tools.types import Runtime
 
-# Spelled out rather than imported so the rejection tests fail on base for the
-# right reason (no guard) instead of erroring on a missing import. The last test
-# below pins this literal to the framework constant that renders the placeholder.
+# 拼出而不是导入， 拒绝测试基于正确的理由( 没有守
+# 护) 失败， 而不是错误地输入缺失的导入。 最后一个
+# 测试将这个字段标注在框架常数上， 使占位符成为了。
 PLACEHOLDER = "[content elided: {chars} chars; this write_file call succeeded and the file was read or modified again afterwards, so the on-disk file is the current version; call read_file on its path to see it]"
 
 
@@ -65,7 +65,7 @@ def test_exact_placeholder_is_rejected(chars):
 
     assert result.startswith("Error:")
     assert "placeholder" in result
-    # The message has to tell the model how to recover, not just refuse.
+    # 信息必须告诉模型如何恢复，而不只是拒绝。
     assert "read_file" in result
 
 
@@ -177,9 +177,9 @@ async def test_async_placeholder_rejection_needs_no_initialized_sandbox(tmp_path
 @pytest.mark.parametrize(
     "content",
     [
-        "content elided: 5000 chars",  # no leading bracket
-        "[content elided 5000 chars]",  # no colon
-        "[Content Elided: 5000 chars]",  # different case
+        "content elided: 5000 chars",  # 无正括号
+        "[content elided 5000 chars]",  # 无结肠
+        "[Content Elided: 5000 chars]",  # 不同情况
         "# Report\n\nNormal prose that mentions elision.\n",
         "See constants.py for WRITE_ELISION_PLACEHOLDER_TEMPLATE.",
     ],

@@ -23,15 +23,15 @@ describe("hasPermission", () => {
   });
 
   it("treats an absent permissions field as permissive (pre-Phase-4 backend)", () => {
-    // A mixed old-backend/new-frontend deploy must not hide actions the
-    // caller can still perform — the Gateway route guards stay the
-    // enforcement point, the UI field is advisory only.
+    // 混合式的旧后端/新前端部署决不能隐藏
+    // 呼叫者仍然能执行的行动——网关路线卫士
+    // 停留在执法点， UI 战地只是咨询。
     expect(hasPermission({}, PERMISSIONS.RUNS_CANCEL)).toBe(true);
   });
 
   it("treats a null permissions field as permissive", () => {
-    // Credential-creation responses (register/initialize) serialize null;
-    // they never advertise an empty grant set.
+    // 信誉创建反应(登记/初始化)序列化 null;
+    // 他们从来不广告空置的赠款套。
     expect(hasPermission({ permissions: null }, PERMISSIONS.RUNS_CANCEL)).toBe(
       true,
     );

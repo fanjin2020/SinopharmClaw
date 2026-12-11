@@ -211,8 +211,8 @@ async def test_help_command_renders_system_row_without_calling_agent():
 
     assert any(r.kind == "system" for r in app.state.rows)
     assert any(r.kind == "system" and "/clear" in r.text for r in app.state.rows)
-    # Commands previously missing from the hardcoded help string must now appear,
-    # since the help text is derived from the command registry.
+    # 先前从硬码帮助字符串中缺失的指令现在
+    # 必须出现，因为帮助文本来自命令注册。
     help_rows = [r for r in app.state.rows if r.kind == "system"]
     for command in ("/help", "/resume", "/switch", "/uploads", "/artifacts", "/details"):
         assert any(command in r.text for r in help_rows), command
@@ -263,7 +263,7 @@ async def test_up_arrow_recalls_previous_input_from_history():
             await pilot.press("space" if ch == " " else ch)
         await pilot.press("enter")
         await _wait_until(lambda: any(r.kind == "user" for r in app.state.rows), pilot)
-        # Composer is empty after submit; Up should recall the last entry.
+        # 提交后作曲器为空。 Up 应当记得最后一个条目。
         await pilot.press("up")
         await pilot.pause()
         assert app.query_one("#composer").value == "remember me"
@@ -425,8 +425,8 @@ async def test_ctrl_c_quit_waits_for_the_interrupted_run_and_refuses_new_sends()
             await _wait_until(lambda: app._streaming, pilot)
 
             await pilot.press("ctrl+c")  # interrupt
-            # Another thread is free to send to, but not while quitting: the
-            # exit would cut that new run off as soon as the old one stops.
+            # 另一辆会话可以自由发送，但不能在退出时:
+            # 一旦旧的一站停了，退出会切断新跑道。
             app._handle_submit("/new")
             await pilot.press("ctrl+c")  # quit
             await pilot.pause()
@@ -458,8 +458,8 @@ async def test_second_quit_request_exits_without_waiting_for_the_interrupted_run
             await _wait_until(lambda: app._streaming, pilot)
 
             await pilot.press("ctrl+c")  # interrupt
-            await pilot.press("ctrl+c")  # quit: waits
-            await pilot.press("ctrl+c")  # quit now
+            await pilot.press("ctrl+c")  # 退出: 等待
+            await pilot.press("ctrl+c")  # 现在就退出
             await pilot.pause()
 
             assert app._exit is True
@@ -589,7 +589,7 @@ async def test_tab_keeps_focus_on_composer_when_palette_closed():
         assert app.focused is composer
         await pilot.press("tab")
         await pilot.pause()
-        # Tab must not move focus off the composer to the scroll region.
+        # Tab 绝不能将焦点从作曲者移到滚动区域。
         assert app.focused is composer
 
 
@@ -751,7 +751,7 @@ async def test_goal_status_without_thread_reports_no_active_goal():
         await pilot.pause()
         app._handle_goal("")
         await pilot.pause()
-    # No thread yet -> no gateway round-trip.
+    # 编号会话还 -- > 否网关往返旅行。
     assert session.client.calls == []
     assert any(r.text == "No active goal." for r in _system_rows(app))
 
@@ -900,7 +900,7 @@ async def test_editing_a_restored_slash_draft_reopens_the_palette():
         assert app.query_one("#composer").value == "/td"
         assert app._palette_open is True
 
-        # Once edited, the draft is ordinary input again, even if retyped back.
+        # 草案一旦编辑，即使重新打回，也是普通输入。
         await pilot.press("d")
         await pilot.pause()
         assert app.query_one("#composer").value == "/tdd"
@@ -936,7 +936,7 @@ async def test_down_on_last_line_of_multiline_input_falls_back_to_history():
         assert composer.value == "first line\nsecond line"
         assert composer.cursor_location[0] == 1
 
-        # Already on the last document line: Down leaves the recalled entry for the draft.
+        # 已放在最后一行:下行留下了被召回的条目来进行草稿。
         await pilot.press("down")
         await pilot.pause()
         assert composer.value == ""
@@ -1017,7 +1017,7 @@ async def test_slash_command_with_surrounding_whitespace_still_runs_as_command()
     assert app._history.entries() == ["/help"]
 
 
-_LONG_PROMPT = " ".join(f"word{i}" for i in range(60))  # one logical line that soft-wraps
+_LONG_PROMPT = " ".join(f"word{i}" for i in range(60))  # 一条可以软接的逻辑线
 
 
 @pytest.mark.asyncio
@@ -1029,7 +1029,7 @@ async def test_equal_history_recall_preserves_cursor_and_undo(direction):
         await pilot.pause()
         app._history.add("same prompt")
         if direction == "down":
-            # Down will restore the same draft that Up saved.
+            # 下行会恢复Up保存的草稿
             app._history.up("same prompt")
         app.post_message(events.Paste("same prompt"))
         await pilot.pause()
@@ -1055,7 +1055,7 @@ async def test_up_inside_a_soft_wrapped_line_moves_the_cursor_not_history():
         composer.value = _LONG_PROMPT
         composer.cursor_position = len(_LONG_PROMPT)
         await pilot.pause()
-        assert len(composer.wrapped_document.get_offsets(0)) >= 1  # really wrapped
+        assert len(composer.wrapped_document.get_offsets(0)) >= 1  # 包起来
 
         await pilot.press("up")
         await pilot.pause()

@@ -29,11 +29,11 @@ def _find(root: str) -> str:
 
 
 def _run(command: str, *, env: dict[str, str] | None = None) -> str:
-    # Providers invoke ``sh -lc``; tests use ``sh -c`` so an injected fake
-    # binary on PATH is not overwritten by a login profile.
+    # 提供方引用 ``sh -lc``;测试用 ``sh -c``,
+    # 所以 PATH 上注入的假二进制不会被登录配置所覆盖。
     proc = subprocess.run(["sh", "-c", command], capture_output=True, text=True, env=env, check=False)
-    # The wrapper always exits 0 so SDKs that raise on a non-zero exit still
-    # return the status marker.
+    # 包装器总是0出局，所以在非零出局
+    # 上加高的SDK仍然返回状态标记。
     assert proc.returncode == 0, proc.stderr
     return proc.stdout
 
@@ -49,7 +49,7 @@ def _env_with_fake(tmp_path, name: str, script: str) -> dict[str, str]:
     return env
 
 
-# ── parser ────────────────────────────────────────────────────────────────
+# ── 解析器 ──
 
 
 def test_parse_missing_root_marker_is_file_not_found() -> None:
@@ -82,9 +82,9 @@ def test_parse_failure_without_output_raises(tool: str, status: int) -> None:
 
 @pytest.mark.parametrize(("tool", "status"), [("grep", 2), ("find", 1)])
 def test_parse_error_after_partial_output_still_raises(tool: str, status: int) -> None:
-    # An unreadable file or subdirectory leaves the result incomplete, and callers
-    # have no partial-result channel: it must not pass as a complete search, and
-    # the error must tell the agent how to recover.
+    # 一个无法读取的文件或子目录会留下结果不完整，
+    # 而呼叫者没有部分结果的通道:它不能作为完
+    # 整的搜索通过，错误必须告诉智能体如何恢复。
     with pytest.raises(OSError, match=f"exited with code {status}") as info:
         parse_remote_search_output(f"/dir/a.py\n\n__DF_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
     assert "could not be read" in str(info.value)
@@ -118,17 +118,17 @@ def test_command_checks_root_first_and_records_status_after_head() -> None:
     command = remote_search_command(_grep("/mnt/data dir"), "/mnt/data dir", limit=450)
     assert command.startswith("set +e; ")
     assert "[ ! -e '/mnt/data dir' ]" in command
-    # One line past the limit is what lets the parser tell a full result from a cut one.
+    # 超过极限的一行是让解析器给出一个切出的全部结果。
     assert command.index("[ ! -e ") < command.index("grep ") < command.index("head -n 451")
     assert command.index("head -n 451") < command.rindex("__DF_SEARCH_STATUS__:")
-    # The command ends with a subshell-wrapped exit: a bare top-level exit would
-    # kill the implicit persistent session's shell and wedge the AIO server
-    # response for that request (verified); a subshell exit only kills the
-    # subshell and the exit code propagates unchanged.
+    # 命令以子壳包出站结束:一个光顶级出站会
+    # 杀死隐含的持久性会话的外壳并给请求(已
+    # 核实)的服务器响应 AIO 进行楔接。子
+    # 壳出站只会杀死子壳并发布退出代码不变。
     assert command.endswith("exit 0 )")
 
 
-# ── real POSIX sh ─────────────────────────────────────────────────────────
+# 真实 POSIX sh
 
 
 @_POSIX_SH
@@ -210,7 +210,7 @@ def test_unreadable_subtree_is_a_failure_not_a_partial_result(tmp_path) -> None:
     locked.chmod(0)
     root = str(tmp_path)
     try:
-        # Both searches print the readable match before failing on the locked subtree.
+        # 两次搜索在锁定子树上失败前打印可读匹配。
         with pytest.raises(OSError, match="exited with code 2.*could not be read"):
             parse_remote_search_output(_run(remote_search_command(_grep(root), root, limit=450)), root, tool="grep", limit=450)
         with pytest.raises(OSError, match="exited with code 1.*could not be read"):

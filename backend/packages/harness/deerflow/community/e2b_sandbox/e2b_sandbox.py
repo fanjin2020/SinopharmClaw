@@ -25,9 +25,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# Where DeerFlow's ``/mnt/user-data`` virtual prefix is materialised inside
-# the e2b sandbox.  e2b code-interpreter templates default to ``/home/user``
-# as the working directory.
+# 何地 DeerFlow 's ``/mnt/user-data``
+# 虚拟前缀被实现在e2b 沙箱。 e2b代码解释
+# 模板默认为 ``/home/user`` 作为工作目录。
 DEFAULT_E2B_HOME_DIR = "/home/user"
 
 _E2B_NOT_FOUND_SIGNATURES = (
@@ -56,8 +56,8 @@ class E2BSandbox(Sandbox):
             :data:`DEFAULT_E2B_HOME_DIR`.
     """
 
-    #: Every call is a fresh ``sandbox.commands.run`` execution — no shell
-    #: state survives into the next command.
+    #:每通呼叫都是新鲜 ``sandbox.commands.run``
+    #的处决——没有外壳:状态活到下一个命令。
     persistent_shell_sessions = False
 
     def __init__(
@@ -75,7 +75,7 @@ class E2BSandbox(Sandbox):
         self._dead = False
         self.mount_upload_result: MountUploadResult | None = None
 
-    # ── Properties / lifecycle ───────────────────────────────────────────
+    # 属性/生命周期 {}
 
     @property
     def client(self) -> E2BClientSandbox:
@@ -170,9 +170,9 @@ class E2BSandbox(Sandbox):
                 try:
                     result = client.commands.run(command, **kwargs)
                 except CommandExitException as exc:
-                    # The SDK raises on a nonzero exit instead of returning a
-                    # result. The exception is itself a ``CommandResult``, so
-                    # format it like one to keep stdout and the exit marker.
+                    # SDK 在非零退出上而不是返回结果上上升。例外
+                    # 本身是 ``CommandResult``,所
+                    # 以格式化为 stdout 保留一个和退出标记。
                     result = exc
                 stdout = getattr(result, "stdout", "") or ""
                 stderr = getattr(result, "stderr", "") or ""
@@ -182,16 +182,16 @@ class E2BSandbox(Sandbox):
                 else:
                     output = stdout or stderr
                 if exit_code not in (0, None):
-                    # Mirror LocalSandbox: a nonzero exit must survive in the
-                    # output text even when the command produced output, so
-                    # evidence consumers (acceptance checklist) can recover the
-                    # actual shell status.
+                    # 镜像 LocalSandbox:
+                    # 即使命令输出时，输出文本中也必须存
+                    # 在一个非零退出，因此证据消费者(
+                    # 接受清单)可以恢复实际的外壳状态。
                     output = f"{output}\nExit Code: {exit_code}" if output else f"Command exited with code {exit_code}"
                 return output if output else "(no output)"
             except TimeoutException:
-                # A command deadline is a shell outcome, not a provider hiccup:
-                # end with the same Exit Code: 124 marker Local/AIO/Tenki emit
-                # on timeout so evidence consumers recover the real status.
+                # 命令截止日期是 shell 结果，而不是 a提供方接字:
+                # 结束于同一退出代码:124标记 local/ AIO
+                # /Tenki 出时出出出，以证明消费者恢复真实状态。
                 return "Error: command timed out\nExit Code: 124"
             except Exception as e:
                 if _is_sandbox_gone_error(e):
@@ -247,8 +247,8 @@ class E2BSandbox(Sandbox):
                 return content.decode("utf-8", errors="replace") if isinstance(content, bytes) else content or ""
             text = content.decode("utf-8", errors="replace") if isinstance(content, bytes) else content or ""
             lines = split_file_lines(text)
-            # Clamp like LocalSandbox.read_file: a negative start would otherwise
-            # wrap around through Python's negative-index slicing.
+            # 类似 LocalSandbox. read_file:
+            # 负起动会被包绕到 Python 的负指数切片上。
             start = max(start_line or 1, 1)
             end = max(end_line, 0) if end_line is not None else len(lines)
             content = "\n".join(lines[start - 1 : end])
@@ -276,14 +276,14 @@ class E2BSandbox(Sandbox):
             raise PermissionError(f"Access denied: path must be under '{VIRTUAL_PATH_PREFIX}': '{path}'")
 
         resolved = self._resolve_path(path)
-        # Prefer the streaming API so the 100 MB cap is enforced *before* the
-        # whole payload is buffered in the gateway process.  ``format="bytes"``
-        # is implemented by the e2b SDK as ``bytearray(r.content)`` — i.e. the
-        # entire file is materialised in memory before returning — which would
-        # let a multi-GB artifact OOM the shared gateway on hosted deployments.
-        # ``format="stream"`` returns a ``FileStreamReader`` (an
-        # ``Iterator[bytes]``) that owns its HTTP response and releases the
-        # pooled connection on exhaustion / close / error.
+        # 更喜欢流出 API,所以100( MB 的封顶被执行 * 之前，
+        # 整个请求数据被缓冲网关过程。 ``format="bytes"``
+        # 由e2b SDK 作为 ``bytearray(r.content)``
+        # —— i.e 执行。 整个档案在返回前被化为
+        # 记忆——它让一个多 GB 产物 OOM,在托管部署上共享网关。
+        # ``format="stream"`` 返回拥有其 HTTP 响应的
+        # a ``FileStreamReader`` (一个
+        # ``Iterator[bytes]`` ),并释放了已耗尽/已关闭/出错的集合连接。
         with self._lock:
             client = self._client
             if client is None:
@@ -308,8 +308,8 @@ class E2BSandbox(Sandbox):
         if data is None:
             return b""
 
-        # Buffered fallbacks (bytes/bytearray/str): apply the cap up front so
-        # we still refuse oversize payloads even on this path.
+        # 缓冲后退(字节/字节/字符串):在前方应用盖子，
+        # 这样即使在这条道上我们仍然拒绝过大的有效载荷。
         if isinstance(data, (bytes, bytearray)):
             if len(data) > limit:
                 raise OSError(
@@ -345,10 +345,10 @@ class E2BSandbox(Sandbox):
             try:
                 result = client.commands.run(remote_list_dir_command(resolved, max_depth))
             except CommandExitException as exc:
-                # The listing script exits nonzero on reachable outcomes (missing
-                # root: 1; head truncating a large listing: SIGPIPE 141). The SDK
-                # raises for those, but the exception carries stdout, whose
-                # status marker the parser trusts over the exit code.
+                # 上市脚本在可达到的结果上退出了非零(缺失根:1;
+                # 头切出一个大上市: SIGPIPE 141.
+                # ) SDK 为这些上市者提高了，但例外带入了
+                # stdout,其状态标记解析器信任退出代码。
                 result = exc
             except Exception as e:
                 logger.error("Failed to list_dir %s in e2b sandbox: %s", resolved, e)
@@ -366,9 +366,9 @@ class E2BSandbox(Sandbox):
             if client is None:
                 raise RuntimeError("sandbox client has been closed")
             if append:
-                # E2B has no append write. Read-modify-write must treat only
-                # explicit not-found as empty; any other read failure would
-                # otherwise overwrite the original file with just the tail.
+                # E2B 没有附加书写。 Read-modify-write
+                # 只能将未找到的明文视为空。
+                # 任何其他读取失败都会以仅尾部来覆盖原始文件。
                 try:
                     existing = client.files.read(resolved) or ""
                 except (FileNotFoundException, FileNotFoundError):
@@ -395,8 +395,8 @@ class E2BSandbox(Sandbox):
             if client is None:
                 raise RuntimeError("sandbox client has been closed")
             try:
-                # e2b's ``files.write`` accepts either ``str`` or ``bytes`` —
-                # passing bytes preserves binary content losslessly.
+                # e2b's ``files.write`` 接受或 ``str``
+                # 或 ``bytes`` ——通过字节保存了二进制内容的无所不失。
                 client.files.write(resolved, content)
             except Exception as e:
                 logger.error("Failed to update file %s in e2b sandbox: %s", resolved, e)
@@ -413,7 +413,7 @@ class E2BSandbox(Sandbox):
         resolved = self._resolve_path(path)
         types = "f,d" if include_dirs else "f"
         hard_limit = max(max_results * 4, max_results + 50)
-        # -H follows a symlinked search root (e.g. /mnt/acp-workspace), as list_dir does.
+        # -H 遵循一个连通的搜索根 e.g. /mnt/acp-workspace ),和 list_dir 一样。
         search = f"find -H {shlex.quote(resolved)} \\( " + " -o ".join(f"-type {t}" for t in types.split(",")) + " \\) -print 2>/dev/null"
         with self._lock:
             client = self._client
@@ -424,15 +424,15 @@ class E2BSandbox(Sandbox):
             except Exception as e:
                 logger.error("Failed to glob in e2b sandbox: %s", e)
                 raise OSError(f"Failed to glob {resolved} in e2b sandbox: {e}") from e
-        # A missing root or a failed find must not read as "no files matched" (#5376).
+        # 缺少根或找不到的查找不能读取为"没有匹配的文件"#5376.
         output = parse_remote_search_output(getattr(result, "stdout", "") or "", resolved, tool="find", limit=hard_limit)
 
         matches: list[str] = []
         root = resolved.rstrip("/") or "/"
         root_prefix = root if root == "/" else f"{root}/"
-        # Records are LF-delimited; other splitlines() boundaries can be path characters.
+        # 记录为 LF - 已限定。其他分行()边界可以是路径字符。
         for entry in output.text.split("\n"):
-            # Do NOT strip: trailing whitespace can be part of the filename.
+            # do NOT 条: 后行白空间可以是文件名的一部分。
             if not entry:
                 continue
             if entry != root and not entry.startswith(root_prefix):
@@ -444,10 +444,10 @@ class E2BSandbox(Sandbox):
                 continue
             if path_matches(pattern, rel_path):
                 matches.append(entry)
-                # Look one match past the cap before deciding: returning on the
-                # max-th match cannot tell a search that held exactly
-                # ``max_results`` from one that held more, so an exhausted tree
-                # was reported as truncated.
+                # 回到最大值的比赛上， 无法从一个持有
+                # 更多数据的人身上得知究竟有多少
+                # ``max_results``, 因此，
+                # 一条被耗尽的树被报告为被截断了。
                 if len(matches) > max_results:
                     return matches[:max_results], True
         return matches, output.truncated
@@ -462,20 +462,20 @@ class E2BSandbox(Sandbox):
         case_sensitive: bool = False,
         max_results: int = 100,
     ) -> tuple[list[GrepMatch], bool]:
-        # Sanity-check a regex pattern as a Python regex at the boundary (grep uses
-        # POSIX ERE, but this catches gross errors); a literal needs no validation.
-        # grep receives the RAW pattern: -F matches it literally, -E as a regex.
-        # Escaping it first would double-escape -- fixed-string grep would then
-        # search for the added backslashes as text (``alpha\.beta``) and never
-        # match the exact line (#5626).
+        # Sanity-检查一个正则克 Python 的图案作为边界上的一个正则克(
+        # grep用法 POSIX ERE,但这个数据捕获出总错误);一个字形不需要验证。
+        # grep接收到 RAW 模式:-F与它字面匹配,-E作为正格克。
+        # 首先逃脱会双向逃生——固定弦起的grep会再
+        # 搜索所添加的后鞭作为文本 ``alpha\.beta``,
+        # 永远不匹配准确行#5626.
         if not literal:
             re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
 
         resolved = self._resolve_path(path)
-        # Build a portable ``grep`` invocation:
-        # -r recursive, -n line numbers, -H always print filename, -I skip
-        # binary files, -E extended regex (or -F for literal/fixed strings).
-        # --null separates filenames from line numbers even when a path contains colons.
+        # 构建一个可移植 ``grep`` 引用:
+        # -r递归式,-n行号,-H总是打印文件名,-我跳过二进
+        # 制文件,-E扩展正则ex(或-F用于字元/固定字符串).
+        # --null即使路径含有冒号，文件名也会与行号相分离。
         flags = ["-r", "-n", "-H", "-I", "--null"]
         if not case_sensitive:
             flags.append("-i")
@@ -484,13 +484,13 @@ class E2BSandbox(Sandbox):
         else:
             flags.append("-E")
         if glob is not None:
-            # ``grep --include`` only matches by basename, at any depth -- it
-            # cannot express a directory-scoping prefix like ``src/`` in
-            # ``src/*.js``. Pass just the basename portion as a coarse
-            # pre-filter (a superset of the true match set: every file
-            # ``path_matches`` can accept also satisfies this basename
-            # pattern) and enforce the real directory scope below via
-            # ``path_matches``, the same helper ``glob()`` uses.
+            # ``grep --include`` 仅按基名匹配，
+            # 任何深度 - 它不能表达目录范围前缀类似 ``src/``
+            # ``src/*.js``. 仅通过基名部分作
+            # 为粗糙的预过滤器 true 匹配集的超级集: 每个文件
+            # ``path_matches`` 也可以接受此基名
+            # ),并强制执行下方的真目录范围通过 ``path_matches``,
+            # 同名帮助者 ``glob()`` 使用。
             include_pattern = glob.split("/")[-1] or glob
             flags.append(shlex.quote(f"--include={include_pattern}"))
 
@@ -509,7 +509,7 @@ class E2BSandbox(Sandbox):
             except Exception as e:
                 logger.error("Failed to grep in e2b sandbox: %s", e)
                 raise OSError(f"Failed to grep {resolved} in e2b sandbox: {e}") from e
-        # A missing root, a missing grep or an unreadable tree must not read as "no matches" (#5376).
+        # 缺少根，缺失的grep或无法读取的树不得读取为"没有匹配"#5376.
         output = parse_remote_search_output(getattr(result, "stdout", "") or "", resolved, tool="grep", limit=total_cap)
 
         root = resolved.rstrip("/") or "/"
@@ -517,7 +517,7 @@ class E2BSandbox(Sandbox):
 
         matches: list[GrepMatch] = []
         truncated = output.truncated
-        # Keep non-LF separators inside filenames and matched text intact.
+        # 将非 LF 分隔器保存在文件名内，匹配的文本完整无缺。
         for raw in output.text.split("\n"):
             try:
                 file_path, match_text = raw.split("\0", 1)
@@ -531,8 +531,8 @@ class E2BSandbox(Sandbox):
             if should_ignore_path_under_root(file_path, root):
                 continue
             if glob is not None:
-                # Restrict to the caller's real directory scope -- the
-                # ``--include`` flag above only pre-filtered by basename.
+                # 被限制在呼叫者真实的目录范围——上方的
+                # ``--include`` 旗只被基名预过滤。
                 if file_path != root and not file_path.startswith(root_prefix):
                     continue
                 rel_path = file_path.rsplit("/", 1)[-1] if file_path == root else file_path[len(root) :].lstrip("/")
@@ -545,7 +545,7 @@ class E2BSandbox(Sandbox):
                     line=truncate_line(line_text),
                 )
             )
-            # Same one-match-past-the-cap rule as glob() above.
+            # 与上面的glob()相同的一相对-后相接-后相接规则。
             if len(matches) > max_results:
                 return matches[:max_results], True
         return matches, truncated

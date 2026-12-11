@@ -14,8 +14,8 @@ import {
 
 import type { Skill } from "@/core/skills/type";
 
-// Curated card summaries, not copies of the runtime skill descriptions.
-// Keep keys aligned with skills/public; the catalog contract test checks this.
+// 被解析出卡片摘要，不是运行时技能描述的拷贝。
+// 保持按键与技能/公用一致。目录合同测试检查此功能。
 export const builtinSkillPresentation: Readonly<
   Record<string, { title: string; description: string; icon: LucideIcon }>
 > = {

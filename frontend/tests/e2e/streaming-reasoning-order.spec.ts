@@ -171,8 +171,8 @@ const SETTLED_AI_MESSAGE = {
 };
 
 /**
- * One AI chunk carrying both reasoning and answer text, which is the state the
- * bubble is in while a reasoning model streams its answer.
+ * 一种 AI 块既包含推理又包含答案文本，
+ * 也就是泡沫的状态， 而推理模型流出答案。
  */
 function reasoningStreamFrames() {
   const events = [
@@ -219,7 +219,7 @@ function reasoningStreamFrames() {
   );
 }
 
-/** Holds the SSE connection open so the turn stays in its streaming state. */
+/** 保持 SSE 连接打开，使转弯保持了流畅状态。 */
 async function startHeldOpenStreamServer(
   getFrames: (url: string) => string[] = reasoningStreamFrames,
 ) {
@@ -318,8 +318,8 @@ test("keeps the first question above reasoning while a new chat streams", async 
     await textarea.fill("Explain your capabilities");
     await textarea.press("Enter");
     await expect(page).not.toHaveURL(/\/chats\/new$/);
-    // No human echo or terminal snapshot is sent: the first live frame must
-    // stay below the optimistic question after onStart confirms the thread.
+    // 人类回声或终端快照没有发出:第一个活框必须在
+    // onStart 确认会话之后保持在乐观问题下。
     await expectRenderedAbove(
       page.getByText("Explain your capabilities", { exact: true }),
       page.getByText("Reasoning", { exact: true }),
@@ -358,8 +358,8 @@ test("renders reasoning above the answer text while the turn is streaming", asyn
     await textarea.fill("Summarize that briefly");
     await textarea.press("Enter");
 
-    // The streaming turn renders inside the assistant bubble, whose
-    // reasoning disclosure is labelled "Reasoning".
+    // 流出后转出使助手出气泡内部，其推理
+    // 披露被标为"Reasoning".
     await expectRenderedAbove(
       page.getByText("Reasoning", { exact: true }),
       page.getByText(ANSWER_TEXT),
@@ -384,8 +384,8 @@ test("renders reasoning above the answer text after the turn settles", async ({
 
   await page.goto(`/workspace/chats/${SETTLED_THREAD_ID}`);
 
-  // The settled turn renders as an assistant bubble, whose reasoning
-  // disclosure is labelled "Reasoning".
+  // 定出后转弯成为了助理泡沫，其推理披露
+  // 被贴上"Reasoning"的标签。
   await expectRenderedAbove(
     page.getByText("Reasoning", { exact: true }),
     page.getByText(ANSWER_TEXT),

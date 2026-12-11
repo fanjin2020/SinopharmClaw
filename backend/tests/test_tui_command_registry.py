@@ -55,7 +55,7 @@ def test_filter_matches_description():
 def test_filter_ranks_prefix_matches_before_substring():
     registry = build_registry([])
     results = filter_commands(registry, "me")
-    # "memory" (prefix) should rank above a command that only contains "me"
+    # "记忆"(前缀)应位于仅包含"我"的指令之上。
     names = [c.name for c in results]
     assert "memory" in names
     assert names.index("memory") == 0
@@ -169,8 +169,8 @@ def test_context_compact_alias_is_not_a_tui_skill():
 
 def test_help_lists_every_builtin_command():
     help_line = format_command_help()
-    # Every registered built-in must be advertised in /help; this is the guard
-    # against the help text silently drifting from BUILTIN_COMMANDS.
+    # 每一个注册的内置单位都必须在 /help 中发布广告。这是防
+    # 止帮助文本悄悄地从 BUILTIN_COMMANDS 中漂出。
     for command in BUILTIN_COMMANDS:
         assert f"/{command.name}" in help_line
 

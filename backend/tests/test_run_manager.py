@@ -634,9 +634,9 @@ async def test_cancel_not_inflight(manager: RunManager):
 @pytest.mark.anyio
 async def test_list_by_thread(manager: RunManager, monkeypatch: pytest.MonkeyPatch):
     """Same thread should return multiple runs."""
-    # Advance the fake clock 1ms per call so r2 gets a strictly newer
-    # created_at than r1 even on hosts with coarse wall-clock granularity
-    # (Windows timestamps can repeat across consecutive creates).
+    # 将假钟每通呼叫1ms提前，因此r2得到的比r1更严格的新
+    # created_at,甚至连粗糙的墙钟颗粒性(Windows
+    # timestamps可以跨相继创建重复)的主机上也会出现。
     base = datetime.now(UTC)
     calls = itertools.count()
     monkeypatch.setattr(
@@ -650,7 +650,7 @@ async def test_list_by_thread(manager: RunManager, monkeypatch: pytest.MonkeyPat
 
     runs = await manager.list_by_thread("thread-1")
     assert len(runs) == 2
-    # Newest first: r2 was created after r1.
+    # 最新出道的一:r2是在r1之后所创建。
     assert runs[0].run_id == r2.run_id
     assert runs[1].run_id == r1.run_id
 
@@ -693,8 +693,8 @@ async def test_cleanup_evicts_with_store(manager_with_store: RunManager):
     mgr = manager_with_store
     record = await mgr.create("thread-1")
     run_id = record.run_id
-    # Mirrors the production sequence: run_agent only schedules cleanup once
-    # the run is terminal and its store row has been finalized.
+    # 镜像出品顺序: run_agent 只有运行
+    # 为终端且其存储行已敲定后，才会进行排行清理。
     await mgr.set_status(run_id, RunStatus.success)
 
     await mgr.cleanup(run_id, delay=0)
@@ -775,7 +775,7 @@ async def test_get_hydrates_store_only_run():
 async def test_get_hydrates_run_with_null_enum_fields():
     """Rows with NULL status/on_disconnect must hydrate with safe defaults, not raise."""
     store = MemoryRunStore()
-    # Simulate a SQL row where the nullable status column is NULL
+    # 模拟一个 SQL 行，其中无效状态一栏 NULL
     await store.put(
         "run-null-status",
         thread_id="thread-1",
@@ -1074,12 +1074,12 @@ async def test_model_name_create_or_reject():
     assert record.model_name == "anthropic.claude-sonnet-4-20250514-v1:0"
     assert record.status == RunStatus.pending
 
-    # Verify model_name was persisted to store
+    # 持续进行核查 model_name 以储存
     stored = await store.get(record.run_id)
     assert stored is not None
     assert stored["model_name"] == "anthropic.claude-sonnet-4-20250514-v1:0"
 
-    # Verify retrieval returns the model_name via in-memory record
+    # 通过内存记录验证检索返回 model_name
     fetched = await mgr.get(record.run_id)
     assert fetched is not None
     assert fetched.model_name == "anthropic.claude-sonnet-4-20250514-v1:0"
@@ -1372,7 +1372,7 @@ async def test_model_name_default_is_none():
 
 
 # ---------------------------------------------------------------------------
-# Store fallback tests (simulates gateway restart scenario)
+# 存储回退测试(模拟网关重启方案)
 # ---------------------------------------------------------------------------
 
 
@@ -1392,7 +1392,7 @@ async def test_list_by_thread_returns_store_records_after_restart(manager_with_s
     r2 = await mgr.create("thread-1", "agent-2")
     await mgr.set_status(r2.run_id, RunStatus.error, error="boom")
 
-    # Clear in-memory dict to simulate a restart
+    # 清除模拟重启的内嵌密码
     mgr._runs.clear()
 
     runs = await mgr.list_by_thread("thread-1")
@@ -1400,7 +1400,7 @@ async def test_list_by_thread_returns_store_records_after_restart(manager_with_s
     statuses = {r.run_id: r.status for r in runs}
     assert statuses[r1.run_id] == RunStatus.success
     assert statuses[r2.run_id] == RunStatus.error
-    # Verify other fields survive the round-trip
+    # 校验其他在往返中幸存的字段
     for r in runs:
         assert r.thread_id == "thread-1"
         assert ISO_RE.match(r.created_at)
@@ -1411,11 +1411,11 @@ async def test_list_by_thread_merges_in_memory_and_store(manager_with_store: Run
     """In-memory runs should be included alongside store-only records."""
     mgr = manager_with_store
 
-    # Create a run and let it complete (will be in both memory and store)
+    # 创建运行并完成( 将同时在记忆和存储)
     r1 = await mgr.create("thread-1")
     await mgr.set_status(r1.run_id, RunStatus.success)
 
-    # Simulate restart: clear memory, then create a new in-memory run
+    # 模拟重启: 清除记忆， 然后创建新的内存运行
     mgr._runs.clear()
     r2 = await mgr.create("thread-1")
 
@@ -1425,9 +1425,9 @@ async def test_list_by_thread_merges_in_memory_and_store(manager_with_store: Run
     assert r1.run_id in run_ids
     assert r2.run_id in run_ids
 
-    # r2 should be the in-memory record (has live state)
+    # r2应为内存记录(有活状态).
     r2_record = next(r for r in runs if r.run_id == r2.run_id)
-    assert r2_record is r2  # same object reference
+    assert r2_record is r2  # 相同的对象引用
 
 
 @pytest.mark.anyio
@@ -1448,7 +1448,7 @@ async def test_aget_returns_in_memory_record(manager_with_store: RunManager):
     r1 = await mgr.create("thread-1", "agent-1")
 
     result = await mgr.aget(r1.run_id)
-    assert result is r1  # same object
+    assert result is r1  # 同一对象
 
 
 @pytest.mark.anyio
@@ -1542,9 +1542,9 @@ async def test_list_by_thread_falls_back_to_store_with_user_filter():
 
 
 # ---------------------------------------------------------------------------
-# Per-thread index (thread_id -> run_ids): keeps per-thread queries
-# O(runs-in-thread) instead of scanning every in-memory run, and stays
-# consistent with ``_runs`` across create / cleanup / rollback.
+# 每行索引( 以thread_id -> run_ids:
+# 保持每行查询 O( 运行在行), 而不是扫描每行内运
+# 行， 并与 ``_runs`` 横跨创建/清理/回滚。
 # ---------------------------------------------------------------------------
 
 
@@ -1564,11 +1564,11 @@ async def test_thread_index_scopes_runs_per_thread(manager: RunManager):
     a2 = await manager.create("thread-a")
     b1 = await manager.create("thread-b")
 
-    # The index mirrors _runs membership, bucketed by thread.
+    # 指数镜 _runs会籍，被会话一桶。
     assert set(manager._runs_by_thread["thread-a"]) == {a1.run_id, a2.run_id}
     assert set(manager._runs_by_thread["thread-b"]) == {b1.run_id}
 
-    # Per-thread queries return only that thread's runs (no cross-thread leak).
+    # 被穿行查询只返回会话的运行(没有交叉穿行漏出).
     assert {r.run_id for r in await manager.list_by_thread("thread-a")} == {a1.run_id, a2.run_id}
     assert {r.run_id for r in await manager.list_by_thread("thread-b")} == {b1.run_id}
     assert await manager.list_by_thread("thread-missing") == []
@@ -1576,8 +1576,8 @@ async def test_thread_index_scopes_runs_per_thread(manager: RunManager):
 
 @pytest.mark.anyio
 async def test_thread_index_preserves_insertion_order(manager: RunManager):
-    # The index is insertion-ordered (dict-as-ordered-set) so list_by_thread
-    # keeps the stable tie-breaking the full-scan implementation guaranteed.
+    # 该指数是按插入顺序(dit-as-ordered-set),因此
+    # list_by_thread 保持稳定的平接断接力，保证了全面扫描的执行。
     first = await manager.create("thread-a")
     second = await manager.create("thread-a")
     assert list(manager._runs_by_thread["thread-a"]) == [first.run_id, second.run_id]
@@ -1594,10 +1594,10 @@ async def test_thread_index_cleanup_prunes_run_and_empty_bucket(manager_with_sto
     assert set(mgr._runs_by_thread["thread-a"]) == {a2.run_id}
 
     await mgr.cleanup(a2.run_id, delay=0)
-    # Empty buckets are pruned so the index cannot grow without bound.
+    # 空桶被挤出， 指数无法无约束地增长。
     assert "thread-a" not in mgr._runs_by_thread
-    # Both records survive as store-only history; the store does not promise
-    # to preserve the in-memory insertion order.
+    # 这两张唱片都作为只存储的历史而
+    # 活。商店不承诺保留内嵌入顺序。
     assert {r.run_id for r in await mgr.list_by_thread("thread-a")} == {a1.run_id, a2.run_id}
 
 
@@ -1614,9 +1614,9 @@ async def test_has_inflight_reflects_index(manager: RunManager):
 @pytest.mark.anyio
 async def test_create_or_reject_inflight_is_thread_scoped(manager: RunManager):
     await manager.create_or_reject("thread-a", multitask_strategy="reject")
-    # A different thread is unaffected by thread-a's active run.
+    # 一个不同的会话不受线-a活动跑的影响。
     await manager.create_or_reject("thread-b", multitask_strategy="reject")
-    # A second active run on the same thread is rejected.
+    # 同一会话上第二次活动跑被否决。
     with pytest.raises(ConflictError):
         await manager.create_or_reject("thread-a", multitask_strategy="reject")
 
@@ -1626,17 +1626,17 @@ async def test_failed_create_unindexes_run():
     manager = RunManager(store=_FailingPutRunStore())
     with pytest.raises(ValueError):
         await manager.create("thread-a")
-    # A rolled-back run must leave no trace in either _runs or the index.
+    # 滚动后运行在 _runs 或索引中都不得留下任何痕迹。
     assert manager._runs == {}
     assert "thread-a" not in manager._runs_by_thread
 
 
 @pytest.mark.anyio
 async def test_failed_create_or_reject_unindexes_run():
-    # Symmetric to test_failed_create_unindexes_run: create_or_reject has its own
-    # insert + rollback-unindex site, so a persist failure there must also leave
-    # neither _runs nor the index holding the rolled-back run. This closes the last
-    # mutation path not exercised by an index-consistency test.
+    # 对称到 test_failed_create_unindexes_run:
+    # create_or_reject 有自己的插入 +回滚-
+    # unindex 站点， 因此持续的失败也不得留下_runs 或保持回滚
+    # 运行的索引。 这关闭了没有通过指数一致性测试实现的最后一条变异路径。
     manager = RunManager(store=_FailingPutRunStore())
     with pytest.raises(ValueError):
         await manager.create_or_reject("thread-a", multitask_strategy="reject")

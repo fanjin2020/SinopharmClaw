@@ -62,42 +62,42 @@ from deerflow.utils.host_paths import windows_incompatible_segment
 
 logger = logging.getLogger(__name__)
 
-# The read-before-write middleware can enter the sandbox before or after the
-# tool body. Scope this marker to the complete composed invocation so all of
-# those entries share one live provider decision. Context variables are copied
-# into ``asyncio.to_thread`` workers, keeping the handoff task-local.
+# 写入前的中间软件可以在工具体前后输入沙箱。 此标记
+# 可包含完整的编译引用， 从而所有条目共享一个活性提
+# 供方决定。 背景变量被复制到
+# ``asyncio.to_thread`` 工人中， 将任务交给本地。
 _SANDBOX_AUTHORIZATION_CHECKED: ContextVar[bool] = ContextVar(
     "deerflow_sandbox_authorization_checked",
     default=False,
 )
 
 _ABSOLUTE_PATH_PATTERN = re.compile(r"(?<![:\w])(?<!:/)/(?:[^\s\"'`;&|<>()]+)")
-# ``$NAME/...`` expands to a host path at runtime (``$HOME/.ssh/id_rsa``), but
-# the absolute-path regex skips a ``/`` that follows a word character, so the
-# bare-name form needs its own scan. Positional ``$1/etc/passwd`` slips the
-# same way, and ``bash -c`` gets no positionals, so it expands to ``/etc/passwd``.
-# ``${NAME}/``, ``~/`` and special parameters (``$@/``, ``$?/``) already surface
-# through the absolute-path regex because ``}``, ``~``, ``@`` and ``?`` are not
-# word chars. The remainder is captured in a lookahead so a skipped prefix does
-# not hide a later one (``$1/$2/etc/passwd``).
-# The one structural exemption is a ``$`` inside the single-quoted inline
-# program of an awk-family command (``awk '{print $NF/2}'``): bash expands
-# nothing there and awk reads ``$NAME`` as a field reference. See
-# ``_awk_program_field_spans`` for what keeps that exemption narrow.
+# ``$NAME/...`` 扩展为主机路径为运行时 ``$HOME/.ssh/id_rsa``,
+# 但绝对路径的正则跳过一个遵循单词字符的 ``/``,因此光名形式需要
+# 自己的扫描。 Platital ``$1/etc/passwd`` 滑行方式相同，
+# ``bash -c`` 获得没有位置，因此扩展为 ``/etc/passwd``.
+# ``${NAME}/``, ``~/`` 和特别参数(``$@/``,
+# ``$?/``)已经通过绝对路径正反面表面，因为 ``}``, ``~``,
+# ``@`` 财务报告和已审计财务报表 ``?`` 其它的被捕获在一个前缀中，所
+# 以跳过的前缀不会隐藏后面的字符(``$1/$2/etc/passwd``).
+# 一种结构豁免是 ``$`` 一个由单引出的家庭命令
+# ``awk '{print $NF/2}'`` 的内线程序中的一个:bash没有扩展，
+# 而将 ``$NAME`` 读作字段参考。关于该豁免是什么使范围狭窄的，
+# 请参见 ``_awk_program_field_spans``。
 _SHELL_VARIABLE_PATH_PATTERN = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*|[0-9])/(?=([^\s\"'`;&|<>()]*))")
-# ``~name/`` expands to that user's home (``~root/.ssh/id_rsa``) and slips the
-# absolute-path regex for the same reason. Tilde expansion only applies at the
-# start of a word or after ``=``/``:``, so ``HEAD~1/`` stays out of scope.
+# ``~name/`` 扩展至该用户的家( :``~root/.ssh/id_rsa``)
+# ,并出于同样的原因滑出绝对路径正则。 Tilde 扩展只在词起起或后适
+# 用。 ``=``/``:``,所以，我说 ``HEAD~1/`` 保持超出范围。
 _NAMED_TILDE_PATH_PATTERN = re.compile(r"(?<![^\s=:;&|<>()\"'`])~[A-Za-z0-9._-]+/[^\s\"'`;&|<>()]*")
-# ``PWD`` written anywhere except as a ``$PWD`` expansion (``PWD=/``,
-# ``read PWD``, ``for PWD in``) may rebind it away from the workspace.
+# 所写的 ``PWD`` 除了一个 ``$PWD`` 扩展 ``PWD=/``,
+# ``read PWD``, ``for PWD in`` 以外，任何地方都可以将其从工作空间中重新组合。
 _PWD_REBIND_PATTERN = re.compile(r"(?<!\$)\bPWD\b")
-# ``CDPATH`` makes a relative ``cd docs`` land outside the workspace without any
-# absolute path in the command.
+# ``CDPATH`` 使一个亲戚 ``cd docs``
+# 在工作空间外登陆，没有绝对的指令路径。
 _CDPATH_PATTERN = re.compile(r"\bCDPATH\b")
-# A ``{...}`` block holding a single identifier-like placeholder (e.g. ``{id}``
-# in a REST template or ``{port}`` in an f-string). Bash brace expansion such as
-# ``{passwd,shadow}`` or ``{,.bak}`` does NOT match (commas/dots/empty inner).
+# A ``{...}`` 块， 持有一个单一的类似标识符的占位符( )e.g. ``{id}`` 中，
+# 一个 REST 模板或 ``{port}``。 树皮的扩张， 例如 ``{passwd,shadow}``
+# 或减减 ``{,.bak}`` 已经 NOT 匹配(commas/dots/空内)。
 _IDENTIFIER_BRACE_BLOCK_PATTERN = re.compile(r"\{([^{}]*)\}")
 _IDENTIFIER_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _FILE_URL_PATTERN = re.compile(r"\bfile://\S+", re.IGNORECASE)
@@ -122,13 +122,13 @@ _DEFAULT_GREP_MAX_RESULTS = 100
 _MAX_GREP_MAX_RESULTS = 500
 _DEFAULT_WRITE_FILE_ERROR_MAX_CHARS = 2000
 
-# Maximum bytes accepted in a single non-append write_file call (issue #3189).
-# Oversized single-shot writes correlate with LLM streaming chunk-gap timeouts
-# because the tool-call JSON payload (which the model must emit as one
-# continuous stream) grows past the safe window. 80 KB ≈ 20K tokens, a
-# comfortable headroom under the factory-default 240s stream_chunk_timeout.
-# Deployments can override via env var DEERFLOW_WRITE_FILE_MAX_BYTES; set to
-# 0 (or negative) to disable the guard entirely.
+# 单非附录 write_file 呼叫(发号#3189)中接受的最大字节。
+# 超大单发写法与 LLM 流出相通的块-gap超时有关，因为工具
+# 调用 JSON 请求数据(模型必须作为一串连续流出))从安全窗
+# 口向外生长。 80 KB Q 20K 令牌，工厂违约240s
+# stream_chunk_timeout 下的一个舒适的首发室。
+# 部署可以通过env var DEERFLOW_WRITE_FILE_MAX_BYTES
+# 进行超载。设置为0(或负)来使警卫完全被禁用。
 _WRITE_FILE_CONTENT_MAX_BYTES = 80 * 1024
 _WRITE_FILE_MAX_BYTES_ENV = "DEERFLOW_WRITE_FILE_MAX_BYTES"
 _LOCAL_BASH_CWD_COMMANDS = {"cd", "pushd"}
@@ -233,28 +233,28 @@ def _extract_skill_name_from_skills_path(path: str) -> str | None:
     skills_prefix = _get_skills_container_path()
     if not _is_skills_path(path):
         return None
-    # Strip the skills prefix, e.g. "/mnt/skills/"
+    # 脱去技能前缀， e.g. " /mnt/skills/
     relative = path[len(skills_prefix) :].lstrip("/")
     if not relative:
         return None
-    # Expected patterns: "public/<name>/...", "custom/<name>/...",
-    # "legacy/<name>/...", "integrations/<provider>/<name>/..."
-    # or "<name>/..." (direct skill access). Empty segments are dropped so a
-    # directory entry ("public/", as `ls` emits for dirs) is still recognized as
-    # a category root rather than yielding an empty skill name.
+    # 预期模式:"公/<名> /... ","通关/<名"
+    # /...,"legacy/<名" /...,"融合/ <提供方
+    # >/<名" /... 或"取名" /... "(直接技能
+    # 访问),空段被放出，因此目录条目("公/","为 `ls`
+    # 为迪尔斯所发")仍被确认为"类根",而不会产生空技能名。
     parts = [part for part in relative.split("/") if part]
     if len(parts) >= 2 and parts[0] in ("public", "custom", "legacy"):
         return parts[1]
     if len(parts) >= 3 and parts[0] == "integrations":
         return parts[2]
     if len(parts) == 1 and parts[0] in ("public", "custom", "legacy", "integrations"):
-        # Category root like /mnt/skills/custom — not a skill path.
+        # 类根如 /mnt/skills/custom -不是技能道。
         return None
     if len(parts) == 2 and parts[0] == "integrations":
-        # Provider root like /mnt/skills/integrations/lark-cli.
+        # 提供方根状如 /mnt/skills/integrations/lark-cli.
         return None
     if len(parts) >= 1:
-        # Direct path like /mnt/skills/my-skill/SKILL.md
+        # 直接路径像 /mnt/skills/my-skill/SKILL.md
         return parts[0]
     return None
 
@@ -276,7 +276,7 @@ def _is_disabled_skill_path(path: str, *, user_id: str | None = None) -> bool:
         from deerflow.runtime.user_context import get_effective_user_id
         from deerflow.skills.storage import get_or_new_user_skill_storage
 
-        # Determine the category from the path
+        # 从路径中确定类别
         skills_prefix = _get_skills_container_path()
         relative = path[len(skills_prefix) :].lstrip("/")
         if relative.startswith("public/"):
@@ -288,13 +288,13 @@ def _is_disabled_skill_path(path: str, *, user_id: str | None = None) -> bool:
         elif relative.startswith("integrations/"):
             category = "integrations"
         else:
-            # Try to infer from storage
+            # 尝试从存储中推断
             effective_uid = user_id or get_effective_user_id()
             storage = get_or_new_user_skill_storage(effective_uid)
             all_skills = storage.load_skills(enabled_only=False)
             matching = next((s for s in all_skills if s.name == skill_name), None)
             if matching is None:
-                return False  # Skill doesn't exist, not a disabled skill path
+                return False  # 技能不存在，不是残疾技能路径
             category = matching.category.value
 
         if category == "public":
@@ -303,15 +303,15 @@ def _is_disabled_skill_path(path: str, *, user_id: str | None = None) -> bool:
             ext_config = ExtensionsConfig.from_file()
             return not ext_config.is_skill_enabled(skill_name, category)
         else:
-            # CUSTOM / LEGACY: use per-user state
+            # CUSTOM / LEGACY:每个用户状态
             effective_uid = user_id or get_effective_user_id()
             storage = get_or_new_user_skill_storage(effective_uid)
             return not storage.get_skill_enabled_state(skill_name)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
-        # Access-control check must fail closed: when we can't determine the
-        # enabled state (corrupt _skill_states.json, mid-write race, missing
-        # config), refuse access rather than silently serving a disabled
-        # skill's files. See review feedback on PR #3889.
+        # 访问控制检查必须失败时拒绝访问:当我们无法确定启用状态
+        # (corrupt _skill_states.json,
+        # 中写种族，缺少配置)时，拒绝访问而不是默默为被禁用技能
+        # 的文件服务。 请参看关于 PR 的回顾反馈 #3889.
         logger.warning("Failed to determine enabled state, denying access: %s", exc)
         return True
 
@@ -337,9 +337,9 @@ def _drop_disabled_skill_paths(paths: list[str], *, user_id: str | None = None) 
         if skill_name is None:
             kept.append(path)
             continue
-        # Leading segment (the category, or the skill itself in the direct
-        # layout) plus the name identifies the skill the same way
-        # _is_disabled_skill_path does, so paths sharing a key share a verdict.
+        # 领头部分(类，或直接布局中的技能本身)加上名称识
+        # 别技能的方式与_is_disabled_skill_path
+        # 相同，所以共享密钥的路径共享一个判断。
         category = path[len(skills_prefix) :].lstrip("/").split("/")[0]
         key = (category, skill_name)
         if key not in verdicts:
@@ -379,14 +379,14 @@ def _resolve_skills_path(path: str) -> str:
 
     relative = path[len(skills_container) :].lstrip("/")
 
-    # Per-user custom and globally managed integration skills.
-    # ``skill_manage_tool`` writes custom skills to the per-user directory,
-    # and ``LocalSandboxProvider._build_thread_path_mappings`` mounts
-    # ``/mnt/skills/custom`` to that same per-user dir.  Without this
-    # branch, ``_resolve_skills_path("/mnt/skills/custom")`` would map to
-    # the global ``{skills_host}/custom/`` which is the repository-level
-    # ``skills/custom/`` — an entirely different directory that may be
-    # empty or contain legacy skills only.
+    # 用户习惯和全球管理的一体化技能。
+    # ``skill_manage_tool`` 将自定义技能写入每个用户目录，以及
+    # ``LocalSandboxProvider._build_thread_path_mappings``
+    # 挂载 ``/mnt/skills/custom`` 给同一个用户目录没有这个分
+    # 支 ``_resolve_skills_path("/mnt/skills/custom")``
+    # 将映射到全球 ``{skills_host}/custom/`` 属于存储器级
+    # ``skills/custom/`` ——一
+    # 个完全不同的目录，可能空出或只包含遗留技能。
     if relative == "custom" or relative.startswith("custom/"):
         from deerflow.config.paths import get_paths
         from deerflow.runtime.user_context import get_effective_user_id
@@ -407,9 +407,9 @@ def _resolve_skills_path(path: str) -> str:
         integrations_relative = relative[len("integrations") :].lstrip("/")
         if not integrations_relative:
             return str(integrations_dir)
-        # Defense-in-depth: even though _reject_path_traversal runs upstream for
-        # sandbox callers, confirm the resolved path stays within the global
-        # integration dir so a lexical ``../`` cannot escape it here.
+        # 防卫深入:即使_reject_path_traversal
+        # 运行上游为沙箱的呼叫者，确认解决后的道路停留在全球
+        # 一体化目录中，因此这里无法逃脱 ``../`` 的词汇。
         resolved = (integrations_dir / integrations_relative).resolve()
         if not resolved.is_relative_to(integrations_dir.resolve()):
             raise PermissionError("Access denied: path traversal detected")
@@ -441,15 +441,15 @@ def _get_custom_mounts():
         config = get_app_config()
         mounts = []
         if config.sandbox and config.sandbox.mounts:
-            # Only include mounts whose host_path exists, consistent with
-            # LocalSandboxProvider._setup_path_mappings() which also filters
-            # by host_path.exists().
+            # 仅包括其 host_path 存在并符合
+            # LocalSandboxProvider._setup_path_mappings
+            # ()的挂载，它也通过 host_path.存在()过滤。
             mounts = [m for m in config.sandbox.mounts if Path(m.host_path).exists()]
         _get_custom_mounts._cached = mounts  # type: ignore[attr-defined]
         return mounts
     except Exception:
-        # If config loading fails, return an empty list without caching so that
-        # a later call can retry once the config is available.
+        # 如果配置加载失败， 返回一个空列表而不切
+        # 换， 这样后继调用即可在配置可用时重试。
         return []
 
 
@@ -584,13 +584,13 @@ def _get_mcp_allowed_paths() -> list[str]:
             if not server.enabled:
                 continue
 
-            # Only check the filesystem server
+            # 只检查文件系统服务器
             args = server.args or []
-            # Check if args has server-filesystem package
+            # 检查参数是否有服务器文件系统包
             has_filesystem = any("server-filesystem" in arg for arg in args)
             if not has_filesystem:
                 continue
-            # Unpack the allowed file system paths in config
+            # 解包配置中允许的文件系统路径
             for arg in args:
                 if not arg.startswith("-") and arg.startswith("/"):
                     allowed_paths.append(arg.rstrip("/") + "/")
@@ -632,16 +632,16 @@ def _resolve_max_results(name: str, requested: int, *, default: int, upper_bound
 def _resolve_local_read_path(path: str, thread_data: ThreadDataState | None) -> str:
     validate_local_tool_path(path, thread_data, read_only=True)
     if _is_skills_path(path) or _is_acp_workspace_path(path) or _is_custom_mount_path(path):
-        # Mounted paths are resolved by the sandbox's PathMapping (which uses
-        # acquire-time identity and provider state), not by tool-layer host
-        # path reconstruction.
+        # 挂载路径由沙箱's PathMapping
+        # (使用获取时身份和提供方状态)
+        # 解决，而不是由工具层主机路径重建解决。
         return path
     return _resolve_and_validate_user_data_path(path, thread_data)
 
 
 def _format_glob_results(root_path: str, matches: list[str], truncated: bool) -> str:
     if not matches:
-        # A remote search can hit its output cap before any path survives the
+        # 远程搜索可以在任何路径存活之前击中其输出封顶
         # Python-side filters; that is not evidence that nothing matches.
         if truncated:
             return f"Search under {root_path} stopped at its result limit with no files matched in the part it covered; results are incomplete. Narrow the path or pattern."
@@ -705,7 +705,7 @@ def _sanitize_error(error: Exception, runtime: Runtime | None = None) -> str:
     msg = f"{type(error).__name__}: {error}"
     if runtime is not None and is_local_sandbox(runtime):
         thread_data = get_thread_data(runtime)
-        # OSError renders filenames with repr(), escaping Windows backslashes.
+        # OSError 生成带有 repr () 的文件名， 以逃避 Windows 后鞭打。
         if isinstance(error, OSError):
             for filename in (error.filename, error.filename2):
                 if filename is not None:
@@ -773,7 +773,7 @@ def replace_virtual_path(path: str, thread_data: ThreadDataState | None) -> str:
     if not mappings:
         return path
 
-    # Longest-prefix-first replacement with segment-boundary checks.
+    # 最长的前置先取后取分界取出。
     for virtual_base, actual_base in sorted(mappings.items(), key=lambda item: len(item[0]), reverse=True):
         if path == virtual_base:
             return actual_base
@@ -802,7 +802,7 @@ def _thread_virtual_to_actual_mappings(thread_data: ThreadDataState) -> dict[str
     if outputs:
         mappings[f"{VIRTUAL_PATH_PREFIX}/outputs"] = outputs
 
-    # Also map the virtual root when all known dirs share the same parent.
+    # 在所有已知的 dirs 共享父时， 还要绘制虚拟根。
     actual_dirs = [p for p in (workspace, uploads, outputs) if p]
     if actual_dirs:
         common_parent = _path_parent(actual_dirs[0])
@@ -839,14 +839,14 @@ def _compiled_mask_patterns(sources: tuple[tuple[str, str], ...]) -> tuple[tuple
     Per-user and per-thread sources must never be passed here; they are handled
     by the non-retaining scanner in ``replace_output_path_matches``.
     """
-    # The segment boundary and path tail are owned by
-    # ``deerflow.sandbox.path_patterns`` so the static regex path and dynamic
-    # scanner cannot drift.
+    # 分界和路径尾部由
+    # ``deerflow.sandbox.path_patterns`` 所拥有，
+    # 因此静态正格克克斯路径和动态扫描仪不能漂移。
     #
-    # ``separator_agnostic=True`` is required here: output separators are
-    # outside this layer's control. ``LocalSandbox`` needs it for the same
-    # reason — its forward resolution spells Windows paths with forward
-    # slashes even though its bases are resolved natively.
+    # 这里需要 ``separator_agnostic=True``:
+    # 输出分离器不在这个层的控制范围。 ``LocalSandbox``
+    # 出于同样的原因需要它——它的前向分辨率拼写
+    # 出Windows路径并带有前向斜线，尽管其基座是本土解决的。
     compiled: list[tuple[re.Pattern[str], str, str]] = []
     for host_base, virtual_base in sources:
         seen: set[str] = set()
@@ -865,11 +865,11 @@ def mask_local_paths_in_output(output: str, thread_data: ThreadDataState | None)
     Handles user-data paths (per-thread), skills paths (global + per-user
     custom + managed integrations), and ACP workspace paths (per-thread).
     """
-    # Build the ordered (host_base, virtual_base) source list. Order is
-    # preserved from the original implementation: skills, then per-user
-    # custom/integration skills, then ACP workspace, then user-data mappings (longest
-    # host path first). Custom mount host paths are masked by
-    # LocalSandbox._reverse_resolve_paths_in_output().
+    # 构建命令 host_base, virtual_base 源列表。 顺
+    # 序从原始执行中保留下来: 技能， 然后是每个用户的自定义/ 整合技能，
+    # 然后是 ACP 工作空间， 然后是用户数据映射( 时间最长的主机路径)。
+    # 自定义挂载主机路径被 LocalSandbox 所掩盖。_
+    # reversect_resolve_ paths_in_outpupt ()。
     stable_sources: list[tuple[str, str]] = []
     dynamic_sources: list[tuple[str, str]] = []
 
@@ -877,11 +877,11 @@ def mask_local_paths_in_output(output: str, thread_data: ThreadDataState | None)
     if skills_host:
         stable_sources.append((skills_host, _get_skills_container_path()))
 
-    # Per-user custom skills: mask host paths under the user's custom
-    # skills directory back to /mnt/skills/custom. The sandbox's
-    # _reverse_resolve_path handles this for its own operations, but
-    # mask_local_paths_in_output serves as a safety net for edge cases
-    # where host paths appear in output that bypassed sandbox resolution.
+    # 用户自定义技能: 用户自定义技能目录下的掩码主机路径返回
+    # /mnt/skills/custom. 密码沙箱's
+    # _reverse_resolve_path 操作它自己的操作，
+    # 但 mask_local_paths_in_output
+    # 用作绕过输出时显示主机路径的边缘实例的安全网沙箱决议。
     try:
         from deerflow.config.paths import get_paths
         from deerflow.runtime.user_context import get_effective_user_id
@@ -1009,7 +1009,7 @@ def _reject_path_traversal(path: str) -> None:
     checked here. Portability is enforced when a path is created, not on every
     read of a name the host already stored.
     """
-    # Normalise to forward slashes, then check for '..' segments.
+    # 正常向前划去， 然后检查".." 片段。
     normalised = path.replace("\\", "/")
     for segment in normalised.split("/"):
         if segment == "..":
@@ -1044,30 +1044,30 @@ def validate_local_tool_path(path: str, thread_data: ThreadDataState | None, *, 
         raise SandboxRuntimeError("Thread data not available for local sandbox")
 
     _reject_path_traversal(path)
-    # Creating a non-portable name is rejected. Reading, and editing a file
-    # that is already stored under that name, is not.
+    # 创建非便携式名称被拒绝。 读取和编辑一
+    # 个已存储在该名称下的文件时， 将不会。
     if not read_only:
         _reject_unstored_windows_incompatible_path(path, thread_data)
 
-    # Skills paths — read-only access only
+    # 技能途径——只读
     if _is_skills_path(path):
         if not read_only:
             raise PermissionError(f"Write access to skills path is not allowed: {path}")
         return
 
-    # ACP workspace paths — read-only access only
+    # ACP 工作空间路径——只读仅访问
     if _is_acp_workspace_path(path):
         if not read_only:
             raise PermissionError(f"Write access to ACP workspace is not allowed: {path}")
         return
 
-    # User-data paths. The bare root passes for reads because the local
-    # provider maps it for parity with AIO; the resolver still rejects it,
-    # and only ls lists it, one allowed directory at a time.
+    # 用户数据路径。 赤根通过读取， 因为本地
+    # 提供方将其映射为 AIO; 解析器仍然
+    # 拒绝它， 只有它列表， 一个允许的目录。
     if path.startswith(f"{VIRTUAL_PATH_PREFIX}/") or (read_only and path == VIRTUAL_PATH_PREFIX):
         return
 
-    # Custom mount paths — respect read_only config
+    # 自定义挂载路径——尊重 read_only 配置
     if _is_custom_mount_path(path):
         mount = _get_custom_mount_for_path(path)
         if mount and mount.read_only and not read_only:
@@ -1178,32 +1178,32 @@ def _split_shell_tokens(command: str) -> list[str]:
         lexer.commenters = ""
         return list(lexer)
     except ValueError:
-        # The shell will reject malformed quoting later; keep validation
-        # best-effort instead of turning syntax errors into security messages.
+        # shell会拒绝后期引用的不正确。 保持验证
+        # 的最佳效果， 而不是将语法错误变成安全信息。
         return command.split()
 
 
 _SHELL_PATH_HARD_TERMINATORS = frozenset("\"'`;&|<>()")
 
 _AWK_COMMAND_NAMES = frozenset({"awk", "gawk", "mawk", "nawk"})
-# awk options whose value is the next word. ``-f`` is handled separately: it
-# means there is no inline program, so the first operand is an input file. Any
-# other option (gawk's ``--assign``, ``-e``, ...) may also consume the next
-# word, so it forfeits the exemption.
+# 值为下个单词的 awk 选项 ``-f`` 被单独处理:
+# 这意味着没有内在程序， 因此第一个操作是输入文件。 任何
+# 其他选项( gawk's ``--assign``,
+# ``-e``,.) 也可能消耗下个单词， 所以它会放弃免责。
 _AWK_OPTIONS_WITH_VALUE = frozenset({"-F", "-v"})
-# Command words that can make a later ``awk`` word run something other than
-# awk, or re-read quoted text: definitions (``alias``, ``function``, ``name()``
-# handled in the walk), ``eval``, sourcing, ``hash -p``, ``enable -f`` (loads a
-# builtin under any name) and a ``PATH`` rebind.
-# Any of them anywhere in the command forfeits the exemption for the whole
-# command; the words are compared after basename reduction.
+# 命令词能使后 ``awk`` 字运行出awk以外的东西，或重读所引用的文字:
+# 定义 ``alias``, ``function``, ``name()``,
+# 行走所处理， ``eval``,出处 ``hash -p``,
+# ``enable -f`` (装入任何名下所建的一门内置)和 ``PATH`` 被重置。
+# 命令中的任何一种，都丧失整个命
+# 令的豁免。字数在基名后作比较。
 _AWK_EXEMPTION_BLOCKING_COMMANDS = frozenset({".", "alias", "autoload", "enable", "eval", "function", "hash", "source"})
-# ``name[...]=`` at a command start is never an environment prefix for awk, but
-# zsh's ``functions[awk]=...`` / ``aliases[awk]=...`` define a function or alias.
+# 命令起步 ``name[...]=`` 绝不是awk的环境前缀，而zsh's
+# ``functions[awk]=...`` / ``aliases[awk]=...`` 定义了函数或别名。
 _SHELL_ARRAY_ASSIGNMENT_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\[")
-# awk keywords after which ``/`` opens a regex literal (``print /re/``), and the
-# keywords whose closing ``)`` is followed by a pattern (``if (x) /re/``) rather
-# than a divisor (``($2+$3)/2``).
+# awk关键词，之后 ``/`` 会打开正格字元 ``print /re/``,
+# 而关闭 ``)`` 的关键词会后有图案
+# ``if (x) /re/`` 而不是分解 ``($2+$3)/2``.
 _AWK_REGEX_KEYWORDS = frozenset({"case", "delete", "do", "else", "exit", "getline", "in", "print", "printf", "return"})
 _AWK_CONDITION_KEYWORDS = frozenset({"for", "if", "while"})
 _AWK_WORD_CHARS = frozenset(string.ascii_letters + string.digits + "_")
@@ -1325,7 +1325,7 @@ def _scan_shell_words(command: str) -> list[list[_ShellWord]] | None:
         text: list[str] = []
         quoted_spans: list[tuple[int, int]] = []
         in_word = False
-        plain_so_far = True  # no quotes or substitutions seen in this word yet
+        plain_so_far = True  # 还没有看到这个词中的引用或替代
         depth = 0
         n = len(command)
 
@@ -1347,7 +1347,7 @@ def _scan_shell_words(command: str) -> list[list[_ShellWord]] | None:
                 position = n if newline == -1 else newline
             elif char in _SHELL_WORD_OPERATOR_CHARS:
                 if char in "<>" and in_word and plain_so_far and "".join(text).isdigit():
-                    text, in_word = [], False  # ``2>``: the digits belong to the operator
+                    text, in_word = [], False  # ``2>``:数字属于操作员
                 flush()
                 if char == ")":
                     if depth == 0:
@@ -1364,7 +1364,7 @@ def _scan_shell_words(command: str) -> list[list[_ShellWord]] | None:
                     end += 1
                 operator = command[position:end]
                 if operator.startswith("<<") and not operator.startswith("<<<"):
-                    return None  # heredoc bodies are re-read by the shell
+                    return None  # 异端的躯体被外壳重读
                 items.append(_ShellWord("redir" if char in "<>" else "op", operator))
                 position = end
             elif char == "`":
@@ -1393,7 +1393,7 @@ def _scan_shell_words(command: str) -> list[list[_ShellWord]] | None:
                         position += 1
                 if position >= n:
                     return None
-                text.append("\x00")  # opaque: content is never a bare awk program
+                text.append("\x00")  # 不透明: 内容从来不是一个赤裸裸的 awk 程序
                 in_word, plain_so_far = True, False
                 position += 1
             elif command.startswith("$'", position):
@@ -1480,9 +1480,9 @@ def _awk_program_field_spans(command: str) -> list[tuple[int, int]]:
         while index < len(items):
             item = items[index]
             if item.text.startswith("PATH=") or (index + 1 < len(items) and items[index + 1].kind == "op" and items[index + 1].text.startswith("(")):
-                return []  # PATH rebind or ``name ()`` function definition
+                return []  # PATH 重新组合或 ``name ()`` 函数定义
             if at_command_start and item.kind == "word" and _SHELL_ARRAY_ASSIGNMENT_PATTERN.match(item.text):
-                return []  # zsh ``functions[awk]=...`` / ``aliases[awk]=...``
+                return []  # zsh ``functions[awk]=...`` / ``aliases[awk]=...`` (中文(简体) ).
             if item.kind == "op":
                 at_command_start = True
                 index += 1
@@ -1594,7 +1594,7 @@ def _is_allowed_local_bash_absolute_path(
     allow_system_paths: bool,
     thread_data: ThreadDataState | None,
 ) -> bool:
-    # Check for MCP filesystem server allowed paths
+    # 检查 MCP 文件系统服务器允许的路径
     if any(path.startswith(allowed_path) or path == allowed_path.rstrip("/") for allowed_path in allowed_paths):
         _reject_allowed_bash_path(path, thread_data)
         return True
@@ -1603,17 +1603,17 @@ def _is_allowed_local_bash_absolute_path(
         _reject_allowed_bash_path(path, thread_data)
         return True
 
-    # Allow skills container path (resolved by tools.py before passing to sandbox)
+    # 允许技能容器路径(在通过沙箱之前由 tools.py 解决)
     if _is_skills_path(path):
         _reject_allowed_bash_path(path, thread_data)
         return True
 
-    # Allow ACP workspace path (path-traversal check only)
+    # 允许 ACP 工作空间路径( 仅检查路径)
     if _is_acp_workspace_path(path):
         _reject_allowed_bash_path(path, thread_data)
         return True
 
-    # Allow custom mount container paths
+    # 允许自定义挂载容器路径
     if _is_custom_mount_path(path):
         _reject_allowed_bash_path(path, thread_data)
         return True
@@ -1757,7 +1757,7 @@ def _braces_are_identifier_placeholders_only(fragment: str) -> bool:
     if "${" in fragment:
         return False
     blocks = _IDENTIFIER_BRACE_BLOCK_PATTERN.findall(fragment)
-    # Every brace must be part of a balanced ``{...}`` block (no stray/nested braces).
+    # 每个接头必须属于一个平衡的 ``{...}`` 个)块(没有走失/被取消接头)。
     if fragment.count("{") != len(blocks) or fragment.count("}") != len(blocks):
         return False
     return all(_IDENTIFIER_PATTERN.fullmatch(inner) for inner in blocks)
@@ -1818,7 +1818,7 @@ def validate_local_bash_command_paths(command: str, thread_data: ThreadDataState
     if thread_data is None:
         raise SandboxRuntimeError("Thread data not available for local sandbox")
 
-    # Block file:// URLs which bypass the absolute-path regex but allow local file exfiltration
+    # 块文件: // URL, 它绕过绝对路径的正则x, 但允许本地文件过滤
     file_url_match = _FILE_URL_PATTERN.search(command)
     if file_url_match:
         raise PermissionError(f"Unsafe file:// URL in command: {file_url_match.group()}. Use paths under {VIRTUAL_PATH_PREFIX}. {_LOCAL_BASH_PATH_RECOVERY_GUIDANCE}")
@@ -1830,11 +1830,11 @@ def validate_local_bash_command_paths(command: str, thread_data: ThreadDataState
     path_token_occurrences = _absolute_path_token_occurrences(command, tokens)
     url_spans = _non_file_url_spans(command)
 
-    # Inside the single-quoted program of an awk command a ``/`` after ``)``
-    # is division (``($2+$3)/2``); only awk string literals, which the spans
-    # leave out, can carry text to a shell. Only a single-segment match
-    # (``/2``, ``/n``, ``/NR``) is exempt, so anything shaped like ``/a/b``
-    # is still rejected should the scanner ever misjudge a span.
+    # 在一个 awk 命令 a 的单引文程序内 ``/`` 之后 ``)``
+    # 表示除号(``($2+$3)/2``); 仅可将横跨的 awk 字符
+    # 串字元( 横跨字段所忽略), 可将文本带入 shell。 只有单块匹配(
+    # )。``/2``, ``/n``, ``/NR``)是免责的，所以任
+    # 何形状像 ``/a/b`` 如果扫描仪误判了某一个时段，则仍然被拒绝。
     awk_field_spans: list[tuple[int, int]] | None = None
     for match in _ABSOLUTE_PATH_PATTERN.finditer(command):
         if _is_in_spans(match.start(), url_spans):
@@ -1855,12 +1855,12 @@ def validate_local_bash_command_paths(command: str, thread_data: ThreadDataState
 
         unsafe_paths.append(candidate)
 
-    # A variable's value is unknown here, so its path is never allowed. The one
-    # exception is ``$PWD``: ``$PWD/.venv/bin`` names the same file as the
-    # relative ``.venv/bin``, which this guard already accepts, unless the
-    # command rebinds ``PWD`` itself.
-    # The prose exemption used above does not apply: ``$HOME/文档`` is a real
-    # host directory.
+    # 变量的值在这里未知，所以其路径永远不允许。 其中一个例外
+    # 是 ``$PWD``: ``$PWD/.venv/bin``
+    # 与相对的 ``.venv/bin`` 名称相同，这
+    # 个守护者已经接受了，除非命令重组 ``PWD`` 本身。
+    # 以上使用的道具豁免不适用:
+    # ``$HOME/文档`` 是一个真正的主机目录。
     pwd_is_workspace = not _PWD_REBIND_PATTERN.search(command)
     for match in _SHELL_VARIABLE_PATH_PATTERN.finditer(command):
         if _is_in_spans(match.start(), url_spans):
@@ -1872,9 +1872,9 @@ def validate_local_bash_command_paths(command: str, thread_data: ThreadDataState
         name, remainder = match.group(1), match.group(2)
         if name == "PWD" and pwd_is_workspace:
             continue
-        # ``$1/1024`` and ``$1/$2`` are awk-style field arithmetic
-        # (``awk '{print $1/$2}'``), not paths: standard top-level host
-        # directories do not start with a digit.
+        # ``$1/1024`` 和 ``$1/$2`` 是
+        # awk风格的场算法 ``awk '{print $1/$2}'``,
+        # 不是路径:标准顶级主机目录不从数字开始。
         if name.isdigit() and remainder.removeprefix("$")[:1].isdigit():
             continue
         unsafe_paths.append(match.group() + remainder)
@@ -1909,32 +1909,32 @@ def replace_virtual_paths_in_command(command: str, thread_data: ThreadDataState 
     """
     result = command
 
-    # Skills, ACP workspace, and custom mount paths are resolved by
-    # LocalSandbox._resolve_paths_in_command() via PathMapping.
+    # 技能， ACP 工作空间和自定义挂载路径由 LocalSandbox 解决
+    # ._resolve_paths_in_command()通过 PathMapping 解决。
 
-    # Replace user-data paths
+    # 替换用户数据路径
     if VIRTUAL_PATH_PREFIX in result and thread_data is not None:
-        # The segment-boundary lookahead is what keeps the virtual root from
-        # matching inside a sibling that merely shares its prefix
-        # (``/mnt/user-data`` inside ``/mnt/user-data-backup``). The trailing
-        # group needs a ``/`` to consume anything, so without the lookahead the
-        # bare root still matches and the sibling is rewritten into the thread's
-        # host directory — a real path outside the mount contract. Same defect as
-        # #4035 (reverse patterns) and #4053 (masking patterns), mirrored into
-        # this direction. ``PATH_START_BOUNDARY`` is the left-hand counterpart:
-        # the root must start a path, so an artifact URL such as
-        # ``.../artifacts/mnt/user-data/outputs/x.html`` is not rewritten.
+        # 分界的外观是阻止虚拟根在兄弟会内部相配的原因，而兄弟会
+        # 仅仅在内部共享前缀 ``/mnt/user-data``
+        # ``/mnt/user-data-backup``.
+        # 后继组需要一个 ``/`` 来消耗任何东西，所以如果没
+        # 有外观前缀，赤根仍然相配，而兄弟会则被重写为会话's.
+        # 主机目录 — 挂载合同以外的一条真实路径。 与#4035 (反向
+        # 模式) 和#4053 (假象模式) 相同的缺陷， 镜像到这个方向。
+        # ``PATH_START_BOUNDARY`` 是左手对应的:
+        # 根必须开始一条路径，所以一个产物 URL,如
+        # ``.../artifacts/mnt/user-data/outputs/x.html``,是不会被重写。
         #
-        # The class mirrors ``LocalSandbox._content_pattern``'s rather than
-        # ``_command_pattern``'s: a virtual root can legitimately be followed by
-        # ``:`` (PATH-style concatenation) or ``,``, which the shell-oriented
-        # class rejects — narrowing to it would stop translating paths that
-        # translate today. ``$`` covers a command ending exactly at the root.
+        # 类镜 ``LocalSandbox._content_pattern``
+        # 而非 ``_command_pattern``:
+        # 虚拟根可以合法地被 ``:`` PATH -风格的凝结)或
+        # ``,`` 所接踵而来，而外壳类拒绝——缩小到它将会停止翻译今
+        # 天所翻译的路径。 ``$`` 包含了一个完全以根为结尾的命令。
         #
-        # The tail ends at ``:`` (like ``path_patterns._PATH_TAIL``): the
-        # boundary above admits PATH-style concatenation, but a tail that ran
-        # through the ``:`` swallowed every later entry of the list, leaving
-        # those virtual paths unresolved in the command.
+        # 尾巴以 ``:`` (和 ``path_patterns._PATH_TAIL``
+        # 相类似):上方的边界承认
+        # PATH -风格接合，但一条横穿 ``:`` 的尾巴在
+        # 列表后期的每个条目被吞噬，使这些虚拟路径在指令中未解决。
         pattern = re.compile(rf"{PATH_START_BOUNDARY}{re.escape(VIRTUAL_PATH_PREFIX)}(?=/|$|[^\w./-])(/[^\s\"';&|<>():]*)?")
 
         def replace_user_data_match(match: re.Match) -> str:
@@ -1984,8 +1984,8 @@ def is_local_sandbox(runtime: Runtime | None) -> bool:
         return False
     if runtime.state is None:
         return False
-    # Read-only classification: the id is only matched, so a fork-restored
-    # wrapper is safe to discard here (nothing gets released on this path).
+    # 只读分类:id只匹配，所以一个叉被恢复的包装器
+    # 在这里可以安全地丢弃(在这个路径上没有放出).
     sandbox_state, _ = unwrap_sandbox(runtime.state.get("sandbox"))
     if sandbox_state is None:
         return False
@@ -2009,8 +2009,8 @@ def sandbox_from_runtime(runtime: Runtime | None = None) -> Sandbox:
         raise SandboxRuntimeError("Tool runtime not available")
     if runtime.state is None:
         raise SandboxRuntimeError("Tool runtime state not available")
-    # Read-only lookup: this only resolves the provider entry, and ownership
-    # (release) stays with after_agent's short-circuit on the wrapped state.
+    # 只读取景:这只解决了提供方入地，而所有权(释放)则与
+    # after_agent 被包裹的状态上所保持的短路。
     sandbox_state, _ = unwrap_sandbox(runtime.state.get("sandbox"))
     if sandbox_state is None:
         raise SandboxRuntimeError("Sandbox state not initialized in runtime")
@@ -2022,7 +2022,7 @@ def sandbox_from_runtime(runtime: Runtime | None = None) -> Sandbox:
         raise SandboxNotFoundError(f"Sandbox with ID '{sandbox_id}' not found", sandbox_id=sandbox_id)
 
     if runtime.context is not None:
-        runtime.context["sandbox_id"] = sandbox_id  # Ensure sandbox_id is in context for downstream use
+        runtime.context["sandbox_id"] = sandbox_id  # 确保 sandbox_id 用于下游
     return sandbox
 
 
@@ -2132,19 +2132,19 @@ def ensure_sandbox_initialized(runtime: Runtime | None = None) -> Sandbox:
     if runtime.state is None:
         raise SandboxRuntimeError("Tool runtime state not available")
 
-    # Authorization is a live execution policy, not a lifetime property of a
-    # sandbox id. Re-check before both reuse and acquisition so a role or policy
-    # change takes effect on the next sandbox-backed tool call.
+    # 授权是活执行政策，而不是一个沙箱 id的终身
+    # 财产。在重新使用和获取之前重新检查，这样角色
+    # 或政策变化就对下一个被沙盒背后工具调用生效。
     if not _SANDBOX_AUTHORIZATION_CHECKED.get():
         authorize_sandbox_execution(
             context=runtime.context or {},
             app_config=safe_app_config(),
         )
 
-    # Check if sandbox already exists in state. A fork-restored execution keeps
-    # the wrapper so after_agent cannot park the parent's sandbox, but it still
-    # binds a non-releasing holder: parent cleanup cannot close the client under
-    # the child, and the child's outer fence can clean its command scope.
+    # 检查是否沙箱已存在状态。 叉重置的行刑会保存包装
+    # after_agent 不能将父方的车停放沙
+    # 箱，但它仍然约束着一个不放任的持有人:父母清理不
+    # 能关闭孩子下的客户，孩子外墙可以清理其指挥范围。
     sandbox_state, fork_restored = unwrap_sandbox(runtime.state.get("sandbox"))
     if sandbox_state is not None:
         sandbox_id = sandbox_state.get("sandbox_id")
@@ -2164,9 +2164,9 @@ def ensure_sandbox_initialized(runtime: Runtime | None = None) -> Sandbox:
                         if scoped is None:
                             sandbox_id = provider.acquire(thread_id, user_id=user_id)
                 elif fork_restored:
-                    # Only the server-created fork wrapper may borrow a sandbox
-                    # from a different thread identity. Ordinary checkpoint ids
-                    # are resolved again from the authenticated user/thread.
+                    # 只有服务器创建的分叉包装器可以从不同的
+                    # 会话身份借取一个沙箱。 普通检查点
+                    # ids 再次从认证的用户/ 线程中解决。
                     sandbox_id = get_sandbox_lease_manager(provider).reuse_or_acquire(
                         owner_id,
                         sandbox_id,
@@ -2187,11 +2187,11 @@ def ensure_sandbox_initialized(runtime: Runtime | None = None) -> Sandbox:
                 sandbox = provider.get(sandbox_id)
                 if sandbox is not None:
                     if runtime.context is not None:
-                        runtime.context["sandbox_id"] = sandbox_id  # Ensure sandbox_id is in context for releasing in after_agent
+                        runtime.context["sandbox_id"] = sandbox_id  # 确保 sandbox_id 在 after_agent 中释放
                     return sandbox
-            # Missing thread scope or released sandbox: use the lazy path below.
+            # 缺少会话范围或发布沙箱:使用下方懒惰道。
 
-    # Lazy acquisition: get thread_id and acquire sandbox
+    # 懒取:得到 thread_id 和获得沙箱
     thread_id = _resolve_runtime_thread_id(runtime)
     if thread_id is None:
         raise SandboxRuntimeError("Thread ID not available in runtime context")
@@ -2208,17 +2208,17 @@ def ensure_sandbox_initialized(runtime: Runtime | None = None) -> Sandbox:
             user_id=user_id,
         )
 
-    # Update runtime state - this persists across tool calls
+    # 最新状况运行时 -- -- 情况持续持续工具调用
     runtime.state["sandbox"] = {"sandbox_id": sandbox_id}
 
-    # Retrieve and return the sandbox
+    # 收回并归还沙箱
     sandbox = provider.get(sandbox_id)
     if sandbox is None:
         _rollback_failed_sandbox_lookup(provider, sandbox_id, owner_id)
         raise SandboxNotFoundError("Sandbox not found after acquisition", sandbox_id=sandbox_id)
 
     if runtime.context is not None:
-        runtime.context["sandbox_id"] = sandbox_id  # Ensure sandbox_id is in context for releasing in after_agent
+        runtime.context["sandbox_id"] = sandbox_id  # 确保 sandbox_id 在 after_agent 中释放
     return sandbox
 
 
@@ -2235,16 +2235,16 @@ async def ensure_sandbox_initialized_async(runtime: Runtime | None = None) -> Sa
     if runtime.state is None:
         raise SandboxRuntimeError("Tool runtime state not available")
 
-    # Keep the async path aligned with the sync path: persisted sandbox state
-    # must not bypass a newly-revoked sandbox:execute grant.
+    # 保持同步路径与同步路径对齐: 坚持沙
+    # 箱状态不能绕过新重排沙箱: 执行赠出。
     if not _SANDBOX_AUTHORIZATION_CHECKED.get():
         await authorize_sandbox_execution_async(
             context=runtime.context or {},
             app_config=await safe_app_config_async(),
         )
 
-    # Same borrowed-holder rule as the sync path above: keep the fork wrapper
-    # while counting the child as an active client user.
+    # 与上面同步路径相同的被借取者规则:在计算
+    # 孩子作为活跃的客户端用户时，保留叉子包装。
     sandbox_state, fork_restored = unwrap_sandbox(runtime.state.get("sandbox"))
     if sandbox_state is not None:
         sandbox_id = sandbox_state.get("sandbox_id")
@@ -2355,9 +2355,9 @@ def _execute_bash_command(
             timeout=timeout,
             scope_id=scope_id,
         )
-    # Keep duck-typed custom providers and test doubles compatible: the scoped
-    # method is an additive Sandbox API, and ordinary/lead executions retain
-    # the original execute_command path.
+    # 保持鸭子型自律提供方和测试双相兼容:放程法
+    # 是一种添加剂沙箱 API,普通/铅刑保留了原
+    # 来的 execute_command 道。
     return sandbox.execute_command(command, env=env, timeout=timeout)
 
 
@@ -2374,7 +2374,7 @@ def ensure_thread_directories_exist(runtime: Runtime | None) -> None:
     if runtime is None:
         return
 
-    # Only create directories for local sandbox
+    # 只创建本地目录沙箱
     if not is_local_sandbox(runtime):
         return
 
@@ -2382,11 +2382,11 @@ def ensure_thread_directories_exist(runtime: Runtime | None) -> None:
     if thread_data is None:
         return
 
-    # Check if directories have already been created
+    # 检查目录是否已创建
     if runtime.state.get("thread_directories_created"):
         return
 
-    # Create the three directories
+    # 创建三个目录
     import os
 
     for key in ["workspace_path", "uploads_path", "outputs_path"]:
@@ -2394,18 +2394,18 @@ def ensure_thread_directories_exist(runtime: Runtime | None) -> None:
         if path:
             os.makedirs(path, exist_ok=True)
 
-    # Mark as created to avoid redundant operations
+    # 标记为创建以避免重复操作
     runtime.state["thread_directories_created"] = True
 
 
 _SECRET_REDACTION = "[redacted]"
 
-# Values shorter than this are not redacted from bash output. A short secret
-# value (a 2-char region code, a numeric id, a PIN) would otherwise shred
-# unrelated bytes of tool output — exit codes, timestamps, sizes, paths —
-# corrupting the result the model reads back. The redaction of a value this
-# short is more likely noise than genuine leak protection; the secret is still
-# injected into the subprocess, only the output mask skips it.
+# 数值比此短， 并不从shash 输出中被编辑。 一个短密值
+# ( 一个 2- char 区域代码， 一个数字 id,
+# a PIN ) 否则会撕碎无关的工具输出字节 — 退出代码、
+# 时间戳、 大小、 路径 — 损坏模型读取的结果。 如
+# 此短的值的编辑比真正的漏出保护更可能是噪音。 秘密仍然是。
+# 注入到子进程，只有输出掩码跳过。
 _MIN_MASK_LENGTH = 8
 
 
@@ -2429,18 +2429,18 @@ def mask_secret_values(output: str, injected_env: dict[str, str] | None) -> str:
     return output
 
 
-#: Providers append the shell's authoritative exit marker at the very end of
-#: failing output (local ``Exit Code: N`` incl. timeout 124; remote
-#: ``Command exited with code N`` when output was empty). Truncation must
-#: never cut it away — evidence consumers (acceptance checklist) parse the
-#: marker to recover the actual shell status.
+#: 提供方附加外壳权威退出标记， 其最端为: 输出失败( 本
+#地 ``Exit Code: N`` ), 包括超时 124;
+#远程: ``Command exited with code N``
+#当输出为空时。 截断必须: 永远不要切开它 ——
+#证据消费者( 接受清单) 解析出: 标记以恢复实际外壳状态。
 _BASH_EXIT_MARKER_TAIL_RE = re.compile(r"(?:\nExit Code: -?\d+|\n?Command exited with code -?\d+)\s*$")
 
-#: Floor for the bash output limit: the longest exit marker
-#: (``Command exited with code -128``) is 30 chars, so any smaller configured
-#: limit is raised to keep a failing command's marker preservable. The config
-#: accepts any nonnegative value; below this floor truncation would destroy
-#: the failure evidence it exists to measure.
+#: shash 输出限制的下限: 最长的出站标记为
+#``Command exited with code -128``
+#为 30 个字符， 因此任何配置较小的字符: 上限
+#被提高以保持一个失败命令的标记可保全。 配置: 接受任何
+#非负值。 下限调值将破坏: 它存在的用于测量的失败证据。
 _BASH_OUTPUT_MIN_LIMIT_CHARS = 32
 
 
@@ -2462,9 +2462,9 @@ def _truncate_bash_output(output: str, max_chars: int) -> str:
     """
     if max_chars == 0:
         return output
-    # Clamp the effective limit to the marker-preserving floor (see
-    # ``_BASH_OUTPUT_MIN_LIMIT_CHARS``): a configured limit smaller than the
-    # exit marker would silently discard failure status.
+    # 将有效限制粘贴到标记保存层(参见
+    # ``_BASH_OUTPUT_MIN_LIMIT_CHARS``:
+    # 一个比出站标记小的配置限制会默地丢弃失败状态。
     max_chars = max(max_chars, _BASH_OUTPUT_MIN_LIMIT_CHARS)
     if len(output) <= max_chars:
         return output
@@ -2477,8 +2477,8 @@ def _truncate_bash_output(output: str, max_chars: int) -> str:
         if len(output) <= max_chars:
             return output + preserved
     total_len = len(output)
-    # Compute the exact worst-case marker length: skipped chars is at most
-    # total_len, so this is a tight upper bound.
+    # 计算精确的最坏情况标记长度:跳过字符最多
+    # total_len,所以这是一个紧凑的上行界限。
     marker_max_len = len(f"\n... [middle truncated: {total_len} chars skipped] ...\n")
     kept = max(0, max_chars - marker_max_len)
     if kept == 0:
@@ -2490,12 +2490,12 @@ def _truncate_bash_output(output: str, max_chars: int) -> str:
     return f"{output[:head_len]}{marker}{output[-tail_len:] if tail_len > 0 else ''}" + preserved
 
 
-# A read_file cut prefers the last line boundary before the limit, so the model
-# never sees a partial line that reads as complete and the marker can name the
-# exact next ``start_line``. When the partial line at the cut is longer than
-# this, dropping it would throw away most of the budget (minified sources,
-# one-line JSON), so the cut stays at the character limit and the marker names
-# the line it fell inside instead.
+# A read_file 切会更喜欢在限制前的最后一行边
+# 界，因此模型从未看到一条读取完整的部分线，而标记可以指
+# 定下一条准确的 ``start_line``. 当切的局
+# 部线比这个更长时，丢掉它会丢掉大部分预算(微小的来源，
+# 一行 JSON ),所以切会停留在字符限制和标记名上。
+# 倒在了里面的线条。
 _READ_FILE_LINE_CUT_SLACK = 4096
 
 
@@ -2524,20 +2524,20 @@ def _read_file_truncation_marker(*, line_offset: int, shown_lines: int, total_li
     if continuation == "next":
         return f"{head}. Continue with start_line={line}, or use start_line/end_line to read a specific range] ..."
     if continuation == "whole_line":
-        # The line is longer than a read that also has to carry a marker, but
-        # a read of that line alone comes back whole. After the last line of a
-        # read that reached the end of the file there is nothing to name; a
-        # bounded slice may stop mid-file, and a read one past the end only
-        # answers that the line does not exist.
+        # 该行比读取也须携带标记的读取长，但单
+        # 读取该行的读取就完整地返回了。 读取
+        # 到达文件结尾的读取最后一行之后，没
+        # 有名字。有边框的切片可能停止中页，读
+        # 取过结尾的读取的答案只有该行不存在。
         after = f", then continue with start_line={line + 1}" if inside_line < total_lines or not ends_at_eof else ""
         return f"{head}. Read that line whole with start_line={line}, end_line={line}{after}] ..."
     return f"{head}; that line is longer than a read can return. Use bash (for example cut -c) to read the rest of that line, or start_line/end_line for other lines] ..."
 
 
-# Digits assumed when estimating the marker a follow-up read will carry. The
-# follow-up may span more of the file than the current read did, so its counts
-# are unknown here; over-reserving by a few characters only makes the "fits a
-# fresh read" decision more cautious.
+# 数字在估计标记时假设一个已读的后继会携带。
+# 后续文件可能比当前读取的文件要长， 因
+# 此它的计数在这里是未知的。 由几个字符过度
+# 保留只会使“ 适合新读” 的决定更加谨慎。
 _READ_FILE_PESSIMISTIC_COUNT = 999_999_999
 
 
@@ -2552,8 +2552,8 @@ def _read_file_marker_reserve(*, line_offset: int, total_lines: int, total: int)
     return max(len(_read_file_truncation_marker(line_offset=line_offset, total_lines=total_lines, kept=total, total=total, **form)) for form in forms)
 
 
-# Emitted when the budget cannot even hold a marker: the model must still
-# learn the output was cut and how to read it in pieces.
+# 当预算甚至无法持有标记时，即被发送:模型必
+# 须仍然学习被削减的产出以及如何被片面地读取。
 _READ_FILE_TINY_BUDGET_MARKER = READ_FILE_TRUNCATION_PREFIX + " {total} chars exceed the {max_chars}-char read limit; use start_line/end_line to read a smaller range] ..."
 
 
@@ -2589,12 +2589,12 @@ def _truncate_read_file_output(output: str, max_chars: int, *, line_offset: int 
         return output
     total = len(output)
     total_lines = output.count("\n") + (1 if joined_lines or not output.endswith("\n") else 0)
-    # Reserve the longest marker plus one character, so a newline sitting
-    # exactly at the budget can still be kept as a complete line.
+    # 保留最长的标记外加一个字符，所以一行正
+    # 中预算的新线仍然可以保留为完整的一行。
     kept = max(0, max_chars - _read_file_marker_reserve(line_offset=line_offset, total_lines=total_lines, total=total) - 1)
     if kept == 0:
-        # Too small a budget for any text plus a marker: say so instead of
-        # returning a bare prefix that reads as the whole file.
+        # 预算太小， 用于任何文本加标记: 说吧，
+        # 而不是返回一个读作整个文件的赤色前缀。
         return _READ_FILE_TINY_BUDGET_MARKER.format(total=total, max_chars=max_chars)[:max_chars]
     boundary = output.rfind("\n", 0, kept + 1)
     if boundary != -1 and kept - (boundary + 1) <= _READ_FILE_LINE_CUT_SLACK:
@@ -2605,8 +2605,8 @@ def _truncate_read_file_output(output: str, max_chars: int, *, line_offset: int 
     line_end = output.find("\n", kept)
     line_len = (total if line_end == -1 else line_end) - line_start
     inside_line = output[:kept].count("\n") + 1
-    # What a read starting at this line could keep, estimated pessimistically:
-    # its marker may carry larger counts than this read's.
+    # 从这一行开始读，估计会悲观地保留:
+    # 其标记可能包含比此读数更大的数。
     next_kept = max_chars - _read_file_marker_reserve(line_offset=line_offset + inside_line - 1, total_lines=_READ_FILE_PESSIMISTIC_COUNT, total=_READ_FILE_PESSIMISTIC_COUNT) - 1
     if line_len <= next_kept:
         continuation = "next"
@@ -2641,28 +2641,28 @@ def _truncate_ls_output(output: str, max_chars: int) -> str:
     return f"{output[:kept]}{marker}"
 
 
-# Fixed env var exposing the IM-channel platform user id (Feishu open_id,
-# Slack Uxxx, ...) to sandbox commands, so skills can act on the current end
-# user's channel identity (#3914). An identifier, not a secret.
+# 固定env var 曝光 IM - 通道平台用户id (Feishu
+# open_id, Slack Uxxx,.) 到沙箱命令，因此技能可以
+# 在当前终端用户的频道身份#3914上行动。 ) 身份识别符，不是秘密。
 CHANNEL_USER_ID_ENV = "DEERFLOW_CHANNEL_USER_ID"
 
 _CHANNEL_USER_ID_CONTEXT_KEY = "channel_user_id"
 
-# Gateway accepts this identity only from internally authenticated channel
-# requests, but embedded runtimes can still construct context directly. Bound
-# the value defensively: real platform ids are tens of chars; anything past
-# this is corrupt and must not bloat every sandbox command string.
+# 网关只能从内部认证的频道请求接受这个身份， 但嵌入式运
+# 行时间仍然可以直接构造上下文。 防御性地将值连接起来:
+# 真正的平台 ID 是几十个字符。 任何经过此操作的字符
+# 都是腐败的， 并且不能每个沙箱命令字符串被 bloat。
 _CHANNEL_USER_ID_MAX_LEN = 256
 
-# Fixed env var exposing the authenticated DeerFlow user id to sandbox
-# commands, so skill scripts and the subprocesses they launch can scope their
-# work to the current user instead of guessing or hard-coding (#3919). An
-# identifier, not a secret.
+# 固定的env var 将认证的 DeerFlow
+# 用户id 暴露为沙箱命令， 因此技能脚本和它们所
+# 启动的子进程可以将其工作范围扩大到当前用户， 而不
+# 是猜测或硬编码 #3919. 标识符， 不是秘密。
 USER_ID_ENV = "DEERFLOW_USER_ID"
 
-# Same defensive bound as the channel identity: a real user id is short
-# (``make_safe_user_id`` output), so anything past this is corrupt and must not
-# bloat every sandbox command string.
+# 与频道身份相同的防线:一个真正的用户id是短的
+# ``make_safe_user_id`` 输出，因此任
+# 何经过此地的都腐败了，不能每个沙箱命令字符串都胀出。
 _USER_ID_MAX_LEN = 256
 
 
@@ -2851,10 +2851,10 @@ def bash_tool(runtime: Runtime, command: str, description: str = "") -> str:
     redaction_env = None
     try:
         sandbox = ensure_sandbox_initialized(runtime)
-        # Request-scoped secrets resolved for the active skill (#3861), plus a
-        # short-lived GitHub App installation token threaded through by the
-        # GitHub channel. Both are injected as per-call env into the subprocess,
-        # never placed in the command string.
+        # 请求范围的秘密解决了活性技能#3861,加
+        # 上由 GitHub 通道所穿行的短寿命
+        # GitHub App安装符号线程，两者都作为每
+        # 位调用入内输入子进程，从不放入命令字符串。
         injected_env = read_active_secrets(getattr(runtime, "context", None)) or None
         identity_prefix = _channel_identity_prefix(runtime)
         user_prefix = _user_identity_prefix(runtime)
@@ -2866,9 +2866,9 @@ def bash_tool(runtime: Runtime, command: str, description: str = "") -> str:
             injected_env = {**(injected_env or {}), **lark_cli_env}
         redaction_env = injected_env
         if is_local_sandbox(runtime):
-            # Match the credential-name policy used for inherited host env.
-            # Keep benign operator settings readable and redact effective
-            # credentials before execution, including any exception output.
+            # 匹配继承主机内所用的证书名称政策。
+            # 在执行前保持良性操作员设置的可读性
+            # 和编辑性凭据有效，包括任何例外输出。
             redaction_env = {name: value for name, value in (getattr(sandbox, "environment", None) or {}).items() if is_blocked_env_name(name)}
             redaction_env.update(injected_env or {})
             if not is_host_bash_allowed():
@@ -2878,14 +2878,14 @@ def bash_tool(runtime: Runtime, command: str, description: str = "") -> str:
             validate_local_bash_command_paths(command, thread_data)
             command = replace_virtual_paths_in_command(command, thread_data)
             command = _apply_cwd_prefix(command, thread_data)
-            # POSIX-only: the Windows local sandbox may execute via
-            # PowerShell/cmd.exe where `export` is not valid syntax, so the id
-            # is published through the subprocess environment instead —
-            # LocalSandbox layers `env` into the per-process environment, and
-            # unlike AioSandbox it has no persistent shell session that could
-            # carry a stale value forward. Deliberately kept out of
-            # `injected_env`, which doubles as the secret-redaction set: an
-            # identifier is not a secret and must stay readable in output.
+            # POSIX -仅:Windows local 沙箱可以通过
+            # PowerShell / cmd.exe 执行，其中
+            # `export` 不是有效的语法，因此id通过子进程环境发布——
+            # LocalSandbox 层 `env` 进入每个进程环境，
+            # 与 AioSandbox 不同，它没有可以持续的外壳会话。
+            # 将一个已过时的值向前移动。 故意不包含
+            # `injected_env`, 它与密- 红色操作集成
+            # 双倍: 标识符不是秘密， 输出时必须保持可读性。
             local_env = injected_env
             if not _is_windows():
                 command = user_prefix + (identity_prefix or "") + command
@@ -2963,7 +2963,7 @@ def ls_tool(runtime: Runtime, path: str, description: str = "") -> str:
     """
     try:
         user_id = resolve_runtime_user_id(runtime)
-        # Block access to disabled skill directories
+        # 屏蔽对已禁用的技能目录的访问
         if _is_disabled_skill_path(path, user_id=user_id):
             skill_name = _extract_skill_name_from_skills_path(path) or "unknown"
             return f"Error: Skill '{skill_name}' is disabled. Access to its files is blocked. Enable the skill in settings before using it."
@@ -2976,25 +2976,25 @@ def ls_tool(runtime: Runtime, path: str, description: str = "") -> str:
             thread_data = get_thread_data(runtime)
             validate_local_tool_path(path, thread_data, read_only=True)
             if _is_skills_path(path) or _is_acp_workspace_path(path):
-                # Skills and ACP workspace paths are resolved by the sandbox's
-                # PathMapping (which uses the user_id from acquire time), not
-                # by _resolve_skills_path / _resolve_acp_workspace_path (which
-                # use get_effective_user_id() from contextvar and may differ
-                # from the sandbox mapping's user_id).
+                # 技能和技能 ACP 工作空间路径由沙箱's PathMapping
+                # (使用 user_id 从获得时间开始),不通过
+                # _resolve_skills_path / _resolve_acp_workspace_path
+                # (使用时 get_effective_user_id
+                # (a) 从上下文看，可能不同于沙箱地图 user_id).
                 pass
             elif not _is_custom_mount_path(path):
                 user_data_dirs = _user_data_root_dirs(path, thread_data)
                 if user_data_dirs is None:
                     path = _resolve_and_validate_user_data_path(path, thread_data)
-            # Custom mount paths and skills/ACP paths are resolved by LocalSandbox._resolve_path()
+            # 自定义挂载路径和技能/ ACP 路径由 LocalSandbox 解决._resolve_path ()
         children = _list_user_data_root(sandbox, user_data_dirs) if user_data_dirs is not None else sandbox.list_dir(path)
         if not children:
             return "(empty)"
         output = "\n".join(children)
         if thread_data is not None:
             output = mask_local_paths_in_output(output, thread_data)
-        # The gate above only covers `path` itself; the listing descends into
-        # children, so a root above a disabled skill still exposes its files.
+        # 上面的大门只覆盖 `path` 本身。列表会降入儿
+        # 童，因此一个高于残疾技能的根仍然会暴露出它的档案。
         entries = _drop_disabled_skill_paths(output.splitlines(), user_id=user_id)
         if not entries:
             return "(empty)"
@@ -3045,7 +3045,7 @@ def glob_tool(
     """
     try:
         user_id = resolve_runtime_user_id(runtime)
-        # Block access to disabled skill directories
+        # 屏蔽对已禁用的技能目录的访问
         if _is_disabled_skill_path(path, user_id=user_id):
             skill_name = _extract_skill_name_from_skills_path(path) or "unknown"
             return f"Error: Skill '{skill_name}' is disabled. Access to its files is blocked. Enable the skill in settings before using it."
@@ -3067,8 +3067,8 @@ def glob_tool(
         matches, truncated = sandbox.glob(path, pattern, include_dirs=include_dirs, max_results=effective_max_results)
         if thread_data is not None:
             matches = [mask_local_paths_in_output(match, thread_data) for match in matches]
-        # The gate above only covers `path` itself; the search descends into it,
-        # so a root above a disabled skill still surfaces its files.
+        # 上方的门只覆盖 `path` 自己。搜索会降入其
+        # 中，因此一个被禁用技能上方的根仍然会浮出其文件。
         matches = _drop_disabled_skill_paths(matches, user_id=user_id)
         return _format_glob_results(requested_path, matches, truncated)
     except SandboxError as e:
@@ -3130,7 +3130,7 @@ def grep_tool(
     """
     try:
         user_id = resolve_runtime_user_id(runtime)
-        # Block access to disabled skill directories
+        # 屏蔽对已禁用的技能目录的访问
         if _is_disabled_skill_path(path, user_id=user_id):
             skill_name = _extract_skill_name_from_skills_path(path) or "unknown"
             return f"Error: Skill '{skill_name}' is disabled. Access to its files is blocked. Enable the skill in settings before using it."
@@ -3166,8 +3166,8 @@ def grep_tool(
                 )
                 for match in matches
             ]
-        # The gate above only covers `path` itself; the search descends into it,
-        # so a root above a disabled skill still surfaces its file contents.
+        # 上方的门只覆盖 `path` 本身。搜索会降入其中，
+        # 因此一个被禁用技能上方的根仍然会浮出其文件内容。
         allowed = set(_drop_disabled_skill_paths([match.path for match in matches], user_id=user_id))
         matches = [match for match in matches if match.path in allowed]
         return _format_grep_results(requested_path, matches, truncated)
@@ -3266,7 +3266,7 @@ def read_file_tool(
         end_line: Optional ending line number (1-indexed, inclusive). Omit to read through the last line.
     """
     try:
-        # Block access to disabled skill files
+        # 屏蔽对已禁用技能文件的访问
         if _is_disabled_skill_path(path, user_id=resolve_runtime_user_id(runtime)):
             skill_name = _extract_skill_name_from_skills_path(path) or "unknown"
             return f"Error: Skill '{skill_name}' is disabled. Access to its files is blocked. Enable the skill in settings before using it."
@@ -3286,9 +3286,9 @@ def read_file_tool(
             content = read_current_file_content(runtime, path)
         if not content:
             if start_line is not None and start_line > 1:
-                # A blank line and a line past the end both read back as "";
-                # tell them apart so a continuation named by a truncation
-                # marker is not reported as beyond the file.
+                # 空白行和行经尾部的行均改为"";
+                # 告诉他们分开， 这样一个由调值标记命
+                # 名的续作不会被报告为文件以外的内容。
                 if _ranged_read_hits_a_line(runtime, path, start_line):
                     return READ_FILE_EMPTY
                 return READ_FILE_START_LINE_EXCEEDS
@@ -3300,7 +3300,7 @@ def read_file_tool(
             max_chars = sandbox_cfg.read_file_output_max_chars if sandbox_cfg else 50000
         except Exception:
             max_chars = 50000
-        # Line numbers in the marker are file line numbers, so a ranged read passes its offset along.
+        # 标记中的行号是文件行号，所以一个读取的行号会随同通过它的相抵。
         return _truncate_read_file_output(content, max_chars, line_offset=effective_start - 1, joined_lines=use_line_range, ends_at_eof=end_line is None)
     except SandboxError as e:
         return f"Error: {e}"
@@ -3440,7 +3440,7 @@ def write_file_tool(
             validate_local_tool_path(path, thread_data)
             if not _is_custom_mount_path(path):
                 path = _resolve_and_validate_user_data_path(path, thread_data)
-            # Custom mount paths are resolved by LocalSandbox._resolve_path()
+            # 自定义挂载路径由 LocalSandbox 解决。 _resolve_ path ()
         with get_file_operation_lock(sandbox, path):
             sandbox.write_file(path, content, append)
         return "OK"
@@ -3530,12 +3530,12 @@ def str_replace_tool(
             validate_local_tool_path(path, thread_data)
             if not _is_custom_mount_path(path):
                 path = _resolve_and_validate_user_data_path(path, thread_data)
-            # Custom mount paths are resolved by LocalSandbox._resolve_path()
+            # 自定义挂载路径由 LocalSandbox 解决。 _resolve_ path ()
         with get_file_operation_lock(sandbox, path):
             content = sandbox.read_file(path)
             if not old_str:
-                # A no-op edit. str.replace("", new_str) would insert new_str at
-                # every character boundary, so this cannot fall through.
+                # 绝版编辑。 str.replace("", new_str)
+                # 将插入 new_str 在每个字符边界上，这样它不能掉入。
                 return "OK"
             old_str, new_str = _match_line_endings(content, old_str, new_str)
             if not content or old_str not in content:

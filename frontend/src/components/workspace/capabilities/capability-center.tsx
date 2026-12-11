@@ -20,8 +20,8 @@ const SkillGallery = dynamic(() =>
   import("./skill-gallery").then((module) => module.SkillGallery),
 );
 
-// Do not accept search input before React can update the directory. A replayed
-// change on blur can move the install button between pointerdown and click.
+// 在 React 更新目录之前，不要接受搜索输入。模
+// 糊的重放更改可以将安装按钮移动到指向下和点击之间。
 const subscribeHydration = () => () => undefined;
 const clientHydrated = () => true;
 const serverHydrated = () => false;

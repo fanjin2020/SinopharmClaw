@@ -156,7 +156,7 @@ async def _run_goal_delivery(
     accessor = CheckpointStateAccessor.bind(compiled, checkpointer, mode=checkpoint_mode)
     goal = build_goal_state("Create and present report.md.", max_continuations=2)
     if goal_without_created_at:
-        # POST /state and run input accept an active goal build_goal_state did not write.
+        # POST /state 和运行输入接受一个活性目标 build_goal_state 没有写出。
         del goal["created_at"]
     if not scheduled:
         await accessor.aupdate(
@@ -239,7 +239,7 @@ async def test_successful_delivery_clears_satisfied_goal(tmp_path, monkeypatch, 
         "relied_on_assumption": False,
         "reply_message_id": "reply-1",
     }
-    # The clear's own values frame carries the record before the stream ends.
+    # Clear 的自有值框架在流结束前带有记录。
     last_values = [call.args[2] for call in result.bridge.publish.call_args_list if call.args[1] == "values"][-1]
     assert last_values["goal_outcome"] == result.goal_outcome
     assert "goal" not in last_values
@@ -282,7 +282,7 @@ async def test_unmet_goal_can_still_continue_and_deliver(tmp_path, monkeypatch):
     assert result.goals_at_receipt[0]["continuation_count"] == 1
     assert result.goal_outcome["continuation_count"] == 1
     assert result.goal_outcome["reply_message_id"] == "reply-2"
-    # The continuation moved updated_at; the record still names the goal instance.
+    # 续作移动 updated_at;记录仍取出入球实例。
     assert result.goals_at_receipt[0]["updated_at"] != result.original_goal["created_at"]
     assert result.goal_outcome["goal_created_at"] == result.original_goal["created_at"]
 

@@ -66,9 +66,9 @@ def test_replay_write_read_file_ultra_matches_golden(tmp_path: Path, monkeypatch
     cfg = app_config_module.get_app_config()
     cfg.database.sqlite_dir = str(home / "db")
 
-    # Fail loud on a replay miss. The gateway swallows a hash-miss into a normal
-    # assistant error message, so the SSE *shapes* below stay green on a stale
-    # fixture — the miss list is the only reliable signal at this layer.
+    # 重放失败。 网关将一个散列漏入普通助理错误消息中， 因
+    # 此 SSE * 形状 * 下方的绿色保留在 stale
+    # 测试夹具上 —— 漏出列表是这个层唯一可靠的信号。
     import replay_provider
 
     from app.gateway.app import create_app
@@ -84,14 +84,14 @@ def test_replay_write_read_file_ultra_matches_golden(tmp_path: Path, monkeypatch
     misses = replay_provider.replay_misses()
     assert not misses, f"replay miss ({len(misses)}): the fixture is stale vs the current system prompt or agent graph. Re-record it (see backend/docs/REPLAY_E2E.md). Missed hashes: {misses}"
 
-    # Regenerate the committed golden after re-recording the fixture:
-    #   DEERFLOW_WRITE_GOLDEN=1 uv run pytest tests/test_replay_golden.py
+    # 重新录制后重生承诺金刚测试夹具:
+    #   DEERFLOW_WRITE_GOLDEN =1 uv运行的活性测试/ test_replay_golden.py
     if os.environ.get("DEERFLOW_WRITE_GOLDEN"):
         events_path.write_text(json.dumps({"scenario": scenario, "mode": mode, "events": events}, ensure_ascii=False, indent=2), encoding="utf-8")
         return
 
     golden = json.loads(events_path.read_text(encoding="utf-8"))["events"]
-    # Guards backend SSE protocol drift: the event name + payload-key sequence
-    # must match the committed golden. (Replay divergence is caught by the miss
-    # assertion above, not here — a swallowed miss keeps the shapes identical.)
+    # 后端 SSE 协议漂移:事件名+有效载荷键序列必
+    # 须匹配承诺的金色。 (重放分数被上面的错位断言
+    # 所抓住，而不是在这里——被吞错保持形状相同。 )
     assert events == golden, f"SSE event-shape sequence drifted from the golden.\ngot  ({len(events)}): {[e['event'] for e in events]}\nwant ({len(golden)}): {[e['event'] for e in golden]}"

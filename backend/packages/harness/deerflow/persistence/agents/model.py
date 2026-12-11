@@ -25,12 +25,12 @@ class AgentRow(Base):
     __tablename__ = "agents"
     __table_args__ = (UniqueConstraint("user_id", "name", name="uq_agents_user_name"),)
 
-    # Surrogate primary key (uuid4 hex). The natural key is (user_id, name),
-    # enforced by the UNIQUE constraint above; a surrogate PK keeps the row
-    # identity stable if an agent is ever renamed in a future revision.
+    # 代理主键(uuid4 hex). 自然键为 user_id,
+    # 取名),由上方 UNIQUE 的制约所强制。如果在未来的修
+    # 订中将一个智能体重新命名，则由代理 PK 维持行名的稳定。
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
-    # Stored lowercase, matching the on-disk layout (Paths.user_agent_dir lowercases).
+    # 存储的小写，匹配了上盘布局 Paths.user_agent_dir 小写。
     name: Mapped[str] = mapped_column(String(128))
     config: Mapped[dict] = mapped_column(JSON, default=dict)
     soul: Mapped[str] = mapped_column(Text, default="")

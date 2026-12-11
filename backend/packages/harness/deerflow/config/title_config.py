@@ -39,7 +39,7 @@ class TitleConfig(BaseModel):
         return reject_boolean(value, info, kind="an integer")
 
 
-# Global configuration instance
+# 全球配置实例
 _title_config: TitleConfig = TitleConfig()
 
 

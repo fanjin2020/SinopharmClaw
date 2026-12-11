@@ -25,7 +25,7 @@ def _make_model(**kwargs):
 
 
 # ---------------------------------------------------------------------------
-# Serialization protocol
+# 序列化协议
 # ---------------------------------------------------------------------------
 
 
@@ -72,7 +72,7 @@ def test_to_json_api_key_is_masked():
 
 
 # ---------------------------------------------------------------------------
-# reasoning_content preservation in _get_request_payload
+# reasoning_content 保存于_get_request_payload
 # ---------------------------------------------------------------------------
 
 
@@ -269,7 +269,7 @@ def test_positional_fallback_when_count_differs():
         tool_calls=[{"id": "call-1", "name": "lookup", "args": {}}],
     )
 
-    # Simulate count mismatch: payload has 3 messages, original has 2
+    # 模拟计数不匹配:请求数据有3个消息， 原有2个
     extra_system = _make_payload_message("system", "You are helpful.")
     base_payload = {
         "tools": _TOOL_SPEC,
@@ -342,7 +342,7 @@ def test_legacy_fallback_assistant_is_removed_before_deepseek_replay():
 
 
 # ---------------------------------------------------------------------------
-# cache_write_tokens preservation (#7426)
+# cache_write_tokens 保全(#7426)
 # ---------------------------------------------------------------------------
 
 

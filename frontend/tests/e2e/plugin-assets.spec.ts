@@ -1,4 +1,4 @@
-/** Run the production importer in Chromium, including authenticated lazy chunks. */
+/** 经营Chromium的生产进口商，包括经认证的懒散块。 */
 import { spawn, type ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createServer, type Server, type RequestListener } from "node:http";
@@ -178,7 +178,7 @@ test("Gateway SVG renders as an image but direct navigation cannot execute its s
   expect(await page.locator("svg").getAttribute("data-executed")).toBeNull();
   expect(response?.headers()["content-security-policy"]).toBe("sandbox");
 
-  // Positive control: the same SVG really executes if its response loses the sandbox.
+  // 正控:如果其响应丢失了沙箱，则同一 SVG 真的执行。
   await page.route(svgURL, async (route) => {
     const original = await route.fetch();
     const headers = original.headers();
@@ -293,7 +293,7 @@ test("timeout ends host waiting but cannot cancel late native module effects", a
     const failure = await attempt;
     const scripts = document.querySelectorAll("script[src]").length;
     const effectsAtTimeout = window.latePluginEffects;
-    // Release evaluation only after the deadline has settled the host result.
+    // 仅在截止日期确定主机结果后才发布评价。
     window.releasePlugin();
     await window.pluginResumed;
     return {

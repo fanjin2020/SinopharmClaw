@@ -124,8 +124,8 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_check_access_no_owner_allows_all(self, repo):
-        # Explicit user_id=None to bypass the new AUTO default that
-        # would otherwise pick up the test user from the autouse fixture.
+        # 明确 user_id = None 绕出新的
+        # AUTO 默认，否则会从自動用取出测试用户测试夹具。
         await repo.create("t1", user_id=None)
         assert await repo.check_access("t1", "anyone") is True
 
@@ -175,14 +175,14 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_delete_nonexistent_is_noop(self, repo):
-        await repo.delete("nonexistent")  # should not raise
+        await repo.delete("nonexistent")  # 不应该提高
 
     @pytest.mark.anyio
     async def test_update_metadata_merges(self, repo):
         await repo.create("t1", metadata={"a": 1, "b": 2})
         await repo.update_metadata("t1", {"b": 99, "c": 3})
         record = await repo.get("t1")
-        # Existing key preserved, overlapping key overwritten, new key added
+        # 保留了现有密钥， 重叠密钥被覆盖， 添加了新密钥
         assert record["metadata"] == {"a": 1, "b": 99, "c": 3}
 
     @pytest.mark.anyio
@@ -194,7 +194,7 @@ class TestThreadMetaRepository:
 
     @pytest.mark.anyio
     async def test_update_metadata_nonexistent_is_noop(self, repo):
-        await repo.update_metadata("nonexistent", {"k": "v"})  # should not raise
+        await repo.update_metadata("nonexistent", {"k": "v"})  # 不应该提高
 
     @pytest.mark.anyio
     async def test_update_metadata_touches_updated_at_by_default(self, repo):
@@ -212,7 +212,7 @@ class TestThreadMetaRepository:
         await repo.create("t1", metadata={"a": 1})
         original = (await repo.get("t1"))["updated_at"]
 
-        # Pin/unpin style patch must not bump recency ordering.
+        # 平平/ unpin 样式补丁不能意外重订命令。
         await repo.update_metadata("t1", {THREAD_PINNED_METADATA_KEY: True}, touch=False)
 
         record = await repo.get("t1")
@@ -255,7 +255,7 @@ class TestThreadMetaRepository:
         assert owner_row["metadata"] == {"source": "channel"}
         assert default_row is None
 
-    # --- search with metadata filter (SQL push-down) ---
+    # -- -- 以元数据过滤器 SQL 进行搜索 -- --
 
     @pytest.mark.anyio
     async def test_search_metadata_filter_string(self, repo):
@@ -301,24 +301,24 @@ class TestThreadMetaRepository:
             meta = {"target": "yes"} if i % 3 == 0 else {"target": "no"}
             await repo.create(f"t{i:03d}", metadata=meta)
 
-        # Total matching rows: i in {0,3,6,9,12,15,18,21,24,27} = 10 rows
+        # 相匹配行总数:一在{0,3,6,9,12,15,18,21,24,27}=10行
         all_matches = await repo.search(metadata={"target": "yes"}, limit=100)
         assert len(all_matches) == 10
 
-        # Paginate: first page
+        # 贴: 第1页
         page1 = await repo.search(metadata={"target": "yes"}, limit=3, offset=0)
         assert len(page1) == 3
 
-        # Paginate: second page
+        # 贴: 第2页
         page2 = await repo.search(metadata={"target": "yes"}, limit=3, offset=3)
         assert len(page2) == 3
 
-        # No overlap between pages
+        # 页面之间没有重叠
         page1_ids = {r["thread_id"] for r in page1}
         page2_ids = {r["thread_id"] for r in page2}
         assert page1_ids.isdisjoint(page2_ids)
 
-        # Last page
+        # 最后一页
         page_last = await repo.search(metadata={"target": "yes"}, limit=3, offset=9)
         assert len(page_last) == 1
 
@@ -360,7 +360,7 @@ class TestThreadMetaRepository:
             with pytest.raises(InvalidMetadataFilterError, match="rejected") as exc_info:
                 await repo.search(metadata={"bad;key": "x"})
         assert any("bad;key" in r.message for r in caplog.records)
-        # Subclass of ValueError for backward compatibility
+        # 用于后向相容性的子类 ValueError
         assert isinstance(exc_info.value, ValueError)
 
     @pytest.mark.anyio
@@ -430,7 +430,7 @@ class TestThreadMetaRepository:
                 await repo.search(metadata={"a.b": "anything"})
         assert any("a.b" in r.message for r in caplog.records)
 
-    # --- dialect-aware type-safe filtering edge cases ---
+    # 方言 - 意识型 - 安全过滤边框
 
     @pytest.mark.anyio
     async def test_search_metadata_bool_vs_int_distinction(self, repo):
@@ -527,7 +527,7 @@ class TestThreadMetaRepository:
 
         record = await repo.create("t1", user_id="u1")
         assert THREAD_PROJECT_METADATA_KEY not in record["metadata"]
-        # membership is set in Task 4; the raw column must never leak top-level
+        # 任务4中设定了会员身份。 原始列绝不会泄露顶级
         assert "project_id" not in record
 
     @pytest.mark.anyio
@@ -543,7 +543,7 @@ class TestThreadMetaRepository:
         projects = ProjectRepository(repo._sf)
         p = await projects.create(name="P", user_id="u1")
         await repo.create("t1", user_id="u1", metadata={"keep": 1})
-        # Assign membership directly on the row (store-level assignment is Task 4).
+        # 直接指派成员到行上(仓库级任务为任务4).
         async with repo._sf() as session:
             row = await session.get(ThreadMetaRow, "t1")
             row.project_id = p["id"]
@@ -552,13 +552,13 @@ class TestThreadMetaRepository:
         record = await repo.get("t1", user_id="u1")
         assert record["metadata"]["deerflow_project_id"] == p["id"]
 
-        # The review's failure mode is same-session: converting a row for read
-        # must not dirty the ORM row's stored dict, or a later update in that
-        # session persists the reserved key. ``repo.get`` never exposes its
-        # session, so replicate its conversion on a row from this session.
+        # 评议失败模式为同会会话:将一行转换为读取，不得
+        # 弄脏所存储的 ORM 行的dict,或者在该会话
+        # 中稍后更新会坚持保留键。 ``repo.get``
+        # 永远不暴露会话，因此从会话中复制一行转换。
         async with repo._sf() as session:
             row = await session.get(ThreadMetaRow, "t1")
-            repo._row_to_dict(row)  # same conversion repo.get performs
+            repo._row_to_dict(row)  # 相同的转换 repo.get 实现
             assert "deerflow_project_id" not in row.metadata_json
 
         await repo.update_metadata("t1", {"new": 2}, user_id="u1")
@@ -581,9 +581,9 @@ class TestThreadMetaRepository:
         assert await repo.set_project("t1", p["id"], user_id="u1") is True
         record = await repo.get("t1", user_id="u1")
         assert record["metadata"]["deerflow_project_id"] == p["id"]
-        assert record["updated_at"] == before  # G5: move must not bump recency
+        assert record["updated_at"] == before  # G5:动向不得因时而异
 
-        # move out
+        # 移动出去
         assert await repo.set_project("t1", None, user_id="u1") is True
         assert "deerflow_project_id" not in (await repo.get("t1", user_id="u1"))["metadata"]
 
@@ -593,14 +593,14 @@ class TestThreadMetaRepository:
 
         projects = ProjectRepository(repo._sf)
         mine = await projects.create(name="mine", user_id="u1")
-        await projects.create(name="theirs", user_id="u2")  # a foreign-owned project exists
+        await projects.create(name="theirs", user_id="u2")  # 外国拥有的项目存在
         archived = await projects.create(name="arch", user_id="u1")
         await projects.set_status(archived["id"], "archived", user_id="u1")
         await repo.create("t1", user_id="u1")
         await repo.create("t2", user_id="u2")
 
-        assert await repo.set_project("t1", mine["id"], user_id="u2") is False  # foreign thread
-        assert await repo.set_project("t2", mine["id"], user_id="u2") is False  # foreign project
+        assert await repo.set_project("t1", mine["id"], user_id="u2") is False  # 外国会话
+        assert await repo.set_project("t2", mine["id"], user_id="u2") is False  # 外国项目
         assert await repo.set_project("t1", archived["id"], user_id="u1") is False  # archived
         assert await repo.set_project("t1", "missing", user_id="u1") is False  # missing
         assert (await repo.get("t1", user_id="u1"))["metadata"].get("deerflow_project_id") is None
@@ -664,7 +664,7 @@ class TestThreadMetaRepository:
 
         with pytest.raises(ProjectNotAssignableError):
             await repo.create("t2", user_id="u1", project_id="missing")
-        assert await repo.get("t2", user_id="u1") is None  # no partial row
+        assert await repo.get("t2", user_id="u1") is None  # 无部分行
 
     @pytest.mark.anyio
     async def test_search_project_filter_three_states(self, repo):
@@ -702,8 +702,8 @@ class TestThreadMetaRepository:
             record = await repo.get(tid, user_id="u1")
             membership = record["metadata"].get("deerflow_project_id")
             if moved and not deleted:
-                # delete lost the race before our read: membership may still be
-                # set only if the project row still exists
+                # 删除比赛在读前丢失: 只有在项目
+                # 行仍然存在的情况下， 才能确定成员
                 assert membership is None or await projects.get(membership, user_id="u1") is not None
             else:
                 assert membership is None
@@ -737,7 +737,7 @@ class TestThreadMetaRepository:
             if record is not None:
                 membership = record["metadata"].get("deerflow_project_id")
                 if membership is not None:
-                    # A carried key is only valid while the project row exists.
+                    # 带载的密钥仅在项目行存在时有效。
                     assert await projects.get(membership, user_id="u1") is not None
 
 
@@ -764,7 +764,7 @@ class TestJsonMatchCompilation:
             sql = expr.compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True})
             assert str(sql) == expected_fragment, f"value={value!r}: {sql}"
 
-        # int: require a native SQL integer, not an oversized integer decoded as REAL
+        # int:需要原生 SQL 整数，而不是超大小的整数去码为 REAL
         int_expr = json_match(t.c.data, "k", 42)
         sql = str(int_expr.compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True}))
         assert "json_type" in sql
@@ -772,7 +772,7 @@ class TestJsonMatchCompilation:
         assert "typeof(json_extract" in sql
         assert "CAST" not in sql
 
-        # float: uses REAL cast, type-check spans 'integer' and 'real'
+        # 浮点: 使用 REAL 铸造， 类型检查横跨 “ 整数 ” 和 “ 真实 ”
         float_expr = json_match(t.c.data, "k", 3.14)
         sql = str(float_expr.compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True}))
         assert "json_type" in sql
@@ -805,7 +805,7 @@ class TestJsonMatchCompilation:
             sql = expr.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
             assert str(sql) == expected_fragment, f"value={value!r}: {sql}"
 
-        # int: compare number spellings without casting unbounded stored values
+        # 英寸: 比较数字拼写， 不铸造未绑定的存储值
         int_expr = json_match(t.c.data, "k", 42)
         sql = str(int_expr.compile(dialect=dialect, compile_kwargs={"literal_binds": True}))
         assert "json_typeof" in sql
@@ -813,7 +813,7 @@ class TestJsonMatchCompilation:
         assert "CAST" not in sql
         assert "(t.data ->> 'k') = '42'" in sql
 
-        # float: uses DOUBLE PRECISION cast
+        # 浮点: 使用 DOUBLE PRECISION
         float_expr = json_match(t.c.data, "k", 3.14)
         sql = str(float_expr.compile(dialect=dialect, compile_kwargs={"literal_binds": True}))
         assert "json_typeof" in sql
@@ -838,7 +838,7 @@ class TestJsonMatchCompilation:
             with pytest.raises(ValueError, match="JsonMatch key must match"):
                 json_match(t.c.data, bad_key, "x")
 
-        # Non-string keys must also raise ValueError (not TypeError from re.match)
+        # 非弦键也必须从 re.match 起 ValueError (不是 TypeError )
         for non_str_key in [42, None, ("k",)]:
             with pytest.raises(ValueError, match="JsonMatch key must match"):
                 json_match(t.c.data, non_str_key, "x")
@@ -879,11 +879,11 @@ class TestJsonMatchCompilation:
         metadata = MetaData()
         t = Table("t", metadata, Column("data", JSON), Column("id", String))
 
-        # boundary values must be accepted
+        # 边界值必须被接受
         json_match(t.c.data, "k", 2**63 - 1)
         json_match(t.c.data, "k", -(2**63))
 
-        # one beyond each boundary must be rejected
+        # 每一边界以外的一个必须拒绝
         for out_of_range in [2**63, -(2**63) - 1, 10**30]:
             with pytest.raises(TypeError, match="out of signed 64-bit range"):
                 json_match(t.c.data, "k", out_of_range)
@@ -901,7 +901,7 @@ class TestJsonMatchCompilation:
         engine = create_engine("sqlite://")
 
         elem = json_match(t.c.data, "k", "v")
-        elem.key = "bad.key"  # bypass __init__ to simulate -O stripping assert
+        elem.key = "bad.key"  # 绕行_init_以模拟 - O 剥取断言
 
         with pytest.raises(ValueError, match="Key escaped validation"):
             str(elem.compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True}))

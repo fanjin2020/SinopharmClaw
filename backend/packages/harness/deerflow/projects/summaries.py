@@ -46,14 +46,14 @@ from deerflow.utils.oneshot_llm import run_oneshot_llm_detailed
 
 logger = logging.getLogger(__name__)
 
-#: Bounded decoded-text window sent to the model.
+#:被捆绑的解码文本窗口被发送到模型。
 _TEXT_WINDOW_CHARS = 16384
 
-#: Best-effort output-token budget; providers that drop
-#: ``max_tokens`` simply get no bound.
+#: 最佳输出键预算。 提供方下降:
+#``max_tokens`` 完全没有约束。
 _SUMMARY_MAX_OUTPUT_TOKENS = 128
 
-#: Bounded graceful-stop budget for the worker pool.
+#:为工人池提供优雅的停工预算。
 _STOP_GRACE_SECONDS = 5.0
 
 _RUN_NAME = "project_document_summary"
@@ -68,12 +68,12 @@ _SYSTEM_INSTRUCTION = (
 
 _METRIC_KEYS = ("eligible", "success", "failed", "skipped", "queue_dropped", "uncapped_accepted")
 
-#: Metadata fields the length detectors read; absence of all of them means
-#: "no recognizable termination signal" (accepted, counted).
+#: 元数据将所读出长度探测器放入。没有全部显示表
+#示:"没有可识别的终止信号"(被接受，被计算).
 _TERMINATION_METADATA_FIELDS = ("finish_reason", "stop_reason", "finishReason")
 
-#: Surrounding-quote pairs the sanitizer strips: curly quotes pair opener to
-#: closer (U+201C→U+201D, U+2018→U+2019), straight quotes to themselves.
+#:相邻-引出对接消毒器条:卷起引出对接开口:相近(U+201C
+#→U+201D,U+2018~U+2019),直取自出。
 _QUOTE_PAIRS = {'"': '"', "'": "'", "“": "”", "‘": "’"}
 
 
@@ -94,22 +94,22 @@ def _sanitize_summary(text: str, max_bytes: int) -> str | None:
     Returns the sanitized single-line summary, or ``None`` when nothing
     usable remains. Truncation never splits a multi-byte character.
     """
-    # Strip leading inline reasoning FIRST: models that emit <think>…</think>
-    # in textual content would otherwise have it persisted as the summary,
-    # and reasoning over the byte cap would truncate the actual description
-    # away entirely. Reasoning-only output has no answer and maps to NULL.
+    # 脱去引领内线推理 FIRST:在文字内容中释放出
+    # "想". < /think > 的模型，否则它会作
+    # 为摘要持续下去，而字节上限的推理会将实际描述完全
+    # 切去。仅理性输出没有答案，地图也没有到 NULL.
     s = strip_leading_think_blocks(text)
-    # Unwrap a markdown code fence the model may add despite the prompt.
+    # 尽管有提示， 仍可取消标记下代码栏。
     fence = re.match(r"^```[^\n]*\n(?P<body>.*?)\n?```$", s, flags=re.DOTALL)
     if fence is not None:
         s = fence.group("body").strip()
-    # Strip one layer of surrounding quotes — paired marks, so curly quotes
-    # (U+201C…U+201D, U+2018…U+2019) match their opener, not themselves.
+    # 将一层被围引出——成对地标，因此卷取出(U+201C.U+
+    # 201D,U+2018.U+2019)与其开口相匹配，而非自取出。
     if len(s) >= 2 and _QUOTE_PAIRS.get(s[0]) == s[-1]:
         s = s[1:-1].strip()
-    # Collapse to a single line (structural guarantee for the index).
+    # 折叠为单行(指数的结构保障).
     s = re.sub(r"\s+", " ", s).strip()
-    # Strip a leading list marker.
+    # 脱去领先的列表标记。
     s = re.sub(r"^[-*•]\s+", "", s).strip()
     if not s:
         return None
@@ -216,13 +216,13 @@ class SummaryGenerator:
         if not self._workers:
             return
 
-        # FIFO: sentinels land behind any job still queued, and enqueue is
-        # closed by _stopping, so nothing real can arrive after them. Use a
-        # BLOCKING put per sentinel: when summary_queue_size <
-        # summary_concurrency the queue cannot hold all sentinels at once,
-        # and a suppressed put_nowait would leave the remaining idle workers
-        # blocked on get() until the grace expires. The wait_for bound keeps
-        # a vanished worker (never consuming) from hanging shutdown.
+        # FIFO: 哨兵在任何任务后面降落， 并且排队被关闭
+        # _stopping,所以没有真的可以到达。 BLOCKING
+        # 每个哨兵:何时 summary_queue_size <
+        # summary_concurrency 队列不能同时抓住所有
+        # 的哨兵，并且会被压制 put_nowait 留下剩下的闲工
+        # 关闭。 绑起的 wait_for 使一
+        # 个消失的工人( 永远不消耗) 无法挂断。
         async def _push_sentinels() -> None:
             for _ in self._workers:
                 await self._queue.put(None)
@@ -240,7 +240,7 @@ class SummaryGenerator:
         while True:
             job = await self._queue.get()
             if job is None:
-                # Shutdown sentinel: exit promptly instead of being cancelled.
+                # 关闭哨:迅速退出而不是被取消。
                 self._queue.task_done()
                 return
             try:
@@ -257,7 +257,7 @@ class SummaryGenerator:
         repo = ProjectDocumentRepository(self._sf)
         row = await repo.get(document_id, user_id=user_id)
         if row is None or row.get("project_id") != project_id:
-            # Vanished/foreign/re-pointed after enqueue: nothing to do.
+            # 被丢弃/被外国/在被放出后被重新任命:无所作为。
             return
         if row.get("summary"):
             return
@@ -272,15 +272,15 @@ class SummaryGenerator:
             self._metrics["skipped"] += 1
             return
 
-        # Bind the job's owner for the invocation: workers run on the
-        # lifespan's empty user context, and the one-shot helper resolves its
-        # tracing user through the ContextVar — without this every trace and
-        # usage record would attribute to ``default``.
+        # 将工作主人绑住，以用于引用:工人在寿命空的用户
+        # 上下文上跑出一发一发的帮助者通过 ContextVar
+        # 解决其追踪用户——没有这些每一个追踪和
+        # 使用记录，就会归属于 ``default``.
         user_token = set_current_user(_JobUser(id=user_id))
-        # Caller-side wait limit: the shield keeps the provider
-        # call alive past the timeout, and the worker then awaits it to real
-        # completion — the slot stays held, so concurrency counts in-flight
-        # provider work, not unexpired waits. A late result is discarded.
+        # 呼叫方等限:盾牌能活活地将提供方呼叫通
+        # 过超时，然后工人等待它真正完成——插槽被
+        # 保留，所以并发计为飞行中的工作提供方，
+        # 而不是未到期的等等。 晚期的结果被抛弃。
         call = asyncio.create_task(
             run_oneshot_llm_detailed(
                 system_instruction=_SYSTEM_INSTRUCTION,
@@ -299,8 +299,8 @@ class SummaryGenerator:
                 logger.info("Summary generation timed out for document %s; discarding late result", document_id)
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await call
-                # A cancellation delivered during the drain must not be
-                # swallowed with it — re-raise so teardown still propagates.
+                # 排水管期间的取消不得被吞噬——重
+                # 新提出，因此，撕裂现象仍然在蔓延。
                 if asyncio.current_task().cancelling():
                     raise asyncio.CancelledError
                 return
@@ -309,10 +309,10 @@ class SummaryGenerator:
                 logger.warning("Summary model call failed for document %s", document_id, exc_info=True)
                 return
         except asyncio.CancelledError:
-            # Worker shutdown mid-wait: the shield would otherwise leave the
-            # child provider task running untracked after stop() returns.
-            # Slot retention is a timeout semantic, not a teardown one —
-            # cancel the child and settle it before propagating.
+            # 工人停工中后:否则盾牌会让孩子
+            # 提供方在停止返回后无法追踪任务。
+            # 保留分档是一种超时语义，而不是被撕
+            # 毁的分档——取消孩子，在宣传前解决。
             call.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await call
@@ -321,7 +321,7 @@ class SummaryGenerator:
             reset_current_user(user_token)
 
         if _is_length_capped(result.message):
-            # A truncated response is a failure, never a stored partial (§6.3).
+            # 短接反应是失败，永远不存储部分(§6.3).
             self._metrics["failed"] += 1
             logger.info("Summary length-capped for document %s; storing NULL", document_id)
             return

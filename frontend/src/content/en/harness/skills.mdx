@@ -94,13 +94,13 @@ The skills system is configured under `skills:` in `config.yaml`:
 
 ```yaml
 skills:
-  # Path to skills directory on the host.
-  # Default: ../skills relative to the backend directory.
-  # Uncomment to customize:
+  # 主机上的技能目录路径。
+  # 默认:. /skills 相对后端目录。
+  # 无需自定义 :
   # path: /absolute/path/to/custom/skills
 
-  # Path where skills are mounted in the sandbox container.
-  # The agent uses this path to access skill files during execution.
+  # 将技能安装在沙箱容器中的道路。
+  # 执行时智能体使用此路径访问技能文件。
   container_path: /mnt/skills
 ```
 
@@ -121,12 +121,12 @@ Because `load_skills()` re-reads the extensions config on every call, changes ta
 A custom agent can be restricted to a specific subset of skills. In the agent's config (stored in `agents/{name}/config.yaml`), set a `skills` list:
 
 ```yaml
-# agents/my-researcher/config.yaml
+# 代理/我的研究人员/ config.yaml
 name: my-researcher
 skills:
   - deep-research
   - academic-paper-review
-  # Omit all other skills
+  # 放弃其他所有技能
 ```
 
 - **Omitted or null**: the agent loads all globally enabled skills.
@@ -149,8 +149,8 @@ DeerFlow includes an optional **skill evolution** feature that allows the agent 
 
 ```yaml
 skill_evolution:
-  enabled: false # Set to true to allow agent-managed skill creation
-  moderation_model_name: null # Model for security scanning (null = use default)
+  enabled: false # 设定为 true,允许代理管理技能的创建
+  moderation_model_name: null # 安全扫描模型 null = 默认使用
 ```
 
 <Callout type="warning">

@@ -58,8 +58,8 @@ def test_query_exports_to_requested_path(tmp_path, extension, path_kind, empty):
 
 @pytest.mark.parametrize("extension", ["csv", "json", "md"])
 def test_cli_exports_basename_from_real_read_only_cache(tmp_path, extension):
-    # Build the real CSV cache without requiring the optional spatial extension.
-    # The subprocess then exercises main's normal cache-hit and export branches.
+    # 构建真实 CSV 缓存而不需要可选空间扩展。
+    # 子进程然后会练习主机正常的缓存-hit和导出分支。
     temp_dir = tmp_path / "runtime"
     cache_dir = temp_dir / ".data-analysis-cache"
     cache_dir.mkdir(parents=True)

@@ -133,10 +133,10 @@ def test_wheel_paths_cannot_escape_temporary_directory(tmp_path, monkeypatch, na
     def fail_if_extracted(*args, **kwargs):
         pytest.fail("Unsafe wheel paths reached extraction")
 
-    # zipfile normalizes os.sep in entry names on Windows, so a wheel built
-    # through writestr never carries a verbatim backslash name there. Inject
-    # the hostile name into namelist unless the archive already stores it, so
-    # the guard contract is exercised with identical bytes on every host.
+    # zipfile 将 Windows 上的条目名称 os.sep
+    # 正常化， 因此通过 ritstr 所建的轮子从来不会带
+    # 一个逐字记录倒斜的名称。 除非归档已经存储它， 否则将敌对
+    # 名称输入名列表， 因此每个主机上都用相同的字节执行守护合同。
     real_namelist = ZipFile.namelist
 
     def namelist_with_hostile_entry(self):

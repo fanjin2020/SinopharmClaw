@@ -64,11 +64,11 @@ test("reads usage metadata from additional kwargs when the SDK nests it there", 
 });
 
 test("keeps header and per-turn aggregation consistent for a reasoning+answer message", () => {
-  // A single AI message carrying both reasoning (here via inline <think>) and
-  // answer text now lands in exactly one assistant group (#3868), so its usage
-  // is counted once both in the per-turn aggregation and against the header
-  // total. The by-id dedupe (see "accumulates each AI message usage only once")
-  // remains the defence-in-depth guard if any future grouping reintroduces a
+  // 单 AI 信息既包含推理(此处通过内线<think>)
+  // ,又包含回答文本，现在完全以一个助手组#3868的
+  // 形式出现，因此其使用率在每回合汇总一次，相对于标题
+  // 总数计算。副值(参见"每个累计 AI 信息使用量只一
+  // 次")仍然是防御深度的后卫，如果未来组合重新出现 a
   // duplicate.
   const messages = [
     {

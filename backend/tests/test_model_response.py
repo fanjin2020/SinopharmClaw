@@ -26,9 +26,9 @@ def test_has_visible_content_ignores_whitespace_only_and_textless_blocks() -> No
 
 
 def test_has_visible_content_keeps_visible_text_around_an_unhashable_block_type() -> None:
-    # `type: []` / `type: {}` are legal JSON from a provider; probing the type
-    # by equality skips the block instead of raising TypeError out of the
-    # middleware chain (llm error handling, terminal response, model length).
+    # `type: []` / `type: {}` 是从a提供方中合
+    # 法的 JSON;通过等分法来测试类型跳过块而不用从中件链中提升
+    # 出 TypeError (llm错误处理，终端响应，模型长度).
     message = AIMessage(content=[{"type": [], "text": "ignored"}, {"type": "text", "text": "visible answer"}])
     assert has_visible_content(message) is True
 

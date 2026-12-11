@@ -238,39 +238,39 @@ class TestSkillLoading:
         assert custom_skills[0].name == "my-skill"
 
     def test_fallback_to_global_custom_when_user_dir_empty(self, user_storage: UserScopedSkillStorage, skills_root: Path, base_dir: Path):
-        # Put skill in global custom (NOT in user dir)
+        # 将技能放入全局自定义 NOT 用户 dir
         global_dir = skills_root / "custom" / "global-skill"
         global_dir.mkdir(parents=True)
         (global_dir / "SKILL.md").write_text(_skill_content("global-skill"), encoding="utf-8")
 
-        # User dir is empty → fallback loads from global custom as LEGACY
+        # 用户目录为空 ~ 回退从全球定制的负载为 LEGACY
         skills = user_storage.load_skills(enabled_only=False)
         legacy_skills = [s for s in skills if s.category == SkillCategory.LEGACY]
         assert len(legacy_skills) == 1
         assert legacy_skills[0].name == "global-skill"
 
     def test_no_fallback_when_user_dir_has_content(self, user_storage: UserScopedSkillStorage, skills_root: Path, base_dir: Path):
-        # Put skill in global custom
+        # 把技能纳入全球定制
         global_dir = skills_root / "custom" / "global-skill"
         global_dir.mkdir(parents=True)
         (global_dir / "SKILL.md").write_text(_skill_content("global-skill"), encoding="utf-8")
 
-        # Also put skill in user custom
+        # 将技能也放在用户自定义中
         user_storage.write_custom_skill("user-skill", "SKILL.md", _skill_content("user-skill"))
 
-        # User dir has content → no fallback, only user-level skill
+        # 用户 dir 有 ~ 内容回退， 仅限用户级技能
         skills = user_storage.load_skills(enabled_only=False)
         custom_skills = [s for s in skills if s.category == SkillCategory.CUSTOM]
         assert len(custom_skills) == 1
         assert custom_skills[0].name == "user-skill"
 
     def test_mixed_public_and_custom(self, user_storage: UserScopedSkillStorage, skills_root: Path, base_dir: Path):
-        # Create public skill
+        # 创造公共技能
         public_dir = skills_root / "public" / "deep-research"
         public_dir.mkdir(parents=True)
         (public_dir / "SKILL.md").write_text(_skill_content("deep-research"), encoding="utf-8")
 
-        # Create user custom skill
+        # 创建用户自定义技能
         user_storage.write_custom_skill("my-skill", "SKILL.md", _skill_content("my-skill"))
 
         skills = user_storage.load_skills(enabled_only=False)
@@ -310,7 +310,7 @@ class TestIsolation:
 
                 storage_a.delete_custom_skill("skill-a")
 
-                # Alice has no custom skills, Bob still has theirs
+                # 爱丽丝没有定制技能，鲍勃还有他们的
                 skills_a = [s for s in storage_a.load_skills(enabled_only=False) if s.category == SkillCategory.CUSTOM]
                 skills_b = [s for s in storage_b.load_skills(enabled_only=False) if s.category == SkillCategory.CUSTOM]
 
@@ -484,11 +484,11 @@ class TestFactory:
 
                 reset_user_skill_storage("alice")
 
-                # Alice's storage is gone; a new one is created
+                # 爱丽丝的存储器不见了，一个新的存储器也创建了
                 s_alice_new = get_or_new_user_skill_storage("alice", app_config=config)
                 assert s_alice_new is not s_alice
 
-                # Bob's storage is still cached
+                # 鲍勃的存储器仍然被缓存
                 s_bob_cached = get_or_new_user_skill_storage("bob", app_config=config)
                 assert s_bob_cached is s_bob
 
@@ -509,8 +509,8 @@ class TestSkillToggleIsolation:
         from deerflow.sandbox.tools import _is_disabled_skill_path
         from deerflow.skills.storage import get_or_new_user_skill_storage
 
-        # Rich config that includes skill_evolution (required by
-        # get_skills_prompt_section) while keeping the test skills root.
+        # 富人配置包括 skill_evolution (由
+        # get_skills_prompt_section 要求),同时保留测试技能根。
         rich_config = SimpleNamespace(
             skills=config.skills,
             skill_evolution=SimpleNamespace(enabled=False),
@@ -519,47 +519,47 @@ class TestSkillToggleIsolation:
         with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
             with patch("deerflow.config.paths._paths", None):
                 with patch("deerflow.config.get_app_config", return_value=rich_config):
-                    # Use the factory so storages enter the cache — both
-                    # _is_disabled_skill_path and get_skills_prompt_section
-                    # call the factory internally.
+                    # 使用工厂从而存储进入缓存——既
+                    # _is_disabled_skill_path又
+                    # get_skills_prompt_section 都给工厂内部打电话。
                     storage_alice = get_or_new_user_skill_storage("alice", app_config=rich_config)
                     storage_bob = get_or_new_user_skill_storage("bob", app_config=rich_config)
 
-                    # 1. Two users each create a custom skill named "report-gen"
+                    # 1. 创建一个名为“ 报告源” 的自定义技能
                     storage_alice.write_custom_skill("report-gen", "SKILL.md", _skill_content("report-gen", "Alice report generator"))
                     storage_bob.write_custom_skill("report-gen", "SKILL.md", _skill_content("report-gen", "Bob report generator"))
 
-                    # 2. Alice disables her "report-gen"
+                    # 2. 爱丽丝让她的"报告源"失效
                     storage_alice.set_skill_enabled_state("report-gen", False)
 
-                    # 3. Bob's "report-gen" stays enabled in load_skills()
+                    # 3. 鲍勃的"报告源"在允许 load_skills()
                     bob_skills = storage_bob.load_skills(enabled_only=False)
                     bob_report = [s for s in bob_skills if s.name == "report-gen" and s.category == SkillCategory.CUSTOM]
                     assert len(bob_report) == 1
                     assert bob_report[0].enabled is True
 
-                    # Complementary: Alice's "report-gen" is disabled
+                    # 补充:爱丽丝"报告源"被禁用。
                     alice_skills = storage_alice.load_skills(enabled_only=False)
                     alice_report = [s for s in alice_skills if s.name == "report-gen" and s.category == SkillCategory.CUSTOM]
                     assert len(alice_report) == 1
                     assert alice_report[0].enabled is False
 
-                    # enabled_only=True filtering is also isolated
+                    # enabled_only = True 过滤也隔离。
                     bob_enabled = storage_bob.load_skills(enabled_only=True)
                     assert any(s.name == "report-gen" for s in bob_enabled)
 
                     alice_enabled = storage_alice.load_skills(enabled_only=True)
                     assert not any(s.name == "report-gen" for s in alice_enabled)
 
-                    # 4. Bob's skill still appears in the prompt section
+                    # 4. 鲍勃的技巧仍然出现在提示部分
                     clear_skills_system_prompt_cache()
                     prompt = get_skills_prompt_section(user_id="bob", app_config=rich_config)
                     assert "report-gen" in prompt
 
-                    # 5. _is_disabled_skill_path returns False for Bob's skill path
+                    # 5. _is_disabled_skill_path 返回 False Bob 的技巧路径
                     assert _is_disabled_skill_path("/mnt/skills/custom/report-gen/SKILL.md", user_id="bob") is False
 
-                    # Complementary: Alice's skill path IS disabled
+                    # 补充:爱丽丝的技巧路径 IS 已禁用
                     assert _is_disabled_skill_path("/mnt/skills/custom/report-gen/SKILL.md", user_id="alice") is True
 
 
@@ -574,7 +574,7 @@ class TestSkillStateAtomicWrite:
 
         target = user_storage._skill_states_file
         assert target.exists()
-        # No leftover .tmp files in the directory.
+        # 目录中没有所剩的.tmp文件。
         leftovers = [p for p in base_dir.glob("users/*/skills/.skill_states_*.json.tmp") if p.exists()]
         assert not leftovers, f"temp file left behind: {leftovers}"
         import json as _json
@@ -584,21 +584,21 @@ class TestSkillStateAtomicWrite:
     def test_failed_write_does_not_truncate_existing_file(self, user_storage: UserScopedSkillStorage) -> None:
         import json as _json
 
-        # Seed a valid state file.
+        # 种子有效状态文件。
         target = user_storage._skill_states_file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(_json.dumps({"old-skill": {"enabled": False}}), encoding="utf-8")
 
-        # Force the inner write to fail; ensure the existing file is intact.
+        # 强制内置写入失败。 确保现有文件完整无缺。
         with patch("pathlib.Path.replace", side_effect=OSError("boom")):
             with pytest.raises(OSError):
                 user_storage._write_skill_states({"new-skill": {"enabled": True}})
 
-        # Pre-existing content must survive the failed replacement.
+        # 先前存在的内容必须活过失败的替换。
         assert target.exists()
         assert _json.loads(target.read_text(encoding="utf-8")) == {"old-skill": {"enabled": False}}
 
-        # And no orphan temp file should be left around in the user skills dir.
+        # 并且用户技能目录中不应留下孤儿临时文件。
         leftovers = list(target.parent.glob(".skill_states_*.json.tmp"))
         assert not leftovers, f"temp file leaked: {leftovers}"
 
@@ -655,7 +655,7 @@ class TestSkillLoadingRespectsGlobalDisable:
             encoding="utf-8",
         )
 
-        # Per-user state is empty (no per-user override for "shared-skill").
+        # 用户状态为空(对于"共享技能",没有用户的覆盖).
         with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base)):
             with patch("deerflow.config.paths._paths", None):
                 cfg = SimpleNamespace(
@@ -666,19 +666,19 @@ class TestSkillLoadingRespectsGlobalDisable:
                     ),
                 )
                 with patch("deerflow.config.get_app_config", return_value=cfg):
-                    # Global extensions_config reports the shared skill as disabled.
+                    # 全球 extensions_config 报告共有技能为残疾。
                     ext_cfg = SimpleNamespace(
                         skills={"shared-skill": SimpleNamespace(enabled=False)},
                         is_skill_enabled=lambda name, _cat: not (name == "shared-skill"),
                     )
-                    # User-scoped loading re-reads disk state so another
-                    # worker's global disable is not hidden by a stale cache.
+                    # 用户扫描后加载磁盘状态会重新读取，所以另一个工
+                    # 人的全球禁用功能不会被 stale 缓存所隐藏。
                     with patch("deerflow.config.extensions_config.ExtensionsConfig.from_file", return_value=ext_cfg):
                         storage = get_or_new_user_skill_storage("alice", app_config=cfg)
                         loaded = storage.load_skills(enabled_only=False)
                         shared = [s for s in loaded if s.name == "shared-skill" and s.category == SkillCategory.LEGACY]
                         assert len(shared) == 1
-                        # AND-merge: per-user default True AND global False → False
+                        # AND - 相接: 人均默认 True AND 环球 False - False
                         assert shared[0].enabled is False
 
 
@@ -693,7 +693,7 @@ class TestEnabledSkillsByConfigCacheBounded:
 
         from deerflow.agents.lead_agent import prompt as prompt_module
 
-        # Shrink the cap so the test stays fast.
+        # 缩出盖子，测试就快了
         monkeypatch.setattr(prompt_module, "_ENABLED_SKILLS_BY_CONFIG_CACHE_MAXSIZE", 4)
         prompt_module._enabled_skills_by_config_cache = OrderedDict()
 
@@ -711,7 +711,7 @@ class TestEnabledSkillsByConfigCacheBounded:
 
         configs = [FakeConfig(f"cfg-{i}") for i in range(6)]
         storages = [FakeStorage() for _ in range(6)]
-        # Index by cfg id so the lookups below are deterministic.
+        # 以cfg id 索引，所以下面的检查是决定性的。
         cfg_to_storage = {id(c): s for c, s in zip(configs, storages)}
 
         def _user_storage(user_id, *, app_config=None):
@@ -720,31 +720,31 @@ class TestEnabledSkillsByConfigCacheBounded:
         def _global_storage(*, app_config=None):
             return cfg_to_storage[id(app_config)]
 
-        # Patch the *already-imported* references inside the prompt
-        # module. ``from ... import`` binds the name at import time, so
-        # patching the storage module has no effect.
+        # 在提示模块内补入已导入的 * 引用。
+        # ``from... import`` 在导入
+        # 时绑定名称， 因此补入存储模块没有效果。
         with patch.object(prompt_module, "get_or_new_user_skill_storage", side_effect=_user_storage), patch.object(prompt_module, "get_or_new_skill_storage", side_effect=_global_storage):
             for i, cfg in enumerate(configs):
                 prompt_module.get_enabled_skills_for_config(app_config=cfg, user_id=f"user-{i}")
 
-        # After 6 distinct (cfg, user) inserts with a cap of 4, the cache
-        # must hold exactly the 4 most-recently-touched entries.
+        # 在6个相隔(cfg,用户)后插入4个上限的入
+        # 句后，缓存必须准确持有4个最近触摸到的入句。
         assert len(prompt_module._enabled_skills_by_config_cache) == 4
         kept_keys = set(prompt_module._enabled_skills_by_config_cache.keys())
-        # The two oldest (cfg-0/user-0, cfg-1/user-1) should have been evicted.
+        # 年龄最大的两个(cfg-0/user-0,cfg-1/user-1)本应被逐出。
         assert (id(configs[0]), "user-0") not in kept_keys
         assert (id(configs[1]), "user-1") not in kept_keys
-        # And the four newest must still be there.
+        # 且四新相还。
         for i in range(2, 6):
             assert (id(configs[i]), f"user-{i}") in kept_keys
 
-        # Touching an older key bumps it to MRU. ``configs[0]`` is no
-        # longer in the cache, so this re-loads it; this also re-loads
-        # ``storages[0]`` from disk (so its load_calls goes from 0 to 1).
+        # 触摸更古老的键会撞到 MRU. ``configs[0]`` 不
+        # 再被缓存，因此它重新装入。这也从磁盘上重新装入
+        # ``storages[0]`` (所以它的 load_calls 从0到1).
         with patch.object(prompt_module, "get_or_new_user_skill_storage", side_effect=_user_storage), patch.object(prompt_module, "get_or_new_skill_storage", side_effect=_global_storage):
             prompt_module.get_enabled_skills_for_config(app_config=configs[0], user_id="user-0")
-        # Now configs[0] is MRU. Insert a new (cfg-new, user-new) entry:
-        # the LRU is configs[2] and must be evicted.
+        # 现在配置 [0] 是 MRU。 插入一个新的(cfg- new, user- new) 条目:
+        # LRU 是配置[2],必须被拆迁。
         new_cfg = FakeConfig("cfg-new")
         new_storage = FakeStorage()
         cfg_to_storage[id(new_cfg)] = new_storage

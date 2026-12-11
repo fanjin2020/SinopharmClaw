@@ -201,13 +201,13 @@ class SubagentsAppConfig(BaseModel):
         description="User-defined subagent types keyed by agent name",
     )
 
-    # True when ``token_budget`` was NOT explicitly provided by the user, i.e.
-    # the field fell back to its default_factory. ``get_token_budget_for`` uses
-    # this to decide whether the ceiling may be re-coupled to
-    # ``summarization.enabled`` (#3875 Phase 3): a user-set budget is always
-    # respected as-is. Set by ``__init__`` from ``model_fields_set`` and
-    # preserved across the app-config reload path (which drops a default
-    # ``token_budget`` before re-constructing — see
+    # True,当 ``token_budget`` 由用户明确提供 NOT, i.e.
+    # 字段倒回了它的 default_factory. ``get_token_budget_for``
+    # 使用这个来决定上限是否可以重新与
+    # ``summarization.enabled`` #3875阶段3相衔接:一个用户设置的预算总
+    # 是被尊重为-is. 设置于 ``__init__`` 从
+    # ``model_fields_set`` 开始，并保存在应用程序配置重载路径上(它降低了默认值)
+    # ``token_budget`` 重建前——见
     # ``load_subagents_config_from_dict``).
     _token_budget_is_default: bool = True
 
@@ -290,8 +290,8 @@ class SubagentsAppConfig(BaseModel):
         override = self.agents.get(agent_name)
         if override is not None and override.token_budget is not None:
             return override.token_budget
-        # Only recompute when the caller is using the default (no explicit
-        # global token_budget was set). A user-set global is respected as-is.
+        # 只有在调用者使用默认值时重算( 没有设置明确的全局
+        # token_budget )。 一个用户设置的全局被尊重为-。
         if self._token_budget_is_default:
             return default_subagent_token_budget(summarization_enabled=summarization_enabled)
         return self.token_budget
@@ -308,15 +308,15 @@ def get_subagents_app_config() -> SubagentsAppConfig:
 def load_subagents_config_from_dict(config_dict: dict) -> None:
     """Load subagents configuration from a dictionary."""
     global _subagents_config
-    # The app-config reload path (app_config.py) round-trips via
-    # ``config.subagents.model_dump()``, which serializes a default
-    # ``token_budget`` into the dict. Re-constructing from that dict would make
-    # ``model_fields_set`` contain ``token_budget`` and flip
-    # ``_token_budget_is_default`` to False — breaking the
-    # summarization-coupled recompute in ``get_token_budget_for`` (#3875 Phase
-    # 3). Drop the key when its value still equals the no-compaction default so
-    # the default_factory fires on reconstruction and the "user did not set
-    # this" signal is preserved.
+    # 应用程序配置重装路径( A)app_config.py(通过往返
+    # ``config.subagents.model_dump()``,该序列化默认值
+    # ``token_budget`` 重新建造从此命令 ``model_fields_set``
+    # 包含 ``token_budget`` 翻转
+    # ``_token_budget_is_default`` 改为 False - 打破了这个
+    # summarization-comupled recomption in
+    # ``get_token_budget_for`` #3875 Phase
+    # 3) 当键值仍然等于无共通默认时，就放下它，这样
+    # default_factory 重建时的起火和"用户没有设置这个"信号就被保存了下来。
     tb = config_dict.get("token_budget")
     if tb is not None and tb == default_subagent_token_budget(summarization_enabled=False).model_dump():
         config_dict = {k: v for k, v in config_dict.items() if k != "token_budget"}

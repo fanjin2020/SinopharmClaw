@@ -24,15 +24,15 @@ describe("auth next path validation", () => {
   });
 
   test("rejects control characters the URL parser would delete", () => {
-    // Tab, LF and CR are deleted before parsing, which turns each of these
-    // into a protocol-relative URL for evil.example.
+    // Tab, LF 和 CR 在解析前被删除， 将每个被解析后
+    // 变为协议相对关系 URL 对于 evil.example.
     expect(validateAuthNextPath("/\t//evil.example")).toBeNull();
     expect(validateAuthNextPath("/\n//evil.example")).toBeNull();
     expect(validateAuthNextPath("/\r//evil.example")).toBeNull();
     expect(validateAuthNextPath("/\n/evil.example")).toBeNull();
     expect(validateAuthNextPath("/workspace\u0000")).toBeNull();
     expect(validateAuthNextPath("/workspace\u007f")).toBeNull();
-    // Percent-encoded forms are not decoded by the parser and stay local.
+    // 百分数编码表不由解码器解码，并留在本地。
     expect(validateAuthNextPath("/%0A//evil.example")).toBe(
       "/%0A//evil.example",
     );

@@ -56,9 +56,9 @@ def client(monkeypatch):
 
     from deerflow.config.app_config import AppConfig
 
-    # config.yaml is gitignored, so tests cannot rely on it existing. The committed
-    # example is a valid config and gives every other section (database above all)
-    # a real value for the app lifespan.
+    # config.yaml 是被给定的，所以测试不能依
+    # 赖它的存在。 承诺的例子是一个有效的配置，并且让其他
+    # 每个部分(首先是数据库)都有一个应用寿命的真实值。
     baseline = AppConfig.from_file(str(Path(__file__).resolve().parents[2] / "config.example.yaml"))
 
     def _make(*, allow_registration: bool) -> TestClient:
@@ -66,7 +66,7 @@ def client(monkeypatch):
         patched = baseline.model_copy(deep=True)
         patched.auth = AuthAppConfig(local=LocalAuthConfig(allow_registration=allow_registration), oidc=baseline.auth.oidc)
         monkeypatch.setattr("deerflow.config.app_config.get_app_config", lambda: patched)
-        # setup-status memoizes per client IP; drop it so each direction is read fresh.
+        # 设置状态: 每个客户端的记忆 IP; 放下它， 以读取每个方向的新。
         from app.gateway.routers import auth as auth_router
 
         auth_router._SETUP_STATUS_CACHE.clear()
@@ -111,8 +111,8 @@ def test_register_rejected_before_the_account_is_created(client):
     denied = client(allow_registration=False)
     assert denied.post("/api/v1/auth/register", json={"email": email, "password": "Tr0ub4dor3a!"}).status_code == 403
 
-    # Re-open registration: the same address must still be free, i.e. the denied
-    # attempt created nothing. A leaked account would surface as 400 email_already_exists.
+    # 重新开放注册: 同一地址必须仍然是免费的， i.e。 被拒绝的尝试没有产生任
+    # 何效果。 泄露的账户将浮出400 email_already_exists。
     resp = client(allow_registration=True).post(
         "/api/v1/auth/register",
         json={"email": email, "password": "Tr0ub4dor3a!"},

@@ -1,4 +1,4 @@
-// Run after starting the documented loopback fixture. This is a browser regression suite.
+// 启动已记录回回路测试夹具后运行。 这是浏览器回归套件。
 import assert from "node:assert/strict";
 import {
   chromium,
@@ -134,7 +134,7 @@ try {
   await expect(page.locator(".task-message").first()).toContainText(
     "Check the synthetic release evidence.",
   );
-  // A peer request uses the real backend handler and completion loop.
+  // 同行请求使用真正的后端处理器和完成回路。
   const team = await page.evaluate(() =>
     window.teamContext.callBackend("list", {}).then((r) => r.teams[0]),
   );
@@ -219,7 +219,7 @@ try {
   await expect(composer).toHaveValue(
     "Keep this unfinished draft while the result arrives.",
   );
-  // No-change polling must keep the existing message DOM and open details.
+  // 民意调查必须保留现有消息 DOM 并公开细节。
   const details = page
     .locator(".task-message")
     .first()
@@ -269,7 +269,7 @@ try {
       path: process.env.TEAM_SCREENSHOT.replace(".png", "-dark.png"),
       fullPage: true,
     });
-  // Theme tokens must keep the small delete action readable in both themes.
+  // 主题符号必须使小删除动作在两个主题中都能够读取。
   await page.getByText("Manage", { exact: true }).click();
   for (const dark of [false, true]) {
     await page.evaluate(
@@ -309,7 +309,7 @@ try {
     );
   }
   await page.getByText("Manage", { exact: true }).click();
-  // Multiple recipients create one job each. Polling failures preserve the composer.
+  // 多个收件人各自创造一份工作，投票失败保留作曲家。
   await page
     .getByRole("button", { name: "Remove recipient Research", exact: true })
     .click();
@@ -347,7 +347,7 @@ try {
   await expect(composer).toHaveValue(
     "Keep this draft through a failed refresh.",
   );
-  // Real ask_clarification ends the graph successfully, but the team must wait.
+  // Real ask_clarification 结束图成功，但队伍必须等。
   await page
     .getByRole("button", { name: "Mention Research", exact: true })
     .click();
@@ -376,7 +376,7 @@ try {
     { timeout: 12000 },
   );
   await expect(clarificationCard).toContainText("Completed");
-  // Opening an existing team should return to its conversation, not a blank form.
+  // 开放一个现有小组应恢复对话，而不是空洞的形式。
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Release readiness", exact: true }),
@@ -389,8 +389,8 @@ try {
   await expect(
     page.getByRole("button", { name: "Create team", exact: true }),
   ).toBeVisible();
-  // Exercise the submitted names through real create validation, including
-  // collisions with naturally suffixed titles and the UTF-8 byte ceiling.
+  // 通过真实创建验证来操作提交的名称，包括与
+  // 自然后缀标题和 UTF -8字节上限相撞。
   const nameCases = [
     ["X".repeat(80) + "A", "X".repeat(80) + "B", "X".repeat(76) + " (2)"],
     ["Research", "Research", "Research (2)"],

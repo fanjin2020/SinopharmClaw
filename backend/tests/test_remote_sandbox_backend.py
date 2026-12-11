@@ -60,7 +60,7 @@ def test_absence_accepts_only_confirmed_not_found(monkeypatch):
     backend = RemoteSandboxBackend("http://provisioner:8002")
     monkeypatch.setattr(requests, "get", lambda *_args, **_kwargs: _StubResponse(payload={"sandbox_id": "sandbox-id", "exists": False}))
     assert backend.is_absent("sandbox-id") is True
-    # Old provisioners can report 404 for a missing Service while the Pod lives.
+    # 老提供商可以在Pod活命时报告失踪的"服务"404起。
     monkeypatch.setattr(requests, "get", lambda *_args, **_kwargs: _StubResponse(status_code=404))
     with pytest.raises(RuntimeError):
         backend.is_absent("sandbox-id")
@@ -546,8 +546,8 @@ def test_provisioner_create_strips_runtime_mount_when_init_container_enabled(mon
 
     assert captured["provision_lark_cli_runtime"] is True
     container_paths = {mount["container_path"] for mount in captured["extra_mounts"]}
-    # The init container supplies the runtime, so its mount is dropped, but the
-    # per-user credential mounts are still forwarded.
+    # 内装容器供应运行时，因此其上载被丢
+    # 弃，但每个用户的证书上载仍然被转发。
     assert "/mnt/integrations/lark-cli/runtime" not in container_paths
     assert "/mnt/integrations/lark-cli/config" in container_paths
     assert "/mnt/integrations/lark-cli/data" in container_paths
@@ -811,7 +811,7 @@ def test_create_checks_runtime_minimum_without_sending_image_override(monkeypatc
         with pytest.raises(RuntimeError, match="insufficient shell-session capacity"):
             backend.create("thread-a", "example")
     else:
-        # A legacy provisioner without metadata retains the known image default.
+        # 一个没有元数据的遗产提供者保留了已知的图像默认。
         assert backend.create("thread-a", "example").sandbox_url == "http://sandbox:8080"
 
 

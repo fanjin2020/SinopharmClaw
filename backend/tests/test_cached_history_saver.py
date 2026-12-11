@@ -50,7 +50,7 @@ class _DictSaver(BaseCheckpointSaver):
         self.history_walks += 1
         return await super().aget_delta_channel_history(config=config, channels=channels)
 
-    # Unused abstract surface.
+    # 未用抽象表面。
     def list(self, config, *, filter=None, before=None, limit=None):
         yield from ()
 
@@ -131,7 +131,7 @@ def _thread_entries(cache: MemoryCheckpointHistoryCache, thread_id: str) -> int:
 async def test_adelete_thread_purges_only_that_threads_cache_entries():
     inner = _DeletableSaver()
     _chain(inner, "t1")
-    # _DictSaver keys tuples by checkpoint_id alone: t2 needs distinct cids.
+    # _DictSaver键拖曳由 checkpoint_id 单独表示: t2需要不同的 cids.
     inner.put_tuple(_tup("t2", "u0", None, channel_values={"messages": ["seed2"]}, writes=[]))
     inner.put_tuple(_tup("t2", "u1", "u0", channel_values={}, writes=[("task1", "messages", "x1")]))
     cache = MemoryCheckpointHistoryCache(max_entries=32)
@@ -144,9 +144,9 @@ async def test_adelete_thread_purges_only_that_threads_cache_entries():
     await saver.adelete_thread("t1")
 
     assert inner.deleted_threads == ["t1"]
-    assert inner.get_tuple(_cfg("t1", "c2")) is None  # source of truth gone
-    assert _thread_entries(cache, "t1") == 0  # residual history payloads purged
-    assert _thread_entries(cache, "t2") > 0  # other threads untouched
+    assert inner.get_tuple(_cfg("t1", "c2")) is None  # 真相来源消失
+    assert _thread_entries(cache, "t1") == 0  # 已清理的剩余历史载荷
+    assert _thread_entries(cache, "t2") > 0  # 其他会话未加调整
 
 
 def test_sync_delete_thread_purges_cache_entries():
@@ -175,7 +175,7 @@ async def test_prune_purges_rewritten_threads_cache_entries():
     await saver.aprune(["t1"], strategy="keep_latest")
 
     assert inner.pruned_threads == [["t1"]]
-    # The chain was rewritten: pre-prune histories must not linger.
+    # 连锁店被改写:前春秋历史不能停留。
     assert _thread_entries(cache, "t1") == 0
 
 
@@ -190,7 +190,7 @@ async def test_delete_for_runs_delegates_without_cache_purge():
     await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])
     entries_before = cache.stats().entries
 
-    await saver.adelete_for_runs(["run-1"])  # base-class no-op on _DictSaver lineage
+    await saver.adelete_for_runs(["run-1"])  # 碱基级无线_DictSaver
 
     assert inner.deleted_run_ids == [["run-1"]]
     assert cache.stats().entries == entries_before
@@ -219,21 +219,21 @@ async def test_composition_matches_full_walk_and_avoids_it():
     cache = MemoryCheckpointHistoryCache(max_entries=16)
     saver = _wrap(inner, cache)
 
-    # Cold: c1 composes from snapshot parent c0 (channel_values hit) — no walk.
+    # 冷:c1从快照母 C0 channel_values 出手作曲——无走道。
     h1 = await saver.aget_delta_channel_history(config=_cfg("t1", "c1"), channels=["messages"])
     assert h1["messages"]["writes"] == []
     assert h1["messages"]["seed"] == ["seed-msg"]
     assert inner.history_walks == 0
 
-    # c2 composes from cached history(c1) + c1's pending writes: no inner walk.
-    # NOTE: history(c2) excludes c2's OWN pending writes (they belong to the
-    # next super-step per the LangGraph contract) — on-path writes are c1's.
+    # c2从缓存历史(c1)+c1的待发作:没有内行。
+    # NOTE: 历史(c2)排除了c2' OWN 待写(它们属于下一个超步
+    # 骤，按照 LangGraph 合同)——上行写作是c1'.
     h2 = await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])
     assert h2["messages"]["writes"] == [("task1", "messages", "w1")]
     assert h2["messages"]["seed"] == ["seed-msg"]
-    assert inner.history_walks == 0  # unchanged: composition, not a walk
+    assert inner.history_walks == 0  # 不变:组成，不是走
 
-    # Differential oracle: identical to the inner saver's own full walk.
+    # 分相道出神:与内救者自行出行全相同。
     oracle = _DictSaver()
     _chain(oracle)
     for cid in ("c0", "c1", "c2"):
@@ -246,7 +246,7 @@ async def test_composition_matches_full_walk_and_avoids_it():
 async def test_snapshot_parent_composes_without_parent_history_lookup():
     inner = _DictSaver()
     _chain(inner)
-    # c3 has c0-style snapshot directly at parent c1: rewrite c1 with channel_values.
+    # c3 直接在父 c1 上拥有 c0 式快照: 将 c1 重写为 channel_values.
     inner.put_tuple(_tup("t1", "c1b", "c0", channel_values={"messages": ["snap"]}, writes=[("t", "messages", "wx")]))
     inner.put_tuple(_tup("t1", "c2b", "c1b", channel_values={}, writes=[("t2", "messages", "wy")]))
     saver = _wrap(inner, MemoryCheckpointHistoryCache(max_entries=16))
@@ -274,7 +274,7 @@ async def test_latest_config_caches_under_resolved_checkpoint_id():
     await saver.aget_delta_channel_history(config=_cfg("t1", None), channels=["messages"])
     reads_after_first = inner.tuple_reads
     await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])
-    # Second call resolves by id from cache: target tuple only, no parent refetch.
+    # 第二通呼叫通过缓存的id解决:目标只有tuple,没有父调试。
     assert inner.tuple_reads == reads_after_first + 1
 
 
@@ -284,13 +284,13 @@ async def test_eviction_falls_back_to_walk_but_stays_correct():
     _chain(inner)
     cache = MemoryCheckpointHistoryCache(max_entries=1)
     saver = _wrap(inner, cache)
-    await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])  # cold: fallback walk
-    await saver.aget_delta_channel_history(config=_cfg("t1", "c1"), channels=["messages"])  # compose; evicts c2 entry
-    h = await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])  # recomposes via cached history(c1)
+    await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])  # 冷: 回退走动
+    await saver.aget_delta_channel_history(config=_cfg("t1", "c1"), channels=["messages"])  # Compose 人);驱逐c2 个入户
+    h = await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])  # 通过缓存历史( c1) 重新编译
     assert h["messages"]["writes"] == [("task1", "messages", "w1")]
     assert h["messages"]["seed"] == ["seed-msg"]
-    assert saver.stats()["full_walks"] == 0  # cold read resolved by recursive compose
-    assert inner.history_walks == 0  # resolution never delegates to the inner walk
+    assert saver.stats()["full_walks"] == 0  # 冷读后通过递归 Compose 解决
+    assert inner.history_walks == 0  # 决断永远不代表内行
     assert cache.stats().evictions >= 1
 
 
@@ -346,7 +346,7 @@ async def test_recursive_resolve_caches_intermediate_levels():
         expected = await oracle.aget_delta_channel_history(config=_cfg("t1", cid), channels=["messages"])
         actual = await saver.aget_delta_channel_history(config=_cfg("t1", cid), channels=["messages"])
         assert actual == expected, cid
-    # Every level is now warm: each read costs exactly its target tuple fetch.
+    # 现在每个关卡都暖和:每个读取成本都精确地讲是目标拖拉。
     assert inner.tuple_reads - reads_after_cold == 4
 
 
@@ -356,7 +356,7 @@ async def test_deep_cold_chain_delegates_one_inner_walk_at_depth_limit():
     reached level with ONE inner fast-path walk (2 SQL), caches every level
     above it, and leaves deeper ancestors cold until asked."""
     inner = _DictSaver()
-    # 12-deep chain: c0(seed) <- c1 <- ... <- c11, deeper than the budget.
+    # 深度为 12 的链 c0(seed) ← c1 ← … ← c11 超出预算。
     inner.put_tuple(_tup("t1", "c0", None, channel_values={"messages": ["seed-msg"]}, writes=[]))
     for i in range(1, 12):
         inner.put_tuple(_tup("t1", f"c{i}", f"c{i - 1}", channel_values={}, writes=[("task", "messages", f"w{i}")]))
@@ -368,7 +368,7 @@ async def test_deep_cold_chain_delegates_one_inner_walk_at_depth_limit():
 
     h = await saver.aget_delta_channel_history(config=_cfg("t1", "c11"), channels=["messages"])
     assert saver.stats()["full_walks"] == 1
-    assert inner.history_walks == 1  # exactly one delegated fast-path walk
+    assert inner.history_walks == 1  # 正好一个快速的步行
     assert h["messages"]["writes"] == [("task", "messages", f"w{i}") for i in range(1, 11)]
     assert h["messages"]["seed"] == ["seed-msg"]
 
@@ -377,8 +377,8 @@ async def test_deep_cold_chain_delegates_one_inner_walk_at_depth_limit():
         expected = await oracle.aget_delta_channel_history(config=_cfg("t1", cid), channels=["messages"])
         actual = await saver.aget_delta_channel_history(config=_cfg("t1", cid), channels=["messages"])
         assert actual == expected, cid
-    # Warm after the cold read: c2..c11. Reads: c0 = 1 (root, no parent);
-    # c1 = 2 (target + snapshot parent c0); c2..c11 = 1 each.
+    # 寒后发热为:c2..c11. 读取:c0=1 (根，无父母); 发热为:c.
+    # c1=2(目标+快照母体c0);c2..c11=每只一。
     assert inner.tuple_reads - reads_after_cold == 13
 
 
@@ -387,32 +387,32 @@ async def test_stats_expose_composition_counters():
     inner = _DictSaver()
     _chain(inner)
     saver = _wrap(inner, MemoryCheckpointHistoryCache(max_entries=16))
-    await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])  # cold: recursive compose ×2, warms c1+c2
-    await saver.aget_delta_channel_history(config=_cfg("t1", "c1"), channels=["messages"])  # direct hit (warmed)
-    # Compose: add c3 (parent c2, not a snapshot) AFTER the cold read — c3 is
-    # not cached but history(c2) is, so c3 composes without a walk.
+    await saver.aget_delta_channel_history(config=_cfg("t1", "c2"), channels=["messages"])  # 冷:递归性 Compose ×2,取暖c1+c2
+    await saver.aget_delta_channel_history(config=_cfg("t1", "c1"), channels=["messages"])  # 直接命中 (warmed) Compose:增加
+    # c3(父母为c2,不是快照) AFTER 冷读-c3
+    # 不是缓存而是历史(c2),所以c3作曲时没有走行。
     inner.put_tuple(_tup("t1", "c3", "c2", channel_values={}, writes=[("task3", "messages", "w3")]))
     h3 = await saver.aget_delta_channel_history(config=_cfg("t1", "c3"), channels=["messages"])
     assert h3["messages"]["writes"] == [("task1", "messages", "w1"), ("task2", "messages", "w2")]
     stats = saver.stats()
     assert stats["full_walks"] == 0
-    assert stats["compose_hits"] == 3  # c1-level + c2-level (cold) + c3
+    assert stats["compose_hits"] == 3  # c1级+ C2级(冷)+克3级
     assert stats["hits"] >= 1
 
 
 # ----------------------------------------------------------------------
-# Fan-out write order: the compose path must agree with the inner saver's
-# canonical (task_id, idx) order, not storage/arrival order.
+# 出道出道写出命令: Compose 道要与内行出道者所持的"出道"
+# task_id,"出道"(idx)等命令一致，而不能与"入道"("出道")相通。
 #
-# These use a REAL InMemorySaver (not _DictSaver): the base-class delta walk
-# returns writes in stored order, but InMemorySaver's native override sorts a
-# checkpoint's writes by (task_id, idx). CheckpointTuple.pending_writes, which
-# the cache composes from, keeps arrival order. A fan-out super-step attaches
-# several writes for one channel to a single checkpoint; when they arrive out
-# of task_id order (parallel tasks finishing in any order), composing from the
-# raw pending_writes diverges from the authoritative walk unless the cache
-# re-establishes the (task_id, idx) order. _DictSaver cannot catch this (its
-# walk is the unsorted base implementation), so the regression lives here.
+# 这些用的是 REAL InMemorySaver (不是_DictSaver):
+# 底等三角地行走返回时按存储顺序写出，但 InMemorySaver本地覆盖类型
+# a 检查点'' 作者: (task_id, idx) (中文(简体) ).
+# CheckpointTuple.pending_writes,缓存由它组成，它保持
+# 到货顺序。一个粉丝出局的超步附加几个频道的写作到一个频道检查点当他们出来的时候,
+# 联合国 task_id 顺序(按任意顺序完成的并行任务),从
+# 原始构造 pending_writes 除非缓存重新建立
+# task_id, idx) 顺序。 _DictSaver 无法捕捉
+# 到这一点(它的行走是未分类的基础执行),所以回归就在这里存在。
 # ----------------------------------------------------------------------
 
 _FANOUT_CHANNEL = "messages"
@@ -435,7 +435,7 @@ def _seed_fanout_thread(saver: InMemorySaver) -> dict:
     c1["channel_values"] = {_FANOUT_CHANNEL: ["seed"]}
     c1["channel_versions"] = {_FANOUT_CHANNEL: "1"}
     cfg1 = saver.put(cfg0, c1, {}, {_FANOUT_CHANNEL: "1"})
-    # Arrival order is the reverse of task_id order on purpose.
+    # 到达令是故意 task_id 命令的倒置。
     saver.put_writes(cfg1, [(_FANOUT_CHANNEL, ["fan-b"])], "task-b")
     saver.put_writes(cfg1, [(_FANOUT_CHANNEL, ["fan-a"])], "task-a")
 
@@ -453,7 +453,7 @@ async def test_fanout_compose_matches_inner_canonical_order():
     oracle = InMemorySaver()
     oracle_cfg = _seed_fanout_thread(oracle)
     expected = await oracle.aget_delta_channel_history(config=oracle_cfg, channels=[_FANOUT_CHANNEL])
-    assert _write_task_ids(expected) == ["task-a", "task-b"]  # canonical order
+    assert _write_task_ids(expected) == ["task-a", "task-b"]  # 犬科命令
 
     inner = InMemorySaver()
     cfg = _seed_fanout_thread(inner)

@@ -16,10 +16,10 @@ export type GoalReasonKey =
   | "threadChanged"
   | "noVerdict";
 
-// Host-defined codes an `unmet` occurrence stores in `error`, keyed without
-// the `blocked:` prefix like the IM notice map (`_GOAL_REASON_TEXT`).
-// contracts/scheduled_goal_notes_contract.json pins the codes the backend
-// writes; unknown codes stay visible verbatim.
+// 主机定义代码 : `unmet` 发生存储于 `error`键入时，没有 `blocked:`
+// 前缀类似 IM 通知地图( E)`_GOAL_REASON_TEXT`).
+// counts/ scheduled_goal_notes_contract.json
+// 将后端写的代码标出。 未知代码保持可视的逐字记录。
 const REASON_KEYS: Record<string, GoalReasonKey> = {
   missing_evidence: "missingEvidence",
   needs_user_input: "needsUserInput",
@@ -38,14 +38,14 @@ const REASON_KEYS: Record<string, GoalReasonKey> = {
   no_verdict: "noVerdict",
 };
 
-// Host-written task `last_error` values, pinned by the same contract.
+// 主机写作任务 `last_error` 值，由同一份合同所支撑。
 const AGENT_STOP_LAST_ERROR_PREFIX = "stopped by the agent in run ";
 const AUTO_PAUSE_LAST_ERROR = "paused after 3 unmet scheduled goal runs";
 
 /**
- * Codes for a goal check that could not run (contract `check_failure_codes`).
- * The host neither counts them as a miss nor resets the miss streak, so the
- * UI shows "Couldn't check the goal" instead of "Goal not met".
+ * 无法运行的入球检查代码(合同 `check_failure_codes` ).
+ * 主持人既不算作失手，也不重写失手的花序，所以 UI
+ * 显示"可以不检查入球",而显示"目标未实现".
  */
 export const CHECK_FAILURE_CODES: readonly string[] = [
   "evaluator_failed",
@@ -55,8 +55,8 @@ export const CHECK_FAILURE_CODES: readonly string[] = [
 ];
 
 /**
- * The label key of a host reason code, with or without the `blocked:`
- * prefix; null for a code this build does not know.
+ * 机主的名词代码的标签密钥，无论是否包含 `blocked:`
+ * 前缀。 null,对于这个构件的代码，该代码并不知情。
  */
 export function goalReasonKeyOf(code: string): GoalReasonKey | null {
   return REASON_KEYS[code.replace(/^blocked:/, "")] ?? null;
@@ -67,7 +67,7 @@ export type GoalOutcome =
   | { kind: "unmet"; code: string | null; reasonKey: GoalReasonKey | null }
   | { kind: "unchecked"; code: string; reasonKey: GoalReasonKey | null };
 
-/** Goal result of a finished occurrence; null when the run had no goal outcome. */
+/** 完成的发生 null 的成绩，因为运行没有目标结果。 */
 export function describeGoalOutcome(
   run: Pick<ScheduledTaskRun, "status" | "error" | "goal_verdict">,
 ): GoalOutcome | null {
@@ -91,7 +91,7 @@ export function describeGoalOutcome(
   return null;
 }
 
-/** True for the occurrence whose agent asked to stop its own schedule. */
+/** True,因发生时智能体要求停止自己的日程。 */
 export function requestedScheduleStop(
   run: Pick<ScheduledTaskRun, "run_id" | "stop_requested_run_id">,
 ): boolean {
@@ -104,9 +104,9 @@ export type TaskLastNote =
   | { kind: "goalUnmet"; reasonKey: GoalReasonKey };
 
 /**
- * Recognize the host-written `last_error` values from goal and stop
- * finalization (backend `scheduled_task_runs/finalization.py`). Anything else
- * is a real error message and returns null.
+ * 识别目标中的主机写入值 `last_error` 并停止最终确定(
+ * 后端 `scheduled_task_runs/finalization.py`
+ * )。 其他信息都是真实错误消息和返回 null。
  */
 export function describeTaskLastError(
   lastError: string | null,
@@ -127,7 +127,7 @@ export function describeTaskLastError(
   return reasonKey ? { kind: "goalUnmet", reasonKey } : null;
 }
 
-/** The run id in an agent-stop `last_error` ("stopped by the agent in run <id>"), else null. */
+/** 运行代号为"代理站" `last_error` ("被运行中智能体所停""),"再" null. */
 export function parseStopRunId(lastError: string | null): string | null {
   if (!lastError?.startsWith(AGENT_STOP_LAST_ERROR_PREFIX)) {
     return null;
@@ -137,11 +137,11 @@ export function parseStopRunId(lastError: string | null): string | null {
 }
 
 /**
- * When the run that paused the task started: that run's start (or slot) when
- * it is at hand, else the task's last launch time, but only while that launch
- * is the stopping run (a later trial moves `last_run_at`). Null when unknown,
- * so no view shows another run's time as the moment the agent paused it.
- * Every view uses this one source (list line, card, notice, "Reached").
+ * 当暂停任务的运行开始时:当它手头是运行的起跑(或插槽),否则
+ * 任务的最后发射时间，但只有当该发射是停止运行(后来的试运行
+ * `last_run_at` )时才会开始。 Null 当未知
+ * 时，所以没有视图显示另一个运行的时间作为智能体的瞬间被暂停。
+ * 每个视图都使用这个单一的源(列表行，卡，通知,"放出").
  */
 export function agentStopTime(
   task: Pick<ScheduledTask, "last_error" | "last_run_at" | "last_run_id">,
@@ -157,18 +157,18 @@ export function agentStopTime(
 }
 
 /**
- * Why a task stopped running, derived on read from task and run state (the
- * host writes no separate notice):
- * - pausedByAgent: a run asked to stop its own schedule; `runThreadId` is that
- *   run's chat when the run named in `last_error` is among `runs`. Another
- *   run that asked to stop (an earlier pause) never stands in for it.
- * - autoPaused: three scheduled runs in a row missed the goal; the latest
- *   unmet run gives the reason and its chat.
- * - limitReached / endReached: a finished task whose safety cap ran out.
- * - onceFinished / onceFailed: a one-time task that ran or failed.
- * `runs` are the newest runs, newest first (the latest history page, whichever
- * page is shown): `last_error` of an auto-pause names no run, so an older page
- * would offer an earlier miss as the reason.
+ * 为何任务停止运行， 由任务和运行状
+ * 态所读取( 主机没有另写通知) :
+ * - pausedByAgent:要求停止自己的排行榜的跑。
+ *   `runThreadId` 是当 `last_error` 中命名的跑在 `runs`
+ *   中时跑的聊天。 要求停止(更早的暂停)的跑的又一跑从不支持它。
+ * - autoPaused:连续三次排行计划没有达到
+ *   目标。最近未达到的排行给出了原因并进行了聊天。
+ * - limitReached / endReached:一项完成的任务，安全帽已耗尽。
+ * - onceFinished / onceFailed:一次运行或失败的任务。
+ * `runs` 是最新运行，最新第一(最新历史页，以
+ * 显示的页为准): `last_error` 自动暂停
+ * 名称无跑，因此更老的一页会提供更早的错失作为原因。
  */
 export type TaskOutcome =
   | { kind: "pausedByAgent"; runThreadId: string | null; at: string | null }
@@ -176,7 +176,7 @@ export type TaskOutcome =
       kind: "autoPaused";
       latestReasonKey: GoalReasonKey | null;
       latestThreadId: string | null;
-      /** The agent's own summary of that run, in the user's language. */
+      /** 智能体自己的该运行的总结，用用户的语言。 */
       latestSummary: string | null;
     }
   | { kind: "limitReached"; used: number; max: number }

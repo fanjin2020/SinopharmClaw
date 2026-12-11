@@ -215,7 +215,7 @@ class ThreadUploadIngestionService:
                 if not self._sandbox_lease.denied and self._sandbox is None:
                     raise HTTPException(status_code=500, detail="Failed to acquire sandbox")
 
-            # Retain the returned holder even if acquisition's awaiter is gone.
+            # 保留回的持单人即使收购的等待者不见了
             await await_drained(acquire_lease())
         self._auto_convert = uploads._auto_convert_documents_enabled(self._config)
 
@@ -243,7 +243,7 @@ class ThreadUploadIngestionService:
                 except FileExistsError:
                     name = uploads.claim_unique_filename(name, self._seen_filenames)
 
-        # Publication and recording its cleanup owner are one admitted step.
+        # 出版和记录其清理所有人是公认的一步。
         return await await_drained(publish())
 
     async def ingest_chunks(self, chunks: AsyncIterator[bytes], *, display_name: str) -> dict[str, Any]:
@@ -332,29 +332,29 @@ class ThreadUploadIngestionService:
                     raise HTTPException(status_code=413, detail="Total upload size too large")
                 await await_drained(run_file_io(uploads._write_upload_chunk, upload_temp, chunk))
             if self._auto_convert and Path(safe_filename).suffix.lower() in uploads.CONVERTIBLE_EXTENSIONS:
-                # Conversion must read the bytes this request staged. Once the
-                # name is committed a sandbox process can replace it with a
-                # symlink, and converting by name would then pull a host file
-                # into this thread's uploads. A descriptor on the staged inode
-                # cannot be redirected that way.
+                # 转换必须读取此请求已启动的字节。 一
+                # 旦执行一个沙箱进程， 就可以用同名链
+                # 接替换它， 并按名称转换后将主机文件拉
+                # 入此会话上传。 无法以这种方式重定向
+                # 一个在已启动的inode上的描述符。
                 convert_source_fd = await _dup_for_conversion(upload_temp.handle.fileno())
-            # Link-commit with collision retry: the FileExistsError arm
-            # leaves the staged part in place for the retry under the next
-            # suffix (the handle's second close is idempotent).
+            # 链接-承诺与相撞重试: FileExistsError
+            # 臂将所起起相接部分留入下个后缀
+            # 下再进行重试(手柄的第二次相接相接是幂等。
             #
-            # The conversion descriptor above keeps the staged inode open, and
-            # Windows refuses to remove a file that still has an open handle.
-            # Publishing is therefore split from removing the staged name:
-            # this request keeps ownership of the staged path and removes it
-            # once the descriptor is released below.
+            # 上面的转换描述器保持了已上演的inode打开，而
+            # Windows拒绝去除一个仍然有开开的手柄的文件。
+            # 因此，出版从删除舞台名称中分出:
+            # 此请求保留了对已上演路径的所有权，
+            # 并在下面的描述符发布后删除它。
             file_path = await await_drained(publish())
         except uploads.UnsafeUploadPathError as exc:
             await await_drained(abort())
             raise UnsafeUploadDestinationError(safe_filename) from exc
         except BaseException:
-            # BaseException, not Exception: a cancellation between the
-            # duplication and the commit would otherwise leave the descriptor
-            # open, and nothing downstream owns it yet.
+            # BaseException,而不是例
+            # 外:在重复与承诺之间取消，否则会打开
+            # 描述符，而没有任何内容下游拥有它呢。
             await await_drained(abort())
             raise
 
@@ -374,20 +374,20 @@ class ThreadUploadIngestionService:
         logger.info(f"Saved file: {safe_filename} ({file_size} bytes) to {file_info['path']}")
 
         if convert_source_fd is not None:
-            # The companion gets the same atomic no-overwrite commit as the
-            # original: staged under the hidden .part pattern, link-committed
-            # with next-suffix retry — conversion can never silently truncate
-            # another uploaded or derived file, in this session or a
-            # concurrent one.
+            # 伴奏获得与原作相同的原子无覆盖承
+            # 诺:在隐藏的.part模式下上演，
+            # 与后缀重试的链接-承诺——转换永
+            # 远不能默默地将上传出或衍生出的另
+            # 一份文件，在本会话中或同时进行。
             provisional_md_name = Path(safe_filename).with_suffix(".md").name
             unique_md_name = uploads.claim_unique_filename(provisional_md_name, self._seen_filenames)
             md_staging = self._uploads_dir / f"{uploads.UPLOAD_STAGING_PREFIX}{uuid.uuid4().hex}{uploads.UPLOAD_STAGING_SUFFIX}"
-            # The staged bytes are copied out of the sandbox-writable tree and
-            # converted there; the uploads dir only ever receives the result.
-            # Creating that directory belongs inside the cleanup scope: it can
-            # fail on its own (a full or unwritable temporary filesystem), and
-            # the descriptor is already owned here — leaking it would also hold
-            # the unlinked staged bytes until the process exits.
+            # 舞台字节从可被沙盒写出树上复制出来，
+            # 然后在那里转换。上传的目录只收到结果。
+            # 创建该目录属于清理范围:它可以自己失
+            # 败(一个完整或无法写入的临时文件系统)
+            # ,描述符已经在这里拥有——泄露它也
+            # 会持有未连接的相位字节直到进程退出。
             private_dir: Path | None = None
 
             async def prepare_conversion() -> None:
@@ -395,8 +395,8 @@ class ThreadUploadIngestionService:
                 private_dir = Path(await run_file_io(tempfile.mkdtemp, "-deerflow-convert"))
 
             def cleanup_conversion() -> None:
-                # Release the pinned descriptor before removing either name
-                # on Windows, and cover allocation/publication cancellations.
+                # 在删除Windows上的任何名称之前，释
+                # 放被绑定的描述符，并覆盖分配/发布取消。
                 cleanup_failed_atomic_write(md_staging, convert_source_fd)
                 if deferred_staged_path is not None:
                     uploads._remove_staged_file(deferred_staged_path)
@@ -406,14 +406,14 @@ class ThreadUploadIngestionService:
             try:
                 await await_drained(prepare_conversion())
                 conversion_source = private_dir / safe_filename
-                # Hand the descriptor over before the call: the copy closes it
-                # even when it fails, so this scope must not close it again and
-                # risk closing an unrelated descriptor that reused the number.
-                # await_drained, not a bare await: a cancelled await would
-                # cancel the queued executor job before its worker — and its
-                # closing finally — ever ran, and draining also keeps the
-                # worker from writing into a private directory this scope has
-                # already removed.
+                # 调用前将描述符交接:即使失败，复制符也关
+                # 闭了，因此这个范围决不能再关闭，并冒着关
+                # 闭一个重复使用数字的不相干描述符的风险。
+                # await_drained排队的
+                # 等待会取消排队的执行者的工作，
+                # 直至工人—— 以及最后的关闭——
+                # 被取消， 排出水面也使工人无法
+                # 将这个范围删除， 写入私人目录。
                 staged_fd, convert_source_fd = convert_source_fd, None
                 await await_drained(run_file_io(_copy_fd_to_path, staged_fd, conversion_source))
                 md_staged = await uploads.convert_file_to_markdown(conversion_source, output_path=md_staging)
@@ -448,19 +448,19 @@ class ThreadUploadIngestionService:
 
     async def _finalize(self) -> None:
         uploads = _uploads()
-        # Uploaded files are created with 0o600 permissions (owner read/write
-        # only). In Docker sandbox deployments the gateway writes as root but
-        # the sandbox process runs as a non-root user (typically UID 1000).
-        # Without group/other read bits the sandbox cannot access the files —
-        # whether the uploads directory is bind-mounted into the container or
-        # synced via sandbox.update_file. Always add group/other read bits so
-        # every sandbox configuration can read the uploaded content.
+        # 上传的文件以0o600权限创建(所有者只读/写). 在
+        # Docker 沙箱部署中，网关写作root,而沙箱进
+        # 程运行为非root用户(通常为 UID )1000).
+        # 没有组/ 其他已读位沙箱无法访问文件——上传
+        # 目录是装入容器还是通过 sandbox.update_file
+        # 同步。 总是添加组/ 其他
+        # 已读位，这样每个沙箱配置都可以读取上传的内容。
         await run_file_io(uploads._make_uploaded_paths_sandbox_readable, self._written_paths)
         if self._sync_to_sandbox and self._sandbox is not None:
             for file_path, virtual_path in self._sync_targets:
                 await run_file_io(uploads._sync_upload_to_sandbox, self._sandbox, file_path, virtual_path)
-        # Record the final inode/version only after sandbox-readable chmod and
-        # any synchronization have completed; chmod changes st_ctime_ns.
+        # 仅当沙盒可读chmod和任何同步完成后，才能记录最终的
+        # inode/version;chmod更改 st_ctime_ns.
         for original, markdown in self._companion_pairs:
             await run_file_io(register_companion, original, markdown)
 

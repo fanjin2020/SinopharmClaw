@@ -1,5 +1,5 @@
 /**
- * API functions for file uploads
+ * API 文件上传功能
  */
 
 import { fetch } from "../api/fetcher";
@@ -121,7 +121,7 @@ async function readErrorDetail(
 }
 
 /**
- * Upload files to a thread
+ * 上传文件到 a会话
  */
 export async function uploadFiles(
   threadId: string,
@@ -147,8 +147,8 @@ export async function uploadFiles(
 
   const result = (await response.json()) as UploadResponse;
   if (result.success === false) {
-    // A gateway or proxy may omit `message`; treat it like an empty one
-    // instead of throwing a TypeError while handling the failure.
+    // A 网关或代理可能省略 `message`;在处理故障
+    // 时，将其当作空的来对待，而不是扔出 TypeError.
     const message =
       typeof result.message === "string" ? result.message.trim() : "";
     throw new Error(
@@ -160,7 +160,7 @@ export async function uploadFiles(
 }
 
 /**
- * Load the upload limits enforced by the gateway for a thread
+ * 装入由网关强制的 a 会话上传限制
  */
 export async function getUploadLimits(threadId: string): Promise<UploadLimits> {
   const response = await fetch(
@@ -177,7 +177,7 @@ export async function getUploadLimits(threadId: string): Promise<UploadLimits> {
 }
 
 /**
- * List all uploaded files for a thread
+ * 列出所有上传文件， 用于 a 会话
  */
 export async function listUploadedFiles(
   threadId: string,
@@ -196,7 +196,7 @@ export async function listUploadedFiles(
 }
 
 /**
- * Delete an uploaded file
+ * 删除上传的文件
  */
 export async function deleteUploadedFile(
   threadId: string,

@@ -59,7 +59,7 @@ async def test_get_mcp_configuration_does_not_block_or_expand_placeholders(tmp_p
 
 async def test_update_mcp_configuration_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     config_path = tmp_path / "extensions_config.json"
-    # resolve_config_path() requires the env-pointed file to exist; seed a minimal one.
+    # resolve_config_path ()需要嵌入所指定文件存在。种子为最小。
     await asyncio.to_thread(config_path.write_text, '{"mcpServers": {}, "skills": {}}', encoding="utf-8")
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_path))
 
@@ -68,8 +68,8 @@ async def test_update_mcp_configuration_does_not_block_event_loop(tmp_path: Path
 
     monkeypatch.setattr(mcp_router, "require_admin_user", _noop_admin)
 
-    # An http transport skips the stdio command allowlist check, so the anchor
-    # stays focused on the filesystem offload rather than command validation.
+    # http transport跳过stdio命令允许列表
+    # 检查，因此锚定点会保持专注于文件系统卸载而不是命令验证。
     body = McpConfigUpdateRequest(
         mcp_servers={"test-server": McpServerConfigResponse(type="http", url="https://example.test/mcp", description="anchor")},
     )
@@ -77,8 +77,8 @@ async def test_update_mcp_configuration_does_not_block_event_loop(tmp_path: Path
     resp = await update_mcp_configuration(request=None, body=body)
 
     assert "test-server" in resp.mcp_servers
-    # The merged config was actually written to the env-pointed path (offload the
-    # stat so the assertion itself doesn't trip the gate).
+    # 合并后配置实际上是被写入了被嵌入指向的路径(
+    # 卸下stat,这样断言本身就不会绊倒出大门).
     assert await asyncio.to_thread(config_path.exists)
 
 
@@ -140,11 +140,11 @@ async def test_concurrent_mcp_put_and_patch_updates_are_serialized(tmp_path: Pat
     counters = {"active": 0, "max": 0}
 
     def _tracking_reload(*_args, **_kwargs):
-        # Runs inside the real worker, under extensions_config_write_lock.
+        # 运行在真正的工人， under extensions_config_write_lock.
         with state_lock:
             counters["active"] += 1
             counters["max"] = max(counters["max"], counters["active"])
-        time.sleep(0.02)  # worker thread (off-loop): hold long enough to expose overlap
+        time.sleep(0.02)  # 工人线程人):持有足够长的时间以暴露重叠
         with state_lock:
             counters["active"] -= 1
         return SimpleNamespace(mcp_servers={})
@@ -210,8 +210,8 @@ async def test_update_mcp_configuration_drains_write_across_cancellation(tmp_pat
         await asyncio.sleep(0.05)
         assert not first.done(), "cancellation released ownership before teardown drained"
 
-        # The first request has released the extensions-config locks even though
-        # its teardown is still blocked. A second legal writer must proceed.
+        # 第一个请求已经发布了扩展配置锁， 尽管其
+        # 拆解仍然被屏蔽。 第二个法律写手必须进行。
         second = asyncio.create_task(
             create_mcp_servers(
                 request=None,

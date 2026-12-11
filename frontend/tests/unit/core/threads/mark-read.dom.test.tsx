@@ -138,7 +138,7 @@ describe("useMarkThreadRead", () => {
     });
     act(() => hook.result.current());
     await advance();
-    // Optimistic: patched before the POST answers.
+    // 乐观:在 POST 答案之前被补丁。
     expect(readPosts()).toHaveLength(1);
     expect(cachedThreadUnread(queryClient, "t-1")).toBe(false);
     expect(cachedThreadUnread(queryClient, "t-2")).toBe(true);
@@ -206,7 +206,7 @@ describe("useMarkThreadRead", () => {
   });
 
   test("a returned version that also covers reads on other devices refetches the lists", async () => {
-    // Version 6 seen here; another device read Y (7), then this tab reads X (8).
+    // 这里看到的版本6;另一个设备读作Y(7),然后这个标签读作X(8).
     mocks.fetch.mockImplementation(async () =>
       Response.json({ unread: false, read_version: 8 }),
     );

@@ -104,7 +104,7 @@ test("brand icons load locally for both recommendations and configured MCP serve
       )
       .toBe(true);
   }
-  // A generic database capability does not assert a specific vendor brand.
+  // 通用数据库能力并不主张具体的供应商品牌。
   await expect(page.locator('img[data-plugin-icon="postgres"]')).toHaveCount(0);
   await screenshot(page, "plugin-brand-icons-zh.png");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -198,7 +198,7 @@ test("upload previews, cancellation, save, reload, restore default, and create a
   await expect(
     page.locator('article img[data-plugin-icon="github"]'),
   ).toHaveAttribute("src", /^data:image\/png;base64,/);
-  // Normalized output is square; the original aspect ratio is preserved with padding.
+  // 常态化输出为正方形。原相相比被贴花保留。
   await expect
     .poll(() =>
       page

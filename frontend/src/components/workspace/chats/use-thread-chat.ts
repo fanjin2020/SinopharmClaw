@@ -25,16 +25,16 @@ export function resetThreadChatAfterDelete(detail: ThreadChatResetDetail) {
   );
 }
 
-// Sentinel distinguishing "no identity minted yet" from a minted identity
-// whose scope is a project-less new chat (project === null).
+// 将“尚未铸造出任何身份”与“无项目新聊天”
+// 的虚构身份区分开来(项目QQ null )。
 const NEW_CHAT_SCOPE_UNSET = Symbol("deerflow.newChatScopeUnset");
 
 export function useThreadChat() {
   const { thread_id: threadIdFromPath } = useParams<{ thread_id: string }>();
   const pathname = usePathname();
-  // Render-time values use the committed browser URL. The sync effect below
-  // intentionally watches the reactive pathname so client navigation still
-  // schedules a reset when window.location is stale during render.
+  // 使用已承诺的浏览器的渲染时间值 URL。下面的同步效果会
+  // 有意监视被动路径名，所以客户端导航仍然会安排重置时间
+  // window.location 是在制作过程中被扭曲的。
   const actualPathname =
     typeof window === "undefined" ? pathname : window.location.pathname;
   const isNewPath = actualPathname.endsWith("/new");
@@ -73,9 +73,9 @@ export function useThreadChat() {
       return;
     }
     newThreadIdRef.current = null;
-    // Native history updates the canonical pathname but preserves the route
-    // tree, so useParams may still return the stale "new" value. Avoid passing
-    // it to downstream hooks (e.g. useStream), which would cause a 422.
+    // 土著历史更新了犬科路径名，但保留了路线树，所以
+    // useParams 仍然可能还原所刻的"新"值。 避免传入下
+    // 游钩子 e.g. useStream,这会导致422.
     if (threadIdFromPath === "new") {
       return;
     }
@@ -83,13 +83,13 @@ export function useThreadChat() {
     setThreadIdState(threadIdFromPath);
   }, [pathname, threadIdFromPath]);
 
-  // A new-chat identity is minted for the entry scope (the new chat's
-  // `project` query). The sidebar "New chat" link can leave
-  // `/new?project=…` for plain `/new` without a pathname change, so the
-  // pathname sync above keeps the old identity — which may already be
-  // pre-created under the previous project, and whose in-flight submission
-  // would otherwise survive the navigation. Re-mint whenever the project
-  // scope changes while still on a new-chat path.
+  // 新建聊天器身份为入场范围(新聊天器的 `project`
+  // 查询)而刻出。 侧栏"新聊天"链接可以不改
+  // 变路径名而离开 `/new?project=…`
+  // 平原 `/new`,因此上方的路径名同步保留了旧
+  // 身份——在上个项目下可能已经预先创建，其飞行中提交
+  // 。当项目范围发生变化，同时仍
+  // 在新聊天路径上时，重新点火。
   const newChatScopeRef = useRef<string | null | symbol>(NEW_CHAT_SCOPE_UNSET);
   useEffect(() => {
     const project = isNewPath ? searchParams.get("project") : null;
@@ -105,10 +105,10 @@ export function useThreadChat() {
     if (previousScope === NEW_CHAT_SCOPE_UNSET) {
       return;
     }
-    // Scope changed (project added, removed, or swapped): the old identity
-    // belongs to the previous scope, so allocate a fresh one. The threadId
-    // flip also runs every fence keyed on `threadId` (composer goal aborts,
-    // chat-page submission epoch).
+    // 范围已改变( 项目已添加、 删除或互换): 旧身份属于先前的范围，
+    // 因此分配一个新范围。 threadId 翻转还运行了按键在
+    // `threadId` (composer goal 中止，
+    // talk-profile setation epoc) 上的每个栅栏。
     const nextThreadId = uuid();
     newThreadIdRef.current = nextThreadId;
     setIsNewThreadState(true);
@@ -133,9 +133,9 @@ export function useThreadChat() {
         return;
       }
 
-      // URL replacement is owned by the caller's Next router action; this hook
-      // only resets local chat state so the router state and browser URL stay
-      // in sync.
+      // URL 替换由呼叫者的下一条路由器动作所
+      // 拥有。这个钩子只重新设置了本地聊天状态，所
+      // 以路由器状态和浏览器 URL 保持同步。
       resetToNewThread();
     };
 

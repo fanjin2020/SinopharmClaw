@@ -22,7 +22,7 @@ def fallback_client(monkeypatch):
     captured = {}
 
     def fake_urlopen(request, timeout):
-        # Validate the request target as the real HTTP transport does, without IO.
+        # 验证请求目标为实际运输 HTTP,不验证 IO。
         connection = http.client.HTTPSConnection("api.github.com")
         try:
             connection.putrequest("GET", request.selector)
@@ -168,8 +168,8 @@ def test_tree_does_not_guess_another_branch(monkeypatch, fallback_client):
     with pytest.raises(RuntimeError):
         client.get_tree("owner", "repo")
 
-    # A stale `master` still resolves as a branch, so retrying names here silently
-    # returns the stale branch's tree instead of failing.
+    # 被打倒 `master` 的"活"仍以分行解决，所以在
+    # 这里重新尝试名字会默默地还给被打倒的分行树而不会倒闭。
     assert asked == ["/repos/owner/repo/git/trees/HEAD"]
 
 

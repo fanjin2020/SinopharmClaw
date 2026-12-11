@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 
 export type PromptInputFilePart = FileUIPart & {
-  // Transient submit-time handle to the original browser File; not serializable.
+  // 向原始浏览器文件提交时间的瞬间控件。不可序列化。
   file?: File;
 };
 

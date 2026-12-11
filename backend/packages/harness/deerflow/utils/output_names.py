@@ -6,10 +6,10 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-# Cap collision-suffix probing so a saturated outputs directory cannot spin forever.
+# Cap相撞后缀检测，所以饱和输出目录不能永远旋转。
 MAX_COLLISION_PROBES = 1000
-# Retry bound for the timestamped fallback: each attempt offsets one clock sample,
-# so the bound does not depend on the host clock advancing between yields.
+# 重试被绑定的时间标回退:每次尝试会抵消一个时钟
+# 样本，因此约束不取决于在产量之间推进的主机时钟。
 MAX_TIMESTAMP_ATTEMPTS = 5
 
 

@@ -25,18 +25,18 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-#: The key under ``channels`` that holds this section.
+#: 持有本节的 ``channels`` 下键。
 CHANNEL_LEADER_LEASE_KEY = "leader_lease"
 
-#: Dotted path used in refusal text and the reload-boundary registry.
+#:拒绝文本和再装入边界登记册中使用的多点路径。
 CHANNEL_LEADER_LEASE_FIELD = f"channels.{CHANNEL_LEADER_LEASE_KEY}"
 
 
 class ChannelLeaderLeaseConfig(BaseModel):
     """Operator settings for the per-provider IM transport leader lease."""
 
-    # ``extra="forbid"``: a misspelled key here silently keeps every instance
-    # connecting, which is exactly what the section exists to prevent.
+    # ``extra="forbid"``:这里拼错的密钥
+    # 会默默地保持每一个实例的连接，这正是该部分存在的防止。
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool | Literal["auto"] = Field(

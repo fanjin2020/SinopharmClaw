@@ -155,7 +155,7 @@ class Rows:
         if origin is None or origin.get("user_id") != DEFAULT_USER_ID:
             raise ValueError("Benchmark fixture seeding requires a real owned origin thread")
         goal = f"{fixture(case_id)['instruction']} Produce and present report.json from the supplied synthetic source." if arm == "goal" else None
-        # The shared validation returns goal and limits with the definition.
+        # 共享验证返回目标及定义限制。
         body = ScheduledTaskCreateRequest(title=f"synthetic-{case_id}-{arm}", prompt=prompt, schedule_type="once", schedule_spec={"run_at": due_at.isoformat()}, timezone="UTC", goal_objective=goal)
         scheduler = SchedulerConfig(enabled=True, min_once_delay_seconds=plan["scheduler_min_delay"])
         definition = await validate_scheduled_task_create(body, user_id=DEFAULT_USER_ID, thread_store=None, scheduler_config=scheduler, assistant_resolver=resolve_scheduled_task_assistant_id)
@@ -386,8 +386,8 @@ class Pilot:
 
     async def cleanup(self) -> None:
         """Preserve evidence while preventing disposable pilot work from recurring."""
-        # A creation tool may commit before its interactive run fails. Discover
-        # its task even when user_turn failed before returning the task ID.
+        # 一个创建工具可能在其交互运行失败前执行。 即使 user_turn
+        # 在返回任务 ID 之前失败， 也要发现它的任务。
         for origin in self.origin_ids:
             try:
                 tasks = await self.request("GET", f"/api/threads/{origin}/scheduled-tasks")

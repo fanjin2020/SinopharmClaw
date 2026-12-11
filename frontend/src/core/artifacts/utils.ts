@@ -34,8 +34,8 @@ function splitPathSuffix(src: string) {
 }
 
 function encodeArtifactPath(filepath: string) {
-  // This is a filesystem path, not a URL: a literal "%20" must stay part
-  // of the filename after the server decodes the request path once.
+  // 这是文件系统路径， 而不是一个 URL: 字元"% 20
+  // " 在服务器解码请求路径一次后必须保留文件名的一部分。
   return filepath
     .split("/")
     .map((segment) => encodeURIComponent(segment))
@@ -105,12 +105,12 @@ export function extractArtifactsFromThread(thread: {
 }
 
 /**
- * Adds the `/mnt/` paths passed to `present_files` in `messages` to the
- * thread's artifact list. A reopened thread rebuilds its values from the
- * Gateway's POST /history head, which carries messages but not `artifacts`;
- * the backend fills `artifacts` from those same `present_files` calls, so the
- * messages are enough to recover the list. Returns `stateArtifacts` itself
- * when no message presents files.
+ * 添加 `/mnt/` 路径 `present_files` 内
+ * `messages` 编号会话产物列表，重新打开会话从“区域”重建其价值网关's
+ * POST /history 头，它带信息，但不会 `artifacts`;
+ * 后端从相同的 `present_files` 呼叫中填充
+ * `artifacts`,所以信件足以恢复列表。当没有信件
+ * 显示文件时，返回 `stateArtifacts` 本身。
  */
 export function collectThreadArtifactPaths(
   stateArtifacts: readonly string[],
@@ -137,8 +137,8 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
 
 export function resolveMarkdownArtifactURL(src: string, threadId: string) {
   const { path, suffix } = splitPathSuffix(src);
-  // Markdown destinations already carry URL escapes; decode only at this
-  // boundary before handing the raw path to the artifact URL builder.
+  // 马克下地目的地已经携带 URL 出逃。在将
+  // 生道交给产物 URL 之前，只在此边界解码。
   return `${resolveArtifactURL(decodeRelativeArtifactPath(path), threadId)}${suffix}`;
 }
 
@@ -165,7 +165,7 @@ export function resolveArtifactImageURL(
   try {
     const decodedPath = decodeRelativeArtifactPath(path);
     if (decodedPath.includes("\\")) return src;
-    // Skill previews read SKILL.md inside the archive, as loadArtifactContent does.
+    // 技能预览在档案内读取 SKILL.md,如 loadArtifactContent.
     const documentPath = filepath.endsWith(".skill")
       ? `${filepath}/SKILL.md`
       : filepath;
@@ -208,9 +208,9 @@ function parseRelativeArtifactReference(src: string) {
 }
 
 /**
- * True for a scheme-less relative path, including invalid artifact paths such
- * as `../report.md`. Message links in this category must either resolve to a
- * known artifact or render inert instead of navigating relative to the chat
+ * True 用于无图的相对路径，包括无效的产物路径，例如:
+ * `../report.md`。该类中的信息链接必
+ * 须解决已知的产物，或渲染惰性，而不是相对于聊天进行导航
  * route.
  */
 export function isPotentialRelativeArtifactReference(src: string) {
@@ -224,18 +224,18 @@ export function isPotentialRelativeArtifactReference(src: string) {
 }
 
 /**
- * True for a scheme-less relative reference (`report.md`, `./out/a.png`)
- * that could name a thread artifact: no scheme, no leading `/`, no `..`
- * segment, and a non-empty path (so `#anchor` and `?query` are excluded).
+ * True 对于一个可以命名为会话产物的无计划相对参考 `report.md`,
+ * `./out/a.png`,没有计划，没有领导 `/`,没有部分
+ * `..`,没有空道(因此 `#anchor` 和 `?query` 除外).
  */
 export function isRelativeArtifactReference(src: string) {
   return parseRelativeArtifactReference(src) !== null;
 }
 
 /**
- * Resolves a relative reference to this thread's artifact URL when it
- * suffix-matches exactly one artifact path. Returns `null` when `src` is not
- * a relative reference or when zero or several artifacts match.
+ * 确定此会话产物的相对参考 URL,当它完全与后缀匹配
+ * 的产物路径一致时，返回 `null` 不是相对参考
+ * `src`,或者当零或多件产物相匹配时，则会相对参照。
  */
 export function resolveRelativeArtifactURL(
   src: string,

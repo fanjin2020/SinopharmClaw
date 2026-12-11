@@ -41,10 +41,10 @@ _READ_MAX_LIMIT = 20000
 _SEARCH_DEFAULT_LIMIT = 10
 _SEARCH_MAX_LIMIT = 50
 _SEARCH_QUERY_MAX_CHARS = 200
-#: Excerpt window: this many characters on each side of the match (spec §7;
-#: a constant, deliberately not a config knob).
+#: 摘录窗口: 匹配方各一行的这个多字符( spec §7;
+#:一个常数，故意不是个相貌取的取出。
 _SEARCH_EXCERPT_CONTEXT = 80
-#: Cap on each id list in the search result payload.
+#: 搜索结果请求数据中每个id列表上都加盖了Cap.
 _SEARCH_ID_LIST_CAP = 20
 
 _BINARY_DECLINE_MESSAGE = "This document is binary and cannot be read as text. To let the agent process it, attach it to a thread (attach-to-thread) instead."
@@ -104,8 +104,8 @@ def _shelf_entry_json(row: dict) -> dict[str, Any]:
         "name": neutralize_untrusted_tags(str(row.get("name") or "")),
         "size_bytes": int(row.get("size_bytes") or 0),
         "updated_at": str(row.get("updated_at") or ""),
-        # LLM-processed untrusted content: neutralized here exactly like the
-        # name, mirroring the injected index line.
+        # LLM - 处理后不可信内容:在这里
+        # 中和完全像名称，倒映出被注入的索引行。
         "summary": (neutralize_untrusted_tags(str(summary)) if summary else None),
     }
 
@@ -137,9 +137,9 @@ async def _read_project_document_impl(runtime: Runtime, *, document_id: str, off
         return resolved
     project_id, user_id, repo = resolved
     row = await repo.get(document_id, user_id=user_id)
-    # Fail closed on every mismatch: trashed/purged after the index rendered,
-    # foreign, or belonging to a different project than the pinned one — one
-    # stale-entry error, never cross-project reads, never stale content (§11).
+    # 失败时拒绝访问每一个不匹配:在索引提供后被丢弃/净化，外国的，
+    # 或属于与被封存的项目不同的项目——一个 stale-enter
+    # error,从未跨项目读取，从未被封存的内容(§11)。
     if row is None or row.get("project_id") != project_id:
         return _error(_NOT_ON_SHELF_MESSAGE)
     paths = paths or get_paths()
@@ -153,9 +153,9 @@ async def _read_project_document_impl(runtime: Runtime, *, document_id: str, off
         return _error(_BINARY_DECLINE_MESSAGE)
     offset = _clamp(offset, default=0, lower=0, upper=1 << 62)
     limit = _clamp(limit, default=_READ_DEFAULT_LIMIT, lower=1, upper=_READ_MAX_LIMIT)
-    # The character count is content-identity cached (immutable rows, §6.2);
-    # the windowed read decodes only what the page needs — and past-end pages
-    # read nothing at all.
+    # 字符计数为内容-身份缓存(不可变行,§6.2);
+    # 窗口读取的解码只包含页面需要
+    # 的内容——过去末页完全不读。
     total_chars = await document_char_count(document_id=row["id"], sha256=row["sha256"], path=serving_path)
     content = await read_document_text_window(serving_path, offset=offset, limit=limit) if offset < total_chars else ""
     return json.dumps(
@@ -264,20 +264,20 @@ async def _search_project_documents_impl(runtime: Runtime, *, query: str, limit:
         return _error(_QUERY_BLANK_MESSAGE)
     limit = _clamp(limit, default=_SEARCH_DEFAULT_LIMIT, lower=1, upper=_SEARCH_MAX_LIMIT)
     per_doc_cap, total_budget = await run_file_io(_resolve_search_budgets)
-    # re.IGNORECASE, NOT casefold: indices must stay original-text character
-    # positions — casefold changes length (ß→ss, İ→i̇) and would corrupt both
-    # the returned offset and the excerpt slice (spec §5.3).
+    # re.IGNORECASE, NOT 大小写:索引必
+    # 须保留正本字符位置——大小写更改长度(QQss,
+    # QQi),并会腐蚀返回的相抵和摘录片段(第5.3段)。
     pattern = re.compile(re.escape(query), re.IGNORECASE)
 
-    # Tier 1: name/summary over the whole shelf, materialized in ONE query.
-    # The rows are kept and reused for tier 2 — a stable candidate set.
-    # Offset paging would re-read the live shelf per page, so a concurrent
-    # upload/trash between pages could duplicate a row (an unrelated newest
-    # upload shifts every offset) or silently skip one (a trash shrinks
-    # earlier pages); a single SELECT reads one snapshot. A row trashed
-    # between the snapshot and its content read follows the normal serving
-    # rules ("missing" etc.) — shelf membership is fixed as of this call.
-    shelf_rows = await repo.list_active(project_id, limit=1 << 62, offset=0, user_id=user_id)  # effectively unbounded: one read snapshot
+    # 第1级:名称/整个架子上的摘要，在 ONE 查询中实现。
+    # 排行保留，再用于第二级——稳定的候选套。
+    # 偏移呼声会重新读取每页活架，因此在页面之间同
+    # 时上传/崩溃可以重复一行(每个偏移一个不相干
+    # 的最新上传移)或默地跳过一行(一个垃圾缩放更
+    # 早的页);一行 SELECT 读取一分快照。
+    # 一行在快照之间被丢弃，其内容读取遵循正常服务
+    # 规则 ("缺失"等)——从此起，架子会籍固定。
+    shelf_rows = await repo.list_active(project_id, limit=1 << 62, offset=0, user_id=user_id)  # 有效无限制: 一个读快照
     name_hits: list[dict] = []
     summary_hits: list[dict] = []
     tier1_ids: set[str] = set()
@@ -296,8 +296,8 @@ async def _search_project_documents_impl(runtime: Runtime, *, query: str, limit:
 
     results = (name_hits + summary_hits)[:limit]
     if len(results) >= limit:
-        # Tier 1 alone filled the page: content was never read, and the
-        # ranking is exact — the answer must NOT claim coverage (spec §6).
+        # 第一级单独填入了页面:内容从未被读取，排名准
+        # 确——答案必须 NOT 索赔覆盖(第6段)。
         return json.dumps(
             {
                 "results": results,
@@ -312,30 +312,30 @@ async def _search_project_documents_impl(runtime: Runtime, *, query: str, limit:
             ensure_ascii=False,
         )
 
-    # Tier 2: content scan over the SAME snapshot, in shelf order, skipping
-    # tier-1 hits, bounded by the whole-shelf budget. auto_convert=False:
-    # search NEVER converts (a first search must not synchronously convert
-    # every PDF on the shelf).
+    # 第2级:内容扫描显示 SAME 快照，按架子顺序，跳过第1级点
+    # 击，以全本预算为界。 auto_convert = False:
+    # 搜索 NEVER 转换器(第一次搜
+    # 索不得同步转换架上每 PDF ).
     remaining = limit - len(results)
     budget_left = total_budget
     stop_reason = "complete"
     skipped = {"non_text": 0, "unconverted": 0, "missing": 0, "error": 0}
     truncated_ids: list[str] = []
     unscanned_ids: list[str] = []
-    processed = 0  # non-tier-1 rows examined before any budget trip
+    processed = 0  # 在预算旅行前审查的非一级一行
     paths = get_paths()
     for row in shelf_rows:
         if remaining == 0:
             stop_reason = "limit"
             break
         if row["id"] in tier1_ids:
-            # Tier 1 was fully scanned over this snapshot: these are already
-            # in results and were searched — never "unscanned".
+            # 上面的第一层被扫描完毕:
+            # 这些照片已经得到结果,
             continue
         if budget_left <= 0:
-            # Budget tripped. Unscanned ids are enumerated in memory, up to
-            # the payload cap; the honest total is derived after the loop
-            # from the snapshot — no further DB reads for rows already ruled
+            # 预算被绊倒。未扫描的ID在记忆中列出，最高
+            # 为请求数据上限。诚实的总数是在从快照的回路
+            # 之后得出的——不再 DB 读取已经裁定的行
             # out.
             stop_reason = "budget"
             if len(unscanned_ids) < _SEARCH_ID_LIST_CAP:
@@ -369,13 +369,13 @@ async def _search_project_documents_impl(runtime: Runtime, *, query: str, limit:
 
     truncated_capped, truncated_total = _capped_id_list(truncated_ids)
     if stop_reason == "complete" and remaining == 0:
-        # The limit filled exactly on the snapshot's final row — a limit stop,
-        # not a complete scan.
+        # 极限完全填充在快照的最后一行上——
+        # 一个极限站，而不是一个完整的扫描。
         stop_reason = "limit"
     unscanned_total = 0
     if stop_reason == "budget":
-        # Exact — the snapshot IS the candidate set: unscanned = non-tier-1
-        # rows minus those processed before the trip.
+        # 准确的——快照 IS 候选集:未
+        # 扫描=非一级一行减去出行前处理的。
         unscanned_total = len(shelf_rows) - len(tier1_ids) - processed
     return json.dumps(
         {

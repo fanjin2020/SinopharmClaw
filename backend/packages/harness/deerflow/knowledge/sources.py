@@ -59,7 +59,7 @@ def source_artifact(sources: Iterable[KnowledgeSource]) -> dict[str, Any]:
 
 
 def citation(source: KnowledgeSource) -> str:
-    # Escape labels before inserting provider-controlled titles into markdown.
+    # 在下标中插入提供者控制的标题之前， 跳出标签。
     title = source.title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]").replace("\n", " ")
     return f"[citation:{title}](#knowledge-source-{source.id})"
 
@@ -74,16 +74,16 @@ def format_result(result: RetrievalResult, *, max_chars_per_chunk: int = 800, ma
     for index, hit in enumerate(result.hits, 1):
         if index > 100:
             truncated = True
-            break  # Match the bounded artifact readers and delegation ledger.
+            break  # 匹配有界限的产物阅读器和代表团分类账。
         content = truncate(hit.content.strip(), max_chars_per_chunk)
         if not content:
             continue
         source = hit.source
-        # Evidence must be from this hit. Adapters cannot attach unrelated text.
+        # 证据必须是来自此命中。 适配器不能附加不相关的文本。
         if source is not None and source.excerpt != hit.content.strip():
             source = None
         if content == "…" and len(hit.content.strip()) > len(content):
-            source = None  # A truncation marker alone is not retrieved evidence.
+            source = None  # 仅取出一个截断标记就无从取出证据。
         if source is not None:
             source = KnowledgeSource.model_validate({**source.model_dump(exclude={"id"}), "excerpt": content})
         header = f"[{index}] {citation(source) if source else 'Unattributed content'}\n"
@@ -91,8 +91,8 @@ def format_result(result: RetrievalResult, *, max_chars_per_chunk: int = 800, ma
         remaining = budget - used_chars - len(separator)
         entry = header + content
         if len(entry) > remaining:
-            # Drop the entire hit when it cannot fit with real evidence. This
-            # keeps the stable source identity independent of total budget.
+            # 无法与真实证据相匹配时， 全部击出。
+            # 这可以使稳定的源身份独立于总预算。
             truncated = True
             break
         entries.append(separator + entry)

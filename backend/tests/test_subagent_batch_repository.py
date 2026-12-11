@@ -465,8 +465,8 @@ async def test_public_projections_omit_execution_context_and_full_results(tmp_pa
 
 @pytest.mark.asyncio
 async def test_item_list_selects_only_the_heavy_columns_it_returns(tmp_path) -> None:
-    # The workspace polls this list every 2 s. Selecting whole rows decoded
-    # every full report and evidence artifact only to return their previews.
+    # 工作空间的民意测验每2秒一次。 选择整行数
+    # 据解码每一份完整的报告和证据只能返回预览。
     repo = await _repo(tmp_path)
     await _create(repo, count=1)
     statements = []

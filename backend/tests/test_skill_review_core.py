@@ -142,9 +142,9 @@ def test_resource_graph_tracks_referenced_resource(tmp_path):
 
 
 def test_resource_graph_strips_trailing_sentence_punctuation_from_prose_refs(tmp_path):
-    # A bare path at the end of an English sentence is followed by "." or "!".
-    # Those are prose punctuation, not part of the path: they must not turn a
-    # valid reference into a resource.missing finding or orphan the real file.
+    # 英文句尾的一条赤出道会后有"."或"!".
+    # 这些都是道具的通俗化，不是路径的一部分:他们不能将一个有效的引
+    # 用变成 resource.missing 找到或孤零零的真文件。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nRead references/setup.md.\nAlso see references/usage.md!\n",
@@ -161,8 +161,8 @@ def test_resource_graph_strips_trailing_sentence_punctuation_from_prose_refs(tmp
 
 
 def test_resource_graph_keeps_real_dotted_filenames(tmp_path):
-    # "." is also a legitimate path character: a real dotted filename in a
-    # link target or a path token must keep its dots, not be stripped.
+    # ""也是一个合法的路径字符:链接目标或路径符
+    # 中真正的被点文件名必须保留其点，而不是被剥去。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nSee [config](references/config.yaml) and references/v1.0.md.\n",
@@ -179,10 +179,10 @@ def test_resource_graph_keeps_real_dotted_filenames(tmp_path):
 
 
 def test_resource_graph_strips_fragment_from_code_span_refs(tmp_path):
-    # A code span can carry a section anchor just like a markdown link
-    # target ("`references/faq.md#pricing`"). The anchor is not part of
-    # the path: it must not turn a valid reference into a
-    # resource.missing finding.
+    # 代码跨度可以像标记下的联系目标("
+    # `references/faq.md#pricing` ")一样带一
+    # 个段锚。 锚不是路径的一部分: 它决不能将一个有效的引
+    # 用变成一个 resource.missing 查找。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nSee `references/faq.md#pricing` for details.\n",
@@ -197,8 +197,8 @@ def test_resource_graph_strips_fragment_from_code_span_refs(tmp_path):
 
 
 def test_resource_graph_keeps_real_dots_when_stripping_code_span_fragments(tmp_path):
-    # Stripping the fragment must not eat real dotted filenames: the
-    # extension dots of a fragment-bearing code span reference survive.
+    # 切除碎片不得吃真正的点名文件名:
+    # 包含碎片的代码的扩展点横跨参考物。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nRead `references/v1.0.md#notes`.\n",
@@ -212,10 +212,10 @@ def test_resource_graph_keeps_real_dots_when_stripping_code_span_fragments(tmp_p
 
 
 def test_resource_graph_prefers_hash_filenames_over_fragments(tmp_path):
-    # A package filename may legally contain '#': a code-span reference to
-    # `references/C#.md` must resolve to the real file, not be truncated to
-    # `references/C` by fragment stripping. The suffix is only treated as a
-    # fragment when the exact path does not exist.
+    # 包名可能在法律上包含"#":代码宽引用到
+    # `references/C#.md` 时必须解析到真实文件，
+    # 而不是被切换到 `references/C` 碎片去
+    # 取出。 后缀只有在准确路径不存在时才被当作碎片处理。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nSee `references/C#.md` and `references/faq.md#pricing`.\n",
@@ -231,12 +231,12 @@ def test_resource_graph_prefers_hash_filenames_over_fragments(tmp_path):
 
 
 def test_resource_graph_prefers_hash_filenames_from_nested_sources(tmp_path):
-    # The literal-file check must canonicalize leading relative segments
-    # before comparing against the snapshot keys: from
-    # references/sub/guide.md, `../C#.md` joins to
-    # `references/sub/../C#.md`, which matches no key verbatim — without
-    # canonicalization the reference is truncated to `../C` and produces a
-    # false resource.missing plus an orphan report for the real file.
+    # 文字文件检查必须能够将主要相对部分与快照键进行比较:
+    # 从参考文献/sub/ guide.md,
+    # `../C#.md` 加入到 `references/sub/../C#.md`,
+    # 这些没有匹配的密钥逐字记录——
+    # 没有语言化，则将引用字缩为 `../C` 并生成一个
+    # false resource.missing 外加孤儿报告真实档案。
     _write(tmp_path / "SKILL.md", _valid_skill())
     _write(
         tmp_path / "references" / "sub" / "guide.md",
@@ -251,11 +251,11 @@ def test_resource_graph_prefers_hash_filenames_from_nested_sources(tmp_path):
 
 
 def test_resource_graph_prefers_hash_directory_paths_over_stripping(tmp_path):
-    # '#' is legal in directory names too: the whole token
-    # `references/C#/readme.md` names a real file even though the text
-    # after '#' contains '/'. It must not be truncated to `references/C`
-    # — only a '..' segment in the post-'#' text forces the strip-first
-    # fallback ("faq.md#/../other.md").
+    # '#'在目录名称中也是合法的:整个符号
+    # `references/C#/readme.md` 给一个真实文件起名，尽管"#
+    # "后文本包含"/". 它不能被切为" `references/C`
+    # "——只有"."后"中的一段文字强制了"条-第一"
+    # 回退(" faq.md # /../other.md ").
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nSee `references/C#/readme.md`.\n",
@@ -269,10 +269,10 @@ def test_resource_graph_prefers_hash_directory_paths_over_stripping(tmp_path):
 
 
 def test_resource_graph_strips_fragment_before_normalizing_fallback(tmp_path):
-    # The exact-path preference must check the literal token: normalizing
-    # first collapses a hash-bearing segment ("faq.md#/.." -> "other.md")
-    # and can silently retarget the edge and orphan faq.md. The fragment is
-    # dropped first when the literal token is not a real file.
+    # 精确路径偏好必须检查字面符号: 将第一次崩溃正常化会是一个
+    # 有散列的分块(" faq.md # /.. "- >"
+    # other.md "), 并且可以默地重新瞄准边缘和孤儿
+    # faq.md. 片段被先扔出， 当字面符号不是真实文件时。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nSee `references/faq.md#/../other.md`.\n",
@@ -287,12 +287,12 @@ def test_resource_graph_strips_fragment_before_normalizing_fallback(tmp_path):
 
 
 def test_resource_graph_always_strips_markdown_link_fragments(tmp_path):
-    # In Markdown link syntax the text after '#' is always a URL fragment —
-    # a link to a file literally named "faq.md#pricing" would have to
-    # percent-encode it. The link must resolve to faq.md and stay broken
-    # (resource.missing) even when a file literally named
-    # references/faq.md#pricing exists; the bare-path pass must not see the
-    # link-internal text and resurrect the literal edge.
+    # 在Markdown链接语法中,"#"后面的文本总是一个 URL
+    # 片段——一个与一个字面上命名为" faq.md #定价
+    # "的文件的链接必须用百分率编码。 链接必须解决到 faq.md
+    # 和被打破 resource.missing,即使一个字
+    # 面上命名为引用/ faq.md #定价存在。光通路不能看到。
+    # 链接-内部文本并复活字面边缘。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nSee [FAQ](references/faq.md#pricing).\n",
@@ -325,17 +325,17 @@ def test_resource_graph_ignores_eval_fixture_references(tmp_path):
     ],
 )
 def test_resource_graph_link_scan_stays_linear(make_payload):
-    # #5714: both shapes drove the markdown-link scan quadratic. A long run of
-    # unmatched "[" has no "](" at all, and the "]("-dense run below never
-    # completes a target: each of its candidates re-scanned the whole suffix
-    # (11 s at 16k repetitions measured before the fix).
+    # #5714: 两种形状都驱动了标记下- 链接扫描四极。 长跑的无匹配"["根本没有""""""""""""""""""""
+    # """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+    # """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+    # """""-dense 运行在下方从未完成一个目标:其每个候选人重新扫描了整个后缀(11s,在固定前测量了16k的重复).
     #
-    # Assert the shape, not an absolute budget: the quadratic/linear
-    # distinction is ~4x vs ~2x per doubling, which no CI machine can
-    # confuse, while an absolute bound is a coin-flip on a slower host.
-    # _extract_references is measured directly so the skillscan/digest/eval
-    # passes add no host-dependent variance. min() over repeats keeps the
-    # tiny-input ratios stable.
+    # 确定形状，而不是绝对预算:四相/线相区别是 ~
+    # 4x 数字 ~2x 每双倍，无 CI 机器可以混
+    # 淆，而绝对的束缚则是在较慢的主机上被硬币所活化。
+    # 直接测量_extract_references,
+    # 所以技能扫描/开发/电子数据传递不会增加依赖主机的
+    # 差异。 min() 重播会保持微小输入率的稳定。
     small = make_payload(32768)
     large = make_payload(65536)
 
@@ -350,9 +350,9 @@ def test_resource_graph_link_scan_stays_linear(make_payload):
 
 
 def _elapsed(fn, payload):
-    # perf_counter, not monotonic: on Windows monotonic ticks at ~15.6 ms, the
-    # linear scan finishes inside one tick, and small_elapsed can measure as
-    # exactly 0.0 — a zero divisor for the ratio assertion below.
+    # perf_counter,不是单调: 在~15.6ms)的
+    # Windows上，线性扫描完成后会在一个勾中， small_elapsed
+    # 可以精确地测量为0.0——一个零分数来表示下面的比例断言。
     started = time.perf_counter()
     fn(payload)
     return time.perf_counter() - started
@@ -371,12 +371,12 @@ def _elapsed(fn, payload):
     ],
 )
 def test_resource_graph_link_scan_matches_finditer(payload, expected):
-    # The scan must agree with the regex it replaces exactly: `finditer`
-    # matches are non-overlapping and resume at the end of the previous
-    # match, so an opener inside an already-consumed construct can never
-    # start a new match. `[x]([)y](z)` matches `[x]([)` and stops — the `z`
-    # link is not real — while `[x]([)y](z) [)y](z)` has two genuine,
-    # non-overlapping matches that must both be found and blanked.
+    # 扫描必须和它准确替换的正则克克氏体一致: `finditer`
+    # 匹配是非重叠的，并在上一个匹配的结尾恢复，因此一个已经消费的构造
+    # 内部的打开器永远无法启动新的匹配。 `[x]([)y](z)`
+    # 匹配点 `[x]([)` 并停止—— `z` 链接不是真实的—
+    # —而 `[x]([)y](z) [)y](z)` 有两个真正的,
+    # 不可重叠的匹配，必须找到和空白。
     assert _extract_references(payload) == expected
 
 
@@ -396,18 +396,18 @@ def test_resource_graph_link_scan_matches_finditer(payload, expected):
     ],
 )
 def test_resource_graph_quoted_title_targets(payload, expected):
-    # The hand-rolled title parser replaces `(?:\s+"[^"]*")?`: pin its
-    # behavior on the shapes that distinguish it from the regex — the
-    # `)`-inside-title case in particular exercises `content.find('"')`
-    # against the regex's `[^"]*`.
+    # 手卷标题解析器替换 `(?:\s+"[^"]*")?`:
+    # 将其行为定在区别于正格克克克的形状上——即: `)`
+    # -inside-title 具体做法
+    # `content.find('"')` 对抗雷克克斯 `[^"]*`.
     assert _extract_references(payload) == expected
 
 
 def test_resource_graph_link_blanking_starts_at_the_leftmost_opener(tmp_path):
-    # A link construct starts at the first "[" after the previous "]" (the
-    # leftmost match wins), so the whole construct is blanked out of the
-    # residual text. A path token inside it must not reach the bare-path pass
-    # and resurrect a reference: only the real link target is extracted.
+    # 链接构建始于前作"后"(最左侧的匹配获胜)
+    # 的第一个"["""后",因此整个构建被从剩
+    # 余文本中空白出。 其内部的路径符绝不能到达光
+    # 通并重现引用:只有真实的链接目标被提取出。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\n[references/hidden.md[a](references/kept.md)\n",
@@ -421,8 +421,8 @@ def test_resource_graph_link_blanking_starts_at_the_leftmost_opener(tmp_path):
 
 
 def test_resource_graph_non_link_reference_passes_survive_link_guard(tmp_path):
-    # The link scan must only skip the markdown-link pass: code-span and
-    # bare-path references carry no "](" construct and must still be extracted.
+    # 链接扫描只须跳过标记下-链接的通关:代码-span
+    # 和光通引用带不"(")"("")构造，必须取出。
     _write(
         tmp_path / "SKILL.md",
         _valid_skill() + "\nSee `references/from-code-span.md` and references/from-bare-path.md.\n",

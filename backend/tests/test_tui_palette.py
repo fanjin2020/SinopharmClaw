@@ -55,12 +55,12 @@ async def test_palette_index_resets_when_filter_changes():
     app = DeerFlowTUI(_FakeSession(), LaunchPlan(mode="tui"))
     async with app.run_test() as pilot:
         await pilot.pause()
-        await pilot.press("slash", "m")  # memory / mcp / model …
+        await pilot.press("slash", "m")  # 记忆 / mcp/ 型号。
         await _settle(pilot, lambda: app._palette_open and len(app._palette_items) > 1)
         await pilot.press("down", "down")
         await pilot.pause()
         assert app._palette_index > 0
-        await pilot.press("e")  # filter narrows ("/me") -> highlight must reset
+        await pilot.press("e")  # 过滤器窄 (" /me ") - > 突出显示必须重置
         await pilot.pause()
     assert app._palette_index == 0
 

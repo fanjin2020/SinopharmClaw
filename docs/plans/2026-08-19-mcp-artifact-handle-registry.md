@@ -55,7 +55,7 @@ class ArtifactEntry(TypedDict):
     tool_name: str                 # 产出该产物的工具名
     tool_call_id: str              # 对应的 AIMessage.tool_calls[].id
     call_index: int                # 批次内 0-based 序号
-    artifact_type: str             # "file" | "image" | "resource" | "task_id" | "data"
+    artifact_type: str             # "文件""图像""资源"" task_id ""数据"
     display_name: str              # 人类可读：文件名、描述、或截断内容预览
     real_ref: str                  # 真实引用：文件路径、URL、task_id 等
     mime_type: NotRequired[str]    # MIME 类型（如已知）
@@ -113,7 +113,7 @@ THREAD_STATE_REDUCER_FIELDS = frozenset({
 格式：`art_` + 8位 hex，由 `(thread_id, tool_call_id, call_index)` 确定性派生：
 
 ```python
-# 新模块: backend/packages/harness/deerflow/tools/artifact_registry.py
+# 后端/包装/发作/鹿花/工具/ artifact_registry.py
 
 import hashlib
 
@@ -161,7 +161,7 @@ def extract_artifacts_from_result(
             ))
             return entries
 
-    # 路径2：Content blocks（file、image、resource）
+    # ~2: 块块( 文件- 图像/ 资源)
     content = result.content
     if isinstance(content, str):
         return entries
@@ -269,7 +269,7 @@ ToolResultSanitizationMiddleware （中和注入标签）
 **关键决策**：不在 `wrap_tool_call` 中用 `Command(update=...)` 包装结果（会替换 ToolMessage）。改用 `before_model` hook，与 `DurableContextMiddleware._capture_delegations()` 完全一致的模式：
 
 ```python
-# 新模块: backend/packages/harness/deerflow/agents/middlewares/artifact_capture_middleware.py
+# 后端/包装/冷气/干燥/干燥/代理/中件/ artifact_capture_middleware.py
 
 class ArtifactCaptureMiddleware(AgentMiddleware[AgentState]):
     """从工具结果中捕获产物引用到 ThreadState.tool_artifacts。
@@ -320,7 +320,7 @@ class ArtifactCaptureMiddleware(AgentMiddleware[AgentState]):
 扩展现有的 `DurableContextMiddleware`，将 `tool_artifacts` 投影到每个模型请求的隐藏 `HumanMessage` 数据块中：
 
 ```python
-# 在 durable_context_middleware.py 中，扩展 _build_durable_context_block()
+# 在 durable_context_middleware.py 中，扩展 _build_durable_context_block ()
 
 def _build_artifact_section(self, state: AgentState) -> str | None:
     artifacts = state.get("tool_artifacts") or []
@@ -371,7 +371,7 @@ def _build_artifact_section(self, state: AgentState) -> str | None:
 在工具执行**之前**，将参数中的句柄解析为真实引用：
 
 ```python
-# 新模块: backend/packages/harness/deerflow/agents/middlewares/artifact_resolution_middleware.py
+# 后端/包装/冷气/干燥/干燥/代理/中件/ artifact_resolution_middleware.py
 
 class ArtifactResolutionMiddleware(AgentMiddleware[AgentState]):
     """将工具参数中的产物句柄解析为真实引用。"""
@@ -494,7 +494,7 @@ tool_artifacts:
 ```
 
 ```python
-# deerflow/config/tool_artifact_config.py
+# 鹿群/配置/ tool_artifact_config.py
 
 class ToolArtifactConfig(BaseModel):
     enabled: bool = Field(default=True)
@@ -525,7 +525,7 @@ class ToolArtifactConfig(BaseModel):
 ### 12.1 类型扩展
 
 ```typescript
-// frontend/src/core/threads/types.ts
+// 前端/弧/正弦/线程/ types.ts
 
 export interface ArtifactEntry {
   handle: string;

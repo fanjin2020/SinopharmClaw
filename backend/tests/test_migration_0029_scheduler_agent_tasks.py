@@ -73,8 +73,8 @@ async def test_0029_preserves_legacy_fields_and_downgrades_unmet(tmp_path, migra
             columns = await conn.run_sync(lambda sync: {table: {col["name"]: col for col in sa.inspect(sync).get_columns(table)} for table in ("runs", "scheduled_tasks", "scheduled_task_runs")})
         for table, fields in [("runs", {"goal_verdict"}), ("scheduled_tasks", TASK_FIELDS), ("scheduled_task_runs", OCCURRENCE_FIELDS)]:
             assert all(columns[table][field]["nullable"] and columns[table][field]["default"] is None for field in fields)
-        # Compare with the ORM at the current head: later revisions add
-        # scheduled_tasks columns (0031) that the model already declares.
+        # 与当前标题的 ORM 相较:后期修改后增加
+        # scheduled_tasks 栏(0031),为模型已经声明的栏。
         await asyncio.to_thread(command.upgrade, cfg, "head")
         async with engine.connect() as conn:
 
@@ -86,8 +86,8 @@ async def test_0029_preserves_legacy_fields_and_downgrades_unmet(tmp_path, migra
 
                 def compare_default(context, inspected_column, metadata_column, inspected_default, metadata_default, rendered_default):
                     if isinstance(metadata_column.type, sa.JSON):
-                        # PostgreSQL JSON has no equality operator. Compare
-                        # decoded defaults without executing JSON '=' in SQL.
+                        # PostgreSQL JSON 没有平等操作符。 比
+                        # 较解码的默认，不执行 JSON '=") 在 SQL.
                         def decoded(value):
                             return None if value is None else json.loads(value.rsplit("::", 1)[0].strip().strip("'"))
 
@@ -128,8 +128,8 @@ async def test_0029_preserves_legacy_fields_and_downgrades_unmet(tmp_path, migra
             remaining = await conn.run_sync(lambda sync: {col["name"] for col in sa.inspect(sync).get_columns("scheduled_tasks")})
             assert TASK_FIELDS.isdisjoint(remaining)
             assert (await conn.execute(sa.text("SELECT run_count FROM scheduled_tasks WHERE id='legacy'"))).scalar_one() == 7
-        # The ORM model carries later scheduled_tasks columns (0031), so read
-        # it back at the current head.
+        # 型号 ORM 后载 scheduled_tasks
+        # 列(0031),故以现头回读。
         await asyncio.to_thread(command.upgrade, cfg, "head")
         assert (await repo.get("new", user_id="owner"))["origin_thread_id"] is None
     finally:

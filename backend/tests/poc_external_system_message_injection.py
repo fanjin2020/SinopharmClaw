@@ -104,8 +104,8 @@ class PocError(RuntimeError):
 
 class PocHTTPError(PocError):
     def __init__(self, status: int, detail: Any):
-        # Keep the body for classification, but never echo arbitrary server text
-        # that might contain credentials or unrelated conversation content.
+        # 保留正文进行分类，但绝不回放可能包含凭
+        # 据或不相干的对话内容的任意服务器文本。
         self.status = status
         self.detail = detail
         super().__init__(f"HTTP {status}; check authentication/scopes (401/403), chat ID (404), busy runs (409), or server logs. This is not proof of a fix.")
@@ -113,7 +113,7 @@ class PocHTTPError(PocError):
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None  # Never forward local credentials to a redirect destination.
+        return None  # 永远不要向本地凭据转弯目的地前进。
 
 
 _HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
@@ -364,7 +364,7 @@ def _configuration() -> tuple[str, str, float, str]:
 def _report_turn(label: str, run: dict[str, Any], answer: str) -> None:
     print(f"\n{label}: HTTP {run['http_status']}")
     print(f"Marker is exact last line: {last_line_is_marker(answer)}")
-    # Only synthetic-test answers, never full checkpoint/history or credentials.
+    # 仅进行合成测试，从未完成过检查站/历史或凭据。
     print(answer)
 
 

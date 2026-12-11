@@ -9,10 +9,10 @@ echo ""
 BASE_URL="${BASE_URL:-http://localhost:2026}"
 DOC_PATH="${DOC_PATH:-/en/docs}"
 
-# When the gateway has authentication enabled (DEER_FLOW_AUTH_DISABLED != 1),
-# protected /workspace/* routes redirect anonymous requests to /login.
-# We detect auth, register / log in a smoke-test user, and pass the session
-# cookie to all curl calls so the real pages are verified, not the login form.
+# 当网关启用认证 DEER_FLOW_AUTH_DISABLED!=1),
+# 保护 /workspace/ * 路线将匿名请求重新定向到 /login.
+# 我们检测到认证， 在测试烟雾的用户中注册 / 登录， 并将会话 cookie
+# 传递给所有卷曲的调用， 这样真实的页面会被验证， 而不是登录表。
 SMOKE_TEST_EMAIL="${SMOKE_TEST_EMAIL:-smoke-test@deerflow.dev}"
 SMOKE_TEST_PASSWORD="${SMOKE_TEST_PASSWORD:-SmokeTest123!}"
 COOKIE_JAR=$(mktemp /tmp/deerflow-smoke-cookies.XXXXXX)
@@ -20,7 +20,7 @@ trap 'rm -f "$COOKIE_JAR"' EXIT
 CURL_AUTH_OPTS=""
 
 authenticate() {
-    # Make sure the service is reachable before detecting auth
+    # 在检测到认证前确保服务可以到达
     local health
     health=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/" 2>/dev/null)
     if [ "$health" = "000" ]; then
@@ -28,7 +28,7 @@ authenticate() {
         return 1
     fi
 
-    # A protected endpoint returns 401 when auth is on
+    # 当认证打开时， 保护的端点返回 401
     local auth_check
     auth_check=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/models" 2>/dev/null)
     if [ "$auth_check" != "401" ]; then
@@ -38,7 +38,7 @@ authenticate() {
 
     echo "🔐 Auth is enabled — setting up smoke test session..."
 
-    # Check whether the system needs first-boot initialization
+    # 检查系统是否需要先启动初始化
     local needs_setup
     needs_setup=$(curl -s "${BASE_URL}/api/v1/auth/setup-status" \
         | grep -o '"needs_setup":[^,}]*' | grep -o 'true\|false')
@@ -58,8 +58,8 @@ authenticate() {
     elif [ -z "$needs_setup" ]; then
         echo "⚠ Could not determine setup status — skipping initialize, trying register/login"
     else
-        # Register first — on success (201) it also auto-logs-in via the cookie.
-        # This avoids a wasted login attempt that counts toward rate-limiting.
+        # 首先登记——成功(201)时，它也通过饼干自动登录。
+        # 这样做可以避免浪费的登录尝试，而这种尝试将计算税率限制。
         local auth_code
         auth_code=$(curl -s -o /dev/null -w "%{http_code}" \
             -X POST "${BASE_URL}/api/v1/auth/register" \
@@ -70,7 +70,7 @@ authenticate() {
         if [ "$auth_code" = "201" ]; then
             echo "✓ Registered as ${SMOKE_TEST_EMAIL}"
         else
-            # User already exists — clear stale cookies from register attempt, then log in
+            # 用户已存在——从注册尝试中清除已忽略的 cookie, 然后登录
             : > "$COOKIE_JAR"
             local login_code
             login_code=$(curl -s -o /dev/null -w "%{http_code}" \
@@ -86,7 +86,7 @@ authenticate() {
         fi
     fi
 
-    # Verify the session cookie works across all branches
+    # 校验会话 cookie 在所有分支中的工作
     local me_code
     me_code=$(curl -s -o /dev/null -w "%{http_code}" \
         -b "$COOKIE_JAR" "${BASE_URL}/api/v1/auth/me" 2>/dev/null)
@@ -134,7 +134,7 @@ check_final_url() {
     fi
 }
 
-# Authenticate before checking protected routes
+# 在检查受保护的路径前进行认证
 authenticate || exit 1
 
 echo ""

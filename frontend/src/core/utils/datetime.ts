@@ -18,11 +18,11 @@ export function formatTimeAgo(date: Date | string | number, locale?: Locale) {
   const savedLocale = locale ?? getLocaleFromCookie();
   const effectiveLocale =
     (savedLocale ? normalizeLocale(savedLocale) : null) ??
-    // Fallback when cookie is missing (or on first render)
+    // 回退当饼干缺失(或第一次渲染时)
     detectLocale();
-  // Guard against invalid/empty timestamps (e.g. a backend returning "" for
-  // lastUpdated when there are no memories) -- date-fns would throw
-  // "Invalid time value" on `new Date("")`. Return a neutral placeholder.
+  // 防止无效/空时间戳 e.g. 后端返回"",用于
+  // lastUpdated 没有记忆时——日期-fns会将"无效时间
+  // 值"投出 `new Date("")`. 返回中性占位符。
   const parsed = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(parsed.getTime())) {
     return "-";

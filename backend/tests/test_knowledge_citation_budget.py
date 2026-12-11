@@ -60,7 +60,7 @@ def test_complete_citations_survive_budget_paths(tmp_path, name, mode):
     assert transforms[-1]["kind"] == "truncated"
     if mode in {"externalize", "override"}:
         assert transforms[-2]["kind"] == "externalized"
-    # A subsequent model hook must not rewrite the same evidence again.
+    # 后续的模型钩子不得再重写同一种证据。
     assert _patch_model_messages([result], config) is None
 
 
@@ -170,12 +170,12 @@ def test_mixed_contract_budget_keeps_unified_citations_alongside_native(limit):
     config = ToolOutputConfig(externalize_min_chars=0, fallback_max_chars=limit)
     result = _patch_result(original, config, None)
     content = result.content if isinstance(result.content, str) else result.content[0]["text"]
-    # The native citation keeps its clickable link and record (the existing behavior).
+    # 原生引用保留了可点击的链接和记录(即已存在的行为).
     assert f"](#knowledge-{rag_id})" in content
-    # The unified citation must remain clickable, not flattened to plain text.
+    # 统一引用必须保持可点击，而不能被平整为纯文本。
     assert f"](#knowledge-source-{unified.id})" in content
     assert f"citation:{unified.title}" not in content.replace(f"[citation:{unified.title}](#knowledge-source-{unified.id})", "")
-    # Its structured record must survive paired with the visible link.
+    # 它的结构化记录必须与可见的链接相配而活。
     retrieval_sources = (result.artifact or {}).get("retrieval_sources") or []
     assert any(source.get("id") == unified.id for source in retrieval_sources)
 
@@ -216,8 +216,8 @@ def test_native_summary_truncation_removes_new_unified_fragments(prefix, side):
     original = message("task")
     destination = f"#{prefix}knowledge-source-{'b' * 32}"
     link = f"[citation:Guide]({destination})"
-    # A 2,000-character output gives this synopsis a 500-character head/tail
-    # budget. Split the head inside the ID or start the tail at its '#'.
+    # 由2000个字符组成的输出给这个摘要一个500个字符头/尾
+    # 部的预算。 将头部分出在 ID 内部，或者从尾部起到"#".
     summary = "x" * 200 + link + "y" * 1000 if side == "head" else "x" * 1000 + link + "y" * (249 - len(destination) - 1)
 
     content, _ = budget_source_artifact(original.content, original.artifact, 2000, summary=summary)

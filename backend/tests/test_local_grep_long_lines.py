@@ -150,8 +150,8 @@ assert len(matches) == 1 and matches[0].line_number == 1
 assert truncated is False
 """
 
-    # A subprocess deadline kills and reaps a regressing regex search rather
-    # than leaving an uninterruptible worker running after this test fails.
+    # 子进程期限会杀死并收获一个倒退的正则搜索，
+    # 而不是让一个不间断的工人在测试失败后跑去。
     result = subprocess.run([sys.executable, "-c", script, str(missing), str(present)], env=env, capture_output=True, text=True, timeout=10, check=False)
 
     assert result.returncode == 0, result.stderr

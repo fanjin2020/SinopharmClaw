@@ -67,8 +67,8 @@ def write(value):
 
 def main():
     request = read()
-    # No generated Python, callbacks, imports, environment or OS bindings are exposed.
-    # OS limits complement the JS engine; parent wall deadlines work on all hosts.
+    # 没有产生 Python,召回，进口，环境或 OS 绑定物被曝光。
+    # OS 限制补充了 JS 引擎。母墙截止时间在所有主机上工作。
     try:
         import resource
 
@@ -92,7 +92,7 @@ def main():
     ctx.eval("delete globalThis.__bridge")
     launch(request["script"], json.dumps(request["args"]))
     while True:
-        # Bound each JS turn and require a parent round trip between batches.
+        # 每一圈 JS 由相交弯来接发，需要母行往返于分批次之间。
         idle = False
         for _ in range(64):
             if not ctx.execute_pending_job():
@@ -100,7 +100,7 @@ def main():
                 break
         messages = json.loads(take())
         outcome = result()
-        # idle: the job queue drained, so only a response can make further progress.
+        # 闲:工作排队排出，所以只有回应才能取得进一步的进展。
         write({"messages": messages, "outcome": json.loads(outcome) if outcome else None, "idle": idle})
         if outcome:
             return
@@ -113,7 +113,7 @@ if __name__ == "__main__":
     try:
         main()
     except BaseException:
-        # Never return a Python traceback or worker environment to generated code.
+        # 永远不要返回一个 Python 的回溯或工人环境来生成代码。
         write(
             {
                 "messages": [],

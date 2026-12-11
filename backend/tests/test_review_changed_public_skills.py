@@ -120,8 +120,8 @@ def test_main_reviews_changed_public_skill_and_skips_deleted_skill_md(
 
 
 def test_main_skips_fully_deleted_skill_package(tmp_path: Path, monkeypatch, capsys) -> None:
-    # Nothing is written to tmp_path for "removed": the whole package (SKILL.md and its
-    # other files) was deleted, so the package directory does not exist on disk anymore.
+    # 无为"被删除"的写作 tmp_path:整个包 SKILL.md
+    # 及其其他文件被删除，因此包目录已不存在于磁盘上。
     diff_output = b"\0".join(
         [
             b"D",
@@ -166,8 +166,8 @@ def test_main_reviews_package_when_skill_md_deleted_but_sibling_file_remains(
     monkeypatch,
     capsys,
 ) -> None:
-    # SKILL.md was deleted but a sibling package file still exists on disk: this is a
-    # broken/partial package, not a full removal, and must still be queued for review.
+    # SKILL.md 被删除了，但磁盘上仍然存在一个兄弟姐妹包文件:
+    # 这是一个被打碎/部分包，而不是一个被完全删除，必须排队审查。
     skill_dir = tmp_path / "skills" / "public" / "broken"
     (skill_dir / "scripts").mkdir(parents=True, exist_ok=True)
     (skill_dir / "scripts" / "helper.py").write_text("def helper():\n    return 1\n", encoding="utf-8")

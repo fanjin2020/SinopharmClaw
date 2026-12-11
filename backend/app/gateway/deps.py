@@ -42,13 +42,13 @@ from deerflow.utils.file_io import await_drained
 
 logger = logging.getLogger(__name__)
 
-# Upper bound (seconds) for draining in-flight runs during shutdown, before the
-# AsyncExitStack tears down the checkpointer (and its connection pool). Kept
-# local to avoid an app -> deps -> app import cycle. This is a *separate* budget
-# from ``app.gateway.app._SHUTDOWN_HOOK_TIMEOUT_SECONDS`` (currently also 5.0s,
-# which bounds channel-service stop): the two govern independent teardown steps
-# and may diverge, but both count toward the lifespan shutdown window — revisit
-# them together if their sum must stay within the server's graceful-shutdown
+# 关闭期间，在 AsyncExitStack 泪下检查点存储器 (及其
+# 连接池)。 选择本地来避免应用程序 - > deps - > 应用程序
+# 导入周期。 这是从“ 分离” 预算。
+# ``app.gateway.app._SHUTDOWN_HOOK_TIMEOUT_SECONDS``
+# (目前也是5.0s,它约束了频道服务站): 两者管理独立的拆分步骤
+# 并且可能存在分歧，但两者都算在寿命关闭窗口上——如果它们
+# 的数量必须留在服务器的优雅-被关闭范围内，就一起重新审视。
 # timeout.
 _RUN_DRAIN_TIMEOUT_SECONDS = 5.0
 
@@ -61,12 +61,12 @@ def _browser_tools_enabled_in_config(config: AppConfig) -> bool:
     return any(getattr(tool, "name", None) == "browser_navigate" for tool in (getattr(config, "tools", None) or []))
 
 
-# ``GATEWAY_WORKERS`` is the knob this project documents and the one
-# ``docker/docker-compose.yaml`` forwards as ``--workers``. ``backend/Dockerfile``
-# and ``scripts/serve.sh`` launch uvicorn with no worker count at all, and uvicorn
-# then takes the count from ``WEB_CONCURRENCY``. Both must be read, otherwise a
-# multi-process deployment starts with the safety gates inert.
-# A blank value means "unset", as the compose command's ``${GATEWAY_WORKERS:-1}`` treats it.
+# ``GATEWAY_WORKERS`` 是本项目文件的取号，
+# ``docker/docker-compose.yaml`` 是前方的取号，作为 ``--workers``
+# ``backend/Dockerfile`` 和 ``scripts/serve.sh``
+# 发射乌维克，完全没有工人计数，乌维克克克随后从
+# ``WEB_CONCURRENCY`` 中取出计数。 两者必须读取，否则从安全门惰性开始多流程部署。
+# 一个空白值表示"unset",如同 Compose 命令 ``${GATEWAY_WORKERS:-1}`` 处理它一样。
 _WORKER_COUNT_ENV_VARS = ("GATEWAY_WORKERS", "WEB_CONCURRENCY")
 
 
@@ -83,10 +83,10 @@ def _gateway_worker_count() -> tuple[int, str]:
         try:
             return int(raw), name
         except (TypeError, ValueError):
-            # Uvicorn rejects a non-numeric count itself, so this is not the place
-            # to fail the launch -- but an unparsable documented knob must not hide
-            # the count uvicorn takes from ``WEB_CONCURRENCY`` on the launches that
-            # pass no ``--workers``. Keep looking; report 1 only after the loop.
+            # 乌维克纳拒绝非数字计数本身，所以这不是发射失败的地方——
+            # 但是一个无法解析的有文件记载的克诺布不能隐藏从
+            # ``WEB_CONCURRENCY`` 发射时取自
+            # ``--workers`` 的克诺克数。继续寻找。仅在循环后报告1。
             continue
     return 1, _WORKER_COUNT_ENV_VARS[0]
 
@@ -192,9 +192,9 @@ def _enforce_postgres_for_multi_worker(config: AppConfig) -> None:
     if multi_instance_requested and (run_ownership is None or not run_ownership.heartbeat_enabled):
         raise SystemExit("scheduler.multi_instance=true requires run_ownership.heartbeat_enabled=true so peer runs retain a valid lease. Set scheduler.multi_instance=false or enable run ownership heartbeats.")
 
-    # A malformed channels.leader_lease block is refused on every topology:
-    # ChannelService would otherwise raise the same error later in the
-    # lifespan, after the persistence engine is already up.
+    # 每个地貌上都拒绝一个畸形 channels.leader_lease 块:
+    # 否则 ChannelService 在寿命后期，
+    # 在持久性发动机已经起动后，也会引起同样的错误。
     leader_lease = _channel_leader_lease(config)
 
     signal = _multi_process_signal(config)
@@ -305,12 +305,12 @@ def credentials_key_consumers(config: AppConfig) -> list[str]:
     consumers: list[str] = []
     connections = getattr(config, "channel_connections", None)
     if connections is not None and getattr(connections, "enabled", False):
-        # ChannelConnectionRepository encrypts per-connection credentials, and
-        # the runtime config store the bot credentials entered in the web UI.
+        # ChannelConnectionRepository 加密
+        # 每条连接凭据，和运行时相接的相接凭据网络输入的bot UI.
         consumers.append("channel_connections.enabled=true")
     extensions = getattr(config, "extensions", None)
     if extensions is not None:
-        # deerflow.mcp.oauth_store keeps rotating refresh tokens in the database.
+        # deerflow.mcp.oauth_store 数据库中不断旋转刷新符。
         for name, server in extensions.get_enabled_mcp_servers().items():
             oauth = server.oauth
             if oauth is not None and oauth.enabled and oauth.grant_type == "refresh_token":
@@ -440,7 +440,7 @@ def _validate_memory_retrieval_index(config: AppConfig) -> None:
         return
     backend_config = dict(getattr(memory, "backend_config", None) or {})
     if backend_config.get("retrieval_adapter", "fts5") != "fts5":
-        return  # disabled, or a custom RetrievalPort factory that owns its own storage
+        return  # 已停用，或自定义 RetrievalPort 拥有自有存储器的工厂
     from deerflow.agents.memory.backends.deermem.deermem.core.paths import retrieval_index_directory
     from deerflow.agents.memory.manager import resolve_deermem_storage_path
 
@@ -778,32 +778,32 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
     from deerflow.runtime.events.store import make_run_event_store
 
     # ------------------------------------------------------------------
-    # Multi-worker safety gate: reject SQLite when GATEWAY_WORKERS > 1.
-    # SQLite write-locks cannot support concurrent multi-process access.
+    # 多工人安全门:拒绝 SQLite,当 GATEWAY_WORKERS > 1.
+    # SQLite 写- 锁不能支持同时进行的多进程访问。
     # ------------------------------------------------------------------
     _enforce_postgres_for_multi_worker(startup_config)
-    # Reject a malformed DEER_FLOW_CREDENTIALS_KEY, or a missing one where
-    # declared instances store credentials but cannot share the generated file.
+    # 拒绝一个错误的 DEER_FLOW_CREDENTIALS_KEY,
+    # 或者一个已声明的事件存储凭据但无法共享生成文件的缺失。
     _enforce_credentials_key(startup_config)
-    # Reject agent_storage.backend='db' on a non-durable database, and warn on
-    # node-divergent file storage under multi-worker Postgres.
+    # 拒绝 agent_storage. behend='db'在一个不可持久
+    # 数据库上，并在多工人 Postgres 下对节点-潜水器文件存储发出警告。
     _validate_agent_storage(startup_config)
-    # Warn when login lockouts stay per-process under several Gateway processes.
+    # 登录关闭时警告在几个网关进程下保持每个进程。
     _validate_login_throttle_storage(startup_config)
-    # IM chat-to-thread bindings need no companion warning: ``resolve_channel_store``
-    # keeps them in the shared ``channel_thread_bindings`` table for every
-    # sqlite/postgres database, and the gate above already refuses a memory
-    # database -- the only JSON-file case -- under any multi-process signal.
-    # Warn when a declared multi-instance deployment shares DeerMem's SQLite
-    # retrieval index across instances through the memory volume.
+    # IM 聊天到行脚绑定不需要伴奏警告: ``resolve_channel_store``
+    # 将它们保存在每块 sqlite/postgres数据库的共享
+    # ``channel_thread_bindings`` 表上，而上方的门已经拒绝一个记忆数
+    # 据库 -- -- 唯一一个 JSON -- 文件箱 -- -- 任何多进程信号下。
+    # 当一个宣布的多层部署股份发出警告 DeerMem
+    # 's SQLite 逐项检索索引，通过记忆音量。
     _validate_memory_retrieval_index(startup_config)
 
     async with AsyncExitStack() as stack:
-        # Lifecycle and system-model hooks can originate on isolated subagent
-        # loops. Bind them to the Gateway's serving loop before any runtime
-        # dependency starts, then reset the binding last through the exit
-        # stack. Registering the callback synchronously here also covers every
-        # startup-failure and cancellation path below.
+        # 生命周期和系统模型钩可以由孤立的子智能
+        # 体回路来产生。在任何运行时依赖开始前，
+        # 将其绑入网关服务回路，然后通过退出堆
+        # 栈重设最后的连接。在此同步注册回路。
+        # 同时覆盖下面的每个启动失败和取消路径。
         try:
             from deerflow.extensions.notify import (
                 drain_extension_notify_dispatches,
@@ -841,34 +841,34 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
         app.state.stream_bridge = await stack.enter_async_context(make_stream_bridge(config))
 
-        # Initialize persistence engine BEFORE checkpointer so that
-        # auto-create-database logic runs first (postgres backend).
-        # Own cleanup before initialization so partial startup and host
-        # cancellation cannot strand an engine created along the way.
+        # 初始化持久性引擎 BEFORE 检查点存储器，使
+        # 自动创建-数据库逻辑先行(postgres后端).
+        # 启动前自行清理。 无法
+        # 将创建的引擎拖入进程。
         stack.push_async_callback(close_engine)
         await init_engine_from_config(config.database)
 
         app.state.checkpointer = await stack.enter_async_context(make_checkpointer(config))
         app.state.store = await stack.enter_async_context(make_store(config))
 
-        # Record the checkpointer/Store backend and the provisioner endpoint
-        # selected from this startup snapshot so GET /health/ready probes what
-        # the running process actually uses. These singletons are
-        # restart-required by design and are never rebuilt on config.yaml hot
-        # reload, so the probe must not re-resolve process-wide configuration
-        # per request. The stream bridge needs no snapshot: the probe pings the
-        # singleton stored on app.state.stream_bridge above.
+        # 记录检查器/ Store后端， 从此启动快照中选择的
+        # 提供器端点， 因此 GET /health/ready
+        # 探测运行过程实际使用的内容。 这些单子是设计需
+        # 要重新启动的， 并且永远不会重建在 config.yaml
+        # 热重载上， 因此探测器不能重解全过程配置。
+        # 溪桥不需要快照:探测器将存储在
+        # app.state.stream_bridge 上单通的单通接接上。
         from app.gateway.health import READINESS_CHECKPOINTER_CONFIG_ATTR, READINESS_PROVISIONER_URL_ATTR, resolve_checkpointer_config, resolve_provisioner_url
 
         setattr(app.state, READINESS_CHECKPOINTER_CONFIG_ATTR, resolve_checkpointer_config(config))
         setattr(app.state, READINESS_PROVISIONER_URL_ATTR, resolve_provisioner_url(config))
 
-        # Initialize repositories — one get_session_factory() call for all.
+        # 初始化储存库——一次 get_session_factory ()向所有人发出呼吁。
         sf = get_session_factory()
 
-        # The login throttle store is resolved once per process from the startup
-        # snapshot and the engine above (auth.local.throttle_storage is
-        # startup-only); the router reads it through the same hook tests use.
+        # 登录限流商店从启动快照起，每个过程一经解决，上面的
+        # 引擎 auth.local.throttle_storage
+        # 只起动。路由器通过相同的钩测试用读取。
         from app.gateway.auth.login_throttle import install_login_throttle_store, reset_login_throttle_store, resolve_login_throttle_store
 
         install_login_throttle_store(resolve_login_throttle_store(config, session_factory=sf))
@@ -889,12 +889,12 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
             app.state.run_store = MemoryRunStore()
             app.state.feedback_repo = None
-            # Memory backend has no durable PAT store, so Bearer credentials
-            # cannot be validated there and are rejected by the middleware.
+            # 记忆后端没有耐用 PAT 商店，因此Bearer
+            # 凭据不能在那里验证，被中相软件所拒绝。
             app.state.pat_repo = None
 
-        # Evidence readers are available to Gateway-lifetime extension services,
-        # so the configured event store must exist before those services start.
+        # 网关-寿命扩展服务可提供证据阅读器，因此在
+        # 这些服务开始前，必须先有配置的事件存储站。
         run_events_config = getattr(config, "run_events", None)
         app.state.run_events_config = run_events_config
         app.state.run_event_store = make_run_event_store(run_events_config)
@@ -904,9 +904,9 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
         from deerflow.extensions.run_evidence import StoreRunEvidenceReader, StoreRunEvidenceReaderFactory
 
-        # Gateway-lifetime services are trusted operator extensions without a
-        # request principal. None deliberately binds this app-scoped reader to
-        # global, cross-user visibility; event content is not secret-redacted.
+        # 网关-寿命服务是信任的操作员扩展，没有请求主机。
+        # None 故意将这个应用扫描的阅读器绑定在
+        # 全局，跨用户的能见度。事件内容没有被秘密编辑。
         app.state.run_evidence_reader = StoreRunEvidenceReader(
             app.state.run_store,
             app.state.run_event_store,
@@ -917,9 +917,9 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             app.state.run_event_store,
         )
 
-        # Services are app-scoped. Capture this app's immutable extension set
-        # once and close over the same object for teardown; the process-wide
-        # singleton may be replaced by another app/test before shutdown.
+        # 服务是应用扫描的。 捕获此应用程序的不可改变扩展
+        # 集一次关闭在同一对象上， 以进行拆卸。 整个过
+        # 程的单子在关闭前可能被另一个应用/ 测试所取代。
         from deerflow.extensions import EMPTY_EXTENSIONS, record_runtime_diagnostics
         from deerflow.extensions.gateway import start_services, stop_services
 
@@ -928,8 +928,8 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
         host_capabilities = HostCapabilities(config, app.state.run_store, app.state.run_event_store)
         app.state.skill_mutation_host = host_capabilities
-        # Own partial startup and cancellation before acquiring any locks or
-        # worker resources. LIFO shutdown stops plugins before host recovery.
+        # 在获取任何锁或工人资源之前， 拥有部分启动和
+        # 取消。 LIFO 在主机恢复前， 关闭插件。
         stack.push_async_callback(host_capabilities.close)
         await host_capabilities.start()
         attempted_services: list[tuple[str, Any]] = []
@@ -944,8 +944,8 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
                 )
             )
 
-        # Register cleanup before starting: start() can partially acquire
-        # resources and then fail or be cancelled.
+        # 启动前的注册清理: 启动( ) 可
+        # 以部分获取资源， 然后失败或取消。
         stack.push_async_callback(stop_extension_services)
         record_runtime_diagnostics(
             await start_services(
@@ -985,7 +985,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
                 recovery_terminal_publisher=app.state.recovery_terminal_publisher,
             )
             app.state.scheduled_task_event_repo = ScheduledTaskEventRepository(sf)
-            # Per-user unread state and the activity feed's read clock.
+            # 用户未读状态，活动种子读取时钟。
             app.state.thread_read_repo = ThreadReadRepository(sf)
             app.state.mcp_task_repo = McpTaskRepository(sf)
             app.state.subagent_batch_repo = SubagentBatchRepository(sf)
@@ -999,7 +999,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             app.state.scheduled_task_event_repo = None
             app.state.thread_read_repo = None
 
-        # RunManager with store backing for persistence
+        # RunManager,储存支持持久性
         run_ownership_config = getattr(config, "run_ownership", None)
         sb_config = getattr(config, "stream_bridge", None)
         cleanup_delay = getattr(sb_config, "recovered_stream_cleanup_delay_seconds", 60.0) if sb_config else 60.0
@@ -1028,11 +1028,11 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
             recovery_terminal_publisher=app.state.recovery_terminal_publisher,
             on_orphans_recovered=terminalize_recovered_runs,
         )
-        # Startup recovery: mark inflight runs whose lease has expired as error.
-        # In single-worker mode (SQLite / backend=memory), no run has a lease, so
-        # all inflight rows are reclaimed (unchanged behaviour). In multi-worker
-        # mode (Postgres), only runs with an expired lease are reclaimed; runs
-        # owned by another live worker are skipped.
+        # 启动回收:标记飞行中因错误而到期的飞行。
+        # 在单工模式 SQLite /后端= 记忆)中，
+        # 无跑道有租赁，因此所有飞行行被回收(未改变的行为)
+        # . 在多工模式(Postgres)中，只有到
+        # 期租赁的跑道被回收。另一个活工拥有的跑道被跳出。
         from deerflow.utils.time import now_iso
 
         recovered_runs = await app.state.run_manager.reconcile_orphaned_inflight_runs(
@@ -1053,18 +1053,18 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
         app.state.agent_runs_host = GatewayAgentRunsHost(app, load_user=SQLiteUserRepository(sf).get_user_by_id if sf is not None else None)
         stack.callback(app.state.agent_runs_host.close)
 
-        # Start the lease heartbeat if enabled (multi-worker deployments).
+        # 如果启用， 启动租赁心跳( 多工人部署)。
         await app.state.run_manager.start_heartbeat()
 
         try:
             yield
         finally:
             app.state.agent_runs_host.close()
-            # Drain in-flight run tasks BEFORE the AsyncExitStack tears down the
-            # checkpointer (and its connection pool). A run still mid-graph would
-            # otherwise leak into asyncio.run() shutdown, where langgraph's
-            # _checkpointer_put_after_previous aput races the closed pool and
-            # raises PoolClosed (issue #3373).
+            # 排水作业 BEFORE 联合国 AsyncExitStack 泪下
+            # 检查点存储器 (及其连接池)。如果运行仍然在中图会漏出到
+            # asyncio.run() 关闭，其中朗格法
+            # _checkpointer_put_after_previous 跳出封闭的游泳池，升起
+            # PoolClosed (正文) (中文(简体) ). #3373).
             run_manager = getattr(app.state, "run_manager", None)
             if run_manager is not None:
                 shutdown_deadline = asyncio.get_running_loop().time() + _RUN_DRAIN_TIMEOUT_SECONDS
@@ -1085,7 +1085,7 @@ async def langgraph_runtime(app: FastAPI, startup_config: AppConfig) -> AsyncGen
 
 
 # ---------------------------------------------------------------------------
-# Getters – called by routers per-request
+# 获取器 — 按路由器请求调用
 # ---------------------------------------------------------------------------
 
 
@@ -1258,7 +1258,7 @@ def get_run_context(request: Request) -> RunContext:
     one backend paired with a config pointing at another.
     """
     host = getattr(request.app.state, "agent_runs_host", None)
-    # Internal/channel and PAT runs deliberately receive no retained delegation.
+    # 内部/渠道和 PAT 运行中故意不接受保留代表团。
     agent_runs = host.bind(request) if host is not None else None
     checkpointer = get_checkpointer(request)
     scheduled_task_service = getattr(request.app.state, "scheduled_task_service", None)
@@ -1282,10 +1282,10 @@ def get_run_context(request: Request) -> RunContext:
 
 
 # ---------------------------------------------------------------------------
-# Auth helpers (used by authz.py and auth middleware)
+# 认证助手( 由 authz.py 和认证中间软件使用)
 # ---------------------------------------------------------------------------
 
-# Cached singletons to avoid repeated instantiation per request
+# 缓存单子以避免每件请求重复即时处理
 _cached_local_provider: LocalAuthProvider | None = None
 _cached_repo: SQLiteUserRepository | None = None
 
@@ -1379,10 +1379,10 @@ async def get_current_user_from_request(request: Request):
             detail=AuthErrorResponse(code=AuthErrorCode.USER_NOT_FOUND, message="User not found").model_dump(),
         )
 
-    # Operator-disabled account (#3462 gap 3) and stale token versions are
-    # both verdicts of the shared post-lookup validator: the password and
-    # PAT paths reject at their own surfaces; OAuth provisioning rejects at
-    # resolve time.
+    # 操作器-残疾账户#3462漏洞3和已
+    # 失效的代号版本都是共享的后查证器的判
+    # 定:密码和 PAT 路径在自己的表面拒
+    # 绝。 OAuth 在解析时提供拒绝。
     error = validate_resolved_session_user(user, payload)
     if error is not None:
         raise HTTPException(
@@ -1425,9 +1425,9 @@ async def is_admin_user(request: Request) -> bool:
     per-router copies that previously existed in ``mcp``, ``channel_connections``
     and ``channels``.
     """
-    # PAT credentials never carry admin capability: no scope in the PAT
-    # universe grants it, so an admin's automation token must not unlock
-    # admin-only routes (skill installs, integration credentials, MCP config).
+    # PAT 凭据从不携带管理员能力:在 PAT 宇宙中没有
+    # 范围赋予它，所以管理员的自动化符号不能解锁管理员专用
+    # 的路线(技能安装，集成凭据， MCP config).
     from app.gateway.auth_disabled import AUTH_SOURCE_PAT
 
     if getattr(request.state, "auth_source", None) == AUTH_SOURCE_PAT:

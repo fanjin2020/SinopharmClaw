@@ -22,8 +22,8 @@ async def json_table(request):
         url = "sqlite+aiosqlite:///:memory:"
 
     engine = create_async_engine(url)
-    # A connection-local table keeps opt-in PostgreSQL runs isolated from any
-    # application schema and is discarded even when an assertion fails.
+    # 连接本地表保持选择进入 PostgreSQL,与
+    # 任何应用程序计划相隔开，即使断言失败，也会被丢弃。
     table = Table("json_integer_matching", MetaData(), Column("id", String), Column("data", JSON), prefixes=["TEMPORARY"])
     try:
         async with engine.connect() as connection:
@@ -45,7 +45,7 @@ async def test_integer_filter_ignores_unrepresentable_stored_numbers(json_table,
         {"id": "above-max", "data": json.dumps({"x": 2**63})},
         {"id": "large-negative", "data": json.dumps({"x": -(10**100)})},
         {"id": "large-positive", "data": json.dumps({"x": 10**100})},
-        # PostgreSQL JSON accepts numbers beyond even NUMERIC's precision.
+        # PostgreSQL JSON 接受超过偶数 NUMERIC 精度。
         {"id": "beyond-numeric", "data": '{"x": ' + "9" * 131073 + "}"},
         {"id": "negative-zero", "data": '{"x": -0}'},
         {"id": "float", "data": json.dumps({"x": float(expected)})},
@@ -57,7 +57,7 @@ async def test_integer_filter_ignores_unrepresentable_stored_numbers(json_table,
         {"id": "object", "data": '{"x": {}}'},
         {"id": "missing", "data": "{}"},
     ]
-    # Insert raw JSON to retain -0 and exponent spellings on both backends.
+    # 插入生 JSON,保留-0并同时在后端进行活化拼写。
     await connection.execute(text("INSERT INTO json_integer_matching (id, data) VALUES (:id, :data)"), rows)
     result = await connection.execute(select(table.c.id).where(json_match(table.c.data, "x", expected)))
     expected_ids = {str(expected)} | ({"negative-zero"} if expected == 0 else set())

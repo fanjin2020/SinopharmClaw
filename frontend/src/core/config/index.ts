@@ -4,7 +4,7 @@ function getBaseOrigin() {
   if (typeof window !== "undefined") {
     return window.location.origin;
   }
-  // Fallback for SSR
+  // SSR 的回退费用
   return "http://localhost:2026";
 }
 
@@ -30,11 +30,11 @@ export function getLangGraphBaseURL(isMock?: boolean) {
     }
     return "http://localhost:3000/mock/api";
   } else {
-    // LangGraph SDK requires a full URL, construct it from current origin
+    // LangGraph SDK 需要全 URL,从现在的起源来建造。
     if (typeof window !== "undefined") {
       return `${window.location.origin}/api/langgraph`;
     }
-    // Fallback for SSR
+    // SSR 的回退费用
     return "http://localhost:2026/api/langgraph";
   }
 }

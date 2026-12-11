@@ -14,16 +14,16 @@ export function UserPreferencesBoundary({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const owner =
     !isStaticWebsiteOnly() && user?.id !== "default" ? user?.id : undefined;
-  // SSR and initial hydration render the same workspace with the settings
-  // store's safe server snapshot. Initialize the browser cache before paint.
+  // SSR 和初始水合会与设置商店的安全服务器快照
+  // 产生相同的工作空间。 画出前初始化浏览器缓存。
   const [activeOwner, setActiveOwner] = useState(owner);
   useClientLayoutEffect(() => {
     const stop = owner ? startUserPreferences(owner) : undefined;
     setActiveOwner(owner);
     return stop;
   }, [owner]);
-  // Only gate a subsequent account switch, keeping the old owner's settings
-  // out of the new owner's consumers until the new cache is activated.
+  // 只有门后的一个账户开关，将旧所有者的设置
+  // 从新所有者的消费者中保留到新缓存被激活。
   if (owner !== activeOwner) return null;
   return children;
 }

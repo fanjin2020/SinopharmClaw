@@ -55,8 +55,8 @@ def test_fresh_gateway_boot_recovers_self_stop_once_after_running_snapshot(tmp_p
     monkeypatch.setattr(ExtensionsConfig, "from_file", lambda *args, **kwargs: ExtensionsConfig())
     live_dir, recovery_dir = tmp_path / "live", tmp_path / "recovered"
     set_app_config(_config(live_dir, tmp_path / "skills"))
-    # Import after the isolated configuration is installed. Both apps below use
-    # create_app's actual middleware and lifespan, including startup recovery.
+    # 安装了孤立配置后导入。 下面的两个应用程序都使用
+    # create_app 的实际中间软件和寿命， 包括启动回收。
     from app.gateway.app import create_app
 
     apps = []
@@ -168,7 +168,7 @@ def test_fresh_gateway_boot_recovers_self_stop_once_after_running_snapshot(tmp_p
                 await recovered_app.state.scheduled_task_service.run_once(now=due + timedelta(days=1))
                 assert len(await recovered_app.state.scheduled_task_run_repo.list_by_task(task_id)) == 1
                 await recovered_app.state.scheduled_task_service.handle_run_completion(old_record)
-                # The GET response adds derived run state to the stored row.
+                # 响应 GET 在所存储行中添加了衍生运行状态。
                 stored = {key: value for key, value in paused.items() if key not in {"automatic_runs_used", "active_run_status"}}
                 assert await recovered_app.state.scheduled_task_repo.get(task_id, user_id=DEFAULT_USER_ID) == stored
                 assert await recovered_app.state.scheduled_task_run_repo.list_by_task(task_id) == history

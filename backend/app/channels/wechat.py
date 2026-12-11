@@ -81,7 +81,7 @@ def _md5_hex(content: bytes) -> str:
 
 def _read_outbound_bytes(path: Path, max_bytes: int) -> bytes | None:
     """Return the payload, or ``None`` if it exceeds a positive cap; preserve read errors."""
-    # Own both the extra-byte read and rejection so no caller can send a truncated prefix.
+    # 拥有了外字节读取和拒绝的功能，因此任何呼叫者都无法发送被截取的前缀。
     with path.open("rb") as stream:
         content = stream.read(max_bytes + 1 if max_bytes > 0 else -1)
     if max_bytes > 0 and len(content) > max_bytes:
@@ -182,7 +182,7 @@ def _parse_wechat_user_id(entry: Any) -> str | None:
     A numeric string is kept as written: ``"12345.0"`` does not become ``12345``.
     """
     if isinstance(entry, bool):
-        # bool is an int subclass: reject booleans before the numeric branch.
+        # bul是一个 int 子类:在数值分支之前拒绝 bulleans。
         return None
     if isinstance(entry, float):
         if not math.isfinite(entry) or not entry.is_integer():
@@ -233,7 +233,7 @@ class WechatChannel(Channel):
     DEFAULT_QRCODE_POLL_TIMEOUT = 180.0
     DEFAULT_QRCODE_BOT_TYPE = 3
     DEFAULT_QRCODE_STATUS_TIMEOUT = 30.0
-    # Browser QR login allows a small cushion over the channel polling timeout.
+    # 浏览器 QR 登录时，可以在频道投票超时时设置一个小的缓冲。
     DEFAULT_QRCODE_ADMIN_STATUS_TIMEOUT = DEFAULT_QRCODE_STATUS_TIMEOUT + 5.0
     DEFAULT_API_TIMEOUT = 15.0
     DEFAULT_CONFIG_TIMEOUT = 10.0
@@ -343,20 +343,20 @@ class WechatChannel(Channel):
         self._state_dir = self._resolve_state_dir(config.get("state_dir"))
         self._cursor_path = self._state_dir / "wechat-getupdates.json" if self._state_dir else None
         self._auth_path = self._state_dir / "wechat-auth.json" if self._state_dir else None
-        # NOTE: persisted state (auth token + cursor) is intentionally NOT loaded
-        # here. ChannelService._start_channel() constructs the channel directly
-        # on the async path, so filesystem IO in __init__ would block the event
-        # loop (the strict blocking-IO gate raises BlockingError on os.stat).
-        # State is loaded in start() via asyncio.to_thread instead.
+        # NOTE: 已存在状态( 自动令牌 + 光标) 被故意装入此处 NOT。
+        # ChannelService _ start_ channel( ) 直接在 Aync
+        # 路径上构造信道， 因此 {init} IO 文件系统会屏蔽事件循环( 严格
+        # 屏蔽- IO 闸门起 BlockingError 在 os.stat 上)。
+        # 状态通过 asyncio.to_thread 开始加载。
 
     async def start(self) -> None:
         if self._running:
             return
 
-        # Load persisted state off the event loop before the bot_token check
-        # below: a token restored from the auth file must be visible here so
-        # the qrcode-login fallback isn't taken unnecessarily. __init__ defers
-        # this load precisely so construction stays IO-free on the async path.
+        # 载入持续状态在下面的 bot_token 检查前停止事件循环:
+        # 必须在此处可见一个从 autr 文件恢复的符号， 因此 qrcode-
+        # login 回退不被不必要地取入。 _init_ 推迟这
+        # 个负载， 所以构造会保留 IO - 免费在 Async 路径上。
         await asyncio.to_thread(self._load_state)
 
         if not self._bot_token and not self._qrcode_login_enabled:
@@ -437,15 +437,15 @@ class WechatChannel(Channel):
         self._require_notification_transport()
         payload = self._text_message_payload(chat_id=target, context_token=token, text=text_markdown, client_id_prefix="deerflow-notification")
         try:
-            # The outbox owns retries; do not call the chat reply retry helper.
+            # 发件箱拥有重试。 不要调用聊天回复重试帮助器。
             data = await self._request_json("/ilink/bot/sendmessage", payload, require_object=True)
         except httpx.TransportError as exc:
             raise ChannelUnavailable("WeChat notification transport is unavailable") from exc
         except httpx.HTTPStatusError as exc:
             raise RuntimeError(f"WeChat notification rejected: HTTP {exc.response.status_code}") from None
-        # iLink permits omitted success codes, but malformed codes are not ACKs.
+        # iLink 允许省略成功代码，但错误代码不是ACK.
         if any(code is not None and (type(code) not in (int, float) or code != 0) for code in (data.get("ret"), data.get("errcode"))):
-            # The provider's free-form errmsg can echo context credentials.
+            # 提供方"自由形态错误"可以回放上下文凭据。
             raise RuntimeError("WeChat notification was not acknowledged by iLink")
 
     def _require_notification_transport(self) -> None:
@@ -482,7 +482,7 @@ class WechatChannel(Channel):
                 extra={"wechat_notification_context": {"chat_id": chat_id, "context_token": context_token, "bot_token_sha256": hashlib.sha256(self._bot_token.encode()).hexdigest()}},
             )
         except Exception as exc:
-            # A context write failure must not drop an otherwise valid chat turn.
+            # 上下文写入失败时， 不得放弃一个本来有效的聊天转折。
             logger.warning("[WeChat] notification context was not persisted: %s", type(exc).__name__)
 
     async def _send_text_message(
@@ -747,9 +747,9 @@ class WechatChannel(Channel):
 
                 self._update_longpoll_timeout(data)
 
-                # Each message is isolated in its own try/except: one message that
-                # fails to process (e.g. an attachment that fails to decrypt) must
-                # not abort the whole batch and strand every message after it.
+                # 每个消息在自己的尝试/ 例外中被隔离:
+                # 一个无法处理的信件 e.g。 无法
+                # 解密的附件不能中止整批并拖动每封消息。
                 for raw_message in data.get("msgs", []):
                     try:
                         await self._handle_update(raw_message)
@@ -762,11 +762,11 @@ class WechatChannel(Channel):
                             message_id,
                         )
 
-                # The cursor is advanced only after the whole batch has been
-                # attempted (not before the loop above), so a hard crash mid-batch
-                # leaves it unmoved -- the worst case on restart is re-fetching and
-                # re-processing this batch, not silently skipping past messages
-                # that were never actually handled.
+                # 光标只在整批尝试后才被推进(而不
+                # 是在以上回路之前),所以硬坠中段会
+                # 使其被移动出-重启时最糟糕的情况
+                # 是重新牵引并再处理这批，而不是默默
+                # 地跳过过去从未实际处理过的消息。
                 next_buf = data.get("get_updates_buf")
                 if isinstance(next_buf, str) and next_buf != self._get_updates_buf:
                     self._get_updates_buf = next_buf
@@ -800,8 +800,8 @@ class WechatChannel(Channel):
         text = self._extract_text(raw_message)
         context_token = str(raw_message.get("context_token") or "").strip()
 
-        # Handle the connect code before applying allowed_users so a browser-initiated
-        # bind can bootstrap an external identity that is not yet whitelisted.
+        # 在应用前处理连接代码 allowed_users,
+        # 所以浏览器启动的绑定可以拖住尚未被白列的外部身份。
         connect_code = self._pending_connect_code(text)
         if connect_code:
             if raw_message.get("group_id"):
@@ -850,8 +850,8 @@ class WechatChannel(Channel):
             inbound = await self._attach_connection_identity(inbound)
             if context_token and not raw_message.get("group_id") and inbound.connection_id and inbound.owner_user_id:
                 await self._remember_notification_context(connection_id=inbound.connection_id, owner_user_id=inbound.owner_user_id, chat_id=chat_id, context_token=context_token)
-            # The iLink poll loop processes updates sequentially on the Gateway
-            # loop, so no provider-side task needs a pre-handoff reservation.
+            # 民意调查循环过程 iLink 在网关循环上相继
+            # 更新，因此任何提供者-侧任务都不需要预先的裁量。
             published = await self._publish_inbound_or_drop(inbound)
         finally:
             if not published:
@@ -1352,16 +1352,16 @@ class WechatChannel(Channel):
             )
             return None
 
-        # The configured limit bounds the PLAINTEXT, but the stream caps the
-        # CIPHERTEXT, which PKCS#7 padding makes up to a full block larger — a
-        # boundary-sized valid attachment must not be rejected for its padding.
-        # The exact post-decryption check below remains the authority.
+        # 所配置的极限以 PLAINTEXT 为界，而溪口为
+        # CIPHERTEXT, PKCS #7的地标构成一个完整的
+        # 块更大的地标-一个边界大小的有效附件不能因其地标被拒绝。
+        # 下面的准确解密后检查仍然是权威。
         try:
             encrypted = await self._download_cdn_bytes(full_url, max_bytes=self._stream_cap_for(self._max_inbound_image_bytes))
         except httpx.HTTPError as exc:
-            # The URL-bearing exception must not escape to the polling loop's
-            # logger.exception; the attachment is dropped and the message
-            # continues, same as the other skip paths above.
+            # 包含 URL 的例外不得逃出投票圈
+            # logger.exception;附件被删除
+            # 并持续发送信息，与上面其他跳过路径相同。
             logger.warning(
                 "[WeChat] inbound image download failed, skipping message_id=%s host=%s error=%s",
                 message_id,
@@ -1370,11 +1370,11 @@ class WechatChannel(Channel):
             )
             return None
         if encrypted is None:
-            # Neutral on purpose: None covers both the in-flight cap abort
-            # and the Content-Encoding refusal, and _download_cdn_bytes has
-            # already logged the accurate reason for either — asserting a
-            # size limit here would contradict the encoding line (the
-            # manager's reader callers use the same neutral shape).
+            # 目的中立: None 既包括飞行中被取消的机
+            # 盖，也包括内容编码拒绝,_download_cdn_bytes
+            # 已经记录了其中任何一种理由的
+            # 准确原因——在此坚持一个尺寸限制会与编码行相
+            # 矛盾(经理的读者呼叫者使用相同的中性形状).
             logger.warning("[WeChat] inbound image skipped by download guard, message_id=%s", message_id)
             return None
         decrypted = _decrypt_aes_128_ecb(encrypted, aes_key)
@@ -1432,12 +1432,12 @@ class WechatChannel(Channel):
             logger.warning("[WeChat] inbound file type blocked, skipping message_id=%s filename=%s", message_id, filename)
             return None
 
-        # Plaintext limit vs ciphertext cap: see the image path above.
+        # 平面文字限制 vs 密码文字封盖: 参见上方的图像路径。
         try:
             encrypted = await self._download_cdn_bytes(full_url, max_bytes=self._stream_cap_for(self._max_inbound_file_bytes))
         except httpx.HTTPError as exc:
-            # See the image path: the URL-bearing exception must not escape
-            # to the polling loop's logger.exception.
+            # 参见影像路径: URL - 包含的例外不得逃
+            # 脱到投票圈 logger.exception.
             logger.warning(
                 "[WeChat] inbound file download failed, skipping message_id=%s host=%s error=%s",
                 message_id,
@@ -1446,9 +1446,9 @@ class WechatChannel(Channel):
             )
             return None
         if encrypted is None:
-            # Same neutral shape as the image path: the accurate reason (cap
-            # abort vs Content-Encoding refusal) is logged inside
-            # _download_cdn_bytes; asserting one here can contradict it.
+            # 与图像路径相同的中性形状: 准确原因( cap protion vs
+            # Content- Encoding deference) 被记录在内部
+            # _download_cdn_bytes; 在此断言一个可以与之相矛盾。
             logger.warning("[WeChat] inbound file skipped by download guard, message_id=%s", message_id)
             return None
         decrypted = _decrypt_aes_128_ecb(encrypted, aes_key)
@@ -1479,8 +1479,8 @@ class WechatChannel(Channel):
                 staged_file.update({"filename": path.name, "path": str(path), INBOUND_FILE_CLEANUP_KEY: partial(shutil.rmtree, path.parent)})
 
         try:
-            # Drain the write before releasing its directory, even if cancelled
-            # before the worker has returned the new path to the event loop.
+            # 将写入排出后再发布其目录，即使工人
+            # 在将新路径还给事件循环之前已经取消。
             await await_drained(asyncio.to_thread(stage))
         except (Exception, asyncio.CancelledError):
             await cleanup_inbound_files([staged_file])
@@ -1493,15 +1493,15 @@ class WechatChannel(Channel):
             return None
         download_dir = self._download_dir()
         if download_dir is None:
-            # Silent None here made an attachment vanish with no log line —
-            # the same observability gap as a mislabeled skip reason.
+            # 沉默 None 使附件消失，没有日志行—
+            # —与错误标记的跳过理由一样，具有可观察性。
             logger.warning("[WeChat] no state directory configured, dropping staged inbound media file %s", filename)
             return None
         staging_dir = None
         try:
             download_dir.mkdir(parents=True, exist_ok=True)
-            # Keep the display name while giving each attachment exclusive
-            # storage until the manager has consumed the published message.
+            # 在给每个附件独家存储时保留显示名，
+            # 直到管理器已耗尽已发布的消息。
             staging_dir = Path(tempfile.mkdtemp(prefix="inbound-", dir=download_dir))
             path = staging_dir / filename
             path.write_bytes(content)
@@ -1770,19 +1770,19 @@ class WechatChannel(Channel):
         if self._auth_path:
             try:
                 self._auth_path.parent.mkdir(parents=True, exist_ok=True)
-                # Write through a 0o600 temp file and atomically rename so the
-                # iLink bot_token is never briefly readable at umask defaults
-                # (mirrors ChannelRuntimeConfigStore._save). NamedTemporaryFile
-                # uses mkstemp, which creates the file at 0o600 from the start.
+                # 通过0o600临时文件写入并进行解剖重命名，因此 iLink bot_token
+                # 在umask默认情况下永远不能短暂读取(mirrors
+                # ChannelRuntimeConfigStore._save). NamedTemporaryFile
+                # 使用mkstemp,从一开始，它就以0o600创建了文件。
                 fd = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=self._auth_path.parent, prefix=credential_staging_prefix(self._auth_path), suffix=".tmp", delete=False)
                 try:
                     json.dump(data, fd, ensure_ascii=False, indent=2)
                     fd.close()
                     Path(fd.name).replace(self._auth_path)
                 except BaseException:
-                    # Cleanup is best-effort: a failing close or unlink must not take
-                    # the original persist error with it, and the unlink is still
-                    # attempted after a failed close.
+                    # 清理是最佳的:失败的近接
+                    # 或断接不得带去原持续错误，
+                    # 断接在失败的后仍会尝试。
                     try:
                         fd.close()
                     except OSError:
@@ -1797,9 +1797,9 @@ class WechatChannel(Channel):
             except OSError:
                 logger.warning("[WeChat] failed to persist auth state to %s", self._auth_path, exc_info=True)
             else:
-                # Hardening only; the destination already inherits 0o600 from the
-                # temp file. A chmod failure on filesystems without POSIX perms
-                # must not masquerade as a persist failure.
+                # 硬化。 目的地已经从临时文件中继承了
+                # 0o600。 文件系统上没有 POSIX 的
+                # chmod 失败不能以持续失败为假象。
                 try:
                     self._auth_path.chmod(0o600)
                 except OSError:

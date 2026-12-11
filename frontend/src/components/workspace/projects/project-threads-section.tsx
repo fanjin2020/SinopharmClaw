@@ -33,9 +33,9 @@ export function ProjectThreadsSection({
             <p className="text-xs">{t.projects.interimMemoryNotice}</p>
           </div>
         ) : (
-          // The page scrolls inside its own ScrollArea; the list windows rows
-          // against that viewport so paging through a long-lived project never
-          // grows unbounded DOM (same windowing the sidebar and
+          // 页面滚动在自己的 ScrollArea 内。
+          // 列表窗口行与该取景口相对，如此通过长寿工程呼出，
+          // 从不生长出无边框 DOM (同样为侧边栏和
           // /workspace/chats use).
           <VirtualThreadList
             estimateSize={56}

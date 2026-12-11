@@ -100,9 +100,9 @@ async def test_real_worker_atomic_replacement_retains_finalization_authority(sto
         if stale_renewal_race:
             stale_renewal = asyncio.create_task(manager._renew_leases())
             await asyncio.wait_for(stale_renewal_entered.wait(), 2)
-        # Model a nearing lease deadline with a real persisted timestamp. The
-        # replacement and rollback checkpoint may take longer than 150 ms on a
-        # loaded CI runner, before this test explicitly requests renewal.
+        # 采用实际持续时间戳的接近租赁期限的模型。在这
+        # 项测试明确要求续签之前，更换和回滚检查点在装入
+        # 的跑道上可能需要超过150米 CI 的长度。
         deadline = datetime.now(UTC) + timedelta(seconds=4)
         row = await store.get(record.run_id, user_id="review")
         await store.put(record.run_id, thread_id="thread", status="running", user_id="review", owner_worker_id="owner", lease_expires_at=deadline.isoformat(), created_at=row["created_at"])
@@ -219,8 +219,8 @@ async def test_fenced_worker_does_not_begin_rollback_checkpoint_writes(store):
     try:
         await asyncio.wait_for(started.wait(), 2)
         before = await graph.aget_state(config)
-        # A rollback intent may already be local when its execution lease is
-        # lost. Cancellation delivered by fencing cannot grant rollback rights.
+        # 取消执行租赁时， 放弃意图可能已经是本地
+        # 意图。 通过栅栏取消的取消不能授予取消权。
         record.abort_action = "rollback"
         record.lease_expires_at = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
         await manager._renew_leases()

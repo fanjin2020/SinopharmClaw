@@ -31,7 +31,7 @@ class MyService:
     async def start(self, deps):
         reader = deps.run_evidence_reader
         if reader is None:
-            return  # this host does not provide run evidence
+            return  # 此主机不提供运行中的证据
 ```
 
 The Gateway always provides it. `None` means the extension is running on a host that does not implement the reader. Treat that as "unsupported", never as "no runs". Service lifetime and ordering are covered in [Services and Routes](/docs/harness/extensions/services-and-routes); the reader is usable from the moment `start()` is called until `stop()` returns.
@@ -231,8 +231,8 @@ class RunDigestService:
             for run in page.items:
                 if run.status in TERMINAL:
                     self.digests[run.run_id] = await self._count_events(reader, run.thread_id, run.run_id)
-            # Advance only after this page's output is recorded. Replaying a
-            # page is harmless because each digest is recomputed, not appended.
+            # 仅在记录了此页面的输出后才能提前。 重放一个页面是
+            # 无害的， 因为每个摘要都是重编的， 而不是附加的。
             self.cursor = page.next_cursor
             if not page.has_more:
                 return

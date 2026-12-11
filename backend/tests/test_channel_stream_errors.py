@@ -84,7 +84,7 @@ async def test_channel_consumes_error_sse_and_releases_dedupe_after_final_publis
     final = outbound[-1]
     assert final.is_final
     if has_partial:
-        # Preserve the same partial-text behavior as a transport exception.
+        # 保留与运输例外相同的部分文本行为。
         assert final.text == "Partial"
     elif has_error:
         assert final.text == "An error occurred while processing your request. Please try again."
@@ -147,7 +147,7 @@ async def test_channel_reports_a_step_limit_stop_instead_of_a_generic_failure(mo
 
     final = outbound[-1]
     assert final.is_final
-    # The narration stays; the stop replaces the generic failure.
+    # 叙事会留下。停站会取代通例失败。
     assert final.text == (f"Writing the report.\n\n{_STEP_LIMIT_TEXT}" if has_partial else _STEP_LIMIT_TEXT)
-    # The run ended, so a redelivery may retry it, as after any error frame.
+    # 运行结束，所以重递可能会重新尝试，就像在任何出错框架之后一样。
     assert await manager._is_duplicate_inbound(inbound) is False

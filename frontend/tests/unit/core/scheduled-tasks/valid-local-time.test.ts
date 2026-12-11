@@ -34,31 +34,31 @@ describe("one-time local time validation", () => {
 
 describe("edited local time keeps the stored instant while it is unchanged", () => {
   test.each([
-    // The second 01:30 of the New York fall-back (EST), which the wall value
-    // alone would read as the first (EDT, 05:30Z).
+    // 纽约的第二个01: 30倒计时(EST),仅
+    // 墙值将读作第一个(EDT, 05:30Z).
     ["America/New_York", "2026-11-01T01:30", "2026-11-01T06:30:00Z"],
-    // Seconds the minute-precision input cannot show.
+    // 秒数分钟精度输入不能显示。
     ["UTC", "2099-12-31T10:00", "2099-12-31T10:00:30Z"],
   ])("keeps %s %s as %s", (timezone, local, stored) => {
     expect(editedZonedLocalToUtcIso(local, timezone, stored)).toBe(stored);
   });
 
   test.each([
-    // The wall value changed.
+    // 墙值已变。
     [
       "America/New_York",
       "2026-11-01T02:30",
       "2026-11-01T06:30:00Z",
       "2026-11-01T07:30:00+00:00",
     ],
-    // The zone changed, so the same wall value is another instant.
+    // 区位改变，所以同墙值是又一瞬间。
     [
       "UTC",
       "2026-11-01T01:30",
       "2026-11-01T06:30:00Z",
       "2026-11-01T01:30:00+00:00",
     ],
-    // Nothing stored (a new task).
+    // 无所存储( 一项新的任务)。
     ["America/New_York", "2026-11-01T01:30", null, "2026-11-01T05:30:00+00:00"],
   ])("reads %s %s (stored %s) as %s", (timezone, local, stored, expected) => {
     expect(editedZonedLocalToUtcIso(local, timezone, stored)).toBe(expected);

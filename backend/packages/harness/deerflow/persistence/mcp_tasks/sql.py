@@ -135,9 +135,9 @@ async def _lock_current_thread_incarnation(
         or_(ThreadMetaRow.user_id == user_id, ThreadMetaRow.user_id.is_(None)),
     )
     if session.get_bind().dialect.name == "sqlite":
-        # SQLite has no row-level SELECT lock. A no-op UPDATE acquires its
-        # database writer lock before we inspect or mutate an MCP task row.
-        # Raw SQL avoids firing ThreadMetaRow.updated_at's ORM onupdate hook.
+        # SQLite 没有行级 SELECT 锁。 a no-op UPDATE
+        # 在检查或变换一个 MCP 任务行之前，获得其数据库写入器锁。
+        # 原始内容 SQL 避免开火 ThreadMetaRow.updated_at's ORM 上钩了
         result = await session.execute(
             text(
                 """
@@ -322,15 +322,15 @@ class McpTaskRepository:
             stmt = stmt.where(McpTaskRow.id.not_in(exclude_task_ids))
         async with self._sf() as session:
             candidate_ids = list((await session.execute(stmt)).scalars())
-            # Atomic fence: ``with_for_update()`` is a no-op on SQLite, so a
-            # cancel request can commit between the SELECT and the claim. It
-            # clears the poll lease for the cancellation worker; writing the
-            # lease back would hold off the remote cancel until it expires.
-            # Each conditional UPDATE re-checks the claim predicates, and a
-            # row that stopped being claimable is skipped. It is not replaced
-            # from beyond the LIMIT: such a batch comes back short (SQLite
-            # only; Postgres row locks keep candidates claimable) and the
-            # remaining due rows are claimed on the next poll cycle.
+            # 原子弹围栏: ``with_for_update()``
+            # 是 SQLite 上的禁用，因此取消请求可
+            # 以在 SELECT 和要求之间执行。 它为取消工人清
+            # 除民意调查租约。写回租约将延缓远程取消，直到到期。
+            # 每个条件 UPDATE 重新检查索赔的前提，
+            # 并跳过一行停止可索赔的条目。 LIMIT:
+            # 这样的批次会回来的短( )SQLite
+            # 仅。 Postgres行锁使候选人可
+            # 以主张),其余到期行被主张在下个投票周期。
             claimed_ids: list[str] = []
             for task_id in candidate_ids:
                 update_result = await session.execute(
@@ -379,7 +379,7 @@ class McpTaskRepository:
                     McpTaskRow.cancel_requested_at.is_(None) if phase == "poll" else McpTaskRow.cancel_requested_at.is_not(None),
                 )
                 .values(
-                    # A backward wall-clock correction must not shorten a lease.
+                    # 后墙钟的纠正不得缩短租赁。
                     lease_expires_at=case((McpTaskRow.lease_expires_at > expires_at, McpTaskRow.lease_expires_at), else_=expires_at),
                     updated_at=McpTaskRow.updated_at,
                 )
@@ -404,8 +404,8 @@ class McpTaskRepository:
         polled_at: datetime,
     ) -> bool:
         async with self._sf() as session:
-            # Atomic fence: a poll result from an older generation must not
-            # overwrite a claim a newer generation reclaimed after lease expiry.
+            # 原子能围栏:老一代人产生的民意调查不
+            # 得覆盖租赁期满后收回的新一代人的权利。
             values: dict[str, Any] = {
                 "status": status,
                 "result": result,
@@ -457,12 +457,12 @@ class McpTaskRepository:
     ) -> bool:
         async with self._sf() as session:
             now = datetime.now(UTC)
-            # Atomic fence: only clear the claim if the owner AND per-claim token
-            # still match. ``with_for_update()`` is a no-op on SQLite, so the old
-            # select-then-write could clear a claim that a newer generation had
-            # reclaimed after lease expiry. A conditional UPDATE makes the fence
-            # atomic: a stale release (rowcount 0) is a no-op and never mutates a
-            # newer claim.
+            # 原生围栏:只有所有人有权要求清除 AND 每张索要信条仍然相符。
+            # ``with_for_update()`` 是一个不操作
+            # SQLite,因此旧的选取-当时的写作可以澄清关于新一代在租赁期
+            # 满后收回的主张。 UPDATE 使栅栏原子: stale 释放
+            # ( rowcount 0) 是无出息的， 并且永远不会变异 a
+            # 新的索赔。
             update_result = await session.execute(
                 update(McpTaskRow)
                 .where(
@@ -482,8 +482,8 @@ class McpTaskRepository:
             )
             if not update_result.rowcount:
                 return False
-            # The fence won and we hold the write lock, so read the released row
-            # consistently and record the poll-failure tracking event.
+            # 栅栏赢了我们拿着写字锁读完放
+            # 行的书记录投票失败的追踪事件
             row = (await session.execute(select(McpTaskRow).where(McpTaskRow.id == task_id))).scalar_one_or_none()
             if row is not None:
                 _record_event_if_changed(
@@ -562,10 +562,10 @@ class McpTaskRepository:
                 row.cancel_requested_at = requested_at
                 if row.next_cancel_at is None:
                     row.next_cancel_at = requested_at
-                # A cancel request fences any in-flight poll result, so its
-                # poll lease can be released immediately for the cancellation
-                # worker. A repeated request must preserve an existing cancel
-                # lease so it cannot trigger a concurrent remote cancellation.
+                # 取消请求会给任何飞行中民意测验结果设
+                # 置栅栏，因此可以立即为取消合同的工人
+                # 发放选票。 重复申请必须保留现有的取消
+                # 合同，这样它就不会同时引发远程取消。
                 row.lease_owner = None
                 row.lease_expires_at = None
                 row.lease_token = None
@@ -597,8 +597,8 @@ class McpTaskRepository:
             stmt = stmt.where(McpTaskRow.id.not_in(exclude_task_ids))
         async with self._sf() as session:
             if session.get_bind().dialect.name == "sqlite":
-                # SQLite ignores FOR UPDATE. Reserve its writer before reading
-                # candidates so two workers cannot return the same claim.
+                # SQLite 忽略了 FOR UPDATE. 在阅读
+                # 候选人之前保留其作者，因此两个工人不能归还同样的主张。
                 await session.execute(text("BEGIN IMMEDIATE"))
             rows = list((await session.execute(stmt)).scalars())
             expires_at = now + timedelta(seconds=lease_seconds)
@@ -723,10 +723,10 @@ class McpTaskRepository:
             for row in rows:
                 rebuild_snapshot = row.notification_status in ("pending", "claimed") or (row.notification_status == "retry" and row.dispatch_version != row.event_version)
                 if not rebuild_snapshot and row.dispatch_event is None and row.dispatch_version != row.event_version:
-                    # A legacy in-flight phase whose dispatch payload is gone, with
-                    # a newer event already recorded: claim that newer event instead
-                    # of consuming it. Terminal tasks stop polling, so a consumed
-                    # completion would be lost permanently.
+                    # 飞行中遗留的阶段，其发送请求数据已经
+                    # 不复存在，一个新事件已经记录下来:声称
+                    # 更新的事件而不是消耗它。 终端任务停
+                    # 止投票，因此耗尽的完成将永久地被丢失。
                     rebuild_snapshot = True
                 event = (
                     _notification_event(
@@ -737,18 +737,18 @@ class McpTaskRepository:
                     else row.dispatch_event
                 )
                 if event is None:
-                    # The condition behind this snapshot resolved before delivery
-                    # (for example tracking recovered, or an input_required prompt
-                    # was answered), or the row carries an empty generation left by
-                    # a pre-fix claim. Consume only what was proven empty — the
-                    # current event version for a rebuild, the empty dispatch
-                    # generation otherwise — through a conditional UPDATE fenced on
-                    # the event version and phase this read saw. SQLite has no
-                    # ``SELECT FOR UPDATE``, so a newer event recorded after the
-                    # read must win: the fence then matches no row, this consume is
-                    # a no-op, and the newer event stays claimable. Clearing the
-                    # content fingerprint keeps an identical later event from being
-                    # suppressed by a snapshot that was never delivered.
+                    # 此快照背后的条件在交付前解决了( 例如追
+                    # 踪已恢复， 或者 input_required
+                    # 提示被回答), 或者行中包含一个前
+                    # 缀请求留下的空代。 假设只包含已被证明为
+                    # 空的 —— 当前事件版本用于重建， 空发
+                    # 以其他方式——通过一个条件 UPDATE,在事件
+                    # 版本和所见阶段上被围起来。 SQLite 没有
+                    # ``SELECT FOR UPDATE``,因此在
+                    # 读取之后记录的更新事件必须获胜:栅栏然后匹配无行，
+                    # 这种消耗是不可进行的，而更新的事件仍然可以主张。
+                    # 内容指纹使一个相同的后期事
+                    # 件不被从未交付的快照所压制。
                     consumed_version = row.event_version if rebuild_snapshot else (row.dispatch_version if row.dispatch_version is not None else row.event_version)
                     status_at_read = row.notification_status
                     session.expunge(row)
@@ -921,8 +921,8 @@ class McpTaskRepository:
         now: datetime,
     ) -> bool:
         if delivered:
-            # A newer event may have arrived after this dispatch was queued; keep
-            # it pending for redelivery instead of swallowing it as delivered.
+            # 更新事件可能是在发送排队后到达的。保
+            # 留等待重新交付，而不是按交付时吞入。
             newer = McpTaskRow.event_version > dispatch_version
             values: dict[str, Any] = {
                 "notified_version": dispatch_version,

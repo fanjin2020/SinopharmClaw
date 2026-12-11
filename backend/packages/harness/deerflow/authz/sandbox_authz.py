@@ -51,10 +51,10 @@ async def safe_app_config_async() -> AppConfig | None:
     return await asyncio.to_thread(safe_app_config)
 
 
-# Sandbox is a single shared resource (the execution environment), not a named
-# catalog like tools/models/skills. The target is therefore a sentinel "*" that
-# means "the sandbox as a whole"; RBAC ``allow: ["*"]`` / ``allow: true`` permits
-# it, ``allow: []`` / ``allow: false`` denies it.
+# 沙箱是一个单一共享资源(执行环境),而不是像工具/模型/技能这样的命名目录。
+# 因此，目标是一个“*”的监控器，意思是“The 沙箱整个“; RBAC
+# ``allow: ["*"]`` / ``allow: true`` 允许它，
+# ``allow: []`` / ``allow: false`` 否认吧
 _SANDBOX_TARGET = "*"
 
 
@@ -64,24 +64,24 @@ def _resolve_authorization_inputs(
     app_config: AppConfig | None,
 ) -> tuple[AuthorizationProvider, Any, Principal] | None:
     """Resolve the enabled provider and principal shared by both call paths."""
-    # Guard against Mock/SimpleNamespace app_config objects in tests that
-    # don't carry a real AuthorizationConfig. getattr avoids AttributeError
-    # and the ``is not True`` identity check avoids truthy Mock attributes
-    # (mirrors filter_available_skills_by_authorization in skill_filter.py).
+    # 防摩克/ SimpleNamespace app_config 在不携带真相
+    # AuthorizationConfig.. 得到tr所避免 AttributeError 和 ``is not True``
+    # 身份检查所避免的有真相模拟属性(英语:mirrors
+    # filter_available_skills_by_authorization in skill_filter.py ).
     authz_config = getattr(app_config, "authorization", None)
     if authz_config is None or getattr(authz_config, "enabled", None) is not True:
         return None
 
-    # Provider *resolution* failures follow the same fail_closed/fail_open
-    # decision as authorize() errors — a raw ValueError here would otherwise
-    # effectively deny under fail_open (inverted semantics).
+    # 提供方 * 决议*失败是同一项决定 fail_closed /
+    # fail_open 作为授权()错误——此处的原始
+    # ValueError 将实际上否认 fail_open (倒数语义)).
     try:
         provider = resolve_authorization_provider(authz_config)
     except Exception:
         logger.warning("Failed to resolve authorization provider for sandbox:execute", exc_info=True)
         if authz_config.fail_closed:
             raise SandboxAuthorizationError() from None
-        # fail-open: allow sandbox use despite the resolution error.
+        # 失败打开: 尽管解析出错误， 允许沙箱使用。
         return None
     if provider is None:
         return None
@@ -102,12 +102,12 @@ async def _resolve_authorization_inputs_async(
 
     try:
         if getattr(authz_config, "provider", None) is None:
-            # There is no module to import. Preserve the synchronous resolver's
-            # missing-provider validation without an unnecessary worker hop.
+            # 没有模块可导入。 保存同步解析器的
+            # 缺失提供方验证， 而不需要工人跳。
             provider = resolve_authorization_provider(authz_config)
         else:
             spec = await asyncio.to_thread(resolve_authorization_provider_spec, authz_config)
-            # Async providers may create loop-affine clients in __init__.
+            # Async 提供方可能在 _init_中创建回路-affine客户端。
             provider = construct_authorization_provider(spec, authz_config)
     except Exception:
         logger.warning("Failed to resolve authorization provider for sandbox:execute", exc_info=True)
@@ -154,7 +154,7 @@ def authorize_sandbox_execution(*, context: Mapping[str, Any], app_config: AppCo
         logger.warning("Authorization provider failed while checking sandbox:execute", exc_info=True)
         if authz_config.fail_closed:
             raise SandboxAuthorizationError(role=principal.role)
-        # fail-open: allow sandbox use despite the provider error.
+        # 已失效打开:尽管提供方有错误，仍允许沙箱使用。
         return
 
 
@@ -183,5 +183,5 @@ async def authorize_sandbox_execution_async(*, context: Mapping[str, Any], app_c
         logger.warning("Authorization provider failed while checking sandbox:execute", exc_info=True)
         if authz_config.fail_closed:
             raise SandboxAuthorizationError(role=principal.role)
-        # fail-open: allow sandbox use despite the provider error.
+        # 已失效打开:尽管提供方有错误，仍允许沙箱使用。
         return

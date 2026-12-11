@@ -60,9 +60,9 @@ const user = {
 } as User;
 
 /**
- * Seed every query `ProjectsSection` reads in grouped mode so the section
- * renders from cache without touching the network: both project lists and
- * the non-archived infinite thread search that the groups partition.
+ * 种子每个查询 `ProjectsSection`
+ * 都以分组模式读取，因此该部分在不触摸网络的情况下从
+ * 缓存中生成:项目列表和无存档的无穷会话搜索组分区。
  */
 function renderGroupedSection(): ReturnType<typeof render> {
   const queryClient = new QueryClient({
@@ -126,16 +126,16 @@ afterEach(() => {
 });
 
 describe("ProjectsSection grouped-mode nested menus", () => {
-  // happy-dom has no layout engine, so the regression is pinned at the class
-  // level: `SidebarMenu` defaults to `w-full`, and an indented (`ml-4`) menu
-  // that keeps it is 16px wider than its container — the absolutely
-  // positioned row kebab (`right-1`) then lands outside the sidebar and gets
-  // clipped. Every indented menu must swap `w-full` for `w-auto`.
+  // 幸福度没有布局引擎，因此回归被固定在类位: `SidebarMenu`
+  // 默认为 `w-full`,而缩进 `ml-4`
+  // 的菜单保持其比容器宽16px的尺寸——绝对位置的行kebab
+  // `right-1`,然后降落到侧边栏外并被剪接。 每个
+  // 缩进的菜单必须被 `w-full` 换为 `w-auto`.
   it("indents thread rows without overflowing the sidebar width", async () => {
     const { container } = renderGroupedSection();
 
-    // The Archived group starts collapsed; expand it so its doubly nested
-    // menus (group → project → rows) mount and get checked too.
+    // 存档组开始倒闭。 扩展它， 使其双嵌入式
+    // 菜单( 组 + 项目 +行) 挂载并检查。
     fireEvent.click(screen.getByRole("button", { name: "Archived" }));
     const kebabs = await screen.findAllByRole("button", { name: "More" });
     expect(kebabs).toHaveLength(2);
@@ -154,14 +154,14 @@ describe("ProjectsSection grouped-mode nested menus", () => {
     const nestedMenus = menus.filter((menu) =>
       Boolean(menu.parentElement && menuOf(menu.parentElement)),
     );
-    // Active project rows, the Archived group, and the archived project rows.
+    // 活动项目行，存档组，存档项目行。
     expect(nestedMenus).toHaveLength(3);
     for (const menu of nestedMenus) {
       expect(menu.classList.contains("w-auto")).toBe(true);
       expect(menu.classList.contains("w-full")).toBe(false);
     }
 
-    // The outermost menu is not indented and keeps the primitive's full width.
+    // 最外侧菜单不缩入缩出并保持原始的全宽。
     const rootMenus = menus.filter((menu) => !nestedMenus.includes(menu));
     expect(rootMenus).toHaveLength(1);
     expect(rootMenus[0]?.classList.contains("w-full")).toBe(true);

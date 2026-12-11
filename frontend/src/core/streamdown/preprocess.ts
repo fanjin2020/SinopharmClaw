@@ -9,30 +9,30 @@ import { normalizeMermaidMarkdown } from "./mermaid";
 
 const MERMAID_BLOCK_HINT_RE = /mermaid/i;
 
-// marked's blockquote tokenizer (used by Streamdown to split content into
-// memoizable blocks) recurses once per nesting level and overflows the call
-// stack at roughly 2,000 levels, replacing the whole chat route with an error
-// page. 100 levels is far beyond any legitimate content while keeping a wide
-// margin below the crash threshold.
+// 标记的块引号符(被Stream down
+// 用来将内容分解为可记忆的块)每嵌入层一次
+// 重现，并溢出约2000个层的调用堆栈，以错
+// 误页取代整个聊天路径。 100个层远超任
+// 何合法内容，同时将宽差保持在相撞阈值下。
 const MAX_BLOCKQUOTE_DEPTH = 100;
 const DEEP_BLOCKQUOTE_HINT_RE = new RegExp(
   `^(?:[ \\t]*>){${MAX_BLOCKQUOTE_DEPTH + 1}}`,
   "m",
 );
-// Only up to 3 leading spaces can start a blockquote; 4+ (or a tab) is an
-// indented code block, where ">" runs are literal content.
+// 只有最多3个领先的空格才能启动块引出;4+(或标
+// 签)是一个缩入的代码块，其中">"运行为文字内容。
 const BLOCKQUOTE_PREFIX_RE = /^ {0,3}(?:[ \t]*>)+/;
 const CODE_FENCE_RE = /^ {0,3}(?:```|~~~)/;
 
-// marked's list tokenizer recurses once per nesting level too (list ->
-// blockTokens -> list -> ...). In the browser's tighter stack a deeply nested
-// list overflows during render and throws "Maximum call stack size exceeded"
-// from inside Streamdown's lexing useMemo (see issue #3393); on larger stacks
-// the same input instead goes quadratic and exhausts the heap. Each list level
-// requires at least ~2 columns of indentation, so capping leading whitespace at
-// 200 columns bounds the effective nesting near 100 levels — far beyond any
-// legitimate content while keeping marked safe. Anything indented past this is
-// pathological nesting, not prose or code.
+// 标记列表的符号符也重复一次每个嵌入层(列表 - >
+// blockTokens - > 列表 - >...). 在更紧的浏览器堆
+// 栈中，一个深嵌入层的列表在渲染过程中会溢出并从Streatown
+// 的法程 useMemo 中抛出"最大调用堆栈大小"(见问题#
+// 3393);在更大的堆栈上，相同的输入会四分五等地，并排出堆栈。
+// 需要至少~2一列缩入，所以将正白空间封入
+// 200列，将有效巢穴绑入100等高度——远远
+// 超出任何合法内容，同时保持标记的安全。任何
+// 缩入此段的都是病态巢穴，而不是道具或密码。
 const MAX_LIST_INDENT = 200;
 const DEEP_INDENT_HINT_RE = new RegExp(`^[ \\t]{${MAX_LIST_INDENT + 1},}`, "m");
 
@@ -49,8 +49,8 @@ export function capBlockquoteNesting(markdown: string): string {
         insideFence = !insideFence;
         return line;
       }
-      // ">" runs inside fenced or indented code blocks are literal text, not
-      // nesting — rewriting them would silently corrupt code content.
+      // ">"在被围或缩的代码块内运行是文字文字，
+      // 而不是筑巢——重写会无声地腐蚀代码内容。
       if (insideFence || INDENTED_CODE_RE.test(line)) {
         return line;
       }
@@ -86,8 +86,8 @@ export function capListNesting(markdown: string): string {
         insideFence = !insideFence;
         return line;
       }
-      // Indentation inside fenced code is literal layout (ASCII art, pasted
-      // source); collapsing it would corrupt the rendered block.
+      // 栅栏编码内的缩进是文字布局 ASCII
+      // 艺术，被粘贴的源。崩溃会腐蚀已提供的块。
       if (insideFence) {
         return line;
       }
@@ -100,8 +100,8 @@ export function capListNesting(markdown: string): string {
     .join("\n");
 }
 
-// Cap every runaway nesting construct that can take down a message render
-// before marked sees the content.
+// 覆盖每个能删除消息渲染的跑去的巢
+// 穴构造， 然后再被标记看到内容。
 export function capMarkdownNesting(markdown: string): string {
   return capListNesting(capBlockquoteNesting(markdown));
 }
@@ -151,16 +151,16 @@ function convertLatexDelimitersInLine(
     const two = line.slice(i, i + 2);
     const inInlineCode = inlineCodeDelimiterLength !== null;
 
-    // Consume escaped backslash as a unit — `\\` is never part of a math
-    // delimiter, so skip past both characters to avoid the second `\` being
-    // mis-paired with a following `(` or `[`.
+    // 康苏梅作为一个单位逃脱了反弹—— `\\` 从未是
+    // 数学分隔符的一部分，所以跳过两个字符以避免第二个
+    // `\` 被错误地配置以下 `(` 或减减 `[`.
     if (two === "\\\\" && !inInlineCode) {
       result += two;
       i += 2;
       continue;
     }
 
-    // Close an open math block
+    // 关闭打开的数学块
     if (!inInlineCode && currentBlock?.close === two) {
       result += currentBlock.replacement;
       currentBlock = null;
@@ -168,7 +168,7 @@ function convertLatexDelimitersInLine(
       continue;
     }
 
-    // Open a new math block
+    // 打开新的数学块
     if (!inInlineCode && !currentBlock && (two === "\\(" || two === "\\[")) {
       const isDisplay = two === "\\[";
       currentBlock = {
@@ -191,13 +191,13 @@ function convertLatexDelimitersInLine(
 }
 
 /**
- * Normalize common LLM LaTeX delimiters for remark-math.
+ * 使常用的 LLM LaTeX 标注符号规范化。
  *
- * remark-math recognizes `$...$` and `$$...$$`, but many models output
- * `\(...\)` and `\[...\]`. Convert those delimiters outside fenced/indented
- * code so KaTeX can render equations without corrupting code blocks. The
- * conversion is stateful across lines, because display math normally spans
- * several lines:
+ * 注释-math 识别 `$...$` 和 `$$...$$`,
+ * 但许多模型输出 `\(...\)` 和
+ * `\[...\]`. 转换这些被栅栏/缩放代码之外的分界
+ * 线，这样 KaTeX 就可以在不腐蚀代码块的情况下使等
+ * 式变出。转换是跨行状态的，因为显示数学通常跨越多行:
  *
  *   \[
  *   ...
@@ -262,15 +262,15 @@ function flattenDisplayMathBody(lines: string[]): string[] {
 }
 
 /**
- * Keep complete display-math blocks atomic for Streamdown.
+ * 保持完整的显示- math块原子化用于 Straw down。
  *
- * Streamdown first splits Markdown into render blocks with marked, then runs
- * react-markdown on each block. Multi-line `$$ ... $$` can be split before
- * remark-math sees the matching delimiters, especially in long numbered
- * responses. Compacting the content between the opening and closing `$$`
- * preserves the LaTeX semantics (visual line breaks still come from `\\`,
- * `aligned`, `matrix`, `cases`, etc.) while keeping the display-math block
- * atomic for Streamdown's splitter.
+ * 向下冲出先将Markdown拆分成有标记的成像块，然后在每
+ * 个块上运行反应-markdown. 多行 `$$... $$`
+ * 可以在评论-math看到相匹配的分界线之前被分解，特
+ * 别是在长号回放中。 将内容在开口和收尾之间收缩 `$$`
+ * 保留了 LaTeX 语义(视线分解仍然来自 `\\` ),
+ * `aligned`, `matrix`, `cases` 等)
+ * 同时为Streamdown分机保留了显示-math块原子。
  */
 export function compactDisplayMathBlocks(markdown: string): string {
   if (!markdown.includes("$$")) {
@@ -323,35 +323,35 @@ export function normalizeStreamdownMathMarkdown(markdown: string): string {
   return compactDisplayMathBlocks(normalizeLatexMathDelimiters(markdown));
 }
 
-// Regex matching any opening, closing, or self-closing internal marker tag.
-// e.g. <memory>, </memory>, <memory attr="x">, <memory/>
+// 匹配任何开口，关闭，或自闭的内部标记标记的正则。
+// e.g. < 记忆 >, /memory >, < 记忆atr="x", "memory/"
 const _INTERNAL_TAG_RE = new RegExp(
   `</?(?:${INTERNAL_MARKER_TAGS.join("|")})(?:\\s[^>]*)?/?>`,
   "g",
 );
 
-// Regex matching the start/end of a fenced code block (3+ backticks or tildes).
-// Captures the marker string so we can compare character and length.
+// 匹配被栅栏设置的代码块(3+后接或平板)的起/终起的正则ex.
+// 抓取标记字符串，这样我们就可以比较字符和长度。
 
 /**
- * Strip leaked system-internal HTML tags from markdown content.
+ * 脱去从被标记下的内容中泄露出系统内部 HTML 标记。
  *
- * Backend-injected markers like ``<memory>…</memory>`` can occasionally
- * reach the UI renderer (e.g. when a ``hide_from_ui`` reminder leaks through
- * the filter).  React's DOM renderer logs "unrecognized tag" console errors
- * for unknown HTML elements.  This function strips the tag markers while
- * preserving the inner content — unlike {@link stripInternalMarkers} in
- * ``utils.ts``, which removes the entire block.
+ * 后端插入的标记， 如 ``<memory>…</memory>`` 偶尔
+ * 可以到达 UI 出纳器(e.g时 ``hide_from_ui`` 提醒
+ * 通过过滤器泄露). React's DOM 渲染器日志“ 未知标签” 控
+ * 制台错误， 未知 HTML 元素。 此函数在保留内在内容的同时会去除标记。
+ * 与 QQlink 不同。 stripInternalMarkers进
+ * ``utils.ts``,它去除整个块。
  *
- * Code-aware: tags inside fenced code blocks (````` `````) and indented code
- * blocks (4-space indent) are left untouched, so user-written meta-discussions
- * about the memory system are not silently stripped.
+ * 代码意识:被围的代码块 ````` ````` 和
+ * 缩入的代码块(4-空格缩入)内部的标记未被触及，
+ * 因此用户所写的关于记忆系统的元讨论没有默默地剥离。
  *
- * Fence tracking is marker-aware (tracking the opening character and run
- * length) so that a tilde-fenced block containing a shorter backtick run, or a
- * 4-backtick block containing a 3-backtick run, does not prematurely close the
- * fence. A fence line that carries an info string never closes one either, so
- * a `` ```python `` line inside a plain ``` fence stays sample code.
+ * 栅栏跟踪是标记-意识(跟踪开口字符并跑长),这样包含较
+ * 短回转跑的被打出栅栏的平板块，或者包含3回转跑的4回转
+ * 栅栏块不会过早地关闭栅栏。 带信息串的栅栏线也永远不会关
+ * 闭，所以一个 `` ``` 蟒蛇
+ * `` line inside a plain ``` 栅栏会保留样本代码。
  */
 export function stripLeakedSystemTags(markdown: string): string {
   const lines = markdown.split("\n");
@@ -363,14 +363,14 @@ export function stripLeakedSystemTags(markdown: string): string {
       if (fenceMatch) {
         const marker = fenceMatch[1]!;
         if (fenceMarker === null) {
-          // Opening a fenced code block
+          // 打开一个有栅栏的代码块
           fenceMarker = marker;
         } else if (isClosingFence(line, fenceMarker)) {
-          // Closing fence: same character, at least as long, no info string
+          // 关闭栅栏: 相同的字符， 至少要长， 没有信息字符串
           fenceMarker = null;
         }
-        // Otherwise: different fence type or shorter run inside a fence
-        // (e.g. ``` inside ~~~~, or `` inside `````) — stay inside.
+        // 否则:不同围栏类型或较短的围栏内跑 e.g.
+        // ``` inside ~~~~, or `` )——留在围栏内。
         return line;
       }
       if (fenceMarker !== null || INDENTED_CODE_RE.test(line)) {

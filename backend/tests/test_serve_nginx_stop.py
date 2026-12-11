@@ -67,10 +67,10 @@ _is_repo_nginx_pid 12345
 
 
 def test_repo_nginx_pid_accepts_macos_rewritten_master_command(tmp_path):
-    # The simulated macOS ps line embeds POSIX-form paths no matter which host
-    # runs this test, so build the fixture with forward slashes explicitly;
-    # on Windows a Path would render with backslashes and never match the
-    # "$root"/docker/nginx/... pattern the shell function greps for.
+    # 模拟 macOS ps行嵌入 POSIX -不管由哪个主机
+    # 进行这项测试，都形成路径，因此用前向斜线明确构建测试夹具;
+    # 在 Windows 上，路径将使用回击来渲染，而永远无法匹配 " $root
+    # " /docker/nginx/... 外壳函数greps的图案。
     repo_root = (tmp_path / "deer-flow").as_posix()
     nginx_conf = f"{repo_root}/docker/nginx/nginx.local.conf"
 
@@ -82,7 +82,7 @@ def test_repo_nginx_pid_accepts_macos_rewritten_master_command(tmp_path):
 
 
 def test_repo_nginx_pid_accepts_bind_host_rendered_config(tmp_path):
-    # With BIND_HOST set, nginx-local-conf.sh starts nginx on temp/nginx.local.conf.
+    # 使用 BIND_HOST 设定， nginx-local-conf.sh 在临时/ nginx.local.conf 上开始nginx.
     repo_root = (tmp_path / "deer-flow").as_posix()
     nginx_conf = f"{repo_root}/temp/nginx.local.conf"
 

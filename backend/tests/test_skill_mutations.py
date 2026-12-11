@@ -302,7 +302,7 @@ async def test_recovery_classifies_disk_without_replaying(host, monkeypatch, dis
     if expected == "NEEDS_REPAIR":
         with pytest.raises(HostCapabilityError, match="NEEDS_REPAIR"):
             host.recovery.recover_owner("owner")
-        host.recovery.recover_all()  # A broken owner must not take down startup.
+        host.recovery.recover_all()  # 断取出家不得取下起起。
 
 
 @pytest.mark.asyncio
@@ -664,7 +664,7 @@ async def test_interrupted_check_clears_lease_without_caching_unavailable(host, 
     with host.sessions() as session:
         assert session.get(SkillProposalRow, proposal.proposal_id).check_result is None
         attempts = session.scalars(select(SkillScanAttemptRow)).all()
-        assert len(attempts) == 1  # Interrupted scans still consume cost quota.
+        assert len(attempts) == 1  # 中断的扫描仍然消耗成本配额。
         assert attempts[0].lease_until == 0
     host.scanner.scan = scan
     assert (await host.service.check(proposal_id=proposal.proposal_id)).decision == "allow"

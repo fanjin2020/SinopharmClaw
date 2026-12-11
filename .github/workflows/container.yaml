@@ -7,10 +7,10 @@ on:
 
 jobs:
   verify-versions:
-    # Gate the release: every version source must match the v* tag. A forgotten
-    # bump in Chart.yaml, pyproject.toml, or package.json, or a stale
-    # backend/uv.lock, fails here and skips all image builds. See
-    # scripts/verify_versions.sh.
+    # 打开发布: 每个版本源头必须匹配 v* 标记。 被遗忘的出错
+    # Chart.yaml、 pyproject.toml 或 package.json
+    # 或 stale后端/ uv.lock, 在此失败， 并跳过
+    # 所有图像构建。 请参看脚本/ verify_versions.sh。
     uses: ./.github/workflows/verify-versions.yml
 
   backend-container:
@@ -52,10 +52,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Bake the `postgres` extra into the published image so multi-replica
-          # deployments (K8s/Helm) can use shared Postgres persistence instead of
-          # file-based SQLite. sqlite/redis-only single-replica setups still work;
-          # this only adds the Postgres driver. See backend/Dockerfile `UV_EXTRAS`.
+          # 烧掉 `postgres` 额外输入已发布的图像， 因此多重置部署(
+          # K8s/ Helm) 可以使用共享 Postgres 持久性而不是
+          # 基于文件 SQLite. sqlite/redis-只使用单发装置;
+          # 仅添加 Postgres 驱动程序。请参见后端/ Dockerfile `UV_EXTRAS`。
           build-args: |
             UV_EXTRAS=postgres
 

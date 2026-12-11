@@ -13,7 +13,7 @@ from urllib.parse import quote
 try:
     import requests
 except ImportError:
-    # Fallback to urllib if requests not available
+    # 回退至 urlib( 如果请求不可用)
     import urllib.error
     import urllib.parse
     import urllib.request
@@ -252,7 +252,7 @@ class GitHubAPI:
                 else:
                     lines.append(f"{indent}{name}")
 
-        return "\n".join(lines[:100])  # Limit output
+        return "\n".join(lines[:100])  # 限制输出
 
     def summarize_repo(self, owner: str, repo: str) -> Dict:
         """
@@ -281,23 +281,23 @@ class GitHubAPI:
             "topics": info.get("topics", []),
         }
 
-        # Add languages
+        # 添加语言
         try:
             summary["languages"] = self.get_languages(owner, repo)
         except Exception:
             summary["languages"] = {}
 
-        # Add contributor count
+        # 添加贡献者数
         try:
             contributors = self.get_contributors(owner, repo, limit=1)
-            # GitHub returns Link header with total, but we approximate
+            # GitHub 返回链接头和总， 但我们大致
             summary["contributor_count"] = len(
                 self.get_contributors(owner, repo, limit=100)
             )
         except Exception:
             summary["contributor_count"] = "N/A"
 
-        # Latest release
+        # 最近发布
         try:
             releases = self.get_releases(owner, repo, limit=1)
             if releases:

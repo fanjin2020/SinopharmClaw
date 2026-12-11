@@ -42,7 +42,7 @@
         position: relative;
       }
 
-      /* Animated background particles */
+      /* 动画背景粒子 */
       .bg-particles {
         position: fixed;
         top: 0;
@@ -80,7 +80,7 @@
         }
       }
 
-      /* Weather effects container */
+      /* 天气影响容器 */
       .weather-effects {
         position: fixed;
         top: 0;
@@ -92,7 +92,7 @@
         overflow: hidden;
       }
 
-      /* Sun rays for sunny weather */
+      /* 阳光照耀阳光的天气 */
       .sun-rays {
         position: absolute;
         top: -50%;
@@ -123,7 +123,7 @@
         }
       }
 
-      /* Rain drops */
+      /* 降雨量减少 */
       .rain-drop {
         position: absolute;
         width: 2px;
@@ -150,7 +150,7 @@
         }
       }
 
-      /* Snow flakes */
+      /* 雪片片块 */
       .snow-flake {
         position: absolute;
         width: 8px;
@@ -174,7 +174,7 @@
         }
       }
 
-      /* Main container */
+      /* 主要集装箱 */
       .container {
         position: relative;
         z-index: 10;
@@ -185,7 +185,7 @@
         perspective: 1200px;
       }
 
-      /* Liquid Glass Weather Card */
+      /* 液态玻璃气象卡 */
       .weather-card {
         width: 380px;
         padding: 40px;
@@ -206,7 +206,7 @@
         overflow: hidden;
       }
 
-      /* Liquid shine effect */
+      /* 液体发光效应 */
       .weather-card::before {
         content: "";
         position: absolute;
@@ -233,7 +233,7 @@
         }
       }
 
-      /* Inner glow */
+      /* 内光 */
       .weather-card::after {
         content: "";
         position: absolute;
@@ -249,7 +249,7 @@
         z-index: -1;
       }
 
-      /* Weather icon container */
+      /* 天气图标容器 */
       .weather-icon {
         width: 140px;
         height: 140px;
@@ -259,7 +259,7 @@
         transform: translateZ(40px);
       }
 
-      /* Sun icon */
+      /* 太阳图标 */
       .icon-sun {
         position: absolute;
         width: 100%;
@@ -344,7 +344,7 @@
         }
       }
 
-      /* Rain icon */
+      /* 雨图标 */
       .icon-rain {
         position: absolute;
         width: 100%;
@@ -437,7 +437,7 @@
         }
       }
 
-      /* Snow icon */
+      /* 雪花图标 */
       .icon-snow {
         position: absolute;
         width: 100%;
@@ -534,7 +534,7 @@
         }
       }
 
-      /* Weather info */
+      /* 天气信息 */
       .weather-info {
         text-align: center;
         transform: translateZ(30px);
@@ -609,7 +609,7 @@
         letter-spacing: 1px;
       }
 
-      /* Control buttons */
+      /* 控制按钮 */
       .controls {
         display: flex;
         gap: 20px;
@@ -678,7 +678,7 @@
           inset 0 1px 1px var(--glass-highlight);
       }
 
-      /* Deerflow signature */
+      /* 衰减签名 */
       .deerflow-signature {
         position: fixed;
         bottom: 25px;
@@ -731,17 +731,17 @@
     </style>
   </head>
   <body>
-    <!-- Background particles -->
+    <!-- 背景颗粒 -->
     <div class="bg-particles" id="bgParticles"></div>
 
-    <!-- Weather effects -->
+    <!-- 天气影响 -->
     <div class="weather-effects" id="weatherEffects">
       <div class="sun-rays"></div>
     </div>
 
-    <!-- Main container -->
+    <!-- 主要集装箱 -->
     <div class="container">
-      <!-- Weather Card -->
+      <!-- 天气卡( E) -->
       <div class="weather-card" id="weatherCard">
         <div class="location">
           <svg class="location-icon" viewBox="0 0 24 24">
@@ -809,7 +809,7 @@
         </div>
       </div>
 
-      <!-- Control Buttons -->
+      <!-- 控制按钮 -->
       <div class="controls">
         <button
           class="weather-btn active"
@@ -827,13 +827,13 @@
       </div>
     </div>
 
-    <!-- Deerflow Signature -->
+    <!-- 衰竭签名 -->
     <a href="https://deerflow.tech" target="_blank" class="deerflow-signature"
       >✦ Deerflow</a
     >
 
     <script>
-      // Weather data
+      // 天气数据
       const weatherData = {
         sunny: {
           temp: "72°",
@@ -870,17 +870,17 @@
       const wind = document.getElementById("wind");
       const uvIndex = document.getElementById("uvIndex");
 
-      // Icon elements
+      // 图标元素
       const iconSun = document.getElementById("iconSun");
       const iconRain = document.getElementById("iconRain");
       const iconSnow = document.getElementById("iconSnow");
 
-      // Button elements
+      // 按钮元素
       const btnSunny = document.getElementById("btnSunny");
       const btnRainy = document.getElementById("btnRainy");
       const btnSnowy = document.getElementById("btnSnowy");
 
-      // 3D Tilt effect
+      // 3D 倾斜效果
       let bounds;
 
       function rotateToMouse(e) {
@@ -903,7 +903,7 @@
                 scale3d(1.02, 1.02, 1.02)
             `;
 
-        // Dynamic shadow based on tilt
+        // 以倾斜为基础的动态阴影
         const shadowX = center.x / -10;
         const shadowY = center.y / -10 + 25;
         weatherCard.style.boxShadow = `
@@ -928,11 +928,11 @@
       weatherCard.addEventListener("mouseleave", resetTilt);
       window.addEventListener("resize", () => (bounds = null));
 
-      // Set weather function
+      // 设置天气函数
       function setWeather(type) {
         const data = weatherData[type];
 
-        // Update text with animation
+        // 以动画更新文本
         temperature.style.opacity = "0";
         condition.style.opacity = "0";
 
@@ -947,7 +947,7 @@
           condition.style.opacity = "1";
         }, 250);
 
-        // Update icons
+        // 更新图标
         iconSun.classList.remove("active");
         iconRain.classList.remove("active");
         iconSnow.classList.remove("active");
@@ -958,11 +958,11 @@
           if (type === "snowy") iconSnow.classList.add("active");
         }, 200);
 
-        // Update background weather effects
+        // 更新背景天气影响
         document.body.className = "";
         document.body.classList.add(data.bgClass);
 
-        // Update buttons
+        // 更新按钮
         btnSunny.classList.remove("active");
         btnRainy.classList.remove("active");
         btnSnowy.classList.remove("active");
@@ -971,13 +971,13 @@
         if (type === "rainy") btnRainy.classList.add("active");
         if (type === "snowy") btnSnowy.classList.add("active");
 
-        // Update weather effects
+        // 更新天气影响
         updateWeatherEffects(type);
       }
 
-      // Create weather effects
+      // 创建天气效应
       function updateWeatherEffects(type) {
-        // Clear existing effects
+        // 清除现有效果
         const existingEffects = weatherEffects.querySelectorAll(
           ".rain-drop, .snow-flake",
         );
@@ -1006,7 +1006,7 @@
         }
       }
 
-      // Create background particles
+      // 创建背景粒子
       function createParticles() {
         const container = document.getElementById("bgParticles");
         for (let i = 0; i < 30; i++) {

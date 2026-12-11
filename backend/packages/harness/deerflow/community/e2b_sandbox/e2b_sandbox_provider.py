@@ -92,32 +92,32 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# ── Defaults ─────────────────────────────────────────────────────────────
-DEFAULT_TEMPLATE = "code-interpreter-v1"  # the public e2b code-interpreter template
-DEFAULT_IDLE_TIMEOUT = 1800  # 30 minutes; passed to ``Sandbox.set_timeout``.
+# 默认 {}
+DEFAULT_TEMPLATE = "code-interpreter-v1"  # 公共e2b 代码解释模板
+DEFAULT_IDLE_TIMEOUT = 1800  # 30分钟。通过 ``Sandbox.set_timeout``.
 DEFAULT_REPLICAS = 3
-DEFAULT_OVERFLOW_POLICY = "wait"  # wait | reject | burst
-DEFAULT_ACQUIRE_TIMEOUT = 30  # seconds for wait policy
+DEFAULT_OVERFLOW_POLICY = "wait"  # 等待拒绝, 爆炸
+DEFAULT_ACQUIRE_TIMEOUT = 30  # 等待策略的秒数
 DEFAULT_RECONCILIATION_INTERVAL_SECONDS = 60.0
 DEFAULT_RECONCILIATION_GRACE_SECONDS = 120.0
 DEFAULT_RECONCILIATION_ORPHAN_TTL_SECONDS = 3600.0
 DEFAULT_RECONCILIATION_MAX_PAGES = 10
 DEFAULT_RECONCILIATION_MAX_ITEMS = 200
 DEFAULT_RECONCILIATION_MAX_SECONDS = 15.0
-# Twice the E2B SDK's 60-second create request timeout. Short ownership lease
-# settings must not make an in-flight create look abandoned.
+# 两次 E2B SDK 的60秒创建请求超时。短
+# 所有权租赁设置决不能让飞行中创建的外观被放弃。
 MIN_CAPACITY_RESERVATION_SECONDS = 120.0
-# Hard upper bound for ``set_timeout`` (e2b currently caps at 24h on the
-# free plan; passing an excessive value is rejected by the control-plane).
+# 硬上方绑定为 ``set_timeout`` (e2b
+# 目前封顶为自由计划中的24h;过量的值被控制平面所拒绝。
 MAX_E2B_TIMEOUT = 24 * 60 * 60
-# These limits bound one E2B mount.
+# 这些限制约束在一 E2B 上架。
 _MAX_MOUNT_FILE_SIZE = 100 * 1024 * 1024
 _MAX_MOUNT_TOTAL_SIZE = 512 * 1024 * 1024
 _MAX_MOUNT_FILES = 2000
-# These limits bound all uploads during one sandbox creation pass.
+# 这些限制在一次沙箱创作通关时将所有上传内容绑定。
 _MAX_MOUNT_PASS_TOTAL_BYTES = 512 * 1024 * 1024
 _MAX_MOUNT_PASS_FILES = 2000
-# Deadline checks stop preflight work and new writes. Active SDK writes finish.
+# 截止日期检查停止飞行前的工作和新写作。 活动 SDK 写作结束。
 _MOUNT_PASS_DEADLINE_SECONDS = 120
 
 
@@ -137,10 +137,10 @@ class _MountTreeLimitExceeded(ValueError):
     """A source tree exceeds a per-file or per-tree capacity cap."""
 
 
-# Recursive skill projection replacement must never target an operating-system
-# tree. The configured E2B home is handled separately: an isolated descendant
-# such as /home/user/skills is supported, while the home directory itself and
-# every ancestor remain protected.
+# 递归技能投影替换决不能瞄准操作系统树。 配
+# 置的 E2B 家被单独处理:支持像
+# /home/user/skills 这样的孤立后
+# 人，而家目录本身和每个祖先都仍然受到保护。
 _E2B_PROTECTED_SYSTEM_TREES = frozenset(
     PurePosixPath(path)
     for path in (
@@ -260,8 +260,8 @@ class _MountUploadBudget:
             raise _MountPassLimitExceeded(_mount_deadline_reason(self.deadline_seconds))
 
 
-# Metadata keys we attach to every sandbox so we can discover ours via
-# ``Sandbox.list(query={...})`` from any gateway process.
+# 元数据密钥，我们每件沙箱都附上，这样我们就可以通过任何网关过程发现
+# 我们的 ``Sandbox.list(query={...})``.
 META_KEY_USER = "deer_flow_user"
 META_KEY_THREAD = "deer_flow_thread"
 META_KEY_PROVIDER = "deer_flow_provider"
@@ -304,55 +304,55 @@ class ReconciliationStats:
 class E2BSandboxProvider(SandboxProvider):
     """Sandbox provider backed by the e2b code-interpreter cloud SDK."""
 
-    # e2b sandboxes are remote: there is no shared host filesystem with the
-    # gateway, so the framework must explicitly sync uploaded files (the
-    # remote backend in AioSandboxProvider sets the same flag).
+    # e2b 沙箱是远程的:没有与网关共享的主机文件系统，
+    # 因此框架必须明确同步上传的文件(
+    # AioSandboxProvider 中的远程后端设置了同一种旗帜).
     uses_thread_data_mounts = False
     needs_upload_permission_adjustment = True
     supports_agent_skill_isolation = True
 
-    # ── Construction & config ────────────────────────────────────────────
+    # 建筑配置
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._lifecycle_locks: dict[tuple[str, str], tuple[threading.RLock, int]] = {}
-        # Active sandboxes, keyed by DeerFlow-side sandbox id (== e2b id).
+        # 以 DeerFlow 沙箱 ID 作为键保存活动沙箱，该值与 e2b ID 相等。
         self._sandboxes: dict[str, E2BSandbox] = {}
-        # (user_id, thread_id, skills_root) -> sandbox id for fast in-process
-        # lookup. The provider snapshots the root at startup, but keeping it in
-        # the key makes the identity boundary explicit and fail-safe.
+        # user_id, thread_id, skills_root
+        # - > 沙箱 id用于快速的入行过程中的搜索。 提供方在启动时将
+        # 根进行快取快取，但将其保存在键上，使得身份边界清晰而可避免故障。
         self._thread_sandboxes: dict[tuple[str, str, str], str] = {}
-        # Per-(user,thread,skills_root) serializer for acquire() and release() state
-        # transitions without holding the provider-wide lock across remote IO.
-        # VM lifecycle IO uses separate locks that remain usable at shutdown.
-        # Lock order: thread, VM, _lock.
+        # 用户会话,skills_root用于获取()和释放()
+        # 状态过渡的序列器，而不将全供应商的锁锁定在远程上 IO.
+        # VM 生命周期 IO 使用单独锁，在关闭时仍可使用。
+        # 锁令: 会话， VM,_lock.
         self._acquire_serializer: AcquireSerializer[tuple[str, str, str]] = AcquireSerializer(thread_name_prefix="e2b-sandbox-lock-wait")
-        # Mount upload results keyed by sandbox id. Survives warm-pool
-        # reclaim so the result is available after reconnect.
+        # 上载结果按沙箱 id键。 幸存的温暖
+        # 池回收， 其结果在重新连接后可以得到。
         self._mount_results: dict[str, MountUploadResult] = {}
-        # Warm pool: released sandboxes whose remote micro-VM is still alive.
-        # ``OrderedDict`` maintains insertion / move_to_end order for LRU.
+        # 暖池:出道沙箱，其远程微- VM 还活。
+        # ``OrderedDict`` 保持 LRU 的插入顺序 / move_to_end。
         self._warm_pool: OrderedDict[str, tuple[str, float]] = OrderedDict()
-        # Evictions with unknown remote state. Each id keeps its transition
-        # slot until a later eviction attempt confirms destruction.
+        # 远地驱逐，每个身份证明都保留其过渡
+        # 时间，直到后来的驱逐尝试证实破坏。
         self._eviction_tombstones: set[str] = set()
-        # IDs currently reconnecting or stopping. This grants one retry owner
-        # to each tombstone and prevents a second call from freeing its slot.
+        # 身份证明当前重新连接或停止。 这允许每个墓碑
+        # 有一个重试主人， 并阻止第二次通话解开其空档。
         self._evictions_in_progress: set[str] = set()
-        # Remote IDs that are between tracked lifecycle states. Shutdown uses
-        # this set to retain cleanup visibility during remote calls.
+        # 位于跟踪生命周期状态之间的远程ID。 关
+        # 闭使用此设置来保留远程呼叫时的清理能见度。
         self._remote_ops_in_progress: set[str] = set()
-        # Discovery can find a VM that another Gateway still uses.
-        # Shutdown closes these clients but does not destroy their VMs.
+        # 发现者可以找到另一个网关仍在使用的 VM.
+        # 关闭关闭这些客户端，但不会摧毁他们的VM.
         self._unowned_remote_ops_in_progress: set[str] = set()
-        # In-flight creates that have reserved capacity but not yet committed
-        # to ``_sandboxes``.  Guarded by ``_lock``.
+        # 飞行中产生保留能力但尚未承诺 ``_sandboxes``
+        # 的飞机，由 ``_lock`` 守卫。
         self._reserved_slots = 0
         self._transitioning_slots = 0
         self._capacity_cond = threading.Condition(self._lock)
         self._shutdown_called = False
-        # Keep admission fenced if shutdown has to retry after a bounded
-        # maintenance-thread join times out.
+        # 如果在有限度的维护线连接后必须
+        # 重新试验，请继续设置入场栅栏。
         self._shutdown_cleanup_pending = False
         self._owned_sandbox_ids: set[str] = set()
         self._acquire_inflight: set[str] = set()
@@ -448,8 +448,8 @@ class E2BSandboxProvider(SandboxProvider):
             "acquire_timeout": acquire_timeout,
             "burst_limit": burst_limit,
             "mounts": _opt("mounts") or [],
-            # $VARS in config.yaml are already resolved by AppConfig.resolve_env_variables;
-            # resolving again would rewrite a secret that itself starts with $.
+            # $VARS 内 config.yaml 已经解决 AppConfig.resolve_env_variables;
+            # 重新解决将重写一个以美元开头的秘密。
             "environment": dict(_opt("environment") or {}),
             "ownership": _opt("ownership"),
             "stream_bridge": getattr(app_config, "stream_bridge", None),
@@ -506,7 +506,7 @@ class E2BSandboxProvider(SandboxProvider):
         """Return the e2b SDK Sandbox class."""
         return E2BClientSandbox
 
-    # ── Identity helpers ────────────────────────────────────────────────
+    # 身份助手身份助理
 
     @staticmethod
     def _effective_acquire_user_id(user_id: str | None) -> str:
@@ -543,7 +543,7 @@ class E2BSandboxProvider(SandboxProvider):
         token = metadata.get(META_KEY_CAPACITY_RESERVATION)
         return token if isinstance(token, str) and token else None
 
-    # ── Signal / shutdown handling ───────────────────────────────────────
+    # ++ 信号/关闭处理 ++
 
     def _shutdown_at_exit(self) -> None:
         """Best-effort process-exit cleanup without turning a retryable timeout into an atexit error."""
@@ -584,8 +584,8 @@ class E2BSandboxProvider(SandboxProvider):
                 signal.signal(signum, signal.SIG_DFL)
                 signal.raise_signal(signum)
 
-        # A host that owns shutdown (the Gateway lifespan) drains runs before
-        # tearing sandboxes down; SIGHUP keeps the fallback uvicorn lacks.
+        # 拥有停机网关年寿命)排水管的宿主会先倒地沙箱年);而
+        # SIGHUP 年)则会保持回退年)乌维克纳的缺水。
         sig_names = ("SIGHUP",) if host_owns_sandbox_shutdown() else ("SIGTERM", "SIGINT", "SIGHUP")
         for sig_name in sig_names:
             sig = getattr(signal, sig_name, None)
@@ -628,8 +628,8 @@ class E2BSandboxProvider(SandboxProvider):
         return await loop.run_in_executor(self._acquire_executor, acquire)
 
     def _acquire_internal(self, thread_id: str | None, *, user_id: str) -> str:
-        # The serializer may have queued this caller before shutdown started.
-        # Recheck admission after the wait and before any cache/reclaim path.
+        # 序列器可能已经排队了这个呼叫器，然后才开始关闭。
+        # 等待后和缓存/重取路径之前重新检查录入。
         self._raise_if_shutting_down()
         if thread_id:
             cached = self._reuse_in_process_sandbox(thread_id, user_id=user_id)
@@ -655,16 +655,16 @@ class E2BSandboxProvider(SandboxProvider):
                 return None
             sandbox = self._sandboxes.get(sid)
             if sandbox is None:
-                # The mapping pointed at a dead entry — clean it up.
+                # 地图指一死入——清理。
                 self._thread_sandboxes.pop(key, None)
                 return None
 
-        # Drop the cached entry if the e2b VM has been reaped (control-plane
-        # idle-timeout, manual pause, etc.).  We learn about this either via
-        # ``execute_command`` flipping ``is_dead`` from a previous tool call,
-        # or by an explicit ping below — without this check the agent loops
-        # for ever on "sandbox not found" errors before the next acquire
-        # finally rebuilds the sandbox.
+        # 如果 e2b, 则放弃缓存条目 VM 已经收割(
+        # 控制飞机闲置时空、手动暂停等)。
+        # ``execute_command`` 翻转 ``is_dead``
+        # 上一个工具调用，或下面有一条明确的音符，
+        # 不检查智能体循环永远"沙箱在下次获取前未找到错误
+        # 终于重建了沙箱。
         if sandbox.is_dead or not sandbox.ping():
             logger.warning(
                 "In-process e2b sandbox %s is dead (reaped by e2b control plane); evicting cache so acquire() can rebuild a fresh sandbox",
@@ -674,8 +674,8 @@ class E2BSandboxProvider(SandboxProvider):
                 self._sandboxes.pop(sid, None)
                 self._thread_sandboxes.pop(key, None)
             self._forget_mount_result(sid)
-            # The lease renewer would otherwise keep re-claiming this lease
-            # until shutdown: no later path sees the ID again.
+            # 否则，续租者将不断重新要求租约，直
+            # 到停业:以后不再看到 ID 租约。
             self._release_ownership(sid)
             try:
                 sandbox.close()
@@ -688,8 +688,8 @@ class E2BSandboxProvider(SandboxProvider):
             self._refresh_remote_timeout(sandbox.client)
         except Exception as e:  # pragma: no cover - defensive
             logger.debug("Failed to refresh timeout on reuse: %s", e)
-        # Shutdown may have started while the remote ping/timeout refresh was
-        # in flight. Do not publish or expose this cached client after admission
+        # 远程平调/ 超时更新正在飞行时可能已经开始
+        # 关闭。 请在启用后不要公布或曝光此缓存客户端
         # closes.
         self._raise_if_shutting_down()
         self._publish_ownership(sid)
@@ -751,7 +751,7 @@ class E2BSandboxProvider(SandboxProvider):
                 target_id,
             )
             self._forget_mount_result(target_id)
-            # The warm entry's lease would outlive it; see the in-process reuse path.
+            # 温和的入室租赁会超过它。 查看在流程中的再利用路径。
             self._release_ownership(target_id)
             self._complete_transition_remote_op(target_id, remote_destroyed=True)
             return None
@@ -938,23 +938,23 @@ class E2BSandboxProvider(SandboxProvider):
         )
         return target_id
 
-    # ── Capacity reservation ──────────────────────────────────────────────
+    # 能力保留
     #
-    # Every sandbox holds one *slot*.  A slot is in exactly one of four states:
+    # 每个沙箱都有一个相差数*。一个相差数正好在四个相差数中的一个:
     #
-    #   reserved      _reserved_slots             create in flight, not yet in _sandboxes
-    #   active        _sandboxes                  serving a thread
-    #   warm          _warm_pool                  released, parked for reuse
-    #   transitioning _transitioning_slots        being moved between states
+    #   保留 _reserved_slots 在飞行中创建，尚未在
+    #   _sandboxes 活动 _sandboxes 任职人员
+    #   a 会话温暖 _warm_pool 释放， 停放用于再利用过
+    #   渡 _transitioning_slots 正在州际移动中
     #
-    # Total = _reserved_slots + len(_sandboxes) + len(_warm_pool) + _transitioning_slots
+    # 共计= _reserved_slots+ len_sandboxes+ len_warm_pool+ _transitioning_slots
     #
-    # The ``transitioning`` bucket closes the window where a sandbox has been
-    # removed from ``_sandboxes`` (or ``_warm_pool``) but not yet parked in its
-    # destination.  Without it, ``_release_internal`` (active → warm),
-    # ``_reclaim_warm_pool_sandbox`` (warm → active), and ``_evict_oldest_warm``
-    # (warm → destroyed) all temporarily appear to have *zero* slots occupied,
-    # letting a concurrent acquire reserve a new slot and exceed the configured
+    # 电话 ``transitioning`` 桶会关闭窗口， 在那里沙箱已被删除
+    # ``_sandboxes`` (或 ) 国家 ``_warm_pool``但没有它，
+    # ``_release_internal`` (活性 ~ 温暖 )
+    # ``_reclaim_warm_pool_sandbox`` (温活 ),并
+    # ``_evict_oldest_warm`` (温暖被摧毁 ) 暂时看来，所有位置都占据了零*个位置,
+    # 允许同时获取新位置并超过配置
     # ``replicas``.
 
     def _total_capacity_used_locked(self) -> int:
@@ -1364,18 +1364,18 @@ class E2BSandboxProvider(SandboxProvider):
             self._complete_reserved_remote_op(sandbox_id, remote_destroyed=remote_destroyed)
             raise
 
-        # Materialise DeerFlow's virtual path layout (/mnt/user-data/...) inside
-        # the e2b VM. Without this step shell commands the agent emits — which
-        # use the same /mnt/user-data prefix as LocalSandbox / AioSandbox — fail
-        # with PermissionError because /mnt is owned by root in the e2b
-        # template. See the path-mapping note in :class:`E2BSandbox`.
+        # 物质化 DeerFlow虚拟路径布局( N)/mnt/user-data/...e2b
+        # 内 VM。没有此步骤外壳命令智能体输出——使用相同的
+        # /mnt/user-data 前缀为 LocalSandbox / AioSandbox
+        # 失败 PermissionError 因为 /mnt 由 root 所拥
+        # 有。 请参看 : class 中的路径映射注释 :`E2BSandbox`.
         bootstrap_error, remote_destroyed = self._bootstrap_or_discard(client, sandbox_id)
         if bootstrap_error is not None:
             self._complete_reserved_remote_op(sandbox_id, remote_destroyed=remote_destroyed)
             raise RuntimeError(f"Failed to bootstrap e2b sandbox {sandbox_id}") from bootstrap_error
 
-        # One-shot mount uploads.  e2b has no host bind-mount, so we copy
-        # files from ``host_path`` into ``container_path`` at sandbox start.
+        # 一发挂载上传。 e2b没有主机绑定挂载，所以我们从 ``host_path``
+        # 复制文件到 ``container_path`` 开始沙箱。
         mount_result: MountUploadResult | None = None
         try:
             mount_result = self._apply_mounts(client, user_id=user_id, thread_id=thread_id)
@@ -1389,9 +1389,9 @@ class E2BSandboxProvider(SandboxProvider):
         sandbox = E2BSandbox(id=sandbox_id, client=client, home_dir=self._config["home_dir"])
         sandbox.mount_upload_result = mount_result
 
-        # Commit atomically.  If the provider shut down during bootstrap or
-        # mounts, kill the VM rather than parking it under ``_sandboxes``
-        # where the next shutdown won't see it.
+        # 进行解剖。如果提供方在靴子或上架时关闭，则
+        # 杀死 VM 而不是停放在 ``_sandboxes``
+        # 下，因为下一次关闭时看不到它。
         should_kill = False
         with self._lock:
             if self._shutdown_called:
@@ -1676,8 +1676,8 @@ class E2BSandboxProvider(SandboxProvider):
         for sandbox_id, entry in expired:
             with self._sandbox_lifecycle(sandbox_id):
                 with self._lock:
-                    # A reclaim/release or ownership publication may have won
-                    # while this sweep waited. Never clean up its newer lease.
+                    # 重新开垦/发行或所有权出版物可能在这一扫
+                    # 荡等待期间获胜。 永远不要清理其新租赁。
                     if self._warm_pool.get(sandbox_id) is not entry or sandbox_id in self._acquire_inflight or sandbox_id in self._sandboxes:
                         continue
                     self._warm_pool.pop(sandbox_id)
@@ -1691,15 +1691,15 @@ class E2BSandboxProvider(SandboxProvider):
         deadline = time.monotonic() + float(self._config["reconciliation_max_seconds"])
         stats = ReconciliationStats()
         self._sweep_expired_warm_entries()
-        # Keep actively-used VMs alive: their remote TTL is set at acquire /
-        # reuse / release, but a single turn may outlive ``idle_timeout``.
-        # Refresh through the cached client — never ``connect()`` — so
-        # warm-pool entries are untouched and still expire on schedule.
+        # 保持积极使用的VMs活性:它们的远程 TTL 设定在获取/再利
+        # 用/放出时，但一次转会活性 ``idle_timeout``.
+        # 通过缓存客户端刷新——永远 ``connect()``
+        # ——所以温池条目没有被移动，仍然会按期过期。
         with self._lock:
             active_sandboxes = list(self._sandboxes.items())
-        # Preserve connect()'s previous 300s floor, and leave room for another
-        # reconciliation pass plus its sleep when the configured cadence is
-        # longer. The idle timeout still governs release into the warm pool.
+        # 保存连接() 之前的 300 层， 并留有空间进行
+        # 另一个调节, 加上它睡眠的时间在配置的 cadence
+        # 更长。 闲置的超时仍然支配着释放到温暖的池中。
         active_timeout = max(
             E2BClientSandbox.default_sandbox_timeout,
             math.ceil(2 * (float(self._config["reconciliation_interval_seconds"]) + float(self._config["reconciliation_max_seconds"]))),
@@ -1709,8 +1709,8 @@ class E2BSandboxProvider(SandboxProvider):
                 with self._lock:
                     if self._sandboxes.get(sandbox_id) is not sandbox or self._shutdown_called:
                         continue
-                # Hold the VM lock until the network write finishes. Release
-                # then owns the final idle-TTL write before publishing warm.
+                # 将 VM 锁一直锁住，直到网络写入完成。然后
+                # 发布 TTL 最后的闲置——在发布温暖之前写。
                 self._refresh_remote_timeout(sandbox.client, minimum_timeout=active_timeout)
         capacity_revision = None
         capacity_store = self._deployment_capacity
@@ -1761,9 +1761,9 @@ class E2BSandboxProvider(SandboxProvider):
             if has_thread_identity and skills_root == self._config["skills_container_path"]:
                 groups.setdefault((user_id, thread_id), []).append((sandbox_id, metadata))
             elif has_thread_identity:
-                # A VM from an older root must never be adopted by this
-                # provider. Reap it after the shorter duplicate grace once no
-                # peer still owns it, so it does not strand deployment capacity.
+                # 旧根子的A VM 决不能被这个提供方所采
+                # 用。 当没有同伴拥有它时，它就重新获得
+                # 较短的重复宽度，所以它不会拖住部署能力。
                 stale_entries.append(
                     (
                         sandbox_id,
@@ -1783,10 +1783,10 @@ class E2BSandboxProvider(SandboxProvider):
         for (user_id, thread_id), candidates in groups.items():
             candidates.sort(key=lambda item: (item[1].get(META_KEY_CREATED_AT, ""), item[0]))
             with self._lock:
-                # Locally tracked VMs — active, warm, or in a remote transition —
-                # are never probed: ``Sandbox.connect`` refreshes the remote
-                # expiry, which would defeat the warm pool's idle timeout and
-                # keep idle VMs alive indefinitely.
+                # 本地跟踪的VM——活活活，温暖活活地，或处于
+                # 边远过渡中——从未被探测过:
+                # ``Sandbox.connect`` 刷新了远程过期，
+                # 这将打倒温池闲置的超时，使闲置VM永远活活。
                 local_ids = {sandbox_id for sandbox_id, _metadata in candidates if sandbox_id in self._sandboxes or sandbox_id in self._warm_pool or sandbox_id in self._remote_ops_in_progress}
 
             live: list[tuple[str, dict[str, Any], E2BClientSandbox]] = []
@@ -1807,8 +1807,8 @@ class E2BSandboxProvider(SandboxProvider):
                 live.append((sandbox_id, metadata, client))
 
             if local_ids:
-                # The locally tracked sandbox is canonical; every live remote
-                # candidate is a duplicate. No probe, no adoption.
+                # 本地追踪沙箱是犬科的。每个活的远程候
+                # 选者都是重复的。 无探测器，没有收养。
                 stats.duplicates += len(live)
                 duplicates = live
             elif not live:
@@ -2096,7 +2096,7 @@ class E2BSandboxProvider(SandboxProvider):
         permissions. Bootstrap failure makes the sandbox unusable. The
         provider discards it instead of returning a partially functional VM.
         """
-        # Use the configured ``home_dir`` so a custom template can move HOME.
+        # 使用已配置的 ``home_dir``,所以自定义模板可以移动 HOME.
         home_dir = self._config["home_dir"].rstrip("/") or "/home/user"
         bootstrap_script = (
             f"set -e; "
@@ -2112,10 +2112,10 @@ class E2BSandboxProvider(SandboxProvider):
             f"if [ ! -e /mnt/acp-workspace ] || [ -L /mnt/acp-workspace ]; then "
             f"  sudo ln -sfn {shlex.quote(home_dir)}/acp-workspace /mnt/acp-workspace; "
             f"fi; "
-            # The configured skills root is left alone here; the optional
-            # ``mounts`` config uploads its content via _apply_mounts and
-            # creates the directory on demand. We only ensure that /mnt itself
-            # is traversable for the default layout.
+            # 配置的技能根仅留在这里。 选项 ``mounts``
+            # 配置通过_apply_mounts
+            # 上传其内容， 并按需创建目录。 我们只保
+            # 证 /mnt 本身可以进行默认布局的可逆性。
             f"sudo chmod a+rx /mnt 2>/dev/null || true; "
             f"echo BOOTSTRAP_OK"
         )
@@ -2150,9 +2150,9 @@ class E2BSandboxProvider(SandboxProvider):
         from deerflow.skills.storage import get_or_new_user_skill_storage
 
         try:
-            # The middleware performs a strict, fail-closed upload after acquire
-            # for a policy-scoped thread. Do not first upload the shared view and
-            # briefly hydrate the VM with skills outside the Agent allowlist.
+            # 中间软件在获取了一个政策范围会话后，会进行严格、
+            # 失败的上传。 不要首先上传共享视图，并且将
+            # VM 的技能短暂地水合到智能体许可列表之外。
             if (
                 thread_id
                 and get_paths()
@@ -2192,8 +2192,8 @@ class E2BSandboxProvider(SandboxProvider):
         for source, subdir, read_only in sources:
             try:
                 budget.check_deadline()
-                # Reject linked roots/ancestors: a thread resource must never read
-                # another owner's directory or arbitrary Gateway files.
+                # 拒绝链接的根/祖先: a会话资源决不能
+                # 读取另一个所有者的目录或任意网关文件。
                 for part in (source, *source.parents):
                     if part == paths.base_dir:
                         break
@@ -2213,8 +2213,8 @@ class E2BSandboxProvider(SandboxProvider):
                     "to fit the stated limit before retrying. Retrying unchanged data will fail again."
                 ) from exc
             except Exception as exc:
-                # Exception text can contain host paths or SDK details. Keep those
-                # in the operator log, while exposing the tree and cause category.
+                # 例外文本可以包含主机路径或 SDK 细节。在显
+                # 示树和原因类别的同时，保留操作员日志中的内容。
                 reason = str(exc) if isinstance(exc, _MountPassLimitExceeded) else type(exc).__name__
                 raise _ThreadResourceRestoreError(f"Failed to restore persisted thread resources: tree={subdir}; {reason}. See Gateway logs for the underlying cause.") from exc
 
@@ -2246,8 +2246,8 @@ class E2BSandboxProvider(SandboxProvider):
             )
 
         effective_user_id = user_id or get_effective_user_id()
-        # Required files go first and share the creation upload budget with
-        # optional skills/mounts. Never hand out a partially restored VM.
+        # 所需文件先使用可选的技能/ 挂载量共享创建上
+        # 传预算。 永远不要发放部分恢复的文件 VM。
         if thread_id is not None:
             try:
                 self._restore_thread_resources(client, thread_id=thread_id, user_id=effective_user_id, budget=budget)
@@ -2358,10 +2358,10 @@ class E2BSandboxProvider(SandboxProvider):
             home_dir=sandbox.home_dir,
         )
 
-        # A sandbox-visible marker cannot prove integrity: the sandbox user can
-        # modify the marker and replace category directories between turns.
-        # Rebuild on every policy sync so the no-follow root check and managed
-        # directory replacement always run before the sandbox is handed out.
+        # 一个可被沙盒所见的标记不能证明完整性: 沙
+        # 箱用户可以在转弯之间修改标记并替换分类目录。
+        # 重建每条策略同步， 以在沙箱发布前
+        # 进行无后根检查和有管理的目录替换。
         marker_path = f"{skills_root}/.deerflow-projection-signature"
 
         category_paths = [
@@ -2411,21 +2411,21 @@ class E2BSandboxProvider(SandboxProvider):
                 budget=budget,
             )
 
-    # ── Output mirroring ────────────────────────────────────────────────
+    # 输出镜像 {}
     _SYNC_BACK_SUBDIRS = ("outputs", "workspace")
     _SYNC_MANIFEST_NAME = ".e2b-output-sync.json"
 
-    # Aggregate ceilings for a single release-time output-sync pass, layered on
-    # top of the per-file ``_MAX_DOWNLOAD_SIZE`` cap. The per-file cap bounds one
-    # artefact; these bound the whole pass so a pathological outputs tree
-    # (thousands of files, or many sub-cap files summing to gigabytes, or a slow
-    # VM) cannot make release download unboundedly. When a ceiling is hit the
-    # pass stops early, logs what it dropped, and leaves the manifest un-pruned
-    # so files it never reached are reconciled on the next release rather than
-    # being forgotten.
-    _MAX_SYNC_TOTAL_BYTES = 512 * 1024 * 1024  # total bytes downloaded per pass
-    _MAX_SYNC_FILES = 2000  # files downloaded per pass
-    _SYNC_DEADLINE_SECONDS = 120  # wall-clock budget per pass
+    # 单个发布时间输出同步通道的集合上限， 以每个文件
+    # ``_MAX_DOWNLOAD_SIZE`` 上限为上层。 每个文
+    # 件的上限将约束一个动脉。 这些将整个通道绑定在一个病态输出
+    # 树上( 千个文件， 或许多子封顶文件向千兆字节相接， 或慢
+    # VM ), 无法使发布下载不带限制。 当天花板被击中时,
+    # 提前通过，记录掉的东西， 并留下显
+    # 示的未刷出， 因此它从未得到的文件在
+    # 下一次发布时会调和，而不是被遗忘。
+    _MAX_SYNC_TOTAL_BYTES = 512 * 1024 * 1024  # 每张通行证下载的总字节数
+    _MAX_SYNC_FILES = 2000  # 每一密码下载文件
+    _SYNC_DEADLINE_SECONDS = 120  # 每张通行证的轮值预算
 
     @staticmethod
     def _load_sync_manifest(manifest_path: Path, sandbox_id: str) -> tuple[dict[str, dict[str, int]], bool]:
@@ -2501,7 +2501,7 @@ class E2BSandboxProvider(SandboxProvider):
         download is non-critical for sandbox lifecycle, and we already log
         the underlying e2b SDK errors elsewhere.
         """
-        from deerflow.config.paths import get_paths  # lazy import to avoid cycles
+        from deerflow.config.paths import get_paths  # 懒惰地导入来避免循环
 
         client = sandbox.client
         if client is None:
@@ -2518,17 +2518,17 @@ class E2BSandboxProvider(SandboxProvider):
         remote_sandbox_id = sandbox.sandbox_id
         manifest, manifest_dirty = self._load_sync_manifest(manifest_path, remote_sandbox_id)
 
-        # Build a single shell command that lists all files in the sync dirs
-        # with size, modification time, and path, NUL-separated for safe
-        # parsing of weird filenames. This keeps us to one round-trip
-        # regardless of how many subdirs we mirror.
+        # 创建单一 shell 命令， 列出同步
+        # Dirs 中所有文件的大小、 修改时间和路径
+        # NUL, 以安全解析奇怪的文件名。 这使我们
+        # 可以进行一次圆通， 不管我们镜像多少子目录。
         #
-        # We list using the *physical* /home/user paths (the bootstrap symlink
+        # 我们使用 * 物理 * /home/user 路径( 靴子链) 列出
         # /mnt/user-data -> /home/user follows transparently), then translate
-        # each hit back to the /mnt/user-data prefix before calling
-        # ``E2BSandbox.download_file``: that method enforces a security check
-        # that the path is under ``VIRTUAL_PATH_PREFIX`` (/mnt/user-data) and
-        # internally re-resolves it to /home/user via ``_resolve_path``.
+        # 每一个击回 /mnt/user-data 前缀后再调用
+        # ``E2BSandbox.download_file``:这种方法执行安全检查，确认路径在
+        # ``VIRTUAL_PATH_PREFIX`` /mnt/user-data 下，
+        # 内部将其重解为 /home/user 至 ``_resolve_path``.
         find_targets = " ".join(shlex.quote(f"{home_dir}/{sub}") for sub in self._SYNC_BACK_SUBDIRS)
         list_cmd = f'for d in {find_targets}; do   [ -d "$d" ] && find "$d" -type f -printf \'%s\\t%T@\\t%p\\0\' 2>/dev/null; done'
 
@@ -2552,7 +2552,7 @@ class E2BSandboxProvider(SandboxProvider):
         seen_manifest_keys: set[str] = set()
         from .e2b_sandbox import _MAX_DOWNLOAD_SIZE
 
-        # Aggregate budget for this pass (see the _MAX_SYNC_* class constants).
+        # 本轮处理使用合计预算，参见类常量 _MAX_SYNC_*。
         downloaded_bytes = 0
         downloaded_files = 0
         truncated_reason: str | None = None
@@ -2562,10 +2562,10 @@ class E2BSandboxProvider(SandboxProvider):
             if time.monotonic() >= deadline:
                 truncated_reason = f"time budget {self._SYNC_DEADLINE_SECONDS}s"
                 break
-            # NUL already delimits records, so do NOT strip: a filename that
-            # legitimately ends in whitespace (e.g. "report ") would have its
-            # trailing space trimmed here, pointing host_path at the wrong
-            # file and recording a manifest key that never matches again.
+            # NUL 已经划定记录， NOT 条也是如此:
+            # 一个合法地以白空结束的文件名 e.g. " 报告
+            # " 将缩小其后排的空间， 指向错误的文件
+            # host_path 并记录一个不再匹配的显示密钥。
             if not entry:
                 continue
             try:
@@ -2576,8 +2576,8 @@ class E2BSandboxProvider(SandboxProvider):
                 logger.debug("e2b sync: unparseable entry %r", entry)
                 continue
 
-            # Determine which subdir this file belongs to so we can compute
-            # the relative path on the host side.  remote_path is absolute,
+            # 确定这个文件属于哪个子目录， 这样我们可以计算主机
+            # 侧面的相对路径。 remote_path 是绝对的,
             # e.g. /home/user/outputs/foo/bar.pdf
             sub_match: tuple[str, Path, str] | None = None
             for sub, host_root in host_targets.items():
@@ -2636,8 +2636,8 @@ class E2BSandboxProvider(SandboxProvider):
                     e,
                 )
                 continue
-            # Count the download against the budget regardless of the host-side
-            # write below: the remote round-trip is the resource being bounded.
+            # 将下载数与预算数计数， 不论下面的
+            # 主机侧写: 远程回程是被限制的资源。
             downloaded_files += 1
             downloaded_bytes += remote_size
 
@@ -2645,13 +2645,13 @@ class E2BSandboxProvider(SandboxProvider):
                 host_path.parent.mkdir(parents=True, exist_ok=True)
                 tmp_path = host_path.with_name(host_path.name + ".e2bsync.tmp")
                 tmp_path.write_bytes(data)
-                # os.utime rejects ns values outside roughly +/-2^63; a remote
-                # mtime far in the future (e.g. `touch -d "99999 years" file`)
-                # raises OverflowError, which is not an OSError and would
-                # escape the outer except below, skipping the manifest write
-                # and forcing a full re-download next release. Drop only the
-                # timestamp restoration in that case — the file is still
-                # written correctly.
+                # os.utime 拒绝在外方的ns值大约为+ /-2 ^
+                # 63;远在后方的远程 mtime e.g.
+                # `touch -d "99999 years" file` ) 起
+                # OverflowError,它不是OSError,除
+                # 了下面，它会从外侧逃脱，跳过表书并强制进行下一轮全重载。
+                # 时间戳恢复——文
+                # 件仍然写得正确。
                 try:
                     os.utime(tmp_path, ns=(remote_mtime_ns, remote_mtime_ns))
                 except (OSError, OverflowError):
@@ -2673,11 +2673,11 @@ class E2BSandboxProvider(SandboxProvider):
             except OSError as e:
                 logger.warning("e2b sync: failed to write %s on host: %s", host_path, e)
 
-        # A truncated pass did not observe every remote file, so
-        # ``seen_manifest_keys`` is incomplete; pruning "stale" entries here
-        # would forget files we simply never reached. Skip pruning and let the
-        # next release reconcile them (freshly downloaded entries are still
-        # written below).
+        # 短路卡没有观察到每个远程文件， 因此
+        # ``seen_manifest_keys``
+        # 不完整。 在此浏览“ 堆积” 条目会
+        # 忘记我们根本没到的文件。 跳过浏览后让下
+        # 一张解析( 重新下载的条目仍写入下面)。
         stale_keys = set(manifest) - seen_manifest_keys
         if stale_keys and truncated_reason is None:
             for key in stale_keys:
@@ -2940,10 +2940,10 @@ class E2BSandboxProvider(SandboxProvider):
         removed_keys: list[tuple[str, str, str]] = []
         transition_slot_held = False
 
-        # Drain any dispatched active renewal before removing the VM from
-        # active state. Later renewal snapshots recheck under this same lock
-        # and skip it, so release owns the final TTL write. No timeout lock
-        # is needed during output sync once the active entry is removed.
+        # 将任何已发送的激活更新排出后， 才能从激活状态中
+        # 移除 VM。 之后的更新快照会在此锁下重新检查
+        # 并跳过， 因此释放后会拥有最终 TTL 写入。
+        # 一旦删除激活的条目， 输出同步时不需要超时锁定。
         with self._sandbox_lifecycle(sandbox_id, domain="timeout"):
             with self._lock:
                 sandbox = self._sandboxes.pop(sandbox_id, None)
@@ -2959,8 +2959,8 @@ class E2BSandboxProvider(SandboxProvider):
                     user_id, thread_id, _skills_root = removed_keys[0]
                     seed = self._stable_seed(thread_id, user_id)
 
-        # E2BSandbox.close() clears its client reference. Keep this reference
-        # so a shutdown that races release can still kill the remote VM.
+        # E2BSandbox.close () 清除它的客户引用。
+        # 保留这个引用， 这样一关， 种族释放仍然可以杀死远程 VM。
         client = sandbox.client
 
         try:

@@ -3,9 +3,9 @@ import { expect, type Locator } from "@playwright/test";
 import { findRawIdentifiers } from "./raw-identifiers";
 
 /**
- * Assert that a default view shows no raw identifiers (IDs, UUIDs, ISO
- * timestamps, cron strings, enum/field names). IDs belong behind "Copy task
- * ID" and in `data-*` attributes; raw error text behind "Details".
+ * 认定默认视图中未显示原始标识符(ID,UUID, ISO 乘数标出， cron
+ * 字符串， enum/field names). ID属于"Copy jobs
+ * ID "和 `data-*` 属性;"Details"后有原始错误文本。
  */
 export async function expectNoRawIdentifiers(locator: Locator): Promise<void> {
   const text = await locator.innerText();

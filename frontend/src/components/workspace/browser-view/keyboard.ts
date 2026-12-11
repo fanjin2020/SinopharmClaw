@@ -1,8 +1,8 @@
 import type { BrowserInputEvent } from "./use-browser-stream";
 
-// Named keys we forward to the remote page as key presses (everything else that
-// is a single printable char is forwarded as text). Chosen to cover editing and
-// navigation without leaking browser-level shortcuts.
+// 将我们转发到远程页面的密钥命名为密钥按键(
+// 其它所有可打印字符都以文本形式转发 )。 选
+// 择覆盖编辑和导航， 而不泄露浏览器级快捷键。
 export const FORWARDED_NAMED_KEYS = [
   "Enter",
   "Backspace",
@@ -16,11 +16,11 @@ export const FORWARDED_NAMED_KEYS = [
 ] as const;
 
 export interface BrowserKeyContext {
-  /** Panel is in Live (interactive) mode. */
+  /** 面板为Live(交互式)模式。 */
   live: boolean;
-  /** Focus is on an editable element (URL bar etc.) — keep it local. */
+  /** 焦点是可编辑元素 URL 栏等——保持其本地化。 */
   editableTarget: boolean;
-  /** An IME composition is active — the keystroke belongs to the composer. */
+  /** 活性成分为 IME -键弦属于作曲家。 */
   composing: boolean;
   key: string;
   metaKey: boolean;
@@ -40,10 +40,10 @@ function keyChord(ctx: BrowserKeyContext): string {
 }
 
 /**
- * Decide how a keydown maps to a remote browser input, or ``null`` to ignore it.
+ * 决定如何将一个按键下图映射到远程浏览器输入，或者 ``null`` 忽略它。
  *
- * Pure so the forwarding policy (including the IME-composition guard that must
- * swallow a composing Enter) can be unit-tested without a DOM.
+ * 纯此转发政策(包括 IME- 组合守护器必须吞
+ * 下编组器 Enter)可以不经单元测试 DOM.
  */
 export function decideBrowserKeyInput(
   ctx: BrowserKeyContext,

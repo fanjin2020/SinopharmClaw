@@ -55,11 +55,11 @@ def test_visible_text_is_parsed_once_per_scan_and_refreshed_on_the_next_read(mon
 
         page = json.loads(await reader(thread_id="source", limit=1))
         assert page["messages"][0]["text"] == "newest\nanswer"
-        # Include the lookahead row, but do not repeat the returned row's work.
+        # 包含外观行， 但不要重复返回行的工作。
         assert calls == {3: 1, 2: 1}
 
         calls.clear()
-        # Model a store-side content refresh; the public receipt is intentionally detached.
+        # 模拟存储端内容刷新。公众收据故意被剥离。
         events._events["source"][2]["content"]["content"] = "updated answer"
         refreshed = json.loads(await reader(thread_id="source", limit=1))
         assert refreshed["messages"][0]["text"] == "updated answer"
@@ -149,8 +149,8 @@ def test_page_text_budget_continues_without_skipping_earlier_messages():
 
 
 def test_message_that_does_not_fit_the_page_starts_the_next_page_intact():
-    # Each message is under the 4,000-character limit, so filling a page must
-    # never cut one: it is deferred to the next page instead.
+    # 每封信件都低于4000个字符限制，所以填
+    # 入一页绝不能剪去一页:它被推迟到下一页。
     async def exercise():
         prepare, events, threads, _, _ = _setup()
         await threads.create("source", user_id="alice")
@@ -183,14 +183,14 @@ def test_message_that_does_not_fit_the_page_starts_the_next_page_intact():
     ids=["default-budget", "per-tool-override", "fallback-only", "exempt", "budget-disabled"],
 )
 def test_pages_stay_inline_under_the_tool_output_budget(tool_output, inline_limit):
-    # CJK plus JSON-escaped characters: the serialized page is what the
-    # tool-output middleware measures, not the text length.
+    # CJK 外加 JSON -被逃脱的字符:被序列
+    # 化的页面是工具输出的中件量度，而不是文本长度。
     async def exercise():
         prepare, events, threads, _, _ = _setup(tool_output=tool_output)
         await threads.create("source", user_id="alice")
         expected = {}
         for index in range(12):
-            # End on a non-space: assistant text is whitespace-trimmed on read.
+            # 非空格上结束: 助理文本被读取为白空格- trimmed on read.
             text = (f'需求{index}："quoted" <tag>\n' * 200)[:3990] + f"end-{index}"
             row = await _put(events, text)
             expected[row["seq"]] = text
@@ -209,12 +209,12 @@ def test_pages_stay_inline_under_the_tool_output_budget(tool_output, inline_limi
             assert len(raw) <= inline_limit
             assert not _tool_message_over_budget(ToolMessage(content=raw, name="read_conversation", tool_call_id="call-1"), config)
     if inline_limit is None:
-        # Without an applicable budget only the 20,000-character text limit applies.
+        # 如果没有适用预算，则只适用20 000个特征的文本限制。
         assert max(len(raw) for raw, _ in pages) > 12_000
 
 
 def test_escaped_text_that_alone_exceeds_the_budget_is_cut_to_fit():
-    # "<" serializes as <, so 4,000 characters become ~24,000 JSON characters.
+    # " <"将"被"序列"作"被",所以4000个字符变成了~24)1000个 JSON 字符。
     async def exercise():
         prepare, events, threads, _, _ = _setup()
         await threads.create("source", user_id="alice")
@@ -246,8 +246,8 @@ def test_single_long_message_is_an_explicitly_truncated_excerpt():
     assert page["messages"][0]["text"] == "x" * 4000
     assert page["messages"][0]["truncated"] is True
     assert page["truncated"] is True
-    # The page cursor still moves between messages; the suffix is read through
-    # the message's own continuation instead.
+    # 页面光标仍然在信件之间移动。
+    # 后缀通过信件本身的续作来读取。
     assert page["messages"][0]["continuation"] == {"message_seq": page["messages"][0]["seq"], "offset": 4000}
     assert page["has_more"] is False
     assert page["next_cursor"] is None

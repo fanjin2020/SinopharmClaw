@@ -44,9 +44,9 @@ import type {
 } from "./types";
 
 /**
- * Invalidate project queries. Archive/restore/delete change how member threads
- * group in the sidebar, so those mutations also invalidate the infinite threads
- * search cache via ``includeThreads``.
+ * 无效的项目查询存档/ 重存/ 删除如何改变侧边栏中
+ * 的成员组会话， 因此这些突变也使无限会话搜索缓存
+ * 通过 ``includeThreads`` 失效。
  */
 function invalidateProjectCaches(
   queryClient: QueryClient,
@@ -67,16 +67,16 @@ export function useProjects(
   return useQuery<Project[]>({
     queryKey: [...PROJECTS_QUERY_KEY, { status }],
     queryFn: () => listProjects(status),
-    // Static-demo mode has no Gateway; never fire project requests there.
+    // 静态-demo模式没有网关。从不向那里开火项目请求。
     enabled: enabled && !isStaticWebsiteOnly(),
   });
 }
 
 /**
- * Server-configured projects limits (``GET /api/projects/config``). Callers
- * fall back to ``PROJECTS_CONFIG_DEFAULT`` while loading or on error — older
- * gateways 404 the endpoint, so ``retry: false`` avoids spending the default
- * retry backoff before the fallback kicks in.
+ * 服务器配置的项目限制 ``GET /api/projects/config``.
+ * 呼叫者在加载或出错时会倒回
+ * ``PROJECTS_CONFIG_DEFAULT`` ——老网关)404个终点，因此
+ * ``retry: false`` 避免了在回退起跳前的默认重试回放。
  */
 export function useProjectsConfig({
   enabled = true,
@@ -85,8 +85,8 @@ export function useProjectsConfig({
     queryKey: [...PROJECTS_QUERY_KEY, "config"],
     queryFn: getProjectsConfig,
     retry: false,
-    // Config changes only via server redeploy; a stale read is harmless next
-    // to the 422 guard of last resort.
+    // 配置只通过服务器的重新部署来改变。在最后手
+    // 段的422个后卫旁边读取的已死字是无害的。
     staleTime: 5 * 60_000,
     enabled: enabled && !isStaticWebsiteOnly(),
   });
@@ -96,9 +96,9 @@ export function useProject(id: string) {
   return useQuery<Project>({
     queryKey: [...PROJECTS_QUERY_KEY, "detail", id],
     queryFn: () => getProject(id),
-    // A deleted or foreign project 404s deterministically and the page has a
-    // dedicated not-found state for it; do not spend the default retry
-    // backoff (~7s) in "loading" first. Matches useThreadMetadata /
+    // 被删除或外国项目 404s 确定，页面有专用的未找到
+    // 状态。不要先将默认的重试回接~7s花在"加载"上。
+    // Matches useThreadMetadata /
     // useThreadTokenUsage.
     retry: false,
     enabled: !isStaticWebsiteOnly(),
@@ -108,10 +108,10 @@ export function useProject(id: string) {
 export const PROJECT_THREADS_PAGE_SIZE = 100;
 
 /**
- * Project-keyed infinite thread list. Keying the accumulation on the project
- * id fences pagination: an older-page response can only land in the query it
- * was issued for, and a first-page invalidation refetches through TanStack
- * instead of racing manual offset state.
+ * 工程键入无限会话列表将项目id 栅栏上
+ * 所积累的键入: 旧页响应只能在其发布的查
+ * 询中着陆， 并使用一页无效回转通过
+ * TanStack 而不是赛车手动抵消状态。
  */
 export function useInfiniteProjectThreads(
   id: string,
@@ -203,9 +203,9 @@ export function useDeleteProject() {
 export const PROJECT_DOCUMENTS_PAGE_SIZE = 100;
 
 /**
- * Project-keyed infinite shelf list. The response envelope carries ``total``,
- * so ``hasNextPage`` is exact; the shelf flattens pages and offers a
- * Load-more button (same convention as ``useInfiniteProjectThreads``).
+ * 工程键入无限架列表。 响应信封携带 ``total``,所以
+ * ``hasNextPage`` 准确。 架平了页并提供了加载多键(与
+ * ``useInfiniteProjectThreads`` 相同).
  */
 export function useInfiniteProjectDocuments(
   projectId: string,
@@ -234,14 +234,14 @@ export function useInfiniteProjectDocuments(
 }
 
 /**
- * Project-keyed infinite conversation-files view. The envelope carries the
- * member-thread cursor ``next_offset``, so ``hasNextPage`` comes straight
- * from it; the browser flattens pages and offers a Load-more button (same
- * convention as ``useInfiniteProjectDocuments``). Unlike a manually
- * accumulated page map, every retained page stays subscribed: invalidation
- * or window-focus refetch refreshes them all, so a moved/deleted member
- * thread cannot leave a stale group behind and a shifted page boundary
- * cannot duplicate groups.
+ * 工程键入无限对讲文件视图。 信封中包含成员线程光标
+ * ``next_offset``, 所以 ``hasNextPage`` 直接来
+ * 自它。 浏览器平整了页面， 并提供了一个加载多按钮( 和
+ * ``useInfiniteProjectDocuments`` 相同的常
+ * 规)。 与手动累积的页面图不同， 每个保留页面都保留订阅: 无效
+ * 或窗口焦点再切换可以刷新全部，因此被
+ * 移动/删除的成员会话不能留下一个被扭
+ * 曲的组，被移动的页面边界不能重复组。
  */
 export function useInfiniteProjectThreadFiles(
   projectId: string,
@@ -272,7 +272,7 @@ export function useInfiniteProjectThreadFiles(
         file_limit,
       }),
     getNextPageParam: (lastPage) => lastPage.next_offset ?? undefined,
-    // Static-demo mode has no Gateway; never fire project requests there.
+    // 静态-demo模式没有网关。从不向那里开火项目请求。
     enabled: enabled && !isStaticWebsiteOnly(),
   });
 }
@@ -315,7 +315,7 @@ export function useAttachProjectDocument(projectId: string) {
     mutationFn: ({ documentId, threadId }) =>
       attachProjectDocument(projectId, documentId, threadId),
     onSettled() {
-      // The shelf read does not change, but the target thread's uploads did.
+      // 读取的架子没有改变，但目标会话的上传情况确实如此。
       invalidateProjectCaches(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["threads"] });
     },

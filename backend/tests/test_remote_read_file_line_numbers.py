@@ -20,7 +20,7 @@ from deerflow.sandbox.local.local_sandbox import LocalSandbox
 from deerflow.sandbox.read_file_contract import READ_FILE_TRUNCATION_PREFIX, count_file_lines
 from deerflow.sandbox.tools import _truncate_read_file_output
 
-# Four lines by the "\n"-only rule; splitlines() sees eight.
+# 四行由"\n"-only规则。分行()见八。
 _CONTENT = "progress 10%\rprogress 100%\npage one\fpage two\nhead\u2028tail\r\nnext\x85line\n"
 _RANGES = [(None, None), (2, 3), (3, None), (None, 2), (4, 4), (5, None)]
 REMOTE_PROVIDERS = ("e2b", "boxlite", "tenki", "opensandbox")
@@ -70,7 +70,7 @@ def test_remote_ranged_read_matches_local_sandbox_line_numbers(provider, tmp_pat
         expected = local.read_file(str(path), start_line=start_line, end_line=end_line)
         assert remote.read_file(remote_path, start_line=start_line, end_line=end_line) == expected, (start_line, end_line)
 
-    # The line read_file's truncation marker would name after line 2.
+    # 该行 read_file 的分叉标记会以2号线命名。
     assert remote.read_file(remote_path, start_line=3, end_line=3) == "head\u2028tail"
 
 

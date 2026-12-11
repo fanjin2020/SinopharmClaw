@@ -72,7 +72,7 @@ def _normalize_default(value: object, dialect: sa.engine.Dialect | None = None) 
     if isinstance(value, sa.schema.DefaultClause):
         value = value.arg
         if isinstance(value, str):
-            # DDL renders a plain-string default as a quoted literal.
+            # DDL 将平弦默认为引用的字面。
             value = "'" + value.replace("'", "''") + "'"
     if isinstance(value, sa.sql.elements.TextClause):
         text = value.text
@@ -81,16 +81,16 @@ def _normalize_default(value: object, dialect: sa.engine.Dialect | None = None) 
     else:
         text = str(value)
     text = text.strip()
-    # Strip a single layer of outer parens that some dialects wrap defaults in.
+    # 剥去一层外层，一些方言将默认内容包入。
     if text.startswith("(") and text.endswith(")"):
         text = text[1:-1].strip()
-    # Strip Postgres-style type casts like ``'{}'::jsonb``.
+    # 脱去后宫风格的"铸"等 ``'{}'::jsonb``.
     if "::" in text:
         text = text.split("::", 1)[0].strip()
-    # Strip one layer of SQL string quoting: a plain-string ``server_default``
-    # renders as a quoted literal, and dialects disagree on whether a numeric
-    # column reflects it back quoted. The unquoted value is returned even
-    # when empty: ``DEFAULT ''`` is a default, unlike no default at all.
+    # 将1层 SQL 字符串取出:一个平方字符串
+    # ``server_default`` 作为引用的字元，方言对数字列是否
+    # 反映引用的字元有分歧。即使空出， ``DEFAULT ''``
+    # 这个未引用的值也会被返回，这与完全不存在默认不同。
     if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
         return text[1:-1].replace("''", "'")
     return text or None
@@ -145,16 +145,16 @@ def _normalize_type(value: object, dialect: sa.engine.Dialect | None = None) -> 
     return _strip_type_parameters(rendered.upper())
 
 
-# Known dialect-synonym pairs that must NOT fire a type-drift warning.
-# Postgres reflects ``JSON`` as ``JSONB`` (and vice versa depending on how
-# the column was provisioned); the model's ``sa.JSON`` plus this allowlist
-# keeps a Postgres deployment quiet while still catching genuine type errors
-# like ``TEXT NOT NULL DEFAULT '{}'`` re-adds.
+# 已知方言同义词对必须 NOT 发出"打字"型警告。
+# 后格 ``JSON`` 反映为 ``JSONB`` (反之也取决
+# 于柱子的提供方式);模型的 ``sa.JSON`` 加上这个允许
+# 列表保持了后格部署的安静，同时仍然捕捉到真实类型的错误，如
+# ``TEXT NOT NULL DEFAULT '{}'`` 再加。
 #
-# Add a new pair here ONLY when a real reflection-vs-model mismatch is
-# proven to be a false positive in a deployment -- not pre-emptively, since
-# overly broad equivalence would re-open the silent-drift hole this helper
-# exists to close.
+# 在此添加一对 ONLY,当一个真实的反射
+# -vs-模型不匹配被证明是部署中的正数 false
+# ——不是先发制人，因为过于广泛的等同
+# 性会重新打开这个有帮助的无声-干道孔来关闭。
 _EQUIVALENT_TYPE_FAMILIES: tuple[frozenset[str], ...] = (frozenset({"JSON", "JSONB"}),)
 
 

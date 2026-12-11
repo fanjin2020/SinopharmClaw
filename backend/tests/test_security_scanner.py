@@ -64,7 +64,7 @@ def _enable_langfuse_env(monkeypatch):
 SKILL_CONTENT = "---\nname: demo-skill\ndescription: demo\n---\n"
 
 
-# --- _extract_json_object unit tests ---
+# -- --_extract_json_object 单元测试 -- --
 
 
 def test_extract_json_plain():
@@ -104,7 +104,7 @@ def test_extract_json_returns_none_for_unclosed_brace():
     assert _extract_json_object('{"decision": "allow"') is None
 
 
-# --- scan_skill_content integration tests ---
+# -- -- scan_skill_content 综合测试 -- --
 
 
 @pytest.mark.anyio
@@ -207,14 +207,14 @@ async def test_scan_distinguishes_unparseable_from_unavailable(monkeypatch):
 async def test_scan_distinguishes_unparseable_executable(monkeypatch):
     _make_env(monkeypatch, "no json here")
     result = await scan_skill_content(SKILL_CONTENT, executable=True)
-    # Even for executable content, unparseable uses the unparseable message
+    # 即使对于可执行内容， 也无法解析使用不可解析信件
     assert result.decision == "block"
     assert "unparseable" in result.reason
 
 
-# --- tracing wiring: in-graph vs standalone (see the INVARIANT in
-# packages/harness/deerflow/agents/lead_agent/agent.py and the Tracing System
-# section of backend/AGENTS.md) ---
+# --- 追踪接线:内图对独立(见 INVARIANT 包/包/
+# 包/包/包/包/包/包/包/包/包/包lead_agent/agent.py
+# 和后端/追踪系统部分AGENTS.md) ---
 
 
 @pytest.mark.anyio
@@ -270,8 +270,8 @@ async def test_scan_skill_content_injects_langfuse_metadata_when_standalone(monk
     metadata = config.get("metadata") or {}
     assert metadata.get("langfuse_user_id") == "scanner-user"
     assert metadata.get("langfuse_trace_name") == "security_agent"
-    # Skill moderation is not thread-scoped, so session_id stays None (matches
-    # oneshot_llm's thread_id=None); the key must still be present for the handler.
+    # 技能节制没有线程范围，所以 session_id 会停留 None (matches
+    # oneshot_llm 's thread_id = None );钥匙必须仍然为处理者所存在。
     assert "langfuse_session_id" in metadata
     assert metadata["langfuse_session_id"] is None
     tags = metadata.get("langfuse_tags") or []

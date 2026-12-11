@@ -19,12 +19,12 @@ function fnv1aHash(value: string): string {
 async function sha256OfText(content: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) {
-    // crypto.subtle is only exposed in secure contexts (HTTPS or localhost).
-    // On a non-secure origin such as http://<lan-ip>:<port> it is undefined, so
-    // hashing would throw and break artifact preview + inline editing
-    // (issue #4864). The Gateway returns the real SHA-256 via the ETag header,
-    // so this fallback is only a last-resort fingerprint used for draft
-    // reconciliation when that header is absent.
+    // crypto.subtle 仅在安全的情况下才暴露(HTTPS 或减减 localhost).
+    // 在不可靠的来源上，如 http: // <lan-ip
+    // >:<port> 是不定义的，所以散列会扔出
+    // 并打破产物预览+内置编辑(问题#4864). 网
+    // 关通过ETag头返回真 SHA -256,因此，这
+    // 个回退只是当该头不见时用于草稿调和的最后的指纹。
     return fnv1aHash(content);
   }
   const digest = await subtle.digest(
@@ -78,7 +78,7 @@ export async function loadArtifactContent({
       previewBytes: 0,
       totalBytes: 0,
       sha256:
-        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", // SHA-256 of empty content (keeps empty artifacts editable on non-secure origins)
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", // SHA - 256 空内容(保留空出品可编辑于不安全出产地).
     };
   }
   if (!response.ok) {
@@ -91,8 +91,8 @@ export async function loadArtifactContent({
     response.status === 206 &&
     (contentRange?.end === undefined ||
       contentRange.total > contentRange.end + 1);
-  // Streaming decode intentionally holds an incomplete trailing UTF-8 code
-  // point instead of fabricating U+FFFD at the range boundary.
+  // 流出解码有意地持有一个不完整的后导 UTF -8
+  // 码点，而不是在射程边界上编织出U+ FFFD.
   const content = new TextDecoder().decode(bytes, { stream: truncated });
   const etag = response.headers.get("etag");
   const sha256 =

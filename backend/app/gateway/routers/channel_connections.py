@@ -55,8 +55,8 @@ class ChannelProviderResponse(BaseModel):
     connection_status: str
     credential_fields: list[ChannelCredentialFieldResponse] = Field(default_factory=list)
     credential_values: dict[str, str] = Field(default_factory=dict)
-    # Whether scheduled-task updates can be pushed to this app (the provider
-    # implements proactive push); Settings labels each provider card with it.
+    # 是否可以将任务列表更新推到此应用程序提供方执行
+    # 主动推。 设置标签每张提供方纸牌随它一起被打出。
     proactive_notifications: bool = False
     proactive_group_notifications: bool = False
 
@@ -188,22 +188,22 @@ async def _get_runtime_config_store(request: Request) -> RuntimeConfigStore:
     store = getattr(request.app.state, "channel_runtime_config_store", None)
     if store is not None:
         return store
-    # Resolving reads paths (and the JSON store's file) from disk; keep it off
-    # the event loop. The database store holds no state of its own.
+    # 解析从磁盘读取路径( 和 JSON 商店的文件);
+    # 使其远离事件循环。 数据库库没有自己的状态。
     store = await asyncio.to_thread(resolve_runtime_config_store, _get_app_config(), cipher=getattr(request.app.state, "credentials_cipher", None))
     request.app.state.channel_runtime_config_store = store
     return store
 
 
 async def _get_channel_connections_config(request: Request) -> ChannelConnectionsConfig:
-    # Re-read on every request, never cached on app.state: another Gateway
-    # instance may have saved the runtime config (e.g. the Telegram username)
-    # since the last one.
+    # 在每个请求上重新阅读，从未缓存于 app.state:
+    # 另一个网关实例可能保存了自上一个请求以来的运行时
+    # config e.g. Telegram username.
     config = getattr(request.app.state, "channel_connections_config", None)
     if not isinstance(config, ChannelConnectionsConfig):
         config = _get_app_config().channel_connections
     if not (config.enabled and config.telegram.enabled):
-        # Only the Telegram deep-link username comes from the runtime store.
+        # 只有Telegram深通的用户名来自运行时商店。
         return config
     return await asyncio.to_thread(apply_runtime_connection_config, config, store=await _get_runtime_config_store(request))
 
@@ -231,18 +231,18 @@ def _get_repository(request: Request, config: ChannelConnectionsConfig) -> Chann
     if sf is None:
         raise HTTPException(status_code=503, detail="Channel connection persistence is not available")
 
-    # The lifespan loads the DEER_FLOW_CREDENTIALS_KEY cipher off the event loop.
+    # 寿命从事件循环中装入 DEER_FLOW_CREDENTIALS_KEY 密码。
     repo = ChannelConnectionRepository(sf, cipher=getattr(request.app.state, "credentials_cipher", None))
     request.app.state.channel_connection_repo = repo
     return repo
 
 
 def _provider_config(config: ChannelConnectionsConfig, provider: str):
-    # Resolve provider configs only for known providers. An unrestricted
-    # getattr would let a request-supplied name that happens to match another
-    # config attribute (e.g. the "enabled" / "require_bound_identity" bool
-    # fields) slip past the 404 and return a non-provider value, which callers
-    # then dereference as a provider config (AttributeError -> HTTP 500).
+    # 解析提供方配置只为已知提供方。 无限制的获取器会让一个请求提供的
+    # 名称恰好与另一个配置属性相匹配 e.g. " 启用" / "
+    # require_bound_identity " bul fields
+    # 滑过404并返回一个非提供方值，而后调取者会将它贬低为提供方
+    # 配置 AttributeError - > HTTP 500).
     if provider not in _PROVIDER_META:
         raise HTTPException(status_code=404, detail="Unknown channel provider")
     provider_config = getattr(config, provider, None)
@@ -364,8 +364,8 @@ async def _create_state(
 ) -> str:
     now = datetime.now(UTC)
     state = _new_binding_code()
-    # Atomic delete-expired + count + insert so concurrent connect POSTs from one
-    # owner cannot each see count < cap and all insert past the cap.
+    # 原子删除过期后+计数+插入，这样连接一个所有者的
+    # POST 无法每个都看到点 < 上限并全部插入到上限上。
     inserted = await repo.create_oauth_state_within_cap(
         owner_user_id=owner_user_id,
         provider=provider,
@@ -454,10 +454,10 @@ def _provider_response(
 
     status, unavailable_reason = _provider_status(config, channels_config, provider)
     if unavailable_reason is not None:
-        # The runtime provider is unavailable, so a stale "connected" row must
-        # not be reported as connected. Other statuses (e.g. "revoked") are
-        # preserved so consumers can still distinguish a revoked binding from a
-        # never-connected one.
+        # 已无法使用运行时提供方，因此一行被废弃的
+        # "连接"行不得报告为连接。 其他状态
+        # e.g. "被撤销") 保存下来，这样消费者
+        # 仍然可以区分被撤销的约束与从未连接的约束。
         if connection and connection["status"] != "connected":
             connection_status = connection["status"]
         else:
@@ -465,8 +465,8 @@ def _provider_response(
     elif connection:
         connection_status = connection["status"]
     elif is_auth_disabled() and status["configured"] and unavailable_reason is None:
-        # Auth-disabled local mode routes every channel message to the default
-        # user, so a configured running channel needs no per-user binding.
+        # Auth-disabled 本地模式将每个频道消息都传送给
+        # 默认用户，因此一个已配置的运行中的频道不需要每个用户绑定。
         connection_status = "connected"
     else:
         connection_status = "not_connected"
@@ -562,9 +562,9 @@ async def get_channel_providers(request: Request) -> ChannelProvidersResponse:
     by_provider = _newest_connection_by_provider(connections)
 
     enabled_providers = [provider for provider in _PROVIDER_META if config.provider_status(provider)["enabled"]]
-    # Readiness reconciliation is independent per provider; run it
-    # concurrently so one slow channel restart does not serialize the
-    # whole /providers response.
+    # 准备状态调节是独立的，按提供方进行。
+    # 同时运行，这样一个慢通道重启不会将整个
+    # /providers 响应序列化。
     await asyncio.gather(
         *(_ensure_runtime_channel_ready_if_available(provider, channels_config) for provider in enabled_providers if _runtime_channel_configured(provider, channels_config)),
     )
@@ -586,8 +586,8 @@ async def get_channel_connections(request: Request) -> ChannelConnectionsRespons
     connections = []
     for row in rows:
         if row.get("provider") == "wechat":
-            # Old bindings stored this private routing token in metadata. New
-            # workers keep it encrypted; never return legacy tokens to browsers.
+            # 旧的绑定将这个私人的路由符存储在元数据中。 新
+            # 工人保留它加密。永远不要将遗留符符还给浏览器。
             row = {**row, "metadata": {key: value for key, value in (row.get("metadata") or {}).items() if key != "context_token"}}
         connections.append(ChannelConnectionResponse(**row))
     return ChannelConnectionsResponse(connections=connections)
@@ -643,9 +643,9 @@ async def _disconnect_channel_provider_runtime(provider: str, request: Request) 
         display_name = _PROVIDER_META[provider]["display_name"]
         raise HTTPException(status_code=400, detail=f"Failed to stop {display_name} channel. Try again.")
 
-    # Revoke the DB connection rows before committing the store/cache so a repo
-    # failure cannot leave the store and cache saying "disconnected" while the
-    # DB still holds "connected" rows that a later re-configure would silently
+    # 撤销 DB 连接行后， 执行存储/ 缓存仓库失败不能
+    # 在存储器中离开存储器并缓存， 并说“ 断开连接 ”
+    # DB 仍然持有“ 连接” 的行， 后期的重构将默默无声
     # reactivate.
     if repo is not None:
         await repo.disconnect_provider_connections(provider=provider)
@@ -726,10 +726,10 @@ async def _configure_channel_provider_runtime(provider: str, body: ChannelRuntim
         runtime_config[key] = values[key]
 
     if provider == "telegram":
-        # The deep-link username is persisted with the runtime channel config
-        # (set_provider_config below) and applied to future requests via
-        # apply_runtime_connection_config; never mutate the config instance
-        # cached by get_app_config().
+        # 深链接用户名与下面的运行时通道配置 set_provider_config
+        # 相接并适用于通过
+        # apply_runtime_connection_config 的未来请求。从未变
+        # 换被 get_app_config 缓存的配置实例 ().
         runtime_config["bot_username"] = values["bot_username"]
 
     return await _apply_runtime_channel_config(request, config, provider, runtime_config)
@@ -752,16 +752,16 @@ async def _commit_runtime_channel_config(
             await run_drained_write("Disconnect channel runtime config", store.set_provider_disconnected, (), provider)
         else:
             await run_drained_write("Save channel runtime config", store.set_provider_config, (), provider, runtime_config)
-        # Read back, so the response also reflects sibling providers saved
-        # meanwhile (on this or another instance).
+        # 反读后， 反应也反映同时保存的兄弟姐
+        # 妹提供方人) (在此或另一例子上)。
         return await _get_channels_config(request)
 
     return await await_drained(_commit())
 
 
 async def _apply_runtime_channel_config(request: Request, config: ChannelConnectionsConfig, provider: str, runtime_config: dict[str, Any]) -> ChannelProviderResponse:
-    # Refuse before starting anything: a transport started on credentials the
-    # store then cannot persist would run on settings nobody can see.
+    # 拒绝在开始任何活动之前:商
+    # 店无法持续到凭据年的运输,
     if not (await _get_runtime_config_store(request)).can_store_credentials:
         raise HTTPException(
             status_code=503,
@@ -790,15 +790,15 @@ async def _require_wechat_qr_login(request: Request) -> ChannelConnectionsConfig
     config = await _get_channel_connections_config(request)
     if not config.enabled or not config.wechat.enabled:
         raise HTTPException(status_code=400, detail="WeChat channel connections are disabled")
-    # QR sessions and mutation locks live in one process. Reject every QR route
-    # before session access when requests could land on different workers.
-    # WEB_CONCURRENCY is Uvicorn's fallback when no worker count is supplied.
-    # A blank value means "unset", as the compose command's ${GATEWAY_WORKERS:-1} treats it.
+    # QR 会话和突变锁在一个过程中进行。当请求可以降落
+    # 在不同工人身上时，在会话进入前拒绝每个 QR 路线。
+    # WEB_CONCURRENCY 是未提供工人计数的乌维克回退。
+    # 空白值表示"unset",如 Compose 命令的 ${GATEWAY_WORKERS:-1}处理。
     try:
         workers = int(os.environ.get("GATEWAY_WORKERS") or os.environ.get("WEB_CONCURRENCY") or "1")
     except ValueError:
         workers = 0
-    # Kubernetes replicas run one worker each; they declare their peers instead.
+    # 复制品 Kubernetes 各经营一名工人。他们宣布为同龄人。
     if workers != 1 or multi_instance_declaration(_get_app_config()) is not None:
         raise HTTPException(
             status_code=503,

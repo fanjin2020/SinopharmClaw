@@ -12,7 +12,7 @@ import {
   goalReasonKeyOf,
 } from "@/core/scheduled-tasks/goal-outcome";
 
-/** The goal bar copy after a goal check that could not run (`code`). */
+/** 入球栏副本在无法运行的入球检查后 `code`. */
 function uncheckedCopy(code: string, t: Translations) {
   const view = describeGoalBar({
     goal: {
@@ -51,7 +51,7 @@ describe.each([
   });
 
   it.each(CHECK_FAILURE_CODES)("keeps why the check failed for %s", (code) => {
-    // The scheduled page's reason is the label, then why; the bar keeps why.
+    // 预定的页面的原因就是标签，然后是为什么。酒吧则保留原因。
     const scheduled = t.scheduledTasks.goal.reasons[goalReasonKeyOf(code)!];
     expect(scheduled.startsWith(label)).toBe(true);
     const why = scheduled.slice(label.length).replace(/^[;:，：]\s*/, "");

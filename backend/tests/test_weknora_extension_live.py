@@ -28,7 +28,7 @@ async def test_weknora_live_selected_document_evidence(monkeypatch):
     assert len(catalog.items) == 1, "Configured base must be visible"
     dataset_id = catalog.items[0].id
     document_id = os.environ["WEKNORA_DOCUMENT_ID"]
-    # Traverse actual catalog pagination, not a guessed first-page selection.
+    # Traverse 实际目录 paginalation, 不是猜测的首页选择。
     page = 1
     while True:
         documents = await provider.documents(dataset_id, context=context, page=page, page_size=100, search="")
@@ -48,8 +48,8 @@ async def test_weknora_live_selected_document_evidence(monkeypatch):
         assert source.provider == "weknora" and source.page is None and source.url is None
         assert any(hit.source and hit.source.title == source.title and source.excerpt.rstrip("…") in hit.content for hit in result.hits)
 
-    # Exercise the host's actual tool/artifact path with the live provider.
-    # The AIMessage is deterministic: this checks tool execution, not LLM quality.
+    # 与活体一起锻炼主机的实际工具/艺术路径提供方。
+    # AIMessage是决定性的:这种检查工具执行，而不是 LLM 质量。
     from types import SimpleNamespace
 
     from langchain_core.messages import AIMessage

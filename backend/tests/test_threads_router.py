@@ -584,7 +584,7 @@ def test_delete_thread_route_isolates_failing_persistence_cleanup(tmp_path):
 def test_delete_thread_route_tolerates_store_without_bulk_cleanup(tmp_path):
     """Third-party RunStore implementations without the capability stay usable."""
     paths = Paths(tmp_path)
-    run_store = SimpleNamespace()  # no delete_by_thread attribute
+    run_store = SimpleNamespace()  # 否 delete_by_thread 属性
     event_store = MagicMock()
     event_store.delete_by_thread = AsyncMock(return_value=0)
     feedback_repo = MagicMock()
@@ -782,7 +782,7 @@ def test_delete_thread_route_holds_reservation_until_cancelled_removal_finishes(
         assert await asyncio.to_thread(removal_started.wait, 5)
         task.cancel()
         await asyncio.sleep(0.05)
-        # Cancellation is deferred while the removal is still running.
+        # 在删除仍在进行时， 取消被推迟。
         assert not task.done()
         assert events == []
         release_removal.set()
@@ -880,7 +880,7 @@ def test_delete_thread_data_returns_generic_500_error(tmp_path):
     log_exception.assert_called_once_with("Failed to delete thread data for %s", "thread-cleanup")
 
 
-# ── Server-reserved metadata key stripping ──────────────────────────────────
+# QQ 服务器保留元数据密钥脱除QQ
 
 
 def test_strip_reserved_metadata_removes_user_id():
@@ -906,15 +906,15 @@ def test_strip_reserved_metadata_strips_all_reserved_keys():
 
 
 # ---------------------------------------------------------------------------
-# ISO 8601 timestamp contract (issue #2594)
+# ISO 8601倍拖车合同(签发#2594)
 # ---------------------------------------------------------------------------
 #
-# Threads endpoints document ``created_at`` / ``updated_at`` as ISO
-# timestamps and that is the format LangGraph Platform uses
-# (``langgraph_sdk.schema.Thread.created_at: datetime`` JSON-encodes to
-# ISO 8601). The tests below pin that contract end-to-end and also
-# exercise the ``coerce_iso`` healing path for legacy unix-timestamp
-# records written by older Gateway versions.
+# 会话端点文件 ``created_at`` / ``updated_at`` 为 ISO 正时戳，即是平台
+# 使用的格式 LangGraph -编码为 ``langgraph_sdk.schema.Thread.created_at: datetime``
+# JSON -编码为 ISO )8601. 下方的测试将合同端到端并
+# 行使 ``coerce_iso`` 后遗症的治愈路径(出自"出世"出世"出世"出世"出世"出世"出世"出世"
+# 出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世"出世
+# 由更古老的网关版本所写的记录。
 
 
 def test_create_thread_returns_iso_timestamps() -> None:
@@ -1040,8 +1040,8 @@ def test_insert_race_recovery_claims_unscoped_row_for_trusted_owner() -> None:
         unscoped row, exactly the interleaving the recovery path exists for."""
 
         async def create(self, thread_id, *, assistant_id=None, user_id=None, display_name=None, metadata=None, project_id=None):  # type: ignore[override]
-            # The competing request commits its (owner-less) row here, then our
-            # insert loses the primary-key race.
+            # 竞相请求将(无主)行列在这里，
+            # 然后我们的插入会失去主键比赛。
             await super().create(thread_id, user_id=None, metadata=metadata, project_id=project_id)
             raise IntegrityError(
                 "INSERT INTO threads_meta",
@@ -1052,9 +1052,9 @@ def test_insert_race_recovery_claims_unscoped_row_for_trusted_owner() -> None:
     thread_store = _RacingOwnerStore(store)
     request = SimpleNamespace(
         headers={INTERNAL_OWNER_USER_ID_HEADER_NAME: "owner-1"},
-        # Realistic internal-auth fields: the create_thread permission wrapper
-        # authenticates these direct calls, and get_current_user_from_request
-        # honors state.user only when auth_source marks a trusted origin.
+        # 现实主义的内部-人工场: create_thread 的许可包可以验证这些直
+        # 接通话， get_current_user_from_request 荣誉
+        # state.user 只有在 auth_source 标出可信赖的起源时才有。
         cookies={},
         state=SimpleNamespace(
             user=SimpleNamespace(id="default", system_role=INTERNAL_SYSTEM_ROLE),
@@ -1075,7 +1075,7 @@ def test_insert_race_recovery_claims_unscoped_row_for_trusted_owner() -> None:
     response, owner_row, unscoped_lookup = asyncio.run(_scenario())
 
     assert response.thread_id == "channel-thread"
-    # Recovery claimed the legacy row for the trusted owner, same as the fast path.
+    # 恢复为受信任的主人索要了遗物行，与快道相同。
     assert owner_row is not None
     assert owner_row["user_id"] == "owner-1"
     assert unscoped_lookup["user_id"] == "owner-1"
@@ -1211,8 +1211,8 @@ def test_create_thread_does_not_swallow_non_integrity_errors() -> None:
 
     class _BrokenAfterWriteStore(_PermissiveThreadMetaStore):
         async def create(self, thread_id, *, assistant_id=None, user_id=None, display_name=None, metadata=None):  # type: ignore[override]
-            # A row exists after this call, but the insert failed for a reason
-            # unrelated to the idempotency race.
+            # 此调用后存在一行，但插入失
+            # 败的原因与幂等性比赛无关。
             await super().create(thread_id, metadata=metadata)
             raise RuntimeError("unexpected store failure")
 
@@ -1317,9 +1317,9 @@ def test_internal_owner_header_assigns_thread_to_owner() -> None:
     thread_store = MemoryThreadMetaStore(store)
     request = SimpleNamespace(
         headers={INTERNAL_OWNER_USER_ID_HEADER_NAME: "owner-1"},
-        # Realistic internal-auth fields: the create_thread permission wrapper
-        # authenticates these direct calls, and get_current_user_from_request
-        # honors state.user only when auth_source marks a trusted origin.
+        # 现实主义的内部-人工场: create_thread 的许可包可以验证这些直
+        # 接通话， get_current_user_from_request 荣誉
+        # state.user 只有在 auth_source 标出可信赖的起源时才有。
         cookies={},
         state=SimpleNamespace(
             user=SimpleNamespace(id="default", system_role=INTERNAL_SYSTEM_ROLE),
@@ -1356,9 +1356,9 @@ def test_goal_thread_creation_uses_internal_owner_header() -> None:
     thread_store = MemoryThreadMetaStore(store)
     request = SimpleNamespace(
         headers={INTERNAL_OWNER_USER_ID_HEADER_NAME: "owner-1"},
-        # Realistic internal-auth fields: the create_thread permission wrapper
-        # authenticates these direct calls, and get_current_user_from_request
-        # honors state.user only when auth_source marks a trusted origin.
+        # 现实主义的内部-人工场: create_thread 的许可包可以验证这些直
+        # 接通话， get_current_user_from_request 荣誉
+        # state.user 只有在 auth_source 标出可信赖的起源时才有。
         cookies={},
         state=SimpleNamespace(
             user=SimpleNamespace(id="default", system_role=INTERNAL_SYSTEM_ROLE),
@@ -1606,8 +1606,8 @@ def test_patch_thread_pin_returns_iso_and_preserves_updated_at(key) -> None:
     body = response.json()
     assert _ISO_TIMESTAMP_RE.match(body["created_at"]), body["created_at"]
     assert _ISO_TIMESTAMP_RE.match(body["updated_at"]), body["updated_at"]
-    # ``touch=False`` preserves the original ``updated_at``; both timestamps
-    # derive from the same legacy value, so they coerce to the same ISO string.
+    # ``touch=False`` 保留了原作 ``updated_at``;
+    # 两个时间戳都来源于同一种遗存值，因此它们强迫同一种 ISO 字符串。
     assert body["updated_at"] == body["created_at"]
     assert body["metadata"] == {"k": "v0", key: True}
 
@@ -1656,7 +1656,7 @@ def test_search_threads_normalizes_legacy_unix_seconds_to_iso() -> None:
     app, store, _checkpointer = _build_thread_app()
 
     async def _seed() -> None:
-        # Legacy unix-second float (the literal value from issue #2594).
+        # 遗留的unix-second浮点数(出自发行的字面值 #2594.
         await store.aput(
             THREADS_NS,
             "legacy",
@@ -1668,7 +1668,7 @@ def test_search_threads_normalizes_legacy_unix_seconds_to_iso() -> None:
                 "metadata": {},
             },
         )
-        # Modern ISO string, slightly later.
+        # 现代 ISO 弦，稍后。
         await store.aput(
             THREADS_NS,
             "modern",
@@ -1852,9 +1852,9 @@ def test_get_thread_history_associates_tool_messages_from_checkpoint_turn() -> N
     history_messages = response.json()[0]["values"]["messages"]
     assert [message.get("run_id") for message in history_messages[1:]] == ["run-1", "run-1", "run-1"]
 
-    # #4152: turn_duration belongs to the run, not to every AI message in it —
-    # only the run's last AI message ("Done") gets stamped, not the
-    # tool-calling one that precedes it.
+    # #4152: turn_duration 属于跑道，不
+    # 是它里的每一条 AI 消息——只有跑道上的最后一条
+    # AI 消息("多恩")被盖章，而不是它前面的工具召唤。
     ai_messages = [message for message in history_messages if message["type"] == "ai"]
     assert len(ai_messages) == 2
     assert "turn_duration" not in (ai_messages[0].get("additional_kwargs") or {})
@@ -1918,8 +1918,8 @@ def test_get_thread_history_fast_path_skips_runs_already_in_checkpoint_metadata(
     history_messages = response.json()[0]["values"]["messages"]
     assert history_messages[1]["additional_kwargs"]["turn_duration"] == 4
     assert history_messages[3]["additional_kwargs"]["turn_duration"] == 6
-    # The missing ID is checked once for the response and once after write
-    # admission; the already migrated ID is absent from both lookups.
+    # 失踪 ID 者经过一次检查后才能得到答复，并在被录
+    # 取后得到一次检查。已经迁移 ID 者不在两次检查中。
     assert lookup_calls == [{"ai-2"}, {"ai-2"}]
 
 
@@ -2687,7 +2687,7 @@ def test_get_thread_history_injects_turn_duration_once_per_run() -> None:
     assert replayed[4]["additional_kwargs"]["turn_duration"] == 9
 
 
-# ── branch threads from completed assistant turns ─────────────────────────────
+# 完成的助理转会的分行会话
 
 
 def test_branch_thread_can_prepare_regenerate_without_branch_run_events() -> None:
@@ -3341,9 +3341,9 @@ def _wire_extension_agent(monkeypatch, app, checkpointer, mode):
         return create_agent(model, state_schema=get_thread_state_schema(mode))
 
     def selective_factory(assistant_id):
-        # Only the thread's recorded assistant yields the extension graph;
-        # unresolved assistant_id must materialize with the default schema so
-        # the tests actually guard the resolution boundary.
+        # 只有会话记录的助手才能得出扩展图;
+        # 尚未解决的 assistant_id 必须用默
+        # 认的计谋实现，这样测试就实际上守护了解析边界。
         return custom_factory if assistant_id == "extension-agent" else default_factory
 
     ctx = SimpleNamespace(checkpointer=checkpointer, store=None, checkpoint_channel_mode=mode, app_config=None)
@@ -3441,7 +3441,7 @@ def test_state_endpoints_preserve_extension_reducer_channels(monkeypatch, mode) 
         )
         assert created.status_code == 200, created.text
 
-        # Seed after creation: create_thread writes an empty head checkpoint.
+        # 创作后种子: create_thread 写出一空头检查点。
         asyncio.run(
             _seed_extension_source(
                 checkpointer,
@@ -3476,7 +3476,7 @@ def test_state_endpoints_preserve_extension_reducer_channels(monkeypatch, mode) 
         )
         assert prepare_response.status_code == 200, prepare_response.text
 
-    # The branch write must copy every reducer channel with replace semantics.
+    # 分支写入必须复制每个减音道并用替换语义。
     branch_update = recorded_updates[-1]
     assert isinstance(branch_update["ext_list"], Overwrite)
     assert branch_update["ext_list"].value == ["replaced"]
@@ -3573,18 +3573,18 @@ def test_branch_seeds_run_events_with_parent_history(monkeypatch, mode) -> None:
 
     rows = asyncio.run(event_store.list_messages(branch_thread_id, user_id=None))
 
-    # The visible parent history is seeded in order; hidden messages are not.
+    # 可见的母历史依顺序被种子。隐藏的信息不是。
     assert [row["content"]["id"] for row in rows] == ["h1", "t1", "a1"]
     assert [row["event_type"] for row in rows] == ["llm.human.input", "llm.tool.result", "llm.ai.response"]
     assert all(row["category"] == "message" for row in rows)
-    # One synthetic run per inherited turn (#4458): this source has a single turn.
+    # 每所继承的转弯#4458一个合成跑道:这个出自有一回转。
     assert all(row["run_id"] == f"branch-seed-{branch_thread_id}-1" for row in rows)
     assert all((row.get("metadata") or {}).get("branch_seed") is True for row in rows)
     seqs = [row["seq"] for row in rows]
     assert seqs == sorted(seqs)
     assert branch_response.json()["history_seed_mode"] == "seeded"
 
-    # The parent thread's feed stays untouched.
+    # 母会话的饲料没有被污染。
     assert asyncio.run(event_store.list_messages(source_thread_id, user_id=None)) == []
 
 
@@ -3683,7 +3683,7 @@ def test_branch_copies_union_typed_reducer_channels_as_plain_values(monkeypatch,
     """
     branch_values = _branch_union_channel_thread(monkeypatch, mode)
 
-    # The exact crash shape from #4380: subscripting the copied channel value.
+    # 准确的崩溃形状来自 #4380: 下标复制的频道值。
     assert branch_values["goal"]["objective"] == "ship the fix"
     assert branch_values["todos"] == [{"content": "write tests", "status": "pending"}]
     assert not any(isinstance(value, Overwrite) for value in branch_values.values())
@@ -3772,7 +3772,7 @@ def test_history_head_carries_goal_state_without_messages(monkeypatch, mode) -> 
 
     assert set_head == {"goal": goal_response.json()["goal"]}
     assert met_history[0]["values"] == {"goal_outcome": record}
-    # Older entries stay title/thread_data only.
+    # 旧条目只保留产权/ thread_data.
     assert len(met_history) > 1
     assert all(not {"goal", "goal_outcome"} & set(entry["values"]) for entry in met_history[1:])
 
@@ -3884,7 +3884,7 @@ def test_branch_does_not_take_an_older_met_goal_record_from_the_replay_base(monk
         assert created.status_code == 200, created.text
         _seed_turn(checkpointer, custom_factory, mode, thread_id, "h1", "a1")
         _record_met_goal(checkpointer, thread_id, _met_goal_record("a1"))
-        # normalize_input's shape for an external run-input goal.
+        # normalize_input "外出出出入口入球的形状。
         _seed_turn(checkpointer, custom_factory, mode, thread_id, "h2", "a2", goal=next_goal, goal_outcome=None)
         asyncio.run(write_thread_goal(checkpointer, thread_id, next_goal, as_node="goal_evaluator"))
         source_head = client.post(f"/api/threads/{thread_id}/history", json={"limit": 1}).json()[0]["values"]
@@ -4166,7 +4166,7 @@ def test_branch_thread_from_historical_turn_skips_workspace_clone(tmp_path) -> N
 
     source_outputs = paths.sandbox_outputs_dir(source_thread_id, user_id=user_id)
     source_outputs.mkdir(parents=True, exist_ok=True)
-    # ``future.txt`` only exists in the current (latest) workspace timeline.
+    # ``future.txt`` 只存在于当前(最晚)的工作空间时间表中。
     (source_outputs / "future.txt").write_text("future", encoding="utf-8")
 
     human_1 = HumanMessage(id="human-1", content="First question")
@@ -4220,7 +4220,7 @@ def test_branch_thread_from_historical_turn_skips_workspace_clone(tmp_path) -> N
     assert not target_user_data.exists()
 
 
-# ── Metadata filter validation at API boundary ────────────────────────────────
+# ── 元数据过滤器校验时间 API 边界 QQ
 
 
 def test_search_threads_rejects_invalid_key_at_api_boundary() -> None:
@@ -4273,7 +4273,7 @@ def test_search_threads_succeeds_with_valid_metadata() -> None:
     assert response.status_code == 200
 
 
-# ── update_thread_state: each call inserts a new checkpoint (regression) ───────
+# ── update_thread_state: 每一次呼叫都插入一个新的检查点 (regression) ───────
 
 
 def test_update_thread_state_overwrites_reducer_fields_and_writes_last_values_directly(monkeypatch) -> None:
@@ -4365,8 +4365,8 @@ def test_update_thread_state_real_mutation_graph_finishes_without_scheduling(mon
     real_mutation_builder = gateway_services.build_checkpoint_state_mutation_accessor
 
     async def mutation_boundary(request, *, thread_id, as_node, checkpoint_id=None):
-        # No real assistant graph in this unit context: the boundary falls
-        # back to the base schema while writes still use the mutation graph.
+        # 此单位上下文中没有真正的助手图:边界倒
+        # 回了基底的图案，而写作时仍然使用变异图。
         return real_mutation_builder(request, thread_id=thread_id, as_node=as_node, checkpoint_id=checkpoint_id)
 
     monkeypatch.setattr(threads, "build_thread_checkpoint_state_mutation_accessor", mutation_boundary)
@@ -4690,19 +4690,19 @@ def test_update_thread_state_inserts_new_checkpoint_each_call() -> None:
 
     history = asyncio.run(_collect())
 
-    # 1 empty checkpoint from create_thread + 1 per update call.
+    # 1个空检查点从 create_thread +每个更新呼叫 1.
     assert len(history) >= 3, f"expected >=3 checkpoints, got {len(history)}"
 
     ids = [cp.config["configurable"]["checkpoint_id"] for cp in history]
     assert len(ids) == len(set(ids)), f"duplicate checkpoint ids: {ids}"
-    # alist() returns newest-first; uuid6 is time-ordered so newest > oldest.
+    # alist() 返回最新首。 uuid6 是时间顺序如此新 > 旧。
     assert ids[0] > ids[-1], f"checkpoint ids not time-ordered (uuid4 instead of uuid6?): {ids}"
 
-    # aput must PRESERVE the endpoint-assigned checkpoint["id"], not mint its own
-    # and discard the payload's. If it generated a fresh id internally the fix
-    # would be a no-op (the bug would never have existed). Assert the id returned
-    # in each response round-tripped into the persisted history, and that the two
-    # update writes kept the endpoint's uuid6 time-ordering through aput.
+    # aput必须 PRESERVE 端点指定检查点["id"]
+    # ,而不是自己薄荷并丢弃请求数据's. 如果在内部生成
+    # 了新的id,则固定将是一个无(bug永远不会存在).
+    # Assert the id在每次响应中返回回被绕入了持续
+    # 历史，两个更新保留了端点的uuid6通过输出的时间顺序。
     resp_ids = [r1.json()["checkpoint_id"], r2.json()["checkpoint_id"]]
     assert all(cid is not None for cid in resp_ids), f"response missing checkpoint_id: {resp_ids}"
     assert set(resp_ids) <= set(ids), f"aput discarded endpoint-assigned id: returned {resp_ids}, stored {ids}"
@@ -4863,12 +4863,12 @@ def test_archive_patch_cannot_modify_another_users_thread():
 
 
 # ---------------------------------------------------------------------------
-# Project membership surface (Phase 1): create/search/move + reserved key
+# 项目成员表面(第一阶段):创建/搜索/移动+保留密钥
 # ---------------------------------------------------------------------------
 #
-# The memory harness above cannot exercise project membership (the memory
-# store ignores it by design), so these tests build a stub-authed app on real
-# SQL repos — same harness shape as ``test_projects_router.py``.
+# 上面的记忆被电机无法行使项目成员记忆的商店通过设计忽略了它),因
+# 此这些测试在真实 SQL 再置上搭建了接地-和
+# ``test_projects_router.py`` 相同的电机被电机形状。
 
 from test_projects_router import _StubAuthMiddleware  # noqa: E402
 
@@ -4986,11 +4986,11 @@ def test_create_thread_with_project_in_memory_mode_404():
         assert created.status_code == 404, created.text
         assert created.json()["detail"] == "Project not found"
 
-        # The store's project filter fails closed too; no row was persisted.
+        # 商店的工程过滤器也关闭了。 没有一行被坚持。
         hits = client.post("/api/threads/search", json={"project_id": "p1"}).json()
         assert hits == []
 
-        # Unscoped creates still work in memory mode.
+        # 未被扫描生成仍然在记忆模式下工作。
         plain = client.post("/api/threads", json={"thread_id": "thread-mem-plain"})
         assert plain.status_code == 200, plain.text
 
@@ -5042,7 +5042,7 @@ def test_move_thread_to_project_and_out(tmp_path):
         assert out.status_code == 200, out.text
         assert THREAD_PROJECT_METADATA_KEY not in out.json()["metadata"]
 
-        # The key is required-but-nullable: omitting it is a 422.
+        # 密钥是必需的但不可更改的:省略为422.
         missing_key = client.post(f"/api/threads/{thread_id}/move", json={})
         assert missing_key.status_code == 422, missing_key.text
 
@@ -5217,7 +5217,7 @@ def test_task_notes_state_write_normalizes_and_replaces(monkeypatch, mode, fallb
 
 
 # ---------------------------------------------------------------------------
-# Server-owned origin marker and per-user unread state (deerflow_origin)
+# 服务器自有源标识和每个用户未读状态 deerflow_origin
 # ---------------------------------------------------------------------------
 
 

@@ -67,7 +67,7 @@ def _pool_with_binding(
 
 
 # ---------------------------------------------------------------------------
-# Canonical config identity
+# 冠名词化身份
 # ---------------------------------------------------------------------------
 
 
@@ -76,8 +76,8 @@ def test_server_snapshot_equal_across_transport_alias_and_field_order():
     aliased = _snapshot({"A": {"enabled": True, "transport": "stdio", "command": "srv", "args": ["x"]}}, "A")
     reordered = _snapshot({"A": {"command": "srv", "args": ["x"], "enabled": True, "type": "stdio"}}, "A")
 
-    # ``transport`` is an MCP-spec alias for ``type`` and JSON key order is
-    # irrelevant: neither spelling difference may look like a config change.
+    # ``transport`` 是 MCP - ``type`` 和 JSON
+    # 密钥顺序的别名，无关紧要:两个拼写上的区别都可能看起来像一个相貌变化。
     assert typed == aliased == reordered
 
 
@@ -85,8 +85,8 @@ def test_server_snapshot_changes_on_presentation_metadata_change():
     base = _snapshot({"A": {"enabled": True, "type": "stdio", "command": "srv", "description": "one"}}, "A")
     changed = _snapshot({"A": {"enabled": True, "type": "stdio", "command": "srv", "description": "two"}}, "A")
 
-    # Presentation-only fields still change how tools are advertised, so the
-    # snapshot must distinguish them (metadata-only updates rebuild the tools).
+    # 仅演示文稿字段仍然改变工具的广告方式，因此
+    # 快照必须区分它们(只更新元数据重建工具).
     assert base != changed
 
 
@@ -106,7 +106,7 @@ def test_server_snapshot_is_stable_string():
 
 
 # ---------------------------------------------------------------------------
-# Binding ownership identity
+# 具有约束力的所有权身份
 # ---------------------------------------------------------------------------
 
 
@@ -144,9 +144,9 @@ def test_binding_matches_rejects_mismatched_pool_and_binding_handles():
     owner = MCPSessionPool()
     binding = owner.ensure_binding("A", "fp", domain="deployment")
     other_pool = MCPSessionPool()
-    # A result whose pool handle disagrees with the binding's owning pool must
-    # never be trusted, even when the *passed* pool still considers that exact
-    # binding current. This makes the ``result.pool is pool`` guard load-bearing.
+    # 其池柄与装订器自有池不相符合的结果绝不能被信任，即使
+    # *通过*池仍然认为有确切的装订电流。这使得
+    # ``result.pool is pool`` 的后卫负载力。
     result = ServerDiscoveryResult(tools=(), pool=other_pool, binding=binding)
 
     assert _binding_matches(result, "A", "fp", owner) is False
@@ -163,16 +163,16 @@ def test_binding_matches_rejects_fingerprint_and_name_mismatch():
 def test_binding_matches_rejects_superseded_binding_object_with_same_fingerprint():
     pool = MCPSessionPool()
     stale = pool.ensure_binding("A", "fp", domain="deployment")
-    # A cross-worker delete/re-add of an identical server re-epochs the binding
-    # to a *new object* carrying the same fingerprint (the ABA case).
+    # 一个交叉工作者删除/重新添加一个相同的服务器，将绑
+    # 定在带有相同指纹的 * 新对象* ABA 个) 上。
     pool.reconcile_bindings({"A": "fp"}, [], domain="deployment", force_rebind=("A",))
     current = pool._bindings[("deployment", "A")]
 
     assert current is not stale
     assert current.fingerprint == stale.fingerprint
 
-    # The stale object has identical field values but is no longer current, so
-    # value equality must never let it through.
+    # 被废弃的对象有相同的字段值，但不再具
+    # 有时态，因此价值平等绝不能让它通过。
     assert _binding_matches(ServerDiscoveryResult(tools=(), pool=pool, binding=stale), "A", "fp", pool) is False
     assert _binding_matches(ServerDiscoveryResult(tools=(), pool=pool, binding=current), "A", "fp", pool) is True
 
@@ -190,12 +190,12 @@ def test_binding_matches_rejects_personal_domain_binding():
     personal = pool.ensure_binding("A", "fp", domain="personal")
     result = ServerDiscoveryResult(tools=(), pool=pool, binding=personal)
 
-    # A deployment discovery may never reuse a same-named personal binding.
+    # 部署发现可能永远不会再重复使用同名的个人装订。
     assert _binding_matches(result, "A", "fp", pool) is False
 
 
 # ---------------------------------------------------------------------------
-# Cache entry scaffolding + repr secrecy
+# 缓存条目脚手架+ pr 密钥
 # ---------------------------------------------------------------------------
 
 
@@ -235,7 +235,7 @@ def test_applied_revision_repr_hides_resolved_server_snapshots():
 
 
 # ---------------------------------------------------------------------------
-# Discovery reuse + atomic publication through ``initialize_mcp_tools``
+# 发现再利用+原子出版通过 ``initialize_mcp_tools``
 # ---------------------------------------------------------------------------
 
 _DISCOVERY_MISSING = object()
@@ -517,7 +517,7 @@ async def test_binding_rotation_during_discovery_discards_candidate(discovery_ca
 
     assert tools == []
     assert cache_module._cache_initialized is False
-    # The stale B entry must never be re-published.
+    # 已作废的B入门不得再作再出。
     assert cache_module._server_tool_cache["B"].result.tools[0] is tool_b
 
 
@@ -626,7 +626,7 @@ async def test_unchanged_server_oauth_is_not_refetched(discovery_cache, monkeypa
     assert cache_module.refresh_mcp_cache_if_active() is True
     tools = await cache_module.initialize_mcp_tools()
 
-    assert oauth_requests[-1] == {"A"}  # B's OAuth headers are not refetched
+    assert oauth_requests[-1] == {"A"}  # B's OAuth 头没有被反射
     assert sorted(tool.name for tool in tools) == ["A", "B"]
 
 
@@ -743,7 +743,7 @@ async def test_interceptor_change_without_baseline_drops_retained_entries(discov
     await cache_module.initialize_mcp_tools()
     assert "A" in cache_module._server_tool_cache
 
-    # Conservative state: entries retained but the comparing baseline is gone.
+    # 保守状态:保留条目，但比较基线已去。
     cache_module._applied_mcp_revision = None
     cache_module._cache_initialized = False
 

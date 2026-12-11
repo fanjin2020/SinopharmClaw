@@ -99,25 +99,25 @@ def _assert_stream_well_formed(messages: list[Any], *, newest_user_text: str) ->
     latest human turn) fails before the structural id checks, so the regression
     surfaces as a meaning-level failure rather than only an id-shape artifact.
     """
-    # The newest user message must be the latest human turn the model reasons about.
+    # 最新的用户信息必须是模型原因的最新人类转会。
     assert _last_human_text(messages) == newest_user_text, "newest user message is not the latest human turn (stranded / stale re-answer)"
 
-    # ...and it must appear exactly once (not stranded earlier + re-appended).
+    # ...它必须出现一次(不是被困在更早的+重新被批准).
     occurrences = sum(1 for m in messages if isinstance(m, HumanMessage) and _msg_text(m) == newest_user_text)
     assert occurrences == 1, f"newest user message appears {occurrences} times, expected 1"
 
     ids = [m.id for m in messages if m.id is not None]
     assert len(ids) == len(set(ids)), f"duplicate message ids in stream: {ids}"
 
-    # ID-swap derives one ``__user`` suffix per reminder injection. A doubled
-    # ``__user__user`` means a turn was re-injected onto an already-injected
-    # message — the #3684 signature.
+    # ID - swap 得到每一次提醒注射一个后缀 ``__user``,
+    # 一个双倍 ``__user__user`` 意味
+    # 着一个转子被重新注入到已经注入的信息上——#3684签名。
     assert not any("__user__user" in (mid or "") for mid in ids), f"id-suffix explosion (re-injection): {ids}"
 
 
-# State-touching middlewares under test, as zero-arg factories. Widen the net by
-# adding more here (e.g. InputSanitizationMiddleware, SummarizationMiddleware) — the
-# invariants in _assert_stream_well_formed apply to the whole composition.
+# 正在试验的国取接接接中相器件，作为"零弧"工厂。 将网面拓宽，在此多加 e.g.
+# InputSanitizationMiddleware, SummarizationMiddleware
+# ——_assert_stream_well_formed中的不变量适用于整个构成。
 _STREAM_MIDDLEWARES: tuple[type[AgentMiddleware], ...] = (DynamicContextMiddleware,)
 
 
@@ -126,8 +126,8 @@ def _run_two_turns() -> tuple[dict, _RecordModelInput]:
     agent = create_agent(
         model=_FakeModel(responses=[AIMessage(content="ack-1"), AIMessage(content="ack-2")]),
         tools=[],
-        # Recorder first so its wrap_model_call observes the final request;
-        # the state-touching middlewares do their work in before_agent.
+        # 记录员首先注意到最后的要求 wrap_model_call;
+        # 国家触摸的中间器件在 before_agent 做他们的工作。
         middleware=[recorder, *(make() for make in _STREAM_MIDDLEWARES)],
         checkpointer=InMemorySaver(),
     )

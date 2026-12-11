@@ -42,7 +42,7 @@ CIPHERTEXT_PREFIX = "fernet:v2:"
 LEGACY_CIPHERTEXT_PREFIX = "fernet:v1:"
 GENERATE_KEY_COMMAND = 'python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
 
-# urlsafe base64 of exactly 32 bytes: 43 alphabet characters plus one "=" pad.
+# 恰好 32 个字节的 URL 安全 Base64 包含 43 个字母表字符和一个 “=” 填充位。
 _FERNET_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}=")
 _KEY_FILE_SETTLE_SECONDS = 1.0
 

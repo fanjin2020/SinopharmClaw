@@ -55,7 +55,7 @@ async def test_breach_cooldown_survives_new_turns_and_middleware_rebuilds(monkey
     assert await compact(middleware, state, runtime, asynchronous, manual) is None
     assert len(model.prompts) == 64 and model.guard_hits == 0
     assert state == original
-    # A full-source hash would miss the next trigger as history grows.
+    # 全源散列会错过下一个触发器随着历史的不断增长
     state["messages"].extend([HumanMessage(content="next request", id="next-user"), AIMessage(content="next answer", id="next-ai")])
     original = copy.deepcopy(state)
     if rebuild:

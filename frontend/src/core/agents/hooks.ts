@@ -22,26 +22,26 @@ export function useAgentsApiEnabled() {
   const { data, isPending } = useQuery({
     queryKey: ["features", "agents_api"],
     queryFn: () => fetchAgentsApiEnabled(),
-    // Re-check on every mount so flipping config.yaml + revisiting the
-    // agents section auto-enables the feature without a rebuild.
+    // 重新检查每个翻转的挂载 config.yaml
+    // +重访智能体的区块自动启用功能而不重建。
     staleTime: 0,
     refetchOnMount: true,
     retry: false,
   });
 
-  // localStorage only exists in the browser, so read the last-known value
-  // after mount (not during render). This keeps the first client render equal
-  // to the server's (cache unknown → fail open), avoiding a hydration mismatch
-  // on the non-loading-gated sidebar; the sticky value is applied on the next
+  // localStorage 只在浏览器中存在，所以在挂载后读
+  // 取最后已知的值(在渲染过程中没有读取),这可以保持第一个客
+  // 户端的渲染量与服务器的等同(缓存未知 ~ 失败时允许访问),
+  // 避免了未加载边栏上的水合不匹配。粘度值被应用在下一个边栏上
   // render.
   const [cached, setCached] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     setCached(readCachedAgentsApiEnabled());
   }, []);
 
-  // Persist every definitive answer so a cold start during an /api/features
-  // outage can fall back to it instead of failing open and re-introducing the
-  // 403 storm (#3757).
+  // 坚持每个明确答案，这样在 /api/features
+  // 年)出道期间冷起一回可以倒回它，而不
+  // 是失败开放并再引入403风暴#3757年).
   useEffect(() => {
     if (data !== undefined) {
       writeCachedAgentsApiEnabled(data);
@@ -49,8 +49,8 @@ export function useAgentsApiEnabled() {
     }
   }, [data]);
 
-  // A live answer wins; otherwise stay on the last-known value (sticky) and
-  // only fail open when nothing has ever been observed.
+  // 活接答取胜。否则会停留在最后已知的值上(粘着),
+  // 而只有在从未观察到任何值的情况下失败时允许访问。
   return {
     enabled: resolveAgentsApiEnabled(data, cached),
     isLoading: isPending,

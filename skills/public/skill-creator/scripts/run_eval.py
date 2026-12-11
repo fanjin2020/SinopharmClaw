@@ -55,7 +55,7 @@ def run_single_query(
 
     try:
         project_commands_dir.mkdir(parents=True, exist_ok=True)
-        # Use YAML block scalar to avoid breaking on quotes in description
+        # 使用 YAML 块 scalar 避免在描述中断开引号
         indented_desc = "\n  ".join(skill_description.split("\n"))
         command_content = f"---\ndescription: |\n  {indented_desc}\n---\n\n# {skill_name}\n\nThis skill handles: {skill_description}\n"
         command_file.write_text(command_content, encoding="utf-8")
@@ -72,16 +72,16 @@ def run_single_query(
         if model:
             cmd.extend(["--model", model])
 
-        # Remove CLAUDECODE env var to allow nesting claude -p inside a
-        # Claude Code session. The guard is for interactive terminal conflicts;
-        # programmatic subprocess usage is safe.
+        # 删除 CLAUDECODE env var 允许在 a Claude
+        # 代码会话内嵌入 claude - p。 守护是交互式终端冲突;
+        # 程序子进程使用是安全的。
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
 
-        # Keep this reviewed CLI invocation as a fixed executable plus argv.
-        # Query/model values must never be interpolated into a shell command.
-        # Capture stdout for evaluation rather than inheriting a terminal.
-        # The surrounding finally block owns termination after early exits.
-        # Environment filtering above permits nested CLI evaluation.
+        # 继续审查 CLI 作为固定可执行文件加参数的援引。
+        # 查询/模型值绝不能插入到 shell 命令中。
+        # 抓取 stdout 用于评价，而不是继承一个终端。
+        # 周边的块最终拥有了提前出站后终止的地块。
+        # 环境过滤上方允许嵌入评价 CLI.
         process = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
@@ -93,14 +93,14 @@ def run_single_query(
         triggered = False
         start_time = time.time()
         buffer = ""
-        # Track state for stream event detection
+        # 流事件检测的音轨状态
         pending_tool_name = None
         accumulated_json = ""
 
         try:
             while time.time() - start_time < timeout:
-                # Process exit does not imply its stdout pipe has been drained.
-                # Read through EOF so completed CLI responses still reach the parser.
+                # 流程退出并不意味着其 stdout 管被排出。
+                # 读取 EOF,完成 CLI 的答复仍到达解析器。
                 ready, _, _ = select.select([process.stdout], [], [], 1.0)
                 if not ready:
                     continue
@@ -109,7 +109,7 @@ def run_single_query(
                 if chunk:
                     buffer += chunk.decode("utf-8", errors="replace")
                 elif buffer:
-                    # Accept a final JSON event without a terminal newline.
+                    # 接受一个没有终端新线的最终事件 JSON.
                     buffer += "\n"
                 else:
                     break
@@ -125,7 +125,7 @@ def run_single_query(
                     except json.JSONDecodeError:
                         continue
 
-                    # Early detection via stream events
+                    # 通过流出事件进行早期检测
                     if event.get("type") == "stream_event":
                         se = event.get("event", {})
                         se_type = se.get("type", "")
@@ -153,7 +153,7 @@ def run_single_query(
                             if se_type == "message_stop":
                                 return False
 
-                    # Fallback: full assistant message
+                    # 回退:全名助理电文。
                     elif event.get("type") == "assistant":
                         message = event.get("message", {})
                         for content_item in message.get("content", []):
@@ -173,7 +173,7 @@ def run_single_query(
                 if not chunk:
                     break
         finally:
-            # Clean up process on any exit path (return, exception, timeout)
+            # 清理任何退出路径(返回、例外、超时)的程序
             if process.poll() is None:
                 process.kill()
                 process.wait()

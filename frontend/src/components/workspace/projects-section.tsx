@@ -62,7 +62,7 @@ function ProjectThreadGroup({
 }: {
   project: Project;
   threads: readonly AgentThread[];
-  /** Global most-recent thread id — mirrors flat mode's `threads[0]?.thread_id`. */
+  /** 全球最出名会话id-镜平模式' `threads[0]?.thread_id`. */
   recentThreadId: string | undefined;
 }) {
   const pathname = usePathname();
@@ -146,9 +146,9 @@ function ArchivedProjectsGroup({
 }
 
 /**
- * Grouped mode: active projects as collapsible headers with their recent
- * threads (grouped client-side from the already-fetched infinite thread
- * pages), plus a collapsed "Archived" section at the bottom.
+ * 分组模式:活动项目作为可相撞头与其最近的会话
+ * (从已经牵制的无限会话页中分组客户端)相接，
+ * 外加下方已倒塌的"Archived"部分。
  */
 function GroupedProjectList() {
   const { data: activeProjects } = useProjects("active");
@@ -165,13 +165,13 @@ function GroupedProjectList() {
     () => buildThreadListModel(infiniteThreads?.pages ?? []),
     [infiniteThreads?.pages],
   );
-  // Same value flat mode passes to `ThreadSidebarItem` — the global most-recent
-  // thread, NOT the capped displayedThreads or any group-local first entry.
+  // 同值平面模式通过 `ThreadSidebarItem` ——全球最近会
+  // 话， NOT,封顶 displayedThreads 或任何组-地首入。
   const globalRecentThreadId = threadListModel.threads[0]?.thread_id;
-  // Mirror `RecentChatList`'s active-thread exception: the path-active thread
-  // is appended even when it falls beyond the unpinned display cap, so it
-  // must join the partition input too — otherwise an active assigned chat
-  // renders in neither the flat list nor its project group.
+  // 镜像 `RecentChatList`活动行脚
+  // 例外:路径活性会话被附加，即使它超出了未绑定的
+  // 显示盖，所以它也必须加入分区输入，否则一个活动指
+  // 定聊天既不会在平面列表中，也不在项目组中进行。
   const partitionableThreads = useMemo(() => {
     if (
       !threadIdFromPath ||
@@ -262,8 +262,8 @@ export function ProjectsSection() {
     );
   }, [createProject, createName, isCreating, t.projects.createFailed]);
 
-  // Static-demo mode has no Gateway and no projects: hide the whole section
-  // (New project button, grouped toggle, and groups are all dead actions).
+  // Static-demo模式没有网关，也没有项目:隐藏
+  // 整个部分(新项目按钮，分组切换，以及组都是死活动作).
   if (isStaticWebsiteOnly()) {
     return null;
   }
@@ -329,7 +329,7 @@ export function ProjectsSection() {
         </SidebarGroupContent>
       )}
 
-      {/* New project dialog */}
+      {/* 新建工程对话框 */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>

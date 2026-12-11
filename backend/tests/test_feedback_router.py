@@ -85,8 +85,8 @@ async def test_concurrent_first_feedback_puts_both_succeed_with_one_row(feedback
 
     @app.middleware("http")
     async def _session_auth_source(request, call_next):
-        # Production AuthMiddleware records how the user authenticated; the
-        # route only reads the user id from a recognized source.
+        # Production AuthMiddleware 记
+        # 录了用户的认证方式。路由只读取了来自公认来源的用户代号。
         request.state.auth_source = AUTH_SOURCE_SESSION
         return await call_next(request)
 
@@ -110,5 +110,5 @@ async def test_concurrent_first_feedback_puts_both_succeed_with_one_row(feedback
     feedback_repo._sf = real_factory
     rows = await feedback_repo.list_by_run(THREAD_ID, RUN_ID, user_id=str(_user().id))
     assert len(rows) == 1
-    # The later commit wins, as with sequential submissions.
+    # 后犯胜出，如接连提交。
     assert rows[0]["rating"] in (1, -1)

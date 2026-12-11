@@ -72,11 +72,11 @@ class GrepMatch:
     line: str
 
 
-# ``should_ignore_name`` runs once per directory entry during glob/grep tree
-# walks, so we avoid ~50 ``fnmatch`` calls per name. Most ignore patterns are
-# literal names (O(1) set lookup after normcase); the few glob patterns are
-# pre-translated into a single combined regex. ``os.path.normcase`` keeps the
-# same case behavior ``fnmatch`` applies (case-sensitive on POSIX, folded on
+# ``should_ignore_name`` 在 glob/ grep 树行走时，
+# 每个目录条目运行一次， 所以我们避免 ~50 ``fnmatch``。大多数
+# 被忽略的图案是字面名称(O(1)在规范大小写后设置查找);少数的光子图案被预先翻
+# 译成一个合并的正则ex。 ``os.path.normcase`` 保持同样的案
+# 件行为 ``fnmatch`` 应用( 对大小写有敏感认识的 POSIX,折叠在
 # Windows).
 _EXACT_IGNORE_NAMES = frozenset(os.path.normcase(p) for p in IGNORE_PATTERNS if not any(c in p for c in "*?["))
 _GLOB_IGNORE_PATTERNS = [p for p in IGNORE_PATTERNS if any(c in p for c in "*?[")]
@@ -95,8 +95,8 @@ def should_ignore_path(path: str) -> bool:
 
 
 def _match_segments(pattern_parts: tuple[str, ...], path_parts: tuple[str, ...]) -> bool:
-    # Positions in ``path_parts`` reachable after consuming each pattern part;
-    # ``**`` spans zero or more whole segments, any other part exactly one.
+    # 消耗了每个图案部分后， ``path_parts`` 的姿势即可到达;
+    # ``**`` 横跨零或更完整的段， 任何其他部分完全是一个。
     reachable = {0}
     for part in pattern_parts:
         if part == "**":
@@ -123,9 +123,9 @@ def should_ignore_path_under_root(path: str, root: str) -> bool:
     if not root_clean:
         root_clean = "/"
     if path == root_clean:
-        # The caller asked for this exact path. There is nothing relative to
-        # test, and an ignored name must not hide what was explicitly
-        # requested (a single-file ``grep`` hits this on every match).
+        # 呼叫者要求这个精确路径。 与测试无关， 被忽略
+        # 的名字不能隐藏明确要求的内容( 每个匹配上有
+        # 一个单文件 ``grep`` 点击此选项 )。
         return False
     prefix = "/" if root_clean == "/" else f"{root_clean}/"
     if path.startswith(prefix):
@@ -170,16 +170,16 @@ def find_glob_matches(root: Path, pattern: str, *, include_dirs: bool = False, m
         raise NotADirectoryError(root)
 
     def handle_walk_error(error: OSError) -> None:
-        # Entries may disappear or change type during enumeration. Other
-        # errors, such as permission failures, must reach the caller rather
-        # than being reported as an incomplete successful search.
+        # 条目在引用时可能消失或更改类型。其
+        # 他错误，如权限失败，必须到达呼叫者，
+        # 而不是作为不完整的成功搜索报告。
         if error.errno not in _GREP_RACE_ERRNOS:
             raise error
 
     for current_root, dirs, files in os.walk(root, onerror=handle_walk_error):
         dirs[:] = [name for name in dirs if not should_ignore_name(name)]
-        # root is already resolved; os.walk builds current_root by joining under root,
-        # so relative_to() works without an extra stat()/resolve() per directory.
+        # 根已解决。 os.walk 通过加入根下来构建 current_root,因此
+        # relative_to ()每个目录没有额外stat() /resolve ()的工作。
         rel_dir = Path(current_root).relative_to(root)
 
         if include_dirs:
@@ -214,9 +214,9 @@ def _make_literal_matcher(pattern: str, *, case_sensitive: bool) -> Callable[[st
     if not pattern:
         return lambda _line: True
 
-    # KMP bounds comparisons by pattern + text length. Matching one character
-    # at a time retains re.IGNORECASE's Unicode equivalences without rescanning
-    # a long escaped prefix. Full-string casefold would change cases such as ß.
+    # KMP 通过图案+文本长度来约束比较。每次匹配一个字符会保留
+    # re.IGNORECASE 的Unicode等同，而不重新扫描一
+    # 个被忽略了的长前缀。全字符串大小写会改变像 ß 这样的大小写。
     by_character = {character: re.compile(re.escape(character), re.IGNORECASE).fullmatch for character in set(pattern)}
     character_matches = [by_character[character] for character in pattern]
     failure = [0] * len(pattern)
@@ -270,12 +270,12 @@ def find_grep_matches(
         regex = re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
         matches_line = regex.search
 
-    # Only regex searches need the long-line work guard. Literal matching
-    # avoids repeated-prefix rescans, including case-insensitive searches.
+    # 只有regex搜索需要长线工作后卫。 literal
+    # 匹配可以避免重复前缀重整，包括不敏感大小写搜索。
     _max_line_chars = line_summary_length * 10
 
     def handle_search_error(error: OSError) -> None:
-        # Entries may disappear or change type during enumeration or reading.
+        # 条目可能在计数或读取时消失或改变类型。
         if error.errno not in _GREP_RACE_ERRNOS:
             raise error
 
@@ -309,10 +309,10 @@ def find_grep_matches(
                 continue
             if file_stat.st_size > max_file_size or is_binary_file(file_path):
                 continue
-            # newline="\n" ends lines where LocalSandbox.read_file does, so a
-            # hit's line_number is the start_line that reads it back; a bare
-            # "\r" stays content. A CRLF terminator still reads as "\n", so $
-            # anchors match as before.
+            # 新行="\n"结尾行为 LocalSandbox.
+            # read_file,所以一发命中 line_number 是回读
+            # 的 start_line;一发光"\r"仍然保留内容。 A
+            # CRLF 终结者仍然读作"\n",所以$的锚与以前一致。
             with file_path.open(encoding="utf-8", errors="replace", newline="\n") as handle:
                 for line_number, line in enumerate(handle, start=1):
                     if line.endswith("\r\n"):

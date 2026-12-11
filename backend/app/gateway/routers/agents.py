@@ -38,9 +38,9 @@ AGENT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
 
 ReasoningEffort = Literal["low", "medium", "high"]
 
-# Fields carrying a custom agent's per-agent model behavior (issue #4336),
-# shared by the create/update request bodies and the response so the three
-# stay in lockstep. ``model`` picks the profile; the rest layer on top of it.
+# 字段上带有自定义智能体的每代理模型行为(问题#4336)
+# ,由创建/更新请求机构及响应共享，因此三个被锁
+# 入了 ``model`` 取出剖面。上方取出休息层。
 _MODEL_BEHAVIOR_FIELDS = ("model", "model_settings", "thinking_enabled", "reasoning_effort")
 
 
@@ -311,9 +311,9 @@ async def list_agents(request: Request) -> AgentsListResponse:
     user_id = get_effective_user_id()
 
     def _list() -> AgentsListResponse:
-        # Worker thread: the store read plus the per-agent SOUL read inside
-        # _agent_config_to_response are filesystem IO (file backend) or DB round
-        # trips (db backend) and must stay off the event loop.
+        # 工人线程:商店读取外加正代理 SOUL 读取在
+        # _agent_config_to_response IO (文件后端)
+        # 的文件系统或 DB 回行(db后端),必须远离事件回行。
         agents = list_custom_agents(user_id=user_id)
         return AgentsListResponse(agents=[_agent_config_to_response(a, include_soul=True, user_id=user_id) for a in agents])
 
@@ -363,9 +363,9 @@ async def check_agent_name(name: str, request: Request) -> dict:
     normalized = _normalize_agent_name(name)
     user_id = get_effective_user_id()
 
-    # Availability is defined by the active backend and stays consistent with
-    # create()'s conflict rule (file: per-user or legacy dir; db: a row). The
-    # exists() probe is filesystem IO / a DB round trip, so keep it off the loop.
+    # 可用性由活动后端定义，并保持与创建()冲突规则(文件:per-user
+    # 或legs dir;db: a rain)一致。 存在
+    # ()探测器是文件系统 IO / a DB 回程，所以不要绕行。
     def _exists() -> bool:
         return get_agent_store().exists(normalized, user_id=user_id)
 
@@ -480,7 +480,7 @@ async def get_agent(name: str, request: Request) -> AgentResponse:
     user_id = get_effective_user_id()
 
     def _get() -> AgentResponse:
-        # Worker thread: config read + SOUL read must stay off the event loop.
+        # 工人线程:配置读取+ SOUL 读取必须远离事件循环。
         agent_cfg = load_agent_config(name, user_id=user_id)
         return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id)
 
@@ -564,18 +564,18 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
         raise HTTPException(status_code=500, detail="Failed to update agent")
 
     def _is_legacy_only_layout() -> bool:
-        # The DB importer retains legacy source files for rollback. They say
-        # nothing about the ownership of the active SQL definition.
+        # 进口商 DB 保留了遗留的源文件供回滚，
+        # 它们不说对活动定义 SQL 的所有权。
         if not isinstance(get_agent_store(), FileAgentStore):
             return False
-        # Require config.yaml, not bare directory existence — a per-user agent
-        # directory can exist containing only memory.json (written the first
-        # time this user chats with a legacy shared agent, before this route
-        # is ever called). Bare .exists() would miss that case and let this
-        # fall through to a silent fork of a brand-new config.yaml/SOUL.md
-        # into the memory-only directory instead of blocking (mirrors
-        # resolve_agent_dir's guard, see #3390). Store resolution and the
-        # filesystem probes both run off the event loop.
+        # 要求 config.yaml,而非赤裸的目录存在——一个
+        # 每个用户智能体目录只能包含 memory.json (在
+        # 这条路由被调用之前，首次用共享的遗产智能体写出).
+        # bare.sexist ()会错过这个案例，让这个倒入一个全
+        # 新的默默叉 config.yaml / SOUL.md.
+        # 输入只存储的目录，而不是屏蔽(镜像
+        # resolve_agent_dir 的守护，参见 #3390)
+        # 。存储分辨率和文件系统探测器都运行出事件循环。
         paths = get_paths()
         agent_dir = paths.user_agent_dir(user_id, name)
         legacy_dir = paths.agent_dir(name)
@@ -591,9 +591,9 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
         _validate_model_exists(body.model)
 
     try:
-        # Update config if any config fields changed
-        # Use model_fields_set to distinguish "field omitted" from "explicitly set to null".
-        # This is critical for skills where None means "inherit all" (not "don't change").
+        # 如果任何配置字段更改了使用 model_fields_set,
+        # 则更新配置，以区分"字段省略"和"明确设置为 null ".
+        # 这对技能至关重要，因为 None 意味着"继承全部"(不是"不改变").
         fields_set = body.model_fields_set
         config_changed = bool(fields_set & ({"display_name", "description", "tool_groups", "skills", "mcp_plugins", "knowledge_scope", "allowed_subagents"} | set(_MODEL_BEHAVIOR_FIELDS)))
 
@@ -616,7 +616,7 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
             if "mcp_plugins" in fields_set:
                 updated["mcp_plugins"] = body.mcp_plugins
 
-            # skills: None = inherit all, [] = no skills, ["a","b"] = whitelist
+            # 技能: None =继承所有， []=无技能， ["a""b"]=白名单
             if "skills" in fields_set:
                 new_skills = body.skills
             else:
@@ -624,29 +624,29 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
             if new_skills is not None:
                 updated["skills"] = new_skills
 
-            # allowed_subagents: None = all, [] = hard deny, list = whitelist.
+            # allowed_subagents: None =全部， []=硬否定，列表=白名单。
             new_allowed_subagents = body.allowed_subagents if "allowed_subagents" in fields_set else agent_cfg.allowed_subagents
             if new_allowed_subagents is not None:
                 updated["allowed_subagents"] = new_allowed_subagents
 
-            # model / model_settings / thinking_enabled / reasoning_effort:
-            # take explicitly-set request fields, else preserve the existing
-            # value (issue #4336).
+            # 型号 / model_settings / thinking_enabled / reasoning_effort:
+            # 使用明确设置的请求字段，否则保
+            # 留了现有的值(问题#4336)。
             _apply_model_behavior(updated, body, existing=agent_cfg)
 
-            # Carry forward every top-level AgentConfig field this route does
-            # not manage (currently ``github:``, plus any future field added
-            # to :class:`AgentConfig`). The harness ``update_agent`` tool uses
-            # the same helper, so an operator editing the agent description
-            # from the Web UI does not silently strip a hand-authored
-            # ``github:`` binding — which would otherwise leave the next
-            # webhook delivery unable to find the agent in the registry and
-            # silently no-op.
+            # 向前推移每个顶级 AgentConfig 字段，这条路由不管
+            # 理(目前 ``github:``,加上未来添加到:类中的任何字
+            # 段: `AgentConfig`. ) 被套用
+            # ``update_agent`` 的工具使用相同的帮助器，因此操作员编辑了
+            # 从网络 UI 中智能体描述，不会默地将手写出的一个字段剥去。
+            # ``github:`` 装订——否
+            # 则，下一份 Webhook 交货无法
+            # 在登记处找到智能体，而且无声无息。
             for key, value in preserve_non_managed_fields(agent_cfg, new_tool_groups=new_tool_groups).items():
                 updated.setdefault(key, value)
 
-        # Persist config (when changed) and/or soul (when provided) off the
-        # event loop. A no-change PATCH commits nothing and re-reads current state.
+        # 坚持配置( 当更改) 和/或灵魂( 当提供) 脱离事件
+        # 循环。 无更改 PATCH 将不执行， 并重读当前状态。
         if updated is not None or body.soul is not None:
 
             def _update_agent() -> None:
@@ -657,7 +657,7 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
         logger.info(f"Updated agent '{name}'")
 
         def _refresh() -> AgentResponse:
-            # Worker thread: re-read config + SOUL off the event loop.
+            # 工人线程:从事件回路中再读出配置+ SOUL.
             refreshed_cfg = load_agent_config(name, user_id=user_id)
             return _agent_config_to_response(refreshed_cfg, include_soul=True, user_id=user_id)
 
@@ -702,9 +702,9 @@ async def get_user_profile(request: Request) -> UserProfileResponse:
     _require_agents_api_enabled()
     user_id = get_effective_user_id()
 
-    # Path resolution (``get_paths()`` lazily builds absolute paths) and the
-    # stat/read are filesystem work; keep them off the event loop like every
-    # other handler in this router.
+    # 路径分辨率 ``get_paths()`` 懒散地构建
+    # 绝对路径， Stat/ read 属于文件系统工作。
+    # 使它们与此路由器中的其他处理器一样， 远离事件循环。
     def _read_profile() -> str | None:
         user_md_path = get_paths().user_md_file(user_id)
         if not user_md_path.exists():
@@ -747,9 +747,9 @@ async def update_user_profile(body: UserProfileUpdateRequest, request: Request) 
     def _write_profile() -> Path:
         user_md_path = get_paths().user_md_file(user_id)
         user_md_path.parent.mkdir(parents=True, exist_ok=True)
-        # newline="" stores the submitted text verbatim; a default text write
-        # would turn its LF into CRLF on Windows, so the bytes on disk no longer
-        # matched the content this endpoint accepts and returns.
+        # 新行="将所提交的文本逐字记录。默认文本写作会将
+        # 其 LF 在Windows上变为 CRLF,因
+        # 此磁盘上的字节不再匹配这个端点接受并返回的内容。
         user_md_path.write_text(body.content, encoding="utf-8", newline="")
         return user_md_path
 
@@ -785,8 +785,8 @@ async def delete_agent(name: str, request: Request) -> None:
     user_id = get_effective_user_id()
 
     try:
-        # Off the event loop: resolve store + cancel → delete → cancel-on-success
-        # (get_agent_store / memory manager do blocking config and FS I/O).
+        # 关闭事件回路:解析存储+取消_删除_取消-在成功
+        # get_agent_store /记忆管理器确实屏蔽了配置和 FS I/O).
         outcome = await run_drained_write("Delete agent", _delete_agent_with_memory_cancel, (), name, user_id)
     except Exception as e:
         logger.error(f"Failed to delete agent '{name}': {e}", exc_info=True)

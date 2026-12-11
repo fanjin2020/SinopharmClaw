@@ -99,18 +99,18 @@ function normalizeMemoryFact(value: unknown, index: number): MemoryFact | null {
 }
 
 /**
- * Normalize and validate memory JSON (unknown → UserMemory | null).
+ * 规范化和验证记忆 JSON (未知- UserMemory -- null.
  *
- * Normalization is additive: only contract-owned fields are validated and
- * defaulted, while every unrecognized field (top-level, section, and per-fact)
- * passes through untouched. The frontend must never be narrower than the
- * Gateway contract — `MemoryResponse` declares fields such as the top-level
- * `revision`, and rebuilding from a whitelist here would silently drop them
- * from every response passing through `readMemoryResponse()`.
+ * 规范化是添加剂:只有合同拥有的字段被验证和默认，
+ * 而每个未识别字段(上层、区和每层)都经过未受破坏。
+ * 前端绝不能比网关合同更窄 —
+ * `MemoryResponse` 宣布了顶层 `revision`
+ * 等字段，这里从白名单中重建会默默地将其删除。
+ * 每一个反应都通过 `readMemoryResponse()`.
  *
- * The envelope (string `version`/`lastUpdated`, record `user`/`history`, array
- * `facts`) is strict on both call paths. Unrecoverable facts can either reject
- * a user-initiated import or be dropped on the background API read path.
+ * 信封(字符串 `version` / `lastUpdated`,记录 `user`
+ * / `history`,阵列 `facts` )在两个呼叫路径上都严格规
+ * 定。 不可恢复的事实可以拒绝用户主动的导入，也可以被丢入背景 API 读取路径。
  */
 export function normalizeMemoryPayload(
   value: unknown,

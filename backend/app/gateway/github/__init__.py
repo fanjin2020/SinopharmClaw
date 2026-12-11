@@ -16,9 +16,9 @@ The router in :mod:`app.gateway.routers.github_webhooks` is the only consumer
 of this package.
 """
 
-# Side-effect import: registers the GitHub channel's ChannelRunPolicy
-# (non-interactive flag, recursion_limit bump, installation-token
-# provider) so the manager finds it on first delivery — and tests that
-# build a ChannelManager directly inherit the registration as soon as
-# anything inside this subpackage is imported.
+# 边效导入: 注册 GitHub 频道的
+# ChannelRunPolicy (非互动旗帜，
+# recursion_limit 凸起，安装键提供方)所以经理在第
+# 一次交货时发现它——和建立 ChannelManager
+# 一旦该子包内的任何东西被导入，直接继承注册。
 from app.gateway.github import run_policy  # noqa: F401

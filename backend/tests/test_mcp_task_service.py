@@ -1817,8 +1817,8 @@ async def test_run_once_releases_claim_when_driver_is_missing_or_fails():
     assert "No MCP task driver registered" in released["task-1"]["error"]
     assert released["task-2"]["error"] == "network down"
     assert released["task-1"]["next_poll_at"] == now + timedelta(seconds=5)
-    # Windows datetime.now() can return the same tick for the whole run_once,
-    # so the retry timestamp may equal now + 5s exactly; only the backoff floor matters.
+    # Windows datetime.now () 整个 run_once 可以返
+    # 回相同的勾选，所以重试时间戳可能等于现在的+5s精确。只有后退地层才是重要的。
     assert released["task-2"]["next_poll_at"] >= now + timedelta(seconds=5)
 
 
@@ -1904,7 +1904,7 @@ async def test_stop_callers_share_deadline_and_log_one_timeout(monkeypatch, capl
         wait_timeouts.append(timeout)
         wait_started[len(wait_timeouts) - 1].set()
         if len(wait_timeouts) == 1:
-            # The second caller arrives 40ms into the first caller's budget.
+            # 第二通召人到来后入出四分入第一通召人预算。
             clock[0] = 0.04
         await release_wait.wait()
         return set(), set()
@@ -2058,7 +2058,7 @@ async def test_poller_done_clears_stop_state_and_ignores_stale_callback(monkeypa
         await wait_started[1].wait()
         assert wait_timeouts == pytest.approx([0.05, 0.05])
 
-        # A callback from the completed poller must not clear the new episode.
+        # 完成的传票人回电绝不能澄清新剧集
         service._poller_done(first_task)
         assert service._task is second_task
         assert service._stopping_task is second_task
@@ -2096,8 +2096,8 @@ async def test_stop_returns_with_timed_out_poller_and_start_does_not_overlap(mon
             try:
                 await finish.wait()
             except asyncio.CancelledError:
-                # Make a second poller cancellation observable while keeping
-                # the test cleanup deterministic.
+                # 做第二次粉丝取消时要注意
+                # 同时也保持测试的清理决定力
                 return
 
     service = McpTaskService(
@@ -2964,10 +2964,10 @@ async def test_single_flight_claim_releases_owner_before_stuck_release(phase, mo
         await repo.release_started.wait()
         await asyncio.sleep(0.02)
 
-        # The claim's durable outcome is now known, so the phase owner is released
-        # even though the release is still blocked. A new claim can proceed; the
-        # stuck release continues in the background (per-claim token fencing
-        # rejects it if it settles late).
+        # 索赔的持久结果现在已经知道，因此，即使释
+        # 放仍然被封锁，阶段所有人还是被释放。 新
+        # 的索赔可以继续。卡住的释放在背景中继续(如
+        # 果解决得晚，则每件象征性的围栏就拒绝).
         assert list(service._claim_owners) == []
         assert service._compensation_tasks, "a stuck release must not be abandoned once the phase owner is released"
         claimed = await claim_once()
@@ -3744,10 +3744,10 @@ class OrdinaryReleaseBatchRepository:
 @pytest.mark.parametrize("phase", ["poll", "cancel", "notification"])
 @pytest.mark.parametrize("outcome", ["success", "failure", "self_cancel"])
 async def test_ordinary_batch_release_is_handed_off_without_duplication(phase, outcome, monkeypatch, caplog):
-    # 0.25 keeps the claim drain above Windows' coarse timer granularity
-    # (wait_for(shield(claim_task), 0.01) can fire before the claim's first
-    # scheduling slice on Windows/CPython 3.12, abandoning an instant claim to
-    # the background handoff) while staying far below the 1s compensation wait.
+    # 0.25 将索赔排出量保持在Windows粗放的定时器颗粒度
+    # wait_for (屏蔽 claim_task )以上,0.01
+    # 可以在索赔的第一次排出切片上Windows/CPython
+    # 3.12,放弃对背景交接的即时索赔)而远远低于1s赔偿等待。
     monkeypatch.setattr(service_module, "_CANCELLATION_DRAIN_TIMEOUT_SECONDS", 0.25)
     repo = OrdinaryReleaseBatchRepository(phase=phase, outcome=outcome)
     drivers = McpTaskDriverRegistry()
@@ -4300,9 +4300,9 @@ async def test_poll_cancellation_releases_only_the_current_poll_lease():
     with pytest.raises(asyncio.CancelledError):
         await task
 
-    # The cancellation must travel through the batch ownership -> poll
-    # cancellation release path, not the ordinary poll-error release (which is
-    # recorded separately in ``released``).
+    # 取消必须经过批量所有权 - > 民意调查取
+    # 消发布路径，而不是普通的民意调查错误发布(单
+    # 独记录在 ``released`` 中).
     assert repo.cancelled_releases == [("task-1", {"lease_owner": service._lease_owner, "lease_token": "lease-token-1"})]
     assert repo.released == []
 
@@ -4336,7 +4336,7 @@ async def test_poll_cancellation_preserves_cancelled_error_when_release_fails(ca
     with caplog.at_level(logging.ERROR), pytest.raises(asyncio.CancelledError) as caught:
         await task
 
-    # The original cancellation identity/args must survive the release failure.
+    # 原始被取消的身份/参数必须活过发行失败。
     assert caught.value.args == ("shutdown",)
     assert repo.cancelled_releases == [("task-1", {"lease_owner": service._lease_owner, "lease_token": "lease-token-1"})]
     assert repo.released == []
@@ -4783,9 +4783,9 @@ async def test_hung_cancellation_compensation_transfers_to_background(monkeypatc
         await asyncio.wait_for(task, timeout=0.2)
 
     assert release_calls == ["task-1"]
-    # Both the batch-cancellation handoff and the individual release task are
-    # transferred to service-owned background ownership once they exceed the
-    # drain deadline.
+    # 批量注销移交和个人释放任
+    # 务一旦超过排出期限，即移交
+    # 给服务拥有的背景所有权。
     assert service._compensation_tasks
 
     release_gate.set()

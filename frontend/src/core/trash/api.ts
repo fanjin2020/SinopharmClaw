@@ -7,7 +7,7 @@ import type {
   TrashDocument,
 } from "./types";
 
-/** ``GET /api/trash/documents`` envelope (spec §6.5). */
+/** ``GET /api/trash/documents`` 信封(参见第6.5节). */
 export type TrashListResponse = {
   documents: TrashDocument[];
   total: number;
@@ -18,9 +18,9 @@ export type TrashListResponse = {
 export const TRASH_QUERY_KEY = ["trash", "documents"] as const;
 
 /**
- * Restore conflict (HTTP 409): the trashed row's content file is missing or
- * damaged (``content_missing``, spec §8.3), so the row stays in trash. The UI
- * surfaces this distinctly from a plain 404.
+ * 恢复冲突( HTTP 409): 被丢弃的行的内容文件缺失或损坏
+ * ``content_missing``, spect §8.3)
+ * ,所以行会被丢弃。 UI 与平地的404 明显地表面相去甚远。
  */
 export class RestoreConflictError extends Error {
   constructor(
@@ -33,10 +33,10 @@ export class RestoreConflictError extends Error {
 }
 
 /**
- * Restore/list-not-found (HTTP 404): either the trash row is gone or the
- * restore had no valid target (origin project gone/archived, none supplied,
- * spec §8.2). The trash view answers the no-target case with the project
- * picker and retries with an explicit ``project_id``.
+ * 还原/列表未找到 HTTP 404):要么是垃圾行已消
+ * 失，要么是恢复没有有效目标(原项目已去/存档，没有提
+ * 供，第8.2段),垃圾视图用项目拾取器回答无目标情况，
+ * 并用一个明确字 ``project_id`` 来重复。
  */
 export class TrashNotFoundError extends Error {
   constructor(message: string) {
@@ -55,7 +55,7 @@ async function readTrashAPIError(
       return { message: body.detail, detail: body.detail };
     }
   } catch {
-    // Fall through to the caller-provided message.
+    // 呼叫者提供的信息。
   }
   return { message: fallback, detail: "" };
 }
@@ -91,10 +91,10 @@ export async function listTrashDocuments(
 }
 
 /**
- * Restore a trashed document (spec §8.2). ``projectId`` is only needed when
- * the origin project no longer exists or is archived; otherwise the server
- * restores into the origin. 409 ``content_missing`` throws
- * ``RestoreConflictError`` so the UI can keep the row and explain why.
+ * 只有在原出地项目不复存在或存档时，才能恢复被倒置的文档(spec §
+ * 8.2 ``projectId``;否则服务器会恢复到原出地。
+ * 409 ``content_missing`` 抛出
+ * ``RestoreConflictError``,所以 UI 可以保留行并解释原因。
  */
 export async function restoreTrashDocument(
   documentId: string,
@@ -130,7 +130,7 @@ export async function restoreTrashDocument(
   return (await response.json()) as RestoreDocumentResult;
 }
 
-/** Permanently purge one trashed document (204; cannot be undone, §8.3). */
+/** 永久清除一被倒置的文档(204;无法被撤销,§8.3). */
 export async function purgeTrashDocument(documentId: string): Promise<void> {
   const response = await fetchWithAuth(
     trashUrl(`/documents/${encodeURIComponent(documentId)}/purge`),
@@ -149,9 +149,9 @@ export async function purgeTrashDocument(documentId: string): Promise<void> {
 }
 
 /**
- * Empty the trash: permanently delete every trashed document, regardless of
- * the retention window — the confirmation covers the whole listing, and
- * expired rows are a server-side sweep concern, never a gate on this action
+ * 清空垃圾: 永久删除每个被丢弃的文档， 不管
+ * 保留窗口是什么 — 确定覆盖整个列表， 过
+ * 期行是服务器侧扫描的担忧， 绝不是此动作的门
  * (spec §8.3).
  */
 export async function emptyTrash(): Promise<EmptyTrashResult> {

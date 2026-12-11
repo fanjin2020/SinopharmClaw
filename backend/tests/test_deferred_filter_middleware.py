@@ -143,7 +143,7 @@ def test_before_model_expires_legacy_promotion_after_new_user_message():
 def test_no_deferred_names_is_noop():
     req = _Req([active_c], {})
     out = DeferredToolFilterMiddleware(frozenset(), "h1")._filter_tools(req)
-    assert out.overridden is None  # returned unchanged
+    assert out.overridden is None  # 返回，但不变
 
 
 def test_blocked_message_for_unpromoted_deferred_call():

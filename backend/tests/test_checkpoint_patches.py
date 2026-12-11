@@ -37,7 +37,7 @@ def test_first_write_overwrite_unwraps_into_empty_channel() -> None:
 
     stored = channel.get()
     assert not isinstance(stored, Overwrite)
-    # The exact read that crashed in #4380 (SandboxMiddleware.aafter_agent).
+    # 准确读取了坠毁于 #4380 SandboxMiddleware. aafter_agent.
     assert stored["sandbox_id"] == "local:thread-2"
 
 

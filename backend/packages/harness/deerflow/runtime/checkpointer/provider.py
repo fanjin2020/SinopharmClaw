@@ -35,7 +35,7 @@ from deerflow.runtime.store._sqlite_utils import ensure_sqlite_parent_dir, resol
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Error message constants — imported by aio.provider too
+# 错误消息常数——由 aio.provider 导入也
 # ---------------------------------------------------------------------------
 
 SQLITE_INSTALL = "langgraph-checkpoint-sqlite is required for the SQLite checkpointer. Install it with: uv add langgraph-checkpoint-sqlite"
@@ -51,7 +51,7 @@ def _ensure_postgres_schema(conn_string: str, schema: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Config resolution
+# 配置解析
 # ---------------------------------------------------------------------------
 
 
@@ -83,7 +83,7 @@ def _get_checkpointer_config() -> CheckpointerConfig:
     """Load checkpointer config without holding the provider singleton lock."""
     ensure_config_loaded()
 
-    # Preserve callers that initialise the legacy config singleton directly.
+    # 保护呼叫者， 直接关闭遗留的配置。
     legacy_config = get_checkpointer_config()
     if legacy_config is not None:
         return legacy_config
@@ -95,7 +95,7 @@ def _get_checkpointer_config() -> CheckpointerConfig:
 
 
 # ---------------------------------------------------------------------------
-# Sync factory
+# 同步厂
 # ---------------------------------------------------------------------------
 
 
@@ -150,14 +150,14 @@ def _sync_checkpointer_cm(config: CheckpointerConfig) -> Iterator[Checkpointer]:
 
 
 # ---------------------------------------------------------------------------
-# Sync singleton
+# 同步单子
 # ---------------------------------------------------------------------------
 
 _checkpointer: Checkpointer | None = None
-_checkpointer_ctx = None  # open context manager keeping the connection alive
+_checkpointer_ctx = None  # 打开上下文管理器， 保持连接的活性
 _checkpointer_lock = threading.Lock()
-_checkpointer_cache = None  # MemoryCheckpointHistoryCache singleton shared by wrapped sync savers
-_checkpointer_cache_prefix: str | None = None  # key prefix the singleton was built for
+_checkpointer_cache = None  # MemoryCheckpointHistoryCache 由包裹同步保存器共享的单通
+_checkpointer_cache_prefix: str | None = None  # 键前缀
 
 
 def _wrap_sync_if_delta(saver: Checkpointer, app_config: AppConfig) -> Checkpointer:
@@ -168,11 +168,11 @@ def _wrap_sync_if_delta(saver: Checkpointer, app_config: AppConfig) -> Checkpoin
     supported on the sync path (TUI/embedded) — it is process-local anyway.
     """
     global _checkpointer_cache, _checkpointer_cache_prefix
-    # The ``_checkpointer_cache`` singleton is reassigned here without holding
-    # ``_checkpointer_lock`` on the ``checkpointer_context()`` path (and under
-    # the lock on the ``get_checkpointer()`` path). The race is intentional
-    # and benign: worst case two wrappers get their own fresh memory cache —
-    # last writer wins, and the cache is performance-only.
+    # 电话 ``_checkpointer_cache`` 单通在这里被重新分
+    # 配，没有持有 ``_checkpointer_lock`` 自动调试
+    # ``checkpointer_context()`` 路径(和锁定下)
+    # ``get_checkpointer()`` 比赛是有意的，是良性的:最坏
+    # 的情况是两个包装工得到自己的新鲜记忆缓存——上个写作者获胜，缓存只表现。
     db_config = getattr(app_config, "database", None)
     mode = frozen_checkpoint_channel_mode() or (db_config.checkpoint_channel_mode if db_config is not None else "full")
     if mode != "delta":
@@ -185,8 +185,8 @@ def _wrap_sync_if_delta(saver: Checkpointer, app_config: AppConfig) -> Checkpoin
     from deerflow.runtime.checkpointer.cached_saver import CachedHistorySaver
 
     key_prefix = checkpoint_cache_key_prefix(app_config)
-    # Recreate on capacity OR namespace change: entries under a stale prefix
-    # would be unreachable and no longer covered by thread purges.
+    # 以容量 OR 重现命名空间:在被打乱的前缀下
+    # 条目将无法被取出，并且不再被会话清洗所覆盖。
     if _checkpointer_cache is None or _checkpointer_cache._max_entries != cache_config.max_entries or _checkpointer_cache_prefix != key_prefix:
         _checkpointer_cache = MemoryCheckpointHistoryCache(max_entries=cache_config.max_entries)
         _checkpointer_cache_prefix = key_prefix
@@ -209,14 +209,14 @@ def get_checkpointer() -> Checkpointer:
     if _checkpointer is not None:
         return _checkpointer
 
-    # Config loading can reset both persistence singletons. Resolve the full
-    # config outside this provider lock to avoid cross-provider lock-order inversion.
+    # 配置加载可以重置两个恒定单通。 解析此提供方
+    # 锁外的全配置， 以避免交叉提供者锁定顺序倒置。
     config = _get_checkpointer_config()
 
-    # ``get_app_config()`` can trigger a config reload whose
-    # ``_apply_singleton_configs`` calls ``reset_checkpointer()`` — which takes
-    # ``_checkpointer_lock``. Resolve it (non-reentrant lock) BEFORE acquiring
-    # the lock below, exactly like ``_get_checkpointer_config()`` above.
+    # ``get_app_config()`` 可以触发一个配置重装，其
+    # ``_apply_singleton_configs`` 的呼叫 ``reset_checkpointer()``
+    # ——它需要 ``_checkpointer_lock``. 解析(非后置锁) BEFORE 获
+    # 得下方的锁，与上方 ``_get_checkpointer_config()`` 完全相同。
     try:
         app_config = get_app_config()
     except FileNotFoundError:
@@ -260,7 +260,7 @@ def reset_checkpointer() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Sync context manager
+# 同步上下文管理器
 # ---------------------------------------------------------------------------
 
 

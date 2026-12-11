@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 
 import { fill, taskChatPath } from "./shared";
 
-/** "Run 3", "Trial run", or "Scheduled run" for a scheduled row that never launched. */
+/** "跑出3","试跑",或"被安排跑出",为从未出道的排行。 */
 export function runLabel(
   run: Pick<ScheduledTaskRun, "trigger" | "run_number">,
   t: Translations,
@@ -61,7 +61,7 @@ function goalText(goal: GoalOutcome, t: Translations): string {
   return st.runStatus.unmet;
 }
 
-/** The goal's reason as a readable line, when the host gave a known code. */
+/** 入球的原因作为可读行，当主机给出了已知的代码。 */
 function goalReason(goal: GoalOutcome | null, t: Translations): string | null {
   if (!goal || goal.kind === "met" || !goal.reasonKey) {
     return null;
@@ -118,23 +118,23 @@ export function RunRow({
   const runError = goal ? null : describeRunError(run);
   const { icon: Icon, className: iconClass } = runIcon(run, goal);
 
-  // One readable line: the agent's own summary first (it follows the user's
-  // language), else the goal reason, else the host's note, else the state.
+  // 一行可读: 智能体自取的总结先取(它遵循用户的
+  // 语言),再取目标原因，再取主机的注解，再取状态。
   const summary = run.summary?.trim() ? run.summary.trim() : null;
   const line =
     summary ??
     goalReason(goal, t) ??
     (runError ? st.runErrors[runError.key] : null) ??
     (isActiveRun(run)
-      ? // A queued occurrence is waiting for an execution slot (global or
-        // per-owner cap, or an older run of the same chat).
+      ? // 队列发生正在等待执行槽(全球或人
+        // 均封顶，或同一聊天的更老运行).
         run.status === "queued"
         ? st.history.waitingForSlot
         : st.runStatus[run.status]
       : null);
 
-  // Raw text only behind "Details": a stored error the UI cannot word
-  // (including an unknown goal code) and the evaluator's free-text reason.
+  // 仅"Details"后面的原始文本:存储出一个错误，即 UI
+  // 不能用单词(包括未知的入球码),以及评价者的自由文本理由。
   const rawError =
     runError?.raw ??
     (goal && goal.kind !== "met" && !goal.reasonKey ? goal.code : null);

@@ -55,8 +55,8 @@ def upgrade() -> None:
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.PrimaryKeyConstraint("ip", name="pk_login_throttle"),
         )
-    # Serves the sweep's stale-counter predicate; guarded separately so a
-    # table left behind by an interrupted attempt still gets its index.
+    # 被扫荡的僵硬反射的上游， 分开看所以一个
+    # 被中断的尝试留下的桌子仍然得到它的指数。
     if not _has_index():
         op.create_index(_INDEX, _TABLE, ["updated_at"])
 

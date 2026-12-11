@@ -223,8 +223,8 @@ def test_extensions_config_explicit_path_missing_file_raises(tmp_path: Path, mon
     """
     _clear_path_env(monkeypatch)
     missing = tmp_path / "extensions_config.json"
-    # Never created (equivalent to "existed, then got deleted" from the
-    # resolver's point of view -- it only sees that the path doesn't exist).
+    # 从未创建(相当于"存在，然后被删除"从
+    # 解题者的角度——它只看到路径不存在).
 
     with pytest.raises(FileNotFoundError, match="config_path"):
         ExtensionsConfig.resolve_config_path(config_path=str(missing))
@@ -257,7 +257,7 @@ def test_extensions_config_env_var_missing_file_raises(tmp_path: Path, monkeypat
     cfg.write_text('{"mcpServers": {}, "skills": {}}', encoding="utf-8")
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
 
-    assert ExtensionsConfig.resolve_config_path() == cfg  # sanity: resolves while present
+    assert ExtensionsConfig.resolve_config_path() == cfg  # 理智: 存在时的解析
 
     cfg.unlink()
 
@@ -291,8 +291,8 @@ def test_extensions_config_search_finds_nothing_returns_none(tmp_path: Path, mon
     fake_repo = tmp_path / "fake-repo-empty"
     fake_backend.mkdir()
     fake_repo.mkdir()
-    # No extensions_config.json / mcp_config.json anywhere: not in cwd, not in
-    # the legacy backend dir, not in the legacy repo root.
+    # 号 extensions_config.json / mcp_config.json
+    # 在任何地方:不以克瓦德为单位，不以遗产后端dir为单位，不以遗产为单位仓库根。
 
     fake_paths_module_file = fake_backend / "packages" / "harness" / "deerflow" / "config" / "extensions_config.py"
     fake_paths_module_file.parent.mkdir(parents=True)

@@ -137,8 +137,8 @@ async def test_completion_before_launch_bookkeeping_is_durable_and_counted_once(
         assert occurrence["lease_owner"] is None
         assert occurrence["lease_expires_at"] is None
 
-        # The late launcher and a repeated delivery must not undo the terminal
-        # outcome or count the same launch a second time.
+        # 后期发射装置和再发装置不得再去撤
+        # 销终端结果或再去计算同一次发射。
         await tasks.update_after_launch(
             "task-completion",
             task_run_id="occurrence-completion",
@@ -341,8 +341,8 @@ async def test_completion_commit_failure_rolls_back_outcome_and_accounting(tmp_p
         with pytest.raises(RuntimeError, match="completion commit failed"):
             await failing_service.handle_run_completion(record)
 
-        # In particular, failure cannot leave a terminal child that active-run
-        # recovery would skip while the parent count still lacks this launch.
+        # 特别是，失败不能让一个终极孩子在父母数仍然
+        # 缺乏这种启动的情况下，主动运行的恢复会跳过。
         assert await _snapshot(sf) == before
         service = _service(tasks, occurrences)
         await service.handle_run_completion(record)

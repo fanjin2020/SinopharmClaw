@@ -96,8 +96,8 @@ def test_capture_directory_cleanup_failure_does_not_fail_the_batch(upload_case, 
     real_rmtree = tempfile.TemporaryDirectory._rmtree.__func__
 
     def rmtree(cls, name, ignore_errors=False, repeated=False):
-        # A locked capture: exactly what CPython's onexc re-raises when the
-        # directory's cleanup is not told to ignore errors.
+        # 被锁定的捕获:在目录的清理没有被告知忽略错误时,
+        # CPython的上exc的准确内容重新提出。
         if "deerflow-upload-source-" in str(name) and not ignore_errors:
             raise PermissionError("capture directory is still open")
         return real_rmtree(cls, name, ignore_errors=ignore_errors, repeated=repeated)

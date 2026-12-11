@@ -15,19 +15,19 @@ import json
 import uuid
 from pathlib import Path
 
-# mode -> (thinking_enabled, is_plan_mode, subagent_enabled). Mirrors the
-# frontend mapping in core/threads/hooks.ts.
+# mode - > thinking_enabled, is_plan_mode,
+# subagent_enabled. ) 以核心/线程/ hooks.ts 来镜像前端映射。
 MODE_CONTEXT: dict[str, tuple[bool, bool, bool]] = {
     "flash": (False, False, False),
     "thinking": (True, False, False),
     "pro": (True, True, False),
-    # thinking_enabled mirrors the frontend `context.mode !== "flash"` (hooks.ts),
-    # so ultra is thinking-enabled too.
+    # thinking_enabled 反射出前端 `context.mode!== "flash"`
+    # hooks.ts,因此超能也具有思维带动能力。
     "ultra": (True, True, True),
 }
 
-# The replay model block: same model NAME as recording (so nothing in the prompt
-# shifts), only ``use`` swapped to the deterministic replay provider.
+# 重放模式块:与收录模式 NAME 相同(故在即时转会
+# 中无一出),仅 ``use`` 被换入定点重放提供方。
 REPLAY_MODEL_BLOCK = """\
   - name: scenario-model
     display_name: Scenario Model
@@ -156,9 +156,9 @@ def drive_gateway(app, *, prompt: str, context: dict) -> list[dict]:
         body = {
             "assistant_id": "lead_agent",
             "input": {"messages": [{"role": "user", "content": prompt}]},
-            # Keep replay close to the Gateway default. A tighter limit can
-            # produce false golden drift when protocol-neutral middleware adds
-            # graph steps without changing the streamed SSE contract.
+            # 保持重放接近网关默认值。 协议中性中件添
+            # 加图级而无需更改流相 SSE 合同时，更严
+            # 格的限制可以产生 false 金色漂移。
             "config": {"recursion_limit": 100},
             "context": context,
             "stream_mode": ["values"],

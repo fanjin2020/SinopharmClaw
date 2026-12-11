@@ -94,7 +94,7 @@ def run_summary(last_ai_message: str | None) -> str | None:
             items = _lead_in_items(lines[index + 1 :])
             if items:
                 if _CJK.search(text):
-                    # "：" needs no space after it; an ASCII ":" does.
+                    # ":"之后不需要空间。一 ASCII ","确实需要。
                     text = f"{text}{' ' if text.endswith(':') else ''}{'；'.join(items)}"
                 else:
                     text = f"{text} {'; '.join(items)}"
@@ -180,9 +180,9 @@ class ScheduledTaskRunRepository:
 
     @staticmethod
     async def _lock_task(session: AsyncSession, task_id: str) -> ScheduledTaskRow | None:
-        # SQLite ignores SELECT ... FOR UPDATE. Touch the parent first so its
-        # single-writer lock provides the same serialization point used by
-        # Postgres row locking for admission, mutation, pause, and delete.
+        # SQLite 忽略了 SELECT. FOR
+        # UPDATE 触摸母机，所以它的单机锁提供了Postgres
+        # 行锁用于入场，变异，暂停，并删除的同名序列点。
         if session.get_bind().dialect.name == "sqlite":
             await session.execute(update(ScheduledTaskRow).where(ScheduledTaskRow.id == task_id).values(updated_at=ScheduledTaskRow.updated_at))
         return await session.get(ScheduledTaskRow, task_id, with_for_update=True)
@@ -215,8 +215,8 @@ class ScheduledTaskRunRepository:
         task.last_run_at = launched_at
         task.last_run_id = candidate.run_id
         task.last_thread_id = row.thread_id
-        # A manual recurring run is an extra trial. Keep the task's existing
-        # cadence while repairing launch bookkeeping after a crash.
+        # 手动重复运行是额外的试验。 崩溃后
+        # 在修复发射簿记时保留任务的现有节奏。
         if should_advance_schedule_cursor(task.schedule_type, trigger=row.trigger):
             task.next_run_at = compute_next_run_at(
                 task.schedule_type,
@@ -227,8 +227,8 @@ class ScheduledTaskRunRepository:
         task.lease_owner = None
         task.lease_expires_at = None
         task.updated_at = datetime.now(UTC)
-        # A trial ahead of a once task's run time is projected like a
-        # recurring task's run, so the once run stays scheduled.
+        # 一次任务运行时间之前的一次审判， 预测像一次重
+        # 复的任务运行， 所以一次运行的时间会一直被安排。
         if task.schedule_type == "once" and not once_run_still_scheduled(task, row):
             if candidate.status == "success":
                 task.status = "completed"
@@ -273,8 +273,8 @@ class ScheduledTaskRunRepository:
             created_at=datetime.now(UTC),
         )
         async with self._sf() as session:
-            # Every occurrence with a parent participates in the same DB
-            # ordering, including terminal records and uncoordinated callers.
+            # 父母一方的每次出现都会参与同样的订购
+            # DB,包括终端记录和不协调的呼叫者。
             task = await self._lock_task(session, task_id)
             if coordinate_with_task:
                 if task is None or (expected_task_user_id is not None and task.user_id != expected_task_user_id):
@@ -292,8 +292,8 @@ class ScheduledTaskRunRepository:
                         await session.rollback()
                         raise ScheduledTaskAdmissionRejected(task_id, reason="stale")
                 if trigger == "scheduled" and await end_condition_reached(session, task, now=scheduled_for):
-                    # The row being admitted is never persisted, so this is an
-                    # idle finish (no occurrence anchor).
+                    # 被录取的行从来就没有坚持过，所
+                    # 以这是闲置的收尾(没有发生锚).
                     await finish_task_at_end_condition(session, task, occurrence=None, now=scheduled_for, observer=self._finalization_observer)
                     await session.commit()
                     raise ScheduledTaskAdmissionRejected(task_id, reason="ended")
@@ -315,7 +315,7 @@ class ScheduledTaskRunRepository:
                     .where(ScheduledTaskRow.id == task_id)
                     .values(
                         last_occurrence_seq=ScheduledTaskRow.last_occurrence_seq + 1,
-                        # Sequence allocation is not a user-visible task edit.
+                        # 序列分配不是用户可见的任务编辑。
                         updated_at=ScheduledTaskRow.updated_at,
                     )
                     .returning(ScheduledTaskRow.last_occurrence_seq)
@@ -330,9 +330,9 @@ class ScheduledTaskRunRepository:
                 await session.commit()
             except IntegrityError:
                 await session.rollback()
-                # A primary-key/sequence conflict is not necessarily an active
-                # slot conflict. Preserve the database error unless an active
-                # occurrence actually exists after rollback.
+                # 主键/顺序冲突并不一定是活动
+                # 位冲突。 保存数据库错误， 除
+                # 非在回滚后实际存在活动出错。
                 if status in ACTIVE_RUN_STATUSES and await session.scalar(select(ScheduledTaskRunRow.id).where(ScheduledTaskRunRow.task_id == task_id, ScheduledTaskRunRow.status.in_(ACTIVE_RUN_STATUSES)).limit(1)):
                     raise ActiveScheduledRunConflict(task_id) from None
                 raise
@@ -529,9 +529,9 @@ class ScheduledTaskRunRepository:
                     eligible.c.owner_rank <= per_user_max_concurrent_runs - eligible.c.owner_executing,
                 )
             )
-        # Prefer rows that have had fewer launch attempts within an owner. A
-        # permanently busy thread therefore cannot monopolize the bounded drain
-        # batch, while created_at/id preserve FIFO order among equal attempts.
+        # 优先排出在业主内部发射尝试较少的排出量。 因此，永
+        # 久繁忙会话无法垄断有限度的排出量，而 created_at
+        # /id保留 FIFO 在同等尝试中的顺序。
         return stmt.order_by(
             eligible.c.owner_rank.asc(),
             eligible.c.attempt_count.asc(),
@@ -577,15 +577,15 @@ class ScheduledTaskRunRepository:
                     {"lock_key": _SCHEDULER_BUDGET_LOCK_KEY},
                 )
             elif dialect == "sqlite":
-                # The budget count below is only meaningful if no peer can
-                # claim between it and the UPDATE. A deferred SQLite
-                # transaction does not reserve the writer until that UPDATE,
-                # which is too late: every claimer would read the same stale
-                # count and pass. BEGIN IMMEDIATE takes the writer first, the
-                # same reservation _lock_task makes for a parent row, and it
-                # serializes claimers in other processes sharing the file too.
-                # The claim targets one row, but the budget is global, so this
-                # has to be the database-wide writer rather than a row lock.
+                # 只有当同行无法在预算和 UPDATE 之间提出权利要求
+                # 时，以下预算数才有意义。 推迟 SQLite 事务的
+                # A直到 UPDATE 才保留该作者，这已经太迟:每个索
+                # 赔者都会读取相同的 stale count并经过。
+                # BEGIN IMMEDIATE 首先取了作者，即作者。
+                # 同样的保留_lock_task为母行，它
+                # 也会在分享文件的其他过程中将索赔者序列化。
+                # 索赔的目标为一行，但预算是全球性的，因此
+                # 这必须是全数据库的写作机，而不是一行的锁。
                 await session.execute(text("BEGIN IMMEDIATE"))
             row = await session.get(ScheduledTaskRunRow, run_record_id)
             if row is None:
@@ -596,9 +596,9 @@ class ScheduledTaskRunRepository:
                 return None
             if task is not None and row.trigger == "scheduled" and await end_condition_reached(session, task, now=now):
                 await finalize_occurrence(session, task, row, status="skipped", error=RUN_ERROR_END_REACHED, finished_at=now, run_id=None, observer=self._finalization_observer)
-                # finalize_occurrence already finished a live recurring task
-                # (and emitted); this only clears the lease and covers rows
-                # that could not project, without emitting twice.
+                # finalize_occurrence 已
+                # 完成一次连续直播的任务(并排放);这只清
+                # 除了租约，覆盖了无法投放的行，不排放两次。
                 await finish_task_at_end_condition(session, task, occurrence=row, now=now, observer=self._finalization_observer)
                 await session.commit()
                 return None
@@ -730,7 +730,7 @@ class ScheduledTaskRunRepository:
 
                 if task is not None and can_project(task, row):
                     if task.status == "paused":
-                        # A concurrent/later pause owns the parent presentation.
+                        # 父演示文稿为同时/后暂停。
                         task.lease_owner = None
                         task.lease_expires_at = None
                     else:
@@ -798,7 +798,7 @@ class ScheduledTaskRunRepository:
                 task.last_run_at = now
                 task.last_run_id = None
                 task.last_thread_id = row.thread_id
-                # A failed trial on a task the host paused keeps its pause reason.
+                # 失败的对任务的审判主机暂停保持其暂停的理由。
                 if not (row.trigger == "manual" and task.status == "paused" and is_host_pause_marker(task.last_error)):
                     task.last_error = error
                 task.lease_owner = None
@@ -831,11 +831,11 @@ class ScheduledTaskRunRepository:
                 return False
             if row.status in TERMINAL_RUN_STATUSES:
                 if row.run_id is None:
-                    # Timeout/pause can terminalize a claim that recovery
-                    # briefly returned to ``queued`` while Gateway admission
-                    # was still completing.  A returned durable run is the
-                    # stronger fact; completion-owned terminal rows already
-                    # carry this exact run_id and stay terminal below.
+                    # 暂停/暂停可以终止关于恢复情况短暂恢
+                    # 复的索赔 ``queued`` 期间网
+                    # 关入场典礼还在完成中。返回的持久跑是
+                    # 更强的事实。完成的终端列已经携带了这个
+                    # 精确的 run_id 站到终点站下面
                     row.status = "running"
                     row.run_id = run_id
                     row.error = None
@@ -883,11 +883,11 @@ class ScheduledTaskRunRepository:
                 row = await session.get(ScheduledTaskRunRow, row_id, with_for_update=True)
                 if row is None or row.status != "launching":
                     continue
-                # The scan only identifies candidates. While waiting for the
-                # parent lock, the old launch can requeue and a manual trigger
-                # can claim this same occurrence again, even under the same
-                # lease owner. Revalidate expiry under the write lock before
-                # clearing any claim or reconciling its underlying run.
+                # 扫描只识别候选者。 在等待母锁时， 旧
+                # 发射装置可以重排， 并且手动触发器可以
+                # 再次声称同样的情况， 即使在同一租借地主
+                # 下也是如此。 在清理任何索赔或调节其基
+                # 本运行之前， 修改写入锁下的时间已过。
                 if _lease_is_alive(row.lease_expires_at, now=now, grace_seconds=0):
                     continue
                 candidate = await self._find_underlying_run(session, row, task)
@@ -922,26 +922,26 @@ class ScheduledTaskRunRepository:
             row = await session.get(ScheduledTaskRunRow, run_record_id)
             if row is None:
                 return False
-            # The lease-owner / terminal guards are only as fresh as the row
-            # they read: on SQLite a plain SELECT sees a snapshot that a
-            # concurrent requeue + re-claim can invalidate before this session
-            # commits (the same staleness #5777 fixed for the parent task's
-            # lease release). Take the parent's writer first — the same
-            # task -> run lock order every other mutating path uses — and
-            # re-read the row under it (populate_existing: the identity map
-            # would otherwise serve the pre-lock row back untouched).
+            # 租借地主/终端警卫只和他们读到的行一样新鲜:
+            # 在 SQLite 平地上 SELECT
+            # 看到一个快照，即同时进行再排队+重索赔可
+            # 在本会话(为父母任务租赁的释放而固定的同样
+            # Stalety #5777) 之前无效。
+            # 任务 - > 运行锁定命令其它每个变异路径使用——
+            # 并重新读取其下行( populate_existing:
+            # 身份映射将不然服务于预锁定行回未被移动)。
             await self._lock_task(session, row.task_id)
             row = await session.get(ScheduledTaskRunRow, run_record_id, with_for_update=True, populate_existing=True)
             if row is None:
                 return False
             if protect_terminal and row.status in TERMINAL_RUN_STATUSES:
-                # The launch-path "running" write lost the race against the
-                # completion hook; keep the terminal status/error and only
-                # backfill bookkeeping the completion write could not know.
-                # Completion clears the short launch lease, so allow that
-                # backfill after an owner mismatch only when the terminal row
-                # already identifies the exact same durable run.  A stale
-                # launcher for another run remains fenced.
+                # 发射路径"跑"字会输掉比赛对
+                # 完成钩。保持终端状态/误差，只
+                # 有回填完成字无法得知的记账。
+                # 完成后，即可清除短时间发射租约，从而允
+                # 许回填仅当终端行已经识别出完全相同的持
+                # 久运行时， 才会出现所有者不匹配。 另一
+                # 运行的 Stale 发射器仍然被围住。
                 same_run = run_id is not None and row.run_id == run_id
                 if expected_lease_owner is not None and row.lease_owner != expected_lease_owner and not same_run:
                     await session.rollback()
@@ -1070,13 +1070,13 @@ class ScheduledTaskRunRepository:
             associations: list[tuple[ScheduledTaskRow | None, ScheduledTaskRunRow, RunRow]] = []
             finalizations: list[tuple[ScheduledTaskRow | None, ScheduledTaskRunRow, RunRow | None]] = []
             for row_id, task_id in row_keys:
-                # Keep the same task -> scheduled-run lock order used by
-                # pause/delete. Reversing these two locks lets a user action
-                # and a peer reconciliation deadlock each other on Postgres.
-                # Multi-instance reconciliation is Postgres-only. Keep this a
-                # row lock without SQLite's writer-lock emulation because the
-                # SQLite regression path performs durable-run takeover in a
-                # nested short transaction below.
+                # 保留同样的任务 - > 暂停/ 删除所用的已排
+                # 定运行的锁定命令。 撤消这两个锁定， 可使
+                # Postgres 上用户动作和对等调节相陷入僵局。
+                # 多事件调节是 Postgres- only。
+                # 保持此列锁定， 不使用 SQLite
+                # 的写入- 锁模拟， 因为 SQLite 回归
+                # 路径在下面的短小事务中执行持久运行的接管。
                 task = await session.get(ScheduledTaskRow, task_id, with_for_update=True)
                 row = await session.get(ScheduledTaskRunRow, row_id, with_for_update=True)
                 if row is None or row.status not in EXECUTING_RUN_STATUSES:
@@ -1084,10 +1084,10 @@ class ScheduledTaskRunRepository:
                 candidate = await self._find_underlying_run(session, row, task)
                 if candidate is not None:
                     self._associate_scheduled_run(row, candidate)
-                    # Defer parent writes until all run takeovers have finished.
-                    # Flushing a parent mutation before claim_for_takeover()
-                    # would hold SQLite's writer lock across the nested short
-                    # transaction used by that durable-run CAS.
+                    # 推迟父写到所有运行的收购完成为止。
+                    # 将一个母体在 claim_for_takeover
+                    # 之前的突变(98730) 将持有 SQLite 的作
+                    # 家锁，横跨该可持久运行 CAS 所使用的巢状短事务。
                     associations.append((task, row, candidate))
                 if candidate is not None and candidate.status not in {"pending", "running"}:
                     finalizations.append((task, row, candidate))
@@ -1095,20 +1095,20 @@ class ScheduledTaskRunRepository:
                     continue
                 if candidate is not None and candidate.status in {"pending", "running"}:
                     if _lease_is_alive(candidate.lease_expires_at, now=now, grace_seconds=lease_grace_seconds):
-                        # A peer can observe the committed durable run before
-                        # the launcher writes its scheduled-run bookkeeping.
-                        # Once reconciliation releases the short launch claim,
-                        # that owner-fenced write must be allowed to fail
-                        # without leaving incomplete or stale history behind.
+                        # 同伴可以在发射人写出其预定运
+                        # 行的簿记前观察承诺的持久运行。
+                        # 一旦和解释放出发射短篇权利要求，
+                        # 就必须允许所有者封印的书写失败，
+                        # 而不会留下不完整或被遗忘的历史。
                         row.error = None
                         if row.status == "launching":
                             row.status = "running"
                             row.lease_owner = None
                             row.lease_expires_at = None
                         continue
-                    # Run takeover commits in its own short transaction. If this
-                    # outer commit fails, the next poll finishes scheduled-row
-                    # bookkeeping while the run remains safely terminal.
+                    # 运行接管承诺的短短事务。 如果外部
+                    # 承诺失败， 下一次民意调查将完成预定
+                    # 的账簿记录， 而运行仍然安全结束。
                     claimed = await self._run_repository.claim_for_takeover(
                         candidate.run_id,
                         grace_seconds=lease_grace_seconds,
@@ -1130,10 +1130,10 @@ class ScheduledTaskRunRepository:
                         if refreshed is not None and refreshed.get("status") in {"pending", "running"}:
                             continue
                         if refreshed is not None:
-                            # Completion can beat takeover. Its committed
-                            # terminal outcome/verdict is stronger than the
-                            # active snapshot read above. Keep this detached:
-                            # recovery must not write a stale ORM RunRow back.
+                            # 完成可以战胜收购。 它承诺的终
+                            # 端结果/ 验证比上面读取的活性
+                            # 快照更有力。 请保持此分离 :
+                            # 恢复时不得回写 stale ORM RunRow。
                             candidate = RunRow(
                                 run_id=candidate.run_id,
                                 thread_id=candidate.thread_id,
@@ -1170,8 +1170,8 @@ class ScheduledTaskRunRepository:
             if candidate is None:
                 continue
             linked_task_run_id = (candidate.metadata_json or {}).get("scheduled_task_run_id")
-            # A stale parent ``last_run_id`` may point at a previous occurrence.
-            # Let the current scheduled-run metadata lookup recover the live row.
+            # 被废弃的父 ``last_run_id`` 可以指向之前发生的。
+            # 让当前已排定运行的元数据查询恢复活行。
             if linked_task_run_id is None or linked_task_run_id == row.id:
                 return candidate
 

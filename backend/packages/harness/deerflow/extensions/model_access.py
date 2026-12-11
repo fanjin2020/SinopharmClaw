@@ -55,7 +55,7 @@ class ModelInvocationBudget:
         self.semaphore = asyncio.Semaphore(concurrency)
         self.capacity = 2 * concurrency
         self.admitted = 0
-        # Strong references keep abandoned, shielded provider work alive.
+        # 强参考能活活地被抛弃，被屏蔽提供方。
         self.workers: set[asyncio.Task] = set()
 
     def retain(self, task):
@@ -65,7 +65,7 @@ class ModelInvocationBudget:
     def _finished(self, task):
         self.workers.discard(task)
         if not task.cancelled():
-            task.exception()  # Consume abandoned failures without exposing provider text.
+            task.exception()  # 默认未曝光的失败提供方文本。
 
 
 class ModelInvocationService:
@@ -84,7 +84,7 @@ class ModelInvocationService:
         try:
             await self.service.start(replace(deps, model_invoker=self.invoker))
         except BaseException:
-            # Includes host cancellation: start() may already have spawned calls.
+            # 包括主机取消: 启动( ) 可能已经发出呼叫。
             self.invoker.close()
             raise
 

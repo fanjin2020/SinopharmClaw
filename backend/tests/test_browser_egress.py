@@ -101,7 +101,7 @@ async def test_proxy_refuses_a_host_the_resolver_rejects_without_connecting():
     finally:
         await proxy.close()
         upstream.close()
-    assert reply == 0x02  # connection not allowed by ruleset
+    assert reply == 0x02  # 规则所不允许的连接
     assert connections == []
 
 
@@ -128,8 +128,8 @@ async def test_proxy_hands_ip_literals_to_the_resolver():
 @pytest.mark.asyncio
 async def test_proxy_falls_through_to_the_next_vetted_address():
     echo, echo_port = await _start_echo_server()
-    # The echo server listens on IPv4 loopback only, so the IPv6 loopback answer
-    # is refused (or unavailable) and only the second vetted address connects.
+    # 回声服务器只收听于IPv4回回回，因此IPv6回回相回
+    # 回的回答被拒绝(或无法),只有第二个被审查的地址连接。
     proxy = BrowserEgressProxy(lambda _host: ["::1", "127.0.0.1"])
     try:
         _method, reply, _reader, writer = await _socks_connect(await proxy.start(), 0x03, _domain("multi.example"), echo_port)
@@ -203,7 +203,7 @@ async def test_proxy_reports_a_resolver_fault_as_general_failure(caplog):
         writer.close()
     finally:
         await proxy.close()
-    # 0x01 (general failure), distinct from the 0x02 a policy refusal returns.
+    # 0x01(一般失败),与0x02不同，政策拒绝返回。
     assert reply == 0x01
     assert "browser egress resolver failed for fault.example:80" in caplog.text
     assert "config store unavailable" in caplog.text
@@ -232,9 +232,9 @@ async def test_proxy_close_is_bounded_by_a_tunnel_it_could_not_sweep(monkeypatch
     try:
         while not proxy._client_writers:
             await asyncio.sleep(0.01)
-        # Simulate a connection whose handler registered after the sweep: its
-        # transport stays open in the 15 s handshake read, which would otherwise
-        # hold Server.wait_closed() and with it session close.
+        # 模拟一个在扫荡后注册的接线器:其接线器在15
+        # 个握手处保持开通，否则会保持
+        # Server.wait_closed ()并关闭会话。
         proxy._client_writers.clear()
         await asyncio.wait_for(proxy.close(), timeout=1.0)
     finally:
@@ -254,7 +254,7 @@ async def test_proxy_drops_a_connection_accepted_after_close():
     writer.drain = AsyncMock()
     writer.wait_closed = AsyncMock()
 
-    # A handler scheduled for a connection accepted just before close() runs now.
+    # 正在关闭前的连接中指定了操作器。
     await asyncio.wait_for(proxy._handle(reader, writer), timeout=1.0)
 
     writer.close.assert_called_once()
@@ -375,8 +375,8 @@ async def test_session_launches_chromium_through_its_egress_proxy_and_closes_it(
         assert await asyncio.wait_for(reader.readexactly(2), timeout=1.0) == b"\x05\x00"
 
         await session._close()
-        # A fresh connect can succeed through host loopback forwarding even
-        # after close. Check the listener this session actually owned instead.
+        # 新的连接即使关闭后也能通过主机回路转发
+        # 成功。 请检查此会话实际拥有的收听器。
         assert not server.is_serving()
         assert not server.sockets
         assert all(sock.fileno() == -1 for sock in listening_sockets)
@@ -452,16 +452,16 @@ async def test_real_chromium_cannot_follow_a_rebinding_answer():
 
     internal = ThreadingHTTPServer(("127.0.0.1", 0), _Internal)
     threading.Thread(target=internal.serve_forever, daemon=True).start()
-    # Chromium resolves *.localhost to loopback by itself, so without the pinned
-    # egress proxy this navigation would reach the internal server directly.
+    # Chromium解决了 *.localhost 自行回放，所以没有
+    # 被绑定的 Egress 代理服务器，这种导航会直接到达内部服务器。
     url = f"http://rebind.localhost:{internal.server_address[1]}/"
     lookups = 0
 
     def rebinding_resolver(_host):
         nonlocal lookups
         lookups += 1
-        # The navigate screen and the request guard see a public answer; the
-        # lookup the connection actually uses sees loopback.
+        # 导航屏幕和请求的守护者会看到一个公开的
+        # 答案。连接实际使用的浏览器会看到回回回。
         return [ipaddress.ip_address("93.184.215.14" if lookups <= 2 else "127.0.0.1")]
 
     session_mod.reset_browser_session_manager()
@@ -482,5 +482,5 @@ async def test_real_chromium_cannot_follow_a_rebinding_answer():
     content = result.update["messages"][0].content
     assert "ERR_SOCKS_CONNECTION_FAILED" in content
     assert "iam-credentials" not in content
-    # navigate screen, request guard, then the proxy's own lookup for the connect
+    # 导航屏幕，请求守护，然后代理机自己寻找连接
     assert lookups >= 3

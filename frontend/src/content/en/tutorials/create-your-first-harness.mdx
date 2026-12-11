@@ -58,8 +58,8 @@ from deerflow.client import DeerFlowClient
 
 os.environ["OPENAI_API_KEY"] = "sk-..."
 
-# The client loads config.yaml itself. To select a specific file,
-# set DEER_FLOW_CONFIG_PATH before constructing the client.
+# 客户端加载本身 config.yaml。 要选择一个特定文件，
+# 在构建客户端之前设置 DEER_FLOW_CONFIG_PATH。
 client = DeerFlowClient()
 
 for event in client.stream(

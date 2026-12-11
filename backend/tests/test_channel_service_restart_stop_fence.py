@@ -29,9 +29,9 @@ async def test_restart_is_fenced_while_service_shutdown_is_in_progress(
     stop_entered = asyncio.Event()
     release_stop = asyncio.Event()
 
-    # Give stop() a real, already-owned transport to await. It snapshots
-    # _channels before awaiting this stop; a late restart must not publish a
-    # second transport that is absent from the snapshot.
+    # 给一站() 等待的真正、 已经拥有的运输。
+    # 它在等待此站之前会快照_channels;
+    # 延迟重启时不能发布快照中缺少的第二个运输。
     existing = _FakeChannel(bus=service.bus, config={})
     existing.is_running = True
 

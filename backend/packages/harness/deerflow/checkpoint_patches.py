@@ -114,7 +114,7 @@ def ensure_binop_overwrite_first_write_patch() -> None:
         return
     try:
         if not _binop_first_write_stores_overwrite_wrapper():
-            # Upstream unwraps the first write itself: nothing to patch.
+            # 上游解开第一个写法:没有补丁。
             return
         BinaryOperatorAggregate.update = _binop_update_unwrapping_empty_channel  # type: ignore[method-assign]
         setattr(BinaryOperatorAggregate, _BINOP_PATCH_FLAG, True)

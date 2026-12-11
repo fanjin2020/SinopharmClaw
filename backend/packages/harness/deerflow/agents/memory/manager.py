@@ -35,21 +35,21 @@ from deerflow.config.memory_config import get_memory_config
 
 logger = logging.getLogger(__name__)
 
-# Backend packages live in <this dir>/backends/<name>/.
+# 后端包以 <this dir > /backends/ <name > /. 为单位
 _BACKENDS_DIR = Path(__file__).parent / "backends"
-# Sentinel attribute each backend's __init__ exposes (a MemoryManager subclass).
+# 哨兵属性每个后端的 _init_ 曝光 (a MemoryManager 子类).
 _MANAGER_CLASS_ATTR = "MANAGER_CLASS"
 
-# Singleton instance + backend-registry cache (reset together by reset_memory_manager).
-# _manager_lock guards get_memory_manager()'s double-checked init (multi-threaded).
+# Singleton exactor +后端-注册缓存(由 reset_memory_manager 重置).
+# _manager_lock卫所 get_memory_manager ()"被双检入地"(多条行走。
 _memory_manager: MemoryManager | None = None
 _backends_cache: dict[str, type[MemoryManager]] | None = None
 _manager_lock = threading.Lock()
-# Signature of the host judging config the cached manager's judge was built
-# from. ``memory.*`` is documented as hot-reloadable, but the manager singleton
-# (and its injected judge) is constructed once; this lets get_memory_manager()
-# rebuild only the judge when memory.prescreen / memory.signal_classification
-# changes. None = no manager built yet (or reset).
+# 模拟管理器法官的配置签名是用。 ``memory.*`` 建造的，
+# 记录为可热重装，但管理器单通(及其注入的法官)是一次建造。这样可以
+# get_memory_manager ()在 memory.prescreen
+# / memory.signal_classification
+# 更改时只重建法官。 None =尚未建造(或重置)管理器。
 _memory_judge_signature: str | None = None
 
 
@@ -163,19 +163,19 @@ class MemoryManager(BaseModel):
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    # Backend-private config (factory passes it through). Backends that need to
-    # parse it (DeerMem -> DeerMemConfig) do so in model_post_init / from_config.
-    # None is coerced to {} so zero-config ``Backend(backend_config=None)`` stays
-    # valid (BaseModel would otherwise reject None for a dict field).
+    # 后端-私人配置(factory passed it through). 后端需要解析 DeerMem ->
+    # DeerMemConfig 的后端在 model_post_init / from_config 中完成。
+    # None 被强迫去如此零配置 ``Backend(backend_config=None)``
+    # 保留有效(BaseModel 否则将拒绝 None 用于一个字段(dict field).
     backend_config: dict[str, Any] = Field(default_factory=dict)
-    # Operation mode mirrors host ``MemoryConfig.mode`` ("middleware" | "tool");
-    # the factory passes ``cfg.mode``. The invariant validator requires
-    # tool-mode backends to support search.
+    # 操作模式镜像主机 ``MemoryConfig.mode`` ("中相""工具";
+    # 厂牌 ``cfg.mode``。 不
+    # 定的验证器需要工具模式后端支持搜索。
     mode: Literal["middleware", "tool"] = "middleware"
-    # Observability callbacks (optional; a ``MemoryCallbacks`` instance). The
-    # factory injects ``LangfuseMemoryCallbacks`` so memory-LLM calls surface in
-    # langfuse; None = no callbacks (direct construction / standalone). Backends
-    # pass this to their LLM path and call ``on_memory_llm_call`` before invoke.
+    # 观察回调(可选。 a ``MemoryCallbacks`` 例). 工厂注入
+    # ``LangfuseMemoryCallbacks`` 所以内存- LLM 调用
+    # langfuse; None = 无回调(直接构造/独立) 后端将此传递到他们
+    # 的 LLM 路径和调用 ``on_memory_llm_call`` 后再引用。
     callbacks: MemoryCallbacks | None = None
 
     @field_validator("backend_config", mode="before")
@@ -184,25 +184,25 @@ class MemoryManager(BaseModel):
         """Accept None (zero-config) as an empty dict; leave dicts untouched."""
         return value or {}
 
-    # Search capability flag (ClassVar, not a field): set True iff the backend
-    # overrides search(). The invariant validator checks the flag MATCHES whether
-    # search() is actually overridden (type(self).search is not MemoryManager.search),
-    # so the two can't drift -- required for mode="tool" (the agent calls
-    # memory_search in tool mode, so a non-search backend is a misconfiguration
-    # that fails fast at instantiation rather than silently returning empty
-    # results). Default False: a new backend must explicitly opt in to tool mode.
+    # 搜索能力旗 (E)ClassVar,不是字段):设置 True 如
+    # 果后端覆盖搜索( )。 变化中的验证符检查了旗帜 MATCHES
+    # 搜索是否被覆盖( 类型( 本身) )。 搜索不是 MemoryManager,
+    # 因此两者不能漂移——模式="工具"(the 智能体电话
+    # memory_search 在工具模式中，所以不搜索后端是配置错误
+    # 默认 False:新的后
+    # 端必须明确选择工具模式。
     supports_search: ClassVar[bool] = False
-    # Opt-in capability for Gateway management calls that name an agent scope.
-    # The HTTP layer rejects a scoped read/write unless the backend declares
-    # this flag, because accepting ``agent_name`` in a Python signature does
-    # not prove that an adapter actually binds storage and mutations to it.
-    # Backends that leave it False retain the unscoped management API and get
-    # an explicit 501 for scoped management instead of silently operating on
-    # the user's default/global bucket.
+    # 管理网关的自选能力称这个名称为智能体范围。
+    # 电话 HTTP 层拒绝一个已读/写的范围，除非后端声明此旗帜，
+    # 因为接受 ``agent_name`` 中，一个
+    # Python 签名并不能证明适配器实际上将存储和变异绑定在它上。
+    # 留作它的后端 False 保留了无范围管理
+    # API 并获得一个明确的501用于有范围管
+    # 理，而不是默默地在用户的默认/全局桶上运行。
     supports_agent_scoped_management: ClassVar[bool] = False
-    # Backends that rely on conversation-level extraction instead of fact CRUD
-    # can retain MemoryMiddleware writes while tool mode supplies query-aware
-    # search. Most backends keep tool mode fully model-directed.
+    # 依赖对话级取而不用事实取而 CRUD 的后端可以在工具模
+    # 式提供查询-认知搜索的同时保留 MemoryMiddleware
+    # 写作。 大部分后端保留工具模式完全由模型定向。
     requires_passive_writes_in_tool_mode: ClassVar[bool] = False
 
     @classmethod
@@ -256,11 +256,11 @@ class MemoryManager(BaseModel):
             )
         return self
 
-    # ── Tier 1: @abstractmethod ─────────────────────────────────────────
-    # Every backend MUST implement these (write + read-inject are the backend's
-    # fundamental duties). Missing one is a severe bug (memory is persistent
-    # state) -- @abstractmethod catches it at instantiation. noop implements
-    # them as no-op / "".
+    # QQ 第1级: @abstractmethod:
+    # @每个后端 MUST 执行这些(写出+读入是
+    # 后端的基本职责): 缺少一个是严重的错误记忆
+    # -- -- @abstractmethod在即时
+    # 捕获。 noop执行它们时是无-op / ")。
     @abstractmethod
     def add(
         self,
@@ -310,15 +310,15 @@ class MemoryManager(BaseModel):
         policy before a backend call returns.
         """
 
-    # ── Tier 2: management ops with defaults ────────────────────────────
-    # A backend that does not support an operation inherits the default (raise
-    # ``NotImplementedError``) instead of having to write the raise. ``add_nowait``
-    # defaults to delegating to ``add`` (a backend without a debounce queue has no
-    # "immediate" vs "queued" distinction); ``shutdown_flush`` defaults to True (a
-    # backend without a buffer has nothing to drain) so the host can call it
-    # unconditionally. ``delete_memory`` / ``export_memory`` are dead contract
-    # (zero callers; /memory/export routes via get_memory) -- the default raise
-    # keeps them available without forcing backends to implement.
+    # QQ 第二级管理操作: 默认操作:QQ 一个不支持操作的后端继承默认操
+    # 作( ceament ``NotImplementedError`` )
+    # , 而不是不得不写入加价: ``add_nowait`` 默认授权给
+    # ``add`` (一个没有防抖队列的后端没有"立即"对"被排出"区分)
+    # ; ``shutdown_flush`` 默认为 True (a).
+    # 无缓冲器后端无所可排),因此主机可以无条件称其为。
+    # ``delete_memory`` / ``export_memory``
+    # 是死合同(零呼叫者。 /memory/export 通过
+    # get_memory 的线路-默认加价使其保持可用而无需强迫后端执行。
     def add_nowait(
         self,
         thread_id: str,
@@ -469,11 +469,11 @@ class MemoryManager(BaseModel):
         """
         return True
 
-    # ── Tier 3: optional hooks ──────────────────────────────────────────
-    # A-class: agent-side has real callers (startup warm-up, manual reload, fact
-    # CRUD). Previously reached via ``hasattr`` probing; now contracted with
-    # defaults so callers invoke directly and catch ``NotImplementedError``.
-    # ``warm`` defaults to None (nothing to warm); the rest default to raise.
+    # QQ 第三级:可选钩子 QQA级:代理方有真正的呼叫者(
+    # 启动热身，人工重载，事实 CRUD ). 先前通过
+    # ``hasattr`` 检测达到。现在与默认的呼叫者直接援引
+    # 并捕获 ``NotImplementedError``.
+    # ``warm`` 默认为 None (无取暖。其余默认为起息。
     def warm(self) -> bool | None:
         """Pre-warm backend resources at startup (e.g. the tiktoken encoding
         cache). Probed off the event loop by the Gateway lifespan.
@@ -537,11 +537,11 @@ class MemoryManager(BaseModel):
         """Update one fact by id (preserving omitted fields). Default: unsupported."""
         raise NotImplementedError(f"update_fact not supported by {type(self).__name__}")
 
-    # B-class: no agent-side caller yet -- signatures only, for future scenarios.
-    # Default no-op so callers can invoke unconditionally without gating. (The
-    # self-serving hooks on_delegation / on_session_end / on_memory_write are
-    # deliberately NOT contracted: no caller, no event source, or subsumed by
-    # the callbacks field.)
+    # B级:还没有代理-侧呼叫器 -- 仅签名，用于未来的情况。
+    # 默认的不- op 所以呼叫者可以无条件引用而不使用 gating.
+    # (自用的钩子 on_delegation /
+    # on_session_end / on_memory_write 是故意的
+    # NOT 订约:没有呼叫者，没有事件源，或者被回调域所包含。 )
     def on_pre_compress(self, messages: list[Any]) -> str:
         """Memory -> compressor feedback (future memory-driven summary
         enrichment). Returns text to inject into the compression prompt
@@ -562,11 +562,11 @@ class MemoryManager(BaseModel):
         """
         return None
 
-    # ── Async (speculative) ──────────────────────────────────────────────
-    # Interface placeholders so a future async LLM client can override without
-    # changing the contract. Defaults delegate to the sync methods (no
-    # concurrency benefit -- the real LLM call stays sync); callers today use
-    # the sync path.
+    # QQ Async ( spectulate) 界面占
+    # 位符 QQ 界面占位符， 这样未来的 async
+    # LLM 客户端就可以在不更改合同的情况下覆盖。 默认代表
+    # 同步方法( 号码并发 ) 的好处 -- -- 真实的
+    # LLM 调用保持同步。 今天的调用者使用同步路径。
     async def aadd(
         self,
         thread_id: str,
@@ -599,7 +599,7 @@ class MemoryManager(BaseModel):
     ) -> list[dict[str, Any]]:
         return self.search(query, top_k, user_id=user_id, agent_name=agent_name, category=category)
 
-    # ── Construction ─────────────────────────────────────────────────────
+    # 建筑工程
     @classmethod
     @abstractmethod
     def from_config(
@@ -631,7 +631,7 @@ class MemoryManager(BaseModel):
         return None
 
 
-# ── Backend discovery (drop-in) ───────────────────────────────────────────
+# 后端发现( 滴入) QQ
 def _scan_backends() -> dict[str, type[MemoryManager]]:
     """Discover pluggable backends under ``backends/<name>/``.
 
@@ -693,13 +693,13 @@ def _resolve_manager_class(manager_class: str, *, allow_discovery: bool = True) 
     is resolved eagerly at startup so it can be warmed) so the operator fixes
     ``memory.manager_class`` instead of discovering the mismatch later.
     """
-    # Timeout preparation may only inspect already-loaded backends. Do not
-    # turn a cold registry or dotted import into event-loop file/import I/O.
+    # 超时准备可能只检查已装入的后端。 不要将冷的注册
+    # 或被点入导入到事件启动文件/ 导入 I/ O 中。
     registry = _scan_backends() if allow_discovery else (_backends_cache or {})
     if manager_class in registry:
         return registry[manager_class]
 
-    # Treat as a dotted path: support both "pkg.mod:Cls" and "pkg.mod.Cls".
+    # 当作一虚道:支持" pkg.mod:Cl"和" pkg.mod.Cls "两种。
     dotted_error: str | None = None
     if ":" in manager_class:
         module_path, _, attr = manager_class.partition(":")
@@ -739,20 +739,20 @@ def backend_requires_passive_writes_in_tool_mode(manager_class: str) -> bool:
     return _resolve_manager_class(manager_class).requires_passive_writes_in_tool_mode
 
 
-# ── Host-default hook providers (passed to from_config by the factory) ────
+# ++ 主机默认钩提供方转至 from_config 工厂旁边的
 #
-# These callables are the host's defaults for the slots a backend may consume
-# (tracing, hidden-message filtering, trace-context binding, a host default
-# LLM). The portable backend package never names a deer-flow concept; the host
-# supplies them HERE (host code outside ``backends/deermem/``). The factory
-# passes them to ``cls.from_config(..., **host_hooks)``; each backend's
-# ``from_config`` consumes the ones it needs (DeerMem does; noop ignores them).
-# An explicit value in ``backend_config`` (set programmatically) takes
-# precedence and is left untouched (from_config's merge skips present keys).
+# 这些可调用符是主机对后端可能消耗的插槽(跟踪，隐藏-消息过滤，微量
+# -context绑定，主机默认 LLM )的默认。 便携式后端包从来不
+# 命名鹿流概念。主机供给 HERE (外接主机代码
+# ``backends/deermem/`` ). 工厂通过它们到
+# ``cls.from_config(..., **host_hooks)``; 每个后端的
+# ``from_config`` 消耗它需要的 DeerMem;Noop忽略它们。
+# 明确值在 ``backend_config`` (设置程序
+# 上)优先，未调整 from_config 合并跳过当前密钥。
 #
-# Imports are lazy (matching the ``runtime_home`` precedent) so this module
-# stays cheap to import and so another agent vendoring the contract only has
-# to edit these helpers, not the top-level imports.
+# 进口很懒惰(匹配 ``runtime_home`` 先
+# 例),因此这个模块保持了廉价的进口，因此另一个智能体销
+# 售合同的供应商只需要编辑这些帮助者，而不是顶级的进口。
 class LangfuseMemoryCallbacks(MemoryCallbacks):
     """Host default callbacks: emit langfuse spans at the memory-LLM boundary.
 
@@ -838,9 +838,9 @@ class LangfuseMemoryCallbacks(MemoryCallbacks):
                 SystemOperationKind.MEMORY.value,
             )
         except Exception:
-            # Only the bridge's own failures are non-fatal. A teardown signal
-            # must propagate, matching the boundary the DeerMem-side call
-            # site documents and tests.
+            # 只有桥本身的故障是非致命的。拆卸
+            # 信号必须传播，与边界相匹配
+            # DeerMem -侧调站文件和测试。
             logger.warning(
                 "Extension observation of the memory model call failed (non-fatal)",
                 exc_info=True,
@@ -943,9 +943,9 @@ def _host_default_extraction_callback(payload: Any) -> None:
             )
     prescreen = payload.get("prescreen")
     if isinstance(prescreen, dict):
-        # The pre-screen record is the only trace a *skip* leaves (no LLM call
-        # runs), so it carries the digest and the fallback reason rather than a
-        # probability for every batch.
+        # 预屏记录是唯一可追踪的*skip*叶
+        # 子(无 LLM 调用跑道),因此它携带
+        # 了摘要和回退理由，而不是每批的概率。
         logger.info(
             "Memory pre-screen: thread=%s mode=%s verdict=%s p=%s cached=%s digest=%s fallback=%s",
             thread_id,
@@ -1079,18 +1079,18 @@ def _refresh_judge_for_reloaded_config(manager: MemoryManager) -> None:
     try:
         judge = _host_default_judge()
     except Exception:
-        # A transiently broken judging config must not fail every memory call.
-        # Keep the last-good judge, record the signature so the rebuild is not
-        # retried until the config is edited again, and surface it loudly.
+        # 判断一个瞬间断裂的配置，不能每次记忆电话都失败。
+        # 保留上一位好评，记录签名，这样重建在重
+        # 新编辑配置之前不会被重审，并大声地表面。
         logger.error("Failed to rebuild the memory judge from the reloaded config; keeping the previous judge", exc_info=True)
         with _manager_lock:
             _memory_judge_signature = signature
         return
-    # Publish under the manager lock, revalidating the config generation first:
-    # another thread may have rolled the config back (e.g. enforce -> off) while
-    # this judge was being built, and installing it then would resurrect the
-    # superseded mode for already-queued batches. If the generation moved, drop
-    # this build and let the next lookup rebuild for the current config.
+    # 在管理器锁下发布， 重新验证配置世代 :
+    # 另一种会话可能已经将配置 e.g 向后滚动，
+    # 而此时法官正在建起， 然后安装它将会为已排入
+    # 序的批次重新激活被取代的模式。 如果一代移动，
+    # 则放弃此构建， 让下一次搜索重建当前配置。
     with _manager_lock:
         if _judging_config_signature(get_memory_config()) != signature:
             return
@@ -1120,7 +1120,7 @@ def resolve_deermem_storage_path(backend_config: Mapping[str, Any]) -> str:
     return storage_path
 
 
-# ── Singleton factory ─────────────────────────────────────────────────────
+# 单子顿工厂
 def get_memory_manager() -> MemoryManager:
     """Return the singleton :class:`MemoryManager` for the active config.
 
@@ -1131,24 +1131,24 @@ def get_memory_manager() -> MemoryManager:
     """
     global _memory_manager, _memory_judge_signature
     if _memory_manager is not None:
-        # The manager is built once; refresh only the judge so a hot-reloaded
-        # memory.prescreen / memory.signal_classification takes effect (a mode
-        # switch must not keep a stale judge deciding or a stale skip persisting).
+        # 管理者是一次建造的。只有法官才刷新，这样热重装 memory.prescreen
+        # / memory.signal_classification
+        # 生效(模式开关不能让呆板法官决定或呆板跳过持续).
         _refresh_judge_for_reloaded_config(_memory_manager)
         return _memory_manager
 
-    # deer-flow is multi-threaded: memory injection runs via asyncio.to_thread,
-    # the update queue fires on a Timer thread, and gateway/agent threads all
-    # reach here. Double-checked locking ensures only one instance is built even
-    # on first-call contention -- essential since backends now own stateful
-    # dependencies (DeerMem owns its storage/queue/updater; others may open
-    # connections) constructed here in __init__.
+    # 鹿流是多行的:记忆注入通过 asyncio.to_thread,
+    # 更新的一款计时器上队列起火会话，以及网关/代理
+    # 会话都到达这里。 双行的锁定确保了即使是在先调时，也只建
+    # 一个实例 -- -- 因为后端现在拥有自己的状态依赖性
+    # DeerMem 拥有其存储/排队/更新器。其他可能打开
+    # 连接)在这里构建于_init_.
     with _manager_lock:
         if _memory_manager is not None:
-            # Another thread built the singleton while we waited for the lock; it
-            # installed the matching judge signature, and the lock-free fast path
-            # above is what handles later config edits. (Refreshing here would
-            # re-enter _manager_lock.)
+            # 另一个会话在我们等待锁时建立了单通。它安
+            # 装了匹配的裁判签名，上面的无锁快道是处
+            # 理后期配置编辑的路径。 (在这里重新刷新
+            # 会重新进入_manager_lock.)
             return _memory_manager
 
         cfg = get_memory_config()
@@ -1156,16 +1156,16 @@ def get_memory_manager() -> MemoryManager:
         cls = _resolve_manager_class(manager_class)
         backend_config = dict(cfg.backend_config or {})
         backend_config["storage_path"] = resolve_deermem_storage_path(backend_config)
-        # storage_path-is-a-file guard lives on DeerMemConfig.model_validator
-        # now (DeerMem-private semantics; fires even when the factory bypassed).
-        # Host hook providers: the factory supplies these as kwargs; each
-        # backend's from_config decides which to consume (the factory stays
-        # backend-agnostic -- it no longer knows which hooks a backend needs).
-        # An explicit value in backend_config still wins (from_config's merge
-        # skips keys already present).
+        # storage_path -is-a-file guard s活在 DeerMemConfig.
+        # model_validator 现在 DeerMem -私人语义。纵使工厂绕道时，也发生火灾。
+        # 主机钩提供方:工厂作为克瓦格提供这些。每个后端的
+        # from_config 决定消费哪个(工厂保
+        # 持后端-可知性——它不再知道后端需要哪个接线).
+        # 在 backend_config 中一个明确的值仍然会
+        # 取胜 from_config 的合并跳过已经存在的密钥。
         host_hooks = _collect_host_hooks()
-        # ``mode`` mirrors host MemoryConfig.mode so the invariant validator
-        # (mode=="tool" requires search) can fire on the factory path too.
+        # ``mode`` 镜像主机 MemoryConfig. mode 所以
+        # 不常的验证器(mode="tool"需要搜索) 也可以向工厂路径开火。
         _memory_manager = cls.from_config(backend_config, mode=cfg.mode, **host_hooks)
         _memory_judge_signature = _judging_config_signature(cfg)
         logger.info("Memory manager resolved: %s (manager_class=%r)", cls.__name__, manager_class)

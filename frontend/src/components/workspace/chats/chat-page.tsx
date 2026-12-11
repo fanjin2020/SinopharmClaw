@@ -99,20 +99,20 @@ export default function ChatPage() {
   const searchParams = useSearchParams();
   const { threadId, setThreadId, isNewThread, setIsNewThread, isMock } =
     useThreadChat();
-  // Project-scoped new chat: `/workspace/chats/new?project={id}` assigns the
-  // thread to the project on the FIRST submit — primarily via an explicit
-  // `POST /api/threads` pre-create with `project_id`, with the run-request
-  // metadata seed as the fallback channel (the SDK's own threads.create
-  // strips the reserved key, so the seed alone races the sidebar). Only
-  // meaningful while the thread is still lazy (`isNewThread`); once
-  // materialized the URL is replaced with the thread route and the param is
-  // gone. Invalid ids are dropped by backend admission.
+  // 项目范围的新聊天: `/workspace/chats/new?project={id}`
+  // 在 FIRST 提交上指定会话项目——主要通
+  // 过一个明确 `POST /api/threads` 预创，与
+  // `project_id`,以跑-求元数据种子为回退通道 SDK 自有
+  // threads.create 剥取了保留键，因此只由种子单独出赛侧杠。
+  // 具有意义，而会话仍然懒惰 `isNewThread`
+  // );一旦实现 URL,则被会话路线所取代，
+  // 并失去参数。无效的ID通过后端的录入而放弃。
   const projectParam = isNewThread ? searchParams.get("project") : null;
-  // `isNewThread` tracks whether the backend has the thread yet — gates the
-  // SDK's history fetch (see issue #2746).  `isWelcomeMode` is the visual
-  // welcome layout (centered input, hero, quick actions); we flip it to false
-  // the moment the user submits so the UI animates immediately, even though
-  // `isNewThread` stays true until the backend actually creates the thread.
+  // `isNewThread` 追踪后端是否还有会话- 打开 SDK
+  // 历史取来(参见问题#2746) `isWelcomeMode`
+  // 是视觉欢迎的布局(以输入为中心，英雄为主，动作快);我们翻到
+  // false,即用户立即提交 UI 动画的那一刻，尽管
+  // `isNewThread` 仍然会停留 true 到后端实际创建会话。
   const [isWelcomeMode, setIsWelcomeMode] = useState(isNewThread);
   const queryClient = useQueryClient();
   const [settings, setSettings] = useThreadSettings(threadId);
@@ -134,13 +134,13 @@ export default function ChatPage() {
     enabled: !isNewThread && !isMock,
     isMock,
   });
-  // A saved thread that exists on the server is being read while open:
-  // clears its unread dot (sidebar and chats list) on every device.
+  // 服务器上存在的已保存的会话正在读取，同时打开:
+  // 清除每个设备上的未读点(侧栏和聊天列表)。
   const markThreadRead = useMarkOpenThreadRead(threadId, {
     enabled: !isNewThread && !isMock && threadMetadata.data != null,
   });
-  // Lifecycle lines of schedules created in this chat ("Paused by agent",
-  // "Finished"); they stay after the task is deleted.
+  // 在此聊天中创建的生命周期行时间表( “ Paused by 智能
+  // 体 ”, “ Finished ” ); 它们会留在任务被删除后。
   const scheduledTaskEvents = useThreadScheduledTaskEvents(threadId, {
     isNewThread,
     enabled: !isMock,
@@ -155,10 +155,10 @@ export default function ChatPage() {
     mountedRef.current = true;
   }, []);
 
-  // Keep welcome layout in sync when navigating between threads (sidebar
-  // clicks, "new chat" button).  Submitting in /chats/new flips the layout
-  // via onSend below — `isNewThread` stays true until onStart, so this effect
-  // is harmless during the submit transition.
+  // 在会话之间的导航时保持受欢迎的布局同步(边栏点击,"新聊天"按钮).
+  // Sontinent in /chats/new 通过下方的
+  // onSend - `isNewThread` 会将布局翻转- true
+  // 会一直停留到 onStart,因此在提交过渡期间这种效果是无害的。
   useEffect(() => {
     setIsWelcomeMode(isNewThread);
   }, [isNewThread]);
@@ -215,9 +215,9 @@ export default function ChatPage() {
     displayThreadId: threadId,
     context: settings.context,
     isMock,
-    // onSend only animates the UI; do NOT flip `isNewThread` here — the
-    // LangGraph SDK eagerly fetches /history the moment it receives a
-    // thread id and assumes the thread exists on the backend (issue #2746).
+    // onSend 仅是动画 UI; 执行 NOT 翻转 `isNewThread`
+    // 这儿... LangGraph SDK 急切地取来 /history
+    // 即是它收到一个会话编号和假设会话存在于后端( 问题) #2746).
     onSend: () => {
       setIsWelcomeMode(false);
     },
@@ -228,8 +228,8 @@ export default function ChatPage() {
       setIsNewThread(false);
     },
     onFinish: (state) => {
-      // A run in this thread ended (a send, or a joined scheduled run) while
-      // it is open: it has been read.
+      // 此会话中的运行结束( 发送， 或联合
+      // 的预定运行), 其打开时: 已读取。
       markThreadRead();
       if (document.hidden || !document.hasFocus()) {
         const lastMessage = state.messages.at(-1);
@@ -243,7 +243,7 @@ export default function ChatPage() {
   });
 
   const hasThreadMessages = thread.messages.length > 0;
-  // A schedule_task result refreshes the header button and cards at once.
+  // A schedule_task 结果同时刷新了头键和牌。
   useScheduleToolResultRefresh(isMock ? null : threadId, thread.messages);
 
   useEffect(() => {
@@ -271,25 +271,25 @@ export default function ChatPage() {
     threadMetadata.isLoading,
   ]);
 
-  // Born assigned: pre-create the thread row with its project so the sidebar
-  // lists it under the project immediately. Idempotent server-side on
-  // `thread_id`, so retrying the same first message (same `threadId` while
-  // `isNewThread`) reuses the existing row instead of double-creating. This
-  // is the sole membership channel — run requests never carry the project
+  // 生来分配: 预创建会话行及其项目， 所以侧边栏立即将其
+  // 列在项目下。 幂等服务器侧上 `thread_id`,
+  // 所以重试相同的第一个消息(同为 `threadId`
+  // 而 `isNewThread` 重用现有的行而不是双
+  // 创建。 这是唯一的会员频道—— 运行请求从不携带项目。
   // key.
   //
-  // Also runs before InputBox issues a `/goal <condition>` PUT (via
-  // `onPrepareThread`): the goal endpoint materializes a missing thread row
-  // itself, and an unassigned row would make this later idempotent create a
-  // membership no-op.
+  // 也跑出 InputBox 发行a
+  // `/goal <condition>` PUT (通过
+  // `onPrepareThread` ): 入球终点实现一行缺失
+  // 会话，未经指定行会让这行在后期幂等产生会员不开放。
   const ensureProjectThread = useCallback(async () => {
     if (!projectParam) {
       return;
     }
     try {
       const created = await createThread(threadId, projectParam);
-      // Keep confirmed membership available while the first metadata read is pending
-      // or fails after the composer materializes this new project thread.
+      // 保留确认的会员资格，而第一个元数据正在读取
+      // 中或是在作曲者实现这一新项目会话之后失败。
       queryClient.setQueryData(
         ["thread", "metadata", threadId, false],
         created,
@@ -298,24 +298,24 @@ export default function ChatPage() {
         queryKey: INFINITE_THREADS_QUERY_KEY_PREFIX,
       });
     } catch (error) {
-      // Any failure (e.g. the project was deleted/archived between page load
-      // and submit): do NOT submit unassigned. Reject so PromptInput keeps
-      // the composer's text for a retry; the send in-flight guard is never
-      // engaged on this path, so retrying works immediately.
+      // 任何失败 e.g. 项目在页面载重和提交之间被删除/
+      // 存档: do NOT 提交未指定。 拒绝如此
+      // PromptInput 保留作曲者的文本进行回试。 发送入
+      // 飞警卫从未在此路径上进行接战，所以立即进行回试工作。
       toast.error(t.projects.projectUnavailable);
       throw error;
     }
   }, [threadId, projectParam, queryClient, t]);
 
-  // Submission fence. The cleanup runs when `threadId` changes (conversation
-  // switch on a persisted page — sidebar navigation keeps this component
-  // mounted), when the new-chat project scope changes (the sidebar "New
-  // chat" link can drop `?project=` without a pathname change), or on
-  // unmount. handleSubmit awaits the project pre-create before sending, and
-  // a navigation during that await must not let the stale continuation
-  // start a run for the abandoned conversation: its onStart would rewrite
-  // the newly selected conversation's URL and its completion would clear
-  // the new composer.
+  // 提交栏。 当 `threadId` 更改(在坚持的页面
+  // 上进行交换——侧边栏导航保留此组件挂载),当新聊天项目
+  // 范围改变(侧边栏"新聊天"链接可以不改变路径名而下降
+  // `?project=` ),或者在未挂载时
+  // handleSubmit,清理将运行在项目发送前的预创建中，以及
+  // 等待期间的导航不能让被遗忘的
+  // 对话继续进行:它 onStart
+  // 将改写新选定的对话 URL,
+  // 完成后将清除新的作曲家。
   const submissionEpochRef = useRef(0);
   useEffect(() => {
     return () => {
@@ -349,10 +349,10 @@ export default function ChatPage() {
         }
       }
       await ensureProjectThread();
-      // Conversation switched (or the page unmounted) while the project
-      // pre-create was pending: drop the submission. Reject silently — the
-      // user has already moved on, so a toast would land on the new
-      // conversation — and PromptInput keeps the current composer text.
+      // 工程预创建时对话切换(或已挂载的页面):
+      // 放弃提交。 拒绝默默地拒绝。 用户已经
+      // 前进， 因此敬酒会降落在新对话上 ——
+      // PromptInput 保留当前作曲文本。
       if (submissionEpochRef.current !== submissionEpoch) {
         throw new Error("thread-submission-stale");
       }
@@ -560,14 +560,14 @@ export default function ChatPage() {
     [thread.messages],
   );
 
-  // Project affiliation chip: shown once the materialized thread's metadata
-  // carries `deerflow_project_id` (written by the create/move endpoints and
-  // exposed here read-only).
+  // 项目配属芯片:一旦实现会话的元数据携带
+  // `deerflow_project_id`
+  // (由创建/移动端点所写，并在此被曝光只读。
   const affiliatedProjectId =
     !isNewThread && !isMock && threadMetadata.data
       ? projectIdOfThread(threadMetadata.data)
       : null;
-  // A goal blocks edit-and-rerun server-side; show the pencil locked.
+  // 目标块编辑和重运行服务器侧。 显示已锁定的铅笔。
   const editBase =
     !isNewThread &&
     !isMock &&
@@ -843,9 +843,9 @@ export default function ChatPage() {
 }
 
 /**
- * Small chip in the chat header linking to the thread's project. Hidden
- * while the project lookup is pending or when it fails (e.g. the project
- * was deleted) — an unresolvable affiliation degrades silently.
+ * 连接到会话项目的聊天头的小芯片。 当项目检
+ * 查尚未完成或失败时隐藏 e.g。 项目被删除。
+ * —— 一个无法解决的归属会悄悄地退化。
  */
 function ProjectAffiliationBadge({ projectId }: { projectId: string }) {
   const { data: project } = useProject(projectId);

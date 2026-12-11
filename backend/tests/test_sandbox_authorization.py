@@ -29,7 +29,7 @@ from deerflow.config.model_config import ModelConfig
 from deerflow.config.sandbox_config import SandboxConfig
 from deerflow.sandbox.exceptions import SandboxAuthorizationError
 
-# ── Helpers ────────────────────────────────────────────────────────────
+# 帮助者
 
 
 def _make_app_config() -> AppConfig:
@@ -61,14 +61,14 @@ def _enable_authz(app_config: AppConfig, *, fail_closed: bool = True, default_ro
     )
 
 
-# ── authorize_sandbox_execution unit tests ─────────────────────────────
+# ── authorize_sandbox_execution 单位测试
 
 
 def test_authorize_sandbox_disabled_is_noop():
     """When authorization is disabled, no check is performed (allow)."""
     app_config = _make_app_config()
-    # AuthorizationConfig() defaults to enabled=False.
-    authorize_sandbox_execution(context=_context(), app_config=app_config)  # must not raise
+    # AuthorizationConfig () 默认启用= False.
+    authorize_sandbox_execution(context=_context(), app_config=app_config)  # 不得举起
 
 
 def test_authorize_sandbox_rbac_allow(monkeypatch):
@@ -80,7 +80,7 @@ def test_authorize_sandbox_rbac_allow(monkeypatch):
         "deerflow.authz.sandbox_authz.resolve_authorization_provider",
         lambda config: provider,
     )
-    authorize_sandbox_execution(context=_context(), app_config=app_config)  # must not raise
+    authorize_sandbox_execution(context=_context(), app_config=app_config)  # 不得举起
 
 
 def test_authorize_sandbox_rbac_deny(monkeypatch):
@@ -118,7 +118,7 @@ def test_authorize_sandbox_no_policy_is_unrestricted(monkeypatch):
         "deerflow.authz.sandbox_authz.resolve_authorization_provider",
         lambda config: provider,
     )
-    authorize_sandbox_execution(context=_context(), app_config=app_config)  # must not raise
+    authorize_sandbox_execution(context=_context(), app_config=app_config)  # 不得举起
 
 
 def test_authorize_sandbox_provider_error_fail_closed(monkeypatch):
@@ -167,7 +167,7 @@ def test_authorize_sandbox_provider_error_fail_open(monkeypatch):
         "deerflow.authz.sandbox_authz.resolve_authorization_provider",
         lambda config: _ErrorProvider(),
     )
-    authorize_sandbox_execution(context=_context(), app_config=app_config)  # must not raise
+    authorize_sandbox_execution(context=_context(), app_config=app_config)  # 不得举起
 
 
 def test_authorize_sandbox_internal_caller_uses_default_role(monkeypatch):
@@ -184,7 +184,7 @@ def test_authorize_sandbox_internal_caller_uses_default_role(monkeypatch):
         "deerflow.authz.sandbox_authz.resolve_authorization_provider",
         lambda config: provider,
     )
-    # Internal caller with system_role=None → default_role="admin" → allowed.
+    # 内部收听者有 system_role = None → default_role ="admin" → 允许。
     authorize_sandbox_execution(
         context=_context(user_role=None, is_internal=True),
         app_config=app_config,
@@ -205,7 +205,7 @@ def test_authorize_sandbox_denied_error_carries_role(monkeypatch):
     assert exc_info.value.role == "user"
 
 
-# ── Integration: ensure_sandbox_initialized denies on authz reject ──────
+# QQ 整合: ensure_sandbox_initialized 拒绝 authz 拒绝: @ @ @ info
 
 
 def test_ensure_sandbox_initialized_denies_on_authz_reject(monkeypatch):
@@ -231,7 +231,7 @@ def test_ensure_sandbox_initialized_denies_on_authz_reject(monkeypatch):
         context={"thread_id": "t1", "user_id": "u1", "user_role": "user"},
         config=None,
     )
-    # A mock provider whose acquire must never be called.
+    # A 模拟提供方其收购绝对不能被叫来。
     sandbox_provider = MagicMock()
     monkeypatch.setattr(sandbox_tools, "get_sandbox_provider", lambda: sandbox_provider)
 
@@ -293,7 +293,7 @@ def test_ensure_sandbox_initialized_allows_on_authz_permit(monkeypatch):
             return "sbx-1"
 
         def get(self, sandbox_id):
-            return MagicMock()  # sandbox instance shape doesn't matter for this test
+            return MagicMock()  # 沙箱实例形状对这个测试不重要
 
         def release(self, sandbox_id):
             pass
@@ -315,7 +315,7 @@ def test_ensure_sandbox_initialized_allows_on_authz_permit(monkeypatch):
         reset_sandbox_provider()
 
 
-# ── Custom provider: authorize called with correct args ────────────────
+# QQ自定义提供方: 使用正确参数调用的授权 QQ
 
 
 def test_authorize_sandbox_calls_provider_with_correct_request(monkeypatch):
@@ -351,12 +351,12 @@ def test_authorize_sandbox_calls_provider_with_correct_request(monkeypatch):
     assert provider.request.target == "*"
 
 
-# ── Gateway auxiliary paths: uploads / artifacts sync ──────────────────
-# Regression for the multi-path coverage self-check (pr-review checkpoint 14):
-# the uploads and artifacts routers acquire the thread sandbox directly (not
-# via ensure_sandbox_initialized) to sync files. A role denied sandbox:execute
-# must not trigger sandbox allocation there; the primary operation (upload /
-# artifact edit) still succeeds with the sandbox sync skipped.
+# QQ 网关辅助路径:上传/出品同步QQ
+# 回放多路径覆盖自查(预检检查点)14):
+# 上传和产物路由器直接(通过
+# ensure_sandbox_initialized )获取会话沙箱来同步文件。
+# 一个被拒绝的角色沙箱:执行不能触发沙箱在那里的分配。
+# 主操作(上载/产物编辑)仍然成功，同时跳过沙箱同步。
 
 
 def test_gateway_missing_client_keeps_infrastructure_error_lease():
@@ -508,10 +508,10 @@ def test_authorize_sandbox_mock_app_config_is_noop():
     on apply_skill_authorization in #4541: the sibling guards use getattr so
     test doubles that don't carry a real AuthorizationConfig don't blow up.
     """
-    authorize_sandbox_execution(context=_context(), app_config=SimpleNamespace(sandbox=None))  # must not raise
+    authorize_sandbox_execution(context=_context(), app_config=SimpleNamespace(sandbox=None))  # 不得举起
 
 
-# ── willem-bd review round 1 regressions ───────────────────────────────
+# Willem-bd审查第1轮回归
 
 
 def test_authorize_sandbox_resolution_error_fail_open_allows(monkeypatch):
@@ -531,7 +531,7 @@ def test_authorize_sandbox_resolution_error_fail_open_allows(monkeypatch):
         "deerflow.authz.sandbox_authz.resolve_authorization_provider",
         _boom,
     )
-    authorize_sandbox_execution(context=_context(), app_config=app_config)  # must not raise
+    authorize_sandbox_execution(context=_context(), app_config=app_config)  # 不得举起
 
 
 def test_authorize_sandbox_resolution_error_fail_closed_denies(monkeypatch):
@@ -583,8 +583,8 @@ def test_eager_before_agent_deny_skips_acquisition(monkeypatch):
     runtime = _NS(context={"thread_id": "t1", "user_id": "u1", "user_role": "user"})
     result = middleware.before_agent({"sandbox": None}, runtime)
 
-    assert result is None  # no sandbox assigned
-    assert acquired["called"] is False  # acquire never touched
+    assert result is None  # 否沙箱已分配
+    assert acquired["called"] is False  # 获得从未触碰过的东西
 
 
 def test_artifact_sandbox_sync_skipped_when_denied(monkeypatch, tmp_path):
@@ -633,7 +633,7 @@ def test_artifact_sandbox_sync_skipped_when_denied(monkeypatch, tmp_path):
 
     artifact_path = tmp_path / "note.txt"
     artifact_path.write_bytes(b"before")
-    request = type("R", (), {})()  # simple object; only passed through to mocked helpers
+    request = type("R", (), {})()  # 简单对象。 仅传递到模拟的帮助器
 
     import asyncio
     import hashlib
@@ -667,10 +667,10 @@ def test_authorize_sandbox_no_config_file_is_noop(monkeypatch):
         raise FileNotFoundError("config.yaml file not found in the project root")
 
     monkeypatch.setattr("deerflow.config.get_app_config", _no_config)
-    # safe_app_config imports get_app_config lazily from deerflow.config.
+    # safe_app_config 从 deerflow.config 懒惰地进口 get_app_config.
     assert mod.safe_app_config() is None
-    # And the gate itself tolerates app_config=None (same as disabled).
-    authorize_sandbox_execution(context=_context(), app_config=None)  # must not raise
+    # 而大门本身能容忍 app_config = None (与残疾相同).
+    authorize_sandbox_execution(context=_context(), app_config=None)  # 不得举起
 
 
 def test_upload_gate_tolerates_request_none(monkeypatch, tmp_path):
@@ -692,8 +692,8 @@ def test_upload_gate_tolerates_request_none(monkeypatch, tmp_path):
     sandbox_provider.acquire_async = AsyncMock(return_value="sbx-1")
     sandbox_provider.get = MagicMock(return_value=MagicMock())
     monkeypatch.setattr(uploads_router, "get_sandbox_provider", lambda: sandbox_provider)
-    # If the request=None guard were missing, this lookup would dereference
-    # request.cookies and raise AttributeError; with the guard it is never called.
+    # 如果请求= None 的警卫缺失，这个查询会贬低 request.cookies
+    # 和提升 AttributeError;与警卫一起，它从不叫。
     monkeypatch.setattr(
         "app.gateway.deps.get_optional_user_from_request",
         AsyncMock(side_effect=AttributeError("'NoneType' object has no attribute 'cookies'")),
@@ -706,7 +706,7 @@ def test_upload_gate_tolerates_request_none(monkeypatch, tmp_path):
 
     config = SimpleNamespace(uploads={"max_files": 5, "max_file_size": 10**6})
     file = UploadFile(filename="a.txt", file=BytesIO(b"hello"))
-    # request=None — the None guard must skip the user lookup entirely.
+    # 请求= None —— None 警卫必须完全跳过用户查询。
     result = asyncio.run(call_unwrapped(uploads_router.upload_files, "t-none", request=None, files=[file], config=config))
     assert result.success is True
     sandbox_provider.acquire_async.assert_called_once()
@@ -1068,5 +1068,5 @@ def test_abefore_agent_deny_skips_acquisition(monkeypatch):
 
     result = asyncio.run(middleware.abefore_agent({"sandbox": None}, runtime))
 
-    assert result is None  # no sandbox assigned
-    assert acquired["called"] is False  # acquire_async never touched
+    assert result is None  # 否沙箱已分配
+    assert acquired["called"] is False  # acquire_async 从未被触碰过

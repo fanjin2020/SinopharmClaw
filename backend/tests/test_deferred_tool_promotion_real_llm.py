@@ -34,7 +34,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.tools import tool as as_tool
 
 # ---------------------------------------------------------------------------
-# Skip control: only run when explicitly opted in.
+# 跳过控制:仅在明确选择时运行。
 # ---------------------------------------------------------------------------
 
 
@@ -45,8 +45,8 @@ pytestmark = pytest.mark.skipif(
 
 
 # ---------------------------------------------------------------------------
-# Fake "MCP" tools the agent should discover via tool_search.
-# Keep them obviously synthetic so the model can pattern-match the search.
+# 假 " MCP " 工具，即智能体应通过 tool_search 发现。
+# 保持它们明显地合成，这样模型就可以模式化地匹配搜索。
 # ---------------------------------------------------------------------------
 
 
@@ -61,7 +61,7 @@ def fake_calculator(expression: str) -> str:
     """
     _calls.append(f"fake_calculator:{expression}")
     try:
-        # Trivially safe-eval just for the e2e check
+        # 3个安全检查点
         allowed = set("0123456789+-*/() .")
         if not set(expression) <= allowed:
             return "expression contains disallowed characters"
@@ -78,7 +78,7 @@ def fake_translator(text: str, target_lang: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Pipeline wiring (same shape as the in-process tests).
+# 管线接线(形状与在流程中测试相同).
 # ---------------------------------------------------------------------------
 
 
@@ -114,7 +114,7 @@ def _force_tool_search_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Real-LLM e2e test
+# 实际测试 LLM e2e
 # ---------------------------------------------------------------------------
 
 
@@ -150,10 +150,10 @@ async def test_real_llm_promotes_then_invokes_with_subagent_reentry(monkeypatch:
         Use this whenever the user asks you to delegate work — pass a short
         description as ``prompt``.
         """
-        # ``task_tool`` does this internally. With the closure + graph-state
-        # design there is no shared registry/ContextVar, so a re-entrant
-        # ``get_available_tools`` call here cannot affect the lead agent's
-        # deferred middleware or its promotion state.
+        # ``task_tool`` 内置此选项。由于关闭+
+        # 图态设计，没有共享的注册/ContextVar,所
+        # 以一个重新进入 ``get_available_tools``
+        # 无法在此调用线索智能体中件或升级状态
         get_available_tools(subagent_enabled=False)
         _calls.append(f"fake_subagent_trigger:{prompt}")
         return "subagent completed"
@@ -202,12 +202,12 @@ async def test_real_llm_promotes_then_invokes_with_subagent_reentry(monkeypatch:
     final_text = result["messages"][-1].content if result["messages"] else "(none)"
     print(f"  {final_text!r}")
 
-    # The smoking-gun assertion: fake_calculator was actually invoked at the
-    # tool layer. This is only possible if the promoted schema reached the
-    # model in turn 2, despite the subagent-style re-entry in turn 1.
+    # 烟枪的说法: fake_calculator 实际上
+    # 是在工具层被引用的，这只有在推广的"计划"在转2时
+    # 达到模型的情况下才有可能，尽管在转1时是亚剂式再入。
     calc_calls = [c for c in _calls if c.startswith("fake_calculator:")]
     assert calc_calls, f"REGRESSION (#2884): the model never managed to call fake_calculator. All recorded tool calls: {_calls!r}. Final text: {final_text!r}"
 
-    # And the math should actually be done correctly (sanity that the LLM
-    # really used the result, not just hallucinated the answer).
+    # 而数学实际上应该正确(即 LLM 真正
+    # 使用结果的规律，而不仅仅是幻觉的答案).
     assert "391" in str(final_text), f"Model didn't surface 17*23=391. Final text: {final_text!r}"

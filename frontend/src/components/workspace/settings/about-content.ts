@@ -1,6 +1,6 @@
 /**
- * About DeerFlow markdown content. Inlined to avoid raw-loader dependency
- * (Turbopack cannot resolve raw-loader for .md imports).
+ * 大约 DeerFlow 的标记下的内容。 Inlined 以避
+ * 免生装机依赖 Turbopack 不能解决活装机的.md导入。
  */
 import { APP_VERSION } from "@/version";
 

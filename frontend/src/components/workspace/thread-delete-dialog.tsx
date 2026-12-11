@@ -56,14 +56,14 @@ export function ThreadDeleteDialogProvider({
     isPending: isDeleting,
     isError: deleteFailed,
   } = useDeleteThread();
-  // A partial deletion can remove the row on a list refresh. Keep its snapshot
-  // and the retry dialog in this stable host, outside the virtualized lists.
+  // 部分删除可以删除列表中的新内容。 保留它快照和
+  // 在此稳定主机中的重试对话框， 将虚拟列表之外。
   const [target, setTarget] = useState<DeleteTarget | null>(null);
   const deleteInFlight = useRef(false);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    // Wait for React to re-enable the button before restoring focus.
+    // 等待 React 在恢复焦点前重置按钮。
     if (target && deleteFailed && !isDeleting) deleteCancelRef.current?.focus();
   }, [target, deleteFailed, isDeleting]);
 

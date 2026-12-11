@@ -137,7 +137,7 @@ class McpTaskService:
         self._stop_timeout_logged = False
         self._compensation_tasks: set[asyncio.Future[Any]] = set()
         self._claim_owners: dict[str, _ClaimOwner] = {}
-        # Includes children still draining after a bounded cancellation handoff.
+        # 包括限期取消后仍在耗尽的儿童。
         self._active_control_calls: set[str] = set()
         self._stop = asyncio.Event()
 
@@ -278,9 +278,9 @@ class McpTaskService:
                 timeout=_CANCELLATION_DRAIN_TIMEOUT_SECONDS,
             )
         except TimeoutError:
-            # The release is still in flight past the drain deadline on the
-            # uncancelled path; it stays tracked by the batch state and settles
-            # in the background instead of blocking the poller.
+            # 释放时间仍然在未取消的道路上的排水
+            # 期限之前。它一直由批量状态跟踪，
+            # 并在背景中定居，而不是阻挡传票人。
             self._retain_batch_release_task(task)
             self._observe_batch_release_task(state, task, ordinary=True, action=action)
             logger.warning(
@@ -293,8 +293,8 @@ class McpTaskService:
         except asyncio.CancelledError:
             self._observe_batch_release_task(state, task, ordinary=True, action=action)
             if state.ordinary_release_terminal and not asyncio.current_task().cancelling():
-                # The release cancelled itself and the caller is not cancelling:
-                # consume it once and return without re-raising.
+                # 发行本身取消， 且打电话者不会取消:
+                # 一次消耗一次，然后返回，不重新提升。
                 return
             raise
         except Exception:
@@ -356,13 +356,13 @@ class McpTaskService:
                 driver_data=driver_data,
             )
         except DuplicateMcpRemoteTaskError:
-            # This handle already has a durable owner. Cancelling it as
-            # compensation would terminate the pre-existing tracked task.
+            # 这个手柄已经有一个耐用的所有者。 取
+            # 消它， 因为补偿会终止原有的跟踪任务。
             raise
         except asyncio.CancelledError:
-            # Cancellation can race with a successful database commit. If it
-            # did, the durable row will converge to cancelled on its next poll;
-            # compensating is safer than leaving a live remote task untracked.
+            # 取消可以与成功的数据库承诺相竞争。 如果成功，
+            # 持久行将在下一次民意测验中会合并到取消;
+            # 补偿比让远程直播任务无法追踪更安全。
             await self._cancel_untracked_task(
                 driver=driver,
                 task_reference=task_reference,
@@ -548,9 +548,9 @@ class McpTaskService:
         release: Callable[[dict[str, Any]], Awaitable[None]],
         action: str,
     ) -> None:
-        # The handoff owns both the supervisor and every release task. Keeping
-        # all of them in this frame lets a timed-out handoff finish safely in
-        # the background without starting a second release.
+        # 交接既拥有主管，也拥有每个发布任务。
+        # 保存所有在此框架内， 可以在背景中安
+        # 全完成一次交接， 而不开始第二次发布。
         async def release_uncompleted(state: _BatchRecordState) -> None:
             if state.ordinary_release_task is not None:
                 try:
@@ -665,10 +665,10 @@ class McpTaskService:
                 task_id="batch",
                 deadline=asyncio.get_running_loop().time() + _CANCELLATION_DRAIN_TIMEOUT_SECONDS,
             )
-            # A task that was cancelled before entering this handler stores a
-            # special cancelled state; raising that same exception object can
-            # make asyncio discard its message when the task is awaited.
-            # Recreate it with the first cancellation's args instead.
+            # 进入此处理器前取消的任务存储一个特殊被取
+            # 消的状态。 提出同样的例外对象可以在等
+            # 待任务时让 Ayncio 丢弃它的消息。
+            # 以第一个取消的参数重现它。
             raise asyncio.CancelledError(*original_cancel.args)
 
         return states, results
@@ -692,7 +692,7 @@ class McpTaskService:
 
         def renewal_done(renewal: asyncio.Task[bool]) -> None:
             renewals.discard(renewal)
-            # Its waiter may have been cancelled on the same turn it failed.
+            # 服务员可能在同一弯道上被取消失败了
             _consume_task_error(renewal)
 
         async def renew() -> bool:
@@ -742,8 +742,8 @@ class McpTaskService:
                     return
 
         try:
-            # Claim acquisition can itself outlast its lease. Check before any
-            # remote side effect, rather than waiting for the first heartbeat.
+            # 购买债权本身可以超过租赁期限。 在任何远
+            # 程副作用之前检查，而不是等待第一个心跳。
             if not await renew():
                 detach_cleanup = True
                 raise asyncio.CancelledError("MCP control claim expired before execution")
@@ -754,8 +754,8 @@ class McpTaskService:
             detach_cleanup = True
             if work.done():
                 return await work
-            # Includes a heartbeat that cancelled itself: fail closed instead
-            # of continuing an unmonitored remote operation.
+            # 包括一个心跳，它取消了自己:失败时拒绝
+            # 访问，而不是继续一个无人监测的远程操作。
             lost.set()
             detach_cleanup = True
             raise asyncio.CancelledError("MCP control claim ownership could not be confirmed")
@@ -773,8 +773,8 @@ class McpTaskService:
                 completion = asyncio.gather(*children, return_exceptions=True)
                 completion.add_done_callback(lambda _: self._active_control_calls.discard(task_id))
                 if detach_cleanup:
-                    # Ownership loss can happen without caller cancellation.
-                    # Keep uncooperative children owned without blocking scans.
+                    # 所有权的丧失可能发生而不取消电话。
+                    # 保持不合作的孩子们拥有，而不阻碍扫描。
                     await self._drain_cancellation_task(
                         completion,
                         action=f"drain {phase} control children",
@@ -782,8 +782,8 @@ class McpTaskService:
                         deadline=asyncio.get_running_loop().time() + _CANCELLATION_DRAIN_TIMEOUT_SECONDS,
                     )
                 else:
-                    # Caller cancellation already has a bounded batch handoff.
-                    # That owner must retain the children until they settle.
+                    # 取消呼叫器已经有一个限定的批量交接。
+                    # 房主必须保留孩子直到他们安顿下来。
                     while not completion.done():
                         try:
                             await asyncio.shield(completion)
@@ -1103,8 +1103,8 @@ class McpTaskService:
         source_run = await self._get_run(record.get("run_id"), user_id=record["user_id"]) if record.get("run_id") else None
         launch_started_at = _notification_completion_time(not_before=now)
         recovering_launch = record.get("notification_status") == "launching"
-        # Reservation commit outcome is ambiguous under cancellation. Prefer a
-        # phase-preserving lease release until the await returns definitively.
+        # 保留承诺的结果在取消时含糊不清。在
+        # 等待返回之前，最好先分阶段保留租赁。
         record["notification_status"] = "launching"
         launch_reserved = await self._repository.begin_notification_launch(
             task_id,
@@ -1356,12 +1356,12 @@ class McpTaskService:
                     exc_info=(type(exc), exc, exc.__traceback__),
                 )
                 return
-            # The claim's durable outcome is now known. Release the phase owner
-            # immediately: per-claim token fencing already rejects a stale release
-            # against a newer claim, so the phase no longer needs this owner to
-            # guard the ambiguous claim. Returned rows are released as bounded,
-            # service-owned background work, so a stuck release cannot lock the
-            # whole phase until process restart.
+            # 现在已知道索赔的持久结果。 立即释放阶段所有者
+            # : 每段索赔标志栏已经拒绝以较新的索赔方式发
+            # 放 stale, 因此阶段不再需要这个所有者来保
+            # 护模糊的索赔。 返回的行将作为有界限、服务性的
+            # 背景工作释放， 所以一个被卡住的释放无法锁定。
+            # 整个阶段，直到进程重新启动。
             if self._claim_owners.get(phase) is owner:
                 self._claim_owners.pop(phase, None)
             if records:
@@ -1717,8 +1717,8 @@ class McpTaskService:
     async def _run_loop(self) -> None:
         while not self._stop.is_set():
             try:
-                # The first pass runs immediately. Expired leases therefore
-                # recover at startup without a separate destructive sweep.
+                # 第一批通行证立即发放，因此到期租约
+                # 在启动时恢复，没有单独的破坏性扫荡。
                 await self.run_once(now=datetime.now(UTC))
             except Exception:
                 logger.exception("MCP task poll failed; retrying next interval")

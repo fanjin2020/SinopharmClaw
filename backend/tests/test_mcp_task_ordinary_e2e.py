@@ -135,8 +135,8 @@ async def test_submit_poll_restart_recovery_complete_and_fail(tmp_path) -> None:
     )
     await first_process.run_once(now=submitted_at + timedelta(seconds=2))
 
-    # Recreate the service/registry to model a Gateway restart. The only handle
-    # available to the new process is the row persisted before submit returned.
+    # 重制服务/ 登记以模式 a网关重新启动。
+    # 新进程唯一可用的手柄是返回前的行。
     restarted_process = _service(repo, fake_server)
     await restarted_process.run_once(now=datetime.now(UTC) + timedelta(seconds=2))
 
@@ -265,8 +265,8 @@ async def test_recovered_task_authenticates_as_persisted_owner(tmp_path, monkeyp
     finally:
         reset_current_user(user_token)
 
-    # The foreground context and caller are gone. Recovery has only the owner
-    # persisted in SQL; no original run or request credential is rehydrated.
+    # 前景背景和呼叫器已消失。 恢复只坚持了所有
+    # 者在 SQL; 没有恢复原始运行或请求证书。
     assert get_current_user() is None
     recovered_process = _service(repo, McpTaskToolCaller(config))
     if operation == "cancel":
@@ -358,8 +358,8 @@ async def test_recovered_task_with_request_and_user_credentials(tmp_path, monkey
     finally:
         reset_current_user(user_token)
 
-    # The real graph supplied the submit secret. Its runtime and foreground
-    # identity are no longer present when a new caller recovers the SQL task.
+    # 真实的图表提供了提交密件，当新来电者恢复
+    # SQL 任务时，它运行时和前缘身份就不再存在了。
     assert get_current_user() is None
     task_id = submitted["messages"][-1].content
     recovered_process = _service(repo, McpTaskToolCaller(config))

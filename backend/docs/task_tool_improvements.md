@@ -12,14 +12,14 @@ The `run_in_background` parameter has been removed from the `task` tool. All sub
 
 **Before:**
 ```python
-# LLM had to manage polling
+# LLM 需要管理投票
 task_id = task(
     subagent_type="bash",
     prompt="Run tests",
     description="Run tests",
     run_in_background=True
 )
-# Then LLM had to poll repeatedly:
+# 之后 LLM 年)不得不反复进行民意调查:
 while True:
     status = task_status(task_id)
     if completed:
@@ -28,13 +28,13 @@ while True:
 
 **After:**
 ```python
-# Tool blocks until complete, polling happens in backend
+# 工具块直到完成，投票在后端进行
 result = task(
     subagent_type="bash",
     prompt="Run tests",
     description="Run tests"
 )
-# Result is available immediately after the call returns
+# 呼叫返回后立即提供结果
 ```
 
 ### 2. Backend Polling
@@ -68,23 +68,23 @@ The `task_status_tool` is no longer exposed to the LLM. It's kept in the codebas
 Located in `packages/harness/deerflow/tools/builtins/task_tool.py`:
 
 ```python
-# Start background execution
+# 开始背景执行
 task_id = executor.execute_async(prompt)
 
-# Poll for task completion in backend
+# 后端任务完成的投票
 while True:
     result = get_background_task_result(task_id)
 
-    # Check if task completed or failed
+    # 检查任务是否完成或失败
     if result.status == SubagentStatus.COMPLETED:
         return f"[Subagent: {subagent_type}]\n\n{result.result}"
     elif result.status == SubagentStatus.FAILED:
         return f"[Subagent: {subagent_type}] Task failed: {result.error}"
 
-    # Wait before next poll
+    # 等到下次民调前
     time.sleep(2)
 
-    # Timeout protection (5 minutes)
+    # 超时保护(5分钟)
     if poll_count > 150:
         return "Task timed out after 5 minutes"
 ```
@@ -98,7 +98,7 @@ In addition to polling timeout, subagent execution now has a built-in timeout me
 @dataclass
 class SubagentConfig:
     # ...
-    timeout_seconds: int = 300  # 5 minutes default
+    timeout_seconds: int = 300  # 5分钟默认
 ```
 
 **Thread Pool Architecture**:
@@ -118,11 +118,11 @@ To avoid nested thread pools and resource waste, we use two dedicated thread poo
 **How it works**:
 ```python
 # In execute_async():
-_scheduler_pool.submit(run_task)  # Submit orchestration task
+_scheduler_pool.submit(run_task)  # 提交管弦任务
 
 # In run_task():
-future = _execution_pool.submit(self.execute, task)  # Submit execution
-exec_result = future.result(timeout=timeout_seconds)  # Wait with timeout
+future = _execution_pool.submit(self.execute, task)  # 提交执行
+exec_result = future.result(timeout=timeout_seconds)  # 暂停等待
 ```
 
 **Benefits**:
@@ -155,13 +155,13 @@ To verify the changes work correctly:
 
 Example test scenario:
 ```python
-# This should block for ~10 seconds then return result
+# 屏蔽时间~10 秒) 然后返回结果
 result = task(
     subagent_type="bash",
     prompt="sleep 10 && echo 'Done'",
     description="Test task"
 )
-# result should contain "Done"
+# 结果应当包含“ 已执行”
 ```
 
 ## Migration Notes

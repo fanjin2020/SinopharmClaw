@@ -19,7 +19,7 @@ else
 fi
 echo ""
 
-# Check the .env file
+# 检查.env 文件
 if [ ! -f ".env" ]; then
     echo ".env does not exist. Copying it from the example..."
     if [ -f ".env.example" ]; then
@@ -33,7 +33,7 @@ else
 fi
 echo ""
 
-# Check the frontend .env file
+# 检查前端.env 文件
 if [ ! -f "frontend/.env" ]; then
     echo "frontend/.env does not exist. Copying it from the example..."
     if [ -f "frontend/.env.example" ]; then
@@ -46,12 +46,12 @@ else
     echo "✓ frontend/.env file exists"
 fi
 echo ""
-# Initialize the Docker environment
+# 初始化 Docker 环境
 echo "Initializing the Docker environment..."
 make docker-init
 echo ""
 
-# Start Docker services
+# 启动 Docker 服务
 echo "Starting Docker services..."
 make docker-start
 echo ""

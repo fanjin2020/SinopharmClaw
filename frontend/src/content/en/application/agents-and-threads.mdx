@@ -48,15 +48,15 @@ name: my-researcher
 skills:
   - deep-research
   - academic-paper-review
-# Omit skills key entirely to inherit all globally enabled skills
-# Set skills: [] to disable all skills for this agent
+# 完全继承所有全球通用技能的 Omit 技能
+# 键设定技能: [] 禁用所有技能。 智能体
 ```
 
 To restrict to specific tool groups:
 
 ```yaml
 tool_groups:
-  - research # only tools in the 'research' group are available
+  - research # 只有“ 研究” 组中的工具可用
 ```
 
 ## Threads
@@ -98,18 +98,18 @@ Opening a thread from the sidebar loads its full history from persisted state. T
 The `database` section controls the default persistence backend for thread state and application data:
 
 ```yaml
-# SQLite (local development and single-user deployments)
+# SQLite (当地开发和单一用户部署)
 database:
   backend: sqlite
   sqlite_dir: .deer-flow/data
 
-# Postgres (production and multi-user deployments)
+# 后枪(生产和多用户部署)
 # database:
-#   backend: postgres
+#   后端: 后端
 #   postgres_url: $DATABASE_URL
 #
 # run_events:
-#   backend: db
+#   后端: db 调制解调器
 ```
 
 <Callout type="info">

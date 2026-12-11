@@ -8,7 +8,7 @@ def test_full_shape_with_name_mime_and_url():
 
 
 def test_name_falls_back_to_unnamed_at_call_site_contract():
-    # Call sites that have a ResourceLink pass `item.name or "unnamed"`.
+    # 呼叫站点，有 ResourceLink 通卡 `item.name or "unnamed"`.
     assert resource_placeholder_text(name="unnamed", mime_type=None, url="ui://ads/card") == "[Resource: unnamed (unknown type) available at ui://ads/card]"
 
 
@@ -47,8 +47,8 @@ def test_gate_withholds_host_paths():
 
 
 def test_gate_withholds_inline_payloads():
-    # A `data:` URI embeds its whole base64 payload; a `blob:` URI names a
-    # browser-local object nothing else can dereference.
+    # A `data:` URI 嵌入了整个基数64 请求数据。 a
+    # `blob:` URI 命名了浏览器-本地对象，其他任何事物都无法被贬低。
     assert model_visible_location("data:application/pdf;base64,QUFB") is None
     assert model_visible_location("blob:https://example.com/550e8400") is None
 

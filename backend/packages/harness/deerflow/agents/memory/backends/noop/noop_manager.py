@@ -43,8 +43,8 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import PrivateAttr
 
-# ABC contract -- the ONE allowed `from deerflow` in this backend folder.
-# Change this single line (to the other agent's MemoryManager) to port.
+# ABC 合同 -- -- 合同 ONE 允许 `from deerflow`。在此后端文件夹中。
+# 将这条单行线(到另一条智能体's MemoryManager )改为端口。
 from deerflow.agents.memory.manager import MemoryManager
 
 from .config import NoopConfig
@@ -68,15 +68,15 @@ class NoopMemoryManager(MemoryManager):
     backend reads its knobs (storage root, model, ...) from ``self._config``.
     """
 
-    # Parsed config (PrivateAttr: not a validated/serialized field). Noop ignores
-    # every field; a real backend uses self._config.* for storage root, model,
-    # etc. storage_path comes from here (host-injected) -- never import a
-    # deer-flow path helper.
+    # 解析配置 PrivateAttr: 不是一个验证/序列化的
+    # 字段。 Noop忽略了每个字段。一个真正的后端使用
+    # self._config. *用于存储根，模型等 storage_path
+    # 来自这里(被主机注入)——从不导入鹿流路径帮助器。
     _config: Any = PrivateAttr(default=None)
 
-    # noop overrides search() to return [] (its "store/recall nothing" design --
-    # every read returns empty, never raises), so it is search-capable; the flag
-    # is True to match the override (the invariant requires flag == override).
+    # noop 覆盖了 search() to return [] (它的"存
+    # 储/召回一无所求"设计——每个读回是空的，从不升起),所以它能够搜索。
+    # 旗帜是 True 来匹配被覆盖(不常态需要lag === super).
     supports_search: ClassVar[bool] = True
 
     def model_post_init(self, __context: Any) -> None:
@@ -93,7 +93,7 @@ class NoopMemoryManager(MemoryManager):
         """Noop has no dependencies to wire; ignore host_hooks."""
         return cls(backend_config=backend_config, mode=mode)
 
-    # ── Write ────────────────────────────────────────────────────────────
+    # 写作 :
     def add(
         self,
         thread_id: str,
@@ -115,7 +115,7 @@ class NoopMemoryManager(MemoryManager):
     ) -> None:
         return None
 
-    # ── Read ─────────────────────────────────────────────────────────────
+    # ── 读取 ──
     def get_context(
         self,
         user_id: str | None,
@@ -137,7 +137,7 @@ class NoopMemoryManager(MemoryManager):
     ) -> list[dict[str, Any]]:
         return []
 
-    # ── Manage ───────────────────────────────────────────────────────────
+    # 管理 QQ 管理 QQ
     def get_memory(
         self,
         *,
@@ -146,9 +146,9 @@ class NoopMemoryManager(MemoryManager):
     ) -> dict[str, Any]:
         return _empty_memory()
 
-    # delete_memory / export_memory inherit the base tier-2 default (raise
-    # NotImplementedError) -- dead contract (zero callers); noop does not
-    # override them.
+    # delete_memory / export_memory 继承
+    # 了基数第2级默认(cause NotImplementedError
+    # ) -- -- 已死合同(0个呼叫者);Noop不比它们多。
 
     def clear_memory(
         self,
@@ -167,24 +167,24 @@ class NoopMemoryManager(MemoryManager):
     ) -> dict[str, Any]:
         return _empty_memory()
 
-    # ── Lifecycle ───────────────────────────────────────────────────────
+    # 生命周期
     def shutdown_flush(self, timeout: float) -> bool:
         """Nothing is ever queued, so shutdown drain is a clean no-op success."""
         return True
 
-    # ── Tier 3 hooks (inherit base defaults; override if your backend supports) ──
-    # warm / reload_memory / fact CRUD are tier-3 optional hooks ON the base
-    # MemoryManager with defaults: warm=True (nothing to warm), the rest raise
-    # NotImplementedError. Noop does not support fact CRUD / reload, so it
-    # inherits the defaults (callers catch NotImplementedError -> 501 / fallback).
-    # Override the ones your backend supports; signatures must match the base
-    # (see DeerMem for full implementations):
+    # ++ 第三级钩子( 继承基默认。 如果您的后端支持的话， 覆盖) ++ 温 /
+    # reload_memory /事实 CRUD 属于第三级可选钩 ON 底线
+    # MemoryManager 默认值: 温暖=True (无取暖),其余的加高 NotImplementedError。
+    # Noop 不支持事实 CRUD / 重新装入， 因此它继承默认值
+    # ( 呼叫者抓取) NotImplementedError -> 501 / 回退).
+    # 覆盖您的后端支持的。 签名必须匹配基础(
+    # 见 DeerMem ) 才能完全执行:
     #
     # def create_fact(self, content, category="context", confidence=0.5, *,
-    #                 agent_name=None, user_id=None) -> tuple[dict, str | None]:
-    #     ...  # return (memory_data, fact_id); fact_id=None if a cap evicted it
+    #                 agent_name=None, user_id=None) - > 二重奏[正则， str {} None]:
+    #     ... # 返回 memory_data, fact_id, fact_id = None 如果一个帽子把它拆了
     # def delete_fact(self, fact_id, *, agent_name=None, user_id=None) -> dict: ...
     # def update_fact(self, fact_id, content=None, category=None, confidence=None,
-    #                 *, agent_name=None, user_id=None) -> dict: ...
+    #                 *, agent_name=None, user_id=None) - > 命令:.
     # def reload_memory(self, *, user_id=None, agent_name=None) -> dict: ...
     # def warm(self) -> bool | None: ...   # default None (nothing to warm); override for heavy one-time init

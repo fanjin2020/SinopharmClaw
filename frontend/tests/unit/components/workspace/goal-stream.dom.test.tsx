@@ -1,6 +1,6 @@
-// Drives the real LangGraph SDK useStream through the real useThreadStream,
-// useActiveGoal and GoalStatus, with a fake client that sends the frames and
-// history head the backend sends around a goal run.
+// 驱动真能 LangGraph SDK useStream 通过真能
+// useThreadStream, useActiveGoal 和
+// GoalStatus,并有一个假客户端发送帧和历史头等后端发送到一发入球跑。
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -29,7 +29,7 @@ const HISTORY_HEAD_KEYS = (
   ) as { history_head_keys: string[] }
 ).history_head_keys;
 
-/** The POST /history head: only the keys the backend projects onto it. */
+/** 后端工程的 POST /history 头:只按键在上面。 */
 function historyHead(values: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(values).filter(([key]) => HISTORY_HEAD_KEYS.includes(key)),
@@ -48,7 +48,7 @@ rs.mock("@/core/api", () => ({
     runs: {
       cancel: async () => undefined,
       joinStream: async function* () {
-        // No reconnect in these tests.
+        // 测试中没有重联
       },
       list: async () => [],
       stream: async function* (
@@ -61,7 +61,7 @@ rs.mock("@/core/api", () => ({
         server.streamCalls += 1;
         payload?.onRunCreated?.({ run_id: "run-1", thread_id: threadId });
         for (const frame of server.frames) {
-          // Separate macrotasks, so SDK throttling cannot merge the frames.
+          // 单独的宏任务，所以 SDK 节流不能合并帧。
           await new Promise((resolve) => setTimeout(resolve, 15));
           yield frame;
         }
@@ -143,8 +143,8 @@ type Exposed = {
   hasGoalKey: boolean;
 };
 
-// Mirrors the chat pages: useThreadStream, then useActiveGoal on the thread's
-// goal, record and messages, then the goal bar.
+// 镜像聊天页面 : useThreadStream,则
+// useActiveGoal 自动调试会话目标，记录和消息，然后是入球栏。
 function Harness({
   startNew = false,
   expose,
@@ -232,7 +232,7 @@ async function mountHarness(startNew = false) {
   return () => current;
 }
 
-/** `/goal <condition>`: the PUT result becomes the override, then the run starts. */
+/** `/goal <condition>`: PUT 结果成为了超接，然后跑步开始。 */
 async function setGoalAndRun(current: () => Exposed) {
   act(() => current().setLocalGoal(GOAL, "set"));
   expect(barState()).toBe("set");
@@ -249,7 +249,7 @@ async function setGoalAndRun(current: () => Exposed) {
 
 describe.each([false, true])("a goal run (new chat: %s)", (startNew) => {
   it("met on the first run replaces the set bar with Goal met", async () => {
-    // The satisfied clear: the frame drops the goal key and adds the record.
+    // 满意的清晰:帧会放下入球键并增加记录。
     server.frames = [
       { event: "metadata", data: { run_id: "run-1", thread_id: "thread-1" } },
       { event: "updates", data: { agent: { messages: [AI] } } },
@@ -342,9 +342,9 @@ describe("a met goal after a reload", () => {
   });
 });
 
-// POST /state and run input can store an active goal without timestamps. The
-// backend still evaluates it and locks edit, so the bar and `hasGoal` (the
-// chat pages' pencil lock) must show it too.
+// POST /state 和运行输入可以存储一个没有时
+// 间戳的活性目标。 后端仍然评价它并锁定编辑，因此栏和
+// `hasGoal` (聊天页的铅笔锁)也必须显示。
 describe("an active goal stored without timestamps", () => {
   const SPARSE = { objective: GOAL.objective, status: "active" };
 
@@ -391,7 +391,7 @@ describe("an active goal stored without timestamps", () => {
     await waitFor(() => expect(current.isLoading).toBe(false));
     await settle();
 
-    // The history head has no goal while the run streams.
+    // 历史头目在跑道上没有目标。
     expect(seen.some((s) => s.isLoading && s.hasGoal)).toBe(true);
     expect(current.hasGoal).toBe(true);
   });

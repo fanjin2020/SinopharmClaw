@@ -65,11 +65,11 @@ export function BrowserViewPanel({
   const surfaceRef = useRef<HTMLImageElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const staticScreenshotRef = useRef<string | null>(null);
-  // True while the user is actively editing the URL bar, so background live-URL
-  // reports do not clobber a half-typed address the user has not submitted yet.
+  // True,而用户正在积极编辑 URL 栏，所以背景活-
+  // URL 报告没有给用户提供半打的地址来拼接，用户尚未提交。
   const urlEditingRef = useRef(false);
-  // Handle for the live-navigate spinner timeout so it can be cleared on
-  // unmount / re-navigation instead of firing setState after teardown.
+  // 处理活式自旋器超时，以便可以在倒地后被清除出
+  // 出出舱/再导航 setState 而不再开火。
   const navSpinnerTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -90,9 +90,9 @@ export function BrowserViewPanel({
     }
   }, [frame?.url, liveUrl, urlInput]);
 
-  // Keep the URL bar in sync with the latest visible browser state while not
-  // live. If the user leaves Live mode, the last streamed frame becomes the
-  // static baseline instead of falling back to an older artifact screenshot.
+  // 在不活时保持 URL 栏与最新的可见浏览器状态同
+  // 步。 如果用户离开 Live 模式， 最后流出
+  // 的框架会成为静态基线， 而不是倒回旧的产物截图。
   useEffect(() => {
     if (!live) {
       const url = liveFallback?.url ?? frame?.url;
@@ -119,9 +119,9 @@ export function BrowserViewPanel({
     }
   }, [frame?.url, frameUrl, liveUrl, urlInput]);
 
-  // In live mode the server reports the page's real URL (after redirects and
-  // history moves). Reconcile the address bar + device-shell label + persisted
-  // frame so the top URL never goes stale after navigation.
+  // 在直播模式下，服务器报告页面真实性 URL (在重定向和历史
+  // 移动后). Reconcording the 地址栏+设备-
+  // 壳标签+坚持帧，这样顶部 URL 在导航后就永远不会被扭曲。
   useEffect(() => {
     if (live && liveUrl) {
       setLastLiveUrl(liveUrl);
@@ -142,11 +142,11 @@ export function BrowserViewPanel({
       ? target
       : `https://${target}`;
 
-    // In live mode, steer the streamed page directly over the socket. The
-    // screencast streams continuously, so there is no single "done" frame to
-    // key off — show the reload spinner for a brief window so the user gets
-    // clear feedback that the navigation actually took. Also sync the URL
-    // everywhere immediately (URL bar, device-shell label, persisted frame).
+    // 在活模式下， 将流出页面直接引导到套接字上。 屏幕播
+    // 放流持续地运行， 因此没有单一的“ 干” 框可关闭密
+    // 钥 —— 显示重装自旋器以显示一个简短窗口， 这样用
+    // 户可以得到导航实际得到的明确反馈。 同时同步 URL
+    // 立即到任何地方(URL 栏、设备壳标签、持续框)。
     if (live) {
       sendInput({ type: "navigate", url: normalized });
       setUrlInput(normalized);
@@ -204,9 +204,9 @@ export function BrowserViewPanel({
       if (!rect.width || !rect.height || !natW || !natH) {
         return null;
       }
-      // The frame is drawn with object-contain: scaled to fit and centered, so
-      // there are letterbox bars whenever the panel and remote viewport differ
-      // in aspect. Map the pointer against the actual content box.
+      // 框架用对象容器绘制: 缩放到相配和相中，
+      // 所以当面板和远程视图端口的方面有差异时，
+      // 就会有信箱栏。 将指针与实际内容框相映射。
       const scale = Math.min(rect.width / natW, rect.height / natH);
       const contentW = natW * scale;
       const contentH = natH * scale;
@@ -250,10 +250,10 @@ export function BrowserViewPanel({
     ? (frameUrl ?? liveFallback?.frameUrl ?? imageUrl)
     : (liveFallback?.frameUrl ?? imageUrl);
 
-  // React registers onWheel as a passive listener, so preventDefault() there is
-  // ignored and the wheel scrolls the host chat page. Bind a native, non-passive
-  // listener on the always-mounted stage (the <img> may not exist yet when live
-  // first opens) so scrolling stays captured inside the remote page.
+  // React 注册为被动收听者 onWheel,所以
+  // preventDefault 忽略了，而轮子会滚动主机聊天页。
+  // 将一个本地的，非被动的收听者固定在常挂起的舞台上("img"
+  // 在活地初开时可能还不存在),因此滚动会被保存在远程页面内。
   useEffect(() => {
     const el = stageRef.current;
     if (!el || !liveActive) {
@@ -284,9 +284,9 @@ export function BrowserViewPanel({
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      // Normalize deltaMode (line/page → pixels), then batch one animation
-      // frame of deltas. A small 2x gain keeps touchpad gestures responsive
-      // without returning to the jumpy large-step behavior.
+      // 规范化 deltaMode (行/页~像素),
+      // 再批出一款动画框架的三角洲。 小2x增益保持
+      // 了触摸板手势响应，而不会回落到跳跃的大步行为。
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 800 : 1;
       pendingDx += event.deltaX * unit;
       pendingDy += event.deltaY * unit;
@@ -390,8 +390,8 @@ export function BrowserViewPanel({
               urlEditingRef.current = false;
             }}
             onKeyDown={(event) => {
-              // Keep browser select-all/copy/cut/paste working inside the URL
-              // bar; stop the panel + global shortcut handlers from swallowing.
+              // 保持浏览器选择-全/复制/剪接/粘贴在 URL
+              // 栏内工作。阻止面板+全局快捷处理器吞入。
               event.stopPropagation();
             }}
             placeholder="Enter a URL and press Enter"

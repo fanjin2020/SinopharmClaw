@@ -20,7 +20,7 @@ interface CachedGroupBinding {
   groupName?: string;
 }
 
-/** Group binding needs its own command; a connected private chat is not completion. */
+/** 组绑定需要自己的命令。 连接的私人聊天没有完成。 */
 export function BindFeishuGroup() {
   const { t, locale } = useI18n();
   const labels = t.scheduledTasks.notificationGroup;

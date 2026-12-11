@@ -19,10 +19,10 @@ async def test_cursor_offset_after_cjk_has_no_off_by_one():
     async with app.run_test() as pilot:
         await pilot.pause()
         comp = app.query_one("#c", ComposerInput)
-        comp.value = "总结一下"  # 4 wide chars = 8 cells
+        comp.value = "总结一下"  # 4个宽字符=8个单元格
         comp.cursor_position = len(comp.value)
-        # Stock Input would report 9 here (unconditional +1); the fix reports 8,
-        # so the hardware/IME cursor sits exactly after the last character.
+        # 股票输入会在这里报告9(无条件+1); 固定报告8,
+        # 所以硬件/ IME 光标正好位于最后一个字符后。
         assert comp._cursor_offset == Offset(8, 0)
 
 
@@ -33,7 +33,7 @@ async def test_cursor_offset_mid_text_is_unchanged():
         await pilot.pause()
         comp = app.query_one("#c", ComposerInput)
         comp.value = "总结一下"
-        comp.cursor_position = 3  # not at end -> 3 wide chars = 6 cells
+        comp.cursor_position = 3  # 端点 - > 3个宽字符=6个单元格
         assert comp._cursor_offset == Offset(6, 0)
 
 

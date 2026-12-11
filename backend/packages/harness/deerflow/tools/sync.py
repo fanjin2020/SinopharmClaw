@@ -13,7 +13,7 @@ from langchain_core.runnables import RunnableConfig
 
 logger = logging.getLogger(__name__)
 
-# Shared thread pool for sync tool invocation in async environments.
+# 共享线程集合，用于同步环境中同步工具引用。
 _SYNC_TOOL_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=10, thread_name_prefix="tool-sync")
 
 atexit.register(lambda: _SYNC_TOOL_EXECUTOR.shutdown(wait=False))

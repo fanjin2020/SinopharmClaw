@@ -182,9 +182,9 @@ async def stage_document_bytes(paths: Paths, *, user_id: str, project_id: str, c
                 yield chunk
 
     try:
-        # Retain the opened handle even when cancellation arrives during its
-        # worker-to-caller handoff. Only file operations are drained; waiting
-        # for the next incoming chunk must remain cancellable.
+        # 保留打开的手柄， 即使取消在工人对调用
+        # 者交接期间到达。 只有文件操作被排出。
+        # 等待下一个接通的块必须仍然可以取消。
         await await_drained(prepare())
         async for chunk in _aiter():
             size += len(chunk)
@@ -211,9 +211,9 @@ def _place_staging(staging_path: Path, final_path: Path) -> None:
 
 
 def _remove_staging(staging_path: Path) -> None:
-    # Conversion already has an outcome (including cancellation). A busy or
-    # inaccessible temporary must not replace it; the retention sweep can
-    # retry the leftover after its existing age guard.
+    # 转换已经有一个结果(包括取消 )。 忙
+    # 碌或无法进入的临时不能替换。 保留扫描可
+    # 以在现有的年龄守卫后重新测试剩余部分。
     cleanup_failed_atomic_write(staging_path)
 
 
@@ -248,7 +248,7 @@ async def add_staged_document(
     """
     document_id = uuid.uuid4().hex
     relpath = shelf_relpath(project_id, staged.sha256, document_id)
-    # Symlink-resolving lookup — offloaded like every filesystem touch here.
+    # 共解-解析取出——像每个文件系统在这里触碰一样被卸载。
     final_path = (await run_file_io(resolve_document_paths, paths, user_id=user_id, relpath=relpath, name=name))[0]
 
     async def _place() -> None:
@@ -269,17 +269,17 @@ async def add_staged_document(
             user_id=user_id,
         )
     except Exception:
-        # ``insert_active`` owns its commit: a failure may surface AFTER the
-        # row committed (e.g. its trailing refresh), so the placed namespace
-        # is removed only when the row PROVABLY does not exist. When the row
-        # is live the insert effectively succeeded — the shelf already serves
-        # these bytes — so return it instead of raising; when liveness cannot
-        # be determined, leave the namespace for the reference-aware
-        # retention sweep (§8.3), which only collects unreferenced files and
-        # protects any row's namespace. The probe includes TRASHED rows: a
-        # row raced into trash (or a trashing project deletion) before the
-        # re-check still owns the placed bytes — trash is recoverable, so
-        # deleting the namespace would destroy a recoverable document.
+        # ``insert_active`` 拥有承诺: 失败可能
+        # 浮出 AFTER 所承诺行 e.g... 其后继刷新，
+        # 所以只有当行 PROVABLY 不存在时， 才去掉所设
+        # 置的名域。 当行被活化时， 插入器有效成功—— 架已经
+        # 为这些字节服务了—— 所以返回它而不是升起。 当活化不能
+        # 指定， 请为引用- 意识保留扫描留下命名空间( 第
+        # 8. 3 节), 仅收集未引用的文件并保护任何行的命名
+        # 空间。 探测器包括 TRASHED 行: 在重新检查
+        # 仍然拥有所放置的字节之前， 将一行竞相删除为垃圾(
+        # 或删除一个垃圾项目) —— 垃圾是可以回收的， 所以
+        # 删除命名空间将销毁可收回的文档。
         await run_file_io(cleanup_failed_atomic_write, staged.staging_path)
         committed: dict | None
         try:
@@ -298,21 +298,21 @@ async def add_staged_document(
             if committed.get("trashed_at") is None:
                 logger.warning("Shelf insert of %s raised after commit; the row is live — keeping its namespace and reporting success", document_id)
                 return committed, True
-            # Committed but raced into trash before the re-check: keep the
-            # bytes recoverable in trash and surface the failure rather than
-            # presenting a trashed row as created.
+            # 执行但重新检查前被拼入垃圾: 保
+            # 留垃圾中可回收的字节， 并显示
+            # 失败， 而不是显示创建的垃圾行。
             logger.warning("Shelf insert of %s raised after commit and the row was trashed meanwhile; keeping its namespace in trash", document_id)
         elif row_provably_absent:
-            # Confirmed rollback: the bytes are unreferenced — clean up only
-            # this document's own namespace (§6.3).
+            # 确认回滚:字节未被引用——只清理
+            # 了此文档自己的名空间(§6.3).
             await run_file_io(_remove_namespace, paths, user_id=user_id, relpath=relpath)
         raise
     if row is None:
-        # Missing/foreign/archived project: nothing was placed or inserted.
+        # 失踪/外国/存档项目:没有放置或插入任何项目。
         await run_file_io(cleanup_failed_atomic_write, staged.staging_path)
         return None
     if row["id"] != document_id:
-        # Dedup hit: the existing row wins; discard the staged duplicate.
+        # 地德普击出:已存在的一行取胜。丢弃已上台的重复。
         await run_file_io(cleanup_failed_atomic_write, staged.staging_path)
         return row, False
     return row, True
@@ -328,13 +328,13 @@ def _convert_in_thread(original: Path, output_path: Path) -> Path | None:
     return asyncio.run(convert_file_to_markdown(original, output_path=output_path))
 
 
-#: First-read conversions in flight, keyed by ``(user_id, document_id,
-#: project_id)``. A conversion holds a bounded file-IO pool thread for its
-#: whole duration, so concurrent first reads of one document share it instead
-#: of each pinning a thread. The tool also runs on the isolated subagent loop,
-#: so this is a lock-guarded map of ``concurrent.futures.Future`` rather than
-#: a per-loop asyncio primitive. A ``None`` result means the leader was
-#: cancelled or raised: its followers retry and one of them leads.
+#: 飞行中先读转换，键为 ``(user_id, document_id,: project_id)``.
+#转换时会持有一个有界文件-
+#IO 池会话，其全长:所以同时同时阅读一个文件共享:每个被钉上一个会话。
+#工具还运行在被隔离的子智能体回路上，因此这是
+#``concurrent.futures.Future`` 的锁护地图而非被锁的回路。
+#: a per-loop ayncio 原始。 A ``None``
+#結果指領導被:被取消或被提升:其追随者被重试并被其中一首所领跑。
 _inflight_conversions: dict[tuple[str, str, str], concurrent.futures.Future[tuple[Path | None, str | None] | None]] = {}
 _inflight_conversions_lock = threading.Lock()
 
@@ -348,8 +348,8 @@ async def _single_flight_conversion(key: tuple[str, str, str], convert: Callable
             if leading:
                 shared = _inflight_conversions[key] = concurrent.futures.Future()
         if not leading:
-            # Shielded: a cancelled follower must not cancel the shared future
-            # the leader still has to resolve.
+            # 被屏蔽:被取消的后继者不得取
+            # 消领导人仍需解决的共同未来。
             outcome = await asyncio.shield(asyncio.wrap_future(shared))
             if outcome is not None:
                 return outcome
@@ -359,8 +359,8 @@ async def _single_flight_conversion(key: tuple[str, str, str], convert: Callable
             outcome = await convert()
             return outcome
         finally:
-            # Unregister before resolving, so a follower that retries after a
-            # ``None`` outcome cannot find this finished future again.
+            # 在解析前解除注册，所以一个在 ``None``
+            # 结果后重试的跟随者无法再次找到这个完成的未来。
             with _inflight_conversions_lock:
                 del _inflight_conversions[key]
             shared.set_result(outcome)
@@ -432,16 +432,16 @@ async def ensure_converted_markdown(repo: ProjectDocumentRepository, paths: Path
 
 async def _convert_and_publish(repo: ProjectDocumentRepository, paths: Paths, *, user_id: str, row: dict, original: Path, derived: Path) -> tuple[Path | None, str | None]:
     """Convert into ``.staging/`` outside any transaction, then publish under the row lock (§6.3)."""
-    # Read-only probe: skips converting a row that is already gone. It decides
-    # nothing — the locked revalidation before the publish does (§15.5).
+    # 只读探针:跳过已去的行转换，它决定了无事
+    # ——在发布前锁定的再验证(§15.5).
     live = await repo.get(row["id"], user_id=user_id)
     if live is None or live["project_id"] != row["project_id"]:
         return None, "content_missing"
 
     staging_path = _new_staging_path(paths, user_id=user_id, project_id=row["project_id"], prefix="convert-")
     try:
-        # Drained: a cancelled read waits for the worker, so the cleanup below
-        # runs after its last write.
+        # 排水:一个被取消的读取等待工人，所
+        # 以下面的清理在它最后的写作后会跑。
         converted = await await_drained(run_file_io(_convert_to_staging, original, staging_path))
 
         async def _publish(_locked_row: dict) -> bool:
@@ -449,16 +449,16 @@ async def _convert_and_publish(repo: ProjectDocumentRepository, paths: Paths, *,
                 return False
             return await run_file_io(_publish_converted, staging_path, derived)
 
-        # Revalidate even after a failed conversion: a row purged meanwhile is
-        # ``content_missing``, not ``binary``.
+        # 即使在转换失败后， 也会重新修正: 整行的清洗是
+        # ``content_missing``, 而不是 ``binary``。
         locked = await repo.publish_under_live_lock(row["id"], project_id=row["project_id"], publish=_publish, user_id=user_id)
     finally:
-        # Keep single-flight ownership until cleanup's worker has settled,
-        # even if the reader is cancelled repeatedly while it is unlinking.
+        # 保持单机所有权，直到清理工人解
+        # 决，即使读者在解联时多次被取消。
         await await_drained(run_file_io(_remove_staging, staging_path))
     if locked is None:
-        # Purged/trashed (or foreign) before the locked revalidation: the
-        # staged output was discarded, nothing published (§6.3).
+        # 锁入再验证前被被清洗/被撕毁(或被外国):
+        # 已上演的输出被丢弃，没有发表(§6.3).
         return None, "content_missing"
     _locked_row, published = locked
     return (derived, None) if published else (None, "binary")
@@ -495,13 +495,13 @@ async def read_text_serving_path(repo: ProjectDocumentRepository, paths: Paths, 
     return None, "binary"
 
 
-#: Bounded decode window: reads stop once the requested character page is full.
+#: Brounded解码窗口: 请求的字符页满后即读停止。
 _TEXT_READ_CHUNK = 65536
 
-#: Bounded process-local LRU of decoded character counts, keyed by content
-#: identity ``(document_id, sha256)``. Documents are immutable within a row's
-#: lifetime (§6.2/§10.9) and ids are never reused, so a purge simply orphans
-#: an entry until LRU eviction — no invalidation hook needed.
+#: Bonded process-local LRU 解码字符计数，按内容
+#键:身份 ``(document_id, sha256)`` 文档在一行
+#之内是不可改变的: 一生 (§6.2/§10.9) 和ID永远不能再被再使
+#用，所以一次清洗纯粹是孤儿:一个条目直到 LRU 被拆迁——不需要无效钩。
 _CHAR_COUNT_CACHE: OrderedDict[tuple[str, str], int] = OrderedDict()
 _CHAR_COUNT_CACHE_MAX = 256
 _CHAR_COUNT_CACHE_LOCK = threading.Lock()
@@ -517,7 +517,7 @@ def _read_text_window(path: Path, *, offset: int, limit: int) -> str:
     """
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     parts: list[str] = []
-    position = 0  # decoded characters seen so far
+    position = 0  # 迄今已看到的已解码字符
     end = offset + limit
     with open(path, "rb") as handle:
         while position < end:
@@ -554,7 +554,7 @@ def _cached_char_count(document_id: str, sha256: str, path: Path) -> int:
         if cached is not None:
             _CHAR_COUNT_CACHE.move_to_end(key)
             return cached
-    # Only cache metadata is serialized; scans of unrelated files stay concurrent.
+    # 只有缓存元数据是序列化的。对无关文件的扫描保持同步。
     total = _count_text_chars(path)
     with _CHAR_COUNT_CACHE_LOCK:
         _CHAR_COUNT_CACHE[key] = total

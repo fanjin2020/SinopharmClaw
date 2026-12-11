@@ -280,18 +280,18 @@ class TestCapture:
         state = {"messages": list(old_msgs)}
         rt = _runtime("t")
 
-        # Saturate the registry.
+        # 填满注册表以达到容量上限。
         out = middleware.before_model(state, rt)
         apply_update(state, out)
 
-        # A fresh capture arrives; the oldest entry is evicted but its message remains in context.
+        # 新的捕捉到来。最古老的进入被逐出，但其信息仍然在上下文中。
         fresh_msg = _tool_message("wrote file", tool_call_id="call_fresh", artifact={"structured_content": {"file": "/x/fresh.md"}})
         state["messages"] = [*old_msgs, fresh_msg]
         calls.clear()
         out = middleware.before_model(state, rt)
         apply_update(state, out)
 
-        # Steady state: rounds over the same context must be quiescent.
+        # 稳态:同一背景的回合必须是相差无几的。
         for _ in range(3):
             calls.clear()
             steady = middleware.before_model(state, rt)
@@ -334,17 +334,17 @@ class TestCapture:
         unrelated = make_entry(generate_handle("t", "call_other", 0), "other.md")
         late = make_entry(handle, "late.md")
 
-        # Round 1: scan runs (registry non-empty), handle unresolved -> no update,
-        # and crucially the call must NOT be settled as quiet.
+        # 第1轮:扫描运行(登记非空),处理未解决 - >
+        # 没有更新，关键是电话 NOT 必须静默地解决。
         first = middleware.before_model({"messages": [ai_message], "tool_artifacts": [unrelated]}, _runtime("t"))
         assert first is None or "tool_artifacts" not in (first or {})
 
-        # Round 2: the entry exists now -> consumption must be recorded.
+        # 第2轮:该条目现已存在 -- > 必须记录消费。
         second = middleware.before_model({"messages": [ai_message], "tool_artifacts": [unrelated, late]}, _runtime("t"))
         assert second is not None
         assert second["tool_artifacts"][0]["consumed_by"] == ["call_read"], "unresolved scan must retry, not settle"
 
-        # Round 3: settled -> quiescent.
+        # 第3轮:定居 - > quiescent。
         third_state = {"messages": [ai_message], "tool_artifacts": [unrelated, late]}
         apply_update(third_state, second)
         third = middleware.before_model(third_state, _runtime("t"))

@@ -32,7 +32,7 @@ async def client(monkeypatch):
         return request.state.auth.user
 
     monkeypatch.setattr(scheduled_tasks, "get_optional_user_from_request", user_from_request)
-    # A preview must remain usable without a task database, thread store or worker.
+    # 预览必须保持可用，没有任务数据库，会话商店或工人。
     for name in ("get_scheduled_task_repo", "get_scheduled_task_run_repo", "get_thread_store", "get_scheduled_task_service", "get_config"):
         monkeypatch.setattr(scheduled_tasks, name, Mock(side_effect=AssertionError(f"Preview accessed {name}")))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as session:
@@ -167,7 +167,7 @@ async def test_preview_first_occurrence_matches_task_creation_at_same_clock(clie
     monkeypatch.setattr(scheduled_tasks, "datetime", FixedDatetime)
     response = await client.post(URL, json={"cron": PAYLOAD["cron"], "timezone": PAYLOAD["timezone"], "count": 1})
     assert response.status_code == 200, response.text
-    # Only the separate creation below is allowed to acquire persistence dependencies.
+    # 只有以下单独的创建才能获得持久性依赖性。
     repo = SimpleNamespace(create=AsyncMock(return_value={"id": "task-preview"}), automatic_runs_used_for=AsyncMock(return_value={}), get_active_run_status=AsyncMock(return_value=None))
     monkeypatch.setattr(scheduled_tasks, "get_scheduled_task_repo", lambda request: repo)
     monkeypatch.setattr(scheduled_tasks, "is_scheduler_running", lambda request: True)

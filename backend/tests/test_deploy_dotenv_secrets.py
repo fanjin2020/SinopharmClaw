@@ -26,8 +26,8 @@ from support.shell import find_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Every test here shells out to bash; on Windows that must be Git Bash --
-# the WSL launcher and Store alias stubs cannot run the repo scripts.
+# 这里的每个测试都弹出来打。在必须是Git Bash的Windows上—
+# — WSL 的发射装置和 Store 的别名的活字根不能运行仓库脚本。
 BASH = find_script_bash()
 pytestmark = pytest.mark.skipif(BASH is None, reason="repo shell-script tests need Git Bash on Windows")
 
@@ -35,21 +35,21 @@ SECRETS = ("BETTER_AUTH_SECRET", "DEER_FLOW_INTERNAL_AUTH_TOKEN", "DEER_FLOW_CRE
 PERSISTED_FILE = {
     "BETTER_AUTH_SECRET": ".better-auth-secret",
     "DEER_FLOW_INTERNAL_AUTH_TOKEN": ".internal-auth-token",
-    # Same name the Gateway itself generates under its runtime home, which is
-    # this directory's bind mount: one key whichever side created it first.
+    # 与网关本身生成的相同名称，它在其运行时家下面，这是
+    # 这个目录的绑定挂载:一个键，无论哪个侧面先创建它。
     "DEER_FLOW_CREDENTIALS_KEY": ".credentials_key",
 }
-# A Fernet key ends in one "=" of base64 padding.
+# A Fernet 键以 Base64 垫装的"="为结尾。
 GENERATED = re.compile(r"set:[A-Za-z0-9_\-]{32,}=?")
 
-# The fake docker answers `compose ... config` the way Compose renders the
-# script's stub project: it reads the `${KEY}` reference off stdin, looks the
-# key up in a canned resolved environment (what real Compose would compute for
-# the .env under test) and prints the environment entry, `""` when the key is
-# empty or missing -- or fails with FAKE_COMPOSE_CONFIG_RC. Every other
-# invocation stands in for `compose build` and records, per secret, whether
-# the variable reached its environment and with which value: "set:<value>" is
-# what Compose would take from the shell, "" means Compose falls through to
+# 假道克答 `compose... config` 方式 Compose
+# 使脚本的分音符工程:它读取了 `${KEY}` 引用 stdin,
+# 在罐装解析环境中查找键上 (在测试中的.env中真实 Compose
+# 会计算出什么), 并打印出环境条目， `""` 当键是空的或缺失
+# 的 -- 或与 FAKE_COMPOSE_CONFIG_RC 失败。
+# 引用代表 `compose build`,记录每个秘密，变量是否到
+# 达其环境，以及其中的值: "set: <value>"是
+# Compose 从外壳中取出的东西， ""表示 Compose 被传递到
 # --env-file.
 _FAKE_DOCKER = """#!/usr/bin/env sh
 case " $* " in
@@ -147,7 +147,7 @@ def _other(key: str) -> str:
     return next(secret for secret in SECRETS if secret != key)
 
 
-# ── The script asks Compose, and trusts its answer ──────────────────────────
+# 剧本问 Compose,并相信它的答案。
 
 
 def test_deploy_asks_compose_to_interpolate_the_secret_like_the_real_project(tmp_path):
@@ -161,15 +161,15 @@ def test_deploy_asks_compose_to_interpolate_the_secret_like_the_real_project(tmp
     assert "config" in config_args
     assert "--env-file" in config_args
     assert config_args[config_args.index("--env-file") + 1] == args[args.index("--env-file") + 1]
-    # The probe resolves the default .env from the same project directory as
-    # the real command (the compose file's directory), not from the cwd.
+    # 探针从与真实指令相同的项目目录(即 Compose
+    # 文件目录)中解决默认.env,而不是从cwd中解决。
     assert "--project-directory" in config_args
     probe_dir = config_args[config_args.index("--project-directory") + 1]
     assert Path(probe_dir).resolve() == Path(args[args.index("-f") + 1]).resolve().parent
-    # The stub project on stdin is what gets interpolated: it must reference
-    # the secret and nothing from the real compose file.
+    # 被插入的" stdin "上"活字"的"活字"项目是被插入的:它必
+    # 须参考"秘密",而"活字" Compose 文件中的"活字"一文。
     assert config_args[config_args.index("-f") + 1] == "-"
-    # Each probe replaces the captured stub; the last secret resolved is the last one probed.
+    # 每个探测器都取代了被俘的分贝。最后解密的是被探测到的最后一分。
     assert f"${{{SECRETS[-1]}}}" in config_stdin
     assert "docker-compose.yaml" not in config_stdin
 
@@ -187,7 +187,7 @@ def test_deploy_leaves_a_compose_resolved_secret_for_compose_instead_of_generati
 
     result, observed, args, _, _, home = _run_deploy_build(tmp_path, worktree, compose_environment={key: "from-dotenv"})
 
-    # Compose reads the dotenv itself; an exported copy would outrank it.
+    # Compose 读取了dottenv本身。一个出出品的拷贝会比它高。
     assert "--env-file" in args
     assert observed[key] == "", f"{key} exported into the compose environment: {observed[key]!r}"
     assert not (home / PERSISTED_FILE[key]).exists(), "a persisted secret was generated despite the .env value"
@@ -280,7 +280,7 @@ def test_deploy_stops_when_compose_cannot_interpolate_instead_of_guessing(tmp_pa
     assert not (home / PERSISTED_FILE["BETTER_AUTH_SECRET"]).exists()
 
 
-# ── Against real Compose clients, when installed ────────────────────────────
+# QQ 与真实的 Compose 客户端对齐，安装时 QQ
 
 
 def _compose_clients() -> list[tuple[str, str]]:
@@ -320,10 +320,10 @@ real_compose = pytest.mark.parametrize(
 @pytest.fixture
 def real_docker(client: str, tmp_path: Path) -> str:
     """A `docker`-shaped entry point for the client: the CLI itself, or a shim that drops the `compose` word for a standalone binary."""
-    # The Docker CLI is docker.exe on Windows: compare the stem so the CLI is
-    # recognized there too. Feeding it through the standalone wrapper would
-    # strip the `compose` subcommand, and the root CLI then rejects the
-    # script's --env-file probe with "unknown flag: --env-file".
+    # Docker ( CLI 是 docker.exe 在Windows
+    # 上的:比较干子，所以 CLI 在那里也得到承认。通过独立的包装器
+    # 喂食它会剥去 `compose` 子命令，根子 CLI 然后用"未知
+    # 的旗帜:-env-file"来拒绝脚本--env-file的探测。
     if Path(client).stem.lower() == "docker":
         return client
     shim = tmp_path / "compose-shim" / "docker"
@@ -392,7 +392,7 @@ def test_real_compose_empty_shell_export_still_gets_a_generated_secret(tmp_path,
     assert GENERATED.fullmatch(observed[key]), observed[key]
 
 
-# ── DEER_FLOW_CREDENTIALS_KEY specifics ─────────────────────────────────────
+# ── DEER_FLOW_CREDENTIALS_KEY 具体内容
 
 
 def test_deploy_generates_a_valid_fernet_credentials_key(tmp_path):

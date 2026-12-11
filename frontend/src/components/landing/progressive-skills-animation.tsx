@@ -47,18 +47,18 @@ const searchSteps = [
   { type: "search", text: "targeted mRNA tissue-specific" },
 ];
 
-// Animation duration configuration - adjust the duration for each step here
+// 动画持续时间配置 - 调整此处每个步骤的持续时间
 const ANIMATION_DELAYS = {
-  "user-input": 0, // User input phase duration (milliseconds)
-  scanning: 2000, // Scanning phase duration
-  "load-skill": 1500, // Load skill phase duration
-  "load-template": 1200, // Load template phase duration
-  researching: 800, // Researching phase duration
-  "load-frontend": 800, // Load frontend phase duration
-  building: 1200, // Building phase duration
-  "load-deploy": 2500, // Load deploy phase duration
-  deploying: 1200, // Deploying phase duration
-  done: 2500, // Done phase duration (final step)
+  "user-input": 0, // 用户输入相相相持续时间( 毫秒)
+  scanning: 2000, // 扫描相相距时间
+  "load-skill": 1500, // 装入技能阶段持续时间
+  "load-template": 1200, // 装入模板相相继持续时间
+  researching: 800, // 研究阶段的持续时间
+  "load-frontend": 800, // 装入前端相相相持续时间
+  building: 1200, // 建筑阶段持续时间
+  "load-deploy": 2500, // 装入部署阶段持续时间
+  deploying: 1200, // 部署阶段期限
+  done: 2500, // 完成阶段期限(最后一步)
 } as const;
 
 export default function ProgressiveSkillsAnimation() {
@@ -74,13 +74,13 @@ export default function ProgressiveSkillsAnimation() {
   const containerRef = useRef<HTMLDivElement>(null);
   const timeoutsRef = useRef<NodeJS.Timeout[]>([]);
 
-  // Additional display duration after the final step (done) completes, used to show the final result
+  // 完成最后步骤(done)后的额外显示时间，用于显示最后结果
   const FINAL_DISPLAY_DURATION = 3000; // milliseconds
 
-  // Play animation only when isPlaying is true
+  // 只在 isPlaying 是 true 时播放动画
   useEffect(() => {
     if (!isPlaying) {
-      // Clear all timeouts when paused
+      // 暂停时清除全部超时
       timeoutsRef.current.forEach(clearTimeout);
       timeoutsRef.current = [];
       return;
@@ -113,8 +113,8 @@ export default function ProgressiveSkillsAnimation() {
       timeouts.push(setTimeout(() => setPhase(phase), totalDelay));
     });
 
-    // Reset after animation completes
-    // Total duration for the final step = ANIMATION_DELAYS["done"] + FINAL_DISPLAY_DURATION
+    // 动画完成后重置最终步骤的总持续时间= ANIMATION_DELAYS
+    // ["done"] + FINAL_DISPLAY_DURATION
     timeouts.push(
       setTimeout(() => {
         setPhase("idle");
@@ -148,17 +148,17 @@ export default function ProgressiveSkillsAnimation() {
     if (isPlaying) {
       setIsPlaying(false);
     } else {
-      // If animation hasn't started or is at idle, restart from beginning
+      // 如果动画还没有开始或闲置， 请从开始开始重启
       if (phase === "idle") {
         handlePlay();
       } else {
-        // Resume from current phase
+        // 恢复目前阶段的工作
         setIsPlaying(true);
       }
     }
   };
 
-  // Auto-play when component enters viewport for the first time
+  // 组件首次进入取景端时自动播放
   useEffect(() => {
     if (hasAutoPlayed || !containerRef.current) return;
 
@@ -168,7 +168,7 @@ export default function ProgressiveSkillsAnimation() {
         entries.forEach((entry) => {
           if (entry.isIntersecting && !hasAutoPlayed && !isPlaying) {
             setHasAutoPlayed(true);
-            // Small delay before auto-playing for better UX
+            // 自动播放前稍有延迟 UX
             setTimeout(() => {
               setIsPlaying(true);
               setHasPlayed(true);
@@ -182,7 +182,7 @@ export default function ProgressiveSkillsAnimation() {
         });
       },
       {
-        threshold: 0.3, // Trigger when 30% of the component is visible
+        threshold: 0.3, // 30% 组件可见时触发
         rootMargin: "0px",
       },
     );
@@ -196,7 +196,7 @@ export default function ProgressiveSkillsAnimation() {
     };
   }, [hasAutoPlayed, isPlaying]);
 
-  // Handle search animation
+  // 处理搜索动画
   useEffect(() => {
     if (phase === "researching" && searchIndex < searchSteps.length) {
       const timer = setTimeout(() => {
@@ -206,7 +206,7 @@ export default function ProgressiveSkillsAnimation() {
     }
   }, [phase, searchIndex]);
 
-  // Handle build animation
+  // 处理构建动画
   useEffect(() => {
     if (phase === "building" && buildIndex < 3) {
       const timer = setTimeout(() => {
@@ -219,7 +219,7 @@ export default function ProgressiveSkillsAnimation() {
     }
   }, [phase, buildIndex]);
 
-  // Auto scroll chat to bottom when messages change
+  // 当信件更改时自动滚动到下方聊天
   useEffect(() => {
     if (chatMessagesRef.current && phase !== "idle") {
       chatMessagesRef.current.scrollTo({
@@ -334,7 +334,7 @@ export default function ProgressiveSkillsAnimation() {
       ref={containerRef}
       className="relative flex h-[calc(100vh-280px)] w-full items-center justify-center overflow-hidden p-8"
     >
-      {/* Overlay and Play Button */}
+      {/* 重叠和播放按钮 */}
       <AnimatePresence>
         {!isPlaying && !hasPlayed && (
           <motion.div
@@ -365,7 +365,7 @@ export default function ProgressiveSkillsAnimation() {
         )}
       </AnimatePresence>
 
-      {/* Bottom Left Play/Pause Button */}
+      {/* 左下游播放/停用按钮 */}
       <Tooltip content="Play / Pause">
         <div className="absolute bottom-12 left-12 z-40 flex items-center gap-2">
           <motion.button
@@ -387,7 +387,7 @@ export default function ProgressiveSkillsAnimation() {
       </Tooltip>
 
       <div className="flex h-full max-h-[700px] w-full max-w-6xl gap-8">
-        {/* Left: File Tree */}
+        {/* 左: 文件树 */}
         <div className="flex flex-1 flex-col">
           <motion.div
             className="mb-4 font-mono text-sm text-zinc-500"
@@ -455,9 +455,9 @@ export default function ProgressiveSkillsAnimation() {
           </div>
         </div>
 
-        {/* Right: Chat Interface */}
+        {/* 右侧: 聊天界面 */}
         <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/50">
-          {/* Chat Header */}
+          {/* 聊天页眉 */}
           <div className="border-b border-zinc-800 p-4">
             <div className="flex items-center gap-2">
               <div className="h-3 w-3 rounded-full bg-green-500" />
@@ -465,12 +465,12 @@ export default function ProgressiveSkillsAnimation() {
             </div>
           </div>
 
-          {/* Chat Messages */}
+          {/* 聊天消息( T) */}
           <div
             ref={chatMessagesRef}
             className="flex-1 space-y-4 overflow-y-auto p-6"
           >
-            {/* User Message */}
+            {/* 用户信件 */}
             <AnimatePresence>
               {phase !== "idle" && (
                 <motion.div
@@ -488,7 +488,7 @@ export default function ProgressiveSkillsAnimation() {
               )}
             </AnimatePresence>
 
-            {/* Agent Messages */}
+            {/* 智能体信件 */}
             <AnimatePresence>
               {phase !== "idle" && phase !== "user-input" && (
                 <motion.div
@@ -496,7 +496,7 @@ export default function ProgressiveSkillsAnimation() {
                   animate={{ opacity: 1, y: 0 }}
                   className="space-y-3"
                 >
-                  {/* Found Skills */}
+                  {/* 找到技能 */}
                   {[
                     "scanning",
                     "load-skill",
@@ -513,7 +513,7 @@ export default function ProgressiveSkillsAnimation() {
                     </div>
                   )}
 
-                  {/* Researching Section */}
+                  {/* 研究科 */}
                   {[
                     "load-skill",
                     "load-template",
@@ -565,7 +565,7 @@ export default function ProgressiveSkillsAnimation() {
                           </div>
                         )}
                       </div>
-                      {/* Search steps */}
+                      {/* 搜索步骤 */}
                       {phase === "researching" && (
                         <div className="max-h-[180px] space-y-2 overflow-hidden pl-4">
                           {searchSteps.slice(0, searchIndex).map((step, i) => (
@@ -688,7 +688,7 @@ export default function ProgressiveSkillsAnimation() {
             </AnimatePresence>
           </div>
 
-          {/* Chat Input (decorative) */}
+          {/* 聊天输入( 装饰性) */}
           <div className="border-t border-zinc-800 p-4">
             <div className="rounded-xl bg-zinc-800 px-4 py-3 text-sm text-zinc-500">
               Ask DeerFlow anything...

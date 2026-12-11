@@ -60,7 +60,7 @@ def _client(**settings) -> TypeSafeClient:
     return TypeSafeClient(connection)
 
 
-# --- precedence ------------------------------------------------------------
+# --- 优先顺序 ---
 
 
 class TestPrecedence:
@@ -121,8 +121,8 @@ class TestPrecedence:
         monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
 
         block = AppConfig.from_file(str(config_path)).typesafe
-        # AppConfig loading publishes this block to the process singleton; the
-        # provider reads it when its own config leaves a field unset.
+        # AppConfig 加载会将这个块发布到进程单通。
+        # 提供方当它自己的配置留下一个字段未设置时会读取。
         load_typesafe_config_from_dict(block.model_dump())
 
         assert block.connection_defaults() == {"api_key_env": "SHARED_TYPESAFE_KEY", "model": "block-model", "timeout": 30.0}
@@ -161,7 +161,7 @@ class TestPrecedence:
         assert server.requests[0].headers["authorization"] == "Bearer literal-key"
 
 
-# --- mode: off -------------------------------------------------------------
+# ---模式:关闭-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TestModeOff:
@@ -188,7 +188,7 @@ class TestModeOff:
         assert "memory.prescreen.config" in str(excinfo.value)
 
 
-# --- the two identities ----------------------------------------------------
+# --- 两种身份 ---
 
 
 class TestIdentities:
@@ -232,7 +232,7 @@ class TestIdentities:
         assert hashlib.sha256(b"key-a").hexdigest()[:16] not in serialized, "the credential fingerprint is internal to sharing_key"
 
 
-# --- values no request could use fail where they are configured ------------
+# - 任何请求在配置时都不可能失败 -- -- -- -- -- -- --
 
 
 class TestConnectionValuesFailAtConstruction:

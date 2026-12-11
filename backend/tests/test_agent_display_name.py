@@ -94,7 +94,7 @@ def test_invalid_stored_label_does_not_hide_or_break_agent(tmp_path, monkeypatch
     assert config.model == "gpt-x"
     assert store.list(user_id=owner)[0].name == "reviewer"
     assert store.list(user_id=owner)[0].display_name is None
-    # Reads must not rewrite user-authored storage.
+    # 读取不得重写用户授权的存储。
     if backend == "file":
         assert yaml.safe_load(config_file.read_text(encoding="utf-8")) == raw
     else:

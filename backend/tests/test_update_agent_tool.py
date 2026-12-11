@@ -20,7 +20,7 @@ from langchain.tools import ToolRuntime
 from deerflow.config.agents_config import AgentConfig
 from deerflow.tools.builtins.update_agent_tool import update_agent
 
-DEFAULT_USER = "test-user-autouse"  # matches the autouse fixture in tests/conftest.py
+DEFAULT_USER = "test-user-autouse"  # 匹配测试中的自动使用测试夹具/ conftest.py
 
 
 class _DummyRuntime(SimpleNamespace):
@@ -85,7 +85,7 @@ def _seed_agent(
 def patched_paths(tmp_path: Path):
     paths_mock = _make_paths_mock(tmp_path)
     with patch("deerflow.tools.builtins.update_agent_tool.get_paths", return_value=paths_mock):
-        # load_agent_config also calls get_paths(); patch the same target it uses.
+        # load_agent_config 还调用 get_paths ();补丁它所使用的同一个目标。
         with patch("deerflow.config.agents_config.get_paths", return_value=paths_mock):
             yield paths_mock
 
@@ -99,7 +99,7 @@ def stub_app_config():
         yield fake
 
 
-# --- Validation tests ---
+# -- -- 验证测试 -- --
 
 
 def test_update_agent_rejects_missing_agent_name(patched_paths):
@@ -248,7 +248,7 @@ def test_update_agent_treats_nullish_string_list_fields_as_omitted(tmp_path, pat
     assert "tool_groups" not in cfg
 
 
-# --- Partial update tests ---
+# -- -- 部分更新测试 -- --
 
 
 def test_update_agent_updates_soul_only(tmp_path, patched_paths):
@@ -275,8 +275,8 @@ def test_update_agent_rejects_empty_soul_and_does_not_overwrite(tmp_path, patche
 
     msg = result.update["messages"][0]
     assert "soul content is empty" in msg.content
-    # Message must guide the retry (omit the field) so the model self-corrects
-    # in one step instead of retrying with another empty-ish value.
+    # 消息必须引导重试( omit the field), 所以
+    # 模型会一步地自我修正， 而不是用另一个空的- ish值重试。
     assert "Omit the soul field" in msg.content
     assert msg.status == "error"
     assert (agent_dir / "SOUL.md").read_text() == "original soul"
@@ -338,7 +338,7 @@ def test_update_agent_preserves_github_block_on_description_change(tmp_path, pat
 
     cfg = yaml.safe_load((agent_dir / "config.yaml").read_text())
     assert cfg["description"] == "refined desc"
-    # The github block must round-trip unchanged.
+    # github 配置块往返序列化后应保持一致。
     assert cfg["github"] == github_block
 
 
@@ -424,7 +424,7 @@ def test_update_agent_forces_name_to_directory(tmp_path, patched_paths):
     assert cfg["name"] == "test-agent", "config.yaml name must follow the directory name, not legacy yaml content"
 
 
-# --- Atomicity tests ---
+# -- -- 原子试验 -- --
 
 
 def test_update_agent_failure_preserves_existing_files(tmp_path, patched_paths):
@@ -457,7 +457,7 @@ def test_update_agent_soul_failure_does_not_replace_config(tmp_path, patched_pat
     call_count = {"n": 0}
 
     def _explode_on_soul(*args, **kwargs):
-        # Inspect target dir + suffix; the SOUL temp file is the second one we stage.
+        # 检查目标 dir +后缀。 SOUL 临时文件是第二个我们阶段的文件。
         call_count["n"] += 1
         if call_count["n"] >= 2:
             raise OSError("disk full while staging SOUL.md")
@@ -473,18 +473,18 @@ def test_update_agent_soul_failure_does_not_replace_config(tmp_path, patched_pat
     assert list(agent_dir.glob("*.tmp")) == [], "staged config.yaml temp must be cleaned up on SOUL.md failure"
 
 
-# --- Per-user isolation ---
+# -- -- 用户隔离 -- --
 
 
 def test_update_agent_only_writes_under_current_user(tmp_path, patched_paths):
     """An update from user 'alice' must never touch user 'bob's agent files."""
     from deerflow.runtime.user_context import reset_current_user, set_current_user
 
-    # Seed an agent for both users with the same name.
+    # 种子为同名的两个用户所使用智能体。
     alice_dir = _seed_agent(tmp_path, name="shared", description="alice-desc", soul="alice soul", user_id="alice")
     bob_dir = _seed_agent(tmp_path, name="shared", description="bob-desc", soul="bob soul", user_id="bob")
 
-    # Override the autouse contextvar so update_agent runs as Alice.
+    # 取代自動用上下文var so update_agent 以"爱丽丝"(Alice)运行。
     token = set_current_user(SimpleNamespace(id="alice"))
     try:
         update_agent.func(runtime=_runtime(agent_name="shared"), description="alice-bumped")
@@ -498,7 +498,7 @@ def test_update_agent_only_writes_under_current_user(tmp_path, patched_paths):
     assert (bob_dir / "SOUL.md").read_text() == "bob soul"
 
 
-# --- Loader passthrough sanity check ---
+# - 装入器通过智障检查 - -
 
 
 def test_update_agent_round_trips_known_fields(tmp_path, patched_paths):
@@ -566,7 +566,7 @@ def test_update_agent_refuses_on_webhook_channel(tmp_path, patched_paths):
     assert "github" in msg.content
     assert "operator-trusted" in msg.content
 
-    # Filesystem must be untouched.
+    # 文件系统必须未受干扰。
     cfg = yaml.safe_load((seeded / "config.yaml").read_text())
     assert cfg["description"] == "seeded"
     assert cfg["github"] == {"installation_id": 12345}

@@ -178,7 +178,7 @@ the rc version:
 
 ```bash
 scripts/bump_version.sh 2.1.0-rc1
-# update CHANGELOG, commit, tag v2.1.0-rc1, push
+# 更新 CHANGELOG, 承诺， 标记 v2. 1.0- rc1, 推
 ```
 
 ## Recovering from a failed gate

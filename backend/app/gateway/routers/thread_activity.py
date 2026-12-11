@@ -27,8 +27,8 @@ from deerflow.runtime.user_context import get_effective_user_id
 router = APIRouter(prefix="/api/thread-activity", tags=["threads"])
 
 _CURSOR_RE = re.compile(r"(0|[1-9][0-9]{0,18}):([^\s:]{0,64})")
-# runs.change_seq is a BIGINT: a larger position would fail inside the database
-# (Postgres) instead of reading as a malformed cursor.
+# runs.change_seq 是一 BIGINT:更大的位置会在
+# 数据库(Postgres)内出故障，而不是作为不正确的光标来读取。
 _MAX_CHANGE_SEQ = 2**63 - 1
 _SEED_CURSOR = "0:"
 
@@ -71,8 +71,8 @@ def _format_cursor(change_seq: int, run_id: str) -> str:
 @require_permission("threads", "read")
 async def list_thread_activity(
     request: Request,
-    # No max_length: an overlong cursor must read as ``invalid_cursor`` too,
-    # and the pattern bounds what is accepted.
+    # 编号 max_length:一个超长光标也必须读作
+    # ``invalid_cursor``,图案将约束所接受的东西。
     cursor: str | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=500),
 ) -> ThreadActivityResponse:
@@ -87,7 +87,7 @@ async def list_thread_activity(
         raise HTTPException(status_code=503, detail="Thread activity is not available")
     run_store = state.run_store
     read_repo = state.thread_read_repo
-    # Always an explicit owner id: None would disable the owner filter.
+    # 总是明确所有者身份: None 会禁用所有者过滤器。
     user_id = str(get_effective_user_id())
 
     if cursor is None:
@@ -99,8 +99,8 @@ async def list_thread_activity(
     rows = await run_store.list_changed(after_change_seq=after_change_seq, after_run_id=after_run_id, user_id=user_id, limit=limit + 1)
     truncated = len(rows) > limit
     used = rows[:limit]
-    # Advance to the last row used, never to the head: a truncated page
-    # continues on the next poll without skipping changes.
+    # 提前到最后行，永远不要到头:在下一
+    # 次民调中继续一个短页，而不跳过更改。
     next_cursor = _format_cursor(int(used[-1]["change_seq"]), str(used[-1]["run_id"])) if used else _format_cursor(after_change_seq, after_run_id)
 
     latest: dict[str, ThreadActivityItem] = {}

@@ -64,7 +64,7 @@ async def test_resume_command_with_title_switches_thread():
     app = DeerFlowTUI(_FakeSession(), LaunchPlan(mode="tui"))
     async with app.run_test() as pilot:
         await pilot.pause()
-        # Resolve a thread by its title (not id) — the by-title resume path.
+        # 解决 a 会话以标题(不是id)——副标题恢复路径。
         app.query_one("#composer").value = "/resume Refactor bridge"
         await pilot.press("enter")
         await _settle(pilot, lambda: app._conv_thread_id == "thread-aaaaaaaa")
@@ -89,9 +89,9 @@ async def test_model_command_opens_picker_and_sets_override():
         for ch in ("slash", "m", "o", "d", "e", "l"):
             await pilot.press(ch)
         await _settle(pilot, lambda: app._palette_open and any(c.name == "model" for c in app._palette_items))
-        await pilot.press("enter")  # run /model -> opens picker
+        await pilot.press("enter")  # 运行 /model - > 打开拾取器
         await _settle(pilot, lambda: isinstance(app.screen, SelectScreen))
-        await pilot.press("enter")  # choose first model (Fast)
+        await pilot.press("enter")  # 选择第一个模式( 快速)
         await _settle(pilot, lambda: app._model_override is not None)
     assert app._model_override == "fast"
     assert any(r.kind == "system" and "Fast" in r.text or "fast" in r.text for r in app.state.rows)
@@ -105,9 +105,9 @@ async def test_threads_command_opens_switcher_and_resumes():
         for ch in ("slash", "t", "h", "r", "e", "a", "d", "s"):
             await pilot.press(ch)
         await _settle(pilot, lambda: app._palette_open and any(c.name == "threads" for c in app._palette_items))
-        await pilot.press("enter")  # run /threads -> opens switcher
+        await pilot.press("enter")  # 运行 /threads - > 打开切换器
         await _settle(pilot, lambda: isinstance(app.screen, SelectScreen))
-        await pilot.press("enter")  # choose first thread
+        await pilot.press("enter")  # 选择第一会话
         await _settle(pilot, lambda: app._conv_thread_id == "thread-aaaaaaaa")
     assert app._conv_thread_id == "thread-aaaaaaaa"
 
@@ -127,9 +127,9 @@ async def test_picker_escape_cancels_without_change():
     assert app._model_override is None
 
 
-# Square brackets are Textual content markup when a widget receives a plain
-# str. Thread titles come from the user's first message and model names from
-# config, so the pickers must show them as written.
+# 方括号是当一个部件收到平面字符串会话的标题
+# 来自用户的第一个消息和来自配置的模型名时，
+# 文字内容标记，因此取取者必须显示为已写。
 _BRACKETED_THREADS = [
     {"thread_id": "thread-cccccccc", "title": "Fix [/bold] in parser"},
     {"thread_id": "thread-dddddddd", "title": "Index [a] then [b]"},

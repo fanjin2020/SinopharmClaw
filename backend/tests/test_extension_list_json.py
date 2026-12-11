@@ -109,7 +109,7 @@ def test_console_json_uses_selected_config_without_executing_plugins_or_writing_
     (checkout / "config.yaml").write_text("plugins: []\n", encoding="utf-8")
     selected = checkout / "deployment.yaml"
     selected.write_text("plugins:\n  - use: must_not_import:install\n    required: true\n", encoding="utf-8")
-    # Importing this configured entry point would fail the command and leave evidence.
+    # 导入此配置的切入点将失败命令并留下证据。
     (checkout / "must_not_import.py").write_text(
         "from pathlib import Path\nPath('plugin-executed').touch()\nraise RuntimeError('plugin must not run')\n",
         encoding="utf-8",

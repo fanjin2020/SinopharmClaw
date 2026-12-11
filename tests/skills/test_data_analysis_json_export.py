@@ -26,7 +26,7 @@ def analysis():
 
 @pytest.fixture
 def cached_source(analysis, tmp_path):
-    # A real matching cache keeps CLI tests offline without a spatial download.
+    # 一个真正的匹配缓存保存 CLI 测试离线，没有空间下载。
     source = tmp_path / "input.csv"
     source.write_text("id\n1\n", encoding="utf-8")
     temp_root = tmp_path / "temp"
@@ -290,8 +290,8 @@ def test_main_closes_connection_after_duplicate_export(
         ],
     )
 
-    # The subprocess test pins the CLI message; this independently pins cleanup
-    # even on the pre-fix version, where the export error escapes as ValueError.
+    # 子进程测试将 CLI 消息标出。这独立地标出即使是
+    # 在前缀版本上，导出错误会以 ValueError.
     with pytest.raises((ValueError, SystemExit)):
         analysis["main"]()
     assert len(opened_connections) == 1

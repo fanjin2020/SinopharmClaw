@@ -16,7 +16,7 @@ def test_restore_keeps_the_previous_content_when_the_publish_fails(tmp_path, mon
     target.write_text("original\n", encoding="utf-8")
     snapshot = _FileSnapshot.capture(target)
 
-    # The install failed, so the file was rewritten; now the rollback runs.
+    # 安装失败， 因此文件被重写。 现在回滚运行。
     target.write_text("half written by the failed install", encoding="utf-8")
 
     def _boom(*args, **kwargs):
@@ -27,8 +27,8 @@ def test_restore_keeps_the_previous_content_when_the_publish_fails(tmp_path, mon
     with pytest.raises(OSError):
         snapshot.restore()
 
-    # write_bytes would have truncated the file before failing, taking the
-    # checkout with it; publishing through a temporary file cannot.
+    # write_bytes 将会在失败前对文件进行
+    # 切换， 并随它进行检出。 通过临时文件发布不能。
     assert target.read_text(encoding="utf-8") == "half written by the failed install"
 
 

@@ -102,7 +102,7 @@ def test_cached_and_plain_banners_are_unchanged(banner):
 
 
 def test_evidence_cap_truncation_keeps_indented_sub_test_results():
-    # The harness stores an output *tail*, so a record can begin inside a
-    # sub-test block; the indented line is then all the record says.
+    # 绳子存储一个输出 * 尾*, 因此记录可以
+    # 从子测试块开始。 缩入的行是所有记录都说。
     verdict = _verdict("    --- SKIP: TestDelta/inner (0.00s)\nPASS\nok  \texample.com/acceptancerepro\t0.589s\n")
     assert (verdict["leaves"][0]["checked"], verdict["all_hold"]) == (False, False)

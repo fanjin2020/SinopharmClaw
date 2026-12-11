@@ -53,12 +53,12 @@ class MemoryThreadMetaStore(ThreadMetaStore):
         metadata: dict | None = None,
         project_id: str | None = None,
     ) -> dict:
-        # Memory mode has no projects backend in Phase 1. Fail closed exactly
-        # like the SQL store does for a missing/foreign/archived project: a
-        # create carrying ``project_id`` raises ``ProjectNotAssignableError``
-        # (the router maps it to 404) instead of silently persisting an
-        # unassigned thread that a run would then proceed under. Mirrors
-        # ``set_project`` below, which already reports rejection.
+        # 记忆模式在第一阶段没有工程后端。 失败时拒绝访问和那个一样
+        # SQL 存储用于缺失/ 外国/ 存档的工程: 创建中包
+        # 含 ``project_id`` 提高
+        # ``ProjectNotAssignableError`` (路由器将其映
+        # 射到404) 而不是默默地坚持一个未指定会话将运行在下方。
+        # 现将 ``set_project`` 通知驳回。
         if project_id is not None:
             from deerflow.persistence.projects import ProjectNotAssignableError
 
@@ -95,8 +95,8 @@ class MemoryThreadMetaStore(ThreadMetaStore):
             return True
 
     async def set_project(self, thread_id: str, project_id: str | None, *, user_id: str | None | _AutoSentinel = AUTO) -> bool:
-        # Memory mode has no projects backend in Phase 1: membership moves
-        # are unsupported and always report rejection.
+        # 记忆模式在第一阶段没有项目后端:
+        # 会员移动不支持，总是报告拒绝。
         return False
 
     async def get(self, thread_id: str, *, user_id: str | None | _AutoSentinel = AUTO) -> dict | None:
@@ -121,7 +121,7 @@ class MemoryThreadMetaStore(ThreadMetaStore):
         """
         resolved_user_id = resolve_user_id(user_id, method_name="MemoryThreadMetaStore.search")
         if not isinstance(project_id, _ProjectFilterUnset) and project_id is not None:
-            # Memory mode has no projects backend: no thread can be a member.
+            # 记忆模式没有项目后端:没有会话可以成为成员。
             return []
         filter_dict: dict[str, Any] = {}
         if status:
@@ -231,8 +231,8 @@ class MemoryThreadMetaStore(ThreadMetaStore):
             "display_name": val.get("display_name"),
             "status": val.get("status", "idle"),
             "metadata": val.get("metadata", {}),
-            # ``coerce_iso`` heals legacy unix-second values written by
-            # earlier Gateway versions that called ``str(time.time())``.
+            # ``coerce_iso`` 治愈了由更早网关所写的被称作
+            # ``str(time.time())`` 的版本所写的"后遗症"(unix-second).
             "created_at": coerce_iso(val.get("created_at", "")),
             "updated_at": coerce_iso(val.get("updated_at", "")),
         }

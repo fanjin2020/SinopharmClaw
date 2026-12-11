@@ -60,9 +60,9 @@ class TestNormalizeTraceIdRejectsUnsafeInput:
         "value",
         [
             "trace\x00id",  # NUL
-            "trace\x1fid",  # last C0 control
-            "trace\tid",  # embedded tab
-            "trace\nid",  # LF — the classic log-injection / CRLF pivot
+            "trace\x1fid",  # 最后一个 C0 控制
+            "trace\tid",  # 嵌入式标签
+            "trace\nid",  # LF -经典登录输入 / CRLF 中枢
             "trace\rid",  # CR
         ],
     )
@@ -80,7 +80,7 @@ class TestNormalizeTraceIdRejectsUnsafeInput:
         assert normalize_trace_id(value) is None
 
     def test_rejects_latin1_supplement_characters(self) -> None:
-        assert normalize_trace_id("caf\xe9") is None  # é = 0xE9
+        assert normalize_trace_id("caf\xe9") is None  # 字符 é 对应字节 0xE9
 
     def test_rejects_cjk_characters(self) -> None:
         """Codepoints > 0xFF raise UnicodeEncodeError inside
@@ -107,7 +107,7 @@ class TestEnsureTraceId:
         assert get_current_trace_id() is None
         trace_id = ensure_trace_id()
         assert trace_id
-        # Binding is what makes repeated reads inside one context agree.
+        # 约束性是使在一个上下文中反复读取一致之处。
         assert get_current_trace_id() == trace_id
         assert ensure_trace_id() == trace_id
 

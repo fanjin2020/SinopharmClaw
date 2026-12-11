@@ -41,8 +41,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-#: Nothing younger than this is ever collected or flagged, so an in-flight
-#: upload or a freshly written row can never be swept (§8.3).
+#: 任何比这个更年轻的都无法收集或标出， 因此飞
+#行中: 上传或新写行永远无法被扫描(§8.3).
 _ORPHAN_GUARD = timedelta(hours=24)
 
 
@@ -135,9 +135,9 @@ async def restore_document(
     best-effort; a failure is logged and left for the sweep (§8.2/§10.6).
     Returns the repository's ``(outcome, row)`` pair unchanged.
     """
-    # Read-only probe: captures the discarded namespace a merge cleanup must
-    # remove. Every correctness check happens inside the repository's locked
-    # transaction, so this probe decides nothing (§15.5).
+    # 只读探针: 捕获一个合并清理必须去掉的已丢弃的命
+    # 名空间。 每一个正确性检查都发生在存储器锁定事务内，
+    # 因此这个探针不会决定什么( 第15.5节)。
     source = await repo.get(document_id, include_trashed=True, user_id=user_id)
 
     async def _check(row: dict) -> bool:
@@ -219,7 +219,7 @@ def _sweep_project_documents_dir(documents_dir: Path, *, protected: set[Path], c
             report.staging_removed += 1
     for dirpath, dirnames, filenames in os.walk(documents_dir):
         current = Path(dirpath)
-        # Never descend into protected namespaces or .staging.
+        # 永远不要进入受保护的命名空间或.stage.
         dirnames[:] = [name for name in dirnames if (current / name) not in protected and not (current == documents_dir and name == ".staging")]
         for filename in filenames:
             file = current / filename
@@ -233,8 +233,8 @@ def _sweep_project_documents_dir(documents_dir: Path, *, protected: set[Path], c
                 logger.warning("Orphan sweep could not unlink %s; skipping", file, exc_info=True)
                 continue
             report.orphans_removed += 1
-    # Rmdir empty parents best-effort (bottom-up), keeping the documents dir
-    # itself and protected namespaces.
+    # Rmdir 空的双亲最优( 从下到上),
+    # 保存文档 dir 本身并保护命名空间。
     for dirpath, _dirnames, _filenames in os.walk(documents_dir, topdown=False):
         current = Path(dirpath)
         if current != documents_dir and current not in protected:

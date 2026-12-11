@@ -86,7 +86,7 @@ def _medians(rows: list[dict[str, Any]], metric: str) -> float | None:
 
 
 def _summarize(rows: list[dict[str, Any]], *, metrics: list[str]) -> list[dict[str, Any]]:
-    # Full rows are frequency-less; index them for broadcast pairing.
+    # 全行为无频率。索引用于广播配对。
     full_rows: dict[tuple, dict[str, Any]] = {}
     delta_groups: dict[tuple, dict[tuple, dict[str, Any]]] = defaultdict(dict)
     failed_rows: list[dict[str, Any]] = []
@@ -111,10 +111,10 @@ def _summarize(rows: list[dict[str, Any]], *, metrics: list[str]) -> list[dict[s
             continue
         summary: dict[str, Any] = {field: group_key[index] for index, field in enumerate(_GROUP_FIELDS)}
         summary["paired_repetitions"] = len(pairs)
-        # Per-group failures: a failed delta row counts toward the group whose
-        # (turns, payload_bytes, snapshot_frequency) it matches; a failed full
-        # row (frequency-less) counts toward every group at the same
-        # (turns, payload_bytes).
+        # –组失败:一个失败的三角洲行算向一个(转弯，
+        # payload_bytes, snapshot_frequency
+        # )匹配的组。一个失败的全行(无频)算向
+        # 每个组(转弯， payload_bytes )相同。
         summary["failed_rows"] = sum(1 for row in failed_rows if row.get("turns") == group_key[0] and row.get("payload_bytes") == group_key[1] and (row.get("snapshot_frequency") is None or row.get("snapshot_frequency") == group_key[2]))
         full_pair_rows = [pair[0] for pair in pairs]
         delta_pair_rows = [pair[1] for pair in pairs]

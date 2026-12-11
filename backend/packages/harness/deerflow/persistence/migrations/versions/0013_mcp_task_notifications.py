@@ -60,9 +60,9 @@ def upgrade() -> None:
     _create_index_if_missing("ix_mcp_tasks_notification_due", "mcp_tasks", ["notification_status", "next_notification_at"])
     _create_index_if_missing("ix_mcp_tasks_cancel_due", "mcp_tasks", ["cancel_requested_at", "next_cancel_at"])
 
-    # Terminal rows created by PR2 will never be polled again, so seed one
-    # outbox version for their already-pending notification. Non-terminal rows
-    # get a canonical fingerprint on their next status/error observation.
+    # 由 PR2 创建的终端行将永远不再被调查，因此
+    # 种子一个发包版本用于其已经待发的通知。非终端
+    # 行在下一次状态/状况观察上会得到一个犬科指纹。
     op.execute(sa.text("UPDATE mcp_tasks SET event_version = 1, next_notification_at = updated_at WHERE status IN ('completed', 'failed', 'cancelled') AND notification_status = 'pending' AND event_version = 0"))
 
 

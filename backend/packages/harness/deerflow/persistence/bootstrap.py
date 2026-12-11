@@ -106,35 +106,35 @@ from deerflow.utils.file_io import await_drained
 logger = logging.getLogger(__name__)
 
 
-# Where the alembic environment lives, relative to this file.
+# 相对于这个文件来说，是 alembic 环境所居住的地方。
 _MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
-# Cached migration head, computed once per process from the disk script tree.
+# 缓存迁移头， 从磁盘脚本树上计算一次。
 _HEAD_REVISION: str | None = None
 _KNOWN_REVISIONS: frozenset[str] | None = None
 
-# One additive revision may be present when the 0020 rollback-floor Gateway
-# starts during the thread-incarnation rollout. This allowlist was reviewed
-# only for revision
-# ``0019_thread_incarnations`` adding nullable VARCHAR(32) columns
-# ``threads_meta.incarnation`` and ``mcp_tasks.thread_incarnation`` without a
-# server default, table, index, constraint, or data backfill. Tests cross-pin
-# this revision id and schema shape; amending that DDL requires re-auditing old
-# repository reads and writes before this exception remains valid. The
-# exception also requires every rollback-floor ORM table and column.
+# 0020回滚地板上可能有一个添加剂修订。 网关开始于线条化的展开。此
+# 允许列表仅被审查以进行修改 ``0019_thread_incarnations``
+# 添加无效 VARCHAR(32)栏
+# ``threads_meta.incarnation`` 财务报告和已审计财务报表
+# ``mcp_tasks.thread_incarnation`` 不含
+# 服务器默认值、表、索引、约束或数据回填。 测试时要交叉
+# 连接此修订 id 和 schema 形状。 修改此
+# DDL, 需要重新审计旧寄存器的读取和写入， 然后再保
+# 留此例外。 例外还需要每个回滚底板 ORM 表格和列。
 #
-# The revision id was deployed briefly as an out-of-tree child of 0018 before
-# becoming the in-tree successor to ``0020_threads_meta_project_id``. Current
-# and future binaries that know this reused stamp validate the fixed
-# canonical-0019 floor before migrating onward. This code also uses that fixed
-# floor when tests remove 0019 from the local revision set to exercise the
-# unknown-revision path. The published 0020 rollback binary instead validates
-# its own ORM floor before skipping the revision.
+# 修改后 ID 被短暂地作为 0018 的出树子部署， 之后成
+# 为 ``0020_threads_meta_project_id``
+# 的出树子继承者。 目前和未来知道这种再利用的邮票在迁
+# 移前验证了固定的 Cononical-0019 地层。 当测试
+# 从当地修改后， 0019 被取消时， 也使用该固定地层来行使
+# 未知的修改路径。 已发布的 0020 回滚二进制
+# 代替验证其自己的 ORM 层， 然后再跳过修改。
 _FORWARD_COMPATIBLE_REVISION = "0019_thread_incarnations"
 
-# Fixed table/column floor produced by the canonical in-tree 0019 revision.
-# Never derive this from Base.metadata: future ORM fields belong to later
-# migrations and must not be required before those migrations run.
+# 由"犬行地上"0019修订版出品的平板/柱地。
+# 绝不要从 Base.metadata:未来 ORM 田地
+# 属于后期的移民，在这些移民活动开始之前，不得要求这些田地。
 _CANONICAL_0019_SCHEMA_FLOOR: dict[str, frozenset[str]] = {
     "agents": frozenset("config created_at id name soul updated_at user_id".split()),
     "channel_connections": frozenset(
@@ -174,36 +174,36 @@ _CANONICAL_0019_SCHEMA_FLOOR: dict[str, frozenset[str]] = {
     "webhook_deliveries": frozenset("channel chat_id first_seen message_id workspace_id".split()),
 }
 
-# Baseline (stamp target for legacy DBs). Pinned here so the bootstrap layer
-# fails loudly if the baseline revision is ever renamed without updating the
-# stamp call. ``tests/test_persistence_bootstrap.py`` asserts this string is a
-# real revision id in the script tree.
+# 基线( 遗留 DB 的标注目标)。 在此被固定， 如果基准
+# 修改被重新命名而不更新印花调用， 拖曳层会响亮地失败。
+# ``tests/test_persistence_bootstrap.py``
+# 断言此字符串是脚本树中的真实修改 ID。
 _BASELINE_REVISION = "0001_baseline"
 
-# Stable advisory-lock key for Postgres. Two random 32-bit halves picked once
-# so we never collide with any other application's advisory locks. Do not
-# change without coordinating a one-time migration (a key change effectively
-# releases the prior lock).
+# Postgres 的稳定咨询锁键。 两次随机
+# 选择 32 位的半人， 所以我们从不与其它应
+# 用程序的咨询锁相撞。 不协调一次性迁移， 不要
+# 更改( 一个关键更改有效释放了先前的锁 )。
 _PG_LOCK_KEY = 0x0DEE_12F1_0BEE_3682
 
-# Delay between ``pg_try_advisory_lock`` attempts while another instance holds
-# the bootstrap lock. Waiting is a loop of short statements, so the engine's
-# ``command_timeout`` bounds each attempt instead of the whole wait.
+# 在 ``pg_try_advisory_lock`` 尝试之间，
+# 当另一个实例持有拖曳锁时， 拖曳是短语的循环， 所以引擎的
+# ``command_timeout`` 将每次尝试绑定， 而不是整个等。
 _PG_LOCK_POLL_INTERVAL_SECONDS = 1.0
 
 
-# Tables created by ``0001_baseline.upgrade()``. The legacy branch restricts
-# its ``create_all`` backfill to this set so it does NOT pre-empt later
-# ``op.create_table`` revisions for models added after baseline -- those
-# revisions would otherwise fail with ``relation already exists`` if
-# ``create_all`` had created their table first. (Column revisions are
-# already safe via the idempotent helpers in ``migrations/_helpers.py``;
-# there is no analogous ``safe_create_table`` yet, so we keep table-level
-# safety at this layer instead of pushing it onto every future revision.)
+# 创建的表格 ``0001_baseline.upgrade()``。遗产分支
+# 限制 ``create_all`` 回填如此一来，它就 NOT 稍后预设
+# ``op.create_table`` 基准之后增加的模型的修订 -- --
+# 否则这些修订将失败，因为 ``relation already exists``
+# 如果您是 ``create_all`` 已先创建了表格。 (缩略语为
+# 已经通过 ``migrations/_helpers.py`` 中幂等的帮助者而安全;
+# 还没有类似的 ``safe_create_table``,所以
+# 我们保持这一层的桌子安全，而不是把它推向今后的每一次修订。 )
 #
-# ``test_baseline_table_names_constant_matches_0001`` pins this set against
-# what 0001 actually creates -- editing 0001 without updating this constant
-# (or vice versa) fires that test.
+# ``test_baseline_table_names_constant_matches_0001``
+# 将这个集与0001实际
+# 创造的相比——编辑0001,而不更新测试的常数(反之亦然)火。
 _BASELINE_TABLE_NAMES: frozenset[str] = frozenset(
     {
         "channel_connections",
@@ -218,9 +218,9 @@ _BASELINE_TABLE_NAMES: frozenset[str] = frozenset(
     }
 )
 
-# ``test_baseline_index_names_constant_matches_0001`` pins this set against
-# what 0001 actually creates -- editing 0001 without updating this constant
-# (or vice versa) fires that test.
+# ``test_baseline_index_names_constant_matches_0001``
+# 将这个集与0001实际
+# 创造的相比——编辑0001,而不更新测试的常数(反之亦然)火。
 _BASELINE_INDEX_NAMES: frozenset[str] = frozenset(
     {
         # channel_connections
@@ -258,20 +258,20 @@ _BASELINE_INDEX_NAMES: frozenset[str] = frozenset(
 )
 
 
-# Per-engine SQLite bootstrap locks. Per-engine (not module-global) so each
-# engine instance pairs with a lock bound to the event loop that uses that
-# engine -- necessary because ``asyncio.Lock`` binds to the first loop it sees,
-# and pytest gives each async test its own loop. Production uses one engine
-# per process so this dict collapses to a single entry in practice.
+# 平板引擎 SQLite 的靴子锁。平板引擎(不是模块-全球),所
+# 以每个引擎实例对装有锁，绑在使用该引擎的事件回路上，这是必要的
+# — 因为 ``asyncio.Lock`` 绑在它所看到的第一
+# 回路上，而pytest使每个Aync测试自己的回路。生产每个过
+# 程都使用一个引擎，这样这个 dict 崩溃到实际上只有一个条目。
 #
-# Keyed by the engine object itself via ``WeakKeyDictionary`` rather than
-# ``id(engine)``: CPython recycles addresses after GC, so a stale ``id`` →
-# ``Lock`` entry from a dead engine could be returned to a new engine that
-# happened to land on the same address. The returned lock would still be bound
-# to the dead engine's event loop and ``async with`` would raise
-# ``RuntimeError: ... bound to a different event loop``. Hashing the engine
-# itself also drops entries automatically when the engine is collected, so this
-# dict never grows past the live engine count.
+# 由发动机对象自己通过 ``WeakKeyDictionary`` 而
+# 不是 ``id(engine)`` 键入:CPython回收地址在
+# GC 后，所以从死发动机上取出的一个 stale ``id`` -
+# ``Lock`` 入入同位地址上碰巧着陆的新发动机可以还原。 返回的锁
+# 会被绑入死发动机的事件回路和 ``async with`` 会提高。
+# ``RuntimeError:... bound to a different event loop``.
+# Hashing引擎本身在被收集
+# 引擎时也会自动地降入条目，因此这个dict永远不会从活引擎计数中成长。
 _SQLITE_LOCKS: weakref.WeakKeyDictionary[AsyncEngine, asyncio.Lock] = weakref.WeakKeyDictionary()
 
 
@@ -411,8 +411,8 @@ def _reflect_state(sync_conn: Any) -> dict[str, bool]:
     """
     from deerflow.persistence.base import Base
 
-    # Make sure every ORM model is imported, otherwise ``Base.metadata.tables``
-    # may miss tables registered by submodules that haven't been imported yet.
+    # 确保每个 ORM 型号被导入，否则 ``Base.metadata.tables``
+    # 可能会错过尚未被导入的子模块所注册的表格。
     try:
         import deerflow.persistence.models  # noqa: F401
     except ImportError:
@@ -438,16 +438,16 @@ def _decide_state(state: dict[str, bool]) -> str:
     if state["has_alembic_version"]:
         return "versioned"
     if not state["has_deerflow_tables"]:
-        # Either a brand-new DB or a DB containing only tables we don't own
-        # (e.g. LangGraph's checkpointer tables on a fresh deployment). The
-        # empty branch provisions the tables alembic owns, then stamps head.
+        # 要么是全新的要么是一个全新的 DB 或一个 DB 仅包含我们没有
+        # 的表格( C)e.g. LangGraph's 检查点存储器表
+        # 格在新部署上。空分机提供表 alembic 拥有，然后是邮票头。
         return "empty"
     return "legacy"
 
 
 def _run_create_all_sync(sync_conn: Any) -> None:
     """Create all DeerFlow-owned tables on *sync_conn*."""
-    # Import here to ensure all model classes are registered with Base.metadata.
+    # 在此导入， 以确保所有型号类都注册为 Base.metadata。
     from deerflow.persistence.base import Base
 
     try:
@@ -477,28 +477,28 @@ def _run_baseline_create_all_sync(sync_conn: Any) -> None:
     baseline_tables = [Base.metadata.tables[name] for name in _BASELINE_TABLE_NAMES if name in Base.metadata.tables]
     Base.metadata.create_all(sync_conn, tables=baseline_tables, checkfirst=True)
 
-    # ``create_all`` with ``checkfirst=True`` skips a table and all its
-    # subordinate ``Index`` objects when the table already exists.  An index
-    # that was added to the ORM model after the table was first provisioned
-    # would therefore never be created, and because the legacy branch stamps
-    # ``0001_baseline`` before running upgrade, alembic's own
-    # ``batch_op.create_index`` for baseline-era indexes is skipped too.
-    # Explicitly creating every baseline-era ``Index`` on every baseline table
-    # (each with its own ``checkfirst=True``) guarantees each index exists
-    # regardless of whether its parent table was just created or already
+    # ``create_all`` 与 ``checkfirst=True``
+    # 一起跳过一个表及其所有附属对象 ``Index``,
+    # 当表已经存在时。因此，在表首次提供后，一个被添加到 ORM 模
+    # 型中的索引永远不会被创建，并且因为遗留的分行邮票
+    # ``0001_baseline`` 在运行升级前，是 alembic 自己的
+    # 基线时代指数 ``batch_op.create_index`` 也省略了。
+    # 明确创建每个基准表(每个基准表都有自己的
+    # ``checkfirst=True`` )上每个基准时代 ``Index``,
+    # 保证每个指数的存在，无论其母表是刚刚创建还是已经创建。
     # present.
     #
-    # **Scope**: Only indexes in ``_BASELINE_INDEX_NAMES`` are created.
-    # ``table.indexes`` is the *current* ORM model's full index set, which
-    # includes post-baseline indexes added by later revisions (e.g.
-    # ``uq_runs_thread_active`` from 0004).  Creating those prematurely would
-    # collide with their owning revision's data prerequisites (dedup steps,
-    # column migrations) and raise ``IntegrityError`` on legacy DBs.
+    # ** 范围**:只创建 ``_BASELINE_INDEX_NAMES`` 中的索引。
+    # ``table.indexes`` 是*当前* ORM 模
+    # 型的全指数集，其中包括后期修订后所添加的后基线指数 e.g.
+    # ``uq_runs_thread_active`` 过早创建这
+    # 些系统将与其自己的修订数据先决条件(编组步骤、分栏迁移)相冲
+    # 突，并增加 ``IntegrityError`` 遗产数据库。
     #
-    # Post-baseline revisions that add an index to a baseline table must use
-    # the existing ``sa.inspect(bind).get_indexes(...)`` + ``if name not in
-    # existing`` guard pattern (see 0004_run_ownership.py:99-103), or a future
-    # ``safe_create_index`` helper -- mirroring ``safe_add_column``.
+    # 基准后修改，将指数加到基线表，必须使用现有的 ``sa.inspect(bind).get_indexes(...)``
+    # + ``if name not in existing``
+    # 警卫模式(见 0004_run_ownership.py:99-103),或未来
+    # ``safe_create_index`` 辅助器-镜像 ``safe_add_column``.
     for table in baseline_tables:
         for idx in table.indexes:
             if idx.name not in _BASELINE_INDEX_NAMES:
@@ -524,7 +524,7 @@ def _upgrade(cfg: AlembicConfig, revision: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Cross-process locking
+# 跨进程锁定
 # ---------------------------------------------------------------------------
 
 
@@ -627,7 +627,7 @@ def _bootstrap_lock(engine: AsyncEngine, *, backend: str):
 
 
 # ---------------------------------------------------------------------------
-# Top-level entry point
+# 顶级切入点
 # ---------------------------------------------------------------------------
 
 
@@ -669,26 +669,26 @@ async def bootstrap_schema(engine: AsyncEngine, *, backend: str, postgres_schema
                 _BASELINE_REVISION,
                 head,
             )
-            # ``_run_baseline_create_all_sync`` is restricted to
-            # ``_BASELINE_TABLE_NAMES`` -- a plain ``Base.metadata.create_all``
-            # would also create tables introduced by later revisions and
-            # collide with their ``op.create_table`` on the subsequent
-            # upgrade. With the restriction, missing baseline tables are
-            # backfilled and post-baseline ``create_table`` revisions run
-            # against a DB where their tables genuinely do not yet exist.
-            # The post-create_all column-add revisions still no-op via
-            # ``safe_add_column`` because baseline-era tables now have the
-            # columns those revisions would add.
+            # ``_run_baseline_create_all_sync``
+            # 只限 ``_BASELINE_TABLE_NAMES``
+            # -- -- 平地 ``Base.metadata.create_all``
+            # 还将制作以后的修订提出的表格，并与
+            # 随后的升级表 ``op.create_table`` 相撞。
+            # 背填和后基线 ``create_table``
+            # 的修订与 DB 相比，后者的表格确实不存在。
+            # 增加后 create_all 一栏的订正仍没
+            # 有通过 ``safe_add_column``,
+            # 因为基线时代的表格现在有这些订正的一栏。
             async with engine.begin() as conn:
                 await conn.run_sync(_run_baseline_create_all_sync)
             await await_drained(asyncio.to_thread(_stamp, cfg, _BASELINE_REVISION))
             await await_drained(asyncio.to_thread(_upgrade, cfg, "head"))
 
         elif decision == "versioned":
-            # The same revision id once named a different out-of-tree schema.
-            # Validate canonical 0019 before upgrading a known revision or
-            # accepting it through the unknown-revision path that current
-            # tests use to simulate old 0020.
+            # 同一修订版的ID曾命名为"不同出树外"的"花花样".
+            # 验证了有名的修改后0019,然
+            # 后通过当前测试用来模拟旧的
+            # 0020的未知修改路径升级或接受。
             if database_revision == _FORWARD_COMPATIBLE_REVISION:
                 async with engine.connect() as conn:
                     await conn.run_sync(_validate_forward_schema)
@@ -701,11 +701,11 @@ async def bootstrap_schema(engine: AsyncEngine, *, backend: str, postgres_schema
                 try:
                     await await_drained(asyncio.to_thread(_upgrade, cfg, "head"))
                 except CommandError:
-                    # SQLite has no cross-process bootstrap mutex. Another
-                    # process may advance 0018 to the reviewed 0019 after this
-                    # process reads the version but before Alembic starts.
-                    # Do not apply this recovery once 0019 belongs to the local
-                    # tree: a new binary's migration failure must stay fatal.
+                    # SQLite 没有跨进程拖拉带 mutex.
+                    # 另一种进程可能在读出版本后，但在 Alembic
+                    # 开始前，将0018推进到被审查的0019.
+                    # 本地树的0019一旦出现， 请不要使用此
+                    # 恢复: 新二进制的迁移失败必须保持致命性。
                     if backend != "sqlite" or _FORWARD_COMPATIBLE_REVISION in known_revisions:
                         raise
                     async with engine.connect() as conn:

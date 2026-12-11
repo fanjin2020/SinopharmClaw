@@ -30,7 +30,7 @@ def test_last_error_strings_match_contract():
 
 
 def test_blocker_stand_down_codes_are_in_contract():
-    # An unsatisfied verdict never carries the "none" blocker.
+    # 一项不满意的判决从来没有携带"无"的阻断器。
     assert {f"blocked:{blocker}" for blocker in GOAL_BLOCKERS - {"none"}} <= _CODES
 
 
@@ -71,7 +71,7 @@ def test_lifecycle_vocabulary_matches_finalization_constants():
     assert {event: tuple(reasons) for event, reasons in _CONTRACT["lifecycle_reasons"].items()} == finalization.LIFECYCLE_REASONS
     assert set(_CONTRACT["lifecycle_reasons"]) == set(_CONTRACT["lifecycle_events"])
     assert tuple(_CONTRACT["notification_events"]) == finalization.NOTIFICATION_EVENTS
-    # The existing outbox name of the automatic pause is kept, so queued rows stay valid.
+    # 自动暂停的现有发件箱名称被保留，所以排队行仍然有效。
     assert "task_paused" in _CONTRACT["notification_events"]
     assert set(finalization.RUN_EVENT_BY_STATUS.values()) <= set(_CONTRACT["notification_events"])
 

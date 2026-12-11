@@ -25,7 +25,7 @@ from deerflow.community.aio_sandbox.aio_sandbox_provider import (
 from deerflow.community.aio_sandbox.ownership import compute_lease_ttl
 from deerflow.community.aio_sandbox.sandbox_info import SandboxInfo
 
-# ── SandboxBackend.list_running() default ────────────────────────────────────
+# ── SandboxBackend.list_running() 默认 ..
 
 
 def test_backend_list_running_default_returns_empty():
@@ -50,7 +50,7 @@ def test_backend_list_running_default_returns_empty():
     assert backend.list_running() == []
 
 
-# ── Helpers ──────────────────────────────────────────────────────────────────
+# 帮助者
 
 
 def _make_local_backend():
@@ -72,7 +72,7 @@ def _make_inspect_entry(name: str, created: str, host_port: str | None = None) -
     if host_port is not None:
         ports["8080/tcp"] = [{"HostIp": "0.0.0.0", "HostPort": host_port}]
     return {
-        "Name": f"/{name}",  # docker inspect prefixes names with "/"
+        "Name": f"/{name}",  # docker检查前缀有"/"的名称
         "Created": created,
         "NetworkSettings": {"Ports": ports},
     }
@@ -208,7 +208,7 @@ def test_list_running_handles_inspect_failure(monkeypatch):
     _mock_ps_and_inspect(
         monkeypatch,
         ps_output="deer-flow-sandbox-abc12345\n",
-        inspect_payload=None,  # Signals inspect failure
+        inspect_payload=None,  # 信号检查失败
     )
 
     assert backend.list_running() == []
@@ -256,7 +256,7 @@ def test_list_running_uses_single_batch_inspect_call(monkeypatch):
             return result
         if len(cmd) >= 2 and cmd[1] == "inspect":
             inspect_call_count["count"] += 1
-            # Expect all three names passed in a single call
+            # 期待三个名字都通过一个电话
             assert cmd[2:] == ["deer-flow-sandbox-a", "deer-flow-sandbox-b", "deer-flow-sandbox-c"]
             result.returncode = 0
             result.stdout = json.dumps(
@@ -276,10 +276,10 @@ def test_list_running_uses_single_batch_inspect_call(monkeypatch):
 
     infos = backend.list_running()
     assert len(infos) == 3
-    assert inspect_call_count["count"] == 1  # ← The core performance assertion
+    assert inspect_call_count["count"] == 1  # 核心业绩论
 
 
-# ── _parse_docker_timestamp() ────────────────────────────────────────────────
+# ── _parse_docker_timestamp() 用例 ──
 
 
 def test_parse_docker_timestamp_with_nanoseconds():
@@ -308,7 +308,7 @@ def test_parse_docker_timestamp_empty_returns_zero():
     assert _parse_docker_timestamp("not a timestamp") == 0.0
 
 
-# ── _extract_host_port() ─────────────────────────────────────────────────────
+# ── _extract_host_port() 用例 ──
 
 
 def test_extract_host_port_returns_mapped_port():
@@ -332,7 +332,7 @@ def test_extract_host_port_handles_missing_fields():
     assert _extract_host_port({"NetworkSettings": None}, 8080) is None
 
 
-# ── AioSandboxProvider._reconcile_orphans() ──────────────────────────────────
+# ── AioSandboxProvider. 校正孤儿 () ___________
 
 
 def _make_shared_ownership_store(**kwargs):
@@ -364,9 +364,9 @@ class _ScopedOwnershipStore:
     absent, so the tests flake rather than fail.
     """
 
-    # Serializes owner_id rebind + call across every view of one shared store.
-    # A class-level lock is deliberate: each worker gets its own view object, and
-    # the thing being guarded is the single shared store they both mutate.
+    # 串行 owner_id 再接再通并调用，跨越一共享商店的每个景点。
+    # 一个阶级级锁是故意的:每个工人都得到自己的取景对
+    # 象，被守护的东西是他们两个都变异的单一共享商店。
     _rebind_lock = threading.Lock()
 
     def __init__(self, shared, owner_id: str):
@@ -474,13 +474,13 @@ def test_reconcile_adopts_old_containers_into_warm_pool(tmp_path):
         sandbox_id="old12345",
         sandbox_url="http://localhost:8081",
         container_name="deer-flow-sandbox-old12345",
-        created_at=now - 1200,  # 20 minutes old, > 600s idle_timeout
+        created_at=now - 1200,  # 20分钟起， > 600s idle_timeout
     )
     provider._backend.list_running.return_value = [old_info]
 
     provider._reconcile_orphans()
 
-    # Should NOT destroy directly — let idle checker handle it
+    # 是否应该 NOT 直接销毁——让闲置的检查员来处理
     provider._backend.destroy.assert_not_called()
     assert "old12345" in provider._warm_pool
 
@@ -494,7 +494,7 @@ def test_reconcile_adopts_young_containers(tmp_path):
         sandbox_id="young123",
         sandbox_url="http://localhost:8082",
         container_name="deer-flow-sandbox-young123",
-        created_at=now - 60,  # 1 minute old, < 600s idle_timeout
+        created_at=now - 60,  # 1分， < 600s idle_timeout, 年龄
     )
     provider._backend.list_running.return_value = [young_info]
 
@@ -543,14 +543,14 @@ def test_reconcile_skips_already_tracked_containers(tmp_path):
         container_name="deer-flow-sandbox-existing1",
         created_at=now - 1200,
     )
-    # Pre-populate _sandboxes to simulate already-tracked container
+    # 预先入住_sandboxes以模拟已跟踪的容器
     provider._sandboxes["existing1"] = MagicMock()
     provider._backend.list_running.return_value = [existing_info]
 
     provider._reconcile_orphans()
 
     provider._backend.destroy.assert_not_called()
-    # The pre-populated sandbox should NOT be moved into warm pool
+    # 预生沙箱应被移入暖池 NOT
     assert "existing1" not in provider._warm_pool
 
 
@@ -559,7 +559,7 @@ def test_reconcile_handles_backend_failure(tmp_path):
     provider = _make_provider_for_reconciliation(tmp_path)
     provider._backend.list_running.side_effect = RuntimeError("docker not available")
 
-    # Should not raise
+    # 不应该加薪
     provider._reconcile_orphans()
 
     assert provider._warm_pool == {}
@@ -595,7 +595,7 @@ def test_reconcile_skips_container_owned_by_peer():
 
     assert "shared01" not in worker_b._warm_pool
     worker_b._backend.destroy.assert_not_called()
-    # The lease is still A's — B's failed claim must not have stolen it.
+    # 租借仍然是A's——B的未果索赔，肯定不是偷来的。
     assert shared.owner("shared01") == "worker-a"
 
 
@@ -752,7 +752,7 @@ def test_idle_reap_does_not_destroy_peer_owned_warm_entry():
         container_name="deer-flow-sandbox-a99c8444",
         created_at=time.time() - 50,
     )
-    # Simulate the bad old path: B already has it in warm (or adopted wrongly).
+    # 模拟出糟糕的老路:B已经有温暖(或错误地被收养)了。
     worker_b._warm_pool["a99c8444"] = (info, now - 61)
     worker_a._publish_ownership("a99c8444")
 
@@ -790,7 +790,7 @@ def test_multi_worker_release_then_peer_reconcile_cannot_kill():
     worker_a = _make_provider_for_reconciliation(worker_id="worker-a", store=shared)
     worker_a._backend = backend
     worker_a._config["idle_timeout"] = 60
-    # A released to warm and holds the lease.
+    # 释放到温暖并保持租约。
     worker_a._warm_pool[sid] = (info, time.monotonic())
     worker_a._publish_ownership(sid)
 
@@ -800,7 +800,7 @@ def test_multi_worker_release_then_peer_reconcile_cannot_kill():
     worker_b._reconcile_orphans()
     assert sid not in worker_b._warm_pool
 
-    # Even if B somehow had it warm, reap must refuse.
+    # 即使B有某种温暖，收获必须拒绝。
     worker_b._warm_pool[sid] = (info, time.monotonic() - 61)
     worker_b._reap_expired_warm(idle_timeout=60)
     assert sid not in destroyed
@@ -828,7 +828,7 @@ def test_expired_lease_lets_peer_adopt_crashed_owner_container():
     dead._publish_ownership("crashed1")
     worker_b._backend.list_running.return_value = [info]
 
-    # Owner "crashes": stops renewing. Its lease lapses in the store.
+    # 店主"crashes":停止续约，其租赁在商店失效。
     time.sleep(0.1)
 
     now = time.time()
@@ -836,7 +836,7 @@ def test_expired_lease_lets_peer_adopt_crashed_owner_container():
         worker_b._reconcile_orphans()
     assert "crashed1" not in worker_b._warm_pool, "adopted a lapsed lease without waiting out the recovery grace"
 
-    # The dead owner never republishes, so the grace runs out and B adopts.
+    # 死去的主人从不重现，所以恩典就用完了,B就收养了。
     with patch.object(aio_mod.time, "time", return_value=now + compute_lease_ttl(worker_b._ownership_config) + 1):
         worker_b._reconcile_orphans()
 
@@ -844,7 +844,7 @@ def test_expired_lease_lets_peer_adopt_crashed_owner_container():
     assert shared.owner("crashed1") == "worker-b"
 
 
-# ── Ownership store rework (#4206): fail-closed publish, renewal independence ──
+# QQ所有权商店再作活#4206:已失效的封存，续作独立QQ
 
 
 def test_acquire_fails_closed_when_ownership_cannot_be_published():
@@ -872,8 +872,8 @@ def test_acquire_fails_closed_when_ownership_cannot_be_published():
     with pytest.raises(OwnershipBackendError):
         worker._register_created_sandbox("t1", "new001", info, user_id="u1")
 
-    # Registration is fail-closed, and cleanup proceeds only after a separate
-    # teardown claim succeeds.
+    # 登记是失败的，清理工作只有在
+    # 单独的拆解要求成功后才能进行。
     worker._backend.destroy.assert_called_once_with(info)
     worker._ownership.claim.assert_called_once_with("new001", for_destroy=True)
     assert "new001" not in worker._sandboxes
@@ -927,10 +927,10 @@ def test_reconcile_fails_closed_when_ownership_unknown():
 
     worker = _make_provider_for_reconciliation(worker_id="worker-b")
     worker._ownership = MagicMock()
-    # Configure what the adoption grace reads, or it short-circuits before the
-    # claim: a bare MagicMock answers `owner()` with a truthy mock, which reads
-    # as "peer-owned" and defers — so the assertion below would pass without the
-    # fail-closed branch ever running (it did exactly that until this was fixed).
+    # 配置领养恩典的所读，或称在索赔前短路:一个赤裸
+    # MagicMock 的回答 `owner()`,有真理
+    # 模拟，读作"同为自有"并推迟——所以下面的断言会通
+    # 过而不使倒闭的分支运行(它一直如此直到这个被固定).
     worker._ownership.supports_cross_process = True
     worker._ownership.owner.return_value = None
     worker._ownership.claim.side_effect = OwnershipBackendError("store down")
@@ -942,8 +942,8 @@ def test_reconcile_fails_closed_when_ownership_unknown():
     )
     worker._backend.list_running.return_value = [info]
 
-    # Unowned for a full grace, so the container is adoptable and the only thing
-    # left standing between it and the warm pool is the claim.
+    # 无法拥有一个完整的恩典，所以容器是可被收养
+    # 的，唯一留在它和暖水池之间的东西就是索赔。
     aio_mod = importlib.import_module("deerflow.community.aio_sandbox.aio_sandbox_provider")
     now = time.time()
     with patch.object(aio_mod.time, "time", return_value=now):
@@ -1094,7 +1094,7 @@ def test_init_infers_redis_ownership_from_a_redis_stream_bridge():
 
     app_config = MagicMock()
     app_config.stream_bridge = StreamBridgeConfig(type="redis", redis_url="redis://bridge:6379/0")
-    # No sandbox.ownership section at all: the deployment never configured one.
+    # 号 sandbox.ownership 一行:部署从未配置过一行。
     app_config.sandbox = MagicMock(ownership=None, image=None, port=None, container_prefix=None, idle_timeout=600, replicas=3, mounts=[], environment={})
 
     built: list = []
@@ -1253,7 +1253,7 @@ def test_lost_lease_drops_sandbox_without_destroying_container():
     worker_a._last_activity["moved01"] = time.monotonic()
     worker_a._publish_ownership("moved01")
 
-    # The thread's next turn routes to B, which takes over ownership.
+    # 会话号的下一条路线转由B来接管所有权。
     worker_b._publish_ownership("moved01")
 
     worker_a._renew_owned_leases()
@@ -1349,7 +1349,7 @@ def test_acquire_takes_over_ownership_so_a_thread_can_move_instances():
     worker_a._publish_ownership("thread01")
     assert shared.owner("thread01") == "worker-a"
 
-    # B serves the thread's next turn and discovers the existing container.
+    # B服务于会话的下个转弯并发现已存在的容器。
     assert worker_b._register_discovered_sandbox("t1", info, user_id="u1") == "thread01"
     assert shared.owner("thread01") == "worker-b"
 
@@ -1377,7 +1377,7 @@ def test_store_losing_all_state_does_not_evict_live_sandboxes():
     worker._thread_sandboxes[("u1", "t1")] = "live01"
     worker._publish_ownership("live01")
 
-    # The store loses everything, as a Redis restart without persistence does.
+    # 商店失去一切，就像一个 Redis 重启，没有持久性。
     shared._leases.clear()
 
     worker._renew_owned_leases()
@@ -1386,7 +1386,7 @@ def test_store_losing_all_state_does_not_evict_live_sandboxes():
     assert ("u1", "t1") in worker._thread_sandboxes
     sandbox.close.assert_not_called()
     worker._backend.destroy.assert_not_called()
-    # And it is ours again, so peers still cannot reap it.
+    # 这也是我们的，所以同龄人仍然无法收获。
     assert shared.owner("live01") == "worker-a"
 
 
@@ -1415,18 +1415,18 @@ def test_peer_reconcile_after_state_loss_does_not_steal_a_live_container():
     worker_a._thread_sandboxes[("u1", "t1")] = "live01"
     worker_a._publish_ownership("live01")
 
-    # The store loses everything, as a Redis restart without persistence does.
-    # Worker A is alive and still serving live01.
+    # 商店失去一切，就像一个 Redis 重启，没有持久性。
+    # 工人A还活着，仍然服务于活活01.
     shared._leases.clear()
 
-    # A peer starts up and reconciles before A's renewal tick fires.
+    # 同伴在A的续作起火前开始和解。
     worker_b = _make_provider_for_reconciliation(worker_id="worker-b", store=shared)
     worker_b._backend.list_running.return_value = [info]
     worker_b._reconcile_orphans()
 
     assert "live01" not in worker_b._warm_pool, "a peer adopted a container whose owner is still alive and serving it"
 
-    # A's renewal tick finally fires: it must still own and keep the sandbox.
+    # A的更新终于起火:它必须拥有并保留沙箱。
     worker_a._renew_owned_leases()
 
     assert "live01" in worker_a._sandboxes, "a peer's reconcile evicted a live sandbox after the store lost its state"
@@ -1461,7 +1461,7 @@ def test_adoption_grace_expires_so_a_truly_orphaned_container_is_still_adopted()
         worker_b._reconcile_orphans()
     assert "crashed1" not in worker_b._warm_pool, "adopted a keyless container without waiting out the recovery grace"
 
-    # Nobody republished the lease across a full TTL: the owner is really gone.
+    # 没有人会重新公布租约整个过程 TTL:主人真的不见了。
     with patch.object(aio_mod.time, "time", return_value=now + ttl + 1):
         worker_b._reconcile_orphans()
 
@@ -1493,11 +1493,11 @@ def test_adoption_grace_restarts_when_a_live_owner_republishes():
     worker_b._backend.list_running.return_value = [info]
 
     now = time.time()
-    # B starts its grace on a container that currently looks unowned.
+    # B开始它的优雅在一个目前看起来没有所有权的容器。
     with patch.object(aio_mod.time, "time", return_value=now):
         worker_b._reconcile_orphans()
 
-    # A republishes mid-grace (its renewal tick re-establishing a lapsed lease).
+    # 重新布置中档( 其续签勾选重设已失效的租约)。
     worker_a._publish_ownership("live01")
 
     with patch.object(aio_mod.time, "time", return_value=now + ttl + 1):
@@ -1506,10 +1506,10 @@ def test_adoption_grace_restarts_when_a_live_owner_republishes():
     assert "live01" not in worker_b._warm_pool, "a stale grace expired over a lease a live owner had already republished"
     assert shared.owner("live01") == "worker-a"
 
-    # The republish must have cleared B's timer, not merely paused it. A second
-    # blip drops the key again: B has to serve a *fresh* full grace, which A's
-    # next renewal tick will beat. A paused timer would still hold the original
-    # start, so B would adopt A's live container instantly, with no grace at all.
+    # 重排必须清除了B的计时器， 而不仅仅是暂停。 第二次滴入
+    # 键会再次掉入: B必须服务 * 新鲜 * 完全的恩典，
+    # A的下个续刻会击败它。 暂停的计时器仍然会保持原来的起始，
+    # 因此 B 将立即采用 A 的活容器， 完全没有恩典。
     assert "live01" not in worker_b._unowned_since, "the republish left a stale grace timer behind"
 
     shared._leases.clear()
@@ -1536,10 +1536,10 @@ def test_acquire_refuses_a_container_a_peer_is_destroying():
         created_at=time.time(),
     )
 
-    # B decides to reap it and marks the teardown, then its stop is in flight.
+    # B决定收割并标记被撕毁，然后它的停机被击落。
     assert worker_b._claim_ownership("dying01", for_destroy=True) is True
 
-    # A's acquire must refuse rather than hand out a doomed container.
+    # 获取者必须拒绝而不是交出一个被毁灭的容器。
     with pytest.raises(SandboxBeingDestroyedError):
         worker_a._register_discovered_sandbox("t1", info, user_id="u1")
 
@@ -1566,7 +1566,7 @@ def test_teardown_marker_is_held_for_a_stop_that_outlives_the_lease_ttl():
     shared = _make_shared_ownership_store(ttl_seconds=lease_ttl)
     worker_a = _make_provider_for_reconciliation(worker_id="worker-a", store=shared)
     worker_b = _make_provider_for_reconciliation(worker_id="worker-b", store=shared)
-    # A legal memory-backed config can still use a short 150 ms derived TTL.
+    # 由法律记忆支撑的配置仍然可以使用短150ms衍生出 TTL.
     worker_a._ownership_config = SandboxOwnershipConfig(renewal_interval_seconds=0.05, ttl_multiplier=3.0)
     info = SandboxInfo(
         sandbox_id="doomed1",
@@ -1593,8 +1593,8 @@ def test_teardown_marker_is_held_for_a_stop_that_outlives_the_lease_ttl():
     try:
         assert stop_entered.wait(timeout=5), "the reaper never reached the backend stop"
 
-        # Across a span several times the lease TTL, a turn for this thread must
-        # keep being refused — the container is still being stopped.
+        # 跨出数个租期 TTL转弯会话必须
+        # 不断被拒绝——集装箱仍在被拦截。
         deadline = time.time() + lease_ttl * 4
         while time.time() < deadline:
             assert not worker_b._ownership.take("doomed1"), "a peer took a container whose stop was still in flight"
@@ -1603,7 +1603,7 @@ def test_teardown_marker_is_held_for_a_stop_that_outlives_the_lease_ttl():
         release_stop.set()
         reaper.join(timeout=5)
 
-    # Once the stop returns the marker is dropped, so the thread can cold-start.
+    # 一旦停止返回标记被丢弃，所以会话可以冷起。
     assert shared.owner("doomed1") is None, "the teardown marker outlived the stop that justified it"
     assert worker_b._ownership.take("doomed1") is True
 
@@ -1742,8 +1742,8 @@ def test_destroy_releases_the_teardown_marker_when_the_stop_fails():
         worker.destroy("boom01")
 
     assert shared.owner("boom01") is None, "a failed stop left the id stranded under a teardown marker"
-    # The container may well still be running, so its thread must be able to take
-    # it back rather than wait out the TTL.
+    # 集装箱很可能还在运行，因此集装箱会
+    # 话必须能够收回，而不是等待 TTL.
     assert worker._ownership.take("boom01") is True
 
 
@@ -1793,13 +1793,13 @@ class _BlockHeartbeatClaim:
             with self._lock:
                 self._for_destroy_claims += 1
                 nth = self._for_destroy_claims
-            if nth >= 2:  # the heartbeat refresh, not the caller's gate claim
+            if nth >= 2:  # 心跳恢复，不是打电话者要求的门
                 self.heartbeat_blocked.set()
                 self.unblock.wait(timeout=10)
                 result = self._inner.claim(sandbox_id, for_destroy=for_destroy)
-                # The refresh has now rewritten `del:`. Signalling only after it
-                # lands lets the test settle on the final state instead of racing
-                # the transient window between a caller-side release and this write.
+                # 刷新已经重写了 `del:`。 只在它着陆后
+                # 才发出信号， 测试才在最后状态上解决， 而
+                # 不是在呼叫方发布和此写之间竞相使用瞬间窗口。
                 self.refresh_completed.set()
                 return result
         return self._inner.claim(sandbox_id, for_destroy=for_destroy)
@@ -1832,14 +1832,14 @@ def test_teardown_release_waits_for_the_heartbeat_to_exit():
     """
     from deerflow.config.sandbox_config import SandboxOwnershipConfig
 
-    # Long store TTL so nothing lapses via TTL during the test — the only thing
-    # that may clear the marker is a real release.
+    # 长店 TTL,因此在测试期间没有东西会通过 TTL
+    # 失效——唯一可能清除标记的东西是真正的放出。
     shared = _make_shared_ownership_store(ttl_seconds=30)
     worker_a = _make_provider_for_reconciliation(worker_id="worker-a", store=shared)
     worker_b = _make_provider_for_reconciliation(worker_id="worker-b", store=shared)
     worker_a._ownership_config = SandboxOwnershipConfig(renewal_interval_seconds=0.02, ttl_multiplier=2.0)
-    # Give up on the join while the heartbeat is still blocked, so the context
-    # returns with a refresh genuinely in flight.
+    # 放弃加入时心跳仍然被阻断，因此
+    # 上下文在飞行中以一丝新鲜回放。
     worker_a._TEARDOWN_JOIN_TIMEOUT_SECONDS = 0.1
     blocking = _BlockHeartbeatClaim(worker_a._ownership)
     worker_a._ownership = blocking
@@ -1852,8 +1852,8 @@ def test_teardown_release_waits_for_the_heartbeat_to_exit():
     )
 
     def slow_destroy(entry):
-        # Return only once the heartbeat has entered (and blocked in) a refresh,
-        # so the context exit runs its bounded join against an in-flight claim.
+        # 返回时，只当心跳进入(并被屏蔽)一个新鲜的状态，所以
+        # 上下文退出时，会对照飞行中的要求进行其被限制的结合。
         assert blocking.heartbeat_blocked.wait(timeout=5), "the heartbeat never issued a refresh claim"
 
     worker_a._backend.destroy = MagicMock(side_effect=slow_destroy)
@@ -1864,15 +1864,15 @@ def test_teardown_release_waits_for_the_heartbeat_to_exit():
         daemon=True,
     )
     reaper.start()
-    # The join times out (heartbeat blocked), so the destroy path returns while
-    # the refresh is still in flight — exactly where the old caller-side release ran.
+    # 相接时间被关闭(心跳被阻断),因此毁灭路径返回
+    # 而新鲜的还在飞行中——正是旧的呼叫方放出的地方。
     reaper.join(timeout=10)
     assert not reaper.is_alive(), "the destroy path never returned while the heartbeat was blocked"
 
-    # Let the in-flight refresh complete: it rewrites `del:`. Wait until it has
-    # actually landed, so the assertion reads the settled state rather than the
-    # transient window between a caller-side release and this write. Only a
-    # heartbeat-owned release, sequenced after the refresh, can leave the id clean.
+    # 让飞行中更新完成: 它重写 `del:`。 等
+    # 待它实际降落， 因此， 断言读取了静态而不是呼
+    # 叫方释放和此写入之间的瞬间窗口。 只有心跳自主释
+    # 放， 并在刷新后排序， 才能保持 ID 干净。
     blocking.unblock.set()
     assert blocking.refresh_completed.wait(timeout=5), "the in-flight refresh never completed"
 
@@ -1901,7 +1901,7 @@ def test_evict_keeps_the_warm_entry_when_the_claim_is_refused():
         created_at=time.time(),
     )
     worker_a._warm_pool["peer01"] = (info, time.monotonic() - 5)
-    # A peer owns it, so A's eviction claim is refused.
+    # 同伴拥有它，因此A的驱逐要求被拒绝。
     worker_b._publish_ownership("peer01")
 
     assert worker_a._evict_oldest_warm() is None
@@ -1932,7 +1932,7 @@ def test_reclaim_drops_a_container_a_peer_is_destroying():
     worker_a._warm_pool["dying02"] = (info, time.monotonic())
     worker_a._check_tracked_sandbox_alive = MagicMock(return_value=True)
 
-    # B's reaper marks the teardown; its stop is in flight.
+    # B的收割者标记了被撕裂。它的停留在飞行中。
     assert worker_b._claim_ownership("dying02", for_destroy=True) is True
 
     reclaimed = worker_a._reclaim_warm_pool_sandbox("t1", "dying02", user_id="u1")
@@ -1962,7 +1962,7 @@ def test_created_sandbox_is_not_rolled_back_when_a_peer_is_destroying_its_id():
         container_name="deer-flow-sandbox-fresh01",
         created_at=time.time(),
     )
-    # A peer's teardown marker is still on this id when we finish creating.
+    # 等我们完成创建后， 同伴的撕裂标记仍然在这个ID上。
     assert worker_b._claim_ownership("fresh01", for_destroy=True) is True
 
     with pytest.raises(SandboxBeingDestroyedError):
@@ -1990,7 +1990,7 @@ def test_shutdown_does_not_stop_a_peers_warm_container():
     worker_a._warm_pool["mine01"] = (mine, time.monotonic())
     worker_a._publish_ownership("mine01")
     worker_a._warm_pool["peer02"] = (theirs, time.monotonic())
-    worker_b._publish_ownership("peer02")  # a live peer owns this one
+    worker_b._publish_ownership("peer02")  # 活的同伴拥有这个
 
     worker_a.shutdown()
 
@@ -2022,12 +2022,12 @@ def test_teardown_heartbeat_stops_when_the_stop_returns():
 
     assert worker_a._destroy_warm_entry("doomed2", info, reason="idle_timeout", still_reapable=lambda: True) is True
 
-    # Named rather than counted: threading.active_count() is global and other
-    # tests' idle-checker/renewal threads make it noise, so a count comparison
-    # here passes straight through a leak.
+    # 命名而非计数: threading.active_count
+    # ()是全球测试和其他测试的"闲置检查器/
+    # 续作"线程使其出声，因此这里的计数比较直接通过出漏。
     assert [t for t in threading.enumerate() if t.name == "sandbox-teardown-lease"] == [], "a teardown heartbeat thread outlived its stop"
 
-    # And nothing keeps refreshing the marker past its TTL.
+    # 没有什么能持续刷新标记超过它的 TTL。
     time.sleep(0.3)
     assert shared.owner("doomed2") is None
 
@@ -2051,7 +2051,7 @@ def test_cached_sandbox_being_destroyed_is_dropped_not_reused():
 
     worker_b._claim_ownership("dying02", for_destroy=True)
 
-    # Returns None (not the id, and not an exception) so acquire cold-starts.
+    # 返回 None (不是身份证明，也不是例外)从而获得冷起子。
     assert worker_a._reuse_in_process_sandbox("t1", user_id="u1") is None
     assert "dying02" not in worker_a._sandboxes
     worker_a._backend.destroy.assert_not_called()
@@ -2195,7 +2195,7 @@ def test_reconcile_idle_timeout_zero_adopts_all():
     assert "young_one" in provider._warm_pool
 
 
-# ── SIGHUP signal handler ───────────────────────────────────────────────────
+# ── SIGHUP 信号处理器 QQ
 
 
 def test_sighup_handler_registered():
@@ -2205,7 +2205,7 @@ def test_sighup_handler_registered():
 
     provider = _make_provider_for_reconciliation()
 
-    # Save original handlers for ALL signals we'll modify
+    # 保存原始处理器，用于 ALL 信号，我们将修改
     original_sighup = signal.getsignal(signal.SIGHUP)
     original_sigterm = signal.getsignal(signal.SIGTERM)
     original_sigint = signal.getsignal(signal.SIGINT)
@@ -2218,27 +2218,27 @@ def test_sighup_handler_registered():
 
         aio_mod.AioSandboxProvider._register_signal_handlers(provider)
 
-        # Verify SIGHUP handler is no longer the default
+        # 校验 SIGHUP 处理器不再是默认
         handler = signal.getsignal(signal.SIGHUP)
         assert handler != signal.SIG_DFL, "SIGHUP handler should be registered"
     finally:
-        # Restore ALL original handlers to avoid leaking state across tests
+        # 恢复 ALL 原处理器以避免测试时出现漏出状态
         signal.signal(signal.SIGHUP, original_sighup)
         signal.signal(signal.SIGTERM, original_sigterm)
         signal.signal(signal.SIGINT, original_sigint)
 
 
-# ── Same-process reap vs. promote ────────────────────────────────────────────
+# 相同过程收视与促销
 #
-# The ownership store excludes peers and nothing else: `claim()` and `take()`
-# both succeed against our *own* lease by design. So between this instance's
-# reaper threads and its own acquire path there is no store-level exclusion at
-# all, and every reaper decides outside `_lock` (a store round trip must not be
-# held under the lock that guards every acquire).
+# 所有权店将同业者排除在外，其他的则不例外: `claim()`
+# 和 `take()` 都成功反对了我们的设计租
+# 赁。 因此，在本案的收割者会话和它自己的收购路径之间，
+# 根本不存在商店层面的排斥，每个收割者都决定在外地
+# `_lock` (商店往返不能被锁住，每个收购者都要守住)。
 #
-# Each test below blocks its reaper inside the store round trip — where the
-# window actually lives — lets a promote path run, then reads the SETTLED state
-# after both threads have finished. The assertion is never on a transient.
+# 每一个测试都阻止着它的收割者在商店里进行往返——窗口实际
+# 住的地方——让一个促销路径运行，然后在两个过程会话完成
+# 后读取 SETTLED 状态。 这一断言从来没有在瞬间。
 
 
 def _active_sandbox(provider, sandbox_id, info, *, thread_key=("u", "t1")):
@@ -2271,8 +2271,8 @@ class _GateOnClaim:
     def __init__(self, inner):
         self._inner = inner
         self.entered = threading.Event()
-        # Not named `release`: __getattr__ forwards everything else to the real
-        # store, and an attribute by that name would shadow `store.release()`.
+        # 未命名 `release`: _Getattr_将其它所有东西转发到真
+        # 店， 由这个名字命名的属性会阴影 `store.release()`.
         self.let_through = threading.Event()
         self._armed = True
 
@@ -2326,7 +2326,7 @@ def test_warm_reaper_does_not_stop_a_container_this_instance_just_reclaimed(reas
     gate = _GateOnClaim(provider._ownership)
     provider._ownership = gate
     info = _info("warm1")
-    # Old enough for the idle reaper; the only entry, so also the eviction pick.
+    # 已至闲收者。入也所出。出也所取。
     provider._warm_pool["warm1"] = (info, time.monotonic() - 10_000)
     provider._ownership._inner.take("warm1")
 
@@ -2359,7 +2359,7 @@ def test_idle_destroy_does_not_stop_a_container_this_instance_just_reused():
     provider._ownership = gate
     info = _info("idle1")
     _active_sandbox(provider, "idle1", info)
-    provider._last_activity["idle1"] = time.monotonic() - 10_000  # long idle
+    provider._last_activity["idle1"] = time.monotonic() - 10_000  # 长空闲
     provider._ownership._inner.take("idle1")
 
     handed_out = _run_reap_vs_promote(
@@ -2478,11 +2478,11 @@ def test_unhealthy_drop_refuses_discovery_of_the_container_it_is_stopping():
     info = _info("sick1")
     _active_sandbox(provider, "sick1", info)
     provider._ownership.take("sick1")
-    # Block at the claim, not at the stop: after the claim the `del:` marker is
-    # already published and the store refuses the take by itself, so gating any
-    # later would pass without the reservation existing at all. The window that
-    # needs the reservation is untrack -> claim, where the lease still says
-    # `own:us` and `take()` succeeds.
+    # 封锁索赔，而不是停止:在索赔 `del:` 标记
+    # 已经公布之后，商店自己拒绝接收，因此，以后任何一
+    # 次的加注都会通过，而根本不保留现有保留。 需要保
+    # 留保留的窗口是无轨的---- >索赔，租赁仍然说
+    # `own:us` 和 `take()` 成功。
     gate = _GateOnClaim(provider._ownership)
     provider._ownership = gate
 
@@ -2515,7 +2515,7 @@ def test_renewal_does_not_drop_a_sandbox_this_instance_re_acquired():
     worker_b = _make_provider_for_reconciliation(worker_id="worker-b", store=shared)
     info = _info("moved1")
     _active_sandbox(worker_a, "moved1", info)
-    worker_b._ownership.take("moved1")  # peer holds it -> renew() will report LOST
+    worker_b._ownership.take("moved1")  # 端点持有 - > 更新( ) 将报告 LOST
 
     entered = threading.Event()
     release = threading.Event()
@@ -2553,7 +2553,7 @@ def test_release_does_not_drop_a_warm_entry_this_instance_re_acquired():
     worker_b = _make_provider_for_reconciliation(worker_id="worker-b", store=shared)
     info = _info("parked1")
     _active_sandbox(worker_a, "parked1", info)
-    worker_b._ownership.take("parked1")  # peer holds it -> refresh reports LOST
+    worker_b._ownership.take("parked1")  # 端点持有 - > 刷新报告 LOST
 
     entered = threading.Event()
     release_gate = threading.Event()
@@ -2628,7 +2628,7 @@ def test_idle_destroy_skips_a_sandbox_re_acquired_after_the_idle_snapshot():
     real_destroy_tracked = provider._destroy_tracked
 
     def turn_lands_first(sandbox_id, **kwargs):
-        # A turn arrives between the idle snapshot and the reservation.
+        # 空闲快照和预留之间会有一个转弯
         provider._last_activity[sandbox_id] = time.monotonic()
         return real_destroy_tracked(sandbox_id, **kwargs)
 
@@ -2639,14 +2639,14 @@ def test_idle_destroy_skips_a_sandbox_re_acquired_after_the_idle_snapshot():
     assert "idle2" in provider._sandboxes, "idle cleanup destroyed a sandbox that was re-acquired after the snapshot"
 
 
-# ── Guard visibility vs. the transition it guards ────────────────────────────
+# 守护的能见度与它所守护的过渡量
 #
-# A guard must become visible no later than the state transition it guards. The
-# epoch alone cannot satisfy that for `take()`: the takeover is durable before
-# `take()` returns (redis has committed the SET while the reply is in flight),
-# and the epoch can only be written after it returns. So the acquire path
-# publishes an *intent* mark before the round trip, and the epoch covers the
-# other half — "an acquire completed since you decided".
+# 守卫必须不迟于它所守护的州过渡时才能被看到。
+# 仅凭时代无法满足 `take()`: 接管在
+# `take()` 返回之前是持久的 SET, 而
+# 返回后才能写入时代。 因此， 获取路径在往返前
+# 会公布 * intent * 标记， 时代覆盖
+# 另一半是"你决定后完成的"
 
 
 class _TakeCommitsThenPauses:
@@ -2707,7 +2707,7 @@ def test_renewal_does_not_drop_a_sandbox_whose_takeover_is_mid_flight():
     worker_b = _make_provider_for_reconciliation(worker_id="worker-b", store=shared)
     info = _info("midtake")
     _active_sandbox(worker_a, "midtake", info)
-    worker_b._ownership.take("midtake")  # peer holds it -> renew() reports LOST
+    worker_b._ownership.take("midtake")  # 端点持有 - > 更新()报告 LOST
 
     ready, release = _hold_forget(worker_a)
     renewal = threading.Thread(target=worker_a._renew_owned_leases, daemon=True)
@@ -2755,7 +2755,7 @@ def test_reuse_falls_through_when_its_entry_is_dropped_while_publishing():
     renewal.start()
     assert ready.wait(timeout=5), "renewal never decided the lease was lost"
 
-    # Park reuse in the gap between its map re-check and the intent mark.
+    # 公园复用在其地图再检查和意图标记之间的空隙。
     at_publish, let_publish = threading.Event(), threading.Event()
     real_publish = worker_a._publish_ownership
 
@@ -2810,7 +2810,7 @@ def test_reconcile_does_not_adopt_a_container_this_instance_is_tearing_down():
     reaper.start()
     try:
         assert at_claim.wait(timeout=5), "the drop never reached its claim"
-        # Untracked, still running, and the `del:` marker is not written yet.
+        # 未跟踪，仍在运行，而 `del:` 标记尚未被写入。
         provider._reconcile_orphans()
         assert "reap1" not in provider._warm_pool, "reconcile adopted a container this instance is stopping"
     finally:
@@ -2852,7 +2852,7 @@ def test_reclaim_does_not_hand_out_a_container_a_reaper_is_stopping():
     provider._warm_pool["handout"] = (info, time.monotonic() - 10_000)
     provider._ownership.take("handout")
 
-    # Park reclaim between its `take()` and its install.
+    # 公园在 `take()` 到安装之间开垦。
     published, let_install = threading.Event(), threading.Event()
     real_publish = provider._publish_ownership
 
@@ -2868,8 +2868,8 @@ def test_reclaim_does_not_hand_out_a_container_a_reaper_is_stopping():
     reclaim.start()
     assert published.wait(timeout=5), "reclaim never published ownership"
 
-    # Reaper reserves and enters the stop, then parks there -- so when reclaim
-    # resumes the entry is still in `_warm_pool` and the reservation is held.
+    # 死神保留并进入停站，然后在那里停放 -- -- 所以当恢
+    # 复进入时，仍然在 `_warm_pool`,保留在原地。
     in_stop, let_stop_finish = threading.Event(), threading.Event()
     provider._backend.destroy = MagicMock(side_effect=lambda entry: (in_stop.set(), let_stop_finish.wait(timeout=5)))
     reaper = threading.Thread(target=lambda: provider._reap_expired_warm(600), daemon=True)

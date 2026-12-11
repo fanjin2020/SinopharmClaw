@@ -25,12 +25,12 @@ Docker provides a consistent, isolated environment with all dependencies pre-con
 
 1. **Configure the application**:
    ```bash
-   # Copy example configuration
+   # 复制示例配置
    cp config.example.yaml config.yaml
 
-   # Set your API keys
+   # 设置您的 API 密钥
    export OPENAI_API_KEY="your-key-here"
-   # or edit config.yaml directly
+   # 或直接编辑 config.yaml
    ```
 
 2. **Initialize Docker environment** (first time only):
@@ -61,7 +61,7 @@ Docker provides a consistent, isolated environment with all dependencies pre-con
    failing:
 
    ```bash
-   # macOS / Linux
+   # macOS / Linux 数据
    DEER_FLOW_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
    ```
 
@@ -87,17 +87,17 @@ Docker provides a consistent, isolated environment with all dependencies pre-con
 #### Docker Commands
 
 ```bash
-# Pull the sandbox image used by the container sandbox modes
+# 拉开沙箱容器所用的图像沙箱模式
 make docker-init
-# Start Docker services (mode-aware, localhost:2026)
+# 启动 Docker 服务(模式意识， localhost:2026)
 make docker-start
-# Stop Docker development services
+# 停止 Docker 发展服务
 make docker-stop
-# View Docker development logs
+# 视图 Docker 开发日志
 make docker-logs
-# View Docker frontend logs
+# 查看 Docker 前端日志
 make docker-logs-frontend
-# View Docker gateway logs
+# 视图 Docker 网关日志
 make docker-logs-gateway
 ```
 
@@ -218,11 +218,11 @@ If you need to start services individually:
 
 1. **Start backend service**:
    ```bash
-   # Terminal 1: Start Gateway API + embedded agent runtime (port 8001)
+   # 1号航站楼:起动网关 API +嵌入智能体运行时(8001)
    cd backend
    make dev
 
-   # Terminal 2: Start Frontend (port 3000)
+   # 第2航站楼:开始前端(3000口)
    cd frontend
    pnpm dev
    ```
@@ -338,29 +338,29 @@ before review.
 ## Testing
 
 ```bash
-# Public skill scripts (from the repository root)
+# 公共技能脚本( 从寄存器根)
 python -m pip install -r tests/skills/requirements.txt
 python -m pytest tests/skills -q
 
-# Default backend tests (four parallel shards; excludes live and blocking-I/O tests)
+# 默认后端测试( 四个平行的硬盘。 不包括活的和阻塞的- I/ O 测试)
 cd backend
 make test
 
-# Run the same shards sequentially
+# 连续运行相同的硬块
 make test TEST_JOBS=1
 
-# Strict blocking-I/O tests
+# 严格的阻塞- I/ O 测试
 make test-blocking-io
 
-# Live DeerFlowClient integration tests (explicit opt-in)
-# Requires a valid root config.yaml and API credentials.
+# 活 DeerFlowClient 融合测试(明示选择入内)
+# 需要有效根 config.yaml 和 API 凭据。
 make test-live
 
-# Frontend unit tests
+# 前端单元测试
 cd frontend
 make test
 
-# Frontend E2E tests (requires Chromium; builds and auto-starts the Next.js production server)
+# 前端 E2E 测试(需要铬。构建并自动启动 Next.js 生产服务器)
 cd frontend
 make test-e2e
 ```

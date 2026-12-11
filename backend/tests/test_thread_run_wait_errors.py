@@ -32,7 +32,7 @@ async def wait_client(monkeypatch):
     accessor = SimpleNamespace(aget=AsyncMock(return_value=snapshot))
 
     async def start_run(*args, **kwargs):
-        # Keep a local task so the real wait helper consumes the bridge's END.
+        # 保持本地任务，让真正的等待者消耗了桥的 END.
         record.task = asyncio.create_task(asyncio.sleep(0))
         await bridge.publish_end(record.run_id)
         return record
@@ -67,8 +67,8 @@ async def test_failed_wait_raises_through_real_sdk_without_reading_thread_head(w
     assert response["error"] == state.record.error
     assert response["__error__"]["message"] == state.record.error
 
-    # The stock SDK raises only for its __error__ envelope, not flat
-    # status/error responses. Drive it through the actual FastAPI wait route.
+    # 股票 SDK 只为其 ERROR- 信封而涨出，而非平
+    # 面状态/反射。 驱动它通过实际 FastAPI 等取道。
     with pytest.raises(Exception, match="Current model initialization failed"):
         await state.client.runs.wait("thread-1", "lead_agent", input={"messages": []})
     state.accessor.aget.assert_not_awaited()
@@ -101,7 +101,7 @@ async def test_step_limit_wait_error_keeps_the_stream_frame_name(wait_client):
 
     response = await state.client.runs.wait("thread-1", "lead_agent", input={"messages": []}, raise_error=False)
     assert response["__error__"] == {"error": "GraphRecursionError", "message": _STEP_LIMIT_ERROR}
-    # IM channels read the name from the SDK's exception text.
+    # IM 频道从 SDK 的特例文本读取名称。
     with pytest.raises(Exception, match=r"^GraphRecursionError: The run stopped at its step limit"):
         await state.client.runs.wait("thread-1", "lead_agent", input={"messages": []})
 

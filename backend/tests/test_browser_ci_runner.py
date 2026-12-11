@@ -11,8 +11,8 @@ def test_browser_ci_installs_chromium_before_running_tests(workflow, job):
     root = Path(__file__).resolve().parents[2]
     config = yaml.safe_load((root / ".github/workflows" / workflow).read_text(encoding="utf-8"))
     browser_job = config["jobs"][job]
-    # Runner images are maintained by CI owners; do not freeze a temporary
-    # OS compatibility workaround in an unrelated backend unit test.
+    # 跑道器图像由 CI 所有者维护。在不相干后
+    # 端单元测试中不要冻结临时 OS 相容工作。
     steps = browser_job["steps"]
     installs = [index for index, step in enumerate(steps) if "playwright install chromium --with-deps" in step.get("run", "")]
     tests = [index for index, step in enumerate(steps) if "pnpm exec playwright test" in step.get("run", "")]

@@ -11,10 +11,10 @@ from deerflow.config import get_app_config
 
 logger = logging.getLogger(__name__)
 
-# fastCRW is a Firecrawl-compatible web data engine (single Rust binary; self-host
-# or cloud). Because the REST API is Firecrawl-compatible, this provider reuses the
-# Firecrawl client and only swaps the base URL. Cloud default points at the managed
-# service; override `base_url` in the tool config (or set CRW_API_URL) for self-host.
+# fastCRW 是一个与 Firecrawl 兼容的网络数据引擎(单一 Rust 二进
+# 制。自主机或云)。 REST API 与 Firecrawl 兼容， 这一点提供方重
+# 新使用 Firecrawl 客户端， 只交换基数 URL。在管理服务中设置云默认点。
+# 覆盖 `base_url` 在工具配置(或设置)中 CRW_API_URL为自主所出。
 DEFAULT_BASE_URL = "https://fastcrw.com/api"
 
 
@@ -102,7 +102,7 @@ def web_search_tool(query: str) -> str:
         client = _get_fastcrw_client("web_search")
         result = client.search(query, limit=max_results)
 
-        # result.web contains list of SearchResultWeb objects
+        # result.web 包含 SearchResultWeb 天体列表
         web_results = result.web or []
         normalized_results = [
             {

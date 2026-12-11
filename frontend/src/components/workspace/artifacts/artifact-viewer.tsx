@@ -15,7 +15,7 @@ import {
   ArtifactFilePreview,
 } from "./artifact-file-preview";
 
-/** Shared standalone reader for Markdown and bounded CSV/TSV previews. */
+/** Markdown和定界 CSV / TSV 预览版共享独立阅读器。 */
 export function ArtifactViewer({
   filepath,
   threadId,

@@ -71,8 +71,8 @@ class _StoreFactory:
         ttl = self.ttl if ttl_seconds is None else ttl_seconds
         if self.kind == "memory":
             store = MemoryOwnershipStore(owner_id=owner_id, ttl_seconds=ttl)
-            # Share one dict so separate store objects model separate instances
-            # talking to one backend, as redis clients naturally do.
+            # 共享一个 dict 这样独立的存储对象模型单独的事件和
+            # 一个后端交谈， 就像 redis 客户端自然所做的那样。
             store._leases = self._shared_leases
         else:
             from deerflow.community.aio_sandbox.ownership.redis import RedisOwnershipStore
@@ -104,7 +104,7 @@ def stores(request):
         factory.cleanup()
 
 
-# ── The #4206 invariant: a peer cannot claim a live owner's container ─────────
+# ── The #4206 变化无常:同伴不能要求拥有活的容器。
 
 
 def test_claim_is_exclusive_across_instances(stores):
@@ -145,7 +145,7 @@ def test_claim_succeeds_once_a_lease_expires(stores):
     assert b.claim("s1") is True
 
 
-# ── take(): ownership transfers when a thread moves instance ─────────────────
+# QQ take (): 当一个会话移动实例时的所有权转让 QQ
 
 
 def test_take_transfers_ownership_from_a_live_peer(stores):
@@ -169,7 +169,7 @@ def test_take_makes_the_previous_owners_renew_report_lost(stores):
     assert b.renew("s1") is RenewOutcome.RENEWED
 
 
-# ── The destroy window: take() must not overrun a teardown ──────────────────
+# ++ 毁灭窗口: 切入( ) 不得突破被撕毁的 ++
 
 
 def test_take_is_refused_while_a_peer_is_destroying(stores):
@@ -226,7 +226,7 @@ def test_renew_does_not_keep_a_teardown_alive(stores):
     assert a.renew("s1") is RenewOutcome.LOST
 
 
-# ── renew(): distinguishes lapsed from stolen ───────────────────────────────
+# QQ 续订( ): 与被窃的 QQ 区分 :
 
 
 def test_renew_reports_lapsed_not_lost_for_an_expired_lease(stores):
@@ -273,7 +273,7 @@ def test_renew_of_unknown_sandbox_is_lapsed(stores):
     assert a.renew("never-claimed") is RenewOutcome.LAPSED
 
 
-# ── release(): only ever drops our own ──────────────────────────────────────
+# QQ 释放( ): 只有我们自己放弃过 QQ :
 
 
 def test_release_frees_the_container_for_a_peer(stores):
@@ -302,7 +302,7 @@ def test_release_of_unowned_sandbox_is_a_noop(stores):
     a.release("never-claimed")
 
 
-# ── owner(): read-only ──────────────────────────────────────────────────────
+# QQ 拥有者( ): 只读 ──────────────────────────────────────────────────────
 
 
 def test_owner_returns_none_when_unowned(stores):
@@ -320,7 +320,7 @@ def test_owner_does_not_take_ownership(stores):
     assert a.claim("s1") is True, "owner() took the lease as a side effect"
 
 
-# ── Factory / config ────────────────────────────────────────────────────────
+# 工厂/配置
 
 
 def test_memory_store_declares_it_cannot_see_peers():
@@ -507,7 +507,7 @@ def test_no_env_defaults_to_memory(monkeypatch):
     assert resolve_ownership_config(None).type == "memory"
 
 
-# ── Redis-specific: failure surfaces as OwnershipBackendError ───────────────
+# ++ redis 特异性: 故障表面为 OwnershipBackendError ───────────────
 
 
 def test_redis_backend_error_is_wrapped_not_leaked():
@@ -522,7 +522,7 @@ def test_redis_backend_error_is_wrapped_not_leaked():
 
     store = RedisOwnershipStore(
         owner_id="A",
-        redis_url="redis://127.0.0.1:1/0",  # nothing listening
+        redis_url="redis://127.0.0.1:1/0",  # 什么都没有听
         ttl_seconds=60,
         key_prefix=f"deerflow:test:{uuid.uuid4().hex}",
     )
@@ -556,12 +556,12 @@ def test_non_destroy_claim_does_not_unwind_our_own_teardown(stores):
 
     assert a.claim("s1", for_destroy=True) is True
     assert a.claim("s1") is False, "a non-destroy claim unwound our own in-flight teardown"
-    # Still a teardown: the marker survived the refused claim intact.
+    # 仍被撕:被拒索赔的标语幸存了下来。
     assert a.renew("s1") is RenewOutcome.LOST
     b = stores.make("B")
     assert b.take("s1") is False, "the teardown marker stopped refusing takes"
 
-    # Refreshing the teardown itself is still allowed — that is the heartbeat.
+    # 仍然允许重新拉动倒地本身——这就是心跳。
     assert a.claim("s1", for_destroy=True) is True
 
 

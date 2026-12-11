@@ -94,9 +94,9 @@ def observe_provider(provider):
         if trace is None:
             return await acquire(*args, **kwargs)
         trace.mark("acquire_started")
-        # Record tool-request precedence as event state: coarse monotonic clocks
-        # (Windows) can timestamp a genuine prewarm acquire inside the same tick
-        # as the tool request, which a strict `<` comparison misclassifies.
+        # 记录工具-请求优先作为事件状态:粗糙的单音钟(
+        # Windows)可以将一个真正的预温在与工具请求相同的勾
+        # 选内得到的时间戳打，严格 `<` 的比较会错误分类。
         entry = {"started": time.monotonic(), "sandbox_id": None, "precedes_tool_request": not trace.tool_requested.is_set()}
         trace.acquisitions.append(entry)
         try:
@@ -285,8 +285,8 @@ async def run_matrix(provider, config, args, stream) -> bool:
                             stream.write(json.dumps(row, allow_nan=False) + "\n")
                             stream.flush()
                             success = success and row["success"]
-                        # Separate measurement from reset; only destroy IDs
-                        # returned by this batch, after all execution holders drain.
+                        # 与重置分开测量。 仅销毁这批人退回
+                        # 的ID, 在所有执行持有者排出后。
                         sandbox_ids = sorted({sid for row in rows for sid in row["sandbox_ids"]})
                         reset_started = time.monotonic()
                         errors = []

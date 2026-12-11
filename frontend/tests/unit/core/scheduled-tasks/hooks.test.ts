@@ -131,7 +131,7 @@ describe("scheduled tasks api", () => {
       ok: false,
       status: 502,
       statusText: "Bad Gateway",
-      // body is not valid JSON → body.detail is undefined → fallback used
+      // 机构无效 JSON − body.detail 未定义 −回退
       json: async () => {
         throw new SyntaxError("Unexpected token");
       },
@@ -225,7 +225,7 @@ describe("polling intervals", () => {
     expect(
       scheduledTasksRefetchInterval([task({}), task({ status: "running" })]),
     ).toBe(ACTIVE_POLL_MS);
-    // A recurring task stays enabled while its occurrence runs.
+    // 重复的任务在运行期间会被允许。
     expect(
       scheduledTasksRefetchInterval([
         task({ status: "enabled", active_run_status: "running" }),

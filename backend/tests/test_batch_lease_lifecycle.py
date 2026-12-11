@@ -77,8 +77,8 @@ async def test_in_flight_old_acknowledgement_cannot_change_reclaimed_row(reposit
     async def execute(session, statement, *args, **kwargs):
         result = await original(session, statement, *args, **kwargs)
         if asyncio.current_task() is old_task and not paused.is_set() and getattr(statement, "is_select", False) and "subagent_batch_items" in str(statement) and len(statement.selected_columns) > 1:
-            # Pause after the old operation's actual database read, not before
-            # it starts. SQLite ignores SELECT FOR UPDATE; a peer can reclaim.
+            # 在旧操作实际数据库读取后暂停，在开始前不要停止。 SQLite
+            # 忽略了 SELECT FOR UPDATE; 等同位素可以被回收。
             paused.set()
             await release.wait()
         return result
@@ -86,7 +86,7 @@ async def test_in_flight_old_acknowledgement_cannot_change_reclaimed_row(reposit
     monkeypatch.setattr(AsyncSession, "execute", execute)
 
     async def acknowledge():
-        stamp = now + timedelta(seconds=1)  # Within the OLD lease; expiry must not mask a missing fence.
+        stamp = now + timedelta(seconds=1)  # 在 OLD 租约之内。期满不得掩盖缺失的围栏。
         if operation == "renew":
             return await repository.renew_item_lease(item_id, lease_owner="old-claim", lease_seconds=10, now=stamp)
         if operation == "running":
@@ -131,8 +131,8 @@ async def test_stale_claim_pass_preserves_peer_claim_or_control(repository, monk
     now = datetime.now(UTC)
     item_id = (await repository.list_items("batch-lease-test", user_id="user-1"))[0]["id"]
     if phase == "queued":
-        # Promote without claiming so the paused pass has not acquired SQLite's
-        # writer lock before its runnable-item read.
+        # 推动而不声称，所以暂停的通行证在读取可操作
+        # 项之前，还没有获得 SQLite 的写手锁。
         assert await repository.claim_items(now=now, lease_owner="seed", lease_seconds=10, limit=1, exclude_item_ids=(item_id,)) == []
     paused, release = asyncio.Event(), asyncio.Event()
     original = AsyncSession.execute
@@ -232,9 +232,9 @@ async def test_scheduler_does_not_reclaim_its_still_initializing_item(repository
     tasks = list(service._executions.values())
     try:
         assert await asyncio.to_thread(started.wait, 3)
-        # Advance the scheduler's logical claim clock past its lease, while a
-        # real assembly-pool worker still owns initialization. No private lock
-        # is held or manufactured by the test.
+        # 将调度器逻辑索赔钟提前过其租
+        # 约，而真正的集合-集合工人仍然
+        # 拥有初始化。测试没有私人锁。
         await service.run_once(now=now + timedelta(seconds=11))
         item = (await repository.list_items("batch-lease-test", user_id="user-1"))[0]
         assert item["status"] == "leased", "live initialization must not exhaust its retry budget"
@@ -273,7 +273,7 @@ async def test_initialization_keeps_renewing_for_other_workers(repository, monke
             await asyncio.wait_for(twice.wait(), 5)
         except TimeoutError:
             pytest.fail("a blocked tool assembly received no periodic lease heartbeat")
-        # Just beyond the first renewal's expiry, but before the second one's.
+        # 刚刚超过第一次续约的到期， 但第二次续约之前。
         peer_time = renewals[0] + timedelta(seconds=10, milliseconds=1)
         assert await repository.claim_items(now=peer_time, lease_owner="peer", lease_seconds=10, limit=1) == []
     finally:
@@ -299,7 +299,7 @@ async def test_each_scheduler_claim_has_a_fresh_ownership_generation(repository,
     for _ in range(2):
         await service.run_once(now=datetime.now(UTC))
         await asyncio.gather(*list(service._executions.values()))
-        await asyncio.sleep(0)  # Deliver the normal task-registry done callbacks.
+        await asyncio.sleep(0)  # 完成正常的任务登记
     assert len(owners) == len(set(owners)) == 2, "worker identity must not be reused as a claim-generation fence"
     assert all(len(owner) <= 128 for owner in owners)
     items = await repository.list_items("batch-lease-test", user_id="user-1", include_result=True)
@@ -369,7 +369,7 @@ async def test_lost_heartbeat_cancels_execution_before_a_long_poll_interval(repo
     task = next(iter(service._executions.values()))
     try:
         await asyncio.wait_for(running.wait(), 3)
-        # Another worker handles the control request; no local cancellation shortcut.
+        # 另一名工人处理控制请求。没有本地取消快捷键。
         await repository.cancel_batch("batch-lease-test", user_id="user-1")
         await asyncio.wait_for(cancelled.wait(), 8)
         await asyncio.wait_for(task, 4)

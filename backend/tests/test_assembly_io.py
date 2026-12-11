@@ -45,23 +45,23 @@ def test_abandoned_loop_does_not_wedge_the_counter() -> None:
     def _run() -> None:
         try:
             loop.run_until_complete(assembly_io.run_assembly(_parked))
-        except BaseException as exc:  # the abandoned submission is cancelled/raises
+        except BaseException as exc:  # 已取消的提交项/ 提高
             errors.append(exc)
 
     thread = threading.Thread(target=_run, daemon=True)
     thread.start()
     assert worker_started.wait(timeout=5)
 
-    # Abandon the submission loop: stop it while the coroutine is still
-    # awaiting the dispatched work, so its future can never resolve and the
-    # old done-callback decrement would never fire.
+    # 放弃提交回旋:在Coroutine仍在等待
+    # 被发送的工作时停止，因此其未来永远无法解
+    # 决，而老的已做回旋的回旋还击永远不会起火。
     loop.call_soon_threadsafe(loop.stop)
     worker_release.set()
     thread.join(timeout=10)
     assert not thread.is_alive()
     loop.close()
 
-    # Give the pool worker time to finish its finally-block decrement.
+    # 给游泳池工人时间完成最后的减速
     deadline = time.monotonic() + 5
     while assembly_io._pending_assemblies != 0 and time.monotonic() < deadline:
         time.sleep(0.01)
@@ -91,8 +91,8 @@ def test_queued_cancellation_releases_the_pending_count() -> None:
             assert await loop.run_in_executor(None, worker_started.wait, 5.0)
             assert assembly_io._pending_assemblies == 1
 
-            # The single worker is parked in the first call, so the second
-            # submission is queued, not started.
+            # 单工在一通电话中被停放，因此
+            # 第二通提交被排队，没有开始。
             second = asyncio.ensure_future(assembly_io.run_assembly(lambda: "queued"))
             deadline = time.monotonic() + 5
             while assembly_io._pending_assemblies != 2 and time.monotonic() < deadline:

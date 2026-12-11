@@ -127,7 +127,7 @@ def _print_table(rows: list[dict[str, Any]], fmt: str = "plain") -> None:
         w.writerows(rows)
         return
 
-    # Plain text table
+    # 纯文本表格
     if not rows:
         print("(no data)")
         return

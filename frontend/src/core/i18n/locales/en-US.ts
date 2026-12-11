@@ -12,7 +12,7 @@ import {
 import type { Translations } from "./types";
 
 export const enUS: Translations = {
-  // Locale meta
+  // 元语言a
   locale: {
     localName: "English",
   },
@@ -416,7 +416,7 @@ export const enUS: Translations = {
     copiedReference: (title) => `Copied ${title} reference`,
   },
 
-  // Workspace Changes
+  // 工作空间变化
   workspaceChanges: {
     title: "Workspace changes",
     editedTitle: (count) => `Edited ${count} ${count === 1 ? "file" : "files"}`,
@@ -438,7 +438,7 @@ export const enUS: Translations = {
     truncatedSummary: "Some changes were truncated.",
   },
 
-  // Input Box
+  // 输入框
   inputBox: {
     mentionPicker: "Add a reference",
     mentionSearch: "Search skills, project files, conversations and plugins",
@@ -673,7 +673,7 @@ export const enUS: Translations = {
     agentsDisabledTooltip: "Feature not enabled",
   },
 
-  // Knowledge scope for custom-agent chat
+  // 定制代理聊天的知识范围
   knowledge: {
     scope: {
       title: "Knowledge scope",
@@ -710,7 +710,7 @@ export const enUS: Translations = {
           : `Knowledge: ${datasets} ${datasets === 1 ? "base" : "bases"}`,
     },
   },
-  // Sidebar projects section
+  // 侧边栏项目部分
   projects: {
     title: "Projects",
     newProject: "New project",
@@ -915,7 +915,7 @@ export const enUS: Translations = {
     },
   },
 
-  // Scheduled tasks
+  // 排定的任务
   scheduledTasks: {
     scheduleType: {
       cron: "Recurring",
@@ -1576,7 +1576,7 @@ export const enUS: Translations = {
     pinChatFailed: "Failed to update pinned chat",
   },
 
-  // Thread origin and unread markers
+  // 会话来源和未读标记
   threads: {
     unread: "Unread",
     unreadLabel: "{title}, unread",
@@ -1753,7 +1753,7 @@ export const enUS: Translations = {
     },
   },
 
-  // Page titles (document title)
+  // 页面标题(文件标题)
   pages: {
     appName: "DeerFlow",
     chats: "Chats",
@@ -1761,7 +1761,7 @@ export const enUS: Translations = {
     untitled: "Untitled",
   },
 
-  // Tool calls
+  // 工具调用
   toolCalls: {
     details: "Tool details",
     failed: "Failed",
@@ -1855,7 +1855,7 @@ export const enUS: Translations = {
     failed: "Subtask failed",
   },
 
-  // Token Usage
+  // 调用
   tokenUsage: {
     title: "Token Usage",
     label: "Tokens",

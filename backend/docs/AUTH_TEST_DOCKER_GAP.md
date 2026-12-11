@@ -13,7 +13,7 @@ behavior tests that need an actual Docker engine to spin up
 ```bash
 $ ssh sg_dev "which docker; docker --version"
 # (empty)
-# bash: docker: command not found
+# 击打: 点点: 找不到命令
 ```
 
 All other test plan sections were executed against either:
@@ -51,15 +51,15 @@ Anyone with `docker` + `docker compose` installed can reproduce the gap by
 running the test plan section verbatim. Pre-flight:
 
 ```bash
-# Required on the host
+# 需要寄件者
 docker --version           # >=24.x
 docker compose version     # plugin >=2.x
 
-# Required env var (otherwise sessions reset on every container restart)
+# 需要的内置( 在每次重启容器时重设其它会话)
 echo "AUTH_JWT_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" \
   >> .env
 
-# Optional: pin DEER_FLOW_HOME to a stable host path
+# 可选: 平针 DEER_FLOW_HOME 到稳定主机路径
 echo "DEER_FLOW_HOME=$HOME/deer-flow-data" >> .env
 ```
 

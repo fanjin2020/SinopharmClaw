@@ -20,7 +20,7 @@ def test_other_users_cannot_postpone_or_accelerate_a_conversation() -> None:
         for now in (110, 120, 129):
             clock.return_value = now
             queue.add("shared", ["chatty"], user_id="b")
-        # An unrelated arrival must leave the earliest wakeup intact.
+        # 无关的到达必须保持最早的醒悟完整。
         assert queue._timer is first_timer
         assert timer.call_count == 1
         clock.return_value = 130
@@ -93,7 +93,7 @@ def test_arrival_during_extraction_keeps_its_deadline() -> None:
 
         def arrive(**_kwargs) -> bool:
             queue.add("later", [])
-            queue._process_queue()  # Simulate a callback racing the active worker.
+            queue._process_queue()  # 模拟一个回调赛活跃的工人。
             return True
 
         updater.update_memory.side_effect = arrive
@@ -126,7 +126,7 @@ def test_flush_during_extraction_preserves_forced_drain_on_refresh(method: str) 
             queue.add("later", ["old"])
             getattr(queue, method)()
             if method == "flush_nowait":
-                queue._process_queue()  # The immediate timer fires while busy.
+                queue._process_queue()  # 即时计时器在忙碌时起火。
             queue.add("later", ["new"])
             return True
 

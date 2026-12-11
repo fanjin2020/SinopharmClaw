@@ -74,14 +74,14 @@ class GuardrailMiddleware(AgentMiddleware[AgentState]):
         return context if isinstance(context, dict) else {}
 
     def _build_request(self, request: ToolCallRequest, context: dict) -> GuardrailRequest:
-        # The concrete bound tool object (or None for an unregistered/dynamic
-        # name): provenance is forwarded as provider context, and the object
-        # identity backs the authorization adapter's infrastructure exemption
-        # so a same-named foreign tool can never inherit it.
-        # Local import: a module-level import of deerflow.tools.tool_provenance
-        # pulls in the deerflow.tools package __init__ (builtins → task_tool →
-        # subagents), which is circular while the subagent executor is itself
-        # being imported. At tool-call time the chain is fully initialized.
+        # 混凝土绑定工具对象(或称 None,用
+        # 于未注册/动态名称):出处被转发为提供
+        # 方上下文，对象身份背出授权适配器的基础设
+        # 施豁免，因此同名外用工具永远无法继承。
+        # 本地导入: 模块级导入 deerflow.tools.tool_provenance
+        # 的牵引 deerflow.tools 包件 __
+        # (已建) → task_tool → 子智能体， 其循环性， 而
+        # 子智能体执行器本身正在导入中。 在工具调用时， 链条已完全初始化。
         from deerflow.tools.tool_provenance import tool_provenance_context
 
         tool = getattr(request, "tool", None)
@@ -155,8 +155,8 @@ class GuardrailMiddleware(AgentMiddleware[AgentState]):
             "tool_name": guardrail_request.tool_name,
             "tool_call_id": guardrail_request.tool_call_id,
             "agent_id": guardrail_request.agent_id,
-            # Native subagents do not currently inherit __run_journal; custom
-            # runtimes may still provide one with subagent attribution.
+            # 原生地子智能体目前没有继承_-run_journal;
+            # 自定义运行时间可能仍然提供一个属性子智能体。
             "is_subagent": guardrail_request.is_subagent,
             "user_role": guardrail_request.user_role,
             "allow": decision.allow,
@@ -189,7 +189,7 @@ class GuardrailMiddleware(AgentMiddleware[AgentState]):
         try:
             decision = self.provider.evaluate(gr)
         except GraphBubbleUp:
-            # Preserve LangGraph control-flow signals (interrupt/pause/resume).
+            # 保存 LangGraph 控制-流信号(中断/暂停/再接).
             raise
         except Exception:
             logger.exception("Guardrail provider error (sync)")
@@ -239,7 +239,7 @@ class GuardrailMiddleware(AgentMiddleware[AgentState]):
         try:
             decision = await self.provider.aevaluate(gr)
         except GraphBubbleUp:
-            # Preserve LangGraph control-flow signals (interrupt/pause/resume).
+            # 保存 LangGraph 控制-流信号(中断/暂停/再接).
             raise
         except Exception:
             logger.exception("Guardrail provider error (async)")

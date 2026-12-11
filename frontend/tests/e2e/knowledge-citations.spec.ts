@@ -81,7 +81,7 @@ test("knowledge references open source evidence before and after history reload"
     .getByRole("dialog")
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  // Sources-section links have an ordinary title, without the citation prefix.
+  // 源节链接有一个普通的标题，没有引用前缀。
   const titledSource = source.filter({ hasText: "Safety manual.pdf" }).first();
   await titledSource.click();
   await expect(page.getByRole("dialog")).toContainText(

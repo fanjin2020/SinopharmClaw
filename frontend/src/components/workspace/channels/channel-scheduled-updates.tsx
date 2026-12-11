@@ -7,9 +7,9 @@ import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
 /**
- * Advertise proactive notification capability, not the user's delivery preference.
- * Preferences are managed once in Settings → Notifications. Older backends that
- * omit the capability render no claim about support.
+ * 广告主动通知能力，而不是用户的交付偏好。
+ * 设置 = 通知中管理首选项。 省略此
+ * 能力的旧后端不会对支持提出任何要求。
  */
 export function ChannelScheduledUpdates({
   provider,
@@ -17,7 +17,7 @@ export function ChannelScheduledUpdates({
   className,
 }: {
   provider: Pick<ChannelProvider, "proactive_notifications">;
-  /** False for an app not connected yet: nothing is sent until it is. */
+  /** False 对于一个尚未连接的应用程序:任何信息直到它被发送。 */
   connected?: boolean;
   className?: string;
 }) {

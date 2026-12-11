@@ -206,10 +206,10 @@ class SandboxLeaseManager:
         if binding is None:
             return None, False
         if request_release and binding.release_on_last:
-            # Closing responsibility belongs to the sandbox lifecycle, not to
-            # whichever holder happens to finish last. A normal owner may
-            # leave while a fork/upload borrower is still using the client;
-            # remember its close request until every holder is gone.
+            # 关闭责任属于沙箱使用寿命周期，而不是
+            # 任何持有者最后完成。正常的所有人可能离
+            # 开，而叉/上载借款人仍在使用客户端;
+            # 记住它的亲密请求直到每个持枪者都走了
             self._release_pending_by_sandbox.add(binding.sandbox_id)
         owners = self._owners_by_sandbox.get(binding.sandbox_id)
         if owners is None:
@@ -236,10 +236,10 @@ class SandboxLeaseManager:
         if existing is not None and existing.thread_key != key:
             raise RuntimeError(f"Sandbox lease owner {owner_id!r} cannot move between thread identities")
         if existing is not None and existing.sandbox_id == sandbox_id:
-            # Ownership is monotonic for one execution. A normal owner may
-            # later encounter a fork-restored view, but must not lose its
-            # responsibility to park the provider. A borrowed owner can be
-            # upgraded when it later performs a normal acquisition.
+            # 所有权是单行执行的。 普通所有权人
+            # 以后可能会遇到叉子重置的视图， 但不
+            # 能失去其停放提供方的责任。 借用的
+            # 拥有人以后进行正常的收购时可以升级。
             if release_on_last and not existing.release_on_last:
                 self._bindings_by_owner[owner_id] = _LeaseBinding(
                     sandbox_id=sandbox_id,
@@ -271,9 +271,9 @@ class SandboxLeaseManager:
         them.
         """
         with self._metadata_lock:
-            # An unbound/cancelled acquire still owns cleanup responsibility.
-            # A fork may already have borrowed its client with release_on_last
-            # disabled; preserve the request until that borrower also drains.
+            # 不受约束/取消资格者仍拥有清理责任。
+            # 叉子可能已经用已失效的 release_on_last
+            # 借出客户。保留请求，直到借款人也排出。
             self._release_pending_by_sandbox.add(sandbox_id)
         self._release_if_idle(sandbox_id)
 
@@ -334,8 +334,8 @@ class SandboxLeaseManager:
         with self._observe_client_lifecycle(sandbox_id) as (observation, revision):
             sandbox = self._provider.get(sandbox_id) if allow_unscoped_borrow else self._provider.get_scoped(sandbox_id, thread_id=key[1], user_id=key[0])
             with self._metadata_lock:
-                # A fork's different serializer cannot protect its earlier
-                # lookup from a parent finishing teardown before this bind.
+                # 叉子的不同序列器无法保护它早期的
+                # 取景，使其从父端完成拆解后再绑定。
                 if sandbox is None or observation.revision != revision:
                     return None
                 return self._bind_locked(owner_id, sandbox_id, key, release_on_last=release_on_last)
@@ -394,8 +394,8 @@ class SandboxLeaseManager:
     ) -> str:
         sandbox_id = self._provider.acquire(thread_id, user_id=user_id)
         try:
-            # Observe after acquire: its own inline replacement may legitimately
-            # have torn down the old generation with this same logical id.
+            # 获取后观察:它自己的内置替代可能合
+            # 法地用这个逻辑的ID来撕毁了旧世代。
             binding = self._bind_live_client(owner_id, sandbox_id, key, release_on_last=release_on_last, allow_unscoped_borrow=True)
             if binding is None:
                 raise SandboxClientUnavailableError(sandbox_id)
@@ -420,9 +420,9 @@ class SandboxLeaseManager:
         try:
             sandbox_id = await asyncio.shield(acquire_task)
         except asyncio.CancelledError as cancellation:
-            # Provider implementations commonly offload container startup to a
-            # worker thread, which cannot be stopped by cancelling the awaiter.
-            # Reconcile the result before relinquishing the serializer.
+            # 提供方通常由工人卸下集装箱的启动
+            # 线程，不能通过取消等待者来阻止。
+            # 退取序列器前调取结果。
             try:
                 sandbox_id = await _drain_task_after_cancellation(acquire_task)
             except Exception:
@@ -666,8 +666,8 @@ class SandboxLeaseManager:
                 if sandbox is not None:
                     sandbox.release_command_scope(owner_id)
             finally:
-                # Scope cleanup still uses the client: keep the holder until
-                # it drains, then atomically decide whether parking is pending.
+                # 范围清理仍使用客户端:将持证人保存
+                # 到排出后，再由解剖决定停车是否待决。
                 with self._metadata_lock:
                     binding, release_provider = self._remove_binding_locked(owner_id)
                 if release_provider:
@@ -680,8 +680,8 @@ class SandboxLeaseManager:
         try:
             await asyncio.shield(release_task)
         except asyncio.CancelledError as cancellation:
-            # Complete lifecycle cleanup before allowing cancellation to leave
-            # the agent's finally block.
+            # 完全清除生命周期后，
+            # 允许取消智能体的屏蔽。
             try:
                 await _drain_task_after_cancellation(release_task)
             except Exception:
@@ -794,8 +794,8 @@ def release_sandbox_execution_lease(context: Any) -> None:
     if lease is None:
         return
 
-    # Import lazily so runs that never touch a sandbox do not initialize the
-    # provider during terminal cleanup.
+    # 进口懒惰地，在终端清理过程中，永不
+    # 触碰一沙箱的运行不会初始化提供方。
     from deerflow.sandbox.sandbox_provider import get_sandbox_provider
 
     owner_id, _sandbox_id = lease
@@ -812,10 +812,10 @@ async def release_sandbox_execution_lease_async(context: Any) -> None:
     try:
         await close_sandbox_prewarm_context(context)
     finally:
-        # Disabled/skipped speculation may own no lease while a later real tool
-        # does. Its cleanup can re-raise cancellation after draining, or fail;
-        # neither may bypass that ordinary execution's release. Do not return
-        # from this finally: cancellation must survive even without a binding.
+        # 被禁用/被炒作的投机行为可能不会拥有租赁权，而后来真正的工
+        # 具会这样做。 它的清理可以在排水后重新提出取消，或者失败;
+        # 也不可能绕过普通执行的释放。 请不要从此返
+        # 回 : 即使没有绑定， 取消也必须存活下来。
         lease = _sandbox_execution_lease(context)
         if lease is not None:
             from deerflow.sandbox.sandbox_provider import get_sandbox_provider

@@ -23,8 +23,8 @@ rs.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The composer's model selector is irrelevant to send gating; keep the
-// react-query + network machinery out of the way entirely.
+// 作曲家的模型选择器与发送"吉特"无
+// 关。使反应-克特+网络机械完全远离。
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
     models: [],
@@ -261,9 +261,9 @@ describe("InputBox send gating (runs:create)", () => {
       throw new Error("composer form not rendered");
     }
     fireEvent.submit(form);
-    // PromptInput resolves the submit through a microtask chain (file
-    // conversion promise) before calling onSubmit; flush it so an
-    // ungated composer provably fires and this test is a real guard.
+    // PromptInput 通过微任务链(文件转换承诺)解
+    // 决提交问题，然后调用 onSubmit;冲出它，这样一
+    // 个被加起来的作曲家可以证明是火，这个测试是真正的后卫。
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -296,9 +296,9 @@ describe("InputBox send gating (runs:create)", () => {
   });
 
   it("keeps the base Submit accessible name when send is not denied", () => {
-    // Mirror of the stop-gating regression: the aria-label must be spread
-    // conditionally, never explicitly-undefined, or it clobbers
-    // PromptInputSubmit's default aria-label="Submit".
+    // 停止相向回放的镜: 相向相向标签必须有条件地被传播，
+    // 永远不能明确定义， 或被它分解出
+    // PromptInputSubmit 默认相向标签="屈服".
     renderComposer({ onSubmit: rs.fn() });
 
     const submit = screen.getByRole("button", { name: "Submit" });
@@ -373,7 +373,7 @@ describe("InputBox /goal rejected by the server", () => {
 
       submitForm(container, command);
       await waitFor(() => expect(error).toHaveBeenCalledWith(BUSY));
-      // Let PromptInput settle the submit promise before reading the draft.
+      // 读完草案之前，让我们 PromptInput 完成提交承诺。
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(methods).toEqual([method]);
@@ -385,7 +385,7 @@ describe("InputBox /goal rejected by the server", () => {
   );
 
   it("says a run is still going in zh-CN and keeps the draft", async () => {
-    // useI18n re-reads the locale cookie on mount.
+    // useI18n 重新阅读了上架上的地方饼干。
     document.cookie = "locale=zh-CN; path=/";
     try {
       mockGoalResponses(() => ({
@@ -427,7 +427,7 @@ describe("InputBox /goal rejected by the server", () => {
         }
         calls += 1;
         if (calls === 1) {
-          // Pending until the second submit aborts it.
+          // 直到第二次提交时中止。
           return new Promise<Response>((_resolve, reject) => {
             init?.signal?.addEventListener("abort", () =>
               reject(new DOMException("aborted", "AbortError")),
@@ -449,7 +449,7 @@ describe("InputBox /goal rejected by the server", () => {
     await waitFor(() => expect(calls).toBe(1));
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() => expect(calls).toBe(2));
-    // The stale first request leaves the composer to the second one.
+    // 被打倒的第一个请求将作曲者留给了第二个。
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(draft()).toBe("/goal clear");
 

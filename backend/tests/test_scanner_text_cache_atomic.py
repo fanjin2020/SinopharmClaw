@@ -12,7 +12,7 @@ import pytest
 
 @pytest.fixture
 def scanner():
-    # Import after the autouse fixtures initialize the runtime package.
+    # 自动使用后导入测试夹具，初始化运行时包。
     from deerflow.workspace_changes import scanner
 
     return scanner
@@ -88,8 +88,8 @@ def test_cache_text_file_returns_a_complete_entry(tmp_path, scanner):
     returned = scanner._cache_text_file("a,b\n1,2\n", virtual_path, cache_dir)
 
     assert Path(returned).read_text(encoding="utf-8") == "a,b\n1,2\n"
-    # The key is derived from the virtual path, so a partial entry would be served
-    # as the file's content on every later read.
+    # 密钥出自虚拟路径，因此在以后每读一次
+    # 时，都会提供部分条目作为文件的内容。
     assert Path(returned).name == hashlib.sha256(virtual_path.encode()).hexdigest()
 
 
@@ -125,6 +125,6 @@ def test_cache_entry_survives_a_failed_publish(tmp_path, monkeypatch, scanner):
     with pytest.raises(OSError):
         scanner._cache_text_file("new body", virtual_path, cache_dir)
 
-    # A truncating write would have emptied the entry before failing, and the
-    # caller serves this path as the file's content on every later read.
+    # 短写在失败前会将条目清空，调用者会在以后
+    # 的每一个读取中将这个路径作为文件的内容。
     assert entry.read_text(encoding="utf-8") == "previous body"

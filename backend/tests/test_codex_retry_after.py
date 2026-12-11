@@ -29,7 +29,7 @@ def _status_error(status: int, headers: dict[str, str] | None = None) -> httpx.H
 
 
 # ---------------------------------------------------------------------------
-# The helper
+# 帮手
 # ---------------------------------------------------------------------------
 
 
@@ -66,14 +66,14 @@ def test_unusable_hints_fall_back_to_the_local_schedule(value: str):
 
 
 def test_a_negative_hint_clamps_to_zero_like_the_claude_provider():
-    # utils.retry_after treats a finite negative value as 0 rather than dropping the hint;
-    # the Codex provider now shares that contract instead of inventing its own.
+    # utils.retry_after 将有限负值视为0而不是去掉提示;
+    # 代码提供方现在分享这份合同，而不是自己发明。
     error = _status_error(429, {"Retry-After": "-3"})
     assert _calc_backoff_ms(2, error) == 0
 
 
 def test_a_hint_beyond_the_bound_falls_back_to_the_local_schedule():
-    # 25 hours, one past the 24h bound.
+    # 25小时，一个经过24小时的束缚。
     error = _status_error(429, {"Retry-After": str(25 * 60 * 60)})
     assert _calc_backoff_ms(1, error) == 2000
 
@@ -142,7 +142,7 @@ def test_http_dates_are_not_accepted_as_millisecond_hints(fixed_clock):
 
 
 # ---------------------------------------------------------------------------
-# The loop, through the public model surface
+# 环路，通过公共模型表面
 # ---------------------------------------------------------------------------
 
 

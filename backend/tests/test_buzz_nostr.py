@@ -103,7 +103,7 @@ def test_tag_values_extracts_all_matching_tags():
     assert buzz_nostr.tag_values(ev, "t") == []
 
 
-# -- FINDING 4 (review): inbound events must be authenticated, not trusted --------
+# -- FINDING )4 (审查):入境事件必须经过认证，不可信 -- -- -- -- --
 
 
 def _signed(content="hello buzz", created_at=1700000005):
@@ -155,11 +155,11 @@ def test_verify_event_rejects_an_id_borrowed_from_another_signed_event():
         "not-an-event",
         [],
         {},
-        {"pubkey": PK3_HEX},  # everything else missing
-        {"pubkey": PK3_HEX, "created_at": 1, "kind": 9, "tags": [], "content": "x", "id": "aa", "sig": "bb"},  # short hex
-        {"pubkey": "zz" * 32, "created_at": 1, "kind": 9, "tags": [], "content": "x", "id": "11" * 32, "sig": "22" * 64},  # non-hex pubkey
+        {"pubkey": PK3_HEX},  # 其他的都不见了
+        {"pubkey": PK3_HEX, "created_at": 1, "kind": 9, "tags": [], "content": "x", "id": "aa", "sig": "bb"},  # 短六进制
+        {"pubkey": "zz" * 32, "created_at": 1, "kind": 9, "tags": [], "content": "x", "id": "11" * 32, "sig": "22" * 64},  # 非hex 阴道
         {"pubkey": PK3_HEX, "created_at": "1700000000", "kind": 9, "tags": [], "content": "x", "id": "11" * 32, "sig": "22" * 64},  # str created_at
-        {"pubkey": PK3_HEX, "created_at": 1, "kind": True, "tags": [], "content": "x", "id": "11" * 32, "sig": "22" * 64},  # bool kind
+        {"pubkey": PK3_HEX, "created_at": 1, "kind": True, "tags": [], "content": "x", "id": "11" * 32, "sig": "22" * 64},  # 嘘，有点
         {"pubkey": PK3_HEX, "created_at": 1, "kind": 9, "tags": "not-a-list", "content": "x", "id": "11" * 32, "sig": "22" * 64},
         {"pubkey": PK3_HEX, "created_at": 1, "kind": 9, "tags": [], "content": None, "id": "11" * 32, "sig": "22" * 64},
     ],

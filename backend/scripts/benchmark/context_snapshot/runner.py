@@ -111,7 +111,7 @@ class Transport:
             if isinstance(cached, int):
                 entry["usage"]["prompt_tokens_details"] = {"cached_tokens": cached}
         except (ValueError, AttributeError, TypeError):
-            pass  # Missing/unparseable usage remains explicitly incomplete.
+            pass  # 缺乏/无法使用的情况仍然明显不完整。
 
 
 async def run_one(case, arm, repetition, output, config, provider):
@@ -211,7 +211,7 @@ async def run_one(case, arm, repetition, output, config, provider):
         finally:
             CURRENT_MODEL.reset(token)
     except Exception as exc:
-        error_type = type(exc).__name__  # Provider exceptions may contain endpoint/key values.
+        error_type = type(exc).__name__  # 提供方例外可能包含端点/键值。
     finally:
         elapsed = time.perf_counter() - start
         if transport.stage == "lead_dispatch":
@@ -238,7 +238,7 @@ async def run_one(case, arm, repetition, output, config, provider):
         "acceptance_criteria_added": bool(dispatch and dispatch.get("acceptance_criteria")),
     }
     row["clean_success"] = clean_success(row)
-    # Full dispatch / grades stay in the ignored local output, outside public rows.
+    # 全速发/分数留在被忽略的本地输出，在公共行外。
     (directory / "details.json").write_text(json.dumps({"dispatch": dispatch, "grade": grade, "first_grade": first_grade, "events": events}, indent=2), encoding="utf-8")
     (directory / "calls.json").write_text(json.dumps(transport.calls, indent=2), encoding="utf-8")
     (directory / "result.json").write_text(json.dumps(row, indent=2), encoding="utf-8")
@@ -252,7 +252,7 @@ async def run_live(args):
         raise ValueError("Set CONTEXT_SNAPSHOT_BASE_URL and CONTEXT_SNAPSHOT_MODEL; API key is optional for keyless endpoints")
     config = load_config(args.config)
     output = args.output_dir.resolve()
-    output.mkdir(parents=True, exist_ok=False)  # Never mix runs or overwrite failures.
+    output.mkdir(parents=True, exist_ok=False)  # 绝不混合运行或覆盖失败。
     (output / ".gitignore").write_text("*\n", encoding="utf-8")
     selected = [case for case in CASES if not args.cases or case.name in args.cases]
     jobs = [(case, arm, rep) for rep in range(args.repetitions) for case in selected for arm in DISPATCH_POLICIES]
@@ -283,7 +283,7 @@ async def run_live(args):
     with patch.dict(os.environ, env):
         import deerflow.subagents.executor as executor_module
 
-        # Scope instrumentation to this standalone run and restore it afterward.
+        # 范围仪器化，用于此独立运行，并在之后恢复。
         with patch.object(executor_module, "create_chat_model", side_effect=lambda *a, **kw: CURRENT_MODEL.get()), patch.object(executor_module, "build_tracing_callbacks", return_value=[]):
             semaphore = asyncio.Semaphore(config["concurrency"])
 

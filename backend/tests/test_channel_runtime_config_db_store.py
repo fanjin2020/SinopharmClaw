@@ -82,7 +82,7 @@ def _write_legacy(path: Path, data: object) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
-# -- storage ---------------------------------------------------------------
+# ——存 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_saved_config_round_trips_and_is_encrypted_at_rest(session_factory):
@@ -121,7 +121,7 @@ def test_concurrent_saves_from_two_instances_each_get_their_own_version(session_
     with ThreadPoolExecutor(max_workers=2) as pool:
         versions = [version for batch in pool.map(save_many, ["a", "b"]) for version in batch]
 
-    # The upsert serializes on the row: no save is lost and no version is handed out twice.
+    # 上行上行序列:没有保存丢失，也没有两次发布版本。
     assert sorted(versions) == list(range(1, 21))
     assert repo.versions() == {"slack": 20}
 
@@ -134,7 +134,7 @@ def test_disconnect_is_a_plaintext_tombstone_without_secrets(session_factory):
 
     row = _row(session_factory, "feishu")
     assert (row.disconnected, row.config_ciphertext) == (True, None)
-    # The tombstone needs no key: it still suppresses a config.yaml block when the key is unavailable.
+    # 墓碑不需要钥匙:当钥匙没有时，它仍然压制一个 config.yaml 块。
     assert _store(session_factory, cipher=None).load_all() == {"feishu": TOMBSTONE}
 
 
@@ -180,7 +180,7 @@ def test_without_a_cipher_credentials_are_refused_not_stored_in_plaintext(sessio
     assert _store(session_factory, cipher=_cipher()).can_store_credentials is True
 
 
-# -- one-time import of runtime-config.json --------------------------------
+# --一次性进口 runtime-config.json -.
 
 
 def test_import_moves_the_plaintext_file_into_the_table_and_deletes_it(session_factory, tmp_path):
@@ -205,7 +205,7 @@ def test_import_keeps_rows_already_in_the_table(session_factory, tmp_path):
 
     assert store.import_legacy_json() == 1
 
-    # The table is newer than the file for every provider it already has; the rest is imported.
+    # 表格比它已经拥有的每个文件提供方更新。其余的则被导入。
     assert store.load_all() == {"slack": SLACK, "telegram": {"enabled": True, "bot_token": "t"}}
     assert store.versions() == {"slack": 1, "telegram": 1}
     assert not legacy.exists()
@@ -217,7 +217,7 @@ def test_replicas_importing_the_same_file_neither_duplicate_nor_fail(session_fac
     _write_legacy(legacy, {"slack": SLACK})
 
     assert _store(session_factory, cipher=cipher, legacy_path=legacy).import_legacy_json() == 1
-    # The peer finds the file gone (and would find the row present).
+    # 同行发现文件已丢失( 并且会发现行存在)。
     assert _store(session_factory, cipher=cipher, legacy_path=legacy).import_legacy_json() == 0
     _write_legacy(legacy, {"slack": SLACK})
     assert _store(session_factory, cipher=cipher, legacy_path=legacy).import_legacy_json() == 0
@@ -271,7 +271,7 @@ def test_no_legacy_file_is_a_no_op(session_factory, tmp_path):
     assert _store(session_factory, cipher=_cipher()).import_legacy_json() == 0
 
 
-# -- selection -------------------------------------------------------------
+# -- 选择 --
 
 
 def _app_config(tmp_path, backend: str) -> AppConfig:

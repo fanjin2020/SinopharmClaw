@@ -36,10 +36,10 @@ from deerflow.config.file_signature import get_config_signature
 
 _MISSING = object()
 
-# Module globals that hold cache state. Snapshotted and restored around every
-# test so an initialized cache — or an asyncio lock bound to a closed loop —
-# cannot leak between tests. ``_config_mtime`` is the pre-fix global name and is
-# tracked too so the same fixture works when the source fix is reverted.
+# 模块全局性， 拥有缓存状态。 抓取并恢复了每个测试， 因此初始
+# 化缓存 — 或绑入闭环的 Ayncio 锁 — 无法在测试之间
+# 泄露。 ``_config_mtime`` 是前缀全局名称， 并
+# 且被跟踪到同样的位置测试夹具当源修复被恢复时， 工作会起作用。
 _TRACKED_GLOBALS = (
     "_mcp_tools_cache",
     "_cache_initialized",
@@ -94,14 +94,14 @@ def cache_globals():
     ):
         if hasattr(cache_module, name):
             setattr(cache_module, name, None)
-    # threading.Lock is safe across threads and does not bind to event loops,
-    # so each test gets fresh coordination state for isolation.
+    # threading.Lock 横跨线程是安全的，并且不与
+    # 事件回路相接，因此每次测试都会得到新的协调状态来进行隔离。
     cache_module._init_lock = threading.RLock()
     cache_module._init_condition = threading.Condition(cache_module._init_lock)
     cache_module._initializing_generation = None
     cache_module._cache_generation = 0
-    # ``_has_mcp_reconciliation_state`` now also counts durable-only deployment
-    # bindings, so "never initialized" requires a fresh pool singleton too.
+    # ``_has_mcp_reconciliation_state`` 现
+    # 在也算作持久-唯一部署的绑定，因此"从未初始化"也要求有新鲜的池子单通。
     from deerflow.mcp.session_pool import reset_session_pool
 
     reset_session_pool()
@@ -182,7 +182,7 @@ def test_initialize_records_path_and_signature(cache_globals, monkeypatch, tmp_p
     mtime, size, digest = cache_module._config_signature
     assert mtime == cfg.stat().st_mtime
     assert size == cfg.stat().st_size
-    assert isinstance(digest, str) and len(digest) == 64  # sha256 hexdigest
+    assert isinstance(digest, str) and len(digest) == 64  # 沙256六级
 
 
 def test_same_mtime_content_change_is_stale(cache_globals, monkeypatch, tmp_path):
@@ -194,7 +194,7 @@ def test_same_mtime_content_change_is_stale(cache_globals, monkeypatch, tmp_path
 
     _write_extensions_config(cfg, {"srv1": _server(), "srv2": _server("uvx")})
     os.utime(cfg, (recorded_mtime, recorded_mtime))
-    assert cfg.stat().st_mtime == recorded_mtime  # guard: mtime truly unchanged
+    assert cfg.stat().st_mtime == recorded_mtime  # 守护: 时间真的没有变化
 
     assert cache_module._is_cache_stale() is True
 
@@ -209,7 +209,7 @@ def test_backward_mtime_content_change_is_stale(cache_globals, monkeypatch, tmp_
     _write_extensions_config(cfg, {"different": _server()})
     older = recorded_mtime - 100
     os.utime(cfg, (older, older))
-    assert cfg.stat().st_mtime < recorded_mtime  # guard: mtime went backward
+    assert cfg.stat().st_mtime < recorded_mtime  # 守护: mtime 退后
 
     assert cache_module._is_cache_stale() is True
 
@@ -224,10 +224,10 @@ def test_config_path_switch_is_stale(cache_globals, monkeypatch, tmp_path):
 
     _write_extensions_config(cfg_b, {"totally": _server("uvx")})
     older = recorded_mtime - 50
-    os.utime(cfg_b, (older, older))  # a DIFFERENT file, mtime <= recorded
+    os.utime(cfg_b, (older, older))  # a DIFFERENT 文件， mtime QQ录入
 
-    # The resolver now points at cfg_b (e.g. DEER_FLOW_EXTENSIONS_CONFIG_PATH
-    # was repointed, or default resolution now finds a different file).
+    # 解析器现在点到 cfg_b e.g. DEER_FLOW_EXTENSIONS_CONFIG_PATH
+    # 被重新点到，或者默认解析现在找到一个不同的文件。
     monkeypatch.setattr(
         ExtensionsConfig,
         "resolve_config_path",
@@ -274,10 +274,10 @@ def test_same_mtime_same_size_swap_is_stale(cache_globals, monkeypatch, tmp_path
     recorded_mtime = cfg.stat().st_mtime
     recorded_size = cfg.stat().st_size
 
-    _write_extensions_config(cfg, {"srv9": _server()})  # same-length key swap
+    _write_extensions_config(cfg, {"srv9": _server()})  # 同长密钥互换
     os.utime(cfg, (recorded_mtime, recorded_mtime))
-    assert cfg.stat().st_mtime == recorded_mtime  # guard: mtime truly unchanged
-    assert cfg.stat().st_size == recorded_size  # guard: size truly unchanged too
+    assert cfg.stat().st_mtime == recorded_mtime  # 守护: 时间真的没有变化
+    assert cfg.stat().st_size == recorded_size  # 守护:大小也完全不变
 
     assert cache_module._is_cache_stale() is True
 
@@ -310,9 +310,9 @@ def test_config_deleted_after_init_is_not_stale(cache_globals, monkeypatch, tmp_
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
     _initialize_against(monkeypatch, cfg)
-    assert cache_module._config_signature is not None  # guard: had a real signature
+    assert cache_module._config_signature is not None  # 守护: 拥有真正的签名
 
-    cfg.unlink()  # the config file is deleted entirely, not just edited
+    cfg.unlink()  # 配置文件被完全删除， 而不仅仅是编辑
     monkeypatch.setattr(
         ExtensionsConfig,
         "resolve_config_path",
@@ -345,14 +345,14 @@ def test_config_deleted_after_init_via_real_env_resolution_does_not_raise(cache_
     """
     cfg = tmp_path / "extensions_config.json"
     _write_extensions_config(cfg, {"srv1": _server()})
-    _initialize_against(monkeypatch, cfg)  # sets DEER_FLOW_EXTENSIONS_CONFIG_PATH=cfg
-    assert cache_module._config_signature is not None  # guard: had a real signature
+    _initialize_against(monkeypatch, cfg)  # 套数 DEER_FLOW_EXTENSIONS_CONFIG_PATH =cfg
+    assert cache_module._config_signature is not None  # 守护: 拥有真正的签名
 
-    cfg.unlink()  # config deleted; env var still points at the now-missing path
+    cfg.unlink()  # 配置已删除。 env var 仍然指向现在缺失的路径
 
-    # Must not raise, and must report "not stale" (fail-soft: keep serving the
-    # last-known-good MCP tools), matching the deliberate contract in
-    # test_config_deleted_after_init_is_not_stale above.
+    # 不得加高，并必须报告"不收低"(fault-soft:继续服务于最后已
+    # 知的好 MCP 工具),与上文
+    # test_config_deleted_after_init_is_not_stale 中的故意合同相匹配。
     assert cache_module._is_cache_stale() is False
 
 
@@ -554,8 +554,8 @@ def test_config_change_during_initialization_reconciles_in_place_for_same_server
         async def __aexit__(self, *_exc) -> None:
             return None
 
-    # The pool must stay real (its binding epochs are reconciled in place), so
-    # replace only the transport that would spawn ``npx``.
+    # 池子必须真实(其捆绑的时代已经就位),因
+    # 此只取而代之的是产卵运输 ``npx``.
     monkeypatch.setattr("langchain_mcp_adapters.sessions.create_session", FakeSessionCm)
 
     real_reset_session_pool = session_pool_module.reset_session_pool
@@ -601,7 +601,7 @@ def test_config_change_during_initialization_reconciles_in_place_for_same_server
         assert loaded_sessions[0] is not loaded_sessions[1]
         assert loaded_sessions[0].command == "npx"
         assert loaded_sessions[1].command == "uvx"
-        # The epoch that carried the superseded connection is no longer current.
+        # 带有被取代的连接的时代已经不再流传了。
         assert old_pool._bindings[("deployment", "same")] is not installed_bindings[0]
         assert old_pool._bindings[("deployment", "same")].fingerprint != installed_bindings[0].fingerprint
         assert cache_module._cache_initialized is True
@@ -649,8 +649,8 @@ def test_superseded_initializer_cannot_seed_replacement_pool(cache_globals, monk
         release = asyncio.Event()
 
         async def _gated_get_mcp_tools(*args, **kwargs):
-            # Gate after the cache prologue so the test can supersede the claim
-            # while discovery still holds the config revision it read for G0.
+            # 缓存预告后门， 测试可以取代请求，
+            # 而发现仍然保留它读取的配置修订 G0。
             entered.set()
             await release.wait()
             return await real_get_mcp_tools_by_server(*args, **kwargs)
@@ -672,16 +672,16 @@ def test_superseded_initializer_cannot_seed_replacement_pool(cache_globals, monk
         assert await asyncio.wait_for(stale, 1) == []
         assert cache_module._cache_initialized is False
 
-        # The successor must initialize against a pool the stale claim never
-        # touched; poisoning it here previously raised StaleMCPBindingError and
-        # left the cache permanently uninitialized.
+        # 继任者必须先从一个从未触及过的 stale 主张的
+        # 池中开始。 将它毒死在这里， 之前提出
+        # StaleMCPBindingError, 并永久地离开缓存。
         assert await asyncio.wait_for(cache_module.initialize_mcp_tools(), 5) == []
         assert cache_module._cache_initialized is True
 
         new_pool = session_pool_module.get_session_pool()
         assert new_pool is not old_pool
-        # The replacement pool holds exactly the successor's own revision; the
-        # superseded claim never seeded it with the config it read.
+        # 替换池完全保留了继任者自己的修订。被
+        # 取代的索赔从未用它读取的配置来引申。
         assert new_pool._bindings[("deployment", "A")].fingerprint == normalized_connection_fingerprint({"transport": "stdio", "command": "new-cmd", "args": []})
         assert set(new_pool._bindings) == {("deployment", "A")}
 
@@ -762,8 +762,8 @@ def test_automatic_stale_invalidation_retires_session_pool_before_reinitializing
         result = cache_module.get_cached_mcp_tools()
 
         assert result == ["new-tools"]
-        # The pool singleton is preserved: automatic invalidation retires only
-        # the server whose connection identity changed, not every session.
+        # 池单通被保存:自动失效只退役连接身
+        # 份已改变的服务器，而不是每个会话。
         assert loaded_pools == [old_pool]
         assert session_pool_module.get_session_pool() is old_pool
         assert cache_module._cache_initialized is True
@@ -789,8 +789,8 @@ def test_reset_mcp_tools_cache_retires_session_pool_before_releasing_initializer
         return ["race-tools"]
 
     def _reset_with_concurrent_initializer():
-        # This simulates the old interleaving: a cache waiter starts exactly
-        # while reset_mcp_tools_cache() is retiring the session-pool singleton.
+        # 这模拟了旧的互离:一个缓存服务员在
+        # reset_mcp_tools_cache 退休时恰好开始使用会话池单通。
         race_results.append(asyncio.run(cache_module.initialize_mcp_tools()))
         return real_reset_session_pool()
 
@@ -800,10 +800,10 @@ def test_reset_mcp_tools_cache_retires_session_pool_before_releasing_initializer
     try:
         cache_module.reset_mcp_tools_cache()
 
-        # The racing initializer should see the still-valid old cache and avoid
-        # rebuilding tools until the pool has been swapped. Pre-fix, cache state
-        # was cleared first, so this race loaded and published wrappers against
-        # ``old_pool`` just before the singleton was replaced.
+        # 赛事初始化器应该看到仍然有效的旧缓存并避
+        # 免重建工具，直到池被交换。前置，缓存状
+        # 态被先清除，因此本次比赛在被替换前就装入
+        # 并公布了包装 ``old_pool``.
         assert race_results == [["cached-tools"]]
         assert loaded_pools == []
         assert cache_module._cache_initialized is False
@@ -854,12 +854,12 @@ def test_cancelled_initializer_releases_generation_claim(cache_globals, monkeypa
 
 
 # ---------------------------------------------------------------------------
-# Effective-MCP-config invalidation
+# 有效- MCP - 配置无效
 #
-# ``extensions_config.json`` carries both ``mcpServers`` and ``skills``, and the
-# cache signature covers the whole file. Before this fix any skill edit closed
-# every pooled MCP session even though no MCP server changed. These tests pin
-# the narrowed contract: only the effective MCP slice may retire MCP state.
+# ``extensions_config.json`` 既带有
+# ``mcpServers``,也包含 ``skills``,缓存签名覆盖整个文件。在这之
+# 前，任何技能编辑都会关闭每场集合会话 MCP,即使没有 MCP 服务器改变。
+# 这些测试将缩小的合同钉上:只有有效 MCP 的切片可以退休 MCP 状态。
 # ---------------------------------------------------------------------------
 
 
@@ -1077,8 +1077,8 @@ def test_refresh_retires_cache_when_last_server_is_disabled(cache_globals, monke
         assert cache_module._cache_initialized is False
         assert cache_module._mcp_tools_cache is None
         assert cache_module._mcp_config_snapshot is None
-        # The pool singleton and every other binding stay alive; the last
-        # deployment stdio server is the only one tombstoned.
+        # 游泳池单子和所有其他捆绑物都活下来。最后部
+        # 署的stdio服务器是唯一一块被打入墓碑的。
         assert get_session_pool() is old_pool
         assert closed == []
         assert old_pool._bindings[("deployment", "srv1")].fingerprint is None
@@ -1221,10 +1221,10 @@ def test_initialization_hands_the_snapshotted_config_to_discovery(cache_globals,
 
     async def _fake_tools(*, extensions_config, session_pool=None):
         seen["command"] = extensions_config.mcp_servers["srv1"].command
-        # Discovery must run against the pool this generation captured, never a
-        # singleton re-resolved after the claim.
+        # 发现者必须和这代人抓走的池子相对抗，
+        # 在索赔后，一个单吨都无法重新解决。
         seen["pool"] = session_pool
-        # A transient flip to Y and back to X must not invalidate X-built tools.
+        # 切换到Y并返回到X时，不得使X所建工具失效。
         _write_extensions_config(cfg, {"srv1": _server("uvx")})
         _write_extensions_config(cfg, {"srv1": _server("npx")})
         return ["loaded-tools"]
@@ -1487,9 +1487,9 @@ class TestLazyInitializationFailure:
         assert cache_module._cache_initialized is False
         logged = [record for record in caplog.records if record.name == "deerflow.mcp.cache" and record.levelname == "ERROR"]
         assert len(logged) == 1
-        # The failure must be attributed to the discovery error by type, never to
-        # a misleading asyncio loop error -- and the raw message is deliberately
-        # not emitted because it can carry resolved credentials.
+        # 失败必须归咎于按类型分类的发现错误，绝不是由
+        # 于误导性Ayncio环形错误 -- -- 原始
+        # 信息是故意不发出的，因为它能够携带解决凭据。
         assert "RuntimeError" in logged[0].getMessage()
         assert "discovery failed" not in logged[0].getMessage()
 
@@ -1504,13 +1504,13 @@ class TestLazyInitializationFailure:
 
         assert len(calls) == 1
         assert cache_module._cache_initialized is False
-        # The logged failure must be the discovery error, not a misleading
-        # "asyncio.run() cannot be called from a running event loop".
+        # 被登录的失败必须是发现错误，而不是误导"
+        # asyncio.run ())不能从运行的事件循环中调用".
         logged = [record for record in caplog.records if record.name == "deerflow.mcp.cache" and record.levelname == "ERROR"]
         assert len(logged) == 1
-        # The failure must be attributed to the discovery error by type, never to
-        # a misleading asyncio loop error -- and the raw message is deliberately
-        # not emitted because it can carry resolved credentials.
+        # 失败必须归咎于按类型分类的发现错误，绝不是由
+        # 于误导性Ayncio环形错误 -- -- 原始
+        # 信息是故意不发出的，因为它能够携带解决凭据。
         assert "RuntimeError" in logged[0].getMessage()
         assert "discovery failed" not in logged[0].getMessage()
 
@@ -1529,8 +1529,8 @@ class TestLazyInitializationFailure:
         outcome: dict[str, object] = {}
 
         def _worker():
-            # ``Thread.join`` does not propagate exceptions: capture them so a
-            # regression surfaces its real traceback instead of a bare KeyError.
+            # ``Thread.join`` 并不宣传例外:捕捉到例外，
+            # 这样回归就会浮出真正的回溯而不是一赤裸 KeyError.
             try:
                 with pytest.raises(RuntimeError):
                     asyncio.get_event_loop()

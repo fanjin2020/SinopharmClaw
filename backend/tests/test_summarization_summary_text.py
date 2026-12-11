@@ -61,8 +61,8 @@ class _RecordingSummaryModel(_StaticChatModel):
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         self.prompts.append("\n".join(str(getattr(message, "content", message)) for message in messages))
         if self.vary_responses:
-            # Coverage tests must observe each input rather than exercising the
-            # separately tested exact-prompt/no-op cache with repetitive padding.
+            # 覆盖测试必须观察每一份输入，而不是使用重复的
+            # 粘贴来单独进行精确的-即时/不公开缓存测试。
             return ChatResult(generations=[ChatGeneration(message=AIMessage(content=f"summary step {len(self.prompts)}"))])
         return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
 

@@ -82,8 +82,8 @@ async def test_memory_event_store_defensively_rechecks_message_category():
         content={"type": "ai", "content": "no longer a message"},
         metadata={"caller": "lead_agent"},
     )
-    # Receipts are detached snapshots now. Corrupt the private shared row
-    # deliberately so this test still exercises the defensive category recheck.
+    # 接收是现在的脱开快照。 故意损坏私有共享行，
+    # 因此本次测试仍然进行防御类的重新检查。
     store._messages_by_run["t1"]["r1"][1]["category"] = "trace"
 
     assert await store.get_last_visible_ai_seq_by_run("t1", {"r1"}) == {"r1": expected["seq"]}
@@ -188,8 +188,8 @@ async def test_run_manager_prefers_latest_in_memory_regenerate_status():
         metadata={"regenerate_from_run_id": "source"},
     )
     manager = RunManager(store=store)
-    # Simulate the same logical run being newer in memory than its persisted
-    # successful snapshot.
+    # 模拟在记忆中比其持续的成
+    # 功快照更新的同一逻辑运行。
     persisted = await manager.get("regen")
     assert persisted is not None
     manager._runs["regen"] = persisted

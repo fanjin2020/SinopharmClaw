@@ -7,7 +7,7 @@ export type MCPServerDefinitionErrorCode =
   | "emptyServerMap"
   | "serverConfigNotObject";
 
-/** A pasted definition that is not a usable `mcpServers` map. */
+/** 粘贴定义，不能使用 `mcpServers` 地图。 */
 export class MCPServerDefinitionError extends Error {
   readonly code: MCPServerDefinitionErrorCode;
   readonly serverName?: string;
@@ -37,7 +37,7 @@ function isWrappedServerMap(value: Record<string, unknown>): value is Record<
   return candidates.length === 0 || candidates.every(isPlainObject);
 }
 
-/** Serialize one existing server into the same copy-paste format the parser accepts. */
+/** 将一个已有的服务器序列化， 并输入解析器接受的相同复制- 粘贴格式。 */
 export function formatMCPServerDefinition(
   name: string,
   config: MCPServerConfig,
@@ -46,15 +46,15 @@ export function formatMCPServerDefinition(
 }
 
 /**
- * Parse the JSON block an MCP server publishes in its own README.
+ * 解析 JSON 块 a MCP 服务器自行发布 README.
  *
- * Both the wrapped form (`{"mcpServers": {...}}`, what servers document and
- * what `extensions_config.json` stores) and a bare name-to-config map are
- * accepted, so a copied snippet works either way.
+ * 包式 `{"mcpServers": {...}}`,什么服务器文
+ * 档和什么 `extensions_config.json` 存储以及
+ * 一个赤名到相像的地图都被接受，所以复制的片段不管用哪种方式都有效。
  *
- * Only the shape needed to merge the entry into the config map is checked
- * here; transport, command allowlist, and argument screening are enforced by
- * the Gateway, which is the boundary that has to hold regardless of client.
+ * 这里只检查合并到配置图中所需的形状。 传
+ * 输，命令允许列表， 和参数筛选由网关执行，
+ * 这是无论客户端如何都必须持有的边界。
  */
 export function parseMCPServerDefinition(
   input: string,
@@ -75,8 +75,8 @@ export function parseMCPServerDefinition(
     throw new MCPServerDefinitionError("rootNotObject");
   }
 
-  // A bare server is allowed to be named `mcpServers`. Treat that key as the
-  // wrapper only when its value itself looks like a name-to-config map.
+  // 允许将一个空服务器命名 `mcpServers`。 只有在该
+  // 密钥的值本身看起来像一个名到名的映射时， 才将该密钥当作包件。
   const servers = isWrappedServerMap(parsed) ? parsed.mcpServers : parsed;
 
   const entries = Object.entries(servers);
@@ -89,9 +89,9 @@ export function parseMCPServerDefinition(
       if (!isPlainObject(config)) {
         throw new MCPServerDefinitionError("serverConfigNotObject", name);
       }
-      // Servers are enabled on add: a definition the operator just pasted is
-      // one they want running, and an entry that silently lands disabled reads
-      // as a failed add. An explicit `enabled` in the snippet still wins.
+      // 服务器启用在添加上: 刚粘贴的操作员定义是他们想要运
+      // 行的定义， 而一个默默地降落的禁用项读作失败的添加。
+      // 片段中的一个明文 `enabled` 仍然获胜。
       return [
         name,
         {

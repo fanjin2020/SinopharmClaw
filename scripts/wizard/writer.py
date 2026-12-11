@@ -27,7 +27,7 @@ def _project_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-# ── .env helpers ──────────────────────────────────────────────────────────────
+# .env 帮助者。
 
 def read_env_file(env_path: Path) -> dict[str, str]:
     """Parse a .env file into a dict (ignores comments and blank lines)."""
@@ -73,7 +73,7 @@ def write_env_file(env_path: Path, pairs: dict[str, str]) -> None:
     env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
 
 
-# ── config.yaml helpers ───────────────────────────────────────────────────────
+# ── config.yaml 帮助者 QQ
 
 def _yaml_dump(data: Any) -> str:
     return yaml.safe_dump(data, default_flow_style=False, allow_unicode=True, sort_keys=False)
@@ -155,9 +155,9 @@ def _make_model_config_name(model_name: str) -> str:
     YAML-friendly identifier (e.g. "google/gemini-2.5-pro" → "gemini-2-5-pro",
     "gpt-5.4" → "gpt-5-4", "deepseek-v4-pro" → "deepseek-v4-pro").
     """
-    # Take only the last path component for namespaced models (e.g. "org/model-name")
+    # 只取命名空间模型的最后路径组件 e.g. "org/model-name")
     base = model_name.split("/")[-1]
-    # Replace dots with hyphens so "gpt-5.4" → "gpt-5-4"
+    # 将点用连字符替换为“gpt-5.4”-“gpt-5-4”
     return base.replace(".", "-")
 
 
@@ -278,7 +278,7 @@ def write_config_yaml(
     channel_connection_providers: list[str] | None = None,
 ) -> None:
     """Write (or overwrite) config.yaml with a minimal working configuration."""
-    # Read config_version from config.example.yaml if present
+    # 读取 config_version,如果有的话，读取 config.example.yaml
     config_version = 5
     example_path = config_path.parent / "config.example.yaml"
     if example_path.exists():

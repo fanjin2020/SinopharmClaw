@@ -44,8 +44,8 @@ T = TypeVar("T")
 DEFAULT_IMAGE = "python:3.12-slim"
 _BOX_NAME_PREFIX = "deer-flow-boxlite-"
 _NO_ACTIVE_IDENTITY = object()
-# DeerFlow's virtual prefixes, materialised on the box rootfs at start so the
-# Sandbox file APIs (which address /mnt/user-data/...) resolve natively.
+# DeerFlow 的虚拟前缀，在开始时被实现于框根f上，因此沙箱文
+# 件API(地址 /mnt/user-data/... )以本土解析。
 _VIRTUAL_DIRS = (
     f"{VIRTUAL_PATH_PREFIX}/workspace",
     f"{VIRTUAL_PATH_PREFIX}/uploads",
@@ -123,11 +123,11 @@ class _EventLoopThread:
         try:
             return future.result(timeout)
         except TimeoutError:
-            # If the bridge wait itself timed out, stop the loop-affine
-            # operation instead of letting it keep mutating the sandbox after
-            # the synchronous caller has already observed a timeout. A
-            # coroutine that completed by raising its own TimeoutError is
-            # already done and must not be reclassified here.
+            # 如果桥本身等待超时，则停止环生法
+            # 操作，而不是让它在同步调用者已经观
+            # 察到超时后继续变换沙箱。 由自升
+            # 完成的管弦管 TimeoutError
+            # 已经完成，在此不可重分类。
             if not future.done():
                 future.cancel()
             raise
@@ -207,7 +207,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
         """
         return derive_sandbox_scope_token(user_id=user_id, thread_id=thread_id)
 
-    # ── Provider ────────────────────────────────────────────────────────
+    # ── 提供方 ────────────────────────────────────────────────────────
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -236,8 +236,8 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
         def _opt(name: str, default: Any = None) -> Any:
             return getattr(sandbox_config, name, default)
 
-        # $VARS in config.yaml are already resolved by AppConfig.resolve_env_variables
-        # (which raises on a missing var), so the environment dict is used as-is.
+        # $VARS config.yaml 中已经由 AppConfig.
+        # resolve_env_variables 解决了(它上升了一幅缺失的var),因此环境法令被作为-is使用。
         replicas = _opt("replicas")
         idle_timeout = _opt("idle_timeout")
         health_check_skip_seconds = _opt("health_check_skip_seconds")
@@ -378,7 +378,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
 
         return adopted
 
-    # ── Acquire / release ────────────────────────────────────────────────
+    # 获得/释放 QQ
 
     def acquire(self, thread_id: str | None = None, *, user_id: str | None = None) -> str:
         with self._acquire_condition:
@@ -474,7 +474,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
         return box.id
 
     def _create_box(self, sandbox_id: str) -> BoxliteBox:
-        # Enforce replica limit: evict oldest warm-pool box if active + warm boxes are at capacity.
+        # 强制复制限制:如果活性+温暖盒处于容量，则驱逐最老的温池盒。
         replicas, total = self._replica_count()
         if total >= replicas:
             evicted = self._evict_oldest_warm()
@@ -490,7 +490,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
                 cpus=self._config["cpus"],
             )
             await box.start()
-            # Materialise DeerFlow's virtual prefixes so file ops resolve natively.
+            # matericise DeerFlow 's 虚拟前缀，所以文件 ops 以本地方式解决。
             await box.exec("sh", "-lc", mkdir_cmd)
             return box
 
@@ -546,7 +546,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
         with self._lock:
             if sandbox_id not in self._warm_pool:
                 return None
-            # Startup-adopted entries have unknown identity until their first reclaim.
+            # 启动通过录入的条目在第一次恢复之前身份不明。
             stored_key = self._warm_pool_identity.get(sandbox_id)
             if stored_key is not None and stored_key != expected_key:
                 raise SandboxIdentityCollisionError(
@@ -559,9 +559,9 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
 
         skip_seconds = self._config.get("health_check_skip_seconds", 0.0)
         if skip_eligible and skip_seconds > 0 and (time.monotonic() - released_at) < skip_seconds:
-            # Recently released by this provider — promote directly without a
-            # health-check round trip, but never return an adapter that this
-            # process already knows is closed.
+            # 最近由这提供方发布——在没有健康检查
+            # 的回程旅行的情况下直接推广，但从不
+            # 归还这个过程已经知道是关闭的适配器。
             with self._lock:
                 if self._shutdown_called:
                     raise RuntimeError("BoxLite provider is shutting down; cannot acquire sandbox")
@@ -577,7 +577,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
                     return None
                 warm_entry = self._warm_pool.pop(sandbox_id, None)
                 if warm_entry is None:
-                    return None  # Raced with another thread
+                    return None  # 与另一人相赛会话
                 self._skip_health_check_warm_ids.discard(sandbox_id)
                 self._warm_pool_identity.pop(sandbox_id, None)
                 box, _ = warm_entry
@@ -598,7 +598,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
             )
             return sandbox_id
 
-        # Health check: run a simple command to verify the VM is alive
+        # 健康检查:运行一个简单的命令来验证 VM 还活着
         try:
             result = box.execute_command("echo ok", timeout=5)
             if "ok" not in result:
@@ -638,7 +638,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
                 self._destroy_warm_entry(sandbox_id, warm_entry[0], reason="health_check_failed")
             return None
 
-        # Promote from warm pool to active
+        # 从温暖池升入活跃池
         with self._lock:
             if self._shutdown_called:
                 raise RuntimeError("BoxLite provider is shutting down; cannot acquire sandbox")
@@ -654,7 +654,7 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
                 return None
             warm_entry = self._warm_pool.pop(sandbox_id, None)
             if warm_entry is None:
-                return None  # Raced with another thread
+                return None  # 与另一人相赛会话
             self._skip_health_check_warm_ids.discard(sandbox_id)
             self._warm_pool_identity.pop(sandbox_id, None)
             box, _ = warm_entry
@@ -710,8 +710,8 @@ class BoxliteProvider(WarmPoolLifecycleMixin[BoxliteBox], SandboxProvider):
 
         try:
             self._stop_idle_checker()
-            # In-flight acquires own late-created boxes until they can reject
-            # registration and stop them on the still-running private loop.
+            # 飞行中获取了自己后期创建的盒子，直到他们可
+            # 以拒绝注册，并阻止它们进入仍在运行的私人圈。
             with self._acquire_condition:
                 if not self._acquire_condition.wait_for(lambda: self._pending_acquires == 0, timeout=5):
                     raise RuntimeError("BoxLite in-flight acquisitions did not finish before shutdown timeout")

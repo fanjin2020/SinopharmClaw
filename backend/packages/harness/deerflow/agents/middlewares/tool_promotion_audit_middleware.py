@@ -65,7 +65,7 @@ def record_tool_promotion(
             },
         )
     except Exception:  # noqa: BLE001
-        # Observation must never alter the agent trajectory it describes.
+        # 观测绝不能改变它所描述的智能体轨迹。
         logger.warning("Failed to record middleware:tool_promotion event", exc_info=True)
 
 

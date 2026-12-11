@@ -61,24 +61,24 @@ Replaces stringly-typed routing (`"already exists" in str(e)`) with typed except
 ### 3.1 `deerflow.skills.installer`
 
 ```python
-# Safety checks
-is_unsafe_zip_member(info: ZipInfo) -> bool     # Absolute path / .. traversal
-is_symlink_member(info: ZipInfo) -> bool         # Unix symlink detection
-should_ignore_archive_entry(path: Path) -> bool  # __MACOSX / dotfiles
+# 安全检查
+is_unsafe_zip_member(info: ZipInfo) -> bool     # 绝对路径 /. 横行
+is_symlink_member(info: ZipInfo) -> bool         # 解开同义链接检测
+should_ignore_archive_entry(path: Path) -> bool  # _MACOSX / 点文件
 
 # Extraction
 safe_extract_skill_archive(zip_ref, dest_path, max_total_size=512MB)
-  # Streaming write, accumulates real bytes (vs declared file_size)
-  # Dual traversal check: member-level + resolve-level
+  # 流出写出，会累积出真实的字节(vs已声明
+  # file_size ) 双向转盘检查:成员级+解析级
 
-# Directory resolution
+# 目录解析
 resolve_skill_dir_from_archive(temp_path: Path) -> Path
-  # Auto-enters single directory, filters macOS metadata
+  # 自动进入单目录，过滤器 macOS 元数据
 
-# Install entry point
+# 安装切入点
 install_skill_from_archive(zip_path, *, skills_root=None) -> dict
-  # is_file() pre-check before extension validation
-  # SkillAlreadyExistsError replaces ValueError
+  # is_file () 延长验证前的预检
+  # SkillAlreadyExistsError 替换 ValueError
 
 # Exception
 class SkillAlreadyExistsError(ValueError)
@@ -87,32 +87,32 @@ class SkillAlreadyExistsError(ValueError)
 ### 3.2 `deerflow.uploads.manager`
 
 ```python
-# Directory management
-get_uploads_dir(thread_id: str) -> Path      # Pure path, no side effects
-ensure_uploads_dir(thread_id: str) -> Path   # Creates directory (for write paths)
+# 目录管理
+get_uploads_dir(thread_id: str) -> Path      # 纯路径， 无副作用
+ensure_uploads_dir(thread_id: str) -> Path   # 创建目录( 用于写入路径)
 
-# Filename safety
+# 文件名安全性
 normalize_filename(filename: str) -> str
   # Path.name extraction + rejects ".." / "." / backslash / >255 bytes
 deduplicate_filename(name: str, seen: set) -> str
-  # _N suffix increment for dedup, mutates seen in place
+  # 解脱后缀加长， 变异物在原地可见 _ N
 
-# Path safety
+# 路径安全
 validate_path_traversal(path: Path, base: Path) -> None
-  # resolve().relative_to(), raises PermissionError on failure
+  # 解决 relative_to (),在失败时提高 PermissionError。
 
-# File operations
+# 文件操作
 list_files_in_dir(directory: Path) -> dict
-  # scandir with stat inside context (no re-stat)
-  # follow_symlinks=False to prevent metadata leakage
-  # Non-existent directory returns empty list
+  # 带有上下文的 sat (无重置)
+  # follow_symlinks = False 的扫
+  # 描目录，以防止元数据泄漏不存在目录返回空列表
 delete_file_safe(base_dir: Path, filename: str) -> dict
-  # Validates traversal first, then unlinks
+  # 先验证转动，再解开链接
 
-# URL helpers
-upload_artifact_url(thread_id, filename) -> str   # Percent-encoded for HTTP safety
-upload_virtual_path(filename) -> str               # Sandbox-internal path
-enrich_file_listing(result, thread_id) -> dict     # Adds URLs, stringifies sizes
+# URL 帮手
+upload_artifact_url(thread_id, filename) -> str   # 安全编码百分比 HTTP
+upload_virtual_path(filename) -> str               # 沙盒- 内部路径
+enrich_file_listing(result, thread_id) -> dict     # 添加 URL, 字符串大小
 ```
 
 ## 4. Changes

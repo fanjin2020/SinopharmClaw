@@ -2,13 +2,13 @@ import { describe, expect, test } from "@rstest/core";
 
 import { isValidEmail } from "@/core/auth/email";
 
-// The backend identity schema deliberately accepts addresses stricter
-// validators reject (`emailSchema` in @/core/auth/types is a bare
-// `z.string().min(1)`). The auth forms used to hand the decision to the
-// browser's `type="email"` constraint instead, which rejects any non-ASCII
-// local part before the submit handler runs — an account like
-// `用户@example.com` (creatable via the API, an admin, or OIDC) could never
-// sign in through the password form (#7488).
+// 后端身份计划有意接受更严格的地址验证器拒绝 `emailSchema`,
+// 在@ /core/auth/types 中是空的
+// `z.string().min(1)`。 用于将决定交给浏览
+// 器的 `type="email"` 约束的认证表，它拒绝提交
+// 处理器运行前的任何非 ASCII 本地部分 — — 类似账户
+// `用户@example.com` (通过 API,一个管
+// 理员，或 OIDC ) 无法通过密码表#7488 签名).
 describe("auth email validation", () => {
   test("accepts addresses the backend accepts, including non-ASCII local parts", () => {
     expect(isValidEmail("用户@example.com")).toBe(true);

@@ -56,8 +56,8 @@ def test_publish_text_still_succeeds_and_leaves_no_temporary(tmp_path, caplog):
         module._publish_text(target, "replacement")
 
     assert target.read_text(encoding="utf-8") == "replacement"
-    # The staged name comes from ``NamedTemporaryFile`` (``tmpXXXXXXXX.tmp``), so
-    # assert the whole directory: nothing leaked and nothing else was created.
+    # 相声出自 ``NamedTemporaryFile``
+    # ``tmpXXXXXXXX.tmp``,故而断言了整个目录:没有漏出，也没有其他的被创造。
     assert sorted(p.name for p in tmp_path.iterdir()) == ["SOUL.md"]
     assert caplog.text == ""
 

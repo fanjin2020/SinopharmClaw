@@ -785,8 +785,8 @@ test.describe("Side chat", () => {
     await expect(
       page.getByRole("heading", { name: "Ask a follow-up" }),
     ).toBeVisible();
-    // Draft state (no thread created yet): the header shows a plain close (X),
-    // not the destructive delete — there is nothing persisted to delete.
+    // 草稿状态(尚未创建会话: 头部显示一个平直的近 (
+    // X),而不是破坏性的删除—— 没有任何内容持续删除。
     await expect(page.getByTestId("sidecar-close-button")).toBeVisible();
     await expect(page.getByTestId("sidecar-delete-button")).toBeHidden();
     const sidecarReference = page.getByTestId("sidecar-reference-attachment");
@@ -887,8 +887,8 @@ test.describe("Side chat", () => {
       subagent_enabled: false,
       thread_id: MOCK_SIDECAR_THREAD_ID,
     });
-    // fast-model advertises no effort control, so the mode preset is dropped
-    // instead of being sent for the Gateway to discard (issue #5073).
+    // 快取型广告不发布努力控制，因此模式预设被放
+    // 弃，而不是被发送到网关去丢弃(出#5073.
     expect(streamBody?.context).not.toHaveProperty("reasoning_effort");
 
     const messages = streamBody?.input?.messages ?? [];
@@ -953,8 +953,8 @@ test.describe("Side chat", () => {
     await expectComposerHeightsEqual(page);
     await expect(page.getByTestId("sidecar-header-trigger")).toBeVisible();
 
-    // Hiding the side chat is owned by the header trigger; the panel's own
-    // button deletes the side chat instead of hiding it.
+    // 隐藏侧式聊天由头部触发器拥有。面板
+    // 自己的按钮删除了侧式聊天而未隐藏。
     await expect(
       page.getByTestId("sidecar-header-trigger"),
     ).toHaveAccessibleName("Close side chat");
@@ -973,9 +973,9 @@ test.describe("Side chat", () => {
         .first(),
     ).toBeVisible();
 
-    // Selecting text inside the side chat itself only offers "Add to
-    // conversation" (no "Ask in side chat"), and the snippet attaches to the
-    // side chat's own composer rather than the main composer's quotes.
+    // 选择侧聊天内部的文字本身只提供"附加到对
+    // 话"(没有"询问侧聊天"),片段附在侧
+    // 聊天自己的作曲上，而不是主作曲家的引文。
     await expectSidecarSelectionToolbarActions(page, "Hello from DeerFlow!");
     await selectTextAndClickToolbarButton(
       page,
@@ -1262,8 +1262,8 @@ test.describe("Side chat", () => {
       timeout: 10_000,
     });
 
-    // Simulate the sidecar thread being deleted from another surface: the
-    // backend search now returns no matching sidecar thread.
+    // 模拟从另一个表面删除的侧车服务会话:
+    // 后端搜索现在返回不匹配侧车服务(会话。
     await page.route("**/api/langgraph/threads/search", (route) => {
       if (route.request().method() !== "POST") {
         return route.fallback();
@@ -1275,8 +1275,8 @@ test.describe("Side chat", () => {
       });
     });
 
-    // Clicking the (still-cached) trigger forces a re-query; because the thread
-    // is gone the trigger hides itself instead of opening a dead thread (#3555).
+    // 点击(还接)起动器会迫使再起。因为会话已去去，
+    // 起动器会隐藏自己而不是打开一个死会话#3555.
     await page.getByTestId("sidecar-header-trigger").click();
     await expect(page.getByTestId("sidecar-panel")).toBeHidden();
     await expect(page.getByTestId("sidecar-header-trigger")).toBeHidden({
@@ -1339,11 +1339,11 @@ test.describe("Side chat", () => {
       timeout: 10_000,
     });
 
-    // Open the side chat panel via the header trigger.
+    // 通过头部触发打开侧式聊天面板。
     await page.getByTestId("sidecar-header-trigger").click();
     await expect(page.getByTestId("sidecar-panel")).toBeVisible();
 
-    // The panel's own button deletes the side chat (it does not merely hide it).
+    // 面板自己的按钮会删除侧式聊天(它不仅仅隐藏).
     await page.getByTestId("sidecar-delete-button").click();
     await expect(
       page.getByText("This action cannot be undone", { exact: false }),
@@ -1357,8 +1357,8 @@ test.describe("Side chat", () => {
     await page.getByTestId("sidecar-delete-confirm-button").click();
     await deleteRequestPromise;
 
-    // The panel closes and, because the sidecar thread is gone, the header
-    // trigger unmounts too — hiding is owned by the trigger, deleting by this.
+    // 面板关闭，并由于侧车服务会话已去去，所以头部触发
+    // 器也卸载了——隐藏器被触发器所拥有，被这个删除。
     await expect(page.getByTestId("sidecar-panel")).toBeHidden();
     await expect(page.getByTestId("sidecar-header-trigger")).toBeHidden({
       timeout: 10_000,
@@ -1412,8 +1412,8 @@ test.describe("Side chat", () => {
       ],
     });
 
-    // Hold the local-delete step open so the mutation stays pending while we
-    // probe every dismissal path Radix would otherwise honor.
+    // 保持本地的去除步骤打开这样突变就一直待着
+    // 我们调查所有解职的路径拉迪克斯就会被尊重
     let releaseDelete: (() => void) | undefined;
     const deleteGate = new Promise<void>((resolve) => {
       releaseDelete = resolve;
@@ -1440,24 +1440,24 @@ test.describe("Side chat", () => {
     await page.getByTestId("sidecar-delete-button").click();
     const dialogTitle = page.getByRole("heading", { name: "Delete side chat" });
     await expect(dialogTitle).toBeVisible();
-    // The built-in Radix close (X) is present before the delete starts.
+    // 内置的 Radix 关闭( X) 在删除开始前就已存在。
     await expect(
       page.locator('[data-slot="dialog-content"] [data-slot="dialog-close"]'),
     ).toHaveCount(1);
 
     await page.getByTestId("sidecar-delete-confirm-button").click();
 
-    // Delete is in flight: confirm shows the loading label and Cancel disables.
+    // 删除在飞行中: 确认显示加载标签并取消禁用。
     await expect(
       page.getByTestId("sidecar-delete-confirm-button"),
     ).toBeDisabled();
     await expect(page.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    // The built-in close (X) is removed so it can't imply a cancel.
+    // 内置的近(X)被去除，这样不能意味着取消。
     await expect(
       page.locator('[data-slot="dialog-content"] [data-slot="dialog-close"]'),
     ).toHaveCount(0);
 
-    // Esc and overlay clicks must not dismiss the dialog mid-delete.
+    // Esc 和上覆点击不能忽略对话框中去除。
     await page.keyboard.press("Escape");
     await expect(dialogTitle).toBeVisible();
     await page
@@ -1465,7 +1465,7 @@ test.describe("Side chat", () => {
       .click({ position: { x: 5, y: 5 } });
     await expect(dialogTitle).toBeVisible();
 
-    // Once the delete resolves the dialog closes and the panel goes away.
+    // 一旦删除解决了对话框，面板就会消失。
     releaseDelete?.();
     await expect(dialogTitle).toBeHidden({ timeout: 10_000 });
     await expect(page.getByTestId("sidecar-panel")).toBeHidden();
@@ -1532,7 +1532,7 @@ test.describe("Side chat", () => {
       page.getByText("Build it as a side conversation."),
     ).toBeVisible({ timeout: 15_000 });
 
-    // Open the side chat as a draft (references only, no thread created yet).
+    // 打开侧式聊天作为草稿(仅参考，未创建会话).
     await selectTextAndClickToolbarButton(
       page,
       "Build it as a side conversation.",
@@ -1543,13 +1543,13 @@ test.describe("Side chat", () => {
       page.getByTestId("sidecar-reference-attachment"),
     ).toBeVisible();
 
-    // The draft has no persisted thread, so the header offers a plain close (X)
-    // instead of the destructive delete button.
+    // 草稿没有坚持会话，因此头条给出了平
+    // 直的近(X)而不是破坏性的删除按钮。
     await expect(page.getByTestId("sidecar-delete-button")).toBeHidden();
     await page.getByTestId("sidecar-close-button").click();
 
     await expect(page.getByTestId("sidecar-panel")).toBeHidden();
-    // No thread was ever created, so closing must not issue a DELETE request.
+    // 曾经创建过会话，所以关闭不得发出 DELETE 请求。
     expect(deleteRequestFired).toBe(false);
   });
 });

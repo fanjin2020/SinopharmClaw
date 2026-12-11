@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 
 
 def _records_dir(uploads_dir: Path) -> Path:
-    # Production layout is <thread>/user-data/uploads. Tests and embedded
-    # callers may use a flat <thread>/uploads layout.
+    # 生产布局为 < 会话 > /user-data/uploads. 试
+    # 制和嵌入式调用机可能采用平式 < 会话 > /uploads 排出。
     thread_dir = uploads_dir.parent.parent if uploads_dir.parent.name == "user-data" else uploads_dir.parent
     return thread_dir / "upload-companions"
 
@@ -44,7 +44,7 @@ def register_companion(original: Path, markdown: Path) -> None:
     staged_path = Path(staged)
     try:
         output = os.fdopen(fd, "w", encoding="utf-8")
-        fd = None  # The file object now owns the descriptor.
+        fd = None  # 文件对象现在拥有描述符。
         with output:
             json.dump(
                 {
@@ -104,8 +104,8 @@ def invalidate_overwritten_upload(path: Path) -> None:
                 try:
                     record.unlink(missing_ok=True)
                 except OSError:
-                    # The upload already succeeded; report the orphan instead of
-                    # replacing that outcome, as ``unregister_companion`` does.
+                    # 上传成功。报告孤儿而不是取代结果，如
+                    # ``unregister_companion``.
                     _warn_record_removal_failed(record, exc_info=True)
         except (OSError, ValueError, AttributeError):
             continue
@@ -124,8 +124,8 @@ def resolve_companion(original: Path) -> Path | None:
         if data["original"] != original.name or not isinstance(name, str) or Path(name).name != name or Path(name).suffix.lower() != ".md":
             return None
         source_stat = original.stat(follow_symlinks=False)
-        # Legacy three-field records cannot establish whether an equal-size
-        # source edit happened. Reject them rather than backfilling timestamps.
+        # 遗留的三字段记录无法确定是否发生了等大
+        # 小的源编辑。 拒绝它们而不是回填时间戳。
         if data.get("source_identity") != [source_stat.st_dev, source_stat.st_ino, source_stat.st_size, source_stat.st_mtime_ns, source_stat.st_ctime_ns]:
             source_identity = data.get("source_identity")
             if isinstance(source_identity, list) and len(source_identity) == 3:

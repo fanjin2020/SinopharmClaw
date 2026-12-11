@@ -216,7 +216,7 @@ def test_start_run_installs_fresh_capability_without_persisting_it(monkeypatch):
         assert callable(captured[0]["ctx"].conversation_reader)
         assert any(isinstance(m, HumanMessage) and "source" in str(m.content) for m in captured[0]["graph_input"]["messages"])
         assert "__conversation_reader" not in json.dumps(first.kwargs)
-        # A later run may mention the ID in quoted text but has no explicit grant.
+        # 以后的竞选可能提到引文中的 ID,但没有明确的赠款。
         second = await services.start_run(RunCreateRequest(input={"messages": [{"role": "user", "content": 'Quoted text: "read source"'}]}), "later", request)
         await second.task
         assert captured[1]["ctx"].conversation_reader is None
@@ -234,7 +234,7 @@ def test_start_run_installs_fresh_capability_without_persisting_it(monkeypatch):
         with pytest.raises(HTTPException) as invalid:
             await services.start_run(RunCreateRequest(input={"messages": "bad input"}, conversation_references=["source"]), "invalid-input", request)
         assert invalid.value.status_code == 422
-        # Reusing a key cannot silently reuse a different reference grant.
+        # 重用密钥不能默地重复使用不同的参考授与。
         body = RunCreateRequest(input={"messages": [{"role": "user", "content": "compare"}]}, conversation_references=["source"])
         keyed = await services.start_run(body, "idempotent", request, idempotency_key="ref-key")
         await keyed.task

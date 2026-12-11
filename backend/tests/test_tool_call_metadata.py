@@ -15,8 +15,8 @@ from langchain_openai import ChatOpenAI
 from deerflow.agents.middlewares.tool_call_metadata import clone_ai_message_with_tool_calls
 from deerflow.models.claude_provider import ClaudeChatModel
 
-# DeerFlow deployments use ClaudeChatModel, which post-processes the payload
-# built by the upstream ChatAnthropic formatter; pin both.
+# DeerFlow 部署使用情况 ClaudeChatModel,然后
+# 处理请求数据由该建筑公司建造上游 ChatAnthropic 双发针
 _ANTHROPIC_MODEL_CLASSES = pytest.mark.parametrize("model_class", [ChatAnthropic, ClaudeChatModel], ids=["ChatAnthropic", "ClaudeChatModel"])
 
 
@@ -81,8 +81,8 @@ class TestContentToolCallBlockSync:
         assert cloned.content == [kept]
 
     def test_google_genai_function_call_blocks_match_by_id(self):
-        # Keep the second of two same-named calls: an id match keeps its own
-        # block, where falling back to name order would keep the first one.
+        # 保留同名的两通电话中的第二通:id匹配保持
+        # 了自己的块，在那里倒回名号顺序会保留第一个。
         dropped = {"type": "function_call", "id": "a", "name": "bash", "args": {}}
         kept = {"type": "function_call", "id": "b", "name": "bash", "args": {}}
         message = AIMessage(content=[dropped, kept], tool_calls=[_call("a"), _call("b")])
@@ -92,8 +92,8 @@ class TestContentToolCallBlockSync:
         assert cloned.content == [kept]
 
     def test_idless_blocks_keep_only_as_many_per_name_as_retained_calls(self):
-        # Gemini-style blocks carry no id, so they pair with retained calls by
-        # name, in order: truncating four same-named calls to three keeps three.
+        # 双子座式的块会携带无ID,因此它们与保留名取的
+        # 来电相配，顺序是:将同名的四通呼叫切换为三通。
         blocks = [{"type": "function_call", "name": "task", "args": {"n": n}} for n in range(4)]
         calls = [_call(f"t{n}", "task") for n in range(4)]
         message = AIMessage(content=list(blocks), tool_calls=calls)
@@ -103,8 +103,8 @@ class TestContentToolCallBlockSync:
         assert cloned.content == blocks[:3]
 
     def test_idless_budget_skips_calls_already_paired_by_id(self):
-        # A retained call whose own id-bearing block matched must not also let
-        # a same-named id-less block survive on the name budget.
+        # 保留一个自有的区块匹配的电话，决不能让
+        # 一个同名的无ID区块在名称预算上活下来。
         with_id = {"type": "function_call", "id": "a", "name": "bash", "args": {}}
         idless = {"type": "function_call", "name": "bash", "args": {}}
         message = AIMessage(content=[with_id, idless], tool_calls=[_call("a"), _call("b")])
@@ -113,8 +113,8 @@ class TestContentToolCallBlockSync:
         assert clone_ai_message_with_tool_calls(message, [_call("a"), _call("b")]).content is message.content
 
     def test_keeps_blocks_for_calls_that_remain_invalid_tool_calls(self):
-        # DanglingToolCallMiddleware answers invalid_tool_calls with a placeholder
-        # ToolMessage, so their content block must stay to pair with it.
+        # DanglingToolCallMiddleware 回答 invalid_tool_calls,
+        # 带有占位符 ToolMessage,所以其内容块必须保持与它相配。
         message = AIMessage(
             content=[_tool_use("bad"), _tool_use("a")],
             tool_calls=[_call("a")],

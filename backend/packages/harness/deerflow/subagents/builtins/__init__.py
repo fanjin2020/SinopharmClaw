@@ -8,7 +8,7 @@ __all__ = [
     "BASH_AGENT_CONFIG",
 ]
 
-# Registry of built-in subagents
+# 内置登记子智能体
 BUILTIN_SUBAGENTS = {
     "general-purpose": GENERAL_PURPOSE_CONFIG,
     "bash": BASH_AGENT_CONFIG,

@@ -169,8 +169,8 @@ def test_post_spawn_failure_kills_and_reaps_real_child(monkeypatch: pytest.Monke
 
         assert exc_info.value is error
         assert len(children) == 1
-        # Do not poll or wait here: those could reap a child that the runner left
-        # alive or unreaped and accidentally make this assertion pass.
+        # 不要在这里投票或等待:这些人可以收割一个被跑者
+        # 活着或未被夺去的小孩，并意外地使这一断言被通过。
         assert children[0].returncode is not None, "startup failure left the child running or unreaped"
         assert cleanup_calls == ["kill", ("wait", 10)]
     finally:

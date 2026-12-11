@@ -10,7 +10,7 @@ export async function detectLocaleServer(): Promise<Locale> {
     try {
       locale = decodeURIComponent(locale);
     } catch {
-      // Keep raw cookie value when decoding fails.
+      // 解码失败时保留生饼干值。
     }
   }
 

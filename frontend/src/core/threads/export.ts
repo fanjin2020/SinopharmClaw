@@ -13,15 +13,15 @@ import type { AgentThread } from "./types";
 import { titleOfThread } from "./utils";
 
 /**
- * Optional debug switches for advanced exports.
+ * 高级导出时可选择调试开关。
  *
- * Bytedance/deer-flow issue #3107 BUG-006 explicitly prescribes that the
- * default export includes only the user-visible transcript and excludes
- * thinking/reasoning content, tool calls, tool results, hidden messages,
- * memory injection, and `<system-reminder>` payloads. These options let a
- * future "debug export" surface re-include any of those categories without
- * forking the formatter. They are not currently wired to any UI control —
- * callers that want them must construct the options object explicitly.
+ * 字节/鹿流问题#3107 BUG -006)明确规定，
+ * 默认导出只包括用户可见的文字记录并排除思维/推理内容，工
+ * 具调用，工具结果，隐藏消息，记忆注入和
+ * `<system-reminder>` 有效载荷。 这些选项允许未来的
+ * "调试输出"表面重新包含任何此类内容，而无需这些类别。
+ * 用于为预选物进行安装。它们目前没有被接通任何 UI
+ * 控制器，需要它们的呼叫者必须明确构建选项对象。
  */
 export interface ExportOptions {
   includeReasoning?: boolean;
@@ -50,9 +50,9 @@ function visibleMessages(
 function formatMessageContent(message: Message): string {
   const text = extractContentFromMessage(message);
   if (!text) return "";
-  // Defence-in-depth: even if a middleware-injected marker slipped through
-  // the `hide_from_ui` filter, scrub every known internal tag before the
-  // content lands in a user-visible export file.
+  // 防御深度:即使一个中间被插入的软件标记从
+  // `hide_from_ui` 过滤器上滑出，在内容之前清
+  // 除每个已知的内部标记，在用户可见的导出文件中降落。
   return stripInternalMarkers(text);
 }
 
@@ -139,10 +139,10 @@ function buildJSONMessage(
   msg: Message,
   options: ExportOptions,
 ): JSONExportMessage | null {
-  // Run the same sanitiser the Markdown path uses so the JSON `content`
-  // field never carries inline `<think>...</think>` wrappers, content-array
-  // thinking blocks, `<current_uploads>`/`<uploaded_files>` markers, or other
-  // internal payloads.
+  // 运行Markdown路径使用的同一种疗效系统，因此 JSON
+  // `content` 场从未携带内含 `<think>...</think>`
+  // 包装器，内容-阵列思维块， `<current_uploads>`
+  // / `<uploaded_files>` 标记器，或其他内部有效载荷。
   const content = formatMessageContent(msg);
   const reasoning =
     options.includeReasoning && msg.type === "ai"
@@ -156,11 +156,11 @@ function buildJSONMessage(
       ? msg.tool_calls
       : undefined;
 
-  // Drop rows with no exportable payload (empty content + no opted-in
-  // reasoning / tool_calls). Uses falsy semantics so `reasoning: ""` (the
-  // empty string ``extractReasoningContentFromMessage`` can hand back) is
-  // treated the same way Markdown's `!reasoning` continue does — otherwise
-  // an opted-in but empty reasoning field would leak as `{reasoning: ""}`.
+  // 无可导出请求数据的倒行(空入内内容+无可选入推理 / tool_calls )
+  // . 使用恶性语义，所以 `reasoning: ""` (空出弦
+  // ``extractReasoningContentFromMessage`` 可以
+  // 交回) 处理方式与Markdown's `!reasoning` 继续做一样
+  // ——否则选择入入内但空出推理字段会漏出 `{reasoning: ""}`.
   if (!content && !reasoning && !toolCalls) {
     return null;
   }

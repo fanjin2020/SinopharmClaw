@@ -246,10 +246,10 @@ def _claim_can_enter_exact_path(claim: _RouteClaim, exact_path: str) -> bool:
     if not claim.standard_convertors:
         return _claim_can_enter_prefix(claim, exact_path)
 
-    # Auth and CSRF normalize with rstrip("/"), so two or more trailing
-    # slashes are just as exempt as one. For built-in convertors, a shortest
-    # slash-only witness is bounded by the template's literal length because
-    # ``path`` may be empty and every other built-in rejects slash.
+    # Auth和 CSRF 与 rstrip ("/") 正常化，
+    # 因此两个或两个以上的后继斜线和一条一样可以免责。 对
+    # 于内置转换器， 最小的斜线只用模板的字长来表示， 因为
+    # ``path`` 可能是空的， 而其他内置的每个都拒绝斜线。
     for slash_count in range(len(claim.path) + 2):
         if (
             re.fullmatch(
@@ -260,9 +260,9 @@ def _claim_can_enter_exact_path(claim: _RouteClaim, exact_path: str) -> bool:
         ):
             return True
 
-    # Custom regex language inclusion is deliberately not guessed at a
-    # security boundary. If its template can reach the exact-path prefix,
-    # reject it fail-closed; shadow matching below remains fail-open.
+    # 自定义正则语言包含在安全边界上不被故意猜
+    # 出。如果其模板可以到达精确路径前缀，请
+    # 拒绝它失败关闭。下面的阴影匹配仍然打开。
     return False
 
 
@@ -284,9 +284,9 @@ def _router_routes(router: Any) -> list[_RouteClaim]:
             raise TypeError("contributed WebSocket routes are not supported until the host can apply authentication and Origin checks")
         if not isinstance(route, Route):
             raise TypeError(f"contributed router contains an unsupported route item: {type(route).__name__}")
-        # FastAPI.include_router() reconstructs every route from ``route.path``
-        # using the converter registry at include time. Preflight must project
-        # those same semantics, not the router object's older compiled regex.
+        # FastAPI.include_router () 使用转换器的注册
+        # 在包含的时间重建从 ``route.path`` 的每一个路由。 飞
+        # 行前必须投射相同的语义， 而不是路由器对象所编译的更古老的正则克克。
         claim = _route_claim(route, recompile=True)
         if claim is not None:
             enters_public_exact_path = any(_claim_can_enter_exact_path(claim, public_path) for public_path in _HOST_PUBLIC_EXACT_PATHS)
@@ -554,9 +554,9 @@ def include_contributed_routers(app: Any, extensions: LoadedExtensions) -> list[
             try:
                 app.include_router(router)
             except BaseException:
-                # FastAPI copies one route at a time. If a later copy fails,
-                # remove every route added by this attempt before either
-                # continuing fail-open or propagating a host-level exception.
+                # FastAPI 一次复制一条路由。如果
+                # 后一份失败，请在继续失败打开或宣传主机级
+                # 例外之前删除此尝试所添加的每一个路由。
                 if route_mark is not None:
                     del app_routes[route_mark:]
                 raise
@@ -598,7 +598,7 @@ async def start_services(
         source, service = entry
         evidence, mutations = (host_capabilities or {}).get(source, (None, None))
         if evidence is None and mutations is None:
-            deps = base_deps  # Preserve the legacy shared-dependency identity.
+            deps = base_deps  # 保有遗产共享依赖性身份。
         else:
             from dataclasses import replace
 
@@ -606,8 +606,8 @@ async def start_services(
                 source_deps[source] = replace(base_deps, completed_run_evidence=evidence, skill_mutations=mutations)
             deps = source_deps[source]
         if attempted_services is not None:
-            # Record before awaiting start(): a service may acquire resources
-            # and then fail or be cancelled, so it still owns stop().
+            # 等待启动前的记录( ): 服务可能获取资源，
+            # 然后失败或被取消， 因此它仍然拥有停止( )。
             attempted_services.append(entry)
         cancellation_count = _cancellation_count()
         try:

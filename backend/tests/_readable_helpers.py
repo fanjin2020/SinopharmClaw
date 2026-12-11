@@ -18,7 +18,7 @@ RAW_IDENTIFIER_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"),
     re.compile(r"(^|\s)[\d*/,-]+(\s[\d*/,-]+){4}(\s|$)"),
     re.compile(r"\b(fresh_thread_per_run|reuse_thread|lead_agent|goal_objective|max_runs|end_at|unmet|stop_scheduled_task|schedule_task)\b"),
-    # Backend additions: no links, no internal snake_case codes.
+    # 后端添加:没有链接，没有内部 snake_case 代码。
     re.compile(r"https?://", re.IGNORECASE),
     re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b"),
 )

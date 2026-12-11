@@ -2,8 +2,8 @@
 
 from pydantic import BaseModel, Field, model_validator
 
-# Minimum accepted token_secret length: a short secret makes the keyed digest
-# brute-forceable offline for low-entropy identifiers (e.g. phone numbers).
+# 最小接受 token_secret 长度:一个短密使键
+# 盘消化器可被下线用于低通量识别器 e.g. 电话号码).
 MIN_TOKEN_SECRET_LENGTH = 16
 
 

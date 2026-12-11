@@ -18,7 +18,7 @@ def _public_addresses(url: httpx.URL) -> list[str]:
 
     if validate_public_http_url(str(url), action="connect to", resolver=resolve):
         raise ValueError("Personal MCP connections require a public HTTP(S) endpoint")
-    # Literal IP URLs are validated without calling the resolver.
+    # 字面上 IP URL的验证不叫解析器。
     return list(dict.fromkeys(addresses)) if addresses else [str(ipaddress.ip_address(url.host))]
 
 
@@ -30,8 +30,8 @@ class _PersonalTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         addresses = await asyncio.to_thread(_public_addresses, request.url)
         origin = (request.url.raw_scheme, request.url.raw_host, request.url.port)
-        # Pin TCP to the vetted IP, but isolate pools by original origin so two
-        # names sharing an IP cannot reuse a connection authenticated for one.
+        # 平 TCP 到审查 IP,但按原出地隔离池，因此两
+        # 个名字共用一个 IP,不能重复使用一个被认证的连接。
         if origin not in self._transports:
             self._transports[origin] = httpx.AsyncHTTPTransport(verify=self._ssl_context, trust_env=False)
         transport = self._transports[origin]

@@ -77,17 +77,17 @@ def test_source_hashes_are_computed_on_content_directly_not_a_stringified_copy()
     hashes = middleware._freeze_compaction_sources([a, b])
     assert hashes[0] == hashes[1]
     assert hashes[0] == canonical_hash(a.content)
-    # str() on a dict renders insertion order, so the pre-stringified form
-    # this guards against would not have matched.
+    # 命令上的str()会使插入顺序，
+    # 因此这个守护者的预弦表不会匹配。
     assert str(a.content) != str(b.content)
 
 
-# --- Driving a real compaction --------------------------------------------
+# -- -- 开一出正宗收敛相。
 #
-# Mirrors tests/test_summarization_middleware.py's `_messages` / `_middleware` /
-# `_runtime` fixture helpers rather than inventing a second way to drive the
-# middleware: a static model, `token_counter=len`, and a runtime carrying a
-# plain `context` mapping.
+# 镜像测试/ test_summarization_middleware.py
+# 's `_messages` / `_middleware` / `_runtime`
+# 测试夹具助行器，而并非发明了驱动中相器的第二种方式:静态模型
+# `token_counter=len`,而一运行时搭载平原图 `context`.
 
 
 def _messages() -> list:
@@ -161,8 +161,8 @@ class TestSummarizationEmitsTheEvent:
             "notify_context_compacted",
             lambda event, extensions=None: events.append(event),
         )
-        # A trigger threshold far above the message count never fires, so
-        # compaction never runs and the record half is never reached.
+        # 远高于消息的触发阈值从不点起，因此收
+        # 缩从不运行，记录的一半也从未被达到。
         middleware = _middleware(trigger=("messages", 100))
 
         result = await middleware.abefore_model({"messages": _messages()}, _runtime())
@@ -210,6 +210,6 @@ class TestAnInstallWithNoObserverPaysNothing:
         result = await _middleware(extensions=unobserved).abefore_model({"messages": _messages()}, _runtime())
 
         assert result is not None, "compaction must still run; only the observation bookkeeping is skipped"
-        # The middleware still calls notify (which would itself no-op on the
-        # empty observer tuple); what it must not do is compute the hashes.
+        # 中间软件仍然呼叫通知(它本身不会对空观察
+        # 者拖拉机进行操作);它不能做的是计算散列。
         assert [e.source_content_hashes for e in events] == [()]

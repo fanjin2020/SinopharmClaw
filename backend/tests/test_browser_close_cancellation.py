@@ -18,8 +18,8 @@ class _ControllablePrivateLoop:
         self.run_cancelled = False
 
     async def run(self, coro: Any) -> None:
-        # Current main awaits the private-loop proxy directly, so caller
-        # cancellation propagates through wrap_future and cancels cleanup.
+        # 目前主正在直接等待私人- loop 代理， 因此呼叫者取
+        # 消通过 wrap_future 进行推广， 并取消清理。
         coro.close()
         try:
             await asyncio.Future()
@@ -28,9 +28,9 @@ class _ControllablePrivateLoop:
             raise
 
     def submit(self, coro: Any) -> Future[None]:
-        # The fixed close path hands cleanup to the private loop and awaits its
-        # concurrent future behind a shield. Closing the coroutine here avoids
-        # needing Playwright in this focused lifecycle test.
+        # 固定的近道手清理到私人环路，并等待它同时在盾牌
+        # 后出现的未来。 在这里关闭地壳可以避免在本次有重
+        # 点的生命周期测试中需要 Playwright.
         coro.close()
         cleanup_future: Future[None] = Future()
         self.cleanup_futures.append(cleanup_future)

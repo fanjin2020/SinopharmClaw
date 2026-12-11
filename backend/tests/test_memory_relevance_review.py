@@ -189,7 +189,7 @@ def test_search_and_injection_share_scope_idf_without_cross_scope_leakage(guaran
     original = deepcopy(scopes)
     manager = DeerMem(backend_config={"retrieval_relevance_enabled": True, "retrieval_relevance_weight": 1.0, "token_counting": "char", "guaranteed_categories": guaranteed})
     manager._updater = SimpleNamespace(get_memory_data=lambda agent_name=None, *, user_id=None: scopes[(user_id, agent_name)])
-    # Return to the first scope to detect accidental reuse of another user's IDF.
+    # 返回第一个范围，以检测另一个用户的意外再利用 IDF.
     for user, agent in [("u1", "a"), ("u2", "a"), ("u1", "b"), ("u1", "a")]:
         search = manager.search("python migration", top_k=10, user_id=user, agent_name=agent)
         context = manager.get_context(user, agent_name=agent, query="python migration")

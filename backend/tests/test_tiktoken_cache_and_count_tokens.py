@@ -22,7 +22,7 @@ from deerflow.agents.memory.backends.deermem.deermem.core.prompt import (
 )
 
 # ---------------------------------------------------------------------------
-# _get_tiktoken_encoding
+# _get_tiktoken_encoding (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -34,7 +34,7 @@ class TestGetTiktokenEncoding:
         assert _get_tiktoken_encoding("cl100k_base") is None
 
     def test_returns_encoding_on_success(self, monkeypatch):
-        # Clear cache to ensure a fresh call
+        # 清除缓存以确保新呼叫
         _tiktoken_encoding_cache.pop("cl100k_base", None)
 
         fake_enc = mock.Mock()
@@ -56,11 +56,11 @@ class TestGetTiktokenEncoding:
         fake_enc = mock.Mock()
         monkeypatch.setitem(_tiktoken_encoding_cache, "cl100k_base", fake_enc)
 
-        # Now patch tiktoken.get_encoding to raise if called
+        # 现在补丁 tiktoken.get_encoding,如果调用的话，可以加高
         import tiktoken
 
         monkeypatch.setattr(tiktoken, "get_encoding", mock.Mock(side_effect=RuntimeError("should not be called")))
-        # Cached path — should NOT call get_encoding
+        # 被困路径——应 NOT 呼叫 get_encoding
         enc = _get_tiktoken_encoding("cl100k_base")
         assert enc is fake_enc
         tiktoken.get_encoding.assert_not_called()
@@ -75,19 +75,19 @@ class TestGetTiktokenEncoding:
 
         result = _get_tiktoken_encoding("bogus_encoding")
         assert result is None
-        # The failure is remembered as a (None, timestamp) tuple.
+        # 失败被记为 None tuple.
         assert "bogus_encoding" in _tiktoken_encoding_cache
         cached = _tiktoken_encoding_cache["bogus_encoding"]
         assert isinstance(cached, tuple)
         assert cached[0] is None
 
-        # A second call must NOT re-attempt get_encoding (avoids re-blocking on
-        # the network download in restricted environments — see #3429).
+        # 第二通电话必须 NOT 重新尝试 get_encoding
+        # (避免在受限制的环境中重新封锁网络下载——见#3429).
         result2 = _get_tiktoken_encoding("bogus_encoding")
         assert result2 is None
         assert get_encoding.call_count == 1
 
-        # Cleanup module-level cache to avoid cross-test leakage.
+        # 清理模块级缓存以避免交叉测试出漏。
         _tiktoken_encoding_cache.pop("bogus_encoding", None)
 
     def test_failure_self_heals_after_cooldown(self, monkeypatch):
@@ -96,19 +96,19 @@ class TestGetTiktokenEncoding:
         import tiktoken
 
         fake_enc = mock.Mock()
-        # First call fails, second call (after cooldown) succeeds.
+        # 第一通呼叫失败，第二通呼叫(冷却后)成功。
         get_encoding = mock.Mock(side_effect=[OSError("transient outage"), fake_enc])
         monkeypatch.setattr(tiktoken, "get_encoding", get_encoding)
 
-        # Initial failure is cached.
+        # 初始失败被缓存。
         assert _get_tiktoken_encoding("flaky_encoding") is None
         assert get_encoding.call_count == 1
 
-        # Within the cooldown window: no retry, immediate fallback.
+        # 冷却窗内:不重试，即刻取出回退。
         assert _get_tiktoken_encoding("flaky_encoding") is None
         assert get_encoding.call_count == 1
 
-        # Simulate the cooldown having elapsed by ageing the cached timestamp.
+        # 模拟冷却系统在缓存时间戳老化后已过时。
         from deerflow.agents.memory.backends.deermem.deermem.core import prompt as prompt_module
 
         _, _failed_at = _tiktoken_encoding_cache["flaky_encoding"]
@@ -117,7 +117,7 @@ class TestGetTiktokenEncoding:
             _failed_at - prompt_module._TIKTOKEN_RETRY_COOLDOWN_S - 1,
         )
 
-        # Now the load is retried and recovers to accurate counting.
+        # 现在重试后恢复到准确的计算
         assert _get_tiktoken_encoding("flaky_encoding") is fake_enc
         assert get_encoding.call_count == 2
 
@@ -150,9 +150,9 @@ class TestGetTiktokenEncoding:
         try:
             assert started.wait(timeout=1), "slow get_encoding did not start"
 
-            # While the first call is still blocked, a second call should see
-            # the in-flight sentinel and fall back immediately instead of
-            # starting another potentially long network download.
+            # 虽然第一个电话仍然被阻断，但第二个电
+            # 话应该看到飞行中的哨兵，然后立即退
+            # 后，而不是开始另一个潜在的长网下载。
             assert _get_tiktoken_encoding("slow_encoding") is None
             assert get_encoding.call_count == 1
         finally:
@@ -165,7 +165,7 @@ class TestGetTiktokenEncoding:
 
 
 # ---------------------------------------------------------------------------
-# _count_tokens
+# _count_tokens (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -198,7 +198,7 @@ class TestCountTokens:
         assert result <= len(text)
 
     def test_falls_back_on_encode_exception(self, monkeypatch):
-        # Cache an encoding whose .encode raises
+        # 缓存编码，其编码为.encode
         fake_enc = mock.Mock()
         fake_enc.encode.side_effect = RuntimeError("encode failed")
         monkeypatch.setitem(_tiktoken_encoding_cache, "test_enc", fake_enc)
@@ -209,7 +209,7 @@ class TestCountTokens:
 
     def test_use_tiktoken_false_returns_char_estimate_without_touching_tiktoken(self, monkeypatch):
         """use_tiktoken=False must never call tiktoken (guarantees no BPE download)."""
-        # Spy on both the encoding loader and tiktoken.get_encoding directly.
+        # 直接在编码装载器和 tiktoken.get_encoding 上进行间谍操作。
         get_encoding_spy = mock.Mock(side_effect=AssertionError("get_encoding must not be called"))
         loader_spy = mock.Mock(side_effect=AssertionError("_get_tiktoken_encoding must not be called"))
         monkeypatch.setattr("deerflow.agents.memory.backends.deermem.deermem.core.prompt.tiktoken.get_encoding", get_encoding_spy)
@@ -228,17 +228,17 @@ class TestCountTokens:
         under-fill the budget the way ``len(text) // 4`` would.
         """
         monkeypatch.setattr("deerflow.agents.memory.backends.deermem.deermem.core.prompt.TIKTOKEN_AVAILABLE", False)
-        # "User prefers concise answers" rendered in CJK (Chinese) characters.
+        # 以 CJK 字(中文)提供"用户更喜欢简洁的答案".
         text = "\u7528\u6237\u504f\u597d\u7b80\u6d01\u7684\u4e2d\u6587\u56de\u7b54\u5e76\u5173\u6ce8\u91d1\u878d\u9886\u57df"
         result = _count_tokens(text)
-        # Each CJK char counts as ~1/2 token (vs 1/4 for the plain heuristic).
+        # 每个 CJK Char计为~1/2符 (vs 1/4 对于平地的heuristic).
         assert result == len(text) // 2
         assert result > len(text) // 4
 
     def test_cjk_estimate_combines_cjk_and_non_cjk_characters(self, monkeypatch):
         """Mixed-language text should apply the CJK density only to CJK chars."""
         monkeypatch.setattr("deerflow.agents.memory.backends.deermem.deermem.core.prompt.TIKTOKEN_AVAILABLE", False)
-        # ASCII words mixed with CJK (Chinese) characters: "User" + "likes" + "Python and data analysis".
+        # ASCII 与 CJK (中文) 字符相混的词:"用人"+"相"+"相" Python 和数据分析。
         text = "User\u559c\u6b22Python\u548c\u6570\u636e\u5206\u6790"
         cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
 
@@ -280,7 +280,7 @@ class TestWarmTiktokenCache:
 
 
 # ---------------------------------------------------------------------------
-# format_memory_for_injection token_counting strategy
+# format_memory_for_injection token_counting 战略
 # ---------------------------------------------------------------------------
 
 

@@ -162,7 +162,7 @@ def _list_uploaded_files_impl(
             return _cursor_error("stale_cursor")
         return {"files": [], "message": "No uploads directory for this thread."}
 
-    # Resolve the set of filenames uploaded in the current run so we can exclude them.
+    # 解析当前运行中上传的文件名集， 这样我们就可以排除它们。
     current_run_filenames: set[str] = set()
     try:
         state = runtime.state
@@ -191,12 +191,12 @@ def _list_uploaded_files_impl(
         outline_for_all = False
         outline_filenames = set(include_outline)
 
-    # Collect historical files (sorted by mtime descending).
-    # Hide only Markdown with an explicit server-owned conversion record.
+    # 收集历史文件(按mtime降入排序).
+    # 仅以服务器拥有的显式转换记录隐藏Markdown.
     candidates: list[tuple[int, Path, int]] = []
     listing_metadata: list[tuple[str, int, int, int]] = []
     try:
-        # Collect file entries once, then exclude only registered companions.
+        # 一次收集文件条目，然后只排除已注册的同伴。
         with os.scandir(uploads_dir) as scan:
             entries = [e for e in scan if e.is_file(follow_symlinks=False) and not is_upload_staging_file(e.name)]
         derived_names = companion_names(uploads_dir)

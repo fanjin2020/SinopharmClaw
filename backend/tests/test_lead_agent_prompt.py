@@ -413,7 +413,7 @@ def test_apply_prompt_template_single_subagent_limit_matches_middleware(monkeypa
     monkeypatch.setattr(prompt_module, "get_agent_soul", lambda agent_name=None, **kwargs: "")
 
     enforced = SubagentLimitMiddleware(max_concurrent=1).max_concurrent
-    assert enforced == 1  # 1 must pass through, not be bumped to 2
+    assert enforced == 1  # 一个人必须经过，不能被撞到2
 
     prompt = prompt_module.apply_prompt_template(
         subagent_enabled=True,
@@ -722,10 +722,10 @@ def test_system_prompt_template_contains_file_editing_workflow_rule():
     (see test_write_file_tool_size_guard.py), which is where it belongs.
     """
     template = prompt_module.SYSTEM_PROMPT_TEMPLATE
-    # Section anchor — keeps the rule discoverable in the assembled prompt.
+    # 节锚——保持规则在组装的快取中可以发现。
     assert "File Editing Workflow" in template
-    # Behavioural anchors — if either of these disappears, the model will
-    # silently regress to single-shot write_file calls for long content.
+    # 行为锚——如果其中任何一个都消失，模型会默地
+    # 退向一发 write_file,要求长的内容。
     assert "str_replace" in template
     assert "append=True" in template
 
@@ -799,9 +799,9 @@ def test_apply_prompt_template_legacy_path_does_not_mention_describe_skill(monke
 
     prompt = prompt_module.apply_prompt_template(app_config=config)
 
-    # Legacy wording — tool-agnostic
+    # 遗留问题的措辞——工具不可知
     assert "Always load the relevant skill" in prompt
-    # Must NOT reference the deferred tool
+    # 引用延迟工具必须 NOT
     assert "describe_skill(name)" not in prompt
 
 
@@ -818,7 +818,7 @@ def test_apply_prompt_template_deferred_path_mentions_describe_skill(monkeypatch
         skill_names=frozenset({"data-analysis"}),
     )
 
-    # Deferred wording — references describe_skill
+    # 推迟使用的措辞——参考文献 describe_skill
     assert "describe_skill(name)" in prompt
-    # Must NOT contain the legacy wording
+    # 须 NOT 包含遗留的措辞
     assert "Always load the relevant skill" not in prompt

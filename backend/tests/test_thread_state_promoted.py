@@ -36,8 +36,8 @@ def test_merge_promoted_unions_names_when_catalog_hash_matches():
 
 
 def test_merge_promoted_replaces_malformed_existing_without_crash():
-    # A forward-incompatible / externally-injected persisted state could lack
-    # catalog_hash; the reducer must treat it as a mismatch and replace, not crash.
+    # 与前置兼容/外部注入状态可能持续存在 catalog_hash;
+    # 减员必须把它当作不匹配和替换，而不是崩溃。
     result = merge_promoted({"names": ["stale"]}, {"catalog_hash": "abc", "names": ["search"]})
 
     assert result == {"catalog_hash": "abc", "names": ["search"]}

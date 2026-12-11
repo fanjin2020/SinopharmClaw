@@ -31,7 +31,7 @@ class EventProvider(SandboxProvider):
 
     async def acquire_async(self, thread_id=None, *, user_id=None):
         self.started.set()
-        # The real provider drains non-cancellable startup on cancellation.
+        # 真实提供方在取消时排出不可取消的起步。
         task = asyncio.create_task(self.finish.wait())
         try:
             await asyncio.shield(task)
@@ -144,7 +144,7 @@ async def test_prewarm_reused_uses_event_order_with_coarse_clock(observed, monke
     """Pin #7044: prewarm classification follows event order, even when timestamps tie."""
     provider, config = observed
     tick = 100.0
-    # Isolate the benchmark's observation clock; asyncio timeouts keep real time.
+    # 隔离基准的观测时钟。 Ayncio 超时保持实时。
     monkeypatch.setattr(bench, "time", SimpleNamespace(monotonic=lambda: tick))
 
     model_gate = asyncio.Event()
@@ -155,7 +155,7 @@ async def test_prewarm_reused_uses_event_order_with_coarse_clock(observed, monke
         await asyncio.wait_for(provider.started.wait(), 2)
         provider.finish.set()
         await asyncio.wait_for(trace.acquire_ready.wait(), 2)
-        # Advance only at this event boundary, independently of scheduler delays.
+        # 仅在此事件边界上提前， 独立于调度器延迟。
         tick += tool_tick_offset
         model_gate.set()
         row = await asyncio.wait_for(task, 3)

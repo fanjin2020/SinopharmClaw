@@ -41,7 +41,7 @@ async def test_0035_remains_in_the_single_migration_chain():
     assert script.get_revision(DOCUMENT_SUMMARIES).down_revision == IDEMPOTENCY
     assert script.get_revision(CHANNEL_BINDINGS).down_revision == DOCUMENT_SUMMARIES
     assert script.get_revision(USER_DISABLED).down_revision == CHANNEL_BINDINGS
-    # alembic_version.version_num is VARCHAR(32).
+    # alembic_version. version_num 为 VARCHAR (32.
     assert len(REVISION) <= 32
 
 
@@ -109,8 +109,8 @@ async def test_0035_creates_the_table_matching_the_orm_and_downgrades_cleanly(tm
         assert shape["columns"]["locked_at"]["nullable"] is True
         assert shape["columns"]["lock_duration_seconds"]["nullable"] is True
         assert shape["columns"]["updated_at"]["nullable"] is False
-        assert shape["indexes"][INDEX] == ["updated_at"]  # serves the sweep's stale-counter predicate
-        # ``make migrate-rev`` would propose nothing: the revision matches the ORM model.
+        assert shape["indexes"][INDEX] == ["updated_at"]  # 扫描的沉浮-反向上游 ``make migrate-rev``
+        # 不会提出任何建议:修订与 ORM 模式相符。
         assert await _orm_diff(engine) == []
 
         async with engine.begin() as conn:
@@ -126,11 +126,11 @@ async def test_0035_creates_the_table_matching_the_orm_and_downgrades_cleanly(tm
         shape = await _shape(engine)
         assert TABLE not in shape["tables"]
         async with engine.connect() as conn:
-            # The index goes with the table on downgrade (named, so a leftover would be visible).
+            # 指数与下级的表格(名取出，因此所剩的会被看到)相接。
             leftover = await conn.run_sync(lambda sync: [name for table in sa.inspect(sync).get_table_names() for name in {index["name"] for index in sa.inspect(sync).get_indexes(table)} if name == INDEX])
         assert leftover == []
 
-        # Downgrade then upgrade again is clean.
+        # 降级后再升级是干净的。
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         shape = await _shape(engine)
         assert TABLE in shape["tables"]
@@ -153,18 +153,18 @@ async def test_0035_completes_a_partially_applied_upgrade(tmp_path, backend):
                 await conn.execute(sa.text(f'CREATE SCHEMA "{schema}"'))
         await asyncio.to_thread(command.upgrade, cfg, PREVIOUS)
         async with engine.begin() as conn:
-            # The table exists but its index was never built (an interrupted earlier attempt).
+            # 该表存在，但其索引从未被构建(之前的尝试被中断).
             await conn.run_sync(Base.metadata.create_all, tables=[LoginThrottleRow.__table__])
             await conn.execute(sa.text(f"DROP INDEX {INDEX}"))
             await conn.execute(sa.insert(LoginThrottleRow).values(ip="203.0.113.9", fail_count=2, updated_at=sa.func.now()))
 
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
-        assert INDEX in (await _shape(engine))["indexes"]  # the partial upgrade is completed
+        assert INDEX in (await _shape(engine))["indexes"]  # 部分升级完成
         async with engine.connect() as conn:
             assert (await conn.execute(sa.text(f"SELECT fail_count FROM {TABLE} WHERE ip='203.0.113.9'"))).scalar_one() == 2
             assert (await conn.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == REVISION
 
-        # A downgrade after someone already dropped the table still completes.
+        # 已经有人把桌子放下了之后的降级还算完成
         async with engine.begin() as conn:
             await conn.execute(sa.text(f"DROP TABLE {TABLE}"))
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Shared, read-only mode detection for the Docker dev and production launchers.
-# Callers own config-path resolution. Use only Bash/awk: Docker-only hosts do
-# not need Python or backend dependencies installed.
+# 共享， 只读模式检测 Docker 脱壳和生产发射器。
+# 调用者拥有配置路径分辨率。 只使用 Bash/awk: 只使
+# 用 Docker 主机不需要 Python 或安装后端依赖。
 set -e
 
 config_file="$1"
@@ -10,10 +10,10 @@ if [ ! -f "$config_file" ]; then
     exit 0
 fi
 
-# Keep the existing block-mapping lookup, not a general YAML parser. Recognize
-# empty single-line scalars before discarding quote information: quoted "null"
-# and "~" are nonempty strings. URL validation, aliases, multiline scalars and
-# environment-variable expansion remain outside this lightweight detector.
+# 保留现有的块映射取出，而不是一个通则 YAML 解析器。
+# 在丢弃引用信息前， 识别空单行缩写: 引用的 "
+# null " 和 "~" 是非空字符串。 URL 验证， 化
+# 名， 多行缩写和可环境变长度仍然位于此轻量级探测器之外。
 awk '
     function empty_scalar(value) {
         sub(/[[:space:]]+$/, "", value)

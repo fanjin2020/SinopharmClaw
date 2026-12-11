@@ -113,7 +113,7 @@ function view(
   );
 }
 
-/** The live-recorded run thread; its final answer carries the run's recorded duration. */
+/** 现场录制的跑步会话。其最终的答案带有跑步录制的长度。 */
 function runThread(): Message[] {
   return loadScheduledThread("minute-run").messages;
 }
@@ -170,7 +170,7 @@ describe("MessageList with scheduled runs", () => {
   });
 
   it("renders one card per schedule result and keeps the replies", () => {
-    // Live: create, trial, edit, pause and resume, each with its reply.
+    // 活:创建，审判，编辑，暂停和恢复，每个都附有其回函。
     render(view(loadScheduledThread("weekday-chat").messages, false));
     expect(screen.getAllByTestId("card")).toHaveLength(5);
     expect(screen.getAllByTestId("item-ai")).toHaveLength(5);
@@ -178,14 +178,14 @@ describe("MessageList with scheduled runs", () => {
 });
 
 /**
- * The live origin chat (create, trial, edit, pause, resume); every message
- * carries the run id it was recorded with, one run per turn.
+ * 活源聊天(创建，试运行，编辑，暂停，恢复);
+ * 每条消息都带有被记录的运行代号，每个转弯一次。
  */
 function chatThreadWithRuns(): Message[] {
   return loadScheduledThread("weekday-chat").messages;
 }
 
-/** The recorded run id of the chat's n-th turn (0 = create, 1 = trial). */
+/** 聊天n-th转会(0=创建,1=试)所录入的运行id. */
 function turnRunId(turn: number): string {
   const human = chatThreadWithRuns().filter(
     (message) => message.type === "human",

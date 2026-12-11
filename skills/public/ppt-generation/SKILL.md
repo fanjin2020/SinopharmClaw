@@ -127,14 +127,14 @@ python /mnt/skills/public/image-generation/scripts/generate.py \
 4. **Continue for all remaining slides**, always referencing the previous slide:
 
 ```bash
-# Slide 3 references slide 2
+# 幻灯片 3 参考幻灯片 2
 python /mnt/skills/public/image-generation/scripts/generate.py \
   --prompt-file /mnt/user-data/workspace/slide-03-prompt.json \
   --reference-images /mnt/user-data/outputs/slide-02.jpg \
   --output-file /mnt/user-data/outputs/slide-03.jpg \
   --aspect-ratio 16:9
 
-# Slide 4 references slide 3
+# 幻灯片 4 参考幻灯片 3
 python /mnt/skills/public/image-generation/scripts/generate.py \
   --prompt-file /mnt/user-data/workspace/slide-04-prompt.json \
   --reference-images /mnt/user-data/outputs/slide-03.jpg \

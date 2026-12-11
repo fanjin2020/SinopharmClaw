@@ -82,7 +82,7 @@ const clients: QueryClient[] = [];
 function renderList(locale: Locale, activeThreadId: string | null = null) {
   nav.activeThreadId = activeThreadId;
   document.cookie = `locale=${locale}; path=/`;
-  // Cached thread pages never go stale, so the list renders them without a
+  // 被卡住的会话页)页面从不僵化，所以列表使得它们没有了
   // backend.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -153,7 +153,7 @@ describe("RecentChatList origin markers and unread state", () => {
     expect(
       within(feishu).getByRole("img", { name: "From Feishu" }),
     ).not.toBeNull();
-    // The provider chip: localized name, "From …" tooltip.
+    // 取出提供方芯片:本地化名称"从."出自"工具提示".
     expect(
       within(feishu).getByText("Feishu").parentElement?.getAttribute("title"),
     ).toBe("From Feishu");
@@ -181,7 +181,7 @@ describe("RecentChatList origin markers and unread state", () => {
     expect(within(active).queryByTestId("thread-unread-dot")).toBeNull();
     expect(active.getAttribute("aria-label")).toBeNull();
     expect(active.getAttribute("data-unread")).toBeNull();
-    // The marker stays: it says who created the thread, not whether it is read.
+    // 标记会留下:它说是谁创造了会话，而不是它是否被读取。
     expect(
       within(active).getByRole("img", { name: "Scheduled run" }),
     ).not.toBeNull();

@@ -28,11 +28,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-# scripts/benchmark/concurrency/worker.py -> backend/ is 3 levels up, same
-# derivation as run_concurrency_bench.py (which spawns this file as a
-# subprocess with cwd already set to BACKEND_DIR, but this file is also
-# runnable/importable on its own, so it derives its own sys.path entry
-# rather than relying on the parent's cwd).
+# 脚本/本克马克/通币/ worker.py ->后端/是3个
+# 级别上，与 run_concurrency_bench.py
+# 相同(它使这个文件作为子进程产出,cwd已经被设定为
+# BACKEND_DIR,但这个文件也可以自行运行/进口，因此它从中
+# 产生自己的 sys.path 条目，而不是依赖母的cwd).
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(BACKEND_DIR))
 
@@ -43,23 +43,23 @@ from app.gateway.auth.models import User  # noqa: E402
 from app.gateway.auth.repositories.sqlite import SQLiteUserRepository  # noqa: E402
 from deerflow.config.database_config import DatabaseConfig  # noqa: E402
 
-# Must be the exact same absolute path run_concurrency_bench.py's
-# seed_baseline() computes (SQLITE_BENCH_DIR there) -- DatabaseConfig
-# resolves a relative sqlite_dir against the CALLER's CWD, so a shared
-# relative literal here and there silently pointed the seeder and the
-# workers at different directories whenever this script is invoked from
-# outside backend/ (the seeder ran in-process from the invoker's own CWD;
-# workers are spawned with cwd=BACKEND_DIR, which don't necessarily match).
+# 一定是完全相同的绝对路径 run_concurrency_bench.py
+# 's seed_baseline ()计算
+# SQLITE_BENCH_DIR -- DatabaseConfig 解决了
+# 一位亲戚 sqlite_dir 与 CALLER 's CWD
+# 的相对关系，所以只要引用脚本，就默默地将锯子和工人指向不同的目录。
+# 后端/( 种子从援引者本身的 CWD 中进行程序运行 );
+# 工人产卵时的产卵量为cwd= BACKEND_DIR,不一定匹配。
 SQLITE_BENCH_DIR = str(BACKEND_DIR / ".deer-flow" / "bench_data")
 
-# The exact per-connection PRAGMAs the app sets on every SQLite connection
-# (deerflow/persistence/engine.py::_enable_sqlite_wal). journal_mode is
-# persistent so WAL would be picked up incidentally from the seeder's engine,
-# but synchronous and foreign_keys are per-connection: without this a worker
-# runs at SQLite's synchronous=FULL / foreign_keys=OFF defaults and its write
-# path pays a different (heavier) per-commit fsync cost than the deployment
-# being modelled. Kept in sync with that listener by hand -- there are only
-# these four lines and both sites cite each other.
+# 每条应用程序的每个连接 PRAGMA SQLite 连接(鹿流/持久性
+# /engine.py::_enable_sqlite_wal).
+# journal_mode 一直这样 WAL 顺便从锯木机的引擎中取出但同步和同步
+# foreign_keys 连接:没有这种连接，工人将运行于 SQLite
+# 's 同步=FULL / foreign_keys=OFF 默认及其写入
+# 路径比模拟的部署要支付不同的(重)每
+# 个承诺的fsync成本。与该听众手动
+# 同步，只有这四行，两个站点相互引用。
 _APP_SQLITE_PRAGMAS = (
     "PRAGMA journal_mode=WAL;",
     "PRAGMA synchronous=NORMAL;",
@@ -131,37 +131,37 @@ def make_session_factory(backend: str, pg_url: str, pg_schema: str):
 async def run_worker(backend: str, worker_id: int, n_ops: int, read_ratio: float, known_emails: list[str], pg_url: str, pg_schema: str):
     t_conn0 = time.perf_counter()
     engine, sf = make_session_factory(backend, pg_url, pg_schema)
-    # Force a real physical connection now (not lazy) so conn_time reflects
-    # the actual cost of a worker's first DB round-trip, same as a real
-    # Gateway worker would pay on its first request. Entering an empty
-    # AsyncSession does NOT check out a connection -- SQLAlchemy stays lazy
-    # until the first statement executes -- so this must run an actual
-    # lightweight query, not just `async with sf(): pass`, or the first
-    # timed op in the loop below silently absorbs connection-establishment
-    # cost instead of conn_time (a real distortion at 16 workers: those 16
-    # cold first-ops are 1% of a 1600-op sample and can skew the reported
+    # 现在强迫真正的物理连接(不是懒惰),所以 conn_time
+    # 反映了工人第一次 DB 往返的实际成本，与第一次要求的
+    # 工人网关一样。输入空 AsyncSession 就是检查
+    # 连接 NOT -- -- SQLAlchemy在第一次声明
+    # 执行之前保持懒惰 -- -- 因此这必须运行一个实际操作。
+    # 轻量级查询， 不只是 `async with sf(): pass`,
+    # 或以下循环中第一次一次性操作， 默默地吸收了连接- 建
+    # 立成本而不是 conn_time (16名工人的真实扭曲: 这16
+    # 名冷的第一操作员是1600-op样本的1%, 可以扭曲所报的)
     # p99).
     async with sf() as session:
         await session.execute(text("SELECT 1"))
     conn_time = time.perf_counter() - t_conn0
     repo = SQLiteUserRepository(sf)
 
-    # Signal ready, then block for the orchestrator's start signal, before
-    # touching the operation loop's timer. Without this, each worker starts
-    # its timed loop as soon as ITS OWN imports+connection finish -- so the
-    # orchestrator's wall_time (started before any worker was even spawned)
-    # includes N staggered process-startup costs, and early workers run
-    # ahead of workers that are still starting. This makes every worker
-    # cross the same starting line together, so wall_time measures actual
-    # concurrent execution instead of startup skew (see run_workers() in
-    # run_concurrency_bench.py for the other half of this handshake).
+    # 信号准备就绪，然后在触摸操作回路定时器前挡住管弦
+    # 乐器的起动信号。没有这个，每个工人在 ITS
+    # OWN 进口+连接完成后立即开始定时回路。 因此，
+    # 管弦乐器 wall_time (在任何工人被产卵
+    # 之前开始)包括N相交的启动过程费用，早期工人运行
+    # 这使得每个工人都跨越同一起始线，因此 wall_time
+    # 衡量实际同时执行，而不是启动skew(见
+    # run_workers ()
+    # run_concurrency_bench.py 中的另一半握手)。
     print("READY", flush=True)
     sys.stdin.readline()
-    # Time the operation phase only. The orchestrator's wall clock is sampled
-    # after communicate() returns, so it also covers this worker's
-    # engine.dispose(), result serialization and stdout transfer -- teardown
-    # that isn't contention. The orchestrator uses max(ops_elapsed_s) over
-    # workers (all released by the same GO) as the throughput window instead.
+    # 时间只为操作阶段。 管弦乐手的壁上钟在通讯( ) 返回后被
+    # 采样， 因此它也覆盖了这个工人的 engine.dispose
+    # ( ), 结果序列化和 stdout 转移 -- 撕裂，
+    # 而不是争论。 管弦乐手使用最大 ops_elapsed_s
+    # 来代替工人( 全部由同一 GO ) 作为吞吐量窗口。
     t_ops0 = time.perf_counter()
 
     results = []

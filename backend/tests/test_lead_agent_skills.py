@@ -98,8 +98,8 @@ def test_get_skills_prompt_section_no_arg_cold_cache_loads_enabled_skills(monkey
             skill_evolution=SimpleNamespace(enabled=False),
         ),
     )
-    # Cold cache: no warmed enabled-skills list, and the background refresh must
-    # not fill it mid-test — the reporter's cold start loses exactly this race.
+    # 冷缓存:没有温暖的被启用技能列表，背景刷新必须
+    # 不能填充中试——记者的冷起步正是输掉了这场比赛。
     monkeypatch.setattr(prompt_mod, "_enabled_skills_cache", None)
     monkeypatch.setattr(prompt_mod, "_ensure_enabled_skills_cache", lambda: threading.Event())
 
@@ -211,12 +211,12 @@ def test_get_skills_prompt_section_deferred_path_uses_skill_index(monkeypatch):
             skill_evolution=SimpleNamespace(enabled=False),
         ),
     )
-    # Deferred path never touches storage, but patch defensively in case of fallback.
+    # 被推迟的路径从不触及存储，但防守性地补丁，以防回退。
     _null_storage = SimpleNamespace(load_skills=lambda *, enabled_only: [])
     monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kw: _null_storage)
     monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *a, **kw: _null_storage)
 
-    # Deferred path: skill_names provided
+    # 推迟路径: skill_names 已提供
     result = get_skills_prompt_section(
         available_skills=None,
         skill_names=frozenset({"data-analysis", "deep-research"}),
@@ -225,9 +225,9 @@ def test_get_skills_prompt_section_deferred_path_uses_skill_index(monkeypatch):
     assert "data-analysis" in result
     assert "deep-research" in result
     assert "describe_skill" in result
-    # Must NOT contain legacy full-metadata format
+    # 须 NOT 包含遗留的全元数据格式
     assert "<available_skills>" not in result
-    assert "Description for data-analysis" not in result  # descriptions excluded from index
+    assert "Description for data-analysis" not in result  # 不包括在索引中的描述
 
 
 def test_get_skills_prompt_section_legacy_path_when_skill_names_none(monkeypatch):
@@ -241,12 +241,12 @@ def test_get_skills_prompt_section_legacy_path_when_skill_names_none(monkeypatch
             skill_evolution=SimpleNamespace(enabled=False),
         ),
     )
-    # Legacy path loads ALL skills (enabled + disabled) from storage for the disabled-skills section.
+    # 残废技能科从存储器中提取的遗留道负荷 ALL 个)技能(被启用+被禁用).
     _storage = SimpleNamespace(load_skills=lambda *, enabled_only: skills)
     monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_skill_storage", lambda **kw: _storage)
     monkeypatch.setattr("deerflow.agents.lead_agent.prompt.get_or_new_user_skill_storage", lambda *a, **kw: _storage)
 
-    # Legacy path: skill_names not provided
+    # 遗留路径: skill_names 未提供
     result = get_skills_prompt_section(available_skills=None)
     assert "<available_skills>" in result
     assert "data-analysis" in result
@@ -260,7 +260,7 @@ def test_make_lead_agent_empty_skills_passed_correctly(monkeypatch):
 
     from deerflow.agents.lead_agent import agent as lead_agent_module
 
-    # Mock dependencies
+    # 模拟依赖关系
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: MagicMock())
     monkeypatch.setattr(lead_agent_module, "_resolve_model_name", lambda x=None, **kwargs: "default-model")
     monkeypatch.setattr(lead_agent_module, "create_chat_model", lambda **kwargs: "model")
@@ -273,8 +273,8 @@ def test_make_lead_agent_empty_skills_passed_correctly(monkeypatch):
         supports_thinking = False
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = MockModelConfig()
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
@@ -287,17 +287,17 @@ def test_make_lead_agent_empty_skills_passed_correctly(monkeypatch):
 
     monkeypatch.setattr(lead_agent_module, "apply_prompt_template", mock_apply_prompt_template)
 
-    # Case 1: Empty skills list
+    # 案例1:空技能列表
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=[]))
     lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
     assert captured_skills[-1] == set()
 
-    # Case 2: None skills list
+    # 案例2: None 技能清单
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=None))
     lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
     assert captured_skills[-1] is None
 
-    # Case 3: Some skills list
+    # 案例3:一些技能清单
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=["skill1"]))
     lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
     assert captured_skills[-1] == {"skill1"}
@@ -318,19 +318,19 @@ def test_make_lead_agent_custom_skill_allowlist_does_not_activate_tool_policy(mo
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("task"), NamedTool("bash"), NamedTool("read_file"), NamedTool("web_search")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     mock_app_config.tool_search.enabled = True
     mock_app_config.skills.container_path = "/mnt/skills"
-    mock_app_config.skills.deferred_discovery = True  # describe_skill will be added
+    mock_app_config.skills.deferred_discovery = True  # describe_skill 将增加
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
 
     agent_kwargs = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
 
-    # The custom-agent skill list controls discovery/activation, not baseline
-    # tools. With deferred discovery, describe_skill is added as well.
+    # 定制代理技能清单控制发现/激活，而不是基线工具。 推
+    # 迟发现后， describe_skill 也添加了。
     tool_names = [tool.name for tool in agent_kwargs["tools"]]
     assert "task" in tool_names
     assert "read_file" in tool_names
@@ -352,15 +352,15 @@ def test_make_lead_agent_all_legacy_skills_preserve_all_tools(monkeypatch):
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
 
     agent_kwargs = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
 
-    # No skill is active yet, so the configured lead tools remain available.
+    # 还没有使用技能， 因此配置的铅工具仍然可用。
     tool_names = [tool.name for tool in agent_kwargs["tools"]]
     assert tool_names == ["bash", "read_file", "update_agent", "describe_skill"]
 
@@ -408,8 +408,8 @@ def test_make_lead_agent_passive_empty_skill_policy_preserves_mcp_and_other_tool
     )
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     mock_app_config.tool_search.enabled = True
@@ -457,8 +457,8 @@ def test_default_lead_agent_does_not_apply_installed_skill_allowlists(monkeypatc
     )
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     mock_app_config.tool_search.enabled = True
@@ -489,8 +489,8 @@ def test_make_lead_agent_fails_closed_when_skill_policy_load_fails(monkeypatch):
     monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda x, *, user_id=None: AgentConfig(name="test", skills=["restricted"]))
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
 
@@ -537,18 +537,18 @@ def test_make_lead_agent_drops_update_agent_on_github_channel(monkeypatch):
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash"), NamedTool("read_file")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
 
-    # ``channel_name`` is plumbed onto run_context by ChannelManager and
-    # surfaced via _get_runtime_config alongside the other configurable keys.
+    # ``channel_name`` 已粘贴到 run_context 以 ChannelManager
+    # 并浮出水面 _get_runtime_config 与其它可配置的密钥相伴。
     agent_kwargs = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}, "context": {"channel_name": "github"}})
     tool_names = [tool.name for tool in agent_kwargs["tools"]]
     assert "update_agent" not in tool_names
-    # Sanity: regular tools still flow through.
+    # 圣洁:正行工具还流出。
     assert "bash" in tool_names
     assert "read_file" in tool_names
 
@@ -576,16 +576,16 @@ def test_make_lead_agent_keeps_update_agent_on_non_webhook_channels(monkeypatch)
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [NamedTool("bash")])
 
     mock_app_config = MagicMock()
-    # make_lead_agent freezes the delta snapshot frequency from the app config;
-    # a bare MagicMock attribute cannot survive the freeze's positivity check.
+    # make_lead_agent 冻结了从app配置中提取的三角洲快照频率;
+    # 光子 MagicMock 属性无法活过冻结的正性检查。
     mock_app_config.database.checkpoint_delta.snapshot_frequency = 10
     mock_app_config.get_model_config.return_value = SimpleNamespace(supports_thinking=False, supports_vision=False)
     monkeypatch.setattr(lead_agent_module, "get_app_config", lambda: mock_app_config)
 
-    # No channel set — equivalent to a chat-UI or direct invocation.
+    # 没有设置频道——相当于聊天 UI 或直接引用。
     kwargs_default = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}})
     assert "update_agent" in [t.name for t in kwargs_default["tools"]]
 
-    # Explicit non-webhook channel — telegram is interactive/trusted-by-operator.
+    # 明确非网道——电报是交互式/委托操作。
     kwargs_tg = lead_agent_module.make_lead_agent({"configurable": {"agent_name": "test"}, "context": {"channel_name": "telegram"}})
     assert "update_agent" in [t.name for t in kwargs_tg["tools"]]

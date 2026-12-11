@@ -71,7 +71,7 @@ test("completed references do not reopen the mention search on caret navigation"
   await input.fill("@res");
   await page.getByRole("option", { name: "research Research a topic" }).click();
   await input.press("End");
-  await input.press("Backspace"); // Remove the separator, leaving only the object.
+  await input.press("Backspace"); // 删除分隔符，只留下对象。
   await expect(input).toHaveText("✦research");
   await expect(page.getByTestId("mention-picker")).toBeHidden();
   await input.press("Home");

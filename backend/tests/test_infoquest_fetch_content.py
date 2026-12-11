@@ -17,7 +17,7 @@ _HTML = "<html><head><title>Example</title></head><body><p>Example article conte
 
 @pytest.fixture(autouse=True)
 def redact_captured_urls(caplog):
-    # Exercise the production log policy even when this module runs in isolation.
+    # 即使本模块孤立运行，也要执行生产日志政策。
     redaction_filter = UrlRedactionFilter()
     caplog.handler.addFilter(redaction_filter)
     try:
@@ -41,7 +41,7 @@ def responses(monkeypatch):
         clients.append(client)
         return client
 
-    # Patch only this provider's module reference, not the shared HTTPX class.
+    # 仅补丁此提供方模块引用，而非共享 HTTPX 类。
     monkeypatch.setattr(infoquest_client, "httpx", SimpleNamespace(AsyncClient=client_factory))
     monkeypatch.setattr(tools, "get_app_config", lambda: SimpleNamespace(get_tool_config=lambda _: None))
     monkeypatch.setenv("INFOQUEST_API_KEY", "synthetic-test-key")
@@ -84,7 +84,7 @@ async def test_fetch_tool_reports_empty_extracted_content(responses, caplog, fie
 @pytest.mark.parametrize("payload", [None, False, 0, 1.5, "provider-payload", "reader_result", [], ["content"]])
 async def test_fetch_tool_rejects_non_object_json(responses, caplog, payload):
     queued, requests = responses
-    # Explicit serialization is needed because httpx treats json=None as no body.
+    # 需要明确序列化，因为httpx将json= None 当作无躯体。
     queued.append(httpx.Response(200, text=json.dumps(payload)))
 
     assert await tools.web_fetch_tool.ainvoke({"url": _URL}) == "Error: InfoQuest returned an unexpected response format"

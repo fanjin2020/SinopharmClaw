@@ -78,12 +78,12 @@ def test_assembly_strips_duplicate_headings_and_keeps_unique_ones(load):
     result = assemble(handle)
     assert result.content.startswith("OK assembled 3 sections")
     document = result.artifact["document"]
-    # The assembler's own heading is the only occurrence for each section.
+    # 装配器自己的标题是每个区段唯一发生的。
     assert document.count("一、行业概述与研究方法") == 1
     assert document.count("二、市场格局与竞争态势") == 1
     assert "### 二、市场格局与竞争态势 ###" not in document
     assert document.count("## 一、行业概述与研究方法") == 1
-    # The outline passes through unwrapped and keeps its own opening heading.
+    # 大纲经过未包装的路口，并保持了自己的开口方向。
     assert document.startswith("# 2026 年新能源汽车行业研究报告")
     assert result.artifact["filename"].startswith("report-")
     assert result.artifact["sections"] == 3
@@ -95,7 +95,7 @@ def test_strip_duplicate_title_heading_variants(syspath):
     assert strip_duplicate_title_heading("# 摘要\n正文", "摘要") == "正文"
     assert strip_duplicate_title_heading("### 摘要 ###\n正文", "  摘要  ") == "正文"
     assert strip_duplicate_title_heading("正文没有标题", "摘要") == "正文没有标题"
-    # A heading that does not restate the title is content, not a duplicate.
+    # 不重现标题的标题是内容，而不是重复。
     assert strip_duplicate_title_heading("# 其他标题\n正文", "摘要") == "# 其他标题\n正文"
 
 
@@ -107,8 +107,8 @@ def test_assemble_document_counts_stripped_bodies(syspath):
         {"section_index": 1, "title": "一、背景", "content": "# 一、背景\n背景正文。"},
     ]
     document, total_chars = assemble_document(rows)
-    # The outline keeps its own heading (it becomes the document title);
-    # wrapped sections drop their duplicate opening heading.
+    # 大纲保留自己的标题(它成为文件标题);
+    # 包裹的段落放下重复的开口标题。
     assert total_chars == len("# 大纲\n引言。") + len("背景正文。")
     assert document.startswith("# 大纲")
     assert "\n\n## 一、背景\n\n背景正文。" in document
@@ -153,7 +153,7 @@ def test_oversized_assembly_is_refused_but_sections_remain(load):
     refused = assemble(handle)
     assert "over the" in refused.content
     assert refused.artifact is None
-    # The stored sections are intact for a replacement save.
+    # 所储存的段落是完整保存的，用于替换保存。
     trimmed = save(handle, 1, "第1章", "短正文。")
     assert trimmed.content.startswith("OK section 1")
 

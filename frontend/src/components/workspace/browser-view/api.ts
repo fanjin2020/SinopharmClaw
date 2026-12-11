@@ -30,16 +30,16 @@ export async function navigateBrowser(
 }
 
 /**
- * Build the WebSocket URL for the live browser stream.
+ * 为活浏览器流构建 WebSocket URL.
  *
- * Uses the configured backend base URL when present (split-origin dev/prod),
- * otherwise falls back to the current same-origin host (nginx proxies the
- * upgrade in the unified deployment).
+ * 使用配置后端基数 URL 当存在时(
+ * split-generation dev/prod),否则会倒
+ * 回当前同源主机(nginx代表统一部署中的升级).
  *
- * When ``seedUrl`` is provided, the server aligns the live page to it when the
- * current page is blank or points at a different URL — so reconnecting to a
- * stale session lands on the page the user expects instead of a white
- * about:blank screen or a leftover page. The seed is SSRF-screened server-side.
+ * 当提供 ``seedUrl`` 时，当当前页面为空白或不同
+ * URL 的点数时，服务器会将活页与它相配合——因此重新连接到用
+ * 户期望的页面上一个被打乱的会话会话会降落在:blank屏幕或
+ * 剩余页上，而不是白相间，种子是 SSRF -被屏蔽的服务器侧。
  */
 export function browserStreamURL(threadId: string, seedUrl?: string): string {
   const base = getBackendBaseURL();

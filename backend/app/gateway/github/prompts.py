@@ -134,19 +134,19 @@ def _pr_review_prompt(payload: dict[str, Any]) -> str:
     state = review.get("state") or "(unknown state)"
     author = (review.get("user") or {}).get("login") or "(unknown)"
     body = _truncate(review.get("body"))
-    # This payload carries only the review's own top-level summary. Any
-    # inline comments the reviewer left arrive as SEPARATE
-    # `pull_request_review_comment` webhook deliveries, and the dispatcher
-    # suppresses those as redundant fan-out for a binding that (like this
-    # one) also listens for `pull_request_review` on this repo — see
-    # `dispatcher.py::_is_redundant_review_comment`. That suppression is
-    # only genuinely redundant if the agent actually recovers the inline
-    # content from here, so tell it how (PR #4131 review, Concern 1,
-    # zhfeng): without this, the filter and the prompt were working against
-    # each other — the filter suppressed the only events that carried the
-    # inline content, and nothing ever told the agent to go get it. Omitted
-    # when `review.id` (or the PR number) is missing/malformed so the
-    # instruction never renders a broken `gh api` path.
+    # 这份请求数据只载有评论本身的上层摘要。任何内置评论，评论员留下
+    # 的内置评论，都是以 SEPARATE
+    # `pull_request_review_comment` Webhook 的来信，调
+    # 度员压制那些作为多余的粉丝的出货，以便装订(像这个一样)也听取
+    # `pull_request_review` 的这个仓库——见
+    # `dispatcher.py::_is_redundant_review_comment`
+    # 只有在下列情况下，这种压制才真
+    # 正多余: 智能体实际恢复内含内容从这里，所以告诉它如何(PR
+    # #4131 检讨，关注一号,zhfeng:没有这个，过滤器和
+    # 提示器是互相对抗的——过滤器压制了唯一携带了"活"的的事件。
+    # 内含内容， 且从未告诉过智能体获得。 当
+    # `review.id` (或 PR 数字) 缺失/
+    # 变形时， 指令不会断裂 `gh api` 路径。
     fetch_hint = ""
     if review_id is not None and number is not None:
         fetch_hint = f"This review's inline comments are not included in this message. Before deciding what to do, fetch them with `gh api repos/{repo}/pulls/{number}/reviews/{review_id}/comments`.\n\n"
@@ -191,8 +191,8 @@ def _issues_prompt(payload: dict[str, Any]) -> str:
 
 
 def _ping_prompt(payload: dict[str, Any]) -> str:
-    # Ping events arrive when a webhook is first installed. We don't
-    # normally fire on them but include a template for completeness.
+    # 平平事件在一 Webhook 被首次安装时即已到
+    # 来，我们通常不向平平事件开火，但包含一个完整模板。
     zen = payload.get("zen") or "(no zen)"
     hook_id = (payload.get("hook") or {}).get("id")
     return f"GitHub sent a ping event. zen={zen!r} hook_id={hook_id}\n\nNo action required."

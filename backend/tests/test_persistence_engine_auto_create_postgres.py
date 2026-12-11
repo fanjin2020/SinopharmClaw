@@ -74,8 +74,8 @@ async def test_bootstrap_failure_in_an_existing_database_is_not_masked(missing_d
     name, url = missing_database
     await engine_mod.init_engine("postgres", url=url)
     await engine_mod.close_engine()
-    # Leave an unguarded migration statement to fail: rewind to 0012 and drop
-    # the column 0013's backfill UPDATE reads.
+    # 留下一个未加保护的迁移语句以失败:倒回到0012
+    # 并去掉栏0013' 回填 UPDATE 读取。
     await _execute_on_server(
         "UPDATE alembic_version SET version_num = '0012_mcp_task_results'",
         "ALTER TABLE mcp_tasks DROP COLUMN updated_at CASCADE",
@@ -85,7 +85,7 @@ async def test_bootstrap_failure_in_an_existing_database_is_not_masked(missing_d
     with pytest.raises(Exception) as raised:
         await engine_mod.init_engine("postgres", url=url)
 
-    # Before the fix, this tried CREATE DATABASE and raised DuplicateDatabaseError.
+    # 在修复前，这个尝试 CREATE DATABASE 和被提升 DuplicateDatabaseError.
     sqlstates = []
     error: BaseException | None = raised.value
     while error is not None:

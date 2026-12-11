@@ -182,17 +182,17 @@ def test_run_case_succeeds_end_to_end_small(tmp_path, monkeypatch, mode, frequen
     assert row["message_count"] > 0
     assert row["seed_content_sha256"]
     assert row["state_warm_p50_ms"] >= 0
-    # Wire digests must reflect real messages: a duck-typed checkpointer on
-    # app.state silently materializes delta channels as empty (Pregel gates
-    # replay behind isinstance(checkpointer, BaseCheckpointSaver)), which
-    # otherwise passes every assertion above vacuously.
+    # 电线文摘必须反映真实的信息:一个鸭子型检查点存储器上 app.state
+    # 静默地实现三角洲的通道为空(Pregel Gates replay
+    # behind Isintance (检查点存储器，
+    # BaseCheckpointSaver )),否则会传递出空虚上方的每一个断言。
     empty_wire = bench._wire_messages_digest([])
     assert row["state_wire_sha256"] != empty_wire
     assert row["history_wire_sha256"] != bench._combined_digest([empty_wire])
     assert row["wal_bytes"] > 0
     assert row["shm_bytes"] > 0
-    # Write cost is merged busy time over concurrent write tasks: it must not
-    # exceed the turn wall clock the way a naive latency sum can.
+    # 写作费用是同时完成写作任务的繁忙时间:
+    # 它不能像天真的时间量那样超过转弯时钟。
     assert row["checkpoint_write_p50_ms"] <= row["run_turn_p50_ms"]
     gateway_services._state_accessor_graph_cache.clear()
     reset_app_config()
@@ -207,10 +207,10 @@ def test_run_case_fails_when_warm_cache_is_not_hit(tmp_path, monkeypatch) -> Non
 
     gateway_services._state_accessor_graph_cache.clear()
 
-    # Bypass the cache entirely: every accessor resolution rebuilds the graph,
-    # so warm reads trip the contract assertion. The factory returns a
-    # LeadAgentAssembly, so this stub unwraps it exactly as the real accessor
-    # does — the point here is the missing cache, not a different return shape.
+    # 完全通过缓存:每个访问器分辨率会重建图表，所以温度读
+    # 取绊倒合同断言。工厂返回 a LeadAgentAssembly,
+    # 所以这个活字与真正的访问器完全一样解开它
+    # — — 这里的要点是缺少缓存，而不是不同的返回形状。
     def uncached_state_accessor_graph(agent_factory, assistant_id, mode, snapshot_frequency, config):
         return agent_factory(config=config).graph
 

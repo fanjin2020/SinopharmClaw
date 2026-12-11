@@ -35,20 +35,20 @@ async def get_or_provision_oidc_user(
 
     Returns a dict with ``user`` (the User model instance) and ``created`` (bool).
     """
-    # 1. Existing OAuth link
+    # 1. 现有 OAuth 链接
     existing = await local_provider.get_user_by_oauth(provider_id, identity.subject)
     if existing:
         if getattr(existing, "disabled", False):
-            # Operator-disabled account (#3462 gap 3): the IdP authenticated
-            # the identity, but the account is suspended — the row stays
-            # linked so re-enabling restores access unchanged.
+            # 操作员-残疾账户 #3462 空格 3:
+            # IDP 认证了身份，但账户被中止——
+            # 行保持链接，所以再授权恢复访问功能不变。
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This account has been disabled. Please contact your administrator.",
             )
         return {"user": existing, "created": False}
 
-    # 2. Verified email requirement
+    # 2. 已验证的电子邮件要求
     if provider_config.require_verified_email and not identity.email_verified:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -63,7 +63,7 @@ async def get_or_provision_oidc_user(
 
     email = identity.email.lower()
 
-    # 3. Domain restriction
+    # 3. 域限制
     if provider_config.allowed_email_domains:
         domain = email.rsplit("@", 1)[-1]
         if domain not in {d.lower().lstrip("@") for d in provider_config.allowed_email_domains}:
@@ -72,9 +72,9 @@ async def get_or_provision_oidc_user(
                 detail="Your email domain is not allowed. Please use an approved email address.",
             )
 
-    # 4. Block if a local account already owns this email. We never auto-link an
-    # SSO identity onto a pre-existing local account, since that would let an SSO
-    # login take over a password account that happens to share the email.
+    # 4. 如果本地账户已经拥有此邮件， 则屏蔽。 我们从不自动将一个
+    # SSO 身份链接到一个先前存在的本地账户， 因为这样会让一
+    # 个 SSO 登录者接管一个密码账户， 并恰好共享该电子邮件。
     local_user = await local_provider.get_user_by_email(email)
 
     if local_user:
@@ -83,7 +83,7 @@ async def get_or_provision_oidc_user(
             detail=("An account with this email already exists. Contact your administrator to link it to your SSO account."),
         )
 
-    # 5. Auto-create
+    # 5. 自动创建
     if not provider_config.auto_create_users:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -99,10 +99,10 @@ async def get_or_provision_oidc_user(
             system_role=role,
         )
     except ValueError:
-        # Lost a race: a concurrent callback (double-click, replayed code) already
-        # inserted a row that collides on the unique index. Re-resolve instead of
-        # bubbling a raw 500. If the winner created this same identity, return it;
-        # otherwise the email now belongs to a different account → 409.
+        # 丢失了一场比赛: 一个同时回调(双击，重放代码) 已经
+        # 插入一行， 将相撞于独有的索引上。 重新解答而不是弹出一
+        # 个生500。 如果胜利者创建了同样的身份， 请返回 ;
+        # 否则，电子邮件现在属于另一个账户 ~ 409。
         existing = await local_provider.get_user_by_oauth(provider_id, identity.subject)
         if existing:
             return {"user": existing, "created": False}

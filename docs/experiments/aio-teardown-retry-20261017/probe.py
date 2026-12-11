@@ -85,7 +85,7 @@ os.environ["DEER_FLOW_CONFIG_PATH"] = str(case_dir / "config.yaml")
 (case_dir / ".env").write_text("", encoding="utf-8")
 os.chdir(case_dir)
 
-# Import only after selecting the checkout and isolated configuration above.
+# 仅在选中上面的退出和孤立配置后导入。
 from deerflow.config.app_config import AppConfig, set_app_config  # noqa: E402
 from deerflow.community.aio_sandbox import aio_sandbox_provider as aio  # noqa: E402
 from deerflow.sandbox import sandbox_provider as registry  # noqa: E402
@@ -111,7 +111,7 @@ config = {
     },
     "skills": {"path": str(root / "skills"), "container_path": "/mnt/skills"},
 }
-# Construct the full typed production configuration, including network defaults.
+# 构造完整的打入式生产配置，包括网络默认。
 set_app_config(AppConfig.model_validate(config))
 (case_dir / "config.yaml").write_text(json.dumps(config, indent=2), encoding="utf-8")
 provider = aio.AioSandboxProvider()
@@ -249,7 +249,7 @@ finally:
     result["final_shutdown"] = call(provider.shutdown)
     atexit.unregister(provider.shutdown)
     registry._default_sandbox_provider = None
-    # This isolated process owns the signal registrations; restore originals.
+    # 这个孤立的过程拥有信号注册。恢复了原件。
     signal.signal(signal.SIGTERM, provider._original_sigterm)
     signal.signal(signal.SIGINT, provider._original_sigint)
     if hasattr(signal, "SIGHUP"):

@@ -46,8 +46,8 @@ class Recovery:
             if self.clustered:
                 record = await asyncio.to_thread(self.store.claim, owner, run_id)
                 entry = self.new_entry(owner, record, context.agent_runs)
-            # A committed admission intent with no receipt is never dispatched
-            # again. An operator must reconcile its external effects first.
+            # 承诺的入境意向，没有收据，再也没有发
+            # 出过，操作员必须首先核对其外部影响。
             uncertain = [s for s in record["steps"] if s["status"] not in ("queued", "completed", "running") or (s["status"] == "running" and not s.get("run_id"))]
             if uncertain:
                 record.update(
@@ -92,7 +92,7 @@ class Recovery:
             record["journal_bytes"] = record.get("journal_bytes", 0) + size
             record["journal"].append(item)
             await self.save(entry["owner"], record)
-        # Restore requests outstanding across earlier response batches too.
+        # 恢复先前各批答复中尚未处理的请求。
         pending = entry.pop("replay_pending", {})
         current = {m.get("id") for m in frame["messages"]}
         for message in pending.values():

@@ -27,7 +27,7 @@ def _response(extra):
 
 
 def test_infinite_extend_by_days_is_dropped():
-    # 1e400 is outside float range, so json parses it to inf and int(inf) raises.
+    # 1e400在浮点范围外，所以json将其剖析为出入和出出出(出出)升起。
     parsed = _parse_memory_update_response(_response('"staleFactsToExtend":[{"id":"fact_1","extend_by_days":1e400}]'))
 
     assert len(parsed["newFacts"]) == 1
@@ -42,9 +42,9 @@ def test_nan_extend_by_days_is_dropped():
 
 
 def test_unbounded_integer_extend_by_days_is_kept():
-    # An integer literal beyond float range must survive as an int: the apply path
-    # bounds it with min(days_since + extend_by, staleness_max_extension_days), which
-    # works on arbitrary-precision ints but would raise OverflowError on int(float()).
+    # 超过浮点范围的整数字面必须作为一英寸来活:应用路径将其与分 days_since +
+    # extend_by, staleness_max_extension_days
+    # 相接，它的工作是任意的精度分寸，但会提高 OverflowError 分寸(活度).
     huge = "1" + "0" * 400
     parsed = _parse_memory_update_response(_response('"staleFactsToExtend":[{"id":"fact_1","extend_by_days":' + huge + "}]"))
 
@@ -53,8 +53,8 @@ def test_unbounded_integer_extend_by_days_is_kept():
 
 
 def test_unbounded_integer_consolidation_confidence_defaults(caplog):
-    # float(10**400) raises OverflowError; the entry keeps its default confidence
-    # and the default is logged so a systematically mis-scaled model stays visible.
+    # flob (10**400) 抬高 OverflowError; 条
+    # 目保持默认置信度并记录默认值， 因此一个系统错位的模型仍然可以显示。
     with caplog.at_level(logging.WARNING):
         parsed = _parse_memory_update_response(_response('"factsToConsolidate":[{"sourceIds":["fact_a","fact_b"],"consolidated":{"content":"Merged fact","category":"knowledge","confidence":' + "1" + "0" * 400 + "}}]"))
 

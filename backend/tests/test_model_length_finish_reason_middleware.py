@@ -355,8 +355,8 @@ def test_consume_stop_reason_returns_model_length_capped_once_per_run():
 
 
 def test_consume_stop_reason_keys_by_context_run_id_including_none():
-    # The subagent executor consumes with its raw run_id, which is None when
-    # the parent run has none; the middleware must key the cap the same way.
+    # 执行器子智能体会用生来消耗 run_id,即当母
+    # 运行时 None 没有。中间器件必须同样地按住盖。
     mw = ModelLengthFinishReasonMiddleware()
     runtime = MagicMock()
     runtime.context = {"thread_id": "thread-1", "run_id": None}

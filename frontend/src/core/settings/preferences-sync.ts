@@ -4,21 +4,21 @@ const fields = {
   notification_enabled: z.boolean().nullable(),
   model_name: z.string().max(200).nullable(),
   mode: z.enum(["flash", "thinking", "pro", "ultra"]).nullable(),
-  // Provider contracts may add values such as `max`; the Gateway validates
-  // the token against the selected model (issue #5073).
+  // 提供方合同可能增加诸如 `max`; 网关
+  // 对照所选模式(问题#5073)验证了该符。
   reasoning_effort: z
     .string()
     .max(32)
     .regex(/^[A-Za-z0-9_.-]+$/)
     .nullable(),
-  // The web UI language. Not a local setting: the Gateway reads it to word
-  // scheduled-task IM notices in the language the user reads DeerFlow in.
+  // 网络 UI 语言。不是本地设置: 网关读取用户
+  // 所读语言中的 DeerFlow 计划任务 IM。
   locale: z.enum(["en-US", "zh-CN"]).nullable(),
 };
 const schema = z.object(fields).partial();
 export type Preferences = z.infer<typeof schema>;
 
-/** Keep valid individual preferences; never copy arbitrary runtime context. */
+/** 保留有效的个人偏好。 绝不复制任意运行时上下文。 */
 export function parsePreferences(value: unknown): Preferences {
   if (!value || typeof value !== "object") return {};
   const valid: Record<string, unknown> = {};
@@ -37,7 +37,7 @@ interface SyncIO {
   saveConfirmed?: (value: Preferences) => void;
 }
 
-/** One instance belongs to one account and one tab, including its outbox. */
+/** 一个实例属于一个账户和一个分页，包括其发包箱。 */
 export class PreferencesSync {
   private stopped = false;
   private running?: Promise<void>;

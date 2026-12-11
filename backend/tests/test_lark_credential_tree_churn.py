@@ -128,8 +128,8 @@ def test_login_result_publication_survives_real_unlink_churn(monkeypatch, tmp_pa
     original_iterdir, original_lstat = Path.iterdir, Path.lstat
     missing_candidates = set()
 
-    # Acquire before seeding loose permissions, so publication's real walk is
-    # responsible for fixing them while another thread removes listed files.
+    # 在播种松散权限之前获得，因此出版的活行
+    # 走负责修复，而另一个会话则去掉上市文件。
     with lark_cli._lark_credential_lock("alice"):
         paths = _seed(tmp_path, "alice")
         victims = {paths["victim"], paths["data"] / "victim-b.json"}

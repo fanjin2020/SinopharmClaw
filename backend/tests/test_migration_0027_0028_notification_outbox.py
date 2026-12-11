@@ -35,7 +35,7 @@ async def test_outbox_revisions_chain_after_0026():
     assert script.get_revision(PARKED).down_revision == OUTBOX
     assert script.get_revision(SCHEDULER).down_revision == PARKED
     assert script.get_revision(CLAIM_TOKENS).down_revision == SCHEDULER
-    # alembic_version.version_num is VARCHAR(32); a longer id fails on Postgres.
+    # alembic_version. version_num 是 VARCHAR (32); 更长的id在Postgres上失败。
     assert max(len(OUTBOX), len(PARKED), len(SCHEDULER), len(CLAIM_TOKENS)) <= 32
 
 
@@ -66,7 +66,7 @@ async def test_outbox_revisions_upgrade_and_downgrade(tmp_path):
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
         columns = await outbox_columns()
         assert columns["parked_attempts"]["nullable"] is False
-        # The backfill default is dropped so the schema matches create_all.
+        # 默认值回填被删除，所以计划匹配值 create_all.
         assert columns["parked_attempts"]["default"] is None
         assert columns["claim_token"]["nullable"] is True
 

@@ -71,8 +71,8 @@ test.describe("UI polish mobile regressions", () => {
     expect(darkRing).not.toBe("transparent");
     expect(darkRing).not.toBe("");
 
-    // The two themes must resolve to different ring tokens, otherwise the test
-    // would pass trivially if <html> were stuck in one mode.
+    // 这两个主题必须解决不同的环形符号，否则如果
+    // <html>卡在一个模式中，测试会略微通过。
     expect(darkRing).not.toBe(lightRing);
   });
 });

@@ -29,22 +29,22 @@ async def test_resolve_configured_model_name_loads_agent_config_off_loop(monkeyp
     await asyncio.to_thread(config_file.write_text, "model: cfg-agent-model\n", encoding="utf-8")
 
     def spy_load_agent_config(name, *, user_id=None):
-        # A genuine filesystem read: if ``_resolve_configured_model_name``
-        # calls the loader synchronously again, the Blockbuster gate fires here.
+        # 一个真正的文件系统读取: 如果 ``_resolve_configured_model_name``
+        # 再次同步调用加载器， Blockbuster 闸门在此起火。
         text = config_file.read_text(encoding="utf-8")
         assert name == "cfg-agent"
         return SimpleNamespace(model=text.split(":", 1)[1].strip())
 
-    # Module-level import (collection time): deriving the import path here
-    # would itself perform file reads under the Blockbuster gate.
+    # 模块级导入( 收集时间): 在此导入路径本身将
+    # 执行 Blockbuster 门下读取的文件。
     monkeypatch.setattr(manager_module, "load_agent_config", spy_load_agent_config)
 
-    # The JSON store constructor only resolves paths; keep setup I/O off the loop, same
-    # as the file writes above — only the manager call is the unit under test.
+    # JSON 存储构造器只解析路径。保持设置 I/O 出环，
+    # 与上面的文件写作相同——只有管理器呼叫是被测试的单元。
     store = await asyncio.to_thread(JsonChannelStore, path=tmp_path / "store.json")
     manager = ChannelManager(bus=MessageBus(), store=store)
     thread_id = "thread-1"
-    # Seeded cache: the assistant resolution needs no client round-trip.
+    # 种子缓存:助理解析不需要客户端回转。
     manager._thread_agent_names[thread_id] = "cfg-agent"
     msg = InboundMessage(channel_name="test", chat_id="chat1", user_id="platform-user", text="/model")
 

@@ -62,12 +62,12 @@ test.describe("User message plain-text rendering", () => {
       page.getByTestId("main-message-list").getByText("ack", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // The pasted file must not be split into Markdown code-block widgets.
+    // 粘贴的文件不能被拆分为 Markdown 代码块部件。
     await expect(
       page.locator('[data-code-block-container="true"]'),
     ).toHaveCount(0);
 
-    // Indentation and line structure must be preserved verbatim.
+    // 缩进和行结构必须逐字保留。
     const bubble = page.locator(".is-user");
     const text = await bubble.innerText();
     expect(text).toContain("#include <stdio.h>");
@@ -116,8 +116,8 @@ test.describe("User message plain-text rendering", () => {
     await expect(page.getByText("hello")).toBeVisible({ timeout: 15_000 });
 
     expect(pageErrors).toEqual([]);
-    // The capped blockquote chain still renders (100 levels of indentation can
-    // squeeze the innermost element to zero width, so assert presence, not
+    // 封口的块引出链仍然使(100个缩进级可以将
+    // 最内侧元素挤到零宽度，所以坚持存在，而不是)
     // visibility).
     await expect(page.getByText("deep")).toBeAttached();
   });
@@ -125,9 +125,9 @@ test.describe("User message plain-text rendering", () => {
   test("list-prefixed deep nesting in an AI message falls back to plain text instead of crashing", async ({
     page,
   }) => {
-    // marked's list and blockquote tokenizers are mutually recursive, so a
-    // list marker in front of the quote chain bypasses the nesting cap; the
-    // render error boundary must absorb it.
+    // 标记的列表和块引号符号是相互递归
+    // 的，因此引号链前的列表标记会绕
+    // 过巢盖。渲染出错的边界必须吸收。
     const pageErrors = collectPageErrors(page);
     mockLangGraphAPI(
       page,

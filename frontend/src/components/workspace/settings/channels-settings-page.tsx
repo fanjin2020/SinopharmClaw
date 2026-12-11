@@ -157,7 +157,7 @@ function ChannelProviderItem({
       setSetupOpen(true);
       return;
     }
-    // The command stays in a dialog with copy and expiry, not a passing toast.
+    // 命令保留在对话中，并附有副本和过期，而不是通过祝酒。
     if (connectProvider.auth_mode === "binding_code") {
       closeConnectWindow(preparedWindow ?? null);
       setBindingOpen(true);

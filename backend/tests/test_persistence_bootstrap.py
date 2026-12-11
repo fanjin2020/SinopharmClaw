@@ -31,7 +31,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 from support.postgres import asyncpg_test_url
 
-# Pre-import models so Base.metadata is populated before bootstrap reads it.
+# 进口前的模型在靴子之前就已经有人居住了 Base.metadata。
 import deerflow.persistence.models  # noqa: F401
 from deerflow.persistence.base import Base
 from deerflow.persistence.bootstrap import (
@@ -47,8 +47,8 @@ from deerflow.persistence.bootstrap import (
 from deerflow.persistence.migrations._helpers import _normalize_default
 from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
 
-# Mark only async tests via the decorator below; module-level pytestmark would
-# spuriously warn for the sync ``TestDecideState`` cases.
+# 仅通过下面的装饰器标记自动同步测试。模块级的pytestmark
+# 会假意地警告同步 ``TestDecideState`` 案例。
 asyncio_test = pytest.mark.asyncio
 
 
@@ -100,8 +100,8 @@ async def _seed_legacy_without_column(engine) -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     async with engine.begin() as conn:
-        # SQLite supports DROP COLUMN from 3.35.0; the test runner pins recent
-        # Python which bundles a 3.40+ sqlite, so this is safe.
+        # SQLite 支持从3.35.0起 DROP COLUMN;试跑杆的
+        # 接发针最近 Python 将一个3.40+平板接发，所以这个是安全的。
         await conn.execute(sa.text("ALTER TABLE runs DROP COLUMN token_usage_by_model"))
 
 
@@ -132,7 +132,7 @@ async def _seed_legacy_missing_channel_tables(engine) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Branch 1: empty DB
+# 第1分会:空 DB
 # ---------------------------------------------------------------------------
 
 
@@ -165,9 +165,9 @@ async def test_empty_branch_creates_all_and_stamps_head(tmp_path: Path) -> None:
         operation_kind = await _runs_column_meta(engine, "operation_kind")
         assert operation_kind["nullable"] is False
         assert await _alembic_version(engine) == HEAD
-        # The partial unique index on (thread_id WHERE status IN pending/running)
-        # must exist on a fresh DB because the empty-branch stamps head without
-        # running migrations, so the index has to come from ``Base.metadata``.
+        # 部分独有的 thread_id WHERE 地位 IN 待发/
+        # 运行的指数必须存在于新鲜 DB 上，因为空分行邮票头没有运行
+        # 迁移，所以该指数必须来自 ``Base.metadata``.
         indexes = await _runs_index_names(engine)
         assert "uq_runs_thread_active" in indexes, indexes
         assert "ix_runs_lease" in indexes, indexes
@@ -176,7 +176,7 @@ async def test_empty_branch_creates_all_and_stamps_head(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Branch 2: legacy DB without token_usage_by_model
+# 第2分会:遗产 DB,不 token_usage_by_model
 # ---------------------------------------------------------------------------
 
 
@@ -197,11 +197,11 @@ async def test_legacy_without_column_branch_upgrades(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Legacy backfill: a DB that pre-dates a later-added baseline table (e.g. the
-# ``channel_*`` tables from PR #1930) must end up with all baseline tables
-# after bootstrap, otherwise the channels API 500s with ``no such table``.
-# The fix runs ``create_all`` (idempotent) before ``stamp 0001_baseline`` so
-# missing baseline tables are backfilled with their current ORM schema.
+# 遗留回填: a DB,在日期之前为后加的基线表 e.g. 来自 PR #
+# 1930的 ``channel_*`` 表，最后必须用所有基准表来取出后拖
+# 带，否则通道 API )500s与 ``no such table``.
+# 固定运行 ``create_all`` 幂等在 ``stamp 0001_baseline``
+# 之前，所以缺失的基准表会用其当前 ORM 的 schema回填。
 # ---------------------------------------------------------------------------
 
 
@@ -211,9 +211,9 @@ async def test_legacy_missing_channel_tables_get_backfilled(tmp_path: Path) -> N
     try:
         await _seed_legacy_missing_channel_tables(engine)
         tables = await _table_names(engine)
-        # Sanity-check the seeded pre-state: ``runs`` triggers the legacy
-        # branch (has_deerflow_tables=True, no alembic_version) while the
-        # channel_* tables are absent.
+        # Sanity检查种子前状态: ``runs`` 触发了遗产
+        # 分支 has_deerflow_tables = True,
+        # 没有 alembic_version,而频道QQ表则缺席。
         assert "runs" in tables
         assert "alembic_version" not in tables
         for missing in {
@@ -240,11 +240,11 @@ async def test_legacy_missing_channel_tables_get_backfilled(tmp_path: Path) -> N
 
 
 # ---------------------------------------------------------------------------
-# Branch 3: legacy DB that ALREADY has the column (post-#3658 create_all,
-# or user-applied manual ALTER). The branch is the same as the
-# legacy-without-column case -- bootstrap stamps baseline and tries to
-# upgrade. The idempotent revision helper (``safe_add_column``) silently
-# skips when the column is present, so the schema does not change.
+# 第3分会:遗产 DB 说 ALREADY 有一栏( 后
+# #3658 create_all,或用户应用手册
+# ALTER)分支与遗产-无柱子案例-靴子套章基线相同，并试
+# 图升级。 幂等修订帮助( E)``safe_add_column``)
+# 在列出现时默而跳出，因此"计划"不变。
 # ---------------------------------------------------------------------------
 
 
@@ -267,14 +267,14 @@ async def test_legacy_with_column_branch_upgrade_is_idempotent(tmp_path: Path) -
 
 
 # ---------------------------------------------------------------------------
-# Drift-warning guard: a column re-added by a manual ALTER (e.g. the #3682
-# workaround) survives the legacy branch because ``safe_add_column`` is
-# name-keyed, but the helper must ``logger.warning`` so the operator notices
-# the residual nullability / server_default / type drift from the model.
-# Two scenarios are pinned: (1) nullable JSON workaround -- nullability +
-# server_default drift fire, type matches; (2) ``TEXT NOT NULL DEFAULT
-# '{}'`` workaround -- only type drifts, must STILL fire thanks to the
-# JSON/TEXT family check in ``_type_equivalent``.
+# 漂流警告后卫:由手册重新添加一列 ALTER (e.g。该数字 #3682
+# 工作)在遗产分支生存下来，因为 ``safe_add_column``
+# 名键，但帮助者必须 ``logger.warning`` 因此操作员会
+# 注意到剩余无效性 / server_default / 类型从模型漂移。
+# 两种情况被固定:(1) 无效 JSON 工作绕行 -- -- 无效+
+# server_default 漂流火，类型火柴;(2) ``TEXT NOT NULL DEFAULT '{}'``
+# 工作绕行 -- -- 仅可进行漂流，必须 STILL 火力，
+# 因为 JSON / TEXT 家庭检查 ``_type_equivalent``。
 # ---------------------------------------------------------------------------
 
 
@@ -285,10 +285,10 @@ async def test_legacy_with_manual_workaround_column_warns_on_drift(
 ) -> None:
     engine = create_async_engine(_url(tmp_path))
     try:
-        # Pre-#3658 schema with a workaround-style re-add: nullable JSON,
-        # no server default -- diverges from the model's NOT NULL DEFAULT '{}'.
-        # Type matches (JSON vs JSON) so the type-equivalence check stays quiet
-        # and the warning fires purely on nullability + server_default.
+        # 预#3658 带有工作轮式再添加的图案: 无效 JSON,没有服务器默
+        # 认值 -- 与模型的区别 NOT NULL DEFAULT '{}'.
+        # 类型相配 JSON vs JSON ),所以类型等同性检查保持
+        # 安静，警告火完全在可失效性上+ server_default.
         await _seed_legacy_without_column(engine)
         async with engine.begin() as conn:
             await conn.execute(sa.text("ALTER TABLE runs ADD COLUMN token_usage_by_model JSON"))
@@ -296,9 +296,9 @@ async def test_legacy_with_manual_workaround_column_warns_on_drift(
         with caplog.at_level("WARNING", logger="deerflow.persistence.migrations._helpers"):
             await bootstrap_schema(engine, backend="sqlite")
 
-        # Bootstrap still completes -- the helper does not block on drift.
+        # 靴子仍然完成——帮助者不会阻挡漂移。
         assert await _alembic_version(engine) == HEAD
-        # And the manually-added column survives untouched (no auto-repair).
+        # 而手动加载的柱子则活了下来(没有自动修复).
         col = await _runs_column_meta(engine, "token_usage_by_model")
         assert col["nullable"] is True
 
@@ -307,10 +307,10 @@ async def test_legacy_with_manual_workaround_column_warns_on_drift(
         msg = drift_warnings[0].getMessage()
         assert "nullable" in msg
         assert "server_default" in msg
-        # Type info is always echoed in the payload for triage context.
+        # 类型信息总是在请求数据分解上下文中相呼应。
         assert "actual_type=" in msg and "desired_type=" in msg, f"warning missing type info: {msg!r}"
-        # JSON ≈ JSON, so the equivalence check must NOT produce a "type" diff
-        # entry here -- that would be a false positive on the matching-type case.
+        # JSON ≈ JSON,所以等同性检查必须 NOT 在此生成一个“ 类型”
+        # diff 条目—— 这将是一个 false 正在对齐类型大小写进行正切。
         assert "type actual=" not in msg, f"unexpected type drift on matching JSON column: {msg!r}"
         helper_warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers"]
         assert helper_warnings == [msg], f"expected only the token_usage_by_model drift, got: {helper_warnings!r}"
@@ -330,7 +330,7 @@ async def test_legacy_with_wrong_type_workaround_warns_on_type_drift(
     equivalent so Postgres dialect synonyms don't false-positive."""
     engine = create_async_engine(_url(tmp_path))
     try:
-        # Reviewer's exact workaround: right nullability/default, wrong type.
+        # 审校的精确工作: 右出错/ 默认， 错误类型。
         await _seed_legacy_without_column(engine)
         async with engine.begin() as conn:
             await conn.execute(sa.text("ALTER TABLE runs ADD COLUMN token_usage_by_model TEXT NOT NULL DEFAULT '{}'"))
@@ -339,24 +339,24 @@ async def test_legacy_with_wrong_type_workaround_warns_on_type_drift(
             await bootstrap_schema(engine, backend="sqlite")
 
         assert await _alembic_version(engine) == HEAD
-        # No auto-repair: the TEXT column survives unchanged so the operator
-        # can decide whether to ALTER it themselves.
+        # 无自动修补: TEXT 一栏活下来，这
+        # 样操作员就可以自己决定是否 ALTER.
         col = await _runs_column_meta(engine, "token_usage_by_model")
         assert col["nullable"] is False
 
         drift_warnings = [r for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers" and "safe_add_column" in r.getMessage() and "token_usage_by_model" in r.getMessage()]
         assert drift_warnings, "expected safe_add_column to warn about pure type drift (was silent before the family check)"
         msg = drift_warnings[0].getMessage()
-        # The drift entry must explicitly name the type mismatch -- this is
-        # what was missing before the family check existed.
+        # 漂移条目必须明确列出类型不匹配的词
+        # ——这是在家庭检查存在之前缺失的。
         assert "type actual=" in msg and "desired=" in msg, f"warning missing type drift entry: {msg!r}"
         assert "TEXT" in msg and "JSON" in msg, f"warning missing TEXT/JSON in payload: {msg!r}"
-        # Nullability + server_default match the model -- no other diffs.
+        # 可忽略性+ server_default 与模型相匹配——没有其他diff.
         assert "nullable" not in msg, f"unexpected nullability drift on matching column: {msg!r}"
         assert "server_default" not in msg, f"unexpected server_default drift on matching column: {msg!r}"
-        # The seed is the full model schema minus this one column, so every
-        # other column a revision finds already present matches the model and
-        # the real drift must not be buried among false positives.
+        # 种子是完整的模型图图减去这个一列，所以其
+        # 他一列修正发现已经与模型相匹配，而真实
+        # 漂移决不能被埋入 false 个正数).
         helper_warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and r.name == "deerflow.persistence.migrations._helpers"]
         assert helper_warnings == [msg], f"expected only the token_usage_by_model drift, got: {helper_warnings!r}"
     finally:
@@ -364,12 +364,12 @@ async def test_legacy_with_wrong_type_workaround_warns_on_type_drift(
 
 
 # ---------------------------------------------------------------------------
-# No false positives: a column a revision finds already present in the model's
-# own shape must stay quiet on both dialects. The model spells types and
-# defaults generically (``sa.String``, ``sa.BigInteger``, ``sa.DateTime``,
-# ``server_default="0"``, ``sa.false()``) while reflection reports the
-# dialect's spelling (``VARCHAR``, ``BIGINT``, Postgres ``TIMESTAMP``, ``'0'``),
-# so the comparator must render the model side through the dialect first.
+# 迁移检查应容许两种数据库报告不同的类型拼写。模型使用
+# sa.String、sa.BigInteger、sa.DateTime、
+# server_default 和 sa.false
+# () 等通用写法，反射可返回 VARCHAR、BIGINT
+# 或 PostgreSQL TIMESTAMP 等拼写。
+# 所以比较者必须先通过方言使模型侧出。
 # ---------------------------------------------------------------------------
 
 
@@ -397,9 +397,9 @@ def _seed_at_revision(revision: str, *, drop_version_row: bool):
 
 
 async def _seed_model_schema_without_version_row(engine, schema: str) -> None:
-    # The empty branch commits ``create_all`` before it stamps head; a process
-    # that dies in between leaves exactly this, and the next start takes the
-    # legacy branch over columns every revision finds already present.
+    # 空分行在它印出头前 ``create_all``
+    # 承诺。一个在叶子之间完全死亡的过程，下一个开
+    # 始将遗留分行取出每个已存在的修订结果的柱子上。
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -417,7 +417,7 @@ async def _seed_model_schema_with_text_token_usage(engine, schema: str) -> None:
     ("seed", "expected_drift"),
     [
         pytest.param(_seed_at_revision(BASELINE, drop_version_row=True), [], id="pre_alembic_baseline"),
-        # 0025 re-runs 0023's ``safe_add_column`` for ``runs.change_seq``.
+        # 0025重跑0023's ``safe_add_column`` 为 ``runs.change_seq``.
         pytest.param(_seed_at_revision("0022_scheduled_occurrence_seq", drop_version_row=False), [], id="upgrade_across_change_seq_repair"),
         pytest.param(_seed_model_schema_without_version_row, [], id="model_schema_without_version_row"),
         pytest.param(_seed_model_schema_with_text_token_usage, ["runs.token_usage_by_model"], id="real_drift_only"),
@@ -448,17 +448,17 @@ async def test_bootstrap_warns_only_on_columns_that_really_drift(
 
 
 # ---------------------------------------------------------------------------
-# _type_equivalent unit tests: pin the JSON/JSONB equivalence so Postgres
-# dialect synonyms stay quiet, and pin the TEXT/JSON divergence so the
-# reviewer's wrong-type scenario keeps firing.
+# _type_equivalent 单位测试: 标出 JSON/JSONB
+# 等同性所以 Postgres 方言同义词保持安静，并固
+# 定 TEXT/JSON 差异，所以审查员的错误类型情景继续开火。
 # ---------------------------------------------------------------------------
 
 
 def test_type_equivalent_matches_known_dialect_synonyms() -> None:
     from deerflow.persistence.migrations._helpers import _type_equivalent
 
-    # JSON ↔ JSONB (Postgres dialect difference, operationally interchangeable
-    # for our schema). Both directions, and via raw strings.
+    # JSON QQ JSONB (后方言差异， 业
+    # 务上可以交换我们的方案)。 双向， 并通过生弦。
     assert _type_equivalent(sa.JSON(), "JSONB()") is True
     assert _type_equivalent("JSON", "JSONB") is True
     assert _type_equivalent("JSONB", "JSON") is True
@@ -467,10 +467,10 @@ def test_type_equivalent_matches_known_dialect_synonyms() -> None:
 def test_type_equivalent_catches_wholesale_type_mismatch() -> None:
     from deerflow.persistence.migrations._helpers import _type_equivalent
 
-    # The reviewer scenario: TEXT NOT NULL DEFAULT '{}' workaround.
+    # 评审员设想: TEXT NOT NULL DEFAULT 工作在周围。
     assert _type_equivalent("TEXT", "JSON") is False
     assert _type_equivalent("TEXT", "JSONB") is False
-    # Unrelated families also don't accidentally pair up.
+    # 无关家庭也不会意外地对接。
     assert _type_equivalent("INTEGER", "JSON") is False
 
 
@@ -500,7 +500,7 @@ def test_type_equivalent_renders_model_types_through_the_dialect() -> None:
 
     sqlite_dialect = sqlite.dialect()
     postgres_dialect = postgresql.dialect()
-    # Reflected (actual) on the left, model (desired) on the right.
+    # 左侧反射出(实际),右侧为模型(所希望).
     assert _type_equivalent(sa.VARCHAR(length=128), sa.String(length=128), sqlite_dialect) is True
     assert _type_equivalent(sa.BIGINT(), sa.BigInteger(), sqlite_dialect) is True
     assert _type_equivalent(sqlite.DATETIME(), sa.DateTime(timezone=True), sqlite_dialect) is True
@@ -508,16 +508,16 @@ def test_type_equivalent_renders_model_types_through_the_dialect() -> None:
     assert _type_equivalent(sa.BIGINT(), sa.BigInteger(), postgres_dialect) is True
     assert _type_equivalent(postgresql.TIMESTAMP(timezone=True), sa.DateTime(timezone=True), postgres_dialect) is True
     assert _type_equivalent(postgresql.JSONB(), sa.JSON(), postgres_dialect) is True
-    # Precision is a parameter like length; the time-zone suffix is not.
+    # 精度是像长度一样的参数。时区后缀不是。
     assert _type_equivalent(postgresql.TIMESTAMP(timezone=True, precision=3), sa.DateTime(timezone=True), postgres_dialect) is True
     assert _type_equivalent(postgresql.TIMESTAMP(timezone=False, precision=3), sa.DateTime(timezone=True), postgres_dialect) is False
-    # Rendering both sides must not hide a real mismatch.
+    # 双方的相互影响绝不能掩盖真正的不匹配。
     assert _type_equivalent(sa.TEXT(), sa.JSON(), sqlite_dialect) is False
     assert _type_equivalent(sa.TEXT(), sa.JSON(), postgres_dialect) is False
     assert _type_equivalent(postgresql.TIMESTAMP(timezone=False), sa.DateTime(timezone=True), postgres_dialect) is False
     assert _type_equivalent(sa.INTEGER(), sa.BigInteger(), postgres_dialect) is False
-    # SQLite reflects an unrecognized declared type as NullType, which no
-    # dialect can render: missing info, not drift.
+    # SQLite 反映了一种未被确认的被宣布为 NullType
+    # 的类型，没有方言可以渲染出:缺少信息，不是漂移。
     assert _type_equivalent(sa.types.NullType(), sa.String(length=64), sqlite_dialect) is True
 
 
@@ -530,19 +530,19 @@ def test_normalize_default_renders_model_defaults_like_reflection() -> None:
     string_zero = sa.Column("c", sa.Integer(), server_default="0").server_default
     false_default = sa.Column("c", sa.Boolean(), server_default=sa.false()).server_default
 
-    # SQLite reflects ``DEFAULT '0'`` quoted; Postgres reflects it bare on an
-    # integer column and as ``'0'::bigint`` on a bigint one.
+    # SQLite 反映所引用的 ``DEFAULT '0'``;Postgres
+    # 在整数列上和 ``'0'::bigint`` 重分列上都显示其裸露。
     assert _normalize_default(string_zero, sqlite_dialect) == _normalize_default("'0'", sqlite_dialect) == "0"
     assert _normalize_default(string_zero, postgres_dialect) == _normalize_default("0", postgres_dialect) == "0"
     assert _normalize_default("'0'::bigint", postgres_dialect) == "0"
     assert _normalize_default(false_default, sqlite_dialect) == _normalize_default("0", sqlite_dialect)
     assert _normalize_default(false_default, postgres_dialect) == _normalize_default("false", postgres_dialect)
     assert _normalize_default(sa.text("'{}'")) == _normalize_default("'{}'::jsonb") == "{}"
-    # A different default still differs.
+    # 不同的默认值仍然不同。
     assert _normalize_default(string_zero, sqlite_dialect) != _normalize_default("'1'", sqlite_dialect)
     assert _normalize_default(false_default, postgres_dialect) != _normalize_default("true", postgres_dialect)
 
-    # An explicit empty-string default is a default, not the absence of one.
+    # 明确的空弦默认是默认，而不是缺一。
     empty_string = sa.Column("c", sa.Text(), server_default="").server_default
     assert _normalize_default(empty_string, sqlite_dialect) == _normalize_default("''", sqlite_dialect) == ""
     assert _normalize_default("''::text", postgres_dialect) == ""
@@ -569,7 +569,7 @@ async def test_empty_string_default_stays_distinct_from_no_default(
             columns = {column["name"]: column for column in inspector.get_columns("drift_defaults")}
             _check_column_drift("drift_defaults", sa.Column("no_default", sa.Text(), server_default=""), columns["no_default"], inspector.dialect)
             _check_column_drift("drift_defaults", sa.Column("empty_default", sa.Text()), columns["empty_default"], inspector.dialect)
-            # Matching empty-string defaults stay quiet.
+            # 匹配空字符串默认值时保持安静。
             _check_column_drift("drift_defaults", sa.Column("empty_default", sa.Text(), server_default=""), columns["empty_default"], inspector.dialect)
 
         with caplog.at_level("WARNING", logger="deerflow.persistence.migrations._helpers"):
@@ -588,7 +588,7 @@ async def test_empty_string_default_stays_distinct_from_no_default(
 
 
 # ---------------------------------------------------------------------------
-# Branch 4: versioned DB
+# 第4分会:已版本 DB
 # ---------------------------------------------------------------------------
 
 
@@ -596,10 +596,10 @@ async def test_empty_string_default_stays_distinct_from_no_default(
 async def test_versioned_branch_is_noop_at_head(tmp_path: Path) -> None:
     engine = create_async_engine(_url(tmp_path))
     try:
-        # First bootstrap takes us through the empty branch.
+        # 第一次拖带我们穿过了空的树枝
         await bootstrap_schema(engine, backend="sqlite")
         cols_before = await _runs_columns(engine)
-        # Second call hits the versioned branch.
+        # 第二通呼叫打入了版本分行。
         await bootstrap_schema(engine, backend="sqlite")
         cols_after = await _runs_columns(engine)
         assert cols_after == cols_before
@@ -609,10 +609,10 @@ async def test_versioned_branch_is_noop_at_head(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Schema-parity guard: legacy-upgraded DB must end up structurally identical
-# to a fresh DB on the columns the migration touches. This is the property
-# that catches drift between ``Base.metadata`` and ``0002``'s DDL -- exactly
-# the failure mode of the original #3682 bug, just at a different layer.
+# 斯克马-帕里特卫: 被提升的遗产 DB 在迁移所触及的柱子上必
+# 须最终结构上与新鲜 DB 完全相同。 这是捕获到
+# ``Base.metadata`` 和 ``0002`` 之间漂移的财产
+# DDL ——完全就是原始#3682虫的故障模式，只是处于不同的层。
 # ---------------------------------------------------------------------------
 
 
@@ -621,26 +621,26 @@ async def test_token_usage_column_parity_between_fresh_and_upgraded(tmp_path: Pa
     fresh = create_async_engine(_url(tmp_path, "fresh.db"))
     upgraded = create_async_engine(_url(tmp_path, "upgraded.db"))
     try:
-        # Fresh DB -> empty branch -> create_all
+        # 新鲜 DB ->空分枝-> create_all
         await bootstrap_schema(fresh, backend="sqlite")
         fresh_col = await _runs_column_meta(fresh, "token_usage_by_model")
 
-        # Legacy DB -> stamp baseline + 0002 upgrade
+        # 遗留 DB - > 邮票基线+0002升级
         await _seed_legacy_without_column(upgraded)
         await bootstrap_schema(upgraded, backend="sqlite")
         upgraded_col = await _runs_column_meta(upgraded, "token_usage_by_model")
 
-        # Pin the contract: the column must have the same nullability AND
-        # server_default after either bootstrap path. If 0002 ever drifts
-        # from the model's ``Mapped[dict] = mapped_column(JSON, default=dict,
-        # server_default=text("'{}'"))`` (i.e. ``nullable=False`` plus the
-        # ``'{}'`` DB-side default), this fires.
+        # 固定合同:柱子必须具有相同的无效性 AND server_default,在两
+        # 个靴子路径之后。如果0002从模型的
+        # ``Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))``
+        # i.e 中漂出的话
+        # ``nullable=False`` 加上 ``'{}'`` DB -侧默认),这种火灾。
         assert fresh_col["nullable"] == upgraded_col["nullable"], f"nullability drift: fresh={fresh_col['nullable']} upgraded={upgraded_col['nullable']}"
-        # The model declares Mapped[dict] (non-optional) -> NOT NULL.
+        # 该模型宣布Mapped[dit](非可选)-> NOT NULL。
         assert fresh_col["nullable"] is False
         assert upgraded_col["nullable"] is False
-        # Normalize through the same helper the drift warning uses so dialect
-        # quirks (outer parens, ``::cast``) do not cause false negatives.
+        # 通过同样的帮助器使漂移警告正常化，这样方言的夸克(outer
+        # parens, ``::cast`` )不会引起 false 负数。
         assert _normalize_default(fresh_col.get("default")) == _normalize_default(upgraded_col.get("default")), f"server_default drift: fresh={fresh_col.get('default')!r} upgraded={upgraded_col.get('default')!r}"
     finally:
         await fresh.dispose()
@@ -648,21 +648,21 @@ async def test_token_usage_column_parity_between_fresh_and_upgraded(tmp_path: Pa
 
 
 # ---------------------------------------------------------------------------
-# Full schema parity: ``Base.metadata.create_all`` and ``alembic upgrade
-# base->head`` MUST produce structurally identical schemas. Both are
-# independent sources of the same schema in this codebase -- fresh DBs are
-# provisioned by the former (empty branch), historical/upgraded DBs by the
-# latter (versioned branch and the alembic tail of the legacy branch). If
-# they diverge, two users running the same app version end up with different
-# DB structures: exactly the cross-deployment drift this PR exists to kill.
+# 完全的对等计划 : ``Base.metadata.create_all``
+# 财务报告和已审计财务报表
+# ``alembic upgrade base->head`` MUST 两者都是这个编码
+# 库中同一条规则的独立来源 -- -- 新鲜的DB由前者提供(空分
+# 行),历史/升级的DB由后者提供(变相分行和后遗分行的活字尾).
+# 两种不同的，两个运行同一应用程序版本的用户最终会不同 DB
+# 结构: 正好是交叉部署漂移到这里 PR 已经存在，可以杀死。
 #
-# The check is intentionally scoped to columns × (nullable, server_default)
-# instead of full type/index/FK reflection. Those are the two highest-signal
-# attributes for the drift modes seen so far (#3682 was a nullability
-# mismatch; review todo #6 was a server_default mismatch). Type, index, and
-# FK reflection differ enough across dialects to require careful
-# normalization helpers that aren't worth introducing for this PR's scope;
-# see review todo #7 for the wider plan.
+# 检查被故意限制在×栏(可忽略， server_default
+# ),而不是全类型/index/ FK 反射。这些是迄今
+# 为止所看到的漂移模式的两个最高标志属性#3682是无效错
+# 配。审查待办事宜6是错配 server_default )
+# 类型、指数和 FK 不同方言的反射都足够不同，需要小心。
+# 不需要引入的正常化帮助者 PR 的范围;
+# 参见评论"第七号"关于更广泛的计划。
 # ---------------------------------------------------------------------------
 
 
@@ -670,10 +670,10 @@ def _reflect_columns_sync(sync_conn) -> dict[str, dict[str, dict]]:
     insp = sa.inspect(sync_conn)
     out: dict[str, dict[str, dict]] = {}
     for table in insp.get_table_names():
-        # ``alembic_version`` is alembic's own bookkeeping table, not part of
-        # our schema -- one path creates it (upgrade) and the other doesn't
-        # (create_all), so comparing it would produce a guaranteed false
-        # positive every run.
+        # ``alembic_version`` 是阿伦比克自
+        # 己的记账表，不是我们计划的一部分——一条路径创造(
+        # 升级)它，而另一条路径不创造 create_all,
+        # 因此比较它就能产生保证 false 的每跑一跑正数。
         if table == "alembic_version":
             continue
         out[table] = {c["name"]: c for c in insp.get_columns(table)}
@@ -690,23 +690,23 @@ async def test_create_all_and_alembic_upgrade_produce_same_schema(tmp_path: Path
     fresh = create_async_engine(_url(tmp_path, "fresh.db"))
     upgraded = create_async_engine(_url(tmp_path, "upgraded.db"))
     try:
-        # Path A: ``Base.metadata.create_all`` -- the empty-branch code path.
+        # 路径A: ``Base.metadata.create_all`` -空分行码道。
         async with fresh.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
 
-        # Path B: pure alembic ``upgrade base->head``. Note we deliberately
-        # bypass ``bootstrap_schema`` on this side -- its empty branch uses
-        # ``create_all``, not the alembic chain -- to exercise the path a
-        # versioned-DB upgrade actually takes.
+        # 路径 B:纯 alembic ``upgrade base->head``。
+        # 注意我们故意绕过这一边的 ``bootstrap_schema``
+        # — — 它的空分支用途 ``create_all``,而不是
+        # alembic 链 — — 来锻炼一个版本的- DB 升级实际需要的路径。
         cfg = _get_alembic_config(upgraded)
         await asyncio.to_thread(_upgrade, cfg, "head")
 
         fresh_tables = await _reflect_columns(fresh)
         upgraded_tables = await _reflect_columns(upgraded)
 
-        # Same set of tables. A mismatch here means either ``Base.metadata``
-        # has gained/lost a table without a matching revision, or a revision
-        # creates/drops a table without a matching model change.
+        # 相同的表格。 这里的不匹配表示
+        # ``Base.metadata`` 或创建
+        # / 丢弃一个没有匹配模式变化的表格。
         assert set(fresh_tables) == set(upgraded_tables), f"table-set drift between create_all and alembic upgrade: only-in-create_all={set(fresh_tables) - set(upgraded_tables)} only-in-alembic={set(upgraded_tables) - set(fresh_tables)}"
 
         for table in sorted(fresh_tables):
@@ -717,9 +717,9 @@ async def test_create_all_and_alembic_upgrade_produce_same_schema(tmp_path: Path
                 f_col = fresh_cols[col_name]
                 u_col = upgraded_cols[col_name]
                 assert f_col["nullable"] == u_col["nullable"], f"{table}.{col_name}: nullable drift create_all={f_col['nullable']} alembic={u_col['nullable']}"
-                # Normalize through ``_normalize_default`` to absorb the
-                # dialect-rendering quirks (outer parens, ``::cast``) that
-                # would otherwise cause false positives.
+                # 通由 ``_normalize_default``
+                # 来吸收否则会造成 false 阳性的方言发作的夸克(
+                # outer parens, ``::cast`` ).
                 f_default = _normalize_default(f_col.get("default"))
                 u_default = _normalize_default(u_col.get("default"))
                 assert f_default == u_default, f"{table}.{col_name}: server_default drift create_all={f_col.get('default')!r} alembic={u_col.get('default')!r}"
@@ -729,17 +729,17 @@ async def test_create_all_and_alembic_upgrade_produce_same_schema(tmp_path: Path
 
 
 # ---------------------------------------------------------------------------
-# Baseline-table-restriction guards. The legacy branch's backfill must
-# create *only* the baseline-era tables, not the full ``Base.metadata``.
-# Otherwise it would pre-empt a future ``op.create_table`` revision for a
-# newly-added model (the revision would crash with ``relation already
-# exists``). Two tests cover this:
+# 基线表限制警卫。遗产分支回填必须创建*只创建基线时代的表
+# 格，而不是完整的表格 ``Base.metadata``。
+# 否则，它将预先阻止对新添加的模型
+# ``op.create_table`` 进行修改(修订将与
+# ``relation already exists`` 相撞)。
 #
-# 1. ``_BASELINE_TABLE_NAMES`` is pinned against what ``0001_baseline``
-#    actually creates -- editing 0001 without updating the constant fires
-#    here, forcing the developer to keep the two in sync.
-# 2. Regression for the leak itself: a phantom table outside the constant
-#    must NOT be created by the backfill helper.
+# 1. ``_BASELINE_TABLE_NAMES`` 被钉住在
+#    ``0001_baseline`` 实际创造的东西上——
+#    编辑0001,不更新这里的恒定起火，迫使开发者保持两者同步。
+# 2. 倒放为漏出本身:常数外出一幻
+#    相表 NOT 由回填助道所造。
 # ---------------------------------------------------------------------------
 
 
@@ -748,13 +748,13 @@ async def test_baseline_table_names_constant_matches_0001(tmp_path: Path) -> Non
     engine = create_async_engine(_url(tmp_path))
     try:
         cfg = _get_alembic_config(engine)
-        # Run only up to baseline (not head) and reflect what it produced.
+        # 运行时只达到基线(不是头)并反映其产生的。
         await asyncio.to_thread(_upgrade, cfg, BASELINE)
 
         async with engine.connect() as conn:
             reflected = await conn.run_sync(lambda c: set(sa.inspect(c).get_table_names()))
-        # ``alembic_version`` is alembic's bookkeeping table, not part of
-        # our schema -- the constant is about DeerFlow-owned baseline tables.
+        # ``alembic_version`` 是Alembic的记账表，不
+        # 是我们计划的一部分——常数大约 DeerFlow ——拥有的基准表。
         reflected.discard("alembic_version")
 
         assert reflected == _BASELINE_TABLE_NAMES, f"_BASELINE_TABLE_NAMES drifted from 0001_baseline.upgrade()'s output: only-in-0001={sorted(reflected - _BASELINE_TABLE_NAMES)} only-in-constant={sorted(_BASELINE_TABLE_NAMES - reflected)}"
@@ -780,8 +780,8 @@ async def test_baseline_index_names_constant_matches_0001(tmp_path: Path) -> Non
                 indexes = await conn.run_sync(lambda c, t=table_name: {ix["name"] for ix in sa.inspect(c).get_indexes(t)})
                 all_indexes.update(indexes)
 
-        # alembic_version also gets an index from alembic's own table --
-        # filter it out like the table guard filters alembic_version.
+        # alembic_version 还从阿伦比克自己的表格中获得了一个
+        # 索引——像表卫过滤器 alembic_version 一样过滤出。
         all_indexes.discard("ix_alembic_version")
 
         assert all_indexes == _BASELINE_INDEX_NAMES, (
@@ -815,7 +815,7 @@ async def test_legacy_backfill_skips_non_baseline_tables(tmp_path: Path) -> None
                 tables = await conn.run_sync(lambda c: set(sa.inspect(c).get_table_names()))
 
             assert phantom_name not in tables, f"legacy backfill leaked {phantom_name!r}; a future ``op.create_table({phantom_name!r})`` revision would now collide"
-            # Sanity: baseline tables ARE created by the backfill helper.
+            # 疗养:由回填助药所创建的基准表 ARE.
             assert "runs" in tables
             assert "channel_connections" in tables
         finally:
@@ -825,13 +825,13 @@ async def test_legacy_backfill_skips_non_baseline_tables(tmp_path: Path) -> None
 
 
 # ---------------------------------------------------------------------------
-# Legacy backfill: an index added to the ORM model after the table was first
-# provisioned must also be created by the backfill helper, not only when the
-# table itself is missing. ``create_all`` with ``checkfirst=True`` skips a
-# table and all its ``Index`` objects when the table already exists (it only
-# checks the table, not each index). The backfill must therefore create every
-# baseline table's indexes explicitly, covering the case where the table is
-# present but one of its indexes was added in a later model change.
+# 遗留回填:表首次提供后，在 ORM 模型中添加的指数也必须
+# 由回填帮助者创建，不仅当表本身缺失时， ``create_all``
+# 与 ``checkfirst=True``
+# 跳过一个表，当表已经存在时，所有 ``Index`` 对
+# 象(它只检查表，而不是每个索引),因此回填必须创建每个表。
+# 基线表的指数明确，包括表内的情况，但其
+# 指数之一是在后来的模型变化中被添加的。
 # ---------------------------------------------------------------------------
 
 
@@ -844,24 +844,24 @@ async def _channel_connections_index_names(engine) -> set[str]:
 async def test_legacy_backfill_creates_missing_index_on_existing_table(tmp_path: Path) -> None:
     engine = create_async_engine(_url(tmp_path))
     try:
-        # Simulate a legacy DB where ``channel_connections`` was provisioned
-        # before the ``uq_channel_connection_active_identity`` partial unique
-        # index was added to the model -- create everything, then drop just
-        # that index.
+        # 模拟一个遗产 DB,在模型中添加
+        # ``uq_channel_connection_active_identity``
+        # 部分独有指数之前提供了 ``channel_connections``
+        # ——创造一切，然后只降低这个指数。
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
         async with engine.begin() as conn:
             await conn.execute(sa.text("DROP INDEX IF EXISTS uq_channel_connection_active_identity"))
 
-        # Confirm the index is gone.
+        # 确认指数不见了
         indexes_before = await _channel_connections_index_names(engine)
         assert "uq_channel_connection_active_identity" not in indexes_before, indexes_before
 
-        # Run the backfill helper -- this is what the legacy branch calls.
+        # 运行回填帮助器——这是遗产分支所说的。
         async with engine.begin() as conn:
             await conn.run_sync(_run_baseline_create_all_sync)
 
-        # The index must now exist.
+        # 指数现在必须存在。
         indexes_after = await _channel_connections_index_names(engine)
         assert "uq_channel_connection_active_identity" in indexes_after, indexes_after
     finally:
@@ -879,7 +879,7 @@ async def test_legacy_backfill_idempotent_when_index_already_exists(tmp_path: Pa
         indexes_before = await _channel_connections_index_names(engine)
         assert "uq_channel_connection_active_identity" in indexes_before
 
-        # Running the backfill helper over an already-correct DB must succeed.
+        # 运行回填帮助器，以覆盖一个已经正确 DB,必须成功。
         async with engine.begin() as conn:
             await conn.run_sync(_run_baseline_create_all_sync)
 
@@ -904,15 +904,15 @@ async def test_legacy_backfill_rejects_post_baseline_indexes(tmp_path: Path) -> 
     """
     engine = create_async_engine(_url(tmp_path))
     try:
-        # 1. Simulate a legacy DB: create baseline schema (0001 only), then
-        #    seed violating data that a post-baseline partial unique index
-        #    would reject.
+        # 1. 模拟一个遗留 DB:创建基线计划
+        #    (仅0001个),然后种子违反
+        #    后基线部分独有指数会拒绝的数据。
         cfg = _get_alembic_config(engine)
         await asyncio.to_thread(_upgrade, cfg, "0001_baseline")
 
         async with engine.begin() as conn:
-            # Insert two pending runs for the same thread -- violates the
-            # partial UNIQUE constraint uq_runs_thread_active that 0004 adds.
+            # 插入两个相同会话的待执行运行 -- -- 违反了0004加起来的部
+            # 分 UNIQUE 约束 uq_runs_thread_active。
             for i in range(2):
                 await conn.execute(
                     sa.text(
@@ -934,22 +934,22 @@ async def test_legacy_backfill_rejects_post_baseline_indexes(tmp_path: Path) -> 
                     },
                 )
 
-        # 2. Run the backfill helper -- must NOT crash on duplicate data.
+        # 2. 运行回填帮助器 -- 必须在重复数据上崩溃 NOT。
         async with engine.begin() as conn:
             await conn.run_sync(_run_baseline_create_all_sync)
 
-        # 3. Stamp baseline and upgrade to head -- 0004 should dedupe then
-        #    create the index cleanly.
-        await asyncio.to_thread(_upgrade, cfg, "0001_baseline")  # stamp-like: 0001 already ran
+        # 3. 印章基线和升级到头 -- 0004
+        #    应去除去后再干净地创建指数。
+        await asyncio.to_thread(_upgrade, cfg, "0001_baseline")  # 类似印花: 0001 已运行
         await asyncio.to_thread(_upgrade, cfg, "head")
 
-        # 4. After upgrade, the index must exist and only one active run
-        #    should remain (0004's dedup cancelled the other).
+        # 4. 升级后，指数必须存在，并且只应保留一个
+        #    活跑(0004的去掉取消另一个活跑).
         async with engine.connect() as conn:
             indexes = await conn.run_sync(lambda c: {ix["name"] for ix in sa.inspect(c).get_indexes("runs")})
             assert "uq_runs_thread_active" in indexes, "0004 should have created uq_runs_thread_active after dedup"
 
-            # 0004's dedup cancels all-but-one active run per thread.
+            # 0004的去除取消全部但1的运行 / 会话。
             remaining = (await conn.execute(sa.text("SELECT COUNT(*) FROM runs WHERE thread_id='thread-1' AND status='pending'"))).scalar()
             assert remaining == 1, f"Expected 1 pending run after 0004 dedup, got {remaining}"
     finally:
@@ -974,11 +974,11 @@ async def test_legacy_backfill_duplicate_channel_connections_does_not_crash(
         cfg = _get_alembic_config(engine)
         await asyncio.to_thread(_upgrade, cfg, "0001_baseline")
 
-        # Drop the index so the backfill has work to do.
+        # 放下指数，回填号还有工作要做。
         async with engine.begin() as conn:
             await conn.execute(sa.text("DROP INDEX IF EXISTS uq_channel_connection_active_identity"))
 
-        # Seed duplicate non-revoked connections with the same identity.
+        # 种子重复了与同一身份的不重发连接。
         async with engine.begin() as conn:
             for i in range(2):
                 await conn.execute(
@@ -992,31 +992,31 @@ async def test_legacy_backfill_duplicate_channel_connections_does_not_crash(
                     ),
                     {
                         "cid": f"cc-{i}",
-                        # The baseline owner+identity unique constraint requires
-                        # distinct owners; the partial active-identity index does not.
+                        # 基线所有者+身份独有的制约要求不
+                        # 同的所有者。部分活性身份指数则不。
                         "owner": f"u{i}",
                         "created_at": "2026-01-01T00:00:00",
                         "updated_at": "2026-01-01T00:00:00",
                     },
                 )
 
-        # Backfill must not crash even with duplicate data.
+        # 回填即使出现重复数据，也不得崩溃。
         async with engine.begin() as conn:
             await conn.run_sync(_run_baseline_create_all_sync)
 
-        # The index won't exist (duplicate data prevents creation), but
-        # bootstrap must have survived -- the operator can fix data and retry.
+        # 索引将不存在(重复数据阻止创建),但靴子
+        # 一定活了下来——操作员可以固定数据并重试。
         async with engine.connect() as conn:
             indexes = await conn.run_sync(lambda c: {ix["name"] for ix in sa.inspect(c).get_indexes("channel_connections")})
-        # Index missing is expected when data violates the constraint.
-        # The backfill logged a warning instead of crashing.
+        # 数据违反约束时，预计会缺少索引。
+        # 回填号记录了警告而不是坠入。
         assert "uq_channel_connection_active_identity" not in indexes
     finally:
         await engine.dispose()
 
 
 # ---------------------------------------------------------------------------
-# _decide_state unit tests (pure function, no DB needed)
+# _decide_state 单位测试(纯功能，无 DB 需要)
 # ---------------------------------------------------------------------------
 
 
@@ -1025,10 +1025,10 @@ class TestDecideState:
         assert _decide_state({"has_alembic_version": False, "has_deerflow_tables": False}) == "empty"
 
     def test_empty_with_unrelated_tables(self):
-        # LangGraph checkpointer tables present but DeerFlow has nothing yet.
-        # ``has_deerflow_tables`` is derived from the metadata intersection in
-        # production, so the only thing the decision function needs is the
-        # bool itself.
+        # LangGraph 检查点存储器表现为但 DeerFlow 尚无。
+        # ``has_deerflow_tables``
+        # 由生产中的元数据相交而来，因
+        # 此决定功能唯一需要的是"bul"本身。
         assert _decide_state({"has_alembic_version": False, "has_deerflow_tables": False}) == "empty"
 
     def test_legacy(self):
@@ -1038,15 +1038,15 @@ class TestDecideState:
         assert _decide_state({"has_alembic_version": True, "has_deerflow_tables": True}) == "versioned"
 
     def test_versioned_takes_precedence_over_empty(self):
-        # Pathological: alembic_version row exists but no managed tables yet
-        # (e.g. someone restored only the alembic_version table from backup).
-        # We still go versioned -> upgrade head, which is the right thing:
-        # alembic will run every revision from base.
+        # 病理: alembic_version 行存在，但还没有管理好的表格
+        # e.g. 有人从备份中只恢复了 alembic_version 表。
+        # 我们仍然在升级头部，这是正确的事情:
+        # alembic 会从基地运行所有修改。
         assert _decide_state({"has_alembic_version": True, "has_deerflow_tables": False}) == "versioned"
 
 
 # ---------------------------------------------------------------------------
-# Sanity: head revision is the one this module expects
+# Sanity: 头部修改是本单元所期望的
 # ---------------------------------------------------------------------------
 
 

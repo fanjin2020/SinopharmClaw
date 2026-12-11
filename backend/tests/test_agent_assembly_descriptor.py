@@ -151,7 +151,7 @@ class TestShelfIndexReleasePolicy:
         base = self._params()
         by_entries = self._params(shelf_index_max_entries=99)
         by_bytes = self._params(shelf_index_max_bytes=8192)
-        # Each knob moves independently.
+        # 每个旋钮独立地移动。
         assert by_entries["shelf_index_max_entries"] == 99
         assert by_entries["shelf_index_max_bytes"] == base["shelf_index_max_bytes"]
         assert by_bytes["shelf_index_max_bytes"] == 8192
@@ -379,7 +379,7 @@ class TestAssemblyObserverHost:
         loaded = registry.build()
         assert loaded.agent_assembly_observers == (("keeper", keeper),)
         assert loaded.has_agent_assembly_observers is True
-        # The descriptor is app-scoped; it does not create a task store need.
+        # 描述符是应用镜。它不会创建任务存储需要。
         assert loaded.needs_task_store is False
 
     def test_a_broken_observer_does_not_stop_its_successors(self, caplog):
@@ -528,7 +528,7 @@ class TestWrappedExtensionMiddlewaresStayDistinguishable:
 
         assert descriptor_for(1).fingerprint != descriptor_for(2).fingerprint
 
-        # And the same policy from a different extension is a different agent.
+        # 不同的延伸部分的相同政策是不同的智能体。
         base = descriptor_for(1)
         other = replace(base, middlewares=(replace(base.middlewares[0], extension="ext-b"),))
         assert base.fingerprint != other.fingerprint
@@ -738,7 +738,7 @@ class TestSkillCatalogHashesContent:
         after = self._build([skill])
 
         assert before.fingerprint != after.fingerprint
-        assert before.enabled_skills == after.enabled_skills  # the catalog's visible identity is unchanged
+        assert before.enabled_skills == after.enabled_skills  # 该目录的可见身份没有变化
 
     def test_a_bom_does_not_change_the_fingerprint(self, tmp_path):
         """A BOM is the editor's, not the skill's.

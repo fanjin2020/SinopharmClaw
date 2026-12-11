@@ -1,12 +1,12 @@
 export const OFFLINE_BANNER_RETRY_INTERVAL_MS = 10_000;
 
 /**
- * Number of consecutive 401 responses before treating the session as
- * expired and delegating to AuthProvider.refreshUser() for /login redirect.
+ * 在将届会视为到期并授权给 AuthProvider.refreshUser
+ * (单位:千美元) /login 转机
  *
- * Threshold > 1 absorbs transient 401s that may occur in the first few
- * milliseconds after a gateway becomes ready again, without indefinitely
- * masking a genuinely expired cookie.
+ * 阈值大于1吸收了在一网关再次准备后
+ * 头几毫秒可能发生的瞬态401s,
+ * 而不会无限期地掩盖真正过期的饼干。
  */
 export const OFFLINE_BANNER_AUTH_FAILURE_THRESHOLD = 3;
 
@@ -19,25 +19,25 @@ export function shouldShowOfflineBanner(
   return gatewayUnavailable && user === null;
 }
 
-/** Categorised outcome of a single /auth/me probe. */
+/** 单相 /auth/me 探测器的分类结果。 */
 export type ProbeOutcome =
-  | { kind: "ok"; user: User } // 2xx with parsed body
+  | { kind: "ok"; user: User } // 2xx 已解析
   | { kind: "unauthorized" } // 401
-  | { kind: "transient" }; // 5xx, network, abort, malformed body, etc.
+  | { kind: "transient" }; // 5xx,网络，流产，畸形等身体。
 
-/** Next action the banner effect should take after a probe. */
+/** 接下来的动作，旗子效应应该在一个探测器之后。 */
 export type ProbeAction =
   | { type: "apply-user"; user: User }
   | { type: "delegate-refresh"; reason: "session-expired" }
   | { type: "noop"; nextFailureCount: number };
 
 /**
- * Pure: classify an HTTP probe outcome into ProbeOutcome.
+ * 纯:将一 HTTP 探测结果分级为 ProbeOutcome.
  *
- * Extracted from the banner effect so it can be unit-tested independently.
- * `parsedUser` is the JSON body of a 2xx response (or null if absent/malformed);
- * surfacing it through ProbeOutcome lets the caller apply it directly instead
- * of paying for a second /auth/me round-trip via refreshUser().
+ * 从横幅效果中提取，以便它可以独立进行单位测试。
+ * `parsedUser` 是那个 JSON 或正在处理的 2xx 回复 null (a) 缺席/构成情况;
+ * 冲出它 ProbeOutcome 让打电话者直接应用，而不是
+ * 支付第二 /auth/me 往返 refreshUser().
  */
 export function classifyProbe(
   res: Response | null,
@@ -46,22 +46,22 @@ export function classifyProbe(
 ): ProbeOutcome {
   if (errored || res === null) return { kind: "transient" };
   if (res.ok && parsedUser !== null) return { kind: "ok", user: parsedUser };
-  if (res.ok) return { kind: "transient" }; // 2xx but body unusable
+  if (res.ok) return { kind: "transient" }; // 2xx,但身体无法使用
   if (res.status === 401) return { kind: "unauthorized" };
   return { kind: "transient" };
 }
 
 /**
- * Pure state machine for what to do after a probe lands.
+ * 纯粹的状态机器用于探测器降落后做什么
  *
- * Inputs: how many consecutive 401s we've seen so far + the new outcome.
- * Outputs: either "apply the user body we just fetched", "delegate to
- * refreshUser() for /login redirect", or "do nothing, update counter".
+ * 入出:我们至今已经连续看到多少个401个+新结果。
+ * 产出:要么"应用我们刚刚取取的用户体","删除到 refreshUser
+ * ()为 /login 重定向",要么"什么都不做，更新计数器".
  *
- * Transient outcomes (5xx / network / abort) decrement the auth-failure
- * streak by 1 (floored at 0) rather than resetting it. This prevents a
- * flapping gateway that alternates 401 ↔ 5xx from indefinitely masking a
- * genuinely expired session: the streak still converges on the threshold.
+ * 瞬间结果( 5xx / 网络 / 中止) 将认证失败的
+ * 周期减少 1 ( 以 0 为底), 而不是重置。 这样
+ * 可以防止一个网关的扇动， 替代 401 / 5xx 将一
+ * 个真正过期的会话永久地掩盖: 周期仍然在门槛值上会合。
  */
 export function decideProbeAction(
   consecutiveAuthFailures: number,
@@ -78,8 +78,8 @@ export function decideProbeAction(
     }
     return { type: "noop", nextFailureCount: next };
   }
-  // transient: decrement rather than reset so a flapping gateway
-  // (alternating 401 ↔ 5xx) still converges on session-expired.
+  // 瞬间: 减速而不是重置这样一拍网关(更改为
+  // 401-QX5xx)仍然会合到会话-已过期。
   return {
     type: "noop",
     nextFailureCount: Math.max(0, consecutiveAuthFailures - 1),

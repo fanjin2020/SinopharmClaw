@@ -1,17 +1,17 @@
-/** Longest notification body, counted in code points. */
+/** 最长的通知机构，以代码点计算。 */
 export const MAX_NOTIFICATION_BODY_CODE_POINTS = 200;
 
-/** Ellipsis appended to a shortened notification body. */
+/** 椭圆形附在缩短的通知机构后。 */
 const ELLIPSIS = "...";
 
 /**
- * Body for a "finished in the background" notification.
+ * 身体为"在背景中完成"通知。
  *
- * The text is bounded by code points rather than UTF-16 code units: a
- * `String.prototype.length` / `substring` cut can land between the two halves
- * of an astral character (an emoji) and leave a lone surrogate, which the
- * notification renders as U+FFFD. Summaries that fit the budget are returned
- * whole even when they contain astral characters.
+ * 文本以代码点为界，而不是 UTF - 16 个代码单位:
+ * a `String.prototype.length` /
+ * `substring` 剪接可以降落在星形字符(emoji)
+ * 的两半之间，留下一个单独的代位，通知将其编为U+
+ * FFFD. 符合预算的概要即使包含星形字符，也会被完整地返回。
  */
 export function notificationBody(
   text: string | null | undefined,

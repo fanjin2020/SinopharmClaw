@@ -39,9 +39,9 @@ async function readErrorDetail(response: Response): Promise<string> {
 function normalizeLarkIntegrationStatus(
   status: LarkIntegrationStatus,
 ): LarkIntegrationStatus {
-  // Backends predating the flag omit it entirely; an absent flag means the
-  // runtime readiness was not reported as evaluated, so default to false and
-  // let the mutation cache preserve the last authoritative runtime fields.
+  // 后端先于旗被完全省略。缺出旗指未报告运行
+  // 时准备状态为评价，因此默认为 false
+  // 并让突变缓存保留上一个权威运行时字段。
   return {
     ...status,
     sandbox_runtime_probed: status.sandbox_runtime_probed ?? false,

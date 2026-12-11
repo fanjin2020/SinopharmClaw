@@ -177,8 +177,8 @@ for (const viewport of [
       .first();
     const summary = details.locator("summary");
     await summary.focus();
-    // Reproduce scrolling a focused disclosure to the last eight visible
-    // pixels. A locator click would auto-scroll and hide this bug.
+    // 重用向最后八个可见像素滚动一个焦点的披露。
+    // 点击定位器可以自动滚动并隐藏此错误。
     const clickPoint = await summary.evaluate((element) => {
       let scrollArea = element.parentElement!;
       while (getComputedStyle(scrollArea).overflowY !== "auto")
@@ -251,7 +251,7 @@ for (const viewport of [
       if (name === longName) {
         await checkbox.check();
       } else {
-        // Removing an unavailable selection also removes its row.
+        // 删除一个无法选择的选项也会删除其行。
         await checkbox.click();
         await expect(checkbox).toHaveCount(0);
       }

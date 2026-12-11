@@ -22,8 +22,8 @@ def upgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     if inspector.has_table("agents"):
-        # Idempotent: a DB whose full-metadata create_all already provisioned
-        # the table (e.g. legacy test seeds) must not have it re-created here.
+        # 幂等: a DB,其全元数据 create_all 已
+        # 经提供表 e.g. 遗试种子，决不能在这里再再被再生。
         return
     op.create_table(
         "agents",
@@ -31,9 +31,9 @@ def upgrade() -> None:
         sa.Column("user_id", sa.String(length=64), nullable=False),
         sa.Column("name", sa.String(length=128), nullable=False),
         sa.Column("config", sa.JSON(), nullable=False),
-        # No server_default: matches the ORM's Python-side ``default=""`` (the
-        # store always supplies soul on insert), keeping create_all and the
-        # migration byte-identical (test_create_all_and_alembic_upgrade...).
+        # 编号 server_default:与 ORM 的"平顶" ``default=""``
+        # (商店总是在插入上提供灵魂)相匹配，保持 create_all 和迁移
+        # 同位词 test_create_all_and_alembic_upgrade.
         sa.Column("soul", sa.Text(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),

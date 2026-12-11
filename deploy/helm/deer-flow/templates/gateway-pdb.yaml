@@ -1,9 +1,9 @@
 {{- /*
-  PodDisruptionBudget for the gateway. Rendered only for a multi-instance
-  gateway (gateway.replicas > 1, or gateway.multiInstance: true for
-  deployments scaled with kubectl/HPA): with a single replica a budget of 1
-  would block every node drain, and with several it keeps at least one Pod
-  serving (and renewing its run leases) while nodes are drained.
+  PodDisruptionBudget 财务报告和审定财务报表以及网关。
+  只为多功能而制作网关 (gateway.replicas > 1,
+  或单人 gateway.multiInstance: true 以克
+  贝克特尔/HPA:只要有一份复制品,1的预算就可以阻挡每个节点排出，而
+  且有几个节点在排出节点时至少保留一个Pod服务(并续签其运行的租赁)。
 */ -}}
 {{- $pdb := .Values.gateway.podDisruptionBudget | default dict -}}
 {{- if and $pdb.enabled (eq (include "deer-flow.gatewayMultiInstance" .) "true") }}

@@ -68,7 +68,7 @@ def test_block_values_are_read():
         ({"lease_seconds": 0}, "lease_seconds"),
         ({"lease_seconds": 2}, "lease_seconds"),
         ({"grace_seconds": -1}, "grace_seconds"),
-        ({"enable": False}, "enable"),  # typo: extra keys are refused, not ignored
+        ({"enable": False}, "enable"),  # 类型: 拒绝额外密钥， 不忽略
     ],
 )
 def test_invalid_blocks_name_the_dotted_path_and_the_field(block, fragment):
@@ -87,7 +87,7 @@ def test_non_mapping_block_is_refused():
 def test_from_app_config_reads_model_extra_and_tolerates_doubles():
     app_config = SimpleNamespace(model_extra={"channels": {"leader_lease": {"enabled": True}}})
     assert channel_leader_lease_from_app_config(app_config).enabled is True
-    # SimpleNamespace without model_extra, and an AppConfig-like object with no channels section.
+    # SimpleNamespace 没有 model_extra,和 AppConfig - 类似物体没有频道部分。
     assert channel_leader_lease_from_app_config(SimpleNamespace()) == ChannelLeaderLeaseConfig()
     assert channel_leader_lease_from_app_config(SimpleNamespace(model_extra={})) == ChannelLeaderLeaseConfig()
     assert channel_leader_lease_from_app_config(SimpleNamespace(model_extra=None)) == ChannelLeaderLeaseConfig()

@@ -21,7 +21,7 @@ FREQUENT_THRESHOLD_SECONDS = 3600
 TERMINAL_TASK_STATUSES = frozenset({"completed", "failed", "cancelled"})
 CONTEXT_MODES = frozenset({"fresh_thread_per_run", "reuse_thread"})
 SCHEDULE_TYPES = frozenset({"once", "cron", "interval"})
-# Fields a PATCH (or chat update) may clear by sending null.
+# 字段 a PATCH (或聊天更新)可能通过发送 null 来清除。
 CLEARABLE_FIELDS = frozenset({"goal_objective", "max_runs", "end_at", "stop_condition"})
 _BOUND_FIELDS = frozenset({"goal_objective", "max_runs", "end_at"})
 
@@ -261,8 +261,8 @@ def _recompute_schedule(existing: dict[str, Any], updates: dict[str, Any], *, sc
     timezone = str(updates.get("timezone", existing["timezone"]))
     try:
         if schedule_type == "once":
-            # Preserve already admitted legacy wall times on no-op edits. New
-            # definitions and terminal reactivation must pass today's validation.
+            # 保存在不编辑时已经承认了遗留的墙上时间。
+            # 新的定义和终端恢复必须经过今天的验证。
             unchanged_definition = (
                 existing["schedule_type"] == "once"
                 and schedule_spec.get("run_at") == existing["schedule_spec"].get("run_at")
@@ -283,7 +283,7 @@ def _recompute_schedule(existing: dict[str, Any], updates: dict[str, Any], *, sc
                 previous_seconds = parse_interval_seconds(dict(existing["schedule_spec"])) if existing["schedule_type"] == "interval" else None
             except ValueError:
                 previous_seconds = None
-            # Re-saving an unchanged cadence keeps the next occurrence.
+            # 重新保存一个不变的cadence 保留下一次发生。
             if previous_seconds == every_seconds and existing.get("next_run_at") is not None:
                 upcoming = existing["next_run_at"]
             else:
@@ -292,15 +292,15 @@ def _recompute_schedule(existing: dict[str, Any], updates: dict[str, Any], *, sc
             upcoming = next_run_at(schedule_type, schedule_spec, timezone, now=now)
     except (ValueError, OverflowError) as exc:
         raise scheduler_error(422, "invalid_schedule", str(exc)) from exc
-    # An unchanged future instant already passed admission; editing other fields does not re-apply the creation-time minimum delay.
+    # 未来未变的瞬间已经通过录用。编辑其他字段不会重新应用创建时间最小延迟。
     unchanged_once = schedule_type == existing["schedule_type"] == "once" and existing["status"] not in TERMINAL_TASK_STATUSES and upcoming is not None and upcoming == _as_datetime(existing["next_run_at"])
     if not unchanged_once:
         _check_once_time(schedule_type, _as_datetime(upcoming), scheduler_config=scheduler_config, now=now)
     updates["schedule_spec"] = schedule_spec
     updates["next_run_at"] = upcoming
-    # A terminal task whose schedule now has a future occurrence is re-armed:
-    # claim_due_tasks only admits "enabled" rows. The repository then checks
-    # its safety cap (limits_exhausted).
+    # 最终任务，其时间表现在有未来出现，重新武装:
+    # claim_due_tasks 只承认"被启用"行，然
+    # 后寄存器检查其安全盖 limits_exhausted.
     if upcoming is not None and existing["status"] in TERMINAL_TASK_STATUSES:
         updates["status"] = "enabled"
 
@@ -389,7 +389,7 @@ def prepare_resume_updates(existing: dict[str, Any], renewal: dict[str, Any], *,
         raise scheduler_error(422, "once_time_passed", "This one-time task's time has passed; set a new run_at to run it again")
     updates: dict[str, Any] = {"status": "enabled", "next_run_at": upcoming}
     if is_host_pause_marker(existing.get("last_error")):
-        # A later manual pause must not read as "Paused by agent".
+        # 后一手动暂停不得读作"Paused by 智能体".
         updates["last_error"] = None
     if "end_at" in renewal:
         renewal["end_at"] = resolve_end_at(renewal["end_at"], existing["timezone"])

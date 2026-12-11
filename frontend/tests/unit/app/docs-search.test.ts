@@ -16,7 +16,7 @@ describe("docs search", () => {
       devDependencies: Record<string, string>;
     };
 
-    // Nextra's <Search> imports /_pagefind/pagefind.js at runtime; every build
+    // Nextra的"Search"进口 /_pagefind/pagefind.js,在运行时。每座建筑
     // path (Docker, build-static, serve.sh, CI) goes through `pnpm build`.
     expect(pkg.scripts.build).toContain("pnpm run search:index");
     expect(pkg.scripts["search:index"]).toBe(

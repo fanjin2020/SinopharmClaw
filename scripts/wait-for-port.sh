@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# wait-for-port.sh - Wait for a TCP port to become available
+# wait-for-port.sh - 等待一个 TCP 港口可供使用
 #
-# Usage: ./scripts/wait-for-port.sh <port> [timeout_seconds] [service_name]
+# 用法:. /scripts/wait-for-port.sh "口" [ timeout_seconds ] [ service_name ]
 #
 # Arguments:
-#   port             - TCP port to wait for (required)
-#   timeout_seconds  - Max seconds to wait (default: 60)
-#   service_name     - Display name for messages (default: "Service")
+#   端口 - TCP 端口等待(需要) timeout_seconds
+#   - 最大秒等待(默认:60)
+#   service_name - 显示消息名称(默认:"服务")
 #
-# Exit codes:
-#   0 - Port is listening
-#   1 - Timed out waiting
+# 退出代码 :
+#   0 - 端口正在听
+#   1 - 超时等待
 
 PORT="${1:?Usage: wait-for-port.sh <port> [timeout] [service_name]}"
 TIMEOUT="${2:-60}"
@@ -71,4 +71,4 @@ while ! is_port_listening; do
     elapsed=$((elapsed + interval))
 done
 
-printf "\r  %-60s\r" ""   # clear the waiting line
+printf "\r  %-60s\r" ""   # 清除等待线

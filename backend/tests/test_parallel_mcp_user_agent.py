@@ -64,8 +64,8 @@ async def test_parallel_example_user_agent_reaches_tool_requests(tmp_path, monke
 
         parallel_requests = [(request, headers) for path, request, headers in captured if path == "/parallel"]
         assert {request["method"] for request, _ in parallel_requests} >= {"initialize", "tools/list", "tools/call"}
-        # HTTP tools create a fresh session per call: attribution must survive
-        # discovery, reinitialization, and subsequent Search/Fetch requests.
+        # HTTP 工具创建了每个呼叫的新会话:归属必须活过发
+        # 现，再初始化，以及后续的Search/Fatch请求。
         assert [request["params"]["name"] for request, _ in parallel_requests if request["method"] == "tools/call"] == ["web_search", "web_fetch", "web_search"]
         for _, headers in parallel_requests:
             headers = {name.lower(): value for name, value in headers.items()}

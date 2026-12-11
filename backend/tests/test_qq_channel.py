@@ -84,8 +84,8 @@ async def test_missing_sender_and_non_message_events_are_ignored(channel):
 async def test_duplicate_events_are_forwarded_to_manager_dedupe(channel):
     await channel._handle_inbound(event())
     await channel._handle_inbound(event())
-    # Provider adapters must not own the retry policy: ChannelManager records
-    # the message id and releases it when downstream handling fails.
+    # 提供方适配器不得拥有重试政策: ChannelManager
+    # 记录了消息id并当下游处理失败时发布。
     assert channel.bus.inbound_queue.qsize() == 2
 
 
@@ -106,7 +106,7 @@ async def admits(allowed_users, sender=OPEN_ID, kind="c2c"):
     """Whether an ordinary message from *sender* passes ``allowed_users``."""
     frame = event(kind, sender=sender, target=GROUP_OPEN_ID)
     if kind == "group":
-        # Group frames identify the sender by member_openid only.
+        # 分组帧仅以 member_openid 识别发送者。
         frame["d"]["author"] = {"member_openid": sender}
     instance = qq.QQChannel(
         bus=MessageBus(),
@@ -150,7 +150,7 @@ async def test_group_messages_are_gated_by_member_not_group_open_id():
 
 @pytest.mark.asyncio
 async def test_scalar_open_id_is_one_entry_not_its_characters():
-    # ``allowed_users: $QQ_ALLOWED_USERS`` resolves to one string, not a list.
+    # ``allowed_users: $QQ_ALLOWED_USERS`` 解决为一串，而不是列表。
     assert await admits(OPEN_ID)
     assert await admits(f"  {OPEN_ID}  ")
     assert not await admits(OPEN_ID, sender=OPEN_ID[0])
@@ -178,8 +178,8 @@ async def test_unparseable_entry_is_dropped_with_a_warning(caplog):
     ids=["mapping-true", "mapping-false", "empty-mapping", "int-scalar", "int-entry", "blank-entry", "null-entry", "bool-entry", "float-scalar"],
 )
 async def test_allowlist_without_an_open_id_denies_everyone(allowed_users, caplog):
-    # Mappings must not authorize their keys, and a numeric QQ account number
-    # never matches an OpenID: either way the configured restriction stands.
+    # 映射不能授权其密钥，一个数字 QQ 的帐号永远
+    # 不能匹配 OpenID:无论配置的限制如何站立。
     with caplog.at_level(logging.ERROR, logger="app.channels.qq"):
         assert not await admits(allowed_users)
         assert not await admits(allowed_users, sender="123456789")

@@ -64,7 +64,7 @@ async def test_create_persists_model_settings(_agent_env) -> None:
     assert resp.thinking_enabled is True
     assert resp.reasoning_effort == "high"
 
-    # Reload through the read path to confirm it round-tripped to disk.
+    # 重新装入读取路径以确认它被绕入磁盘。
     fetched = await get_agent("researcher")
     assert fetched.model_settings is not None
     assert fetched.model_settings.temperature == 0.2
@@ -87,7 +87,7 @@ async def test_update_preserves_unset_model_settings(_agent_env) -> None:
         )
     )
 
-    # Update only the description — model_settings / thinking must be preserved.
+    # 只更新描述—— model_settings /思考必须保留。
     resp = await update_agent("researcher", AgentUpdateRequest(description="updated"))
     assert resp.description == "updated"
     assert resp.model_settings is not None

@@ -90,7 +90,7 @@ class TestShouldIgnoreArchiveEntry:
 
 
 # ---------------------------------------------------------------------------
-# code-file classification shared with SkillScan
+# 密码文件分类， 共享 SkillScan
 # ---------------------------------------------------------------------------
 
 
@@ -361,15 +361,15 @@ class TestSafeExtract:
 
 
 # ---------------------------------------------------------------------------
-# Entry-count cap must apply unconditionally, independent of skill_scan.enabled.
+# 入场人数上限必须无条件适用，独立于 skill_scan.
 #
-# scan_archive_preflight() (skillscan/orchestrator.py) already caps member
-# count at 4096, but only runs as part of the optional native scanner
-# (skill_scan.enabled, default true). When that scanner is disabled,
-# safe_extract_skill_archive was the only remaining guard on the extraction
-# path, and it only capped total bytes — not entry count. These tests pin
-# the fix: the cap now lives in extraction itself, so it holds regardless of
-# skill_scan.enabled.
+# scan_archive_preflight () (willican/
+# orchestrator.py ) 已经将成员数限制在4096,但只作为
+# 可选本地扫描仪 skill_scan 的一部分运行，默认 true. 当该
+# 扫描仪被禁用时， safe_extract_skill_archive
+# 是提取道上唯一剩下的守护者，它只上限总字节——而不是输入数。 这些测试针。
+# 固定:盖子现在生活在取出物中，
+# 所以无论 skill_scan.
 # ---------------------------------------------------------------------------
 
 
@@ -441,7 +441,7 @@ class TestEntryCountCapAppliesRegardlessOfSkillScan:
 
 
 # ---------------------------------------------------------------------------
-# install_skill_from_archive (full integration)
+# install_skill_from_archive (全面整合) (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -637,8 +637,8 @@ class TestInstallSkillFromArchive:
         zip_path = tmp_path / "test-skill.skill"
         with zipfile.ZipFile(zip_path, "w") as zf:
             zf.writestr("test-skill/SKILL.md", "---\nname: test-skill\ndescription: A test skill\n---\n\n# test-skill\n")
-            # Benign payload on purpose: the native scanner must stay quiet so the
-            # test exercises the LLM executable policy (warn != allow) on its own.
+            # Benign请求数据:本土扫描仪必须保持安静，所以测试
+            # 要单独进行 LLM 可执行的政策(warn!=允许).
             zf.writestr(f"test-skill/{rel_path}", "print('needs human review')\n")
         skills_root = tmp_path / "skills"
         skills_root.mkdir()
@@ -722,8 +722,8 @@ class TestInstallSkillFromArchive:
         assert excinfo.value.findings[0]["rule_id"] == "package-ads-stream-name"
         assert llm_calls == []
         assert not (skills_root / "custom" / "ads-skill").exists()
-        # The marker must not have leaked into skills_root anywhere (e.g. a
-        # partially-extracted temp dir surviving past cleanup).
+        # 标记不得在任何地方被泄露到 skills_root
+        # e.g. 被部分提取出的临时目录幸存了过去被清理。
         for path in skills_root.rglob("*"):
             if path.is_file():
                 assert marker not in path.read_text(encoding="utf-8", errors="ignore")

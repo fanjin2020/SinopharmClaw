@@ -32,7 +32,7 @@ from deerflow.mcp_scope import (
     THREAD_INCARNATION_METADATA_GUARD_KEY,
 )
 
-# ── Helpers ───────────────────────────────────────────────────────────────
+# 帮助者
 
 _JWT_SECRET = "test-secret-key-for-langgraph-auth-testing-min-32"
 
@@ -125,7 +125,7 @@ def test_valid_token_matching_version():
     assert result == str(user.id)
 
 
-# ── @auth.authenticate edge cases ────────────────────────────────────────
+# @ auth.authenticate 边框
 
 
 def test_provider_exception_propagates():
@@ -173,7 +173,7 @@ def test_wrong_secret_raises_401():
     assert exc.value.status_code == 401
 
 
-# ── @auth.on (owner filter) ──────────────────────────────────────────────
+# @ auth.on (所有者过滤器) @ @
 
 
 class _FakeUser:
@@ -719,7 +719,7 @@ def test_assistant_version_selection_remains_owner_scoped(ctx, user_id):
     assert result == {"user_id": user_id}
 
 
-# ── Gateway parity ───────────────────────────────────────────────────────
+# ── 网关等值单位
 
 
 def test_shared_jwt_secret():
@@ -747,14 +747,14 @@ def test_auth_handler_has_both_layers():
     assert len(auth._global_handlers) == 1
 
 
-# ── CSRF in LangGraph auth ──────────────────────────────────────────────
+# ── CSRF 内 LangGraph 认证 {}
 
 
 def test_csrf_get_no_check():
     """GET requests skip CSRF — should proceed to JWT validation."""
     with pytest.raises(Auth.exceptions.HTTPException) as exc:
         asyncio.run(authenticate(_req(method="GET")))
-    # Rejected by missing cookie, NOT by CSRF
+    # 被失踪的饼干拒绝 NOT 由 CSRF
     assert exc.value.status_code == 401
     assert "Not authenticated" in str(exc.value.detail)
 
@@ -811,7 +811,7 @@ def test_csrf_post_matching_token_proceeds_to_jwt():
                 )
             )
         )
-    # Past CSRF, rejected by JWT decode
+    # 过去 CSRF,被 JWT 解码拒绝
     assert exc.value.status_code == 401
     assert "Invalid token" in str(exc.value.detail)
 

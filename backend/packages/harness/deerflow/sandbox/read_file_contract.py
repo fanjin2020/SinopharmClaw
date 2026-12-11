@@ -5,7 +5,7 @@ READ_FILE_START_LINE_EXCEEDS = "(start_line exceeds file length)"
 READ_FILE_INVALID_START_LINE = "(start_line must be >= 1)"
 READ_FILE_INVALID_END_LINE = "(end_line must be >= 1)"
 READ_FILE_INVALID_RANGE = "(invalid line range: start_line must be <= end_line)"
-# Backward-compat alias — callers that imported READ_FILE_EMPTY_RANGE by name continue to work.
+# 后相相同别名——以名字输入 READ_FILE_EMPTY_RANGE 的来电者继续工作。
 READ_FILE_EMPTY_RANGE = READ_FILE_INVALID_RANGE
 READ_FILE_NO_CONTENT_RESULTS = frozenset(
     {

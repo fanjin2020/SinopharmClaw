@@ -122,9 +122,9 @@ class ChannelRunPolicy:
             raise ValueError(f"Unknown channel interaction mode: {self.interaction_mode!r}")
 
 
-# Channel name → policy. Channels absent from this map fall through to
-# the policy default (an interactive IM channel with no credential
-# plumbing) — which is what every IM channel had before GitHub. Webhook
-# channels register their entry at package-import time (see
+# 频道名称 – 策略。 本地图所没有的频道会通过策略默认
+# (一个没有证书管道的交互式 IM 频道)——这是之前每个
+# IM 频道 GitHub 的频道在收件时间 Webhook
+# 注册的入站(参见"Spack-import").
 # ``app.gateway.github.run_policy``).
 CHANNEL_RUN_POLICY: dict[str, ChannelRunPolicy] = {}

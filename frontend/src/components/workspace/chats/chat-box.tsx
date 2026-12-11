@@ -142,8 +142,8 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
   const browserViewOpen = browserEnabled && (browserView?.open ?? false);
 
   const [autoSelectFirstArtifact, setAutoSelectFirstArtifact] = useState(true);
-  // A reopened thread's values carry no `artifacts` (see
-  // collectThreadArtifactPaths); recover them from its present_files calls.
+  // 重新开放的会话价值为 `artifacts` (见
+  // collectThreadArtifactPaths );从 present_files 电话中收回。
   const stateArtifacts = thread.values.artifacts;
   const threadArtifactPaths = useMemo(
     () =>
@@ -162,14 +162,14 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
       deselect();
     }
 
-    // Update artifacts from the current thread
-    // An empty initial state must not erase artifacts restored by the provider
-    // before the persisted thread state has arrived.
+    // 更新从当前会话的产物空的初始
+    // 状态不得去除被提供方所修复的
+    // 产物在持续状态会话到来之前。
     if (threadArtifacts && !areStringArraysEqual(artifacts, threadArtifacts)) {
       setArtifacts(threadArtifacts);
     }
 
-    // DO NOT automatically deselect the artifact when switching threads, because the artifacts auto discovering is not work now.
+    // DO NOT 切换时自动取消产物的选择会话，因为现在发现的产物自动不起作用。
     // if (
     //   selectedArtifact &&
     //   !thread.values.artifacts?.includes(selectedArtifact)
@@ -225,23 +225,23 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
   }, [pathname]);
 
   const sidePanelRef = usePanelRef();
-  // Width the panel reopens at: the last size the user dragged it to.
+  // 宽度面板重新打开， 以: 用户拖取到的最后一个大小。
   const openSizeRef = useRef(RIGHT_PANEL_DEFAULT_SIZE);
-  // While the panel width animates, the content is held at its final width and
-  // clipped instead of reflowing every frame — a reflowing message list keeps
-  // re-running its scroll-to-bottom (pinned by the sidecar scroll regression
-  // test), and re-wrapping text mid-animation looks unsettled. Expressed in
-  // `cqw` against the group so it tracks the final width even if the group
-  // itself resizes during the animation.
+  // 虽然面板宽度动画，但内容被保持到最后的宽度并被剪接，
+  // 而不是重新流出每个框架——一个回流的信息列表会继续从
+  // 下到下地运行其滚动(以侧车服务滚动回向测试为支撑),
+  // 并重新包装文本的中到动画看起来还不稳定。用 `cqw`
+  // 字组表示，这样它会跟踪最终的宽度，即使组组的长度
+  // 本身在动画中会调整大小。
   const [pinnedContentWidth, setPinnedContentWidth] = useState<string | null>(
     null,
   );
-  // Size transitions belong to open/close only: leaving them on during a drag
-  // would interpolate every pointer frame and make the handle feel laggy.
+  // 大小过渡只属于开/关闭:拖放时留上它
+  // 们会插入每个指针框并让手柄感觉拉起。
   const [animatingRightPanel, setAnimatingRightPanel] = useState(false);
   const rightPanelOpenRef = useRef(rightPanelOpen);
-  // Read once: `defaultSize` only applies on mount, the effect below owns every
-  // later open/close.
+  // 读取一次: `defaultSize` 只在
+  // 挂载上适用，下面的效果拥有以后每次开/关闭。
   const [initialRightPanelSize] = useState(() =>
     rightPanelOpen ? RIGHT_PANEL_DEFAULT_SIZE : "0%",
   );
@@ -262,9 +262,9 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
         return;
       }
 
-      // Finalize a drag-collapse only after the pointer is released. Closing
-      // from onResize at the first 0% frame would break a continuous gesture
-      // that reaches the edge and then reverses before release.
+      // 仅在指针被放出后才完成拖曳-缩放。 在第一
+      // 个 0 帧 onResize 关闭会打破一个
+      // 连续的手势， 到达边缘， 并在放出前反向。
       if (activeRightPanel === "sidecar") {
         sidecar?.close();
       } else if (activeRightPanel === "browser") {
@@ -293,8 +293,8 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
 
     setAnimatingRightPanel(true);
     if (!rightPanelOpen) {
-      // Remember the width now: the closing animation reports shrinking sizes,
-      // so sampling those would reopen the panel a few pixels wide.
+      // 记住现在的宽度:关闭动画报告缩小了尺寸，
+      // 所以这些取样可以重新打开面板，宽一些像素。
       const size = sidePanelRef.current?.getSize().asPercentage ?? 0;
       if (size > 0) {
         openSizeRef.current = `${size}%`;
@@ -306,8 +306,8 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
       Number.isFinite(openPercentage) ? `${openPercentage}cqw` : null,
     );
 
-    // resize() rather than expand(): the library expands to `minSize` until it
-    // has recorded a size of its own, which would reopen narrower than before.
+    // 将大小()而不是扩展():库扩展为 `minSize`,
+    // 直到它录制出自己的大小，这样会比以前重新开窄。
     if (rightPanelOpen) {
       sidePanelRef.current?.resize(openSizeRef.current);
     } else {
@@ -484,9 +484,9 @@ const ChatBoxContent: React.FC<ChatBoxProps> = ({
       onLayoutChanged={handlePanelGroupLayoutChanged}
       className={cn(
         "[container-type:inline-size] size-full min-h-0",
-        // The sized flex item is the library's own `[data-panel]` element, not
-        // the child `className` lands on, so the open/close transition has to be
-        // addressed from here.
+        // 大小的弹性项是库中自有的 `[data-panel]`
+        // 元素，而不是孩子 `className`
+        // 登陆，所以开放/接近的过渡必须从这里解决。
         animatingRightPanel &&
           "[&>[data-panel]]:transition-[flex-grow] [&>[data-panel]]:duration-[280ms] [&>[data-panel]]:ease-out motion-reduce:[&>[data-panel]]:transition-none",
       )}

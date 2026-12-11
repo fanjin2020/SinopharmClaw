@@ -94,7 +94,7 @@ async def test_failed_stateless_wait_raises_through_real_sdk_and_skips_checkpoin
     assert manager_record.status == RunStatus.error
     assert manager_record.error == state.terminal_error
 
-    # The SDK only raises for its __error__ envelope, so check the stock path too.
+    # SDK 只为它 error_ 信封而涨价，所以检查一下股票路径。
     with pytest.raises(Exception, match="Current model initialization failed"):
         await state.client.runs.wait(
             None,

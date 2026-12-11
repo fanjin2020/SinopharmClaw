@@ -38,8 +38,8 @@ def test_seed_serializes_visible_history_in_order() -> None:
     assert all(event["thread_id"] == "branch-thread" for event in events)
     assert all(event["run_id"] == "branch-seed-branch-thread-1" for event in events)
     assert [event["content"]["id"] for event in events] == ["h1", "a1", "t1"]
-    # Human/AI rows carry the journal's caller tag; every row carries the
-    # seed provenance marker.
+    # 人/ AI 行会携带日记的叫
+    # 号。每行会携带种子出处标记。
     assert events[0]["metadata"]["caller"] == "lead_agent"
     assert events[1]["metadata"]["caller"] == "lead_agent"
     assert "caller" not in events[2]["metadata"]
@@ -85,7 +85,7 @@ def test_seed_persists_hidden_ai_and_tool_rows_like_runjournal() -> None:
         "llm.ai.response",
         "llm.tool.result",
     ]
-    # The hidden marker is preserved in content so the frontend still hides them.
+    # 隐藏的标记在内容中被保留，所以前端仍然隐藏。
     assert events[1]["content"]["additional_kwargs"]["hide_from_ui"] is True
     assert events[3]["content"]["additional_kwargs"]["hide_from_ui"] is True
 
@@ -108,7 +108,7 @@ def test_seed_deserializes_dict_shaped_checkpoint_messages() -> None:
 
     assert [event["event_type"] for event in events] == ["llm.human.input", "llm.ai.response", "llm.tool.result"]
     assert [event["content"]["id"] for event in events] == ["h1", "a1", "t1"]
-    # Faithful reconstruction: AI tool_calls and the tool's tool_call_id survive.
+    # 忠义重建: AI tool_calls 和工具' tool_call_id 活了下来。
     assert events[1]["content"]["tool_calls"][0]["id"] == "call-1"
     assert events[2]["content"]["tool_call_id"] == "call-1"
 

@@ -68,8 +68,8 @@ class TaskSnapshot:
         if not isinstance(self.status, TaskStatus):
             object.__setattr__(self, "status", TaskStatus(self.status))
         if self.poll_after_seconds is not None and (not isfinite(self.poll_after_seconds) or self.poll_after_seconds <= 0):
-            # NaN and infinity survive a bare `<= 0` check but break the consumer,
-            # which turns this interval into a `timedelta` for the next poll.
+            # NaN和无限能活下来的只是一次赤裸 `<= 0` 的检查，但却打破了
+            # 消费者的口碑，这把间隔变成了下一次民意测验的 `timedelta`.
             raise ValueError("poll_after_seconds must be a finite positive number")
         if self.status == TaskStatus.INPUT_REQUIRED and self.input_required is None:
             raise ValueError("input_required status requires an input_required payload")
@@ -103,8 +103,8 @@ class TaskReference:
             thread_id=record["thread_id"],
             server_name=record["server_name"],
             remote_task_id=record["remote_task_id"],
-            # Mixed-version/custom repositories may still emit the legacy
-            # shape; preserve its explicit NULL session scope during rollout.
+            # 混合版本/海关储存库可能仍然会释放出遗留的形状。
+            # 在推出时保持清晰的会话范围 NULL 个)。
             thread_incarnation=record.get("_thread_incarnation"),
             driver_data=dict(record.get("driver_data") or {}),
         )

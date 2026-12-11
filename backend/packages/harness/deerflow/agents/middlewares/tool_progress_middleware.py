@@ -84,7 +84,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _MAX_PENDING_PER_RUN = 3
-# Jaccard word-set computation is capped to avoid O(n) regex work on very large tool results.
+# Jacard word-set计算被封顶，以避免O(n)正则ex在非常大的工具结果上的工作。
 _MAX_CONTENT_FOR_WORDSET = 8192
 
 
@@ -111,7 +111,7 @@ def _audit_recoverable(value: object) -> bool | None:
 
 
 # ---------------------------------------------------------------------------
-# State data structures
+# 国家数据结构
 
 
 @dataclass(slots=True)
@@ -121,9 +121,9 @@ class ToolPhaseState:
     phase: Literal["active", "warned", "blocked"] = "active"
     consecutive_problems: int = 0
     block_reason: str | None = None
-    # Immutable tuple so that dataclasses.replace() calls that omit recent_word_sets
-    # (problem paths) cannot accidentally share a mutable list between the old and new
-    # state objects and cause silent cross-state corruption via .append().
+    # 无法移动的拖曳， 以致 dataclasses.replace () 调用
+    # 省略 recent_word_sets (问题路径) 无法意外地在新旧状
+    # 态对象之间共享可变列表， 通过。 append () 导致无声的跨州腐败。
     recent_word_sets: tuple[frozenset[str], ...] = field(default_factory=tuple)
 
 
@@ -136,7 +136,7 @@ class ToolPhaseTransition:
 
 
 # ---------------------------------------------------------------------------
-# Content helpers
+# 内容帮助
 
 
 def word_set(content: str) -> frozenset[str]:
@@ -203,7 +203,7 @@ def _parse_tool_meta(meta_dict: object) -> ToolResultMeta | None:
 
 
 # ---------------------------------------------------------------------------
-# Hint / block reason formatting
+# 提示/ 块理由格式化
 
 
 def _format_hint(meta: ToolResultMeta) -> str:
@@ -212,8 +212,8 @@ def _format_hint(meta: ToolResultMeta) -> str:
         "try_alternative": "Consider using a different tool or strategy.",
         "summarize": "Consider summarizing your current findings and moving forward.",
         "stop": "Do not retry this operation — it is not recoverable.",
-        # Near-duplicate success results: recommended_next_action is "continue" by default,
-        # but the model should still change strategy to avoid re-fetching the same content.
+        # 近相复制的成功结果: recommended_next_action
+        # 默认是"连续",但模型仍应改变策略来避免重排同内容。
         "continue": "Try rephrasing your query or using a different search term.",
     }
     base = {
@@ -222,7 +222,7 @@ def _format_hint(meta: ToolResultMeta) -> str:
         "rate_limited": "[PROGRESS HINT] The tool is being rate-limited.",
         "transient": "[PROGRESS HINT] The tool encountered repeated transient failures.",
         "partial_success": "[PROGRESS HINT] The tool has returned incomplete results multiple times.",
-        # Jaccard near-duplicate success: the tool is returning the same content repeatedly.
+        # Jaccar近似重复的成功:工具不断回回回相同内容。
         "success": "[PROGRESS HINT] The tool is returning duplicate results.",
     }.get(
         meta.error_type or meta.status,
@@ -273,14 +273,14 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
         self._exempt_tools: set[str] = exempt_tools if exempt_tools is not None else {"ask_clarification", "write_todos", "present_files", "task"}
         self._max_tracked_threads = max_tracked_threads
 
-        # threading.Lock (not asyncio.Lock) also protects embedded callers that use the
-        # synchronous wrapper from multiple threads. Recorder callbacks are deliberately
-        # invoked after this state lock is released; observability must not stall tool
-        # state updates. This matches LoopDetectionMiddleware's publication convention.
+        # threading.Lock (不是 asyncio.Lock )
+        # 也保护使用同步包装的嵌入式呼叫器从多线程。 Recorder
+        # callback在解开此状态锁后被故意被引用。可观察性不能拖住工具状态更新。
+        # 此匹配 LoopDetectionMiddleware 的出版公约。
         self._lock = threading.Lock()
-        # LRU-evicting store: thread_id → {tool_name → ToolPhaseState}
+        # LRU - 证明店: thread_id ~{ tool_name } ToolPhaseState }
         self._phase_states: OrderedDict[str, dict[str, ToolPhaseState]] = OrderedDict()
-        # Pending hint queue: (thread_id, run_id) → [hint texts]
+        # 待决提示队列 : (E)thread_id, run_id——[正文]
         self._pending: dict[tuple[str, str], list[str]] = defaultdict(list)
 
     @classmethod
@@ -296,7 +296,7 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
         )
 
     # ------------------------------------------------------------------
-    # Runtime helpers
+    # 运行时帮手
 
     @staticmethod
     def _thread_id(runtime: Runtime) -> str:
@@ -351,21 +351,21 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
                 },
             )
         except Exception:  # noqa: BLE001
-            # Observability must never alter the progress guard or agent run.
+            # 观察力绝不能改变进度守卫或智能体运行。
             logger.warning(
                 "Failed to record middleware:tool_progress event",
                 exc_info=True,
             )
 
     # ------------------------------------------------------------------
-    # State store (caller holds lock)
+    # 国库(电话员锁住)
 
     def _get_state(self, thread_id: str, tool_name: str) -> ToolPhaseState:
         if thread_id not in self._phase_states:
             self._phase_states[thread_id] = {}
             while len(self._phase_states) > self._max_tracked_threads:
                 evicted_thread, _ = self._phase_states.popitem(last=False)
-                # Evict pending hints for the evicted thread to prevent unbounded growth.
+                # Evict等待被逐出者提示会话，以防止无限制的成长。
                 for key in [k for k in self._pending if k[0] == evicted_thread]:
                     del self._pending[key]
         self._phase_states.move_to_end(thread_id)
@@ -380,9 +380,9 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
             thread_tools = self._phase_states.get(thread_id)
             if thread_tools is None:
                 return None
-            # Read-only check: do NOT call move_to_end here. Bumping recency on the read path
-            # would keep blocked threads permanently warm in the LRU, preventing healthy active
-            # threads from occupying those slots. Recency is updated only on _get_state writes.
+            # 只读检查: do NOT call move_to_end.
+            # 读取道上跳动的回转会永久地被阻塞会话 LRU,防止健康活跃
+            # 会话占据这些位置。 静转只在_get_state写作上更新。
             tool_state = thread_tools.get(tool_name)
             return tool_state.block_reason if tool_state is not None and tool_state.phase == "blocked" else None
 
@@ -470,7 +470,7 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
         return result
 
     # ------------------------------------------------------------------
-    # State machine
+    # 国家机器
 
     def _assess_and_transition(
         self,
@@ -486,19 +486,19 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
         transition), the function returns it unchanged — no counter inflation,
         no phase regression.
         """
-        # Guard: blocked is a terminal state; nothing should change it here.
-        # (In normal flow this branch is unreachable because wrap_tool_call
-        # intercepts blocked tools before calling the handler.  The check exists
-        # to make concurrent-race semantics well-defined and prevent a
-        # recoverable-error result from silently demoting the phase back to warned.)
+        # 守:被封锁是终端状态。这里没有什么应该改变的。
+        # (在正常流量中，此分支无法被访问，因为
+        # wrap_tool_call 在调用处理器前会截取被屏蔽的工具。
+        # 检查的存在是为了使同时的种族语义定义清晰，并防止
+        # 由于静默地将相位降级回警告而导致可恢复的-错误。 )
         if state.phase == "blocked":
             return state, None, None
 
-        # Count this call as a problem before branching so all exit paths leave
-        # consecutive_problems in a consistent state (never 0 when the tool has failed).
+        # 在分支化之前， 将此调用算作一个问题， 因此所有退出路径
+        # consecutive_problems 都以一致状态离开( 工具失败时绝不是 0)。
         new_count = state.consecutive_problems + 1
 
-        # Immediately block on unrecoverable stop signals (auth, config, internal).
+        # 立即封堵无法恢复的停止信号(自动，配置，内部).
         if not meta.recoverable_by_model and meta.recommended_next_action == "stop":
             return (
                 replace(
@@ -511,13 +511,13 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
                 ToolPhaseTransition(action="block", threshold=None),
             )
 
-        # Compute word_set only for success results: error/partial_success are problems by
-        # definition and never reach the Jaccard check, so the O(n) regex is wasted on them.
+        # 计算 word_set 只用于成功结果:错误/ partial_success 从
+        # 定义上来说是问题，从不达到Jaccard检查，因此O(n)正则ex被浪费在它们上。
         ws = word_set(content) if meta.status == "success" else frozenset()
         is_problem = meta.status in ("error", "partial_success") or (meta.status == "success" and is_near_duplicate(ws, state.recent_word_sets, self._jaccard_threshold, self._min_words))
 
         if not is_problem:
-            # Good result: reset consecutive count, return to active.
+            # 良好结果:重置相接数，返回活动。
             new_recent = (*state.recent_word_sets, ws)[-3:]
             transition = ToolPhaseTransition(action="recover", threshold=None) if state.phase == "warned" else None
             return replace(state, consecutive_problems=0, phase="active", recent_word_sets=new_recent), None, transition
@@ -527,8 +527,8 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
 
         if new_count >= self._stagnation_threshold + self._warn_escalation:
             if meta.recoverable_by_model:
-                # Model can fix this by changing strategy — keep warned, re-inject hint.
-                # BLOCKED would prevent a legitimate retry with different parameters.
+                # 模型可以通过改变策略来修复这个——保持警告，再注入提示。
+                # BLOCKED 将防止使用不同参数进行合法重试验。
                 hint = _format_hint(meta)
                 new_state = replace(state, consecutive_problems=new_count, phase="warned")
                 if state.phase != "warned":
@@ -537,7 +537,7 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
                         threshold=self._stagnation_threshold + self._warn_escalation,
                     )
             else:
-                # Model cannot fix this by retrying — block the tool.
+                # 模型无法通过重试来修复这个——屏蔽工具。
                 reason = _block_reason(meta)
                 new_state = replace(state, consecutive_problems=new_count, phase="blocked", block_reason=reason)
                 transition = ToolPhaseTransition(
@@ -555,15 +555,15 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
         return new_state, hint, transition
 
     # ------------------------------------------------------------------
-    # Pending queue helpers
+    # 等待的队列帮助
 
     def _queue_assessment(self, runtime: Runtime, text: str) -> None:
         key = self._pending_key(runtime)
         thread_id = key[0]
         with self._lock:
-            # Guard against creating a phantom _pending entry for a thread that was just
-            # evicted from _phase_states by the LRU.  Such entries can never be cleaned up
-            # by the eviction loop (which only walks _phase_states) and accumulate silently.
+            # 防止制造出幻影 _pending 条目: 会话刚刚被赶出了
+            # _phase_states 编辑: LRU这些条目永远无法被驱逐循
+            # 环清理(它只行走) _phase_states)并相积聚而无声。
             if thread_id not in self._phase_states:
                 return
             queue = self._pending[key]
@@ -715,7 +715,7 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
         )
 
     # ------------------------------------------------------------------
-    # wrap_model_call: drain pending hints and inject before model sees messages
+    # wrap_model_call:在模型看到消息前排出待提示并注入
 
     def _inject_hints(self, request: ModelRequest, hints: list[str]) -> ModelRequest:
         if not hints:
@@ -759,7 +759,7 @@ class ToolProgressMiddleware(AgentMiddleware[AgentState]):
             raise
 
     # ------------------------------------------------------------------
-    # before_agent: clean up stale pending hints from previous runs
+    # before_agent:清理从上行获得的悬疑提示
 
     @override
     def before_agent(self, state: AgentState, runtime: Runtime) -> dict | None:

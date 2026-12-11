@@ -39,7 +39,7 @@ Append to `backend/tests/test_channels.py` (bottom of file). The file already im
 
 ```python
 # ---------------------------------------------------------------------------
-# Telegram streaming tests
+# 电讯流测试
 # ---------------------------------------------------------------------------
 
 
@@ -150,15 +150,15 @@ a) Add `import time` to the imports block at the top (after `import threading`),
 TELEGRAM_MAX_MESSAGE_LENGTH = 4096
 STREAM_EDIT_MIN_INTERVAL_SECONDS = 1.0
 
-# Indirection so tests can patch the clock without touching the global time module.
+# 间接性，因此测试可以不触摸全球时间模块而补上时钟。
 _monotonic = time.monotonic
 ```
 
 b) In `__init__`, after `self._last_bot_message: dict[str, int] = {}`:
 
 ```python
-        # stream_key ("chat_id:thread_ts") -> state of the in-flight streamed
-        # bot message being edited in place: {"message_id", "last_edit_at", "last_text"}
+        # stream_key (" chat_id ": thread_ts - > 正在就地编辑的飞行中流体
+        # 电文状态:{" message_id "," last_edit_at "," last_text "}
         self._stream_messages: dict[str, dict[str, Any]] = {}
 ```
 
@@ -254,7 +254,7 @@ Replace the whole `send()` method (`telegram.py:97-137`) with:
         """Send a fresh message with retry/backoff. Returns the sent message_id."""
         kwargs: dict[str, Any] = {"chat_id": chat_id, "text": text}
 
-        # Reply to the last bot message in this chat for threading
+        # 回复此聊天中用于线程的最后一个 bot 消息
         reply_to = self._last_bot_message.get(chat_key)
         if reply_to:
             kwargs["reply_to_message_id"] = reply_to
@@ -363,7 +363,7 @@ Then the tests:
             update2 = OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="Hello world", is_final=False, thread_ts="42")
             await ch.send(update2)
 
-            assert len(bot.sent) == 1  # only the placeholder
+            assert len(bot.sent) == 1  # 仅占位符
             assert [e["message_id"] for e in bot.edited] == [placeholder_id, placeholder_id]
             assert [e["text"] for e in bot.edited] == ["Hello", "Hello world"]
 
@@ -379,9 +379,9 @@ Then the tests:
             await ch._send_running_reply("12345", 42)
 
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="a", is_final=False, thread_ts="42"))
-            clock["now"] += 0.3  # within 1s window -> dropped
+            clock["now"] += 0.3  # 在 1s 窗口中 - > 已丢弃
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="ab", is_final=False, thread_ts="42"))
-            clock["now"] += 1.0  # past window -> edited
+            clock["now"] += 1.0  # 过窗口 - > 已编辑
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="abc", is_final=False, thread_ts="42"))
 
             assert [e["text"] for e in bot.edited] == ["a", "abc"]
@@ -432,9 +432,9 @@ Then the tests:
                 raise exc
 
             bot.edit_message_text = edit_rate_limited
-            # Must not raise, must not send a new message
+            # 一定不要提高，一定不要发出新信息
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="Hi", is_final=False, thread_ts="42"))
-            assert len(bot.sent) == 1  # placeholder only
+            assert len(bot.sent) == 1  # 仅占位符
 
         _run(go())
 ```
@@ -563,7 +563,7 @@ Add to `TestTelegramStreaming`:
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="full answer", is_final=True, thread_ts="42"))
 
             assert [e["text"] for e in bot.edited] == ["partial", "full answer"]
-            assert len(bot.sent) == 1  # placeholder only — final edited, not re-sent
+            assert len(bot.sent) == 1  # 仅占位符——最后编辑，不重发
             assert "12345:42" not in ch._stream_messages
             assert ch._last_bot_message["12345"] == placeholder_id
 
@@ -583,9 +583,9 @@ Add to `TestTelegramStreaming`:
 
             assert len(bot.edited) == 1
             assert bot.edited[0]["text"] == "a" * 4096
-            follow_ups = bot.sent[1:]  # bot.sent[0] is the placeholder
+            follow_ups = bot.sent[1:]  # bot.sent [0] 是占位符
             assert [m["text"] for m in follow_ups] == ["b" * 100]
-            # Fake bot assigns ids sequentially: placeholder=100, follow-up chunk=101
+            # 假机器人依次分配ID:占位符=100,后续块=101
             assert ch._last_bot_message["12345"] == 101
             assert "12345:42" not in ch._stream_messages
 
@@ -605,10 +605,10 @@ Add to `TestTelegramStreaming`:
                 raise Exception("Bad Request: message is not modified")
 
             bot.edit_message_text = edit_not_modified
-            # Same text again as final — must not raise, must not send a new message
+            # 案文与最后案文相同——不能提出，也不能发出新的信息
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="done", is_final=True, thread_ts="42"))
 
-            assert len(bot.sent) == 1  # placeholder only
+            assert len(bot.sent) == 1  # 仅占位符
             assert "12345:42" not in ch._stream_messages
 
         _run(go())

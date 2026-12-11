@@ -1,8 +1,8 @@
 import type { ChannelConnection, ChannelProviderId } from "./types";
 
 export const CONNECT_POLL_INTERVAL_MS = 2000;
-// Fallback bind window used when the backend response omits or garbles
-// `expires_in`, so a non-finite value can never produce an unbounded poll loop.
+// 回退后端响应省略或被子 `expires_in` 时使用
+// 的绑定窗口，因此非无限值永远不能产生无约束的民意调查环。
 const DEFAULT_CONNECT_EXPIRES_S = 600;
 
 export interface ConnectPollHandle {
@@ -12,22 +12,22 @@ export interface ConnectPollHandle {
 export interface ConnectPollOptions {
   provider: ChannelProviderId;
   expiresInSeconds: number;
-  /** Fetch the latest connections — the single source of truth for "connected". */
+  /** 获取最新的连接——用于"连接"的单一的真理源。 */
   fetchConnections: () => Promise<ChannelConnection[]>;
-  /** Invoked once when the provider's connection resolves to "connected". */
+  /** 当提供方连接决定"连接"时，就被一次被点燃了。 */
   onConnected: () => void;
   intervalMs?: number;
   now?: () => number;
 }
 
 /**
- * Poll the connections endpoint until the given provider reports `connected`
- * or the bind window elapses. Returns a handle whose `cancel()` stops the loop
- * (used to dedup repeated connects and to clean up on unmount).
+ * 将连接端点排入到给定的提供方报告 `connected`
+ * 或绑定窗口起落。返回一个控件，其 `cancel()`
+ * 会阻止循环(用来去除重复的连接并清理出卸载)。
  *
- * Only the connections endpoint is polled; `onConnected` lets the caller refresh
- * derived provider state exactly once when the bind lands, instead of fetching
- * both endpoints on every tick.
+ * 仅对连接端点进行民意调查。 `onConnected`
+ * 让呼叫者刷新得到的提供方在绑定地块
+ * 时精确声明一次，而不是在每分点上取出两个端点。
  */
 export function startConnectionPoll(
   options: ConnectPollOptions,

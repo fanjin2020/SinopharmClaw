@@ -81,7 +81,7 @@ def test_local_sandbox_env_overlay_reaches_subprocess(monkeypatch: pytest.Monkey
 
     env = captured["env"]
     assert env["GITHUB_TOKEN"] == "tok-123"
-    # Inherited vars survive the overlay.
+    # 被继承的华人幸存了上层。
     assert env["EXISTING"] == "kept"
 
 
@@ -104,9 +104,9 @@ def test_local_sandbox_no_env_passes_sanitized_environ(monkeypatch: pytest.Monke
     LocalSandbox("local:t").execute_command("echo hi")
 
     env = captured["env"]
-    # Platform credentials are scrubbed (#3861) — never inherited by skills.
+    # 平台凭据被擦除#3861——从未被技能所继承。
     assert "OPENAI_API_KEY" not in env
-    # Benign vars survive.
+    # 贝尼尼克活了下来
     assert env["PATH"] == "/usr/bin"
 
 
@@ -182,15 +182,15 @@ def test_aio_sandbox_no_env_leaves_command_unchanged() -> None:
 
 
 # ---------------------------------------------------------------------------
-# extra_env key validation (regression pin for willem-bd #5)
+# extra_env 密钥验证( Willem- bd #5的回转针)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
     "bad_key",
     [
-        # Shell metachar in key — the actual injection vector flagged by
-        # the review (would render as `export X;rm -rf /;Y='v'; <cmd>`).
+        # 密钥中的 Shell metachar——审查所标出的实际注射载体(将变
+        # 为 `export X;rm -rf /;Y='v'; <cmd>` )。
         "X;rm -rf /mnt/user-data;Y",
         "X`whoami`",
         "X$(id)",
@@ -201,14 +201,14 @@ def test_aio_sandbox_no_env_leaves_command_unchanged() -> None:
         "X Y",  # space
         "X\tY",  # tab
         "X\nY",  # newline
-        # Leading digit — not a valid POSIX env-var name even though it
-        # contains no metacharacters; rejecting these too keeps the rule
-        # simple and matches POSIX.
+        # 领先数字——虽然没有元字符，但不是一个有效
+        # 的 POSIX env-var名称。拒绝这些
+        # 数字也保持了规则的简单和匹配 POSIX.
         "1FOO",
-        # Empty / whitespace-only.
+        # 空/ 只空空空格。
         "",
         "   ",
-        # Non-str keys (a dict can have int keys at runtime).
+        # 非str键(dict可以有运行时的 int 键).
         123,
     ],
 )
@@ -251,7 +251,7 @@ def test_extra_env_accepts_valid_keys(good_key: str) -> None:
     """POSIX env-var names round-trip cleanly."""
     from deerflow.sandbox.sandbox import _validate_extra_env
 
-    # No exception => acceptance.
+    # 毫无例外接受
     _validate_extra_env({good_key: "any value with spaces and $metachars"})
 
 
@@ -312,7 +312,7 @@ def test_aio_sandbox_rejects_invalid_env_key() -> None:
 
 
 # ---------------------------------------------------------------------------
-# bash_tool token read-through
+# bash_tool 读取符号
 # ---------------------------------------------------------------------------
 
 
@@ -343,7 +343,7 @@ def test_github_env_from_runtime_resolves_provider_callable() -> None:
 
     env_2 = _github_env_from_runtime(runtime)
     assert env_2 == {"GH_TOKEN": "tok-call-2", "GITHUB_TOKEN": "tok-call-2"}
-    assert calls["n"] == 2  # called once per bash invocation
+    assert calls["n"] == 2  # 一次呼叫一次引用一次
 
 
 def test_github_env_from_runtime_returns_none_when_provider_raises() -> None:
@@ -376,7 +376,7 @@ def test_github_env_from_runtime_none_when_empty() -> None:
 def test_bash_tool_passes_token_as_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """When runtime.context carries github_token, bash forwards it to the sandbox."""
     runtime = SimpleNamespace(
-        state={"sandbox": {"sandbox_id": "aio:xyz"}},  # non-local -> simpler branch
+        state={"sandbox": {"sandbox_id": "aio:xyz"}},  # 非本地 - > 更简单的分支
         context={"thread_id": "t1", "github_token": "tok-from-manager"},
         config={},
     )
@@ -470,12 +470,12 @@ def test_bash_tool_routes_subagent_command_to_its_shell_scope(
 
 
 # ---------------------------------------------------------------------------
-# ChannelManager._apply_channel_policy — the unified per-channel run-policy
-# hook. The github channel registers (is_interactive=False,
+# ChannelManager. _apply_channel_policy-每个频道
+# 统一运行政策钩。 github频道注册 is_interactive = False,
 # default_recursion_limit=250, credentials_provider=inject_github_credentials,
-# requires_bound_identity=False) via CHANNEL_RUN_POLICY; this section
-# exercises that one hook for github and the no-op path for unregistered
-# channels (Slack, Telegram, …).
+# requires_bound_identity = False
+# 通过 CHANNEL_RUN_POLICY;本节练习为github
+# 一钩和未注册频道的禁入道(Slack,Telegram,.
 # ---------------------------------------------------------------------------
 
 
@@ -486,8 +486,8 @@ def _github_msg(installation_id: int | None = 140594274) -> InboundMessage:
         user_id="zhfeng",
         text="a PR was opened",
         msg_type=InboundMessageType.CHAT,
-        # topic_id pairs PR number with agent name to keep each agent on
-        # its own deterministic thread; see app/gateway/github/dispatcher.py.
+        # topic_id 对 PR 有智能体名号，以保留各自智能体自定会话。参
+        # 见app/gateway/github/ dispatcher.py.
         topic_id="7:coding-llm-gateway",
         owner_user_id="default",
         metadata={
@@ -529,7 +529,7 @@ async def test_run_context_after_apply_channel_policy_is_json_serializable(monke
     run_context: dict = {"thread_id": "t1", "user_id": "u1"}
     await manager._apply_channel_policy(_github_msg(), run_context)
 
-    # Will raise TypeError if anything in run_context is not JSON-serializable.
+    # 如果 run_context 中的任何内容不是 JSON - 可连续提出 TypeError。
     encoded = json.dumps(run_context)
     assert '"github_token": "ghs_installation_token"' in encoded
 
@@ -554,7 +554,7 @@ async def test_apply_channel_policy_degrades_on_mint_failure(monkeypatch: pytest
     with caplog.at_level("WARNING", logger="app.channels.manager"):
         await manager._apply_channel_policy(_github_msg(), run_context)
 
-    # Must not crash, must not set a token, must warn.
+    # 千万不要坠入，千万不要设置标志，必须警告。
     assert "github_token" not in run_context
     assert any("credentials_provider raised" in r.message for r in caplog.records)
 
@@ -575,13 +575,13 @@ async def test_apply_channel_policy_skips_token_without_installation_id(monkeypa
 
     mint.assert_not_awaited()
     assert "github_token" not in run_context
-    # disable_clarification is set unconditionally for github (it is on
-    # the policy entry, not the credentials provider).
+    # disable_clarification 是无条件设置
+    # 为github(它位于政策条目上，而不是凭据提供方.).
     assert run_context["disable_clarification"] is True
 
 
 # ---------------------------------------------------------------------------
-# ChannelRunPolicy registration + _apply_channel_policy
+# ChannelRunPolicy 登记+_apply_channel_policy
 # ---------------------------------------------------------------------------
 
 
@@ -593,8 +593,8 @@ def test_github_policy_is_registered_on_import() -> None:
     bootstrap, and ad-hoc scripts all get the same registration via the
     same import side-effect.
     """
-    # Importing app.gateway.github runs run_policy.register_policy() as
-    # an import side-effect.
+    # 进口 app.gateway.github 运行 run_policy.
+    # register_policy ()作为进口副作用。
     import app.gateway.github  # noqa: F401
     from app.channels.run_policy import CHANNEL_RUN_POLICY
 
@@ -623,7 +623,7 @@ async def test_apply_channel_policy_installs_token_for_github(monkeypatch: pytes
 
     mint.assert_awaited_once_with(140594274)
     assert run_context["github_token"] == "ghs_unified"
-    # Non-interactive flag is set in the same call — one method, one place.
+    # 非互动旗被设置在同一调用中——一法一地。
     assert run_context["disable_clarification"] is True
 
 
@@ -644,7 +644,7 @@ async def test_apply_channel_policy_is_noop_for_unregistered_channels(monkeypatc
 
 
 # ---------------------------------------------------------------------------
-# _create_thread honors preferred_thread_id
+# _create_thread 荣誉 preferred_thread_id
 # ---------------------------------------------------------------------------
 
 
@@ -704,7 +704,7 @@ async def test_create_thread_handles_race_on_preferred_id() -> None:
     and reuse the deterministic id rather than dropping the run.
     """
     manager = _new_manager()
-    msg = _github_msg()  # carries preferred_thread_id="uuid5-fixed"
+    msg = _github_msg()  # 载 preferred_thread_id ="uuid5-fixed"
 
     class _FakeClient:
         class threads:
@@ -714,8 +714,8 @@ async def test_create_thread_handles_race_on_preferred_id() -> None:
 
             @staticmethod
             async def get(thread_id, **kwargs):
-                # The winning concurrent create succeeded; threads.get
-                # confirms the row is there before we cache the mapping.
+                # 胜利的并行创建成功。 threads.get
+                # 确认行在缓存映射之前。
                 return {"thread_id": thread_id}
 
     stored: dict = {}
@@ -726,7 +726,7 @@ async def test_create_thread_handles_race_on_preferred_id() -> None:
     with patch.object(manager, "_store_thread_id", new=_fake_store):
         thread_id = await manager._create_thread(_FakeClient(), msg)
 
-    # Recovered: returns the deterministic id and persisted the mapping.
+    # 被恢复:还原定型标识并坚持地进行测绘。
     assert thread_id == "uuid5-fixed"
     assert stored["thread_id"] == "uuid5-fixed"
 
@@ -746,19 +746,19 @@ async def test_create_thread_non_conflict_failure_propagates_and_does_not_poison
     so the caller fails the delivery cleanly and the store stays clean.
     """
     manager = _new_manager()
-    msg = _github_msg()  # carries preferred_thread_id="uuid5-fixed"
+    msg = _github_msg()  # 载 preferred_thread_id ="uuid5-fixed"
 
     class _FakeClient:
         class threads:
             @staticmethod
             async def create(**kwargs):
-                # Anything that is NOT ConflictError: connection error, 500
-                # from the underlying store, JSON decode error, etc.
+                # 所出之事 NOT ConflictError:接通
+                # 错误，从下行商店出500个， JSON 解码错误等。
                 raise RuntimeError("HTTP 500: Failed to create thread")
 
             @staticmethod
             async def get(thread_id, **kwargs):
-                # Should never be called on the non-conflict path.
+                # 绝不应呼吁走上非冲突的道路。
                 raise AssertionError("threads.get must not be called on non-conflict failure")
 
     store_calls: list = []
@@ -770,7 +770,7 @@ async def test_create_thread_non_conflict_failure_propagates_and_does_not_poison
         with pytest.raises(RuntimeError, match="500"):
             await manager._create_thread(_FakeClient(), msg)
 
-    # The mapping must NOT have been written — that was the bug.
+    # 绘图必须 NOT 已经写出——那就是虫子。
     assert store_calls == []
 
 
@@ -792,7 +792,7 @@ async def test_create_thread_conflict_with_get_failure_propagates_and_does_not_p
 
             @staticmethod
             async def get(thread_id, **kwargs):
-                # Conflict was reported but the thread is not actually there.
+                # 据报发生了冲突，但会话实际上没有发生。
                 raise RuntimeError("HTTP 404: thread not found")
 
     store_calls: list = []
@@ -804,7 +804,7 @@ async def test_create_thread_conflict_with_get_failure_propagates_and_does_not_p
         with pytest.raises(RuntimeError, match="404"):
             await manager._create_thread(_FakeClient(), msg)
 
-    # No mapping was cached — that's the whole point of the verify step.
+    # 没有绘制地图被缓存——这是验证步骤的整个要点。
     assert store_calls == []
 
 

@@ -42,7 +42,7 @@ export function inlineReferences(text: string): InlineReference[] {
         end: match.index + match[0].length,
       });
     } catch {
-      /* Malformed pasted text remains ordinary text. */
+      /* 粘贴文字不整齐仍为普通文字。 */
     }
   }
   return result;
@@ -59,14 +59,14 @@ export function readableReferences(text: string) {
   return value;
 }
 
-/** Restore display labels in one pass so replacement tokens cannot match again. */
+/** 在一个通道中恢复显示标签， 因此替换符不能再次匹配。 */
 export function restoreReferenceLabels(original: string, rewritten: string) {
   const remaining = inlineReferences(original);
   if (!remaining.length) return rewritten;
   const labels = [...new Set(remaining.map((ref) => ref.label))]
     .sort((a, b) => b.length - a.length)
     .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  // Longest labels win; a short label cannot consume a longer word or slug.
+  // 最长的标签获胜。短的标签不能消耗更长的单词或流涕。
   const pattern = new RegExp(
     `@(?:${labels.join("|")})(?![\\p{L}\\p{M}\\p{N}_-])`,
     "gu",
@@ -77,7 +77,7 @@ export function restoreReferenceLabels(original: string, rewritten: string) {
     const [ref] = remaining.splice(index, 1);
     return referenceToken(ref!.kind, ref!.id, ref!.label);
   });
-  // A rewrite may omit a label; retain that explicit selection in draft order.
+  // 重写可能省略标签。保留该明确选择的草稿顺序。
   return [
     ...remaining.map((ref) => referenceToken(ref.kind, ref.id, ref.label)),
     restored,
@@ -104,7 +104,7 @@ export function referenceCaret(root: HTMLElement): number | null {
   return readReferenceEditor(before.cloneContents()).length;
 }
 
-/** Select the adjacent object so native deletion also retains browser undo. */
+/** 选择相邻对象， 因此本地删除也保留了浏览器撤消。 */
 export function selectReferenceForDeletion(
   root: HTMLElement,
   key: "Backspace" | "Delete",
@@ -210,8 +210,8 @@ export function reconcileConversationReferences(
   },
   threadId: string,
 ): { text: string; references: ConversationReference[] } {
-  // Only a successful discovery may destructively normalize the draft.
-  // Preserve known metadata while pending/failed, including across editor changes.
+  // 只有成功发现才能使草案具有破坏性地正常化。
+  // 保存在待发/失效时已知元数据，包括跨编辑器更改。
   if (!capability.isSuccess || capability.isLoading) {
     const ids = new Set(
       inlineReferences(text)
@@ -241,7 +241,7 @@ export function reconcileConversationReferences(
       },
     );
   }
-  // Disabled, self, and over-limit references become honest ordinary text.
+  // 禁用、自我和超限引用成为诚实的普通文字。
   for (const ref of tokens.reverse()) {
     if (!references.has(ref.id))
       text = text.slice(0, ref.start) + `@${ref.label}` + text.slice(ref.end);
@@ -249,7 +249,7 @@ export function reconcileConversationReferences(
   return { text, references: [...references.values()] };
 }
 
-/** Only references still present in the draft are submitted. */
+/** 草案中仅提供了参考文献。 */
 export function extensionMentionMetadata(text: string) {
   const references = new Map<
     string,

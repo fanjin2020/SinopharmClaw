@@ -9,8 +9,8 @@ import {
 } from "@/core/auth/AuthProvider";
 import type { User } from "@/core/auth/types";
 
-// refreshUser's 401 handling runs through next/navigation; capture the push
-// target instead of a real router.
+// refreshUser '的401处理通过
+// 下/导航。捕获被推目标而不是真正的路由器。
 const push = rs.fn();
 rs.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
@@ -71,7 +71,7 @@ test("an account_disabled 401 ends the session and states the reason", async () 
   });
 
   expect(ctx!.user).toBeNull();
-  // No `next` param: a disabled account cannot sign back in.
+  // 编号 `next` param:一个已停用账户不能重新签名。
   expect(push).toHaveBeenCalledWith("/login?error=account_disabled");
 });
 

@@ -62,132 +62,132 @@ from app.channels.message_bus import InboundMessage, InboundMessageType, Inbound
 
 logger = logging.getLogger(__name__)
 
-# Headroom under the relay's 64KB edit-content cap (kind-40003 events).
+# 接力下的主厅为64KB编辑-内容封顶(kind-40003事件).
 EDIT_MAX_BYTES = 60_000
 
-# Ceiling for how far ahead of our own clock a peer-supplied ``created_at`` may be
-# and still advance the resubscribe watermark (see ``_advance_watermark``).
+# 最高数额用于计算一个同级供应商 ``created_at`` 在我们的时钟前多远时
+# 段可能而且仍然在推进重新订阅水印(见 ``_advance_watermark``。
 MAX_FUTURE_SKEW_SECONDS = 60
 
-# Cap on the kind-39000 metadata cache. Any relay member can publish channel
-# metadata, so this map is remote-fed and would otherwise grow without bound for
-# the process lifetime; evicting the oldest entry only costs us the DM mention
-# exemption for that channel until its metadata is seen again (``_is_dm`` fails
-# closed on a cache miss).
+# 密码在类型39000(元数据缓存上。任何中继成员都
+# 可以发布信道元数据，因此这个地图是远程的，并且会长
+# 出，不会约束整个过程的寿命。驱逐最老的条目只花费
+# 我们 DM 提到该频道的豁免，直到再次看到其元数据
+# 在缓存误差上被关闭 ``_is_dm`` 为止)。
 MAX_CACHED_CHANNELS = 512
 
-# Cap on how many per-channel chat subscriptions one connection may hold. The
-# channel list is remote-fed (kind-39000 metadata and kind-44100 membership
-# notifications both come off the wire), and each entry is a real REQ on the socket,
-# so this is bounded twice over: well under buzz-relay's own per-connection ceiling
-# (``MAX_SUBSCRIPTIONS = 1024`` in its REQ handler) and far above any plausible
-# workspace. At the cap we REFUSE new subscriptions and log, rather than evicting an
-# existing one: eviction would silently deafen a channel that is currently working,
-# whereas refusing leaves every established channel intact and names the one that
-# did not fit.
+# 描述一个连接可能持有的每道聊天订阅次数。 频道列表是远程的(
+# knard- 39000) 元数据和亲友44100会员通知都关闭了
+# 线，每个条目都是真实的 REQ 插座上，这个有两次的界限: 远
+# 在蜂鸣中继器的每起连接的天花板下(``MAX_SUBSCRIPTIONS = 1024``
+# 编号 REQ 并且远远高于任何可信的
+# 工作空间。在上限时，我们 REFUSE 会
+# 重新订阅和登录，而不是驱逐一个现有的:驱
+# 逐会使一个正在工作的频道耳聋，而拒绝让每个
+# 固定频道保持完整，并点出不合适的频道名称。
 MAX_CHANNEL_SUBSCRIPTIONS = 256
 
-# Subscription ids. Deterministic so a subscription can be replaced or closed
-# individually (``CLOSE``) without disturbing the others on the same socket.
+# 订阅 ID。 确定订阅可以单独替换或关闭
+# ``CLOSE``,而不扰动同一套接字上的其他人。
 DISCOVERY_SUB_ID = "buzz-discovery"
 MEMBERSHIP_SUB_ID = "buzz-membership"
 CHAT_SUB_PREFIX = "buzz-chat-"
-# Backlog pages ride their OWN subscription ids, never the live chat one. A REQ that
-# carries ``until`` bounds every event the relay will send on that id, so reusing the
-# live id would silently stop live delivery the moment a page was opened.
+# 背面的页面会使用他们的 OWN 订阅ID, 永远不要使用直播聊天。
+# A REQ 将包含 ``until`` 的每个事件都限定在转发器上，
+# 因此重用直播ID会默默地停止现场发送， 即是打开页面的一瞬间。
 BACKLOG_SUB_PREFIX = "buzz-backlog-"
 
-# How many times ONE subscription may be re-opened after the relay ``CLOSED`` it,
-# per connection and per auth epoch. Re-issuing a closed REQ immediately and
-# unconditionally is a tight loop against a relay that keeps closing it (each
-# CLOSED provokes a REQ which provokes a CLOSED), so the budget is what makes
-# recovery safe rather than the backoff: at the cap we stop, say so loudly, and
-# leave it to the next reconnect -- which rebuilds every subscription anyway.
+# 多少次了? 多少遍了? - 多少次了，多少次? ONE 接通后可重
+# 新开放订阅 ``CLOSED`` 它，每个连接和每个日期。重新发布
+# 一个关闭的 REQ 即刻无条件是紧接接接力的接力圈，它不断关闭(每个
+# 接力接力) CLOSED 激起一个 REQ 这激起一个 CLOSED
+# 因此，预算是使恢复安全而不是后退:在顶部，我们停下来，大声地说,
+# 留待下次重新连接， 它将重建每个订阅。
 MAX_RESUBSCRIBE_ATTEMPTS = 3
 
-# Backoff between re-subscribe attempts. The FIRST retry is immediate: a one-off
-# relay hiccup is the common case and should be repaired without a stall. Later
-# retries back off (1s, then 2s), which is what a persistently-closing relay gets.
-# The delay is awaited inline in the relay read loop rather than handed to a
-# background task -- 3s of worst-case delayed frame processing per subscription
-# per connection is cheaper than a task that can outlive its own socket and fire a
-# REQ into a connection that no longer exists.
+# 重新订阅尝试之间的后退。 FIRST 重试是即时的: 一次性
+# 接力打嗝是常见的情况， 并且应该修复而不设摊位。 以后的复试
+# 会退后 (1s, 然后退后 2s), 即持续关闭接力得到的。
+# 等待延迟的是在接发读取回回路中，而不是交给背景任务
+# -- -- 每一次连接，每一次连接3次最坏情况延
+# 迟帧处理比一次任务更便宜，因为任务可以超过自己的插
+# 座，将一个 REQ 发射到一个已经不存在的连接中。
 RESUBSCRIBE_BASE_DELAY_SECONDS = 1.0
 
-# The relay answers ONE subscription REQ with at most this many stored events,
-# NEWEST-FIRST, even when the filter carries a ``since``. A page that comes back at
-# exactly this size is saturated: the relay may be holding back older matching
-# events. See ``_on_chat_page_complete``.
+# 接力回答 ONE 订阅 REQ 最多是这么多存储的事件，
+# NEWEST - FIRST, 即使过滤器携带一个 ``since``。
+# 返回的页面完全如此大小是饱和的: 接力可能挡住旧的匹配事
+# 件。 见 ``_on_chat_page_complete``。
 RELAY_HISTORY_LIMIT = 2000
 
-# Bound on how many descending ``until`` pages one channel's backlog is walked back
-# on a single connection. At ``RELAY_HISTORY_LIMIT`` events per page this covers
-# ~100k messages; the bound exists so a relay that keeps answering "saturated" can
-# never pin the read loop.
+# 一个频道的积压在单个连接上被带回了多少个下行 ``until``
+# 页)。 在每页 ``RELAY_HISTORY_LIMIT``
+# 个事件上，这个封面~100k的信息。绑定存在
+# 这样一个不停地回答"饱和"的中继器永远无法给读取回回回环。
 MAX_BACKLOG_PAGES = 50
 
-# How far BEFORE the socket opened the live membership subscription starts.
+# 接头开启会员订阅直播的距离 BEFORE 有多远。
 #
-# Without any ``since`` the relay replays its whole stored 44100/44101 history on
-# every connection: each historical "you were added" reads as live (re-subscribing
-# channels we have since been removed from and re-running discovery once per
-# event), and each historical "you were removed" transiently unsubscribes a channel
-# we are still in. Anchoring ``since`` at connection time fixes that, but a bare
-# ``now`` would open a hole: the relay stamps ``created_at`` with ITS clock, and a
-# membership change published during our connect/auth handshake is genuinely live
-# yet already in the past by the time the REQ goes out. This slack covers both --
-# it can only ever cost the replay of the last minute of membership changes, which
-# is idempotent (``_ensure_chat_subscription`` no-ops on a channel already
-# subscribed), whereas being one second short costs a channel we never hear from.
+# 没有 ``since`` 中继器重放其存储的全部44100/44101
+# 历史，每条连接上:每个历史的"你被添加"读作活版(
+# 从此之后我们被从每个事件中移除并重播一次发现的重新订阅频道),
+# 每个历史的"你被移除"瞬间不订阅我们仍在使用的频道。
+# Anchoring ``since`` 连接时会修正，但一无所有
+# ``now`` 将打开一个洞:继电器邮票 ``created_at``
+# 与 ITS 时钟，在连接/握手期间公布的会员变更，到
+# REQ 出局时，已经真正存在。 这一漏洞既涵盖两个方面，也只可
+# 能让会员变更的最后一分钟重播花费，即幂等
+# ``_ensure_chat_subscription`` 在频道上已经没有了会员。
+# 却只花了一秒钟时间,
 MEMBERSHIP_LOOKBACK_SECONDS = 60
 
-# Bound on how long ``stop()`` waits for the cancelled relay loop to finish.
+# 被约束在被取消的接力回路完成后，需要多长时间 ``stop()``.
 STOP_TIMEOUT_SECONDS = 5.0
 
-# NIP-42's machine-readable ``CLOSED`` prefix for "authenticate first".
+# NIP -42"机读" ``CLOSED`` "先""甲乙"的前缀。
 #
-# BEFORE this connection has completed its NIP-42 handshake this is not a refusal
-# at all -- it is the expected bootstrap sequence. ``_session`` deliberately opens
-# the control subscriptions immediately, in case the relay serves unauthenticated
-# reads; a closed relay answers ``auth-required:`` and an ``AUTH`` challenge, and
-# the auth branch then re-opens every subscription. Treating that as a permanent
-# refusal produced an operator-facing warning claiming discovery/membership
-# tracking was DOWN at the exact moment it was coming up -- observed live, in the
-# same run where discovery then completed, every channel was subscribed, and a
-# brand-new channel's kind-44100 was picked up one second later.
+# BEFORE 连接已经完成了 NIP - 42握手，这根本
+# 不是拒绝 -- -- 这是预期的靴子序列。 ``_session``
+# 故意立即打开控制订阅，以防中继器服务于未经认证
+# 的读取。关闭中继答 ``auth-required:``
+# 和 ``AUTH`` 挑战，认证分支随后重新打开每个订阅。
+# 拒绝导致一个操作员的警告，声称发现/成员追踪在
+# 即将到来的确切时间是 DOWN -- -- 观察
+# 到现场，在发现完成的同一跑道上，每个频道都订阅，
+# 一个全新的频道的型号44100在一秒后被取出。
 #
-# AFTER the handshake the same reason means the relay stopped accepting our
-# authenticated session, which is a genuine outage and stays loud.
+# AFTER 握手同样的原因意味着中继停止接受我
+# 们的认证会话， 这是一个真正的停电并保持大声。
 #
-# "Completed its NIP-42 handshake" means the relay has ACKNOWLEDGED our AUTH
-# event (an ``OK ... true`` for it, or -- if the relay never sends one --
-# ``_confirm_auth_if_pending``'s fallback), never merely that we SENT it. A live
-# relay was observed still processing an AUTH we had already sent when it closed
-# the just-reopened control subscriptions with this same reason, so a flag set at
-# send-time misclassified that as a post-auth refusal instead of the bootstrap
-# race it still was.
+# "完成了它的 NIP-42握手"意味着中继器有 ACKNOWLEDGED 我
+# 们 AUTH 事件(一次) ``OK ... true`` 如果接力没有发出
+# 一个... ``_confirm_auth_if_pending``'s 回
+# 退),从不单纯地说我们 SENT 现场中继器被观察到仍在处理中。 AUTH
+# 我们已发送当它关闭了刚刚重新打开的控制订阅与此相同的原因，所以一个旗帜设置在
+# 错误地将它归类为后自动拒
+# 绝而不是靴子赛，它仍然是。
 _AUTH_REQUIRED_CLOSE_PREFIX = "auth-required:"
 
-# NIP-01 asks relays to give ``CLOSED`` a machine-readable prefix. These are the
-# ones where re-issuing the IDENTICAL REQ cannot succeed, so retrying is just
-# fighting the relay:
-#   auth-required: -- the relay wants a NIP-42 AUTH, and it sends an ``AUTH``
-#                     challenge to say so; ``_session``'s auth branch re-opens every
-#                     subscription once that completes, which is the real recovery.
-#   restricted: / blocked: / mute: -- this identity is not permitted to read this.
-#   invalid: / pow: -- the filter itself was rejected; the same filter will be again.
+# NIP -01要求继电器给 ``CLOSED`` 一
+# 个机器可读前缀。这些是重新发售 IDENTICAL
+# REQ 无法成功的，所以重试只是与继电器进行斗争:
+#   认证要求: -- 中继要 a NIP - 42 AUTH, 它发出
+#                     一个 ``AUTH`` 的质疑来表示这样的话。 ``_session``
+#                     认证分支一旦完成，每一次订阅都会重新打开，这是真正的恢复。
+#   限制 : / 被封: / 哑: -- 此身份不允许读取此内容。
+#   无效 : / pow: -- 过滤器本身被拒绝。 相同的过滤器将再次被否决。
 _PERMANENT_CLOSE_PREFIXES = (_AUTH_REQUIRED_CLOSE_PREFIX, "restricted:", "blocked:", "mute:", "invalid:", "pow:")
 
-# buzz-relay does not always use a NIP-01 prefix -- it closes a channel's
-# subscription with prose when access is revoked (e.g. the channel was archived, or
-# we were removed from it) -- and NIP-01's generic categories (``error:``,
-# ``rate-limited:``) leave the actual condition in the human-readable remainder, so
-# ``error: channel not found`` is a permanent close wearing a retryable category.
-# The prose is therefore matched regardless of prefix. Matching is deliberately
-# narrow and everything unmatched DEFAULTS TO TRANSIENT: the failure this whole
-# change exists to remove is going silently deaf, so an unrecognised reason resolves
-# toward "keep listening", and ``MAX_RESUBSCRIBE_ATTEMPTS`` bounds the cost of
-# guessing wrong in that direction.
+# buzz-relay并不总是使用 NIP -01前缀 -- 当频道被取消访问
+# 时，它关闭了一条频道的收发口 e.g. 该频道被存档，或者我们被从中被删除)
+# -- NIP -01的通用类别 ``error:``,
+# ``rate-limited:`` 离开人可读余下部分的实际状况，所以
+# ``error: channel not found`` 是一个永久的穿戴可重试类别的近接口。
+# 因此，无论前缀如何，都匹配道词。 匹配有意缩小而一切无
+# 比 DEFAULTS TO TRANSIENT:这个整
+# 体变化存在的去除失败是静默地耳聋，所以一个未识别的理由决
+# 定了"保持听力", ``MAX_RESUBSCRIBE_ATTEMPTS``
+# 将猜错的代价限定在这个方向上。
 _PERMANENT_CLOSE_MARKERS = ("revoke", "not a member", "not a channel member", "no longer a member", "access denied", "unauthorized", "forbidden", "archiv", "not found", "does not exist")
 
 
@@ -219,13 +219,13 @@ def _is_auth_required_close(reason: str) -> bool:
     return (reason or "").strip().lower().startswith(_AUTH_REQUIRED_CLOSE_PREFIX)
 
 
-# DeerFlow's hidden model-context wrappers. These are literal tags this codebase
-# injects into the model's input and never into an assistant reply:
-# ``DynamicContextMiddleware`` wraps recalled memory in ``<memory>`` and the date
-# reminder in ``<system-reminder>``; ``DurableContextMiddleware`` wraps the
-# conversation summary, delegation ledger and active skills in
-# ``<durable_context_data>``. Matching the opening tag (not the words) is what
-# keeps an ordinary reply that merely talks about memory publishable.
+# DeerFlow 隐藏的模型- 文本包。 这些是字面标
+# 记。 这个代码库注入模型输入， 并且从不输入助手的回覆:
+# ``DynamicContextMiddleware`` 复记包装记忆内
+# ``<memory>`` 和日期提醒 ``<system-reminder>``;
+# ``DurableContextMiddleware`` 将对话
+# 摘要、代表团分类账和主动技能 ``<durable_context_data>``。
+# 匹配开口标记(而不是单词)是保持普通的回答，只是谈论记忆可出版。
 _HIDDEN_CONTEXT_MARKERS = ("<memory>", "<durable_context_data>", "<system-reminder>")
 
 
@@ -285,21 +285,21 @@ def _parse_mention_free_channels(mention_free_channels: Any) -> frozenset[str]:
 
 
 class BuzzChannel(Channel):
-    _connect: Any = None  # test seam: async callable returning an async-context-manager transport
+    _connect: Any = None  # 试验接合:可调用返回的合成接合-管理运输
 
     def __init__(self, bus: MessageBus, config: dict[str, Any]) -> None:
         super().__init__(name="buzz", bus=bus, config=config)
         self._relay_url = str(config.get("relay_url", "")).strip()
         if not self._relay_url.startswith(("ws://", "wss://")):
             raise ValueError("channels.buzz.relay_url must be a ws:// or wss:// URL")
-        # One community per relay URL (see the design's multi-community note), so the
-        # relay host is this channel's workspace: it scopes inbound dedupe, the
-        # persisted connection row written by `/connect`, and the lookup that resolves
-        # that row back on the inbound path. Computed once here so those three uses
-        # can never drift apart.
+        # 每接力一个社区 URL (参见设计多社区注释)
+        # ,所以中继主机就是这个频道的工作空间: 它的
+        # 瞄准范围是内入的去dupe,由。 `/connect`,
+        # 而这种检查可以解决那条行回到进入的
+        # 路径。计算一次，所以这三个用途永远无法分开。
         self._workspace_id = urlparse(self._relay_url).netloc
         self._private_key_raw = str(config.get("private_key", ""))
-        self._keys: buzz_nostr.NostrKeys | None = None  # parsed in start() so coincurve stays lazy
+        self._keys: buzz_nostr.NostrKeys | None = None  # 解析开始( ), 所以硬币曲线保持懒惰
         self._allowed_users = (
             parse_allowed_users(
                 config.get("allowed_users"),
@@ -316,59 +316,59 @@ class BuzzChannel(Channel):
         self._mention_free: frozenset[str] = _parse_mention_free_channels(config.get("mention_free_channels"))
         self._channel_meta: dict[str, dict[str, Any]] = {}
         self._stream_targets: dict[tuple[str, str | None], str] = {}
-        self._stream_tails: dict[tuple[str, str | None], list[str]] = {}  # overflow chunk ids beyond chunk 0, per conversation
+        self._stream_tails: dict[tuple[str, str | None], list[str]] = {}  # 超过零分块的块 ID, 每次对话
         self._last_requester: dict[tuple[str, str | None], str] = {}
-        self._pending_auth_challenge: str | None = None  # set from an AUTH relay frame; consumed by the NIP-42 flow in _session
-        self._seen_created_at: dict[str, int] = {}  # channel id -> high-water mark of PROCESSED created_at (see _advance_watermark)
-        # Persistent processed-event-id record. The resubscribe filter replays
-        # by design (inclusive ``since``), and the manager's inbound dedupe has
-        # a 10-minute in-process TTL — so without durable ids, every relay
-        # reconnect (or gateway restart) re-answers the last message in each
-        # channel. Dedupe here is by exact event id only, never timestamp, so
-        # it cannot skip a genuinely new event. ``seen_event_store`` is a test
-        # seam; the default persists under ``{base_dir}/channels/``.
+        self._pending_auth_challenge: str | None = None  # 从中继的 AUTH 帧设置。_session 中的 NIP-42 流程使用该值。
+        self._seen_created_at: dict[str, int] = {}  # 频道 id - > 高水分标记为 PROCESSED created_at
+        # (参见_advance_watermark) 持久处理事件
+        # id记录。 重新订阅过滤器按设计重放( 包括 ``since`` ),
+        # 管理器的输入去dupe在10分钟的进程中 TTL —— 所以没有
+        # 持久的ID, 每一次中继重接网关重新启动) 重答每条中的最后一条信息
+        # 。这里的 Dedupe 仅按确切事件 id, 从未加时标， 所以它不能
+        # 跳过一个真正新的事件。 ``seen_event_store`` 是测试
+        # 接合。 默认持续到 ``{base_dir}/channels/``。
         self._seen_events: BuzzSeenEventStore = config.get("seen_event_store") or BuzzSeenEventStore(config.get("seen_event_store_path"))
-        self._chat_subscriptions: set[str] = set()  # channel ids with a live per-channel REQ on the CURRENT connection
-        self._resubscribe_attempts: dict[str, int] = {}  # sub id -> CLOSED-recovery attempts spent on the current connection/auth epoch
-        # Backlog paging state (see `_on_chat_page_complete`): per-sub accounting of how
-        # much history a REQ was answered with, plus the floor the walk must stop at.
-        # Keyed by sub id because a live page and a backlog page for the same channel
-        # are different queries with different answers, and an event must be charged
-        # to the subscription that actually delivered it.
-        self._page_seen: dict[str, int] = {}  # sub id -> stored events delivered since its REQ
-        self._page_oldest: dict[str, int] = {}  # sub id -> oldest created_at among them
-        self._backlog_floor: dict[str, int | None] = {}  # channel id -> the `since` its live REQ was sent with
-        self._backlog_pages: dict[str, int] = {}  # channel id -> descending pages issued this connection
-        self._backlog_until: dict[str, int] = {}  # channel id -> boundary requested by the current backlog page
-        self._auth_completed = False  # has THIS socket's NIP-42 handshake been ACKNOWLEDGED by the relay? (see _handle_auth_ok, _AUTH_REQUIRED_CLOSE_PREFIX)
-        self._pending_auth_event_id: str | None = None  # id of the AUTH event most recently sent, awaiting a matching OK (see _handle_auth_ok / _confirm_auth_if_pending)
-        self._session_started_at: int | None = None  # wall clock at which the CURRENT socket opened; anchors the live membership filter
+        self._chat_subscriptions: set[str] = set()  # 频道标识，每个频道有直播 REQ 自动调试 CURRENT 连接
+        self._resubscribe_attempts: dict[str, int] = {}  # 子 id - > CLOSED - 回收尝试，用于当前连接/auth
+        # Backlog 的寻回状态(见 `_on_chat_page_complete` )
+        # :每个子账户对一个 REQ 的历史进行了多少回答，加上步行必须停止的地上。
+        # 由子id键入，因为同一频道的活页和积
+        # 压页是不同的查询，有不同的答案，一
+        # 个事件必须被收取到实际发送它的订阅。
+        self._page_seen: dict[str, int] = {}  # 子 id - > 其 REQ 以来的存储事件
+        self._page_oldest: dict[str, int] = {}  # id - > 最老 created_at
+        self._backlog_floor: dict[str, int | None] = {}  # 频道 id - > 频道 `since` 生活状况 REQ 被发送
+        self._backlog_pages: dict[str, int] = {}  # 频道 id - > 下行页面已发布此连接
+        self._backlog_until: dict[str, int] = {}  # 频道 id - > 当前积压页面要求的边界
+        self._auth_completed = False  # 中继是否已确认此套接字的 NIP-42 握手？参见 _handle_auth_ok 和 _AUTH_REQUIRED_CLOSE_PREFIX。
+        self._pending_auth_event_id: str | None = None  # 保存最近发送的 AUTH 事件 ID，等待对应 OK。参见 _handle_auth_ok 和 _confirm_auth_if_pending。
+        self._session_started_at: int | None = None  # 打开 CURRENT 套接字的墙上钟。 锁定实况会员过滤器
         self._transport: Any = None
         self._task: asyncio.Task | None = None
-        # Transport admission and cleanup completion are separate lifecycle
-        # states: Gateway may cancel stop() after ``_running`` is cleared, and
-        # ChannelService retains this instance specifically so cleanup can be
+        # 运输准入和清理完成是单独的生命周期状态:网关在
+        # ``_running`` 清关后，可取消停站(),
+        # ChannelService 保留这一具体实例，以便清理
         # retried.
         self._stop_complete = True
         self._seen_events.quiesce()
-        self._publish = self.bus.publish_inbound  # test seam (discord.py idiom)
+        self._publish = self.bus.publish_inbound  # 试验接缝 discord.py 平方厘米)
 
     @property
     def supports_streaming(self) -> bool:
         return True
 
-    # -- lifecycle ---------------------------------------------------------
+    # ——生命周期-------------------------------------------------------------------------------------------------------------------------------------------------- -------------------------
 
     async def start(self) -> None:
         if self._running:
             return
         self._keys = buzz_nostr.parse_private_key(self._private_key_raw)
         if not self._allowed_users:
-            # Deny-by-default is deliberate (unlike siblings, where an empty
-            # allowlist means "allow all"), so this cannot be a hard failure --
-            # but a configured-and-connected channel that silently drops every
-            # message looks exactly like a broken relay to the operator. Say so
-            # once, loudly, at the only point where it is actionable.
+            # 逐一拒绝是故意的(不像兄弟姐妹一样，空授权
+            # 列表意味着“让所有”),所以这不可能是一次硬
+            # 失败，而是一个配置的连接频道，它静静地将每
+            # 条消息都降下，看起来就像一个中断的转发给操作
+            # 员。大声地说一次，它是唯一可以行动的地方。
             logger.warning("[buzz] channels.buzz.allowed_users is empty: EVERY inbound chat message will be dropped (Buzz denies by default). Add member pubkeys (hex or npub) to enable the channel.")
         self._stop_complete = False
         self.bus.subscribe_outbound(self._on_outbound)
@@ -434,10 +434,10 @@ class BuzzChannel(Channel):
                 if pending:
                     logger.warning("[buzz] relay loop did not finish within %ss of cancellation; abandoning it", STOP_TIMEOUT_SECONDS)
                 elif not task.cancelled() and task.exception() is not None:
-                    # _run_loop is designed to never end on an ordinary connection error (it
-                    # backs off and retries instead -- see its docstring), but stop() must
-                    # still complete cleanly rather than re-raise whatever a genuine bug in
-                    # the relay loop task ended with.
+                    # _run_loop 设计永远不要在普通连接错
+                    # 误上结束(它反向关闭并重试，而查看它的
+                    # docstring),但stop()必须仍然完整完成，
+                    # 而不是重新提出继电器循环任务中真正的错误。
                     logger.error("[buzz] relay loop task ended with an error during stop: %s", task.exception())
             except asyncio.CancelledError:
                 raise
@@ -457,13 +457,13 @@ class BuzzChannel(Channel):
         self._pending_auth_event_id = None
         self._session_started_at = None
         self._pending_auth_challenge = None
-        # Seen-id persistence is coalesced (FLUSH_DELAY_SECONDS); a clean stop
-        # must not lose records still inside that window to a replay on restart.
+        # 可见的持久性是被连在一起的 FLUSH_DELAY_SECONDS;
+        # 一个干净的站点不能丢失仍然留在窗口内的记录，而要重播重新开始。
         await self._seen_events.aflush()
         self._stop_complete = True
         logger.info("[buzz] channel stopped")
 
-    # -- subscriptions ------------------------------------------------------
+    # -- 订阅 --
 
     @staticmethod
     def _chat_sub_id(channel_id: str) -> str:
@@ -634,7 +634,7 @@ class BuzzChannel(Channel):
             return
         transport = self._transport
         if transport is None:
-            return  # no connection: subscriptions are per-socket and are rebuilt by _session
+            return  # 连接不存在时，订阅仍按套接字分开维护，并由 _session 重建。
         if len(self._chat_subscriptions) >= MAX_CHANNEL_SUBSCRIPTIONS:
             logger.warning("[buzz] per-channel subscription limit reached (%d); not listening to channel %s", MAX_CHANNEL_SUBSCRIPTIONS, channel_id)
             return
@@ -644,14 +644,14 @@ class BuzzChannel(Channel):
         except Exception:
             logger.warning("[buzz] failed to subscribe to channel %s; will retry", channel_id, exc_info=True)
             return
-        # A transient CLOSED re-opens the live sub while a backlog page for the same
-        # channel may still be open, and re-opening the live REQ supersedes that walk:
-        # its cursor means nothing against this REQ's window, so close the orphaned page
-        # rather than leave a bounded subscription alive on the relay for the socket.
+        # 瞬间 CLOSED 重新打开活子，而同一频道的积压
+        # 页面可能仍然开放，并重新打开活子 REQ 取代行走:
+        # 光标对这个窗口 REQ 没有任何意义，所以关
+        # 闭孤页，而不是在接线器上留下一个有限度的订阅。
         if self._backlog_pages.get(channel_id) is not None:
             await self._finish_backlog_walk(channel_id, self._backlog_sub_id(channel_id))
-        # Freeze this REQ's window and start counting what it delivers, so its EOSE can
-        # tell a saturated page (more history behind it) from a complete one.
+        # 冻结这个 REQ 窗口并开始计算它交付的东西，因此它的 EOSE
+        # 可以从一个完整的页面中分辨出饱和的一页(后面的更多历史).
         self._backlog_floor[channel_id] = self._seen_created_at.get(channel_id)
         self._page_seen[live_sub_id] = 0
         self._page_oldest.pop(live_sub_id, None)
@@ -735,9 +735,9 @@ class BuzzChannel(Channel):
         elif sub_id.startswith(CHAT_SUB_PREFIX):
             await self._recover_chat_subscription(sub_id[len(CHAT_SUB_PREFIX) :], reason)
         elif sub_id.startswith(BACKLOG_SUB_PREFIX):
-            # A backlog page is best effort: losing it only ends THIS connection's walk.
-            # The live subscription is untouched and the next reconnect re-walks from its
-            # EOSE, so there is nothing to recover and nothing alarming to report.
+            # 积压页是最佳努力:失去它只能结束 THIS 连接的行走。
+            # 现场订阅没有被触及，接下来的重接会从它的 EOSE 中
+            # 重新走出，所以没有什么可以恢复的，也没有令人震惊的报告。
             channel_id = sub_id[len(BACKLOG_SUB_PREFIX) :]
             self._backlog_pages.pop(channel_id, None)
             self._backlog_floor.pop(channel_id, None)
@@ -784,7 +784,7 @@ class BuzzChannel(Channel):
         await self._resubscribe_backoff(attempt)
         transport = self._transport
         if transport is None:
-            return  # the socket went away while backing off; _session rebuilds everything
+            return  # 等待重试期间套接字已关闭，由 _session 重建状态。
         sub_filter = self._discovery_filter() if sub_id == DISCOVERY_SUB_ID else self._membership_filter()
         try:
             await transport.send(buzz_nostr.req_frame(sub_id, sub_filter))
@@ -814,11 +814,11 @@ class BuzzChannel(Channel):
         name = self._channel_meta.get(channel_id, {}).get("name") or "<unnamed>"
         logger.warning("[buzz] relay closed the chat subscription for channel %s (%s), so it is now UNLISTENED: %s", name, channel_id, reason or "<no reason>")
         if not _is_transient_close(reason):
-            # Removed from the channel, or not authorized to read it: re-subscribing
-            # would be fighting the relay over a channel that is no longer ours. The
-            # metadata entry is deliberately left alone -- the next discovery pass is
-            # authoritative about membership, and ``_on_discovery_complete`` already
-            # documents the one-REQ-per-stale-channel cost of a stale entry.
+            # 被从频道删除，或未授权阅读:重新订阅将会在不再是我们频道的
+            # 频道上与接力相对抗。 元数据条目被故意被单独留置——下一
+            # 张发现口是关于会员身份的权威性，而
+            # ``_on_discovery_complete`` 已经记录了一个被忽略条目
+            # 的一- REQ -per-stale-channel成本。
             logger.warning("[buzz] not re-subscribing to channel %s: the relay's reason says the subscription is no longer ours", channel_id)
             return
         attempt = self._claim_resubscribe_attempt(self._chat_sub_id(channel_id))
@@ -937,15 +937,15 @@ class BuzzChannel(Channel):
         oldest = self._page_oldest.get(sub_id)
         saturated = oldest is not None and self._page_seen.get(sub_id, 0) >= RELAY_HISTORY_LIMIT
         floor = self._backlog_floor.get(channel_id)
-        # No floor means no walk -- see the docstring: first connect and an evicted
-        # cursor have nothing to stop at, so they keep the newest-2000 behaviour.
+        # 没有地板就意味着没有行走——见道克弦:首先连接和被拆的光
+        # 标没有东西可以停住，所以它们保持了最新的2000年行为。
         if not saturated or floor is None or oldest <= floor:
             await self._finish_backlog_walk(channel_id, sub_id)
             return
         previous_until = self._backlog_until.get(channel_id)
         if sub_id == self._backlog_sub_id(channel_id) and previous_until is not None and oldest >= previous_until:
-            # NIP-01's inclusive `until` can return the same full timestamp bucket.
-            # Subtracting a second would skip unread events in that bucket.
+            # NIP -01的兼容 `until` 可以回还同为全时戳活桶。
+            # 切掉第二秒就可以跳过那桶里未读到的事件
             logger.warning("[buzz] stopped paging channel %s backlog: no timestamp progress below created_at=%d; remaining history was not fetched on this connection", channel_id, previous_until)
             await self._finish_backlog_walk(channel_id, sub_id)
             return
@@ -956,7 +956,7 @@ class BuzzChannel(Channel):
             return
         transport = self._transport
         if transport is None:
-            return  # no socket: the next connection re-walks this from the live page's EOSE
+            return  # 无套接字: 下一个连接从活页 EOSE 重走此段
         backlog_sub_id = self._backlog_sub_id(channel_id)
         self._backlog_pages[channel_id] = pages + 1
         self._backlog_until[channel_id] = oldest
@@ -1151,25 +1151,25 @@ class BuzzChannel(Channel):
 
                     ws = await websockets.connect(self._relay_url)
                 async with ws:
-                    attempt = 0  # reset only once a connection is actually established
+                    attempt = 0  # 仅在连接实际建立后重置
                     await self._session(ws)
-                # Clean stream end (relay closed on us): reconnect with backoff too.
+                # 清流端(中继关闭在我们身上):也用回放重联。
                 attempt += 1
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 attempt += 1
                 logger.warning("[buzz] relay connection error (attempt %d): %s", attempt, exc)
-            # Cap the counter itself, not just the delay: 2**10 already exceeds the
-            # 60s ceiling below, so clamping here keeps the exponent computation
-            # cheap indefinitely instead of growing the attempt count (and the
-            # bigint math behind 2**attempt) without bound across a very long
+            # 控制计数器本身， 不只是延迟: 2**10 已
+            # 经超过60s的上限, 所以夹住这里使开源计算
+            # 无限期地便宜而不是增加尝试计数( 和2** 尝
+            # 试背后的更深的数学) 而不限制在很长的一段时间
             # outage.
             attempt = min(attempt, 10)
             delay = min(60, 2**attempt) + random.uniform(0, 1)
             await asyncio.sleep(delay)
 
-    # -- inbound -------------------------------------------------------------
+    # --入-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出
 
     async def handle_relay_frame(self, raw: str) -> None:
         """Route one raw relay WebSocket frame (Task 6 calls this per frame received).
@@ -1212,8 +1212,8 @@ class BuzzChannel(Channel):
             if sub_id == DISCOVERY_SUB_ID:
                 await self._on_discovery_complete()
             else:
-                # Only a chat/backlog page EOSE does anything here; the membership
-                # subscription's EOSE (and any unrecognized one) needs no action.
+                # 仅一个聊天/回放 EOSE 页面在这里做任何事情。会
+                # 员订阅 EOSE (以及任何未识别的)不需要任何行动。
                 await self._on_chat_page_complete(sub_id)
         elif kind == "CLOSED" and len(frame) >= 2:
             await self._handle_closed(str(frame[1]), str(frame[2]) if len(frame) >= 3 else "")
@@ -1223,10 +1223,10 @@ class BuzzChannel(Channel):
             if sub_id.startswith(BACKLOG_SUB_PREFIX):
                 channel_id = self._page_channel(sub_id)
                 if channel_id not in self._chat_subscriptions or sub_id not in self._page_seen:
-                    return  # queued frames from a closed or superseded backlog page
-            # Charge the delivery to the subscription that carried it BEFORE any gate
-            # (see `_record_page_delivery`), so a saturated page is recognised however
-            # many of its events the gates drop.
+                    return  # 将已关闭或已替换的积压页面中的帧排入列中
+            # BEFORE 任何门(见
+            # `_record_page_delivery`),所以一个饱和
+            # 的页面被认出，然而它的许多事件都掉入了大门。
             self._record_page_delivery(sub_id, ev)
             if not buzz_nostr.verify_event(ev):
                 logger.warning("[buzz] dropped relay event with an invalid id/signature (claimed pubkey=%s kind=%s)", ev.get("pubkey"), ev.get("kind"))
@@ -1242,16 +1242,16 @@ class BuzzChannel(Channel):
                 elif ev_kind in (buzz_nostr.KIND_MEMBER_ADDED, buzz_nostr.KIND_MEMBER_REMOVED):
                     await self._handle_membership_event(ev)
             except InboundQueueFullError:
-                # This is not malformed relay input. Escape to _run_loop so the
-                # connection is reopened with the last processed watermark and
-                # relay history can retry the message once intake has capacity.
+                # 退出至 _run_loop，以便从
+                # 最后处理的水位点重新连接。接收端
+                # 恢复容量后可从中继历史重试该消息。
                 raise
             except Exception:
-                # Defense in depth against malformed tags/timestamps inside an
-                # otherwise well-shaped EVENT frame (e.g. a non-integer created_at,
-                # or a "tags" field that isn't a list of [name, value, ...] lists).
+                # 深度防御原本形状良好的标记/时标 EVENT 框架
+                # ( 选项)e.g. 非整数 created_at,或
+                # “tags”字段，该字段不是列表的[名，值,.]。
                 logger.warning("[buzz] malformed relay event ignored", exc_info=True)
-        # other EOSE / NOTICE frames need no action
+        # 其他 EOSE / NOTICE 框架不需要行动
 
     def _handle_meta_event(self, ev: dict) -> str | None:
         """Cache kind-39000 channel metadata: ``d`` = channel id, ``t`` = type, ``name``.
@@ -1318,7 +1318,7 @@ class BuzzChannel(Channel):
         """
         assert self._keys is not None
         if self._keys.pubkey_hex not in buzz_nostr.tag_values(ev, "p"):
-            return  # someone else's membership change
+            return  # 别人的会员资格改变
         channel_ids = buzz_nostr.tag_values(ev, "h")
         if not channel_ids:
             return
@@ -1326,19 +1326,19 @@ class BuzzChannel(Channel):
         if ev.get("kind") == buzz_nostr.KIND_MEMBER_ADDED:
             known = channel_id in self._channel_meta
             logger.info("[buzz] added to channel %s; subscribing", channel_id)
-            # Subscribe first so no message is missed while metadata catches up, then
-            # re-run discovery: the new channel's name and type (which drives the DM
-            # mention exemption) are only carried by its kind-39000 event.
+            # 订阅后首先不会丢失信件， 而同时元数据赶上，
+            # 然后重跑发现: 新频道的名称和类型( 它驱动
+            # DM 提及豁免) 仅由它的类型39000事件。
             await self._ensure_chat_subscription(channel_id)
             if not known:
-                # ... but only when there is something to learn. Discovery re-issues
-                # the REQ on its own subscription id, so the relay answers with every
-                # stored kind-39000 and a fresh EOSE -- i.e. a whole extra discovery
-                # pass. A 44100 for a channel whose metadata we already hold tells us
-                # nothing new, and re-running discovery for it is how a burst of
-                # membership notifications multiplied into M+1 discovery passes per
-                # connect. ``since`` (see ``_membership_filter``) is what stops that
-                # burst arriving at all; this is the second, independent stop.
+                # 发现者用自己的订阅代号重新发布了 REQ, 中
+                # 继答了每个存储的39000和新鲜 EOSE
+                # -- i.e, 一个全新的发现通道。一个频道的
+                # 44100, 我们持有的这个频道元数据已经没有
+                # 新的消息， 并且它再次运行的发现是如何爆炸的。
+                # 会员通知乘以M+1 发现证，每通 ``since``
+                # (见 ``_membership_filter``
+                # )是最终停止爆炸的站。这是第二站，独立站。
                 await self._refresh_channel_discovery()
         else:
             logger.info("[buzz] removed from channel %s; unsubscribing", channel_id)
@@ -1394,9 +1394,9 @@ class BuzzChannel(Channel):
             return text.strip()
         _, sep, rest = stripped.partition(" ")
         if not sep:
-            return stripped  # "@DeerFlow" alone: nothing to strip without losing the whole message
+            return stripped  # "@ DeerFlow " 单是:没有失去整个消息，就没有什么可脱的
         if rest.lstrip().startswith("@"):
-            return text.strip()  # ambiguous multi-mention prefix: don't guess which one is ours
+            return text.strip()  # 模糊的多点前缀: 不要猜哪个是我们的
         return rest.strip() or stripped
 
     async def _bind_connection(self, code: str, author: str, channel_id: str) -> None:
@@ -1417,8 +1417,8 @@ class BuzzChannel(Channel):
         otherwise-successful bind get reported as "failed to bind".
         """
         if self._connection_repo is None:
-            return  # unreachable in practice: _pending_connect_code already requires this
-        # Known once the code is consumed; the reply then uses that user's language.
+            return  # 验证连接码后 _pending_connect_code
+        # 已取得 Known，因此响应使用该用户的语言。
         owner_user_id: str | None = None
         try:
             state = await self._connection_repo.consume_oauth_state(provider="buzz", state=code)
@@ -1438,14 +1438,14 @@ class BuzzChannel(Channel):
                 logger.info("[buzz] connected pubkey=%s to owner_user_id=%s", author, state["owner_user_id"])
                 outcome = "connected"
         except Exception:
-            # A repo/DB error binding the code must not propagate: handle_relay_frame's
-            # outer guard would also catch it, but catching here keeps the log specific
-            # to the bind failure instead of a generic "malformed relay event ignored".
+            # 绑定代码的回波/ DB 错误不得被传播:
+            # handle_relay_frame 外卫也会抓住它，但抓取这里保留
+            # 了绑定失败的特有日志，而不是一般"变质接力事件被忽略".
             logger.exception("[buzz] failed to bind /connect code for pubkey=%s", author)
             outcome = "incomplete"
 
-        # Bind success/failure is already fully decided and logged above; sending
-        # the reply is a separate, best-effort concern from here on.
+        # 成功/失败已经完全决定， 并且
+        # 在上面记录。 发送答复是另外的,
         await self._reply_to_connect(channel_id, author, await self._connect_reply_text(outcome, owner_user_id=owner_user_id))
 
     async def _reply_to_connect(self, channel_id: str, author: str, text: str) -> None:
@@ -1530,58 +1530,58 @@ class BuzzChannel(Channel):
         author = str(ev.get("pubkey", ""))
         channel_id_values = buzz_nostr.tag_values(ev, "h")
         if not channel_id_values or author == self._keys.pubkey_hex:
-            return  # no channel tag, or our own event (no self-reply loops)
+            return  # 没有频道标签， 也没有我们自己的事件( 没有自重循环)
         channel_id = channel_id_values[0]
         created_at = int(ev.get("created_at", 0))
         text = str(ev.get("content", ""))
         event_id = str(ev.get("id", ""))
 
-        # Drop redeliveries of events this connector already fully processed.
-        # The resubscribe filter replays the watermark event on every reconnect
-        # (inclusive ``since``), and after a long disconnect or cursor eviction
-        # the relay's default backlog comes back too. The manager's inbound
-        # dedupe only covers a 10-minute in-process window, so without this a
-        # relay reconnect re-answers the last message in each channel. Matching
-        # is by exact event id, so a new event — whatever its author-chosen
-        # created_at — is never affected. Sits before the /connect branch
-        # deliberately: a replayed /connect would otherwise be re-answered with
-        # a spurious "code invalid or expired" reply on every reconnect.
+        # 丢弃已完整处理的连接器事件复制件。
+        # 重新订阅过滤器会在每次重联(包括 ``since``
+        # )上重放水印事件， 在长时间断开或光标删除
+        # 后， 中继器的默认积压也会回来。 管理器的输入去
+        # dupe只覆盖一个10分钟的处理窗口， 因此没有
+        # 这个中继重联将每个频道中最后一个消息重回。 匹配
+        # 由 id 的确切事件，所以新事件——不管它的作者-选择
+        # created_at ——都永远不会受到影响。
+        # /connect 分支之前的座位:重播 /connect 否
+        # 则会在每次重联时用虚假的"代码无效或过期"的回覆来重答。
         if await self._seen_events.aseen(channel_id, event_id):
             logger.debug("[buzz] dropped replayed event id=%s in channel %s", event_id, channel_id)
             return
 
         # /connect <code> must be consulted before the allowlist gate (framework
-        # ordering rule — see Channel._pending_connect_code) so a not-yet-bound
-        # user can bootstrap a binding even though they aren't allowlisted yet.
-        # Unlike every other gate below, a /connect message is never published:
-        # _bind_connection fully handles it (valid, invalid, or erroring code)
-        # and this always returns immediately after, matching every sibling
-        # adapter's _bind_connection_from_connect_code (discord.py, slack.py,
-        # wecom.py, dingtalk.py, wechat.py, feishu.py). Falling through to the
-        # mention/allowlist gates and publishing this as an ordinary chat message
-        # would let any pubkey trigger a real agent run just by prefixing a
-        # message with "/connect" — Buzz's run policy sets
-        # requires_bound_identity=False, so the manager has no independent
-        # bound-identity check to catch that.
+        # 命令规则——见 Channel._pending_connect_code,
+        # 所以一个尚未进入的用户即使还没有被允许列入清单，也可以拖出约束。
+        # 与下面其他大门不同， a /connect 消息从未被发布:
+        # _bind_connection 完整处理
+        # 有效、无效或出错的连接码，随后立即返回。行
+        # 为与其他适配器的
+        # _bind_connection_from_connect_code
+        # 一致，连接码消息不会再发到普通对话流程。
+        # 任何小酒鬼只要在“ /connect ”的留言前加上“(
+        # 98730)”就可触发真实智能体的运行，巴斯的运行政策套
+        # 数 requires_bound_identity =
+        # False,因此经理没有独立的限定身份检查来抓住这一点。
         code = self._pending_connect_code(text)
         if code is not None:
             await self._bind_connection(code, author, channel_id)
-            # A bind attempt (valid or not) is fully processed, so it may advance the
-            # cursor: leaving it behind would replay this /connect on every reconnect
-            # and answer each replay with a spurious "code invalid or expired" reply.
+            # 绑定尝试(有效与否)被完全处理，因此可以推进光
+            # 标: 留下它会在每次重联上重放此 /connect
+            # 并用虚假的"代码无效或过期"回覆回答每回。
             self._advance_watermark(channel_id, created_at)
             await self._seen_events.arecord(channel_id, event_id)
             return
         if author not in self._allowed_users:
-            # Deny-by-default is intentional (see start()'s empty-allowlist warning),
-            # but a silent drop is indistinguishable from a broken relay when an
-            # operator forgets to allowlist someone. Debug level: an open relay can
-            # carry plenty of chatter from members we never intend to serve.
+            # 逐一拒绝是故意的(见start () 的空自动列表警告)
+            # , 但是当操作员忘记允许某人加入时， 静态的滴滴与中
+            # 断的继电器是分不开的。 Debug 级别: 打开的继电
+            # 器可以从我们从未打算服务的成员那里携带大量的聊天信息。
             logger.debug("[buzz] dropped chat event from non-allowlisted pubkey=%s in channel %s (%s)", author, self._channel_meta.get(channel_id, {}).get("name") or "<unnamed>", channel_id)
             return
 
-        # code is always None here: a non-None code was already fully handled
-        # and returned above, so this gate only ever sees ordinary chat text.
+        # 代码总是在这里 None:一个非无代码已经完全处理
+        # 完毕，并在上方返回，因此这个门只看到普通的聊天文本。
         thread_root = self._thread_root(ev)
         mentioned = self._keys.pubkey_hex in buzz_nostr.tag_values(ev, "p")
         if mentioned:
@@ -1591,33 +1591,33 @@ class BuzzChannel(Channel):
         inbound: InboundMessage = self._make_inbound(chat_id=channel_id, user_id=author, text=text, msg_type=msg_type, thread_ts=thread_root, metadata={"event_id": str(ev.get("id", ""))})
         inbound.topic_id = thread_root
         inbound.workspace_id = self._workspace_id
-        # Resolved before the mention gate, not after: the manager maps a bound
-        # author's threads in the connection repository only, so the thread-follow
-        # check below can find them only through the resolved connection_id.
+        # 在提及门前解决，而不是在之后:管理器只将绑定的作
+        # 者会话映射在连接寄存器中，所以下面的线程跟随检查
+        # 只能通过解析 connection_id 找到。
         inbound = await self._attach_connection_identity(inbound)
 
         allowed_without_mention = (not self._require_mention) or channel_id in self._mention_free or self._is_dm(channel_id)
         if not mentioned and not allowed_without_mention:
             engaged_thread = bool(thread_root and await lookup_thread_id(inbound, repo=self._connection_repo, store=self.config.get("channel_store")))
             if not engaged_thread:
-                # Logged like the allowlist drop above: "the bot stopped following my
-                # replies" must be triageable as require_mention working vs a lost
-                # bind or a missing thread mapping.
+                # 逻辑上如允许列表上放: “ 机器人在我回复后
+                # 停止” 必须可分解为 require_mention
+                # 工作对丢失的绑定或缺失的会话映射。
                 channel_name = self._channel_meta.get(channel_id, {}).get("name") or "<unnamed>"
                 logger.debug("[buzz] dropped unmentioned chat event in channel %s (%s): thread=%s not engaged (bound=%s)", channel_name, channel_id, thread_root, bool(inbound.connection_id))
                 return
 
         self._last_requester[(channel_id, thread_root)] = author
         await self._publish(inbound)
-        # Only a fully accepted-and-published event advances the cursor, and only
-        # after the publish actually succeeded. A dropped event must never move it
-        # (that was the DoS), and a failed publish must leave it replayable. The
-        # same rule applies to the persistent seen-id record: recording before a
-        # failed publish would turn "replayable" into "silently skipped".
+        # 只有完全被接受和公布的事件才能推进光标，并且只有
+        # 在发布实际成功之后才能进行。 被丢弃的事件绝不能
+        # 移动它(即DoS),而失败的发布必须让它可以重放。
+        # 同一规则适用于被一直被看到id的记录:在失败
+        # 的发布之前录制会将"可重放"变成"悄悄地跳出".
         self._advance_watermark(channel_id, created_at)
         await self._seen_events.arecord(channel_id, event_id)
 
-    # -- outbound --------------------------------------------------------------
+    # --出行-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去
 
     async def _post_event(self, event: dict) -> None:
         """Sign-and-post is already done by the caller; this only delivers the frame.
@@ -1729,21 +1729,21 @@ class BuzzChannel(Channel):
                     tails = self._stream_tails.setdefault(key, [])
                 tails.append(follow["id"])
         finally:
-            # Reviewer finding: the degrade-to-fresh-post branch above and the
-            # overflow-chunk loop can both raise after their own retries are
-            # exhausted, which used to propagate out of send() *before* reaching
-            # an unconditional pop at the end of the function -- leaking a stale
-            # (or half-updated) _stream_targets[key] entry whenever the failing
-            # call had is_final=True. Once the relay recovered, the next send()
-            # for this conversation would then EDIT that abandoned placeholder
-            # instead of starting a fresh message, contradicting this method's
-            # own contract. A `finally` clears the bookkeeping on every path --
-            # success or failure -- while still letting the exception propagate
-            # (a `finally` block never suppresses an in-flight exception unless
-            # it itself returns/raises), so `Channel._on_outbound` still logs
-            # the failure exactly as before. The overflow-tail map added for the
-            # message-flood fix is cleared on exactly the same terms, so a final
-            # send can never leave the next run editing this run's tail messages.
+            # 切换到新消息发布的分支和溢出分块循
+            # 环，都可能在重试用尽时抛出异常。既
+            # 有 send() 路径会提前抛错，未
+            # 执行末尾清理，导致
+            # _stream_targets[key] 残留。
+            # 打电话来过 is_final=True。一旦中继
+            # 器恢复，下一次对话的发送()将随后 EDIT 而
+            # 不是开始发布新的信息，与这种方法本身的合同相矛盾。
+            # `finally` 清除每条道路上的账簿记录
+            # -- -- 成败 -- -- 但仍允许例外传播
+            # (a) `finally` 块不会压制飞行中的例
+            # 外，除非它本身返回/升起),所以
+            # `Channel._on_outbound` 仍然完全如前记录故
+            # 障。为信件-浮点修正所添加的溢出-尾图完全相同，
+            # 所以最后发送永远不能离开下行编辑此跑的尾端消息。
             if msg.is_final:
                 self._stream_targets.pop(key, None)
                 self._stream_tails.pop(key, None)

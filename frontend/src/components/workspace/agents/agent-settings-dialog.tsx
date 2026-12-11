@@ -72,10 +72,10 @@ interface AgentSettingsDialogProps {
 }
 
 /**
- * Edits a custom agent's display name and model behavior: default model plus the
- * per-agent temperature / max_tokens overrides and thinking / reasoning
- * defaults. Persists through `PUT /api/agents/{name}`; changes take effect on
- * the agent's next run.
+ * 编辑自定义智能体的显示名称和模型行为:默认模型加每代理
+ * 温度/ max_tokens 的比对和思考/推理默认。
+ * Persists通过 `PUT /api/agents/{name}`;
+ * 变化在智能体的下一场运行上生效。
  */
 export function AgentSettingsDialog({
   agent,
@@ -100,7 +100,7 @@ export function AgentSettingsDialog({
   const thinkingHintId = useId();
   const effortHintId = useId();
   const updateAgent = useUpdateAgent();
-  // Keep the opening snapshot even if a background refetch updates agent props.
+  // 即使背景回溯更新智能体道具),仍保留开口快照。
   const [initialSelections] = useState(() => ({
     plugins: agent.mcp_plugins ?? null,
     skills: agent.skills ?? null,
@@ -123,7 +123,7 @@ export function AgentSettingsDialog({
   const knowledgeAllowed =
     toolGroups === null || toolGroups.includes("knowledge");
   const clearKnowledgeDefault = toolGroupsChanged && !knowledgeAllowed;
-  // Catalog reads authorize against saved groups, never the dialog's draft.
+  // 目录上写着授权反对被保存的团体， 绝不是对话框的草稿。
   const knowledgeAccessNeedsSave =
     knowledgeAllowed &&
     agent.tool_groups != null &&
@@ -152,24 +152,24 @@ export function AgentSettingsDialog({
     agent.allowed_subagents ?? [],
   );
 
-  // The resolved profile gates which controls are meaningful: thinking and
-  // reasoning-effort only apply when the selected model advertises support.
-  // When the agent inherits the global default model, fall back to the
-  // effective default (models[0]) so the controls are not hidden for it.
+  // 解析的配置门， 控制是有意义的: 思考和
+  // 推理- 努力只当选定模型广告支持时才适用。
+  // 当智能体继承了全局默认模式时，倒回到有效默
+  // 认(模式[0]),因此控制器不会被隐藏起来。
   const selectedModel = useMemo(
     () => resolveEffectiveModel(models, model),
     [models, model],
   );
   const modelChanged = model !== initialSelections.model;
-  // Missing catalog data does not prove a model lacks reasoning support.
-  // Normalize dependent settings only after an intentional, known model switch.
+  // 缺少目录数据并不能证明一个模型缺乏推理支持。
+  // 只有在已知的故意模式开关后，才能使依赖性设置正常化。
   const modelKnown = selectedModel !== undefined;
   const modelSwitchUnresolved = modelChanged && !modelKnown;
   const normalizeReasoning = modelChanged && modelKnown;
   const supportsThinking = modelSupportsThinking(selectedModel);
   const thinkingRequired = isThinkingRequired(selectedModel);
-  // Per-agent defaults keep the generic low/medium/high schema; offer only the
-  // values the selected model's reasoning contract also accepts (issue #5073).
+  // 代理默认保留通用的低/中/高计划。仅提供被选
+  // 中的模型推理合同也接受的值(问题#5073)。
   const reasoningEffortOptions = useMemo(
     () =>
       getReasoningEffortOptions(selectedModel).filter(
@@ -187,8 +187,8 @@ export function AgentSettingsDialog({
     modelKnown &&
     reasoningEffort !== INHERIT_VALUE &&
     !reasoningEffortOptions.includes(reasoningEffort as ReasoningEffort);
-  // Preview normalization only for a deliberate model switch. Otherwise show
-  // the saved value, including an incompatible one, so Inherit is actionable.
+  // 预览正常化只针对一个刻意的模型开关。 否则显示保
+  // 存的值， 包括不兼容的值， 因此继承是可操作的。
   const effectiveThinking =
     normalizeReasoning && thinkingUnsupported ? INHERIT_VALUE : thinking;
   const effectiveEffort =
@@ -376,7 +376,7 @@ export function AgentSettingsDialog({
               {[...displayName.trim()].length}/100
             </p>
           </div>
-          {/* Default model */}
+          {/* 默认模式 */}
           <div className="space-y-1.5">
             <span className="text-sm font-medium">
               {t.agents.settingsModel}
@@ -451,7 +451,7 @@ export function AgentSettingsDialog({
             </p>
           </div>
 
-          {/* Max output tokens */}
+          {/* 最大输出符 */}
           <div className="space-y-1.5">
             <span className="text-sm font-medium">
               {t.agents.settingsMaxTokens}
@@ -467,7 +467,7 @@ export function AgentSettingsDialog({
             />
           </div>
 
-          {/* Keep incompatible saved values visible and explicitly clearable. */}
+          {/* 保持不兼容的已保存值可见并明确可清除。 */}
           {(supportsThinking || thinkingUnsupported) && (
             <div className="space-y-1.5">
               <span className="text-sm font-medium">

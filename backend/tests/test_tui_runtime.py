@@ -55,8 +55,8 @@ def test_translate_ai_content_blocks_list_extracts_text():
 
 
 def test_translate_tool_call_with_none_id_yields_empty_id():
-    # Some providers' first tool-call chunk has id=None; it must coerce to "" (not
-    # "None"), so the empty-id guard in the reducer drops the noise chunk.
+    # 有些提供方的第一个工具调用块有id= None;它必须被强迫"
+    # "(不是" None )",所以减音器中的空ID后会放下噪声块。
     event = StreamEvent(
         type="messages-tuple",
         data={"type": "ai", "content": "", "id": "m1", "tool_calls": [{"id": None, "name": None, "args": {}}]},
@@ -177,8 +177,8 @@ def test_stream_actions_two_turns_with_none_ids_produce_separate_rows():
         state = reduce(state, action)
 
     assistants = [r for r in state.rows if r.kind == "assistant"]
-    # Pre-fix: both turns' AssistantDelta carry id="" and the second turn's
-    # text is folded into the first turn's row instead of starting a new one.
+    # 前缀:两回转" AssistantDelta "背出id
+    # ="",后转"倒出"倒出"一回"行"而不再起新"一回".
     assert len(assistants) == 2
     assert assistants[0].text == "First turn answer."
     assert assistants[1].text == "Second turn answer."

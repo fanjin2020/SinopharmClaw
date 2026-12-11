@@ -10,7 +10,7 @@ from deerflow.config.runtime_paths import runtime_home
 from deerflow.utils.host_paths import extended_length_path
 from deerflow.utils.thread_id import validate_thread_id
 
-# Virtual path prefix seen by agents inside the sandbox
+# 由智能体所见的虚拟路径前缀沙箱
 VIRTUAL_PATH_PREFIX = "/mnt/user-data"
 
 _SAFE_USER_ID_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
@@ -61,9 +61,9 @@ def _validate_integration_id(integration_id: str) -> str:
     """Validate an integration ID before using it in filesystem paths."""
     if not _SAFE_INTEGRATION_ID_RE.fullmatch(integration_id):
         raise ValueError(f"Invalid integration_id {integration_id!r}: only alphanumeric characters, dots, hyphens, and underscores are allowed.")
-    # The charset allows dots for names like ``some.integration``; reject the
-    # bare ``.``/``..`` path components so a future caller cannot escape the
-    # per-integration namespace via ``_join_host_path(..., integration_id, ...)``.
+    # charset允许像 ``some.integration`` 这样的名词的点。 拒绝 bright
+    # ``.`` / ``..`` 路径组件， 以便未来的呼叫者无法通过
+    # ``_join_host_path(..., integration_id,...)`` 逃避 per- institution namespace.
     if integration_id in {".", ".."}:
         raise ValueError(f"Invalid integration_id {integration_id!r}: '.' and '..' are not allowed.")
     return integration_id
@@ -545,8 +545,8 @@ class Paths:
         stripped = virtual_path.lstrip("/")
         prefix = VIRTUAL_PATH_PREFIX.lstrip("/")
 
-        # Require an exact segment-boundary match to avoid prefix confusion
-        # (e.g. reject paths like "mnt/user-dataX/...").
+        # 需要精确的分块边界匹配来避免前缀混淆 e.g.
+        # 拒绝路径如"mnt/user-dataX/.".
         if stripped != prefix and not stripped.startswith(prefix + "/"):
             raise ValueError(f"Path must start with /{prefix}")
 
@@ -562,7 +562,7 @@ class Paths:
         return actual
 
 
-# ── Singleton ────────────────────────────────────────────────────────────
+# 单子顿单子顿
 
 _paths: Paths | None = None
 

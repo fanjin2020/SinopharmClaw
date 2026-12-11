@@ -138,7 +138,7 @@ def _settings_or_error(app_config: Any | None = None) -> tuple[_RAGFlowRetrieval
 
 def _build_client(settings: _RAGFlowRetrievalSettings) -> RAGFlowClient:
     api_key = _api_key(settings)
-    if api_key is None:  # Guarded by _settings_or_error; keeps this helper total.
+    if api_key is None:  # 由_settings_or_error守护。保持这一助力总和。
         raise ValueError("RAGFlow API key is missing")
     return RAGFlowClient(
         base_url=str(settings.base_url).rstrip("/"),
@@ -429,9 +429,9 @@ def _merge_group_results(results: list[dict[str, Any]], *, page_size: int) -> di
     merged_chunks: list[Mapping[str, Any]] = []
     max_group_size = max((len(chunks) for chunks in chunk_groups), default=0)
     hide_cross_group_scores = len(results) > 1
-    # Similarity scores from different embedding spaces are not globally
-    # calibrated. Preserve each provider-ranked list and interleave equal rank
-    # positions instead of comparing raw scores across models.
+    # 不同嵌入空间的相近性分数没有在全球校正。
+    # 保留每个供应商排名的列表， 并互出相等的
+    # 级别位置， 而不是比较模型中的原始分数。
     for rank in range(max_group_size):
         for chunks in chunk_groups:
             if rank < len(chunks):
@@ -531,7 +531,7 @@ async def knowledge_search(
         if resolved_scope["mode"] == "disabled":
             return "Error: Knowledge search is disabled for this turn."
 
-    # Config resolution stats and hashes the config files; keep it off the event loop.
+    # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
     settings, error = await asyncio.to_thread(_settings_or_error)
     if settings is None:
         return error or "Error: Invalid RAGFlow settings for knowledge_search; check config.yaml."
@@ -546,7 +546,7 @@ async def knowledge_search(
         )
         if resolution_error is not None:
             return resolution_error
-        if not datasets:  # Defensive; both resolution paths return a non-empty scope.
+        if not datasets:  # 防御。两个解析道都返回了非空域。
             return "Error: No RAGFlow datasets could be resolved; check knowledge_search in config.yaml."
 
         document_filters: dict[str, list[str]] = {}
@@ -584,8 +584,8 @@ async def knowledge_search(
             max_chars_per_chunk=settings.max_chars_per_chunk,
             max_total_chars=settings.max_total_chars,
         )
-        # API-key redaction remains mandatory on success. UUID redaction is
-        # deliberately error-only so valid checksums and trace IDs survive.
+        # API - 键编辑仍然强制要求成功。 UUID 编
+        # 辑是故意只错误的，所以有效的校验和和痕量ID是活的。
         return redact_secret(formatted, _api_key(settings))
     except Exception as exc:
         return _tool_error(exc, settings)

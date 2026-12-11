@@ -170,8 +170,8 @@ async def compact_thread_context(
         raise ContextCompactionPendingWork("Thread has pending execution. Resume the interrupted run before compacting.")
 
     binding_known, checkpoint_agent_name = _checkpoint_agent_binding(getattr(snapshot, "metadata", None))
-    # The body hint may still select a compatible summarization model for
-    # legacy state, but it never authorizes or attributes a memory write.
+    # 体提示可能仍然会选择一个相容的后缀模型来表
+    # 示遗留状态，但它从未授权或属性一个记忆写出。
     effective_agent_name = checkpoint_agent_name if binding_known else agent_name
     agent_config = await asyncio.to_thread(_safe_load_agent_config, effective_agent_name, user_id) if effective_agent_name else None
     run_model_name = await _aresolve_thread_model_name(
@@ -205,15 +205,15 @@ async def compact_thread_context(
         runtime_context["agent_name"] = effective_agent_name
     runtime = SimpleNamespace(context=runtime_context)
     try:
-        # ``raise_on_failure`` is independent of ``force``: a manual caller always wants
-        # a generation failure surfaced (even a force=False call that met the threshold),
-        # so it must not collapse into the force=False "nothing to compact" branch below.
+        # ``raise_on_failure`` 独立于 ``force``:
+        # 手动呼叫器总是想要出现一代失败(甚至强力=)False 要求
+        # 达到临界值，所以它不能崩溃到力=False 下方的"无事可做"分支
         result = await middleware.acompact_state(state, runtime, force=force, raise_on_failure=True)  # type: ignore[arg-type]
     except SummaryGenerationError as exc:
-        # A compressible thread whose summary LLM failed (after the run-model fallback)
-        # is a real failure, distinct from "nothing to compact". Route it to the
-        # already-consumed ContextCompactionFailed path (HTTP 500 -> frontend error
-        # toast) instead of a compacted=False result that reads as "does not need
+        # 压缩会话，其摘要 LLM 失败(运行模式后为回退是真正的失败，不同于"无
+        # 为而紧凑". route it to the 已经通车
+        # ContextCompactionFailed 的路径 ( HTTP )500 - >
+        # 前端错误土司),而不是收缩= False 的结果，其内容为"不需要".
         # compaction".
         raise ContextCompactionFailed("summary generation failed") from exc
     if result is None:

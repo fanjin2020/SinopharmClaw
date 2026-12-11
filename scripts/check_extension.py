@@ -90,8 +90,8 @@ def check_wheel(source: Path, wheel: Path, *, manifests: Sequence[str] = ()) -> 
             if name.endswith(".py"):
                 ast.parse(archive.read(name), filename=name)
 
-        # Existing examples use flat or src-layout packages and ui_manifest.json.
-        # Custom manifest names are explicit rather than guessing from plugin code.
+        # 现有实例使用平面或斜放包和 ui_manifest.json.
+        # 自定义的显示名称是明确的，而不是从插件代码中猜测。
         manifest_paths = set(manifests)
         top_module = module.split(".")[0]
         for import_root in (source, source / "src"):

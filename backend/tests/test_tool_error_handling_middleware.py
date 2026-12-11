@@ -207,21 +207,21 @@ def test_build_subagent_runtime_middlewares_threads_app_config_to_llm_middleware
     middlewares = build_subagent_runtime_middlewares(app_config=app_config, lazy_init=False)
 
     assert captured["app_config"] is app_config
-    # 10 baseline (InputSanitization, KnowledgeScope, ToolOutputBudget, ToolResultSanitization,
-    # ThreadData, Sandbox, DanglingToolCall, LLMErrorHandling, SandboxAudit,
+    # 10个基准(InputSanitization, KnowledgeScope, ToolOutputBudget, ToolResultSanitization,
+    # ThreadData, 沙箱， DanglingToolCall, LLMErrorHandling, SandboxAudit,
     # ToolErrorHandling)
     # + 1 ReadBeforeWriteMiddleware + 1 LoopDetectionMiddleware
-    # + 1 TokenBudgetMiddleware (subagents.token_budget enabled by default, #3875 Phase 2)
-    # + 1 SkillActivationMiddleware (allowed-tools is metadata, no policy wrapper)
+    # + 1 TokenBudgetMiddleware subagents.token_budget 默认启用#3875 第2阶段
+    # + 1 SkillActivationMiddleware (被分配的工具是元数据，没有政策包装)
     # + 1 ModelLengthFinishReasonMiddleware
     # + 1 SafetyFinishReasonMiddleware + 1 DurableContextMiddleware
     # + 1 SubagentDateContextMiddleware
     # + 1 SystemMessageCoalescingMiddleware + 1 ToolReceiptMiddleware
-    # (all enabled by default).
+    # (默认情况下全部启用).
     # + 1 ArtifactResolutionMiddleware + 1 ArtifactCaptureMiddleware
-    # (tool_artifacts enabled by default, #4676).
-    # + 1 ModelContentCompatibilityMiddleware (unconditional read-time
-    # sanitizer between DurableContext and the date/coalescer tail).
+    # tool_artifacts 默认启用， #4676.
+    # + 1 ModelContentCompatibilityMiddleware
+    # (在 DurableContext 和日期/可可尾巴之间无条件地读取消毒剂).
     from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
     from deerflow.agents.middlewares.dynamic_context_middleware import SubagentDateContextMiddleware
     from deerflow.agents.middlewares.knowledge_scope_middleware import KnowledgeScopeMiddleware
@@ -237,20 +237,20 @@ def test_build_subagent_runtime_middlewares_threads_app_config_to_llm_middleware
     assert isinstance(middlewares[1], KnowledgeScopeMiddleware)
     assert isinstance(middlewares[2], ToolOutputBudgetMiddleware)
     assert any(isinstance(m, ToolErrorHandlingMiddleware) for m in middlewares)
-    # The receipt layer wraps ToolErrorHandlingMiddleware so receipts read the
-    # deerflow_tool_meta status it stamps (guard-enforced, like ToolProgress).
+    # 收发层包装 ToolErrorHandlingMiddleware,因此收发层读作
+    # deerflow_tool_meta 其邮票状态(被加固，如 ToolProgress.
     receipt_idx = next(i for i, m in enumerate(middlewares) if isinstance(m, ToolReceiptMiddleware))
     error_idx = next(i for i, m in enumerate(middlewares) if isinstance(m, ToolErrorHandlingMiddleware))
     assert receipt_idx < error_idx
-    # The token-budget backstop is attached by default so the cap engages (#3875).
+    # 默认情况下， 将符号预算支持站加起来， 这样上限会被激活#3875。
     assert any(isinstance(m, TokenBudgetMiddleware) for m in middlewares)
     assert any(isinstance(m, SafetyFinishReasonMiddleware) for m in middlewares)
     activation_idx = next(i for i, m in enumerate(middlewares) if isinstance(m, SkillActivationMiddleware))
-    # DurableContextMiddleware is present but not last: the coalescer (#4040) is
-    # appended innermost so it can merge the SystemMessage DurableContext injects.
-    # The coalescer is appended unconditionally (after the optional summarization
-    # middleware), so it is the last element regardless of summarization.enabled —
-    # unlike DurableContextMiddleware, which is only last when summarization is off.
+    # DurableContextMiddleware 存在但不是最后的: 联合体(Connerce)
+    # (#4040)是内侧的，以便合并 SystemMessage DurableContext 注射剂
+    # 煤合器无条件地被附加(在可选的总和中间器后),所以它是最后一个元素，不管
+    # summarization.enabled ——与
+    # DurableContextMiddleware 不同，后者只有在总和关闭时才最后一次被附加。
     durable_idx = next(i for i, m in enumerate(middlewares) if isinstance(m, DurableContextMiddleware))
     date_idx = next(i for i, m in enumerate(middlewares) if isinstance(m, SubagentDateContextMiddleware))
     assert isinstance(middlewares[-1], SystemMessageCoalescingMiddleware)
@@ -272,9 +272,9 @@ def test_subagent_runtime_sandbox_does_not_own_lead_skill_projection() -> None:
 
 
 def test_tool_progress_middleware_is_outer_relative_to_error_handling(monkeypatch: pytest.MonkeyPatch):
-    # ToolProgressMiddleware must have a lower index than ToolErrorHandlingMiddleware
-    # so that the framework's "first in list = outermost" rule makes it outer.
-    # Only then can it read deerflow_tool_meta stamped by ToolErrorHandlingMiddleware.
+    # ToolProgressMiddleware 必须有一个比 ToolErrorHandlingMiddleware
+    # 更低的指数，这样框架的"列表中第一=最外"规则就使它成为外出。
+    # 只有这样，它才能读取 deerflow_tool_meta 由 ToolErrorHandlingMiddleware 所盖印的。
     from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
     from deerflow.config.tool_progress_config import ToolProgressConfig
 
@@ -304,12 +304,12 @@ def test_tool_progress_middleware_is_outer_relative_to_error_handling(monkeypatc
 
 
 def test_artifact_middlewares_ordering_in_runtime_chain(monkeypatch: pytest.MonkeyPatch):
-    # Resolution precedes authorization, auditing and write/progress gates;
-    # all policy layers inspect the same concrete arguments as the tool.
-    # ArtifactCaptureMiddleware is position-independent in the wrap chain — it
-    # is a `before_model` hook reading state messages, not a tool wrapper — so
-    # the assertion below only pins its assembly slot, not a behavioral
-    # dependency. — issue #4676.
+    # 决议在授权、审计和书写/进度门之前;
+    # 所有政策层都检查与工具相同的具体论据。
+    # ArtifactCaptureMiddleware
+    # 是包链中的位置独立——它是 `before_model`
+    # 一通通通读状态信息，不是工具包-所以下面的断言只
+    # 标出它的组装槽，而不是行为依赖。 ——问题#4676.
     from deerflow.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
     from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
     from deerflow.config.tool_artifact_config import ToolArtifactConfig
@@ -391,9 +391,9 @@ def test_middleware_ordering_guard_moved_to_declarative_constraints(monkeypatch:
     from deerflow.config.tool_progress_config import ToolProgressConfig
 
     _stub_runtime_middleware_imports(monkeypatch)
-    # Override the SandboxAuditMiddleware stub with a real ToolErrorHandlingMiddleware so it
-    # becomes the FIRST ToolErrorHandlingMiddleware in the list, appearing before
-    # ToolProgressMiddleware — the same wrong-order condition the deleted guard used to catch.
+    # 覆盖 SandboxAuditMiddleware 和真爱的接头 ToolErrorHandlingMiddleware
+    # 从而成为 FIRST ToolErrorHandlingMiddleware 名单中
+    # 出现 ToolProgressMiddleware ——与被删除后被接上时所用的同一种错误的顺序条件。
     monkeypatch.setitem(
         sys.modules,
         "deerflow.agents.middlewares.sandbox_audit_middleware",
@@ -406,8 +406,8 @@ def test_middleware_ordering_guard_moved_to_declarative_constraints(monkeypatch:
     app_config = _make_app_config()
     app_config = app_config.model_copy(update={"tool_progress": ToolProgressConfig(enabled=True)})
 
-    # No raise here: the invariant is enforced by assert_ordering at the composing builder,
-    # not inside _build_runtime_middlewares.
+    # 此处不加价:由 assert_ordering 由编组者强制执行，而
+    # 非由内部_build_runtime_middlewares强制执行。
     build_lead_runtime_middlewares(app_config=app_config, lazy_init=False)
 
 
@@ -534,7 +534,7 @@ def test_build_lead_runtime_middlewares_chain_order_matches_agents_md():
         assert len(matches) == 1, f"expected exactly one {label}, got indices {matches}"
         return matches[0]
 
-    # Mirrors AGENTS.md "Shared runtime base" items 1-10 (non-optional spine).
+    # 镜 AGENTS.md "分出运行时基"项目1-10(非可选脊柱).
     expected_order: list[tuple[str, type]] = [
         ("InputSanitizationMiddleware", InputSanitizationMiddleware),
         ("ToolOutputBudgetMiddleware", ToolOutputBudgetMiddleware),
@@ -781,7 +781,7 @@ def test_subagent_runtime_middlewares_attach_deferred_filter_when_setup_has_name
         return x
 
     setup = build_deferred_tool_setup([tag_mcp_tool(mcp_thing)], enabled=True)
-    assert setup.deferred_names  # sanity: populated setup
+    assert setup.deferred_names  # 理智:人口密集的设置
 
     middlewares = build_subagent_runtime_middlewares(app_config=app_config, deferred_setup=setup)
 
@@ -954,8 +954,8 @@ def test_subagent_runtime_middlewares_attach_durable_context_before_summarizatio
         captured["extensions"] = extensions
         return sentinel
 
-    # summarization is enabled by default False; flip it on so the factory path
-    # is taken (the factory early-returns None when disabled).
+    # 默认启用了summarization False;将其翻上，这
+    # 样就可以取出工厂路径(工厂在被禁用时的提前回还 None ).
     from deerflow.config.summarization_config import SummarizationConfig
 
     app_config = _make_app_config().model_copy(update={"summarization": SummarizationConfig(enabled=True)})
@@ -964,23 +964,23 @@ def test_subagent_runtime_middlewares_attach_durable_context_before_summarizatio
 
     middlewares = build_subagent_runtime_middlewares(app_config=app_config, model_name="test-model")
 
-    # The shared factory received the same app_config the builder did (no lead
-    # wrapper, no config drift between the two chains).
+    # 共享工厂得到的同样 app_config 是建
+    # 造者(没有铅包装，没有两条链子之间的相容漂移).
     assert captured["app_config"] is app_config
-    # skip_memory_flush=True so subagent-internal turns are not flushed into the
-    # PARENT thread's durable memory (#3875 Phase 3 review).
+    # skip_memory_flush = True 因此子剂-内部
+    # 转动不冲入 PARENT 会话耐用记忆#3875 第3阶段审查。
     assert captured["skip_memory_flush"] is True
     assert captured["archive_task_history"] is False
-    # Model ownership: the subagent's own resolved model is threaded into the factory
-    # so a distinct-model subagent summarizes with its model, not the parent's — the
-    # subagent context/configurable never carries the child model.
+    # 模型所有权:子智能体自己解决的模型被接入工厂，因此一
+    # 个独特的模型子智能体与其模型，而不是父母的模型——子
+    # 智能体上下文/可配置的永远不携带孩子模型，加以总结。
     assert captured["run_model_name"] == "test-model"
     assert captured["extensions"] is not None
     durable = [middleware for middleware in middlewares if isinstance(middleware, DurableContextMiddleware)]
     assert len(durable) == 1
-    # ``_skills_root`` is ``posixpath.normpath(container_path)``, so compare against
-    # the normalized form — a trailing slash / ``.`` / ``..`` in config would fail
-    # a raw equality even though the wiring is correct.
+    # ``_skills_root`` 是 ``posixpath.normpath(container_path)``,
+    # 因此与正态形式相比——一条后缀斜线/
+    # ``.`` / ``..`` 在配置中即使线线条正确，也不会实现原始的平等。
     assert durable[0]._skills_root == posixpath.normpath(app_config.skills.container_path)
     assert durable[0]._skill_read_tool_names == frozenset(app_config.summarization.skill_file_read_tool_names)
     assert middlewares.index(durable[0]) < middlewares.index(sentinel)
@@ -1024,10 +1024,10 @@ def test_subagent_compaction_injects_summary_before_assistant_tool_tail(monkeypa
                 assert durable, "compacted summary must be injected into the subagent request"
                 assert durable[0][0] < first_ai, "durable summary must precede the assistant/tool tail"
                 assert "COMPRESSED_SUBAGENT_HISTORY" in durable[0][1].content
-                # DurableContext injects a SystemMessage(authority); without the
-                # coalescer the request would carry it as a second/non-leading
-                # system message, which strict providers reject (#4040). Assert the
-                # outgoing request is provider-valid: a single leading SystemMessage.
+                # DurableContext 注入 a SystemMessage
+                # (授权);没有联合体，请求会作为第二/非领
+                # 导系统信息携带，严格提供方拒绝#4040. 肯定发出请
+                # 求是提供者-验证:单一领导 SystemMessage.
                 system_indices = [i for i, message in enumerate(messages) if isinstance(message, SystemMessage)]
                 assert system_indices == [0], f"request must have exactly one leading SystemMessage, got {system_indices}"
                 assert "subagent instructions" in messages[0].content, "the subagent system prompt must survive compaction"
@@ -1125,16 +1125,16 @@ def test_subagent_chain_coalesces_durable_authority_system_message(monkeypatch):
         model_name="test-model",
         agent_name="general-purpose",
     )
-    # Isolate the two middlewares under test, preserving builder order. The
-    # coalescer must come after (inner of) durable context to observe the
-    # injected system message.
+    # 将两个中间软件隔离在测试中， 维护构
+    # 建器的顺序。 连接器必须追随( 内含)
+    # 持久上下文来观察被注入的系统消息。
     chain = [m for m in runtime_middlewares if isinstance(m, (DurableContextMiddleware, SystemMessageCoalescingMiddleware))]
     assert [type(m).__name__ for m in chain] == ["DurableContextMiddleware", "SystemMessageCoalescingMiddleware"]
 
     agent = create_agent(model=_StrictModel(), tools=[], middleware=chain, state_schema=ThreadState)
 
-    # A leading system prompt plus an assistant tool-call tail, with a summary
-    # already in state so durable context injects its authority SystemMessage.
+    # 领先系统提示加一个工具呼叫尾巴， 其摘要已经处于状态如
+    # 此持久的背景注入了它的威力 SystemMessage.
     seed = [
         SystemMessage(content="subagent instructions", id="system"),
         AIMessage(content="searching", tool_calls=[{"name": "web_search", "args": {"query": "x"}, "id": "call_0", "type": "tool_call"}], id="assistant"),
@@ -1211,8 +1211,8 @@ def test_subagent_chain_injects_date_without_memory_and_coalesces_for_strict_pro
         model_name="test-model",
         agent_name="general-purpose",
     )
-    # Exercise the builder-owned date/coalescing slice without unrelated
-    # sandbox, tool, or skill middleware side effects.
+    # 练习建构器拥有的日期/整理切片，而
+    # 不附带沙箱，工具，或技能中件副作用。
     chain = [middleware for middleware in runtime_middlewares if type(middleware).__module__ == dynamic_context.__name__ or isinstance(middleware, SystemMessageCoalescingMiddleware)]
     agent = create_agent(model=_StrictModel(), tools=[], middleware=chain, state_schema=ThreadState)
 
@@ -1234,7 +1234,7 @@ def test_subagent_runtime_middlewares_omit_summarization_when_factory_returns_no
     state, since SummarizationConfig.enabled defaults to False."""
     from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware
 
-    app_config = _make_app_config()  # summarization.enabled defaults to False
+    app_config = _make_app_config()  # summarization.enabled 默认为 False
     _stub_runtime_middleware_imports(monkeypatch)
 
     middlewares = build_subagent_runtime_middlewares(app_config=app_config, model_name="test-model")
@@ -1279,20 +1279,20 @@ def test_lead_runtime_chain_finds_historical_uploads_under_lazy_init_false(tmp_p
 
     td_result = td.before_agent(state, runtime)
     assert td_result is not None, "ThreadDataMiddleware must run and produce state updates"
-    # Sanity: under lazy_init=False the directories were created (not just computed).
+    # Sanity:在 lazy_init = False 下创建了目录(不只是计算).
     assert uploads_dir.exists(), "ThreadDataMiddleware should have ensured the uploads directory exists"
 
-    # ThreadDataMiddleware rewrites the last HumanMessage (annotating run_id/timestamp);
-    # carry its updated messages into the UploadsMiddleware input state, mirroring
-    # how LangGraph chains before_agent outputs into the next middleware.
+    # ThreadDataMiddleware 重写了最后的 HumanMessage (注释 run_id /时间戳);
+    # 将更新后的消息带入 UploadsMiddleware 输入状态，镜像
+    # LangGraph 链条 before_agent 输出如何进入下个中件。
     um_input = {**state, "messages": td_result["messages"]}
     um_result = um.before_agent(um_input, runtime)
 
-    # Historical files are NO LONGER injected — only new (current-run) uploads.
-    # The prior-report.txt file exists in the uploads dir from a previous turn,
-    # so UploadsMiddleware must NOT inject it into the prompt.
-    # It MUST however clear uploaded_files so list_uploaded_files doesn't
-    # incorrectly exclude files that just became historical.
+    # 历史档案为 NO LONGER 被注入——只有新的(当前运行的)上传。
+    # 之前的... ... ..report.txt 文件存在于上传目录中，
+    # 所以 UploadsMiddleware 必须 NOT 把它注射到电源里
+    # 来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，
+    # 来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来 MUST 不论如何明确 uploaded_files 这么说 list_uploaded_files 并没有错误地排除那些刚刚成为历史的文件。
     assert um_result == {"uploaded_files": []}, "UploadsMiddleware must NOT inject context for historical files, but MUST clear uploaded_files to prevent cross-turn state leakage into list_uploaded_files"
 
 
@@ -1322,9 +1322,9 @@ def test_subagent_summarization_fires_mid_run_and_produces_usable_result(monkeyp
     from deerflow.config.memory_config import MemoryConfig
     from deerflow.config.summarization_config import ContextSize, SummarizationConfig
 
-    # A model that always emits a plain AIMessage — no tools, so the run is a
-    # single turn but the input already exceeds the trigger threshold, forcing
-    # before_model compaction on the first (and only) model call.
+    # 一个总是发出平坦的AIMessage的模型——没有工具，
+    # 所以跑道是一转而而输入已经超过触发阈值，迫使
+    # before_model 在第一个(也只有)模型调用上收紧。
     class _StaticModel(BaseChatModel):
         text: str = "final answer after compaction"
 
@@ -1339,8 +1339,8 @@ def test_subagent_summarization_fires_mid_run_and_produces_usable_result(monkeyp
             return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self.text))])
 
     static_model = _StaticModel()
-    # The factory resolves its summary model via create_chat_model; point it at
-    # the same static model so no real provider is contacted.
+    # 工厂通过 create_chat_model 解决其简易
+    # 模型。将其指向同一种静态模型，因此没有联系到真实的提供方。
     monkeypatch.setattr(
         "deerflow.agents.middlewares.summarization_middleware.create_chat_model",
         lambda **kwargs: static_model,
@@ -1352,8 +1352,8 @@ def test_subagent_summarization_fires_mid_run_and_produces_usable_result(monkeyp
             trigger=ContextSize(type="messages", value=4),
             keep=ContextSize(type="messages", value=2),
         ),
-        # memory disabled + skip_memory_flush=True mirrors the subagent path:
-        # no memory_flush_hook is attached.
+        # 记忆已停用 + skip_memory_flush = True 镜像子智能体路径:
+        # 编号 memory_flush_hook 附于本报告后。
         memory=MemoryConfig(enabled=False),
     )
     middleware = create_summarization_middleware(
@@ -1361,7 +1361,7 @@ def test_subagent_summarization_fires_mid_run_and_produces_usable_result(monkeyp
         skip_memory_flush=True,
     )
     assert isinstance(middleware, DeerFlowSummarizationMiddleware), "the real middleware must be built"
-    # Subagent invariant: skip_memory_flush means no durable-memory hook.
+    # 子智能体变相: skip_memory_flush 指无耐用-相模钩。
     assert not middleware._before_summarization_hooks
 
     agent = create_agent(
@@ -1371,7 +1371,7 @@ def test_subagent_summarization_fires_mid_run_and_produces_usable_result(monkeyp
         state_schema=ThreadState,
     )
 
-    # 6 messages > trigger(4) → compaction must fire in before_model.
+    # 6个消息 > 触发(4) → 紧固必须用 before_model 来射击。
     seed = [
         HumanMessage(content="q1", id="h1"),
         AIMessage(content="a1", id="a1"),
@@ -1382,7 +1382,7 @@ def test_subagent_summarization_fires_mid_run_and_produces_usable_result(monkeyp
     ]
     chunks = list(agent.stream({"messages": seed}, stream_mode="updates"))
 
-    # (a) Compaction fired: the middleware's before_model emitted a summary + RemoveMessage.
+    # (a) 已发射的接合:中间器件 before_model 发射了一个摘要+ RemoveMessage。
     before_model_chunks = [c for c in chunks if "DeerFlowSummarizationMiddleware.before_model" in c]
     assert before_model_chunks, "summarization before_model must fire when messages exceed the trigger"
     summary_update = before_model_chunks[0]["DeerFlowSummarizationMiddleware.before_model"]
@@ -1390,8 +1390,8 @@ def test_subagent_summarization_fires_mid_run_and_produces_usable_result(monkeyp
     emitted = summary_update["messages"]
     assert isinstance(emitted[0], RemoveMessage), "compaction must lead with RemoveMessage"
 
-    # (b) The run completed with a usable final AIMessage despite compaction.
-    # The model's output surfaces under the "model" node key in updates mode.
+    # (b) 尽管压缩，但运行完成后仍可使用最后人工智能。
+    # 该模型的输出在更新模式下"模型"节点键下会浮出水面。
     final_messages: list = []
     for chunk in chunks:
         node_msg = chunk.get("model") or chunk.get("agent") or {}
@@ -1411,5 +1411,5 @@ def test_build_lead_runtime_middlewares_passes_read_before_write_config():
 
     gates = [m for m in middlewares if isinstance(m, ReadBeforeWriteMiddleware)]
     assert len(gates) == 1
-    # Only the wired value is under test; the full policy identity is covered by the middleware's own tests.
+    # 只有有线值正在测试中。完全的政策身份被中相器件自己的测试所覆盖。
     assert gates[0].release_policy_parameters()["config"]["elide_min_chars"] == 321

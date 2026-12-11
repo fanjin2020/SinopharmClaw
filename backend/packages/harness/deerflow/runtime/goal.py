@@ -48,7 +48,7 @@ MAX_GOAL_CONVERSATION_MESSAGES = 30
 MAX_GOAL_TOOL_VALUE_CHARS = 200
 MAX_GOAL_TOOL_STEP_CHARS = 600
 MAX_GOAL_REQUEST_CHARS = 2000
-# Evidence line for a user's answer to a Human Input Card; unlike "User: " lines it is not a request.
+# 用户对人输入卡的回答的证据行。与"用户:"不同，行不是请求。
 GOAL_CARD_ANSWER_PREFIX = "User (Human Input Card answer): "
 
 GOAL_BLOCKERS: set[GoalBlocker] = {
@@ -140,7 +140,7 @@ def build_goal_outcome(goal: GoalState, evaluation: GoalEvaluation, *, reply_mes
     """Build the record of a met goal from its satisfied completion verdict."""
     if evaluation.get("satisfied") is not True:
         raise ValueError("A goal outcome requires a satisfied evaluation.")
-    # POST /state and run input can store an active goal without created_at.
+    # POST /state 和运行输入可以存储一个没有 created_at 的活性目标。
     return GoalOutcomeState(
         status="achieved",
         objective=str(goal.get("objective") or ""),
@@ -295,7 +295,7 @@ def _format_tool_result(message: Any, call_name: str | None) -> str:
     name = _one_line(_message_field(message, "name") or call_name or "tool")
     label = f"{name}, error" if _message_field(message, "status") == "error" else name
     text = message_to_text(message)
-    # JSON-escaped so line breaks stay visible: one name per line must not read as one line of names.
+    # JSON - 已逃出所以行断开的句子会保持可见:每行一个名字不能读作一行名。
     shown = _json_inline(text[:MAX_GOAL_TOOL_STEP_CHARS])
     if len(text) > MAX_GOAL_TOOL_STEP_CHARS:
         shown += f"... [{len(text) - MAX_GOAL_TOOL_STEP_CHARS} more chars]"
@@ -318,7 +318,7 @@ def _cap_evidence(lines: list[str]) -> str:
         return conversation
 
     def tail_start(budget: int, stop: int) -> int:
-        # First index of the whole lines, taken from the end down to *stop*, that fit in *budget*.
+        # 整个线路的第一个指数，从尾到起， 符合预算。
         index, used = len(lines), 0
         while index > stop and used + len(lines[index - 1]) + 2 <= budget:
             index -= 1
@@ -328,7 +328,7 @@ def _cap_evidence(lines: list[str]) -> str:
     prefixes = ["User: "]
     if any(line.startswith(GOAL_CARD_ANSWER_PREFIX) for line in lines):
         prefixes.append(GOAL_CARD_ANSWER_PREFIX)
-    # Reserve room for the lines kept at the top first, then give what they do not use back to the tail.
+    # 保留在最上面的行走位置，然后将它们不使用的东西放回尾部。
     start = tail_start(MAX_GOAL_CONVERSATION_CHARS - (MAX_GOAL_REQUEST_CHARS + 64) * len(prefixes) - 64, 0)
     latest = (next((index for index in range(start - 1, -1, -1) if lines[index].startswith(prefix)), None) for prefix in prefixes)
     picks = sorted(index for index in latest if index is not None)
@@ -384,8 +384,8 @@ def format_visible_conversation(messages: list[Any]) -> str:
     window = _evidence_window(messages)
     if not window:
         return ""
-    # Tool-call ids can repeat across turns, so each result is paired with the latest call
-    # before it that has its id, not with the last call of that id anywhere in the window.
+    # 工具调用ID可以跨转而重复，因此每个结果都与它面前的有其ID的
+    # 最新呼叫相配，而不是与窗口中任何地方的该id的最后一次呼叫相配。
     calls: dict[str, tuple[str | None, bool]] = {}
     lines: list[str] = []
     for message in window:
@@ -398,7 +398,7 @@ def format_visible_conversation(messages: list[Any]) -> str:
         if hidden:
             answer = read_human_input_response(_additional_kwargs(message)) if message_type == "human" else None
             if answer is not None:
-                # The card shows the answer in the web UI; its question is on the card's own line.
+                # 这张卡在网络上显示答案 UI;其问题在卡片自己的一行。
                 lines.append(GOAL_CARD_ANSWER_PREFIX + _truncate(" ".join(answer["value"].split()), MAX_GOAL_REQUEST_CHARS))
             continue
         if message_type in {"human", "ai"}:
@@ -409,7 +409,7 @@ def format_visible_conversation(messages: list[Any]) -> str:
                 lines.extend(_format_tool_call(call) for call in _tool_calls(message))
         elif message_type == "tool":
             call_name, call_hidden = calls.get(str(_message_field(message, "tool_call_id")), (None, False))
-            # The web UI shows a clarification prompt as its own card even when its call is hidden.
+            # 网络 UI 显示，即使其电话被隐藏，也以自己的卡片作为提示提示。
             if not call_hidden or _message_field(message, "name") == "ask_clarification":
                 lines.append(_format_tool_result(message, call_name))
     return _cap_evidence(lines)
@@ -467,11 +467,11 @@ async def evaluate_goal_completion(
     callbacks to lift it — same fix as PR #2944 (main graph) and PR #3902
     (memory_agent/suggest_agent).
     """
-    # This model call bypasses PiiRedactionMiddleware. As TitleMiddleware does, whole messages are
-    # redacted before the evidence caps can split an identifier, and the input once more. Only the
-    # evidence window is redacted: the pass is synchronous work on the event loop, and the evaluator
-    # never sees earlier messages. Imported here because the redaction middleware reaches this module
-    # through deerflow.tools and the runtime.
+    # 此模式调用绕行 PiiRedactionMiddleware。 如
+    # TitleMiddleware 一样， 整个消息在证据封顶可以分割
+    # 标识符之前都会被编辑， 并且输入一次。 只有证据窗口会被编辑: 传出
+    # 是事件环路的同步工作， 评价者从未看到更早的消息。 在此导入是因为
+    # 编辑中间软件到达了这个模块 deerflow.tools 和运行时。
     from deerflow.agents.middlewares.memory_middleware import redact_queued_messages
     from deerflow.agents.middlewares.pii_redaction_middleware import redact_text
 
@@ -512,8 +512,8 @@ async def evaluate_goal_completion(
         model = create_goal_evaluator_model(model_name=model_name, app_config=app_config)
     invoke_config: dict[str, Any] = {"run_name": "goal_evaluator"}
     if usage_callback is not None:
-        # This critic must not inherit graph callbacks: its usage crosses the
-        # explicit sink once and its response never enters visible history.
+        # 这个评论家决不能继承图回调:它的用法一次跨
+        # 越了明显的汇，它的反应从不进入可见的历史。
         invoke_config["callbacks"] = []
     inject_langfuse_metadata(
         invoke_config,
@@ -538,8 +538,8 @@ async def evaluate_goal_completion(
                 usage_callback([_goal_evaluator_usage_record(exc, source_id=source_id, model_name=model_name, model=model)])
             raise
         if usage_callback is not None:
-            # Account before observers or verdict parsing can fail; both may
-            # reject a response after the provider has already spent tokens.
+            # 在观察者或判决解析失败之前的账户。在提
+            # 供方已花出信使后，两者都可能拒绝回复。
             usage_callback([_goal_evaluator_usage_record(response, source_id=source_id, model_name=model_name, model=model)])
         return response
 
@@ -568,8 +568,8 @@ async def evaluate_goal_completion(
         refusal = _additional_kwargs(response).get("refusal") or any(
             isinstance(block, Mapping) and (block.get("type") == "refusal" or (block.get("type") == "non_standard" and isinstance(block.get("value"), Mapping) and block["value"].get("refusal"))) for block in blocks
         )
-        # Explicit refusal wins even when an adapter also reports normal stop.
-        # Length/safety stops and unknown outcomes retain their failure behavior.
+        # 即使适配器也报告正常停站，明确拒绝也获胜。
+        # 长度/安全性停止和未知结果保留了他们的失败行为。
         if not refusal and reasons and all(isinstance(reason, str) and reason.casefold() in {"stop", "end_turn"} for reason in reasons):
             raise GoalEvaluationFormatError("The completed goal evaluator response was malformed.") from exc
         raise
@@ -679,8 +679,8 @@ def compute_no_progress_count(goal: GoalState, evaluation: GoalEvaluation, *, ev
     old_count = int(goal.get("no_progress_count", 0))
     text_count = old_count + 1 if isinstance(previous, dict) and previous.get("progress_key") == progress_key else 0
     if operation_progress is None or previous_goal_operations(goal) is None:
-        # The existing text progress key is unchanged. Preserve its exact count
-        # on the first observation, rather than inventing a migration stop rule.
+        # 现有的文本进度键没有改变。 保留其精确的值
+        # 以第一个观察， 而不是发明一个迁移停止规则。
         return text_count
     if operation_progress.get("has_tool_activity"):
         return 0 if operation_progress.get("new_keys") else old_count + 1
@@ -725,21 +725,21 @@ async def _call_checkpointer_method(checkpointer: Any, async_name: str, sync_nam
             result = async_method(*args, **kwargs)
             return await result if inspect.isawaitable(result) else result
         except NotImplementedError:
-            # Every BaseCheckpointSaver defines the async methods, so their
-            # presence proves nothing: the sync SqliteSaver/PostgresSaver used by
-            # the TUI and embedded client (also behind CachedHistorySaver) raise
-            # NotImplementedError from them. Those must use the sync method.
+            # 每个 BaseCheckpointSaver 定义了同源方法，所以它们的存在
+            # 证明什么: TUI 使用的同步 SqliteSaver / PostgresSaver
+            # 和嵌入客户端(也落后 CachedHistorySaver )
+            # 从它们中加分 NotImplementedError,这些必须使用同步方法。
             if sync_method is None:
                 raise
-            # Debug, not warning: the TUI/embedded path takes this on every
-            # call. It keeps a sync saver wired into the Gateway diagnosable.
+            # 调试， 不警告: 已调试 TUI/ 嵌入式路径在每次呼
+            # 叫中都使用此功能。它保持同步保护器连接到网关诊取相通。
             logger.debug("%s.%s is not implemented; falling back to %s off the event loop", type(checkpointer).__name__, async_name, sync_name)
     if sync_method is None:
         raise AttributeError(f"Missing checkpointer method: {async_name}/{sync_name}")
-    # Offload the synchronous checkpointer call so its blocking IO never runs on
-    # the event loop (backend/AGENTS.md blocking-IO gate). A sync checkpoint
-    # mutation must finish before cancellation propagates; otherwise the caller
-    # can observe cancellation while the worker commits state afterwards.
+    # 卸下同步检查点存储器调用，所以其阻断 IO 从不运行
+    # 在事件回路上(后端/ AGENTS.md 阻断- IO
+    # 出闸口). 同步检查点突变必须在取消前完成。 否则，
+    # 调用者可以在工人事后进行状态状态检查时看到取消。
     worker = asyncio.to_thread(sync_method, *args, **kwargs)
     result = await await_drained(worker) if sync_name in {"put", "put_writes", "delete_thread"} else await worker
     return await result if inspect.isawaitable(result) else result
@@ -833,7 +833,7 @@ async def write_thread_goal(
 
     writes: dict[str, Any] = {"goal": goal}
     if GOAL_OUTCOME_CHANNEL in channel_values or outcome is not None:
-        # Threads that never had a record keep their checkpoint shape.
+        # 会话，从未有过记录的保持了它们的检查点形状。
         writes[GOAL_OUTCOME_CHANNEL] = outcome
     for channel, value in writes.items():
         if value is None:
@@ -842,7 +842,7 @@ async def write_thread_goal(
             channel_values[channel] = copy.deepcopy(value)
 
     channel_versions = dict(checkpoint.get("channel_versions", {}) or {})
-    # The saver stores a channel's value only when its version is in new_versions.
+    # 保存器只在频道版本 new_versions 时存储频道的值。
     new_versions = {channel: _next_channel_version(checkpointer, channel_versions.get(channel)) for channel in writes}
     channel_versions.update(new_versions)
 
@@ -858,10 +858,10 @@ async def write_thread_goal(
         "configurable": {
             "thread_id": thread_id,
             "checkpoint_ns": "",
-            # Parent the new checkpoint to the one it was derived from.
-            # Without this the saver stores a parentless checkpoint, which
-            # severs Delta-channel replay ancestry (and truncates history
-            # walks in full mode too).
+            # 将新检查点和它从中衍生出来的
+            # 没有这个， 保存者会存储一个无
+            # 父检查点， 它将三角洲频道的回
+            # 放祖先( 并截断历史行走 )。
             "checkpoint_id": _checkpoint_id_from_tuple(checkpoint_tuple),
         }
     }

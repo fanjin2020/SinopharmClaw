@@ -108,8 +108,8 @@ def test_extract_citing_turn_receipts_preserves_pre_compaction_ids():
         content="saved it [r1]",
         additional_kwargs={TOOL_RECEIPT_LEDGER_KEY: [dict(receipt) for receipt in original]},
     )
-    # Summarization dropped the original r1 ToolMessage. A terminal re-scan
-    # would rename tc-survivor to r1, but the citing-turn snapshot must not.
+    # 简言之， 原r1( ToolMessage 被丢弃。 终端重新扫描会将
+    # tc- survival 重新命名为 r1, 但引用的转弯快照不能。
     compacted_messages = [
         _stamped_msg("second", tool_call_id="tc-survivor", name="bash"),
         final_report,
@@ -148,9 +148,9 @@ def test_render_empty_and_budget():
     receipts = extract_tool_receipts([_stamped_msg("ok", tool_call_id="tc-1", name="write_file", args={"path": "/tmp/a"})])
     text = render_tool_receipts(receipts)
     assert "r1" in text and "write_file" in text and "success" in text
-    # Anti-automation-bias (design rule 4): the ledger must always carry its evidence-boundary statement
+    # 反自失能比(设计规则4):分类账必须始终附有其证据范围说明
     assert "do not validate claim correctness" in text
-    assert len(render_tool_receipts(receipts, max_chars=10)) <= 14  # truncated + "\n..."
+    assert len(render_tool_receipts(receipts, max_chars=10)) <= 14  # 切除后加"\n"...
 
 
 def test_render_budget_keeps_newest_receipts_with_original_ids():
@@ -170,15 +170,15 @@ def test_extract_skips_malformed_receipts():
     malformed = []
     for payload in [
         "not-a-dict",
-        {},  # missing every field
-        {"tool_call_id": "tc-1"},  # partial shape
-        {**make_tool_receipt({"name": "t", "id": "tc-2", "args": {}}, _msg("x", tool_call_id="tc-2", name="t")), "output_bytes": "2"},  # wrong type
+        {},  # 缺少每个字段
+        {"tool_call_id": "tc-1"},  # 部分形状
+        {**make_tool_receipt({"name": "t", "id": "tc-2", "args": {}}, _msg("x", tool_call_id="tc-2", name="t")), "output_bytes": "2"},  # 类型错误
     ]:
         message = _msg("bad", tool_call_id="tc-bad", name="bash")
         message.additional_kwargs[TOOL_RECEIPT_KEY] = payload
         malformed.append(message)
-    # A future-schema receipt (extra keys, valid core shape) must not crash
-    # extraction either — its known fields are picked, unknown keys ignored.
+    # 未来-schema接收(外键，有效核心形状)也不得
+    # 崩溃提取——其已知的字段被取出，未知的密钥被忽略。
     forward_compat = _msg("newer", tool_call_id="tc-newer", name="bash")
     forward_compat.additional_kwargs[TOOL_RECEIPT_KEY] = {
         **make_tool_receipt({"name": "bash", "id": "tc-newer", "args": {}}, forward_compat),
@@ -189,6 +189,6 @@ def test_extract_skips_malformed_receipts():
 
     assert [r["tool_call_id"] for r in receipts] == ["tc-good", "tc-newer"]
     assert [r["id"] for r in receipts] == ["r1", "r2"]
-    # And the render path never sees a shape it can KeyError on.
+    # 变形道上从未看到它能穿出 KeyError 的形状。
     rendered = render_tool_receipts(receipts)
     assert "[r1] bash" in rendered and "[r2] bash" in rendered

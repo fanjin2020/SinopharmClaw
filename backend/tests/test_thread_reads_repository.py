@@ -91,7 +91,7 @@ async def test_server_origin_run_is_unread_until_read_and_again_after_a_new_run(
 async def test_interactive_and_legacy_runs_never_mark_unread(tmp_path, database_backend):
     async with database(tmp_path, backend=database_backend) as (sf, runs, reads):
         await put_run(runs, "run-chat", "chat-thread")
-        # A legacy row written before 0032: no origin metadata, origin_kind NULL.
+        # 0032年前所写的一行遗志:无出自元数据， origin_kind NULL.
         async with sf() as session:
             session.add(RunRow(run_id="run-legacy", thread_id="legacy-thread", user_id=ALICE, status="success", change_seq=999, metadata_json={}))
             await session.commit()
@@ -116,7 +116,7 @@ async def test_mark_read_never_lowers_seen_change_seq(tmp_path, database_backend
         second = await reads.mark_read(user_id=ALICE, thread_id="thread")
         assert second > first
 
-        # A stale read (another device that computed an older position) loses.
+        # 读取的 stale (计算出更老位置的另一个设备) 丢失。
         async with sf() as session:
             await session.execute(RunRow.__table__.delete().where(RunRow.run_id == "run-2"))
             await session.commit()
@@ -132,7 +132,7 @@ async def test_concurrent_reads_keep_the_maximum(tmp_path, database_backend):
         results = await asyncio.gather(*(reads.mark_read(user_id=ALICE, thread_id="thread") for _ in range(4)))
         stored = (await marker(sf, ALICE, "thread")).seen_change_seq
         assert set(results) == {stored}
-        # Exactly one of the four raised the marker, so the clock moved once.
+        # 四个人中有一个举起标记，所以钟动了一次。
         assert await reads.read_version(user_id=ALICE) == 1
 
 
@@ -151,7 +151,7 @@ async def test_mark_read_on_an_already_read_thread_writes_nothing(tmp_path, data
         assert after.seen_change_seq == before.seen_change_seq
         assert await reads.read_version(user_id=ALICE) == 1
 
-        # A real raise increments the clock by exactly one.
+        # 真正的加薪正好使时钟上升一个
         await put_run(runs, "run-2", "thread", origin="schedule")
         await reads.mark_read(user_id=ALICE, thread_id="thread")
         assert await reads.read_version(user_id=ALICE) == 2
@@ -168,13 +168,13 @@ async def test_mark_read_without_runs_writes_no_marker(tmp_path, database_backen
 @pytest.mark.asyncio
 async def test_shared_thread_other_users_runs_do_not_mark_unread(tmp_path, database_backend):
     async with database(tmp_path, backend=database_backend) as (_sf, runs, reads):
-        # Bob's schedule and IM runs in a thread Alice can also see.
+        # 鲍勃的日程和 IM 运行在会话爱丽丝也可以看见。
         await put_run(runs, "run-bob-1", "shared", user_id=BOB, origin="schedule")
         await put_run(runs, "run-bob-2", "shared", user_id=BOB, origin="im_channel")
         assert await reads.unread_thread_ids(user_id=ALICE, thread_ids=["shared"]) == set()
         assert await reads.unread_thread_ids(user_id=BOB, thread_ids=["shared"]) == {"shared"}
 
-        # Alice's read does not clear Bob's state, and vice versa.
+        # 爱丽丝的读取并不能澄清鲍勃的状态，反之亦然。
         await reads.mark_read(user_id=ALICE, thread_id="shared")
         assert await reads.unread_thread_ids(user_id=BOB, thread_ids=["shared"]) == {"shared"}
         await reads.mark_read(user_id=BOB, thread_id="shared")

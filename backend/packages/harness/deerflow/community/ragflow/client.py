@@ -116,12 +116,12 @@ class RAGFlowClient:
             if not dataset_id:
                 raise ValueError("dataset_id must not be empty")
 
-            # RAGFlow's singular `id` filter returns the generic DATA_ERROR code
-            # for an inaccessible or missing dataset, which is indistinguishable
-            # from several provider failures. Its `ids` filter instead returns a
-            # successful empty list for an inaccessible ID, allowing callers to
-            # classify only that result as a missing binding while preserving all
-            # real API errors.
+            # RAGFlow的单数 `id` 过滤器返回一个无
+            # 法访问或缺失数据集的通用 DATA_ERROR
+            # 代码，这与几个提供方故障是分不开的。它 `ids`
+            # 过滤器返回一个无法访问的 ID 成功空列
+            # 表，允许呼叫者只将结果归为缺失绑定，同时保留所有
+            # 真实 API 错误。
             payload = await self._request("GET", "/datasets", params={"ids": dataset_id})
             data = payload.get("data")
             if not isinstance(data, list):
@@ -164,9 +164,9 @@ class RAGFlowClient:
         params: list[tuple[str, str]],
     ) -> dict[str, Any]:
         """Proxy one document-list request for a dataset."""
-        # Generic knowledge IDs are opaque. RAGFlow IDs must remain a single
-        # literal segment: reject traversal, URL delimiters and encoded paths
-        # here so both catalog browsing and selected-document validation agree.
+        # 通用知识ID是不透明的。 RAGFlow ID必须
+        # 保持单一的字面段: 拒绝横切， URL 此处的分划符
+        # 和编码路径， 因此目录浏览和选定的文件验证都一致。
         if not isinstance(dataset_id, str) or re.fullmatch(r"[A-Za-z0-9_-]+", dataset_id) is None:
             raise ValueError("Invalid RAGFlow dataset ID.")
         return await self._request("GET", f"/datasets/{dataset_id}/documents", params=params)

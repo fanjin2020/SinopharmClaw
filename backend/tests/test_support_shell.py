@@ -35,8 +35,8 @@ def fake_windows(tmp_path: Path) -> Path:
     _touch(tmp_path / "ProgramFiles" / "Git" / "bin" / "bash.exe")
     _touch(tmp_path / "ProgramFiles" / "Git" / "usr" / "bin" / "sh.exe")
     _touch(tmp_path / "Windows" / "System32" / "bash.exe")  # WSL launcher
-    _touch(tmp_path / "Windows" / "SysWOW64" / "bash.exe")  # 32-bit WSL launcher
-    _touch(tmp_path / "WindowsApps" / "bash.exe")  # Microsoft Store alias stub
+    _touch(tmp_path / "Windows" / "SysWOW64" / "bash.exe")  # 32位 WSL 发射器
+    _touch(tmp_path / "WindowsApps" / "bash.exe")  # 微软存储所别名分枝
     return tmp_path
 
 

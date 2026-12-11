@@ -87,7 +87,7 @@ def test_native_windows_alias_rejection_preserves_existing_file(tmp_path, filena
     canonical = tmp_path / ".upload-notes.part"
     canonical.write_bytes(b"existing staging bytes")
     alias = tmp_path / filename
-    # These reads use the real Windows filesystem, with no Path mocks.
+    # 这些读取使用真实的Windows文件系统，没有路径模拟对象。
     assert alias.read_bytes() == b"existing staging bytes"
     with pytest.raises(ValueError, match="reserved upload staging"):
         write_upload_file_no_symlink(tmp_path, filename, b"new user document")
@@ -98,7 +98,7 @@ def test_native_windows_alias_rejection_preserves_existing_file(tmp_path, filena
 @pytest.mark.skipif(os.name == "nt", reason="Windows cannot store literal trailing dots or spaces")
 @pytest.mark.parametrize("filename", ALIASES)
 def test_posix_legacy_alias_files_remain_visible_and_are_not_swept(tmp_path, filename):
-    # Each alias gets its own directory so case variants cannot collide on macOS.
+    # 每个别名都得到自己的目录，所以病例变体不能相撞 macOS.
     uploads_dir = tmp_path / "threads" / "thread-alias" / "user-data" / "uploads"
     uploads_dir.mkdir(parents=True)
     legacy_file = uploads_dir / filename

@@ -7,8 +7,8 @@ export interface TokenUsage {
 }
 
 /**
- * Extract usage_metadata from an AI message if present.
- * The field is added by the backend (PR #1218) but not typed in the SDK.
+ * 摘录 usage_metadata,如果有的话，从一个 AI 消息中摘录出来。
+ * 字段由后端 PR #1218所加，但不在 SDK 中打入。
  */
 export function getUsageMetadata(message: Message): TokenUsage | null {
   if (message.type !== "ai") {
@@ -40,12 +40,12 @@ export function getUsageMetadata(message: Message): TokenUsage | null {
 }
 
 /**
- * Accumulate token usage across AI messages.
+ * 累计信使使用跨 AI 消息。
  *
- * UI rendering may place the same AI message in more than one group, such as
- * when a message contains both reasoning and final answer content. Token usage
- * is attached to the AI message itself, so a message id should only contribute
- * once to any aggregate.
+ * UI 渲染可能将同 AI 电文放入多组，
+ * 例如当电文包含推理和最后的答案内容时。
+ * Token用法被附在了 AI 电文本身上，
+ * 因此电文id只应贡献一次来得到任何集合。
  */
 export function accumulateUsage(messages: Message[]): TokenUsage | null {
   const cumulative: TokenUsage = {
@@ -78,14 +78,14 @@ export function accumulateUsage(messages: Message[]): TokenUsage | null {
 }
 
 /**
- * Validate a raw `{input,output,total}_tokens` object into {@link TokenUsage}.
+ * 验证一个生 `{input,output,total}_tokens` 对象为QQlink TokenUsage }.
  *
- * The single shared validator for both sub-agent usage surfaces — the live
- * `task_running` event (`core/tasks/lifecycle.ts`) and the terminal ToolMessage
- * metadata (`core/tasks/subtask-result.ts`). Keeping one function stops the two
- * from drifting (e.g. one accepting an extra token field the other rejects).
- * Every key must be a finite, non-negative number or the whole snapshot is
- * rejected as `undefined`.
+ * 用于副剂使用的两个单共享验证器都出自活 `task_running` 事件)
+ * `core/tasks/lifecycle.ts` 和终端 ToolMessage
+ * 元数据 `core/tasks/subtask-result.ts`.
+ * 保持一个功能阻止了两个功能漂移 e.g. 一个接受额外的符号字段，另一个拒绝。
+ * 每个键必须是有限度的，非负数，否则整个
+ * 快照被拒绝作为 `undefined`.
  */
 export function normalizeTokenUsage(value: unknown): TokenUsage | undefined {
   if (typeof value !== "object" || value === null) {
@@ -146,7 +146,7 @@ export function selectHeaderTokenUsage({
 }
 
 /**
- * Format a token count for display: 1234 -> "1,234", 12345 -> "12.3K"
+ * 格式化一个显示符号数: 1234 - > "1,234", 12345 - > "12.3K"
  */
 export function formatTokenCount(count: number): string {
   if (count < 10_000) {

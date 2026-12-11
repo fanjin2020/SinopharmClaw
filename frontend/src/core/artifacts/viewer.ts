@@ -4,7 +4,7 @@ import { checkCodeFile, getFileName } from "@/core/utils/files";
 import { getTabularDelimiter } from "./preview";
 import { urlOfArtifact } from "./utils";
 
-/** Standalone route that renders a stored artifact with the app's own renderer. */
+/** 独立路线，使存储的产物与应用程序自己的渲染器相配合。 */
 export const ARTIFACT_VIEWER_ROUTE = "/artifacts/view";
 
 export type ArtifactViewerTarget = {
@@ -14,12 +14,12 @@ export type ArtifactViewerTarget = {
 };
 
 /**
- * Language the artifacts panel renders a *stored* artifact with.
+ * 使用语言工艺品面板制作一个*存储* 的产物。
  *
- * `.skill` archives are ZIPs whose `SKILL.md` member is what the panel loads
- * (see `loadArtifactContent`), so they render as markdown like the panel does.
- * Kept here rather than inlined in the panel so the standalone viewer and the
- * panel cannot drift on what "this is markdown" means.
+ * `.skill` 档案是ZIP的 `SKILL.md` 成员是板上所装(见
+ * `loadArtifactContent` ),因此它们像板上所装的一样做成平分。
+ * 放在这，而不是在面板上，所以独立取景器和
+ * 面板不能漂移在"这是被标记下"的意思上。
  */
 export function resolveStoredArtifactLanguage(filepath: string) {
   if (filepath.endsWith(".skill")) {
@@ -29,14 +29,14 @@ export function resolveStoredArtifactLanguage(filepath: string) {
 }
 
 /**
- * Target for the artifacts panel's "open in new window" action.
+ * 产物面板"在新窗口打开"动作目标。
  *
- * Markdown and tabular files go to the in-app viewer route, which renders it with the same
- * components as the panel instead of handing the browser a `text/markdown`
- * response it can only show as raw source. Everything else keeps the raw
- * Gateway URL — notably HTML, SVG, and other XML documents, which the Gateway
- * deliberately serves as a download so active content never executes in the
- * application origin.
+ * Markdown和表格式文件都去到应用中的取景器路由，这使得它
+ * 与面板的组件相同，而不是将浏览器的 `text/markdown`
+ * 响应只显示为原始源。 Everything 保存了原始的网
+ * 关 URL ——特别是 HTML, SVG,以及其他 XML 文
+ * 件，这些网关文件故意充当下载如此活跃的内容，从未在其中执行过。
+ * 申请来源。
  */
 export function resolveArtifactOpenURL({
   filepath,
@@ -55,11 +55,11 @@ export function resolveArtifactOpenURL({
 }
 
 /**
- * Address of the viewer window for *target*.
+ * *目标*的取景窗口地址。
  *
- * Unlike `resolveArtifactOpenURL` this never falls back to the Gateway URL:
- * callers that already are the viewer window — the auth guard rebuilding its
- * own address for a post-login return — need the route itself.
+ * 与 `resolveArtifactOpenURL` 不同，这从未回到网关 URL:
+ * 已经是取景窗口的调用者——为后登录返回重
+ * 建自己地址的认证守护者——需要路径本身。
  */
 export function buildArtifactViewerURL({
   filepath,
@@ -73,7 +73,7 @@ export function buildArtifactViewerURL({
   return `${ARTIFACT_VIEWER_ROUTE}?${params.toString()}`;
 }
 
-/** Read a viewer target back out of the route's query string. */
+/** 读取一个查看器目标从路由的查询字符串中返回。 */
 export function parseArtifactViewerParams(
   params: URLSearchParams,
 ): ArtifactViewerTarget | null {
@@ -86,11 +86,11 @@ export function parseArtifactViewerParams(
 }
 
 /**
- * Parse a Next.js `searchParams` record into a viewer target.
+ * 解析 a Next.js `searchParams` ) 记录入取景目标。
  *
- * A repeated query parameter arrives as an array; take the first value rather
- * than letting a second `?path=` appended to a shared link decide what the
- * window loads.
+ * 重复的查询参数作为数组到达。取第一个值
+ * 而不是让一个附加在共享链接上的第二个
+ * `?path=` 决定窗口负载是什么。
  */
 export function parseArtifactViewerQuery(
   query: Record<string, string | string[] | undefined> | undefined,
@@ -109,28 +109,28 @@ export function parseArtifactViewerQuery(
 }
 
 /**
- * Browser-tab title for the viewer window.
+ * 浏览器窗口的浏览器- tab 标题。
  *
- * Applied through the route's `generateMetadata`, not `document.title`: the
- * App Router owns the title element and re-applies the layout's metadata over
- * anything an effect writes.
+ * 通过路由应用 `generateMetadata`,不是
+ * `document.title`: App路由器拥有
+ * 标题元素，并在任何写出效果的事物上重新应用了布局元数据。
  */
 export function artifactViewerTitle(filepath: string | undefined) {
   return filepath ? `${getFileName(filepath)} - DeerFlow` : "DeerFlow";
 }
 
 /**
- * Whether the viewer window has to sit behind the user-auth gate.
+ * 查看器窗口是否必须坐落在用户-自动门后。
  *
- * Public `/showcase` threads render with `isMock`, and their artifacts are
- * served by the unauthenticated demo route, which answers only for an
- * allowlisted set of files. Gating those would bounce every logged-out
- * showcase visitor to /login for a document that is already public — and the
- * raw artifact URL this window replaced stayed reachable.
+ * 公开 `/showcase` 会话与 `isMock`
+ * 一起渲染，他们的艺术品由未经认证的演示路径提供，这只
+ * 为允许的一组文件提供答案。 将这些内容将让每个登出展览
+ * 的访客反弹到 /login 已经公开的文件上 — —
+ * 而这个原始的艺术品 URL 被更换的窗户仍然可以到达。
  *
- * The allowlist is the authority, not the flag: `mock=true` is caller-supplied
- * and on its own grants nothing, because a target the demo route would answer
- * with 404 still needs a session.
+ * 许可列表是权威，而不是旗帜: `mock=true`
+ * 是呼叫者提供，并且凭自己的赠款是一无所有，因
+ * 为一个目标演示路线会回答404仍然需要一个会话。
  */
 export function requiresAuthenticatedViewer(target: ArtifactViewerTarget) {
   if (!target.isMock) {

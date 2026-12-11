@@ -17,7 +17,7 @@ export function isActiveRun(run: Pick<ScheduledTaskRun, "status">): boolean {
   return ACTIVE_RUN_STATUSES.has(run.status);
 }
 
-/** Only the latest page polls: fast while a loaded run is queued, starting or running. */
+/** 仅更新的页面民调: 快速， 而一个已装入的运行被排队， 开始或运行。 */
 export function runHistoryRefetchInterval(
   runs: readonly ScheduledTaskRun[] | undefined,
   page: number,
@@ -28,7 +28,7 @@ export function runHistoryRefetchInterval(
   return (runs ?? []).some(isActiveRun) ? ACTIVE_POLL_MS : IDLE_POLL_MS;
 }
 
-/** One history page, plus one run to tell whether an older page exists. */
+/** 历史页，加上一条跑来判断是否存在更古老的页。 */
 function runPageQuery(taskId: string | undefined, page: number) {
   return {
     queryKey: ["scheduled-tasks", "runs", taskId, page],
@@ -43,10 +43,10 @@ function runPageQuery(taskId: string | undefined, page: number) {
 }
 
 /**
- * The newest runs (the latest history page) whichever page the history
- * shows, for what describes the task's current state. It shares the latest
- * page's cache entry and leaves refreshing to the history, which refreshes
- * the latest page only while it is shown: an older page triggers no request.
+ * 最新运行( 最新历史页), 以历史显示的页
+ * 面为准， 用于描述当前的任务状态。 它共享
+ * 最新页面的缓存项， 并给历史留下刷新， 仅
+ * 显示时更新最新页面: 旧页面不会触发请求。
  */
 export function useLatestScheduledTaskRuns(
   taskId: string | undefined,
@@ -78,8 +78,8 @@ export function useScheduledTaskRunHistory(taskId: string | undefined) {
     refetchOnReconnect: page === 0,
   });
 
-  // When a run that was active on the latest page has finished, the task
-  // itself changed too (status, last run, runs used): refresh task queries.
+  // 当在最新页面上运行的运行完成时，任务本身也发生了
+  // 变化(状态，上次运行，运行使用):刷新任务查询。
   const activeRuns = useRef<{ taskId: string | undefined; ids: Set<string> }>({
     taskId,
     ids: new Set(),

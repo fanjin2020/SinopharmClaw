@@ -176,7 +176,7 @@ export function PluginGallery({ query }: { query: string }) {
         ),
       });
     });
-  // Non-admins receive only the sanitized deployment installation projection.
+  // 非管理员只收到静态部署安装预测。
   for (const item of installations.filter(
     (item) =>
       !canManagePlatform && item.adapter === "mcp" && item.scope !== "user",

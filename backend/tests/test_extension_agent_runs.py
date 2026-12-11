@@ -196,7 +196,7 @@ async def test_real_run_lifecycle_and_automatic_followup(runtime):
     output_a = await runs.get_state(thread_id=thread_a)
     assert output_a["values"]["messages"][-1]["content"] == "answer:first"
     assert handles and all(handle is not None for handle in handles)
-    # A service holding only the original capability can hand A's result to B.
+    # 服务只持有原始能力，可以将A的结果交给B.
     thread_b = await runs.create_thread(thread_id="extension-b")
     second = await runs.start(thread_id=thread_b, input={"messages": [{"role": "user", "content": output_a["values"]["messages"][-1]["content"]}]})
     assert (await runs.wait(thread_id=thread_b, run_id=second.run_id, timeout=5)).status == "success"
@@ -505,8 +505,8 @@ async def test_host_forwards_fence_to_atomic_admission(runtime, monkeypatch, tmp
     state.run_store = repository
     await state.run_manager.shutdown()
     state.run_manager = RunManager(store=repository, run_ownership_config=RunOwnershipConfig(heartbeat_enabled=True))
-    # Transport is irrelevant to this admission test; advertise its prerequisite
-    # without starting Redis. The actual host/manager/store admission path is real.
+    # 运输与这项录取考试无关。在没有开始的情况下广告其先决条件
+    # Redis. 实际的东道主/经理/店主录取路径是真实的。
     monkeypatch.setattr(type(state.stream_bridge), "supports_cross_process", True, raising=False)
     monkeypatch.setattr(type(state.stream_bridge), "start_producer_lease", AsyncMock(return_value=True), raising=False)
     runs = runs.for_plugin("test.fenced")
@@ -537,7 +537,7 @@ async def test_configuration_revision_canonicalizes_sets_but_preserves_list_orde
     control, request, _ = host
     data = {"tools": ["first", "second"], "exempt_tools": OrderedSet(["task", "present_files"])}
 
-    # Pydantic JSON mode loses the distinction between sets and ordered lists.
+    # Pydantic JSON 模式失去了各套和所订购列表的区别。
     def dump(**kwargs):
         return {**data, "exempt_tools": list(data["exempt_tools"])} if kwargs.get("mode") == "json" else data
 

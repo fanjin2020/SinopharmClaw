@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# config-upgrade.sh - Upgrade config.yaml to match config.example.yaml
+# config-upgrade.sh - 升级 config.yaml 以匹配 config.example.yaml
 #
-# 1. Runs version-specific migrations (value replacements, renames, etc.)
-# 2. Merges missing fields from the example into the user config
-# 3. Backs up config.yaml to config.yaml.bak before modifying.
+# 1. 运行特定版本的迁移( 值替换， 重命名等)。
+# 2. 将示例中缺失的字段合并到用户配置中
+# 3. 后起 config.yaml 至 config.yaml. 巴克后起修改。
 
 set -e
 
@@ -17,15 +17,15 @@ else
     REPO_ROOT_WIN="$REPO_ROOT"
 fi
 
-# Upgrade the config.yaml the Gateway loads. Ask the harness resolver rather
-# than copying its order: with both <checkout>/config.yaml and
-# backend/config.yaml present, `make dev` reads the checkout copy. The import
-# loads .env as the Gateway does; DEER_FLOW_PROJECT_ROOT then defaults to the
-# checkout, as in serve.sh. Prints nothing when no config exists yet.
-# Pass the payload on stdin instead of `python -c`: on Windows setups where
+# 升级 config.yaml 编号网关装入。 询问绑带解析器而不是复制其
+# 顺序: 使用“ 检查出局”/config.yaml 后端/ 后端
+# config.yaml 现时。 `make dev` 读取退出副本。导入负载为
+# .env。 网关实际。 DEER_FLOW_PROJECT_ROOT
+# 然后默认退出， 如 serve.sh。当还没有配置时，则不打印任何字。
+# 传过去请求数据打开 stdin 改为 `python -c`: 在 Windows 设置中
 # python/uv resolve through pyenv-win shim layers, arguments cross a cmd.exe
-# reparse boundary that mangles multi-line argv (observed as a bogus
-# "IndentationError: unexpected indent" on '|| goto :error'). stdin is safe.
+# 重铺分界线， 将多行的 argv( 被观察为假名 "
+# IndentationError: 出乎意料地缩入" )。 stdin 是安全的。
 CONFIG="$(cd "$REPO_ROOT/backend" && REPO_ROOT_WIN_PATH="$REPO_ROOT_WIN" uv run python - <<'DEERFLOW_UPGRADE_PY'
 import os
 import sys
@@ -71,7 +71,7 @@ if [ -z "$CONFIG" ]; then
     exit 0
 fi
 
-# Use inline Python to do migrations + recursive merge with PyYAML
+# 使用内行 Python 进行迁移 + 递归合并到 PyYAML
 if command -v cygpath >/dev/null 2>&1; then
     CONFIG_WIN="$(cygpath -w "$CONFIG")"
     EXAMPLE_WIN="$(cygpath -w "$EXAMPLE")"

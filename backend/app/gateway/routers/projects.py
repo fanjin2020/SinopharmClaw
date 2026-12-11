@@ -88,7 +88,7 @@ def _to_response(row: dict) -> ProjectResponse:
 
 
 def _not_found() -> HTTPException:
-    # Fail closed: foreign projects are indistinguishable from missing ones.
+    # 失败时拒绝访问:外国项目与缺失项目是分不开的。
     return HTTPException(status_code=404, detail="Project not found")
 
 
@@ -193,9 +193,9 @@ async def delete_project(project_id: str, request: Request) -> None:
 async def list_project_threads(project_id: str, request: Request, limit: int = Query(default=100, ge=1, le=1000), offset: int = Query(default=0, ge=0)) -> list[ProjectThreadResponse]:
     if await get_project_repo(request).get(project_id) is None:
         raise _not_found()
-    # Active members only, mirroring the sidebar's `archived: false` lists:
-    # an archived chat leaves the project's pages the same way it leaves the
-    # sidebar and returns only via the global Archived tab.
+    # 仅活跃成员， 镜像侧边栏 `archived: false` 列表:
+    # 存档聊天会以同样的方式离开项目的
+    # 页面， 它只通过全局存档标签返回。
     rows = await get_thread_store(request).search(
         project_id=project_id,
         archived=False,

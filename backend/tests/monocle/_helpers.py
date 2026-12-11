@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TRACES = HERE / "traces"
-REPO_ROOT = HERE.parents[2]  # backend/tests/monocle -> backend/tests -> backend -> repo root
+REPO_ROOT = HERE.parents[2]  # 后端/测试/模数 - >后端/测试 - >后端-> 仓库根
 CONFIG_PATH = REPO_ROOT / "config.yaml"
 
 _TRUTHY = {"1", "true", "yes", "on"}

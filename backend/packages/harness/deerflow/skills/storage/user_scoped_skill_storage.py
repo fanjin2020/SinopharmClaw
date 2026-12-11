@@ -93,7 +93,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         self._skill_states_file: Path = self._user_skills_root / "_skill_states.json"
 
     # ------------------------------------------------------------------
-    # Per-user skill enabled state (CUSTOM / LEGACY only)
+    # 用户技能启用状态 CUSTOM /(仅 LEGACY
     # ------------------------------------------------------------------
 
     def _read_skill_states(self) -> dict[str, dict[str, bool]]:
@@ -134,7 +134,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         tmp_path = Path(tmp_path_str)
         try:
             handle = os.fdopen(fd, "w", encoding="utf-8", newline="")
-            fd = None  # The file object now owns the descriptor.
+            fd = None  # 文件对象现在拥有描述符。
             with handle:
                 json.dump(states, handle, indent=2)
             tmp_path.replace(self._skill_states_file)
@@ -162,7 +162,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
             self._write_skill_states(states)
 
     # ------------------------------------------------------------------
-    # Path helpers — redirect custom skill paths to user directory
+    # 路径帮助器 — 将自定义技能路径重定向到用户目录
     # ------------------------------------------------------------------
 
     def get_custom_skill_dir(self, name: str) -> Path:
@@ -180,7 +180,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         return self._user_custom_root / ".history" / f"{normalized_name}.jsonl"
 
     # ------------------------------------------------------------------
-    # Enabled state — override to use per-user state for custom/legacy
+    # 启用状态—— 用于自定义/ 遗留的用户状态的覆盖
     # ------------------------------------------------------------------
 
     def load_skills(self, *, enabled_only: bool = False) -> list:
@@ -203,20 +203,20 @@ class UserScopedSkillStorage(LocalSkillStorage):
         that patching ``LocalSkillStorage.load_skills`` in tests still
         intercepts the call.
         """
-        # Let the parent do full discovery + global enabled-state merge.
-        # The overridden _iter_skill_files() routes custom reads to
-        # _user_custom_root and legacy reads to _global_custom_root.
+        # 让父程序进行完全发现 + 全局启用状态合并。
+        # 覆写的 _iter_skill_files() 将自定义读取交给
+        # _user_custom_root，并通过 _global_custom_root 读取旧版内容。
         skills = super().load_skills(enabled_only=False)
 
-        # Override enabled state for CUSTOM / LEGACY with per-user state,
-        # ANDed with the global extensions_config default. This preserves a
-        # pre-upgrade global disable of a shared custom/legacy skill from
-        # being silently re-enabled by an absent per-user entry, while still
-        # letting the per-user state override the global default when both
-        # are present. PUBLIC skill state remains governed solely by
-        # extensions_config (handled by ``super().load_skills`` above). Re-read
-        # from disk here too so another worker's update cannot be masked by
-        # this process's singleton cache while rebuilding a user projection.
+        # 覆盖每个用户状态的启用状态 CUSTOM /
+        # LEGACY,并带有全局默认状态 extensions_config。
+        # 这保留了共享自定义/遗留技能的升级前全局
+        # 禁用，使其无法被一个没有的每个用户输入默默地重新激活，
+        # 同时仍然允许每个用户状态在两者同时推翻全局默认状态
+        # 。 PUBLIC 技能状态仍然完全由
+        # extensions_config 来管理(由
+        # ``super().load_skills`` 处理)。从磁盘中重新读取，
+        # 因此，在重建用户投影时，不能掩盖另一个工人的更新。
         from deerflow.config.extensions_config import ExtensionsConfig
 
         extensions_config = ExtensionsConfig.from_file()
@@ -233,7 +233,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         return skills
 
     # ------------------------------------------------------------------
-    # Skill iteration — public from global, custom from user dir + fallback
+    # 技能迭代——从全球公开，从用户 dir + 回退定制
     # ------------------------------------------------------------------
 
     def public_skill_exists(self, name: str) -> bool:
@@ -246,10 +246,10 @@ class UserScopedSkillStorage(LocalSkillStorage):
         can give a helpful error message instead of ``FileNotFoundError``.
         """
         normalized_name = self.validate_skill_name(name)
-        # Standard public check
+        # 标准公开检查
         if (self._host_root / SkillCategory.PUBLIC.value / normalized_name / SKILL_MD_FILE).exists():
             return True
-        # Global custom fallback check (legacy skills visible to all users)
+        # 全球定制回退检查(所有用户都能看到遗产技能)
         if (self._global_custom_root / normalized_name / SKILL_MD_FILE).exists():
             return True
         return False
@@ -264,7 +264,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         """
         if self.custom_skill_exists(name):
             return
-        # Check both public and global-custom fallback
+        # 检查公共和全球海关回退
         normalized_name = self.validate_skill_name(name)
         is_global_public = (self._host_root / SkillCategory.PUBLIC.value / normalized_name / SKILL_MD_FILE).exists()
         is_global_custom_fallback = (self._global_custom_root / normalized_name / SKILL_MD_FILE).exists()
@@ -305,15 +305,15 @@ class UserScopedSkillStorage(LocalSkillStorage):
                     skill_file = (package_dir / SKILL_MD_FILE).resolve(strict=True)
                     if not skill_file.is_relative_to(expected):
                         continue
-                    # Preserve the logical SKILL.md name for owned internal links.
+                    # 保留自有内部链接的逻辑名称 SKILL.md.
                     parse_skill_file(package_dir / SKILL_MD_FILE, SkillCategory.CUSTOM, package_dir.relative_to(root), diagnostics=diagnostics)
                 except (OSError, RuntimeError):
-                    # A concurrently removed/retargeted package is not a YAML error.
+                    # 同步被移除/重新瞄准的软件包不是一个 YAML 错误。
                     continue
             return diagnostics
 
     def _iter_skill_files(self) -> Iterable[tuple[SkillCategory, Path, Path]]:
-        # 1. Public skills: always from global root
+        # 1. 公共技能:永远来自全球
         public_path = self._host_root / SkillCategory.PUBLIC.value
         if public_path.exists() and public_path.is_dir():
             for current_root, dir_names, file_names in walk_skill_directories(public_path):
@@ -323,8 +323,8 @@ class UserScopedSkillStorage(LocalSkillStorage):
                 dir_names.clear()
                 yield SkillCategory.PUBLIC, public_path, Path(current_root) / SKILL_MD_FILE
 
-        # 2. Managed integration skills: globally installed, read-only. Their
-        # enabled state is still merged from this user's _skill_states.json.
+        # 2. 管理整合技能: 全球安装， 只读。 他们的启用状态仍然
+        # 与这个用户的_skill_states.json合并。
         integration_path = self._integrations_root
         if integration_path.exists() and integration_path.is_dir():
             for current_root, dir_names, file_names in walk_skill_directories(integration_path):
@@ -334,7 +334,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
                 dir_names.clear()
                 yield SkillCategory.INTEGRATION, integration_path, Path(current_root) / SKILL_MD_FILE
 
-        # 3. Custom skills: prefer user-level directory
+        # 3. 自定义技能: 更喜欢用户级目录
         user_custom_exists = False
         user_custom_path = self._user_custom_root
         if user_custom_path.exists() and user_custom_path.is_dir():
@@ -346,11 +346,11 @@ class UserScopedSkillStorage(LocalSkillStorage):
                 user_custom_exists = True
                 yield SkillCategory.CUSTOM, user_custom_path, Path(current_root) / SKILL_MD_FILE
 
-        # 4. Fallback: if user has no custom skills, load from global custom
-        #    as LEGACY (read-only) so legacy skills are visible but not
-        #    editable/deletable by the user. LEGACY skills are mounted at
+        # 4. 回退:如果用户没有自定义技能，则从全球自定义的负
+        #    载为 LEGACY 只读，所以遗留技能是可见的，
+        #    但用户无法编辑/删除。 LEGACY 技能安装在
         #    /mnt/skills/legacy/<name>/ in the sandbox so their supporting
-        #    files (references, templates, scripts, assets) are accessible.
+        #    文件(参考、模板、脚本、资产)可以访问。
         if not user_custom_exists:
             global_custom_path = self._global_custom_root
             if global_custom_path.exists() and global_custom_path.is_dir():
@@ -362,7 +362,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
                     yield SkillCategory.LEGACY, global_custom_path, Path(current_root) / SKILL_MD_FILE
 
     # ------------------------------------------------------------------
-    # Install — redirect custom_dir to user directory
+    # 安装- 重定向 custom_dir 到用户目录
     # ------------------------------------------------------------------
 
     async def ainstall_skill_from_archive(self, archive_path: str | Path) -> dict:
@@ -372,13 +372,13 @@ class UserScopedSkillStorage(LocalSkillStorage):
         path = Path(archive_path)
         custom_dir = self._user_custom_root
 
-        # Ensure user custom directory exists. This is filesystem work too, so
-        # it goes through the same worker-thread discipline as the phases below
-        # — the install route awaits this coroutine on the Gateway event loop.
+        # 确保用户自定义目录的存在。 这也是文件系统的工作，
+        # 因此它通过与下面各个阶段相同的工人行脚纪律 —— 安装
+        # 路径在网关事件循环上等待着这个 coroutine。
         await asyncio.to_thread(custom_dir.mkdir, parents=True, exist_ok=True)
 
-        # The per-file security scan is an async LLM call and must stay on the
-        # event loop; every filesystem phase around it runs in a worker thread.
+        # 每个文件的安全扫描是Async LLM 的呼叫，必须停留
+        # 在事件循环上。它周围的每个文件系统相相位运行在工人线程中。
         tmp = await asyncio.to_thread(tempfile.mkdtemp)
         try:
             skill_dir, skill_name, target = await asyncio.to_thread(self._prepare_skill_archive, path, Path(tmp), custom_dir, archive_path)
@@ -403,7 +403,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         }
 
     # ------------------------------------------------------------------
-    # Write — ensure user custom dir exists before writing
+    # 写入 – 确保用户自定义目录在写入前存在
     # ------------------------------------------------------------------
 
     def write_custom_skill(self, name: str, relative_path: str, content: str) -> None:
@@ -422,7 +422,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
                     cleanup_failed_atomic_write(tmp_path)
 
     # ------------------------------------------------------------------
-    # Public helpers
+    # 公共援助人员
     # ------------------------------------------------------------------
 
     @property
@@ -443,7 +443,7 @@ class UserScopedSkillStorage(LocalSkillStorage):
         return self.get_integrations_root()
 
     # ------------------------------------------------------------------
-    # Path validation — accept public, per-user custom, and integration roots
+    # 路径验证——接受公共，每个用户的自定义，并接受集成根。
     # ------------------------------------------------------------------
 
     def validate_skill_file_path(self, skill_file: Path) -> Path:

@@ -61,7 +61,7 @@ def _owner_hashes() -> dict[str, str]:
     return {_body_hash(fn): fn.name for fn in _functions(ast.parse(Path(owner.__file__).read_text(encoding="utf-8")))}
 
 
-# --- 1. the bar -----------------------------------------------------------------
+# - 1. 栏--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_with_reasoning_content_attaches_without_mutating() -> None:
@@ -106,7 +106,7 @@ def test_typed_choice_message_reports_absence_rather_than_raising(response, inde
     assert owner.typed_choice_message(response, index) is expected
 
 
-# --- 2. both providers really go through the owner ----------------------------
+# - -2 两者提供方真正通过主人——------------------------------------------------------------------------------------------------------------------------------------------------------------------------- - - ----------
 
 
 @pytest.mark.parametrize(("module", "cls", "model_name"), sorted(PROVIDERS.values(), key=lambda x: x[0].__name__))
@@ -130,7 +130,7 @@ def test_streaming_path_still_captures_reasoning_through_the_owner(module, cls, 
     assert chunk.message.additional_kwargs["reasoning_content"] == REASONING
 
 
-# --- 3. census over models/ ---------------------------------------------------
+# --- 第三项盘点 models/ ---
 
 
 def test_no_model_module_restates_an_owned_body() -> None:

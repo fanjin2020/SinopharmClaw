@@ -27,19 +27,19 @@ describe("decideCoalesce", () => {
   });
 
   it("still takes the leading edge when a late trailing flush is pending", () => {
-    // Timer callbacks queue behind long tasks, so an update can arrive past the
-    // interval while the trailing flush is still armed. The decision is
-    // flush-now, which obliges the call site to disarm that timer — otherwise
-    // it publishes a second time and slips the next interval forward.
+    // 计时器在长任务后面调回队列， 因此当后继
+    // 冲出仍然武装时更新可以到达间隔。 决策
+    // 是现在冲出， 命令调用站点解除该计时器—
+    // — 否则它会发布第二次并滑出下一个间隔。
     expect(decideCoalesce(1000, 900, 80, true)).toEqual({
       action: "flush-now",
     });
   });
 
   it("never delays a flush beyond the interval, unlike a debounce", () => {
-    // Simulate a dense stream: updates every 10ms. A debounce would keep
-    // resetting its timer and never fire; here the trailing flush scheduled at
-    // the first update stays put and every later update just waits on it.
+    // 模拟密集流:每10ms更新一次。 A防抖会
+    // 不断重设计时器，永远不起火。这里是第一次更新
+    // 时的后排冲出，每次更新时都会停留在它上等。
     let lastFlush = 0;
     let pendingUntil: number | null = null;
     const flushes: number[] = [];
@@ -71,16 +71,16 @@ describe("decideCoalesce", () => {
   });
 
   it("takes the leading edge when nothing has flushed yet", () => {
-    // The hook seeds lastFlush with -Infinity on a monotonic clock whose epoch
-    // is page load, so the first update of a stream must not be deferred.
+    // 钩子种子 lastFlush 有- 在一单曲时钟上
+    // 无限，其时代为页载荷，因此一流的首次更新不得被推迟。
     expect(decideCoalesce(5, Number.NEGATIVE_INFINITY, 80, false)).toEqual({
       action: "flush-now",
     });
   });
 
   it("keeps the scheduled delay inside the interval", () => {
-    // Holds for every elapsed value a monotonic clock can produce, which is why
-    // the call site needs no clamp on the timeout delay.
+    // 持有单音钟可以产生的每个已过期值，这就是
+    // 为什么呼叫站点不需要夹住超时延迟的原因。
     for (let elapsed = 0; elapsed < 80; elapsed++) {
       const decision = decideCoalesce(1000, 1000 - elapsed, 80, false);
       expect(decision.action).toBe("schedule");

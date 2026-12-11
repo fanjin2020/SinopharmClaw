@@ -5,7 +5,7 @@ import type { MessageGroup } from "@/core/messages/utils";
 
 export const SKILL_USAGES_KEY = "skill_usages";
 
-/** Display evidence captured at load time, never a catalog/authorization source. */
+/** 显示在加载时捕获的证据， 绝不是目录/ 授权来源。 */
 export interface SkillUsage {
   name: string;
   description: string;
@@ -43,10 +43,10 @@ function parseSkillUsage(raw: unknown): SkillUsage | undefined {
   return value as unknown as SkillUsage;
 }
 
-/** One menu on the last assistant bubble per run, in first-load order.
- * Live messages may not yet carry run ids; use visible human and clarification
- * boundaries until history provides those ids. Never infer usage from answer
- * text or the catalog.
+/** 每跑一次的最后一个助理气泡上有一个菜单，按第一排排位排列。
+ * 直播信息可能尚未携带运行的标识。在历史
+ * 提供这些标识之前使用可见的人类和澄清
+ * 边界。从回答文本或目录中绝不推断使用。
  */
 export function getSkillUsageByGroupIndex(
   groups: MessageGroup[],
@@ -92,8 +92,8 @@ export function getSkillUsageByGroupIndex(
             ? aggregate.map(parseSkillUsage)
             : [readSkillUsage(message)];
         if (message.type === "ai" && Array.isArray(aggregate)) {
-          // The aggregate preserves first-load order/content even when earlier
-          // reads are absent from the currently loaded history page.
+          // 聚合保存了第一装入顺序/内容，即使先前
+          // 读取的文本在目前已载入的历史页面中缺失。
           const canonical = new Map<string, SkillUsage>();
           for (const usage of usages) {
             if (usage && !canonical.has(usage.path))

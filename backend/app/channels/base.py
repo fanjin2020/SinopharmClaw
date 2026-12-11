@@ -137,11 +137,11 @@ class Channel(ABC):
         self.config = config
         self._running = False
         self._connection_repo: Any = config.get("connection_repo")
-        # Language of the /connect replies (a ReplyLocaleResolver); ChannelService injects it.
+        # 答复 /connect 的语言(a ReplyLocaleResolver ); ChannelService 注入了它。
         self._reply_locale: Any = config.get("reply_locale")
-        # Provider SDK callbacks often run on a dedicated thread and submit
-        # preparation work to the Gateway loop. Submission and shutdown share
-        # this lock so stop() cannot miss a future created concurrently.
+        # 提供方 SDK 召回经常运行在专用会话上，并
+        # 将准备工作提交到网关循环上。提交和关闭共享
+        # 此锁，这样停止() 无法错过同时创建的未来。
         self._threadsafe_submissions: set[_ThreadsafeSubmission] = set()
         self._threadsafe_submissions_lock = threading.Lock()
         self._threadsafe_submission_intake_open = True
@@ -154,7 +154,7 @@ class Channel(ABC):
     def supports_streaming(self) -> bool:
         return False
 
-    # -- lifecycle ---------------------------------------------------------
+    # ——生命周期-------------------------------------------------------------------------------------------------------------------------------------------------- -------------------------
 
     @abstractmethod
     async def start(self) -> None:
@@ -171,7 +171,7 @@ class Channel(ABC):
         interactive card registrations.  The default is a no-op.
         """
 
-    # -- outbound ----------------------------------------------------------
+    # --出行去去去来去去入去去。 ......
 
     @abstractmethod
     async def send(self, msg: OutboundMessage) -> None:
@@ -240,7 +240,7 @@ class Channel(ABC):
         """
         raise NotImplementedError(f"channel '{self.name}' does not support group notifications")
 
-    # -- helpers -----------------------------------------------------------
+    # -- 辅助函数 --
 
     async def _send_with_retry(
         self,
@@ -459,8 +459,8 @@ class Channel(ABC):
         that user's web UI language. Before that (an invalid or expired code)
         it uses ``channel_connections.notification_locale``. Never raises.
         """
-        # Deferred: it loads the scheduler's locale list, and importing
-        # app.channels must stay light (tests/test_channel_capabilities.py).
+        # 被推迟:它装入了调度器的地块列表，而进口 app.channels 必须保
+        # 持光线(测试/ test_channel_capabilities.py.
         from app.channels.reply_locale import ReplyLocaleResolver, connect_reply_text
 
         resolver = self._reply_locale or ReplyLocaleResolver()
@@ -540,9 +540,9 @@ class Channel(ABC):
         partial deliveries (files without accompanying text).
         """
         if msg.channel_name == self.name:
-            # The inherited implementation explicitly means "unsupported".
-            # Inspect the bound method so custom and instance overrides keep
-            # working without a second provider-capabilities registry.
+            # 继承的实施明确指"不支持".
+            # 检查约束方法，这样自定义和实例的超标
+            # 在第二个供应商能力登记处之前继续工作。
             unsupported = bool(msg.attachments) and getattr(self.send_file, "__func__", None) is Channel.send_file
             reply = msg
             if unsupported:
@@ -552,7 +552,7 @@ class Channel(ABC):
                 await self.send(reply)
             except Exception:
                 logger.exception("Failed to send outbound message on channel %s", self.name)
-                return  # Do not attempt file uploads when the text message failed
+                return  # 当文本消息失败时， 不尝试上传文件
 
             if unsupported:
                 return
@@ -580,8 +580,8 @@ class Channel(ABC):
         try:
             await self.send(feedback)
         except Exception:
-            # The platform may no longer accept a reply. Retain files and logs;
-            # do not turn this into a proactive notification.
+            # 平台可能不再接受回复。保留文件和日志;
+            # 不要将此事变成主动通知。
             logger.exception("[%s] failed to send attachment delivery feedback", self.name)
 
     async def receive_file(self, msg: InboundMessage, thread_id: str, *, user_id: str | None = None) -> InboundMessage:

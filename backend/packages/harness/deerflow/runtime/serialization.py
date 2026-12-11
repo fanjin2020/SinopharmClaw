@@ -29,14 +29,14 @@ def serialize_lc_object(obj: Any) -> Any:
             return obj.model_dump()
         except Exception:
             pass
-    # Pydantic v1 / older objects
+    # Pydantic v1 / 旧对象
     if hasattr(obj, "dict"):
         try:
             return obj.dict()
         except Exception:
             pass
-    # Interrupt is a __slots__ class — no model_dump/dict/__dict__, so it
-    # would reach str() and produce a malformed payload.
+    # 中断是一个-slots--类——号 model_dump
+    # /dict/-dict-),因此会到达str ()并产生一个畸形请求数据。
     try:
         from langgraph.types import Interrupt
     except ImportError:
@@ -49,7 +49,7 @@ def serialize_lc_object(obj: Any) -> Any:
                     "id": getattr(obj, "id", None),
                 }
             )
-    # Last resort
+    # 最后手段
     try:
         return str(obj)
     except Exception:
@@ -92,7 +92,7 @@ def strip_data_url_image_blocks(messages: list[dict[str, Any]]) -> list[dict[str
             result.append(msg)
             continue
 
-        # Only touch messages explicitly flagged as hidden from the UI.
+        # 仅触摸明确标出隐藏于 UI 的讯息。
         additional_kwargs = msg.get("additional_kwargs")
         if not (isinstance(additional_kwargs, dict) and additional_kwargs.get("hide_from_ui") is True):
             result.append(msg)
@@ -103,7 +103,7 @@ def strip_data_url_image_blocks(messages: list[dict[str, Any]]) -> list[dict[str
             result.append(msg)
             continue
 
-        # Filter out image_url blocks with data: scheme.
+        # 过滤出 image_url 有数据的块:方案。
         filtered = [block for block in content if not (isinstance(block, dict) and block.get("type") == "image_url" and isinstance(block.get("image_url"), dict) and str(block["image_url"].get("url", "")).startswith("data:"))]
         result.append({**msg, "content": filtered})
     return result
@@ -142,7 +142,7 @@ def serialize(obj: Any, *, mode: str = "") -> Any:
     if mode == "messages":
         return serialize_messages_tuple(obj)
     if mode == "values":
-        # ``values`` snapshots stream the full state to the frontend, so they
-        # must drop base64 image payloads the same way the REST endpoints do.
+        # ``values`` 将全状态流到前端，因此它们必
+        # 须像 REST 端点一样将基站64图像有效载荷投放。
         return serialize_channel_values_for_api(obj) if isinstance(obj, dict) else serialize_lc_object(obj)
     return serialize_lc_object(obj)

@@ -73,9 +73,9 @@ def test_a_malformed_top_level_value_reports_its_type_error_not_the_conflict():
     ids=["tuple", "set", "frozenset", "deque", "UserList", "dict_keys", "generator"],
 )
 def test_everything_the_field_would_coerce_also_reports_the_conflict(top_level):
-    # Pydantic's lax mode coerces many iterables into the list field, so a
-    # direct Python caller must not slip both grants past the conflict check.
-    # The guard asks pydantic itself instead of enumerating types.
+    # Pydantic 的松动模式会将许多可移动性强制进入列表字段，因
+    # 此一个直接 Python 的呼叫者决不能将两种赠款都滑过冲突检查。
+    # 警卫们问的是活泼的本身而不是列举类型
     with pytest.raises(ValidationError) as exc:
         RunCreateRequest(conversation_references=top_level, context={"conversation_references": ["source"]})
     assert [error["type"] for error in exc.value.errors()] == ["conversation_references_conflict"]
@@ -94,9 +94,9 @@ def test_values_the_field_rejects_still_report_their_own_type_error(top_level):
     ids=["empty_item", "int_item", "range", "dict_values", "dict_items"],
 )
 def test_invalid_items_at_the_top_level_report_the_item_error_not_the_conflict(top_level):
-    # The guard probes with the field's own annotation, so whatever the field
-    # coerces as a container but rejects per item (a range, dict views, a bad
-    # string) is reported at the item's index rather than as a conflict.
+    # 警卫探针用球场本身的注释来进行，所以无论球场
+    # 胁迫作为容器，但拒绝每个项目(范围,dict视
+    # 图，坏弦),都报告在项目索引上，而不是冲突。
     with pytest.raises(ValidationError) as exc:
         RunCreateRequest(conversation_references=top_level, context={"conversation_references": ["source"]})
     errors = exc.value.errors()
@@ -106,8 +106,8 @@ def test_invalid_items_at_the_top_level_report_the_item_error_not_the_conflict(t
 
 
 def test_a_one_shot_iterator_with_a_bad_item_still_reports_the_item_error():
-    # The probe must not consume a generator and leave the field an exhausted
-    # one that coerces to [] and validates silently with the key left in context.
+    # 探测器不得消耗一个生成器，而留下一个已耗尽的
+    # 场来强迫[ 并用上下文中留下的密钥静默地验证。
     with pytest.raises(ValidationError) as exc:
         RunCreateRequest(conversation_references=(item for item in ["", "source"]), context={"conversation_references": ["source"]})
     errors = exc.value.errors()
@@ -190,16 +190,16 @@ def test_start_run_grants_through_context_without_forwarding_the_key(monkeypatch
         await record.task
         assert callable(captured[0]["ctx"].conversation_reader)
         assert any(isinstance(m, HumanMessage) and "source" in str(m.content) for m in captured[0]["graph_input"]["messages"])
-        # The run record keeps the references exactly like the top-level field.
+        # 运行记录保持了与顶级字段完全相同的引用。
         assert record.kwargs["conversation_references"] == ["source"]
         assert "__conversation_reader" not in json.dumps(record.kwargs)
-        # Other context keys still flow; the references never reach the run context or the checkpointed configurable.
+        # 其他上下文键仍然流。引用从没有到达运行上下文或检查可配置。
         config = captured[0]["config"]
         assert config["context"]["thinking_enabled"] is True
         assert "conversation_references" not in config["context"]
         assert "conversation_references" not in config["configurable"]
 
-        # Copies smuggled through the free-form RunnableConfig grant nothing.
+        # 免费表格 RunnableConfig 中走私的复印件没有给予任何好处。
         smuggled = await services.start_run(
             RunCreateRequest(
                 input={"messages": [{"role": "user", "content": "again"}]},
@@ -212,7 +212,7 @@ def test_start_run_grants_through_context_without_forwarding_the_key(monkeypatch
         assert captured[1]["ctx"].conversation_reader is None
         assert "conversation_references" not in (smuggled.kwargs or {})
 
-        # Idempotent replay compares the lifted references like the top-level field.
+        # 幂等重放时将被解除的引用比作顶级字段。
         keyed = await services.start_run(body, "idempotent", request, idempotency_key="ctx-key")
         await keyed.task
         assert await services.start_run(body, "idempotent", request, idempotency_key="ctx-key") is keyed

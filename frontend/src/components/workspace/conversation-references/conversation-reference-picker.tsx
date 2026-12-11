@@ -23,7 +23,7 @@ import { agentNameOfThread, titleOfThread } from "@/core/threads/utils";
 import { cn } from "@/lib/utils";
 
 type ConversationReferenceListProps = {
-  /** The conversation being composed in; it is never offered as a reference. */
+  /** 谈话内容中，从未作为参考。 */
   currentThreadId: string;
   selected: ConversationReference[];
   maxReferences: number;
@@ -31,9 +31,9 @@ type ConversationReferenceListProps = {
 };
 
 /**
- * Recent conversations with a title filter. Selecting a row toggles it; once
- * the per-message cap is reached, unselected rows are disabled while selected
- * rows stay clickable so they can be removed.
+ * 最近使用标题过滤器的对话。 选择一行切换
+ * 它。 一旦达到每行消息封顶， 未选中的
+ * 行将被禁用， 而选定的行仍可点击以删除。
  */
 export function ConversationReferenceList({
   currentThreadId,
@@ -54,7 +54,7 @@ export function ConversationReferenceList({
       <CommandInput placeholder={t.inputBox.referenceConversationsSearch} />
       <CommandList>
         {isPending ? (
-          // Never claim there are no conversations before the list has loaded.
+          // 列表未加载前， 绝不声称没有对话。
           <div
             className="text-muted-foreground py-6 text-center text-sm"
             data-testid="conversation-reference-loading"
@@ -78,8 +78,8 @@ export function ConversationReferenceList({
                   onToggle({
                     threadId: thread.thread_id,
                     title,
-                    // Preserve the source's agent identity so transcript chips
-                    // link back to custom-agent conversations, not the default.
+                    // 保留源智能体身份，所以记录片芯片
+                    // 链接回自定义代理对话，而不是默认。
                     agentName: agentNameOfThread(thread),
                   })
                 }

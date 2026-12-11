@@ -3,8 +3,8 @@ name = "deerflow-extension-api"
 version = "0.2.9"
 description = "Public contracts for DeerFlow extensions"
 requires-python = ">=3.12"
-# Keep the contract package import-light and independent from the host. Public
-# values are stdlib-based; concrete middleware types are validated by DeerFlow.
+# 保持合同包的导入光线并独立于主机。 公共值基于
+# stdlib; 混凝土中件类型由 DeerFlow 验证。
 dependencies = []
 
 [build-system]

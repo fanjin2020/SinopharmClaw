@@ -362,13 +362,13 @@ async def find_checkpoint_before_message(
     if current_identity is not None:
         visited.add(current_identity)
 
-    # Each distinct ancestor is read once: a Postgres stamp candidate also
-    # needs its grandparent for the shape check, and a candidate the shape
-    # check refuses re-reads that grandparent as the next iteration's parent,
-    # so reads are memoized by config identity instead of carried by hand.
-    # Normal branch/regenerate histories cross the target boundary within
-    # 1–3 reads. Keep max_depth as a conservative safety cap for valid
-    # histories with many intermediate or duration-only checkpoints.
+    # 每个不同的祖先都读过一次:一个Postgres
+    # 邮票候选人也需要其外公进行外形检查，而外相
+    # 检查候选人拒绝重新读取外公作为下一个代号的父子，
+    # 所以所读的用相貌身份来记取而非由手来携带。
+    # 正常分支/再生历史在1–3内跨越目标边界。
+    # 保存 max_depth 作为许多中间
+    # 或持续时间检查点的有效历史的保守安全上限。
     read_cache: dict[tuple[str, str, str], Any] = {}
 
     async def read(config: dict[str, Any]) -> Any:
@@ -399,12 +399,12 @@ async def find_checkpoint_before_message(
         versions = None
         parent_versions = None
         if has_duration_stamps_without_marker(parent):
-            # Postgres popped the marker; the stamps also sit on title and
-            # goal leaves, so confirm the verbatim-copy shape against the
-            # grandparent before skipping. An unresolvable grandparent leaves
-            # the parent addressable, which only ever costs one extra scanned
-            # state-equivalent copy. The version maps are read only on this
-            # branch: the marker tier and the stamp gate decide without them.
+            # Postgres 弹出标记。 邮票也坐
+            # 落在标题和瞄准叶上， 因此在跳过前确认
+            # 对外公的逐字记录形状。 一个无法解答的外
+            # 公会留下父母的地址， 这只需要额外扫描
+            # 的状态等同副本。 版本地图只在此读取。
+            # 分支:没有标记等级和邮票门决定。
             gp_config = getattr(parent, "parent_config", None)
             if isinstance(gp_config, dict):
                 candidate = await read(gp_config)

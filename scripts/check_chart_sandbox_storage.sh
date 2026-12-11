@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Assert the Helm chart keeps the Gateway and provisioner on the same logical
-# DeerFlow state root when the shared home PVC backs sandbox projection mounts.
+# 显示 Helm 图表保存网关和提供者在同一逻辑上
+# DeerFlow 共享主机时状态根 PVC 背对沙箱投影挂载。
 #
-# The Gateway sends provisioner extra_mount host paths rooted at
-# DEER_FLOW_HOST_BASE_DIR. In USERDATA_PVC mode the provisioner validates those
-# paths against its own DEER_FLOW_HOST_BASE_DIR, then converts the relative
-# suffix to a deer-flow/<suffix> PVC subPath. The Gateway must mount that same
-# PVC subtree at the logical state root. Drift in any leg of this contract can
-# either reject valid mounts with HTTP 400 or resolve them to the wrong subtree.
+# 提供方网关发送了基于 DEER_FLOW_HOST_BASE_DIR
+# 的提供方 extra_mount 主机路径。在 USERDATA_PVC
+# 模式中，提供方根据自己的 DEER_FLOW_HOST_BASE_DIR
+# 验证这些路径，然后将相对后缀转换为鹿流/后缀 PVC
+# subPath。网关必须在逻辑状态根上挂起同样的 PVC 子树。
+# 或拒绝以 HTTP )400为有效山峰，或以错误的树为首。
 #
-# When persistence.home.enabled=false the provisioner does not receive the
-# Gateway's home PVC, so this check intentionally leaves its state-root env
-# unset rather than making pod-local Gateway paths look hostPath-compatible.
+# 当 persistence.home.enabled = false
+# 时，提供方没有接收网关的家 PVC,因此这一检查故意地让其国
+# 根洞不设所，而不是让出行-地道网关外观 hostPath 相容。
 
 set -uo pipefail
 

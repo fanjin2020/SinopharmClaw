@@ -27,8 +27,8 @@ COMPOSE_PATHS = {
     "dev": REPO_ROOT / "docker" / "docker-compose-dev.yaml",
 }
 
-# An exact tag carries a full major.minor.patch; `alpine` / `latest` /
-# `1.31` style tags float and can re-resolve to a broken build overnight.
+# 精确的标记上会带有一个满 major.minor.patch; `alpine` /
+# `latest` / `1.31` 样式标记会浮出水面并可以连夜再溶于一栋破碎的建筑。
 EXACT_TAG = re.compile(r"^[^:]+:\d+\.\d+\.\d+(-[a-z]+)?$")
 
 

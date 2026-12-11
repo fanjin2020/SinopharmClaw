@@ -195,8 +195,8 @@ test.each([0, 1, 4, 5])(
         }
       }
     };
-    // The SDK retries four times after the initial HTTP attempt. Exhaustion
-    // must surface the error instead of starting a new run or retrying forever.
+    // 初始尝试 HTTP 后 SDK 重试了四次，耗尽
+    // 必须表面显示错误，而不是开始新的运行或永远重试。
     if (recoveryFailures === 5) {
       await expect(consume()).rejects.toThrow("HTTP 504");
     } else {
@@ -324,8 +324,8 @@ test("identifies terminal-state cancel conflicts", () => {
 });
 
 test("does not classify not-active-on-worker cancel as terminal", () => {
-  // A run still pending/running on another worker is a real cancel failure —
-  // it must stay visible and must NOT be swallowed.
+  // 另一工人的运行尚未结束/运行，这是真正的取消失
+  // 败——它必须保持可见，而且必须被吞下 NOT。
   const error = Object.assign(
     new Error(
       'HTTP 409: {"detail":"Run run-1 is not active on this worker and cannot be cancelled"}',
@@ -355,7 +355,7 @@ test("swallows terminal-state cancel 409 and clears stale key", async () => {
     }),
   );
 
-  // Resolves (no throw) — cancelling an already-finished run is a no-op.
+  // 决定(不扔出)——取消已经完成的跑步是无操作。
   await expect(
     getAPIClient(true).runs.cancel("thread-1", "run-1"),
   ).resolves.toBeUndefined();
@@ -395,13 +395,13 @@ test("short-circuits reconnect to a terminal run", async () => {
   sessionStorage.setItem("lg:stream:thread-1", "run-1");
   const fetchFn = rs.fn(async (url: string | URL) => {
     const path = url.toString();
-    // Preflight GET /threads/{tid}/runs/{runId} reports a finished run.
+    // 飞行前 GET /threads/ {tid} /runs/ { runId }报告完成运行。
     if (path.endsWith("/runs/run-1")) {
       return new Response(JSON.stringify({ status: "success" }), {
         status: 200,
       });
     }
-    // If join were attempted it must never run; fail loudly if it does.
+    // 如果试图加入，则永远不能运行。如果加入，则大声失败。
     return new Response(JSON.stringify({ detail: "unexpected join" }), {
       status: 500,
     });
@@ -415,7 +415,7 @@ test("short-circuits reconnect to a terminal run", async () => {
   const gen = getAPIClient(true).runs.joinStream("thread-1", "run-1");
   await expect(gen.next()).resolves.toMatchObject({ done: true });
 
-  // Preflight only — no stream/join request beyond the GET.
+  // 飞行前只——除 GET 外，没有溪流/接合请求。
   expect(fetchFn).toHaveBeenCalledTimes(1);
   expect(sessionStorage.removeItem).toHaveBeenCalledWith("lg:stream:thread-1");
 });
@@ -617,13 +617,13 @@ test("falls back to join when preflight cannot resolve the run", async () => {
   sessionStorage.setItem("lg:stream:thread-1", "run-1");
   const fetchFn = rs.fn(async (url: string | URL) => {
     const path = url.toString();
-    // Preflight GET 404s (record evicted) — must fall back to join.
+    // 飞行前 GET 404(被记录驱逐)——必须返回加入。
     if (path.endsWith("/runs/run-1")) {
       return new Response(JSON.stringify({ detail: "Run run-1 not found" }), {
         status: 404,
       });
     }
-    // Join then surfaces the inactive-stream 409 and clears the key.
+    // 加入后会浮出不活动流 409,并清除密钥。
     return new Response(
       JSON.stringify({
         detail: "Run run-1 is not active on this worker and cannot be streamed",
@@ -645,21 +645,21 @@ test("falls back to join when preflight cannot resolve the run", async () => {
 });
 
 test("proceeds to join when the run is still active", async () => {
-  // Positive path: a running/pending run must NOT be short-circuited — the
-  // preflight must let the real join through so an in-flight stream can be
-  // rejoined. Proves the guard does not over-eagerly skip active runs.
+  // 正行道:跑出/正行跑出 NOT 必须被短路所通—
+  // —飞行前必须让真正的接通，这样一来一行在飞行中流就
+  // 可以重新被接通了。 证明守备不会过度地跳出活跑。
   const sessionStorage = makeSessionStorage();
   sessionStorage.setItem("lg:stream:thread-1", "run-1");
   const fetchFn = rs.fn(async (url: string | URL) => {
     const path = url.toString();
-    // Preflight GET reports an active run.
+    // 飞行前 GET 报告运行活跃。
     if (path.endsWith("/runs/run-1")) {
       return new Response(JSON.stringify({ status: "running" }), {
         status: 200,
       });
     }
-    // The real join is attempted (here it surfaces the inactive-stream 409,
-    // which the wrapper catches and clears the key — same path as production).
+    // 真正的结合是尝试的(这里它会浮出不活动-流409,
+    // 包装者捕获并清除了关键——与生产一样的道路)。
     return new Response(
       JSON.stringify({
         detail: "Run run-1 is not active on this worker and cannot be streamed",
@@ -677,7 +677,7 @@ test("proceeds to join when the run is still active", async () => {
     getAPIClient(true).runs.joinStream("thread-1", "run-1").next(),
   ).resolves.toMatchObject({ done: true });
 
-  // Two requests: preflight GET + the real join. A short-circuit would be one.
+  // 两项请求:飞行前 GET +真正的联合。短路将是一个。
   expect(fetchFn).toHaveBeenCalledTimes(2);
   expect(sessionStorage.removeItem).toHaveBeenCalledWith("lg:stream:thread-1");
 });
@@ -723,7 +723,7 @@ test("requests incremental modes for initial and rejoined chat streams", async (
     "lead_agent",
     { streamMode: ["values"] },
   )) {
-    // Drain the initial stream so its lazy request is issued.
+    // 排出最初的溪流，所以它的懒惰请求发布。
     void _entry;
   }
   for await (const _entry of getAPIClient(true).runs.joinStream(
@@ -731,7 +731,7 @@ test("requests incremental modes for initial and rejoined chat streams", async (
     "run-modes",
     { streamMode: ["values"] },
   )) {
-    // Drain the rejoined stream so its lazy request is issued.
+    // 排出重新加入的溪流，所以它的懒惰请求被发布。
     void _entry;
   }
 
@@ -1276,7 +1276,7 @@ test("stops after five consecutive stream gap recoveries", async () => {
       "run-gap-loop",
       { lastEventId: "1-0" },
     )) {
-      // Drain until the recovery budget is exhausted.
+      // 排水，直到回收预算用完为止
       void entry;
     }
   };
@@ -1350,11 +1350,11 @@ test("surfaces durable-state recovery failures as a structured gap error", async
 });
 
 test("short-circuits reconnect to an interrupted (user-cancelled) run", async () => {
-  // Regression: interrupted is a persisted terminal status written by
-  // RunManager.cancel(). Reconnecting to it must short-circuit like other
-  // terminal states, otherwise — once the bridge is reaped — joinStream blocks
-  // forever and isLoading sticks. Keeps the frontend status set aligned with
-  // the backend RunStatus contract.
+  // 后退:中断是 RunManager.cancel ()
+  // 所写的一款持续终端状态。 重接它必须像其他终端状态一样
+  // 短路相接，否则——一旦收通了桥口—— joinStream
+  // 会永远地被堵住并被 isLoading 棍子所接通。
+  // 保持前端状态与后端 RunStatus 合同一致。
   const sessionStorage = makeSessionStorage();
   sessionStorage.setItem("lg:stream:thread-1", "run-1");
   const fetchFn = rs.fn(async (url: string | URL) => {

@@ -154,8 +154,8 @@ def test_length_cleanup_removes_native_frames_before_next_responses_request(resp
     model, requests, state = responses_provider
     state.arguments = arguments
     message = _message(model, streaming)
-    # Isolate cleanup independently of the missing native detector. A provider
-    # adapter may also expose the established Chat Completions length spelling.
+    # 与缺失的本土探测器独立进行隔离清理。 A 提供方适配器也
+    # 可能暴露已确立的ChatProfessions长度拼写。
     message = message.model_copy(update={"response_metadata": {**message.response_metadata, "finish_reason": "length"}})
     original = message.model_dump()
     update = ModelLengthFinishReasonMiddleware().after_model({"messages": [message]}, SimpleNamespace(context={}))

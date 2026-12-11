@@ -31,8 +31,8 @@ _PARTIAL_MARKERS = (
     "limited results",
     "truncated",
     "results may be incomplete",
-    # Tools that return status="success" with a no-results body (instead of status="error")
-    # must still be caught by stagnation detection so the model is prompted to try a different query.
+    # 返回状态="成功"且有无结果正文(而不是状态="错误")的
+    # 工具，仍须被停滞检测所抓住，所以该模型被激励尝试不同的查询。
     "no results found",
     "no content found",
     "no images found",
@@ -89,31 +89,31 @@ _UNKNOWN_ERROR: dict[str, object] = {
     "recommended_next_action": "try_alternative",
 }
 
-# Tool names whose result content is a *rendered remote page* rather than a tool's
-# own message. Name-based, mirroring ToolResultSanitizationMiddleware's
-# _REMOTE_CONTENT_TOOL_NAMES: the first-party fetch providers all normalize to
-# ``web_fetch`` (see community/*/tools.py), so the gate stays provider-agnostic.
-# The gate is required because normalize_tool_message() runs for *every* tool —
-# a short "not found" line is legitimate output from many of them.
-# ``web_capture`` is deliberately absent: its result is a tool message about an
-# artifact ("Captured screenshot: <path> (warning: ...)"), not a rendered page, so
-# a title rule cannot apply. A dead-target capture still yields the artifact plus a
-# model-visible warning; stamping it belongs to the provider boundary (#4239).
+# 工具名称，其结果内容为 * 已递交远程页面* 而不是工具自己的消息。 Name
+# ToolResultSanitizationMiddleware's
+# _REMOTE_CONTENT_TOOL_NAMES: 第一当事方获取提供方全部常态化为
+# ``web_fetch`` (见社区/*)/tools.py),所以大门保持提供者-不可知论。
+# 需要这个出入口是因为 normalize_tool_message ()
+# 为 *every *工具运行——一条短"未找到"行是其中很多的正当输出。
+# ``web_capture`` 是故意的缺失:它的结果是一个关于一件产物的
+# 工具信息("Captured frashshot: <path > (
+# warning:.)"),而不是一个已渲染的页面，因此标题规则不能适用。 死目
+# 标捕获仍然产生产物外加可被模型识别的警告。盖上它属于提供方边界#4239.
 _PAGE_CONTENT_TOOL_NAMES: frozenset[str] = frozenset({"web_fetch"})
 
-# Category attributes reused by the error-shell path, indexed by the error_type
-# _ERROR_RULES already declares. Derived rather than duplicated so a shell can
-# never drift from the recoverable/next-action contract of its own category.
+# 按错误- shell 路径重复使用的分类属性， 由 error_type
+# _ERROR_RULES 的索引所显示。 衍生而不是复制， 这样
+# 一个 shell 就永远不能从自己类别的可回收/下一步操作合同中漂移。
 _ATTRS_BY_ERROR_TYPE: dict[str, dict[str, object]] = {str(attrs["error_type"]): attrs for _keywords, attrs in _ERROR_RULES}
 TOOL_RESULT_ERROR_TYPES = frozenset(_ATTRS_BY_ERROR_TYPE) | {"unknown", PROGRESS_GUARD_ERROR_TYPE}
 
-# Reason phrases (RFC 9110 §15 plus the wording real servers ship) mapped onto the
-# error_type they already have in _ERROR_RULES. Restricted to the statuses a fetch
-# actually lands on as a rendered page. The 5xx split mirrors _ERROR_RULES' own:
-# 500/501 sit with its "500"/"internal error" keywords (internal → stop), while
-# 502/503/504 sit with its "timeout"/"temporarily unavailable" keywords (transient
-# → try_alternative) — a gateway error is the try-a-different-source case, and the
-# same words must not classify differently here than through _classify_error_text.
+# 理由短语(RFC 9110 第15节加上真实服务器船的措辞) error_type
+# 他们已经进入了 _ERROR_RULES。将获取限制在状态下，实
+# 际上以已渲染的页面形式登陆。5xx分镜 _ERROR_RULES'自有 :
+# 500/501坐以"500"/"内部出错"关键词(内部-站以),而
+# 502/503/504坐以"出时"/"暂时不可用"关键词(短暂- try_alternative
+# )—— a 网关错误是尝试-a-different-source的
+# 例，同名词在此的分类不得与通过_classify_error_text作不同。
 _ERROR_SHELL_PHRASES: dict[str, str] = {
     "unauthorized": "auth",
     "proxy authentication required": "auth",
@@ -130,16 +130,16 @@ _ERROR_SHELL_PHRASES: dict[str, str] = {
     "gateway timeout": "transient",
 }
 
-# Generic subject nouns a server may prefix onto the reason phrase ("Page not found",
-# IIS's "404 - File or directory not found."). Stripped from the *front* only, so any
-# word left over after the phrase still rejects the title.
+# 通用主题名词可以预先在正因词上添加(“找不到页”, IIS
+# '404 - 文件或目录未找到'。 仅从 *front
+# * 中剥去， 因此短语后留下的任何单词都仍然拒绝标题。
 _STATUS_TITLE_FILLER: frozenset[str] = frozenset({"http", "error", "page", "the", "file", "or", "directory", "url", "resource"})
 
 
-# Pre-compiled at module load from _ERROR_RULES. Anchoring bare numeric codes (401, 403, 404,
-# 500) to word boundaries prevents substring hits on unrelated numbers like "took 500ms".
-# Computed here (after _ERROR_RULES) so the set is authoritative and thread-safe — no lazy
-# writes on the hot classification path.
+# 在自 _ERROR_RULES 的模块负载中预编译出。安打赤子数码(401, 403, 404),
+# 500) 以字段边界来防止像“took 500ms”这样的不相关数字的下弦点击。
+# 在此计算(在_ERROR_RULES之后),所以集
+# 具有权威性和线性安全性——在热分类路径上不写作懒惰。
 _NUMERIC_KW_RE: dict[str, re.Pattern[str]] = {kw: re.compile(rf"\b{kw}\b") for rule_keywords, _ in _ERROR_RULES for kw in rule_keywords if kw.isdigit()}
 
 _SEMANTIC_ZERO_ERROR_STRINGS: frozenset[str] = frozenset({"none", "null", "false", "no", "ok", "success", "n/a", ""})
@@ -163,9 +163,9 @@ def _extract_json_error_text(content: str) -> str | None:
         return None
     if isinstance(error, str) and error.lower().strip() in _SEMANTIC_ZERO_ERROR_STRINGS:
         return None
-    # Serialize non-string values to JSON so _classify_error_text sees a predictable
-    # format (e.g. {"error": 404} → "404", {"error": [...]} → "[...]") instead of
-    # Python repr which can spuriously match keyword rules like "missing required".
+    # 将非字符串值序列化为 JSON,因此_classify_error_text看到一种可预测
+    # 的格式 e.g. {"error":404}-"404",{"error":[...]}
+    # -"[...]",而不是 Python repr,后者可以假象"需要"那样匹配关键词规则。
     return error if isinstance(error, str) else json.dumps(error)
 
 
@@ -221,8 +221,8 @@ def _as_status_line(title: str) -> str | None:
     "404 Ways to Cook Rice" -> "ways to cook rice" (words survive, so it is a document).
     """
     words = re.sub(r"[^0-9a-z]+", " ", title.lower()).split()
-    # Strip leading status codes and generic nouns in either order — servers write both
-    # "404 - File or directory not found" and "HTTP Error 404 - Not Found".
+    # 将领先状态代码和通用名词按任一顺序脱去——服务器同时写入"
+    # 404-文件或目录未找到"和" HTTP 错误404-未找到".
     while words and (words[0] in _STATUS_TITLE_FILLER or (len(words[0]) == 3 and words[0].isdigit() and 400 <= int(words[0]) <= 599)):
         words = words[1:]
     return " ".join(words) or None
@@ -252,11 +252,11 @@ def stamp_exception_meta(msg: ToolMessage, exc_info: str) -> ToolMessage:
     return msg
 
 
-# Structured task/subagent failures (see subagents/status_contract.py). These
-# producers put authoritative status in additional_kwargs["subagent_status"] while
-# leaving ToolMessage.status at LangChain's default "success" and using display
-# text that does not start with "Error:" — so content heuristics alone mis-label
-# them as success. Honor the structured field before any content analysis.
+# 结构化任务/增殖剂故障(见副剂/status_contract.py。这些
+# 生产者将权威地位置于 additional_kwargs["
+# subagent_status" ] 离开时 ToolMessage状态 LangChain
+# '默认的"成功",并且使用不从"错误:"开始的显示文本——所以内容
+# 修饰单是错误地将它们贴上成功标签。 任何内容分析之前，都尊重结构化的字段。
 _SUBAGENT_FAILURE_STATUSES = frozenset({"failed", "cancelled", "timed_out", "polling_timed_out"})
 
 
@@ -267,8 +267,8 @@ def normalize_tool_message(msg: ToolMessage) -> ToolMessage:
     failed_bash = bash_status is not None and bash_status[0] == "error"
     existing = (msg.additional_kwargs or {}).get(TOOL_META_KEY)
     if existing is not None:
-        # Explicit producer stamps remain authoritative. Older checkpoints can
-        # contain generic analysis success for a provider-reported failed exit.
+        # 明确制作邮票仍然具有权威性。旧的检查点可以
+        # 包含一个提供者报告失败退出的通用分析成功。
         if not (failed_bash and isinstance(existing, dict) and existing.get("source") == "content_analysis" and existing.get("status") == "success"):
             return msg
 
@@ -285,24 +285,24 @@ def normalize_tool_message(msg: ToolMessage) -> ToolMessage:
         msg.additional_kwargs = updated_kwargs
         return msg
 
-    # Pre-compute once; reused by the partial-success marker check below to avoid calling
-    # content.lower() once per _PARTIAL_MARKERS entry inside the generator.
+    # 预计算一次。由下方的部分-成功标记检查再用，以避免每_PARTIAL_MARKERS
+    # 输入生成器内一次调用 content.lower ().
     content_lower = content.lower()
 
-    # Non-standard error: tool returned status="error" without the "Error:" prefix convention.
-    # (Actual exceptions from ToolErrorHandlingMiddleware are pre-stamped by stamp_exception_meta
-    # and exit early above — they never reach this branch.)
-    # Try JSON extraction first so classification uses only the "error" field value, not
-    # keywords that appear incidentally in other JSON fields (e.g. "query").
+    # 非标准错误:工具返回状态="error",没有"Error:"前缀会。
+    # ToolErrorHandlingMiddleware 的实际例外由
+    # stamp_exception_meta 预先加印出，并提前退出——它们从未到达这
+    # 个分支。 ) Try JSON 提取首先所以分类只使用"error"字段值，而
+    # 不是偶然出现在其他 JSON 字段( e.g. "query")中的关键词。
     if msg.status == "error" and not content.startswith(_ERROR_PREFIX):
         json_error = _extract_json_error_text(content)
         if json_error is not None:
             attrs = _classify_error_text(json_error)
         else:
-            # Determine whether content is a JSON object that simply has no 'error' key.
-            # If so, do NOT classify from the raw JSON string — incidental field values
-            # (e.g. {"user_id": 401}) would spuriously match keyword rules and hard-block
-            # the tool.  Classify raw text only when the content is not valid JSON.
+            # 确定内容是否为一个 JSON 对象， 它只是没有“ error” 密钥。
+            # 如果是这样，则从生 JSON 字符串中进行 NOT 分类——附带字
+            # 段值 e.g. {" user_id ":401}"会假象地匹配关键
+            # 词规则并硬地阻塞工具。 只有当内容无效时才将生文本分类 JSON.
             try:
                 is_json_dict = isinstance(json.loads(content), dict)
             except (json.JSONDecodeError, ValueError):
@@ -314,16 +314,16 @@ def normalize_tool_message(msg: ToolMessage) -> ToolMessage:
         meta = _make_meta(status="error", source="tool_return", **attrs)
     elif (json_error := _extract_json_error_text(content)) is not None:
         if msg.name == "read_file":
-            # Native reads return document text, not a tool error envelope.
-            # Explicit failures above still take precedence over file content.
+            # 原生读取回文文件文本，而不是工具出错信封。
+            # 以上明显失误仍优先于文件内容。
             meta = _make_meta(status="success", source="content_analysis")
         else:
             attrs = _classify_error_text(json_error)
             meta = _make_meta(status="error", source="tool_return", **attrs)
     elif failed_bash:
-        # A nonzero shell exit does not raise a Python exception. Keep it
-        # recoverable: grep/diff and diagnostic probes can legitimately use 1.
-        # Do not derive auth/stop categories from arbitrary stdout numbers.
+        # 非零壳出厂不会引起 Python 例外。 保持可回收
+        # 性:grep/diff和诊断探针可以合法地使用 1.
+        # 不从任意 stdout 数字中得出认证/停止分类。
         meta = _make_meta(status="error", source="content_analysis", **_UNKNOWN_ERROR)
     elif (shell_attrs := _classify_error_shell(msg, content)) is not None:
         meta = _make_meta(status="error", source="content_analysis", **shell_attrs)

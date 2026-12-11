@@ -55,8 +55,8 @@ const CHIP_TONES: Record<GoalBarChip | "paused", string> = {
 };
 
 /**
- * The goal bar above the composer: the active goal and why it stopped, or a
- * current "Goal met" record. Renders nothing without either.
+ * 作曲者上方的入球栏:活出入球及为何停止，或
+ * 有目前"入球已达"的记录，没有两者均无出场。
  */
 export function GoalStatus({
   className,
@@ -89,8 +89,8 @@ export function GoalStatus({
   });
   const [detailsOpen, setDetailsOpen] = useState(false);
   if (announced.key !== announceKey || announced.locale !== locale) {
-    // Re-announce on a state change only, never on a streaming re-render; a
-    // language switch refreshes the text once. A new state starts collapsed.
+    // 只重新通知状态变化， 绝不在流媒体上重新回复。
+    // 语言切换会刷新文本一次。 新状态开始崩溃。
     if (announced.key !== announceKey) {
       setDetailsOpen(false);
     }

@@ -3,12 +3,12 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 /**
- * RECORD driver (Plan A): drive the real frontend through the write/read-file
- * scenario against the real-model gateway. The gateway captures every model
- * call to DEERFLOW_RECORD_OUT; this just needs to drive the flow and wait until
- * the captures stop arriving (main turns + follow-up suggestions all fired;
- * the default auto-title is local state). It asserts nothing about content —
- * it produces the fixture, it doesn't verify it.
+ * RECORD 驱动程序(Plan A):通过写/读文件的
+ * 情景来驱动真实的前端，对准真实模式网关。 网关捕捉每个模
+ * 式调用到 DEERFLOW_RECORD_OUT,这只需要
+ * 驱动流出并等捕捉停止到来(主转盘+后续建议全部发射;).
+ * 默认自动标题是本地状态。它不声称
+ * 内容，而是生产测试夹具，不核实。
  */
 const APP = "http://localhost:3000";
 const SCENARIO = "write_read_file";
@@ -44,9 +44,9 @@ async function waitForCaptureStable(
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
-  // Hard failure on timeout: returning the last count here would let a
-  // truncated/partial recording pass silently (captured > 0). A recording must
-  // stabilize, or it is not trustworthy.
+  // 计时时失败: 返回最后的点数会让短/
+  // 部分记录悄悄地通过( 抓取 >
+  // 0)。 记录必须稳定， 否则不可信。
   throw new Error(
     `[record] captures never stabilized within ${maxMs}ms (last count=${last}); ` +
       `the recording may be truncated — raise maxMs or check the record gateway.`,
@@ -61,10 +61,10 @@ test("record write/read-file run through the real frontend", async ({
 }) => {
   const out = process.env.DEERFLOW_RECORD_OUT;
   expect(out, "DEERFLOW_RECORD_OUT must be set").toBeTruthy();
-  // The context the frontend derives for ultra mode (core/threads/hooks.ts). The
-  // backend-direct golden test (Layer 1) POSTs this so its prompt — hence the
-  // recorded input hashes — matches the browser run. thinking/reasoning don't
-  // affect the prompt; is_plan_mode + subagent_enabled add the todo/task tools.
+  // 前端的上下文为超模式(core/threads/ hooks.ts )所衍生出。
+  // 后端-向导金色测试(Layer 1) POST 以此来进行，其即时—— 从而
+  // 记录的输入散列—— 与浏览器运行匹配。 思考/推理不影响即时。 is_plan_mode
+  // + subagent_enabled 添加了todo/ task工具。
   const CONTEXT = {
     is_bootstrap: false,
     mode: MODE,
@@ -104,10 +104,10 @@ test("record write/read-file run through the real frontend", async ({
   await textarea.fill(PROMPT);
   await textarea.press("Enter");
 
-  // Suggestions fire only AFTER the run completes (input-box.tsx POSTs
+  // 仅建议开火 AFTER,运行完成 input-box.tsx
   // /suggestions). Wait for that response so its model call lands in the capture
-  // before we check for stability — otherwise the stability window can return
-  // first and the recorded fixture would be missing the suggestions turn.
+  // 在我们检查稳定之前——否则稳定窗口可以
+  // 先回，而记录的测试夹具将错过建议转弯。
   await page
     .waitForResponse((r) => r.url().includes("/suggestions"), {
       timeout: 90_000,

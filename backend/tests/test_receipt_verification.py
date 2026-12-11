@@ -111,7 +111,7 @@ class TestZeroCitationHeuristic:
     def test_nontrivial_uncited_report_with_receipts_flagged(self):
         """Safety net in any language: the run demonstrably executed tools
         (receipts harvested), yet a paragraph-length report cites none of them."""
-        report = "The analysis is complete. " * 12  # 300 chars, no verbs, no paths
+        report = "The analysis is complete. " * 12  # 300个字符，没有动词，没有路径
         verdict = verify_receipt_citations(report, LEDGER)
         assert verdict["cited"] == []
         assert verdict["no_citation_claims"] is True
@@ -160,5 +160,5 @@ class TestValidate:
         assert validate_receipt_verdict({"source": 1}) is None
         assert validate_receipt_verdict({"citation_resolved": "yes"}) is None
         bad = dict(verify_receipt_citations("[r3]", LEDGER))
-        bad["failed"] = [{"id": "r3"}]  # missing reason
+        bad["failed"] = [{"id": "r3"}]  # 缺少原因
         assert validate_receipt_verdict(bad) is None

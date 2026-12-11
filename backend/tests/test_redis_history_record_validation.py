@@ -82,8 +82,8 @@ async def test_bad_write_rebuilds_snapshot_and_replaces_corrupt_cache(monkeypatc
         assert expected == {"items": ["input", "saved"]}
         target = await inner.aget_tuple(config)
         key = saver._key(target, "items")
-        # Keep a plausible prefix too: accepting only part of a corrupt entry
-        # would inject this uncommitted value into an otherwise successful read.
+        # 保留一个合理的前缀: 仅接受部分腐败条
+        # 目会给本已成功的读取注入这个未承诺值。
         tag, payload = serde.dumps_typed({"writes": [("task", "items", ["injected"]), bad_write]})
         corrupted = tag.encode() + b"\x00" + payload
         transport.values[key] = corrupted
@@ -92,7 +92,7 @@ async def test_bad_write_rebuilds_snapshot_and_replaces_corrupt_cache(monkeypatc
         assert (await accessor.aget(config)).values == expected
         assert cache.stats().misses > misses
         assert transport.values[key] != corrupted
-        # The repaired cache is warm: reads stay correct without a new walk.
+        # 修复后缓存会温暖:不走新路就读出正确。
         misses = cache.stats().misses
         assert (await accessor.aget(config)).values == expected
         assert cache.stats().misses == misses
@@ -220,8 +220,8 @@ async def test_foreign_channel_rebuilds_complete_history(async_read, location, r
     authority = CheckpointStateAccessor.bind(build_history_graph(inner), inner, mode="delta")
     config = {"configurable": {"thread_id": "foreign-channel"}}
     try:
-        # The memory backend supports sync reads even in a running loop. Keep
-        # both accessor entry points covered without a transport-only assertion.
+        # 后端支持同步记忆， 即使是在运行的回路中读取。 保
+        # 留两个访问器的切入点， 而不包含只包含运输的断言。
         graph.invoke({"items": ["input"]}, config)
         target = inner.get_tuple(config)
         poisoned = target

@@ -353,8 +353,8 @@ class HostSkillMutationService:
                 with skill_projection_read_lock(self.storage_factory(proposal.owner_id)), self.repository.sessions.begin() as session:
                     row = session.get(SkillProposalRow, proposal_id)
                     if row is not None and (row.check_result or {}).get("token") == token:
-                        # An interrupted attempt is not an authoritative verdict.
-                        # Never clear a newer worker's lease or completed result.
+                        # 中断的尝试不是权威的裁决。
+                        # 永远不要澄清新工人的租约或完成的结果。
                         row.check_result = None
             finally:
                 release_scan(self.repository, token)
@@ -429,8 +429,8 @@ class HostSkillMutationService:
                 publish_prepared(self.repository, storage, operation_id)
             return self.recovery.get_operation(operation_id)
         except Exception:
-            # Admission is already durable. Even an unavailable database must
-            # return the accepted ID, never a refusal that invites republication.
+            # 接纳已经是持久。 即使没有数据库，也必须
+            # 返回接受的 ID,绝不拒绝要求重新合并。
             return prepared
 
     def _refresh_result(self, owner_id, operation):
@@ -506,7 +506,7 @@ class HostSkillMutationService:
                     if baseline.digest != decode_package(row.package_blob).digest or candidate.digest != row.candidate_hash:
                         raise HostCapabilityError("REVISION_CONFLICT")
                     validate_candidate(baseline.main_content, candidate.main_content, row.name)
-                    check()  # Last cancellation boundary: PREPARED is irrevocable admission.
+                    check()  # 最后取消边界: PREPARED 是不可撤销的承认。
                     operation_id, changed, prepared = self._prepare(session, owner_id=row.owner_id, asset=asset, before=baseline, after=candidate, method="commit", key=idempotency_key, request=request, proposal=row, assessment=assessment)
                 result = self._publish_result(storage, operation_id, changed, prepared)
             return self._refresh_result(proposal.owner_id, result)

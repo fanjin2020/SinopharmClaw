@@ -92,10 +92,10 @@ class ThreadDataMiddleware(AgentMiddleware[ThreadDataMiddlewareState]):
         user_id = resolve_runtime_user_id(runtime)
 
         if self._lazy_init:
-            # Lazy initialization: only compute paths, don't create directories
+            # 懒惰初始化:只计算路径，不要创建目录
             paths = self._get_thread_paths(thread_id, user_id=user_id)
         else:
-            # Eager initialization: create directories immediately
+            # Eager 初始化: 立即创建目录
             paths = self._create_thread_directories(thread_id, user_id=user_id)
             logger.debug("Created thread data directories for thread %s", thread_id)
 

@@ -35,7 +35,7 @@ def _fingerprint(config: dict, name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Strict parsing (tri-state)
+# 严格解析( 三态)
 # ---------------------------------------------------------------------------
 
 
@@ -60,14 +60,14 @@ def test_valid_ledger_parses_with_servers():
         {"version": 1.0, "servers": {}},
         {"version": 1, "servers": []},
         {"version": 1, "servers": {"A": "A" * 32}},  # uppercase
-        {"version": 1, "servers": {"A": "abc"}},  # too short
+        {"version": 1, "servers": {"A": "abc"}},  # 内容过短
         {"version": 1, "servers": {"A": "a" * 31}},  # 31 chars
         {"version": 1, "servers": {"A": "a" * 33}},  # 33 chars
-        {"version": 1, "servers": {"A": "a" * 32 + "\n"}},  # trailing newline
-        {"version": 1, "servers": {"A": "\n" + "a" * 32}},  # leading newline
-        {"version": 1, "servers": {"A": "a" * 32 + " "}},  # trailing space
-        {"version": 1, "servers": {"A": 1}},  # wrong type
-        {"version": 1, "servers": {"": "a" * 32}},  # empty name
+        {"version": 1, "servers": {"A": "a" * 32 + "\n"}},  # 正在后方新行
+        {"version": 1, "servers": {"A": "\n" + "a" * 32}},  # 引线新行
+        {"version": 1, "servers": {"A": "a" * 32 + " "}},  # 后端空间
+        {"version": 1, "servers": {"A": 1}},  # 类型错误
+        {"version": 1, "servers": {"": "a" * 32}},  # 空名称
         {"version": 1, "servers": {}, "extra": True},
     ],
 )
@@ -77,7 +77,7 @@ def test_invalid_ledger_fails_closed(block):
 
 
 # ---------------------------------------------------------------------------
-# Legacy derivation and planner
+# 遗产衍生和规划者
 # ---------------------------------------------------------------------------
 
 
@@ -95,7 +95,7 @@ def test_unchanged_legacy_servers_are_not_retired():
 
     plan = plan_mcp_lifecycle(previous, candidate)
     assert plan["version"] == 1
-    # Only A changed; B stays a derived legacy token (no explicit entry).
+    # 只有A被更改;B保留了从来就留下的后遗症符号(没有明确的条目).
     assert set(plan["servers"]) == {"A"}
 
     tokens = effective_tokens(validate_raw_extensions_config(candidate), parse_mcp_lifecycle(plan))
@@ -121,7 +121,7 @@ def test_metadata_only_change_does_not_advance():
 
 
 def test_schema_invalid_previous_config_is_a_conservative_migration():
-    # Raw JSON is valid, but the server map has the wrong shape.
+    # Raw JSON 是有效的，但服务器地图的形状错误。
     previous = {"mcpServers": "not-a-dict", "skills": {}}
     candidate = _config({"A": _stdio("cmd-A1"), "B": _stdio("cmd-B1")})
 
@@ -134,8 +134,8 @@ def test_effective_tokens_keeps_tombstones():
     candidate = _config({"A": _stdio("cmd-A1")})
     ledger = parse_mcp_lifecycle(_ledger(A="a" * 32, B="b" * 32))
     tokens = effective_tokens(validate_raw_extensions_config(candidate), ledger)
-    assert tokens["A"] == "a" * 32  # explicit ledger token wins
-    assert tokens["B"] == "b" * 32  # tombstone retained
+    assert tokens["A"] == "a" * 32  # 明确的分类账符号胜出
+    assert tokens["B"] == "b" * 32  # 保留墓碑
 
 
 def test_lifecycle_delta_reports_only_changed_active_servers():

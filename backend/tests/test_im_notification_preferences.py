@@ -74,8 +74,8 @@ async def test_defaults_persist_and_disjoint_channel_edits_do_not_clobber(reposi
     assert (await preferences.get("bob"))["feishu"] is True
     assert (await preferences.patch("alice", {"feishu": None}))["feishu"] is True
     assert (await preferences.get("alice"))["qq"] is False
-    # The actual local synthetic owner has no auth-users row. Do not fabricate
-    # a login account or disable production FK enforcement to store its choice.
+    # 本地合成人没有用户名。 不要编造登录账
+    # 户或禁用生产 FK 执行来存储其选择。
     assert (await preferences.patch("default", {"qq": False}))["qq"] is False
 
 
@@ -98,14 +98,14 @@ async def test_disable_cancels_pending_parked_claimed_and_group_but_not_other_ow
         row.status, row.claim_token = "sending", "old-claim"
     await preferences.patch("alice", {"feishu": False})
     await preferences.patch("alice", {"feishu": True})
-    # Opting in again must not resurrect the historical backlog.
+    # 选择再次进入绝不能使历史积压的重现。
     async with deliveries.session_factory() as session:
         for item in (pending, parked, claimed, group):
             row = await session.get(NotificationDeliveryRow, item["id"])
             assert (row.status, row.last_error, row.claim_token, row.attempts) == ("failed", "disabled_by_owner", None, 0)
         assert (await session.get(NotificationDeliveryRow, sent["id"])).status == "sent"
     assert {row["id"] for row in await deliveries.claim_due_deliveries(now=datetime.now(UTC), limit=20)} == {other_owner["id"], other_channel["id"]}
-    # A stale worker cannot overwrite the opt-out or enqueue another retry.
+    # 工人不能覆盖选择退出或重新排队。
     row = await deliveries.mark_failed(claimed["id"], claim_token="old-claim", error="temporary", count_attempt=False)
     assert row["status"] == "failed"
 
@@ -191,7 +191,7 @@ async def test_worker_rechecks_policy_after_summary_await_and_before_channel_dow
     item["run_id"] = "run"
     item["payload"] = {"version": 2, "run_status": "success"}
     item["status"] = "sending"
-    # Force a slow summary lookup to complete after the owner opts out.
+    # 强制一个缓缓的摘要搜索， 以在所有者选择退出后完成。
     sends = []
 
     async def summary(*args):
@@ -207,7 +207,7 @@ async def test_worker_rechecks_policy_after_summary_await_and_before_channel_dow
     worker = NotificationDeliveryWorker(delivery_repo=deliveries, resolve_channel=lambda _: Channel(), resolve_notification_preferences=preferences.get, resolve_run_summary=summary)
     await worker._deliver(item)
     assert sends == []
-    # A disabled recipient does not sit parked until the channel returns.
+    # 被禁用收件者在频道返回前不坐以待毙。
     late = await enqueue(deliveries, suffix="late")
     worker = NotificationDeliveryWorker(delivery_repo=deliveries, resolve_channel=lambda _: None, resolve_notification_preferences=preferences.get)
     await worker._deliver(late)
@@ -255,8 +255,8 @@ async def test_normal_finalization_enqueues_only_enabled_channels_and_no_qq_grou
             )
         session.add(ChannelConnectionRow(id="qq-group", owner_user_id="alice", provider="qq", status="connected", external_account_id="group-member", workspace_id="app:group:one", metadata_json={"chat_type": "group"}))
     await preferences.patch("alice", {provider: False})
-    # This is the production finalization observer and real transaction/outbox,
-    # not a duplicate of enqueue policy in a test-specific scheduler.
+    # 这是制作最终完成观察员和真正的交易/出柜，
+    # 而不是在测试特定调度器中重复的排队政策。
     service = ScheduledTaskService(task_repo=SimpleNamespace(), task_run_repo=SimpleNamespace(), launch_run=None, connection_repo=object(), notification_repo=deliveries, poll_interval_seconds=5, lease_seconds=30, max_concurrent_runs=1)
     task = SimpleNamespace(id="task", user_id="alice", title="Digest", origin_thread_id=None, notification_group_connection_id="feishu-group")
     occurrence = SimpleNamespace(id="occurrence", trigger="scheduled", status="success", run_id="run", error=None)
@@ -410,8 +410,8 @@ async def test_runtime_event_preferences_default_off_and_cancel_only_matching_ru
         payload={"source_kind": "human_input_request"},
     )
 
-    # Disabling `run_completed` cancels the pending runtime `run_completed` notice,
-    # but leaves scheduled-task `run_completed` and runtime `human_input_requested` untouched.
+    # 失效 `run_completed` 取消待发运行时 `run_completed` 通知，但未更改
+    # 预定任务 `run_completed` 和运行时 `human_input_requested`.
     await preferences.patch("alice", {"run_completed": False})
     async with deliveries.session_factory() as session:
         sched = await session.get(NotificationDeliveryRow, scheduled_row["id"])

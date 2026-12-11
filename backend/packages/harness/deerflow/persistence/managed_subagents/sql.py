@@ -73,8 +73,8 @@ class SqlManagedSubagentStore(ManagedSubagentStore):
 
     def signature(self) -> Hashable:
         with self._Session() as session:
-            # COUNT + MAX(updated_at) misses an update from a node whose clock
-            # trails the current maximum. Preserve each row's timestamp so any
-            # definition change invalidates peer-process registry snapshots.
+            # COUNT + MAX updated_at 错过了一
+            # 个节点的更新，该节点的时钟跟踪当前最大时数。保留每行的
+            # 时间戳，这样任何定义都会改变对等进程注册快照的无效性。
             rows = session.execute(select(ManagedSubagentRow.id, ManagedSubagentRow.updated_at).order_by(ManagedSubagentRow.id.asc())).all()
         return tuple((row_id, updated_at) for row_id, updated_at in rows)

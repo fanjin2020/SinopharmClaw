@@ -26,7 +26,7 @@ from deerflow.config.app_config import AppConfig, reset_app_config, set_app_conf
 from deerflow.trace_context import get_current_trace_id, request_trace_context
 
 # --------------------------------------------------------------------------
-# Scheduled tasks
+# 排定的任务
 # --------------------------------------------------------------------------
 
 
@@ -224,7 +224,7 @@ async def test_inbound_messages_are_handled_under_distinct_trace_scopes(tmp_path
 
 
 # --------------------------------------------------------------------------
-# Gateway run launchers
+# 网关运行中的发射器
 # --------------------------------------------------------------------------
 
 

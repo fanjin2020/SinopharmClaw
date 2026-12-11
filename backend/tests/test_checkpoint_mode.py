@@ -136,7 +136,7 @@ async def test_full_mode_accessor_rejects_real_delta_checkpoint_on_sqlite(tmp_pa
             as_node="seed",
         )
 
-        # Sanity: the seeded head really is a delta checkpoint.
+        # 出土的花序:被种子的花头真为三角地检查点。
         seeded = await saver.aget_tuple(config)
         assert checkpoint_metadata_uses_delta(seeded.metadata)
 

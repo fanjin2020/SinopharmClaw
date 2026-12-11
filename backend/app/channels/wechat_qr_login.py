@@ -165,8 +165,8 @@ class WechatQRLogin:
                     return session.response()
                 status = str(data.get("status", "")).strip().lower()
                 session.error = None
-                # Waits and IDC redirects do not acknowledge the submitted code.
-                # Keep sending it until WeChat accepts, rejects or ends the login.
+                # 等待和 IDC 重定向不确认提交的代码。
+                # 继续发送直到 WeChat 接受，拒绝或结束登录。
                 if status not in {"wait", "pending", "scaned_but_redirect"}:
                     session.verify_code = None
                 if status == "confirmed":
@@ -188,7 +188,7 @@ class WechatQRLogin:
                                 return session.response()
                         elif session.config.get("base_url"):
                             credentials["base_url"] = session.config["base_url"]
-                        # A partial restart must never be automatically repeated.
+                        # 绝对不能自动重复部分重启。
                         try:
                             session.provider = await apply(credentials)
                         except Exception as exc:
@@ -216,10 +216,10 @@ class WechatQRLogin:
                     session.status = "scanned"
                 elif status in {"wait", "pending"}:
                     if submitted_code:
-                        # Keep browser polling instead of asking for the code again.
+                        # 保持浏览器投票， 而不是再次要求代码。
                         session.status = "scanned"
                 else:
                     session.status, session.error = "failed", "invalid_response"
-                # Log normalized states only: never URLs, codes, tokens or upstream bodies.
+                # 日志正常化状态只:从不设置URL,代码，符号或上游正文。
                 logger.debug("WeChat QR login: status=%s error=%s", session.status, session.error)
                 return session.response()

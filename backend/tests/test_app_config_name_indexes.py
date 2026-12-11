@@ -36,8 +36,8 @@ def test_get_config_returns_none_for_missing():
 
 
 def test_get_config_first_match_wins_on_duplicate_names():
-    # Two models share a name; the index must return the FIRST, matching the
-    # previous next(...) scan.
+    # 两个模型共享一个名称。索引必须返回
+    # FIRST,匹配之前的下个(.)扫描。
     cfg = AppConfig.model_validate(
         {
             "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},

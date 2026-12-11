@@ -90,8 +90,8 @@ async def test_repair_preserves_clock_and_downgrade_keeps_ancestor_schema(tmp_pa
     try:
         await asyncio.to_thread(command.upgrade, cfg, PREVIOUS)
         async with engine.begin() as connection:
-            # Seed the published schema through columns that existed then;
-            # the current mapper includes newer nullable run verdict fields.
+            # 通过当时存在的栏目来播映已发表的计划;
+            # 当前的映射程序包括更新的无效运行判定字段。
             await connection.execute(
                 sa.text(
                     "INSERT INTO runs (run_id, thread_id, user_id, status, operation_kind, metadata_json, kwargs_json, "
@@ -102,8 +102,8 @@ async def test_repair_preserves_clock_and_downgrade_keeps_ancestor_schema(tmp_pa
                 )
             )
             await connection.execute(sa.text("UPDATE runs SET change_seq = 37"))
-            # The old repository's first write used to create this singleton;
-            # direct historical fixture seeding must include that persisted fact.
+            # 旧寄存器的首个写作用来创建这个单通;
+            # 直接的历史测试夹具出苗必须包括这个持续的事实。
             await connection.execute(sa.text("INSERT INTO run_change_clock (id, value) VALUES (1, 100) ON CONFLICT (id) DO UPDATE SET value = 100"))
         await bootstrap_schema(engine, backend="sqlite")
         await bootstrap_schema(engine, backend="sqlite")
@@ -113,8 +113,8 @@ async def test_repair_preserves_clock_and_downgrade_keeps_ancestor_schema(tmp_pa
             assert await connection.scalar(sa.text("SELECT change_seq FROM runs WHERE run_id = 'existing'")) == 37
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)
         await _assert_schema(engine)
-        # The previous application's run store must remain usable before any
-        # re-upgrade; a schema-only assertion would miss sequence resets.
+        # 以前的应用程序运行的存储在任何再升级前必须保
+        # 持可用。一个仅是计划性的断言会错过序列重排。
         assert await repo.start_run("existing")
         async with engine.connect() as connection:
             assert await connection.scalar(sa.text("SELECT change_seq FROM runs WHERE run_id = 'existing'")) == 101

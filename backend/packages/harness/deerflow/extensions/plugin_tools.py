@@ -36,7 +36,7 @@ def validate_schema(schema, *, tool=False):
         if plain.get("type") != "object":
             raise ValueError("Plugin schemas must describe objects")
 
-        # No reference resolution or network access during validation.
+        # 验证期间没有参考解析或网络访问。
         def check(value):
             if isinstance(value, dict):
                 if any(key in value for key in ("$ref", "$dynamicRef", "$recursiveRef")):
@@ -103,7 +103,7 @@ def _build_tool(source, plugin, declaration):
                 encoded = json.dumps(envelope, ensure_ascii=False, allow_nan=False)
                 if len(encoded.encode()) > 64 * 1024:
                     raise ToolException("Plugin result exceeds 64 KiB.")
-                # A JSON roundtrip detaches nested values retained by the handler.
+                # A JSON 由处理器所保留的圆形去盘巢值。
                 return result.content, json.loads(encoded)["artifact"]
             encoded = json.dumps(result, ensure_ascii=False, allow_nan=False)
             if len(encoded.encode()) > 64 * 1024:

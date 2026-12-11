@@ -40,7 +40,7 @@ for (const [label, settings] of [
         new Response(JSON.stringify([{ ...entry, settings }])),
       );
 
-    // pnpm typecheck verifies the discovery schema's inferred public contract.
+    // pnpm类型检查验证发现计划推断的公共合同。
     const discovered: FrontendContribution[] = await fetchFrontendExtensions();
 
     expect(discovered).toEqual([{ ...entry, settings }]);

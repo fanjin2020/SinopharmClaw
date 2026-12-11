@@ -34,7 +34,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCKERIGNORE = REPO_ROOT / ".dockerignore"
 
-# Host-local runtime and secret paths that must never enter the build context.
+# 东道-地运行时和绝不得入建背景的秘密路径。
 HOST_LOCAL_PATHS = [
     ".env",
     "backend/.env",
@@ -46,7 +46,7 @@ HOST_LOCAL_PATHS = [
     "backend/sandbox/some-thread/scratch.py",
 ]
 
-# Paths the build genuinely needs; the exclusions must not swallow them.
+# 推动真正的建设需要。排斥不得吞噬这些需要。
 BUILD_INPUT_PATHS = [
     ".env.example",
     "frontend/.env.example",

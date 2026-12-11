@@ -101,7 +101,7 @@ def _tool_name(data: dict[str, Any], role: str) -> str:
 
 
 def _connection_scope(data: dict[str, Any]) -> Literal["deployment", "personal"]:
-    # Older task rows predate personal connections and are deployment-owned.
+    # 更老的任务行早于个人联系，是部署自主的。
     scope = data.get("connection_scope", "deployment")
     if scope not in ("deployment", "personal"):
         raise McpTaskProtocolError("Task driver_data has an invalid connection scope")
@@ -183,9 +183,9 @@ class OrdinaryMcpTaskDriver:
             user_id=request.user_id,
             thread_id=request.thread_id,
             thread_incarnation=request.thread_incarnation,
-            # Submit alone is awaited inside the Agent run, so it is the one
-            # durable-task call that can carry the run's request-scoped
-            # credentials; status and cancel run after that run ended.
+            # 单提交在运行智能体中等待， 因此
+            # 它是可携带运行请求范围凭据的持久任
+            # 务呼叫。 运行结束后状态和取消。
             request_scoped_headers=True,
             connection_scope=_connection_scope(request.driver_data),
         )

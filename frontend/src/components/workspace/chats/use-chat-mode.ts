@@ -5,7 +5,7 @@ import { usePromptInputController } from "@/components/ai-elements/prompt-input"
 import { useI18n } from "@/core/i18n/hooks";
 
 /**
- * Hook to determine if the chat is in a specific mode based on URL parameters, and to set an initial prompt input value accordingly.
+ * Hook)根据 URL 参数确定聊天是否处于特定模式，并据此设定初始的即时输入值。
  */
 export function useSpecificChatMode() {
   const { t } = useI18n();

@@ -59,7 +59,7 @@ def langchain_to_openai_message(message: Any) -> dict:
                         },
                     }
                 )
-            # If no text content, set content to null per OpenAI spec
+            # 如果没有文本内容， 则将内容设置为 null / OpenAI spec
             result["content"] = content if (isinstance(content, list) and content) or (isinstance(content, str) and content) else None
             result["tool_calls"] = openai_tool_calls
         else:
@@ -67,7 +67,7 @@ def langchain_to_openai_message(message: Any) -> dict:
 
         return result
 
-    # user / system / unknown
+    # 用户/系统/未知
     return {"role": role, "content": content}
 
 

@@ -46,7 +46,7 @@ import sqlalchemy as sa
 
 from deerflow.persistence.migrations._helpers import safe_add_column, safe_drop_column
 
-# revision identifiers, used by Alembic.
+# 修订标识符，由 Alembic.
 revision: str = "0002_runs_token_usage"
 down_revision: str | Sequence[str] | None = "0001_baseline"
 branch_labels: str | Sequence[str] | None = None

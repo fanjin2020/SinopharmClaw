@@ -220,7 +220,7 @@ One async resolution per run, in the shared run-create path of `app/gateway/serv
 3. Build the pinned snapshot and write it under a new server-owned key:
 
 ```python
-# deerflow/runtime/context_keys.py
+# 鹿群/运行时间/ context_keys.py
 PROJECT_CONTEXT_KEY: Final[str] = "__deerflow_project_context"
 ```
 
@@ -229,7 +229,7 @@ PROJECT_CONTEXT_KEY: Final[str] = "__deerflow_project_context"
   "project_id": "…", "name": "…",
   "instructions": "…",
   "shelf": {"total": 7, "entries": [{"id","name","size_bytes","updated_at"}, …]},
-  "shelf_hash": "<hex>"          # sha256 over the rendered index (see below)
+  "shelf_hash": "<hex>"          # 指数的变动(见下文)
 }
 ```
 
@@ -274,9 +274,9 @@ The index reports exact `count`/`shown`, orders entries by `updated_at DESC, id 
 
 ```python
 content={"content_sha256": <hex | None>, "project_context_revision": <str | None>, "project_shelf_revision": <str | None>}
-# content_sha256: selected existing __memory message only; null when absent
-# project_context_revision: sha256(rendered <project> text), or null
-# project_shelf_revision: sha256(rendered <documents> text), or null
+# content_sha256: 只选择已选的 __ 邮件。 null 缺席时
+# project_context_revision:sha256(已交出的 " 项目 " 文本),或 null
+# project_shelf_revision:sha256(已交出的 " 文件 " 文本),或 null
 ```
 
 Project hashes describe the blocks actually supplied to the model. They are never compared to history and never stored in reminder `additional_kwargs`. Extend `record_memory_context` to accept nullable `content_sha256`; emit once at first model-request assembly after delivery is known whenever memory or either project block is supplied, including project-only runs without `__memory`. Later model calls in the run do not duplicate the event. Runs with no such context retain the no-event behavior. A failed assembly must not claim successful delivery; existing memory failures follow their configured policy. Readers accept older payloads without project fields.

@@ -13,7 +13,7 @@ from deerflow.skills.describe import (
 )
 from deerflow.skills.types import Skill, SkillCategory
 
-# ── Helpers ────────────────────────────────────────────────────────────────────
+# 帮助者
 
 
 def _make_skill(
@@ -50,7 +50,7 @@ def catalog(sample_skills: list[Skill]) -> SkillCatalog:
     return SkillCatalog(tuple(sample_skills))
 
 
-# ── _render_skill_metadata ────────────────────────────────────────────────────
+# {{{}已上交_skill_metadata}}{}。相关标识为 `_render_skill_metadata`。
 
 
 def test_render_metadata_format(sample_skills: list[Skill]):
@@ -215,7 +215,7 @@ def test_skill_index_names_are_sorted():
     section = get_skill_index_prompt_section(
         skill_names=frozenset({"z-skill", "a-skill", "m-skill"}),
     )
-    # Extract just the <skill_index> block content
+    # 仅提取 < skill_index > 块内容
     import re
 
     match = re.search(r"<skill_index>\n(.*?)\n</skill_index>", section, re.DOTALL)
@@ -225,19 +225,19 @@ def test_skill_index_names_are_sorted():
     assert names == sorted(names)
 
 
-# ── Integration: describe_skill tool invocation ───────────────────────────────
+# QQ 整合: describe_skill 工具引用 QQ
 
 
 def test_describe_tool_returns_command_with_tool_message(catalog: SkillCatalog):
     """describe_skill should return a Command with a ToolMessage."""
     tool = build_describe_skill_tool(catalog)
 
-    # Tools with InjectedToolCallId must be invoked with a full ToolCall dict
+    # 带有 InjectedToolCallId 的工具必须用完整的 ToolCall 命令来引用
     result = tool.invoke(
         {"args": {"name": "select:data-analysis"}, "name": "describe_skill", "type": "tool_call", "id": "test_call_123"},
     )
 
-    # Result is a Command wrapping a ToolMessage
+    # 结果是命令包 ToolMessage
     messages = result.update["messages"]
     assert len(messages) == 1
     msg = messages[0]
@@ -268,7 +268,7 @@ def test_describe_tool_select_uncapped():
     """select: must return ALL requested skills, not capped at MAX_RESULTS."""
     from deerflow.skills.catalog import MAX_QUERY_CHARS, MAX_RESULTS
 
-    # Build more skills than MAX_RESULTS so the cap would visibly truncate
+    # 培养比 MAX_RESULTS 更多的技能，所以帽子可以明显地切开
     many_skills = [_make_skill(f"skill-number-{i:02d}-with-a-longish-name") for i in range(MAX_RESULTS + 10)]
     big_catalog = SkillCatalog(tuple(many_skills))
     tool = build_describe_skill_tool(big_catalog)
@@ -283,7 +283,7 @@ def test_describe_tool_select_uncapped():
         assert s.name in content, f"select: truncated — {s.name} missing from result"
 
 
-# ── Explicitly empty allowed-tools ─────────────────────────────────────────────
+# 明确空出允许工具 {}
 
 
 def test_render_explicit_empty_allowed_tools_does_not_claim_all():
@@ -305,5 +305,5 @@ def test_rendered_allowed_tools_are_labeled_compatibility_metadata():
     restricted = _make_skill("locked-down", allowed_tools=("read_file",))
     rendered = _render_skill_metadata([restricted], "/mnt/skills")
     assert "Allowed tools (compatibility metadata, not enforced): read_file" in rendered
-    # The label makes clear the declaration does not restrict or grant tools.
+    # 标签表明声明不限制或授予工具。
     assert "not enforced" in rendered

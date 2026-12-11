@@ -111,8 +111,8 @@ async def test_cancelled_staging_drains_file_operation(tmp_path, monkeypatch, op
 
     def observe_cleanup(*args):
         if operation == "cleanup":
-            # Hold cleanup before the real close/unlink. The failure case
-            # raises from close only after releasing its real descriptor.
+            # 将清理保存在真实的关闭/ 解链接之前。 失败
+            # 的个案只有在释放其真实描述后才会从关闭开始。
             gated(lambda: None)
         return real_cleanup(*args)
 

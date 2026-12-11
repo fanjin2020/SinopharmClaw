@@ -44,17 +44,17 @@ models:
     api_base: https://api.z.ai/api/paas/v4
     api_key: $ZAI_API_KEY
     reasoning:
-      thinking: required            # unsupported | optional | required
-      on_disable_request: keep_enabled   # keep_enabled | reject (required only)
-      dialect: openai_extra_body    # auto | openai_extra_body | anthropic | vllm_chat_template | ollama | none
-      history: clear                # preserve | clear | omitted (provider default)
+      thinking: required            # 不支持的 QQ 选项需要 QQ
+      on_disable_request: keep_enabled   # keep_enabled QQ拒绝(仅需)
+      dialect: openai_extra_body    # 自动 QQ openai_extra_body 人类主义 vllm_chat_template | ollama | none
+      history: clear                # 保存 QQ 清晰 QQ 省略提供方默认值
       effort:
-        values: [low, high, max]    # provider vocabulary, in display order
-        default: high               # used when the caller does not choose (also background calls)
-        aliases:                    # DeerFlow generic value -> provider value
+        values: [low, high, max]    # 提供方词汇，按显示顺序排列
+        default: high               # 调用者不选择时使用( 也使用背景调用)
+        aliases:                    # DeerFlow 通用值 - > 提供方价值
           minimal: low
           medium: high
-        path: reasoning_effort      # where the value is serialized (dotted identifier path)
+        path: reasoning_effort      # 以序列方式排列值( 已点入标识符路径)
 ```
 
 Every key under `reasoning` except `thinking` is optional. `effort` omitted

@@ -64,33 +64,33 @@ from deerflow.sandbox.tools import (
 logger = logging.getLogger(__name__)
 
 READ_MARK_KEY = "deerflow_read_mark"
-#: Stamped on the error ToolMessage of a gate-blocked call: ``{"path", "tool"}``.
+#:被印在门口被锁的通电话错误上 ToolMessage ``{"path", "tool"}``.
 WRITE_BLOCK_KEY = "deerflow_write_block"
 
 _READ_TOOLS = frozenset({"read_file"})
 _GATED_WRITE_TOOLS = frozenset({"write_file", "str_replace"})
-# Payload arguments per gated tool — the bulk of a write call. Everything else
-# (path, description, flags) stays visible after a block.
+# 请求数据每个门上工具的参数——大部分是写出调用，
+# 其他所有(路径，描述，旗帜)在块后都保持可见。
 _PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     "write_file": ("content",),
     "str_replace": ("old_str", "new_str"),
 }
-# Deterministic for a given payload so repeated model calls keep the same
-# request prefix (prompt caching) instead of drifting.
+# 对给定请求数据的定型，所以重复的模型调用会保留
+# 相同的请求前缀(即时caching)而不会漂移。
 _ELIDED_PAYLOAD_TEMPLATE = "[payload elided: {chars} chars; this {tool_name} call was blocked by the read-before-write gate and nothing was written]"
 
-# AIO/E2B-style sandboxes convert read failures (including missing files)
-# into "Error: ..." strings instead of raising. Content with this prefix is
-# treated as "cannot inspect" — the gate fails open and no mark is stamped.
+# AIO / E2B -tyle 沙箱将读出失败(包括缺失的
+# 文件)转换为"错误:."字符串而不是提高。 带有这个前缀
+# 的内容被视作"不能检查"——大门没有打开，没有标记被盖章。
 _UNINSPECTABLE_CONTENT_PREFIX = "Error:"
 
 _BLOCK_MESSAGE = "Error: {tool_name} blocked — {path} already exists ({line_desc}) and you have not read its current version. Any write invalidates earlier reads, so re-read before every modification. {read_hint}"
 
 
-# Per-(scope, path) locks serializing gate check + tool execution. Same
-# WeakValueDictionary pattern as sandbox/file_operation_lock.py, but a
-# separate namespace: the tool-internal file lock only guards the mutation,
-# while this one also spans the authorization that precedes it.
+# per-(scope, path) 锁定序列化门检查 + 工具执行。
+# 模式与 sandbox/ file_operation_lock.py
+# 相同 WeakValueDictionary, 但单独命
+# 名空间: 工具内部文件锁只守护突变， 而这个也跨越了它之前的授权。
 class _GateLock:
     """Cross-thread gate whose async waiters never occupy executor workers."""
 
@@ -114,8 +114,8 @@ class _GateLock:
                 waiter: Future[None] = Future()
                 self._waiters.add(waiter)
             try:
-                # Each caller owns its signal, so cancellation cannot cancel
-                # another loop's waiter or leave an eventual lock acquisition.
+                # 每个呼叫者拥有它的信号，因此取消不能取消
+                # 另一个循环的服务员，或者留下最终的锁收购。
                 await asyncio.wrap_future(waiter)
             finally:
                 with self._condition:
@@ -129,10 +129,10 @@ class _GateLock:
             waiters = tuple(self._waiters)
             self._waiters.clear()
             self._condition.notify_all()
-        # Future callbacks can schedule work on other event loops. Notify after
-        # releasing the state lock, and tolerate a concurrent waiter cancellation.
-        # Wake everyone: a caller cancelled before re-acquiring must not leave
-        # the remaining waiters asleep on an unlocked gate.
+        # 未来的回调可以安排其他事件循环的工作。 释放状
+        # 态锁后通知， 并容忍同时取消服务员。 Name
+        # 唤醒大家:重新获得之前取消的呼叫者，不
+        # 得让剩下的服务员在一扇未解锁的门上入睡。
         for waiter in waiters:
             try:
                 waiter.set_result(None)
@@ -238,8 +238,8 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
                     with self._lock_for(request, path):
                         blocked = self._check_write_gate(request)
                         if blocked is not None:
-                            # Stamp deerflow_tool_meta so ToolProgressMiddleware can classify
-                            # the blocked write even though it bypasses ToolErrorHandlingMiddleware.
+                            # 印花 deerflow_tool_meta,所以 ToolProgressMiddleware
+                            # 可以将被封杀的书写进行分类，即使它绕过 ToolErrorHandlingMiddleware.
                             return normalize_tool_result(blocked)
                         return handler(request)
             except SandboxAuthorizationError as exc:
@@ -316,7 +316,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
         )
         return stamp_exception_meta(message, f"{exc.__class__.__name__}: {detail}")
 
-    # -- locking ---------------------------------------------------------
+    # --锁取 -- --"入"出"入"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"
 
     def _lock_for(self, request: ToolCallRequest, path: str) -> _GateLock:
         return _get_gate_lock(self._lock_scope(request), _normalize_mark_path(path))
@@ -340,7 +340,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
                     return sandbox_id
         return "global"
 
-    # -- gate ----------------------------------------------------------
+    # ——出门--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _check_write_gate(self, request: ToolCallRequest) -> ToolMessage | None:
         tool_call = request.tool_call
@@ -350,7 +350,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
         try:
             current = self._content_reader(request.runtime, path)
         except FileNotFoundError:
-            # write_file creates the file; str_replace surfaces its own error.
+            # write_file 创建文件。 str_replace 显示自己的错误。
             return None
         except SandboxAuthorizationError:
             raise
@@ -358,22 +358,22 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
             logger.warning("read-before-write gate could not inspect %r; allowing the write (fail-open)", path, exc_info=True)
             return None
         if current.startswith(_UNINSPECTABLE_CONTENT_PREFIX):
-            # Error-string sandbox read channel (AIO/E2B): "missing" and
-            # "unreadable" are indistinguishable here, so fail open — creation
-            # proceeds and genuine failures surface from the tool itself.
+            # 出错-字符串沙箱读取道 AIO / E2B:"失
+            # 差"和"不可读"在这里是无法分辨的，所以失败时允许
+            # 访问——创建收益和真正的失败与工具本身相去相去。
             logger.debug("read-before-write gate got an error-string read for %r; allowing the write (fail-open)", path)
             return None
         norm_path = _normalize_mark_path(path)
         if self._latest_mark_hash(request.state, norm_path) == _content_hash(current):
             return None
         tool_name = str(tool_call.get("name", "write"))
-        # count_file_lines matches LocalSandbox.read_file line numbering and the
-        # truncation-marker formula in _truncate_read_file_output, so the number
-        # reported here agrees with start_line/end_line the model can pass back.
+        # count_file_lines 匹配 LocalSandbox. read_file
+        # 行号与出站时间的通缩-标记公式在_truncate_read_file_output中，因
+        # 此这里所报的数字与 start_line / end_line 相符合，该模式可以回放。
         line_count = count_file_lines(current)
         line_desc = f"{line_count} line" if line_count == 1 else f"{line_count} lines"
         if line_count == 0:
-            # Empty file: there is nothing to range-read; keep the hint simple.
+            # 空文件: 区域读取没有问题。 提示要简单。
             read_hint = "Call read_file on it first, check what is already there, then retry."
         else:
             start = max(1, line_count - 29)
@@ -385,10 +385,10 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
             status="error",
             additional_kwargs={
                 WRITE_BLOCK_KEY: {"path": norm_path, "tool": tool_name},
-                # Pre-stamp gate metadata so normalize_tool_result's text heuristics
-                # cannot misclassify a numeric line count (e.g. 401, 403, 500) as an
-                # HTTP error code.  normalize_tool_message returns early when an
-                # existing TOOL_META_KEY entry is found (idempotency guard).
+                # 封口前门元数据这么说 normalize_tool_result文本时速
+                # 不能错误分类一个数值行数(e.g. 401, 403, 500))作为。
+                # HTTP 错误代码。 normalize_tool_message 当存
+                # 在时返回早期 TOOL_META_KEY 找到条目( 编号:幂等性警卫。
                 TOOL_META_KEY: {
                     "status": "error",
                     "error_type": None,
@@ -422,7 +422,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
                 return mark_hash if isinstance(mark_hash, str) else None
         return None
 
-    # -- model-bound payload elision --------------------------------------
+    # --型号为请求数据平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-
 
     @override
     def wrap_model_call(
@@ -438,7 +438,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelCallResult:
-        # Pure in-memory rewrite: no sandbox or file I/O, so it stays on the loop.
+        # 纯入宫重写:没有沙箱或文件一/O,所以它会留在回环上。
         return await handler(self._elide_blocked_payloads(request))
 
     def _elide_blocked_payloads(self, request: ModelRequest) -> ModelRequest:
@@ -452,7 +452,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
             return request
         return request.override(messages=patched)
 
-    # -- mark stamping ---------------------------------------------------
+    # ——标记印记 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _attach_read_mark(self, request: ToolCallRequest, result: ToolMessage | Command) -> None:
         path = self._requested_path(request)
@@ -465,13 +465,13 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
             return
         if message.status == "error":
             return
-        # In-band contract errors (invalid range, start_line exceeds file length, etc.)
-        # are returned with status="success" by LangChain even though the model received
-        # no real file content. Stamping a hash in that case would open the write gate
-        # for files the model has never actually read — the root cause of issue #6019.
-        # READ_FILE_EMPTY is a successful read of an empty file or a valid range
-        # containing only blank lines. Like any successful ranged read, it stamps
-        # the current full-file hash and can satisfy the gate.
+        # 带内合同出错(无效范围， start_line 超过文
+        # 件长度等)由 LangChain 以状态="成功"来返
+        # 回，尽管模型没有收到真实的文件内容。 印出散列将打开模
+        # 型从未实际读过的文件的写出门——问题的根源#6019.
+        # READ_FILE_EMPTY 是空文件或仅包含空
+        # 白行的有效区域的成功读取。它像任何成功的读取范围
+        # 一样，会印出当前文件的全散列并能够满足大门的要求。
         tool_content = message.content if isinstance(message.content, str) else ""
         if tool_content.strip() in READ_FILE_NO_CONTENT_RESULTS - {READ_FILE_EMPTY}:
             logger.debug(
@@ -503,13 +503,13 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
             if isinstance(messages, ToolMessage):
                 messages = [messages]
             if isinstance(messages, (list, tuple)):
-                # Command updates may include other calls' results. They are not
-                # evidence that this read succeeded and must never receive its mark.
+                # 命令更新可能包含其他调用的结果。 它们不
+                # 是此读取成功的证据， 绝不能收到它的标记。
                 return next((message for message in reversed(messages) if isinstance(message, ToolMessage) and message.tool_call_id == tool_call_id), None)
         return None
 
 
-# -- blocked payload elision (policy) -----------------------------------------
+# --被封请求数据去除(政策) -- --.
 
 
 def elide_blocked_write_payloads(messages: list[Any], *, min_chars: int) -> list[Any] | None:

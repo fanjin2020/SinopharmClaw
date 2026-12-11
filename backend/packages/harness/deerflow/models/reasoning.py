@@ -36,11 +36,11 @@ ReasoningDialect = Literal["auto", "openai_extra_body", "anthropic", "vllm_chat_
 ReasoningHistory = Literal["preserve", "clear"]
 ContractSource = Literal["legacy", "contract"]
 
-#: The vocabulary DeerFlow's generic UI and per-agent defaults emit. Legacy
-#: profiles advertise exactly this set so the frontend keeps its old choices.
+#:词汇 DeerFlow 的通称 UI 和每代理默认会出出。
+#Legacy:剖面图完全广告此集，使前端保持了旧的选择。
 GENERIC_EFFORT_VALUES: tuple[str, ...] = ("minimal", "low", "medium", "high")
 
-#: Constructor keyword the OpenAI-compatible clients accept for effort.
+#: 构造器关键字， OpenAI 兼容客户端接受工作。
 DEFAULT_EFFORT_PATH = "reasoning_effort"
 
 
@@ -171,8 +171,8 @@ def resolve_reasoning_request(contract: ReasoningContract, *, thinking_enabled: 
     elif reasoning_effort is None:
         effective_effort = effort.default
     elif not isinstance(reasoning_effort, str):
-        # Only string tokens can be matched against a vocabulary; anything else
-        # is an invalid request and falls back like an unknown value.
+        # 只有字符串符可以和词汇相匹配。其他的
+        # 都是无效的请求，并像未知值一样倒回。
         adjustments.append("effort_unsupported_value")
         effective_effort = effort.default
     elif reasoning_effort in effort.values:

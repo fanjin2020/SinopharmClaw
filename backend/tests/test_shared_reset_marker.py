@@ -119,7 +119,7 @@ def test_two_processes_share_one_marker(config_path: Path) -> None:
     process_a = _tracker(marker, config_path, clock)
     process_b = _tracker(marker, config_path, clock)
 
-    # Both processes adopt the current state (no marker yet) without a reset.
+    # 这两个过程都采用当前状态(尚未有标记),而不重设。
     assert process_a.poll() is None
     assert process_b.poll() is None
 

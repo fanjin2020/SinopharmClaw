@@ -26,7 +26,7 @@ from test_mcp_cache_reconciliation import reconciler  # noqa: F401 - fixture re-
 from deerflow.client import DeerFlowClient, StreamEvent
 from deerflow.config.app_config import AppConfig
 
-# Load .env from project root (for OPENAI_API_KEY etc.)
+# 从工程根装入.env(用于 OPENAI_API_KEY 等)
 load_dotenv(os.path.join(os.path.dirname(__file__), "../../.env"))
 
 # ---------------------------------------------------------------------------
@@ -40,7 +40,7 @@ requires_llm = pytest.mark.skipif(
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -87,7 +87,7 @@ def _make_e2e_config() -> AppConfig:
 
 
 # ---------------------------------------------------------------------------
-# Fixtures
+# 测试夹具
 # ---------------------------------------------------------------------------
 
 
@@ -102,7 +102,7 @@ def e2e_env(tmp_path, monkeypatch):
     - Title/memory/summarization disabled to avoid extra LLM calls
     - AppConfig built programmatically (avoids config.yaml param-name issues)
     """
-    # 1. Filesystem isolation
+    # 1. 文件系统隔离
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setenv(
         "DEER_FLOW_PROJECT_ROOT",
@@ -111,10 +111,10 @@ def e2e_env(tmp_path, monkeypatch):
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     monkeypatch.setattr("deerflow.sandbox.sandbox_provider._default_sandbox_provider", None)
 
-    # 2. Inject a clean AppConfig. We must reset _app_config to None BEFORE
-    # calling _make_e2e_config() because AppConfig() constructor misbehaves when
-    # a disk config is already cached: it returns the cached model list instead
-    # of the provided one. Clearing first ensures the test config is correct.
+    # 2. 注入干净的 AppConfig我们必须重新设置 _app_config 改
+    # 为: None BEFORE 电话 _make_e2e_config( )
+    # 因为 AppConfig() 当磁盘配置已被缓存时， 构造器行为不当 :
+    # 它返回已缓存的模型列表而不是所提供的列表。 清空首先确保测试配置正确。
     monkeypatch.setattr("deerflow.config.app_config._app_config", None)
     monkeypatch.setattr("deerflow.config.app_config._app_config_is_custom", False)
     config = _make_e2e_config()
@@ -122,12 +122,12 @@ def e2e_env(tmp_path, monkeypatch):
     monkeypatch.setattr("deerflow.config.app_config._app_config_is_custom", True)
     monkeypatch.setattr("deerflow.client.get_app_config", lambda: config)
 
-    # 3. Disable title generation (extra LLM call, non-deterministic)
+    # 3. 禁用标题生成( extra LLM call, 非定型)
     from deerflow.config.title_config import TitleConfig
 
     monkeypatch.setattr("deerflow.config.title_config._title_config", TitleConfig(enabled=False))
 
-    # 4. Disable memory queueing (avoids background threads & file writes)
+    # 4. 禁用记忆队列( 避免背景会话文件写入)
     from deerflow.config.memory_config import MemoryConfig
 
     monkeypatch.setattr(
@@ -135,16 +135,16 @@ def e2e_env(tmp_path, monkeypatch):
         lambda: MemoryConfig(enabled=False),
     )
 
-    # 5. Ensure summarization is off (default, but be explicit)
+    # 5. 确保总和取消(默认但明确)
     from deerflow.config.summarization_config import SummarizationConfig
 
     monkeypatch.setattr("deerflow.config.summarization_config._summarization_config", SummarizationConfig(enabled=False))
 
-    # 6. Exclude TitleMiddleware from the chain.
-    #    It triggers an extra LLM call to generate a thread title, which adds
-    #    non-determinism and cost to E2E tests (title generation is already
-    #    disabled via TitleConfig above, but the middleware still participates
-    #    in the chain and can interfere with event ordering).
+    # 6. 将 TitleMiddleware 从链中排除。
+    #    它触发了额外的 LLM 呼叫生成会话标题，它
+    #    增加了非定型和成本到 E2E 测试(标题生成
+    #    已经通过上文 TitleConfig 被禁用),
+    #    但中间软件仍然参与链条，可以干扰事件命令。
     from deerflow.agents.lead_agent.agent import build_middlewares as _original_build_middlewares
     from deerflow.agents.middlewares.title_middleware import TitleMiddleware
 
@@ -164,7 +164,7 @@ def client(e2e_env):
 
 
 # ---------------------------------------------------------------------------
-# Step 2: Basic streaming (requires LLM)
+# 第2步:基本流线(要求 LLM )
 # ---------------------------------------------------------------------------
 
 
@@ -205,7 +205,7 @@ class TestBasicChat:
                 assert "messages" in event.data
                 assert "artifacts" in event.data
             elif event.type == "end":
-                # end event may contain usage stats after token tracking was added
+                # 终端事件可能包含在添加了符号跟踪后使用的统计
                 assert isinstance(event.data, dict)
 
     @requires_llm
@@ -214,18 +214,18 @@ class TestBasicChat:
         tid = str(uuid.uuid4())
 
         r1 = client.chat("Remember the number 42", thread_id=tid)
-        # Reset so agent is recreated (simulates no cross-turn state)
+        # 重置为智能体重制( 模拟无倒转状态)
         client.reset_agent()
         r2 = client.chat("What number did I say?", thread_id=tid)
 
-        # Without a checkpointer the second call has no memory of the first.
-        # We can't assert exact content, but both should be non-empty.
+        # 没有了检查点存储器，第二次呼叫就没有了记忆第一次呼叫。
+        # 我们不能断言确切的内容，但两者都应该是非空的。
         assert isinstance(r1, str) and len(r1) > 0
         assert isinstance(r2, str) and len(r2) > 0
 
 
 # ---------------------------------------------------------------------------
-# Step 3: Tool call flow (requires LLM)
+# 第3步: 工具调用流量(要求 LLM )
 # ---------------------------------------------------------------------------
 
 
@@ -235,13 +235,13 @@ class TestToolCallFlow:
     @requires_llm
     def test_tool_call_produces_events(self, client):
         """When the LLM decides to use a tool, we see tool call + result events."""
-        # Give a clear instruction that forces a tool call
+        # 明确指示强制a工具调用
         events = list(client.stream("Use the bash tool to run: echo hello_e2e_test"))
 
         types = [e.type for e in events]
         assert types[-1] == "end"
 
-        # Should have at least one tool call event
+        # 至少有一个工具调用事件
         tool_call_events = [e for e in events if e.type == "messages-tuple" and e.data.get("tool_calls")]
         tool_result_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "tool"]
         assert len(tool_call_events) >= 1, "Expected at least one tool_call event"
@@ -261,7 +261,7 @@ class TestToolCallFlow:
 
 
 # ---------------------------------------------------------------------------
-# Step 4: File upload integration (no LLM needed for most)
+# 第4步:文件上传集成(大多数需要 LLM )
 # ---------------------------------------------------------------------------
 
 
@@ -282,7 +282,7 @@ class TestFileUploadIntegration:
         assert len(result["files"]) == 1
         assert result["files"][0]["filename"] == "readme.txt"
 
-        # Physically exists
+        # 物理存在
         from deerflow.config.paths import get_paths
         from deerflow.runtime.user_context import get_effective_user_id
 
@@ -339,13 +339,13 @@ class TestFileUploadIntegration:
         tid = str(uuid.uuid4())
 
         c.upload_files(tid, [test_file])
-        # Chat — the middleware should inject <current_uploads> context
+        # 聊天——中间软件应注入 < current_uploads > 上下文
         response = c.chat("What files are available?", thread_id=tid)
         assert isinstance(response, str) and len(response) > 0
 
 
 # ---------------------------------------------------------------------------
-# Step 5: Lifecycle and configuration (no LLM needed)
+# 第5步:寿命周期和配置(无(需要 LLM )
 # ---------------------------------------------------------------------------
 
 
@@ -358,18 +358,18 @@ class TestLifecycleAndConfig:
         list(client.stream("hi"))
         key1 = client._agent_config_key
 
-        # Stream with a different config override
+        # 以不同的配置覆盖来流出
         client.reset_agent()
         list(client.stream("hi", thinking_enabled=True))
         key2 = client._agent_config_key
 
-        # thinking_enabled changed: False → True → keys differ
+        # thinking_enabled 更改: False → True → 键不同
         assert key1 != key2
 
     def test_reset_agent_clears_state(self, e2e_env):
         """reset_agent() sets the internal agent to None."""
         c = DeerFlowClient(checkpointer=None, thinking_enabled=False)
-        # Before any call, agent is None
+        # 任何电话之前， 智能体是 None
         assert c._agent is None
 
         c.reset_agent()
@@ -402,7 +402,7 @@ class TestLifecycleAndConfig:
 
 
 # ---------------------------------------------------------------------------
-# Step 6: Middleware chain verification (requires LLM)
+# 步骤6:中件链核查(要求 LLM ).
 # ---------------------------------------------------------------------------
 
 
@@ -415,12 +415,12 @@ class TestMiddlewareChain:
         tid = str(uuid.uuid4())
         events = list(client.stream("hi", thread_id=tid))
 
-        # The values event should contain messages
+        # 值事件应包含信件
         values_events = [e for e in events if e.type == "values"]
         assert len(values_events) >= 1
 
-        # ThreadDataMiddleware should have set paths in the state.
-        # We verify the paths singleton can resolve the thread dir.
+        # ThreadDataMiddleware 应该已经设置了州道。
+        # 我们验证Singleton的路径可以解决会话 dir.
         from deerflow.config.paths import get_paths
 
         thread_dir = get_paths().thread_dir(tid)
@@ -434,13 +434,13 @@ class TestMiddlewareChain:
 
         types = [e.type for e in events]
         assert types[-1] == "end"
-        # Should have at least one AI response
+        # 至少应有一个 AI 答复
         ai_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai"]
         assert len(ai_events) >= 1
 
 
 # ---------------------------------------------------------------------------
-# Step 7: Error and boundary conditions
+# 步骤7:错误和边界条件
 # ---------------------------------------------------------------------------
 
 
@@ -457,7 +457,7 @@ class TestErrorAndBoundary:
         """Deleting a file that doesn't exist raises FileNotFoundError."""
         c = DeerFlowClient(checkpointer=None, thinking_enabled=False)
         tid = str(uuid.uuid4())
-        # Ensure the uploads dir exists first
+        # 确保上传目录先存在
         c.list_uploads(tid)
         with pytest.raises(FileNotFoundError):
             c.delete_upload(tid, "ghost.txt")
@@ -485,7 +485,7 @@ class TestErrorAndBoundary:
 
 
 # ---------------------------------------------------------------------------
-# Step 8: Artifact access (no LLM needed)
+# 第8步:人工接触(无 LLM 需要)
 # ---------------------------------------------------------------------------
 
 
@@ -500,7 +500,7 @@ class TestArtifactAccess:
         c = DeerFlowClient(checkpointer=None, thinking_enabled=False)
         tid = str(uuid.uuid4())
 
-        # Create an output file in the thread's outputs directory
+        # 在会话输出目录中创建输出文件
         outputs_dir = get_paths().sandbox_outputs_dir(tid, user_id=get_effective_user_id())
         outputs_dir.mkdir(parents=True, exist_ok=True)
         (outputs_dir / "result.txt").write_text("hello artifact")
@@ -540,7 +540,7 @@ class TestArtifactAccess:
 
 
 # ---------------------------------------------------------------------------
-# Step 9: Skill installation (no LLM needed)
+# 步骤9:技能安装(无(需要 LLM )
 # ---------------------------------------------------------------------------
 
 
@@ -609,7 +609,7 @@ class TestSkillInstallation:
     def test_install_skill_invalid_extension(self, e2e_env, tmp_path):
         """A file without .skill extension is rejected."""
         bad_file = tmp_path / "not_a_skill.zip"
-        bad_file.write_bytes(b"PK\x03\x04")  # ZIP magic bytes
+        bad_file.write_bytes(b"PK\x03\x04")  # ZIP 魔法字节
         c = DeerFlowClient(checkpointer=None, thinking_enabled=False)
         with pytest.raises(ValueError, match=".skill extension"):
             c.install_skill(bad_file)
@@ -637,7 +637,7 @@ class TestSkillInstallation:
 
 
 # ---------------------------------------------------------------------------
-# Step 10: Configuration management (no LLM needed)
+# 步骤10:配置管理(无(需要 LLM )
 # ---------------------------------------------------------------------------
 
 
@@ -674,13 +674,13 @@ class TestConfigManagement:
         result = c.list_skills()
         assert "skills" in result
         assert isinstance(result["skills"], list)
-        # The real skills/ directory should have some public skills
+        # 真正的技能/目录应具有一些公共技能
         assert len(result["skills"]) > 0
 
     def test_get_skill_found(self, e2e_env):
         """get_skill() returns skill info for a known public skill."""
         c = DeerFlowClient(checkpointer=None, thinking_enabled=False)
-        # 'deep-research' is a built-in public skill
+        # "深究"是内在的公众技能
         skill = c.get_skill("deep-research")
         if skill is not None:
             assert skill["name"] == "deep-research"
@@ -701,29 +701,29 @@ class TestConfigManagement:
 
     def test_update_mcp_config_writes_and_invalidates(self, e2e_env, reconciler, tmp_path, monkeypatch):  # noqa: F811 - imported fixture
         """update_mcp_config() writes extensions_config.json and invalidates the agent."""
-        # Set up a writable extensions_config.json
+        # 设置可写 extensions_config.json
         config_file = tmp_path / "extensions_config.json"
         config_file.write_text(json.dumps({"mcpServers": {}, "skills": {}, "middlewares": ["pkg:Middleware"]}))
         monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(config_file))
 
-        # Force reload so the singleton picks up our test file
+        # 强制重装，所以单通取取我们的测试文件
         from deerflow.config.extensions_config import reload_extensions_config
 
         reload_extensions_config()
 
         c = DeerFlowClient(checkpointer=None, thinking_enabled=False)
-        # Simulate a cached agent
+        # 模拟缓存智能体
         c._agent = "fake-agent-placeholder"
         c._agent_config_key = ("a", "b", "c", "d")
 
         result = c.update_mcp_config({"test-server": {"enabled": True, "type": "stdio", "command": "echo"}})
         assert "mcp_servers" in result
 
-        # Agent should be invalidated
+        # 智能体应作废
         assert c._agent is None
         assert c._agent_config_key is None
 
-        # File should be written
+        # 文件应当写入
         written = json.loads(config_file.read_text())
         assert "test-server" in written["mcpServers"]
         assert written["middlewares"] == ["pkg:Middleware"]
@@ -742,7 +742,7 @@ class TestConfigManagement:
         c._agent = "fake-agent-placeholder"
         c._agent_config_key = ("a", "b", "c", "d")
 
-        # Use a real skill name from the public skills directory
+        # 使用公共技能目录中的真实技能名称
         skills = c.list_skills()
         if not skills["skills"]:
             pytest.skip("No skills available for testing")
@@ -754,7 +754,7 @@ class TestConfigManagement:
         written = json.loads(config_file.read_text())
         assert written["middlewares"] == ["pkg:Middleware"]
 
-        # Agent should be invalidated
+        # 智能体应作废
         assert c._agent is None
         assert c._agent_config_key is None
 
@@ -774,7 +774,7 @@ class TestConfigManagement:
 
 
 # ---------------------------------------------------------------------------
-# Step 11: Memory access (no LLM needed)
+# 步骤11: 记忆访问(无 LLM 需要)
 # ---------------------------------------------------------------------------
 
 

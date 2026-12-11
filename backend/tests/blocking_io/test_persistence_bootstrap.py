@@ -59,17 +59,17 @@ async def test_bootstrap_offloads_alembic_stamp_and_upgrade(monkeypatch: pytest.
 
     monkeypatch.setattr(bootstrap_mod.asyncio, "to_thread", spy_to_thread)
 
-    # Use a real SQLite DB so alembic actually runs metadata parsing, stamp,
-    # and upgrade.
+    # 用真 SQLite DB,所以阿含比
+    # 克实际上运行元数据解析，盖章，并升级。
     db_path = tmp_path / "spy.db"
     engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
     try:
-        # Empty branch -> create_all + stamp head. ``_stamp`` must be offloaded.
+        # 空分行 - > create_all +印花头。 ``_stamp`` 必须卸载。
         await bootstrap_mod.bootstrap_schema(engine, backend="sqlite")
         assert "_get_revision_metadata" in seen, f"migration metadata parsing not offloaded; saw: {seen}"
         assert "_stamp" in seen, f"_stamp not offloaded; saw: {seen}"
 
-        # Re-run -> versioned branch -> upgrade head (no-op at head). ``_upgrade`` must be offloaded.
+        # 重跑 - > 版本分支 - > 升级头(头部为无-op). ``_upgrade`` 必须是卸载。
         seen.clear()
         await bootstrap_mod.bootstrap_schema(engine, backend="sqlite")
         assert "_get_revision_metadata" in seen, f"migration metadata parsing not offloaded; saw: {seen}"

@@ -1,5 +1,5 @@
-<!-- Authored by @zhfeng, discussed in https://github.com/bytedance/deer-flow/issues/4063.
-     Added to the PR per @WillemJiang's request for design tracking. -->
+<!-- 作者:@zhfeng,讨论于 https://github.com/bytedance/deer-flow/issues/4063.
+     添加到" PR "/" WillemJiang "设计跟踪请求中。 -->
 
 > **实施连续性要求：** 每个阶段的 PR 都必须阅读并更新
 > [可插拔授权系统实施记录](2026-07-10-pluggable-authorization-implementation-notes.md)。
@@ -74,10 +74,10 @@ All tools are merged in `get_available_tools()` (`deerflow/tools/tools.py:44`): 
 
 ```python
 raw_tools = get_available_tools(...)
-filtered = filter_tools_by_skill_allowed_tools(raw_tools + extra_tools, skills, ...)  # name allowlist from skills
+filtered = filter_tools_by_skill_allowed_tools(raw_tools + extra_tools, skills, ...)  # 技能名称许可列表
 if non_interactive:
     filtered = [t for t in filtered if t.name not in _NON_INTERACTIVE_DISABLED_TOOL_NAMES]
-final_tools, setup = assemble_deferred_tools(filtered, enabled=...)   # deferred catalog built from `filtered`
+final_tools, setup = assemble_deferred_tools(filtered, enabled=...)   # 延期目录从 `filtered` 中构建
 ```
 
 The skill filter (`skills/tool_policy.py:42`) is the **exact pattern** a role filter should mirror: a name-set intersection. Crucially, `assemble_deferred_tools` builds the `tool_search` catalog from the *post-filter* list (`tool_search.py:182`), so anything removed before this point can never be promoted back. **This is the fail-closed insertion point.**
@@ -188,7 +188,7 @@ The maintainer's first ask: *“梳理相关的资源与权限的管理映射关
 Lives in a new package `deerflow/authz/` (harness), mirroring `deerflow/guardrails/`.
 
 ```python
-# deerflow/authz/provider.py
+# 鹿群/亚特克人/ provider.py
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
@@ -197,20 +197,20 @@ from typing import Any, Protocol, runtime_checkable
 class Principal:
     """The actor. Built once per run from request.state.user + context."""
     user_id: str | None = None
-    role: str | None = None              # system_role today; provider may map richer
+    role: str | None = None              # system_role 今天。提供方可能绘制更丰富的地图
     oauth_provider: str | None = None
     oauth_id: str | None = None
-    channel_user_id: str | None = None   # IM sender (distinct from connection owner)
-    is_internal: bool = False            # internal/system caller
-    attributes: dict[str, Any] = field(default_factory=dict)  # extensible: dept, team, quota…
+    channel_user_id: str | None = None   # IM 发送器( 与连接所有者区分)
+    is_internal: bool = False            # 内部/系统呼叫器
+    attributes: dict[str, Any] = field(default_factory=dict)  # 延伸: 分级、团队、配额...
 
 @dataclass
 class AuthzRequest:
     principal: Principal
-    resource: str        # "tool" | "model" | "skill" | "sandbox" | "mcp_server" | "thread" | "route" | …
-    action: str          # "call" | "list" | "use" | "activate" | "execute" | "read" | "write" | "delete" | "manage"
-    target: str          # resource id: tool name, model name, skill name, "route:threads:read", …
-    context: dict[str, Any] = field(default_factory=dict)  # thread_id, run_id, tool args, …
+    resource: str        # "工具""模""技能"""""""""".沙箱" | "mcp_server" | "会话"""行""行"".
+    action: str          # "呼叫""名单""使用""激活""执行""读取""写出""删除""管理".
+    target: str          # 资源 id:工具名，模型名，技能名,"路由: 会话:已读",.
+    context: dict[str, Any] = field(default_factory=dict)  # thread_id, run_id, 工具参数,.
 
 @dataclass
 class AuthzReason:
@@ -240,9 +240,9 @@ class AuthorizationProvider(Protocol):
     async def aauthorize(self, request: AuthzRequest) -> AuthzDecision:
         ...
 
-    # Layer 1: batch visibility filter. Default = "delegate to authorize per item"
-    # (correct but slow). Providers with a static role→resource map override
-    # this for O(1) assembly-time filtering and fail-closed visibility.
+    # 第1层: 批量能见度过滤器。 默认 = "删除授权每个
+    # 项目"(正确而慢) 提供方有静态角色-资源映射覆盖此功能，
+    # 用于 O(1) 组装时间能见度过滤和故障闭塞能见度。
     def filter_resources(
         self, principal: Principal, resource_type: str, candidates: list[str],
     ) -> list[str]: ...
@@ -264,7 +264,7 @@ class AuthorizationProvider(Protocol):
 We do **not** write a new middleware. `GuardrailMiddleware` already does everything Layer 2 needs: per-call hook, fail-closed, audit, error `ToolMessage`, sync+async. We add one thin adapter that presents an `AuthorizationProvider` as a `GuardrailProvider`:
 
 ```python
-# deerflow/authz/adapter.py
+# 鹿群/亚特克人/ adapter.py
 class GuardrailAuthorizationAdapter:
     """Adapt an AuthorizationProvider to the GuardrailProvider Protocol.
 
@@ -387,22 +387,22 @@ Mirrors the `guardrails` section exactly (`config.example.yaml:1786`):
 
 ```yaml
 # ============================================================================
-# Authorization Configuration
+# 授权配置
 # ============================================================================
-# Optional fine-grained, role-based authorization. When enabled, a pluggable
-# AuthorizationProvider decides what each role may call/use/see. Two layers
-# are enforced from one policy: assembly-time capability filtering (tools the
-# agent can never see) and run-time execution deny (reuses GuardrailMiddleware).
-# See docs/plans/2026-07-10-pluggable-authorization-rfc.md.
+# 可选的精细配置，基于角色的授权。 启用时， 一个可插件
+# AuthorizationProvider 决定每个角色的名词/ 使用/ 见。 从一个
+# 政策中强制执行两个层次: 装配时间能力过滤智能体永远看不到的工具) 和运
+# 行时间执行拒绝( 重新使用 GuardrailMiddleware )。
+# 见Docs/plans/ 2026-07-10-pluggable-authorization-rfc.md.
 
 authorization:
   enabled: false
-  fail_closed: true            # block on provider error / unresolved identity
-  default_role: user           # applied when user_role is None (unbound IM channels)
+  fail_closed: true            # 块在提供方上错误/ 未解决的身份
+  default_role: user           # 应用时 user_role 实值 None (无约束) IM 频道)
   provider:
     use: deerflow.authz.rbac:RbacAuthorizationProvider
     config:
-      # role -> resource policy. "*" = all. Omitted resource type = unaffected.
+      # 作用 - > 资源策略。 "*" = 全部。Oncent资源类型=未受影响。
       roles:
         admin:
           tools:  {allow: "*"}
@@ -419,20 +419,20 @@ authorization:
           models: {allow: ["gpt-4o-mini"]}
           sandbox: {allow: false}
           skills: {allow: []}
-        internal:               # IM channel workers / scheduler
+        internal:               # IM 频道工人 / 调度器
           tools:  {allow: "*", deny: ["update_agent"]}
           models: {allow: ["claude-sonnet-4-6"]}
           sandbox: {allow: true}
-      # Optional: derive role from Principal.attributes instead of system_role.
-      # Default: role = principal.role (i.e. User.system_role).
+      # 可选:取自 Principal.attributes 而不是 system_role.
+      # 默认:角色= principal.role i.e. User.system_role.
       # role_mapping:
-      #   source: attribute      # or "system_role"
+      #   source: attribute # 也可使用 "system_role"
       #   attribute: department
       #   map: {eng: admin, cs: user}
 
-# When authorization.enabled and guardrails.provider is unset, the authorization
-# provider is auto-wired as the tool-call guardrail. To use an external guardrail
-# (e.g. OAP) AS WELL, set guardrails.provider explicitly; both then enforce.
+# 当 authorization.enabled 财务报告和已审计财务报表
+# guardrails.provider 尚未设定， 授权提供方自动接线作为工具呼叫的护栏。e.g. OAP)
+# AS WELL设置 guardrails.provider 明确。然后两者都执行。
 ```
 
 **Built-in provider semantics:**

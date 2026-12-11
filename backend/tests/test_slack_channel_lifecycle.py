@@ -88,8 +88,8 @@ async def test_stop_preserves_sdk_close_timeout_and_retries():
     assert cleanup is not None
     with pytest.raises(TimeoutError, match="SDK close failed") as caught:
         await stopping
-    # Python may copy TimeoutError across the executor boundary; stop must
-    # preserve the exception actually produced by its owned cleanup task.
+    # Python 可以复制 TimeoutError 跨执
+    # 行者边界。停止必须保留其自有的清理任务实际产生的例外。
     assert caught.value is cleanup.exception()
     assert type(caught.value) is TimeoutError
     assert caught.value.__cause__ is not caught.value
@@ -227,8 +227,8 @@ async def test_real_sdk_late_connection_is_closed_before_stop_completes(monkeypa
             for future in futures:
                 await asyncio.wait_for(asyncio.shield(future), 5)
             if sdk is not None:
-                # slack-sdk 3.41.0 leaves its receiver interval runner alive
-                # after close; explicitly reap the test-owned runner as well.
+                # 紧接后，接收器间隔跑出者将
+                # 活活。明确收获试验型跑出者。
                 sdk.auto_reconnect_enabled = False
                 sdk.default_auto_reconnect_enabled = False
                 if sdk.current_session is not None:

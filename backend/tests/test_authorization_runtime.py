@@ -90,8 +90,8 @@ class TestProtocolConformance:
     def test_non_protocol_class_raises(self):
         """A class that constructs successfully but doesn't implement all
         Protocol methods must fail the isinstance check."""
-        # `builtins:dict` constructs as empty dict(), which is not an
-        # AuthorizationProvider — it lacks name/authorize/aauthorize/filter_resources.
+        # `builtins:dict` 构造为空的dict (),它不是
+        # AuthorizationProvider ——它缺乏名称/授权/授权/ filter_resources.
         config = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(
@@ -190,7 +190,7 @@ class TestNoFactoryInjection:
                 config={"roles": {"guest": {"tools": {"allow": "*"}}}},
             ),
         )
-        # Should construct successfully without injecting fail_closed/default_role
+        # 应不注射而成功建造 fail_closed / default_role
         provider = resolve_authorization_provider(config)
         assert provider is not None
 
@@ -222,5 +222,5 @@ class TestDisabledNoImport:
             enabled=False,
             provider=AuthorizationProviderConfig(use="garbage.that.does.not.exist:Nope"),
         )
-        # Must not raise
+        # 不得加薪不得加薪
         assert resolve_authorization_provider(config) is None

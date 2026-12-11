@@ -30,8 +30,8 @@ const loadBlogPage = cache(async function loadBlogPage(
   const matches = await Promise.all(
     BLOG_LANGS.map(async (lang) => {
       try {
-        // Try every localized source for the same public /blog slug,
-        // then pick the best match for the current locale.
+        // 尝试同一公共 /blog 的每个本
+        // 地化源，然后选择当前地块的最佳匹配。
         const page = await importPage([...slug], lang);
         return { lang, page };
       } catch {

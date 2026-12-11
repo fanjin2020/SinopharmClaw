@@ -1,6 +1,6 @@
 import type { ScheduledTaskRun } from "./types";
 
-/** Keys of `t.scheduledTasks.runErrors`. */
+/** 键为 `t.scheduledTasks.runErrors`. */
 export type RunErrorKey =
   | "restarted"
   | "leaseLost"
@@ -13,8 +13,8 @@ export type RunErrorKey =
   | "failed";
 
 /**
- * Host-written run errors (backend `deerflow/scheduler/host_notes.py`), pinned
- * by `host_run_errors` in contracts/scheduled_goal_notes_contract.json.
+ * 由主机书面运行出错(后端 `deerflow/scheduler/host_notes.py` ),由合同/
+ * scheduled_goal_notes_contract.json 中 `host_run_errors` 所标注。
  */
 export const HOST_RUN_ERRORS: Readonly<Record<string, RunErrorKey>> = {
   "interrupted: gateway restarted before the run reached a terminal state":
@@ -29,16 +29,16 @@ export const HOST_RUN_ERRORS: Readonly<Record<string, RunErrorKey>> = {
 
 export type RunErrorDescription = {
   key: RunErrorKey;
-  /** The stored error text, for a "Details" disclosure; null for host-written notes. */
+  /** 所存储的错误文本，用于"细节"的披露。 null 用于主机笔记。 */
   raw: string | null;
 };
 
 /**
- * Readable reason for a run that failed, was interrupted or was skipped. A
- * host-written note maps to its own key; a run that never got an agent run
- * (`run_id == null`) failed to start; anything else is a failure whose raw
- * text stays behind "Details". Goal outcomes (`unmet`, met) and runs still in
- * progress return null.
+ * 运行失败、 中断或跳过可读的运行原因。 使用主机撰写的
+ * 笔记映射到自己的密钥。 运行从未获得过智能体运行( R)
+ * `run_id == null`)未启动。其他任何
+ * 都是未启动，其原始文本仍被"细节"所忽略。 目标结果(
+ * "A").`unmet`,并运行仍在返回中 null.
  */
 export function describeRunError(
   run: Pick<ScheduledTaskRun, "status" | "error" | "run_id">,

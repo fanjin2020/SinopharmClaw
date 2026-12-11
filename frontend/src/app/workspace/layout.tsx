@@ -36,18 +36,18 @@ export default async function WorkspaceLayout({
     case "system_setup_required":
       redirect("/setup");
     case "unauthenticated":
-      // Not redirect(): a layout cannot read the request URL, so the browser
-      // carries the page it is on into `next`.
+      // 不重定向( ): 排版不能读取请求 URL,
+      // 因此浏览器将它所打开的页面带入 `next`。
       content = <WorkspaceLoginRedirect />;
       break;
     case "account_disabled":
-      // The login page renders the disabled-account reason from the error
-      // param instead of a plain sign-in form the user cannot complete.
+      // 登录页面使得用户无法完成来自错误参数的
+      // 禁用账户理由，而不是一个普通的登录形式。
       redirect(ACCOUNT_DISABLED_LOGIN_URL);
     case "gateway_unavailable":
-      // GatewayOfflineFallback supplies the AuthProvider; WorkspaceContent
-      // already mounts the banner inside its sidebar layout, so renderBanner
-      // stays false here to avoid double-mounting.
+      // GatewayOfflineFallback 供应了 AuthProvider;
+      // WorkspaceContent 已经将旗子挂在了它的侧边栏布局
+      // 内，所以 renderBanner 在这里停留 false 以避免双挂。
       content = (
         <GatewayOfflineFallback>
           <WorkspaceContent gatewayUnavailable>{children}</WorkspaceContent>

@@ -45,20 +45,20 @@ def _resolve(event: str, override: GitHubTriggerConfig | None = None) -> GitHubT
     """
     override = override if override is not None else GitHubTriggerConfig()
     resolved = _resolved_trigger(event, {event: override})
-    assert resolved is not None  # The registry would never call us otherwise.
+    assert resolved is not None  # 登记员不会给我们打电话的
     return resolved
 
 
 # ---------------------------------------------------------------------------
-# Defaults (merged into a binding's explicit-but-empty override)
+# 默认( 合并为约束的显式但空置的覆被)
 # ---------------------------------------------------------------------------
 #
-# Events are opt-in per binding: an empty triggers map (``{}``) registers
-# the agent for NO events — that opt-in / opt-out concern now lives in the
-# registry (``_resolved_trigger`` returns ``None`` when the binding omits
-# the event, and the registry simply does not index the agent for it).
-# Once an event IS listed, the per-event defaults in ``DEFAULT_TRIGGERS``
-# fill in any field the override didn't explicitly set, exactly as before.
+# 事件是按装订选择进入的:空触发图 ``{}`` 对 NO 事
+# 件登记了智能体——选择进入/选择退出的考虑现在存在于登记册
+# ``_resolved_trigger`` 中，当装订忽略了事
+# 件时，返回 ``None``,而登记册则根本不为它索引智能体。
+# 一旦一个事件 IS 列出， ``DEFAULT_TRIGGERS``
+# 中每起事件的默认就填写了未如前作那样明确设定的覆盖字段。
 
 
 def test_default_pull_request_opened_fires() -> None:
@@ -90,41 +90,41 @@ def test_default_issue_comment_mention_case_insensitive() -> None:
 
 
 def test_event_not_in_binding_is_disabled_at_registry() -> None:
-    # An event the binding does not list resolves to ``None`` — the
-    # registry never indexes the agent for it, so ``event_should_fire``
-    # is never called. This boundary is verified at the resolver layer.
+    # 约束列表未列出解决到 ``None`` 的事件——注册
+    # 处从未为它索引智能体，所以 ``event_should_fire``
+    # 从未被调用。此边界在解析层中被验证。
     assert _resolved_trigger("pull_request", {}) is None
 
 
 def test_default_ping_is_disabled_even_when_opted_in() -> None:
-    # ``ping`` has DEFAULT_TRIGGERS[ping] = None — no field defaults — so
-    # the opt-in override is used as-is. It has no actions or mention
-    # requirement, so it fires (which is fine; ping is harmless). What
-    # we DO care about is that the registry never indexes a ``ping`` event
-    # the binding didn't list; that's the test above.
+    # ``ping`` 有 DEFAULT_TRIGGERS [平
+    # = None ——没有字段默认——所以选择入选的超标被作
+    # 为-现在使用。它没有动作或提及要求，因此它会起火(它很好。平
+    # 平是无害的 )。 我们 DO 关心的是登记机构从未将约束者
+    # 未列出的事件 ``ping`` 作为索引。这就是上面的测试。
     assert DEFAULT_TRIGGERS["ping"] is None
 
 
 def test_default_issues_is_disabled_unless_listed_at_registry() -> None:
-    # Same shape as the pull_request case above: an issues-less binding
-    # resolves to ``None`` and the registry drops it.
+    # 与上 pull_request 案的形状相同:一个无问
+    # 题的约束性决定 ``None``,而注册局则放弃了它。
     assert _resolved_trigger("issues", {}) is None
 
 
 # ---------------------------------------------------------------------------
-# Override: action whitelist
+# 覆盖: 动作白名单
 # ---------------------------------------------------------------------------
 
 
 def test_action_whitelist_overrides_default() -> None:
-    # Default for pull_request is ["opened"]. Widening lets "reopened" fire.
+    # 默认 pull_request 是 ["开通"]. 威德宁让"再开通"起火。
     trigger = _resolve("pull_request", GitHubTriggerConfig(actions=["opened", "reopened"]))
     fire, _ = event_should_fire("pull_request", _pr_payload("reopened"), trigger, BOT)
     assert fire is True
 
 
 def test_empty_actions_list_blocks_all() -> None:
-    # Empty list = explicit empty whitelist = nothing matches.
+    # 空列表 = 明文空白列表 = 无匹配。
     trigger = _resolve("pull_request", GitHubTriggerConfig(actions=[]))
     fire, _ = event_should_fire("pull_request", _pr_payload("opened"), trigger, BOT)
     assert fire is False
@@ -137,7 +137,7 @@ def test_actions_none_allows_any_action() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Override: allow_authors bypasses require_mention
+# 绕行 allow_authors 绕行 require_mention
 # ---------------------------------------------------------------------------
 
 
@@ -167,10 +167,10 @@ def test_allow_authors_does_not_help_other_users() -> None:
 @pytest.mark.parametrize(
     ("allow_authors", "author"),
     [
-        (["Alice"], "alice"),  # config upper / payload lower
-        (["alice"], "Alice"),  # reverse: config lower / payload upper
-        (["ALICE"], "alice"),  # all-caps config
-        (["Alice"], "Alice"),  # exact case still fires after folding
+        (["Alice"], "alice"),  # 配置上/ 请求数据下调
+        (["alice"], "Alice"),  # 倒转: 配置更下 / 请求数据上
+        (["ALICE"], "alice"),  # 全高配置
+        (["Alice"], "Alice"),  # 折叠后确切的病例仍然起火
     ],
 )
 def test_allow_authors_match_is_case_insensitive(allow_authors: list[str], author: str) -> None:
@@ -216,7 +216,7 @@ def test_allow_authors_case_insensitive_still_rejects_other_users() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Override: mention_login replaces default login
+# 覆盖: mention_login 替换默认登录
 # ---------------------------------------------------------------------------
 
 
@@ -243,12 +243,12 @@ def test_mention_login_override_default_login_does_not_match() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Enabling previously-disabled events
+# 启用先前的残疾事件
 # ---------------------------------------------------------------------------
 
 
 def test_enabling_issues_via_override() -> None:
-    # ``issues`` is disabled by default but an operator can opt in.
+    # 默认 ``issues`` 是禁用，但操作员可以选择加入。
     trigger = _resolve("issues", GitHubTriggerConfig(actions=["opened"]))
     fire, _ = event_should_fire(
         "issues",
@@ -264,7 +264,7 @@ def test_enabling_issues_via_override() -> None:
 
 
 # ---------------------------------------------------------------------------
-# issues event: require_mention scans the issue body (no separate comment)
+# 问题事件: require_mention 扫描问题机构(没有单独的评论)
 # ---------------------------------------------------------------------------
 
 
@@ -281,7 +281,7 @@ def test_issues_require_mention_fires_when_body_mentions_bot() -> None:
         BOT,
     )
     assert fire is True
-    assert "mention" not in reason  # mention gate passed
+    assert "mention" not in reason  # 提到门过
 
 
 def test_issues_require_mention_skips_without_mention() -> None:
@@ -301,7 +301,7 @@ def test_issues_require_mention_skips_without_mention() -> None:
 
 
 def test_issues_allow_authors_bypasses_mention() -> None:
-    # zhfeng opening an issue fires even without a mention.
+    # 日丰连点火也不提就开
     trigger = _resolve("issues", GitHubTriggerConfig(actions=["opened"], require_mention=True, mention_login=BOT, allow_authors=["zhfeng"]))
     fire, reason = event_should_fire(
         "issues",
@@ -318,7 +318,7 @@ def test_issues_allow_authors_bypasses_mention() -> None:
 
 
 def test_pull_request_require_mention_scans_pr_body() -> None:
-    # A PR-opened trigger with require_mention should scan the PR body.
+    # A PR - 开口的扳机用 require_mention 应扫描 PR 机体。
     trigger = _resolve("pull_request", GitHubTriggerConfig(actions=["opened"], require_mention=True, mention_login=BOT))
     fire, _ = event_should_fire(
         "pull_request",
@@ -334,14 +334,14 @@ def test_pull_request_require_mention_scans_pr_body() -> None:
 
 
 # ---------------------------------------------------------------------------
-# pull_request_review: require_mention scans the review summary body
+# pull_request_review: require_mention 扫描审查摘要机构。
 # ---------------------------------------------------------------------------
 
 
 def test_pull_request_review_require_mention_fires_on_review_body_mention() -> None:
-    # Regression: _comment_body used to fall through to "" for
-    # pull_request_review, so require_mention could never match even when
-    # the human explicitly @-mentioned the bot in the review summary.
+    # 后退:_comment_body 曾经倒入""为 pull_request_review
+    # ",所以 require_mention 即使被审查
+    # 摘要中明确表示为"@-mentioned"的"机器人",也永远无法匹配。
     trigger = _resolve("pull_request_review", GitHubTriggerConfig(require_mention=True, mention_login=BOT))
     fire, reason = event_should_fire(
         "pull_request_review",
@@ -376,14 +376,14 @@ def test_pull_request_review_require_mention_skips_without_mention() -> None:
 
 
 # ---------------------------------------------------------------------------
-# @-mention boundary: ``@deerflow`` must NOT match ``@deerflow-bot``
+# @ -mention 边界: ``@deerflow`` 必须 NOT 匹配 ``@deerflow-bot``
 # ---------------------------------------------------------------------------
 
 
 def test_mention_prefix_does_not_match_longer_login() -> None:
-    # Agent with mention_login='deerflow' must NOT fire on a comment that
-    # addresses a different account, '@deerflow-bot'. Regression for the
-    # naive substring ``f'@{login}' in body`` check.
+    # 智能体与 mention_login = “ 鹿流” 相接必须 NOT
+    # 向一个针对不同账户的评论起火， “ @ 鹿流- 机器人 ”。 返回用于
+    # 天真的子字符串 ``f'@{login}' in body`` 检查。
     trigger = _resolve("issue_comment", GitHubTriggerConfig(require_mention=True, mention_login="deerflow"))
     fire, reason = event_should_fire(
         "issue_comment",
@@ -401,8 +401,8 @@ def test_mention_prefix_does_not_match_longer_login() -> None:
 
 
 def test_mention_inside_email_does_not_match() -> None:
-    # Login-class char immediately before ``@`` (an email-like context)
-    # must not register as a mention.
+    # 登录类字符在 ``@`` 之前(类似
+    # 电子邮件的上下文),不得作为引用登记。
     trigger = _resolve("issue_comment", GitHubTriggerConfig(require_mention=True, mention_login=BOT))
     fire, _ = event_should_fire(
         "issue_comment",
@@ -419,8 +419,8 @@ def test_mention_inside_email_does_not_match() -> None:
 
 
 def test_mention_at_start_of_body_matches() -> None:
-    # The boundary regex must allow a mention at position 0 (no char before
-    # @). Guards against an over-eager fix that requires a preceding
+    # 边界正则ex必须允许在 0 位置( 在@ @ 之前没有字符)
+    # 上提及。 守卫要防范过度侵蚀的固定， 这需要先有前有后有后的
     # whitespace.
     trigger = _resolve("issue_comment", GitHubTriggerConfig(require_mention=True, mention_login=BOT))
     fire, _ = event_should_fire(
@@ -438,8 +438,8 @@ def test_mention_at_start_of_body_matches() -> None:
 
 
 def test_mention_followed_by_punctuation_matches() -> None:
-    # ``@bot,`` and ``@bot.`` are still valid mentions — the trailing char
-    # is not in the login class, so the boundary regex accepts it.
+    # ``@bot,`` 和 ``@bot.`` 仍然有效
+    # 提及——后继的字符不在登录类中，因此边界正则被接受。
     trigger = _resolve("issue_comment", GitHubTriggerConfig(require_mention=True, mention_login=BOT))
     for body in (f"hey @{BOT}, please look", f"asked @{BOT}.", f"thanks @{BOT}!"):
         fire, _ = event_should_fire(

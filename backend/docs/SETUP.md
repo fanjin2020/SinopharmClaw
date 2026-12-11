@@ -20,14 +20,14 @@ DeerFlow uses a YAML configuration file that should be placed in the **project r
 
 3. **Edit configuration**:
    ```bash
-   # Option A: Set environment variables (recommended)
+   # 备选案文A:设置环境变量(建议)
    export OPENAI_API_KEY="your-key-here"
 
-   # Optional: pin the project root when running from another directory
+   # 可选: 从另一个目录中运行时将工程根标定
    export DEER_FLOW_PROJECT_ROOT="/path/to/deer-flow"
 
-   # Option B: Edit config.yaml directly
-   vim config.yaml  # or your preferred editor
+   # 备选案文B:直接编辑 config.yaml
+   vim config.yaml  # 或您首选的编辑器
    ```
 
 4. **Verify configuration in the backend environment**:
@@ -65,7 +65,7 @@ The backend searches for `config.yaml` in this order:
 If you plan to use Docker/Container-based sandbox (configured in `config.yaml` under `sandbox.use: deerflow.community.aio_sandbox:AioSandboxProvider`), it's highly recommended to pre-pull the container image:
 
 ```bash
-# From project root
+# 从工程根
 make setup-sandbox
 ```
 
@@ -81,7 +81,7 @@ If you skip this step, the image will be automatically pulled on first agent exe
 ### Config file not found
 
 ```bash
-# Check where the backend is looking
+# 检查后端在寻找何处
 cd /path/to/deer-flow
 uv run --no-sync --project backend python -c "from deerflow.config.app_config import AppConfig; print(AppConfig.resolve_config_path())"
 ```
@@ -94,7 +94,7 @@ If it can't find the config:
 ### Permission denied
 
 ```bash
-chmod 600 config.yaml  # Run from the repository root
+chmod 600 config.yaml  # 从仓库根运行
 ```
 
 ## See Also

@@ -3,9 +3,9 @@ import { useEffect, useState, type RefObject } from "react";
 export type RenderActivityListener = (active: boolean) => void;
 
 /**
- * Reports whether an element is on screen, in a visible document, and allowed
- * to animate by the user's motion preference.
- * Consumers can use this to suspend expensive animation loops.
+ * 报告某一元素是否在屏幕上，在可见文档
+ * 中，并允许用户的运动偏好使其动能动能。
+ * 消费者可以使用这个暂停昂贵的动画回路。
  */
 export function observeRenderActivity(
   element: Element,
@@ -69,8 +69,8 @@ export function useRenderActivity(
   initialActive = true,
   respectReducedMotion = true,
 ) {
-  // Keep server and first client render aligned; the observer corrects this
-  // immediately after mount.
+  // 保持服务器和第一个客户端的渲染对
+  // 齐。 观察者在挂载后立即纠正此点。
   const [active, setActive] = useState(initialActive);
 
   useEffect(() => {

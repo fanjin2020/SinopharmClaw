@@ -17,7 +17,7 @@ from deerflow.mcp.tasks.runtime import set_mcp_task_submitter
 from deerflow.tools.tools import get_available_tools
 
 # ---------------------------------------------------------------------------
-# Fixture tools
+# 测试夹具工具
 # ---------------------------------------------------------------------------
 
 
@@ -37,7 +37,7 @@ def _tool_alpha_dup(x: str) -> str:
     return x
 
 
-# Rename duplicate to share the same .name as _tool_alpha
+# 重命名重复以共享与 _tool_alpha 相同的。
 _tool_alpha_dup.name = _tool_alpha.name  # type: ignore[attr-defined]
 
 
@@ -48,7 +48,7 @@ def _tool_beta(x: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Deduplication behaviour
+# 重复行为
 # ---------------------------------------------------------------------------
 
 
@@ -160,7 +160,7 @@ def test_no_duplicates_returned(mock_bash, mock_cfg):
     """get_available_tools() never returns two tools with the same name."""
     mock_cfg.return_value = _make_minimal_config([])
 
-    # Patch the builtin tools so we control exactly what comes back.
+    # 补上内置工具，让我们能控制确切的回击。
     with patch("deerflow.tools.tools.BUILTIN_TOOLS", [_tool_alpha, _tool_alpha_dup, _tool_beta]):
         result = get_available_tools(include_mcp=False)
 
@@ -175,9 +175,9 @@ def test_first_occurrence_wins(mock_bash, mock_cfg):
     mock_cfg.return_value = _make_minimal_config([])
 
     sentinel_alpha = MagicMock(spec=BaseTool, name="_sentinel")
-    sentinel_alpha.name = _tool_alpha.name  # same name
+    sentinel_alpha.name = _tool_alpha.name  # 名称相同
     sentinel_alpha_dup = MagicMock(spec=BaseTool, name="_sentinel_dup")
-    sentinel_alpha_dup.name = _tool_alpha.name  # same name — should be dropped
+    sentinel_alpha_dup.name = _tool_alpha.name  # 同名——应删除
 
     with patch("deerflow.tools.tools.BUILTIN_TOOLS", [sentinel_alpha, sentinel_alpha_dup, _tool_beta]):
         result = get_available_tools(include_mcp=False)

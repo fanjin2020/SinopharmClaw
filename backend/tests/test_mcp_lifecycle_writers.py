@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-# Reuse the process-local isolation fixture so these writer tests do not leak
-# cache globals or the session-pool singleton.
+# 重用进程本地隔离测试夹具，因此这些写
+# 入测试不会泄露缓存全局或会话池单通。
 from test_mcp_cache_reconciliation import reconciler  # noqa: F401
 
 from app.gateway.routers import mcp as mcp_router
@@ -122,8 +122,8 @@ def test_bulk_update_rotates_only_the_changed_server_token(
 
     ledger = _ledger(cfg)
     assert ledger is not None
-    assert ledger.servers["A"] != baseline_a  # the connection changed
-    assert "B" not in ledger.servers  # unchanged legacy server stays derived
+    assert ledger.servers["A"] != baseline_a  # 连接已更改
+    assert "B" not in ledger.servers  # 源代码为“ 源代码” 的遗留服务器
     written = cfg.read_text(encoding="utf-8")
     assert "$PE_VAR" in written
     assert "secret-value" not in written
@@ -158,7 +158,7 @@ async def test_targeted_metadata_update_keeps_token_and_session(
     )
 
     ledger = _ledger(cfg)
-    assert ledger is not None and "A" not in ledger.servers  # metadata-only: no token
+    assert ledger is not None and "A" not in ledger.servers  # 只使用元数据: 无符号
     assert harness._binding(pool, "A") is binding_before
     assert harness._entry(pool, "A") is entry_before
     assert json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"]["A"]["description"] == "renamed"
@@ -192,7 +192,7 @@ def test_skills_writer_preserves_the_lifecycle_ledger(
     skills_router._write_extensions_skill_state(MagicMock(_app_config=None), "demo", False, rebuild_public_projection=False)
 
     written = json.loads(cfg.read_text(encoding="utf-8"))
-    assert written["mcpLifecycle"] == ledger  # preserved byte-for-value, never recomputed
+    assert written["mcpLifecycle"] == ledger  # 字节值保存， 从未重算
     assert written["skills"]["demo"]["enabled"] is False
 
 

@@ -25,8 +25,8 @@ def upgrade() -> None:
         return
     columns = {col["name"] for col in inspector.get_columns("notification_deliveries")}
     if "parked_attempts" not in columns:
-        # Temporary server_default backfills existing rows. Dropped below so
-        # the durable schema matches create_all (ORM Python-side default=0).
+        # 临时 server_default 倒填已存在的行。 已丢入下方， 因此耐用方案匹
+        # 配 create_all ORM Python- side default=0)。
         with op.batch_alter_table("notification_deliveries") as batch:
             batch.add_column(
                 sa.Column("parked_attempts", sa.Integer(), nullable=False, server_default="0"),

@@ -41,8 +41,8 @@ def _windows_python_shim_dir() -> str | None:
         shim_dir = tempfile.mkdtemp(prefix="dev-entrypoint-python-shim-")
         for name in ("python3", "python"):
             shim = Path(shim_dir) / name
-            # newline="\n": the default newline=None would write CRLF on
-            # Windows, gluing a stray \r onto the shim's last argument.
+            # n":默认的新行= None 会在Windows上写出
+            # CRLF,将一个出轨的\r 粘入shim的最后一条参数。
             shim.write_text(
                 f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n',
                 encoding="utf-8",
@@ -94,7 +94,7 @@ def _run(
 
 def test_entrypoint_script_exists_and_is_posix_sh():
     assert ENTRYPOINT.is_file()
-    # Catch syntax errors before runtime — `sh -n` is a parse-only check.
+    # 接取运行时- `sh -n` 前的语法错误是一通只解析的检查。
     sh = require_posix_sh()
     proc = subprocess.run([sh, "-n", str(ENTRYPOINT)], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr
@@ -104,7 +104,7 @@ def test_entrypoint_excludes_runtime_state_from_uvicorn_reload():
     content = ENTRYPOINT.read_text(encoding="utf-8")
 
     assert ': "${DEER_FLOW_HOME:=/app/backend/.deer-flow}"' in content
-    # sandbox must be created too, not just .deer-flow (#3459 / #3454).
+    # 沙箱必须建立，而不仅仅是。.... #3459/ #3454.
     assert 'mkdir -p "$DEER_FLOW_HOME" /app/backend/.deer-flow /app/backend/sandbox' in content
     assert "--reload-include='*.yaml .env'" not in content
     assert "--reload-include='*.yaml'" in content
@@ -207,13 +207,13 @@ def test_empty_string_yields_empty_flags():
 @pytest.mark.parametrize(
     "bad_value",
     [
-        "; rm -rf /",  # the canonical injection attempt
-        "$(whoami)",  # command substitution
+        "; rm -rf /",  # 犬科注射尝试
+        "$(whoami)",  # 命令替换
         "`echo bad`",  # backticks
-        "postgres;evil",  # mixed legal+illegal in a single token
-        "1postgres",  # leading digit
-        "-postgres",  # leading hyphen
-        "post gres extra/path",  # contains slash
+        "postgres;evil",  # 以单一名义进行的混合合法+非法
+        "1postgres",  # 领先数字
+        "-postgres",  # 首字母连字符
+        "post gres extra/path",  # 包含斜线
     ],
 )
 def test_metacharacters_abort_with_nonzero_exit(bad_value):
@@ -230,16 +230,16 @@ def test_underscores_and_hyphens_in_name_are_allowed():
     assert proc.stdout.strip() == "--extra post_gres --extra post-gres"
 
 
-# ── Dependency-sync failure branch ──────────────────────────────────────────
+# 依赖-同步失败分支 {}
 #
-# The self-heal retry reuses `--locked`, so a lock that genuinely disagrees with
-# the environment fails the same way twice. `set -e` already stops the script
-# there -- these tests pin that the handoff to uvicorn is never reached, and
-# that the operator is told what to do instead of reading a bare uv traceback.
+# 自愈重试再用 `--locked`,所以一个真正对环境有
+# 分歧的锁就两次失败了。 `set -e` 已经停止了脚本
+# 在那里——这些测试针，向乌维克纳的交接是永远无法到达的，
+# 并且告诉操作员该做什么，而不是读出一个赤裸裸的倒数回溯。
 #
-# `/app/backend` only exists inside the container, so the sync block is sliced
-# out of the real script and run against a stub `uv`. The block is read from
-# the file rather than duplicated here: editing the script changes what runs.
+# `/app/backend` 只存在于容器内，所以同
+# 步块被从真实的脚本中切出并跑向一个分块 `uv`.
+# 块是从文件读取而不是复制到这里:编辑脚本改变运行的。
 
 _SYNC_BLOCK_START = "# ── Sync dependencies (with self-heal) ──"
 _SYNC_BLOCK_END = "# ── Hand off to uvicorn ──"
@@ -280,15 +280,15 @@ def _run_sync_block(tmp_path: Path, stub_uv: str) -> subprocess.CompletedProcess
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     uv_stub = bin_dir / "uv"
-    # newline="\n": keep the stub POSIX-sh clean on Windows (no stray \r).
+    # 新行="\n":保持站台 POSIX -sh 在Windows上清除(没有出轨\r).
     uv_stub.write_text(stub_uv, encoding="utf-8", newline="\n")
     uv_stub.chmod(0o755)
 
     state_dir = tmp_path / "state"
     state_dir.mkdir()
 
-    # `cd` is shadowed because /app/backend does not exist outside the
-    # container; everything else in the block runs verbatim.
+    # `cd` 被阴影地显示，因为 /app/backend
+    # 在容器外不存在。街区内的其他一切都是逐字运行。
     script = f'set -e\ncd() {{ :; }}\nEXTRAS_FLAGS=""\n{_sync_block()}\necho "REACHED_HANDOFF"\n'
 
     env = os.environ.copy()

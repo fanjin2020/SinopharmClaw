@@ -45,7 +45,7 @@ function response(
   };
 }
 
-/** Query keys passed to `invalidateQueries`, in order. */
+/** 查询键传到 `invalidateQueries`,顺序为。 */
 function spyInvalidations(queryClient: QueryClient) {
   const keys: unknown[] = [];
   const original = queryClient.invalidateQueries.bind(queryClient);
@@ -56,7 +56,7 @@ function spyInvalidations(queryClient: QueryClient) {
   return keys;
 }
 
-/** A client past its seeding response, with its later invalidations recorded. */
+/** 一个客户端通过种子响应，后来记录到其无效性。 */
 function seededClient(readVersion = 0) {
   const queryClient = client();
   applyThreadActivity(
@@ -67,7 +67,7 @@ function seededClient(readVersion = 0) {
   return { queryClient, keys: spyInvalidations(queryClient) };
 }
 
-/** Apply one poll response to the client's own activity state. */
+/** 应用一个民意测验响应到客户自己的活动状态。 */
 function apply(
   queryClient: QueryClient,
   overrides: Partial<ThreadActivityResponse>,
@@ -79,7 +79,7 @@ function apply(
   );
 }
 
-/** Both thread lists, in the order a change invalidates them. */
+/** 两者会话都列出，按顺序更改后，均无效。 */
 const LIST_KEYS = [["threads", "search"], INFINITE_THREADS_QUERY_KEY_PREFIX];
 
 beforeEach(() => {
@@ -104,8 +104,8 @@ describe("activity responses", () => {
         read_version: 4,
       }),
     );
-    // The lists may predate a run the seed already counts: later polls start
-    // after it, so only this refresh can show that thread.
+    // 名单可能早于种子已经统计的运行: 之后的民
+    // 意调查开始，所以只有这个更新可以显示会话。
     expect(outcome).toEqual({
       seeded: true,
       threads: true,
@@ -166,7 +166,7 @@ describe("activity responses", () => {
         read_version: 5,
       }),
     );
-    // Computed before this tab's own read raised the clock: not a change.
+    // 计算之前， 此标签本身的读取提高了时钟: 不是更改。
     applyThreadActivity(queryClient, state, response({ read_version: 4 }));
     expect(keys).toEqual([]);
     expect(state.readVersion).toBe(5);

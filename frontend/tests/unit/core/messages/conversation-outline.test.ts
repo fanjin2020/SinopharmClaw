@@ -129,7 +129,7 @@ describe("conversation outline for scheduled runs", () => {
   });
 
   it("does not open a chapter for a schedule card", () => {
-    // Live: five turns (create, trial, edit, pause, resume), five cards.
+    // 活:五转(创作，试想，编辑，暂停，回放),五通牌。
     const { messages } = loadScheduledThread("weekday-chat");
     expect(
       buildConversationChapters(getMessageGroups(messages), "Attachment").map(

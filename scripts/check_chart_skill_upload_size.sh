@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assert the rendered outer Ingress preserves the Gateway's .skill upload policy.
+# 确定已制取的外出入侵保留了网关.skill上传策略。
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

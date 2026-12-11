@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 RUNTIME_CHANNEL_DISABLED_FLAG = "_runtime_disabled"
 
-# About ten seconds at the shared helper's 0.2-second retry cadence.
+# 大约10秒在共享帮助者0.2秒重试出场。
 _LOCK_WAIT_WARNING_ATTEMPTS = 50
 
 
@@ -100,8 +100,8 @@ def _runtime_config_file_lock(path: Path) -> Iterator[None]:
             if lock_file.tell() == 0:
                 lock_file.write(b"\0")
                 lock_file.flush()
-            # LK_LOCK gives up after roughly ten seconds. Share the
-            # contention-only retry policy, retaining an indefinite wait.
+            # 大约10秒后 LK_LOCK 放弃。 共
+            # 享争议仅重试的政策， 保留无限期的等待。
             lock_file.seek(0)
             retries = 0
 
@@ -109,7 +109,7 @@ def _runtime_config_file_lock(path: Path) -> Iterator[None]:
                 nonlocal retries
                 retries += 1
                 if retries == _LOCK_WAIT_WARNING_ATTEMPTS:
-                    # Diagnostics must not abort acquisition or flood the log.
+                    # 诊断不得中止获取或淹没日志。
                     with suppress(Exception):
                         logger.warning("Still waiting for channel runtime config lock %s after %d contention retries", lock_path, retries)
                 time.sleep(delay)
@@ -138,7 +138,7 @@ class ChannelRuntimeConfigStore:
     a sqlite/postgres database uses :class:`SqlChannelRuntimeConfigStore`.
     """
 
-    #: The file is plaintext (mode 0600), as it always was; there is no key to miss.
+    #:文件是平正文字(mode 0600),和往常一样。没有键可错过。
     can_store_credentials = True
 
     def __init__(self, path: str | Path | None = None) -> None:
@@ -203,9 +203,9 @@ class ChannelRuntimeConfigStore:
             except OSError:
                 logger.debug("Unable to chmod channel runtime config store at %s", self._path, exc_info=True)
         except BaseException:
-            # Cleanup is best-effort: a failing close or unlink must not take the
-            # original save error with it, and the unlink is still attempted after
-            # a failed close.
+            # 清理是最佳的:失败的关闭或解
+            # 链接不得带去原保存错误，而解
+            # 链接在失败的关闭后仍然尝试。
             try:
                 fd.close()
             except OSError:
@@ -249,9 +249,9 @@ class ChannelRuntimeConfigStore:
             return True
 
     def versions(self) -> dict[str, int]:
-        # One process owns the file (a ``memory`` database cannot be shared), so
-        # every save already went through this process: there is no peer save
-        # to notice.
+        # 一个进程拥有文件(a ``memory``
+        # 数据库无法共享),所以每个保存都已
+        # 经经过了这一过程:没有对等保存需要注意。
         return {}
 
 
@@ -384,8 +384,8 @@ class SqlChannelRuntimeConfigStore:
 
 def _read_legacy_file(path: Path) -> dict[str, Any] | None:
     """Parse ``runtime-config.json``; ``None`` when it is missing, unreadable or not an object (kept in place)."""
-    # Also runs after migration removed the legacy file: a crash-orphaned
-    # credential copy must not survive merely because the store now uses SQL.
+    # 迁移后还删除了遗留文件:一个崩溃孤儿的证书副
+    # 本不能仅仅因为商店现在使用 SQL 而活下来。
     cleanup_stale_credential_staging(path)
     try:
         raw = path.read_text(encoding="utf-8")

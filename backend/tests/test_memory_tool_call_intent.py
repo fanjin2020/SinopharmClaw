@@ -31,12 +31,12 @@ def _assistant_attempt(kind: str) -> AIMessage:
         return _convert_dict_to_message({"role": "assistant", "content": _ATTEMPT_TEXT, "function_call": {"name": "memory_add", "arguments": "{}"}})
     raw = [{"id": "call-1", "type": "function", "function": {"name": "memory_add", "arguments": "{broken"}}]
     if kind == "raw":
-        # Provider-raw fallback with neither structured view (e.g. an older checkpoint).
+        # 提供者绘图回退既不是结构视图( N)e.g年长者检查点).
         return AIMessage(content=_ATTEMPT_TEXT).model_copy(update={"additional_kwargs": {"tool_calls": raw}})
     message = _convert_dict_to_message({"role": "assistant", "content": _ATTEMPT_TEXT, "tool_calls": raw})
     assert isinstance(message, AIMessage)
     assert not message.tool_calls and message.invalid_tool_calls
-    # Exercise the message serialization used when persisting/reloading history.
+    # 练习持续/重装历史时使用的信息序列化。
     return messages_from_dict(messages_to_dict([message]))[0]
 
 
@@ -75,7 +75,7 @@ def test_invalid_attempt_does_not_consume_upload_ack_filter(filter_messages) -> 
 @pytest.mark.parametrize("include_final", [False, True])
 def test_deermem_queue_contains_only_user_and_final_response(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str, include_final: bool) -> None:
     manager = DeerMem(backend_config={"storage_path": str(tmp_path)})
-    # Keep the real queue deterministic; do not launch background extraction.
+    # 保留真正的队列定型。 不要启动背景提取。
     monkeypatch.setattr(manager._queue, "_schedule_timer", lambda *args, **kwargs: None)
     messages = [HumanMessage(content=_USER_TEXT), _assistant_attempt("provider-invalid")]
     if include_final:
@@ -90,7 +90,7 @@ def test_deermem_queue_contains_only_user_and_final_response(tmp_path: Path, mon
             assert context.messages == [messages[0], messages[-1]]
             assert (context.thread_id, context.user_id, context.agent_name) == ("thread-1", "alice", "deployment-agent")
         else:
-            # An attempted call is not the assistant reply required for extraction.
+            # 试图打电话不是提取所需的助理答复。
             assert contexts == []
         assert messages_to_dict(messages) == original
     finally:

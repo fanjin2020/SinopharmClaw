@@ -53,7 +53,7 @@ def test_drains_completed_child_output(evaluator, monkeypatch, tmp_path, event_k
         payload = "not-json\n" + "\n".join(json.dumps(event) for event in events) + ("\n" if newline else "")
         child = real_popen([sys.executable, "-c", "import sys; sys.stdout.write(sys.argv[1])", payload], **kwargs)
         children.append(child)
-        # Force the real-world race deterministically: process exit precedes poll.
+        # 强制现实世界种族决定:过程退出先于民意测验。
         child.wait(timeout=5)
         return child
 

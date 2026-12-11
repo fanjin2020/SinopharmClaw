@@ -10,9 +10,9 @@ from wizard.ui import ask_choice, ask_secret, print_header, print_info, print_su
 
 @dataclass
 class SearchStepResult:
-    search_provider: SearchProvider | None  # None = skip
+    search_provider: SearchProvider | None  # None =跳过
     search_api_key: str | None
-    fetch_provider: WebProvider | None  # None = skip
+    fetch_provider: WebProvider | None  # None =跳过
     fetch_api_key: str | None
 
 

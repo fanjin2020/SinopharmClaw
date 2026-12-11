@@ -26,8 +26,8 @@ function snapshotEnv(): EnvSnapshot {
 }
 
 function setEnv(key: (typeof ENV_KEYS)[number], value: string | undefined) {
-  // NODE_ENV is typed as a readonly literal union, so we go through the
-  // index signature to keep the test compiler-friendly across cases.
+  // NODE_ENV 被打成只读字的结合，所以我们
+  // 通过索引签名来保持测试编译器对各个案例的方便。
   const env = process.env as Record<string, string | undefined>;
   if (value === undefined) {
     delete env[key];

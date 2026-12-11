@@ -100,7 +100,7 @@ function historyPageResponse(rows: RunMessage[]): Response {
   );
 }
 
-/** Serve per-thread history pages through the wrapped API fetcher. */
+/** 通过包裹 API 取取取器，服务于每行本历史页。 */
 function stubHistoryFetch(pagesByThread: Record<string, () => RunMessage[]>) {
   rs.stubGlobal("fetch", async (input: unknown) => {
     const url = String(input);
@@ -143,10 +143,10 @@ function createWrapper(queryClient: QueryClient) {
 }
 
 async function flushFrames() {
-  // React Query delivers cache updates through setTimeout(0) and the history
-  // retained-rows effect adds another render cycle, so a flush fires due
-  // 0ms timers (never the 80ms coalesce trailing flush) and lets the render
-  // chain settle — a fixed number of rounds, never a real sleep.
+  // React 查询通过 setTimeout (0)发送
+  // 缓存更新，历史保留行效应又增加了另一个渲染周期，因此一
+  // 阵冲出一阵冲出的时间0ms(80ms从未将冲出行走的冲
+  // 出行走)并让渲染链平息——固定的轮数，永远不真正入睡。
   for (let index = 0; index < 6; index += 1) {
     await act(async () => {
       if (rs.isFakeTimers()) {
@@ -172,8 +172,8 @@ afterEach(() => {
   rs.unstubAllGlobals();
 });
 
-// Compaction trimmed the checkpoint tail to the latest turn while the REST
-// history feed still holds both turns: A更早(1), H旧(2), H近(3), A近(4).
+// 压缩了检查点尾巴到最近一转，而 REST 历史饲料仍然两地
+// 交替:AQQ(1),H 60.2,H0(3),A0(4).
 const EARLIER_ANSWER = aiMessage("earlier-answer", "Earlier answer");
 const OLD_HUMAN = humanMessage("old-human", "An older request");
 const RECENT_HUMAN = humanMessage("recent-human", "The recent request");
@@ -228,7 +228,7 @@ async function renderSeededThread(options?: {
   return hook;
 }
 
-/** Submit one visible turn and return the id shared by display and submit. */
+/** 提交一个可见的转动并返回显示和提交时共享的ID。 */
 async function submitVisibleTurn(
   result: {
     current: {
@@ -247,8 +247,8 @@ async function submitVisibleTurn(
   const displayed = result.current.thread.messages.at(-1);
   const submittedId = displayed?.id;
   expect(typeof submittedId).toBe("string");
-  // The submit mock is an untyped rs.fn(); cast the call list once so the
-  // tuple indexing below typechecks.
+  // 提交模拟是未打字 rs.fn ();曾经投出过
+  // 呼叫列表，所以在打字检查下会投出一团倒数索引。
   const submitCalls = streamMockState.submit.mock.calls as unknown as Array<
     [{ messages: Message[] }]
   >;
@@ -279,8 +279,8 @@ test("keeps early streamed steps behind a local user message after finish", asyn
     type: "ai",
     content: "Reading the presentation skill",
   } as Message;
-  // The server keeps the client-submitted id and the runtime injects the
-  // visible copy as `<id>__user`; both normalize onto the same identity.
+  // 服务器保留客户端提交代号，运行时将可见副本注入
+  // `<id>__user`;两者都正常地输入同一身份。
   const injectedHuman = {
     id: `${submittedId}__user`,
     type: "human",
@@ -332,8 +332,8 @@ test.each([false, true])(
     );
     const submittedId = await submitVisibleTurn(result);
     if (confirmed) {
-      // ChatPage's onStart confirms the existing draft conversation without
-      // remounting the hook or changing displayThreadId.
+      // ChatPage 's onStart 确认现有谈话
+      // 草案，而未重挂或更改 displayThreadId.
       rerender({ created: true });
     }
     streamMockState.messages = [aiMessage("first-step", "Searching the web")];
@@ -389,7 +389,7 @@ test("keeps established history order while the submitted human is outside the r
     historyRows: () => rows,
   });
 
-  // Frame 0: history beyond the checkpoint baseline renders in feed order.
+  // 框架0:超过检查点基线的历史按饲料顺序排列。
   expect(visibleMessageIds(result.current.thread.messages)).toEqual([
     "earlier-answer",
     "old-human",
@@ -406,8 +406,8 @@ test("keeps established history order while the submitted human is outside the r
     submittedId,
   ]);
 
-  // Frame 1 (leading-edge flush): the first AI step of the new turn arrives
-  // before the server echo of the human input.
+  // 框架 1 (前锋-后冲):新转弯的第一
+  // 步 AI 在服务器回声人类输入之前到达。
   const newStep = aiMessage("new-step", "Working on the follow-up", {
     run_id: "run-new",
   });
@@ -423,10 +423,10 @@ test("keeps established history order while the submitted human is outside the r
     "new-step",
   ]);
 
-  // Frame 2: the server human copy reaches the unthrottled SDK state, but the
-  // ~80ms render snapshot cannot see it yet. The established history must keep
-  // its order and the local input must stay visible — no frame may drop the
-  // current turn's human or relocate the history-only `old-human`.
+  // 框架2:服务器人类复制件到达了未被按下键的状态 SDK,
+  // 但~80ms渲染快照尚无法看到。 已建立的历史必
+  // 须保持其秩序，本地输入必须保持可见——任何帧都不得掉
+  // 下当前转弯的人或只迁移历史 `old-human`.
   const serverHuman = {
     id: `${submittedId}__user`,
     type: "human",
@@ -449,8 +449,8 @@ test("keeps established history order while the submitted human is outside the r
     "new-step",
   ]);
 
-  // Frame 3: the throttled snapshot catches up; the confirmed server copy
-  // takes over the same identity exactly once.
+  // 框架3:被节拍快照追上。确认的
+  // 服务器副本完全占据同一身份一次。
   await act(async () => {
     await rs.advanceTimersByTimeAsync(100);
   });
@@ -463,8 +463,8 @@ test("keeps established history order while the submitted human is outside the r
     "new-step",
   ]);
 
-  // Frame 4: finish triggers the history refetch; the canonical page now
-  // commits the whole turn and the display converges to seq order.
+  // 框架4:完成触发历史回溯。 宽度页现
+  // 在将整个转弯， 显示会向下顺序汇合。
   rows = [
     ...seededHistoryRows(),
     historyRow(5, "run-new", serverHuman),
@@ -621,8 +621,8 @@ test("keeps a transiently rescued current-turn step behind its submitted human",
     content: "Continue the work",
     run_id: "run-current",
   } as Message;
-  // Deliberately omit run_id: this is the streamed step whose ownership has
-  // not yet been restored by canonical history.
+  // 故意省略 run_id:这是流出地
+  // 步，其所有权尚未被犬科历史所恢复。
   const rescuedStep = aiMessage("rescued-step", "First current step");
   const retainedStep = aiMessage("retained-step", "Latest current step", {
     run_id: "run-current",
@@ -667,8 +667,8 @@ test("keeps a transiently rescued current-turn step behind its submitted human",
     await rs.advanceTimersByTimeAsync(100);
   });
 
-  // The rescued step is transient current-turn state, not canonical old
-  // history, so it must remain behind the submitted human.
+  // 被救出的步骤是短暂的当前-转弯状态，而不是
+  // 犬科的旧历史，所以它必须留在提交人类的后方。
   expect(visibleMessageIds(result.current.thread.messages)).toEqual([
     "previous-human",
     "previous-answer",
@@ -731,8 +731,8 @@ test("does not move a later externally submitted answer ahead of the retained lo
   rerender();
   await flushFrames();
 
-  // The local anchor survives finish only to repair its own turn. Canonical
-  // messages submitted later by another client must retain their feed order.
+  // 本地主播生存下来只是为了修复自己的转弯而完成。 由另一个客
+  // 户端稍后提交的Canonical消息必须保留其给定的给定。
   expect(visibleMessageIds(result.current.thread.messages)).toEqual([
     "previous-human",
     "previous-answer",
@@ -750,8 +750,8 @@ test("hidden human-input reply never borrows an older visible human as its turn 
     historyRows: () => rows,
   });
 
-  // A clarification answer submits hidden: no visible optimistic human exists
-  // for this turn at all.
+  // 澄清答复是隐性的:对于这一
+  // 转折，根本没有人明显乐观。
   await act(async () => {
     await result.current.sendMessage(
       "thread-1",
@@ -784,8 +784,8 @@ test("hidden human-input reply never borrows an older visible human as its turn 
   streamMockState.isLoading = true;
   rerender();
 
-  // The hidden turn must not re-anchor on `old-human`: visible history order
-  // is already correct and stays untouched, the new step appends at the tail.
+  // 隐藏的转弯不能重起炉灶上 `old-human`:可见
+  // 的历史顺序已经正确，并且没有被触及，后端有新的阶下附。
   expect(visibleMessageIds(result.current.thread.messages)).toEqual([
     "earlier-answer",
     "old-human",
@@ -821,7 +821,7 @@ test("keeps the new turn in place when the history page resolves after submit", 
   );
   await flushFrames();
 
-  // History is still loading: only the checkpoint tail is visible.
+  // 历史仍在加载:只有检查点尾部可见。
   expect(visibleMessageIds(result.current.thread.messages)).toEqual([
     "recent-human",
     "recent-answer",
@@ -841,8 +841,8 @@ test("keeps the new turn in place when the history page resolves after submit", 
     "new-step",
   ]);
 
-  // The page resolves mid-turn: older turns slot in ahead of the established
-  // anchor without disturbing the in-flight turn.
+  // 页面解决了中转:更古老的转会时间段
+  // 在固定锚地上前行而不会干扰飞行中转。
   await act(async () => {
     resolveHistory?.(historyPageResponse(seededHistoryRows()));
   });
@@ -877,8 +877,8 @@ test("clears the local turn anchor when switching threads before the pending flu
     submittedId,
   );
 
-  // Switch threads while a trailing coalesce flush is still pending. The
-  // other thread's view must not inherit this turn's anchor or messages.
+  // 切换会话尾端的相接冲压仍然有待解决。
+  // 会话'视图不能继承此转盘的主机或信件。
   stubHistoryFetch({
     "thread-1": () => seededHistoryRows(),
     "thread-2": () => [
@@ -895,8 +895,8 @@ test("clears the local turn anchor when switching threads before the pending flu
     "t2-answer",
   ]);
 
-  // The pending timer from the previous thread's stream must not repaint its
-  // messages into this view either.
+  // 上一行会话的待决定时器也不得
+  // 将它的信息重新漆入这个视图中。
   await act(async () => {
     await rs.advanceTimersByTimeAsync(200);
   });
@@ -920,7 +920,7 @@ test("releases the in-flight turn state when the submit fails", async () => {
       .catch(() => undefined);
   });
 
-  // The failed input is withdrawn and must not linger through any ledger.
+  // 失败的输入被撤回， 并且不能通过任何分类账停留。
   expect(visibleMessageIds(result.current.thread.messages)).toEqual([
     "earlier-answer",
     "old-human",
@@ -928,8 +928,8 @@ test("releases the in-flight turn state when the submit fails", async () => {
     "recent-answer",
   ]);
 
-  // The in-flight guard is released: the next send proceeds and anchors on
-  // its own fresh identity, never on the failed one.
+  // 空降后卫被放出:下个发送者收益并锚
+  // 在自己新身份上，从未被放入失败者上。
   const nextId = await submitVisibleTurn(result, "Retry the request");
   const newStep = aiMessage("new-step", "Working on the retry", {
     run_id: "run-retry",
@@ -1009,14 +1009,14 @@ test("anchors an edit-regenerate replay on the replacement human identity", asyn
     );
   });
 
-  // The superseded turn is masked; the replacement human from the prepare
-  // response is shown optimistically with its server-assigned identity.
+  // 被取代的转弯被蒙上面具。准备反应中被替
+  // 换的人以其服务器指定的身份被乐观地显示。
   expect(visibleMessageIds(result.current.thread.messages)).toEqual([
     "repl-h1",
   ]);
 
-  // The replay's first step arrives before the replacement human echo: the
-  // replay anchors on the prepare identity, not on any older human.
+  // 重播的第一步在替换出人回声之前就已经到来:重
+  // 播主播在准备身份上，而不是任何更年长的人类上。
   const replayStep = aiMessage("repl-step", "Recomputing the answer", {
     run_id: "run-2",
   });
@@ -1028,8 +1028,8 @@ test("anchors an edit-regenerate replay on the replacement human identity", asyn
     "repl-step",
   ]);
 
-  // Once the server copy lands, the same identity is shown exactly once and
-  // the optimistic copy is withdrawn.
+  // 一旦服务器复制到地，同一身份
+  // 就一一显示，乐观的复制被取出。
   const serverReplacement = {
     id: "repl-h1__user",
     type: "human",
@@ -1058,7 +1058,7 @@ test("drops the local turn anchor after a stream replay gap", async () => {
     submittedId,
   );
 
-  // A replay gap invalidates every locally kept ordering assumption.
+  // 重放漏洞会使每个本地持续订购的假设无效。
   act(() => {
     streamMockState.onCustomEvent?.({ type: "stream_replay_gap" });
   });
@@ -1069,8 +1069,8 @@ test("drops the local turn anchor after a stream replay gap", async () => {
     "recent-answer",
   ]);
 
-  // Afterwards, reconnection semantics apply: an arriving step with no local
-  // anchor left must not reorder the established history.
+  // 之后，重新连接语义适用:一个到达的步子，没
+  // 有本地锚位的左出，决不能重排已建立的历史。
   const newStep = aiMessage("new-step", "Working on the follow-up", {
     run_id: "run-new",
   });
@@ -1124,8 +1124,8 @@ test("keeps the submitted turn anchored through stop and the final history refre
     "new-step",
   ]);
 
-  // Stop flushes the turn into canonical history; the refresh must converge
-  // to the same order the stream already showed.
+  // 停止将变换为条形历史。 刷
+  // 新必须与已经显示的流相汇合。
   rows = [
     ...seededHistoryRows(),
     historyRow(5, "run-new", serverHuman),
@@ -1146,7 +1146,7 @@ test("keeps the submitted turn anchored through stop and the final history refre
     "new-step",
   ]);
 
-  // The delayed finalization refetch changes nothing.
+  // 延迟定稿的回溯没有改变什么。
   await act(async () => {
     await rs.advanceTimersByTimeAsync(1600);
   });
@@ -1199,8 +1199,8 @@ test("keeps history stable when the stream errors after the human was confirmed"
     "new-step",
   ]);
 
-  // The stream errors; the error path invalidates history and the refreshed
-  // canonical page keeps the turn exactly where the user saw it.
+  // 流出错误。出错路径会使历史失效，刷新的条形
+  // 文字页面会把转折完全保留在用户所看到的地方。
   rows = [
     ...seededHistoryRows(),
     historyRow(5, "run-new", serverHuman),

@@ -64,14 +64,14 @@ class ToolReceiptMiddleware(AgentMiddleware[AgentState]):
     def _stamp_message(self, message: ToolMessage, request: ToolCallRequest) -> None:
         try:
             kwargs = dict(message.additional_kwargs or {})
-            # The receipt key is runtime-owned: always overwrite, never preserve
-            # a pre-existing value — a tool could otherwise forge its own
-            # "evidence" and have it rendered as runtime-stamped provenance.
+            # 收件密钥是运行时拥有的:总是覆盖，永远不保留
+            # 一个已存在的价值——一个工具否则可以伪造出自己
+            # 的"证据",并把它作为运行时被标记出处提供。
             kwargs[TOOL_RECEIPT_KEY] = make_tool_receipt(request.tool_call, message)
             message.additional_kwargs = kwargs
         except Exception:
-            # Never block tool execution — but a systematic stamping failure must
-            # be visible, or the ledger silently goes incomplete and citations lie.
+            # 绝不要阻碍工具的执行——但系统地打出戳出故障
+            # 必须看得见，否则分类账会无声地被删除并被引用。
             logger.warning("Failed to stamp tool receipt", exc_info=True)
 
     def _stamp(self, result: ToolMessage | Command, request: ToolCallRequest) -> ToolMessage | Command:
@@ -113,14 +113,14 @@ class ToolReceiptMiddleware(AgentMiddleware[AgentState]):
     def _should_render(self, request: ModelRequest) -> bool:
         if self._render_mode == "always":
             return True
-        # delegation_only: render only while a subagent result is being
-        # processed (a task ToolMessage carries subagent_status in its
-        # additional_kwargs — see subagents/status_contract.py). Scoped to the
-        # current turn: only messages after the latest genuine user message
-        # count, otherwise one completed delegation would keep the ledger
-        # rendering on every later ordinary turn and defeat the token saving.
-        # Without any genuine user message there is no turn boundary (e.g.
-        # scheduled/internal invocations), so the whole stream is in scope.
+        # delegation_only: 仅在 a 时渲染子智能体正在处理结
+        # 果(一项任务) ToolMessage 携带 subagent_status
+        # 编号 additional_kwargs ——参见子剂
+        # /.status_contract.py) 范围为当前轮值:只有最新
+        # 的真实用户信息数之后才能发送信息，否则一个已完成的代表团将保留分类账
+        # 复制到以后的普通转弯上并击败了象征的保存。
+        # 没有真正的用户信息，就没有转弯边界 e.g.
+        # 因此整个流都属于范围。
         messages = list(request.messages)
         latest_user_index = -1
         for index, message in enumerate(messages):
@@ -162,8 +162,8 @@ class ToolReceiptMiddleware(AgentMiddleware[AgentState]):
             if not isinstance(message, AIMessage):
                 continue
             kwargs = dict(message.additional_kwargs or {})
-            # Runtime-owned and always overwritten so provider output cannot
-            # forge the ledger against which its citations will be checked.
+            # 运行时间属所有，而且总是被覆盖提供方，因
+            # 此产出无法伪造分类账，从而无法核对其引用。
             kwargs[TOOL_RECEIPT_LEDGER_KEY] = [dict(receipt) for receipt in receipts]
             message.additional_kwargs = kwargs
         return result

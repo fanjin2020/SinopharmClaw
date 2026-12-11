@@ -18,8 +18,8 @@ from deerflow.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY, is_valid_
 from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY, normalize_tool_message
 from deerflow.agents.middlewares.tool_transform_meta import TOOL_TRANSFORMS_KEY
 
-# Native sandbox tools use this argument only to explain the call in the UI.
-# Other tools may persist or send a description as their actual payload.
+# 原生沙箱工具只用这个论点来解释 UI 中的呼唤。
+# 其他工具可能继续使用或发送实际使用说明请求数据。
 _UI_NARRATION_TOOLS = frozenset({"bash", "read_file", "write_file", "str_replace", "ls", "glob", "grep"})
 
 
@@ -39,8 +39,8 @@ def _starts_goal_turn(message: Any) -> bool:
     kwargs = dict(kwargs) if isinstance(kwargs, Mapping) else {}
     if kwargs.get("deerflow_goal_continuation") is True:
         return True
-    # Share the established card-answer/summary/framework distinction. Only
-    # boundary metadata is needed to adapt serialized checkpoint messages.
+    # 共享既定的卡答/摘要/框架区分。 仅需
+    # 要边界元数据来调整序列化消息检查点。。
     candidate = message if isinstance(message, HumanMessage) else HumanMessage(content="", name=_field(message, "name"), additional_kwargs=kwargs)
     return is_genuine_user_message(candidate)
 
@@ -69,15 +69,15 @@ def _successful_operation_key(call: dict[str, Any], message: Any) -> str | None:
     receipt = kwargs.get(TOOL_RECEIPT_KEY)
     if is_valid_receipt(receipt) and receipt["tool_call_id"] == call["id"] and receipt["tool_name"] == name and receipt["status"] != "success":
         return None
-    # Reuse the established classification for old messages without structured
-    # status. Work on a copy: observing a checkpoint must never rewrite it.
+    # 重用既定分类， 用于没有结构化状态的旧信件。
+    # 工作复制: 观察 a检查点绝不能重写。
     status_message = normalize_tool_message(ToolMessage(content=_field(message, "content", ""), tool_call_id=str(call["id"]), name=name, additional_kwargs=dict(kwargs)))
     meta = status_message.additional_kwargs.get(TOOL_META_KEY)
     if not isinstance(meta, Mapping) or meta.get("status") != "success":
         return None
-    # Use the native canonical format on the fallback path too, so enabling
-    # receipts does not turn an old operation into a new one. The generated
-    # timestamp is discarded; only the existing fingerprint fields are retained.
+    # 在回退路径上也使用本地的犬目格式，所以
+    # 允许的收件不会将旧操作变成新的操作。生成
+    # 的时间戳被丢弃。只保留现有的指纹字段。
     canonical = make_tool_receipt(call, status_message)
     matching = (
         is_valid_receipt(receipt)
@@ -91,16 +91,16 @@ def _successful_operation_key(call: dict[str, Any], message: Any) -> str | None:
     if matching:
         fingerprint = receipt
     elif kwargs.get(TOOL_TRANSFORMS_KEY):
-        # Externalized previews contain per-call paths. Without a matching raw
-        # receipt their changing wrappers cannot establish a new result; do not
-        # read saved files or grant progress from a partial transformed view.
+        # 外部化预览包含每个调用路径。 没有匹配的原始
+        # 接收， 其正在更改的包装无法建立新结果。 不读
+        # 取保存的文件， 或从部分转换视图中授予进度。
         return None
     else:
         fingerprint = canonical
     args_key = fingerprint["args_sha256"]
     if name in _UI_NARRATION_TOOLS and "description" in args:
-        # Validate the receipt against raw arguments above. Only repetition
-        # identity excludes narration; native receipts remain unchanged.
+        # 对照上述原始论点验证收据。只有重复
+        # 身份不包括叙述。原生收据保持不变。
         operation_args = {key: value for key, value in args.items() if key != "description"}
         args_key = hashlib.sha256(json.dumps(operation_args, sort_keys=True, default=str).encode("utf-8")).hexdigest()[: len(canonical["args_sha256"])]
     body = json.dumps([name, args_key, fingerprint["output_sha256"], fingerprint["output_bytes"]])

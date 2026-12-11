@@ -196,7 +196,7 @@ def test_sync_history_zero_limit_guards_without_consuming_a_snapshot() -> None:
     config = {"configurable": {"thread_id": "thread-sync-zero"}}
 
     assert accessor.history(config, limit=0) == []
-    # The read-side gate folds onto the returned snapshot: no standalone tuple fetch.
+    # 读侧门折叠到返回的快照上: 不独立取拖曳。
     assert len(saver.sync_configs) == 0
     assert graph.sync_history_yields == 0
 
@@ -336,7 +336,7 @@ async def test_ahistory_pushes_limit_into_alist_and_reads_each_snapshot_once() -
 
     assert len(history) == 2
     assert saver.alist_limits[-1] == 2
-    # get_state_history walks via alist only; no aget_tuple in the read path.
+    # get_state_history 只走从名列。没有 aget_tuple 在读道。
     assert saver.aget_tuple_calls == 0
 
 

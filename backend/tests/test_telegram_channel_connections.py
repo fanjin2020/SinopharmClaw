@@ -109,9 +109,9 @@ async def test_start_with_deep_link_state_binds_telegram_chat(repo):
 
 @pytest.mark.anyio
 async def test_start_token_bypasses_allowed_users_filter(repo):
-    # A newly allowlisted-but-unbound user must be able to bootstrap their first
-    # bind via the deep-link start token even though their Telegram id is not yet
-    # in allowed_users. The allowed_users gate must run after token handling.
+    # 新允许的但不受约束的用户必须能够通过深链接启动符来拖住他们的首个绑
+    # 定符，即使他们的Telegram id尚未在 allowed_users
+    # 中。 allowed_users 大门必须在处理符后运行。
     state = "telegram-bind-state"
     await repo.create_oauth_state(
         owner_user_id="deerflow-user-1",
@@ -124,7 +124,7 @@ async def test_start_token_bypasses_allowed_users_filter(repo):
         config={
             "bot_token": "test-token",
             "connection_repo": repo,
-            "allowed_users": [999],  # newcomer (42) is not whitelisted
+            "allowed_users": [999],  # 新来者( 42) 不为白名单
         },
     )
     channel._main_loop = asyncio.get_running_loop()

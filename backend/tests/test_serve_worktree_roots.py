@@ -67,14 +67,14 @@ def test_worktree_root_with_spaces_is_kept_whole(tmp_path):
     roots = _deerflow_roots(main)
 
     assert str(linked) in roots
-    assert all(Path(root).is_dir() for root in roots), roots  # no truncated fragment such as ".../deer"
-    assert sorted(roots, key=len, reverse=True) == roots  # most-specific (longest) root first
+    assert all(Path(root).is_dir() for root in roots), roots  # 没有任何截断的碎片，例如 " -- -- /deer "
+    assert sorted(roots, key=len, reverse=True) == roots  # 最具体( 最长) 根先
 
 
 def test_repo_root_with_spaces_is_listed_once(tmp_path):
     main, linked = _repo_with_spaced_worktree(tmp_path)
 
-    roots = _deerflow_roots(linked)  # the checkout we run from is itself the spaced path
+    roots = _deerflow_roots(linked)  # 我们从中运行的检出本身就是空格路径
 
     assert roots.count(str(linked)) == 1
-    assert set(roots) == {str(main), str(linked)}  # and no truncated fragment alongside them
+    assert set(roots) == {str(main), str(linked)}  # 并且没有带断裂的碎片,

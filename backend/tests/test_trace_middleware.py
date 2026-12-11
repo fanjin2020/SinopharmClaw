@@ -102,8 +102,8 @@ def test_trace_header_rejects_crafted_non_ascii_and_generates_fresh_id() -> None
     """
     client = TestClient(_make_app())
 
-    # Raw UTF-8 bytes of "café-1"; Starlette latin-1-decodes them into
-    # a string containing 0xC3, 0xA9 — both > 0x7E.
+    # Raw UTF - 8字节为"咖啡馆-1";Starlette
+    # latin-1-decode将其编为包含0xC3,0xA9的字符串-两者都 > 0x7E.
     crafted_bytes = b"caf\xc3\xa9-1"
     crafted_decoded = crafted_bytes.decode("latin-1")
     response = client.get("/plain", headers={TRACE_ID_HEADER: crafted_bytes})
@@ -176,9 +176,9 @@ def test_unhandled_exception_500_carries_trace_header() -> None:
 
     assert response.status_code == 500
     assert response.headers[TRACE_ID_HEADER] == "trace-from-upstream"
-    # Byte-identical to the ServerErrorMiddleware response it replaces: an
-    # explicit content-length, not server-chosen framing (chunked on HTTP/1.1,
-    # close-delimited on HTTP/1.0).
+    # 与 ServerErrorMiddleware 响应的字节
+    # 相同，它取代:一个明确的内容长，而不是服务器选择的框架(被夹
+    # 在 HTTP /1.1,被紧紧限制在 HTTP )1/0.
     assert response.text == "Internal Server Error"
     assert response.headers["content-length"] == str(len(b"Internal Server Error"))
 

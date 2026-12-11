@@ -84,7 +84,7 @@ def isolated_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point ambient resolution at an empty tmp project root (no config.yaml)."""
     monkeypatch.delenv("DEER_FLOW_CONFIG_PATH", raising=False)
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
-    # Avoid legacy monorepo candidates finding the checkout's config.yaml.
+    # 避免留下的单列候选人发现离职 config.yaml.
     monkeypatch.setattr(
         app_config_module,
         "_legacy_config_candidates",
@@ -139,25 +139,25 @@ def test_explicit_pin_revalidates_edits_and_clears_on_reset(isolated_project: Pa
     assert _model_names(get_app_config()) == ["other-model"]
     assert app_config_module._app_config_source == str(other)
 
-    # Failed reload keeps the prior pin.
+    # 重新装入失败保留了前一个接头。
     missing = isolated_project / "missing.yaml"
     with pytest.raises(FileNotFoundError):
         reload_app_config(str(missing))
     assert app_config_module._app_config_source == str(other)
     assert _model_names(get_app_config()) == ["other-model"]
 
-    # Argument-less reload clears the pin (and fails here: no ambient file).
+    # 无参数重装清除了被指针( 此处失败: 没有环境文件)。
     with pytest.raises(FileNotFoundError):
         reload_app_config()
     assert app_config_module._app_config_source is None
 
-    # Re-pin, then reset clears.
+    # 后取回平平，再重设清。
     reload_app_config(str(custom))
     assert app_config_module._app_config_source == str(custom)
     reset_app_config()
     assert app_config_module._app_config_source is None
 
-    # set_app_config clears the pin.
+    # set_app_config 清出出出针。
     reload_app_config(str(custom))
     injected = AppConfig.from_file(str(custom))
     set_app_config(injected)
@@ -242,8 +242,8 @@ def test_explicit_reload_publishes_cache_and_pin_atomically(isolated_project: Pa
                 return reset_app_config()
             return set_app_config(injected)
         finally:
-            # Unfixed operations complete without a critical section. Observe that
-            # boundary too, so the test reproduces the race without timing sleeps.
+            # 无固定操作完成时没有批判的段。 注意这个
+            # 边界，所以测试复制了比赛时没有计时睡眠。
             contender_reached.set()
 
     monkeypatch.setattr(app_config_module, "_load_and_cache_app_config", pause_after_cache_load)

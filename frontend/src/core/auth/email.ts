@@ -1,22 +1,22 @@
 /**
- * Permissive email syntax check used by the auth password forms.
- * Surrounding whitespace is accepted; callers must submit the trimmed address.
+ * 允许使用 authn 密码表使用的电子邮件语法检查。
+ * 包围的白空间被接受。呼叫者必须提交修剪后的地址。
  *
- * The backend identity schema deliberately accepts addresses that stricter
- * validators reject — see `emailSchema` in `@/core/auth/types`, which is a
- * bare `z.string().min(1)` because API-created accounts, administrators and
- * OIDC identities may carry addresses such as a non-ASCII local part.
+ * 后端身份计划有意接受更严格的验证者拒绝的地址——见 `emailSchema`
+ * `@/core/auth/types`,这是一空
+ * `z.string().min(1)`,因为 API - 创建的账户，
+ * 管理员和 OIDC 身份可能携带非 ASCII 本地部分等地址。
  *
- * The browser's `type="email"` constraint validation, however, rejects any
- * non-ASCII local part before the form's submit handler ever runs, so an
- * account like `用户@example.com` could never sign in through the password
- * form even though the auth API happily issues a session for it (#7488).
+ * 然而浏览器的 `type="email"` 约束验证，在表格
+ * 的提交处理器运行之前拒绝任何非 ASCII 本地部分，因此，一
+ * 个像 `用户@example.com` 这样的账户即使 API
+ * 的认证机构为它发会#7488,还是永远无法通过密码表签名。
  *
- * The auth forms therefore disable native constraint validation (`noValidate`)
- * and apply this check in JS instead. It must stay strictly weaker than what
- * the backend accepts: exactly one "@", a non-empty local part and domain,
- * and no whitespace. Anything beyond that is left to the backend, which is
- * the authority on which addresses can hold an account.
+ * 认证表因此禁用本地约束验证 `noValidate`,
+ * 代之以应用此检查 JS。 它必须严格保持弱
+ * 于后端接受的内容: 完全是一个“ @”, 一个非
+ * 空的本地部分和域， 没有空白的空间。 超出此范围的
+ * 任何部分都留给后端， 也就是地址可以账户的权威。
  */
 export function isValidEmail(value: string): boolean {
   const address = value.trim();

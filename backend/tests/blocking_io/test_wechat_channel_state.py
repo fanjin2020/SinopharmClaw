@@ -44,16 +44,16 @@ pytestmark = pytest.mark.asyncio
 async def test_wechat_constructor_is_io_free_on_async_path(tmp_path: Path) -> None:
     """``__init__`` must not touch the filesystem — ``_start_channel`` constructs inline."""
     bus = MessageBus()
-    # Seed an auth file that WOULD restore a different token if __init__ read it.
+    # 种子一个认证文件， 如果 __ nit_ 读取， WOULD 恢复不同的符。
     auth_path = tmp_path / "wechat-auth.json"
     await asyncio.to_thread(auth_path.write_text, json.dumps({"status": "confirmed", "bot_token": "from-disk"}))
 
-    # Direct construction on the event loop, no asyncio.to_thread wrapper —
-    # this is exactly the production _start_channel path. If __init__ regresses
-    # to doing os.stat / read_text (e.g. re-adding _load_state here), the gate
-    # raises BlockingError right at this line.
+    # 在事件循环上直接构建， 不 asyncio.to_thread 包装器——
+    # 这恰恰是生产 _start_channel 路径。如果 __init__
+    # 行动倒退 os.stat / read_text (e.g重新添加时
+    # _load_state 这里，大门升起 BlockingError 这条线上
     channel = WechatChannel(bus=bus, config={"bot_token": "from-config", "state_dir": str(tmp_path)})
-    # Token came from config, not the disk file — proving __init__ did not read it.
+    # Token来自配置，而不是磁盘文件——证明_init_没有读取。
     assert channel._bot_token == "from-config"
 
 
@@ -105,8 +105,8 @@ async def test_wechat_inbound_file_staging_does_not_block_event_loop(tmp_path: P
 async def test_wechat_auth_state_load_does_not_block_event_loop(tmp_path: Path) -> None:
     """``_ensure_authenticated`` reads persisted auth state through ``asyncio.to_thread``."""
     bus = MessageBus()
-    # bot_token="" forces _ensure_authenticated to fall through to the
-    # _load_auth_state branch (offloaded) instead of returning early.
+    # bot_token ="出力_ensure_authenticated
+    # 倒入_load_auth_state分行(卸下)而未提前返回。
     channel = WechatChannel(bus=bus, config={"bot_token": "", "state_dir": str(tmp_path)})
 
     auth_path = tmp_path / "wechat-auth.json"
@@ -128,8 +128,8 @@ async def test_wechat_startup_sweeps_stale_auth_staging_off_loop(tmp_path: Path)
         (tmp_path / "wechat-getupdates.json").write_text(json.dumps({"get_updates_buf": "saved-cursor"}), encoding="utf-8")
 
     await asyncio.to_thread(seed)
-    # No token and no QR login: start loads state, then exits before any network
-    # setup. Construction itself must remain free of filesystem work.
+    # 没有符号， 并且没有 QR 登录: 启动负载状态， 然后
+    # 在网络设置之前退出。 构建本身必须保持没有文件系统的工作。
     channel = WechatChannel(bus=MessageBus(), config={"state_dir": str(tmp_path), "qrcode_login_enabled": False})
 
     await channel.start()

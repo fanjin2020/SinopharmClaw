@@ -94,7 +94,7 @@ async def test_claim_reclaims_task_stuck_in_running_with_expired_lease(tmp_path)
     assert first_claim[0]["id"] == "stuck-1"
     assert first_claim[0]["status"] == "running"
 
-    # Simulate the claiming process dying: lease expires, status stays "running".
+    # 模拟索赔程序濒临死亡:租赁到期，状态保持"运行".
     expired_now = now + timedelta(seconds=120)
     reclaimed = await repo.claim_due_tasks(
         now=expired_now,
@@ -140,7 +140,7 @@ async def test_claim_skips_task_with_active_lease(tmp_path):
         limit=10,
     )
 
-    # Lease still valid — second claim within the same process must not re-grab it.
+    # 租赁仍然有效——同一过程中的第二项索赔不得重新提出。
     reclaimed = await repo.claim_due_tasks(
         now=now + timedelta(seconds=10),
         lease_owner="worker-2",

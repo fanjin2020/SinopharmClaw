@@ -53,9 +53,9 @@ def _raw_tool_call(call_id: str, name: str = "task") -> dict:
 
 class TestClampSubagentLimit:
     def test_min_limit_is_one(self):
-        # MIN lowered from 2 to 1 so a user asking for a single subagent gets 1.
-        # Both consumers (SubagentLimitMiddleware.__init__ and the prompt path)
-        # share this floor via clamp_subagent_concurrency in subagents_config.py.
+        # MIN 从2降到了1,所以用户要求单曲子智能体得到1.
+        # 两位消费者 SubagentLimitMiddleware 人).-init_和快路(快路)通过
+        # clamp_subagent_concurrency 共享这层楼 subagents_config.py.
         assert MIN_SUBAGENT_LIMIT == 1
         assert MAX_SUBAGENT_LIMIT == 64
 
@@ -64,7 +64,7 @@ class TestClampSubagentLimit:
         assert _clamp_subagent_limit(-5) == 1
 
     def test_one_is_allowed_not_bumped_to_two(self):
-        # Previously 1 clamped up to 2; it must now pass through as 1.
+        # 之前的1被夹住最多2个。现在必须经过1个。
         assert _clamp_subagent_limit(1) == 1
 
     def test_above_hard_max_clamped(self):
@@ -173,8 +173,8 @@ class TestTruncateTaskCalls:
         assert updated_msg.response_metadata["finish_reason"] == "tool_calls"
 
     def test_truncation_syncs_provider_tool_use_content_blocks(self):
-        # The tools node answers only the kept calls, so a dropped call's
-        # Anthropic tool_use block would reach the next model request unpaired.
+        # 工具节点只回答被保存的呼叫，因此被放弃的呼叫的Anthropic
+        # tool_use 块会到达下一个模型请求而未被放出。
         mw = SubagentLimitMiddleware(max_concurrent=2)
         msg = AIMessage(
             content=[{"type": "tool_use", "id": call_id, "name": "task", "input": {"prompt": "p"}} for call_id in ("t1", "t2", "t3")],

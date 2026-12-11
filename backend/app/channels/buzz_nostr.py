@@ -108,10 +108,10 @@ KIND_CHAT = 9
 KIND_EDIT = 40003
 KIND_AUTH = 22242
 KIND_CHANNEL_META = 39000
-# Relay-signed membership notifications (buzz-core's KIND_MEMBER_ADDED_NOTIFICATION /
-# KIND_MEMBER_REMOVED_NOTIFICATION). Each carries ``p`` = the affected member's pubkey
-# and ``h`` = the channel uuid, which is how a connected client learns it was added to
-# (or removed from) a channel without reconnecting.
+# 中继签名的会籍通知(buzz-core's KIND_MEMBER_ADDED_NOTIFICATION
+# / KIND_MEMBER_REMOVED_NOTIFICATION
+# ). 每一个会带 ``p`` =受影响的会籍成员pukey和 ``h`` =
+# 频道uuid,这是连接客户端如何得知它被加入(或从)一个没有重新连接的频道中去掉的。
 KIND_MEMBER_ADDED = 44100
 KIND_MEMBER_REMOVED = 44101
 
@@ -163,8 +163,8 @@ def verify_event(event: Any) -> bool:
         created_at = event.get("created_at")
         kind = event.get("kind")
         tags = event.get("tags")
-        # bool is an int subclass; a JSON `true` in either numeric field would
-        # otherwise serialize as "true" and silently change the canonical form.
+        # bul是一个内分类。在两个数字字段中，一个 JSON `true`
+        # 在否则会被序列化为 " true " 并默地改变犬形。
         if not isinstance(pubkey, str) or not isinstance(sig, str) or not isinstance(claimed_id, str) or not isinstance(content, str) or not isinstance(tags, list):
             return False
         if not isinstance(created_at, int) or isinstance(created_at, bool) or not isinstance(kind, int) or isinstance(kind, bool):

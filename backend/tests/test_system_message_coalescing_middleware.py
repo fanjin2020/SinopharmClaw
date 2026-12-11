@@ -23,7 +23,7 @@ from deerflow.agents.middlewares.system_message_coalescing_middleware import (
 )
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -68,7 +68,7 @@ def _final_payload(request) -> list[BaseMessage]:
 
 
 # ===========================================================================
-# _coalesce_request (pure helper)
+# _coalesce_request (纯帮助)
 # ===========================================================================
 
 
@@ -102,9 +102,9 @@ class TestCoalesceRequest:
         assert result.system_message is not None
         assert "You are DeerFlow." in result.system_message.content
         assert "<system-reminder>date</system-reminder>" in result.system_message.content
-        # messages no longer contain any SystemMessage
+        # 信件不再包含任何 SystemMessage
         assert not any(isinstance(m, SystemMessage) for m in result.messages)
-        # user message preserved
+        # 用户消息保存
         assert any(m.content == "Hello" for m in result.messages)
 
     def test_system_message_plus_two_in_msg_systems_coalesces(self):
@@ -291,7 +291,7 @@ class TestCoalesceRequest:
 
 
 # ===========================================================================
-# _flatten_content (pure helper)
+# _flatten_content (纯帮助)
 # ===========================================================================
 
 
@@ -410,7 +410,7 @@ class TestAwrapModelCall:
 
 
 # ===========================================================================
-# Realistic scenario: DynamicContextMiddleware ID-swap + create_agent prompt
+# 现实情景: DynamicContextMiddleware ID -swap + create_agent 即时
 # ===========================================================================
 
 
@@ -427,7 +427,7 @@ class TestRealisticScenario:
         exactly 1 SystemMessage.
         """
         mw = SystemMessageCoalescingMiddleware()
-        # Real shape: system_prompt in system_message field, reminder in messages
+        # 真实形状 : system_prompt 内 system_message 字段，在信件中提醒
         request = _make_request(
             system_message=SystemMessage(content="You are DeerFlow 2.0, an AI assistant...", id="sys-prompt"),
             messages=[
@@ -444,14 +444,14 @@ class TestRealisticScenario:
 
         mw.wrap_model_call(request, handler)
 
-        # Simulate what the LLM receives: [system_message, *messages]
+        # 模拟 LLM 收到的:[ system_message, *消息]
         sent = captured[0]
         final = _final_payload(sent)
         system_count = sum(1 for m in final if isinstance(m, SystemMessage))
-        assert system_count == 1  # key assertion: only 1 SystemMessage
+        assert system_count == 1  # 关键断言:只有1个 SystemMessage
         assert "DeerFlow 2.0" in final[0].content
         assert "<current_date>2026-06-22, Monday</current_date>" in final[0].content
-        # User-owned memory stays as HumanMessage (OWASP LLM01 preserved)
+        # 用户拥有记忆仍保留为 HumanMessage OWASP ( LLM01 保留)
         assert any(isinstance(m, HumanMessage) and "User prefers Python." in m.content for m in final)
         assert any(isinstance(m, HumanMessage) and m.content == "What is the capital of France?" for m in final)
 
@@ -497,10 +497,10 @@ class TestRealisticScenario:
         assert system_count == 1
         merged = final[0]
         assert "system prompt" in merged.content
-        # Only the latest date survives; the stale day1 reminder is dropped.
+        # 仅存最新日期。已停用已停用日1提醒。
         assert "day2" in merged.content
         assert "day1" not in merged.content
-        # Non-system messages in order
+        # 非系统消息顺序
         non_system = [m for m in final if not isinstance(m, SystemMessage)]
         assert [m.content for m in non_system] == [
             "<memory>...</memory>",
@@ -535,7 +535,7 @@ class TestRealisticScenario:
 
 
 # ===========================================================================
-# Strict-backend stub: end-to-end test against vLLM/SGLang/Qwen rejection
+# 严格后端分贝:端到端测试对 vLLM /SGLang/Quen拒绝
 # ===========================================================================
 
 
@@ -589,8 +589,8 @@ class TestStrictBackendStub:
                 HumanMessage(content="Hello", id="msg-1__user"),
             ],
         )
-        # Final payload: [sys-prompt, reminder, __user] → 2 SystemMessages
-        # → strict backend rejects: multiple system messages
+        # 最终请求数据: [同-即时，提醒,_用户] → 2
+        # SystemMessages 严格的后端拒绝:多系统消息
         with pytest.raises(StrictBackendError):
             _strict_backend_handler(request)
 
@@ -678,6 +678,6 @@ class TestStrictBackendStub:
             system_message=SystemMessage(content="prompt", id="sys-prompt"),
             messages=[HumanMessage(content="hi")],
         )
-        # No middleware needed — single SystemMessage at position 0
+        # 不需要中间软件——在0号阵地为单件 SystemMessage
         result = _strict_backend_handler(request)
         assert result == "ok"

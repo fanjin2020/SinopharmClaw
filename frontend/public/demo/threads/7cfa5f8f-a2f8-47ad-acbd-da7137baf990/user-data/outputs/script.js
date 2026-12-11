@@ -1,11 +1,11 @@
-// 2026 Horizons - Interactive Features
+// 2026地平线 - 交互式地物
 
 document.addEventListener("DOMContentLoaded", function () {
-  // Theme Toggle
+  // 切换主题
   const themeToggle = document.getElementById("themeToggle");
   const themeIcon = themeToggle.querySelector("i");
 
-  // Check for saved theme or prefer-color-scheme
+  // 选中已保存的主题或偏好颜色方案
   const savedTheme = localStorage.getItem("theme");
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -28,7 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  // Smooth scroll for navigation links
+  // 导航链接的平滑滚动
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     anchor.addEventListener("click", function (e) {
       e.preventDefault();
@@ -49,14 +49,14 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
-  // Navbar scroll effect
+  // 导航栏滚动效果
   const navbar = document.querySelector(".navbar");
   let lastScrollTop = 0;
 
   window.addEventListener("scroll", function () {
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
 
-    // Hide/show navbar on scroll
+    // 滚动上隐藏/显示导航栏
     if (scrollTop > lastScrollTop && scrollTop > 100) {
       navbar.style.transform = "translateY(-100%)";
     } else {
@@ -65,7 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     lastScrollTop = scrollTop;
 
-    // Add shadow when scrolled
+    // 滚动时添加阴影
     if (scrollTop > 10) {
       navbar.style.boxShadow = "var(--shadow-md)";
     } else {
@@ -73,7 +73,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  // Animate elements on scroll
+  // 滚动的动画元素
   const observerOptions = {
     threshold: 0.1,
     rootMargin: "0px 0px -50px 0px",
@@ -88,7 +88,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }, observerOptions);
 
-  // Observe elements to animate
+  // 监视元素到动画
   document
     .querySelectorAll(
       ".trend-card, .opportunity-card, .challenge-card, .highlight-card",
@@ -97,7 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
       observer.observe(el);
     });
 
-  // Stats counter animation
+  // Stats 计数器动画
   const stats = document.querySelectorAll(".stat-number");
 
   const statsObserver = new IntersectionObserver(
@@ -132,7 +132,7 @@ document.addEventListener("DOMContentLoaded", function () {
     statsObserver.observe(stat);
   });
 
-  // Hover effects for cards
+  // 牌的自动感应
   document
     .querySelectorAll(".trend-card, .opportunity-card, .challenge-card")
     .forEach((card) => {
@@ -145,7 +145,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     });
 
-  // Current year in footer
+  // 本年页脚
   const currentYear = new Date().getFullYear();
   const yearElement = document.querySelector(".copyright p");
   if (yearElement) {
@@ -155,13 +155,13 @@ document.addEventListener("DOMContentLoaded", function () {
     );
   }
 
-  // Initialize animations
+  // 初始化动画
   setTimeout(() => {
     document.body.style.opacity = "1";
   }, 100);
 });
 
-// Add CSS for initial load
+// 初始载荷加 CSS
 const style = document.createElement("style");
 style.textContent = `
     body {

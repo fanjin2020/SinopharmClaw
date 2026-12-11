@@ -45,9 +45,9 @@ rs.mock("@/core/skills/hooks", () => ({
   }),
 }));
 
-// Each test gets its own thread id: the composer persists its text in
-// a debounced, thread-scoped draft, and a shared id would let the first test's
-// draft land in the second test's storage key.
+// 每次测试都得到自己的会话id:作曲者坚持用已防抖一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(
+// 一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一(一)一)
+// 一(一)一(一)一(一)一(一)一(一)一(一)一)一(一)一(一)一(一)一)一(一)一(一)一)一(一)一(一
 function renderComposer(threadId: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -82,7 +82,7 @@ function renderComposer(threadId: string) {
   return render(tree);
 }
 
-/** Focus the composer and type a leading slash query that opens the catalog. */
+/** 聚焦作曲家并输入一个打开目录的领先斜线查询。 */
 function openCommandCatalog(container: HTMLElement): HTMLTextAreaElement {
   const textarea = container.querySelector("textarea");
   if (!(textarea instanceof HTMLTextAreaElement)) {
@@ -105,8 +105,8 @@ describe("InputBox command suggestion IME handling", () => {
     const { container } = renderComposer("thread-ime-composing");
     const textarea = openCommandCatalog(container);
 
-    // 229 is the keyCode browsers report for a keydown consumed by an active
-    // IME composition; the catalog must not claim it.
+    // 229是 keyCode 浏览器报告一个活性
+    // IME 成分所消耗的按键下。目录中不得声称。
     fireEvent.keyDown(textarea, { key: "Enter", keyCode: 229 });
 
     expect(screen.queryByRole("button", { name: "Remove skill" })).toBeNull();
@@ -117,8 +117,8 @@ describe("InputBox command suggestion IME handling", () => {
     const { container } = renderComposer("thread-ime-composition-end");
     const textarea = openCommandCatalog(container);
 
-    // Safari reports the confirming Enter after compositionend, with neither
-    // isComposing nor keyCode 229 set.
+    // Safari 报告在组成后确认 Enter, 既不是
+    // isComposing 也无 keyCode 229套已经准备好了
     fireEvent.compositionEnd(textarea);
     fireEvent.keyDown(textarea, { key: "Enter", keyCode: 13 });
 

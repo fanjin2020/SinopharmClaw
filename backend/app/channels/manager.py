@@ -50,8 +50,8 @@ from app.channels.run_policy import CHANNEL_RUN_POLICY, ChannelRunPolicy
 from app.channels.store import ChannelStore
 from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, generate_csrf_token
 
-# Import built-in channel run-policy registrars eagerly so direct
-# ChannelManager construction sees the same policy map as gateway bootstrap.
+# 进口内置通道运行政策登记员急切地认为，建造工程
+# ChannelManager 的政策图与网关靴子图相同。
 from app.gateway.github import run_policy as _github_run_policy  # noqa: F401
 from app.gateway.internal_auth import create_internal_auth_headers
 from app.gateway.path_utils import resolve_outputs_confined_path
@@ -82,19 +82,19 @@ CUSTOM_AGENT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
 CHANNEL_AGENT_METADATA_KEY = "channel_agent_name"
 THREAD_AGENT_METADATA_KEY = "agent_name"
 CHANNEL_MODEL_METADATA_KEY = "channel_model_name"
-# Bound for the manager's in-process per-thread caches (agent/model pins,
-# synced-metadata bookkeeping). One constant so the clear-on-pressure bound
-# cannot drift between call sites.
+# 为管理器的每条线程缓存(代理/模型针，同
+# 步-元数据簿记)进行程序约束。一个常数，所
+# 以清晰的压定约束不能在呼叫站点之间漂移。
 IN_PROCESS_CACHE_MAX_ENTRIES = 4096
 MAX_CHANNEL_AGENT_LIST_ITEMS = 50
 MAX_CHANNEL_AGENT_DESCRIPTION_CHARS = 120
 
-# No lead-agent recursion budget here: like Gateway API runs, IM runs get
-# the Gateway's configured top-level ``recursion_limit`` (clamped by
-# ``max_recursion_limit``) unless a session ``config.recursion_limit`` sets
-# one. The budget counts lead-graph super-steps only: a `task()` dispatch runs
-# the whole subagent inside ONE lead tools-node step, and subagents enforce
-# their own limit via `subagents.max_turns` (see SubagentExecutor).
+# 这里没有铅代理重现预算: 如网关 API 运行， IM 运行得到网关配置的
+# 顶级 ``recursion_limit`` (由下列人士宣布)
+# ``max_recursion_limit``)除非某届会议
+# ``config.recursion_limit`` 设置。预算只计算铅图超步骤: a `task()`
+# 发送运行整个子智能体内 ONE 工具节点前导步骤，以及子智能体执行
+# 其自有限制通过 `subagents.max_turns` (见 SubagentExecutor.
 DEFAULT_RUN_CONFIG: dict[str, Any] = {}
 DEFAULT_RUN_CONTEXT: dict[str, Any] = {
     "thinking_enabled": True,
@@ -102,38 +102,38 @@ DEFAULT_RUN_CONTEXT: dict[str, Any] = {
     "subagent_enabled": False,
 }
 STREAM_UPDATE_MIN_INTERVAL_SECONDS = 1.0
-STREAM_UPDATE_MIN_CHARS = 60  # flush immediately when this many chars accumulate
-# Stream modes requested from the runtime, and the SSE event names under which
-# the message-tuple stream may arrive: the embedded runtime (and LangGraph
-# Platform) deliver the requested "messages-tuple" mode as event "messages".
+STREAM_UPDATE_MIN_CHARS = 60  # 当这许多字符从运行时和 SSE 事件名称中累积
+# 请求的流模式，消息-通流可能到达时立即冲出:
+# 嵌入式运行时(和 LangGraph 平台)将
+# 所请求的"消息-通"模式作为事件"消息"交付。
 STREAM_MODES = ["messages-tuple", "values"]
 MESSAGE_STREAM_EVENTS = ("messages-tuple", "messages")
 THREAD_BUSY_MESSAGE = "This conversation is already processing another request. Please wait for it to finish and try again."
 
-# IM runs must outlive the request that created them. The manager holds a
-# ``runs.wait`` / ``runs.stream`` request open for the whole run, and that
-# request dies with this Gateway instance: a leader hand-off, a rolling
-# restart, a crash. The Gateway's default ``on_disconnect="cancel"`` would then
-# cancel the run itself; ``continue`` lets it finish and persist its thread
-# state, so the user still finds the answer in the Web UI even though the IM
-# reply is lost with the transport. ``runs.create`` (fire-and-forget) needs no
-# such policy: its request returns as soon as the run is pending.
+# IM 运行必须超过创建它们的要求。管理者持有一个 ``runs.wait``
+# / ``runs.stream`` 请求打开整个运
+# 行，该请求随这个网关实例而失效:领导者交接、滚动重启、崩溃。网关
+# 的默认 ``on_disconnect="cancel"`` 将
+# 取消运行本身。 ``continue`` 让它结束并持续运行会话
+# 状态，所以用户仍然在网络中找到答案 UI,尽管 IM 的
+# 回复随着传输丢失。 ``runs.create`` (火
+# 与被遗忘)不需要这样的政策:一旦运行等待，其请求就返回。
 CHANNEL_RUN_ON_DISCONNECT = "continue"
 
-# Run admission is idempotent on this key: a redelivery that outlived the
-# inbound dedupe window (or a restart, or a fail-open dedupe store) gets the
-# run the Gateway already admitted instead of a second one. The digest names
-# the inbound dedupe key. The Gateway scopes an internal caller's key by
-# owner only, so a redelivery requested on the thread ``/new`` bound later
-# still meets the admitted run (a 409) instead of starting another one.
+# 运行录取是幂等上键: 重送超过输入的去dupe窗
+# 口( 或重新启动， 或打开的去dupe商店) 的
+# 运行网关已默认，而不是第二个。文摘中列出了入境的
+# 去dupe密钥。 网关仅按所有者查看内部呼叫器的
+# 密钥，所以请求在会话 ``/new`` 以后绑定
+# 仍然满足被允许的跑步(a 409),而不是开始另一跑步。
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 _RUN_IDEMPOTENCY_KEY_PREFIX = "channel-inbound:v1:"
-# The Gateway reuses a keyed run only for an identical input, so a keyed
-# message's human message id is derived from the same key instead of uuid4.
+# 网关重用一个键盘运行只用于相同的输入，因此一个键盘消息
+# 的人文消息id是从同一个键来得到的，而不是uuid4.
 _HUMAN_MESSAGE_ID_NAMESPACE = uuid.UUID("5b7c1e0e-8f5a-4d43-9a63-0c5b2f1d7e21")
-# 409 details that name this message's own keyed run rather than another
-# active run: the redelivery's input differs (re-ingested attachments get new
-# names), or the run is live on a peer whose stream this instance cannot read.
+# 409 细节，将此消息的自有密钥运行命名为" subserve"
+# 而不是另一个活动运行: 重送输入的不同( 重新摄入的附件获得新
+# 名称), 或者运行在 sele 上直播， 而该消息的流不能读取。
 _ADMITTED_RUN_CONFLICT_DETAILS = ("Idempotency-Key already used", "is not active on this worker and cannot be streamed")
 ALREADY_ADMITTED_MESSAGE = "This message is already being processed. Its answer will appear in this conversation in DeerFlow."
 _LIVE_RUN_STATUSES = frozenset({"pending", "running"})
@@ -154,10 +154,10 @@ class _RunAdmission:
 
 _RUN_ADMISSION: ContextVar[_RunAdmission | None] = ContextVar("deerflow_channel_run_admission", default=None)
 
-# Transport failures that can only happen after the Gateway read the request:
-# the run was admitted and continues (``on_disconnect: continue``), so a
-# provider redelivery must stay a duplicate. Connection failures and HTTP
-# status errors mean the Gateway never admitted it.
+# 只有在网关运输故障之后才能发生， 读取请求:
+# 运行被允许并继续 ``on_disconnect: continue``,
+# 因此提供方重交付必须保留重复。
+# 连接失败和 HTTP 状态错误意味着网关从未承认。
 _RUN_REQUEST_REACHED_GATEWAY_ERRORS = (httpx.ReadTimeout, httpx.ReadError, httpx.RemoteProtocolError)
 
 
@@ -195,8 +195,8 @@ def _note_run_confirmed() -> None:
         admission.confirmed = True
 
 
-# Recovery replies must say the turn was dropped: the run was rejected before
-# starting, so the triggering message never reached the agent.
+# 恢复回复必须表示转弯被放弃:启动前拒
+# 绝运行，因此触发信息从未到达智能体。
 _STALE_PIN_RETRY_NOTE = "Your message was not processed — please send it again."
 
 
@@ -217,82 +217,82 @@ class StalePinRecovery(NamedTuple):
 
 BOUND_IDENTITY_REQUIRED_MESSAGE = "Connect this channel from DeerFlow Settings, complete the in-channel connect step, then send your message again."
 BOUND_IDENTITY_UNAVAILABLE_MESSAGE = "Channel connection verification is temporarily unavailable. Please try again later or contact the DeerFlow operator."
-# Inbound-redelivery dedup window. The dedupe state lives in
-# ``self._inbound_dedupe_store``: the default in-process Memory store is
-# local to this Gateway process (a recorded key survives only for the store's
-# TTL / entry cap and is gone across a restart), while a Postgres-backed store
-# is shared across pods. 10 minutes is a deliberately bounded window: long
-# enough to absorb a near-term redelivery of the same event — whether a
-# provider's own automatic retry or an operator resend — without keeping a
-# growing ledger.
+# 入境再递解出窗口。 dupe状态活于
+# ``self._inbound_dedupe_store``:默认的入境过程记忆商店
+# 是本地的这个过程网关 (一个被记录的密钥仅能活出商店的 TTL
+# /入境封顶并经过了重启),而Postgres后置的商店则在
+# 被共享的被共享到各舱。 10分钟是一个故意被捆绑的窗口: 长
+# 足以吸收同一事件近期的再交付——无
+# 论是提供方自己自动重试还是操作员再
+# 发——而无需保留不断增长的分类账。
 #
-# For GitHub specifically: GitHub does NOT automatically retry or redeliver
-# a failed delivery (non-2xx response, timeout, or connection error) — it
-# is simply recorded as failed. See GitHub's own documentation:
+# 用于 GitHub 具体来说: GitHub 已经 NOT 自
+# 动重试或重交付失败的交付( 非-2xx 响应、 超时或连接出错)
+# —— 它被简单地记录为失败。 见 GitHub自己的文档 :
 # https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries.
-# Every redelivery of the same ``X-GitHub-Delivery`` GUID is therefore an
-# explicit action — the repo/App "Redeliver" button, the REST API, or an
-# operator's own scheduled recovery script polling the failed-deliveries
-# endpoint (the pattern GitHub's own docs recommend) — never an automatic
-# GitHub-side retry. This TTL exists to absorb exactly those explicit
-# near-term replays.
+# 同样的每一次重送 ``X-GitHub-Delivery``
+# GUID 因此，它是一个明确的动作——repo/App“
+# Redelivers”按钮，即 REST API,或操作员自己预定的恢复
+# 脚本投票失败的结束点(模式) GitHub自己的文件推荐)——
+# 从不自动 GitHub- 侧面重试，这个 TTL 以吸收这些明确
+# 近期重放。
 #
-# At the boundary: a manual redelivery (e.g. GitHub's "Redeliver" button)
-# clicked *after* the TTL has elapsed, or any redelivery following a Gateway
-# restart, is no longer recognized as a duplicate here — the key has already
-# been evicted, or never existed in the new process. Its run request still
-# carries the ``Idempotency-Key`` derived from the same dedupe key, so the
-# Gateway hands back the run it admitted for the first delivery (whatever
-# its outcome) rather than running the turn again. Only messages without a
-# dedupe key (no stable provider message id or workspace) can still run twice.
-# Follow-up buffering for busy fire_and_forget threads (issue #4121 Slice 2).
-# A ConflictError on a channel opted into ChannelRunPolicy.buffer_followups_on_busy
-# buffers the triggering message per-thread instead of only logging it; a
-# background watcher drains the buffer into a coalesced follow-up run once the
-# busy run's StreamBridge stream reaches END_SENTINEL. See _buffer_followup,
-# _drain_followups_for_thread, and _watch_run_and_drain_followups below.
+# 边界上:在* TTL 已过后，或网关重启后，一个手动
+# 重递 e.g. GitHub 的"再递"按钮被点击，
+# 在此不再确认为重复——该密钥已被拆卸，或新过程中从未存
+# 在。它的运行请求仍然带有同一去dupe密钥产生的
+# ``Idempotency-Key``,所以该命令是:
+# 网关手握它第一次发送时所承认运行(无论结果如何),
+# 而不是再次运行转弯。 只有没有去dupe键(没有
+# 稳定提供方消息id或工作空间)的信息才能运行两次。
+# 繁忙后后续缓冲 fire_and_forget 会话(发售#4121slice 2).
+# A ConflictError 选择进入的频道 ChannelRunPolicy.buffer_followups_on_busy
+# 缓冲每个线程的触发消息， 而不是只记录它。 背景监视
+# 器一旦忙碌运行， 将缓冲排入串联后续运行中 StreamBridge 达到流 END_SENTINEL。
+# 见 _buffer_followup, _drain_followups_for_thread,
+# 以及 _watch_run_and_drain_followups 现下。
 FOLLOWUP_BUFFER_MAX_PER_THREAD = 20
 FOLLOWUP_DRAIN_BATCH_SIZE = 10
 FOLLOWUP_BLOCK_TAG = "followups-while-busy"
-# Only server-stable provider message ids: client-generated ids (client_msg_id,
-# client_id) are not guaranteed identical across a provider's own redelivery, so
-# keying dedupe on them would miss exactly the retries we want to absorb.
+# 只有服务器稳定提供方消息代号:客户端生成的代号 client_msg_id,
+# client_id 在一提供方自己再发送时没
+# 有完全相同的保证，因此按键去除它们就会错过我们想要吸收的重试。
 INBOUND_DEDUPE_METADATA_KEYS = ("event_id", "message_id", "msg_id")
-# Providers that persist connection.workspace_id = chat_id (telegram / feishu /
-# wechat upsert_connection). Unbound inbound has no connection, so msg.workspace_id
-# is unset; chat_id is still the tenant scope and is safe for the dedupe key.
-# Slack is intentionally excluded: its channel ids are not globally unique.
+# 提供方，持续 connection.workspace_id = chat_id (电报
+# /feishu/wechat upsert_connection ). 未入行的入境没有联系，所以
+# msg.workspace_id 是未定的。 chat_id 仍然是租户范围，对于去地键是安全的。
+# 黑被故意排除:其频道标识并非全球独有。
 CHAT_SCOPED_WORKSPACE_CHANNELS = frozenset({"telegram", "feishu", "wechat"})
 
 
 InboundFileReader = Callable[[dict[str, Any], httpx.AsyncClient], Awaitable[bytes | None]]
 
-# Cap for URL-based inbound attachments fetched by the generic reader (WeCom
-# media today; the WeChat reader is path-only by design — see
-# _read_wechat_inbound_file). The bytes are buffered in memory before being
-# persisted, so an oversized attachment must be refused before it is fully
-# read, not after — mirrors DingTalkChannel._download_by_code. 50 MB is a
-# deliberate default, not the platform ceiling: published WeCom callback
-# examples document files up to 100 MB, but the whole file is buffered (and
-# decrypt_file allocates a second copy), so the bound matches the sibling
-# channels' inbound caps (DingTalk's identically-sized 50 MB, WeChat's
-# max_inbound_file_bytes) and halves worst-case per-message buffering; a
-# legit-but-oversized file drops with a host-labeled warning naming the limit.
+# 顶级 URL- 通用阅读器获取的基于输入附件(WeCom (a) 今天
+# 的媒体。 WeChat 阅读器只按设计选择路径——见:
+# _read_wechat_inbound_file。字节被缓冲到记忆因此，在完全读取
+# 之前，必须拒绝过于庞大的附着物，而不是在镜像之后。
+# DingTalkChannel._download_by_code. 50 MB 是一个
+# 故意默认，而不是平台上限:发布 WeCom 回调示例文档文件可达100
+# 个 MB,但整个文件被缓冲(并 decrypt_file 分配了第二
+# 个副本),因此绑定的匹配了兄弟姐妹通道"入行封顶" DingTalk
+# "同大小的50个 MB " WeChat "s"
+# max_inbound_file_bytes "",并减半了最差的每句消息缓冲。 a.
+# 合法但大小过大的文件会随着一个标有主机的警告而下降，以命名限制。
 MAX_INBOUND_URL_FILE_BYTES = 50 * 1024 * 1024
 
-# WeCom inbound media URLs come from the platform's WS frames (wecom.py passes
-# ``payload.get("url")`` straight through), the same untrusted-input shape as
-# WeChat's ``full_url``; the fetch is therefore gated to platform-owned hosts
-# before streaming, mirroring WechatChannel._is_allowed_media_url. Two
-# families: qq.com hosts, and the temporary signed COS links WeCom actually
-# serves media from — ``ww-aibot-img-<APPID>.cos.<region>.myqcloud.com``
-# (published callback examples; valid ~5 minutes). The COS numeric suffix is
-# the owner's Tencent Cloud APPID and the bucket name is user-chosen, so any
-# Tencent Cloud account could register a matching ``ww-aibot-img-*`` bucket:
-# the shape alone proves nothing about ownership. Only the APPID observed in
-# Tencent's published aibot callback examples (1258476243) is trusted by
-# default; media from any other account — including a future WeCom rotation
-# to a new APPID — goes through the operator suffix list
+# WeCom 入站媒体URL来自平台" WS 帧" wecom.py 通过
+# ``payload.get("url")``,与" WeChat "
+# ``full_url`` 的无信输入形状相同。因此取出在流出前被门接入平台所属主机，镜
+# 像 WechatChannel._is_allowd_media_url. 两
+# 个家庭: qq.com 主机，以及实际签入的临时 COS 链接 WeCom.
+# 服务媒体来自- ``ww-aibot-img-<APPID>.cos.<region>.myqcloud.com``
+# (已公布回调示例。有效~5分). )
+# COS 分) 数字后缀是所有者的"天花板" APPID,而桶名是用户选择的，所
+# 以任何天花板账户都可以注册匹配 ``ww-aibot-img-*`` 分)桶:
+# 单是形状无法证明所有权。只有 Tencent 已公布的
+# aibot 回调例( 1258476243) 中观察到的
+# APPID 默认可信。 来自任何其他账户的媒体—— 包括未来
+# WeCom 旋转到新的 APPID —— 将通过操作员后缀列表
 # ``channels.wecom.allowed_media_hosts``.
 WECOM_ALLOWED_MEDIA_HOST_SUFFIXES = ("qq.com",)
 _WECOM_MEDIA_COS_APPIDS = frozenset({"1258476243"})
@@ -320,12 +320,12 @@ async def _read_http_inbound_file(file_info: dict[str, Any], client: httpx.Async
 
     chunks: list[bytes] = []
     total = 0
-    # The transfer must stay undecoded: aiter_bytes() transparently decodes
-    # Content-Encoding, and the decoder allocates the whole decompressed body
-    # before yielding a single chunk — a compressed response from an admitted
-    # host would blow past the cap exactly like the unbounded read this
-    # reader exists to prevent. Identity is requested up front, any residual
-    # encoding is refused before reading, and aiter_raw() never decodes.
+    # 传输必须保持未编码: aiter_bytes
+    # 透明地解码内容编码， 解码器在生成一个块之前分
+    # 配整个已解压缩的正文 —— 一个被接受的主机
+    # 的压缩响应会像未绑定读取的读取器一样在封顶上吹
+    # 过来防止。 请在前面找到身份， 任何剩余部分。
+    # 读取前拒绝编码， aiter_raw () 永不解码。
     async with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response:
         response.raise_for_status()
         encoding = (response.headers.get("content-encoding") or "").strip().lower()
@@ -487,13 +487,13 @@ async def _read_wechat_inbound_file(file_info: dict[str, Any], client: httpx.Asy
             logger.exception("[Manager] failed to read WeChat inbound file from local path: %s", raw_path)
             return None
 
-    # No re-fetch fallback: the only producer (WechatChannel) always stages a
-    # local ``path`` and drops the attachment when staging fails, so a file
-    # dict without one has no legitimate fetch source. Fetching ``full_url``
-    # here would be the one ungated Gateway-host fetch left in the WeChat
-    # path — the channel-side ``channels.wechat.allowed_media_hosts`` gate
-    # cannot reach this module-level reader, and re-implementing it with
-    # divergent rules would drop media the operator explicitly allowed.
+    # 没有再切取回退:唯一的出厂商 WechatChannel 总是在本地
+    # ``path`` 进行分级，在启动失败时会丢弃附件，所以没有个人的文件命令没有合法的
+    # 取取源。在这里取取取 ``full_url`` 将是 WeChat 路径中遗
+    # 留的一条被加起来的Gateway-host取取取取道口——通道-侧
+    # ``channels.wechat.allowed_media_hosts`` 大门。
+    # 无法到达此模块级的阅读器， 并且使用不同的
+    # 规则重新执行它会降低操作员明确允许的媒体。
     logger.debug("[Manager] WeChat inbound file has no staged local path, skipping")
     return None
 
@@ -519,13 +519,13 @@ class _SlashSkillCommandResolution:
 @dataclass(frozen=True, slots=True)
 class _BoundIdentityRejection:
     message: str = BOUND_IDENTITY_REQUIRED_MESSAGE
-    # Server-side connection id that may be used only as an outbound routing
-    # hint for the rejection message. This is never copied from the inbound
-    # message; it comes from the repository re-read when available.
+    # 服务器端连接 ID, 它只能用作拒绝
+    # 消息的输出路由提示。 这从不复制到输
+    # 入消息。 它来自仓库在可用时的再读。
     outbound_connection_id: str | None = None
-    # Server-side owner for the outbound routing connection above. It lets
-    # channel senders preserve per-connection context without trusting the
-    # rejected inbound identity assertion.
+    # 服务器端所有者为上面的出入口路由连接。
+    # 它让频道发送者保留每个连接上下文，
+    # 而不相信被拒绝的入入口身份断言。
     outbound_owner_user_id: str | None = None
 
 
@@ -567,9 +567,9 @@ def _is_admitted_run_conflict(exc: BaseException | None) -> bool:
     return isinstance(exc, ConflictError) and any(detail in str(exc) for detail in _ADMITTED_RUN_CONFLICT_DETAILS)
 
 
-# The Gateway names a run that stopped at its step limit after LangGraph's
-# GraphRecursionError, in its stream error frame and its /wait error. The
-# message says the run stopped and lists the outputs it never presented.
+# 电话网关命名在之后停止步数限制的运行 LangGraph's
+# GraphRecursionError,在其流出错误框及其
+# /wait 错误。 消息说运行已停止， 并列出它从未显示的输出。
 _STEP_LIMIT_ERROR_NAME = "GraphRecursionError"
 
 
@@ -662,8 +662,8 @@ def _followup_dedupe_key(msg: InboundMessage) -> str:
             if value:
                 return f"{key}:{value}"
 
-    # No stable provider id available: fall back to a per-message key so the
-    # entry is still buffered (just never deduped against a redelivery).
+    # 无稳定提供方 id 可用: 倒回到每通消息密钥，
+    # 从而该条目仍然被缓冲( 只是从未被去除以重递).
     return f"__no_id__:{id(msg)}:{msg.created_at}"
 
 
@@ -771,9 +771,9 @@ def _apply_explicit_agent_choice(
     for section in ("configurable", "context"):
         value = run_config.get(section)
         if isinstance(value, Mapping):
-            # Session layers own their nested dictionaries. Copy before changing
-            # one so selecting an agent for a conversation cannot mutate the
-            # manager's reusable channel configuration.
+            # 会话层拥有嵌入式词典。在修改之前
+            # 复制，然后选择一个智能体用于对话，
+            # 不能改变管理器的可重用频道配置。
             copied = dict(value)
             run_config[section] = copied
             carriers.append(copied)
@@ -827,32 +827,32 @@ def _extract_response_text(result: dict | list) -> str:
     else:
         return ""
 
-    # Walk backwards to find usable response text, but stop at the last
-    # human message to avoid returning text from a previous turn.
+    # 倒行走寻找可用的响应文本，但停留在上
+    # 个人类消息上以避免从上个转弯返回文本。
     for msg in reversed(messages):
         if not isinstance(msg, dict):
             continue
 
         msg_type = msg.get("type")
 
-        # Stop at the last human message — anything before it is a previous turn
+        # 停止最后的人类信息——任何在它之前的转折
         if msg_type == "human":
             if _is_hidden_human_control_message(msg):
                 continue
             break
 
-        # Check for tool messages from ask_clarification (interrupt case)
+        # 检查 ask_clarification 的工具信件( 中断大小写)
         if msg_type == "tool" and msg.get("name") == "ask_clarification":
             content = msg.get("content", "")
             if isinstance(content, str) and content:
                 return content
 
-        # Regular AI message with text content
+        # 有文本内容的正则消息 AI
         if msg_type == "ai":
             content = msg.get("content", "")
             if isinstance(content, str) and content:
                 return content
-            # content can be a list of content blocks
+            # 内容可以是内容块列表
             if isinstance(content, list):
                 parts = []
                 for block in content:
@@ -1006,15 +1006,15 @@ def _merge_stream_text(existing: str, chunk: str) -> str:
         return existing
     if not existing:
         return chunk
-    # Cumulative re-delivery: strictly longer and starts with existing.
+    # 累计再交付:严格延长并自现有起。
     if len(chunk) > len(existing) and chunk.startswith(existing):
         return chunk
-    # Everything else is a delta — always append, even when the delta
-    # happens to match the buffer suffix (e.g. 'hel' + 'l') or equals
-    # the buffer (CJK reduplication: '谢' + '谢' = '谢谢'). Channels feed
-    # only delta ('messages-tuple') events to this function; 'values'
-    # snapshots are consumed via a separate branch, so a same-content
-    # delta (chunk == existing) still represents a fresh token to keep.
+    # 其他的都是三角形——总是附加，即使三角形恰好与缓冲后缀相
+    # 匹配 e.g. “hel” + “l” 或等于缓冲 CJK
+    # 重现: “ shi” + “ shi” = “ 4
+    # ”。 通道只将三角形事件( “消息图”) 用于此函数。
+    # “ 值” 的快照通过单独的分支消耗， 所以是相同的内容。
+    # delta（chunk == existing）仍表示一个应保留的新 token。
     return existing + chunk
 
 
@@ -1165,12 +1165,12 @@ def _extract_artifacts(result: dict | list) -> list[str]:
     for msg in reversed(messages):
         if not isinstance(msg, dict):
             continue
-        # Stop at the last human message — anything before it is a previous turn
+        # 停止最后的人类信息——任何在它之前的转折
         if msg.get("type") == "human":
             if _is_hidden_human_control_message(msg):
                 continue
             break
-        # Look for AI messages with present_files tool calls
+        # 查找 AI 信件， 并附上 present_files 工具调用
         if msg.get("type") == "ai":
             for tc in msg.get("tool_calls", []):
                 if isinstance(tc, dict) and tc.get("name") == "present_files":
@@ -1235,10 +1235,10 @@ def _human_input_message_with_channel_response(
 
 
 def _human_input_message(content: str, *, original_content: str | None = None, files: list[dict[str, Any]] | None = None, message_id: str | None = None) -> dict[str, Any]:
-    # The Gateway records run input as sent, but add_messages gives an id-less
-    # message a fresh uuid in the checkpoint. A web client reconnecting to the
-    # run rebuilds its input from both copies and can only match them by id.
-    # A keyed inbound message passes an id derived from its idempotency key.
+    # 所发送的网关记录运行输入，但 add_messages 在
+    # 检查点中给一个无id消息提供了新鲜的uuid. 连接到运行的
+    # 网络客户端重建了从两个副本中输入的输入，只能用id来匹配。
+    # 密钥输入的信息通过其幂等性密钥产生的id.
     message: dict[str, Any] = {"id": message_id or str(uuid.uuid4()), "role": "human", "content": content}
     if original_content is not None and original_content != content or files:
         additional_kwargs: dict[str, Any] = {}
@@ -1379,10 +1379,10 @@ def _resolve_attachments(thread_id: str, artifacts: list[str], *, user_id: str |
     attachments: list[ResolvedAttachment] = []
     effective_user_id = user_id or get_effective_user_id()
     for virtual_path in artifacts:
-        # Security: only files under the agent outputs directory may leave the
-        # thread. The shared helper rejects sibling ``uploads/``/``workspace/``
-        # paths both lexically (``..``) and after symlink resolution, so this
-        # rule cannot drift from the artifact editor's.
+        # 安全性:只有智能体输出目录下的文件才能离开会话。 共享帮
+        # 助者拒绝同父异母 ``uploads/`` /
+        # ``workspace/`` 路径，既从逻辑上 ``..``,又从
+        # 同母异母的解析度后，因此这一规则不能从产物编辑器上漂移。
         try:
             actual = resolve_outputs_confined_path(thread_id, virtual_path, user_id=effective_user_id)
         except HTTPException as exc:
@@ -1433,8 +1433,8 @@ def _prepare_artifact_delivery(
         artifact_text = _format_artifact_text(unresolved)
         response_text = (response_text + "\n\n" + artifact_text) if response_text else artifact_text
 
-    # Always include resolved attachment filenames as a text fallback so files
-    # remain discoverable even when the upload is skipped or fails.
+    # 总是将已解析的附件文件作为文本回退， 因此
+    # 即使上传被跳过或失败， 文件仍然可以发现。
     if attachments:
         resolved_text = _format_artifact_text([attachment.virtual_path for attachment in attachments])
         response_text = (response_text + "\n\n" + resolved_text) if response_text else resolved_text
@@ -1475,8 +1475,8 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
     )
 
     def _prepare_uploads_dir() -> tuple[Path, set[str]]:
-        # Worker thread: ensure_uploads_dir's mkdir and the iterdir enumeration are
-        # blocking filesystem IO that must stay off the event loop.
+        # 工人线程: ensure_uploads_dir mkdir
+        # 和terdir的分数正在屏蔽必须远离事件循环的文件系统 IO。
         target = ensure_uploads_dir(thread_id, user_id=user_id)
         existing = {entry.name for entry in target.iterdir() if entry.is_file()}
         return target, existing
@@ -1502,9 +1502,9 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
                 try:
                     data = await file_reader(f, client)
                 except Exception as exc:
-                    # Sanitized on purpose: the URL-bearing exception message
-                    # and traceback must not reach the logs (see
-                    # _reader_error_summary).
+                    # 故意进行卫生:含有例外信息和追踪信息
+                    # 的 URL 不得到达日志(见
+                    # _reader_error_summary.
                     logger.warning(
                         "[Manager] failed to read inbound file: channel=%s, file=%s, error=%s",
                         msg.channel_name,
@@ -1544,11 +1544,11 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
                         dest = await asyncio.to_thread(write_upload_file_no_symlink, uploads_dir, safe_name, data, exclusive=True)
                         break
                     except FileExistsError:
-                        # Another upload can claim a name after the directory
-                        # snapshot, including while this attachment downloads.
+                        # 另一个上传可以在目录快照后声
+                        # 称名称，包括在此附件下载时。
                         safe_name = claim_unique_filename(safe_name, seen_names)
-                # Root-written 0o600 files are unreadable to the non-root
-                # sandbox; grant group/other read like the HTTP upload path.
+                # root-write 0o600文件无法读取到非root沙
+                # 箱;Grant group/其他读取如 HTTP 上传路径。
                 await asyncio.to_thread(_make_inbound_file_sandbox_readable, dest)
             except UnsafeUploadPathError:
                 logger.warning("[Manager] skipping inbound file with unsafe destination: %s", safe_name)
@@ -1559,7 +1559,7 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
 
             created.append(
                 {
-                    # Report the returned path rather than the pre-scan claim.
+                    # 报告返回的路径， 而不是扫描前的索赔。
                     "filename": dest.name,
                     "size": len(data),
                     "path": f"/mnt/user-data/uploads/{dest.name}",
@@ -1611,86 +1611,86 @@ class ChannelManager:
         self._channel_sessions = dict(channel_sessions or {})
         self._connection_repo = connection_repo
         self._require_bound_identity = require_bound_identity
-        # Language of the /goal replies; ChannelService passes the owner-aware
-        # resolver, and a directly built manager replies in en-US.
+        # 语言 /goal 回复。 ChannelService 通过了
+        # 主人-意识解析器， 以及 en- US 中直接构建的管理员回复。
         self._reply_locale = reply_locale or ReplyLocaleResolver()
-        # Zero-arg accessor for the FastAPI app's StreamBridge singleton,
-        # threaded in from app.py's lifespan via start_channel_service() ->
-        # ChannelService.__init__ (mirrors how ScheduledTaskService gets a
-        # launch_run closure over `app` in the same lifespan function). None
-        # when not wired (e.g. a ChannelManager constructed directly in
-        # tests) — follow-up buffering still works, but no watcher is
-        # spawned to auto-drain it (see _maybe_spawn_followup_watcher).
+        # 用于 FastAPI 应用 StreamBridge 单通， 线条从 app.py
+        # 寿命从 start_channel_service() ->
+        # ChannelService._init-(如何模仿) ScheduledTaskService
+        # 获得一个 launch_run 关闭结束 `app` ),在寿命函数中。
+        # None 电线没有接通时( E)e.g. a ChannelManager 直接在
+        # 在测试中，后续消息仍会进入缓冲，但系统不会创建处理缓冲的监视器。
+        # 参见 _maybe_spawn_followup_watcher。
         self._get_stream_bridge = get_stream_bridge
-        self._client = None  # lazy init — langgraph_sdk async client
+        self._client = None  # 懒惰的内置—— langgraph_sdk async客户端
         self._channel_metadata_synced: set[str] = set()
-        # Explicit /agent selections are pinned to the newly-created thread.
-        # Cache the durable thread metadata so the hot path does not GET the
-        # same thread before every turn; None distinguishes a checked default
-        # thread from a thread that has not been inspected yet.
+        # 明确 /agent 选取被钉入新创会话。
+        # 缓存耐用会话元数据，因此热道在每次转弯前
+        # 没有 GET 相同会话。 None 区
+        # 分了检查的默认会话和尚未被检查的a会话。
         self._thread_agent_names: dict[str, str | None] = {}
-        # Explicit /model selections are pinned to the current thread. Same
-        # cache semantics as _thread_agent_names: None marks a thread that was
-        # checked and has no pin. Unlike agent pins (written only when a
-        # thread is created and immutable afterwards), model pins mutate on
-        # live threads, so this cache is consistent only within one process:
-        # a pod that cached an entry will not see pins set by other pods
-        # until the cache clears or the pod restarts. IM providers hold a
-        # single long-lived connection, so the pin writer and reader run in
-        # the same Gateway process in practice; revisit if pins ever need to
-        # be read across a shared store.
+        # 明确 /model 选择被绑定在当前会话中，与
+        # _thread_agent_names 相同
+        # 的缓存语义: None 标记 a 会话检查过，
+        # 没有针头。 智能体针( 仅在会话模型针在活性
+        # 上变异会话，因此，这个缓存仅在一个进程内一致:
+        # a 缓存一个条目的被子库，在缓存清除或被子库
+        # 重启之前，不会看到由其他被子库设置的被子库。
+        # IM 提供方保持了单一的长寿连接，因此被子库
+        # 的写作者和阅读者在实践中运行在相同的网关过程
+        # 中。如果被子库需要读取过被子库，则重新审视。
         self._thread_model_names: dict[str, str | None] = {}
-        # Bumped on every model-cache mutation (publish or clear-on-pressure
-        # eviction). A cold load captures it before its in-flight threads.get
-        # and refetches when it moved — an eviction must not let an older
-        # snapshot overwrite a successfully committed pin (see _load_thread_model).
+        # 被冲出每个模型-cache突变(平面或清压式驱逐).
+        # 冷载在飞行前 threads.get 被捕获，移动
+        # 时被反射——驱逐时绝不能让更古老的快照覆盖一个成功承
+        # 诺的接头(见_load_thread_model).
         self._model_cache_generation = 0
-        # Serializes cold pin loads against persist+cache publication: without
-        # it, a slow threads.get that captured pre-pin metadata can land after
-        # a concurrent /model write and overwrite the fresh cache entry with
-        # the stale value (commands are not run-serialized).
+        # 将冷针负载与sistrict+cache发布相接
+        # 序列:没有它，捕获前端元数据的慢 threads.get
+        # 可以在同时 /model 写出并用分
+        # 数覆盖了新缓存条目(命令不是运行序列化)后着陆。
         self._model_pin_lock = asyncio.Lock()
-        # Waiter-aware per-conversation locks prevent concurrent inbound messages
-        # from creating duplicate threads. Participants are checked out before
-        # they wait, so failure or cancellation of the current creator cannot let
-        # a late caller bypass an already-queued creator through a new lock generation.
+        # 服务员- 意识/ 对话锁防止同时输
+        # 入的信息产生重复会话。 参与者在等待
+        # 前会检查出， 因此无法让延迟的呼叫
+        # 者通过新的锁代绕过已经排队的创建者。
         self._thread_create_locks = AsyncKeyedLockTable[tuple[str, str, str | None]]()
-        # Per-thread run locks for channels that want in-manager serialization
-        # instead of surfacing the runtime's generic busy reply.
+        # per-thread运行锁定，用于希望进行内控
+        # 序列化的频道，而不是浏览运行时的通用繁忙回覆。
         self._serialized_thread_runs: dict[tuple[str, str], _SerializedThreadRunState] = {}
         self._skill_storage: SkillStorage | None = None
         self._csrf_token = generate_csrf_token()
         self._running = False
-        # Distinct from self._running: that flag is also False before the
-        # very first start() (so tests that call internal drain/handler
-        # methods directly without going through start()/stop() keep
-        # working unchanged). self._stopped tracks specifically whether
-        # stop() has run, for the follow-up drain guard below.
+        # 区别于 self._running:这面旗帜也是
+        # False 在最开始()之前(因此，测试中称内
+        # 部排水/手动方法直接不经过起步 /stop ()保
+        # 持工作不变). self._stopped 具体
+        # 来说是行站()是否运行，为下面的后续排水管警卫。
         self._stopped = False
-        # Fixed, long-lived workers own message handling end to end. The pool
-        # size is the only number of handler coroutines that can exist; inbound
-        # bursts remain as bounded queue entries instead of semaphore-waiting
-        # task-per-message fan-out.
+        # 固定的、长寿的工人拥有信件处理结束。
+        # 池子大小是唯一能够存在的处理器接
+        # 合管。 输入的突起仍为有限制的队列条
+        # 目， 而不是等待任务/ 消息的扇出。
         self._worker_tasks: set[asyncio.Task[None]] = set()
-        # Inbound webhook dedupe store. Defaults to the in-process Memory store
-        # (pre-#4120 behavior). Multi-pod deployments inject a shared store so
-        # duplicate deliveries landing on different pods are collapsed.
+        # 入行 Webhook dedupe store. 默
+        # 认为在行记忆 store(前-#4120行为). 多波
+        # 部署注入了共享商店，从而重复交付登陆不同舱位被崩溃。
         self._inbound_dedupe_store = inbound_dedupe_store if inbound_dedupe_store is not None else MemoryInboundDedupeStore()
-        # Adapters claim the same key through the bus before platform side
-        # effects a duplicate must not repeat (Discord thread creation).
+        # 适配器在平台副作用复制之前通过总线声称同样
+        # 的密钥不得重复(Discord 会话创建).
         self.bus.set_inbound_claim(self._claim_inbound, self._release_inbound_claim)
-        # Per-thread follow-up buffers for busy fire_and_forget channels that
-        # opted into ChannelRunPolicy.buffer_followups_on_busy (issue #4121
-        # Slice 2). Keyed by thread_id -> OrderedDict[dedupe_key -> entry],
-        # oldest-first, mirroring the dedupe store's shape but scoped
-        # per-thread with a hard cap instead of a global TTL (see
-        # _buffer_followup / _enforce_followup_cap).
+        # 繁忙 fire_and_forget 频道的平行道后继缓冲器，选择了
+        # ChannelRunPolicy. buffer_followups_on_busy
+        # (发号#4121 Slice 2) 由 thread_id ->
+        # OrderedDict [ dedupe_key ->入门]键入，最古老-第一，
+        # 倒照了去都普商店的形状，但以硬顶而不用全局 TTL 的平行道下方(见).
+        # 涉及 _buffer_followup 和 _enforce_followup_cap。
         self._followup_buffers: dict[str, OrderedDict[str, _FollowupEntry]] = {}
-        # Background watcher tasks spawned by _maybe_spawn_followup_watcher,
-        # tracked so stop() can cancel+await them instead of leaving them as
-        # orphaned fire-and-forget tasks that could still fire a follow-up
-        # run after this manager has been shut down. Discarded via the same
-        # task's done-callback (see _maybe_spawn_followup_watcher).
+        # 由_maybe_spawn_followup_watcher
+        # 产生的背景监视器任务，跟踪到此站点()可以取消+等待它们，而
+        # 不是让他们成为孤儿的火灾和遗忘任务，这些任务可能在这个管理
+        # 器关闭后仍会启动后续运行。通过同一任务完成的召回(见
+        # _maybe_spawn_followup_watcher)而放弃。
         self._followup_watcher_tasks: set[asyncio.Task] = set()
 
     @staticmethod
@@ -1789,7 +1789,7 @@ class ChannelManager:
         if state.waiters == 0 and not state.lock.locked():
             self._serialized_thread_runs.pop((channel_name, thread_id), None)
 
-    # -- follow-up buffering for busy fire_and_forget threads (issue #4121) --
+    # - 忙碌 fire_and_forget 会话(问题#4121)的后续缓冲 --
 
     def _resolve_stream_bridge(self) -> StreamBridge | None:
         """Resolve the current StreamBridge via the injected accessor, if any."""
@@ -2015,23 +2015,23 @@ class ChannelManager:
             len(entries),
             thread_id,
         )
-        # Initialized before the try: ``_resolve_run_params`` itself is covered
-        # by the except below, and a failure there has no submitted selection
-        # for stale-pin recovery to compare (``expected_pin=None`` short-circuits
-        # it), so the batch simply requeues as before.
+        # 试前初始化: ``_resolve_run_params``
+        # 本身被以下的除外，并且没有提交 Stale-pin
+        # 回收的选取来比较 ``expected_pin=None``
+        # 短路，因此批次只是像以前那样重排。
         expected_pin: str | None = None
         try:
-            # Everything from here through runs.create is covered by the
-            # same except below: a pre-create failure (e.g. the target agent
-            # config was removed mid-run, or channel-policy/credential
-            # resolution raises) must requeue the popped batch exactly like
-            # a runs.create failure does — none of these steps get to
-            # silently drop entries that were already popped off the buffer.
+            # 从这里到这里的所有东西 runs.create
+            # 都由同样的部分覆盖，但以下除外: 预设失败
+            # e.g. 目标智能体配置被删除了，或者频道政策/信用
+            # 分辨率提高) 必须像 runs.create 失
+            # 败一样重新排列被拆出的批次——这些步骤都无法做到
+            # 默默地放下已经从缓冲器中跳出的内容。
             assistant_id, run_config, run_context = self._resolve_run_params(carrier_msg, thread_id)
-            # Same stale-pin contract as ``_handle_chat_on_thread``: the drained
-            # run submits the pinned model too, so an allowlist rejection here
-            # must clear the pin instead of requeueing the batch into the same
-            # failure on every drain cycle.
+            # 与 ``_handle_chat_on_thread``
+            # 一样:被排水的跑道也提交了被封
+            # 住的车型，因此这里的许可者拒绝必须清除被扣，而
+            # 不是将批次重新排入每个排水周期的相同故障中。
             pinned_model_value = run_context.get("model_name")
             expected_pin = pinned_model_value.strip() if isinstance(pinned_model_value, str) and pinned_model_value.strip() else None
             await self._apply_channel_policy(carrier_msg, run_context)
@@ -2056,16 +2056,16 @@ class ChannelManager:
                     len(entries),
                 )
             elif recovery := await self._stale_pin_recovery(carrier_msg, exc, expected_pin=expected_pin, thread_id=thread_id):
-                # Log structured facts only: the recovery text ends with a
-                # "please resend" note meant for chat replies, but the buffered
-                # messages are retried automatically — echoing it here would
-                # invite double-processing. GitHub, the only buffering channel
-                # today, delivers outbound sends log-only anyway.
+                # 逻辑结构事实: 恢复文本结尾为“ 请
+                # 重寄” 用于聊天回复的注释， 但缓冲
+                # 消息会自动重审 —— 在此回放它会
+                # 邀请双处理。 GitHub, 今天唯
+                # 一的缓冲通道， 发送输出只发送日志。
                 if recovery.resolved:
-                    # Pin cleared, or a newer selection already current: the
-                    # requeued batch goes out on the next cycle. The verb
-                    # stays neutral — ``resolved`` covers both sub-cases, and
-                    # in the replacement case nothing was actually cleared.
+                    # 平子清除， 或一个已有新选择: 重排的批次
+                    # 会在下一个周期出出。 动词保持中性 ——
+                    # ``resolved`` 包含两个子例，
+                    # 在替换的情况下， 实际没有清除任何内容。
                     logger.info(
                         "[Manager] follow-up drain recovered from stale model %r (thread_id=%s); re-buffering %d entries for automatic retry",
                         expected_pin,
@@ -2073,11 +2073,11 @@ class ChannelManager:
                         len(entries),
                     )
                 else:
-                    # Nothing was cleared — the durable reset failed, or the
-                    # selection came from session configuration, which still
-                    # carries it — so the next drain cycle rejects identically.
-                    # Keep an operator-visible signal instead of a per-cycle
-                    # INFO line; the batch is still requeued, never dropped.
+                    # 没有被清除——持久的重置失败，或
+                    # 者选择来自仍然带有它的会话配置
+                    # ——所以下一个排水周期同样拒绝。
+                    # 保留一个操作员可见的信号，而不是每轮
+                    # INFO 一行。批量仍被重排，从未投放。
                     logger.warning(
                         "[Manager] follow-up drain could not self-recover from stale model %r (thread_id=%s); re-buffering %d entries into a repeated admission failure",
                         expected_pin,
@@ -2113,9 +2113,9 @@ class ChannelManager:
     def _resolve_run_params(self, msg: InboundMessage, thread_id: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
         channel_layer, user_layer = self._resolve_session_layer(msg)
 
-        # Per-message agent override and the assistant precedence chain live
-        # in _resolve_message_assistant_id / _resolve_assistant_id, shared
-        # with the /model status reply so both paths resolve the same agent.
+        # 每封邮件智能体覆盖和助理优先级链 _resolve_message_assistant_id
+        # / _resolve_assistant_id,
+        # 与 /model 状态回复， 所以两条路径解决相同智能体。
         message_assistant_id = self._resolve_message_assistant_id(msg)
         thread_assistant_id = self._thread_agent_names.get(thread_id)
         assistant_id = self._resolve_assistant_id(
@@ -2125,11 +2125,11 @@ class ChannelManager:
             channel_layer=channel_layer,
         )
 
-        # Session layer merge order (default -> channel -> user, later wins)
-        # feeds _select_carried_model_name, the single carrier-precedence
-        # rule shared with the /model status reply
-        # (_resolve_configured_model_name). Keep both in sync when
-        # reordering layers.
+        # 会话配置依次合并默认值、渠道和用户设置，后者优先。
+        # _select_carried_model_name
+        # 与 /model 状态响应使用同一规则，后者
+        # 由 _resolve_configured_model_name
+        # 读取。调整层级顺序时同步更新两处。
         run_config = _merge_dicts(
             DEFAULT_RUN_CONFIG,
             self._default_session.get("config"),
@@ -2143,26 +2143,26 @@ class ChannelManager:
         else:
             configurable = {}
         run_config["configurable"] = configurable
-        # Pin channel-triggered runs to the root graph namespace so follow-up
-        # turns continue from the same conversation checkpoint.
+        # Pin 频道触发运行到根图命名空间，
+        # 因此后续转会从同一对话检查点继续。
         configurable["checkpoint_ns"] = ""
         configurable["thread_id"] = thread_id
 
-        # ``user_id`` drives DeerFlow-owned memory, files, and thread buckets.
-        # For browser-connected IM channels, prefer the DeerFlow account that
-        # owns the connection. Preserve the raw platform user under
-        # ``channel_user_id`` for platform-facing lookups and audits.
+        # ``user_id`` 驱动器 DeerFlow - 拥有记忆，文档，和会话桶。
+        # 对于浏览器连接的 IM 频道，更喜欢拥有连接的
+        # DeerFlow 账户。 预留 ``channel_user_id``
+        # 下的原始平台用户，用于平台的造型取景和审计。
         run_context_identity: dict[str, Any] = {"thread_id": thread_id}
-        # ``channel_name`` lets in-graph code (e.g. ``_make_lead_agent``)
-        # decide whether a tool is safe to expose for this run. Webhook
-        # channels carry untrusted external prompts (GitHub comments,
-        # Telegram chats from non-owners, etc.), so admin-shaped tools
-        # like ``update_agent`` are dropped when the run was triggered
-        # via one. See ``_make_lead_agent`` for the gate.
+        # ``channel_name`` 让出内出代码 e.g.
+        # ``_make_lead_agent`` 决定一个工具是否安全可以被曝光进行
+        # 这次运行。 Webhook 频道携带了不可信外部提示 GitHub
+        # 的评论，来自非所有者的Telegram聊天等),因此在启动运行时会
+        # 丢出像 ``update_agent`` 这样的被管理者形状的工具。
+        # 大门见 ``_make_lead_agent``,请看。
         run_context_identity["channel_name"] = msg.channel_name
-        # Single source of truth for the run identity: the same helper that scopes
-        # inbound files and outbound artifacts, so the bucket the agent reads/writes
-        # always matches where channel files are staged.
+        # 运行身份的单一真源:同样是用于瞄准输入文
+        # 件和出行产物的帮助者，所以智能体的活桶
+        # 读取/写出总是匹配频道文件所上演的地方。
         run_user_id = _channel_storage_user_id(msg)
         if run_user_id:
             run_context_identity["user_id"] = run_user_id
@@ -2177,18 +2177,18 @@ class ChannelManager:
             run_context_identity,
         )
 
-        # An explicit /model pin wins over every session-config layer. A
-        # custom agent's ``model`` still loses to it in the agent factory
-        # (``_resolve_model_name`` prefers the requested name), keeping
-        # explicit choices ahead of implicit configuration.
+        # 明确 /model pinn 胜过每个会话配置层。 自
+        # 定义智能体's ``model`` 仍然输在它智能体工
+        # 厂(单位:所``_resolve_model_name``
+        # 更喜欢所请求的名称，在隐含配置之前保留明确的选择。
         pinned_model_name = self._thread_model_names.get(thread_id)
         if pinned_model_name:
             _apply_explicit_model_choice(run_config, run_context, pinned_model_name)
 
         explicit_agent_choice = message_assistant_id is not None or thread_assistant_id is not None
-        # Custom agents are implemented as lead_agent + agent_name context.
-        # Keep backward compatibility for channel configs that set
-        # assistant_id: <custom-agent-name> by routing through lead_agent.
+        # 自定义智能体作为 lead_agent + agent_name 上下文执行。
+        # 保留设置 assistant_id 的频道配置的后向兼容
+        # 性:通过 lead_agent 路由运行的"客户代理名".
         if assistant_id != DEFAULT_ASSISTANT_ID:
             normalized_agent_name = _normalize_custom_agent_name(assistant_id)
             if explicit_agent_choice:
@@ -2197,27 +2197,27 @@ class ChannelManager:
                 run_context.setdefault("agent_name", normalized_agent_name)
             assistant_id = DEFAULT_ASSISTANT_ID
         elif explicit_agent_choice:
-            # An explicit lead_agent selection is also a real pin: discard a
-            # configured agent in every Gateway-supported carrier so
+            # 明确 lead_agent 的选择也是个正针:在
+            # 每一个网关支持的载体中丢弃一个配置的智能体，这样
             # /agent use lead_agent cannot claim to reset the conversation
-            # while silently routing elsewhere.
+            # 却默默地在别处行走
             _apply_explicit_agent_choice(run_config, run_context, None)
 
-        # Apply per-channel run policy (recursion_limit bump for webhook
-        # channels, etc.). Looking the policy up by channel_name keeps
-        # GitHub-specific knobs out of this method — adding the next
-        # webhook channel is a one-row CHANNEL_RUN_POLICY entry, not a
-        # new if-branch here.
+        # 应用每道运行策略 recursion_limit 来
+        # 计算 Webhook 通道等。 以 channel_name
+        # 来查看策略 GitHub —— 将特定取出这
+        # 个方法 — 添加下道 Webhook 是一行
+        # CHANNEL_RUN_POLICY, 而不是新的如果分支。
         policy = CHANNEL_RUN_POLICY.get(msg.channel_name)
         if policy is not None and policy.default_recursion_limit is not None:
-            # Per-message override (via msg.metadata[channel_name]) honors
-            # the operator's explicit per-agent recursion_limit verbatim —
-            # including values below the channel default. A safety-conscious
-            # ``github.recursion_limit: 50`` on a review-only agent now halts
-            # at 50 super-steps as documented in GitHubAgentConfig, instead
-            # of being silently clamped up to the channel default. When no
-            # override is present, the channel default acts as a floor over
-            # whatever session config supplied (the higher value wins).
+            # 消息覆盖( 通过 msg.metadata[channel_name)
+            # 尊重操作员明确表示的代理人 recursion_limit
+            # 逐字记录——包括频道默认值以下的数值。安全意识
+            # ``github.recursion_limit: 50`` 仅限审查智能体现停
+            # 于50个超步，如文件所示 GitHubAgentConfig,转而
+            # 默认状态。当没有覆盖时，默认状态
+            # 将起到一个下层作用，凌驾于所提
+            # 供的会话配置之上(较高值获胜)。
             channel_meta = (msg.metadata or {}).get(msg.channel_name, {})
             override = channel_meta.get("recursion_limit") if isinstance(channel_meta, dict) else None
             if isinstance(override, int) and override > 0:
@@ -2256,7 +2256,7 @@ class ChannelManager:
             return None
         if policy.interaction_mode is not None:
             run_context["interaction_mode"] = policy.interaction_mode
-            # Keep legacy consumers (including sandbox network approval) aligned.
+            # 保持遗留消费者(包括沙箱个)网络审批)的一致。
             if policy.interaction_mode != "interactive":
                 run_context["disable_clarification"] = True
         elif not policy.is_interactive:
@@ -2265,9 +2265,9 @@ class ChannelManager:
             try:
                 await policy.credentials_provider(msg, run_context)
             except Exception:
-                # Credential failures must NOT drop the delivery — the
-                # provider's own logging records the cause; we keep the
-                # run going (read-only is better than no response).
+                # 信誉失败必须 NOT 放弃交付—
+                # —提供方自己所记录的伐木原因。
+                # 我们保持跑步只读比没有反应更好。
                 logger.warning(
                     "[Manager] channel=%s credentials_provider raised; run proceeds without injected credentials",
                     msg.channel_name,
@@ -2286,16 +2286,16 @@ class ChannelManager:
         if not isinstance(agent_name, str) or not agent_name.strip():
             return None
 
-        # Read the agent config from the same owner bucket the run uses:
-        # ``run_context["user_id"]`` is the resolved owner (``_channel_storage_user_id``),
-        # but without it ``load_agent_config`` falls back to the dispatch loop's unset
-        # contextvar (``"default"``), reading the wrong user's per-user custom agent.
+        # 读取运行所用的同一所有者桶的智能体配置:
+        # ``run_context["user_id"]`` 是解析出的所有者
+        # ``_channel_storage_user_id``,但没有解析出 ``load_agent_config``,则会回
+        # 落到发报环的未定上下文var ``"default"`` ),读取错误的用户每个用户的习惯智能体。
         agent_config = load_agent_config(_normalize_custom_agent_name(agent_name), user_id=run_context.get("user_id"))
         if agent_config and agent_config.skills is not None:
             return set(agent_config.skills)
         return None
 
-    # -- LangGraph SDK client (lazy) ----------------------------------------
+    # -- 按需初始化 LangGraph SDK 客户端 --
 
     def _csrf_headers(self) -> dict[str, str]:
         """Return the double-submit CSRF pair for state-changing Gateway calls.
@@ -2324,7 +2324,7 @@ class ChannelManager:
             self._skill_storage = get_or_new_skill_storage()
         return self._skill_storage
 
-    # -- lifecycle ---------------------------------------------------------
+    # ——生命周期-------------------------------------------------------------------------------------------------------------------------------------------------- -------------------------
 
     async def start(self) -> None:
         """Open inbound admission and start the fixed message-worker pool."""
@@ -2377,9 +2377,9 @@ class ChannelManager:
         worker_tasks = list(self._worker_tasks)
         watcher_tasks = list(self._followup_watcher_tasks)
 
-        # Watchers can create follow-up runs and are not acknowledgments for
-        # this accepted queue. Stop them immediately; active workers are still
-        # allowed to finish their current/queued messages during the grace.
+        # 观察者可以创建后续运行， 并且不会承认这
+        # 个已接受的排队。 立即停止。 仍然允许在
+        # 职工人在宽限期内完成当前/ 排队的信息。
         for task in watcher_tasks:
             task.cancel()
 
@@ -2411,8 +2411,8 @@ class ChannelManager:
         for task in worker_tasks:
             task.cancel()
 
-        # Anything still queued never started and must not keep Queue.join()
-        # pending after its workers have been cancelled.
+        # 任何仍在排队的作品都从未开始，在工人被取消后，
+        # 不得保留 Queue.join ()等待。
         discarded_messages = await self._discard_pending_inbound()
         if not join_task.done():
             join_task.cancel()
@@ -2461,32 +2461,32 @@ class ChannelManager:
                 self.bus.inbound_task_done()
             discarded += 1
 
-    # -- worker pool -------------------------------------------------------
+    # ——工人池 -- --"工"字。
 
     async def _worker_loop(self, worker_index: int) -> None:
         logger.info("[Manager] inbound worker %d started", worker_index)
-        # Closing admission flips ``_running`` to False, but queued messages
-        # were already accepted (and providers may already have acknowledged
-        # them). Keep draining until the queue is empty; stop() then cancels
-        # workers that are idle in get_inbound().
+        # 关闭录取翻页 ``_running`` 到 False,
+        # 但排队的消息已被接受(而提供方可能已经承认
+        # 了它们 )。 继续排水，直到排队被空。 停() 然
+        # 后取消闲置的工人 get_inbound ())。
         while self._running or not self.bus.inbound_queue.empty():
             try:
                 msg = await self.bus.get_inbound()
             except asyncio.CancelledError:
                 raise
 
-            # Inbound IM messages are a non-HTTP entry point: channels hold
-            # long-lived provider connections, so no ASGI middleware ever runs
-            # for them. Scope one trace id per message here -- the worker task
-            # is long-lived and reused, so the scope must close with the
-            # message rather than leak into the next one.
+            # 输入 IM 信息是非 HTTP 切入点:通道
+            # 保持长寿命提供方连接，所以没有 ASGI
+            # 中间软件为它们运行。 范围是每个消息一个跟踪
+            # 的ID,这里是工人任务长寿命和重复使用，因
+            # 此范围必须与信息相接，而不是漏入下一个信息。
             with ensure_trace_context(), _run_admission_scope(fresh=True):
                 dedupe_recorded = False
                 try:
-                    # Dedupe before logging "received" so a provider retrying an
-                    # event N times does not log N accepts. Provider ack side
-                    # effects may still happen before this manager-level dedupe,
-                    # unless the adapter claimed the key ahead of them.
+                    # 登入"收到"之前的Dedupe如此提供方重
+                    # 试事件 N 时间不日志 N 接受。 提供方
+                    # ock副作用可能仍然会发生于此管理器级的去
+                    # dupe之前，除非适配器声称其前方的钥匙。
                     if not msg.dedupe_claimed and await self._is_duplicate_inbound(msg):
                         continue
                     dedupe_recorded = self._inbound_dedupe_key(msg) is not None
@@ -2498,13 +2498,13 @@ class ChannelManager:
                         len(msg.text or ""),
                         len(msg.files),
                     )
-                    # Deliberately awaited inline: never create a task per message.
+                    # 刻意等待内在:从不创建每条消息的任务。
                     await self._handle_message(msg)
                 except asyncio.CancelledError as exc:
-                    # A cancellation after dedupe admission must make provider
-                    # redelivery retryable rather than retaining a TTL-long key for
-                    # work that never completed -- unless the Gateway may already
-                    # be executing the run, which outlives this worker.
+                    # 解除收容后取消提供方必须重新交付，
+                    # 而不是保留一个 TTL —— 无法
+                    # 完成的工作的长键—— 除非网关可能
+                    # 已经执行运行，这比这个工人活得久。
                     if dedupe_recorded and not self._keep_dedupe_key_after(msg, exc):
                         try:
                             await self._release_inbound_dedupe_key(msg)
@@ -2522,8 +2522,8 @@ class ChannelManager:
                         try:
                             await self._release_inbound_dedupe_key(msg)
                         except Exception:
-                            # A dedupe backend outage must not shrink the fixed
-                            # worker pool by letting cleanup escape this loop.
+                            # 脱尘后端的出水量不能通过让清理人
+                            # 员逃脱这个循环而缩小固定工人池。
                             logger.exception("[Manager] failed to release inbound dedupe key after worker error")
                 finally:
                     try:
@@ -2552,22 +2552,22 @@ class ChannelManager:
             return None
 
         if msg.channel_name == "discord":
-            # Message ids are global snowflakes. ``channel_id`` is where the
-            # message was posted, which every instance sees the same way;
-            # ``chat_id`` depends on this instance's thread tracking (a reply
-            # in an untracked thread is routed as an orphan). A direct message
-            # has no guild.
+            # 消息ID是全球雪花 ``channel_id``
+            # 是消息发布的地方，每个实例都认为同样的方式;
+            # ``chat_id`` 取决于此例
+            # 的会话跟踪(一个没有跟踪的会话回复
+            # 被路由为孤儿). 直接消息没有盾。
             return ("discord", str(metadata.get("guild_id") or "dm"), str(metadata.get("channel_id") or msg.chat_id), message_id)
 
-        # Fail closed: without a workspace/team/guild identifier we cannot tell two
-        # workspaces apart (e.g. Slack channel ids are not globally unique), so
-        # skip dedupe rather than risk collapsing distinct workspaces' messages.
-        # Both fallbacks are appended last and gated on every earlier source being
-        # absent, so they can only turn "no key" into a key — never change one.
-        # A conversation_id not reused across a provider's own redelivery would
-        # degrade to today's no-dedupe behaviour, never collapse two conversations
-        # (chat_id and message_id stay in the tuple). conversation_id covers
-        # DingTalk (group + P2P); chat-scoped providers fall back to chat_id.
+        # 失败时拒绝访问: 没有工作空间/团队/盾标识符，我们无法区
+        # 分两个工作空间(e.g。 黑通道的ID不是全球独有的， 因
+        # 此跳过去dupe 而不是冒着崩溃的风险工作空间的单独信息。
+        # 两种倒回被后附后并被门门接上每一个更早的源被缺出，
+        # 因此只能将"无键"变成一个键——永远不改变一个。
+        # A conversation_id 不重复使用 a提供方自己再交付会降解
+        # 为今天的无活字行为，永不倒塌出两个对话 chat_id 和 message_id
+        # 留在tuple. conversation_id 被覆盖
+        # DingTalk (组+ P2P );聊天范围提供方被反落到 chat_id.
         workspace_id = msg.workspace_id or metadata.get("workspace_id") or metadata.get("team_id") or metadata.get("guild_id") or metadata.get("aibotid") or metadata.get("conversation_id")
         if not workspace_id and msg.channel_name in CHAT_SCOPED_WORKSPACE_CHANNELS:
             workspace_id = msg.chat_id or None
@@ -2615,9 +2615,9 @@ class ChannelManager:
         if key is None:
             return False
 
-        # Delegated to the shared/per-pod dedupe store. The store owns TTL eviction
-        # and capacity bounds; try_record returns True when the key was already
-        # present (i.e. this is a duplicate delivery to drop).
+        # 委托给共享/ per- pod dedupe 商店。 商
+        # 店拥有 TTL 拆迁和容量限制。 try_record
+        # 返回 True 键已经存在 i.e。 这是重复的送出来。
         is_duplicate = await self._inbound_dedupe_store.try_record(key)
         if is_duplicate:
             logger.info(
@@ -2691,9 +2691,9 @@ class ChannelManager:
     async def _dispatch_message(self, msg: InboundMessage) -> None:
         msg = _apply_effective_owner(msg)
         try:
-            # Commands are handled below because provider adapters consume
-            # binding commands before manager dispatch, and _handle_command()
-            # applies its own admission gate for manager-level commands.
+            # 命令在下面处理，因为提供方适配器在管理器调度前
+            # 会消耗绑定命令， _handle_command
+            # () 将自己的录入门应用到管理器级命令中去。
             bound_identity_rejection = None
             if msg.msg_type != InboundMessageType.COMMAND:
                 bound_identity_rejection = await self._get_bound_identity_rejection(msg)
@@ -2727,16 +2727,16 @@ class ChannelManager:
                 msg.channel_name,
                 msg.chat_id,
             )
-            # Transient/unexpected failure: release the dedupe key so a provider
-            # redelivery of the same message can recover instead of being dropped
-            # for the dedupe TTL -- unless the run may already be executing.
-            # Stale /model pin admission failures are handled at the
-            # run-creation sites, which know the selection the run used.
+            # 瞬态/ 意外失败: 释放去dupe 键， 以便提供
+            # 方重发送同一信件可以恢复， 而不是被丢弃去去去dupe
+            # TTL -- -- 除非运行可能已经在执行中。
+            # Stale /model 接取的入座失败在跑
+            # 道创建站点处理，这些站点知道所使用的跑道选择。
             if not self._keep_dedupe_key_after(msg, exc):
                 await self._release_inbound_dedupe_key(msg)
             await self._send_error(msg, "An internal error occurred. Please try again.")
 
-    # -- chat handling -----------------------------------------------------
+    # -- 对话处理 --
 
     async def _get_bound_identity_rejection(self, msg: InboundMessage) -> _BoundIdentityRejection | None:
         """Return None when *msg* may proceed; otherwise return rejection routing hints.
@@ -2748,11 +2748,11 @@ class ChannelManager:
         """
         if not self._require_bound_identity:
             return None
-        # Webhook-authenticated channels (GitHub) opt out via
-        # ChannelRunPolicy.requires_bound_identity=False. Authenticity is
-        # enforced at the webhook route by HMAC, and the "sender → DeerFlow
-        # user" binding is encoded in the agent's config.yaml ownership, not
-        # in the channel-connections table — there is no per-sender
+        # 网络验证频道(GitHub)选择退出
+        # ChannelRunPolicy.requires_bound_identity
+        # =False。验证在 Webhook 路由从 HMAC,和"
+        # 发音" DeerFlow 用户“绑定”在智能体's
+        # config.yaml 所有权，不在频道连接表内——没有每个投标人
         # /connect handshake to perform.
         policy = CHANNEL_RUN_POLICY.get(msg.channel_name)
         if policy is not None and not policy.requires_bound_identity:
@@ -2767,11 +2767,11 @@ class ChannelManager:
         if self._connection_repo is None:
             return _BoundIdentityRejection(message=BOUND_IDENTITY_UNAVAILABLE_MESSAGE)
 
-        # The manager is the run-creation security boundary, so it does not
-        # trust mutable InboundMessage identity fields by themselves. Re-read
-        # the binding by provider identity before creating DeerFlow threads or
-        # runs. If the asserted identity does not match, keep only the
-        # server-side connection fields as outbound routing hints.
+        # 管理器是运行创建安全边界， 因此它自己不会信
+        # 任可变 InboundMessage 身份字
+        # 段。 在创建 DeerFlow 会话或运行前，
+        # 重读提供方身份。 如果所宣称的身份不匹配，
+        # 仅保留服务器侧连接字段作为出行路由提示。
         connection = await self._connection_repo.find_connection_by_external_identity(
             provider=msg.channel_name,
             external_account_id=msg.user_id,
@@ -2912,17 +2912,17 @@ class ChannelManager:
             model_name = raw_model_name.strip() if isinstance(raw_model_name, str) and raw_model_name.strip() else None
 
             async with self._model_pin_lock:
-                # A /model write that committed while the GET was in flight
-                # already published under the lock; its value wins over this
-                # older snapshot.
+                # A /model 写着在 GET
+                # 飞行中已经公布在锁下时所犯。
+                # 它的价值胜过这个更古老的快照。
                 if thread_id in self._thread_model_names:
                     return self._thread_model_names[thread_id]
                 if attempt == 0 and generation != self._model_cache_generation:
-                    # A write or a clear-on-pressure eviction landed while the
-                    # GET was in flight — the cache entry may have been
-                    # evicted after the write, so the in-cache re-check above
-                    # cannot see it. The snapshot may be stale; refetch once
-                    # instead of publishing it over the committed selection.
+                    # 写出或被清压的驱逐在 GET 出行
+                    # 时着陆——缓存入行可能在写出后被拆出，
+                    # 因此上面的内切重检无法看到。
+                    # shapt可能已经被 state; 一
+                    # 次反省，而不是在承诺的选择上发表。
                     continue
                 self._remember_thread_model(thread_id, model_name)
                 return model_name
@@ -3005,12 +3005,12 @@ class ChannelManager:
                     thread_id,
                     exc_info=True,
                 )
-        # Resolve the effective agent the way the run path and the runtime
-        # would: an explicit per-message or thread-pinned choice overwrites
-        # every carrier (``_apply_explicit_agent_choice``); otherwise the
-        # merged carriers' ``agent_name`` wins, because the run path only
-        # *defaults* the assistant-derived name into the top-level context
-        # with ``setdefault``; otherwise the session-layer ``assistant_id``
+        # 解决运行路径和运行路径运行时的有效方式智能体，将:每个
+        # 航母 ``_apply_explicit_agent_choice``
+        # 都有一个明确的按信息或线条标注的选
+        # 择。否则合并后航母 ``agent_name`` 获胜，
+        # 因为运行路径只默认 * 助理生成的名称进入上层上下文
+        # 与 ``setdefault``;否则，会话层 ``assistant_id``
         # applies.
         agent_name: str | None = None
         explicit_assistant = self._resolve_message_assistant_id(msg) or thread_assistant_id
@@ -3112,18 +3112,18 @@ class ChannelManager:
         metadata = _thread_channel_metadata(msg)
         if agent_name is not None:
             metadata[CHANNEL_AGENT_METADATA_KEY] = agent_name
-            # Web thread search returns metadata but no run context. Persist the
-            # canonical key consumed by ``pathOfThread`` so opening this IM
-            # conversation in the browser keeps the same custom agent. The lead
-            # agent deliberately has no canonical key: it uses the ordinary chat
-            # route rather than a non-existent custom-agent route.
+            # 网页会话搜索只返回元数据。保存
+            # pathOfThread
+            # 使用的规范键，在浏览器打开该消
+            # 息会话时可复用同一自定义智能
+            # 体。主智能体使用常规会话路由。
             if agent_name != DEFAULT_ASSISTANT_ID:
                 metadata[THREAD_AGENT_METADATA_KEY] = agent_name
         owner_headers = _owner_headers(msg)
-        # Some channels (notably GitHub) supply a deterministic preferred
-        # thread id so a (repo, PR/issue number) always lands on the same
-        # LangGraph thread, even after a store wipe. When absent, Gateway
-        # mints a random id as before.
+        # 有些渠道(主要是 GitHub )提供一种决定性偏好会话id
+        # so 仓库， PR /issual number) 总是
+        # 在同一处 LangGraph 上着陆会话，即使在商店被擦后
+        # 也是如此。 缺席时，网关薄荷会像以前一样随机地喷出一个ID.
         meta = msg.metadata if isinstance(msg.metadata, dict) else {}
         preferred_thread_id = meta.get("preferred_thread_id")
         create_kwargs: dict[str, Any] = {"metadata": metadata}
@@ -3134,28 +3134,28 @@ class ChannelManager:
         try:
             thread = await client.threads.create(**create_kwargs)
         except ConflictError as exc:
-            # True race: two webhook deliveries for the same (repo, number)
-            # land within ms with the same preferred_thread_id. The Gateway
-            # ``POST /threads`` route is idempotent on sequential reads (it
-            # returns the existing record when present), so this branch only
-            # fires for a real concurrent-create conflict that the underlying
-            # store surfaced as 409.
+            # True 种族: 2 Webhook 为同一项目提供货
+            # 物(仓库，数量)在相同毫秒内着陆 preferred_thread_id。
+            # 该词网关 ``POST /threads``
+            # 路径是幂等,顺序读取(它返回了当前记录),因此
+            # 这个分支只为真正的同时产生的冲突放火，而这种冲突是基础
+            # 存储为409。
             #
-            # Narrow the recovery to ConflictError specifically: any other
-            # exception (transient DB outage, network error, 5xx) used to
-            # land here too and silently wrote ``preferred_thread_id`` into
-            # the store, mapping subsequent webhooks to a thread that was
-            # never created — every later run would 404 forever with no
-            # retry path. Those non-conflict failures now propagate so the
-            # caller fails the delivery cleanly.
+            # 将恢复范围缩小到 ConflictError:其他任
+            # 何例外(短暂 DB 出局，网络出错,5xx),也曾在
+            # 此登陆，并默地将 ``preferred_thread_id``
+            # 写入商店，将后来 Webhook 映
+            # 射到从未创建的会话a-每一次后跑会永远404去而无。
+            # 重试路径，这些非冲突失败现在被
+            # 传播，所以呼叫者会干净地失败。
             if not (isinstance(preferred_thread_id, str) and preferred_thread_id):
-                # Without a preferred id we cannot deterministically recover.
+                # 没有首选身份证明，我们就无法确定能否恢复。
                 raise
-            # Verify the racing-write target actually exists before we
-            # cache the mapping. If ConflictError fires but threads.get
-            # also rejects, the store underneath is in an inconsistent
-            # state and we surface the failure rather than poisoning the
-            # mapping for every future delivery on this issue/PR.
+            # 校验赛跑写入目标在我们缓存绘图之前是否确
+            # 实存在。如果 ConflictError
+            # 火烧了 threads.get 也拒绝，
+            # 下面的商店状态不一我们看清故障而不是下
+            # 毒绘制未来每一次关于这个议题的投递PR.
             try:
                 get_kwargs: dict[str, Any] = {}
                 if owner_headers:
@@ -3194,8 +3194,8 @@ class ChannelManager:
 
         key = (msg.channel_name, msg.chat_id, msg.topic_id)
         async with self._thread_create_locks.hold(key):
-            # A concurrent message for the same chat may have created the
-            # thread while we were waiting on the lock.
+            # 同一聊天的同步消息在我们等
+            # 待锁时可能已经创建了会话。
             thread_id = await self._lookup_thread_id(msg)
             if thread_id:
                 return thread_id, False
@@ -3203,9 +3203,9 @@ class ChannelManager:
 
     async def _update_thread_channel_metadata(self, client, msg: InboundMessage, thread_id: str) -> None:
         """Best-effort source metadata backfill for existing IM-created threads."""
-        # The metadata (provider/chat/topic) is constant for a thread, so one
-        # successful backfill per manager lifetime is enough — skip the
-        # redundant PATCH on every subsequent inbound message.
+        # 提供/聊天/专题的元数据是恒定的会话，因此
+        # 每个管理人员一生中成功一次回填就够了——在
+        # 以后的每封入境信息上省略冗余 PATCH.
         if thread_id in self._channel_metadata_synced:
             return
         update_kwargs: dict[str, Any] = {"metadata": _thread_channel_metadata(msg)}
@@ -3227,9 +3227,9 @@ class ChannelManager:
         *,
         bound_identity_checked: bool = False,
     ) -> None:
-        # Normal entry paths already run the bound-identity check in
-        # _handle_message() or _handle_command(). Keep this default False so
-        # direct callers and future internal paths still fail closed.
+        # 正常的入门路径已经运行了在 _handle_message() 或
+        # _handle_command() 中的极限身份检查。 请保留此默
+        # 认值 False, 直接呼叫者和未来的内部路径仍然失败时拒绝访问。
         bound_identity_rejection = None if bound_identity_checked else await self._get_bound_identity_rejection(msg)
         if bound_identity_rejection is not None:
             await self._reject_unbound_channel_message(msg, bound_identity_rejection=bound_identity_rejection)
@@ -3238,10 +3238,10 @@ class ChannelManager:
         client = self._get_client()
         storage_user_id = _channel_storage_user_id(msg)
 
-        # Look up the existing DeerFlow thread, creating one if this is the
-        # first message for the chat. topic_id may be None (e.g. Telegram
-        # private chats) — the store handles this by using the "channel:chat_id"
-        # key without a topic suffix.
+        # 查取现有的 DeerFlow 会话，如果这是聊天的第
+        # 一个消息，则创建一个。 topic_id 可能是
+        # None e.g. Telegram私人聊天——商店通过
+        # 使用"通道: chat_id "键处理，没有话题后缀。
         thread_id, created = await self._get_or_create_thread(client, msg)
         if not created:
             logger.info("[Manager] reusing thread: thread_id=%s for topic_id=%s", thread_id, msg.topic_id)
@@ -3250,9 +3250,9 @@ class ChannelManager:
             try:
                 await self._load_thread_model(client, msg, thread_id)
             except Exception:
-                # A transient threads.get failure must not turn an ordinary
-                # chat message into the generic error reply: nothing is cached
-                # on failure, so the pin stays unloaded and is retried next turn.
+                # 瞬态 threads.get 出故障时，不得
+                # 将普通聊天信息变成通类错误回执:故障时没有
+                # 被缓存，因此被接取的针会被卸下并被重试接取。
                 logger.warning(
                     "[Manager] failed to preload model pin for thread_id=%s; continuing without it",
                     thread_id,
@@ -3302,28 +3302,28 @@ class ChannelManager:
     ) -> None:
         if storage_user_id is None:
             storage_user_id = _channel_storage_user_id(msg)
-        # Derived before ``receive_file`` may rewrite the message.
+        # 出自 ``receive_file`` 之前的出处可能会重写消息。
         idempotency_key = self._run_idempotency_key(msg)
         human_message_id = self._human_message_id(msg)
 
         assistant_id, run_config, run_context = self._resolve_run_params(msg, thread_id)
-        # The pin this run actually submits — stale-pin recovery compares the
-        # rejected selection against it so a delayed rejection for an old pin
-        # can never erase a newer /model choice committed mid-flight.
+        # 这个跑步实际提交的指针—— Stale-pin恢复比较
+        # 了被拒绝的选择与之相对，这样一个旧的指针延迟拒绝就永远
+        # 不能抹去一个在飞行中承诺的更新的 /model 选择。
         pinned_model_value = run_context.get("model_name")
         expected_pin = pinned_model_value.strip() if isinstance(pinned_model_value, str) and pinned_model_value.strip() else None
 
-        # Apply per-channel policy: credentials provider (e.g. GitHub
-        # installation-token mint) and the non-interactive flag for
-        # webhook channels. Driven by CHANNEL_RUN_POLICY so each new
-        # webhook channel is a one-row registration, not a fresh
-        # if-branch here.
+        # 应用每个频道策略 : 凭据提供方 (e.g.
+        # GitHub 安装- 托起的薄荷) 和用于
+        # Webhook 频道，开车经过
+        # CHANNEL_RUN_POLICY 所以每个新 Webhook
+        # 频道是一行的注册，不是新鲜的如果分支。
         policy = await self._apply_channel_policy(msg, run_context)
 
-        # If the inbound message contains file attachments, let the channel
-        # materialize (download) them and update msg.text to include sandbox file paths.
-        # This enables downstream models to access user-uploaded files by path.
-        # Channels that do not support file download will simply return the original message.
+        # 如果输入信件包含文件附件，则让信道实现(下載)
+        # 并更新 msg.text 以包含沙箱文件路径。
+        # 这可以下游模型通过路径访问用户上载的文件。
+        # 不支持文件下载的频道将简单地返回原始消息。
         if msg.files:
             from .service import get_channel_service
 
@@ -3363,17 +3363,17 @@ class ChannelManager:
             run_kwargs["headers"] = request_headers
 
         if policy is not None and policy.fire_and_forget:
-            # Fire-and-forget path: the channel does its own outbound
-            # during the run (GitHub agents post to the issue/PR via the
-            # ``gh`` CLI from inside the sandbox), so there is nothing
-            # for the manager to ferry back. Use ``runs.create`` — a
-            # short POST that returns once the run is ``pending`` — to
-            # avoid the SDK's 300s ``httpx.ReadTimeout`` on legitimately
-            # long autonomous runs, and the false "internal error"
-            # outbound that follows when it fires. ``ConflictError`` is
-            # still raised synchronously by ``start_run`` if a previous
-            # run on this thread is still active, so the existing
-            # busy-thread path is preserved.
+            # 火与忘道:该频道在跑道期间自行出道(.GitHub
+            # 智能体员额改为/PR 通过 ``gh``
+            # CLI 从内部沙箱),所以没有管理者可以轮回。
+            # ``runs.create`` - 一个短 POST
+            # 运行后返回 ``pending`` ——改为:
+            # 避免 SDK )300s ``httpx.ReadTimeout``
+            # 合法地进行自发运行，而 false 在
+            # 发射时出现的"内部错误" ``ConflictError``
+            # 仍然被 ``start_run`` 同步上升，
+            # 如果之前的运行会话仍在运行，那么现有的错误就仍然存在。
+            # 忙行路径保存。
             logger.info(
                 "[Manager] invoking runs.create(thread_id=%s, text_len=%d) [fire_and_forget]",
                 thread_id,
@@ -3381,15 +3381,15 @@ class ChannelManager:
             )
             _note_run_requested()
             try:
-                # Capturing the return value is new (issue #4121 Slice 2):
-                # it carries ``run_id``, which the follow-up watcher below
-                # needs to subscribe to this run's StreamBridge stream. When
-                # ``buffer_followups_on_busy`` is off this is otherwise
-                # behaviorally identical to the previous bare ``await``.
+                # 抓取返回值为新值( 问题 #4121 第 2 段):
+                # 包含 ``run_id``,下面的后续监视器需要订阅
+                # 此行的 StreamBridge 溪流。当
+                # ``buffer_followups_on_busy`` 关闭
+                # 时，它的行为与前行的 ``await`` 完全相同。
                 result = await client.runs.create(thread_id, assistant_id, **run_kwargs)
             except Exception as exc:
                 if _is_admitted_run_conflict(exc):
-                    # An earlier delivery's run; it posts its own outcome.
+                    # 早点交货，结果会公布
                     _note_run_confirmed()
                     logger.info("[Manager] run already admitted for this message: thread_id=%s (%s)", thread_id, exc)
                     return
@@ -3398,9 +3398,9 @@ class ChannelManager:
                     if policy.buffer_followups_on_busy:
                         self._buffer_followup(thread_id, msg)
                     else:
-                        # Swallowed like the generic handler would not be: release the
-                        # key so the provider's redelivery can retry once the thread
-                        # frees, instead of being dropped for the dedupe TTL.
+                        # 被像一般的处理器一样吞没的不是: 释放钥
+                        # 匙，这样提供方的再交付就可以在会话自由
+                        # 后重新试取，而不是被丢去去去除 TTL.
                         await self._release_inbound_dedupe_key(msg)
                     await self._send_error(msg, THREAD_BUSY_MESSAGE)
                     return
@@ -3410,14 +3410,14 @@ class ChannelManager:
                     return
                 raise
             _note_run_confirmed()
-            # A redelivery gets an already-finished run back; its stream may be
-            # gone, so only a live run is worth watching.
+            # 重送会得到一个已经完成的跑回。它的流
+            # 可能已经消失，所以只有活跑才值得观看。
             status = result.get("status") if isinstance(result, dict) else None
             if policy.buffer_followups_on_busy and (status is None or status in _LIVE_RUN_STATUSES):
                 self._maybe_spawn_followup_watcher(thread_id, result, msg)
             return
 
-        # Only now: ``runs.create`` above has no ``on_disconnect`` parameter.
+        # 现在: ``runs.create`` 以上有没有 ``on_disconnect`` 参数。
         run_kwargs["on_disconnect"] = CHANNEL_RUN_ON_DISCONNECT
         logger.info("[Manager] invoking runs.wait(thread_id=%s, text_len=%d)", thread_id, len(msg.text or ""))
         _note_run_requested()
@@ -3435,16 +3435,16 @@ class ChannelManager:
                 return
             if _is_thread_busy_error(exc):
                 logger.warning("[Manager] thread busy (concurrent run rejected): thread_id=%s", thread_id)
-                # Same reason as the fire-and-forget branch above: this error is
-                # handled here rather than re-raised, so release explicitly.
+                # 与上面的"火与忘"分支相同的原因:这个错误
+                # 是在这里处理的而不是重新提出，所以明确释放。
                 await self._release_inbound_dedupe_key(msg)
                 await self._send_error(msg, THREAD_BUSY_MESSAGE)
                 return
             if step_limit_text := _step_limit_text(exc):
                 logger.warning("[Manager] run stopped at its step limit: thread_id=%s", thread_id)
                 await self._send_error(msg, step_limit_text)
-                # The run ended, as after a terminal error frame: release the key
-                # only after the reply, so a redelivery cannot overtake it.
+                # 运行结束， 如在终端错误框架之后: 仅
+                # 在回复后释放密钥， 因此重递不能超过它。
                 await self._release_inbound_dedupe_key(msg)
                 return
             if recovery := await self._stale_pin_recovery(msg, exc, expected_pin=expected_pin, thread_id=thread_id):
@@ -3455,7 +3455,7 @@ class ChannelManager:
         _note_run_confirmed()
 
         if _is_run_status_result(result):
-            # A redelivery attached to the run admitted for the first delivery.
+            # 第一次交货时被允许的重送
             if result["status"] in _LIVE_RUN_STATUSES:
                 logger.info("[Manager] run already admitted for this message is still %s: thread_id=%s", result["status"], thread_id)
                 await self._send_error(msg, ALREADY_ADMITTED_MESSAGE)
@@ -3473,9 +3473,9 @@ class ChannelManager:
             len(artifacts),
         )
 
-        # Reuse the storage owner cached at the top of _handle_chat so uploads and
-        # artifact delivery always resolve to the same bucket, even if a future
-        # channel.receive_file returns a rewritten InboundMessage.
+        # 重新使用存储器所有者缓存在_handle_chat上，所以上传和
+        # 产物交付总是会解决到同一个桶上，即使一个未来
+        # channel.receive_file 返回了重写 InboundMessage.
         response_text, attachments = await asyncio.to_thread(_prepare_artifact_delivery, thread_id, response_text, artifacts, user_id=storage_user_id)
 
         if not response_text:
@@ -3565,7 +3565,7 @@ class ChannelManager:
                 assistant_id,
                 **stream_kwargs,
             ):
-                # Any frame proves the Gateway admitted the run.
+                # 任何框架都证明网关承认了这次跑步。
                 _note_run_confirmed()
                 event = getattr(chunk, "event", "")
                 data = getattr(chunk, "data", None)
@@ -3582,17 +3582,17 @@ class ChannelManager:
                         error_data.get("name", "Error"),
                         error_data.get("message", "unknown"),
                     )
-                    # The v1 SDK yields backend errors as frames, not exceptions.
-                    # Keep draining the stream and use the existing failure path.
+                    # v1 SDK 将后端错误作为帧而不是例外来输出。
+                    # 继续排出溪流并使用已存在的故障路径。
                     stream_error = _RunFailedFrame("Agent run failed.")
                     step_limit_text = _step_limit_text(error_data)
                 elif event == "gap":
-                    # A reused run whose events are no longer replayable.
+                    # 重复运行，其事件不再可以重播。
                     replay_gap = True
                 elif event == "values" and isinstance(data, (dict, list)):
                     last_values = data
-                    # Clarification text is only in the values snapshot;
-                    # publish it so the user sees the question mid-stream.
+                    # 澄清文本仅出现在数值快照;
+                    # 发布后用户即可看到中流问题。
                     if _has_current_turn_clarification(data):
                         clarification_text = _extract_response_text(data)
                         if clarification_text and clarification_text != latest_text:
@@ -3603,7 +3603,7 @@ class ChannelManager:
 
                 now = time.monotonic()
                 new_chars = len(latest_text) - last_published_len
-                # OR logic: flush when interval elapsed OR enough chars accumulated
+                # OR 逻辑:间隔相去 OR 时冲出已积累足够多的字符
                 if last_published_text:
                     if now - last_publish_at < STREAM_UPDATE_MIN_INTERVAL_SECONDS and new_chars < STREAM_UPDATE_MIN_CHARS:
                         continue
@@ -3634,10 +3634,10 @@ class ChannelManager:
                 logger.warning("[Manager] thread busy (concurrent run rejected): thread_id=%s", thread_id)
             else:
                 logger.exception("[Manager] streaming error: thread_id=%s", thread_id)
-                # start_run's 400 surfaces here before any SSE response, so
-                # stale-pin recovery must run in this path — _handle_message's
-                # generic handler never sees streaming failures. The text is
-                # delivered as the single final outbound in the finally block.
+                # start_run 在任何 SSE 响应之前，这里有
+                # 400个表面，因此 Stale-pin恢复必须在这条
+                # 路径上运行——_handle_message的通用处理
+                # 器从不看到流出故障，文本作为最后块中唯一的最终出局。
                 pin_recovery = await self._stale_pin_recovery(msg, exc, expected_pin=expected_pin, thread_id=thread_id)
                 pin_recovery_text = pin_recovery.text if pin_recovery else None
         finally:
@@ -3647,13 +3647,13 @@ class ChannelManager:
             response_text = _extract_response_text(result)
             pending_clarification = _has_current_turn_clarification(result)
             artifacts = _extract_artifacts(result)
-            # Reuse the storage owner resolved by _handle_chat so artifact delivery
-            # matches the upload bucket and we avoid re-running _safe_user_id_for_run
-            # (and its possible filesystem touch) on the streaming-error path.
+            # 重新使用存储所有者通过_handle_chat解决，所以产物
+            # 的交付与上传桶相匹配，我们避免在流出-错误路径上重跑
+            # _safe_user_id_for_run(及其可能的文件系统触摸).
             response_text, attachments = await asyncio.to_thread(_prepare_artifact_delivery, thread_id, response_text, artifacts, user_id=storage_user_id)
             if step_limit_text:
-                # The last text is mid-task narration: say the run stopped, in
-                # place of the generic failure, so the user knows to continue.
+                # 最后一段文字是任务中段的叙述:说跑道停止
+                # 了，以代替通俗的失败，所以用户知道要继续。
                 response_text = f"{response_text}\n\n{step_limit_text}" if response_text else step_limit_text
 
             if not response_text:
@@ -3692,23 +3692,23 @@ class ChannelManager:
                 )
             )
             if stream_error is not None and not self._keep_dedupe_key_after(msg, stream_error):
-                # This path swallows its own errors, so _handle_message's generic
-                # handler never runs and never releases the key. Release only
-                # after publishing the final outbound so a provider redelivery
-                # cannot overtake this attempt's terminal reply. A stream that
-                # broke after the run was admitted keeps the key: the run goes on.
+                # 这条路吞下它自己的错误，所以
+                # _handle_message通用处理器从不运行， 也从
+                # 不释放密钥。 只有在发布最终输出后才会释放。
+                # 提供方重递不能超过此尝试的终端回复。 运
+                # 行被允许后断掉的流会保留密钥: 运行继续。
                 await self._release_inbound_dedupe_key(msg)
 
-    # -- command handling --------------------------------------------------
+    # -- 命令处理 --
 
     async def _handle_command(self, msg: InboundMessage) -> None:
-        # Commands are the other run-creation entry point besides chat: /new
-        # calls _create_thread() directly, and /bootstrap routes into
-        # _handle_chat(). Apply the same bound-identity admission boundary here
-        # so unbound platform users cannot create unowned threads/checkpoints or
-        # query Gateway state via commands. Provider-level binding flows
-        # (/connect <code>, /start <code>) are consumed by the provider adapter
-        # before the message reaches the manager, so they are unaffected.
+        # 命令是聊天以外的另一个创建出行的入口: /new 直接调用
+        # _create_thread (),以及 /bootstrap
+        # 路由进入_handle_chat (). 在此应用相同的约束
+        # 身份承认边界，所以没有约束的平台用户不能通过命令创建无主线程
+        # /检查点或查询网关状态。 Profer-level 绑定流量
+        # /connect <code>, /start <code>
+        # 被提供方适配器在消息到达管理器之前消耗，所以它们不会受到影响。
         bound_identity_rejection = await self._get_bound_identity_rejection(msg)
         if bound_identity_rejection is not None:
             await self._reject_unbound_channel_message(msg, bound_identity_rejection=bound_identity_rejection)
@@ -3736,12 +3736,12 @@ class ChannelManager:
             return
 
         if reply is None and command == "new":
-            # Create a new thread through Gateway
+            # 创建新会话到网关
             client = self._get_client()
             old_thread_id = await self._lookup_thread_id(msg)
             await self._create_thread(client, msg)
-            # Retire pending interactive cards for the replaced thread so stale
-            # button clicks are correctly rejected instead of lingering.
+            # 替换后会话的待发互动卡片退位，因此 Stale
+            # 按钮点击被正确拒绝，而不是被留作活口。
             if old_thread_id:
                 self._notify_channel_thread_replaced(msg.channel_name, old_thread_id)
             reply = "New conversation started."
@@ -3749,9 +3749,9 @@ class ChannelManager:
             thread_id = await self._lookup_thread_id(msg)
             reply = f"Active thread: {thread_id}" if thread_id else "No active conversation."
         elif reply is None and command == "models":
-            # The pin footer decorates only a successful listing: appended to
-            # the failure string it would advertise a pin next to an error
-            # that lists nothing.
+            # 针脚装饰只成功列出: 附加在
+            # 失败字符串上， 它会在一个不
+            # 列出任何错误旁边广告一个针。
             try:
                 data = await self._fetch_gateway_json("/api/models", msg=msg)
             except Exception:
@@ -3916,10 +3916,10 @@ class ChannelManager:
         if current == expected_pin:
             cleared = False
             async with self._model_pin_lock:
-                # Re-check under the lock: a /model write may have committed
-                # between the read above and lock acquisition.
+                # 锁下再检查: a /model 在上读
+                # 到的"锁"获取之间可能已经发生过写作。
                 if self._thread_model_names.get(thread_id) == expected_pin:
-                    # Any truthy return means the durable write failed.
+                    # 任何真实的回回意味着持久写失败。
                     persist_failed = await self._persist_model_pin(client, msg, thread_id, None, "__persist_failed__")
                     if not persist_failed:
                         self._remember_thread_model(thread_id, None)
@@ -3933,24 +3933,24 @@ class ChannelManager:
                 )
             current = self._thread_model_names.get(thread_id)
             if current == expected_pin:
-                # State unchanged but the durable write failed.
+                # 状态不变， 但持久写失败。
                 return StalePinRecovery(
                     f"The model '{expected_pin}' is no longer available, but I could not reset the selection automatically. Send /model default, then pick another model with /model <name>. {_STALE_PIN_RETRY_NOTE}",
                     False,
                 )
-        # The rejected selection is no longer current (replaced by a newer
+        # 被拒绝的选取不再为当前( 由更新的 )
         # /model, already reset, or never pinned — e.g. the rejection came
-        # from session configuration): reassure without touching the current
+        # 从会话配置中选择:不触摸当前
         # selection.
         if current:
             return StalePinRecovery(
                 f"That message used model '{expected_pin}', which is no longer available. The current selection '{current}' is unchanged. {_STALE_PIN_RETRY_NOTE}",
                 True,
             )
-        # No pin is held for this thread, so the rejected selection came from
-        # the session configuration — which still carries it, so the next
-        # message would fail identically. Name the real source and the fix
-        # instead of claiming a default takeover that did not happen.
+        # 没有为此会话持有被拒的标针，因此被拒
+        # 的选取来自会话配置——它仍然带有它，
+        # 所以下一封信会完全失败。 指定真实源和
+        # 定点，而不是声称没有发生的默认接管。
         return StalePinRecovery(
             f"That message used model '{expected_pin}' from the session configuration, which is no longer available. Update the configured model, or pin a working one for this conversation with /model <name>. {_STALE_PIN_RETRY_NOTE}",
             False,
@@ -3979,8 +3979,8 @@ class ChannelManager:
                 return f"Current model: {pinned} (pinned for this conversation). Use /model default to reset."
             configured, source = await self._resolve_configured_model_name(self._get_client(), msg, thread_id)
             if configured:
-                # "session" covers default, channel, and user layers alike —
-                # naming one layer would misreport the other two.
+                # "会话"覆盖默认，通道，以及用户层
+                # 都一样——命名一层会错报另外两层。
                 origin = "agent configuration" if source == "agent" else "session configuration"
                 return f"Current model: {configured} (from {origin})."
             return "Current model: server default. Use /models to list available models."
@@ -4007,12 +4007,12 @@ class ChannelManager:
             logger.exception("[Manager] failed to fetch the model list for /model")
             return "Failed to fetch the model list."
         # /api/models is role-filtered per caller, so list membership doubles
-        # as the authorization check for user-owned connections. Channels
-        # without owner binding (allowed_users mode) fall back to internal
-        # auth, where /api/models returns the full configured list, so the
-        # membership check admits any configured model there. That matches
-        # the pre-existing /models command's exposure, but /model newly turns
-        # it into model *selection* on such channels.
+        # 以作为用户拥有的连接的授权检查。 没有所有者绑定
+        # allowed_users 模式的频道会回到内部的 aut, 其
+        # 中 /api/models 返回已配置的全部列表， 所以会
+        # 员资格检查会接受那里配置的任何模式。 这符合先前存在的
+        # /models 命令的曝光， 但是 /model 新的转折
+        # 成为这些频道的“选取”模式。
         names = [m["name"] for m in data.get("models", []) if isinstance(m, Mapping) and isinstance(m.get("name"), str)]
         if name not in names:
             listing = "\n".join(f"• {n}" for n in names) if names else "(none)"
@@ -4053,8 +4053,8 @@ class ChannelManager:
         try:
             goal = (await self._goal_request("get", thread_id, headers=headers)).get("goal")
             active = is_active_goal_state(goal)
-            # A met goal is cleared; its goal_outcome record stays in the thread
-            # state until the next goal change.
+            # 一个已实现的目标被清除。其 goal_outcome
+            # 记录留在会话状态，直到下一个目标改变。
             outcome = None if active else await self._goal_outcome(msg, thread_id)
         except Exception:
             logger.exception("Failed to fetch goal from gateway")
@@ -4079,7 +4079,7 @@ class ChannelManager:
             state = await self._fetch_gateway_json(f"/api/threads/{quote(thread_id, safe='')}/state", msg=msg)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
-                return None  # no checkpoint yet, so no goal was ever met here
+                return None  # 没有检查点，所以这里没有达到任何目标
             raise
         values = state.get("values") if isinstance(state, Mapping) else None
         return values.get("goal_outcome") if isinstance(values, Mapping) else None
@@ -4146,7 +4146,7 @@ class ChannelManager:
             return f"Memory contains {len(facts)} fact(s)."
         return str(data)
 
-    # -- error helper ------------------------------------------------------
+    # --出错帮助--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     async def _send_error(self, msg: InboundMessage, error_text: str) -> None:
         outbound = OutboundMessage(

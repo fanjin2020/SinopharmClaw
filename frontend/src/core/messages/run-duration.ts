@@ -30,10 +30,10 @@ function normalizeDuration(value: unknown): number | undefined {
 }
 
 /**
- * Locate the single UI position that owns each completed run's wall-clock
- * duration. The backend keeps the value on every AI message for compatibility,
- * but the UI treats it as run-scoped metadata owned by the last visible
- * group belonging to that run.
+ * 定位每个已完成运行的单行跑 UI
+ * 位置。后端保存每行 AI 消息的相
+ * 容性值，但 UI 将其视为属于该运
+ * 行的最后一个可见组的已运行元数据。
  */
 export function getRunDurationDisplaysByGroupIndex(
   groups: MessageGroup[],

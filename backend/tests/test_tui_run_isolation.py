@@ -105,8 +105,8 @@ async def _late_delivery(monkeypatch, gate, switch_thread=False, restart=True):
             client.release_old.set()
             await _settle(pilot, queued.is_set)
             if gate == "end":
-                # The old source has emitted its terminal event; only UI delivery
-                # is pending, so this case needs no overlapping backend runs.
+                # 旧源已发布其终端事件。 只有 UI 正在等
+                # 待发送， 因此此案件不需要重叠的后端运行。
                 assert client.old_terminal_emitted.is_set()
             await pilot.press("ctrl+c")
             if restart:
@@ -114,10 +114,10 @@ async def _late_delivery(monkeypatch, gate, switch_thread=False, restart=True):
                     app.query_one("#composer").value = "/resume thread-b"
                     await pilot.press("enter")
                 else:
-                    # The old worker is still running on this thread, so a
-                    # send there waits for it (see
-                    # test_tui_interrupted_run_drain.py); its late action is
-                    # still discarded once delivered.
+                    # 旧工人仍在运行会话， 因此一个寄信机在
+                    # 那里等待(见
+                    # test_tui_interrupted_run_drain.py
+                    # ); 其延迟行动在交付后仍然被放弃。
                     app.query_one("#composer").value = "new question"
                     await pilot.press("enter")
                     await pilot.pause()

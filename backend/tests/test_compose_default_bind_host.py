@@ -67,10 +67,10 @@ def test_no_service_publishes_on_all_interfaces(variant: str):
     offenders: list[str] = []
     for service_name, mappings in _published_ports(COMPOSE_PATHS[variant]).items():
         for mapping in mappings:
-            # A bind address is present only when the mapping has three
-            # colon-separated parts (``ADDR:HOST:CONTAINER``). Variable
-            # substitutions such as ``${PORT:-2026}`` also contain colons, so
-            # count separators outside ``${...}`` instead of splitting naively.
+            # 绑定地址只有在映射有三块分出结肠的部件
+            # ``ADDR:HOST:CONTAINER`` 时才会出现。 诸如
+            # ``${PORT:-2026}`` 等可变替代也包含结肠，因此在
+            # 外边数分取分取器 ``${...}`` 而不要天真地分取。
             if _bind_address(mapping) is None:
                 offenders.append(f"{service_name}: {mapping}")
 
@@ -121,7 +121,7 @@ def _bind_address(mapping: str) -> str | None:
         index += 1
     segments.append("".join(current))
 
-    # ADDR:HOST:CONTAINER -> bound; HOST:CONTAINER or CONTAINER -> unbound.
+    # ADDR: HOST CONTAINER - >受约束。 HOST CONTAINER 或 CONTAINER - >不受约束。
     return segments[0] if len(segments) >= 3 else None
 
 
@@ -148,7 +148,7 @@ def test_compose_env_files_are_optional(variant: str):
         assert entries == [{"path": path, "required": False}], f"{variant} {service_name} env_file must be optional; got: {entries!r}"
 
 
-# ── Against the real Compose client, when installed ─────────────────────────
+# QQ 相对于真实的 Compose 客户端， 当安装QQ 时
 
 
 def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
@@ -157,8 +157,8 @@ def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
     shutil.copytree(REPO_ROOT / "docker", docker_dir)
     (tmp_path / "frontend").mkdir(exist_ok=True)
     env = {key: value for key, value in os.environ.items() if not key.startswith(("DEER_FLOW_", "COMPOSE_"))}
-    # Values deploy.sh / docker.sh export before calling Compose; without them
-    # the bind-mount specs render empty and Compose fails for another reason.
+    # 数值 deploy.sh / docker.sh 调用前导出 Compose;
+    # 没有它们，绑定的山体图谱就会空出， Compose 失败的另一个原因。
     env.update(
         DEER_FLOW_ROOT=str(tmp_path),
         DEER_FLOW_HOME=str(tmp_path / "home"),
@@ -169,10 +169,10 @@ def _render(tmp_path: Path, variant: str) -> subprocess.CompletedProcess[str]:
         DEER_FLOW_INTERNAL_AUTH_TOKEN="test-token",
     )
     return subprocess.run(
-        # Enable every profile so profile-gated services (the dev provisioner)
-        # still render: `config` omits them otherwise, and these assertions are
-        # about a present .env reaching each service, not about what `up`
-        # starts by default.
+        # 启用每个配置图的配置图服务( dev 提供
+        # 器) 仍然会让: `config` 省略它们，
+        # 这些断言是关于一个.env 到达每个服
+        # 务， 而不是关于 `up` 默认开始的内容。
         [DOCKER, "compose", "--profile", "*", "-p", "deer-flow-env-file-test", "-f", str(docker_dir / COMPOSE_PATHS[variant].name), "config", "--format", "json"],
         env=env,
         capture_output=True,

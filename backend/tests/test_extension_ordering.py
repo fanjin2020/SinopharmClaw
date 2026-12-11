@@ -95,7 +95,7 @@ def test_core_constraints_are_declared():
     from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
     from deerflow.extensions.ordering import core_ordering_constraints
 
-    core_ordering_constraints.cache_clear()  # Prior wiring tests temporarily replace middleware modules.
+    core_ordering_constraints.cache_clear()  # 先前的接线测试暂时取代了中件模块。
     pairs = {(c.outer, c.inner) for c in core_ordering_constraints()}
     assert (ToolProgressMiddleware, ToolErrorHandlingMiddleware) in pairs
 

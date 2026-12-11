@@ -58,8 +58,8 @@ async def test_forward_revision_cannot_skip_required_batch_columns(tmp_path, mon
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'forward.db'}")
     cfg = bootstrap._get_alembic_config(engine)
     try:
-        # Keep the project schema present so only the batch-column guard can
-        # reject this database, on both direct and concurrent-startup paths.
+        # 保持项目计划，只有批量柱护卫才能拒绝这
+        # 个数据库，无论是直接还是同时启动的路径。
         await asyncio.to_thread(bootstrap._upgrade, cfg, "0020_threads_meta_project_id")
         async with engine.begin() as conn:
             await conn.execute(sa.text("ALTER TABLE threads_meta ADD COLUMN incarnation VARCHAR(32)"))
@@ -67,7 +67,7 @@ async def test_forward_revision_cannot_skip_required_batch_columns(tmp_path, mon
         if race:
             current_head, current_revisions = bootstrap._get_revision_metadata()
             assert {"0020_threads_meta_project_id", "0021_batch_acceptance", "0019_thread_incarnations", current_head} <= current_revisions
-            # The published 0020 binary knows only the ancestors of its own head.
+            # 已出版的0020二进制只知道自己头部的祖先。
             rollback_revisions = frozenset(revision.revision for revision in ScriptDirectory.from_config(cfg).iterate_revisions("0020_threads_meta_project_id", "base"))
             assert not ({"0021_batch_acceptance", "0019_thread_incarnations", current_head} & rollback_revisions)
             monkeypatch.setattr(

@@ -80,7 +80,7 @@ def event_store():
 
 async def _seed_conversation(event_store: MemoryRunEventStore, thread_id: str = "t1"):
     """Seed a realistic multi-turn conversation matching real checkpoint format."""
-    # human_message: id is None (same as real data)
+    # human_message: id为 None (与真实数据相同).
     await event_store.put(
         thread_id=thread_id, run_id="r1",
         event_type="human_message", category="message",
@@ -90,7 +90,7 @@ async def _seed_conversation(event_store: MemoryRunEventStore, thread_id: str = 
             "additional_kwargs": {}, "response_metadata": {}, "name": None,
         },
     )
-    # ai_tool_call: id is set by LLM
+    # ai_tool_call:id由 LLM 设置。
     await event_store.put(
         thread_id=thread_id, run_id="r1",
         event_type="ai_tool_call", category="message",
@@ -103,7 +103,7 @@ async def _seed_conversation(event_store: MemoryRunEventStore, thread_id: str = 
             "usage_metadata": {"input_tokens": 100, "output_tokens": 50, "total_tokens": 150},
         },
     )
-    # tool_result: id is None (same as real data)
+    # tool_result: id为 None (与真实数据相同).
     await event_store.put(
         thread_id=thread_id, run_id="r1",
         event_type="tool_result", category="message",
@@ -115,7 +115,7 @@ async def _seed_conversation(event_store: MemoryRunEventStore, thread_id: str = 
             "additional_kwargs": {}, "response_metadata": {},
         },
     )
-    # ai_message: id is set by LLM
+    # ai_message:id由 LLM 设置。
     await event_store.put(
         thread_id=thread_id, run_id="r1",
         event_type="ai_message", category="message",
@@ -127,7 +127,7 @@ async def _seed_conversation(event_store: MemoryRunEventStore, thread_id: str = 
             "usage_metadata": {"input_tokens": 200, "output_tokens": 100, "total_tokens": 300},
         },
     )
-    # Also add a trace event — should NOT appear
+    # 增加一个追踪事件——应该 NOT 出现
     await event_store.put(
         thread_id=thread_id, run_id="r1",
         event_type="llm_request", category="trace",
@@ -159,17 +159,17 @@ class TestGetEventStoreMessages:
                     content["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"t1:{evt['seq']}"))
                 messages.append(content)
 
-        # All messages now have an id
+        # 所有信件现在都有身份证明
         for m in messages:
             assert m["id"] is not None
             assert isinstance(m["id"], str)
             assert len(m["id"]) > 0
 
-        # AI messages keep their original id
+        # AI 信件保留其原始编号
         assert messages[1]["id"] == "lc_run--abc123"
         assert messages[3]["id"] == "lc_run--def456"
 
-        # Human and tool messages get deterministic ids (same input = same output)
+        # 人文信息和工具信息获得决定性的ID(相同的输入=相同的输出)
         human_id_1 = str(uuid.uuid5(uuid.NAMESPACE_URL, "t1:1"))
         assert messages[0]["id"] == human_id_1
 
@@ -185,12 +185,12 @@ class TestGetEventStoreMessages:
         events = await event_store.list_messages("t1", limit=500)
         messages = [evt["content"] for evt in events if isinstance(evt.get("content"), dict) and "type" in evt["content"]]
 
-        # AI tool_call message
+        # AI tool_call 贺词
         ai_tc = messages[1]
         assert ai_tc["tool_calls"][0]["name"] == "search"
         assert ai_tc["tool_calls"][0]["id"] == "call_1"
 
-        # Tool result
+        # 工具结果
         tool = messages[2]
         assert tool["tool_call_id"] == "call_1"
         assert tool["status"] == "success"
@@ -206,7 +206,7 @@ In `backend/app/gateway/routers/threads.py`:
 
 1. Add import at the top:
 ```python
-import uuid  # ADD (may already exist, check first)
+import uuid  # ADD (可能已经存在， 请先检查)
 from app.gateway.deps import get_run_event_store  # ADD
 ```
 
@@ -277,7 +277,7 @@ async def _get_event_store_messages(request: Request, thread_id: str) -> list[di
     if not total:
         return None
 
-    # Batch by page_size to keep memory bounded for very long threads.
+    # 由 page_size 批发以保持记忆被捆绑非常长会话。
     page_size = 500
     collected: list[dict] = []
     after_seq: int | None = None
@@ -297,11 +297,11 @@ async def _get_event_store_messages(request: Request, thread_id: str) -> list[di
         raw = evt.get("content")
         if not isinstance(raw, dict) or "type" not in raw:
             continue
-        # Copy to avoid mutating the store-owned dict.
+        # 复制来避免改变商店拥有的指令。
         content = dict(raw)
         if content.get("id") is None:
             content["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{thread_id}:{evt['seq']}"))
-        # Sanitize legacy Command reprs on tool_result messages only.
+        # 仅将 tool_result 消息上的遗产命令重写器进行卫生化。
         if content.get("type") == "tool":
             content["content"] = _sanitize_legacy_command_repr(content.get("content"))
         messages.append(content)
@@ -314,7 +314,7 @@ Also add `import re` at the top of the file if it isn't already imported.
 
 **Before:**
 ```python
-            # Attach messages from checkpointer only for the latest checkpoint
+            # 仅为最新消息检查点附上检查点存储器的信件
             if is_latest_checkpoint:
                 messages = channel_values.get("messages")
                 if messages:
@@ -324,8 +324,8 @@ Also add `import re` at the top of the file if it isn't already imported.
 
 **After:**
 ```python
-            # Attach messages: prefer event store (immune to summarization),
-            # fall back to checkpoint messages when event store is unavailable.
+            # 附加消息: 偏好事件存储( umune to
+            # summarization), 当事件存储不可用时， 返回到检查点消息。
             if is_latest_checkpoint:
                 es_messages = await _get_event_store_messages(request, thread_id)
                 if es_messages is not None:

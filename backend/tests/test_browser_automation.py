@@ -127,7 +127,7 @@ class TestBrowserTools:
                 url="https://example.com",
                 tool_call_id="t1",
             )
-        # Screenshot is captured, saved, exposed as an artifact + inline browser_view.
+        # 截取相机，被保存，曝光为产物+内含 browser_view.
         session.screenshot_bytes.assert_awaited_once_with(full_page=False, image_type="jpeg", quality=80)
         session.schedule_live_frames.assert_called_once()
         artifact = result.update["artifacts"][0]
@@ -154,7 +154,7 @@ class TestBrowserTools:
                 url="https://example.com",
                 tool_call_id="t1",
             )
-        # Navigation result still returned; no artifact, no browser_view, no crash.
+        # 导航结果仍然返回。没有产物，没有 browser_view,没有坠毁。
         assert "Navigated to https://example.com." in result.update["messages"][0].content
         assert "artifacts" not in result.update
         assert result.update["messages"][0].additional_kwargs == {}
@@ -589,8 +589,8 @@ async def test_ensure_page_serializes_concurrent_rebuilds():
     chromium.launch = AsyncMock(side_effect=launch)
     session._playwright = SimpleNamespace(chromium=chromium)
 
-    # ``_ensure_page`` imports Playwright lazily even when a fake runtime is
-    # already installed. Keep this unit test independent of the optional extra.
+    # ``_ensure_page`` 导入 Playwright
+    # 懒得说，即使假话运行时已安装。保持此单元测试独立于可选附加。
     fake_async_api = ModuleType("playwright.async_api")
     fake_async_api.async_playwright = MagicMock()
     fake_playwright = ModuleType("playwright")
@@ -680,19 +680,19 @@ async def test_set_active_page_schedules_rebind_when_screencast_running():
     rebind = AsyncMock()
     session._rebind_screencast_safe = rebind
 
-    # Not streaming yet: no rebind.
+    # 尚未流出: 无法重接。
     session._set_active_page(new_page)
     assert session._page is new_page
     rebind.assert_not_called()
 
-    # Streaming and the page actually changed: schedule exactly one rebind.
+    # 流和页实际上改变了: 排程完全是一个被重新组合的。
     session._on_frame = lambda _data: None
     another_page = MagicMock()
     session._set_active_page(another_page)
-    await asyncio.sleep(0)  # let the scheduled task run
+    await asyncio.sleep(0)  # 让预定任务运行
     rebind.assert_awaited_once()
 
-    # Same page again: no extra rebind.
+    # 同一页又:没有额外重接。
     session._screencast_page = another_page
     rebind.reset_mock()
     session._set_active_page(another_page)
@@ -722,7 +722,7 @@ async def test_live_frame_screenshots_current_active_page_after_switch():
     frame = await session._live_frame()
 
     new_page.screenshot.assert_awaited_once_with(type="jpeg", quality=_LIVE_FRAME_JPEG_QUALITY)
-    assert frame  # JPEG bytes from the new page
+    assert frame  # JPEG 从新页面取出字节
 
 
 @pytest.mark.asyncio
@@ -799,7 +799,7 @@ class TestSessionManager:
         session.close = AsyncMock()
         assert await manager.close_session("thread-a") is True
         session.close.assert_awaited_once()
-        # Second close is a no-op because the session was dropped.
+        # 第二道关头是禁用，因为会话被放弃了。
         assert await manager.close_session("thread-a") is False
 
     async def test_idle_sessions_are_evicted_on_next_get(self):
@@ -815,14 +815,14 @@ class TestSessionManager:
         with patch.object(manager, "_ensure_loop", return_value=fake_loop):
             with patch.object(session_mod.time, "monotonic", return_value=0.0):
                 stale = manager.get_session("thread-stale")
-            # Avoid an un-awaited coroutine warning: the fake loop.submit does
-            # not consume the coroutine _schedule_close would build.
+            # 避免等待不到的皮质警告:假皮 loop.submit
+            # 不会消耗皮质_schedule_close会建起。
             stale._close = MagicMock()
             with patch.object(session_mod.time, "monotonic", return_value=1000.0):
                 fresh = manager.get_session("thread-fresh")
         assert "thread-stale" not in manager._sessions
         assert "thread-fresh" in manager._sessions
-        # The evicted session is closed on the private loop (fire-and-forget).
+        # 被拆迁的会话在私人圈上关闭(火与被遗忘).
         fake_loop.submit.assert_called_once()
         assert fresh is manager._sessions["thread-fresh"]
         del stale
@@ -837,7 +837,7 @@ class TestSessionManager:
             with patch.object(session_mod.time, "monotonic", return_value=2.0):
                 evicted = manager.get_session("b")
             evicted._close = MagicMock()
-            # Re-touch "a" so "b" becomes the least-recently-used.
+            # 重新触摸"a",所以"b"成为了最近使用最少的。
             with patch.object(session_mod.time, "monotonic", return_value=3.0):
                 manager.get_session("a")
             with patch.object(session_mod.time, "monotonic", return_value=4.0):
@@ -862,8 +862,8 @@ class TestSessionManager:
                 current = manager.get_session("current")
             current._close = MagicMock()
 
-        # The pinned stream is the oldest session, but the LRU cap must evict
-        # the oldest unpinned session instead.
+        # 被封的溪流是最古老的会话，但 LRU
+        # 封顶必须驱逐最古老的无封的会话。
         assert "pinned" in manager._sessions
         assert "lru" not in manager._sessions
         assert current is manager._sessions["current"]
@@ -902,8 +902,8 @@ class TestSessionManager:
             manager.get_session("thread-a")
 
     async def test_get_session_rejects_worker_count_from_the_uvicorn_fallback(self, monkeypatch):
-        # backend/Dockerfile and scripts/serve.sh start uvicorn with no --workers, so
-        # WEB_CONCURRENCY is what really decides the process count here too.
+        # 后端/ Dockerfile和脚本/ serve.sh 开始乌维克纳的无 --
+        # -- 工人，所以 WEB_CONCURRENCY 才是真正决定这里过程计数的。
         monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
         monkeypatch.setenv("WEB_CONCURRENCY", "2")
         manager = BrowserSessionManager()
@@ -1006,9 +1006,9 @@ def test_worker_count_error_names_the_variable_that_set_the_count(monkeypatch):
 
 
 def test_worker_count_error_names_the_fallback_for_a_passed_in_count(monkeypatch):
-    # The Gateway startup gate resolves the count and calls this with the number only;
-    # the refusal still has to name the knob the operator set, or its advice would
-    # silence the gate while uvicorn keeps starting the extra processes.
+    # 起动门网关解决了计数，并用号码来称呼;
+    # 拒绝仍然必须指定操作员设置的起控器，或者它的建议
+    # 会在乌维克纳不断启动额外进程的同时使出大门安静。
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
 
@@ -1016,8 +1016,8 @@ def test_worker_count_error_names_the_fallback_for_a_passed_in_count(monkeypatch
 
 
 def test_worker_count_error_keeps_naming_the_documented_knob_when_passed_in(monkeypatch):
-    # With neither spelling in the environment there is nothing to attribute the count
-    # to, so a passed-in number keeps naming GATEWAY_WORKERS as it always has.
+    # 由于在环境中没有拼写，所以没有将计数归为属性，所以一个通过入位
+    # 的数字会像往常一样，继续取名 GATEWAY_WORKERS.
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
 
@@ -1062,8 +1062,8 @@ async def test_resolve_session_always_reads_browser_navigate_config():
         patch.object(tools, "_get_tool_config", lambda name: configs.get(name, {})),
         patch.object(tools, "get_browser_session_manager", return_value=_FakeManager()),
     ):
-        # Even when a NON-navigate tool resolves the session, launch config comes
-        # from browser_navigate.
+        # 即使当 a NON -navigate 工具解决会话
+        # 时， 启动配置来自 browser_navigate.
         await tools.browser_snapshot_tool.coroutine(runtime=_runtime(), tool_call_id="call-1")
 
     assert captured["headless"] is False
@@ -1095,7 +1095,7 @@ async def test_real_playwright_navigate_click_type():
         assert any(el.tag == "input" for el in snap.elements)
         button = next(el for el in snap.elements if "Go" in el.name)
         after_click = await session.click(button.ref)
-        assert after_click.url  # still a valid snapshot
+        assert after_click.url  # 仍然有效的快照
 
         input_ref = next(el for el in snap.elements if el.tag == "input").ref
         typed = await session.type_text(input_ref, "hello", submit=False)
@@ -1260,13 +1260,13 @@ async def test_live_frame_schedulers_retain_task_reference(schedule_attr, coro_a
     assert getattr(session, pending_attr) is True
     assert len(session._background_tasks) == 1
 
-    # A weakly-referenced task would be collectable at this point.
+    # 目前，可以收集到一个参考不足的任务。
     gc.collect()
     assert len(session._background_tasks) == 1
 
     release.set()
     await asyncio.gather(*session._background_tasks)
-    await asyncio.sleep(0)  # let the done callback run
+    await asyncio.sleep(0)  # 让已完成的回调运行
 
     assert session._background_tasks == set()
     assert getattr(session, pending_attr) is False

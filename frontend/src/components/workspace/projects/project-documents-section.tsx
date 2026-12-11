@@ -73,7 +73,7 @@ import { getFileIcon } from "@/core/utils/files";
 import { env } from "@/env";
 import { cn } from "@/lib/utils";
 
-/** A thread's wire title, or the localized "Untitled" while it has none. */
+/** A 会话有线标题， 或本地化的"无线", 而它没有。 */
 function threadTitle(
   displayName: string | null | undefined,
   untitled: string,
@@ -86,10 +86,10 @@ function errorToastMessage(error: unknown, fallback: string): string {
 }
 
 /**
- * Documents tab (spec §9): the curated shelf (upload + drag-drop, rows with
- * provenance, preview/download/attach/trash) above a divider, then the
- * read-only conversation-files browser grouped by thread. Archived projects
- * keep every read affordance and lose every mutation (§8.4).
+ * 文档标签( spec §9): 被整理的架子(上载+拖
+ * 放，有出处的行，预览/下载/attach/trash)
+ * 在分隔符上方，再由会话组合的只读对话文件浏览器。 已归档
+ * 的项目保存每个读取的付价，并丢失每个变异(§8.4).
  */
 export function ProjectDocumentsSection({
   project,
@@ -155,7 +155,7 @@ function ProjectDocumentShelf({
     ]),
   );
 
-  // One file per request (§17.2); the loop serializes multi-file drops.
+  // 每个请求一个文件(§17.2);循环序列化多文件滴。
   const uploadFiles = async (files: File[]) => {
     if (files.length === 0 || isArchived) {
       return;
@@ -355,8 +355,8 @@ function ProjectDocumentShelf({
             { documentId: attachDoc.id, threadId: thread.thread_id },
             {
               onSuccess: (result) => {
-                // The server-side ingestion completed, so the composer of
-                // the target thread receives a *completed* attachment (§9).
+                // 服务器侧摄入完成，因此目标作曲者
+                // 会话收到*已完成*附件(§9).
                 stageProjectAttachment(thread.thread_id, result);
                 toast.success(t.projects.attachedToThread(result.filename));
                 setAttachDoc(null);
@@ -421,9 +421,9 @@ function ProjectDocumentRow({
 }) {
   const { t } = useI18n();
   if (document.content_missing) {
-    // §11: the list response's server-side integrity flag is authoritative —
-    // a row whose bytes are gone renders as content missing at list render,
-    // with move-to-trash as its only document action in active projects.
+    // §11:列表响应的服务器端完整性旗是权威的——
+    // 一行被其字节去掉的字节使得内容在列表渲染中缺
+    // 失，移动到崩溃是它在活动项目中唯一的文件行动。
     return (
       <li className="flex items-center gap-3 rounded-md border p-3">
         {getFileIcon(document.name, "size-5 shrink-0")}
@@ -517,10 +517,10 @@ function DocumentPreviewDialog({
         }
       })
       .catch(() => {
-        // Any failure — including a 409 ``content_missing`` — surfaces as
-        // the in-dialog error. The row's missing badge comes from the list
-        // response's server-side ``content_missing`` flag, not from a
-        // preview probe.
+        // 任何失败——包括一个409 ``content_missing``
+        // ——都作为内对接错误而出，行
+        // 缺失的徽章出自列表响应的服务器侧
+        // ``content_missing`` 旗，而非从预览探测器。
         if (!cancelled) {
           setFailed(true);
         }
@@ -582,9 +582,9 @@ function DocumentPreviewDialog({
               {t.common.loading}
             </div>
           ) : preview.kind === "binary" ? (
-            // Browser-viewable binary (image/audio/video): the sandboxed
-            // iframe loads the content URL itself, the bytes are never
-            // text-decoded.
+            // 浏览器-可查看二进制 (图像
+            // /audio/video):被沙盒式的iframe
+            // 自载内容 URL,字节从不被文本解码。
             <iframe
               className="size-full border-0"
               sandbox=""
@@ -615,13 +615,13 @@ function DocumentPreviewDialog({
                   </a>
                 </Button>
               </div>
-              {/* PDFs render WITHOUT the sandbox attribute: Chromium blocks
-                  its built-in PDF viewer inside ``sandbox=""``. Safe because
-                  the endpoint declares ``application/pdf`` and sends
-                  ``X-Content-Type-Options: nosniff``, so the bytes cannot be
-                  reinterpreted as active markup, and the PDFium viewer
-                  exposes no same-origin script surface. Same mechanism as
-                  the artifact detail view. */}
+              {/* PDF 渲染器 WITHOUT 编号沙箱属性: 铬块内置
+                  PDF 内部查看器 ``sandbox=""``。安全，因为终
+                  点宣布 ``application/pdf`` 发送
+                  ``X-Content-Type-Options: nosniff``,
+                  因此字节不能重新被解释为活动标记， PDFium 查看器
+                  显示的脚本表面与产
+                  物细节的视图相同。 */}
               <iframe
                 className="min-h-0 flex-1 border-0"
                 src={contentUrl}
@@ -679,10 +679,10 @@ function AttachToThreadDialog({
   onAttach: (thread: AgentThread) => void;
 }) {
   const { t } = useI18n();
-  // Server-side archived filtering plus offset paging (the threads API
-  // honors ``archived`` and ``limit``/``offset``): archived chats never
-  // occupy a slot, and each page keeps loading raw rows until it fills or
-  // the backend is exhausted.
+  // 服务器侧存档过滤并抵消 page (the 会话 API
+  // honors ``archived`` 和
+  // ``limit`` / ``offset`` ):存档聊天从未
+  // 占用一个插槽，每页都不断加载生行，直到填充或后端已耗尽。
   const threadsQuery = useInfiniteThreads({
     archived:
       env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ? undefined : false,
@@ -753,13 +753,13 @@ function AttachToThreadDialog({
 function ProjectConversationFiles({ project }: { project: Project }) {
   const { t } = useI18n();
   const isArchived = project.status === "archived";
-  // The API's maximum per-thread file cap: minimizes truncation frequency.
-  // When a thread still exceeds it, the group renders a notice linking to
-  // the thread's own views instead of silently hiding the omitted files.
-  // The infinite query keeps every loaded page subscribed, so invalidation
-  // or window-focus refetch refreshes them all — a member thread moved or
-  // deleted between pages can never leave a stale group behind or duplicate
-  // groups across a shifted page boundary.
+  // API 的最大每行文件封顶:将调取频率最小化。
+  // 当 a 会话仍然超过时， 组会发出一个通知， 与会话
+  // 自己的观点联系起来， 而不是默默地隐藏被忽略的文件。
+  // 无限查询保留了每个已加载的页面订阅，因此无效或
+  // 窗口焦点再切换可以刷新全部内容——一个成员会话在
+  // 页面之间移动或删除，永远不能将一个被扭曲的组留
+  // 在后面，也不能将组重复到一个被转移的页面边界上。
   const threadFilesQuery = useInfiniteProjectThreadFiles(project.id, {
     file_limit: 200,
   });
@@ -912,9 +912,9 @@ function ConversationFileGroup({
         })}
       </ul>
       {group.truncated && (
-        // The API caps each thread at file_limit files (uploads first, then
-        // outputs) and there is no per-thread file paging — the omitted files
-        // stay reachable through the thread's own chat/artifacts views.
+        // API 在 file_limit 文件上各封会
+        // 话 (先是上载，再输出),没有每行文件呼号——省
+        // 略的文件通过会话自己的聊天/艺术视图可以到达。
         <p
           className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs"
           data-testid="thread-files-truncated"

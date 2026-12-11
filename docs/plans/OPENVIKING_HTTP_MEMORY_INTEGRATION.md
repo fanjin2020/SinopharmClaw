@@ -685,12 +685,12 @@ memory:
   injection_enabled: true
   manager_class: deermem
 
-  # To use OpenViking over HTTP:
+  # 使用 OpenViking 超过 HTTP:
   # manager_class: openviking
   # backend_config:
   #   base_url: http://openviking:1933
   #   auth_mode: trusted
-  #   account: deerflow
+  #   账户: 已退出
   #   api_key_env: OPENVIKING_API_KEY
   #
   #   connect_timeout_seconds: 2

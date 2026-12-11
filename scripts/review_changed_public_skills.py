@@ -382,9 +382,9 @@ def review_env(repo_root: Path) -> dict[str, str]:
     harness_path = repo_root / "backend" / "packages" / "harness"
     existing_pythonpath = env.get("PYTHONPATH")
     env["PYTHONPATH"] = str(harness_path) if not existing_pythonpath else f"{harness_path}{os.pathsep}{existing_pythonpath}"
-    # The analyzer prints ensure_ascii=False JSON, so its stdio must be UTF-8
-    # regardless of the ambient locale, or non-ASCII skill facts crash the
-    # analyzer before the UTF-8-decoding parent ever sees them.
+    # 分析器的指纹 ensure_ascii = False JSON,所
+    # 以无论环境所在地如何，其刻度必须是 UTF -8),或者在 UTF
+    # -8-解码母体从未看到之前，非 ASCII 技能事实使分析器崩溃。
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
     return env

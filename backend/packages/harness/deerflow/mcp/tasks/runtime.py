@@ -68,9 +68,9 @@ def set_mcp_task_config_snapshot(extensions_config: ExtensionsConfig | None) -> 
     """Freeze task-enabled server settings for one Gateway process lifetime."""
     global _task_server_config_snapshot, _task_oauth_token_manager
     _task_server_config_snapshot = None if extensions_config is None else _task_server_configs(extensions_config)
-    # Keep rotating credentials for task-enabled deployment servers for this
-    # Gateway lifetime, including tool-cache resets. Do not retain OAuth state
-    # for hot-reloadable non-task servers or owner-scoped personal connections.
+    # 保持旋转凭据，用于此网关寿命期的任务启用部署服务
+    # 器，包括工具缓存重置。不要保留 OAuth 状态，
+    # 用于可热重装的非任务服务器或自有扫描的个人连接。
     _task_oauth_token_manager = None
     if extensions_config is not None:
         task_servers = _task_enabled_servers(extensions_config)

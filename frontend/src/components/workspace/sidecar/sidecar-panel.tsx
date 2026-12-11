@@ -142,7 +142,7 @@ export function SidecarPanel({ className }: { className?: string }) {
   const [queuedSubmit, setQueuedSubmit] = useState<{
     message: PromptInputMessage;
     references: SidecarReference[];
-    // Settles the composer's submit with the queued send's outcome.
+    // 解决作曲家的提交与队列发送的结果。
     resolve: () => void;
     reject: (error: unknown) => void;
   } | null>(null);
@@ -404,8 +404,8 @@ export function SidecarPanel({ className }: { className?: string }) {
       sidecar.sidecarThreadId,
       nextSubmit.message,
       nextSubmit.references,
-      // Clear references only once the send genuinely proceeds; a send dropped
-      // by the in-flight guard leaves them attached instead of losing them.
+      // 只有在发送真正开始时，才明确参考。飞行中警
+      // 卫投放的投放使它们失去联系而不是失去它们。
       () => {
         if (nextSubmit.references.length > 0) {
           sidecar.clearActiveReferences();
@@ -437,8 +437,8 @@ export function SidecarPanel({ className }: { className?: string }) {
       try {
         if (!sidecar.sidecarThreadId) {
           await ensureSidecarThread(pendingReferences);
-          // The first send waits for the new thread to reach the stream hook.
-          // Settle with that send so the composer clears only once it is sent.
+          // 第一位寄出者等新出会话来通取出出出行溪钩。
+          // 和那个一样，所以作曲家只有在它被发送之后才能澄清。
           await new Promise<void>((resolve, reject) => {
             setQueuedSubmit({
               message,
@@ -464,7 +464,7 @@ export function SidecarPanel({ className }: { className?: string }) {
         toast.error(
           error instanceof Error ? error.message : t.sidecar.sendFailed,
         );
-        // Reject so PromptInput keeps the draft and attachments for a retry.
+        // 拒绝 PromptInput 保留草稿和附件进行重试。
         throw error;
       }
     },
@@ -487,8 +487,8 @@ export function SidecarPanel({ className }: { className?: string }) {
 
   const handleDelete = useCallback(async () => {
     const threadId = sidecar.sidecarThreadId;
-    // Guard: the trash button only opens this dialog once a thread exists, so a
-    // missing id here means the draft was cleared underneath us — just close.
+    // 守护:垃圾按钮只在一个会话存在后打开这个对话框，所以
+    // 这里缺失的ID表示草案在我们下面被清除了——就紧贴了。
     if (!threadId) {
       discardDraftAndClose();
       setDeleteDialogOpen(false);
@@ -659,9 +659,9 @@ export function SidecarPanel({ className }: { className?: string }) {
       <Dialog
         open={deleteDialogOpen}
         onOpenChange={(open) => {
-          // While the delete is in flight the only way out is the (disabled)
-          // Cancel button, so ignore overlay/Esc/close-button dismissals that
-          // would otherwise hide the dialog and imply the delete was cancelled.
+          // 取消按钮是唯一出路， 所以忽略了覆盖
+          // / Esc/ 关闭按钮的解禁， 否则
+          // 会隐藏对话框， 并暗示删除已被取消。
           if (!open && isDeleting) {
             return;
           }

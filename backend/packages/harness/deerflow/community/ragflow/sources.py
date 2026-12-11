@@ -47,23 +47,23 @@ def budget_source_artifact(content: str, artifact: object, max_chars: int, *, su
         return None
 
     notice = "Knowledge sources omitted to fit output budget; request smaller excerpts."
-    # Remove old destinations before shortening the report, including any link
-    # fragments left by the generic synopsis/truncation transform. Scope the
-    # match to the native ``#knowledge-<id>`` namespace: the unified
-    # ``#knowledge-source-<id>`` contract is a different namespace that
-    # ``prune_sources`` reconciles downstream, so flattening it here would
-    # strip a legitimate citation this budgeter never rebuilds.
+    # 在缩短报告之前去掉旧的目的地，包括通用概要/truncation
+    # 变换留下的任何链接片段。 范接原生
+    # ``#knowledge-<id>`` 名域:统一
+    # ``#knowledge-source-<id>`` 合同是不同的名域，
+    # ``prune_sources`` 调和下游，所以在此平整它会
+    # 剥去一个合法的引用这个预算员永远不会重建。
     summary = re.sub(r"\[([^\]\n]*)\]\(#(?:user-content-)?knowledge-(?!source-)[^)\s]*\)", r"\1", summary)
     summary = _clean_citation_fragments(summary)
     summary_limit = min(1000, max_chars // 4) if max_chars >= 160 else 0
     if not summary_limit:
         summary = ""
     elif len(summary) > summary_limit:
-        # Keep the synopsis tail too: it can contain the read_file reference
-        # for the full externalized task report.
+        # 也保留概要尾:它可以包含
+        # read_file 全外化任务报告的参考。
         head = (summary_limit - 3) // 2
         summary = summary[:head] + "\n…\n" + summary[-(summary_limit - head - 3) :]
-    # The head/tail split can cut a previously complete shared link.
+    # 头/尾分拆可以切出一个之前完整的共享链接。
     summary = _clean_citation_fragments(summary).rstrip()
     entries = [summary] if summary else []
     used = len(summary)
@@ -71,7 +71,7 @@ def budget_source_artifact(content: str, artifact: object, max_chars: int, *, su
     for source in sources:
         entry = f"[citation:{len(retained) + 1}](#knowledge-{source['id']}) {source['dataset_name']} / {source['document_name']}\n{source['text']}"
         cost = len(entry) + (2 if entries else 0)
-        # Reserve a complete omission notice; never emit a partial source link.
+        # 保留完全省略通知。永远不要发出部分源链接。
         if used + cost + len(notice) + 2 > max_chars:
             continue
         entries.append(entry)
@@ -91,8 +91,8 @@ def cited_source_artifact(messages: list[dict[str, Any]], content: str, *, inclu
     """Carry only actual captured sources cited in the child's final result."""
     sources: dict[str, dict[str, Any]] = {}
     omitted_ids: set[str] = set()
-    # Complete destinations bound omission metadata by this report's size;
-    # never forward arbitrary input IDs or infer evidence from unknown links.
+    # 完成目的地的遗漏元数据，按本报告的篇幅而定;
+    # 永远不要向外转发任意输入ID或推断出未知链接中的证据。
     referenced_ids = set(re.findall(r"\]\(#knowledge-([a-f0-9]{32}-[1-9][0-9]{0,2})\)", content)) if include_omissions else set()
     remaining = 1_000_000
     for message in messages:
@@ -123,7 +123,7 @@ def cited_source_artifact(messages: list[dict[str, Any]], content: str, *, inclu
                 continue
             sources[source_id] = dict(source)
             remaining -= len(text)
-    # Another captured result may carry a source previously omitted by a child.
+    # 另一记录结果可能带有儿童先前遗漏的来源。
     omitted_ids.difference_update(sources)
     if include_omissions and (sources or omitted_ids):
         return {"knowledge_sources": {"version": 1, "sources": list(sources.values()), "omitted_source_ids": sorted(omitted_ids), "omitted_count": len(omitted_ids)}}
@@ -143,7 +143,7 @@ def durable_source_artifact(messages: list[dict[str, Any]], content: str, *, max
         return None
     candidates = artifact["knowledge_sources"]["sources"]
     payload = {"version": 1, "sources": [], "omitted_count": len(candidates) + artifact["knowledge_sources"]["omitted_count"]}
-    # Reserve the largest omission counter and the complete JSON envelope.
+    # 保留最大的漏取计数器和完整的 JSON 信封。
     remaining = max_chars - len(json.dumps({"knowledge_sources": payload}, ensure_ascii=False))
     if remaining < 0:
         return None

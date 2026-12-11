@@ -74,8 +74,8 @@ async def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_provider
     monkeypatch.setattr(auth_router, "_SETUP_STATUS_INFLIGHT", {})
     reset_app_config()
     reset_extensions_config()
-    # Load once off the loop: each request then only pays the per-call
-    # revalidation, which is the cost every unauthenticated request carries.
+    # 装入一次从回转:每一次请求只支付每一次召回
+    # 的复出，这是每一次未经认证的请求携带的费用。
     await asyncio.to_thread(get_app_config)
 
     app = FastAPI()
@@ -112,8 +112,8 @@ async def test_providers_reads_oidc_config_off_the_loop(client: httpx.AsyncClien
 
 
 async def test_oauth_login_reads_oidc_config_off_the_loop(client: httpx.AsyncClient) -> None:
-    # An unconfigured provider is rejected right after the config read, before
-    # any discovery request to the IdP.
+    # 未配置提供方在读取了"相克"后，即被
+    # 拒绝，在向IDP提出任何发现请求之前。
     response = await client.get("/api/v1/auth/oauth/other")
 
     assert response.status_code == 400

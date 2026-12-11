@@ -63,8 +63,8 @@ class RollbackState(TypedDict):
 
 
 async def settled(task, *, allow_cancelled=False):
-    # Shield the Worker: timeout must not cancel its owned finalizer before
-    # the test's finally block has released every storage/producer gate.
+    # Shield the Worker:在测试最终封堵之前，
+    # 暂停不得取消其拥有的定点器，所有存储/出产门都已经放出。
     try:
         return await asyncio.wait_for(asyncio.shield(task), timeout=5)
     except asyncio.CancelledError:
@@ -162,7 +162,7 @@ async def runtime(tmp_path, monkeypatch):
     try:
         yield SimpleNamespace(sf=sf, events=events, runs=runs, paths=paths, start=start)
     finally:
-        # Individual tests release their gates before this fallback cleanup.
+        # 个人测试在此回退清理前释放出他们的大门。
         for task in workers:
             if not task.done():
                 task.cancel()
@@ -385,7 +385,7 @@ async def test_admitted_cross_thread_callback_precedes_terminal_after_freeze(run
         await original_stop(journal)
 
     async def completion(_record):
-        # The hook itself is a legitimate evidence producer before freeze.
+        # 钩子本身在被冻结前是合法的证据制作人。
         journal = journals[0]
         thread = threading.Thread(target=lambda: journal.record_middleware("accepted", name="accepted", hook="stop", action="done", changes={}))
         threads.append(thread)
@@ -460,8 +460,8 @@ async def test_confirmed_terminal_is_inside_original_receipt_and_seal(runtime, m
     ack_boundary = asyncio.create_task(terminal_written.wait())
     receipt_boundary = asyncio.create_task(entered.wait())
     try:
-        # Upstream has no publisher, so it reaches Receipt directly. Observe
-        # that boundary too instead of timing out waiting for a nonexistent API.
+        # 上游没有出版商，因此它直接到达了收据。
+        # 观察边界也而不是等待不存在的时间 API。
         done, _ = await asyncio.wait({ack_boundary, receipt_boundary, run.task}, timeout=5, return_when=asyncio.FIRST_COMPLETED)
         assert done, "Worker never reached either terminal write or Receipt"
         if terminal_written.is_set():

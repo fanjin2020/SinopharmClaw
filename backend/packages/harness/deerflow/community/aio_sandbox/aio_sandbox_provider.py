@@ -82,14 +82,14 @@ from .sandbox_info import SandboxInfo
 
 logger = logging.getLogger(__name__)
 
-# Default configuration
+# 默认配置
 DEFAULT_IMAGE = "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest"
 DEFAULT_PORT = 8080
 DEFAULT_CONTAINER_PREFIX = "deer-flow-sandbox"
 IDLE_CHECK_INTERVAL = _SHARED_IDLE_CHECK_INTERVAL
-# The supported semver AIO images currently default to ten shell sessions.
-# Leave lower-concurrency deployments on the image default; only override it
-# when DeerFlow's configured execution capacity cannot fit.
+# 支持的 semver AIO 图像目前默认为十个 shell会话。
+# 在图像默认情况下保留较低的货币部署。 只有在
+# DeerFlow 配置的执行能力无法适应时才会覆盖它。
 _AIO_DEFAULT_MAX_SHELL_SESSIONS = 10
 _SHELL_SESSION_HEADROOM = 1
 
@@ -156,12 +156,12 @@ async def _run_started_acquire_worker[T](
     try:
         return await wrapped
     except asyncio.CancelledError as cancellation:
-        # Awaiting wrapped already asks the concurrent future to cancel. If it
-        # was still queued, preserve the old to_thread behavior: it never runs.
+        # 等待被包裹已经要求取消同时的未来。 如果它仍然排队，
+        # 请保留旧的 to_thread 行为: 它永远不会运行。
         if worker.cancelled() or worker.cancel():
             raise
-        # Once running, the worker cannot be stopped safely. Keep same-scope
-        # serializer ownership until it settles, absorbing repeated cancellation.
+        # 运行后，工人无法安全地被阻止，在结算前
+        # 保持同镜序列器所有权，并吸收重复取消。
         while not worker.done():
             try:
                 await asyncio.shield(done.wait())
@@ -238,12 +238,12 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
 
     supports_agent_skill_isolation = True
 
-    # How long `_held_teardown_lease` waits for its heartbeat thread to exit
-    # before deferring the final lease release to that (still-running) thread.
-    # The store's socket timeout bounds each operation, but context exit can
-    # catch the heartbeat in one final refresh and must then wait for its final
-    # release. Keep this above both sequential five-second operation bounds so a
-    # normally timing-out refresh + release still finishes synchronously.
+    # 等待心跳会话离开多久 `_held_teardown_lease`,
+    # 然后将最后的租赁释放推迟到(仍在运行)会话。
+    # 商店的套接字超时限制每次操作， 但上下文出局
+    # 可以捕捉到心跳的最后一回， 然后必须等待最后
+    # 的发布。 将此保留在连续的五秒操作的上方， 因
+    # 此通常的放出时速更新 + 释放仍然同步完成。
     _TEARDOWN_JOIN_TIMEOUT_SECONDS = 12.0
 
     @staticmethod
@@ -258,52 +258,52 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._sandboxes: dict[str, AioSandbox] = {}  # sandbox_id -> AioSandbox instance
-        self._sandbox_infos: dict[str, SandboxInfo] = {}  # sandbox_id -> SandboxInfo (for destroy)
+        self._sandboxes: dict[str, AioSandbox] = {}  # sandbox_id - > AioSandbox 实例
+        self._sandbox_infos: dict[str, SandboxInfo] = {}  # sandbox_id - > SandboxInfo (用于销毁)
         self._thread_sandboxes: dict[tuple[str, str], str] = {}  # (user_id, thread_id) -> sandbox_id
         self._acquire_serializer: AcquireSerializer[tuple[str, str]] = AcquireSerializer(thread_name_prefix="aio-sandbox-lock-wait")
-        # Lock waiters can block every serializer worker on one hot key. Work
-        # performed *after* a key is held must therefore use a separate pool:
-        # submitting it behind those waiters makes the holder wait for workers
-        # that are themselves waiting for the holder to release the key.
+        # 锁上服务员可以用一个热键封住每个序列器工人。
+        # 因此，在“键”被扣后完成的工作必须使用单独的池:
+        # 由服务员提供，使持证人等待
+        # 工人自己等待持证人释放钥匙。
         self._acquire_worker_executor = ThreadPoolExecutor(thread_name_prefix="aio-sandbox-owned-worker")
-        self._last_activity: dict[str, float] = {}  # sandbox_id -> last activity timestamp
-        # Warm pool: released sandboxes whose containers are still running.
-        # Maps sandbox_id -> (SandboxInfo, release_timestamp).
-        # Containers here can be reclaimed quickly (no cold-start) or destroyed
-        # when replicas capacity is exhausted.
+        self._last_activity: dict[str, float] = {}  # sandbox_id - > 最后活
+        # 动时间戳暖池:放出沙箱其容器仍在运行。
+        # 地图 sandbox_id -> SandboxInfo, release_timestamp.
+        # 这里的集装箱可以被迅速回收(没有冷起
+        # 动),或者在复制能力被耗尽时被摧毁。
         self._warm_pool: dict[str, tuple[SandboxInfo, float]] = {}
         self._active_sandbox_identity: dict[str, tuple[str, str] | None] = {}
         self._warm_pool_identity: dict[str, tuple[str, str] | None] = {}
-        # sandbox_id -> when reconciliation first saw it running with no lease.
-        # Gates adoption behind a recovery grace (see _adoptable_after_grace).
+        # sandbox_id - > 当核对首次看到它没有租约时运行。
+        # 盖茨收养在复苏优待背后(见_adoptable_after_grace.
         self._unowned_since: dict[str, float] = {}
-        # The two halves of same-process exclusion. The ownership store excludes
-        # peers and nothing else — `claim()` and `take()` both succeed against
-        # our own lease by design — so `del:` says nothing to this process's own
-        # threads. See _reserve_local_teardown / _acquire_epoch.
+        # 同一程序排除的两分之一，所有权商店排除了同龄人，没有其他东西。
+        # `claim()` 财务报告和已审计财务报表 `take()` 两者都通过设计成
+        # 功与我们自己的租借 `del:` 对这个过程说不出什么会话。见
+        # _reserve_local_teardown / _acquire_epoch.
         self._local_teardown: set[str] = set()
         self._acquire_epoch: dict[str, int] = {}
         self._acquire_epoch_counter = 0
         self._acquire_inflight: dict[str, int] = {}
         self._shutdown_called = False
-        # Unlike `_shutdown_called`, a failed teardown never reopens admission.
+        # 与 `_shutdown_called` 不同，失败的倒闭从未重新开放入会。
         self._admission_closed = False
         self._cleanup_retry_ids: set[str] = set()
         self._idle_checker_stop = threading.Event()
         self._idle_checker_thread: threading.Thread | None = None
         self._renewal_stop = threading.Event()
         self._renewal_thread: threading.Thread | None = None
-        # Per-instance id used for cross-instance sandbox ownership leases (#4206).
+        # 跨公司租赁使用的per-instance id 沙箱所有权租赁 #4206.
         self._owner_id = generate_owner_id()
 
         self._config = self._load_config()
         self._ownership_config = resolve_ownership_config(self._config.get("ownership"), stream_bridge=self._config.get("stream_bridge"))
         self._ownership: SandboxOwnershipStore = make_sandbox_ownership_store(self._ownership_config, owner_id=self._owner_id)
         if not self._ownership.supports_cross_process:
-            # Peers cannot see these leases, so every container looks like an
-            # orphan to them. Say so once rather than letting #4206 resurface
-            # silently on a multi-worker deployment that never set the config.
+            # 同行们看不到这些租约，因此每个容器都看起
+            # 来像孤儿。 说一次，而不是让#4206静静
+            # 地重新出现一个从未设定配置的多工人部署。
             logger.warning(
                 "Sandbox ownership store cannot coordinate across processes (sandbox.ownership.type: %s). "
                 "Safe for a single gateway instance only — multi-worker / load-balanced gateways sharing a "
@@ -313,19 +313,19 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             )
         self._backend: SandboxBackend = self._create_backend()
 
-        # Register shutdown handler
+        # 登记册关闭处理器
         atexit.register(self.shutdown)
         self._register_signal_handlers()
 
-        # Reconcile orphaned containers from previous process lifecycles
+        # 核对以往流程生命周期的孤箱
         self._reconcile_orphans()
 
-        # Renewal is independent of idle cleanup: an owner must keep proving it is
-        # alive even when the idle reaper is disabled, or peers adopt its live
-        # containers once the lease lapses (idle_timeout: 0 is a supported config).
+        # 更新独立于闲置清理:即使闲置收割者被禁用，业主也必
+        # 须不断证明自己还活着，或者同伴在租赁失效
+        # idle_timeout:0是一个支持的配置后采用活容器。
         self._start_lease_renewal()
 
-        # Start idle checker if enabled
+        # 启用时启动闲置的检查器
         if self._config.get("idle_timeout", DEFAULT_IDLE_TIMEOUT) > 0:
             self._start_idle_checker()
 
@@ -343,7 +343,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             return override
         return isinstance(self._backend, LocalContainerBackend)
 
-    # ── Factory methods ──────────────────────────────────────────────────
+    # 工厂方法
 
     def _create_backend(self) -> SandboxBackend:
         """Create the appropriate backend based on configuration.
@@ -378,7 +378,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             required_shell_sessions=self._config.get("required_shell_sessions", 0),
         )
 
-    # ── Configuration ────────────────────────────────────────────────────
+    # 配置 QQ 配置 QQ
 
     def _load_config(self) -> dict:
         """Load sandbox configuration from app config."""
@@ -395,8 +395,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         if not isinstance(configured_skills_path, str):
             configured_skills_path = DEFAULT_SKILLS_CONTAINER_PATH
 
-        # $VARS in config.yaml are already resolved by AppConfig.resolve_env_variables;
-        # resolving again would rewrite a secret that itself starts with $.
+        # $VARS 内 config.yaml 已经解决 AppConfig.resolve_env_variables;
+        # 重新解决将重写一个以美元开头的秘密。
         environment = dict(sandbox_config.environment or {})
         command_timeout = self._positive_float(
             "bash_command_timeout",
@@ -432,11 +432,11 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             "required_shell_sessions": required_shell_sessions,
             "network": sandbox_config.network.model_dump(),
             "ownership": getattr(sandbox_config, "ownership", None),
-            # A redis stream bridge means the deployment is multi-instance, which
-            # is what the ownership store must default to. Read the same source
-            # the bridge's own resolver reads, not just its env var.
+            # 重分流桥表示部署是多连接的，这是所有权
+            # 商店必须默认的。读取桥本身的解析器读取的
+            # 同一源，而不仅仅是它的env var。
             "stream_bridge": getattr(config, "stream_bridge", None),
-            # provisioner URL for dynamic pod management (e.g. http://provisioner:8002)
+            # 动态吊舱管理提供机 URL e.g. http://provisioner:8002.
             "provisioner_url": getattr(sandbox_config, "provisioner_url", None) or "",
             "provisioner_api_key": getattr(sandbox_config, "provisioner_api_key", None) or "",
             "skills_container_path": _normalize_skills_container_path(
@@ -465,7 +465,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             return False
         return self._backend.decide_network_policy_request(sandbox_id, request_id, decision)
 
-    # ── Cross-instance ownership leases ───────────────────────────────────
+    # − 交叉所有权租赁
 
     def _publish_ownership(self, sandbox_id: str) -> None:
         """Take responsibility for *sandbox_id* on the acquire path.
@@ -510,11 +510,11 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 self._acquire_epoch_counter += 1
                 self._acquire_epoch[sandbox_id] = self._acquire_epoch_counter
         finally:
-            # A count rather than a set: acquires for one id are serialized by
-            # the per-thread lock today, so a set would be equivalent — but that
-            # is an assumption about a caller two layers up, and if it ever
-            # stopped holding, a set would be cleared by the first finisher and
-            # silently reopen this window. Counting removes the assumption.
+            # 计数而非集:为一ID而获取的，由一行锁在
+            # 今天进行序列化，所以集会等同——但这是对
+            # 一个呼叫器的假设，向上分出两层，如果它
+            # 停止了持有，一组会被第一个完成者清除，默
+            # 地重开这个窗口。 计数可以去掉这个假设。
             with self._lock:
                 remaining = self._acquire_inflight.get(sandbox_id, 0) - 1
                 if remaining > 0:
@@ -522,23 +522,23 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 else:
                     self._acquire_inflight.pop(sandbox_id, None)
 
-    # ── Same-process exclusion (the half the store does not provide) ───────
+    # QQ 相同进程排除( 商店不提供一半) QQ
     #
-    # A lease excludes *peers*: `claim()` succeeds against our own `own:` lease
-    # by design (that is what lets a destroy path claim what it already owns),
-    # and `take()` succeeds against it too. So between this process's reaper
-    # threads — idle checker, renewal, eviction — and its own acquire path, the
-    # store provides **no exclusion at all**. Every reaper decides outside
-    # `self._lock` (a store round trip must not be held under the lock that
-    # guards every acquire), so each one acts on a decision an acquire may
-    # already have invalidated. The two helpers below are that missing half, one
-    # per direction:
+    # 租赁不包括*peers*: `claim()` 通过设计成功与
+    # 我们自己的 `own:` 租赁(即让一个破坏路径声称它已经拥有的
+    # 东西), `take()` 也通过设计成功。 因此，在这一进程
+    # 的收割者会话——闲置的检查者、续购者、驱逐者——和它自己的购置路
+    # 径之间，商店提供**完全没有排斥**每个收割者在外部决定**。
+    # `self._lock` (商
+    # 店往返不得被锁在每一个获得的商店
+    # 的门下),所以每个商店都根据一
+    # 个获取的决定行事，可能已经失效。
     #
-    #   reaping  — we are about to stop/drop it, so nothing may promote it:
-    #              reserve it, and make every promote path honour the reservation
-    #              exactly as it honours a peer's `del:`.
-    #   forgetting — a peer legitimately owns it and must win, so the promote is
-    #              the thing to detect: compare the acquire epoch we decided on.
+    #   收获——我们即将停止/放弃，因此没有什么可以促进它:
+    #              保留它，并让每一个促进路径都尊重保留，
+    #              正如它尊重同伴 `del:` 一样。
+    #   忘记了——一个同伴合法拥有它，必须赢得它，所
+    #              以，促进是发现的东西:比较我们决定的收购时代。
 
     def _reserve_local_teardown(self, sandbox_id: str, still_reapable: Callable[[], bool]) -> bool:
         """Reserve *sandbox_id* for teardown by this process.
@@ -608,8 +608,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         try:
             self._ownership.release(sandbox_id)
         except OwnershipBackendError as e:
-            # Best effort: the lease expires on its own, so a failed release
-            # delays reuse rather than corrupting ownership.
+            # 最佳努力:租赁自行到期，因此一次失败
+            # 的放出会推迟再利用而不是腐蚀所有权。
             logger.warning("Failed to release sandbox ownership for %s: %s", sandbox_id, e)
 
     def _refresh_ownership(self, sandbox_id: str) -> bool:
@@ -623,20 +623,20 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         try:
             outcome = self._ownership.renew(sandbox_id)
         except OwnershipBackendError as e:
-            # Unknown, not lost: keep the sandbox and retry next tick. The TTL
-            # still bounds how long a genuinely dead owner holds the lease.
+            # 未知， 而非丢失: 保留沙箱并重试下个勾。
+            # TTL 仍然限制着真正死去的业主持有租约的时间。
             logger.warning("Could not renew sandbox ownership for %s, will retry: %s", sandbox_id, e)
             return True
 
         if outcome is RenewOutcome.RENEWED:
             return True
         if outcome is RenewOutcome.LAPSED:
-            # Free: re-establish. This is the deliberate fail-open renewal path,
-            # so it cannot use `_claim_ownership`: that helper turns a backend
-            # error into False for adopt/reap callers, which would conflate an
-            # outage between these two round trips with a peer takeover and
-            # evict a live sandbox. Unknown means keep-and-retry here, exactly as
-            # it does when the `renew()` call itself cannot answer above.
+            # 免费: 重新建立。 这是故意的失败打开更新路径， 因此它
+            # 不能使用 `_claim_ownership`: 帮助者
+            # 将后端错误转换为 False, 用于收录/重新收录呼叫者，
+            # 它将这两次往返旅行之间的中断与同行接管合并， 并驱逐一
+            # 个直播沙箱。 未知的表示在这里保存和重播， 确切的就是。
+            # 当 `renew()` 无法回答时，它就做了。
             try:
                 if self._ownership.claim(sandbox_id):
                     logger.info("Re-established a lapsed ownership lease for %s", sandbox_id)
@@ -694,10 +694,10 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 while not stop.wait(interval):
                     try:
                         if not self._ownership.claim(sandbox_id, for_destroy=True):
-                            # Only reachable if the store lost our marker *and* a
-                            # peer took it (e.g. a flush mid-stop). The stop is
-                            # already in flight and cannot be recalled, so say so
-                            # loudly rather than let a peer's container die without
+                            # 只有在商店丢失了我们的
+                            # 标记 * 和* 同伴
+                            # 拿走了
+                            # e.g...............
                             # a trace.
                             logger.error(
                                 "Lost the teardown exclusion for %s while its container stop was still in flight; a peer may have taken it",
@@ -705,15 +705,15 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                             )
                             return
                     except Exception as e:
-                        # Broad on purpose: a refresh that raises must not kill the
-                        # heartbeat and strand the marker for a stop that can run
-                        # unbounded. Unknown, not lost — the marker may still be
-                        # live and the TTL bounds a stale one. Retry on the next tick.
+                        # 目的宽: 升起的刷新不能杀死心跳， 并拖住标记，
+                        # 以进行一个可以不带界限的站点。 未知的，
+                        # 而不是丢失的， 标记可能仍然在直播中， 而
+                        # TTL 则会束缚一个已停止的标记。 重试下一勾。
                         logger.warning("Could not refresh the teardown lease for %s, will retry: %s", sandbox_id, e)
             finally:
-                # Release last, from the heartbeat itself, so an in-flight refresh
-                # can never run after the marker is cleared. `release()` drops only
-                # our own lease, so this is a safe no-op if a peer took it above.
+                # 最后释放，从心跳本身，所以在清除标记后飞行中刷新就永远
+                # 无法运行了。 `release()` 仅放弃了我们自己的
+                # 租约，因此如果一个同行把它上方取走，这是安全的禁飞地。
                 self._release_ownership(sandbox_id)
 
         beater = threading.Thread(target=beat, name="sandbox-teardown-lease", daemon=True)
@@ -724,18 +724,18 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             stop.set()
             beater.join(timeout=self._TEARDOWN_JOIN_TIMEOUT_SECONDS)
             if beater.is_alive():
-                # The budget covers a normally timing-out refresh plus the final
-                # release. The release is the heartbeat's job and is still
-                # pending; clearing the marker here would reopen the exact race
-                # this owns, so leave it — the thread will release when it
-                # unblocks, or the TTL will reap it.
+                # 预算包括一个正常的出场时间更新和最后的
+                # 发布。 发布是心跳的工作，目前仍在等
+                # 待。在这里清除标记会重新开启它所拥有的
+                # 准确种族，所以离开它——当它解开屏障
+                # 时会话会释放，或者 TTL 会收获它。
                 logger.warning(
                     "Teardown heartbeat for %s did not exit within %.1fs; its lease release is deferred to that thread",
                     sandbox_id,
                     self._TEARDOWN_JOIN_TIMEOUT_SECONDS,
                 )
 
-    # ── Startup reconciliation ────────────────────────────────────────────
+    # 启动调节 {}
 
     def _adoptable_after_grace(self, sandbox_id: str, now: float) -> bool:
         """Whether *sandbox_id* has looked unowned long enough to be a real orphan.
@@ -757,24 +757,24 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         whose owner is really gone stays unowned across the whole grace.
         """
         if not self._ownership.supports_cross_process:
-            # No peer can hold a lease this store would show us, so an unowned
-            # container cannot be a live peer's — it is from a dead lifecycle of
-            # this process. Single-instance deployments keep instant cleanup, and
-            # a grace could not help a multi-worker one on this store anyway:
-            # peers are invisible to each other's leases with or without it.
+            # 没有任何同伴能持有租赁权，这家商店会给我们展示，
+            # 所以一个没有所有权的集装箱不能成为活的同伴的，它
+            # 来自这个过程的死生周期。 单人部署会保持即时清理，
+            # 而且无论怎样，一个多工人的恩典也帮不了这个商店:
+            # 同伴们对彼此的租借来说是隐形的，无论有没有这种租借。
             return True
 
         try:
             current_owner = self._ownership.owner(sandbox_id)
         except OwnershipBackendError as e:
-            # Unknown, not free: fail closed, same as _claim_ownership.
+            # 未知， 不自由:失败时拒绝访问， 与_claim_ownership相同。
             logger.warning("Could not read sandbox ownership for %s during reconciliation (deferring adoption): %s", sandbox_id, e)
             return False
 
         if current_owner is not None:
-            # Owned — by a peer, or already by us. Either way not an orphan, and
-            # a live owner republishing must restart the grace rather than let a
-            # stale one expire over its lease.
+            # 拥有 — — 由同伴拥有，或已经拥有我们。 无论
+            # 哪种方式，都不是孤儿，一个活的主人重新获得，都
+            # 必须重新开始恩惠，而不是让一个被困在租房后死去。
             self._unowned_since.pop(sandbox_id, None)
             return False
 
@@ -840,9 +840,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             logger.warning(f"Failed to enumerate running containers during startup reconciliation: {e}")
             return
 
-        # Forget grace timers for containers that no longer exist, so a
-        # long-lived instance does not accumulate an entry per destroyed
-        # container. Runs before the empty-list return so it also drains.
+        # 忘记已不存在的容器的宽限期器， 因此一个长寿
+        # 命的实例不会在每个被销毁的容器中累积一个条目。
+        # 在空列表返回之前运行， 从而也排出水去。
         running_ids = {info.sandbox_id for info in running}
         self._unowned_since = {sid: seen for sid, seen in self._unowned_since.items() if sid in running_ids}
 
@@ -875,32 +875,32 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 logger.debug("Deferring container %s during reconciliation: owned, or not yet past the recovery grace", info.sandbox_id)
                 continue
 
-            # Claim second: a successful claim proves the container is not a
-            # peer's and locks peers out. It says nothing about *us* — it
-            # succeeds against our own lease by design — so it is not a substitute
-            # for the local teardown check below. The grace above is likewise a
-            # precondition, not a substitute; only the claim is atomic.
+            # 第二点:成功的主张证明集装箱不是同级的，而
+            # 是锁住同级的，它只说“我们”——它通过设计
+            # 成功地违反了我们自己的租约——所以它不能取代
+            # 下面的当地拆分检查。 上面的恩典同样是一个
+            # 先决条件，而不是替代。只有主张是原子性的。
             if not self._claim_ownership(info.sandbox_id):
                 skipped_live += 1
                 logger.debug("Skipping container %s during reconciliation: owned by another instance", info.sandbox_id)
                 continue
 
-            # Single lock acquisition per container: atomic check-and-insert.
-            # Avoids a TOCTOU window between the "already tracked?" check and the
-            # warm-pool insert.
+            # 每容器单锁取用:原子验收并插入。
+            # 避免在"已跟踪到"的检查和"温暖池"
+            # 插入之间设置一 TOCTOU 窗口。
             with self._lock:
                 if info.sandbox_id in self._sandboxes or info.sandbox_id in self._warm_pool:
                     continue
                 if self._being_torn_down_locally(info.sandbox_id):
-                    # Adoption is a promote, so it needs the same reservation
-                    # check as the other three. A container being torn down here
-                    # is untracked and still running, which is exactly the shape
-                    # this loop adopts — and neither the claim nor the grace
-                    # excludes it. On `memory` the grace is skipped outright
-                    # (`supports_cross_process = False`), so nothing else stands
-                    # in the way there at all; adopting would park a container
-                    # into the warm pool moments before its stop lands, leaving a
-                    # dead entry for the next reclaim to hand out.
+                    # 收养是一种促进，因此它需要与其他三个相
+                    # 同的保留检查。 这里被撕开的容器没有
+                    # 轨迹，仍在运行，这正是这个循环所采用的
+                    # 形状——而且要求和恩典都没有排除它。
+                    # `memory`, 宽度被彻底跳过。
+                    # (
+                    # `supports_cross_process = False`
+                    # 将一个
+                    # 容器停放在暖水池的岸上,
                     deferred += 1
                     logger.debug("Deferring container %s during reconciliation: this instance is tearing it down", info.sandbox_id)
                     continue
@@ -919,7 +919,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             len(running),
         )
 
-    # ── Deterministic ID ─────────────────────────────────────────────────
+    # 确定性 ID ─────────────────────────────────────────────────
 
     @staticmethod
     def _effective_acquire_user_id(user_id: str | None) -> str:
@@ -993,12 +993,12 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         """Fail closed if a warm ID changed tenants during an acquire."""
         if sandbox_id not in self._warm_pool:
             return
-        # Startup-adopted entries have unknown identity until their first reclaim.
+        # 启动通过录入的条目在第一次恢复之前身份不明。
         stored_key = self._warm_pool_identity.get(sandbox_id)
         if stored_key is not None and stored_key != requested_key:
             raise SandboxIdentityCollisionError(sandbox_id, stored_key, requested_key)
 
-    # ── Mount helpers ────────────────────────────────────────────────────
+    # ── 挂载辅助函数 ──
 
     def _get_extra_mounts(self, thread_id: str | None, *, user_id: str | None = None) -> list[tuple[str, str, bool]]:
         """Collect all extra mounts for a sandbox (thread-specific + skills)."""
@@ -1060,9 +1060,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
 
     def _configured_skills_container_path(self) -> str:
         """Return the provider-startup skills root used by IDs and mounts."""
-        # A few mount-helper callers intentionally construct an uninitialized
-        # provider. Production instances always use the startup snapshot, while
-        # that narrow compatibility path loads the same validated value lazily.
+        # 少数挂载帮助呼叫者有意构建一个未初始化提供
+        # 方。 生产实例总是使用启动快照，而狭义相
+        # 容路径则会以懒惰的方式装入相同的被验证值。
         config = getattr(self, "_config", None)
         if not isinstance(config, dict):
             config = self._load_config()
@@ -1112,8 +1112,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             (paths.host_sandbox_work_dir(thread_id, user_id=effective_user_id), f"{VIRTUAL_PATH_PREFIX}/workspace", False),
             (paths.host_sandbox_uploads_dir(thread_id, user_id=effective_user_id), f"{VIRTUAL_PATH_PREFIX}/uploads", False),
             (paths.host_sandbox_outputs_dir(thread_id, user_id=effective_user_id), f"{VIRTUAL_PATH_PREFIX}/outputs", False),
-            # ACP workspace: read-only inside the sandbox (lead agent reads results;
-            # the ACP subprocess writes from the host side, not from within the container).
+            # ACP 工作空间: 只读内部沙箱(领导智能体读取结果;
+            # , ACP 子进程从主机侧写出，而不是从容器内写出).
             (paths.host_acp_workspace_dir(thread_id, user_id=effective_user_id), "/mnt/acp-workspace", True),
         ]
 
@@ -1163,7 +1163,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
 
             AioSandboxProvider._ensure_skills_projection(effective_user_id)
 
-            # 1. Public skills: global, read-only — static, shared by all threads
+            # 1. 公共技能:全球，只读——静态，人人共享会话
             mounts.append(
                 (
                     join_host_path(host_base_dir, "skills_view", "public"),
@@ -1172,7 +1172,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 )
             )
 
-            # 2. Per-user custom skills: read-only, per-thread/per-user
+            # 2. 用户自定义技能:只读，每行/每用户
             host_user_custom = join_host_path(
                 host_base_dir,
                 "users",
@@ -1188,9 +1188,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 )
             )
 
-            # 3. Legacy visibility is encoded by projection contents. Keep the
-            # mount stable even when the directory is empty so a later state
-            # change is visible without recreating the sandbox.
+            # 3. 遗留的能见度通过投影内容编码。 即使目
+            # 录为空， 也要保持挂载稳定， 因此以后
+            # 的状态变化可以显示， 而不重创建沙箱。
             mounts.append(
                 (
                     join_host_path(host_base_dir, "users", effective_user_id, "skills_view", "legacy"),
@@ -1301,21 +1301,21 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         if info.requires_replacement:
             return
         if isinstance(self._backend, RemoteSandboxBackend) and self._lark_integration_active(user_id):
-            # Unknown is not evidence of drift. An older provisioner cannot
-            # create an attested replacement either, so refuse admission without
-            # destroying the user's existing runtime or probing deployment mode.
+            # 未知不是漂移的证据。 较老的提供方也不
+            # 能创建经认证的替换， 因此拒绝承认而
+            # 不破坏用户的现有运行时或检测部署模式。
             if info.lark_cli_broker is None:
                 raise SandboxBrokerModeUnverifiedError(info.sandbox_id)
-            # A contradictory Pod observation bypasses the cache, sharing one
-            # refresh with other workers before deciding on replacement.
+            # 矛盾的波德观察绕过缓存，在决定
+            # 更换之前与其他工人分享一个刷新。
             try:
                 required_broker = self._lark_broker_active(user_id, observed_mode=info.lark_cli_broker)
             except LarkBrokerCapabilityUnknownError:
-                # The Pod's own attestation decides how it executes lark-cli, and
-                # execution uses that attested mode. An unavailable deployment-level
-                # probe only delays drift detection (replacement); it must not deny
-                # reuse of a healthy runtime whose mode is attested. The drift
-                # check re-runs on every later acquire once the probe recovers.
+                # Pod 自己的证明决定了它如何执行 lark-cli,
+                # 以及使用被证明模式的行刑。 无法
+                # 部署的级别探测器只会延迟漂移探测( 替换 );
+                # 它不能否认对一个健康运行时模式的再利用。
+                # 一旦探测器恢复，漂移检查会每晚重新运行一次。
                 logger.warning(
                     "Lark broker capability probe unavailable; reusing sandbox %s with its attested mode %s",
                     info.sandbox_id,
@@ -1373,15 +1373,15 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             logger.warning(f"Could not setup Lark CLI runtime mounts: {e}")
             return []
 
-    # ── Idle timeout management ──────────────────────────────────────────
+    # 时间超时管理
 
     def _cleanup_idle_resources(self, idle_timeout: float) -> None:
         """Clean AIO resources idle longer than ``idle_timeout`` seconds."""
-        # Pick up containers whose peer leases expired since startup (crash path).
+        # 取出自启动以来到期的同级租约(崩溃路径)的集装箱。
         self._reconcile_orphans()
         self._cleanup_idle_sandboxes(idle_timeout)
 
-    # ── Ownership lease renewal ──────────────────────────────────────────
+    # 所有权租赁续期
 
     def _start_lease_renewal(self) -> None:
         """Start the daemon thread that keeps this instance's leases alive.
@@ -1442,9 +1442,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             owned_ids = list(self._sandboxes.keys()) + list(self._warm_pool.keys())
 
         for sandbox_id in owned_ids:
-            # Snapshot before the round trip: by the time `renew()` answers LOST,
-            # an acquire in this process may already have taken the lease back
-            # and promoted the id, and the answer is about the lease we held then.
+            # 转会前的快照:到时 `renew()` 答
+            # LOST, 在这个过程中的获取可能已经收回了租
+            # 约并提升了id, 答案是当时我们持有的租约。
             epoch = self._acquire_epoch_of(sandbox_id)
             if not self._refresh_ownership(sandbox_id):
                 logger.warning("Lost sandbox ownership lease for %s; dropping it from this instance", sandbox_id)
@@ -1468,23 +1468,23 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         the agent holding an id whose tool calls fail until the next turn.
         """
         with self._lock:
-            # A warm teardown deliberately keeps its entry visible until the
-            # backend stop succeeds. Its own `del:` marker makes `renew()` report
-            # LOST, but that is not a peer takeover and must not pop the retained
-            # entry — especially when the stop fails and the container remains
-            # live for retry/reclaim. The teardown path removes it on success.
+            # 温性地撕裂会故意保持其进入的可见性，直到后端停止
+            # 成功。 其自有 `del:` 标记会 `renew()`
+            # 报告 LOST,但这不是同行接管，决不能
+            # 弹出所保留的输入——特别是当停止失败而容器仍然活下
+            # 来进行重试/重取时。 撕裂路径在成功时将其移除。
             if sandbox_id in self._local_teardown:
                 logger.debug("Not dropping sandbox %s: this instance is tearing it down", sandbox_id)
                 return
-            # The in-flight check is deliberately *not* conditional on
-            # `expected_epoch`. Today's epoch-less callers (the two
-            # `SandboxBeingDestroyedError` handlers) cannot collide with a
-            # publish for the same id — `_publish_ownership` has already cleared
-            # the mark by the time they run, and acquires for one id are
-            # serialized by the per-thread lock — so this changes no current
-            # behaviour. It is here because "no epoch supplied" reading as "no
-            # guard at all" is how the next caller of a dangerous primitive gets
-            # written; an id being acquired right now must never be dropped.
+            # 飞行中检查是故意的，但以 `expected_epoch`
+            # 为条件。 今天的无时代召机员(两个
+            # `SandboxBeingDestroyedError` 处理者)不能与同一种
+            # ID的出版相冲突—— `_publish_ownership`
+            # 在他们运行时已经清除了标记，为一种ID获得的标记是:
+            # 由每行键锁所串接的——所以这不会改变当前
+            # 的行为。这里是因为“没有时代提供”读作“
+            # 根本没有警卫”是危险的原始人下一个呼叫者
+            # 如何被写出。现在获得的ID绝不能被丢出。
             if sandbox_id in self._acquire_inflight:
                 logger.info("Not dropping sandbox %s: an acquire is publishing ownership for it", sandbox_id)
                 return
@@ -1503,8 +1503,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 if mapped_id == sandbox_id:
                     del self._thread_sandboxes[key]
 
-        # Close the host-side HTTP client we are dropping (#2872); the container
-        # itself stays up for its new owner.
+        # 关闭主机侧 HTTP 客户端，我们正丢下
+        # #2872;集装箱本身为新所有人而留置。
         if sandbox is not None:
             try:
                 sandbox.close()
@@ -1516,30 +1516,30 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         active_to_destroy = []
 
         with self._lock:
-            # Active sandboxes: tracked via _last_activity
+            # 活动沙箱:通过_last_activity跟踪
             for sandbox_id, last_activity in self._last_activity.items():
                 idle_duration = current_time - last_activity
                 if idle_duration > idle_timeout:
                     active_to_destroy.append(sandbox_id)
                     logger.info(f"Sandbox {sandbox_id} idle for {idle_duration:.1f}s, marking for destroy")
 
-        # Destroy active sandboxes (re-verify still idle before acting).
+        # 销毁活性沙箱(在行动前重新核实仍然闲置).
         #
-        # The re-verify has to happen in the same critical section as the
-        # teardown reservation, which is why it is handed to `_destroy_tracked`
-        # as a predicate rather than run here. Checking here and destroying
-        # afterwards left a window — widened by this PR from a few instructions
-        # to a store round trip, since `destroy()` now claims ownership before it
-        # untracks — in which a turn re-acquires the sandbox and then has its
-        # container stopped underneath it.
+        # 重新核实必须在与拆卸保留书相同的关键部分进行，这就是
+        # 为什么它被交给 `_destroy_tracked`
+        # 作为上游而不是在这里运行。 检查这里并摧毁之后留下了
+        # 一个窗口 — — 由这个 PR 从几个指令拓宽到商店的
+        # 往返，因为 `destroy()` 现在声称拥有它。
+        # 无人跟踪——转弯后，沙箱重新
+        # 获得，然后其集装箱被停在下面。
         def still_idle(sandbox_id: str) -> bool:
             last_activity = self._last_activity.get(sandbox_id)
             if last_activity is None:
-                # Already released or destroyed by another path — skip.
+                # 已被其它路径释放或被破坏——跳过。
                 logger.info(f"Sandbox {sandbox_id} already gone before idle destroy, skipping")
                 return False
             if (time.monotonic() - last_activity) < idle_timeout:
-                # Re-acquired (activity updated) since the snapshot — skip.
+                # 自快照后重新获得(更新活动)——跳出。
                 logger.info(f"Sandbox {sandbox_id} was re-acquired before idle destroy, skipping")
                 return False
             return True
@@ -1566,11 +1566,11 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 if now - timestamp > timeout:
                     expired.append((sandbox_id, entry))
 
-        # Only drop an entry from the warm pool once we know it is really going
-        # away. Popping first would lose the container on a refused or
-        # unanswerable claim: still running, no longer tracked by anyone. The
-        # deferred pop is why the reservation is needed — the entry stays visible
-        # to `_reclaim_warm_pool_sandbox` for the whole stop.
+        # 只要我们知道暖水池确实要消失，就从暖水池上掉入一粒。
+        # 弹出会先在被拒绝或无法回答的声称上丢失容器:仍
+        # 然运行，不再被任何人跟踪。 推迟的流行是需要保留
+        # 的原因 — — 整个站点的入口保持可见度
+        # `_reclaim_warm_pool_sandbox`。
         for sandbox_id, entry in expired:
             self._destroy_warm_entry(sandbox_id, entry, reason="idle_timeout", still_reapable=lambda sid=sandbox_id: sid in self._warm_pool)
 
@@ -1579,23 +1579,23 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         with self._lock:
             if not self._warm_pool:
                 return None
-            # Snapshot oldest-first under the lock; ownership is resolved outside
-            # it, since a claim can be a network round trip and the provider lock
-            # guards every acquire path.
+            # 锁下最古老的一号快照。所有权在
+            # 锁外解决，因为索赔可以是网络往
+            # 返，提供方锁护每条获得的路径。
             candidates = [(sandbox_id, entry) for sandbox_id, (entry, _) in sorted(self._warm_pool.items(), key=lambda item: item[1][1])]
 
         for sandbox_id, entry in candidates:
-            # "Still in the warm pool?" is the reapable check, and it has to run
-            # in the same critical section as the reservation — checking it here
-            # and reserving afterwards is exactly the window a reclaim slips
-            # through. `_destroy_warm_entry` does both under one lock hold.
+            # “仍然在暖池里?” 是否可收割的支票， 它必须
+            # 运行在与保留区相同的关键部分中—— 检查这里和保
+            # 留后， 正好是窗外的回收滑道。
+            # `_destroy_warm_entry` 两者都在一个锁下。
             if not self._destroy_warm_entry(sandbox_id, entry, reason="replica_enforcement", still_reapable=lambda sid=sandbox_id: sid in self._warm_pool):
                 continue
             return sandbox_id
 
         return None
 
-    # ── Signal handling ──────────────────────────────────────────────────
+    # ── 信号处理 ──
 
     def _register_signal_handlers(self) -> None:
         """Register signal handlers for graceful shutdown.
@@ -1637,7 +1637,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         except ValueError:
             logger.debug("Could not register signal handlers (not main thread)")
 
-    # ── Thread locking (in-process) ──────────────────────────────────────
+    # QQ 会话锁定(在建) QQ
 
     def _sandbox_id_for_thread(self, thread_id: str | None, user_id: str | None) -> str:
         """Return deterministic IDs for thread sandboxes and random IDs otherwise."""
@@ -1651,9 +1651,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 effective_user_id,
                 skills_container_path,
             )
-        # Preserve the historic deterministic ID for the default root while
-        # preventing a custom-root Pod/container from being reused after the
-        # configured mount destination changes.
+        # 保留默认根的历史定型 ID,同
+        # 时防止自定义根 Pod/容器在配
+        # 置的挂载目的地改变后被再利用。
         if skills_container_path != DEFAULT_SKILLS_CONTAINER_PATH:
             return self._custom_root_sandbox_id(
                 thread_id,
@@ -1686,8 +1686,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             if root_scoped_identity and existing_id != expected_id:
                 stale_id = existing_id
             elif self._being_torn_down_locally(existing_id):
-                # A reaper thread in this process is stopping this container.
-                # Same answer as a peer's `del:` lease: cold-start instead.
+                # 在这个过程中，一个收割者会话正在阻止这个集装箱。
+                # 与同辈 `del:` 租借的相同答案:取而代之的是冷起。
                 logger.info("Cached sandbox %s is being destroyed by this instance; not reusing it", existing_id)
                 return None
             elif existing_id in self._sandboxes:
@@ -1747,14 +1747,14 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             logger.info(f"Reusing in-process sandbox {existing_id} for user/thread {effective_user_id}/{thread_id}{suffix}")
             self._last_activity[existing_id] = time.monotonic()
 
-        # Fail closed: an OwnershipBackendError propagates rather than handing out
-        # a sandbox we could not publish ownership for.
+        # 失败时拒绝访问: a 数据 OwnershipBackendError
+        # 宣传而不是分发沙箱我们无法公布所有权。
         try:
             self._publish_ownership(existing_id)
         except SandboxBeingDestroyedError:
-            # A peer is stopping this container. Drop it and let the caller
-            # discover-or-create a fresh one instead of handing over a sandbox
-            # that is about to disappear.
+            # 同伴正在停止这个容器。 放下它，
+            # 让呼叫者发现或创建一个新容器，
+            # 而不是交出即将消失的沙箱。
             logger.info("Cached sandbox %s is being destroyed by another instance; not reusing it", existing_id)
             self._forget_lost_sandbox(existing_id)
             return None
@@ -1765,22 +1765,22 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 raise SandboxPolicyReplacementDeferredError(existing_id)
         with self._lock:
             if self._being_torn_down_locally(existing_id):
-                # The first reservation check ran before the backend health
-                # check and ownership round trip. A local reaper can win while
-                # either is in flight, and it deliberately keeps the entry in
-                # `_sandboxes` until its destroy claim succeeds. Membership
-                # alone therefore cannot prove this id is still safe to return.
+                # 第一次预订检查是在后端健康检查和所有权往
+                # 返之前进行的。 本地收割者在飞行中都可以获
+                # 胜，并且故意将记录保留在 `_sandboxes`
+                # 中，直到其销毁要求成功。 因此，
+                # 单靠会员无法证明这一身份仍然安全返回。
                 logger.info("Cached sandbox %s was reserved for teardown while publishing ownership; not reusing it", existing_id)
                 return None
             if existing_id not in self._sandboxes:
-                # Dropped while we were publishing. The intent mark closes the
-                # window *inside* `_publish_ownership`, but not the gap before
-                # it: until the mark is set a renewal's `LOST` is both current
-                # and correct — the peer really did hold the lease — so the
-                # forget legitimately runs and closes this client. Returning the
-                # id anyway would hand back a sandbox whose `get()` is `None`.
-                # Fall through instead; the caller re-discovers and builds a
-                # fresh client, and the lease we just took is already ours.
+                # 意图标记关闭窗口 * side *
+                # `_publish_ownership`, 但不是它
+                # 之前的空白: 在标记被设定续签之前 `LOST`
+                # 是既当前又正确的—— 同行真的持有租约
+                # —— 所以忘记者合法运行并关闭客户端。 返回
+                # ID反正会把一个沙箱其亲亲 `get()` 实值 `None`.
+                # 倒过来。打电话者重新发现并建立了一个新的
+                # 客户， 而我们刚刚租的租约已经是我们的了。
                 logger.info("Cached sandbox %s was dropped while publishing ownership; falling through to discovery", existing_id)
                 return None
             if getattr(self._sandboxes[existing_id], "requires_container_recycle", False) is True:
@@ -1811,8 +1811,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         if sandbox is None:
             return True
         try:
-            # Persist genuine uncertainty even when a live holder postpones
-            # destruction. Pending creates never reach this path on their own.
+            # 即便活捉者推迟了毁灭，也依然坚持真正的不确
+            # 定性。 等待创造者永远无法独自走这条道路。
             if getattr(sandbox, "requires_container_recycle", False) is True:
                 if info is None:
                     raise RuntimeError(f"Cannot quarantine sandbox {sandbox_id} without its runtime metadata")
@@ -1842,9 +1842,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 return None
             self._assert_warm_identity_available_locked(sandbox_id, key)
             if self._being_torn_down_locally(sandbox_id):
-                # The entry deliberately stays in `_warm_pool` for the whole stop
-                # (so a refused claim does not lose the container), so pool
-                # membership alone does not mean it is reclaimable.
+                # 输入部分故意停留在 `_warm_pool`
+                # 整站(因此被拒绝的索赔不会丢失集装箱)
+                # ,因此仅是池会籍并不意味着它可以收回。
                 logger.info("Warm-pool sandbox %s is being destroyed by this instance; not reclaiming it", sandbox_id)
                 return None
 
@@ -1870,10 +1870,10 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             )
             return None
 
-        # Publish ownership before the warm → active transition: a raise here must
-        # not leave the sandbox tracked as active but unowned (a peer would see an
-        # orphan and reap it mid-turn). On failure the entry stays warm and this
-        # instance keeps its existing lease.
+        # 发布在温暖的 – 积极过渡前的拥有权: 在这
+        # 里的提升不能让跟踪到的沙箱活跃但无拥有权(同行
+        # 会看到孤儿并在中转时收获它 )。 如果失败，
+        # 进入将保持温暖， 并且保持其现有的租赁状态。
         try:
             self._publish_ownership(sandbox_id)
         except SandboxBeingDestroyedError:
@@ -1886,21 +1886,21 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             raise SandboxPolicyReplacementDeferredError(sandbox_id)
         with self._lock:
             if self._being_torn_down_locally(sandbox_id):
-                # Re-checked, because the first check was before the round trip.
-                # A reaper can reserve *after* our `take()` — the warm entry is
-                # still there, since its pop is deferred until the stop returns —
-                # then claim `del:` (which succeeds: the lease is ours, we just
-                # took it) and stop the container. Whichever pop lands first
-                # decides, and if ours does we install a client for a container
-                # that is already stopped.
+                # 重新检查，因为第一次检查是在往返之前。
+                # 收割者可以保留* 之后的我们 `take()` ——
+                # 温暖的入地仍然在那里，因为它的流行被推迟到停止返回
+                # 之后—— 然后声称 `del:` (它成功:租赁是我
+                # 们的，我们只是把它拿走)并停止了容器。无论哪个流行土
+                # 地首先决定，如果我们的流行土地是安装一个容器的客户。
+                # 已经停止了
                 logger.info("Warm-pool sandbox %s was claimed for teardown while publishing ownership; not reclaiming it", sandbox_id)
                 return None
             self._assert_warm_identity_available_locked(sandbox_id, key)
-            # Leave the entry warm for shutdown's own warm-pool teardown.
+            # 让入口暖和点关闭自己的暖池倒塌。
             self._raise_if_shutting_down()
             warm_item = self._warm_pool.get(sandbox_id)
             if warm_item is None or warm_item[0] is not info:
-                # A different entry has not passed the reuse checks above.
+                # 上面的再利用检查没有通过不同的条目。
                 return None
             self._warm_pool.pop(sandbox_id)
             self._warm_pool_identity.pop(sandbox_id, None)
@@ -1949,10 +1949,10 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         key = self._thread_key(thread_id, user_id)
         with self._lock:
             if self._being_torn_down_locally(info.sandbox_id):
-                # Discovery is the fall-through once the caches miss, so it is
-                # also the path a reaper's own untracking opens up. `take()` would
-                # only refuse this once the reaper's `del:` claim has landed;
-                # until then it succeeds against our own lease.
+                # 发现是一旦缓存失守，就会掉入，所以这也是收割者
+                # 自己无法追踪的开通道路。 `take()` 只有
+                # 在收割者 `del:` 的主张落地后才会拒绝;
+                # 在那之前，它会成功与我们自己的租借。
                 raise SandboxBeingDestroyedError(info.sandbox_id)
             self._assert_active_identity_available_locked(info.sandbox_id, key)
             self._assert_warm_identity_available_locked(info.sandbox_id, key)
@@ -1964,10 +1964,10 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             default_command_timeout=self._config.get("command_timeout", AioSandbox._DEFAULT_HARD_TIMEOUT),
             lark_cli_broker=info.lark_cli_broker,
         )
-        # Ownership first, so a failure cannot leave a tracked-but-unowned sandbox.
-        # There is no container to roll back (we did not create it), but the
-        # host-side HTTP client constructed above is ours and must not leak —
-        # same close-on-failure as `_register_created_sandbox`.
+        # 首先，当权者不能让一个跟踪但无主的沙箱。
+        # 没有容器可以倒转(我们没有创建),但上面建造的东道方
+        # HTTP 客户端是我们的，不能泄露——与
+        # `_register_created_sandbox` 一样的近距离失败。
         try:
             self._publish_ownership(info.sandbox_id)
             self._check_sandbox_reuse_policy(info, user_id)
@@ -1975,20 +1975,20 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 raise SandboxPolicyReplacementDeferredError(info.sandbox_id)
             with self._lock:
                 if self._being_torn_down_locally(info.sandbox_id):
-                    # The pre-publish reservation check is only an early-out: a
-                    # local reaper can reserve the id during the store round
-                    # trip. Do not install a client for a container that reaper
-                    # has already committed to stopping.
+                    # 预推预留取用检查只是早期出道:
+                    # 本地收割者可以在商店往返期
+                    # 间保留ID. 不要为收割者已
+                    # 经承诺停止的容器安装客户端。
                     raise SandboxBeingDestroyedError(info.sandbox_id)
                 self._assert_active_identity_available_locked(info.sandbox_id, key)
                 self._assert_warm_identity_available_locked(info.sandbox_id, key)
                 self._raise_if_shutting_down()
-                # Active and warm are exclusive states, and only this insert can
-                # violate that: a warm entry for the same id is stale the moment
-                # the id becomes active. Leaving it there gives the container two
-                # reapers — `_reap_expired_warm` judges it by the warm timestamp
-                # and never looks at `_last_activity`, so it stops a container an
-                # agent is actively using while `_sandboxes` still hands out its
+                # 活跃而温暖是排他性状态，只有这个插入可以违反: 同一
+                # 标识的温暖输入在标识开始激活时就已停止。 留在那里让两
+                # 个收割者—— `_reap_expired_warm`
+                # 以温暖的时间戳判断它， 并且永远不看
+                # `_last_activity`, 所以它会停止一个标识的容器。
+                # 智能体正在积极使用，而 `_sandboxes` 仍在使用
                 # client.
                 self._warm_pool.pop(info.sandbox_id, None)
                 self._warm_pool_identity.pop(info.sandbox_id, None)
@@ -2011,9 +2011,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
     def _register_created_sandbox(self, thread_id: str | None, sandbox_id: str, info: SandboxInfo, *, user_id: str | None = None) -> str:
         """Track a newly-created sandbox in the active maps."""
         sandbox: AioSandbox | None = None
-        # Everything after backend.create belongs to the same rollback boundary.
-        # Creation can return an existing Pod, so cleanup must still respect
-        # peer ownership and this provider's active/warm reservations.
+        # 后 backend.create 的一切都属于同回滚边界。
+        # 创造可以还原现有的Pod,因此清理必须依然
+        # 尊重同伴所有权，而这提供方的活性/温暖保留。
         try:
             self._check_sandbox_reuse_policy(info, self._effective_acquire_user_id(user_id))
             if info.requires_replacement:
@@ -2036,9 +2036,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 if key is not None:
                     self._assert_active_identity_available_locked(sandbox_id, key)
                     self._assert_warm_identity_available_locked(sandbox_id, key)
-                # A create that outlived shutdown's snapshot rolls back below.
+                # 一个永远关闭的创造物将快照卷回了下面
                 self._raise_if_shutting_down()
-                # Same exclusivity rule as the discover path.
+                # 与发现路径相同的独家规则。
                 self._warm_pool.pop(sandbox_id, None)
                 self._warm_pool_identity.pop(sandbox_id, None)
                 self._sandboxes[sandbox_id] = sandbox
@@ -2112,10 +2112,10 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
 
     def _drop_unhealthy_sandbox(self, sandbox_id: str, reason: str, *, expected_info: SandboxInfo | None = None) -> None:
         """Remove and destroy a sandbox after a definitive failed health check."""
-        # Reserved for the whole path, not just the stop: this one untracks
-        # first, so between the untrack and the `del:` claim an acquire misses
-        # the caches and falls through to discovery, where `take()` still
-        # succeeds against our own lease.
+        # 准备走整个道路，而不只是停留:这一条没有轨迹，
+        # 因此在未轨迹和 `del:` 之间，有人声称收
+        # 购者错过了缓存，并落入了发现的地步，在那里
+        # `take()` 仍然以我们自己的租约为条件成功。
         if not self._reserve_local_teardown(sandbox_id, lambda: True):
             logger.info(f"Skipped dropping sandbox {sandbox_id}: already being torn down by this instance")
             return
@@ -2137,17 +2137,17 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 logger.warning(f"Error closing unhealthy sandbox {sandbox_id}: {e}")
 
         if info is not None:
-            # Gate this like every other reap path. The container failed a
-            # definitive health check, but "definitively dead to us" is not proof
-            # it is ours: a peer may have replaced the container behind this id,
-            # in which case stopping it is the cross-instance kill again.
+            # 打开这个门就像其他所有收获路径一样。 容器没有
+            # 经过明确的健康检查， 但“确定对我们来说是死”
+            # 并不是我们的: 可能是同伴替换了这个ID后面的
+            # 容器，在这种情况下，停止它就是再次的交叉谋杀。
             if self._claim_ownership(sandbox_id, for_destroy=True):
                 try:
-                    # Held like the other two stop paths: this one untracks before
-                    # claiming, so `_renew_owned_leases` cannot see the id either
-                    # and nothing else would refresh the marker. The heartbeat
-                    # releases the marker on exit (success or failure), so there is
-                    # no caller-side release to race a late refresh.
+                    # 和另外两条停止路径一样:这条在声称之前就已
+                    # 无轨，所以 `_renew_owned_leases`
+                    # 也看不到ID,没有其他东西
+                    # 可以刷新标记。心跳释放出退出(成功或失败)
+                    # 标记，因此没有呼叫方释放来进行延迟刷新。
                     with self._held_teardown_lease(sandbox_id):
                         self._backend.destroy(info)
                 except Exception as e:
@@ -2200,17 +2200,17 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 return False
 
             try:
-                # The marker must outlast the stop, not the TTL it was written with,
-                # and is released by the heartbeat on exit. On a failed stop that
-                # release matters just as much — the container is probably still up,
-                # so a marker left behind would block its thread from re-acquiring it.
+                # 标记必须超过停留时间，而不是它所写的 TTL,
+                # 并且是由出口时的心跳释放。 在一次失败
+                # 的停止中，释放同样重要 — — 容器可能还在
+                # 上升，所以留下的标记会阻止它会话重新获取。
                 with self._held_teardown_lease(sandbox_id):
                     try:
                         self._backend.destroy(entry)
                     except Exception:
                         if reason == "shutdown":
-                            # Shutdown has no later idle tick. Persist before
-                            # releasing the ownership fence or dropping metadata.
+                            # 关闭已没有闲置的勾选。 在释放所
+                            # 有权围栏或降下元数据之前坚持不懈。
                             self._remember_failed_teardown(sandbox_id, entry)
                             with self._lock:
                                 current = self._warm_pool.get(sandbox_id)
@@ -2227,13 +2227,13 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                     logger.error(f"Failed to destroy warm-pool sandbox {sandbox_id} for {reason}: {e}")
                 return False
 
-            # Remove the entry here, inside the reservation, rather than leaving
-            # it to the caller. Releasing the reservation when the stop returns
-            # and popping afterwards leaves a gap in which the container is
-            # already stopped, the entry is still in `_warm_pool`, and nothing
-            # marks it — so a reclaim picks it up and hands out a dead container.
-            # The pop stays deferred relative to the *stop* (a refused or failed
-            # stop keeps the entry), just no longer relative to the reservation.
+            # 将保留地内的物品移走，而不是留给呼叫
+            # 者。 当停止返回后，保留地留下一个空
+            # 白，集装箱已经停止，入口仍在
+            # `_warm_pool`,没有标记——所以回
+            # 收地把它捡起，把一个已死容器拿出来。
+            # 与*stop*(一个被拒绝或失败的停止保留该条
+            # 目)相比，流行性保留被推迟，只是不再相对于保留。
             with self._lock:
                 current = self._warm_pool.get(sandbox_id)
                 if current is not None and current[0] is entry:
@@ -2250,7 +2250,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             logger.info(f"Destroyed warm-pool sandbox {sandbox_id} for {reason}")
         return True
 
-    # ── Core: acquire / get / release / shutdown ─────────────────────────
+    # ++ Core:获取/获得/发布/关闭 +++
 
     def _raise_if_shutting_down(self) -> None:
         """Refuse admission once shutdown began; safe with or without ``_lock`` held."""
@@ -2309,29 +2309,29 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                  sandbox_id is deterministic from thread_id so no shared state file
                  is needed — any process can derive the same container name)
         """
-        # The serializer may have queued this caller before shutdown started.
+        # 序列器可能已经排队了这个呼叫器，然后才开始关闭。
         self._raise_if_shutting_down()
         self._ensure_skills_projection(user_id)
         cached_id = self._reuse_in_process_sandbox(thread_id, user_id=user_id)
         if cached_id is not None:
             return cached_id
 
-        # Deterministic ID for thread-specific, random for anonymous
+        # 特定线程的定型 ID,匿名的随机
         sandbox_id = self._sandbox_id_for_thread(thread_id, user_id)
         if thread_id:
             key = self._thread_key(thread_id, user_id)
             with self._lock:
                 self._assert_active_identity_available_locked(sandbox_id, key)
 
-        # ── Layer 1.5: Warm pool (container still running, no cold-start) ──
+        # QQ 第1.5层:暖池(容器仍在运行，没有冷起动) QQ
         reclaimed_id = self._reclaim_warm_pool_sandbox(thread_id, sandbox_id, user_id=user_id)
         if reclaimed_id is not None:
             return reclaimed_id
 
-        # ── Layer 2: Backend discovery + create (protected by cross-process lock) ──
-        # Use a file lock so that two processes racing to create the same sandbox
-        # for the same thread_id serialize here: the second process will discover
-        # the container started by the first instead of hitting a name-conflict.
+        # QQ 第2层:后端发现+创建(由跨进程锁保护)
+        # 使用文件锁，这样两个进程会赛跑为相同沙箱创建相同
+        # 的 thread_id 序列化在此:第二个进程会
+        # 发现由第一个开始的容器而不是打出一个名称-冲突。
         if thread_id:
             return self._discover_or_create_with_lock(thread_id, sandbox_id, user_id=user_id)
 
@@ -2350,9 +2350,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         if cached_id is not None:
             return cached_id
 
-        # Deterministic ID for thread-specific, random for anonymous. Deriving
-        # it checks the thread's skills_view on disk through Paths.base_dir, so
-        # it runs in a worker like the layers around it.
+        # 定型 ID 用于特指线，随机为匿名。 衍生出通过
+        # Paths.base_dir 的磁盘上检查会话的
+        # skills_view,所以它运行在像周围地层一样的工人身上。
         sandbox_id = await _run_started_acquire_worker(
             self._acquire_worker_executor,
             self._sandbox_id_for_thread,
@@ -2364,7 +2364,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             with self._lock:
                 self._assert_active_identity_available_locked(sandbox_id, key)
 
-        # ── Layer 1.5: Warm pool (container still running, no cold-start) ──
+        # QQ 第1.5层:暖池(容器仍在运行，没有冷起动) QQ
         reclaimed_id = await _run_started_acquire_worker(
             self._acquire_worker_executor,
             self._reclaim_warm_pool_sandbox,
@@ -2375,7 +2375,7 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         if reclaimed_id is not None:
             return reclaimed_id
 
-        # ── Layer 2: Backend discovery + create (protected by cross-process lock) ──
+        # QQ 第2层:后端发现+创建(由跨进程锁保护) QQ
         if thread_id:
             return await self._discover_or_create_with_lock_async(thread_id, sandbox_id, user_id=user_id)
 
@@ -2397,13 +2397,13 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             try:
                 _lock_file_exclusive(lock_file)
                 locked = True
-                # Re-check in-process caches under the file lock in case another
-                # thread in this process won the race while we were waiting.
+                # 重查文件锁下的进程内缓存，以防此过程
+                # 中的另一个会话在我们等待时赢得比赛。
                 cached_id = self._recheck_cached_sandbox(thread_id, sandbox_id, user_id=effective_user_id)
                 if cached_id is not None:
                     return cached_id
 
-                # Backend discovery: another process may have created the container.
+                # 后端发现:另一个过程可能已经创建了容器。
                 discovered = self._backend.discover(sandbox_id)
                 if discovered is not None:
                     self._check_sandbox_reuse_policy(discovered, effective_user_id)
@@ -2425,9 +2425,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         await asyncio.to_thread(paths.ensure_thread_dirs, thread_id, user_id=effective_user_id)
 
         def _lock_path():
-            # Worker thread: thread_dir() resolves through Paths.base_dir, which is
-            # a syscall — the same reason ensure_thread_dirs directly above it, and
-            # every later step of this coroutine, is offloaded.
+            # 工人线程: thread_dir ()解决了通过
+            # Paths.base_dir,这是一个叫号——同样的原因
+            # ensure_thread_dirs 直接上方，而这种叫号后再走的每一步被卸下。
             return paths.thread_dir(thread_id, user_id=effective_user_id) / f"{sandbox_id}.lock"
 
         lock_path = await asyncio.to_thread(_lock_path)
@@ -2439,14 +2439,14 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 locked = await run_sync_lifecycle_operation(_try_lock_file_exclusive, lock_file)
                 if not locked:
                     await asyncio.sleep(0.02)
-            # Re-check in-process caches under the file lock in case another
-            # thread in this process won the race while we were waiting.
+            # 重查文件锁下的进程内缓存，以防此过程
+            # 中的另一个会话在我们等待时赢得比赛。
             cached_id = await run_sync_lifecycle_operation(self._recheck_cached_sandbox, thread_id, sandbox_id, user_id=effective_user_id)
             if cached_id is not None:
                 return cached_id
 
-            # Backend discovery is sync because local discovery may inspect
-            # Docker and perform a health check; keep it off the event loop.
+            # 后端发现是同步的，因为本地发现可能检查
+            # Docker 并进行健康检查。使其不发生事件循环。
             discovered = await run_sync_lifecycle_operation(self._backend.discover, sandbox_id)
             if discovered is not None:
                 await run_sync_lifecycle_operation(self._check_sandbox_reuse_policy, discovered, effective_user_id)
@@ -2459,16 +2459,16 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                     if not replaced:
                         raise SandboxPolicyReplacementDeferredError(sandbox_id)
                 else:
-                    # Registration publishes ownership, which is blocking store
-                    # IO (filesystem or network depending on the backend) — same
-                    # reason every other step in this coroutine is offloaded.
+                    # 注册发布所有权，即屏蔽商店 IO
+                    # (文件系统或网络取决于后端)——同样
+                    # 的原因，这个衣冠中的每一步被卸下。
                     return await run_sync_lifecycle_operation(self._register_discovered_sandbox, thread_id, discovered, user_id=effective_user_id)
 
-            # Keep the entire async create lifecycle under the cross-process flock.
-            # Shielding only individual to_thread workers is insufficient: cancellation
-            # after backend.create() would otherwise discard SandboxInfo before readiness
-            # and registration/cleanup run, then finally release the flock over an
-            # unregistered deterministic container.
+            # 整个合成物在跨过程群下形成生命周期。
+            # 仅保护个人 to_thread 名工人)是不够的:
+            # 在 backend.create ()之后取消，
+            # 否则在准备和登记/清理之前就丢弃 SandboxInfo,
+            # 最后将羊群放出一个未登记的确定性容器。
             return await await_drained(self._create_sandbox_async(thread_id, sandbox_id, user_id=effective_user_id))
         finally:
             try:
@@ -2574,26 +2574,26 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             if current is not None:
                 if not isinstance(current, SandboxInfo) or current.sandbox_id != sandbox_id:
                     raise RuntimeError(f"Runtime inspection returned invalid identity for sandbox {sandbox_id}")
-                # A replacement can share the logical ID while its Service
-                # is still unavailable. Do not stop that unquarantined
-                # runtime; create can repair its endpoint and validate the
-                # actual provisioning mode. The replacement itself proves
-                # the fenced generations are absent (logical IDs are unique
-                # per Pod/container), so prune only those stale records —
-                # a full retire() would also wipe a fence a peer may have
-                # just written for this live generation.
+                # 替换者可以在无法使用时共享逻辑
+                # ID。 不要停止未限定的运行时。 创
+                # 建可以修复其端点并验证实际供给模式。
+                # 替换本身证明了没有被栅栏所覆盖
+                # 的世代( 逻辑标识是独一无二的 )
+                # 完全退休也会抹去
+                # 一个同伴为这代
+                # 人刚刚写的栅栏。
                 if not store.contains(current):
                     if retire_replaced:
                         store.retire_replaced_generations(current)
                         with self._lock:
                             getattr(self, "_cleanup_retry_ids", set()).discard(sandbox_id)
                     return False
-                # Inspection recovers runtime identity, but replacement
-                # cleanup must also remove its previous policy resources.
+                # 检查回收运行时身份，但替换清
+                # 理也必须去除其先前的政策资源。
                 current.requires_replacement = True
                 self._backend.destroy(current)
-            # DELETE acceptance cannot prove the Pod/container vanished.
-            # Also recheck when it disappeared between our observations.
+            # DELETE 接收不能证明Pod/集装箱消失了。
+            # 也检查一下我们观察中消失的时候
             if self._backend.is_absent(sandbox_id) is not True:
                 raise SandboxPolicyReplacementDeferredError(
                     sandbox_id,
@@ -2628,8 +2628,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             user_id=effective_user_id,
         )
 
-        # Enforce replicas: only warm-pool containers count toward eviction budget.
-        # Active sandboxes are in use by live threads and must not be forcibly stopped.
+        # 强制复制品:只有温泉容器才算作驱逐预算。
+        # 活地沙箱被活地会话使用，不得强行截取。
         replicas, total = self._replica_count()
         if total >= replicas:
             evicted = self._evict_oldest_warm()
@@ -2654,13 +2654,13 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             self._destroy_unready_sandbox(sandbox_id, exc.info)
             raise
 
-        # Wait for sandbox to be ready
+        # 等待沙箱准备
         readiness_kwargs = {"headers": info.request_headers} if info.request_headers else {}
         if not wait_for_sandbox_ready(info.sandbox_url, timeout=SANDBOX_LOCAL_PROVIDER_READY_TIMEOUT, **readiness_kwargs):
-            # The container is running but unowned: ownership is published by
-            # ``_register_created_sandbox`` after this gate. Claim the teardown
-            # lease before stopping it so a peer cannot adopt the not-yet-ready
-            # Pod in the meantime (#4248).
+            # 集装箱在运行，但无人拥有:所有权由
+            # ``_register_created_sandbox``
+            # 在此门后公布。 在停止之前，先要求拆解租赁，这样
+            # 同伴就不能同时采用尚未准备好的Pod#4248。
             self._destroy_unready_sandbox(sandbox_id, info)
             raise RuntimeError(f"Sandbox {sandbox_id} failed to become ready within timeout at {info.sandbox_url}")
 
@@ -2679,8 +2679,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             user_id=effective_user_id,
         )
 
-        # Enforce replicas: only warm-pool containers count toward eviction budget.
-        # Active sandboxes are in use by live threads and must not be forcibly stopped.
+        # 强制复制品:只有温泉容器才算作驱逐预算。
+        # 活地沙箱被活地会话使用，不得强行截取。
         replicas, total = self._replica_count()
         if total >= replicas:
             evicted = await run_sync_lifecycle_operation(self._evict_oldest_warm)
@@ -2706,22 +2706,22 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             await run_sync_lifecycle_operation(self._destroy_unready_sandbox, sandbox_id, exc.info)
             raise
 
-        # Wait for sandbox to be ready without blocking the event loop.
+        # 等待沙箱在不阻碍事件回路的情况下准备。
         readiness_kwargs = {"headers": info.request_headers} if info.request_headers else {}
         if not await wait_for_sandbox_ready_async(
             info.sandbox_url,
             timeout=SANDBOX_LOCAL_PROVIDER_READY_TIMEOUT,
             **readiness_kwargs,
         ):
-            # The container is running but unowned: ownership is published by
-            # ``_register_created_sandbox`` after this gate. Claim the teardown
-            # lease before stopping it so a peer cannot adopt the not-yet-ready
-            # Pod in the meantime (#4248).
+            # 集装箱在运行，但无人拥有:所有权由
+            # ``_register_created_sandbox``
+            # 在此门后公布。 在停止之前，先要求拆解租赁，这样
+            # 同伴就不能同时采用尚未准备好的Pod#4248。
             await run_sync_lifecycle_operation(self._destroy_unready_sandbox, sandbox_id, info)
             raise RuntimeError(f"Sandbox {sandbox_id} failed to become ready within timeout at {info.sandbox_url}")
 
-        # Registration publishes ownership (blocking store IO), so it is offloaded
-        # like every other blocking step on this path.
+        # 注册会公布所有权(屏蔽商店 IO ),所以
+        # 它像这条道路上的所有其他屏蔽步骤一样被卸载。
         return await run_sync_lifecycle_operation(self._register_created_sandbox, thread_id, sandbox_id, info, user_id=effective_user_id)
 
     def get(self, sandbox_id: str) -> Sandbox | None:
@@ -2794,10 +2794,10 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         with self._lock:
             recycle_sandbox = self._sandboxes.get(sandbox_id)
 
-        # At this boundary every admitted operation has drained. Any remaining
-        # pending create is abandoned, so conservatively retire its runtime.
-        # Read pending first so a pending -> ambiguous transition cannot slip
-        # between the two checks and accidentally enter the warm pool.
+        # 任何尚未完成的创建都放弃了，
+        # 所以保守地将它运行时退役。
+        # 先读待决，然后是待决的 - > 模糊的过渡不
+        # 能在两次检查之间滑倒，而意外地进入了暖水池。
         if recycle_sandbox is not None and (getattr(recycle_sandbox, "has_pending_session_creates", False) is True or recycle_sandbox.requires_container_recycle):
             logger.warning(
                 "Recycling sandbox %s instead of returning it to the warm pool after an uncertain shell outcome",
@@ -2828,29 +2828,29 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 del self._thread_sandboxes[key]
             active_identity = self._active_sandbox_identity.pop(sandbox_id, None)
             self._last_activity.pop(sandbox_id, None)
-            # Park in warm pool — container keeps running
+            # 公园在暖水池里——集装箱不断运行
             if info and sandbox_id not in self._warm_pool:
                 self._warm_pool[sandbox_id] = (info, time.monotonic())
                 self._warm_pool_identity[sandbox_id] = thread_keys_to_remove[0] if thread_keys_to_remove else active_identity
 
         if sandbox is not None:
-            # Defense-in-depth: close() already swallows its own errors; this
-            # guard only protects against a future close() that misbehaves, so
-            # host-side client cleanup can never block parking in the warm pool.
+            # 防御深度:关闭()已经吞下自己的错误。这
+            # 个守护只保护未来关闭()不行为不当，因此
+            # 主机侧客户端清理无法阻挡温暖池内的停车。
             try:
                 sandbox.close()
             except Exception as e:
                 logger.warning(f"Error closing sandbox {sandbox_id} during release: {e}")
 
-        # Keep the lease while warm so a peer cannot adopt+destroy before we
-        # reclaim, re-establishing it if it lapsed during a long turn. Never
-        # raises: the turn is already over, so a store problem must not surface
-        # through after_agent, and the renewal thread (which covers warm entries)
-        # is the actual guarantee — this only narrows the window.
+        # 保持租借，同时温暖，这样同伴在重新开垦前不
+        # 能采用+销毁，如果在漫长的转折中失效，则重
+        # 新建立租借。 永远不要提高:转折已经结束，
+        # 所以商店问题不能通过 after_agent,
+        # 续约会话是实际保证——这只会缩小窗口。
         if info is not None:
-            # Same staleness as the renewal thread: the refresh is a store round
-            # trip, and the thread's next turn can reclaim this warm entry while
-            # it is in flight. Only drop it if nothing re-acquired it since.
+            # 与续作会话一样的沉闷:刷新是商店的往返，
+            # 而会话下回转会可以在飞行中收回这个温暖
+            # 的入会，如果此后再无任何结果，只能放弃。
             epoch = self._acquire_epoch_of(sandbox_id)
             if not self._refresh_ownership(sandbox_id):
                 logger.warning("Sandbox %s is owned by another instance; releasing it from this warm pool", sandbox_id)
@@ -2913,22 +2913,22 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         if getattr(sandbox, "has_pending_session_creates", False) is True or getattr(sandbox, "requires_container_recycle", False) is True or (retry_cleanup and info is not None):
             if info is None:
                 raise RuntimeError(f"Cannot quarantine sandbox {sandbox_id} without its runtime metadata")
-            # All destroy paths must persist before claiming/untracking. If
-            # storage fails, retain the dirty client and its renewal lease so
-            # a later idle/shutdown/explicit destroy retries this same fence.
+            # 所有破坏路径都必须坚持到要求/不跟踪。
+            # 如果存储失败，则保留肮脏客户及其续租，这样
+            # 以后就闲置/沉没/隐藏销毁重置同一围栏。
             info.requires_replacement = True
             store.mark(info)
 
-        # Keep both the local reservation and ownership fence through the stop.
-        # A failed stop must preserve a generation-bound cleanup target before
-        # losing its in-process metadata, or a second destroy falsely succeeds.
+        # 将地方的预留地和所有权围栏都保留到停站。
+        # 失败的停站必须保留一个世代相传的清理目标，然后
+        # 才能失去其进行中元数据，否则第二次破坏就失败了。
         if not self._claim_ownership(sandbox_id, for_destroy=True):
             logger.warning("Refusing to destroy sandbox %s: owned by another instance", sandbox_id)
             return False
 
         if retry_cleanup:
-            # A previous failed stop may have lost its endpoint or been replaced
-            # under the same logical ID. Use the existing authoritative probes.
+            # 先前的失败站点可能已经丢失了终点， 或者被替换
+            # 在相同的逻辑 ID 下。 使用现有的权威探测器。
             with self._held_teardown_lease(sandbox_id):
                 if info is not None:
                     self._remove_tracked_sandbox(sandbox_id, expected_info=info)
@@ -2940,12 +2940,12 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 return self._complete_quarantined_teardown(sandbox_id, store, retire_replaced=False)
 
         if info:
-            # The marker must outlast the stop, not the TTL it was written with,
-            # and the heartbeat releases it on exit — on both outcomes. On a
-            # failed stop the container is probably still up, so a marker left
-            # behind would refuse its own thread's `take()` until the TTL lapses;
-            # the error still propagates out of the `with` (`shutdown()` logs per
-            # sandbox off it), it is just no longer this method's job to release.
+            # 标记必须超过站口，而不是它所写的 TTL,心跳在出口
+            # 时释放出来，同时在两种结果上。 在故障站上，容器可能
+            # 仍然在上升，所以留下的标记会拒绝自己的会话 `take()`,
+            # 直到 TTL 失效。 停止时，它会自动停止。
+            # 错误仍然传播出 `with` `shutdown()`
+            # 日志/沙箱，这已经不是这种方法的工作了。
             with self._held_teardown_lease(sandbox_id):
                 try:
                     self._backend.destroy(info)
@@ -2959,14 +2959,14 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                             logger.warning(f"Error closing sandbox {sandbox_id} after failed destroy: {e}")
                         sandbox = None
                     raise
-                # A stale completion must not remove a replacement generation.
+                # 陈旧的完成不得排除替代的一代。
                 self._remove_tracked_sandbox(sandbox_id, expected_info=info)
             logger.info(f"Destroyed sandbox {sandbox_id}")
         else:
             self._remove_tracked_sandbox(sandbox_id)
-            # No container to stop, so no teardown lease was held: clear the
-            # marker the claim above wrote, so an untracked id cannot leave a
-            # lease stuck in `del:`.
+            # 无法将租赁合
+            # 同留在
+            # `del:` 中。
             self._release_ownership(sandbox_id)
         if sandbox is not None:
             try:
@@ -2984,8 +2984,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
     def shutdown(self) -> None:
         """Shutdown all sandboxes. Thread-safe and idempotent."""
         with self._lock:
-            # Closed under the lock that guards every active/warm commit, so no
-            # acquire can install a sandbox after the snapshot below.
+            # 关闭在锁下，守护每个活性/温暖的进行，因此
+            # 在下面的快照后，任何获取都无法安装一个沙箱。
             self._admission_closed = True
             if self._shutdown_called:
                 return
@@ -2993,19 +2993,19 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
 
         try:
             self._stop_idle_checker()
-            # Stop renewing before detaching tracked ownership: the destroy paths
-            # claim ownership themselves, and a renewal racing teardown can
-            # re-publish leases we are about to drop. A bounded join timeout must
-            # fail closed so a retry still owns every active and warm entry.
+            # 停止续约，然后拆卸履带所有权:破坏路径本身就声
+            # 称拥有所有权，而续约赛跑的倒扣可以重新推出我们
+            # 即将放弃的租约。 限时的加时失败时拒绝访问必须完
+            # 成，因此每次重试仍然拥有所有活跃而温暖的入场。
             self._stop_lease_renewal()
         except Exception:
             with self._lock:
                 self._shutdown_called = False
             raise
 
-        # Do not detach tracked sandboxes before both maintenance workers are
-        # known stopped. If either bounded join fails, a retry must still own
-        # every active and warm entry.
+        # 在已知两个维护工人停止前， 请不要分
+        # 解跟踪沙箱。 如果两个连接失败， 每
+        # 一个活跃而温暖的输入都必须进行重试。
         with self._lock:
             pending = getattr(self, "_cleanup_retry_ids", set())
             sandbox_ids = list(set(self._sandboxes) | pending)
@@ -3016,9 +3016,9 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
         failed: set[str] = set()
         for sandbox_id in sandbox_ids:
             try:
-                # Shutdown has stopped the maintenance workers and closes the
-                # entire provider. Retries must also clean unfinished executions
-                # whose client was already detached after a failed stop.
+                # 关闭已经阻止了维修工人，并关闭了整
+                # 个提供方。 退位者还必须清理未完成
+                # 的处决，其委托人在中断后已经脱身。
                 destroyed = self._destroy_tracked(sandbox_id, still_reapable=lambda: True, force=True)
                 if not destroyed:
                     failed.add(sandbox_id)
@@ -3027,8 +3027,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
                 logger.error(f"Failed to destroy sandbox {sandbox_id} during shutdown: {e}")
 
         for sandbox_id, (info, _) in warm_items:
-            # The helper removes successful entries under its reservation and
-            # preserves failed ones in tracking or quarantine for the next attempt.
+            # 帮助者会在其保留下移除成功的条目，并为
+            # 下一次尝试保留了跟踪或隔离失败的条目。
             try:
                 destroyed = self._destroy_warm_entry(sandbox_id, info, reason="shutdown", still_reapable=lambda sid=sandbox_id, expected=info: self._warm_pool.get(sid, (None,))[0] is expected)
             except Exception as e:
@@ -3037,8 +3037,8 @@ class AioSandboxProvider(WarmPoolLifecycleMixin[SandboxInfo], SandboxProvider):
             if not destroyed:
                 failed.add(sandbox_id)
 
-        # A known peer owns its own cleanup. Unknown ownership or a failed stop
-        # must retain the record, manager and backend for an explicit retry.
+        # 已知的对等方拥有自己的清理。 未知的所有权或失败的停
+        # 止必须保留记录、 管理器和后端， 以进行明确的重试。
         for sandbox_id in list(failed):
             epoch = self._acquire_epoch_of(sandbox_id)
             try:

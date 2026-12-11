@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * The default E2E config runs with auth disabled, so it cannot see this: the
- * standalone artifact window must stay reachable for a logged-out visitor when
- * the target is a public showcase artifact, and must not for anything else.
+ * 默认 E2E 配置与auth已禁用，因此无法看到这样
+ * 的情况:当目标为公共展示产物时，独立的产物窗口必须保
+ * 持可以接触到登录出门的访客，而不能用于其他任何目的。
  */
 
-// An allowlisted showcase artifact — see STATIC_DEMO_ARTIFACTS.
+// 被允许的展出产物——见 STATIC_DEMO_ARTIFACTS.
 const DEMO_THREAD_ID = "3823e443-4e2b-4679-b496-a9506eae462b";
 const DEMO_ARTIFACT = "/mnt/user-data/outputs/fei-fei-li-podcast-timeline.md";
 

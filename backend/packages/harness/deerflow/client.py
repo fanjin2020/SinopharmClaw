@@ -158,7 +158,7 @@ class _AIMessageAccumulator:
     """
 
     def __init__(self) -> None:
-        # Join once at the end to avoid quadratic copying of long responses.
+        # 在结尾加入一次，以避免四相复制长回音。
         self._chunks: dict[str, list[str]] = {}
         self.last_id = ""
 
@@ -250,8 +250,8 @@ class DeerFlowClient:
         self._app_config = get_app_config()
         runtime_config = getattr(self._app_config, "subagent_runtime", None)
         if not isinstance(runtime_config, SubagentRuntimeConfig):
-            # Preserve compatibility with lightweight embedded/test configs
-            # created before the startup-only section existed.
+            # 保留与仅在启动部分存在之前创建
+            # 的轻量级嵌入/测试配置相兼容性。
             runtime_config = SubagentRuntimeConfig()
         configure_subagent_execution_capacity(runtime_config)
         self._subagent_execution_capacity = runtime_config.max_running
@@ -272,7 +272,7 @@ class DeerFlowClient:
         self._environment = environment
         self._thread_incarnations: dict[str, str] = {}
 
-        # Lazy agent — created on first call, recreated when config changes.
+        # 懒惰智能体——一取而出，被"相"变后再被再生。
         self._agent = None
         self._agent_config_key: tuple | None = None
         self._effective_model_name: str | None = None
@@ -293,7 +293,7 @@ class DeerFlowClient:
         self._loaded_agent_config = None
 
     # ------------------------------------------------------------------
-    # Internal helpers
+    # 内部助手
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -334,11 +334,11 @@ class DeerFlowClient:
         if context is not None:
             cfg.update(context)
 
-        # Prompt and middleware assembly bind user-scoped SOUL, skills, and
-        # storage even when authorization enforcement is disabled. Keep that
-        # storage identity in the graph cache key independently of the
-        # authorization principal so one trusted embedded client can safely
-        # serve more than one caller.
+        # 快速和中间软件组装绑定用户扫描 SOUL,
+        # 技能和存储， 即使授权执行被禁用。
+        # 将存储身份保存在图缓存密钥中，
+        # 独立于授权主机， 这样一个信任的嵌入客
+        # 户端就可以安全服务于一个以上的呼叫者。
         effective_user_id = cfg.get("user_id") or get_effective_user_id()
         agent_config = None
         if self._agent_name is not None:
@@ -358,7 +358,7 @@ class DeerFlowClient:
                 self._loaded_agent_config = agent_config
         memory_enabled = getattr(agent_config, "memory_enabled", True) is not False
         mcp_plugins = getattr(agent_config, "mcp_plugins", None)
-        # Delegation reads this run's metadata, including when the graph is cached.
+        # 代表团读取了这个运行的元数据，包括当图被缓存时。
         config.setdefault("metadata", {})["mcp_plugins"] = mcp_plugins
 
         authorization_identity = None
@@ -398,46 +398,46 @@ class DeerFlowClient:
 
         thinking_enabled = cfg.get("thinking_enabled", True)
         model_name = cfg.get("model_name")
-        # Phase 3: enforce model:use authorization on the embedded/library path
-        # too, mirroring the Gateway runtime path in ``_make_lead_agent`` so the
-        # role-scoped model policy cannot be bypassed by constructing the agent
-        # through ``DeerFlowClient``. Resolve the ``None`` default to a concrete
-        # name first (what ``create_chat_model(name=None)`` would pick) so the
-        # policy covers the implicit default model. ``cfg`` already carries the
-        # identity that ``apply_tool_authorization`` reads below.
+        # 阶段3:执行模式:在嵌入式/图书馆路径上也使用授权，在
+        # ``_make_lead_agent`` 中镜像网关运行时路径，所以角色范围模
+        # 式政策不能被构建智能体至 ``DeerFlowClient`` 所绕
+        # 过。 解决 ``None`` 默认为一具体名称
+        # ``create_chat_model(name=None)``,所以要先选择什么).
+        # 政策涵盖隐性默认模式。 ``cfg`` 已经带有下面
+        # ``apply_tool_authorization`` 所述的身份。
         if model_name is None and self._app_config.models:
             model_name = self._app_config.models[0].name
         model_name = _authorize_model_name(model_name, context=cfg, app_config=self._app_config)
-        # Phase 3: enforce skill authorization (Layer 1) on the embedded path
-        # too, mirroring ``_make_lead_agent`` (agent.py:675). Without this, a
-        # caller building the agent via ``DeerFlowClient(available_skills=...)``
-        # bypasses the role's ``skills`` policy: ``SkillActivationMiddleware``
-        # and the catalog/prompt would see the unfiltered set. ``self._available_skills``
-        # is left untouched (it feeds the cache key at line 282); the filtered
-        # result is a local used for assembly only.
+        # 阶段3:在嵌入道上也执行技能授权(Layer 1),镜像 ``_make_lead_agent``
+        # (agent.py:675),没有这个，一个来电者建造了这所建筑。 智能体途经
+        # ``DeerFlowClient(available_skills=...)`` 绕过角色
+        # 的 ``skills`` 政策: ``SkillActivationMiddleware``
+        # 并且目录/瞬间会看到未过滤的集。 ``self._available_skills``
+        # 未被移动(它输入了第282行的
+        # 缓存密钥);过滤结果仅用于组装。
         from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization
 
-        # One effective identity for the whole skill surface: the filter's
-        # candidate universe, the candidate pre-load's cache bucket, and the
-        # middleware's user-scoped storage must all resolve the same user, or
-        # per-user custom skills visible to the middleware would be missing
-        # from the filtered set (and vice versa). Resolved before anything
-        # consumes a user id below.
+        # 整个技能表面的一个有效身份:过滤器的候选
+        # 宇宙，候选预装缓存桶，以及中间软件的用户
+        # 扫描存储必须全部解决同一用户，或者中间
+        # 软件可见的每个用户自定义技能会从被过滤的
+        # 集中缺失(反之亦然). 解析出任何前题。
+        # 使用下面的用户编号。
         effective_user_id = cfg.get("user_id") or get_effective_user_id()
 
         skill_authorization = resolve_skill_authorization(cfg, self._app_config)
-        # Resolve the filter's candidate names through the cached catalog
-        # loader (same source and same user bucket as ``skills_list`` below)
-        # instead of letting the filter rescan storage on every build; only
-        # relevant when no agent-level allowlist is set.
+        # 通过缓存目录加载器(与下面 ``skills_list``
+        # 相同的源和用户桶)解决过滤器
+        # 的候选名称，而不是让过滤器在每个架构上重新扫描
+        # 存储。只有在没有设置代理级许可列表时才相关。
         candidate_skill_names = None
         if self._available_skills is None and skill_authorization is not None:
             try:
                 candidate_skill_names = [s.name for s in get_enabled_skills_for_config(self._app_config, user_id=effective_user_id)]
             except Exception:
                 logger.warning("Failed to pre-load enabled skills for authorization candidates", exc_info=True)
-                # Leave None: the filter resolves candidates itself and applies
-                # its fail-closed semantics when that resolution also fails.
+                # 离开 None:过滤器解决了候选人本身，
+                # 并在解析也失败时应用其已失效的语义。
 
         available_skills = filter_available_skills_by_authorization(
             self._available_skills,
@@ -450,10 +450,10 @@ class DeerFlowClient:
         subagent_enabled = cfg.get("subagent_enabled", False)
         from deerflow.config.subagents_config import effective_subagent_concurrency, effective_total_subagents_per_run
 
-        # Lightweight integrations and older tests may construct a client via
-        # ``__new__`` and inject only ``_app_config``. Production clients keep
-        # the startup snapshot set by ``__init__``; the fallback preserves the
-        # pre-snapshot construction contract without consulting global state.
+        # 轻量级集成和更古老的测试可能通过 ``__new__``
+        # 和只注入 ``_app_config`` 构建客户端。
+        # 生产客户保留由 ``__init__`` 设定的启
+        # 动快照。 回退保留了预投式的建筑合同，无需咨询全球状态。
         subagent_execution_capacity = getattr(
             self,
             "_subagent_execution_capacity",
@@ -468,10 +468,10 @@ class DeerFlowClient:
 
         tools = self._get_tools(model_name=model_name, subagent_enabled=subagent_enabled, mcp_plugins=mcp_plugins)
 
-        # Add framework-provided tools before authorization so Layer 1 sees
-        # every capability that can become model-visible.
-        # Same effective user as the filter/candidates above so the catalog
-        # shares the per-user cache bucket and the same skill universe.
+        # 在授权前添加框架提供的工具，因此Layle
+        # 1看到了每一个能够被模型所可见的能力。
+        # 与上面的过滤/候选人相同有效用户，所以目
+        # 录共享每个用户的缓存桶和相同的技能宇宙。
         skills_list = get_enabled_skills_for_config(self._app_config, user_id=effective_user_id)
         if available_skills is not None:
             skills_list = [s for s in skills_list if s.name in available_skills]
@@ -488,7 +488,7 @@ class DeerFlowClient:
         if skill_setup.describe_skill_tool:
             late_tools.append(skill_setup.describe_skill_tool)
 
-        # Apply authorization Layer 1 before deferred assembly.
+        # 在延迟组装之前应用授权层 1。
         from deerflow.authz.tool_filter import apply_tool_authorization
 
         configured_tool_ids = {id(tool) for tool in tools}
@@ -538,10 +538,10 @@ class DeerFlowClient:
         verify_declared_tool_view(bound_middlewares, authorized_names=declared_authorized)
 
         kwargs: dict[str, Any] = {
-            # attach_tracing=False because ``stream()`` injects tracing
-            # callbacks at the graph invocation root so a single embedded run
-            # produces one trace with correct session_id / user_id propagation.
-            # Attaching them again on the model would emit duplicate spans.
+            # attach_tracing = False 因为
+            # ``stream()`` 在图引出根上注入了追踪回调，所以一个被嵌入的跑来
+            # 产生一个正确 session_id / user_id 的踪迹。
+            # 把它们再次附在模型上会产生重复的跨度。
             "model": create_chat_model(name=model_name, thinking_enabled=thinking_enabled, attach_tracing=False),
             "tools": final_tools,
             "middleware": bound_middlewares,
@@ -707,7 +707,7 @@ class DeerFlowClient:
         return str(content)
 
     # ------------------------------------------------------------------
-    # Public API — threads
+    # 公共 API - 会话 (中文(简体) ).
     # ------------------------------------------------------------------
 
     def _get_thread_checkpointer(self):
@@ -818,8 +818,8 @@ class DeerFlowClient:
             checkpointer,
             mode=self._checkpoint_channel_mode,
         )
-        # One streaming walk collects pending_writes per checkpoint id; a
-        # per-snapshot get_tuple would cost one round-trip per checkpoint.
+        # 一条流出一行的路 pending_writes 百分比检查点
+        # id; 每发照片 get_tuple 每人往返一次检查点。
         pending_writes_by_checkpoint: dict[str, list] = {}
         for raw_tuple in checkpointer.list(config):
             raw_checkpoint_id = raw_tuple.config.get("configurable", {}).get("checkpoint_id")
@@ -853,7 +853,7 @@ class DeerFlowClient:
         return {"thread_id": thread_id, "checkpoints": checkpoints}
 
     # ------------------------------------------------------------------
-    # Public API — conversation
+    # 公开 API ——谈话。
     # ------------------------------------------------------------------
 
     def stream(
@@ -870,18 +870,18 @@ class DeerFlowClient:
         A caller that opened its own scope with ``request_trace_context`` keeps
         that id; otherwise the turn gets a fresh one.
         """
-        # Resolve the id once, without mutating the caller's context.
+        # 解出一回id,而不会改变呼叫者的背景。
         trace_id = get_current_trace_id() or generate_trace_id()
 
-        # Bind the trace id only around each ``next()`` step, never across a
-        # ``yield``. ``stream()`` is a sync generator, which shares the
-        # caller's context — a ``with ensure_trace_context(): yield from ...``
-        # would (1) leak the id into the caller's context between yields and
-        # (2) risk ``ValueError: Token was created in a different Context``
-        # when GC finalizes an abandoned generator in a different context.
-        # Per-step set/reset keeps LangGraph node execution and its log
-        # records inside the binding while returning control to the caller
-        # with the ContextVar restored.
+        # 仅将微量id绕入每个 ``next()`` 步，从未跨越 ``yield``.
+        # ``stream()`` 是同步生成器，它与呼叫者上下文相同——a
+        # ``with ensure_trace_context(): yield from...`` 会(1)
+        # 将ID泄露入呼叫者上下文中，在产量和(2)风险之间
+        # ``ValueError: Token was created in a different Context``.
+        # 当 GC 在不同的上下文中最终确定一个被废弃的生成器。
+        # 由相接的相接器/相接器保留 LangGraph
+        # 节点执行及其记录在装订内，同时将控制器
+        # 与恢复的 ContextVar 还给呼叫器。
         inner = self._stream_turn(message, thread_id=thread_id, **kwargs)
         _EXHAUSTED = object()
         try:
@@ -898,12 +898,12 @@ class DeerFlowClient:
                     break
                 yield event
         finally:
-            # close() drives the inner generator's finally path (GeneratorExit
-            # on an abandoned stream), which still logs and fires callbacks --
-            # bind the turn's id around it so that cleanup correlates with the
-            # turn it belongs to. Set and reset in this same frame, never
-            # across a yield, so the per-step cross-context safety holds even
-            # when GC closes the generator from another Context.
+            # 关闭() 驱动内置生成器的终极路径 GeneratorExit,
+            # 这条路径仍然在被废弃的流上， 它仍
+            # 然会记录和点火回调—— 将转弯的ID绑住， 这样清理
+            # 就与它所属的转弯相关。 设置和重置在同一帧中， 绝
+            # 不跨出一个收益， 因此每步交叉文本的安全性会维持平
+            # 当 GC 关闭另一个上下文中的生成器时。
             token = bind_trace_id(trace_id)
             try:
                 inner.close()
@@ -1021,12 +1021,12 @@ class DeerFlowClient:
                 self._checkpoint_channel_mode,
             )
 
-        # Inject tracing callbacks and Langfuse trace metadata at the graph
-        # invocation root so the embedded client matches the gateway worker's
-        # behaviour: a single ``stream()`` produces one trace with all node /
-        # LLM / tool calls nested under it, and the trace carries the reserved
-        # ``langfuse_session_id`` / ``langfuse_user_id`` keys that the Langfuse
-        # CallbackHandler lifts onto the root trace's ``sessionId`` / ``userId``.
+        # 插入回寻和图引用根的Langfuse微量元数据，使嵌入的客
+        # 户端匹配网关工人的行为:一个单 ``stream()``
+        # 产生出一个有所有节点/ LLM /工具调用被嵌入其下，而
+        # 微量带有被保留 ``langfuse_session_id``
+        # / ``langfuse_user_id`` 的键。
+        # CallbackHandler 升起到根痕上 ``sessionId`` / ``userId``.
         tracing_callbacks = build_tracing_callbacks()
         if tracing_callbacks:
             existing_callbacks = list(config.get("callbacks") or [])
@@ -1048,10 +1048,10 @@ class DeerFlowClient:
 
         deerflow_trace_id = ensure_trace_id()
         effective_user_id = context.get("user_id") or get_effective_user_id()
-        # Materialize the storage owner in runtime context in every auth mode.
-        # ContextVars normally propagate, but this explicit channel also
-        # survives worker/isolated-loop boundaries and matches the identity
-        # used by prompt assembly and the agent cache.
+        # 在运行时上下文中，在每个认证模式中将存储所有者进行物质化。
+        # ContextVars 通常传播，但这个
+        # 显式通道也活过工人/同位化-放行的边界
+        # 并符合即时组装和智能体缓存所使用的身份。
         context["user_id"] = effective_user_id
         self._ensure_agent(config, context=context)
         configurable = config.get("configurable") or {}
@@ -1071,25 +1071,25 @@ class DeerFlowClient:
         if self._agent_name:
             context["agent_name"] = self._agent_name
 
-        # Last message object seen per id in ``values`` snapshots. A later node,
-        # such as a guard's ``after_model``, can replace a message under the same
-        # id, so a different object for a known id is looked at again.
+        # 最后一个消息对象在 ``values`` 中看到 ID。 后端节点，
+        # 如 guard's ``after_model``, 可以替换
+        # 一个消息在 ID 下， 因此对已知 id 的不同对象会被再次查看。
         seen_messages: dict[str, Any] = {}
-        # AI text already emitted per id. A replacement that appends to it (a
-        # guard's stop notice) only needs the part that was added.
+        # AI 文本已经按 ID 显示。 附加到其中
+        # 的替换( 守护停止通知) 只需要添加的部分。
         sent_text_by_id: dict[str, str] = {}
-        # Cross-mode handoff: ids already streamed via LangGraph ``messages``
-        # mode so the ``values`` path skips re-synthesis of the same message.
+        # 跨模式交接:ids已经通过 LangGraph ``messages``
+        # 模式流出，因此 ``values`` 路径跳过同发消息的再合成。
         streamed_ids: set[str] = set()
-        # A resumed thread's values snapshots include prior turns. They remain
-        # in the full-state event, but must not become new deltas or usage.
+        # 恢复的值会话的快照包括前转弯。 它们会留
+        # 在全态事件， 但不能成为新的三角洲或使用。
         historical_message_ids: set[str] = set()
-        # AI messages whose tool calls arrived as streamed fragments. The
-        # arguments only parse once the message is complete, so their
-        # tool_calls event is emitted from the values snapshot instead.
+        # 消息 AI, 其工具调用以流出片段的形式出现。
+        # 参数仅在消息完成后才分析， 因此它们
+        # tool_calls 事件从值快照中释放出来。
         pending_tool_call_ids: set[str] = set()
-        # Chunks carry additive usage; complete messages carry the total.
-        # Reconcile that total once, without counting the streamed part again.
+        # 春克携带添加剂使用。完整消息携带总量。
+        # 调和了一次， 不再计算流出的部分。
         streamed_usage_by_id: dict[str, dict[str, int]] = {}
         counted_usage_ids: set[str] = set()
         sent_additional_kwargs_by_id: dict[str, dict[str, Any]] = {}
@@ -1117,8 +1117,8 @@ class DeerFlowClient:
                 else:
                     counted_usage_ids.add(msg_id)
                     streamed = streamed_usage_by_id.pop(msg_id, {})
-                    # State rewrites may lower totals; do not retract streamed usage.
-                    # Signed provider corrections remain valid in the chunk path.
+                    # 州重写可能会降低总计。不要撤回流式使用。
+                    # 已签名的提供方更正在块路径中仍然有效。
                     delta = {key: max(value - streamed.get(key, 0), 0) for key, value in delta.items()}
             for key, value in delta.items():
                 cumulative_usage[key] += value
@@ -1156,7 +1156,7 @@ class DeerFlowClient:
                 continue
 
             if mode == "messages":
-                # LangGraph ``messages`` mode emits ``(message_chunk, metadata)``.
+                # LangGraph ``messages`` 模式发音 ``(message_chunk, metadata)``.
                 if isinstance(chunk, tuple) and len(chunk) == 2:
                     msg_chunk, _metadata = chunk
                 else:
@@ -1185,8 +1185,8 @@ class DeerFlowClient:
                         )
                         sent_additional_kwargs = bool(additional_kwargs_delta)
 
-                    # A chunk without an id can't be matched to its values
-                    # snapshot, so it keeps the per-chunk event below.
+                    # 没有ID的块不能与其值快照相配，
+                    # 所以它把每圆块的事件保留在下。
                     if isinstance(msg_chunk, AIMessageChunk) and msg_chunk.tool_call_chunks and msg_id:
                         streamed_ids.add(msg_id)
                         pending_tool_call_ids.add(msg_id)
@@ -1206,7 +1206,7 @@ class DeerFlowClient:
                     yield self._tool_message_event(msg_chunk)
                 continue
 
-            # mode == "values"
+            # 模式 : 值
             messages = chunk.get("messages", [])
 
             current_user_index = next(
@@ -1225,8 +1225,8 @@ class DeerFlowClient:
                         continue
                     seen_messages[msg_id] = msg
                     if isinstance(msg, AIMessage):
-                        # Replaced after it was sent. Emit text appended to what
-                        # was already sent, plus any new metadata.
+                        # 发送后替换。 已发送的文本
+                        # 后面加任何新的文本元数据。
                         text = self._extract_text(msg.content)
                         sent_text = sent_text_by_id.get(msg_id, "")
                         additional_kwargs_delta = _unsent_additional_kwargs(msg_id, self._serialize_additional_kwargs(msg))
@@ -1239,8 +1239,8 @@ class DeerFlowClient:
                 if msg_id:
                     seen_messages[msg_id] = msg
 
-                # Already streamed via ``messages`` mode; emit only text added
-                # before this first snapshot, plus unsent tool calls/metadata.
+                # 已经通过 ``messages`` 模式流出。 仅发出此第一
+                # 次快照前添加的文本， 外加未发送的工具调用/ metata。
                 if msg_id and msg_id in streamed_ids:
                     if isinstance(msg, AIMessage):
                         _account_usage(msg_id, getattr(msg, "usage_metadata", None))
@@ -1256,10 +1256,10 @@ class DeerFlowClient:
                             pending_tool_call_ids.discard(msg_id)
                             yield self._ai_tool_calls_event(msg_id, msg.tool_calls, additional_kwargs_delta)
                         elif additional_kwargs_delta:
-                            # Metadata-only follow-up: ``messages-tuple`` has no
-                            # dedicated attribution event, so clients should
-                            # merge this empty-content AI event by message id
-                            # and ignore it for text rendering.
+                            # 仅元数据后续: ``messages-tuple``
+                            # 没有专门的归属事件，因此
+                            # 客户端应该通过消息id来将这个空内容
+                            # AI 事件合并，并忽略它来进行文本渲染。
                             yield self._ai_text_event(msg_id, "", None, additional_kwargs_delta)
                     continue
 
@@ -1292,13 +1292,13 @@ class DeerFlowClient:
                         additional_kwargs_delta = None if sent_additional_kwargs else _unsent_additional_kwargs(msg_id, additional_kwargs)
                         if not additional_kwargs_delta:
                             continue
-                        # See the metadata-only follow-up convention above.
+                        # 见上文仅限元数据的后续公约。
                         yield self._ai_text_event(msg_id, "", None, additional_kwargs_delta)
 
                 elif isinstance(msg, ToolMessage):
                     yield self._tool_message_event(msg)
 
-            # Emit a values event for each state snapshot
+            # 为每个状态快照发送一个值事件
             yield StreamEvent(
                 type="values",
                 data={
@@ -1336,7 +1336,7 @@ class DeerFlowClient:
         return answer.answer()
 
     # ------------------------------------------------------------------
-    # Public API — configuration queries
+    # 公用 API — 配置查询
     # ------------------------------------------------------------------
 
     def list_models(self) -> dict:
@@ -1436,7 +1436,7 @@ class DeerFlowClient:
         }
 
     # ------------------------------------------------------------------
-    # Public API — MCP configuration
+    # 公共 API - MCP 配置
     # ------------------------------------------------------------------
 
     def get_mcp_config(self) -> dict:
@@ -1483,9 +1483,9 @@ class DeerFlowClient:
         committed_failure = None
         reloaded = None
         with extensions_config_write_lock, extensions_config_file_lock(config_path):
-            # The singleton is process-local, so re-read the shared file under
-            # the cross-process lock before merging the replacement MCP map.
-            # Read it raw so sibling keys keep their $VAR placeholders.
+            # 单通是进程本地化的，因此在将替换 MCP
+            # 地图合并之前，在跨进程锁下重新读取共享文件。
+            # 读取生的如此兄弟般的密钥保留他们的 $VAR 占位符。
             previous_raw = read_raw_extensions_config(config_path)
             config_data = copy.deepcopy(previous_raw)
             config_data["mcpServers"] = copy.deepcopy(mcp_servers)
@@ -1497,9 +1497,9 @@ class DeerFlowClient:
                 reloaded = reload_extensions_config()
                 pending = prepare_mcp_reconciliation(candidate, config_path=config_path)
             except Exception as exc:
-                # The file is already committed, so detach local state under the
-                # cache condition here and finish teardown after the locks are
-                # released; never report the write as a clean success.
+                # 文件已经执行， 因此在此缓存条件下解
+                # 析本地状态， 并在锁被解开后完成拆卸。
+                # 永远不要将写入报告为干净的成功。
                 committed_failure = (fail_mcp_reconciliation(exc), exc)
 
         try:
@@ -1509,9 +1509,9 @@ class DeerFlowClient:
             else:
                 finish_mcp_reconciliation(pending)
         finally:
-            # The config file is already committed, so an agent built from the
-            # previous MCP tool set must not survive this call even when local
-            # reconciliation or teardown raised.
+            # 配置文件已经执行，所以从之前的
+            # MCP 工具集所建的智能体即使当地和解
+            # 或拆解提升，也决不能幸免于此召唤。
             self.reset_agent()
 
         if committed_failure is not None:
@@ -1520,7 +1520,7 @@ class DeerFlowClient:
         return {"mcp_servers": {name: server.model_dump() for name, server in reloaded.mcp_servers.items()}}
 
     # ------------------------------------------------------------------
-    # Public API — skills management
+    # 公共 API ——技能管理
     # ------------------------------------------------------------------
 
     def get_skill(self, name: str) -> dict | None:
@@ -1565,8 +1565,8 @@ class DeerFlowClient:
         if skill is None:
             raise ValueError(f"Skill '{name}' not found")
 
-        # PUBLIC skills → global extensions_config.json (shared state).
-        # CUSTOM / LEGACY skills → per-user _skill_states.json (isolated state).
+        # PUBLIC 技能 ~ 全球 extensions_config.json (共享状态).
+        # CUSTOM / LEGACY 技能 ~每个用户_skill_states.json(同化状态).
         from deerflow.skills.types import SkillCategory
 
         if skill.category == SkillCategory.PUBLIC:
@@ -1580,17 +1580,17 @@ class DeerFlowClient:
             removal_names = (name,) if not enabled else ()
             with managed_global_state_write(storage, name), skill_projection_mutation(storage, "public", remove_names=removal_names):
                 with extensions_config_write_lock, extensions_config_file_lock(config_path):
-                    # The projection lock is cross-process, but the singleton
-                    # cache is not. Reload raw from disk under the config lock.
+                    # 投影锁是跨进程，但单通缓存不是。
+                    # 从配置锁下磁盘中重新装入生源。
                     self._write_skill_enabled_state(config_path, name, enabled)
         else:
-            # CUSTOM / LEGACY: write per-user state
+            # CUSTOM / LEGACY:写出每个用户状态
             from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
             if isinstance(storage, UserScopedSkillStorage):
                 storage.set_skill_enabled_state(name, enabled)
             else:
-                # Fallback for non-user-scoped storage (unlikely in practice)
+                # 回退，用于非用户范围储存(在实际操作中不太可能)
                 from deerflow.skills.mutations.guard import managed_global_state_write
 
                 config_path = ExtensionsConfig.resolve_config_path()
@@ -1599,11 +1599,11 @@ class DeerFlowClient:
                 with managed_global_state_write(storage, name), extensions_config_write_lock, extensions_config_file_lock(config_path):
                     self._write_skill_enabled_state(config_path, name, enabled)
 
-        # Invalidate the prompt cache for this caller (and for all users if
-        # the changed skill is PUBLIC, since PUBLIC state is shared). Mirrors
-        # what ``routers/skills.py::update_skill`` does — without this the
-        # cached enabled-state would stay stale until process restart. See
-        # review feedback on PR #3889.
+        # 无效此调用器的快捷缓存( 如果更改的技能是 PUBLIC,
+        # 自此 PUBLIC 状态共享。 镜像什么
+        # ``routers/skills.py::update_skill`` 操作
+        # —— 没有此选项， 缓存启用状态将保持停滞状态， 直到进
+        # 程重新启动。 请参见关于此程序的反馈。 PR #3889.
         try:
             from deerflow.agents.lead_agent.prompt import clear_skills_system_prompt_cache, invalidate_user_skill_cache
 
@@ -1613,9 +1613,9 @@ class DeerFlowClient:
             else:
                 invalidate_user_skill_cache(get_effective_user_id())
         except Exception as exc:
-            # Don't let cache-invalidation failures mask the actual write
-            # success — log and continue. The stale-cache window is bounded
-            # by the next config reload.
+            # 不要让缓存- 验证失败掩盖实际的写入成
+            # 功性—— 日志并持续。 stale-
+            # cache 窗口以下一次配置重装为界。
             import logging
 
             logging.getLogger(__name__).warning("Failed to invalidate skills prompt cache after update_skill: %s", exc)
@@ -1649,7 +1649,7 @@ class DeerFlowClient:
         return get_or_new_user_skill_storage(get_effective_user_id(), app_config=self._app_config).install_skill_from_archive(skill_path)
 
     # ------------------------------------------------------------------
-    # Public API — memory management
+    # 公共 API -记忆管理
     # ------------------------------------------------------------------
 
     def reload_memory(self) -> dict:
@@ -1670,7 +1670,7 @@ class DeerFlowClient:
         try:
             return manager.reload_memory(user_id=user_id)
         except NotImplementedError:
-            pass  # no reload concept; fall back to current memory below
+            pass  # 无重装概念。 返回到当前记忆
         try:
             return manager.get_memory(user_id=user_id)
         except NotImplementedError:
@@ -1748,7 +1748,7 @@ class DeerFlowClient:
         }
 
     # ------------------------------------------------------------------
-    # Public API — file uploads
+    # 公用 API — 文件上传
     # ------------------------------------------------------------------
 
     def upload_files(self, thread_id: str, files: list[str | Path]) -> dict:
@@ -1780,7 +1780,7 @@ class DeerFlowClient:
         from deerflow.utils.atomic_write import cleanup_failed_atomic_write
         from deerflow.utils.file_conversion import CONVERTIBLE_EXTENSIONS, convert_file_to_markdown
 
-        # Validate all files upfront to avoid partial uploads.
+        # 验证所有文件的上行， 以避免部分上传。
         resolved_files = []
         seen_names: set[str] = set()
         has_convertible_file = False
@@ -1811,8 +1811,8 @@ class DeerFlowClient:
             else:
                 import concurrent.futures
 
-                # Reuse one worker when already inside an event loop to avoid
-                # creating a new ThreadPoolExecutor per converted file.
+                # 重用一个工人当已经存在于事件循环中，以避免每个转换的
+                # 文件产生新的 ThreadPoolExecutor.
                 conversion_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
 
         def _convert_in_thread(path: Path, output_path: Path | None = None):
@@ -1837,16 +1837,16 @@ class DeerFlowClient:
                         dest_name = dest.name
                 except UnsafeUploadPathError:
                     if conversion_source is not None:
-                        # Skipping one unsafe file must survive a failed discard,
-                        # or a locked temp turns the skip into a batch failure.
+                        # 跳过一个不安全文件必须幸存失败的丢弃，
+                        # 或者锁定的临时将跳过变成批次失败。
                         cleanup_failed_atomic_write(conversion_source)
                     logger.warning("Skipping upload with unsafe destination: %s", dest_name)
                     skipped_files.append(dest_name)
                     continue
                 invalidate_overwritten_upload(dest)
-                # Same-name collisions land under the next free ``_N`` suffix;
-                # report the name the bytes actually landed under, never the
-                # requested one (issue #3750).
+                # 同名碰撞地在下一个自由地 ``_N`` 后缀下;
+                # 报告实际降落在下的名称， 绝不是请
+                # 求的名称( 问题 #3750 )。
                 resolved_name = dest.name
 
                 info: dict[str, Any] = {
@@ -1860,15 +1860,15 @@ class DeerFlowClient:
                     info["original_filename"] = src_path.name
 
                 if src_path.suffix.lower() in CONVERTIBLE_EXTENSIONS:
-                    # Reserve companion .md name before convert so two stems
-                    # that collapse to the same .md (or a prior .md upload)
-                    # cannot silently overwrite each other.
+                    # 预备队的同伴。 md 名称在转换之前是
+                    # 这样两个源，崩溃到同一个。 md(或之
+                    # 前的。 md上传)无法默默地覆盖对方。
                     provisional_md_name = Path(resolved_name).with_suffix(".md").name
                     unique_md_name = claim_unique_filename(provisional_md_name, seen_names)
                     try:
-                        # Convert the same private capture used to publish the
-                        # original. Neither an external source edit nor a sandbox
-                        # replacing the uploaded path can change these input bytes.
+                        # 转换用于发布原始内容的相同的私有
+                        # 抓取。 外部源编辑或替换上传路
+                        # 径的沙箱都无法更改这些输入字节。
                         with tempfile.TemporaryDirectory() as md_dir:
                             md_output = Path(md_dir) / unique_md_name
                             if conversion_pool is not None:
@@ -1877,11 +1877,11 @@ class DeerFlowClient:
                                 converted = asyncio.run(convert_file_to_markdown(conversion_source, output_path=md_output))
                             md_path = None
                             if converted is not None:
-                                # copy, not write_bytes: the companion keeps the
-                                # converter's permissions, so a sandbox running as
-                                # another uid can still read it.
-                                # Existing Markdown may be user-authored or owned
-                                # by another document from an earlier upload call.
+                                # 复制，不是 write_bytes:
+                                # 伴行者保留了转换器的许可，所以
+                                # 沙箱作为另一个uid仍然可以读取。
+                                # 现有的Markdown可能是用户授权的，
+                                # 也可能是先前上传呼叫中的另一个文档拥有的。
                                 md_path = publish_upload_copy(uploads_dir, unique_md_name, converted, claim_seed=provisional_md_name, seen_names=seen_names)
                                 unique_md_name = md_path.name
                     except UnsafeUploadPathError:
@@ -1902,22 +1902,22 @@ class DeerFlowClient:
                         info["markdown_virtual_path"] = upload_virtual_path(md_path.name)
                         info["markdown_artifact_url"] = upload_artifact_url(thread_id, md_path.name)
                     else:
-                        # No companion was written, so release the claim;
-                        # holding it would rename a later same-stem upload
-                        # against a name this request never filled.
+                        # 没有同伴被写出来，所以你应释放他们;
+                        # 持有它会将一个后期的同质上传重
+                        # 命名为此请求从未填充过的名称。
                         seen_names.discard(unique_md_name)
 
                 if conversion_source is not None:
-                    # The upload already succeeded; a capture we cannot discard
-                    # must not replace that result or drop the later files.
+                    # 上传成功。 我们不能丢弃的抓
+                    # 取不能替换结果或丢弃后发文件。
                     cleanup_failed_atomic_write(conversion_source)
                 uploaded_files.append(info)
         finally:
             if conversion_pool is not None:
                 conversion_pool.shutdown(wait=True)
             if conversion_sources is not None:
-                # ignore_cleanup_errors keeps a locked capture from turning a
-                # decided batch outcome into a cleanup error.
+                # ignore_cleanup_errors 保
+                # 持锁定捕获，避免将确定的批量结果变成清理出错。
                 conversion_sources.cleanup()
 
         message = f"Successfully uploaded {len(uploaded_files)} file(s)"
@@ -1967,7 +1967,7 @@ class DeerFlowClient:
         return delete_file_safe(uploads_dir, filename)
 
     # ------------------------------------------------------------------
-    # Public API — artifacts
+    # 公 API ——产物。
     # ------------------------------------------------------------------
 
     def get_artifact(self, thread_id: str, path: str) -> tuple[bytes, str]:

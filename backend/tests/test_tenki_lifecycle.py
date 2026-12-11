@@ -132,8 +132,8 @@ def test_late_terminal_failure_cannot_evict_replacement(provider, replacement_lo
     assert new_remote.calls == 0
     assert old_remote.calls == 1
     assert (id(old) in provider._pending_closes) is first_close_fails
-    # The retained replacement still serves the same scope, including a real
-    # warm health probe. Fencing old failures must not reject healthy reuse.
+    # 保留替代品仍然具有同样的作用，包括一个真正的温暖
+    # 健康探测器。 避免旧的失败绝不能拒绝健康的再利用。
     assert provider.acquire("thread", user_id="user") == sandbox_id
     assert provider.get(sandbox_id) is replacement
     assert replacement.execute_command("echo ok") == "ok\n"
@@ -293,7 +293,7 @@ async def test_cancelled_async_acquire_still_owns_late_creation(provider, monkey
     finally:
         release.set()
         assert await asyncio.to_thread(finished.wait, 5)
-        # Join the already-started SDK worker before the fixture's retry.
+        # 在测试夹具重试前加入已经开始的 SDK 工人。
         await asyncio.to_thread(provider._acquire_serializer.executor.shutdown, wait=True)
     provider.shutdown()
     assert remote.closed

@@ -79,7 +79,7 @@ export function WorkspaceChannelsList() {
       setSetupProvider(provider);
       return;
     }
-    // The command stays in a dialog with copy and expiry, not a passing toast.
+    // 命令保留在对话中，并附有副本和过期，而不是通过祝酒。
     if (provider.auth_mode === "binding_code") {
       closeConnectWindow(preparedWindow ?? null);
       setBindingProvider(provider);
@@ -198,8 +198,8 @@ export function WorkspaceChannelsList() {
                     </span>
                   </Button>
                 </div>
-                {/* Only for a connected app, where the answer applies. Under the
-                    name, full width: the row is too narrow beside the button. */}
+                {/* 仅用于连接的应用程序， 答案在此应用。 在名称
+                    下， 宽度为全宽 : 列太窄了， 位于按钮旁边。 */}
                 {isConnected ? (
                   <ChannelScheduledUpdates
                     provider={provider}

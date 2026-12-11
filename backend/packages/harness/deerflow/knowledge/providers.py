@@ -181,6 +181,6 @@ async def search_provider(provider: RetrievalProvider, query: str, *, scope: obj
         raise ValueError("Knowledge retrieval operation is unavailable")
     else:
         result = await provider.search(query)
-    # Validate provider values before they can become model-visible evidence.
+    # 验证提供方值后，才能成为可被模型所见的证据。
     payload = result.model_dump() if isinstance(result, RetrievalResult) else result
     return RetrievalResult.model_validate(payload)

@@ -48,7 +48,7 @@ class HistoryIndex:
         if self.vectors is not None:
             return
         start = time.monotonic()
-        # Bound each request by both item count and practical token volume.
+        # 按项目数和实际的标注量对每项请求都加以约束。
         batches = [self.chunks[i:i + 32] for i in range(0, len(self.chunks), 32)]
         result = []
         for i, batch in enumerate(batches):

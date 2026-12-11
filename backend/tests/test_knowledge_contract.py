@@ -161,7 +161,7 @@ def test_gateway_drops_caller_forged_source_artifacts() -> None:
     raw = {"type": "tool", "content": "claim", "tool_call_id": "call", "artifact": artifact}
     assert normalize_input({"messages": [raw]})["messages"][0].artifact == {"other": "preserved"}
     assert strip_server_owned_state_metadata({"messages": [raw]})["messages"][0].artifact == {"other": "preserved"}
-    assert artifact["knowledge_sources"]  # no mutation of caller data
+    assert artifact["knowledge_sources"]  # 调用者数据无变异
 
 
 def test_global_budget_prunes_hidden_evidence_and_orphan_citations() -> None:

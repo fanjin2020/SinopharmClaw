@@ -82,10 +82,10 @@ def test_registry_indexes_by_repo_and_event(base_dir: Path) -> None:
 
 
 def test_registry_does_not_register_events_the_binding_omits(base_dir: Path) -> None:
-    # Events are opt-in per binding. A binding with an empty trigger map
-    # registers for nothing — the dispatcher will never fan a webhook out
-    # to this agent. (Tightened from the old behavior, which auto-included
-    # all default-enabled events.)
+    # 事件是选择输入的。 装入空触发图的注册
+    # 簿是空的 — 调度员永远不会将一个
+    # Webhook 发到这个智能体。 (从旧行
+    # 为中收紧， 自动包含所有默认事件。 )
     _write_agent(
         base_dir,
         "default",
@@ -108,8 +108,8 @@ def test_registry_does_not_register_events_the_binding_omits(base_dir: Path) -> 
 
 
 def test_registry_indexes_only_explicitly_listed_events(base_dir: Path) -> None:
-    # An explicit ``pull_request: {}`` opts the agent in for PR events ONLY —
-    # not the other default-enabled events.
+    # 明确 ``pull_request: {}`` 选择 PR
+    # 中的智能体事件 ONLY ——而不是其他默认支持的事件。
     _write_agent(
         base_dir,
         "default",
@@ -126,7 +126,7 @@ def test_registry_indexes_only_explicitly_listed_events(base_dir: Path) -> None:
 
 
 def test_registry_picks_up_event_only_via_explicit_trigger_override(base_dir: Path) -> None:
-    # ``issues`` is disabled by default, but an explicit trigger entry opts in.
+    # ``issues`` 默认被禁用，但一个明确的触发条目选择了加入。
     _write_agent(
         base_dir,
         "default",
@@ -204,7 +204,7 @@ def test_registry_scans_multiple_users(base_dir: Path) -> None:
 
 
 def test_registry_skips_broken_agent_config(base_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
-    # One good, one with malformed YAML.
+    # 一个好，一个有畸形 YAML.
     _write_agent(
         base_dir,
         "default",
@@ -222,7 +222,7 @@ def test_registry_skips_broken_agent_config(base_dir: Path, caplog: pytest.LogCa
 
 
 # ---------------------------------------------------------------------------
-# mtime-keyed cache
+# mtime-keyed 缓存
 # ---------------------------------------------------------------------------
 
 
@@ -242,7 +242,7 @@ def test_registry_cache_returns_same_object_on_warm_call(base_dir: Path) -> None
     )
     first = build_github_agent_registry()
     second = build_github_agent_registry()
-    assert first is second  # same object, no rebuild
+    assert first is second  # 同一对象， 不重建
     assert lookup_agents(first, "a/b", "pull_request")[0].agent.name == "alpha"
 
 
@@ -289,8 +289,8 @@ def test_registry_cache_invalidates_on_config_edit(base_dir: Path) -> None:
     first = build_github_agent_registry()
     assert {m.agent.name for m in lookup_agents(first, "a/b", "pull_request")} == {"edited"}
 
-    # Rewrite with a different repo binding and bump the mtime well past
-    # filesystem granularity so the change is observable.
+    # 重写不同的仓库绑定并撞出时间远过文
+    # 件系统颗粒性，所以变化是可观察到的。
     import os
     import time
 
@@ -308,7 +308,7 @@ def test_registry_cache_invalidates_on_config_edit(base_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Legacy shared layout ({base_dir}/agents/) for unmigrated installations
+# 未调整设施遗留共享布局({ base_dir } /agents/ )
 # ---------------------------------------------------------------------------
 
 
@@ -329,7 +329,7 @@ def test_registry_indexes_legacy_shared_agent(base_dir: Path) -> None:
     matched = lookup_agents(registry, "a/b", "pull_request")
     assert len(matched) == 1
     assert matched[0].agent.name == "shared-bot"
-    # Legacy agents are bucketed under DEFAULT_USER_ID — same as load_agent_config().
+    # 遗产智能体被桶装入下 DEFAULT_USER_ID - 与 load_agent_config().
     assert matched[0].user_id == "default"
 
 
@@ -340,7 +340,7 @@ def test_registry_per_user_entry_shadows_legacy_with_same_name(base_dir: Path) -
     the registry — the legacy row stops appearing the moment the per-user
     copy lands, and no duplicate trigger sets bleed through.
     """
-    # Different trigger set on each so we can tell which one won.
+    # 每个人的触发器都不同这样我们就能知道谁赢了
     _write_legacy_agent(
         base_dir,
         "shadowed",
@@ -353,9 +353,9 @@ def test_registry_per_user_entry_shadows_legacy_with_same_name(base_dir: Path) -
         {"name": "shadowed", "github": {"bindings": [{"repo": "user/repo", "triggers": {"pull_request": {}}}]}},
     )
     registry = build_github_agent_registry()
-    # Per-user binding wins.
+    # 用户绑定获胜。
     assert len(lookup_agents(registry, "user/repo", "pull_request")) == 1
-    # Legacy binding does not appear.
+    # 遗留物约束性没有出现。
     assert lookup_agents(registry, "legacy/repo", "pull_request") == []
 
 

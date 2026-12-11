@@ -1,4 +1,4 @@
-// Self-contained loopback browser fixture; never a deployed Gateway.
+// 自装回回回回回浏览器测试夹具。从未部署过网关。
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -50,7 +50,7 @@ try{
   await page.getByRole('heading',{name:'fixture-run · running',exact:true}).waitFor();
   const launch=await page.evaluate(()=>calls.find(c=>c.action==='launch'));
   await page.evaluate(()=>window.state='recoverable');
-  // Refresh the selected run through the existing list action.
+  // 刷新选中的运行于当前列表动作。
   await page.locator('nav button').first().click();
   await page.getByRole('button',{name:'Recover workflow',exact:true}).click();
   assert.equal(await page.evaluate(()=>calls.filter(c=>c.action==='recover').length),1);
@@ -80,7 +80,7 @@ try{
       await page.getByRole('button',{name:'Launch workflow',exact:true}).click();
     }
     await page.getByRole('heading',{name:'fixture-run · running',exact:true}).waitFor();
-    // Resubmitting unchanged accepted input also keeps its launch identity.
+    // 重新接受不变的被接受输入也保持了它的发射身份。
     await page.getByRole('button',{name:'Launch workflow',exact:true}).click();
     await page.waitForFunction(()=>!document.querySelector('button[type=submit]').disabled);
     assert.equal(await page.evaluate(()=>identities.size),1,failure);

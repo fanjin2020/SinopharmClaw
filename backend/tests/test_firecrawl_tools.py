@@ -88,8 +88,8 @@ class TestWebFetchTool:
     @pytest.mark.usefixtures("public_dns")
     @pytest.mark.anyio
     async def test_fetch_builds_client_from_the_validated_config_snapshot(self, mock_get_app_config, mock_firecrawl_cls):
-        # The endpoint screen reads the config once; a later read returning a
-        # different revision must not leak its key into the screened client.
+        # 端点屏幕读取了配置一次。后读还原了不同
+        # 的版本，不得将密钥泄露给被筛选的客户端。
         config_a = MagicMock()
         config_a.model_extra = {
             "base_url": "http://192.168.0.47:3002",
@@ -297,9 +297,9 @@ class TestPerCallClientTeardown:
         pooled = getattr(getattr(client, "_v2_client", None), "async_http_client", None)
         inner = getattr(pooled, "_client", None)
         if inner is None:
-            # The helper deliberately treats a missing or reshaped private
-            # layout as a no-op (the declared >=1.15.0 range includes such
-            # versions); skip instead of hard-asserting one locked version's
+            # 帮助者故意将缺失或重塑的私人版式当作无版
+            # (所声明的 QQ 1.1.5. 范围包括此
+            # 类版本); 跳过而不是硬塞一个锁定版本的
             # internals.
             pytest.skip("locked firecrawl-py private pool layout not present")
 
@@ -389,8 +389,8 @@ class TestFirecrawlBackendIsolation:
         assert result == "# T\n\nok"
 
 
-# `None` is itself a configured value (`max_results:` with nothing after it in YAML), so an absent key
-# needs its own sentinel — otherwise the key-present case is never built and never tested.
+# `None` 本身是一个被配置的值 `max_results:`,在 YAML 中它之后一无所
+# 获，因此一个缺出的关键需要它自己的哨兵——否则键现出的情况就永远不会被构建，也永远不会被测试。
 _OMITTED = object()
 
 

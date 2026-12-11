@@ -16,8 +16,8 @@ def _clear_langfuse_env(monkeypatch):
     for name in ("LANGFUSE_TRACING", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL", "DEER_FLOW_ENV", "ENVIRONMENT"):
         monkeypatch.delenv(name, raising=False)
     reset_tracing_config()
-    # These tests bypass route auth to exercise parsing and tracing. Model
-    # admission is covered through HTTP in test_suggestions_model_authorization.
+    # 这些测试绕行路径验证以进行剖析和追踪。模型输入通过 HTTP
+    # test_suggestions_model_authorization 中进行。
     monkeypatch.setattr(suggestions, "get_current_user_from_request", AsyncMock(return_value=SimpleNamespace()))
     monkeypatch.setattr(suggestions, "authorize_model_use", lambda *_args, **_kwargs: None)
     yield
@@ -55,7 +55,7 @@ def test_strip_think_blocks_is_case_insensitive():
 
 
 def test_strip_think_blocks_drops_unclosed_block():
-    # Reasoning models truncated at max_tokens emit an unclosed <think>.
+    # 理由模型在 max_tokens 中截断，发出一个未关闭的 " 思考 "。
     text = "<think>\nreasoning that never finished because tokens ran out"
     assert suggestions._strip_think_blocks(text) == ""
 
@@ -66,9 +66,9 @@ def test_strip_think_blocks_keeps_text_without_think():
 
 
 def test_parse_json_string_list_ignores_brackets_inside_think_block():
-    # MiniMax-M3 inlines its chain-of-thought as <think>...</think> in content
-    # (reasoning_split=false). When that reasoning contains '[' / ']', the old
-    # find('[')/rfind(']') logic grabbed the wrong span and parsing failed.
+    # MiniMax - M3 将其思维链缩入内容中的"想" /think "
+    # reasoning_split "= false ",当该推理包含"['/'"时，
+    # 旧的发现('') /rfind (''))逻辑抓住了错误的跨度并解析失败了。
     text = '<think>\nMaybe a list like ["x", "y"] could work. Let me craft 3.\n</think>\n["Q1", "Q2", "Q3"]'
     assert suggestions._parse_json_string_list(text) == ["Q1", "Q2", "Q3"]
 
@@ -79,7 +79,7 @@ def test_parse_json_string_list_strips_think_then_code_fence():
 
 
 def test_generate_suggestions_strips_inline_think_block(monkeypatch):
-    # End-to-end: model returns thinking inline followed by the JSON array.
+    # 端到端:模型返回思维内置后再取 JSON 阵列。
     req = suggestions.SuggestionsRequest(
         messages=[
             suggestions.SuggestionMessage(role="user", content="介绍深度学习"),
@@ -120,8 +120,8 @@ def test_generate_suggestions_parses_and_limits(monkeypatch):
     fake_model.ainvoke = AsyncMock(return_value=MagicMock(content='```json\n["Q1", "Q2", "Q3", "Q4"]\n```'))
     monkeypatch.setattr(oneshot_llm, "create_chat_model", lambda **kwargs: fake_model)
 
-    # Bypass the require_permission decorator (which needs request +
-    # thread_store) — these tests cover the parsing logic.
+    # 绕行 require_permission 装饰(需要请求
+    # + thread_store )——这些测试覆盖了解析逻辑。
     result = asyncio.run(suggestions.generate_suggestions.__wrapped__("t1", req, request=None, config=SimpleNamespace(suggestions=SimpleNamespace(enabled=True))))
 
     assert result.suggestions == ["Q1", "Q2", "Q3"]
@@ -199,8 +199,8 @@ def test_generate_suggestions_parses_list_block_content(monkeypatch):
     fake_model.ainvoke = AsyncMock(return_value=MagicMock(content=[{"type": "text", "text": '```json\n["Q1", "Q2"]\n```'}]))
     monkeypatch.setattr(oneshot_llm, "create_chat_model", lambda **kwargs: fake_model)
 
-    # Bypass the require_permission decorator (which needs request +
-    # thread_store) — these tests cover the parsing logic.
+    # 绕行 require_permission 装饰(需要请求
+    # + thread_store )——这些测试覆盖了解析逻辑。
     result = asyncio.run(suggestions.generate_suggestions.__wrapped__("t1", req, request=None, config=SimpleNamespace(suggestions=SimpleNamespace(enabled=True))))
 
     assert result.suggestions == ["Q1", "Q2"]
@@ -221,8 +221,8 @@ def test_generate_suggestions_parses_output_text_block_content(monkeypatch):
     fake_model.ainvoke = AsyncMock(return_value=MagicMock(content=[{"type": "output_text", "text": '```json\n["Q1", "Q2"]\n```'}]))
     monkeypatch.setattr(oneshot_llm, "create_chat_model", lambda **kwargs: fake_model)
 
-    # Bypass the require_permission decorator (which needs request +
-    # thread_store) — these tests cover the parsing logic.
+    # 绕行 require_permission 装饰(需要请求
+    # + thread_store )——这些测试覆盖了解析逻辑。
     result = asyncio.run(suggestions.generate_suggestions.__wrapped__("t1", req, request=None, config=SimpleNamespace(suggestions=SimpleNamespace(enabled=True))))
 
     assert result.suggestions == ["Q1", "Q2"]
@@ -240,8 +240,8 @@ def test_generate_suggestions_returns_empty_on_model_error(monkeypatch):
     fake_model.ainvoke = AsyncMock(side_effect=RuntimeError("boom"))
     monkeypatch.setattr(oneshot_llm, "create_chat_model", lambda **kwargs: fake_model)
 
-    # Bypass the require_permission decorator (which needs request +
-    # thread_store) — these tests cover the parsing logic.
+    # 绕行 require_permission 装饰(需要请求
+    # + thread_store )——这些测试覆盖了解析逻辑。
     result = asyncio.run(suggestions.generate_suggestions.__wrapped__("t1", req, request=None, config=SimpleNamespace(suggestions=SimpleNamespace(enabled=True))))
 
     assert result.suggestions == []
@@ -273,13 +273,13 @@ def test_generate_suggestions_returns_empty_when_disabled(monkeypatch):
 def test_get_suggestions_config():
     """Ensure the GET /config endpoint correctly returns the boolean state."""
 
-    # Test when enabled
+    # 启用时进行测试
     mock_config_true = SimpleNamespace(suggestions=SimpleNamespace(enabled=True))
     result_true = asyncio.run(suggestions.get_suggestions_config(config=mock_config_true))
     assert result_true.enabled is True
     assert result_true.max_suggestions == 3
 
-    # Test when disabled
+    # 禁用时测试
     mock_config_false = SimpleNamespace(suggestions=SimpleNamespace(enabled=False, max_suggestions=4))
     result_false = asyncio.run(suggestions.get_suggestions_config(config=mock_config_false))
     assert result_false.enabled is False

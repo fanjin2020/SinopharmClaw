@@ -28,14 +28,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from deerflow.persistence.base import Base
 
-#: Longest component values. ``channel_conversations`` already caps external ids
-#: at 128, so 255 leaves every current provider id well inside the limit.
+#:最长的组件值。 ``channel_conversations`` 已经将
+#外部的ID封住:在128,所以255个将每个电流提供方的id都留在了极限以内。
 CHANNEL_NAME_LENGTH = 64
 CHAT_ID_LENGTH = 255
 TOPIC_ID_LENGTH = 255
 THREAD_ID_LENGTH = 64
 USER_ID_LENGTH = 255
-#: ``channel_name:chat_id:topic_id`` at their maximum lengths plus separators.
+#: ``channel_name:chat_id:topic_id``,以最大长度加分取器。
 BINDING_KEY_LENGTH = CHANNEL_NAME_LENGTH + 1 + CHAT_ID_LENGTH + 1 + TOPIC_ID_LENGTH
 
 
@@ -105,12 +105,12 @@ class ChannelThreadBindingRow(Base):
     topic_id: Mapped[str | None] = mapped_column(String(TOPIC_ID_LENGTH), nullable=True)
     thread_id: Mapped[str] = mapped_column(String(THREAD_ID_LENGTH), nullable=False)
     user_id: Mapped[str] = mapped_column(String(USER_ID_LENGTH), nullable=False, default="")
-    # Epoch seconds, exactly what the JSON store recorded with ``time.time()``.
+    # Epoch秒， 确切的 JSON 商店记录的 ``time.time()``.
     created_at: Mapped[float] = mapped_column(Double, nullable=False)
     updated_at: Mapped[float] = mapped_column(Double, nullable=False)
 
     __table_args__ = (
         PrimaryKeyConstraint("key", name="pk_channel_thread_bindings"),
-        # Serves ``list_entries(channel_name)``; the prefix ``remove`` walks the primary key.
+        # 服务 ``list_entries(channel_name)``;前缀 ``remove`` 走出主键。
         Index("ix_channel_thread_bindings_channel_chat", "channel_name", "chat_id"),
     )

@@ -12,7 +12,7 @@ export async function loadSuggestionsConfig(): Promise<SuggestionsConfigResponse
   const response = await fetch(`${getBackendBaseURL()}/api/suggestions/config`);
   if (!response.ok) {
     if (response.status === 404) {
-      // Fallback to true if the backend is older
+      // 回退至 true 如果后端更老
       return { enabled: true, max_suggestions: DEFAULT_MAX_SUGGESTIONS };
     }
     throw new Error(

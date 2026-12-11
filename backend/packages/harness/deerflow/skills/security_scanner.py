@@ -39,7 +39,7 @@ def _resolve_fail_closed(app_config: AppConfig | None) -> bool:
 def _extract_json_object(raw: str) -> dict | None:
     raw = raw.strip()
 
-    # Strip markdown code fences (```json ... ``` or ``` ... ```)
+    # 脱去标记码栅栏 ```json... ``` 或 ```... ```
     fence_match = re.match(r"^```(?:json)?\s*\n?(.*?)\n?\s*```$", raw, re.DOTALL)
     if fence_match:
         raw = fence_match.group(1).strip()
@@ -49,7 +49,7 @@ def _extract_json_object(raw: str) -> dict | None:
     except json.JSONDecodeError:
         pass
 
-    # Brace-balanced extraction with string-awareness
+    # 带字符串意识的 brace- 均衡取出
     start = raw.find("{")
     if start == -1:
         return None
@@ -133,15 +133,15 @@ async def scan_skill_content(
         model = create_chat_model(name=model_name, **model_kwargs) if model_name else create_chat_model(**model_kwargs)
         invoke_config: dict[str, Any] = {"run_name": "security_agent"}
         if attach_tracing:
-            # Standalone callers own the trace root, so they must inject their own
-            # Langfuse attribution -- the other half of the standalone pattern that
-            # already attaches model-level callbacks here (attach_tracing default),
-            # mirroring oneshot_llm.run_oneshot_llm / MemoryUpdater / the goal
-            # evaluator (see the Tracing System INVARIANT in backend/AGENTS.md).
-            # In-graph callers pass attach_tracing=False: the graph root already
-            # lifts session/user attribution, so injecting here is inert at best
-            # and diverges from that documented split. thread_id=None because the
-            # skill-moderation call is not thread-scoped (same as oneshot_llm).
+            # 独立呼叫者拥有微量根，因此他们必须注入自己的Langfuse归属—
+            # —已经在此附加了模型级回调 attach_tracing 默认),
+            # 镜像 oneshot_llm. run_oneshot_llm
+            # / MemoryUpdater /目标评价员(见后端/
+            # AGENTS.md 中追踪系统 INVARIANT )的另外一半独立模式。
+            # 书法中书法家通过 attach_tracing = False:
+            # 图根已经解除会话/用户归属，所以此处的注射充其量是惰性的，
+            # 与有记载的分法不同。 thread_id = None,因
+            # 为技能调用没有线程范围(同 oneshot_llm 一样).
             inject_langfuse_metadata(
                 invoke_config,
                 thread_id=None,

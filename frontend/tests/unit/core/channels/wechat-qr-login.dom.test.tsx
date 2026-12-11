@@ -278,7 +278,7 @@ it.each([
     rs.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     rs.mocked(pollWechatQRLogin)
       .mockResolvedValueOnce({ ...session, status: "verification_required" })
-      // Backend wait/redirect responses after submission normalize to scanned.
+      // 后端在提交时正常化后等待/定向回复进行扫描。
       .mockResolvedValueOnce({ ...session, status: "scanned" })
       .mockResolvedValueOnce({
         ...session,
@@ -308,7 +308,7 @@ it.each([
 
     for (let call = 3; call <= 5; call++) {
       await act(() => rs.advanceTimersByTimeAsync(1500));
-      // The server retains the submitted code; the browser need not resend it.
+      // 服务器保留已提交的代码。浏览器不需要再重新发送。
       expect(pollWechatQRLogin).toHaveBeenNthCalledWith(
         call,
         "session-1",

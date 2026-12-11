@@ -11,8 +11,8 @@ import {
 import { enUS } from "@/core/i18n/locales/en-US";
 import type { AgentThread } from "@/core/threads/types";
 
-// The source conversation belongs to a custom agent; metadata.agent_name is
-// what the sidebar's thread list carries for it.
+// 源头对话属于一种习惯智能体。
+// metadata.agent_name 是侧边栏会话列表中包含的。
 const threads = [
   {
     thread_id: "t-current",
@@ -40,14 +40,14 @@ rs.mock("@/core/i18n/hooks", () => ({
   }),
 }));
 
-// The transcript body is not under test; stubbing the markdown pipeline also
-// avoids its first-render suspension.
+// 记录器的机体没有经过测试。抽取
+// 打压下输管也避免了它的先发悬浮。
 rs.mock("@/components/workspace/messages/markdown-content", () => ({
   MarkdownContent: () => null,
 }));
 
 beforeAll(() => {
-  // cmdk measures its list and scrolls the active item; happy-dom has neither.
+  // cmdk 测量它的列表并滚动活动项。快乐度没有。
   class ResizeObserverStub {
     observe = rs.fn();
     unobserve = rs.fn();
@@ -68,7 +68,7 @@ afterEach(cleanup);
 
 describe("conversation reference picker-to-transcript flow", () => {
   it("links the transcript chip to a custom-agent source conversation", () => {
-    // 1. Select the custom-agent conversation in the picker.
+    // 1. 在拾取器中选择自定义代理对讲。
     let selected: ConversationReference | undefined;
     render(
       <ConversationReferenceList
@@ -87,7 +87,7 @@ describe("conversation reference picker-to-transcript flow", () => {
       agentName: "writer",
     });
 
-    // 2. The send path stores the display-only metadata on the human message.
+    // 2. 发送路径只存储了人类信息上的显示元数据。
     const message = {
       id: "human-1",
       type: "human",
@@ -95,7 +95,7 @@ describe("conversation reference picker-to-transcript flow", () => {
       additional_kwargs: buildConversationReferenceMetadata([selected!]),
     } as unknown as Message;
 
-    // 3. The transcript chip routes back to the custom-agent conversation.
+    // 3. 记录片的路线回自定义代理谈话。
     cleanup();
     render(
       <MessageListItem

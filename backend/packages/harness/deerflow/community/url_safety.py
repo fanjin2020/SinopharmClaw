@@ -27,8 +27,8 @@ def safe_public_result_url(value: object) -> str:
         return ""
     if parsed.scheme not in {"http", "https"} or not parsed.netloc or not host:
         return ""
-    # IDNA clients treat these Unicode label separators as ASCII dots. Screen
-    # the normalized host so an IP literal cannot masquerade as a DNS name.
+    # IDNA 客户端将这些Unicode标签分隔器当作 ASCII 点来对待。
+    # Screen 已规范化的主机，所以 IP literal不能假扮为 DNS 名。
     host = host.translate(_IDNA_DOT_TRANSLATION).lower().rstrip(".")
     if not host or host in _BLOCKED_HOSTNAMES or host.endswith(".localhost"):
         return ""

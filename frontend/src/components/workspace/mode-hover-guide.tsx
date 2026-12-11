@@ -53,7 +53,7 @@ export function ModeHoverGuide({
 }: {
   mode: AgentMode;
   children: React.ReactNode;
-  /** When true, tooltip shows "ModeName: Description". When false, only description. */
+  /** 当 true,工具提示显示" ModeName:描述". 当 false,仅说明。 */
   showTitle?: boolean;
 }) {
   const { t } = useI18n();

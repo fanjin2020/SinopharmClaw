@@ -20,7 +20,7 @@ _CLIENT_CONTEXT_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
 _MAX_CLIENT_CONTEXT_ITEMS = 32
 _MAX_CLIENT_NAME_LENGTH = 80
 _MAX_CLIENT_VALUE_LENGTH = 200
-# JavaScript's Number.MAX_SAFE_INTEGER: JSON integers are otherwise unbounded.
+# JavaScript ' Number.MAX_SAFE_INTEGER: JSON 整数在其他方面是无约束的。
 _MAX_CLIENT_INTEGER = 2**53 - 1
 
 
@@ -46,8 +46,8 @@ def _clean_key(value: Any) -> str | None:
 def _clean_text(value: Any, *, max_length: int = _MAX_CLIENT_VALUE_LENGTH) -> str | None:
     if not isinstance(value, str):
         return None
-    # Collapse all whitespace so client-provided values cannot introduce
-    # prompt structure by adding line breaks or tags across lines.
+    # 折叠所有白空格，所以客户端提供的值不能通
+    # 过添加行间断接或横行标记来引入快取结构。
     text = " ".join(value.split())
     if not text:
         return None

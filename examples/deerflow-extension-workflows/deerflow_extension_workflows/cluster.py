@@ -36,8 +36,8 @@ class Cluster:
         try:
             yield
         finally:
-            # Unknown admission/outcome retains its cluster reservation. Losing
-            # an execution lease must never make a possibly live child free.
+            # 未知的入住/结果保留了集群保留。 失去执
+            # 行租赁绝不能让一个可能活生生的孩子免费。
             if self.slot_releasable(row) and not entry.get("lease_lost"):
                 await asyncio.to_thread(self.store.release_slot, owner, record, row["step_id"])
 
@@ -67,8 +67,8 @@ class Cluster:
         except asyncio.CancelledError:
             raise
         except Exception:
-            # Fail closed on loss of contact too. The durable epoch, checked by
-            # every write and host admission, is the authority, not this signal.
+            # 失败时拒绝访问由每个写作和主机录入
+            # 的持久时代是权威，而不是这个信号。
             entry["lease_lost"] = True
             entry["fault"] = "Workflow execution lease lost"
             entry["cancel"].set()

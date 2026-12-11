@@ -16,9 +16,9 @@ import {
 
 interface GatewayOfflineBannerProps {
   /**
-   * True when the server-side auth probe at `/api/v1/auth/me` could not
-   * reach the gateway. The banner stays mounted until a client-side probe
-   * confirms the gateway is healthy and `user` becomes populated.
+   * 当服务器侧方 `/api/v1/auth/me` 的认
+   * 证探测器无法到达网关时 True,旗帜会被挂起，直到客户
+   * 侧的探测器确认网关健康， `user` 人流增加为止。
    */
   gatewayUnavailable: boolean;
 }
@@ -29,20 +29,20 @@ export function GatewayOfflineBanner({
   const { t } = useI18n();
   const { user, applyUser, refreshUser, logout } = useAuth();
   const authScope = useContext(AuthQueryScopeContext);
-  // Guard against piling up probe calls while the gateway is still slow.
+  // 防堵堆积探测器呼叫此时网关仍然缓慢
   const inFlightRef = useRef(false);
-  // Count consecutive 401s so we can distinguish "transient warm-up 401"
-  // from "session actually expired" and avoid lying with the banner.
+  // 连续计算401个，这样我们就可以区分"短暂的暖和
+  // 401"和"实际过期的会话",并避免与横幅相会而躺。
   const authFailuresRef = useRef(0);
 
   useEffect(() => {
     if (!gatewayUnavailable) return;
-    // Logout from unknown auth keeps user=null, but changes this scope.
+    // 从未知的 autr 中日志保存用户= null,但更改了这个范围。
     if (authScope === null) return;
-    // Once AuthProvider has a user again the banner has served its
-    // purpose; tear down the polling so we don't keep probing every 10s
-    // for the entire lifetime of the page (gatewayUnavailable is a
-    // server-rendered prop and stays true until a full reload).
+    // 一次 AuthProvider 旗子又有一个用户达
+    // 到了目的拆掉投票这样我们就不会在页面的整个寿命里每
+    // 10次调查一次gatewayUnavailable
+    // 是服务器上交的道具，并保留 true 直至满载。
     if (user !== null) return;
     let disposed = false;
 
@@ -57,9 +57,9 @@ export function GatewayOfflineBanner({
           credentials: "include",
           cache: "no-store",
         });
-        // Reuse the probe's own response body instead of triggering a
-        // second /auth/me request via refreshUser() — halves the recovery
-        // burst against an already-struggling gateway.
+        // 重新使用探测器自己的响应机体，而不是通过
+        // refreshUser ()触发第二次 /auth/me
+        // 请求——将已经被阻断的网关的回收破损减半。
         if (res.ok) {
           try {
             const data = await res.json();
@@ -91,7 +91,7 @@ export function GatewayOfflineBanner({
         return;
       }
       if (action.type === "delegate-refresh") {
-        // Hand off to AuthProvider, which on 401 will /login-redirect.
+        // 交给 AuthProvider,401会 /login-redirect.
         authFailuresRef.current = 0;
         await refreshUser();
         return;

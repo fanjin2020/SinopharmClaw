@@ -32,8 +32,8 @@ def base_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     from deerflow.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
-    # Each test uses a fresh tmp_path, so the registry's mtime cache from
-    # a prior test would short-circuit the scan and return [] — drop it.
+    # 每次测试都使用新鲜 tmp_path,所以注册处从先前
+    # 测试中取出的时间缓存会短路扫描并返回[-]-将其放下。
     from app.gateway.github.registry import _invalidate_cache
 
     _invalidate_cache()
@@ -105,10 +105,10 @@ async def test_fanout_redelivery_progresses_beyond_queue_sized_prefix(base_dir: 
         await asyncio.wait_for(bus.join_inbound(), timeout=1)
         assert len(handled) == 2
 
-        # The same delivery id republishes the already-admitted prefix, which
-        # the manager dedupe consumes quickly. The scheduling handoff in
-        # publish_inbound lets the worker do that before the next admission,
-        # so the previously starved suffix reaches the queue on this retry.
+        # 同样的交付id重排了已经获得的前缀，管理者去
+        # dupe快速地消耗了它。 调度在
+        # publish_inbound 中让工人在下次录取之前完成，
+        # 所以之前被饿死的后缀在这个重试中会到达队列。
         result = await fanout_event(bus, "pull_request", "delivery-over-capacity", payload)
         await asyncio.wait_for(bus.join_inbound(), timeout=1)
 
@@ -119,7 +119,7 @@ async def test_fanout_redelivery_progresses_beyond_queue_sized_prefix(base_dir: 
 
 
 # ---------------------------------------------------------------------------
-# Bot-loop prevention — per-agent self-event gate
+# 瓶子跑道预防——每名特工自发出入口
 # ---------------------------------------------------------------------------
 
 
@@ -185,11 +185,11 @@ async def test_self_event_skips_the_owning_agent_only(base_dir: Path) -> None:
         "sender": {"login": "llm-gateway-ai[bot]"},
     }
     result = await fanout_event(bus, "issue_comment", "del-self", payload)
-    # Reviewer matched but skipped — sender is its own identity.
+    # 审阅员匹配但跳过——发送者是其自身身份。
     assert "reviewer-llm-gateway" in result["matched_agents"]
     assert "reviewer-llm-gateway" not in result["fired_agents"]
     assert any(s["agent"] == "reviewer-llm-gateway" and s["reason"] == "self_event" for s in result["skipped"])
-    # Coder fires — same event, different self-identity.
+    # 代码火——同事相克，自相异相。
     assert "coding-llm-gateway" in result["fired_agents"]
     messages = await _drain(bus)
     assert len(messages) == 1
@@ -255,7 +255,7 @@ async def test_agent_name_is_only_a_fallback_when_no_explicit_identity_is_set(ba
     operator gave us nothing more specific.
     """
     bus = MessageBus()
-    # Agent named ``reviewer`` with an explicit bot_login that differs.
+    # 智能体命名为 ``reviewer``,并有区别的明文 bot_login.
     _write_agent(
         base_dir,
         "default",
@@ -273,7 +273,7 @@ async def test_agent_name_is_only_a_fallback_when_no_explicit_identity_is_set(ba
             },
         },
     )
-    # Real human user with login ``reviewer`` opens a PR.
+    # 登录 ``reviewer`` 的真人用户打开了 a PR.
     payload = {
         "action": "opened",
         "pull_request": {"number": 1, "user": {"login": "reviewer"}, "title": "Fix typo", "body": ""},
@@ -281,8 +281,8 @@ async def test_agent_name_is_only_a_fallback_when_no_explicit_identity_is_set(ba
         "sender": {"login": "reviewer"},
     }
     result = await fanout_event(bus, "pull_request", "del-collision", payload)
-    # The agent must fire — the human's login collides with the agent
-    # directory name, but ``bot_login`` is the only true self-identity.
+    # 电话智能体人类的登录与智能体目录名称，但
+    # ``bot_login`` 是唯一一个 true 自我认同
     assert result["fired_agents"] == ["reviewer"]
     assert result["skipped"] == []
 
@@ -319,7 +319,7 @@ async def test_agent_name_fallback_still_works_with_no_explicit_identity(base_di
 
 
 # ---------------------------------------------------------------------------
-# Events without targets
+# 无目标的事件
 # ---------------------------------------------------------------------------
 
 
@@ -333,7 +333,7 @@ async def test_ping_returns_no_target(base_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# No matching agents
+# 无匹配智能体
 # ---------------------------------------------------------------------------
 
 
@@ -373,7 +373,7 @@ async def test_matching_agent_for_different_repo_skips(base_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Happy paths
+# 快乐的路
 # ---------------------------------------------------------------------------
 
 
@@ -418,8 +418,8 @@ async def test_pull_request_opened_fires_and_publishes(base_dir: Path) -> None:
     msg = messages[0]
     assert msg.channel_name == "github"
     assert msg.chat_id == "zhfeng/llm-gateway"
-    # topic_id pairs the PR number with the agent name so the
-    # ChannelStore key separates per-agent threads on the same PR.
+    # topic_id 双对 PR 编号，带有智能体名字是这样
+    # ChannelStore 键按每名代理人分开会话同样的 PR.
     assert msg.topic_id == "7:reviewer"
     assert msg.user_id == "zhfeng"
     assert msg.owner_user_id == "default"
@@ -431,12 +431,12 @@ async def test_pull_request_opened_fires_and_publishes(base_dir: Path) -> None:
     assert gh["installation_id"] == 1234
     assert gh["event"] == "pull_request"
     assert gh["delivery_id"] == "del-abc"
-    # recursion_limit defaults to None when the agent doesn't set one;
-    # ChannelManager._resolve_run_params falls back to the channel default
-    # (250) in that case.
+    # recursion_limit 默认为 None 当智能体还没设置一个;
+    # ChannelManager._resolve_run_params
+    # 回到了该情况下的频道默认值(250).
     assert gh["recursion_limit"] is None
-    # Deterministic thread id is surfaced as preferred_thread_id so the
-    # manager's first-create path pins the LangGraph thread to it.
+    # 定型会话id被浮出水面为 preferred_thread_id,
+    # 因此管理者最早创造出的道路将 LangGraph 会话钉入了它。
     assert msg.metadata["preferred_thread_id"] == gh["thread_id"]
     assert msg.metadata["preferred_thread_id"]  # non-empty
 
@@ -572,7 +572,7 @@ async def test_require_mention_uses_bot_login_when_trigger_omits_mention_login(b
     _write_agent(
         base_dir,
         "default",
-        "coder",  # agent directory name differs from the App's bot handle
+        "coder",  # 智能体目录名称与App的bot 手柄不同
         {
             "name": "coder",
             "github": {
@@ -580,8 +580,8 @@ async def test_require_mention_uses_bot_login_when_trigger_omits_mention_login(b
                 "bindings": [
                     {
                         "repo": "a/b",
-                        # No per-trigger mention_login override — the
-                        # default fallback path is what is under test.
+                        # 没有被一次触发 mention_login
+                        # 的超接——默认回退路径是正在测试的。
                         "triggers": {"issue_comment": {"require_mention": True}},
                     }
                 ],
@@ -589,7 +589,7 @@ async def test_require_mention_uses_bot_login_when_trigger_omits_mention_login(b
         },
     )
 
-    # Mentioning the configured bot_login should fire the agent.
+    # 提到配置的 bot_login 应该发射智能体。
     mention_payload = {
         "action": "created",
         "issue": {"number": 7, "pull_request": {"url": "..."}},
@@ -602,8 +602,8 @@ async def test_require_mention_uses_bot_login_when_trigger_omits_mention_login(b
     drained = await _drain(bus)
     assert len(drained) == 1
 
-    # Mentioning the agent's directory name (the previous fallback) must
-    # NOT fire — that was the exact misbehaviour reported.
+    # 提到智能体的目录名称(前作回退)必须
+    # NOT 起火——这是所报道的准确的不当行为。
     bus_2 = MessageBus()
     dirname_payload = {
         **mention_payload,
@@ -630,7 +630,7 @@ async def test_require_mention_falls_back_to_agent_name_when_no_bot_login(base_d
         {
             "name": "assistant",
             "github": {
-                # No bot_login here.
+                # 号 bot_login 于此。
                 "bindings": [
                     {
                         "repo": "a/b",
@@ -652,7 +652,7 @@ async def test_require_mention_falls_back_to_agent_name_when_no_bot_login(base_d
 
 
 # ---------------------------------------------------------------------------
-# Operator-set default mention login (R8 — channels.github.default_mention_login)
+# 操作员设置默认提及登录 R8 - channels.github.default_mention_login
 # ---------------------------------------------------------------------------
 
 
@@ -677,7 +677,7 @@ async def test_operator_default_mention_login_used_when_agent_omits_bot_login(ba
         {
             "name": "coder",
             "github": {
-                # No bot_login — exercises the operator-default branch.
+                # 编号 bot_login -练习操作员-默认分支。
                 "bindings": [
                     {"repo": "a/b", "triggers": {"issue_comment": {"require_mention": True}}},
                 ],
@@ -703,7 +703,7 @@ async def test_operator_default_mention_login_used_when_agent_omits_bot_login(ba
     assert result["fired_agents"] == ["coder"], result
 
     # @coder (the agent-name last-resort fallback) must NOT fire when an
-    # operator default is configured — the operator's intent wins.
+    # 操作员默认配置——操作员的意图取胜。
     bus_2 = MessageBus()
     skip_payload = {
         **fire_payload,
@@ -737,7 +737,7 @@ async def test_agent_bot_login_outranks_operator_default(base_dir: Path) -> None
         {
             "name": "reviewer",
             "github": {
-                "bot_login": "reviewer-bot",  # per-agent identity
+                "bot_login": "reviewer-bot",  # 代理身份
                 "bindings": [
                     {"repo": "a/b", "triggers": {"issue_comment": {"require_mention": True}}},
                 ],
@@ -745,7 +745,7 @@ async def test_agent_bot_login_outranks_operator_default(base_dir: Path) -> None
         },
     )
 
-    # The operator default is set, but per-agent bot_login wins.
+    # 操作员默认设定，但每名代理 bot_login 获胜。
     fire_payload = {
         "action": "created",
         "issue": {"number": 7, "pull_request": {"url": "..."}},
@@ -762,8 +762,8 @@ async def test_agent_bot_login_outranks_operator_default(base_dir: Path) -> None
     )
     assert result["fired_agents"] == ["reviewer"], result
 
-    # Mentioning the operator default while the agent has its own bot_login
-    # must NOT fire — the operator default is irrelevant here.
+    # 提及操作员默认，而智能体本身 bot_login
+    # 必须 NOT 起火——操作员默认在此无关紧要。
     bus_2 = MessageBus()
     miss_payload = {
         **fire_payload,
@@ -797,7 +797,7 @@ async def test_trigger_mention_login_outranks_operator_default(base_dir: Path) -
                 "bindings": [
                     {
                         "repo": "a/b",
-                        # Per-trigger override — most specific wins.
+                        # 被触发者超常——最具体的赢家。
                         "triggers": {
                             "issue_comment": {
                                 "require_mention": True,
@@ -859,7 +859,7 @@ async def test_operator_default_blank_string_treated_as_none(base_dir: Path) -> 
         "repository": {"full_name": "a/b"},
         "sender": {"login": "alice"},
     }
-    # Whitespace-only operator default → fall through to agent.name.
+    # 白空独接操作员默认 ~ 掉入到 agent.name.
     result = await fanout_event(
         bus,
         "issue_comment",
@@ -893,7 +893,7 @@ async def test_bot_login_whitespace_only_treated_as_none(base_dir: Path) -> None
         {
             "name": "assistant",
             "github": {
-                "bot_login": "   ",  # whitespace-only — must be treated as unset
+                "bot_login": "   ",  # 仅白空格——必须作为未设置处理
                 "bindings": [
                     {"repo": "a/b", "triggers": {"issue_comment": {"require_mention": True}}},
                 ],
@@ -907,7 +907,7 @@ async def test_bot_login_whitespace_only_treated_as_none(base_dir: Path) -> None
         "repository": {"full_name": "a/b"},
         "sender": {"login": "alice"},
     }
-    # Whitespace-only bot_login → falls through to the agent.name fallback.
+    # 白相间-只 bot_login -倒入 agent.name -回退。
     result = await fanout_event(bus, "issue_comment", "del-blank-bot-login", payload)
     assert result["fired_agents"] == ["assistant"], result
 
@@ -932,14 +932,14 @@ async def test_trigger_mention_login_whitespace_only_treated_as_none(base_dir: P
         {
             "name": "coder",
             "github": {
-                "bot_login": "deerflow-bot",  # the real, working fallback handle
+                "bot_login": "deerflow-bot",  # 实际操作的回退手柄
                 "bindings": [
                     {
                         "repo": "a/b",
                         "triggers": {
                             "issue_comment": {
                                 "require_mention": True,
-                                "mention_login": "   ",  # whitespace-only — must be treated as unset
+                                "mention_login": "   ",  # 仅白空格——必须作为未设置处理
                             }
                         },
                     },
@@ -954,13 +954,13 @@ async def test_trigger_mention_login_whitespace_only_treated_as_none(base_dir: P
         "repository": {"full_name": "a/b"},
         "sender": {"login": "alice"},
     }
-    # Whitespace-only trigger.mention_login → falls through to github.bot_login.
+    # 白地-只 trigger.mention_login _ github.bot_login _(倒入).
     result = await fanout_event(bus, "issue_comment", "del-blank-trigger-mention", payload)
     assert result["fired_agents"] == ["coder"], result
 
 
 # ---------------------------------------------------------------------------
-# Multiple agents
+# 多重智能体
 # ---------------------------------------------------------------------------
 
 
@@ -994,7 +994,7 @@ async def test_multiple_agents_on_same_repo_event(base_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Registry scan stays off the event loop
+# 登记册扫描不包含事件循环
 # ---------------------------------------------------------------------------
 
 
@@ -1042,7 +1042,7 @@ async def test_fanout_offloads_registry_scan_to_thread(base_dir: Path, monkeypat
 
 
 # ---------------------------------------------------------------------------
-# Per-agent thread separation
+# 人均剂分会话
 # ---------------------------------------------------------------------------
 
 
@@ -1097,19 +1097,19 @@ async def test_coder_and_reviewer_on_same_pr_get_distinct_threads(base_dir: Path
 
     coder, reviewer = by_agent["coder"], by_agent["reviewer"]
 
-    # Distinct LangGraph threads.
+    # 相分 LangGraph 会话。
     assert coder.metadata["preferred_thread_id"] != reviewer.metadata["preferred_thread_id"]
-    # Distinct store rows (manager keys on (channel_name, chat_id, topic_id)).
+    # 区分的存储行(管理键在 channel_name, chat_id, topic_id ).
     assert coder.topic_id != reviewer.topic_id
     assert coder.topic_id == "7:coder"
     assert reviewer.topic_id == "7:reviewer"
-    # Each metadata mirrors its own thread id.
+    # 每元数据一一照出自相会话id.
     assert coder.metadata["preferred_thread_id"] == coder.metadata["github"]["thread_id"]
     assert reviewer.metadata["preferred_thread_id"] == reviewer.metadata["github"]["thread_id"]
 
 
 # ---------------------------------------------------------------------------
-# Inbound dedupe identity — redelivery / replay protection
+# 入境去都身份——再交付/再玩保护
 # ---------------------------------------------------------------------------
 
 
@@ -1142,12 +1142,12 @@ async def test_delivery_id_populates_inbound_dedupe_identity(base_dir: Path) -> 
     await fanout_event(bus, "pull_request", "del-abc", payload)
     (msg,) = await _drain(bus)
 
-    # Workspace id: the manager fails closed without one; repo is stable + unique.
+    # 工作空间 id: 管理器没有一台闭塞。 仓库是稳定的+独有。
     assert msg.workspace_id == "zhfeng/llm-gateway"
-    # Stable per-(delivery, user, agent) message id the manager keys dedupe
-    # on, read from the top level of metadata (not the nested ``github``
-    # block). ``user_id`` here is "default" — the owning user this agent
-    # config lives under.
+    # 平稳的 per-( 交付， 用户， 智能体) 消息 id
+    # 管理器键去dupe上， 从顶层读取元数据 (不是被嵌
+    # 入的 ``github`` 块). ``user_id``
+    # 这里有"默认"—— 拥有的用户此智能体配置活在下面。
     assert msg.metadata["message_id"] == "del-abc:default:reviewer"
 
 
@@ -1178,11 +1178,11 @@ async def test_dedupe_identity_stable_across_redelivery_and_distinct_per_agent(b
     redelivery = await _ids("del-1")
     second = await _ids("del-2")
 
-    # Per-agent within one delivery: distinct, so neither agent is dropped.
+    # 一次性交货内的代理人:是不同的，因此两个智能体都没有被放弃。
     assert first["coder"] != first["reviewer"]
-    # Redelivery of the same GUID: identical per agent (manager will dedupe).
+    # 重发同 GUID:每智能体一模一样(经理会去除去".
     assert redelivery == first
-    # New delivery: every id changes, so both agents fire again.
+    # 新快递:每张ID都会改变，所以两者智能体都再次起火。
     assert second["coder"] != first["coder"]
     assert second["reviewer"] != first["reviewer"]
 
@@ -1231,14 +1231,14 @@ async def test_dedupe_identity_distinguishes_same_agent_name_across_users(base_d
     by_owner = {m.owner_user_id: m for m in messages}
     assert set(by_owner) == {"alice", "bob"}
 
-    # The dedupe id must differ even though the agent name is identical —
-    # otherwise the two users' fan-out messages are indistinguishable to
-    # the manager's dedupe.
+    # 被去dupe id必须不同，即使智能
+    # 体名称相同——否则两个用户的粉丝出局
+    # 消息与管理器去dupe是无法区分的。
     assert by_owner["alice"].metadata["message_id"] != by_owner["bob"].metadata["message_id"]
 
-    # Prove the actual observable consequence, not just that the raw ids
-    # differ: neither user's message is treated as a duplicate of the
-    # other inside the same ChannelManager dedupe window.
+    # 证明实际可观测的后果，而不仅仅是原始的ID不同:
+    # 两个用户的訊息都作为同一 ChannelManager
+    # 去dupe窗口内另一个的复制品处理。
     from app.channels.manager import ChannelManager
     from app.channels.store import JsonChannelStore
 
@@ -1289,32 +1289,32 @@ async def test_missing_delivery_header_leaves_dedupe_open(base_dir: Path) -> Non
 
 
 # ---------------------------------------------------------------------------
-# Redundant review-comment fan-out suppression (issue #4121, narrower slice)
+# 重复审查-评论扇出式压制(问题#4121,更窄的片段)
 #
-# GitHub fires one `pull_request_review_comment` webhook per inline comment
-# attached to a review submission, IN ADDITION to the single
-# `pull_request_review` event for the review as a whole. A bot reviewer like
-# CodeRabbit routinely leaves 20-30 inline comments per review, so this
-# floods the webhook with near-duplicate deliveries that carry nothing the
-# agent doesn't already have -- it fetches every inline comment itself (via
-# `gh api`) when it processes the parent `pull_request_review` event. Each
-# such companion comment carries `pull_request_review_id` and (unless it is
-# itself a reply within an existing thread) no `in_reply_to_id`.
+# GitHub 发射一发 `pull_request_review_comment`
+# Webhook 审评材料所附的内在评论， IN ADDITION
+# 改为单曲 `pull_request_review` 用于整个审查
+# 的机器人审查员。 CodeRabbit 通常每一次审查都会留下20-30
+# 个内含的评论，所以这次洪水 Webhook 几乎重复的交货，但无任何物品
+# 智能体还没有-- 它处理父事件 `pull_request_review`
+# 时会获取每条内在评论(通过 `gh api` ) 本身， 每一个此
+# 类同僚评论都包含 `pull_request_review_id` 和(
+# 除非它本身就是现有会话第 `in_reply_to_id` 号的答复)。
 #
-# PR #4131 review (willem-bd, zhfeng -- "Request changes"): the first cut of
-# this filter suppressed every such companion comment unconditionally,
-# before the registry lookup / per-agent loop even ran. That is only safe
-# for a binding that ALSO subscribes to `pull_request_review` on the same
-# repo -- it has its own path to the review content, via
-# `_pr_review_prompt`, so the companion comment is genuinely redundant for
-# it. A binding that subscribes to `pull_request_review_comment` ALONE
-# never receives the parent review event at all (events are opt-in per
-# binding, see `triggers.py`), so the parent event was never a substitute
-# for it in the first place -- suppressing the companion comment too would
-# silently drop the entire review submission's inline content for that
-# binding, with no recovery path. The filter is now applied per matched
-# binding: it only suppresses when that SAME binding also has its own
-# `pull_request_review` trigger configured for this repo.
+# PR #4131 评论(willem-bd,zhfeng --
+# -- "要求更改"):这个过滤器的第一剪接在注册查询/每条代理环
+# 甚至运行之前，无条件压制了每一个这样的附带评论。对于一个 ALSO
+# 同样仓库订阅 `pull_request_review` 的约
+# 束来说，这是唯一安全的 -- -- 它有自己的审查内容路径，通过
+# `_pr_review_prompt`,因此，该伴评对它来说是
+# 真正多余的。一个订阅的绑定符 `pull_request_review_comment`
+# ALONE 从未收到过母审查事件(
+# 事件是选择输入的， 包含在绑定中， 参见 `triggers.py`)
+# ,所以母事件从来就没有替代过它——压制伴者的评论也会
+# 默不作声地将整个审查呈件的内含内容降为约束，没有
+# 恢复路径。现在每个匹配的约束都应用过滤器:它只有在
+# 约束 SAME 也拥有它自己的
+# `pull_request_review` 触发器时仓库才被压制。
 # ---------------------------------------------------------------------------
 
 
@@ -1343,9 +1343,9 @@ async def test_review_comment_companion_to_review_is_suppressed(base_dir: Path) 
                     {
                         "repo": "a/b",
                         "triggers": {
-                            # Dual-subscribed: this binding also listens for
-                            # the parent review event, so it has its own
-                            # path to the review's content.
+                            # 双订阅:此绑定也为母审
+                            # 查事件收听，因此它有
+                            # 自己对审查内容的路径。
                             "pull_request_review": {},
                             "pull_request_review_comment": {"require_mention": False},
                         },
@@ -1367,11 +1367,11 @@ async def test_review_comment_companion_to_review_is_suppressed(base_dir: Path) 
         "sender": {"login": "coderabbitai[bot]"},
     }
     result = await fanout_event(bus, "pull_request_review_comment", "del-storm-1", payload)
-    # The binding-scoped gate runs inside the per-agent loop (after the
-    # registry lookup), so the agent DOES show up as matched -- it just
-    # doesn't fire. This is more informative than the old global early
-    # return (which reported `matched_agents: []` even when an agent would
-    # have matched -- PR #4131 review, zhfeng's "Minor" observability note).
+    # 装订的有镜的门在每代理环内运行(在登记查询之后),所以
+    # 智能体 DOES 显示为匹配的--它不会开火。这比全球早
+    # 期的旧回归(它报告说， `matched_agents: []`
+    # 即便当智能体本来是匹配的... PR #
+    # 4131 评， zhfeng"minor"的可观察性说明。
     assert result["matched_agents"] == ["reviewer"], result
     assert result["fired_agents"] == [], result
     assert any(s["agent"] == "reviewer" and s["reason"] == "redundant_review_comment" for s in result["skipped"]), result
@@ -1408,7 +1408,7 @@ async def test_review_comment_only_binding_not_suppressed(base_dir: Path) -> Non
                 "bindings": [
                     {
                         "repo": "a/b",
-                        # Single-subscribed: NO `pull_request_review` trigger.
+                        # 单订阅者: NO `pull_request_review` 启动。
                         "triggers": {"pull_request_review_comment": {"require_mention": False}},
                     }
                 ],
@@ -1604,25 +1604,25 @@ async def test_issue_comment_unaffected_by_review_comment_filter(base_dir: Path)
 
 
 # ---------------------------------------------------------------------------
-# require_mention conditional-delivery gap (PR #4131 review, Medium + Minor
-# findings, willem-bd -- second review round, against the per-binding gate
-# above which already shipped in response to the FIRST round)
+# require_mention 有条件交付差距(
+# PR #4131 第二轮审查，针对已根据《公约》第
+# 2条发运的每道装有约束力大门， FIRST 圆)
 #
-# The per-binding gate's premise is that a binding also registered for
-# `pull_request_review` on this repo has an independent path to the review
-# content, so its companion comments are genuinely redundant for it. That
-# premise only holds if the review event is GUARANTEED to fire. If the
-# binding's `pull_request_review` trigger itself has `require_mention:
-# true`, the review event can be silently dropped by its own mention check
-# against `review["body"]` (the review's top-level summary) -- a field
-# this `pull_request_review_comment` payload never carries, so there is no
-# way to verify from here whether that check would pass. A human
-# `@mention` living only inside one inline comment (not the review
-# summary) would then be lost twice over: the review is filtered
-# (`no_mention`) *and* the one inline comment that actually carries the
-# mention is dropped here as "redundant" -- the same silent-loss shape as
-# the original bug, just via a narrower path. `dispatcher.py` now treats a
-# mention-gated review trigger as NOT covering its companion comments.
+# 每一个装订的大门的前提是，一个装订也登记在了下列地点:
+# `pull_request_review` 上面这个仓库拥有一条独
+# 立的审查内容路径，因此其附带评论对它来说是真正多余的。
+# GUARANTEED 如果装订在... `pull_request_review`
+# 触发本身有`require_mention:
+# true `, the review event can be silently dropped by its own mention check against `
+# 评论["体" ` (the review's top-level summary) -- a field this `
+# pull_request_review_comment
+# ` payload never carries, so there is no way to verify from here whether that check would pass. A human `
+# @mention '只生活在一个内线评论中(不是评论).
+# )然后会丢失两次:审查被过滤 `no_mention`
+# * * 和* 实际包含该提法的内行注释被放在这里
+# 作"冗余"——与原始错误相同的无声-损失形状，只是通
+# 过更窄的路径。 `dispatcher.py` 现在
+# 将一个提及的评论触发器当作 NOT,包含其同行评论。
 # ---------------------------------------------------------------------------
 
 
@@ -1660,9 +1660,9 @@ async def test_review_comment_not_suppressed_when_review_trigger_requires_mentio
                     {
                         "repo": "a/b",
                         "triggers": {
-                            # The gap: this trigger requiring a mention means
-                            # the paired `pull_request_review` event is not a
-                            # guaranteed delivery path for this binding.
+                            # 空档:需要提及这个触发符意味着对接
+                            # `pull_request_review`
+                            # 的事件不是此绑定的保证提供路径。
                             "pull_request_review": {"require_mention": True},
                             "pull_request_review_comment": {"require_mention": True},
                         },
@@ -1675,8 +1675,8 @@ async def test_review_comment_not_suppressed_when_review_trigger_requires_mentio
         "action": "created",
         "pull_request": {"number": 7},
         "comment": {
-            # The mention lives ONLY here -- the (separate, not modeled in
-            # this payload) review summary has none.
+            # 此处提到的活 ONLY ——(单独，
+            # 本请求数据中未作模型)审查摘要没有。
             "body": "@reviewer this needs another look before merging.",
             "user": {"login": "alice"},
             "pull_request_review_id": 999001,
@@ -1781,10 +1781,10 @@ async def test_review_comment_redundant_skip_prefers_own_trigger_reason_when_it_
                     {
                         "repo": "a/b",
                         "triggers": {
-                            # Not mention-gated -- genuinely covered.
+                            # 更不用说了，真的被包住了
                             "pull_request_review": {},
-                            # But THIS trigger requires a mention the
-                            # comment body below doesn't have.
+                            # 但是 THIS 触发需要
+                            # 提及下面的评论机构没有。
                             "pull_request_review_comment": {"require_mention": True},
                         },
                     }

@@ -127,7 +127,7 @@ async def test_worker_keeps_exact_seen_operations_above_64_without_fallback(mode
     keys = goal["last_evaluation"]["operation_progress"]["seen_keys"]
     assert len(keys) == count
     assert len(set(keys)) == count
-    # Rotating and shrinking previously observed sets must not buy continuations.
+    # 旋转和收缩以前观察到的套件不得购买续作。
     await _append_turn(accessor, thread_id, _operations(reversed(range(count)), prefix="rotated", text="Another wording"), turn=2)
     second, goal = await _decide(saver, accessor, thread_id)
     assert second is not None and goal["no_progress_count"] == 1
@@ -297,8 +297,8 @@ def _native_tool_graph(tmp_path, monkeypatch, *, receipts):
     (tmp_path / "workspace/input.txt").write_text("Stable input contents.\n", encoding="utf-8")
     sandbox = LocalSandbox("local", path_mappings=[PathMapping("/mnt/user-data/workspace", str(tmp_path / "workspace"))])
     monkeypatch.setattr("deerflow.sandbox.local.local_sandbox.build_sandbox_env", lambda _injected: {"PATH": os.defpath})
-    # Bind only execution policy and the test-owned sandbox; tools, their real
-    # results, normalization, receipt stamping and worker decisions stay native.
+    # 仅限执行政策和测试沙箱。工具、其实际结果、
+    # 正常化、收货印章和工人决定都属于本地。
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
     async def initialized(_runtime):

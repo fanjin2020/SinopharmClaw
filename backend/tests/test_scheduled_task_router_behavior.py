@@ -515,7 +515,7 @@ async def test_update_interval_task_metadata_through_the_sql_repository(tmp_path
             timezone="UTC",
             next_run_at=original_next_run_at,
         )
-        assert isinstance(task["next_run_at"], str)  # the serialized form the router reuses
+        assert isinstance(task["next_run_at"], str)  # 序列化的路由器再利用
         scheduled_tasks.get_scheduled_task_repo = lambda _request: repo
         scheduled_tasks.get_thread_store = lambda _request: SimpleNamespace(check_access=AsyncMock(return_value=True))
         scheduled_tasks.get_config = lambda: _Config()
@@ -535,9 +535,9 @@ async def test_update_interval_task_metadata_through_the_sql_repository(tmp_path
         assert stored is not None and stored["title"] == "Hourly digest (renamed)"
         stored_next_run_at = datetime.fromisoformat(stored["next_run_at"].replace("Z", "+00:00"))
         if cadence_changed:
-            assert stored_next_run_at != original_next_run_at  # recomputed from the new cadence
+            assert stored_next_run_at != original_next_run_at  # 由新来的粗口重排
         else:
-            assert stored_next_run_at == original_next_run_at  # a pure rename keeps the next occurrence
+            assert stored_next_run_at == original_next_run_at  # 纯重命名保留下个事件
     finally:
         scheduled_tasks.get_scheduled_task_repo = old_repo
         scheduled_tasks.get_thread_store = old_thread_store
@@ -1267,7 +1267,7 @@ async def test_create_explicit_lead_agent_is_accepted():
 
 @pytest.mark.asyncio
 async def test_create_lead_agent_is_accepted_case_insensitively():
-    # Callers writing LEAD_AGENT / lead-agent mean the default, not a custom agent.
+    # 来电者写作 LEAD_AGENT / 铅代理指默认，而非习惯智能体。
     for raw in ("LEAD_AGENT", "Lead_Agent", "lead-agent"):
         created = await _call_create(_create_request(assistant_id=raw))
         assert created["assistant_id"] == "lead_agent"
@@ -1442,8 +1442,8 @@ async def test_update_assistant_id_through_the_sql_repository(tmp_path, payload,
 
 @pytest.mark.asyncio
 async def test_update_omitting_assistant_id_keeps_existing_even_if_agent_is_gone():
-    # Unrelated PATCH (rename, reschedule) must not re-resolve assistant_id.
-    # Otherwise a since-deleted custom agent makes the task uneditable.
+    # 无关 PATCH (更名，改期)不得再解 assistant_id.
+    # 否则，自删除以来的习惯智能体使得任务无法被编辑。
     repo = _Repo()
     task = await _seed_task(repo, assistant_id="research-bot")
     with patch(
@@ -1460,7 +1460,7 @@ async def test_update_omitting_assistant_id_keeps_existing_even_if_agent_is_gone
     assert updated["assistant_id"] == "research-bot"
 
 
-# --- PR1: lifecycle, limits, stop condition and coded errors over HTTP ----------------------
+# --- PR1:生命周期，限行，停止状态和编码错误超过 HTTP ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 _CONTRACT = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "scheduled_task_errors_contract.json").read_text(encoding="utf-8"))
@@ -1550,7 +1550,7 @@ async def test_resume_recomputes_a_past_interval_run_from_now(http):
     body = response.json()
     assert body["status"] == "enabled"
     assert before + timedelta(seconds=3590) <= _when(body) <= datetime.now(UTC) + timedelta(seconds=3610)
-    assert http.launches == []  # no catch-up run
+    assert http.launches == []  # 没有补习程序
 
 
 @pytest.mark.asyncio
@@ -1593,7 +1593,7 @@ async def test_resume_renewal_raises_the_cap_or_clears_it(http):
     detail = coded(await http.client.post("/api/scheduled-tasks/task-l/resume"), 409, "limits_exhausted")
     assert detail["params"] == {"limit": "max_runs", "used": 2, "max_runs": 2, "end_at": None}
     assert detail["message"] == "All 2 automatic runs are used. Raise max_runs above 2 or clear it (max_runs: null) in the same request to reactivate."
-    # A later end time does not renew a used-up run limit.
+    # 后期不延长已用跑道的长度。
     later = (datetime.now(UTC) + timedelta(days=2)).isoformat()
     coded(await http.client.post("/api/scheduled-tasks/task-l/resume", json={"end_at": later}), 409, "limits_exhausted")
     coded(await http.client.post("/api/scheduled-tasks/task-l/resume", json={"max_runs": 2}), 422, "max_runs_not_above_used")
@@ -1656,7 +1656,7 @@ async def test_schedule_edits_and_resume_keep_room_before_a_future_end_time(http
     now = datetime.now(UTC)
     await _seed(http.repo, next_run_at=now + timedelta(minutes=30), end_at=now + timedelta(minutes=90))
     url = "/api/scheduled-tasks/task-l"
-    # A new cadence whose next run falls after the end time could never run.
+    # 新的卡登斯，在结束时间之后，他的下一场比赛永远无法进行。
     coded(await http.client.patch(url, json={"schedule_spec": {"every_seconds": 7200}}), 422, "end_at_before_first_run")
     assert (await http.client.patch(url, json={"title": "Renamed"})).status_code == 200
     await http.repo.update("task-l", user_id=OWNER, updates={"status": "paused", "next_run_at": now + timedelta(hours=3)})
@@ -1665,7 +1665,7 @@ async def test_schedule_edits_and_resume_keep_room_before_a_future_end_time(http
     renewed = await http.client.post(f"{url}/resume", json={"end_at": (now + timedelta(days=1)).isoformat()})
     assert renewed.status_code == 200, renewed.text
     assert renewed.json()["status"] == "enabled"
-    # An end time that already passed is the reactivation check's job (409), not a 422.
+    # 已经过去的结束时间是恢复支票的工作(409美元),而不是422美元。
     await http.repo.update("task-l", user_id=OWNER, updates={"status": "completed", "next_run_at": None, "end_at": now - timedelta(hours=1)})
     assert (await http.client.patch(url, json={"title": "Finished checklist"})).status_code == 200
     detail = coded(await http.client.patch(url, json={"schedule_spec": {"every_seconds": 3600}}), 409, "limits_exhausted")
@@ -1831,7 +1831,7 @@ async def test_create_and_duplicate_need_a_running_scheduler_but_validate_first(
     coded(await http.client.post("/api/scheduled-tasks", json={**_CREATE, "schedule_spec": {"every_seconds": 1}}), 422, "interval_too_short")
     detail = coded(await http.client.post("/api/scheduled-tasks", json=_CREATE), 409, "scheduler_not_running")
     assert "this Gateway process" in detail["message"]
-    # The page's Duplicate is a create with the copied definition.
+    # 页面的复制是一个带有被复制定义的创建。
     duplicate = {**_CREATE, "title": "Checklist (copy)", "goal_objective": "Report sent", "max_runs": 3, "stop_condition": "all checked"}
     coded(await http.client.post("/api/scheduled-tasks", json=duplicate), 409, "scheduler_not_running")
     assert await http.repo.list_by_user(OWNER) == []

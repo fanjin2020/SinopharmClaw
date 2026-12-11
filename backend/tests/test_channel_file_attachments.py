@@ -25,7 +25,7 @@ def _run(coro):
 
 
 # ---------------------------------------------------------------------------
-# ResolvedAttachment tests
+# ResolvedAttachment 测试
 # ---------------------------------------------------------------------------
 
 
@@ -62,7 +62,7 @@ class TestResolvedAttachment:
 
 
 # ---------------------------------------------------------------------------
-# OutboundMessage.attachments field tests
+# OutboundMessage. 接地试验。
 # ---------------------------------------------------------------------------
 
 
@@ -100,7 +100,7 @@ class TestOutboundMessageAttachments:
 
 
 # ---------------------------------------------------------------------------
-# _resolve_attachments tests
+# _resolve_attachments测试
 # ---------------------------------------------------------------------------
 
 
@@ -109,7 +109,7 @@ class TestResolveAttachments:
         """Successfully resolves a virtual path to an existing file."""
         from app.channels.manager import _resolve_attachments
 
-        # Create the directory structure: threads/{thread_id}/user-data/outputs/
+        # 创建目录结构: 线程/{ thread_id }} /user-data/outputs/
         thread_id = "test-thread-123"
         outputs_dir = tmp_path / "threads" / thread_id / "user-data" / "outputs"
         outputs_dir.mkdir(parents=True)
@@ -209,7 +209,7 @@ class TestResolveAttachments:
         thread_id = "t1"
         outputs_dir = tmp_path / "threads" / thread_id / "user-data" / "outputs"
         outputs_dir.mkdir(parents=True)
-        # Simulate a resolved path that escapes outside the outputs directory
+        # 模拟一个在输出目录外逃出已解析的路径
         escaped_file = tmp_path / "threads" / thread_id / "user-data" / "uploads" / "stolen.txt"
         escaped_file.parent.mkdir(parents=True, exist_ok=True)
         escaped_file.write_text("sensitive")
@@ -277,7 +277,7 @@ class TestResolveAttachments:
 
 
 # ---------------------------------------------------------------------------
-# Inbound file ingestion tests
+# 输入文件摄入测试
 # ---------------------------------------------------------------------------
 
 
@@ -290,8 +290,8 @@ class TestInboundFileIngestion:
         payloads = [b"first attachment" * 127, b"second attachment" * 91]
 
         async def scenario():
-            # Each reader starts after its call's directory snapshot. Hold
-            # both downloads there so neither snapshot can see the other file.
+            # 每个读取器在调用目录快照之后开始。 将两个下载
+            # 都停在那里， 这样两个快照都无法看到另一个文件。
             downloads_ready = asyncio.Event()
             arrivals = 0
 
@@ -334,8 +334,8 @@ class TestInboundFileIngestion:
         new_payload = b"this attachment arrived later"
 
         async def reader(file_info, client):
-            # A second uploader wins both the original and first suffix
-            # after this ingestion has taken its directory snapshot.
+            # 第二次上传者在摄取其目录快照后既
+            # 赢得了原作，也赢得了第一个后缀。
             for name in ("report.txt", "report_1.txt"):
                 await asyncio.to_thread((uploads_dir / name).write_bytes, prior_payload)
             return new_payload
@@ -362,8 +362,8 @@ class TestInboundFileIngestion:
         def publish_gateway_upload():
             staged = uploads_dir / ".upload-fixture.part"
             staged.write_bytes(gateway_payload)
-            # Gateway retains the staged link while a conversion descriptor
-            # owns this inode. This is an ordinary upload, not an unsafe path.
+            # 网关保留了已上演的链接， 而转换描述器拥有此
+            # inode。 这是普通的上传， 而不是不安全的路径。
             return _link_staged_no_overwrite(staged, uploads_dir, "report.pdf", unlink_staged=False)
 
         async def reader(file_info, client):
@@ -529,7 +529,7 @@ class TestInboundFileIngestion:
 
 
 # ---------------------------------------------------------------------------
-# Inbound file sandbox-readability tests
+# 输入文件沙盒可读性测试
 # ---------------------------------------------------------------------------
 
 
@@ -560,8 +560,8 @@ class TestInboundFileSandboxPerms:
         _make_inbound_file_sandbox_readable(f)
 
         mode = stat.S_IMODE(os.stat(f).st_mode)
-        # Owner rw and the existing group read are preserved; only the missing
-        # other-read bit is added and no write is granted to group/other.
+        # 保存所有者 rw 和已读的组。 仅添加
+        # 缺失的其他已读位， 且不给组/ 其他。
         assert mode == 0o644
         assert not (mode & stat.S_IWOTH)
 
@@ -577,7 +577,7 @@ class TestInboundFileSandboxPerms:
         link = tmp_path / "link.txt"
         symlink_or_skip(link, target)
 
-        # Must not raise and must leave the symlink target's mode untouched.
+        # 一定不能升起并且必须让符号链接目标的模式不受影响
         _make_inbound_file_sandbox_readable(link)
 
         assert stat.S_IMODE(os.stat(target).st_mode) == 0o600
@@ -585,14 +585,14 @@ class TestInboundFileSandboxPerms:
     def test_make_inbound_file_sandbox_readable_missing_noop(self, tmp_path):
         from app.channels.manager import _make_inbound_file_sandbox_readable
 
-        # Best-effort helper: a missing file is a silent no-op.
+        # 最佳助攻:缺少文件是无声无息。
         _make_inbound_file_sandbox_readable(tmp_path / "does-not-exist.txt")
 
     @pytest.mark.skipif(os.name != "posix", reason="POSIX-only: Windows CRT chmod cannot express the 0600 mode this test asserts")
     def test_make_inbound_file_sandbox_readable_swap_after_lstat_does_not_follow_symlink(self, tmp_path, monkeypatch):
         from app.channels.manager import _make_inbound_file_sandbox_readable
 
-        # An unrelated target OUTSIDE the uploads dir with restrictive perms.
+        # 一个不相关的目标 OUTSIDE,上传的目录带有限制性的通量。
         target = tmp_path / "outside" / "secret.txt"
         target.parent.mkdir()
         target.write_text("secret")
@@ -601,25 +601,25 @@ class TestInboundFileSandboxPerms:
         uploads_dir = tmp_path / "uploads"
         uploads_dir.mkdir()
         upload = uploads_dir / "report.txt"
-        upload.write_bytes(b"upload")  # a regular file at lstat time
+        upload.write_bytes(b"upload")  # 正常文件， 时间为月度
 
-        # Select the symlink-following chmod fallback: a platform whose os.chmod
-        # is not in os.supports_follow_symlinks degrades to a following chmod.
+        # 选择同位素-跟随chmod回退:一个其 os.chmod 不在
+        # os.supports_follow_symlinks 的平台可降解为以下chmod.
         monkeypatch.setattr(os, "supports_follow_symlinks", frozenset(), raising=False)
 
         real_lstat = os.lstat
 
         def racing_lstat(path, *args, **kwargs):
             st = real_lstat(path)
-            # The sandbox swaps the just-validated regular file for a symlink to
-            # the out-of-dir target immediately after lstat (the TOCTOU race).
+            # 沙箱在lstat(即 TOCTOU 赛后立即
+            # 将刚刚验证的正则文件换成同位素链接去离地标。
             if path == upload:
                 os.unlink(path)
                 os.symlink(target, path)
             return st
 
-        # Staging the TOCTOU swap needs symlink creation; a host without the
-        # privilege cannot stage the race at all, so skip before installing the hook.
+        # 粘接 TOCTOU 互换需要同心互通的创建。没有
+        # 特权的主机完全无法进行比赛，所以在安装钩子前跳过。
         probe = tmp_path / ".symlink_probe"
         symlink_or_skip(probe, upload)
         probe.unlink()
@@ -628,9 +628,9 @@ class TestInboundFileSandboxPerms:
 
         _make_inbound_file_sandbox_readable(upload)
 
-        # The permission change must stay bound to the upload's validated inode
-        # and must not follow the swapped-in symlink to a target outside the
-        # uploads dir (the old following-chmod fallback would chmod it 0600->0644).
+        # 权限更改必须保持与上传的已验证的inode相接，不
+        # 得跟随被互换的同音链接到上传目录外的目标(旧后切
+        # 分回退会chmod it 0600->0644).
         assert stat.S_IMODE(os.lstat(target).st_mode) == 0o600
 
     @pytest.mark.skipif(not (hasattr(os, "mkfifo") and hasattr(os, "O_NOFOLLOW")), reason="POSIX-only: mkfifo + O_NOFOLLOW")
@@ -642,16 +642,16 @@ class TestInboundFileSandboxPerms:
         uploads_dir = tmp_path / "uploads"
         uploads_dir.mkdir()
         upload = uploads_dir / "report.txt"
-        upload.write_bytes(b"upload")  # a regular file at lstat time
+        upload.write_bytes(b"upload")  # 正常文件， 时间为月度
 
         real_lstat = os.lstat
 
         def racing_lstat(path, *args, **kwargs):
             st = real_lstat(path)
-            # The sandbox swaps the just-validated regular file for a FIFO
-            # immediately after lstat. Without O_NONBLOCK the read-only open
-            # below blocks in the kernel waiting for a writer, before the
-            # S_ISREG type check can skip the non-regular inode.
+            # 沙箱将刚刚验证的正则文件在lstat后立即换为
+            # a FIFO. 没有 O_NONBLOCK
+            # 内核下方的块打开的只读等待写作，在 S_ISREG
+            # 类型检查可以跳过非正则的inode之前。
             if path == upload:
                 os.unlink(path)
                 os.mkfifo(path)
@@ -669,13 +669,13 @@ class TestInboundFileSandboxPerms:
         worker.start()
         finished = completed.wait(5)
         if not finished:
-            # Unblock the blocked open so the leaked thread can exit, then fail.
+            # 解封被封开，使被出泄会话的人能出走，再出故障。
             unblocker = os.open(upload, os.O_WRONLY | os.O_NONBLOCK)
             os.close(unblocker)
             worker.join(timeout=5)
             pytest.fail("apply_upload_sandbox_permits blocked on a swapped-in FIFO (missing O_NONBLOCK)")
 
-        # Returned promptly and left the FIFO untouched (no chmod on a FIFO).
+        # 迅速返回，并留下了 FIFO 未动(没有chmod on a FIFO ).
         assert stat.S_ISFIFO(os.lstat(upload).st_mode)
 
     def test_ingest_inbound_files_makes_file_sandbox_readable(self, tmp_path):
@@ -696,8 +696,8 @@ class TestInboundFileSandboxPerms:
 
         dest = uploads_dir / "photo.jpg"
         mode = stat.S_IMODE(os.stat(dest).st_mode)
-        # The 0o600 root-written upload is made group/other readable so the
-        # non-root sandbox process can read it.
+        # 0o600根写上传被制作成组/其
+        # 他可读，因此非根沙箱过程可以读取。
         assert mode & stat.S_IRGRP
         assert mode & stat.S_IROTH
 
@@ -739,9 +739,9 @@ class TestInboundFileSandboxPerms:
         dest = tmp_path / "users" / "ou-user" / "threads" / "thread-1" / "user-data" / "uploads" / "report.pdf"
         assert dest.read_bytes() == b"DATA"
         mode = stat.S_IMODE(os.stat(dest).st_mode)
-        # Feishu persists the attachment itself (the manager's URL-based
-        # _ingest_inbound_files pass cannot read a file_key descriptor), so it
-        # owes the sandbox the same group/other read bits the manager grants.
+        # Feishu坚持附件本身(经理 URL -基于
+        # _ingest_inbound_files pass 不能读取 file_key
+        # 描述符),因此它欠沙箱的同一组/其他读取位数是经理所授予的。
         assert mode & stat.S_IRGRP
         assert mode & stat.S_IROTH
 
@@ -770,8 +770,8 @@ class TestInboundFileSandboxPerms:
         dest = tmp_path / "users" / "user-1" / "threads" / "thread-1" / "user-data" / "uploads" / "report.pdf"
         assert dest.read_bytes() == b"DATA"
         mode = stat.S_IMODE(os.stat(dest).st_mode)
-        # DingTalk clears msg.files, so the manager's ingest pass never runs for
-        # it at all; the permit has to be applied here or nowhere.
+        # DingTalk 清 msg.files,所以经理的摄
+        # 取口证根本就没有为它跑。许可证必须在这里或任何地方应用。
         assert mode & stat.S_IRGRP
         assert mode & stat.S_IROTH
 
@@ -794,7 +794,7 @@ class _MountedProvider:
 
 
 # ---------------------------------------------------------------------------
-# Channel base class _on_outbound with attachments
+# 信道基级_on_outbound,并附有附件
 # ---------------------------------------------------------------------------
 
 
@@ -906,7 +906,7 @@ class TestBaseChannelOnOutbound:
         bus = MessageBus()
         ch = _DummyChannel(bus)
 
-        # Override send_file to fail on first call, succeed on second
+        # 超越 send_file 以失败为第一拨，成功为第二拨
         call_count = 0
         original_send_file = ch.send_file
 
@@ -939,7 +939,7 @@ class TestBaseChannelOnOutbound:
 
         _run(ch._on_outbound(msg))
 
-        # First upload failed, second succeeded
+        # 第一次上传失败， 第二次成功
         assert len(ch.sent_files) == 1
         assert ch.sent_files[0][1].filename == "ok.txt"
         assert len(ch.sent_messages) == 2
@@ -1056,7 +1056,7 @@ class TestBaseChannelOnOutbound:
 
         _run(ch._on_outbound(msg))
 
-        # send() raised, so send_file should never be called
+        # 发送() 已提高，所以 send_file 永远不应调用
         assert len(ch.sent_files) == 0
 
     def test_default_send_file_returns_false(self):
@@ -1082,7 +1082,7 @@ class TestBaseChannelOnOutbound:
 
 
 # ---------------------------------------------------------------------------
-# ChannelManager artifact resolution integration
+# ChannelManager 产物溶解整合
 # ---------------------------------------------------------------------------
 
 
@@ -1148,7 +1148,7 @@ class TestManagerArtifactResolution:
         """Verify _resolve_attachments is importable and works with the manager module."""
         from app.channels.manager import _resolve_attachments
 
-        # Basic smoke test: empty artifacts returns empty list
+        # 基本烟雾测试:空出产物返回空出列表
         mock_paths = MagicMock()
         with patch("deerflow.config.paths.get_paths", return_value=mock_paths):
             result = _resolve_attachments("t1", [])
@@ -1165,7 +1165,7 @@ class TestManagerArtifactResolution:
 
 
 # ---------------------------------------------------------------------------
-# URL-based inbound file reader (WeCom media / WeChat full_url fallback)
+# URL - 基于入行文件阅读器 WeCom 媒体 / WeChat full_url 回退。
 # ---------------------------------------------------------------------------
 
 
@@ -1177,8 +1177,8 @@ class _FakeStreamResponse:
     def raise_for_status(self) -> None:
         return None
 
-    # Deliberately no aiter_bytes: the reader must consume undecoded bytes, so
-    # an accidental switch back to the decoding iterator fails loudly here.
+    # 故意地第 aiter_bytes:读者必须消耗未解码的字
+    # 节，因此一个意外的切换回解码的标点符在这里响亮地失败了。
     async def aiter_raw(self):
         for chunk in self._chunks:
             yield chunk
@@ -1217,7 +1217,7 @@ class TestHttpInboundFileReader:
         from app.channels import manager
 
         monkeypatch.setattr(manager, "MAX_INBOUND_URL_FILE_BYTES", 5)
-        client = _FakeStreamingClient([b"abc", b"def"])  # 6 bytes total vs a 5-byte cap
+        client = _FakeStreamingClient([b"abc", b"def"])  # 6 字节共对5字节的盖
 
         result = _run(manager._read_http_inbound_file({"url": "https://cdn.example/x?token=1", "filename": "x.bin"}, client))  # type: ignore[arg-type]
 
@@ -1271,7 +1271,7 @@ class TestHttpInboundFileReader:
 
         assert result is None
         assert "Content-Encoding" in caplog.text
-        # Identity is requested up front so a compliant server never compresses.
+        # 身份被请求到前面，所以一个符合要求的服务器从不压缩。
         assert seen_requests[0].headers.get("accept-encoding") == "identity"
 
     def test_identity_response_round_trips(self):
@@ -1383,11 +1383,11 @@ class TestWecomMediaUrlGate:
         assert not _is_allowed_wecom_media_url("https://attacker-prefix-1.cos.ap-guangzhou.myqcloud.com/x?sign=1")
         assert not _is_allowed_wecom_media_url("https://ww-aibot-img-evil.cos.ap-guangzhou.myqcloud.com/x?sign=1")
         assert not _is_allowed_wecom_media_url("https://ww-aibot-img-123.cos.ap-guangzhou.myqcloud.com.evil.io/x")
-        # Same bucket prefix, different Tencent Cloud account (reviewer repro):
-        # any account can register a "ww-aibot-img-*" bucket of its own.
+        # 相同的桶前缀， 不同的 Tencent Cloud 账户( 评审重写) :
+        # 任何账户都可以注册自己的"ww-aibot-img-*"桶。
         assert not _is_allowed_wecom_media_url("https://ww-aibot-img-1250000000.cos.ap-guangzhou.myqcloud.com/x?sign=1")
         assert not _is_allowed_wecom_media_url("https://ww-aibot-img-0.cos.ap-shanghai.myqcloud.com/x")
-        # The verified APPID is trusted across regions.
+        # 经核实的 APPID 是跨区域信任的。
         assert _is_allowed_wecom_media_url("https://ww-aibot-img-1258476243.cos.ap-shanghai.myqcloud.com/x")
 
     def test_oversize_rejection_does_not_log_url_credentials(self, monkeypatch, caplog):
@@ -1408,17 +1408,17 @@ class TestWecomMediaUrlGate:
         assert "BearerSecret" not in logged
         assert "QuerySecret" not in logged
         assert "/private/" not in logged
-        assert "ww-aibot-img-1258476243.cos.ap-guangzhou.myqcloud.com" in logged  # host label is present
+        assert "ww-aibot-img-1258476243.cos.ap-guangzhou.myqcloud.com" in logged  # 显示主机标签
 
     def test_inbound_file_label_never_contains_url(self):
         from app.channels.manager import _inbound_file_label
 
-        # Whitespace in a webhook-supplied filename is collapsed and capped.
+        # 网络上提供的文件名中的白空间被崩溃并封顶。
         assert _inbound_file_label({"filename": "a\nb " + "x" * 100}) == "a b " + "x" * 76
-        # No filename: host-only label from whichever URL field is present.
+        # 没有文件名: 仅来自 URL 字段的种子。
         assert _inbound_file_label({"url": "https://h.example/p?token=t"}) == "host=h.example"
         assert _inbound_file_label({"full_url": "https://h2.example/p?token=t"}) == "host=h2.example"
-        # Nothing usable at all: positional label.
+        # 完全没有用:位置标签。
         assert _inbound_file_label({}, idx=3) == "#3"
         assert _inbound_file_label({}) == "<unnamed>"
 
@@ -1590,7 +1590,7 @@ class TestWecomMediaUrlGate:
         assert "BearerSecret" not in caplog.text
         assert "QuerySecret" not in caplog.text
         assert "/private/" not in caplog.text
-        # The operator still sees what failed and for which host.
+        # 操作员仍然看到什么失败，以及哪个主机失败。
         assert "HTTPStatusError (403)" in caplog.text
         assert "ww-aibot-img-1258476243.cos.ap-guangzhou.myqcloud.com" in caplog.text
 
@@ -1600,7 +1600,7 @@ class TestWecomMediaUrlGate:
         proxied = "https://media.mirror.example/wecom/x?sign=1"
         assert not _is_allowed_wecom_media_url(proxied)
         assert _is_allowed_wecom_media_url(proxied, extra_suffixes=frozenset({"mirror.example"}))
-        # Extras widen only by dot-boundary suffix, same as the built-ins.
+        # 外加法只通过点-边框后缀来拓宽，与内置法相同。
         assert not _is_allowed_wecom_media_url("https://mirror.example.evil.io/x", extra_suffixes=frozenset({"mirror.example"}))
 
     def test_wecom_reader_resolves_operator_suffixes_from_live_channel(self, monkeypatch):
@@ -1620,7 +1620,7 @@ class TestWecomMediaUrlGate:
         assert result == b"ab"
         assert client.streamed_urls == [proxied]
 
-        # Without the operator suffix (no live channel -> strict defaults only) the same URL is dropped pre-fetch.
+        # 没有操作员后缀( 没有活频道 - > 严格默认) 同样的 URL 被删除预切。
         monkeypatch.setattr(service_module, "get_channel_service", lambda: None)
         strict_client = _RecordingStreamClient([b"ab"])
         assert _run(manager._read_wecom_inbound_file({"url": proxied, "aeskey": None}, strict_client)) is None  # type: ignore[arg-type]
@@ -1699,10 +1699,10 @@ class TestWeChatDownloadGuardLabels:
 
         assert result is None
         formatted = "\n".join(record.getMessage() for record in caplog.records)
-        # Accurate reason from the download function...
+        # 下载功能的精确原因...
         assert "Content-Encoding" in formatted
-        # ...and a neutral caller line that no longer asserts a size limit
-        # the transfer never hit.
+        # ...和中立的呼叫线，不再坚
+        # 持大小限制转移永远不会被击中。
         assert "skipped by download guard" in formatted
         assert "exceeds size limit" not in formatted
 
@@ -1721,17 +1721,17 @@ class TestWeChatDownloadGuardLabels:
             return httpx.Response(200, stream=_AsyncChunks())
 
         channel = self._channel_with(handler)
-        channel._max_inbound_image_bytes = 8  # stream cap = padded(8) = 16 < 24
+        channel._max_inbound_image_bytes = 8  # 溪流盖=相加(8)=16 < 24
 
         with caplog.at_level(_logging.WARNING, logger="app.channels.wechat"):
             result = _run(channel._extract_image_file(self._image_item(self._aes_key), message_id="m2", index=0))
 
         assert result is None
         formatted = "\n".join(record.getMessage() for record in caplog.records)
-        # The function's accurate in-flight abort line carries the reason...
+        # 功能的准确飞行中中止线带有原因...
         assert "aborting before full read" in formatted
-        # ...and the caller stays neutral instead of asserting the plaintext
-        # limit for a ciphertext cap decision.
+        # ...而呼叫者保持中立而不是
+        # 坚持密码封顶决定的普通文字限制
         assert "skipped by download guard" in formatted
         assert "exceeds size limit" not in formatted
 

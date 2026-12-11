@@ -45,7 +45,7 @@ def _plain_content(objective, reason, evidence_summary):
 def test_continuation_redacts_the_objective_reason_and_evidence():
     message = goal.make_goal_continuation_message(goal.build_goal_state(_OBJECTIVE), _evaluation(), pii_redaction=_PII)
 
-    # Only the identifiers change, each to the token the user's own message gets for it.
+    # 只有识别符会改变，每个标记都到用户自己消息得到的符号。
     expected = _plain_content(_OBJECTIVE, _REASON, _SUMMARY)
     for value in ("carol@example.com", "13800138000"):
         expected = expected.replace(value, redact_text(value, _PII))
@@ -58,7 +58,7 @@ def test_continuation_is_unchanged_when_redaction_is_off(pii_redaction):
     message = goal.make_goal_continuation_message(goal.build_goal_state(_OBJECTIVE), _evaluation(), pii_redaction=pii_redaction)
 
     assert message.content == _plain_content(_OBJECTIVE, _REASON, _SUMMARY)
-    # Enabled, a continuation without identifiers is unchanged too.
+    # 启用后， 没有标识符的续作也保持不变。
     clean = goal.make_goal_continuation_message(goal.build_goal_state("Write outputs/notes.md"), _evaluation(reason="Not written yet.", evidence_summary=""), pii_redaction=_PII)
     assert clean.content == _plain_content("Write outputs/notes.md", "Not written yet.", "")
 
@@ -99,7 +99,7 @@ async def test_worker_continuation_is_redacted_under_the_run_config():
     assert message.content == goal.make_goal_continuation_message(goal.build_goal_state(_OBJECTIVE), _evaluation(), pii_redaction=_PII).content
     assert "carol@example.com" not in message.content
     assert "13800138000" not in message.content
-    # Goal state keeps the raw objective, and the continuation is counted.
+    # 目标状态保持原始目标，并算作延续。
     assert latest_goal["objective"] == _OBJECTIVE
     assert latest_goal["continuation_count"] == 1
 
@@ -118,7 +118,7 @@ async def test_redaction_error_fails_the_check_instead_of_sending_raw_text(monke
     redact = pii_redaction_middleware.redact_text
 
     def fail_on_the_reason(text, config):
-        # Only the continuation redacts the evaluator's reason alone; the evaluator's own input redacts as usual.
+        # 只有续作才只编辑评价员的理由。评价员自己输入的再照常编辑。
         if isinstance(text, str) and _REASON in text:
             raise RuntimeError(f"cannot redact {text}")
         return redact(text, config)
@@ -129,11 +129,11 @@ async def test_redaction_error_fails_the_check_instead_of_sending_raw_text(monke
 
     model.ainvoke.assert_awaited_once()
     assert continuation is None
-    # As when the evaluator's input cannot be redacted: the goal stays active, and the check failed.
+    # 如评价者输入不能被编辑:目标仍然活性，检查失败。
     assert latest_goal["status"] == "active"
     assert latest_goal["last_evaluation"]["stand_down_reason"] == "evaluator_failed"
     assert latest_goal["last_evaluation"]["blocker"] == "run_failed"
     assert latest_goal["last_evaluation"]["reason"] == "The goal continuation could not be redacted (RuntimeError)."
-    # No continuation was sent, so none is counted, and the error's text is not stored.
+    # 没有发送续发，所以没有计算，错误的文本没有被存储。
     assert latest_goal["continuation_count"] == 0
     assert "carol" not in json.dumps(latest_goal["last_evaluation"])

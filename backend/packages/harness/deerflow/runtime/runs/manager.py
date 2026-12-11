@@ -55,9 +55,9 @@ _RETRYABLE_SQLITE_ERROR_CODES = {
     sqlite3.SQLITE_LOCKED,
 }
 
-# Driver-native unique-constraint signals. These are stable across driver and
-# SQLAlchemy versions — message text is not (SQLite says "UNIQUE constraint
-# failed", Postgres says "duplicate key value violates unique constraint").
+# 驱动本地独有的有约束信号。 这些信号在驱动器和SQLAlchemy版本
+# 之间是稳定的 —— 消息文本不是 SQLite 表示“ UNIQUE
+# 约束失败 ”, Postgres说“ 重复密钥值违反独有的制约 ”。
 _UNIQUE_PGCODE = "23505"
 _SQLITE_UNIQUE_ERRORCODE = sqlite3.SQLITE_CONSTRAINT_UNIQUE
 
@@ -122,13 +122,13 @@ def _is_unique_violation(exc: BaseException) -> bool:
         if getattr(current, "sqlite_errorcode", None) == _SQLITE_UNIQUE_ERRORCODE:
             return True
 
-        # Message fallbacks are belt-and-suspenders for drivers whose
-        # native code attribute isn't reachable through the chain. Gate on
-        # an IntegrityError-typed node so an unrelated application
-        # exception whose ``str()`` happens to contain "duplicate key" /
-        # "unique" + "violat" (CHECK constraint message, validation error,
-        # arbitrary subsystem string) cannot be misclassified as a unique
-        # violation and silently surface as HTTP 409 instead of 500.
+        # 消息倒置是给那些本地代码属性无法通过链路到达的驱动程序带
+        # -并悬浮。 Gate on a IntegrityError
+        # - typed node so 一种无关的应用例外，
+        # 其 ``str()`` 恰好包含"重复键"/"独特"+
+        # "violat"( CHECK ) 约束信息，验证错误,
+        # 任意子系统字符串)不能被误认为是独特的违反，并
+        # 默默地表面为 HTTP )409而不是500.
         if isinstance(current, (SAIntegrityError, sqlite3.IntegrityError)):
             message = str(current).lower()
             if "unique constraint failed" in message:
@@ -264,7 +264,7 @@ class RunRecord:
     created_at: str = ""
     updated_at: str = ""
     task: asyncio.Task | None = field(default=None, repr=False)
-    # Serializes startup if an admitted run is ever handed to more than one worker path.
+    # 如果一个被允许的运行曾经被传递到不止一条工人路径，则会进行序列化启动。
     start_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
     abort_action: str = "interrupt"
@@ -278,7 +278,7 @@ class RunRecord:
     lead_agent_tokens: int = 0
     subagent_tokens: int = 0
     middleware_tokens: int = 0
-    # Per-model token breakdown
+    # 按型号细分
     token_usage_by_model: dict[str, dict[str, int]] = field(default_factory=dict)
     message_count: int = 0
     last_ai_message: str | None = None
@@ -286,28 +286,28 @@ class RunRecord:
     finalizing: bool = False
     owner_worker_id: str | None = None
     lease_expires_at: str | None = None
-    # Process-local fencing signal. Once set, this worker must not perform
-    # further durable run/thread finalization because its lease ownership is
-    # either known to be lost or could not be confirmed before expiry.
+    # 工艺-局部围栏信号。一旦安装完毕，该工人不
+    # 得进一步进行可持久运行/线程的确定，因为其
+    # 租赁所有权已知已丧失，或无法在到期前确认。
     ownership_lost: bool = False
     stop_reason: str | None = None
     goal_verdict: dict[str, Any] | None = None
     human_input_request: dict[str, Any] | None = None
     terminal_status_persisted: bool = True
-    # Process-local finalization barrier for a worker-installed scheduled goal.
+    # 工人们设定的预定目标的进程-地方最终目标障碍。
     scheduled_goal_cleanup_pending: bool = False
-    # Process-local renewal barrier: the worker stages its terminal status in
-    # memory and commits it only at the end of finalization, so the durable row
-    # stays active and its lease must keep renewing until that commit.
+    # 工艺-局部更新障碍:工人在记忆阶段将其终点
+    # 站地位升级，并在最后敲定时才承诺，因此，耐用
+    # 行仍然活动，其租约必须持续续延，直至完成。
     terminal_commit_pending: bool = False
-    # An interrupted ACK does not authorize completion of an unfinished rollback.
+    # 中断 ACK 并不授权完成未完成的回滚。
     rollback_finalization_pending: bool = False
     terminal_commit_proof: TerminalCommitProof | None = field(default=None, repr=False)
     terminal_status_revision: int = field(default=0, repr=False)
     idempotency_key: str | None = None
     idempotency_request: dict[str, Any] | None = None
-    # True only on the caller that recovered an existing idempotent admission;
-    # that caller must not attach a second worker to the durable run.
+    # True 仅收复现有幂等入院的来电者;
+    # 电话员不能把第二个工人拖到持久运行。
     idempotency_reused: bool = False
     evidence_origin: str = "unknown"
     evidence_agent_id: str | None = None
@@ -347,10 +347,10 @@ class RunManager:
         on_orphans_recovered: OrphanRecoveryCallback | None = None,
     ) -> None:
         self._runs: dict[str, RunRecord] = {}
-        # Secondary index: thread_id -> insertion-ordered run_id set (a dict is
-        # used as an ordered set), maintained in lockstep with ``_runs`` so
-        # per-thread queries avoid O(total in-memory runs) full scans while
-        # preserving ``_runs`` iteration order (see ``_thread_records_locked``).
+        # 二级指数: thread_id - > 插入顺序 run_id 套
+        # (用一个命令作为命令集),与 ``_runs`` 保持锁起，因此每行
+        # 查询避免O(总的内出行)全扫描，同时保留 ``_runs`` 重排
+        # 顺序(见 ``_thread_records_locked`` ).
         self._runs_by_thread: dict[str, dict[str, None]] = {}
         self._lock = asyncio.Lock()
         self._store = store
@@ -559,9 +559,9 @@ class RunManager:
     def _acknowledge_terminal(self, record: RunRecord, outcome: TerminalCommitProof, staged_revision: int) -> None:
         if self._runs.get(record.run_id) is not record or record.ownership_lost:
             return
-        # Publish the acknowledged outcome without an await. With a backing
-        # store, an older interrupted ACK cannot supersede a newer error.
-        # Storeless transitions are synchronous and retain local mutability.
+        # 发布确认的结果时无需等待。 使用后置存储
+        # 器， 旧的中断 ACK 无法取代新的错误。
+        # 无存储过渡是同步的，并保留了局部可变性。
         previous = record.terminal_commit_proof
         if self._store is None or previous is None or previous.status == RunStatus.interrupted or outcome.status != RunStatus.interrupted:
             record.terminal_commit_proof = outcome
@@ -605,9 +605,9 @@ class RunManager:
                     continue
                 if record.ownership_lost:
                     continue
-                # The error writer may have ACKed while this older admission
-                # was awaiting its response. Do not restart cancellation after
-                # that final outcome, even though this claim also committed.
+                # 错误写作者可能已经承认了，而这个旧的承
+                # 认正在等待答复。 尽管这一说法也做出了承
+                # 诺，但不要在最后结果之后重新开始取消。
                 if record.terminal_commit_proof is not None and record.terminal_commit_proof.status != RunStatus.interrupted:
                     continue
                 task_active = record.task is not None and not record.task.done()
@@ -690,18 +690,18 @@ class RunManager:
                 record.run_id,
                 lambda: self._store.update_status(record.run_id, status.value, error=error, stop_reason=stop_reason, **({"goal_verdict": record.goal_verdict} if record.goal_verdict is not None else {})),
             )
-            # Preserve legacy single-worker recovery below, but only an explicit
-            # successful write can authorize a new terminal event. A matching row
-            # or a legacy None return does not attribute the commit to us.
+            # 保存下面的遗留的单个工人恢复，但只有明确
+            # 的写法才能授权新的终端事件。匹配行或遗留
+            # 的 None 返回不会将承诺归罪于我们。
             if terminal and updated is True and not record.store_only:
                 self._acknowledge_terminal(record, outcome, staged_revision)
             if updated is False:
-                # ``update_status`` is now guarded by ``status IN ('pending','running')``.
-                # False can mean either:
-                #   (a) the row was never persisted (initial ``put()`` failed) → recreate.
-                #   (b) the row is terminal — either a peer takeover (``error``)
-                #       or a local cancel/completion race (``interrupted`` /
-                #       ``success``). The log severity branches on which.
+                # ``update_status`` 现在由 ``status IN ('pending','running')`` 守护。
+                # False 可以指: 或
+                #   (a) 该行从未被坚持(最初 ``put()`` 失败) ——再生。
+                #   (b) 行为终端——或同级接管 ``error``,
+                #       或当地取消/完成比赛 ``interrupted``
+                #       / ``success``,其对数严重性分支。
                 existing = await self._store.get(record.run_id, user_id=record.user_id)
                 if existing is not None:
                     existing_status = existing.get("status")
@@ -807,9 +807,9 @@ class RunManager:
                     return
             if record is not None:
                 if record.goal_verdict is not None:
-                    # This fallback can be the first successful terminal write
-                    # after a transient status-store failure. Carry the verdict
-                    # in that same update rather than leaving a success gap.
+                    # 这回退可以是在瞬态状态存储失败后
+                    # 的第一个成功的终端写入。 在同一更
+                    # 新中背负判决而不是留下成功缺口。
                     kwargs.setdefault("goal_verdict", copy.deepcopy(record.goal_verdict))
                 for key, value in kwargs.items():
                     if key == "status":
@@ -918,8 +918,8 @@ class RunManager:
                     record.updated_at = _now_iso()
         if should_persist and self._store is not None:
             try:
-                # The local status is already staged as terminal, but the store
-                # row intentionally remains running until checkpoint finalization.
+                # 本地地位已经被设定为终端，但商店
+                # 行故意一直运行到检查点最终确定。
                 await self._store.update_run_progress(run_id, **kwargs)
             except Exception:
                 logger.warning("Failed to persist finalizing progress for %s", run_id, exc_info=True)
@@ -1009,7 +1009,7 @@ class RunManager:
                 logger.warning("Failed to persist run %s; rolled back in-memory record", run_id, exc_info=True)
                 raise
             finally:
-                # Also covers cancellation, which bypasses ``except Exception``.
+                # 也涵盖取消，绕道 ``except Exception``.
                 if not persisted:
                     self._runs.pop(run_id, None)
                     self._unindex_run_locked(run_id, record.thread_id)
@@ -1044,8 +1044,8 @@ class RunManager:
                 raise
             logger.warning("Failed to hydrate run %s from store", run_id, exc_info=True)
             return None
-        # Re-check after store await: a concurrent create() may have inserted the
-        # in-memory record while the store call was in flight.
+        # 商店等待后重新检查: 当商店呼叫在飞行时，
+        # 可能同时创建( ) 插入了记忆记录。
         async with self._lock:
             record = self._runs.get(run_id)
         if record is not None:
@@ -1130,11 +1130,11 @@ class RunManager:
         if self._store is None:
             return _page(memory_records)
         records_by_id = {record.run_id: record for record in memory_records}
-        # Query enough rows to cover both the requested page and every possible
-        # in-memory/store duplicate. Local records can be older than persisted
-        # rows, so subtracting them from the store limit can hide the actual
-        # newest run before the merge; querying only ``limit`` can still lose a
-        # distinct row when that page is occupied by duplicate local records.
+        # 查询足够多的行， 既覆盖请求的页面， 也覆盖所有
+        # 可能的内存/ 存储重复。 本地记录可能比恒定行长，
+        # 因此从存储限制中减去它们就可以隐藏合并前的最
+        # 新运行。 仅查询 ``limit`` 仍然会丢失
+        # 一个单独的行， 当该页面被重复的本地记录占用时。
         store_limit = limit + len(memory_records)
         store_kwargs: dict[str, Any] = {"user_id": user_id, "limit": store_limit}
         if before_created_at is not None and before_run_id is not None:
@@ -1173,10 +1173,10 @@ class RunManager:
             memory_records = [record for record in self._thread_records_locked(thread_id) if record.operation_kind == ThreadOperationKind.run and (resolved_user_id is None or record.user_id == resolved_user_id)]
 
         sources = set(await self._store.list_successful_regenerate_sources(thread_id, user_id=resolved_user_id)) if self._store is not None else set()
-        # _thread_records_locked preserves the insertion order of the thread
-        # index. Applying records oldest-to-newest makes the latest in-memory
-        # regeneration attempt authoritative when several attempts reference
-        # the same source run (for example, a failed retry after a success).
+        # _thread_records_locked
+        # 保留了会话索引的插入顺序。如果应用最古老的到最新
+        # 的记录，当多次尝试引用同一源运行时(例如成功后
+        # 失败的重试),最近的内记忆再生尝试就具有权威性。
         for record in memory_records:
             source = record.metadata.get("regenerate_from_run_id")
             if not isinstance(source, str) or not source:
@@ -1501,7 +1501,7 @@ class RunManager:
             record.abort_action = result.cancel_action
             record.abort_event.set()
             return result.cancel_action
-        # Rejected CAS is never retried through a weaker status/completion path.
+        # 被拒绝 CAS 的人从未通过较弱的地位/完成路径重新受审。
         await self._fence_unconfirmed_terminal(record)
         return None
 
@@ -1629,8 +1629,8 @@ class RunManager:
                 lambda: self._store.request_cancel(run_id, action=action),
             )
         except NotImplementedError:
-            # Keep third-party stores that predate durable cancellation on the
-            # old safe behavior instead of pretending the owner was notified.
+            # 保留在旧安全行为上持久取消之前的
+            # 第三方商店，而不是假装业主被通知。
             logger.info(
                 "Run store does not support cross-worker cancellation for run %s",
                 run_id,
@@ -1653,9 +1653,9 @@ class RunManager:
             )
             return CancelOutcome.requested, winning_action
 
-        # Completion may have won the race between the caller's read and the
-        # guarded cancellation UPDATE. Re-read so the API reports that precise
-        # terminal result rather than claiming the request was accepted.
+        # 完成可能赢得了呼叫者阅读和被守望取消
+        # UPDATE 之间的比赛。 重读后 API 报
+        # 告说，准确的终端结果而不是声称请求被接受。
         try:
             fresh = await self._store.get(run_id)
         except Exception:
@@ -1664,8 +1664,8 @@ class RunManager:
             return CancelOutcome.unknown, None
         if fresh.get("status") not in ("pending", "running"):
             return CancelOutcome.not_cancellable, None
-        # A legacy/partial store implementation may decline the request while
-        # the owner is still live. Preserve the former lease-conflict signal.
+        # 遗产/部分存储执行可能会在主人还活着
+        # 时拒绝请求。 保存以前的租赁冲突信号。
         return CancelOutcome.lease_valid_elsewhere, None
 
     async def _request_remote_cancel(
@@ -1744,7 +1744,7 @@ class RunManager:
             A :class:`CancelOutcome` enum describing what happened.
         """
         # ------------------------------------------------------------------
-        # Local path — this worker owns the run in-memory.
+        # 地方道——这个工人拥有"跑入记忆".
         # ------------------------------------------------------------------
         async with self._lock:
             record = self._runs.get(run_id)
@@ -1789,34 +1789,34 @@ class RunManager:
                 record.terminal_status_persisted = self._store is None
                 record.updated_at = _now_iso()
 
-        # Persist outside the lock so store calls don't block other mutations.
+        # 锁外坚持不懈所以店里电话不会阻止其他的变异
         if record is not None:
             if record.scheduled_goal_cleanup_pending:
-                # The worker must remove its scheduled goal before releasing
-                # the real durable slot. Abort/request state already records
-                # cancellation; ordinary runs retain immediate persistence.
+                # 工人必须移除预定目标， 才能释放真正
+                # 的持久槽。 中止/ 请求状态已经记录
+                # 了取消。 普通运行会保持即时持久性。
                 return CancelOutcome.cancelled
             persisted = await self._persist_status(record, RunStatus.interrupted)
             async with self._lock:
                 if self._runs.get(run_id) is record:
                     record.terminal_status_persisted = self._has_final_terminal_ack(record) if self.heartbeat_enabled and self._store is not None else persisted
             if not persisted and self._store is not None:
-                # ``_persist_status`` already fetched ``existing`` internally;
-                # re-check the store to see if a peer takeover flipped the
-                # row to ``error`` between our in-memory cancel and the
-                # guarded ``update_status``. If so, surface ``taken_over``
-                # so the client sees a status consistent with the store.
+                # ``_persist_status`` 已在内部取取取 ``existing``;
+                # 重新检查商店， 看看是否同行收购将行翻到 ``error``,
+                # 介于我们内部取消和被看守的 ``update_status``
+                # 之间。 如果是的话， 表面
+                # ``taken_over`` 客户端会看到一个与商店一致的状态。
                 try:
                     existing = await self._store.get(run_id)
                 except Exception:
                     existing = None
                 if existing is not None and existing.get("status") == "error":
-                    # The in-memory ``record.status`` is still ``interrupted``
-                    # (set under the lock above) while the store row is now
-                    # ``error``.  This transient staleness is harmless: the
-                    # ``_persist_status`` guard prevents the late finalisation
-                    # write from overwriting the takeover, and the store is the
-                    # authoritative source for subsequent reads.
+                    # 内膜 ``record.status`` 仍然是
+                    # ``interrupted`` (上锁下放),
+                    # 而店行是 ``error``. 这种瞬间地的沉
+                    # 闷是无害的: ``_persist_status``
+                    # 守将防止后期的收尾书写被覆盖，店是"店".
+                    # 权威来源，供后续读取。
                     logger.info("Run %s local cancel superseded by peer takeover", run_id)
                     return CancelOutcome.taken_over
             logger.info("Run %s cancelled (action=%s)", run_id, action)
@@ -1826,7 +1826,7 @@ class RunManager:
             return CancelOutcome.cancelled
 
         # ------------------------------------------------------------------
-        # Non-local path — no in-memory record, must consult the store.
+        # 非本地路径——没有内存记录，必须查询商店。
         # ------------------------------------------------------------------
 
         if not self.heartbeat_enabled:
@@ -1865,11 +1865,11 @@ class RunManager:
                     run_id,
                     grace_seconds=grace_seconds,
                     error=take_over_msg,
-                    # The owner is presumed dead, so a cross-worker consumer's
-                    # only liveness edge is the durable row. Mark the takeover
-                    # like periodic orphan recovery; without this stop reason
-                    # SSE/`wait` subscribers that outlive the crashed owner
-                    # loop on heartbeats forever (their fallback requires it).
+                    # 假设业主已经死亡，因此跨工人消费者唯一
+                    # 的活性边缘是耐用行。 将收购标记为定期
+                    # 孤儿康复。没有这个停止的理由 SSE
+                    # / `wait` 用户在心跳上永远活
+                    # 过崩溃的业主循环(他们的回退要求它).
                     stop_reason=ORPHAN_RECOVERY_STOP_REASON,
                 ),
             )
@@ -1891,12 +1891,12 @@ class RunManager:
             logger.warning("Run %s taken over by worker %s (action=%s)", run_id, self._worker_id, action)
             return CancelOutcome.taken_over
 
-        # The conditional UPDATE matched 0 rows. Two causes:
-        #   (a) the owner renewed the lease → persist a cancellation request.
-        #   (b) the row went terminal between our read and the claim
-        #       (run finished, or another worker already took it over)
-        #       → not_cancellable or taken_over.
-        # Re-read to distinguish.
+        # 条件 UPDATE 匹配 0行。有两个原因:
+        #   (a) 业主续签租约继续提出取消申请。
+        #   (b) 排到我们读到索赔之间(运行完成，或
+        #       另一名工人已经接管) —— not_cancellable
+        #       或 taken_over。
+        # 复读以分相。
         try:
             fresh = await self._store.get(run_id)
         except Exception:
@@ -1909,8 +1909,8 @@ class RunManager:
                 logger.info("Run %s takeover lost to another worker already at error", run_id)
                 return CancelOutcome.taken_over
             return CancelOutcome.not_cancellable
-        # Row is still active — lease was renewed by the owner while the
-        # takeover raced. Notify that owner instead of exposing routing as 409.
+        # 排行仍在活动——租借权人续租，同时收购竞相进
+        # 行。 通知该地主，而不是暴露出路由为409.
         return await self._request_remote_cancel(run_id, action=action)
 
     def _compute_lease_expires_at(self) -> str | None:
@@ -1978,10 +1978,10 @@ class RunManager:
         )
         active_statuses = (RunStatus.pending.value, RunStatus.running.value)
         if stored is not None and stored.get("status") in active_statuses:
-            # `_persist_status` is deliberately best-effort. This compensation
-            # path needs a strict second CAS attempt because the caller never
-            # receives the record and no worker can attach after it returns.
-            # A peer terminal transition wins the CAS and is preserved below.
+            # `_persist_status` 是刻意地最好
+            # 的。这一补偿路径需要严格的第二次尝试 CAS,因
+            # 为打听者从未收到记录，而且返回后工人也不能附加。
+            # 端口过渡胜出 CAS,保留在下。
             if self.heartbeat_enabled:
                 await self._persist_status(record, RunStatus.interrupted)
                 if record.ownership_lost:
@@ -2057,7 +2057,7 @@ class RunManager:
         self._validate_evidence_origin(evidence_origin)
         run_id = run_id or str(uuid.uuid4())
         now = _now_iso()
-        # Resolve before the idempotency checks below compare it with stored rows.
+        # 在下面的幂等性检查之前，先解决它与所储存的行的比较。
         user_id = _resolve_record_user_id(user_id)
 
         _supported_strategies = ("reject", "interrupt", "rollback")
@@ -2104,21 +2104,21 @@ class RunManager:
                     return existing
 
             def reuse_idempotent_run(conflict: RunIdempotencyConflict) -> RunRecord:
-                # A locally held record for this key already returned above, so
-                # the conflicting row belongs to a peer or to a run this worker
-                # has cleaned up. Return a store-only handle without registering
-                # it: nothing here finalizes or cleans up that record, so a
-                # registered copy would keep its admission-time status, reject
-                # later admissions for the thread, and shadow the durable row
-                # for get(), cancel(), and orphan reconciliation.
+                # 本地保存的这把钥匙的记录已经返回上面，
+                # 所以相冲突的行属于同行或该工人清理过的
+                # 跑步。 返回只存储的控件而不登记: 这里
+                # 没有任何记录可以最终完成或清理， 因此
+                # 注册的复制件会保持其录入时间状态， 拒绝
+                # 后期的会话录取，并阴影持久行为得
+                # 到(),取消(),以及孤儿调节。
                 existing = self._record_from_store(conflict.existing)
                 if existing.thread_id != thread_id or existing.user_id != user_id:
                     raise RunIdempotencyKeyMismatch("Run idempotency key resolved to a different thread or user") from conflict
                 existing.idempotency_reused = True
                 return existing
 
-            # 1) Local inflight check (same-worker guard; cross-worker is the
-            #    store's partial unique index below).
+            # 1) 本地飞行检查(同工卫。跨工
+            #    是下方商店的部分独特指数).
             local_inflight = [r for r in self._thread_records_locked(thread_id) if r.status in (RunStatus.pending, RunStatus.running) or r.finalizing or r.scheduled_goal_cleanup_pending]
 
             if any(r.scheduled_goal_cleanup_pending for r in local_inflight):
@@ -2138,8 +2138,8 @@ class RunManager:
                     multitask_strategy,
                 )
 
-            # 2) Persist to store while still holding the local lock. The
-            #    store is the source of truth for cross-process atomicity.
+            # 2) 坚持在仍然持有本地锁时存储，
+            #    该商店是跨进程原子化的真理源。
             if self._store is not None:
                 if idempotency_request is not None and not _store_accepts_idempotency_parameter(self._store, "idempotency_request"):
                     raise RunIdempotencyUnsupported("The configured RunStore does not support keyed resume idempotency")
@@ -2209,9 +2209,9 @@ class RunManager:
                         create_kwargs["evidence_agent_id"] = evidence_agent_id
                     if idempotency_request is not None:
                         create_kwargs["idempotency_request"] = idempotency_request
-                    # Interrupt / rollback: store-side claim + insert in one
-                    # transaction. Retry on IntegrityError in case another
-                    # worker races us between our SELECT FOR UPDATE and INSERT.
+                    # 中断/倒转:在一事务中插入储存方索赔+。如果另一个工人在我
+                    # 们 SELECT FOR UPDATE 和 INSERT 之
+                    # 间与我们竞争，则在 IntegrityError 上重试。
                     max_retries = 3
                     for attempt in range(max_retries):
                         try:
@@ -2232,23 +2232,23 @@ class RunManager:
                             if is_unique and attempt + 1 < max_retries:
                                 continue
                             if is_unique:
-                                # Exhausted retries on unique violation — surface
-                                # as ConflictError to match the reject branch's
-                                # contract (409, not 500). Same root cause: another
-                                # worker won the race for this thread.
+                                # 重复了独特的违法行为——表面为
+                                # ConflictError,以与拒绝分支的合
+                                # 同相匹配(409,不是500),同样的根
+                                # 本原因:另一个工人为此赢得了比赛会话。
                                 raise ConflictError(f"Thread {thread_id} already has an active run") from exc
                             raise
-                    # ``create_thread_operation_atomic`` already marked any claimed store
-                    # rows as interrupted in the same transaction; no extra
-                    # store write is needed for them.
+                    # ``create_thread_operation_atomic``
+                    # 已经标记了任何声称的商店
+                    # 行被中断在同一行事务。它们不需要额外的商店作文。
 
-            # 3) Only now safe to register locally — store insert succeeded.
+            # 3) 现在才安全地在当地注册——存储插入成功。
             self._runs[run_id] = record
             self._index_run_locked(record)
             self._arm_lease_deadline(record)
 
-            # 4) Cancel local in-memory inflight (interrupt/rollback). The
-            #    store-side counterparts were already cancelled in step 2.
+            # 4) 取消本地的内存飞行( 中断/ 倒转)。
+            #    存储端对应器已经在步骤 2 中被取消。
             if self._store is None and multitask_strategy in ("interrupt", "rollback"):
                 for r in local_inflight:
                     if r.finalizing:
@@ -2264,13 +2264,13 @@ class RunManager:
                     r.updated_at = now
                     interrupted_records.append(r)
 
-        # Outside the lock: persist interrupted status for locally-cancelled
-        # runs. Store-side claimed rows are already finalised. Cancellation at
-        # this point happens after the replacement was admitted, so close that
-        # new run before propagating cancellation to the caller.
+        # 锁外: 本地取消运行时持续中断状
+        # 态。 存储侧请求行已经定稿。 此
+        # 时取消发生在替换被允许后， 关闭
+        # 到向呼叫者传播取消之前的新运行。
         try:
-            # Preserve the admission cancellation boundary without repeating
-            # a terminal write already acknowledged by the atomic transaction.
+            # 保留录取取消边界，而不重复
+            # 原子已经承认的终端写法事务。
             await asyncio.sleep(0)
             for interrupted_record in interrupted_records:
                 persisted = await self._persist_status(
@@ -2396,11 +2396,11 @@ class RunManager:
                         "*",
                         lambda: recover_evidence(before=evidence_before, grace_seconds=grace_seconds, exclude_run_ids=local_finalizing),
                     )
-                    # Drain at startup too: single-worker mode has no heartbeat.
+                    # 启动时也排出:单工模式没有心跳。
                     if not recovered_count:
                         break
             except Exception:
-                # Evidence availability must not prevent normal run recovery.
+                # 证据的提供不得妨碍正常运行的恢复。
                 logger.warning("Failed to recover orphaned completed-run evidence", exc_info=True)
         try:
             rows = await self._call_store_with_retry(
@@ -2424,7 +2424,7 @@ class RunManager:
             async with self._lock:
                 live_record = self._runs.get(record.run_id)
                 if live_record is not None and live_record.status in (RunStatus.pending, RunStatus.running):
-                    # Still owned by a local task — skip
+                    # 仍然为本地任务所拥有——跳过
                     continue
 
             try:
@@ -2495,7 +2495,7 @@ class RunManager:
         logger.debug("Run record %s cleaned up", run_id)
 
     # ------------------------------------------------------------------
-    # Lease heartbeat
+    # 租赁心跳
     # ------------------------------------------------------------------
 
     @property
@@ -2600,8 +2600,8 @@ class RunManager:
         return self._fence_local_record(record, reason=reason, require_active=require_active)
 
     def _fence_local_record(self, record: RunRecord, *, reason: str, require_active: bool = False) -> bool:
-        # Event-loop-local state transition, with no await. In particular this
-        # must not wait behind an admission holding _lock across Store I/O.
+        # 事件-地方性国家过渡，没有等待。这尤其不
+        # 能等到I/O店的入场时间_lock结束。
         task_to_cancel: asyncio.Task | None = None
         current = self._runs.get(record.run_id)
         if current is not record:
@@ -2619,7 +2619,7 @@ class RunManager:
         self._clear_lease_deadline(record.run_id)
         record.ownership_lost = True
         record.terminal_status_persisted = False
-        # A fenced worker must not keep the peer-recoverable row alive.
+        # 被围的工人不得让同级可恢复的行活。
         record.terminal_commit_pending = False
         record.abort_event.set()
         record.status = RunStatus.error
@@ -2663,14 +2663,14 @@ class RunManager:
         tasks = owned_tasks()
         while tasks and asyncio.get_running_loop().time() < deadline:
             await asyncio.wait(tasks, timeout=max(0.0, deadline - asyncio.get_running_loop().time()))
-            # A check/heartbeat already in progress can register child I/O
-            # after the first snapshot. Include it in the same drain budget.
+            # 检查/心跳在进行中， 可以在第一次快照后登
+            # 记儿童一等/ o。 将它纳入同样的排水预算。
             tasks = owned_tasks()
         if tasks:
             for task in tasks:
                 task.cancel()
-            # One scheduling turn delivers cooperative cancellations, without
-            # awaiting a Store that suppresses them beyond the drain deadline.
+            # 一次排出会取消合作，而不会等待
+            # 一个商店在排出期限之后予以压制。
             await asyncio.sleep(0)
             unfinished = sum(not task.done() for task in tasks)
             if unfinished:
@@ -2701,9 +2701,9 @@ class RunManager:
         while not stop.is_set():
             try:
                 await asyncio.wait_for(stop.wait(), timeout=interval)
-                break  # stop event was set
+                break  # 已设定停止事件
             except TimeoutError:
-                pass  # interval elapsed
+                pass  # 间隔
 
             cycle += 1
             try:
@@ -2711,12 +2711,12 @@ class RunManager:
             except Exception:
                 logger.warning("Heartbeat renewal cycle failed", exc_info=True)
 
-            # Reconcile every 3rd cycle (= every lease_seconds). Startup
-            # reconciliation (in langgraph_runtime) covers the initial
-            # sweep; this periodic pass catches orphans whose lease
-            # expires between restarts — e.g. Worker A crashes, its
-            # replacement starts before the lease expires, and the
-            # startup pass skips the still-valid lease.
+            # 每3个周期调和(=每个周期)
+            # lease_seconds) 启动对账(在
+            # langgraph_runtime包括初步扫荡。定期通
+            # 行证将接收在重新启动之间到期的孤儿——
+            # e.g工人 A 碰撞，在租约到期前开始替换,
+            # 启动传球跳过仍然有效的租赁。
             if cycle % 3 == 0:
                 self._schedule_orphan_reconciliation()
 
@@ -2739,8 +2739,8 @@ class RunManager:
                 return False
             done, _ = await asyncio.wait(attempts, timeout=remaining, return_when=asyncio.FIRST_COMPLETED)
             if not done:
-                # Check proof once more before treating the elapsed wait as
-                # unknown; an ACK can arrive on the timeout scheduling turn.
+                # 在将已过期的等待当作未知等待之前，再次检
+                # 查证据。在超时排出时，可以到达 ACK。
                 continue
         return False
 
@@ -2766,8 +2766,8 @@ class RunManager:
                 return
             self._fence_local_record(record, reason="The last confirmed lease expired without a final terminal acknowledgment.")
 
-        # This local-only guard survives stopped/failed heartbeat I/O. Shutdown
-        # is not authority to continue execution past the last confirmed lease.
+        # 仅此本地的警卫幸存下来/心跳一/O故障。关闭
+        # 不是在最后一次确认的租约之后继续执行的权力。
         self._lease_deadlines[record.run_id] = asyncio.get_running_loop().call_later(remaining, expired)
 
     def _supervise_lease_task(self, registry: dict, run_id: str, task: asyncio.Task) -> None:
@@ -2809,8 +2809,8 @@ class RunManager:
                 self._supervise_lease_task(self._lease_checks, record.run_id, task)
             checks.append(task)
         if wait and checks:
-            # Cancellation of a cycle must not detach or cancel another caller's
-            # still-owned per-run decision. Shutdown drains the registries.
+            # 取消周期不得拆分或取消另一个呼叫者仍然
+            # 拥有的每个运行的决定。关闭会排出登记。
             await asyncio.wait(checks)
 
     def _rollback_retry_authorized(self, record: RunRecord, *, initial_allow_interrupted: bool) -> bool:
@@ -2862,8 +2862,8 @@ class RunManager:
             await fence("The worker exited without an attributable terminal acknowledgment.")
             return
         if record.run_id in self._lease_operations:
-            # A cancellation-resistant operation is still owned and observed.
-            # Never start another renewal for this run while it is in flight.
+            # 仍然拥有并观察到一种耐取消操作。
+            # 飞行时再不要重新开始
             await fence("A previous lease renewal is still unconfirmed.")
             return
 
@@ -2889,8 +2889,8 @@ class RunManager:
                 done, _ = await asyncio.wait({operation}, timeout=max(0.0, deadline - loop.time()))
                 if not done:
                     operation.cancel()
-                    # Do not join cancellation-resistant I/O. Its late result is
-                    # observed by the supervisor and cannot mutate local authority.
+                    # 不得加入耐取消的I/O。 监督员观
+                    # 察到其晚期结果，不能改变地方当局。
                     await fence("Lease renewal exceeded the last confirmed lease deadline.")
                     return
                 try:
@@ -2914,7 +2914,7 @@ class RunManager:
                     self._arm_lease_deadline(record)
                     if renewal.cancel_action is not None:
                         action = renewal.cancel_action if renewal.cancel_action in ("interrupt", "rollback") else "interrupt"
-                        # Signal here, before joining any other run's decision.
+                        # 信号，在加入其他竞选之前
                         await self._signal_local_cancel(record.run_id, action=action)
                     return
                 if (
@@ -2926,9 +2926,9 @@ class RunManager:
                         deadline=deadline,
                     )
                 ):
-                    # The first request raced atomic rollback admission. Re-check
-                    # the interrupted row once under the same per-run decision,
-                    # with owner and live-lease predicates still enforced in Store.
+                    # 第一个请求是竞相进行原子回滚录入。 重新检
+                    # 查被中断的行一次，根据每个运行的相同决定，
+                    # 在Store仍然执行所有者和活租的上游。
                     continue
                 await fence("The durable store rejected lease renewal for this worker.")
                 return
@@ -2995,11 +2995,11 @@ class RunManager:
         _, pending = await asyncio.wait((task,), timeout=max(0.0, timeout))
         if pending:
             task.cancel()
-            await asyncio.sleep(0)  # Deliver cancellation without joining I/O.
+            await asyncio.sleep(0)  # 无需加入一O就取消
             if task.done():
                 self._orphan_reconciliation_done(task)
-            # Retain the single-flight reference and done callback. Cancellation
-            # is a request; a Store may keep using its resources after return.
+            # 保留单机引用并进行回调。 取消是请求。
+            # 存储器在返回后可继续使用其资源。
             logger.warning(
                 "Orphan recovery drain exceeded %.1fs on shutdown; cancellation requested, Store I/O may still be active",
                 timeout,
@@ -3045,18 +3045,18 @@ class RunManager:
 
         async with self._lock:
             inflight = [record for record in self._runs.values() if record.status in (RunStatus.pending, RunStatus.running) and record.task is not None and not record.task.done()]
-            # Terminal workers still own finalization, including after the
-            # durable commit (hooks, END and journal/sandbox cleanup). Await them
-            # without cancellation so resource teardown cannot overtake a worker
-            # that settles within this drain's budget.
+            # 最终工人仍然拥有最终决定权，包括持久承
+            # 诺(hoks, END )和日记/沙盒清
+            # 理之后。 等待他们而不取消，资源撕毁不
+            # 能超过在这个排水口预算范围内解决的工人。
             finalizing = [record for record in self._runs.values() if record.status not in (RunStatus.pending, RunStatus.running) and record.task is not None and not record.task.done()]
             finalizing_ids = {record.run_id for record in finalizing}
             for record in inflight:
                 record.abort_action = "interrupt"
                 record.abort_event.set()
                 record.task.cancel()  # type: ignore[union-attr]  # filtered above
-                # Status is decided AFTER the drain (below), not here: a run that
-                # completes on its own during the drain must keep its real status.
+                # 排水沟(下)由决定 AFTER,而不是在这里:
+                # 排水沟中自行完成的跑道必须保持其真实状态。
             inflight += finalizing
 
         await self.stop_heartbeat(timeout=max(0.0, deadline - loop.time()))
@@ -3068,16 +3068,16 @@ class RunManager:
         tasks = [record.task for record in inflight]
         _, pending = await asyncio.wait(tasks, timeout=max(0.0, deadline - loop.time()))
 
-        # Only mark/persist ``interrupted`` for runs that did not settle on their
-        # own (still pending after the timeout, or ended cancelled). A run that
-        # finished normally during the drain keeps the status it set for itself.
+        # 仅标记/ 持久性
+        # ``interrupted`` 运行时，
+        # 运行会保持它为自己设定的状态。
         to_persist: list[RunRecord] = []
         async with self._lock:
             for record in inflight:
                 task = record.task
                 if task not in pending and not task.cancelled():
-                    # Completed on its own — retrieve any surfaced exception so it
-                    # is not reported as "never retrieved", and keep its status.
+                    # 自行完成——检索出任何表面例外，因此
+                    # 不报告为"从未检索",并保持其状态。
                     error = task.exception()  # type: ignore[union-attr]  # done & not cancelled
                     if error is not None and record.run_id in finalizing_ids:
                         logger.warning(
@@ -3088,8 +3088,8 @@ class RunManager:
                         )
                     continue
                 if record.run_id in finalizing_ids:
-                    # The staged terminal status is committed by the run's own
-                    # finalizer; shutdown must not overwrite it with interrupted.
+                    # 已上演的终端状态由运行的自行最终确
+                    # 定器执行。关闭时不得被中断所覆盖。
                     continue
                 if record.status in (RunStatus.pending, RunStatus.running):
                     record.status = RunStatus.interrupted
@@ -3097,9 +3097,9 @@ class RunManager:
                     record.updated_at = _now_iso()
                 to_persist.append(record)
 
-        # Bound the trailing status persistence within the remaining budget so a
-        # slow store (``_call_store_with_retry`` can back off under DB pressure)
-        # cannot push shutdown past ``timeout``.
+        # 将落后状态持续控制在剩余预算范围内，因此，一个慢存储
+        # ``_call_store_with_retry`` 可以在 DB
+        # 压力下退后，无法将关闭推向过去 ``timeout``。
         if to_persist:
             remaining = deadline - loop.time()
             if remaining <= 0:
@@ -3113,10 +3113,10 @@ class RunManager:
                 except TimeoutError:
                     logger.warning("Run drain status persistence exceeded the %.1fs budget; %d record(s) may not be persisted", timeout, len(to_persist))
                 else:
-                    # ``_persist_status`` is best-effort: it catches and logs its
-                    # own failures, returning ``False``. Inspect the aggregate so a
-                    # partial failure is surfaced at shutdown level (with the
-                    # run_id) instead of being silently swallowed by the gather.
+                    # ``_persist_status`` 是最佳
+                    # 的:它捕捉并记录自己的故障，返回 ``False``。
+                    # 检查总量后，部分故障会浮出关机(与
+                    # run_id )的水平，而不是被采集者默默吞没。
                     for record, result in zip(to_persist, results):
                         if isinstance(result, Exception):
                             logger.warning("Unexpected error persisting interrupted status for run %s during shutdown: %r", record.run_id, result)

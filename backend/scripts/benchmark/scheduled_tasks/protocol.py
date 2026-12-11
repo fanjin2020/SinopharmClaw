@@ -184,6 +184,6 @@ def host_delivery_evidence(events: list[dict[str, Any]], filepath: str) -> dict[
 
 
 def independent_completion(*, artifact_passed: bool, fixture_read: bool, delivered: bool, run_status: str, stop_reason: str | None) -> bool:
-    # A cap is a separate process observation; it does not erase a verified
-    # artifact that was already delivered successfully.
+    # 封顶是单独的过程观察。它不会
+    # 去除已经成功交付的已核实产物。
     return bool(artifact_passed and fixture_read and delivered and run_status == "success")

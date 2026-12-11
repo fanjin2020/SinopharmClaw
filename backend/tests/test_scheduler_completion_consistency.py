@@ -31,7 +31,7 @@ pytestmark = pytest.mark.asyncio
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 _NOW = datetime(2026, 7, 15, 12, 0, 0, tzinfo=UTC)
@@ -108,9 +108,9 @@ async def _create_run(
         trigger="scheduled",
         status=status,
     )
-    # Explicitly set created_at so multi-history regressions exercise the
-    # primary recency key behind _fetch_latest_run. scheduled_for still
-    # defaults to the logical occurrence time unless a test overrides it.
+    # 明确设置 created_at,所以多历史回归在
+    # _fetch_latest_run后面行使主重置键。
+    # scheduled_for 仍然默认逻辑发生时间，除非测试推翻它。
     if created_at is not None:
         async with run_repo._sf() as session:
             await session.execute(update(ScheduledTaskRunRow).where(ScheduledTaskRunRow.id == run_id).values(created_at=created_at))
@@ -133,7 +133,7 @@ async def _get_task(task_repo: ScheduledTaskRepository, task_id: str) -> dict | 
 
 
 # ---------------------------------------------------------------------------
-# Bug 1 & 2: cancel_stuck_once_tasks outcome-aware recovery
+# 错误 1 & 2: cancel_stuck_once_tasks 结果意识回收
 # ---------------------------------------------------------------------------
 
 
@@ -151,8 +151,8 @@ class TestCancelStuckOnceTasksOutcomeAware:
             await _create_once_task(task_repo, task_id="task-success")
             await _set_task_running(task_repo, "task-success")
 
-            # Run row is terminal success — the completion hook wrote it
-            # but crashed before updating the parent task.
+            # 跑行是终端成功——完成钩写了
+            # 它，但在更新母任务前崩溃了。
             await _create_run(run_repo, run_id="run-success", task_id="task-success", status="success")
 
             count = await task_repo.cancel_stuck_once_tasks(error="interrupted: gateway restarted")
@@ -177,7 +177,7 @@ class TestCancelStuckOnceTasksOutcomeAware:
             await _set_task_running(task_repo, "task-failed")
 
             await _create_run(run_repo, run_id="run-failed", task_id="task-failed", status="failed")
-            # Write the error on the run row.
+            # 将错误写入运行行。
             sf = get_session_factory()
             assert sf is not None
             async with sf() as session:
@@ -248,7 +248,7 @@ class TestCancelStuckOnceTasksOutcomeAware:
             await _create_once_task(task_repo, task_id="task-norun")
             await _set_task_running(task_repo, "task-norun")
 
-            # No run row created at all.
+            # 根本没有创建运行行。
             count = await task_repo.cancel_stuck_once_tasks(error="interrupted: gateway restarted")
             assert count == 1
 
@@ -283,7 +283,7 @@ class TestCancelStuckOnceTasksOutcomeAware:
         try:
             await _create_cron_task(task_repo, task_id="task-cron")
 
-            # Manually set it to running (simulating an in-progress cron task).
+            # 手动设定为运行(模拟一个正在运行的克龙任务).
             sf = get_session_factory()
             assert sf is not None
             async with sf() as session:
@@ -291,7 +291,7 @@ class TestCancelStuckOnceTasksOutcomeAware:
                 await session.commit()
 
             count = await task_repo.cancel_stuck_once_tasks(error="interrupted: gateway restarted")
-            # cancel_stuck_once_tasks only selects schedule_type == "once".
+            # cancel_stuck_once_tasks 只选 schedule_type "一".
             assert count == 0
 
             task = await _get_task(task_repo, "task-cron")
@@ -306,7 +306,7 @@ class TestCancelStuckOnceTasksOutcomeAware:
         try:
             await _create_once_task(task_repo, task_id="task-leased")
 
-            # Set status=running but keep a future lease.
+            # 设定状态=运行，但保留未来的租约。
             sf = get_session_factory()
             assert sf is not None
             future = _NOW + timedelta(hours=1)
@@ -335,12 +335,12 @@ class TestCancelStuckOnceTasksOutcomeAware:
         """Multiple stuck tasks with different run statuses are reconciled correctly."""
         task_repo, run_repo = await _init_db(tmp_path)
         try:
-            # Task 1: successful run
+            # 任务1:成功运行
             await _create_once_task(task_repo, task_id="task-mixed-1")
             await _set_task_running(task_repo, "task-mixed-1")
             await _create_run(run_repo, run_id="run-m1", task_id="task-mixed-1", status="success")
 
-            # Task 2: failed run with error
+            # 任务 2: 运行失败， 错误
             await _create_once_task(task_repo, task_id="task-mixed-2")
             await _set_task_running(task_repo, "task-mixed-2")
             await _create_run(run_repo, run_id="run-m2", task_id="task-mixed-2", status="failed")
@@ -350,7 +350,7 @@ class TestCancelStuckOnceTasksOutcomeAware:
                 await session.execute(update(ScheduledTaskRunRow).where(ScheduledTaskRunRow.id == "run-m2").values(error="timeout"))
                 await session.commit()
 
-            # Task 3: no run row
+            # 任务3:无运行行
             await _create_once_task(task_repo, task_id="task-mixed-3")
             await _set_task_running(task_repo, "task-mixed-3")
 
@@ -394,11 +394,11 @@ class TestCancelStuckOnceTasksOutcomeAware:
                 nonlocal intercepted
                 if not intercepted and task_id == "task-cancel-race":
                     intercepted = True
-                    # Concurrent completion commits success in a separate session.
+                    # 同时完成的工作保证在单独的会议上取得成功。
                     async with fresh_sf() as cs:
                         await cs.execute(update(ScheduledTaskRunRow).where(ScheduledTaskRunRow.id == "run-crace").values(status="success"))
                         await cs.commit()
-                    # Fresh read with populate_existing — production code's guarantee.
+                    # 新鲜读取与 populate_existing ——生产代码的保证。
                     return await original_fetch(session, task_id)
                 return await original_fetch(session, task_id)
 
@@ -417,7 +417,7 @@ class TestCancelStuckOnceTasksOutcomeAware:
 
 
 # ---------------------------------------------------------------------------
-# Bug 1 & 2: reconcile_stuck_once_tasks (multi-instance path)
+# 臭虫 1 & 2: reconcile_stuck_once_tasks (多点路径)
 # ---------------------------------------------------------------------------
 
 
@@ -482,7 +482,7 @@ class TestReconcileStuckOnceTasksOutcomeAware:
             await _create_once_task(task_repo, task_id="task-recon-noterm")
             await _set_task_running(task_repo, "task-recon-noterm")
 
-            # No run row at all.
+            # 完全没有跑道
             count = await task_repo.reconcile_stuck_once_tasks(
                 error="interrupted: lease expired",
                 now=_NOW,
@@ -545,7 +545,7 @@ class TestReconcileStuckOnceTasksOutcomeAware:
 
 
 # ---------------------------------------------------------------------------
-# Regression: multiple historical runs for both reconciliation paths
+# 倒退:两条和解道路的多条历史路线
 # ---------------------------------------------------------------------------
 
 
@@ -558,8 +558,8 @@ async def test_once_recovery_uses_occurrence_order_despite_clock_skew(tmp_path, 
     try:
         await _create_once_task(task_repo)
         await _set_task_running(task_repo, "task-once-1")
-        # Exercise normal repository insertion; only the worker's clock changes.
-        # Descending UUID order must not break ties in favor of the old success.
+        # 练习普通寄存器插入。只有工人的时钟会改变。
+        # 降序 UUID 不得断取相好而取取取旧相。
         with patch("deerflow.persistence.scheduled_task_runs.sql.datetime") as clock:
             clock.now.return_value = _NOW + timedelta(seconds=older_clock_ahead_seconds)
             older = await run_repo.create(
@@ -612,7 +612,7 @@ class TestCancelStuckMultipleRuns:
             await _create_once_task(task_repo, task_id="task-multi-cs")
             await _set_task_running(task_repo, "task-multi-cs")
 
-            # Older run succeeded.
+            # 年长的运行成功。
             await _create_run(
                 run_repo,
                 run_id="run-old",
@@ -620,7 +620,7 @@ class TestCancelStuckMultipleRuns:
                 status="success",
                 created_at=_NOW - timedelta(minutes=5),
             )
-            # Newer run was skipped — the latest run determines the outcome.
+            # 更新跑被跳过——最新跑决定了结果。
             await _create_run(
                 run_repo,
                 run_id="run-new",
@@ -712,7 +712,7 @@ class TestCancelStuckMultipleRuns:
             await _create_once_task(task_repo, task_id="task-multi-ca")
             await _set_task_running(task_repo, "task-multi-ca")
 
-            # Older run succeeded.
+            # 年长的运行成功。
             await _create_run(
                 run_repo,
                 run_id="run-old",
@@ -720,7 +720,7 @@ class TestCancelStuckMultipleRuns:
                 status="success",
                 created_at=_NOW - timedelta(minutes=5),
             )
-            # Newer run is still running — active occurrence left untouched.
+            # 更新跑还运行着——活性发生未受影响。
             await _create_run(
                 run_repo,
                 run_id="run-new",
@@ -827,7 +827,7 @@ class TestReconcileStuckMultipleRuns:
             await _create_once_task(task_repo, task_id="task-multi-rs")
             await _set_task_running(task_repo, "task-multi-rs")
 
-            # Older run succeeded.
+            # 年长的运行成功。
             await _create_run(
                 run_repo,
                 run_id="run-old",
@@ -835,7 +835,7 @@ class TestReconcileStuckMultipleRuns:
                 status="success",
                 created_at=_NOW - timedelta(minutes=5),
             )
-            # Newer run was skipped.
+            # 新的运行被跳过。
             await _create_run(
                 run_repo,
                 run_id="run-new",
@@ -864,7 +864,7 @@ class TestReconcileStuckMultipleRuns:
             await _create_once_task(task_repo, task_id="task-multi-ra")
             await _set_task_running(task_repo, "task-multi-ra")
 
-            # Older run succeeded.
+            # 年长的运行成功。
             await _create_run(
                 run_repo,
                 run_id="run-old",
@@ -872,7 +872,7 @@ class TestReconcileStuckMultipleRuns:
                 status="success",
                 created_at=_NOW - timedelta(minutes=5),
             )
-            # Newer run is still running — not terminal, so parent left unchanged.
+            # 更新型跑步仍然在运行——不是终端，所以母机没有变化。
             await _create_run(
                 run_repo,
                 run_id="run-new",
@@ -896,7 +896,7 @@ class TestReconcileStuckMultipleRuns:
 
 
 # ---------------------------------------------------------------------------
-# handle_run_completion happy path (Bug 1 guard)
+# handle_run_completion 快乐之路 (Bug 1 守备)
 # ---------------------------------------------------------------------------
 
 
@@ -911,8 +911,8 @@ class TestHandleRunCompletionHappyPath:
             await _create_once_task(task_repo, task_id="task-completion")
             await _set_task_running(task_repo, "task-completion")
 
-            # The run row is in 'running' — simulating the state just before
-            # the completion hook fires.
+            # 跑行正入"跑行"——模拟在
+            # "完成钩"起火前的正中状态。
             await _create_run(run_repo, run_id="run-comp", task_id="task-completion", status="running")
 
             service = ScheduledTaskService(

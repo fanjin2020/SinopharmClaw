@@ -27,10 +27,10 @@ from pathlib import Path
 
 import pytest
 
-# monocle_test_tools hard-depends on the ML eval stack (torch, transformers,
-# sentence-transformers), so it is a standalone requirements.txt install rather
-# than a backend dependency. Skip the whole module when it is not present (e.g.
-# a plain backend CI venv) instead of erroring at collection.
+# monocle_test_tools 硬相依 ML eval堆栈(torch,
+# transfer,句子-transfers)上，所以它是一个独立的相依
+# requirements.txt 安装，而不是后端依赖。 整个模块不存在时跳过 e.g.
+# a平地后端 CI venv) 而不是在收藏时出错。
 pytest.importorskip("monocle_test_tools", reason="pip install -r tests/monocle/requirements.txt")
 
 from _helpers import live_tests_enabled  # noqa: E402
@@ -55,7 +55,7 @@ def test_live_gate_defaults_off(monkeypatch):
     assert live_tests_enabled() is False
 
 
-# --- Offline example: the full assertion vocabulary against a recorded trace ---
+# -- -- 离线实例:针对记录的痕迹的完整断言词汇 -- --
 
 
 def test_assertion_api_example(monocle_trace_asserter: TraceAssertion):
@@ -72,19 +72,19 @@ def test_assertion_api_example(monocle_trace_asserter: TraceAssertion):
     monocle_trace_asserter.called_agent("LangGraph").contains_input("solid-state EV batteries")
     monocle_trace_asserter.contains_any_output("solid-state", "battery", "batteries", "EV")
     monocle_trace_asserter.called_tool("web_search", "LangGraph")
-    # The recorded run made 5 web_fetch calls, but the intent is "researched by
-    # fetching at least a couple of sources". Fetch counts genuinely vary run to
-    # run, so keep this a floor rather than tightening it to the exact count.
+    # 记录的运行次数共打了5次 web_fetch 电话，但
+    # 意图是"至少通过取取几个来源来研究". 获取数真的会因运
+    # 行而变化，所以保持这个层，而不是紧紧地切入精确的计数。
     monocle_trace_asserter.called_tool("web_fetch", "LangGraph", min_count=2)
     monocle_trace_asserter.does_not_call_tool("image_search", "LangGraph")
     monocle_trace_asserter.under_token_limit(100_000)
     monocle_trace_asserter.under_duration(60, span_type="workflow")
 
 
-# --- Live: drive the agent and assert on the trace the real run emits ----------
-# Output text varies run to run, so these assert structure + a lenient token
-# budget only. Duration is omitted: a live run doing LLM calls and network I/O
-# is inherently variable and would flake a wall-clock bound.
+# ——-活:驱动智能体，并追踪真实运行的出轨量 ---
+# -- -- 输出文本运行不一，因此这些显示结构
+# +只宽放的符号预算。时间省略:直播运行的通话 LLM
+# 和网络I/O本身是可变的，会打破一站行时的束缚。
 
 
 def test_web_research_live(monocle_trace_asserter: TraceAssertion, run_agent):

@@ -36,7 +36,7 @@ from deerflow.runtime.store._sqlite_utils import ensure_sqlite_parent_dir, resol
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Error message constants
+# 错误消息常数
 # ---------------------------------------------------------------------------
 
 SQLITE_STORE_INSTALL = "langgraph-checkpoint-sqlite is required for the SQLite store. Install it with: uv add langgraph-checkpoint-sqlite"
@@ -79,7 +79,7 @@ def _get_store_config() -> CheckpointerConfig:
     """Load Store config without holding the provider singleton lock."""
     ensure_config_loaded()
 
-    # Preserve callers that initialise the legacy config singleton directly.
+    # 保护呼叫者， 直接关闭遗留的配置。
     legacy_config = get_checkpointer_config()
     if legacy_config is not None:
         return legacy_config
@@ -91,7 +91,7 @@ def _get_store_config() -> CheckpointerConfig:
 
 
 # ---------------------------------------------------------------------------
-# Sync factory
+# 同步厂
 # ---------------------------------------------------------------------------
 
 
@@ -146,11 +146,11 @@ def _sync_store_cm(config) -> Iterator[BaseStore]:
 
 
 # ---------------------------------------------------------------------------
-# Sync singleton
+# 同步单子
 # ---------------------------------------------------------------------------
 
 _store: BaseStore | None = None
-_store_ctx = None  # open context manager keeping the connection alive
+_store_ctx = None  # 打开上下文管理器， 保持连接的活性
 _store_lock = threading.Lock()
 
 
@@ -169,8 +169,8 @@ def get_store() -> BaseStore:
     if _store is not None:
         return _store
 
-    # Config loading can reset both persistence singletons. Resolve the full
-    # config outside this provider lock to avoid lock-order inversion.
+    # 配置加载可以重置两个恒定单通。 解析
+    # 此提供方锁外的全配置来避免锁令倒置。
     config = _get_store_config()
 
     with _store_lock:
@@ -202,7 +202,7 @@ def reset_store() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Sync context manager
+# 同步上下文管理器
 # ---------------------------------------------------------------------------
 
 

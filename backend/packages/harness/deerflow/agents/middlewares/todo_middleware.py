@@ -93,12 +93,12 @@ def _has_tool_call_intent_or_error(message: AIMessage) -> bool:
     if getattr(message, "invalid_tool_calls", None):
         return True
 
-    # Backward/provider compatibility: some integrations preserve raw or legacy
-    # tool-call intent in additional_kwargs even when structured tool_calls is
-    # empty. If this helper changes, update the matching sentinel test
+    # 后向/ 提供兼容性: 有些集成在 additional_kwargs
+    # 中保留原始或遗留的工具调用意图， 即使结构 tool_calls 也
+    # 是空的。 如果此帮助器更改， 请更新匹配的 sentinel 测试。
     # `TestToolCallIntentOrError.test_langchain_ai_message_tool_fields_are_explicitly_handled`;
-    # if that test fails after a LangChain upgrade, review this helper so new
-    # tool-call/error fields are not silently treated as clean final answers.
+    # 如果测试在 LangChain 升级后失败， 请审查此帮助器，
+    # 如此新的工具调用/ 错误字段不会被默默地视为干净的最后答案。
     additional_kwargs = getattr(message, "additional_kwargs", {}) or {}
     if additional_kwargs.get("tool_calls") or additional_kwargs.get("function_call"):
         return True
@@ -150,8 +150,8 @@ class TodoMiddleware(TodoListMiddleware):
     ) -> dict[str, Any] | None:
         """Inject a todo-list reminder when write_todos has left the context window."""
         if not self._todo_capability_enabled:
-            # write_todos was denied for this build; context-loss detection only
-            # exists to protect todo state the model cannot update anyway.
+            # 拒绝为此构建 write_todos; 上下文- 丢
+            # 失检测只存在以保护待办事宜。 模式无论如何都无法更新。
             return None
         todos: list[Todo] = state.get("todos") or []  # type: ignore[assignment]
         if not todos:
@@ -159,15 +159,15 @@ class TodoMiddleware(TodoListMiddleware):
 
         messages = state.get("messages") or []
         if _todos_in_messages(messages):
-            # write_todos is still visible in context — nothing to do.
+            # write_todos 在上下文中仍然可见——无所作为。
             return None
 
         if _reminder_in_messages(messages):
-            # A reminder was already injected and hasn't been truncated yet.
+            # 已经注射了提醒，还没有被截断。
             return None
 
-        # The todo list exists in state but the original write_todos call is gone.
-        # Inject a reminder as a HumanMessage so the model stays aware.
+        # 拖行列表存在于状态中，但原始的 write_todos 呼叫已去。
+        # 注入一个提醒作为 HumanMessage,所以模型保持了意识。
         formatted = _format_todos(todos)
         reminder = HumanMessage(
             name=TODO_REMINDER_MESSAGE_NAME,
@@ -193,10 +193,10 @@ class TodoMiddleware(TodoListMiddleware):
         """Async version of before_model."""
         return self.before_model(state, runtime)
 
-    # Maximum number of completion reminders before allowing the agent to exit.
-    # This prevents infinite loops when the agent cannot make further progress.
+    # 在允许智能体退出前， 最多提醒完成数。
+    # 这可以防止当智能体无法取得进一步进展时出现无限循环。
     _MAX_COMPLETION_REMINDERS = 2
-    # Hard cap for per-run reminder bookkeeping in long-lived middleware instances.
+    # 长寿中件情况下的每跑提醒记账的硬封顶。
     _MAX_COMPLETION_REMINDER_KEYS = 4096
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -329,18 +329,18 @@ class TodoMiddleware(TodoListMiddleware):
         infinite loops when the agent cannot make further progress.
         """
         if not self._todo_capability_enabled:
-            # write_todos was denied for this build: no completion reminders and
-            # no jump_to — the model cannot update todos through an unbound tool.
+            # 建造时 write_todos 被拒绝:没有完成提醒和
+            # jump_to ——模型不能通过无约束的工具来更新待办事宜。
             return None
 
-        # 1. Preserve base class logic (parallel write_todos detection).
+        # 1. 保存基质类逻辑(并行 write_todos 检测).
         base_result = super().after_model(state, runtime)
         if base_result is not None:
             return base_result
 
-        # 2. Only intervene when the agent wants to exit cleanly. Tool-call
-        # intent or tool-call parse errors should be handled by the tool path
-        # instead of being masked by todo reminders.
+        # 2. 只有在智能体想要干净退出时才进行干预。
+        # 工具调用意图或工具调用解析错误应当由工具
+        # 路径处理，而不是被待办事宜提醒所掩盖。
         messages = state.get("messages") or []
         last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
         if not last_ai or _has_tool_call_intent_or_error(last_ai):
@@ -349,25 +349,25 @@ class TodoMiddleware(TodoListMiddleware):
         if (last_ai.additional_kwargs or {}).get("deerflow_error_fallback"):
             return None
 
-        # A length-capped turn was already terminalized by
-        # ModelLengthFinishReasonMiddleware (tool calls suppressed, notice
-        # appended); re-engaging would only re-emit the same oversized tool
-        # call into the same cap.
+        # 长封顶转弯已经被
+        # ModelLengthFinishReasonMiddleware
+        # 工具调用被压制，通知被附加。再加速
+        # 度只会将同为多的工具调用重置为同为一顶。
         if (last_ai.additional_kwargs or {}).get("model_length_termination"):
             return None
 
-        # 3. Allow exit when all todos are completed or there are no todos.
+        # 3. 当全部待办事宜完成或没有待办事宜时，允许退出。
         todos: list[Todo] = state.get("todos") or []  # type: ignore[assignment]
         if not todos or all(t.get("status") == "completed" for t in todos):
             return None
 
-        # 4. Enforce a reminder cap to prevent infinite re-engagement loops.
+        # 4. 执行提醒上限，防止无限再接回回回路。
         if self._completion_reminder_count_for_runtime(runtime) >= self._MAX_COMPLETION_REMINDERS:
             return None
 
-        # 5. Queue a reminder for the next model request and jump back. We must
-        # not persist this control prompt as a normal HumanMessage, otherwise it
-        # can leak into user-visible message streams and saved transcripts.
+        # 5. 向下一个模型请求发出提醒并跳回。 我们决不能将这
+        # 个控制提示作为正常 HumanMessage 来坚
+        # 持， 否则它会漏入用户可见的信息流并保存记录片。
         self._queue_completion_reminder(runtime, _format_completion_reminder(todos))
         return {"jump_to": "model"}
 
@@ -405,13 +405,13 @@ class TodoMiddleware(TodoListMiddleware):
         handler: Callable[[ModelRequest], ModelResponse],
     ) -> ModelCallResult:
         if not self._todo_capability_enabled:
-            # write_todos was denied for this build: no system-prompt injection
-            # and no completion reminders for a tool the model cannot call.
+            # 建筑的 write_todos 被拒绝:没有系统
+            # 即时注入，也没有关于模型无法调用的工具的补全提醒。
             return handler(request)
-        # The base class appends the `write_todos` system prompt to the request;
-        # without calling it the model is never told about the todo list feature.
-        # Augment with pending completion reminders on the request that already
-        # carries the injected system prompt.
+        # 基准类将 `write_todos` 系统作为请求的提示;
+        # 而不称它为模型从来没有被告知关于待办事宜列表的功能。
+        # 附加附加待补的提醒，以备
+        # 在请求中及时输入注入系统。
         reminders = self._drain_completion_reminders(request.runtime)
         try:
             return super().wrap_model_call(request, lambda req: handler(self._inject_completion_reminders(req, reminders)))
@@ -426,10 +426,10 @@ class TodoMiddleware(TodoListMiddleware):
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelCallResult:
         if not self._todo_capability_enabled:
-            # See wrap_model_call: capability denied — pass the request through.
+            # 见 wrap_model_call:能力被否定——通过请求。
             return await handler(request)
 
-        # See wrap_model_call: preserve the base class system-prompt injection.
+        # 见 wrap_model_call: 保留基等系统-即时注射。
         reminders = self._drain_completion_reminders(request.runtime)
 
         async def augmented_handler(req: ModelRequest) -> ModelResponse:

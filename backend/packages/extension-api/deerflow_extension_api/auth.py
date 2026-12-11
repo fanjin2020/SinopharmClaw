@@ -22,9 +22,9 @@ EXTENSION_PRINCIPAL_RESOLVER_KEY = "deerflow_extension_principal_resolver"
 EXTENSION_PLUGIN_AUTHZ_RESOLVER_KEY = "deerflow_extension_plugin_authz_resolver"
 EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY = "deerflow_extension_plugin_authz_resolver_async"
 
-# Mirrors the host's plugin-namespace registration rule
-# (deerflow.config.plugin_settings). Kept local because this package must not
-# import the host; tests/test_plugin_targets.py asserts every copy agrees.
+# 镜像主机的插件命名空间注册规则 deerflow.config.plugin_settings。
+# 选择本地化， 因为这包不能导入主机。 测试
+# / test_plugin_targets.py 声明每个副本都同意。
 _NAMESPACE_RE = re.compile(r"[a-z][a-z0-9_.-]{0,95}\Z")
 
 _ManagementScope = Literal["read", "write"]

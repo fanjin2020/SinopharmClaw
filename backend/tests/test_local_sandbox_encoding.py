@@ -57,8 +57,8 @@ def test_bounded_pipe_capture_trims_capture_cap_split_multibyte_tail():
     locale fallback, so the trailing incomplete sequence is trimmed first."""
     capture = _BoundedPipeCapture(limit_bytes=10, encoding="utf-8", fallback_encoding="cp936")
     capture.append(b"abcdefgh")
-    # 2 bytes of the 6-byte "你好" fit under the cap, splitting 你 (e4 bd a0)
-    # after its continuation byte — a partial sequence at the buffer end.
+    # 6字节""的2个字节在盖下相合，分出"wall"
+    # (e4 bd a0)后——缓冲端的一个部分序列。
     capture.append("\u4f60\u597d".encode("utf-8"))
 
     assert capture.read() == "abcdefgh\n... [output truncated after 10 of 14 bytes; remaining output discarded] ..."
@@ -174,9 +174,9 @@ command = f"Write-Output '{expected}'; [Console]::Error.WriteLine('{expected}');
 output = LocalSandbox("encoding-probe").execute_command(command, timeout=15)
 assert output == expected + "\n\nStd Error:\n" + expected + "\n\nExit Code: 3", ascii(output)
 """
-    # Run the probe under Python UTF-8 mode on purpose: ``getpreferredencoding``
-    # would report ``"utf-8"`` there and silently disable the locale fallback,
-    # so a green run proves the fallback source is ``locale.getencoding()``.
+    # 以 Python UTF -8模式故意运行探测器: ``getpreferredencoding``
+    # 将报告 ``"utf-8"`` 在那里，并静默地使地盘回退失效，
+    # 因此，一个绿色运行证明回退源是 ``locale.getencoding()``.
     env = {**os.environ, "PYTHONUTF8": "1"}
     result = subprocess.run(
         [sys.executable, "-c", probe, shell],
@@ -210,9 +210,9 @@ expected = "\u4f60\u597d \u65e5\u672c\u8a9e"
 output = LocalSandbox("encoding-probe").execute_command(f"printf '%s\n' '{expected}'", timeout=15)
 assert output == expected + "\n", ascii(output)
 """
-    # Run the probe under Python UTF-8 mode on purpose: ``getpreferredencoding``
-    # would report ``"utf-8"`` there and silently disable the locale fallback,
-    # so a green run proves the fallback source is ``locale.getencoding()``.
+    # 以 Python UTF -8模式故意运行探测器: ``getpreferredencoding``
+    # 将报告 ``"utf-8"`` 在那里，并静默地使地盘回退失效，
+    # 因此，一个绿色运行证明回退源是 ``locale.getencoding()``.
     env = {**os.environ, "PYTHONUTF8": "1"}
     result = subprocess.run(
         [sys.executable, "-c", probe, shell],
@@ -251,9 +251,9 @@ command = f"'{interpreter}' -c \"print('{expected}')\""
 output = LocalSandbox("encoding-probe").execute_command(command, timeout=30, env={"PYTHONIOENCODING": "cp936"})
 assert output == expected + "\n", ascii(output)
 """
-    # Run the probe under Python UTF-8 mode on purpose: ``getpreferredencoding``
-    # would report ``"utf-8"`` there and silently disable the locale fallback,
-    # so a green run proves the fallback source is ``locale.getencoding()``.
+    # 以 Python UTF -8模式故意运行探测器: ``getpreferredencoding``
+    # 将报告 ``"utf-8"`` 在那里，并静默地使地盘回退失效，
+    # 因此，一个绿色运行证明回退源是 ``locale.getencoding()``.
     env = {**os.environ, "PYTHONUTF8": "1"}
     result = subprocess.run(
         [sys.executable, "-c", probe, shell],
@@ -294,9 +294,9 @@ command = f"& '{interpreter}' -c \"print('{expected}')\""
 output = LocalSandbox("encoding-probe").execute_command(command, timeout=30, env={"PYTHONIOENCODING": "cp936"})
 assert output == expected + "\n", ascii(output)
 """
-    # Run the probe under Python UTF-8 mode on purpose: ``getpreferredencoding``
-    # would report ``"utf-8"`` there and silently disable the locale fallback,
-    # so a green run proves the fallback source is ``locale.getencoding()``.
+    # 以 Python UTF -8模式故意运行探测器: ``getpreferredencoding``
+    # 将报告 ``"utf-8"`` 在那里，并静默地使地盘回退失效，
+    # 因此，一个绿色运行证明回退源是 ``locale.getencoding()``.
     env = {**os.environ, "PYTHONUTF8": "1"}
     result = subprocess.run(
         [sys.executable, "-c", probe, shell],
@@ -471,9 +471,9 @@ def test_execute_command_uses_powershell_command_mode_on_windows(monkeypatch):
     output = LocalSandbox("t").execute_command("Write-Output hello")
 
     assert output == "ok"
-    # Platform secrets are scrubbed from the inherited environment even on the
-    # Windows PowerShell path (#3861); benign PATH is preserved and the env is an
-    # explicit scrubbed dict, no longer None.
+    # 平台秘密被从继承环境中洗去，甚至在Windows
+    # PowerShell 路径上被洗去#3861;良性地被保存
+    # PATH 并被封为"已明确被洗去的地道" None.
     assert calls == [
         (
             [
@@ -538,8 +538,8 @@ def test_execute_command_forces_utf8_decoding_with_locale_fallback_for_msys(monk
     assert output == "你好"
     assert calls[0][0] == [r"C:\Program Files\Git\bin\sh.exe", "-c", "echo 你好"]
     assert calls[0][3] == "utf-8"
-    # Native children of Git Bash keep writing the host code page; the locale is
-    # retained as a guarded fallback instead of forcing every byte through UTF-8.
+    # Git Bash的原住民儿童继续写主机代码页。当地人保
+    # 留为被看守回退，而不是强迫每个字节通过 UTF -8.
     assert calls[0][4] == "cp936"
 
 
@@ -641,8 +641,8 @@ def test_execute_command_does_not_set_msys_env_for_non_msys_posix_shell_on_windo
     output = LocalSandbox("t").execute_command("echo /mnt/skills/demo")
 
     assert output == "ok"
-    # Non-MSYS posix shell adds no MSYS_* vars; the env is the scrubbed inherited
-    # environment, not None (#3861).
+    # 非- MSYS posix外壳会加入 no MSYS_ * vars;
+    # env 是被擦拭后继承的环境，而不是 None #3861.
     assert calls[0][2] == {"PATH": r"C:\tools"}
     assert "MSYS_NO_PATHCONV" not in calls[0][2]
 
@@ -668,8 +668,8 @@ def test_execute_command_uses_cmd_command_mode_on_windows(monkeypatch):
     output = LocalSandbox("t").execute_command("echo hello")
 
     assert output == "ok"
-    # Platform secrets are scrubbed even on the Windows cmd path (#3861); the env
-    # is an explicit scrubbed dict, no longer None.
+    # 平台秘密甚至在Windows cmd路径上被擦除#
+    # 3861;内饰是被擦除的明快地道克，不再被擦除 None.
     assert calls == [
         (
             [r"C:\Windows\System32\cmd.exe", "/c", "echo hello"],

@@ -15,7 +15,7 @@ export function useI18n() {
     setLocaleInCookie(newLocale);
   };
 
-  // Initialize locale on mount
+  // 初始化挂载时的地块
   useEffect(() => {
     const saved = getLocaleFromCookie();
     if (saved) {

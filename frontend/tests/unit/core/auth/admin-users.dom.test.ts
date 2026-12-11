@@ -129,7 +129,7 @@ describe("admin user management client", () => {
   });
 
   test("lists users whose addresses only the backend's validator accepts", async () => {
-    // One such account used to fail the whole list for every administrator.
+    // 用于失败每个管理员的全部列表的账户。
     const rows = ["a&b@example.com", "a@b.c", "josé@example.com"].map(
       (email, index) => ({
         id: `u-${index}`,

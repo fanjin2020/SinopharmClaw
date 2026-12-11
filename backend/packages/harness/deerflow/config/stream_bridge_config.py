@@ -83,8 +83,8 @@ class StreamBridgeConfig(BaseModel):
         return reject_boolean(value, info, kind="a number")
 
 
-# Global configuration instance — None means no stream bridge is configured
-# (falls back to memory with defaults).
+# 全球配置实例—— None 指没有
+# 配置出流桥(倒回记忆并带有默认值).
 _stream_bridge_config: StreamBridgeConfig | None = None
 
 

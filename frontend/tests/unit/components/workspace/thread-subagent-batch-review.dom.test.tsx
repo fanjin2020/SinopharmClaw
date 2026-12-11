@@ -164,8 +164,8 @@ function detailRequests() {
   ).length;
 }
 
-// Keep the component, query hooks, report renderer and citation dialogs real.
-// Only the HTTP boundary and unrelated worker capability are replaced.
+// 保持组件，查询钩，报告渲染器和引用对话框的真实性。
+// 只有 HTTP 的边界和无关的工人能力被替换。
 describe("stored batch result review", () => {
   it("refreshes an open terminal detail after an external retry and completion", async () => {
     compactItem = { ...item, status: "failed", error: "Previous failure" };
@@ -228,7 +228,7 @@ describe("stored batch result review", () => {
     expect(await screen.findByText(t.noReport)).toBeDefined();
     detail = { ...detail, status: "succeeded", report: "**Completed report**" };
     await screen.findByText("Completed report", {}, { timeout: 5000 });
-    // The compact list deliberately remains running; only the detail is terminal.
+    // 紧凑的列表刻意地继续运行。只有细节是终端。
     const completedRequests = detailRequests();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 2200));

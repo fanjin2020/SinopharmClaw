@@ -71,7 +71,7 @@ async def test_selected_mcp_executes_real_stdio_tool_without_mutating_shared_cat
     app_config = AppConfig(models=[], sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))
     selected = get_available_tools(app_config=app_config, mcp_plugins=[installation_id("fixture", {})])
     tool = next(tool for tool in selected if is_mcp_tool(tool))
-    # Without a thread ID, the existing wrapper uses a temporary connection.
+    # 没有a会话 ID,现有的包装机使用临时接通。
     result = await tool.ainvoke({"a": 19, "b": 23})
     assert "42" in str(result)
     assert not any(is_mcp_tool(tool) for tool in get_available_tools(app_config=app_config, mcp_plugins=[]))

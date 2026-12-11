@@ -42,8 +42,8 @@ def _seed_pre_3658_database(db_path: Path) -> None:
     """
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Easiest way to get the legacy shape exactly right: create_all then
-    # ALTER away the new column.
+    # 简便的让遗物形状完全正确的方法:
+    # create_all 然后 ALTER 离开新一栏。
     sync_url = f"sqlite:///{db_path.as_posix()}"
     sync_engine = sa.create_engine(sync_url)
     try:
@@ -58,8 +58,8 @@ async def test_legacy_database_recovers_token_usage_column(tmp_path: Path) -> No
     db_path = tmp_path / "legacy.db"
     _seed_pre_3658_database(db_path)
 
-    # Sanity: confirm we did indeed land in the buggy pre-fix shape before
-    # init_engine touches the file.
+    # Sanity:确认我们确实在 init_engine
+    # 触摸文件之前降落在了buggy前缀形状。
     with sqlite3.connect(db_path) as raw:
         cols = {row[1] for row in raw.execute("PRAGMA table_info(runs)").fetchall()}
         assert "run_id" in cols
@@ -67,23 +67,23 @@ async def test_legacy_database_recovers_token_usage_column(tmp_path: Path) -> No
         version_table_count = raw.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='alembic_version'").fetchone()[0]
         assert version_table_count == 0
 
-    # Run the same init_engine path FastAPI lifespan uses on startup.
+    # 运行相同的 init_engine 路径 FastAPI 启动时使用寿命。
     url = f"sqlite+aiosqlite:///{db_path.as_posix()}"
     await init_engine(backend="sqlite", url=url, sqlite_dir=str(tmp_path))
 
     try:
-        # The column must now be present.
+        # 栏目现在必须到场。
         with sqlite3.connect(db_path) as raw:
             cols = {row[1] for row in raw.execute("PRAGMA table_info(runs)").fetchall()}
             assert "token_usage_by_model" in cols
             version_row = raw.execute("SELECT version_num FROM alembic_version").fetchone()
             assert version_row[0] == _get_head_revision()
 
-        # And the read path that originally 500'd must now succeed.
+        # 原本500'的读取路径现在必须成功。
         sf = get_session_factory()
         assert sf is not None
         repo = RunRepository(sf)
-        # No rows yet -- the point is just that the SELECT does not raise
+        # 还没有排出 - 关键是 SELECT 没有提高
         # ``no such column: runs.token_usage_by_model``.
         result = await repo.aggregate_tokens_by_thread(thread_id=str(uuid4()))
         assert result["total_tokens"] == 0
@@ -104,8 +104,8 @@ async def test_legacy_database_with_manual_alter_still_bootstraps(tmp_path: Path
     sync_engine = sa.create_engine(f"sqlite:///{db_path.as_posix()}")
     try:
         Base.metadata.create_all(sync_engine)
-        # Don't strip the column -- this is the "user already ran the
-        # workaround" case where create_all already produced it.
+        # 别剥去柱子，这是“用户已经运行了” 案
+        # 件， create_all 已经生产了。
     finally:
         sync_engine.dispose()
 
@@ -114,7 +114,7 @@ async def test_legacy_database_with_manual_alter_still_bootstraps(tmp_path: Path
     try:
         with sqlite3.connect(db_path) as raw:
             cols = [row[1] for row in raw.execute("PRAGMA table_info(runs)").fetchall()]
-            # No duplicate column -- list, not set, to catch dupes.
+            # 没有重复的一栏 -- 列表， 无法设置， 要抓取 dups。
             assert cols.count("token_usage_by_model") == 1
             version_row = raw.execute("SELECT version_num FROM alembic_version").fetchone()
             assert version_row[0] == _get_head_revision()

@@ -45,14 +45,14 @@ export { ACTIVE_POLL_MS, IDLE_POLL_MS } from "./polling";
 
 const SCHEDULED_TASKS_KEY = ["scheduled-tasks"] as const;
 
-/** List polling: fast while any task has an active run (a recurring task stays `enabled` while it runs). */
+/** 名单投票:快速，而任何任务都有活动运行(在运行时会保留一个反复出现的任务 `enabled` ). */
 export function scheduledTasksRefetchInterval(
   tasks: readonly ScheduledTask[] | undefined,
 ): number {
   return (tasks ?? []).some(hasActiveRun) ? ACTIVE_POLL_MS : IDLE_POLL_MS;
 }
 
-/** Single-task polling; off unless the consumer is on screen (`live`). */
+/** 单任务投票。除非消费者在屏幕上 `live`,否则取消投票。 */
 export function scheduledTaskRefetchInterval(
   task: ScheduledTask | undefined,
   live: boolean,
@@ -90,10 +90,10 @@ export function useThreadScheduledTasks(
 }
 
 /**
- * One task, shared by every consumer of the same id (React Query dedupes by
- * key, so several cards of one task make one request). Polls only while
- * `live` (e.g. the card is on screen) and refetches when it becomes live
- * again. A 404 is final (no retry): the task was deleted.
+ * 一项任务，由同一代号 React 的每个消费者按键来分享Query
+ * dedupes,因此一个任务的多张卡会提出一个请求。 Polls
+ * 只使用 `live` e.g.. 该卡在屏幕上被显示，当它再次成
+ * 为活的后会重新出现。 A 404是最终的(没有重试):任务被删除。
  */
 export function useScheduledTask(
   taskId: string | null | undefined,
@@ -115,7 +115,7 @@ export function useScheduledTask(
     staleTime: 0,
     refetchOnMount: true,
     retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
-    // A deleted task stays deleted: stop polling after a 404.
+    // 一个被删除的任务仍然被删除:404后停止投票。
     refetchInterval: (q) =>
       isNotFound(q.state.error)
         ? false
@@ -134,14 +134,14 @@ export function useScheduledTask(
 }
 
 /**
- * Refresh this chat's scheduled-task queries as soon as a `schedule_task`
- * result (create, update, pause, resume, trial, delete) arrives, so the
- * header button and the cards do not wait for the next idle poll.
+ * 更新此聊天的排行查询， 等一个 `schedule_task`
+ * 结果( 创建、 更新、 暂停、 恢复、 审判、 删除) 到达后，
+ * 才会更新， 所以信头按钮和牌子不会等待下一次闲置的民意调查。
  *
- * The first non-empty message list of a thread (its loaded history) is the
- * baseline: results already in it were fetched with the page, so only
- * results that arrive afterwards invalidate the thread's task list, the
- * tasks list and the tasks they name.
+ * 首个非空信件列表 a 会话 (它已载入的
+ * 历史) 是基线: 已经随页获取到的结果，
+ * 所以只有随后得到的结果才会使会话的任
+ * 务列表，任务列表和它们所命名的任务无效。
  */
 export function useScheduleToolResultRefresh(
   threadId: string | null | undefined,
@@ -192,13 +192,13 @@ export function useScheduleToolResultRefresh(
   }, [messages, queryClient, threadId]);
 }
 
-/** True while the element is on screen (and the page is visible). */
+/** True,而元素在屏幕上(并可见页面). */
 export function useInView(ref: RefObject<Element | null>): boolean {
   return useRenderActivity(ref, false, false);
 }
 
 function invalidateScheduledTasks(queryClient: QueryClient) {
-  // The prefix covers the list, thread lists, single tasks and run history.
+  // 前缀包括列表， 会话列表，单项任务和运行历史。
   void queryClient.invalidateQueries({ queryKey: SCHEDULED_TASKS_KEY });
 }
 
@@ -250,7 +250,7 @@ export function usePauseScheduledTask() {
 export function useResumeScheduledTask({
   toastOnError = true,
 }: {
-  /** False when the caller handles errors itself (e.g. `limits_exhausted` opens the renew dialog). */
+  /** False 当呼叫者处理错误本身 e.g. `limits_exhausted` 打开更新对话框时。 */
   toastOnError?: boolean;
 } = {}) {
   const queryClient = useQueryClient();

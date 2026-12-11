@@ -124,11 +124,11 @@ async def test_aafter_agent_offloads_release_off_the_event_loop(tmp_path, monkey
     mw = mw_mod.SandboxMiddleware()
     state = {"sandbox": {"sandbox_id": "sb-release"}}
 
-    # Offloaded via asyncio.to_thread, so no BlockingError under the strict gate.
+    # 卸入经 asyncio.to_thread,故在严格出入口下不载 BlockingError.
     await mw.aafter_agent(state, MagicMock())
 
-    # The release actually happened (parked in the warm pool), so the anchor is
-    # exercising the real path, not a no-op.
+    # 发布实际上发生了(被停放于暖水池),
+    # 因此锚在行使正道，而不是"不".
     assert "sb-release" in provider._warm_pool
 
 

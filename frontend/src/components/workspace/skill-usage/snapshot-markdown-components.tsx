@@ -7,8 +7,8 @@ import {
 
 const MarkdownLink = createMarkdownLinkComponent();
 
-// Only SKILL.md is captured. Package-relative links and images have no resource
-// backing in this snapshot, so never resolve them against the current chat URL.
+// 仅抓取 SKILL.md. 包相相關連結和相片在此快照中
+// 没有资源支持，所以永远不要以当前聊天 URL 为对象解决。
 export const snapshotMarkdownComponents: StreamdownComponentOverrides = {
   a: ({ href, children, className, title }) => {
     if (href && /^(https?:\/\/|mailto:|tel:)/i.test(href) && isSafeHref(href)) {
@@ -33,8 +33,8 @@ export const snapshotMarkdownComponents: StreamdownComponentOverrides = {
       /^https?:\/\//i.test(src) &&
       isSafeHref(src)
     ) {
-      // Preserve the shared renderer's remote image behavior without fetching
-      // unresolved package paths or requiring a new skill-resource endpoint.
+      // 保护共享渲染器的远程图像行为，而不获取未解
+      // 决的软件包路径或需要一个新的技能资源端点。
       return (
         <img
           src={src}

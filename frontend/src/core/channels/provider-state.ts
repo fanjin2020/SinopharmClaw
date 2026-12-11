@@ -3,9 +3,9 @@ import type { Translations } from "@/core/i18n/locales/types";
 import type { ChannelProvider } from "./types";
 
 /**
- * The provider's name in the UI language ("企业微信", not the backend's
- * English "WeCom"), the same label the thread origin markers use. Providers
- * without a localized label keep the backend `display_name`.
+ * 电话提供方名称在 UI 语言 ("Q",不是后端的英
+ * 语)WeCom),标签为: 会话使用源标记。 提供
+ * 方后端没有本地化标签 `display_name`.
  */
 export function channelProviderName(
   provider: Pick<ChannelProvider, "provider" | "display_name">,

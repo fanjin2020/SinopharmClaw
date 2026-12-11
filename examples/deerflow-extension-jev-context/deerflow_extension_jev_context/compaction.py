@@ -79,28 +79,28 @@ def candidates(messages, options):
             continue
         if "deerflow_tool_meta" in message.additional_kwargs:
             metadata = message.additional_kwargs["deerflow_tool_meta"]
-            # The host can mark an error/partial result while LangChain's status
-            # stays "success". Preserve unknown/malformed stamped outcomes too.
+            # 主机可以在 LangChain 状态保持"成功"时标记
+            # 出出错误/部分结果。 预留未知/成形的后缀结果也保存。
             if not isinstance(metadata, dict) or metadata.get("status") != "success":
                 continue
         if not isinstance(message.content, str) or len(message.content) < options.min_result_chars:
             continue
-        # DeerFlow's sandbox also returns errors as successful string results.
+        # DeerFlow ' 沙箱也返回出错作为成功字符串结果。
         if message.content.lstrip().lower().startswith(("error:", "error ", "traceback")):
             continue
         args = json.dumps(call["args"], ensure_ascii=False).lower()
-        # Skill instructions must remain available to the host's durable-context capture.
+        # 技能指令必须保留在主机的持久-文本捕获中。
         if "skill.md" in args or "/skills/" in args or "/.skills/" in args:
             continue
         yield Candidate(index, message, call)
 
 
 def prepare(messages, options):
-    # Only message data goes into state. No transcript text is interpolated into
-    # decision instructions, and arbitrary tool-call IDs never become question keys.
+    # 只有消息数据进入状态。 没有记录文本被插入决定
+    # 指令， 任意的工具调用ID永远不会成为问题密钥。
     users = [m for m in messages if isinstance(m, HumanMessage)]
     if not users or not isinstance(users[-1].content, str):
-        # A text-only classifier cannot assess the newest image/audio request.
+        # 仅文本分类器无法评估最新的图像/音频请求。
         return None
     goal = [excerpt(m.content, 1000) for m in users[-3:] if isinstance(m.content, str)]
     if not goal:
@@ -153,7 +153,7 @@ def shorten(candidate):
 def updates(messages, selected, response, options):
     answers = response["answers"]
     replacements = []
-    # Validate the entire selected batch before changing any state.
+    # 在更改任何状态之前验证整个选中批次。
     for index, candidate in enumerate(selected):
         probability = answers[f"result_{index}"]["noul"]
         if type(probability) not in (int, float) or not 0 <= probability <= 1 or not math.isfinite(probability):
@@ -180,8 +180,8 @@ class JevCompaction(AgentMiddleware):
             "model": "jev-latest",
             "max_request_bytes": MAX_REQUEST_BYTES,
             "read_tools": sorted(READ_TOOLS),
-            # Credentials and their deployment-specific variable names are not
-            # policy. Include every other option without probing host internals.
+            # 凭据包含所有其他选项，
+            # 而不测试主机内部。
             "options": self.options.model_dump(exclude={"api_key_env"}),
         }
 
@@ -218,8 +218,8 @@ class JevCompaction(AgentMiddleware):
                 response.raise_for_status()
                 return self.finish(state, update, selected, response.json())
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            # Never log provider payloads, transcript data, or credentials. Failure
-            # leaves history intact; the host's normal summarization still runs.
+            # 永远不要记录提供方有效载荷，记录数据，或凭据。
+            # 失败使历史完好无损。主机的正常总和仍然运行。
             logger.debug("Jev request failed: %s", type(exc).__name__)
             return update
 

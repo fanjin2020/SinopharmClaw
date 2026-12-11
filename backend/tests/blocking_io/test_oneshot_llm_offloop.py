@@ -27,8 +27,8 @@ async def test_real_codex_credentials_are_loaded_off_loop(tmp_path, monkeypatch,
     credentials = tmp_path / "auth.json"
     await asyncio.to_thread(credentials.write_text, json.dumps({"access_token": "fixture-token", "account_id": "fixture-account"}), encoding="utf-8")
     monkeypatch.setenv("CODEX_AUTH_PATH", str(credentials))
-    # Keep tracing and inference offline; provider construction and credential IO
-    # are real and remain inside the strict blocking-IO detector.
+    # 继续追踪和推断离线。 提供方建筑和证书 IO 是
+    # 真实的，并且仍然在严格的阻塞- IO 探测器内。
     monkeypatch.setattr(factory, "build_tracing_callbacks", lambda **kwargs: [])
     monkeypatch.setattr(oneshot_llm, "inject_langfuse_metadata", lambda *args, **kwargs: None)
     response = AIMessage(content=[{"type": "text", "text": "Rewritten draft"}], response_metadata={"fixture": True})

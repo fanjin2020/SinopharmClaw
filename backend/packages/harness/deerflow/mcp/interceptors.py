@@ -30,17 +30,17 @@ def build_mcp_tool_interceptors(
     if oauth_interceptor is not None:
         interceptors.append(oauth_interceptor)
 
-    # After OAuth so a server declaring both gets the per-user credential:
-    # interceptors wrap outermost-first, so the later-registered user-scoped
-    # override runs closer to the transport and wins the final header value.
+    # 之后 OAuth 年),一个服务器宣布两个都得到每个用户的证书:
+    # 截取器包最外接最先，所以后注册的用户扫
+    # 描覆盖器会跑得更接近传输并赢得最终头值。
     user_auth_interceptor = user_auth_builder(extensions_config)
     if user_auth_interceptor is not None:
         interceptors.append(user_auth_interceptor)
 
-    # Last of the built-ins, by the same rule: a credential the caller chose for
-    # this one request is more specific than a configured per-user or per-server
-    # credential, so it must win the final header value for a server declaring
-    # more than one source.
+    # 内置的最后一个，按照同样的规则:一个呼叫
+    # 者为这个请求选择的证书比一个配置的每个用
+    # 户或每个服务器的证书更具体，因此它必须赢
+    # 得一个服务器声明一个以上来源的最终头值。
     context_headers_interceptor = context_headers_builder(extensions_config)
     if context_headers_interceptor is not None:
         interceptors.append(context_headers_interceptor)

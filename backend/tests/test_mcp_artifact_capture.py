@@ -72,8 +72,8 @@ async def test_resource_link_captured_by_agent_graph(transport, mime, suffix, mo
     async def fake_session(*args, **kwargs):
         yield Session()
 
-    # Replace only the external MCP session and the filesystem base directory.
-    # Discovery, pooling/call protection, tool execution, and capture are real.
+    # 只替换外部 MCP 会话和文件系统基础目录。
+    # 发现，集合/呼叫保护，工具执行，和抓取都是真实的。
     monkeypatch.setattr("langchain_mcp_adapters.tools.create_session", fake_session)
     monkeypatch.setattr("langchain_mcp_adapters.sessions.create_session", fake_session)
     monkeypatch.setattr("deerflow.mcp.tools.get_paths", lambda: Paths(tmp_path))

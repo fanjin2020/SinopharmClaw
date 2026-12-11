@@ -1258,8 +1258,8 @@ async def test_run_agent_persists_visible_partial_response_when_interrupted():
             yield ("messages", (AIMessageChunk(content="A useful ", id="partial-ai"), metadata))
             yield ("messages", (AIMessageChunk(content="partial answer", id="partial-ai"), metadata))
             record.abort_event.set()
-            # The worker observes the abort before publishing or capturing this
-            # frame, so only text the client actually saw may be recovered.
+            # 工人在发布或捕获此帧前观察了中止，因
+            # 此只有客户实际看到的文本才能被取回。
             yield ("messages", (AIMessageChunk(content=" unseen", id="partial-ai"), metadata))
 
     await run_agent(
@@ -1657,8 +1657,8 @@ async def test_run_agent_releases_terminal_runtime_callbacks(caplog, fail_checkp
             yield {"messages": []}
 
         async def aget_state(self, _config):
-            # A real checkpoint failure can retain the worker frame through a
-            # diagnostic traceback, just as a missing mock method can.
+            # 真正的检查点故障可以通过诊断回溯来保
+            # 留工人的帧，就像缺失模拟的方法一样。
             if fail_checkpoint_inspection:
                 raise RuntimeError("checkpoint inspection unavailable")
             return SimpleNamespace(values={"messages": []})
@@ -1794,8 +1794,8 @@ async def test_run_agent_marks_rollback_unusable_when_capture_fails():
 
     class DummyAgent:
         async def aget_state(self, _config):
-            # Cancel after the worker crosses its startup barrier so this test
-            # exercises the running rollback path, not pending cancellation.
+            # 工人越过起动屏障后取消，因此这次测试
+            # 练习了运行回滚路径，而不是等待取消。
             record.abort_action = "rollback"
             record.abort_event.set()
             raise RuntimeError("materialization failed")
@@ -2559,7 +2559,7 @@ async def test_rollback_raises_on_malformed_pending_write_not_a_tuple(monkeypatc
             rollback_point=_make_rollback_point(
                 pending_writes=[
                     ("task-a", "messages", "valid"),  # valid
-                    ["only", "two"],  # malformed: only 2 elements
+                    ["only", "two"],  # 畸形:只有2个元素
                 ],
             ),
             snapshot_capture_failed=False,
@@ -2585,7 +2585,7 @@ async def test_rollback_raises_on_malformed_pending_write_non_string_channel(mon
             run_id="run-1",
             rollback_point=_make_rollback_point(
                 pending_writes=[
-                    ("task-a", 123, "value"),  # malformed: channel is not a string
+                    ("task-a", 123, "value"),  # 错误: 频道不是字符串
                 ],
             ),
             snapshot_capture_failed=False,
@@ -2642,7 +2642,7 @@ async def test_rollback_linearizes_delta_restore_onto_cancelled_head():
     assert [message.content for message in rollback_point.messages] == ["turn-0", "turn-1"]
     pre_run_checkpoint_id = rollback_point.config["configurable"]["checkpoint_id"]
 
-    await graph.ainvoke({}, thread_config)  # the run that gets cancelled
+    await graph.ainvoke({}, thread_config)  # 取消的运行
     cancelled_snapshot = await accessor.aget(thread_config)
     cancelled_checkpoint_id = cancelled_snapshot.config["configurable"]["checkpoint_id"]
     assert len(cancelled_snapshot.values["messages"]) == 3
@@ -2664,7 +2664,7 @@ async def test_rollback_linearizes_delta_restore_onto_cancelled_head():
     restored_tuple = await checkpointer.aget_tuple({"configurable": {"thread_id": "thread-1", "checkpoint_ns": "", "checkpoint_id": restored_checkpoint_id}})
     assert restored_tuple.parent_config["configurable"]["checkpoint_id"] == cancelled_checkpoint_id
     assert restored_tuple.metadata.get("source") == "update"
-    # A non-snapshot Delta checkpoint must not persist the full message list.
+    # 非 snapshot Delta 检查点不得坚持完整消息列表。
     raw_messages = restored_tuple.checkpoint.get("channel_values", {}).get("messages")
     assert not isinstance(raw_messages, list)
 
@@ -2782,7 +2782,7 @@ async def test_rollback_restores_pre_run_pending_writes_for_delta_checkpoints():
     assert rollback_point is not None
     assert rollback_point.pending_writes == (("task-in-flight", "title", "in-flight-title"),)
 
-    await graph.ainvoke({}, thread_config)  # cancelled run
+    await graph.ainvoke({}, thread_config)  # 已取消运行
     cancelled_snapshot = await accessor.aget(thread_config)
     cancelled_checkpoint_id = cancelled_snapshot.config["configurable"]["checkpoint_id"]
     checkpointer.put_writes(
@@ -2823,7 +2823,7 @@ async def test_rollback_linearizes_delta_restore_sqlite_reopen(tmp_path):
         assert rollback_point is not None
         pre_run_checkpoint_id = rollback_point.config["configurable"]["checkpoint_id"]
 
-        await graph.ainvoke({}, thread_config)  # cancelled run
+        await graph.ainvoke({}, thread_config)  # 已取消运行
         cancelled_snapshot = await accessor.aget(thread_config)
         cancelled_checkpoint_id = cancelled_snapshot.config["configurable"]["checkpoint_id"]
 
@@ -3039,7 +3039,7 @@ def test_agent_factory_supports_app_config_returns_false_when_signature_lookup_f
 
 
 # ---------------------------------------------------------------------------
-# _extract_llm_error_fallback_message coverage
+# _extract_llm_error_fallback_message 覆盖率
 # ---------------------------------------------------------------------------
 
 
@@ -3169,7 +3169,7 @@ def test_extract_llm_error_fallback_message_updates_mode_no_fallback():
 
 
 # ---------------------------------------------------------------------------
-# pre_existing_ids filtering — stale fallback markers from prior runs
+# pre_existing_ids 过滤——从前行分出回退标记
 # ---------------------------------------------------------------------------
 
 
@@ -3184,7 +3184,7 @@ def test_try_extract_skips_message_with_pre_existing_id():
         },
     )
     assert _try_extract_from_message(msg, {"stale-1"}) is None
-    # Without the filter, the same message would still surface the marker.
+    # 没有过滤器，同样的信息仍然会浮出地标。
     assert _try_extract_from_message(msg) == "Connection error."
 
 
@@ -3352,8 +3352,8 @@ async def test_run_agent_ignores_stale_llm_error_fallback_from_prior_run():
             )
 
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
-            # Replay the prior fallback message (as LangGraph would when using
-            # stream_mode="values") and then yield a fresh successful AIMessage.
+            # 重放先前的回退消息(如 LangGraph 在使用 stream_mode
+            # ="值"时会),然后产生出新的成功的AIMessage.
             yield {
                 "messages": [
                     stale_fallback,
@@ -3946,23 +3946,23 @@ async def test_ensure_interrupted_title_bumps_channel_version_and_declares_it_in
     checkpointer.aput.assert_awaited_once()
     write_config, written_checkpoint, written_metadata, new_versions = checkpointer.aput.await_args.args
 
-    # The title channel must be declared in new_versions — without this, DB
-    # savers drop the inline channel_values["title"] from the persisted blob.
+    # 标题频道必须在 new_versions 中宣布——没有这个， DB 被保
+    # 存者从坚持的blob中去掉内线 channel_values ["标题"].
     assert new_versions == {"title": 1}
-    # Channel versions on the checkpoint itself must also reflect the bump,
-    # so a subsequent aget_tuple reconstructs channel_values with the title.
+    # 频道版本检查点本身也必须反映出这个颠倒，所以后来
+    # aget_tuple 重建 channel_values 与标题。
     assert written_checkpoint["channel_versions"]["title"] == 1
-    # Pre-existing channel versions must be preserved.
+    # 原有的频道版本必须保存。
     assert written_checkpoint["channel_versions"]["messages"] == 5
-    # The fallback title rides into channel_values for the (legacy / single-table)
-    # savers that inline the snapshot.
+    # 标题回退会被收录到 channel_values,用于将快照
+    # 内入的(legacy / single-table)保存者。
     assert written_checkpoint["channel_values"]["title"] == "Generated Title"
     assert written_metadata["source"] == "update"
     assert written_metadata["step"] == 8
     assert written_metadata["writes"] == {"runtime_interrupt_title": {"title": "Generated Title"}}
-    # The write is parented to the checkpoint it was derived from - without
-    # the parent pointer the saver stores a root checkpoint, severing
-    # Delta-channel replay ancestry and full-mode history walks.
+    # 写作的父本位为检查点，来源于——没有
+    # 母本指针，保存者存储了根检查点，断开三
+    # 角洲-频道回放祖先和全模式历史行走。
     assert write_config == {"configurable": {"thread_id": "thread-1", "checkpoint_ns": "", "checkpoint_id": "ckpt-1"}}
 
 
@@ -4078,8 +4078,8 @@ async def test_ensure_interrupted_title_round_trip_with_real_sqlite_checkpointer
     db_path = str(tmp_path / "ckpt.db")
     thread_cfg = {"configurable": {"thread_id": "thread-1", "checkpoint_ns": ""}}
 
-    # 1. Seed a first-turn checkpoint that has a human message and NO title —
-    #    the same shape the agent leaves behind when interrupted mid-stream.
+    # 1. 种子一回检查点有人类信息并有 NO 标题
+    #    ——与中断中流时所留下的智能体形状相同。
     async with AsyncSqliteSaver.from_conn_string(db_path) as writer:
         await writer.setup()
         ck = empty_checkpoint()
@@ -4089,8 +4089,8 @@ async def test_ensure_interrupted_title_round_trip_with_real_sqlite_checkpointer
         ck["channel_versions"] = {"messages": 1}
         await writer.aput(thread_cfg, ck, {"source": "loop", "step": 1, "writes": {}}, {"messages": 1})
 
-    # 2. Run the worker helper through a *fresh* saver instance — this is what
-    #    the lifespan-owned checkpointer pool does for each request.
+    # 2. 由工人帮助者通过一个“新鲜的”储蓄实例——这
+    #    是寿命拥有的池检查点存储器为每项请求所做的。
     title_config = TitleConfig(enabled=True, max_chars=40, max_words=20)
     app_config = SimpleNamespace(title=title_config)
     async with AsyncSqliteSaver.from_conn_string(db_path) as worker_saver:
@@ -4101,10 +4101,10 @@ async def test_ensure_interrupted_title_round_trip_with_real_sqlite_checkpointer
         )
     assert title, "fallback title must be generated from the seeded user message"
 
-    # 3. Open ANOTHER fresh saver and confirm the title survives — this is the
-    #    invariant the #3874 review was guarding: ``new_versions={}`` would
-    #    cause DB savers to drop the title blob, so a fresh aget_tuple would
-    #    read back without it.
+    # 3. 打开 ANOTHER 新的保护者并证实这个头衔存活下来了
+    #    —— 这是无变无常的 #3874 检讨是:
+    #    ``new_versions={}`` 会导致 DB 保存者可以丢掉标题
+    #    blob, 所以是新鲜的 aget_tuple 将读回没有它。
     async with AsyncSqliteSaver.from_conn_string(db_path) as reader:
         tup = await reader.aget_tuple(thread_cfg)
     assert tup is not None
@@ -4113,8 +4113,8 @@ async def test_ensure_interrupted_title_round_trip_with_real_sqlite_checkpointer
 
 
 # ---------------------------------------------------------------------------
-# _bump_channel_version — invariant: the returned version MUST differ from
-# the prior value, no matter the checkpointer's versioning scheme.
+# _bump_channel_version-不常:回放版
+# 本 MUST 与上值不同，无论检查点存储器的版本方案如何。
 # ---------------------------------------------------------------------------
 
 
@@ -4150,7 +4150,7 @@ def test_bump_channel_version_falls_back_on_broken_get_next_version():
 
 
 # ---------------------------------------------------------------------------
-# _ensure_interrupted_title — additional defensive boundaries
+# _ensure_interrupted_title-增加防御边界。
 # ---------------------------------------------------------------------------
 
 
@@ -4229,8 +4229,8 @@ async def test_ensure_interrupted_title_idempotent_across_repeated_calls(monkeyp
     first = await _ensure_interrupted_title(checkpointer=checkpointer, thread_id="thread-1", app_config=None)
     assert first == "First Title"
 
-    # Second call: title is now present, so the helper short-circuits without
-    # rewriting — even if the middleware were to suggest a different title.
+    # 第二通:标题现在已存在，因此帮助者短路不
+    # 重写——即使中间的软件建议了不同的标题。
     monkeypatch.setattr(
         TitleMiddleware,
         "_generate_title_result",
@@ -4275,9 +4275,9 @@ async def test_ensure_interrupted_title_preserves_non_title_channel_versions(mon
     await _ensure_interrupted_title(checkpointer=checkpointer, thread_id="thread-1", app_config=None)
 
     _, written_checkpoint, _, new_versions = checkpointer.aput.await_args.args
-    # Only the title channel is declared in new_versions.
+    # 仅标题频道在 new_versions 中被宣布。
     assert set(new_versions.keys()) == {"title"}
-    # Other channel versions are preserved verbatim on the written checkpoint.
+    # 其他频道版本则以逐字记录方式保存在已写检查点上。
     assert written_checkpoint["channel_versions"]["messages"] == 5
     assert written_checkpoint["channel_versions"]["artifacts"] == 3
     assert written_checkpoint["channel_versions"]["todos"] == 1
@@ -4335,7 +4335,7 @@ async def test_worker_finally_block_swallows_helper_exceptions(monkeypatch):
             self.interrupt_after_nodes = None
 
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
-            # Abort immediately so the run lands in the interrupted branch.
+            # 立即中止，运行降落在被中断的分支。
             record.abort_event.set()
             if False:
                 yield  # pragma: no cover — make this an async generator
@@ -4355,9 +4355,9 @@ async def test_worker_finally_block_swallows_helper_exceptions(monkeypatch):
         config={},
     )
 
-    # The helper raised, but the run still reaches the threads_meta status sync
-    # and ``publish_end`` — i.e. the SSE stream is closed cleanly and the row
-    # reflects the run outcome.
+    # 助行者起动了，但跑道仍然达到了 threads_meta
+    # 状态同步和 ``publish_end`` -
+    # i.e. SSE 行被清净地关闭了，行反映了跑道的结果。
     assert helper_called.is_set()
     assert captured_status.get("status") == ("thread-1", "interrupted")
     bridge.publish_end.assert_awaited_once_with(record.run_id)

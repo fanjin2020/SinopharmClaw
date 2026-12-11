@@ -40,15 +40,15 @@ PLUGIN_TOOL_METADATA_KEY = "deerflow_plugin"
 PLUGIN_TOOL_SOURCE_METADATA_KEY = "deerflow_plugin_source"
 DECLARED_TOOL_SOURCE_METADATA_KEY = "deerflow_tool_source"
 
-# Mirrors the host plugin-namespace registration rule
-# (deerflow.config.plugin_settings). Independent copy on purpose: this module is
-# a leaf that must not import the extension registry, and
-# tests/test_plugin_targets.py asserts all three copies agree on one sample set.
+# 镜像主机插件-名称空间注册规则
+# deerflow.config.plugin_settings. 独立副本在意: 此模块
+# 是一叶子， 不得导入扩展注册， 测试/
+# test_plugin_targets.py 声明所有三份副本都同意一个样本集。
 _NAMESPACE_PATTERN = r"[a-z][a-z0-9_.-]{0,95}"
 _NAMESPACE_RE = re.compile(_NAMESPACE_PATTERN)
 
-# Order of the optional fields in the plain-mapping form handed to enterprise
-# consumers (GuardrailRequest.tool_provenance, AuthzRequest.context).
+# 向企业消费者 GuardrailRequest. tool_provenance,
+# AuthzRequest.context中，平面图形式中的可选字段顺序。
 _OPTIONAL_CONTEXT_FIELDS = ("namespace", "declaration", "installation", "operation", "mcp_server", "mcp_transport")
 
 
@@ -167,9 +167,9 @@ def resolve_tool_provenance(tool: object | None) -> ToolProvenance | None:
 
     plugin = get_plugin_source(tool)
     if plugin is not None:
-        # Local import: plugin_tools tags its tools through this module, so a
-        # module-level import here would be a cycle. The consistency check runs
-        # only for tagged tools, which are host-built plugin tools.
+        # 本地导入: plugin_tools 通过此模块标记其
+        # 工具， 因此此处的模块级导入将是一个周期。 一致性检
+        # 查只运行于标记的工具， 这些工具是主机所建的插件工具。
         from deerflow.extensions.plugin_tools import plugin_tool_name
 
         if getattr(tool, "name", None) == plugin_tool_name(plugin["namespace"], plugin["declaration"]):
@@ -180,10 +180,10 @@ def resolve_tool_provenance(tool: object | None) -> ToolProvenance | None:
                 installation=plugin["installation"],
                 operation=plugin.get("operation"),
             )
-        # A mis-attributed tag is dropped rather than mislabeling the tool. This
-        # is a consistency check, not an authenticity check: code able to forge
-        # the metadata can forge the name with it. It exists so a tag that does
-        # not describe *this* tool never becomes a label.
+        # 错误的标签会被丢弃， 而不是给工具贴上错误的标
+        # 签。 这是一致性检查， 不是真实性检查: 能够
+        # 伪造元数据的代码可以用来伪造名称。 它存在所以没
+        # 有描述 * 此* 工具永远不会成为标签的标签。
         logger.warning(
             "Dropping inconsistent plugin provenance tag on tool %r (declared %s/%s)",
             getattr(tool, "name", tool),

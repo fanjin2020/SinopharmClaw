@@ -114,7 +114,7 @@ class TypeSafeSignalClassifier:
         }
         self._cache = AnswerCache(size=self.cache_size, ttl_seconds=self.cache_ttl_seconds)
 
-    # --- dialect hooks ------------------------------------------------------
+    # --方言钩--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _resolve_connection(self, settings: dict[str, object]) -> TypeSafeConnection:
         """Resolve this provider's effective connection: consumer config, then its own defaults."""
@@ -127,7 +127,7 @@ class TypeSafeSignalClassifier:
         """What the provider judges. A dialect whose endpoint takes plain input text overrides it."""
         return conversation_tail_state(batch_text)
 
-    # --- side interface (shared with the coordinator) ---------------------
+    # --- 侧接(与协调员共用) -- --.
 
     def questions(self) -> Mapping[str, Question]:
         """The questions this side asks. The batch is added by :meth:`ask`/the coordinator."""
@@ -179,7 +179,7 @@ class TypeSafeSignalClassifier:
             "cache_ttl_seconds": self.cache_ttl_seconds,
         }
 
-    # --- the contract's standalone entry point ----------------------------
+    # --- 合同独立入关-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def decide(self, request: MemorySignalRequest) -> MemorySignalDecision | None:
         """Classify one batch with this side's own cache (the single-side path).
@@ -207,12 +207,12 @@ class TypeSafeSignalClassifier:
         models.update({question_id: answer_set.model for question_id in answer_set.answers})
         if answer_set.answers:
             self._cache.put(request.digest, CachedVerdict(answers=dict(answers), models=dict(models)))
-            # A validated answer arrived this round, so the verdict includes a
-            # network sample and reports the model that served it.
+            # 经验证的答案到达了这轮，因此判决包
+            # 括一个网络样本并报告服务它的模型。
             return self.interpret(answers, model=answer_set.model, cached=False)
-        # Nothing new was validated: the verdict (if any) rests on the answers the
-        # bucket already held, so it reports their model. A retry that returned no
-        # valid answers supplied none of the consumed evidence.
+        # 没有任何新的证据被证实:判决(如果有的话)依赖
+        # 于已经持有的答案，因此它报告了他们的模型。 一个
+        # 没有返回有效答案的重试没有提供任何消耗的证据。
         return self.interpret(answers, model=cached.model_for(self._questions) if cached is not None else "", cached=True)
 
 

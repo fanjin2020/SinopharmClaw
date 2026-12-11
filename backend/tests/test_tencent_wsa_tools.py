@@ -340,10 +340,10 @@ class TestTencentWsaConfiguration:
             (-1, 5),
             (500, 50),
             ("bad", 5),
-            # str.isdigit() is true for these, but int() raises ValueError (#6921).
+            # str.isdigit ()是这些 true,但(一)int()加 ValueError #6921.
             ("²", 5),
             ("1²", 5),
-            # Valid non-ASCII decimal digits must still parse.
+            # 有效的非 ASCII 小数数字必须仍然分析。
             ("٣", 3),
         ],
     )

@@ -39,7 +39,7 @@ def loopback_dns(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("127.0.0.1", port or 0))]
         return native_getaddrinfo(host, port, family, *args, **kwargs)
 
-    # Patch below socket.getaddrinfo, not over Blockbuster's instrumented wrapper.
+    # 下方的补丁 socket.getaddrinfo,不是过Blockbuster的仪表包装。
     monkeypatch.setattr(_socket, "getaddrinfo", getaddrinfo)
     return calls
 
@@ -137,8 +137,8 @@ async def test_browser_navigate_and_capture_resolves_off_loop(tmp_path, loopback
 
 
 async def test_browser_request_guard_resolves_off_loop(loopback_dns: list[str]) -> None:
-    # The context route guard screens every redirect hop and subresource on the
-    # shared Playwright loop, which also pumps Live frames for every session.
+    # 上下文路由守护屏屏蔽共享上的每个重定向跳和子资源
+    # Playwright 循环，它也会为每个会话泵出活框。
     from deerflow.community.browser_automation.session import BrowserSession
 
     captured = {}
@@ -169,8 +169,8 @@ async def test_browser_request_guard_resolves_off_loop(loopback_dns: list[str]) 
 
 
 async def test_browser_egress_proxy_resolves_off_loop(loopback_dns: list[str]) -> None:
-    # Chromium hands every hostname to the session's egress proxy, which runs on
-    # the same shared Playwright loop as the request guard.
+    # Chromium将每个主机名都交给会话的 Egress 代理，
+    # 它运行在和请求守护器相同的共享 Playwright 回路上。
     proxy = BrowserEgressProxy(browser_tools.resolve_browser_egress)
     with patch.object(browser_tools, "_get_tool_config", return_value={}):
         proxy_url = await proxy.start()
@@ -187,5 +187,5 @@ async def test_browser_egress_proxy_resolves_off_loop(loopback_dns: list[str]) -
         finally:
             await proxy.close()
 
-    assert reply[1] == 0x02  # refused: the hostname resolves to loopback
+    assert reply[1] == 0x02  # 拒绝: 主机名决定回回转
     assert loopback_dns == [_LOOPBACK_HOST]

@@ -47,24 +47,24 @@ T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
 
-# Tenki sandboxes run as the unprivileged ``tenki`` user (HOME=/home/tenki) and
-# ``/mnt`` is root-owned, so DeerFlow's ``/mnt/user-data`` virtual prefix is not
-# writable directly. Like ``community/e2b_sandbox``, file ops are remapped under
-# this home dir (the provider also best-effort symlinks /mnt/user-data → here so
-# agent shell commands using the literal path still work).
+# Tenki沙箱运行为无特权用户 ``tenki`` HOME = /home/tenki
+# )和 ``/mnt`` 为root自有，因此 DeerFlow 的虚拟前缀
+# ``/mnt/user-data`` 无法直接写出。比如
+# ``community/e2b_sandbox``,文件操作被重新刻入到这个主目录提供方之下，同样是最佳的同
+# 音节 /mnt/user-data —— 此处是智能体壳命令使用文字路径仍然有效。
 DEFAULT_TENKI_HOME_DIR = "/home/tenki"
-# Frame size for fs.write_stream uploads.
+# 上传 fs.write_stream 的框架大小。
 _STREAM_CHUNK = 1024 * 1024
 
-# Tenki SDK exception *class names* that mean the remote session is gone for
-# good — matched as strings so this module imports without ``tenki``.
-# A terminated/not-found/closed session is unrecoverable; the provider drops it
-# and rebuilds on the next call. This is only the named-error half of the rule:
-# _is_terminal_failure ALSO treats the builtin ConnectionError / BrokenPipeError
+# Tenki SDK 例外 * class name * 表示远程会话已
+# 消失为好—— 匹配为字符串， 因此此模块导入时没有 ``tenki``。
+# 终止/ 未找到/ 关闭的会话无法恢复。 提供方丢弃，
+# 在下一个呼叫中重建。 这只是规则中的名称- 错误的一半:
+# _is_terminal_failure ALSO 治所生 ConnectionError / BrokenPipeError
 # / EOFError as terminal via isinstance, so a transport reset evicts the sandbox
-# and cold-starts the next acquire too. That is a deliberate fail-safe (a reset
-# often means the microVM is gone); the cost is churning a warm sandbox on a
-# one-off flaky-network blip.
+# 并且冷却启动下一个获得。这是故意的故
+# 障安全(重置往往意味着 microVM
+# 代价是温暖沙箱单打的片状网络被打出
 _TERMINAL_ERROR_NAMES = frozenset(
     {
         "SessionTerminatedError",
@@ -93,8 +93,8 @@ class TenkiSandbox(Sandbox):
             can evict the dead sandbox.
     """
 
-    #: Every call is a fresh ``sh -lc`` exec in the sandbox — no shell state
-    #: survives into the next command.
+    #:每一次呼叫都是新鲜 ``sh -lc``
+    #exec 在沙箱——没有外壳状态:活到下一个指令。
     persistent_shell_sessions = False
 
     def __init__(
@@ -112,10 +112,10 @@ class TenkiSandbox(Sandbox):
         self._home_dir = home_dir.rstrip("/") or "/"
         self._on_terminal_failure = on_terminal_failure
         self._lock = threading.Lock()
-        # Serialises the append read-modify-write across its three fs ops. A
-        # lock distinct from _lock, so it can wrap the whole sequence without the
-        # per-op eviction callback (which reaches back into the provider) ever
-        # running under it.
+        # 串行将附件读取-修改-写入其3个 fs 操
+        # 作。一个与 _lock 不同的锁， 这样
+        # 它就可以将整个序列包起来， 而无需每一次驱
+        # 逐回调( 返回到提供方 ) 在它下面运行。
         self._write_lock = threading.Lock()
         self._closed = False
 
@@ -146,15 +146,15 @@ class TenkiSandbox(Sandbox):
             try:
                 self._sandbox.close()
             except Exception as e:
-                # A broken transport can make an operational handle unusable
-                # without confirming that the termination RPC was accepted.
+                # 中断的运输方式可以使一个操作性手柄无法
+                # 使用，而无需确认终止 RPC 已被接受。
                 if type(e).__name__ not in {"SessionTerminatedError", "SessionNotFoundError"}:
                     logger.error("Error terminating Tenki sandbox %s: %s", self.id, e)
                     raise
                 logger.info("Tenki sandbox %s was already gone at close: %s", self.id, e)
             self._closed = True
 
-    # ── bridge helpers ──────────────────────────────────────────────────
+    # 桥上帮手
 
     def _note_failure(self, error: Exception) -> None:
         """Evict this sandbox when an operation failed with a terminal error."""
@@ -187,15 +187,15 @@ class TenkiSandbox(Sandbox):
         raise failure
 
     def _exec(self, *argv: str, env: dict[str, str] | None = None, timeout: float | None = None) -> Any:
-        # No forced cwd: commands run in the sandbox default working directory
-        # (like community/e2b_sandbox and community/boxlite); file ops address
-        # absolute, home-remapped paths, so cwd is irrelevant to them.
+        # 没有强制 cwd: 命令运行在沙箱默认的工作目录( 如社区/
+        # e2b_sandbox 和社区/ boxlite); 文
+        # 件操作地址为绝对， 家重铺路径， 因此 cwd 与他们无关。
         #
-        # No auto-retry: exec is not idempotent (the command may have run
-        # server-side before a transport ack dropped), so re-running it risks
-        # double side effects. Like boxlite, a transient error is surfaced to the
-        # caller (returned as text by execute_command); a terminal session error
-        # additionally evicts the sandbox so the next acquire rebuilds it.
+        # 没有自动重试: exec不是幂等( 命令在运输器起降前可
+        # 能已经运行服务器侧), 因此重跑它有双重副作用。 和
+        # boxlite 一样， 一个瞬态错误会浮出呼叫器( 以文
+        # 本形式由 execute_command 返回); 一个
+        # 终端会话错误会进一步驱逐沙箱， 所以下一个获取它来重建。
         with self._lock:
             if self._closed:
                 raise RuntimeError("sandbox has been closed")
@@ -209,7 +209,7 @@ class TenkiSandbox(Sandbox):
     def _sh(self, script: str, env: dict[str, str] | None = None, timeout: float | None = None) -> Any:
         return self._exec("sh", "-lc", script, env=env, timeout=timeout)
 
-    # ── path safety (mirrors community/e2b_sandbox) ──────────────────────
+    # · 道路安全(镜像社区/ e2b_sandbox )
 
     @staticmethod
     def _guard_traversal(path: str) -> str:
@@ -247,7 +247,7 @@ class TenkiSandbox(Sandbox):
             return f"{VIRTUAL_PATH_PREFIX}/{resolved[len(self._home_dir) :].lstrip('/')}"
         return resolved
 
-    # ── command execution ───────────────────────────────────────────────
+    # 命令执行 {}
 
     def execute_command(
         self,
@@ -261,7 +261,7 @@ class TenkiSandbox(Sandbox):
         Per-call ``env`` is layered over the static config environment and
         scoped to this command only (request-scoped secrets, issue #3861).
         """
-        _validate_extra_env(env)  # POSIX env-var key rule; raises ValueError on a bad key
+        _validate_extra_env(env)  # POSIX env-var键规则。 在坏键上起 ValueError
         if self.is_closed:
             return "Error: sandbox has been closed"
         merged_env = {**self._default_env, **(env or {})} or None
@@ -281,12 +281,12 @@ class TenkiSandbox(Sandbox):
             message = "Error: command timed out\nExit Code: 124"
             return f"{output}\n{message}" if output else message
         if result.exit_code not in (0, None):
-            # Mirror LocalSandbox: preserve a nonzero exit in the output text
-            # even when the command produced output (see e2b_sandbox).
+            # 镜像 LocalSandbox:即使命令输出时，在输
+            # 出文本中保留一个非零退出(见 e2b_sandbox.
             output = f"{output}\nExit Code: {result.exit_code}" if output else f"Command exited with code {result.exit_code}"
         return output if output else "(no output)"
 
-    # ── file operations ─────────────────────────────────────────────────
+    # QQ 文件操作QQ
 
     def read_file(
         self,
@@ -303,9 +303,9 @@ class TenkiSandbox(Sandbox):
         if start_line is None and end_line is None:
             return content
         lines = split_file_lines(content or "")
-        # Clamp like LocalSandbox.read_file: a negative start would otherwise
-        # wrap around through Python's negative-index slicing instead of
-        # reading from the first line.
+        # 类似 LocalSandbox.
+        # read_file:负起动会被绕过
+        # Python 的负指数切片来代替从一行读取。
         start = max(start_line or 1, 1)
         end = max(end_line, 0) if end_line is not None else len(lines)
         return "\n".join(lines[start - 1 : end])
@@ -324,11 +324,11 @@ class TenkiSandbox(Sandbox):
             self._fs_op(lambda fs: fs.write_stream(resolved, _frames(data)))
             return
 
-        # Tenki's write stream has no append mode (it starts at offset 0), so we
-        # read-modify-write like community/e2b_sandbox. The read and the write are
-        # separate fs ops, so two concurrent appends could both read the same
-        # pre-image and the second would clobber the first; _write_lock makes the
-        # whole sequence atomic.
+        # Tenki 的写流没有附加模式(它开始于偏移0),所以我
+        # 们读取-修改-写入像社区/ e2b_sandbox 一样。
+        # 读取和写作是独立的 fs ops,因此两个并存的附着部
+        # 分既可以读取相同的前相片，也可以将第二个相片反射出第一个
+        # 相片。 _write_lock 使整个序列成为原子相片。
         with self._write_lock:
             if parent:
                 self._fs_op(lambda fs: fs.mkdir(parent))
@@ -353,27 +353,27 @@ class TenkiSandbox(Sandbox):
                 raise RuntimeError("sandbox has been closed")
             fs = self._sandbox.fs
 
-        # Deliberate: the lock is dropped before streaming, unlike _fs_op which
-        # holds it across its op. _fs_op's serialization guards short, bounded
-        # calls; a download can be up to _MAX_DOWNLOAD_SIZE (100 MB), and holding
-        # the instance lock across it would block every other tool on this
-        # sandbox for the whole transfer. The Tenki read stream is safe to run
-        # alongside other ops (the SDK multiplexes over its connection), so we
-        # accept the interleave here for latency and still evict on a terminal
-        # transport error via _note_failure below.
+        # 故意:在流出之前，锁被丢弃，与 _fs_op 它
+        # 坚持了整个行动。 _fs_op序列化的守护者短而
+        # 有限度的呼叫。下载最多可达 _MAX_DOWNLOAD_SIZE
+        # (100 MB将所有其它工具都挡
+        # 住沙箱全部传输。 Tenki 读取流是安全的运行
+        # 与其它行动 SDK 多轴的连接)一起，我们接
+        # 受在此间断，以保持耐久性，并且仍然通过下面
+        # _note_failure的终端运输出错而驱逐。
         #
-        # The cap is enforced on bytes actually received, so a file that grows
-        # mid-transfer still can't exceed it (a stat-then-read check could).
+        # 封口是在实际收到的字节上执行的，因此一个正在增长的中转文件仍然不能
+        # 超过它(一个stat-then-read check could).
         try:
             return read_download_stream(fs.read_stream(resolved), limit, path)
         except OSError as e:
-            # Our own EFBIG size-cap is not a session death — let it pass through
-            # without evicting. Every other OSError is a real transport failure:
-            # ConnectionError / BrokenPipeError / EOFError are OSError subclasses
-            # that _is_terminal_failure treats as terminal, so they must route
-            # through _note_failure like _fs_op/_exec do. Without this, a session
-            # that dies mid-download is never evicted and the agent keeps hitting
-            # OSErrors until some other op happens to reap it.
+            # 我们自己的 EFBIG 尺寸-盖不是会话死亡——让它通
+            # 过而不驱逐。 其它的OSError都是真正的运输失败:
+            # ConnectionError / BrokenPipeError /
+            # EOFError 是 OSErrOR 的子类 _is_terminal_failure
+            # 他们被当成终点站，所以他们必须经过 _note_failure
+            # 喜欢 _fs_op/_exec 没有这个， 中下限的会话就永
+            # 远不会被拆掉， 智能体一直打OSErrors 直到其他行动碰巧收获它。
             if e.errno == errno.EFBIG:
                 raise
             self._note_failure(e)
@@ -404,18 +404,18 @@ class TenkiSandbox(Sandbox):
         types = ("f", "d") if include_dirs else ("f",)
         type_expr = " -o ".join(f"-type {t}" for t in types)
         hard_limit = max(max_results * 4, max_results + 50)
-        # -H follows a symlinked search root, as list_dir does.
+        # -H跟随同义搜索根，如 list_dir.
         search = f"find -H {shlex.quote(resolved)} \\( {type_expr} \\) -print 2>/dev/null"
         r = self._sh(remote_search_command(search, resolved, limit=hard_limit))
-        # A missing root or a failed find must not read as "no files matched" (#5376).
+        # 缺少根或找不到的查找不能读取为"没有匹配的文件"#5376.
         output = parse_remote_search_output(r.stdout_text, resolved, tool="find", limit=hard_limit)
 
         matches: list[str] = []
         root = resolved.rstrip("/") or "/"
         root_prefix = root if root == "/" else f"{root}/"
-        # Records are LF-delimited; other splitlines() boundaries can be path characters.
+        # 记录为 LF - 已限定。其他分行()边界可以是路径字符。
         for entry in output.text.split("\n"):
-            # Do NOT strip: trailing whitespace can be part of the filename.
+            # do NOT 条: 后行白空间可以是文件名的一部分。
             if not entry or (entry != root and not entry.startswith(root_prefix)):
                 continue
             if should_ignore_path_under_root(entry, root):
@@ -425,10 +425,10 @@ class TenkiSandbox(Sandbox):
                 continue
             if path_matches(pattern, rel_path):
                 matches.append(self._virtual_path(entry))
-                # Look one match past the cap before deciding: returning on the
-                # max-th match cannot tell a search that held exactly
-                # ``max_results`` from one that held more, so an exhausted tree
-                # was reported as truncated.
+                # 回到最大值的比赛上， 无法从一个持有
+                # 更多数据的人身上得知究竟有多少
+                # ``max_results``, 因此，
+                # 一条被耗尽的树被报告为被截断了。
                 if len(matches) > max_results:
                     return matches[:max_results], True
         return matches, output.truncated
@@ -443,19 +443,19 @@ class TenkiSandbox(Sandbox):
         case_sensitive: bool = False,
         max_results: int = 100,
     ) -> tuple[list[GrepMatch], bool]:
-        # Validate a regex pattern at the boundary (grep uses POSIX ERE, but this
-        # catches gross errors); a literal needs none. grep receives the RAW
-        # pattern: -F matches it literally, -E as a regex.
+        # 验证边界上的正则图案(grep uses POSIX ERE,
+        # 但这个捕获出总错误);字面上需要零。grep 接收到
+        # RAW 的图案: -F 字面上匹配它， -E 作为正则克。
         if not literal:
             re.compile(pattern, 0 if case_sensitive else re.IGNORECASE)
 
         resolved = self._resolve_path(path)
-        # busybox+GNU-portable flags: -r recursive, -H always print the filename
-        # (without it, grep -r on a path that resolves to a single file prints
-        # "line:text" and the file:line:text unpack below drops every match), -n
-        # line numbers, -I skip binary, -E/-F regex vs fixed. --include and -m are
-        # omitted for busybox portability; glob-scoping and the result cap are
-        # applied in Python below.
+        # BusyBox 和 GNU 均支持 -r 递归、-H 文
+        # 件名、-n 行号、-I 跳过二进制及 -E/-F 匹配方
+        # 式。使用 grep -r 读取单个文件时，-H 保证输
+        # 出仍为 file:line:text。由 Python
+        # 应用 glob 范围和数量上限，以兼容 BusyBox。
+        # 载于下文 Python 中。
         flags = ["-r", "-H", "-n", "-I"]
         if not case_sensitive:
             flags.append("-i")
@@ -463,14 +463,14 @@ class TenkiSandbox(Sandbox):
         total_cap = max(max_results * 4, max_results + 50)
         search = "grep " + " ".join(flags) + f" -e {shlex.quote(pattern)} {shlex.quote(resolved)} 2>/dev/null"
         r = self._sh(remote_search_command(search, resolved, limit=total_cap))
-        # A missing root, a missing grep or an unreadable tree must not read as "no matches" (#5376).
+        # 缺少根，缺失的grep或无法读取的树不得读取为"没有匹配"#5376.
         output = parse_remote_search_output(r.stdout_text, resolved, tool="grep", limit=total_cap)
 
         root = resolved.rstrip("/") or "/"
         root_prefix = root if root == "/" else f"{root}/"
         matches: list[GrepMatch] = []
         truncated = output.truncated
-        # Keep non-LF separators inside filenames and matched text intact.
+        # 将非 LF 分隔器保存在文件名内，匹配的文本完整无缺。
         for raw in output.text.split("\n"):
             try:
                 file_path, line_no_str, line_text = raw.split(":", 2)
@@ -483,16 +483,16 @@ class TenkiSandbox(Sandbox):
             if should_ignore_path_under_root(file_path, root):
                 continue
             if glob is not None:
-                # Match the caller's real directory scope: a pattern like
-                # "src/*.js" must not broaden to every *.js in the tree. Same
-                # helper, same relative-to-root semantics as glob() above.
+                # 匹配呼叫者真实的目录范围: 一定不能将“ src/ *
+                # .js” 这样的模式扩展至树上的每一个*.js。 帮助
+                # 者相同， 相对根基语义与上面的 glob( ) 相同。
                 if file_path != root and not file_path.startswith(root_prefix):
                     continue
                 rel_path = posixpath.basename(file_path) if file_path == root else file_path[len(root) :].lstrip("/")
                 if not path_matches(glob, rel_path):
                     continue
             matches.append(GrepMatch(path=self._virtual_path(file_path), line_number=line_number, line=truncate_line(line_text)))
-            # Same one-match-past-the-cap rule as glob() above.
+            # 与上面的glob()相同的一相对-后相接-后相接规则。
             if len(matches) > max_results:
                 return matches[:max_results], True
         return matches, truncated

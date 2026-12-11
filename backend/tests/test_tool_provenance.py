@@ -44,7 +44,7 @@ def _plugin_tool(namespace: str = NAMESPACE, declaration: str = "export", *, ins
     return tool
 
 
-# --- Tag round trip ------------------------------------------------------------
+# --- 标签往返处理 ---
 
 
 def test_plugin_tag_round_trips_into_provenance_and_context():
@@ -90,7 +90,7 @@ def test_tagging_preserves_unrelated_metadata():
     assert tool.metadata[PLUGIN_TOOL_SOURCE_METADATA_KEY]["declaration"] == "export"
 
 
-# --- Consistency and precedence ------------------------------------------------
+# --- 一致性和优先级 ---
 
 
 def test_mis_attributed_tag_is_dropped_with_a_warning(caplog: pytest.LogCaptureFixture):
@@ -102,7 +102,7 @@ def test_mis_attributed_tag_is_dropped_with_a_warning(caplog: pytest.LogCaptureF
         provenance = resolve_tool_provenance(tool)
 
     assert provenance is not None
-    assert provenance.source == "community"  # the heuristic the tool would have had
+    assert provenance.source == "community"  # 工具的弹性会
     assert provenance.namespace is None
     assert "inconsistent plugin provenance tag" in caplog.text
 
@@ -169,7 +169,7 @@ def test_plugin_tag_is_checked_before_a_declared_source():
     assert provenance is not None and provenance.source == f"plugin:{NAMESPACE}"
 
 
-# --- Heuristic fallbacks (unchanged display labels) -----------------------------
+# -- -- 高压倒置(未更改显示标签) -- -- --
 
 
 @pytest.mark.parametrize(
@@ -179,7 +179,7 @@ def test_plugin_tag_is_checked_before_a_declared_source():
         ("deerflow.agents.memory.manager", "builtin"),
         ("deerflow.skills.loader", "skill"),
         ("some.vendor.tools", "community"),
-        ("", "builtin"),  # no usable __module__ on the callable
+        ("", "builtin"),  # 调用器上没有可用的 __ 模块 {}
     ],
 )
 def test_module_heuristic_labels_are_unchanged(module: str, expected: str):

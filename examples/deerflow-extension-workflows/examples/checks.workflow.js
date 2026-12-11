@@ -1,4 +1,4 @@
-// Paste this function body into the Script workflows page (no imports required).
+// 将此函数正文粘贴到脚本工作流程页面( 不需要导入)。
 const evidence = await agent({
   stepId: 'evidence',
   agentRef: args.researchAgent || 'lead_agent',

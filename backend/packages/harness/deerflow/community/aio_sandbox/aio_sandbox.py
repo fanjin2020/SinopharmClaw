@@ -23,11 +23,11 @@ logger = logging.getLogger(__name__)
 
 _ERROR_OBSERVATION_SIGNATURE = "'ErrorObservation' object has no attribute 'exit_code'"
 
-# Env-bearing commands require the bash.exec API (POST /v1/bash/exec), which the
-# all-in-one-sandbox image only ships since 1.9.x. Older images (including any
-# ``latest`` tag frozen on the 1.0.0.x line) answer 404 for the whole /v1/bash/*
-# namespace. That raw 404 is useless to the model (it just retries), so the
-# sandbox fails fast with this operator-facing message instead (#3921).
+# 包含命令需要 bash.exec API (POST /v1/bash/exec)
+# ,自1.9.x起，全相机图像只被装入一放箱的船。 ),而自1.9.x起，
+# 旧相机图像(包括任何相机图像) ``latest`` 标记被冻结在 1.
+# 0.0.x 线上) 回答 404 整个 /v1/bash/原型404对模型
+# 毫无用处(只是重复),所以沙箱以此操作员的快取信件失败( N)#3921).
 _BASH_EXEC_UNSUPPORTED_ERROR = (
     "Error: this sandbox image does not support per-command environment injection "
     "(POST /v1/bash/exec returned 404), which is required to run skills that declare "
@@ -63,9 +63,9 @@ class AioSandbox(Sandbox):
     shell state (see #1433 and #5128).
     """
 
-    #: The legacy exec path reuses one persistent shell session across calls,
-    #: so shell state (exports, cwd, functions) carries from one command into
-    #: the next — recorded bash evidence cannot prove a clean environment.
+    #: 遗留的Exec路径重复使用一个恒定的 shell会话， 跨越呼
+    #叫， : 所以 shell状态(导出， cwd,函数)从一个命令带
+    #入: 下一个命令—— 记录的bash 证据不能证明一个干净的环境。
     persistent_shell_sessions = True
 
     def __init__(
@@ -124,8 +124,8 @@ class AioSandbox(Sandbox):
         self._recovery_session_id: str | None = None
         self._default_shell_corrupted = False
         self._closed = False
-        # Set to True after bash.exec answers 404 (image predates /v1/bash/*),
-        # so later env-bearing calls fail fast instead of re-hitting HTTP (#3921).
+        # 设定为 bash.exec 后 True 答404(图像前作 /v1/bash/ *)
+        # ),因此后期的内含通电话会以快快而快而快而快地失败而不再重接 HTTP #3921.
         self._bash_exec_unsupported = False
         self._session_creation_state_lock = threading.Lock()
         self._shell_session_creation_state = _SessionCreationState()
@@ -155,10 +155,10 @@ class AioSandbox(Sandbox):
         failures during teardown are logged and swallowed so provider/backend
         cleanup is never blocked.
         """
-        # Close admission for scoped commands before draining their sessions.
-        # A scoped call that already registered itself remains in this snapshot
-        # and is joined through its per-scope lock below; later calls fail
-        # without creating an orphaned registry entry.
+        # 关闭范围命令的录用，然后排出它们的会话。
+        # 已经注册的有范围呼叫仍然停留在这个快
+        # 照中，并通过下面的全镜锁定连接。后来
+        # 的呼叫失败而未创建一个孤机登记条目。
         with self._scope_registry_lock:
             if self._closed:
                 return
@@ -200,16 +200,16 @@ class AioSandbox(Sandbox):
                         client,
                         session_id,
                     )
-            # Drop the reference under the lock for use-after-close safety: any
-            # later command on this instance fails loudly instead of reusing a
-            # half-closed client.
+            # 将引用放入锁下， 用于关闭后的安全性:
+            # 此实例上的任何后期命令都会大声
+            # 失败， 而不是重用一个半闭合客户端。
             self._client = None
 
         if client is None:
             return
 
-        # Walk from the real httpx.Client up to the top-level client, picking the
-        # first object that actually exposes close().
+        # 从真 httpx.Client 上行到顶级
+        # 客户端，取出第一个实际暴露出接近()的物体。
         wrapper = getattr(client, "_client_wrapper", None)
         fern_http = getattr(wrapper, "httpx_client", None)
         real_httpx = getattr(fern_http, "httpx_client", None)
@@ -332,13 +332,13 @@ class AioSandbox(Sandbox):
         with self._session_creation_state_lock:
             shell = self._shell_session_creation_state
             bash = self._bash_session_creation_state
-            # The implicit shell cannot be cleaned up by a known session id.
-            # Its fence must outlive this client, including release/reclaim.
-            # Pending creations are transient in-flight requests, not uncertain
-            # outcomes: an unresolved create becomes an ambiguous tombstone
-            # before its execution lease ends. Fencing on pending let a
-            # concurrent acquire recycle a healthy container that another run
-            # was actively using.
+            # 隐形外壳无法被已知的会话 ID 清除。
+            # 其围栏必须超过客户，包括释放/收回。
+            # 等待创造是飞行中短暂的要求，而不
+            # 是不确定的结果:未解决的创造在
+            # 合同执行之前就成了一块模棱两可的
+            # 墓碑。 等待让一个同时获得回收
+            # 的容器被另一个运行正在积极使用。
             return bool(self._default_shell_corrupted or shell.ambiguous or bash.ambiguous)
 
     def _create_shell_session(self, client) -> str:
@@ -357,8 +357,8 @@ class AioSandbox(Sandbox):
 
             self._mark_session_creation_ambiguous("shell", session_id)
 
-            # Best effort only. A successful cleanup does NOT clear the tombstone:
-            # the original create may still commit after this cleanup returns.
+            # 最好的努力，成功的清理确实 NOT 清除了墓碑:
+            # 原始创建可能在此清除返回后仍然会被执行。
             self._cleanup_session_best_effort(
                 client,
                 session_id,
@@ -386,8 +386,8 @@ class AioSandbox(Sandbox):
 
             self._mark_session_creation_ambiguous("bash", session_id)
 
-            # Same rule as shell: compensation is bounded but cannot prove that
-            # the original create will not commit later.
+            # 与外壳相同的规则:赔偿是受约束的，
+            # 但不能证明最初的创造不会在以后发生。
             self._cleanup_bash_session_best_effort(
                 client,
                 session_id,
@@ -420,7 +420,7 @@ class AioSandbox(Sandbox):
     ) -> tuple[str, int | None, str | None]:
         kwargs = {
             # /v1/shell is a persistent PTY. Keep its command and terminal stdin
-            # intact; the broker shim already treats a TTY as non-payload input.
+            # 完好无损。 经纪人shim 已经将 a TTY 视为非负载输入。
             "command": command,
             "no_change_timeout": self._effective_no_change_timeout(timeout),
             "hard_timeout": timeout,
@@ -514,11 +514,11 @@ class AioSandbox(Sandbox):
                     _ScopedShellSession(),
                 )
             with scoped.lock:
-                # Registration and command execution are separated by the
-                # per-scope wait.  Revalidate identity after that wait so a
-                # release/close which removed this exact scope is a hard
-                # lifecycle fence: queued callers cannot resurrect a session
-                # on an orphaned registry entry.
+                # 注册和命令执行通过扫描等待来分隔。
+                # 等待之后重现身份， 因此释
+                # 放/关闭可以消除这个精确范围是硬
+                # 寿命周期的栅栏: 排队的呼叫者
+                # 无法在孤寡的注册条目上重现会话。
                 with self._scope_registry_lock:
                     if self._closed or self._scoped_shell_sessions.get(scope_id) is not scoped:
                         raise RuntimeError("sandbox command scope is no longer active")
@@ -702,31 +702,31 @@ class AioSandbox(Sandbox):
             self._home_dir = context.home_dir
         return self._home_dir
 
-    # Default no_change_timeout base idle guard for exec_command (seconds).
-    # The per-command effective value is max(600, ceil(T + 5)); at the default
-    # T=600, the value sent to the sandbox is therefore 605, not 600.
+    # 默认 no_change_timeout 基地闲置后卫为 exec_command (秒).
+    # 每个命令的有效值为最大值(600, ceil( T + 5));默
+    # 认值为 T=600, 因此发送给沙箱的值为 605, 不是 600。
     _DEFAULT_NO_CHANGE_TIMEOUT = 600
 
-    # Fallback command hard timeout for both the legacy shell path and
-    # env-bearing commands routed through bash.exec when no provider default is set.
-    # The bash.exec API exposes no idle/no-change timeout (unlike
-    # shell.exec_command's ``no_change_timeout`` on the legacy path), so
-    # env-bearing commands are bounded by total elapsed wall-clock time, not
-    # time-since-last-output. Kept at the same numeric value as the legacy idle
-    # budget so the two paths broadly agree on how long a single command may
-    # run; a future SDK that exposes an idle timeout on bash.exec should switch
-    # this call site to it.
+    # 回退命令硬超时， 既要命令遗留 shell 路径， 也
+    # 要命令内含 bash.exec, 当设置为不设提供方时。
+    # 这条 bash.exec API 在遗产路径上没有暴露出闲置/无
+    # 改变的超时(与 shell.exec_command 's
+    # ``no_change_timeout`` 不同),因此内含命令以
+    # 总的行墙时长为界，而不是自最后产出以来的时间。 以与遗产闲置预
+    # 算相同的数值计算，因此两条路径广泛商定单一命令可能持续多长时间。
+    # 运行。 未来 SDK,暴露出 bash.exec
+    # 上闲置的超时状态，应该将这个呼叫站点切换到它。
     _DEFAULT_HARD_TIMEOUT = 600.0
     _REQUEST_TIMEOUT_GRACE_SECONDS = 5.0
     _CLEANUP_REQUEST_TIMEOUT_SECONDS = 5
     _SESSION_CREATE_REQUEST_TIMEOUT_SECONDS = 5
 
-    # Directory-operation deadline for ``list_dir`` (#5644). ``list_dir`` is an
-    # independent operation, not a shell command: it must not inherit
-    # ``bash_command_timeout`` (600s default), or a wedged ``find`` holds
-    # ``self._lock`` for the full SDK budget. 60s is far above a real
-    # ``max_depth=2`` traversal and far below the SDK's 600s, and stays a
-    # private constant rather than new operator config.
+    # 目录操作截止时间 ``list_dir`` #5644. ``list_dir``
+    # 是独立操作，而不是空壳命令:它不能继承 ``bash_command_timeout``
+    # (600s默认),或者被楔形 ``find`` 持有
+    # ``self._lock`` 全额预算 SDK. 60s远高于一真实
+    # ``max_depth=2`` 的转盘和远低于 SDK 的600s,并且保持一个。
+    # 私人常数而非新的操作员配置。
     _LIST_DIR_TIMEOUT_SECONDS = 60.0
 
     def _effective_command_timeout(self, timeout: float | None) -> float:
@@ -782,11 +782,11 @@ class AioSandbox(Sandbox):
         Returns:
             The output of the command.
         """
-        # Validate ``env`` keys before forwarding them to the ``bash.exec`` API.
-        # The public ``Sandbox.execute_command`` contract accepts arbitrary dict
-        # keys; enforcing the POSIX env-var name rule keeps the contract
-        # consistent with the local and e2b sandboxes and catches unsafe keys
-        # early. ``_validate_extra_env`` is a no-op when ``env`` is None or empty.
+        # 验证 ``env`` 密钥，然后转发到 ``bash.exec`` API.
+        # 公众 ``Sandbox.execute_command`` 合
+        # 同接受任意的密钥。 执行 POSIX 合同名称规则与当地和e2b
+        # 保持一致沙箱并及早捕获不安全的密钥。 ``_validate_extra_env``
+        # 当 ``env`` 实值 None 或为空。
         _validate_extra_env(env)
         effective_timeout = self._effective_command_timeout(timeout)
         if env:
@@ -939,12 +939,12 @@ class AioSandbox(Sandbox):
                     session_id = self._create_bash_session(self._client)
                     result = self._client.bash.exec(
                         # /v1/bash keeps a subprocess stdin pipe open for writes.
-                        # This fresh, released session is non-interactive, so close
-                        # its default input before running the original script.
-                        # Explicit pipes/heredocs/files still override fd0. A plain
-                        # prefix keeps top-level parsing (aliases/extglob) and never
-                        # appends a delimiter that a trailing backslash can consume.
-                        # Do not apply exec to the persistent PTY transport above.
+                        # 这个新鲜而已发布的会话是非交互的，所
+                        # 以在运行原始脚本之前关闭它的默认输入。
+                        # 清晰的管道/ heredocs/ 文件仍然覆盖
+                        # fd0.。 平面前缀保留顶级解析( 化名/ extglob)
+                        # , 并且绝不附加一条后向斜拉线可以消耗的分隔符。
+                        # 不适用于上述持久性运输 PTY
                         command=f"exec < /dev/null\n{command}",
                         session_id=session_id,
                         env=env,
@@ -981,8 +981,8 @@ class AioSandbox(Sandbox):
                         return output, status
 
                     if exit_code not in (0, None):
-                        # Mirror LocalSandbox: keep the actual shell status in the
-                        # output text (acceptance-checklist evidence).
+                        # 镜像 LocalSandbox: 保留输出
+                        # 文本中的实际外壳状态(接受-检查清单证据).
                         output = f"{output}\nExit Code: {exit_code}" if output else f"Command exited with code {exit_code}"
                     return output if output else "(no output)", status
                 except httpx.TimeoutException:
@@ -1031,13 +1031,13 @@ class AioSandbox(Sandbox):
             result = self._client.file.read_file(file=path, **kwargs)
             return result.data.content if result.data else ""
         except ValidationError as e:
-            # The server reports read failures (e.g. ENOENT) as an error
-            # envelope with ``data: {}``, which cannot satisfy the required
-            # ``content``/``file`` fields of the SDK's FileReadResult model,
-            # so the SDK raises a ValidationError. A missing file is an
-            # expected outcome (ReadBeforeWrite probes every new-file write),
-            # so log quietly and return an explicit, model-actionable result
-            # instead of leaking the pydantic error text.
+            # 服务器报告读取失败( Q)e.g. ENOENT)作为错误信封，带有
+            # ``data: {}``,不能满足要求的 ``content``/
+            # ``file`` 区域 SDK's FileReadResult 模型，
+            # 所以， SDK 升为 ValidationError。缺失的文档是
+            # 预期的结果(ReadBeforeWrite 探测每一个新文件的写作,
+            # 所以悄悄地记录，返回一个明确，模型可操作的
+            # 结果，而不是泄露出pydantic错误文本。
             logger.debug("Sandbox read_file validation failure for %r: %s", path, e)
             return f"Error: file not found or unreadable: {path}"
         except Exception as e:
@@ -1053,9 +1053,9 @@ class AioSandbox(Sandbox):
             OSError: If the file cannot be retrieved from the sandbox.
         """
         limit = download_limit(max_bytes, _MAX_DOWNLOAD_SIZE)
-        # Reject path traversal before sending to the container API.
-        # LocalSandbox gets this implicitly via _resolve_path;
-        # here the path is forwarded verbatim so we must check explicitly.
+        # 在发送到容器前拒绝路径转弯 API。
+        # LocalSandbox 通过_resolve_path间接获得;
+        # 在此逐字传送路径， 因此我们必须明确检查。
         normalised = path.replace("\\", "/")
         for segment in normalised.split("/"):
             if segment == "..":
@@ -1068,10 +1068,10 @@ class AioSandbox(Sandbox):
             logger.error("Refused download outside allowed directory: path=%s, allowed_prefix=%s", path, VIRTUAL_PATH_PREFIX)
             raise PermissionError(f"Access denied: path must be under '{VIRTUAL_PATH_PREFIX}': '{path}'")
 
-        # Keep the lock through iteration and stream cleanup: the SDK iterator
-        # opens its HTTP response lazily, and close() detaches this client under
-        # the same lock before closing its pooled connections. Request-level
-        # concurrency does not make a download safe against concurrent close.
+        # 通过迭代和流清理保持锁: SDK 迭代器会
+        # 懒然地打开 HTTP 响应， 在关闭集合
+        # 连接之前关闭() 在同一锁下解开这个客户端。
+        # 请求级别并发无法使下载安全地同时关闭。
         with self._lock:
             try:
                 stream = self._client.file.download_file(path=path)
@@ -1111,11 +1111,11 @@ class AioSandbox(Sandbox):
 
                 result = client.shell.exec_command(**kwargs)
             except httpx.TransportError as exc:
-                # The response never arrived, so we cannot tell whether ``find``
-                # is still running on the targeted shell generation. Fence that
-                # generation and replay nothing. Local recovery ownership is
-                # dropped before the cleanup attempt, so a failed cleanup can
-                # never leave the ambiguous session reusable.
+                # 回复从未到来，因此我们无法判断目标外壳
+                # 生成是否还在运行 ``find``。
+                # 将该生成的栅栏设为再玩一次。 本地恢
+                # 复所有权在清理尝试之前就已放弃，所以失
+                # 败的清理永远无法让模糊的会话重新使用。
                 self._default_shell_corrupted = True
                 if session_id is not None:
                     self._recovery_session_id = None
@@ -1130,8 +1130,8 @@ class AioSandbox(Sandbox):
                 raise OSError(f"Failed to list directory '{resolved}': {reason}; directory result is unknown") from exc
             except ApiError as exc:
                 if self._is_missing_shell_session_error(exc):
-                    # The server has lost this generation. Forget it without replaying
-                    # the listing; the next call creates a fresh recovery session.
+                    # 服务器已经失去了这一代。 忘记它而不重
+                    # 放列表。 下一个呼叫会创建新的恢复会话。
                     self._default_shell_corrupted = True
                     self._recovery_session_id = None
                 logger.error(f"Failed to list directory in sandbox: {exc}")
@@ -1144,16 +1144,16 @@ class AioSandbox(Sandbox):
             if data is None:
                 raise OSError(f"Failed to list directory '{resolved}' in sandbox: empty response")
 
-            # Only a completed listing is a listing. ``list_dir`` returns
-            # ``list[str]`` or raises; it never surfaces a partial ``find`` as
-            # the directory's contents.
+            # 只有完成的上市才是上市 ``list_dir``
+            # 返回 ``list[str]`` 或升起。它从未将
+            # 部分上市 ``find`` 作为目录的内容来表出。
             status = getattr(data, "status", None)
             if status == "hard_timeout":
                 raise TimeoutError(f"Failed to list directory '{resolved}': find timed out after {timeout:g} seconds; directory result may be incomplete")
             if self._is_session_invalidating_shell_status(status):
-                # Same contract as an ambiguous transport timeout: fence the
-                # generation that actually executed this listing, dropping local
-                # recovery ownership before the bounded cleanup attempt.
+                # 与模棱两可的运输超时合同相同:将实
+                # 际执行这一列名的一代人围起来，在进
+                # 行限界清理之前放弃当地回收所有权。
                 self._default_shell_corrupted = True
                 if session_id is not None:
                     self._recovery_session_id = None
@@ -1210,13 +1210,13 @@ class AioSandbox(Sandbox):
             rel_path = entry.path[len(root_path) :].lstrip("/")
             if path_matches(pattern, rel_path):
                 matches.append(entry.path)
-                # Look one match past the cap before deciding. Returning on
-                # the max-th match cannot tell a listing that held exactly
-                # ``max_results`` from one that held more, so an exhausted
-                # listing was reported as truncated; it also returned a match
-                # for ``max_results=0``. The ``include_dirs=False`` branch
-                # below and the shared ``parse_remote_search_output`` path
-                # decide the same way.
+                # 在决定前，请看一个匹配符。 在返回最大匹配符时，无法从
+                # 一个持有更多符的列表中分辨出一个准确的
+                # ``max_results``,因此，一个疲惫的列表被报告为被截断。它
+                # 也返回了一个匹配符 ``max_results=0``。
+                # ``include_dirs=False`` 分支
+                # 下同 ``parse_remote_search_output``
+                # 共享路径决定同样的方式。
                 if len(matches) > max_results:
                     return matches[:max_results], True
         return matches, False
@@ -1234,9 +1234,9 @@ class AioSandbox(Sandbox):
         import re as _re
 
         regex_source = _re.escape(pattern) if literal else pattern
-        # Validate the pattern locally so an invalid regex raises re.error
-        # (caught by grep_tool's except re.error handler) rather than a
-        # generic remote API error.
+        # 本地验证模式， 因此无效的 regex 升起
+        # re.error ( 被 grep_tool 的
+        # re.error 处理器 ) 而不是通用远程 API 错误。
         _re.compile(regex_source, 0 if case_sensitive else _re.IGNORECASE)
         total_cap = max(max_results * 4, max_results + 50)
         result = self._client.file.grep_files(
@@ -1274,10 +1274,10 @@ class AioSandbox(Sandbox):
                     line=truncate_line(match.line_content),
                 )
             )
-            # Look one match past the cap before deciding, as ``glob`` above
-            # does. Returning on the ``max_results``-th match cannot tell a
-            # search that held exactly that many from one that held more, so an
-            # exhausted search was reported as truncated.
+            # 在决定前看一个比对，像 ``glob``
+            # 返回时 ``max_results``
+            # -th 匹配无法告诉一个完全持有更多
+            # 的搜索， 因此一个疲惫的搜索被报告为短。
             if len(matches) > max_results:
                 return matches[:max_results], True
 

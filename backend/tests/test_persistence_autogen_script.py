@@ -51,13 +51,13 @@ def test_autogen_builds_temp_db_at_head_without_data_dir(autogen_module, monkeyp
 
     workdir = tempfile.mkdtemp(prefix="deerflow-autogen-test-")
     monkeypatch.chdir(workdir)
-    # Sanity: this directory has no ``./data/`` -- so the alembic.ini default
-    # URL would fail if used.
+    # Sanity:此目录没有 ``./data/`` ——所以
+    # alembic.ini 默认 URL 如果使用，将失败。
     assert not os.path.exists("data")
 
     url = autogen_module._build_temp_db_at_head()
     assert url.startswith("sqlite+aiosqlite:///"), f"unexpected URL shape: {url}"
-    # The temp DB file should now exist.
+    # 临时文件 DB 现在应该存在。
     db_path = url.replace("sqlite+aiosqlite:///", "")
     assert os.path.exists(db_path), f"temp DB file not created at {db_path}"
 
@@ -73,7 +73,7 @@ def test_autogen_temp_db_is_at_head(autogen_module) -> None:
     with sqlite3.connect(db_path) as raw:
         row = raw.execute("SELECT version_num FROM alembic_version").fetchone()
         assert row is not None, "autogen temp DB has no alembic_version row -- bootstrap failed"
-        # head is whatever the script tree currently says; we just assert it's there.
+        # 头是脚本树目前所说的， 我们只是断言它在那里。
         assert row[0]
 
 

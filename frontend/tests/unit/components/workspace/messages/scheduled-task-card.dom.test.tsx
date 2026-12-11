@@ -74,7 +74,7 @@ rs.mock("next/link", () => ({
   ),
 }));
 
-/** Every observed element reports `visible`; `emit` changes it later. */
+/** 每一份观测到的元素报告 `visible`; `emit` 后期会改变。 */
 class IntersectionObserverMock {
   static instances: IntersectionObserverMock[] = [];
   static visible = true;
@@ -385,7 +385,7 @@ describe("ScheduledTaskCard", () => {
         stop_condition: "every item is checked",
         last_error:
           "stopped by the agent in run 41e5fae0-0ffd-4af7-809b-c71d6dd2bb39",
-        // "Run once now" on the paused task moved the last run.
+        // 暂停任务上的"跑一次"移动了最后的跑步。
         last_run_id: "9b1c7f8e-1111-4c4c-9c9c-000000000001",
         last_run_at: "2026-10-06T08:00:00+00:00",
       }),

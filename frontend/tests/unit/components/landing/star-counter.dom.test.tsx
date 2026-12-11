@@ -50,7 +50,7 @@ describe("landing star counter", () => {
     const fetch = rs.spyOn(globalThis, "fetch").mockImplementation(
       () =>
         new Promise(() => {
-          // Keep the request pending until the component cancels it.
+          // 请求待处理， 直到组件取消为止。
         }),
     );
     const { unmount } = render(<StarCounter />);

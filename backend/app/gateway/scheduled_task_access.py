@@ -47,9 +47,9 @@ _UPDATE_FIELDS = frozenset({"task_id", "title", "prompt", "stop_condition", "sch
 _RESUME_FIELDS = frozenset({"task_id", "max_runs", "end_at", "clear_fields"})
 _UPDATE_CLEARABLE = frozenset({"goal_objective", "max_runs", "end_at", "stop_condition"})
 _RESUME_CLEARABLE = frozenset({"max_runs", "end_at"})
-# Errors where "now" in the task's zone helps the agent pick a new time.
+# 错误， 任务所在区域中的“ 现在” 帮助智能体选择一个新时间。
 _TIME_ERROR_CODES = frozenset({"timezone_required", "once_in_past", "once_too_soon", "once_time_passed", "end_at_in_past", "end_at_before_first_run"})
-# Host-written run errors, reported to the agent by a short key instead of the English note.
+# 主机写跑错误，用短键而不是英文注释报告给智能体。
 _HOST_RUN_ERROR_KEYS = {
     host_notes.RUN_ERROR_RESTARTED: "restarted",
     host_notes.RUN_ERROR_LEASE_LOST: "lease_lost",
@@ -62,7 +62,7 @@ _HOST_RUN_ERROR_KEYS = {
 _REASON_CODE = re.compile(r"[a-z_]+(:[a-z_]+)?")
 _ZONE_ERRORS = (ValueError, KeyError, OSError, TypeError)
 
-# --- Trial consent -----------------------------------------------------------
+# --- 试用授权 ---
 
 _TRIAL_TRAILING_PUNCTUATION = ".!。！~～…"
 _TRIAL_ACK_SEPARATORS = ",，、 "
@@ -115,7 +115,7 @@ def _strip_acknowledgement(command: str) -> str | None:
         if not command.startswith(ack):
             continue
         rest = command[len(ack) :]
-        # An English word must end at a separator ("okay" is not "ok" + "ay").
+        # 一个英文单词必须以分隔符结尾("OKy"不是"ok"+"ay").
         if ack.isascii() and rest and rest[0] not in _TRIAL_ACK_SEPARATORS:
             continue
         return rest.lstrip(_TRIAL_ACK_SEPARATORS)
@@ -145,8 +145,8 @@ def _has_explicit_trial_request(user_text: str, task: Mapping[str, Any]) -> bool
             command = _strip_trailing_punctuation(command[: -len(particle)])
             break
     phrases = set(_TRIAL_PHRASES)
-    # Titles are arbitrary prose and may contain quoted/conditional clauses.
-    # Only an opaque selector can safely be interpolated into a direct request.
+    # 标题是任意取道的，可能包含引文/有条件条款。
+    # 只有不透明的选择器才能安全地被插入直接请求。
     task_id = task.get("id")
     if isinstance(task_id, str) and 5 < len(task_id) <= 64 and task_id.startswith("task-") and task_id.isascii() and task_id.replace("-", "").replace("_", "").isalnum():
         target = task_id.casefold()
@@ -155,7 +155,7 @@ def _has_explicit_trial_request(user_text: str, task: Mapping[str, Any]) -> bool
     return command in phrases
 
 
-# --- Projections ---------------------------------------------------------------
+# --- 字段投影 ---
 
 
 def _as_utc(value: datetime | str | None) -> datetime | None:
@@ -318,8 +318,8 @@ class _SchedulerCapability:
     _token_version: int
     _auth_disabled_owner: bool
     _permission_ceiling: frozenset[str]
-    # The conversation that manages tasks (interactive); scheduled runs bind
-    # only their task and occurrence, so this is None for them.
+    # 管理任务(交互);计划运行的谈话只约束着
+    # 任务和发生，所以对他们来说是 None.
     _origin_thread_id: str | None
     _run_id: str
     _assistant_id: str
@@ -330,9 +330,9 @@ class _SchedulerCapability:
     _service: Any
     _task_id: str | None = None
     _occurrence_id: str | None = None
-    # "card" for the web app (session or auth-disabled), "text" for IM/internal runs.
+    # 网络app(会话或认证-残疾)的"卡","文本"为 IM /内部运行。
     _display: str = "text"
-    # The browser timezone sent with this turn; only new tasks default to it.
+    # 浏览器的时区随此转弯而发送。只有新任务默认为它。
     _client_timezone: str | None = None
 
     async def _require(self, permissions: frozenset[str], *, check_origin: bool = True) -> None:
@@ -357,7 +357,7 @@ class _SchedulerCapability:
         if task is None or task.get("user_id") != self._owner_id:
             raise scheduler_error(404, "task_not_found", "Scheduled task not found")
         if task.get("origin_thread_id") != self._origin_thread_id:
-            # Re-queried on every call, never cached in the grant.
+            # 每次打电话都重复， 从未在赠款中缓存。
             run_task_ids = await self._task_run_repo.task_ids_for_thread(self._origin_thread_id, user_id=self._owner_id) if self._origin_thread_id else []
             if task_id not in run_task_ids:
                 raise scheduler_error(404, "task_not_found", "Scheduled task not found")
@@ -408,8 +408,8 @@ class _SchedulerCapability:
         except HTTPException as exc:
             return tool_error_payload(exc)
         except (ActiveScheduledTaskMutationConflict, ValueError) as exc:
-            # Repository errors, including the safety-cap and quota ValueErrors
-            # and type errors from the request models.
+            # 存储器出错，包括安全盖和配额
+            # ValueErrors 以及请求模型出错的打字。
             return tool_error_payload(repository_error(exc))
 
     async def _list(self) -> dict[str, Any]:
@@ -430,7 +430,7 @@ class _SchedulerCapability:
         if self._client_timezone:
             return self._client_timezone, "browser_default"
         if not _needs_timezone(request.get("schedule_type"), request.get("schedule_spec"), request.get("end_at")):
-            # Elapsed time and absolute instants do not depend on a zone.
+            # 时间和绝对瞬间不取决于一个区域。
             return "UTC", "not_needed"
         raise _with_now_local(_timezone_required(), None)
 
@@ -441,8 +441,8 @@ class _SchedulerCapability:
             raise scheduler_error(422, "unsupported_fields", "Unsupported scheduled task fields")
         timezone, timezone_source = self._create_timezone(request)
         try:
-            # Same model and validation as REST create (identical codes), plus
-            # the chat-only rule that sub-hourly schedules need a safety cap.
+            # 与 REST 创建(同用代码)相同的模型和验
+            # 证，加上只聊天的规则，即子时时间表需要安全盖。
             body = ScheduledTaskCreateRequest(
                 **{**request, "timezone": timezone},
                 assistant_id=self._assistant_id,
@@ -475,15 +475,15 @@ class _SchedulerCapability:
         explicit = fields.get("timezone")
         timezone = explicit if explicit is not None else task.get("timezone")
         if explicit is None and task.get("timezone") == "UTC" and not _needs_timezone(task.get("schedule_type"), task.get("schedule_spec")):
-            # A zone-free schedule (interval, run_at with offset) saved UTC as a
-            # placeholder; a new local calendar time (a cron, a run_at or end_at
-            # without an offset) must not silently become UTC.
+            # 区无时间表(间隔， run_at 并列)作为占位符被保
+            # 存 UTC;新的本地日历时间(一克龙,a run_at
+            # 或 end_at 而无抵消)不得默默变成 UTC.
             schedule_type = fields.get("schedule_type", task.get("schedule_type"))
             schedule_spec = fields.get("schedule_spec", task.get("schedule_spec"))
             if _needs_timezone(schedule_type, schedule_spec, fields.get("end_at")):
                 raise _with_now_local(_timezone_required(), self._client_timezone)
         try:
-            # Types only, as for REST PATCH; value rules raise coded errors below.
+            # 仅类型，与 REST PATCH 相同。值规则会提高下面的编码错误。
             typed = ScheduledTaskUpdateRequest(**fields).model_dump(include=set(fields))
             await self._ensure_mutable(task)
             used = (await self._task_repo.automatic_runs_used_for([task["id"]])).get(task["id"], 0)
@@ -517,8 +517,8 @@ class _SchedulerCapability:
         fields = _fields_with_clears(request, _RESUME_CLEARABLE)
         schedule = (task.get("schedule_type"), task.get("schedule_spec"))
         if task.get("timezone") == "UTC" and not _needs_timezone(*schedule) and _needs_timezone(*schedule, fields.get("end_at")):
-            # As on update: a local end time must not silently become the UTC
-            # placeholder of a zone-free schedule. Resume takes no timezone.
+            # 更新时: 本地结束时间不能默默地成为无区时
+            # 间表的占位符 UTC。 恢复时段不会占用。
             exc = scheduler_error(422, "timezone_required", "Ask the user which timezone to use, then give end_at with that zone's UTC offset.")
             raise _with_now_local(exc, self._client_timezone)
         try:
@@ -538,7 +538,7 @@ class _SchedulerCapability:
     async def _note(self, task: dict[str, Any], note: Any) -> dict[str, Any]:
         if not isinstance(note, str) or not note.strip() or len(note) > 500 or note not in self._original_user_text:
             raise scheduler_error(422, "note_not_verbatim", "A standing note must be the current user's explicit words verbatim, at most 500 characters")
-        # _task() already authorized this task for the conversation.
+        # _task (已授权此任务进行谈话。
         updated = await self._task_repo.append_standing_note(task["id"], user_id=self._owner_id, note=note)
         if updated is None:
             raise scheduler_error(404, "task_not_found", "Scheduled task not found")
@@ -587,8 +587,8 @@ class _SchedulerCapability:
             if self.mode != "scheduled" or not self._task_id or not self._occurrence_id:
                 raise scheduler_error(403, "no_stop_authority", "This run has no own-schedule stop authority")
             await self._require(frozenset({"threads:write"}), check_origin=False)
-            # Own-stop is bound to this occurrence's task, whether a chat or
-            # the tasks page created it; it never reaches another task.
+            # 自动停止与此事件的任务有关， 无论聊天还是任
+            # 务页面创建了它。 它永远不会到达另一个任务。
             task = await self._task_repo.get(self._task_id, user_id=self._owner_id)
             if task is None or task.get("user_id") != self._owner_id or task.get("id") != self._task_id:
                 raise scheduler_error(404, "task_not_found", "Scheduled task not found")
@@ -644,7 +644,7 @@ async def prepare_scheduler_capability(
         service = get_scheduled_task_service(request)
     except HTTPException:
         return None
-    # A task made while this process's poller is off would never run on schedule.
+    # 完成的任务过程的传票人关闭永远不会按计划运行。
     if getattr(service, "is_running", False) is not True:
         return None
     mode = interaction_policy.mode
@@ -662,8 +662,8 @@ async def prepare_scheduler_capability(
         task = await repo.get(task_id, user_id=owner_id)
         if task is None or task.get("user_id") != owner_id:
             return None
-        # Bind the task and occurrence only: page-created tasks (no origin
-        # conversation) get the same own-schedule stop as chat-created ones.
+        # 只绑定任务和发生: 页面创建的任务( 没有源
+        # 代码对话) 得到与聊天创建的相同自定时间站。
         origin_thread_id = None
     else:
         return None

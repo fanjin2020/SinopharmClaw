@@ -189,8 +189,8 @@ async def test_discovery_submit_poll_and_rediscovery_share_rotating_oauth(task_c
     driver = OrdinaryMcpTaskDriver(McpTaskToolCaller(startup))
     captured_requests = []
 
-    # The Agent-visible wrapper reaches the real driver/caller. Persistence is
-    # outside this test's scope; the submitter only records the request/handle.
+    # 代理可见的包装器到达真正的驱动/调用器。 持久性不
+    # 在本次测试的范围之内。 提交者只记录请求/ 处理。
     async def submit(*, driver_name, request):
         captured_requests.append(request)
         submission = await driver.submit(request)
@@ -221,8 +221,8 @@ async def test_discovery_submit_poll_and_rediscovery_share_rotating_oauth(task_c
 
     _Clock.current += timedelta(seconds=121)
     assert (await driver.get_status(reference)).status == TaskStatus.WORKING
-    # Ordinary tools on the same task-enabled server must follow the poller's
-    # refresh too, including tools rebuilt from the unchanged on-disk seed.
+    # 同一任务驱动服务器上的普通工具也必须跟随传票
+    # 人刷新，包括从未修改的盘子种子上重建出的工具。
     assert await tools[1].ainvoke({})
     reset_mcp_tools_cache()
     rediscovered = await get_mcp_tools()
@@ -369,8 +369,8 @@ async def test_cancelled_waiter_does_not_strand_shared_refresh_lock(task_config,
         await asyncio.wait_for(waiter, 5)
     following = asyncio.create_task(second.get_authorization_header("reports"))
     try:
-        # asyncio.wait has a bounded return even if cancellation cleanup must
-        # wait for an executor thread stuck acquiring a leaked lock.
+        # asyncio.wait 有有限制的回放，即使
+        # 取消清除必须等待执行者会话被卡住获取被泄露的锁。
         done, _pending = await asyncio.wait({following}, timeout=5)
         assert following in done, "cancelled waiter leaked the shared refresh lock"
         assert following.result() == "Bearer access-1"
@@ -387,8 +387,8 @@ async def test_task_runtime_reset_drops_rotated_oauth_state(task_config, rotatin
     first = task_runtime.get_mcp_task_oauth_token_manager(ExtensionsConfig.from_file())
     assert await first.get_authorization_header("reports") == "Bearer access-1"
     set_mcp_task_config_snapshot(None)
-    # A new lifetime needs a valid operator-supplied seed; retained in-process
-    # credentials must not silently survive teardown or override that seed.
+    # 新的生命期需要有效的操作员提供种子。在工艺中保
+    # 留的凭据决不能默默地活下来被撕裂或覆盖了种子。
     startup.mcp_servers["reports"].oauth.refresh_token = "replacement-seed"
     rotating_server.refresh_token = "replacement-seed"
     set_mcp_task_config_snapshot(startup)
@@ -404,8 +404,8 @@ async def test_task_runtime_restart_with_unchanged_seed_continues_the_stored_cha
     assert await first.get_authorization_header("reports") == "Bearer access-1"
     set_mcp_task_config_snapshot(None)
     _Clock.current = _Clock.current + timedelta(seconds=300)
-    # The counterpart of the reset contract above: with the seed unchanged, a
-    # new Gateway lifetime continues from the stored rotation, not refresh-0.
+    # 以上重置合同对应方:种子不变后，从所储存
+    # 的自转起延续了新的网关寿命，不刷新-0.
     set_mcp_task_config_snapshot(startup)
     second = task_runtime.get_mcp_task_oauth_token_manager(ExtensionsConfig.from_file())
     assert await second.get_authorization_header("reports") == "Bearer access-2"
@@ -423,7 +423,7 @@ async def test_hot_reloaded_server_with_unchanged_seed_continues_the_stored_chai
     first = task_runtime.get_mcp_task_oauth_token_manager(startup)
     assert await first.get_authorization_header("other") == "Bearer access-1"
     _Clock.current = _Clock.current + timedelta(seconds=300)
-    # A tool-cache reset builds a fresh manager for non-task servers.
+    # 一个工具卡切重置为非任务服务器构建了新管理器。
     second = task_runtime.get_mcp_task_oauth_token_manager(startup.model_copy(deep=True))
     assert await second.get_authorization_header("other") == "Bearer access-2"
     assert rotating_server.refresh_requests == ["refresh-0", "refresh-1"]
@@ -450,8 +450,8 @@ async def test_hot_reloadable_servers_do_not_reuse_task_oauth_state(task_config,
 async def test_snapshot_and_oauth_sharing_follow_the_same_server_selection(task_config, rotating_server, monkeypatch):
     _path, startup = task_config
     startup.mcp_servers["other"] = startup.mcp_servers["reports"].model_copy(deep=True)
-    # Simulate a narrower task-server policy. A server excluded by that policy
-    # must stay outside both the frozen snapshot and the shared OAuth lifetime.
+    # 模拟一个更窄的任务服务器政策。 被该政策排除在外的服务器
+    # 必须同时停留在被冻结的快照和共享的寿命 OAuth 之外。
     monkeypatch.setattr(task_runtime, "_task_enabled_servers", lambda config: {"reports": config.mcp_servers["reports"]}, raising=False)
     set_mcp_task_config_snapshot(startup)
     first = task_runtime.get_mcp_task_oauth_token_manager(startup)
@@ -512,11 +512,11 @@ async def test_personal_connection_continues_its_rotated_chain_on_the_next_run(t
     rotating_server.refresh_token = "personal-seed"
     set_mcp_task_submitter(SimpleNamespace())
 
-    # Discovery for one run builds its own manager ...
+    # 发现一次运行，建立自己的管理者...
     tools = await get_mcp_tools(load_user_mcp_config("user-1"), personal_user_id="user-1")
     assert await tools[1].ainvoke({})
     _Clock.current = _Clock.current + timedelta(seconds=300)
-    # ... and a later durable poll another one; both use the owner's row.
+    # 后续一次持久化轮询还会查询另一条记录，两次查询都读取所属用户的行。
     await McpTaskToolCaller(startup).call_tool(server_name=name, tool_name="status_report", arguments={"task_id": "remote-1"}, user_id="user-1", thread_id="thread-1", connection_scope="personal")
 
     assert rotating_server.refresh_requests == ["personal-seed", "refresh-1"]

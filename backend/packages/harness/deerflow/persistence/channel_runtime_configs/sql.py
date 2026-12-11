@@ -85,7 +85,7 @@ class SqlChannelRuntimeConfigRepository:
                 },
             )
             session.execute(stmt)
-            # Our own write, read inside the transaction that still holds it.
+            # 我们自己的书，在仍然保存着的事务书中读取。
             version = session.scalar(select(ChannelRuntimeConfigRow.version).where(ChannelRuntimeConfigRow.provider == provider))
             session.commit()
         return int(version)
@@ -104,8 +104,8 @@ class SqlChannelRuntimeConfigRepository:
                     .on_conflict_do_nothing(index_elements=[ChannelRuntimeConfigRow.provider])
                     .returning(ChannelRuntimeConfigRow.provider)
                 )
-                # Counted from RETURNING (a row only when inserted): psycopg
-                # reports rowcount -1 for ON CONFLICT DO NOTHING.
+                # 取自 RETURNING (仅插入一行): psycopg报告为
+                # ON CONFLICT DO ( NOTHING )所分行数-1.
                 inserted += len(session.execute(stmt).all())
             session.commit()
         return inserted

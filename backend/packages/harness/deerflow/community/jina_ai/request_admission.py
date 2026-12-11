@@ -80,7 +80,7 @@ class Admission:
                 self._active += 1
             try:
                 ticket.loop.call_soon_threadsafe(ticket.wake)
-            except RuntimeError:  # An owner loop was closed without draining tasks.
+            except RuntimeError:  # 关闭了所有者循环，但没有耗尽任务。
                 if ticket.state == "granted":
                     self._active -= 1
                 ticket.state = "released"
@@ -117,7 +117,7 @@ class Admission:
                         await ticket.wakeup
                 except TimeoutError:
                     raise JinaAdmissionError("wait expired") from None
-            # A grant can race timeout/cancellation or sit in a stalled loop.
+            # 赠款可以比赛暂停/取消或坐入停滞的循环。
             if ticket.state != "granted" or time.monotonic() >= ticket.deadline:
                 raise JinaAdmissionError("wait expired")
             yield ticket

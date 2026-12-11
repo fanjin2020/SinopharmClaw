@@ -20,10 +20,10 @@ from app.channels.dedupe_store import INBOUND_DEDUPE_TTL_SECONDS, PostgresInboun
 
 POSTGRES_URL = os.environ.get("DEDUPE_TEST_POSTGRES_URL")
 
-# libpq/psycopg-only query parameters that asyncpg's ``connect()`` rejects. CI
-# hands over ``TEST_POSTGRES_URI`` as ``postgresql://...?sslmode=disable``; left
-# in place these raise ``TypeError: connect() got an unexpected keyword argument
-# 'sslmode'`` once the URL is routed to the asyncpg driver, so strip them here.
+# libpq/psycopg-只拒绝Asyncpg的查询参数 ``connect()``. CI 将
+# ``TEST_POSTGRES_URI`` 交接到 ``postgresql://...?sslmode=disable``;
+# 一旦 URL 被传送到Asyncpg 驱动器，就留在那里了这些提升
+# ``TypeError: connect() got an unexpected keyword argument 'sslmode'``,所以把它们剥去。
 _LIBPQ_ONLY_QUERY_KEYS = {"sslmode", "channel_binding"}
 
 
@@ -78,7 +78,7 @@ async def test_two_stores_share_dedupe_state_across_pods():
 
     engine = get_engine()
     sf = get_session_factory()
-    # Ensure the table exists regardless of whether the alembic migration ran.
+    # 确保该表的存在，无论是否出现阳性移民。
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all, tables=[WebhookDeliveryRow.__table__], checkfirst=True)
 
@@ -87,9 +87,9 @@ async def test_two_stores_share_dedupe_state_across_pods():
     unique = uuid.uuid4().hex
     key = ("github", "repo", "repo", f"d-{unique}:uA:agentX")
     try:
-        # First pod records the delivery and proceeds.
+        # 第一舱记录交货和收益情况。
         assert await store_a.try_record(key) is False
-        # A redelivery landing on the second pod hits the same table -> duplicate.
+        # 重投投放第二个舱的投放点击中同一个表 -> 重复。
         assert await store_b.try_record(key) is True
     finally:
         await store_a.release(key)
@@ -120,9 +120,9 @@ async def test_manager_injects_shared_store_and_dedupes_cross_pod():
         metadata={"message_id": "d-crosspod:agent"},
     )
     try:
-        # First manager records the delivery and lets it through.
+        # 初经理记录送货情况，让其通过。
         assert await manager_a._is_duplicate_inbound(msg) is False
-        # Same redelivery on the second manager hits the shared table -> dropped.
+        # 第二名管理器的同样重交付击中共享的表格 - > 已放弃。
         assert await manager_b._is_duplicate_inbound(msg) is True
     finally:
         await manager_a._release_inbound_dedupe_key(msg)
@@ -148,16 +148,16 @@ async def test_expired_unreleased_row_is_reclaimed_on_next_redelivery():
     channel, workspace_id, chat_id, message_id = ("github", "repo", "repo", f"d-{unique}:expired")
     key = (channel, workspace_id, chat_id, message_id)
     try:
-        # Seed an already-expired, unreleased row for this key.
+        # 种子了已经过期的，未释放的行对于这个键。
         async with sf() as session:
             async with session.begin():
                 await session.execute(
                     text("INSERT INTO webhook_deliveries (channel, workspace_id, chat_id, message_id, first_seen) VALUES (:c, :w, :ch, :m, now() - make_interval(secs => :age))"),
                     {"c": channel, "w": workspace_id, "ch": chat_id, "m": message_id, "age": INBOUND_DEDUPE_TTL_SECONDS + 1},
                 )
-        # The expired row is reclaimed -> redelivery re-admitted (not a duplicate).
+        # 过期行被重新回收 - > 重新交付(不是重复)。
         assert await store.try_record(key) is False
-        # Its first_seen is refreshed to ~now (well within the TTL).
+        # 其 first_seen 被刷新为~now(在 TTL 之内).
         async with sf() as session:
             row = (
                 await session.execute(

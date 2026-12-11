@@ -37,7 +37,7 @@ def test_auth_error_response_from_dict():
     assert err.code == AuthErrorCode.INVALID_CREDENTIALS
 
 
-# ── decode_token typed failure tests ──────────────────────────────
+# ++ decode_token 输入故障测试 ++
 
 _TEST_SECRET = "test-secret-for-jwt-decode-token-tests"
 
@@ -78,7 +78,7 @@ def test_decode_token_returns_payload_on_valid():
 
 def test_decode_token_returns_token_error_on_signed_token_with_wrong_claims():
     _setup_config()
-    # The OIDC state cookie is signed with the same secret but has no sub/exp.
+    # 国产饼干 OIDC 是用同一种秘密签名，但没有子/出品。
     state_payload = {"provider": "google", "state": "abc", "issued_at": 1}
     token = pyjwt.encode(state_payload, _TEST_SECRET, algorithm="HS256")
 
@@ -87,8 +87,8 @@ def test_decode_token_returns_token_error_on_signed_token_with_wrong_claims():
 
 def test_decode_token_prefers_expired_over_malformed():
     _setup_config()
-    # jwt.decode raises ExpiredSignatureError before TokenPayload(**payload) runs, so a token that is
-    # both expired and missing `sub` must keep reporting EXPIRED.
+    # jwt.decode 在 TokenPayload (**请求数据)跑出之前 ExpiredSignatureError
+    # 加高(98730),所以一个既已过期又已失踪的道具 `sub` 必须不断上报 EXPIRED.
     expired_without_sub = {"provider": "x", "exp": datetime.now(UTC) - timedelta(hours=1)}
     token = pyjwt.encode(expired_without_sub, _TEST_SECRET, algorithm="HS256")
     assert decode_token(token) == TokenError.EXPIRED
@@ -96,8 +96,8 @@ def test_decode_token_prefers_expired_over_malformed():
 
 def test_verify_state_signed_rejects_signed_payload_with_bad_claims():
     _setup_config()
-    # A cookie signed with our secret but missing required claims used to raise ValidationError out of
-    # the public callback endpoint; it has to be treated like any other unusable state.
+    # 一张与我们秘密签约的饼干失踪了就要求用它来提出 ValidationError
+    # 退出公共召回终点。它必须像其他任何无法使用状态一样对待。
     signed = pyjwt.encode({"not_provider": "x"}, _TEST_SECRET, algorithm="HS256")
     assert _verify_state_signed(signed) is None
 

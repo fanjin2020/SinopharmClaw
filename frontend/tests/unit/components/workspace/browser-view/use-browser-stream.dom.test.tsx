@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 describe("useBrowserStream", () => {
-  // Regression coverage for bytedance/deer-flow#7296.
+  // 复行/鹿流的回行覆盖#7296.
   test("times out a silent handshake and reconnects after the existing backoff", () => {
     rs.useFakeTimers();
     rs.stubGlobal("WebSocket", FakeWebSocket as unknown as typeof WebSocket);
@@ -77,8 +77,8 @@ describe("useBrowserStream", () => {
     expect(result.current.status).toBe("closed");
     expect(FakeWebSocket.instances).toHaveLength(1);
 
-    // close() deliberately emits no event: timeout recovery must not depend
-    // on an eventual error/close event from the failed handshake.
+    // 关闭() 故意释放出任何事件: 超时恢复不
+    // 能取决于来自失败握手的最终错误/ 关闭事件。
     act(() => {
       void rs.advanceTimersByTime(799);
     });
@@ -268,7 +268,7 @@ describe("useBrowserStream", () => {
       expect(socket.closeCalls).toBe(1);
       expect(result.current.status).toBe("closed");
       act(() => {
-        // A late open must not replenish a nonzero retry budget.
+        // 逾期未清不得补充非零重试预算。
         socket.open();
         socket.disconnect();
       });

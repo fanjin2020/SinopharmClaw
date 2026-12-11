@@ -79,7 +79,7 @@ async def test_expired_scan_cannot_requeue_a_fresh_claim(repositories, monkeypat
     lock_task = recovery._lock_task
 
     async def pause_before_parent_lock(session, task_id):
-        # The scan has selected the expired row, but owns no write lock yet.
+        # 扫描已选择了已过期行， 但还没有拥有写入锁。
         selected.set()
         await release.wait()
         return await lock_task(session, task_id)
@@ -88,16 +88,16 @@ async def test_expired_scan_cannot_requeue_a_fresh_claim(repositories, monkeypat
     recovering = asyncio.create_task(recovery.recover_expired_launch_claims(error="expired", now=scan_time))
     try:
         await asyncio.wait_for(selected.wait(), timeout=5)
-        # The original launch conflicts with an interactive run and requeues.
-        # A later manual trigger claims the same occurrence before the old
-        # recovery scan acquires its parent lock. No fabricated database rows.
+        # 最初的发射与交互跑和再排相冲突。
+        # 后一手动触发器在旧的恢复扫描获得其母锁
+        # 之前声称同样发生。 没有编造的数据库行。
         assert await launcher.requeue_claimed_run("occurrence-1", lease_owner="same-worker", error="thread busy")
         assert await launcher.claim_queued_run("occurrence-1", lease_owner=new_owner, now=scan_time, lease_seconds=120, global_max_concurrent_runs=1)
         before = (await launcher.list_by_task("task-1"))[0]
         release.set()
         assert await asyncio.wait_for(recovering, timeout=5) == 0
         assert (await launcher.list_by_task("task-1"))[0] == before
-        # The fresh launch must keep its execution slot, not merely its label.
+        # 新的发射必须保留其执行槽，而不只是其标签。
         await seed_occurrence(tasks, launcher, now=now, suffix="2")
         assert await launcher.claim_queued_run("occurrence-2", lease_owner="third-worker", now=scan_time, lease_seconds=120, global_max_concurrent_runs=1) is None
     finally:
@@ -129,8 +129,8 @@ async def test_recovery_requeues_legacy_launch_without_a_lease(repositories):
     tasks, recovery, launcher = repositories
     now = datetime.now(UTC)
     await seed_occurrence(tasks, launcher, now=now)
-    # The unguarded repository API also supports historical launching rows
-    # whose lease fields were never populated. They must remain recoverable.
+    # 无防护仓库 API 也支持其租地从未有人
+    # 居住的历史发射行，它们必须保持可收回性。
     assert await launcher.update_status("occurrence-1", status="launching")
     assert (await launcher.list_by_task("task-1"))[0]["lease_expires_at"] is None
 

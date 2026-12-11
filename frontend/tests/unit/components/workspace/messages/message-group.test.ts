@@ -732,10 +732,10 @@ describe("scheduler tool steps", () => {
   });
 });
 
-// Tool args come from the model and results from search providers, so a
-// prompt-injected URL must not become a navigable anchor. React only rewrites
-// javascript: hrefs; local and OS-handler schemes would otherwise pass through.
-// A blocked URL keeps the markdown path's "Unsafe link omitted" marker.
+// 工具正格出自模型并取自搜索提供方，因此被迅速注入 URL 的
+// 不能成为可航行锚地。 React 只能重写javascript:hrefs;
+// 和 OS -handler计划否则会通。
+// 被封 URL 的一款保留了下行路径"不安全链接省略"标记。
 describe("MessageGroup tool links", () => {
   const unsafeUrls = [
     "javascript:alert(1)",
@@ -817,8 +817,8 @@ describe("MessageGroup tool links", () => {
     expect(unsafeMarkerCount(fetchHtml + imageHtml)).toBe(0);
   });
 
-  // Models occasionally emit non-string args, and the step renders mid-stream;
-  // an object reaching the JSX would throw and take down the message list.
+  // 模型偶尔会发出非弦的正弦，步骤使中流;
+  // 到达 JSX 将删除信件列表。
   it("renders a web_fetch step whose url arg is not a string", () => {
     const html = renderToolCall("web_fetch", {
       url: { href: "https://example.com/page" },
@@ -828,8 +828,8 @@ describe("MessageGroup tool links", () => {
     expect(html).not.toContain("<a");
   });
 
-  // Persisted or mid-stream tool calls can arrive without an args object;
-  // every specialized branch reads args, so none may throw on its absence.
+  // 受困或中游工具调用可在没有参数对象的情况下到达;
+  // 每个专业分支都读取了词条，所以没有哪个分支可以丢掉它。
   it.each([
     "web_fetch",
     "web_search",
@@ -895,7 +895,7 @@ function anchorCount(html: string) {
   return html.match(/<a\s/g)?.length ?? 0;
 }
 
-/** Asserts every needle is present and that they appear in the given order. */
+/** 辨出所出出出入入入出入出出自所出入取出出中出出分出出所入出所取出入所出之出出相。 */
 function expectRenderedInOrder(html: string, needles: string[]) {
   const indices = needles.map((needle) => html.indexOf(needle));
   for (const index of indices) {

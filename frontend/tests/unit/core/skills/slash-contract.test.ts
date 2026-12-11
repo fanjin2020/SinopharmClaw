@@ -29,9 +29,9 @@ describe("slash-skill contract", () => {
   });
 
   it("skill-name grammar matches the shared contract fixture", () => {
-    // The contract stores the Python-canonical pattern (an unescaped `/`).
-    // Normalize both through the RegExp constructor so the comparison is not
-    // tripped by JS escaping the delimiter to `\/` in `.source`.
+    // 合同存储了Python-canonical图案(未逃脱 `/` ).
+    // 使两者通过 RegExp 构造器实现正常化，从而不会因为 JS
+    // 从划界器中脱出 `\/` 而使比较被 `.source` 所绊倒。
     expect(SLASH_SKILL_RE.source).toBe(
       new RegExp(CONTRACT.skill_name_pattern).source,
     );

@@ -14,9 +14,9 @@ import { Tooltip } from "../tooltip";
 import { ConversationReferencePicker } from "./conversation-reference-picker";
 
 /**
- * Composer entry point for attaching conversations to the next message.
- * Renders nothing unless `/api/features` reports `read_conversation` enabled,
- * so deployments without the tool see no change.
+ * 附加到下一封信的对白的编曲入口。
+ * 除非 `/api/features` 报告 `read_conversation`
+ * 启用，否则任何内容都无法渲染，因此没有工具的部署不会看到任何变化。
  */
 export function ReferenceConversationsButton({
   className,

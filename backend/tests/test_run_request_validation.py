@@ -154,8 +154,8 @@ def _sdk_default_payload(method: str) -> dict[str, Any]:
 
     if method == "stream":
         client.runs.http.stream = capture  # type: ignore[method-assign]
-        # ``stream()`` is a sync factory: the payload is built and handed to the
-        # transport before the returned async iterator is consumed.
+        # ``stream()`` 是一款同步工厂: 请求
+        # 数据是建造并交付运输，再由返回的同步执行器消耗。
         client.runs.stream("thread-id", "deerflow", input={"messages": []})
     else:
         client.runs.http.post = capture_post  # type: ignore[method-assign]

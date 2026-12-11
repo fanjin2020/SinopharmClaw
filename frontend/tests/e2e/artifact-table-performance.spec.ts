@@ -26,8 +26,8 @@ async function setup(page: Page, body: string) {
   await page
     .context()
     .route(`**/api/threads/${threadId}/artifacts/**`, async (route) => {
-      // Start after the viewer has requested its content. Include cold Worker and
-      // table chunk loading in the reported latency, excluding page navigation.
+      // 查看器请求内容后开始。 将冷工和表格块加
+      // 载包含在报告的时间段中， 不包括页面导航。
       await page.evaluate(() => {
         const measured = window as unknown as MeasuredWindow;
         const metrics: Metrics = {
@@ -130,7 +130,7 @@ test("measures a cold real Worker with a normal approximately 1 MiB CSV", async 
   await expect(page.getByRole("row")).toHaveCount(51);
   const metrics = await report(page, "normal-1mib", Buffer.byteLength(normal));
   expect(metrics.firstTableMs).not.toBeNull();
-  // Report actual latency/long tasks, without asserting hardware-specific targets.
+  // 报告实际延迟/长期任务，不申明硬件特定目标。
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText(/^51–100/)).toBeVisible();
 });
@@ -143,8 +143,8 @@ test("keeps the main thread responsive during an extremely wide quoted record", 
   const workerStarted = page.waitForEvent("worker");
   await page.goto(viewerURL());
   await workerStarted;
-  // An actual DOM interaction must finish while the real parser runs in its
-  // Worker. This probe is deliberately independent of the chat composer.
+  // 实际 DOM 交互必须完成， 而真实的剖析器运行在它的
+  // Worker 中。 这个探测器是有意独立于聊天作曲器的。
   await page.evaluate(() => {
     const button = document.createElement("button");
     button.textContent = "Responsiveness probe";

@@ -35,13 +35,13 @@ for (const { viewport, name } of [
       const textbox = dialog.getByRole("textbox");
       if (mode === "add") {
         await textbox.fill(JSON.stringify({ mcpServers: { [name]: server } }));
-        // The duplicate-name validation message also contains user text.
+        // 重复名称验证消息还包含用户文本。
         await dialog.getByRole("button", { name: "Save", exact: true }).click();
         await expect(dialog.getByRole("alert")).toBeVisible();
       }
 
-      // Find the actual overflowing ancestor, so this also exercises the
-      // pre-fix dialog-level fallback rather than assuming a wrapper exists.
+      // 查找实际溢出祖先，因此这也练习了前
+      // 缀对话框级别回退，而不是假设有包。
       expect(
         await textbox.evaluate((element) => {
           for (
@@ -137,8 +137,8 @@ for (const viewport of [
         );
       }
       const expectWithinViewport = async () => {
-        // The icon editor adds body content on short screens. Scroll the JSON
-        // editor into view while keeping the pinned heading/actions visible.
+        // 图标编辑器在短屏幕上添加了身体内容。 将 JSON
+        // 编辑器卷入视图，同时保持被绑起的标题/动作的可见性。
         await textbox.evaluate((element) =>
           element.scrollIntoView({ block: "center" }),
         );

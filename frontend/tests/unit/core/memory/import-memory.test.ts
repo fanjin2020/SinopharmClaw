@@ -7,7 +7,7 @@ import {
   legacyMemoryWithoutCognitiveStyle,
 } from "./fixtures";
 
-/** Legacy strict guard (pre–normalizeMemoryPayload): required every section to exist. */
+/** 后遗症严格后遗症(前- normalizeMemoryPayload 年):要求每个科都存在。 */
 function isImportedMemoryStrict(value: unknown): boolean {
   if (typeof value !== "object" || value === null) {
     return false;

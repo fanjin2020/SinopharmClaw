@@ -27,7 +27,7 @@ def deploy_fixture(tmp_path: Path):
     extensions = worktree / "extensions_config.json"
     extensions.write_text('{"mcpServers":{},"skills":{}}\n', encoding="utf-8")
 
-    # A path containing spaces also checks quoting in the guard and recovery hint.
+    # 包含空格的路径还检查了在后卫和恢复提示中的引用。
     home = tmp_path / "runtime home"
     home.mkdir()
     capture = tmp_path / "docker-args.txt"
@@ -48,7 +48,7 @@ def deploy_fixture(tmp_path: Path):
         DEER_FLOW_CONFIG_PATH=str(config),
         DEER_FLOW_EXTENSIONS_CONFIG_PATH=str(extensions),
         CAPTURE_DOCKER_ARGS=str(capture),
-        # Keep the preflight independent of secret generation and optional extras.
+        # 保持飞行前独立于秘密生成和可选外加。
         BETTER_AUTH_SECRET="test-better-auth-secret",
         DEER_FLOW_INTERNAL_AUTH_TOKEN="test-internal-auth-token",
         DEER_FLOW_CREDENTIALS_KEY="test-credentials-key",

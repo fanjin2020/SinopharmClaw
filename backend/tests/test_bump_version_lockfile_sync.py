@@ -45,20 +45,20 @@ pytestmark = pytest.mark.skipif(
     reason="the fake `uv` on PATH is an extensionless shebang script; Windows does not execute those",
 )
 
-# Minimal versions of the files bump_version.sh rewrites, plus the lock entries
-# uv writes for the root package and the deerflow-harness workspace member. Only
-# the fields the script touches are present, so a stray rewrite shows up as a diff.
+# 最小版本的文件 bump_version.sh 重写，加上
+# 为根包和去向-harness工作空间成员所写的锁项uv。
+# 只有脚本所触及的字段存在，所以一个偏差重写显示为diff.
 PYPROJECT = '[project]\nname = "deer-flow"\nversion = "2.1.0-rc0"\n'
 HARNESS_PYPROJECT = '[project]\nname = "deerflow-harness"\nversion = "2.1.0-rc0"\n'
 PACKAGE_JSON = '{\n  "name": "deer-flow-frontend",\n  "version": "2.1.0-rc0",\n  "private": true\n}\n'
 CHART = 'apiVersion: v2\nname: deer-flow\nversion: 2.1.0-rc0\nappVersion: "2.1.0-rc0"\n'
 UV_LOCK = 'version = 1\n\n[[package]]\nname = "deer-flow"\nversion = "2.1.0rc0"\nsource = { virtual = "." }\n\n[[package]]\nname = "deerflow-harness"\nversion = "2.1.0rc0"\nsource = { editable = "packages/harness" }\n'
 
-# Emulates the uv behavior the release flow depends on: `uv lock` records each
-# workspace member's pyproject version in the lock, in uv's PEP 440 form (for
-# these inputs that only means dropping the `-`), and `uv lock --check` (run by
-# the verify_versions.sh self-check) fails while an entry lags. The invocation
-# is logged so the test can tell whether the script called uv at all.
+# 模拟发行流的uv行为取决于: `uv lock` 在锁上记录每个工作
+# 空间成员pyproject版本，以uv's PEP )440形式(这
+# 些输入只意味着丢下 `-` )),和 `uv lock --check`
+# 在入站后出现出站后失败(由 verify_versions.sh
+# 自行检查运行). 引用被记录，这样测试就可以判断脚本是否叫做uv.
 FAKE_UV = """#!/usr/bin/env python3
 import re
 import sys
@@ -183,8 +183,8 @@ def test_bump_version_normalizes_a_prerelease_into_the_lock(tmp_path: Path) -> N
 def test_bump_version_refuses_to_run_without_uv(tmp_path: Path) -> None:
     """Without uv the script fails before touching anything, instead of half-bumping."""
     root = _write_sandbox(tmp_path / "repo")
-    # Keep every PATH entry that does not provide a `uv`, so the script still
-    # finds awk/grep/sed/python3 and can only fail on the missing uv itself.
+    # 保留每个 PATH 不提供a `uv` 的条目，所以脚本仍然能找到
+    # awk/grep/sed/python3,并且只能以所缺少的uv本身为失败。
     without_uv = [entry for entry in os.environ.get("PATH", "").split(os.pathsep) if entry and not (Path(entry) / "uv").exists()]
     path = os.pathsep.join(without_uv)
     assert shutil.which("uv", path=path) is None, "test setup: uv is still reachable on PATH"

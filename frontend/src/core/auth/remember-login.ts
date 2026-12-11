@@ -42,6 +42,6 @@ export function saveRememberLoginPreference({
       storage.removeItem(REMEMBERED_EMAIL_KEY);
     }
   } catch {
-    // Login must not depend on localStorage availability.
+    // 登录不得取决于 localStorage 可用性。
   }
 }

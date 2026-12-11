@@ -48,34 +48,34 @@ logger = logging.getLogger(__name__)
 _SLASH_SKILL_ACTIVATION_KEY = "slash_skill_activation"
 _SLASH_SKILL_ACTIVATION_TARGET_ID_KEY = "slash_skill_activation_target_id"
 
-# Async-prepass registry load already attempted and failed. Handed down so
-# the secret-binding resolution does not silently recover with a fresh load:
-# entry names resolved from a recovered registry would surface as batch
-# misses — resolved per the carried fail-closed/fail-open policy with a
-# WARNING, never a silent synchronous fallback.
-# Entries bind nothing for that call instead (fail closed by construction).
-# Same marker pattern as the registry-load marker used by the secret-binding
-# resolution below.
+# Async- prepass 注册负载已经尝试并
+# 失败。 已交出， 以不默地用新负载恢复密钥解析 :
+# 从回收的登记册中解出的条目名称将随着批量漏取
+# 而出，这些漏取是根据一个 WARNING,从不
+# 默默同步回退的已装入的闭塞/失效政策解决的。
+# 条目没有为这一呼吁附加任何条件失败时拒绝访问，而是通过建筑加以约束。
+# 与下文保密决议使用
+# 的登记载重标记相同。
 _REGISTRY_LOAD_FAILED = object()
 
-# _SECRETS_BINDING_AUDIT_KEY: last audited binding (skill and secret names only,
-# never values) so unchanged bindings are not re-recorded each call.
-# The shared slash-source context contract holds the latest slash activation,
-# ONLY the activated skill's canonical container path (never its declared
-# secrets — those are read from the live registry on each call, #3938). The
-# injection set is recomputed every model call, but a slash-activated skill must
-# stay bound for the rest of the run — the model's tool loop issues many model
-# calls after the single activation call (#3861 semantics).
-# _SLASH_SKILL_ACTIVATION_RUN_KEY: the slash message already activated in this run
-# and the activation it produced (_RecordedActivation), so the skill disk read +
-# "activate" audit event + usage record fire once per user slash command instead of
-# on every model call. The reminder is added via request.override(messages=...) for
-# a single model call and never persisted to graph state, so the 2nd..Nth model call
-# of a turn rebuilds request.messages from state without it — the run context is
-# the only signal that survives the tool loop. A retry of the activation call
-# (nothing has answered the slash message yet) replays the recorded reminder rather
-# than dropping it. All three live in secret_context so they are covered by
-# REDACTED_CONTEXT_KEYS in one place.
+# _SECRETS_BINDING_AUDIT_KEY:最后的被审计约束
+# (只有技能与秘密名称，从不值),所以不变的约束不会被每次调用重新记录。
+# 共享斜线源上下文合同拥有最新的斜线活化， ONLY
+# 激活技能的克恩克容器路径(从未公开过秘密——这些秘
+# 密从每次呼叫的现场登记簿上读取， #3938)注射
+# 集每一次模式调用都重算出，但一刀活出的技能必须被束缚
+# 到跑道的其余部分——模式的工具循环发行了许多模式。
+# 单次激活呼叫#3861后呼叫(语义).
+# _SLASH_SKILL_ACTIVATION_RUN_KEY:此运行中
+# 已经激活并被激活的斜拉消息_RecordedActivation,因此技
+# 能磁盘读作+"激活"审计事件+每个用户斜拉指令一次使用记录起火，而不是
+# 在每个模式调用上。 提醒通过 request.override (消息=.
+# ) 添加到单个模式调用的中去，并且从未坚持图态，因此第2.N模式调取。
+# 转动重建 request.messages 从状态中不包含
+# 它——运行上下文是工具循环中唯一幸存的信号。激活调用(还没
+# 有回答斜线消息)的重试会重放所记录的提醒而不是丢弃它。所有
+# 三个都生活在其中 secret_context 故他们得受
+# REDACTED_CONTEXT_KEYS 在一个地方。
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,8 +95,8 @@ class _Activation:
 class _ActivationResolution:
     activation: _Activation | None = None
     failure_message: str | None = None
-    # A retry of the call that already activated: re-inject the reminder, but the
-    # once-per-activation side effects (audit, usage record) already happened.
+    # 已激活的调用重试:重新输入提醒， 但一次激
+    # 活的副作用( 审计， 使用记录) 已经发生。
     replayed: bool = False
 
 
@@ -159,9 +159,9 @@ class SkillActivationMiddleware(AgentMiddleware):
         check below — the correct API there.
         """
         if activation_decisions is not None:
-            # Construction-enforced: a miss inside an async batch resolves per
-            # the provider-error policy with a loud log — it never falls back
-            # to the synchronous authorize() from a worker thread.
+            # 建筑-强制:一个Aync批次内的一个漏
+            # 子用响亮的日志解决了提供者-错误政策
+            # ——它永远不会回到工人的同步授权线程。
             return activation_decisions.decision_for(skill_name)
         from deerflow.authz.skill_filter import skill_activation_allowed
 
@@ -181,9 +181,9 @@ class SkillActivationMiddleware(AgentMiddleware):
             return None
         candidates = {name for name in names if isinstance(name, str) and name}
         if not candidates:
-            # An empty batch is still a batch: consumers that resolve a name
-            # despite no candidates (a divergence) must fail per policy, not
-            # silently take the sync path.
+            # 空批仍然是一批:尽管没有候选人
+            # (分歧),但解决名字的消费者必须
+            # 失败，而不是默默地走同步道路。
             return ActivationDecisions({}, fail_closed=self._skill_authorization.fail_closed)
         from deerflow.authz.skill_filter import skill_activation_allowed_async
 
@@ -265,8 +265,8 @@ class SkillActivationMiddleware(AgentMiddleware):
 
     def release_policy_parameters(self) -> dict[str, object]:
         return {
-            # None means "any enabled, runtime-allowed skill may be activated";
-            # a concrete list narrows that to a fixed set.
+            # None 指"任何被启用，被运行时间分配的技能都可以被激活"; 1.
+            # 一份具体清单将它缩小为固定的一组。
             "available_skills": sorted(self._available_skills) if self._available_skills is not None else None,
             "max_explicit_skill_references": 16,
         }
@@ -289,11 +289,11 @@ class SkillActivationMiddleware(AgentMiddleware):
     def _read_skill_content_unlocked(skill_file: Path, skills_root: Path, *, storage: SkillStorage | None = None) -> str:
         if skill_file.name != SKILL_MD_FILE:
             raise ValueError(f"Expected {SKILL_MD_FILE}, got {skill_file.name}")
-        # Use the storage's path validation if available — UserScopedSkillStorage
-        # stores custom skills in a per-user directory that is not a sub-path of
-        # the global skills root, so the simple relative_to check would reject them.
-        # Fall back to the relative_to check when the storage is a mock (e.g. tests)
-        # that doesn't implement validate_skill_file_path.
+        # 如果有的话，使用存储路径验证—— UserScopedSkillStorage
+        # 将自定义技能存储在并非全球技能根子路径的每
+        # 个用户目录中，因此简单的 relative_to 检查会拒绝。
+        # 退回 relative_to 检查:当存储为模拟 e.g.测试)
+        # ,不执行 validate_skill_file_path.
         if storage is not None and hasattr(storage, "validate_skill_file_path"):
             resolved_file = storage.validate_skill_file_path(skill_file)
         else:
@@ -305,12 +305,12 @@ class SkillActivationMiddleware(AgentMiddleware):
                 raise ValueError("Resolved skill file must stay within the configured skills root.") from exc
         if not resolved_file.is_file():
             raise FileNotFoundError(resolved_file)
-        # ``utf-8-sig`` drops a leading UTF-8 BOM (Windows Notepad / PowerShell
-        # 5.1). The frontmatter path tolerates one already, but not by reading
-        # ``utf-8-sig``: ``_FRONTMATTER_RE`` matches an optional ``\ufeff`` before
-        # the opening fence and consumes it, so that tolerance covers the front
-        # matter only. This read returns the whole file, so plain ``utf-8`` would
-        # hand the model a body starting with U+FEFF and fingerprint that BOM in
+        # ``utf-8-sig`` 降出一首 UTF - 8 BOM (Windows
+        # Notepad / PowerShell 5.1) 前题路径已经容忍了
+        # 一首，但不能通过读取 ``utf-8-sig``: ``_FRONTMATTER_RE``
+        # 在开栅前匹配一首可选 ``\ufeff``, 并消耗它，
+        # 这样宽容只覆盖了前题。 这读回了整个文件， 所以很平坦 ``utf-8``。
+        # 将一个从U+ FEFF 开始的遗体和指纹 BOM 放在
         # ``content_hash``.
         return resolved_file.read_text(encoding="utf-8-sig")
 
@@ -329,9 +329,9 @@ class SkillActivationMiddleware(AgentMiddleware):
         if self._available_skills is not None and reference.name not in self._available_skills:
             return _ActivationResolution(failure_message=f"Skill `/{reference.name}` is not available for this agent.")
         if not self._activation_allowed(reference.name, activation_decisions=activation_decisions):
-            # Visible in the Layer 1 set but denied by the action-scoped
-            # skill:activate policy — same user-facing message as the
-            # membership denial so the reason is not leaked.
+            # 在"地层一"中可见但被动作范围技能所否
+            # 定:激活政策——与会员拒绝相同用户
+            # -facecing信息，所以原因不被泄露。
             return _ActivationResolution(failure_message=f"Skill `/{reference.name}` is not available for this agent.")
 
         resolved = resolve_slash_skill(
@@ -350,7 +350,7 @@ class SkillActivationMiddleware(AgentMiddleware):
             return _ActivationResolution(failure_message=f"Skill `/{reference.name}` could not be loaded safely. Please check the skill installation.")
 
         content_hash = hashlib.sha256(skill_content.encode("utf-8")).hexdigest()
-        # CUSTOM skills are editable; PUBLIC and LEGACY are read-only
+        # CUSTOM 技能可编辑。 PUBLIC 财务报告和已审计财务报表 LEGACY 已经只读
         editable = resolved.skill.category == SkillCategory.CUSTOM
         return _ActivationResolution(
             activation=_Activation(
@@ -470,16 +470,16 @@ Follow this skill before choosing a general workflow. Load supporting resources 
             return None
         if self._has_existing_activation_for_target(messages, target_index, target):
             return None
-        # This exact slash message may have already activated earlier in the run.
-        # The message scan above cannot catch it because the reminder lives only in
-        # a per-call request override, never in state — the run context is the
-        # durable signal (see _recorded_activation / _SLASH_SKILL_ACTIVATION_RUN_KEY).
-        # Once the activation call has been answered, skipping here avoids the
-        # redundant skill disk read, reminder re-injection, and duplicate "activate"
-        # audit. Before that, this call is a retry of the activation call and must
-        # carry the same reminder, replayed from the record rather than re-read so
-        # it matches what was audited. run_key is computed once here and threaded
-        # through to the write site in _prepare_model_request.
+        # 这个精确的斜线消息可能已经在运行的更早时激活了。
+        # 上面的信息扫描无法捕捉到它，因为提醒只存在于每一次呼叫请求的覆盖中，从未
+        # 处于状态——运行上下文是持久信号(见 _recorded_activation/
+        # _SLASH_SKILL_ACTIVATION_RUN_KEY.
+        # 一旦激活呼叫被响应， 跳过这里会避免重复的技能磁盘读
+        # 取， 提醒重新注入， 重复“ 激活” 审计。 在此之
+        # 前， 此呼叫是对激活呼叫的重试， 必须携带相同的提醒，
+        # 从记录中重放， 而不是重读， 这样它与所审计内容匹
+        # 配。 run_key 已经计算过一次， 并被线程化。
+        # _prepare_model_request中通到写作站点。
         run_key = self._activation_run_key(target)
         recorded = self._recorded_activation(run_context, run_key)
         if recorded is not None:
@@ -563,15 +563,15 @@ Follow this skill before choosing a general workflow. Load supporting resources 
             for item in (activation, *activation.additional_activations):
                 self._record_activation(request, item, hook=hook)
                 record_skill_usage(getattr(request, "runtime", None), self._usage_snapshot(item))
-            # Mark this slash message as activated for the run so the tool loop's later
-            # model calls skip the redundant re-activation (#3861: one activation call,
-            # many follow-up model calls). A new user slash message keys differently and
-            # still activates. Overwrite (`=`), not append/accumulate, is intentional:
-            # _find_activation_target only ever considers the latest real user message as
-            # an activation target, so there is nothing earlier in the run worth
-            # remembering once a new activation replaces it — do not "fix" this into a
+            # 将这个斜线消息标为激活运行时的标记， 因此工具循环的后期
+            # 模型调用跳过冗余再激活( #3861: 一个激活呼叫，
+            # 许多后续模式调用)。 一个新的用户斜线消息键不同， 仍
+            # 然激活。 覆盖 `=`, 不是附加/ 累积， 是故意的:
+            # _find_activation_target 仅将最新
+            # 的真实用户信息视为激活目标，所以在运行中没有更早的值得
+            # 记住的，一旦一个新的激活替换它——不要"固定"这个被一个
             # set. run_key is the same value already checked in _find_activation_target
-            # (computed once there, threaded through here) rather than recomputed.
+            # (一经计算，从这里接通)而不是再计算。
             if run_context is not None:
                 run_context[_SLASH_SKILL_ACTIVATION_RUN_KEY] = _RecordedActivation(run_key=run_key, activation=activation)
         activation_msg = self._make_activation_message(target, "\n\n".join(self._build_activation_reminder(item, include_user_request=index == 0) for index, item in enumerate((activation, *activation.additional_activations))))
@@ -609,8 +609,8 @@ Follow this skill before choosing a general workflow. Load supporting resources 
     def _stamp_usage(response: ModelResponse | AIMessage, activation: _Activation | None) -> ModelResponse | AIMessage:
         if activation is None:
             return response
-        # Embedded/checkpoint clients also keep evidence on the first response.
-        # The journal independently attaches a run aggregate before serialization.
+        # 嵌入式/检查点客户端也保留第一次答复的证据。
+        # 该日记独立地附加了串行前的运行集合。
         usage = SkillActivationMiddleware._usage_snapshot(activation)
         if usage is not None:
             messages = [response] if isinstance(response, AIMessage) else getattr(response, "result", [])
@@ -663,10 +663,10 @@ Follow this skill before choosing a general workflow. Load supporting resources 
         if not isinstance(context, dict):
             return
 
-        # The slash source records the canonical container path plus a
-        # middleware-chain-local owner token — never declared secrets. Both
-        # consumers authenticate the source and resolve the live registry skill
-        # by path, so caller-mergeable context cannot forge an activation.
+        # 斜线源记录了犬形容器路径外加一个中相-链
+        # -本地所有者标志 — — 从未宣布过秘
+        # 密。 两位消费者都通过路径认证源并解决活
+        # 登记技能，因此可调用上下文无法构建活化。
         if activation is not None:
             write_slash_skill_source_paths(
                 context,
@@ -677,55 +677,55 @@ Follow this skill before choosing a general workflow. Load supporting resources 
         request_secrets = extract_request_secrets(context)
         sources: list[tuple[str, tuple[SecretRequirement, ...]]] = []
         if request_secrets:
-            # Two secret sources, two deliberately DIFFERENT registry
-            # reference points:
+            # 两个秘密来源，两个故意
+            # DIFFERENT 登记册参考点:
             #
-            # Slash source — always a fresh, post-activation registry. Its
-            # binding must match the skill content the activation just read;
-            # the prepass snapshot is taken BEFORE the aauthorize awaits, so
-            # resolving the slash source from it would activate NEW_KEY
-            # content while binding OLD_KEY when a skill's declared secrets
-            # change in that window (review: keep the fresh slash lookup
-            # separate from the entry snapshot). The slash source never
-            # consults the decision map, so snapshot consistency buys nothing
+            # 斜线源——总是一个新的激活后登记册，其
+            # 约束必须与刚读取的激活技术内容相匹配;
+            # 将预取的快照取出 BEFORE
+            # 授权的等待，因此当技能被宣布
+            # 的秘密在窗口中改变时，解决其斜
+            # 线源将激活 NEW_KEY 内
+            # 容，同时约束 OLD_KEY。
+            # 查阅决定地图，所以快照一致性不会买任何东西
             # here.
             slash_registry = self._load_skill_registry_by_path()
-            # Entry sources — the snapshot the decision map was keyed by
-            # (a map miss is impossible by construction), or an empty
-            # registry after a failed prepass (bind nothing rather than
-            # silently recover with a fresh load whose names would miss the
-            # map and fall back to the sync provider API). ``None`` (sync
-            # chain / prepass not run) falls back to the same fresh registry
-            # the slash source uses — on the sync chain the synchronous
-            # authorize() is the correct API, so no divergence exists there.
+            # 条目出处——决定地图的快照被键入(一个
+            # 地图误差无法被构建),或者一个在预通失败
+            # 后被空的注册(用一个新负载来无声地恢复，
+            # 其名字会错失地图并倒回同步提供方 API
+            # )). ``None`` (同步)
+            # 链 / 预通不运行) 回到了斜线源使用的
+            # 同一份新注册—— 在同步链上，同步授权()
+            # 是正确 API,所以那里不存在分差。
             if entry_registry is _REGISTRY_LOAD_FAILED:
                 entry_registry_effective: dict[str, Skill] = {}
             elif entry_registry is not None:
                 entry_registry_effective = entry_registry
             else:
                 entry_registry_effective = slash_registry if slash_registry is not None else {}
-            # The two sources resolve independently — a transient failure of
-            # the fresh slash lookup must not zero the entry sources (they
-            # have their own snapshot and never consult that registry).
+            # 这两个来源独立解决——新的斜拉式检
+            # 查的短暂失败不能使输入来源零(它们
+            # 有自己的快照，从来不查阅登记册)。
             slash_paths = read_slash_skill_source_paths(context, owner_token=self._slash_source_owner_token)
             if slash_registry is not None:
-                # Slash source: exempt from the ``secrets-autonomous`` opt-out
-                # (explicit ceremony), but still enabled + allowlist checked.
+                # 斜线源:豁免 ``secrets-autonomous``
+                # 选择退出(明确仪式),但仍启用 + 允许列表检查。
                 for slash_path in slash_paths:
                     slash_skill = self._resolve_registry_skill(slash_registry, slash_path, require_autonomous=False)
                     if slash_skill is not None:
                         sources.append((slash_skill.name, tuple(slash_skill.required_secrets)))
-            # Entry sources resolve independently. The same-skill exclusion is
-            # anchored on the AUTHENTICATED slash activation identity — not on
-            # binding success, and not on the declared name alone: a
-            # slash-activated skill whose current version declares no secrets
-            # binds nothing itself, yet must still suppress its stale entry
-            # view, and a mid-run rename (same path, new declared name) would
-            # otherwise slip a name-anchored exclusion. The PATH is the stable
-            # identity shared by the activation and every earlier read, so the
-            # identity path always excludes; the resolved names (fresh registry
-            # first, then the entry snapshot) additionally cover the cross-path
-            # same-name shadowing case.
+            # 输入源独立解决。相同技能的排除基于
+            # AUTHENTICATED 斜线活化身份—
+            # —而不是约束成功，而不只是宣布名称:当前
+            # 版本宣布无秘密的斜线活化技能本身不会约
+            # 束任何东西，但仍必须抑制其被扭曲的输入。
+            # 视图，而中运行的重命名(同路径，新宣布的名
+            # 称)则会省略一个名称-未知的排除。 PATH
+            # 是激活时共享的稳定身份，并且每一个较早
+            # 读取，所以身份路径总是排除。解析后的名字(
+            # 新注册，然后输入快照)会额外覆盖交叉路径。
+            # 同名"影子"案由你负责
             slash_bound = {name for name, _ in sources}
             identity_paths = frozenset(posixpath.normpath(path) for path in slash_paths)
             for normalized_identity in identity_paths:
@@ -869,15 +869,15 @@ Follow this skill before choosing a general workflow. Load supporting resources 
             entry_path = entry.get("path")
             normalized_entry_path = posixpath.normpath(entry_path) if isinstance(entry_path, str) and entry_path else None
             if normalized_entry_path is not None and normalized_entry_path in exclude_paths:
-                # The slash-activated identity owns this path; its entry view
-                # must not widen or stale it under any declared name.
+                # 斜线活化身份拥有这条路径。其入行视图
+                # 不得以任何已宣布的名称来拓宽或扭曲。
                 continue
             skill = self._resolve_registry_skill(registry, entry_path, require_autonomous=True)
             if skill is None or skill.name in seen:
                 continue
             if skill.name in exclude_names:
-                # The slash source already binds this skill's activation-era
-                # declaration; its entry view must not widen or stale it.
+                # 斜线源已经将这种技能的激活时代宣言捆
+                # 绑起来。其入门视图决不能拓宽或扭曲。
                 continue
             if not self._activation_allowed(skill.name, activation_decisions=activation_decisions):
                 continue
@@ -923,11 +923,11 @@ Follow this skill before choosing a general workflow. Load supporting resources 
         request: ModelRequest,
         handler: Callable[[ModelRequest], ModelResponse],
     ) -> ModelResponse | AIMessage:
-        # Sync-chain twin of the async publication: when authorization is
-        # enabled and persisted entries exist, resolve one registry snapshot
-        # plus the synchronous authorize() decisions and publish the path-keyed
-        # map for the durable renderer. Passive steps (no entries) publish
-        # nothing and pay no I/O, mirroring the async empty-paths guard.
+        # 同步链双子同步出版物: 当授权启用且存在持
+        # 续条目时， 解决一个注册快照加上同步授权(
+        # ) 决定并发布持久渲染器的路径键地图。
+        # 被动步骤( 无条目) 发布无结果且支付不
+        # I/ O, 镜像 Aync 空路径守护。
         if self._skill_authorization is not None:
             _, entry_paths = self._candidate_activation_targets(request)
             if entry_paths:
@@ -986,18 +986,18 @@ Follow this skill before choosing a general workflow. Load supporting resources 
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelResponse | AIMessage:
-        # Resolve the skill:activate decisions on the event loop with the
-        # provider's async API, then hand them to the worker thread: the
-        # blocking handler (skill-tree reads) keeps its to_thread offload while
-        # loop-affine providers still receive aauthorize() — a synchronous
-        # authorize() from the thread is the wrong API for them. Entry paths
-        # are canonicalized through the registry in a worker thread first so
-        # the decision map is keyed by declared Skill.name (the same names the
-        # threaded handler's registry lookups produce), not directory names.
-        # The snapshot those names came from travels with the decisions: the
-        # secret-binding resolution reuses it for the entry sources, so a map
-        # miss is impossible by construction (and a failed load means entries
-        # bind nothing — no silent fresh-load recovery).
+        # 解决技能: 激活关于事件循环的决定提供方自动同步
+        # API然后把它们交给工人， 线程: 屏蔽处理
+        # 器( 技能- 树木读取) 保留其 to_thread
+        # 循环时卸载提供方仍然收到授权( ) ——
+        # 来自同步授权( ) 线程错误 API 输入路径
+        # 由工人线程通过登记处进行分类，所以决定地图按
+        # 键是已申报的 Skill.name (线接
+        # 者登记查询产生的相同名称),而不是目录名称。
+        # 短片这些名字来自随行决定:密制决议将
+        # 其再用于入门源，因此无法通过构建来
+        # 显示地图误入(而失败的负载意味着条目
+        # 绑定无一——没有默默地恢复新入道).
         entry_registry: dict[str, Skill] | object | None = None
         if self._skill_authorization is not None:
             slash_names, entry_paths = self._candidate_activation_targets(request)

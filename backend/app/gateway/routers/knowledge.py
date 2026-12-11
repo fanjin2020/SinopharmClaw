@@ -22,7 +22,7 @@ from deerflow.runtime.user_context import get_effective_user_id
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 
-# Scope IDs are provider-owned opaque strings, not RAGFlow UUIDs.
+# 范围ID是提供者拥有的不透明字符串，而不是RAGFlow UUID.
 _DatasetId = Annotated[str, Path(min_length=1, max_length=256)]
 _SCOPE_UNAVAILABLE_DETAIL = "Knowledge scope selection is unavailable for this assistant."
 

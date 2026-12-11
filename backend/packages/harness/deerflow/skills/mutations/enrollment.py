@@ -34,8 +34,8 @@ def require_unenrolled(storage, *, global_scope: bool = False) -> None:
             path = Path(database.sqlite_path)
             if not path.exists():
                 return
-            # URI read-only mode closes the exists/connect creation race and
-            # avoids journal/schema changes in an uninitialized SDK process.
+            # URI 只读模式关闭了已存在/连接创建种族，并避免
+            # 了未初始化 SDK 过程中的日记/schema变化。
             url = url.set(database="file:" + quote(str(path), safe="/"), query={"mode": "ro", "uri": "true"})
             args = {"timeout": 5}
         else:
@@ -43,8 +43,8 @@ def require_unenrolled(storage, *, global_scope: bool = False) -> None:
 
             options = build_psycopg_options(database.postgres_schema) or ""
             args = {"connect_timeout": 5, "options": f"{options} -c lock_timeout=5000 -c statement_timeout=5000".strip()}
-        # A short-lived connection has no process-wide SDK teardown requirement
-        # and cannot retain an enrollment snapshot across later skill calls.
+        # 短寿命的连接没有全过程 SDK 的拆解
+        # 要求，无法保留以后技能呼叫的入学快照。
         engine = create_engine(url, connect_args=args, poolclass=NullPool)
         with engine.connect() as connection:
             schema = inspect(connection)
@@ -57,8 +57,8 @@ def require_unenrolled(storage, *, global_scope: bool = False) -> None:
         if enrolled:
             raise HostCapabilityError("MUTATION_RUNTIME_REQUIRED", "Use the Gateway for enrolled skill access; this process has no durable mutation runtime")
     except (SQLAlchemyError, OSError) as exc:
-        # Unavailable enrollment is not proof that a write is unmanaged. Do not
-        # expose a DB URL or driver diagnostics in the public exception.
+        # 无法获取的入学不是无法管理写作的证明。 请不要
+        # 曝光一个 DB URL 或驾驶员诊断公众例外。
         raise HostCapabilityError("UNAVAILABLE", "Cannot verify durable skill enrollment") from exc
     finally:
         if engine is not None:

@@ -64,7 +64,7 @@ async def test_postgres_takeover_fences_admission_after_lock_wait():
     if not dsn:
         pytest.skip("Requires dedicated PostgreSQL")
 
-    # The default install does not need optional drivers without this opt-in.
+    # 默认安装不需要非此选择入选的可选驱动程序。
     import psycopg
     from psycopg import sql
     from sqlalchemy import update
@@ -93,8 +93,8 @@ async def test_postgres_takeover_fences_admission_after_lock_wait():
                 repository.create_thread_operation_atomic("child", thread_id="thread", owner_worker_id="worker", lease_expires_at=None, user_id="alice", execution_fence=ExecutionFence("test", "workflow", "old", 1))
             )
             try:
-                # Observe an actual database lock waiter before releasing the
-                # takeover; a sleep-only test could miss the vulnerable window.
+                # 在发布收购前观察一个实际的数据库锁服
+                # 务员。只睡眠测试可能会错过脆弱的窗口。
                 from sqlalchemy import text
 
                 for _ in range(200):

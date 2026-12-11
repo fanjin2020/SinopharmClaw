@@ -72,7 +72,7 @@ def _normalize_vllm_chat_template_kwargs(payload: dict[str, Any]) -> None:
     normalized_chat_template_kwargs = dict(chat_template_kwargs)
     normalized_chat_template_kwargs.setdefault("enable_thinking", normalized_chat_template_kwargs["thinking"])
     normalized_chat_template_kwargs.pop("thinking", None)
-    # LangChain may reuse the caller's or model's extra_body mapping across requests.
+    # LangChain 可能再用呼叫者或模型的 extra_body 跨请求的绘图。
     payload["extra_body"] = {**extra_body, "chat_template_kwargs": normalized_chat_template_kwargs}
 
 

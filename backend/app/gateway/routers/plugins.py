@@ -22,7 +22,7 @@ _DIAGNOSTIC_SOURCE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*:[A-Za-z_]\w*(?
 
 
 def _diagnostic_summary(message: str) -> str:
-    # Never scrub and return arbitrary exception text: secrets have no fixed format.
+    # 永远不要擦除并返回任意例外文本: 秘密没有固定格式。
     summaries = (
         (
             (
@@ -125,7 +125,7 @@ async def plugin_asset(request: Request, namespace: str, revision: str, path: st
                             "Cache-Control": "private, max-age=31536000, immutable",
                             "Vary": "Cookie, Authorization",
                             "X-Content-Type-Options": "nosniff",
-                            # Assets can also be opened as documents (notably SVG).
+                            # 资产也可作为文件(特别是 SVG )打开。
                             "Content-Security-Policy": "sandbox",
                         },
                     )
@@ -159,10 +159,10 @@ async def invoke_plugin_action(request: Request, namespace: str, action_name: st
         raise HTTPException(503, "Plugin settings unavailable.") from exc
     if settings["enabled"] is not True:
         raise HTTPException(403, "Plugin disabled by administrator.")
-    # Authorize after the action is resolved (so the target is a host-validated
-    # declared name and an unknown action stays a 404) and before the body is
-    # streamed (so a denied caller cannot consume the input budget or reach the
-    # handler). No provider decision happens when authorization is disabled.
+    # 行动解决后授权(因此目标是一个被主机验证的已
+    # 宣布名称，未知动作保留了404个),并在被流
+    # 出后(因此被拒绝的呼叫者不能消耗输入预算或到
+    # 达处理器),否提供方决定发生在授权被禁用时。
     from app.gateway.authz import authorize_plugin_action_for_request
 
     await authorize_plugin_action_for_request(request, namespace=namespace, action_name=action_name)

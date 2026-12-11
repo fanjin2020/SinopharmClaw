@@ -137,8 +137,8 @@ for (const active of [true, false]) {
     await page.route(`**/api/langgraph/threads/${CHAT}`, (route) => {
       if (route.request().method() !== "DELETE") return route.fallback();
       remoteAttempts++;
-      // The real gateway has require_existing=True: after the first successful
-      // deletion, a retry must accept 404 and continue with local cleanup.
+      // 真人网关有 require_existing = True:
+      // 在第一次成功删除后，重试必须接受404并继续进行局部清理。
       if (remoteAttempts > 1)
         return route.fulfill({
           status: 404,
@@ -169,7 +169,7 @@ for (const active of [true, false]) {
     await expect(
       page.getByText("Cleanup failed", { exact: true }),
     ).toBeVisible();
-    // onSettled refetches the list, which no longer contains this thread.
+    // onSettled 重新整理了列表，列表中不再包含这个会话。
     await expect(
       page.locator(
         `a[data-sidebar="menu-button"][href="/workspace/chats/${CHAT}"]`,

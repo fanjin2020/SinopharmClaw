@@ -55,8 +55,8 @@ async def test_migration_interrupts_legacy_queue_and_adds_claim_fields(tmp_path:
             legacy_run = (await conn.execute(sa.text("SELECT status, error, finished_at FROM scheduled_task_runs WHERE id = 'run-legacy-queued'"))).one()
             index_sql = await conn.scalar(sa.text("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'uq_scheduled_task_run_active'"))
 
-        # Bootstrap always advances to the repository head after exercising
-        # the 0015 migration behavior below.
+        # 靴子总是在下面的0015
+        # 迁移行为后推进到寄存器头。
         assert version == _get_head_revision()
         assert {"lease_owner", "lease_expires_at", "attempt_count"} <= columns.keys()
         assert columns["attempt_count"]["nullable"] is False

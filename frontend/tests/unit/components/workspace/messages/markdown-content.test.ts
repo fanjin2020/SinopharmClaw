@@ -57,7 +57,7 @@ describe("shared knowledge citations through the Markdown pipeline", () => {
         {
           value: { locale: "en-US", setLocale: () => undefined, t: enUS },
         },
-        // Required children prop for the provider's createElement-based SSR.
+        // 提供方级 createElement 的必备儿童 SSR
         // eslint-disable-next-line react/no-children-prop
         createElement(KnowledgeSourcesProvider, {
           messages: [message],

@@ -1,11 +1,11 @@
 /**
- * Text that must never appear in a default view of scheduled tasks or the
- * chat goal bar: UUIDs, task/run ids, ISO timestamps, five-field cron
- * strings, internal enum or field names, goal stand-down codes
- * (`contracts/thread_goal_contract.json`), checker blockers and the met
- * record's field names. Pure (no test-runner imports) so the Playwright
- * helper (`readable.ts`) and the unit helper (`tests/unit/helpers/readable.ts`)
- * share one list.
+ * 绝对不能出现在预定任务或聊天目标栏的默认视图中的文本:UUID,
+ * 任务/运行代号， ISO 乘数印出，五字段克龙字符串，内部enum
+ * 或字段名称，入球站起码 `contracts/thread_goal_contract.json`,
+ * 检查器阻断器和已实现的记录的字
+ * 段名。 Pure(没有测试运行器导入)所以 Playwright
+ * 帮助器 `readable.ts` 和单位帮助器
+ * `tests/unit/helpers/readable.ts` 共享一个列表。
  */
 export const RAW_IDENTIFIER_PATTERNS: readonly RegExp[] = [
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
@@ -17,7 +17,7 @@ export const RAW_IDENTIFIER_PATTERNS: readonly RegExp[] = [
   /\b(goal_not_met_yet|needs_user_input|missing_evidence|external_wait|run_failed|goal_created_at|reply_message_id|relied_on_assumption|continuation_count|max_continuations)\b/,
 ];
 
-/** The patterns `text` matches, with the matched text, for a readable failure message. */
+/** 模式 `text` 与匹配的文本相匹配，以匹配可读的失败消息。 */
 export function findRawIdentifiers(text: string): string[] {
   return RAW_IDENTIFIER_PATTERNS.flatMap((pattern) => {
     const match = pattern.exec(text);

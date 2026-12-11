@@ -9,8 +9,8 @@ from deerflow.runtime.checkpointer.cached_saver import CachedHistorySaver
 from deerflow.runtime.checkpointer.provider import checkpointer_context, reset_checkpointer
 
 
-# AppConfig requires the sandbox section (no default); the rest of the config
-# is optional. Mirrors test_checkpoint_cache_redis.py's construction pattern.
+# AppConfig 需要沙箱节(没有默认);其余的配置是可选的。 Mirrors
+# test_checkpoint_cache_redis.py 的构造模式。
 def _app_config(mode: str, cache: dict | None = None) -> AppConfig:
     database: dict = {"backend": "memory", "checkpoint_channel_mode": mode}
     if cache is not None:
@@ -46,7 +46,7 @@ async def test_zero_max_entries_disables_but_still_wraps():
     freeze_checkpoint_channel_mode("delta")
     async with make_checkpointer() as saver:
         assert isinstance(saver, CachedHistorySaver)
-        # Disabled cache -> every history call is a full walk on the inner saver.
+        # 已禁用缓存 - > 每一次历史呼叫都是在内存上全程行走。
         assert saver._cache.enabled is False
 
 
@@ -84,11 +84,11 @@ def test_sync_cache_recreated_when_key_prefix_changes():
     with checkpointer_context() as saver:
         saver._cache.set_many({"ns-a:t1:x": {"writes": []}})
         first_cache = saver._cache
-    # Same prefix: singleton is reused (warm across wrappers).
+    # 相同的前缀:单通被再用(温暖横穿包装).
     with checkpointer_context() as saver:
         assert saver._cache is first_cache
         assert saver._cache.stats().entries == 1
-    # Prefix change: fresh cache, stale namespace gone with the old instance.
+    # 前缀更改:新缓存， stale namespace 随旧实例去。
     set_app_config(_app_config("delta", {"key_prefix": "ns-b"}))
     with checkpointer_context() as saver:
         assert saver._cache is not first_cache

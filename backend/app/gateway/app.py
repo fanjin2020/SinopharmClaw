@@ -72,7 +72,7 @@ from deerflow.utils.file_io import await_drained
 AppConfig = deerflow_app_config.AppConfig
 get_app_config = deerflow_app_config.get_app_config
 
-# Default logging; lifespan overrides from config.yaml log_level.
+# 默认伐木。寿命从 config.yaml log_level 超过。
 logging.basicConfig(
     level=logging.INFO,
     format=DEFAULT_LOG_FORMAT,
@@ -81,13 +81,13 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-# Grace budget (seconds) lifespan shutdown hooks get for ordinary completion.
-# Hooks that own uncancellable executor work may spend additional time draining
-# already-started work after cancellation rather than detach it from teardown.
+# Grace的预算(秒)寿命关闭钩得到普通的完成。
+# 拥有不可撤销的可执行工作，在取消后可能花费更多时
+# 间耗尽已经启动的工作，而不是将其从被撕毁中解开。
 _SHUTDOWN_HOOK_TIMEOUT_SECONDS = 5.0
 
-# The retrieval index is derived state, so shutdown only waits briefly for its
-# startup rebuild. The canonical memory flush keeps its full configured budget.
+# 检索索引是衍生状态， 因此关闭仅等待它的启动
+# 重建。 光子记忆冲洗会保留它的全部配置预算。
 _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS = 1.0
 
 
@@ -199,8 +199,8 @@ async def _ensure_admin_user(app: FastAPI) -> None:
     try:
         provider = get_local_provider()
     except RuntimeError:
-        # Auth persistence may not be initialized in some test/boot paths.
-        # Skip admin migration work rather than failing gateway startup.
+        # 在一些测试/启动路径中，无法初始化认证持久性。
+        # 跳过管理员迁移工作而不是失败网关启动。
         logger.warning("Auth persistence not ready; skipping admin bootstrap check")
         return
 
@@ -217,20 +217,20 @@ async def _ensure_admin_user(app: FastAPI) -> None:
         logger.info("=" * 60)
         return
 
-    # Admin already exists — run orphan thread migration for any
-    # LangGraph thread metadata that pre-dates the auth module.
+    # 行政已经存在——运行的孤儿会话迁移任何 LangGraph
+    # 会话(元数据),这些迁移在认证模块之前就已经存在了。
     async with sf() as session:
         stmt = select(UserRow).where(UserRow.system_role == "admin").limit(1)
         row = (await session.execute(stmt)).scalar_one_or_none()
 
     if row is None:
-        return  # Should not happen (admin_count > 0 above), but be safe.
+        return  # 不应发生(以上 admin_count > 0),但应安全。
 
     admin_id = str(row.id)
 
-    # LangGraph store orphan migration — non-fatal.
-    # This covers the "no-auth → with-auth" upgrade path for users
-    # whose existing LangGraph thread metadata has no user_id set.
+    # LangGraph 储存孤儿迁移——非致命。
+    # 这涵盖了现有用户的"No-auth → 有-auth"升级路径。
+    # LangGraph 会话元数据没有 user_id 设定。
     store = getattr(app.state, "store", None)
     if store is not None:
         try:
@@ -374,13 +374,13 @@ async def _shutdown_startup_trash_sweep(app: FastAPI) -> None:
     try:
         await asyncio.wait_for(asyncio.shield(task), timeout=_SHUTDOWN_HOOK_TIMEOUT_SECONDS)
     except TimeoutError:
-        # Cancellation prevents later sweep stages from starting, but an
-        # executor-backed reconciliation that already started drains before
-        # ``CancelledError`` reaches this task. The final await may therefore
-        # exceed the graceful-completion budget; detaching that worker would
-        # reintroduce teardown/file-mutation overlap. A ``cancel()`` that
-        # returns False means the sweep finished inside the window between the
-        # deadline firing and this call — report that as the late finish it is.
+        # 取消会阻止以后的扫荡阶段开始，但执行器支持的调节
+        # 在 ``CancelledError`` 完成
+        # 这项工作之前就已经开始了。 因此，最后的等待可能
+        # 超过优雅的完成预算。解开该工人将重新出现拆解/
+        # 文件拆解重叠。 A ``cancel()``,即
+        # 返回 False,是指在最后期限射击和这个呼
+        # 叫之间完成的窗口内扫描——报告作为晚结束它。
         cancelled = task.cancel()
         with suppress(asyncio.CancelledError):
             await task
@@ -512,8 +512,8 @@ async def _start_scheduled_task_notification_delivery(app: FastAPI, startup_conf
         run_repo = RunRepository(get_session_factory())
 
         async def resolve_run_summary(run_id: str, user_id: str | None) -> str | None:
-            # Scoped to the outbox row's owner so a stale row
-            # can never pull another user's run content.
+            # 被限制到出行的主人，这样一行被打烂，
+            # 就永远无法拉出另一个用户运行的内容。
             row = await run_repo.get(run_id, user_id=user_id)
             return row.get("last_ai_message") if row else None
 
@@ -561,19 +561,19 @@ async def _start_scheduled_task_notification_delivery(app: FastAPI, startup_conf
             delivery_repo=notification_repo,
             resolve_channel=channel_service.get_channel,
             resolve_run_summary=resolve_run_summary,
-            # Delivery can run up to a day after enqueue; the worker re-checks
-            # that the target is still one of the owner's connected identities.
-            # Both repositories come from the same session factory, so the
-            # connection repository is present whenever the outbox one is.
+            # 交付可跑到排队后一日。工人重新检
+            # 查目标仍然是主人的关联身份之一。
+            # 两个寄存器都来自同会话工厂，所
+            # 以无论何时发箱都存在连接寄存器。
             resolve_connections=connection_repo.list_connections,
-            # Under channels.leader_lease, rows for a provider whose transport
-            # another instance holds are left to that instance.
+            # 在 channels.leader_lease
+            # 下，一行提供方的运输另一实例留给该实例处理。
             excluded_providers=getattr(channel_service, "notification_excluded_providers", None),
             resolve_notification_preferences=prefs_repo.get,
             resolve_notification_event_preferences=prefs_repo.get_event_preferences,
             resolve_human_input_pending=resolve_human_input_pending,
             poll_interval_seconds=startup_config.scheduler.poll_interval_seconds,
-            # Language of notices whose owner has no UI language preference.
+            # 其所有人没有 UI 语言偏好的通知语言。
             default_locale=startup_config.channel_connections.notification_locale,
         )
         await worker.start()
@@ -591,10 +591,10 @@ async def _runtime_with_mcp_pool_shutdown(app: FastAPI, startup_config: AppConfi
             yield
     finally:
         try:
-            # RunManager drains active graph tasks when langgraph_runtime exits.
-            # Those tasks can still acquire new MCP sessions during earlier
-            # shutdown hooks, so closing the pool inside the runtime leaves fresh
-            # owner tasks and transports alive after the only close pass.
+            # RunManager 排出活动图形任务时 langgraph_runtime 出口门
+            # 这些任务在较早的关机钩期间仍可获得新的会话
+            # MCP,因此关闭了运行时内接通的池子，使得新出的
+            # 所有者任务和运送在唯一接近通过后仍然能活下来。
             try:
                 from deerflow.mcp.session_pool import get_session_pool
 
@@ -610,9 +610,9 @@ async def _runtime_with_mcp_pool_shutdown(app: FastAPI, startup_config: AppConfi
             except Exception:
                 logger.exception("Failed to close MCP sessions")
         finally:
-            # Lazy tool initialization may run off the main thread, where a
-            # provider cannot install signal handlers. Close only the existing
-            # provider after runtime shutdown and MCP teardown, without allocating.
+            # 懒惰工具初始化可能会从主干线程中运行出，其中
+            # a提供方无法安装信号处理器。 仅关闭后运行时和
+            # MCP 拆解后将现有的提供方关闭，而无需分配。
             try:
                 from deerflow.sandbox.sandbox_provider import shutdown_sandbox_provider
 
@@ -624,10 +624,10 @@ async def _runtime_with_mcp_pool_shutdown(app: FastAPI, startup_config: AppConfi
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan handler."""
-    # Claim sandbox shutdown before any startup step can build a provider: a
-    # provider built on the event-loop thread would otherwise install SIGTERM/
-    # SIGINT handlers that destroy every sandbox before uvicorn starts the run
-    # drain. `_runtime_with_mcp_pool_shutdown` closes the provider afterwards.
+    # 索赔沙箱启动步骤之前关闭提供方: a 提供方建立在事件启动
+    # 上会话否则将安装 SIGTERM/ SIGINT 破坏所有沙
+    # 箱乌维克龙开始排水之前 `_runtime_with_mcp_pool_shutdown`
+    # 关闭提供方之后，我就会去。
     with hold_sandbox_shutdown_ownership():
         async with _gateway_lifespan(app):
             yield
@@ -635,13 +635,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 @asynccontextmanager
 async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    # Load config and check necessary environment variables at startup.
-    # `startup_config` is a local snapshot used only for one-shot bootstrap
-    # work (logging level, langgraph_runtime engines, channels). Request-time
-    # config resolution always routes through `get_app_config()` in
-    # `app/gateway/deps.py::get_config()` so `config.yaml` edits become
-    # visible without a process restart. We deliberately do NOT cache this
-    # snapshot on `app.state` to keep that contract enforceable.
+    # 启动时装入配置并检查必要的环境变量。
+    # `startup_config` 是一个本地快照，只用于一发的靴子夹工作(
+    # 博客级别， langgraph_runtime 引擎、频道。请求时配置解析
+    # 总是通过路径 `get_app_config()` 内
+    # `app/gateway/deps.py::get_config()` 这么说 `config.yaml`
+    # 编辑变得可见而不重新启动进程。我们故意这样做 NOT 缓存此
+    # 简况 `app.state`,以保持合同可执行性。
     try:
         startup_config = get_app_config()
         from deerflow.config.subagent_batches_config import SubagentBatchesConfig
@@ -672,19 +672,19 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if public_projection_ready:
         logger.info("Ensured the public skill projection; user projections repair lazily on sandbox acquire")
 
-    # Agent observability (Monocle). Off by default; enabled with
-    # MONOCLE_TRACING. Initialized here at startup — not at import time — so a
-    # plain `import deerflow.agents` never installs a process-global tracer.
-    # Unlike LangSmith/Langfuse, whose validation failures abort the agent run,
-    # a bad Monocle config only logs: the Gateway keeps serving without tracing.
+    # 智能体可观察性(Monocle). off in default; 启用为
+    # MONOCLE_TRACING. 启动时在此初始化——不是导入时——所以平地
+    # `import deerflow.agents` 从不安装进程-全局跟踪器。
+    # 与 LangSmith /Langfuse的验证失败中止了智能体跑
+    # 道不同，一个糟糕的Monocle配置只记录: 网关一直服务而不追踪。
     try:
         setup_monocle_tracing_if_enabled()
-    except Exception:  # observability must never break startup
+    except Exception:  # 观察力永远不能中断启动
         logger.exception("Monocle tracing setup failed; continuing without it")
 
-    # Rebuild the derived memory retrieval index in the background. Scoped
-    # searches remain correct while this runs because DeerMem lazily rebuilds
-    # the requested scope when the full warm-up has not completed yet.
+    # 重建背景中的衍生记忆检索索引。 范围搜索在
+    # 运行时仍然正确， 因为 DeerMem 在
+    # 尚未完成全热时懒散地重建了请求的搜索范围。
     retrieval_warm_task: asyncio.Task[None] | None = None
     try:
         from deerflow.agents.memory import get_memory_manager
@@ -702,15 +702,15 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception:
         logger.warning("Memory retrieval index rebuild skipped", exc_info=True)
 
-    # Pre-warm tiktoken encoding cache so the first memory-injection request
-    # never blocks on the BPE data download (which hits an OpenAI/Azure URL
-    # that may be unreachable in restricted networks — see issue #3402).
-    # Warm-up runs via the manager's `warm()` tier-3 hook. DeerMem.warm re-checks
-    # token_counting=="char" and returns early, so char-mode backends never touch
-    # tiktoken (avoids even the 5s probe in network-restricted deployments - see
-    # issue #3429). A backend with nothing to warm (e.g. noop) returns None from
-    # the base default -- log "skipping" instead of the misleading "warmed
-    # successfully" so the log reflects what actually happened.
+    # 发热前tiktoken编码缓存，所以第一个内存注入请求从不屏
+    # 蔽 BPE 数据下载(它点击了OpenAI/Azure
+    # URL,在受限制的网络中可能无法访问——参见问题#3402).
+    # 温取从管理器的 `warm()` 级至接钩。 DeerMem. 温取回
+    # token_counting "查"并提前返回，因此Char-mode后
+    # 端从不触碰tiktoken(甚至避免网络限制部署中的5s探测器——见问题
+    # #3429). 一个无任何可取暖 e.g. noop从基数默认返回
+    # None -log " skipping"而不是误导性的"warping".
+    # 成功",所以日志反映了实际发生的情况。
     try:
         from deerflow.agents.memory import get_memory_manager
 
@@ -737,31 +737,31 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception:
         logger.warning("Upload staging file cleanup skipped", exc_info=True)
 
-    # Initialize LangGraph runtime components (StreamBridge, RunManager, checkpointer, store)
+    # 初始化 LangGraph 运行时组件 StreamBridge, RunManager, 检查点存储器， 存储)
     from app.gateway.mcp_oauth_tokens import mcp_oauth_token_persistence
     from app.gateway.personal_mcp_access import personal_mcp_authority
 
     async with personal_mcp_authority(), mcp_oauth_token_persistence(startup_config), _runtime_with_mcp_pool_shutdown(app, startup_config):
         logger.info("LangGraph runtime initialised")
 
-        # Check admin bootstrap state and migrate orphan threads after admin exists.
-        # Must run AFTER langgraph_runtime so app.state.store is available for thread migration
+        # 检查管理员的靴子状态， 并在管理员存在后迁移孤儿会话。
+        # 一定要运行 AFTER langgraph_runtime 所以，我们... app.state.store 可供会话迁移
         await _ensure_admin_user(app)
 
-        # Phase-2 trash tier (§8.3): one retention sweep at startup, beside
-        # the lazy trigger on the trash listing — no daemon, no scheduler.
-        # Runs after langgraph_runtime so app.state.project_document_repo is
-        # available. The per-user reconciliation walks every row and file, so
-        # it is scheduled as a background task: gateway readiness never waits
-        # on it, a failure is logged by the task itself, and shutdown gives the
-        # in-flight sweep a bounded graceful budget before cancelling it; any
-        # already-started file worker drains before the runtime is torn down.
+        # Phase-2垃圾等级(§8.3):启动时一次保留扫描，
+        # 在垃圾列表上懒惰的触发器之外——没有守护进程，没有调度器。
+        # 运行在 langgraph_runtime 之后，所以
+        # app.state.project_document_repo
+        # 是可用的。每个用户的对齐会逐行进行，因此被安排为背
+        # 景任务:网关准备状态永远不会等待，任务本身记录了失败，关
+        # 闭后，飞行中扫描就会得到一笔有限度的优雅预算，然后取消;
+        # 已经启动的文件工人排水，在运行时被拆掉之前。
         app.state.startup_trash_sweep_task = asyncio.create_task(_run_startup_trash_sweep(app, startup_config))
 
-        # Best-effort per-document summary generation.
-        # Workers start only when projects.summaries_enabled is true; the
-        # write routes' enqueue is a no-op otherwise. Needs the session
-        # factory and paths, both ready after langgraph_runtime.
+        # 最佳效果每文档摘要生成。
+        # 工人只在 projects.summaries_enabled
+        # 是 true 时才开始。写道的队列是非常规的。需要会话工厂和
+        # 路径，两者都准备在 langgraph_runtime 之后。
         try:
             from deerflow.config.paths import get_paths
             from deerflow.persistence.engine import get_session_factory
@@ -775,15 +775,15 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to start summary generation workers")
 
-        # At-rest credentials cipher (DEER_FLOW_CREDENTIALS_KEY) shared by every
-        # ChannelConnectionRepository this process builds; None when no enabled
-        # feature stores credentials.
+        # 恢复凭据密码 DEER_FLOW_CREDENTIALS_KEY,
+        # 每 ChannelConnectionRepository
+        # 一个共享，这个过程构建。在没有启用的地物商店凭据时， None.
         credentials_cipher = await _load_credentials_cipher(startup_config)
         app.state.credentials_cipher = credentials_cipher
 
-        # Enqueue side of the scheduled-run notification outbox (issue #4254).
-        # It only needs the durable table, so it is wired with the scheduler;
-        # the delivery worker starts after the channel service, further down.
+        # 排行通知出柜的正则侧(出#4254.
+        # 仅需要耐用桌，所以用调度器接通;
+        # 送货员在频道服务结束后开始，再往下走。
         notification_connection_repo = scheduled_notification_repo = None
         try:
             notification_connection_repo, scheduled_notification_repo = _scheduled_task_notification_repos(startup_config, credentials_cipher)
@@ -814,33 +814,33 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                     await scheduled_task_service.start()
         except Exception:
             logger.exception("Failed to initialize scheduled task service")
-            # If an enabled scheduler rejects start(), keep that rejection as a
-            # lifespan failure instead of exposing a half-started service.
+            # 如果启用调度器拒绝启动(),则将拒绝
+            # 保留为寿命衰竭，而不是暴露半启动服务。
             if startup_config.scheduler.enabled:
                 raise
 
-        # Start IM channel service only after scheduler recovery succeeds, so a
-        # fail-closed scheduler startup cannot strand channel-owned tasks before
-        # the lifespan reaches its normal shutdown boundary.
+        # 启动 IM 频道服务只有在调度器恢复成功后才
+        # 能启动，因此一个已失效的关闭调度器启动无法在寿
+        # 命到达正常关闭边界之前将频道拥有的任务搁浅。
         try:
             from app.channels.service import start_channel_service
 
-            # Closure over `app` (mirrors ScheduledTaskService's `launch_run`
-            # above) rather than resolving `app.state.stream_bridge` here
-            # directly: `stream_bridge` is a STARTUP_ONLY_FIELDS singleton set
-            # once, above, by `langgraph_runtime(app, startup_config)`, so
-            # either shape is safe by construction — the closure is just the
-            # more defensive/consistent-with-precedent form, and it is what
-            # ChannelManager's follow-up-drain watcher (issue #4121 Slice 2)
-            # uses to reach the same StreamBridge every other run consumer
-            # goes through `get_stream_bridge(request)` for.
+            # 关闭结束 `app` (缩写) ScheduledTaskService's
+            # `launch_run` 而不是解决 `app.state.stream_bridge`
+            # 此处直接 : `stream_bridge` 是一个 STARTUP_ONLY_FIELDS
+            # 单通设定一次，上，由 `langgraph_runtime(app, startup_config)`,
+            # 所以无论哪种形状都是安全的建筑——封闭只是
+            # 更防守/与前作形式一致，是 ChannelManager
+            # 后续排行器(问题#4121 第2分会)用来达到相同
+            # StreamBridge 的每一个其他跑步消费者都会经历
+            # `get_stream_bridge(request)`.
             channel_service = await start_channel_service(
                 startup_config,
                 get_stream_bridge=lambda: getattr(app.state, "stream_bridge", None),
                 credentials_cipher=credentials_cipher,
-                # channels.leader_lease: auto follows the same multi-process
-                # signal the startup gate used; the lease owner is this
-                # instance's run worker id, so lease and run logs line up.
+                # channels.leader_lease:汽车
+                # 遵循相同的多流程信号，使用的起动门。租赁所有人是
+                # 这个实例运行的工人id,所以租赁和运行日志排行。
                 multi_process=multi_process_deployment(startup_config),
                 lease_owner_id=getattr(getattr(app.state, "run_manager", None), "worker_id", None),
             )
@@ -848,9 +848,9 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("No IM channels configured or channel service failed to start")
 
-        # Delivery side of the scheduled-run notification outbox (issue #4254).
-        # It starts here rather than next to the scheduler: the scheduler starts
-        # before the channel service, and delivery needs that service running.
+        # 预定运行的通知箱的交付方(问题#4254).
+        # 其开始于这里，而不是旁边的调度器:调度器
+        # 在频道服务开始之前，交付需要运行该服务。
         try:
             await _start_scheduled_task_notification_delivery(app, startup_config, scheduled_notification_repo, notification_connection_repo)
         except Exception:
@@ -953,9 +953,9 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to close OIDC service")
 
-        # Stop the notification delivery worker BEFORE the channel service: it
-        # sends through running channels, so letting channels die first would
-        # turn every in-flight delivery into a spurious failure/retry.
+        # 停止通知发送人员 BEFORE 的频道服务:
+        # 它通过运行的频道发送，因此让频道先死，就
+        # 会把每一次航班发送都变成虚假的故障/倒闭。
         if getattr(app.state, "notification_delivery_worker", None) is not None:
             try:
                 await asyncio.wait_for(
@@ -970,7 +970,7 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             except Exception:
                 logger.exception("Failed to stop notification delivery worker")
 
-        # Stop channel service on shutdown (bounded to prevent worker hang)
+        # 关闭时停止频道服务(限制以防止工人被吊死)
         try:
             from app.channels.service import stop_channel_service
 
@@ -1004,8 +1004,8 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         await _shutdown_subagent_batch_service(app)
 
-        # Browser sessions have their own bounded teardown. MCP sessions close
-        # after the runtime drains runs, since those runs may still call tools.
+        # 浏览器会话有它们自己的被限制的被撕毁的功能。 MCP 届会
+        # 结束后结束运行时排水管在运行，因为这些运行仍然可能叫工具。
         try:
             from deerflow.community.browser_automation import get_browser_session_manager
 
@@ -1023,31 +1023,31 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         except Exception:
             logger.exception("Failed to close browser sessions")
 
-        # Drain the memory backend's pending-update buffer before the worker
-        # exits (best-effort, bounded). IM channels and the scheduler are
-        # already stopped above, so no new IM/scheduler updates arrive during
-        # the drain; the LangGraph runtime / in-flight HTTP requests can still
-        # complete memory enqueues in a narrow window, but anything added after
-        # the drain copies the buffer only resets the debounce Timer
-        # (best-effort, same as today).
+        # 在工人出厂前排出记忆后端的待更新缓冲器(最佳-优等，有
+        # 限度). IM 通道和调度器已经在上面被停止了，因此排出
+        # 时没有新的 IM /时间表更新到达。 LangGraph
+        # 运行时/飞行中 HTTP 请求仍然可以完成记忆在狭窄
+        # 窗口中被放入的活塞，但任何附加内容都可能在此之后得到。
+        # 排水管复制缓冲器只重置出防抖
+        # 计时器(最优，与今天相同)。
         #
-        # No host-level pending/processing guard: ``shutdown_flush``
-        # short-circuits on a truly idle buffer (returns True immediately), so
-        # calling it unconditionally is cheap and keeps the in-flight-worker
-        # race entirely inside the backend (where the buffer lives) -- the host
-        # cannot "forget" that case the way a ``pending_count > 0``-only guard
-        # would (review #6 on the original PR).
+        # 没有主机级待发/处理后卫: ``shutdown_flush``
+        # 短路在真正闲置的缓冲器上(立即返回 True )
+        # ,所以无条件称其为便宜，并将机上工人赛跑完全留在后端
+        # (缓冲器所在)——主机不能"忘记",那个案例是a
+        # ``pending_count > 0`` -only的后卫。
+        # 将(在原件上审查第6号 PR )
         #
-        # K8s caveat: ``shutdown_flush_timeout_seconds`` must fit inside the
-        # pod's ``terminationGracePeriodSeconds`` (channel stop + browser
-        # session close + the brief retrieval-warm wait + config/backend
-        # resolution + this drain + backend close + buffer),
-        # set on the gateway Helm deployment -- or K8s SIGKILLs the drain
-        # mid-flight and the loss this is fixing is silently re-introduced.
-        # Backend close has no host timeout: overrides must be quick or
-        # internally bounded, since cancellation waits for that worker too.
-        # The retrieval index is derived from canonical memory files, so its
-        # wait is independently capped and never consumes the flush budget.
+        # K8s 提醒: ``shutdown_flush_timeout_seconds``
+        # 必须安装在吊舱内 ``terminationGracePeriodSeconds``
+        # (通道停止 + 浏览器会话关闭 + 简短的回放
+        # -温候 + 配置/后端分辨率 + 此排出 + 后端关闭 + 缓冲), 设置
+        # 在网关 Helm 部署上 -- -- 或 K8s SIGKILLL 排出
+        # 中空飞行和这种修复的损失静静地重新被引入
+        # 后端关闭没有主机超时:超时必须快速或
+        # 内部限定，因为取消也等待着那个工人。
+        # 检索指数取自cononical 记忆文件，
+        # 因此它的等待被独立封顶，从不消耗冲出的预算。
         retrieval_warm_finished = True
         if retrieval_warm_task is not None and not retrieval_warm_task.done():
             try:
@@ -1063,20 +1063,20 @@ async def _gateway_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 logger.warning("Memory retrieval index rebuild is still running; leaving its connection open during shutdown")
 
         try:
-            # Memory shutdown runs on worker threads and can trigger detached
-            # system-model callbacks. Stop accepting those callbacks before
-            # flushing, while keeping the registered loop alive for awaited
-            # task hooks until langgraph_runtime drains runs and subagents.
+            # 工人记忆停工会话，并可以触发脱落的系统模型回
+            # 调。 在冲水前停止接受这些回调，同时将等待的
+            # 任务钩的已注册回调保持到 langgraph_runtime
+            # 排水管和子智能体运行为止。
             from deerflow.extensions.notify import suspend_extension_system_observations
 
             suspend_extension_system_observations()
         except Exception:
             logger.debug("Failed to suspend extension system observations (non-fatal)", exc_info=True)
 
-        # ``asyncio.to_thread`` cancellation only detaches the awaiter; the
-        # worker keeps running. Treat resolve + flush + close as one owned
-        # shutdown operation so lifespan cancellation cannot close the backend
-        # underneath an in-flight flush or return while either worker is live.
+        # ``asyncio.to_thread`` 取消
+        # 只解开等待器。 工人继续运行。 将解析 + 冲+
+        # 关闭作为一次自有的关闭操作， 寿命取消不能关闭
+        # 飞行中冲出或返回的后端， 而任何工人都是在直播。
         await await_drained(
             _shutdown_memory_backend(
                 retrieval_warm_finished=retrieval_warm_finished,
@@ -1183,18 +1183,18 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         ],
     )
 
-    # Auth: reject unauthenticated requests to non-public paths (fail-closed safety net)
+    # 认证:拒绝向非公用路径(无法关闭的安全网)提出的未经认证的请求
     app.add_middleware(AuthMiddleware)
 
-    # Give contributed routers a neutral way to ask "is this caller an admin"
-    # without importing app.gateway.deps, which would pin them to an
-    # unpublished internal layer and defeat independent distribution. The
-    # resolver mirrors require_admin_user's primary path (deps.py): it reads
-    # request.state.user, which AuthMiddleware stamps before any router runs,
-    # rather than the async get_current_user_from_request/get_optional_user_from_request
-    # accessors that exist for tests and alternative ASGI compositions. Staying
-    # synchronous keeps resolve_principal/require_admin usable from both sync
-    # and async route handlers.
+    # 给贡献的路由器一个中立的方法，询问"这个叫法者是管理员"而不导入
+    # app.gateway.deps,这样会将它们钉入一个未公布的内部层并
+    # 挫败独立的发行。 解析器镜像 require_admin_user
+    # 的主要路径 deps.py:它读作 request.state.user,
+    # 它读作 AuthMiddleware,在任何路由器运行之前,
+    # 而不是自动同步
+    # get_current_user_from_request/get_optional_user_from_request 用于测试和
+    # 替代设备的 ASGI 组合。保持同步 resolve_principal/require_admin
+    # 既可以从同步操作器，也可以从同步操作器中进行。
     def _resolve_extension_principal(request):
         """Project the host's auth context into the neutral extension shape.
 
@@ -1207,10 +1207,10 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         if user is None:
             return None
         system_role = getattr(user, "system_role", None)
-        # PAT credentials never carry admin capability (#5041): suppress every
-        # admin signal — both ``is_admin`` and the ``admin`` role — so an
-        # admin-owned PAT cannot regain admin through extension-side
-        # require_admin, mirroring deps.is_admin_user's PAT guard.
+        # PAT 凭据永远不携带管理员能力#5041:压制每一个管理员信号——既
+        # ``is_admin`` 又 ``admin`` 角色——所以一个
+        # 管理员拥有的 PAT 不能通过扩展侧 require_admin,镜像
+        # deps.is_admin_user 的后卫 PAT 来收复管理员。
         auth_source = getattr(request.state, "auth_source", None)
         is_pat = auth_source == AUTH_SOURCE_PAT
         is_admin = system_role == "admin" and not is_pat
@@ -1219,18 +1219,18 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
             user_id=str(user.id),
             is_admin=is_admin,
             is_internal=auth_source == AUTH_SOURCE_INTERNAL,
-            # The host's only role concept is the single system_role column
-            # (e.g. "admin", "user") — there is no multi-role system to
-            # project, so a set role becomes the one-element tuple rather
-            # than reading a "roles" attribute the user model never had.
+            # 主机唯一的角色概念是单曲 system_role 一
+            # 栏 e.g. "admin","user"——没有多
+            # 功能系统可以投影，所以设定的角色成为了单元素的tuple,
+            # 而不是读取用户模型从未有过的"roles"属性。
             roles=roles,
         )
 
     setattr(app.state, EXTENSION_PRINCIPAL_RESOLVER_KEY, _resolve_extension_principal)
 
-    # Contributed management routes ask the same provider the tool path uses,
-    # through a neutral ``bool | None`` answer. The host owns plugin-namespace
-    # validation and the request-scoped provider; the handler only asks.
+    # 贡献管理路由通过中性 ``bool | None``
+    # 的答案询问工具路径所使用的相同提供方。 主机拥
+    # 有插件命名空间验证和请求范围提供方。处理器只询问。
     setattr(app.state, EXTENSION_PLUGIN_AUTHZ_RESOLVER_KEY, _resolve_extension_plugin_management)
     setattr(app.state, EXTENSION_PLUGIN_AUTHZ_RESOLVER_ASYNC_KEY, _resolve_extension_plugin_management_async)
 
@@ -1255,16 +1255,16 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
 
     setattr(app.state, AGENT_RUNS_RESOLVER_KEY, _resolve_extension_agent_runs)
 
-    # CSRF: Double Submit Cookie pattern for state-changing requests
+    # CSRF:用于状态变化请求的双向 Cookie 模式
     app.add_middleware(CSRFMiddleware)
 
-    # CORS: the unified nginx endpoint is same-origin by default. Split-origin
-    # browser clients must opt in with this explicit Gateway allowlist so CORS
-    # and CSRF origin checks share the same source of truth. They also need the
-    # run id the Gateway returns in a non-safelisted response header; without
-    # exposing it the SDK never reports a created run, so a new thread keeps its
-    # placeholder route and every action gated on an established thread stays
-    # hidden until the page is reloaded.
+    # CORS: 统一的nginx端点默认是同源的。 分块的
+    # 浏览器客户端必须选择使用此明文网关许可列表，这样 CORS
+    # 和 CSRF 源检查共享同一来源的真伪。它们还需要
+    # 运行id,在非安全列表的响应头中返回网关。 不披露它
+    # SDK 从未报告创建的运行， 所以一个新的会话保留它。
+    # 占位符路径和固定会话上设置的每个
+    # 动作都保持隐藏，直到重新装入页面。
     cors_origins = sorted(get_configured_cors_origins())
     if cors_origins:
         app.add_middleware(
@@ -1276,15 +1276,15 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
             expose_headers=list(CORS_EXPOSED_HEADERS),
         )
 
-    # Request trace correlation: bind one trace id per Gateway HTTP request
-    # and write it to the response start headers. Ungated, so it works without
-    # a config.yaml and needs no restart; logging.enhance.enabled only decides
-    # whether that id is printed into log records.
+    # 请求微量关联: 绑定一个微量id per 网关 HTTP 请
+    # 求并将其写入响应起始头。 未加加加分，所以它没有一个
+    # config.yaml 工作，不需要重启。
+    # logging.enhance.enabled 仅决定该id是否被打印入日志记录。
     app.add_middleware(TraceMiddleware)
 
-    # Python extensions load once while the Gateway app is constructed. Agent
-    # middleware builders consume the same immutable set through the process
-    # singleton; app.state exposes it to the Gateway runtime.
+    # Python 一次在网关app构建时的扩展负载。
+    # 智能体中间器件制造器通过过程单通消耗相同的不可变
+    # 的设定。 app.state 暴露于网关运行时。
     from deerflow.extensions import (
         EMPTY_EXTENSIONS,
         ExtensionLoadError,
@@ -1294,13 +1294,13 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         set_loaded_extensions,
     )
 
-    # Resolving the configured plugin list is deliberately outside the
-    # fail-open guard below: a config.yaml that exists but cannot be parsed or
-    # validated is a configuration failure, not an extension failure. Reporting
-    # it as the latter would silently drop a `required: true` extension instead
-    # of failing the boot. Only an absent config.yaml is tolerated — create_app()
-    # runs at import time, and lifespan still performs strict config loading
-    # before serving.
+    # 解析配置的插件列表被故意置于下面的已打开的默认守护器之外:
+    # a config.yaml,虽存在但无法解析或验证，却是配
+    # 置失败，而不是扩展失败。报告后一种会默默地放下一个
+    # `required: true` 扩展而不会失败后靴，只允许一个缺
+    # 席 config.yaml —— create_app ()
+    # 运行于导入时，使用寿命在服
+    # 务前仍要进行严格的配置加载。
     try:
         configured_plugins = get_app_config().plugins
     except FileNotFoundError:
@@ -1310,8 +1310,8 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     try:
         loaded_extensions, extension_diagnostics = load_extensions(configured_plugins)
     except ExtensionLoadError:
-        # `required: true` makes the extension part of the startup contract.
-        # Booting without it would silently change configured behaviour.
+        # `required: true` 使延长成为起步合同的一部分。
+        # 没有它就无动于衷地改变所配置的行为。
         raise
     except Exception:
         logger.exception("Extension loading failed; continuing with no extensions")
@@ -1320,123 +1320,123 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     app.state.extensions = loaded_extensions
     app.state.extension_diagnostics = initialize_runtime_diagnostics(extension_diagnostics)
 
-    # Include routers
-    # Models API is mounted at /api/models
+    # 包含路由器型号 API 安
+    # 装于 /api/models
     from app.gateway.routers import managed_models
 
     app.include_router(managed_models.router)
     app.include_router(models.router)
 
-    # Features API is mounted at /api/features
+    # 地物 API 安装于 /api/features
     app.include_router(features.router)
 
-    # Console API (cross-thread observability) is mounted at /api/console
+    # 控制台 API (可跨行观察性)安装在 /api/console
     app.include_router(console.router)
 
-    # Admin user management (list + role assignment; RFC #4063 / #3462 gap 2).
-    # Registered only when auth is enabled — the surface is meaningless (and
-    # the guards unreachable) without authenticated callers.
+    # 行政用户管理(名单+角色分配。 RFC )#4063/#3462)2个缺口。
+    # 只有在启用了认证时才注册——表面没有意义
+    # (而守卫无法到达),没有经过认证的呼叫者。
     from app.gateway.routers import admin_users
 
     app.include_router(admin_users.router)
 
-    # MCP API is mounted at /api/mcp
+    # MCP API 安装在 /api/mcp
     app.include_router(capabilities.router)
     app.include_router(mcp.router)
     app.include_router(personal_mcp.router)
 
-    # Durable MCP tasks are scoped to their owning thread.
+    # 持久 MCP 的任务范围由自己承担会话。
     app.include_router(mcp_tasks.router)
     app.include_router(subagent_batches.router)
 
-    # Memory API is mounted at /api/memory
+    # 记忆 API 装机号为 /api/memory
     app.include_router(memory.router)
 
-    # Skills API is mounted at /api/skills
+    # 技能 API 安装在 /api/skills
     app.include_router(skills.router)
     app.include_router(skill_mutations.router)
 
-    # First-party integrations API is mounted at /api/integrations
+    # 首方合并 API 安装于 /api/integrations
     app.include_router(integrations.router)
 
-    # Read-only RAGFlow catalog for chat knowledge-scope selection.
+    # 只读RAGFlow目录用于聊天知识镜选择。
     app.include_router(knowledge.router)
 
-    # Artifacts API is mounted at /api/threads/{thread_id}/artifacts
+    # 人工活性 API 安装在 /api/threads/ { thread_id }} /artifacts
     app.include_router(artifacts.router)
 
-    # Browser API is mounted at /api/threads/{thread_id}/browser
+    # 浏览器 API 被挂载在 /api/threads/ { thread_id } /browser
     app.include_router(browser.router)
 
-    # Uploads API is mounted at /api/threads/{thread_id}/uploads
+    # 上传 API 是挂载在 /api/threads/ { thread_id } /uploads
     app.include_router(uploads.router)
 
-    # Thread cleanup API is mounted at /api/threads/{thread_id}
+    # 会话清理 API 被安装在 /api/threads/ { thread_id }
     app.include_router(threads.router)
 
-    # Per-user activity feed (own prefix, so /api/threads/{thread_id} never captures it)
+    # 用户活动种子( 拥有前缀， 所以 /api/threads/ { thread_id } 从未捕获)
     app.include_router(thread_activity.router)
 
-    # Scheduled tasks API is mounted at /api/scheduled-tasks
+    # 预定任务 API 安装在 /api/scheduled-tasks
     app.include_router(scheduled_tasks.router)
 
-    # Agents API is mounted at /api/agents
+    # 智能体 API 装机号为 /api/agents
     app.include_router(agents.router)
-    # Projects API is mounted at /api/projects
+    # 项目 API 安装在 /api/projects
     app.include_router(projects.router)
-    # Project document shelf API is mounted at /api/projects/{id}/documents
+    # 项目文件架 API 安装于 /api/projects/ {id} /documents
     app.include_router(project_documents.router)
-    # Project conversation-files view is mounted at /api/projects/{id}/thread-files
+    # 项目对口文件视图挂载于 /api/projects/ {id} /thread-files
     app.include_router(project_thread_files.router)
-    # Trash API is mounted at /api/trash
+    # 垃圾堆 API 安装在 /api/trash
     app.include_router(trash.router)
 
-    # Deployment-level subagent catalog and admin management.
+    # 部署级别子智能体目录和行政管理。
     app.include_router(subagents.router)
 
-    # Suggestions API is mounted at /api/threads/{thread_id}/suggestions
+    # 建议 API 安装在 /api/threads/ { thread_id } /suggestions
     app.include_router(suggestions.router)
 
-    # Input polishing API is mounted at /api/input-polish
+    # 输入抛光 API 安装在 /api/input-polish
     app.include_router(input_polish.router)
 
-    # User-facing IM channel connection API is mounted at /api/channels
+    # 用户-显示器 IM 频道连接 API 安装于 /api/channels
     app.include_router(channel_connections.router)
 
-    # Channels API is mounted at /api/channels
+    # 通道 API 安装于 /api/channels
     app.include_router(channels.router)
 
-    # Assistants compatibility API (LangGraph Platform stub)
+    # 助理兼容性 API LangGraph 平台分接点
     app.include_router(assistants_compat.router)
 
     app.include_router(plugins.router)
 
-    # Auth API is mounted at /api/v1/auth
+    # 电离层 API 安装于 /api/v1/auth
     app.include_router(auth.router)
     app.include_router(user_preferences.router)
     app.include_router(im_notification_preferences.router)
 
-    # Feedback API is mounted at /api/threads/{thread_id}/runs/{run_id}/feedback
+    # 反馈 API 安装在 /api/threads/ { thread_id } /runs/ { run_id } /feedback }
     app.include_router(feedback.router)
 
-    # Thread Runs API (LangGraph Platform-compatible runs lifecycle)
+    # 会话跑步 API LangGraph 平台相容跑行生命周期
     app.include_router(thread_runs.router)
 
-    # Stateless Runs API (stream/wait without a pre-existing thread)
+    # 无国籍运行 API (流/等待而未有先有会话)
     app.include_router(runs.router)
 
-    # GitHub webhooks API is mounted at /api/webhooks/github
-    # Exempt from auth and CSRF middleware (see auth_middleware._PUBLIC_PATH_PREFIXES
-    # and csrf_middleware.should_check_csrf); authenticity is enforced via the
-    # X-Hub-Signature-256 HMAC against GITHUB_WEBHOOK_SECRET.
-    # Including this router transitively imports app.gateway.github, which
-    # registers the GitHub channel's ChannelRunPolicy as an import side-effect.
+    # GitHub Webhook API 挂载于 /api/webhooks/github 免予认证 CSRF
+    # 中间软件(见 auth_middleware._PUBLIC_PATH_PREFIXES和 (中文
+    # (简体) ). csrf_middleware.should_check_csrf);真实性通过
+    # X-Hub-Signature-256强制实施。 HMAC 反对 GITHUB_WEBHOOK_SECRET.
+    # 包括此路由器的过境进口 app.gateway.github,该登记
+    # GitHub 频道的 ChannelRunPolicy 作为一种导入副作用。
     #
-    # Fail-closed: only mount the route when a webhook secret is configured
-    # (or when the explicit DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS=1
-    # dev opt-in is set). A misconfigured deployment without a secret cannot
-    # serve forged deliveries because the URL responds 404 — there is no
-    # handler to reach.
+    # 失败关闭: 只有当一个 Webhook 密件配置完毕( 或者
+    # 当设置了 DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS
+    # = 1 dev opt-
+    # in) 时才会挂载路径。 没有密件的配置错误无法用于伪造的交
+    # 付， 因为 URL 响应 404 —— 没有处理器可以到达。
     if github_webhooks.is_route_enabled():
         app.include_router(github_webhooks.router)
         logger.info("GitHub webhooks route mounted at /api/webhooks/github")
@@ -1477,10 +1477,10 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
         response.status_code = status_code
         return payload
 
-    # Extension routes are deliberately last: FastAPI/Starlette dispatches in
-    # registration order, so every host route (including conditional routes
-    # and /health) keeps precedence. Definite shadows are rejected with an
-    # attributed diagnostic while unrelated extension routers still mount.
+    # 扩展路径是故意的最后一个: FastAPI/Starlette
+    # 发送按注册顺序，因此每个主机路径(包括有条件的
+    # 路径和 /health ) 都保持优先。 定数阴影被拒绝，
+    # 并带有一个归属性诊断， 而无关的扩展路由器仍然挂载。
     from deerflow.extensions.gateway import include_contributed_routers
 
     record_runtime_diagnostics(include_contributed_routers(app, loaded_extensions))
@@ -1488,5 +1488,5 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     return app
 
 
-# Create app instance for uvicorn
+# 为乌维克兰创建应用实例
 app = create_app()

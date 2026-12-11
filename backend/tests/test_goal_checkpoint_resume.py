@@ -90,8 +90,8 @@ async def _replay(monkeypatch, *, mode, current_kind, explicit_goal=False, selec
         factory_ready.set()
         return builder.compile(checkpointer=saver)
 
-    # These tests exercise state selection and the real worker/graph, without
-    # asking a provider to judge a deterministic checkpoint regression.
+    # 这些测试进行国家甄选和真正的工人/图，
+    # 没有要求提供方判断确定性检查点回归。
     monkeypatch.setattr(worker, "_prepare_goal_continuation_input", AsyncMock(return_value=None))
     bridge = SimpleNamespace(publish=AsyncMock(), publish_end=AsyncMock(), cleanup=AsyncMock())
 
@@ -108,8 +108,8 @@ async def _replay(monkeypatch, *, mode, current_kind, explicit_goal=False, selec
         )
 
     if late_goal_update:
-        # A user clears the goal after the replay selector was prepared but
-        # before the worker acquires the existing checkpoint-write lock.
+        # 用户在重放选择器准备后但在工人获得
+        # 现有的检查站-写锁之前清除了目标。
         async with worker._checkpoint_thread_lock(thread_id):
             task = asyncio.create_task(execute())
             try:
@@ -222,8 +222,8 @@ async def test_historical_full_checkpoint_command_keeps_interrupt_resume_protoco
     assert paused.next == ("answer",)
     assert paused.tasks[0].interrupts
 
-    # A legitimate goal write advances the head while the graph is paused.
-    # Resume still targets the addressable checkpoint with its interrupt.
+    # 合法目标写入在图被暂停时会推进头部。
+    # 继续瞄准可地址检查点，并中断。
     await write_thread_goal(saver, thread_id, {**original_goal, "continuation_count": 2})
     head = await accessor.aget(config)
     assert head.config["configurable"]["checkpoint_id"] != paused.config["configurable"]["checkpoint_id"]

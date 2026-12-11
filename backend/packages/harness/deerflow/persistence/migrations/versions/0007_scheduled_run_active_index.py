@@ -86,10 +86,10 @@ def _dedupe_active_scheduled_runs_per_task() -> None:
         """
     ).bindparams(
         sa.bindparam("error_message"),
-        # Typed so SQLAlchemy applies the dialect's DateTime bind processor
-        # (SQLite string format / Postgres timestamptz) instead of handing a
-        # raw datetime to the DBAPI (Python 3.12 dropped sqlite3's default
-        # datetime adapter).
+        # 被打出所以SQLAlchemy应用了方言' DateTime
+        # 绑定处理器 SQLite 字符串格式/Postgres
+        # timestamptz),而不是将原始日期时间交给 DBAPI
+        # Python 3.12 抛出sqlite3的默认日期时间适配器。
         sa.bindparam("finished_at", type_=sa.DateTime(timezone=True)),
     )
     bind.execute(
@@ -99,17 +99,17 @@ def _dedupe_active_scheduled_runs_per_task() -> None:
 
 
 def upgrade() -> None:
-    # Idempotent index creation: the legacy/empty bootstrap path runs
-    # create_all (which creates the index from the ORM __table_args__) before
-    # upgrade head, so the migration must not fail when the index already
+    # 幂等指数创建: 遗留/空靴子路径运行 create_all
+    # (在升级头部前从 ORM _table_args__)
+    # 创建索引，所以当索引已经存在时，迁移决不能失败。
     # exists.
     insp = sa.inspect(op.get_bind())
     existing = {ix["name"] for ix in insp.get_indexes("scheduled_task_runs")}
     if "uq_scheduled_task_run_active" not in existing:
-        # Supersede duplicate active rows first so the partial UNIQUE index can
-        # be built on DBs that already violate the invariant. No-op on clean
-        # DBs (the common path -- create_all already created the index, so this
-        # branch only runs on legacy DBs that pre-date the index).
+        # 取代了活性行的复制，所以部分 UNIQUE 指数可
+        # 以建立在已经违反不变量的DB上。 No-op上干净
+        # 的DB(常见路径- create_all 已经创建了
+        # 索引，因此这个分支只运行在索引之前的遗留 DB上。
         _dedupe_active_scheduled_runs_per_task()
         with op.batch_alter_table("scheduled_task_runs", schema=None) as batch_op:
             batch_op.create_index(

@@ -1,10 +1,10 @@
 export const CONVERSATION_REFERENCES_KWARG = "conversation_references";
 
-/** A conversation the user attached to the next message. Display data only. */
+/** 连接到下一封信的用户的对话。 只显示数据。 */
 export type ConversationReference = {
   threadId: string;
   title: string;
-  /** Custom agent owning the source conversation; omitted for the default agent. */
+  /** 自定义智能体拥有源对话。为默认智能体而省略。 */
   agentName?: string;
 };
 
@@ -23,10 +23,10 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Display-only metadata stored on the visible human message so the transcript
- * can show which conversations were attached. It grants nothing: read access
- * comes only from `conversation_references` in the run request context, which
- * the Gateway consumes at admission and never persists in the chat history.
+ * 仅显示元数据存储在可见的人类信息上，这样记录可以显示哪
+ * 些对话被附加。它没有给出任何内容:读取权限只来自运行请求
+ * 语境 `conversation_references`,
+ * 而网关在录取时会消耗这些内容，在聊天史上从未持续过。
  */
 export function buildConversationReferenceMetadata(
   references: ConversationReference[],

@@ -58,7 +58,7 @@ def test_catalog_install_edit_disable_delete_preserves_existing_store_and_identi
     raw = json.loads(path.read_text())
     assert raw["mcpServers"]["legacy"]["headers"]["Authorization"] == "Bearer private-secret"
     assert raw["mcpServers"]["team-code"]["headers"]["Authorization"] == "Bearer team-secret"
-    # Old clients do not know about capability metadata; editing must retain identity.
+    # 老客户不知道能力元数据。编辑必须保留身份。
     result = client.put("/api/mcp/config/server", json={"server_name": "team-code", "server": {"enabled": False, "type": "http", "url": "https://example.test/new", "headers": {"Authorization": "***"}}})
     assert result.status_code == 200, result.text
     saved = json.loads(path.read_text())["mcpServers"]["team-code"]
@@ -118,7 +118,7 @@ def test_business_install_uses_existing_mcp_lifecycle(capability_client, provide
     for secret in credentials.values():
         assert secret not in response.text
         assert secret not in client.get("/api/mcp/config").text
-    # Masked edits and toggles must continue to work without opening Python execution.
+    # 蒙面编辑和切换必须继续进行，而不打开 Python 执行。
     masked = client.get("/api/mcp/config").json()["mcp_servers"][payload["name"]]
     masked["enabled"] = False
     assert client.put("/api/mcp/config/server", json={"server_name": payload["name"], "server": masked}).status_code == 200
@@ -252,8 +252,8 @@ def test_delete_recovers_multiple_legacy_identity_collisions(capability_client):
         written = json.loads(path.read_text())
         assert written["mcpServers"] == before_raw["mcpServers"]
         assert written.get("skills") == before_raw.get("skills")
-        # The controlled writer commits the shared lifecycle ledger in the same write; every
-        # server here is HTTP, so there are no stdio entries and it stays empty.
+        # 控制写入器在同一字段中执行共享的生命周期分类账。这里每个
+        # 服务器都是 HTTP,所以没有stdio条目，并且保持空。
         assert written.get("mcpLifecycle") == {"version": 1, "servers": {}}
         items = client.get("/api/capabilities/installations/mcp").json()["items"]
         ambiguous = [item for item in items if not item["selectable"]]

@@ -136,8 +136,8 @@ def test_skill_creator_text_io_declares_utf8() -> None:
                 if isinstance(mode, ast.Constant) and isinstance(mode.value, str) and "b" in mode.value:
                     continue
                 operation = "open"
-                # ``utf-8-sig`` is the documented read encoding for SKILL.md
-                # (it strips a leading BOM); writes must stay plain UTF-8.
+                # ``utf-8-sig`` 是被记载的 SKILL.md 的编码
+                # (它会剥去一个领先 BOM );写作必须保持平坦 UTF -8.
                 read_only = not (isinstance(mode, ast.Constant) and isinstance(mode.value, str) and any(flag in mode.value for flag in "wax+"))
             elif isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and node.func.value.id == "subprocess":
                 keywords = {keyword.arg: keyword.value for keyword in node.keywords if keyword.arg is not None}

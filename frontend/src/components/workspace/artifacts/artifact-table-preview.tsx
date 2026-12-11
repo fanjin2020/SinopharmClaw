@@ -185,9 +185,9 @@ function TablePreview({
                     </th>
                     {columns.map((column) => {
                       const value = row[column];
-                      // Count code points so a 120-code-point cell that ends in
-                      // an astral character stays inline instead of getting a
-                      // pointless expand control.
+                      // 数码点，所以一个以星形字符为结尾
+                      // 的120码点的单元格会保持内线，
+                      // 而不是得到毫无意义的扩展控制。
                       const characters =
                         value === undefined ? [] : Array.from(value);
                       const expandable =

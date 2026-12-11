@@ -90,25 +90,25 @@ def test_search_invalid_regex_falls_back_to_literal():
         return expr
 
     cat = DeferredToolCatalog((calc, alpha_search))
-    # "sum(" is an invalid regex (unbalanced paren). search() must not raise; it
-    # falls back to a literal match, which finds calc's "sum(" in its description.
+    # "sum (")"是无效的 regex (unaquality paren). 搜索
+    # () 绝不能提高。 它会回到字面匹配， 在描述中找到 calc 的"sum (").
     assert [t.name for t in cat.search("sum(")] == ["calc"]
-    # A literal with no match is deterministically empty (and still must not raise).
+    # 无相之文是定相取空(而仍不得起起也。
     assert cat.search("zzz(") == []
 
 
 def test_search_empty_query_returns_empty(catalog):
-    # An empty / whitespace-only query is meaningless; rather than let the empty
-    # regex match every tool, search() returns nothing so the model gets a clear
-    # "no match" signal and re-queries instead of acting on noise.
+    # 空/ 空白只查询是毫无意义的。 与其让空正则ex匹配每
+    # 个工具， 搜索() 返回不为任何， 模型会得到一个清
+    # 晰的"无匹配" 信号并重排， 而不是在噪音上进行操作。
     assert catalog.search("") == []
     assert catalog.search("   ") == []
 
 
 def test_search_bare_plus_returns_empty(catalog):
-    # A "+" prefix with no required token is malformed model input. It must
-    # return no matches, not raise IndexError on parts[0]. " + " strips to "+",
-    # so it routes here too and must be handled the same way.
+    # 一个没有必需的符号的"+"前缀是模式输入错误的，它必须返回
+    # 不匹配，而不是在 [0] 部分上加高 IndexError.
+    # " +"条到"+",所以它也在这里行走，必须同样处理。
     assert catalog.search("+") == []
     assert catalog.search(" + ") == []
     assert catalog.search("+   ") == []

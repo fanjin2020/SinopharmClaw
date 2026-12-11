@@ -101,7 +101,7 @@ def test_guarded_legacy_incarnation_allows_missing_persisted_metadata():
 
 
 # ---------------------------------------------------------------------------
-# MCPSessionPool unit tests
+# MCP会话设备测试
 # ---------------------------------------------------------------------------
 
 
@@ -137,7 +137,7 @@ async def test_get_session_reuses_existing():
         s2 = await pool.get_session("server", "thread-1", {"transport": "stdio", "command": "x", "args": []})
 
     assert s1 is s2
-    # Only one session should have been created.
+    # 本来只应作一会。
     assert mock_cm.__aenter__.await_count == 1
 
 
@@ -293,7 +293,7 @@ async def test_lru_eviction():
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
         await pool.get_session("s", "t1", {"transport": "stdio", "command": "x", "args": []})
         await pool.get_session("s", "t2", {"transport": "stdio", "command": "x", "args": []})
-        # Pool is full (2). Adding t3 should evict t1.
+        # 池是满的(2). 添加t3应该驱逐t1.
         await pool.get_session("s", "t3", {"transport": "stdio", "command": "x", "args": []})
 
     assert cms[0].closed is True
@@ -461,7 +461,7 @@ async def test_close_scope():
     assert cms[0].closed is True
     assert cms[1].closed is False
 
-    # t2 session still exists.
+    # t2 会话仍然存在。
     assert ("s", "t2") in {k[:2] for k in pool._entries}
 
 
@@ -576,9 +576,9 @@ async def test_close_thread_scope_tears_down_inflight_creation_for_same_thread()
     assert blocked.closed is True, "the cancelled creation must still run its __aexit__"
     assert established_cms[0].closed is False, "another thread's session must survive"
 
-    # The surviving session's owner task is legitimately parked on its close
-    # event, so retire it before checking that the cancelled creation left no
-    # owner task behind.
+    # 幸存的会场所有者的任务合法地停在它的近
+    # 距离活动上， 所以在检查取消的创建之
+    # 前， 停止它， 没有留下所有者的任务。
     await pool.close_scope(other_scope)
     leaked: list[asyncio.Task] = []
     for _ in range(200):
@@ -659,7 +659,7 @@ async def test_close_all():
 
 
 # ---------------------------------------------------------------------------
-# Singleton helpers
+# 单通助手
 # ---------------------------------------------------------------------------
 
 
@@ -687,7 +687,7 @@ def test_reset_session_pool():
 
 
 # ---------------------------------------------------------------------------
-# Integration: _make_session_pool_tool uses the pool
+# 整合:_make_session_pool_tool 使用池
 # ---------------------------------------------------------------------------
 
 
@@ -1051,7 +1051,7 @@ async def test_late_disconnect_from_old_session_does_not_evict_replacement(tmp_p
 @pytest.mark.asyncio
 async def test_session_pool_tool_wrapping():
     """The wrapper tool delegates to a pool-managed session."""
-    # Build a dummy StructuredTool (as returned by langchain-mcp-adapters).
+    # 建一个假人 StructuredTool (由朗链-mcp-适应器返回).
     from langchain_core.tools import StructuredTool
     from pydantic import BaseModel, Field
 
@@ -1079,7 +1079,7 @@ async def test_session_pool_tool_wrapping():
     with patch("langchain_mcp_adapters.sessions.create_session", return_value=mock_cm):
         wrapped = _make_session_pool_tool(original_tool, "playwright", connection)
 
-        # Simulate a tool call with a runtime context containing thread_id.
+        # 以包含 thread_id 的上下文运行时来模拟 a工具调用。
         mock_runtime = MagicMock()
         mock_runtime.context = {"thread_id": "thread-42", "thread_incarnation": "incarnation-1"}
         mock_runtime.config = {}
@@ -1188,7 +1188,7 @@ async def test_session_pool_tool_does_not_override_explicit_tmpdir(tmp_path):
         await wrapped.coroutine(runtime=mock_runtime, url="https://example.com")
 
     session_connection = create_session.call_args.args[0]
-    # Operator-provided TMPDIR is preserved; TMP/TEMP still get our default.
+    # 运营商提供的 TMPDIR 保存。 TMP / TEMP 仍然得到我们的默认。
     assert session_connection["env"]["TMPDIR"] == "/operator/tmp"
     assert session_connection["env"]["TMP"].endswith(MCP_TMP_SUBDIR.replace("/", os.sep))
 
@@ -1284,8 +1284,8 @@ async def test_session_pool_tool_skips_fs_work_for_non_stdio_transport(tmp_path)
     session_connection = create_session.call_args.args[0]
     assert "cwd" not in session_connection
     assert session_connection["env"] == {"KEEP": "1"}
-    # No filesystem work at all: get_paths() is never consulted and no thread
-    # workspace directory is created for non-stdio transports.
+    # 没有文件系统的工作: get_paths ()从来没有
+    # 被咨询，没有会话工作空间目录是用于非stdio运输的。
     get_paths.assert_not_called()
     assert not paths.sandbox_work_dir("thread-42", user_id="user-7").exists()
 
@@ -1310,8 +1310,8 @@ async def test_session_pool_tool_skips_after_walk_when_no_text_content(tmp_path)
         response_format="content_and_artifact",
     )
 
-    # An image-only result carries no text, so bare-filename correlation has
-    # nothing to do and the second recursive walk should not run.
+    # 仅以图像为主的结果没有带文字，因此光文件
+    # 名关联无所事事，而第二个递归行走不应运行。
     from mcp.types import ImageContent
 
     image_result = MagicMock(content=[ImageContent(type="image", data="QUJD", mimeType="image/png")], isError=False, structuredContent=None)
@@ -1601,8 +1601,8 @@ async def test_session_pool_tool_extracts_thread_id():
 
         await wrapped.coroutine(runtime=mock_runtime, x=1)
 
-    # Verify the session was created with the canonical versioned JSON scope;
-    # the autouse fixture sets the effective user to "test-user-autouse".
+    # 以 Conononical 版本 JSON 范围来验证会话;
+    # 自动使用测试夹具设置有效的用户为"测试用户-自动使用".
     pool = get_session_pool()
     expected_scope = mcp_session_scope_key(
         user_id="test-user-autouse",
@@ -1640,7 +1640,7 @@ async def test_session_pool_tool_default_scope():
     with patch("langchain_mcp_adapters.sessions.create_session", return_value=mock_cm):
         wrapped = _make_session_pool_tool(original_tool, "server", {"transport": "stdio", "command": "x", "args": []})
 
-        # No thread_id in runtime at all.
+        # 号 thread_id 于运行时一一。
         await wrapped.coroutine(runtime=None, x=1)
 
     pool = get_session_pool()
@@ -1680,7 +1680,7 @@ async def test_session_pool_tool_get_config_fallback():
     ):
         wrapped = _make_session_pool_tool(original_tool, "server", {"transport": "stdio", "command": "x", "args": []})
 
-        # runtime=None — get_config() fallback should provide thread_id
+        # 运行时= None - get_config () 回退应提供 thread_id
         await wrapped.coroutine(runtime=None, x=1)
 
     pool = get_session_pool()
@@ -1716,18 +1716,18 @@ def test_session_pool_tool_sync_wrapper_path_is_safe():
 
     with patch("langchain_mcp_adapters.sessions.create_session", return_value=mock_cm):
         wrapped = _make_session_pool_tool(original_tool, "playwright", connection)
-        # Attach the sync wrapper exactly as get_mcp_tools() does.
+        # 附加同步包装符的精确性为 get_mcp_tools.
         wrapped.func = make_sync_tool_wrapper(wrapped.coroutine, wrapped.name)
 
-        # Call via the sync path (asyncio.run in a worker thread).
-        # runtime is not supplied so _extract_thread_id falls back to "default".
+        # 通过同步路径 asyncio.run 在工人中线程呼叫。
+        # 运行时没有提供这样_extract_thread_id 返回到"默认".
         wrapped.func(url="https://example.com")
 
     mock_session.call_tool.assert_called_once_with("navigate", {"url": "https://example.com"})
 
 
 # ---------------------------------------------------------------------------
-# get_mcp_tools: HTTP transport should NOT be pooled
+# get_mcp_tools: HTTP 运输应集合 NOT
 # ---------------------------------------------------------------------------
 
 
@@ -1797,15 +1797,15 @@ async def test_http_transport_tools_not_pooled():
         tools = await get_mcp_tools()
 
     pool = get_session_pool()
-    # Tool discovery is lazy: no pooled sessions are created until a wrapped tool is invoked.
+    # 工具发现很懒:在引用被包住的工具之前，不会创建集合会话。
     assert list(pool._entries.keys()) == []
 
-    # Verify the HTTP tool was NOT wrapped with the pool (it's the original tool).
+    # 校验 HTTP 工具被 NOT 包裹了池子(这是原始工具).
     http_tools = [t for t in tools if t.name == "myserver_search"]
     assert len(http_tools) == 1
     assert http_tools[0].coroutine is http_tool.coroutine
 
-    # Verify the stdio tool WAS wrapped with the pool.
+    # 验证被游泳池包裹的stdio工具 WAS.
     stdio_tools = [t for t in tools if t.name == "playwright_navigate"]
     assert len(stdio_tools) == 1
     assert stdio_tools[0].coroutine is not stdio_tool.coroutine
@@ -1863,7 +1863,7 @@ async def test_non_stdio_tool_call_timeout_warns_that_it_is_ignored(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Regression for PR #3843: tool_call_timeout must not leak into connection dict
+# 退后 PR #3843: tool_call_timeout 不得泄露到连接上
 # ---------------------------------------------------------------------------
 
 
@@ -1898,8 +1898,8 @@ async def test_stdio_tool_call_timeout_does_not_raise_typeerror():
     mock_cm.__aenter__ = AsyncMock(return_value=mock_session)
     mock_cm.__aexit__ = AsyncMock(return_value=False)
 
-    # Use real McpServerConfig so tool_call_timeout is a real field value,
-    # not a MagicMock that might accidentally work.
+    # 用真 McpServerConfig 所以 tool_call_timeout
+    # 是一个真实的场值，而不是一个 MagicMock,可能不慎起作用。
     server_cfg = McpServerConfig(
         type="stdio",
         command="biomcp",
@@ -1912,7 +1912,7 @@ async def test_stdio_tool_call_timeout_does_not_raise_typeerror():
     extensions_config.mcp_servers = {"biomcp": server_cfg}
     extensions_config.model_extra = {}
 
-    # Connection dict must NOT contain tool_call_timeout — this is the key assertion.
+    # 连接必须命令 NOT 包含 tool_call_timeout - 这是关键的说法。
     servers_config = {
         "biomcp": {"transport": "stdio", "command": "biomcp", "args": ["serve"]},
     }
@@ -1928,19 +1928,19 @@ async def test_stdio_tool_call_timeout_does_not_raise_typeerror():
         mock_client_instance = MockClient.return_value
         mock_client_instance.get_tools = AsyncMock(return_value=[stdio_tool])
 
-        # This must NOT raise TypeError from _create_stdio_session()
+        # 这必须 NOT 从_create_stdio_session()中提高 TypeError。
         tools = await get_mcp_tools()
 
     assert len(tools) == 1
-    # The tool should be wrapped with session pool (it's stdio)
+    # 工具应该用会话池包起来( 其为 stdio)。
     assert tools[0].coroutine is not stdio_tool.coroutine
 
-    # Verify the connection dict passed to the pool does NOT contain tool_call_timeout
+    # 验证传递到游泳池的连接命令 NOT 包含 tool_call_timeout
     assert "tool_call_timeout" not in servers_config["biomcp"]
 
 
 # ---------------------------------------------------------------------------
-# Regression for #3379: cancel scope must be exited in the entering task
+# 退后#3379: 取消范围必须在输入任务中退出
 # ---------------------------------------------------------------------------
 
 
@@ -1996,8 +1996,8 @@ async def test_close_all_does_not_cross_tasks():
         await _get_session_in_own_task(pool, "s1", "t1", {"transport": "stdio", "command": "x", "args": []})
         await _get_session_in_own_task(pool, "s2", "t2", {"transport": "stdio", "command": "x", "args": []})
 
-    # close_all runs in this task, which is *not* the task that entered either
-    # session. The owner task must perform __aexit__ so each CM closes cleanly.
+    # 任务 close_all 运行， 而不是 * 进入任一会话的任务。
+    # 主人任务必须执行出。 因此， 每个任务 CM 都完好地结束。
     await pool.close_all()
 
     assert all(cm.closed for cm in cms)
@@ -2041,8 +2041,8 @@ async def test_lru_eviction_does_not_cross_tasks():
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
         await _get_session_in_own_task(pool, "s", "t1", {"transport": "stdio", "command": "x", "args": []})
         await _get_session_in_own_task(pool, "s", "t2", {"transport": "stdio", "command": "x", "args": []})
-        # Adding t3 evicts t1 — its own owner task must run __aexit__, even
-        # though the eviction is driven from t3's get_session call.
+        # 加上t3驱逐t1——它自己的所有者任务必须运行_aexit_,
+        # 尽管驱逐是T3( get_session 的来电所驱动。
         await _get_session_in_own_task(pool, "s", "t3", {"transport": "stdio", "command": "x", "args": []})
 
     assert cms[0].closed is True
@@ -2063,12 +2063,12 @@ def test_close_all_sync_across_loops_does_not_cross_tasks():
         return cm
 
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
-        # Simulate the sync-tool path: a session created inside one short-lived
-        # event loop, then a second one in a different loop.
+        # 模拟同步工具路径:在一个短寿命事件循环内
+        # 创建的会话，然后是另一个循环中创建的会话。
         asyncio.run(pool.get_session("s", "t1", {"transport": "stdio", "command": "x", "args": []}))
         asyncio.run(pool.get_session("s", "t2", {"transport": "stdio", "command": "x", "args": []}))
 
-    # The owning loops are already closed; close_all_sync must not raise.
+    # 自有回路已经关闭。 close_all_sync 不得起步。
     pool.close_all_sync()
 
     assert len(pool._entries) == 0
@@ -2085,13 +2085,13 @@ def test_owner_loop_shutdown_retires_session_records():
         return cm
 
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
-        # First session created in a throwaway loop that is torn down by
-        # asyncio.run (mirrors the sync-tool path). asyncio.run cancels the
-        # pending owner task and runs its __aexit__ on the same loop.
+        # 第一会话是在被 asyncio.run 撕下( 模仿同步工
+        # 具路径) 的丢弃回回路中创建的 asyncio.run
+        # 取消待定的主人任务， 并在同回路运行 __ aexit_。
         asyncio.run(pool.get_session("s", "t1", {"transport": "stdio", "command": "x", "args": []}))
         assert not pool._entries
 
-        # A fresh loop creates a session without retaining its predecessor.
+        # 新的循环创建一个会话而不保留其前身。
         session = asyncio.run(pool.get_session("s", "t1", {"transport": "stdio", "command": "x", "args": []}))
 
     assert session is not None
@@ -2144,15 +2144,15 @@ async def test_get_session_cancelled_while_initializing_does_not_leak():
 
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
         call = asyncio.create_task(pool.get_session("s", "t1", {"transport": "stdio", "command": "x", "args": []}))
-        # Let the owner task enter the CM and reach the blocking initialize().
+        # 让所有者任务输入 CM 并到达被屏蔽的初始化 ()。
         await asyncio.sleep(0.01)
         call.cancel()
         with pytest.raises(asyncio.CancelledError):
             await call
 
-        # Release initialize() so the owner task can finish its shutdown path.
+        # 释放初始化(), 以便所有者任务能够完成关闭路径。
         gate.set()
-        # Give the owner task a chance to run __aexit__ and complete.
+        # 给业主一个运行机会 Exit 完成。
         for _ in range(10):
             if cms and cms[0].closed:
                 break
@@ -2183,9 +2183,9 @@ async def test_get_session_cancelled_during_eviction_teardown_does_not_leak():
     pool = MCPSessionPool()
     pool.MAX_SESSIONS = 1
 
-    # A pre-registered LRU victim whose teardown hangs (wedged server): the
-    # creator parks in Phase 2 awaiting it, so the cancel below is guaranteed
-    # to land between publishing the in-flight record and Phase 3.
+    # 预注册 LRU 被害者被撕毁被吊死(被绑的服务
+    # 器):第2阶段等待的创作者公园，因此以下被取
+    # 消的被保证会在发布飞行记录和第3阶段之间着陆。
     victim_hang = asyncio.Event()
 
     async def victim_owner() -> None:
@@ -2207,8 +2207,8 @@ async def test_get_session_cancelled_during_eviction_teardown_does_not_leak():
     try:
         with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
             call = asyncio.create_task(pool.get_session("srv", "scope-2", {"transport": "stdio", "command": "x", "args": []}))
-            # The creator publishes its in-flight record before awaiting the
-            # hung victim, so this is deterministic.
+            # 创作者在等待被绞死的受害者之前公
+            # 布其飞行记录，所以这是决定性的。
             for _ in range(100):
                 if ("srv", "scope-2") in {k[:2] for k in pool._inflight}:
                     break
@@ -2217,14 +2217,14 @@ async def test_get_session_cancelled_during_eviction_teardown_does_not_leak():
             await asyncio.sleep(0.02)
 
             call.cancel()
-            # On the bug, the caller's cancellation is swallowed by the
-            # eviction teardown and the task never finishes; the shield keeps
-            # the timeout from cancelling it so the hang is observable.
+            # 在bug上，被拆迁被撕毁并任务永远
+            # 无法完成而吞噬了呼叫者的取消。盾牌保
+            # 持了取消的超时，因此可以观察到吊。
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(asyncio.shield(call), timeout=5.0)
 
-        # The orphaned owner must have been torn down: its __aexit__ ran even
-        # though initialize() was never released.
+        # 孤儿的主人一定是被撕毁的:即使初始
+        # 化()从未被释放，其出狱的....
         for _ in range(50):
             if cms and cms[0].closed:
                 break
@@ -2262,9 +2262,9 @@ async def test_cancelled_creator_does_not_close_session_held_by_joiner():
     pool = MCPSessionPool()
     pool.MAX_SESSIONS = 1
 
-    # A pre-registered LRU victim whose teardown hangs: the creator parks in
-    # Phase 2 awaiting it, so the cancel below lands while the creator is
-    # between publishing the in-flight record and awaiting ready.
+    # 被事先登记的 LRU 被害者被撕毁被吊:第2阶
+    # 段的创作者公园等待被吊死，因此被吊死后的土地被
+    # 吊死，而创作者则在发布飞行记录和等待准备之间。
     victim_hang = asyncio.Event()
 
     async def victim_owner() -> None:
@@ -2287,25 +2287,25 @@ async def test_cancelled_creator_does_not_close_session_held_by_joiner():
         with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
             conn = {"transport": "stdio", "command": "x", "args": []}
             creator = asyncio.create_task(pool.get_session("srv", "scope-2", conn))
-            # The creator publishes its in-flight record before awaiting the
-            # hung victim, so this is deterministic.
+            # 创作者在等待被绞死的受害者之前公
+            # 布其飞行记录，所以这是决定性的。
             for _ in range(100):
                 if ("srv", "scope-2") in {k[:2] for k in pool._inflight}:
                     break
                 await asyncio.sleep(0.01)
             assert ("srv", "scope-2") in {k[:2] for k in pool._inflight}
 
-            # The owner finishes initialize() and commits while its creator is
-            # still parked on the victim's teardown. The second caller then
-            # receives the initialized session (Phase 2b before this fix, the
-            # _entries fast path after) — either way it now holds it.
+            # 拥有者在创作者仍然停在受害者被撕毁时完成初
+            # 始化()并做出承诺。第二位呼叫者随后收到初
+            # 始化的会话(第2b阶段之前，第_entries
+            # 个快速路径之后)——无论是现在还是现在。
             gate.set()
             joiner = asyncio.create_task(pool.get_session("srv", "scope-2", conn))
             session = await asyncio.wait_for(asyncio.shield(joiner), timeout=5.0)
             assert cms, "owner task must have been created"
 
-            # On the bug, this unwind unconditionally shut the owner down even
-            # though a joiner held the session: __aexit__ ran underneath it.
+            # 虽有加入者举办会话
+            # :_aexit_跑到下方去。
             creator.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(asyncio.shield(creator), timeout=5.0)
@@ -2316,7 +2316,7 @@ async def test_cancelled_creator_does_not_close_session_held_by_joiner():
             assert pool._entries[("srv", "scope-2", asyncio.get_running_loop(), "deployment")][0] is session, "the joiner's session must be the registered one"
             assert ("srv", "scope-2") not in {k[:2] for k in pool._inflight}
 
-        # Cleanup: close the pool so the parked owner finishes deterministically.
+        # 清理:关闭游泳池，让停靠的车主定下来。
         await pool.close_all()
         for _ in range(100):
             if cms[0].closed:
@@ -2365,12 +2365,12 @@ async def test_joiner_follows_creation_outcome_when_creator_is_cancelled():
             await asyncio.sleep(0.01)
         assert ("s", "same") in {k[:2] for k in pool._inflight}
 
-        # Second caller joins the in-flight creation instead of duplicating it.
+        # 第二通呼机加入飞行中创造，而不是重复。
         joiner = asyncio.create_task(pool.get_session("s", "same", conn))
         await asyncio.sleep(0.01)
 
-        # The creator is cancelled mid-init: the creation aborts, and the
-        # joiner must observe that outcome rather than succeed or hang.
+        # 创作者被取消中init:创作中止，加
+        # 盟者必须观察这个结果而不是成功或被吊。
         creator.cancel()
         with pytest.raises(asyncio.CancelledError):
             await creator
@@ -2419,8 +2419,8 @@ async def test_eviction_teardown_completes_normally_then_session_is_returned():
 
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
         first = await pool.get_session("s", "t1", {"transport": "stdio", "command": "x", "args": []})
-        # Pool is full (1): this call evicts t1 through Phase 2 and then
-        # returns the fresh session through Phase 3/4.
+        # Pool为满分(1):此调用将t1驱逐至
+        # 第2阶段后再通过第3/4阶段返回新鲜会话。
         second = await pool.get_session("s", "t2", {"transport": "stdio", "command": "x", "args": []})
 
     assert first is not second
@@ -2444,7 +2444,7 @@ async def test_close_scope_does_not_cancel_owner_already_unwinding_in_aexit():
 
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
         call = asyncio.create_task(pool.get_session("s", "t1", {"transport": "stdio", "command": "x", "args": []}))
-        # Wait until the owner failed initialize() and entered its slow __aexit__.
+        # 等待到所有者初始化失败( ) 并进入其慢_ aexit_。
         for _ in range(100):
             if cms and cms[0].exit_started:
                 break
@@ -2467,7 +2467,7 @@ async def test_cancelling_close_scope_does_not_strand_other_removed_owners():
     pool = MCPSessionPool()
     loop = asyncio.get_running_loop()
 
-    first_hang = asyncio.Event()  # first owner's slow teardown stand-in
+    first_hang = asyncio.Event()  # 第一车主的慢速拆卸站立
     first_close = asyncio.Event()
     second_close = asyncio.Event()
     second_done = asyncio.Event()
@@ -2486,7 +2486,7 @@ async def test_cancelling_close_scope_does_not_strand_other_removed_owners():
     pool._entries[("s2", "scope", asyncio.get_running_loop(), "deployment")] = (MagicMock(), loop, second_task, second_close)
 
     closer = asyncio.create_task(pool.close_scope("scope"))
-    # Let the closer reach its teardown await (both signals are already out).
+    # 更接近的,
     for _ in range(100):
         if first_close.is_set() and second_close.is_set():
             break
@@ -2541,9 +2541,9 @@ async def test_owner_mid_aexit_survives_gc_after_closer_cancellation():
 
         async def __aexit__(self, *args):
             self.exit_started = True
-            # An orphaned future: nothing external references it, so the
-            # awaiting owner forms a collectable cycle once no strong root
-            # holds the reaper.
+            # 孤寡的未来:没有外部参考，所以等
+            # 待的主人一旦没有坚固的根子来支
+            # 撑收割者，就形成了可收割的循环。
             await asyncio.get_running_loop().create_future()
             self.closed = True
 
@@ -2577,15 +2577,15 @@ async def test_owner_mid_aexit_survives_gc_after_closer_cancellation():
     await scen
     del scen
 
-    # Drop every remaining strong root and force collection: the registry
-    # entry is gone (close_scope popped it), the scenario task and its
-    # frames are gone, and the only thing that may keep the teardown alive
-    # is the retained reaper.
+    # 放下所剩的每个强根并强制收集:注册
+    # 记录已去 close_scope 被
+    # 弹出，情景任务及其框架已去，唯一能
+    # 使被撕裂者活命的就是被留存的收割者。
     gc.collect()
 
     assert cm_weak() is not None, "owner mid-__aexit__ must survive GC while teardown is pending"
 
-    # Cleanup: cancel the surviving owner/reaper tasks.
+    # 清理:取消幸存的拥有者/获取者任务。
     for t in [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and ("_run_session" in str(t.get_coro()) or "_reap" in str(t.get_coro()))]:
         t.cancel()
     await asyncio.sleep(0)
@@ -2678,14 +2678,14 @@ async def test_queued_cancel_rechecks_failure_on_owning_loop():
     proxy = _DelayedLoop(loop2)
     pool._inflight[("s", "t1", proxy, "deployment")] = (proxy, holder["ready"], holder["task"], holder["close_evt"])
 
-    # Snapshot moment: the owner has NOT failed yet. close_scope's signal phase
-    # queues the (guarded) cancellation into the holding proxy; its await phase
-    # takes the idle branch and returns.
+    # 快照瞬间: 主人已经 NOT 失败了。
+    # close_scope 的信号相将( 守护) 取
+    # 消排入控件代理。 它的等待相接闲分行并返回。
     proxy.hold = True
     await pool.close_scope("t1")
     assert pool._inflight == {}
 
-    # The owner now fails on its own loop and parks inside the gated __aexit__.
+    # 车主现在在自己的圈子上失败，在出站口内停车。
     loop2.call_soon_threadsafe(holder["release"].set)
     for _ in range(400):
         if cm.exit_started:
@@ -2693,12 +2693,12 @@ async def test_queued_cancel_rechecks_failure_on_owning_loop():
         await asyncio.sleep(0.005)
     assert cm.exit_started, "owner must enter its gated __aexit__ before the cancel is delivered"
 
-    # Deliver the held cancellation — this is the stale-snapshot catch-up the
-    # on-owning-loop recheck must neutralize.
+    # 完成被取消的任务——这是Stale-snapshot
+    # 的追赶，即必须取消对自有的再检查。
     proxy.hold = False
     proxy.flush()
 
-    # Let the exit finish: the delivered cancel must have been skipped.
+    # 让出口结束: 已发送的取消必须已跳过。
     loop2.call_soon_threadsafe(gate2.set)
     for _ in range(400):
         if cm.closed:
@@ -2734,7 +2734,7 @@ class _InitFailCm:
 
     async def __aexit__(self, *args):
         self.exit_started = True
-        # Yield control so a buggy double-cancel would interrupt us here.
+        # 控制一下，这样一双节奏就打断我们
         await asyncio.sleep(0.02)
         self.closed = True
         return False
@@ -2783,12 +2783,12 @@ async def test_concurrent_get_session_same_key_creates_single_session():
         conn = {"transport": "stdio", "command": "x", "args": []}
         t1 = asyncio.create_task(pool.get_session("s", "same", conn))
         t2 = asyncio.create_task(pool.get_session("s", "same", conn))
-        # Let both calls pass Phase 1 and reach the (gated) initialize().
+        # 双方通过第一阶段并到达(gated)初始化(.
         await asyncio.sleep(0.02)
         gate.set()
         s1, s2 = await asyncio.gather(t1, t2)
 
-    # Only one CM/session created, both callers got the same object.
+    # 只有一 CM /会话创建，两个呼叫者都得到了相同的对象。
     assert len(cms) == 1, "concurrent same-key calls must not create duplicate sessions"
     assert s1 is s2
     assert len(pool._entries) == 1
@@ -2815,18 +2815,18 @@ async def test_close_all_during_in_flight_creation_does_not_resurrect_session():
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
         conn = {"transport": "stdio", "command": "x", "args": []}
         call = asyncio.create_task(pool.get_session("s", "t1", conn))
-        # Let the owner task enter the CM and reach the blocking initialize().
+        # 让所有者任务输入 CM 并到达被屏蔽的初始化 ()。
         await asyncio.sleep(0.01)
         assert ("s", "t1") in {k[:2] for k in pool._inflight}
 
-        # Close everything while the creation is still in-flight.
+        # 关闭一切的同时，创造还在飞行中。
         await pool.close_all()
 
-        # The in-flight creation must be gone, not promoted to an entry.
+        # 飞行中创造的必须去掉，而不是晋升为入会。
         assert len(pool._inflight) == 0
         assert len(pool._entries) == 0
 
-        # Even if the gate is released afterwards, nothing must come back.
+        # 即使门在之后被放出， 任何东西都回不来。
         gate.set()
         with pytest.raises(asyncio.CancelledError):
             await call
@@ -2861,12 +2861,12 @@ def test_sequential_thread_loops_create_independent_sessions():
             errors.append(e)
 
     with patch("langchain_mcp_adapters.sessions.create_session", side_effect=make_cm):
-        # First loop creates a session, then asyncio.run tears its owner down.
+        # 第一回循环会生成一个会话，然后 asyncio.run 会撕裂它的主人。
         t1 = threading.Thread(target=run_in_own_loop)
         t1.start()
         t1.join()
 
-        # The second loop requests the same server/scope independently.
+        # 第二回循环独立请求同一服务器/镜像。
         t2 = threading.Thread(target=run_in_own_loop)
         t2.start()
         t2.join()
@@ -2894,7 +2894,7 @@ def test_cross_loop_caller_does_not_cancel_live_in_flight_owner():
             return session
 
         async def _initialize(self):
-            # Block until released, simulating a slow/stuck server handshake.
+            # 屏蔽到发布，模拟一个慢/慢服务器握手。
             while not first_gate.is_set():
                 await asyncio.sleep(0.005)
 
@@ -2935,7 +2935,7 @@ def test_cross_loop_caller_does_not_cancel_live_in_flight_owner():
         tb.start()
         tb.join(3)
 
-        # B must complete without depending on A's blocked initialize().
+        # B必须完成，而不能取决于A被屏蔽的初始化().
         assert not tb.is_alive(), "foreign-loop request B must not hang"
         try:
             assert ta.is_alive(), "B must not cancel A's live handshake"
@@ -2989,7 +2989,7 @@ async def test_close_all_sync_from_running_loop_does_not_wait_on_itself():
 
 
 # ---------------------------------------------------------------------------
-# reset_mcp_tools_cache deadlock regression
+# reset_mcp_tools_cache 僵局倒退
 # ---------------------------------------------------------------------------
 
 
@@ -3033,12 +3033,12 @@ def test_reset_mcp_tools_cache_from_running_loop_is_bounded():
 
     async def scenario():
         pool = get_session_pool()
-        # Entry owned by THIS loop — the deadlock-prone case.
+        # 由 THIS 回环所拥有——"易陷入僵局"案。
         await pool.get_session("s", "t1", conn)
-        # Synchronous call: asyncio.get_running_loop() succeeds inside it, so
-        # it takes the "running loop" branch in reset_mcp_tools_cache().
+        # 同步调用: asyncio.get_running_loop ()成功入内，
+        # 因此取取"跑出回路"分行于 reset_mcp_tools_cache (.
         reset_mcp_tools_cache()
-        # Signal-only teardown completes once the loop regains control.
+        # 一旦回路恢复控制，只信号的拆解就完成。
         await asyncio.sleep(0.05)
 
     def run():
@@ -3055,7 +3055,7 @@ def test_reset_mcp_tools_cache_from_running_loop_is_bounded():
 
 
 # ---------------------------------------------------------------------------
-# get_mcp_tools: routing when one server name is a prefix of another
+# get_mcp_tools:当一个服务器名称是另一个服务器的前缀时的路由
 # ---------------------------------------------------------------------------
 
 
@@ -3111,8 +3111,8 @@ async def test_mcp_tools_routed_to_source_server_with_prefix_overlap():
         }
     )
 
-    # `web` is inserted before `web_scraper`, so a first-prefix-match mis-routes
-    # `web_scraper_search` to `web`.
+    # `web` 被插入到 `web_scraper` 之前，所以是一首前缀
+    # 相配的错行道 `web_scraper_search` 到 `web`.
     servers_config = {
         "web": {"transport": "stdio", "command": "npx", "args": ["web"]},
         "web_scraper": {"transport": "stdio", "command": "npx", "args": ["scraper"]},

@@ -115,8 +115,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
     useState<SettingsSection>(defaultSection);
 
   useEffect(() => {
-    // When opening the dialog, ensure the active section follows the caller's intent.
-    // This allows triggers like "About" to open the dialog directly on that page.
+    // 打开对话框时， 确保活动部分遵循呼叫者的意向。
+    // 这样可以让像"About"这样的触发器直接打开该页面上的对话。
     if (dialogProps.open) {
       setActiveSection(defaultSection);
     }
@@ -161,9 +161,9 @@ export function SettingsDialog(props: SettingsDialogProps) {
       },
       { id: "about", label: t.settings.sections.about, icon: InfoIcon },
     ];
-    // User management is meaningless (and confusing) for non-admins, so the
-    // entry point itself is hidden; the page still guards independently in
-    // case a stale dialog store ever activates the section.
+    // 用户管理对于非管理员来说是毫无意义(并令人困惑)
+    // 的，所以入口本身被隐藏。页面仍然独立地守护，以防
+    // 一个 stale 对话框商店曾经激活过这个区域。
     if (isAdmin) {
       items.splice(1, 0, {
         id: "users",
@@ -184,11 +184,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
     t.settings.sections.notification,
     t.settings.sections.about,
   ]);
-  // A `?settings=<section>` deep link (or a stale dialog store) can activate
-  // a section this user's nav does not offer — e.g. user management for a
-  // non-admin — so fall back to the first available section instead of
-  // rendering a panel with no highlighted entry. The base list above is
-  // non-empty, so the fallback itself always resolves.
+  // A `?settings=<section>` 深链接
+  // (或 stale 对话框商店) 可以激活此用户的导航不
+  // 提供的一款—— e.g. 非管理员用户管理—— 因此回到
+  // 第一个可用的一款，而不是渲染出一个没有突出显示的条目的
+  // 面板。 上面的基数列表是非空的，所以回退本身总是解决。
   const activeId = sections.some((section) => section.id === activeSection)
     ? activeSection
     : sections[0]!.id;

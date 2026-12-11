@@ -22,11 +22,11 @@ import { cn } from "@/lib/utils";
 import { taskPagePath } from "./scheduled-task-card";
 
 /**
- * Zone a run's time is shown in, by the same rule as the tasks page
- * (`displayTimeZone`): interval tasks read in the viewer's zone (a chat may
- * have stored the placeholder "UTC"); every other task uses its own zone.
- * Launches recorded before the origin carried the schedule type fall back to
- * treating "UTC" as the placeholder.
+ * 分区一跑的时间以相同规则显示在任务页 `displayTimeZone`:
+ * 在取景者区域所读取的间隔任务(聊天可
+ * 能存储了占位符" UTC ");其他任务都使用自有区域。
+ * 在原产地携带排程型号之前记录的发射装置，
+ * 又回到 " UTC " 的占位位置。
  */
 function originTimeZone(origin: ScheduledOrigin): string {
   if (origin.schedule_type) {
@@ -41,11 +41,11 @@ function originTimeZone(origin: ScheduledOrigin): string {
 }
 
 /**
- * The automatic prompt of a scheduled or trial run (mockup m3): one header
- * line naming the task, the run and its time, and the task instructions in a
- * collapsed line. It renders the user-language parts from the launch origin,
- * never the launched message text, which also holds host-written English
- * (the stop-rule paragraph and the notes wrapper). Not editable.
+ * 自动提示预定运行或试运行( mockup m3)
+ * : 一条标题线， 命名任务、 运行和时间， 以
+ * 及崩溃行中的任务指令。 它使用户语言部分从发射
+ * 源开始， 永远不要发布消息文本， 也持有主机写出
+ * 英语( 停止规则段落和说明包装)。 不可编辑。
  */
 export function ScheduledRunPrompt({
   origin,

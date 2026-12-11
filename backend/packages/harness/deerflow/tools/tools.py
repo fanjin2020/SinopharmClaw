@@ -38,7 +38,7 @@ BUILTIN_TOOLS = [
 
 SUBAGENT_TOOLS = [
     task_tool,
-    # task_status_tool is no longer exposed to LLM (backend handles polling internally)
+    # task_status_tool 不再接触 LLM (后端处理内部投票)
 ]
 
 
@@ -143,29 +143,29 @@ def get_available_tools(
     """
     config = app_config or get_app_config()
     tool_configs = [tool for tool in config.tools if groups is None or tool.group in groups]
-    # These operations are assembled from the host grant below. Registering a
-    # tool path in YAML cannot widen that grant or its interaction mode.
+    # 这些行动从下面的东道方赠款中集合起来。 在 YAML
+    # 中注册一个工具路径无法扩大该赠款或其互动模式。
     tool_configs = [tool for tool in tool_configs if tool.use not in {"deerflow.tools.scheduled_tasks:schedule_task", "deerflow.tools.scheduled_tasks:stop_scheduled_task"}]
     if not include_conversation_reader:
         tool_configs = [tool for tool in tool_configs if tool.use != CONVERSATION_TOOL_USE]
 
-    # Knowledge tools are opt-in as a group. Provider connection and retrieval
-    # settings live on each tool entry; the generic capability flag controls
-    # whether the group is exposed at all.
+    # 知识工具是作为一个组进行选择的。 提供
+    # 方连接和检索设置在每一个工具条目上进
+    # 行直播。通用能力旗控制该组是否被曝光。
     knowledge_base_config = getattr(config, "knowledge_base", None)
     if not getattr(knowledge_base_config, "enabled", False):
         tool_configs = [tool for tool in tool_configs if tool.group != "knowledge"]
 
-    # Do not expose host bash by default when LocalSandboxProvider is active.
+    # 默认情况下不要曝光主机的出击 LocalSandboxProvider。
     if not is_host_bash_allowed(config):
         tool_configs = [tool for tool in tool_configs if not _is_host_bash_tool(tool)]
 
     loaded_tools_raw = [(cfg, resolve_variable(cfg.use, BaseTool)) for cfg in tool_configs]
 
-    # Warn when the config ``name`` field and the tool object's ``.name``
-    # attribute diverge — this mismatch is the root cause of issue #1803 where
-    # the LLM receives one name in its tool schema but the runtime router
-    # recognises a different name, producing "not a valid tool" errors.
+    # 当配置 ``name`` 字段和工具对象 ``.name``
+    # 属性存在差异时警告——这种不匹配是问题的根源#
+    # 1803,其中 LLM 在工具的图中收到一个名称，而运行时
+    # 路由器则承认了不同的名称，产生了"不是有效的工具"错误。
     for cfg, loaded in loaded_tools_raw:
         if cfg.name != loaded.name:
             logger.warning(
@@ -177,7 +177,7 @@ def get_available_tools(
 
     loaded_tools = [_ensure_sync_invocable_tool(t) for _, t in loaded_tools_raw]
 
-    # Conditionally add tools based on config
+    # 基于配置条件的附加工具
     builtin_tools = BUILTIN_TOOLS.copy()
     if scheduler_tools_enabled(config) and is_scheduler_capability(scheduler_capability):
         from deerflow.tools.scheduled_tasks import schedule_task, stop_scheduled_task
@@ -193,7 +193,7 @@ def get_available_tools(
 
         builtin_tools.append(skill_manage_tool)
 
-    # Add subagent tools only if enabled via runtime parameter
+    # 仅在通过运行时参数启用时添加子智能体工具
     if subagent_enabled:
         builtin_tools.extend(SUBAGENT_TOOLS)
         if is_subagent_batch_runtime_available():
@@ -203,28 +203,28 @@ def get_available_tools(
             builtin_tools.extend(bind_batch_tools(submitter_provider=get_subagent_batch_submitter, app_config=config))
         logger.info("Including native subagent tools")
 
-    # If no model_name specified, use the first model (default)
+    # 如果未指定 model_name,请使用第一个模型(默认)
     if model_name is None and config.models:
         model_name = config.models[0].name
 
-    # Add view_image_tool only if the model supports vision
+    # 仅在模型支持视觉时添加 view_image_tool
     model_config = config.get_model_config(model_name) if model_name else None
     builtin_tools.append(build_inspect_run_status_tool(context_window=model_config.context_window if model_config else None))
     if model_config is not None and model_config.supports_vision:
         builtin_tools.append(view_image_tool)
         logger.info(f"Including view_image_tool for model '{model_name}' (supports_vision=True)")
 
-    # Annotate write_file with the constructed model's effective output budget so the
-    # model does not assume the 80 KB streaming ceiling is the practical limit
-    # for a single completion. The tool is cloned to avoid mutating the
-    # module-level singleton in-place across assemblies or leaking guidance to
-    # models configured without max_tokens.
+    # 注释 write_file 与已建模型的有
+    # 效出产预算相配合，因此模型不假设80 KB
+    # 流出上限是单个完成的实际限制，该工具被克隆
+    # 以避免模块级单子在位时在组件间发生突变或向未
+    # 配置的模型泄露指向 max_tokens.
     max_tokens = _extract_max_tokens(chat_model if chat_model is not None else model_config)
     if max_tokens is not None:
         try:
             safe_chars = int(max_tokens * 3 * 0.7)
         except OverflowError:
-            # Even finite caps can be too large for this optional estimate.
+            # 即使是有限度的盖子，对于这个可选估计来说也可能太大。
             pass
         else:
             budget_note = (
@@ -243,11 +243,11 @@ def get_available_tools(
                 for tool in loaded_tools
             ]
 
-    # Get cached MCP tools if enabled
-    # NOTE: We use ExtensionsConfig.from_file() instead of config.extensions
-    # to always read the latest configuration from disk. This ensures that changes
-    # made through the Gateway API (which runs in a separate process) are immediately
-    # reflected when loading MCP tools.
+    # 如果启用， 获取缓存工具 MCP
+    # NOTE: 我们用 ExtensionsConfig.from_file
+    # () 而不是 config.extensions 来读取最
+    # 新的配置。这可以确保通过磁盘进行的修改网关 API (在单
+    # 独的进程中运行)在加载时立即被反映 MCP 工具。 工具。。
     mcp_tools = []
     if include_mcp:
         try:
@@ -257,9 +257,9 @@ def get_available_tools(
             try:
                 extensions_config = ExtensionsConfig.from_file()
             except Exception as exc:
-                # Only this call carries the resolved-credential risk:
-                # from_file() resolves $VAR values before validation, so a
-                # ValidationError message can embed secrets. Log the type only.
+                # 只有这一电话才有确定性风险:
+                # from_file() 决定 $VAR 验证前的值，所以
+                # ValidationError 消息可以隐藏秘密。只记录类型。
                 logger.error("Failed to load MCP extensions config (%s)", type(exc).__name__)
             else:
                 if extensions_config.get_enabled_mcp_servers():
@@ -267,33 +267,33 @@ def get_available_tools(
                     if mcp_tools:
                         logger.info(f"Using {len(mcp_tools)} cached MCP tool(s)")
 
-                        # Tag MCP-sourced tools so deferred-tool assembly at each
-                        # agent construction site can identify them. Lead agents
-                        # assemble their full configured MCP catalog; subagents
-                        # may pass an already filtered list reflecting their own
-                        # tool configuration and authorization.
+                        # Tag MCP - 源工具， 在每个智能体建
+                        # 筑工地上如此被推迟的工具组装， 都可以识别
+                        # 它们。 Lead 智能体组装了完整的配置
+                        # MCP 目录。 子智能体可能会通过一个已经过
+                        # 滤过的列表， 反映他们自己的工具配置和授权。
                         for t in mcp_tools:
                             tag_mcp_tool(t)
                 else:
-                    # A change that disables the last MCP server must still retire
-                    # the previously initialized cache and its pooled sessions.
-                    # This never initializes tools: a process that never initialized
-                    # MCP pays no config-hashing or discovery cost, while one that
-                    # did still checks the existing cache for staleness.
+                    # 禁用上一个服务器 MCP 的更改必须仍
+                    # 然保留先前已初始化的缓存及其集合会话。
+                    # 这从未初始化工具:一个从未初始化 MCP
+                    # 的过程，没有支付配置-显示或发现
+                    # 成本，而一个仍然检查了已有缓存的滞胀。
                     refresh_mcp_cache_if_active()
                 from deerflow.mcp.user_tools import get_user_mcp_tools
 
                 try:
                     personal_tools, personal_config = get_user_mcp_tools()
                 except Exception as exc:
-                    # Invalid personal credentials must neither be logged nor
-                    # bypass explicit selection of the platform tools.
+                    # 无效的个人凭据不得登录，也
+                    # 不得绕过平台工具的明确选择。
                     logger.warning("Could not load personal MCP tools (%s)", type(exc).__name__)
                     personal_tools, personal_config = [], ExtensionsConfig()
                 colliding_names = extensions_config.mcp_servers.keys() & personal_config.mcp_servers.keys()
                 if colliding_names:
-                    # A deployment name can match a generated personal runtime
-                    # name. Keep only the deployment tool and its routing metadata.
+                    # 部署名称可以匹配生成的个人运行时名
+                    # 称。只保留部署工具及其路由元数据。
                     logger.warning("Skipping personal MCP tools with deployment name collisions: %s", sorted(colliding_names))
                     personal_tools = [tool for tool in personal_tools if (source := get_mcp_source(tool)) and source["server_name"] not in colliding_names]
                     available_servers = {name: server for name, server in personal_config.mcp_servers.items() if name not in colliding_names}
@@ -307,11 +307,11 @@ def get_available_tools(
         except ImportError:
             logger.warning("MCP module not available. Install 'langchain-mcp-adapters' package to enable MCP tools.")
         except Exception:
-            # Tool caching, pool cleanup and plugin filtering raise ordinary
-            # exceptions whose messages are safe and needed for debugging.
+            # 工具缓存，池清理和插件过滤会提出普
+            # 通例外，其消息安全，且需要用于调试。
             logger.exception("Failed to get cached MCP tools")
 
-    # Add invoke_acp_agent tool if any ACP agents are configured
+    # 添加 invoke_acp_agent 工具(如果有的话) ACP 智能体
     acp_tools: list[BaseTool] = []
     try:
         from deerflow.tools.builtins.invoke_acp_agent_tool import build_invoke_acp_agent_tool
@@ -330,15 +330,15 @@ def get_available_tools(
 
     logger.info(f"Total tools loaded: {len(loaded_tools)}, built-in tools: {len(builtin_tools)}, MCP tools: {len(mcp_tools)}, ACP tools: {len(acp_tools)}")
 
-    # Deduplicate by tool name — config-loaded tools take priority, followed by
-    # built-ins, MCP tools, and ACP tools.  Duplicate names cause the LLM to
-    # receive ambiguous or concatenated function schemas (issue #1803).
+    # 由工具名来进行复制——配置后装入的工具优先，然后是内
+    # 置工具 MCP 和 ACP 工具。 复制后名导致
+    # LLM 接收了模糊或被调谐的函数计(问题#1803.
     from deerflow.extensions import get_agent_build_extensions
     from deerflow.extensions.plugin_tools import build_plugin_tools
 
     ordinary_tools = loaded_tools + builtin_tools + mcp_tools + acp_tools
-    # Keep plugin-vs-plugin validation strict. Host/plugin collisions use the
-    # ordinary-first deduplication below, without dropping unrelated tools.
+    # 保持插件- vs- 插件验证严格。 主机/ 插件相撞
+    # 使用下面的普通- 第一种分解， 而不丢弃不相关的工具。
     plugin_tools = build_plugin_tools(extensions if extensions is not None else get_agent_build_extensions(), groups=groups)
     all_tools = [_ensure_sync_invocable_tool(t) for t in ordinary_tools + plugin_tools]
     seen_names: set[str] = set()

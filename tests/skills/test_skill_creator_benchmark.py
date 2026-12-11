@@ -352,7 +352,7 @@ def test_unreadable_timing_warns_and_keeps_fallback_and_other_runs(
         timing={"total_tokens": 0, "total_duration_seconds": 25.0},
         config="without_skill",
     )
-    # Inject access failures without relying on OS permissions or the test user's UID.
+    # 注入访问失败，无需依赖 OS 权限或测试用户 UID.
     if operation == "open":
         original_open = builtins.open
 

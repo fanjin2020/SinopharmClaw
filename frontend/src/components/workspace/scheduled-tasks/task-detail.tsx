@@ -96,7 +96,7 @@ const TERMINAL: ReadonlySet<ScheduledTask["status"]> = new Set([
   "cancelled",
 ]);
 
-/** The "Runs" status line: next run, running now, paused or finished. */
+/** "跑"状态行:下行，即跑即跑，暂停或完成。 */
 export function nextRunLine(
   task: ScheduledTask,
   t: Translations,
@@ -138,8 +138,8 @@ export function nextRunLine(
 }
 
 /**
- * The "Stops when" lines: the user's stop condition (with when it was met),
- * else what ends the task; then the safety cap with runs used.
+ * "停止时"行:用户的停止条件(与满足
+ * 时),否则任务结束。再用运行的安全盖。
  */
 export function stopLines(
   task: ScheduledTask,
@@ -178,7 +178,7 @@ export function stopLines(
   const secondary: string[] = [];
   let primary: string;
   if (condition) {
-    // The copy continues after the condition, so drop its own closing stop.
+    // 复制品在条件之后继续，所以放弃自己的收尾站。
     primary = fill(st.stop.pausesItself, {
       condition: condition.replace(/[\s.。;；!！]+$/u, ""),
     });
@@ -264,8 +264,8 @@ export function TaskDetail({
   const status = presentTaskStatus(task);
   const StatusIcon = status.icon;
   const actions = availableActions(task, { createBlocked });
-  // The notice describes the current pause, so it reads the newest runs
-  // whichever history page is shown.
+  // 通知描述了当前暂停，因此它读
+  // 取了历史页面显示的最新运行。
   const latestRuns = useLatestScheduledTaskRuns(task.id);
   const outcome = describeTaskOutcome(task, latestRuns);
   const schedule = describeTaskSchedule(task, locale, { time: st.time });
@@ -650,8 +650,8 @@ export function TaskDetail({
       <Section
         label={st.detail.history}
         aside={
-          // A count only when it is the whole history: a page holds at most
-          // one page of runs, so "50 runs" on page 1 would be wrong.
+          // 只有在是整个历史时才算数:一个页面最多会停
+          // 留一页跑道，因此第1页"50跑道"会出错。
           !history.isPending &&
           !history.isError &&
           history.page === 0 &&
@@ -786,10 +786,10 @@ export function TaskDetail({
 }
 
 /**
- * Whether a line-clamped element hides text, measured after layout and on
- * resize (a prompt of 60–180 characters already wraps past two lines on a
- * phone). Without layout (a hidden element, or a DOM without it) it falls
- * back to a length guess.
+ * 线条所隐藏的元素是否隐藏文字，在布局后和大小调整
+ * 时进行测量(一个60-180个字符的提示已经将两
+ * 行的字包装入电话中 )。 没有线条所隐藏的元素，
+ * 或者没有线条的 DOM,它就会回到长度猜测中去。
  */
 function useClampedOverflow(
   ref: RefObject<HTMLElement | null>,
@@ -821,7 +821,7 @@ function useClampedOverflow(
   return overflows;
 }
 
-/** A disabled menu item gets no pointer events; the tooltip hangs on a wrapper. */
+/** 被禁用的菜单项目不会获得指针事件。工具提示会被挂在包装上。 */
 function MenuItemWithReason({
   reason,
   children,

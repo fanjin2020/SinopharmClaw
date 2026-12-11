@@ -94,12 +94,12 @@ def test_confidence_policy_scores_duplicate_fact_ids_per_record() -> None:
         now=NOW,
     )
 
-    # The highest-confidence record wins even though its id repeats.
+    # 最高自信记录虽然重复了它的id,但还是获胜。
     assert [fact["id"] for fact in decision.kept] == ["dup"]
     assert decision.kept[0]["confidence"] == 0.9
     assert [item.fact_id for item in decision.evicted] == ["dup", "other"]
     assert [item.score for item in decision.evicted] == [0.1, 0.5]
-    # Public contract unchanged: scores stays keyed by fact_id (last write wins).
+    # 公共合同不变:分数按 fact_id 键(最后写成胜出)。
     assert decision.scores["dup"].value == pytest.approx(0.1)
     assert set(decision.scores) == {"dup", "other"}
 

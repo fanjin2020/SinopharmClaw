@@ -87,7 +87,7 @@ def test_wait_for_sandbox_ready_bypasses_environment_proxy_for_docker_host(monke
 
         def get(self, url: str, *, timeout: float):
             assert url == "http://host.docker.internal:8080/v1/sandbox"
-            # Ample budget remains, so the per-probe timeout clamps to the 5s ceiling.
+            # 预算仍然充裕，所以每个检测的超时夹子 5s上限。
             assert timeout == 5
             return SimpleNamespace(status_code=200)
 
@@ -220,7 +220,7 @@ def test_wait_for_sandbox_ready_times_out_on_the_monotonic_clock(monkeypatch: py
     would never reach ``timeout`` and keep polling until the scripted response
     queue is exhausted, surfacing as a hard failure instead of a hang.
     """
-    # start, loop1 top, after get1, loop2 top, after get2, loop3 top (past deadline)
+    # 启动后， 上为循环1, 后为取 1, 后为 loop2, 后为取 2, 后为 loop3 (过去截止日期)
     monotonic_values = iter([100.0, 100.1, 100.2, 100.3, 100.4, 102.5])
 
     def fake_monotonic() -> float:
@@ -229,7 +229,7 @@ def test_wait_for_sandbox_ready_times_out_on_the_monotonic_clock(monkeypatch: py
     wall = 1_000_000.0
 
     def fake_wall_time() -> float:
-        # Steps backward on every read; a wall-clock loop never reaches timeout.
+        # 每读一次都往后退一步。一个时钟环路从不达超时。
         nonlocal wall
         wall -= 1_000.0
         return wall
@@ -241,9 +241,9 @@ def test_wait_for_sandbox_ready_times_out_on_the_monotonic_clock(monkeypatch: py
 
         def __init__(self) -> None:
             self.headers: dict[str, str] = {}
-            # Exactly two "not ready" probes are scripted. The monotonic loop
-            # makes two polls before the deadline; a wall-clock loop would make a
-            # third and raise StopIteration here.
+            # 完全有两个“未准备好”的探测器被编成脚本。 单调循
+            # 环在最后期限之前进行了两次投票。一个时钟循环将产
+            # 生第三个，并在此提高 StopIteration。
             self._responses = iter([SimpleNamespace(status_code=503), SimpleNamespace(status_code=503)])
 
         def __enter__(self):
@@ -275,7 +275,7 @@ def test_wait_for_sandbox_ready_clamps_request_and_sleep_to_deadline(monkeypatch
     budget the readiness comment now promises is actually honored. Scripted
     monotonic values match ``...async_clamps_request_and_sleep_to_deadline``.
     """
-    # start, loop top, after get (503), loop top (past deadline)
+    # 启动， 循环上， 获取( 503) 后， 循环上 (过去的期限)
     monotonic_values = iter([100.0, 100.5, 101.75, 102.0])
 
     def fake_monotonic() -> float:
@@ -304,9 +304,9 @@ def test_wait_for_sandbox_ready_clamps_request_and_sleep_to_deadline(monkeypatch
     monkeypatch.setattr(readiness.time, "monotonic", fake_monotonic)
     monkeypatch.setattr(readiness.time, "sleep", lambda delay: sleeps.append(delay))
 
-    # timeout=2 -> deadline at +2. First probe sees remaining 1.5 (clamped under
-    # the 5s ceiling); the post-probe remaining is 0.25, clamping the sleep; the
-    # next loop check is exactly at the deadline and exits.
+    # 超时=2 - > 截止时间为+2. 第一探测器看到剩下
+    # 的1.5个(在5s天花板下被破解);后探测器剩下的0.25
+    # 个，夹住睡眠。下个循环检查正好在截止时间和出站时间。
     assert readiness.wait_for_sandbox_ready("http://sandbox", timeout=2) is False
     assert request_timeouts == [1.5]
     assert sleeps == [0.25]

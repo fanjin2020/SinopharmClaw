@@ -292,7 +292,7 @@ def test_missing_anchor_falls_back_and_warns():
     """A conditionally-built stack may lack the anchor. Degrading silently
     would change what the extension observes with no signal."""
     anchors = {Placement.MODEL_PHYSICAL: PlacementAnchor.of(inner_of(_Transform), innermost())}
-    stack = [_Retry(), _ToolError()]  # no _Transform
+    stack = [_Retry(), _ToolError()]  # 无_Transform
     result, _, diagnostics = inject_middlewares(
         stack,
         anchors,

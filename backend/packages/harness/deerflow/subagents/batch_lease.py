@@ -52,8 +52,8 @@ class BatchItemLease:
         if self._task is None:
             return
         cancellation: asyncio.CancelledError | None = None
-        # Never leave a renewal writing after this execution releases ownership.
-        # Database calls retain their normal connection/statement timeouts.
+        # 执行后永远不要留下续作， 释放所有权。
+        # 数据库呼叫保留正常的连接/声明超时。
         while not self._task.done():
             try:
                 await asyncio.wait({self._task})

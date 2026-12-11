@@ -87,7 +87,7 @@ class ArtifactResolutionMiddleware(AgentMiddleware[AgentState]):
             )
             return normalize_tool_result(message, tool_call_id=message.tool_call_id)
 
-        # Share resolved batch arguments for note admission only in this runtime; preserve message history.
+        # 共享已解决的批次参数， 仅在此运行时中进行备注录入。 保存信件历史。
         if request.tool_call.get("name") == "task_note" and request.runtime is not None:
             runtime = request.runtime
             message = next((message for message in reversed(runtime.state.get("messages", [])) if isinstance(message, AIMessage)), None)

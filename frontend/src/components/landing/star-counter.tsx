@@ -6,16 +6,16 @@ import { useEffect, useState } from "react";
 import { NumberTicker } from "@/components/ui/number-ticker";
 
 /**
- * Add the runtime star count to a prerendered header without a client-side token.
- * No props; hides the optional count while unavailable and cancels on unmount.
+ * 将运行时恒星计数添加到一个没有客户端代号的已提前发信头上。
+ * 没有道具。 在无法使用时隐藏可选的计数并取消在未挂载上。
  */
 export function StarCounter() {
   const [stars, setStars] = useState<number | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    // The root layout has no query provider; this one-shot decorative request
-    // leaves homepage rendering static and GitHub caching on the server.
+    // 根版式没有查询提供方。这个一发的装饰请求留下了
+    // 主页渲染静态并 GitHub 在服务器上被隐形。
     void fetch("/github-stars", { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok || response.status === 204) return;
@@ -30,7 +30,7 @@ export function StarCounter() {
         }
       })
       .catch(() => {
-        // An unavailable optional counter must not break the GitHub link.
+        // 无法使用的可选计数器不得断开 GitHub 链接。
       });
     return () => controller.abort();
   }, []);

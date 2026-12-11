@@ -155,8 +155,8 @@ async def test_interleaved_reclaim_fences_inflight_poll_and_cancel_mutations(tmp
             kwargs.update(completed_at=now)
 
     async with _pause_claim_mutation(monkeypatch, getattr(repo, operation)(task_id, **kwargs)) as (pending, resume):
-        # Advance only the claim clock, not the stale operation's completion
-        # timestamp: expiry must not reject it before the token fence is tested.
+        # 只提前支付索赔钟，而不是 Stale 业务的完
+        # 成时间戳:在测试标志性栅栏之前，过期不得拒绝。
         second = await asyncio.wait_for(claim(now=now + timedelta(seconds=61), lease_owner="worker-1", lease_seconds=60, limit=1), timeout=5)
         assert len(second) == 1
         assert second[0]["lease_token"] != first[0]["lease_token"]
@@ -165,8 +165,8 @@ async def test_interleaved_reclaim_fences_inflight_poll_and_cancel_mutations(tmp
         resume.set()
         applied = await asyncio.wait_for(pending, timeout=5)
 
-    # Check the entire row, including scheduling, errors, results and event
-    # versions, not just the new lease: stale work must have no side effects.
+    # 请检查date=中的日期值 (帮助) 整行，包括排行，出错，结果和事件版本，而
+    # 不仅仅是新租地: Stalk work must no side effect.
     assert await repo.get(task_id, user_id="user-1", thread_id="thread-1", thread_incarnation=None) == before
     assert applied is False
 
@@ -186,7 +186,7 @@ async def test_cancel_request_between_poll_claim_select_and_write_is_not_re_leas
         resume.set()
         claimed = await asyncio.wait_for(pending, timeout=5)
 
-    # The other candidate is still claimed; only the cancelled row is skipped.
+    # 另一名候选人仍然在申请中。只有被取消的行被跳过。
     assert [(row["id"], row["lease_owner"], row["poll_attempt_count"]) for row in claimed] == [("task-polled", "poller", 1)]
     assert claimed[0]["lease_token"]
     cancelled = await repo.get("task-cancelled", user_id="user-1", thread_id="thread-1", thread_incarnation=None)
@@ -208,8 +208,8 @@ async def test_poll_claim_skips_a_row_that_stops_being_claimable_after_its_selec
     claim_at = now
     if interleaving == "completed_by_previous_lease":
         previous = await repo.claim_due_tasks(now=now, lease_owner="previous", lease_seconds=60, limit=1)
-        # The previous lease has expired for the new claim, but its holder
-        # still finishes the poll it started inside the lease.
+        # 之前的租约因新索赔而到期，但其持有
+        # 人仍然完成了在租约内开始的民意调查。
         claim_at = now + timedelta(seconds=61)
 
     async with _pause_claim_mutation(monkeypatch, repo.claim_due_tasks(now=claim_at, lease_owner="poller", lease_seconds=120, limit=1)) as (pending, resume):
@@ -903,13 +903,13 @@ async def test_release_claim_after_same_worker_reclaim_cannot_clear_new_claim(tm
     claimed = await repo.claim_due_tasks(now=now, lease_owner="worker-1", lease_seconds=60, limit=10)
     old_token = claimed[0]["lease_token"]
 
-    reclaim_at = now + timedelta(seconds=61)  # after the 60s lease expires
+    reclaim_at = now + timedelta(seconds=61)  # 60年代租约期满后
     reclaimed = await repo.claim_due_tasks(now=reclaim_at, lease_owner="worker-1", lease_seconds=61, limit=10)
     assert reclaimed
     new_token = reclaimed[0]["lease_token"]
     assert new_token != old_token
 
-    # The stale release (old owner + old token) must not clear the new claim.
+    # 废发(旧有物名+旧有物名)不得清取新取。
     released = await repo.release_claim(
         "task-fence",
         lease_owner="worker-1",
@@ -1337,7 +1337,7 @@ async def test_recovered_launching_at_retry_budget_reconciles_successful_run(tmp
         now=now,
     )
 
-    # Dispatch stores the completion time, which can be later than the scan time.
+    # 调度存储完成时间，可能晚于扫描时间。
     launched = await repo.get("task-launching-success", user_id="user-1", thread_id="thread-1", thread_incarnation=None)
     assert launched is not None
     reconcile_at = datetime.fromisoformat(launched["next_notification_at"])
@@ -1850,7 +1850,7 @@ async def test_identical_attention_event_after_consumed_snapshot_is_recorded(tmp
     assert degraded["notification_status"] == "pending"
     assert degraded["event_version"] == 1
 
-    # The task recovers before the notification is claimed; the snapshot is consumed.
+    # 任务在通知被索赔之前恢复。快照被消耗。
     claimed = await repo.claim_due_tasks(now=now, lease_owner="poller", lease_seconds=60, limit=10)
     await repo.apply_snapshot(
         "task-repeat",
@@ -1875,8 +1875,8 @@ async def test_identical_attention_event_after_consumed_snapshot_is_recorded(tmp
     )
     assert consumed == []
 
-    # The identical failure recurs; the event must be recorded again, not
-    # suppressed by the consumed snapshot's fingerprint.
+    # 相同的故障会再起。事件必须再次被记录，
+    # 而不是被被被消耗的快照的指纹所压制。
     await fail_three_times()
     again = await repo.get("task-repeat", user_id="user-1", thread_id="thread-1", thread_incarnation=None)
     assert again is not None
@@ -1906,8 +1906,8 @@ async def test_interleaved_consume_preserves_a_concurrently_recorded_completion(
     now = datetime.now(UTC)
     await _create_working_task(repo, task_id="interleaved-consume", now=now)
 
-    # Record the degraded snapshot, then let the task recover so the snapshot is
-    # resolved but still pending when the claim tries to consume it.
+    # 记录退化的快照，然后让任务恢复，这样快照就
+    # 解决了，但当索赔试图消耗时，仍然悬而未决。
     for _ in range(3):
         claimed = await repo.claim_due_tasks(now=now, lease_owner="poller", lease_seconds=60, limit=10)
         await repo.release_claim(
@@ -1935,7 +1935,7 @@ async def test_interleaved_consume_preserves_a_concurrently_recorded_completion(
 
     claim_kwargs = {"lease_owner": "notifier", "lease_seconds": 60, "limit": 1, "tracking_degraded_after_errors": 3}
     async with _pause_claim_mutation(monkeypatch, repo.claim_notification_work(now=datetime.now(UTC), **claim_kwargs)) as (pending, resume):
-        # Record a real completion while the consume is paused after its SELECT.
+        # 记录一个真实的完成， 而消耗在它 SELECT 之后暂停。
         poll = await repo.claim_due_tasks(now=now, lease_owner="poller", lease_seconds=60, limit=1)
         assert await repo.apply_snapshot(
             "interleaved-consume",
@@ -1954,7 +1954,7 @@ async def test_interleaved_consume_preserves_a_concurrently_recorded_completion(
         resume.set()
         consumed = await asyncio.wait_for(pending, timeout=5)
 
-    # The paused claim consumed nothing; the completion stays claimable.
+    # 暂停的索赔没有耗用。完工仍可索赔。
     assert consumed == []
     stored = await repo.get("interleaved-consume", user_id="user-1", thread_id="thread-1", thread_incarnation=None)
     assert stored is not None

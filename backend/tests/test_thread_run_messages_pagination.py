@@ -14,7 +14,7 @@ from deerflow.runtime import END_SENTINEL, MemoryStreamBridge, RunManager
 from deerflow.runtime.runs.store.memory import MemoryRunStore
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -82,7 +82,7 @@ def _make_store_only_run_manager() -> RunManager:
 
 
 # ---------------------------------------------------------------------------
-# Tests
+# 测试
 # ---------------------------------------------------------------------------
 
 
@@ -102,7 +102,7 @@ def test_returns_paginated_envelope():
 
 def test_has_more_true_when_extra_row_returned():
     """has_more=True when event store returns limit+1 rows."""
-    # Default limit is 50; provide 51 rows
+    # 默认限制为 50; 提供51行
     rows = [_make_message(i) for i in range(1, 52)]  # 51 rows
     app = _make_app(event_store=_make_event_store(rows))
     with TestClient(app) as client:
@@ -110,7 +110,7 @@ def test_has_more_true_when_extra_row_returned():
     assert response.status_code == 200
     body = response.json()
     assert body["has_more"] is True
-    assert len(body["data"]) == 50  # trimmed to limit
+    assert len(body["data"]) == 50  # 已调整以限制
     assert [m["seq"] for m in body["data"]] == list(range(2, 52))
 
 
@@ -161,7 +161,7 @@ def test_after_seq_forwarded_to_event_store():
     event_store.list_messages_by_run.assert_awaited_once_with(
         "thread-3",
         "run-3",
-        limit=51,  # default limit(50) + 1
+        limit=51,  # 默认限制(50)+1
         before_seq=None,
         after_seq=5,
         user_id=None,
@@ -275,7 +275,7 @@ def test_list_run_messages_injects_turn_duration_only_on_last_ai():
 
     from deerflow.runtime import RunRecord
 
-    # Mock a run record that took exactly 5 seconds
+    # 模拟运行记录精确地用了5秒
     mock_run = RunRecord(
         run_id="run-1",
         thread_id="thread-1",

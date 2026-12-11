@@ -29,20 +29,20 @@ pytestmark = pytest.mark.asyncio
 
 async def test_ingest_inbound_files_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    # Rebuild the cached Paths against the tmp home so uploads resolve under it.
+    # 重建缓存路径以对抗 tmp 家， 这样上传在其下方解析。
     import deerflow.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
 
-    # Swap the network reader for an in-memory one: no real HTTP, so the only IO
-    # left for this anchor to guard is the filesystem work.
+    # 将网络阅读器换成一款内幕:没有真实性 HTTP,
+    # 所以这个主播唯一留下的 IO 是文件系统的工作。
     async def _fake_reader(f, client):
         return b"payload-bytes"
 
     monkeypatch.setattr(mgr, "_read_http_inbound_file", _fake_reader)
 
     msg = InboundMessage(
-        channel_name="unit-test-channel",  # absent from INBOUND_FILE_READERS -> default reader
+        channel_name="unit-test-channel",  # 缺省 INBOUND_FILE_READERS - > 默认阅读器
         chat_id="c1",
         user_id="u1",
         text="hi",

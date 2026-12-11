@@ -41,7 +41,7 @@ async def test_values_mode_includes_interrupt():
         await collector.publish("test", "values", data)
     interrupt_events = [e for e in collector.events if isinstance(e[1], dict) and "__interrupt__" in e[1]]
     assert len(interrupt_events) > 0, "__interrupt__ was stripped from values events"
-    # Verify the payload is structured (not a str fallback from serialize_lc_object)
+    # 校验请求数据的结构(不是从 serialize_lc_object 起的一字串回退)
     interrupt_value = interrupt_events[0][1]["__interrupt__"]
     assert isinstance(interrupt_value, list)
     assert len(interrupt_value) > 0
@@ -64,7 +64,7 @@ async def test_serialize_channel_values_keeps_interrupt():
     assert "__interrupt__" in result
     assert "__pregel_tasks" not in result
     assert "messages" in result
-    # Verify payload shape: Interrupt must serialize to a dict, not str
+    # 校验请求数据形状: 中断必须序列化为 dict, 而不是 str
     assert isinstance(result["__interrupt__"], list)
     assert len(result["__interrupt__"]) > 0
     assert isinstance(result["__interrupt__"][0], dict)

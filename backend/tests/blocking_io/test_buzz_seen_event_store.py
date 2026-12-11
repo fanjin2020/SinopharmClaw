@@ -73,8 +73,8 @@ async def test_event_recorded_during_a_final_write_remains_retryable(tmp_path: P
     await flush
     assert await store.aseen(_CHANNEL_ID, "event-2")
 
-    # The final flush deliberately cancels its trailing timer, but the newer
-    # generation stays dirty so a retried cleanup can make it durable.
+    # 最终冲出会故意取消其后继定时器，但后代会保
+    # 持脏态，这样重试一次的清理就可以使其持久。
     await store.aflush()
 
     restarted = BuzzSeenEventStore(path)
@@ -107,9 +107,9 @@ async def test_final_flush_is_bounded_while_records_keep_arriving(tmp_path: Path
     await store.arecord(_CHANNEL_ID, "event-0")
     assert await asyncio.to_thread(first_write_started.wait, 2)
 
-    # Leave enough time to finish the bounded flush before a timer armed by a
-    # late record can fire. Once aflush() returns, no third write may remain
-    # scheduled for a store whose owning channel has stopped.
+    # 在被后期记录所装入的计时器开火前， 留下足够的时间
+    # 完成已限定的冲出。 一旦aflush() 返回， 任
+    # 何第三处写字都不得被保留到一个自有通道停止的商店。
     monkeypatch.setattr(buzz_seen_events, "FLUSH_DELAY_SECONDS", 0.05)
     final_flush = asyncio.create_task(store.aflush())
     await store.arecord(_CHANNEL_ID, "late-1")

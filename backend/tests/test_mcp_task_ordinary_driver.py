@@ -78,8 +78,8 @@ async def test_submit_uses_structured_content_and_keeps_remote_id_out_of_driver_
             "user_id": "user-1",
             "thread_id": "thread-1",
             "thread_incarnation": "incarnation-1",
-            # Submit is the one durable-task call awaited inside the Agent run,
-            # so it is the only one that may carry request-scoped credentials.
+            # 提交是智能体运行中等待的持久任务呼叫，
+            # 因此是唯一可携带请求范围凭据的呼叫。
             "request_scoped_headers": True,
             "connection_scope": "deployment",
         }

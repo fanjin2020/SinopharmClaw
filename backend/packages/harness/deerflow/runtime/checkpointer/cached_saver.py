@@ -34,10 +34,10 @@ from deerflow.runtime.checkpoint_cache.base import make_history_key, valid_histo
 
 logger = logging.getLogger(__name__)
 
-# Depth budget for recursive compose before falling back to a chain-warming
-# walk. Steady-state runs need ~2 (one intermediate checkpoint per step);
-# deeper cold chains are handled faster by one warming walk than by many
-# recursive single-tuple fetches.
+# 递归性 Compose 的深度预算，然后回到一个连锁
+# 上升的行走。稳态运行需要~2(每步一个中间体检查点);
+# 更深的冷链通过一个变暖行走比许
+# 多递归式单图接取来的时间要快。
 _COMPOSE_MAX_DEPTH = 8
 
 
@@ -73,7 +73,7 @@ def _channel_writes(tup: CheckpointTuple, channel: str) -> list[PendingWrite]:
 
 class CachedHistorySaver(BaseCheckpointSaver):
     def __init__(self, inner: BaseCheckpointSaver, cache: Any, *, key_prefix: str) -> None:
-        # Instance attr shadows the base class JsonPlusSerializer default.
+        # 实例 atr 阴影基类 JsonPlusSerializer 默认。
         self.serde = inner.serde
         self._inner = inner
         self._cache = cache
@@ -87,16 +87,16 @@ class CachedHistorySaver(BaseCheckpointSaver):
         return self._inner
 
     def __getattr__(self, name: str) -> Any:
-        # Safety net for saver-specific extras (e.g. AsyncSqliteSaver.setup).
-        # Base-class methods are explicitly delegated below, so this only
-        # fires for attributes BaseCheckpointSaver does not define.
+        # 储户特有外加安全网 e.g. AsyncSqliteSaver. setup.
+        # 下文明确授权使用基等方法，因此这只针对属性的起火
+        # BaseCheckpointSaver 没有定义。
         inner = self.__dict__.get("_inner")
         if inner is None:
             raise AttributeError(name)
         return getattr(inner, name)
 
     # ------------------------------------------------------------------
-    # Key building
+    # 关键建筑
     # ------------------------------------------------------------------
 
     def _key(self, tup: CheckpointTuple, channel: str) -> str:
@@ -112,15 +112,15 @@ class CachedHistorySaver(BaseCheckpointSaver):
         return {**backend, "compose_hits": self._compose_hits, "full_walks": self._full_walks}
 
     # ------------------------------------------------------------------
-    # Delta history: the only overridden behavior
+    # 三角洲历史:唯一被推翻的行为
     # ------------------------------------------------------------------
 
     async def aget_delta_channel_history(self, *, config: RunnableConfig, channels: Sequence[str]) -> dict[str, Any]:
         if not channels:
             return {}
         if not getattr(self._cache, "enabled", True):
-            # Disabled cache: pass straight through; composing over all-miss
-            # entries is strictly more work than the raw saver's walk.
+            # 已禁用缓存:直接通过。在全失分
+            # 项上编组严格来说比生储行更能活。
             return await self._walk_inner(config, channels)
         target = await self._inner.aget_tuple(config)
         if target is None:
@@ -182,11 +182,11 @@ class CachedHistorySaver(BaseCheckpointSaver):
             if depth > 0:
                 parent_history = await self._aresolve(parent, channel, depth - 1)
             else:
-                # Depth budget exhausted on a cold chain: delegate ONE inner
-                # fast-path walk (2 SQL total) for this level instead of
-                # fetching every ancestor tuple individually. Ancestors below
-                # stay cold; resolving them later recurses up to the nearest
-                # warm level, so the frontier still follows the run.
+                # 预算深度在冷链上耗尽:代表 ONE 内
+                # 快道行走(2次) SQL 用于此级别，
+                # 而不是单独取出每个祖先的拖转。低于前
+                # 辈的祖先会保持寒冷。它们后来会重现到最
+                # 近的温暖水平，所以边界仍然沿着跑道走。
                 self._full_walks += 1
                 walked = await self._inner.aget_delta_channel_history(config=parent.config, channels=[channel])
                 parent_history = walked.get(channel) or {"writes": []}
@@ -257,7 +257,7 @@ class CachedHistorySaver(BaseCheckpointSaver):
             if depth > 0:
                 parent_history = self._resolve_sync(parent, channel, depth - 1)
             else:
-                # See _aresolve: one inner fast-path walk, no per-tuple crawl.
+                # 见_aresolve:一出内快道行走，不入通地攀爬。
                 self._full_walks += 1
                 parent_history = self._inner.get_delta_channel_history(config=parent.config, channels=[channel]).get(channel) or {"writes": []}
             if parent_history is not None:
@@ -274,8 +274,8 @@ class CachedHistorySaver(BaseCheckpointSaver):
         return dict(self._inner.get_delta_channel_history(config=config, channels=channels))
 
     # ------------------------------------------------------------------
-    # Explicit delegation (BaseCheckpointSaver defines these concretely,
-    # so __getattr__ never fires for them)
+    # 明确授权 BaseCheckpointSaver 对这
+    # 些具体的定义，因此_Getattr_永远不要为他们开火)
     # ------------------------------------------------------------------
 
     def get_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:
@@ -295,10 +295,10 @@ class CachedHistorySaver(BaseCheckpointSaver):
         self._purge_thread_sync(thread_id)
 
     def delete_for_runs(self, run_ids: Sequence[str]) -> None:
-        # Run-scoped deletes cannot be mapped back to threads without an extra
-        # query, so cached entries are left in place: they stay *correct* (the
-        # sealed-chain argument is unaffected by other chains) and residual
-        # retention is bounded by LRU/TTL. No in-tree callers today.
+        # 运行扫描的删除无法被映射回会话， 没有额外的查询，
+        # 因此缓存的条目仍然保留在原地: 它们停留 * 正
+        # 确 * (密封链理不受其他链条的影响), 剩余保留以
+        # LRU / TTL 为界。 今天没有树上呼叫者。
         self._inner.delete_for_runs(run_ids)
 
     def _purge_thread_sync(self, thread_id: str) -> None:
@@ -311,8 +311,8 @@ class CachedHistorySaver(BaseCheckpointSaver):
 
     def prune(self, thread_ids: Sequence[str], *, strategy: str = "keep_latest") -> None:
         self._inner.prune(thread_ids, strategy=strategy)
-        # Pruning rewrites these threads' chains: purge so no cached history
-        # references a deleted ancestor (retention) or its pre-prune chain.
+        # 运行重写这些会话的链: 清除所以没有缓存
+        # 历史引用被删除的祖先(保留)或其前出行链。
         for thread_id in thread_ids:
             self._purge_thread_sync(thread_id)
 
@@ -333,7 +333,7 @@ class CachedHistorySaver(BaseCheckpointSaver):
         await self._apurge_thread(thread_id)
 
     async def adelete_for_runs(self, run_ids: Sequence[str]) -> None:
-        # See delete_for_runs: unscoped residual retention bounded by LRU/TTL.
+        # 见 delete_for_runs:无范围残余留存，以 LRU / TTL 为界。
         await self._inner.adelete_for_runs(run_ids)
 
     async def _apurge_thread(self, thread_id: str) -> None:
@@ -356,7 +356,7 @@ class CachedHistorySaver(BaseCheckpointSaver):
 
     async def aprune(self, thread_ids: Sequence[str], *, strategy: str = "keep_latest") -> None:
         await self._inner.aprune(thread_ids, strategy=strategy)
-        # See prune: rewritten chains must not keep pre-prune cached histories.
+        # 参见prune:重写链不得保留prune前缓存历史。
         for thread_id in thread_ids:
             await self._apurge_thread(thread_id)
 

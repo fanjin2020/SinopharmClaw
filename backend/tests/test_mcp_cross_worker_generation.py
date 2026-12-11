@@ -34,8 +34,8 @@ from pathlib import Path
 
 import pytest
 
-# Reuse the process-local harness (config writer, recording sessions, fake
-# discovery) so reader state is built exactly like the sibling suite.
+# 重新使用进程-局部的取用(配置编剧，录制会话，
+# 假发现),所以读者状态的构建与同人套房完全相同。
 from test_mcp_cache_reconciliation import (  # noqa: F401  (``reconciler`` fixture)
     _binding,
     _entry,
@@ -53,9 +53,9 @@ from deerflow.config.extensions_config import ExtensionsConfig
 from deerflow.mcp import session_pool as session_pool_module
 from deerflow.mcp.session_pool import MCPSessionPool, StaleMCPBindingError
 
-# One Gateway worker committing A's delete + identical re-add against the shared
-# config, in a separate interpreter.  It prints its own epochs so the reader can
-# prove the writer genuinely retired A before asserting that the reader does not.
+# 其中一个网关工人在A删除后，用一个单独的翻译器将+相同
+# 的重置内容与共享配置进行对比。它打印了自己的时代，这
+# 样读者就可以在断言读者不这样做之前，证明作者真的退休。
 _PEER_WORKER_PROGRAM = textwrap.dedent(
     """
     import copy
@@ -138,10 +138,10 @@ _PEER_WORKER_PROGRAM = textwrap.dedent(
 )
 
 
-# A second worker committing the same ABA through the real Gateway mutation
-# routes (not the plan/write primitive), so the cross-process test covers the
-# full controlled-writer protocol: locks -> read -> candidate -> plan ->
-# validate -> write -> committed fence.
+# 第二名工人通过真实的网关变异路线(而不是计划/写出原始
+# 的),承担同样的 ABA,因此跨过程测试涵盖了完整的控制
+# 器协议:锁 -- > 读 -- > 候选 -- > 计
+# 划 -- > 验证 -- > 写 -- > 承诺的栅栏。
 _GATEWAY_WRITER_PROGRAM = textwrap.dedent(
     """
     import json
@@ -242,20 +242,20 @@ async def test_peer_worker_delete_then_identical_readd_retires_only_that_server(
 
     peer = _run_peer_worker(cfg)
 
-    # Premise: W2 really committed the history and retired A locally. Its A
-    # advances through a tombstone and a fresh binding while B is untouched.
+    # 精准: W2 真正将历史奉献给当地人， 并且让A退休。
+    # 它的A通过墓碑和新的捆绑推进， 而B则未受任何影响。
     assert peer["a_epoch_after_delete"] > peer["a_epoch_baseline"]
     assert peer["a_epoch_after_readd"] > peer["a_epoch_after_delete"]
     assert peer["b_epoch_after_readd"] == peer["b_epoch_baseline"]
 
-    # Premise: the final effective MCP slice W1 can read is the one it already
-    # applied, yet the file (and its lifecycle ledger) changed underneath it.
+    # 精准:最终有效的 MCP 切片 W1 可以读取的是它已经应
+    # 用的切片，然而文件(及其生命周期分类账)在它下面却被更改了。
     final_config = ExtensionsConfig.from_file(str(cfg))
     assert cache_module._effective_mcp_config_snapshot(final_config) == snapshot_before
     assert cache_module._get_config_signature(cfg) != cache_module._config_signature
 
-    # Contract: observing the shared lifecycle history retires A (new
-    # epoch, old session closed) while leaving B's binding/session intact.
+    # 合同:观察共享的生命周期历史 A(新纪元，
+    # 旧会话结束)同时保留B的绑定/会话完整。
     changed = cache_module.refresh_mcp_cache_if_active()
     assert changed is True
 
@@ -269,8 +269,8 @@ async def test_peer_worker_delete_then_identical_readd_retires_only_that_server(
     await _wait_until(lambda: log["exited"].get("cmd-A") == 1)
     assert log["exited"].get("cmd-B") is None
 
-    # Idempotency: the token is recorded in the applied revision, so observing
-    # the same generation again is a no-op (force_rebind is one-shot).
+    # 幂等性:指使被记录在应用修订中，因此再次
+    # 观察同代是一发 force_rebind.
     assert cache_module.refresh_mcp_cache_if_active() is False
     assert _binding(pool, "A") is binding_a_after
 
@@ -286,8 +286,8 @@ async def test_real_gateway_writer_delete_then_identical_readd_is_consumed_cross
     pool = MCPSessionPool()
     session_pool_module._pool = pool
     log = _session_log()
-    # Initial order is B, A because the real create route appends the re-added A
-    # at the end, which then reproduces this exact declaration order.
+    # 初始顺序为B,A,因为真实的创建路由附加了结
+    # 尾处的再加A,然后再再复制这个准确的宣布命令。
     servers = {"B": _stdio("cmd-B"), "A": _stdio("npx")}
     await _initialize(monkeypatch, cfg, servers, log)
 
@@ -334,17 +334,17 @@ async def test_durable_only_without_baseline_is_retired_conservatively(
     durable_a = pool.ensure_binding("A", _fingerprint(servers, "A"), domain="deployment")
     durable_b = pool.ensure_binding("B", _fingerprint(servers, "B"), domain="deployment")
 
-    # Durable-only worker: state exists, but nothing was published and no
-    # applied revision was ever recorded.
+    # 仅限持久工人:国家存在，但没有公布任
+    # 何出版物，也没有记录过任何适用的订正。
     assert cache_module._cache_initialized is False
     assert cache_module._applied_mcp_revision is None
 
     peer = _run_peer_worker(cfg)
     assert peer["a_epoch_after_readd"] > peer["a_epoch_after_delete"] > peer["a_epoch_baseline"]
 
-    # No trustworthy baseline, so the whole deployment domain is conservatively
-    # re-epoched (personal state is untouched); selective preservation is not
-    # claimed for this first observation.
+    # 没有可信的基线，因此整个部署域被保守
+    # 地重新被吸取(个人状态未受影响);对于
+    # 这第一点观察，选择性保存没有被声称。
     assert cache_module.refresh_mcp_cache_if_active() is True
     rebound_a = _binding(pool, "A")
     rebound_b = _binding(pool, "B")
@@ -356,6 +356,6 @@ async def test_durable_only_without_baseline_is_retired_conservatively(
     with pytest.raises(StaleMCPBindingError):
         await pool.get_session("A", "u:t", servers["A"], binding=durable_a)
 
-    # The conservative rebind installed a stable baseline: the same revision is
-    # now a no-op instead of resetting on every refresh.
+    # 保守的再接力安装了稳定的基线:现在同样的
+    # 修订是不开放的，而不是在每个刷新上重置。
     assert cache_module.refresh_mcp_cache_if_active() is False

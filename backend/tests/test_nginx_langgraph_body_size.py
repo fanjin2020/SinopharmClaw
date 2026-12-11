@@ -37,15 +37,15 @@ from support.nginx_conf import parse_body_size_bytes as _parse_body_size_bytes
 from support.nginx_conf import parse_read_timeout_seconds as _parse_read_timeout_seconds
 from support.nginx_conf import read_config as _read
 
-# Text prompts never carry binary file attachments (those go through the
-# dedicated uploads route), so the ceiling here is intentionally well below
-# the uploads route's 100M -- generous for even a very long pasted document,
-# while avoiding needlessly letting one chat request force Gateway to buffer
-# and JSON-parse an arbitrarily large body in memory.
+# 文本提示从不携带二进制文件附件(那些通过专用
+# 上传路径),因此这里的天花板故意远远低于上传
+# 路径的100M——慷慨地甚至一个被贴了很长的
+# 文档，同时避免不必要地让一聊天请求力网关来缓
+# 冲和 JSON ——在记忆中放出任意的大体。
 _MIN_EXPECTED_BODY_SIZE_BYTES = 5 * 1024 * 1024
 _MAX_EXPECTED_BODY_SIZE_BYTES = 100 * 1024 * 1024
 
-# The read timeout /api/langgraph/ already allows for a model-bound request.
+# 阅读超时 /api/langgraph/ 已经允许了一个有模型约束的请求。
 _MIN_BLOCKING_READ_TIMEOUT_SECONDS = 600
 
 

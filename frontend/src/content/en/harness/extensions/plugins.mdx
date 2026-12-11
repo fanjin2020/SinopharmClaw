@@ -86,9 +86,9 @@ enabled=config.get("enabled", False) is True,
 plugins:
   - name: notes
     use: acme_notes:install
-    enabled: true        # load the package
+    enabled: true        # 装入软件包
     config:
-      enabled: true      # turn the contribution on
+      enabled: true      # 启动捐款
 ```
 
 Both are read only at startup, so a change to either needs a Gateway restart.
@@ -296,10 +296,10 @@ The module's default export must match the host's browser API v1:
 ```js
 export default {
   apiVersion: 1,          // required
-  module: "notes.v1",     // required, equal to the declaration's module
+  module: "notes.v1",     // 需要， 等于声明模块
   icon: "file-text",      // optional
-  surfaces: [/* page surfaces, at most 16 */],
-  conversationActions(t, locale) {/* returns one action group */},
+  surfaces: [/* 页面表面，最多16个 */],
+  conversationActions(t, locale) {/* 返回一个动作组 */},
 };
 ```
 
@@ -426,13 +426,13 @@ from deerflow_extension_api import (
     extension,
 )
 
-NOTES: dict[str, list[str]] = {}  # demo only: in-memory, single process
+NOTES: dict[str, list[str]] = {}  # 只演示:内存、单进程
 
 
 async def add_note(payload: Mapping[str, Any], context: ActionContext) -> dict[str, Any]:
     text = payload.get("text")
     if not isinstance(text, str) or not text.strip():
-        raise ValueError("text is required")  # becomes HTTP 422
+        raise ValueError("text is required")  # 改为 HTTP 422
     notes = NOTES.setdefault(context.principal.user_id, [])
     if len(notes) >= context.settings["max_notes"]:
         raise ValueError("note limit reached")
@@ -492,7 +492,7 @@ function mountNotes(root, context) {
     list.replaceChildren(
       ...notes.map((note) => {
         const item = document.createElement("li");
-        item.textContent = note; // textContent, never innerHTML
+        item.textContent = note; // textContent,永远不要 innerHTML.
         return item;
       }),
     );

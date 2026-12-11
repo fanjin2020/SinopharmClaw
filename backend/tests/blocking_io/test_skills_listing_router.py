@@ -21,11 +21,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException, Request
 
-# ``_filter_visible_skills`` resolves the caller through ``deps`` helpers that
-# import ``app.gateway.auth`` lazily; import it here so that one-time module
-# load happens at collection time and only the handlers' own filesystem access
-# is exercised on the loop (same reason ``test_agents_router`` builds the app
-# at import time).
+# ``_filter_visible_skills`` 通过
+# ``deps`` 导入 ``app.gateway.auth`` 的
+# 帮助者懒惰地解决了呼叫者。在此导入，以便一次性地在收集时加载模块，
+# 并且只有处理者自己在循环上行使文件系统访问权(同样的原因
+# ``test_agents_router`` 在导入时构建应用程序).
 import app.gateway.auth  # noqa: F401
 import app.gateway.auth.errors  # noqa: F401
 from app.gateway.routers.skills import get_skill, list_custom_skills, list_skills
@@ -56,8 +56,8 @@ def _config(skills_root: Path) -> SimpleNamespace:
 
 
 def _anonymous_request() -> Request:
-    # No auth state: ``_filter_visible_skills`` returns the input unfiltered,
-    # so the only filesystem work on the loop is the handler's own.
+    # 无认证状态: ``_filter_visible_skills``
+    # 返回未过滤的输入，因此循环上唯一的文件系统工作是处理器自己的。
     return Request({"type": "http", "headers": [], "state": {}})
 
 
@@ -98,7 +98,7 @@ async def test_get_skill_does_not_block_event_loop(tmp_path: Path) -> None:
     response = await get_skill(_SKILL_NAME, request, config)
     assert response.name == _SKILL_NAME
 
-    # The 404 branch walks the same directories before deciding.
+    # 404分行行同名目录后再决定。
     with pytest.raises(HTTPException) as exc_info:
         await get_skill("never-installed-skill", request, config)
     assert exc_info.value.status_code == 404

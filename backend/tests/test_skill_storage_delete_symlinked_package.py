@@ -93,8 +93,8 @@ def test_user_scoped_storage_unlinks_a_symlinked_package_and_keeps_the_projectio
         assert not link.exists() and not link.is_symlink()
         assert not storage.custom_skill_exists("linked-skill")
         _assert_external_untouched(external, "linked-skill")
-        # The sibling skill is still there and still projected: a failed
-        # mutation would have cleared the user's whole custom view.
+        # 兄妹技能仍然在那里，并且仍然预测:一个
+        # 失败的突变会清除用户的整个自定义视图。
         assert storage.custom_skill_exists("kept-skill")
         view = Paths(base_dir=tmp_path).base_dir / "users" / "test-user" / "skills_view" / "custom"
         assert (view / "kept-skill" / "SKILL.md").is_file()

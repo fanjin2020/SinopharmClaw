@@ -50,8 +50,8 @@ describe("parseAllowedDevOrigins", () => {
   });
 
   test("leaves a bare IPv6 literal intact", () => {
-    // Several colons and no port to strip — treating the last group as a port
-    // would corrupt the address.
+    // 几个结肠而无一端口可剥出——把最后
+    // 一组人当作一个端口处理会腐蚀地址。
     expect(parseAllowedDevOrigins("fe80::1")).toEqual(["fe80::1"]);
   });
 });

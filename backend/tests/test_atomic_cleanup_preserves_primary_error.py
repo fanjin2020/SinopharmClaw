@@ -80,7 +80,7 @@ def _is_temporary_of(target):
 
 
 # --------------------------------------------------------------------------
-# integrations/lark_cli.py::_publish_bytes_atomically
+# 一体化/lark_cli.py::_publish_bytes_atomically
 # --------------------------------------------------------------------------
 
 
@@ -108,8 +108,8 @@ def test_lark_cli_publish_preserves_primary_error_when_unlink_fails(tmp_path, mo
     assert raised.value is primary
     assert raised.value.__context__ is None
     assert target.read_bytes() == b"previous runtime"
-    # The leftover temporary is named in the diagnostic instead of silently
-    # becoming the reported failure.
+    # 所剩的暂时性在诊断中被命名，
+    # 而不是默默地成为所报道的失败。
     assert len(records.records) == 1
     assert records.records[0].exc_info is not None
     assert any(_is_temporary_of(target)(path) for path in tmp_path.iterdir())
@@ -132,7 +132,7 @@ def test_lark_cli_publish_closes_the_descriptor_when_fdopen_fails(tmp_path, monk
 
     assert raised.value is primary
     assert len(allocated) == 1
-    # A leaked descriptor is still open, so fstat would succeed.
+    # 漏出的说明器仍然开放，所以fSTAT会成功。
     with pytest.raises(OSError):
         os.fstat(allocated[0])
     assert not target.exists()
@@ -150,7 +150,7 @@ def test_lark_cli_publish_success_is_unchanged(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# integrations/lark_broker.py::_write_text_atomically
+# 一体化/lark_broker.py::_write_text_atomically
 # --------------------------------------------------------------------------
 
 
@@ -203,8 +203,8 @@ def test_lark_broker_launcher_preserves_primary_error_when_unlink_fails(tmp_path
     assert raised.value is primary
     assert raised.value.__context__ is None
     assert target.read_text(encoding="utf-8") == "old launcher"
-    # Previously this cleanup failure was swallowed by `except OSError: pass`,
-    # leaving an unobservable leftover; now it is reported.
+    # 先前这种清理失败被 `except OSError: pass`
+    # 吞噬，留下了无法观察的残骸。现在报道了。
     assert len(records.records) == 1
     assert any(_is_temporary_of(target)(path) for path in target.parent.iterdir())
 
@@ -313,8 +313,8 @@ def _staged_archive_in(tmp_path):
     """Keep the download's temporary archive inside the test's own directory."""
     import tempfile as tempfile_module
 
-    # Bind the real allocator first: ``lark_cli.tempfile`` is this same module,
-    # so a late lookup would call the patched attribute and recurse forever.
+    # 先将真正的分配符 ``lark_cli.tempfile``
+    # 固定在这个模块中，所以后期的查找会调用补丁属性并永远地重复。
     real_mkstemp = tempfile_module.mkstemp
 
     def mkstemp(*_args, **_kwargs):

@@ -81,7 +81,7 @@ class _FakeLoginProcess:
     hold the login transaction open across multiple polls without sleeps.
     """
 
-    pid = None  # Markers treat a missing CLI pid as owned by this process.
+    pid = None  # 标记将缺失 CLI 的pid视为属于此过程所拥有。
 
     def __init__(self, *, stdout: str = "{}", stderr: str = "", returncode: int = 0, blocking: bool = False) -> None:
         self._stdout = stdout
@@ -93,7 +93,7 @@ class _FakeLoginProcess:
             self._released.set()
 
     def communicate(self, timeout=None):
-        # Generous ceiling so a stuck test fails instead of hanging the suite.
+        # 高贵的天花板被卡住了的测试失败了而不是挂在套房上
         if not self._released.wait(timeout=30):
             raise AssertionError("test forgot to release the fake login process")
         return self._stdout, self._stderr
@@ -168,13 +168,13 @@ def test_wait_timeout_neither_kills_nor_respawns_the_login_process(monkeypatch, 
     process = factory.last
     assert process.killed is False
 
-    # The retry after a 504 reuses the same device code; it must not respawn.
+    # 504再用后重试，则同一设备代码。不得再发。
     with pytest.raises(TimeoutError, match="Complete authorization in the browser"):
         lark_cli.complete_lark_auth("alice", web_auth_setup, device_code="device-code", generation=generation, wait_timeout_seconds=0)
     assert len(factory.spawned) == 1
     assert process.killed is False
 
-    # User approves in the browser: the very same run completes the login.
+    # 用户在浏览器中批准:同样的运行完成登录。
     process.release(stdout="{}", returncode=0)
     result = lark_cli.complete_lark_auth("alice", web_auth_setup, device_code="device-code", generation=generation)
     assert result.success is True
@@ -210,7 +210,7 @@ def test_superseding_flow_terminates_the_orphaned_login(monkeypatch, web_auth_se
         lark_cli.complete_lark_auth("alice", web_auth_setup, device_code="device-code", generation=stale_generation, wait_timeout_seconds=0)
     assert len(factory.spawned) == 1
 
-    # The current generation starts a fresh run bound to its own device code.
+    # 当前一代开始一个新运行， 绑定在自己的设备代码上。
     pending = pytest.raises(TimeoutError)
     with pending:
         lark_cli.complete_lark_auth("alice", web_auth_setup, device_code="next-device-code", generation=current_generation, wait_timeout_seconds=0)
@@ -241,7 +241,7 @@ def test_failed_login_outcome_is_shared_by_all_polls(monkeypatch, web_auth_setup
             lark_cli.complete_lark_auth("alice", web_auth_setup, device_code="device-code", generation=generation)
         errors.append(exc_info.value)
     assert len(factory.spawned) == 1
-    # Same outcome, but never the same shared exception instance.
+    # 结局相同，但从未出现过相同的情况。
     assert errors[0] is not errors[1]
     assert errors[0].args == errors[1].args
 
@@ -339,8 +339,8 @@ def test_start_lark_auth_reissue_replaces_the_inflight_run(monkeypatch, web_auth
     assert start.device_code == "new-device-code"
     assert factory.last.killed is True
 
-    # A delayed poll for the replaced code is refused before it can claim the
-    # flow's login slot; polls for the newly issued code proceed normally.
+    # 被替换代码的延迟民意调查在它声称流量的登录槽
+    # 之前被拒绝。新发布的代码的民意调查正常进行。
     with pytest.raises(ValueError, match="no longer the current"):
         lark_cli.complete_lark_auth("alice", web_auth_setup, device_code="device-code", generation=generation, wait_timeout_seconds=0)
     assert len(factory.spawned) == 1
@@ -376,7 +376,7 @@ def test_failed_reissue_mint_keeps_the_previous_code_attachable(monkeypatch, web
     with pytest.raises(TimeoutError, match="mint timed out"):
         lark_cli.start_lark_auth("alice", generation=generation)
 
-    # The fence still points at the previous code: polls attach, never 400.
+    # 围栏仍指上个代码:民意测验附，从来不为400.
     assert json.loads(lark_cli._lark_flow_state_path("alice").read_text(encoding="utf-8")) == {
         "generation": generation,
         "device_code_digest": lark_cli._lark_login_code_digest("device-code"),
@@ -394,7 +394,7 @@ def test_failed_reissue_mint_keeps_the_previous_code_attachable(monkeypatch, web
 def test_terminate_pid_only_group_kills_a_session_leader() -> None:
     """A pid that is not its own group leader (recycled/foreign shape) must be
     left alone; only the login CLI's own-session group is killed."""
-    child = subprocess.Popen(["sleep", "30"])  # plain child: shares our group, never a leader
+    child = subprocess.Popen(["sleep", "30"])  # 平凡的孩子:分享我们的团队，永远不要领导
     try:
         lark_cli._terminate_pid(child.pid)
         assert child.poll() is None
@@ -414,7 +414,7 @@ def test_terminate_pid_only_group_kills_a_session_leader() -> None:
         leader.wait()
 
 
-# --- Cross-worker coordination (GATEWAY_WORKERS > 1) ------------------------
+# --- 跨工协调 GATEWAY_WORKERS > 1)-.
 
 _CROSS_WORKER_CLI = """#!/bin/sh
 if [ "$1" = "--version" ]; then
@@ -476,11 +476,11 @@ def _login_worker_a(base_dir: str, cli_dir: str, env: dict[str, str], invocation
         out.put(("generation", generation))
         with pytest.raises(TimeoutError):
             lark_cli.complete_lark_auth("alice", config, device_code="device-code", generation=generation, wait_timeout_seconds=0)
-        _await_lines(invocations, 1)  # The stub CLI has actually started.
+        _await_lines(invocations, 1)  # 树枝 CLI 已经开始了。
         marker_path = lark_cli._lark_login_marker_path("alice", generation, lark_cli._lark_login_code_digest("device-code"))
         marker = lark_cli._read_json_object_file(marker_path)
         out.put(("spawned", marker["cli_pid"], str(marker_path)))
-        # Block until the login ends (B's switch supersedes it).
+        # 屏蔽直到登录结束(B的开关取代它).
         try:
             lark_cli.complete_lark_auth("alice", config, device_code="device-code", generation=generation, wait_timeout_seconds=45)
             out.put(("a_done", "unexpected-success"))
@@ -509,16 +509,16 @@ def _login_worker_b(base_dir: str, cli_dir: str, env: dict[str, str], invocation
         lark_cli.LARK_AUTH_COMPLETE_MIN_WAIT_SECONDS = 0
         config = _cross_worker_config(Path(base_dir))
         generation = cmd.get(timeout=30)
-        # Retry attachment: time out as a foreign waiter without spawning a second CLI.
+        # 重取附子:作为外出侍从而出出，不产一分一分 CLI.
         with pytest.raises(TimeoutError):
             lark_cli.complete_lark_auth("alice", config, device_code="device-code", generation=generation, wait_timeout_seconds=0)
         with open(invocations, encoding="utf-8") as handle:
             out.put(("attached", len(handle.read().splitlines())))
-        # Switching the app from the non-owner must fence A's in-flight login.
+        # 从非所有者处切换应用程序必须用A的飞行登录栅栏。
         lark_cli.set_lark_app_credentials("alice", config, app_id="new-app", app_secret="new-secret")
         out.put(("switched", None))
         generation2 = cmd.get(timeout=30)
-        # Cross-worker success attachment: B completes through A's published result.
+        # 跨工成功附件:B通过A的已公布结果完成。
         result = lark_cli.complete_lark_auth("alice", config, device_code="device-code", generation=generation2, wait_timeout_seconds=45)
         out.put(("b_done2", result.success))
     except BaseException as exc:  # noqa: BLE001 - reported to the parent
@@ -596,16 +596,16 @@ def test_login_run_coordinates_across_gateway_workers(tmp_path) -> None:
         worker_b.start()
         try:
             b_cmd.put(generation)
-            assert _take(b_out) == ("attached", 1)  # foreign attach, no second CLI
+            assert _take(b_out) == ("attached", 1)  # 外国附着，无秒 CLI
             assert _take(b_out)[0] == "switched"
 
-            # The non-owner switch killed A's CLI and fenced its credential writes.
+            # 非所有者开关杀死了A's CLI 并用栅栏来封住其证书写作。
             _await_pid_death(cli_pid)
             assert not Path(marker_path).exists()
             assert not token_file.exists()
             assert _take(a_out) == ("a_done", "LarkFlowSupersededError")
 
-            # Cross-worker success attachment: A owns run 2, B completes via the result file.
+            # 跨工成功附件:A自有运行2,B通过结果文件完成。
             a_cmd.put("scenario2")
             tag, generation2 = _take(a_out)
             assert tag == "generation2"
@@ -691,7 +691,7 @@ def _window_worker_a(base_dir: str, cli_dir: str, env: dict[str, str], invocatio
         os.environ.update(env)
         os.environ["PATH"] = f"{cli_dir}{os.pathsep}{os.environ.get('PATH', '')}"
         lark_cli.LARK_AUTH_COMPLETE_MIN_WAIT_SECONDS = 0
-        # Advance only the peer's view of the attempt age; no wall-clock sleep.
+        # 只推进对等者对尝试年龄的看法。没有时钟睡眠。
         lark_cli.time = SimpleNamespace(time=lambda: time.time() - login_age_seconds, monotonic=time.monotonic, sleep=time.sleep)
         config = _cross_worker_config(Path(base_dir))
         with lark_cli._lark_credential_lock("alice"):
@@ -701,8 +701,8 @@ def _window_worker_a(base_dir: str, cli_dir: str, env: dict[str, str], invocatio
         real_ensure = lark_cli.ensure_lark_cli_credential_tree
 
         def _paused_ensure(*args, **kwargs):
-            # Only the login worker thread pauses — the spawn path itself also
-            # calls ensure (env overlay), and must not be blocked.
+            # 只有登录工人线程暂停——产卵路径本身也叫保
+            # 证(env overlay),不能被屏蔽。
             if threading.current_thread().name.startswith("lark-login-"):
                 Path(pause_flag).touch()
                 _await_file(Path(release_flag), timeout=30)
@@ -757,7 +757,7 @@ def test_login_marker_ownership_covers_exit_to_publication_window(tmp_path, logi
     pause_flag = tmp_path / "paused"
     release_flag = tmp_path / "release"
     env = {"LARK_TEST_INVOCATIONS": str(invocations)}
-    # Seed the app config so the success path reports authenticated.
+    # 种子了应用程序配置， 所以成功路径报告被认证。
     config_dir = base_dir / "users" / "alice" / "integrations" / "lark-cli" / "config"
     config_dir.mkdir(parents=True)
     (config_dir / "config.json").write_text('{"apps":[{"appId":"test-app","appSecret":"test-secret"}]}', encoding="utf-8")
@@ -772,7 +772,7 @@ def test_login_marker_ownership_covers_exit_to_publication_window(tmp_path, logi
         assert tag == "generation"
         tag, cli_pid, marker_path = _take(a_out)
         assert tag == "spawned"
-        # The CLI has exited; the owner is alive and paused before publishing.
+        # 已出 CLI;主人活活活活活地被暂停出版。
         _await_pid_death(cli_pid)
         _await_file(pause_flag)
         assert Path(marker_path).exists()
@@ -782,7 +782,7 @@ def test_login_marker_ownership_covers_exit_to_publication_window(tmp_path, logi
         worker_b.start()
         try:
             b_cmd.put(generation)
-            # Foreign waiter recognizes the in-flight ownership: no second CLI.
+            # 外国服务员承认机上所有权:无次等 CLI.
             assert _take(b_out) == ("b_first", 1)
             release_flag.touch()
             b_cmd.put("finish")
@@ -821,7 +821,7 @@ def _reissue_owner_worker(base_dir: str, cli_dir: str, env: dict[str, str], invo
             out.put(("a_done", "unexpected-success"))
         except BaseException as exc:
             out.put(("a_done", type(exc).__name__))
-        # The replacement poll now lands on the original owner (stale local registry).
+        # 替代民意调查现在在原所有人(当地注册)上进行。
         if cmd.get(timeout=30) != "try-code-B":
             return
         try:
@@ -831,18 +831,18 @@ def _reissue_owner_worker(base_dir: str, cli_dir: str, env: dict[str, str], invo
             out.put(("a_code_b", "pending"))
         except BaseException as exc:
             out.put(("a_code_b", type(exc).__name__))
-        # The replaced code is fenced by the shared state.
+        # 被替换的代码被共享状态所围住。
         try:
             lark_cli.complete_lark_auth("alice", config, device_code="code-A", generation=generation, wait_timeout_seconds=0)
             out.put(("a_code_a", "unexpected-attach"))
         except BaseException as exc:
             out.put(("a_code_a", type(exc).__name__))
-        # Keep code B alive until the parent has observed its invocation.
+        # 保持代码B的活性，直到父母观察到它的引用。
         cmd.get(timeout=30)
     except BaseException as exc:  # noqa: BLE001 - reported to the parent
         out.put(("a_error", f"{type(exc).__name__}: {exc}"))
     finally:
-        # Forked workers do not run the parent's pytest fixture teardown.
+        # 工薪阶层不做父母的火烧作业测试夹具撕开。
         with lark_cli._LARK_LOGIN_RUNS_LOCK:
             runs = list(lark_cli._LARK_LOGIN_RUNS.values())
         for run in runs:
@@ -901,14 +901,14 @@ def test_reissue_poll_landing_on_original_owner_is_not_fenced(tmp_path) -> None:
         try:
             b_cmd.put(generation)
             assert _take(b_out) == ("reissued", "code-B")
-            # B's reissue superseded A's in-flight login for code A.
+            # B的再发取代了A的飞行登录代码A.
             assert _take(a_out) == ("a_done", "LarkFlowSupersededError")
 
-            # The replacement poll landing on the original owner proceeds.
+            # 更换民意调查登陆原所有者收益。
             a_cmd.put("try-code-B")
             assert _take(a_out) == ("a_code_b", "pending")
             assert _count_lines(str(invocations)) == 2
-            # The replaced code is fenced by the shared state, not the stale registry.
+            # 被替换的代码由共享状态所围成栅栏，而不是被废弃的注册。
             assert _take(a_out) == ("a_code_a", "ValueError")
         finally:
             worker_b.join(timeout=30)
@@ -922,15 +922,15 @@ def test_reissue_poll_landing_on_original_owner_is_not_fenced(tmp_path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Publication-race regressions (willem-bd 2026-10-21 round)
+# 出版-赛事回归(Willem-bd 2026-10-21回) 出道:
 # ---------------------------------------------------------------------------
 
 
 def test_write_result_once_does_not_bypass_hardening_failure(monkeypatch, tmp_path) -> None:
     """A rejected credential boundary must not become a permissive write."""
     _patch_paths(monkeypatch, tmp_path / "home")
-    # ensure_lark_cli_credential_tree is mocked below, so create the root it
-    # would have created; tempfile.mkstemp(dir=...) requires it to exist.
+    # ensure_lark_cli_credential_tree 是下面的模拟的，所以创
+    # 造出它本来会创造的根。 tempfile.mkstemp (dir=.))要求它存在。
     lark_cli._lark_cli_credential_root("alice").mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(
         lark_cli,

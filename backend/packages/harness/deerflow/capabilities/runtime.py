@@ -12,8 +12,8 @@ def installation_id(server_name: str, server: Mapping[str, Any]) -> str:
     metadata = server.get("capability")
     if isinstance(metadata, dict) and isinstance(metadata.get("id"), str) and metadata["id"]:
         return metadata["id"]
-    # Existing configs are adopted without rewriting them during a GET. Names
-    # are existing immutable runtime keys; future saves retain this identity.
+    # 现有配置在 a GET 期间不重写而被采用。名称
+    # 是现有的不可变现运行时密钥。 未来保存保留此身份。
     return str(uuid5(NAMESPACE_URL, f"deerflow:mcp:{server_name}"))
 
 

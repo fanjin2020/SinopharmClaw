@@ -47,7 +47,7 @@ def test_long_whitespace_without_closing_hashes_finishes_promptly(tmp_path):
     """Exercise heading recognition under a generous process deadline."""
     path = tmp_path / "long-heading.md"
     path.write_text("# Title" + " " * 262144 + "suffix\n", encoding="utf-8")
-    # Recognition must survive long whitespace; summary budgets may clip titles.
+    # 承认必须活过漫长的空白。简要预算可能剪接标题。
     subprocess.run(
         [
             sys.executable,

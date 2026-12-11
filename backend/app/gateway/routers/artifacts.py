@@ -34,8 +34,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["artifacts"])
 
-# Active-content MIME classification (``_is_active_content_mime_type``) lives
-# in ``deerflow.utils.text_detection``, shared with the project-document shelf.
+# 活性内容 MIME 分类 ``_is_active_content_mime_type`` 活
+# 性生活 ``deerflow.utils.text_detection``,与项目文件架共享。
 MAX_SKILL_ARCHIVE_MEMBER_BYTES = 16 * 1024 * 1024
 _SKILL_ARCHIVE_READ_CHUNK_SIZE = 64 * 1024
 MAX_EDITABLE_ARTIFACT_BYTES = 2 * 1024 * 1024
@@ -67,11 +67,11 @@ async def reserve_artifact_write(request: Request, thread_id: str, *, user_id: s
 
 
 def _normalize_editable_artifact_path(path: str) -> str:
-    # The outputs-only rule is shared with channel attachment delivery:
-    # ``normalize_outputs_virtual_path`` collapses ``..`` before its prefix check
-    # and ``resolve_outputs_confined_path`` re-checks the resolved host path, so
-    # neither an encoded ``..`` nor a symlink planted in ``outputs/`` can
-    # redirect the edit to a sibling ``user-data/`` directory.
+    # 仅输出规则与频道附件提供共享 :
+    # ``normalize_outputs_virtual_path`` 倒塌 ``..``
+    # 在其前缀检查前再 ``resolve_outputs_confined_path``
+    # 再检查已解析出的主机路径，因此所植入的编码 ``..`` 和同音链接
+    # ``outputs/`` 都无法将编辑方向转向同音 ``user-data/`` 目录。
     virtual_path = normalize_outputs_virtual_path(path)
     if ".skill/" in virtual_path or virtual_path.endswith(".skill"):
         raise HTTPException(status_code=415, detail="Skill archives cannot be edited in the artifacts panel")
@@ -120,17 +120,17 @@ def _replace_artifact_atomically(actual_path: Path, content: bytes, file_stat: o
     temp_fd, temp_path_str = tempfile.mkstemp(prefix=_ARTIFACT_EDIT_TEMP_PREFIX, dir=actual_path.parent)
     temp_path = Path(temp_path_str)
     try:
-        # Preserve ownership where possible and keep replacement permissions
-        # scoped to the owner/group. The shared outputs directory allows a
-        # mounted sandbox to reach the file without making it world-writable.
+        # 尽可能保留所有权，并保持替换权限范围
+        # 为所有者/组。共享输出目录允许挂载
+        # 沙箱到达文件而不会使其具有世界写法。
         if hasattr(os, "fchown"):
             try:
                 os.fchown(temp_fd, file_stat.st_uid, file_stat.st_gid)
             except OSError:
                 logger.debug("Could not preserve artifact ownership: %s", actual_path, exc_info=True)
-        # Windows has no fchmod and uses ACLs rather than POSIX mode bits.
-        # Keep the mkstemp permissions there; retain the existing POSIX
-        # behavior on platforms that expose descriptor-based chmod.
+        # Windows没有fchmod,使用ACLs而不是 POSIX 模式位。
+        # 将mkstemp权限保留在那里。保留了在暴露以
+        # 描述为主的chmod上已有 POSIX 的行为。
         if hasattr(os, "fchmod"):
             os.fchmod(temp_fd, stat.S_IMODE(file_stat.st_mode) | 0o660)
         with os.fdopen(temp_fd, "wb") as handle:
@@ -139,14 +139,14 @@ def _replace_artifact_atomically(actual_path: Path, content: bytes, file_stat: o
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp_path, actual_path)
-        # Invalidate the SHA-256 cache after a successful edit so the next
-        # preview request computes the new digest. Edits are rare, so
-        # clearing the whole 256-entry LRU costs nothing (see PR review).
+        # 编辑成功后， 无效 SHA - 256 缓存， 因此
+        # 下次预览请求会计算新摘要。 编辑很少， 所以清理整个
+        # 256 输入 LRU 费用不高( 见 PR 复读)。
         _sha256_of_file_cached.cache_clear()
     finally:
-        # The helper keeps the published case silent (the temp name is already
-        # gone), warns when a leftover temp cannot be removed, and never lets a
-        # cleanup error replace the edit's outcome.
+        # 帮助者保持已发布案例的沉默(临时名称已
+        # 经去掉了),警告当一个已剩余临时无法去除
+        # 时，绝不让清理出错误来取代编辑的结果。
         cleanup_failed_atomic_write(temp_path, temp_fd if temp_fd >= 0 else None)
 
 
@@ -169,10 +169,10 @@ async def _commit_artifact_update(
             await asyncio.to_thread(_sync_artifact_to_sandbox, sandbox, virtual_path, updated)
         await asyncio.to_thread(_replace_artifact_atomically, actual_path, updated, file_stat)
     except Exception:
-        # Non-cancelled failures are logged again by the outer route handler.
-        # Keep this inner log because await_drained re-raises caller cancellation
-        # after consuming the drained task's exception, which would otherwise make
-        # a cancelled-then-failed commit silent.
+        # 未取消的故障再次被外出路线处理器记录。
+        # 保持这个内在日志，因为 await_drained
+        # 在消耗了被耗尽的任务的例外后重新提出取消呼
+        # 叫者，否则会使一个被取消的当时失败的承诺沉默。
         logger.exception("Failed to commit artifact update before rollback: %s", virtual_path)
         if sandbox is not None:
             try:
@@ -188,8 +188,8 @@ def _build_content_disposition(disposition_type: str, filename: str) -> str:
 
 
 def _build_attachment_headers(filename: str, extra_headers: dict[str, str] | None = None) -> dict[str, str]:
-    # nosniff: a declared binary/document type must never be reinterpreted as
-    # HTML — the transport-level guarantee behind unsandboxed PDF preview.
+    # nosniff:一个已宣布的二进制/文件类型绝不应被重新
+    # 解释为 HTML ——未发包后运输级别保证 PDF 预览。
     headers = {"Content-Disposition": _build_content_disposition("attachment", filename), "X-Content-Type-Options": "nosniff"}
     if extra_headers:
         headers.update(extra_headers)
@@ -272,19 +272,19 @@ def _extract_file_from_skill_archive(zip_path: Path, internal_path: str) -> byte
 
     try:
         with zipfile.ZipFile(zip_path, "r") as zip_ref:
-            # List all files in the archive
+            # 列出归档中的所有文件
             infos_by_name = {info.filename: info for info in zip_ref.infolist()}
 
-            # Try direct path first
+            # 先试走直接路径
             if internal_path in infos_by_name:
                 return _read_skill_archive_member(zip_ref, infos_by_name[internal_path])
 
-            # Try with any top-level directory prefix (e.g., "skill-name/SKILL.md")
+            # 尝试任意顶级目录前缀 e.g., "skill-name/ SKILL.md " )
             for name, info in infos_by_name.items():
                 if name.endswith("/" + internal_path) or name == internal_path:
                     return _read_skill_archive_member(zip_ref, info)
 
-            # Not found
+            # 未找到
             return None
     except (zipfile.BadZipFile, KeyError):
         return None
@@ -324,7 +324,7 @@ def _read_artifact_payload(actual_path: Path, path: str, download: bool) -> tupl
     if not actual_path.is_file():
         raise HTTPException(status_code=400, detail=f"Path is not a file: {path}")
     mime_type, _ = mimetypes.guess_type(actual_path)
-    # Active content / explicit download is streamed by FileResponse — no read here.
+    # 活性内容/明确下载由 FileResponse 流出——此处不读。
     if download or _is_active_content_mime_type(mime_type):
         return ("file", mime_type)
     if mime_type and mime_type.startswith("text/"):
@@ -347,9 +347,9 @@ def _sha256_of_file(path: Path) -> str:
     re-hash a potentially huge artifact from scratch (raised in PR review).
     """
     stat = path.stat()
-    # Sandbox syncs and other writers can atomically replace a same-size file
-    # while preserving its mtime. Identity separates those generations; ctime
-    # also invalidates in-place writes where the filesystem exposes change time.
+    # 沙箱同步和其他编剧可以在保存mtime的同时在解剖
+    # 上替换同大小的文件。 身份将这些世代分开;ctime
+    # 也会使文件系统暴露了更改时间的地方的就地写作无效。
     return _sha256_of_file_cached(
         str(path),
         stat.st_dev,
@@ -376,8 +376,8 @@ def _artifact_etag(path: Path) -> str:
     if file_stat.st_size <= MAX_EDITABLE_ARTIFACT_BYTES:
         return f'"{_sha256_of_file(path)}"'
 
-    # Do not read oversized artifacts just to validate a small byte range.
-    # The prefix keeps this opaque validator distinct from an editable SHA-256.
+    # 不要只为了验证一个小字节范围而读取过大产物。
+    # 前缀保留了这个不透明的验证符与可编辑器 SHA 相区别——256.
     identity = f"{file_stat.st_dev}:{file_stat.st_ino}:{file_stat.st_ctime_ns}:{file_stat.st_mtime_ns}:{file_stat.st_size}"
     return f'"stat-{hashlib.sha256(identity.encode("ascii")).hexdigest()}"'
 
@@ -386,8 +386,8 @@ class _ArtifactFileResponse(FileResponse):
     """Require an ETag to authorize conditional ranges of replaceable artifacts."""
 
     def _should_use_range(self, http_if_range: str) -> bool:
-        # Sandbox syncs can preserve mtimes across replacements, so Last-Modified
-        # is not a strong validator. Date-form If-Range must return the full file.
+        # 沙箱同步可以保存跨替换的 mtime,所以"最后修改"不是一个强大
+        # 的验证符。 Date-form If-Range必须返回完整文件。
         return http_if_range == self.headers["etag"]
 
 
@@ -430,38 +430,38 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
         - Download file: `/api/threads/abc123/artifacts/mnt/user-data/outputs/data.csv?download=true`
         - Active web content such as `.html`, `.xhtml`, `.svg`, and `.xml` artifacts is always downloaded
     """
-    # Trusted internal callers may act on behalf of a thread's owner via the
-    # owner-user-id header (honored only after the internal token validates).
-    # The header carries the raw platform owner id, while runs store files
-    # under the make_safe_user_id bucket (the same normalization the channel
-    # file pipeline and the memory router apply), so resolution uses the
-    # normalized id. Browser/API callers get None here and fall back to the
-    # effective user.
+    # 受信任的内部呼叫者可以通过所有者-用户-代号头(只
+    # 有在内部令牌验证后才能被尊重)代表会话的所有人行事。
+    # 头部携带原始平台所有者ID,同时运行
+    # make_safe_user_id 桶下存储文件(
+    # 频道文件管道的同同常化和记忆路由器适用),因
+    # 此解析使用已常态化的id. 浏览器/ API
+    # 呼叫器在此得到 None 并倒回有效用户。
     raw_owner_user_id = get_trusted_internal_owner_user_id(request)
     owner_user_id = make_safe_user_id(raw_owner_user_id) if raw_owner_user_id else None
 
-    # Check if this is a request for a file inside a .skill archive (e.g., xxx.skill/SKILL.md)
+    # 请检查date=中的日期值 (帮助).skill archive e.g., xxx.skill / SKILL.md 内存文件请求
     if ".skill/" in path:
-        # Split the path at ".skill/" to get the ZIP file path and internal path
+        # 将路径分拆为 “. skill/ ”, 以获取 ZIP 文件路径和内部路径
         skill_marker = ".skill/"
         marker_pos = path.find(skill_marker)
-        skill_file_path = path[: marker_pos + len(".skill")]  # e.g., "mnt/user-data/outputs/my-skill.skill"
+        skill_file_path = path[: marker_pos + len(".skill")]  # 例如 “mnt/user-data/outputs/my-skill.skill”
         internal_path = path[marker_pos + len(skill_marker) :]  # e.g., "SKILL.md"
 
         actual_skill_path = await asyncio.to_thread(resolve_thread_virtual_path, thread_id, skill_file_path, user_id=owner_user_id)
 
-        # Offload the stat probes + ZIP open/extract + MIME sniff (blocking filesystem IO).
+        # 卸下Stat探测器+ ZIP 开口/取出+ MIME 嗅觉(阻塞文件系统 IO.
         content, mime_type = await asyncio.to_thread(_load_skill_archive_member, actual_skill_path, skill_file_path, internal_path)
 
-        # Add cache headers to avoid repeated ZIP extraction (cache for 5 minutes)
+        # 添加缓存头来避免重复 ZIP 提取( 缓存5分钟)
         cache_headers = {"Cache-Control": "private, max-age=300"}
         download_name = Path(internal_path).name or actual_skill_path.stem
         if download or _is_active_content_mime_type(mime_type):
             return Response(content=content, media_type=mime_type or "application/octet-stream", headers=_build_attachment_headers(download_name, cache_headers))
 
-        # Archive members are already bounded during extraction. Preserve byte
-        # semantics here so the frontend can request only its preview budget,
-        # including a final partial UTF-8 sequence.
+        # 归档成员在提取时已经被限定。 在此保留字
+        # 节语义， 这样前端只能请求它的预览预算，
+        # 包括最后部分 UTF - 8 序列。
         request_headers = request.headers if request is not None else {}
         range_header = None if request_headers.get("if-range") else request_headers.get("range")
         ranged_content, status_code, range_headers = _slice_byte_range(content, range_header)
@@ -469,15 +469,15 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
             **cache_headers,
             **range_headers,
             "X-Content-Type-Options": "nosniff",
-            # Real SHA-256 so the browser can skip crypto.subtle (unavailable on
-            # non-secure contexts) when previewing / editing artifacts (#4864).
+            # real SHA - 256,这样浏览器在预览/编辑产物#4864时
+            # 可以跳过 crypto.subtle (在非安全上下文上无法获取).
             "ETag": f'"{hashlib.sha256(content).hexdigest()}"',
         }
 
         if mime_type and mime_type.startswith("text/"):
             return Response(content=ranged_content, status_code=status_code, media_type=mime_type, headers=inline_headers)
 
-        # Default to plain text for unknown types that look like text
+        # 默认为文本外观似为未知类型的纯文本
         try:
             content.decode("utf-8")
             return Response(content=ranged_content, status_code=status_code, media_type="text/plain", headers=inline_headers)
@@ -493,9 +493,9 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
 
     logger.info(f"Resolving artifact path: thread_id={thread_id}, requested_path={path}, actual_path={actual_path}")
 
-    # Offload path stat + MIME sniff (blocking filesystem IO). Every regular
-    # artifact response is streamed by FileResponse; the worker only reports
-    # disposition and media type.
+    # 卸载路径stat + MIME snow (屏蔽文件
+    # 系统 IO ). 每一个正常的产物反应都由
+    # FileResponse 流出。 工人只报告处置和媒体类型。
     try:
         kind, mime_type = await asyncio.to_thread(_read_artifact_payload, actual_path, path, download)
     except HTTPException as exc:
@@ -507,8 +507,8 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
         raise
 
     if kind == "file":
-        # Always force download for active content types to prevent script
-        # execution in the application origin when users open generated artifacts.
+        # 用户打开生成的产物时，总是强制下载活动
+        # 内容类型，以防止应用程序源头的脚本执行。
         headers = {**_build_attachment_headers(actual_path.name)}
         headers["ETag"] = await asyncio.to_thread(_artifact_etag, actual_path)
         return _ArtifactFileResponse(
@@ -519,7 +519,7 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
         )
 
     if kind == "inline_file":
-        # FileResponse honors byte-Range requests for large text previews and
+        # FileResponse 尊重字节- 路程对大文本预览的要求和
         headers = {"Content-Disposition": _build_content_disposition("inline", actual_path.name), "X-Content-Type-Options": "nosniff"}
         headers["ETag"] = await asyncio.to_thread(_artifact_etag, actual_path)
         return _ArtifactFileResponse(
@@ -531,8 +531,8 @@ async def get_artifact(thread_id: ThreadId, path: str, request: Request, downloa
     raise AssertionError(f"Unhandled artifact response kind: {kind!r}")
 
 
-# Legacy local-file reads allow untracked threads. Shared checkpoint blobs must
-# recheck a surviving authorization record, including trusted internal owners.
+# 遗留的本地文件读取允许无轨会话。 共享检查点 blobs
+# 必须重新检查一个幸存的授权记录，包括可信赖的内部所有者。
 @require_permission("threads", "read", owner_check=True, require_existing=True)
 async def _get_viewed_image_blob_response(
     thread_id: str,
@@ -579,7 +579,7 @@ async def _get_viewed_image_blob_response(
             or not mime_type.startswith("image/")
         ):
             return None
-        # A cold mimetypes database stats/reads system files during its first lookup.
+        # 冷的MIME类型数据库在第一次检索时会进行统计/读取系统文件。
         path_mime_type, _ = await asyncio.to_thread(mimetypes.guess_type, virtual_path)
         if path_mime_type != mime_type:
             return None
@@ -661,10 +661,10 @@ async def update_artifact(
 
             sandbox_provider = get_sandbox_provider()
             if not bool(getattr(sandbox_provider, "uses_thread_data_mounts", False)):
-                # Phase 3: enforce sandbox:execute before acquiring — a denied
-                # role skips the sandbox sync; the host-side artifact update
-                # still completes (the agent cannot consume the sandbox copy
-                # anyway when sandbox execution is denied).
+                # 阶段3:在获取前执行沙箱:——一个
+                # 被拒绝的角色跳过沙箱同步。主机侧的
+                # 产物更新仍然完成智能体，无论如何在沙
+                # 箱执行被拒绝时，无法消耗沙箱副本。
                 sandbox_lease = await try_acquire_sandbox_for_request(
                     request,
                     sandbox_provider,
@@ -677,10 +677,10 @@ async def update_artifact(
                 if not sandbox_lease.denied and sandbox is None:
                     raise RuntimeError("Failed to acquire sandbox for artifact update")
 
-            # A cancelled request must not release the thread-operation reservation
-            # or sandbox request lease while either mutation is still running in a
-            # worker thread. Drain the complete remote/local transaction so it
-            # reaches a coherent commit or rollback before cancellation propagates.
+            # 取消的请求不得解除线程操作保留或沙
+            # 箱请求租赁，而工人的突变线程仍在运
+            # 行。 排出完整的远程/局部事务，以便
+            # 在取消宣传前达成一致的承诺或回滚。
             await await_drained(
                 _commit_artifact_update(
                     sandbox=sandbox,

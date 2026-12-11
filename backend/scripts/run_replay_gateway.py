@@ -21,7 +21,7 @@ from pathlib import Path
 
 _BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_BACKEND))
-sys.path.insert(0, str(_BACKEND / "tests"))  # replay_provider + build_config_yaml live here
+sys.path.insert(0, str(_BACKEND / "tests"))  # replay_provider + build_config_yaml 住在这里
 
 
 def main() -> int:
@@ -37,24 +37,24 @@ def main() -> int:
     cfg = home / "config.yaml"
     cfg.write_text(build_config_yaml(model_block=REPLAY_MODEL_BLOCK, home=home), encoding="utf-8")
 
-    # Override (not setdefault): the replay gateway must be hermetic, so an outer
-    # DEER_FLOW_HOME can't leak in and shift prompt-affecting paths/skills.
+    # 覆接(不是设置默认):重播网关必须是有内涵的，所以外接
+    # DEER_FLOW_HOME 不能渗出并转移出即时影响路径/技能。
     os.environ["DEER_FLOW_HOME"] = str(home)
     os.environ["DEER_FLOW_CONFIG_PATH"] = str(cfg)
     os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"] = str(prepare_hermetic_extras(home))
     os.environ["DEERFLOW_REPLAY_FIXTURE"] = args.fixture
     os.environ.setdefault("AUTH_JWT_SECRET", "ci-replay-secret")
     os.environ["GATEWAY_CORS_ORIGINS"] = args.cors
-    # Child / dynamic imports (resolve_class) search PYTHONPATH too.
+    # 儿童/动态进口 resolve_class 搜索 PYTHONPATH 也。
     os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (str(_BACKEND), str(_BACKEND / "tests"), os.environ.get("PYTHONPATH", "")) if p)
 
     import uvicorn
 
     target: str | object = "app.gateway.app:app"
-    # Test-only: attach the run/message seeder used by the multi-run render-order
-    # e2e (#3352). Imported from tests/ and mounted here only — never in the
-    # production app. Pass the app object (not the import string) so the extra
-    # router is registered before uvicorn serves it.
+    # 只测试: 附加多运行的渲染- 命令e2( #3352 使
+    # 用的运行/ 消息渗出器。 从测试/ 导入， 并只安装在
+    # 这里 —— 从未在生产应用中。 通过应用对象( 不是导入
+    # 字符串), 因此额外路由器在乌维克纳服务它之前就注册了。
     if os.environ.get("DEERFLOW_ENABLE_TEST_SEED") == "1":
         from seed_runs_router import router as seed_router
 

@@ -7,8 +7,8 @@ const APP =
   `http://localhost:${process.env.E2E_FRONTEND_PORT ?? "3000"}`;
 
 // /me also returns the caller's effective route permissions (RFC #4063
-// Phase 4). Auth-disabled mode grants the full registered set, in the order
-// of backend _ALL_PERMISSIONS (backend/app/gateway/authz.py).
+// 第四阶段。 Auth-disabled模式授予了完整的已注册集，顺序为后端
+// _ALL_PERMISSIONS(后端/app/gateway/ authz.py.
 const AUTH_DISABLED_PERMISSIONS = [
   "threads:read",
   "threads:write",

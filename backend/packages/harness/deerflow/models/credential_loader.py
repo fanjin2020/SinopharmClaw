@@ -23,18 +23,18 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# Required beta headers for Claude Code OAuth tokens
+# 需要的β 信头，编码 Claude 代号 OAuth
 OAUTH_ANTHROPIC_BETAS = "oauth-2025-04-20,claude-code-20250219,interleaved-thinking-2025-05-14"
 
-# A descriptor handoff can be drained only once: a pipe returns EOF and a file
-# keeps its advanced offset. Every ClaudeChatModel instance loads credentials, so
-# secrets read from a descriptor are kept for the life of the process.
+# 描述符的接发只能排出一次: 管道回取 EOF 和文件保留其高级的
+# 抵消。 Every ClaudeChatModel incent
+# loads 凭据， 所以从描述符读取的秘密会保留到过程的寿命。
 #
-# The key is the descriptor number, not its identity: the handoff is fixed when
-# the process starts, so a number means one secret for the process lifetime. That
-# keeps the token available after the descriptor is closed, but a secret later
-# placed on a recycled number is not read. Anything that hands over a new secret
-# in-process must clear this cache.
+# 密钥是描述符号码，而不是其身份: 当进程开始时，
+# 交接符是固定的， 所以数字表示进程寿命的一
+# 个秘密。 这样在描述符关闭后， 符号仍然可用，
+# 但不会读取一个在回收后的数字上放置的秘密。
+# 任何移交进程内新秘密的， 都必须清除此缓存。
 _fd_secret_cache: dict[tuple[str, int], str] = {}
 _fd_secret_lock = threading.Lock()
 
@@ -57,7 +57,7 @@ class ClaudeCodeCredential:
     def is_expired(self) -> bool:
         if self.expires_at <= 0:
             return False
-        return time.time() * 1000 > self.expires_at - 60_000  # 1 min buffer
+        return time.time() * 1000 > self.expires_at - 60_000  # 1分缓冲
 
 
 @dataclass
@@ -109,7 +109,7 @@ def _read_secret_from_file_descriptor(env_var: str) -> str | None:
         logger.warning(f"{env_var} must be an integer file descriptor, got: {fd_value}")
         return None
 
-    # Hold the lock across the read so concurrent first loads cannot race to EOF.
+    # 锁在读数上，所以同时进行的第一个负载不能比赛 EOF.
     with _fd_secret_lock:
         cached = _fd_secret_cache.get((env_var, fd))
         if cached is not None:
@@ -157,8 +157,8 @@ def _extract_claude_code_credential(data: dict[str, Any], source: str) -> Claude
         return None
     access_token = oauth.get("accessToken", "")
     if isinstance(access_token, str):
-        # The env and descriptor handoffs strip before they test the token, so a blank or
-        # padded value must not become a credential here either.
+        # 刻字和描述的接发条在测试符号之前，
+        # 所以空白或加值也不得在这里成为证书。
         access_token = access_token.strip()
     else:
         access_token = ""
@@ -210,12 +210,12 @@ def load_claude_code_credential() -> ClaudeCodeCredential | None:
       }
     }
     """
-    # A present-but-blank token (an unset CI secret rendered as " ", or a stray
-    # newline) is not a credential. Returning ``None`` from here would end the
-    # lookup before the descriptor and file sources, while an empty string already
-    # falls through because it is falsy. Only a usable token ends the search, and a
-    # blank first variable must not hide a usable second one: test each source
-    # instead of letting ``or`` pick the first truthy value.
+    # 现时但空白的符号( unset CI 密件， 或被转换为 "
+    # " ) 或一条出错的新行) 不是一个证书。 从这里返回
+    # ``None`` 将会在描述符和文件来源之前结束搜索， 而空
+    # 字符串已经通过， 因为它很虚弱。 只有可用的符号结束搜索，
+    # 空白的第一个变量不能隐藏可用的第二个变量: 测试每个来源。
+    # 而不是让 ``or`` 选择第一个真实值。
     for env_var in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"):
         env_token = os.getenv(env_var)
         if env_token is None:
@@ -259,10 +259,10 @@ def load_codex_cli_credential() -> CodexCliCredential | None:
     if not isinstance(tokens, dict):
         tokens = {}
 
-    # doctor.py validates this file across all three supported token layouts with
-    # any(_has_non_empty_token(...)); a blank or non-string value in an earlier
-    # layout must not hide a usable token in a later one, so take the first layout
-    # that actually holds a non-empty string instead of the first truthy key.
+    # doctor.py 验证此文件覆盖所有三种支持的符号布局，
+    # 并带有任意_has_non_empty_token(. )
+    # ; 早期布局中的空白或非字符串值不能隐藏在后期的可使用符，
+    # 所以选择第一个实际持有非空字符串而不是第一个真键的布局。
     access_token = ""
     for candidate in (data.get("access_token"), data.get("token"), tokens.get("access_token")):
         if isinstance(candidate, str) and candidate.strip():

@@ -158,9 +158,9 @@ export function buildKnowledgeScopeSnapshot(
             codePointLength(document.name) <= MAX_NAME_LENGTH,
         )
         .slice(0, remaining)
-        // Catalog entries also carry provider metadata such as `selectable`.
-        // The message contract intentionally exposes only the stable display
-        // fields, so do not leak the catalog object into the wire snapshot.
+        // 目录条目还携带提供方元数据等 `selectable`.
+        // 电文合同故意只暴露出稳定的显示字段，
+        // 因此不要将目录对象泄露入电线快照。
         .map(({ id, name }) => ({ id, name }));
       if (documents.length > 0) {
         entry.documents = documents;
@@ -315,7 +315,7 @@ export function readKnowledgeScopeSnapshot(
   return snapshot;
 }
 
-/** Restore the complete execution selection; omitted display names fall back to IDs. */
+/** 恢复完整的执行选择。 省略显示名称会回到ID. */
 export function knowledgeScopeToSelection(
   snapshot: KnowledgeScopeSnapshot | null | undefined,
 ): KnowledgeScopeSelection {

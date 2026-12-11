@@ -49,7 +49,7 @@ class _MinimalBackend(MemoryManager):
 
     @classmethod
     def from_config(cls, backend_config, *, mode="middleware", **host_hooks):
-        # Consumes nothing from host_hooks -- a truly minimal backend.
+        # 完全没有从 host_hooks 那里得到任何信息——一个真正最小的后端。
         return cls(backend_config=backend_config or {}, mode=mode)
 
 
@@ -71,13 +71,13 @@ def test_minimal_backend_onboards_via_factory_with_only_add_get_context():
     manager = get_memory_manager()
     assert isinstance(manager, _MinimalBackend)
 
-    # tier-1 works
+    # 一级工程
     manager.add("t1", [], user_id="u1")
     assert manager._adds == [("t1", "u1")]
     assert manager.get_context("u1") == "ctx:u1"
 
-    # tier-2 inherits defaults: add_nowait delegates to add; shutdown_flush=True;
-    # the rest raise NotImplementedError.
+    # 第二级继承的默认: add_nowait 代表应加。 shutdown_flush = True;
+    # 其他的加薪 NotImplementedError
     manager.add_nowait("t1", [], user_id="u1")
     assert manager._adds[-1] == ("t1", "u1")
     assert manager.shutdown_flush(1.0) is True
@@ -95,8 +95,8 @@ def test_minimal_backend_onboards_via_factory_with_only_add_get_context():
     with pytest.raises(NotImplementedError):
         manager.delete_memory(user_id="u")
 
-    # tier-3 inherits defaults: warm=None (nothing to warm); B-class no-op;
-    # A-class (excl. warm) raise.
+    # 三级继承默认值: warm= None (无为取暖); B级不取出;
+    # A级(不包括暖气)起重。
     assert manager.warm() is None
     assert manager.on_pre_compress([]) == ""
     assert manager.on_turn_start(1, None) is None
@@ -195,7 +195,7 @@ def test_async_defaults_delegate_to_sync():
     asyncio.run(manager.aadd("t", [], user_id="u"))
     assert manager._adds == [("t", "u")]
     assert asyncio.run(manager.aget_context("u")) == "ctx:u"
-    # asearch delegates to search -> raises (default) just like search.
+    # 搜索代表进行搜索 - > 提高( 默认) 就像搜索一样。
     with pytest.raises(NotImplementedError):
         asyncio.run(manager.asearch("q"))
 
@@ -206,7 +206,7 @@ def test_callbacks_field_optional_and_noop_default():
     callbacks runs without tracing."""
     assert _MinimalBackend(backend_config={}).callbacks is None
     noop = MemoryCallbacks()
-    # no-op: mutates nothing, raises nothing
+    # 否-op:无变种，无起起息
     noop.on_memory_llm_call({}, thread_id="t", user_id="u", trace_id="tr", model_name="m")
     noop.on_memory_llm_result(
         {},
@@ -359,8 +359,8 @@ def test_from_config_consumes_host_hooks_it_needs():
     assert isinstance(manager, _MinimalBackend)
     assert manager.backend_config == {"some_key": "v"}
     assert manager.mode == "middleware"
-    # The minimal backend consumes NO host_hooks (callbacks / host_llm_factory /
-    # should_keep_hidden_message are all ignored) -- callbacks stays None.
+    # 最小后端消耗 NO host_hooks (回调/ host_llm_factory /
+    # should_keep_hidden_message 被全部忽略) -- -- 回调留取 None.
     assert manager.callbacks is None
 
 
@@ -374,7 +374,7 @@ def test_unsupported_op_raises_for_caller_try_except():
         manager.create_fact("x", user_id="u")
         raise AssertionError("create_fact should have raised NotImplementedError")
     except NotImplementedError:
-        pass  # caller returns 501 / JSON error / falls back
+        pass  # 调用器返回 501 / JSON 出错 / 倒回
 
 
 def test_only_add_and_get_context_are_abstract():
@@ -383,6 +383,6 @@ def test_only_add_and_get_context_are_abstract():
     assert "add" in MemoryManager.__abstractmethods__
     assert "get_context" in MemoryManager.__abstractmethods__
     assert "from_config" in MemoryManager.__abstractmethods__
-    # tier-2/3 are NOT abstract (they have defaults)
+    # 第二级至三级为 NOT 抽象(它们有默认)
     for non_abstract in ("search", "get_memory", "shutdown_flush", "warm", "create_fact", "on_pre_compress"):
         assert non_abstract not in MemoryManager.__abstractmethods__, non_abstract

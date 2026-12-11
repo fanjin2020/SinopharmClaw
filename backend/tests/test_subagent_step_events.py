@@ -115,8 +115,8 @@ def test_capture_ai_message_appends_dict():
 
 
 def test_capture_tool_message_is_now_captured():
-    # Regression for #3779: tool outputs (ToolMessage) used to be dropped,
-    # so "what each step produced" never reached the UI/store.
+    # 递回#3779:工具输出 ToolMessage
+    # 曾经被丢出，所以"每一步所出"从未到 UI /店。
     captured: list[dict] = []
     seen: set[str] = set()
 
@@ -152,8 +152,8 @@ def test_capture_ignores_human_message():
 
 
 def test_none_content_flattens_to_empty_string():
-    # A tool-call-only AI turn can carry content=None; it must render as "" (not
-    # the literal "None"), matching the shared message_content_to_text guard.
+    # 仅取用工具 AI 转弯可以携带内容= None;必须作""(不是字面" None
+    # ),相匹配的共用 message_content_to_text 后卫。
     message = {"type": "ai", "content": None, "tool_calls": []}
 
     step = build_subagent_step(message, task_id="t", message_index=1)
@@ -162,9 +162,9 @@ def test_none_content_flattens_to_empty_string():
 
 
 def test_ai_step_caps_large_tool_call_args():
-    # Regression for #3779: build_subagent_step capped `text` but copied
-    # `tool_calls[].args` verbatim, so a write_file/bash call carrying a big
-    # payload produced an unbounded persisted row. Args must now be capped too.
+    # 退后#3779: build_subagent_step 被封 `text`,但抄
+    # 了 `tool_calls[].args`,所以一个 write_file /bash
+    # 的接通带一个大请求数据的电话产生了一个无界的坚持行。 args现在也必须被封。
     big_payload = "F" * (SUBAGENT_STEP_MAX_CHARS + 4096)
     message = {
         "type": "ai",
@@ -179,7 +179,7 @@ def test_ai_step_caps_large_tool_call_args():
     call = step["tool_calls"][0]
     assert call["name"] == "write_file"
     assert call["args_truncated"] is True
-    # The serialized args are bounded by the same cap the text field uses.
+    # 序列化的词组以文本字段使用的同名封顶为界。
     assert isinstance(call["args"], str)
     assert len(call["args"]) == SUBAGENT_STEP_MAX_CHARS
 
@@ -199,13 +199,13 @@ def test_ai_step_keeps_small_tool_call_args_structured():
 
 
 def test_capture_new_step_messages_captures_full_multi_tool_tail():
-    # Regression for #3779: a single super-step can append several ToolMessages
-    # (one per tool call in a multi-tool turn). Capturing only messages[-1]
-    # dropped all but the last; the tail walk must capture every new message.
+    # 递回#3779:单个超步可以附加几个 ToolMessages (多工具转弯
+    # 时每工具调用一个). Capture only messages [-1].
+    # 全部都掉了， 尾部走动必须捕捉到所有新消息。
     captured: list[dict] = []
     seen: set[str] = set()
 
-    # Chunk 1: human + one AIMessage requesting 3 tool calls.
+    # 春克一:人+一相声请求3 工具调用。
     chunk1 = [
         HumanMessage(content="do work", id="h-1"),
         AIMessage(content="running tools", id="ai-1"),
@@ -214,8 +214,8 @@ def test_capture_new_step_messages_captures_full_multi_tool_tail():
     assert processed == 2
     assert [c["id"] for c in captured] == ["ai-1"]
 
-    # Chunk 2: values-mode re-yields the whole history plus 3 new ToolMessages
-    # appended in one super-step.
+    # 春克2:值-模子重出整个历史加3个新
+    # ToolMessages,附加在一个超步。
     chunk2 = chunk1 + [
         ToolMessage(content="r1", tool_call_id="c1", name="web_search", id="tool-1"),
         ToolMessage(content="r2", tool_call_id="c2", name="read_file", id="tool-2"),
@@ -224,42 +224,42 @@ def test_capture_new_step_messages_captures_full_multi_tool_tail():
     processed = capture_new_step_messages(chunk2, captured, seen, processed)
 
     assert processed == 5
-    # All three tool outputs survive, not just the last.
+    # 所有三种工具产出都得以存活，而不仅仅是最后一种。
     assert [c["id"] for c in captured] == ["ai-1", "tool-1", "tool-2", "tool-3"]
 
 
 def test_capture_new_step_messages_is_noop_on_values_reyield():
-    # stream_mode="values" re-yields the same trailing message with unchanged
-    # length; re-processing must not duplicate captures.
+    # stream_mode ="值"以不变长
+    # 度再发同一条后导消息。再处理不得重复捕获。
     captured: list[dict] = []
     seen: set[str] = set()
     messages = [AIMessage(content="hi", id="ai-1")]
 
     processed = capture_new_step_messages(messages, captured, seen, 0)
     assert processed == 1
-    # Same list handed back (no growth) — cursor already at the end.
+    # 同样的列表递回( 无增长) —— 光标已经到尾端。
     processed = capture_new_step_messages(messages, captured, seen, processed)
     assert processed == 1
     assert len(captured) == 1
 
 
 def test_capture_new_step_messages_handles_history_contraction():
-    # Regression for #3875 Phase 3: DeerFlowSummarizationMiddleware rewrites the
-    # messages channel via RemoveMessage(id=REMOVE_ALL_MESSAGES), which shrinks
-    # len(messages) below the cursor we were tracking. Without a contraction
-    # reset, every step appended AFTER the compaction is dropped until total
-    # overtakes the stale cursor.
+    # 重回#3875阶段3: DeerFlowSummarizationMiddleware
+    # 重写通过 RemoveMessage
+    # (id= REMOVE_ALL_MESSAGES )的信
+    # 息通道，它缩小了我们所跟踪光标下方的len(消息),没有收缩重
+    # 置，每一步后 AFTER 会降压到完全超过已停用光标时为止。
     #
-    # Faithful to the real middleware: compaction puts the summary into a
-    # SEPARATE ``summary_text`` state key — the messages channel after
-    # compaction holds only the preserved recent tail (already-seen messages),
-    # NOT a synthetic summary AIMessage. So the contraction chunk is the
-    # already-seen tail, deduped by id; the real regression coverage is that
-    # POST-compaction growth is still captured.
+    # 忠于真正的中件:收缩将摘要放入 SEPARATE
+    # ``summary_text`` 状态键——收
+    # 缩后的訊息通道只持有被保存的最近尾巴(已见消息),
+    # NOT 合成摘要AIMessage。所以收缩
+    # 块是已经见的尾巴，由id去除。真正的回归覆盖是:
+    # POST - 共通增长仍然被俘。
     captured: list[dict] = []
     seen: set[str] = set()
 
-    # Pre-compaction: a normal growing turn captures 3 steps (cursor → 4).
+    # 预相:正常生长的转会抓住了3个步骤(cursor~4).
     ai1 = AIMessage(content="searching", id="ai-1")
     tool1 = ToolMessage(content="r1", tool_call_id="c1", name="web_search", id="tool-1")
     ai2 = AIMessage(content="done turn", id="ai-2")
@@ -268,19 +268,19 @@ def test_capture_new_step_messages_handles_history_contraction():
     assert processed == 4
     assert [c["id"] for c in captured] == ["ai-1", "tool-1", "ai-2"]
 
-    # Compaction rewrites the channel to just the preserved tail (ai2) —
-    # length drops from 4 to 1, below the cursor. ai2 is already seen, so the
-    # dedup makes it a no-op; no new step is emitted. (The summary itself lives
-    # in summary_text and is never a capturable AIMessage — see step_events.py
+    # 压缩重写频道只保留了尾巴(ai2)——长度从4个下降到1个，
+    # 低于光标下。 ai2已经看到，所以解开后它就成了不开放。没有
+    # 发布出新的步骤。 (摘要本身就生活在其中) summary_text
+    # 绝不是可征服的使者， step_events.py
     # INVARIANT.)
     compacted = [ai2]
     processed = capture_new_step_messages(compacted, captured, seen, processed)
     assert processed == 1
     assert [c["id"] for c in captured] == ["ai-1", "tool-1", "ai-2"]  # unchanged
 
-    # Post-compaction growth: a new turn appends after the preserved tail. This
-    # is the bug the fix targets — without the reset, processed_count stays at
-    # 4, total (3) never exceeds it, and tool-2/ai-3 are silently dropped.
+    # 后相接增长: 保存后后有新的转动附加。 这是固定目标中的bug
+    # —— 不重置， processed_count 保持为 4,
+    # 总计 (3) 从未超过它， 工具 2/ai-3 被默地丢出。
     tool2 = ToolMessage(content="r2", tool_call_id="c2", name="read_file", id="tool-2")
     ai3 = AIMessage(content="final answer", id="ai-3")
     after = [ai2, tool2, ai3]

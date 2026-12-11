@@ -118,7 +118,7 @@ async def web_fetch_tool(url: str) -> str:
         url: The URL to fetch the contents of.
     """
     try:
-        # Read config once, off the event loop (it stats and hashes the config files); pass the values down.
+        # 读取配置一次， 关闭事件循环( 它会发送数据并给配置文件带来麻烦); 将数值传递到下方。
         cfg = await asyncio.to_thread(_get_tool_config, "web_fetch")
         allow_private_addresses = _coerce_bool(cfg.get("allow_private_addresses") if cfg is not None else None, False)
         url_error = await asyncio.to_thread(validate_public_http_url, url, allow_private_addresses=allow_private_addresses)

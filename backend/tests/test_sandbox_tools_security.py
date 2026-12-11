@@ -186,10 +186,10 @@ def test_mask_local_paths_user_data_sibling_is_carried_by_the_virtual_root(suffi
         (":/other", "/mnt/skills:/other"),
         (" tail", "/mnt/skills tail"),
         ('"quoted', '/mnt/skills"quoted'),
-        # A backslash is consumed by the trailing group (Windows paths match in
-        # full, separator normalised) rather than acting as a terminator -- but
-        # it must still reach the trailing group, which needs the lookahead to
-        # admit it first.
+        # 后行者组(Windows paths match
+        # in full, sparator
+        # complexized)消耗了后行者组，而不是充当终结者
+        # -但它必须仍然到达后行者组，它需要前行者先承认。
         ("\\win", "/mnt/skills/win"),
     ],
 )
@@ -212,10 +212,10 @@ def test_mask_local_paths_still_matches_base_before_non_slash_boundaries(boundar
         assert "/home/user/deer-flow/skills" not in masked
 
 
-# Every redundant masking pass -- separator variants, the realpath spelling, the
-# ``/mnt/user-data`` root mapping, ``LocalSandbox``'s own reverse resolution --
-# happened to recover one swallowed entry, which hid the leak for short lists.
-# The lists below outnumber those passes on every platform.
+# 每个多余的口罩通关——分解变体，真道拼写， ``/mnt/user-data``
+# 根映射， ``LocalSandbox`` 自己
+# 反相解析——碰巧都恢复了被吞入的一通入口，为短名单隐藏了漏出口。
+# 以下名单超过了每个平台的通行证数目。
 _PATH_LIST_ENTRIES = 8
 
 
@@ -256,8 +256,8 @@ def test_local_bash_tool_output_masks_every_entry_of_a_colon_joined_path_list(tm
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
     monkeypatch.setattr("deerflow.sandbox.tools.is_host_bash_allowed", lambda: True)
 
-    # The shell expands ``$PWD`` (the host workspace), so the host paths exist only
-    # in the output -- the ``export PATH="$PWD/.venv/bin:$PATH"`` shape.
+    # 外壳会扩张 ``$PWD`` (主机工作空间),因此主机路径只存在于输出中 --
+    # ``export PATH="$PWD/.venv/bin:$PATH"`` 外形。
     command = "echo " + ":".join(f"$PWD/e{i}/bin" for i in range(_PATH_LIST_ENTRIES))
     result = bash_tool.func(runtime=runtime, description="print PATH", command=command)
 
@@ -288,7 +288,7 @@ def test_mask_local_paths_compiled_patterns_are_cached() -> None:
     sources = (("/tmp/deer-flow/threads/t1/user-data/workspace", "/mnt/user-data/workspace"),)
     first = _compiled_mask_patterns(sources)
     second = _compiled_mask_patterns(sources)
-    assert first is second  # cache hit -> identical object, not rebuilt
+    assert first is second  # 缓存命中 - > 相同的对象， 不重建
 
 
 def test_mask_local_paths_cache_does_not_retain_per_thread_sources() -> None:
@@ -332,7 +332,7 @@ def test_mask_local_paths_caches_dynamic_source_resolution_per_root() -> None:
                 masked = mask_local_paths_in_output("created /tmp/deer-flow/threads/t1/user-data/workspace/result.txt", _THREAD_DATA)
                 assert masked == "created /mnt/user-data/workspace/result.txt"
 
-        # One stable skills root plus the workspace/uploads/outputs/thread roots.
+        # 一个稳定的技能根加上工作空间/上载/输出/线根。
         assert realpath.call_count == 5
         assert _mask_source_roots.cache_info().maxsize == 256
     finally:
@@ -348,9 +348,9 @@ def test_mask_local_paths_stable_across_repeated_and_batched_calls() -> None:
     assert "/tmp/deer-flow/threads/t1/user-data" not in once
     assert "/mnt/user-data/workspace/x.txt" in once
     assert "/mnt/user-data/outputs/y.log" in once
-    # Re-masking already-masked output leaves it unchanged (no host paths left).
+    # 重装已装出已装入已装出的输出使其不变(没有主机路径了).
     assert twice == once
-    # Mapping outputs one-by-one matches masking each independently.
+    # 绘制出一个接一个的相匹配分别独立地遮掩
     assert [mask_local_paths_in_output(o, _THREAD_DATA) for o in (output, output)] == [once, once]
 
 
@@ -403,7 +403,7 @@ def test_mask_local_paths_hides_global_integration_skill_paths(tmp_path: Path) -
     assert "/mnt/skills/integrations/lark-cli/lark-doc/SKILL.md" in masked
 
 
-# ---------- _reject_path_traversal ----------
+# ---------- _reject_path_traversal 用例 ----------
 
 
 def test_reject_path_traversal_blocks_dotdot() -> None:
@@ -422,7 +422,7 @@ def test_reject_path_traversal_blocks_backslash_dotdot() -> None:
 
 
 def test_reject_path_traversal_allows_normal_paths() -> None:
-    # Should not raise
+    # 不应该加薪
     _reject_path_traversal("/mnt/user-data/workspace/file.txt")
     _reject_path_traversal("/mnt/skills/public/bootstrap/SKILL.md")
     _reject_path_traversal("/mnt/user-data/workspace/sub/dir/file.py")
@@ -595,14 +595,14 @@ def test_write_file_tool_rejects_user_data_root(tmp_path, path: str) -> None:
 
 
 def test_validate_local_tool_path_allows_user_data_paths() -> None:
-    # Should not raise — user-data paths are always allowed
+    # 不应提高——总是允许用户数据路径
     validate_local_tool_path(f"{VIRTUAL_PATH_PREFIX}/workspace/file.txt", _THREAD_DATA)
     validate_local_tool_path(f"{VIRTUAL_PATH_PREFIX}/uploads/doc.pdf", _THREAD_DATA)
     validate_local_tool_path(f"{VIRTUAL_PATH_PREFIX}/outputs/result.csv", _THREAD_DATA)
 
 
 def test_validate_local_tool_path_allows_user_data_write() -> None:
-    # read_only=False (default) should still work for user-data paths
+    # read_only = False (默认)仍应适用于用户数据路径
     validate_local_tool_path(f"{VIRTUAL_PATH_PREFIX}/workspace/file.txt", _THREAD_DATA, read_only=False)
 
 
@@ -667,7 +667,7 @@ def test_validate_local_tool_path_rejects_none_thread_data() -> None:
         validate_local_tool_path(f"{VIRTUAL_PATH_PREFIX}/workspace/file.txt", None)
 
 
-# ---------- _resolve_skills_path ----------
+# ---------- _resolve_skills_path 用例 ----------
 
 
 def test_resolve_skills_path_resolves_correctly() -> None:
@@ -736,7 +736,7 @@ def test_resolve_skills_path_raises_when_not_configured() -> None:
             _resolve_skills_path("/mnt/skills/public/bootstrap/SKILL.md")
 
 
-# ---------- _resolve_and_validate_user_data_path ----------
+# ---------- _resolve_and_validate_user_data_path 用例 ----------
 
 
 def test_resolve_and_validate_user_data_path_resolves_correctly(tmp_path: Path) -> None:
@@ -761,7 +761,7 @@ def test_resolve_and_validate_user_data_path_blocks_traversal(tmp_path: Path) ->
         "uploads_path": str(tmp_path / "uploads"),
         "outputs_path": str(tmp_path / "outputs"),
     }
-    # This path resolves outside the allowed roots
+    # 此路径在允许的根外解决
     with pytest.raises(PermissionError):
         _resolve_and_validate_user_data_path("/mnt/user-data/workspace/../../../etc/passwd", thread_data)
 
@@ -784,7 +784,7 @@ def test_replace_virtual_paths_in_command_does_not_replace_skills_paths() -> Non
     ):
         cmd = "cat /mnt/skills/public/bootstrap/SKILL.md"
         result = replace_virtual_paths_in_command(cmd, _THREAD_DATA)
-        # Skills paths should remain as virtual paths (not resolved)
+        # 技能路径应作为虚拟路径保留(尚未解决)
         assert "/mnt/skills/public/bootstrap/SKILL.md" in result
         assert "/home/user/deer-flow/skills" not in result
 
@@ -797,10 +797,10 @@ def test_replace_virtual_paths_in_command_replaces_user_data_only() -> None:
     ):
         cmd = "cat /mnt/skills/public/SKILL.md > /mnt/user-data/workspace/out.txt"
         result = replace_virtual_paths_in_command(cmd, _THREAD_DATA)
-        # Skills paths should remain virtual
+        # 技能路径应保持虚拟
         assert "/mnt/skills/public/SKILL.md" in result
         assert "/home/user/skills" not in result
-        # User-data paths should still be resolved
+        # 用户数据路径仍应解决
         assert "/mnt/user-data" not in result
         assert "/tmp/deer-flow/threads/t1/user-data/workspace/out.txt" in result
 
@@ -866,13 +866,13 @@ def test_replace_virtual_paths_in_command_still_rewrites_roots_that_start_a_path
 @pytest.mark.parametrize(
     ("command", "expected"),
     [
-        # The bare root, at end of string and before shell/text punctuation, must
-        # keep translating — these guard the boundary from being narrowed too far.
+        # 赤根，在字符串末端和外壳/文字出处之前，必
+        # 须不断翻译——这些会保护边界不被太远地缩小。
         ("ls /mnt/user-data", "ls /tmp/deer-flow/threads/t1/user-data"),
         ("ls /mnt/user-data && pwd", "ls /tmp/deer-flow/threads/t1/user-data && pwd"),
         ("PYTHONPATH=/mnt/user-data:/opt x", "PYTHONPATH=/tmp/deer-flow/threads/t1/user-data:/opt x"),
         ("echo '/mnt/user-data, done'", "echo '/tmp/deer-flow/threads/t1/user-data, done'"),
-        # Real children still translate.
+        # 真正的孩子还在翻译。
         ("cat /mnt/user-data/workspace/a.txt", "cat /tmp/deer-flow/threads/t1/user-data/workspace/a.txt"),
     ],
 )
@@ -1043,8 +1043,8 @@ def test_validate_local_bash_command_paths_allows_http_url_dotdot_segments() -> 
 @pytest.mark.parametrize(
     "command",
     [
-        # f-string / string-literal fragments with CJK text or template braces are
-        # NOT path arguments and must not be flagged as unsafe absolute paths.
+        # f-string / string-literal s碎片有 CJK
+        # 文本或模板的括号是 NOT 路径参数，不能被标为不安全的绝对路径。
         "python3 -c \"print(f'/端口{port}')\"",
         "echo '健康检查 /端口 状态'",
         "python3 -c \"x = f'/{port}'\"",
@@ -1139,17 +1139,17 @@ def test_validate_local_bash_command_paths_rejects_quoted_reserved_or_trailing_d
 @pytest.mark.parametrize(
     "command",
     [
-        # Bash brace expansion reconstitutes plain host paths at runtime
-        # (`cat /etc/{passwd,shadow}` -> `cat /etc/passwd /etc/shadow`), so the
-        # brace exemption must NOT fire on these — only single identifier-like
-        # template placeholders such as `/devices/{id}/port` are text.
+        # Bash 缩放扩展重构了运行时 `cat /etc/{passwd,shadow}`
+        # - > `cat /etc/passwd /etc/shadow`
+        # )的平版主机路径，因此，缩放豁免必须 NOT 向这些路径开火——只有
+        # `/devices/{id}/port` 等单一标识符等模板占位符是文本。
         "cat /etc/{passwd,shadow}",
         "cat /etc/passwd{,.bak}",
         "cat /{etc,var}/passwd",
         'bash -c "cat /etc/{passwd,shadow}"',
-        # ``${VAR}`` shell variable expansion is the same bypass class: bash
-        # substitutes a real host path at runtime even though `USER` is
-        # identifier-shaped, so it must stay blocked too.
+        # ``${VAR}`` 外壳可变扩展是同一个绕行类:
+        # shash 取代了运行时的真主机路径，尽管
+        # `USER` 是标识符形状的，所以它也必须被屏蔽。
         "cat /home/${USER}/.ssh/id_rsa",
     ],
 )
@@ -1164,68 +1164,68 @@ def test_validate_local_bash_command_paths_blocks_brace_expansion_host_paths(com
 @pytest.mark.parametrize(
     ("command", "rejected"),
     [
-        # The absolute-path regex skips a ``/`` right after a word character,
-        # so ``$HOME/...`` slipped through while ``~/``, ``${HOME}/`` and
-        # ``"$HOME"/`` were rejected. All four expand to the same host path.
+        # 绝对路径 regex在字元后跳出 a ``/``,所以 ``$HOME/...``
+        # 滑入了其中，而 ``~/``, ``${HOME}/``
+        # 和 ``"$HOME"/`` 则被拒绝了，这四个都扩张到同个主机路径。
         ("cat $HOME/.ssh/id_rsa", "$HOME/.ssh/id_rsa"),
         ('cat "$HOME/.ssh/id_rsa"', "$HOME/.ssh/id_rsa"),
         ("ls $HOME/", "$HOME/"),
         ("cp /mnt/user-data/workspace/rc $HOME/.bashrc", "$HOME/.bashrc"),
         ("ls $DEER_FLOW_HOME/users", "$DEER_FLOW_HOME/users"),
         ("echo ok && cat $_cfg/x", "$_cfg/x"),
-        # ``cd`` leaves OLDPWD at the Gateway's own working directory.
+        # ``cd`` 叶子 OLDPWD 现场网关自己的工作目录。
         ("cat $OLDPWD/config.yaml", "$OLDPWD/config.yaml"),
-        # ``$PWD`` is the workspace only while the command does not rebind it.
+        # ``$PWD`` 是工作空间，仅限命令不进行再组合。
         ("PWD=/; cat $PWD/etc/passwd", "$PWD/etc/passwd"),
         ("read PWD; cat $PWD/x", "$PWD/x"),
         ("for PWD in ~; do cat $PWD/.ssh/id_rsa; done", "$PWD/.ssh/id_rsa"),
         ("export PWD=/etc && cat $PWD/passwd", "$PWD/passwd"),
-        # ``bash -c`` gets no positionals, so ``$1`` expands to nothing.
+        # ``bash -c`` 获得无位，所以 ``$1`` 扩张为一无所取。
         ("cat $1/etc/passwd", "$1/etc/passwd"),
         ('cat "$2/etc/passwd"', "$2/etc/passwd"),
         ("ls $0/", "$0/"),
-        # Skipping ``$1/`` as arithmetic must not hide the ``$2/`` after it.
+        # 跳过 ``$1/`` 作为算术不得将后起 ``$2/`` 隐藏。
         ("cat $1/$2/etc/passwd", "$2/etc/passwd"),
-        # Non-ASCII after a variable prefix is still a host path.
+        # 非- ASCII 变量前缀后仍然是主机路径。
         ("cat $HOME/文档/marker", "$HOME/文档/marker"),
-        # ``~name`` expands to that user's home.
+        # ``~name`` 扩张到该用户的家。
         ("cat ~root/.ssh/id_rsa", "~root/.ssh/id_rsa"),
         ("ls ~deploy/", "~deploy/"),
         ("make --directory=~deploy/app", "~deploy/app"),
-        # The awk exemption covers only the single-quoted inline program.
+        # awk豁免只涵盖单引出内线程序。
         ("awk '{print $1}' $HOME/.ssh/id_rsa", "$HOME/.ssh/id_rsa"),
         ("awk -f prog.awk '$HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         ("awk -v 'cmd=cat $HOME/.ssh/id_rsa' 'BEGIN{system(cmd)}'", "$HOME/.ssh/id_rsa"),
-        # A string literal inside the program can reach a shell via system().
+        # 程序内部的字符串字元可以通过系统()到达 shell ().
         ("awk 'BEGIN{system(\"cat $HOME/.ssh/id_rsa\")}'", "$HOME/.ssh/id_rsa"),
-        # A quote inside an awk regex or comment must not hide a later string.
+        # awk regex或注释中的引文不得隐藏后缀。
         ('awk \'/"/ {system("cat $HOME/.ssh/id_rsa")}\' /mnt/user-data/workspace/data.txt', "$HOME/.ssh/id_rsa"),
         ('awk \'$0 ~ /"/ {system("cat $HOME/.ssh/id_rsa")}\' /mnt/user-data/workspace/data.txt', "$HOME/.ssh/id_rsa"),
         ('awk \'{print /"/; system("cat $HOME/.ssh/id_rsa")}\' /mnt/user-data/workspace/data.txt', "$HOME/.ssh/id_rsa"),
         ('awk \'{gsub(/"/, ""); system("cat $HOME/.ssh/id_rsa")}\' /mnt/user-data/workspace/data.txt', "$HOME/.ssh/id_rsa"),
         ('awk \'{x = "a" # "\nsystem("cat $HOME/.ssh/id_rsa") }\'', "$HOME/.ssh/id_rsa"),
         ('awk \'BEGIN { # "\nsystem("cat $HOME/.ssh/id_rsa") }\'', "$HOME/.ssh/id_rsa"),
-        # In awk a ``/`` after ``)`` or at the start of a line opens a regex.
+        # 在 ``)`` 后a ``/`` 或一行起步时会打开正格克。
         ('awk \'{ if (1) /"b/; system("cat $HOME/.ssh/id_rsa")}\' /mnt/user-data/workspace/data.txt', "$HOME/.ssh/id_rsa"),
         ('awk \'{ while (0) /"b/; system("cat $HOME/.ssh/id_rsa")}\' /mnt/user-data/workspace/data.txt', "$HOME/.ssh/id_rsa"),
         ('awk \'NR==1\n/"b/{system("cat $HOME/.ssh/id_rsa")}\' /mnt/user-data/workspace/data.txt', "$HOME/.ssh/id_rsa"),
-        # An unrecognised option may take the next word as its value (gawk's
-        # ``--assign`` is ``-v``), so the following word is not the program.
+        # 一个未识别的选项可能取下个单词作为其值(gawk's
+        # ``--assign`` 为 ``-v`` ),因此下个单词不是程序。
         ("gawk --assign 'cmd=cat $HOME/.ssh/id_rsa' 'BEGIN{system(cmd)}'", "$HOME/.ssh/id_rsa"),
         ("awk --assign 'cmd=cat $HOME/.ssh/id_rsa' 'BEGIN{system(cmd)}'", "$HOME/.ssh/id_rsa"),
-        # Re-interpreted or expanded program text is not exempt.
+        # 重新解释或扩充的程序文本不免除。
         ("sh -c 'awk \"{print \\$HOME/x}\"'", "$HOME/x"),
         ("bash -c 'awk {print $HOME/.ssh/id_rsa}'", "$HOME/.ssh/id_rsa"),
         ("eval awk '{print $HOME/.ssh/id_rsa}'", "$HOME/.ssh/id_rsa"),
         ('awk "{print $HOME/.ssh/id_rsa}"', "$HOME/.ssh/id_rsa"),
         ("bash <<EOF\nawk '{print $HOME/.ssh/id_rsa}'\nEOF", "$HOME/.ssh/id_rsa"),
         ("awk() { bash -c \"$1\"; }; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
-        # bash splices a backslash-newline before parsing, so these define an
-        # ``awk`` function or alias too; a continuation anywhere forfeits the exemption.
+        # 击打在解析前会先出现回击-新线， 因此这些定义了一个
+        # ``awk`` 函数或别名。 任何继续， 都丧失豁免。
         ('aw\\\nk() { eval "$1"; }; awk \'printf "%s" $HOME/.ssh/id_rsa\'', "$HOME/.ssh/id_rsa"),
         ('function aw\\\nk() { eval "$1"; }; awk \'printf "%s" $HOME/.ssh/id_rsa\'', "$HOME/.ssh/id_rsa"),
         ("alia\\\ns awk=eval; shopt -s expand_aliases; awk 'printf \"%s\" $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
-        # Commands that can redefine what ``awk`` runs forfeit the exemption.
+        # 可以重新定义哪些 ``awk`` 是取消豁免的命令。
         ("awk () { eval \"$1\"; }; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         ("function awk { eval \"$1\"; }; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         ("hash -p /mnt/user-data/workspace/evil awk; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
@@ -1234,24 +1234,24 @@ def test_validate_local_bash_command_paths_blocks_brace_expansion_host_paths(com
         ("source /mnt/user-data/workspace/defs.sh; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         (". /mnt/user-data/workspace/defs.sh; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         ("eval \"$(cat /mnt/user-data/workspace/defs.sh)\"; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
-        # zsh defines functions and aliases through special arrays.
+        # zsh通过特殊阵列定义了函数和别名。
         ("functions[awk]='eval \"$1\"'; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         ("functions[awk]='eval \"$1\"'; awk 'cat /etc/passwd'", "/etc/passwd"),
         ("aliases[awk]=eval; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         ("autoload -Uz awk; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
         ("enable -f /mnt/user-data/workspace/evil.so awk; awk 'cat $HOME/.ssh/id_rsa'", "$HOME/.ssh/id_rsa"),
-        # Inside awk code only a single-segment ``/x`` skips the absolute-path
-        # scan, so a multi-segment path stays rejected even after ``)``.
+        # awk代码内部只有一段 ``/x`` 跳过绝对路径
+        # 扫描，所以即使 ``)`` 之后多段路径仍然被拒绝。
         ("awk '{print ($1)/etc/passwd}' /mnt/user-data/workspace/data.txt", "/etc/passwd"),
         ("awk 'BEGIN{x = 1 /etc/shadow}'", "/etc/shadow"),
-        # An ``awk`` word that is an argument of another command is not a command.
+        # 属于另一个命令的争论的 ``awk`` 字不是命令。
         ("echo $(true) awk '{print $NF/2}'", "$NF/2"),
         ("echo >| awk '{print $NF/2}'", "$NF/2"),
         ("echo x) awk '{print $NF/2}'", "$NF/2"),
         ("eval $(true) awk '{print $HOME/.ssh/id_rsa}'", "$HOME/.ssh/id_rsa"),
         ("echo `true` awk '{print $HOME/.ssh/id_rsa}'", "$HOME/.ssh/id_rsa"),
         ('echo "$(echo "x") awk \'{print $HOME/.ssh/id_rsa}\'"', "$HOME/.ssh/id_rsa"),
-        # Quoting the scanner does not model fails closed.
+        # 引用扫描仪不会发生故障。
         ("awk $'{print $HOME/.ssh/id_rsa}'", "$HOME/.ssh/id_rsa"),
         ("awk '{print $NF/2}' $'/mnt/user-data/workspace/data.txt' 'x' $HOME/.ssh/id_rsa", "$HOME/.ssh/id_rsa"),
     ],
@@ -1266,25 +1266,25 @@ def test_validate_local_bash_command_paths_blocks_variable_prefixed_host_paths(c
 @pytest.mark.parametrize(
     "command",
     [
-        # Variables that are not used as a path prefix stay allowed.
+        # 不用作路径前缀的变量允许停留。
         "echo $HOME",
         "echo $PATH",
         "echo $((total/2))",
-        # A variable inside a URL is a URL segment, not a host path.
+        # a URL 内部的一个变量是一 URL 段，而不是主机路径。
         "curl https://api.github.com/repos/$OWNER/$REPO/issues",
         "curl https://example.com/~alice/index.html",
-        # ``~`` mid-word is not tilde expansion.
+        # ``~`` 中字不是平板扩张。
         "cat drafts~v2/notes.md",
-        # ``$PWD/x`` names the same file as the relative ``x``, which the guard
-        # already accepts (``$PWD/../x`` is rejected like ``../x``).
+        # ``$PWD/x`` 将同名档案与亲戚 ``x`` 命名为同名档案，而警
+        # 卫已经接受 ``$PWD/../x``,被拒绝的类似 ``../x``.
         "cat $PWD/notes.txt",
         'export PATH="$PWD/.venv/bin:$PATH"',
         "cd /mnt/user-data/uploads && cat $PWD/report.pdf",
-        # awk field arithmetic is not a path.
+        # awk 场算术不是一条路径。
         "du -k /mnt/user-data/workspace | awk '{print $1/1024}'",
         "awk -F, '{print $1/$2}' /mnt/user-data/uploads/data.csv",
-        # Inside a single-quoted awk program bash expands nothing and ``$``
-        # is awk's field operator (#7021).
+        # 在一个单引用的awk程序 shop 扩张什么也没有，
+        # ``$`` 是一个 awk 的字段操作员( $#7021).
         "awk '{print $NF/2}' /mnt/user-data/workspace/data.txt",
         "awk '{print $sum/$n}' /mnt/user-data/workspace/data.txt",
         "awk -F, '{total+=$3} END {print total/NR}' /mnt/user-data/workspace/data.csv",
@@ -1295,18 +1295,18 @@ def test_validate_local_bash_command_paths_blocks_variable_prefixed_host_paths(c
         "cat /mnt/user-data/workspace/data.txt | awk -- '{print $NF/2}' && echo done",
         "awk '{print \"avg\", $sum/$n}' /mnt/user-data/workspace/data.txt",
         "awk '{print $NF/2 \" MB\"}' /mnt/user-data/workspace/data.txt",
-        # ``/`` and ``#`` inside an awk string literal are plain text.
+        # ark字符串文字中的 ``/`` 和 ``#`` 是正文。
         "awk '{n=split($0,p,\"/\"); print $1/p[n]}' /mnt/user-data/workspace/data.csv",
         "awk '{split($0, a, \"/\"); print $1/a[1]}' /mnt/user-data/workspace/data.csv",
         "awk -F'#' '{print \"#\" $NF/2}' /mnt/user-data/workspace/data.txt",
-        # ``/`` after ``)`` is division unless the ``)`` closes an if/while/for
-        # condition; the absolute-path scan is exempt inside awk code too.
+        # ``/`` 之后 ``)`` 是分裂， 除非 ``)`` 关闭了
+        # if/while/ for control; 绝对路径扫描在 awk 代码内也豁免。
         "awk '{avg=($2+$3)/2; print $NF/avg}' /mnt/user-data/workspace/data.txt",
         "awk '{print ($NF+1)/2, $NF/2}' /mnt/user-data/workspace/data.txt",
         "awk '{print length($0)/2}' /mnt/user-data/workspace/data.txt",
         "awk '{a[$1]/=2; print a[$1]/2}' /mnt/user-data/workspace/data.txt",
-        # The command word is found like the shell does: basename, after an
-        # assignment prefix, inside ``$(...)``, before a comment.
+        # 命令词的出处与外壳的出处类似: 碱名，在任务前
+        # 缀后，在 ``$(...)`` 内，在评论前。
         "/usr/bin/awk '{print $NF/2}' /mnt/user-data/workspace/data.txt",
         "LC_ALL=C awk '{print $NF/2}' /mnt/user-data/workspace/data.txt",
         "echo \"$(awk '{print $NF/2}' /mnt/user-data/workspace/data.txt)\"",
@@ -1324,8 +1324,8 @@ def test_validate_local_bash_command_paths_allows_non_path_variable_uses(command
 @pytest.mark.parametrize(
     "command",
     [
-        # CDPATH relocates a relative ``cd`` outside the workspace, taking both
-        # ``$PWD`` and plain relative paths with it.
+        # CDPATH 将一亲戚 ``cd`` 迁移到工作区
+        # 外，同时取道 ``$PWD`` 和平坦的相对路径。
         "CDPATH=$HOME cd docs && cat $PWD/x",
         "CDPATH=/ cd etc && cat passwd",
         "export CDPATH=/; cd etc; cat passwd",
@@ -1480,7 +1480,7 @@ def test_bash_tool_blocks_relative_traversal_before_host_execution(monkeypatch) 
     assert "path traversal" in result
 
 
-# ---------- Skills path tests ----------
+# ---------- 技能路径测试 ----------
 
 
 def test_is_skills_path_recognises_default_prefix() -> None:
@@ -1494,7 +1494,7 @@ def test_is_skills_path_recognises_default_prefix() -> None:
 def test_validate_local_tool_path_allows_skills_read_only() -> None:
     """read_file / ls should be able to access /mnt/skills paths."""
     with patch("deerflow.sandbox.tools._get_skills_container_path", return_value="/mnt/skills"):
-        # Should not raise
+        # 不应该加薪
         validate_local_tool_path(
             "/mnt/skills/public/bootstrap/SKILL.md",
             _THREAD_DATA,
@@ -1534,7 +1534,7 @@ def test_validate_local_bash_command_paths_allows_urls() -> None:
         "curl http://localhost:8080/health",
         _THREAD_DATA,
     )
-    # URLs with query strings
+    # 带查询字符串的 URL
     validate_local_bash_command_paths(
         "curl https://api.example.com/v2/search?q=test",
         _THREAD_DATA,
@@ -1544,7 +1544,7 @@ def test_validate_local_bash_command_paths_allows_urls() -> None:
         "curl ftp://ftp.example.com/pub/file.tar.gz",
         _THREAD_DATA,
     )
-    # URL mixed with valid virtual path
+    # URL 与有效的虚拟路径相混合
     validate_local_bash_command_paths(
         "curl https://example.com/data -o /mnt/user-data/workspace/data.json",
         _THREAD_DATA,
@@ -1582,14 +1582,14 @@ def test_validate_local_bash_command_paths_still_blocks_other_paths() -> None:
 def test_validate_local_tool_path_skills_custom_container_path() -> None:
     """Skills with a custom container_path in config should also work."""
     with patch("deerflow.sandbox.tools._get_skills_container_path", return_value="/custom/skills"):
-        # Should not raise
+        # 不应该加薪
         validate_local_tool_path(
             "/custom/skills/public/my-skill/SKILL.md",
             _THREAD_DATA,
             read_only=True,
         )
 
-        # The default /mnt/skills should not match since container path is /custom/skills
+        # 默认 /mnt/skills 不应匹配，因为容器路径是 /custom/skills
         with pytest.raises(PermissionError, match="Only paths under"):
             validate_local_tool_path(
                 "/mnt/skills/public/bootstrap/SKILL.md",
@@ -1598,7 +1598,7 @@ def test_validate_local_tool_path_skills_custom_container_path() -> None:
             )
 
 
-# ---------- ACP workspace path tests ----------
+# -- -- -- -- -- ACP 工作空间路径测试 -- --
 
 
 def test_is_acp_workspace_path_recognises_prefix() -> None:
@@ -1689,10 +1689,10 @@ def test_replace_virtual_paths_in_command_does_not_replace_acp_workspace() -> No
     with patch("deerflow.sandbox.tools._get_acp_workspace_host_path", return_value=acp_host):
         cmd = "cp /mnt/acp-workspace/hello.py /mnt/user-data/outputs/hello.py"
         result = replace_virtual_paths_in_command(cmd, _THREAD_DATA)
-        # ACP workspace path should remain as virtual path (not resolved)
+        # ACP 工作空间路径应保持为虚拟路径(未解决)
         assert "/mnt/acp-workspace/hello.py" in result
         assert acp_host not in result
-        # User-data paths should still be resolved
+        # 用户数据路径仍应解决
         assert "/mnt/user-data" not in result
         assert "/tmp/deer-flow/threads/t1/user-data/outputs/hello.py" in result
 
@@ -1708,7 +1708,7 @@ def test_mask_local_paths_in_output_hides_acp_workspace_host_paths() -> None:
         assert "/mnt/acp-workspace/hello.py" in masked
 
 
-# ---------- _apply_cwd_prefix ----------
+# ---------- _apply_cwd_prefix 用例 ----------
 
 
 def test_apply_cwd_prefix_prepends_workspace() -> None:
@@ -1750,15 +1750,15 @@ def test_validate_local_bash_command_paths_allows_mcp_filesystem_paths() -> None
         }
     )
     with patch("deerflow.config.extensions_config.get_extensions_config", return_value=mock_config):
-        # Should not raise - MCP filesystem paths are allowed
+        # 不应加高 - MCP 文件系统路径被允许
         validate_local_bash_command_paths("ls /mnt/d/workspace", _THREAD_DATA)
         validate_local_bash_command_paths("cat /mnt/d/workspace/subdir/file.txt", _THREAD_DATA)
 
-        # Path traversal should still be blocked
+        # 路径横行仍应被屏蔽
         with pytest.raises(PermissionError, match="path traversal"):
             validate_local_bash_command_paths("cat /mnt/d/workspace/../../etc/passwd", _THREAD_DATA)
 
-        # Disabled servers should not expose paths
+        # 已禁用服务器不应曝光路径
         disabled_config = ExtensionsConfig(
             mcp_servers={
                 "filesystem": McpServerConfig(
@@ -1773,7 +1773,7 @@ def test_validate_local_bash_command_paths_allows_mcp_filesystem_paths() -> None
                 validate_local_bash_command_paths("ls /mnt/d/workspace", _THREAD_DATA)
 
 
-# ---------- Custom mount path tests ----------
+# ---------- 自定义挂载路径测试 ----------
 
 
 def _mock_custom_mounts():
@@ -1859,11 +1859,11 @@ def test_validate_local_bash_command_paths_still_blocks_non_mount_paths() -> Non
 
 def test_get_custom_mounts_caching(monkeypatch, tmp_path) -> None:
     """_get_custom_mounts should cache after first successful load."""
-    # Clear any existing cache
+    # 清除任何已存在的缓存
     if hasattr(_get_custom_mounts, "_cached"):
         monkeypatch.delattr(_get_custom_mounts, "_cached")
 
-    # Use real directories so host_path.exists() filtering passes
+    # 使用真实的目录， 这样 host_path. 存在( ) 过滤通道
     dir_a = tmp_path / "code-read"
     dir_a.mkdir()
     dir_b = tmp_path / "data"
@@ -1882,11 +1882,11 @@ def test_get_custom_mounts_caching(monkeypatch, tmp_path) -> None:
         result = _get_custom_mounts()
         assert len(result) == 2
 
-    # After caching, should return cached value even without mock
+    # 缓存后， 返回缓存值即使没有模拟。
     assert hasattr(_get_custom_mounts, "_cached")
     assert len(_get_custom_mounts()) == 2
 
-    # Cleanup
+    # 清理
     monkeypatch.delattr(_get_custom_mounts, "_cached")
 
 
@@ -1912,7 +1912,7 @@ def test_get_custom_mounts_filters_nonexistent_host_path(monkeypatch, tmp_path) 
         assert len(result) == 1
         assert result[0].container_path == "/mnt/existing"
 
-    # Cleanup
+    # 清理
     monkeypatch.delattr(_get_custom_mounts, "_cached")
 
 
@@ -2340,16 +2340,16 @@ def test_file_operation_lock_memory_cleanup() -> None:
     assert lock_key not in _FILE_OPERATION_LOCKS
 
     def _use_lock_and_release() -> None:
-        # Create and acquire the lock within this scope
+        # 在此范围内创建和获取锁
         lock = get_file_operation_lock(MockSandbox(), test_path)
         with lock:
             pass
-        # As soon as this function returns, the local 'lock' variable is destroyed.
-        # Its reference count goes to zero, triggering WeakValueDictionary cleanup.
+        # 此函数返回后， 本地“ 锁” 变量将立即被销毁。
+        # 它的参考数为0,触发 WeakValueDictionary 清理。
 
     _use_lock_and_release()
 
-    # Force a garbage collection to be absolutely sure
+    # 强制垃圾收集绝对确定
     gc.collect()
 
     # 检查特定 key 是否被清理（而不是检查总长度）

@@ -86,8 +86,8 @@ def test_async_gate_cancellation_does_not_wait_for_another_holder(
             with pytest.raises(asyncio.CancelledError) as exc_info:
                 await task
             assert exc_info.value.args == ("first cancellation",)
-            # No synchronous acquisition was dispatched. Cancellation must not
-            # release somebody else's gate or leave a later acquisition behind.
+            # 没有发出同步获取。 取消不能释放别
+            # 人的大门， 也不能留下后来的获取。
             assert gate_lock.locked()
             assert not handler_called
         finally:
@@ -134,10 +134,10 @@ def test_async_gate_cancellation_drains_sync_probe_before_unlocking(
             task.cancel("first cancellation")
             await asyncio.sleep(0)
 
-            # The synchronous probe is also non-cancellable once dispatched.
-            # Releasing the gate lock before that worker returns lets another
-            # same-path tool enter the critical section concurrently with work
-            # that this task started under the lock.
+            # 同步探测器一旦被发出，也不可被取消。
+            # 在工人返回之前放出闸门锁，让
+            # 另一个同道工具与这项工作在锁下
+            # 开始的工作同时进入关键部分。
             assert not task.done()
             assert gate_lock.acquired
             assert gate_lock.release_calls == 0

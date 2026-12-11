@@ -32,7 +32,7 @@ from deerflow.config.authorization_config import (
 from deerflow.config.sandbox_config import SandboxConfig
 from deerflow.guardrails.provider import GuardrailDecision, GuardrailProvider, GuardrailRequest
 
-# --- Test providers ---
+# -- -- 测试提供方 -- --
 
 
 class _AllowAllProvider:
@@ -85,7 +85,7 @@ class _FilterByDenylistProvider:
         return [c for c in candidates if c not in self._denied]
 
 
-# --- Protocol conformance ---
+# -- -- 协议遵守 -- --
 
 
 class TestProtocolConformance:
@@ -124,7 +124,7 @@ class TestProtocolConformance:
         assert not isinstance(_NoFilterMethod(), AuthorizationProvider)
 
 
-# --- Dataclass construction ---
+# 数据级建筑 -- --
 
 
 class TestDataclasses:
@@ -587,7 +587,7 @@ class TestGuardrailAuthorizationAdapter:
             asyncio.run(adapter.aevaluate(_make_guardrail_request()))
 
 
-# --- Configuration ---
+# -- -- 配置 -- --
 
 
 class TestAuthorizationConfig:
@@ -662,7 +662,7 @@ class TestAuthorizationConfig:
                 },
             }
         )
-        # Drive the singleton wiring the same way from_file does.
+        # 驱动单通接线的方式与 from_file 相同。
         AppConfig._apply_singleton_configs(validated, acp_agents={})
 
         singleton = get_authorization_config()

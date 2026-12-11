@@ -104,7 +104,7 @@ def test_admin_pat_has_no_diagnostic_access(diagnostics_client, monkeypatch, all
     client, users = diagnostics_client
     monkeypatch.setattr("app.gateway.auth.pat.authenticate_pat", AsyncMock(return_value=(users["admin"], ["threads:read"])))
     if allow_route:
-        # Pin the route's own admin guard even if an alternative host admits PATs.
+        # 将路线的管理员控制在平稳状态即使另一个主机承认了PATs
         monkeypatch.setattr("app.gateway.auth.pat.is_pat_allowed_route", lambda method, path: True)
     response = client.get(URL, headers={"Authorization": "Bearer fixture-token"})
     assert response.status_code == 403

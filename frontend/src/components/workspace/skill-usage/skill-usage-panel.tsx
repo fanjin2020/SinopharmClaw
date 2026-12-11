@@ -12,7 +12,7 @@ import { skillSourceLabel } from "./source-label";
 
 export function SkillUsagePanel({ skill }: { skill: SkillUsage }) {
   const { t } = useI18n();
-  // The snapshot remains intact for copying; metadata is presented separately.
+  // 照照完好无损，可供复制。元数据单独列出。
   const body = skill.content.replace(
     /^\uFEFF?---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/,
     "",

@@ -111,8 +111,8 @@ function canDefineNavigatorClipboard(
 }
 
 /**
- * Installs browser clipboard fallbacks for Streamdown copy controls by patching
- * missing navigator.clipboard methods and ClipboardItem when the host permits it.
+ * 通过补丁 navigator.clipboard 的方法安装浏览器剪贴板倒置来进
+ * 行Stream down 复制控制，当主机允许时安装 ClipboardItem.
  */
 export function installClipboardFallback(): void {
   const navigator = globalThis.navigator;
@@ -183,7 +183,7 @@ export function installClipboardFallback(): void {
     }
   } catch {
     if (!canDefineNavigatorClipboard(navigator, clipboardDescriptor)) {
-      // The ClipboardItem fallback below is independent from navigator.clipboard.
+      // 下部 ClipboardItem 回退独立于 navigator.clipboard.
       if (hasClipboardItem) {
         return;
       }
@@ -217,7 +217,7 @@ export function installClipboardFallback(): void {
           value: replacement,
         });
       } catch {
-        // The ClipboardItem fallback below is independent from navigator.clipboard.
+        // 下部 ClipboardItem 回退独立于 navigator.clipboard.
       }
     }
   }

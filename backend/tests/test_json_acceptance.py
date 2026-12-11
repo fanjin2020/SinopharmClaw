@@ -156,7 +156,7 @@ def test_missing_file_is_negative(check_file):
 
 
 def test_parser_depth_limit_is_uncertain(check_file):
-    # CPython 3.12's C parser limit differs from the boundary set by sys.setrecursionlimit.
+    # CPython 3.12的C解析器极限与 sys.setrecursionlimit 所设定的边界不同。
     verdict = check_file(b"[" * 20_000 + b"0" + b"]" * 20_000)
     assert verdict["leaves"][0]["checked"] is False
     assert "resource limit" in verdict["leaves"][0]["detail"]

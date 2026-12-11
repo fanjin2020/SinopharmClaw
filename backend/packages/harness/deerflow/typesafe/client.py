@@ -69,20 +69,20 @@ _OK_STATUS = 200
 _UNAUTHORIZED_STATUS = 401
 _RETRYABLE_STATUS_CODES = frozenset({429, 529})
 
-#: Most a 200 body may occupy before the response is rejected. A System One
-#: envelope is a few hundred bytes, so this only ever fires for an endpoint that
-#: answered with something other than an answer set — and a compressed body makes
-#: the decoded size, not the bytes on the wire, the number that matters.
+#: 多数200个机构在拒绝响应前可能占据。 A
+#System One: 信封是几百个字节，所以这只为一
+#个端点而放出: 用一个答案集以外的东西回答—— 压
+#缩后的身体会:解码大小，而不是线上字节，重要的数字。
 MAX_RESPONSE_BYTES = 64 * 1024
 
-#: Never ask for a compressed body: the client counts the bytes of a response and
-#: has no reason to accept an encoded one, which would make the *decoded* size the
-#: number that matters. A response that carries a non-identity
-#: ``Content-Encoding`` anyway is rejected rather than decoded.
+#: 永远不要要求压缩体: 客户端计算一个响应的字节和:
+#没有理由接受一个被编码的字节， 这样可以使 * 解码 *
+#大小: 数字很重要。 包含非身份的响应:
+#``Content-Encoding`` 无论如何被拒绝而不是解码。
 _ACCEPT_ENCODING = "identity"
 
-#: A callable returning a fresh transport, because httpx closes the transport it
-#: was given when its client closes.
+#: 调用返回新运输， 因为 httpx
+#关闭运输 : 当客户端关闭时， 被给予。
 type TransportFactory = Callable[[], httpx.BaseTransport | httpx.AsyncBaseTransport]
 
 
@@ -101,9 +101,9 @@ def wire_size(value: object) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8"))
 
 
-# The served ``model`` is the one response value every consumer records, and from
-# there it reaches reason messages, audit records, logs and reports. Only a token
-# of this shape is recorded as itself; anything else is recorded as a digest. See
+# 发送的 ``model`` 是每个消费者记录的一个响应
+# 值，从中可以达到理性信息、审计记录、日志和报告。只有这
+# 种形状的标志本身被记录下来。其他任何内容都记录为摘要。
 # ``recordable_model``.
 _MODEL_TOKEN = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}\Z")
 _DIGEST_CHARS = 16
@@ -121,8 +121,8 @@ def recordable_model(model: str) -> str:
     """
     if _MODEL_TOKEN.match(model):
         return model
-    # surrogatepass: json.loads produces lone surrogates for escaped input, and a
-    # plain UTF-8 encode would raise on them where this must not fail.
+    # 代用密码: json.loads 生产一个独行代用密码，用于逃
+    # 出输入，如果不能失败，则平面编码 UTF -8)将加在它们身上。
     digest = hashlib.sha256(model.encode("utf-8", "surrogatepass")).hexdigest()[:_DIGEST_CHARS]
     return f"unrecorded:sha256:{digest}"
 
@@ -217,9 +217,9 @@ class TypeSafeClient:
     §3.1).
     """
 
-    #: Names the endpoint in every request-level message this client raises. A
-    #: dialect subclass that speaks another provider's protocol overrides it, so a
-    #: failure never reports the wrong operator's service.
+    #: 列出客户端所生成的每条请求级别信件的终点。
+    #A: 说出另一个提供方协议的方言子类， 超过它，
+    #所以 a: 失败绝不报告错误的操作员服务。
     provider_label = "TypeSafe"
 
     def __init__(self, connection: TypeSafeConnection, *, transport_factory: TransportFactory | None = None) -> None:
@@ -284,8 +284,8 @@ class TypeSafeClient:
         """The async variant of :meth:`ask`; cancels an in-flight request at the deadline."""
         payload = self._payload(state, questions)
         headers = self._headers()
-        # The cancellation scope covers the in-flight request and its body read:
-        # it bounds the request duration, not the wall-clock cost of cleanup.
+        # 取消范围包括飞行中的请求，其正文如下:
+        # 它可以限制请求的持续时间，而不是清理的墙上小时费用。
         try:
             async with asyncio.timeout(self._connection.deadline_seconds):
                 deadline_at = time.monotonic() + self._connection.deadline_seconds
@@ -300,11 +300,11 @@ class TypeSafeClient:
                                 raise TypeSafeError(str(exc), cause=exc.cause) from exc
                             await self._async_sleep_before_retry(attempt, deadline_at)
         except TimeoutError as exc:
-            # asyncio.timeout converts only the cancellation it triggered; an
-            # outer CancelledError stays a CancelledError and keeps propagating.
+            # asyncio.timeout 只转换它所引发的取消。外
+            # CancelledError 保持a CancelledError 并保持宣传。
             raise self._deadline_error() from exc
 
-    # --- request skeleton -------------------------------------------------
+    # --- 请求结构 ---
 
     def _payload(self, state: object, questions: Mapping[str, Question]) -> dict[str, object]:
         return {
@@ -316,7 +316,7 @@ class TypeSafeClient:
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._connection.api_key}", "Accept": "application/json", "Accept-Encoding": _ACCEPT_ENCODING}
 
-    # --- transport --------------------------------------------------------
+    # ---运输---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _attempt_sync(self, client: httpx.Client, payload: dict[str, object], headers: dict[str, str], questions: Mapping[str, Question], deadline_at: float) -> AnswerSet:
         try:
@@ -331,13 +331,13 @@ class TypeSafeClient:
                 self._check_budget(deadline_at)
                 return answers
         except httpx.TransportError as exc:
-            # httpx.TransportError is an httpx.HTTPError subclass, so it is
-            # matched first: a connection reset is worth another attempt, while a
-            # request-building error is not.
-            # ``from None``: the original exception's message can contain the
-            # request it failed to build — for a rejected header that is the whole
-            # ``Bearer <key>`` value — and the guardrail's ``logger.exception``
-            # prints the cause chain. The type name below is kept for diagnosis.
+            # httpx.TransportError 是一
+            # httpx.HTTPError 子类，所以首先
+            # 匹配:连接重置值得再尝试，而请求构建错误则不是。
+            # ``from None``:原始例外的訊息可以包含它未能构
+            # 建的请求——对于一个被拒绝的报头，即整个 ``Bearer <key>``
+            # 值——而护栏 ``logger.exception``
+            # 会打印出事由链。 以下类型名称保留用于诊断。
             raise _RetryableAttempt(f"{self.provider_label} request failed: {type(exc).__name__}", cause=CAUSE_TRANSPORT) from None
         except httpx.HTTPError as exc:
             raise TypeSafeError(f"{self.provider_label} request failed: {type(exc).__name__}", cause=CAUSE_TRANSPORT) from None
@@ -355,33 +355,33 @@ class TypeSafeClient:
                 self._check_budget(deadline_at)
                 return answers
         except httpx.TransportError as exc:
-            # ``from None`` for the same reason as the sync path: a rejected header
-            # would otherwise carry the ``Bearer`` value in the printed chain.
+            # ``from None``,与同步路径相同的原因:一个被否决
+            # 的发信头会不然会将 ``Bearer`` 值在印刷链上携带。
             raise _RetryableAttempt(f"{self.provider_label} request failed: {type(exc).__name__}", cause=CAUSE_TRANSPORT) from None
         except httpx.HTTPError as exc:
             raise TypeSafeError(f"{self.provider_label} request failed: {type(exc).__name__}", cause=CAUSE_TRANSPORT) from None
 
     def _status_error(self, status_code: int) -> TypeSafeError:
-        # Only the numeric status is reported. The response body *and* the HTTP
-        # status line are both server-controlled, TypeSafe may echo the state
-        # (raw tool arguments, conversation text) in either, and this message
-        # reaches middleware logs and the evaluation report.
+        # 仅报告数字状态。 响应正体 *和 * HTTP
+        # 状态行都是服务器控制， TypeSafe 可能
+        # 回放其中之一的状态( raw 工具参数， 对话
+        # 文本), 而此消息会到达中端软件日志和评估报告。
         hint = " (check the API key configured via api_key / the API key environment variable)" if status_code == _UNAUTHORIZED_STATUS else ""
         message = f"{self.provider_label} returned HTTP {status_code}{hint}"
         if status_code in _RETRYABLE_STATUS_CODES:
             return _RetryableAttempt(message, cause=CAUSE_HTTP_STATUS)
         return TypeSafeError(message, cause=CAUSE_HTTP_STATUS)
 
-    # --- response parsing -------------------------------------------------
+    # --- 回应解析 -- -- – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
 
     def _parse(self, body: bytes, questions: Mapping[str, Question]) -> AnswerSet:
         """Split one response into a usable envelope plus per-question outcomes (design §2.3)."""
         try:
             payload = json.loads(body)
-        # ``RecursionError`` and not ``ValueError`` is what deep nesting raises, and it
-        # is not a ``TypeSafeError``: without it here a hostile or broken endpoint
-        # would escape this module's taxonomy and the consumer would lose the round's
-        # record instead of falling back.
+        # 深层筑巢 ``RecursionError`` 而不是
+        # ``ValueError`` 是起起而来，它不是起而来
+        # ``TypeSafeError``:没有它，一个敌对或断裂的终点
+        # 会从这个模块的分类学中逃脱，消费者会失去圆的纪录而不会倒下。
         except (ValueError, RecursionError) as exc:
             raise TypeSafeError(f"{self.provider_label} response was not valid JSON", cause=CAUSE_INVALID_RESPONSE) from exc
         if not isinstance(payload, dict):
@@ -403,7 +403,7 @@ class TypeSafeClient:
                 validated[question_id] = answer
         return AnswerSet(model=model, answers=validated, errors_by_question=errors)
 
-    # --- deadline budget --------------------------------------------------
+    # --- 截止时间预算 ---
 
     def _check_budget(self, deadline_at: float) -> None:
         """Reject a result when the evaluation budget is spent, even on success."""
@@ -457,8 +457,8 @@ def _reject_content_encoding(response: httpx.Response) -> None:
     """Refuse an encoded body instead of letting httpx decode it (see ``_ACCEPT_ENCODING``)."""
     encoding = (response.headers.get("content-encoding") or "identity").strip().lower()
     if encoding != "identity":
-        # ``recordable_model`` is this module's policy for a short response value that
-        # reaches a message: a token as itself, anything else as a digest.
+        # ``recordable_model`` 是本模块的策略，对于
+        # 一个短响应值，可以达到一个消息:一个象征本身，其他任何作为摘要。
         raise TypeSafeError(f"TypeSafe response carried a non-identity Content-Encoding ({recordable_model(encoding)})", cause=CAUSE_INVALID_RESPONSE)
 
 
@@ -488,8 +488,8 @@ def _validate_answer(question_id: str, question: Question, raw: object) -> tuple
     if not isinstance(raw, dict):
         return None, QuestionError(question_id=question_id, category=CATEGORY_TYPE, message=f"TypeSafe answer for question {question_id!r} is not an object (type={type(raw).__name__})")
     if raw.get("type") != question.type:
-        # Only the type name is reported: the answer itself is response content
-        # and may echo the state back into a log or the evaluation report.
+        # 只有类型名称被报告:答案本身是响应内
+        # 容，可能将状态回放到日志或评价报告中。
         return None, QuestionError(question_id=question_id, category=CATEGORY_TYPE, message=f"TypeSafe answer for {question_id!r} is not a {question.type} answer (type={type(raw.get('type')).__name__})")
     if question.type == QUESTION_NOUL:
         return _validate_noul(question_id, raw)
@@ -510,9 +510,9 @@ def validate_probability(question_id: str, raw_probability: object, *, provider_
     try:
         probability = float(raw_probability)
     except OverflowError:
-        # A JSON integer too large for float() (e.g. 10**400) must stay a
-        # per-question error: letting it escape would discard the other valid
-        # answers in the same response (design §2.3).
+        # A JSON 整数太高而不能被浮 e.g. 10
+        # **400)必须保持每个问题的错误:让它逃脱会
+        # 丢弃同一反应中的其他有效答案(设计§2.3).
         return None, QuestionError(question_id=question_id, category=CATEGORY_PROBABILITY, message=f"{provider_label} returned a {field_name} probability outside [0, 1]")
     if not math.isfinite(probability) or not 0.0 <= probability <= 1.0:
         return None, QuestionError(question_id=question_id, category=CATEGORY_PROBABILITY, message=f"{provider_label} returned a {field_name} probability outside [0, 1]")

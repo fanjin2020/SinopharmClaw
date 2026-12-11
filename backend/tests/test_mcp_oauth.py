@@ -166,8 +166,8 @@ def test_unusable_expires_in_falls_back_to_the_default_lifetime(monkeypatch, oau
 
 @pytest.mark.parametrize("offset", [-1, 0, 1], ids=["below-limit", "at-limit", "above-limit"])
 def test_expires_in_at_datetime_limit(monkeypatch, oauth_now, offset):
-    # Integer division preserves the last whole second that can be added,
-    # without the rounding in timedelta.total_seconds().
+    # 整数分出保留了最后一个可以加成的整秒，而不用取入
+    # timedelta.total_seconds ()的四舍五入。
     ceiling = (datetime.max.replace(tzinfo=UTC) - oauth_now) // timedelta(seconds=1)
     expires_in = ceiling + offset
     _token_endpoint_returns(monkeypatch, {"access_token": "token-123", "expires_in": expires_in})
@@ -211,7 +211,7 @@ def test_oauth_extra_token_params_cannot_override_grant_type(monkeypatch):
                         "grant_type": "client_credentials",
                         "client_id": "client-id",
                         "client_secret": "client-secret",
-                        # A careless copy-paste from another OAuth config.
+                        # 粗心的复制版从另一个 OAuth 配置。
                         "extra_token_params": {
                             "grant_type": "password",
                             "resource": "https://api.example.com",
@@ -226,10 +226,10 @@ def test_oauth_extra_token_params_cannot_override_grant_type(monkeypatch):
 
     asyncio.run(manager.get_authorization_header("secure-http"))
 
-    # The reserved grant_type must win over the operator-supplied param so
-    # the value sent to the token endpoint matches the branch logic that
-    # picked client_credentials below. Other extension params still pass
-    # through unchanged.
+    # 保留 grant_type 必须战胜操作员
+    # 提供的参数，所以发送给符号端点的值与下面选
+    # 择的 client_credentials
+    # 分支逻辑相符。其他扩展参数仍然通过不变。
     assert post_calls[0]["data"]["grant_type"] == "client_credentials"
     assert post_calls[0]["data"]["resource"] == "https://api.example.com"
 
@@ -379,9 +379,9 @@ def test_get_initial_oauth_headers_one_failing_server_does_not_drop_others(monke
     ok_post_calls: list[dict[str, Any]] = []
 
     def _client_factory(**kwargs):
-        # The first call is for the failing server, second for the healthy one,
-        # because OAuthTokenManager iterates the configured servers in dict order
-        # ('broken-http' < 'secure-http').
+        # 第一个呼叫是针对失败的服务器，第二个是健康服务器，因为
+        # OAuthTokenManager按命令("breaken-http
+        # " < safe-http")重排了配置的服务器。
         if not hasattr(_client_factory, "_count"):
             _client_factory._count = 0  # type: ignore[attr-defined]
         _client_factory._count += 1  # type: ignore[attr-defined]
@@ -424,7 +424,7 @@ def test_get_initial_oauth_headers_one_failing_server_does_not_drop_others(monke
 
     headers = asyncio.run(get_initial_oauth_headers(config))
 
-    # The healthy server's header must still be present.
+    # 健康服务器头必须还在。
     assert headers == {"secure-http": "Bearer token-ok"}
     assert len(ok_post_calls) == 1
 
@@ -468,17 +468,17 @@ def test_oauth_refresh_token_rotation_persists_rotated_value(monkeypatch):
 
     manager = OAuthTokenManager.from_extensions_config(config)
 
-    # Force the _is_expiring check to always return True so we hit _fetch_token.
+    # 强迫 _is_expiring 选中要总是返回 True 所以我们就打 _fetch_token.
     monkeypatch.setattr(OAuthTokenManager, "_is_expiring", lambda self, token, oauth: True)
 
     first = asyncio.run(manager.get_authorization_header("rotating-srv"))
     assert first == "Bearer at-1"
     assert len(post_calls) == 1
-    # First call posted the original seed token.
+    # 初召上出出原始种子相相。
     assert post_calls[0]["data"]["refresh_token"] == "rt-original-seed"
 
-    # On the second call, the rotated refresh_token from the first response
-    # must be used.
+    # 二通呼号上，从一通响应中旋转出
+    # refresh_token 的必须使用。
     second = asyncio.run(manager.get_authorization_header("rotating-srv"))
     assert second == "Bearer at-1"
     assert len(post_calls) == 2
@@ -522,10 +522,10 @@ def test_get_authorization_header_concurrent_threads_no_deadlock(monkeypatch):
         async def post(self, url: str, data: dict[str, Any]):
             with post_calls_guard:
                 post_calls.append({"url": url, "data": data})
-            # Signal that this call is inside the critical section (the lock
-            # is held) and stay there briefly so the other threads have time
-            # to reach their own acquire() and genuinely contend, rather than
-            # racing to also take an uncontended fast path.
+            # 信号，这个呼叫在关键部分(锁被扣住),
+            # 并短暂地停留在那里，这样另一个会话
+            # 有时间达到自己的获取()和真正的竞争，
+            # 而不是竞相也走一条没有中断的快道。
             holder_in_critical_section.set()
             await asyncio.sleep(0.3)
             return _MockResponse(
@@ -562,9 +562,9 @@ def test_get_authorization_header_concurrent_threads_no_deadlock(monkeypatch):
 
     def run_in_own_loop(name: str, wait_for_holder: bool) -> None:
         if wait_for_holder:
-            # Only start once another thread is confirmed to be holding the
-            # lock, guaranteeing this call contends instead of racing for
-            # the uncontended fast path itself.
+            # 仅从另一起会话确认为持有锁，
+            # 保证这个呼叫会争辩，而不是
+            # 竞相寻找没有中断的快道本身。
             assert holder_in_critical_section.wait(timeout=5), "holder thread never entered critical section"
         try:
             results[name] = asyncio.run(manager.get_authorization_header("secure-http"))
@@ -580,9 +580,9 @@ def test_get_authorization_header_concurrent_threads_no_deadlock(monkeypatch):
     for t in threads:
         t.start()
 
-    # Bounded timeout: under the old per-server asyncio.Lock, at least one of
-    # these threads would never return. Joining with a timeout keeps a
-    # regression from hanging the test suite forever; it fails fast instead.
+    # 被约束的超时:在旧的倒数服务器 asyncio.Lock
+    # 下，其中至少一个会话永远不会返回。 加入
+    # 超时让一个回归永远无法挂起测试套房。它却很快失效。
     for t in threads:
         t.join(timeout=5)
 
@@ -593,9 +593,9 @@ def test_get_authorization_header_concurrent_threads_no_deadlock(monkeypatch):
         assert not isinstance(result, BaseException), f"{name} raised instead of completing: {result!r}"
         assert result == "Bearer concurrent-token"
 
-    # De-duplication must be preserved: three concurrent callers racing for
-    # the same (initially uncached) server must still only perform ONE real
-    # token fetch, not one per caller.
+    # 减相必须保留:三个同时的呼叫者竞相为同一个(
+    # 最初没有被标记)服务器出场，仍然只能执行
+    # ONE 真正的令牌取回，而不是每个呼叫者一个。
     assert len(post_calls) == 1
 
 
@@ -659,55 +659,55 @@ def test_get_authorization_header_cancelled_while_waiting_does_not_leak_lock(mon
     lock = manager._states["secure-http"].lock
 
     async def scenario() -> None:
-        # Simulate another in-flight caller already holding the per-server lock
-        # (uncontended, so this succeeds immediately without blocking).
+        # 模拟另一个已经持有了per-server锁的飞
+        # 行中呼叫器(未中断，因此此功能立即成功而无阻).
         lock.acquire()
         try:
             waiter = asyncio.create_task(manager.get_authorization_header("secure-http"))
 
-            # Let the waiter's asyncio.to_thread(lock.acquire) actually get
-            # scheduled onto an executor thread and start genuinely blocking on
-            # the real lock before cancelling it -- otherwise the cancellation
-            # could land before the thread even starts, which would not exercise
-            # the bug.
+            # 让服务员的 asyncio.to_thread
+            # lock.acquire 实际安
+            # 排到一个执行者身上会话，并在取消之前真正开
+            # 始屏蔽真正的锁 -- -- 否则取消甚至
+            # 可以在会话开始前降落，这不会使虫子运动。
             await asyncio.sleep(0.2)
 
             waiter.cancel()
-            # The original holder finishes its own work and releases *before* we
-            # wait on the cancelled waiter: a correct fix must keep the lock's
-            # eventual acquisition shielded from this coroutine's cancellation and
-            # wait for it to actually land before releasing, so awaiting the
-            # cancelled waiter can legitimately block until the lock is free
-            # either way.
+            # 原持有者完成自己的工作并释放* 在*我们
+            # 等待被取消的服务员之前:正确的固定必须使锁
+            # 的最终获得屏蔽在这种Coroutine的
+            # 取消后等待它实际降落，然后释放，所以等待被
+            # 取消的服务员可以合法地屏蔽到锁被解开为止
+            # 不管是哪种方式。
             lock.release()
 
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(waiter, timeout=5)
 
-            # The crux of the regression: under the bug, the waiter's abandoned
-            # executor thread went on to acquire the lock with nobody left to
-            # release it, so this third call would block forever. Bound it so a
-            # regression fails fast instead of hanging the test itself.
+            # 回归的症结:在bug下，服务员被抛弃的执行
+            # 者会话继续用无人能及的状态获得锁来释放它，
+            # 因此第三次通话会永远地阻断它。将它捆绑起来，
+            # 这样回归就快失败了，而不是将测试本身挂起。
             third = await asyncio.wait_for(manager.get_authorization_header("secure-http"), timeout=5)
             assert third == "Bearer after-cancel-token"
         finally:
-            # Test-only safety net, independent of the assertions above: under
-            # the bug, the lock is left permanently locked with a background
-            # thread (from whichever caller's orphaned acquisition landed last)
-            # still parked on a *subsequent* acquire() that will now never
-            # return. asyncio.run()'s own teardown joins every thread the
-            # default executor ever created before it returns, so leaving that
-            # thread stuck would hang this test process at interpreter/loop
-            # shutdown even after the failure above is already reported. Forcing
-            # the lock open here lets any such thread finish so the process can
-            # exit; it is a no-op once the fix keeps the lock correctly balanced.
+            # 测试安全网，独立于上述说法:在bug下，锁
+            # 被永久锁上，背景线程(来自哪位呼叫者孤儿的
+            # 获得最后降落)仍然停在*后来* 获得(),而
+            # 现在它永远不会返回。 asyncio.run
+            # ()自己被撕裂的一地一地一地线程加入,
+            # 默认执行器在返回前就已创建， 因此， 留下会
+            # 话将挂起此测试进程， 即使在上面的失败已经报
+            # 告之后， 也会挂起。 将锁打开这里让任何这样
+            # 的会话完成， 这样进程就可以退出。 一旦固定
+            # 正确保持了锁的平衡， 则它就是一个禁用程序。
             if lock.locked():
                 lock.release()
 
     asyncio.run(scenario())
 
-    # Exactly one real token fetch: the cancelled waiter must never reach
-    # _fetch_token, so the third call is the only one that performs it.
+    # 完全一个真正的代币取来:被取消的服务员必须永远不能到达
+    # _fetch_token,所以第三个呼叫是唯一一个执行的。
     assert len(post_calls) == 1
 
 
@@ -746,7 +746,7 @@ def test_failed_refresh_owner_allows_cross_loop_waiters_to_retry(monkeypatch, fa
     async def call(ready=None):
         request = asyncio.create_task(manager.get_authorization_header("secure-http"))
         if ready is not None:
-            # Run after the request has suspended while the original owner is held.
+            # 在原所有者持有时， 请求中止后运行。
             asyncio.get_running_loop().call_soon(ready.set)
         return await asyncio.wait_for(request, 5)
 
@@ -774,13 +774,13 @@ def test_failed_refresh_owner_allows_cross_loop_waiters_to_retry(monkeypatch, fa
     assert len(post_calls) == 1
 
 
-# --- Illegal header values ---------------------------------------------------
+# --- 无效的请求头值 ---
 #
-# What the token endpoint returns is not this process's to control. An
-# access_token or token_type carrying a newline reaches h11, which raises with
-# the full value in the message, and ToolErrorHandlingMiddleware copies that
-# message into a model-visible ToolMessage. Every one of these asserts the
-# token never appears in what the caller sees.
+# 符号端点返回的不是这个过程的控制。 带新线的 access_token
+# 或 token_type 到达h11, 其值随信
+# 件中的全部值而上升， ToolErrorHandlingMiddleware
+# 将信件复制成可显示的模型 ToolMessage。
+# 所有这些信息都声称，信使从未出现在呼叫者所看到的中。
 
 
 def _oauth_server_config() -> ExtensionsConfig:
@@ -849,10 +849,10 @@ def test_illegal_oauth_token_is_denied_without_leaking(monkeypatch, payload, sec
 
 
 def test_oauth_token_kept_legal_by_the_space_after_token_type_is_accepted(monkeypatch):
-    # The rendered value is the boundary, not the two fields on their own: this
-    # access_token carries leading whitespace, which the transport tolerates
-    # once it follows "Bearer ". Denying it would refuse a token the server
-    # would have accepted.
+    # 渲染值是边界，而不是两个字段的自取:这个
+    # access_token 带有正白空间，
+    # 运输系统一旦遵循了"Bearer",就
+    # 容忍它。拒绝它会拒绝服务器会接受的标志。
     _token_endpoint_returns(monkeypatch, {"access_token": " leading-space-token", "token_type": "Bearer", "expires_in": 3600})
     manager = OAuthTokenManager.from_extensions_config(_oauth_server_config())
 
@@ -892,7 +892,7 @@ def test_initial_oauth_headers_skips_server_with_illegal_token(monkeypatch, capl
     with caplog.at_level(logging.WARNING, logger="deerflow.mcp.oauth"):
         headers = asyncio.run(get_initial_oauth_headers(config))
 
-    # No header at all rather than a broken one: the connection then fails
-    # authentication at the server, which says nothing about the token.
+    # 完全没有头条，而是一个被打坏的:连接之后在
+    # 服务器上失败认证，这对指使牌没有任何说明。
     assert headers == {}
     assert "oauth-secret-xyz" not in caplog.text

@@ -379,8 +379,8 @@ class TestBeforeModelCapture:
             HumanMessage(content="continue", additional_kwargs={"run_id": "run-e"}),
         ]
 
-        # With no HumanMessage from either resumed run, the saved reply cannot
-        # be assigned safely to B or D. Both entries must remain conservative.
+        # 由于恢复运行后没有 HumanMessage,所保存
+        # 的回复无法安全地分配给B或D。 这两条都必须保持保守。
         assert middleware.before_model({"messages": messages, "delegations": existing}, SimpleNamespace(context={"run_id": "run-e"})) is None
 
     def test_runtime_run_id_capture_starts_at_current_run_message(self):

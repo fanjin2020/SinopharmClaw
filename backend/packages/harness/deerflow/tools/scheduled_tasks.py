@@ -138,7 +138,7 @@ async def schedule_task(
     capability = _capability(runtime, "interactive")
     if capability is None:
         return {"error": "Scheduled task management is unavailable in this run.", "code": "scheduler_tools_disabled", "status_code": 503}
-    # Plain types only: value rules come back as coded results, as in REST.
+    # 仅是平面类型:值规则作为编码结果回来，如 REST.
     request = {
         key: value
         for key, value in {

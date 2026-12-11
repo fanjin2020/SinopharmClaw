@@ -49,7 +49,7 @@ def test_load_patterns_custom_dir_overrides(tmp_path):
     pats = load_patterns("correction", patterns_dir=str(tmp_path))
     assert len(pats) == 1
     assert pats[0].search("hello foobarbaz world")
-    # bundled defaults remain intact (different cache key)
+    # 捆绑的默认保存完好( 不同的缓存密钥)
     assert len(load_patterns("correction")) > 1
 
 
@@ -88,7 +88,7 @@ def test_detect_correction_patterns_override():
 
 
 def test_detect_window_is_last_six():
-    # 7 human turns; a correction in the oldest (outside [-6:]) is not detected.
+    # 7人转弯。最老的(外出[6:])没有被检测出一次矫正。
     msgs = [_human(f"msg {i}") for i in range(7)]
     msgs[0] = _human("That's wrong, old")
     assert detect_correction(msgs) is False
@@ -97,7 +97,7 @@ def test_detect_window_is_last_six():
 
 
 # ---------------------------------------------------------------------------
-# DeerMem._prepare_update (3-tuple, signal detection with externalized patterns)
+# DeerMem._prepare_update (3-tuple,信号检测有外出模式) 互联网档案馆的存檔，存档日期2013-12-21.
 # ---------------------------------------------------------------------------
 
 
@@ -122,7 +122,7 @@ def test_prepare_update_returns_signals_with_correction(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Config defaults
+# 配置默认值
 # ---------------------------------------------------------------------------
 
 

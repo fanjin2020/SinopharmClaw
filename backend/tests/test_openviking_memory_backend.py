@@ -46,7 +46,7 @@ def isolated_cli_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path
 
 @pytest.fixture
 def openviking_http_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[str, list[dict[str, Any]]]]:
-    # This fixture exercises a direct loopback transport, not host proxy routing.
+    # 这测试夹具行使了直接回回回传输，而不是主机代理路由。
     for name in ("NO_PROXY", "no_proxy"):
         monkeypatch.setenv(name, "127.0.0.1,localhost,::1")
     requests: list[dict[str, Any]] = []

@@ -77,7 +77,7 @@ def test_protocol_rejects_no_id():
 
 
 # ---------------------------------------------------------------------------
-# get_effective_user_id / DEFAULT_USER_ID tests
+# get_effective_user_id / DEFAULT_USER_ID 试验
 # ---------------------------------------------------------------------------
 
 
@@ -117,7 +117,7 @@ def test_effective_user_id_coerces_to_str():
 
 
 # ---------------------------------------------------------------------------
-# resolve_runtime_user_id tests
+# resolve_runtime_user_id 测试
 # ---------------------------------------------------------------------------
 
 

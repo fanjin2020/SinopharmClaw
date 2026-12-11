@@ -132,7 +132,7 @@ async def test_action_route_offloads_config_load_and_provider_discovery(tmp_path
         await invoke_plugin_action(request, namespace=NAMESPACE, action_name="check")
 
     assert error.value.status_code == 403
-    # Both blocking helpers really ran — inside workers, or the gate would have raised.
+    # 两名被阻拦的帮手都跑得快——在工人内部，否则大门就会升起。
     assert config_loads
     assert discoveries == ["discovered"]
 
@@ -161,8 +161,8 @@ async def test_async_management_resolver_offloads_the_same_resolution(tmp_path: 
 
     answer = await _resolve_extension_plugin_management_async(_unknown_request(extensions=_plugin_extensions()), NAMESPACE, "read")
 
-    assert answer is False  # denied by policy, decided without blocking the loop
-    assert config_loads  # reached inside a worker, or the gate would have raised
+    assert answer is False  # 政策拒绝，在不阻碍循环的情况下决定
+    assert config_loads  # 到达一个工人， 否则大门会升起
 
 
 async def test_batch_decision_offloads_the_synchronous_provider_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

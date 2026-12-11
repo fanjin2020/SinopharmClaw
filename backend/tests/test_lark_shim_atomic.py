@@ -50,8 +50,8 @@ def test_a_failed_publish_leaves_the_previous_runtime_intact(tmp_path, monkeypat
     with pytest.raises(OSError):
         install_shim(str(tmp_path), version="2.0.0")
 
-    # A truncating open would have emptied the marker before failing, leaving the
-    # gateway with unparseable JSON; publishing through a temporary file cannot.
+    # 切换打开会先将标记清空再失败，留下网关无
+    # 法解析 JSON;通过临时文件发布不能。
     assert marker.read_text(encoding="utf-8") == before
 
 

@@ -1,10 +1,10 @@
 /* ============================================
-   PRIDE AND PREJUDICE - Regency Era Aesthetic
+   PRIDE AND PREJUDICE - 摄政时代美学
    ============================================ */
 
 /* CSS Variables */
 :root {
-  /* Colors - Regency Era Palette */
+  /* 颜色 - 摄入Era调色板 */
   --color-cream: #faf7f2;
   --color-ivory: #f5f0e8;
   --color-parchment: #ede6d6;
@@ -30,7 +30,7 @@
   --transition-quick: all 0.3s ease;
 }
 
-/* Reset & Base */
+/* 重置基础( B) */
 *,
 *::before,
 *::after {
@@ -841,7 +841,7 @@ body {
   font-style: italic;
 }
 
-/* Deerflow Signature */
+/* 衰竭签名 */
 .deerflow-signature {
   position: fixed;
   bottom: 1.5rem;

@@ -69,9 +69,9 @@ def _managed_definitions(*, app_config: Any | None = None) -> tuple[ManagedSubag
     with _managed_definitions_cache_lock:
         checked_at = time.monotonic()
         cached = _managed_definitions_cache.get(cache_key)
-        # A prompt/catalog pass can resolve every managed name separately.
-        # Avoid repeating the file stat sweep or SQL signature query for each
-        # lookup while keeping cross-process changes visible within one second.
+        # 即时/目录传出可以分别解决每个管理名称。
+        # 避免重复文件 Stat sweaty 或 SQL
+        # 签名查询每次查询，同时保持跨进程更改在一秒内可见。
         if cached is not None and checked_at - cached[0] < _MANAGED_SIGNATURE_TTL_SECONDS:
             return cached[2]
 
@@ -119,7 +119,7 @@ def get_subagent_config(name: str, *, app_config: Any | None = None) -> Subagent
     Returns:
         SubagentConfig if found (with any config.yaml overrides applied), None otherwise.
     """
-    # Step 1: Look up built-in, then fall back to custom_agents
+    # 步骤1:检查内置，然后返回 custom_agents
     config = BUILTIN_SUBAGENTS.get(name)
     if config is None:
         config = _build_custom_subagent_config(name, app_config=app_config)
@@ -128,11 +128,11 @@ def get_subagent_config(name: str, *, app_config: Any | None = None) -> Subagent
     if config is None:
         return None
 
-    # Step 2: Apply per-agent overrides from config.yaml agents section.
-    # Only explicit per-agent overrides are applied here. Global defaults
-    # (timeout_seconds, max_turns at the top level) apply to built-in agents
-    # but must NOT override custom agents' own values — custom agents define
-    # their own defaults in the custom_agents section.
+    # 步骤2:应用从 config.yaml 智能体段的每剂重置。
+    # 这里只应用明确的每代理重置。 全球默认值 timeout_seconds,
+    # 顶级为 max_turns, 适用于内置
+    # 智能体， 但必须 NOT 超越自定义智能体的自定义值 — 习
+    # 惯智能体在 custom_agents 节中定义了自定义。
     subagents_config = _resolve_subagents_app_config(app_config)
     is_builtin = name in BUILTIN_SUBAGENTS
     agent_override = subagents_config.agents.get(name)
@@ -143,7 +143,7 @@ def get_subagent_config(name: str, *, app_config: Any | None = None) -> Subagent
         if overlay.prepend or overlay.append:
             overrides["prompt_overlay"] = overlay
 
-    # Timeout: per-agent override > global default (builtins only) > config's own value
+    # 超时: 单个代理覆盖 > 全局默认值( 只建置) > 配置本身的值
     if agent_override is not None and agent_override.timeout_seconds is not None:
         if agent_override.timeout_seconds != config.timeout_seconds:
             logger.debug("Subagent '%s': timeout overridden (%ss -> %ss)", name, config.timeout_seconds, agent_override.timeout_seconds)
@@ -152,7 +152,7 @@ def get_subagent_config(name: str, *, app_config: Any | None = None) -> Subagent
         logger.debug("Subagent '%s': timeout from global default (%ss -> %ss)", name, config.timeout_seconds, subagents_config.timeout_seconds)
         overrides["timeout_seconds"] = subagents_config.timeout_seconds
 
-    # Max turns: per-agent override > global default (builtins only) > config's own value
+    # 最大转弯: per- agent overer > 全球默认值( 仅建构) > 配置本身的值
     if agent_override is not None and agent_override.max_turns is not None:
         if agent_override.max_turns != config.max_turns:
             logger.debug("Subagent '%s': max_turns overridden (%s -> %s)", name, config.max_turns, agent_override.max_turns)
@@ -161,13 +161,13 @@ def get_subagent_config(name: str, *, app_config: Any | None = None) -> Subagent
         logger.debug("Subagent '%s': max_turns from global default (%s -> %s)", name, config.max_turns, subagents_config.max_turns)
         overrides["max_turns"] = subagents_config.max_turns
 
-    # Model: per-agent override only (no global default for model)
+    # 模型:仅限每名代理者推翻(模型没有全局默认)
     effective_model = subagents_config.get_model_for(name)
     if effective_model is not None and effective_model != config.model:
         logger.debug("Subagent '%s': model overridden (%s -> %s)", name, config.model, effective_model)
         overrides["model"] = effective_model
 
-    # Skills: per-agent override only (no global default for skills)
+    # 技能:仅限每名代理人(技能没有全球默认值)
     effective_skills = subagents_config.get_skills_for(name)
     if effective_skills is not None and effective_skills != config.skills:
         logger.debug("Subagent '%s': skills overridden (%s -> %s)", name, config.skills, effective_skills)
@@ -201,15 +201,15 @@ def get_subagent_names(*, app_config: Any | None = None, allowed_subagents: list
     """
     names = list(BUILTIN_SUBAGENTS.keys())
 
-    # Merge custom_agents from config.yaml
+    # 合并 custom_agents 从 config.yaml
     subagents_config = _resolve_subagents_app_config(app_config)
     for custom_name in subagents_config.custom_agents:
         if custom_name not in names:
             names.append(custom_name)
 
-    # Built-in and config.yaml definitions have operator-controlled precedence.
-    # A managed definition that later conflicts remains persisted for the
-    # Settings UI, but is excluded from runtime discovery.
+    # 内置和 config.yaml 定义具有操作员控制的优先权。
+    # 管理下的定义是，在设置 UI 方面，以后
+    # 的冲突依然存在，但被排除在发现运行时之外。
     for definition in _managed_definitions(app_config=app_config):
         if not definition.enabled:
             continue

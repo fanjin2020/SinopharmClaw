@@ -12,8 +12,8 @@ from app.channels.buzz import BuzzChannel
 from app.channels.buzz_seen_events import MAX_IDS_PER_CHANNEL, BuzzSeenEventStore
 from app.channels.message_bus import MessageBus
 
-# Keypairs mirror tests/test_buzz_channel.py: inbound events are
-# signature-verified, so fixture authors must be real keypairs.
+# Keypairs镜像测试/ test_buzz_channel.py:
+# 入门事件是签名验证的，所以测试夹具作者必须是真正的键盘。
 SK3_HEX = "0000000000000000000000000000000000000000000000000000000000000003"
 PK3_HEX = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
 SK_OWNER = "0000000000000000000000000000000000000000000000000000000000000005"
@@ -29,7 +29,7 @@ def _event(*, sk=SK_OWNER, kind=9, content="@DeerFlow hello", channel=CHANNEL, m
     return buzz_nostr.sign_event(buzz_nostr.parse_private_key(sk), kind, tags, content, created_at)
 
 
-# -- store ------------------------------------------------------------------
+# --店----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_memory_only_store_records_without_touching_disk(tmp_path):
@@ -37,7 +37,7 @@ def test_memory_only_store_records_without_touching_disk(tmp_path):
     store.record(CHANNEL, "e1")
     assert store.seen(CHANNEL, "e1")
     assert not store.seen(CHANNEL, "e2")
-    assert list(tmp_path.iterdir()) == []  # nothing written anywhere we can observe
+    assert list(tmp_path.iterdir()) == []  # 哪里都写不出来
 
 
 def test_persistent_store_round_trips_across_instances(tmp_path):
@@ -58,7 +58,7 @@ def test_per_channel_id_cap_evicts_oldest(tmp_path):
         store.record(CHANNEL, f"id-{i}")
     assert not store.seen(CHANNEL, "id-0")
     assert store.seen(CHANNEL, f"id-{MAX_IDS_PER_CHANNEL + 4}")
-    # The persisted form respects the cap too.
+    # 顽固的形态也尊重盖子。
     persisted = json.loads(path.read_text())
     assert len(persisted[CHANNEL]) == MAX_IDS_PER_CHANNEL
 
@@ -68,7 +68,7 @@ def test_corrupt_store_file_fails_open_to_empty(tmp_path):
     path.write_text("{not json", encoding="utf-8")
     store = BuzzSeenEventStore(path)
     assert not store.seen(CHANNEL, "e1")
-    store.record(CHANNEL, "e1")  # recovers by overwriting on next record
+    store.record(CHANNEL, "e1")  # 以翻写方式在下一张记录中恢复
     assert BuzzSeenEventStore(path).seen(CHANNEL, "e1")
 
 
@@ -80,13 +80,13 @@ def test_empty_event_id_is_never_seen_or_recorded(tmp_path):
 
 def test_unwritable_path_fails_open(tmp_path):
     blocker = tmp_path / "blocker"
-    blocker.write_text("")  # a file where the store expects a parent directory
+    blocker.write_text("")  # 存储需要父目录的文件
     store = BuzzSeenEventStore(blocker / "seen.json")
-    store.record(CHANNEL, "e1")  # write fails, logged, no raise
-    assert store.seen(CHANNEL, "e1")  # in-memory state still works
+    store.record(CHANNEL, "e1")  # 写入失败， 登录， 没有加薪
+    assert store.seen(CHANNEL, "e1")  # 记忆状态仍然有效
 
 
-# -- connector integration ---------------------------------------------------
+# --接通集成 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def _started_with_store(store: BuzzSeenEventStore):
@@ -118,7 +118,7 @@ def test_redelivered_event_is_dropped_within_one_process(tmp_path):
     ev = _event()
     _dispatch(ch, ev)
     assert len(captured) == 1
-    _dispatch(ch, ev)  # relay replay of the same event (inclusive `since`)
+    _dispatch(ch, ev)  # 中继重放同一事件(包括 `since` )
     assert len(captured) == 1
 
 
@@ -130,9 +130,9 @@ def test_redelivered_event_is_dropped_across_restart(tmp_path):
     ch1, captured1 = _started_with_store(store1)
     _dispatch(ch1, ev)
     assert len(captured1) == 1
-    store1.flush()  # synchronous test equivalent of BuzzChannel.stop()'s aflush()
+    store1.flush()  # 同步测试等同于 BuzzChannel.stop () 为 flush ()
 
-    # Simulated restart: a fresh channel instance, fresh store object, same file.
+    # 模拟重启: 一个新频道实例， 新存储对象， 相同文件。
     ch2, captured2 = _started_with_store(BuzzSeenEventStore(path))
     _dispatch(ch2, ev)
     assert captured2 == []
@@ -158,7 +158,7 @@ def test_dropped_event_is_not_recorded_and_stays_replayable(tmp_path):
     """Only fully processed events are recorded — a gated drop must not poison the id."""
     store = BuzzSeenEventStore(tmp_path / "seen.json")
     ch, captured = _started_with_store(store)
-    ev = _event(content="no mention here", mentions=())  # dropped by the mention gate
+    ev = _event(content="no mention here", mentions=())  # 掉入了标注的门
     _dispatch(ch, ev)
     assert captured == []
     assert not store.seen(CHANNEL, str(ev["id"]))
@@ -198,13 +198,13 @@ def test_channel_cap_evicts_least_recently_recorded(tmp_path):
     store = BuzzSeenEventStore(tmp_path / "seen.json")
     for i in range(MAX_CHANNELS):
         store.record(f"chan-{i}", f"id-{i}")
-    # Touch the oldest channel so LRU ordering (move_to_end) protects it.
+    # 触摸最古老的通道，这样 LRU 订购 move_to_end 保护它。
     store.record("chan-0", "id-0b")
-    store.record("chan-new", "id-new")  # overflows the map by one
-    assert store.seen("chan-0", "id-0")  # refreshed -> survived
+    store.record("chan-new", "id-new")  # 将地图逐一溢出
+    assert store.seen("chan-0", "id-0")  # 刷新 - > 幸存
     assert store.seen("chan-new", "id-new")
-    assert not store.seen("chan-1", "id-1")  # now the least recently used -> evicted
-    # The persisted form respects the cap too.
+    assert not store.seen("chan-1", "id-1")  # 最新使用最少的被拆迁者坚
+    # 持不变的形式也尊重盖子。
     persisted = json.loads((tmp_path / "seen.json").read_text())
     assert len(persisted) == MAX_CHANNELS
     assert "chan-1" not in persisted
@@ -228,7 +228,7 @@ def test_saves_are_coalesced_under_a_running_loop(tmp_path):
     async def burst():
         for i in range(50):
             store.record(CHANNEL, f"id-{i}")
-        assert saves == []  # nothing written yet: flush is pending on the loop
+        assert saves == []  # 尚未写入 : 循环中待取冲出
         assert store._flush_handle is not None
         await asyncio.sleep(buzz_seen_events.FLUSH_DELAY_SECONDS + 0.1)
 
@@ -244,13 +244,13 @@ def test_flush_persists_pending_records_and_is_idempotent(tmp_path):
 
     async def record_only():
         store.record(CHANNEL, "e1")
-        assert not path.exists()  # still inside the coalescing window
+        assert not path.exists()  # 仍在连接窗口内
 
     asyncio.run(record_only())
     store.flush()
     assert BuzzSeenEventStore(path).seen(CHANNEL, "e1")
     mtime = path.stat().st_mtime_ns
-    store.flush()  # nothing dirty -> no rewrite
+    store.flush()  # 无污秽 - > 没有重写
     assert path.stat().st_mtime_ns == mtime
 
 
@@ -264,11 +264,11 @@ def test_failed_save_leaves_no_tmp_files(tmp_path, monkeypatch):
 
     monkeypatch.setattr("app.channels.buzz_seen_events.json.dump", boom)
     for i in range(3):
-        store.record(CHANNEL, f"id-{i}")  # sync context -> each record attempts a save
+        store.record(CHANNEL, f"id-{i}")  # 同步上下文 - > 每张记录尝试保存
     assert not path.exists()
-    assert [p.name for p in tmp_path.iterdir()] == []  # no *.tmp litter
+    assert [p.name for p in tmp_path.iterdir()] == []  # 无 *.tmp 垃圾
     monkeypatch.undo()
-    store.record(CHANNEL, "id-3")  # recovery: next flush persists everything
+    store.record(CHANNEL, "id-3")  # 恢复: 下一冲坚持所有东西
     assert json.loads(path.read_text())[CHANNEL] == ["id-0", "id-1", "id-2", "id-3"]
 
 
@@ -281,8 +281,8 @@ def test_channel_stop_flushes_pending_records(tmp_path):
 
     async def dispatch_then_stop():
         await ch.handle_relay_frame(json.dumps(["EVENT", "sub1", ev]))
-        assert not path.exists()  # flush still pending
-        ch._running = True  # stop() is a no-op on a never-started channel
+        assert not path.exists()  # 尚未冲出
+        ch._running = True  # stop() 是从未启动的频道上的禁播
         ch.bus.subscribe_outbound(ch._on_outbound)
         await ch.stop()
 
@@ -314,7 +314,7 @@ def test_service_wiring_injects_persistent_store_path(tmp_path, monkeypatch, cus
     monkeypatch.setattr("deerflow.reflection.resolve_class", lambda path, base_class=None: StubChannel)
 
     service = ChannelService(channels_config={})
-    service._running = True  # _start_channel is admitted only by a running service
+    service._running = True  # _start_channel只能由运行中的服务机构接收
     config = {"relay_url": "wss://x", "private_key": SK3_HEX}
     if custom_path is not None:
         config["seen_event_store_path"] = custom_path
@@ -333,10 +333,10 @@ def test_stale_timer_from_closed_loop_does_not_block_rescheduling(tmp_path):
     store = BuzzSeenEventStore(path)
 
     async def record_and_abandon():
-        store.record(CHANNEL, "e1")  # schedules a timer on THIS loop...
+        store.record(CHANNEL, "e1")  # 调度一个时间器在 THIS 循环...
 
-    asyncio.run(record_and_abandon())  # ...which closes before the timer fires
-    assert store._flush_handle is not None  # the stale handle survives the loop
+    asyncio.run(record_and_abandon())  # 时间点燃前关闭的
+    assert store._flush_handle is not None  # 被打碎的手柄能活过循环
 
     async def record_on_new_loop():
         store.record(CHANNEL, "e2")
@@ -345,4 +345,4 @@ def test_stale_timer_from_closed_loop_does_not_block_rescheduling(tmp_path):
 
     asyncio.run(record_on_new_loop())
     persisted = json.loads(path.read_text())
-    assert persisted[CHANNEL] == ["e1", "e2"]  # both records made it to disk
+    assert persisted[CHANNEL] == ["e1", "e2"]  # 这两张唱片都录入了磁盘

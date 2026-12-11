@@ -17,7 +17,7 @@ def parser_clock(monkeypatch):
     clock = Mock(return_value=0)
     monkeypatch.setattr(checks, "time", SimpleNamespace(monotonic=clock))
     yield clock
-    # Deadline simulations must leave event loops and other threads on the real clock.
+    # 截止日期模拟必须让事件回路和其他会话在真实的时钟上。
     assert time.monotonic is original_monotonic
 
 

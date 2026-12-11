@@ -97,7 +97,7 @@ def _changed():
 def _issue(code, message, path=None):
     result = {"code": code, "message": message}
     if path is not None:
-        # Invalid filenames may contain control chars; never echo those diagnostics.
+        # 无效的文件名可能包含控制字符。 永远不要回响这些诊断。
         result["path"] = "".join(c if c.isprintable() else "\ufffd" for c in path)[:1024]
     return result
 
@@ -125,7 +125,7 @@ def _walk(root_fd, root_stat, snapshot, budget, skill_name):
     def visit(directory_fd, parent):
         nonlocal total, visited
         budget.check()
-        # scandir iterator prevents allocating an unbounded directory listing.
+        # 扫描目录执行器防止分配一个未绑定的目录列表。
         children = []
         with os.scandir(directory_fd) as iterator:
             for child in iterator:
@@ -289,7 +289,7 @@ def _manifest(name, entries, blockers, warnings, snapshot, budget):
             match = _FRONTMATTER_RE.match(content)
             if len(prefix) > MAX_FRONTMATTER_BYTES and (match is None or len(match.group(1).encode("utf-8")) > MAX_FRONTMATTER_BYTES):
                 _limit()
-            # Validation only uses frontmatter; a large body stays in the raw snapshot.
+            # 验证只使用前题。一出大体会留在生肖快照中。
             if match is not None:
                 content = content[: match.end()]
                 _guard_frontmatter(match.group(1), budget)
@@ -314,15 +314,15 @@ def _manifest(name, entries, blockers, warnings, snapshot, budget):
                             raw_name = secret.get("name")
                             secret_name = raw_name.strip() if isinstance(raw_name, str) else ""
                             if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", secret_name):
-                                # Only a literal boolean ``true`` is optional: the same
-                                # fail-closed read as parse_required_secrets (#5738).
-                                # validate_skill_frontmatter_text rejects the package
-                                # above, so a malformed value never reaches this line.
+                                # 只有字面布尔 ``true`` 是可选的:同为
+                                # parse_required_secrets #5738的已倒闭读取。
+                                # validate_skill_frontmatter_text
+                                # 拒绝上面的软件包，因此一个不正确的值从来没有达到这个线。
                                 optional = secret.get("optional") is True
                                 position = positions.get(secret_name)
                                 if position is not None:
-                                    # First occurrence keeps its slot; a required
-                                    # duplicate still wins, mirroring parse_required_secrets.
+                                    # 第一次出现保持了它的槽。需要的重复仍然取胜，反射
+                                    # parse_required_secrets.
                                     if not optional:
                                         requirements["required_secrets"][position]["optional"] = False
                                     continue

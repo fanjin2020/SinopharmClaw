@@ -1,13 +1,13 @@
 import type { Skill } from "./type";
 
 /**
- * Composer control names that may own the leading slash. Their command syntax
- * must not be shown as a skill activation. These values plus {@link SLASH_SKILL_RE} mirror
- * the backend gate in `deerflow/skills/slash.py`; both sides are pinned to the
- * shared fixture at `contracts/slash_skill_contract.json` by contract tests
+ * 可能拥有主斜线的编译器控制名。 其命令语法不能显示为技能活化。 这些值加
+ * QQlink SLASH_SKILL_RE} 镜像后端的门英寸
+ * `deerflow/skills/slash.py`双方被钉在了共享的上测试夹具时间
+ * `contracts/slash_skill_contract.json` 合同测试
  * (`tests/unit/core/skills/slash-contract.test.ts` here,
- * `tests/test_slash_skill_contract.py` on the backend), so adding a reserved
- * command or changing the name grammar in only one language fails CI.
+ * 后端的 `tests/test_slash_skill_contract.py`
+ * ),因此添加了保留命令或只用一种语言更改名称语法失败 CI.
  */
 export const RESERVED_SLASH_SKILL_NAMES = new Set([
   "agent",
@@ -31,9 +31,9 @@ export type SlashSkillReference = {
 };
 
 /**
- * Parse strict `/skill-name task` syntax, ignoring reserved control commands.
- * Mirrors the backend `parse_slash_skill_reference`; returns null when the text
- * is not a slash-skill activation.
+ * 解析严格的 `/skill-name task` 语法，忽略了保留控制命令。
+ * 镜像后端 `parse_slash_skill_reference`;
+ * 当文本不是斜线-技能活化时返回 null。
  */
 export function parseSlashSkillReference(
   text: string,
@@ -57,10 +57,10 @@ export function parseSlashSkillReference(
 }
 
 /**
- * Resolve a slash-skill reference against the enabled skill catalog, matching
- * the backend `resolve_slash_skill` gate: only an installed + enabled skill
- * activates. Returns null when the text is not a slash command or the skill is
- * unknown/disabled, so callers fall back to plain-text rendering.
+ * 对照启用的技巧目录解析 slash-skill 引用，匹配后端
+ * `resolve_slash_skill` 闸口: 只有已安
+ * 装的 + 启用的技巧激活。 当文本不是 slash 命令或技能未
+ * 知/ 已失效时返回 null, 所以调用者会返回到纯文本渲染。
  */
 export function resolveSlashSkillDisplay(
   text: string,

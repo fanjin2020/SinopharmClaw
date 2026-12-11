@@ -61,16 +61,16 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# Coalescing window for persisting the store. Losing this window's records in a
-# crash only costs replay (fail-open), never a skip.
+# 共享窗口用于持续存储。 崩溃中丢失此窗口的
+# 记录只花费重放( 失败打开), 绝不跳过。
 FLUSH_DELAY_SECONDS = 1.0
 
-# Ids retained per channel. Reconnect replay is normally the single watermark
-# event; the deep case is a channel whose cursor was evicted, which replays the
-# relay's default backlog window. Both are far below this bound.
+# 每个频道保留了 Ids。 重联重放通常是单个水印
+# 事件。 深层的大小写是光标被删除的频道， 它重
+# 放中继器默认的积压窗口。 两者都远远低于此约束。
 MAX_IDS_PER_CHANNEL = 512
-# Channel-map cap, mirroring the connector's other remote-fed maps
-# (channel ids arrive in remote ``h`` tags).
+# 通道-映射盖，镜像连接器的其他远程取材地圖
+# (通道ID以远程 ``h`` 标记来到达).
 MAX_CHANNELS = 512
 
 
@@ -82,11 +82,11 @@ class BuzzSeenEventStore:
     """
 
     def __init__(self, path: str | Path | None = None) -> None:
-        # ``path=None`` means memory-only: no file is read or written, which is
-        # exactly the pre-existing (non-durable) behavior. The channel service
-        # wires the persistent path for real deployments; constructing a
-        # channel directly (tests, tooling) must not create directories or
-        # files as a side effect.
+        # ``path=None`` 只指内存:
+        # 没有读取或写入文件，这恰恰是先前存在的(
+        # 非可持久)行为。 信道服务为真实部署电
+        # 线了持续路径。 直接构建一个信道(测试，
+        # 工具) 绝不能作为副作用创建目录或文件。
         self._path = Path(path) if path is not None else None
         self._ids: OrderedDict[str, deque[str]] = OrderedDict()
         self._sets: dict[str, set[str]] = {}
@@ -97,11 +97,11 @@ class BuzzSeenEventStore:
         self._quiesced = False
         self._flush_handle: asyncio.TimerHandle | None = None
         self._flush_task: asyncio.Task[bool] | None = None
-        # The loop the pending handle was scheduled on. TimerHandle has no
-        # public get_loop(), so it is tracked here to detect a stale handle.
+        # 等待的手柄的回路被安排在上。 TimerHandle 没有公开的
+        # get_loop (),所以在这里跟踪它以检测一个被扭曲的手柄。
         self._flush_loop: asyncio.AbstractEventLoop | None = None
 
-    # -- persistence ---------------------------------------------------------
+    # --坚持----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _ensure_loaded(self) -> None:
         with self._load_lock:
@@ -127,8 +127,8 @@ class BuzzSeenEventStore:
                     self._sets[str(channel_id)] = set(clean)
                 self._enforce_channel_cap()
             finally:
-                # Publish only after every loaded entry is visible. Async hot
-                # paths may read this flag without taking ``_load_lock``.
+                # 仅在每个已装入的条目可见后发布。 Async 热路
+                # 可读取此旗帜而不取 ``_load_lock``.
                 self._loaded = True
 
     def _snapshot(self) -> dict[str, list[str]]:
@@ -141,18 +141,18 @@ class BuzzSeenEventStore:
         try:
             path = self._path
             path.parent.mkdir(parents=True, exist_ok=True)
-            # Atomic same-directory replace, matching ChannelStore._save: a
-            # crash mid-write must never truncate the store (a truncated store
-            # would fail open into replay on the next start, which is
-            # recoverable — but there is no reason to accept even that).
+            # 原子同源指令替换，匹配 ChannelStore._save:
+            # 崩溃中写出的内容绝不能将商店切换
+            # (一个切换的商店会在下一个开始时失败时允许访问
+            # 重新播放，这是可以恢复的——但甚至没有理由接受。
             fh = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=path.parent, suffix=".tmp", delete=False)
             json.dump(payload, fh)
             fh.close()
             Path(fh.name).replace(path)
             return True
         except BaseException as exc:
-            # Each cleanup step and its diagnostic is independent. Keep the
-            # persistence failure attributable and the dirty snapshot retryable.
+            # 每个清理步骤及其诊断都是独立的。
+            # 持续失败和肮脏的快照可以重新检验。
             if fh is not None:
                 try:
                     fh.close()
@@ -198,9 +198,9 @@ class BuzzSeenEventStore:
         except RuntimeError:
             self.flush()
             return
-        # A pending handle pinned to a since-closed loop would otherwise block
-        # scheduling forever, silently stopping persistence until an explicit
-        # flush() (only reachable when callers span loops, e.g. tests).
+        # 固定在自闭环上的一个待决手柄，否则会永远地阻
+        # 断排程，静静地停止持续，直到一个明确的冲出
+        # ((只有呼叫者跨越环行时才能到达， e.g.
         if self._flush_handle is None or self._flush_loop is not loop:
             if self._flush_handle is not None:
                 self._flush_handle.cancel()
@@ -250,11 +250,11 @@ class BuzzSeenEventStore:
         except Exception:
             logger.warning("[buzz] unexpected seen-event flush failure", exc_info=True)
             return
-        # A successful snapshot may be stale when another event arrived while
-        # the worker thread was writing it. Schedule that newer generation for
-        # the next coalescing window. A failed write deliberately waits for the
-        # next record or explicit flush, preserving the store's fail-open retry
-        # policy instead of spinning on a broken filesystem every second.
+        # 当工人线程写下另一起事件时，一个成功的快照
+        # 可能会被打乱。 将这个更新一代的系统排入下
+        # 一个连接窗口。 失败的写法会刻意等待下一
+        # 段记录或明确的冲出， 保留商店的倒闭重试策
+        # 略， 而不是每秒在被损坏的文件系统中旋转。
         if saved and self._dirty:
             self._request_flush()
 
@@ -279,18 +279,18 @@ class BuzzSeenEventStore:
             pending = self._flush_task_on_current_loop()
             if pending is not None and pending is not asyncio.current_task():
                 if not pending.cancelled():
-                    # This scheduled write now belongs to channel teardown.
-                    # Its normal callback would arm another timer when the
-                    # snapshot is stale, possibly after a cancelled aflush()
-                    # has already run its timer cleanup.
+                    # 这份预定的写法现在属于频道拆分。
+                    # 它的正常回调会在快照被扭曲时解除另
+                    # 一个定时器， 可能是在取消的
+                    # alush() 已经运行定时器清理后。
                     pending.remove_done_callback(self._flush_finished)
                     pending.remove_done_callback(self._final_flush_finished)
                     pending.add_done_callback(self._final_flush_finished)
                     try:
-                        # Cancelling channel stop must not cancel the worker
-                        # write: the thread keeps running regardless, and a
-                        # retried stop must await that same write rather than
-                        # start a concurrent stale snapshot.
+                        # 取消频道停止不能取消工人的写作:
+                        # 不管怎样会话继续运行，经过重
+                        # 审的停止必须等待同样的写作，而
+                        # 不是同时开始一个被扭曲的快照。
                         await asyncio.shield(pending)
                     except asyncio.CancelledError:
                         current = asyncio.current_task()
@@ -302,10 +302,10 @@ class BuzzSeenEventStore:
                 if self._flush_task is pending and pending.done():
                     self._flush_task = None
 
-            # One final snapshot keeps shutdown bounded even if an abandoned
-            # relay task is still recording. Track and shield it so a Gateway
-            # timeout leaves one retryable write instead of an untracked worker
-            # thread that can race the next stop attempt.
+            # 最后一张快照仍然会关闭， 即使一个废弃的
+            # 接力任务仍在录制。 跟踪并屏蔽它如此。
+            # 网关超时留下一个可重试的写作，而不是一
+            # 个没有跟踪的工人线程就能赢得下一站的比赛
             if self._dirty:
                 final = asyncio.create_task(self._flush_once())
                 self._flush_task = final
@@ -322,9 +322,9 @@ class BuzzSeenEventStore:
                 if self._flush_task is final and final.done():
                     self._flush_task = None
         finally:
-            # ``aflush`` is the channel-stop boundary: never leave a timer
-            # owned by a stopped channel. A record that raced the final
-            # snapshot remains dirty so a retried stop can persist it.
+            # ``aflush`` 是停止频道的边界:永远不要离开
+            # 一个停止频道拥有的计时器。 记录显示， 最终的快照仍
+            # 然脏兮兮的， 这样经过反复检查的停站就可以持续下去。
             if self._flush_handle is not None:
                 self._flush_handle.cancel()
                 self._flush_handle = None
@@ -346,7 +346,7 @@ class BuzzSeenEventStore:
             evicted, _ = self._ids.popitem(last=False)
             self._sets.pop(evicted, None)
 
-    # -- api ----------------------------------------------------------------
+    # ——阿庇 -- ----- -- - - -- - - -- -- -- - -- - —— -- -- —— —— - --
 
     def seen(self, channel_id: str, event_id: str) -> bool:
         """True if *event_id* was already fully processed in *channel_id*."""
@@ -391,7 +391,7 @@ class BuzzSeenEventStore:
             id_set.discard(ids[0])
         ids.append(event_id)
         id_set.add(event_id)
-        # Move the channel to the back so the channel-cap eviction is LRU-ish.
+        # 将频道移到后方，以便频道头部拆迁 LRU- 说吧
         self._ids.move_to_end(channel_id)
         self._enforce_channel_cap()
         self._generation += 1

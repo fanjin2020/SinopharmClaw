@@ -44,20 +44,20 @@ def _seed_database_that_skipped_0023(db_path) -> None:
     try:
         Base.metadata.create_all(sync_engine)
         with sync_engine.begin() as conn:
-            # 0032 had not run at this stamp; its runs index covers
-            # change_seq, so it goes before the column.
+            # 0032没有在这个邮票上运行。它的运行指数
+            # 封面 change_seq,所以它比栏前走。
             conn.execute(sa.text("DROP INDEX IF EXISTS ix_runs_thread_change_seq"))
             conn.execute(sa.text("ALTER TABLE runs DROP COLUMN origin_kind"))
             for table in ("login_throttle", "thread_read_markers", "thread_read_versions", "scheduled_task_events"):
                 conn.execute(sa.text(f"DROP TABLE IF EXISTS {table}"))
-            # Remove everything 0023_run_change_seq owns.
+            # 删除所有 0023_ run_ change_seq 拥有的。
             conn.execute(sa.text("DROP INDEX IF EXISTS ix_runs_change_seq"))
             conn.execute(sa.text("DROP INDEX IF EXISTS ix_runs_user_change_seq"))
             conn.execute(sa.text("ALTER TABLE runs DROP COLUMN change_seq"))
             conn.execute(sa.text("DROP TABLE IF EXISTS run_change_clock"))
-            # 0024 had not run at this stamp either.
+            # 0024也没有跑过这枚邮票。
             conn.execute(sa.text("DROP TABLE IF EXISTS project_documents"))
-            # Stamp the position such a deployment sat at.
+            # 给位置贴上这样的部署。
             conn.execute(sa.text("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)"))
             conn.execute(sa.text(f"INSERT INTO alembic_version (version_num) VALUES ('{STAMP_BEFORE_INSERTION}')"))
     finally:
@@ -76,7 +76,7 @@ def _table_and_column_state(db_path) -> tuple[bool, bool, set[str], str | None]:
 async def test_0025_chains_into_the_single_head():
     script = ScriptDirectory(str(_MIGRATIONS_DIR))
     assert len(script.get_heads()) == 1
-    # Later migrations may advance the head without removing this revision.
+    # 后来的迁移可能会在不移除此修订的情况下推进头部。
     assert REVISION in {revision.revision for revision in script.walk_revisions()}
     assert script.get_revision(REVISION).down_revision == PREVIOUS
 
@@ -99,7 +99,7 @@ async def test_0025_repairs_schema_skipped_by_the_0023_insertion(tmp_path):
         assert {"ix_runs_change_seq", "ix_runs_user_change_seq"} <= run_indexes
         assert version == _get_head_revision()
 
-        # The exact call that 500'd in #5516: bumping the change clock.
+        # 确切的电话500'd在#5516: 撞倒了变化钟。
         sf = get_session_factory()
         assert sf is not None
         async with sf() as session:
@@ -126,7 +126,7 @@ async def test_0025_downgrade_preserves_ancestor_owned_schema_and_data(tmp_path)
         assert engine is not None
         cfg = _get_alembic_config(engine)
 
-        # Allocate a clock position so the data-preservation claim is real.
+        # 指定一个钟表位置， 数据保存要求才是真的。
         sf = get_session_factory()
         assert sf is not None
         async with sf() as session:
@@ -142,7 +142,7 @@ async def test_0025_downgrade_preserves_ancestor_owned_schema_and_data(tmp_path)
         with sqlite3.connect(db_path) as raw:
             assert raw.execute("SELECT value FROM run_change_clock WHERE id = 1").fetchone()[0] == 1
 
-        # Downgrade is idempotent; re-upgrading re-runs the guarded repair as a no-op.
+        # 降级为幂等。再升级后再将被守的修理作为无操作。
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         has_table, has_column, run_indexes, version = _table_and_column_state(db_path)

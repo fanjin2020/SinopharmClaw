@@ -132,7 +132,7 @@ def test_memory_capture_carries_language_through_filtering_and_incremental_tail(
         filtered = filter_messages_for_memory(queued)
         assert len(filtered) == 2
         assert filtered[0].additional_kwargs["unrelated"] == "keep"
-        # The human can already be behind the updater's persisted watermark.
+        # 人类可能已经是更新者坚持的水印的后方了。
         prepared = updater._prepare_update_prompt(filtered[1:], None, frozenset())
         assert prepared is not None
         _, prompt = prepared

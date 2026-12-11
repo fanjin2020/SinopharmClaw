@@ -13,7 +13,7 @@ from deerflow.guardrails.builtin import AllowlistProvider
 from deerflow.guardrails.middleware import GuardrailMiddleware
 from deerflow.guardrails.provider import GuardrailDecision, GuardrailReason, GuardrailRequest
 
-# --- Helpers ---
+# - 帮手 - -
 
 
 class _FakeRuntime:
@@ -80,7 +80,7 @@ class _ExplodingProvider:
         raise RuntimeError("provider crashed")
 
 
-# --- AllowlistProvider tests ---
+# -- -- AllowlistProvider 试验 -- --
 
 
 class TestAllowlistProvider:
@@ -152,7 +152,7 @@ class TestAllowlistProvider:
 
     def test_both_allowed_and_denied(self):
         provider = AllowlistProvider(allowed_tools=["bash", "web_search"], denied_tools=["bash"])
-        # bash is in both: allowlist passes, denylist blocks
+        # 拍拍两下:许可牌、拒绝牌牌块
         req = GuardrailRequest(tool_name="bash", tool_input={})
         decision = provider.evaluate(req)
         assert decision.allow is False
@@ -164,7 +164,7 @@ class TestAllowlistProvider:
         assert decision.allow is False
 
 
-# --- GuardrailMiddleware tests ---
+# -- -- GuardrailMiddleware 试验 -- --
 
 
 class TestGuardrailMiddleware:
@@ -358,7 +358,7 @@ class TestGuardrailMiddleware:
         with pytest.raises(GraphBubbleUp):
             asyncio.run(run())
 
-    # Journal: a denied tool call records the complete guardrail audit event.
+    # 日记:一则否认工具调用记录了完整的护卫铁路审计事件。
     def test_denied_tool_records_guardrail_event(self):
         journal = _FakeJournal()
         mw = GuardrailMiddleware(_DenyAllProvider(), passport="agent_id")
@@ -399,7 +399,7 @@ class TestGuardrailMiddleware:
         assert "oauth_provider" not in changes
         assert "oauth_id" not in changes
 
-    # Journal: a fail-closed provider error is recorded as a denied tool call.
+    # 日记:一个已失效提供方错误被记录为已否认工具调用。
     def test_fail_closed_provider_error_records_guardrail_event(self):
         journal = _FakeJournal()
         mw = GuardrailMiddleware(_ExplodingProvider(), fail_closed=True)
@@ -419,7 +419,7 @@ class TestGuardrailMiddleware:
         assert changes["provider_error"] is True
         assert changes["fail_closed"] is True
 
-    # Journal: a fail-open provider error is recorded without blocking the tool.
+    # 日记:记录了一个已失效的开提供方错误，而不阻碍工具。
     def test_fail_open_provider_error_records_guardrail_event_and_allows_handler(self):
         journal = _FakeJournal()
         mw = GuardrailMiddleware(_ExplodingProvider(), fail_closed=False)
@@ -440,7 +440,7 @@ class TestGuardrailMiddleware:
         assert changes["provider_error"] is True
         assert changes["fail_closed"] is False
 
-    # Journal: ordinary allowed decisions do not create guardrail audit events.
+    # 期刊:普通允许的决定不会产生监护审计事件。
     def test_allowed_tool_does_not_record_guardrail_event(self):
         journal = _FakeJournal()
         mw = GuardrailMiddleware(_AllowAllProvider())
@@ -453,7 +453,7 @@ class TestGuardrailMiddleware:
         assert result is expected
         assert journal.calls == []
 
-    # Journal: a recording failure must not alter the guardrail denial outcome.
+    # 日记:记录失败不得改变保镖拒绝结果。
     def test_guardrail_event_recording_failure_warns_without_changing_denial(self, caplog):
         journal = _FakeJournal(fail=True)
         mw = GuardrailMiddleware(_DenyAllProvider())
@@ -468,7 +468,7 @@ class TestGuardrailMiddleware:
         assert "oap.denied" in result.content
         assert "Failed to record middleware:guardrail event" in caplog.text
 
-    # Journal: the async denial path records the same guardrail audit event.
+    # 期刊:Async拒绝路径记录同一"护道"审计事件。
     def test_async_denied_tool_records_guardrail_event(self):
         journal = _FakeJournal()
         mw = GuardrailMiddleware(_DenyAllProvider(), passport="agent_id")
@@ -500,7 +500,7 @@ class TestGuardrailMiddleware:
         assert changes["allow"] is False
         assert changes["provider_error"] is False
 
-    # Journal: the async fail-open path records the error and still runs the tool.
+    # 日记:Async故障打开路径记录出错并仍然运行工具。
     def test_async_fail_open_provider_error_records_guardrail_event_and_allows_handler(self):
         journal = _FakeJournal()
         mw = GuardrailMiddleware(_ExplodingProvider(), fail_closed=False)
@@ -684,7 +684,7 @@ class TestGuardrailRequestAttribution:
         assert guardrail_request.tool_call_id == "call_empty_context"
 
 
-# --- Config tests ---
+# - 配置测试 -
 
 
 class TestGuardrailsConfig:
@@ -737,7 +737,7 @@ class TestGuardrailWritesAuthorizationOutcome:
         assert outcome is not None
         assert outcome.decision == "allowed"
         assert outcome.reason_codes == ("oap.allowed",)
-        assert outcome.policy_id  # non-empty resolved identity
+        assert outcome.policy_id  # 非空解身份定义
 
     def test_deny_writes_denied_outcome_with_real_policy_id(self):
         mw = GuardrailMiddleware(_DenyAllProvider())
@@ -798,8 +798,8 @@ class TestGuardrailWritesAuthorizationOutcome:
         from deerflow.authz.outcome import _MAX_TRACKED_OUTCOMES
 
         mw = GuardrailMiddleware(_AllowAllProvider())
-        # Seeded non-empty: _FakeRuntime's ``context or {}`` fallback would
-        # otherwise hand each call an unrelated fresh dict instead of this one.
+        # 种子不空: _FakeRuntime's ``context or {}``
+        # 回退否则，每人会发出一个无关的新诏书，而不是这个诏书。
         context: dict = {"seed": True}
         for i in range(_MAX_TRACKED_OUTCOMES + 10):
             req = _make_tool_call_request(call_id=f"call-{i}", context=context)

@@ -82,7 +82,7 @@ async def test_plugin_artifact_survives_budget_sqlite_reopen_and_later_turn(tmp_
             assert "Tuesday" in message.content
         saved_message = message.model_dump()
 
-    # New saver and graph, not a live object/cache from the first invocation.
+    # 新建保存和图，不是第一次引用时的活对象/缓存。
     async with AsyncSqliteSaver.from_conn_string(database) as reopened:
         graph = _graph(tool, reopened, mode=mode, limit=limit)
         accessor = CheckpointStateAccessor.bind(graph, reopened, mode=mode)

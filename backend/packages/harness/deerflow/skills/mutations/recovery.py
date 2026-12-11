@@ -80,7 +80,7 @@ class SkillMutationRecovery:
                 try:
                     mirror_operations(storage, [operation_view(row) for row in recent])
                 except Exception:
-                    # Mirror availability never changes publication/view status.
+                    # 镜像可用性永远不会改变出版物/视图状态。
                     pass
                 generation = owner.generation
                 supersede_views(session, owner_id, generation)
@@ -118,7 +118,7 @@ class SkillMutationRecovery:
             try:
                 self.recover_owner(owner_id)
             except (HostCapabilityError, OSError, TimeoutError):
-                # Owner readiness remains closed; admin recovery stays reachable.
+                # 所有者准备就绪情况仍未结束。但可进行回收。
                 continue
 
     def _owners(self):
@@ -132,8 +132,8 @@ class SkillMutationRecovery:
             after = owners[-1]
 
     def quiesce_owner(self, owner_id):
-        # Accepted workers own this same lock through finalization. Taking it
-        # drains them before admission is fenced. Deletion need not keep blobs.
+        # 接受的工人拥有同样的锁，直到最终确定。在被隔离
+        # 之前，他们会吸干它。 删除不需要保持blobs。
         storage = self.storage_factory(owner_id)
         with skill_projection_read_lock(storage):
             self.recover_locked(storage)
@@ -149,14 +149,14 @@ class SkillMutationRecovery:
             try:
                 self._collect_owner_garbage(owner_id, now)
             except (HostCapabilityError, OSError, TimeoutError):
-                # Keep inaccessible owners' blobs intact for a later retry,
-                # without blocking startup or cleanup for unrelated owners.
+                # 保留无法访问的业主的blobs 完整地进
+                # 行后期重试，而不阻碍启动或清理无关的业主。
                 continue
 
     def _collect_owner_garbage(self, owner_id, now):
         with skill_projection_read_lock(self.storage_factory(owner_id)), self.repository.sessions.begin() as session:
-            # Clear columns in SQL: retained idempotency history never causes
-            # unbounded blob hydration. Owner guard serializes new references.
+            # 清除栏 SQL: 保留幂等性历史从未引起无约
+            # 束的blob水分。 业主警卫会序列化新的引用。
             live_operation = exists(select(SkillOperationRow.operation_id).where(SkillOperationRow.operation_id == SkillProposalRow.operation_id, SkillOperationRow.publication.in_(("PREPARED", "NEEDS_REPAIR"))))
             live_scan = exists(select(SkillScanAttemptRow.token).where(SkillScanAttemptRow.subject == literal("check:") + SkillProposalRow.proposal_id, SkillScanAttemptRow.lease_until > now))
             eligible = (SkillProposalRow.owner_id == owner_id, ~live_operation, ~live_scan)

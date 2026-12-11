@@ -17,7 +17,7 @@ from deerflow.config.app_config import AppConfig
 from deerflow.config.authorization_config import AuthorizationConfig, AuthorizationProviderConfig
 from deerflow.config.sandbox_config import SandboxConfig
 
-# --- Helpers ---
+# - 帮手 - -
 
 
 def _make_tool(name: str) -> BaseTool:
@@ -158,7 +158,7 @@ class TestFilterToolsByAuthorization:
         assert result == []
 
 
-# --- apply_tool_authorization (wrapper) ---
+# -- -- apply_tool_authorization (包装) -- --
 
 
 class TestApplyToolAuthorization:
@@ -226,7 +226,7 @@ class TestApplyToolAuthorization:
         assert "bash" not in [t.name for t in result]
 
 
-# --- Disabled parity ---
+# -- -- 残疾人均等 -- --
 
 
 class TestDisabledParity:

@@ -207,8 +207,8 @@ class TestWebFetchTool:
     @patch("deerflow.community.fastcrw.tools.get_app_config")
     @pytest.mark.usefixtures("public_dns")
     def test_fetch_builds_client_from_the_validated_config_snapshot(self, mock_get_app_config, mock_fastcrw_cls):
-        # The endpoint screen reads the config once; a later read returning a
-        # different revision must not leak its key into the screened client.
+        # 端点屏幕读取了配置一次。后读还原了不同
+        # 的版本，不得将密钥泄露给被筛选的客户端。
         config_a = MagicMock()
         config_a.model_extra = {
             "base_url": "http://192.168.0.47:3002",
@@ -307,8 +307,8 @@ class TestFastcrwBackendIsolation:
         assert result == "# T\n\nok"
 
 
-# `None` is itself a configured value (`max_results:` with nothing after it in YAML), so an absent key
-# needs its own sentinel — otherwise the key-present case is never built and never tested.
+# `None` 本身是一个被配置的值 `max_results:`,在 YAML 中它之后一无所
+# 获，因此一个缺出的关键需要它自己的哨兵——否则键现出的情况就永远不会被构建，也永远不会被测试。
 _OMITTED = object()
 
 

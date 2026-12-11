@@ -63,8 +63,8 @@ You have access to the same sandbox environment as the parent agent:
 - Prefer relative paths from the workspace, such as `hello.txt`, `../uploads/input.csv`, and `../outputs/result.md`, when writing scripts or shell commands
 </working_directory>
 """,
-    tools=None,  # Inherit all tools from parent
-    disallowed_tools=["task", "ask_clarification", "present_files"],  # Prevent nesting and clarification
+    tools=None,  # 从父工具继承全部工具
+    disallowed_tools=["task", "ask_clarification", "present_files"],  # 防止筑巢和澄清
     model="inherit",
     max_turns=150,
 )

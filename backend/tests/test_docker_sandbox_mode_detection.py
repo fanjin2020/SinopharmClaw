@@ -18,8 +18,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "docker.sh"
 BASH_EXECUTABLE = find_script_bash()
 
-# These fixtures are YAML source text, not Python values: quoting must remain
-# observable (e.g. null is empty, but "null" is a nonempty string).
+# 这些测试夹具是 YAML 出处文本，而不是 Python 数值:引用必须保持
+# 可观察 e.g. null 是空的，但 " null " 是一串非空的字符串。
 PROVISIONER_VALUES = [
     pytest.param(None, "aio", id="omitted"),
     pytest.param('""', "aio", id="double-quoted-empty"),
@@ -54,8 +54,8 @@ def _sandbox_config(value: str | None, provider: str = "deerflow.community.aio_s
 
 
 def _isolated_shell_env(tmp_path: Path) -> dict[str, str]:
-    # Do not inherit developer credentials, config selectors or shell startup
-    # hooks. Keep only the platform variables needed to find/run Git Bash.
+    # 不要继承开发者凭据， 配置选择器或 shell startup
+    # hooks. 仅保留查找/运行 Git Bash 所需的平台变量。
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT") if key in os.environ}
     env.update(HOME=str(tmp_path), TMPDIR=str(tmp_path), TEMP=str(tmp_path), TMP=str(tmp_path))
     return env
@@ -153,7 +153,7 @@ def test_provisioner_start_selects_services_and_overlay(script_name, value, expe
     config = _sandbox_config(value, "deerflow.sandbox.local:LocalSandboxProvider") if expected == "local" else _sandbox_config(value)
     root_config = checkout / "config.yaml"
     selected_config = checkout / "selected config.yaml"
-    # Dev must keep using PROJECT_ROOT/config.yaml; prod must honor its selector.
+    # Dev必须继续使用 PROJECT_ROOT / config.yaml;prod必须尊重其选择者。
     decoy = _sandbox_config("http://decoy:8002") if expected != "provisioner" else _sandbox_config(None)
     root_config.write_text(config if script_name == "docker.sh" else decoy, encoding="utf-8")
     selected_config.write_text(config if script_name == "deploy.sh" else decoy, encoding="utf-8")
@@ -418,13 +418,13 @@ ensure_env_files
         ("2.24.0", 0),
         ("v2.40.2-desktop.1", 0),
         ("3.0.1", 0),
-        ("", 0),  # undetectable: warn, but do not block
+        ("", 0),  # 无法检测:警告，但不要阻断
     ],
 )
 def test_require_compose_version_enforces_minimum(reported_version, expected_returncode):
     """Old clients get our actionable message instead of a raw Compose parser error."""
-    # Stub both binaries so an empty plugin probe cannot fall through to the
-    # real hyphenated docker-compose installed on the developer machine.
+    # 将两个二进制都固定下来，所以一个空插件探测器不
+    # 能掉入安装在开发者机器上的真正连字符的插件编组。
     command = f"""
 source '{SCRIPT_PATH}'
 docker() {{ echo '{reported_version}'; }}
@@ -558,8 +558,8 @@ unset BETTER_AUTH_SECRET DEER_FLOW_INTERNAL_AUTH_TOKEN
         assert "-f docker-compose.yaml" in recorded, recorded
         assert "--env-file ../.env" in recorded, recorded
         assert "logs" in recorded, recorded
-        # deploy.sh exports interpolation defaults before every compose call;
-        # `logs --prod` must too, or the volume specs fail to parse.
+        # deploy.sh 每次 Compose 呼叫前，出口内插默认;
+        # `logs --prod` 也须取出，否则卷分数会无法解析。
         assert "DEER_FLOW_HOME=" in recorded, recorded
         assert "DEER_FLOW_HOME=unset" not in recorded, recorded
 

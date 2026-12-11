@@ -215,8 +215,8 @@ def test_auto_promotion_records_only_new_names_without_sensitive_routing_data():
     middleware.before_model(state, runtime)
     assert len(recorder.calls) == 1
 
-    # The same bare name under an old catalog does not prove a promotion in
-    # the active catalog, so catalog drift starts a new effective set.
+    # 旧目录下的同名赤色不能证明活性目录中的
+    # 晋升，所以目录漂移开始一个新的有效集。
     state["promoted"] = {"catalog_hash": "stale-hash", "names": ["postgres_query"]}
     middleware.before_model(state, runtime)
     assert len(recorder.calls) == 2

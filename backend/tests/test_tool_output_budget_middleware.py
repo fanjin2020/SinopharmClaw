@@ -51,7 +51,7 @@ from deerflow.config.tool_output_config import ToolOutputConfig
 from deerflow.storage import BlobReadError, BlobRef, BlobWriteError
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -121,7 +121,7 @@ def _bash_tm(content: str, name: str = "bash") -> ToolMessage:
 
 
 # ===========================================================================
-# Unit tests for helper functions
+# 辅助器功能的单元测试
 # ===========================================================================
 
 
@@ -160,7 +160,7 @@ class TestMessageText:
         payload: dict = {}
         payload["self"] = payload
         result = _message_text([{"type": "json", "json": payload}])
-        # repr of a recursive dict differs across versions ("..." vs "{...}")
+        # 递归性命令的再现因版本不同而异 ("..." vs "{...}")
         assert result is not None and result.startswith("{'self': ") and "..." in result
 
     def test_json_block_without_json_key_returns_none(self):
@@ -217,7 +217,7 @@ class TestStructuredJsonMindIEBudget:
         assert forwarded is not request
         assert media in forwarded.messages[0].content
         visible = _fix_messages(forwarded.messages)[0].content
-        assert len(visible) <= 333  # Configured text limit plus XML framing.
+        assert len(visible) <= 333  # 配置文本限制加 XML 框架。
         assert "TAIL_SENTINEL" in visible
         assert "BINARY_SENTINEL" not in visible
         assert message.content[0]["json"] == payload
@@ -249,7 +249,7 @@ class TestStructuredJsonMindIEBudget:
 class TestSnapToLineBoundary:
     def test_snaps_to_newline(self):
         text = "line1\nline2\nline3"
-        pos = 14  # inside "line3"
+        pos = 14  # 3行内
         result = _snap_to_line_boundary(text, pos)
         assert text[result - 1] == "\n"
 
@@ -267,7 +267,7 @@ class TestSnapToLineBoundary:
 class TestSnapStartToLineBoundary:
     def test_snaps_forward_to_newline(self):
         text = "line1\nline2\nline3"
-        result = _snap_start_to_line_boundary(text, 2)  # inside "line1"
+        result = _snap_start_to_line_boundary(text, 2)  # 内置“行1”
         assert text[result - 1] == "\n"
         assert result >= 2
 
@@ -300,7 +300,7 @@ class TestExternalize:
             assert path.startswith("/mnt/user-data/outputs/.tool-results/bash-")
             assert path.endswith(".log")
 
-            # Verify actual file on disk
+            # 校验磁盘上的实际文件
             storage_dir = os.path.join(tmpdir, ".tool-results")
             files = os.listdir(storage_dir)
             assert len(files) == 1
@@ -494,12 +494,12 @@ class TestBuildPreview:
         assert "items: array length 2" in preview
         assert '$.meta.source: "unit"' in preview
         assert not preview.startswith('{"meta"')
-        # The synopsis no longer hides the raw head/tail bytes; the model
-        # gets the typed synopsis AND inline raw samples so it can read
-        # the file with a tighter start_line range.
+        # 概要不再隐藏生头/尾字节。模型得到打入的取出
+        # 摘要 AND 入行生样，这样它就可以用更紧的
+        # 取出 start_line 范围来读取文件。
         assert "Raw sample (head + tail" in preview
-        # payload segment dominates the document, so even with head_chars=80
-        # the raw head sample is almost entirely 'x' characters.
+        # 请求数据段占据了文档的主导地位，所以即使与 head_chars
+        # =80 相接的生头样本几乎完全是"x"字符。
         assert preview.count("x") >= 50
 
     def test_json_preview_reports_nested_paths_and_line_hints(self):
@@ -522,9 +522,9 @@ class TestBuildPreview:
         )
         assert "$.data: object keys 2; keys items, next_cursor" in preview
         assert "$.data.items: array length 47; first item object" in preview
-        # Location hints were removed: they are wrong when a key string also
-        # appears as a value earlier in the document, or when the same key
-        # recurs at multiple depths.
+        # 位置提示被删除:当一个密钥字符串在文
+        # 档的较早位置也作为值出现，或者当同一
+        # 个密钥在多深度重现时，它们是错误的。
         assert "line " not in preview.split("Access:")[0]
         assert "byte offset " not in preview
 
@@ -583,24 +583,24 @@ class TestToolOutputSynopsis:
         assert "entry: 2" in synopsis.structure
 
     # ------------------------------------------------------------------
-    # Regression tests for the @willem-bd review of PR #3377.
-    # Each test pins one of the eight findings so a future change cannot
-    # silently regress the fix.
+    # 退后测试 @willem-bd 评议 PR #3377.
+    # 每个测试都标出八个结论之一，因
+    # 此，未来的改变不能无声地倒退。
     # ------------------------------------------------------------------
 
     def test_review_5_log_lines_are_not_misclassified_as_yaml(self):
-        # 200 lines of log output shaped like "LEVEL: message". The previous
-        # _looks_yaml counted 2 'key:' lines and accepted it; _try_yaml then
-        # produced a "YAML object with 3 top-level keys: INFO, ERROR, WARN"
-        # summary that hid every line, count, and middle-of-log signal.
+        # 200行成形的日志输出，如 "LEVEL:消息),上一个
+        # _looks_yaml 计算出2个“ 关键 ” 行并接受。 _try_yaml
+        # 然后产生了一个 "YAML 有3个顶级密钥的对象 : INFO,
+        # ERROR, WARN" 汇总了隐藏了每一行，计数，和中行信号。
         content = "INFO: starting service\nERROR: failed to connect\nWARN: retrying\nINFO: connected\n" * 200
         synopsis = build_tool_output_synopsis(content, tool_name="bash")
         assert synopsis.kind == "text", f"expected text, got {synopsis.kind!r}: {synopsis.summary}"
 
     def test_review_6_json_paths_are_emitted_without_byte_offset(self):
-        # The previous _json_path_location anchored at the first textual
-        # occurrence of the key string, which is wrong when the key also
-        # appears as a value earlier in the document.
+        # 键串第一次出现时锁定的前
+        # _json_path_location,当
+        # 键键在文档中也作为值出现时错误。
         content = '{"label": "items", "items": {"id": 1, "name": "foo"}}'
         preview = _build_preview(
             content,
@@ -610,25 +610,25 @@ class TestToolOutputSynopsis:
             tail_chars=200,
         )
         assert "byte offset" not in preview
-        # The path itself is still useful navigation.
+        # 路径本身仍然是有用的导航。
         assert "$.items" in preview
 
     def test_review_7_scalar_examples_respects_depth_cap(self):
-        # build_tool_output_synopsis used to recurse without a depth cap
-        # in _scalar_examples, which could trigger RecursionError on
-        # deeply nested JSON. The cap is now mirrored from
-        # _JSON_STRUCTURE_DEPTH.
+        # build_tool_output_synopsis 用于重现
+        # 时没有深度封顶 _scalar_examples,这可能会触
+        # 发 RecursionError 在深处的巢穴中， JSON。
+        # 盖子现在被镜像从 _JSON_STRUCTURE_DEPTH.
         deep = {"k": 1}
         for _ in range(500):
             deep = {"k": deep}
-        # Should not raise.
+        # 不应该加薪。
         synopsis = build_tool_output_synopsis(json.dumps(deep))
         assert synopsis.kind == "json"
 
     def test_review_8_csv_first_row_quoted_cells_round_trip(self):
-        # delimiter.join(rows[1]) silently re-split cells containing the
-        # delimiter inside a quoted cell, misleading the model about
-        # column count.
+        # delimiter.join (rows
+        # [1])静静地将包含被引用单元格内分隔符
+        # 的单元格重分出，误导了模型对列数的判断。
         header = "name,description,score"
         rows = [
             'Ada,"a fine, brilliant logician",98',
@@ -642,12 +642,12 @@ class TestToolOutputSynopsis:
         synopsis = build_tool_output_synopsis(content, tool_name="csv_tool")
         assert synopsis.kind == "csv"
         first_row = next((line for line in synopsis.structure if line.startswith("first data row:")), "")
-        # All three columns must be present, and the quoted cell must
-        # round-trip without losing the embedded comma.
+        # 所有三个列必须都在场，引用的单元格
+        # 必须进行回转而不会丢失嵌入的逗号。
         assert "name=Ada" in first_row
         assert "score=98" in first_row
         assert "a fine, brilliant logician" in first_row
-        # The re-joined comma-broken row is the failure mode we are guarding.
+        # 重新接通的逗号断了的行是我们所守护的失败模式。
         assert "Ada,a fine, brilliant" not in first_row
 
     @pytest.mark.parametrize("delimiter,kind", [(",", "csv"), ("\t", "tsv")])
@@ -702,18 +702,18 @@ class TestToolOutputSynopsis:
         assert "Parsing skipped due to size limit" in synopsis.summary[0]
 
     def test_review_9_tsv_detector_rejects_tab_indented_bash(self):
-        # Tab-indented output (ls -l, tree, indented logs) used to be
-        # accepted as TSV because _try_table only checked that the
-        # delimiter is present and rows agree on width.
+        # Tab-缩进输出(ls-l,树，缩进的日志)
+        # 曾被接受为 TSV,因为_try_table
+        # 只检查了分隔符是否存在，行同意了宽度。
         row = "drwxr-xr-x  2 user  group   64 Jun 24 17:00 dir"
         bash_out = "ls -l output:\n\ttotal 0\n" + "\n".join(f"\t{row}{i}" for i in range(1, 6)) + "\n"
         synopsis = build_tool_output_synopsis(bash_out, tool_name="bash")
         assert synopsis.kind == "text", f"expected text, got {synopsis.kind!r}: {synopsis.summary}"
 
     def test_review_10_preview_includes_raw_head_and_tail_sample(self):
-        # Default behavior change in the PR removed the inline raw bytes
-        # for non-binary previews. The fix restores them so the model
-        # can see the actual first/last KB without a follow-up read_file.
+        # 默认行为变化在 PR 中移除了非二进制预览的内置原始
+        # 字节， 固定恢复它们， 这样模型就可以看到实际的第
+        # 一/最后的 KB, 而无需后续 read_file。
         content = "log line 1\n" * 200
         preview = _build_preview(
             content,
@@ -723,26 +723,26 @@ class TestToolOutputSynopsis:
             tail_chars=400,
         )
         assert "Raw sample (head + tail" in preview
-        # head_chars=400 should capture the first 80 'log line 1' lines
-        # verbatim; tail_chars=400 should capture the last 80.
-        assert preview.count("log line 1") >= 70  # line snapping may lose a few
+        # head_chars =400 应逐字记录出头80"log一
+        # 行"行。 tail_chars =400应逐字记录出后80行。
+        assert preview.count("log line 1") >= 70  # 线条抓取可能会丢失一些
 
     def test_review_11_short_text_does_not_duplicate_excerpts(self):
-        # For inputs shorter than 2 * _TEXT_EXCERPT_CHARS, the previous
-        # opener/closer slices overlapped and the model saw the same
-        # body twice. build_tool_output_synopsis is reachable directly
-        # from tests and other callers that pass small inputs.
+        # 对于短于2 *_TEXT_EXCERPT_CHARS
+        # 的输入，前作的开口/收口切片相重叠，而模型两次看到
+        # 同体。 build_tool_output_synopsis
+        # 直接通过小输入的测试和其他呼叫器可以到达。
         short = "hello world " * 30  # ~360 chars
         synopsis = build_tool_output_synopsis(short)
         opener_line = next((ln for ln in synopsis.summary if ln.startswith("Opening excerpt: ")), "")
-        # Closer is now suppressed entirely for short inputs.
+        # 更接近的现在完全被压制，因为是短时间的投入。
         assert all(not ln.startswith("Closing excerpt: ") for ln in synopsis.summary), f"unexpected closer for short input: {synopsis.summary}"
         assert opener_line, "opening excerpt should still be present"
 
     def test_review_12_preview_head_tail_chars_are_operational(self):
-        # preview_head_chars / preview_tail_chars were silently no-op
-        # for every non-binary kind. The fix plumbs them through
-        # render_tool_output_preview as an explicit 'Raw sample' section.
+        # preview_head_chars / preview_tail_chars
+        # 沉默地禁止任何非二元类型， 固定的花纹把它通过
+        # render_tool_output_preview 作为明确的"Raw sample" 部分。
         content = "alpha " * 1000  # 6000 chars
         preview = _build_preview(
             content,
@@ -751,10 +751,10 @@ class TestToolOutputSynopsis:
             head_chars=300,
             tail_chars=300,
         )
-        # The head sample should contain 'alpha' more times than the
-        # tail (or split-count), proving head_chars=300 took effect.
-        # The full document has 1000 'alpha' tokens; without head_chars
-        # we'd see fewer than 50 in the head sample.
+        # 头样应包含"α"比尾(或分数)多出倍，证
+        # 明 head_chars =300生效。
+        # 完整的文档有1000'alpha'的活字符号。没有
+        # head_chars,我们头部样本中就会看到不到50个。
         assert preview.count("alpha") >= 50
 
 
@@ -805,7 +805,7 @@ class TestBuildFallback:
         removed. Placing a newline in the window pins the direction instead —
         a backward snap leaves the tail starting mid-line.
         """
-        total, newline_pos = 100_000, 98_000  # window is [97_000, 98_500)
+        total, newline_pos = 100_000, 98_000  # 窗口为 [97_000, 98_500]
         content = "A" * newline_pos + "\n" + "B" * (total - newline_pos - 1)
         result = _build_fallback(content, tool_name="bash", max_chars=30_000, head_chars=8_000, tail_chars=3_000)
         assert len(result) <= 30_000
@@ -819,7 +819,7 @@ class TestBuildFallback:
 
 
 # ===========================================================================
-# Bash exit-marker preservation (harvest reads Exit Code: N from the end)
+# 保存出站标记(收获值为出站代码:N从尾)
 # ===========================================================================
 
 
@@ -991,14 +991,14 @@ class TestBashExitMarkerPreservation:
             assert leaf["holds"] is False
         finally:
             sys.modules.pop(spec.name, None)
-            # Absent when exec_module failed part-way; don't mask that error.
+            # 缺席时 exec_module 部分失败。不要掩盖这个错误。
             shutdown = getattr(module, "_shutdown_isolated_subagent_loop", None)
             if shutdown is not None:
                 shutdown()
 
 
 # ===========================================================================
-# Middleware integration tests — wrap_tool_call
+# 中件集成试验—— wrap_tool_call
 # ===========================================================================
 
 
@@ -1034,7 +1034,7 @@ class TestWrapToolCallExternalize:
             assert result.tool_call_id == "tc-1"
             assert TOOL_OUTPUT_BLOB_KEY not in result.additional_kwargs
 
-            # Verify file was written
+            # 校验文件已写入
             storage_dir = os.path.join(tmpdir, ".tool-results")
             assert os.path.isdir(storage_dir)
             files = os.listdir(storage_dir)
@@ -1088,9 +1088,9 @@ class TestToolOutputBlobPersistence:
         ]
 
     def test_host_externalized_file_keeps_its_blob_ref_bytes_under_windows_newlines(self, monkeypatch, tmp_path):
-        # Windows text mode wrote "\n" as "\r\n", so the file no longer matched
-        # the ref stamped from content.encode() and the next model call on this
-        # Gateway deleted it as a mismatch when no blob store was configured.
+        # Windows文本模式将"\n"写为"\r\n",因此文件不再匹配
+        # 从 content.encode ()中被盖出参考章的参考文献，
+        # 而下一个模型调用此网关在未配置blob商店时将其删除，作为不匹配。
         from deerflow.agents.middlewares import tool_output_budget_middleware as mod
 
         content = "first line\nsecond line\n" * 20
@@ -1276,9 +1276,9 @@ class TestWrapToolCallFallback:
         assert "omitted from tool output" in result.content
 
     def test_structured_json_output_budgeted_before_provider(self):
-        # Review feedback on #6208: the MindIE adapter serializes {"type": "json"}
-        # blocks to text, so a large structured result must hit the budget here,
-        # not sail through to provider normalization at full size.
+        # 审查反馈于 #6208:Mindie适配器将{"类型":
+        # "json"}块到文本，所以一个大的结构化的结果必
+        # 须撞到这里的预算，而不是航行到提供方完全大小的正常化。
         config = ToolOutputConfig(
             externalize_min_chars=50,
             fallback_max_chars=200,
@@ -1338,8 +1338,8 @@ class TestWrapToolCallPerToolOverride:
     def test_per_tool_threshold(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             config = ToolOutputConfig(
-                externalize_min_chars=50000,  # global: high
-                tool_overrides={"sensitive_tool": 100},  # override: low
+                externalize_min_chars=50000,  # 全球:高
+                tool_overrides={"sensitive_tool": 100},  # 超载: 低
             )
             mw = ToolOutputBudgetMiddleware(config=config)
             content = "x" * 500
@@ -1362,13 +1362,13 @@ class TestWrapToolCallPerToolOverride:
         mw = ToolOutputBudgetMiddleware(config=config)
         content = "x" * 500
         msg = _tm(content, name="bash")
-        # Even with outputs_path, externalization disabled for bash
+        # 即使 outputs_path, 也禁止外部化的打砸打
         req = _make_request(tool_name="bash", outputs_path="/tmp/test")
 
         result = mw.wrap_tool_call(req, lambda _: msg)
 
         assert isinstance(result, ToolMessage)
-        # Should use fallback instead of externalization
+        # 应使用回退而不是外部化
         assert "Persistent storage unavailable" in result.content or "omitted" in result.content
 
 
@@ -1458,7 +1458,7 @@ class TestWrapToolCallEdgeCases:
             result = mw.wrap_tool_call(req, lambda _: msg)
 
             assert isinstance(result, ToolMessage)
-            # File should contain the full Chinese content
+            # 文件应包含全部中文内容
             storage_dir = os.path.join(tmpdir, ".tool-results")
             files = os.listdir(storage_dir)
             with open(os.path.join(storage_dir, files[0]), encoding="utf-8") as f:
@@ -1487,7 +1487,7 @@ class TestWrapToolCallEdgeCases:
 
 
 # ===========================================================================
-# MCP content_and_artifact format tests
+# MCP content_and_artifact 格式测试
 # ===========================================================================
 
 
@@ -1556,7 +1556,7 @@ class TestMCPContentAndArtifact:
 
 
 # ===========================================================================
-# Async path tests
+# 同步路径测试
 # ===========================================================================
 
 
@@ -1601,7 +1601,7 @@ class TestAsyncPaths:
 
 
 # ===========================================================================
-# wrap_model_call — historical message patching
+# wrap_model_call -历史信息补丁。
 # ===========================================================================
 
 
@@ -1839,7 +1839,7 @@ class TestToolOutputBlobRestore:
 
 
 # ===========================================================================
-# Config integration
+# 配置整合
 # ===========================================================================
 
 
@@ -1883,27 +1883,27 @@ class TestPatchModelMessages:
 
 
 # ===========================================================================
-# Pre-scan helpers (_effective_trigger / _tool_message_over_budget / _needs_budget)
-# These guard the fast-path optimization — a false negative here is a real bug
-# (budgeting silently skipped), so per-tool overrides must be honored.
+# 扫描前帮助者( E)_effective_trigger / _tool_message_over_budget
+# / _needs_budget这些守护着快速路径优化——a
+# false 负值在这里是一个真正的错误( 预算默默跳过), 因此每个工具的覆盖必须被遵守。
 # ===========================================================================
 
 
 class TestPreScanHelpers:
     def test_effective_trigger_uses_global_externalize(self):
         config = ToolOutputConfig(externalize_min_chars=12000, fallback_max_chars=30000)
-        # smallest of the two thresholds wins
+        # 最小的两条门槛中获胜
         assert _effective_trigger("any_tool", config) == 12000
 
     def test_effective_trigger_respects_per_tool_override(self):
         config = ToolOutputConfig(externalize_min_chars=50000, fallback_max_chars=0, tool_overrides={"sensitive": 100})
         assert _effective_trigger("sensitive", config) == 100
-        # other tools fall back to the (high) global
+        # 其他工具则回到(高)全球
         assert _effective_trigger("other", config) == 50000
 
     def test_effective_trigger_per_tool_zero_falls_to_fallback(self):
         config = ToolOutputConfig(externalize_min_chars=50, tool_overrides={"bash": 0}, fallback_max_chars=200)
-        # externalize disabled for bash → only fallback can trigger
+        # 禁用外接 – 仅回退即可触发
         assert _effective_trigger("bash", config) == 200
 
     def test_effective_trigger_returns_negative_when_fully_disabled(self):
@@ -1914,7 +1914,7 @@ class TestPreScanHelpers:
         """Regression: pre-scan must honor per-tool overrides, not just global threshold."""
         config = ToolOutputConfig(externalize_min_chars=50000, fallback_max_chars=0, tool_overrides={"sensitive": 100})
         msg = _tm("x" * 500, name="sensitive")
-        # 500 < global 50000 but > per-tool 100 → must still be flagged
+        # 500 < 全球50000但 > 每工具100 + 仍须标出
         assert _tool_message_over_budget(msg, config) is True
         assert _needs_budget(msg, config) is True
 
@@ -1931,7 +1931,7 @@ class TestPreScanHelpers:
 
 
 # ===========================================================================
-# Middleware ordering in the chain
+# 链中软件顺序
 # ===========================================================================
 
 
@@ -1942,9 +1942,9 @@ class TestMiddlewareChainIntegration:
         app_config = AppConfig(sandbox=SandboxConfig(use="test"))
         middlewares = build_subagent_runtime_middlewares(app_config=app_config, lazy_init=False)
 
-        # InputSanitizationMiddleware is the outermost wrap_model_call wrapper;
-        # KnowledgeScopeMiddleware cleans model input immediately inside it;
-        # ToolOutputBudgetMiddleware remains immediately inside the scope guard.
+        # InputSanitizationMiddleware 是最外层的 wrap_model_call 包装;
+        # KnowledgeScopeMiddleware 立即清理其内部的模型输入;
+        # ToolOutputBudgetMiddleware 仍留在瞄准镜警卫室内
         from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
         from deerflow.agents.middlewares.knowledge_scope_middleware import KnowledgeScopeMiddleware
 
@@ -1967,7 +1967,7 @@ class TestMiddlewareChainIntegration:
 
 
 # ===========================================================================
-# Config version bump
+# 配置版本凸起
 # ===========================================================================
 
 
@@ -1996,7 +1996,7 @@ class TestConfigVersion:
 
 
 # ===========================================================================
-# externalize into sandbox for non-mounted (remote) sandboxes
+# 非挂载(遥相)外化为沙箱沙箱
 # ===========================================================================
 
 
@@ -2020,8 +2020,8 @@ class _FakeSandbox:
         self.commands.append(command)
         if self._check_result is not None:
             return self._check_result
-        # Simulate shell execution of:
-        # test -f <path> && test "$(wc -c < <path>)" -eq <expected> && echo OK || echo MISSING
+        # 模拟 shell 执行 :
+        # 测试 -f<path> QQ测试 "$(wc-c < path)" -eq <预期> QQ回声 OK *QQ回声 MISSING
         match = re.search(r'test -f (\S+) && test "\$\(wc -c < \S+\)" -eq (\d+)', command)
         if match:
             path, expected_bytes = match.group(1), int(match.group(2))
@@ -2112,7 +2112,7 @@ class TestExternalizeToSandbox:
 
         class _TruncatingSandbox(_FakeSandbox):
             def write_file(self, path: str, content: str, append: bool = False) -> None:
-                # Simulate a truncated write (e.g. disk full / broken pipe) where only half lands
+                # 模拟一个只用半块地的短写 e.g. 磁盘满/管子断)
                 super().write_file(path, content[: len(content) // 2], append=append)
 
         sb = _TruncatingSandbox()
@@ -2125,7 +2125,7 @@ class TestExternalizeToSandbox:
         )
         assert result is None
         assert any("-eq 100" in c for c in sb.commands)
-        # Confirm the file was actually written with half size, triggering the real byte mismatch
+        # 确认文件实际上用半个大小写出， 触发了真正的字节不匹配
         assert sb.writes and len(sb.writes[0][1]) == 50
         assert any(len(content) == 50 for content in sb.files.values())
 
@@ -2155,7 +2155,7 @@ class TestExternalizeToSandbox:
             )
             is None
         )
-        # Sandbox must not be touched when the subdir is rejected up-front.
+        # 沙箱当子目录被拒绝时， 不可触碰。
         assert sb.commands == []
         assert sb.writes == []
 
@@ -2198,10 +2198,10 @@ class TestBudgetContentSandboxDispatch:
         assert result is not None
         assert "Full remote_executor output saved to /mnt/user-data/outputs/" in result[0]
         assert result[1] == "externalized"
-        # Mounted path must NOT touch the sandbox.
+        # 上行道 NOT 必须触地沙箱。
         assert sb.commands == []
         assert sb.writes == []
-        # And the host file must exist.
+        # 而主机文件必须存在。
         storage_dir = tmp_path / ".tool-results"
         assert storage_dir.is_dir()
         assert len(list(storage_dir.iterdir())) == 1
@@ -2227,16 +2227,16 @@ class TestBudgetContentSandboxDispatch:
             "x" * 500,
             tool_name="remote_executor",
             tool_call_id="tc-n",
-            outputs_path=str(tmp_path),  # present, but ignored on non-mounted path
+            outputs_path=str(tmp_path),  # 存在， 但忽略了未挂载路径
             config=config,
             sandbox=sb,
         )
         assert result is not None
         assert "Full remote_executor output saved to /mnt/user-data/outputs/" in result[0]
         assert result[1] == "externalized"
-        # Non-mounted path MUST write into the sandbox.
+        # 非挂载路径 MUST 写入沙箱。
         assert sb.writes and sb.writes[0][1] == "x" * 500
-        # And MUST NOT touch the host.
+        # 而 MUST NOT 触地主。
         assert not (tmp_path / ".tool-results").exists()
         assert blob_calls["count"] == 0
 
@@ -2309,7 +2309,7 @@ class TestResolveSandbox:
             "get_sandbox_provider",
             lambda: _FakeProvider(uses_thread_data_mounts=False, sandbox=sb),
         )
-        # Fork-restored state delivers sandbox wrapped in Overwrite
+        # 以覆盖方式覆盖的叉重置状态交付沙箱
         req = SimpleNamespace(runtime=SimpleNamespace(state={"sandbox": Overwrite({"sandbox_id": "sb-fork"})}))
         assert mod._resolve_sandbox(req) is sb
 
@@ -2342,8 +2342,8 @@ class TestWrapToolCallSandboxIntegration:
         mw = ToolOutputBudgetMiddleware(config=config)
         content = "x" * 500
         msg = _tm(content, name="remote_executor")
-        # Request carries BOTH outputs_path (host) AND a sandbox_id; the
-        # non-mounted branch must ignore outputs_path and write into sandbox.
+        # 请求携带 BOTH outputs_path (主持人) AND a
+        # sandbox_id; 未挂载的分支必须忽略 outputs_path 输入沙箱。
         req = SimpleNamespace(
             tool_call={"name": "remote_executor", "id": "tc-1"},
             runtime=SimpleNamespace(
@@ -2359,7 +2359,7 @@ class TestWrapToolCallSandboxIntegration:
         assert isinstance(result, ToolMessage)
         assert "Full remote_executor output saved to /mnt/user-data/outputs/" in result.content
         assert sb.writes and sb.writes[0][1] == content
-        # Host disk must not have been written.
+        # 主机磁盘必须没有被写入。
         assert not (tmp_path / ".tool-results").exists()
 
 
@@ -2398,7 +2398,7 @@ class TestBudgetContentNoSandboxNoProviderCall:
 
 
 # ===========================================================================
-# Superseded write payload elision (issue #5328, step 2)
+# 被取代的写作请求数据消除 (问题 #5328, 第 2步)
 # ===========================================================================
 
 
@@ -2440,8 +2440,8 @@ class TestSupersededWriteElision:
 
     @staticmethod
     def _middleware(**overrides) -> ToolOutputBudgetMiddleware:
-        # Elision remains available as an explicit opt-in; behavior-focused
-        # tests enable it so changing the safe default does not weaken them.
+        # Elision仍然作为明确的选择性测试提供。行
+        # 为聚焦测试使得它能够改变安全默认不会削弱它们。
         overrides.setdefault("elide_superseded_writes", True)
         return ToolOutputBudgetMiddleware(config=ToolOutputConfig(**overrides))
 
@@ -2465,7 +2465,7 @@ class TestSupersededWriteElision:
     def _content(forwarded: ModelRequest, index: int) -> str:
         return forwarded.messages[index].tool_calls[0]["args"]["content"]
 
-    # -- policy ------------------------------------------------------------
+    # ——政策---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def test_superseded_write_is_elided_and_newest_write_is_kept(self):
         mw = self._middleware()
@@ -2485,9 +2485,9 @@ class TestSupersededWriteElision:
         assert elided["path"] == self.PATH
         assert elided["description"] == "d"
         assert elided["append"] is False
-        # The newest successful write stays visible (keep_recent_writes=1).
+        # 最新成功写作的能见度 keep_recent_writes =1).
         assert forwarded.messages[5] is w2
-        # Untouched neighbours pass through by identity; state and stored history keep the original.
+        # 触摸到的邻居通过身份。状态和被保存的历史保存了原始。
         assert forwarded.messages[0] is human
         assert forwarded.messages[2] is r1
         assert forwarded.messages[3] is rd
@@ -2537,7 +2537,7 @@ class TestSupersededWriteElision:
         _request, forwarded = self._forward(mw, [w1, r1, w2, r2, w3, r3])
 
         assert self._content(forwarded, 0).startswith("[content elided: 5000 chars")
-        assert forwarded.messages[2] is w2  # not superseded, and older than the newest write
+        assert forwarded.messages[2] is w2  # 和最古老的笔迹
         assert forwarded.messages[4] is w3
 
     def test_later_successful_str_replace_supersedes(self):
@@ -2666,7 +2666,7 @@ class TestSupersededWriteElision:
 
         assert forwarded is request
 
-    # -- thresholds and config ---------------------------------------------
+    # ——阈值与相接 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def test_content_below_min_chars_stays_visible(self):
         mw = self._middleware()
@@ -2763,10 +2763,10 @@ class TestSupersededWriteElision:
         assert tool_output["elide_superseded_writes"] is False
         assert tool_output["superseded_write_min_chars"] == 2000
         assert tool_output["keep_recent_writes"] == 1
-        # New user-settable keys are a schema change: the outdated-config warning must fire.
+        # 新的用户设置键是变相:过时的配置警告必须开火。
         assert data["config_version"] >= 42
 
-    # -- surfaces, pairing, determinism, composition ------------------------
+    # ——表面相通，对接相通，定型相通，构成相通——.
 
     def test_rewrites_every_provider_surface_together(self):
         mw = self._middleware()
@@ -2795,7 +2795,7 @@ class TestSupersededWriteElision:
         assert "partial_json" not in block
         assert rewritten.content[0] == {"type": "text", "text": "writing"}
         assert payload not in json.dumps(rewritten.model_dump(), ensure_ascii=False)
-        # Original objects are untouched.
+        # 原始物体未受破坏。
         assert ai.content[1]["input"]["content"] == payload
         assert payload in ai.additional_kwargs["tool_calls"][0]["function"]["arguments"]
 

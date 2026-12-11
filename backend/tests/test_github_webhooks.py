@@ -31,7 +31,7 @@ def _signature(body: bytes, secret: str = SECRET) -> str:
 
 def _make_app() -> FastAPI:
     app = FastAPI()
-    # Include CSRF middleware so we also prove /api/webhooks/ is exempt.
+    # 包括 CSRF 中间软件，所以我们也证明 /api/webhooks/ 是免责的。
     app.add_middleware(CSRFMiddleware)
     app.include_router(github_webhooks.router)
     return app
@@ -82,8 +82,8 @@ def _stub_channel_service(monkeypatch: pytest.MonkeyPatch):
             return None
 
     stub = _StubService()
-    # Patch in the channel-service module so the import inside the route
-    # picks up the stub.
+    # 通道服务模块中的补丁，所以
+    # 路由内的导入会取出分接点。
     import app.channels.service as service_module
 
     monkeypatch.setattr(service_module, "get_channel_service", lambda: stub)
@@ -91,7 +91,7 @@ def _stub_channel_service(monkeypatch: pytest.MonkeyPatch):
 
 
 # ---------------------------------------------------------------------------
-# Happy paths
+# 快乐的路
 # ---------------------------------------------------------------------------
 
 
@@ -110,8 +110,8 @@ def test_ping_event_returns_200(client: TestClient) -> None:
 
     assert response.status_code == 200
     payload = response.json()
-    # The dispatch key is populated even when no agents match — its value
-    # is a small summary dict, here empty because no agents are registered.
+    # 即使没有智能体匹配时，发送密钥也是被人所居住的——它
+    # 的值是小的即兴地令，这里空出是因为没有智能体被注册。
     assert payload["ok"] is True
     assert payload["event"] == "ping"
     assert payload["delivery"] == DELIVERY_ID
@@ -224,7 +224,7 @@ def test_plain_issue_comment_is_not_pr(client: TestClient, caplog: pytest.LogCap
     body = json.dumps(
         {
             "action": "created",
-            "issue": {"number": 7},  # No "pull_request" key
+            "issue": {"number": 7},  # 否 " pull_request " 键
             "comment": {"user": {"login": "octocat"}},
             "repository": {"full_name": "org/repo"},
         }
@@ -264,7 +264,7 @@ def test_unknown_event_returns_200_but_unhandled(client: TestClient) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Signature verification
+# 签字核查
 # ---------------------------------------------------------------------------
 
 
@@ -300,7 +300,7 @@ def test_malformed_signature_returns_401(client: TestClient) -> None:
 
 def test_signature_mismatch_returns_401(client: TestClient) -> None:
     body = b'{"zen": "x"}'
-    # Sign with a different secret.
+    # 以别相密相签。
     bad_sig = _signature(body, secret="wrong-secret")
     response = client.post(
         "/api/webhooks/github",
@@ -333,7 +333,7 @@ def test_non_ascii_signature_returns_401(client: TestClient) -> None:
 def test_signature_verified_against_exact_bytes(client: TestClient) -> None:
     """Signature must be computed over the request body bytes, not
     re-serialised JSON. Whitespace and key ordering matter."""
-    body = b'{"zen":"x","other":1}'  # no spaces
+    body = b'{"zen":"x","other":1}'  # 无空格
     response = client.post(
         "/api/webhooks/github",
         content=body,
@@ -348,7 +348,7 @@ def test_signature_verified_against_exact_bytes(client: TestClient) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Unset-secret dev mode
+# 取消机密的 dev 模式
 # ---------------------------------------------------------------------------
 
 
@@ -462,15 +462,15 @@ def test_is_route_enabled_requires_secret_or_optin(monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", "1")
     assert github_webhooks.is_route_enabled() is True
 
-    # Empty / whitespace-only secret is treated as unset, so the opt-in
-    # alone decides.
+    # 空/ 白空- 仅限密被作为未设置
+    # 处理， 因此仅选择进入即可决定。
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", "  ")
     monkeypatch.delenv("DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS", raising=False)
     assert github_webhooks.is_route_enabled() is False
 
 
 # ---------------------------------------------------------------------------
-# Header / body edge cases
+# 头部/ 身体边缘
 # ---------------------------------------------------------------------------
 
 
@@ -506,7 +506,7 @@ def test_invalid_json_body_returns_400(client: TestClient) -> None:
 
 
 # ---------------------------------------------------------------------------
-# CSRF middleware exemption
+# CSRF 中间软件豁免
 # ---------------------------------------------------------------------------
 
 
@@ -526,13 +526,13 @@ def test_csrf_middleware_does_not_block_webhook(client: TestClient) -> None:
         },
     )
 
-    # If CSRF middleware blocked the route, we'd see 403 with a
-    # "CSRF token missing" detail. We must get 200 instead.
+    # 如果 CSRF 中间软件封锁了路线，我们会看到403个有"
+    # CSRF "的代号缺失的细节，我们必须得到200个代替。
     assert response.status_code == 200, response.text
 
 
 # ---------------------------------------------------------------------------
-# Dispatcher integration
+# 调度员的一体化
 # ---------------------------------------------------------------------------
 
 
@@ -604,8 +604,8 @@ def test_dispatch_failure_returns_503_not_200(client: TestClient, monkeypatch: p
     assert "fan-out failed" in detail
     assert DELIVERY_ID in detail
     assert "transient registry hiccup" in detail
-    # Operator-visible log: stack trace + delivery id so the redelivery
-    # page entry can be correlated.
+    # 运算符-可视日志:堆栈跟踪+交付
+    # id,使再交付页面条目可以相通。
     assert any("fanout failed" in rec.message for rec in caplog.records)
 
 
@@ -639,8 +639,8 @@ def test_dispatch_failure_503_lets_github_redeliver_successfully(client: TestCli
     )
     assert first.status_code == 503
 
-    # A redelivery — same payload, same signature (e.g. a manual
-    # "Redeliver" click, since GitHub does not resend this automatically).
+    # 重放——同请求数据，同 e.g. 手动"Redelivers
+    # "点击，因为 GitHub 不自动再发送此功能。
     second = client.post(
         "/api/webhooks/github",
         content=body,
@@ -712,7 +712,7 @@ def test_channel_disabled_skips_fanout(client: TestClient, monkeypatch: pytest.M
             self.bus = bus
 
         def is_channel_enabled(self, name: str) -> bool:
-            return False  # the kill-switch
+            return False  # 杀手的开关
 
         def get_channel_config(self, name: str) -> dict | None:
             return None
@@ -721,8 +721,8 @@ def test_channel_disabled_skips_fanout(client: TestClient, monkeypatch: pytest.M
 
     monkeypatch.setattr(service_module, "get_channel_service", lambda: _DisabledService())
 
-    # Belt-and-braces: also pin that fanout_event is never invoked even if
-    # is_channel_enabled is bypassed by a future regression.
+    # 带-和-带:也指即使 is_channel_enabled
+    # 被未来的回归所绕过，也从未被引用 fanout_event.
     fake_fanout = AsyncMock(return_value={"matched": ["should-not-run"]})
     import app.gateway.routers.github_webhooks as router_module
 
@@ -840,7 +840,7 @@ def test_operator_default_mention_login_is_threaded_to_fanout(client: TestClient
 
     assert response.status_code == 200
     assert fake_fanout.await_count == 1
-    # The kwarg must have been passed through with the configured value.
+    # kwarg 一定是用配置的值传递的。
     _, kwargs = fake_fanout.await_args
     assert kwargs["operator_default_mention_login"] == "deerflow-bot"
 
@@ -881,7 +881,7 @@ def test_operator_default_mention_login_absent_passes_none(client: TestClient, m
 
 
 # ---------------------------------------------------------------------------
-# Helper unit tests
+# 辅助人员测试
 # ---------------------------------------------------------------------------
 
 
@@ -900,7 +900,7 @@ def test_verify_signature_rejects_missing_prefix() -> None:
 
 
 def test_summarise_event_handles_missing_fields() -> None:
-    # No KeyError even on a near-empty payload.
+    # 号 KeyError,甚至于在一近空地上请求数据。
     result = github_webhooks._summarise_event("pull_request", {})
     assert "pull_request" in result
 

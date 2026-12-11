@@ -19,9 +19,9 @@ from deerflow.config.stream_bridge_config import (
 )
 from deerflow.runtime import END_SENTINEL, HEARTBEAT_SENTINEL, MemoryStreamBridge, StreamGap, StreamProducerLeaseState, make_stream_bridge
 
-# RedisStreamBridge is no longer re-exported from deerflow.runtime (redis is an
-# optional extra; see the NOTE in runtime/stream_bridge/__init__.py). Import it
-# directly from the submodule.
+# RedisStreamBridge 不再从 deerflow.runtime
+# 再出口(redis是可选的额外。参见运行时间/ stream_bridge
+# /__init__.py中的 NOTE ). 从子模块直接导入。
 from deerflow.runtime.stream_bridge.redis import RedisStreamBridge
 
 _INVALID_NUMERIC_REDIS_CURSORS = [
@@ -116,8 +116,8 @@ class _FakeRedis:
         return any(fields.get("kind") == "end" for _event_id, fields in self.streams.get(stream_key, []))
 
     async def eval(self, script, numkeys, *args):
-        # Redis executes a Lua script atomically. Keep the fake's assertion
-        # surface faithful even though individual emulated commands yield.
+        # Redis 以解剖方式执行 Lua 脚本。即
+        # 使单个仿制命令， 也要保持假声明的表面忠实。
         async with self._eval_lock:
             return await self._eval(script, numkeys, *args)
 
@@ -324,7 +324,7 @@ class _FakeRedisPipeline:
 
 
 # ---------------------------------------------------------------------------
-# Unit tests for MemoryStreamBridge
+# 单位测试， MemoryStreamBridge
 # ---------------------------------------------------------------------------
 
 
@@ -360,7 +360,7 @@ async def test_publish_subscribe(bridge: MemoryStreamBridge):
 async def test_heartbeat(bridge: MemoryStreamBridge):
     """When no events arrive within the heartbeat interval, yield a heartbeat."""
     run_id = "run-heartbeat"
-    bridge._get_or_create_stream(run_id)  # ensure stream exists
+    bridge._get_or_create_stream(run_id)  # 确保流存在
 
     received = []
 
@@ -524,7 +524,7 @@ async def test_evicted_last_event_id_yields_gap_before_partial_replay():
     stream = bridge._streams[run_id]
     e1_id = stream.events[0].id
     await bridge.publish(run_id, "e3", {"step": 3})  # trims e1
-    await bridge.publish(run_id, "e4", {"step": 4})  # trims the unread e2
+    await bridge.publish(run_id, "e4", {"step": 4})  # 修剪未读的 E2
     await bridge.publish_end(run_id)
 
     received = []
@@ -570,7 +570,7 @@ async def test_slow_subscriber_yields_gap_after_buffer_trim():
 
 
 # ---------------------------------------------------------------------------
-# Stream termination tests
+# 连续终止测试
 # ---------------------------------------------------------------------------
 
 
@@ -631,7 +631,7 @@ async def test_publish_end_preserves_history_when_space_available():
         if entry is END_SENTINEL:
             break
 
-    # All events plus END should be present
+    # 所有活动加 END 均应出席
     assert len(events) == 3
     assert events[0].event == "event-1"
     assert events[1].event == "event-2"
@@ -649,7 +649,7 @@ async def test_concurrent_slow_consumers_receive_gap():
     num_runs = 4
 
     async def producer(run_id: str):
-        for i in range(10):  # More events than queue capacity
+        for i in range(10):  # 活动多于队列容量
             await bridge.publish(run_id, f"event-{i}", {"i": i})
         await bridge.publish_end(run_id)
 
@@ -683,7 +683,7 @@ async def test_concurrent_slow_consumers_receive_gap():
 
 
 # ---------------------------------------------------------------------------
-# Unit tests for RedisStreamBridge
+# 单位测试， RedisStreamBridge
 # ---------------------------------------------------------------------------
 
 
@@ -693,7 +693,7 @@ def redis_bridge() -> RedisStreamBridge:
 
 
 # ---------------------------------------------------------------------------
-# Readiness ping
+# 准备状态
 # ---------------------------------------------------------------------------
 
 
@@ -1948,7 +1948,7 @@ async def test_redis_blocking_wakeup_error_gives_up_after_max_retries():
 
 
 # ---------------------------------------------------------------------------
-# Factory tests
+# 工厂检验
 # ---------------------------------------------------------------------------
 
 
@@ -2056,7 +2056,7 @@ async def test_make_stream_bridge_passes_memory_heartbeat():
 
 
 # ---------------------------------------------------------------------------
-# _resolve_start_offset: O(1) seq-indexed resolution
+# _resolve_start_offset:O(1)后索引分辨率
 # ---------------------------------------------------------------------------
 
 
@@ -2079,9 +2079,9 @@ def _linear_resolve(stream, last_event_id):
         ("1-٠", None),
         ("١-٠", None),
         ("1-" + "9" * 5000, None),
-        ("-1", None),  # malformed live-tail sentinel, not a valid event id
-        ("garbage", None),  # no separator
-        ("1718000000000-x", None),  # non-integer seq
+        ("-1", None),  # 错误的活尾哨， 不是一个有效的事件 ID
+        ("garbage", None),  # 无分隔符
+        ("1718000000000-x", None),  # 非整数后继
         ("", None),
     ],
 )
@@ -2129,11 +2129,11 @@ async def test_resolve_start_offset_matches_linear_scan():
     ids = []
     for i in range(10):
         await bridge.publish(run_id, f"e{i}", {"i": i})
-        ids.append(bridge._streams[run_id].events[-1].id)  # includes ids that later evict
+        ids.append(bridge._streams[run_id].events[-1].id)  # 包括后来驱逐的IDs
     stream = bridge._streams[run_id]
-    assert stream.start_offset == 6  # 10 published, buffer of 4 retains seq 6..9
+    assert stream.start_offset == 6  # 10份已出版，缓冲4份保留后6.9分出
 
-    # A foreign id: a retained event's seq but a different timestamp -> must NOT match.
+    # 外国的代号:保留的事件的后缀，但不同的时间戳->必须 NOT 相匹配。
     ts, _, seq_text = stream.events[0].id.rpartition("-")
     foreign_id = f"{int(ts) + 1}-{seq_text}"
 
@@ -2259,7 +2259,7 @@ async def test_memory_subscribe_replays_gap_when_buffer_empty_and_cursor_behind_
     bridge = MemoryStreamBridge(queue_maxsize=2)
     run_id = "run-empty-retained-gap"
     stream = bridge._get_or_create_stream(run_id)
-    # Simulate a stream whose retained buffer was cleared / advanced
+    # 模拟已清除/ 已推进的所保留缓冲的流
     stream.start_offset = 10
     stream.events.clear()
 
@@ -2330,23 +2330,23 @@ async def test_make_stream_bridge_passes_redis_options(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Integration tests against a real Redis server
+# 对一个真实的 Redis 服务器进行整合测试
 # ---------------------------------------------------------------------------
 #
-# Opt-in and self-skipping: when no Redis is reachable these are skipped so
-# `make test` stays green without Redis. Point at a server with
-# DEER_FLOW_TEST_REDIS_URL (defaults to redis://localhost:6379/15 — DB 15 to
-# avoid clobbering real data) and select with `pytest -m integration`. They
-# cover what _FakeRedis only approximates: real XADD/XREAD semantics, live-tail
-# reconnects for malformed Last-Event-ID values, the server <ms>-<seq> ID
-# format, and MAXLEN trimming.
+# 接入和自拍:无时 Redis 已可达到这些被跳过， 所以 `make test` 保
+# 持绿色，没有 Redis。指向服务器 DEER_FLOW_TEST_REDIS_URL
+# ( 默认重新编号 ://localhost:6379/15 — DB 15,避
+# 免对真实数据进行打乱),并选择与 `pytest -m integration`。
+# 它们覆盖什么 _FakeRedis 仅约数: 真实 XADD/XREAD 语义，活尾
+# 重联错误的 Last-Event - ID 值，服务器 <
+# ms>- <seq> ID 格式，和 MAXLEN 剪切。
 
 REDIS_TEST_URL = os.environ.get("DEER_FLOW_TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
 def _redis_available() -> bool:
     try:
-        import redis  # sync client, used only for the connectivity probe
+        import redis  # 同步客户端， 仅用于连接探测器
     except ImportError:
         return False
     try:
@@ -2396,7 +2396,7 @@ async def test_redis_integration_publish_subscribe_and_id_format(real_redis_brid
     assert [e.event for e in received[:-1]] == ["metadata", "values"]
     assert received[0].data == {"run_id": run_id}
     assert received[-1] is END_SENTINEL
-    # Real Redis stream IDs use the <ms>-<seq> format the fake only approximates.
+    # Real Redis 流ID使用"'ms'-"seq"格式的假只取相近。
     assert re.match(r"^\d+-\d+$", received[0].id), received[0].id
 
 
@@ -2676,7 +2676,7 @@ async def test_redis_integration_uint64_boundary_cursor_reports_gap(real_redis_b
 async def test_redis_integration_maxlen_trims_history(real_redis_bridge):
     """queue_maxsize should bound the retained stream via XADD MAXLEN (exact)."""
     run_id = "integ-maxlen"
-    # Fixture sets queue_maxsize=2; publish more data events than that.
+    # 测试夹具集 queue_maxsize =2;发布的数据事件比这多。
     for i in range(6):
         await real_redis_bridge.publish(run_id, f"event-{i}", {"i": i})
 

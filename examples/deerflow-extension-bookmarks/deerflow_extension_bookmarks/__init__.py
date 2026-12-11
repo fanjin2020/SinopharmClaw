@@ -56,7 +56,7 @@ class Bookmarks:
         }
         if not owner or set(payload) != fields[action]:
             raise ValueError("Invalid bookmark request")
-        # SQL parameters + mandatory owner predicate on EVERY data operation.
+        # SQL 参数+强制所有者上游上 EVERY 数据操作。
         with closing(self.connect()) as db, db:
             if action == "save":
                 thread = text(payload, "thread_id", 128)
@@ -89,7 +89,7 @@ class Bookmarks:
                     "SELECT id,thread_id,message_id,label,text,created_at FROM bookmarks WHERE owner=? ORDER BY created_at DESC, rowid DESC",
                     (owner,),
                 ).fetchall()
-                # Bounded collection; Python casefold supports Unicode and treats %/_ literally.
+                # 被捆绑的收藏。 Python 大小写支持 Unicode 并按字面处理% /_.
                 matches = [
                     dict(row)
                     for row in rows

@@ -66,14 +66,14 @@ async def test_capture_workspace_snapshot_cleanup_does_not_block_event_loop(tmp_
 
     monkeypatch.setattr(paths_mod, "_paths", None)
 
-    # Pin mkdtemp's parent so the assertion below sees this test's cache dir and
-    # nothing else (the platform temp root is shared and macOS is not /tmp).
+    # Pin mkdtemp的父版，所以下面的断言可以看到这个测试的缓存目录，
+    # 而其他的则无一例外(平台临时根是共享的，而 macOS 不是 /tmp.
     cache_root = tmp_path / "tmp"
     cache_root.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(cache_root))
 
-    # Force the failure branch. This mocks the scan (a separate, already-offloaded
-    # call), never the text-cache cleanup this anchor guards.
+    # 强制失败分支。 此模拟对象扫描( 已卸载
+    # 的单独呼叫), 绝不是文本缓存清理此锚值。
     def _boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("scan failed")
 
@@ -82,8 +82,8 @@ async def test_capture_workspace_snapshot_cleanup_does_not_block_event_loop(tmp_
     with pytest.raises(RuntimeError, match="scan failed"):
         await recorder.capture_workspace_snapshot("t1", include_text=True)
 
-    # The cache dir was really created, then really removed — cleanup still runs,
-    # it merely moved off the loop.
+    # 缓存目录真的被创建，然后被真正去掉
+    # ——清理仍然运行，它只是移出回路。
     leftovers = await asyncio.to_thread(lambda: sorted(cache_root.glob("deerflow-workspace-changes-*")))
     assert leftovers == [], f"text cache dir leaked on the failure branch: {leftovers}"
 
@@ -97,7 +97,7 @@ async def test_record_workspace_changes_cleanup_does_not_block_event_loop(tmp_pa
 
     _seed_workspace(tmp_path)
 
-    # A real text cache dir holding real files, so rmtree does real filesystem work.
+    # 一个真实的文本缓存目录持有真实文件，因此rmtree会做真实的文件系统工作。
     cache_dir = tmp_path / "text-cache"
     cache_dir.mkdir()
     for i in range(5):
@@ -138,20 +138,20 @@ async def test_capture_workspace_snapshot_cancelled_handoff_leaks_no_text_cache(
     real_mkdtemp = tempfile.mkdtemp
 
     def _blocking_mkdtemp(*args: Any, **kwargs: Any) -> str:
-        created = real_mkdtemp(*args, **kwargs)  # the dir really exists now
+        created = real_mkdtemp(*args, **kwargs)  # 目录现在真的存在了
         entered.set()
-        release.wait(timeout=5)  # park the worker mid-handoff, holding the result
+        release.wait(timeout=5)  # 将工人停在中间， 持有结果
         return created
 
     monkeypatch.setattr(recorder.tempfile, "mkdtemp", _blocking_mkdtemp)
 
     task = asyncio.ensure_future(recorder.capture_workspace_snapshot("t1", include_text=True))
-    await asyncio.to_thread(entered.wait, 5)  # mkdtemp created the dir; worker is parked
+    await asyncio.to_thread(entered.wait, 5)  # mkdtemp 创建了目录。 工人已停放
     parked = await asyncio.to_thread(lambda: sorted(cache_root.glob("deerflow-workspace-changes-*")))
     assert parked, "text cache dir should exist while the worker is parked mid-handoff"
 
     task.cancel()
-    release.set()  # let the worker finish and hand its result to the reclaim path
+    release.set()  # 使工人完成并把它的结果交给回收路径
     with pytest.raises(asyncio.CancelledError):
         await task
 
@@ -184,26 +184,26 @@ async def test_capture_workspace_snapshot_repeated_cancellation_leaks_no_text_ca
     real_mkdtemp = tempfile.mkdtemp
 
     def _blocking_mkdtemp(*args: Any, **kwargs: Any) -> str:
-        created = real_mkdtemp(*args, **kwargs)  # the dir really exists now
+        created = real_mkdtemp(*args, **kwargs)  # 目录现在真的存在了
         entered.set()
-        release.wait(timeout=5)  # park the worker mid-handoff, holding the result
+        release.wait(timeout=5)  # 将工人停在中间， 持有结果
         return created
 
     monkeypatch.setattr(recorder.tempfile, "mkdtemp", _blocking_mkdtemp)
 
     task = asyncio.ensure_future(recorder.capture_workspace_snapshot("t1", include_text=True))
-    await asyncio.to_thread(entered.wait, 5)  # mkdtemp created the dir; worker is parked
+    await asyncio.to_thread(entered.wait, 5)  # mkdtemp 创建了目录。 工人已停放
     parked = await asyncio.to_thread(lambda: sorted(cache_root.glob("deerflow-workspace-changes-*")))
     assert parked, "text cache dir should exist while the worker is parked mid-handoff"
 
-    task.cancel()  # cancel #1 -> enters reclaim, awaits the shielded cleanup task
+    task.cancel()  # 取消 # 1 - > 输入回收， 等待被屏蔽的清理任务
     for _ in range(5):
-        await asyncio.sleep(0)  # let the reclaim path reach its await while the worker is still parked
-    task.cancel()  # cancel #2 -> lands on the reclaim await
+        await asyncio.sleep(0)  # 让开垦的道路到达它的等待，而工人仍然停在车站上
+    task.cancel()  # 取消土地垦区2 - > 等待
     for _ in range(5):
         await asyncio.sleep(0)
 
-    release.set()  # worker finishes; the drained cleanup reclaims and removes the dir
+    release.set()  # 工人完成。 排干清理后恢复并去除目录
     with pytest.raises(asyncio.CancelledError):
         await task
 

@@ -12,7 +12,7 @@ import {
 import type { Translations } from "./types";
 
 export const zhCN: Translations = {
-  // Locale meta
+  // 元语言a
   locale: {
     localName: "中文",
   },
@@ -392,7 +392,7 @@ export const zhCN: Translations = {
     copiedReference: (title) => `已复制 ${title} 引用`,
   },
 
-  // Workspace Changes
+  // 工作空间变化
   workspaceChanges: {
     title: "工作区变更",
     editedTitle: (count) => `已编辑 ${count} 个文件`,
@@ -414,7 +414,7 @@ export const zhCN: Translations = {
     truncatedSummary: "部分变更已被截断。",
   },
 
-  // Input Box
+  // 输入框
   inputBox: {
     mentionPicker: "添加引用",
     mentionSearch: "搜索技能、项目文件、对话和插件",
@@ -665,7 +665,7 @@ export const zhCN: Translations = {
           : `知识库：${datasets}库`,
     },
   },
-  // Sidebar projects section
+  // 侧边栏项目部分
   projects: {
     title: "项目",
     newProject: "新建项目",
@@ -1251,7 +1251,7 @@ export const zhCN: Translations = {
       permissionDenied: "你没有执行此操作的权限。",
     },
     // No space after {title}: "检查发布清单已结束". A title ending in a Latin
-    // letter or digit gets one at render time ("Daily report 已结束").
+    // 字母或数字在渲染时得到一个("每日报告第一百零一四").
     events: {
       stoppedWithCondition:
         "{title}已由智能体暂停。停止条件已满足：{condition}",
@@ -1478,14 +1478,14 @@ export const zhCN: Translations = {
     pinChatFailed: "更新对话置顶状态失败",
   },
 
-  // Thread origin and unread markers
+  // 会话来源和未读标记
   threads: {
     unread: "未读",
     unreadLabel: "{title}，未读",
     unreadLabelWithOrigin: "{origin}，{title}，未读",
     origin: {
       schedule: "定时运行",
-      // A Latin name keeps the usual space ("来自 GitHub"); a Chinese one does not ("来自飞书").
+      // 拉丁名保留了通常的空间 ("从"到" GitHub "); 中文名不保留 ("从"到").
       fromProvider: (provider: string) =>
         /^[A-Za-z0-9]/.test(provider) ? `来自 ${provider}` : `来自${provider}`,
       github: "来自 GitHub",
@@ -1605,7 +1605,7 @@ export const zhCN: Translations = {
       expiredTitle: "二维码已过期",
       failedTitle: "连接未完成",
     },
-    // A Latin name keeps the usual spaces ("发给 Slack 机器人"); a Chinese one
+    // 拉丁名保留了通常的空格(" − Slack ^"); 中文名
     // does not ("发给飞书机器人").
     bindingCode: {
       description: (provider: string) =>
@@ -1656,7 +1656,7 @@ export const zhCN: Translations = {
     },
   },
 
-  // Page titles (document title)
+  // 页面标题(文件标题)
   pages: {
     appName: "DeerFlow",
     chats: "对话",
@@ -1664,7 +1664,7 @@ export const zhCN: Translations = {
     untitled: "未命名",
   },
 
-  // Tool calls
+  // 工具调用
   toolCalls: {
     details: "工具详情",
     failed: "执行失败",
@@ -1754,7 +1754,7 @@ export const zhCN: Translations = {
     failed: "子任务失败",
   },
 
-  // Token Usage
+  // 调用
   tokenUsage: {
     title: "Token 用量",
     label: "Tokens",

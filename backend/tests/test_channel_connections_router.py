@@ -70,7 +70,7 @@ def _make_app(
     app.state.channel_connections_config = config
     app.state.channel_connection_repo = repo
     if set_channels_config_state:
-        # The ``channels`` blocks of config.yaml; the router overlays the runtime store on every request.
+        # ``channels`` 块 config.yaml;路由器在每次请求时都将运行时商店相上覆。
         set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}, "channels": channels_config or {}}))
     if runtime_config_store is None:
         runtime_config_dir = TemporaryDirectory()
@@ -209,8 +209,8 @@ def test_get_providers_uses_existing_channels_config(tmp_path):
         "bot_id": "wecom-bot",
         "bot_secret": "********",
     }
-    # Scheduled-task updates are pushed only where the provider implements
-    # proactive push; Settings shows that per provider card.
+    # 只有在提供方主动推动的情况下，才会推
+    # 动计划任务更新。设置显示每张提供方卡。
     assert {name: item["proactive_notifications"] for name, item in by_provider.items()} == {
         "telegram": False,
         "slack": False,
@@ -252,8 +252,8 @@ def test_get_providers_reports_connected_without_binding_in_auth_disabled_mode(t
 
     assert response.status_code == 200
     by_provider = {item["provider"]: item for item in response.json()["providers"]}
-    # Auth-disabled local mode routes channel messages to the default user, so
-    # a configured running channel is effectively connected without a binding.
+    # Auth-disabled 本地模式向默认用户传送频道消
+    # 息，因此一个已配置的运行的频道在没有绑定的情况下有效连接。
     assert by_provider["slack"]["connection_status"] == "connected"
     assert by_provider["feishu"]["connection_status"] == "connected"
 
@@ -670,13 +670,13 @@ def test_connect_unconfigured_runtime_channel_returns_400(tmp_path):
 def test_connect_rejects_non_provider_config_attribute_with_404(tmp_path, provider):
     import anyio
 
-    # A request-supplied provider name that collides with a real (non-provider)
-    # ChannelConnectionsConfig attribute -- e.g. the "enabled" /
-    # "require_bound_identity" bool fields, or the "provider_status" method --
-    # must resolve to the intended 404. Before the allowlist check, an
-    # unrestricted getattr returned that attribute instead of falling through to
-    # the 404, and the connect handler then dereferenced it as a provider config
-    # (AttributeError -> HTTP 500) for any authenticated user.
+    # 请求提供提供方名称与一个真实(非提供者) ChannelConnectionsConfig
+    # 属性相撞 -- -- e.g。 " 启用 " / "
+    # require_bound_identity " 布尔字段 " 或 "
+    # provider_status " 方法 -- -- 必须解决预定的404。
+    # 在许可清单核对之前，一个不受限制的获取器返回了该属性，而不是通过该属性。
+    # 连接处理器将其作为一个提供方配置 AttributeError
+    # - > HTTP )500,供任何经认证的用户使用。
     repo = anyio.run(_make_repo, tmp_path)
     app = _make_app(_enabled_connections_config(), repo, _channels_config())
 
@@ -754,7 +754,7 @@ def test_runtime_config_endpoints_require_admin(tmp_path):
     assert configure_response.status_code == 403
     assert "Admin privileges" in configure_response.json()["detail"]
     assert disconnect_response.status_code == 403
-    # Read-only provider listing stays available to regular users.
+    # 只读提供方上市常住用户可享受。
     assert providers_response.status_code == 200
 
     anyio.run(repo.close)
@@ -831,7 +831,7 @@ def test_configure_telegram_runtime_uses_new_bot_username_for_deep_link_without_
     assert configure_response.json()["credential_values"]["bot_username"] == "new_bot"
     assert connect_response.status_code == 200
     assert connect_response.json()["url"].startswith("https://t.me/new_bot?start=")
-    # The original config object cached by get_app_config() must stay untouched.
+    # 被 get_app_config 缓存的原始配置对象必须保持未受触动。
     assert config.telegram.bot_username == "old_bot"
 
     anyio.run(repo.close)
@@ -894,7 +894,7 @@ def test_runtime_config_saved_on_peer_workers_both_survive_restart(tmp_path):
     repo = anyio.run(_make_repo, tmp_path)
     config = _enabled_connections_config()
     runtime_config_path = tmp_path / "channels" / "runtime-config.json"
-    # Both workers load the (empty) file before either one saves.
+    # 两名工人在保存文件之前都装入(空)文件。
     worker_a = _make_app(config, repo, {}, runtime_config_store=ChannelRuntimeConfigStore(runtime_config_path))
     worker_b = _make_app(config, repo, {}, runtime_config_store=ChannelRuntimeConfigStore(runtime_config_path))
 
@@ -1262,7 +1262,7 @@ def test_get_providers_preserves_revoked_status_when_provider_unavailable(tmp_pa
             "slack": {"enabled": True},
         }
     )
-    # No runtime channels_config -> the slack provider is unavailable.
+    # 编号运行时 channels_config -> 松懈提供方是没有的。
     app = _make_app(config, repo, {})
 
     with TestClient(app) as client:
@@ -1272,8 +1272,8 @@ def test_get_providers_preserves_revoked_status_when_provider_unavailable(tmp_pa
     by_provider = {item["provider"]: item for item in response.json()["providers"]}
     assert by_provider["slack"]["connectable"] is False
     assert by_provider["slack"]["unavailable_reason"] is not None
-    # A revoked binding must stay distinguishable from a never-connected one,
-    # even when the runtime provider is currently unavailable.
+    # 被取消的约束必须与从未连接的约束区
+    # 别开来，即使目前没有运行时提供方。
     assert by_provider["slack"]["connection_status"] == "revoked"
 
     anyio.run(repo.close)
@@ -1294,8 +1294,8 @@ def test_configure_provider_runtime_does_not_clobber_concurrent_config_update(tm
     app = _make_app(config, repo, {}, runtime_config_store=runtime_config_store)
 
     async def configure_channel(provider, runtime_config):
-        # Simulate a concurrent admin request for a *different* provider whose
-        # save lands while this request awaits the worker restart.
+        # 模拟同时提出的管理请求，即要求 " 不同
+        # " 提供方，其节约地在等待工人重新开始时。
         await asyncio.to_thread(runtime_config_store.set_provider_config, "telegram", {"enabled": True, "bot_token": "tg-token"})
         return True
 
@@ -1309,7 +1309,7 @@ def test_configure_provider_runtime_does_not_clobber_concurrent_config_update(tm
         )
 
     assert response.status_code == 200
-    # The concurrent telegram write must survive alongside the slack write.
+    # 并发的电报必须和不速之书一起生存下去。
     assert _channels(app)["slack"]["bot_token"] == "xoxb-ui"
     assert _channels(app)["telegram"]["bot_token"] == "tg-token"
 
@@ -1342,9 +1342,9 @@ def test_disconnect_provider_runtime_keeps_state_consistent_when_revoke_fails(tm
         disconnect_response = client.delete("/api/channels/slack/runtime-config")
 
     assert disconnect_response.status_code == 500
-    # When the DB revoke fails, the store/cache must not be left diverged from
-    # the DB: the provider stays configured so a later re-configure cannot
-    # silently reactivate un-revoked connection rows.
+    # 当 DB 撤销失败时， 存储/ 缓存不能与
+    # DB 分开: 提供方保留配置， 因此后
+    # 期的重构无法静态地重新启动未重排的连接行。
     assert _channels(app)["slack"]["bot_token"] == "xoxb-ui"
     assert runtime_config_store.get_provider_config("slack") == {
         "enabled": True,
@@ -1562,9 +1562,9 @@ def test_wechat_qr_confirmation_preserves_bot_id_unless_replaced(monkeypatch, re
         {"GATEWAY_WORKERS": "4"},
         {"WEB_CONCURRENCY": "2"},
         {"GATEWAY_WORKERS": "invalid"},
-        # A blank GATEWAY_WORKERS is unset, so WEB_CONCURRENCY still decides.
+        # 空白 GATEWAY_WORKERS 是未设的，所以 WEB_CONCURRENCY 仍然决定。
         {"GATEWAY_WORKERS": "", "WEB_CONCURRENCY": "2"},
-        # Kubernetes replicas run one worker each and declare their peers instead.
+        # Kubernetes 复制品各经营一名工人，并宣布其同伴。
         {"GATEWAY_WORKERS": "1", "DEER_FLOW_MULTI_INSTANCE": "1"},
     ],
 )

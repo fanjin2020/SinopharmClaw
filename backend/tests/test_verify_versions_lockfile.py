@@ -43,11 +43,11 @@ pytestmark = pytest.mark.skipif(
     reason="the fake `uv` on PATH is an extensionless shebang script; Windows does not execute those",
 )
 
-# Fake `uv lock --check`: the lock is current when its root entry records the
-# pyproject version in uv's PEP 440 form (for these inputs, without the `-`).
-# The invocation and its working directory are logged so a test can tell
-# whether the gate asked uv at all, and from backend/. FAKE_UV_ERROR makes it
-# fail for a reason other than a stale lock (a network error, a crash).
+# 假 `uv lock --check`:当其根入录以uv's PEP )440
+# 形式记录pyproject版本时，锁是时空的(对于这些输入，没有 `-`.
+# 引用及其工作目录被记录，这样测试就可以判断门是否要求uv,
+# 并且从后端/. FAKE_UV_ERROR 使它由于除
+# 一个 stale 锁(网络出错，崩溃)之外的原因而失败。
 FAKE_UV = """#!/usr/bin/env python3
 import os
 import re
@@ -201,8 +201,8 @@ def test_gate_explains_a_lock_without_the_root_entry(tmp_path: Path):
 def test_gate_refuses_to_pass_without_uv(tmp_path: Path):
     """Skipping the lock check when uv is absent would reopen the gap silently."""
     root = _write_sandbox(tmp_path / "repo", sources="2.2.0", lock="2.2.0")
-    # Keep every PATH entry that does not provide a `uv`, so the script still
-    # finds awk/grep and can only fail on the missing uv itself.
+    # 保留每个 PATH 不提供a `uv` 的条目，所以脚本仍
+    # 然能找到awk/grep,并且只能以所缺少的uv本身来失败。
     without_uv = os.pathsep.join(entry for entry in os.environ.get("PATH", "").split(os.pathsep) if entry and not (Path(entry) / "uv").exists())
     assert shutil.which("uv", path=without_uv) is None, "test setup: uv is still reachable on PATH"
     assert shutil.which("awk", path=without_uv) is not None, "test setup: awk must stay reachable"

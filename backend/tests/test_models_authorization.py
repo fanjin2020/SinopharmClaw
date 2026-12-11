@@ -25,7 +25,7 @@ from deerflow.config.model_config import ModelConfig
 from deerflow.config.sandbox_config import SandboxConfig
 from deerflow.config.token_usage_config import TokenUsageConfig
 
-# ── Helpers ────────────────────────────────────────────────────────────
+# 帮助者
 
 
 def _user(**overrides):
@@ -63,7 +63,7 @@ def _make_models_app(app_config: AppConfig) -> FastAPI:
     """Build a FastAPI app with the models router and a pinned config."""
     app = FastAPI()
     app.include_router(models_router.router)
-    # Pin the config dependency so routes use our test AppConfig.
+    # 将配置依赖性固定在线上，所以使用我们的测试 AppConfig.
     app.dependency_overrides[models_router.get_config] = lambda: app_config
     return app
 
@@ -99,7 +99,7 @@ class _RecordingProvider:
         return [c for c in candidates if c not in self.denied]
 
 
-# ── list_models tests ──────────────────────────────────────────────────
+# ── list_models 测试
 
 
 @pytest.mark.parametrize("names,denied,status", [(["family-a", "family-b"], {"family-b"}, "resolved"), (["family-a", "family-b"], {"family-a", "family-b"}, "unavailable"), (["family-a", "family-b", "family-c"], {"family-c"}, "ambiguous")])
@@ -116,7 +116,7 @@ def test_model_control_candidates_require_use_permission(monkeypatch, names, den
     monkeypatch.setattr(models_router, "get_optional_user_from_request", AsyncMock(return_value=_user()))
     monkeypatch.setattr(models_router, "_resolve_bound_owner_for_model_list", AsyncMock(return_value=None))
     with TestClient(_make_models_app(config)) as client:
-        # Visibility remains distinct from use permission.
+        # 可见度仍然不同于使用许可。
         assert len(client.get("/api/models").json()["models"]) == len(names)
         response = client.post("/api/models/resolve", json={"text": "Use family for this turn: calculate 2 + 2"})
         assert response.status_code == 200
@@ -128,7 +128,7 @@ def test_model_control_candidates_require_use_permission(monkeypatch, names, den
         else:
             assert result["model_name"] is None
         assert {request.target for request in provider.authorize_requests if request.resource == "model" and request.action == "use"} == set(names)
-        # A stale/manual selection still fails authorization rather than falling back.
+        # 陈旧/手工选择仍然不能获得批准，而不能退缩。
         assert client.post("/api/models/resolve", json={"text": "Use family for this turn: calculate 2 + 2", "model_name": sorted(denied)[0]}).status_code == 403
 
 
@@ -340,7 +340,7 @@ def test_list_models_internal_caller_without_owner_still_uses_default_role(monke
     assert names == ["cheap"]
 
 
-# ── get_model tests ────────────────────────────────────────────────────
+# ── get_model 测试
 
 
 def test_get_model_disabled_returns_model(monkeypatch):
@@ -460,7 +460,7 @@ def test_get_model_provider_unavailable_fail_closed_vs_open(monkeypatch, fail_cl
     )
     monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: config)
 
-    # Force provider resolution to raise → _AuthorizationUnavailable.
+    # 强制提供方决议起- _AuthorizationUnavailable.
     def _boom(_config):
         raise RuntimeError("provider class path invalid")
 
@@ -479,7 +479,7 @@ def test_get_model_provider_unavailable_fail_closed_vs_open(monkeypatch, fail_cl
     assert response.status_code == expected_status
 
 
-# ── Runtime model resolution tests (_authorize_model_name) ─────────────
+# ── 运行时模型解析度测试_authorize_model_name) ─────────────
 
 
 def _rbac_context(**overrides):
@@ -512,7 +512,7 @@ def test_authorize_model_name_disabled_is_noop():
     from deerflow.agents.lead_agent.agent import _authorize_model_name
 
     app_config = _make_app_config(["gpt-4", "claude-3"])
-    # AuthorizationConfig() defaults to enabled=False.
+    # AuthorizationConfig () 默认启用= False.
     result = _authorize_model_name("gpt-4", context=_rbac_context(), app_config=app_config)
     assert result == "gpt-4"
 
@@ -605,7 +605,7 @@ def test_authorize_model_name_custom_provider_list_vs_use_divergence(monkeypatch
             return self.authorize(request)
 
         def filter_resources(self, principal, resource_type, candidates):
-            # gpt-4 is "visible" (listable) but not "usable"
+            # gpt-4是"可看见"(可列出),但不能"可使用".
             return list(candidates)
 
     app_config = _make_app_config(["gpt-4", "claude-3"])
@@ -615,7 +615,7 @@ def test_authorize_model_name_custom_provider_list_vs_use_divergence(monkeypatch
         lambda config: _ListButNotUseProvider(),
     )
 
-    # gpt-4 is listable but denied for use → falls back to claude-3
+    # gpt-4可以列出，但被拒绝使用 + 回到克来德-3
     from deerflow.agents.lead_agent.agent import _authorize_model_name
 
     result = _authorize_model_name("gpt-4", context=_rbac_context(), app_config=app_config)
@@ -646,7 +646,7 @@ def test_authorize_model_name_custom_provider_no_usable_fallback_fail_closed(mon
             return self.authorize(request)
 
         def filter_resources(self, principal, resource_type, candidates):
-            return list(candidates)  # all visible
+            return list(candidates)  # 全部可见
 
     app_config = _make_app_config(["gpt-4", "claude-3"])
     app_config.authorization = AuthorizationConfig(enabled=True, fail_closed=True, default_role="user")
@@ -657,7 +657,7 @@ def test_authorize_model_name_custom_provider_no_usable_fallback_fail_closed(mon
 
     from deerflow.agents.lead_agent.agent import _authorize_model_name
 
-    # gpt-4 denied for use; fallback candidates also denied → ValueError
+    # gpt-4 被拒绝使用。 回退候选人也被拒绝 - ValueError
     with pytest.raises(ValueError, match="No models are authorized"):
         _authorize_model_name("gpt-4", context=_rbac_context(), app_config=app_config)
 
@@ -692,13 +692,13 @@ def test_authorize_model_name_custom_provider_no_usable_fallback_fail_open(monke
     assert result == "gpt-4"
 
 
-# ── DeerFlowClient._ensure_agent path ─────────────────────────────────
-# Regression for willem-bd's Round 4 coverage observation: the embedded/library
-# lead-agent construction path (``DeerFlowClient._ensure_agent``) must enforce
-# ``model:use`` too, not just the Gateway runtime path (``_make_lead_agent``).
-# Otherwise a consumer that enables ``authorization`` with role-scoped model
-# policies gets tools filtered yet can still run a model the role is denied
-# ``use`` for, diverging from the contract this PR establishes.
+# QQ DeerFlowClient._确保_代理路径 QQ回放为willem-bd
+# 的第四轮覆盖观察:嵌入式/图书馆铅-代理构建路径
+# ``DeerFlowClient._ensure_agent`` 也必须执行 ``model:use``,
+# 而不只是网关运行时路径 ``_make_lead_agent``.
+# 否则，一个能够 ``authorization`` 使用角色
+# 范围示范政策的消费者就能得到工具过滤，但仍可以运行一个模型，因
+# 为角色被否认 ``use``,与这个 PR 建立的合同不同。
 
 
 def test_client_ensure_agent_enforces_model_use_when_authorized(monkeypatch):
@@ -727,7 +727,7 @@ def test_client_ensure_agent_enforces_model_use_when_authorized(monkeypatch):
     config: RunnableConfig = {"configurable": {"model_name": "gpt-4", "user_id": "user-123", "user_role": "user"}}
     client._ensure_agent(config)
 
-    # Denied ``gpt-4`` was swapped for the authorized fallback ``claude-3``.
+    # 被拒绝 ``gpt-4`` 被换为授权回退 ``claude-3``.
     assert captured_name["name"] == "claude-3"
     assert client._effective_model_name == "claude-3"
 
@@ -744,7 +744,7 @@ def test_client_ensure_agent_resolves_none_default_before_authorization(monkeypa
     app_config = _make_app_config(["gpt-4", "claude-3"])
     app_config.authorization = AuthorizationConfig(enabled=True, fail_closed=True, default_role="user")
 
-    # Deny the default ``gpt-4``; the gate must fallback to ``claude-3``.
+    # 否认默认 ``gpt-4``;大门必须回退到 ``claude-3``.
     provider = RbacAuthorizationProvider(roles={"user": {"models": {"allow": ["claude-3"]}}})
     monkeypatch.setattr(
         "deerflow.agents.lead_agent.agent.resolve_authorization_provider",
@@ -753,7 +753,7 @@ def test_client_ensure_agent_resolves_none_default_before_authorization(monkeypa
     captured_name = _stub_client_assembly(monkeypatch)
 
     client = _bare_client(app_config)
-    # No model_name supplied → defaults to ``gpt-4`` (first configured) → denied → fallback.
+    # 编号 model_name 提供 ^ 默认为 ``gpt-4`` (第一次配置) → 拒绝 → 回退。
     config: RunnableConfig = {"configurable": {"user_id": "user-123", "user_role": "user"}}
     client._ensure_agent(config)
 
@@ -766,14 +766,14 @@ def test_client_ensure_agent_noop_when_authorization_disabled(monkeypatch):
     from langchain_core.runnables import RunnableConfig
 
     app_config = _make_app_config(["gpt-4"])
-    # AuthorizationConfig() defaults to enabled=False.
+    # AuthorizationConfig () 默认启用= False.
 
     captured_name = _stub_client_assembly(monkeypatch)
     client = _bare_client(app_config)
     config: RunnableConfig = {"configurable": {"model_name": "gpt-4"}}
     client._ensure_agent(config)
 
-    # Disabled → gate is a no-op: original name passed straight through.
+    # 已禁用 ~ 闸口为无通:原名直接通过。
     assert captured_name["name"] == "gpt-4"
 
 
@@ -807,10 +807,10 @@ def _stub_client_assembly(monkeypatch) -> dict[str, str]:
     monkeypatch.setattr("deerflow.client.get_thread_state_schema", lambda *args, **kwargs: object())  # noqa: ARG005
     monkeypatch.setattr("deerflow.client.normalize_middleware_state_schemas", lambda schemas, mode, freq: [])  # noqa: ARG005
     monkeypatch.setattr("deerflow.client.get_effective_user_id", lambda: "user-123")
-    # ``apply_tool_authorization`` (called with the empty tool list above) still
-    # resolves a provider via ``tool_filter.resolve_authorization_provider``; route
-    # it at an allow-all RBAC provider so the empty list stays empty. The skill
-    # filter (added in Phase 3 Skills PR) resolves via ``skill_filter`` namespace.
+    # ``apply_tool_authorization`` (与上面的空工具列表相通) 仍然解
+    # 决 a提供方， 至 ``tool_filter.resolve_authorization_provider``;
+    # 路由在允许范围内 RBAC 提供方， 空列表保持空格。 技能过滤器
+    # ( 加入到第 3 阶段的技巧 PR ) 解决了 ``skill_filter`` 名词空间。
     monkeypatch.setattr(
         "deerflow.authz.tool_filter.resolve_authorization_provider",
         lambda config: RbacAuthorizationProvider(roles={"user": {"tools": {"allow": "*"}}}),
@@ -835,7 +835,7 @@ def _bare_client(app_config):
     client._middlewares = []
     client._agent = None
     client._agent_config_key = None
-    # Non-None so ``_ensure_agent`` skips the real (postgres/sqlite) checkpointer
-    # resolution — the value is never used because ``create_agent`` is stubbed.
+    # 非无则 ``_ensure_agent`` 跳出真相(postgres/sqlite)检查
+    # 点存储器分辨率——这个值从未被使用，因为 ``create_agent`` 被被打出"被".
     client._checkpointer = object()
     return client

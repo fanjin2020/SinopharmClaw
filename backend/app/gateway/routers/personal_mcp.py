@@ -45,12 +45,12 @@ def _read_personal_config(user_id: str) -> dict:
 
 
 def _validate_personal_server(server: mcp.McpServerConfigResponse, *, admin: bool) -> None:
-    # A personal store must not grant ordinary users the deployment operator's
-    # ability to launch arbitrary host packages or query internal services.
+    # 个人商店不得给予普通用户部署操作员
+    # 推出任意主机包或查询内部服务的能力。
     if not admin:
         from deerflow.capabilities.business import is_bundled_connection
 
-        # The response model does not declare `cwd`; a supplied one is an extra.
+        # 反应模式不申报 `cwd`;提供者为额外人员。
         cwd = (server.model_extra or {}).get("cwd")
         bundled = server.type == "stdio" and is_bundled_connection(server.command, server.args, server.env) and not cwd
         if (server.type not in {"http", "sse"} and not bundled) or server.oauth is not None:
@@ -96,7 +96,7 @@ def _mutate(user_id: str, operation: Literal["create", "update", "delete", "stat
                 servers[name]["enabled"] = body.enabled
         candidate = {"mcpServers": servers}
         try:
-            # No environment expansion: these are caller-owned literal values.
+            # 没有扩展环境:这些都是呼叫者拥有的文字价值。
             ExtensionsConfig.model_validate(candidate)
         except ValidationError:
             raise HTTPException(400, "Invalid personal MCP configuration") from None
@@ -104,8 +104,8 @@ def _mutate(user_id: str, operation: Literal["create", "update", "delete", "stat
             raise HTTPException(400, "Duplicate MCP installation IDs")
         atomic_write_extensions_config(path, candidate)
         path.chmod(0o600)
-        # A removed or edited connection's runtime name never comes back
-        # (toggles do; see personal_server_name_variants), nor does its token row.
+        # 一个已删除或编辑过的连接'运行时名称从此不再出现(toggers do;见
+        # personal_server_name_variants ),其符号行也不再出现。
         forget_unconfigured_mcp_oauth_tokens(user_id, {runtime_name for name, definition in servers.items() for runtime_name in personal_server_name_variants(user_id, name, definition)})
         return candidate
 

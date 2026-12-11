@@ -57,7 +57,7 @@ class GitHubChannel(Channel):
     def __init__(self, bus: MessageBus, config: dict[str, Any]) -> None:
         super().__init__(name="github", bus=bus, config=config)
 
-    # -- lifecycle ---------------------------------------------------------
+    # ——生命周期-------------------------------------------------------------------------------------------------------------------------------------------------- -------------------------
 
     async def start(self) -> None:
         """Register the outbound callback.
@@ -80,7 +80,7 @@ class GitHubChannel(Channel):
         self._running = False
         logger.info("GitHubChannel stopped")
 
-    # -- outbound ----------------------------------------------------------
+    # --出行去去去来去去入去去。 ......
 
     async def send(self, msg: OutboundMessage) -> None:
         """Log the agent's final message — do NOT post it to GitHub.
@@ -109,7 +109,7 @@ class GitHubChannel(Channel):
             number,
             len(body),
         )
-        # Mirror the body itself at DEBUG so operators can correlate without
-        # spamming INFO. Truncate to keep log lines bounded.
+        # 镜像身体本身于 DEBUG, 这样操作员可以不闪烁
+        # INFO 连接。 Truncate 以保持日志行的界限。
         if body:
             logger.debug("[GitHubChannel] final body (truncated to 2000 chars): %s", body[:2000])

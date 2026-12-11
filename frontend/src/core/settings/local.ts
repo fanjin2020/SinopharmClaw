@@ -27,14 +27,14 @@ function isBrowser(): boolean {
 }
 
 /**
- * Best-effort localStorage facade.
+ * 最佳成绩 localStorage 外观。
  *
- * Safari private mode, Firefox strict containers, some embedded WebViews, and
- * quotas already filled by sibling tabs throw ``SecurityError`` or
- * ``QuotaExceededError`` from ``getItem``/``setItem``. Without a guard those
- * exceptions bubble into React render handlers and break the composer /
- * settings panel. This wrapper traps every storage exception so callers can
- * always fall back to a sane default.
+ * 萨法里私人模式,Firefox严格的容器，有些嵌入式 WebViews,且
+ * 已经用兄弟间标签填入的配额 ``SecurityError`` 或减减
+ * ``QuotaExceededError`` 从 ``getItem``/
+ * ``setItem``。没有保护，这些例外的泡沫进入 React 转换处
+ * 理器并打破作曲 / 设置面板。此包装器会陷阱每个存储例外， 因此调用者可以
+ * 总是回到正常的默认状态。
  */
 export const safeLocalStorage = {
   getItem(key: string): string | null {

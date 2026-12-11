@@ -142,8 +142,8 @@ _MOCKED_SUBAGENT_MODULES = (
 @pytest.fixture
 def _subagent_env():
     """Import the real executor behind tests/conftest.py's cycle-breaking mock."""
-    # Load the real leaf before replacing its parent package with a cycle-breaking
-    # mock; otherwise isolated execution depends on earlier test collection.
+    # 在用一个循环破解模拟来取代其母包之前，先装
+    # 入正叶。否则孤立执行取决于更早的测试收集。
     import importlib
 
     importlib.import_module("deerflow.agents.middlewares.audit_context")
@@ -415,8 +415,8 @@ async def test_subagent_prefers_the_parent_run_snapshot_over_the_singleton(monke
     result = await executor._aexecute("do the thing")
 
     assert seen["extensions"] is run_snapshot
-    # The store follows the same snapshot: the replaced singleton contributes
-    # no middleware and would have allocated nothing.
+    # 商店遵循相同的快照:被替换的单通
+    # 不贡献中相器，不会分配到任何物品。
     store = (seen.get("context") or {}).get(EXTENSION_TASK_STORE_KEY)
     assert isinstance(store, ExtensionData)
     assert store.scope_id == result.task_id

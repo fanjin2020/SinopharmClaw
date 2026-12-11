@@ -39,7 +39,7 @@ _EXPECTED_COLUMNS = {
 def _alembic_config(db_url: str) -> AlembicConfig:
     cfg = AlembicConfig()
     cfg.set_main_option("script_location", _SCRIPT_LOCATION)
-    # Escape % for ConfigParser (SQLite URLs carry none, Postgres passwords might).
+    # 逃避%= ConfigParser SQLite URL 携带无，邮递密码可能。
     cfg.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
     return cfg
 
@@ -62,9 +62,9 @@ async def test_pat_migration_upgrade_downgrade_cycle(tmp_path: Path) -> None:
     engine = create_async_engine(f"sqlite+aiosqlite:///{db_path}")
     cfg = _alembic_config(f"sqlite+aiosqlite:///{db_path}")
     try:
-        # Alembic's env.py drives migrations with its own asyncio.run, so the
-        # sync command API must run off the test loop (same wrapper the
-        # production bootstrap uses).
+        # Alembic 's env.py 驱动自有的
+        # asyncio.run 迁移，所以同步指令
+        # API 必须跑出测试回路(生产靴子用的同包装).
         await asyncio.to_thread(alembic_command.upgrade, cfg, "head")
 
         tables = await _inspect(engine, _table_names)
@@ -76,16 +76,16 @@ async def test_pat_migration_upgrade_downgrade_cycle(tmp_path: Path) -> None:
             engine,
             lambda conn: {idx["name"] for idx in sa.inspect(conn).get_indexes("personal_access_tokens")},
         )
-        # Owner listing + digest lookups are the two hot paths.
+        # 业主列出+文摘查询是两个热门路径。
         assert "ix_personal_access_tokens_user_id" in indexes
         assert "ix_personal_access_tokens_token_digest" in indexes
 
-        # Downgrade to the previous revision drops exactly this table.
+        # 降级到前次修订时，正好是本表被降入。
         await asyncio.to_thread(alembic_command.downgrade, cfg, _PREVIOUS)
         tables_after_down = await _inspect(engine, _table_names)
         assert "personal_access_tokens" not in tables_after_down
 
-        # Upgrade again recreates it (idempotent round trip).
+        # 升级再次再现了它幂等回程).
         await asyncio.to_thread(alembic_command.upgrade, cfg, "head")
         tables_after_up = await _inspect(engine, _table_names)
         assert "personal_access_tokens" in tables_after_up

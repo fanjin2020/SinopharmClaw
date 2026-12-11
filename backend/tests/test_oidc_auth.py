@@ -153,8 +153,8 @@ async def test_oidc_login_redirect_preserves_configured_endpoint_query(monkeypat
     "next_query,expected",
     [
         ("%2Fworkspace%2Fchats%2Fabc-123", "/workspace/chats/abc-123"),
-        # Browsers delete tab, LF and CR before parsing the callback's next, so
-        # each of these would land on //evil.example.
+        # 浏览器删除标签 LF 和 CR,然后解析回调的下个，
+        # 所以每个都降落在 //evil.example.
         ("%2F%0A%2F%2Fevil.example", "/workspace"),
         ("%2F%09%2F%2Fevil.example", "/workspace"),
         ("%2F%0D%2F%2Fevil.example", "/workspace"),
@@ -409,7 +409,7 @@ async def test_oidc_provision_recovers_existing_user_on_create_race():
     """A concurrent create that loses the unique index re-resolves to the winner's row."""
     created_user = User(email="user@example.com", password_hash=None, oauth_provider="keycloak", oauth_id="subject")
     local_provider = AsyncMock()
-    # First lookup (by oauth) misses, then create races and raises, then re-lookup wins.
+    # 初回看(由oauth)失手，再创造出比赛和起跑，再重回看取胜。
     local_provider.get_user_by_oauth.side_effect = [None, created_user]
     local_provider.get_user_by_email.return_value = None
     local_provider.create_oauth_user.side_effect = ValueError("Email already registered: user@example.com")
@@ -429,7 +429,7 @@ async def test_oidc_provision_recovers_existing_user_on_create_race():
 async def test_oidc_provision_create_race_on_email_only_raises_409():
     """A create race that collides on email (different identity) surfaces a clean 409, not a 500."""
     local_provider = AsyncMock()
-    # No existing oauth link before or after the race (email collision, not same subject).
+    # 赛事前后没有现有的oauth链接(电子邮件相撞，不是同题).
     local_provider.get_user_by_oauth.return_value = None
     local_provider.get_user_by_email.return_value = None
     local_provider.create_oauth_user.side_effect = ValueError("Email already registered: user@example.com")
@@ -522,7 +522,7 @@ def test_oidc_redirect_uri_fallback_uses_forwarded_headers_not_raw_host():
     from app.gateway.routers.auth import _resolve_oidc_redirect_uri
 
     cfg = _provider_config()
-    # Raw Host is attacker-controlled; proxy-set X-Forwarded-* must win.
+    # Raw Host是攻击者控制的。代理设置的X-Forwarded-*必须取胜。
     req = _redirect_request(
         {
             "host": "attacker.example.com",
@@ -639,12 +639,12 @@ async def test_id_token_nonce_claim_of_non_string_type_is_rejected_not_an_attrib
         await service.validate_id_token(metadata=_metadata(), client_id="deer-flow", id_token=_id_token(private_key, 12345), nonce="expected")
 
 
-# ── Malformed provider bodies ─────────────────────────────────────────────
+# ── Malformed 提供方机构
 #
-# A provider in maintenance can answer 200 with an HTML page, and a broken one
-# with any JSON value. Every such body must surface as OIDCError so the login
-# route keeps its 502 and the callback its sso_failed redirect; a raw
-# JSONDecodeError / KeyError / AttributeError turned both into a 500.
+# A 提供方维护中,200个可用 HTML 页面，以及一个有 JSON 值。每
+# 个这样的天体必须表面为 OIDCError,所以登录路径保持其502 和召
+# 回其 sso_failed 方向调整。 生 JSONDEcode Error
+# / KeyError / AttributeError 都变成了500多分
 
 _ISSUER = "https://issuer.example.com"
 _DISCOVERY = {

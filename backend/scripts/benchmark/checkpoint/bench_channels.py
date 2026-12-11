@@ -193,9 +193,9 @@ def _estimated_full_payload_bytes(case: BenchmarkCase) -> int:
 def _filter_oversized_pairs(cases: list[BenchmarkCase], *, max_bytes: int | None) -> tuple[list[BenchmarkCase], list[BenchmarkCase]]:
     if max_bytes is None:
         return cases, []
-    # Cadence is a delta-only sweep dimension: full mode runs once per benchmark
-    # cell at the production default. Excluding it ensures an oversized full
-    # case suppresses every delta cadence in that same cell.
+    # 卡登斯是一个只覆盖三角地的扫描维度:在生产默认时，
+    # 全模式会运行每个基准单元格一次。它排除了一个超大
+    # 小的完整病例，从而抑制同一单元格中的每一个三角地。
     group_fields = ("backend", "scenario", "update_count", "payload_bytes", "repetition")
     oversized_keys = {tuple(getattr(case, field) for field in group_fields) for case in cases if case.mode == "full" and _estimated_full_payload_bytes(case) > max_bytes}
     kept = [case for case in cases if tuple(getattr(case, field) for field in group_fields) not in oversized_keys]
@@ -356,8 +356,8 @@ def _sqlite_storage_stats(saver: SqliteSaver, thread_id: str) -> dict[str, int]:
     return _normalized_storage_stats(
         checkpoint_rows=int(checkpoint_rows),
         checkpoint_bytes=int(checkpoint_bytes),
-        # SqliteSaver stores channel values inside the serialized checkpoint
-        # payload; unlike PostgresSaver, it has no separate blob table.
+        # SqliteSaver 将通道值存储于已序列化检查点请求数据内。
+        # 与 PostgresSaver 不同，它没有单独的blob表。
         blob_rows=0,
         blob_bytes=0,
         write_rows=int(write_rows),
@@ -515,8 +515,8 @@ def _run_memory_case(case: BenchmarkCase, messages: list[BaseMessage]) -> dict[s
         **metrics,
         **stats,
         "cold_read_ms": cold_read_ms,
-        # InMemorySaver has no durable external storage to reopen. The cold
-        # sample rebuilds the graph/channel table over the same saver only.
+        # InMemorySaver 没有可再打开的耐用
+        # 外部存储。冷样只用同一节能器重建图表/频道表。
         "saver_reopen_ms": 0.0,
         "db_bytes": None,
         "wal_bytes": None,

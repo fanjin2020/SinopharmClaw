@@ -68,7 +68,7 @@ def validate_mcp_connection(configuration: dict[str, Any]) -> None:
         try:
             if isinstance(url, str):
                 parsed = urlsplit(url)
-                _ = parsed.port  # Validate malformed ports too.
+                _ = parsed.port  # 验证错误的端口也。
                 has_http_scheme = parsed.scheme in {"https", "http"}
                 has_host = bool(parsed.hostname)
                 has_credentials = parsed.username is not None or parsed.password is not None
@@ -113,8 +113,8 @@ class MCPAdapter:
                 auth_status = "not_required"
             presentation = raw.get("presentation")
             icon = presentation.get("icon") if isinstance(presentation, dict) else None
-            # Public discovery projects explicit safe fields, never connection
-            # URLs, commands, env, OAuth configuration, or another user's IDs.
+            # 公测项目明确安全字段，永远不连接URL,命令,
+            # env, OAuth 配置，或另一个用户的ID.
             identity = installation_id(name, raw)
             result.append(
                 CapabilityInstallation(

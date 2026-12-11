@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:  # avoid importing the heavy client during pure planning
+if TYPE_CHECKING:  # 在纯规划期间避免导入重客户端
     from deerflow.client import DeerFlowClient
 
     from .cli import LaunchPlan

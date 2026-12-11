@@ -16,7 +16,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import PrivateAttr
 
-# ABC contract -- the ONE allowed `from deerflow` import in this backend folder.
+# ABC 合同 -- -- 合同 ONE 允许 `from deerflow` 导入到此后端文件夹。
 from deerflow.agents.memory.manager import MemoryManager, MemoryManagerError, MemoryReadError
 
 from .client import Mem0APIError, Mem0Client
@@ -55,8 +55,8 @@ def _build_filters(
 def _record_error(record: dict[str, Any], message: str) -> Mem0APIError:
     """Identify a bad record without echoing field values or arbitrary IDs."""
     record_id = record.get("id")
-    # IDs arrive from the remote service too. Keep diagnostics bounded and
-    # single-line; do not stringify containers or truncate into a different ID.
+    # 识别码也来自远程服务。 保持诊断线和单
+    # 行。 不将容器被绑定或切入不同的 ID。
     if not isinstance(record_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", record_id) is None:
         record_id = "<unavailable>"
     return Mem0APIError(f"{message} (record id={record_id})")
@@ -96,8 +96,8 @@ def _to_fact(record: dict[str, Any]) -> dict[str, Any]:
     try:
         confidence = float(0.0 if score is None or score == "" else score)
     except (TypeError, ValueError, OverflowError):
-        # Remote field values can contain private data; do not echo the value
-        # or retain the conversion exception in the user-visible error chain.
+        # 远程字段值可以包含私有数据。不回声值，
+        # 也不保留用户可见错误链中的转换例外。
         raise _record_error(record, "mem0 memory field score must be a finite number") from None
     if not isfinite(confidence):
         raise _record_error(record, "mem0 memory field score must be a finite number")
@@ -114,19 +114,19 @@ def _to_fact(record: dict[str, Any]) -> dict[str, Any]:
 class Mem0Manager(MemoryManager):
     """MemoryManager backed by the mem0 Platform API (or compatible server)."""
 
-    # search() is overridden below -> flag must be True (contract invariant);
-    # this also enables memory mode="tool".
+    # 搜索()被覆盖在->旗下，必须是 True (合同内容变化不常);
+    # 也可以记忆模式=“工具”实现。
     supports_search: ClassVar[bool] = True
-    # Mem0 binds management reads/clears to ``agent_id`` in the remote filter.
-    # Fact CRUD remains unsupported and continues to return the base 501.
+    # Mem0 将管理器绑定为 ``agent_id``。
+    # 事实 CRUD 仍未得到支持，并继续还原基地501.
     supports_agent_scoped_management: ClassVar[bool] = True
-    # mem0 extracts/deduplicates facts from full conversations through add();
-    # its fact CRUD hooks are intentionally unsupported, so tool mode retains
-    # passive writes while exposing query-aware search.
+    # mem0通过添加()从全面对话中提取/复制事实;
+    # 其事实 CRUD 被故意地不支持，因此工具模
+    # 式在暴露出查询-知觉搜索的同时保留了被动写法。
     requires_passive_writes_in_tool_mode: ClassVar[bool] = True
 
     _config: Mem0Config = PrivateAttr()
-    _client: Any = PrivateAttr(default=None)  # Mem0Client; tests inject a fake
+    _client: Any = PrivateAttr(default=None)  # Mem0Client;测试注入了假
 
     def model_post_init(self, __context: Any) -> None:
         self._config = Mem0Config.from_backend_config(self.backend_config)
@@ -161,7 +161,7 @@ class Mem0Manager(MemoryManager):
     ) -> bool:
         return Mem0Config.from_backend_config(backend_config).read_policy == "fail_closed"
 
-    # ── Error policies ───────────────────────────────────────────────────
+    # 错误政策 QQ
     def _read_or_fallback(self, fallback: Any, fn: Any) -> Any:
         try:
             return fn()
@@ -180,7 +180,7 @@ class Mem0Manager(MemoryManager):
                 return
             raise MemoryManagerError(f"mem0 write failed: {e}") from e
 
-    # ── Tier 1: write ────────────────────────────────────────────────────
+    # ── 第一层写入 ──
     def add(
         self,
         thread_id: str,
@@ -228,7 +228,7 @@ class Mem0Manager(MemoryManager):
             trace_id=trace_id,
         )
 
-    # ── Tier 1: read-inject ──────────────────────────────────────────────
+    # ++ 第1级:读入++++
     def get_context(
         self,
         user_id: str | None,
@@ -265,10 +265,10 @@ class Mem0Manager(MemoryManager):
             line = f"- {text}"
             line_len = len(line)
             shortest_line = line_len if shortest_line is None else min(shortest_line, line_len)
-            # Truncate on entry boundaries: keep only memories that fit whole
-            # within the remaining budget (+1 for the joining newline), so the
-            # injection never ends mid-entry with a dangling partial line. An
-            # oversized entry is skipped -- a shorter later one may still fit.
+            # 切入边界: 仅保留在剩余预算( +1
+            # 用于加合新线) 内， 因此注入永远不会
+            # 以一行被夹入的部分线结束。 超大小的输入
+            # 被跳过 — 稍后短的输入可能仍然合适。
             added = line_len if not lines else line_len + 1
             if used + added > budget:
                 continue
@@ -276,9 +276,9 @@ class Mem0Manager(MemoryManager):
             used += added
         context = "\n".join(lines)
         if not context and shortest_line is not None:
-            # Every recalled memory was longer than the configured budget.
-            # Keep the entry-boundary guarantee and surface the config problem
-            # with a warning rather than injecting a partial fact.
+            # 每一次被召回记忆，都比所配置的预算长。
+            # 保持入境保证，以警告而不是部
+            # 分地灌输事实来表露出配置问题。
             logger.warning(
                 "max_injection_chars=%d is smaller than the shortest recalled memory (%d chars); returning empty context",
                 budget,
@@ -302,7 +302,7 @@ class Mem0Manager(MemoryManager):
             query=query,
         )
 
-    # ── Tier 2: search ───────────────────────────────────────────────────
+    # + 第二级:搜索+第二级
     def search(
         self,
         query: str,
@@ -349,7 +349,7 @@ class Mem0Manager(MemoryManager):
             category=category,
         )
 
-    # ── Tier 2: management ───────────────────────────────────────────────
+    # ++ 第2级:管理层++++
     def get_memory(
         self,
         *,

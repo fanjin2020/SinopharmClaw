@@ -13,29 +13,29 @@ export interface SubtaskResultUpdate {
   modelName?: string;
   usage?: Subtask["usage"];
   /**
-   * Why a guardrail cap ended the run early (``token_capped`` / ``turn_capped``
+   * 为什么护卫帽提前结束跑道 ``token_capped`` / ``turn_capped``
    * / ``loop_capped`` / ``model_length_capped``), when the backend stamps ``subagent_stop_reason``. A
-   * capped run keeps a normal pill status — ``completed`` when it produced a
-   * final answer, ``failed`` when it did not — so this field is the only
-   * signal that distinguishes "finished" from "capped" (#3875 Phase 2).
+   * 限制运行保持正常的药丸状态—— ``completed`` 当它给出一
+   * 个最后的答案的时候， ``failed`` 当它没有——所以这个字段
+   * 是唯一区分"完成"和"被封"的信号("被封").#3875 第二阶段。
    */
   stopReason?: string;
 }
 
 /**
- * Structured-status keys the backend stamps onto
- * ``ToolMessage.additional_kwargs`` for every ``task`` tool result.
+ * 结构化状态按后端邮票每张 ``task`` 张)工具结果张)键为
+ * ``ToolMessage.additional_kwargs`` 张).
  *
- * The values mirror the Python contract in
+ * 数值与 Python 合同的缩写相仿， 单位为:
  * ``backend/packages/harness/deerflow/subagents/status_contract.py``
  * (``SUBAGENT_STATUS_KEY`` / ``SUBAGENT_ERROR_KEY`` /
  * ``SUBAGENT_RESULT_BRIEF_KEY`` / ``SUBAGENT_RESULT_SHA256_KEY`` /
- * ``SUBAGENT_MODEL_NAME_KEY`` / ``SUBAGENT_TOKEN_USAGE_KEY``). The
- * result metadata fields are optional and bounded: ``subagent_result_brief``
- * carries a trimmed summary for completed tasks and
- * ``subagent_result_sha256`` carries the full-result digest. The
- * cross-language fixture at ``contracts/subagent_status_contract.json``
- * pins both sides to the same values.
+ * ``SUBAGENT_MODEL_NAME_KEY`` /
+ * ``SUBAGENT_TOKEN_USAGE_KEY``。结果元数据字段是可选的，并有边框:
+ * ``subagent_result_brief`` 载有已完成任务的修饰摘要，
+ * ``subagent_result_sha256`` 带全结果摘要。 测试夹具时间
+ * ``contracts/subagent_status_contract.json``
+ * 将两侧的数值标为相同的值。
  */
 export const SUBAGENT_STATUS_KEY = "subagent_status";
 export const SUBAGENT_STOP_REASON_KEY = "subagent_stop_reason";
@@ -45,10 +45,10 @@ export const SUBAGENT_RESULT_SHA256_KEY = "subagent_result_sha256";
 export const SUBAGENT_MODEL_NAME_KEY = "subagent_model_name";
 export const SUBAGENT_TOKEN_USAGE_KEY = "subagent_token_usage";
 /**
- * Why a guardrail cap ended a subagent run early (#3875 Phase 2). Mirrors the
- * Python ``SUBAGENT_STOP_REASON_VALUES`` and the shared fixture's
- * ``valid_stop_reason_values``. The field is optional/additive — older
- * frontends that only read ``subagent_status`` simply never see it.
+ * 为何护栏盖会提前跑出子智能体 #3875 第2阶段) 镜像 Python
+ * ``SUBAGENT_STOP_REASON_VALUES`` 和共享测试夹具
+ * 的 ``valid_stop_reason_values``. 球场是可选/
+ * 附加的—— 旧前端只读 ``subagent_status`` 根本看不到。
  */
 const SUBAGENT_STOP_REASON_VALUES = [
   "token_capped",
@@ -74,22 +74,22 @@ const POLLING_TIMEOUT_PREFIX = "Task polling timed out";
 const ERROR_WRAPPER_PATTERN = /^Error\b/i;
 
 /**
- * Map from the backend ``subagent_status`` value to the frontend
- * {@link SubtaskStatus} enum. The frontend collapses ``cancelled`` /
- * ``timed_out`` / ``polling_timed_out`` into ``failed`` because the
- * subtask card only renders three pill states. The richer backend
- * vocabulary still survives on ``error`` for tooling that wants the
+ * 后端地图 ``subagent_status`` 值为QQLink
+ * SubtaskStatus }enum. 前端倒塌 ``cancelled``
+ * / ``timed_out`` / ``polling_timed_out``
+ * 入地 ``failed``,因为子任务卡只使3个
+ * 丸分。 更丰富的后端词汇仍然活在需要工具的 ``error`` 上。
  * detail.
  *
- * ``max_turns_reached`` is kept as a **deprecated read-only alias**: Phase 1
- * (#3949) wrote it into ``ToolMessage.additional_kwargs``, which is checkpointed
- * in thread history, so old turns still carry it. Phase 2 (#3980) stopped
- * producing it (the cap now rides on ``subagent_stop_reason``), but without this
- * alias those historical cards would strand as a spinning ``in_progress`` pill
- * forever (``readStructuredStatus`` would return null yet
- * ``hasStructuredSubagentMetadata`` stays true from the sibling keys). Mapping
- * it to ``failed`` keeps them terminal, matching how Phase 1 itself rendered it.
- * No code path produces this value anymore; it is read-side tolerance only.
+ * ``max_turns_reached`` 被保存为被拆解的只读同名别名**:第
+ * 1阶段#3949被写入 ``ToolMessage.additional_kwargs``,
+ * 在会话历史中被检查，所以旧转弯仍然被携带。 第2阶段#3980停止生产
+ * (现在的起帽骑行 ``subagent_stop_reason`` ),但是没有
+ * 这个同名别名的话，这些历史卡会被打成一发转 ``in_progress`` 丸。
+ * 永远``readStructuredStatus`` 将返回 null 还没
+ * ``hasStructuredSubagentMetadata`` 留下来 true 从
+ * 兄弟会的密钥。 ``failed`` 保持他们的终端，匹配第一阶段本身是如何实现的。
+ * 没有代码路径产生这个值。它只是读侧容忍。
  */
 const STRUCTURED_STATUS_TO_SUBTASK: Record<string, SubtaskStatus> = {
   completed: "completed",
@@ -101,19 +101,19 @@ const STRUCTURED_STATUS_TO_SUBTASK: Record<string, SubtaskStatus> = {
 };
 
 /**
- * Map a `task` tool result to a {@link SubtaskStatus}.
+ * 将 a `task` 工具结果) 地图为 QQlink SubtaskStatus }.
  *
- * The backend writes task lifecycle facts into
- * ``ToolMessage.additional_kwargs``. The textual ``content`` remains
- * model-visible display content only; it is not parsed as a protocol.
+ * 后端将任务生命周期事实写入
+ * ``ToolMessage.additional_kwargs``. 文本
+ * ``content`` 仍然只保留可模式显示内容。 它不解析为协议。
  *
- * Returning `in_progress` is the **deliberate** default for content that
- * carries no structured stamp.
- * LangChain only ever emits a `ToolMessage` once the tool itself has
- * returned (success or wrapped exception), so an unknown shape means
- * "the contract changed underneath us" — surfacing it as still-running
- * prompts the operator to investigate, where eagerly marking it
- * terminal-failed would mask the drift.
+ * 回放 `in_progress` 是无结构化
+ * 印花内容的**deliberate **默认。
+ * LangChain 只有在工具本身返回后(成功或
+ * 被包裹的例外)才会发出一 `ToolMessage`,
+ * 所以一个未知形状意味着"合同在我们下面改
+ * 变了"——表面显示它作为仍然运行的提示促使操作员
+ * 进行调查，在那里急切地标记它最终失败会掩盖漂移。
  */
 export function parseSubtaskResult(
   text: string,

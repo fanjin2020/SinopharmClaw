@@ -29,12 +29,12 @@ const ICONS: Record<TaskEventKind, LucideIcon> = {
 };
 
 /**
- * One lifecycle event of a chat-created schedule, shown in the chat that
- * created it (mockup m2, marker 4): "Release checklist was paused by the
- * agent …  Today 09:01   See that run ›". The line is history: it stays when
- * the task is later deleted ("Open task" then shows the deleted state).
- * "See that run" opens the run chat on the route of the agent that ran it,
- * recorded with the event; a task's agent can change after it is created.
+ * 聊天创建时间表的一个生命周期事件，在创建该时间表的聊天中显
+ * 示(mockup m2, mark 4):"发布清单被智能体
+ * 暂停。 今天09:01 请看运行的QQ",该行是历史:当任
+ * 务后来被删除时它会停留("打开任务"然后显示被删除的状态).
+ * "见跑"打开了运行的智能体路线上的跑聊天，与
+ * 事件一起录入。一个任务智能体在创建后可以改变。
  */
 export function ScheduledTaskEventLine({
   event,
@@ -58,7 +58,7 @@ export function ScheduledTaskEventLine({
     labels: t.scheduledTasks.time,
   });
   const main = description.segments.map((segment) => segment.text).join("");
-  // A separate sentence, with a stop added after a bare stop condition.
+  // 单独句子，赤出站后再加一站。
   const suffixGap = description.suffix
     ? sentenceGap(main, description.suffix)
     : "";
@@ -94,7 +94,7 @@ export function ScheduledTaskEventLine({
               {segment.text}
             </strong>
           ) : segment.kind === "condition" ? (
-            // Clamped to one line; the full text is in the tooltip.
+            // 被粘合到一行。全文在工具提示中。
             <span
               key={index}
               title={segment.text}
@@ -113,8 +113,8 @@ export function ScheduledTaskEventLine({
             {description.suffix}
           </>
         )}
-        {/* A real space, so the accessible text (the link's description)
-            keeps the sentence and the time apart. */}
+        {/* 一个真实的空间，所以可访问文本(
+            链接的描述)保持句子和时间的分出。 */}
         {time && " "}
         {time && (
           <time
@@ -129,7 +129,7 @@ export function ScheduledTaskEventLine({
         href={href}
         data-testid="scheduled-task-event-action"
         data-action={description.action.kind}
-        // Several lines can each say "See that run": tell them apart.
+        // 几行可以各说"见跑":分出来。
         aria-describedby={textId}
         className="text-foreground/80 hover:text-foreground inline-flex shrink-0 items-center gap-0.5 self-center text-xs font-medium whitespace-nowrap hover:underline"
       >

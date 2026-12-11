@@ -54,8 +54,8 @@ def test_format_field_description_prefixes_with_marker():
     for field_path in STARTUP_ONLY_FIELDS:
         text = format_field_description(field_path)
         assert text.startswith(STARTUP_ONLY_PREFIX), text
-        # The reason is appended after the prefix; the formatter must not
-        # silently drop it.
+        # 理由在前缀后被附加。
+        # 事前事项不得默地放弃。
         assert STARTUP_ONLY_FIELDS[field_path] in text
 
 
@@ -108,9 +108,9 @@ def test_appconfig_schema_marks_registered_fields_with_prefix():
     schema_fields = AppConfig.model_fields
     for field_path in STARTUP_ONLY_FIELDS:
         if field_path not in schema_fields:
-            # Some entries (e.g. ``channels``) live outside the AppConfig
-            # schema. The registry still owns them, but the schema-prefix
-            # assertion does not apply.
+            # 有些条目 e.g. ``channels`` )活在
+            # AppConfig schema之外，注册局仍然拥
+            # 有这些条目，但schema-prefix断言不适用。
             continue
         description = schema_fields[field_path].description or ""
         assert description.startswith(STARTUP_ONLY_PREFIX), f"AppConfig.{field_path} should have Field(description=) starting with {STARTUP_ONLY_PREFIX!r}, got {description!r}"

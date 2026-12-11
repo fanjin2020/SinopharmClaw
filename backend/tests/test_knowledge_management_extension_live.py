@@ -39,7 +39,7 @@ async def test_live_management_ingestion_to_scoped_evidence(monkeypatch):
         )
         assert response.status_code == 202, "Write failed or uncertain: reconcile upstream before running again"
         document = response.json()
-        # A native ID is safe diagnostic evidence and necessary for reconciliation.
+        # 本地人 ID 是安全的诊断证据，是和解所必需的。
         print(f"Created synthetic live document: {document['document_id']}")
         for _ in range(60):
             response = await client.get(path + "/documents/" + quote(document["document_id"], safe=""))

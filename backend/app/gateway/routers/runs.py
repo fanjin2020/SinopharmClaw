@@ -97,14 +97,14 @@ async def stateless_wait(body: RunCreateRequest, request: Request) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Run-scoped read endpoints
+# 运行扫描读取终点
 # ---------------------------------------------------------------------------
 
 
 async def _resolve_run(run_id: str, request: Request) -> dict:
     """Fetch run by run_id with user ownership check. Raises 404 if not found."""
     run_store = get_run_store(request)
-    record = await run_store.get(run_id)  # user_id=AUTO filters by contextvar
+    record = await run_store.get(run_id)  # user_id = AUTO 上下文的过滤器
     if record is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
     return record

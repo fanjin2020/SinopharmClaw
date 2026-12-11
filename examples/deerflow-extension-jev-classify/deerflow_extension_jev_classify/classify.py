@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 ENV_NAME = r"^[A-Za-z_][A-Za-z0-9_]*$"
 MAX_ITEMS = 300
 MAX_CATEGORIES = 32
-# Bound ids and category names in both raw UTF-8 and JSON-encoded output bytes:
-# 300 results with 64-byte ids and labels stay under the host's 64 KiB limit.
+# 原始 UTF -8和 JSON )-编码输出字节中的编码标识和类别名称:
+# 300个成绩中64字节的代号及标签都停留在东道主64个KiB的极限下。
 MAX_KEY_BYTES = 64
 MAX_REQUEST_BYTES = 256 * 1024
 MIN_BATCH_SECONDS = 0.5
@@ -147,7 +147,7 @@ def _wire_size(value: Any) -> int:
 
 
 def _model_name(payload: Any) -> str | None:
-    # The only backend-controlled text that reaches the result; keep it a short identifier.
+    # 唯一能达到结果的后端控制文本。保持其简短的标识符。
     model = payload.get("model") if isinstance(payload, Mapping) else None
     return model if isinstance(model, str) and MODEL_NAME.fullmatch(model) else None
 
@@ -180,8 +180,8 @@ class JevBackend:
         self.headers = {"Authorization": f"Bearer {key}", "Accept": "application/json"}
         self.labels = labels
         self.instruction = instruction
-        # Match httpx's compact UTF-8 encoding; per-item structural margins
-        # below keep the packing estimate conservative.
+        # Match httpx的紧凑 UTF -8
+        # 编码。每个项目的结构边值低于包装估计保守。
         self.base = _wire_size({"model": self.model, "state": [], "questions": {}})
         self.overhead = _wire_size({f"item_{MAX_ITEMS}": self.question(MAX_ITEMS)}) + 8
 
@@ -192,7 +192,7 @@ class JevBackend:
         return self.overhead + _wire_size({"id": MAX_ITEMS, "text": text}) + 2
 
     async def classify(self, client: httpx.AsyncClient, texts: list[str]) -> tuple[list[str | None], str | None]:
-        # Wire ids are positions. Caller ids are untrusted and never become state ids or question keys.
+        # 线性身份标识是位置。 呼叫者身份标识是不可信的，从不成为状态身份标识或问号。
         state = [{"id": index, "text": text} for index, text in enumerate(texts, 1)]
         questions = {f"item_{index}": self.question(index) for index in range(1, len(texts) + 1)}
         payload = await _post(client, self.url, {"model": self.model, "state": state, "questions": questions}, self.headers)
@@ -225,8 +225,8 @@ class ChatBackend:
         return {"model": self.model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": self.system}, {"role": "user", "content": user}]}
 
     def cost(self, text: str) -> int:
-        # Each item is JSON embedded in a message string: count the outer
-        # escaping too. The surrounding quotes budget the ", " separator.
+        # 每个项目嵌入到信件串中 JSON:也计算
+        # 出外部的逃出。周围引用预算“,”分隔符。
         item = json.dumps({"id": str(MAX_ITEMS), "text": text}, ensure_ascii=False)
         return _wire_size(item)
 
@@ -340,8 +340,8 @@ async def classify_texts(payload: Mapping[str, Any], options: Options) -> dict[s
                 return
             state["requests"] += 1
             try:
-                # The socket timeout on the client bounds each phase; this bounds the whole batch
-                # by the smaller of the per-request timeout and the call's remaining budget.
+                # 客户端的套接字超时将限制每个阶段。这限定了整
+                # 个批次的每请求超时的较小部分和呼叫的剩余预算。
                 async with asyncio.timeout(min(options.timeout_seconds, remaining)):
                     labels, model = await backend.classify(client, [texts[position] for position in batch])
             except TimeoutError:
@@ -352,7 +352,7 @@ async def classify_texts(payload: Mapping[str, Any], options: Options) -> dict[s
                 state["stopped"] = state["stopped"] or exc.stop
                 return
             except Exception as exc:
-                # A plugin bug fails its batch, never the whole call. Type name only: no payloads.
+                # 插件错误失败， 无法全程调用。 仅输入名称: 没有有效载荷。
                 logger.warning("Text classification batch failed: %s", type(exc).__name__)
                 mark(batch, "error", "internal")
                 return

@@ -124,7 +124,7 @@ async def test_caller_supplied_metadata_trace_id_is_overwritten():
         )
 
     assert captured["metadata"][DEERFLOW_TRACE_METADATA_KEY] == "gateway-issued"
-    # Only the server-owned key is replaced.
+    # 只有服务器拥有的密钥被替换。
     assert captured["metadata"]["caller_key"] == "kept"
 
 

@@ -24,7 +24,7 @@ from deerflow.config.authorization_config import AuthorizationConfig
 from deerflow.config.model_config import ModelConfig
 from deerflow.config.sandbox_config import SandboxConfig
 
-# ── Helpers ────────────────────────────────────────────────────────────
+# 帮助者
 
 
 def _make_app_config() -> AppConfig:
@@ -101,7 +101,7 @@ def test_filter_available_skills_provider_injected_names_excluded(monkeypatch):
         name = "injecting"
 
         def filter_resources(self, principal, resource_type, candidates):
-            # Returns a name not in the candidate set (simulating a buggy provider).
+            # 返回一个没有在候选集中的名称(模拟一个buggy 提供方 ).
             return ["allowed-skill", "injected-skill"]
 
         def authorize(self, request):
@@ -122,7 +122,7 @@ def test_filter_available_skills_provider_injected_names_excluded(monkeypatch):
         context=_context(),
         app_config=app_config,
     )
-    # injected-skill was never a candidate, so it must not appear.
+    # 注射技能从来不是候选人，所以不能出现。
     assert result == {"allowed-skill"}
     assert "injected-skill" not in result
 
@@ -256,7 +256,7 @@ def test_filter_available_skills_internal_caller_uses_default_role(monkeypatch):
         lambda config: provider,
     )
 
-    # Internal caller with system_role=None → default_role="user"
+    # 内部呼叫器有 system_role = None = default_role = "用户"
     result = filter_available_skills_by_authorization(
         {"skill-a", "skill-b"},
         context=_context(user_role=None, is_internal=True),
@@ -292,7 +292,7 @@ def test_filter_available_skills_candidate_resolution_error_fail_closed(monkeypa
         context=_context(),
         app_config=app_config,
     )
-    # fail-closed → deny all skills, NOT None (which would bypass authorization).
+    # ——拒绝所有技能， NOT None (将绕过授权).
     assert result == set()
 
 
@@ -319,7 +319,7 @@ def test_filter_available_skills_candidate_resolution_error_fail_open(monkeypatc
         context=_context(),
         app_config=app_config,
     )
-    # fail-open → unrestricted (None), matching provider-error fail-open behavior.
+    # 失败打开 ~ 无限制 None ),匹配提供者- error 失败打开行为。
     assert result is None
 
 
@@ -338,7 +338,7 @@ def test_filter_available_skills_none_with_empty_config_no_bypass(monkeypatch):
         "deerflow.authz.skill_filter.resolve_authorization_provider",
         lambda config: provider,
     )
-    # Resolution succeeds, but the configured-skill set is genuinely empty.
+    # 分辨率成功， 但配置的技能集是真正空的。
     monkeypatch.setattr(
         "deerflow.authz.skill_filter._all_configured_skill_names",
         lambda app_config, **kw: [],
@@ -373,7 +373,7 @@ def test_filter_available_skills_user_id_threads_into_candidate_resolution(monke
 
     def _record(app_config, *, user_id=None):
         captured["user_id"] = user_id
-        # Simulate a per-user custom skill that only user-scoped storage would return.
+        # 模拟一个每个用户的自定义技能，只有用户扫描存储才能返回。
         return ["public-skill", "user-custom-skill"]
 
     monkeypatch.setattr(
@@ -387,9 +387,9 @@ def test_filter_available_skills_user_id_threads_into_candidate_resolution(monke
         app_config=app_config,
         user_id="user-123",
     )
-    # The user_id was forwarded to the resolver.
+    # user_id 号被转发给解密者。
     assert captured["user_id"] == "user-123"
-    # The per-user custom skill is in the filtered set (wildcard allows all).
+    # 用户自定义技能在被过滤的集(wildcard允许全部)中。
     assert result == {"public-skill", "user-custom-skill"}
 
 
@@ -418,12 +418,12 @@ def test_filter_available_skills_omits_user_id_when_not_provided(monkeypatch):
         None,
         context=_context(),
         app_config=app_config,
-        # user_id deliberately omitted (e.g. caller has no user context).
+        # user_id 故意省略 e.g. 接通者没有用户上下文。
     )
     assert captured["user_id"] is None
 
 
-# ── filter_resources_by_authorization (generic) ────────────────────────
+# ── filter_resources_by_authorization (基因) \fn微软雅黑\fs18\b1\bord1\shad1\3cH2F2F2F}(英语:
 
 
 def _named(name: str):
@@ -495,12 +495,12 @@ def test_filter_resources_by_authorization_preserves_order():
     assert [r.name for r in result] == ["z", "a", "m"]
 
 
-# ── DeerFlowClient._ensure_agent path ─────────────────────────────────
-# Regression for willem-bd's Round 2 coverage observation: the embedded
-# lead-agent construction path (DeerFlowClient._ensure_agent) must filter
-# skills through authorization too, mirroring _make_lead_agent. Otherwise a
-# caller building the agent via DeerFlowClient(available_skills=...) bypasses
-# the role's skills policy.
+# ── DeerFlowClient._ensure_agent Willem-bd
+# 第2轮覆盖观察的后退路径:嵌入式铅-代理构建路径(
+# DeerFlowClient._ensure_agent)也必须通过授权过滤技能，反射
+# _make_lead_agent否则，一个打电话者将建造智能体通过
+# DeerFlowClient(available_skills=...) 绕行
+# 角色的技能政策。
 
 
 def test_client_ensure_agent_filters_skills_by_authorization(monkeypatch):
@@ -570,7 +570,7 @@ def test_client_ensure_agent_filters_skills_by_authorization(monkeypatch):
     config = RunnableConfig(configurable={"user_id": "user-123", "user_role": "user"})
     client._ensure_agent(config)
 
-    # The denied skill was filtered out; only 'allowed-skill' reaches the middleware.
+    # 被拒绝的技能被过滤出。 只有“ 允许技能” 到达中间软件。
     assert captured["available_skills"] == {"allowed-skill"}
 
 
@@ -581,7 +581,7 @@ def test_client_ensure_agent_noop_when_authorization_disabled(monkeypatch):
     from deerflow.client import DeerFlowClient
 
     app_config = _make_app_config()
-    # AuthorizationConfig() defaults to enabled=False.
+    # AuthorizationConfig () 默认启用= False.
 
     captured = {}
 
@@ -623,11 +623,11 @@ def test_client_ensure_agent_noop_when_authorization_disabled(monkeypatch):
     config = RunnableConfig(configurable={"user_id": "user-123", "user_role": "user"})
     client._ensure_agent(config)
 
-    # Disabled → no-op: original skill set passed through unchanged.
+    # 已禁用 = no-op: 原技能集未变。
     assert captured["available_skills"] == {"skill-a", "skill-b"}
 
 
-# ── Runtime skill:activate enforcement (Layer 2) ──────────────────────
+# ── 运行时技能: 启动执行( Layer 2) QQ
 
 
 class _ActionAwareProvider:
@@ -963,8 +963,8 @@ def test_client_filter_candidates_reuse_catalog_loader(monkeypatch):
         captured["candidate_skill_names"] = kwargs.get("candidate_skill_names")
         return _original_filter(available_skills, **kwargs)
 
-    # client._ensure_agent lazy-imports the filter from this module, so the
-    # spy has to replace it at the source.
+    # client._ensure_agent 懒惰地
+    # 从这个模块中导入了过滤器，所以间谍必须在源头替换。
     monkeypatch.setattr(skill_filter_module, "filter_available_skills_by_authorization", _filter_spy)
     monkeypatch.setattr("deerflow.client.create_chat_model", lambda **kw: object())
     monkeypatch.setattr("deerflow.client.create_agent", lambda **kw: object())
@@ -988,7 +988,7 @@ def test_client_filter_candidates_reuse_catalog_loader(monkeypatch):
     client = DeerFlowClient.__new__(DeerFlowClient)
     client._app_config = app_config
     client._agent_name = "default"
-    client._available_skills = None  # no agent-level allowlist → candidates matter
+    client._available_skills = None  # 没有代理级许可名单候选人事项
     client._checkpoint_channel_mode = "full"
     client._checkpoint_snapshot_frequency = None
     client._middlewares = []
@@ -1033,8 +1033,8 @@ def test_subagent_chain_arms_skill_activate_check(monkeypatch):
     assert len(activation) == 1
     assert activation[0]._skill_authorization is resolved
 
-    # The skill-read stamp gate on the same chain shares the resolved context
-    # so an autonomously read SKILL.md cannot activate a denied skill.
+    # 同一链上技能读取的印花门共享已解析的上下文，所以自
+    # 主读取 SKILL.md 不能激活一个被否定的技能。
     from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
 
     stampers = [m for m in middlewares if isinstance(m, ToolErrorHandlingMiddleware)]
@@ -1052,9 +1052,9 @@ def test_subagent_executor_resolves_skill_authorization_for_chain(monkeypatch):
     import deerflow.authz.skill_filter as skill_filter_module
     from deerflow.authz.skill_filter import ResolvedSkillAuthorization
 
-    # tests/conftest.py injects a MagicMock for deerflow.subagents.executor to
-    # break a production circular import; load the real module for this test
-    # (same pattern as tests/test_delegation_ledger_live.py).
+    # 试验/ conftest.py 为 deerflow.subagents.executor
+    # 注入a MagicMock 以打破生产循环进口。装载本试验的真正模块(与试
+    # 验/ test_delegation_ledger_live.py 相同的模式)。
     sys.modules.pop("deerflow.subagents.executor", None)
     executor_module = importlib.import_module("deerflow.subagents.executor")
     SubagentExecutor = executor_module.SubagentExecutor
@@ -1162,7 +1162,7 @@ def test_client_skill_surface_uses_one_effective_user(monkeypatch):
     monkeypatch.setattr("deerflow.client.apply_prompt_template", lambda **kw: "")
     monkeypatch.setattr("deerflow.client.get_thread_state_schema", lambda *a, **kw: object())
     monkeypatch.setattr("deerflow.client.normalize_middleware_state_schemas", lambda schemas, mode, freq: [])
-    # No user_id in configurable: the effective id must come from here.
+    # 没有 user_id 以可配置方式:有效的标识必须来自这里。
     monkeypatch.setattr("deerflow.client.get_effective_user_id", lambda: "user-123")
 
     client = DeerFlowClient.__new__(DeerFlowClient)
@@ -1178,13 +1178,13 @@ def test_client_skill_surface_uses_one_effective_user(monkeypatch):
 
     client._ensure_agent(RunnableConfig(configurable={"user_role": "user"}))
 
-    # The filter, the candidate pre-load, and the catalog all used the
-    # context-scoped effective user, never the global bucket.
+    # 过滤器，候选预装，以及目录都使用了上
+    # 下文扫描的有效用户，从不使用全局桶。
     assert captured["user_id"] == "user-123"
     assert catalog_calls and all(call == "user-123" for call in catalog_calls)
 
 
-# ── Autonomous path: describe_skill + skill-file-load gates (Layer 2) ──
+# 自主路径 : describe_skill + 技能文件载荷门(Layer 2) +++
 
 
 def _describe_setup_for(provider, *, fail_closed: bool = True, skills=("demo-skill", "other-skill")):
@@ -1295,7 +1295,7 @@ def test_describe_skill_disabled_authorization_describes_all():
     assert "other-skill" in content
 
 
-# ── Skill-file-load stamping gate ─────────────────────────────────────
+# 技能文件加载印花门
 
 
 def _read_call_and_message(path: str):
@@ -1348,7 +1348,7 @@ def test_extract_skills_skips_denied_reads_without_warning(caplog):
     assert not caplog.records
 
 
-# ── Runtime-chain wiring for the autonomous-path gates ────────────────
+# 自动通道的运行时链线
 
 
 def test_lead_runtime_chain_forwards_skill_authorization_to_stamp_gate():
@@ -1470,11 +1470,11 @@ def test_subagent_executor_shares_one_skill_authorization_instance(monkeypatch):
     layer2 = middleware_captured["skill_authorization"]
     assert isinstance(layer1, ResolvedSkillAuthorization)
     assert layer2 is layer1
-    # One resolve per assembly even though the factory returns distinct objects.
+    # 工厂会返回不同的物体一次解决
     assert len(resolved_providers) == 1
 
 
-# ── Re-authorization of persisted skill_context entries (review round 5) ──
+# 重新授权持续 skill_context 条目(审查第5轮)
 
 
 def test_in_context_secret_sources_reauthorize_persisted_entries(tmp_path, monkeypatch):
@@ -1503,12 +1503,12 @@ def test_in_context_secret_sources_reauthorize_persisted_entries(tmp_path, monke
     registry = {posixpath_normpath(skill.get_container_file_path(container_root)): skill}
     request = SimpleNamespace(state={"skill_context": [{"name": "demo-skill", "path": skill.get_container_file_path(container_root)}]})
 
-    # Run 1: activation allowed -> the persisted entry binds its secrets.
+    # 运行1:允许激活 - > 持续输入会约束其秘密。
     provider.denied_activate = set()
     sources = middleware._in_context_secret_sources(request, registry)
     assert [name for name, _ in sources] == ["demo-skill"]
 
-    # Run 2 (deny-next-run): same persisted entry, provider now denies.
+    # 运行 2 (密度- 下行): 相同的持续输入， 提供方现在否认。
     provider.denied_activate = {"demo-skill"}
     sources = middleware._in_context_secret_sources(request, registry)
     assert sources == []
@@ -1552,9 +1552,9 @@ def test_async_activation_path_uses_aauthorize(tmp_path, monkeypatch):
     result = asyncio.run(middleware.awrap_model_call(request, _handler))
 
     assert getattr(result, "ok", False)
-    # aauthorize answered; the failing sync authorize() was never consulted.
+    # 授权回答。 无法同步的授权( ) 从未被查询。
     assert provider.async_calls == ["demo-skill"]
-    assert len(captured["messages"]) == 2  # activation reminder + original
+    assert len(captured["messages"]) == 2  # 激活提醒+ 原创
     assert any(is_slash_activation_reminder(m) for m in captured["messages"])
 
 
@@ -1619,10 +1619,10 @@ def test_describe_async_uses_aauthorize():
     assert sorted(provider.async_calls) == ["demo-skill", "other-skill"]
 
 
-# (``skills/public/vercel-deploy-claimable/SKILL.md`` declares ``name:
-# vercel-deploy``). Layer 1, slash activation, and describe_skill authorize
-# the declared ``Skill.name``; every runtime gate that starts from a path
-# must resolve it through the same registry before asking the provider.
+# ``skills/public/vercel-deploy-claimable/SKILL.md`` 宣布“名称:
+# 由马鞭草 ``). Layer 1, slash activation, and describe_skill authorize the declared ``
+# Skill.name
+# ';从一条路径起步的每个运行时出入口都必须通过同一登记册解决，然后才能问提供方......。
 
 
 def _mismatched_skill(tmp_path):
@@ -1673,7 +1673,7 @@ def test_skill_read_stamp_authorizes_declared_name_not_directory(tmp_path, monke
     request, message = _read_call_and_message("/mnt/skills/public/vercel-deploy-claimable/SKILL.md")
     stamped = middleware._stamp_skill_read_metadata(message, request, tool_name="read_file")
 
-    # The provider saw the declared name, and the read activates the skill.
+    # 提供方看到了所申报的名字，读取的激活了技能。
     assert provider.sync_calls == ["vercel-deploy"]
     assert SKILL_CONTEXT_DENIED_KEY not in stamped.additional_kwargs
     assert SKILL_CONTEXT_ENTRY_KEY in stamped.additional_kwargs
@@ -1766,7 +1766,7 @@ def test_async_secret_binding_canonicalizes_persisted_entry_paths(tmp_path, monk
     )
 
     skill_path = posixpath_normpath(skill.get_container_file_path("/mnt/skills"))
-    # The stamped entry name is the directory name — the historical shape.
+    # 被盖有章的条目名为目录名——历史形状。
     run_context = {"secrets": {"API_KEY": "secret-value"}}
 
     class _Request(SimpleNamespace):
@@ -1832,10 +1832,10 @@ def test_async_secret_binding_preserves_prepass_failure(tmp_path, monkeypatch):
     slash_skill = _skill("slash-skill", "SLASH_KEY")
     entry_skill = _skill("entry-skill", "ENTRY_KEY")
 
-    # Load order: #1 call-1 prepass snapshot, #2 call-1 slash activation,
-    # #3 call-1 fresh slash-source lookup, #4 call-2 prepass (FAILS),
-    # #5 call-2 fresh slash-source lookup (recovers; entries bind nothing
-    # from the sentinel, the slash binding survives).
+    # 装入顺序:#1呼叫-1预通快照;#2呼叫-1 slash活化;#3呼
+    # 叫-1新鲜 slash-source浏览;#4呼叫-2预通 FAILS;
+    # #5呼叫-2新鲜 slash-source浏览(恢复。条目从哨人
+    # 处绑起一分不入,slash-slashback survivet).
     load_calls = {"count": 0}
 
     def _flaky_load(*, enabled_only):
@@ -1871,9 +1871,9 @@ def test_async_secret_binding_preserves_prepass_failure(tmp_path, monkeypatch):
     async def _identity(prepared):
         return prepared
 
-    # Call 1: user slash-activates /slash-skill with the entry already in
-    # skill_context. Prepass succeeds; the aauthorize-DENIED entry binds
-    # nothing, the slash source binds.
+    # 呼叫 1: 用户斜线活性化 /slash-skill, 已输入
+    # skill_context. Prepass 成功。 authorize
+    # - DENIED 条目约束无所不包， slash source 绑定。
     first = _Request(
         messages=[HumanMessage(content="/slash-skill go")],
         state={"skill_context": [{"name": "entry-skill", "path": entry_path}]},
@@ -1882,9 +1882,9 @@ def test_async_secret_binding_preserves_prepass_failure(tmp_path, monkeypatch):
     asyncio.run(middleware.awrap_model_call(first, _identity))
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) == {"SLASH_KEY": "slash-value"}
 
-    # Call 2 (tool loop): the entry prepass fails transiently (#4). The slash
-    # source must keep binding; the entry must bind nothing — a fresh-load
-    # recovery would fall back to the sync API and fail-open allow it.
+    # 调用 2 (工具循环): 条目预通会短暂地失败(#
+    # 4); 斜线源必须保持绑定。 条目必须装入无-
+    # 重新装入的回收会回到同步 API 并允许被打开。
     second = _Request(
         messages=[HumanMessage(content="continue")],
         state={"skill_context": [{"name": "entry-skill", "path": entry_path}]},
@@ -1928,8 +1928,8 @@ def test_async_secret_binding_resolves_entries_against_prepass_snapshot(tmp_path
     )
     object.__setattr__(skill, "required_secrets", [SimpleNamespace(name="ENTRY_KEY", optional=False)])
     object.__setattr__(skill, "secrets_autonomous", True)
-    # What a FRESH load would return instead: the same container path now
-    # declaring a different name (mid-step rename).
+    # 换句话说，什么是 FRESH 载荷会返回:现
+    # 在宣布不同名称的同一种容器路径(中步重命名)。
     renamed = dataclasses.replace(skill, name="renamed-skill")
 
     load_calls = {"count": 0}
@@ -1945,9 +1945,9 @@ def test_async_secret_binding_resolves_entries_against_prepass_snapshot(tmp_path
     )
     monkeypatch.setattr(activation_module, "get_or_new_skill_storage", lambda **kw: storage)
 
-    # aauthorize allows "entry-skill" (the snapshot name) and denies
-    # "renamed-skill" (the fresh name); fail_closed so a wrong-name fallback
-    # fails closed and drops the binding.
+    # a授权允许"入口-技能"(shapt name)
+    # 并否认"重命名-技能"(新名); fail_closed,
+    # 因此一个错误的名称回退会关闭并放弃绑定。
     provider = _AsyncOnlyProvider(denied_activate={"renamed-skill"})
     resolved = _resolved_skill_authorization(provider, fail_closed=True)
     middleware = SkillActivationMiddleware(
@@ -2071,9 +2071,9 @@ def test_slash_secret_binding_uses_post_activation_registry(tmp_path, monkeypatc
     old_version = _skill("OLD_KEY")
     new_version = dataclasses.replace(old_version, required_secrets=[SimpleNamespace(name="NEW_KEY", optional=False)])
 
-    # A persisted (unrelated) entry makes the async prepass actually snapshot
-    # the registry; load #1 (prepass) sees the OLD declaration, the
-    # activation-era loads (#2 _resolve_activation, #3 slash binding) see NEW.
+    # 一个持续(无关)条目使得自动连接预通实际上快照了注册。加载 # 1
+    # (预通)看到了 OLD 声明，活化-时代的负载(#
+    # 2_resolve_activation,#3 slash 绑定)看到了 NEW.
     load_calls = {"count": 0}
 
     def _mutating_load(*, enabled_only):
@@ -2115,9 +2115,9 @@ def test_slash_secret_binding_uses_post_activation_registry(tmp_path, monkeypatc
 
     asyncio.run(middleware.awrap_model_call(request, _identity))
 
-    # The activation read NEW; the binding must have followed it, not the
-    # prepass snapshot: NEW_KEY injected, OLD_KEY not. The slash decision
-    # itself came from aauthorize (not bypassed).
+    # 激活读作 NEW;绑定一定是随它而来，而不是前
+    # 传快照: NEW_KEY 注入了， OLD_KEY
+    # 不是。斜线决定本身来自授权(没有绕过).
     assert provider.async_calls == ["foo-skill"]
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) == {"NEW_KEY": "new-value"}
 
@@ -2158,8 +2158,8 @@ def test_snapshot_entries_bind_while_slash_fresh_load_fails(tmp_path, monkeypatc
     slash_skill = _skill("slash-skill", "SLASH_KEY")
     entry_skill = _skill("entry-skill", "ENTRY_KEY")
 
-    # Load #1: prepass snapshot (both skills). Load #2: activation-era
-    # (_resolve_activation). Load #3: fresh slash lookup — FAILS transiently.
+    # 装入 #1: 预接快照( 两种技能) 装出 #2: 活化- era
+    # _resolve_activation. 装上 #3: 新鲜的斜拉取出 — FAILS 瞬间。
     load_calls = {"count": 0}
 
     def _flaky_fresh_load(*, enabled_only):
@@ -2204,8 +2204,8 @@ def test_snapshot_entries_bind_while_slash_fresh_load_fails(tmp_path, monkeypatc
     asyncio.run(middleware.awrap_model_call(request, _identity))
 
     assert load_calls["count"] == 3
-    # Both candidates were authorized via aauthorize (prepass succeeded); the
-    # fresh-load failure then gates only the slash source's resolution.
+    # 两名候选人都是通过授权(事先成功)获得授
+    # 权的。新装入失败后只能打开斜线源的解析口。
     assert provider.async_calls == ["entry-skill", "slash-skill"]
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) == {"ENTRY_KEY": "entry-value"}
 
@@ -2252,8 +2252,8 @@ def test_slash_era_dominates_entry_source_for_same_skill(tmp_path, monkeypatch):
     old_version = _skill("OLD_KEY")
     new_version = _skill("NEW_KEY")
 
-    # Load #1 (prepass snapshot) sees the OLD declaration; the activation-era
-    # loads (#2 activation, #3 fresh slash lookup) see NEW.
+    # 装入#1(前传快照)看到 OLD 声明。活化时代
+    # 的载荷(#2活化,#3新鲜的斜拉取出)见 NEW.
     load_calls = {"count": 0}
 
     def _mutating_load(*, enabled_only):
@@ -2295,8 +2295,8 @@ def test_slash_era_dominates_entry_source_for_same_skill(tmp_path, monkeypatch):
 
     asyncio.run(middleware.awrap_model_call(request, _identity))
 
-    # Only the activation-era declaration binds — not the union of both eras;
-    # the slash decision was authorized via aauthorize.
+    # 只有激活时代的宣言才具有约束力——而不是两个时代的结合;
+    # 斜线决定是经授权后批准的。
     assert provider.async_calls == ["foo"]
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) == {"NEW_KEY": "new-value"}
 
@@ -2373,13 +2373,13 @@ def test_sync_chain_secret_binding_uses_sync_api_and_canonical_names(tmp_path, m
 
     middleware.wrap_model_call(request, _handler)
 
-    # Two legitimate sync-API calls on the sync chain: the render-decision
-    # publication (path-keyed entry decisions) and the binding re-authorization.
+    # 两个合法的同步- API 调用同步链:渲染
+    # 决定的发布(路径键入决定)和约束性的再授权。
     assert provider.sync_calls == ["vercel-deploy", "vercel-deploy"]
     assert provider.async_calls == []
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) == {"API_KEY": "v"}
-    # Two loads on the sync chain with active entries: the render-decision
-    # publication scan and the binding's fresh registry.
+    # 同步链上有两个负载与活动条目:
+    # 渲染决定发布扫描和装订新注册。
     assert load_calls["count"] == 2
 
 
@@ -2526,7 +2526,7 @@ def test_durable_render_unfiltered_without_authorization(tmp_path, monkeypatch):
     from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
 
     activation, durable, entries, load_calls = _durable_render_setup(tmp_path, monkeypatch, provider=_ActionAwareProvider(denied_activate=set()))
-    # Rebuild both without authorization, sharing the fixture's storage/skills.
+    # 未经批准重建，共享测试夹具的存储/技能。
     activation = SkillActivationMiddleware(available_skills={"demo-skill", "ok-skill"}, slash_source_owner_token="test-token")
     durable = DurableContextMiddleware(skills_container_path="/mnt/skills")
 
@@ -2609,7 +2609,7 @@ def test_entry_decisions_carrier_is_redaction_listed():
     assert "__skill_entry_activation_decisions" not in redacted
     assert "secrets" not in redacted
     assert redacted.get("keep") == 1
-    # redacted, not suppressed: the source carrier itself is untouched.
+    # 被编辑，没有被压制:源载体本身没有被被破坏。
     assert context["__skill_entry_activation_decisions"]["decisions"] == {"/mnt/skills/custom/foo/SKILL.md": True}
 
 
@@ -2648,11 +2648,11 @@ def test_slash_dominance_holds_when_activation_era_declares_no_secrets(tmp_path,
     )
     object.__setattr__(base, "secrets_autonomous", True)
     old_version = dataclasses.replace(base, required_secrets=[SimpleNamespace(name="OLD_KEY", optional=False)])
-    # The activation-era version declares NO secrets at all.
+    # 激活时代版本宣布 NO 所有机密。
     new_version = dataclasses.replace(base, required_secrets=[])
 
-    # Load #1 (prepass snapshot) sees OLD; #2 (activation) and #3 (fresh
-    # slash lookup) see the no-secrets version.
+    # 装入 #1(预览快照)可看到 OLD; #2(
+    # 活化)和 #3(新鲜的斜拉取出)可看到无密版本。
     load_calls = {"count": 0}
 
     def _mutating_load(*, enabled_only):
@@ -2694,8 +2694,8 @@ def test_slash_dominance_holds_when_activation_era_declares_no_secrets(tmp_path,
 
     asyncio.run(middleware.awrap_model_call(request, _identity))
 
-    # The slash-activated skill declares no secrets now; its stale entry view
-    # must not inject OLD_KEY.
+    # 刀锋活泼的技巧现在宣布不秘密。其呆板
+    # 的入门视图不得注入 OLD_KEY.
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) is None
 
 
@@ -2765,8 +2765,8 @@ def test_slash_dominance_anchors_on_path_across_midrun_rename(tmp_path, monkeypa
             updates.update(kwargs)
             return _Request(**updates)
 
-    # The user activates by the NEW name; the persisted entry is the OLD read
-    # of the same path.
+    # 用户以 NEW 名称激活。持
+    # 续条目为 OLD 读取同道。
     request = _Request(
         messages=[HumanMessage(content="/bar go")],
         state={"skill_context": [{"name": "foo", "path": identity_path}]},
@@ -2778,7 +2778,7 @@ def test_slash_dominance_anchors_on_path_across_midrun_rename(tmp_path, monkeypa
 
     asyncio.run(middleware.awrap_model_call(request, _identity))
 
-    # Only the renamed (activation-era) declaration binds — no union of eras.
+    # 只有重新命名的(激活-时代)宣言才具有约束力——没有时代的结合。
     assert run_context.get(ACTIVE_SECRETS_CONTEXT_KEY) == {"NEW_KEY": "new-value"}
 
 
@@ -2800,8 +2800,8 @@ def test_async_batch_miss_never_calls_synchronous_provider():
     )
     empty_batch = ActivationDecisions({}, fail_closed=False)
 
-    # Miss under fail-open allows — and the sync API is never consulted
-    # (the old fallback would have recorded a sync call).
+    # 失败打开下的小姐允许——而同步 API
+    # 从不被查询(旧的回退会录制同步呼叫).
     assert middleware._activation_allowed("uncovered", activation_decisions=empty_batch) is True
     assert middleware._activation_allowed("demo-skill", activation_decisions=empty_batch) is True
     assert provider.sync_calls == []

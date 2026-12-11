@@ -58,8 +58,8 @@ for (const viewport of [
         await page.mouse.wheel(0, 10_000);
 
         try {
-          // Check reachability before click(), which would auto-scroll and
-          // hide the missing user-scrollable region on the old layout.
+          // 点击()前检查可达性， 点击后可以自动滚动，
+          // 并将缺失的用户可通缩区域隐藏在旧布局上。
           await expect(lastFile).toBeInViewport({ ratio: 1 });
           await expect(
             panel

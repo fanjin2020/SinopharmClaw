@@ -270,7 +270,7 @@ def test_features_group_notifications_require_repository_and_channel_connections
     with TestClient(app) as client:
         response = client.get("/api/features")
     assert response.status_code == 200
-    # Existing tasks remain configurable even while the local poller is stopped.
+    # 即使当地授粉者被停止，现有任务仍然可以配置。
     assert response.json()["scheduled_tasks"]["group_notifications"] is (repo and connections is True)
 
 
@@ -283,7 +283,7 @@ class _SqlRunStore:
     ("run_store", "read_repo", "available"),
     [
         (None, None, False),
-        (SimpleNamespace(), object(), False),  # memory run store: no run-change clock seek
+        (SimpleNamespace(), object(), False),  # 记忆运行商店: 不寻找运行更改时钟
         (_SqlRunStore(), None, False),
         (_SqlRunStore(), object(), True),
     ],

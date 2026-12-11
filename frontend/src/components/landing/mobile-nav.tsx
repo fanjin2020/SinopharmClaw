@@ -30,9 +30,9 @@ export function MobileNav({
   const pathname = usePathname();
   const contentRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  // Close on navigation (e.g. picking a search result). The docs layout keeps
-  // this component mounted across pages, so reset during render rather than
-  // only hiding the sheet while the path differs.
+  // 关闭导航( e.g )。 文档布局会保留
+  // 此组件在页面之间挂载， 因此在渲染过程
+  // 中重置， 而不是在路径不同时隐藏工作表。
   const [openedPath, setOpenedPath] = useState(pathname);
   if (pathname !== openedPath) {
     setOpenedPath(pathname);
@@ -41,7 +41,7 @@ export function MobileNav({
 
   useEffect(() => {
     if (!open) return;
-    // Same-page search results only change the hash.
+    // 同页搜索结果只改变散列。
     const close = () => setOpen(false);
     window.addEventListener("hashchange", close);
     return () => window.removeEventListener("hashchange", close);
@@ -60,8 +60,8 @@ export function MobileNav({
         className="w-64"
         aria-describedby={undefined}
         onClick={(event) => {
-          // A result at the current hash emits neither pathname nor hashchange.
-          // Bubble after the result's own navigation handler has run.
+          // 当前散列的输出结果既不是路径名，也不是变化。
+          // 结果的导航处理器运行后会起泡。
           if (
             event.target instanceof Element &&
             event.target.closest(".nextra-search-results a[href]")
@@ -79,10 +79,10 @@ export function MobileNav({
             !contentRef.current?.contains(option)
           )
             return;
-          // Headless UI stops Enter propagation. Let its selection handler run
-          // first, and close only if it handled the key (not IME composition).
+          // 无头 UI 停止 Enter 传播。 选择处理器先运行，
+          // 只有在处理密钥( 不是 IME 成分) 时才关闭。
           const nativeEvent = event.nativeEvent;
-          // A microtask can run between native capture and bubble listeners.
+          // 一个微任务可以运行在本土捕获和泡沫收听者之间。
           window.setTimeout(() => {
             if (nativeEvent.defaultPrevented && !nativeEvent.isComposing) {
               setOpen(false);
@@ -94,7 +94,7 @@ export function MobileNav({
           <SheetTitle className="font-serif text-xl">DeerFlow</SheetTitle>
         </SheetHeader>
         {search && (
-          // Radix's modal scroll lock only allows descendants of its content.
+          // 拉迪克斯的模式卷轴锁只允许其内容的后人。
           <Portal.Group as="div" target={contentRef}>
             <div className="px-4 [&_input]:h-11">{search}</div>
           </Portal.Group>

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# start-daemon.sh — Start DeerFlow in daemon (background) mode
+# start-daemon.sh — 启动 DeerFlow 守护进程( 背面) 模式
 #
 # Thin wrapper around serve.sh --prod --daemon.
-# Kept for backward compatibility.
+# 用于后向相容性。
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 exec bash "$REPO_ROOT/scripts/serve.sh" --prod --daemon "$@"

@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 
 export interface Translations {
-  // Locale meta
+  // 元语言a
   locale: {
     localName: string;
   };
@@ -312,7 +312,7 @@ export interface Translations {
     copiedReference: (title: string) => string;
   };
 
-  // Workspace Changes
+  // 工作空间变化
   workspaceChanges: {
     title: string;
     editedTitle: (count: number) => string;
@@ -333,7 +333,7 @@ export interface Translations {
     truncatedSummary: string;
   };
 
-  // Input Box
+  // 输入框
   inputBox: {
     mentionPicker: string;
     mentionSearch: string;
@@ -459,7 +459,7 @@ export interface Translations {
         unknown: string;
         paused: string;
       };
-      /** Why a check failed, without the "Couldn't check the goal" of its chip. */
+      /** 为何一次检查失败，没有它的芯片的"Couldn't检查目标". */
       uncheckedReasons: {
         evaluatorFailed: string;
         noDurableEndOfTurn: string;
@@ -500,7 +500,7 @@ export interface Translations {
     agentsDisabledTooltip: string;
     channels: string;
   };
-  // Sidebar projects section
+  // 侧边栏项目部分
   projects: {
     title: string;
     newProject: string;
@@ -515,7 +515,7 @@ export interface Translations {
     archived: string;
     empty: string;
     newChat: string;
-    // Runtime states and actions
+    // 运行时国家和行动
     create: string;
     createFailed: string;
     moveFailed: string;
@@ -524,14 +524,14 @@ export interface Translations {
     deleteFailed: string;
     switchToGrouped: string;
     switchToFlat: string;
-    // Project page
+    // 项目页
     threads: string;
     threadsLoadFailed: string;
     untitled: string;
     settings: string;
     notFound: string;
     projectUnavailable: string;
-    // Project page — Documents / Instructions tabs (Phase 2)
+    // 项目页——文件/指令分页(第二阶段)
     documents: string;
     documentsEmptyTitle: string;
     documentsEmptyHint: string;
@@ -541,7 +541,7 @@ export interface Translations {
     instructionsTooLong: (max: number) => string;
     instructionsSaved: string;
     instructionsSaveFailed: string;
-    // Project page — Documents tab shelf (Phase 2 Slice E)
+    // 项目页-文件制表架(第二阶段文件节选E)
     documentsShelf: string;
     documentsShelfHint: string;
     uploadDocuments: string;
@@ -577,7 +577,7 @@ export interface Translations {
     interimMemoryNotice: string;
   };
 
-  // Trash view (Projects Phase 2)
+  // 回收站视图( 项目第二阶段)
   trash: {
     title: string;
     empty: string;
@@ -603,7 +603,7 @@ export interface Translations {
     emptyTrashFailed: string;
   };
 
-  // Knowledge scope for custom-agent chat
+  // 定制代理聊天的知识范围
   knowledge: {
     scope: {
       title: string;
@@ -637,7 +637,7 @@ export interface Translations {
     };
   };
 
-  // Thread-scoped MCP background tasks
+  // 线程扫描 MCP 背景任务
   backgroundTasks: {
     label: string;
     title: string;
@@ -717,7 +717,7 @@ export interface Translations {
     };
   };
 
-  // Scheduled tasks
+  // 排定的任务
   scheduledTasks: {
     scheduleType: { cron: string; once: string; interval: string };
     preset: {
@@ -789,7 +789,7 @@ export interface Translations {
       yesterday: string;
       yourTime: string;
     };
-    /** Same as `time`, for use mid-sentence (lowercase in English). */
+    /** 与 `time` 相同，用于中刑(英语中小写). */
     timeInline: {
       today: string;
       tomorrow: string;
@@ -997,7 +997,7 @@ export interface Translations {
       continuations: string;
       details: string;
       listLabel: string;
-      /** A queued run waiting for an execution slot. */
+      /** 队列运行等待执行槽。 */
       waitingForSlot: string;
     };
     runTrigger: { scheduled: string; manual: string };
@@ -1083,7 +1083,7 @@ export interface Translations {
       triggerFailed: string;
       permissionDenied: string;
     };
-    /** One line in the originating chat per lifecycle event ("{title}" is rendered bold). */
+    /** 每个生命周期事件("{title}")的初始聊天中有一行被加粗。 */
     events: {
       stoppedWithCondition: string;
       stopped: string;
@@ -1091,16 +1091,16 @@ export interface Translations {
       finishedRuns: string;
       finishedOneRun: string;
       finishedEnd: string;
-      /** A finish whose reason this client does not know. */
+      /** 结束这个客户不知道的原因 */
       finished: string;
       onceDone: string;
       onceFailed: string;
-      /** `aria-label` of the line. */
+      /** 线路编号 `aria-label`. */
       label: string;
       suffixLastFailed: string;
       suffixLastUnmet: string;
       suffixLastInterrupted: string;
-      /** Shown in place of a missing task title. */
+      /** 显示为已忽略的任务标题。 */
       untitledTask: string;
     };
     card: {
@@ -1277,24 +1277,24 @@ export interface Translations {
     pinChatFailed: string;
   };
 
-  // Thread origin and unread markers (sidebar and chats list)
+  // 会话来源和未读标记(侧栏和聊天列表)
   threads: {
-    /** sr-only text and tooltip of the unread dot. */
+    /** 仅使用未读点的文本和工具提示。 */
     unread: string;
-    /** Row `aria-label` of an unread thread: "{title}, unread". */
+    /** 未读行 `aria-label` 会话:"{title},未读". */
     unreadLabel: string;
     /**
-     * The same with the origin marker's label first, so the row name keeps
-     * it: "{origin}, {title}, unread".
+     * 与原出地标记的标签相同，所以行名保
+     * 留了:"{发地},{标题},未读".
      */
     unreadLabelWithOrigin: string;
     origin: {
       schedule: string;
-      /** "From {provider}" for an IM channel thread; `provider` is already localized. */
+      /** "从{提供方}}",为一 IM 频道会话。 `provider` 已经本地化了。 */
       fromProvider: (provider: string) => string;
       github: string;
       extension: string;
-      /** Localized IM provider names, keyed by provider id. */
+      /** 本地化 IM 提供方名，由提供方id键入。 */
       providers: {
         buzz: string;
         dingtalk: string;
@@ -1406,7 +1406,7 @@ export interface Translations {
       confirmed: string;
       retry: string;
     };
-    /** The `/connect <code>` dialog for apps linked by messaging their bot. */
+    /** 应用软件的 `/connect <code>` 对话框，通过给机器人发信息来链接。 */
     bindingCode: {
       description: (provider: string) => string;
       loading: string;
@@ -1427,7 +1427,7 @@ export interface Translations {
     saveChanges: string;
     descriptions: Record<string, string>;
     connectedAs: (name: string) => string;
-    /** Whether scheduled-task updates reach this app (one muted line on the provider card). */
+    /** 计划任务更新是否到达了这个app提供方卡上一条被变音的行). */
     scheduledUpdates: {
       supported: string;
       supportedAfterConnect: string;
@@ -1435,7 +1435,7 @@ export interface Translations {
     };
   };
 
-  // Page titles (document title)
+  // 页面标题(文件标题)
   pages: {
     appName: string;
     chats: string;
@@ -1443,7 +1443,7 @@ export interface Translations {
     untitled: string;
   };
 
-  // Tool calls
+  // 工具调用
   toolCalls: {
     details: string;
     failed: string;
@@ -1534,7 +1534,7 @@ export interface Translations {
     failed: string;
   };
 
-  // Token Usage
+  // 调用
   tokenUsage: {
     title: string;
     label: string;
@@ -2047,7 +2047,7 @@ export interface Translations {
     };
   };
 
-  // Login / Auth
+  // 登录/ Auth
   login: {
     signInTitle: string;
     createAccountTitle: string;

@@ -69,7 +69,7 @@ test("one shared panel saves channel preferences independently of browser notifi
   ).toBeChecked();
   await expect(dialog.getByText(/does not affect chatting/)).toBeVisible();
   await page.reload();
-  // Reload reads the stored server preference, with no extra write.
+  // 重新装入读取存储服务器的优先级， 没有额外写入。
   const reopened = await openSettings(page);
   await expect(
     reopened.getByRole("switch", {

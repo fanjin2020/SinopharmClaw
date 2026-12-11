@@ -498,7 +498,7 @@ def test_studio_implicit_thread_creation_preserves_searchable_metadata(
     assert response.status_code == 200, response.text
     assert [thread["thread_id"] for thread in response.json()] == [thread_id]
 
-    # A later run must not overwrite the existing thread's creation metadata.
+    # 后期运行不能覆盖现有的会话创建元数据。
     payload["metadata"]["title"] = "Later run title"
     payload["metadata"]["project_tag"] = "later-project"
     response = studio_client.post(f"/threads/{thread_id}/runs/wait", json=payload)

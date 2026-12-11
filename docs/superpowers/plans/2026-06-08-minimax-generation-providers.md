@@ -243,7 +243,7 @@ MINIMAX_DEFAULT_HOST = "https://api.minimaxi.com"
 
 def validate_image(image_path: str) -> bool:
     """Validate if an image file can be opened and is not corrupted."""
-    from PIL import Image  # lazy import: keeps module importable without Pillow
+    from PIL import Image  # 懒惰导入: 保留模块导入时无需 Pillow
 
     try:
         with Image.open(image_path) as image:
@@ -499,7 +499,7 @@ def test_minimax_full_flow(monkeypatch, tmp_path):
             assert params["file_id"] == "F1"
             return FakeResp({"file": {"download_url": "https://dl/v.mp4"},
                              "base_resp": {"status_code": 0}})
-        return FakeResp(content=b"MP4DATA")  # the actual download
+        return FakeResp(content=b"MP4DATA")  # 实际下载
 
     monkeypatch.setattr(vid.requests, "post", fake_post)
     monkeypatch.setattr(vid.requests, "get", fake_get)
@@ -733,7 +733,7 @@ def generate_video(
         "VIDEO_GENERATION_PROVIDER", "gemini", bool(os.getenv("GEMINI_API_KEY"))
     )
     if provider == "minimax":
-        # MiniMax video uses resolution/duration, not aspect_ratio; aspect_ratio ignored.
+        # MiniMax 视频使用分辨率/长度，而不是 aspect_ratio; aspect_ratio 被忽略。
         return _generate_video_minimax(prompt, reference_images, output_file)
     return _generate_video_gemini(prompt, reference_images, output_file)
 

@@ -12,10 +12,10 @@ from app.channels import telegram
 from app.channels.message_bus import MessageBus, OutboundMessage
 from app.channels.telegram import TELEGRAM_MAX_MESSAGE_LENGTH, TelegramChannel
 
-# U+1F600 GRINNING FACE: one code point for Python, two UTF-16 code units for Telegram.
+# U+1F600 GRINNING FACE:一个代码点为 Python,两个 UTF -16个代码单位为Telegram.
 EMOJI = "\U0001f600"
 
-# A reserved code point outside the BMP; only its width matters here.
+# BMP 号外的预留代码点。这里只涉及它的宽度。
 ASTRAL = "\U00100000"
 
 
@@ -56,7 +56,7 @@ def test_utf16_width_agrees_with_the_codec(char):
 
 
 def test_split_message_keeps_every_chunk_within_the_utf16_limit():
-    text = EMOJI * 3000  # 3000 code points, 6000 UTF-16 code units
+    text = EMOJI * 3000  # 3000码点,6000 UTF - 16个码单位
 
     chunks = TelegramChannel._split_message(text)
 
@@ -138,7 +138,7 @@ def test_stream_update_clips_without_measuring_the_whole_reply(monkeypatch):
 
     assert utf16_units(display) <= TELEGRAM_MAX_MESSAGE_LENGTH
     assert display.endswith("…")
-    # Bounded by the limit twice (measure against it, then clip one unit shorter), not by 200,000 characters.
+    # 被限制被两次(针对它的措施，再剪短一分)所打入，而不是被20万个字符所打入。
     assert measured <= 2 * (TELEGRAM_MAX_MESSAGE_LENGTH + 1)
 
 
@@ -151,7 +151,7 @@ def _rich_channel():
 def test_rich_send_is_refused_when_the_reply_crosses_the_utf16_rich_limit():
     """The rich-message cap is measured in code units too, so an emoji-heavy reply cannot pass a code-point check."""
     ch, _ = _rich_channel()
-    # Half the limit in emoji plus a bold construct: under the cap by code points, over it by code units.
+    # emoji中限值的一半外加一个粗体构造:在盖子下以代码点，上以代码单位。
     text = EMOJI * (telegram.TELEGRAM_MAX_RICH_MESSAGE_LENGTH // 2) + "**x**"
 
     assert len(text) < telegram.TELEGRAM_MAX_RICH_MESSAGE_LENGTH

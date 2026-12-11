@@ -26,7 +26,7 @@ def clean_env(monkeypatch):
         "MINIMAX_TTS_MAX_RETRIES",
     ]:
         monkeypatch.delenv(k, raising=False)
-    # never actually sleep during backoff in tests
+    # 测试时从不睡觉
     monkeypatch.setattr(pod.time, "sleep", lambda *_: None)
 
 
@@ -211,7 +211,7 @@ def test_minimax_retries_on_rate_limit_code(monkeypatch):
     monkeypatch.setattr(pod.requests, "post", fake_post)
     out = pod.text_to_speech_minimax("hi", "male-qn-qingse", max_retries=3)
     assert out == b"ok"
-    assert calls["n"] == 3  # two retries then success
+    assert calls["n"] == 3  # 两次复试然后成功
 
 
 def test_minimax_retries_on_http_429(monkeypatch):
@@ -235,7 +235,7 @@ def test_minimax_no_retry_on_auth_error(monkeypatch):
     monkeypatch.setattr(pod.requests, "post", fake_post)
     out = pod.text_to_speech_minimax("hi", "male-qn-qingse", max_retries=3)
     assert out is None
-    assert calls["n"] == 1  # permanent error: no retry
+    assert calls["n"] == 1  # 永久错误: 没有重试
 
 
 def test_minimax_gives_up_after_max_retries(monkeypatch):
@@ -246,7 +246,7 @@ def test_minimax_gives_up_after_max_retries(monkeypatch):
     monkeypatch.setattr(pod.requests, "post", fake_post)
     out = pod.text_to_speech_minimax("hi", "male-qn-qingse", max_retries=2)
     assert out is None
-    assert calls["n"] == 3  # initial attempt + 2 retries
+    assert calls["n"] == 3  # 初始尝试 + 2 重试
 
 
 def test_tts_node_raises_on_partial_failure(monkeypatch):
@@ -261,7 +261,7 @@ def test_tts_node_raises_on_partial_failure(monkeypatch):
     script = pod.Script(lines=[pod.ScriptLine("male", "a"), pod.ScriptLine("female", "b")])
     with pytest.raises(ValueError) as e:
         pod.tts_node(script)
-    assert "2" in str(e.value)  # mentions failed line number 2
+    assert "2" in str(e.value)  # 提及已失败行号 2
 
 
 def test_tts_node_defaults_to_one_worker_for_minimax(monkeypatch):

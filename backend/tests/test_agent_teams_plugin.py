@@ -78,7 +78,7 @@ def plugin(tmp_path, monkeypatch):
     ((_, declaration),) = loaded.plugins
     actions = {a.name: a.handler for a in declaration.backend}
     service = actions["list"].__self__
-    service.available = True  # Explicit ticks keep lifecycle tests deterministic.
+    service.available = True  # 明确的虱子保持生命周期测试的确定性。
     return loaded, actions, service
 
 
@@ -116,7 +116,7 @@ async def test_public_state_is_shared_persistent_and_independent_of_recent_histo
     assert entry["source"] == {"thread_id": author["thread_id"], "job_id": None}
     assert entry["created_at"] == entry["updated_at"]
     assert (await tools["read_team_state"]({"team_id": team["id"]}, context(runs, thread=reader["thread_id"])))["entries"] == [entry]
-    # Rotate all shared history out. Public state must still reach a real admission.
+    # 将所有共享的历史循环出去，公共州必须获得真正的承认。
     await service.db("change", "alice", team["id"], lambda t: t.update(messages=[]))
     await actions["send"]({"team_id": team["id"], "member_id": reader["id"], "text": "Check the plan", "request_id": "check-state"}, context(runs))
     await service.tick()
@@ -152,7 +152,7 @@ async def test_public_state_updates_are_atomic_attributed_and_replay_safe(plugin
     assert updated["revision"] == 2 and updated["created_by"] == author["id"] and updated["updated_by"] == reviewer["id"]
     replay = await service.update_state(next(p for p in requests if p["content"] == updated["content"]), b)
     assert replay["updated"] is True and replay["entry"] == updated and replay["revision"] == 2
-    # Publication retries remain deduplicated after someone updates the entry.
+    # 出版物的复读在更新条目后仍被复制。
     assert (await service.publish_state(state_payload(team), a))["entry"] == updated
     assert len((await service.read_state({"team_id": team["id"]}, b))["entries"]) == 1
     with pytest.raises(ValueError):
@@ -252,7 +252,7 @@ async def test_public_state_bounds_whole_json_and_combined_context_including_esc
     combined = shared(service.store.get("alice", team["id"]))
     assert combined["public_state"]["entries"] == result["entries"]
     assert len(combined["messages"]) < 8 and len(json.dumps(combined, ensure_ascii=False).encode()) <= 24000
-    # Small entries hit the independent entry-count limit, not the byte budget.
+    # 小条目冲击了独立条目计数限额，而不是字节预算。
     other = await actions["create"]({"request_id": "count-cap", "name": "Count", "goal": "Count state", "members": [{"name": "A", "agent": "researcher"}, {"name": "B", "agent": "reviewer"}]}, context(runs))
     other_caller = context(runs, thread=other["members"][0]["thread_id"])
     for i in range(20):
@@ -298,7 +298,7 @@ async def test_public_state_is_refreshed_for_new_turns_but_never_rewrites_frozen
     await service.tick()
     assert len(runs.starts) == 1 and json.dumps(runs.starts[0][1]) == first_input
     assert (await service.read_context({"team_id": team["id"]}, caller))["public_state"]["entries"][0]["content"] == "The updated plan"
-    # The completed request's later receipt is prepared with fresh state.
+    # 完成的请求的后期收据是按新鲜状态准备的。
     peer = await service.send({**payload, "request_id": "peer-state"}, caller)
     runs.finish(next(iter(runs.runs)))
     await service.tick()
@@ -385,7 +385,7 @@ async def test_native_mention_labels_fit_host_limit_without_changing_routing(plu
     _, actions, service = plugin
     runs = Runs()
     team = await actions["create"]({"request_id": "long-name", "name": team_name, "goal": "Check mentions", "members": [{"name": member_name, "agent": "researcher"}, {"name": "Review", "agent": "reviewer"}]}, context(runs))
-    # Search still matches the full team/member names, even if the label falls back.
+    # 搜索仍然与全队/成员名字相匹配，即使标签倒回。
     candidates = (await service.search({"query": team_name}, context(runs)))["items"]
     assert len(candidates) == 2
     assert candidates[0]["label"] == expected
@@ -577,7 +577,7 @@ async def test_unadmitted_conversation_waits_do_not_consume_other_teams_active_b
             request = SimpleNamespace(tool_call={"name": "ask_clarification", "id": "outside", "args": {"question": "Which environment?", "clarification_type": "missing_info"}}, runtime=None)
             command = ClarificationMiddleware().wrap_tool_call(request, lambda _: pytest.fail("tool handler should be intercepted"))
             state["values"]["messages"].extend(m.model_dump() for m in command.update["messages"])
-    # A later request on the same waiting conversation must still remain queued.
+    # 稍后，关于同一次等待谈话的请求必须排队。
     blocked = jobs[0]
     await actions["send"]({"team_id": blocked["team_id"], "member_id": blocked["member_id"], "text": "Later", "request_id": "later"}, context(runs))
     for _ in range(2):
@@ -615,7 +615,7 @@ async def test_active_budget_retains_real_and_ambiguous_admissions(plugin, monke
             stored = await service.db("get", job["owner"], job["team_id"])
             saved = next(item for item in stored["jobs"] if item["id"] == job["id"])
             assert (saved["input"] is not None) == (job["id"] in first_admissions)
-    assert jobs[-1]["id"] in first_admissions  # Bob receives a fair admission.
+    assert jobs[-1]["id"] in first_admissions  # 鲍勃得到一个公平的承认。
 
 
 @pytest.mark.asyncio
@@ -634,7 +634,7 @@ async def test_cancel_stops_a_running_request_and_pending_delete_is_rejected(plu
     assert view["jobs"][0]["status"] == "cancelled"
     await actions["delete"]({"team_id": team["id"]}, context(runs))
     assert (await actions["list"]({}, context(runs)))["teams"] == []
-    assert len(runs.threads) == 2  # No destructive thread API is called.
+    assert len(runs.threads) == 2  # 没有破坏性会话 API 被叫作。
 
 
 @pytest.mark.asyncio
@@ -764,7 +764,7 @@ async def test_host_dynamic_context_id_rewrite_preserves_result_attribution(plug
     await service.tick()
     messages = runs.threads[team["members"][0]["thread_id"]]["values"]["messages"]
     original = messages[0]
-    # Reproduce the real Gateway's admission metadata + dynamic reminder split.
+    # 重写真实网关的收录元数据+动态提醒分出。
     messages[:] = [{"type": "system", "id": original["id"], "content": "Current date"}, {**original, "id": original["id"] + "__user", "additional_kwargs": {"run_id": job["id"]}}]
     runs.finish(job["id"], "Correctly attributed")
     await service.tick()
@@ -783,8 +783,8 @@ async def test_shared_thread_access_does_not_grant_foreign_team_access(plugin):
     team = await create(actions, runs)
     member = team["members"][0]
     await runs.create_thread(assistant_id="lead_agent", thread_id="source", metadata={})
-    # This host double permits thread reads to both callers, like a shared
-    # conversation. Plugin team data must still use the authenticated owner.
+    # 这样的主机双人许可会话向两位呼叫者读取， 就像共
+    # 享对话。 插件团队数据必须仍然使用认证的拥有者。
     runtime = SimpleNamespace(context={"thread_id": "source", "user_id": "bob", AGENT_RUNS_CONTEXT_KEY: runs})
     message = HumanMessage(id="foreign", content="Send", additional_kwargs={"extension_mentions": [{"namespace": "community.agent-teams", "provider": "members", "id": f"{team['id']}/{member['id']}", "label": "Spoof"}]})
     with pytest.raises(ValueError):
@@ -941,8 +941,8 @@ async def test_reconnect_and_delete_leave_no_orphaned_handle(plugin, monkeypatch
         return await actions["delete"]({"team_id": team["id"]}, context(runs))
 
     async def immediate_delete_db(method, *args):
-        # Once admitted, finish the competing deletion in one event-loop turn;
-        # executor timing must not let an unlocked reconnect escape this test.
+        # 一旦被接纳，在一次事件启动时完成竞相删除;
+        # 执行器计时不能让一个解锁的重联逃脱此测试。
         if asyncio.current_task() is deletion:
             return getattr(service.store, method)(*args)
         return await db(method, *args)
@@ -977,7 +977,7 @@ async def test_request_capacity_reserves_all_receipts_and_keeps_retries_idempote
         stored = await service.db("get", "alice", team["id"])
         job = next(j for j in stored["jobs"] if j["id"] == job_id)
         await service.finish("alice", stored, job, "completed", "Result")
-        # Duplicate terminal observations cannot allocate a second receipt.
+        # 复制终端观测无法分配第二次收件。
         await service.finish("alice", stored, job, "completed", "Result")
         stored = await service.db("get", "alice", team["id"])
         receipt = next(j for j in stored["jobs"] if j.get("parent_id") == job_id)
@@ -1080,7 +1080,7 @@ async def test_real_clarification_waits_and_continues_with_human_messages(plugin
 
             monkeypatch.setattr(runs, "start", lost_response)
             await service.tick()
-            # Admission metadata survives the host's dynamic-context ID rewrite.
+            # 收录元数据在主机动态-通体 ID 重写后幸存。
             messages = runs.threads[waiting["thread_id"]]["values"]["messages"]
             response_id = attempts[0]["input"]["messages"][0]["id"]
             position = next(i for i, message in enumerate(messages) if message.get("id") == response_id)
@@ -1263,8 +1263,8 @@ async def waiting_job(actions, service, runs, *, clarification=False):
     ],
 )
 async def test_a_clarification_answer_within_the_documented_bounds_is_accepted(plugin, answer):
-    # README: tasks and clarification answers accept up to 4,000 characters / 8,000 UTF-8 bytes,
-    # and the UI validates exactly those two bounds before submitting.
+    # README:任务和澄清答案接受最多4,000个字符/8,
+    # 000( UTF -8字节， UI 在提交前准确验证这两个界限。
     _, actions, service = plugin
     runs = Runs()
     team, sent = await waiting_job(actions, service, runs)
@@ -1311,7 +1311,7 @@ async def test_structured_response_keeps_the_utf8_json_byte_boundary(plugin, siz
     _, actions, service = plugin
     runs = Runs()
     team, sent = await waiting_job(actions, service, runs)
-    # The JSON object adds 12 bytes around its string value.
+    # 对象 JSON 在其字符串值周围添加了12个字节。
     answer = {"text": "漢" * 2660 + "a" * (size - 7980 - 12)}
     payload = {"team_id": team["id"], "job_id": sent["id"], "response": answer, "request_id": "answer"}
     if size > 8000:
@@ -1491,7 +1491,7 @@ async def test_owner_rotation_appends_new_owners_and_drops_cancelled_queues(plug
         admitted.append(owners[runs.starts[-1][0]])
         assert sum(run.status == "running" for run in runs.runs.values()) == 8
     assert admitted == (["alice", "late", "alice", "alice"] if cancel_waiting_owner else ["owner-8", "alice", "late", "alice"])
-    # With only Alice's backlog left, spare slots must remain usable.
+    # 只剩下爱丽丝的积压了空档必须保持可用
     for run in list(runs.runs.values()):
         if run.status == "running":
             runs.finish(run.run_id)
@@ -1536,7 +1536,7 @@ async def test_background_loop_keeps_cancelling_other_teams_while_one_call_stall
         await asyncio.wait_for(actions["cancel"]({"team_id": healthy["id"], "job_id": sent["id"]}, context(runs, "bob")), 2)
         await asyncio.wait_for(cancelled.wait(), 3)
         assert not release.is_set()
-        # Shutdown cancels and drains gated workers; it never needs the host gate.
+        # 关闭会取消和排出闸口工人。它从不需要东道主的大门。
         await asyncio.wait_for(service.stop(), 3)
         assert not service.workers and not service.in_flight
         assert not service.available and service.process_lock is None
@@ -1566,7 +1566,7 @@ async def test_overlapping_ticks_keep_pre_freeze_reservations_within_eight(plugi
     try:
         await asyncio.wait_for(entered.wait(), 3)
         await asyncio.wait_for(asyncio.gather(*(service.tick() for _ in range(3))), 2)
-        assert not runs.starts  # No input has frozen; reservations still own slots.
+        assert not runs.starts  # 没有输入被冻结。保留时间仍然占有。
     finally:
         release.set()
         await first
@@ -1608,7 +1608,7 @@ async def test_pending_resumes_wait_for_slots_and_cancel_without_admitting_an_an
     payload = {"team_id": parked["id"], "job_id": sent["id"], "response": {"approved": True}, "request_id": "answer"}
     await actions["resume"](payload, context(runs, "alice"))
     await service.tick()
-    assert len(runs.runs) == 9  # The finished interrupted run plus eight busy runs.
+    assert len(runs.runs) == 9  # 完成中断的跑加上8个忙跑。
     assert (await service.db("get", "alice", parked["id"]))["jobs"][0]["status"] == "resuming"
     await actions["cancel"]({"team_id": parked["id"], "job_id": sent["id"]}, context(runs, "alice"))
     await service.tick()
@@ -1631,7 +1631,7 @@ async def test_frozen_slots_survive_disconnection_and_service_restart(plugin, mo
     assert not service.handles and len(runs.starts) == 8
     replacement = Teams(service.store.path)
     healthy_runs = Runs()
-    # The real start loads the durable slot owners even before they reconnect.
+    # 真正的开始在持续槽所有者重新连接之前就加载他们。
     await replacement.start(None)
     try:
         healthy = await scheduling_team({"create": replacement.create}, healthy_runs, "bob", "Healthy")
@@ -1674,7 +1674,7 @@ async def test_receipts_for_a_shared_source_are_serialized_across_teams(plugin):
     receipts.sort(key=lambda entry: entry[0])
     first, later = receipts
     assert first[3]["id"] in runs.runs and later[3]["id"] not in runs.runs
-    assert later[3]["input"] is None  # No competing admission/checkpoint on the source.
+    assert later[3]["input"] is None  # 来源没有相互竞争的录取/检查点。
     runs.finish(first[3]["id"])
     await service.tick()
     await service.tick()
@@ -1847,7 +1847,7 @@ async def test_pending_projection_tracks_queue_wait_finish_and_requeue(plugin):
     await service.tick()
     waiting = (await service.db("scheduling_snapshots"))[key]["jobs"][0]
     assert waiting["status"] == "waiting_input" and waiting["input"] is not None
-    assert not service.charged(waiting)  # Keep the thread head, release the slot.
+    assert not service.charged(waiting)  # 保留会话头，放出槽。
     await actions["cancel"]({"team_id": team["id"], "job_id": sent["id"]}, context(runs))
     await service.tick()
     assert key not in await service.db("scheduling_snapshots")
@@ -1891,7 +1891,7 @@ def test_pending_projection_backfills_legacy_rows_and_uses_an_index(plugin, tmp_
     with closing(store.connection()) as db:
         plan = db.execute("EXPLAIN QUERY PLAN SELECT owner, id, data FROM teams WHERE has_pending_jobs=1 ORDER BY rowid").fetchall()
         assert any("teams_pending_jobs" in row[3] for row in plan)
-    # Reopening must use the projection instead of re-decoding legacy history.
+    # 重开必须使用投影来代替重解码后遗留历史。
     again = Store(path)
     assert again.scheduling_snapshots() == snapshots
 

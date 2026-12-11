@@ -54,11 +54,11 @@ def _escape_context_text(value: object) -> str:
 
 def _status_guidance(status: str, stop_reason: str | None = None, acceptance_verdict: AcceptanceVerdict | None = None) -> str:
     if stop_reason:
-        # A guardrail cap ended this run early (#3875 Phase 2): the status is
-        # still completed/failed, and ``stop_reason`` carries *why* it stopped
-        # (token_capped / turn_capped / loop_capped). The old contract surfaced
-        # this as a separate ``max_turns_reached`` status; the additive
-        # ``stop_reason`` field replaced it so v1 consumers keep working.
+        # 护卫车盖提前结束了这一运行#3875第二阶段:状态仍然完成/失败，
+        # ``stop_reason`` 携带*为什么停止 token_capped
+        # / turn_capped / loop_capped. 旧合同将它作
+        # 为单独的状态 ``max_turns_reached`` 浮出水面。添
+        # 加剂 ``stop_reason`` 场取代它，因此v1消费者继续工作。
         if status == "completed":
             return "hit a guardrail cap with a partial result; reuse the partial result, retry with a tighter scope, or raise the per-agent budget (max_turns / token_budget)"
         return "hit a guardrail cap with no usable result; retry with a tighter scope or raise the per-agent budget (max_turns / token_budget)"

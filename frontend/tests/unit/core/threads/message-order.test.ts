@@ -20,8 +20,8 @@ import {
 } from "@/core/threads/message-order";
 import type { RunMessage } from "@/core/threads/types";
 
-// mergeMessages is re-exported from hooks for compatibility; both names must
-// resolve to the same implementation.
+// mergeMessages 从钩子再出
+// 厂取相容。两个名字必须解决相同的执行。
 expect(mergeMessagesFromModule).toBe(mergeMessages);
 
 function msg(
@@ -80,8 +80,8 @@ test("messageIdentity collapses X and X__user and keys tools by tool_call_id", (
   expect(messageIdentity(msg("req-1__user", "human", "q"))).toBe(
     "message:req-1",
   );
-  // Only human copies collapse: a hidden system reminder legitimately reuses
-  // the original id and keeps its own identity.
+  // 只有人类复制品倒塌:隐藏系统提醒人们合
+  // 法地再用原始的ID,并保持自己的身份。
   expect(messageIdentity(msg("req-1", "system", "reminder"))).toBe(
     "message:req-1",
   );
@@ -143,9 +143,9 @@ test("live content refresh without seq preserves seq, run_id, and turn_duration"
 });
 
 test("hidden control copy never overwrites the visible human or its position", () => {
-  // DynamicContextMiddleware shape: hidden SystemMessage(id=X) plus the
-  // visible HumanMessage(id=X__user). One visible message survives, carrying
-  // the trusted position.
+  // DynamicContextMiddleware 生成隐藏的
+  // SystemMessage(id=X) 和可见的 HumanMessage
+  // (id=X__user)。处理后只保留一条带可信位置的可见消息。
   const hiddenControl = withKwargs(msg("req-1", "system", "reminder", 4), {
     hide_from_ui: true,
   });
@@ -158,8 +158,8 @@ test("hidden control copy never overwrites the visible human or its position", (
   );
 
   expect(idsOf(merged)).toEqual(["req-1__user"]);
-  // The surviving message is the visible human — never the hidden control —
-  // and the hidden reminder's earlier row does not drag it off its visible
+  // 幸存的信息是可见的人类——永远不隐藏的控
+  // 制——隐藏的提醒的更早行不会拖走它可见的。
   // position.
   expect(merged[0]!.type).toBe("human");
   expect(merged[0]!.additional_kwargs?.[MESSAGE_SEQ_KEY]).toBe(5);
@@ -251,10 +251,10 @@ test("two no-seq segments between known anchors keep their internal order", () =
 });
 
 test("repeated feed updates keep latest content at the earliest visible position", () => {
-  // Real feed shape for an identity persisted by several run events: the same
-  // message id occupies multiple rows. The backend resolves such an identity
-  // to its earliest feed position (get_message_seqs), so the visible copy
-  // must carry the newest content with the earliest seq.
+  // 身份的真实的feed形状由几个运行事件持续: 同一
+  // 消息id占据多行。 后端解决了这样的身份到最早的
+  // feed位置 get_message_seqs,
+  // 因此可见副本必须携带最新内容并有最早期的后继内容。
   const rows = [
     row("run-1", 1, msg("h1", "human", "question"), 0),
     row("run-1", 2, msg("a1", "ai", "first draft"), 1),
@@ -286,15 +286,15 @@ test("a hidden control row does not contribute the visible position", () => {
 
   expect(visible).toHaveLength(1);
   expect(visible[0]!.type).toBe("human");
-  // Earliest *visible* row wins; the hidden control copy at seq 2 must not
-  // pull the user message forward.
+  // Earlyest * 可见* 行胜。 隐藏
+  // 控制副本在后2 时不得将用户消息向前拉出。
   expect(visible[0]!.additional_kwargs?.[MESSAGE_SEQ_KEY]).toBe(5);
 });
 
 test("an established seq order is never reversed by a conflicting live order", () => {
   const history = [msg("h1", "human", "q", 1), msg("a1", "ai", "a", 2)];
-  // Live delivers the same identities in inverted order: the skeleton keeps
-  // the server-settled sequence.
+  // 活用倒序方式传递相同身份:
+  // 骨架保留服务器所定位的序列。
   const live = [msg("a1", "ai", "a", 2), msg("h1", "human", "q", 1)];
 
   expect(seqsOf(mergeMessages(history, live, []))).toEqual([1, 2]);
@@ -314,8 +314,8 @@ test("merging is idempotent and insensitive to duplicate redelivery order", () =
   expect(idsOf(twice)).toEqual(idsOf(once));
   expect(seqsOf(twice)).toEqual(seqsOf(once));
 
-  // The same deterministic information delivered in a different order
-  // converges to the same sequence (optimistic tail keeps arrival order).
+  // 以不同顺序发送的同一种定型信息会与同一
+  // 种顺序相汇合(乐观尾巴保持到来顺序).
   const reordered = mergeMessages(
     [...history].reverse(),
     [...live].reverse(),
@@ -337,9 +337,9 @@ test("mergeMessages never mutates its inputs", () => {
 });
 
 test("two compactions with a moving window keep visible identities and never revive superseded runs", () => {
-  // Turn 1 and 2 rendered; compaction 1 retains a tail; the page window moves;
-  // compaction 2 fires. Across both cycles every displayed identity survives
-  // in ascending seq order, and the superseded run's rows stay hidden.
+  // 转一和二转成。收缩 1 保留了尾部。页窗口会移动;
+  // 紧凑2起火。在两个周期中，每个显示的身
+  // 份都依次上升，被取代的跑道都隐藏在后面。
   const supersededRun = "run-old";
   const rows = [
     row(supersededRun, 1, msg("h-old", "human", "superseded question"), 0),
@@ -352,22 +352,22 @@ test("two compactions with a moving window keep visible identities and never rev
   const history = buildVisibleHistoryMessages(rows, new Set([supersededRun]));
   expect(idsOf(history)).toEqual(["h1", "a1", "h2", "a2"]);
 
-  // First compaction: live window keeps only the recent tail.
+  // 第一紧凑:活出窗口只保留了最近的尾巴。
   const firstLedger = mergeRenderedMessageLedger([], history);
   const firstCompactionLive = [msg("h2", "human", "q2"), msg("a2", "ai", "a2")];
   const afterFirst = mergeMessages(history, firstCompactionLive, []);
   expect(idsOf(afterFirst)).toEqual(["h1", "a1", "h2", "a2"]);
 
-  // The window moves: the refreshed page no longer reaches turn 1. The
-  // rendered ledger still anchors it.
+  // 窗口移动:刷新后页面不再能到达第
+  // 1个转弯，提供分类账仍然锁定它。
   const movedWindow = [msg("h2", "human", "q2", 5), msg("a2", "ai", "a2", 6)];
   const ledger = mergeRenderedMessageLedger(firstLedger, movedWindow);
-  // Second compaction removes everything again; the ledger plus the fresh
-  // window must still reconstruct the full visible conversation in order.
+  // 第二收缩再次去除所有东西。分类账外加新鲜的
+  // 窗口仍必须重建完整的可见对话，以保持有序。
   const afterSecond = mergeMessages(ledger, movedWindow, []);
   expect(idsOf(afterSecond)).toEqual(["h1", "a1", "h2", "a2"]);
   expect(seqsOf(afterSecond)).toEqual([3, 4, 5, 6]);
-  // Superseded rows never reappear, even though the ledger has seen them not.
+  // 被取代的行再也不会出现，尽管分类账上没有看到它们。
   expect(idsOf(afterSecond)).not.toContain("h-old");
   expect(idsOf(afterSecond)).not.toContain("a-old");
 });
@@ -376,7 +376,7 @@ test("bridge resolution never inherits positions across threads", () => {
   const historyB = [msg("hb", "human", "thread B question", 1)];
   const transientA = [msg("ha", "human", "thread A rescued", 7)];
 
-  // Wrong-thread bridge is rejected outright, seq or not.
+  // 错误的线条桥被直接拒绝， 或被取消。
   expect(
     resolveThreadTransientHistoryBridge(
       historyB,
@@ -417,11 +417,11 @@ test("dedupeMessagesByIdentity keeps the last visible copy per identity", () => 
 });
 
 test("a seq carried only by a hidden control copy still positions its visible twin", () => {
-  // Fallback path: no *visible* copy of the identity carries a seq, so the
-  // hidden control copy's valid seq is the only trustworthy position. Using
-  // it keeps the visible twin inside the skeleton instead of dropping it to
-  // the unpositioned tail; a visible copy with its own seq would win instead
-  // (covered by the hidden-control test above).
+  // 回退路径:没有 * 可见* 身份副本带有后
+  // 缀， 因此隐藏控制副本的有效后缀是唯一值得
+  // 信赖的位置。 使用它将可见的双子保留在骨架
+  // 内而不是丢入未定位的尾巴。 带有自有后缀的
+  // 可见副本会取胜(上面隐藏控制测试覆盖了)。
   const hiddenControl = withKwargs(msg("m1", "system", "control", 2), {
     hide_from_ui: true,
   });
@@ -494,8 +494,8 @@ test.each([2, 9])(
     const end = msg("old-end", "ai", "old answer", endSeq);
     const step = msg("step", "ai", "not rendered before compaction");
     const result = msg("result", "ai", "persisted result", 3);
-    // Compaction can capture these messages before React commits a frame,
-    // while canonical history still lacks both of them.
+    // 收缩可以在 React 下架前捕捉
+    // 到这些消息，而犬科历史仍然缺乏两者。
     const resolved = resolveTransientHistoryBridge(
       [start, end],
       [step, result],
@@ -505,7 +505,7 @@ test.each([2, 9])(
 
     expect(resolved).toEqual(expected);
     expect(mergeMessages(resolved, [], [])).toEqual(expected);
-    // Once history catches up, canonical content wins without duplicates.
+    // 一旦历史赶上， 犬科内容获胜没有重复。
     expect(resolveTransientHistoryBridge(expected, [step, result])).toBe(
       expected,
     );
@@ -546,8 +546,8 @@ test.each(["before", "after"] as const)(
 );
 
 test("reconcile anchors a re-persisted message at its earliest seq", () => {
-  // Same run, same message id, re-persisted under a later journal seq while
-  // the older row only survives in the retained snapshot.
+  // 同样的跑步，相同的消息id,在后期的日记下
+  // 被再活化了，而更老一行只活在所保留的快照中。
   const previousRows = [row("r1", 95, msg("m1", "ai", "partial"))];
   const currentRows = [row("r1", 130, msg("m1", "ai", "final"))];
 
@@ -558,10 +558,10 @@ test("reconcile anchors a re-persisted message at its earliest seq", () => {
   );
 
   expect(reconciled).toHaveLength(1);
-  // earliest-seq-wins: the re-persisted update must not push the message
-  // towards the tail of the thread.
+  // 最早的seq-wins:重
+  // 覆更新不得将消息推向会话尾。
   expect(reconciled[0]!.seq).toBe(95);
-  // content converges to the newest copy.
+  // 内容与最新副本相汇合。
   expect(reconciled[0]!.content).toBe(currentRows[0]!.content);
 
   const visible = buildVisibleHistoryMessages(reconciled, new Set());
@@ -653,7 +653,7 @@ test("reconcile sorts re-anchored rows and preserves a stable retained snapshot"
       (entry) => entry.content,
     ),
   ).toEqual(["final", "middle"]);
-  // Compare the sorted rows before taking the stable-output shortcut.
+  // 在取出稳定输出快捷键之前， 比较排序的行。
   expect(reconcileThreadHistoryRows(reconciled, currentRows, false)).toBe(
     reconciled,
   );

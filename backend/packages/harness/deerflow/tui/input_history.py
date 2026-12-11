@@ -14,7 +14,7 @@ class InputHistory:
     def __init__(self, entries: list[str] | None = None, limit: int = DEFAULT_LIMIT) -> None:
         self._limit = max(1, limit)
         self._entries: list[str] = list(entries or [])[-self._limit :]
-        self._cursor: int | None = None  # None => not navigating
+        self._cursor: int | None = None  # None 表示没有导航动作
         self._draft: str = ""
 
     def entries(self) -> list[str]:

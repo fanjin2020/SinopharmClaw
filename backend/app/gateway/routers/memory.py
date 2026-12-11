@@ -333,12 +333,12 @@ async def reload_memory(request: Request, agent_name: str | None = None) -> Memo
             **scope_kwargs,
         )
     except NotImplementedError:
-        # Non-DeerMem backends have no reload concept; fall back to get_memory
-        # (read-only refresh, so degrading is safe and still useful -- vs fact
-        # CRUD writes, which fail loud at 501 since silently no-op'ing a write
-        # would hide data loss). If get_memory is also unsupported (a minimal
-        # backend with no full doc), surface 501 rather than a raw 500: reads
-        # degrade only when there is a doc to degrade to.
+        # 非 DeerMem 后端没有再装入的概念。倒回 get_memory
+        # 只读后端刷新，所以贬低是安全的，仍然有用——事实
+        # CRUD,它会在501时响亮地失败，因为默默地不动一出会隐
+        # 藏数据丢失。 如果 get_memory 也是不支持的(一个
+        # 没有完整文件的最低限度后端),表面501而不是生500:读了
+        # 只有在有医生可以降解时才能降解。
         memory_data = await _get_memory_or_501(
             manager,
             user_id,
@@ -415,7 +415,7 @@ async def create_memory_fact_endpoint(body: FactCreateRequest, request: Request,
         raise HTTPException(status_code=500, detail="Failed to create memory fact.") from exc
 
     if fact_id is None:
-        # The configured max_facts policy evicted the new fact; it was not stored.
+        # 配置的 max_facts 政策将新事实赶走，没有保存。
         raise HTTPException(status_code=409, detail="Fact was not stored because the configured memory.max_facts capacity policy evicted it")
     return MemoryResponse(**memory_data)
 

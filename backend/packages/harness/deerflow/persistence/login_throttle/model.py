@@ -16,8 +16,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from deerflow.persistence.base import Base
 
-#: Longest row key. IPv6 fits in 45 characters; a trusted proxy may forward a
-#: longer ``X-Real-IP`` and the store truncates it to this length.
+#:最长行键。 IPv6能符合45个字符。一个可信任的代理可以转发一
+#个:更长 ``X-Real-IP``,而存储会将其缩短到这个长度。
 LOGIN_THROTTLE_IP_LENGTH = 255
 
 
@@ -26,14 +26,14 @@ class LoginThrottleRow(Base):
 
     ip: Mapped[str] = mapped_column(String(LOGIN_THROTTLE_IP_LENGTH), nullable=False)
     fail_count: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Epoch seconds the lock started; NULL while the IP is only counting.
+    # Epoch秒锁开始。 NULL 而 IP 仅仅是在计数。
     locked_at: Mapped[float | None] = mapped_column(Double, nullable=True)
-    # Sentence committed for the lock (follows the live policy while active).
+    # 锁定时的刑期(在活动时遵循直播政策).
     lock_duration_seconds: Mapped[float | None] = mapped_column(Double, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
 
     __table_args__ = (
         PrimaryKeyConstraint("ip", name="pk_login_throttle"),
-        # Serves the sweep's stale-counter predicate (``locked_at IS NULL AND updated_at <= cutoff``).
+        # 服务于扫荡的"Stale-counter"上游 ``locked_at IS NULL AND updated_at <= cutoff``.
         Index("ix_login_throttle_updated_at", "updated_at"),
     )

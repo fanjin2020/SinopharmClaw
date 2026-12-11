@@ -281,7 +281,7 @@ class TestAioSandboxEnvInjection:
         sandbox._client.bash.exec.assert_called_once()
         _, kwargs = sandbox._client.bash.exec.call_args
         assert kwargs["env"] == {"TOK": "secret-v"}
-        # Secret must NOT be smuggled into the command string (audit / ps safety).
+        # 秘密 NOT 必须被偷运入命令串(审计/ps安全性).
         assert "secret-v" not in kwargs["command"]
         sandbox._client.shell.exec_command.assert_not_called()
         assert "hello" in out
@@ -588,8 +588,8 @@ class TestEnvPolicy:
             "MY_SERVICE_CREDENTIAL",
             "api_key",
             "Some_Token_Here",
-            # Connection-string credentials (no KEY/SECRET/TOKEN substring) — these
-            # routinely embed a password, e.g. postgresql://user:pw@host/db.
+            # 连接-字符串凭据(no KEY / SECRET / TOKEN 子字符串) ——这些
+            # 通常会嵌入密码， e.g. postgresql: //user:pw@host/db.
             "DATABASE_URL",
             "REDIS_URL",
             "MONGODB_URI",
@@ -598,37 +598,37 @@ class TestEnvPolicy:
             "POSTGRES_DSN",
             "CONN_STR",
             "GH_PAT",
-            # Password vars for services whose connection strings are already blocked
-            # above. These carry no KEY/SECRET/TOKEN/PASSWORD/PASSWD substring, and a
-            # blanket ``*PWD*`` / ``*AUTH*`` pattern would strip benign vars (``PWD``,
-            # ``OLDPWD``), so they need exact entries.
-            "MYSQL_PWD",  # read directly by mysql / libmysqlclient
-            "REDISCLI_AUTH",  # read directly by redis-cli
+            # 连接字符串已经在上面被封堵的服务的密码 vars。 这些密码没有
+            # KEY/SECRET/TOKEN/PASSWORD/PASSWD 下弦和
+            # 被子 ``*PWD*`` / ``*AUTH*`` 模式将剥去良性黄
+            # 花(``PWD``, ``OLDPWD``),所以他们需要准确的条目。
+            "MYSQL_PWD",  # 直接由 mysql / libmysql 客户端读取
+            "REDISCLI_AUTH",  # 直接由 redis- cli 读取
             "REDIS_AUTH",
-            # Abbreviated ``_PASS`` password vars: value-bearing plaintext passwords
-            # that the full-spelling ``*PASSWORD*`` / ``*PASSWD*`` patterns miss.
+            # 缩写 ``_PASS`` 口令 vars:含有值的平正文字密码，全拼音
+            # ``*PASSWORD*`` / ``*PASSWD*`` 模式错失。
             "DB_PASS",
             "SMTP_PASS",
             "MYSQL_PASS",
             "REDIS_PASS",
             "FTP_PASS",
             "MAIL_PASS",
-            # Postgres file-based credential sources read by libpq/psql with no flag,
-            # the direct analog of MYSQL_PWD/REDISCLI_AUTH above. PGPASSFILE names a
-            # .pgpass (host:port:db:user:password); PGSERVICEFILE names a
-            # pg_service.conf that may carry a password field.
+            # libpq 和 psql 可从文件读取 PostgreSQL 凭
+            # 据。PGPASSFILE 指向 .pgpass，格式是
+            # host:port:db:user:password。PGSERVICEFILE
+            # 指向 pg_service.conf，也可能包含密码字段。
             "PGPASSFILE",
             "PGSERVICEFILE",
-            # Credential *helpers*: each names a program that dispenses a credential
-            # on demand. Inheriting the pointer is the same leak class as inheriting
-            # the value, so ``*PASS*`` scrubbing them is intended. Pinned here so the
-            # behaviour is a deliberate decision rather than a side effect of the
-            # pattern's shape.
+            # 证书 * 帮助者 *: 每个程序的名称都指
+            # 定一个按要求发放证书的程序。 继承指针与继
+            # 承值相同， 所以 ``*PASS*`` 是
+            # 要擦除的。 将行为固定在这里， 这样它就是
+            # 一种故意的决定， 而不是图案形状的副作用。
             "GIT_ASKPASS",
             "SSH_ASKPASS",
             "SUDO_ASKPASS",
-            # ssh-agent socket: a credential pointer like the ASKPASS helpers —
-            # inheriting it lets the sandbox sign with every key the agent holds.
+            # ssh-agent socket:像 ASKPASS 帮助者
+            # 那样的证书指针——继承它让沙箱用智能体持有的每把钥匙来签名。
             "SSH_AUTH_SOCK",
         ],
     )
@@ -652,8 +652,8 @@ class TestEnvPolicy:
             "VIRTUAL_ENV",
             "PYTHONPATH",
             "DEERFLOW_PLAIN_VAR",
-            # Not a blanket *URL* block: a benign service URL a skill may legitimately
-            # read is not treated as a credential.
+            # 而不是毯子 * URL *块: 良性服务
+            # URL 一种技能可以合法地被读取，不被视为证书。
             "NEXT_PUBLIC_BASE_URL",
             "SERVICE_ENDPOINT",
         ],
@@ -683,14 +683,14 @@ class TestEnvPolicy:
         from deerflow.sandbox.env_policy import build_sandbox_env
 
         monkeypatch.setenv("MYSQL_URL", "mysql://user:pw@host/db")
-        monkeypatch.setenv("PWD", "/repo")  # POSIX hosts set PWD themselves; plant it so the survival check runs on Windows too
+        monkeypatch.setenv("PWD", "/repo")  # POSIX 主机本身设定 PWD; 植入它， 从而生存检查也在Windows上运行
         monkeypatch.setenv("MYSQL_PWD", "prod-db-password")
         monkeypatch.setenv("REDISCLI_AUTH", "prod-redis-auth")
         env = build_sandbox_env()
         assert "MYSQL_URL" not in env
         assert "MYSQL_PWD" not in env
         assert "REDISCLI_AUTH" not in env
-        assert env.get("PWD")  # the working directory must survive the added entries
+        assert env.get("PWD")  # 工作目录必须幸存到添加的条目中
 
     def test_injection_still_wins_for_the_newly_blocked_names(self, monkeypatch):
         """``required-secrets`` stays the escape hatch for the names added here.
@@ -710,10 +710,10 @@ class TestEnvPolicy:
         monkeypatch.setenv("OPENAI_API_KEY", "platform-key-should-vanish")
         monkeypatch.setenv("HARMLESS_PLAIN", "ok")
         env = build_sandbox_env(injected={"SCOPED_TOKEN": "v"})
-        assert "OPENAI_API_KEY" not in env  # platform secret scrubbed
-        assert env.get("HARMLESS_PLAIN") == "ok"  # benign preserved
-        assert env.get("SCOPED_TOKEN") == "v"  # injected layered on top
-        assert env.get("PATH")  # core var preserved
+        assert "OPENAI_API_KEY" not in env  # 平台被秘密洗涤
+        assert env.get("HARMLESS_PLAIN") == "ok"  # 保护良好
+        assert env.get("SCOPED_TOKEN") == "v"  # 上层注入
+        assert env.get("PATH")  # 核心 var 保存完好
 
     def test_build_sandbox_env_none_injection_still_scrubs(self, monkeypatch):
         from deerflow.sandbox.env_policy import build_sandbox_env
@@ -772,9 +772,9 @@ class TestRequiredSecretsParsing:
         from deerflow.skills.parser import parse_skill_file
         from deerflow.skills.types import SkillCategory
 
-        # The required duplicate comes *after* an optional one: the secret must
-        # still be required, otherwise a caller that omits it never gets a
-        # missing-secret diagnostic (issue #7568).
+        # 需要的重复是*在*可选的:仍需要保密，
+        # 否则，不须保密的呼叫者就永远不会得到
+        # 一个不保密的诊断(问题#7568)。
         skill_file = self._write_skill(
             tmp_path,
             "name: erp-report\ndescription: d\nrequired-secrets:\n  - name: ERP_TOKEN\n    optional: true\n  - ERP_TOKEN\n  - name: OTHER_TOKEN\n    optional: true",
@@ -829,9 +829,9 @@ class TestRequiredSecretsParsing:
         from deerflow.skills.parser import parse_required_secrets
         from deerflow.skills.validation import validate_skill_frontmatter_text
 
-        # Export gates on this validation rule before it reads `optional`, which
-        # is why a malformed declaration is refused there instead of being
-        # coerced into optional=True; installation applies the same rule.
+        # 在这项验证规则上出口大门，然后才写 `optional`,
+        # 这就是为什么在那里拒绝错误的申报，而不是
+        # 被胁迫成为可选= True;安装适用同样的规则。
         content = f"---\nname: erp-report\ndescription: d\nrequired-secrets:\n  - name: ERP_TOKEN\n    optional: {value}\n---\n"
         valid, message, _ = validate_skill_frontmatter_text(content)
         assert valid is False
@@ -850,8 +850,8 @@ class TestRequiredSecretsParsing:
             'name: erp-report\ndescription: d\nrequired-secrets:\n  - "bad name!"\n  - GOOD_TOKEN',
         )
         skill = parse_skill_file(skill_file, SkillCategory.CUSTOM)
-        # The malformed entry is dropped; the valid one survives — one bad
-        # declaration must not nuke the whole skill.
+        # 错误的入场被放弃。有效的入场机会得以存在——
+        # 一个错误的出场机会不能使整个技能被核弹所击退。
         assert [s.name for s in skill.required_secrets] == ["GOOD_TOKEN"]
 
 
@@ -863,8 +863,8 @@ class TestSecretCarrier:
 
         config = build_run_config("thread-1", {"context": {"secrets": {"ERP_TOKEN": "v"}}}, None)
         assert config["context"]["secrets"] == {"ERP_TOKEN": "v"}
-        # Secrets must never be mirrored into configurable (which legacy readers
-        # and some trace backends surface).
+        # 秘密永远不能被镜像成可塑(它留
+        # 下了读者和一些追踪后端的表面).
         assert "secrets" not in config.get("configurable", {})
 
     def test_runtime_context_carries_secrets(self):
@@ -997,7 +997,7 @@ class TestActivationBindsSecrets:
         skill = _make_secret_skill(tmp_path, "erp-report", [SecretRequirement("ERP_TOKEN")])
         context = {"secrets": {"ERP_TOKEN": "tok-123", "UNUSED": "x"}}
         self._activate(tmp_path, monkeypatch, skill, context)
-        # Only the declared secret is injected — not the whole secrets bag.
+        # 只有宣布的秘密被注入——而不是整个秘密包。
         assert read_active_secrets(context) == {"ERP_TOKEN": "tok-123"}
 
     def test_skill_without_declaration_gets_no_injection(self, tmp_path, monkeypatch):
@@ -1012,7 +1012,7 @@ class TestActivationBindsSecrets:
         from deerflow.runtime.secret_context import read_active_secrets
 
         skill = _make_secret_skill(tmp_path, "erp-report", [SecretRequirement("ERP_TOKEN")])
-        context = {"secrets": {}}  # caller provided none
+        context = {"secrets": {}}  # 调用者未提供
         self._activate(tmp_path, monkeypatch, skill, context)
         assert read_active_secrets(context) == {}
 
@@ -1031,9 +1031,9 @@ class TestActivationBindsSecrets:
         self._activate(tmp_path, monkeypatch, skill, context)
 
         injected = read_active_secrets(context)
-        assert injected == {"MEMOS_API_KEY": "caller-per-user-key"}  # caller's value injected
+        assert injected == {"MEMOS_API_KEY": "caller-per-user-key"}  # 已输入呼叫者的值
 
-        # The subprocess env gets the caller's value; the host's value is scrubbed.
+        # 子进程内存获得呼叫器的值。主机的值被擦除。
         env = build_sandbox_env(injected)
         assert env["MEMOS_API_KEY"] == "caller-per-user-key"
         assert "host-shared-key-MUST-NOT-LEAK" not in str(env.values())
@@ -1074,14 +1074,14 @@ class TestActivationBindsSecrets:
             state={"messages": []},
             runtime=SimpleNamespace(context=context),
         )
-        # The sanitizer loads enabled skills during wrap, so keep a stub app config
-        # in place for the whole composed call.
+        # 消毒器的负载在包装时启用了技能，因此要为整
+        # 组编组的调用保持一个 stub App配置。
         set_app_config(AppConfig.model_validate({"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}))
         try:
             sanitizer = InputSanitizationMiddleware()
             skill_mw = SkillActivationMiddleware(slash_source_owner_token=_SLASH_SOURCE_OWNER_TOKEN)
 
-            # Compose in real order: sanitizer (outer) -> skill activation (inner) -> model.
+            # Compose 以正序:消毒器 (外出) - >技能活化(内出) - >模型。
             def skill_layer(req):
                 return skill_mw.wrap_model_call(req, lambda r: AIMessage(content="ok"))
 
@@ -1152,7 +1152,7 @@ class TestActivationBindsSecrets:
         )
         monkeypatch.setattr(mw, "get_or_new_skill_storage", lambda **kwargs: storage)
 
-        # Turn 1: caller supplies ERP_TOKEN → injected.
+        # 转一:呼叫器用品 ERP_TOKEN _注射。
         context = {"secrets": {"ERP_TOKEN": "tok-1"}}
         mw_inst = SkillActivationMiddleware(slash_source_owner_token=_SLASH_SOURCE_OWNER_TOKEN)
         mw_inst.wrap_model_call(
@@ -1166,7 +1166,7 @@ class TestActivationBindsSecrets:
         )
         assert read_active_secrets(context) == {"ERP_TOKEN": "tok-1"}
 
-        # Turn 2: caller omits ERP_TOKEN → prior value cleared, set empty (not stale).
+        # 转二:呼叫者省略 ERP_TOKEN ~ 先前的数值已清除，设置为空(不是 stale).
         context2 = {"secrets": {}}
         mw_inst.wrap_model_call(
             ModelRequest(
@@ -1356,13 +1356,13 @@ class TestInContextBindsSecrets:
         secret — matching is by exact container path, never by name."""
         from deerflow.runtime.secret_context import read_active_secrets
 
-        # Registry exposes only the custom foo (name de-dup, custom wins); the
-        # model read the public foo, whose path differs.
+        # 注册只披露自定义 foo(名称去dup,自定
+        # 义取胜);模型读取公定义 foo,其路径不同。
         custom_foo = _make_secret_skill(tmp_path, "foo", [SecretRequirement("ERP_TOKEN")])
         context = {"secrets": {"ERP_TOKEN": "tok-123"}}
         entry = {
             "name": "foo",
-            "path": "/mnt/skills/public/foo/SKILL.md",  # the PUBLIC one the model actually read
+            "path": "/mnt/skills/public/foo/SKILL.md",  # 模型实际读取的 PUBLIC 1
             "description": "d",
             "loaded_at": 0,
         }
@@ -1409,7 +1409,7 @@ class TestInContextBindsSecrets:
         changes = bind_calls[0].kwargs["changes"]
         assert changes["skills"] == ["erp-report"]
         assert changes["secrets"] == ["ERP_TOKEN"]
-        # Values must never reach the audit journal.
+        # 绝不能将价值送到审计日记。
         assert "tok-secret-value" not in str(bind_calls[0])
 
     def test_binding_audit_failure_warns_without_breaking_binding(self, tmp_path, monkeypatch, caplog):
@@ -1443,9 +1443,9 @@ class TestInContextBindsSecrets:
         mw_inst = self._run_call(tmp_path, monkeypatch, [skill], context=context, message="/erp-report go")
         assert read_active_secrets(context) == {"ERP_TOKEN": "tok-123"}
 
-        # Later model call in the SAME run (same context object): no slash in the
-        # latest message, skill never entered skill_context (slash injects the
-        # body directly, no read_file happens).
+        # 后来的型号调用在 SAME 跑中(同上下文对象):最新
+        # 消息中没有斜线，技能从未入入 skill_context
+        # (斜线直接注入身体，不 read_file 发生).
         self._run_call(tmp_path, monkeypatch, [skill], context=context, message="tool loop continues", middleware=mw_inst)
         assert read_active_secrets(context) == {"ERP_TOKEN": "tok-123"}
 
@@ -1562,9 +1562,9 @@ class TestBashToolInjectsActiveSecrets:
             patch.object(tools_mod, "validate_local_bash_command_paths", return_value=None),
             patch.object(tools_mod, "replace_virtual_paths_in_command", side_effect=lambda command, td: command),
             patch.object(tools_mod, "_apply_cwd_prefix", side_effect=lambda command, td: command),
-            # Pinned so the assertion below does not depend on the host OS:
-            # the Windows local sandbox publishes the id through ``env`` rather
-            # than the command string (#3919).
+            # 以下列说法为主机 OS:
+            # Windows 本地沙箱发布id通过
+            # ``env`` 而不是命令字符串 #3919.
             patch.object(tools_mod, "_is_windows", return_value=False),
             patch("deerflow.config.app_config.get_app_config", return_value=fake_cfg),
         ):
@@ -1696,18 +1696,18 @@ class TestLeakSurfaces:
         return context, captured["messages"], journal_records
 
     def test_prompt_surface_has_no_secret(self, tmp_path, monkeypatch):
-        # The injected activation message (the only thing added to the prompt /
-        # checkpointed messages) must not contain the secret value.
+        # 被注入的活化消息(即时/检查消息
+        # 中唯一添加的东西)不得包含密件值。
         _, messages, _ = self._activate_with_secret(tmp_path, monkeypatch)
         for m in messages:
             assert _SECRET not in str(m.content)
 
     def test_checkpoint_surface_separation(self, tmp_path, monkeypatch):
-        # Secrets live on runtime.context, never in the graph state that gets
-        # checkpointed (messages/state).
+        # 秘密在 runtime.context 上直
+        # 播，从未在被检查的图态(消息/状态)下进行。
         context, messages, _ = self._activate_with_secret(tmp_path, monkeypatch)
-        assert context["secrets"]["ERP_TOKEN"] == _SECRET  # present in context...
-        assert _SECRET not in str([m.content for m in messages])  # ...not in state
+        assert context["secrets"]["ERP_TOKEN"] == _SECRET  # 以上下文显示...
+        assert _SECRET not in str([m.content for m in messages])  # ...没有状态
 
     def test_audit_surface_has_no_secret(self, tmp_path, monkeypatch):
         _, _, journal_records = self._activate_with_secret(tmp_path, monkeypatch)
@@ -1721,7 +1721,7 @@ class TestLeakSurfaces:
         config = {"context": {"secrets": {"ERP_TOKEN": _SECRET}}, "metadata": {}}
         meta.inject_langfuse_metadata(config, thread_id="t", user_id="u", model_name="m")
         assert _SECRET not in str(config["metadata"])
-        # And secrets were never mirrored into configurable.
+        # 秘密从未被映射成可以想象的
         assert _SECRET not in str(config.get("configurable", {}))
 
     def test_redact_helper_strips_secret_keys(self):
@@ -1747,9 +1747,9 @@ class TestLeakSurfaces:
         assert _SECRET not in str(redacted)
 
     def test_redact_config_secrets_strips_from_persisted_config(self):
-        # The run-record persistence + run API echo the raw request config; the
-        # stored/echoed copy must not carry secrets (verifier blocker), while the
-        # live config used to drive the run keeps them.
+        # 运行记录的持久性+运行 API 与原始请求配置
+        # 相呼应。存储/处理的复制件不得携带秘密(验证器
+        # 阻断器),而用于驱动运行的活配置则保留了它们。
         from deerflow.runtime.secret_context import SKILL_TOOL_POLICY_DECISION_CONTEXT_KEY, redact_config_secrets
 
         config = {
@@ -1779,7 +1779,7 @@ class TestLeakSurfaces:
         assert redacted["context"]["model_name"] == "m"
         assert "secrets" not in redacted["context"]
         assert SKILL_TOOL_POLICY_DECISION_CONTEXT_KEY not in redacted["context"]
-        # Original is untouched (live config still has secrets).
+        # 原始内容未被触及( live config 仍然有秘密)。
         assert config["context"]["secrets"] == {
             "ERP_TOKEN": _SECRET,
             "nested": {"secondary": _SECRET},
@@ -1806,12 +1806,12 @@ class TestLeakSurfaces:
         mask skips it."""
         from deerflow.sandbox.tools import mask_secret_values
 
-        # A short value must not be replaced everywhere in the output.
+        # 产出中不应到处替换一个短数值。
         out = "exit code: 42\nrows: 42\n"
         masked = mask_secret_values(out, {"REGION": "42"})
-        assert masked == out  # unchanged — short value left intact
+        assert masked == out  # 不变——价值未变
 
-        # A long value is still redacted as before.
+        # 长的值仍然像以前一样被修改。
         long_secret = "sk-erp-long-enough-token-value"
         masked_long = mask_secret_values(f"token={long_secret}", {"ERP_TOKEN": long_secret})
         assert long_secret not in masked_long
@@ -1831,7 +1831,7 @@ class TestEndToEndRealSubprocess:
         from deerflow.runtime.secret_context import read_active_secrets
         from deerflow.sandbox.tools import mask_secret_values
 
-        # 1. Activate a skill that declares ERP_TOKEN; caller supplies it in context.secrets.
+        # 1. 启动一种宣布 ERP_TOKEN 的技巧。呼叫者在 context.secrets 中提供。
         skill = _make_secret_skill(tmp_path, "erp-report", [SecretRequirement("ERP_TOKEN")])
         storage = SimpleNamespace(
             load_skills=lambda *, enabled_only: [skill],
@@ -1839,7 +1839,7 @@ class TestEndToEndRealSubprocess:
             get_skills_root_path=lambda: tmp_path,
         )
         monkeypatch.setattr(mw, "get_or_new_skill_storage", lambda **kwargs: storage)
-        # A platform secret is present on the host and must NOT leak to the subprocess.
+        # 主机上存在一个平台秘密，必须 NOT 向子进程泄露。
         monkeypatch.setenv("OPENAI_API_KEY", "sk-host-platform-secret")
         context = {"secrets": {"ERP_TOKEN": _SECRET}}
         request = ModelRequest(
@@ -1852,7 +1852,7 @@ class TestEndToEndRealSubprocess:
         injected = read_active_secrets(context)
         assert injected == {"ERP_TOKEN": _SECRET}
 
-        # 2. A REAL LocalSandbox runs a script that writes the token to a file and echoes it.
+        # 2. A REAL LocalSandbox 运行一个将符号写入文件并回放的脚本。
         out_file = tmp_path / "token.txt"
         sandbox = LocalSandbox(id="local")
         raw = sandbox.execute_command(
@@ -1860,14 +1860,14 @@ class TestEndToEndRealSubprocess:
             env=injected,
         )
 
-        # 3. The skill genuinely received the token via env (file written by the subprocess).
+        # 3. 技能通过env(由子进程所编写的文件)真正收到符号。
         assert out_file.read_text() == _SECRET
-        # 4. Platform secret was scrubbed — not available to the script.
+        # 4. 平台秘密被洗刷——剧本没有。
         assert "sk-host-platform-secret" not in raw
-        # 5. Stdout masking redacts the echoed token before it would re-enter context.
+        # 5. 硬币蒙面会重新输入上下文之前重现回放的符号
         masked = mask_secret_values(raw, injected)
         assert _SECRET not in masked
 
-        # 6. Per-call scope: a later command without injection cannot see the token.
+        # 6. 逐个呼叫范围:一个没有注射的后继命令无法看到指使符。
         leaked = sandbox.execute_command("echo [$ERP_TOKEN]")
         assert _SECRET not in leaked

@@ -10,7 +10,7 @@ const CURRENT_HREF = "https://deerflow.example/workspace/chats/thread-1";
 const BASE_ELEMENT =
   '<base href="https://deerflow.example/api/threads/thread-1/artifacts/report/">';
 
-// Textarea/title RCDATA is checked in a real browser: happy-dom misparses it here.
+// 文本区/标题 RCDATA 在真实浏览器中检查: 快乐度错位到这里。
 test("skips DOM construction when HTML contains no base text", () => {
   const html = `<!doctype html><html><head></head><body>${"<p>Report</p>".repeat(1024)}<img src="chart.png"></body></html>`;
   const createElement = rs.spyOn(document, "createElement");
@@ -88,8 +88,8 @@ test("preserves existing head elements when injecting scroll restoration", () =>
 });
 
 test("does not mistake <header> for <head> when injecting the base href", () => {
-  // Agent-generated fragments often have no <head> but open with <header>;
-  // the base must then be prepended so assets before the tag resolve too.
+  // 代理产生的碎片往往没有 " 头 ",而是用 " 头 " 打开;
+  // 底部必须准备好，所以在标记解决之前资产也得解决
   const html =
     '<img src="logo.png"><header class="top">Report</header><main>content</main>';
 

@@ -6,22 +6,22 @@ import { GatewayOfflineBanner } from "./gateway-offline-banner";
 
 interface GatewayOfflineFallbackProps {
   /**
-   * When true, this component renders its own banner. The workspace layout
-   * sets this to false because WorkspaceContent already mounts the banner
-   * inside its sidebar layout. The (auth) layout sets it to true because
-   * its plain children have no banner of their own.
+   * 当 true, 此组件会成为自己的旗帜。 工作空间布局将
+   * 它设置为 false, 因为 WorkspaceContent
+   * 已经将旗帜挂在了它的侧边栏布局中。 (auth)
+   * 布局将它设置为 true, 因为其平地儿童没有自己的旗帜。
    */
   renderBanner?: boolean;
   children?: React.ReactNode;
 }
 
 /**
- * Shared fallback shown by both the workspace and (auth) layouts when the
- * server-side auth probe could not reach the gateway. Wraps the children
- * with an AuthProvider so the banner's probe / logout / refresh hooks work
- * — fixing the `(auth)/layout.tsx` lockup where the bare static HTML had
- * no AuthProvider / QueryClientProvider and the user could not recover
- * without a manual reload.
+ * 共享回退，由工作空间和(自动)布局显示，服务器侧方的认证探测器无法
+ * 到达网关。 将孩子们用 AuthProvider 包住，因此横幅的
+ * 探测器/登出/刷新钩子工作——修复了 `(auth)/layout.tsx`
+ * 锁，其中赤裸的静态 HTML 有 AuthProvider
+ * / QueryClientProvider,用户无法恢复。
+ * 无需手动重新装入。
  */
 export function GatewayOfflineFallback({
   renderBanner = false,

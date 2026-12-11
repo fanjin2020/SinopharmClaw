@@ -22,7 +22,7 @@ from typing import Literal
 from .message_format import format_tool_detail, format_tool_result, summarize_tool_title
 
 # --------------------------------------------------------------------------- #
-# Rows — the immutable units the transcript is built from.
+# 行——记录稿从来就编成的不可改变单元。
 # --------------------------------------------------------------------------- #
 
 
@@ -62,7 +62,7 @@ Row = UserRow | AssistantRow | ToolRow | SystemRow
 
 
 # --------------------------------------------------------------------------- #
-# Actions — the only ways the state can change.
+# 行动——国家唯一能够改变的方法。
 # --------------------------------------------------------------------------- #
 
 
@@ -137,17 +137,17 @@ class ViewState:
     streaming: bool = False
     usage: dict | None = None
     title: str | None = None
-    # Id of the message currently being generated this turn. Only this row renders
-    # as plain text while streaming; everything else (history) stays Markdown.
+    # 正在生成的消息的 Id。 只有此行在流出时会像纯文本一
+    # 样进行。 其他所有( 历史) 都保留 Markdown。
     streaming_id: str | None = None
-    # Row index of the *anonymous* (empty-id) assistant row receiving deltas this
-    # turn, if any. A genuine id is a reliable cross-chunk key (see
-    # `_apply_assistant_delta`'s whole-transcript id scan), but an empty id ("" —
-    # see `runtime._as_str`) is shared by every id-less chunk from every turn, so
-    # it cannot be matched the same way: scanning for `row.id == ""` would fold a
-    # brand new turn's text into whatever earlier turn's row happened to be
-    # id-less too. This index instead pins "this turn's" anonymous row by
-    # position, reset alongside `streaming_id` at the start/end of every turn.
+    # *匿名 * (空) 助理行的行索引接收三角洲的这个转折，如果有的
+    # 话。真指是可靠的跨圆键(见 `_apply_assistant_delta`
+    # 的全通标码 id 扫描),但空指("-见
+    # `runtime._as_str` )由每个转折的无位码块共享，所以无法
+    # 用同样的方式匹配:扫描 `row.id == ""` 将折叠一个
+    # 全新的文本转换为任何早先的转换的行， 也恰好是 id-
+    # 无。 这个索引将“ 此转换” 匿名行按位置标出，
+    # 在每转的起/起止处重置 `streaming_id`。
     streaming_anonymous_row_index: int | None = None
 
 
@@ -171,7 +171,7 @@ def reduce(state: ViewState, action: Action) -> ViewState:
         return _append(state, UserRow(text=action.text))
 
     if isinstance(action, RunStarted):
-        # New turn: no message is actively streaming until its first delta.
+        # 新转会:直到第一个三角洲，没有消息积极流出。
         return replace(state, streaming=True, streaming_id=None, streaming_anonymous_row_index=None)
 
     if isinstance(action, RunEnded):
@@ -234,9 +234,9 @@ def _apply_assistant_delta(state: ViewState, action: AssistantDelta) -> ViewStat
 
     rows = list(state.rows)
     for i, row in enumerate(rows):
-        # ``not row.error``: error rows are appended without an id, so they never
-        # match here anyway — the guard is belt-and-suspenders to keep an error
-        # row from being merged into if a future change ever gives it an id.
+        # ``not row.error``:错误行被附加而无ID,
+        # 所以它们无论如何从此就永远不匹配——警卫是带-和-悬浮者
+        # 来防止一个错误行被合并到如果将来的改变会给它一个ID的话。
         if isinstance(row, AssistantRow) and row.id == action.id and not row.error:
             rows[i] = replace(row, text=row.text + action.text)
             return _mark_streaming(replace(state, rows=tuple(rows)), action.id)
@@ -271,7 +271,7 @@ def _apply_assistant_delta_anonymous(state: ViewState, action: AssistantDelta) -
     if index is not None and index == len(state.rows) - 1:
         row = state.rows[index]
         if isinstance(row, AssistantRow) and not row.error:
-            # Same append-only semantics as the id-keyed path above.
+            # 与上面的id键路径相同，仅附加语义。
             rows = list(state.rows)
             rows[index] = replace(row, text=row.text + action.text)
             return _mark_streaming_anonymous(replace(state, rows=tuple(rows)), index)
@@ -349,7 +349,7 @@ def _apply_tool_result(state: ViewState, action: ToolResult) -> ViewState:
             )
             return replace(state, rows=tuple(rows))
 
-    # No matching tool card (started chunks missed) -> surface the result anyway.
+    # 没有匹配的工具卡( 启动块被错过) - > 显示结果。
     return _append(
         state,
         ToolRow(

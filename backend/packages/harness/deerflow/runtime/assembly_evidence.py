@@ -36,8 +36,8 @@ def _digest(value):
 def project_assembly_evidence(descriptor, *, thread_id, run_id):
     if not isinstance(descriptor, AgentAssemblyDescriptor):
         return None
-    # Do not expose arbitrary provider kwargs, middleware parameters, prompts,
-    # URLs, headers or credentials. Keyed versions cover them without raw data.
+    # 不要暴露任意提供方 kwargs, 中间软件参数， 提示，
+    # URL, 头条或凭据。 keyed 版本没有原始数据就覆盖了它们。
     parameters = {
         key: value
         for key, value in descriptor.model_parameters.items()

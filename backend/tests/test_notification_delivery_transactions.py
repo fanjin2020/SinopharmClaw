@@ -117,7 +117,7 @@ async def test_observer_notice_commits_and_rolls_back_with_complete_run(delivery
     tasks.set_finalization_observer(fails_after_enqueue)
     with pytest.raises(RuntimeError, match="commit interrupted"):
         await complete()
-    # The notice rolled back with the outcome; the occurrence is still active.
+    # 通知随结果回滚。发生情况仍然活跃。
     assert await delivery_repo.claim_due_deliveries(now=datetime.now(UTC), limit=5) == []
     assert (await runs.list_by_task("task-a"))[0]["status"] == "running"
 

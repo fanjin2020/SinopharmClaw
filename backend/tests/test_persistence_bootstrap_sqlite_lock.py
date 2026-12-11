@@ -72,7 +72,7 @@ def test_entry_drops_when_engine_is_garbage_collected() -> None:
     gc.collect()
 
     assert engine_ref() is None, "engine should be collectible -- cache must not hold a strong ref"
-    # WeakKeyDictionary may defer removal until the next access; touch it.
+    # WeakKeyDictionary 可以将移除推迟到下一次访问。去触。
     assert all(ref() is not None for ref in bootstrap_mod._SQLITE_LOCKS.keyrefs())
 
 
@@ -90,7 +90,7 @@ async def test_fresh_engine_gets_lock_usable_on_current_loop() -> None:
         lock = _get_sqlite_local_lock(engine)
         async with lock:
             pass
-        # Re-entrant acquire on the same loop must also succeed.
+        # 在同一回路上重新进入也必须取得成功。
         async with lock:
             pass
     finally:
@@ -110,7 +110,7 @@ async def test_cache_does_not_grow_across_disposed_engines() -> None:
         await engine.dispose()
         del engine
     gc.collect()
-    # Touch the dict so WeakKeyDictionary clears any deferred removals.
+    # 触摸命令这样 WeakKeyDictionary 就可以清除任何被推迟的清除。
     _ = list(bootstrap_mod._SQLITE_LOCKS.items())
-    # Allow a small slack for any engine that is still pinned by a frame.
+    # 允许任何仍然被帧所支撑的引擎稍有松懈。
     assert len(bootstrap_mod._SQLITE_LOCKS) - initial <= 1

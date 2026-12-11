@@ -109,17 +109,17 @@ boundaries.
 
 **Backend directory** (for backend development only):
 ```bash
-make install            # Install backend dependencies
-make dev                # Gateway API, reload (port 8001)
-make gateway            # Gateway API only (port 8001)
-make test               # four offline workers; TEST_JOBS=1 for serial
-make test-live          # live tests (real APIs)
-make test-blocking-io   # strict Blockbuster gate on tests/blocking_io/
-make test-shard SPLITS=4 GROUP=2  # one duration-aware shard
-make test-shard-durations  # refresh baseline
-make lint               # ruff lint
-make format             # ruff format
-make migrate-rev MSG="..."  # Autogenerate a new alembic revision (see Schema Migrations section)
+make install            # 安装后端依赖性
+make dev                # 网关 API,再装入(8001口).
+make gateway            # 网关 API 仅(8001号口)
+make test               # 4名离线工人。 TEST_JOBS =1名连载工人
+make test-live          # 活性测试(真实的API)
+make test-blocking-io   # 严格阻塞门的测试/ blocking_io
+make test-shard SPLITS=4 GROUP=2  # 一次时间感应到的硬
+make test-shard-durations  # 刷新基线
+make lint               # 粗鲁的花花
+make format             # 粗略格式
+make migrate-rev MSG="..."  # 自动生成新的 alembic 修订(见 Schema 迁移部分)
 ```
 
 The backend `make dev` target pre-creates and excludes `DEER_FLOW_HOME`
@@ -153,19 +153,19 @@ Channel credential staging (`app/channels/credential_staging.py`) is swept on wo
 
 **Import conventions**:
 ```python
-# Harness internal
+# 内部的利用
 from deerflow.agents import make_lead_agent
 from deerflow.models import create_chat_model
 
-# App internal
+# 内部应用
 from app.gateway.app import app
 from app.channels.service import start_channel_service
 
-# App → Harness (allowed)
+# 应用 —— 合理性(分配)
 from deerflow.config import get_app_config
 
-# Harness → App (FORBIDDEN — enforced by test_harness_boundary.py)
-# from app.gateway.routers.uploads import ...  # ← will fail CI
+# 机能 – App( 应用)FORBIDDEN ——由 test_harness_boundary.py来源
+# app.gateway.routers.uploads 导入... # # # # # # 将失败 CI
 ```
 
 Package import hygiene: the `deerflow.agents` and `deerflow.subagents` package

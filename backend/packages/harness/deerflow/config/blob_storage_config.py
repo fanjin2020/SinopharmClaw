@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
-# Host-shared BlobStorageConfig fields (read by every backend / call site / factory).
+# 主机共享 BlobStorageConfig 字段(由每个后端/呼叫站点/工厂阅读).
 _SHARED_FIELDS = frozenset({"enabled", "backend", "backend_config"})
 
 
@@ -54,7 +54,7 @@ class BlobStorageConfig(BaseModel):
     )
 
 
-# Global configuration instance
+# 全球配置实例
 _blob_storage_config: BlobStorageConfig = BlobStorageConfig()
 
 
@@ -77,16 +77,16 @@ def get_blob_storage_config() -> BlobStorageConfig:
     ``get_blob_storage_config()``, which would break callers that expect
     module-level defaults (e.g. unit tests).
     """
-    # Lazy import: app_config imports this module, so a top-level import cycles.
+    # 懒惰导入: app_config 导入此模块，因此是顶级的导入周期。
     from .app_config import _app_config, get_app_config
 
     if _app_config is not None:
         try:
             get_app_config()
         except Exception:
-            # If the config file is transiently broken (invalid YAML, schema
-            # violation, missing env var, etc.), keep the last-good singleton
-            # so an in-flight turn completes normally instead of crashing.
+            # 如果配置文件被短暂地打破(无效 YAML,违
+            # 反计划，缺少env var等),则保留最后
+            # 的好单子，这样飞行中转动正常完成而不是崩溃。
             logger.warning(
                 "Failed to reload app config from get_blob_storage_config(); falling back to cached blob storage config.",
                 exc_info=True,

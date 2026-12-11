@@ -31,11 +31,11 @@ logger = logging.getLogger(__name__)
 
 _GROUNDROUTE_ENDPOINT = "https://api.groundroute.ai/v1/search"
 _DEFAULT_MAX_RESULTS = 5
-# GroundRoute clamps max_results to 1-50 server-side; clamp here too to mirror it.
+# GroundRoute 夹子 max_results 到一至五十个服务器侧。夹子在这里也来做镜像。
 _MAX_RESULTS_CAP = 50
 _TIMEOUT_S = 30.0
 _FETCH_SNIPPET_LIMIT = 4096
-# Warn at most once per tool ("web_search" / "web_fetch") about a missing key.
+# 每个工具最多警告一次(" web_search "/" web_fetch "),关于缺失的密钥。
 _api_key_warned: set[str] = set()
 
 
@@ -133,9 +133,9 @@ async def web_search_tool(query: str, max_results: int | None = None) -> str:
         query: Search keywords describing what you want to find. Be specific for better results.
         max_results: Maximum number of search results to return. If omitted, uses the configured value (default 5). Clamped to 1-50.
     """
-    # Config resolution can read files; keep it off the event loop.
+    # 配置解析可以读取文件。 使其远离事件循环。
     api_key, configured_max_results = await asyncio.to_thread(_resolve_tool_settings, "web_search")
-    # Honor the caller-supplied max_results; fall back to config only when omitted.
+    # 荣誉呼叫者提供 max_results;只有在省略时才恢复到配置。
     if max_results is None:
         max_results = configured_max_results
     count = _DEFAULT_MAX_RESULTS if max_results is None else _coerce_max_results(max_results)

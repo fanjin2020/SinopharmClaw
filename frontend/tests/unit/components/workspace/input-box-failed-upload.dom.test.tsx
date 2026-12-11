@@ -26,8 +26,8 @@ import {
 import { useThreadStream } from "@/core/threads/hooks";
 import type { UploadResponse } from "@/core/uploads/api";
 
-// Drives the real composer through the real sendMessage, as the chat pages
-// wire them, so a failed upload is observed where the user sees it.
+// 驱动真正的作曲家通过真作 sendMessage,因为聊天
+// 页面会给他们接线，所以在用户看到时会观察到一个失败的上传。
 
 const mocks = rs.hoisted(() => ({ submit: rs.fn(async () => undefined) }));
 
@@ -144,7 +144,7 @@ beforeEach(() => {
   uploadAttempts = 0;
   firstUploadResponse = () => json({ detail: "disk full" }, 500);
   mocks.submit.mockClear();
-  // happy-dom's File is not a Node Blob, so the composer's preview URL needs
+  // 快乐的Dom文件不是节点 Blob,所以作曲家的预览 URL 需要
   // a stand-in.
   rs.spyOn(URL, "createObjectURL").mockReturnValue("blob:attachment");
   rs.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
@@ -233,8 +233,8 @@ it.each(["HTTP error", "unsuccessful HTTP 200"])(
 );
 
 it("keeps the draft through a failed upload and a busy /goal, then runs the goal's objective once", async () => {
-  // A /goal the Gateway refuses with 409 never reaches sendMessage, so like
-  // a failed upload it must leave the composer and its stored draft alone.
+  // A /goal 网关拒绝， 409 从未到达 sendMessage,
+  // 所以像一个失败的上传一样，它必须让作曲家和所储存的草稿单独存在。
   const goalStatuses: number[] = [];
   const baseFetch = globalThis.fetch;
   rs.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
@@ -281,7 +281,7 @@ it("keeps the draft through a failed upload and a busy /goal, then runs the goal
   await waitFor(() =>
     expect(error).toHaveBeenCalledWith(enUS.inputBox.goalBar.busy),
   );
-  // Let PromptInput settle the rejected submit before reading the composer.
+  // 读作曲家之前，让我们 PromptInput 解决被拒绝的提交。
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(textbox().value).toBe("/goal finish all tests");
   expect(storedDraft()).toBe("/goal finish all tests");
@@ -304,7 +304,7 @@ it("keeps the draft through a failed upload and a busy /goal, then runs the goal
   expect(JSON.stringify(sent?.content)).not.toContain("/goal");
   expect(sent?.additional_kwargs?.files).toBeUndefined();
   await waitFor(() => expect(textbox().value).toBe(""));
-  // Past the draft-save delay: nothing writes the sent text back.
+  // 过草稿保存延迟: 没有东西会写回寄来的文本。
   await new Promise((resolve) => setTimeout(resolve, 400));
   expect(storedDraft()).toBeUndefined();
 });

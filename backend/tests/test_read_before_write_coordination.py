@@ -92,8 +92,8 @@ def test_same_path_waiters_do_not_starve_the_holder_or_unrelated_work(tmp_path, 
         finally:
             return_read_result.set()
             if tasks[0] not in completed:
-                # Only a failing implementation needs this escape hatch. A
-                # spare worker drains the cycle so pytest teardown cannot hang.
+                # 只有在失败实施时，才能使用这个逃生舱。
+                # 空余工人会排出循环，从而无法将破损推倒。
                 pool._max_workers += 1
                 pool._adjust_thread_count()
             results = await asyncio.wait_for(asyncio.gather(*tasks), 5)
@@ -221,8 +221,8 @@ def test_sync_tool_waits_for_async_tool_on_the_same_path(tmp_path, monkeypatch):
         cleanup_notify = condition.notify_all
 
         def observed_wait(timeout=None):
-            # Called with the condition held; taking it below confirms that
-            # the real wait has queued this thread and released the mutex.
+            # 以持有的条件调用。 如下所示证实真实的
+            # 等待已经排队了这个会话，并释放了变种人。
             loop.call_soon_threadsafe(waiter_parked.set)
             return original_wait(timeout)
 
@@ -267,8 +267,8 @@ def test_sync_tool_waits_for_async_tool_on_the_same_path(tmp_path, monkeypatch):
             if not task.done():
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
-            # A missing production notify must fail the assertion, not leave
-            # a sleeping non-daemon thread hanging pytest at shutdown.
+            # 丢失的制作通知必须失败， 而不是让一个
+            # 沉睡的无守护者线程在关闭时挂起活字标。
             with condition:
                 cleanup_notify()
             if started:

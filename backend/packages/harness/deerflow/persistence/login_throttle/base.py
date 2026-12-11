@@ -53,7 +53,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-#: Resolves ``(max_login_attempts, lockout_seconds)``; awaited by ``check`` at most once, never for a clean IP.
+#:决定 ``(max_login_attempts, lockout_seconds)``;最多等待 ``check`` 一次，永远不要清场 IP.
 LoginThrottlePolicy = Callable[[], Awaitable[tuple[int, float]]]
 
 
@@ -101,26 +101,26 @@ def evaluate_check(record: LoginThrottleRecord, *, max_attempts: int, lockout_se
     if record.fail_count < max_attempts:
         return CheckDecision(0.0)
     if not record.locked:
-        # Over the current threshold but the lock never started under the
-        # threshold these failures accumulated under (the operator tightened
-        # max_login_attempts mid-count). Keep the record: the next failure
-        # starts the lock and a successful login clears it — deleting here
-        # would hand the IP a fresh budget under a stricter policy.
+        # 超过当前门槛，但锁从未在门槛下启动这些累积
+        # 的失败(操作员收紧 max_login_attempts
+        # 中点 )。 保留记录:下
+        # 一次失败启动锁并成功登录清除锁 — — 删
+        # 除这里将带来 IP 更严格政策下的新预算。
         return CheckDecision(0.0)
     if now >= record.expires_at:
-        # The lock served the full sentence of the duration in force when it
-        # started — a later duration increase must not resurrect it.
+        # 锁在开始时已服满有效期限的满刑
+        # 期——以后延长期限不得使它复活。
         return CheckDecision(0.0, discard=True)
     if now < record.locked_at + lockout_seconds:
-        # Still locked. The sentence now follows the current duration, and that
-        # evaluation is committed — including decreases — so the stored sentence
-        # always matches the policy the lock was last evaluated under; a later
-        # raise can never resurrect time the lock already served under a shorter
+        # 现在，句子仍然锁定。现在的句子遵循当前时间
+        # 长度，而且评价是承诺的，包括减少，因此存
+        # 储的句子总是与上次评估的锁的政策相匹配。以
+        # 后加高时，已经使用的锁的时间永远无法恢复。
         # policy.
         commit = lockout_seconds if lockout_seconds != record.lock_duration else None
         return CheckDecision(record.locked_at + lockout_seconds - now, commit_duration=commit)
-    # Original sentence still running, but the current (lowered) duration has
-    # already elapsed — release early.
+    # 原判仍在执行，但目前(低)
+    # 刑期已经过去——提前释放。
     return CheckDecision(0.0, discard=True)
 
 

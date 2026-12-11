@@ -22,8 +22,8 @@ from deerflow.sandbox.search import IGNORE_PATTERNS, should_ignore_path
 _STATUS_PREFIX = "__DF_FIND_STATUS__:"
 _MISSING_ROOT = "missing"
 _LIST_LIMIT = 500
-# 0 = ok, 141 = SIGPIPE from head truncating a large listing.
-# A missing root has its own marker; status 1 always means traversal failed.
+# 0=OK,141= SIGPIPE 头部截取出一大笔上市。
+# 缺失根有自己的标记。状态一总是表示曲折失败。
 _FIND_OK = (0, 141)
 
 
@@ -32,29 +32,29 @@ def remote_list_dir_command(path: str, max_depth: int, *, limit: int = _LIST_LIM
     quoted = shlex.quote(path)
     depth = int(max_depth)
     n = int(limit)
-    # Match the parser's host-platform case policy. Prune ignored descendants
-    # before head so they cannot consume the visible listing's output budget.
+    # 匹配 parser 的 host- platform 案例政策。
+    # Prune 在头之前忽略了后代， 因此他们无法消耗可见列表的产出预算。
     name_test = "-iname" if os.path.normcase("A") == "a" else "-name"
-    # IGNORE_PATTERNS must contain basename patterns (no '/'); -name/-iname do not match paths.
+    # IGNORE_PATTERNS 必须包含基名模式(不是"/");-name/ -iname不匹配路径。
     ignored = " -o ".join(f"{name_test} {shlex.quote(pattern)}" for pattern in IGNORE_PATTERNS)
     prune = f"\\( {ignored} \\) -prune -o " if ignored else ""
-    # Status file is written by the find side of the pipe, then printed AFTER
-    # head so a 500-line listing cannot truncate the marker. ``set +e`` undoes
-    # a login-profile ``set -e`` so a failing find still records $?. End with
-    # ``exit`` of that status (126 if the file is missing): the last command
-    # would otherwise be ``rm``, whose 0/1 is not find's status.
-    # ``set +e`` stays outermost (pinned by existing tests); the rest runs in a
-    # ( ... ) subshell: a bare ``exit`` in the implicit persistent session kills
-    # the session's shell process and the AIO server's response path for that
-    # request hangs forever (verified: bare ``exit 0`` always wedges; a subshell
-    # ``exit`` only kills the subshell, the session survives, and the exit code
-    # and output propagate unchanged).
+    # 状态文件由管子的查找方写出，然后打印出 AFTER 头，所以
+    # 500行列表不能截取标记。 ``set +e`` 取消了登录
+    # ``set -e``, 所以失败的查找仍然记录$? 结束于
+    # ``exit`` 该状态(如果文件缺失，则记录为126):
+    # 否则最后一个命令是 ``rm``, 而其0/1 找不到状态。
+    # ``set +e`` 保持最外端(由现有测试支撑);其余运行在
+    # 一个(.)子壳中:一个被隐含的持久性会话中的光 ``exit``
+    # 会杀死会话的外壳过程和 AIO 服务器对该请求的响应路径会
+    # 永远挂起(已验证:赤 ``exit 0`` 总是楔。一个子壳
+    # ``exit`` 只会杀死会话，会话存活了，退出代码是"活".
+    # 并保持原有的产量。
     return (
         f"set +e; ( if [ ! -e {quoted} ]; then printf '%s\\n' {_STATUS_PREFIX}{_MISSING_ROOT}; exit 1; fi; "
         f"_st=/tmp/df_find_$$; "
-        # Print the explicit root separately and only filter its descendants.
-        # Unlike a -path root exemption, this treats glob metacharacters in
-        # the root literally and still permits listing an ignored root itself.
+        # 单独打印显根，只过滤其后人。
+        # 与-path根豁免不同，这处理根中的光子
+        # 元特征，并且仍然允许列出被忽略的根本身。
         f"{{ printf '%s\\n' {quoted}; "
         f"find -H {quoted} -mindepth 1 -maxdepth {depth} {prune}\\( -type f -o -type d \\) -print 2>/dev/null; "
         f'echo $? > "$_st"; }} | head -n {n}; '
@@ -85,9 +85,9 @@ def parse_remote_list_dir_output(
         OSError: Command/client failure or an incomplete traversal.
         FileNotFoundError: The root is missing or ``find`` produced no output.
     """
-    # find delimits records with "\n" only. splitlines() would also split on
-    # \v, \f, \x1c-\x1e and \x85, which are legal in Linux filenames. Do not
-    # strip entries: trailing whitespace can be part of the name.
+    # 查找只用“\n”来分隔记录。 分行( ) 也会在\v、\ f、
+    # x1c- x1e 和\ x85 上分割， 这些都是Linux 文件
+    # 名中的合法内容。 不要剥去条目: 跟踪白空格可以成为名称的一部分。
     lines = (stdout or "").split("\n")
     if lines and lines[-1] == "":
         lines.pop()
@@ -105,9 +105,9 @@ def parse_remote_list_dir_output(
             lines.pop()
 
     if find_status is None:
-        # Do not treat a missing marker as success. The process status used to
-        # be ``rm``'s (0/1), which reclassified a lost 127
-        # as FileNotFoundError.
+        # 不要将缺失的标记视为成功。 进程状态为
+        # ``rm`` (0 1), 将丢失的127 重新
+        # 分类为 FileNotFoundError。
         if pipeline_exit_code is not None and pipeline_exit_code not in (*_FIND_OK, 1):
             raise OSError(f"Failed to list_dir {resolved}: command exited with code {pipeline_exit_code}")
         raise OSError(f"Failed to list_dir {resolved}: find status marker missing")
@@ -125,14 +125,14 @@ def parse_remote_list_dir_output(
     kept: list[str] = []
     for entry in entries:
         if entry.rstrip("/") == root:
-            # The requested root is what the caller asked for; keep it even when
-            # its own name matches an ignore pattern.
+            # 请求的根是呼叫者要求的。即使它自己
+            # 的名字符合被忽略的模式，也要保留它。
             kept.append(entry)
         elif entry.startswith(prefix):
             if not should_ignore_path(entry[len(prefix) :]):
                 kept.append(entry)
         else:
-            # Defensive fallback for unexpected entries outside the requested
-            # prefix: root-relative ignore matching cannot classify them.
+            # 对请求前缀外出意料的条目进行防御回退
+            # :root-relative unit 匹配无法将其分类。
             kept.append(entry)
     return kept

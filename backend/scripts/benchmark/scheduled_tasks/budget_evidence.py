@@ -69,7 +69,7 @@ async def read_native_goal_evidence(
         "history_snapshots_observed": len(entries),
         "history_complete": True,
         "matching_checkpoint_ids": [entry["checkpoint_id"] for entry in entries if isinstance(entry["values"]["goal"], dict) and entry["values"]["goal"].get("objective") == objective],
-        # Production write_thread_goal clears by removing this channel.
+        # 生产 write_thread_goal 通过去除这个通道来清除。
         "latest_goal_cleared": bool(snapshots) and latest_values.get("goal") is None,
     }
 

@@ -42,7 +42,7 @@ def _make_mock_tool(name: str = "my_tool"):
 
 
 # ---------------------------------------------------------------------------
-# 1. Minimal creation — only model
+# 1. 最小创建——只创建模型
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_minimal_creation(mock_create_agent):
@@ -122,7 +122,7 @@ def test_compiled_factory_graph_selects_full_and_delta_message_channels():
 
 
 # ---------------------------------------------------------------------------
-# 2. With tools
+# 2. 工具工具
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_with_tools(mock_create_agent):
@@ -138,7 +138,7 @@ def test_with_tools(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 3. With system_prompt
+# 3. 与 system_prompt
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_with_system_prompt(mock_create_agent):
@@ -152,7 +152,7 @@ def test_with_system_prompt(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 4. Features mode — auto-assemble middleware chain
+# 4. 特性模式——自动装配中件链
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_features_mode(mock_create_agent):
@@ -187,8 +187,8 @@ def test_factory_threads_pii_redaction_config(mock_create_agent):
     assert memory_mw._pii_redaction_config is pii
     assert durable_mw._pii_redaction_config is pii
 
-    # Model-call regression: the assembled SDK chain actually redacts user
-    # content at the model boundary (round-10 review).
+    # 模型调用回归:集合 SDK 链实际将用户内
+    # 容在模型边界上进行编辑(回合-10审查).
     class _Req:
         def __init__(self, messages):
             self.messages = list(messages)
@@ -215,7 +215,7 @@ def test_factory_defaults_to_redaction_off(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 5. Middleware full takeover
+# 5. 中件全被收购
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_middleware_takeover(mock_create_agent):
@@ -230,7 +230,7 @@ def test_middleware_takeover(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 6. Conflict — middleware + features raises ValueError
+# 6. 冲突——中件+特性提升 ValueError
 # ---------------------------------------------------------------------------
 def test_middleware_and_features_conflict():
     with pytest.raises(ValueError, match="Cannot specify both"):
@@ -242,7 +242,7 @@ def test_middleware_and_features_conflict():
 
 
 # ---------------------------------------------------------------------------
-# 7. Vision feature auto-injects view_image_tool when thread data is available
+# 7. 视线特性自动注入 view_image_tool,当有数据会话时
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_vision_injects_view_image_tool(mock_create_agent):
@@ -276,7 +276,7 @@ def test_view_image_middleware_preserves_viewed_images_reducer():
 
 
 # ---------------------------------------------------------------------------
-# 8. Subagent feature auto-injects task_tool
+# 8. 子智能体特性自动注入 task_tool
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_subagent_injects_task_tool(mock_create_agent):
@@ -342,7 +342,7 @@ def test_factory_rejects_configured_batch_runtime_before_worker_start() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 9. Middleware ordering — ClarificationMiddleware always last
+# 9. 中件订单—— ClarificationMiddleware 总是最后
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_clarification_always_last(mock_create_agent):
@@ -358,7 +358,7 @@ def test_clarification_always_last(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 10. RuntimeFeatures default values
+# 10. RuntimeFeatures 默认值
 # ---------------------------------------------------------------------------
 def test_agent_features_defaults():
     f = RuntimeFeatures()
@@ -373,7 +373,7 @@ def test_agent_features_defaults():
 
 
 # ---------------------------------------------------------------------------
-# 11. Tool deduplication — user-provided tools take priority
+# 11. 工具分解——用户提供的工具优先使用
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_tool_deduplication(mock_create_agent):
@@ -386,12 +386,12 @@ def test_tool_deduplication(mock_create_agent):
     call_kwargs = mock_create_agent.call_args[1]
     names = [t.name for t in call_kwargs["tools"]]
     assert names.count("ask_clarification") == 1
-    # The first one should be the user-provided tool
+    # 第一个应该是用户提供的工具
     assert call_kwargs["tools"][0] is user_clarification
 
 
 # ---------------------------------------------------------------------------
-# 12. Sandbox disabled — no ThreadData/Uploads/Sandbox middleware
+# 12. 已禁用沙箱-编号 ThreadData /上载/桑德克中件
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_sandbox_disabled(mock_create_agent):
@@ -408,7 +408,7 @@ def test_sandbox_disabled(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 13. Checkpointer passed through
+# 13. 检查点存储器通过
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_checkpointer_passthrough(mock_create_agent):
@@ -422,7 +422,7 @@ def test_checkpointer_passthrough(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 14. Custom AgentMiddleware instance replaces default
+# 14. 自定义 AgentMiddleware 实例替换默认
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_custom_middleware_replaces_default(mock_create_agent):
@@ -442,13 +442,13 @@ def test_custom_middleware_replaces_default(mock_create_agent):
     call_kwargs = mock_create_agent.call_args[1]
     middleware = call_kwargs["middleware"]
     assert custom_memory in middleware
-    # Should NOT have the default MemoryMiddleware
+    # 是否 NOT 有默认 MemoryMiddleware
     mw_types = [type(m).__name__ for m in middleware]
     assert "MemoryMiddleware" not in mw_types
 
 
 # ---------------------------------------------------------------------------
-# 15. Custom sandbox middleware replaces the 3-middleware group
+# 15. 自定义沙箱中间软件组取代 3- middle 软件组
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_custom_sandbox_replaces_group(mock_create_agent):
@@ -475,7 +475,7 @@ def test_custom_sandbox_replaces_group(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 16. Always-on error handling middlewares are present
+# 16. 总是在错误中处理中间软件
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_always_on_error_handling(mock_create_agent):
@@ -494,7 +494,7 @@ def test_always_on_error_handling(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 17. Vision with custom middleware follows thread-data availability
+# 17. 带有自定义中间软件的视觉遵循线程数据可用性
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_vision_custom_middleware_without_sandbox_does_not_inject_tool(mock_create_agent):
@@ -521,7 +521,7 @@ def test_vision_custom_middleware_without_sandbox_does_not_inject_tool(mock_crea
 
 
 # ---------------------------------------------------------------------------
-# 18. @Next decorator sets _next_anchor
+# 18. @ Next 装饰器集 _next_anchor
 # ---------------------------------------------------------------------------
 def test_next_decorator():
     from langchain.agents.middleware import AgentMiddleware
@@ -537,7 +537,7 @@ def test_next_decorator():
 
 
 # ---------------------------------------------------------------------------
-# 19. @Prev decorator sets _prev_anchor
+# 19. @ Prev 装饰器集 _prev_anchor
 # ---------------------------------------------------------------------------
 def test_prev_decorator():
     from langchain.agents.middleware import AgentMiddleware
@@ -553,7 +553,7 @@ def test_prev_decorator():
 
 
 # ---------------------------------------------------------------------------
-# 20. extra_middleware with @Next inserts after anchor
+# 20. extra_middleware,在主播后插入@ Next
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_extra_next_inserts_after_anchor(mock_create_agent):
@@ -583,7 +583,7 @@ def test_extra_next_inserts_after_anchor(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 21. extra_middleware with @Prev inserts before anchor
+# 21. extra_middleware,在主播前插入 @ Prev
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_extra_prev_inserts_before_anchor(mock_create_agent):
@@ -613,7 +613,7 @@ def test_extra_prev_inserts_before_anchor(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 22. Unanchored extra_middleware goes before ClarificationMiddleware
+# 22. unanchured extra_middleware 之前 ClarificationMiddleware, 已经是了
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_extra_unanchored_before_clarification(mock_create_agent):
@@ -639,7 +639,7 @@ def test_extra_unanchored_before_clarification(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 23. Conflict: two extras @Next same anchor → ValueError
+# 23. 冲突:两个额外项目 @ Next same socket ~ ValueError
 # ---------------------------------------------------------------------------
 def test_extra_conflict_same_next_target():
     from langchain.agents.middleware import AgentMiddleware
@@ -663,7 +663,7 @@ def test_extra_conflict_same_next_target():
 
 
 # ---------------------------------------------------------------------------
-# 24. Conflict: two extras @Prev same anchor → ValueError
+# 24. 冲突:两个额外项目 @ Prev 同台主播 ~ ValueError
 # ---------------------------------------------------------------------------
 def test_extra_conflict_same_prev_target():
     from langchain.agents.middleware import AgentMiddleware
@@ -687,7 +687,7 @@ def test_extra_conflict_same_prev_target():
 
 
 # ---------------------------------------------------------------------------
-# 25. Both @Next and @Prev on same class → ValueError
+# 25. @Next和@Prev 都在同一班上 ~ ValueError
 # ---------------------------------------------------------------------------
 def test_extra_both_next_and_prev_error():
     from langchain.agents.middleware import AgentMiddleware
@@ -710,7 +710,7 @@ def test_extra_both_next_and_prev_error():
 
 
 # ---------------------------------------------------------------------------
-# 26. Cross-external anchoring: extra anchors to another extra
+# 26. 跨外部锚地:额外锚地到另一个
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_extra_cross_external_anchoring(mock_create_agent):
@@ -731,7 +731,7 @@ def test_extra_cross_external_anchoring(mock_create_agent):
     create_deerflow_agent(
         _make_mock_model(),
         features=RuntimeFeatures(sandbox=False),
-        extra_middleware=[Second(), First()],  # intentionally reversed
+        extra_middleware=[Second(), First()],  # 故意倒置的( 以美元计)
     )
 
     call_kwargs = mock_create_agent.call_args[1]
@@ -745,7 +745,7 @@ def test_extra_cross_external_anchoring(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 27. Unresolvable anchor → ValueError
+# 27. 无法解决的锚- ValueError
 # ---------------------------------------------------------------------------
 def test_extra_unresolvable_anchor():
     from langchain.agents.middleware import AgentMiddleware
@@ -766,7 +766,7 @@ def test_extra_unresolvable_anchor():
 
 
 # ---------------------------------------------------------------------------
-# 28. extra_middleware + middleware (full takeover) → ValueError
+# 28. extra_middleware + 中件(完全接管) → ValueError
 # ---------------------------------------------------------------------------
 def test_extra_with_middleware_takeover_conflict():
     with pytest.raises(ValueError, match="full takeover"):
@@ -783,7 +783,7 @@ def test_extra_with_middleware_takeover_conflict():
 
 
 # ---------------------------------------------------------------------------
-# 29. LoopDetectionMiddleware is always present
+# 29. LoopDetectionMiddleware 总是在现场
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_loop_detection_always_present(mock_create_agent):
@@ -796,7 +796,7 @@ def test_loop_detection_always_present(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 30. LoopDetection before Clarification
+# 30. LoopDetection,在澄清之前
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_loop_detection_before_clarification(mock_create_agent):
@@ -808,13 +808,13 @@ def test_loop_detection_before_clarification(mock_create_agent):
     loop_idx = mw_types.index("LoopDetectionMiddleware")
     clar_idx = mw_types.index("ClarificationMiddleware")
     assert loop_idx < clar_idx
-    # The read-time sanitizer owns the slot immediately before Clarification.
+    # 读取时间消毒器在澄清前拥有了位置。
     assert mw_types[clar_idx - 1] == "ModelContentCompatibilityMiddleware"
     assert loop_idx == clar_idx - 2
 
 
 # ---------------------------------------------------------------------------
-# 30b. loop_detection=False skips LoopDetectionMiddleware
+# 30b. loop_detection = False 跳过 LoopDetectionMiddleware
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_loop_detection_disabled(mock_create_agent):
@@ -830,7 +830,7 @@ def test_loop_detection_disabled(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 30c. loop_detection=<custom AgentMiddleware> replaces the default
+# 30c. loop_detection * = 海关 AgentMiddleware > 替换默认
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_loop_detection_custom_middleware(mock_create_agent):
@@ -851,17 +851,17 @@ def test_loop_detection_custom_middleware(mock_create_agent):
     middleware = call_kwargs["middleware"]
     assert custom in middleware
     mw_types = [type(m).__name__ for m in middleware]
-    # Default LoopDetectionMiddleware must not also appear.
+    # 默认 LoopDetectionMiddleware 也不得出现。
     assert "LoopDetectionMiddleware" not in mw_types
-    # Custom replacement sits after TokenBudgetMiddleware's slot, with only the
-    # read-time sanitizer between it and ClarificationMiddleware.
+    # 自定义替换坐落在 TokenBudgetMiddleware 的槽后，它和
+    # ClarificationMiddleware 之间只有读取时间的消毒器。
     assert mw_types[-1] == "ClarificationMiddleware"
     assert mw_types[-2] == "ModelContentCompatibilityMiddleware"
     assert mw_types[-3] == "MyLoopDetection"
 
 
 # ---------------------------------------------------------------------------
-# 31. plan_mode=True adds TodoMiddleware
+# 31. plan_mode = True 加上 TodoMiddleware
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_plan_mode_adds_todo_middleware(mock_create_agent):
@@ -874,7 +874,7 @@ def test_plan_mode_adds_todo_middleware(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 32. plan_mode=False (default) — no TodoMiddleware
+# 32. plan_mode = False (违约)-号 TodoMiddleware
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_plan_mode_default_no_todo(mock_create_agent):
@@ -887,7 +887,7 @@ def test_plan_mode_default_no_todo(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 33. summarization=True without model → ValueError
+# 33. 总数= True,无型号 − ValueError
 # ---------------------------------------------------------------------------
 def test_summarization_true_raises():
     with pytest.raises(ValueError, match="requires a custom AgentMiddleware"):
@@ -898,7 +898,7 @@ def test_summarization_true_raises():
 
 
 # ---------------------------------------------------------------------------
-# 34. guardrail=True without built-in → ValueError
+# 34. 护栏= True,不设于内 → ValueError
 # ---------------------------------------------------------------------------
 def test_guardrail_true_raises():
     with pytest.raises(ValueError, match="requires a custom AgentMiddleware"):
@@ -909,7 +909,7 @@ def test_guardrail_true_raises():
 
 
 # ---------------------------------------------------------------------------
-# 34. guardrail with custom AgentMiddleware replaces default
+# 34. 由自定义 AgentMiddleware 取代默认
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_guardrail_custom_middleware(mock_create_agent):
@@ -934,7 +934,7 @@ def test_guardrail_custom_middleware(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 35. guardrail=False (default) — no GuardrailMiddleware
+# 35. 护栏= False (违约)——号 GuardrailMiddleware
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_guardrail_default_off(mock_create_agent):
@@ -947,7 +947,7 @@ def test_guardrail_default_off(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 36. Full chain order matches make_lead_agent (all features on)
+# 36. 全链顺序匹配 make_lead_agent ( 所有特性都打开)
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_full_chain_order(mock_create_agent):
@@ -998,7 +998,7 @@ def test_full_chain_order(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 37. @Next(ClarificationMiddleware) does not break tail invariant
+# 37. @Next ( ClarificationMiddleware ) 尾巴不会断裂
 # ---------------------------------------------------------------------------
 @patch("deerflow.agents.factory.create_agent")
 def test_next_clarification_preserves_tail_invariant(mock_create_agent):
@@ -1027,7 +1027,7 @@ def test_next_clarification_preserves_tail_invariant(mock_create_agent):
 
 
 # ---------------------------------------------------------------------------
-# 38. @Next(X) + @Prev(X) on same anchor from different extras → ValueError
+# 38. @Next(X)+ @Prev(X) 在同一锚上， 来自不同的额外 ~ ValueError
 # ---------------------------------------------------------------------------
 def test_extra_opposite_direction_same_anchor_conflict():
     from langchain.agents.middleware import AgentMiddleware
@@ -1051,12 +1051,12 @@ def test_extra_opposite_direction_same_anchor_conflict():
 
 
 # ===========================================================================
-# Input validation and error message hardening
+# 输入验证和错误消息加固
 # ===========================================================================
 
 
 # ---------------------------------------------------------------------------
-# 39. @Next with non-AgentMiddleware anchor → TypeError
+# 39. @Next with no- AgentMiddleware 主播~ TypeError
 # ---------------------------------------------------------------------------
 def test_next_bad_anchor_type():
     with pytest.raises(TypeError, match="AgentMiddleware subclass"):
@@ -1067,7 +1067,7 @@ def test_next_bad_anchor_type():
 
 
 # ---------------------------------------------------------------------------
-# 40. @Prev with non-AgentMiddleware anchor → TypeError
+# 40. @Prev with no- AgentMiddleware 主播~ TypeError 互联网档案馆的存檔，存档日期2013-10-02.
 # ---------------------------------------------------------------------------
 def test_prev_bad_anchor_type():
     with pytest.raises(TypeError, match="AgentMiddleware subclass"):
@@ -1078,7 +1078,7 @@ def test_prev_bad_anchor_type():
 
 
 # ---------------------------------------------------------------------------
-# 41. extra_middleware with non-AgentMiddleware item → TypeError
+# 41. extra_middleware,非 AgentMiddleware 项 − TypeError
 # ---------------------------------------------------------------------------
 def test_extra_middleware_bad_type():
     with pytest.raises(TypeError, match="AgentMiddleware instances"):
@@ -1090,7 +1090,7 @@ def test_extra_middleware_bad_type():
 
 
 # ---------------------------------------------------------------------------
-# 42. Circular dependency among extras → clear error message
+# 42. 额外消息中的循环依赖 ~ 清除错误消息
 # ---------------------------------------------------------------------------
 def test_extra_circular_dependency():
     from langchain.agents.middleware import AgentMiddleware
@@ -1113,7 +1113,7 @@ def test_extra_circular_dependency():
 
 
 # ===========================================================================
-# Delegation ledger and compacted summary in a factory-built graph
+# 代表团分类账和工厂制作的图表中的压缩汇总
 # ===========================================================================
 
 
@@ -1141,7 +1141,7 @@ def _task_turn(call_id: str) -> AIMessage:
 
 
 # ---------------------------------------------------------------------------
-# 43. The per-run subagent total holds across model turns
+# 43. 每跑子智能体的总次数跨模型转弯
 # ---------------------------------------------------------------------------
 def test_subagent_total_per_run_holds_across_model_turns():
     model = _FakeModel(responses=[_task_turn("call-1"), _task_turn("call-2"), _task_turn("call-3"), AIMessage(content="done")])
@@ -1160,7 +1160,7 @@ def test_subagent_total_per_run_holds_across_model_turns():
 
 
 # ---------------------------------------------------------------------------
-# 44. The model still sees the summary after summarization compacts history
+# 44. 模型仍然看到总结之后的总结压缩历史
 # ---------------------------------------------------------------------------
 def test_summarization_feature_keeps_the_summary_in_model_requests():
     summarizer = DeerFlowSummarizationMiddleware(
@@ -1185,13 +1185,13 @@ def test_summarization_feature_keeps_the_summary_in_model_requests():
     assert "first" not in [message.content for message in result["messages"]]
     request = model.received[-1]
     assert any("compressed summary" in str(message.content) for message in request)
-    # The durable-context authority contract must not reach the provider as a second SystemMessage.
+    # 耐用文本授权合同不得以提供方为第二 SystemMessage 达到。
     assert [index for index, message in enumerate(request) if isinstance(message, SystemMessage)] == [0]
     assert "You are a test agent." in request[0].content
 
 
 # ---------------------------------------------------------------------------
-# 45. token_budget=True enforces the default budget
+# 45. token_budget = True 强制执行默认预算
 # ---------------------------------------------------------------------------
 def test_token_budget_true_enforces_the_default_budget():
     @tool("bash")

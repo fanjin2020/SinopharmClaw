@@ -21,7 +21,7 @@ def anyio_backend():
 @pytest.fixture
 async def rig(monkeypatch):
     loop = asyncio.get_running_loop()
-    now = [1000.0]  # Exact origin keeps simulated budget arithmetic reproducible.
+    now = [1000.0]  # 精确来源保持模拟预算算术可再生产。
     waits = []
     post = AsyncMock()
     client = AsyncMock()
@@ -38,7 +38,7 @@ async def rig(monkeypatch):
         now[0] += delay
 
     monkeypatch.setattr(loop, "time", lambda: now[0])
-    monkeypatch.setattr(time, "time", lambda: 784111777.0)  # Sun, 06 Nov 1994 08:49:37 GMT
+    monkeypatch.setattr(time, "time", lambda: 784111777.0)  # 孙， 1994年11月06日 08:49:37 GMT 陈克。
     monkeypatch.setattr(asyncio, "sleep", sleep)
     monkeypatch.setattr(jina_client.random, "uniform", lambda low, high: 1.0)
     monkeypatch.setattr(httpx, "AsyncClient", factory)
@@ -160,7 +160,7 @@ async def test_non_ascii_or_non_http_whitespace(value):
 
 
 async def test_obsolete_year_window(rig):
-    # At the fixture's 1994 wall time, 00 means 2000, not 1900.
+    # 在1994年的测试夹具年)墙上时间,00表示2000年，而不是1900年。
     assert jina_client._retry_after("Saturday, 01-Jan-00 00:00:00 GMT") > 0
     assert jina_client._retry_after("Sunday, 06-Nov-94 08:49:44 GMT") == 7
     assert jina_client._retry_after("Monday, 01-Jan-45 00:00:00 GMT") == 0

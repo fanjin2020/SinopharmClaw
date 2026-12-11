@@ -15,7 +15,7 @@ from langchain_core.messages import HumanMessage
 
 from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, message_content_to_text, message_to_text, restore_original_human_message
 
-# ---------- message_to_text: content shapes ----------
+# ---------- message_to_text:内容形状 -- -- -- -- -- --
 
 
 def test_plain_string_content():
@@ -26,7 +26,7 @@ def test_plain_string_content():
 
 def test_list_content_joins_without_separator():
     content = ["a", {"text": "B"}, {"content": "C"}, {"other": 1}, 42]
-    expected = "aBC"  # strings + dict["text"] + nested dict["content"]; non-text dropped
+    expected = "aBC"  # 字符串 + dict ["文本"] + 嵌入式 dict ["内容"]; 非文本已丢弃
     assert message_to_text(SimpleNamespace(content=content)) == expected
     assert message_to_text({"content": content}) == expected
 
@@ -47,18 +47,18 @@ def test_non_text_content_returns_empty():
     assert message_to_text(SimpleNamespace(content=123)) == ""
 
 
-# ---------- text_attribute_fallback (journal behavior) ----------
+# -- -- -- -- -- -- text_attribute_fallback (记者行为) -- --
 
 
 def test_text_attribute_fallback_only_when_enabled():
-    # Content yields nothing, but the message has a ``.text`` attribute.
+    # 内容不产生任何结果，但消息有 ``.text`` 属性。
     msg = SimpleNamespace(content=None, text="from-attr")
     assert message_to_text(msg, text_attribute_fallback=True) == "from-attr"
-    assert message_to_text(msg) == ""  # default: no fallback
+    assert message_to_text(msg) == ""  # 默认:否回退
 
 
 def test_empty_string_content_is_not_overridden_by_fallback():
-    # Empty-string content matches the str branch and wins over the fallback.
+    # 空弦内容与 stra 分支相匹配并战胜回退。
     msg = SimpleNamespace(content="", text="from-attr")
     assert message_to_text(msg, text_attribute_fallback=True) == ""
 
@@ -68,7 +68,7 @@ def test_non_string_text_attribute_ignored():
     assert message_to_text(msg, text_attribute_fallback=True) == ""
 
 
-# ---------- message_content_to_text unchanged (newline join, takes content) ----------
+# -- -- -- -- message_content_to_text 不变(新线加入，取内容) -- --
 
 
 def test_message_content_to_text_still_joins_with_newline():
@@ -76,9 +76,9 @@ def test_message_content_to_text_still_joins_with_newline():
 
 
 def test_message_content_to_text_none_content_is_empty_not_literal_none():
-    # Content-less messages (tool-call-only turns, ``model_copy(update={"content": None})``
-    # rewrites) must yield empty text: ``str(None)`` is the truthy literal ``"None"``, which
-    # survives the ``text if text else ...`` fallbacks in the subagent executor and archive.
+    # 无内容信息(只使用工具的转接。 ``model_copy(update={"content": None})``
+    # 重写)必须生成空文本: ``str(None)`` 是真实的文字 ``"None"``,
+    # 它生存下来 ``text if text else ...`` 倒计时子智能体执行器和存档。
     assert message_content_to_text(None) == ""
     assert message_content_to_text(None) == message_to_text(SimpleNamespace(content=None))
 

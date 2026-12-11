@@ -1,12 +1,12 @@
 /**
- * Cookie utilities for locale management
- * Works on both client and server side
+ * 用于本地端管理的
+ * Cookie 工具
  */
 
 const LOCALE_COOKIE_NAME = "locale";
 
 /**
- * Get locale from cookie (client-side)
+ * 从 cookie (客户端) 获取本地地址
  */
 export function getLocaleFromCookie(): string | null {
   if (typeof document === "undefined") {
@@ -15,7 +15,7 @@ export function getLocaleFromCookie(): string | null {
 
   const cookies = document.cookie.split(";");
   for (const cookie of cookies) {
-    // Split on the first "=" only: a cookie value may contain "=" itself.
+    // 仅在第一个"="上分出:一个饼干值可能包含"="本身。
     const separator = cookie.indexOf("=");
     if (separator < 0) {
       continue;
@@ -27,8 +27,8 @@ export function getLocaleFromCookie(): string | null {
     try {
       return decodeURIComponent(value);
     } catch {
-      // A malformed value must not crash locale bootstrap; hand the raw
-      // value to normalizeLocale, which falls back to the default locale.
+      // 错误的值不能崩溃本地语区。 将原始值交给
+      // normalizeLocale, 它会回到默认的本地语区。
       return value;
     }
   }
@@ -36,21 +36,21 @@ export function getLocaleFromCookie(): string | null {
 }
 
 /**
- * Set locale in cookie (client-side)
+ * 将地方设置为 cookie( 客户端)
  */
 export function setLocaleInCookie(locale: string): void {
   if (typeof document === "undefined") {
     return;
   }
 
-  // Set cookie with 1 year expiration
-  const maxAge = 365 * 24 * 60 * 60; // 1 year in seconds
+  // 设置一年到期的饼干
+  const maxAge = 365 * 24 * 60 * 60; // 1年一秒，时间
   document.cookie = `${LOCALE_COOKIE_NAME}=${encodeURIComponent(locale)}; max-age=${maxAge}; path=/; SameSite=Lax`;
 }
 
 /**
- * Get locale from cookie (server-side)
- * Use this in server components or API routes
+ * 从 cookie( 服务器侧) 获取本地地址。
+ * 在服务器组件或 API 路由中使用此功能
  */
 export async function getLocaleFromCookieServer(): Promise<string | null> {
   try {
@@ -58,7 +58,7 @@ export async function getLocaleFromCookieServer(): Promise<string | null> {
     const cookieStore = await cookies();
     return cookieStore.get(LOCALE_COOKIE_NAME)?.value ?? null;
   } catch {
-    // Fallback if cookies() is not available (e.g., in middleware)
+    // 回退如果饼干( ) 无法提供 e.g., 在中间软件中)
     return null;
   }
 }

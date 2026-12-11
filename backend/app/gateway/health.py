@@ -59,45 +59,45 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Upper bound for connection/open/query work in a single probe attempt. Cleanup
-# is ownership-critical: once a probe owns a connection, close is drained even
-# if this timeout expires, so a stalled teardown may outlive this bound.
+# 连接/ 打开/ 清空工作在一次探针尝试中上方绑定。 清
+# 理是所有权的关键: 一旦探针拥有连接， 即使超时， 关闭
+# 也会被耗尽， 因此一个被停顿的倒地可能会超过这个约束。
 _PROBE_TIMEOUT_SECONDS = 2.0
 
-# Whole-endpoint deadline for ordinary probe work. They run concurrently, so a
-# healthy response normally completes within a single probe window; the extra
-# margin absorbs scheduling/cancellation overhead. Owned connection teardown is
-# intentionally exempt: ``await_drained`` defers cancellation until close
-# finishes, so a wedged close can outlive this deadline while preserving
-# resource ownership. Waiting requests are still shed by their own deadline.
-# Orchestrator timeouts should therefore exceed this bound and may still fire
-# first if teardown itself stalls.
+# 普通探测工作的全终点截止时间。 它们同时运行， 因此健
+# 康的反应通常在一个探测窗口内完成。 额外比值吸收了调
+# 度/取消的间接费用。 拥有的连接拆解被故意豁免:
+# ``await_drained`` 推迟取消直到接近完成，
+# 因此一个楔入的关闭可以超过这个截止时间， 同时保留
+# 资源所有权。等待请求仍然在自己的截止日期前解答。
+# 因此，兽医的超时应超过这个限度，
+# 如果拆卸本身的摊子，仍可先发炮。
 _READINESS_DEADLINE_SECONDS = 3.0
 
-# ``app.state`` attribute under which :func:`app.gateway.deps.langgraph_runtime`
-# records the startup-bound checkpointer/Store config the probe targets.
+# ``app.state`` 属性，其中:func:
+# `app.gateway.deps.langgraph_runtime` 记录起动的检查器/Store配置了探测目标。
 READINESS_CHECKPOINTER_CONFIG_ATTR = "checkpointer_config"
 
-# ``app.state`` attribute under which :func:`app.gateway.deps.langgraph_runtime`
-# records the startup-bound provisioner base URL (``None`` when unset). The
-# stream bridge needs no snapshot: the singleton itself lives on
+# ``app.state`` 属性，其中:func:
+# `app.gateway.deps.langgraph_runtime` 记录了起动后提供方基础 URL
+# (未设置时为 ``None``. 溪桥不需要快照:单通本身活在"平地"上。
 # ``app.state.stream_bridge``.
 READINESS_PROVISIONER_URL_ATTR = "readiness_provisioner_url"
 
-# Probes whose ``unreachable`` verdict flips the endpoint to 503. The
-# provisioner is deliberately absent: it is shared by every replica, so its
-# verdict is informational and must never drain the whole service.
+# 其 ``unreachable`` 判决将终点
+# 翻到503. 提供商故意缺席:它被每份复制品共
+# 享，因此其判决是信息化的，绝不能耗尽整个服务。
 _GATING_PROBES = ("database", "checkpointer", "stream_bridge")
 
-# One set of gates per running event loop (one per worker process in
-# production; one per test loop in the suite). ``/health/ready`` is public and
-# unauthenticated, so a thundering herd of probes - or an attacker - must never
-# be able to open an unbounded number of new connections: every
-# connection-opening probe below is serialized through the gate for its kind,
-# bounding in-flight probe connections to one per kind per process. Gates are
-# per kind rather than shared so the probes of one request still run
-# concurrently and the endpoint deadline keeps holding for a healthy response.
-# Waiting requests are still shed by the endpoint-wide deadline.
+# 每个运行的事件环(每个工人生产过程一个门。每套
+# 测试环一门)是公开的，没有认证的
+# ``/health/ready``,所以一束雷电探测器——或
+# 攻击器——永远不能打开一个没有限制的新连接:下
+# 面的每一个连接开口探测器都是通过门进行序列的,
+# 将飞行中探测器连接限制在每道进程一个类型上。
+# 门是每道类型而不是共享的，因此一个请求的探测
+# 器仍然同时运行，终点期限也持续保持健康反应。
+# 等待请求仍然在终点截止时间之前得到解答。
 _PROBE_GATES: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = weakref.WeakKeyDictionary()
 
 
@@ -115,7 +115,7 @@ def _probe_gate(kind: str) -> asyncio.Lock:
     return gate
 
 
-# Result vocabulary shared by every probe.
+# 每个探测器共享的结果词汇。
 PROBE_OK = "ok"
 PROBE_NOT_CONFIGURED = "not_configured"
 PROBE_UNREACHABLE = "unreachable"
@@ -125,8 +125,8 @@ async def check_database_health() -> str:
     """Probe the persistence engine; return one of the PROBE_* values."""
     engine = get_engine()
     if engine is None:
-        # backend=memory, or the engine has not been initialized yet: there is
-        # no database to probe.
+        # 后端=记忆，或引擎尚未初
+        # 始化:没有数据库可供探测。
         return PROBE_NOT_CONFIGURED
     try:
         async with asyncio.timeout(_PROBE_TIMEOUT_SECONDS):
@@ -244,7 +244,7 @@ async def _probe_checkpointer_backend(config: CheckpointerConfig) -> str:
     unauthenticated requests cannot exhaust the database's connections.
     """
     if config.type == "memory":
-        # In-process backend: there is nothing external to probe.
+        # 进程后端:没有外部可探测的。
         return PROBE_NOT_CONFIGURED
     if config.type not in ("sqlite", "postgres"):
         logger.warning("Readiness probe: unknown checkpointer backend %r", config.type)
@@ -313,7 +313,7 @@ def _make_provisioner_client(provisioner_url: str) -> httpx.AsyncClient:
     ``NO_PROXY``, so without this a private provisioner behind a proxy-only
     egress would be reported unreachable on every probe.
     """
-    # Lazy: importing the aio_sandbox package pulls in the whole provider stack.
+    # 懒惰: 导入 aio_sandbox 包拉在整体中提供方堆栈。
     from deerflow.community.aio_sandbox.backend import sandbox_http_trust_env
 
     return httpx.AsyncClient(timeout=_PROBE_TIMEOUT_SECONDS, trust_env=sandbox_http_trust_env(provisioner_url))
@@ -378,8 +378,8 @@ async def readiness_payload(
 
     async def _probe_checkpointer() -> str:
         if checkpointer_config is None:
-            # Fail closed: without the startup-bound config we cannot know what
-            # backend agent runs use, so readiness must not be claimed.
+            # 失败时拒绝访问:没有启动的自定义，我们无法知
+            # 道后端智能体运行使用什么，所以不能声称准备。
             logger.error("Readiness probe: no startup checkpointer config snapshot recorded; failing closed")
             return PROBE_UNREACHABLE
         return await _probe_checkpointer_backend(checkpointer_config)
@@ -390,9 +390,9 @@ async def readiness_payload(
         "stream_bridge": _probe_stream_bridge(stream_bridge),
         "provisioner": _probe_provisioner(provisioner_url),
     }
-    # Every verdict starts out unreachable and is overwritten as its probe
-    # finishes, so a probe cancelled by the deadline fails alone instead of
-    # erasing the answers the others already produced.
+    # 每个判决都开始是无法达到的，并且随着探测器
+    # 的完成被覆盖，因此一个被最后期限取消的探
+    # 测器单独失效而不再去除其他已经产生的答案。
     results = dict.fromkeys(probes, PROBE_UNREACHABLE)
     pending = set(probes)
 

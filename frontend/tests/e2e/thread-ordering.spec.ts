@@ -7,16 +7,16 @@ import {
 } from "./utils/mock-api";
 
 /**
- * Browser-level composition regression for the message-ordering contract
- * (design §5.3): a deterministic fixture with more than one feed page
- * (>50 rows), many turns, and two past compactions (the hidden summary
- * rows), then a live third compaction during a newly submitted turn.
+ * 浏览器级成份回归到消息排序合同(设计§5.3)
+ * :一个定心测试夹具，有超过一页的饲料页(>
+ * 50行),多转弯，和两个过去的收缩(隐藏的简列)
+ * ,然后在新提交的转弯期间进行活的第三收缩。
  *
- * Assertions happen at stage barriers: the relative DOM order of human
- * messages and steps, the visible message set, and a tool card's
- * association — then the same server data is reloaded and compared. The
- * virtual list is exercised through scroll/outline navigation instead of
- * assuming every message is in the DOM at once.
+ * 请求发生在阶段障碍:人类消息和步骤的相对
+ * DOM 顺序，可见消息集，以及工具卡的
+ * 关联——然后重新装入和比较相同的服务器数
+ * 据，虚拟列表是通过滚动/外线导航来行使的，
+ * 而不是假设每条消息同时出现在 DOM.
  */
 
 const PAGE_SIZE = 50;
@@ -49,26 +49,26 @@ function hiddenSummary(id: string, text: string): FeedMessage {
   };
 }
 
-/** 68 rows: 33 turns plus two hidden summary rows from past compactions. */
+/** 68行:33转外加从过去收缩中隐藏出的两个快行。 */
 function buildFixtureMessages(): FeedMessage[] {
   const messages: FeedMessage[] = [];
   for (let turn = 0; turn <= 9; turn += 1) {
     messages.push(...turnMessages(turn));
   }
-  // First compaction collapsed everything above into this hidden summary.
+  // 第一次压缩使上面的一切都变成了这个隐藏的总结
   messages.push(hiddenSummary("summary-1", "context summary one"));
   for (let turn = 10; turn <= 19; turn += 1) {
     messages.push(...turnMessages(turn));
   }
-  // Second compaction.
+  // 第二结。
   messages.push(hiddenSummary("summary-2", "context summary two"));
   for (let turn = 20; turn <= 29; turn += 1) {
     messages.push(...turnMessages(turn));
   }
-  // A tool-using turn so the tool card association is verifiable. Two tool
-  // calls put the web_search step above the LAST one — into the collapsed
-  // "more steps" region — so the payload check below exercises the real
-  // expand interaction instead of the always-open trailing step.
+  // 工具使用转动使得工具卡关联可以被验证。 有两个工
+  // 具调用将 web_search 上方的 LAST
+  // 步子放入倒塌的"更出步"区域，所以下面的请求数据
+  // 检查会锻炼真正的扩展互动而不是总是开放的后继步骤。
   messages.push({
     type: "human",
     id: "h-turn-30",
@@ -98,8 +98,8 @@ function buildFixtureMessages(): FeedMessage[] {
     id: "t-turn-30",
     tool_call_id: "call-turn-30",
     name: "web_search",
-    // web_search steps render parsed search-result items, so the payload is
-    // the JSON-stringified array the real tool produces.
+    // web_search 步骤使解析出搜索结果项目，
+    // 所以请求数据是 JSON -弦数组，真实工具生成。
     content: JSON.stringify([
       { url: "https://example.test/turn-30", title: "tool-30 result payload" },
     ]),
@@ -138,7 +138,7 @@ function toFeedRows(messages: FeedMessage[]): FeedRow[] {
   }));
 }
 
-/** Register a paginating `/messages/page` backed by the mutable feed rows. */
+/** 注册由可变的种子行支撑的起动 `/messages/page`. */
 async function mockPaginatedFeed(page: Page, rows: FeedRow[]) {
   await page.route(/\/api\/threads\/[^/]+\/messages\/page/, (route) => {
     if (route.request().method() !== "GET") {
@@ -164,7 +164,7 @@ async function mockPaginatedFeed(page: Page, rows: FeedRow[]) {
   });
 }
 
-/** Rendered message-group indices must appear in ascending DOM order. */
+/** 已渲染的信件组索引必须按递增 DOM 的顺序出现。 */
 async function expectGroupIndicesAscending(page: Page) {
   const indices = await page
     .locator("[data-message-group-index]")
@@ -180,21 +180,21 @@ async function expectGroupIndicesAscending(page: Page) {
 
 async function jumpToChapter(page: Page, title: string | RegExp) {
   await page.getByTestId("conversation-outline-trigger").click();
-  // The menu sits above a smoothly-scrolling virtual list; late chapters need
-  // an in-menu scroll, which can starve actionability checks. The item is
-  // resolved and attached, so click through.
+  // 菜单位于一个平稳滚动的虚拟列表之上。 后各
+  // 章需要一份菜单中卷轴， 它可以饿死可操作性检
+  // 查。 这个项目已经解决并附着， 所以单击。
   await page.getByRole("menuitem", { name: title }).click({ force: true });
 }
 
 async function loadAllHistoryPages(page: Page) {
   const loadMore = page.getByRole("button", { name: "Load more" });
-  // Each click prepends one older page; keep clicking until exhausted. The
-  // near-top sentinel may already have auto-loaded a page, so the button is
-  // not guaranteed to be there on every pass.
+  // 每次点击都会预插一页。 继续点击直到用
+  // 尽。 近顶哨兵可能已经自动加载了一页，
+  // 因此不能保证每通关卡上都有一个按钮。
   for (let attempt = 0; attempt < 10; attempt += 1) {
-    // Clicking a menu item closes the dropdown, so each pass starts from a
-    // closed menu: open it, read the earliest loaded chapter, then jump to it
-    // with the same click.
+    // 点击菜单项会关闭下放，所以每道通关从一
+    // 个已关闭的菜单开始:打开它，读取最早
+    // 已加载的章节，再用同样的点击来跳到它。
     await page.getByTestId("conversation-outline-trigger").click();
     const firstItem = page.getByRole("menuitem").first();
     const firstTitle = (await firstItem.textContent()) ?? "";
@@ -203,7 +203,7 @@ async function loadAllHistoryPages(page: Page) {
       return;
     }
     if (!(await loadMore.isVisible())) {
-      // The sentinel auto-load is in flight; give it a beat to land.
+      // 哨兵自动载荷正在飞行中。给予它一拍以降落。
       await page.waitForResponse(
         (response) => response.url().includes("/messages/page"),
         { timeout: 5_000 },
@@ -219,8 +219,8 @@ async function loadAllHistoryPages(page: Page) {
   throw new Error("turn-0 chapter never became reachable");
 }
 test.describe("Thread message ordering", () => {
-  // Long conversations paginate and virtualize; navigation through the
-  // outline plus a reload needs more than the 30s default.
+  // 长对话相接并虚拟化。通过大纲导
+  // 航加重载需要的超过30s默认。
   test.setTimeout(90_000);
 
   test("paginated long history renders turns in feed order and survives refresh", async ({
@@ -234,28 +234,28 @@ test.describe("Thread message ordering", () => {
 
     await page.goto(`/workspace/chats/${MOCK_THREAD_ID}`);
 
-    // Newest page loads first and the view starts at the bottom.
+    // 最新的页面加载先行，视图从下方开始。
     await expect(page.getByText("turn-31 answer")).toBeVisible({
       timeout: 15_000,
     });
     await expectGroupIndicesAscending(page);
-    // Hidden compaction summaries never render.
+    // 隐藏的紧凑摘要永远不会产生。
     await expect(page.getByText("context summary one")).toHaveCount(0);
     await expect(page.getByText("context summary two")).toHaveCount(0);
 
-    // Walk to the head of the conversation through pagination + outline
-    // navigation; the virtual list only renders the visited window. The walk
-    // ends on the turn-0 chapter.
+    // 通过 pagination + 大纲导航
+    // 到对话的首端。虚拟列表只使访问窗口成为
+    // 被访问窗口。行走结束于回合- 0 分会。
     await loadAllHistoryPages(page);
-    // Scope to the message list: the outline menu carries the same text.
+    // 消息列表的范围:大纲菜单中包含相同的文本。
     await expect(
       page.getByTestId("main-message-list").getByText("turn-0 question"),
     ).toBeVisible();
     await expectGroupIndicesAscending(page);
 
-    // The tool turn keeps its card association: the web_search step sits in
-    // the collapsed "more steps" region, so its intermediate result payload
-    // is hidden until the region is expanded — and must still be there after.
+    // 工具转会保持了卡片的相接性: web_search
+    // 步坐落在倒塌的"更出步"区域，因此其中间结果请求
+    // 数据被隐藏到这个区域被扩大——并且必须在那里之后。
     await jumpToChapter(page, /turn-30 question/);
     const mainList = page.getByTestId("main-message-list");
     await expect(mainList.getByText("turn-30 answer")).toBeVisible();
@@ -264,7 +264,7 @@ test.describe("Thread message ordering", () => {
     await mainList.getByRole("button", { name: "1 more step" }).click();
     await expect(payload).toBeVisible();
 
-    // Same server data after a refresh reconstructs the same order.
+    // 刷新后相同的服务器数据重建相同的顺序。
     await page.reload();
     await expect(page.getByText("turn-31 answer")).toBeVisible({
       timeout: 15_000,
@@ -286,11 +286,11 @@ test.describe("Thread message ordering", () => {
     });
     await mockPaginatedFeed(page, rows);
 
-    // A run stream in the real frame format: metadata, the summarization
-    // update (RemoveMessage(ALL) + hidden summary + retained tail), the
-    // retained tail re-arriving as messages-tuple frames, then the streamed
-    // answer and the end of the run. The feed grows by the new turn so the
-    // finishing history refetch observes it.
+    // 以真实框架格式运行的流:元数据，总和更新
+    // RemoveMessage ALL + 隐藏
+    // 摘要+保留尾巴),被保留的尾巴再作为消息-
+    // 图帧重排，再以流接后答案和跑道结束。 种子由
+    // 新转折而增长，这样完成历史回溯就观察到了。
     const compactionStream = async (route: Route) => {
       const submitted = (
         route.request().postDataJSON() as {
@@ -300,9 +300,9 @@ test.describe("Thread message ordering", () => {
       const submittedHuman = (submitted ?? []).find(
         (message) => message.type === "human",
       );
-      // The runtime keeps the just-submitted human in the post-compaction
-      // checkpoint state — the SDK-side human count only advances if the
-      // stream echoes it, which is also what hides the optimistic copy.
+      // 电话运行时将刚刚提交的人类留在协议后检查点
+      // 状态—— SDK- 人类边倒数只有溪流回
+      // 响才有进步，这也是乐观的复制品的隐藏之处。
       const serverHuman: FeedMessage = {
         type: "human",
         id: "h-turn-32",
@@ -321,9 +321,9 @@ test.describe("Thread message ordering", () => {
           event: "metadata",
           data: { run_id: MOCK_RUN_ID, thread_id: MOCK_THREAD_ID },
         },
-        // The summarization middleware update the frontend's compaction
-        // rescue keys off: RemoveMessage(ALL) + hidden summary + retained
-        // tail, with the just-submitted human still in state.
+        // 汇总中件更新了前端的收缩救生键，取出:
+        // RemoveMessage ALL +隐藏摘
+        // 要+保留尾巴，刚刚提交的人类仍然处于状态。
         {
           event: "updates",
           data: {
@@ -332,9 +332,9 @@ test.describe("Thread message ordering", () => {
             },
           },
         },
-        // The post-compaction checkpoint wholesale, as the established
-        // handleRunStream mock convention delivers it: hidden summary,
-        // retained tail, submitted human, and the streamed answer.
+        // B. 竞争后的行动检查点批发，作为既定
+        // handleRunStream 模拟公约交付:
+        // 隐藏摘要、保留尾巴、提交人类和流出答案。
         {
           event: "values",
           data: {
@@ -343,8 +343,8 @@ test.describe("Thread message ordering", () => {
         },
         { event: "end", data: {} },
       ];
-      // The persisted feed grows by the new turn so the finishing history
-      // refetch observes it, mirroring the journal flush on the real backend.
+      // 持续回馈会由新转弯增长所以完成历史的回
+      // 溯观察它， 反映真正的后端的日记冲出。
       const base = rows.length;
       const newTurn: FeedMessage[] = [serverHuman, answer];
       rows.push(
@@ -384,19 +384,19 @@ test.describe("Thread message ordering", () => {
     await textarea.fill("final-turn question");
     await textarea.press("Enter");
 
-    // The streamed answer lands below the submitted question. Note: the
-    // count-based optimistic clearing does not fire when compaction shrinks
-    // the SDK human count below its pre-submit value (a known limitation
-    // tracked with the turn-ownership work), so a trailing optimistic twin
-    // can remain; the ordering contract asserted here is about the canonical
-    // server copy.
+    // 流出式回答问题以下的土地。 注: 计数乐
+    // 观清理不会在收缩 SDK 人数低于其报出
+    // 前价值(一个已知的限制随转弯所有权工作跟
+    // 踪)时起火，所以可以留下一个落后的乐观双
+    // 胞胎。 这里所称的订单合同是关于犬科的。
+    // 服务器复制。
     await expect(page.getByText("final-turn answer")).toBeVisible({
       timeout: 15_000,
     });
-    // DOM relative order, not viewport coordinates: stick-to-bottom smooth
-    // scrolling makes two separate boundingBox reads race each other.
-    // Compaction and the finishing history refetch can briefly replace
-    // these nodes. Re-read both in one DOM snapshot until they settle.
+    // DOM 相接顺序，不是取景口坐标:相接相接的从下而上平
+    // 滑滚动使相接的两个相接 boundingBox 读相接。
+    // 压缩和完成历史回溯可以短暂地替换这些节点。 重读时，
+    // 将两个节点都写成一个 DOM, 直到它们和解。
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -425,8 +425,8 @@ test.describe("Thread message ordering", () => {
       )
       .toBe(true);
 
-    // The finishing refetch observed the extended feed; the established
-    // order — including the compacted head — is unchanged.
+    // 完成回推观察了扩展的饲料。既定的
+    // 顺序——包括收缩头——没有变化。
     await expectGroupIndicesAscending(page);
     await expect(page.getByText("turn-31 answer")).toBeVisible();
     await expect(page.getByText("context summary three")).toHaveCount(0);
@@ -436,7 +436,7 @@ test.describe("Thread message ordering", () => {
       page.getByTestId("main-message-list").getByText("turn-0 question"),
     ).toBeVisible();
 
-    // Refresh against the same server data: identical order.
+    // 以相同的服务器数据刷新:相同的顺序。
     await page.reload();
     await expect(page.getByText("final-turn answer")).toBeVisible({
       timeout: 15_000,
@@ -447,9 +447,9 @@ test.describe("Thread message ordering", () => {
   test("custom agent chat shares the same ordering across pagination and refresh", async ({
     page,
   }) => {
-    // The Custom Agent route renders the same ChatPage/message pipeline; this
-    // pins the shared link so the ordering contract cannot regress on one
-    // path only.
+    // Custom智能体路线使同 ChatPage
+    // /消息管道相同。这把共享的连接接
+    // 上，因此订购合同不能只在一个路径上倒退。
     const rows = toFeedRows(buildFixtureMessages());
     mockLangGraphAPI(page, {
       agents: [

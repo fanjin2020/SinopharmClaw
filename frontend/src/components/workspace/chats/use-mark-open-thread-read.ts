@@ -6,16 +6,16 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { cachedThreadUnread, useMarkThreadRead } from "@/core/threads/activity";
 
 /**
- * Keep the open conversation read. Marks `threadId` read (through
- * `useMarkThreadRead`, so every trigger is debounced and is a no-op while the
- * cached `unread` is `false`):
- * - once the thread has loaded (`enabled`);
- * - whenever its cached `unread` flips to `true` while it is open (a poll
- *   saw a scheduled run in it change, or another device's state arrived);
- * - when the tab becomes visible again.
+ * 保持公开对话。标记 `threadId` 读取(通过
+ * `useMarkThreadRead`,所以每个触发器是已防抖，并且是一
+ * 个不公开的，而缓存 `unread` 是 `false` ):
+ * - (一) 装入会话后 `enabled`;
+ * - 当它缓存 `unread` 在打开时翻到 `true` 时(
+ *   民意测验看到它中预定运行的改变，或者另一个设备的状态到达);
+ * - 当标签再次可见时。
  *
- * Returns `markRead` for the chat's own triggers (a stream in this thread
- * finished, or a joined run ended).
+ * 返回 `markRead` 聊天本身的触发器
+ * (此会话中的一流完成，或一个合并运行结束).
  */
 export function useMarkOpenThreadRead(
   threadId: string | null | undefined,
@@ -25,9 +25,9 @@ export function useMarkOpenThreadRead(
   const activeThreadId = enabled && threadId ? threadId : null;
   const markRead = useMarkThreadRead(activeThreadId);
 
-  // Batched like TanStack's own `useIsFetching`: cache events raised while
-  // another component renders (an observer building its query) are delivered
-  // after that render, once per batch.
+  // 类似 TanStack 自己的
+  // `useIsFetching`:在另一部件生成(观察楼
+  // 的查询)时，每批一次，在完成后发送缓存事件。
   const subscribe = useCallback(
     (onChange: () => void) =>
       queryClient.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),

@@ -51,7 +51,7 @@ def test_reads_are_spread_across_the_sequence_not_clustered() -> None:
 
 
 def test_read_count_rounds_rather_than_truncates() -> None:
-    assert worker.read_count(50, 0.7) == 35  # round(35.0), not int(34.999...)
+    assert worker.read_count(50, 0.7) == 35  # 圆( 35. 0),不是整数( 34.999....)
 
 
 def test_zero_read_ratio_is_all_writes() -> None:

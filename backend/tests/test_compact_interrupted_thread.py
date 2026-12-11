@@ -159,15 +159,15 @@ def test_compact_rejects_thread_paused_before_tools(mode: str, _summarization_ap
     assert response.status_code == 409, response.text
     assert response.json()["detail"] == "Thread has pending execution. Resume the interrupted run before compacting."
 
-    # The rejected compaction wrote nothing: head checkpoint, pending position
-    # and pending task identity are exactly as before the attempt.
+    # 被否决的收缩没有写到:头检查点，
+    # 待职和待职身份与尝试前完全相同。
     after_reject = graph.get_state(config)
     assert after_reject.config["configurable"]["checkpoint_id"] == paused_checkpoint_id
     assert list(after_reject.next) == ["tools"]
     assert [task.id for task in after_reject.tasks] == paused_task_ids
 
-    # The thread is still resumable: the pending tool executes exactly once and
-    # the model then produces the final answer.
+    # 会话仍然可以被恢复:待决工具精确执
+    # 行一次，然后模型产生出最后的答案。
     graph.invoke(Command(resume="go"), config)
     assert tool_calls == ["probe-v1"]
     final_messages = graph.get_state(config).values["messages"]

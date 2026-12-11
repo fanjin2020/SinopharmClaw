@@ -161,8 +161,8 @@ class CodexChatModel(BaseChatModel):
 
         self._validate_retry_config()
         if isinstance(self.rate_limiter, RequestAdmission):
-            # Wrapper retries bypass BaseChatModel's admission hook. Leave
-            # paced retries to the LLM middleware.
+            # 包装回转 BaseChatModel 的
+            # 收件钩。将节奏回转 LLM 的中间软件。
             if self.retry_max_attempts != 1:
                 logger.warning("Request admission enabled; ignoring configured retry_max_attempts=%d; provider retries are handled by middleware", self.retry_max_attempts)
             self.retry_max_attempts = 1
@@ -229,17 +229,17 @@ class CodexChatModel(BaseChatModel):
                 if msg.content:
                     content = self._normalize_content(msg.content)
                     input_items.append({"role": "assistant", "content": content})
-                # Malformed calls are parked on ``invalid_tool_calls``, but
-                # DanglingToolCallMiddleware answers them with a placeholder ToolMessage;
-                # Responses rejects that function_call_output unless its function_call
-                # item is in the request too.
+                # 电话停在 ``invalid_tool_calls`` 上，但
+                # DanglingToolCallMiddleware 用占位符 ToolMessage 回答。
+                # 答复中反对 function_call_output,
+                # 除非请求中也列有 function_call 项目。
                 #
-                # A function_call item needs both a name and a call_id, and every
-                # InvalidToolCall field is nullable, so a call missing either is dropped
-                # rather than serialized as a schema-invalid item. Dropping one cannot
-                # orphan a placeholder ToolMessage: the middleware mints a synthetic id
-                # and a fallback name for exactly these calls before serialization, so a
-                # call still missing them here has no placeholder to pair with.
+                # A function_call 项既需要名称，也需要一个
+                # call_id,每个 InvalidToolCall 字段都是无效的，所
+                # 以一个呼叫缺失要么被丢掉，而不是作为无效的系统项目进行序列化。
+                # 丢弃一个不能使占位者孤儿 ToolMessage:中间的软件薄荷在
+                # 序列化之前就为这些呼叫而合成了一个代号和一个回退名称，所以是一个
+                # 电话里仍然找不到他们也没有占位符可以搭配
                 for tc in [*msg.tool_calls, *(msg.invalid_tool_calls or [])]:
                     name = tc.get("name")
                     call_id = tc.get("id")
@@ -258,7 +258,7 @@ class CodexChatModel(BaseChatModel):
                     )
             elif isinstance(msg, ToolMessage):
                 content = self._normalize_content(msg.content)
-                # A blank ID cannot identify the call this result answers.
+                # 空白 ID 无法识别此结果的调用。
                 if not _is_valid_call_id(msg.tool_call_id):
                     logger.warning("Dropping tool result with blank call_id (content %d chars)", len(content))
                     continue
@@ -290,7 +290,7 @@ class CodexChatModel(BaseChatModel):
                 "description": fn.get("description", ""),
                 "parameters": fn.get("parameters", {}),
             }
-            # Omitting strict is not equivalent to the caller's explicit False.
+            # 严格观察并不等于呼叫者明确 False.
             if fn.get("strict") is not None:
                 converted["strict"] = fn["strict"]
             responses_tools.append(converted)
@@ -365,9 +365,9 @@ class CodexChatModel(BaseChatModel):
                             streamed_output_items[output_index] = output_item
                     elif event_type == "response.completed":
                         completed_response = data["response"]
-                        # A terminal event completes the request even if the server
-                        # keeps the connection open. Do not let a later read timeout
-                        # replace the completed output with a transport error.
+                        # 终端事件即使服务器保持连接打开，
+                        # 也会完成请求。 请不要让以后的读
+                        # 取超时以传输错误取代已完成的输出。
                         break
                     elif event_type in ("response.failed", "response.incomplete", "error"):
                         response = data.get("response") or {}
@@ -390,8 +390,8 @@ class CodexChatModel(BaseChatModel):
         if not completed_response:
             raise RuntimeError("Codex API stream ended without response.completed event")
 
-        # ChatGPT Codex can emit the final assistant content only in stream events.
-        # When response.completed arrives, response.output may still be empty.
+        # ChatGPT Codex只能在流出事件时发布最终的助手内容。
+        # 当 response.completed 年)到达时， response.output 年)可能仍然空出。
         if streamed_output_items:
             merged_output = []
             response_output = completed_response.get("output")
@@ -468,7 +468,7 @@ class CodexChatModel(BaseChatModel):
 
         for output_item in response.get("output", []):
             if output_item.get("type") == "reasoning":
-                # Extract reasoning summary text
+                # 摘录推理摘要
                 for summary_item in output_item.get("summary", []):
                     if isinstance(summary_item, dict) and summary_item.get("type") == "summary_text":
                         reasoning_content += summary_item.get("text", "")

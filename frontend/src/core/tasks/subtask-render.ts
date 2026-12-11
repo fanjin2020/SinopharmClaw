@@ -15,7 +15,7 @@ export interface RenderedSubtasks {
   updates: Array<Partial<Subtask> & { id: string }>;
 }
 
-/** Only this group's matching result after the task invocation supplies evidence. */
+/** 只有这个组在任务引用后匹配的结果提供了证据。 */
 export function findSubtaskResultMessage(
   group: MessageGroup,
   taskId: string,

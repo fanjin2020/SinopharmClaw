@@ -23,11 +23,11 @@ def generate_ppt(
     Returns:
         Status message
     """
-    # Load presentation plan
+    # 装入演示文稿计划
     with open(plan_file, "r", encoding="utf-8") as f:
         plan = json.load(f)
 
-    # Determine slide dimensions based on aspect ratio
+    # 根据宽度比确定幻灯片尺寸
     aspect_ratio = plan.get("aspect_ratio", "16:9")
     if aspect_ratio == "16:9":
         slide_width = Inches(13.333)
@@ -36,29 +36,29 @@ def generate_ppt(
         slide_width = Inches(10)
         slide_height = Inches(7.5)
     else:
-        # Default to 16:9
+        # 默认为 16: 9
         slide_width = Inches(13.333)
         slide_height = Inches(7.5)
 
-    # Create presentation with specified dimensions
+    # 创建带有指定维度的演示文稿
     prs = Presentation()
     prs.slide_width = slide_width
     prs.slide_height = slide_height
 
-    # Get blank layout
-    blank_layout = prs.slide_layouts[6]  # Blank layout
+    # 获得空白布局
+    blank_layout = prs.slide_layouts[6]  # 空白布局
 
-    # Add each slide image
+    # 添加每个幻灯片映像
     slides_info = plan.get("slides", [])
 
     for i, image_path in enumerate(slide_images):
         if not os.path.exists(image_path):
             return f"Error: Slide image not found: {image_path}"
 
-        # Add a blank slide
+        # 添加空白幻灯片
         slide = prs.slides.add_slide(blank_layout)
 
-        # Load and process image
+        # 装入和处理图像
         with Image.open(image_path) as img:
             img = ImageOps.exif_transpose(img)
             image_format = "JPEG"
@@ -68,34 +68,34 @@ def generate_ppt(
             elif img.mode == "P":
                 img = img.convert("RGB")
 
-            # Calculate dimensions to fill slide while maintaining aspect ratio
+            # 计算在保持宽度比的同时填充幻灯片的尺寸
             img_width, img_height = img.size
             img_aspect = img_width / img_height
             slide_aspect = slide_width / slide_height
 
-            # Convert to EMU for calculations
+            # 转换为 EMU 进行计算
             slide_width_emu = int(slide_width)
             slide_height_emu = int(slide_height)
 
             if img_aspect > slide_aspect:
-                # Image is wider - fit to width
+                # 图像宽度 - 适合宽度
                 new_width_emu = slide_width_emu
                 new_height_emu = int(slide_width_emu / img_aspect)
                 left = Inches(0)
                 top = Inches((slide_height_emu - new_height_emu) / 914400)
             else:
-                # Image is taller - fit to height
+                # 图像更高 - 适合高地
                 new_height_emu = slide_height_emu
                 new_width_emu = int(slide_height_emu * img_aspect)
                 left = Inches((slide_width_emu - new_width_emu) / 914400)
                 top = Inches(0)
 
-            # Save processed image to bytes
+            # 将已处理的图像保存到字节
             img_bytes = BytesIO()
             img.save(img_bytes, format=image_format, quality=95)
             img_bytes.seek(0)
 
-            # Add image to slide
+            # 向幻灯片添加图像
             slide.shapes.add_picture(
                 img_bytes,
                 left,
@@ -104,7 +104,7 @@ def generate_ppt(
                 Inches(new_height_emu / 914400),
             )
 
-        # Add speaker notes if available in plan
+        # 如果计划有的话，请添加发言者说明
         if i < len(slides_info):
             slide_info = slides_info[i]
             notes = []
@@ -126,7 +126,7 @@ def generate_ppt(
                 if text_frame is not None:
                     text_frame.text = "\n".join(notes)
 
-    # Save presentation
+    # 保存演示文稿
     prs.save(output_file)
 
     return f"Successfully generated presentation with {len(slide_images)} slides to {output_file}"

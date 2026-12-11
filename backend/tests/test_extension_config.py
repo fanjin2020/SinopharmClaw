@@ -30,10 +30,10 @@ class _Marker:
         self.tag = tag
 
 
-# AppConfig.sandbox has no default (see app_config.py's
-# `_drop_null_config_sections`: "Required sections without a default
-# (sandbox) intentionally still error when null"), so every AppConfig
-# construction below supplies it, matching the pattern already used in
+# AppConfig.sandbox没有默认(参见 app_config.py
+# 's `_drop_null_config_sections`
+# ):"需要的段落没有默认沙箱在 null 时故意仍然错误",
+# 所以每 AppConfig 下方的建筑都提供它，符合已经使用的图案。
 # test_app_config_reload.py.
 _SANDBOX = {"sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}}
 

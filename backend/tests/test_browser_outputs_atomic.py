@@ -171,8 +171,8 @@ def test_publish_permission_failure_keeps_previous_file(tmp_path, monkeypatch, p
 def test_screenshot_writes_go_through_the_atomic_publish():
     source = inspect.getsource(browser_automation_tools)
 
-    # A truncating write left a partial capture behind while the function returned
-    # the name as if it had been saved.
+    # 函数返回名称时， 短写留下
+    # 了部分抓取， 仿佛保存了它。
     assert "(outputs_path / name).write_bytes(" not in source
     assert "_publish_bytes_atomically(outputs_path / name, content)" in source
 
@@ -280,8 +280,8 @@ def test_failing_log_handler_preserves_error_and_independent_cleanup(tmp_path, m
             raise PermissionError("unlink failed")
         return unlink(path, **kwargs)
 
-    # A standard delayed FileHandler raises from emit when its directory is
-    # unavailable; this exercises logging itself rather than mocking warning().
+    # 标准延迟 FileHandler 从没有目录时发出
+    # 时起就上升。这可以进行记录本身，而不是嘲笑警告()。
     handler = logging.FileHandler(tmp_path / "missing-log-directory" / "cleanup.log", delay=True)
     emit = handler.emit
 

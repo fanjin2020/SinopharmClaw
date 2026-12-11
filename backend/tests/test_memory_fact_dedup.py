@@ -121,7 +121,7 @@ class TestFactDedupGate:
         assert merged["content"] == "User prefers concise answers in chat"
         assert merged["createdAt"] == "2026-01-01T00:00:00Z"
         assert merged["confidence"] == 0.95
-        assert merged["source"] == "unknown"  # refreshed from the proposed fact's thread
+        assert merged["source"] == "unknown"  # 从拟议事实会话中重新整理
         assert metrics.get("facts_merged_dedup") == 1
 
     def test_merge_keeps_higher_existing_confidence(self):
@@ -167,7 +167,7 @@ class TestFactDedupGate:
             _update([_fact("User prefers concise answers in chat, short form")]),
         )
 
-        # 6/8 = 0.75 token-Jaccard is below the configured 0.9 threshold.
+        # 6/8=0.75个令牌-Jaccard低于所配置的0.9阈值。
         assert len(result["facts"]) == 2
 
     def test_exact_duplicate_still_skipped_without_merge_metrics(self):
@@ -244,8 +244,8 @@ def test_paired_replacement_is_not_merged_into_another_similar_fact():
 def test_stale_removal_proposal_is_not_strengthened_when_guard_keeps_it():
     old = _stored_fact("fact_old", "User prefers concise answers in chat")
     update = _update([_fact("User prefers concise answers in chat, short form", confidence=0.95)])
-    # Configure preferences as protected from staleness removal. A proposal
-    # still must not become evidence strengthening the proposed target.
+    # 配置优先性，防止消除陈旧状态。提
+    # 案仍不能成为加强拟议目标的证据。
     update["staleFactsToRemove"] = [{"id": "fact_old", "reason": "Outdated"}]
 
     result = _updater(fact_dedup_enabled=True, staleness_protected_categories=["preference"])._apply_updates(_memory([old]), update)

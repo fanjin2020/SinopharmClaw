@@ -120,13 +120,13 @@ def test_hostpath_pod_keeps_broker_credential_volumes(provisioner_module):
     assert all("subPath" not in mount for mount in mounts.values())
 
 
-# ── _build_volumes ─────────────────────────────────────────────────────
+# ── _build_volumes 用例 ──
 
 
 class TestBuildVolumes:
     """Tests for _build_volumes: hostPath three-way vs PVC fallback."""
 
-    # ── hostPath mode (default) ────────────────────────────────────────
+    # QQ hostPath 模式( 默认) QQ
 
     def test_hostpath_uses_three_projection_volumes(self, provisioner_module):
         """hostPath mode always mounts stable public/custom/legacy views."""
@@ -187,7 +187,7 @@ class TestBuildVolumes:
         assert path.endswith("user-data")
         assert userdata_vol.host_path.type == "DirectoryOrCreate"
 
-    # ── PVC mode (single-volume fallback) ──────────────────────────────
+    # ── PVC 模式(单份) 回退) ──────────────────────────────
 
     def test_pvc_returns_two_volumes(self, provisioner_module):
         """PVC mode falls back to 1 skills volume + 1 user-data volume."""
@@ -245,7 +245,7 @@ class TestBuildVolumes:
 
         volumes = provisioner_module._build_volumes("thread-1", extra_mounts=extra_mounts)
 
-        # Three skill projections + user-data (4 base) + 1 extra volume.
+        # 3个技能预测+用户数据(4个基础)+1个额外音量。
         assert len(volumes) == 5
         extra_vol = volumes[-1]
         assert extra_vol.name == "extra-0"
@@ -267,7 +267,7 @@ class TestBuildVolumes:
 
         volumes = provisioner_module._build_volumes("thread-1", extra_mounts=extra_mounts)
 
-        # Three hostPath skill projections + one shared user-data PVC.
+        # 3个 hostPath 技能预测+1个共享用户数据 PVC.
         assert len(volumes) == 4
         userdata_vol = next(volume for volume in volumes if volume.name == "user-data")
         assert userdata_vol.persistent_volume_claim.claim_name == "userdata-pvc"
@@ -357,13 +357,13 @@ class TestBuildVolumes:
         assert [volume.name for volume in volumes] == ["user-data"]
 
 
-# ── _build_volume_mounts ───────────────────────────────────────────────
+# __正在建设_卷_山___。相关标识为 `_build_volume_mounts`。
 
 
 class TestBuildVolumeMounts:
     """Tests for _build_volume_mounts: three-way mount paths and subPath."""
 
-    # ── hostPath mode ──────────────────────────────────────────────────
+    # ++ hostPath 模式 +++
 
     def test_hostpath_uses_three_projection_mounts(self, provisioner_module):
         """hostPath mode always mounts stable public/custom/legacy views."""
@@ -416,7 +416,7 @@ class TestBuildVolumeMounts:
         assert userdata.mount_path == "/mnt/user-data"
         assert userdata.read_only is False
 
-    # ── PVC mode ───────────────────────────────────────────────────────
+    # ++ PVC 模式 +++
 
     def test_pvc_returns_two_mounts(self, provisioner_module):
         """PVC mode falls back to 1 skills mount + 1 user-data mount."""
@@ -467,7 +467,7 @@ class TestBuildVolumeMounts:
         userdata_mount = mounts[-1]
         assert userdata_mount.sub_path == "deer-flow/users/default/threads/thread-42/user-data"
 
-    # ── Managed integration extra mounts ───────────────────────────────
+    # 管理整合额外挂载
 
     def test_extra_mount_adds_volume_mount(self, provisioner_module):
         """Controlled extra mounts should be mounted at their requested container path."""
@@ -639,7 +639,7 @@ class TestBuildVolumeMounts:
         assert exc_info.value.status_code == 400
 
 
-# ── _build_pod integration ─────────────────────────────────────────────
+# QQ_build_pod 整合 QX
 
 
 class TestBuildPodVolumes:
@@ -708,7 +708,7 @@ class TestBuildPodVolumes:
             extra_mounts=extra_mounts,
         )
 
-        # Three skill projections + user-data (4 base) + 2 extra mounts.
+        # 3个技能预测+用户数据(4个基础)+2个额外挂载。
         assert len(pod.spec.volumes) == 6
         mount_paths = {mount.mount_path for mount in pod.spec.containers[0].volume_mounts}
         assert "/mnt/integrations/lark-cli/config" in mount_paths
@@ -771,13 +771,13 @@ class TestLarkCliInitContainer:
             provision_lark_cli_runtime=True,
         )
 
-        # emptyDir volume shared by init + sandbox containers.
+        # emptyDir 由init + 沙箱容器共用的体积。
         runtime_volumes = [v for v in pod.spec.volumes if v.name == provisioner_module.LARK_CLI_RUNTIME_VOLUME_NAME]
         assert len(runtime_volumes) == 1
         assert runtime_volumes[0].empty_dir is not None
 
-        # Exactly one init container, pointing at the configured image and
-        # writing the runtime path.
+        # 完全是一个内置容器，指向所
+        # 配置的图像并写出运行时路径。
         assert pod.spec.init_containers is not None
         assert len(pod.spec.init_containers) == 1
         init = pod.spec.init_containers[0]
@@ -787,7 +787,7 @@ class TestLarkCliInitContainer:
         assert init_mount.mount_path == provisioner_module.LARK_CLI_RUNTIME_CONTAINER_PATH
         assert init_mount.read_only is False
 
-        # Sandbox container gets a read-only runtime mount at the same path.
+        # 沙箱容器在同一道上安装一个只读运行时。
         sandbox_runtime_mounts = [m for m in pod.spec.containers[0].volume_mounts if m.name == provisioner_module.LARK_CLI_RUNTIME_VOLUME_NAME]
         assert len(sandbox_runtime_mounts) == 1
         assert sandbox_runtime_mounts[0].mount_path == provisioner_module.LARK_CLI_RUNTIME_CONTAINER_PATH
@@ -824,10 +824,10 @@ class TestLarkCliInitContainer:
             provision_lark_cli_runtime=True,
         )
 
-        # The read-only credential config and nested writable locks mounts stay;
-        # the hostPath runtime extra mount is replaced by the emptyDir supplied
-        # by the init container (so the runtime path is not backed by an extra-*
-        # hostPath volume).
+        # 只读的证书化配置和可嵌入的可写入的锁会被保留;
+        # 编号 hostPath 运行时额外挂载被替换为
+        # emptyDir 由进口容器提供(至于运行时路
+        # 径不由外加 * 支持 hostPath 音量).
         runtime_mounts = [m for m in pod.spec.containers[0].volume_mounts if m.mount_path == "/mnt/integrations/lark-cli/runtime"]
         assert len(runtime_mounts) == 1
         assert runtime_mounts[0].name == provisioner_module.LARK_CLI_RUNTIME_VOLUME_NAME
@@ -894,7 +894,7 @@ class TestLarkCliBrokerSidecar:
             provision_lark_cli_broker=True,
         )
 
-        # Shim init container from the broker image.
+        # 经纪人形象上的Shim init容器。
         assert pod.spec.init_containers is not None
         assert len(pod.spec.init_containers) == 1
         init = pod.spec.init_containers[0]
@@ -902,13 +902,13 @@ class TestLarkCliBrokerSidecar:
         assert init.image == "deer-flow/lark-cli-broker:v1.0.65"
         assert init.args == ["install-shim", provisioner_module.LARK_CLI_RUNTIME_CONTAINER_PATH]
 
-        # Broker sidecar alongside the sandbox container.
+        # 经纪侧车服务与沙箱集装箱并列。
         sidecars = [c for c in pod.spec.containers if c.name == "lark-cli-broker"]
         assert len(sidecars) == 1
         sidecar = sidecars[0]
         assert sidecar.image == "deer-flow/lark-cli-broker:v1.0.65"
         assert sidecar.args == ["serve"]
-        # Credentials mounted into the sidecar only.
+        # 凭据型机车仅装入侧车服务型机车。
         sidecar_mount_order = [m.mount_path for m in sidecar.volume_mounts]
         sidecar_mounts = {m.mount_path: m for m in sidecar.volume_mounts}
         sidecar_paths = set(sidecar_mounts)
@@ -919,7 +919,7 @@ class TestLarkCliBrokerSidecar:
         assert sidecar_mounts[provisioner_module.LARK_BROKER_SIDECAR_LOCKS_PATH].read_only is False
         assert sidecar_mount_order.index(provisioner_module.LARK_BROKER_SIDECAR_CONFIG_PATH) < sidecar_mount_order.index(provisioner_module.LARK_BROKER_SIDECAR_LOCKS_PATH)
 
-        # Sandbox container: runtime shim mount + broker URL env, NO config/data.
+        # 沙箱容器 : 运行时 shim 挂载 + 经纪人 URL 内线 NO 配置/数据。
         sandbox = pod.spec.containers[0]
         sandbox_paths = {m.mount_path for m in sandbox.volume_mounts}
         assert provisioner_module.LARK_CLI_RUNTIME_CONTAINER_PATH in sandbox_paths

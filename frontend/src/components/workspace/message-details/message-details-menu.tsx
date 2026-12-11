@@ -106,8 +106,8 @@ export function MessageDetailsMenu({
         className="w-64 max-w-[calc(100vw-2rem)] rounded-xl p-2"
         onPointerEnter={(event) => enter(event.pointerType)}
         onPointerLeave={(event) => leave(event.pointerType)}
-        // Radix forwards this FocusScope hook at runtime but omits it from
-        // DropdownMenuContent's public type; keep hover from moving composer focus.
+        // Radix在运行时上转发了这个 FocusScope 钩子，但省略了
+        // DropdownMenuContent 的公用型号。保持徘徊，不要移动作曲焦点。
         {...{
           onOpenAutoFocus: (event: Event) => {
             if (interaction.current === "hover") event.preventDefault();

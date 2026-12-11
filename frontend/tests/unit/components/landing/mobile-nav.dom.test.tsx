@@ -45,7 +45,7 @@ beforeEach(async () => {
   navigation.pathname = "/en/docs";
   navigation.push.mockReset();
   window.history.replaceState(null, "", "/en/docs#sandbox");
-  // Happy DOM queues a hashchange for replaceState; drain setup before mount.
+  // 快乐 DOM 排队一排 replaceState;上架前排出排出。
   await (window as unknown as HappyWindow).happyDOM.waitUntilComplete();
   Object.defineProperty(window, "pagefind", {
     configurable: true,

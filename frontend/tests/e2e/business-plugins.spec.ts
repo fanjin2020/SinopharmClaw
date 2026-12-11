@@ -140,7 +140,7 @@ test("ordinary users see shared connections read-only and configure their own cr
     health: "unknown",
     scope: "deployment",
   };
-  // Both adapters project the same MCP installation, not a second account.
+  // 两种适配器都投放相同的 MCP 安装，而不是第二个账户。
   for (const adapter of ["mcp", "business"]) {
     await page.route(
       `**/api/capabilities/installations/${adapter}?scope=all`,
@@ -149,8 +149,8 @@ test("ordinary users see shared connections read-only and configure their own cr
     );
   }
   await page.goto("/workspace/capabilities");
-  // The local preview starts with an SSR admin. Use the real account-refresh
-  // event to apply the mocked ordinary-user session after hydration.
+  // 本地预览以 SSR 管理员开始。 使用真实的账户-
+  // 重新创建事件来应用模拟的水分化后的普通用户会话。
   await expect(
     page.getByRole("textbox", { name: "Search plugins by name or purpose" }),
   ).toBeEnabled();

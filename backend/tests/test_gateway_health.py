@@ -201,8 +201,8 @@ async def test_readiness_probes_run_concurrently(monkeypatch):
     assert payload["checkpointer"] == PROBE_OK
     assert payload["stream_bridge"] == PROBE_OK
     assert payload["provisioner"] == PROBE_OK
-    # Four sequential 0.35s probes would take ~1.4s; concurrent ones finish
-    # within a single probe window.
+    # 4个相继的0.35s探测器将取取出~1.4s;
+    # 同时取出在单一探测窗口内完成的探测器。
     assert elapsed < 0.6
 
 
@@ -452,7 +452,7 @@ async def test_postgres_probe_drains_connection_close_across_repeated_cancellati
 
 
 # ---------------------------------------------------------------------------
-# Stream bridge probe
+# 流桥探测器
 # ---------------------------------------------------------------------------
 
 
@@ -526,7 +526,7 @@ async def test_concurrent_stream_bridge_probes_are_serialized():
 
 
 # ---------------------------------------------------------------------------
-# Provisioner probe
+# 提供探测器
 # ---------------------------------------------------------------------------
 
 
@@ -656,7 +656,7 @@ async def test_concurrent_provisioner_probes_are_serialized(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# readiness_payload: stream bridge and provisioner verdicts
+# readiness_payload:溪桥与提供商判决。
 # ---------------------------------------------------------------------------
 
 

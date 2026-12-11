@@ -17,17 +17,17 @@ import { isStaticWebsiteOnly } from "@/core/static-mode";
 import { SettingsSection } from "./settings-section";
 
 /**
- * Admin-only user management (RFC #4063 gap 3): list every account and
- * suspend/restore it. Role is displayed read-only — role assignment stays
- * an operator/API concern in this slice.
+ * 仅管理用户管理( E)RFC #4063 空格 3
+ * : 列出每个账户并暂停/ 重存它。 角色显示只读
+ * ——角色分配仍为经营者/.API 关注这个片段。
  */
 export function UserSettingsPage() {
   const { user } = useAuth();
   const { t } = useI18n();
   const text = t.settings.users;
   const client = useQueryClient();
-  // The static-website demo user is nominally an admin with no Gateway behind
-  // it, so the demo shows the admin-only note instead of a doomed query.
+  // 静态-website演示用户名义上是一个管理员，后面
+  // 是网关，因此演示显示只管理注释而不是一个被注定的查询。
   const canManage = user?.system_role === "admin" && !isStaticWebsiteOnly();
   const users = useQuery({
     queryKey: ["admin-users", user?.id],
@@ -44,10 +44,10 @@ export function UserSettingsPage() {
       await updateUserAccount(target.id, { disabled: !target.disabled });
       await client.invalidateQueries({ queryKey: ["admin-users"] });
     } catch (err) {
-      // The Gateway's own detail text (the last-active-admin 409 in
-      // particular) is the most actionable message available; anything
-      // else (network failure, a malformed 200 body failing the schema)
-      // falls back to the localized copy instead of a raw exception blob.
+      // 网关自己详细文本(尤其是最后的活出-admin
+      // 409)是最可操作的信息。其他任何信息(网络故
+      // 障，一个畸形的200个机构失败了schema)则
+      // 会倒回本地化副本而不再是一个生来例外的blob.
       setError(
         err instanceof GatewayApiError && err.message
           ? err.message
@@ -75,9 +75,9 @@ export function UserSettingsPage() {
           </div>
           {users.isLoading && <p role="status">{text.loading}</p>}
           {(users.error ?? error) && (
-            // One region, one verdict: a failed list load outranks a stale
-            // toggle error; react-query clears `users.error` on a successful
-            // refetch, so the banners cannot stack.
+            // 一个区域，一个判定:一个失败的列表加载比一个 stale
+            // togging 错误要高。在一次成功的回放上反应
+            // -平分 `users.error`,因此横幅无法堆叠。
             <div role="alert" className="text-sm text-red-500">
               <p>{users.error ? text.failed : error}</p>
             </div>

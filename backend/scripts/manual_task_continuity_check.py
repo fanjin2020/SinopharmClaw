@@ -62,7 +62,7 @@ async def run(args):
                     summary_prompt="Summarize the project purpose in one short sentence. Omit all batch identifiers and exact values. Historical data: {messages}",
                     task_continuity_config=TaskContinuityConfig(enabled=True),
                 )
-                # First invocation archives old source messages through the real graph.
+                # 第一次引用通过真实的图表将旧源消息存档。
                 graph = create_agent(model, tools=tools, middleware=[DurableContextMiddleware(task_continuity_enabled=True), middleware], state_schema=ThreadState, checkpointer=saver)
                 history = [
                     HumanMessage(content="Citrine project: inspect the latest approved batch.", id="u1"),
@@ -76,7 +76,7 @@ async def run(args):
                     paused = await graph.ainvoke({"messages": history}, config=config, context=context)
                     record["archived"] = bool(paused.get("task_history", {}).get("batches"))
                     record["code_absent_from_active_context"] = code not in paused.get("summary_text", "") and all(code not in str(m.content) for m in paused["messages"])
-                    # Rebuild against the existing checkpoint and recover with native tool calls.
+                    # 以现有检查点为条件重建，并用原生工具调用恢复。
                     resumed = create_agent(model, tools=tools, middleware=[DurableContextMiddleware(task_continuity_enabled=True)], state_schema=ThreadState, checkpointer=saver)
                     state = await resumed.ainvoke(
                         {

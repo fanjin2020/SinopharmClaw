@@ -15,7 +15,7 @@ export type HeaderProps = {
   className?: string;
   homeURL?: string;
   locale?: Locale;
-  /** Optional search control, e.g. the docs layout's Pagefind search. */
+  /** 选择搜索控制， e.g. Docs布局的Pagefind搜索。 */
   search?: ReactNode;
 };
 

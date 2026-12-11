@@ -26,7 +26,7 @@ import pytest_asyncio
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
-# Pre-import so lazy imports inside the store are cached no-ops under the gate.
+# 商店内部的进口品被藏起来门下没有其他的
 import deerflow.persistence.models  # noqa: F401
 from app.channels.connection_identity import lookup_thread_id
 from app.channels.manager import ChannelManager
@@ -103,4 +103,4 @@ async def test_legacy_import_does_not_block_loop(store, tmp_path) -> None:
     await asyncio.to_thread(_write_legacy, tmp_path / "channels" / "store.json")
     assert await store.import_legacy_json() == 1
     assert await store.get_thread_id("slack", "C-legacy") == "legacy-thread"
-    assert await store.import_legacy_json() == 0  # the file was renamed; the no-op path stays off the loop too
+    assert await store.import_legacy_json() == 0  # 文件被重新命名。 禁行路径也远离循环

@@ -25,7 +25,7 @@ class _StubChannel(Channel):
 
 def test_pending_connect_code_extracts_code_when_connections_configured():
     channel = _StubChannel(name="stub", bus=MessageBus(), config={"connection_repo": object()})
-    # A connect command yields its code; ordinary text does not.
+    # 连接命令会输出它的代码。普通文本不会。
     assert channel._pending_connect_code("/connect abc123") == "abc123"
     assert channel._pending_connect_code("hello world") is None
 
@@ -39,21 +39,21 @@ def test_pending_connect_code_accepts_leading_platform_mentions():
     assert extract_connect_code("@_user_1 /connect abc123") == "abc123"
     assert extract_connect_code("@bot  /connect code-xyz") == "code-xyz"
     assert extract_connect_code("@bot @_user_2 /connect multi") == "multi"
-    # All three Slack/Discord mention forms the _is_leading_mention_token
-    # docstring enumerates: plain, ping (<@!id>), and name (<@id|name>).
+    # _is_leading_mention_token 的说明列出 Slack 与 Discord
+    # 的三种提及格式，分别是直接提及、提醒（<@!id>）和带名称（<@id|name>）。
     assert extract_connect_code("<@U123ABC> /connect slackish") == "slackish"
     assert extract_connect_code("<@!U123ABC> /connect pinged") == "pinged"
     assert extract_connect_code("<@U123ABC|alice> /connect named") == "named"
-    # Command match is case-insensitive after the mention prefix.
+    # 命令匹配是引用前缀后的大小写不敏感。
     assert extract_connect_code("@bot /Connect cased") == "cased"
-    # Mentions without a connect command stay non-binding.
+    # 提及没有连接命令的保留无约束力。
     assert extract_connect_code("@_user_1 hello") is None
-    # Mention-only / empty input yields no code (boundary guard).
+    # 仅提及 / 空输入生成无代码( 边界后卫)。
     assert extract_connect_code("@bot") is None
     assert extract_connect_code("") is None
-    # Connect not at the command position after mentions does not bind.
+    # 提及后不连接到命令位置并不绑定。
     assert extract_connect_code("please @bot /connect leaked") is None
-    # Mid-sentence /connect must not bind (unchanged).
+    # 中级判决 /connect 不得约束(不变).
     assert extract_connect_code("hi /connect abc123") is None
 
     channel = _StubChannel(name="stub", bus=MessageBus(), config={"connection_repo": object()})
@@ -72,14 +72,14 @@ def test_bare_connect_without_slash_does_not_bind():
     assert extract_connect_code("connect the database to the api") is None
     assert extract_connect_code("connect abc") is None
     assert extract_connect_code("@bot connect abc") is None
-    # The real slash command still binds, including after a mention prefix.
+    # 真正的斜线命令仍然会绑定，包括一个提及前缀之后。
     assert extract_connect_code("/connect abc") == "abc"
     assert extract_connect_code("@bot /connect abc") == "abc"
 
 
 def test_pending_connect_code_is_none_when_connections_disabled():
-    # With no connection repo, binding is not configured and connect codes are
-    # ignored so the message falls through to normal handling.
+    # 没有连接仓库，绑定没有配置并忽略了
+    # 连接代码，因此消息会落入正常处理。
     channel = _StubChannel(name="stub", bus=MessageBus(), config={})
     assert channel._pending_connect_code("/connect abc123") is None
     assert channel._pending_connect_code("@bot /connect abc123") is None
@@ -145,7 +145,7 @@ def test_feishu_connect_replies_follow_the_code_owner_language(tmp_path, monkeyp
 
     lookups = []
 
-    class _Preferences:  # stands in for the user_preferences table
+    class _Preferences:  # 代表 user_preferences 表
         def __init__(self, sessions):
             self.sessions = sessions
 
@@ -165,7 +165,7 @@ def test_feishu_connect_replies_follow_the_code_owner_language(tmp_path, monkeyp
                 "app_id": "app",
                 "app_secret": "secret",
                 "connection_repo": repo,
-                # What ChannelService injects: the shared database, configured default en-US.
+                # 什么 ChannelService 注入:共享数据库，配置默认 en- US.
                 "reply_locale": ReplyLocaleResolver(session_factory=repo.session_factory, default_locale="en-US"),
             },
         )
@@ -176,7 +176,7 @@ def test_feishu_connect_replies_follow_the_code_owner_language(tmp_path, monkeyp
 
         assert [call.args for call in channel._reply_card.await_args_list] == [
             ("om-1", "飞书已连接到 DeerFlow。"),
-            # The code is spent: no owner is known, so the configured default applies.
+            # 代码被使用:没有已知的拥有者，所以配置的默认适用。
             ("om-2", "Feishu connection code is invalid or expired."),
         ]
         assert lookups == [("deerflow-user-1", repo.session_factory)]

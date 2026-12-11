@@ -74,12 +74,12 @@ async def inject_github_credentials(msg: InboundMessage, run_context: dict[str, 
 
     from app.gateway.github.app_auth import mint_installation_token
 
-    # Mint and ship the token string. ``mint_installation_token`` caches
-    # with a 5-min leeway, so subsequent runs against the same
-    # installation reuse the cached token until ~55 min into its TTL.
-    # Failures (bad App id, wrong installation_id, missing private key)
-    # propagate to ``_apply_channel_policy``, which handles logging
-    # without dropping the delivery.
+    # Mint并运送了"活字符号串". ``mint_installation_token``
+    # 缓存有5min回放，因此随后会以同
+    # 一装置为对，再利用被缓存的活字符号，直到~55分入其 TTL.
+    # 失败(bad App id,错误 installation_id,
+    # 缺失的私钥)传播到
+    # ``_apply_channel_policy``,它处理伐木而不丢掉交货。
     token = await mint_installation_token(installation_id)
     run_context["github_token"] = token
     logger.info(
@@ -101,49 +101,49 @@ def register_policy() -> None:
     from app.channels.run_policy import CHANNEL_RUN_POLICY, ChannelRunPolicy
 
     CHANNEL_RUN_POLICY["github"] = ChannelRunPolicy(
-        # GitHub webhooks have no synchronous human — ask_clarification
-        # would dead-end the run.
+        # GitHub Webhook 没有同步人——
+        # ask_clarification 会死而复生地跑。
         is_interactive=False,
         interaction_mode="webhook",
-        # Autonomous coder runs (clone -> edit -> test -> push -> PR)
-        # routinely need more than 100 super-steps.
-        # Per-agent overrides via GitHubAgentConfig.recursion_limit still
-        # win (read in ChannelManager._resolve_run_params from msg.metadata).
+        # 自主编码器运行(clone- > edit->测试
+        # ->push-> PR )通常需要100多个超步。
+        # GitHubAgentConfig.recursion_limit 定义的智能体级设置仍优先。
+        # ChannelManager._resolve_run_params 从 msg.metadata 读取它。
         default_recursion_limit=250,
         credentials_provider=inject_github_credentials,
-        # GitHub deliveries are HMAC-authenticated at the webhook route,
-        # and the binding from "sender" to DeerFlow user is encoded in
-        # the agent's config.yaml ownership (not in the channel-connections
-        # table). There is no per-sender /connect handshake — opting out
-        # of the bound-identity gate is what lets webhook events reach
-        # the agent even when channel_connections.enabled=True for
-        # interactive IM channels in the same deployment.
+        # GitHub 交货在 Webhook 路线上进行认证
+        # HMAC ——从"sender"到 DeerFlow 的绑
+        # 定用户编码在智能体所有权 config.yaml (不是频
+        # 道连接表). )没有 /connect 每个发车人握手—
+        # —选择退出限定身份的大门是让事件达到的 Webhook.
+        # 编号智能体即便当 channel_connections
+        # 启用=True 用于交互式 IM 频道在同一部署。
         requires_bound_identity=False,
-        # GitHub agents post their own outbound to the issue/PR via the
-        # ``gh`` CLI in the sandbox; the channel's ``send`` is log-only
-        # by design. We don't need to keep an HTTP stream open on
-        # ``runs.wait`` for ~6-minute coding runs and then watch it die
-        # at the SDK's 300s ``httpx.ReadTimeout``. Fire-and-forget swaps
-        # the manager call to ``runs.create`` (returns immediately once
-        # the run is ``pending``) and skips the response-extraction +
-        # outbound-publish block. ``ConflictError`` on a busy thread is
-        # still raised synchronously by ``start_run`` before the run is
-        # accepted, so the busy-thread path is preserved.
+        # GitHub 智能体将自己投放到这一问题/PR 通过 ``gh``
+        # CLI 输入沙箱。 频道的 ``send`` 仅限日志的设计。我们
+        # 不需要保留一个 HTTP 流线打开 ``runs.wait`` 备
+        # 忘 ~6-minute 编码运行，然后看着它死在 SDK's 300s
+        # ``httpx.ReadTimeout``. 火灾和遗忘的交换
+        # 管理器呼叫 ``runs.create`` (一旦跑道被
+        # ``pending`` 立即返回),并跳过忙地上会话的响
+        # 应-取出+出行-publish块。 ``ConflictError``
+        # 仍然被 ``start_run`` 同步提
+        # 升，然后才接受跑道被接受，因此忙地行走的行走路径得以保留。
         fire_and_forget=True,
-        # GitHub's ``send`` is log-only (agents post via ``gh`` themselves),
-        # so a busy-thread ``THREAD_BUSY_MESSAGE`` is otherwise invisible to
-        # the commenter — a concurrent comment is silently dropped from
-        # their point of view (issue #4121). Buffering + draining follow-ups
-        # once the busy run ends directly fixes that for the one channel
-        # where it is a real, routinely-triggered problem; other
-        # fire_and_forget channels keep the dataclass default (False) until
-        # they have the same log-only-send shape and opt in explicitly.
+        # GitHub 's ``send`` 是只记录智能体的帖
+        # 子通过 ``gh``,所以忙行行
+        # ``THREAD_BUSY_MESSAGE`` 在其他方面是评论家看不见的—
+        # —从他们的角度默地放下了同时的评论(问题#4121.).
+        # 忙行结束直接固定了对于一个频道来说，缓冲+排水后续。
+        # ,其中它是一个真实的，常规地触发的问题。其他
+        # fire_and_forget 通道保留数据类默认值
+        # False,直到它们拥有相同的只日志发送形状并明确选择。
         buffer_followups_on_busy=True,
     )
 
 
-# Auto-register on import. Splitting CHANNEL_RUN_POLICY into
-# ``app.channels.run_policy`` (not ``manager``) avoids the circular
-# import that would otherwise arise: this module is imported via the
-# github package, which the manager's shim methods reach into.
+# 导入时自动注册。 将 CHANNEL_RUN_POLICY 拆分为
+# ``app.channels.run_policy`` (不是
+# ``manager`` ) 避免了否则会出现的循环导入: 此模块
+# 是通过 github 包导入的， 管理者 shim 方法可以到达。
 register_policy()

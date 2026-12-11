@@ -100,8 +100,8 @@ def test_publishes_with_supported_link_options(upload_paths, monkeypatch, nofoll
 
     assert dest.read_bytes() == b"uploaded content"
     if os.name != "nt":
-        # Windows never decrements the link count when the staged name is removed,
-        # so a freshly published upload reads back as ``st_nlink == 2`` there.
+        # Windows在删除了被舞台命名时，从未减少链接计数，所以新发布
+        # 的上传读取的读取回是 ``st_nlink == 2`` 那里。
         assert dest.stat().st_nlink == 1
     assert calls == [{"follow_symlinks": False} if nofollow else {}]
 

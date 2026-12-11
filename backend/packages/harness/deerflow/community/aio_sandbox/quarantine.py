@@ -21,12 +21,12 @@ class SandboxQuarantine:
 
     @staticmethod
     def _key(value: str) -> str:
-        # Truncate to 16 hex chars (64 bits). The quarantine nests three hashed
-        # components (scope, sandbox id, container id); three full 64-char
-        # SHA-256 hexdigests exceed Windows' 260-char MAX_PATH when the root
-        # lives under a long path, failing record creation with ENOENT. 64 bits
-        # is far beyond what non-adversarial sandbox/container ids need, and
-        # matches the sandbox-naming convention elsewhere in this module.
+        # 分泌到16个六分位元件(64位). 隔离巢有3个散列元件(镜，
+        # 沙箱id,容器id); 三个全64-char SHA
+        # -256个六分位元件超过Windows' 260-char
+        # MAX_PATH 当根活在一条长道下，失败的记录创造与
+        # ENOENT. 64个位元件远超非对抗性沙盒/容器ID需要的，以及
+        # 匹配本模块其它部分的沙盒命名会议。
         return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
 
     def _directory(self, info: SandboxInfo) -> Path:
@@ -34,7 +34,7 @@ class SandboxQuarantine:
 
     @staticmethod
     def _exists(path: Path) -> bool:
-        # Do not collapse storage/permission failures into "no quarantine".
+        # 不得倒塌存储/许可故障为"无隔离".
         try:
             path.stat()
         except FileNotFoundError:
@@ -67,8 +67,8 @@ class SandboxQuarantine:
         directory = self._directory(info)
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         generation = self._key(info.container_id) if info.container_id else "unknown"
-        # Empty records are atomic and idempotent: a process dying during the
-        # write still leaves a fence, never partially parsed metadata.
+        # 空记录是原子的和幂等:在写作过程中死去的过
+        # 程仍然留下了栅栏，从未被部分解析过元数据。
         with (directory / generation).open("ab") as record:
             os.fsync(record.fileno())
 
@@ -77,18 +77,18 @@ class SandboxQuarantine:
         if not self._exists(directory):
             return False
         if not info.container_id:
-            # Version skew must not allow discovery to forget the generation.
+            # 版本 skew 绝不能允许发现忘记一代。
             return True
         if self._exists(directory / "unknown") or self._exists(directory / self._key(info.container_id)):
             return True
-        # Crash residue: mark() died between mkdir and record creation, so the
-        # queried generation may be the unrecorded one. Fail closed. A directory
-        # already holding other generations proves this is a different one.
+        # 崩溃残留: 标记( ) 在 mkdir 和记录创建之间
+        # 已死， 因此被询问的一代可能是未记录的一代。 失败时
+        # 拒绝访问。 一个已经持有其他几代的目录证明这是不同的。
         try:
             return not any(directory.iterdir())
         except FileNotFoundError:
-            # A concurrent retire() removed the directory between the existence
-            # check and the listing: the fence is gone, exactly as _exists reports.
+            # 一个同时退休()的人删除了从存在检查到上市之间的
+            # 目录:栅栏已经消失，与_exists报告完全相同。
             return False
 
     def retire_replaced_generations(self, current: SandboxInfo) -> None:
@@ -113,7 +113,7 @@ class SandboxQuarantine:
         try:
             directory.rmdir()
         except OSError:
-            # A live or freshly fenced generation still has its record.
+            # 活生生的或刚开始的被围住的一代仍然有其记录。
             pass
 
     def retire(self, info: SandboxInfo) -> None:
@@ -156,5 +156,5 @@ class SandboxQuarantine:
         try:
             directory.rmdir()
         except OSError:
-            # A live or freshly fenced generation still has its record.
+            # 活生生的或刚开始的被围住的一代仍然有其记录。
             pass

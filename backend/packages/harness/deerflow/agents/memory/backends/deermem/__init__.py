@@ -8,7 +8,7 @@ package top only carries the contract + factory + thin entry points.
 
 from .deer_mem import DeerMem
 
-#: The :class:`~deerflow.agents.memory.manager.MemoryManager` subclass this
-#: backend exposes. Discovered by the factory's ``_scan_backends`` drop-in
-#: mechanism under the folder name ``deermem``.
+#: Class: `~deerflow.agents.memory.manager.MemoryManager`
+#子类此:后端曝光。 被工厂发现
+#``_scan_backends`` 下放:文件夹名下的机制 ``deermem``.
 MANAGER_CLASS = DeerMem

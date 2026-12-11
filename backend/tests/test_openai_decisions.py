@@ -64,8 +64,8 @@ _RUBRIC_FALSE = "it only reads"
 _PREDICATE = Question(type=QUESTION_NOUL, instructions="Is this risky?", criteria={"true": _RUBRIC_TRUE, "false": _RUBRIC_FALSE})
 _CHOICE = Question(type=QUESTION_CHOICE, instructions="Which label?", criteria={"keep": "worth keeping", "drop": "not worth keeping"})
 
-#: The canonical state JSON the gate digests, written out by hand rather than re-derived by the
-#: code under test: the assertion below would pass even if the serialisation changed shape.
+#: Cononical state JSON "出闸文摘",用手写出，而不是
+#由被测试的代码再出:: 在测试中:即使序列化会改变形状，下面的断言也会通过。
 _EXPECTED_GATE_INPUT = '{"tool_call":{"arguments":"{\\"command\\":\\"ls\\"}","name":"bash"}}'
 
 
@@ -105,7 +105,7 @@ def _ask(server: _Server, questions: dict[str, Question], input_value: object = 
     return _client(server).ask(input_value, questions)
 
 
-# --- request mapping --------------------------------------------------------
+# --- 请求映射 ---
 
 
 class TestRequestMapping:
@@ -161,8 +161,8 @@ class TestRequestMapping:
         assert request.url.path == ENDPOINT_PATH
         assert request.method == "POST"
         assert request.headers["authorization"] == f"Bearer {_API_KEY}"
-        # The bounded body read depends on this: an encoded body would make the *decoded* size the
-        # number that matters, and the client would be counting the wrong thing.
+        # 被绑定的被读取的正文取决于这一点:被编码的正文会使"被解码"
+        # 的*被编码的*大小成为重要的数字，客户端会计算出错误的东西。
         assert request.headers["accept-encoding"] == "identity"
 
     def test_questions_keep_their_request_order(self):
@@ -208,7 +208,7 @@ class TestConnectionDefaults:
         assert client.connection.url == "http://127.0.0.1:8000/v1/decisions"
 
 
-# --- response mapping ------------------------------------------------------
+# --- 响应映射 ---
 
 
 class TestResponseMapping:
@@ -250,11 +250,11 @@ class TestResponseMapping:
     @pytest.mark.parametrize(
         ("probability_json", "expected"),
         [
-            ("true", "non-numeric"),  # bool is an int subclass, so True would judge as 1.0
-            ('"0.9"', "non-numeric"),  # a JSON string must not silently become a number
+            ("true", "non-numeric"),  # 布尔是一个内分级，所以 True 会判断为1.0
+            ('"0.9"', "non-numeric"),  # a JSON 字符串不能默默地变成数字
             ("1.5", "outside [0, 1]"),
             ("-0.1", "outside [0, 1]"),
-            ("Infinity", "outside [0, 1]"),  # a bare literal json.loads accepts and a threshold cannot
+            ("Infinity", "outside [0, 1]"),  # 赤字 json.loads 接受，而门槛不能
         ],
     )
     def test_the_shared_numeric_rules_apply_to_this_dialect_too(self, probability_json, expected):
@@ -346,7 +346,7 @@ class TestEnvelopeFailures:
         assert excinfo.value.cause == CAUSE_INVALID_RESPONSE
 
 
-# --- the tool gate ---------------------------------------------------------
+# ----工具门-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def _gate(server: _Server, **kwargs) -> OpenAIDecisionsGuardrailProvider:
@@ -411,7 +411,7 @@ class TestGuardrailGate:
         assert server.requests == []
 
 
-# --- the memory sides ------------------------------------------------------
+# - 说记忆侧----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def _prescreen(server: _Server, **kwargs) -> OpenAIDecisionsMemoryPrescreen:

@@ -52,18 +52,18 @@ _MCP_STDIO_COMMAND_ALLOWLIST_ENV = "DEER_FLOW_MCP_STDIO_COMMAND_ALLOWLIST"
 _DEFAULT_MCP_STDIO_COMMAND_ALLOWLIST = frozenset({"npx", "uvx"})
 _SHELL_METACHARS = frozenset(";|&`$<>\n\r")
 
-# Flags that turn an allowlisted launcher into an arbitrary code evaluator.
-# Validating only the command name leaves the allowlist naming a binary
-# without constraining what that binary runs, so these are screened too.
-# The spellings below mean "evaluate this string" across every launcher an
-# operator would plausibly allowlist (npx/uvx `--call`, python/sh `-c`,
-# node/perl/ruby `-e`/`--eval`, node `--print`), plus npx's pass-through into
-# node's own argv.
+# 将允许的上市发射装置变成任意代码评估器的旗帜。
+# 仅验证命令名时， 允许列表会留下二进制命名，
+# 而不会限制该二进制运行， 因此这些也会被筛选。
+# 下面的拼写意味着每个发射台上都有一个操作员可以合理允许的(
+# npx/uvx) `--call`,蟒蛇/sh 键 `-c`,
+# 节点/perl/ruby `-e`/`--eval`节点
+# `--print`),加上npx的通关通关入节点自己的argv.
 #
-# This is defense in depth, not a trust boundary. `npx`/`uvx` exist to fetch
-# and run remote code, so an admin can still point one at a package they
-# published; the boundary remains admin authentication plus not exposing the
-# Gateway to untrusted networks.
+# 这是深度防御，不是信任的界限。 `npx`/
+# `uvx` 存在以获取和运行远程代码，所以管理
+# 员仍然可以指向他们发布的软件包。边界仍然具有
+# 管理员认证，并且不显示网关给那些没有信任的网络
 _ARBITRARY_EXEC_ARGS = frozenset(
     {
         "-c",
@@ -78,34 +78,34 @@ _ARBITRARY_EXEC_ARGS = frozenset(
 )
 
 
-# Package launchers parse their own options only until the package name; every
-# later token is handed to the spawned server's own CLI, where `-c` is commonly
-# "config" and `-e` "env". Screening those rejected ordinary third-party servers
-# without covering anything, so the screen is scoped to the option region.
+# 包发射器仅在包名之前分析自己的选项。以后的每个令牌被
+# 交给了产卵服务器自己的 CLI,其中 `-c` 通常"
+# 配置"和 `-e` "env". 筛选那些拒绝的普通
+# 第三方服务器而不覆盖任何东西，所以屏幕被放入选项区域。
 #
-# Finding that region needs each launcher's option *arity*, because a value is
-# not a positional: `npx -p <pkg> -c '<command>'` runs the command -- `-p` is
-# exec's `--package`, so `<pkg>` is its value and npm keeps parsing its own
-# flags. Ending the region at the first non-flag token would walk past it.
-# (Verified against npm 10.9.4 / uv 0.11.1.)
+# 发现这个区域需要每个发射器的选项 * arity *, 因为一个值不是一个
+# 位置: `npx -p <pkg> -c '<command>'` 运行命令
+# -- `-p` 是执行的 `--package`, 所以 `<pkg>`
+# 是其值， npm 继续解析自己的旗帜。 在第一个非旗号上结束区域会经过它。
+# (经核查后，不计10.9.4 / uv 01.1.1.)
 #
-# The two launchers get opposite defaults for an option neither table lists,
-# and the reason is the exec set above, not symmetry:
+# 两个发射器对一个选项的默认值是相反的，两个表格
+# 都未列出，其原因是上面的执行设置，而不是对称:
 #
-#   `npx` really does own exec flags here (`-c`/`--call`), so an unlisted option
-#   must not be able to hide one. Unknown therefore consumes a value, keeping
-#   the region open. npm *errors* on an option it does not define, so this
-#   cannot reject an invocation that would otherwise work; enumerating npm's
-#   booleans (rather than its much larger value-taking set) is what makes the
-#   common `npx -y <pkg> ...` shape land on the package name.
+#   `npx` 此处确实拥有执行旗 `-c` / `--call`,
+#   所以一个未列出的选项一定不能隐藏。 因此未知的选项会
+#   消耗一个值， 使区域保持开放。 npm *errors* 在
+#   它没有定义的选项上， 所以这不能拒绝引用它本来会起作用的引
+#   用。 列举 npm 的布尔值( 而不是更大的值集) 是它使得
+#   常见 `npx -y <pkg>...` 包名上为地形。
 #
-#   `uvx` owns no exec flag at all -- uv has no "evaluate this string" option --
-#   so its screen is a tripwire, not a control, and an imprecise region cannot
-#   walk past anything real. Unknown therefore consumes nothing, which keeps
-#   uv's large and growing boolean surface from over-blocking.
+#   `uvx` 根本没有执行旗 — — uv没有“评价这个字符
+#   串”选项 — — 因此它的屏幕是绊线，而不是控制，不精确的
+#   区域不能走过任何真实的路。因此，未知区域不会消耗任何东西，
+#   这让uv的庞大和不断增长的布林地表不会因为过度封锁而消失。
 #
-# A launcher outside this table is not a package runner and keeps the
-# conservative whole-args screen below.
+# 本表外的发射装置不是包跑取器，
+# 并将保守的全弧屏屏保留在下。
 class _LauncherGrammar(NamedTuple):
     """How one package launcher separates its own options from the server's."""
 
@@ -119,13 +119,13 @@ class _LauncherGrammar(NamedTuple):
         return flag in self.known_args
 
 
-# npm's boolean configs, i.e. the options that do *not* consume the next token.
-# Generated from `@npmcli/config`'s definitions (npm 10.9.4): every config whose
-# type is Boolean, plus every nopt shorthand expanding to one of them or to a
-# complete assignment such as `-d` -> `--loglevel info`. Regenerate against a
-# newer npm rather than editing by hand. A boolean missing here over-blocks one
-# invocation and names the flag in the rejection, which is the failure direction
-# this file prefers.
+# npm 的布尔配置， i.e. 选项做 * not * 消耗下个符号。
+# 生成自 `@npmcli/config` 定义(npm 10.9.4)
+# :每条配置中，其类型为布尔，加上每一个不完全的短手扩展到其
+# 中之一或一个完整的任务，如 `-d` - > `--loglevel info`.
+# 重生于较新的npm,而不是手工编辑。此处缺失的
+# 布尔字会过度地阻塞一个引用，并命名拒绝中的旗帜，这是失败的方向。
+# 该文件更喜欢。
 _NPM_BOOLEAN_ARGS = frozenset(
     {
         "--all",
@@ -229,16 +229,16 @@ _NPM_BOOLEAN_ARGS = frozenset(
     }
 )
 
-# `npm exec` overrides the global `-p` shorthand: it is `--package <spec>` there,
-# not the boolean `--parseable`. Confirmed by running it -- `npx -p . -c '<cmd>'`
-# executes the command, i.e. `.` was consumed as a value and never ended the
-# option region. Treating it as boolean is exactly the bypass this table exists
-# to prevent, so the override is applied explicitly rather than left implicit.
+# `npm exec` 覆盖了全局 `-p`: 它在那里
+# `--package <spec>`,而不是布尔 `--parseable`。 通
+# 过运行它而确认的 -- `npx -p. -c '<cmd>'` 执
+# 行命令， i.e. `.` 被消耗为值， 从未结束选项区域。 把它当作
+# 布尔是本表所存在的防止的绕行， 因此， 超接被明确应用而不是被隐含。
 _NPX_BOOLEAN_ARGS = _NPM_BOOLEAN_ARGS - {"-p"}
 
-# uv's value-taking options (`uvx --help`, uv 0.11.1). Everything absent is
-# treated as boolean; see the unknown-option note above for why that default is
-# safe here and inverted for npx.
+# uv 的取值选项 `uvx --help`, uv
+# 011.1), 所缺的一切都被当作布尔。 见上文未
+# 知选项说明为何该默认在此安全， 并倒置为 npx。
 _UVX_VALUE_ARGS = frozenset(
     {
         "--allow-insecure-host",
@@ -297,9 +297,9 @@ _PACKAGE_LAUNCHERS: dict[str, _LauncherGrammar] = {
         known_args=_NPX_BOOLEAN_ARGS,
         unknown_consumes_value=True,
     ),
-    # uv spells `-c` `--constraints` and `-p` `--python`, so the short forms are
-    # dropped from its exec set; the long spellings stay as a tripwire in case a
-    # future uv grows one. Derived so a new entry above cannot forget this.
+    # uv 拼写 `-c` `--constraints` 和 `-p`
+    # `--python`,所以短文形式从它的执行套被丢出。长文拼写作为绊线，
+    # 以防未来的uv会长出一条。 由此衍生出上面的新条目不能忘记这一点。
     "uvx": _LauncherGrammar(
         exec_args=frozenset(flag for flag in _ARBITRARY_EXEC_ARGS if flag.startswith("--")),
         known_args=_UVX_VALUE_ARGS,
@@ -307,46 +307,46 @@ _PACKAGE_LAUNCHERS: dict[str, _LauncherGrammar] = {
     ),
 }
 
-# `-p` is `--print` (evaluate and print) on node, so exempting it everywhere
-# left the short and long spellings of one flag disagreeing as soon as an
-# operator extended the allowlist. It stays scoped to commands outside
-# `_PACKAGE_LAUNCHERS`, where it is an ordinary selector (`--package` for npx,
-# `--python` for uv), so the default allowlist is unaffected.
+# `-p` 是 `--print` (评价并打印)节点，所以在任何地
+# 方豁免它，一旦一个操作员扩展了许可列表，就让一面旗帜的短而长的拼
+# 写产生分歧。 它会一直被限制在命令外 `_PACKAGE_LAUNCHERS`,
+# 这里是npx的普通选择器 `--package`,
+# `--python` 是uv的，因此默认的许可列表没有受到影响。
 _EXEC_ARGS_OUTSIDE_PACKAGE_LAUNCHERS = frozenset({"-p"})
 
-# Short options combine into one token (`node -pe`, `perl -we`, `python -Ic`),
-# which whole-token matching does not see. Derived rather than restated so a
-# new single-letter entry above cannot forget its clustered spelling.
+# 短选项组合成一个符号 `node -pe`, `perl -we`,
+# `python -Ic`, 全音匹配无法看到。 衍生出
+# 而不是重发， 因此上面的一个新的单字母条目不能忘记其集群拼写。
 _CLUSTERED_EXEC_LETTERS = frozenset(flag[1] for flag in _ARBITRARY_EXEC_ARGS | _EXEC_ARGS_OUTSIDE_PACKAGE_LAUNCHERS if len(flag) == 2 and flag.startswith("-"))
 
-# Environment variables that inject code into a process at startup, which is
-# the same bypass as an exec flag by another name.
+# 启动时向进程注入代码的环境变量，它与
+# 另一个名称的Exec旗是相同的绕行。
 #
-# `PYTHONPATH` matters most: `site` imports `sitecustomize.py` from any
-# `sys.path` entry before the tool's entry point runs, so a caller-controlled
-# directory is code execution under `uvx` -- on the *default* allowlist.
-# `PYTHONSTARTUP` is inert for the non-interactive launchers in scope and is
-# kept only as belt-and-braces for an operator who allowlists a REPL.
+# `PYTHONPATH` 最要紧的是: `site` 从任何 `sys.path` 入
+# 手的入手处从工具入手点运行前的 `sitecustomize.py` 入手，所以一个呼
+# 叫器控制目录是 `uvx` 下的代码执行 -- -- 在*default*允许列表上。
+# `PYTHONSTARTUP` 是非交互式发射器在范围上的惰
+# 性，仅作为带和带保存，供允许使用a REPL 的操作员使用。
 #
-# Known residual, accepted. Every entry below executes code *unconditionally*
-# at process startup. Caller-controlled *search paths* are a different, weaker
-# shape -- they reach code only if the process happens to load a name the
-# caller can shadow -- and they stay out:
+# 已知的剩余， 已接受。 程序启动时， 下方的每个条目都会执
+# 行代码 * 无条件 *。 调用者控制的 * 搜索路径 *
+# 是不同的， 较弱的形状 -- 它们只有在程序恰好加载了调用者
+# 可以阴影的名字时才到达代码 -- -- 而它们不在其中 :
 #
-#   `LD_LIBRARY_PATH`/`DYLD_LIBRARY_PATH` run a shadowed library's constructor,
-#   and native-dependency servers legitimately set them.
+#   `LD_LIBRARY_PATH` / `DYLD_LIBRARY_PATH`
+#   运行有阴影的图书馆的构造器，本地依赖服务器合法设置。
 #
-#   `NODE_PATH` is narrower still, and not for the reason it first looks like.
-#   Node searches it *after* the local `node_modules` chain -- the resolver
-#   unshifts the requiring module's own paths ahead of it -- so it cannot
-#   shadow an installed dependency, and ESM `import` ignores it entirely. It
-#   can only supply a CJS module that would otherwise fail to resolve, i.e. an
-#   optional `try { require(...) } catch {}` dependency absent from the install.
+#   `NODE_PATH` 仍然比较狭窄，不是因为它最初看起来是这样。
+#   节点搜索它 * 本地 `node_modules` 链后 -- --
+#   解析器在解析器前方不移所需的模块本身路径 -- -- 因此它不能遮
+#   蔽一个安装的依赖， ESM `import` 完全忽略它。它只能提供
+#   一个 CJS 模块，否则无法解决， i.e. 一个没有安装的可选
+#   `try { require(...) } catch {}` 依赖。
 #
-# Adding them would make the "unconditional" rule above untrue, and a
-# defense-in-depth list that grows because each entry was cheap is how it ends
-# up mistaken for a boundary. A denylist is not what makes MCP registration
-# safe for an untrusted admin anyway.
+# 加入它们会使“无条件”规则高于不真实，而一
+# 个因为每个条目价格低廉而增长的防御性深入清
+# 单最终会错认为是边界。 拒绝名单并不是让
+# MCP 注册安全无虞的无信行政主管的原因。
 _CODE_INJECTING_ENV_VARS = frozenset(
     {
         "BASH_ENV",
@@ -371,14 +371,14 @@ class McpUserScopedAuthConfigResponse(BaseModel):
     header: str = Field(default="Authorization", description="HTTP header to set with the resolved user credential")
     users: dict[str, str] = Field(default_factory=dict, description="Map of DeerFlow user id to credential header value")
     on_missing: Literal["deny", "passthrough"] = Field(default="deny", description="Behavior when the calling user has no mapped credential")
-    # Mirror the harness-side McpUserScopedAuthConfig (extra="allow"): without
-    # this, an operator's unknown key inside user_auth would be silently
-    # stripped by the next admin PUT, while server-level extras are preserved.
+    # 镜像被套侧 McpUserScopedAuthConfig (外接"
+    # ALL"):没有这个，一个操作员在 user_auth 内部未知的
+    # 密钥会被下任管理员 PUT 默取出，而服务器级别的额外内容则被保留。
     model_config = ConfigDict(extra="allow")
 
-    # Mirror the harness-side non-blank check: a blank header accepted here
-    # would be persisted, then fail ExtensionsConfig validation on reload —
-    # wedging every subsequent config load until the file is hand-edited.
+    # 镜像绑带侧非空取检查:这里接受的空白头会被坚持，然后在
+    # 重新装入时失败 ExtensionsConfig 验证—
+    # —将之后的每个配置负载都进行接接，直到文件被手动编辑。
     @field_validator("header")
     @classmethod
     def _validate_header_not_blank(cls, value: str) -> str:
@@ -400,14 +400,14 @@ class McpContextHeadersConfigResponse(BaseModel):
         description="Map of HTTP header name to the key read from the run request's config.context.secrets",
     )
     on_missing: Literal["deny", "passthrough"] = Field(default="deny", description="Behavior when a mapped key is absent from the request secrets")
-    # Mirror the harness-side McpContextHeadersConfig (extra="allow"): without
-    # this, an operator's unknown key inside headers_from_context would be
-    # silently stripped by the next admin PUT.
+    # 镜出被套侧 McpContextHeadersConfig (外
+    # 指"ALL"):没有了这个，一个操作员在 headers_from_context
+    # 内部的未知密钥会被下任管理员 PUT 默取。
     model_config = ConfigDict(extra="allow")
 
-    # Mirror the harness-side entry check: a blank name accepted here would be
-    # persisted, then fail ExtensionsConfig validation on reload — wedging every
-    # subsequent config load until the file is hand-edited.
+    # 镜像绑带侧入检:此处接受的空白名会被坚持，然后在重新装
+    # 入时失败 ExtensionsConfig 验证——
+    # 将之后的每个配置负载都进行接接接，直到文件被手动编辑。
     @field_validator("headers")
     @classmethod
     def _validate_mapping_entries(cls, value: dict[str, str]) -> dict[str, str]:
@@ -441,8 +441,8 @@ class McpOAuthConfigResponse(BaseModel):
     default_token_type: str = Field(default="Bearer", description="Default token type when response omits token_type")
     refresh_skew_seconds: int = Field(default=60, description="Refresh this many seconds before expiry")
     extra_token_params: dict[str, str] = Field(default_factory=dict, description="Additional form params sent to token endpoint")
-    # Mirror the harness-side McpOAuthConfig (extra="allow"): provider-specific
-    # OAuth fields must survive the Gateway's GET -> edit -> PUT round-trip.
+    # 镜像被套侧 McpOAuthConfig(外指"allow"):提供商专用
+    # OAuth 的字段必须活过网关's GET - >编辑 - > PUT 回行。
     model_config = ConfigDict(extra="allow")
 
 
@@ -467,9 +467,9 @@ class McpServerConfigResponse(BaseModel):
         default=None,
         description="Timeout in seconds for individual stdio MCP calls and durable-task calls on every transport",
     )
-    # Default matches McpServerConfig: this model's defaults feed model_dump()
-    # into the persisted extensions config on PUT, so an API-created server that
-    # omits the field must get the same bring-up timeout as a file-created one.
+    # 默认匹配 McpServerConfig: 此模型的默认feed
+    # model_dump ()) 输入 PUT 上的持续扩展配置， 因此一个
+    # API - 创建的服务器省略字段时，必须获得与文件创建的相同带程超时。
     session_init_timeout: float | None = Field(
         default=DEFAULT_MCP_SESSION_INIT_TIMEOUT,
         description="Timeout in seconds for MCP server bring-up and durable HTTP/SSE task-session initialization; null means no timeout",
@@ -483,11 +483,11 @@ class McpServerConfigResponse(BaseModel):
     @field_validator("headers")
     @classmethod
     def _validate_header_names(cls, value: dict[str, str]) -> dict[str, str]:
-        # Mirror the harness-side McpServerConfig check: HTTP field names are
-        # case-insensitive, so a config carrying one header under two spellings
-        # would persist, reload into a connection with both fields, and let a
-        # later override replace only one of them. Reject at the API boundary
-        # instead of wedging the next ExtensionsConfig reload.
+        # 镜像取用侧 McpServerConfig 的检查:
+        # HTTP 字段名称是大小写不敏感的，因此在两个拼
+        # 写下带一个头的配置会持续，重新装入两个字段的连接，
+        # 让后面的覆盖只替换其中的一个。 拒绝 API 边界，
+        # 而不是再接再接 ExtensionsConfig.
         seen: dict[str, str] = {}
         for header_name in value:
             lowered = header_name.lower()
@@ -752,9 +752,9 @@ def _arbitrary_exec_arg(args: list[str], *, command: str) -> str | None:
     if grammar is not None:
         for token in _launcher_option_region(args, grammar=grammar):
             flag = token.split("=", 1)[0]
-            # Long options are matched case-insensitively as before; a short one
-            # is not, because its case selects a different option -- npm's `-C`
-            # is `--prefix`, and folding it onto `-c` rejected an ordinary flag.
+            # 长选项与以前一样不敏感地匹配。短选项则不然，因为其大小写
+            # 选择了不同的选项——npm's `-C` 是
+            # `--prefix`,而折叠到 `-c` 上则拒绝一面普通旗帜。
             flag = flag.lower() if flag.startswith("--") else flag
             if flag in grammar.exec_args:
                 return flag
@@ -799,8 +799,8 @@ def _validate_mcp_update_request(
 
         from deerflow.capabilities.business import is_bundled_connection
 
-        # This exact isolated interpreter/module/provider tuple is generated by
-        # our bundled adapter, never an arbitrary API-supplied executable path.
+        # 这个完全孤立的翻译/模块/提供器拖拉由我们捆绑的
+        # 适配器生成，从不任意 API ——提供可执行路径。
         if is_bundled_connection(server.command, server.args, server.env):
             continue
         if enforce_execution_policy and is_bundled_connection(sys.executable, server.args, server.env):
@@ -847,9 +847,9 @@ def _mask_server_config(server: McpServerConfigResponse) -> McpServerConfigRespo
     masked_headers = {k: _MASKED_VALUE for k in server.headers}
     masked_oauth = None
     if server.oauth is not None:
-        # These values are arbitrary form fields sent directly to the token
-        # endpoint. Treat the whole map as credential-bearing instead of
-        # trying to recognize secrets from an open-ended key vocabulary.
+        # 这些值是任意的形态字段， 直接发送到符号
+        # 端点。 将整个地图视为具有证书， 而不
+        # 是试图识别一个开放式的关键词汇中的秘密。
         masked_extra_token_params = {key: _MASKED_VALUE for key in server.oauth.extra_token_params}
         masked_oauth_extra = {key: _MASKED_VALUE if _is_sensitive_extra_key(key) else _mask_sensitive_extra_value(value) for key, value in (server.oauth.model_extra or {}).items()}
         masked_oauth = server.oauth.model_copy(
@@ -862,18 +862,18 @@ def _mask_server_config(server: McpServerConfigResponse) -> McpServerConfigRespo
         )
     masked_user_auth = None
     if server.user_auth is not None:
-        # Extras inside user_auth get the same sensitive-key masking as
-        # server-level extras: they round-trip through PUT (extra="allow"), so
-        # an operator-stored secret-bearing key must not come back in
-        # cleartext from GET while the identical key at server level is masked.
+        # 外出 user_auth 获得与服务器级别外出相同的敏
+        # 感密钥遮盖:它们会绕行通过 PUT (extra="
+        # allow"),因此一个操作员存储的密钥不得从 GET
+        # 中以清晰的文字回出，而服务器级别上相同的密钥被遮盖。
         masked_ua_extra = {key: _MASKED_VALUE if _is_sensitive_extra_key(key) else _mask_sensitive_extra_value(value) for key, value in (server.user_auth.model_extra or {}).items()}
         masked_user_auth = server.user_auth.model_copy(update={"users": {k: _MASKED_VALUE for k in server.user_auth.users}, **masked_ua_extra})
     masked_headers_from_context = None
     if server.headers_from_context is not None:
-        # The declared fields hold names only and stay in cleartext — masking
-        # them would show operators `***` where a header name belongs. Extras
-        # get the same treatment as everywhere else, since `extra="allow"` lets
-        # an operator store a secret-bearing key that round-trips through PUT.
+        # 所申报的字段只保留姓名并保留在清晰的文字中——掩盖姓名
+        # 将显示一个标题属于哪个字段的操作员 `***`,外加与
+        # 其它地方一样得到同样的待遇，因为 `extra="allow"`
+        # 允许操作员存储一个经过 PUT 转弯的密钥。
         masked_ch_extra = {key: _MASKED_VALUE if _is_sensitive_extra_key(key) else _mask_sensitive_extra_value(value) for key, value in (server.headers_from_context.model_extra or {}).items()}
         masked_headers_from_context = server.headers_from_context.model_copy(update=masked_ch_extra)
     masked_tools = {}
@@ -980,8 +980,8 @@ def _merge_preserving_secrets(
                     merged_oauth_extra[key] = value
 
         if base_oauth is not None:
-            # None = preserve (masked round-trip), "" = explicitly clear,
-            # else = new value.
+            # None =保全(被蒙住的回转)
+            # ,""=明确清晰，其他=新值。
             merged_client_secret = base_oauth.client_secret if incoming_oauth.client_secret is None else (None if incoming_oauth.client_secret == "" else incoming_oauth.client_secret)
             merged_refresh_token = base_oauth.refresh_token if incoming_oauth.refresh_token is None else (None if incoming_oauth.refresh_token == "" else incoming_oauth.refresh_token)
         else:
@@ -1025,8 +1025,8 @@ def _merge_preserving_secrets(
                 merged_users[k] = v
 
         if preserve_omitted_fields:
-            # A partial user_auth payload (for example only enabled=false)
-            # inherits omitted sub-fields under the legacy bulk PUT contract.
+            # 部分 user_auth 请求数据(例如只允许=
+            # false )继承了遗留的批量合同 PUT 所省略的分地。
             effective: dict[str, Any] = {}
             if base is not None:
                 effective.update({name: getattr(base, name) for name in ("enabled", "header", "users", "on_missing")})
@@ -1039,9 +1039,9 @@ def _merge_preserving_secrets(
                 effective["users"] = merged_users
             merged_user_auth = McpUserScopedAuthConfigResponse(**effective)
         else:
-            # Targeted PUT is a complete replacement. Start from the incoming
-            # block so omitted ordinary sub-fields reset and omitted extras or
-            # users disappear; only explicit masked values above are restored.
+            # 目标 PUT 是一个完整的替换。 从所输入的块
+            # 开始， 因此省略了普通子字段重置和省略了额外值或
+            # 用户已消失。 只有上面的被遮蔽的明显值被恢复。
             merged_user_auth = incoming_ua.model_copy(
                 update={"users": merged_users, **merged_extra},
             )
@@ -1051,9 +1051,9 @@ def _merge_preserving_secrets(
         incoming_ch = incoming.headers_from_context
         base_ch = existing.headers_from_context
         set_fields = incoming_ch.model_fields_set
-        # Extras are masked by GET (see _mask_server_config), so a round-trip
-        # PUT must swap masked sentinel values back for the stored ones — the
-        # same contract user_auth extras and server-level extras get.
+        # 外加的外加被蒙上面具 GET (参见_mask_server_config)
+        # ,所以是来回旅行 PUT 必须将蒙面的监控值换回存储的，
+        # 即相同的合同 user_auth 额外和服务器级别额外获得。
         base_ch_extra = (base_ch.model_extra or {}) if base_ch is not None else {}
         merged_ch_extra: dict[str, Any] = {}
         for key, value in (incoming_ch.model_extra or {}).items():
@@ -1065,8 +1065,8 @@ def _merge_preserving_secrets(
             )
 
         if preserve_omitted_fields:
-            # The legacy bulk PUT accepts partial nested blocks. Only fields
-            # the request set are replaced, while omitted fields carry over.
+            # 遗留的块 PUT 接受部分嵌入块。 只有
+            # 请求集被替换的字段， 而省略了字段的结转。
             effective: dict[str, Any] = {}
             if base_ch is not None:
                 effective.update({name: getattr(base_ch, name) for name in ("enabled", "headers", "on_missing")})
@@ -1077,9 +1077,9 @@ def _merge_preserving_secrets(
             effective.update(merged_ch_extra)
             merged_context_headers = McpContextHeadersConfigResponse(**effective)
         else:
-            # The targeted PUT is a complete replacement. Omitted ordinary
-            # fields and extras reset/disappear; explicit masked extras alone
-            # are restored from the stored block.
+            # 被瞄准的 PUT 是一个完整的替换。
+            # Oconduct普通字段和外加重置/消失。
+            # 仅从所存储块恢复了明显的被遮蔽外加。
             merged_context_headers = incoming_ch.model_copy(update=merged_ch_extra)
 
     merged_tools = {}
@@ -1134,9 +1134,9 @@ def _merge_preserving_secrets(
         for key, value in (existing.model_extra or {}).items():
             if key not in (incoming.model_extra or {}):
                 update[key] = value
-    # Installation identity belongs to the registry, not the editable transport
-    # settings. Older clients omit it; neither bulk nor targeted edits may drop
-    # it and silently detach an Agent's capability selection.
+    # 安装身份属于注册， 而不是可编辑的传输设置。
+    # 旧客户端省略了它。 批量或目标编辑都无法
+    # 将其丢弃， 并且默默地解开智能体的能力选择。
     if isinstance(existing_extra.get("capability"), dict):
         update["capability"] = existing_extra["capability"]
     merged = incoming.model_copy(update=update)
@@ -1247,18 +1247,18 @@ def _commit_mcp_config_write(
         check_installation_ids=check_installation_ids,
     )
     raw_data[LIFECYCLE_KEY] = plan_mcp_lifecycle(previous_raw, raw_data, candidate_config=candidate)
-    # Re-parse so the committed fence sees the ledger we just wrote.
+    # 重新拆开，让坚守的围栏看到我们刚写的分类账
     candidate = validate_raw_extensions_config(raw_data)
     atomic_write_extensions_config(config_path, raw_data)
-    # Disabled servers keep their stored OAuth tokens; removed ones cannot use them again.
+    # 被禁用的服务器保留其存储 OAuth 的符。被移除的符不能再使用。
     forget_unconfigured_mcp_oauth_tokens(None, candidate.mcp_servers.keys())
     try:
         reload_extensions_config()
         return prepare_mcp_reconciliation(candidate, config_path=config_path)
     except Exception as exc:
-        # The file is already committed. Detach local state under the cache
-        # condition here; the worker's outer drained wrapper closes the pool
-        # after this critical section has released the config locks.
+        # 文件已经执行。 在此缓存条件下解析
+        # 本地状态。 工人的外排包装器在此
+        # 关键部分释放了配置锁后关闭了池中。
         raise _McpCommittedReconciliationError(fail_mcp_reconciliation(exc)) from exc
 
 
@@ -1277,9 +1277,9 @@ async def _run_drained_mcp_apply[**P, T](action: str, apply: Callable[P, T], /, 
         try:
             return await run_drained_write(action, apply, (HTTPException, _McpCommittedReconciliationError), *args)
         except _McpCommittedReconciliationError as exc:
-            # The write landed, but local state was only detached. Finish the
-            # conservative teardown outside the config locks, then report the
-            # uncertain outcome instead of returning success.
+            # 写作落地了，但当地州只是被剥离了。
+            # 完成在配置锁外的保守的拆解，然
+            # 后报告不确定的结果而不是返回成功。
             await asyncio.to_thread(finish_mcp_reconciliation, exc.pending)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -1298,29 +1298,29 @@ def _apply_mcp_config_update(body: McpConfigUpdateRequest) -> dict:
     lives here too so the whole read-modify-write is a single worker hop.
     Returns the reloaded MCP server configs for the response.
     """
-    # Resolve before entering the critical section so every writer locks the
-    # same sidecar path for the complete read-modify-write cycle.
+    # 在进入关键区之前先解决，所以每个编目都锁定
+    # 了完整的读-修改-写周期的相同侧车服务路径。
     config_path = ExtensionsConfig.resolve_config_path()
     if config_path is None:
         config_path = ExtensionsConfig.default_config_path()
         logger.info(f"No existing extensions config found. Creating new config at: {config_path}")
 
     with extensions_config_write_lock, extensions_config_file_lock(config_path):
-        # Load raw (un-resolved) JSON from disk to use as the merge source.
-        # This preserves $VAR placeholders in env values and top-level keys
-        # like mcpInterceptors that would otherwise be lost.
+        # 从磁盘上装入原始(未解) JSON,用作合并源。
+        # 这保留了 $VAR 嵌入值中的占位符和顶级密钥，
+        # 如 mcpInterceptors,否则会丢失。
         raw_data = _load_raw_extensions_config(config_path, create=True)
         raw_servers = _raw_mcp_servers(raw_data)
         raw_other_keys: dict = {}
         raw_skills: dict[str, dict] | None = None
         if isinstance(raw_data.get("skills"), dict):
             raw_skills = raw_data["skills"]
-        # Preserve any top-level keys beyond mcpServers/skills
+        # 保存任何超出 mcpServers /技能的顶级密钥
         for key, value in raw_data.items():
             if key not in ("mcpServers", "skills"):
                 raw_other_keys[key] = value
 
-        # Merge incoming server configs with raw on-disk secrets
+        # 将即将到来的服务器配置与原始的磁盘上机密合并
         merged_servers: dict[str, McpServerConfigResponse] = {}
         for name, incoming in body.mcp_servers.items():
             raw_server = raw_servers.get(name)
@@ -1334,7 +1334,7 @@ def _apply_mcp_config_update(body: McpConfigUpdateRequest) -> dict:
             _ensure_no_masked_secrets(merged)
             merged_servers[name] = merged
 
-        # Build config data preserving all top-level keys from the original file
+        # 构建配置数据， 从原始文件中保存所有顶级密钥
         config_data = dict(raw_other_keys)
         config_data["mcpServers"] = {name: server.model_dump() for name, server in merged_servers.items()}
         if raw_skills is None:
@@ -1540,8 +1540,8 @@ def _apply_mcp_server_delete(server_name: str) -> dict:
 
         del raw_servers[server_name]
         raw_data["mcpServers"] = raw_servers
-        # Removal cannot introduce an ID collision; permit incremental recovery
-        # even when another legacy collision pair remains. Keep schema validation.
+        # 排除不能引入相撞 ID,即使遗留
+        # 的相撞对仍然存在，也允许逐步恢复。
         pending = _commit_mcp_config_write(
             config_path,
             raw_data,
@@ -1627,11 +1627,11 @@ async def update_mcp_configuration(request: Request, body: McpConfigUpdateReques
         await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
         _validate_mcp_update_request(body)
 
-        # Offload the blocking read-modify-write of extensions_config.json
-        # (path resolve, existence probe, raw read, merged write, reload). The
-        # worker takes extensions_config_write_lock for the whole RMW, so it stays
-        # atomic and serialized against the skills router (the other writer of
-        # this file) even if this request is cancelled mid-write.
+        # 卸载被屏蔽的已修改的文字 extensions_config.json
+        # (路径解析、存在探测、原始读取、合并写取、
+        # 再装入)。 extensions_config_write_lock
+        # 整个 RMW,因此它会保留原子并针对技能路由
+        # 器(此文件的另一作者)进行序列化，即使这个请求被取消中写。
         reloaded_servers = await _run_drained_mcp_apply("MCP configuration update", _apply_mcp_config_update, body)
 
         servers = {name: _mask_server_config(McpServerConfigResponse(**server.model_dump())) for name, server in reloaded_servers.items()}

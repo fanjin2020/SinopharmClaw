@@ -51,7 +51,7 @@ async def test_await_drained_completes_inner_work_before_cancelling() -> None:
     await asyncio.to_thread(started.wait, 5)
     task.cancel()
     await asyncio.sleep(0.1)
-    # Still draining: the cancellation has not unwound past the inner work.
+    # 仍在耗水:取消并未越过内部工作而未伤。
     assert not task.done()
     finish.set()
     with pytest.raises(asyncio.CancelledError):

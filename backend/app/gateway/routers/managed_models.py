@@ -106,7 +106,7 @@ def _save_with_failure_logging(body: SaveModelRequest):
             logger.error("Managed model save failed (HTTP %d)", exc.status_code)
         raise
     except Exception as exc:
-        # Storage exceptions can contain credentials; retain only the type.
+        # 存储例外可以包含凭据。只保留类型。
         logger.error("Managed model save failed (%s)", type(exc).__name__)
         raise
 
@@ -134,11 +134,11 @@ def _build_probe(body: SaveModelRequest):
     """Use exactly the same resolution, reasoning transforms and factory as chat."""
     config = _probe_config(body)
     contract = resolve_reasoning_contract(config)
-    # Required-thinking models cannot accept forced tool selection. Keep the
-    # bounded probe honest: auto selection may report tool_call_missing.
+    # 需要思考的模型无法接受强制工具选择。 保持有约束的探测器诚
+    # 实: 自动选择可能报告 tool_call_missing。
     required = contract.thinking_required
-    # For an unrecognized model on a third-party preset, tool_choice forcing
-    # is not a verified capability. Use auto instead of inventing a contract.
+    # 对于第三方预设上未识别的模型 tool_choice,
+    # 强制不是经过验证的能力。使用自动而不是发明合同。
     force_tool = not required and (body.config.provider in {"openai-compatible", "openai", "anthropic"} or config.when_thinking_disabled is not None)
     app_config = AppConfig.model_validate({"models": [config], "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"}})
     model = create_chat_model(
@@ -178,5 +178,5 @@ async def test_model(request: Request, body: SaveModelRequest):
     except ManagedModelInputError:
         return {"ok": False, "message": "missing_api_key"}
     except Exception as exc:
-        # Provider exception strings may contain keys, URLs or response bodies.
+        # 提供方例外字符串可能包含密钥,URL或响应机构。
         return {"ok": False, "message": "authentication_failed" if getattr(exc, "status_code", None) in (401, 403) else "connection_failed"}

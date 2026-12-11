@@ -253,7 +253,7 @@ test.describe("Sidebar navigation", () => {
             });
             const headerNewAgentButton = newAgentButtons.first();
             await expect(title).toBeVisible();
-            // The mocked empty gallery also exposes a second New Agent button.
+            // 空廊模拟的也暴露出第二个"新"智能体按钮。
             await expect(newAgentButtons).toHaveCount(2);
             await page.evaluate(() =>
               document.fonts.ready.then(() => undefined),
@@ -309,7 +309,7 @@ test.describe("Sidebar navigation", () => {
                 .toBeLessThanOrEqual(width);
               if (width === 390) {
                 const descriptionBox = await description.boundingBox();
-                // A fully visible but word-wide description is still unusable.
+                // 完全可见但全字描述仍然无法使用。
                 expect(descriptionBox!.width).toBeGreaterThan(width / 2);
               }
             } finally {
@@ -357,7 +357,7 @@ test.describe("Sidebar navigation", () => {
 
     await page.goto("/workspace/chats/new");
 
-    // Sidebar uses data-sidebar="menu-button" with asChild rendering on <Link>
+    // 侧边栏使用数据- 侧边栏="菜单- 按钮",其 asChild 渲染到 < Link>
     const sidebar = page.locator("[data-sidebar='sidebar']");
     await expect(sidebar.locator("a[href='/workspace/chats']")).toBeVisible({
       timeout: 15_000,
@@ -394,26 +394,26 @@ test.describe("Sidebar navigation", () => {
     await page.goto("/workspace/chats/new");
 
     const sidebar = page.locator("[data-sidebar='sidebar']");
-    // Chats remains a real link; Agents is no longer a navigable link.
+    // 聊天仍然是一条真正的链接。 智能体不再是通航链接。
     await expect(sidebar.locator("a[href='/workspace/chats']")).toBeVisible({
       timeout: 15_000,
     });
     await expect(sidebar.locator("a[href='/workspace/agents']")).toHaveCount(0);
 
-    // The disabled Agents button is rendered and announces its disabled state.
+    // 已禁用智能体按钮被打开并宣布其已禁用状态。
     const agentsButton = sidebar.getByRole("button", { name: "Agents" });
     await expect(agentsButton).toHaveAttribute("aria-disabled", "true");
 
-    // The button itself has pointer-events suppressed; force the hover so the
-    // event reaches the wrapping tooltip-trigger span that surfaces the tooltip.
+    // 按钮本身有指针事件被压制。强迫悬浮，使事件到达
+    // 了可以表面显示工具提示的包接工具提示-触发跨度。
     await agentsButton.hover({ force: true });
     await expect(page.getByText("Feature not enabled").first()).toBeVisible({
       timeout: 5_000,
     });
 
-    // Keyboard/screen-reader users get the reason too: the disabled entry
-    // stays in the tab order (focusable) and is wired to a visually-hidden
-    // description rather than relying on the hover-only tooltip.
+    // 键盘/屏幕阅读器用户也得到原因:被禁用条目会
+    // 停留在分页顺序(可聚焦)中，并被接通到可视
+    // 化隐藏描述上，而不是依赖只被悬浮的工具提示。
     const describedById = await agentsButton.getAttribute("aria-describedby");
     expect(describedById).toBeTruthy();
     await expect(page.locator(`#${describedById}`)).toHaveText(

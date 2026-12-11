@@ -31,7 +31,7 @@ import httpx
 import pytest
 from blockbuster import BlockingError
 
-# Import every module up front: importing on the loop is itself blocking IO.
+# 导入前面的每个模块: 循环上的导入本身是被封堵的 IO。
 from deerflow.community.browser_automation import tools as browser_tools
 from deerflow.community.browserless import tools as browserless_tools
 from deerflow.community.crawl4ai import tools as crawl4ai_tools
@@ -46,8 +46,8 @@ from deerflow.community.tavily import tools as tavily_tools
 
 pytestmark = pytest.mark.asyncio
 
-# A private literal target needs no DNS lookup; the backends point at the
-# discard port and never receive a request because ``send`` is stubbed.
+# 一个私人的字面目标需要编号 DNS 的取出。后端指向丢弃端口，
+# 并且因为 ``send`` 被被打出"被"了"而从未收到请求。
 _URL = "http://127.0.0.1:9/page"
 _EXTRAS = {
     "allow_private_addresses": True,
@@ -64,7 +64,7 @@ class _ConfigReads:
         self.threads: list[int] = []
 
     def __call__(self) -> SimpleNamespace:
-        # Record before reading: a read the gate stops on the loop still counts.
+        # 读取前记录:读取后， 门停止在环线上仍然算数。
         self.threads.append(threading.get_ident())
         Path(__file__).read_text(encoding="utf-8")
         return SimpleNamespace(get_tool_config=lambda _name: SimpleNamespace(model_extra=dict(_EXTRAS)))
@@ -124,8 +124,8 @@ def _with_runtime(tool: Any, **kwargs: Any) -> Callable[[Path], Any]:
     return lambda tmp_path: tool.coroutine(runtime=_runtime(tmp_path), tool_call_id="call-1", **kwargs)
 
 
-# (module, entry point, config reads per call). Browser navigation also screens
-# the URL through ``validate_browser_url`` in a worker, which reads its policy.
+# (模块，入站点，配置读取每个呼叫。浏览器导航也会筛选 URL 结束
+# ``validate_browser_url`` 在一个工人， 它解读它的政策。
 _CASES = [
     pytest.param(jina_tools, _call(jina_tools.web_fetch_tool, url=_URL), 1, id="jina_ai-web_fetch"),
     pytest.param(crawl4ai_tools, _call(crawl4ai_tools.web_fetch_tool, url=_URL), 1, id="crawl4ai-web_fetch"),
@@ -176,8 +176,8 @@ async def test_async_community_tool_resolves_config_off_the_loop(module: ModuleT
     try:
         await invoke(tmp_path)
     except Exception:
-        # Tools without an error boundary surface the stubbed network failure;
-        # only where and how often the config was read matters here.
+        # 工具没有出错边界，将被划断的网络失效表面;
+        # 仅此配置在此被读取的频率和地点。
         pass
 
     assert len(reads.threads) == expected_reads

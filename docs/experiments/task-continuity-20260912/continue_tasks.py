@@ -77,7 +77,7 @@ async def run(args):
                 path = ROOT / "results/tasks" / f"{cid}.json"
                 if path.exists():
                     original = json.loads(path.read_text())
-                    # Known-goal writer adds its diagnostic identity immediately after the base result.
+                    # 已知的目标作者在基本结果之后立即增加了其诊断身份。
                     if cid.startswith("known-") and "diagnostic_protocol_hash" not in original:
                         continue
                     scheduled.add(cid)

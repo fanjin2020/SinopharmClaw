@@ -2,7 +2,7 @@
 
 import { createContext } from "react";
 
-// undefined: public route or unknown auth; null: confirmed signed out.
+// 未定义: 公共路线或未知的认证。 null: 已确认已签出。
 export const AuthQueryScopeContext = createContext<string | null | undefined>(
   undefined,
 );

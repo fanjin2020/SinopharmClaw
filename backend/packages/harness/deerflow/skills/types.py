@@ -46,14 +46,14 @@ class Skill:
     license: str | None
     skill_dir: Path
     skill_file: Path
-    relative_path: Path  # Relative path from category root to skill directory
-    category: SkillCategory  # 'public' or 'custom'
+    relative_path: Path  # 从类根到技能目录的相对路径
+    category: SkillCategory  # “公共”或“海关”
     allowed_tools: tuple[str, ...] | None = None
-    enabled: bool = False  # Whether this skill is enabled
+    enabled: bool = False  # 是否启用了此技能
     required_secrets: tuple[SecretRequirement, ...] = field(default_factory=tuple)
-    # Whether declared secrets may bind when the skill is in-context via an
-    # autonomous model load (skill_context), or only on explicit /slash
-    # activation. Frontmatter: ``secrets-autonomous`` (default true).
+    # 当技能通过自主模型载荷 skill_context 内含时，是否可以约束所
+    # 宣称的秘密，或者仅在明确 /slash 活化时才约束。 Frontmatter:
+    # ``secrets-autonomous`` (默认 true.
     secrets_autonomous: bool = True
 
     @property

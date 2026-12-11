@@ -75,10 +75,10 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
             self._skills_root = app_config.skills.container_path
 
     def _storage(self):
-        # Same resolution order as SkillActivationMiddleware: the canonical
-        # path comes from the same user-scoped registry.
-        # the registry must be the user-scoped one when a user context exists,
-        # or per-user custom skills would never resolve to their Skill.name.
+        # 与 SkillActivationMiddleware
+        # 相同的解析顺序: 犬道出自同一个用户范围注册。
+        # 登记册必须是用户范围，如果存在用户背景，或每个用
+        # 户自定义技能永远不会解决 Skill.name。
         from deerflow.skills.storage import get_or_new_skill_storage, get_or_new_user_skill_storage
 
         if self._user_id is not None:
@@ -123,9 +123,9 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
             name=tool_name,
             status="error",
         )
-        # This middleware is the producer for exception wrappers, so task
-        # failures raised before task_tool can build its own Command still
-        # carry the same structured metadata.
+        # 这个中相器是例外包装器的出厂者，所以在
+        # task_tool 之前提出的任务故障可以自
+        # 行建造"司令"仍然携带着同样的结构元数据。
         structured_error = f"{exc.__class__.__name__}: {detail}"
         message = _stamp_task_exception_status(message, tool_name=tool_name, error=structured_error)
         return stamp_exception_meta(message, structured_error)
@@ -165,14 +165,14 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         entry = build_skill_entry_metadata_from_read(path, content, skills_root=self._skills_root)
         if entry is None:
             return message
-        # Phase 3: a completed SKILL.md read only *activates* a skill (durable
-        # skill_context entry, autonomous secret binding)
-        # when the action-scoped ``skill:activate`` decision allows it. The
-        # catalog/visibility layer (Layer 1) may expose the file itself — the
-        # action decision is what gates the autonomous activation path the
-        # model drives through describe_skill + read_file. A denied read gets
-        # the denial marker instead of entry metadata, so extract_skills skips
-        # it without the "missing skill read metadata" warning.
+        # 阶段3:完成 SKILL.md 在动作范围
+        # ``skill:activate`` 决定允许时只读作 *活
+        # 化 * 技能(可活化 skill_context
+        # 入会，自主密会约束). 分类/可视性层(Layer
+        # 1)可能暴露文件本身——动作决定是自动活化路径的大门
+        # 模型驱动通过 describe_skill + read_file.
+        # 被否定的读取者获得拒绝标记而不是输入元数据，因此
+        # extract_skills 跳过它而没有"被忽略技能读取元数据"的警告。
         if self._skill_authorization is not None:
             if skill_name is None:
                 skill_name = self._canonical_skill_name(entry["path"])
@@ -181,8 +181,8 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
 
                 activation_allowed = skill_activation_allowed(self._skill_authorization, skill_name)
         elif activation_allowed is None:
-            # Authorization disabled — visibility (Layer 1) already decided
-            # membership, so the read activates unconditionally.
+            # 授权已禁用——能见度(Layer 1)
+            # 已经决定成员，所以读取会无条件激活。
             activation_allowed = True
         if not activation_allowed:
             logger.info(
@@ -223,8 +223,8 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         tool_call_id = _tool_call_id(request.tool_call)
 
         async def stamp(message: ToolMessage) -> None:
-            # Tool-returned kwargs are untrusted. Only this middleware may add
-            # skill evidence after checking the configured producer and path.
+            # 工具返回的 kwarg 是不可信的。 只有此中间
+            # 软件在检查配置的生产者和路径后可以添加技能证据。
             existing = dict(message.additional_kwargs or {})
             existing.pop(SKILL_CONTEXT_ENTRY_KEY, None)
             existing.pop(SKILL_USAGE_KEY, None)
@@ -281,8 +281,8 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         tool_call_id = _tool_call_id(request.tool_call)
 
         def stamp(message: ToolMessage) -> None:
-            # Tool-returned kwargs are untrusted. Only this middleware may add
-            # skill evidence after checking the configured producer and path.
+            # 工具返回的 kwarg 是不可信的。 只有此中间
+            # 软件在检查配置的生产者和路径后可以添加技能证据。
             existing = dict(message.additional_kwargs or {})
             existing.pop(SKILL_CONTEXT_ENTRY_KEY, None)
             existing.pop(SKILL_USAGE_KEY, None)
@@ -314,7 +314,7 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         try:
             result = handler(request)
         except GraphBubbleUp:
-            # Preserve LangGraph control-flow signals (interrupt/pause/resume).
+            # 保存 LangGraph 控制-流信号(中断/暂停/再接).
             raise
         except Exception as exc:
             logger.exception("Tool execution failed (sync): name=%s id=%s", request.tool_call.get("name"), request.tool_call.get("id"))
@@ -333,7 +333,7 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         try:
             result = await handler(request)
         except GraphBubbleUp:
-            # Preserve LangGraph control-flow signals (interrupt/pause/resume).
+            # 保存 LangGraph 控制-流信号(中断/暂停/再接).
             raise
         except Exception as exc:
             logger.exception("Tool execution failed (async): name=%s id=%s", request.tool_call.get("name"), request.tool_call.get("id"))
@@ -367,15 +367,15 @@ def _build_runtime_middlewares(
     from deerflow.agents.middlewares.tool_result_sanitization_middleware import ToolResultSanitizationMiddleware
     from deerflow.sandbox.middleware import SandboxMiddleware
 
-    # Layer 1 — outermost wrap_model_call wrappers (listed outer→inner).
-    # InputSanitizationMiddleware is first so it becomes the outermost
-    # wrapper — sanitised messages are what every inner middleware sees.
-    # ToolResultSanitizationMiddleware mirrors that guardrail for the other
-    # untrusted-content entry point: remote tool results (web_fetch /
-    # web_search) get the same framework/injection-tag neutralization. It sits
-    # inner of ToolOutputBudgetMiddleware (listed after it) so it neutralizes
-    # the raw tool output first; the budget wrapper then truncates the already
-    # neutralized text.
+    # 第1层——最外层 wrap_model_call 的包装(列出外层-内层).
+    # InputSanitizationMiddleware 是第一个，
+    # 所以它成为最外层的包裹——被消毒的信息是每个内层中件所看到的。
+    # ToolResultSanitizationMiddleware 镜像
+    # 了另一个不可信内容的入门点的守护符: 远程工具结果 web_fetch
+    # / web_search 获得相同的框架/注入- 标杆中和。 它坐落
+    # 在 ToolOutputBudgetMiddleware 的内部( 后
+    # 面列出), 所以它首先中和原始工具输出。 预算包装器然后切除已经存在的
+    # 中和文本。
     outer_wrappers: list[AgentMiddleware] = [
         InputSanitizationMiddleware(),
         KnowledgeScopeMiddleware(),
@@ -385,14 +385,14 @@ def _build_runtime_middlewares(
     if app_config.pii_redaction.enabled:
         from deerflow.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware
 
-        # Listed last so it is the innermost Layer-1 wrapper: tool results are
-        # PII-redacted before ToolResultSanitizationMiddleware neutralizes tags
-        # and ToolOutputBudgetMiddleware externalizes oversized copies to disk
-        # (so those copies hold redacted text), and user messages reach it
-        # after the other request rewrites (issue #3190).
+        # 上一个列表， 因此它是最内层-1 包: 工具结果为 PII- 之
+        # 前被涂过 ToolResultSanitizationMiddleware
+        # 中和标签和 ToolOutputBudgetMiddleware
+        # 将超大复制件外接到磁盘( 因此这些复制件持有已编辑的文
+        # 本), 用户信件在其它请求重写后到达( 问题)。 #3190).
         outer_wrappers.append(PiiRedactionMiddleware(app_config.pii_redaction))
 
-    # Layer 2 — before_agent hooks that read/annotate thread-scoped data.
+    # 第2层—— before_agent 的钩子可以读取/注释线程范围数据。
     thread_hooks: list[AgentMiddleware] = [
         ThreadDataMiddleware(lazy_init=lazy_init),
     ]
@@ -408,7 +408,7 @@ def _build_runtime_middlewares(
         )
     )
 
-    # Layer 3 — post-processing append-only middlewares.
+    # 第3层——后处理附件仅限中件。
     tail: list[AgentMiddleware] = []
     if include_dangling_tool_call_patch:
         from deerflow.agents.middlewares.dangling_tool_call_middleware import DanglingToolCallMiddleware
@@ -416,32 +416,32 @@ def _build_runtime_middlewares(
         tail.append(DanglingToolCallMiddleware())
     tail.append(LLMErrorHandlingMiddleware(app_config=app_config))
 
-    # ToolReceiptMiddleware is the outermost wrap_tool_call layer: Guardrail,
-    # SandboxAudit, ReadBeforeWrite, and ToolProgress can all short-circuit a
-    # call with their own ToolMessage, and SandboxAudit rebuilds medium-risk
-    # results — an inner receipt layer would miss those results and silently
-    # gap the ledger. Stamping out here still sees deerflow_tool_meta on
-    # normal results (ToolErrorHandling stamps it on the inner return path)
-    # and on self-stamped short-circuit messages; the remainder fall back to
-    # message.status (see make_tool_receipt).
+    # ToolReceiptMiddleware 是最外层的 wrap_tool_call
+    # 层: 护卫， SandboxAudit, ReadBeforeWrite,
+    # 以及 ToolProgress 能够用自己的电话来电短路 ToolMessage,
+    # 以及 SandboxAudit 重新建立中度风险结果——内部接收层将错过
+    # 这些结果，并默默地将分类账相隔开。 deerflow_tool_meta 打开
+    # 正常结果 ToolErrorHandling 在内部回路
+    # 和自封短路消息上盖上。其余回倒到 message.status
+    # (见 make_tool_receipt )。
     verification_config = app_config.verification
     if verification_config.receipts_enabled:
         from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
 
         tail.append(ToolReceiptMiddleware(render_mode=receipts_render_mode))
 
-    # Resolve handles before any policy inspects arguments. Receipts enclose
-    # this layer too, so unknown-handle errors remain part of the ledger.
+    # 在任何政策检查论证之前先解决。 接收件也包含这
+    # 一层， 因此未知的处理错误仍然是分类账的一部分。
     if app_config.tool_artifacts.enabled and app_config.tool_artifacts.resolve_handles_in_args:
         from deerflow.agents.middlewares.artifact_resolution_middleware import ArtifactResolutionMiddleware
 
         tail.append(ArtifactResolutionMiddleware(config=app_config.tool_artifacts))
 
-    # Authorization uses the existing GuardrailMiddleware so execution-time
-    # deny, audit, and fail-closed handling stay in one proven implementation.
-    # It is appended before an explicit guardrail provider, making authorization
-    # the outer guard and avoiding an unnecessary external policy call for an
-    # already-denied tool.
+    # 授权使用现有的 GuardrailMiddleware,因
+    # 此执行时间拒绝、审计和故障关闭处理暂停在一个已证明的执行中。
+    # 后面是一条明快的护栏提供方
+    # 授权外卫避免不必要的外部政策
+    # 要求一个已经被拒绝的工具。
     authorization_config = app_config.authorization
     if authorization_config.enabled is True:
         if authorization_provider is None:
@@ -463,7 +463,7 @@ def _build_runtime_middlewares(
                 )
             )
 
-    # Explicit guardrail middleware remains independently active when configured.
+    # 明确护栏中件在配置时仍然独立活动。
     guardrails_config = app_config.guardrails
     if guardrails_config.enabled and guardrails_config.provider:
         import inspect
@@ -473,9 +473,9 @@ def _build_runtime_middlewares(
 
         provider_cls = resolve_variable(guardrails_config.provider.use)
         provider_kwargs = dict(guardrails_config.provider.config) if guardrails_config.provider.config else {}
-        # Pass framework hint if the provider accepts it (e.g. for config discovery).
-        # Built-in providers like AllowlistProvider don't need it, so only inject
-        # when the constructor accepts 'framework' or '**kwargs'.
+        # 如果提供方接受它 e.g,则通过框架提示(为配置发现).
+        # 所建提供方类似 AllowlistProvider 不需要，所
+        # 以只有在构造者接受"框架"或"**kwargs"时才进行注射。
         if "framework" not in provider_kwargs:
             try:
                 sig = inspect.signature(provider_cls.__init__)
@@ -490,22 +490,22 @@ def _build_runtime_middlewares(
 
     tail.append(SandboxAuditMiddleware())
 
-    # ReadBeforeWriteMiddleware is the outermost write gate: it blocks writes to files
-    # the model hasn't read in their current version.  It must sit outside ToolProgress
-    # and ToolErrorHandling so that a blocked write returns immediately without consuming
-    # a ToolProgress slot.  The middleware stamps deerflow_tool_meta on the blocked
-    # ToolMessage itself so downstream callers receive a well-formed result, and its
-    # wrap_model_call elides the dead payload of blocked calls from model-bound
-    # requests (config-gated, state untouched).
+    # ReadBeforeWriteMiddleware 是最外层的写出门: 它会块写到
+    # 当前版本中模型没有读取的文件。 它必须坐到外面 ToolProgress 财务报告
+    # 和已审计财务报表 ToolErrorHandling 以便被封杀的写作立即返回，而
+    # 不消耗 ToolProgress 插槽。中间软件邮票 deerflow_tool_meta
+    # 关闭的 ToolMessage 自己是这样下游呼叫者得到一个很好的结果,
+    # wrap_model_call elides 死者请求数据被封杀的
+    # 来自模式约束请求(配置-gated,状态未受影响)的被封杀的呼叫。
     if app_config.read_before_write.enabled:
         from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
 
         tail.append(ReadBeforeWriteMiddleware(config=app_config.read_before_write))
 
-    # ToolProgressMiddleware must be outer (lower index) so its wrap_tool_call handler
-    # chain includes ToolErrorHandlingMiddleware (inner), which stamps deerflow_tool_meta
-    # on every result before ToolProgressMiddleware reads it in _update_state_from_result.
-    # Framework rule: first in list = outermost (types.py: "compose with first in list as outermost layer").
+    # ToolProgressMiddleware 必须是外(下指数),所以它的 wrap_tool_call 处理器链包括
+    # ToolErrorHandlingMiddleware (内),在 ToolProgressMiddleware 之前的
+    # 每个结果上所刻的邮票 deerflow_tool_meta 在_update_state_from_result上读取。
+    # 框架规则:列表中第一为最外层 types.py:" Compose,列表中第一为最外层".
     tool_progress_config = app_config.tool_progress
     if tool_progress_config.enabled:
         from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
@@ -513,14 +513,14 @@ def _build_runtime_middlewares(
         tail.append(ToolProgressMiddleware.from_config(tool_progress_config))
 
     tail.append(ToolErrorHandlingMiddleware(app_config=app_config, skill_authorization=skill_authorization, user_id=user_id))
-    # Artifact capture is a `before_model` hook that reads state messages, so
-    # its position in the tool-execution wrap chain is functionally irrelevant:
-    # it always sees the normalized results stored in state, and error results
-    # (status == "error") are skipped at extraction. It is appended after
-    # ToolErrorHandlingMiddleware purely for readability. It captures
-    # lightweight metadata only, so ToolOutputBudgetMiddleware truncating the
-    # content does not affect it. The configured cap (max_entries) is enforced
-    # inside the middleware when it emits updates; no assembly-time side effect.
+    # 人工捕获是一个读取状态信息的 `before_model`
+    # 钩子，因此它在工具执行包链中的位置在功能上无关:
+    # 它总是看到正常结果存储在状态中，错误结果(status = "
+    # error")在提取时被跳过。它仅为可读性而附加在
+    # ToolErrorHandlingMiddleware 之后。它只捕捉轻量级元数据，
+    # 所以 ToolOutputBudgetMiddleware 截
+    # 取内容不影响它。配置的上限 max_entries 是强制执行的。
+    # 中间软件在它发出更新时在其中。没有组装时间副作用。
     if app_config.tool_artifacts.enabled:
         from deerflow.agents.middlewares.artifact_capture_middleware import ArtifactCaptureMiddleware
 
@@ -528,10 +528,10 @@ def _build_runtime_middlewares(
 
     middlewares = [*outer_wrappers, *thread_hooks, *tail]
 
-    # Ordering invariants are declared in deerflow.extensions.ordering and
-    # validated once at the end of the composing builder, after extension
-    # contributions are merged in — otherwise a contribution could silently
-    # reverse an invariant this builder had already checked.
+    # 定购不变量在 deerflow.extensions.ordering
+    # 中申报，并在编组者结
+    # 束时验证一次，然后将扩展贡献合并——否则，一笔捐
+    # 款可以悄悄地扭转这个建材者已经检查过的不变量。
     return middlewares
 
 
@@ -552,8 +552,8 @@ def build_lead_runtime_middlewares(
         include_uploads=True,
         include_dangling_tool_call_patch=True,
         lazy_init=lazy_init,
-        # The lead renders the receipt ledger only while processing subagent
-        # results (default "delegation_only"); stamping stays always-on.
+        # 牵头人只在处理结果子智能体时才制作收据分类账(默认 "
+        # delegation_only );盖章时始终保持。
         receipts_render_mode=app_config.verification.receipts_render_mode,
         authorization_provider=authorization_provider,
         available_skills=available_skills,
@@ -593,8 +593,8 @@ def build_subagent_runtime_middlewares(
         include_uploads=False,
         include_dangling_tool_call_patch=True,
         lazy_init=lazy_init,
-        # Subagent chains always render the ledger: citations are produced in
-        # the subagent context — no ledger, no citations, Layer 1 goes inert.
+        # 子智能体链条总是使分类账变得不简单:引用是在子智能体上
+        # 下文中产生的——没有分类账，没有引用，第1层是惰性的。
         receipts_render_mode="always",
         authorization_provider=authorization_provider,
         authorization_infrastructure_tools=((deferred_setup.tool_search_tool,) if authorization_provider is not None and deferred_setup is not None and deferred_setup.tool_search_tool is not None else ()),
@@ -603,10 +603,10 @@ def build_subagent_runtime_middlewares(
         user_id=user_id,
     )
 
-    # Enabled/configured skills are discoverable metadata, not authority over
-    # the tool set. Slash activation or a completed SKILL.md read loads the
-    # skill body (and binds its required-secrets) without narrowing tools;
-    # agent assembly/execution authorization owns the permission ceiling.
+    # 启用/配置的技能可以发现元数据，而不是对工具集
+    # 的权威。斜线激活或完成 SKILL.md 读
+    # 取了技能体(并绑定其所需的机密)而不缩小工具;
+    # 智能体装配/执行授权拥有许可上限。
     from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
 
     slash_source_owner_token = secrets.token_urlsafe(24)
@@ -636,11 +636,11 @@ def build_subagent_runtime_middlewares(
     if mcp_routing_middleware is not None:
         middlewares.append(mcp_routing_middleware)
 
-    # Hide deferred (MCP) tool schemas from the subagent's model binding until
-    # tool_search promotes them. This is the same wiring the lead agent gets. The deferred
-    # set + catalog hash come from the build-time setup (assembled from the
-    # subagent's authorized tool list); promotion is read from graph state. Empty/None
-    # setup (deferral disabled or no MCP tool survived) is a pure no-op.
+    # 隐藏被推迟 MCP 的工具计划从子智能体的模型绑定到
+    # tool_search 推广。这是与领先智能体相同的线条。
+    # 被推迟的集 + 目录散列来自构建时间设置(从子智能体的
+    # 被授权工具列表中组装); 升级从图表状态读取。 空/无设
+    # 置( 已失效或无 MCP 工具幸存) 是纯粹的禁用程序。
     if deferred_setup is not None and deferred_setup.deferred_names:
         from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
 
@@ -649,44 +649,44 @@ def build_subagent_runtime_middlewares(
 
         assert_mcp_routing_before_deferred_filter(middlewares)
 
-    # LoopDetectionMiddleware — subagents inherit none of the lead's runaway
-    # guards today (see #3875): with no loop detection a degenerate subagent tool
-    # loop runs unchecked until ``max_turns``, re-sending a growing context each
-    # turn (the reported 4.4M-token burn). Mirror the lead chain so the loop is
-    # detected and broken. Subagents disallow ``task``, so only the tool-loop
-    # heuristic can fire here — no recursive-delegation path to false-positive on.
-    # Registered before SafetyFinishReasonMiddleware (earlier in the list).
-    # LangChain dispatches after_model hooks in REVERSE registration order, so
-    # SafetyFinishReasonMiddleware (appended below) executes first and strips
-    # safety-terminated tool_calls; LoopDetectionMiddleware then accounts on the
-    # cleaned message. This is the placement SafetyFinishReasonMiddleware's
-    # docstring requires ("register after LoopDetection") and mirrors the lead
-    # chain (``lead_agent/agent.py``). Phase 1 of #3875; a deterministic
-    # turn/token budget with lead-visible stop reason is Phase 2.
+    # LoopDetectionMiddleware -子智能体继承了今天
+    # 所有铅出行的卫士(参见#3875):没有循环检测，一个已退化子智能体
+    # 的工具回路运行不受限制，直到 ``max_turns``,每次转弯(所
+    # 报道的4.4M-托肯活化)重新延长上下文。 镜像前链，从而检测出并打
+    # 破了回路。 子智能体不允许 ``task``,所以只有工具回路运行。
+    # 高压可以在这里开火——没有递归-放逐路径可以让假阳性上。
+    # 登记在 SafetyFinishReasonMiddleware 以前(名单中更早)。
+    # LangChain 发送 after_model 钩入 REVERSE 登记令，所以
+    # SafetyFinishReasonMiddleware (下文说明)先行执行，并
+    # 剥去安全终止 tool_calls; LoopDetectionMiddleware
+    # 然后记录被清理的消息。这是位置 SafetyFinishReasonMiddleware
+    # 文档字符串需要 (“ 之后的注册符” LoopDetection") 并镜像主角
+    # 链 ``lead_agent/agent.py``. 第一阶段 #
+    # 3875; 具有可引导可见的停止理由的决定性转会/托起预算是第二阶段。
     loop_detection_config = app_config.loop_detection
     if loop_detection_config.enabled:
         from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 
         middlewares.append(LoopDetectionMiddleware.from_config(loop_detection_config))
 
-    # TokenBudgetMiddleware — subagents inherit none of the lead's cost backstops
-    # today (#3875 Phase 2): a degenerate subagent can burn pathological token
-    # volume (the reported 4.4M run) before max_turns/timeout engage. Mirror the
-    # lead chain so the per-run budget hard-stop engages. ``subagents.token_budget``
-    # is enabled by default; per-agent override via
-    # ``subagents.agents.<name>.token_budget``. The hard-stop does not raise —
-    # it strips tool_calls so the run completes with a final answer — and the
-    # executor reads ``consume_stop_reason`` to mark the completed result
-    # ``token_capped`` for the lead. State is keyed by run_id and each task run
-    # builds a fresh middleware instance (see ``executor._create_agent``), so
-    # parallel subagents cannot cross-contaminate even though they share the
-    # parent thread_id/run_id in context.
+    # TokenBudgetMiddleware — 子智能体继承了今天
+    # 领先者的任何成本支持( )#3875 第二阶段:堕落子智能体可以在
+    # 4M 运行前先烧掉病态符号体积( 已报告的 4M 运行)
+    # max_turns显示领先环节，让每个预算都硬性地投入
+    # ``subagents.token_budget`` 默认启用。 代理服务器通过
+    # ``subagents.agents.<name>.token_budget``.
+    # 硬站不升起- 它剥出 tool_calls,所以跑步完成后有最后的答案——执行
+    # 者读作 ``consume_stop_reason`` 来标记完成的结果
+    # ``token_capped``,国家按键是 run_id,每个任务运行都会建立一个新鲜
+    # 的中件实例(见 ``executor._create_agent`` ),所以。
+    # 平行子智能体不能交叉污染，即使它们与上下文中的母体
+    # thread_id / run_id 有共同关系。
     #
-    # Default-ceiling coupling (#3875 Phase 3 review): the default ``max_tokens``
-    # is re-coupled to ``summarization.enabled`` — 1M when compaction is on, 2M
-    # when off. This ONLY applies to the default; a user-set budget (global or
-    # per-agent) always wins, so a deployment that pinned a value is never
-    # silently changed by flipping the summarization switch.
+    # 默认-上限耦合#3875 第3阶段审查:默认 ``max_tokens``
+    # 被重新与 ``summarization.enabled``
+    # 相并并并合——当收缩时为1M,当关闭时为2M。这
+    # ONLY 适用于默认。一个用户设置的预算(全球或每名代理人)总是
+    # 胜出，所以一个被固定值的部署从不会通过翻转总和切换而默地改变。
     summarization_enabled = app_config.summarization.enabled
     if agent_name is not None:
         token_budget_config = app_config.subagents.get_token_budget_for(agent_name, summarization_enabled=summarization_enabled)
@@ -701,34 +701,34 @@ def build_subagent_runtime_middlewares(
 
     middlewares.extend(load_configured_extension_middlewares(app_config))
 
-    # Same provider output-length guard the lead agent uses. A subagent answer
-    # cut off at the model's output limit would otherwise reach the lead as a
-    # clean ``completed``, and a tool call truncated at that boundary would
-    # still execute. The middleware drops such tool calls and exposes
-    # ``consume_stop_reason`` so the executor marks the result
-    # ``model_length_capped``. Registered before Safety, as on the lead chain,
-    # so reverse-order after_model dispatch runs Safety first.
+    # 同样的提供方输出长的守护铅智能体使用。 A子智能体解答在
+    # 模型输出限下被切断的答案会以干净 ``completed``
+    # 的方式到达铅，而在该边界被截断的工具调用仍然会被
+    # 执行。 中件会掉出这样的工具调用并被曝光
+    # ``consume_stop_reason``,因此执行者会标出结果。
+    # ``model_length_capped``. 安全前注册，
+    # 如在铅链上，所以逆序 after_model 调度先运行安全。
     from deerflow.agents.middlewares.model_length_finish_reason_middleware import ModelLengthFinishReasonMiddleware
 
     middlewares.append(ModelLengthFinishReasonMiddleware())
 
-    # Same provider safety-termination guard the lead agent uses — subagents
-    # are equally exposed to truncated tool_calls returned with
-    # finish_reason=content_filter (and friends), and the bad call would then
-    # propagate back to the lead agent via the task tool result.
+    # 同样提供方安全终结后守卫了铅智能体——子智能体同样被
+    # 被截取 tool_calls 以 finish_reason
+    # = content_filter 回还(和
+    # 朋友),坏的呼声会再通过任务工具结果向铅智能体回传。
     safety_config = app_config.safety_finish_reason
     if safety_config.enabled:
         from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
 
         middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))
 
-    # DurableContextMiddleware (#4039) — summarization stores compacted history in the
-    # ``summary_text`` state channel instead of writing a summary message back
-    # into ``messages``. Mirror the lead chain so subagents project that summary
-    # into subsequent model requests; otherwise a message-count keep policy can
-    # leave an assistant tool-call + tool-result tail with no leading user
-    # context, which strict providers reject. The same middleware also keeps
-    # skill references durable when their original read results are compacted.
+    # DurableContextMiddleware #4039
+    # ——汇总存储了 ``summary_text`` 国道中收紧的
+    # 历史，而不是将摘要信息回写到 ``messages``. 镜
+    # 像引领链这样子智能体将摘要项目入后期的模型请求。否则，信息计数
+    # 保存政策可以留下一个助理工具调用+工具结果尾巴，没有主要用户。
+    # 上下文，严格提供方拒绝。同样的中间软件在原始
+    # 读取结果被压缩时，也保持了技能参考的持久性。
     from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     middlewares.append(
@@ -737,93 +737,93 @@ def build_subagent_runtime_middlewares(
             skill_file_read_tool_names=app_config.summarization.skill_file_read_tool_names,
             inject_tool_artifacts=app_config.tool_artifacts.enabled and app_config.tool_artifacts.inject_model_context,
             pii_redaction_config=getattr(app_config, "pii_redaction", None),
-            # The rendered "Active skills" reminder hides entries the provider
-            # denies; decisions are published per step by the activation
-            # middleware under the shared chain token.
+            # 已渲染的"主动技能"提醒隐藏了
+            # 否认的提供方条目。决定由共享
+            # 链符下激活的中间软件每步发布。
             skill_authorization=skill_authorization,
             entry_decisions_owner_token=slash_source_owner_token,
         )
     )
 
-    # DeerFlowSummarizationMiddleware — subagents inherit none of the lead's
-    # context compaction today (#3875 Phase 3): a deep-research subagent
-    # (``max_turns`` up to 150) can accumulate >1M cumulative input before
-    # max_turns/timeout/token_budget engage, even though Phase 2's budget now
-    # caps the pathological tail. Gated on the SAME
-    # ``app_config.summarization.enabled`` switch the lead reads (per
-    # maintainer guidance in #3875) so a single config covers both chains —
-    # no separate ``subagents.summarization`` field. The shared factory
-    # returns ``None`` when summarization is disabled, so this is a pure
-    # no-op when the switch is off. Trigger/keep/model/prompt all come from
-    # the same ``summarization`` config the lead reads, so the two chains
-    # cannot drift.
+    # DeerFlowSummarizationMiddleware -
+    # 子智能体继承了今天铅上下文收缩#3875 第3阶段:深层研究子智能
+    # 体 ``max_turns`` 至150可以累积>一M 累计输入
+    # max_turns /出出/ token_budget 进行接触，
+    # 尽管第二阶段的预算现在封顶了病态尾巴。 Gate on SAME.
+    # ``app_config.summarization.enabled``
+    # 切换铅读取(每个维护者在#3875中的指导),所以一个单一的配置覆盖了两个链
+    # 条——没有单独的 ``subagents.summarization``
+    # 字段。 共享工厂在总和被禁用时返回 ``None``,因此在开关关闭时，这是
+    # 纯粹的不开放。 Trigger/keep/model/prompt 都来自
+    # 同样的 ``summarization``,
+    # 配置铅读取， 所以两个链子不能漂移。
     #
-    # Placement differs from the lead chain: the lead appends summarization
-    # BEFORE the guard trio (loop/token/safety), here it is appended AFTER.
-    # This is benign — compaction runs in ``before_model`` regardless of
-    # relative position, and the guard middlewares account in ``after_model``
-    # — but noted because the relative order is not an exact mirror.
+    # 位置与铅链不同:铅附件为总和 BEFORE,警卫为三分管(
+    # loop/token/security),此处为后附 AFTER。
+    # 这是良性的——收缩在 ``before_model`` 中
+    # 而不论相对位置，而警卫中相器则在 ``after_model``
+    # 中记账，但注意到是因为相对顺序不是一准确的镜像。
     #
-    # ``skip_memory_flush=True``: the factory otherwise attaches
-    # ``memory_flush_hook`` (when ``memory.enabled``), which flushes
-    # pre-compaction messages into the durable memory queue keyed by
-    # ``thread_id``. Subagents share the parent's ``thread_id`` in context, so
-    # without skipping the hook a subagent's internal turns would be written
-    # into the PARENT thread's durable memory (#3875 Phase 3 review).
+    # ``skip_memory_flush=True``:工厂别附
+    # ``memory_flush_hook`` (当
+    # ``memory.enabled`` ),将预合信息冲入由 ``thread_id``
+    # 键入的耐用记忆队列。 子智能体分享上下文的母体
+    # ``thread_id``,所以不跳过钩子 a子智能体的内部转折会被写入。
+    # 进入 PARENT 会话耐用记忆(#3875 第3阶段审查).
     #
-    # The middleware rewrites history via ``RemoveMessage(id=REMOVE_ALL_MESSAGES)``,
-    # which shrinks the messages channel mid-run;
-    # ``capture_new_step_messages`` must tolerate that contraction (see
-    # ``step_events.py``) or it drops steps captured after the compaction
-    # point. It does not implement ``consume_stop_reason``, so it does not
-    # interfere with the Phase 2 guard-cap stop-reason channel.
+    # 中间软件通过 ``RemoveMessage(id=REMOVE_ALL_MESSAGES)``
+    # 改写历史，缩小了消息频道中跑;
+    # ``capture_new_step_messages`` 必须能
+    # 容忍收缩(参见 ``step_events.py`` ),或者会放
+    # 下收缩点后所捕获的步子。 它不会执行 ``consume_stop_reason``,
+    # 因此不会干扰第二阶段的护卫-盖-截站-理由通道。
     from deerflow.agents.middlewares.summarization_middleware import create_summarization_middleware
 
     summarization_middleware = create_summarization_middleware(
         app_config=app_config,
         skip_memory_flush=True,
         archive_task_history=False,
-        # The subagent's resolved model is the source of truth for null-model
-        # summarization: the subagent context/configurable does not carry the child
-        # model (it inherits the parent's), so passing it directly is what makes a
-        # distinct-model subagent summarize with its own model, not the parent's.
+        # 子智能体's solved model 是虚模相通
+        # 的真理来源: 子智能体上下文/可配置不携带孩子模型
+        # (它继承了父母的),所以直接传承它就是使一个有区别的
+        # 模型子智能体用自己的模型来总结，而不是父母的模型。
         run_model_name=model_name,
         extensions=resolved_extensions,
     )
     if summarization_middleware is not None:
         middlewares.append(summarization_middleware)
 
-    # ModelContentCompatibilityMiddleware — the subagent chain replays the
-    # same checkpointed ToolMessages the lead does, including any written
-    # before the conversion-layer fix (MCP ResourceLink results persisted as
-    # URL-sourced file blocks), which the Chat Completions serializer rejects
-    # on every subsequent model call. Same read-time request-view rewrite as
-    # the lead chain; placed after DurableContext/summarization so it sees the
-    # compacted, reinjected message list. Request view only — subagent
-    # checkpoints are never written.
+    # ModelContentCompatibilityMiddleware
+    # ——子智能体链重放主角所玩的同名检查
+    # ToolMessages,包括转换层固定 MCP
+    # ResourceLink 前的任何书面记录，结果坚持到 URL
+    # -出源文件块，查特补全器在以后的每一个模型调用中都拒绝。
+    # ; 将“ 领导链”; 放在 DurableContext
+    # / 简略化之后， 这样它就能看到压缩的、
+    # 重投的电文列表。 请求视图中只写到子智能体检查点。
     from deerflow.agents.middlewares.model_content_compatibility_middleware import ModelContentCompatibilityMiddleware
 
     middlewares.append(ModelContentCompatibilityMiddleware())
 
-    # SubagentDateContextMiddleware (#4781) — inject framework-owned temporal
-    # context before the first model call without registering the lead agent's
-    # DynamicContextMiddleware. The latter also reads user memory, performs a
-    # persisted ID swap, and handles midnight updates; none belongs in a one-shot
-    # subagent execution. This date-only reminder intentionally has no AppConfig
-    # or memory dependency.
+    # SubagentDateContextMiddleware #4781
+    # ——在第一次模式调用前输入框架自有的时间上下文，而不登记领先智
+    # 能体 DynamicContextMiddleware. 后者还读取
+    # 了用户记忆，进行持续 ID 的互换，并处理午夜更新。没有哪个属于一
+    # 发子智能体的行中。 ) 这个只日期提醒故意没有 AppConfig.
+    # 或记忆依赖性。
     from deerflow.agents.middlewares.dynamic_context_middleware import SubagentDateContextMiddleware
 
     middlewares.append(SubagentDateContextMiddleware())
 
     # SystemMessageCoalescingMiddleware (#4040, #4781) — DurableContextMiddleware
-    # above can insert ``SystemMessage(authority_contract)``, and the date-only
-    # middleware adds another hidden SystemMessage after the leading subagent
-    # prompt. Multiple or non-leading system messages are exactly what strict
-    # backends (vLLM/SGLang/Qwen/Anthropic) reject. Append the coalescer innermost
-    # so every SystemMessage becomes one leading ``system_message`` on the
-    # outgoing request. It only rewrites the per-request payload (no
-    # ``after_model``/``consume_stop_reason``), so it is inert to the Phase 2
-    # guard-cap channel and observes both durable authority and date context.
+    # 以上可插入 ``SystemMessage(authority_contract)``,
+    # 而只添加日期的中间软件会添加另一个隐藏 SystemMessage 领先
+    # 之后子智能体即时。多条或非主线系统消息正是严格的后端(vLLM/SGLang/
+    # Quen/ Anthropic)拒绝。将最内层的相接器加起来， 每一个
+    # SystemMessage 成为领先者 ``system_message`` 自动调试
+    # 发出请求。 它只重写了每请求请求数据( 编号 ``after_model``
+    # / ``consume_stop_reason`` ), 因此
+    # 它没有进入第二阶段的护卫- 封口通道， 并且遵守持久的权威和日期背景。
     from deerflow.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
 
     middlewares.append(SystemMessageCoalescingMiddleware())

@@ -16,12 +16,12 @@ type ThreadOriginIconProps = {
 };
 
 /**
- * Who created a thread, as a small icon before its title: a clock for a
- * scheduled run, the provider's mark for an IM or GitHub thread, a puzzle
- * piece for an extension. The localized label ("Scheduled run", "From
- * Feishu", ...) is the icon's accessible name and tooltip. Renders nothing
- * for the user's own chats and for origins without a marker
- * (`mcp_notification` runs never create threads).
+ * 是谁创造了一个会话，作为标题前的小图标: 用于预定运行的
+ * 时钟， 提供方'标记' IM 或减减 GitHub 会话，
+ * 用于扩展的拼图。本地化标签(“ 已排定运行 ”,“ From
+ * Feishu”,...) 是图标的可访问名称和工具提
+ * 示。没有标记， 任何内容都无法为用户自己的聊天和源码提供
+ * `mcp_notification` 运行从不创建会话。
  */
 export function ThreadOriginIcon({ origin, className }: ThreadOriginIconProps) {
   const { t } = useI18n();
@@ -67,7 +67,7 @@ type ThreadChannelIconProps = {
   className?: string;
 };
 
-/** The provider icon of an IM channel thread: a `ThreadOriginIcon` for its provider. */
+/** 频道 IM 的提供方图标会话:a `ThreadOriginIcon`,用于其提供方。 */
 export function ThreadChannelIcon({
   source,
   className,
@@ -116,10 +116,10 @@ export function ThreadChannelBadge({
 }
 
 /**
- * Row `aria-label` of an unread thread: "{title}, unread" / "{title}，未读".
- * With an origin marker its label comes first ("Scheduled run, {title},
- * unread" / "来自飞书，{title}，未读"), so the label that replaces the row's
- * content does not drop who created the thread.
+ * 未读行 `aria-label` 会话:"{标题},未读"/"{标题},"{标题}".
+ * 有了原产地标记，它的标签就先到(“已排定的运行,{
+ * 标题},未读的>/"{标题},{标题},}"),
+ * 所以替换行内容的标签不会掉入创建该条目的作者会话。
  */
 export function unreadLabelOfThread(
   title: string,
@@ -136,9 +136,9 @@ export function unreadLabelOfThread(
 }
 
 /**
- * The unread dot after a thread's title: a decorative dot plus the sr-only
- * "Unread", so the state is announced even where the row has no label of
- * its own. Callers never render it for the thread that is open.
+ * a 会话后未读取的点:一个装饰性点加上sr-
+ * 只"Unread",所以即使行没有自己标签
+ * 的州也宣布了，呼叫者从未为已打开的会话制作。
  */
 export function ThreadUnreadDot({ className }: { className?: string }) {
   const { t } = useI18n();

@@ -301,7 +301,7 @@ def test_indexed_zero_confidence_keeps_its_retrieval_weight(tmp_path: Path) -> N
         scores = {item["fact"]["id"]: item["score"] for item in adapter.search("confidence", scopes=[scope], top_k=5, mode="fts5", filters=None)}
 
         assert scores["zero"] < scores["half"]
-        # A missing confidence still falls back to the default, so only the explicit 0.0 is discounted.
+        # 缺失信心仍然会回落到默认值，因此只有明确0.0才被打折扣。
         assert scores["unset"] == pytest.approx(scores["half"])
     finally:
         adapter.close()
@@ -338,9 +338,9 @@ def test_substring_fallback_searches_every_fact_of_a_large_scope(tmp_path: Path)
 
         assert len(results) == 150
         returned_ids = {item["fact"]["id"] for item in results}
-        # fact-001..fact-100 sat inside the old first page too (``matched[0:100]``
-        # in insertion order), so fact-101 and fact-150 are the ids only a
-        # complete-scope read can return.
+        # 事实001..fact-100也按插入顺序坐在了旧的第
+        # 一页 ``matched[0:100]`` 内，因此事
+        # 实101和事实150是只有完整镜面读取才能返回的ID.
         assert {"fact-101", "fact-150"} <= returned_ids
     finally:
         storage.close()

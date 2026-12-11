@@ -28,7 +28,7 @@ tail -f logs/gateway.log
 Adjust the runtime log level in `config.yaml`:
 
 ```yaml
-log_level: debug # debug | info | warning | error
+log_level: debug # 调试%% 1 信息 % 2 警告% 2 错误
 ```
 
 ## Health checks
@@ -36,10 +36,10 @@ log_level: debug # debug | info | warning | error
 Verify each service is responding:
 
 ```bash
-# Gateway health
+# 网关卫生
 curl http://localhost:8001/health
 
-# Through nginx (verifies full proxy chain)
+# 通过 nginx( 验证全代理链)
 curl http://localhost:2026/api/models
 ```
 

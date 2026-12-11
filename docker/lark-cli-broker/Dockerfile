@@ -1,37 +1,37 @@
 # syntax=docker/dockerfile:1
 #
-# DeerFlow "lark-cli broker" image (Pattern B, issue #4338).
+# DeerFlow "Lark-cli经纪人"形象(Pattern B,发行) 互联网档案馆的存檔，存档日期2013-10-02.,. #4338).
 #
-# Purpose: hold `lark-cli` + the per-user Lark credentials in a long-running
-# sidecar and expose only the command surface over loopback, so the plaintext
-# app secret / OAuth tokens never get mounted into the sandbox container.
+# 目的:持有 `lark-cli` + 用户方弧凭据长期运行中侧车
+# 服务并且仅暴露命令表面覆盖回回回路，所以Plaintext
+# app secret / OAuth 符号永远不会被挂入沙箱容器。
 #
-# The one image runs in two modes (dispatched by the first CLI arg):
+# 其中一个图像以两种模式运行( 由第一个 CLI arg 发送):
 #
-#   install-shim <dest>   init-container mode: write the Python shim +
-#                         runtime marker into the shared emptyDir at <dest>
-#                         (default /mnt/integrations/lark-cli/runtime), so the
-#                         sandbox finds `bin/lark-cli` on PATH — same layout the
-#                         Pattern A init image produces, marked kind=shim.
+#   安装- sim <dest> init- container 模式:
+#                         写入 Python 双子+ 运行时标记为共享 emptyDir 位于
+#                         <dest> (默认) /mnt/integrations/lark-cli/runtime)
+#                         ,所以， 沙箱发现 `bin/lark-cli`
+#                         打开 PATH ——同版图Ainit图像生成，标记类型=shim.
 #
-#   serve  (default CMD)  sidecar mode: run the broker HTTP server on loopback
-#                         with the real `lark-cli` and credential env pointing at
-#                         the sidecar-only /var/lark/{config,data} mounts.
+#   服务( 默认) CMD) 侧车服务模式: 运行经纪人 HTTP
+#                         与真实的回回路连接的服务器 `lark-cli` 并仅
+#                         指向侧车的证书舱 /var/lark/{配置，数据}挂载。
 #
-# At BUILD time (network available) this image downloads and SHA-256-verifies the
-# official `larksuite/cli` Linux release binaries (via the shared build-runtime.sh
-# from docker/lark-cli-init) into /opt/lark-cli, so the sidecar has a real binary.
+# 在 BUILD 时间(网络可用),此图像下载和 SHA -验证官方 `larksuite/cli`
+# Linux发布二进制(通过共享 build-runtime.sh 从多克/
+# 拉尔克-克利-尼特)进入 /opt/lark-cli,因此侧车服务有一个真正的二进制。
 #
-# The shim itself is written from the in-process constant
-# LARK_CLI_BROKER_SHIM_SCRIPT (deerflow.integrations.lark_broker), so the image's
-# shim can never drift from the Gateway's copy.
+# shim本身由过程内常数 LARK_CLI_BROKER_SHIM_SCRIPT
+# deerflow.integrations.lark_broker
+# 所写出，因此图像的shim永远不能从网关的复制中漂出。
 #
-# Build (defaults to the pinned version below):
-#   docker build -t deer-flow/lark-cli-broker:v1.0.65 \
+# 构建( 默认为下面所标注的版本 ):
+#   活塞-t鹿流/一克-克利-经纪人:v1.0.65\
 #     --build-arg LARK_CLI_VERSION=v1.0.65 \
-#     -f docker/lark-cli-broker/Dockerfile .
+#     玩家/家家/经纪人/家家文件。
 #
-# NOTE: build context is the repo root (the module lives under backend/).
+# NOTE: 构建上下文是仓库根 (模块活在后端/ 下).
 
 FROM debian:bookworm-slim AS builder
 
@@ -48,20 +48,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Reuse the Pattern A build script so the real sidecar binary is staged with the
-# identical download + SHA-256 verification path.
+# 重用图案A构建脚本，所以真侧车服务二进制会以
+# 相同的下载+ SHA -256验证路径来进行。
 COPY docker/lark-cli-init/build-runtime.sh /usr/local/bin/build-runtime.sh
 RUN chmod +x /usr/local/bin/build-runtime.sh \
     && LARK_CLI_VERSION="${LARK_CLI_VERSION}" /usr/local/bin/build-runtime.sh /opt/lark-cli
 
-# ── Final image: python3 + the staged real binary + the broker runtime ───────
+# QQ最终图像:python3+所上演的真二进制+经纪人运行时QQ
 FROM python:3.12-slim
 
 ARG LARK_CLI_VERSION=v1.0.65
 ENV LARK_CLI_VERSION=${LARK_CLI_VERSION}
 
 COPY --from=builder /opt/lark-cli /opt/lark-cli
-# Bundle the broker's stdlib-only dependency closure without installing the harness.
+# 装入经纪人的仅限依赖性关闭而不安装控制带
 COPY backend/packages/harness/deerflow/integrations/lark_broker.py /opt/broker/lark_broker.py
 COPY backend/packages/harness/deerflow/utils/atomic_write.py \
      backend/packages/harness/deerflow/utils/file_revision_metadata.py \
@@ -69,8 +69,8 @@ COPY backend/packages/harness/deerflow/utils/atomic_write.py \
 COPY docker/lark-cli-broker/entrypoint.sh /usr/local/bin/lark-cli-broker
 RUN chmod +x /usr/local/bin/lark-cli-broker
 
-# serve mode: the sidecar runs the real arch-dispatch launcher and reads the
-# credential dirs the provisioner mounts into the sidecar only.
+# 服务模式:侧车服务运行真正的拱门发射装置，
+# 并只将供给器所挂载的证书式底盘读入侧车服务。
 ENV DEERFLOW_LARK_BROKER_CLI=/opt/lark-cli/bin/lark-cli \
     LARKSUITE_CLI_CONFIG_DIR=/var/lark/config \
     LARKSUITE_CLI_DATA_DIR=/var/lark/data \

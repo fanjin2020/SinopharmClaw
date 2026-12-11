@@ -40,7 +40,7 @@ class TestFormatClarificationMessage:
         assert "1. dev" in result
         assert "2. staging" in result
         assert "3. prod" in result
-        # Must NOT contain per-character output
+        # 必须在 NOT 中包含每个字符的输出
         assert "1. [" not in result
         assert '2. "' not in result
 
@@ -53,7 +53,7 @@ class TestFormatClarificationMessage:
         }
         result = middleware._format_clarification_message(args)
         assert "1. development" in result
-        # Must be a single option, not per-character iteration.
+        # 一定是单一的选择，而不是每个特征的重复。
         assert "2." not in result
 
     def test_options_as_plain_string(self, middleware):
@@ -539,8 +539,8 @@ class TestFormPayload:
     def test_accepted_forms_keep_text_fallback_under_channel_limits(self, middleware):
         """Boundary: any form the byte budget accepts must produce an IM text
         fallback deliverable to the strictest supported channel (~30KB)."""
-        # Grow a form until the budget rejects it; the largest accepted form's
-        # fallback must stay under the channel bound.
+        # 增加一个表格，直到预算否决。最大接
+        # 受的表格回退必须留在信道的束缚下。
         largest_accepted_fallback = None
         for count in range(1, 17):
             fields = [
@@ -617,8 +617,8 @@ class TestClarificationToolSchema:
 
         schema = ask_clarification_tool.args
         assert "fields" in schema
-        # The reply protocol stays v1 (text/option): no top-level multi_select
-        # mode — a standalone multi-select question is a one-field form.
+        # 回复协议保留v1(文本/选项):没有顶级 multi_select
+        # 模式——一个独立的多选择问题是一个一字段形式。
         assert "multi_select" not in schema
 
     def test_fields_item_schema_is_typed(self):
@@ -717,7 +717,7 @@ class TestClarificationDisabled:
     def test_disabled_returns_toolmessage_not_command(self, middleware):
         request = self._request(runtime_context={"disable_clarification": True})
         result = middleware.wrap_tool_call(request, lambda _req: pytest.fail("handler should not be called"))
-        # Not a Command(goto=END) — a plain ToolMessage so the loop continues.
+        # 并非指向(goto= END )-平地 ToolMessage,所以循环继续。
         from langchain_core.messages import ToolMessage
 
         assert isinstance(result, ToolMessage)
@@ -1048,9 +1048,9 @@ class TestDropParallelSiblingTools:
         ]
 
     def test_strips_idless_gemini_function_call_content_blocks(self, middleware):
-        # Gemini-style function_call blocks have no id; langchain synthesizes
-        # ids onto tool_calls only. Matching by id would leave the dropped
-        # sibling's content block in the transcript.
+        # 双子座式 function_call 块没有ID;
+        # langchain合成了ID到 tool_calls 上。
+        # 用id匹配会让被丢弃的兄弟姐妹的内容块留在记录稿中。
         content = [
             {"type": "text", "text": "asking"},
             {"type": "function_call", "name": "ask_clarification", "args": {"question": "q?"}},
@@ -1071,8 +1071,8 @@ class TestDropParallelSiblingTools:
         assert [tc["name"] for tc in patched.tool_calls] == ["ask_clarification"]
 
     def test_keeps_openai_responses_clarification_block_matched_by_call_id(self, middleware):
-        # Responses blocks carry the fc_ item id in ``id`` and the tool-call id
-        # in ``call_id``; matching on ``id`` would drop the kept call's block.
+        # 反应区块在 ``id`` 中携带fc_项id和工具呼叫id
+        # ``call_id``;相匹配 ``id`` 将放弃保持呼叫的块。
         clarify = {"type": "function_call", "id": "fc_1", "call_id": "c1", "name": "ask_clarification", "arguments": "{}"}
         sibling = {"type": "function_call", "id": "fc_2", "call_id": "b1", "name": "bash", "arguments": "{}"}
         msg = self._ai(
@@ -1086,8 +1086,8 @@ class TestDropParallelSiblingTools:
         assert patched.content == [clarify]
 
     def test_keeps_content_block_for_invalid_sibling_left_on_message(self, middleware):
-        # The invalid sibling stays on invalid_tool_calls and is answered by
-        # DanglingToolCallMiddleware, so its block must stay to pair with it.
+        # 无效的同父异母兄弟留在 invalid_tool_calls 上，由
+        # DanglingToolCallMiddleware 回答，因此其块必须保持与它相配。
         content = [
             {"type": "tool_use", "id": "c1", "name": "ask_clarification", "input": {"question": "q?"}},
             {"type": "tool_use", "id": "b1", "name": "bash", "input": {"command": "ls"}},

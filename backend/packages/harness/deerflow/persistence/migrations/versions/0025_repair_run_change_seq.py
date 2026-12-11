@@ -60,11 +60,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Deliberate no-op: the change-clock schema and its allocated positions
-    # are owned by ancestor 0023_run_change_seq, not by this repair. Dropping
-    # them here would leave a database stamped at 0024 without the schema its
-    # revision history claims is applied -- recreating exactly the #5516 hole
-    # this revision heals -- and would permanently discard cursor values.
-    # Downgrading to 0023 itself is what removes the schema, through that
-    # revision's own downgrade.
+    # 故意不操作: 更改时钟的计数及其分配的职位由祖先
+    # 0023_run_change_seq拥有，而不是通
+    # 过此修补。 把它们丢在这里会留下一个在0024被盖上
+    # 的数据库， 而不用修改历史的计数符 — 重新创建这
+    # 个校正愈合的#5516洞 — 并且永久丢弃光标值。
+    # 降级到0023本身就是通过
+    # 修订自己的降级来去除计划。
     return None

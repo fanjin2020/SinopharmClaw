@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken"
 API_URL = "https://api.sgroup.qq.com"
 GROUP_AND_C2C_EVENT = 1 << 25
-# Conservative adapter budget, not a claim about the platform's maximum.
+# 保守派适配器预算，不是对平台最大要求。
 MAX_TEXT_BYTES = 4000
 C2C_MAX_REPLIES = 4
 GROUP_MAX_REPLIES = 5
@@ -90,7 +90,7 @@ def _parse_allowed_users(allowed_users: Any) -> frozenset[str] | None:
 
 class _GatewayConnect(connect):
     def process_redirect(self, exc: Exception) -> Exception:
-        # Never forward Identify credentials through a redirected socket.
+        # 永远不要通过重定向接头识别凭据。
         return QQAPIError("QQ gateway redirects are not supported")
 
 
@@ -131,7 +131,7 @@ class QQChannel(Channel):
         return bool(self._running and self._ready.is_set() and self._listener and not self._listener.done())
 
     async def _setup_transport(self) -> None:
-        # Both SSL trust loading and httpx initialization can read local files.
+        # 无论是 SSL 信任加载还是httpx初始化都可以读取本地文件。
         self._ssl = await asyncio.to_thread(ssl.create_default_context)
         if self._http is None:
             self._http = await asyncio.to_thread(httpx.AsyncClient, timeout=15.0, follow_redirects=False, trust_env=False)
@@ -218,7 +218,7 @@ class QQChannel(Channel):
                     **kwargs,
                 )
             except httpx.TransportError:
-                # An ambiguous timeout must not trigger another passive reply.
+                # 不得因时间模糊而引发另一被动答复。
                 raise QQTransportError("QQ API transport failed") from None
             except Exception:
                 raise QQAPIError("QQ API request failed") from None
@@ -253,8 +253,8 @@ class QQChannel(Channel):
                     raise
                 except ConnectionClosed as exc:
                     code = exc.rcvd.code if exc.rcvd is not None else None
-                    # 4009 explicitly permits Resume; rejected authentication,
-                    # sessions and sequence numbers require a fresh Identify.
+                    # 4009明确允许恢复。被拒绝的
+                    # 认证，会话和序列号需要新的识别。
                     if code in range(4000, 4009):
                         self._session_id = None
                         self._sequence = None
@@ -262,7 +262,7 @@ class QQChannel(Channel):
                         self._token_expires_at = 0
                     logger.warning("[qq] gateway closed; reconnecting (code=%s)", code)
                 except Exception:
-                    # Provider exceptions may contain tokens or raw frames.
+                    # 提供方例外可能包含指使或活框。
                     logger.warning("[qq] gateway connection interrupted; reconnecting")
                 if self._running:
                     await asyncio.sleep(delay)
@@ -319,9 +319,9 @@ class QQChannel(Channel):
                 await asyncio.gather(heartbeat, reader, return_exceptions=True)
 
     async def _heartbeat(self, socket: Any, interval: float, ack: asyncio.Event) -> None:
-        # QQ must finish Identify/Resume before the first periodic heartbeat.
-        # Sending a null sequence immediately after Identify isn't acknowledged
-        # by the live gateway, even though permissive test servers accept it.
+        # QQ 必须在第一次周期心跳前完成识别/恢复。
+        # 发送 null 身份识别之后的序列不被
+        # 现场识别网关尽管允许测试服务器接受它。
         await asyncio.wait_for(self._authenticated.wait(), timeout=15)
         while True:
             if not ack.is_set():
@@ -415,15 +415,15 @@ class QQChannel(Channel):
                     raise ValueError
                 window -= max(0, time.time() - created.timestamp())
             except (TypeError, ValueError, AttributeError, OverflowError):
-                # The window is advisory; QQ enforces expiry server-side.
-                # Unknown timestamp formats must not silently disable intake.
+                # 窗口是咨询。 QQ 执行已过期服务器侧。
+                # 未知的时间戳格式不得静默地禁用收录。
                 if now >= self._next_timestamp_warning_at:
                     logger.warning("[qq] message timestamp invalid or missing timezone; using full passive reply window")
                     self._next_timestamp_warning_at = now + TIMESTAMP_WARNING_INTERVAL
         if window <= 0:
             return
         code = self._pending_connect_code(text)
-        # Binding codes are always control traffic, even without a repository.
+        # 装订的代码总是控制着流量，即使没有存放处。
         if extract_connect_code(text) and code is None:
             return
         if not code and self._allowed_users is not None and sender not in self._allowed_users:
@@ -552,7 +552,7 @@ class QQChannel(Channel):
         if not self.is_running or self._http is None or self._http.is_closed:
             raise ChannelUnavailable("QQ notification transport is unavailable")
         try:
-            # No source ID or reply sequence: passive reply quotas are separate.
+            # 无出处 ID 或回函顺序:被动回函配额是分开的。
             payload = await self._api_request("POST", path, json={"msg_type": 0, "content": text_markdown})
         except QQTransportError:
             raise ChannelUnavailable("QQ notification transport is unavailable") from None
@@ -595,7 +595,7 @@ class QQChannel(Channel):
                 else:
                     chunk = raw[:MAX_TEXT_BYTES].decode("utf-8", errors="ignore")
                     raw = raw[len(chunk.encode("utf-8")) :]
-                # Spend the sequence before I/O: a timeout may still deliver.
+                # 花在 I/O 之前的顺序: 暂停可能仍然可以交付。
                 context.sequence += 1
                 await self._api_request(
                     "POST",

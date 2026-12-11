@@ -37,7 +37,7 @@ from deerflow.persistence.postgres_schema import build_asyncpg_connect_args
 pytestmark = pytest.mark.asyncio
 
 _TABLES = [ChannelConnectionRow.__table__, ChannelConversationRow.__table__, ChannelThreadBindingRow.__table__]
-# Enough concurrent first writers that a lost race would show on either dialect.
+# 足够同时出现第一批作家以显示失落的种族无论是方言还是方言
 _WRITERS = 8
 
 
@@ -101,7 +101,7 @@ async def _conversation_rows(replicas: Replicas, conversation: str) -> list[str]
         return [row[0] for row in rows]
 
 
-# -- channel_conversations (connection-bound conversations) -------------------
+# -- channel_conversations (连接-约束对话) -- --
 
 
 async def test_first_claim_binds_and_a_peer_claim_adopts_it(replicas):
@@ -156,7 +156,7 @@ async def test_concurrent_first_set_thread_id_leaves_one_row(replicas):
     assert len(rows) == 1 and rows[0].startswith("thread-")
 
 
-# -- channel_thread_bindings (unbound conversations) ---------------------------
+# -- channel_thread_bindings (无约束的对话) -- -- --
 
 
 async def test_sql_store_first_claim_wins_across_replicas(replicas):
@@ -188,7 +188,7 @@ async def test_sql_store_set_thread_id_still_rebinds_after_a_claim(replicas):
     assert await store.claim_thread_id("slack", "C1", "thread-late-peer") == "thread-after-new"
 
 
-# -- JSON store (database.backend: memory, one process) ------------------------
+# -- JSON 店铺 database.backend: 记忆， 一作流程) -- --
 
 
 async def test_json_store_claim_keeps_the_first_binding(tmp_path):
@@ -199,5 +199,5 @@ async def test_json_store_claim_keeps_the_first_binding(tmp_path):
     await store.set_thread_id("telegram", "chat-1", "thread-after-new")
     assert await store.claim_thread_id("telegram", "chat-1", "thread-c") == "thread-after-new"
 
-    # Persisted like any other write: a fresh process reads the claimed binding.
+    # 与其他书写一样感到困惑:一个新的过程读取了声称的具有约束力的内容。
     assert await JsonChannelStore(tmp_path / "store.json").get_thread_id("telegram", "chat-1") == "thread-after-new"

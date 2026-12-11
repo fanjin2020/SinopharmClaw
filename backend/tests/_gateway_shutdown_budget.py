@@ -14,11 +14,11 @@ from __future__ import annotations
 from app.gateway.deps import _RUN_DRAIN_TIMEOUT_SECONDS
 from deerflow.config.memory_config import MemoryConfig
 
-#: Teardown steps in ``app.gateway.app.lifespan`` that each wait up to
-#: ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS`` before proceeding. They run one after
-#: another, so a pathological shutdown can spend the full budget on every one.
-#: Keep this list in step with the ``asyncio.wait_for(..., timeout=
-#: _SHUTDOWN_HOOK_TIMEOUT_SECONDS)`` sites in that function.
+#: 拆卸步骤 ``app.gateway.app.lifespan``, 每人在
+#进行前要等待: ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``。
+#它们会逐一运行: 另一步， 这样病理关闭就可以把全部预算花在每一个步骤上。
+#: 保持此列表与该函数中的
+#``asyncio.wait_for(..., timeout=: _SHUTDOWN_HOOK_TIMEOUT_SECONDS)`` 站点一致。
 HOOKS_BOUNDED_BY_SHUTDOWN_HOOK_TIMEOUT: tuple[str, ...] = (
     "startup trash sweep",
     "notification delivery worker stop",
@@ -32,7 +32,7 @@ HOOKS_BOUNDED_BY_SHUTDOWN_HOOK_TIMEOUT: tuple[str, ...] = (
 
 def _app_constants() -> tuple[float, float]:
     """Return ``(_SHUTDOWN_HOOK_TIMEOUT_SECONDS, _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS)``."""
-    # Importing the FastAPI module builds nothing, but it is heavy; keep it lazy.
+    # 导入 FastAPI 模块时，没有建立任何，但很重。保持懒惰。
     from app.gateway.app import _RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS, _SHUTDOWN_HOOK_TIMEOUT_SECONDS
 
     return float(_SHUTDOWN_HOOK_TIMEOUT_SECONDS), float(_RETRIEVAL_WARM_SHUTDOWN_TIMEOUT_SECONDS)

@@ -24,8 +24,8 @@ def install(registry, config):
     async def status(payload, context):
         if payload:
             raise ValueError("Status takes no arguments")
-        # Configuration only: never expose keys, environment names, transcripts,
-        # cross-user counters, or per-process counters mistaken for durable totals.
+        # 配置仅:从不暴露密钥，环境名，记录誊本，交叉用
+        # 户计数器，或被误认为持久总计的每个进程计数器。
         return {"enabled": options.enabled, "configured": bool(os.environ.get(options.api_key_env)), "trigger_tokens": options.trigger_tokens}
 
     if (

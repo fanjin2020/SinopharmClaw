@@ -2,24 +2,24 @@ import { getMessageRunId } from "./run-duration";
 import type { MessageGroup } from "./utils";
 
 /**
- * Locate the single UI position that owns each run's workspace-change summary.
- * The card is resolved from `(threadId, runId)` alone, so every AI message of a
- * run renders an identical copy — and a run ends in more than one terminal
- * assistant bubble whenever the model emits intermediate answer text that never
- * gains a tool call. Anchor the card on the run's last assistant bubble instead
- * of repeating it under each one (#4555).
+ * 定位拥有每个运行的工作空间变化摘要的单 UI 位置。
+ * 单从 `(threadId, runId)` 解决卡，所
+ * 以每 AI 个跑步的电文都会使一个相同的副本——当模型
+ * 发出一个以上的终端助理泡来时，跑步会以一个以上的终端助理
+ * 泡来结束，而中间答字永远不会得到一个工具调用。 将卡放
+ * 在跑步的最后一个助理泡上，而不是在每个#4555下重复。
  *
- * Returns group indices rather than message ids because terminal assistant
- * groups hold exactly one message and that message's id may be absent.
+ * 返回组索引而不是消息ID,因为终端助理组持有的
+ * 是一个完全一个消息，并且该消息的ID可能缺失。
  *
- * Candidates are restricted to `assistant` groups, unlike
- * `getRunDurationDisplaysByGroupIndex`, which accepts a run's last group of any
- * type. The asymmetry is load-bearing rather than an oversight: run duration is
- * rendered by `MessageList` around every group, while this card is rendered by
- * `MessageListItem`, which `MessageList` invokes only for `human`/`assistant`
- * groups. Anchoring a run that ends in an `assistant:processing` group would
- * pick a position that never renders and silently drop the card, so do not
- * unify the two helpers.
+ * 候选人被限制在 `assistant` 组，与
+ * `getRunDurationDisplaysByGroupIndex` 接受跑跑最后一组任何类型的比
+ * 赛不同。 不对称是负载而不是监督:跑跑的时间由 `MessageList`
+ * 围绕每组，而此卡则由 `MessageListItem` 提供，
+ * `MessageList` 只为 `human` / `assistant` 引用。
+ * 组合。如果运行以 `assistant:processing`
+ * 组合结束，则选择一个从未使牌产生和默不
+ * 作声地丢出牌的位置，那么就不要将两个帮助者统一起来。
  */
 export function getWorkspaceChangeAnchorGroupIndices(
   groups: MessageGroup[],

@@ -53,8 +53,8 @@ export interface UploadLimitValidationResult {
 }
 
 /**
- * Validate files against the same per-request limits enforced by the gateway.
- * Existing files keep priority and incoming files are accepted in selection order.
+ * 对照网关规定的相同的要求限制验证文件。
+ * 现有文件保持优先级，收到的文件按选择顺序接受。
  */
 export function validateUploadLimits(
   existingFiles: File[],

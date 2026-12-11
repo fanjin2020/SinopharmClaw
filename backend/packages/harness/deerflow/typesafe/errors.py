@@ -18,13 +18,13 @@ fall back to their normal behaviour.
 
 from __future__ import annotations
 
-#: The request never reached a usable response: DNS, connect, read, protocol.
+#:请求从未达到可用响应: DNS,连接，读取，协议。
 CAUSE_TRANSPORT = "transport"
-#: The endpoint answered, but not with ``200``.
+#:终点回答，但与 ``200`` 没有。
 CAUSE_HTTP_STATUS = "http_status"
-#: The endpoint answered ``200`` with a body that is not a usable envelope.
+#:端点回答 ``200`` 时，有无法使用的信封的躯体。
 CAUSE_INVALID_RESPONSE = "invalid_response"
-#: The evaluation budget was spent before a usable result could be accepted.
+#:评价预算是在接受可用结果之前花费的。
 CAUSE_DEADLINE = "deadline"
 
 CAUSES = frozenset({CAUSE_TRANSPORT, CAUSE_HTTP_STATUS, CAUSE_INVALID_RESPONSE, CAUSE_DEADLINE})

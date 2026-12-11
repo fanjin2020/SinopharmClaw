@@ -19,20 +19,20 @@ import { isThreadOriginKind, type ThreadOriginKind } from "./origin";
 import type { AgentThread } from "./types";
 
 /**
- * Thread activity: how server-created threads (schedule, IM, GitHub,
- * extension) reach an open sidebar without a reload, and how opening a thread
- * clears its unread dot on every device.
+ * 会话活性:服务器创建会话(计划， IM,
+ * GitHub,扩展)如何到达一个没有再装入的开口侧边栏，
+ * 以及打开 a会话如何清除每个设备上未读取的点。
  *
- * `useThreadActivity` polls `GET /api/thread-activity` with an opaque cursor
- * over the run-change clock. The first response only seeds the cursor. After
- * that, a page that names a server-originated thread, a truncated page, or a
- * higher per-user `read_version` (a read on another device) invalidates the
- * thread lists once; a scheduled thread also refreshes the scheduled-task
- * queries. An idle poll changes nothing.
+ * `useThreadActivity` 民意调查
+ * `GET /api/thread-activity` 带有不透明的光标， 覆盖
+ * 运行时钟。 第一个响应只种子光标。 在此之后， 指定服务器来源
+ * 的页面会话，切换页，或更高用户 `read_version` (
+ * 在另一个设备上读取) 使会话列表一次。 已排定会话也刷新预定任务
+ * 查询。闲置的民意调查不会改变任何东西。
  *
- * `useMarkThreadRead` posts `POST /api/threads/{id}/read` and patches the
- * cached `unread` flag; the `read_version` it gets back is stored where the
- * poll compares it, so a tab's own read never refetches its own lists.
+ * `useMarkThreadRead` 帖子 `POST /api/threads/{id}/read`
+ * 并补上被缓存的 `unread` 旗。它得到的 `read_version`
+ * 被存放在民意测验比较的地方，因此一个标签自己的读取从不翻转自己的列表。
  */
 
 export const THREAD_ACTIVITY_QUERY_KEY = ["threads", "activity"] as const;
@@ -45,7 +45,7 @@ const SCHEDULED_TASKS_QUERY_KEY = ["scheduled-tasks"] as const;
 
 export type ThreadActivityEntry = {
   thread_id: string;
-  /** Server-owned origin of the thread's latest changed run; never null from a current backend. */
+  /** 服务器拥有的源头是会话最新更改的运行。从未从当前后端 null. */
   origin_kind: ThreadOriginKind | null;
   status: string;
 };
@@ -63,16 +63,16 @@ export type ThreadReadResponse = {
 };
 
 /**
- * Poll state shared by the activity hook and `useMarkThreadRead`, one per
- * QueryClient. The app's QueryClient outlives a sign-out (it is a module
- * singleton and sign-in/out are client-side navigations), so
- * `useThreadActivity` resets this state when the workspace sidebar unmounts:
- * the next account seeds its own cursor and read clock.
+ * 活动钩和 `useMarkThreadRead`,每张
+ * QueryClient应用软件 QueryClient 超过一个退出(
+ * 它是模块单子，而注册/退出是客户端导航),所以
+ * `useThreadActivity` 当工作空间侧边栏卸载时重新设置此状态 :
+ * 下个账户种子它自己的光标并读取时钟。
  */
 export type ThreadActivityState = {
-  /** `null` until the first response seeds it. */
+  /** `null` 直到第一次反应时才播下它。 */
   cursor: string | null;
-  /** Highest `read_version` seen or produced by this tab; `null` before the seed. */
+  /** 本分页所见或出产的最高分 `read_version`; `null` 先于种子。 */
   readVersion: number | null;
 };
 
@@ -89,7 +89,7 @@ export function threadActivityState(
   return state;
 }
 
-/** Forget the cursor and read clock; the next poll seeds again. */
+/** 忘记光标并读取时钟。 下一次投票种子再次被删除。 */
 export function resetThreadActivityState(queryClient: QueryClient) {
   const state = threadActivityState(queryClient);
   state.cursor = null;
@@ -177,15 +177,15 @@ function invalidateThreadLists(queryClient: QueryClient) {
 
 export type ThreadActivityOutcome = {
   seeded: boolean;
-  /** The thread lists were invalidated. */
+  /** 清单会话被作废。 */
   threads: boolean;
-  /** The scheduled-task queries were invalidated. */
+  /** 预定任务查询无效。 */
   scheduledTasks: boolean;
 };
 
 /**
- * Fold one activity response into the poll state and invalidate what
- * changed. Pure apart from the state update and the invalidations.
+ * 将一个活动响应推入民意调查状态， 并宣布所改
+ * 变的东西无效。 纯粹除了状态更新和无效之外。
  */
 export function applyThreadActivity(
   queryClient: QueryClient,
@@ -195,17 +195,17 @@ export function applyThreadActivity(
   if (state.cursor === null) {
     state.cursor = response.cursor;
     state.readVersion = Math.max(state.readVersion ?? 0, response.read_version);
-    // The lists loaded on their own, possibly before a run this seed already
-    // counts; later polls start after it, so refresh them once now.
+    // 单子上载，也许在跑之前，这些种子已经算数。
+    // 以后的民意调查从它开始，所以现在再刷新一次。
     invalidateThreadLists(queryClient);
     return { seeded: true, threads: true, scheduledTasks: false };
   }
-  // Defensive: an older backend may still list interactive (null-origin) rows.
+  // 防御:一个更古老的后端可能仍然列出交互式(null-起源)行。
   const relevant = response.threads.filter(
     (entry) => entry.origin_kind !== null,
   );
-  // `read_version` only grows; a response computed before this tab's own read
-  // (lower than what the POST returned) is not a change.
+  // `read_version` 只增长。在本标签本身读
+  // 取(低于 POST 返回的)之前计算的答复不是变化。
   const readChanged = response.read_version > (state.readVersion ?? 0);
   state.cursor = response.cursor || state.cursor;
   state.readVersion = Math.max(state.readVersion ?? 0, response.read_version);
@@ -231,7 +231,7 @@ function isInvalidCursor(error: unknown): boolean {
   );
 }
 
-/** One poll: fetch from the stored cursor and apply the result. */
+/** 一项民意调查:从所储存的光标取出并应用结果。 */
 export async function pollThreadActivity(
   queryClient: QueryClient,
   { signal }: { signal?: AbortSignal } = {},
@@ -245,8 +245,8 @@ export async function pollThreadActivity(
     if (state.cursor === null || !isInvalidCursor(error)) {
       throw error;
     }
-    // The server no longer accepts the cursor: seed again. Seeding refetches
-    // the lists once, which covers the changes the old cursor cannot list.
+    // 服务器不再接受光标: 种子。 Seeding
+    // 重排列表一次， 覆盖旧光标无法列出的更改。
     state.cursor = null;
     const response = await fetchThreadActivity(null, { signal });
     applyThreadActivity(queryClient, state, response);
@@ -272,12 +272,12 @@ export function threadActivityQueryOptions(
 }
 
 /**
- * Keep the thread lists current for server-created threads. Mount once (the
- * workspace sidebar); it does nothing when `features.thread_activity` is
- * unavailable. Unmounting (leaving the workspace, e.g. signing out) resets
- * the poll state, so another account signing in on this page never polls
- * from this one's cursor or compares against its read clock; the thread
- * lists refetch on remount anyway, so nothing is missed.
+ * 保留服务器创建的会话列表会话。 挂载一次( 工作空间侧栏);
+ * 当 `features.thread_activity` 无法
+ * 使用时， 它不做任何事情。 卸载( 退出工作空间， e.g。
+ * 签名退出) 重新显示民调状态， 因此本页面上的另一个账户从不
+ * 使用这个用户的光标进行民调， 也从它的读取时钟进行比较。 会话
+ * 列表中反弹到重载时， 因此没有遗漏任何内容。
  */
 export function useThreadActivity() {
   const queryClient = useQueryClient();
@@ -289,9 +289,9 @@ export function useThreadActivity() {
 }
 
 /**
- * The cached `unread` flag of a thread across the loaded thread lists: `true`
- * if any list says unread, `false` if lists know it and none does, `undefined`
- * when no list has the thread or none knows (`null`).
+ * 缓存 `unread` 旗帜( A) 会话横跨已装入的会话列表 :
+ * `true` 如果有名单显示没有读取 `false` 如果名单知道，没有人知
+ * 道， `undefined` 当没有列表时会话或无人知道`null`).
  */
 export function cachedThreadUnread(
   queryClient: QueryClient,
@@ -319,7 +319,7 @@ export function cachedThreadUnread(
   return known;
 }
 
-/** Set `unread` on a thread wherever the thread lists cache it. */
+/** 设置 `unread` 于会话 a上，无论会话列出缓存的地方。 */
 export function setThreadUnreadInCaches(
   queryClient: QueryClient,
   threadId: string,
@@ -340,11 +340,11 @@ export function setThreadUnreadInCaches(
 }
 
 /**
- * Mark a thread read now: patch the caches optimistically, post the read and
- * record the returned `read_version` so the next poll does not refetch the
- * lists for this tab's own read; reads from other devices that the version
- * also covers refetch them. On failure the lists are refetched so the
- * server's state shows again.
+ * 标记 a会话现在读取: 乐观地补丁缓存， 张贴读取
+ * 并记录返回的 `read_version` 因此，
+ * 下一次民调不会为这个标签页自己读取重新绘制列表。
+ * 读取其他设备的版本也覆盖了重新绘制这些列表。 如果失
+ * 败， 列表会被重新绘制， 服务器的状态将再次显示。
  */
 export async function markThreadRead(
   queryClient: QueryClient,
@@ -355,9 +355,9 @@ export async function markThreadRead(
     const { read_version } = await postThreadRead(threadId);
     const state = threadActivityState(queryClient);
     const previous = state.readVersion;
-    // The returned clock is the user's, not this read's: a jump past this one
-    // read includes reads on other devices, whose threads the non-polling
-    // lists may still show unread, so refresh them instead of skipping those.
+    // 返回的时钟是用户的，而不是这个读取的: 跳过这个
+    // 读取的时钟包括在其他设备上读取，其会话非波罗列表
+    // 可能仍然显示未读取，所以刷新它们而不是跳过这些。
     if (previous !== null && read_version > previous + 1) {
       invalidateThreadLists(queryClient);
     }
@@ -368,11 +368,11 @@ export async function markThreadRead(
 }
 
 /**
- * Returns `markRead()`, which marks `threadId` read after a 1 s debounce. It
- * is a no-op when `features.thread_activity` is unavailable, for a missing
- * thread, and when the cached `unread` is `false` (it posts when the cached
- * value is `true` or unknown, e.g. a thread no loaded list contains). Leaving
- * the thread before the debounce ends cancels the read.
+ * 返回 `markRead()`,标记 `threadId` 读
+ * 取于1 s 防抖之后。当 `features.thread_activity`
+ * 无法读取时，则不开放会话，当缓存 `unread`
+ * 是 `false` (缓存值为 `true` 或未知
+ * 时， e.g 是会话。在防抖结束之前，未载入清单的会话将取消。
  */
 export function useMarkThreadRead(threadId: string | null | undefined) {
   const queryClient = useQueryClient();
@@ -401,7 +401,7 @@ export function useMarkThreadRead(threadId: string | null | undefined) {
     }
     timer.current = setTimeout(() => {
       timer.current = null;
-      // Re-check: a list refetch during the debounce may already say read.
+      // 重查:防抖期间的列表可重新查看，可能已经读取了。
       if (cachedThreadUnread(queryClient, threadId) === false) {
         return;
       }

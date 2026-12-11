@@ -102,7 +102,7 @@ def parse_string_or_int_user_id(entry: Any) -> str | None:
     leading zeros.
     """
     if isinstance(entry, bool):
-        # bool is an int subclass: ``true`` must not become the user "True".
+        # bul是一个内分类: ``true`` 不得成为用户 " True "。
         return None
     if isinstance(entry, int):
         return str(entry)

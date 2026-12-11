@@ -121,8 +121,8 @@ async def test_notification_timeout_is_one_shared_budget():
 
 @pytest.mark.asyncio
 async def test_budget_exhaustion_mid_hook_logs_a_warning_not_a_traceback(caplog):
-    # Spending the shared budget mid-hook is the same expected operational
-    # condition as the pre-hook skip, not a hook failure.
+    # 使用共享预算的中段是预选跳过时
+    # 的预期运行条件，而不是钩子故障。
     class _Hang:
         async def on_task_stop(self, app_store, task_store, info, outcome):
             await asyncio.sleep(10)
@@ -145,13 +145,13 @@ async def test_budget_exhaustion_mid_hook_logs_a_warning_not_a_traceback(caplog)
 
 @pytest.mark.asyncio
 async def test_budget_exhaustion_is_classified_without_a_clock_recheck(monkeypatch, caplog):
-    # ``BaseEventLoop._run_once`` runs a scheduled timeout up to one
-    # ``clock_resolution`` *early* (it compares each handle's ``_when`` against
-    # ``now + clock_resolution``), so on a coarse clock the budget can expire
-    # while ``loop.time()`` still sits strictly before ``deadline`` — the
-    # Windows behaviour in #6453. Freezing the clock the handler reads makes
-    # that race deterministic on every platform; the timeout itself still
-    # schedules against the real loop, exactly as it does in production.
+    # ``BaseEventLoop._run_once`` 运行了最多一个
+    # ``clock_resolution`` 的预定超时时间*早*(它比较了每个手柄的
+    # ``_when`` 和 ``now + clock_resolution``
+    # ),因此在粗时钟上，预算可以到期而 ``loop.time()`` 仍然严
+    # 格地坐落在 ``deadline`` 之前——#6453的Windows行为。
+    # 比赛时间的间隔本身仍然与实际循
+    # 环相呼应，正像生产过程中一样。
     class _FrozenClockLoop:
         """Loop proxy whose ``time()`` never advances."""
 
@@ -205,8 +205,8 @@ async def test_budget_exhaustion_is_classified_without_a_clock_recheck(monkeypat
 
 @pytest.mark.asyncio
 async def test_contributor_timeout_error_before_budget_is_a_hook_failure(caplog):
-    # A TimeoutError the contributor raises on its own is not budget
-    # exhaustion; it stays classified as a hook failure.
+    # A TimeoutError 缴款人自己
+    # 筹集的不是预算用完。它仍被归类为钩子故障。
     class _TimedOut:
         async def on_task_stop(self, app_store, task_store, info, outcome):
             raise TimeoutError("the contributor's own downstream call timed out")
@@ -219,7 +219,7 @@ async def test_contributor_timeout_error_before_budget_is_a_hook_failure(caplog)
             TaskOutcome.COMPLETED,
             timeout=30,
         )
-        # And with no notification budget at all.
+        # 并且根本没有通知预算。
         await notify_task_stop(
             _extensions(_TimedOut()),
             ExtensionData("task-1"),
@@ -531,10 +531,10 @@ async def test_second_real_stop_cancellation_finishes_all_observers_and_cleanup(
 
 @pytest.mark.asyncio
 async def test_contributor_raising_cancellederror_cannot_interrupt_run_cleanup():
-    # Fail-open is decided by origin, not base class: a contributor that lets a
-    # CancelledError escape must not skip its successors, and must not reach the
-    # worker's deferred-interrupt path, which would end an otherwise successful
-    # run as cancelled.
+    # 失败开放是由起源决定的，而不是基类:让
+    # CancelledError 逃脱的出资者不能跳过
+    # 其继任者，并且不能到达工人的被推迟中断路径，
+    # 这样一来，否则就结束了以取消的方式成功的运行。
     class _Rogue:
         async def on_task_stop(self, app_store, task_store, info, outcome):
             raise asyncio.CancelledError()
@@ -565,10 +565,10 @@ async def test_contributor_raising_cancellederror_cannot_interrupt_run_cleanup()
 
 @pytest.mark.asyncio
 async def test_lead_stop_cancellation_is_deferred_rather_than_swallowed():
-    # CancelledError derives from BaseException, so the non-fatal `except
-    # Exception` guard around the stop notification must not absorb it. The
-    # stimulus has to be a genuine cancellation of the run task — a contributor
-    # raising CancelledError is contained as an extension failure instead.
+    # CancelledError 来源于 BaseException
+    # 所以，不肥胖的， `except Exception`
+    # 停止通知不能吸收，刺激措施必须是真正取消执行的任务——
+    # 一个贡献者。 CancelledError 改为扩展失败。
     entered = asyncio.Event()
 
     class _SlowRecorder(_RunRecorder):

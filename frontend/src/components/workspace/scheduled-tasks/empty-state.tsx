@@ -7,7 +7,7 @@ import { useI18n } from "@/core/i18n/hooks";
 
 import { WithReason } from "./shared";
 
-/** "New task"; disabled with the reason while automatic runs are off. */
+/** "新任务";在自动运行关闭时，带有原因而禁用。 */
 export function NewTaskButton({
   createBlocked,
   onClick,
@@ -35,7 +35,7 @@ export function NewTaskButton({
   );
 }
 
-/** First visit: what scheduled tasks are and how to make one. */
+/** 第一次访问:什么是预定的任务以及如何完成。 */
 export function EmptyState({
   toolEnabled,
   createBlocked,

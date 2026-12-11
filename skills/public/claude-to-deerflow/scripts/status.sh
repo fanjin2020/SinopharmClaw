@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# status.sh — Check DeerFlow status and list available resources.
+# status.sh - 检查 DeerFlow 状态和列出可用资源。
 #
-# Usage:
-#   bash status.sh                  # health + summary
-#   bash status.sh models           # list models
-#   bash status.sh skills           # list skills
-#   bash status.sh agents           # list agents
-#   bash status.sh threads          # list recent threads
-#   bash status.sh memory           # show memory
-#   bash status.sh thread <id>      # show thread history
+# 用法 :
+#   击打 status.sh #健康+即兴出击
+#   status.sh 模特儿 #名单模式出
+#   击 status.sh 技能出击
+#   status.sh 智能体#名单出击智能体流行出
+#   击 status.sh 会话#最近出击会话
+#   出击 status.sh 记忆#出击记忆出击
+#   status.sh 会话 "id"出击会话历史
 #
-# Environment variables:
-#   DEERFLOW_URL           — Unified proxy base URL (default: http://localhost:2026)
-#   DEERFLOW_GATEWAY_URL   — Gateway API base URL (default: $DEERFLOW_URL)
-#   DEERFLOW_LANGGRAPH_URL — LangGraph API base URL (default: $DEERFLOW_URL/api/langgraph)
+# 环境变量:
+#   DEERFLOW_URL ——统一代理基础。 URL (默认 : http://localhost:2026) DEERFLOW_GATEWAY_URL
+#   — 网关 API 基础 URL (默认 : $DEERFLOW_URL) DEERFLOW_LANGGRAPH_URL —
+#   LangGraph API 基础 URL (默认 : $DEERFLOW_URL/api/lagraph) 维基语录链接:名人名言 - 分类
 
 set -euo pipefail
 

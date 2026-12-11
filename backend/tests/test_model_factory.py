@@ -17,7 +17,7 @@ from deerflow.models.reasoning import resolve_reasoning_contract
 from deerflow.reflection import resolve_class
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -61,7 +61,7 @@ class FakeChatModel(BaseChatModel):
     captured_kwargs: dict = {}
 
     def __init__(self, **kwargs):
-        # Store kwargs before pydantic processes them
+        # 在 pydantic 处理前存储 kwargs
         FakeChatModel.captured_kwargs = dict(kwargs)
         super().__init__(**kwargs)
 
@@ -104,7 +104,7 @@ def _capturing_class(base_cls: type, captured: dict) -> type:
 
 
 # ---------------------------------------------------------------------------
-# Model selection
+# 模式选择
 # ---------------------------------------------------------------------------
 
 
@@ -115,7 +115,7 @@ def test_uses_first_model_when_name_is_none(monkeypatch):
     FakeChatModel.captured_kwargs = {}
     factory_module.create_chat_model(name=None)
 
-    # resolve_class is called — if we reach here without ValueError, the correct model was used
+    # resolve_class 是被称作——如果我们到达这里没有 ValueError,正确的模型被使用。
     assert FakeChatModel.captured_kwargs.get("model") == "alpha"
 
 
@@ -134,7 +134,7 @@ def test_pricing_metadata_never_reaches_the_provider_client(monkeypatch):
     `pricing` block breaks every live LLM call with
     ``Completions.create() got an unexpected keyword argument 'pricing'``)."""
     model = _make_model("priced")
-    # ModelConfig is extra="allow" — pricing rides along as an extra field.
+    # ModelConfig 是"allow"的外加法——定价搭乘作为外加法田。
     model.pricing = {"currency": "CNY", "input_per_million": 8, "output_per_million": 32, "input_cache_hit_per_million": 0.8}
     cfg = _make_app_config([model])
     _patch_factory(monkeypatch, cfg)
@@ -549,14 +549,14 @@ def test_vllm_switch_spelled_by_the_template_wins_over_the_profile_alias(monkeyp
 
     model = _vllm_switch_profile(base_key=base_key, template_key=template_key, base_value=not thinking_enabled, reasoning=reasoning)
     captured: dict = {}
-    # Resolve the REAL provider class, so a future class-gated merge is exercised as vLLM.
+    # 解决 REAL 提供方类，因此未来的分级合并作为 vLLM 行使。
     _patch_factory(monkeypatch, _make_app_config([model]), model_class=_capturing_class(VllmChatModel, captured))
 
     factory_module.create_chat_model(name="qwen", thinking_enabled=thinking_enabled)
 
     effective = _effective_vllm_switch(captured)
     assert effective["enable_thinking"] is thinking_enabled
-    assert effective["preserve_thinking"] is True  # unrelated chat-template kwargs still survive
+    assert effective["preserve_thinking"] is True  # 无关的聊天- 模板 kwargs 仍然存活
 
 
 @pytest.mark.parametrize("reasoning", [None, {"thinking": "optional", "dialect": "vllm_chat_template"}], ids=["legacy", "contract"])
@@ -573,12 +573,12 @@ def test_vllm_switch_is_mirrored_onto_the_profile_spelling_for_classes_that_do_n
 
     model = _vllm_switch_profile(base_key=base_key, template_key=template_key, base_value=not thinking_enabled, reasoning=reasoning, use="langchain_openai:ChatOpenAI")
     captured: dict = {}
-    # Resolve the REAL ChatOpenAI (not a stand-in), so a merge gated on the vLLM class would fail here.
+    # 解决 REAL ChatOpenAI (不是站立),所以 vLLM 级上被加开的合并门会在这里失败。
     _patch_factory(monkeypatch, _make_app_config([model]), model_class=_capturing_class(ChatOpenAI, captured))
 
     factory_module.create_chat_model(name="qwen", thinking_enabled=thinking_enabled)
 
-    raw = captured["extra_body"]["chat_template_kwargs"]  # no normalization: what ChatOpenAI puts on the wire
+    raw = captured["extra_body"]["chat_template_kwargs"]  # 无法正常化: 电线上装了什么 ChatOpenAI
     assert raw == {base_key: thinking_enabled, template_key: thinking_enabled, "preserve_thinking": True}
 
 
@@ -613,7 +613,7 @@ def test_legacy_when_thinking_enabled_template_still_wins_on_conflicts(monkeypat
 
 
 # ---------------------------------------------------------------------------
-# thinking_enabled=False — disable logic
+# thinking_enabled = False -禁用逻辑
 # ---------------------------------------------------------------------------
 
 
@@ -646,7 +646,7 @@ def test_thinking_disabled_openai_gateway_format(monkeypatch):
 
     assert captured.get("extra_body") == {"thinking": {"type": "disabled"}}
     assert captured.get("reasoning_effort") == "minimal"
-    assert "thinking" not in captured  # must NOT set the direct thinking param
+    assert "thinking" not in captured  # 一定要 NOT 设置直接思维参数
 
 
 def test_thinking_disabled_langchain_anthropic_format(monkeypatch):
@@ -679,7 +679,7 @@ def test_thinking_disabled_langchain_anthropic_format(monkeypatch):
 
     assert captured.get("thinking") == {"type": "disabled"}
     assert "extra_body" not in captured
-    # reasoning_effort must be cleared (supports_reasoning_effort=False)
+    # reasoning_effort 必须清除 supports_reasoning_effort = False
     assert captured.get("reasoning_effort") is None
 
 
@@ -701,7 +701,7 @@ def test_thinking_disabled_no_when_thinking_enabled_does_nothing(monkeypatch):
 
     assert "extra_body" not in captured
     assert "thinking" not in captured
-    # reasoning_effort not forced (supports_reasoning_effort defaults to False → cleared)
+    # reasoning_effort 不被强迫 supports_reasoning_effort 违约为 False —— 已清除)
     assert captured.get("reasoning_effort") is None
 
 
@@ -783,7 +783,7 @@ def test_when_thinking_disabled_takes_precedence_over_hardcoded_disable(monkeypa
     factory_module.create_chat_model(name="custom-disable", thinking_enabled=False)
 
     assert captured.get("extra_body") == {"thinking": {"type": "disabled"}}
-    # User overrode the hardcoded "minimal" with "low"
+    # 用户将硬码"最小"与"低"相取代
     assert captured.get("reasoning_effort") == "low"
 
 
@@ -814,7 +814,7 @@ def test_when_thinking_disabled_not_used_when_thinking_enabled(monkeypatch):
 
     factory_module.create_chat_model(name="wtd-ignored", thinking_enabled=True)
 
-    # when_thinking_enabled should apply, NOT when_thinking_disabled
+    # when_thinking_enabled 应适用， NOT when_thinking_disabled
     assert captured.get("extra_body") == {"thinking": {"type": "enabled"}}
 
 
@@ -843,7 +843,7 @@ def test_when_thinking_disabled_without_when_thinking_enabled_still_applies(monk
 
     factory_module.create_chat_model(name="wtd-only", thinking_enabled=False)
 
-    # when_thinking_disabled is now gated independently of has_thinking_settings
+    # when_thinking_disabled 现在的大门独立于 has_thinking_settings
     assert captured.get("reasoning_effort") == "low"
 
 
@@ -874,7 +874,7 @@ def test_when_thinking_disabled_excluded_from_model_dump(monkeypatch):
 
     factory_module.create_chat_model(name="no-leak-wtd", thinking_enabled=True)
 
-    # when_thinking_disabled value must NOT appear as a raw key
+    # when_thinking_disabled 值必须 NOT 作为生键出现
     assert "when_thinking_disabled" not in captured
 
 
@@ -926,13 +926,13 @@ def test_reasoning_effort_preserved_when_supported(monkeypatch):
 
     factory_module.create_chat_model(name="effort-model", thinking_enabled=False)
 
-    # When supports_reasoning_effort=True, it should NOT be cleared to None
-    # The disable path sets it to "minimal"; supports_reasoning_effort=True keeps it
+    # 当 supports_reasoning_effort = True 时，应 NOT 被清除为 None
+    # 被禁用路径设置为"最小"; supports_reasoning_effort = True 保留。
     assert captured.get("reasoning_effort") == "minimal"
 
 
 # ---------------------------------------------------------------------------
-# thinking shortcut field
+# 思考快捷键字段
 # ---------------------------------------------------------------------------
 
 
@@ -1024,7 +1024,7 @@ def test_thinking_shortcut_merges_with_when_thinking_enabled(monkeypatch):
 
     factory_module.create_chat_model(name="merge-model", thinking_enabled=True)
 
-    # Both the thinking shortcut and when_thinking_enabled settings should be applied
+    # 思维快捷键和 when_thinking_enabled 设置都应应用
     assert captured.get("thinking") == thinking_settings
     assert captured.get("max_tokens") == 16000
 
@@ -1056,12 +1056,12 @@ def test_thinking_shortcut_not_leaked_into_model_when_disabled(monkeypatch):
 
     factory_module.create_chat_model(name="no-leak", thinking_enabled=False)
 
-    # The disable path should have set thinking to disabled (not the raw enabled shortcut)
+    # 禁用路径应该设置为禁用思维( 不是原始启用的快捷键)
     assert captured.get("thinking") == {"type": "disabled"}
 
 
 # ---------------------------------------------------------------------------
-# OpenAI-compatible providers (MiniMax, Novita, etc.)
+# OpenAI相容提供方 MiniMax,诺维塔等。
 # ---------------------------------------------------------------------------
 
 
@@ -1084,8 +1084,8 @@ def test_openai_compatible_provider_passes_base_url(monkeypatch):
 
     cfg = _make_app_config([model])
     captured: dict = {}
-    # Real ChatOpenAI: it declares the stream_usage field, so the factory's
-    # class-field default path (not a use-path allowlist) enables it.
+    # Real ChatOpenAI:它宣布了 stream_usage
+    # 球场，因此工厂的班域默认路径(不是使用路径允许列表)使得它能够使用。
     _patch_factory(monkeypatch, cfg, model_class=_capturing_class(ChatOpenAI, captured))
 
     factory_module.create_chat_model(name="minimax-m3")
@@ -1207,7 +1207,7 @@ def test_openai_compatible_provider_multiple_models(monkeypatch):
         base_url="https://api.minimax.io/v1",
         api_key="test-key",
         temperature=1.0,
-        supports_vision=False,  # M2.7 is text-only; M3 supports vision
+        supports_vision=False,  # M2 7. 仅限文本。 M3 支持视觉
         supports_thinking=False,
     )
     cfg = _make_app_config([m1, m2])
@@ -1222,17 +1222,17 @@ def test_openai_compatible_provider_multiple_models(monkeypatch):
 
     monkeypatch.setattr(factory_module, "resolve_class", lambda path, base: CapturingModel)
 
-    # Create first model
+    # 创建第一个模式
     factory_module.create_chat_model(name="minimax-m3")
     assert captured.get("model") == "MiniMax-M3"
 
-    # Create second model
+    # 创建第二个模式
     factory_module.create_chat_model(name="minimax-m2.7-highspeed")
     assert captured.get("model") == "MiniMax-M2.7-highspeed"
 
 
 # ---------------------------------------------------------------------------
-# Codex provider reasoning_effort mapping
+# 编码提供方 reasoning_effort 测绘
 # ---------------------------------------------------------------------------
 
 
@@ -1470,7 +1470,7 @@ def test_stream_usage_not_overridden_when_explicitly_set_in_config(monkeypatch):
 
     monkeypatch.setattr(factory_module, "resolve_class", lambda path, base: CapturingModel)
 
-    # Simulate config having stream_usage explicitly set by patching model_dump
+    # 模拟配置有 stream_usage 明确通过补丁设置 model_dump
     original_get_model_config = cfg.get_model_config
 
     def patched_get_model_config(name):
@@ -1517,7 +1517,7 @@ def test_openai_responses_api_settings_are_passed_to_chatopenai(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Provider class path resolution
+# 提供方类路径解析
 # ---------------------------------------------------------------------------
 
 
@@ -1552,7 +1552,7 @@ def test_create_chat_model_resolves_patched_mimo_provider(model_id):
 
 
 # ---------------------------------------------------------------------------
-# Duplicate keyword argument collision (issue #1977)
+# 重复关键字参数相撞(问题#1977)
 # ---------------------------------------------------------------------------
 
 
@@ -1561,14 +1561,14 @@ def test_no_duplicate_kwarg_when_reasoning_effort_in_config_and_thinking_disable
     path also injects reasoning_effort=minimal into kwargs, the factory must not raise
     TypeError: got multiple values for keyword argument 'reasoning_effort'."""
     wte = {"extra_body": {"thinking": {"type": "enabled", "budget_tokens": 5000}}}
-    # ModelConfig.extra="allow" means extra fields from config.yaml land in model_dump()
+    # ModelConfig.extra="allow"指从 config.yaml 地上取出 model_dump 的地上取出的额外地块(").
     model = ModelConfig(
         name="doubao-model",
         display_name="Doubao 1.8",
         description=None,
         use="deerflow.models.patched_deepseek:PatchedChatDeepSeek",
         model="doubao-seed-1-8-250315",
-        reasoning_effort="high",  # user-set extra field in config.yaml
+        reasoning_effort="high",  # 用户设置的额外字段 config.yaml
         supports_thinking=True,
         supports_reasoning_effort=True,
         when_thinking_enabled=wte,
@@ -1585,10 +1585,10 @@ def test_no_duplicate_kwarg_when_reasoning_effort_in_config_and_thinking_disable
 
     _patch_factory(monkeypatch, cfg, model_class=CapturingModel)
 
-    # Must not raise TypeError
+    # 不得加薪 TypeError
     factory_module.create_chat_model(name="doubao-model", thinking_enabled=False)
 
-    # The thinking-disabled path governs the profile value: it sets reasoning_effort=minimal
+    # 思维障碍路径支配配置值: 它设置 reasoning_effort = 最小
     assert captured.get("reasoning_effort") == "minimal"
 
 
@@ -1676,7 +1676,7 @@ def test_requested_reasoning_effort_layers_over_profile_value(profile, thinking_
 
 
 # ---------------------------------------------------------------------------
-# stream_chunk_timeout default injection (issue #3189)
+# stream_chunk_timeout 默认注射(问题#3189)
 # ---------------------------------------------------------------------------
 
 
@@ -1710,7 +1710,7 @@ def test_stream_chunk_timeout_user_value_not_overridden(monkeypatch):
         description=None,
         use="langchain_openai:ChatOpenAI",
         model="gpt-4o-mini",
-        stream_chunk_timeout=60.0,  # user-set explicit value
+        stream_chunk_timeout=60.0,  # 用户设置的显式值
     )
     cfg = _make_app_config([model])
 
@@ -1761,7 +1761,7 @@ def test_stream_chunk_timeout_popped_for_non_openai_provider_when_user_set_it(mo
         description=None,
         use="langchain_anthropic:ChatAnthropic",
         model="claude-sonnet-4",
-        stream_chunk_timeout=60.0,  # user-set on a non-OpenAI provider — must be dropped
+        stream_chunk_timeout=60.0,  # 非开放AI提供方上的用户集——必须删除
     )
     cfg = _make_app_config([model])
 
@@ -1773,14 +1773,14 @@ def test_stream_chunk_timeout_popped_for_non_openai_provider_when_user_set_it(mo
 
 
 # ---------------------------------------------------------------------------
-# stream_chunk_timeout applies to ALL BaseChatOpenAI subclasses, not just the
-# ChatOpenAI/PatchedChatOpenAI class-path allowlist (issue #3189 was reported on
-# mimo-v2.5 → PatchedChatMiMo, which the original #3195 allowlist excluded).
+# stream_chunk_timeout 适用于 ALL BaseChatOpenAI 子类，而不只
+# 是 ChatOpenAI / PatchedChatOpenAI 阶级路径许可(问题#3189在
+# mimo-v2.5 → PatchedChatMiMo 上被报告，而原来的#3195许可列表被排除在外).
 # ---------------------------------------------------------------------------
 
-# Every in-repo provider that subclasses BaseChatOpenAI (and therefore inherits the
-# stream_chunk_timeout mechanism) but was NOT in the original ChatOpenAI /
-# PatchedChatOpenAI allowlist.
+# 每分级的回转提供方 BaseChatOpenAI (并因此继承了
+# stream_chunk_timeout 机制),但原型 ChatOpenAI
+# / PatchedChatOpenAI 许可列表中为 NOT.
 _STREAM_TIMEOUT_OPENAI_SUBCLASS_USE_PATHS = [
     "deerflow.models.vllm_provider:VllmChatModel",
     "deerflow.models.mindie_provider:MindIEChatModel",
@@ -1822,7 +1822,7 @@ def test_stream_chunk_timeout_user_override_honored_for_all_openai_subclasses(mo
         description=None,
         use=use_path,
         model="reasoning-model",
-        stream_chunk_timeout=300.0,  # explicit user override
+        stream_chunk_timeout=300.0,  # 明确的用户覆盖
     )
     cfg = _make_app_config([model])
 
@@ -1847,7 +1847,7 @@ def test_stream_chunk_timeout_240_reaches_real_mimo_constructor(monkeypatch):
         base_url="http://localhost:8000/v1",
     )
     cfg = _make_app_config([model])
-    # Do NOT patch resolve_class — construct the real PatchedChatMiMo class.
+    # do NOT satch resolve_class - 构造正宗 PatchedChatMiMo 类。
     monkeypatch.setattr(factory_module, "get_app_config", lambda: cfg)
     monkeypatch.setattr(factory_module, "build_tracing_callbacks", lambda: [])
 
@@ -1857,8 +1857,8 @@ def test_stream_chunk_timeout_240_reaches_real_mimo_constructor(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# OpenAI base_url normalization + unknown-key warning
-# (regression: api_base copied onto a ChatOpenAI model crashed at request time)
+# OpenAI base_url 常态+未知键警告(退后:
+# api_base 复制到一 ChatOpenAI 型号上，应请求时间坠毁)
 # ---------------------------------------------------------------------------
 
 
@@ -2018,23 +2018,23 @@ def test_no_unknown_key_warning_for_non_openai_class(monkeypatch, caplog):
         factory_module.create_chat_model(name="anthropic")
 
     assert not any("not recognized parameters" in rec.message for rec in caplog.records)
-    # api_base normalization is likewise scoped to the OpenAI family: a non-BaseChatOpenAI
-    # provider must never have its keys rewritten. The config sets api_base, so this
-    # actually exercises the normalization-skip path (not just its absence): the alias
-    # is passed through verbatim and never rewritten to base_url.
+    # api_base 正常化同样被扩展到 OpenAI 家族:非
+    # BaseChatOpenAI 提供方决不能重写出它的密钥。 config
+    # sets api_base,因此实际上行使了正常化-斯基普路径(不仅仅是
+    # 它的缺席):别名通过逐字记录传递，而永远不能重写到 base_url.
     assert captured.get("api_base") == "http://x/v1"
     assert "base_url" not in captured
 
 
 # ---------------------------------------------------------------------------
-# The OpenAI-compatible family is issubclass(BaseChatOpenAI), not a class-path allowlist
-# (regression: six in-repo BaseChatOpenAI subclasses were excluded from api_base
-#  normalization and from the unknown-key warning)
+# OpenAI相容家族为子类 BaseChatOpenAI,不是
+# 阶级路径允许列表(退位:6个回转 BaseChatOpenAI
+#  子类被排除于 api_base 正常化和未知键警告之外).
 # ---------------------------------------------------------------------------
 
-# Every in-repo BaseChatOpenAI subclass that inherits only `openai_api_base` (alias `base_url`)
-# and was NOT in the original ChatOpenAI / PatchedChatOpenAI allowlist. PatchedChatDeepSeek is
-# deliberately absent: it declares `api_base` itself and is covered by the preservation test above.
+# 每一次内检 BaseChatOpenAI 仅继承的子类 `openai_api_base` (别名)
+# `base_url`并且曾经是 NOT 原图 ChatOpenAI / PatchedChatOpenAI 允许列表。
+# PatchedChatDeepSeek 故意缺席: `api_base` 本身，并被上面的保全测试所覆盖。
 _OPENAI_SUBCLASS_USE_PATHS_WITHOUT_API_BASE = [
     "deerflow.models.vllm_provider:VllmChatModel",
     "deerflow.models.mindie_provider:MindIEChatModel",
@@ -2104,7 +2104,7 @@ def test_api_base_reaches_real_minimax_constructor_as_base_url(monkeypatch):
             )
         ]
     )
-    # Do NOT patch resolve_class — construct the real PatchedChatMiniMax class.
+    # do NOT satch resolve_class – 构造正宗 PatchedChatMiniMax 类。
     monkeypatch.setattr(factory_module, "get_app_config", lambda: cfg)
     monkeypatch.setattr(factory_module, "build_tracing_callbacks", lambda: [])
 
@@ -2115,7 +2115,7 @@ def test_api_base_reaches_real_minimax_constructor_as_base_url(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Per-agent model_overrides (issue #4336)
+# 活性剂 model_overrides (问题#4336)
 # ---------------------------------------------------------------------------
 
 
@@ -2169,7 +2169,7 @@ def test_codex_still_strips_overridden_max_tokens(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Declarative reasoning capability contract (issue #5073)
+# 申报推理能力合同(问题#5073)
 # ---------------------------------------------------------------------------
 
 
@@ -2589,7 +2589,7 @@ def test_legacy_profiles_are_untouched_by_the_contract_machinery(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# gpt-6 → OpenAI Responses API default routing (issue #6841)
+# gpt-6 → OpenAI 响应 API 默认路由(问题#6841).
 # ---------------------------------------------------------------------------
 
 
@@ -2628,7 +2628,7 @@ def test_gpt6_explicit_responses_config_not_overridden(monkeypatch):
         description=None,
         use="langchain_openai:ChatOpenAI",
         model="gpt-6.1-sol",
-        use_responses_api=False,  # operator deliberately opted out
+        use_responses_api=False,  # 运算符故意选择退出
         output_version=None,
     )
     cfg = _make_app_config([model])

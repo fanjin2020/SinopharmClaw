@@ -2094,14 +2094,14 @@ run_meta: dict[str, str] = {}
 
 
 def on_run_created(meta) -> None:
-    # langgraph-sdk 0.3.x parses Content-Location only when this callback is set.
+    # 朗格法- sdk. 03.x 仅当此调用设定时， 才解析内容- 地址。
     if meta.thread_id:
         run_meta["thread_id"] = meta.thread_id
     run_meta["run_id"] = meta.run_id
 
 
-# Option A: stateless stream — no thread pre-creation
-# Gateway auto-creates a thread and returns thread_id/run_id in Content-Location.
+# 备选案文A:无国籍流——第会话前出网关自发地创建a会话和返回
+# thread_id / run_id Content-Location.
 async for event in client.runs.stream(
     None,
     "lead_agent",
@@ -2112,9 +2112,9 @@ async for event in client.runs.stream(
 ):
     print(event)
 
-thread_id = run_meta["thread_id"]  # persist before the next turn
+thread_id = run_meta["thread_id"]  # 下个回合前持续
 
-# Option A (continued): same thread on the next turn
+# 备选案文A(续):下个回合相同会话
 async for event in client.runs.stream(
     None,
     "lead_agent",
@@ -2125,7 +2125,7 @@ async for event in client.runs.stream(
 ):
     print(event)
 
-# Option B: thread-scoped stream — create thread first, then stream
+# 选项B:线程范围流——先创建会话再创建流
 thread = await client.threads.create()
 async for event in client.runs.stream(
     thread["thread_id"],
@@ -2141,7 +2141,7 @@ async for event in client.runs.stream(
 ### JavaScript/TypeScript
 
 ```typescript
-// Using fetch for Gateway API
+// 使用获取网关 API
 const response = await fetch('/api/models');
 const data = await response.json();
 console.log(data.models);
@@ -2153,7 +2153,7 @@ function parseRunLocation(contentLocation: string | null) {
   return { threadId: match[1], runId: match[2] };
 }
 
-// Option A: stateless stream — no thread pre-creation
+// 备选案文A:无国籍流——第会话段
 let threadId: string | undefined;
 const firstResponse = await fetch("/api/langgraph/runs/stream", {
   method: "POST",
@@ -2171,7 +2171,7 @@ const created = parseRunLocation(firstResponse.headers.get("Content-Location"));
 threadId = created?.threadId;
 console.log("thread_id:", created?.threadId, "run_id:", created?.runId);
 
-// Option B: continue the same thread on the next turn
+// 备选案文B:在下一轮继续会话
 const followUpResponse = await fetch("/api/langgraph/runs/stream", {
   method: "POST",
   headers: {
@@ -2185,7 +2185,7 @@ const followUpResponse = await fetch("/api/langgraph/runs/stream", {
   }),
 });
 
-// Option C: thread-scoped stream when you already have a thread_id
+// 选项 C: 已存在 thread_id 时的线程范围流
 const streamResponse = await fetch(`/api/langgraph/threads/${threadId}/runs/stream`, {
   method: "POST",
   headers: {
@@ -2199,28 +2199,28 @@ const streamResponse = await fetch(`/api/langgraph/threads/${threadId}/runs/stre
 });
 
 const reader = streamResponse.body?.getReader();
-// Decode and parse SSE frames from reader in your client code.
+// 解码和解析 SSE 从读者的客户端代码中调取帧。
 ```
 
 ### cURL Examples
 
 ```bash
-# List models
+# 列表模型
 curl http://localhost:2026/api/models
 
-# Get MCP config
+# 获取 MCP 配置
 curl http://localhost:2026/api/mcp/config
 
-# Upload file
+# 上传文件
 curl -X POST http://localhost:2026/api/threads/abc123/uploads \
   -F "files=@document.pdf"
 
-# Enable skill
+# 启用技能
 curl -X PUT http://localhost:2026/api/skills/pdf-processing \
   -H "Content-Type: application/json" \
   -d '{"enabled": true}'
 
-# Stateless stream — no thread pre-creation
+# 无国籍流- 否会话预生
 curl -s -D - -N -X POST http://localhost:2026/api/langgraph/runs/stream \
   -H "Content-Type: application/json" \
   -H "Accept: text/event-stream" \
@@ -2232,9 +2232,9 @@ curl -s -D - -N -X POST http://localhost:2026/api/langgraph/runs/stream \
     },
     "stream_mode": ["values", "messages-tuple", "custom"]
   }'
-# Read Content-Location: /api/threads/{thread_id}/runs/{run_id} from the headers.
+# 读取内容-地址: /api/threads/ { thread_id } /runs/ { run_id }从头。
 
-# Continue the same thread on the next turn
+# 下一回合继续会话
 curl -s -N -X POST http://localhost:2026/api/langgraph/runs/stream \
   -H "Content-Type: application/json" \
   -H "Accept: text/event-stream" \
@@ -2246,7 +2246,7 @@ curl -s -N -X POST http://localhost:2026/api/langgraph/runs/stream \
     "stream_mode": ["values", "messages-tuple", "custom"]
   }'
 
-# Thread-scoped flow — create thread first, then stream
+# 线程范围流——先创建会话，再创建流
 curl -X POST http://localhost:2026/api/langgraph/threads \
   -H "Content-Type: application/json" \
   -d '{}'

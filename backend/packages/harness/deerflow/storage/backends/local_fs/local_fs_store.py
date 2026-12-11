@@ -54,8 +54,8 @@ from deerflow.storage.contract import (
 logger = logging.getLogger(__name__)
 
 _META_SUFFIX = ".json"
-_MAX_BLOB_BYTES = 64 * 1024 * 1024  # defense-in-depth cap on a single put
-# os.replace retry budget for the concurrent-writer race (see _publish).
+_MAX_BLOB_BYTES = 64 * 1024 * 1024  # 防御深度上限为单打 os.replace,重
+# 试预算为并发作人比赛(参见_publish).
 _REPLACE_ATTEMPTS = 3
 _REPLACE_BACKOFF_SECONDS = 0.02
 
@@ -85,13 +85,13 @@ class LocalFsBlobStore(BlobStore):
             raise ValueError("local_fs blob store requires backend_config.root (the factory injects a default)")
         return cls(root=str(root))
 
-    # -- layout -----------------------------------------------------------
+    # -- 布局 --
 
     def _paths_for(self, ref: BlobRef) -> tuple[Path, Path]:
         shard_dir = self._root / ref.kind / ref.sha256[:2]
         return shard_dir / ref.sha256, shard_dir / f"{ref.sha256}{_META_SUFFIX}"
 
-    # -- contract ---------------------------------------------------------
+    # -- 接口契约 --
 
     def put_bytes(
         self,
@@ -111,8 +111,8 @@ class LocalFsBlobStore(BlobStore):
         shard_dir = data_path.parent
 
         if data_path.is_file():
-            # Idempotent re-put: content already present. Ensure the sidecar
-            # exists (an earlier put may have crashed between the two writes).
+            # 幂等重出炉:内容已经存在。确保侧车服务存在
+            # (更早的装置可能已经坠入了两篇文字之间 )。
             if not meta_path.is_file():
                 self._write_meta(ref, meta_path, thread_id)
             return ref
@@ -127,7 +127,7 @@ class LocalFsBlobStore(BlobStore):
                     os.fsync(handle.fileno())
                 self._publish(tmp_name, data_path, data)
             except BaseException:
-                # Best effort: a stranded temp file must not accumulate.
+                # 最佳努力:一个被困的暂时文件不能累积。
                 try:
                     os.unlink(tmp_name)
                 except OSError:
@@ -149,12 +149,12 @@ class LocalFsBlobStore(BlobStore):
         except OSError as exc:
             raise BlobReadError(f"Failed to read blob {ref.sha256[:12]}: {exc}") from exc
 
-        # Verify against the address. A content-addressed store that returns
-        # the wrong bytes silently is indistinguishable from a corrupt
-        # checkpoint, so fail loudly instead — naming WHICH check failed:
-        # a size delta points at truncation/partial writes, a digest mismatch
-        # at same-size corruption (bit rot), and conflating the two sends the
-        # debugger in the wrong direction ("got 1024 bytes, expected 1024").
+        # 对照地址校验。 一个内容地址的商店， 默默地返
+        # 回错误的字节， 无法与腐败的字节检查点区分， 所
+        # 以大叫失败 —— 命名 WHICH 检查失败:
+        # 大小三角洲点在短写/ 部分写出， 消化不匹配在相同大小
+        # 的腐败( 位子烂), 并集合两个会使调试器向错误的方向(
+        # “ 输入 1024 字节， 预期 1024 ” )。
         if len(data) != ref.size:
             raise BlobReadError(f"Blob {ref.sha256[:12]} size mismatch on read (got {len(data)} bytes, expected {ref.size}); the store may be truncated or corrupted")
         digest = hashlib.sha256(data).hexdigest()
@@ -176,9 +176,9 @@ class LocalFsBlobStore(BlobStore):
             except FileNotFoundError:
                 continue
             except OSError as exc:
-                # The neutral base, not BlobReadError: this error family is
-                # public API from day one, and a caller matching on a read
-                # failure must not be handed a failed unlink it cannot read as
+                # 中性基础，而不是 BlobReadError:这个
+                # 错误家族从第一天起就公开 API,一个匹配读取失
+                # 败的呼叫者决不能被交给失败的解链接，它不能被读取为
                 # one.
                 raise BlobStoreError(f"Failed to delete blob {ref.sha256[:12]}: {exc}") from exc
         if not removed:
@@ -187,7 +187,7 @@ class LocalFsBlobStore(BlobStore):
     def close(self) -> None:  # noqa: B027 - nothing to release
         """No handles to close; the store is stateless beyond the root path."""
 
-    # -- internals --------------------------------------------------------
+    # ——内 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _publish(self, tmp_path: str, data_path: Path, data: bytes) -> None:
         """Move the temp file into place, tolerating a concurrent writer.
@@ -231,11 +231,11 @@ class LocalFsBlobStore(BlobStore):
             "size": ref.size,
             "kind": ref.kind,
             "content_type": ref.content_type,
-            # Advisory provenance only: the first writer of this content. It is
-            # deliberately not a "threads that reference this" list -- identical
-            # bytes dedupe to one file, and appending to a sidecar from two
-            # gateway instances is a lost-update race, so such a list could not
-            # be trusted as a reference count anyway.
+            # 咨询出处仅是: 此内容的第一个写者。 故意不
+            # 是“ 会话 ” 引用此列表， 而是从一个文件
+            # 中引用相同的字节去除， 而从两个网关实例中附
+            # 加到一个侧车服务是一个丢失的更新种族， 因此
+            # 这样的列表无论如何都无法作为参考计数来信任。
             "writer_thread_id": thread_id,
             "created_at": time.time(),
         }
@@ -246,8 +246,8 @@ class LocalFsBlobStore(BlobStore):
                 json.dump(payload, handle)
             os.replace(tmp_name, meta_path)
         except OSError:
-            # The sidecar is an optimization for later GC, not a read
-            # dependency: losing it must not fail a put that already
+            # 侧车服务是一个优化的后期 GC,而不是读
+            # 取依赖:失去它绝不能失败已经存在的一个投注
             # succeeded.
             if tmp_name is not None:
                 try:

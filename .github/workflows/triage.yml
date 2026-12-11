@@ -1,19 +1,19 @@
 name: Triage
 
-# One workflow for all event-driven PR/issue labeling. Replaces the former
-# pr-labeler / pr-triage / issue-triage workflows (and drops actions/labeler).
+# 所有事件驱动 PR / 发布标签的一款工作流程。 替换以前的 pr- labeler
+# / Pr- trigage / 发布标签工作流程( 并放弃动作/ label)。
 #
-# Design notes:
-#   * All jobs are pure-metadata: they read changed-file lists / PR fields / the
-#     review payload via the API and write labels. PR code is NEVER checked out
-#     or executed, so pull_request_target is safe here.
-#   * Each job only reconciles labels in namespaces IT owns
-#     (area:* / size/* / risk:* / needs-validation). It never touches labels
-#     applied by maintainers or other tools (bug, priority, etc.). first-time-
-#     contributor and reviewing are add-only.
-#   * State is read LIVE (listFiles + listLabelsOnIssue) at run time, not from
-#     the (stale) event payload, so rapid synchronize events converge instead
-#     of thrashing.
+# 设计注释 :
+#   * 所有工作都是纯元数据:他们读取了已更改的文件列表 / PR 字段 /
+#     通过 API 的检讨请求数据和写出标签。 PR 代码是 NEVER 被检
+#     查或执行，所以 pull_request_target 这里是安全的。
+#   * 每项任务只调节命名空间 IT 中拥有的标签(域:
+#     * /大小/ * /风险: * /需要-验证)
+#     ,它从不触及维护者或其他工具(bug,优先级
+#     等)使用的标签。 第一次贡献者和审查者只能附加。
+#   * 状态在运行时读作 LIVE listFiles +
+#     listLabelsOnIssue ),而不是从( Stale)事
+#     件请求数据读取，所以快速同步的事件会相会合而来而不是被打。
 
 on:
   pull_request_target:
@@ -29,7 +29,7 @@ permissions:
   issues: write
 
 jobs:
-  # ── PR: area / size / risk / needs-validation / first-time ─────────────────
+  # ── PR 标签包括范围、规模、风险、待验证与首次贡献 ──
   pr-labels:
     if: github.event_name == 'pull_request_target' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
@@ -138,7 +138,7 @@ jobs:
               `validation=${desired.has('needs-validation')} ` +
               `(+${toAdd.join(',') || '-'} / -${toRemove.join(',') || '-'})`);
 
-  # ── PR: reviewing label on a maintainer's human review ─────────────────────
+  # ── PR:在维护者的人文评论上检讨标签 QQ
   reviewing:
     if: github.event_name == 'pull_request_review'
     runs-on: ubuntu-latest
@@ -183,7 +183,7 @@ jobs:
               else throw e;
             }
 
-  # ── Issue: needs-triage on every new issue ────────────────────────────────
+  # QQ 问题:每期的需求追踪QQ
   issue-triage:
     if: github.event_name == 'issues'
     runs-on: ubuntu-latest

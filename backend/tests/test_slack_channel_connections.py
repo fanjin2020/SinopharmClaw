@@ -122,9 +122,9 @@ def test_slack_http_events_mode_is_rejected(monkeypatch, caplog):
             bus=MessageBus(),
             config={
                 "bot_token": "xoxb-operator",
-                # Provide app_token too so the missing-token early return cannot
-                # fire before the HTTP-mode guard — otherwise the state assertions
-                # below would hold even if the guard were deleted.
+                # 提供 app_token,这样失踪的被扣子提
+                # 前返回不能在 HTTP -模式后卫之前开火，
+                # 否则即使删除了后卫，下面的国家说法也会维持。
                 "app_token": "xapp-token",
                 "event_delivery": "http",
                 "connection_repo": MagicMock(),
@@ -172,15 +172,15 @@ def test_slack_socket_mode_connect_failure_is_logged(monkeypatch, caplog):
             config={
                 "bot_token": "xoxb-operator",
                 "app_token": "xapp-token",
-                # A configured bot user id skips the auth_test lookup, so the
-                # only background work start() schedules is the connect.
+                # 配置的bot 用户 id 跳过 auth_test
+                # 的查询，所以唯一背景的工作启动() 调度是连接。
                 "bot_user_id": "UBOT",
                 "connection_repo": MagicMock(),
             },
         )
 
-        # Capture the executor-backed connect so the test can wait for the
-        # failing attempt before checking its logged error.
+        # 抓取执行器背起的连接， 这样测试就可以等
+        # 待失败的尝试， 然后再检查它记录的错误。
         loop = asyncio.get_running_loop()
         real_run_in_executor = loop.run_in_executor
         connect_futures = []
@@ -248,8 +248,8 @@ def test_slack_socket_mode_queued_connect_does_not_target_replacement_client(mon
         real_run_in_executor = loop.run_in_executor
 
         def queue_run_in_executor(executor, func, *args):
-            # Hold back only the connect; stop() offloads close() through the
-            # same executor path and must still run.
+            # 只保留连接。 停( ) 卸载关闭( ),
+            # 并必须通过相同的执行路径， 并且必须运行。
             if func != channel._connect_socket_mode:
                 return real_run_in_executor(executor, func, *args)
             future = loop.create_future()
@@ -300,8 +300,8 @@ class _BlockingSocketModeClient:
     def close(self):
         self.close_calls += 1
         self.close_started.set()
-        # Bounded so a close() run on the event loop fails the test's
-        # assertions instead of deadlocking it.
+        # 事件循环的运行如此接
+        # 近， 而不是陷入僵局,
         self.release.wait(timeout=2)
 
 
@@ -318,11 +318,11 @@ def test_slack_stop_closes_socket_client_off_the_event_loop():
 
         stop_task = asyncio.create_task(channel.stop())
         assert await asyncio.to_thread(socket_client.close_started.wait, 2)
-        # close() is blocked in a worker thread, so the loop keeps running and
-        # stop() is still waiting for it.
+        # 关闭()被挡在工人线程中，所以
+        # 循环一直运行并停止()仍在等待。
         assert not stop_task.done()
-        # A connect still queued in the executor must not reopen the client
-        # that is being closed.
+        # 执行器中仍然排队的连接不
+        # 能重开正在关闭的客户端。
         channel._connect_socket_mode(socket_client)
         assert socket_client.connect_calls == 0
 
@@ -351,9 +351,9 @@ def test_slack_stop_retried_after_cancellation_awaits_the_same_close():
         with pytest.raises(asyncio.CancelledError):
             await first_stop
 
-        # The Gateway retries a cancelled shutdown on the same channel. The
-        # retry must wait for the close still running in the worker rather
-        # than return early or start a second close.
+        # 重试网关在同一频道上重复已取消的关闭。
+        # 重试必须等待工人仍在运行的关闭，
+        # 而不是提前返回或开始第二次关闭。
         retry = asyncio.create_task(channel.stop())
         await asyncio.sleep(0.05)
         assert not retry.done()

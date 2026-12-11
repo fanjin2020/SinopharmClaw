@@ -55,9 +55,9 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, ToolMessage
 
-#: Replacement args keyed by tool-call id.
+#: 由工具调用 ID 键入替换参数。
 ArgsReplacements = Mapping[str, dict[str, Any]]
-#: ``(message, tool_call) -> new_args`` or ``None`` to leave the call alone.
+#: ``(message, tool_call) -> new_args`` 或 ``None``,以别去呼号。
 ReplacementSelector = Callable[[AIMessage, dict[str, Any]], dict[str, Any] | None]
 
 
@@ -117,7 +117,7 @@ def _duplicated_call_ids(tool_calls: Sequence[Any]) -> set[str]:
 class ToolCallOccurrence:
     """One tool call on one AIMessage, paired with the ToolMessage that answered it (``None`` if unanswered)."""
 
-    #: Position of ``message`` in the history it was paired from.
+    #: 其从历史上被对接的位置 ``message``.
     index: int
     message: AIMessage
     tool_call: dict[str, Any]
@@ -153,7 +153,7 @@ def pair_tool_call_results(messages: Sequence[Any]) -> list[ToolCallOccurrence]:
     concurrently, in no fixed order.
     """
     occurrences: list[ToolCallOccurrence] = []
-    # Unanswered calls of the most recent AIMessage: id -> positions in ``occurrences``.
+    # 最近AIMessage的未回答的电话:id - > ``occurrences`` 中的位置。
     open_calls: dict[str, deque[int]] = defaultdict(deque)
     for index, message in enumerate(messages):
         if isinstance(message, AIMessage):
@@ -256,7 +256,7 @@ def _rewrite_content_block(block: Any, replacements: ArgsReplacements) -> Any:
         return block
     block_type = block.get("type")
     if block_type == "tool_use":
-        # Anthropic: ``partial_json`` is dropped so it cannot leak the old payload.
+        # 安东尼: ``partial_json`` 被丢弃，所以不能泄露出旧的请求数据。
         new_args = _replacement_for_id(block.get("id"), replacements)
         if new_args is None:
             return block
@@ -264,14 +264,14 @@ def _rewrite_content_block(block: Any, replacements: ArgsReplacements) -> Any:
         rewritten["input"] = new_args
         return rewritten
     if block_type == "function_call":
-        # OpenAI Responses (``responses/v1``): matched by ``call_id``; the ``fc_…`` item id and status are kept.
+        # OpenAI 答复 ``responses/v1``:与 ``call_id`` 相匹配。 ``fc_…`` 项编号和状态保留。
         new_args = _replacement_for_id(block.get("call_id"), replacements)
         if new_args is None:
             return block
         return {**block, "arguments": _serialize(new_args)}
     if block_type in ("tool_call", "tool_call_chunk"):
-        # LangChain standard content (``v1``): ``args`` is a dict on tool_call and a JSON string on
-        # tool_call_chunk; ``extras.arguments`` (raw provider string) wins in the Responses translator.
+        # LangChain 标准内容( :``v1``): ``args`` 是一个命令 tool_call 和a 数据 JSON 字符
+        # 串在 tool_call_chunk; ``extras.arguments`` (画出) 提供方字符串)在"反应"翻译器中获胜。
         new_args = _replacement_for_id(block.get("id"), replacements)
         if new_args is None:
             return block

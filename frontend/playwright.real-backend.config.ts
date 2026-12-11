@@ -7,15 +7,15 @@ const gatewayUrl = `http://localhost:${gatewayPort}`;
 const gatewayInternalUrl = `http://127.0.0.1:${gatewayPort}`;
 
 /**
- * Layer 2 of the record/replay e2e: the REAL Next.js frontend rendering data
- * from a REAL gateway whose LLM is the deterministic `ReplayChatModel` (no API
- * key). This is separate from `playwright.config.ts` (which mocks the backend)
- * so the mock-based suite is untouched.
+ * 记录/重放e2e的第2层:由 REAL Next.js 前端渲染a
+ * REAL (网关)数据，其 LLM 是定心 `ReplayChatModel`
+ * (无 API 密钥),与 `playwright.config.ts`
+ * (后端为模拟对象是分开的，因此模拟套房没有被触及。
  *
- * Two webServers are started: the replay gateway and the frontend pointed at
- * it. Auth-disabled mode is enabled on both servers so the no-cookie e2e
- * contract is covered; specs that need session cookies still register a
- * throwaway test account at runtime.
+ * 开始使用两个 webServers:重播网关和前端指
+ * 向它。 Auth-disabled模式在两个服务器
+ * 上启用，因此没有cookiee合同被覆盖。需要会话
+ * cookie的规格仍然注册一个丢弃测试账户在运行时。
  */
 export default defineConfig({
   testDir: "./tests/e2e-real-backend",
@@ -42,9 +42,9 @@ export default defineConfig({
       timeout: 180_000,
       stdout: "pipe",
       stderr: "pipe",
-      // Mount the test-only run/message seeder used by multi-run-order.spec.ts
-      // (#3352). The endpoint exists only on this replay gateway, never in the
-      // production app.
+      // 挂载 multi-run-order.spec.ts
+      // #3352使用的仅测试运行/消息播音器。
+      // 结尾只存在于此重播网关上，从未出现在制作应用中。
       env: {
         DEERFLOW_ENABLE_TEST_SEED: "1",
         DEER_FLOW_AUTH_DISABLED: "1",
@@ -60,10 +60,10 @@ export default defineConfig({
         SKIP_ENV_VALIDATION: "1",
         DEER_FLOW_AUTH_DISABLED: "1",
         BETTER_AUTH_SECRET: "local-dev-secret",
-        // Leave NEXT_PUBLIC_* unset so the frontend uses its built-in
-        // next.config rewrites (same-origin proxy) instead of talking to the
-        // gateway cross-origin — cross-origin fetches drop the auth cookies.
-        // Just point that proxy at the replay gateway.
+        // leave NEXT_PUBLIC_ * 未设置， 因此
+        // 前端使用内置 next.config 重写(同源代用)
+        // 而不是与网关交叉发端的相通——交叉发端取来去掉认证饼干。
+        // 重新播放时指那个代理网关
         DEER_FLOW_INTERNAL_GATEWAY_BASE_URL: gatewayInternalUrl,
       },
     },

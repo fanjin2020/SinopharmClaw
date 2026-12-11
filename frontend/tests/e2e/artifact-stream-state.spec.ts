@@ -69,12 +69,12 @@ test("keeps artifact trigger after stream values omit artifacts", async ({
     ],
   });
 
-  // A real gateway persists the run's messages, so the SDK's end-of-run state
-  // refetch returns them. This spec's stream route bypasses the shared mock's
-  // thread upsert, which would otherwise leave post-run state looking like the
-  // run never happened — an impossible backend state that only a same-tick
-  // render could paper over. Serve the persisted turn once the run has started;
-  // stream values still omit artifacts, which is the invariant under test.
+  // 真实的网关将运行的消息固定，故 SDK'运行结束状态
+  // retract 返回它们。 此 spec' slow
+  // 路由绕过共享模拟's 会话上行，否则会像跑道从
+  // 未发生过一样离开运行后的状态，而这种无法完成的后端状
+  // 态只能是同一条图案的渲染。一旦跑道开始，就继续转弯;
+  // 流值仍然省略了产物，这是测试中的不变量。
   let runStarted = false;
   await page.route("**/api/langgraph/threads/*/history", (route) => {
     if (!runStarted) {

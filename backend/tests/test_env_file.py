@@ -17,16 +17,16 @@ ENTRYPOINTS = {
 
 
 def run_startup(tmp_path, entrypoint="config", selector=None, extra_env=None, prelude=""):
-    # Only propagate interpreter necessities, never ambient credentials/config.
+    # 仅传播翻译的必需品， 绝不是环境证书/ 配置。
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT") if key in os.environ}
-    # The stripped env drops the suite's UTF-8 pins (PYTHONUTF8/PYTHONIOENCODING
-    # from `make test`), so the child's interpreter writes stderr in the host's
-    # ANSI codepage (cp936 on Chinese Windows) while a UTF-8-mode parent decodes
-    # it as UTF-8 — the reader thread dies on the first non-ASCII byte and
-    # stderr comes back None. Pin the child's interpreter to UTF-8 like the
-    # suite does, and pin the parent's capture explicitly so the round-trip is
-    # locale-independent even when pytest runs without the Makefile wrapper
-    # (bare `uv run pytest`, the bug class #6590 eliminated).
+    # 剥光的内衣掉下套房 UTF-8个针头(PYTHONUTF8/PYTHONIOENCODING
+    # 从 `make test`),所以孩子的翻译写道: stderr
+    # 位于主机的 ANSI 代码页(中文Windows上的cp936),而一个
+    # UTF-8-模版父代码为 UTF-8 ——读者会话死在第一个非...ASCII
+    # 字节和 stderr 回来 None。将孩子的翻译工作绑定到 UTF-8个像
+    # 套接字是，并明确标出父的捕获，所以即使pytest运行时没
+    # 有Makefile包装器(空地 `uv run pytest`,
+    # 被bug类#6590被消除),圆通也是本地独立的。
     env.update(PYTHONPATH=os.pathsep.join((str(BACKEND), str(BACKEND / "packages/harness"))), AUTH_JWT_SECRET="test-only", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     if selector is not None:
         env["DEER_FLOW_ENV_FILE"] = str(selector)
@@ -35,8 +35,8 @@ def run_startup(tmp_path, entrypoint="config", selector=None, extra_env=None, pr
     default.write_text("ENV_FILE_TEST_VALUE=default\nENV_FILE_TEST_DEFAULT_ONLY=unselected\n", encoding="utf-8")
     cwd = tmp_path / "unrelated"
     cwd.mkdir(exist_ok=True)
-    # Control discovery only; parsing, precedence and startup imports are real.
-    # This prevents default discovery from reading any developer secrets.
+    # 仅控制发现。分析、优先和启动进口是真实的。
+    # 这防止了默认发现读取任何开发者机密。
     script = f"""
 import json, os
 import dotenv.main
@@ -98,7 +98,7 @@ def test_invalid_explicit_file_fails_without_fallback(tmp_path, entrypoint, kind
         selected.mkdir()
     elif kind == "unreadable":
         selected.write_text("ENV_FILE_TEST_VALUE=do-not-print-this\n", encoding="utf-8")
-        # Deterministic even under root and on Windows: emulate OS denial on open.
+        # 即使在根下和Windows上都有决定性:在开放时模拟 OS 否定。
         prelude = f"""
 import sys
 def deny_open(event, args):

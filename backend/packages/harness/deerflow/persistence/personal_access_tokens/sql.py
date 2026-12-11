@@ -34,7 +34,7 @@ class PersonalAccessTokenRepository:
         for key in ("expires_at", "last_used_at", "created_at", "revoked_at"):
             val = d.get(key)
             if isinstance(val, datetime):
-                # SQLite drops tzinfo on read; normalize so output is tz-aware.
+                # SQLite 读取时会降低tzinfo; 正常的输出是tz- aware。
                 d[key] = coerce_iso(val)
         return d
 
@@ -74,7 +74,7 @@ class PersonalAccessTokenRepository:
                 return None
             expires_at = row.expires_at
             if expires_at is not None:
-                # SQLite drops tzinfo on read; normalize before comparing.
+                # SQLite 读取时会减少tzinfo; 在比较前会正常化。
                 if expires_at.tzinfo is None:
                     expires_at = expires_at.replace(tzinfo=UTC)
                 if expires_at <= datetime.now(UTC):
@@ -106,9 +106,9 @@ class PersonalAccessTokenRepository:
         last = self._last_used_written_at.get(pat_id)
         if last is not None and (now - last) < self._last_used_write_interval:
             return False
-        # Bound the stamp cache: revoked/expired tokens never return here, so
-        # their entries are stale by definition once the cache outgrows very
-        # active token populations.
+        # 绑定印花缓存:被撤销/过期的活字符号
+        # 从此不再返回，因此一旦活字符号数量超
+        # 过活字符号，其条目就按定义被扭曲了。
         if len(self._last_used_written_at) > 4096:
             self._last_used_written_at.clear()
         self._last_used_written_at[pat_id] = now

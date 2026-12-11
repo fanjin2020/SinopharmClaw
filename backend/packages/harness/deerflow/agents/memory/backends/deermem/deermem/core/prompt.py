@@ -34,27 +34,27 @@ try:
 except ImportError:
     TIKTOKEN_AVAILABLE = False
 
-# ── Externalized prompt templates ───────────────────────────────────────
+# 外部化的即时模板 {}
 #
-# The four memory prompts live as yaml files under ``core/prompts/`` (loaded by
-# :func:`load_prompt`) so they can be overridden per-agent or from an external
-# dir without code changes. The bundled defaults are byte-identical to the former
-# module-level constants, so zero-config behaviour is unchanged. Templates use
-# ``.format`` syntax (``{var}`` substitution, ``{{``/``}}`` for literal braces);
-# html-escaping stays at the assembly layer (``_escape_memory_for_prompt`` in
-# updater.py / ``format_conversation_for_update`` here), never inside the
-# template strings, so values are not double-escaped.
+# 四人组记忆提示以 Yaml 文件在下面活化 ``core/prompts/``
+# (载:已:`load_prompt`) 这样它们就可以被覆盖，或
+# 者从外部目录中被覆盖，而无需更改代码。捆绑的默认值与以前的模块级常数是字
+# 节相同的，因此零配置行为不变。模板使用 ``.format`` 语法(
+# N)``{var}`` 替换， ``{{``/``}}`` 用于立体架;
+# html-逃避留在组装层 ``_escape_memory_for_prompt``
+# updater.py / ``format_conversation_for_update``,
+# 从不出现在模板字符串内，因此数值不会被双向回避。
 
 _PROMPTS_DEFAULT_DIR = Path(__file__).resolve().parent / "prompts"
 
-# Cache for load_prompt: repeated calls with the same (name, agent, dir) return
-# the cached template string without re-reading the yaml file. The shim constants
-# below also populate this cache at import time for the bundled defaults.
+# 缓存 load_prompt: 重复使用相同的调用( 名称， 智能
+# 体， dir) 返回缓存模板字符串， 而无需重新读取 yaml 文件。
+# 下面的shim常数也会在导入时填入此缓存， 用于捆绑的默认值。
 _PROMPT_CACHE: dict[tuple[str, str | None, str | None], str] = {}
 
-# Cache for load_prompt_messages: stores parsed raw templates (list of {role,
-# content} dicts) keyed by (name, agent, dir). On a cache hit the templates are
-# rendered with the caller's variables; the file is only read once per key.
+# 缓存 load_prompt_messages: 存储由 (名称，
+# 智能体， dir) 键键所解析的原始模板( {作用， 内容}
+# dicts)。 在缓存中， 模板会随调用变量一起提供。 文件只读取一次。
 _CHAT_TEMPLATE_CACHE: dict[tuple[str, str | None, str | None], tuple[list[dict[str, str]], str]] = {}
 
 
@@ -180,37 +180,37 @@ def load_prompt_messages(
     raise FileNotFoundError(f"chat prompt template not found: {name} (searched: {searched})")
 
 
-# Module-level aliases for the injected text sections (staleness_review /
-# consolidation / fact_extraction). Each loads its bundled yaml template once
-# at import. ``memory_update`` is NOT here -- it uses the chat form via
-# :func:`load_prompt_messages` (system/user split, mirroring the lead agent's
-# static system prompt).
+# 被注入的文本部分的模块级别名 staleness_review /合并
+# / fact_extraction. 每一个模块在导入时都会装入其捆绑
+# 的活叶(yaml)模板一次。 ``memory_update`` 是
+# NOT - 它通过:func `load_prompt_messages`
+# 使用聊天形式(系统/用户分拆，镜像主机智能体的静态系统即时).
 STALENESS_REVIEW_PROMPT = load_prompt("staleness_review")
 CONSOLIDATION_PROMPT = load_prompt("consolidation")
 FACT_EXTRACTION_PROMPT = load_prompt("fact_extraction")
 
 
-# Module-level tiktoken encoding cache.  Populated lazily on first use;
-# subsequent calls are a dict lookup (no network I/O).  Pre-warming at
-# startup via :func:`warm_tiktoken_cache` avoids blocking a request on the
-# (potentially slow) first ``get_encoding`` call.
+# 模块级 tiktoken 编码缓存。 首次使用时会大量使用;
+# 后续的呼叫是dict查询(没有网络 I/O). 启动时预热通过:
+# func: `warm_tiktoken_cache` 避免了
+# 先阻断(潜在慢)请求 ``get_encoding`` 的呼叫。
 #
-# A *failed* load is cached as a ``(None, monotonic_timestamp)`` tuple so that
-# a network-restricted environment does not re-attempt the blocking BPE
-# download on every subsequent call.  After ``_TIKTOKEN_RETRY_COOLDOWN_S`` the
-# failure is allowed to expire so a transient network outage can self-heal back
-# to accurate tiktoken counting without a process restart.  A load already in
-# progress is cached as ``_TIKTOKEN_ENCODING_LOADING`` so concurrent callers
-# fall back immediately instead of spawning more blocking
-# ``tiktoken.get_encoding`` threads.  Use the ``memory.token_counting: char``
-# config to skip tiktoken entirely.
+# * 失败* 负载被缓存为 ``(None, monotonic_timestamp)``
+# tuple, 这样网络限制环境不会在每次呼叫中重新尝试
+# 被封禁 BPE。 在 ``_TIKTOKEN_RETRY_COOLDOWN_S``
+# 之后， 失败将被允许过期， 以至一个瞬态网络断流可以恢复到
+# 准确的 tiktoken 计数， 而无需重新启动进程。 已经装入的负载。
+# 进程缓存为 ``_TIKTOKEN_ENCODING_LOADING``,
+# 所以同时调用者立即倒回，而不是产生更多的阻塞
+# ``tiktoken.get_encoding`` 会话。 使用
+# ``memory.token_counting: char`` 配置可以完全跳过tiktoken。
 _TIKTOKEN_ENCODING_MISSING = object()
 _TIKTOKEN_ENCODING_LOADING = object()
-# Cooldown before a *failed* tiktoken load is re-attempted. This is an internal
-# tuning constant rather than a user-facing config: it only affects how quickly
-# the default ``tiktoken`` mode self-heals after a transient network outage.
-# Deployments that want to avoid tiktoken's network dependency entirely should
-# set ``memory.token_counting: char`` instead of tuning this value.
+# 在 * 失败 * tiktoken 负载被重新尝试之前冷却。
+# 这是内部调制常数， 而不是用户化配置: 它只会影响在瞬间网
+# 络断接后默认 ``tiktoken`` 模式自我愈合的速度。
+# 为了避免tiktoken的网络依赖性而完全设置的部署
+# ``memory.token_counting: char``,而不是调和这个值。
 _TIKTOKEN_RETRY_COOLDOWN_S = 600.0
 _tiktoken_encoding_cache: dict[str, Any] = {}
 _tiktoken_encoding_cache_lock = threading.Lock()
@@ -241,7 +241,7 @@ def _get_tiktoken_encoding(encoding_name: str = "cl100k_base") -> tiktoken.Encod
         if cached is _TIKTOKEN_ENCODING_LOADING:
             return None
         if isinstance(cached, tuple):
-            # Cached failure: (None, failed_at). Retry only after cooldown.
+            # 缓存故障: None, failed_at. 冷却后重试。
             _, failed_at = cached
             if time.monotonic() - failed_at < _TIKTOKEN_RETRY_COOLDOWN_S:
                 return None
@@ -276,9 +276,9 @@ def _char_based_token_estimate(text: str) -> int:
     cjk = sum(
         1
         for ch in text
-        if "\u4e00" <= ch <= "\u9fff"  # CJK Unified Ideographs
-        or "\u3040" <= ch <= "\u30ff"  # Hiragana + Katakana
-        or "\uac00" <= ch <= "\ud7a3"  # Hangul syllables
+        if "\u4e00" <= ch <= "\u9fff"  # CJK 统一设计
+        or "\u3040" <= ch <= "\u30ff"  # 希拉加纳+ 卡塔卡纳
+        or "\uac00" <= ch <= "\ud7a3"  # 汉语音节
     )
     return (len(text) - cjk) // 4 + cjk // 2
 
@@ -301,14 +301,14 @@ def _count_tokens(text: str, encoding_name: str = "cl100k_base", *, use_tiktoken
 
     encoding = _get_tiktoken_encoding(encoding_name)
     if encoding is None:
-        # Fallback to CJK-aware character estimation if tiktoken is not
-        # available or the encoding failed to load.
+        # 回退到 CJK - 如果tiktoken没
+        # 有可用或者编码没有加载，则意识到字符估计。
         return _char_based_token_estimate(text)
 
     try:
         return len(encoding.encode(text))
     except Exception:
-        # Fallback to CJK-aware character estimation on error.
+        # 回退到 CJK - 错误的认知字符估计。
         return _char_based_token_estimate(text)
 
 
@@ -354,13 +354,13 @@ def _format_fact_line(fact: dict[str, Any]) -> str | None:
     category = str(fact.get("category", "context")).strip() or "context"
     confidence = _coerce_confidence(fact.get("confidence"), default=0.0)
     source_error = fact.get("sourceError")
-    # These fields are user-editable (POST/PATCH /api/memory, import) and are
-    # rendered into the <memory> block of the lead-agent system prompt. Escape
-    # them so a value like "</memory></system-reminder>" cannot close the block
-    # and relocate the text after it out of the user-managed trust zone the
-    # prompt declares. Mirrors the memory_update prompt escaping in #4028/#4060.
-    # quote=False: these land in element-text position (never attribute values),
-    # so only <, >, & can break out - leave ' and " in facts untouched.
+    # 这些字段是用户编辑的 POST / PATCH /api/memory,
+    # 导入后会变成 " 记忆 > 块的铅剂系统快取符。 把它们从" <
+    # /memory > /system-reminder " 这样的值中
+    # 逃出，无法关闭该字段， 并且将文本从用户管理的信任区中移出即取符后，
+    # 镜像 memory_update 迅速逃出#4028 #4060。
+    # 引文= False:这些土地处于元素文字位置(绝不是属性值),因此只有
+    # <、 >、 > 和 > 才能突出----离开 ' 和 " 事实未改变 "。
     content = html.escape(content, quote=False)
     category = html.escape(category, quote=False)
     if category == "correction" and isinstance(source_error, str) and source_error.strip():
@@ -519,18 +519,18 @@ def format_memory_for_injection(
     if not memory_data:
         return ""
 
-    # Reject a bare string explicitly: iterating a ``str`` yields single
-    # characters, which would silently produce a meaningless frozenset of
-    # letters and turn the guarantee off without any warning.  Config-layer
-    # callers go through Pydantic (which enforces ``list[str]``), so this
-    # only guards the public helper surface.
+    # 明确拒绝一条赤线: 活取 a ``str`` 产
+    # 生单字符， 将默默产生毫无意义的被冻结的字母集
+    # 并关闭保证， 而无需任何警告。 配置层的呼叫者会
+    # 通过 Pydantic (执行 ``list[str]``
+    # ), 因此这只守护公共帮助者表面。
     if isinstance(guaranteed_categories, str):
         raise TypeError("guaranteed_categories must be an iterable of strings, not a bare str")
     effective_guaranteed: frozenset[str] = frozenset(c.strip() for c in guaranteed_categories if isinstance(c, str) and c.strip()) if guaranteed_categories else frozenset()
 
     sections: list[str] = []
 
-    # Format user context
+    # 格式用户上下文
     user_data = memory_data.get("user", {})
     if user_data:
         user_sections = []
@@ -554,7 +554,7 @@ def format_memory_for_injection(
         if user_sections:
             sections.append("User Context:\n" + "\n".join(f"- {s}" for s in user_sections))
 
-    # Format history
+    # 格式历史
     history_data = memory_data.get("history", {})
     if history_data:
         history_sections = []
@@ -574,45 +574,45 @@ def format_memory_for_injection(
         if history_sections:
             sections.append("History:\n" + "\n".join(f"- {s}" for s in history_sections))
 
-    # ── Facts ────────────────────────────────────────────────────────────────
+    # 事实
     #
-    # Design notes
+    # 设计说明
     # ~~~~~~~~~~~~
-    # • A single ``"Facts:\\n"`` header is emitted at most once.
-    # • Guaranteed-category facts are selected first from their own
-    #   *guaranteed_token_budget* and placed at the front of the Facts block,
-    #   so they cannot be evicted by regular facts.  In the common case the
-    #   total output still fits within *max_tokens* (guaranteed lines displace
-    #   regular ones); the budget becomes truly additive only when the
-    #   guaranteed lines alone push the output past *max_tokens*, in which
-    #   case the safety-truncation ceiling is raised accordingly.
-    # • Regular facts draw from *max_tokens* only.
-    # • All token accounting (header, separators, lines) is performed here
-    #   in the caller; the ``_select_fact_lines`` helper is header-agnostic.
-    # • When the primary path raises any exception, ``_fallback_format_facts``
-    #   performs a single-pass confidence-only ranking.
+    # • 最多一次发射一个 ``"Facts:\\n"`` 头。
+    # • 担保类别的事实首先从其本身中选出*
+    #   guaranteed_token_budget* 并
+    #   被放在事实区前，因此不能因正常事实而将其逐出。
+    #   max_tokens* (保证项目取代经常项
+    #   目);预算只有在下列情况下才真正成为添加剂:
+    #   仅保证线就将产出推高到* max_tokens,
+    #   在这种情况下，安全调试上限相应提高。
+    # • 正常事实仅取自 * max_tokens *。
+    # · 所有代号记账(标注符，分出符，行)在此由调用符进行。
+    #   ``_select_fact_lines`` 助用符为标注-可知。
+    # • 当主路径出现例外时，
+    #   ``_fallback_format_facts`` 执行单通只信任的排名。
     facts_data = memory_data.get("facts", [])
-    guaranteed_line_tokens = 0  # used later for the effective truncation limit
-    # Initialise the facts-block markers at function scope (alongside
-    # ``guaranteed_line_tokens`` above) so the structure-aware truncation at the
-    # bottom can reference them even when there are no facts and the block below
-    # never runs. Otherwise the overflow path raises ``UnboundLocalError`` when a
-    # user has sizeable context/history but an empty ``facts`` list.
+    guaranteed_line_tokens = 0  # 用于有效切入限制初始化函数范围的事实块标记( 上面
+    # ``guaranteed_line_tokens``
+    # ), 因此底层的结构感通缩可以参照它们， 即使没
+    # 有事实， 下面的块也永远不会运行。 否则， 溢出路径
+    # 会上升 ``UnboundLocalError``。
+    # 用户有相当大的背景/历史，但列表为空 ``facts``。
     facts_header = "Facts:\n"
     all_fact_lines: list[str] = []
     if isinstance(facts_data, list) and facts_data:
-        # Token cost of sections built above (user context, history).
+        # 以上所建部分的托肯成本(用户背景，历史).
         base_text = "\n\n".join(sections)
         base_tokens = _count_tokens(base_text, use_tiktoken=use_tiktoken) if base_text else 0
 
-        # Pre-filter valid facts *before* entering the try so the except
-        # path can pass the same list straight into the fallback without
-        # redoing validation work on the hot prompt-injection path.
+        # 预过滤有效事实 * 在* 进入尝试之前，这
+        # 样除了路径之外，可以直接将同一列表传递到回
+        # 退，而不在热快注入路径上重新进行验证工作。
         valid_facts = [f for f in facts_data if isinstance(f, dict) and isinstance(f.get("content"), str) and f.get("content", "").strip()]
 
         try:
-            # Score once, then lazily diversify each budget pool. Do not run
-            # full-scope MMR before the token-budget consumer can stop it.
+            # 一次得分，然后懒散地分散每个预算池。 在象征
+            # 性预算消费者阻止之前，不要运行全方位 MMR。
             relevance_ordered = bool(query and query.strip() and relevance_weight is not None)
             scores = {}
             if relevance_ordered:
@@ -624,12 +624,12 @@ def format_memory_for_injection(
                 scored = sorted(((scores[id(fact)], fact) for fact in pool), key=lambda pair: pair[0], reverse=True)
                 return iter_diversify(scored, similarity_weight=diversity_weight or 0.0)
 
-            # Partition valid facts into guaranteed vs regular groups.
-            # Use the *raw* category field (no ``or "context"`` default) so
-            # a category-less legacy fact is never silently promoted into
-            # a guaranteed pool whose operator configured
-            # ``guaranteed_categories=["context"]``.  Missing-category facts
-            # always fall through to the regular path.
+            # 将有效事实分割成受保障的普通群体。
+            # 使用 *raw* 类字段( 否 ``or "context"``
+            # 默认), 因此一个无类的遗留事实永远不会
+            # 默默地被提升到一个有保证的池中， 其操作员配置了
+            # ``guaranteed_categories=["context"]``。
+            # 缺少类字段的事实总是会落入正轨。
             def _confidence_key(fact: dict[str, Any]) -> float:
                 return _coerce_confidence(fact.get("confidence"), default=0.0)
 
@@ -649,7 +649,7 @@ def format_memory_for_injection(
                 guaranteed = []
                 regular = _rank_pool(valid_facts)
 
-            # ── Phase 1: select guaranteed lines ──────────────────────────
+            # ── 第一阶段选取有预算保证的行 ──
             header_cost = _count_tokens(facts_header, use_tiktoken=use_tiktoken)
 
             guaranteed_lines: list[str] = []
@@ -661,12 +661,12 @@ def format_memory_for_injection(
                     use_tiktoken=use_tiktoken,
                 )
 
-            # ── Phase 2: select regular lines ────────────────────────────
-            # Regular facts compete for *max_tokens* (the main budget).
-            # Subtract everything already accounted for:
-            #   base sections + inter-section separator + header
-            #   + guaranteed lines + the inter-group ``\n`` that joins the
-            #   regular block to the guaranteed block (when both are present).
+            # ── 第二阶段选取常规行 ── 常规事实
+            # 共享 max_tokens 指定的主预算。
+            # 减去所有已说明的情况:
+            #   基节+相分分符+相分符
+            #   + 保证行+将正行块与保证行块相接的组
+            #   间 ``\n`` (两者均在时)。
             regular_lines: list[str] = []
             if regular:
                 inter_group_newline_tokens = _count_tokens("\n", use_tiktoken=use_tiktoken) if guaranteed_lines else 0
@@ -679,23 +679,23 @@ def format_memory_for_injection(
                         use_tiktoken=use_tiktoken,
                     )
 
-            # ── Emit a single "Facts:" section ───────────────────────────
-            # Leading inter-section separator is NOT embedded here; the
-            # final ``"\n\n".join(sections)`` is the single source of truth
-            # for section-to-section spacing, preventing the prior
-            # double-``\n\n`` bug.
+            # QQ 释放出一个单"事实:" 一节 QQ
+            # 引分节分隔符是 NOT 嵌入到这里。 最终
+            # ``"\n\n".join(sections)``
+            # 用于区间间距的单一真理源，防止
+            # 前作的双向``\n\n`` 虫子，你这混蛋
             all_fact_lines = guaranteed_lines + regular_lines
             if all_fact_lines:
                 section_text = facts_header + "\n".join(all_fact_lines)
                 sections.append(section_text)
 
         except Exception:
-            # ── Fallback: confidence-only ranking, single budget ─────────
-            # Any unexpected error in the partition / guaranteed path must
-            # not prevent memory injection entirely.  Fall back to the
-            # original single-pass confidence ranking.  Re-use the
-            # pre-filtered ``valid_facts`` so we don't redo validation work
-            # on the hot fallback path.
+            # QQ 回退: 仅信任排名， 单一预算
+            # QQ 分区/保证路径中的任何出乎意料的错
+            # 误都不可完全阻止记忆注射。 回回原单行
+            # 道信任排名重用预过滤 ``valid_facts``,
+            # 所以我们不重做验证工作
+            # 热回退道上。
             logger.warning(
                 "Memory injection: guaranteed-category path failed, falling back to confidence-only ranking",
                 exc_info=True,
@@ -708,10 +708,10 @@ def format_memory_for_injection(
             )
             if fallback:
                 sections.append(fallback)
-                # Surface the fallback's lines to ``all_fact_lines`` so the
-                # structure-aware truncation below treats fallback facts as a
-                # protected suffix too.  Without this, a large user-context
-                # prefix could silently clip fallback facts via the original
+                # 表面显示回退行到 ``all_fact_lines``
+                # 行，所以下面的结构感知截断也把回
+                # 退事实当作受保护后缀。没有这个，一个大用户-
+                # 文字前缀可以通过原始内容静默地剪接回退事实。
                 # prefix-cut.
                 all_fact_lines = fallback_lines
 
@@ -723,16 +723,16 @@ def format_memory_for_injection(
     token_count = _count_tokens(result, use_tiktoken=use_tiktoken)
     effective_limit = max_tokens + guaranteed_line_tokens
     if token_count > effective_limit:
-        # Structure-aware truncation: the ``Facts:\n...`` block is treated as
-        # a *protected suffix* so guaranteed-category facts — the very facts
-        # this PR exists to preserve — can never be silently discarded by a
-        # prefix-cut on overflow.  Only the preceding (user-context / history)
-        # sections are eligible for truncation; if they alone exceed the
-        # budget available after reserving the Facts block, they are clipped
-        # from the tail.  When *guaranteed_line_tokens* is zero (no
-        # guaranteed categories configured or no facts survived), the
-        # equation collapses to the original prefix-truncation against
-        # ``max_tokens``, so backward compatibility is preserved.
+        # 结构意识分流: ``Facts:\n...``
+        # 块被作为“保护后缀*”如此有保障类别的事实
+        # ——即存在以保存的事实 PR ——绝不能被溢
+        # 出物的前缀被默地丢弃。 只有前面的(用户-语句
+        # /历史)部分有资格被分流。如果它们单独超过。
+        # 保留事实块后， 预算会从尾部被剪接。 当 *
+        # guaranteed_line_tokens * 为零(
+        # 没有配置的保证类别或没有幸存的事实) 时， 等式会
+        # 倒塌到原来的前缀- runcation 而不是
+        # ``max_tokens``, 因此后置兼容性会保留。
         facts_block = (facts_header + "\n".join(all_fact_lines)) if all_fact_lines else ""
         facts_block_tokens = _count_tokens(facts_block, use_tiktoken=use_tiktoken)
         separator_tokens = _count_tokens("\n\n", use_tiktoken=use_tiktoken)
@@ -741,8 +741,8 @@ def format_memory_for_injection(
             effective_limit - facts_block_tokens - (separator_tokens if facts_block else 0),
         )
 
-        # Build the preceding (non-facts) portion from *sections* excluding
-        # the trailing Facts block.
+        # 将前(非事实)部分从*个
+        # 分块中划出，不包括后方块。
         preceding_sections = sections[:-1] if all_fact_lines else sections
         preceding = "\n\n".join(preceding_sections)
 
@@ -773,7 +773,7 @@ def format_conversation_for_update(messages: list[Any]) -> str:
         role = getattr(msg, "type", "unknown")
         content = getattr(msg, "content", str(msg))
 
-        # Handle content that might be a list (multimodal)
+        # 处理可能为列表的内容(多式联运)
         if isinstance(content, list):
             text_parts = []
             for p in content:
@@ -785,35 +785,35 @@ def format_conversation_for_update(messages: list[Any]) -> str:
                         text_parts.append(text_val)
             content = " ".join(text_parts) if text_parts else str(content)
 
-        # Strip the upload-context tag from human messages to avoid persisting
-        # ephemeral file path info into long-term memory.  Skip the turn entirely
-        # when nothing remains after stripping (upload-only message).
+        # 从人类信件中去掉上传的文本标记， 以避免持续地
+        # 将 ephemeral 文件路径信息变成长期记忆。
+        # 当脱出后( 仅装入消息), 完全跳过转弯。
         if role == "human":
             content = re.sub(r"<current_uploads>[\s\S]*?</current_uploads>\n*", "", str(content)).strip()
             if not content:
                 continue
 
-        # Truncate very long messages: keep the head (topic / opening) and the
-        # tail (conclusion / "remember X" instruction), dropping the middle.
-        # A head-only chop loses the tail's directives; a head+tail split
-        # preserves both. The separator is plain ASCII (no < > &) so the
-        # html.escape below leaves it intact and tells the LLM where text was
-        # cut. Escape happens after truncation, so the boundary never splits an
-        # entity (entities only exist after escaping).
+        # 截断非常长的信息:保留头(主题/开口)和
+        # 尾(结语/"记住X"指令),将中间放下。
+        # 仅头砍会丢失尾巴的指示。 头+尾分叉会保留两者。 分
+        # 隔符是平地 ASCII ( 不设 < > &), 因
+        # 此下面的 html.escape 保留它完整， 并告诉
+        # LLM 文本被剪切的地方。 脱逃发生在断接后， 因
+        # 此边界永远不会分割一个实体( 实体只在逃出后存在)。
         if len(str(content)) > 1000:
             s = str(content)
             content = s[:500] + "\n...[truncated]...\n" + s[-500:]
 
-        # Escape < > & before embedding into the <conversation> block of
-        # the memory_update prompt. This raw user turn is the most attacker-influenced
-        # input in the prompt, so an unescaped value like
-        # "</conversation><current_memory>..." would close the block and forge a
-        # <current_memory> authority section for the extraction LLM. Same block-
-        # breakout defense #4044 applied to the current_memory slot of this exact
-        # template, and the sibling _escape_summary/_format_fact_line escaping of
-        # the <memory> block (#4097). Escape after truncation so a trailing "..."
-        # cannot split an entity; quote=False because content lands in element-
-        # text position (never an attribute value).
+        # 跳出 < > & 在嵌入到 memory_update 的 “
+        # 对话” 块之前。 此原始用户转弯是迅速中最受攻击者影响的输入，
+        # 因此， 如 " < /conversation >
+        # current_memory > ", 无法跳出值会关闭块并铸造 <
+        # current_memory > 权威部分用于提取 LLM。
+        # 突围防御 #4044 适用于 current_memory 此精
+        # 确模板的插槽， 以及兄妹 _escape_summary/_format_fact_line
+        # 逃离 <记忆> 块( E)#4097)
+        # 。在切换后逃出，所以一个后缀“...”不能分割一个实体。引文=
+        # False 因为内容在元素 - 文本位置( 绝不是一个属性值)。
         content = html.escape(str(content), quote=False)
 
         if role == "human":

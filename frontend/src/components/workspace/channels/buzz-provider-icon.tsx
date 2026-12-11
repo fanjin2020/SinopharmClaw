@@ -1,5 +1,5 @@
 /*
- * Buzz mark geometry adapted from:
+ * 巴斯标记几何学改编自:
  * https://github.com/block/buzz/blob/main/desktop/src/shared/ui/buzz-logo/BuzzMark.tsx
  * Copyright 2026 Block, Inc. Licensed under Apache-2.0.
  */

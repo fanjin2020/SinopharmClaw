@@ -23,8 +23,8 @@ describe("api fetcher unauthorized redirect", () => {
       "/artifacts/view?path=%2Fmnt%2Fuser-data%2Foutputs%2Freport.md&thread_id=t-1",
     );
 
-    // The wrapper redirects and then throws UnauthorizedError; the redirect
-    // target is what this test is about.
+    // 包装器重定向后再投出 UnauthorizedError;
+    // 重定向目标就是这个测试的目的。
     await expect(
       apiFetch("/api/threads/t-1/artifacts/mnt/user-data/outputs/report.md"),
     ).rejects.toThrow();
@@ -54,7 +54,7 @@ describe("api fetcher unauthorized redirect", () => {
     await expect(apiFetch("/api/v1/auth/me")).rejects.toThrow();
 
     expect(window.location.href).toContain("/login?error=account_disabled");
-    // A disabled account cannot sign back in, so no return target is kept.
+    // 已停用账户不能重新签名， 因此无法保存返回目标。
     expect(window.location.href).not.toContain("next=");
   });
 });
@@ -75,7 +75,7 @@ describe("api fetcher CSRF cookies", () => {
         return new Response("ok");
       }),
     );
-    // Each assignment sets one cookie; semicolon-separated tails are attributes.
+    // 每个任务设置一个饼干。分号分隔的尾巴是属性。
     document.cookie = "theme=%E0; path=/";
     document.cookie = "csrf_token=%gh; path=/";
 

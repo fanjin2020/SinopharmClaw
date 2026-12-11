@@ -71,8 +71,8 @@ def test_doctor_accepts_the_same_utf8_credential_files(credential_file, encoding
 
 def test_cli_credentials_do_not_use_the_host_text_encoding(credential_file, monkeypatch):
     path, payload, loader = credential_file
-    # U+201D contains byte 0x9d in UTF-8, which is undefined in cp1252.
-    # A valid JSON file can contain Unicode metadata unrelated to authentication.
+    # U+201D包含 UTF -8)中0x9d的字节,Cp1252中未定义。
+    # 一个有效的 JSON 文件可以包含与认证无关的Unicode元数据。
     payload["label"] = "开发者”"
     path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     original_open = Path.open

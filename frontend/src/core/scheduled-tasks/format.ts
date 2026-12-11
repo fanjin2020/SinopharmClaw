@@ -1,12 +1,12 @@
 /**
- * Human time formatting for scheduled tasks: "Tomorrow 09:00", "Fri 09:00",
- * "Oct 9 09:00". Pure functions; the relative-day words come from
- * `t.scheduledTasks.time` so this module never bundles a locale itself.
+ * 人类时间格式化用于预定任务:"明天9:00","Fri 09:00",
+ * "Oct 9:09:00". 纯函数。相对日词来自
+ * `t.scheduledTasks.time`,因此本模块从未将一个地块本身捆绑。
  */
 
 import type { ScheduledTask } from "./types";
 
-/** `t.scheduledTasks.time`: "{time}" templates for relative days and the viewer's own time. */
+/** `t.scheduledTasks.time`:"{time}' 相对天数的模板和观众自己的时间。 */
 export type TaskTimeLabels = {
   today: string;
   tomorrow: string;
@@ -15,9 +15,9 @@ export type TaskTimeLabels = {
 };
 
 export type FormatTaskTimeOptions = {
-  /** IANA zone the time is shown in. */
+  /** IANA 区间时间以上所示。 */
   timeZone: string;
-  /** App locale ("en-US", "zh-CN"); anything starting with "zh" formats as Chinese. */
+  /** App locale ("en- US ","zh- CN ");任何以"zh"格式为汉语开头的。 */
   locale: string;
   labels: TaskTimeLabels;
   now?: Date;
@@ -93,9 +93,9 @@ function isZh(locale: string): boolean {
 }
 
 /**
- * Calendar-day label of `date` relative to `now`, both read in `timeZone`;
- * null for a plain date. Without `labels` there are no relative words, so
- * today/tomorrow/yesterday read as a plain date.
+ * 日历日标签为 `date`,相对 `now`,两者均在 `timeZone` 中被读取;
+ * null 对于平日，没有 `labels`
+ * 没有相亲的字，所以今天/明天/月经日读作平日。
  */
 function dayPart(
   date: ZonedParts,
@@ -152,7 +152,7 @@ function render(
     parts = zonedParts(date, options.timeZone);
     nowParts = zonedParts(options.now ?? new Date(), options.timeZone);
   } catch {
-    // Unknown zone name.
+    // 未知区域名。
     return null;
   }
   const time = `${pad2(parts.hour)}:${pad2(parts.minute)}`;
@@ -168,9 +168,9 @@ function render(
 }
 
 /**
- * "Today 09:00", "Tomorrow 09:00", "Yesterday 09:00", "Fri 09:00" (within the
- * week ahead), else "Oct 9 09:00" / "10月9日 09:00" (the year only when it
- * differs). 24-hour time, read in `timeZone`. Returns "" for an invalid value.
+ * "今天9:00","明天9:00","昨天9:00","Fri 09:00"(在前
+ * 一周内),其他"Oct 99:00"/"10. 1179a 09:00"(当年不
+ * 同时才使用). 24小时时间，读取 `timeZone`. 返回",以无效值表示。
  */
 export function formatTaskTime(
   iso: string,
@@ -180,9 +180,9 @@ export function formatTaskTime(
 }
 
 /**
- * An absolute "Oct 7 09:00" / "10月7日 09:00" (the year only when it differs
- * from `now`'s), for places that have no relative-day labels at hand. Returns
- * "" for an invalid value.
+ * 绝对的"Oct 7 09:00"/"10/117/00:00
+ * "(当年它与 `now` 不同时),用
+ * 于手头没有相对日标签的地方，返回""以无效值表示。
  */
 export function formatTaskDateTime(
   iso: string,
@@ -192,8 +192,8 @@ export function formatTaskDateTime(
 }
 
 /**
- * The time in the task's zone, plus "· {time} your time" when the viewer's
- * browser zone differs (the day is repeated only when it differs too).
+ * 当浏览器的浏览区不同时，任务区的时间，加上"-{
+ * time}您的时间"(当它也不同时，才会重复).
  */
 export function formatWithViewerTime(
   iso: string,
@@ -218,7 +218,7 @@ export function formatWithViewerTime(
   return `${task.text} · ${options.labels.yourTime.replace("{time}", viewerText)}`;
 }
 
-/** Same zone name, or two names that show the same wall time for this instant. */
+/** 同一区名，或两个名称显示同一时间的墙上时间，以示这一瞬间。 */
 function sameZone(a: string, b: string, iso: string): boolean {
   if (a === b) {
     return true;
@@ -239,7 +239,7 @@ function sameZone(a: string, b: string, iso: string): boolean {
   }
 }
 
-/** The viewer's IANA zone, or "UTC" when the browser cannot tell. */
+/** 取景器的 IANA 区，或浏览器无法分辨时的" UTC ". */
 export function browserTimeZone(): string {
   try {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -253,9 +253,9 @@ export function browserTimeZone(): string {
 }
 
 /**
- * The zone a task's times are shown in. Interval tasks run on elapsed time,
- * so they use the viewer's zone and never the stored placeholder `UTC` of a
- * task created without a zone; every other task uses its own zone.
+ * 任务的时间以显示。 中间任务运行在已过去的时间， 因此
+ * 它们使用查看器的区域， 并且从未存储一个没有区域的任
+ * 务的占地符 `UTC`; 其他任务都使用它自己的区域。
  */
 export function displayTimeZone(
   task: Pick<ScheduledTask, "schedule_type" | "timezone">,
@@ -267,13 +267,13 @@ export function displayTimeZone(
 }
 
 /**
- * A run summary short enough to quote mid-sentence: its first sentence, no
- * trailing sentence punctuation (the template adds its own), at most `max`
- * characters with an ellipsis. The full text stays in the linked run.
+ * 短到可以引用中刑的长篇摘要: 第一句， 不得附加句子
+ * 的出句( 模板增加了自己的出句), 最多 `max`
+ * 字符， 并带有椭圆形。 全文保留在链接的出句中。
  *
- * The budget counts code points, so an emoji at the cut is never split into a
- * lone surrogate (`conversation-outline.ts` and `tool-detail-preview.ts`
- * follow the same rule for their own limits).
+ * 预算计数码分，所以切分时的emoji从不被分出为独一代位
+ * `conversation-outline.ts` 和
+ * `tool-detail-preview.ts`,各自限制时遵循相同的规则。
  */
 export function briefReason(summary: string, max = 120): string {
   const text = summary.replace(/\s+/g, " ").trim();

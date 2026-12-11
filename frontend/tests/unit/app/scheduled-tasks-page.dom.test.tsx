@@ -148,7 +148,7 @@ describe("ScheduledTasksPage", () => {
     const client = renderPage();
     fireEvent.click(await screen.findByRole("radio", { name: "Active, 2" }));
     await waitFor(() => expect(detail().textContent).toContain("Alpha report"));
-    // Pausing it moves it to the Paused tab on the next list refresh.
+    // 暂停它移动到下一个列表更新中被暂停的标签。
     mocks.fetchTasks.mockResolvedValue([task({ status: "paused" }), BETA]);
     await client.invalidateQueries({ queryKey: ["scheduled-tasks"] });
     await screen.findByRole("radio", { name: "Paused, 1" });

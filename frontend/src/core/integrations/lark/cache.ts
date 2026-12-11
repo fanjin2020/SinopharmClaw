@@ -17,10 +17,10 @@ export async function cacheLarkMutationStatus(
   queryClient: LarkIntegrationQueryClient,
   status: LarkIntegrationStatus,
 ): Promise<void> {
-  // Await the cancel so an in-flight status read fully settles before the
-  // mutation snapshot lands: a fire-and-forget cancel loses to a GET whose
-  // fetch already resolved but whose cache write is still queued, and that
-  // stale write would clobber the fresher mutation status.
+  // 等待取消， 飞行状态在突变快照降落前完全解决:
+  // 火灾和遗忘取消将输给一个 GET, 其
+  // 获取已解决， 但缓存写仍然排队， 且 stale
+  // proof 将会使更新的突变状态崩溃。
   await queryClient.cancelQueries({ queryKey: larkIntegrationQueryKey });
   queryClient.setQueryData<LarkIntegrationStatus>(
     larkIntegrationQueryKey,
@@ -36,10 +36,10 @@ export async function cacheLarkMutationStatus(
         : status,
   );
   if (hasUnprobedRuntime(status)) {
-    // Unprobed means the response came from a backend that predates the
-    // field. The cancelled in-flight GET carried the authoritative runtime
-    // fields, so refetch instead of risking the conservative fallback
-    // lingering until the next focus/remount.
+    // 未经鉴定表示反应来自一个在球场出场之
+    // 前的后端。 被取消的飞行中 GET
+    // 携带了权威运行时球场，因此回溯而不是
+    // 冒险保守回退被滞留到下个焦点/重载。
     void queryClient.invalidateQueries({ queryKey: larkIntegrationQueryKey });
   }
 }

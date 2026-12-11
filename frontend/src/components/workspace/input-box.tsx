@@ -212,7 +212,7 @@ import {
 
 const COMPOSER_DRAFT_SAVE_DELAY_MS = 300;
 
-/** A `/goal` request either saved, failed (toast shown), or went stale. */
+/** A `/goal` 请求要么保存，要么失败(显示),要么停止。 */
 type GoalCommandResult = "saved" | "failed" | "stale";
 
 function focusContentEditableEnd(element: HTMLElement | null) {
@@ -266,7 +266,7 @@ function escapeXmlAttribute(value: string) {
 export type InputBoxSubmitOptions = {
   additionalKwargs?: Record<string, unknown>;
   additionalInputMessages?: Message[];
-  /** Thread IDs attached through the conversation picker; sent as run context. */
+  /** 会话通过对话拾取器附加的ID; 以运行上下文发送。 */
   conversationReferences?: string[];
   onSent?: () => void;
 };
@@ -312,8 +312,8 @@ function buildHiddenConversationQuoteMessage({
     additional_kwargs: {
       hide_from_ui: true,
       conversation_quote_context: true,
-      // Keep ids/roles/count 1:1 parallel with `contexts` so consumers can zip
-      // them safely; do not dedupe ids here.
+      // 保持1:1的ID/roles/count与 `contexts`
+      // 平行，这样消费者就可以安全地将其拉上。在这里不要去除ID.
       referenced_message_ids: contexts.map(
         (context) => context.messageId ?? "",
       ),
@@ -363,9 +363,9 @@ export function InputBox({
   };
   extraHeader?: React.ReactNode;
   /**
-   * Whether to render the input in welcome layout (vertically centered,
-   * with hero + quick action suggestions).  This is purely a visual flag,
-   * decoupled from "the backend has created the thread" — see issue #2746.
+   * 是否以欢迎的布局(垂直地以中心为中心，并有英雄+
+   * 快速动作建议)来提供输入。 这是纯粹的视觉旗帜，
+   * 与"后端创造了会话"脱钩——参见问题#2746.
    */
   isWelcomeMode?: boolean;
   threadId: string;
@@ -375,18 +375,18 @@ export function InputBox({
   agentSkillNames?: string[] | null;
   agentSkillsLoading?: boolean;
   /**
-   * The active custom agent's configured default model, if any. Used as the
-   * auto-selection fallback so an agent chat honors the agent's own default
-   * model instead of silently snapping to the first configured model
-   * (issue #4336). ``null`` / undefined = no agent default → use models[0].
+   * 活动自定义智能体配置默认模式， 如果有的话。 用作自动选择
+   * 回退这么好智能体聊天纪念智能体自己的默认模型，而不是默默地
+   * 按到第一个配置的模型(问题) #4336). ``null``
+   * / 未定义 = 无智能体默认 – 使用模型 [0].
    */
   defaultModelName?: string | null;
-  /** Optional knowledge-scope control rendered directly after mode. */
+  /** 模式后直接渲染的可选知识镜控制。 */
   knowledgeScopeControl?: React.ReactNode;
   initialValue?: string;
   onContextChange?: (
-    // Explicit selections contain only the fields changed by that action,
-    // never the whole thread-resolved context (which may override the account).
+    // 明确选择只包含该动作所改变的字段，从不
+    // 包含整个线程解析上下文(可能覆盖账户).
     context: Partial<
       Omit<
         AgentThreadContext,
@@ -401,16 +401,16 @@ export function InputBox({
   onFollowupsVisibilityChange?: (visible: boolean) => void;
   onGoalChange?: (goal: GoalState | null, kind: GoalChangeKind) => void;
   /**
-   * Prepare a not-yet-materialized thread before a builtin command creates
-   * it server-side. The `/goal <condition>` PUT endpoint materializes a
-   * missing thread row itself, so a project-scoped new chat uses this to
-   * assign membership first — the later idempotent thread create would
-   * otherwise return that unassigned row without the project. Only runs for
-   * goal-set: status/clear never create a thread server-side. Rejecting
-   * aborts the command and keeps the composer's text for a retry.
+   * 在内建命令创建服务器侧面之前， 准备一个非现实化的会话。
+   * `/goal <condition>` PUT
+   * 端点本身就实现一个缺失的行会话， 因此， 工程范围的新
+   * 聊天会使用它来首先指定成员 —— 后期幂等会话创建)
+   * 否则会返回未指定行， 而无需执行此工程。 只有运行到
+   * 目标设置: 状态/ 清除从不创建服务器侧会话。
+   * 拒绝中止命令并保留作曲者的文本进行重试。
    */
   onPrepareThread?: () => void | Promise<void>;
-  /** Move a prepared new project chat to its durable URL after file ingestion. */
+  /** 将一个已准备好的新工程聊天在文件摄入后移动到其耐用 URL. */
   onReferenceFileAttached?: () => void;
   onSubmit?: (
     message: PromptInputMessage,
@@ -418,17 +418,17 @@ export function InputBox({
   ) => void | Promise<void>;
   onStop?: () => void;
   /**
-   * Whether the caller's role holds `runs:cancel` (RFC #4063 Phase 4).
-   * Defaults to true so callers that don't resolve permissions (pre-Phase-4
-   * backends, storybook) keep today's behavior; the Gateway route guard
-   * stays the enforcement point.
+   * 召客角色是否保持 `runs:cancel` RFC #4063第四阶段。
+   * 默认为 true,因此不解决权限的呼
+   * 叫者(前4阶段后端，故事本)保持了今天
+   * 的行为。网关路由守卫则会保留执行点。
    */
   canStopStreaming?: boolean;
   /**
-   * Whether the caller's role holds `runs:create` (RFC #4063 Phase 4).
-   * Defaults to true so callers that don't resolve permissions (pre-Phase-4
-   * backends, storybook) keep today's behavior; the Gateway route guard
-   * stays the enforcement point.
+   * 召客角色是否保持 `runs:create` RFC #4063第四阶段。
+   * 默认为 true,因此不解决权限的呼
+   * 叫者(前4阶段后端，故事本)保持了今天
+   * 的行为。网关路由守卫则会保留执行点。
    */
   canCreateRuns?: boolean;
 }) {
@@ -460,7 +460,7 @@ export function InputBox({
   const setTextInput = textInput.setInput;
   const sidecar = useMaybeSidecar();
   const attachmentParts = attachments.files;
-  // References belong to the draft and clear only when its send proceeds.
+  // 参考书目属于草案，只有在草案发送后才明确。
   const [conversationReferences, setConversationReferences] = useState<
     ConversationReference[]
   >([]);
@@ -477,11 +477,11 @@ export function InputBox({
     };
   }, [threadId, projectId]);
   const removeAttachment = attachments.remove;
-  // Project documents attached from the shelf arrive already ingested
-  // thread-side (spec §9): the composer shows them as completed attachments
-  // and includes them in the next send without a re-upload. Staged only on
-  // attach success; the hook consumes the staged entry once per thread and
-  // keeps it across a Strict-Mode effect replay.
+  // 由架子附加的项目文档已经到达了已摄入的线条-侧
+  // 面( spec §9): 作曲者显示为已完成的
+  // 附件， 并包含在下一份发送中， 而无需重装。
+  // 舞台只显示附加成功。 钩子每会话消耗一次已上演
+  // 的条目， 并保持它贯穿一个严格模式效果的重放。
   const [projectAttachments, setProjectAttachments] =
     useStagedProjectAttachments(threadId);
   const {
@@ -595,9 +595,9 @@ export function InputBox({
   } | null>(null);
   const draftSaveTimerRef = useRef<number | null>(null);
   const draftSaveGenerationRef = useRef(0);
-  // Bumped whenever the composer stops showing a conversation (switch or
-  // unmount). A send's onSent can arrive after an attachment upload, when
-  // the composer that sent it shows another conversation or is gone.
+  // 当作曲家停止显示对话( 抽取或卸载) 时被跳出。
+  // 当发送的作曲家显示另一个对话或已消失时，
+  // 发送的 onSent 可以在附件上传后到达。
   const composerLifetimeRef = useRef(0);
 
   const [followups, setFollowups] = useState<string[]>([]);
@@ -621,8 +621,8 @@ export function InputBox({
     useState<string | null>(null);
   const lastGeneratedForAiIdRef = useRef<string | null>(null);
   const wasStreamingRef = useRef(false);
-  // Set when the user stops a streaming turn. Such a turn ends on a
-  // half-finished response, so we must NOT generate follow-up suggestions for it.
+  // 设定用户停止流转时。 这样的转折结束于半完成
+  // 的响应， 因此我们必须 NOT 生成后续建议。
   const stoppedByUserRef = useRef(false);
   const messagesRef = useRef(thread.messages);
 
@@ -674,7 +674,7 @@ export function InputBox({
     try {
       recognition.abort();
     } catch {
-      // Browser implementations can throw when the recognizer already ended.
+      // 浏览器执行可以在识别器已经终止时丢出。
     }
   }, [cleanupVoiceRecognition]);
 
@@ -761,17 +761,17 @@ export function InputBox({
       return;
     }
     const currentModel = models.find((m) => m.name === context.model_name);
-    // Prefer the active agent's configured default model over models[0] as the
-    // auto-selection fallback, so an agent chat respects the agent's own
-    // default instead of snapping to the first model (issue #4336).
+    // 偏好将活动智能体的默认模式配置在模型上[0]作为
+    // 自动选择回退，所以一个智能体聊天会尊重智能体自己的
+    // 默认，而不是被快取到第一个模型上(出#4336.
     const agentDefaultModel = defaultModelName
       ? models.find((m) => m.name === defaultModelName)
       : undefined;
     const fallbackModel = currentModel ?? agentDefaultModel ?? models[0]!;
     const nextModelName = fallbackModel.name;
     const nextMode = getResolvedMode(context.mode, fallbackModel);
-    // A remembered effort may not exist in this model's contract (issue #5073);
-    // map it through the aliases / default instead of sending it verbatim.
+    // 可能没有在本模型的合同中作出过记起的努力(问题#5073;
+    // 通过别名/ 默认而不是逐字发送来映射它。
     const nextEffort = resolveReasoningEffort(
       fallbackModel,
       context.reasoning_effort,
@@ -815,8 +815,8 @@ export function InputBox({
     [selectedModel],
   );
 
-  // Effort choices come from the model's reasoning contract (issue #5073), so
-  // a provider that only accepts e.g. low/high/max never sees a generic value.
+  // 努力选择来自模型的推理合同(issue #5073),因此
+  // 一个只接受 e.g. 低/高/最大从未看到过通用值的提供方。
   const reasoningEffortOptions = useMemo(
     () => getReasoningEffortOptions(selectedModel),
     [selectedModel],
@@ -924,10 +924,10 @@ export function InputBox({
   }, [cancelDraftSaveTimer]);
   const scheduleDraftSave = useCallback(
     (draft: ComposerDraft, key = draftKey) => {
-      // An accepted attachment send keeps its text visible until its submit
-      // resolves. Reference cleanup can rerun this effect meanwhile; do not
-      // resurrect the accepted snapshot. Actual input edits release it, even
-      // for identical text.
+      // 已接受的附件发送会保留文本的可见性，
+      // 直到其提交解析。 引用清除可以同时重
+      // 运行此效果。 不要重现已接受的快照。
+      // 实际输入会编辑它， 即使是相同的文本。
       const accepted = acceptedDraftRef.current;
       if (
         accepted?.key === key &&
@@ -1225,7 +1225,7 @@ export function InputBox({
     async (command: GoalCommand): Promise<GoalCommandResult> => {
       const request = beginGoalRequest(goalRequestStateRef.current, threadId);
       const signal = request.controller.signal;
-      // A 409 means a run this tab is not streaming is still in flight.
+      // 409意味着运行这个分页不是流出还在飞行中。
       const requestError = async (response: Response) =>
         new Error(
           response.status === 409
@@ -1259,8 +1259,8 @@ export function InputBox({
           const objective = goal?.objective;
           toast.info(
             objective !== undefined
-              ? // Function replacer so a goal containing `$&`/`$1` isn't
-                // interpreted as a replacement pattern.
+              ? // 函数替换器所以包含 `$&` /
+                // `$1` 的入球不解释为替换模式。
                 t.inputBox.goalActive.replace("{goal}", () => objective)
               : t.inputBox.goalNone,
           );
@@ -1465,10 +1465,10 @@ export function InputBox({
       const referenceIds = activeConversations.map(
         (reference) => reference.threadId,
       );
-      // Project-shelf attachments are already ingested thread-side (§9):
-      // they join ``additional_kwargs.files`` as completed uploads without a
-      // re-upload, and merge with any files uploaded in this send
-      // (buildThreadSubmitMessages concatenates the two lists).
+      // 项目封面附件已经被吸收了线条侧(§9):
+      // 它们作为完成的上传而加入 ``additional_kwargs.files``,
+      // 而不重新加载，并与此发送中上传的任何文件合并
+      // buildThreadSubmitMessages,使这两个列表相容。
       const stagedFiles: FileInMessage[] = projectAttachments
         .filter(
           (file) =>
@@ -1508,7 +1508,7 @@ export function InputBox({
         text: textInput.value,
         skillName: null,
       };
-      // What this send carries, so a late onSent retires only that.
+      // 送来的是什么，所以晚 onSent 退休了
       const sendingLifetime = composerLifetimeRef.current;
       const sentDraftTexts = [textInput.value, reconciledDraft.text];
       const sentAttachmentPaths = new Set(
@@ -1539,15 +1539,15 @@ export function InputBox({
         ...(referenceIds.length
           ? { conversationReferences: referenceIds }
           : {}),
-        // Clear one-time state only once the send is genuinely dispatched.
-        // `onSent` never fires for a dropped send or a failed attachment
-        // upload, so a retry keeps its quotes, references and staged files.
+        // 只有在发送真正发送时， 才会清除一次性状态。
+        // `onSent` 永远不要为一个被丢弃的发件或附件上
+        // 传失败而发火，所以重试时会保留其引文，引用和舞台文件。
         onSent: () => {
           if (composerLifetimeRef.current !== sendingLifetime) {
-            // The upload finished after the composer moved to another
-            // conversation or unmounted. Leave live state alone and retire
-            // only what this send persisted, keeping anything a later
-            // composer saved or staged since.
+            // 上传完成于作曲家移到另一个对
+            // 话或卸载后。 离开活状态，
+            // 仅保留此寄件的持久内容， 保留
+            // 任何后来的作曲家保存或舞台。
             retireSentComposerDraft(
               getSessionComposerDraftStorage(),
               draftKey,
@@ -1580,8 +1580,8 @@ export function InputBox({
       };
       const submit = () => onSubmit?.(message, submitOptions);
 
-      // Guard against submitting before the initial model auto-selection
-      // effect has flushed thread settings to storage/state.
+      // 注意在初始模式自动选择效果被冲出会
+      // 话设置到存储/状态之前，不要提交。
       if (resolvedModelName && context.model_name !== resolvedModelName) {
         onContextChange?.(
           {
@@ -1624,16 +1624,16 @@ export function InputBox({
   );
 
   const handleStopStreaming = useCallback(() => {
-    // Roles denied runs:cancel must not interrupt the in-progress turn —
-    // the Gateway would 403 the cancel anyway. The submit-button click is
-    // the only live entry point today (handleSubmit returns early with the
-    // pleaseWaitStreaming toast while streaming), but gate in the handler
-    // as defense-in-depth so any future stop path is covered too.
+    // 拒绝的角色运行: 切换不能打断在建站转弯 — — 网
+    // 关会取消。 提交按钮点击是今天唯一一个活入站点
+    // handleSubmit, 提前与 pleaseWaitStreaming
+    // 土司一起返回， 但控制器中的闸门
+    // 作为防御深度， 所以任何未来的停止路径也都覆盖在内。
     if (!canStopStreaming) {
       return;
     }
-    // Mark the in-progress turn as user-interrupted so the next
-    // streaming->ready transition does not suggest follow-ups for it.
+    // 将进行中的转弯标为用户中断， 因此下
+    // 一个流入- 已准备好的转弯不建议后续。
     stoppedByUserRef.current = true;
     setFollowups([]);
     setFollowupsHidden(true);
@@ -1653,11 +1653,11 @@ export function InputBox({
       message = { ...message, text: readableReferences(message.text) };
       const submitAction = getInputSubmitAction({
         text: message.text,
-        // Staged project-shelf attachments count exactly like uploaded
-        // files: submitThreadMessage maps them into the outgoing message's
-        // ``additional_kwargs.files``, so an attachment-only submit must not
-        // read as empty, and /goal or /compact must not intercept while an
-        // attach chip or explicit conversation reference is present.
+        // 分阶段的工程-shelf附件与上传的文件完全一样计算:
+        // submitThreadMessage 将它们映射到发送信
+        // 件的 ``additional_kwargs.files``
+        // 中，因此只发送附件的提交不能读作空， /goal 或
+        // /compact 在有附加芯片或明确对话引用时不得截取。
         fileCount:
           message.files.length +
           projectAttachments.length +
@@ -1665,9 +1665,9 @@ export function InputBox({
           inlineRefs.length,
         status,
       });
-      // Check run-starting actions before goal preparation or persistence:
-      // saving a goal also clears the draft and announces success. Status,
-      // clear, and compact commands do not start runs and keep their own gates.
+      // 在目标准备或持续之前检查运行启动动作 :
+      // 保存目标也可以清除草案并宣布成功。状态、清
+      // 晰和紧凑的命令不会开始运行并保留自己的大门。
       if (
         !canCreateRuns &&
         (submitAction.kind === "message" ||
@@ -1686,23 +1686,23 @@ export function InputBox({
               String(MAX_GOAL_OBJECTIVE_CHARS),
             ),
           );
-          // Reject so the composer keeps the user's text for editing instead of
-          // clearing it (PromptInput only preserves input on a rejected submit).
+          // 拒绝，所以作曲家保留用户的文本进行编辑，而不是清除
+          // PromptInput,只保留被否决的提交上输入。
           return Promise.reject(new Error("goal-too-long"));
         }
         if (submitAction.command.kind === "set") {
-          // A goal-set PUT creates the thread server-side when missing, so a
-          // project-scoped new chat must assign membership first. The prepare
-          // callback toasts its own failure; reject so the composer keeps the
-          // text for a retry instead of issuing an unassigned goal.
+          // 入球设置 PUT 在缺失时创建了会话服务器
+          // 侧，所以项目范围的新聊天必须首先指定成员。
+          // 准备回调烤盘会让自己失败。 拒绝， 因此作
+          // 曲者保留文本进行重试而不是发布未指定的目标。
           //
-          // Fence against conversation switches while preparation runs: the
-          // goal PUT registers its AbortController only when it starts, so
-          // the thread-change/unmount cleanup cannot cancel an in-flight
-          // prepare. Capture the goal-request epoch before the await — the
-          // cleanup bumps it via abortGoalRequest — and drop the stale
-          // continuation before it can clear the new conversation's composer
-          // or launch the abandoned submission.
+          // 准备时对对话开关的栅栏:目标 PUT 只在开
+          // 始时才登记 AbortController,
+          // 因此线程变化/卸载清除不能取消飞行准备。在等待
+          // 之前抓住门前要求的时代——清理通过
+          // abortGoalRequest ——并放下悬浮点。
+          // 在它能够清除新对话的作曲家或
+          // 启动被废弃的呈文之前，继续。
           const requestEpoch = goalRequestStateRef.current.sequence;
           try {
             await onPrepareThread?.();
@@ -1714,8 +1714,8 @@ export function InputBox({
             );
           }
           if (goalRequestStateRef.current.sequence !== requestEpoch) {
-            // Reject (not resolve) so PromptInput keeps the current
-            // conversation's composer text untouched.
+            // 拒绝(不是解决)所以 PromptInput
+            // 保持当前对话的作曲文本不受影响。
             return Promise.reject(new Error("goal-preparation-stale"));
           }
         }
@@ -1726,12 +1726,12 @@ export function InputBox({
         setFollowupsLoading(false);
         const result = await handleGoalCommand(submitAction.command);
         if (result !== "saved") {
-          // Reject so PromptInput leaves the composer alone: a failed command
-          // keeps the /goal text for a retry, and a stale one leaves it to the
-          // request or conversation that replaced it.
+          // 拒绝如此 PromptInput 让作曲家独自
+          // 一人:一个失败的命令保留了 /goal 文本进行
+          // 重试，而一个被僵化的则留给取代它的请求或对话。
           return Promise.reject(new Error(`goal-command-${result}`));
         }
-        // Only start a run when a goal was actually saved; status/clear never run.
+        // 只在实际保存入球时启动跑。 状态/ 清除从不运行。
         if (submitAction.command.kind === "set") {
           return submitThreadMessage({
             ...message,
@@ -2045,7 +2045,7 @@ export function InputBox({
             : [...previous, selection.reference],
         );
       } else if (selection.kind === "upload") {
-        // Keep the native file dialog in the user gesture for browser permission.
+        // 将本地文件对话框保存在用户手势中， 以获取浏览器权限。
         attachments.openFileDialog();
       }
       if (
@@ -2053,8 +2053,8 @@ export function InputBox({
         onReferenceFileAttached &&
         draftThreadId !== threadId
       ) {
-        // A prepared new conversation now owns real files. Move its draft to
-        // the durable identity before the page replaces /new with that ID.
+        // 已准备的新对话现在拥有真实文件。 在替换页面前
+        // 将其草稿移到持久身份 /new 与那个 ID.
         const storage = getSessionComposerDraftStorage();
         const nextKey = buildComposerDraftKey({
           userId: user?.id ?? "anonymous",
@@ -2074,8 +2074,8 @@ export function InputBox({
         latestDraftRef.current = null;
         clearComposerDraft(storage, draftKey);
       }
-      // Commit the replacement editor before restoring its selection. Deferring
-      // to the next frame can misplace typing or overwrite a later caret move.
+      // 在恢复选择前提交替换编辑器。 推迟到下一
+      // 个框架会错误地放置打字或覆盖后置的移动。
       flushSync(() => {
         textInput.setInput(nextText);
         setMentionQuery(null);
@@ -2121,12 +2121,12 @@ export function InputBox({
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [showMentions, closeMentions]);
-  // A denied runs:cancel role sees a disabled stop affordance, not a removed
-  // one — the composer must still show that a turn is in flight.
+  // 被否定的跑道:cancel角色看到一个被残疾的停止支付，
+  // 而不是一个被删除的——作曲家必须仍然显示一转正在飞行。
   const stopDenied = status === "streaming" && !canStopStreaming;
-  // Mirror for runs:create on the send side. While streaming the button is
-  // the stop affordance (gated above), so the send denial only applies to
-  // the send state.
+  // 运行的镜像: 在发送侧创建。 当流
+  // 出按钮时是停止的承受能力( 上面有),
+  // 因此发送拒绝仅适用于发送状态。
   const sendDenied = status !== "streaming" && !canCreateRuns;
   const inputPolishUndoAvailable =
     !polishingInput &&
@@ -2334,8 +2334,8 @@ export function InputBox({
   const applyCommandSuggestion = useCallback(
     (suggestion: SlashCommandSuggestion) => {
       const nextValue = `/${suggestion.name} `;
-      // Commit the controlled text before moving the caret so React's selection
-      // restoration cannot put fast typing back inside the command name.
+      // 移动护身符前提交受控文本 React选择
+      // 恢复不能将快速打入输入输入返回到命令名中。
       flushSync(() => {
         textInput.setInput(nextValue);
         setDismissedCommandSuggestionValue(nextValue);
@@ -2457,9 +2457,9 @@ export function InputBox({
         return;
       }
 
-      // Applying the rewrite replaces the draft outside the textarea change
-      // handler, so clear any in-progress history browse state; otherwise a
-      // stale index would let the next ArrowDown overwrite the rewrite.
+      // 应用重写在文本区更改处理器外替换草稿， 这样可以
+      // 清除任何在建历史浏览状态。 否则一个 stale
+      // 索引会让下一个 ArrowDown 覆盖重写。
       promptHistoryIndexRef.current = null;
       promptHistoryDraftRef.current = "";
       setPromptHistoryValue(rewrittenText);
@@ -2562,11 +2562,11 @@ export function InputBox({
 
   const handlePromptTextareaKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
-      // Same rule as the inline-skill editor: the catalog's navigation keys must
-      // win over Enter-to-submit, but not mid-composition, where Enter belongs
-      // to the IME candidate rather than the list. Safari's confirming Enter
-      // carries neither composition flag; PromptInputTextarea drops it before
-      // this handler runs.
+      // 与内行技能编辑器相同的规则:目录的导航键必须战胜
+      // Enter-to-sumit,但不能在中位组合中获胜,
+      // Enter属于 IME 候选者，而不是列表。 Safari
+      // 确认的Enter没有带组成标志。
+      // PromptInputTextarea 是在这个处理器运行之前放下的。
       if (!isIMEComposing(event)) {
         if (showMentions) mentionPickerRef.current?.onKeyDown(event);
         if (event.defaultPrevented) return;
@@ -2651,9 +2651,9 @@ export function InputBox({
       const caret = referenceCaret(element);
       textInput.setInput(nextText);
       updateMentionQuery(nextText, caret);
-      // The inline editor stays mounted after its last reference is removed.
-      // Keep its native caret instead of scheduling a stale position that can
-      // overwrite the caret set by a subsequently selected command.
+      // 内置编辑器在被删除最后的引用后仍会挂起。
+      // 保持其本土的注意，而不是安排一个可以覆盖由后
+      // 被选中的命令设定的注意的 Stale 位置。
       scheduleDraftSave({
         text: nextText,
         skillName: null,
@@ -2726,9 +2726,9 @@ export function InputBox({
         event.preventDefault();
         return;
       }
-      // The catalog can be reopened from here, so its navigation keys must win
-      // over Enter-to-submit. Skip it mid-composition, where Enter belongs to
-      // the IME candidate rather than the list.
+      // 目录可以从这里重新打开， 因此它的导航键必须战胜
+      // Enter- to- sumit。 跳过它中段组合，
+      // Enter 属于 IME 候选对象而不是列表。
       if (!isIMEComposing(event, inlineSkillComposingRef.current)) {
         if (
           !composerLocked &&
@@ -2785,9 +2785,9 @@ export function InputBox({
     !showCommandSuggestions &&
     !showMentions &&
     !followupsHidden &&
-    // Never show stale follow-up chips while a turn is streaming: a message
-    // sent before the previous response finished would otherwise leave the
-    // old chips (and the lone close button) overlapping the input box.
+    // 在转弯时永远不要显示 stale 后续芯片:
+    // 在前一个响应完成之前发送的消息，否则会
+    // 让旧芯片(和孤的近关按钮)与输入框相重叠。
     status !== "streaming" &&
     (followupsLoading || followups.length > 0);
 
@@ -2811,8 +2811,8 @@ export function InputBox({
       return;
     }
 
-    // The turn was interrupted by the user, so skip generating follow-ups for
-    // this half-finished response.
+    // 转弯被用户打断，因此跳过生成
+    // 后续，以进行这个半成品的响应。
     if (stoppedByUserRef.current) {
       stoppedByUserRef.current = false;
       return;
@@ -3563,12 +3563,12 @@ export function InputBox({
               }
               variant="outline"
               status={status}
-              // A bare disabled square reads as a broken composer; explain
-              // the permission boundary (native title, since a Radix
-              // tooltip won't fire on a disabled button). Spread
-              // conditionally: an explicitly-undefined aria-label would
-              // clobber PromptInputSubmit's default aria-label="Submit"
-              // and strip the submit control's accessible name.
+              // 赤色的已禁用方块读作被打破的作曲。 解释许可边界(
+              // 本地标题， 因为一个 Radix 工具提示不会向已禁
+              // 用按钮开火 )。 有条件地展开: 明确未定义的 aria-
+              // label 会被 PromptInputSubmit
+              // 默认的 aria- label=“ 下手 ”
+              // 并剥去提交控制器的可访问名称。
               {...(stopDenied
                 ? {
                     "aria-label": t.inputBox.stopStreamingUnavailable,

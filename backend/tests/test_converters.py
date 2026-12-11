@@ -66,7 +66,7 @@ class TestLangchainToOpenaiMessage:
         assert tc["id"] == "call-1"
         assert tc["type"] == "function"
         assert tc["function"]["name"] == "bash"
-        # arguments must be a JSON string
+        # 参数必须是 JSON 字符串
         args = json.loads(tc["function"]["arguments"])
         assert args == {"command": "ls"}
 
@@ -88,7 +88,7 @@ class TestLangchainToOpenaiMessage:
         assert "tool_calls" not in result
 
     def test_ai_message_list_content(self):
-        # Multimodal content is preserved as-is
+        # 多式联运内容按原样保留
         list_content = [
             {"type": "text", "text": "Here is an image"},
             {"type": "image_url", "image_url": {"url": "data:image/png;base64,abc"}},

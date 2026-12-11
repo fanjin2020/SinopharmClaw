@@ -88,7 +88,7 @@ def test_install_registers_the_five_demonstrated_contribution_kinds() -> None:
     assert len(registry.system_model_observers) == 1
     assert len(registry.services) == 1
     assert len(registry.contributed_routers) == 1
-    # The README names these as not demonstrated here.
+    # 此处没有显示这些名称 README。
     assert registry.agent_assembly_observers == []
     assert registry.context_compaction_observers == []
     assert registry.knowledge_providers == []

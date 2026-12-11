@@ -119,7 +119,7 @@ def _call_getter_concurrently(getter, workers: int = 8) -> list[object]:
 
 
 # ---------------------------------------------------------------------------
-# Config tests
+# 配置测试
 # ---------------------------------------------------------------------------
 
 
@@ -228,7 +228,7 @@ class TestHarnessPackaging:
 
 
 # ---------------------------------------------------------------------------
-# Factory tests
+# 工厂检验
 # ---------------------------------------------------------------------------
 
 
@@ -434,7 +434,7 @@ class TestGetCheckpointer:
         assert cp is mock_saver_instance
         mock_psycopg.connect.assert_called_once_with("postgresql://localhost/db", autocommit=True)
         mock_conn.execute.assert_called_once_with('CREATE SCHEMA IF NOT EXISTS "deerflow"')
-        # psycopg 3 __exit__ does not close(); the sync path must close explicitly.
+        # psycopg 3 出_exit_ 不关闭();同步路径必须明确关闭。
         mock_conn.close.assert_called_once_with()
         called_dsn = mock_saver_cls.from_conn_string.call_args.args[0]
         assert "options=-c%20search_path%3Ddeerflow" in called_dsn
@@ -469,7 +469,7 @@ class TestGetCheckpointer:
         assert store is mock_store_instance
         mock_psycopg.connect.assert_called_once_with("postgresql://localhost/db", autocommit=True)
         mock_conn.execute.assert_called_once_with('CREATE SCHEMA IF NOT EXISTS "deerflow"')
-        # psycopg 3 __exit__ does not close(); the sync path must close explicitly.
+        # psycopg 3 出_exit_ 不关闭();同步路径必须明确关闭。
         mock_conn.close.assert_called_once_with()
         called_dsn = mock_store_cls.from_conn_string.call_args.args[0]
         assert "options=-c%20search_path%3Ddeerflow" in called_dsn
@@ -689,22 +689,22 @@ class TestAsyncCheckpointer:
             patch.dict(sys.modules, {"psycopg.rows": mock_psycopg_rows}),
             patch.dict(sys.modules, {"psycopg_pool": MagicMock(AsyncConnectionPool=mock_pool_cls)}),
         ):
-            # AsyncConnectionPool() is a callable that returns mock_pool_instance
-            # We need the constructor to be an async context manager
+            # AsyncConnectionPool ()是返回 mock_pool_instance
+            # 的可调用程序，我们需要构造器成为一个Aync上下文管理器
             async with make_checkpointer() as saver:
                 assert saver is mock_saver
 
-        # Verify the pool was constructed with check Connection
+        # 检查池已构建为检查连接
         mock_pool_cls.assert_called_once()
         call_kwargs = mock_pool_cls.call_args
-        # search_path is injected into the DSN (merged with any existing libpq
-        # options), not via kwargs["options"] which would clobber DSN options.
+        # search_path 被注入 DSN (与任何现有的libpq选项相融
+        # 合),而不是通过会被打出 DSN 选项的kwargs["选项"]来注入。
         assert "options=-c%20search_path%3Ddeerflow" in call_kwargs[0][0]
         assert call_kwargs[1]["check"] is mock_pool_cls.check_connection
         assert "options" not in call_kwargs[1]["kwargs"]
         mock_conn.execute.assert_awaited_once_with('CREATE SCHEMA IF NOT EXISTS "deerflow"')
 
-        # Verify saver was constructed with the pool (not via from_conn_string)
+        # 与池一起建造了验证保存器(不是通过 from_conn_string )
         mock_saver_cls.assert_called_once_with(conn=mock_pool_instance)
         mock_saver.setup.assert_awaited_once()
 
@@ -1219,11 +1219,11 @@ class TestStoreDatabaseConfig:
 
 
 # ---------------------------------------------------------------------------
-# SQLite URI connection strings
+# SQLite URI 连接字符串
 # ---------------------------------------------------------------------------
 
-# LangGraph's SQLite ``from_conn_string`` factories connect without
-# ``uri=True``, so SQLite treats a ``file:`` URI as a literal filename.
+# LangGraph 's SQLite ``from_conn_string`` 工厂连接不通
+# ``uri=True``,因此 SQLite 将 a ``file:`` URI ) 当作字面文件名。
 SQLITE_URIS = [
     "file:rel.db?mode=rwc",
     "file::memory:?cache=shared",
@@ -1320,7 +1320,7 @@ class TestAppConfigLoadsCheckpointer:
 
 
 # ---------------------------------------------------------------------------
-# DeerFlowClient falls back to config checkpointer
+# DeerFlowClient 倒回相克检查点存储器
 # ---------------------------------------------------------------------------
 
 

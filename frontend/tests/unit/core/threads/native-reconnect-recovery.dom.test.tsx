@@ -9,9 +9,9 @@ import { enUS } from "@/core/i18n/locales/en-US";
 import { DEFAULT_LOCAL_SETTINGS } from "@/core/settings/local";
 import { useThreadStream } from "@/core/threads/hooks";
 
-// Drives the real SDK useStream (not a mock) so the test pins the SDK
-// behavior the recovery relies on: one same-tab reconnect from the
-// lg:stream pointer, and a pointer that survives a failed join.
+// 驱动真 SDK useStream (不是a 模拟),
+// 因此测试会将 SDK 行为钉入恢复所依赖的:从lg:流指
+// 取重接出一个同-tab,以及一个能活过失败相接的指取。
 
 const clientMockState = rs.hoisted(() => ({
   joinStream: rs.fn(),
@@ -126,7 +126,7 @@ test("rejoins when the SDK's reconnect fails before the runs read", async () => 
 
   const { unmount } = renderThread();
   await flushFrames();
-  // The SDK made its single reconnect; it failed and nothing else joined.
+  // 电话 SDK 实现了单次重联。失败了，没有其他任何连接。
   expect(clientMockState.joinStream).toHaveBeenCalledTimes(1);
   expect(clientMockState.joinStream.mock.calls[0]?.[1]).toBe("run-active");
 

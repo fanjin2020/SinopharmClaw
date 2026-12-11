@@ -24,9 +24,9 @@ from app.gateway.auth.models import User
 from app.gateway.auth.repositories.base import LastActiveAdminError, LastAdminRemainsError, UserNotFoundError, UserRepository
 from deerflow.persistence.user.model import OAUTH_IDENTITY_INDEX_NAME, UserRow
 
-# ``email`` is ``mapped_column(unique=True, index=True)``, which SQLAlchemy
-# (and 0001_baseline) realise as a single UNIQUE INDEX -- not a named UNIQUE
-# constraint -- so a Postgres duplicate reports the index name here.
+# ``email`` 是 ``mapped_column(unique=True, index=True)``,
+# SQLAlchemy(和0001_碱)实现为单 UNIQUE INDEX
+# ——而不是一个命名 UNIQUE 的制约——所以一个Postgres重复了这里的索引名称。
 _EMAIL_UNIQUE_INDEX_NAME = "ix_users_email"
 
 
@@ -133,8 +133,8 @@ def _normalize_email(email: str) -> str:
     return email.lower()
 
 
-# Fixed 63-bit key for pg_advisory_xact_lock(bigint); scopes the first-admin
-# claim without colliding with other advisory-lock users in this database.
+# 固定的63位密钥用于 pg_advisory_xact_lock (
+# bigint);范围为第一admin索赔，而不会与数据库中其他咨询锁用户相冲突。
 _FIRST_ADMIN_LOCK_KEY = int.from_bytes(hashlib.sha256(b"deerflow:auth:first-admin-claim").digest()[:8], "big") & 0x7FFFFFFFFFFFFFFF
 _ROLE_MUTATION_LOCK_KEY = int.from_bytes(hashlib.sha256(b"deerflow:auth:role-mutation").digest()[:8], "big") & 0x7FFFFFFFFFFFFFFF
 
@@ -145,7 +145,7 @@ class SQLiteUserRepository(UserRepository):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._sf = session_factory
 
-    # ── Converters ────────────────────────────────────────────────────
+    # 转换器
 
     @staticmethod
     def _row_to_user(row: UserRow) -> User:
@@ -154,8 +154,8 @@ class SQLiteUserRepository(UserRepository):
             email=row.email,
             password_hash=row.password_hash,
             system_role=row.system_role,
-            # SQLite loses tzinfo on read; reattach UTC so downstream
-            # code can compare timestamps reliably.
+            # SQLite 在读取时会丢失tzinfo;再接
+            # 取 UTC,因此下游代码可以可靠地比较时间戳。
             created_at=row.created_at if row.created_at.tzinfo else row.created_at.replace(tzinfo=UTC),
             oauth_provider=row.oauth_provider,
             oauth_id=row.oauth_id,
@@ -205,8 +205,8 @@ class SQLiteUserRepository(UserRepository):
         """
         user.email = _normalize_email(user.email)
         row = self._user_to_row(user)
-        # The unique constraint is case-sensitive, so it cannot catch a
-        # canonical address colliding with a mixed-case legacy row.
+        # 独特的制约是案件敏感，因此无法抓住一
+        # 个能与混合案件遗留行相撞的犬类地址。
         existing = select(UserRow.id).where(func.lower(UserRow.email) == user.email).limit(1)
         if await session.scalar(existing) is not None:
             raise ValueError(f"Email already registered: {user.email}")
@@ -215,29 +215,29 @@ class SQLiteUserRepository(UserRepository):
             await session.flush()
         except IntegrityError as exc:
             await session.rollback()
-            # The email pre-check above already ruled out an email
-            # collision under normal (non-racing) conditions, so
-            # IntegrityErrors reaching here are usually
-            # idx_users_oauth_identity -- but not always (a duplicate
-            # primary key, or an email collision that raced past the
-            # pre-check). Attribute the failure to the constraint that
-            # actually fired instead of assuming any one of them.
+            # 上面的电子邮件预检已经排除了在正常(非赛事)条件
+            # 下的电子邮件相撞，所以 IntegrityErrors
+            # 到达这里的通常
+            # idx_users_oauth_identity -- -- 但并不
+            # 总是(重复的主键，或者在经过赛事的电子邮件相撞)
+            # 。将失败归因于实际发射的制约，
+            # 而不是假设其中的任何一种。
             if _is_oauth_identity_violation(exc):
                 raise ValueError(f"OAuth account already linked: {user.oauth_provider}/{user.oauth_id}") from exc
             if _is_email_violation(exc):
-                # A duplicate address that got past the pre-check: a
-                # concurrent insert of the same email.
+                # 重复的地址， 已经通过预检查:
+                # 同一电子邮件同时插入。 Name
                 raise ValueError(f"Email already registered: {user.email}") from exc
             if _is_uniqueness_violation(exc):
-                # Some other unique index / primary key (in practice a
-                # duplicate id). "Already exists" fits, but don't dress it
-                # up as an email conflict for an address that isn't
+                # 其他一些独特的索引/ 主键( 在实践中是重
+                # 复的 id)。 “ 已经存在 ” 符合，
+                # 但不要把它装扮成电子邮件冲突， 地址不是
                 # registered.
                 constraint = _violated_constraint(exc)
                 raise ValueError(f"User already exists (constraint: {constraint})" if constraint else "User already exists") from exc
-            # A NOT NULL / CHECK / foreign-key IntegrityError is not a
-            # "user already exists" condition and not part of this
-            # method's ValueError contract -- let it propagate.
+            # A NOT NULL / CHECK /外用钥匙
+            # IntegrityError 不是一个"用户已经存在"的条件，也不是
+            # 这种方法 ValueError 合同的一部分——让它传播。
             raise
         return user
 
@@ -289,13 +289,13 @@ class SQLiteUserRepository(UserRepository):
             return self._row_to_user(row) if row is not None else None
 
     async def get_user_by_email(self, email: str) -> User | None:
-        # Case-insensitive match: an account is keyed by its email regardless of
-        # the case the caller supplies (see ``_normalize_email``). ``.first()``
-        # with a deterministic ``created_at`` ordering resolves to the oldest
-        # account instead of raising if a pre-fix database already holds two
-        # rows differing only in case, so the fix never turns a legacy duplicate
-        # pair into a 500. ``id`` is a secondary tiebreaker so the choice stays
-        # deterministic even if two legacy rows share the same ``created_at``.
+        # 大小写不敏感匹配:一个账户通过电子邮件按键，而不管呼叫者提供
+        # 的情况(见 ``_normalize_email`` )如
+        # 何 ``.first()``,定型器 ``created_at``
+        # 命令解析到最老账户，而不是提出如果前缀数据库已经保
+        # 留两行只因情况不同而不同，那么固定就永远不会变成遗留的重复。
+        # 成对地用500. ``id`` 是次生的断接器，所以即使两
+        # 行遗产共用 ``created_at``,选择仍具有决定性。
         stmt = select(UserRow).where(func.lower(UserRow.email) == _normalize_email(email)).order_by(UserRow.created_at, UserRow.id).limit(1)
         async with self._sf() as session:
             result = await session.execute(stmt)
@@ -305,22 +305,22 @@ class SQLiteUserRepository(UserRepository):
     async def update_system_role(self, user_id: str, system_role: str) -> User:
         """Serialized single-column role write (see base class contract)."""
         async with self._sf() as session:
-            # Same read-then-write serialization idiom create_first_admin
-            # uses: SQLite takes the write lock up front (BEGIN IMMEDIATE),
-            # Postgres takes a transaction-scoped advisory lock on a distinct
-            # key. The lock must precede every other statement so the admin
-            # count and the column write share one serialized transaction —
-            # two concurrent demotions of the only two admins cannot both
-            # pass the count.
+            # 相同的读取-when-write序列化 idom
+            # create_first_admin 使用: SQLite 取
+            # 出前置的写锁 BEGIN IMMEDIATE,
+            # Postgres取出一个单独的密钥上的交易范围咨询锁。锁必须先
+            # 于其他的每个语句，所以管理员和列写共享一个序列化事务 —
+            # 两名同时降职的管理人
+            # 员不能同时通过计数。
             await self._serialize_account_role_mutation(session)
             row = await session.get(UserRow, user_id)
             if row is None:
                 raise UserNotFoundError(f"User {user_id} no longer exists")
             if row.system_role == "admin" and system_role != "admin":
-                # Count ACTIVE admins only: a disabled admin cannot
-                # authenticate, so counting them would let "disable B, then
-                # demote self" (or a combined role+disable request) strand
-                # the deployment with zero usable management credentials.
+                # 计数 ACTIVE 管理员: 已停用管
+                # 理员不能认证， 因此计数后会让“ 残
+                # 疾B, 然后降级自我”(或合并角色+残
+                # 疾请求) 用零可用管理凭据来固定部署。
                 active_admins = await session.scalar(select(func.count()).select_from(UserRow).where(UserRow.system_role == "admin", UserRow.disabled.is_(False)))
                 if active_admins is None or active_admins <= 1:
                     raise LastAdminRemainsError("cannot demote the last remaining admin")
@@ -331,8 +331,8 @@ class SQLiteUserRepository(UserRepository):
     async def set_disabled(self, user_id: str, disabled: bool) -> User:
         """Serialized single-column account enable/disable (see base contract)."""
         async with self._sf() as session:
-            # Same serialization idiom as update_system_role: the
-            # active-admin count and the column write share one transaction.
+            # 与 update_system_role 相同的
+            # 序列化平分:活生生的阿敏计数和一栏写出共享一事务。
             await self._serialize_account_role_mutation(session)
             row = await session.get(UserRow, user_id)
             if row is None:
@@ -366,40 +366,40 @@ class SQLiteUserRepository(UserRepository):
         async with self._sf() as session:
             row = await session.get(UserRow, str(user.id))
             if row is None:
-                # Hard fail on concurrent delete: callers (reset_admin,
-                # password change handlers, _ensure_admin_user) all
-                # fetched the user just before this call, so a missing
-                # row here means the row vanished underneath us. Silent
-                # success would let the caller log "password reset" for
-                # a row that no longer exists.
+                # 无法同时删除: 呼叫者 reset_admin,
+                # 密码更改处理器
+                # _ensure_admin_user 都在此呼叫之前将用户接
+                # 来， 因此这里缺一行表示行在我们下面消失了。
+                # 静静的成功让呼叫者登录“ 密码重置 ”
+                # 已不存在的行。
                 raise UserNotFoundError(f"User {user.id} no longer exists")
-            # Canonicalise the email only when it actually changes, comparing
-            # case-insensitively against the stored value, then mirror the
-            # persisted value back onto the returned object. Re-lowercasing an
-            # *unchanged* legacy mixed-case email — e.g. a password-only update
-            # on a pre-fix ``Victim@x.com`` row while a canonical ``victim@x.com``
-            # row also exists — would rewrite it onto the other row's unique
-            # email and raise IntegrityError, surfacing as a 500 on the
-            # change-password / reset-admin paths that do not catch it. Guarding
-            # against the *raw* stored value (``canonical != row.email``) is not
-            # enough: the mixed-case row's canonical form still differs from its
-            # own stored casing, so it would rewrite and collide anyway. A genuine
-            # change still normalises, so the unique constraint keeps enforcing
-            # case-insensitive uniqueness for updated rows; get_user_by_email
-            # already resolves legacy mixed-case rows case-insensitively on read.
+            # 将邮件在实际更改时才进行修改，将大小写不敏感地与存储
+            # 值进行比较，然后将恒定值反射回返回的对象。重写一个
+            # *未更改的* 遗留的混合式邮件 —— e.g。 仅更
+            # 新一个前缀 ``Victim@x.com`` 行的
+            # 密码， 而一个小写 ``victim@x.com``
+            # 也存在行——会将它重写到另一行的独有电子邮件并加高 IntegrityError,
+            # 在更改-password / 重设-admin路径上以
+            # 500为一面来显示它，但不能捕捉到。 guarding to the
+            # *raw * survey value ``canonical!= row.email``
+            # ) 是不够的: 混合式的行的犬形仍然与其不同。
+            # 拥有存储的外壳，所以它无论如何都会重写并碰撞。真正的
+            # 变化仍然正常，因此独特的限制会不断强制对更新的行执行
+            # 不敏感大小写的独特性。 get_user_by_email
+            # 已经以不敏感的方式解决了遗留的混合大小写行。
             canonical_email = _normalize_email(user.email)
             if canonical_email != _normalize_email(row.email):
                 row.email = canonical_email
             user.email = row.email
             row.password_hash = user.password_hash
-            # Field-scoped on purpose (review P1): credential/profile writes
-            # never touch the role — a password change holding a stale
-            # account snapshot must not restore a concurrently revoked role.
-            # Role changes go through update_system_role, which likewise
-            # never touches credentials.
+            # 故意的字段范围(审查 P1:证书/被标注写作
+            # 绝不会触碰角色——一个密码更改持有一个已标定
+            # 的账户快照，决不能恢复一个同时被撤销的角色。
+            # 角色变化经历 update_system_role,
+            # 同样从未触及凭据。
             user.system_role = row.system_role
-            # disabled is account-lifecycle state: only set_disabled writes
-            # it (same field-scoping as the role column).
+            # 已禁用是账户-生命周期状态:只有
+            # set_disabled 写出(与角色列相同的字段范围)。
             user.disabled = row.disabled
             row.oauth_provider = user.oauth_provider
             row.oauth_id = user.oauth_id

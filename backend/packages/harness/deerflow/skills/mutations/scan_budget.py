@@ -9,8 +9,8 @@ from deerflow.persistence.skill_mutations.model import SkillScanAttemptRow
 
 
 def reserve_scan(session, *, plugin_id, owner_id, subject, token):
-    # Called before other statements in this short transaction. The global
-    # admission mutex guards count+insert on different owners and processes.
+    # 使用此简写事务
+    # 的其他人发言前,
     if session.bind.dialect.name == "sqlite":
         session.execute(text("BEGIN IMMEDIATE"))
     elif session.bind.dialect.name == "postgresql":

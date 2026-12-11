@@ -25,7 +25,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 # ---------------------------------------------------------------------------
-# Fake provider that mimics Moonshot's content_filter behaviour
+# 模仿月光 content_filter 行为的假象提供方
 # ---------------------------------------------------------------------------
 
 
@@ -83,12 +83,12 @@ class _ContentFilteredFakeModel(BaseChatModel):
 
 
 def main() -> int:
-    # Inject the fake model BEFORE constructing the client. Both the
-    # client module and the lead-agent module bind ``create_chat_model``
-    # at import time via ``from deerflow.models import create_chat_model``,
-    # so we patch both attribute slots — the source-of-truth patch on
-    # ``factory.create_chat_model`` doesn't propagate back into already-
-    # imported names.
+    # 输入假模型 BEFORE 构建客户端。客户端模块和铅代理模块在导入时通
+    # 过 ``from deerflow.models import create_chat_model``
+    # 绑定 ``create_chat_model``,
+    # 所以我们补上两个属性槽——
+    # ``factory.create_chat_model`` 上的真实源补丁不会传播回已经...
+    # 输入名称。
     import deerflow.agents.lead_agent.agent as lead_agent_module
     import deerflow.client as client_module
 
@@ -117,7 +117,7 @@ def main() -> int:
         ):
             events.append({"type": event.type, "data": event.data})
 
-        # ---- Assertions ----
+        # - 请求 - -
         safety_event = next(
             (e for e in events if e["type"] == "custom" and isinstance(e["data"], dict) and e["data"].get("type") == "safety_termination"),
             None,
@@ -145,7 +145,7 @@ def main() -> int:
         if final_values is None:
             print("  *** no values snapshot ***")
             return 1
-        # `values` event carries `_serialize_message` dicts, not Message objects.
+        # `values` 事件携带 `_serialize_message` dicts,而不是Message对象。
         final_messages = final_values["data"].get("messages") or []
         last_ai = next((m for m in reversed(final_messages) if isinstance(m, dict) and m.get("type") == "ai"), None)
         if last_ai is None:
@@ -164,13 +164,13 @@ def main() -> int:
         print(f"    content[:200]: {content_preview!r}")
         print(f"    response_metadata.finish_reason: {response_metadata.get('finish_reason')}")
 
-        # NOTE: `client._serialize_message` does not include `response_metadata`
-        # in the values-event payload (client-layer behaviour, unrelated to the
-        # middleware). The middleware *does* preserve finish_reason on the
-        # AIMessage object — see test_safety_finish_reason_middleware.py::
+        # NOTE: `client._serialize_message` 不包括 `response_metadata`
+        # 在值-事件请求数据(客户-层行为，与中间软件无关)中。 ) 中间
+        # 软件 *does*保留了 finish_reason 在AIMessage对象上——见
+        # test_safety_finish_reason_middleware.py *
         # TestMessageRewrite::test_preserves_response_metadata_finish_reason.
-        # Here we assert on the observability stamp, which carries the same
-        # evidence and is in the serialized payload.
+        # 我们在此申明，可观察性邮票载
+        # 有同样证据，并被连载请求数据。
         stamp = additional_kwargs.get("safety_termination") or {}
         failures = []
         if tool_calls:

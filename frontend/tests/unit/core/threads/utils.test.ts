@@ -63,8 +63,8 @@ test("routes an IM-selected thread to its custom agent from search metadata", ()
   expect(
     pathOfThread({
       thread_id: "thread-456",
-      // Thread-search results do not include run context. The channel manager
-      // therefore persists both its restart key and this canonical routing key.
+      // 线索搜索结果不包括运行上下文。 因此， 频道
+      // 管理器既坚持其重启键， 也坚持此条条形路由键。
       metadata: {
         channel_source: { type: "im_channel", provider: "telegram" },
         channel_agent_name: "coder",
@@ -185,8 +185,8 @@ test("ignores threads without valid IM channel source metadata", () => {
 });
 
 test("textOfMessage concatenates object and bare-string content parts", () => {
-  // Gemini's finalized shape: first signed {type:text} block + bare-string
-  // continuation. textOfMessage joins flat ("") for single-line consumers.
+  // Gemini'已敲定形状: 首个签名{类型:text}块+光弦
+  // 续作。 textOfMessage 加入单行消费者平("").
   const message = {
     id: "ai-1",
     type: "ai",
@@ -223,7 +223,7 @@ test("titleOfThread falls back to the given label for an untitled thread", () =>
     values: {},
   } as unknown as AgentThread;
   expect(titleOfThread(untitled, "未命名")).toBe("未命名");
-  // Export filenames keep the English default.
+  // 导出文件名会保存英文默认值。
   expect(titleOfThread(untitled)).toBe("Untitled");
   expect(titleOfThread(makeThread("Weekly report"), "未命名")).toBe(
     "Weekly report",

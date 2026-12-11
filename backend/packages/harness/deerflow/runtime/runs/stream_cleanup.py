@@ -62,8 +62,8 @@ async def close_agent_stream(stream: Any) -> None:
         cancellation_count = caller.cancelling()
         return True
 
-    # Deliver cancellation that was already pending before close_task exists.
-    # A zero count delta here is therefore host-side, not close-task cancellation.
+    # 已执行的取消在 close_task 之前就已执行。
+    # 这里的零计数三角洲因此是主机侧面，而不是关闭任务取消。
     try:
         await asyncio.sleep(0)
     except asyncio.CancelledError as exc:

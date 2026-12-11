@@ -57,8 +57,8 @@ class _MockManager:
         self.calls.append(("search", query, top_k, user_id, agent_name, category))
         if self._raise_on_search:
             raise self._raise_on_search
-        # Mirror the real backend: filter by category BEFORE returning, so the
-        # tool's category kwarg is honoured server-side (not client-side).
+        # 映射真实后端:按类别进行过滤 BEFORE 回放),因
+        # 此工具的类别kwarg是荣誉服务器侧(不是客户端侧).
         results = list(self._search_results)
         if category is not None:
             results = [f for f in results if f.get("category") == category]
@@ -72,8 +72,8 @@ class _MockManager:
         self.calls.append(("create_fact", content, category, confidence, agent_name, user_id))
         if self._raise_on_create:
             raise self._raise_on_create
-        # Mirrors the real backend: returns (memory_data, fact_id) so the tool uses
-        # the id directly instead of re-deriving it by content matching.
+        # 镜出真实后端:回 memory_data, fact_id,
+        # 因此工具直接使用id来代替通过内容匹配重新开发。
         created = dict(self._created_fact)
         created["content"] = content
         created["category"] = category
@@ -92,9 +92,9 @@ class _MockManager:
             raise self._raise_on_delete
         return {"facts": []}
 
-    # fact-CRUD ops are tier-3 hooks that raise NotImplementedError when
-    # unsupported (the tool catches it -> JSON error). Simulate an unsupported
-    # backend by replacing each op with a raiser (no more None/hasattr probing).
+    # 事实 -CRUD 行动是三级钩子，可以提高 NotImplementedError
+    # 当不支持(工具抓取它 - > JSON 错误。 模拟一个不支持的后端，
+    # 用起重器( 不再使用 None/ hasattr 检测) 来取代每个操作。
     def _drop_fact_ops(self):
         if not self._supports_create:
             self.create_fact = self._unsupported("create_fact")
@@ -152,10 +152,10 @@ class TestMemorySearchTool:
         result = json.loads(result_json)
         assert result["count"] == 1
         assert result["results"][0]["id"] == "fact_abc123"
-        # search forwards query + limit + scope to the manager.
+        # 搜索向管理器查询 + 限制 + 范围。
         assert mgr.calls[0][0] == "search"
         assert mgr.calls[0][1] == "Python"
-        assert mgr.calls[0][2] == 10  # limit -> top_k
+        assert mgr.calls[0][2] == 10  # 限制 - > top_k
 
     def test_empty_results(self, monkeypatch):
         """Should return empty results for no matches."""
@@ -178,9 +178,9 @@ class TestMemorySearchTool:
         result = json.loads(result_json)
         assert result["count"] == 1
         assert result["results"][0]["id"] == "f1"
-        # category is forwarded to the backend search call (not filtered client-side)
+        # 类别被转发到后端搜索呼叫( 而不是过滤客户端侧)
         assert mgr.calls[0][0] == "search"
-        assert mgr.calls[0][5] == "preference"  # category kwarg
+        assert mgr.calls[0][5] == "preference"  # 类别克瓦克
 
     def test_runtime_error_returns_error_json(self, monkeypatch):
         """Should return error JSON when search raises."""
@@ -202,7 +202,7 @@ class TestMemoryAddTool:
         result = json.loads(result_json)
         assert result["status"] == "added"
         assert result["fact_id"] == "fact_new123"
-        # dup-checked via get_memory, then created via create_fact.
+        # 检查通过 get_memory,然后通过 create_fact 创建。
         assert ("get_memory", "test-user", None) in mgr.calls
         assert any(c[0] == "create_fact" and c[1] == "User prefers dark mode" for c in mgr.calls)
 
@@ -210,8 +210,8 @@ class TestMemoryAddTool:
         """fact_id comes directly from create_fact, not derived from the returned list."""
         created = {"id": "fact_new123", "content": "User prefers dark mode"}
         older = {"id": "fact_old999", "content": "Older fact"}
-        # Storage may reorder facts; create_fact returns the id directly so the
-        # tool doesn't depend on list position or content matching.
+        # 存储可能重新排列事实。 create_fact 直接
+        # 返回id,这样工具就不会依赖于列表位置或内容相匹配。
         mgr = _MockManager(facts=[], created_fact=created)
         mgr.create_fact = lambda content, category="context", confidence=0.5, *, agent_name=None, user_id=None: ({"facts": [created, older]}, "fact_new123")
         _install_manager(monkeypatch, mgr)
@@ -253,8 +253,8 @@ class TestMemoryAddTool:
         _install_manager(monkeypatch, mgr)
 
         runtime = SimpleNamespace(context={"agent_name": "code-agent"})
-        # resolve_runtime_user_id is monkeypatched to "test-user" by _install_manager;
-        # override here to assert the runtime channel flows through.
+        # resolve_runtime_user_id 由_install_manager将猴子标注为"测试用户";
+        # 此处覆盖以表示运行时通道流经。
         import deerflow.agents.memory.tools as tools_mod
 
         tools_mod.resolve_runtime_user_id = lambda r: "runtime-user"
@@ -473,10 +473,10 @@ class TestModeGating:
         feat = RuntimeFeatures(memory=True)
         chain, extra_tools = _assemble_from_features(feat, name="test-agent")
 
-        # Middleware is appended - it checks enabled internally in after_agent
+        # 中件已附加 - 它检查内部启用于 after_agent。
         middleware_types = [type(m) for m in chain]
         assert MemoryMiddleware in middleware_types
-        # Tools should NOT be registered in middleware mode regardless of enabled
+        # 工具 NOT 应登记在中间软件模式中，无论启用与否
         tool_names = [t.name for t in extra_tools]
         assert "memory_search" not in tool_names
 

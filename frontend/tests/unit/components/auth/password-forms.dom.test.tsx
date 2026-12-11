@@ -94,8 +94,8 @@ async function mountForm(
     mode === "change-password"
       ? await screen.findByPlaceholderText("Your email")
       : await screen.findByLabelText("Email");
-  // Preserve a remembered raw value in React state; type=email sanitizes
-  // typed outer spaces before onChange and would hide the submission bug.
+  // 保存一个在 React 状态中被记住的原始值。类型=电子邮
+  // 件在 onChange 之前输入了外空格并会隐藏提交错误。
   if (mode !== "login")
     fireEvent.change(addressInput, { target: { value: email } });
   const passwordInput =

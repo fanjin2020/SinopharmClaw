@@ -161,7 +161,7 @@ class MemoryMiddleware(AgentMiddleware[MemoryMiddlewareState]):
         if not config.enabled:
             return None
 
-        # Get thread ID from runtime context first, then fall back to LangGraph's configurable metadata
+        # 获取会话 ID 从运行时上下文，然后返回到 LangGraph其可配置元数据
         thread_id = runtime.context.get("thread_id") if runtime.context else None
         if thread_id is None:
             config_data = get_config()
@@ -170,21 +170,21 @@ class MemoryMiddleware(AgentMiddleware[MemoryMiddlewareState]):
             logger.debug("No thread_id in context, skipping memory update")
             return None
 
-        # Get messages from state
+        # 从状态获取消息
         messages = state.get("messages", [])
         if not messages:
             logger.debug("No messages in state, skipping memory update")
             return None
 
-        # Capture user_id at enqueue time while the request context is still alive.
-        # threading.Timer fires on a different thread where ContextVar values are not
-        # propagated, so we must store user_id explicitly in ConversationContext.
+        # 在请求上下文仍然存在时，在静态时间捕获 user_id.
+        # threading.Timer 火烧到别的地方线程地点 ContextVar 价值不传
+        # 播，所以我们必须存储 user_id 明确在 ConversationContext.
         user_id = resolve_runtime_user_id(runtime)
-        # The memory update fires on a threading.Timer thread that inherits no
-        # ContextVars, so the id is captured here, while the request context is
-        # still alive, and carried as data. The runtime context is authoritative
-        # (worker._bind_trace_id always fills it); the ambient fallback covers
-        # embedded callers driving the agent outside a Gateway run.
+        # 电话记忆更新点火 threading.Timer 线程继承
+        # 的无 ContextVars,因此此处将识别码捕获，而请求
+        # 上下文仍然活下来，并作为数据携带。 运行时上下文具有权威性
+        # ( E)worker._bind_trace_id 总是充
+        # 满它。环境回退覆盖内置呼叫器驱动智能体外边 a 网关运行。
         runtime_context = runtime.context if isinstance(runtime.context, dict) else {}
         trace_id = resolve_trace_id(runtime_context.get(DEERFLOW_TRACE_METADATA_KEY))
 
@@ -202,8 +202,8 @@ class MemoryMiddleware(AgentMiddleware[MemoryMiddlewareState]):
             return None
         thread_id, messages, user_id, trace_id = add_args
 
-        # Hand raw messages to the manager; the backend filters to user + final-AI
-        # turns, validates, detects correction/reinforcement, and enqueues.
+        # 手取原始消息给管理器。后端过滤器给用户+最终-
+        # AI 转动，验证，检测校正/再执行，并进行等分排。
         get_memory_manager().add(
             thread_id,
             messages,

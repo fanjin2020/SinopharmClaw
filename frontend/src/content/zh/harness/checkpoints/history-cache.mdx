@@ -104,7 +104,7 @@ import { Callout } from "nextra/components";
 database:
   checkpoint_channel_mode: delta
   checkpoint_cache:
-    type: memory            # memory | redis（redis 仅 Gateway/异步可用）
+    type: memory            # 记忆 ++( redis / ++) 页面存档备份，存于互联网档案馆 –++ (简体中文).
     max_entries: 128        # 0 表示禁用缓存
     redis_url: null         # 也可用 DEER_FLOW_CHECKPOINT_CACHE_REDIS_URL / REDIS_URL
     ttl_seconds: 86400      # redis 防泄漏网；清理本身是即时的

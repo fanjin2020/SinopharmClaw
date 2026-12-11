@@ -65,10 +65,10 @@ interface TokenUsageAttribution {
   actions?: TokenUsageAttributionAction[];
 }
 
-// Precise write_todos labels come from the backend attribution payload.
-// The frontend fallback intentionally stays generic so we do not duplicate
-// backend/packages/harness/deerflow/agents/middlewares/token_usage_middleware.py
-//::_build_todo_actions and risk the two diffing algorithms drifting apart.
+// 精准 write_todos 标签出自后端归属请求数据。
+// 前端回退故意保持通式，这样我们就不会重复后端/包/harness/deerflow/
+// 代理/中相器/ token_usage_middleware.py
+//* _build_todo_actions并冒着两个分流算法相去不远的风险。
 
 export function getTokenUsageViewPreset(
   preferences: TokenUsagePreferences,
@@ -166,7 +166,7 @@ export function buildTokenDebugSteps(
     }
 
     if (actionLabels.length === 0) {
-      // Thinking-only blocks (Anthropic) carry no visible answer content.
+      // 仅思考的块(Anthropic)没有可见的答案内容。
       if (extractContentFromMessage(message).length > 0) {
         actionLabels.push(t.tokenUsage.finalAnswer);
       } else {
@@ -319,8 +319,8 @@ function normalizeTokenUsageAttribution(
   }
 
   return {
-    // Versioning is additive for now: the frontend should ignore unknown
-    // fields and fall back when required fields become incompatible.
+    // 版本现在是添加剂:前端应该忽略未知
+    // 字段，并在需要字段变得不相容时倒回。
     version: typeof record.version === "number" ? record.version : undefined,
     kind: isTokenUsageAttributionKind(record.kind) ? record.kind : undefined,
     shared_attribution:

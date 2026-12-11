@@ -73,7 +73,7 @@ def filter_messages_for_memory(messages: list[Any]) -> list[Any]:
             if "<current_uploads>" in text.lower():
                 stripped = _UPLOAD_BLOCK_RE.sub("", text).strip()
                 if not stripped:
-                    # Upload-only turn: the following AI ack carries no user content.
+                    # 上传-只转:以下 AI 阿克上传了用户内容。
                     skip_next_ai = True
                     continue
                 clean_msg = copy(msg)
@@ -84,7 +84,7 @@ def filter_messages_for_memory(messages: list[Any]) -> list[Any]:
                 filtered.append(msg)
                 skip_next_ai = False
         elif msg_type == "ai":
-            # Invalid/provider-raw calls are still tool turns, not final replies.
+            # 无效/ 提供者- raw 呼叫仍然是工具转折， 而不是最后回复。
             additional_kwargs = getattr(msg, "additional_kwargs", {}) or {}
             if getattr(msg, "tool_calls", None) or getattr(msg, "invalid_tool_calls", None) or additional_kwargs.get("tool_calls") or additional_kwargs.get("function_call"):
                 continue

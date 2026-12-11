@@ -87,7 +87,7 @@ def _date_reminder_msg(date_str: str, msg_id: str) -> SystemMessage:
 
 
 # ---------------------------------------------------------------------------
-# Basic injection
+# 基本注射剂
 # ---------------------------------------------------------------------------
 
 
@@ -105,11 +105,11 @@ def test_injects_system_reminder_into_first_human_message():
 
     reminder_msg = updated_msgs[0]
     assert isinstance(reminder_msg, SystemMessage)
-    assert reminder_msg.id == "msg-1"  # takes the original ID (position swap)
+    assert reminder_msg.id == "msg-1"  # 取出原 ID (位置交换)
     assert reminder_msg.additional_kwargs.get(_DYNAMIC_CONTEXT_REMINDER_KEY) is True
     assert _SYSTEM_REMINDER_TAG in reminder_msg.content
     assert "<current_date>2026-05-08, Friday</current_date>" in reminder_msg.content
-    assert "Hello" not in reminder_msg.content  # reminder only — no user text
+    assert "Hello" not in reminder_msg.content  # 仅提醒 – 没有用户文本
 
     user_msg = updated_msgs[1]
     assert isinstance(user_msg, HumanMessage)
@@ -131,13 +131,13 @@ def test_memory_included_when_present():
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         result = mw.before_agent(state, _fake_runtime())
 
-    # Memory is a separate HumanMessage — not merged into SystemMessage (OWASP LLM01)
+    # 记忆是一个独立的 HumanMessage ——没有合并为 SystemMessage OWASP LLM01.
     msgs = result["messages"]
-    assert len(msgs) == 3  # date SystemMessage + memory HumanMessage + user HumanMessage
+    assert len(msgs) == 3  # 日期 SystemMessage + 记忆 HumanMessage + 用户 HumanMessage
 
     assert isinstance(msgs[0], SystemMessage)
     assert "<current_date>2026-05-08, Friday</current_date>" in msgs[0].content
-    assert "User prefers Python." not in msgs[0].content  # memory NOT in system role
+    assert "User prefers Python." not in msgs[0].content  # 记忆 NOT 系统角色
 
     assert isinstance(msgs[1], HumanMessage)
     assert "User prefers Python." in msgs[1].content
@@ -279,7 +279,7 @@ def test_first_run_records_exact_effective_memory():
 
     memory_message = result["messages"][1]
     assert memory_message.content == context.strip()
-    journal.record_memory_context.assert_not_called()  # nothing delivered to a model call yet
+    journal.record_memory_context.assert_not_called()  # 还没有给模特儿打电话
 
     _drive_first_model_call(mw, add_messages(state["messages"], result["messages"]), runtime)
 
@@ -381,13 +381,13 @@ def test_context_event_failure_does_not_block_memory_injection():
     assert result is not None
     assert result["messages"][1].content == "<memory>\nUseful context\n</memory>"
 
-    # The record failure is swallowed at assembly: the model call still proceeds.
+    # 记录失败被吞并在组装:模型调用仍然进行。
     assembled = _drive_first_model_call(mw, add_messages(state["messages"], result["messages"]), runtime)
     assert any(isinstance(m, HumanMessage) and m.content == "<memory>\nUseful context\n</memory>" for m in assembled)
 
 
 # ---------------------------------------------------------------------------
-# Frozen-snapshot: no re-injection within a session
+# 冻片: 无法在会话内重新注入
 # ---------------------------------------------------------------------------
 
 
@@ -407,7 +407,7 @@ def test_skips_injection_if_already_present():
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         result = mw.before_agent(state, _fake_runtime())
 
-    assert result is None  # no update needed
+    assert result is None  # 不需要更新
 
 
 def test_second_turn_with_memory_does_not_reinject():
@@ -446,7 +446,7 @@ def test_second_turn_with_memory_does_not_reinject():
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         result = mw.before_agent(state, _fake_runtime())
 
-    assert result is None  # same day already injected → must NOT re-inject
+    assert result is None  # 已经注射的同一天 —— 必须重新注射 NOT
 
 
 def test_poisoned_memory_does_not_spoof_injected_date():
@@ -481,8 +481,8 @@ def test_poisoned_memory_does_not_spoof_injected_date():
         mock_dt.now.return_value.strftime.return_value = today
         result = mw.before_agent(state, _fake_runtime())
 
-    # Detection uses the authoritative metadata date (today) → same day → no re-injection.
-    # If the fake 2024 date from memory content leaked in, this would be a midnight crossing.
+    # 侦测使用权威日期元数据 (今天) →同一天 → 无再注射。
+    # 如果假的2024年的日期是记忆内容被泄露进来，这将是一个午夜的过道。
     assert result is None
 
 
@@ -505,7 +505,7 @@ def test_date_reminder_carries_structured_date():
     msgs = result["messages"]
     assert isinstance(msgs[0], SystemMessage)
     assert msgs[0].additional_kwargs.get("reminder_date") == "2026-05-08, Friday"
-    # Memory HumanMessage must not carry the authoritative date
+    # 记忆 HumanMessage 不得带有权威日期
     assert isinstance(msgs[1], HumanMessage)
     assert "reminder_date" not in msgs[1].additional_kwargs
 
@@ -535,7 +535,7 @@ def test_legacy_systemmessage_reminder_without_key_detected():
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         result = mw.before_agent(state, _fake_runtime())
 
-    assert result is None  # same day detected from content → no re-injection
+    assert result is None  # 当天从内容中检测到 —— 没有重新注入
 
 
 def test_first_turn_fallback_targets_the_latest_user_message():
@@ -565,19 +565,19 @@ def test_first_turn_fallback_targets_the_latest_user_message():
 
     assert result is not None
     msgs = result["messages"]
-    # Only the two injected messages are returned (reminder + latest user query)
+    # 只返回两个被注入的信件( reminder + 最新用户查询)
     assert len(msgs) == 2
-    assert msgs[0].id == "msg-2"  # reminder takes the latest message's ID
+    assert msgs[0].id == "msg-2"  # 提醒取最新消息 ID
     assert msgs[0].additional_kwargs.get(_DYNAMIC_CONTEXT_REMINDER_KEY) is True
     assert _SYSTEM_REMINDER_TAG in msgs[0].content
-    assert msgs[1].id == "msg-2__user"  # latest user content with derived ID
+    assert msgs[1].id == "msg-2__user"  # 最新用户内容，来源 ID
     assert msgs[1].content == "Second"
-    # "First" (msg-1) is not in the returned update — it is left unchanged
+    # "第一"(msg-1)不在回回更新中——它没有改变
     assert all(m.id != "msg-1" for m in msgs)
 
 
 # ---------------------------------------------------------------------------
-# Edge cases
+# 边缘案件
 # ---------------------------------------------------------------------------
 
 
@@ -608,11 +608,11 @@ def test_list_content_message_handled_as_separate_reminder():
     assert result is not None
     msgs = result["messages"]
     assert len(msgs) == 2
-    # Reminder is a plain string message with the flag set
+    # 提醒是带有旗帜设置的简单字符串消息
     assert isinstance(msgs[0].content, str)
     assert msgs[0].additional_kwargs.get(_DYNAMIC_CONTEXT_REMINDER_KEY) is True
     assert _SYSTEM_REMINDER_TAG in msgs[0].content
-    # Original list-content message is untouched
+    # 原始列表内容消息未受影响
     assert msgs[1].content == original_content
 
 
@@ -685,7 +685,7 @@ def test_user_message_containing_system_reminder_tag_does_not_prevent_injection(
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         result = mw.before_agent(state, _fake_runtime())
 
-    # Injection must happen — the user message does NOT carry the reminder flag
+    # 注射必须发生——用户信息确实 NOT 带有提醒旗
     assert result is not None
     assert result["messages"][0].additional_kwargs.get(_DYNAMIC_CONTEXT_REMINDER_KEY) is True
 
@@ -719,8 +719,8 @@ def test_first_turn_injection_with_unguarded_history_targets_last_user_message()
     assert result is not None
     assert [m.id for m in result["messages"]] == ["u2", "u2__user"]
 
-    # Fold the update through the real reducer — this is where the reorder
-    # would actually manifest for the model.
+    # 通过真正的减压器将更新内容叠起来—
+    # —这是重新排序会真正显示模型的位置。
     merged = add_messages(state["messages"], result["messages"])
     last_visible = [m for m in merged if isinstance(m, HumanMessage)][-1]
     assert last_visible.content == "second question"
@@ -728,7 +728,7 @@ def test_first_turn_injection_with_unguarded_history_targets_last_user_message()
 
 
 # ---------------------------------------------------------------------------
-# Midnight crossing
+# 午夜过夜
 # ---------------------------------------------------------------------------
 
 
@@ -753,17 +753,17 @@ def test_midnight_crossing_injects_date_update_as_separate_message():
     msgs = result["messages"]
     assert len(msgs) == 2
 
-    # Midnight-cross reminder is also a SystemMessage — both paths are covered
+    # 午夜-跨夜提醒也是 SystemMessage ——两条道路都覆盖
     assert isinstance(msgs[0], SystemMessage)
 
-    # Date-update reminder takes the current message's ID
+    # 更新提醒为当前信件的 ID
     assert msgs[0].id == "msg-2"
     assert msgs[0].additional_kwargs.get(_DYNAMIC_CONTEXT_REMINDER_KEY) is True
     assert _SYSTEM_REMINDER_TAG in msgs[0].content
     assert "<current_date>2026-05-09, Saturday</current_date>" in msgs[0].content
-    assert "Good morning" not in msgs[0].content  # reminder only
+    assert "Good morning" not in msgs[0].content  # 仅提醒
 
-    # Original user text appended with derived ID
+    # 原用户文本附随出处 ID
     assert msgs[1].id == "msg-2__user"
     assert msgs[1].content == "Good morning"
 
@@ -810,13 +810,13 @@ def test_memory_message_carries_reminder_key_for_title_eligibility():
         result = mw.before_agent(state, _fake_runtime())
 
     msgs = result["messages"]
-    # Memory message must be recognized as a dynamic-context reminder
+    # 记忆信息必须被确认为动态文字提醒
     memory_msg = msgs[1]
     assert isinstance(memory_msg, HumanMessage)
     assert memory_msg.id == "msg-1__memory"
     assert is_dynamic_context_reminder(memory_msg) is True
 
-    # Only the actual user message is title-eligible
+    # 只有实际用户消息才有资格使用标题
     from deerflow.agents.middlewares.title_middleware import TitleMiddleware
 
     title_eligible = [m for m in msgs if TitleMiddleware._is_user_message_for_title(m)]
@@ -843,11 +843,11 @@ def test_no_second_midnight_injection_once_date_updated():
         mock_dt.now.return_value.strftime.return_value = "2026-05-09, Saturday"
         result = mw.before_agent(state, _fake_runtime())
 
-    assert result is None  # same day as last injected date → no update
+    assert result is None  # 与上次输入日期的同一天 ——无更新
 
 
 # ---------------------------------------------------------------------------
-# ID-swap recursive-injection guard (issue #3725)
+# ID - 接回注射后卫 (问题#3725).
 # ---------------------------------------------------------------------------
 
 
@@ -862,11 +862,11 @@ def test_user_suffix_message_is_not_injection_target():
     """
     from deerflow.agents.middlewares.dynamic_context_middleware import _is_user_injection_target
 
-    # A __user-suffix message is NOT a valid injection target
+    # 用户后缀信息是 NOT 有效注射目标
     user_swap_msg = HumanMessage(content="Hello", id="msg-1__user")
     assert _is_user_injection_target(user_swap_msg) is False
 
-    # A __memory-suffix message is already tagged as a reminder, also rejected
+    # 已标记为提醒的 __ 记忆后缀信件， 也被拒绝。
     memory_swap_msg = HumanMessage(
         content="<memory>prefs</memory>",
         id="msg-1__memory",
@@ -874,7 +874,7 @@ def test_user_suffix_message_is_not_injection_target():
     )
     assert _is_user_injection_target(memory_swap_msg) is False
 
-    # A normal HumanMessage without __user suffix IS a valid target
+    # 普通 HumanMessage,没有 __ user后缀 IS 有效目标
     normal_msg = HumanMessage(content="Hello", id="msg-1")
     assert _is_user_injection_target(normal_msg) is True
 
@@ -895,15 +895,15 @@ def test_endswith_not_substring_prevents_false_positive():
     """
     from deerflow.agents.middlewares.dynamic_context_middleware import _is_user_injection_target
 
-    # ID contains "__user" in the middle — should NOT be rejected
+    # ID 中间有"(-user)"——应该被否决 NOT.
     middle_match = HumanMessage(content="question", id="user__question-123")
     assert _is_user_injection_target(middle_match) is True
 
-    # ID ends with "__user" — should be rejected
+    # ID 以"_用户"结尾——应被否决。
     suffix_match = HumanMessage(content="question", id="msg-1__user")
     assert _is_user_injection_target(suffix_match) is False
 
-    # Nested suffix "__user__user" — should also be rejected (recursive case)
+    # 后缀"_用户_用户"——也应被否决(复证案件).
     recursive_match = HumanMessage(content="question", id="msg-1__user__user")
     assert _is_user_injection_target(recursive_match) is False
 
@@ -925,7 +925,7 @@ def test_no_recursive_id_swap_in_full_middleware_flow():
     """
     mw = _make_middleware()
 
-    # First call: inject into HumanMessage(id="msg-1")
+    # 第一次呼叫:注射入 HumanMessage (id="msg-1").
     state_v1 = {"messages": [HumanMessage(content="Hello", id="msg-1")]}
 
     with mock.patch("deerflow.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt, mock.patch("deerflow.agents.lead_agent.prompt._get_memory_context", return_value=""):
@@ -935,12 +935,12 @@ def test_no_recursive_id_swap_in_full_middleware_flow():
     assert result_v1 is not None
     msgs_v1 = result_v1["messages"]
     assert len(msgs_v1) == 2
-    assert msgs_v1[0].id == "msg-1"  # reminder takes original ID
-    assert msgs_v1[1].id == "msg-1__user"  # user content gets derived ID
+    assert msgs_v1[0].id == "msg-1"  # 提醒为原 ID
+    assert msgs_v1[1].id == "msg-1__user"  # 用户内容获得导出 ID
 
-    # Simulate state after first turn: ID-swap triplet (without parseable date
-    # so _last_injected_date returns None → first-turn path is exercised)
-    # + AI reply + new user message.
+    # 模拟第一个回合后的状态: ID - swap 三重奏(没有可解析的日期) so
+    # _last_injected_date 返回 None - 行使第一个回合路径)
+    # + AI 回复+新用户信息。
     state_v2 = {
         "messages": [
             SystemMessage(
@@ -954,22 +954,22 @@ def test_no_recursive_id_swap_in_full_middleware_flow():
         ]
     }
 
-    # Second call: _last_injected_date returns None (no parseable date),
-    # so _inject enters first-turn path and must skip msg-1__user via the
-    # endswith("__user") guard, then inject into msg-2.
+    # 第二通电话: _last_injected_date 返回 None (没
+    # 有解析日期),所以 _inject 输入先旋转路径， 必须通过端点跳过
+    # msg-1_ user (")__user") 后卫，再注射入msg-2.
     with mock.patch("deerflow.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt, mock.patch("deerflow.agents.lead_agent.prompt._get_memory_context", return_value=""):
         mock_dt.now.return_value.strftime.return_value = "2026-05-08, Friday"
         result_v2 = mw.before_agent(state_v2, _fake_runtime())
 
-    # The guard must route injection to msg-2, not msg-1__user.
+    # 警卫必须给msg-2,而不是MSg-1-__用户输入输液。
     assert result_v2 is not None
     msgs_v2 = result_v2["messages"]
-    assert msgs_v2[0].id == "msg-2"  # reminder takes new message's ID
-    assert msgs_v2[1].id == "msg-2__user"  # user content gets derived ID
+    assert msgs_v2[0].id == "msg-2"  # 提醒需要新消息 ID
+    assert msgs_v2[1].id == "msg-2__user"  # 用户内容获得导出 ID
 
 
 # ---------------------------------------------------------------------------
-# Date timezone formatting
+# 日期时区格式化
 # ---------------------------------------------------------------------------
 
 
@@ -993,12 +993,12 @@ def test_format_current_date_honors_configured_timezone(monkeypatch):
 
     from deerflow.agents.middlewares.dynamic_context_middleware import _format_current_date
 
-    # 2026-09-02 20:30 UTC is 2026-09-03 04:30 in Asia/Shanghai: a UTC-only
-    # formatter would report the wrong day for a Shanghai user.
+    # 2026-09-02 20:30 UTC 是亚洲/上海的2026-09-03
+    # 04:30: a UTC -只有formatter才会为上海用户报告错误的一天。
     fixed_utc = datetime(2026, 9, 2, 20, 30, 0, tzinfo=UTC)
 
     def fake_now(tz=None):
-        # datetime.now(tz) semantics: the fixed instant expressed in *tz*.
+        # datetime.now (tz)语义学:用 *tz*表示的固定瞬间。
         return fixed_utc.astimezone(tz) if tz is not None else fixed_utc.replace(tzinfo=None)
 
     with mock.patch("deerflow.agents.middlewares.dynamic_context_middleware.datetime") as mock_dt:
@@ -1034,8 +1034,8 @@ def _declared_date_timezone_policies():
     ]
 
 
-# The request-only client block is model-visible, so its delivery and limits are
-# part of DynamicContext's assembly identity.
+# 仅请求的客户端块是可模式的可被可被看见的，因此其交付和
+# 限制是 DynamicContext 组装身份的一部分。
 _CLIENT_CONTEXT_POLICY = {
     "client_context_delivery": "framed_request_message_after_system_prompt",
     "client_context_limits": {"max_items": 32, "max_name_length": 80, "max_value_length": 200, "max_integer": 2**53 - 1},

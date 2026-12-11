@@ -25,7 +25,7 @@ class MutationWorkers:
         cancelled = threading.Event()
 
         def check():
-            # Call during admission/lock retries, never after PREPARED.
+            # 入院/锁舱复试期间打电话，从此以后 PREPARED 就不再打。
             if cancelled.is_set():
                 raise HostCapabilityError("CANCELLED")
 
@@ -47,7 +47,7 @@ class MutationWorkers:
         def finished(done):
             self._tasks.discard(done)
             if not done.cancelled():
-                done.exception()  # Detached cancellations still consume failures.
+                done.exception()  # 取消取消仍然会失败。
 
         task.add_done_callback(finished)
         try:
@@ -62,6 +62,6 @@ class MutationWorkers:
         self._closed = True
         if self._tasks:
             await await_drained(asyncio.gather(*tuple(self._tasks), return_exceptions=True))
-        # All accepted functions have completed. Signal idle threads to exit
-        # without making shutdown depend on the shared default executor.
+        # 所有被接受的功能都已完成。 信号闲置
+        # 会话退出而不关闭取决于共享默认执行器。
         self._executor.shutdown(wait=False, cancel_futures=True)

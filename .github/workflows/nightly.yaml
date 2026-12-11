@@ -1,36 +1,36 @@
 name: Nightly Build
 
-# Nightly build of the three DeerFlow container images (backend, frontend,
-# provisioner) and the Helm chart, published to GHCR from the default branch.
+# 夜间建造了从默认分支出的三个 DeerFlow 容器图像(
+# 后端，前端，提供方)和 Helm 图表，发布到 GHCR.
 #
-# This mirrors the tag-driven release workflows (container.yaml + chart.yaml)
-# but trades the `v*` tag for date-based tags, since nightly ships unreleased
-# `main`. The `verify-versions` gate is intentionally skipped - there is no tag
-# to match - and `latest` is left untouched so it keeps tracking the last `v*`
-# release. Images are amd64-only to match the release builds.
+# 这反映了标记驱动的放出工作流程 container.yaml +
+# chart.yaml ),但交易了日期标记的 `v*` 标记，因为夜间船
+# 只没有放出 `main`. `verify-versions` 闸机被
+# 故意跳出——没有标记可以匹配—— `latest` 没有被移动，因此
+# 它一直跟踪最后的放出 `v*`. 图像只被AMD64-只匹配放出所建。
 #
-# Artifacts (under the running repo's owner):
-#   ghcr.io/<owner>/deer-flow-{backend,frontend,provisioner}:nightly
-#   ghcr.io/<owner>/deer-flow-{backend,frontend,provisioner}:nightly-YYYYMMDD
+# 活体( 运行中仓库的主人 ):
+#   ghcr.io / <所有者> /deer-flow- {后端，前端，提供人}:夜间 ghcr.io
+#   / <所有者> /deer-flow- {后端，前端，提供人}:夜间- YYYYMMDD
 #   oci://ghcr.io/<owner>/charts/deer-flow   chart version <base>-nightly.YYYYMMDD-<sha>
 #
-# The nightly chart defaults image.tag=nightly and image.registry=ghcr.io/<owner>
-# (patched in-workflow, never committed), so installing it pulls the matching
-# nightly images with no values overrides.
+# 夜行图默认值 image.tag =夜行图和 image.registry
+# = ghcr.io /<所有者>(在工作流程中被注
+# 射，从未承诺),因此安装它可以拉出匹配的夜行图，没有值被覆盖。
 #
-# Restricted to the upstream repo: every job is gated on
-# `github.repository == 'bytedance/deer-flow'`, so a scheduled run or manual
-# dispatch on a fork skips all jobs rather than pushing to the fork's own GHCR
-# namespace. Scheduled workflows also only fire on the default branch.
+# 限制在上游仓库:每份工作都封入
+# `github.repository == 'bytedance/deer-flow'` 上，
+# 因此在叉上进行预定运行或手动调度会跳过所有工作，而不是推入叉自
+# 己的 GHCR 名片空间。 排定的工作流程也只向默认分支开火。
 
 on:
   schedule:
-    - cron: "0 16 * * *" # 16:00 UTC daily (adjust as needed)
+    - cron: "0 16 * * *" # 16:00( UTC 每日(视需要而定)
   workflow_dispatch:
 
 concurrency:
   group: nightly
-  # Don't cancel a running nightly - a mid-cancel leaves a half-pushed set.
+  # 夜跑别取消 - 中外舞离开半个出场。
   cancel-in-progress: false
 
 env:
@@ -46,20 +46,20 @@ jobs:
     steps:
       - name: Set nightly date (UTC)
         id: date
-        # Shared by build-images (image tag) and publish-chart (chart version)
-        # so the two stay in sync for a given run.
+        # 由构建-图像(image tag)和发布-图(
+        # chart版本)共享，因此，两个运行时保持同步。
         run: echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - name: Checkout repository
-        # Needed to read Chart.yaml's base version for the nightly version
-        # string computed below.
+        # 需要读取 Chart.yaml
+        # 的夜间版本字符串的基版，以下计算。
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v6.0.3
       - name: Compute nightly version
         id: nightly_version
-        # Single source of truth for the nightly version string:
-        # <base>-nightly.<YYYYMMDD>-<short_sha> (mirrors the chart's nightly
-        # scheme). build-images injects it into the frontend image (About-page
-        # version) and publish-chart stamps it on Chart.yaml, so the version
-        # users see and the chart version can't drift apart.
+        # 夜间版本字符串的单一真伪来源 :
+        # <base>-nightly. < YYYYMMDD
+        # >- short_sha > (模仿图的夜行计划).
+        # 建构图像将它注入前端图像(约页版)并发布图章，在
+        # Chart.yaml 上，所以版本用户看到，图版无法分出。
         run: |
           set -euo pipefail
           BASE=$(grep -m1 '^version:' deploy/helm/deer-flow/Chart.yaml | awk '{print $2}')
@@ -76,9 +76,9 @@ jobs:
 
   validate-chart:
     if: github.repository == 'bytedance/deer-flow'
-    # Catch a broken render or a stale config_version before publish. A broken
-    # chart published under an OCI version is immutable (GHCR won't let you
-    # overwrite --version), so a regression must fail here, not on install.
+    # 在发布前抓取已断的渲染或已断的图 config_version。
+    # 在 OCI 版本下发布的已断的图表是不可改变的 GHCR,不会
+    # 让你覆盖-version,所以回归必须在这里失败，而不是安装上。
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -91,9 +91,9 @@ jobs:
       - name: Validate templates render
         run: helm template deer-flow deploy/helm/deer-flow --include-crds >/dev/null
 
-      # The chart's `config:` block embeds a config_version that must not fall
-      # behind config.example.yaml. Shared with chart.yaml via
-      # scripts/check_config_version.sh so the two workflows can't drift.
+      # 图表 `config:` 块嵌入 a config_version 千万别落后
+      # config.example.yaml共享( 共享)。 chart.yaml 通过脚
+      # 本/check_config_version.sh 那样两个工作流程就不会漂移了。
       - name: config_version drift check
         run: bash scripts/check_config_version.sh
 
@@ -113,8 +113,8 @@ jobs:
           - component: backend
             context: .
             file: backend/Dockerfile
-            # Bake the `postgres` extra so multi-replica (K8s/Helm) deployments
-            # can use shared Postgres. Matches container.yaml's release image.
+            # 将 `postgres` 多多重置(K8s/Helm)部署的多重置可使用共享的
+            # Postgres. Matches container.yaml 的放出图像。
             build-args: "UV_EXTRAS=postgres"
           - component: frontend
             context: .
@@ -140,10 +140,10 @@ jobs:
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 #v5.7.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # `nightly` rolls forward each run; `nightly-YYYYMMDD` is pinned to a
-          # day but mutable within it (a same-day re-dispatch overwrites it);
-          # `sha-<short>` is the only truly immutable tag. No `latest` (that
-          # stays on v* releases) and no branch/tag refs.
+          # `nightly` 每跑一跑。 `nightly-YYYYMMDD`
+          # 被固定在一天之内，但可变异地被它覆盖;
+          # `sha-<short>` 是唯一真正不可改变的标签。
+          # `latest` (即保留在v*释放),没有分支/tag refs.
           tags: |
             type=raw,value=nightly
             type=raw,value=nightly-${{ needs.prepare.outputs.date }}
@@ -157,10 +157,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # APP_VERSION is consumed only by the frontend Dockerfile (it stamps
-          # the About-page version); backend/provisioner Dockerfiles don't
-          # declare it. Passed via build-arg because build-push-action doesn't
-          # forward host env into the BuildKit build.
+          # APP_VERSION 仅被前端多克文件所消耗(它的邮票
+          # 是About-page版本);后端/提供者多克文件不声明。
+          # 通过built-arg通过，因为built-push-action
+          # 不会将主机内嵌到 BuildKit 建筑中。
           build-args: |
             ${{ matrix.build-args }}
             ${{ matrix.component == 'frontend' && format('APP_VERSION={0}', needs.prepare.outputs.nightly_version) || '' }}
@@ -172,9 +172,9 @@ jobs:
           push-to-registry: true
 
   publish-chart:
-    # Ship the chart only after images build - it references all three, so a
-    # failed image build withholds the chart rather than publishing one that
-    # would fail to pull in-cluster.
+    # 仅在图像构建后发送图表——它引用了所
+    # 有三个，所以一个失败的图像构建会扣留图
+    # 表而不是发布一个无法拉入集群的图表。
     needs: [prepare, validate-chart, build-images]
     if: github.repository == 'bytedance/deer-flow'
     runs-on: ubuntu-latest
@@ -189,15 +189,15 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v6.0.3
 
       - name: Patch chart to a nightly version + nightly image defaults
-        # Bumps Chart.yaml version/appVersion to the nightly version computed in
-        # the prepare job (<base>-nightly.<date>-<sha>, a valid semver
-        # prerelease; the short SHA makes each dispatch's version unique, so a
-        # same-day re-dispatch re-publishes cleanly - OCI chart versions are
-        # immutable and otherwise can't be overwritten). The same string is
-        # injected into the frontend image, so the About-page version and the
-        # chart version match. Repoints the chart's default image registry/tag
-        # at the nightly build. Patches are in-workflow only - nothing is
-        # committed back.
+        # Bumps Chart.yaml 版本/ appVersion
+        # 到夜间版本在准备工作(<base>-nightly.<date
+        # >-<sha>,一个有效的 semver prerelease;
+        # 短篇 SHA 使得每个调度的版本独有，所以同一天的再发送再发-
+        # OCI 图表版本是不可改变的，否则不能被覆盖了). 同一串是:
+        # 注入到前端图像中， 因此About-
+        # page版本和图表版本匹配。 在夜间
+        # 构建时重指图表默认的图像注册/ 标签。
+        # 补丁只是工作流程 - 没有承诺返回。
         run: |
           set -eu
           CHART=deploy/helm/deer-flow

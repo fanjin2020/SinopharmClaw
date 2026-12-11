@@ -38,7 +38,7 @@ def test_windowing_shows_more_indicator_when_truncated():
 
 def test_window_follows_selection_index():
     registry = build_registry([])
-    # Selecting an index beyond the first window must keep that command visible.
+    # 在第一个窗口之外选择索引必须保持该命令的可见性。
     target = registry[6]
     out = _text(render_palette(registry, 6, limit=4))
     assert f"/{target.name}" in out

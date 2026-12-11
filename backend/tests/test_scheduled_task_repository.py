@@ -71,8 +71,8 @@ async def test_mutable_update_rechecks_active_occurrence_at_commit_boundary(tmp_
             next_run_at=None,
         )
 
-        # Model the router's earlier fast-path check, then admit an occurrence
-        # before the actual mutation reaches the repository transaction.
+        # 模拟路由器早期快道检查，然后在实
+        # 际突变到达寄存器事务前承认出出事。
         assert await task_repo.get_active_run_status("task-atomic-patch") is None
         await run_repo.create(
             run_record_id="task-run-atomic-patch",
@@ -190,10 +190,10 @@ async def test_mark_stale_active_runs_preserves_queue_and_interrupts_live_run(tm
     assert sf is not None
 
     repo = ScheduledTaskRunRepository(sf)
-    # The queued and running rows live on different tasks: mark_stale_active_runs
-    # is a global sweep (no task filter), and the uq_scheduled_task_run_active
-    # partial unique index forbids two active rows on one task_id, so the pair
-    # that proves both active statuses get swept must be spread across tasks.
+    # 排队和运行行直播不同的任务: mark_stale_active_runs
+    # 是全局扫荡(没有任务过滤),而
+    # uq_scheduled_task_run_active 部分独有的索引禁止一行有两行活
+    # task_id,因此证明两个活状态被扫荡的对子必须被分散到任务之间。
     await repo.create(
         run_record_id="task-run-queued",
         task_id="task-1",
@@ -210,8 +210,8 @@ async def test_mark_stale_active_runs_preserves_queue_and_interrupts_live_run(tm
         trigger="scheduled",
         status="running",
     )
-    # A terminal row on task-1 (outside the index predicate) coexists with the
-    # active queued row and must be left untouched by the sweep.
+    # 任务1上的终端行(位于索引上游外)与
+    # 已活动排队行并存，必须被扫地而未受。
     await repo.create(
         run_record_id="task-run-success",
         task_id="task-1",
@@ -386,8 +386,8 @@ async def test_reconcile_live_launch_repairs_bookkeeping_before_releasing_claim(
         assert row["started_at"] == launched_at.isoformat()
         assert row["error"] is None
 
-        # The original launcher is now fenced because reconciliation released
-        # its short claim, but the stable row already contains all bookkeeping.
+        # 原出發器现在被围上，因为对账发布了短
+        # 篇索赔，但平稳行已经包含所有的记账。
         assert not await task_run_repo.update_status(
             "task-run-live-launch",
             status="running",
@@ -414,8 +414,8 @@ async def test_reconcile_locks_task_before_its_active_run(tmp_path):
         now = datetime.now(UTC)
 
         seed_repo = ScheduledTaskRunRepository(sf)
-        # Insert in reverse lexical order: every reconciler must still acquire
-        # task/run pairs in one deterministic global order.
+        # 以倒方语法顺序插入:每个调和器仍必须
+        # 在一个定点全球顺序中获得任务/运行对。
         for suffix in ("z", "a"):
             await task_repo.create(
                 task_id=f"task-lock-order-{suffix}",
@@ -603,11 +603,11 @@ async def test_update_status_protect_terminal_keeps_completion_result(tmp_path):
         global_max_concurrent_runs=3,
     )
     assert claimed is not None
-    # Completion hook wins the race and commits the terminal state first.
+    # 完成钩赢得比赛，并首先承诺结束状态。
     await repo.update_status("task-run-race", status="failed", run_id="run-1", error="boom", finished_at=datetime(2026, 7, 2, 1, 1, tzinfo=UTC))
-    # Late launch-path write: completion cleared the launch lease, but the
-    # matching run id proves this is the same launch and permits the missing
-    # started_at backfill without weakening fencing for another run.
+    # 后期发射-路径写法:完成后清除了发射租赁，但匹配
+    # 的跑道id证明这是同一种发射，并允许缺失
+    # started_at 回填而不会削弱另一跑道的栅栏。
     updated = await repo.update_status(
         "task-run-race",
         status="running",
@@ -692,7 +692,7 @@ async def test_cancel_stuck_once_tasks_reconciles_orphaned_running(tmp_path):
             next_run_at=None,
         )
         await repo.update(task_id, user_id="user-1", updates={"status": status})
-    # A claimed-but-not-launched once task still holds its lease: keep it.
+    # 一旦任务仍保住租约，即为启动，但声称没有启动:保留。
     await repo.create(
         task_id="task-once-leased",
         user_id="user-1",
@@ -832,9 +832,9 @@ async def test_update_after_launch_protect_terminal_keeps_hook_result(tmp_path):
         timezone="UTC",
         next_run_at=datetime(2026, 7, 2, 1, 0, tzinfo=UTC),
     )
-    # Completion hook wins the race: task finalized as failed.
+    # 完成钩赢得比赛:任务以失败而完成。
     await repo.update("task-race", user_id="user-1", updates={"status": "failed", "last_error": "boom"})
-    # Late launch-path write with protection keeps the hook's outcome.
+    # 迟到的发射路径写作保护保持了钩子的结果。
     await repo.update_after_launch(
         "task-race",
         status="running",
@@ -851,7 +851,7 @@ async def test_update_after_launch_protect_terminal_keeps_hook_result(tmp_path):
     assert task is not None
     assert task["status"] == "failed"
     assert task["last_error"] == "boom"
-    # Launch bookkeeping still recorded.
+    # 发射记账记录还在
     assert task["last_run_id"] == "run-1"
     assert task["run_count"] == 1
 
@@ -888,8 +888,8 @@ async def test_update_coerces_serialized_timestamps_it_previously_returned(tmp_p
         user_id="user-1",
         updates={
             "title": "renamed",
-            "next_run_at": created["next_run_at"],  # the string form the router passes back
-            "last_run_at": "2026-07-01T01:00:00Z",  # the other accepted spelling
+            "next_run_at": created["next_run_at"],  # 线条构成路由器的回转
+            "last_run_at": "2026-07-01T01:00:00Z",  # 其它被接受的拼写
             "lease_expires_at": "2026-07-02T01:05:00+00:00",
         },
     )
@@ -1225,7 +1225,7 @@ async def test_update_after_launch_rejects_stale_lease_owner(tmp_path, caplog):
         await close_engine()
 
 
-# --- PR1 lifecycle, limits and listing contracts ------------------------------------------
+# -- PR1 使用周期，限制和上市合同 -- --.
 
 
 async def _sql_repos(tmp_path):
@@ -1292,7 +1292,7 @@ async def test_active_run_status_for_reports_running_recurring_tasks_in_one_quer
         async with sf() as session:
             session.add_all([occurrence("r", "task-running", seq=1, status="running"), occurrence("q", "task-queued", seq=1, status="queued", accounted=False), occurrence("i", "task-idle", seq=1)])
             await session.commit()
-        # A recurring task's own status stays "enabled" while its occurrence runs.
+        # 经常性任务本身的状况在它发生时会保持"被启用".
         assert (await tasks.get("task-running", user_id="user-1"))["status"] == "enabled"
         statements = []
         sync_engine = get_engine().sync_engine
@@ -1419,8 +1419,8 @@ async def test_reactivating_clears_a_host_pause_marker_only(tmp_path, last_error
 
     _sf, tasks, _runs = await _sql_repos(tmp_path)
     try:
-        # A trial finished a task the host had paused, then a PATCH re-arms it:
-        # a later manual pause must read as a plain pause.
+        # 审判结束后， 东道主暂停了一次任务， 然后 PATCH 重新装上:
+        # 后一手动暂停必须读作一个简单的暂停。
         await create_task(tasks)
         await tasks.update("task-1", user_id="user-1", updates={"status": "completed", "last_error": last_error})
         rearmed = await tasks.update("task-1", user_id="user-1", updates={"status": "enabled", "next_run_at": datetime.now(UTC) + timedelta(days=1)}, require_mutable=True)

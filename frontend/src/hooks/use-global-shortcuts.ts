@@ -12,9 +12,9 @@ interface Shortcut {
 }
 
 /**
- * Register global keyboard shortcuts on window.
- * Shortcuts are suppressed when focus is inside an input, textarea, or
- * contentEditable element - except for Cmd+K which always fires.
+ * 在窗口上注册全局键盘快捷键。
+ * 当焦点位于输入、文本区或 contentEditable
+ * 元素内时，快捷键会被压制——但总是起火的Cmd+K除外。
  */
 export function useGlobalShortcuts(shortcuts: Shortcut[]) {
   useEffect(() => {
@@ -33,7 +33,7 @@ export function useGlobalShortcuts(shortcuts: Shortcut[]) {
           meta === shortcut.meta &&
           (shortcut.shift ?? false) === event.shiftKey
         ) {
-          // Allow Cmd+K even in inputs (standard command palette behavior)
+          // 允许 Cmd+K 甚至在输入中( 标准命令调色板行为)
           if (shortcutKey !== "k") {
             const target = event.target as HTMLElement;
             const tag = target.tagName;

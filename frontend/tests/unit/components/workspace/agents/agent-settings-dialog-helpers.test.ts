@@ -59,8 +59,8 @@ describe("parseAgentModelSettingsDraft", () => {
 
 describe("thinkingEnabledToSelection", () => {
   it("maps null/undefined to inherit so an untouched save stays a no-op", () => {
-    // Runtime default is thinking-on; a plain on/off switch seeded to false
-    // would silently disable it. Inherit keeps the persisted null intact.
+    // 默认值运行时是思考中的。一个被植入 false 的平地开
+    // 关将静静地使其失效。 继承令持续 null 保持完好无损。
     expect(thinkingEnabledToSelection(null)).toBe(INHERIT_VALUE);
     expect(thinkingEnabledToSelection(undefined)).toBe(INHERIT_VALUE);
   });
@@ -105,8 +105,8 @@ describe("resolveEffectiveModel", () => {
   ];
 
   it("resolves the default sentinel to the effective default (models[0])", () => {
-    // An agent inheriting the global default must still surface the default
-    // model's capabilities instead of hiding thinking/reasoning controls.
+    // 继承全球默认的智能体必须仍然会浮出默认
+    // 模型的能力，而不是隐藏思维/推理控制。
     expect(resolveEffectiveModel(models, DEFAULT_MODEL_VALUE)).toBe(models[0]);
   });
 

@@ -242,8 +242,8 @@ async def test_closed_on_llm_end_returns_before_touching_response_or_state():
     await journal.close()
     completion_before = journal.get_completion_data()
 
-    # A plain object has no generations attribute, so this also pins the
-    # early return ahead of response inspection.
+    # 一个平地物体没有世代属性，因此这也
+    # 将早期回回的信号钉在反应检查之前。
     journal.on_llm_end(object(), run_id=uuid4(), tags=["lead_agent"])
 
     assert journal.get_completion_data() == completion_before
@@ -449,7 +449,7 @@ class TestWriteOwnership:
                 try:
                     await never.wait()
                 except asyncio.CancelledError:
-                    # Swallow cancellation and keep the I/O "running".
+                    # 吞并取消并保留一等/O"跑".
                     await never.wait()
 
         journal = RunJournal("r-uncooperative", "t-uncooperative", UncooperativeStore(), flush_threshold=100)
@@ -479,8 +479,8 @@ class TestWriteOwnership:
 
         with pytest.raises(Exception):
             await journal.flush()
-        # The runner retries on its next flush; an ambiguous failure must not
-        # replay a batch the store already committed.
+        # 跑者在下一冲上重复。 模糊的失
+        # 败不能重放商店已经承诺的一批。
         for _ in range(2):
             with pytest.raises(Exception):
                 await journal.flush()
@@ -549,7 +549,7 @@ class TestWriteOwnership:
         with pytest.raises(asyncio.CancelledError):
             await asyncio.wait_for(flush_task, timeout=1.0)
 
-        # The owned write is still outstanding and completes exactly once.
+        # 拥有的写作仍然未完成，并且精确完成一次。
         store.finish.set()
         await asyncio.sleep(0)
         await asyncio.sleep(0)
@@ -614,7 +614,7 @@ class TestWriteOwnership:
 
         with pytest.raises(RunEventStoreNotCommittedError):
             await journal.flush()
-        # One attempt for this flush; the batch is re-buffered for a later one.
+        # 一次尝试这个冲出。批次被后一回所再缓。
         assert store.calls == 1, f"flush busy-looped on a not-committed batch: {store.calls} calls"
         assert [event["event_type"] for event in journal._buffer] == ["A"]
 
@@ -667,8 +667,8 @@ class TestWriteOwnership:
             with pytest.raises(RuntimeError, match="store unavailable"):
                 await journal.flush()
 
-        # The drain surfaces the failure to the caller; the reaper must stay quiet
-        # so the same failure is not logged twice.
+        # 排水管会向呼叫者显示失败。收割者必须保
+        # 持安静，这样同样的失败就不会被记录两次。
         assert "has an unknown outcome" not in caplog.text
 
     @pytest.mark.anyio
@@ -695,12 +695,12 @@ class TestWriteOwnership:
         store = HangingStore()
         journal = RunJournal("r-cancel-count", "t-cancel-count", store, flush_threshold=100)
         journal._put(event_type="A", category="trace", content="one")
-        journal._flush_sync()  # start the owned write before the explicit flush
+        journal._flush_sync()  # 在明确冲出前启动自有写
         await store.started.wait()
 
         flush_task = asyncio.create_task(journal.flush())
-        # flush() yields once before touching the buffer; pump until it is parked
-        # on the already-in-flight write so the cancel lands in the settle branch.
+        # 冲()在触摸缓冲之前会产生一次。 泵直到它停在已经停
+        # 放的飞行上时写上， 这样取消的地块就会在定居的分行中。
         for _ in range(20):
             await asyncio.sleep(0)
             if journal._draining_tasks:
@@ -737,7 +737,7 @@ class TestWriteOwnership:
                 try:
                     await asyncio.Event().wait()
                 except asyncio.CancelledError:
-                    # Swallow the teardown cancel and keep the "I/O" running.
+                    # 吸收清理取消信号，让正在进行的 I/O 继续运行。
                     await release.wait()
                 raise RuntimeError("late failure after the writer was abandoned")
 
@@ -788,8 +788,8 @@ class TestWriteOwnership:
                 try:
                     await asyncio.Event().wait()
                 except asyncio.CancelledError:
-                    # Swallow the teardown cancel, keep the "I/O" running, then
-                    # complete successfully once released.
+                    # 吞下"拆"取消,"一/一"
+                    # 继续运行，再一出就成功完成。
                     await release.wait()
                 return await super().put_batch(events)
 
@@ -811,8 +811,8 @@ class TestWriteOwnership:
 
         assert journal._abandoned_store_tasks == {}
         assert store.put_batch_calls == 1
-        # Observability only: the late success must not clear quarantine, replay,
-        # release successors, or make close(flush=False) report durability.
+        # 仅可观察性:后期成功不得明确隔离，重放，释放接班人，
+        # 或使(flush= False )贴近可持久性。
         assert len(journal._quarantined_batches) == 1, "late success must not clear quarantine"
         events = await store.list_events("t-late-ok", "r-late-ok")
         assert [event["event_type"] for event in events] == ["A"]
@@ -835,7 +835,7 @@ class TestWriteOwnership:
 
         with pytest.raises(asyncio.CancelledError):
             await journal.flush()
-        # UNKNOWN: no replay, and no successor may overtake it.
+        # UNKNOWN:没有重播，也没有任何接班人可以超越。
         with pytest.raises(Exception):
             await journal.flush()
         assert store.calls == 1, f"self-cancelled store write replayed {store.calls - 1} time(s)"
@@ -864,7 +864,7 @@ def _make_llm_response(content="Hello", usage=None, tool_calls=None, additional_
     msg.usage_metadata = usage
     msg.additional_kwargs = additional_kwargs or {}
     msg.name = None
-    # model_dump returns checkpoint-aligned format
+    # model_dump 返回检查站对齐格式
     msg.model_dump.return_value = {
         "content": content,
         "additional_kwargs": additional_kwargs or {},
@@ -1085,7 +1085,7 @@ class TestOperationOwnership:
         await _pump_loop()
         assert not queued_close.done(), "second close did not queue behind the lock"
 
-        # Force close preempts without taking the lock (sets _closed + _abandoned).
+        # 强制关闭先取而不用取锁(套接_closed+_abandoned.
         await journal.close(flush=False)
 
         gate_a.set()
@@ -1108,7 +1108,7 @@ class TestOperationOwnership:
         await journal.close(flush=False)
 
         assert journal._abandoned is False, "a durably closed journal must not be re-marked ABORT"
-        await journal.flush()  # stays a silent no-op, does not raise
+        await journal.flush()  # 保持安静，不提高
         events = await store.list_events("t-mono", "r-mono")
         assert [event["event_type"] for event in events] == ["A"]
 
@@ -1230,8 +1230,8 @@ class TestOperationOwnership:
 
         close_task = asyncio.create_task(journal.close(flush=False))
         try:
-            # Progress cancellation must not wait behind an unrelated event
-            # writer's bounded teardown.
+            # 进步取消不能等到无关事件
+            # 作者的被限制的被撕毁之后。
             await asyncio.wait_for(progress_cancelled.wait(), timeout=0.25)
 
             close_task.cancel("first close cancellation")
@@ -1267,9 +1267,9 @@ class TestOperationOwnership:
         await asyncio.gather(f1, f2, return_exceptions=True)
         await _pump_loop()
 
-        # Durable-safety invariants only. The exact number of definite retries
-        # (and which waiter owns them) under concurrency is still an open
-        # maintainer contract decision, so it is deliberately not asserted here.
+        # 持续安全性变化因素。 确切的并发规定的复
+        # 试次数(以及服务员拥有的)仍然是公开的
+        # 维护者合同决定，因此，在此无意中不断言。
         assert store.calls.count("A") >= 1, "A was never attempted"
         surfaced = [task for task in (f1, f2) if not task.cancelled() and task.exception() is not None]
         assert surfaced, "the not-committed failure was not surfaced to any waiter"
@@ -1322,7 +1322,7 @@ class TestLlmCallbacks:
         messages = await store.list_messages("t1")
         assert len(messages) == 1
         assert messages[0]["event_type"] == "llm.ai.response"
-        # Content is checkpoint-aligned model_dump format
+        # 内容为检查站对齐格式 model_dump
         assert messages[0]["content"]["type"] == "ai"
         assert messages[0]["content"]["content"] == "Answer"
 
@@ -1379,7 +1379,7 @@ class TestLlmCallbacks:
         j.on_llm_end(_make_llm_response("Sub answer"), run_id=run_id, parent_run_id=None, tags=["subagent:research"])
         await j.flush()
         messages = await store.list_messages("t1")
-        # subagent responses still emit llm.ai.response with category="message"
+        # 回应子智能体仍发出 llm.ai.response 类别="消息"
         assert len(messages) == 1
 
     @pytest.mark.anyio
@@ -1413,7 +1413,7 @@ class TestLlmCallbacks:
         j.on_llm_end(_make_llm_response("A", usage=usage), run_id=uuid4(), parent_run_id=None, tags=["lead_agent"])
         j.on_llm_end(_make_llm_response("B", usage=usage), run_id=uuid4(), parent_run_id=None, tags=["subagent:research"])
         j.on_llm_end(_make_llm_response("C", usage=usage), run_id=uuid4(), parent_run_id=None, tags=["middleware:summarization"])
-        # token tracking not broken by caller type
+        # 指针跟踪没有被调用者类型所打破
         assert j._total_tokens == 45
         assert j._llm_call_count == 3
 
@@ -1499,7 +1499,7 @@ class TestToolCallbacks:
         j, store = journal_setup
         j.on_tool_error(TimeoutError("timeout"), run_id=uuid4(), name="web_fetch")
         await j.flush()
-        # Base implementation does not emit tool_error — just verify no crash
+        # 基地实施没有出现 tool_error ——只需核实没有坠机
         events = await store.list_events("t1", "r1")
         assert isinstance(events, list)
 
@@ -1839,7 +1839,7 @@ class TestCustomEvents:
     async def test_on_custom_event_not_implemented(self, journal_setup):
         """RunJournal does not implement on_custom_event — no crash expected."""
         j, store = journal_setup
-        # BaseCallbackHandler.on_custom_event is a no-op by default
+        # BaseCallbackHandler. on_custom_event 默认为无操作
         j.on_custom_event("task_running", {"task_id": "t1"}, run_id=uuid4())
         await j.flush()
         events = await store.list_events("t1", "r1")
@@ -1851,12 +1851,12 @@ class TestBufferFlush:
     async def test_flush_threshold(self, journal_setup):
         j, store = journal_setup
         j._flush_threshold = 2
-        # Each on_llm_end emits 1 event
+        # 每一个 on_llm_end 都发出一个事件
         usage = {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}
         j.on_llm_end(_make_llm_response("A", usage=usage), run_id=uuid4(), parent_run_id=None, tags=["lead_agent"])
         assert len(j._buffer) == 1
         j.on_llm_end(_make_llm_response("B", usage=usage), run_id=uuid4(), parent_run_id=None, tags=["lead_agent"])
-        # At threshold the buffer should have been flushed asynchronously
+        # 临界点时，缓冲器应该同步冲出
         await asyncio.sleep(0.1)
         events = await store.list_events("t1", "r1")
         assert len(events) >= 2
@@ -2158,8 +2158,8 @@ class TestContextEvents:
         j.record_memory_context(
             content_sha256="a" * 64,
         )
-        # Goal continuations may enter the graph more than once under the same
-        # run-scoped journal; the effective frozen memory event stays singular.
+        # 目标续作可以在同一份已运行的日记下不止一次
+        # 地输入图表。实际被冻结记忆的事件保持单数。
         j.record_memory_context(
             content_sha256="a" * 64,
         )
@@ -2272,7 +2272,7 @@ class TestCallerBucketing:
         messages = await store.list_messages("t1")
         assert [m["event_type"] for m in messages] == ["llm.ai.response"]
         assert await store.count_messages("t1") == 1
-        # The run summary counts the message exactly once as well.
+        # 运行摘要同样计算了一次消息。
         assert j._msg_count == 1
 
     @pytest.mark.anyio
@@ -2840,9 +2840,9 @@ class TestProgressSnapshots:
         assert snapshots[-1]["last_ai_message"] == "First"
         assert j._pending_progress_task is None
 
-        # The journal must not keep the cancelled task (and its traceback
-        # frame) alive until cyclic GC. Dropping this last local reference
-        # should release it immediately.
+        # 日志不能让已取消的任务(及其回
+        # 溯框)一直存在到循环 GC. 放
+        # 下最后的本地引用应该立即发布。
         del pending_task
         await asyncio.sleep(0)
         assert pending_task_ref() is None
@@ -3204,9 +3204,9 @@ class TestDeliveryTracking:
     def test_callbacks_run_inline_to_serialize_parallel_mutations(self, journal_setup):
         j, _ = journal_setup
 
-        # LangChain dispatches synchronous handlers with run_inline=False via
-        # run_in_executor, allowing parallel tool callbacks to mutate one
-        # journal from different threads.
+        # LangChain 以 run_inline =
+        # False 为取用 run_in_executor 的同步处
+        # 理器，允许并行工具回调，从不同会话变换出一分分会日记。
         assert j.run_inline is True
 
     @pytest.mark.anyio
@@ -3229,9 +3229,9 @@ class TestDeliveryTracking:
                 )
             )
 
-        # This is the real LangChain async callback dispatcher. Because the
-        # journal is run_inline, each synchronous mutation completes on the
-        # event-loop thread instead of racing in executor threads.
+        # 这是真实的 LangChain async callback
+        # 调度器。 因为日记是 run_inline, 所以每个同步
+        # 突变在事件启动会话上完成， 而不是在执行器中进行比赛会话。
         await asyncio.gather(
             *(
                 ahandle_event(
@@ -3475,7 +3475,7 @@ class TestDeliveryTracking:
         from langgraph.types import Command
 
         j, store = journal_setup
-        # No _register_tool_call: attribution missing (e.g. tool_call names map miss).
+        # 编号_register_tool_call:属性缺失 e.g. tool_call 地名地图误差。
         cmd = Command(
             update={
                 "artifacts": ["/mnt/user-data/outputs/anon.txt"],

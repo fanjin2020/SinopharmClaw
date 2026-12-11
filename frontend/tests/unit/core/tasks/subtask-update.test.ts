@@ -37,16 +37,16 @@ describe("computeNextSubtask", () => {
       steps: [step(3)],
     });
 
-    // Regression for #3779 stale-closure race: next is derived from whatever
-    // `previous` is passed (the functional-update latest state), so concurrently
-    // arrived steps are kept, not clobbered by a backfill resolving late.
+    // 退赛#3779 stale-close race:下一个从任何
+    // 通过 `previous` 的(功能更新后的最新状态)中衍生
+    // 出来，所以同时到来的步骤被保留，而不是被回填解决后迟到所打乱。
     expect(next.steps?.map((s) => s.message_index)).toEqual([1, 2, 3]);
   });
 
   it("does not drop steps present only on the latest previous", () => {
-    // Simulates a backfill that fired when previous had 0 steps, but by the time
-    // it resolves the latest previous already has SSE steps 1..2. The backfill
-    // brings historical steps 1..3; the merge must retain all, not reset to [].
+    // 模拟一个在以前有0步时被发射的回填，但到解决后，最
+    // 近一个已经拥有 SSE 1.2. 步。回填带来历史
+    // 的1.3步。合并必须保留所有，而不能重置为 [].
     const latestPrevious = baseTask({ steps: [step(1), step(2)] });
 
     const { next } = computeNextSubtask(latestPrevious, {
@@ -116,9 +116,9 @@ describe("computeNextSubtask", () => {
   });
 
   it("reports changed=false when a terminal update carries identical runtime metadata", () => {
-    // The terminal ToolMessage is re-parsed on every MessageList render, so the
-    // same modelName/usage arrive again as a *new* object each time. Value-equal
-    // re-application must not be flagged as a change or the card loops forever.
+    // 终端 ToolMessage 每 MessageList 渲染一
+    // 次重新分解，所以同样的 modelName /usage每次再
+    // 次以*新*对象来到。 等值再应用不能被标为变化或卡环永远被标出。
     const previous = baseTask({
       status: "completed",
       result: "done",
@@ -178,8 +178,8 @@ describe("subtaskNotification", () => {
   });
 
   it("does nothing when a re-parsed terminal result carries unchanged metadata", () => {
-    // Regression: modelName/usage are present on every terminal re-parse, but the
-    // state did not change. Firing setTasks here is the render loop (P1).
+    // 退航: modelName /用法存在于每条终端复航区上，但状态没
+    // 有改变。 Firing setTasks 这里就是渲染回路 P1.
     expect(
       subtaskNotification(
         {

@@ -152,8 +152,8 @@ def test_atomic_write_falls_back_in_place_when_destination_is_a_mount_point(
         "mcpServers": {"github": {"enabled": True}},
         "skills": {},
     }
-    # The destination inode must survive: replacing it is exactly what the
-    # kernel refused, and a mount point that got unlinked would break the mount.
+    # 目的地inode必须活下来:替换它正是内
+    # 核拒绝的，一个被解链接的上架点会打破上架。
     assert config_path.stat().st_ino == original_inode
     assert _temporary_files_for(config_path) == []
 

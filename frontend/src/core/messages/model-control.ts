@@ -1,6 +1,6 @@
 import type { Message } from "@langchain/langgraph-sdk";
 
-/** Presentation only. This metadata never authorizes a model or an action. */
+/** 仅演示。 此元数据绝不授权一个模型或动作。 */
 export function modelControlDisplayText(message: Message): string | null {
   if (message.type !== "human") return null;
   if (typeof message.content !== "string" && !Array.isArray(message.content))
@@ -26,7 +26,7 @@ export function modelControlDisplayText(message: Message): string | null {
                 : "",
           )
           .join("");
-  // Edited/replayed content must never display an earlier control statement.
+  // 编辑/重放的内容决不能显示更早的控制语句。
   return content.trim() === data.execution_text.trim()
     ? data.original_text
     : null;

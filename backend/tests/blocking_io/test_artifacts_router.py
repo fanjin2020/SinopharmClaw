@@ -47,19 +47,19 @@ from deerflow.storage import BlobRef
 
 pytestmark = pytest.mark.asyncio
 
-# The undecorated coroutine (``require_permission`` uses ``functools.wraps``).
+# 未装饰的皮层 ``require_permission`` 使用 ``functools.wraps``.
 _get_artifact = get_artifact.__wrapped__
 _update_artifact = update_artifact.__wrapped__
 
 
 async def _seed(tmp_path: Path, monkeypatch, thread_id: str, virtual_path: str) -> Path:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    # Rebuild cached Paths against the tmp home so the artifact resolves under it.
+    # 重建缓存路径与tmp家相对， 使产物解决在它下面。
     import deerflow.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
-    # Test-side path resolution also touches the filesystem (`.resolve()`); offload
-    # it so this seeding helper doesn't itself trip the gate.
+    # 测试侧路径分辨率也触及文件系统 `.resolve()`;
+    # 卸下后，这个种子帮助器不会自己出动出闸。
     target = await asyncio.to_thread(resolve_thread_virtual_path, thread_id, virtual_path)
     await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
     return target
@@ -81,14 +81,14 @@ async def test_get_artifact_text_does_not_block_event_loop(tmp_path: Path, monke
 async def test_get_artifact_binary_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     vpath = "mnt/user-data/outputs/blob.bin"
     target = await _seed(tmp_path, monkeypatch, "t1", vpath)
-    payload = b"\x00\x01\x02PNGDATA"  # null byte -> binary branch (inline FileResponse)
+    payload = b"\x00\x01\x02PNGDATA"  # null 字节 - > 二进制分支(内含 FileResponse ).
     await asyncio.to_thread(target.write_bytes, payload)
 
     resp = await _get_artifact("t1", vpath, request=None, download=False)
 
-    # Binary artifacts are streamed via FileResponse (so browsers can issue
-    # byte-Range requests) instead of being read into memory up front, so the
-    # file bytes are only touched later during ASGI send, never here.
+    # 二进制产物由流经 FileResponse (使浏览器
+    # 可以发出字节-行距请求)而不是被读入记忆前部，因此文
+    # 件字节只在后期 ASGI 发出时被触摸到，从此不在此。
     assert isinstance(resp, FileResponse)
     assert resp.status_code == 200
     assert Path(resp.path) == target
@@ -164,7 +164,7 @@ async def test_shared_image_blob_cold_mime_lookup_does_not_block(tmp_path, monke
     ref = BlobRef(sha256=hashlib.sha256(payload).hexdigest(), size=len(payload), kind="viewed-image", content_type="image/png")
     mime_file = tmp_path / "mime.types"
     await asyncio.to_thread(mime_file.write_text, "image/png png\n", encoding="utf-8")
-    # Restore all globals replaced by init(), not just its lazy-init flag.
+    # 恢复所有被init()所取代的全局性， 而不仅仅是它的懒惰- init 旗帜。
     for name in ("suffix_map", "encodings_map", "types_map", "common_types"):
         monkeypatch.setattr(mimetypes, name, getattr(mimetypes, name))
     monkeypatch.setattr(mimetypes, "inited", False)

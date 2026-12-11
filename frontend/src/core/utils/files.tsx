@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 const extensionMap: Record<string, string> = {
-  // Text
+  // 文本
   txt: "text",
   csv: "csv",
   tsv: "tsv",
@@ -78,13 +78,13 @@ const extensionMap: Record<string, string> = {
   // PHP
   php: "php",
 
-  // Shell/Bash
+  // 贝壳/贝斯
   sh: "bash",
   bash: "bash",
   zsh: "zsh",
   fish: "fish",
 
-  // Config & Data
+  // 配置数据( D)
   json: "json",
   jsonc: "jsonc",
   json5: "json5",
@@ -95,7 +95,7 @@ const extensionMap: Record<string, string> = {
   ini: "ini",
   env: "dotenv",
 
-  // Markdown & Docs
+  // 标记下行脚( D)
   md: "markdown",
   mdx: "mdx",
   rst: "rst",
@@ -103,7 +103,7 @@ const extensionMap: Record<string, string> = {
   // SQL
   sql: "sql",
 
-  // Other languages
+  // 其他语文
   swift: "swift",
   dart: "dart",
   lua: "lua",
@@ -126,7 +126,7 @@ const extensionMap: Record<string, string> = {
   tfvars: "terraform",
   hcl: "hcl",
 
-  // Build & Config
+  // 构建配置( C)
   makefile: "makefile",
   cmake: "cmake",
   gradle: "groovy",

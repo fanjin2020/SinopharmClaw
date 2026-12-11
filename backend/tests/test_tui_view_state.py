@@ -83,8 +83,8 @@ def test_tool_result_with_error_marks_error_status():
 
 
 def test_tool_result_without_prior_started_creates_a_completed_row():
-    # Defensive: if the tool_started chunks were skipped/missed, a tool result
-    # should still surface as a completed card rather than vanish.
+    # 防御:如果 tool_started 块被跳出/
+    # 漏出，则工具结果块仍应作为已填好卡片出场而消失。
     state = initial_state()
     state = reduce(state, ToolResult(tool_call_id="ghost", content="x", is_error=False, tool_name="bash"))
     tools = [r for r in state.rows if r.kind == "tool"]
@@ -97,9 +97,9 @@ def test_tool_result_without_call_id_is_ignored():
     assert state.rows == ()
 
 
-# --- streaming: DeerFlowClient.stream emits only incremental text per id
-# (no re-sends, replayed turns or cumulative snapshots), and partial
-# tool-call chunks. The reducer appends text and de-duplicates tool cards. ---
+# ---流线化: DeerFlowClient.流线化只释放
+# 出每个ID的增量文本(没有重发，重播转折或累积快照)和部
+# 分工具调用块。 减员后会添加文本并去复制工具卡。 -- -
 
 
 def test_assistant_delta_repeating_the_accumulated_text_appends():
@@ -125,7 +125,7 @@ def test_streaming_id_tracks_the_message_receiving_deltas_this_turn():
     assert state.streaming_id is None
 
     state = reduce(state, RunStarted())
-    assert state.streaming_id is None  # new turn: nothing actively streaming yet
+    assert state.streaming_id is None  # 新转弯: 还没有积极流出
     state = reduce(state, AssistantDelta(id="m2", text="new content"))
     assert state.streaming_id == "m2"
 
@@ -206,14 +206,14 @@ def test_clear_rows_preserves_title_and_resets_streaming_tracking():
 def test_reduce_is_pure_does_not_mutate_input_state():
     state = reduce(initial_state(), UserSubmitted("first"))
     before_len = len(state.rows)
-    # Reducing again must not mutate the previous state object.
+    # 重新减小时， 绝不能改变先前的状态对象。
     _ = reduce(state, UserSubmitted("second"))
     assert len(state.rows) == before_len
 
 
 # ---------------------------------------------------------------------------
-# Deltas are appended verbatim on both the id-keyed and anonymous paths, even
-# when one repeats, extends or prefixes the accumulated text.
+# 三角洲在id键和匿名路径上都逐字附上，
+# 即使有人重复，扩展或前缀了所累积的文本。
 # ---------------------------------------------------------------------------
 
 
@@ -245,13 +245,13 @@ def test_assistant_deltas_accumulate_verbatim(message_id, chunks):
 
 
 # ---------------------------------------------------------------------------
-# Empty/missing-id assistant deltas: some providers/paths never stamp
-# per-chunk ids (runtime._as_str coerces a missing id to ""). Matching by id
-# like the normal path would fold EVERY id-less turn into whichever id-less
-# row happened to exist first, since "" is shared across turns -- unlike a
-# genuine id. These pin the fix: an empty id always keys off the CURRENT
-# turn (never a stale row from an earlier turn), while still coalescing
-# multiple id-less chunks that legitimately arrive within one turn.
+# 空/ 缺失- 助理 Dertas: 一些提供者/ 路径从未在每通卡的ID上盖
+# 章( )runtime._as_str 强制将缺失的 ID 改为“ “ ”。
+# 通过 id 匹配， 类似普通路径折叠 EVERY id-len 转换为哪
+# 个id-len line 恰好先存在， 因为“ “ ” 是跨转弯共享的， 不
+# 像一个真 id。 这些钉入固定 : 一个空的 id 总是按出 CURRENT
+# 转弯(从不曾从更早的转弯中划出一行),同时仍然将多
+# 个无ID的块合在一起，这些块合法地在一个转弯内到达。
 # ---------------------------------------------------------------------------
 
 
@@ -267,8 +267,8 @@ def test_assistant_delta_empty_id_starts_new_row_per_turn_not_merged_with_prior_
     state = reduce(state, RunEnded())
 
     assistants = [r for r in state.rows if r.kind == "assistant"]
-    # Pre-fix: both turns share id="" so the second folds into the first via
-    # the whole-transcript id scan, losing "First turn answer." entirely.
+    # 前缀:两个都转出share id=",因此第二个折叠到第
+    # 一个通过全通刻本的id扫描，完全失去"第一个转出答案".
     assert len(assistants) == 2
     assert assistants[0].text == "First turn answer."
     assert assistants[1].text == "Second turn answer."

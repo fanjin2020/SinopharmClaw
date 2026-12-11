@@ -274,7 +274,7 @@ async def test_owner_gc_failure_does_not_block_host_or_healthy_owner(durable, tm
         if failure == "lock-directory":
             root = get_skill_projection_paths(storage_factory(owners[0])).custom.parent
             lock_path = root.parent / f".{root.name}.projection.lock"
-            # During maintenance an earlier successful acquire made a file.
+            # 在维护期间，较早成功的购置案就立了案。
             if lock_path.is_file():
                 lock_path.unlink()
             lock_path.mkdir(parents=True)
@@ -290,7 +290,7 @@ async def test_owner_gc_failure_does_not_block_host_or_healthy_owner(durable, tm
 
             monkeypatch.setattr(recovery_module, "skill_projection_read_lock", blocked_lock)
 
-    # No enabled plugin: persisted host state alone must remain recoverable.
+    # 没有启用的插件: 仅持续的主机状态必须保持可恢复。
     host = HostCapabilities(config(database), RunRepository(sf), DbRunEventStore(sf), root=tmp_path, storage_factory=storage_factory)
     try:
         if phase == "startup":

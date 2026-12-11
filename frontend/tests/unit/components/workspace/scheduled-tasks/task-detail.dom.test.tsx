@@ -129,7 +129,7 @@ function renderDetail(
     toolEnabled = true,
     createBlocked = false,
   }: {
-    /** One history, or the page at each offset. */
+    /** 历史，或每页页相冲。 */
     runs?: ScheduledTaskRun[] | ((offset: number) => ScheduledTaskRun[]);
     locale?: "en-US" | "zh-CN";
     toolEnabled?: boolean;
@@ -294,9 +294,9 @@ describe("TaskDetail", () => {
   });
 
   test("Chinese copy keeps a space between an interpolated time and the words after it (live take)", async () => {
-    // Recorded live: run 2 (16:48 Asia/Shanghai) found the list done and the
-    // agent paused the task; run 1 led in with "…未完成：" and a list.
-    // An interval task reads in the viewer's zone, so pin it to the take's.
+    // 录音直播:跑出2 (16:48 Asia/上海) 发现名
+    // 单完成，智能体暂停任务。跑出1个以".Q:"和一榜入围。
+    // 间隔任务读取在取景者区域，所以把它钉入取取取。
     const browserOptions = Intl.DateTimeFormat().resolvedOptions();
     const viewerZone = rs
       .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
@@ -314,7 +314,7 @@ describe("TaskDetail", () => {
       const stops = screen.getByTestId("scheduled-task-stops-when").textContent;
       expect(stops).toMatch(/✓ 已于(今天|昨天|\d+月\d+日) 16:48 满足$/);
       for (const text of [notice.textContent, stops]) {
-        // No time runs straight into the Chinese after it ("16:48满足").
+        // 之后没有时间会直接进入中国人("16:48").
         expect(text).not.toMatch(/\d{2}:\d{2}[一-龥]/);
       }
       const detail = screen.getByTestId("scheduled-task-detail");
@@ -419,7 +419,7 @@ describe("TaskDetail", () => {
     expect(detail.textContent).toContain("在已有对话中运行");
     expect(detail.textContent).toContain("试运行");
     expect(detail.textContent).toContain("运行中出错");
-    // The raw error sits only inside the closed "Details" disclosure.
+    // 生出的错误只停留在已关闭"细节"的披露内。
     const details = within(detail).getByText("详细信息").closest("details");
     expect(details?.open).toBe(false);
     const visible = Array.from(detail.querySelectorAll("details")).reduce(
@@ -431,8 +431,8 @@ describe("TaskDetail", () => {
   });
 
   test("a prompt that wraps past two lines gets Show all, measured not guessed", async () => {
-    // jsdom has no layout: give the clamped prompt the heights a 375 px
-    // column produces for a 120-character prompt (three lines, two shown).
+    // jsdom没有布局:给被夹住的快取出375个px
+    // 列为120个字符的快取而出(三行，显示出两行).
     const prompt =
       "Read release-checklist.md and list every unchecked item, with its owner and due date, for the team.";
     expect(prompt.length).toBeLessThan(180);
@@ -513,8 +513,8 @@ describe("TaskDetail", () => {
   });
 
   test("an older history page never moves the pause notice to an earlier stop or miss", async () => {
-    // Page 1 is the latest 50 runs plus one; page 2 holds an earlier stop
-    // and an earlier miss, neither of which made the current pause.
+    // 第1页是最新的50行+一行。第2页持更早
+    // 的站点和更早的错，两者都未能使当前暂停。
     const latest = [
       run({
         id: "task-run-current0000000000",
@@ -564,18 +564,18 @@ describe("TaskDetail", () => {
         ).not.toBeNull(),
       );
       const before = notice.textContent;
-      // The notice shares the latest page's request.
+      // 通知中同意最新页面的要求。
       expect(
         fetchRuns.mock.calls.filter(([, options]) => options.offset === 0),
       ).toHaveLength(1);
       fireEvent.click(screen.getByRole("button", { name: "Older runs" }));
       await screen.findByText("An earlier miss");
-      // The notice still reads the latest page: same words, same run.
+      // 通知还读取了最新一页:同字同跑。
       expect(notice.textContent).toBe(before);
       expect(notice.querySelector('a[href*="thread-current"]')).not.toBeNull();
       expect(notice.querySelector('a[href*="thread-old"]')).toBeNull();
-      // An older page does not refresh, not even the latest page behind the
-      // notice: reconnecting or refocusing fetches nothing.
+      // 旧的页面不会刷新，甚至不会更新通知后的最新页
+      // 面:重新连接或重新调整重点不会获取任何东西。
       window.dispatchEvent(new Event("offline"));
       window.dispatchEvent(new Event("online"));
       document.dispatchEvent(new Event("visibilitychange"));

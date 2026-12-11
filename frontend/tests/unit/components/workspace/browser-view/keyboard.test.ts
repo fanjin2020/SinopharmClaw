@@ -85,7 +85,7 @@ describe("decideBrowserKeyInput", () => {
   });
 
   it("does not forward while an IME composition is active", () => {
-    // A CJK candidate confirmed with Enter must not submit the remote page.
+    // A CJK 候选人与Enter确认不得提交远程页面。
     expect(
       decideBrowserKeyInput(ctx({ key: "Enter", composing: true })),
     ).toBeNull();

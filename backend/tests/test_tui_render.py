@@ -49,7 +49,7 @@ def test_finalized_assistant_renders_markdown():
     state = initial_state()
     state = reduce(state, AssistantDelta(id="m1", text="**bold** text\n\n## A Heading\n\n- item one"))
     out = _render_to_text(render_transcript(state))
-    # Markdown is rendered: the syntax markers are consumed, the content remains.
+    # Markdown被渲染出:语法标记被消耗，内容被保留。
     assert "bold" in out
     assert "**bold**" not in out
     assert "A Heading" in out
@@ -62,22 +62,22 @@ def test_actively_streaming_assistant_stays_plain():
     state = reduce(state, RunStarted())
     state = reduce(state, AssistantDelta(id="m1", text="**partial heading ##"))
     out = _render_to_text(render_transcript(state))
-    # The streaming row must NOT be markdown-rendered (avoids reflow jumpiness).
+    # 流行 NOT 必须被标记下-降(避免回流跳跃).
     assert "**partial heading ##" in out
 
 
 def test_prior_message_stays_markdown_when_a_followup_run_starts():
-    # Regression: sending a follow-up must NOT revert a finalized markdown answer
-    # to raw text. Between RunStarted and the new answer's first delta, the
-    # previous answer is the last assistant row — it must still render as Markdown.
+    # 倒退:必须发出后续信息 NOT 返回对原始文本的最终标记下
+    # 解答。 RunStarted 而新答案的第一个三角洲，前
+    # 一个答案是最后一个助手行——它必须仍然被渲染为"马克下".
     state = initial_state()
     state = reduce(state, AssistantDelta(id="m1", text="**bold answer**"))
     state = reduce(state, RunEnded())
     state = reduce(state, UserSubmitted("follow up"))
-    state = reduce(state, RunStarted())  # no new answer yet
+    state = reduce(state, RunStarted())  # 还没有新答案
 
     out = _render_to_text(render_transcript(state))
-    assert "**bold answer**" not in out  # still Markdown-rendered
+    assert "**bold answer**" not in out  # 仍然被击落
     assert "bold answer" in out
 
 
@@ -89,8 +89,8 @@ def test_only_the_actively_streaming_message_is_plain():
     state = reduce(state, AssistantDelta(id="m2", text="**streaming now"))
 
     out = _render_to_text(render_transcript(state))
-    assert "**streaming now" in out  # active m2 stays plain
-    assert "**done**" not in out  # finalized m1 stays Markdown
+    assert "**streaming now" in out  # 活动 m2 保持平整
+    assert "**done**" not in out  # 最终确定 m1 保持平地
     assert "done" in out
 
 

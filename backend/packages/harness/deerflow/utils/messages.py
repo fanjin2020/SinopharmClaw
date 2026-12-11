@@ -9,21 +9,21 @@ from langchain_core.messages import HumanMessage
 ORIGINAL_USER_CONTENT_KEY = "original_user_content"
 SUMMARY_MESSAGE_NAME = "summary"
 
-#: Server-owned mark the Gateway stamps on an untrusted caller's message when it
-#: carries a framework marker (``hide_from_ui``, a ``summary`` name) that would
-#: otherwise make the input guardrail skip it.  The marker keeps doing its
-#: presentation job — those messages stay hidden from the transcript — while this
-#: tells :func:`requires_input_sanitization` the content still came from outside
-#: the trust boundary.  Stripping the marker instead would unhide three
-#: legitimate frontend senders (quoted context, sidecar context, agent save).
+#:服务器拥有的邮票在无信的来电留言上标出网关，当它: 带有框架标记
+#``hide_from_ui``, a ``summary``
+#名，否则会让输入的守护栏跳过它。 标记会继续做:演示任务——这些
+#留言会隐藏在记录稿中，而这个: 告诉: func:
+#`requires_input_sanitization` 内容仍然来自外部。
+#: 信任边界。 取出标记会解开三个: 合法的前端发送
+#者( 引用上下文， 侧车服务上下文， 智能体保存)。
 UNTRUSTED_INPUT_KEY = "untrusted_input"
 
-#: Suffix ``DynamicContextMiddleware``'s ID-swap gives the real user message; the
-#: reminder SystemMessage takes the original id so ``add_messages`` can replace it
-#: in place.  It lives here rather than beside the middleware because the message
-#: identity rule in ``deerflow.runtime.events.message_identity`` needs it too, and
-#: importing the middleware from there closes a cycle
-#: (middleware -> deerflow.runtime -> worker -> events -> middleware).
+#:后缀 ``DynamicContextMiddleware`` 's ID - swap
+#给出了真实的用户信息。: remind SystemMessage 取了原始的id,
+#所以 ``add_messages`` 可以替换它: 已就位。 它住在这里而不是中件软件
+#旁边， 因为消息: 身份规则 in ``deerflow.runtime.events.message_identity``
+#中件也需要它， 并且: 从中件导入会关闭一个周期。
+#: (中件- > deerflow.runtime - > 工人- > 事件- > 中件).
 INJECTED_USER_MESSAGE_ID_SUFFIX = "__user"
 
 
@@ -44,9 +44,9 @@ def strip_injected_user_message_id_suffix(message_id: str | None) -> str | None:
 def message_content_to_text(content: Any) -> str:
     """Extract text from LangChain message content shapes."""
     if content is None:
-        # ``str(None)`` is the truthy literal ``"None"``, so a content-less message
-        # would survive every downstream ``text if text else ...`` fallback and be
-        # reported as a real answer.
+        # ``str(None)`` 是真言 ``"None"``,
+        # 所以一个无内容的信息会活到每个下游
+        # ``text if text else...`` 回退，并被报告为真实的答案。
         return ""
     if isinstance(content, str):
         return content
@@ -160,10 +160,10 @@ def restore_original_human_message(message: HumanMessage) -> HumanMessage:
 
     return message.model_copy(
         update={
-            # Pydantic deep-copies the original model for ``deep=True``, but
-            # applies values supplied through ``update`` without copying them.
-            # Keep the persisted/UI copy fully isolated from the model-facing
-            # message, including nested image/file blocks and metadata.
+            # Pydantic 深复制了 ``deep=True`` 的原
+            # 型，但应用了通过 ``update`` 提供的数值而未复制。
+            # 将持续/ UI 副本完全从模型显示的信息
+            # 中隔离出，包括嵌入式图像/文件块和元数据。
             "content": deepcopy(restored_content),
             "additional_kwargs": deepcopy(additional_kwargs),
         },

@@ -34,9 +34,9 @@ def mounted_search(tmp_path, monkeypatch):
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
     from deerflow.sandbox.tools import _get_custom_mounts
 
-    # Tests often run after app initialization has cached mounts from the host
-    # config. This sandbox uses a different config, so resolve its mount from
-    # the fixture config instead of reusing that process-wide snapshot.
+    # 测试通常在应用程序初始化后从主机配置中缓存挂载。
+    # 此沙箱使用不同的配置， 所以从配置测试夹
+    # 具中解析它的挂载， 而不是重用该全过程的快照。
     monkeypatch.setattr(_get_custom_mounts, "_cached", None, raising=False)
     provider = LocalSandboxProvider()
     sandbox = provider.get(provider.acquire(None))
@@ -222,7 +222,7 @@ def test_grep_still_excludes_binary_and_glob_filtered_files(search_file):
 @pytest.mark.parametrize("pattern, expected", [("needle", "Found 1 matches"), ("absent", "No matches found")])
 def test_grep_skips_real_socket_and_searches_regular_files(search_file, monkeypatch, pattern, expected):
     target, invoke = search_file
-    # Bind a short relative path to stay within Unix socket path length limits.
+    # 绑定一条短的相对路径， 以停留在 Unix 套接字路径长度限制之内。
     monkeypatch.chdir(target.parent)
     with socket.socket(socket.AF_UNIX) as server:
         server.bind("service.sock")

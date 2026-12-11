@@ -91,7 +91,7 @@ async def test_full_busy_pool_rejects_new_scope_without_closing_active_call(cont
             await pool.get_session("server", "replacement", {})
         assert not pool._inflight
         assert len(pool._entries) == 1
-        # Reusing an existing busy session does not require a new slot.
+        # 重用一个现有的繁忙会话不需要新的时间档。
         assert await pool.get_session("server", "active", {}) is active
         assert not active.closed.is_set()
         active.release.set()
@@ -213,7 +213,7 @@ async def test_promotion_rechecks_busy_sessions_after_initialization(controlled_
         running = asyncio.create_task(call(active, pool, "active"))
         await asyncio.wait_for(active.started.wait(), 1)
         idle = await pool.get_session("server", "idle", {}) if with_idle else None
-        # Join the already-admitted creation even though the registry is now full.
+        # 加入已经获得许可的创建， 即使登记已经满了。
         joined = asyncio.Event()
 
         async def join():

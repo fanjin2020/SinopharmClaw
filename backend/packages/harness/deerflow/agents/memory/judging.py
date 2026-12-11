@@ -114,9 +114,9 @@ class AnswerCache:
             return None
         verdict, expires_at = entry
         if expires_at <= time.monotonic():
-            # pop(): the memory queue's Timer thread and an executor-thread flush
-            # can reach the same expired key, and a bare ``del`` would raise where
-            # this must simply be a miss.
+            # pop (): 记忆队列的Timer 会话和执行
+            # 器- 线程冲出可以到达相同的已过期键， 赤色
+            # ``del`` 将提高这个必须只是误入一个位置。
             self._entries.pop(key, None)
             return None
         return verdict

@@ -191,12 +191,12 @@ def test_missing_probe_api_still_attempts_node_extraction(monkeypatch):
 
 def test_article_to_message_with_images():
     """Article.to_message should handle articles containing images without AttributeError."""
-    # Absolute image URL without source url
+    # 绝对图像 URL, 不含源代码 URL
     art_abs = Article("Test Image", '<img src="https://example.com/pic.png">')
     msg_abs = art_abs.to_message()
     assert any(block.get("type") == "image_url" and block["image_url"]["url"] == "https://example.com/pic.png" for block in msg_abs)
 
-    # Relative image URL with source url
+    # 相对图像 URL 有源 URL
     art_rel = Article("Test Relative Image", '<img src="/assets/pic.png">', url="https://example.com/base/")
     msg_rel = art_rel.to_message()
     assert any(block.get("type") == "image_url" and block["image_url"]["url"] == "https://example.com/assets/pic.png" for block in msg_rel)

@@ -27,7 +27,7 @@ def test_serve_script_parses_skip_frontend_build_flag() -> None:
 def test_prod_default_still_builds_via_preview() -> None:
     serve = SERVE_SH.read_text(encoding="utf-8")
 
-    # Verify the control-flow: skip flag -> `run start`, otherwise -> `run preview`.
+    # 校验控制流程: 跳过旗子 - > `run start`,否则 - > `run preview`.
     assert re.search(
         r"elif\s+\$SKIP_FRONTEND_BUILD;\s+then.*?FRONTEND_CMD=.*?run start.*?\nelse\n\s*FRONTEND_CMD=.*?run preview",
         serve,

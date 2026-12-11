@@ -21,11 +21,11 @@ export default async function AuthLayout({
 
   switch (result.tag) {
     case "authenticated":
-    // Signed-in sessions render the page instead of redirecting here. Layouts
-    // cannot read searchParams, so a redirect from this layout would always
-    // drop `next`, and the post-SSO /auth/callback?next=… arrives with the
-    // fresh session cookie. Each page sends a signed-in user on: login and
-    // the callback to the validated `next`, setup to the workspace.
+    // 已签名的会话使页面不在此重定向。 布局无法读取
+    // searchParams, 因此从此布局重定向总是会下降
+    // `next`, 后 SSO /auth/callback?
+    // next=... 到达时会话新饼干。 每页都会发送一个已
+    // 签名的用户到已验证的 `next` 上， 设置到工作区。
     case "needs_setup":
       content = (
         <AuthProvider initialUser={result.user}>{children}</AuthProvider>
@@ -36,12 +36,12 @@ export default async function AuthLayout({
       content = <AuthProvider initialUser={null}>{children}</AuthProvider>;
       break;
     case "account_disabled":
-      // Direct /login visits with a suspended session: the SSR verdict is
-      // the only place the reason is known (password login deliberately
-      // answers generically), so hand it to the page through context
-      // instead of discarding it. Layouts cannot read searchParams, so a
-      // param-guarded redirect is not available here either — and an
-      // unconditional redirect to the same login URL would loop.
+      // 直接访问 /login,但暂停会议: SSR
+      // 判决是唯一知道原因的地方(密码登录故意一
+      // 般回答),所以通过上下文将其转到页面上，而
+      // 不是丢弃。布局不能读取 searchParams,
+      // 因此这里也没有一个参数保护的重定向。
+      // 无条件重定向到同一个登录 URL 会循环。
       content = (
         <AuthProvider initialUser={null}>
           <AuthDisabledContext.Provider value={true}>
@@ -51,9 +51,9 @@ export default async function AuthLayout({
       );
       break;
     case "gateway_unavailable":
-      // Auth pages have no banner of their own, so render one here. The
-      // fallback's AuthProvider replaces the bare-HTML branch that
-      // previously locked users out without any logout/retry capability.
+      // 认证页没有自己的旗帜，所以请在这里制作一个。 回退'
+      // s AuthProvider 替换赤色的 -HTML
+      // 分支，以前将用户锁出，而没有任何登录/重试能力。
       content = (
         <GatewayOfflineFallback renderBanner>
           <div className="flex h-screen flex-col items-center justify-center gap-4">

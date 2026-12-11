@@ -19,7 +19,7 @@ else
 fi
 echo ""
 
-# Check the .env file
+# 检查.env 文件
 if [ ! -f ".env" ]; then
     echo ".env does not exist. Copying it from the example..."
     if [ -f ".env.example" ]; then
@@ -33,17 +33,17 @@ else
 fi
 echo ""
 
-# Check dependencies
+# 检查依赖性
 echo "Checking dependencies..."
 make check
 echo ""
 
-# Install dependencies
+# 安装依赖关系
 echo "Installing dependencies..."
 make install
 echo ""
 
-# Start services
+# 启动服务
 echo "Starting services (background mode)..."
 make dev-daemon
 echo ""

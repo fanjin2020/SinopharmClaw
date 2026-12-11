@@ -165,8 +165,8 @@ function mount(root, context) {
       const content=JSON.stringify({...source,args:value});
       if(pendingRequest?.content!==content)pendingRequest={content,id:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};
       const result=await call('launch',{request_id:pendingRequest.id,...source,args:value});
-      // Keep the identity for unchanged input, including after accepted-launch
-      // refresh failures. Refresh retries must never submit another launch.
+      // 保留身份以进行不变的输入， 包括接受发射的
+      // 刷新失败后。 刷新重试绝不能提交另一发射。
       selected=result.run_id;generation++;clearTimeout(timer);await inspectAccepted(result.run_id);
     }catch(e){if(!disposed)notice.textContent=e.message;}finally{submit.disabled=definitionBlocked;}
   };

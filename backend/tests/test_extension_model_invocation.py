@@ -448,7 +448,7 @@ async def test_provider_cancellation_is_normalized_and_releases_capacity(host, s
             try:
                 await asyncio.sleep(0)
             except asyncio.CancelledError:
-                pass  # A previously handled request must not mask provider failure.
+                pass  # 以前处理的请求不能掩盖提供方失败。
         with pytest.raises(ModelInvocationFailed, match="provider cancelled") as error:
             await invoker.invoke(request())
         assert error.value.__cause__ is None
@@ -538,7 +538,7 @@ async def test_validation_deadline_does_not_block_event_loop(host, monkeypatch, 
                     await asyncio.sleep(0.01)
             if exit_kind == "cancel":
                 task.cancel()
-                # Repeated cancellation must not abandon the child cleanup.
+                # 屡次取消不得放弃儿童清理。
                 asyncio.get_running_loop().call_later(0.01, task.cancel)
             else:
                 invoker.close()

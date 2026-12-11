@@ -58,14 +58,14 @@ Identify the project fundamentals:
 Use sandbox tools to explore the codebase:
 
 ```bash
-# Get directory structure
+# 获取目录结构
 ls /mnt/user-data/uploads/project-dir/
 
-# Read key files
+# 读取密钥文件
 read_file /mnt/user-data/uploads/project-dir/package.json
 read_file /mnt/user-data/uploads/project-dir/pyproject.toml
 
-# Search for public API surfaces
+# 搜索公众 API 表面
 grep -r "export " /mnt/user-data/uploads/project-dir/src/
 grep -r "def " /mnt/user-data/uploads/project-dir/src/ --include="*.py"
 grep -r "func " /mnt/user-data/uploads/project-dir/ --include="*.go"
@@ -299,15 +299,15 @@ def process_data(input_path: str, options: dict | None = None) -> ProcessResult:
 **TypeScript (JSDoc / TSDoc)**:
 ```typescript
 /**
- * Fetches user data from the API and transforms it for display.
+ * 从 API 获取用户数据并进行转换以显示。
  *
- * @param userId - The unique identifier of the user
- * @param options - Configuration options for the fetch operation
- * @param options.includeProfile - Whether to include the full profile. Defaults to `false`.
- * @param options.cache - Cache duration in seconds. Set to `0` to disable.
- * @returns The transformed user data ready for rendering
- * @throws {NotFoundError} When the user ID does not exist
- * @throws {NetworkError} When the API is unreachable
+ * @param userId - 用户独有的标识符
+ * @param options - 获取操作的配置选项
+ * @param options.includeProfile - 是否包含完整配置文件。 默认为 `false`。
+ * @param options.cache - 缓存持续时间以秒计。 设定为 `0` 以禁用。
+ * @returns 已转换的用户数据已准备好渲染
+ * @throws {NotFoundError} When 用户 ID 不存在
+ * @throws {NetworkError} When 无法到达的 API
  *
  * @example
  * ```ts

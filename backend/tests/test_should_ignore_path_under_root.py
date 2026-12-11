@@ -19,7 +19,7 @@ from deerflow.sandbox.search import should_ignore_path, should_ignore_path_under
 def test_ignored_root_keeps_its_contents() -> None:
     """`glob build/**` must not come back empty just because the root is named ``build``."""
     path = "/data/build/app.js"
-    assert should_ignore_path(path) is True  # what the old absolute check did
+    assert should_ignore_path(path) is True  # 旧的绝对支票做了什么
     assert should_ignore_path_under_root(path, "/data/build") is False
 
 

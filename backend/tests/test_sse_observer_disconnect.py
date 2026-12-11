@@ -300,12 +300,12 @@ def test_join_routes_wire_sse_consumer_as_observers():
     from app.gateway.routers import thread_runs
 
     thread_runs_source = inspect.getsource(thread_runs)
-    # join_run + the shared existing-run stream implementation
+    # join_run +共享现有流执行
     assert thread_runs_source.count("sse_consumer(bridge, record, request, run_mgr, apply_on_disconnect=False)") == 2
-    # stream_run — creating retry opts into missing-stream gap; first create does not
+    # stream_run — 创建复试选项以进入缺失相流缺口。 第一种创建不
     assert "emit_gap_on_missing_stream=record.idempotency_reused" in thread_runs_source
 
     runs_source = inspect.getsource(runs_router)
-    # stateless create-and-stream — creator on_disconnect policy, not the retry gap
+    # 无国籍的创造和流——创造者 on_disconnect 政策，而不是重试的漏洞
     assert "sse_consumer(bridge, record, request, run_mgr, apply_on_disconnect=False)" not in runs_source
     assert "emit_gap_on_missing_stream" not in runs_source

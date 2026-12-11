@@ -6,8 +6,8 @@ from deerflow.scheduler.stop_rule import MAX_STOP_CONDITION_CHARS, STOP_RULE_NO_
 
 
 def test_prefixes_are_pinned():
-    # Model-facing text owned by the backend. Changing it is a deliberate,
-    # reviewed edit; no stored row contains it, so no migration is needed.
+    # 后端拥有的模型化文本。 修改它是一个经过审查的
+    # 刻意编辑。 没有存储行包含它， 因此不需要迁移。
     assert STOP_RULE_PREFIX == "Stop rule from the user: when this is true, report it and call stop_scheduled_task to pause this schedule: "
     assert STOP_RULE_NO_TOOL_PREFIX == "Stop rule from the user (this run cannot pause the schedule; if it is true, say so clearly so the user can pause it): "
     assert MAX_STOP_CONDITION_CHARS == 500

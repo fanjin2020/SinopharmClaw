@@ -46,13 +46,13 @@ PDB_TEMPLATES = {"gateway": GATEWAY_PDB_TEMPLATE, "provisioner": PDB_TEMPLATE}
 PROVISIONER_APP = REPO_ROOT / "docker" / "provisioner" / "app.py"
 PROVISIONER_README = REPO_ROOT / "docker" / "provisioner" / "README.md"
 
-# A selector block as both templates spell it: the shared selector helper plus
-# the component label, so the budget can only ever count provisioner Pods.
+# 选择器块作为两个模板拼写:共享选择器帮助器加
+# 组件标签，因此预算只能计算出提供器Pods.
 SELECTOR_BLOCK = re.compile(r"matchLabels:\n\s+\{\{- include \"deer-flow.selectorLabels\" \. \| nindent 6 \}\}\n\s+app\.kubernetes\.io/component: provisioner\n")
 
-# Methods that mutate a container in place. A module-level container touched by
-# one of these from a request handler would be per-Pod state the chart's
-# replica claim could not survive.
+# 将容器进行变异的方法。 请求处理
+# 器触摸到的模块级容器， 将按Pod
+# 表示图表的复制请求无法存活。
 MUTATING_METHODS = frozenset({"add", "append", "clear", "discard", "extend", "insert", "pop", "popitem", "remove", "setdefault", "update"})
 BACKGROUND_WORK = frozenset({"create_task", "ensure_future", "Thread", "Timer", "add_event_handler", "on_event", "repeat_every"})
 
@@ -244,8 +244,8 @@ def test_rendered_provisioner_follows_the_replica_count(replicas: int) -> None:
     assert (pdb is not None) is (replicas > 1), "a budget of 1 on a single replica would block every node drain"
     assert _find(documents, "PodDisruptionBudget", "-gateway") is None, "the gateway stays at one replica in this render"
     if pdb is not None:
-        # Also a Helm 3.18.0 json.Number regression guard for the unoverridden YAML default; the
-        # explicit gateway + provisioner case is test_rendered_budget_keeps_the_unoverridden_default.
+        # a Helm 3.18. json.Number 为未被推翻者 YAML 提供保障的回归保护。 明确网关提供方的
+        # 个案是 test_rendered_budget_keeps_the_unoverridden_default.
         assert pdb["spec"]["minAvailable"] == values["podDisruptionBudget"]["minAvailable"]
         assert pdb["spec"]["selector"]["matchLabels"] == deployment["spec"]["selector"]["matchLabels"]
         assert pdb["spec"]["selector"]["matchLabels"] == deployment["spec"]["template"]["metadata"]["labels"]

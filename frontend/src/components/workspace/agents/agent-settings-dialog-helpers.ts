@@ -3,9 +3,9 @@ import type { Model } from "@/core/models/types";
 
 export const MAX_AGENT_OUTPUT_TOKENS = 200_000;
 
-// Sentinel select values. The empty string is not usable because Radix Select
-// reserves it for the placeholder, so both "inherit" escape hatches use a
-// distinct token that can never collide with a real model / effort value.
+// 哨兵选择值。 空字符串无法使用， 因为 Radix
+// Select 保留给占位符， 所以两个"继承" 逃生舱都使
+// 用一个独特的符号， 永远无法与真正的模型/ 努力值相撞。
 export const DEFAULT_MODEL_VALUE = "__default__";
 export const INHERIT_VALUE = "__inherit__";
 
@@ -29,12 +29,12 @@ export function selectionToAllowedSubagents(
 }
 
 /**
- * Map a persisted ``thinking_enabled`` (``true`` / ``false`` / ``null``) to the
- * tri-state select value. ``null``/undefined means "inherit the runtime default"
- * — which is thinking *on* today (see ``_resolve_runtime_option`` in
- * ``lead_agent/agent.py``), so seeding a plain on/off switch to ``false`` would
- * silently disable thinking on an untouched save. The explicit "Inherit" state
- * keeps an unchanged save a no-op and lets the user return to inherit.
+ * 将一个持续 ``thinking_enabled`` ``true`` / ``false``
+ * / ``null`` 的图画到三态选择值。 ``null`` /undefined 表示"
+ * 继承运行时默认"——这是在思考*在今天*(见 ``_resolve_runtime_option``
+ * 于 ``lead_agent/agent.py`` ),因此将平地上下切换到
+ * ``false`` 会默默地使对未受破坏的保存的思维失去功能。 明晰"内生"状态(Ingerit).
+ * 保留一个不变的保存一个无操作，让用户返回继承。
  */
 export function thinkingEnabledToSelection(
   value: boolean | null | undefined,
@@ -43,7 +43,7 @@ export function thinkingEnabledToSelection(
   return value ? "on" : "off";
 }
 
-/** Inverse of {@link thinkingEnabledToSelection} for the update payload. */
+/** 逆行-QQlink thinkingEnabledToSelection }为更新请求数据。 */
 export function selectionToThinkingEnabled(
   selection: ThinkingSelection,
 ): boolean | null {
@@ -53,11 +53,11 @@ export function selectionToThinkingEnabled(
 }
 
 /**
- * Resolve the model whose capabilities gate the thinking / reasoning controls.
- * When the agent inherits the global default (``__default__``), fall back to the
- * effective default model (``models[0]``, matching ``_resolve_model_name`` on
- * the backend) so those controls are not silently hidden for an agent that has
- * not pinned an explicit model.
+ * 解决其能力能控制思维/推理的模型。
+ * 当智能体继承了全球默认 ``__default__``,倒
+ * 回了有效默认模式 ``models[0]``,与后端相匹配
+ * ``_resolve_model_name``,所以这些
+ * 控制不会默默地隐藏在一个没有支撑出一个明确模式的智能体上。
  */
 export function resolveEffectiveModel(
   models: Model[],

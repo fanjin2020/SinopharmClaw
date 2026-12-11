@@ -59,7 +59,7 @@ _TEXT: dict[str, dict[str, str]] = {
     },
 }
 
-# Stand-downs where the user, or something outside DeerFlow, acts next (the web bar's chips).
+# 站起，用户或外面的东西 DeerFlow,接下来(网络栏的筹码).
 _WAITING_KEYS = {"needs_user_input": "waiting_for_you", "external_wait": "waiting"}
 
 
@@ -84,12 +84,12 @@ def _stop_line(code: str, max_continuations: int, locale: str) -> str:
     """Why auto-continue stood down, by who acts next (the web bar's ``stopRowOf``)."""
     text = _TEXT[locale]
     if code in CHECK_FAILURE_CODES:
-        # Not a verdict: the goal is checked again after the next message.
+        # 不是判决:下个消息后再次检查入球。
         reason = goal_reason_text(code, locale)
         return text["unchecked"].format(reason=reason[:1].upper() + reason[1:]) if reason else text["stopped_bare"]
     bare = code.removeprefix("blocked:")
     if bare == "max_continuations_reached" and max_continuations <= 0:
-        # Auto-continue was off for this goal: the check just found it unmet.
+        # 自动继续为这个目标关闭:支票刚刚发现它没有被满足。
         bare = "goal_not_met_yet"
     reason = goal_reason_text(bare, locale)
     if reason is None:

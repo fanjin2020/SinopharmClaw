@@ -21,8 +21,8 @@ def _pod(*, phase: str = "Running", deletion_timestamp=None, broker: bool = Fals
 @pytest.mark.parametrize(
     "broker_image, runtime, broker, expected_status",
     [
-        ("", False, True, 503),  # broker requested but the image is not configured
-        ("broker-image", True, False, 409),  # broker configured but the request says non-broker
+        ("", False, True, 503),  # 请求代理商， 但图像没有配置
+        ("broker-image", True, False, 409),  # 经纪人配置了， 但请求中说非经纪人
     ],
 )
 def test_lark_provisioning_conflicts_carry_capability_refresh_marker(monkeypatch, provisioner_module, broker_image, runtime, broker, expected_status):
@@ -52,8 +52,8 @@ def test_lark_provisioning_request_without_conflict_passes(monkeypatch, provisio
 )
 def test_sandbox_response_rejects_terminating_pod_when_create_requirements_present(monkeypatch, provisioner_module, requirements):
     """A create coordination request must not settle on a Terminating Pod."""
-    # The Pod must satisfy the requested mode, or the pre-existing mode check
-    # fires first; this test pins the Terminating check specifically.
+    # Pod 必须符合请求的模式， 或者先满足先
+    # 前模式的检查点火。 此测试将指定为终止检查。
     pod = _pod(deletion_timestamp="2026-10-07T00:00:00Z", broker=requirements.get("required_broker") is True)
     core = MagicMock()
     core.read_namespaced_pod.return_value = pod
@@ -87,8 +87,8 @@ def test_sandbox_response_attests_pattern_a_and_b_modes(monkeypatch, provisioner
     if broker:
         pod = _pod(broker=True)
     else:
-        # Pattern A: the init container is `lark-cli-init` (not the broker's
-        # shim-init), no sidecar, credentials mounted on the sandbox container.
+        # 模式A:装入容器为 `lark-cli-init` (不是经纪
+        # 人的shim-init),编号为侧车服务，凭据安装在沙箱容器上。
         pod = SimpleNamespace(
             metadata=SimpleNamespace(uid="pod-generation", deletion_timestamp=None),
             status=SimpleNamespace(phase="Running"),

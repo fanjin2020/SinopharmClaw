@@ -249,7 +249,7 @@ def test_stop_signal_with_main_thread_provider_destroys_sandboxes_only_after_run
     def uvicorn_handle_exit(received, _frame):
         events.append(f"handle_exit:{signal.Signals(received).name}")
 
-    # uvicorn installs its handlers before lifespan startup builds anything.
+    # 乌维克龙在寿命启动前安装了它的处理器，可以构建出任何东西。
     signal.signal(signal.SIGTERM, uvicorn_handle_exit)
     signal.signal(signal.SIGINT, uvicorn_handle_exit)
     monkeypatch.setattr(registry, "_default_sandbox_provider", None)
@@ -268,7 +268,7 @@ def test_stop_signal_with_main_thread_provider_destroys_sandboxes_only_after_run
                     try:
                         yield
                     finally:
-                        # The in-flight run still reaches its sandbox while it drains.
+                        # 飞行中跑道在排水时仍然达到沙箱。
                         events.append("runtime_drained" if provider.get("sbx-0") is not None else "runtime_drained_without_sandbox")
 
                 monkeypatch.setattr("app.gateway.app.langgraph_runtime", draining_runtime)

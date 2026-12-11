@@ -94,7 +94,7 @@ def test_recorded_error_status_still_overrides_positive_counts():
 
 @pytest.fixture
 def executor_module(monkeypatch):
-    # conftest substitutes the executor; use its actual harvest implementation.
+    # 装配替换执行者。使用其实际收成执行。
     path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
     spec = importlib.util.spec_from_file_location("_unittest_evidence_executor", path)
     module = importlib.util.module_from_spec(spec)
@@ -154,7 +154,7 @@ async def test_native_unittest_results_reach_parent_acceptance(tmp_path, monkeyp
     verdict = check_acceptance_criteria([f"tests_passed:{command}"], bash_executions=executions)
     assert (verdict["leaves"][0]["checked"], verdict["all_hold"]) == expected, (outputs, verdict)
     if expected == (True, False):
-        # Python 3.12+ exits 5 for an empty selection, 1 for test errors/failures.
+        # Python 3.12+出站5个为空选取,1个为试题出错/出错。
         exit_code = 5 if methods == " pass\n" else 1
         assert f"Exit Code: {exit_code}" in outputs[0]
         assert executions[0]["status"] == "error"

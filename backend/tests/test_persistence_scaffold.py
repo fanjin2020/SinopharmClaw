@@ -30,7 +30,7 @@ class TestDatabaseConfig:
         c = DatabaseConfig(backend="sqlite", sqlite_dir="./mydata")
         assert c.sqlite_path.endswith("deerflow.db")
         assert "mydata" in c.sqlite_path
-        # Backward-compatible aliases point to the same file
+        # 后相兼容的别名指向同一文件
         assert c.checkpointer_sqlite_path == c.sqlite_path
         assert c.app_sqlite_path == c.sqlite_path
 
@@ -92,11 +92,11 @@ class TestDatabaseConfig:
             "MySchema",
             "Orders",
             "Public",
-            # Trailing/leading whitespace must be rejected: a ``$``-anchored
-            # ``re.match`` accepts a single trailing ``\n``, which would create a
-            # quoted schema literally named ``deerflow\n`` while the unquoted
-            # search_path folds to ``deerflow`` and misses it (tables land in
-            # ``public``). ``re.fullmatch`` on an unanchored pattern rejects it.
+            # 必须拒绝拖曳/领导空白:a ``$``-anchored
+            # ``re.match`` 接受单个后导 ``\n``,这将创建一个引用的计划字面
+            # 上命名 ``deerflow\n`` 而不引证的， search_path
+            # 折叠为 ``deerflow`` 并且怀念它， ``public``)
+            # . ``re.fullmatch`` 以无忧无虑的图案拒绝它。
             "deerflow\n",
             "deerflow\t",
             "\ndeerflow",
@@ -197,7 +197,7 @@ class TestMemoryRunStore:
 
     @pytest.mark.anyio
     async def test_delete_nonexistent_is_noop(self, store):
-        await store.delete("nope")  # should not raise
+        await store.delete("nope")  # 不应该提高
 
     @pytest.mark.anyio
     async def test_list_by_thread_unknown_thread_is_empty(self, store):
@@ -240,7 +240,7 @@ class TestMemoryRunStore:
         await store.delete("r1")
         rows = await store.list_by_thread("t1")
         assert [r["run_id"] for r in rows] == ["r2"]
-        # deleting the last run in a thread drops the now-empty index bucket
+        # 删除 a 会话中上一次运行时， 将空出索引桶
         await store.delete("r2")
         assert await store.list_by_thread("t1") == []
         assert "t1" not in store._runs_by_thread
@@ -255,7 +255,7 @@ class TestMemoryRunStore:
         await store.update_run_completion("r3", status="success", model_name="m-b", total_tokens=999)
 
         agg = await store.aggregate_tokens_by_thread("t1")
-        assert agg["total_tokens"] == 120  # the other thread's run is excluded
+        assert agg["total_tokens"] == 120  # 其它会话运行被排除在外
         assert agg["total_runs"] == 2
         assert agg["by_model"]["m-a"] == {"tokens": 120, "runs": 2}
         assert "m-b" not in agg["by_model"]
@@ -330,7 +330,7 @@ class TestMemoryRunStore:
         assert pending[0]["run_id"] == "r1"
 
 
-# -- Base.to_dict mixin --
+# - Base.to_dict 混合剂 --
 
 
 class TestBaseToDictMixin:
@@ -367,7 +367,7 @@ class TestBaseToDictMixin:
             Base.metadata.remove(_Tmp.__table__)
 
 
-# -- Engine lifecycle --
+# - 发动机生命周期 --
 
 
 class TestEngineLifecycle:
@@ -414,7 +414,7 @@ def _make_fake_pg_engine():
 
     calls = MagicMock()
     conn = MagicMock()
-    # Both are awaited by the engine code, so they must return awaitables.
+    # 引擎代码在等待他们所以他们必须归还等待的
     calls.execute = AsyncMock()
     calls.run_sync = AsyncMock()
     conn.execute = calls.execute
@@ -477,10 +477,10 @@ class TestPostgresSchemaInit:
         names = [c[0] for c in calls.mock_calls]
         assert "execute" in names
         assert "bootstrap_schema" in names
-        # CREATE SCHEMA must run before the alembic bootstrap so the
-        # subsequent create_all / migration DDL lands in the target schema.
+        # CREATE SCHEMA 必须在羊蹄之前跑出，因此，随后
+        # create_all /迁移 DDL 在目标计划内着陆。
         assert names.index("execute") < names.index("bootstrap_schema")
-        # The DDL passed to execute must be a CreateSchema for the target schema.
+        # 被通过去执行的 DDL 对于目标计划来说必须是 CreateSchema.
         execute_arg = calls.execute.call_args[0][0]
         assert "deerflow" in str(execute_arg)
         await engine_module.close_engine()
@@ -507,6 +507,6 @@ class TestPostgresSchemaInit:
             "command_timeout": engine_module.POSTGRES_COMMAND_TIMEOUT_SECONDS,
         }
         names = [c[0] for c in calls.mock_calls]
-        assert "execute" not in names  # no CREATE SCHEMA
-        assert "bootstrap_schema" in names  # bootstrap still runs
+        assert "execute" not in names  # 否 CREATE SCHEMA
+        assert "bootstrap_schema" in names  # 靴子还是会跑的
         await engine_module.close_engine()

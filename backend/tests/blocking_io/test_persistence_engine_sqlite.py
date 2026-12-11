@@ -26,8 +26,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-# Pre-import so `init_engine`'s lazy ``import deerflow.persistence.models`` is a
-# cached no-op rather than a file read under the strict gate.
+# 预入取之 `init_engine` 懒惰 ``import deerflow.persistence.models``
+# 是被缓存的"不放",而不是严格门下读取的文件。
 import deerflow.persistence.models  # noqa: E402,F401
 from deerflow.persistence import engine as engine_mod  # noqa: E402
 
@@ -44,7 +44,7 @@ def _noop_listens_for(*_args, **_kwargs):
 
 
 async def test_init_engine_sqlite_dir_setup_does_not_block_event_loop(tmp_path: Path) -> None:
-    data_dir = tmp_path / "newsubdir"  # does not exist yet -> os.makedirs runs
+    data_dir = tmp_path / "newsubdir"  # 尚不存在 - > os.makedirs 运行
     db_file = data_dir / "app.db"
 
     mock_conn = AsyncMock()

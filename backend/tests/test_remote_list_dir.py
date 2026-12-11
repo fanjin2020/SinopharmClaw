@@ -90,15 +90,15 @@ def test_command_records_find_status_after_head() -> None:
     assert command.index("find -H ") < command.index("head -n")
     assert command.index("head -n") < command.rindex("__DF_FIND_STATUS__:")
     assert 'exit "${st:-126}"' in command
-    # Mirror pin (review on PR #5546): the exit must stay subshell-wrapped — a
-    # bare top-level exit wedges the implicit persistent session. A silent
-    # revert of the subshell wrap must fail this test.
+    # 镜花针(回顾 PR #5546): 出站必须保
+    # 持子壳被包住——一个赤裸的上层出站会让隐性的持
+    # 久性会话相接。 子壳包的静回必须失败这个测试。
     assert command.endswith('exit "${st:-126}" )')
 
 
 def _run_list_dir_script(command: str, *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    # Providers invoke ``sh -lc``; tests use ``sh -c`` so an injected fake
-    # ``find`` on PATH is not overwritten by a login profile.
+    # 提供方引用 ``sh -lc``;测试用 ``sh -c``,所以
+    # PATH 上注射出一个假名 ``find``,并不是被登录描述文件所覆盖。
     return subprocess.run(
         ["sh", "-c", command],
         capture_output=True,
@@ -211,7 +211,7 @@ def test_list_dir_command_head_truncation_is_not_an_error(tmp_path) -> None:
     )
     entries = parse_remote_list_dir_output(proc.stdout, "/dir", pipeline_exit_code=proc.returncode)
     assert len(entries) == 500
-    # The explicitly emitted root shares the same 500-entry output budget.
+    # 明确排放的根部分担同样的500个输入的产出预算。
     assert entries[0] == str(tmp_path)
     assert entries[1] == "/dir/f1"
     assert entries[-1] == "/dir/f499"
@@ -337,8 +337,8 @@ def test_ignored_entries_do_not_consume_listing_budget(tmp_path, root_name, igno
             (root / f"ignored_{index:04}.log").touch()
     visible = root / "zz_report.txt"
     visible.write_text("report", encoding="utf-8")
-    # Only enumeration order is normalized. The real find still evaluates the
-    # production arguments and traversal/pruning expression against real files.
+    # 只有点数顺序是正常化的。 真正的发现仍然对生产
+    # 参数和正反/ 推移表达式进行对照真实文件的评价。
     find = shlex.quote(shutil.which("find"))
     sort = shlex.quote(shutil.which("sort"))
     fake_bin = _write_fake_find(tmp_path, f'#!/bin/sh\n{find} "$@" | LC_ALL=C {sort}\n')
@@ -385,7 +385,7 @@ def test_pruning_uses_the_parsers_case_policy(tmp_path, monkeypatch) -> None:
     (root / "BUILD").mkdir(parents=True)
     (root / "BUILD" / "ignored.txt").touch()
     (root / "report.txt").touch()
-    # Exercise the policy a Windows Gateway applies to a POSIX remote sandbox.
+    # 执行政策时,Windows网关适用于一个 POSIX 远程沙箱。
     monkeypatch.setattr(os.path, "normcase", lambda value: value.lower())
     proc = _run_list_dir_script(remote_list_dir_command(str(root), 2))
     assert "BUILD" not in proc.stdout

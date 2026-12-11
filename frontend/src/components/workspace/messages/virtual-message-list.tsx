@@ -37,8 +37,8 @@ type VirtualMessageListProps = {
   isLoading: boolean;
   renderGroup: (group: MessageGroup, index: number) => ReactNode;
   /**
-   * Extra content rendered after a group inside its row (e.g. schedule event
-   * lines at the end of a turn), so it is measured and scrolled with it.
+   * 在其行内一组 e.g 后所渲染的额外内容。 )
+   * 转尾的调度事件行，因此被测量并与之相滚动。
    */
   renderAfterGroup?: (index: number) => ReactNode;
   onActiveGroupChange?: (groupIndex: number) => void;
@@ -240,9 +240,9 @@ export const VirtualMessageList = forwardRef<
         virtualizer.scrollToIndex(groups.length - 1, { align: "end" });
       };
       scrollToLatest();
-      // Dynamic row measurement changes the total after the first layout.
-      // Re-anchor once with measured sizes so a long restored conversation
-      // cannot land around the estimated midpoint.
+      // 动态行测量在第一次布局后会改变总数。
+      // 一次重锚者有测量大小，所以长时间恢
+      // 复的对话不能在估计的中点左右着陆。
       settleFrame = requestAnimationFrame(scrollToLatest);
     } else if (!shouldVirtualize) {
       positionedInitialVirtualWindowRef.current = false;

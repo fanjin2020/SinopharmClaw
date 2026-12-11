@@ -20,8 +20,8 @@ DOCKERFILE_PATH = REPO_ROOT / "backend" / "Dockerfile"
 HELM_GATEWAY_PATH = REPO_ROOT / "deploy" / "helm" / "deer-flow" / "templates" / "gateway-deployment.yaml"
 DEV_ENTRYPOINT_PATH = REPO_ROOT / "docker" / "dev-entrypoint.sh"
 
-# ``exec`` makes uv replace the shell as PID 1, so the runtime's stop signal
-# reaches uvicorn instead of being dropped.
+# ``exec`` 使uv取代外壳为 PID )1,
+# 因此运行时的停止信号到达了乌维克纳而未被放出。
 EXEC_SERVER = "exec uv run --no-sync uvicorn app.gateway.app:app"
 
 
@@ -33,7 +33,7 @@ def _compose_gateway() -> dict:
 def test_compose_gateway_execs_the_server() -> None:
     """A forked server under ``sh -c`` never sees ``docker stop``'s SIGTERM (#6835)."""
     command = _compose_gateway()["command"]
-    # ``command`` may load as a scalar string or a list depending on YAML style.
+    # ``command`` 可以装入为由 YAML 样式决定的斯卡尔弦或列表。
     if isinstance(command, list):
         command = " ".join(str(part) for part in command)
     assert EXEC_SERVER in command, f"docker/docker-compose.yaml must exec the Gateway so SIGTERM reaches uvicorn (#6835); got: {command}"

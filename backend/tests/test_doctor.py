@@ -84,9 +84,9 @@ class TestCheckPnpm:
             assert result.fix is not None
 
     def test_resolves_shared_runner_from_relative_script_path(self, monkeypatch):
-        # Load the script as `scripts/doctor.py`, as a user would from the
-        # repository root. The derived paths must not depend on that relative
-        # invocation path.
+        # 将脚本装入 `scripts/doctor.py`,
+        # 因为它是用户从寄存器根中提取
+        # 的。 所衍生的路径不能依赖于相对引用路径。
         monkeypatch.chdir(REPO_ROOT)
         relative_doctor = _load_script(Path("scripts/doctor.py"), "deerflow_doctor_relative")
 
@@ -226,8 +226,8 @@ class TestResolveConfigPath:
 
     @pytest.mark.parametrize("error", [ImportError("no module"), TypeError("ABI mismatch"), SyntaxError("bad syntax")], ids=lambda e: type(e).__name__)
     def test_unimportable_harness_is_reported_not_raised(self, tmp_path, runtime_path_env, error):
-        # A broken backend environment is exactly what doctor must diagnose,
-        # whatever the harness raises while its module body executes.
+        # 后端环境破裂正是医生必须诊断的无
+        # 论它系在模块体执行时产生什么作用
         real_import = builtins.__import__
 
         def broken_import(name, *args, **kwargs):
@@ -325,8 +325,8 @@ class TestCheckModelsConfigured:
         assert result.status == "skip"
 
     def test_commented_out_models_block(self, tmp_path):
-        # config.example.yaml ships a `models:` key whose entries are all
-        # commented out, so it parses as None rather than an empty list.
+        # config.example.yaml 一 `models:`
+        # 键船的条目全部被评论出，因此将其描述为 None 而非空列表。
         cfg = tmp_path / "config.yaml"
         cfg.write_text("config_version: 5\nmodels:\n  # - name: default\n")
         result = doctor.check_models_configured(cfg)
@@ -362,8 +362,8 @@ class TestCheckLLMApiKey:
         assert results == []
 
     def test_commented_out_models_block_returns_empty(self, tmp_path):
-        # Regression: iterating a null `models:` raised TypeError, which the
-        # broad handler rendered as "('NoneType' object is not iterable)".
+        # 后退:活化a null `models:` 起 TypeError,
+        # 广义的处理器将其作"(' NoneType "对象不是活化")".
         cfg = tmp_path / "config.yaml"
         cfg.write_text("config_version: 5\nmodels:\n  # - name: default\n")
         results = doctor.check_llm_api_key(cfg)
@@ -558,8 +558,8 @@ class TestCheckWebSearch:
         assert "DuckDuckGo" in result.detail
 
     def test_commented_out_tools_block_warns_without_traceback(self, tmp_path):
-        # config.example.yaml ships a `tools:` key whose entries can all be
-        # commented out, so it parses as None rather than an empty list.
+        # config.example.yaml 一号 `tools:`
+        # 舰艇的键能被全部评论出来，因此将其描述为 None 而非空列表。
         cfg = tmp_path / "config.yaml"
         cfg.write_text("config_version: 5\ntools:\n  # - name: web_search\n")
         result = doctor.check_web_search(cfg)
@@ -567,8 +567,8 @@ class TestCheckWebSearch:
         assert result.detail == "no web_search tool in config"
 
     def test_scalar_tools_entry_warns_without_traceback(self, tmp_path):
-        # A bare string entry is not a mapping; `t.get("name")` used to raise
-        # AttributeError, which the broad handler rendered as the check result.
+        # 赤弦入位不是一幅映射。 `t.get("name")` 用来起位
+        # AttributeError,由广义的处理器作为检查结果提供。
         cfg = tmp_path / "config.yaml"
         cfg.write_text("config_version: 5\ntools:\n  - web_search\n")
         result = doctor.check_web_search(cfg)
@@ -674,8 +674,8 @@ class TestCheckWebSearch:
         assert "SERPER_API_KEY set from config" in result.detail
 
     def test_serper_unresolved_env_ref_falls_back_to_default_var(self, tmp_path, monkeypatch):
-        # The referenced $VAR is unset, but the default SERPER_API_KEY is set,
-        # which the tool uses as a runtime fallback; report ok rather than warn.
+        # 引用的 $VAR 未设定， 但默认 SERPER_API_KEY
+        # 设定了， 工具使用为运行时回退。 报告 OK 而不是警告。
         monkeypatch.delenv("MY_CUSTOM_SERPER_KEY", raising=False)
         monkeypatch.setenv("SERPER_API_KEY", "test-key")
         cfg = tmp_path / "config.yaml"
@@ -685,7 +685,7 @@ class TestCheckWebSearch:
         assert "SERPER_API_KEY set" in result.detail
 
     def test_serper_unresolved_env_ref_without_default_warns(self, tmp_path, monkeypatch):
-        # Neither the referenced $VAR nor the default SERPER_API_KEY is set.
+        # 既未设定引用 $VAR,也未设定默认 SERPER_API_KEY。
         monkeypatch.delenv("MY_CUSTOM_SERPER_KEY", raising=False)
         monkeypatch.delenv("SERPER_API_KEY", raising=False)
         cfg = tmp_path / "config.yaml"
@@ -907,7 +907,7 @@ class TestCheckDelegatedBackends:
         assert doctor.check_web_fetch(cfg).status == "ok"
 
     def test_dotenv_backend_is_screened(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("FETCH_BACKEND", "")  # Restore the environment after load_dotenv.
+        monkeypatch.setenv("FETCH_BACKEND", "")  # 后 load_dotenv 年)恢复环境。
         monkeypatch.delenv("FETCH_BACKEND")
         (tmp_path / ".env").write_text("FETCH_BACKEND=http://10.0.0.5:3000\n", encoding="utf-8")
 
@@ -1132,12 +1132,12 @@ class TestCheckSandbox:
         assert results[0].status == "fail"
 
     def test_commented_out_tools_block_reports_no_traceback(self, tmp_path):
-        # Regression: iterating a null `tools:` raised TypeError, which the
-        # broad handler rendered as "('NoneType' object is not iterable)".
+        # 后退:活化a null `tools:` 起 TypeError,
+        # 广义的处理器将其作"(' NoneType "对象不是活化")".
         cfg = tmp_path / "config.yaml"
         cfg.write_text("config_version: 5\nsandbox:\n  use: deerflow.sandbox.local:LocalSandboxProvider\ntools:\n  # - name: bash\n")
         results = doctor.check_sandbox(cfg)
-        # Empty `tools:` means no bash tool, so the path is deterministic.
+        # 空 `tools:` 表示没有击打工具， 因此路径是决定性的。
         assert len(results) == 1
         assert results[0].status == "ok"
         assert results[0].detail == "Local sandbox"
@@ -1157,7 +1157,7 @@ class TestCheckSandbox:
 
 
 # ---------------------------------------------------------------------------
-# main() exit code
+# 主( ) 退出代码
 # ---------------------------------------------------------------------------
 
 
@@ -1216,8 +1216,8 @@ class TestMainConfigResolution:
         assert exit_code == 1
         assert "✗ config.yaml found" in output
         assert "DEER_FLOW_CONFIG_PATH" in output
-        # The checkout's config.yaml is not the one the Gateway would read, so
-        # nothing is reported about it.
+        # 结账的 config.yaml
+        # 不是网关读的，所以没有报道。
         assert "— config.yaml loadable" in output
         assert "— models configured" in output
 
@@ -1236,10 +1236,10 @@ class TestMainConfigResolution:
     @pytest.mark.parametrize("project_root_env", [None, ""], ids=["unset", "empty"])
     def test_defaults_project_root_to_the_checkout_like_make_dev(self, tmp_path, runtime_path_env, capsys, project_root_env):
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
-        # `make dev` runs from backend/, but serve.sh pins an unset or empty
-        # runtime root to the checkout, so the Gateway prefers
-        # <checkout>/config.yaml over the legacy backend/config.yaml.
-        # Resolving from the cwd would pick the backend copy instead.
+        # `make dev` 从后端/,但 serve.sh 将一个
+        # 未设或空的运行时根钉入出站口，因此网关更喜欢"出站"
+        # /config.yaml 而不愿留下后端/ config.yaml.
+        # 从cwd中解析会取出后端副本取出。
         if project_root_env is not None:
             runtime_path_env.setenv("DEER_FLOW_PROJECT_ROOT", project_root_env)
         backend_dir = repo_root / "backend"
@@ -1267,8 +1267,8 @@ class TestMainConfigResolution:
         assert "DEER_FLOW_PROJECT_ROOT" in output
 
     def test_dotenv_config_path_overrides_the_shell_like_make_dev(self, tmp_path, runtime_path_env, capsys):
-        # serve.sh sources .env over the shell, so the Gateway loads the .env
-        # config even when the shell exports a different (missing) one.
+        # serve.sh 来源于.env在外壳上，所以网关即
+        # 使外壳输出出不同的(缺失)一时，也装载了.env配置。
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         cfg = tmp_path / "from-dotenv.yaml"
         cfg.write_text("config_version: 5\nmodels:\n  - name: dotenv-model\n")
@@ -1294,8 +1294,8 @@ class TestMainConfigResolution:
         assert "✓ models configured  (1 model(s))" in output
 
     def test_empty_dotenv_config_path_clears_the_shell_value_like_make_dev(self, tmp_path, runtime_path_env, capsys):
-        # Sourcing `DEER_FLOW_CONFIG_PATH=` exports an empty value, which the
-        # resolver skips, so the Gateway falls back to <checkout>/config.yaml.
+        # 索克通 `DEER_FLOW_CONFIG_PATH=` 输出出一空
+        # 值，解克通会跳过，所以网关倒回"检查出" /config.yaml.
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         (repo_root / "config.yaml").write_text("config_version: 5\nmodels:\n  - name: checkout-model\n")
         (repo_root / ".env").write_text("DEER_FLOW_CONFIG_PATH=\n")
@@ -1312,14 +1312,14 @@ class TestMainConfigResolution:
         [
             ("DEER_FLOW_CONFIG_PATH", "~/cfg.yaml", True),
             ("DEER_FLOW_PROJECT_ROOT", "~/repo", True),
-            # bash leaves a quoted tilde literal, so the Gateway fails too.
+            # 击打留下了引用的平面文字，所以网关也失败了。
             ("DEER_FLOW_CONFIG_PATH", '"~/cfg.yaml"', False),
         ],
         ids=["config-path", "project-root", "quoted-config-path"],
     )
     def test_dotenv_location_tilde_expands_like_source(self, tmp_path, runtime_path_env, capsys, name, value, found):
-        # serve.sh's `source .env` expands an unquoted leading `~` (bash tilde
-        # expansion in an assignment) and keeps a quoted one literal.
+        # serve.sh ' `source.env` 扩展了未引用的
+        # 铅 `~` (在任务中用活字来扩展活字)并保留了被引用的一字。
         repo_root = _fake_checkout(tmp_path, runtime_path_env)
         for home_var in ("HOME", "USERPROFILE"):
             runtime_path_env.setenv(home_var, str(tmp_path))

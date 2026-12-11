@@ -17,7 +17,7 @@ from deerflow.skills.skillscan.orchestrator import _SECRET_ASSIGNMENT_RE, scan_s
 
 SECRET = "9f8e7d6c5b4a3210ff"
 
-# Key on the left, value on the right, with the key quoted the way each format spells it.
+# 左边是密钥，右边是值，其中键引用了每种格式拼写的方式。
 QUOTED_KEY_CASES = [
     ("config.json", '{"api_key": "%s"}'),
     ("token.json", '{"token": "%s"}'),
@@ -36,8 +36,8 @@ UNQUOTED_KEY_CASES = [
     ("app.env", "API_KEY=%s"),
 ]
 
-# Shapes the rule must keep quiet about, so the quoted-key match does not become a blanket
-# "any JSON string" match.
+# 塑造规则必须保持安静，因此被引用的键匹配不会成
+# 为被毯"Any JSON string"匹配。
 QUIET_CASES = [
     ("placeholder.json", '{"api_key": "your-key-here"}'),
     ("env-ref.json", '{"api_key": "${API_KEY}"}'),
@@ -45,9 +45,9 @@ QUIET_CASES = [
     ("unrelated.json", '{"other": "%s"}'),
 ]
 
-# The credential word is often the tail of a longer name separated by `_`, `.` or `-`
-# (`access_token`, `client_secret`, `x-api-key`). Those are the common spellings in OAuth
-# and service-account config, and each must read the same as the bare name.
+# 证书词往往是一个较长名称的尾部，由 `_`, `.` 或者说 `-` (
+# `access_token`, `client_secret`, `x-api-key`。
+# 这些是常用的拼写 OAuth 和服务账户的配置，每个字必须读出与赤名相同的字。
 SUFFIXED_KEY_CASES = [
     ("oauth.json", '{"access_token": "%s"}'),
     ("client.json", '{"client_secret": "%s"}'),
@@ -61,8 +61,8 @@ SUFFIXED_KEY_CASES = [
     ("hyphen.yaml", "x-api-key: %s"),
 ]
 
-# A run of letters before the credential word is not a credential name: the sweep must not
-# fire on ordinary words that merely contain the keyword (`tokenizer`, `secretive`).
+# 证书词前一行字母不是证书名:扫地不得向仅包含关键词
+# `tokenizer`, `secretive` 的普通字发火。
 MIDWORD_QUIET_CASES = [
     ("tokenizer.yaml", "tokenizer: %s"),
     ("secretive.yaml", "secretive: %s"),

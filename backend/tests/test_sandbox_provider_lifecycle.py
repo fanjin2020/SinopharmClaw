@@ -61,8 +61,8 @@ class ShutdownSandboxProvider(SlowSandboxProvider):
             type(self).registry.append(self)
 
     def shutdown(self) -> None:
-        # A non-trivial teardown: the fix runs this outside the lock, so a
-        # concurrent get() must not be blocked or torn by it.
+        # 非三角撕裂:固定在锁外运行，因此一
+        # 个并发的()不能被它所阻断或撕裂。
         time.sleep(0.02)
         self.shutdown_calls += 1
 
@@ -100,8 +100,8 @@ def test_get_sandbox_provider_installs_one_singleton_under_concurrent_access(mon
     n_threads = 8
     providers: list[SandboxProvider] = []
     providers_lock = threading.Lock()
-    # Barrier makes all threads enter get_sandbox_provider() at the same moment,
-    # so the race is triggered deterministically rather than probabilistically.
+    # 障碍使所有会话同时入场 get_sandbox_provider
+    # (),因此比赛的触发是决定性的，而不是概率的。
     barrier = threading.Barrier(n_threads)
 
     def get_provider() -> None:
@@ -117,7 +117,7 @@ def test_get_sandbox_provider_installs_one_singleton_under_concurrent_access(mon
         thread.join()
 
     try:
-        # Every caller sees the one installed singleton, whichever candidate won.
+        # 每个来电者都看到一个安装的单通，无论哪个候选人获胜。
         assert len({id(provider) for provider in providers}) == 1
         installed = sandbox_provider.get_sandbox_provider()
         assert all(p is installed for p in providers)
@@ -137,7 +137,7 @@ def test_reset_racing_get_of_live_singleton_never_returns_none_or_torn(monkeypat
     SlowSandboxProvider.instances_created = 0
     _patch_provider_resolution(monkeypatch)
 
-    # Populate the singleton up front so the reset races a live instance.
+    # 将单子排出前面，这样重置就能够进行现场比赛。
     sandbox_provider.get_sandbox_provider()
 
     results: list[object] = []
@@ -162,9 +162,9 @@ def test_reset_racing_get_of_live_singleton_never_returns_none_or_torn(monkeypat
         thread.join()
 
     try:
-        # Whatever each getter saw — the original singleton or a freshly rebuilt
-        # one after the reset — it must be a real provider, never None and never
-        # a partially constructed object.
+        # 无论每个得到者看到什么——原始的单子或重置
+        # 后重新重建的一子——它必须是真提供方，永远
+        # None,也永远不会是部分被建造的物体。
         assert results, "every getter recorded a result"
         assert all(isinstance(p, SlowSandboxProvider) for p in results)
     finally:
@@ -181,7 +181,7 @@ def test_shutdown_racing_get_of_live_singleton_never_returns_none_or_torn(monkey
     SlowSandboxProvider.instances_created = 0
     _patch_provider_resolution(monkeypatch, cls=ShutdownSandboxProvider)
 
-    sandbox_provider.get_sandbox_provider()  # live singleton before the race
+    sandbox_provider.get_sandbox_provider()  # 赛前活的单身汉
 
     results: list[object] = []
     results_lock = threading.Lock()
@@ -218,7 +218,7 @@ def test_set_racing_get_never_returns_none_or_torn(monkeypatch):
     SlowSandboxProvider.instances_created = 0
     _patch_provider_resolution(monkeypatch)
 
-    sandbox_provider.get_sandbox_provider()  # live singleton before the race
+    sandbox_provider.get_sandbox_provider()  # 赛前活的单身汉
     injected = SlowSandboxProvider()
 
     results: list[object] = []
@@ -282,13 +282,13 @@ def test_losing_cold_start_racer_shuts_down_its_orphan(monkeypatch):
 
     try:
         winner = sandbox_provider.get_sandbox_provider()
-        # Exactly one instance is installed and returned to every caller.
+        # 完全安装了一个实例，并返回到每个呼叫者手中。
         assert len({id(p) for p in providers}) == 1
         assert all(p is winner for p in providers)
-        # The winner is never torn down...
+        # 赢家永远没有被撕裂...
         assert winner.shutdown_calls == 0
-        # ...and every loser that was constructed had shutdown() called on it
-        # exactly once.
+        # ...每个失败者建造的关
+        # 闭 () 要求它完全一次。
         losers = [inst for inst in ShutdownSandboxProvider.registry if inst is not winner]
         assert len(losers) == ShutdownSandboxProvider.instances_created - 1
         assert all(inst.shutdown_calls == 1 for inst in losers)

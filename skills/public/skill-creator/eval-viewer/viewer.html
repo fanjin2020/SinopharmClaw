@@ -37,7 +37,7 @@
       flex-direction: column;
     }
 
-    /* ---- Header ---- */
+    /* - - - - - 标题 - - */
     .header {
       background: var(--header-bg);
       color: var(--header-text);
@@ -63,7 +63,7 @@
       text-align: right;
     }
 
-    /* ---- Main content ---- */
+    /* - - - - 主要内容 - - - */
     .main {
       flex: 1;
       overflow-y: auto;
@@ -73,7 +73,7 @@
       gap: 1.25rem;
     }
 
-    /* ---- Sections ---- */
+    /* - 区 - - */
     .section {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -95,7 +95,7 @@
       padding: 1rem;
     }
 
-    /* ---- Config badge ---- */
+    /* - 封装徽章 - - - */
     .config-badge {
       display: inline-block;
       padding: 0.2rem 0.625rem;
@@ -117,14 +117,14 @@
       color: #f57f17;
     }
 
-    /* ---- Prompt ---- */
+    /* - 即时 - - 即时 */
     .prompt-text {
       white-space: pre-wrap;
       font-size: 0.9375rem;
       line-height: 1.6;
     }
 
-    /* ---- Outputs ---- */
+    /* -- -- -- 产出 -- -- */
     .output-file {
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -217,7 +217,7 @@
       text-align: center;
     }
 
-    /* ---- Feedback ---- */
+    /* - 反馈 - - - */
     .prev-feedback {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -260,7 +260,7 @@
       min-height: 1.1em;
     }
 
-    /* ---- Grades (collapsible) ---- */
+    /* -- -- -- -- 职等(可折叠) -- -- -- */
     .grades-toggle {
       display: flex;
       align-items: center;
@@ -323,7 +323,7 @@
       padding-left: 1.5rem;
     }
 
-    /* ---- View tabs ---- */
+    /* -- -- -- 查看标签 -- -- */
     .view-tabs {
       display: flex;
       gap: 0;
@@ -352,7 +352,7 @@
     .view-panel { display: none; }
     .view-panel.active { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
 
-    /* ---- Benchmark view ---- */
+    /* -- -- -- 基准观点 -- -- */
     .benchmark-view {
       padding: 1.5rem 2rem;
       overflow-y: auto;
@@ -418,7 +418,7 @@
       padding: 3rem;
     }
 
-    /* ---- Navigation ---- */
+    /* 导航 - - - */
     .nav {
       display: flex;
       justify-content: space-between;
@@ -473,7 +473,7 @@
     .done-btn.ready:hover {
       background: var(--accent-hover);
     }
-    /* ---- Done overlay ---- */
+    /* - -- -- -- 完成重叠 -- -- */
     .done-overlay {
       display: none;
       position: fixed;
@@ -519,7 +519,7 @@
     .done-card button:hover {
       background: var(--bg);
     }
-    /* ---- Toast ---- */
+    /* - - - - - 敬酒 - - - \ N */
     .toast {
       position: fixed;
       bottom: 5rem;
@@ -550,13 +550,13 @@
       <div class="progress" id="progress"></div>
     </div>
 
-    <!-- View tabs (only shown when benchmark data exists) -->
+    <!-- 查看标签( 仅在基准数据存在时显示) -->
     <div class="view-tabs" id="view-tabs" style="display:none;">
       <button class="view-tab active" onclick="switchView('outputs')">Outputs</button>
       <button class="view-tab" onclick="switchView('benchmark')">Benchmark</button>
     </div>
 
-    <!-- Outputs panel (qualitative review) -->
+    <!-- 产出小组(质量审查) -->
     <div class="view-panel active" id="panel-outputs">
     <div class="main">
       <!-- Prompt -->
@@ -575,7 +575,7 @@
         </div>
       </div>
 
-      <!-- Previous Output (collapsible) -->
+      <!-- 上一个输出( 可缩放) -->
       <div class="section" id="prev-outputs-section" style="display:none;">
         <div class="section-header">
           <div class="grades-toggle" onclick="togglePrevOutputs()">
@@ -586,7 +586,7 @@
         <div class="grades-content" id="prev-outputs-content"></div>
       </div>
 
-      <!-- Grades (collapsible) -->
+      <!-- 职等(可复读) -->
       <div class="section" id="grades-section" style="display:none;">
         <div class="section-header">
           <div class="grades-toggle" onclick="toggleGrades()">
@@ -620,9 +620,9 @@
       <button class="done-btn" id="done-btn" onclick="showDoneDialog()">Submit All Reviews</button>
       <button class="nav-btn" id="next-btn" onclick="navigate(1)">Next &#8594;</button>
     </div>
-    </div><!-- end panel-outputs -->
+    </div><!-- 终端面板输出 -->
 
-    <!-- Benchmark panel (quantitative stats) -->
+    <!-- 基准小组(数量统计) -->
     <div class="view-panel" id="panel-benchmark">
       <div class="benchmark-view" id="benchmark-content">
         <div class="benchmark-empty">No benchmark data available. Run a benchmark to see quantitative results here.</div>
@@ -630,7 +630,7 @@
     </div>
   </div>
 
-  <!-- Done overlay -->
+  <!-- 完成重叠 -->
   <div class="done-overlay" id="done-overlay">
     <div class="done-card">
       <h2>Review Complete</h2>
@@ -645,20 +645,20 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    // ---- Embedded data (injected by generate_review.py) ----
-    /*__EMBEDDED_DATA__*/
+    // -- -- -- -- 嵌入式数据(由 generate_review.py 输入) -- -- --
+    /*——被邀请_数据采集_.*/
 
-    // ---- State ----
-    let feedbackMap = {};  // run_id -> feedback text
+    // - - - - - - - - 状态 -
+    let feedbackMap = {};  // run_id - > 反馈文本
     let currentIndex = 0;
     let visitedRuns = new Set();
 
-    // ---- Init ----
+    // - - - - - 进 -
     async function init() {
-      // Load saved feedback from server — but only if this isn't a fresh
-      // iteration (indicated by previous_feedback being present). When
-      // previous feedback exists, the feedback.json on disk is stale from
-      // the prior iteration and should not pre-fill the textareas.
+      // 装入从服务器保存的反馈——但前提是这不是一个新鲜的迭
+      // 代(显示为 previous_feedback ),
+      // 当先前的反馈存在时，磁盘上的 feedback.json
+      // 会从先前的迭代中被分解出，不应预先填入文本区域。
       const hasPrevious = Object.keys(EMBEDDED_DATA.previous_feedback || {}).length > 0
         || Object.keys(EMBEDDED_DATA.previous_outputs || {}).length > 0;
       if (!hasPrevious) {
@@ -668,13 +668,13 @@
           if (data.reviews) {
             for (const r of data.reviews) feedbackMap[r.run_id] = r.feedback;
           }
-        } catch { /* first run, no feedback yet */ }
+        } catch { /* 首跑， 尚未反馈 */ }
       }
 
       document.getElementById("skill-name").textContent = EMBEDDED_DATA.skill_name;
       showRun(0);
 
-      // Wire up feedback auto-save
+      // 自动保存反馈
       const textarea = document.getElementById("feedback");
       let saveTimeout = null;
       textarea.addEventListener("input", () => {
@@ -684,7 +684,7 @@
       });
     }
 
-    // ---- Navigation ----
+    // 导航 - - -
     function navigate(delta) {
       const newIndex = currentIndex + delta;
       if (newIndex >= 0 && newIndex < EMBEDDED_DATA.runs.length) {
@@ -699,7 +699,7 @@
         currentIndex === EMBEDDED_DATA.runs.length - 1;
     }
 
-    // ---- Show a run ----
+    // - 显示运行...
     function showRun(index) {
       currentIndex = index;
       const run = EMBEDDED_DATA.runs[index];
@@ -711,7 +711,7 @@
       // Prompt
       document.getElementById("prompt-text").textContent = run.prompt;
 
-      // Config badge
+      // 配置徽章( E)
       const badge = document.getElementById("config-badge");
       const configMatch = run.id.match(/(with_skill|without_skill|new_skill|old_skill)/);
       if (configMatch) {
@@ -727,13 +727,13 @@
       // Outputs
       renderOutputs(run);
 
-      // Previous outputs
+      // 以往产出
       renderPrevOutputs(run);
 
       // Grades
       renderGrades(run);
 
-      // Previous feedback
+      // 以往反馈
       const prevFb = (EMBEDDED_DATA.previous_feedback || {})[run.id];
       const prevEl = document.getElementById("prev-feedback");
       if (prevFb) {
@@ -749,18 +749,18 @@
 
       updateNavButtons();
 
-      // Track visited runs and promote done button when all visited
+      // 全部访问时， 音轨访问运行并推广已完成的按钮
       visitedRuns.add(index);
       const doneBtn = document.getElementById("done-btn");
       if (visitedRuns.size >= EMBEDDED_DATA.runs.length) {
         doneBtn.classList.add("ready");
       }
 
-      // Scroll main content to top
+      // 将主内容滚动到上
       document.querySelector(".main").scrollTop = 0;
     }
 
-    // ---- Render outputs ----
+    // -- -- -- 产出 -- --
     function renderOutputs(run) {
       const container = document.getElementById("outputs-body");
       container.innerHTML = "";
@@ -775,7 +775,7 @@
         const fileDiv = document.createElement("div");
         fileDiv.className = "output-file";
 
-        // Always show file header with download link
+        // 总是显示带有下载链接的文件头
         const header = document.createElement("div");
         header.className = "output-file-header";
         const nameSpan = document.createElement("span");
@@ -826,7 +826,7 @@
       }
     }
 
-    // ---- XLSX rendering via SheetJS ----
+    // --- XLSX 通过SheetJS 渲染 ---
     function renderXlsx(container, b64Data) {
       try {
         const raw = Uint8Array.from(atob(b64Data), c => c.charCodeAt(0));
@@ -854,7 +854,7 @@
       }
     }
 
-    // ---- Grades ----
+    // 年级 -- -- 年级 -- --
     function renderGrades(run) {
       const section = document.getElementById("grades-section");
       const content = document.getElementById("grades-content");
@@ -866,7 +866,7 @@
 
       const grading = run.grading;
       section.style.display = "block";
-      // Reset to collapsed
+      // 重置为倒塌
       content.classList.remove("open");
       document.getElementById("grades-arrow").classList.remove("open");
 
@@ -875,7 +875,7 @@
 
       let html = '<div style="padding: 1rem;">';
 
-      // Summary line
+      // 总表
       const passRate = summary.pass_rate != null
         ? Math.round(summary.pass_rate * 100) + "%"
         : "?";
@@ -885,7 +885,7 @@
       html += '<span>' + (summary.passed || 0) + ' passed, ' + (summary.failed || 0) + ' failed of ' + (summary.total || 0) + '</span>';
       html += '</div>';
 
-      // Assertions list
+      // 请求列表
       html += '<ul class="assertion-list">';
       for (const exp of expectations) {
         const statusClass = exp.passed ? "pass" : "fail";
@@ -911,7 +911,7 @@
       arrow.classList.toggle("open");
     }
 
-    // ---- Previous outputs (collapsible) ----
+    // -- -- -- 以往产出(可折叠) -- -- --
     function renderPrevOutputs(run) {
       const section = document.getElementById("prev-outputs-section");
       const content = document.getElementById("prev-outputs-content");
@@ -923,11 +923,11 @@
       }
 
       section.style.display = "block";
-      // Reset to collapsed
+      // 重置为倒塌
       content.classList.remove("open");
       document.getElementById("prev-outputs-arrow").classList.remove("open");
 
-      // Render the files into the content area
+      // 将文件放入内容区域
       content.innerHTML = "";
       const wrapper = document.createElement("div");
       wrapper.style.padding = "1rem";
@@ -990,7 +990,7 @@
       arrow.classList.toggle("open");
     }
 
-    // ---- Feedback (saved to server -> feedback.json) ----
+    // -- -- -- 反馈( 保存到服务器 - > feedback.json ) -- --
     function saveCurrentFeedback() {
       const run = EMBEDDED_DATA.runs[currentIndex];
       const text = document.getElementById("feedback").value;
@@ -1001,7 +1001,7 @@
         feedbackMap[run.id] = text;
       }
 
-      // Build reviews array from map
+      // 从地图构建评论阵列
       const reviews = [];
       for (const [run_id, feedback] of Object.entries(feedbackMap)) {
         if (feedback.trim()) {
@@ -1016,15 +1016,15 @@
       }).then(() => {
         document.getElementById("feedback-status").textContent = "Saved";
       }).catch(() => {
-        // Static mode or server unavailable — no-op on auto-save,
-        // feedback will be downloaded on final submit
+        // 静态模式或服务器无法使用——不开
+        // 放自动保存，反馈将在最后提交时下载
         document.getElementById("feedback-status").textContent = "Will download on submit";
       });
     }
 
-    // ---- Done ----
+    // - - - - - - - - 已经 -
     function showDoneDialog() {
-      // Save current textarea to feedbackMap (but don't POST yet)
+      // 将当前文本区域保存到 feedbackMap (但不要) POST yet)
       const run = EMBEDDED_DATA.runs[currentIndex];
       const text = document.getElementById("feedback").value;
       if (text.trim() === "") {
@@ -1033,8 +1033,8 @@
         feedbackMap[run.id] = text;
       }
 
-      // POST once with status: complete — include ALL runs so the model
-      // can distinguish "no feedback" (looks good) from "not reviewed"
+      // POST 一次有状态:完成——包括 ALL 运行，这样模
+      // 型就可以区分"没有反馈"(看起来不错)和"没有被审查".
       const reviews = [];
       const ts = new Date().toISOString();
       for (const r of EMBEDDED_DATA.runs) {
@@ -1048,7 +1048,7 @@
       }).then(() => {
         document.getElementById("done-overlay").classList.add("visible");
       }).catch(() => {
-        // Server not available (static mode) — download as file
+        // 服务器不可用( static 模式) —— 下载为文件
         const blob = new Blob([payload], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -1061,12 +1061,12 @@
     }
 
     function closeDoneDialog() {
-      // Reset status back to in_progress
+      // 重置状态回 in_progress
       saveCurrentFeedback();
       document.getElementById("done-overlay").classList.remove("visible");
     }
 
-    // ---- Toast ----
+    // - - - - - 敬酒 - - - \ N
     function showToast(message) {
       const toast = document.getElementById("toast");
       toast.textContent = message;
@@ -1074,9 +1074,9 @@
       setTimeout(() => toast.classList.remove("visible"), 2000);
     }
 
-    // ---- Keyboard nav ----
+    // - - - - 键盘导航 - - -
     document.addEventListener("keydown", (e) => {
-      // Don't capture when typing in textarea
+      // 在文本区输入时不要抓取
       if (e.target.tagName === "TEXTAREA") return;
 
       if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
@@ -1088,7 +1088,7 @@
       }
     });
 
-    // ---- Util ----
+    // - - - - - - - 乌蒂尔 -
     function getDownloadUri(file) {
       if (file.data_uri) return file.data_uri;
       if (file.data_b64) return "data:application/octet-stream;base64," + file.data_b64;
@@ -1102,7 +1102,7 @@
       return div.innerHTML;
     }
 
-    // ---- View switching ----
+    // -- -- 查看切换 -- -- --
     function switchView(view) {
       document.querySelectorAll(".view-tab").forEach(t => t.classList.remove("active"));
       document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
@@ -1110,12 +1110,12 @@
       document.getElementById("panel-" + view).classList.add("active");
     }
 
-    // ---- Benchmark rendering ----
+    // -- -- -- -- 基准渲染 -- --
     function renderBenchmark() {
       const data = EMBEDDED_DATA.benchmark;
       if (!data) return;
 
-      // Show the tabs
+      // 显示标签
       document.getElementById("view-tabs").style.display = "flex";
 
       const container = document.getElementById("benchmark-content");
@@ -1134,7 +1134,7 @@
       html += (metadata.runs_per_configuration || "?") + " runs per configuration";
       html += "</p>";
 
-      // Summary table
+      // 总表
       html += '<table class="benchmark-table">';
 
       function fmtStat(stat, pct) {
@@ -1153,7 +1153,7 @@
         return "";
       }
 
-      // Discover config names dynamically (everything except "delta")
+      // 动态地发现配置名称( 除" delta" 外的所有项目)
       const configs = Object.keys(summary).filter(k => k !== "delta");
       const configA = configs[0] || "config_a";
       const configB = configs[1] || "config_b";
@@ -1171,7 +1171,7 @@
       html += "<td>" + fmtStat(b.pass_rate, true) + "</td>";
       html += '<td class="' + deltaClass(delta.pass_rate) + '">' + (delta.pass_rate || "—") + "</td></tr>";
 
-      // Time (only show row if data exists)
+      // 时间( 如果数据存在， 仅显示行)
       if (a.time_seconds || b.time_seconds) {
         html += "<tr><td><strong>Time (s)</strong></td>";
         html += "<td>" + fmtStat(a.time_seconds, false) + "</td>";
@@ -1179,7 +1179,7 @@
         html += '<td class="' + deltaClass(delta.time_seconds) + '">' + (delta.time_seconds ? delta.time_seconds + "s" : "—") + "</td></tr>";
       }
 
-      // Tokens (only show row if data exists)
+      // 托肯斯( 如果数据存在， 只显示行)
       if (a.tokens || b.tokens) {
         html += "<tr><td><strong>Tokens</strong></td>";
         html += "<td>" + fmtStat(a.tokens, false) + "</td>";
@@ -1189,7 +1189,7 @@
 
       html += "</tbody></table>";
 
-      // Per-eval breakdown (if runs data available)
+      // 按月分列的数据(如果有数据)
       const runs = data.runs || [];
       if (runs.length > 0) {
         const evalIds = [...new Set(runs.map(r => r.eval_id))].sort((a, b) => a - b);
@@ -1211,7 +1211,7 @@
           html += "</tr></thead>";
           html += "<tbody>";
 
-          // Group by config and render with average rows
+          // 组合到配置和渲染中， 以平均行数
           const configGroups = [...new Set(evalRuns.map(r => r.configuration))];
           for (let ci = 0; ci < configGroups.length; ci++) {
             const config = configGroups[ci];
@@ -1233,7 +1233,7 @@
               html += "</tr>";
             }
 
-            // Average row
+            // 平均行数
             const rates = configRuns.map(r => (r.result || {}).pass_rate || 0);
             const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
             const avgPrClass = avgRate >= 0.8 ? "benchmark-delta-positive" : avgRate < 0.5 ? "benchmark-delta-negative" : "";
@@ -1250,14 +1250,14 @@
           }
           html += "</tbody></table>";
 
-          // Per-assertion detail for this eval
+          // 本次 eval 的 per- label 细节
           const runsWithExpectations = {};
           for (const config of configGroups) {
             runsWithExpectations[config] = evalRuns.filter(r => r.configuration === config && r.expectations && r.expectations.length > 0);
           }
           const hasAnyExpectations = Object.values(runsWithExpectations).some(runs => runs.length > 0);
           if (hasAnyExpectations) {
-            // Collect all unique assertion texts across all configs
+            // 收集所有配置中所有独特的断言文本
             const allAssertions = [];
             const seen = new Set();
             for (const config of configGroups) {
@@ -1303,7 +1303,7 @@
         }
       }
 
-      // Notes
+      // 说明
       if (notes.length > 0) {
         html += '<div class="benchmark-notes">';
         html += "<h3>Analysis Notes</h3>";
@@ -1317,7 +1317,7 @@
       container.innerHTML = html;
     }
 
-    // ---- Start ----
+    // - 开始 - - 开始 - -
     init();
     renderBenchmark();
   </script>

@@ -98,8 +98,8 @@ async def main():
             text = data["choices"][0]["message"]["content"]
             assert "ORCHID" in text and "eu-west" in text, f"{label}: required facts missing"
             report[label] = {"facts_preserved": True, "usage": data.get("usage")}
-    # Usage is evidence for this fixture, not a prediction of production cost or
-    # cache hit rate. The Jev request is additional work and may be billable.
+    # 用法是这方面的证据测试夹具，而不是生产成本或缓存命中率
+    # 的预测。 Jev 请求是额外的工作，可能可以收取费用。
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

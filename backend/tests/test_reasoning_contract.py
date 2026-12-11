@@ -23,7 +23,7 @@ from deerflow.models.reasoning import (
 )
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -69,7 +69,7 @@ def test_contract_round_trips_and_projects_legacy_booleans():
     assert isinstance(model.reasoning.effort, ReasoningEffortCapabilities)
     assert model.reasoning.thinking == "required"
     assert model.reasoning.effort.values == ["low", "high", "max"]
-    # Legacy readers keep working: the booleans are derived from the contract.
+    # 后遗症读者不断工作:布尔语来源于合同。
     assert model.supports_thinking is True
     assert model.supports_reasoning_effort is True
 
@@ -312,7 +312,7 @@ def test_normalization_ignores_non_contract_reasoning_attribute():
 
 
 # ---------------------------------------------------------------------------
-# Request resolution — thinking
+# 要求解决——思考
 # ---------------------------------------------------------------------------
 
 
@@ -352,7 +352,7 @@ def test_required_thinking_with_reject_policy_raises_before_the_provider():
 
 
 # ---------------------------------------------------------------------------
-# Request resolution — effort
+# 要求解决——努力
 # ---------------------------------------------------------------------------
 
 

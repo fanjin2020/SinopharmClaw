@@ -247,8 +247,8 @@ async def test_queued_user_profile_write_runs_despite_cancellation(_agent_env, t
     loop.set_default_executor(executor)
     try:
         jam = asyncio.create_task(asyncio.to_thread(_block))
-        # Poll without touching the executor: it has a single worker, and the
-        # blocker occupies it — an executor-based wait would deadlock here.
+        # 投票时不碰执行者:它只有一个工人，而被阻止者占
+        # 据——一个执行者基于等待的等待会在这里陷入僵局。
         for _ in range(100):
             if blocker_started.is_set():
                 break
@@ -256,7 +256,7 @@ async def test_queued_user_profile_write_runs_despite_cancellation(_agent_env, t
         assert blocker_started.is_set()
 
         task = asyncio.create_task(update_user_profile(UserProfileUpdateRequest(content="saved-prefs")))
-        await asyncio.sleep(0.1)  # the write is now queued behind the blocker
+        await asyncio.sleep(0.1)  # 写入的字现在排入了阻断器后面
         task.cancel()
         await asyncio.sleep(0.1)
 

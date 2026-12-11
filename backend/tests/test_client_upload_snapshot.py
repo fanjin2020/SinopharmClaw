@@ -23,7 +23,7 @@ def upload_case(monkeypatch, tmp_path):
     uploads = tmp_path / "thread/user-data/uploads"
     uploads.mkdir(parents=True)
     monkeypatch.setattr(client_module, "ensure_uploads_dir", lambda *args, **kwargs: uploads)
-    # upload_files has no dependency on initialized instance fields.
+    # upload_files 不依赖初始化实例字段。
     return DeerFlowClient.__new__(DeerFlowClient), uploads
 
 
@@ -259,7 +259,7 @@ def test_acl_only_readable_source_uploads_and_converts(upload_case, monkeypatch,
         assert companion.read_bytes() == b"CONVERTED:ACL-AUTHORIZED CONTENT"
         if os.chmod in os.supports_fd:
             assert stat.S_IMODE(saved.stat().st_mode) == 0
-        # The uploaded copy preserves mode bits, but not the source ACL.
+        # 上传的复制件保存了模式位，但来源 ACL 却不在此限。
         saved.chmod(0o600)
         assert saved.read_bytes() == b"ACL-AUTHORIZED CONTENT"
         assert conversion_paths[0] != source
@@ -301,7 +301,7 @@ def test_collision_retries_keep_one_capture(upload_case, monkeypatch, tmp_path, 
         if destination.suffix == ".pdf":
             attempts.append(destination.name)
             if len(attempts) == 1:
-                # Another caller wins two names while this call is publishing.
+                # 另一位打电话者在发布此电话时赢得了两个名字。
                 (uploads / "report.pdf").write_bytes(b"FIRST OWNER")
                 (uploads / "report_1.pdf").write_bytes(b"SECOND OWNER")
                 if change == "edit":

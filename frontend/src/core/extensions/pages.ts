@@ -1,7 +1,7 @@
 import type { PluginSurface } from "./contracts";
 import { activeFrontendExtensions, type LoadedContribution } from "./registry";
 
-/** Plugins register identifiers, never arbitrary host paths or external links. */
+/** 插件注册标识符，从不任意设置主机路径或外部链接。 */
 export function pluginPagePath(namespace: string, surfaceId: string) {
   return `/workspace/extensions/${encodeURIComponent(namespace)}/${encodeURIComponent(surfaceId)}`;
 }

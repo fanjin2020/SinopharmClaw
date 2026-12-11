@@ -49,7 +49,7 @@ def _deer_mem_with_facts(facts: list[dict], backend_config: dict | None = None) 
 
 
 # ---------------------------------------------------------------------------
-# Lexical relevance scoring
+# 具有逻辑相关性的评分
 # ---------------------------------------------------------------------------
 
 
@@ -264,7 +264,7 @@ class TestDiversify:
 
 
 # ---------------------------------------------------------------------------
-# Config defaults
+# 配置默认值
 # ---------------------------------------------------------------------------
 
 
@@ -289,7 +289,7 @@ class TestRelevanceConfig:
 
 
 # ---------------------------------------------------------------------------
-# DeerMem.search with relevance mode
+# DeerMem. 搜索与关联模式
 # ---------------------------------------------------------------------------
 
 
@@ -338,7 +338,7 @@ class TestRelevanceSearch:
 
         results = mgr.search("how do I add a database migration", top_k=5)
         assert results[0]["content"] == "Database migrations are handled with alembic"
-        assert len(results) == 2  # every fact in scope competes, not only substring matches
+        assert len(results) == 2  # 范围中的每一件事实都相互竞争， 不仅仅是下弦匹配
 
     def test_relevance_outweighs_confidence(self):
         facts = [
@@ -383,8 +383,8 @@ class TestRelevanceSearch:
             },
         )
 
-        # Both "lints" and "linting" extend this complete query token, so
-        # the test isolates diversity rather than arbitrary shared stems.
+        # "lints"和"linting"都扩展了这个完整的
+        # 查询符号，因此测试将多样性隔离出而不是任意共享的后根。
         results = mgr.search("lint", top_k=2)
         assert len(results) == 2
         assert "CI lints on every pull request" in [fact["content"] for fact in results]
@@ -394,7 +394,7 @@ class TestRelevanceSearch:
             _make_fact("Fact A", confidence=0.3),
             _make_fact("Fact B", confidence=0.9),
         ]
-        mgr = _deer_mem_with_facts(facts)  # default config
+        mgr = _deer_mem_with_facts(facts)  # 默认配置
 
         results = mgr.search("Fact", top_k=5)
         assert [fact["confidence"] for fact in results] == [0.9, 0.3]
@@ -407,7 +407,7 @@ class TestRelevanceSearch:
 
 
 # ---------------------------------------------------------------------------
-# Prompt injection with query-aware ranking
+# 快速注入， 并带有查询意识的排名
 # ---------------------------------------------------------------------------
 
 
@@ -519,7 +519,7 @@ class TestGetContextQuery:
 
 
 # ---------------------------------------------------------------------------
-# Middleware wiring
+# 中间软件接线
 # ---------------------------------------------------------------------------
 
 

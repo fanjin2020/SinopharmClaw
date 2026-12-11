@@ -21,7 +21,7 @@ from deerflow.subagents.executor import MAX_CONCURRENT_SUBAGENTS
 
 logger = logging.getLogger(__name__)
 
-# Valid range for max_concurrent_subagents
+# max_concurrent_subagents 的有效范围
 MIN_SUBAGENT_LIMIT = MIN_CONCURRENT_SUBAGENT_CALLS
 MAX_SUBAGENT_LIMIT = MAX_CONCURRENT_SUBAGENT_CALLS
 DEFAULT_MAX_TOTAL_SUBAGENTS = DEFAULT_MAX_TOTAL_SUBAGENTS_PER_RUN
@@ -134,7 +134,7 @@ class SubagentLimitMiddleware(AgentMiddleware[AgentState]):
         if not tool_calls:
             return None
 
-        # Count task tool calls
+        # 计数任务工具调用
         task_indices = [i for i, tc in enumerate(tool_calls) if tc.get("name") == "task"]
         if not task_indices:
             return None
@@ -149,7 +149,7 @@ class SubagentLimitMiddleware(AgentMiddleware[AgentState]):
         if len(task_indices) <= allowed_task_calls:
             return None
 
-        # Build set of indices to drop (excess task calls beyond the limit)
+        # 构建一套指数以降低(超出限度的超负荷任务)
         indices_to_drop = set(task_indices[allowed_task_calls:])
         truncated_tool_calls = [tc for i, tc in enumerate(tool_calls) if i not in indices_to_drop]
         dropped_count = len(indices_to_drop)
@@ -161,13 +161,13 @@ class SubagentLimitMiddleware(AgentMiddleware[AgentState]):
             prior_delegation_count,
         )
 
-        # Stamp stop_reason when the total per-run cap is exhausted so the
-        # worker surfaces this capped completion alongside loop_capped /
+        # 印花 stop_reason,当每跑总盖被耗尽时，
+        # 工人将这个盖子与 loop_capped 一起表面。
         # token_capped / safety_capped (#4176).
         if remaining_total == 0 and isinstance(getattr(runtime, "context", None), dict):
             runtime.context["stop_reason"] = "subagent_limit_capped"
 
-        # Replace the AIMessage with truncated tool_calls (same id triggers replacement)
+        # 将自动取出器替换为短线 tool_calls (相同的ID触发器替换)
         content = _append_text(last_msg.content, _TOTAL_LIMIT_STOP_MSG) if remaining_total == 0 else None
         updated_msg = clone_ai_message_with_tool_calls(last_msg, truncated_tool_calls, content=content)
         return {"messages": [updated_msg]}

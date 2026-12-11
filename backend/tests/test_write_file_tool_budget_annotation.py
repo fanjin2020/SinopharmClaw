@@ -24,10 +24,10 @@ from deerflow.tools.tools import (
 
 def test_extract_max_tokens_various_inputs():
     """Verify _extract_max_tokens safely handles all expected and edge-case inputs."""
-    # None and empty
+    # None 空的
     assert _extract_max_tokens(None) is None
 
-    # ModelConfig with and without max_tokens
+    # ModelConfig 与 max_tokens 无关
     mc_without = ModelConfig(name="test", model="m", use="u")
     assert _extract_max_tokens(mc_without) is None
 
@@ -51,7 +51,7 @@ def test_extract_max_tokens_various_inputs():
     assert _extract_max_tokens(SimpleNamespace()) is None
     assert _extract_max_tokens(SimpleNamespace(max_tokens=1024)) == 1024
 
-    # Booleans (must NOT be treated as 1 or 0)
+    # 布尔( 必须 NOT 被作为 1 或 0 处理)
     assert _extract_max_tokens({"max_tokens": True}) is None
     assert _extract_max_tokens({"max_tokens": False}) is None
     assert _extract_max_tokens(SimpleNamespace(max_tokens=True)) is None
@@ -59,10 +59,10 @@ def test_extract_max_tokens_various_inputs():
     # Floats
     assert _extract_max_tokens({"max_tokens": 4096.0}) == 4096
 
-    # Unparseable strings
+    # 无法解析的字符串
     assert _extract_max_tokens({"max_tokens": "unlimited"}) is None
 
-    # MagicMock (in Python unittest.mock, int(MagicMock()) defaults to 1; must be rejected)
+    # MagicMock Python unittest.mock, int MagicMock () 默认为 1; 必须拒绝)
     mock_without = MagicMock(spec=[])
     assert _extract_max_tokens(mock_without) is None
 
@@ -155,7 +155,7 @@ def test_write_file_singleton_remains_unmutated_across_assemblies():
     assembled_write_file = next(t for t in tools if t.name == "write_file")
 
     assert "PER-RESPONSE BUDGET: your output limit is 4096 tokens" in assembled_write_file.description
-    # The process-wide singleton must remain pristine
+    # 整个过程的单子必须保持纯正
     assert write_file_tool.description == baseline_desc
     assert "PER-RESPONSE BUDGET:" not in write_file_tool.description
 
@@ -169,14 +169,14 @@ def test_repeated_assembly_cross_model_isolation():
     model_none = ModelConfig(name="model-none", model="m", use="u")
     config = _build_minimal_app_config([model_4k, model_32k, model_none])
 
-    # Assembly 1: 4K model
+    # 1:4K型
     tools_4k = get_available_tools(model_name="model-4k", app_config=config, include_mcp=False)
     wf_4k = next(t for t in tools_4k if t.name == "write_file")
     assert "your output limit is 4096 tokens" in wf_4k.description
     assert "32768" not in wf_4k.description
     assert write_file_tool.description == baseline_desc
 
-    # Assembly 2: 32K model (must not carry 4096 note)
+    # 组装2:32K型号(必须不携带4096个音符)
     tools_32k = get_available_tools(model_name="model-32k", app_config=config, include_mcp=False)
     wf_32k = next(t for t in tools_32k if t.name == "write_file")
     assert "your output limit is 32768 tokens" in wf_32k.description
@@ -184,7 +184,7 @@ def test_repeated_assembly_cross_model_isolation():
     assert wf_32k.description.count("PER-RESPONSE BUDGET:") == 1
     assert write_file_tool.description == baseline_desc
 
-    # Assembly 3: model without max_tokens (must have NO budget note at all)
+    # 3号:没有 max_tokens 的模型(必须有 NO 预算说明)
     tools_none = get_available_tools(model_name="model-none", app_config=config, include_mcp=False)
     wf_none = next(t for t in tools_none if t.name == "write_file")
     assert "PER-RESPONSE BUDGET:" not in wf_none.description

@@ -110,8 +110,8 @@ async def test_cumulative_image_bytes_reach_model_within_budget(budget_image_run
     encoded = [base64.b64encode(payloads[path]).decode("ascii") for path in selected_paths]
     budget = len(encoded[1]) + len(encoded[2]) + budget_delta
     assert all(len(data) <= budget for data in encoded)
-    # Add attributes on the unfixed baseline too: RED must be behavioral,
-    # not an AttributeError caused by a missing budget constant.
+    # 在未固定基线上添加属性: RED 必须是行为性的，而不
+    # 是由缺少预算常数造成的 AttributeError.
     monkeypatch.setattr(module, "_MAX_CONTEXT_IMAGES", 4, raising=False)
     monkeypatch.setattr(module, "_MAX_CONTEXT_BASE64_BYTES", budget, raising=False)
     reads = []
@@ -268,7 +268,7 @@ class TestHasViewImageTool:
         object that truly lacks the attribute to cover this branch.
         """
         mw = ViewImageMiddleware()
-        msg = SimpleNamespace(content="just text")  # no tool_calls attribute
+        msg = SimpleNamespace(content="just text")  # 否 tool_calls 属性
         assert not hasattr(msg, "tool_calls")  # precondition
         assert mw._has_view_image_tool(msg) is False
 
@@ -333,15 +333,15 @@ class TestAllToolsCompleted:
     def test_returns_false_when_assistant_not_in_messages(self):
         mw = ViewImageMiddleware()
         assistant = AIMessage(content="", tool_calls=[_view_image_call("c1")])
-        # assistant is not part of the list, so messages.index() will raise and be caught
+        # 助理不是列表的一部分，所以 messages.index 将会提高并被抓住
         messages = [HumanMessage(content="hi")]
         assert mw._all_tools_completed(messages, assistant) is False
 
     def test_ignores_tool_messages_before_assistant(self):
         mw = ViewImageMiddleware()
         assistant = AIMessage(content="", tool_calls=[_view_image_call("c1")])
-        # A stale ToolMessage with matching id appears BEFORE the assistant turn.
-        # It should not count — only ToolMessages after the assistant close the call.
+        # 烂透了 ToolMessage 与匹配的 id 显示 BEFORE 助手转身
+        # 不应算数——只在助理关机后 ToolMessages.
         messages = [
             ToolMessage(content="stale", tool_call_id="c1"),
             assistant,
@@ -436,7 +436,7 @@ class TestCreateImageDetailsMessage:
         }
         blocks = mw._create_image_details_message(state, host_path_allowed=lambda _, actual: Path(actual).is_relative_to(tmp_path))
 
-        # header text + per-image description text + per-image image_url block
+        # 标题文本 + 逐一图像描述文本 + 逐一图像 image_url 块
         assert len(blocks) == 3
         assert blocks[0] == {"type": "text", "text": "Here are the images you've viewed:"}
         assert blocks[1]["type"] == "text"
@@ -618,7 +618,7 @@ class TestCreateImageDetailsMessage:
         }
         blocks = mw._create_image_details_message(state, host_path_allowed=lambda _, actual: Path(actual).is_relative_to(tmp_path))
 
-        # 1 header + (1 description + 1 image_url) per image = 5 blocks
+        # 每个图像1个标题+(1个说明+1 image_url )=5个块
         assert len(blocks) == 5
         image_url_blocks = [b for b in blocks if isinstance(b, dict) and b.get("type") == "image_url"]
         assert len(image_url_blocks) == 2
@@ -638,7 +638,7 @@ class TestCreateImageDetailsMessage:
             }
         }
         blocks = mw._create_image_details_message(state)
-        # header + description + error text (file no longer available)
+        # 头+描述+错误文本(文件已无法使用)
         assert len(blocks) == 3
         assert all(not (isinstance(b, dict) and b.get("type") == "image_url") for b in blocks)
 
@@ -651,7 +651,7 @@ class TestCreateImageDetailsMessage:
             }
         }
         blocks = mw._create_image_details_message(state, host_path_allowed=lambda _, actual: Path(actual).is_relative_to(tmp_path))
-        # The description block should mention unknown
+        # 描述区块应提及未知
         description_blocks = [b for b in blocks if b.get("type") == "text" and "/mystery.bin" in b.get("text", "")]
         assert len(description_blocks) == 1
         assert "unknown" in description_blocks[0]["text"]
@@ -672,7 +672,7 @@ class TestCreateImageDetailsMessage:
 
         mw = ViewImageMiddleware()
         blocks = mw._create_image_details_message(state)
-        # header + description + 'unavailable' text, no image_url block
+        # 头条 + 描述 + “ 无法获取” 文本， 否 image_url 块
         assert all(not (isinstance(b, dict) and b.get("type") == "image_url") for b in blocks)
         unavailable = [b for b in blocks if isinstance(b, dict) and b.get("type") == "text" and "unavailable" in b.get("text", "")]
         assert len(unavailable) == 1
@@ -680,7 +680,7 @@ class TestCreateImageDetailsMessage:
     def test_omits_image_url_when_size_changes_between_view_and_inject(self, tmp_path):
         """Defense against TOCTOU growth: skip if current size differs from recorded size."""
         img_meta = _make_viewed_image(tmp_path, "shrinking.png", data=b"original-larger-content")
-        # Grow the file after the metadata was written
+        # 写入元数据后， 将文件增长
         img_meta_path = Path(img_meta["actual_path"])
         img_meta_path.write_bytes(b"much-much-much-larger-content-bytes")
 
@@ -693,7 +693,7 @@ class TestCreateImageDetailsMessage:
         """Records a small size but the actual file is large - the cap kicks in regardless."""
         img_meta = _make_viewed_image(tmp_path, "huge.png", data=b"x" * 100)
         img_meta_path = Path(img_meta["actual_path"])
-        # Grow past the cap (20 MB)
+        # 超过上限( 20 MB )
         img_meta_path.write_bytes(b"y" * (21 * 1024 * 1024))
 
         state = {"viewed_images": {"/huge.png": img_meta}}
@@ -720,7 +720,7 @@ class TestShouldInjectImageMessage:
     def test_false_when_tool_not_completed(self):
         mw = ViewImageMiddleware()
         assistant = AIMessage(content="", tool_calls=[_view_image_call("c1")])
-        assert mw._should_inject_image_message([assistant]) is False  # no ToolMessage yet
+        assert mw._should_inject_image_message([assistant]) is False  # 还没有 ToolMessage
 
     def test_true_when_all_preconditions_met(self):
         mw = ViewImageMiddleware()
@@ -753,9 +753,9 @@ class TestShouldInjectImageMessage:
         mw = ViewImageMiddleware()
         assistant = AIMessage(content="", tool_calls=[_view_image_call("c1")])
         viewed_images = {"/img.png": _make_viewed_image(tmp_path)}
-        # Build content the same way the middleware would.
+        # 以中件的方式构建内容
         real_injected_content = mw._create_image_details_message({"viewed_images": viewed_images})
-        # Sanity: this is a list of blocks, not a plain string.
+        # 圣:这是块列表，不是平面字符串。
         assert isinstance(real_injected_content, list)
 
         messages = [
@@ -796,15 +796,15 @@ class TestInject:
         injected_request = mw._inject(request)
 
         assert injected_request is not request
-        # The payload is appended last, so it directly follows the tool results.
+        # 后附请求数据，因此直接跟随工具结果。
         assert injected_request.messages[:-1] == original
         injected = injected_request.messages[-1]
         assert isinstance(injected, HumanMessage)
-        # Mixed-content payload: list of text + image_url blocks
+        # 混合内容请求数据:文本列表+ image_url 块
         assert isinstance(injected.content, list)
         assert any(isinstance(b, dict) and b.get("type") == "image_url" for b in injected.content)
-        # Internal injection: must be hidden from the chat UI (and IM channels),
-        # like the other middleware-injected context messages.
+        # 内部注入:必须隐藏在聊天 UI (和 IM
+        # 频道)中，与其他中间软件注入上下文消息一样。
         assert injected.additional_kwargs.get("hide_from_ui") is True
         assert injected.additional_kwargs.get(_IMAGE_CONTEXT_MESSAGE_MARKER_KEY) is True
         assert injected.id is not None
@@ -976,8 +976,8 @@ class TestGraphIntegration:
         model_image_messages = _image_context_messages(capture.messages)
         assert len(model_image_messages) == 1
         assert any(block.get("type") == "image_url" for block in model_image_messages[0].content)
-        # Nothing is written back, so the payload is absent from every checkpoint
-        # rather than being added and then removed again.
+        # 无所回文，故请求数据所出之"一一"检查点所出之"
+        # 一一"所出之"一一"所出之"一",而未加后再去取。
         assert _image_context_messages(result["messages"]) == []
 
     @pytest.mark.anyio
@@ -1183,8 +1183,8 @@ def test_injection_budget_keeps_newest_images_and_omits_oldest(tmp_path):
     image_urls = [b["image_url"]["url"] for b in blocks if isinstance(b, dict) and b.get("type") == "image_url"]
     assert len(image_urls) == 2
 
-    # The two newest entries (img_2, img_3) are injected; the two oldest keep a placeholder.
-    # Walk the raw block list so each bullet's successor block is checked in place.
+    # 新增的两条 img_2, img_3 被注入。最古老的两条保留了占位符。
+    # 检查每个子弹的后继障碍物
     for i, block in enumerate(blocks):
         if not (isinstance(block, dict) and block.get("type") == "text"):
             continue
@@ -1196,7 +1196,7 @@ def test_injection_budget_keeps_newest_images_and_omits_oldest(tmp_path):
             if injected in text:
                 assert blocks[i + 1].get("type") == "image_url"
 
-    # Distinct payloads prove which entries made it.
+    # 不同的有效载荷证明了哪些条目实现了这一目的。
     assert base64.b64decode(image_urls[0].split(",", 1)[1]).startswith(bytes([2]))
     assert base64.b64decode(image_urls[1].split(",", 1)[1]).startswith(bytes([3]))
 
@@ -1275,10 +1275,10 @@ def test_reviewing_omitted_image_rescues_it_from_budget(tmp_path):
 
     blocks = mw._create_image_details_message({"viewed_images": viewed_images}, host_path_allowed=host_ok)
     injected = [b for b in blocks if isinstance(b, dict) and b.get("type") == "image_url"]
-    assert len(injected) == 2  # img_2, img_3 admitted; img_0/img_1 omitted
+    assert len(injected) == 2  # img_2, img_3 被录取。 img_0 / img_1 省略
 
-    # The model follows the placeholder advice and re-views img_0; the reducer
-    # re-inserts the updated key at the end, making it the newest entry.
+    # 该模型遵循占位符建议和再查看 img_0;减少
+    # 器在结尾再插入更新后的关键，使其成为最新的条目。
     updated = merge_viewed_images(
         viewed_images,
         {"/mnt/user-data/outputs/img_0.png": _make_viewed_image(tmp_path, "img_0.png", data=bytes([0]) + b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)},
@@ -1288,8 +1288,8 @@ def test_reviewing_omitted_image_rescues_it_from_budget(tmp_path):
     blocks = mw._create_image_details_message({"viewed_images": updated}, host_path_allowed=host_ok)
     urls = [b["image_url"]["url"] for b in blocks if isinstance(b, dict) and b.get("type") == "image_url"]
     assert len(urls) == 2
-    # Render order is oldest-first, so the admitted slots are img_3 then the
-    # re-viewed img_0; img_1/img_2 stay omitted.
+    # 伦德令最古老的-第一，所以被录取的槽是 img_3 再被重
+    # 新查看 img_0; img_1 / img_2 被省略。
     payloads = [base64.b64decode(url.split(",", 1)[1]) for url in urls]
     assert payloads[0].startswith(bytes([3]))
     assert payloads[1].startswith(bytes([0]))

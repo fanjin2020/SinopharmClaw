@@ -150,11 +150,11 @@ class SubagentBatchRepository:
         async with self._sf() as session:
             try:
                 session.add(batch)
-                # The models intentionally do not declare an ORM relationship;
-                # flush the parent explicitly so SQLite's immediate FK check
-                # never observes item inserts before their batch row. Keep the
-                # flush inside the idempotency handler: a duplicate submission
-                # key can fail here before commit.
+                # 这些模型故意不申报 ORM 关系;
+                # 将“ 冲洗” 明确如此 SQLite 立
+                # 即检查 FK, 从未在批次行前插入过项
+                # 目。 将“ 冲洗” 保留在幂等性处理器内:
+                # 重复的提交密钥在被执行前会在此失败。
                 await session.flush()
                 session.add_all(rows)
                 await session.commit()
@@ -223,8 +223,8 @@ class SubagentBatchRepository:
             if batch is None or batch.user_id != user_id:
                 return None
             stmt = select(SubagentBatchItemRow).where(SubagentBatchItemRow.batch_id == batch_id)
-            # Full reports and evidence reach max_result_chars each; the polled
-            # item list returns only previews, so leave them out of the SELECT.
+            # 完整的报告和证据都到达 max_result_chars;受
+            # 调查的项目列表只返回预览，所以不要在 SELECT 中出现。
             if not include_result:
                 stmt = stmt.options(defer(SubagentBatchItemRow.result, raiseload=True), defer(SubagentBatchItemRow.result_artifact, raiseload=True))
             if not include_prompt:
@@ -297,8 +297,8 @@ class SubagentBatchRepository:
                         .execution_options(synchronize_session=False)
                     )
                     if recovered.rowcount == 1:
-                        # A heartbeat may have renewed after SQLite's unlocked
-                        # expiry read. Only the unchanged expired claim is ours.
+                        # 已解锁的过期状态读取 SQLite 后， 心跳
+                        # 可能已更新。 只有未更改的过期状态是 ours。
                         await session.refresh(item)
                         terminalized_expired |= terminal
 
@@ -362,8 +362,8 @@ class SubagentBatchRepository:
                 expires_at = now + timedelta(seconds=lease_seconds)
                 batch_claimed = False
                 for item in runnable:
-                    # SQLite's SELECT FOR UPDATE is unlocked: only a successful
-                    # conditional write grants this pass ownership of the item.
+                    # SQLite 's SELECT FOR UPDATE
+                    # 解锁:只有成功有条件的写作才给予此物品的传出所有权。
                     won = await session.execute(
                         update(SubagentBatchItemRow)
                         .where(
@@ -391,7 +391,7 @@ class SubagentBatchRepository:
         return claimed
 
     async def _owned_item_for_update(self, session: AsyncSession, item_id: str, lease_owner: str, *, statuses: tuple[str, ...] = ("leased", "running")) -> tuple[SubagentBatchItemRow | None, SubagentBatchRow | None]:
-        # Match claim/control paths' parent-before-item lock order on PostgreSQL.
+        # 匹配索赔/控制路径的父项前锁定命令 PostgreSQL。
         batch_id = await session.scalar(select(SubagentBatchItemRow.batch_id).where(SubagentBatchItemRow.id == item_id))
         if batch_id is None:
             return None, None
@@ -411,8 +411,8 @@ class SubagentBatchRepository:
 
     @staticmethod
     async def _write_owned_item(session: AsyncSession, item_id: str, lease_owner: str, values: dict[str, Any], *, statuses: tuple[str, ...] = ("leased", "running")) -> bool:
-        # SQLite ignores FOR UPDATE. Fence at the write itself, not only the
-        # earlier SELECT; never flush a dirty ORM snapshot over a newer claim.
+        # SQLite 忽略了 FOR UPDATE. Fence at the write本
+        # 身，不仅包括更早的 SELECT;从不冲出一出脏事 ORM 来快照来取取取更新的主张。
         result = await session.execute(
             update(SubagentBatchItemRow)
             .where(
@@ -503,8 +503,8 @@ class SubagentBatchRepository:
             if not await self._write_owned_item(session, item_id, lease_owner, values):
                 return False
             if batch is not None:
-                # A SQLite parent read has no row lock: preserve a concurrent
-                # pause before deriving the batch projection under our write lock.
+                # A SQLite 父读无行锁: 在得出我们
+                # 写锁下的批量投影之前， 保留一个同时暂停。
                 await session.refresh(batch)
                 await self._refresh_batch_status(session, batch, now=completed_at)
             await session.commit()

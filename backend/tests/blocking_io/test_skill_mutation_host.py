@@ -51,8 +51,8 @@ def durable_host(tmp_path, monkeypatch):
         }
     )
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
-    # Replace only the remote moderation boundary, retaining the real scanner,
-    # package staging/static scan, publication, projection and SQLite paths.
+    # 只替换远程温和边界，保留真正的扫描仪、包装/
+    # 静态扫描、出版、投影和 SQLite 路径。
     model = AsyncMock(return_value=ScanResult("allow", "safe"))
     monkeypatch.setattr("deerflow.skills.mutations.scanner.scan_skill_content", model)
     storage = UserScopedSkillStorage("owner", host_path=str(tmp_path / "skills"), app_config=config)

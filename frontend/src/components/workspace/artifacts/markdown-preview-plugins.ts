@@ -8,13 +8,13 @@ import {
 
 const baseRehypePlugins = streamdownPlugins.rehypePlugins ?? [];
 
-// Insert the scoped slug plugin immediately after the sanitize step: it
-// runs after sanitize on purpose (so it also sees headings authored as raw
-// HTML once rehypeRaw has parsed them) while PRESERVING sanitize's
-// `user-content-` id clobber prefix on the anchors it generates — see
-// rehypeScopedSlug. rehypeKatex stays after both so the sanitize schema
-// never filters KaTeX's trusted output. If the sanitize entry is ever
-// absent, appending the slug plugin last keeps a sane (if less strict)
+// 立即在 sanitize 步骤后插入范围化 sattle 插件: 它在故意
+// sanitize 后运行( 因此它也将标题写入为原始) HTML 一次
+// rehypeRaw 已经解析), PRESERVING 消毒剂 `user-content-`
+// id pubber 前缀在其生成的锚上——见
+// rehypeScopedSlug. rehypeKatex 都待在这里，这样就把计划消毒了
+// 永远不要过滤 KaTeX 的可信输出。 如果未进
+// 行消毒， 附加弹出插件会保持正常( 如果不太严格)
 // chain.
 const slugInsertionIndex = (() => {
   const sanitizeIndex = baseRehypePlugins.indexOf(rehypeSanitizeStep);

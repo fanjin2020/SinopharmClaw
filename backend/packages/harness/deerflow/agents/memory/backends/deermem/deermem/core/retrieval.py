@@ -28,20 +28,20 @@ from .paths import retrieval_index_directory
 
 logger = logging.getLogger(__name__)
 
-# ── Scoring weights ──────────────────────────────────────────────────
+# ── 评分权重 ──
 #
-# SQLite FTS5 ``bm25(memory_fts)`` (no positional params → defaults K1=1.2,
-# B=0.75) returns a negative value whose magnitude scales with document
-# relevance.  Critically the function takes positional params in order
-# ``(table, k1, b, *column_weights)``: the original code passed
-# ``bm25(..., 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0)``, which set **k1 = 0**
-# and silently zeroed out the entire BM25 score (disabled tf saturation),
-# collapsing ranking to ``confidence * _CONFIDENCE_WEIGHT``.  Use the
-# no-arg form so SQLite defaults apply and BM25 is actually scored.
+# SQLite FTS5 ``bm25(memory_fts)`` (无位置参数 )
+# 默认 K1=1.2, B=0. 75 返回负值，其大小大小与文档相关。关键是，该
+# 函数按位置参数排列顺序 ``(table, k1, b, *column_weights)``:
+# 原始代码通过
+# ``bm25(..., 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0)``,设置为 **k1=0**
+# 并且默默地将整个 BM25 分数(残疾tf饱和),倒数排名为
+# ``confidence * _CONFIDENCE_WEIGHT``.
+# 使用无弧形，因此 SQLite 默认适用， BM25 实际得分。
 _CONFIDENCE_WEIGHT = 0.2
 
 
-# ── jieba (optional) ──────────────────────────────────────────────────
+# ── 可选的 jieba 分词 ──
 
 try:
     import jieba
@@ -60,12 +60,12 @@ def _tokenize(text: str) -> list[str]:
     return [t for t in text.split() if t.strip()]
 
 
-# ── FTS5 query preprocessing ──────────────────────────────────────────
+# QQ FTS5 查询预处理QQ
 
 _FTS5_ADVANCED_RE = re.compile(
     r"(\bAND\b|\bOR\b|\bNOT\b|\bNEAR\b"
     r'|"\w.*?"'  # phrase "..."
-    r"|\w+\*"  # prefix prefix*
+    r"|\w+\*"  # 前缀前缀*
     r"|\(.*?\))"  # group (...)
 )
 
@@ -80,13 +80,13 @@ def _build_fallback_query(query: str) -> str:
     tokens = [token for token in _tokenize(query) if any(char.isalnum() for char in token)]
     if not tokens:
         return ""
-    # Quote each token so punctuation in natural-language input cannot become
-    # an FTS5 operator or syntax error. Double quotes inside a token are the
-    # FTS5 escape sequence for a literal quote.
+    # 引用每个符号，这样在自然语言输入中的平分不能
+    # 成为 FTS5 运算符或语法错误。 符号内部的
+    # 双引出是 FTS5 出逃序列，用于字面引用。
     return " OR ".join(f'"{token.replace(chr(34), chr(34) * 2)}"' for token in tokens)
 
 
-# ── Core retrieval engine ─────────────────────────────────────────────
+# 核心检索引擎
 
 
 class FTS5Retrieval:
@@ -104,16 +104,16 @@ class FTS5Retrieval:
 
     def __init__(self, db_path: str | Path = ":memory:"):
         self._db_path = str(db_path)
-        # Gateway runs tool calls via asyncio.to_thread / ThreadPoolExecutor;
-        # SQLite connections are not safe to share across threads even when the
-        # top-level instance is single-process. We pick two defensive layers:
-        #   1. ``check_same_thread=False`` so a connection created in thread A
-        #      is accessible from thread B (libsqlite itself is reentrant under
-        #      a serialised wrapper, see #4208 hot-path discussion).
-        #   2. ``_lock`` guards all mutating sqlite calls so concurrent callers
-        #      serialise through here (prevents interleaved writes / FTS5 index
-        #      reorderings). Callers from outside instance methods MUST enter
-        #      the lock via the public API and not bypass into ``self._conn``.
+        # 网关运行工具调用至 asyncio.to_thread / ThreadPoolExecutor;
+        # SQLite 连接即使顶级实例是单进程，
+        # 也不安全地共享会话。我们选择两个防御层:
+        #   1. ``check_same_thread=False`` 因
+        #      此，一个连接创建于会话 A从会话 B(libsqlite
+        #      本身在系列包装下重新出现，见 #4208 热-路径讨论)。
+        #   2. ``_lock`` 守护所有突变的sqlite通过这
+        #      里同时调用(防止互出写作 / FTS5 索引重排)。
+        #      来自外部实例方法的调用者 MUST 通过公众 API
+        #      进入锁，而不是绕入 ``self._conn``。
         self._conn = sqlite3.connect(self._db_path, check_same_thread=False)
         self._lock = threading.RLock()
         try:
@@ -145,7 +145,7 @@ class FTS5Retrieval:
         )
         conn.commit()
 
-    # ── Index operations ───────────────────────────────────────────────
+    # 指数操作
 
     def _preprocess_content(self, content: str) -> str:
         """Preprocess content for indexing: jieba tokenize for Chinese."""
@@ -186,7 +186,7 @@ class FTS5Retrieval:
         """Insert or update a fact in the FTS5 index."""
         with self._lock:
             conn = self._conn
-            # Delete existing entry with same doc_id (INSERT OR REPLACE for FTS5)
+            # 删除相同的现有条目 doc_id (INSERT OR REPLACE 备忘 FTS5)
             conn.execute("DELETE FROM memory_fts WHERE doc_id = ?", (fact_id,))
             conn.execute(
                 """
@@ -305,7 +305,7 @@ class FTS5Retrieval:
                 conn.rollback()
                 raise
 
-    # ── Search ─────────────────────────────────────────────────────────
+    # 搜索 \
 
     def search(
         self,
@@ -330,7 +330,7 @@ class FTS5Retrieval:
 
         query = query.strip()
 
-        # Determine query strategy
+        # 确定查询策略
         if _is_advanced_query(query):
             fts5_query = query
             strategy = "advanced"
@@ -348,7 +348,7 @@ class FTS5Retrieval:
             top_k,
         )
 
-        # Try search
+        # 尝试搜索
         results = self._execute_search(fts5_query, scope_user, scope_agent, category, top_k)
         if results is not None:
             logger.debug(
@@ -359,7 +359,7 @@ class FTS5Retrieval:
             )
             return results
 
-        # Fallback: advanced syntax error -> tokenized OR
+        # 回退:高级语法错误 - > 已标注 OR
         if strategy == "advanced":
             fallback = _build_fallback_query(query)
             if fallback and fallback != fts5_query:
@@ -442,7 +442,7 @@ class FTS5Retrieval:
             ) = row
 
             score = self._compute_final_score(
-                bm25_score=-bm25_score,  # FTS5 returns negative
+                bm25_score=-bm25_score,  # FTS5 返回负数
                 confidence=confidence,
                 created_at=created_at,
             )
@@ -498,7 +498,7 @@ class FTS5Retrieval:
             time_decay = 1.0 if age_days < 30 else math.exp(-0.01 * (age_days - 30))
             score *= time_decay
         except (AttributeError, ValueError, TypeError):
-            time_decay = -1.0  # sentinel for "unparseable" → skipped decay
+            time_decay = -1.0  # 表示无法解析的哨兵值，跳过衰减处理
             age_days = -1
 
         try:
@@ -519,7 +519,7 @@ class FTS5Retrieval:
         )
         return score
 
-    # ── Stats ──────────────────────────────────────────────────────────
+    # ── 统计 ──
 
     def stats(self) -> dict[str, Any]:
         """Index statistics."""
@@ -585,7 +585,7 @@ class FTS5RetrievalAdapter:
             "fact_id": self._document_id(fact_id, scope),
             "content": content,
             "category": str(payload.get("category") or "context"),
-            # 0.0 is a persisted confidence storage._normalize_fact accepts; only unset/null defaults.
+            # 0.0是持续信心 storage._normalize_fact 接受。只有未设定/未设定默认。
             "confidence": 0.5 if confidence is None else float(confidence),
             "created_at": payload.get("createdAt") if isinstance(payload.get("createdAt"), str) else None,
             "scope_user": scope_user,
@@ -595,7 +595,7 @@ class FTS5RetrievalAdapter:
         }
 
     def upsert(self, fact: dict[str, Any], *, scope: dict[str, str | None], path: str) -> None:
-        del path  # Canonical location belongs to storage; the index is rebuildable.
+        del path  # 冠状位置属于存储。索引可重建。
         document = self._document(fact, scope)
         self._engine.index_fact(**document)
 

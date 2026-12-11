@@ -18,12 +18,12 @@ class PersonalAccessTokenRow(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    # SHA-256 hex digest of the ``dfp_…`` token. The raw token exists only in
-    # the create response and is never persisted or logged. The named unique
-    # index (rather than a column-level constraint) keeps ``create_all`` output
-    # identical to migration 0017, so downgrades work on bootstrapped DBs too.
+    # SHA - 256 十六进取 ``dfp_…`` 符号的文摘。 原
+    # 始符号只存在于创建响应中， 从未持续或记录。 命名的独有索引( 而
+    # 不是一列的制约) 保留了与 movement 0017 相同的输出
+    # ``create_all``, 因此也降低了已脱落 DB 的级别。
     token_digest: Mapped[str] = mapped_column(String(64), nullable=False)
-    # Subset of the route-permission strings owned by ``app.gateway.authz``.
+    # 由 ``app.gateway.authz`` 拥有的路由-许可字符串的子集。
     scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -1,12 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * RECORD-through-browser config (Plan A): drive the REAL frontend against a
- * REAL-model gateway and capture every model call so the fixture's inputs match
- * exactly what the frontend produces. Manual, needs OPENAI_API_KEY/OPENAI_API_BASE
- * + DEERFLOW_RECORD_OUT in the environment — never run in CI.
+ * RECORD - 穿行者配置(Plan A):将 REAL 前端对准 a REAL
+ * -model网关并捕捉出每个型号调用，因此测试夹具的输入完全匹配前端生产的内容。 Manuary,
+ * needs OPENAI_API_KEY / OPENAI_API_BASE
+ * + DEERFLOW_RECORD_OUT 在环境上——从未运行在 CI.
  *
- * Not committed as a test run; `tests/e2e-record/` holds the driver spec.
+ * 未作为测试运行而执行。 `tests/e2e-record/` 持有驱动程序规格。
  */
 export default defineConfig({
   testDir: "./tests/e2e-record",
@@ -28,9 +28,9 @@ export default defineConfig({
       env: {
         RECORD_PORT: "8012",
         RECORD_MODEL: process.env.RECORD_MODEL ?? "gpt-5.5",
-        // Forwarded from the invoking shell; never hardcoded. Passed through only
-        // when actually set, so record_gateway.py raises a clear "missing env"
-        // error instead of receiving "" (which would write to Path("")).
+        // 从引用的外壳中转发。从未被硬编码。 只有在实际设定时才通过，
+        // 所以 record_gateway.py 引起一个明显的"
+        // 漏出内脏"错误而不会收到"(它会写到Path (""))".
         ...(process.env.DEERFLOW_RECORD_OUT
           ? { DEERFLOW_RECORD_OUT: process.env.DEERFLOW_RECORD_OUT }
           : {}),

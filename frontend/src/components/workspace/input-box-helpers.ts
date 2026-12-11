@@ -4,19 +4,19 @@ export {
   findSuggestionTemplatePlaceholder,
 } from "@/core/suggestions/placeholders";
 
-// Mirror of the backend raw request limit (`ThreadGoalRequest.objective`
-// max_length and `MAX_GOAL_OBJECTIVE_CHARS` in backend goal.py). Kept here so
-// the composer can reject an over-length `/goal <objective>` before issuing the
-// PUT request and show a friendly error instead of surfacing a raw HTTP 422.
+// 后端生请求极限镜 `ThreadGoalRequest.objective` max_length
+// 和后端 `MAX_GOAL_OBJECTIVE_CHARS`. ) 将后端生请
+// 求极限镜 goal.py 固定在这里，使作曲者在发出后端生请求 PUT 之前可以拒绝超长
+// `/goal <objective>`,并显示友好错误而不是表面生请求 HTTP 422.
 export const MAX_GOAL_OBJECTIVE_CHARS = 4000;
 
 export function isGoalObjectiveTooLong(objective: string): boolean {
   return objective.length > MAX_GOAL_OBJECTIVE_CHARS;
 }
 
-// The live composer counter stays hidden until the objective approaches the
-// limit, so it only surfaces when the user is at risk of being rejected rather
-// than adding permanent noise to the footer.
+// 活作曲计数器在客观接近极限之前会一直隐藏，
+// 因此它只有在用户面临被拒绝的风险时才会
+// 浮出水面，而不是给脚步器添加永久的噪音。
 export const GOAL_OBJECTIVE_COUNTER_VISIBLE_AT = Math.floor(
   MAX_GOAL_OBJECTIVE_CHARS * 0.9,
 );
@@ -27,11 +27,11 @@ export type GoalObjectiveCounter = {
   overLimit: boolean;
 };
 
-// Derive the live counter for the composer footer from the same parsed
-// objective string sent to the API. Returns null unless the input is a
-// `/goal <objective>` set command whose raw length has reached the visibility
-// threshold, so the counter only appears for the case the limit actually
-// applies to.
+// 从发送到 API 的同解析目标字符串中为作曲
+// 家脚脚取出活计数器。 Returns null
+// 除非输入是 `/goal <objective>`
+// 已活取长度已达能见度阈值的集指令，
+// 所以计数器只出现在实际适用于该个案件的上。
 export function getGoalObjectiveCounter(
   value: string,
 ): GoalObjectiveCounter | null {
@@ -208,9 +208,9 @@ export function canPolishInput(value: string): boolean {
   if (!trimmed) {
     return false;
   }
-  // Reserved builtin command lines are routed to their own handlers, not the
-  // LLM, so they must not be rewritten. Reuse the same parsers the composer
-  // uses to dispatch them instead of maintaining a third parallel list.
+  // 保留了内置命令行被路由到自己的处理器，而不是
+  // LLM,所以它们不能被重写。重新使用作曲家使用的同
+  // 样的解析器来发送它们，而不是维持第三个平行列表。
   return parseGoalCommand(trimmed) === null && !parseCompactCommand(trimmed);
 }
 
@@ -248,7 +248,7 @@ export async function readGoalResponseError(
       return body.detail;
     }
   } catch {
-    // Fall through to generic message.
+    // 转接通用信息
   }
   return `HTTP ${response.status}`;
 }

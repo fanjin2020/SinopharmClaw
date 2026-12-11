@@ -34,13 +34,13 @@ from deerflow.persistence.mcp_oauth_tokens import SqlMcpOAuthTokenRepository
 
 logger = logging.getLogger(__name__)
 
-#: How long a claimed refresh stays reserved without a renewal. The holder
-#: renews it every third of this while its token request runs, because HTTP
-#: timeouts bound each I/O wait, not the whole request.
+#: 声称的刷新保留了多久而没有续签。 持有者: 在其
+#象征性请求运行时每三分之一更新一次， 因为 HTTP:
+#超时将每个 I/ O 等待绑定， 而不是整个请求。
 REFRESH_LEASE_SECONDS = 30.0
-#: The longest a token request may hold the lease; it is abandoned after this.
+#: 象征请求可能持有租约的时间最长。在此之后就被放弃了。
 REFRESH_MAX_SECONDS = 120.0
-#: How often a process waiting on a peer's refresh re-reads the row.
+#: 等待对等者刷新后的过程多常会重新读取行。
 REFRESH_POLL_SECONDS = 0.2
 
 
@@ -82,7 +82,7 @@ class StoredTokenLookup(NamedTuple):
 
     version: int | None
     token: PersistedOAuthToken | None
-    #: The row matched this chain but no configured key could decrypt it.
+    #: 行匹配此链条， 但没有配置的密钥可以解密它。
     undecryptable: bool = False
 
 
@@ -143,8 +143,8 @@ class McpOAuthTokenStore:
         except McpOAuthTokenStoreUnavailable:
             raise
         except Exception:
-            # Database errors render the statement and its parameters; keep
-            # them in the log, never in the model-visible tool error.
+            # 数据库错误会使语句及其参数发生。 把它们保
+            # 存在日志中， 绝不在模型可见的工具出错中。
             logger.exception("Failed to %s the stored OAuth tokens for %s", action, subject)
             raise McpOAuthTokenStoreUnavailable(f"OAuth token storage is unavailable for {subject}; try again later") from None
 
@@ -159,7 +159,7 @@ class McpOAuthTokenStore:
         if row is None:
             return StoredTokenLookup(None, None)
         if row.config_fingerprint != fingerprint or row.refresh_token_enc is None:
-            # Written for another seed/endpoint, or claimed but never filled.
+            # 写入另一个种子/ 端点， 或者声称， 但从未填入。
             return StoredTokenLookup(row.version, None)
         try:
             refresh_token = cipher.decrypt_text(row.refresh_token_enc)

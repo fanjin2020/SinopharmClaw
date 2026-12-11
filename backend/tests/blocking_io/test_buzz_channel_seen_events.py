@@ -34,9 +34,9 @@ def _event() -> dict:
         "kind": 9,
         "tags": tags,
         "content": content,
-        # Signature verification is patched below. Keeping a correctly shaped
-        # event makes this test independent of the optional ``buzz`` extra, so
-        # the default blocking-I/O CI job cannot silently skip the regression.
+        # 签名验证在下面被补丁。 保持一个正确的形状事件使得这
+        # 个测试独立于可选的 ``buzz`` 附加， 因此默
+        # 认的阻塞- I/ O CI 任务不能默默地跳过回归。
         "sig": "00" * 64,
     }
 
@@ -181,8 +181,8 @@ async def test_abandoned_relay_records_are_drained_by_retried_stop_or_restart(tm
     channel._spawn_connection = lambda: None
     await channel.start()
     try:
-        # Wait for the automatically resumed write, not a fixed disk/executor
-        # latency. Calling aflush() here would hide a broken resume() path.
+        # 等待自动恢复的写入， 而不是固定的磁盘/ 执行器空档。 呼叫
+        # aflush( ) 将会隐藏一个已断开的回复( ) 路径。
         await asyncio.wait_for(flush_completed.wait(), timeout=5)
         restarted_view = BuzzSeenEventStore(path)
         assert await restarted_view.aseen(_CHANNEL_ID, "restart-event")
@@ -191,15 +191,15 @@ async def test_abandoned_relay_records_are_drained_by_retried_stop_or_restart(tm
 
 
 async def test_start_channel_resolves_seen_store_path_off_the_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Every channel start wires the Buzz replay guard its default store path, and
-    # ``Paths.base_dir`` is a realpath call — so this resolution has to leave the
-    # loop. It is reachable per request: ``POST /api/channels/{name}/restart``
-    # restarts a running channel through ``restart_channel`` on the Gateway loop.
+    # 每个频道都开始监听巴斯的回放守护它的默认存储路径，和 ``Paths.base_dir``
+    # 这是一种现实的呼唤——所以这个决议必须离开循环。每个请求都可以达到:
+    # ``POST /api/channels/{name}/restart``
+    # 重新启动运行中的频道 ``restart_channel`` 自动调试网关循环。
     #
-    # The offline twin of this test (``test_service_wiring_injects_persistent_store_path``)
-    # replaces ``get_paths`` with a stub whose ``base_dir`` is a plain string, so
-    # it cannot see the syscall at all; here the real ``Paths`` object stays in
-    # place and is isolated through ``DEER_FLOW_HOME`` instead.
+    # 本测试的离线双人( :``test_service_wiring_injects_persistent_store_path``
+    # 替换 ``get_paths`` 有个树枝
+    # ``base_dir`` 是一个平坦的字符串，所以它完全看不到音节。这里是真实的
+    # ``Paths`` 对象保持原地并被隔离通过 ``DEER_FLOW_HOME`` 换成是
     captured: dict[str, object] = {}
 
     class StubChannel:
@@ -214,17 +214,17 @@ async def test_start_channel_resolves_seen_store_path_off_the_loop(tmp_path: Pat
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     monkeypatch.setattr("deerflow.reflection.resolve_class", lambda _path, base_class=None: StubChannel)
 
-    # Construction is IO-free by contract: ``start_channel_service`` builds the
-    # service in a worker thread because ``ChannelStore`` resolves its JSON file
-    # path there. The test mirrors that boundary so only ``_start_channel``'s own
-    # resolution is exercised on the loop.
+    # 建筑是 IO -通过合同免费的: ``start_channel_service``
+    # 在工人中建造服务线程，因为 ``ChannelStore``
+    # 解决了那里的 JSON 文件路径。 测试镜显示，只有
+    # 边界 ``_start_channel`` 本身的分辨率是循环的。
     service = await asyncio.to_thread(ChannelService, channels_config={})
-    service._running = True  # Direct-start fixture models an active service.
+    service._running = True  # 直接起动测试夹具模式为现役。
     started = await service._start_channel("buzz", {"relay_url": "wss://buzz.example.com", "private_key": "unused-by-this-test"})
 
-    # ``_start_channel`` keeps a blanket ``except Exception`` around the whole
-    # wiring, so a regression onto the loop arrives here as a failed start plus a
-    # logged ``BlockingError: Blocking call to os.path.abspath`` (see the captured
-    # log of the red run) rather than as a raised gate error.
+    # ``_start_channel`` 留着被子 ``except Exception``
+    # 绕着整个接线， 返回到循环中， 以失败的开始加上记录
+    # ``BlockingError: Blocking call to os.path.abspath``
+    # (参见被捕获的红色跑道日志)而不是作为升起的出站门错误。
     assert started is True
     assert captured["seen_event_store_path"] == str(tmp_path / "channels" / "buzz_seen_events.json")

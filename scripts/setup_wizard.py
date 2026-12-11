@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Make the scripts/ directory importable so wizard.* works
+# 使脚本/ 目录可以导入至这样向导。 * 工作
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
@@ -19,7 +19,7 @@ def _is_interactive() -> bool:
 
 
 def main() -> int:
-    # Unsupported status symbols must not abort setup after writing config.
+    # 不支持的状态符号在写入配置后不得中止设置。
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 

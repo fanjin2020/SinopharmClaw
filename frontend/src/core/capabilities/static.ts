@@ -1,7 +1,7 @@
 import catalog from "./builtin.demo.json";
 import type { CapabilityInstallation } from "./types";
 
-/** Generated catalog snapshot; refresh with pnpm catalog:sync. */
+/** 生成目录快照。 刷新用 pnpm 目录: sync. */
 export const staticCapabilityCatalog = catalog;
 
 export async function staticCapabilityInstallations(

@@ -142,7 +142,7 @@ checkpointer = SqliteSaver.from_conn_string("deerflow.db")
 ### 客户端使用
 
 ```typescript
-// 获取 thread title
+// 获取会话标题
 const state = await client.threads.getState(threadId);
 const title = state.values.title || "New Conversation";
 

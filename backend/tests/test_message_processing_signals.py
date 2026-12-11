@@ -28,7 +28,7 @@ def _ai(text: str) -> AIMessage:
     return AIMessage(content=text)
 
 
-# ── detect_signals: the 6 signal classes ───────────────────────────────────
+# ── detect_signals: 6个信号类 QQ
 
 
 def test_detect_signals_correction() -> None:
@@ -60,7 +60,7 @@ def test_detect_signals_none_for_substantive_turn() -> None:
 
 
 def test_detect_signals_multiple_classes_in_one_turn() -> None:
-    # A turn that states both a preference and an identity surfaces both.
+    # 既表示偏好，又表明身份的转弯，则同时显现出两者。
     signals = detect_signals([_human("I am an engineer and I prefer uv"), _ai("ok")])
     assert "identity" in signals
     assert "preference" in signals
@@ -72,7 +72,7 @@ def test_detect_signals_multiple_classes_in_one_turn() -> None:
 def test_filter_trivial_drops_pure_ack_and_its_reply() -> None:
     msgs = [_human("嗯"), _ai("thanks"), _human("what next"), _ai("let's see")]
     result = filter_trivial(msgs)
-    # "嗯" + its AI "thanks" dropped; the substantive pair is kept.
+    # "." + 其 AI "谢"被倒。实质对被保留。
     assert len(result) == 2
     assert extract_message_text(result[0]) == "what next"
 
@@ -80,7 +80,7 @@ def test_filter_trivial_drops_pure_ack_and_its_reply() -> None:
 def test_filter_trivial_keeps_substantive_message_containing_ok() -> None:
     msgs = [_human("use uv to install, ok?"), _ai("done")]
     result = filter_trivial(msgs)
-    assert len(result) == 2  # not dropped: not a whole-message ack
+    assert len(result) == 2  # 未降: 不是全消息的沉淀
 
 
 def test_filter_trivial_all_trivial_returns_empty() -> None:
@@ -98,7 +98,7 @@ def test_filter_trivial_no_patterns_keeps_all() -> None:
     assert filter_trivial(msgs, patterns=[]) == msgs
 
 
-# ── _prepare_update: seam-stable 3-tuple projection ────────────────────────
+# ── _prepare_update 返回稳定的三元组 ──
 
 
 def _make_deermem(tmp_path, **overrides) -> DeerMem:
@@ -129,11 +129,11 @@ def test_prepare_update_returns_reinforcement_signal(tmp_path) -> None:
 
 
 def test_prepare_update_returns_new_signals_after_swap(tmp_path) -> None:
-    # After the signals-seam swap, the full signal set flows through (not just
-    # correction/reinforcement): a preference turn surfaces "preference".
+    # 信号-封接互换后，全信号集会流出(不仅
+    # 仅是纠正/强制):一个偏好转出"首选".
     m = _make_deermem(tmp_path)
     r = m._prepare_update([_human("I prefer uv over pip"), _ai("ok")])
     assert r is not None and len(r) == 2
     _filtered, signals = r
     assert "preference" in signals
-    assert len(_filtered) == 2  # not trivial -> kept
+    assert len(_filtered) == 2  # 并非琐事 - > 保存

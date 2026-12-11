@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "@rstest/core";
 
 const CONTENT_ROOT = join(process.cwd(), "src/content");
-// An unquoted frontmatter scalar containing ": " parses as a nested mapping and
-// makes Nextra's YAML frontmatter fail, which 500s every page in the section.
-// Only `next build` (or a dev-server render) compiles MDX, so the unit suite has
-// to keep this guard on its own.
+// 未引用的前题有: " 将 Nextra YAML
+// 前题画作嵌入式绘图， 使其失败， 一节每页500页。
+// 只有 `next build` (或dev-server
+// 渲染)编译 MDX,所以单元套接字必须保持这个警卫自己。
 const UNQUOTED_MAPPING_VALUE = /^([A-Za-z_][\w-]*):[ \t]*(?![|>])/;
 const SAFE_VALUE = /^(".*"|'.*'|\[.*\]|\{.*\}|[|>]|$)/;
 

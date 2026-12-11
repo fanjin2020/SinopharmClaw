@@ -29,19 +29,19 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-#: The standardised prefix every restart-required field description starts
-#: with. ``test_reload_boundary`` enforces both directions: registered
-#: fields must use this prefix in the schema, and any schema field using
-#: this prefix must be in the registry.
+#: 标准化前缀每一次重启需要的字段描述开始: 有。
+#``test_reload_boundary``
+#执行双向:已注册: 字段必须在 schema
+#中使用此前缀， 使用: 此前缀必须在注册处使用。
 STARTUP_ONLY_PREFIX = "startup-only:"
 
 
-#: Restart-required field paths mapped to the human-readable reason.
+#: 重新恢复需要的场道被绘制到人可读出的原因。
 #:
-#: The reason text is what surfaces in ``Field(description=...)``, so it
-#: must explain *what* code captures the snapshot — not just that the
-#: field is restart-required — so an operator changing the value knows
-#: which subsystem to restart.
+#: 原因文本是 ``Field(description=...)``
+#中所显示的内容，所以它:必须解释
+#* * 代码捕获快照——不仅仅是:字段是重启-需要
+#的——所以一个操作员改变值时知道:哪个子系统要重启。
 STARTUP_ONLY_FIELDS: dict[str, str] = {
     "plugins": ("load_extensions() runs once during create_app() and the process-wide middleware registry is not rebuilt on config.yaml edits; adding, removing or reconfiguring a plugin requires a restart."),
     "database": ("init_engine_from_config() runs once during langgraph_runtime() startup; the SQLAlchemy engine holds the connection pool and is not rebuilt on config.yaml edits."),
@@ -62,10 +62,10 @@ STARTUP_ONLY_FIELDS: dict[str, str] = {
         "and a freshly reloaded AppConfig does not retrigger it, so a runtime edit to logging.enhance.* needs a Gateway restart. Only log output is "
         "affected: trace ids are issued unconditionally and always returned in the X-Trace-Id response header, whatever this setting says."
     ),
-    # Not part of the AppConfig Pydantic schema — channel credentials are
-    # consumed directly by ``start_channel_service()`` once at lifespan
-    # startup and the live channel clients are not rebuilt on
-    # config.yaml edits.
+    # 并非部分 AppConfig Pydantic
+    # schema-c信道凭据在寿命启动时直接被
+    # ``start_channel_service()`` 所消耗，直播
+    # 频道客户端在 config.yaml 编辑上没有重建。
     "channels": ("start_channel_service() is invoked once during startup; the live IM channel clients (Feishu, Slack, Telegram, DingTalk) are not rebuilt when channels.* changes."),
     "channels.leader_lease": (
         "the multi-process startup gate (_enforce_postgres_for_multi_worker) evaluates channels.leader_lease once at startup, and ChannelService captures enabled / lease_seconds / grace_seconds "

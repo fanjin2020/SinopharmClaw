@@ -107,16 +107,16 @@ export function ArtifactFileDetail({
   const isWriteFile = useMemo(() => {
     return filepathFromProps.startsWith("write-file:");
   }, [filepathFromProps]);
-  // `write-file:` URLs come from messages and from the panel's persisted
-  // selection, so parse them through the guarded helper instead of `new URL`
-  // + `decodeURIComponent` directly: a malformed value must degrade to the
-  // raw string, not throw during render.
+  // `write-file:` URL来自信件和面板的坚持选择，
+  // 所以通过被守护的帮助者来分析，而不是 `new URL`
+  // + `decodeURIComponent` 直接:一个
+  // 不正确的值必须被降解为生弦，而不是在渲染过程中被抛出。
   const parsedWriteFile = useMemo(
     () => (isWriteFile ? parseWriteFileArtifact(filepathFromProps) : undefined),
     [filepathFromProps, isWriteFile],
   );
   const filepath = parsedWriteFile?.path ?? filepathFromProps;
-  // Keep these local because ChatBox replaces context artifacts with thread state.
+  // 保留这些局部，因为 ChatBox 用会话状态来取代上下文的产物。
   const [openedPresentedFilepaths, setOpenedPresentedFilepaths] = useState<
     string[]
   >(() => {
@@ -157,9 +157,9 @@ export function ArtifactFileDetail({
   const { isCodeFile, language } = useMemo(() => {
     if (isWriteFile) {
       const codeResult = checkCodeFile(filepath);
-      // Non-code browser-previewable files (PDF, images, audio, video)
-      // should render in the inline iframe (unsandboxed for PDF), not the
-      // code editor.
+      // 非编码浏览器-可审查文件 PDF,图像，音频，
+      // 视频等文件应在内置的iframe(为 PDF
+      // 未放出)中渲染出，而不能由代码编辑器来渲染。
       if (!codeResult.isCodeFile && canBrowserPreviewFile(filepath)) {
         return codeResult;
       }
@@ -167,8 +167,8 @@ export function ArtifactFileDetail({
       language ??= "text";
       return { isCodeFile: true, language };
     }
-    // Shared with the standalone viewer route so both agree on which stored
-    // artifacts are markdown (notably .skill archives, which hold a SKILL.md).
+    // 与独立观看器路线共享，因此双方同意哪些储存的产物被标记为 " 下 " (
+    // 特别是.skill档案，它保存着一个 " 下 " ) SKILL.md).
     const language = resolveStoredArtifactLanguage(filepath);
     return language === null
       ? { isCodeFile: false as const, language }
@@ -243,8 +243,8 @@ export function ArtifactFileDetail({
   const editorContent = isDirty ? activeDraft.draftContent : visibleContent;
 
   useEffect(() => {
-    // A byte-range preview can carry the same full-file ETag as the complete
-    // response. Only complete content can establish an editing baseline.
+    // 字节-行距预览可以携带与完整响应相同的完整文
+    // 件ETag. 只有完整的内容才能建立编辑基线。
     if (
       content === undefined ||
       sha256 === undefined ||
@@ -747,18 +747,18 @@ export function ArtifactFileDetail({
           {!isCodeFile && canPreviewInBrowser && (
             <iframe
               className="size-full"
-              // PDFs render WITHOUT the sandbox attribute: Chromium blocks
-              // its built-in PDF viewer inside ``sandbox=""``. This is safe
-              // because the endpoint declares ``application/pdf`` and sends
-              // ``X-Content-Type-Options: nosniff``, so the bytes cannot be
-              // reinterpreted as active markup, and the PDFium viewer
-              // exposes no same-origin script surface. Active content
-              // (HTML/XML family) never reaches this branch — the backend
-              // serves it as an attachment.
+              // PDF 渲染器 WITHOUT 编号沙箱属性: 铬块内置 PDF
+              // 内部查看器 ``sandbox=""``。这是安全的，因为
+              // 终点宣布 ``application/pdf`` 发送
+              // ``X-Content-Type-Options: nosniff``,
+              // 因此字节不能重新被解释为活动标记， PDFium 查看器
+              // 暴露出没有同源脚本表面。 活性内容
+              // HTML / XML 家族从不
+              // 到达这个分支——后端作为附件服务。
               sandbox={getFileExtension(filepath) === "pdf" ? undefined : ""}
               src={urlOfArtifact({ filepath, threadId, isMock })}
-              // Accessible name for the frame (WCAG frame titles); the PDF
-              // branch must not be located by a bare ``iframe:not([title])``.
+              // 帧 WCAG 框架标题的可访问名称。 PDF 分支不得被光
+              // 线 ``iframe:not([title])`` 所定位。
               title={getFileName(filepath)}
             />
           )}

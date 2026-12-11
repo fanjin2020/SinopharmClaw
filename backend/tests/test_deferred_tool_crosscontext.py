@@ -82,7 +82,7 @@ def test_deferred_hidden_when_built_and_run_in_different_contexts():
 def test_assembly_filtered_mcp_tool_not_in_catalog():
     """A tool removed by assembly-time authorization is not searchable/exposed
     (skill allowed-tools no longer participates in that filtering)."""
-    assembled_after_authorization = [active_tool]  # mcp_secret denied by the agent ceiling
+    assembled_after_authorization = [active_tool]  # mcp_secret 被智能体上限拒绝
     setup = build_deferred_tool_setup(assembled_after_authorization, enabled=True)
     assert setup.deferred_names == frozenset()
     assert setup.tool_search_tool is None
@@ -109,7 +109,7 @@ def test_subagent_reentry_does_not_touch_lead_state():
     lead_setup = build_deferred_tool_setup([active_tool, tag_mcp_tool(mcp_secret)], enabled=True)
     mw = DeferredToolFilterMiddleware(lead_setup.deferred_names, lead_setup.catalog_hash)
 
-    # Simulate a subagent build re-entering tool assembly with its own setup.
+    # 模拟 a 子智能体使用自己的设置来构建再入工具组装。
     _ = build_deferred_tool_setup([tag_mcp_tool(mcp_secret)], enabled=True)
 
     class _Req:
@@ -129,7 +129,7 @@ def test_subagent_reentry_does_not_touch_lead_state():
             return self
 
     out = mw._filter_tools(_Req())
-    assert {t.name for t in out.tools} == {"active_tool", "mcp_secret"}  # promotion intact
+    assert {t.name for t in out.tools} == {"active_tool", "mcp_secret"}  # 晋升完好无损
 
 
 def test_tool_search_appended_to_the_authorized_tool_list():

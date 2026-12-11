@@ -34,7 +34,7 @@ from deerflow.runtime.user_context import get_effective_user_id
 
 pytestmark = pytest.mark.asyncio
 
-# The undecorated coroutines (``require_permission`` uses ``functools.wraps``).
+# 未装饰的皮层 ``require_permission`` 使用 ``functools.wraps``.
 _list_datasets = knowledge.list_retrieval_catalog_datasets.__wrapped__
 _list_documents = knowledge.list_retrieval_catalog_documents.__wrapped__
 
@@ -68,8 +68,8 @@ def _seed_db_agent(tmp_path: Path) -> SqlAgentStore:
 
 @pytest.fixture(params=["file", "db"])
 def seeded_agent_store(request, tmp_path: Path, monkeypatch) -> None:
-    # Sync fixture: seeding runs before the loop starts, so only the handlers'
-    # own IO is exercised on it.
+    # 同步测试夹具:在回转开始前先进行播种，因
+    # 此只有处理器自己的 IO 在上面被锻炼。
     if request.param == "file":
         _seed_file_agent()
         return

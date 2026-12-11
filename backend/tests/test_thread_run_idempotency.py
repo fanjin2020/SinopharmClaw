@@ -797,7 +797,7 @@ async def test_key_already_admitted_on_another_thread_is_a_409_not_a_second_run(
     first_instance, second_instance = RunManager(store=store, worker_id="worker-a"), RunManager(store=store, worker_id="worker-b")
     await first_instance.create_or_reject("thread-old", user_id=None, idempotency_key="internal-run:same", kwargs={"input": input_payload, "config": None})
 
-    for run_manager in (first_instance, second_instance):  # the local record, then the durable row
+    for run_manager in (first_instance, second_instance):  # 本地记录，然后是持久行
         with (
             patch("app.gateway.services.resolve_agent_factory", return_value=object()),
             patch("app.gateway.services.run_agent", side_effect=AssertionError("worker must not attach")),
@@ -1006,7 +1006,7 @@ async def test_start_run_reuses_only_matching_resume_fingerprint(_stub_app_confi
 async def test_start_run_idempotency_distinguishes_static_resume_from_new_input(_stub_app_config, original_input):
     from app.gateway.services import start_run
 
-    # {} also models a legacy null-input record, whose original intent is lost.
+    # QQ还模拟了遗留的无输入记录，其原始意图已丧失。
     body = RunCreateRequest(input=original_input)
     manager = RunManager(store=MemoryRunStore())
     first = await manager.create_or_reject(
@@ -1081,7 +1081,7 @@ async def _pre_6499_resume_retry(session_factory, body, idempotency_key):
     async with session_factory() as session:
         row = (await session.execute(sa.select(old_runs).where(old_runs.c.idempotency_key == idempotency_key))).mappings().one()
     stored = row["kwargs_json"]
-    # Old start_run compares input, assistant and references, ignoring command.resume.
+    # 旧 start_run 比较了输入，助手和参考文献，忽略了 command.resume.
     if stored.get("input") != body.input or row["assistant_id"] != body.assistant_id or stored.get("conversation_references", []) != list(body.conversation_references or []):
         raise HTTPException(status_code=409, detail="Idempotency-Key already used with a different request")
     return row["run_id"]
@@ -1113,7 +1113,7 @@ async def test_mixed_version_resume_admission_requires_upgraded_routing(tmp_path
                 await first.task
                 assert run_agent.await_args.kwargs["graph_input"].resume == {"answer": "approve"}
             else:
-                # Pre-6499 writers admit null input and persist no resume identity.
+                # 6499前作曲家承认 null 投入，并坚持不恢复身份。
                 first = await owner.create_or_reject("thread-1", approved.assistant_id, user_id=None, idempotency_key=key, kwargs={"input": None, "config": None})
 
             persisted = await repo.get(first.run_id, user_id=None)
@@ -1122,8 +1122,8 @@ async def test_mixed_version_resume_admission_requires_upgraded_routing(tmp_path
             assert persisted["kwargs"]["input"] is None
             assert "idempotency_request" not in persisted["kwargs"]
 
-            # The genuine old-column SQL projection cannot see the private identity:
-            # both decisions reuse the same row under the historical input-only policy.
+            # 真实的旧栏 SQL 投影无法看到私人身份:
+            # 两项决定都根据历史输入法重新使用同一行。
             assert await _pre_6499_resume_retry(session_factory, approved, key) == first.run_id
             assert await _pre_6499_resume_retry(session_factory, denied, key) == first.run_id
 
@@ -1131,7 +1131,7 @@ async def test_mixed_version_resume_admission_requires_upgraded_routing(tmp_path
                 retry = await services.start_run(approved, "thread-1", _make_start_run_request(peer), idempotency_key=key)
                 assert retry.run_id == first.run_id and retry.idempotency_reused
             else:
-                # Even an identical retry is unverifiable for an identity-less legacy row.
+                # 即使同样的重试，对于一个没有身份的后遗症行来说，也是无法验证的。
                 with pytest.raises(HTTPException) as error:
                     await services.start_run(approved, "thread-1", _make_start_run_request(peer), idempotency_key=key)
                 assert error.value.status_code == 409

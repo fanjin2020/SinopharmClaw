@@ -119,7 +119,7 @@ class TestWriteGate:
     PATH = "/mnt/user-data/outputs/report.md"
 
     def test_new_file_write_allowed(self):
-        mw = _middleware({})  # file does not exist
+        mw = _middleware({})  # 文件不存在
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v1"})
         handler = MagicMock(return_value=ToolMessage(content="OK", tool_call_id="call-1", name="write_file"))
         result = mw.wrap_tool_call(request, handler)
@@ -170,7 +170,7 @@ class TestWriteGate:
         assert result.status != "error"
 
     def test_stale_mark_after_modification_blocked(self):
-        mw = _middleware({self.PATH: "v2"})  # file changed since the read of v1
+        mw = _middleware({self.PATH: "v2"})  # 文件自读取 v1 后已更改
         messages = [_read_marked_message(self.PATH, "v1")]
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v3", "append": True}, messages)
         handler = MagicMock()
@@ -518,7 +518,7 @@ class TestBlockedPayloadElision:
         assert args["content"].startswith("[payload elided: 5000 chars")
         assert "read-before-write" in args["content"]
         assert payload not in args["content"]
-        # Untouched neighbours are passed through by identity; the stored history is never rewritten.
+        # 触摸到的邻居通过身份传递。所储存的历史从未被重写。
         assert captured.messages[0] is human
         assert captured.messages[2] is blocked
         assert request.messages[1] is ai
@@ -584,9 +584,9 @@ class TestBlockedPayloadElision:
         assert block["input"] == structured
         assert "partial_json" not in block
         assert rewritten.content[0] == {"type": "text", "text": "writing"}
-        # Serialized payload must be gone from every surface the provider adapters read.
+        # 序列化请求数据必须从每个表面消失，即提供方所读适配器。
         assert payload not in json.dumps(rewritten.model_dump(), ensure_ascii=False)
-        # Original objects are untouched.
+        # 原始物体未受破坏。
         assert ai.content[1]["input"]["content"] == payload
         assert payload in ai.additional_kwargs["tool_calls"][0]["function"]["arguments"]
 
@@ -691,7 +691,7 @@ class TestBlockedPayloadElision:
         payload = "z" * 5000
         args = {"description": "d", "path": self.PATH, "content": payload}
         ai, blocked = self._blocked_turn(mw, "write_file", args)
-        # A provider payload with a list-typed id must be skipped, not raise from a membership probe.
+        # 带有列表型号的id的A 提供方请求数据)必须跳过，而不是从会员调查中提升。
         weird = AIMessage(
             content=[{"type": "tool_use", "id": ["not", "a", "string"], "name": "write_file", "input": dict(args)}],
             tool_calls=[{"name": "write_file", "id": "call-1", "args": dict(args)}],
@@ -867,8 +867,8 @@ def test_lock_scope_resolves_overwrite_wrapped_sandbox():
         ("write_file", "line1", "1 line"),
         ("write_file", "", "0 lines"),
         ("str_replace", "line1\nline2\n", "2 lines"),
-        # Exotic separators: \f and \u2028 are NOT line boundaries in LocalSandbox
-        # (it ends lines only at \n), so count must match LocalSandbox.
+        # exotic sepators:\f和\u2028是 NOT 行边界在
+        # LocalSandbox 中(它只以\n为终点),所以计数必须相匹配 LocalSandbox.
         ("write_file", "x\fx\n", "1 line"),
         ("write_file", "x\u2028x\n", "1 line"),
     ],
@@ -888,7 +888,7 @@ def test_gate_block_on_numeric_line_count_is_recoverable(line_count):
     from deerflow.agents.middlewares.tool_result_meta import TOOL_META_KEY
 
     PATH = "/mnt/user-data/outputs/report.md"
-    # Build a file with exactly `line_count` lines (no trailing newline).
+    # 构建一个精确 `line_count` 行的文件(没有后继新行).
     content = "\n" * (line_count - 1) + "x"
     mw = _middleware({PATH: content})
     result = mw.wrap_tool_call(

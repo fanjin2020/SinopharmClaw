@@ -78,7 +78,7 @@ rs.mock("@/core/i18n/hooks", () => ({
 }));
 
 beforeAll(() => {
-  // cmdk measures its list and scrolls the active item; happy-dom has neither.
+  // cmdk 测量它的列表并滚动活动项。快乐度没有。
   class ResizeObserverStub {
     observe = rs.fn();
     unobserve = rs.fn();

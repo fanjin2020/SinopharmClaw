@@ -19,22 +19,22 @@ from deerflow.runtime.user_context import AUTO, _AutoSentinel
 
 class MemoryRunEventStore(RunEventStore):
     def __init__(self) -> None:
-        self._events: dict[str, list[dict]] = {}  # thread_id -> seq-sorted event list
-        # Messages-only projection of ``_events`` (same dict objects, no copies),
-        # kept in seq order so message pagination is O(log m + page) via bisect
-        # instead of re-scanning every event on each request.
-        self._messages: dict[str, list[dict]] = {}  # thread_id -> seq-sorted message list
-        # Run-keyed projections of the two lists above (same dict objects, no
-        # copies), kept in seq order. Per-run reads then cost O(events-in-run)
-        # instead of O(events-in-thread): without these, ``list_events`` and
-        # ``list_messages_by_run`` re-scan the whole thread's event log on every
-        # request even though one run holds only a handful of events. This is
-        # the per-run analogue of the thread-wide ``_messages`` projection.
-        self._events_by_run: dict[str, dict[str, list[dict]]] = {}  # thread_id -> run_id -> seq-sorted events
-        self._messages_by_run: dict[str, dict[str, list[dict]]] = {}  # thread_id -> run_id -> seq-sorted messages
-        self._seq_counters: dict[str, int] = {}  # thread_id -> last assigned seq
-        # Guarded singleton writes may await a lifecycle callback, so deletion
-        # needs an explicit fence rather than relying on no-await atomicity.
+        self._events: dict[str, list[dict]] = {}  # thread_id - > 下等事件列表仅以信件为对象的投
+        # 影 ``_events`` (相同的dict对象，没有复
+        # 制件),按下等顺序保存，因此消息页化是通过双节(log m
+        # + page),而不是对每次请求中的每一事件进行再扫描。
+        self._messages: dict[str, list[dict]] = {}  # thread_id - > 下等信件列表以上两个列表的按键预测( 相同的
+        # dict 对象， 无副本), 按下等顺序保存。 运行时读取成本 O(
+        # events- in- run) 而不是 O( event- in-
+        # trade): 没有这些， ``list_events`` 和
+        # ``list_messages_by_run`` 重新扫描了全部会话的事件日志。
+        # 请求，即使一次运行只包含少数事件。这是全线
+        # ``_messages`` 投影的每个运行模拟。
+        self._events_by_run: dict[str, dict[str, list[dict]]] = {}  # thread_id -> run_id - > 后续事件
+        self._messages_by_run: dict[str, dict[str, list[dict]]] = {}  # thread_id -> run_id - > 下等信息
+        self._seq_counters: dict[str, int] = {}  # thread_id - > 最后一个指定下几个
+        # 后继的被守护的单通写作可能会等待生命周期回调，所
+        # 以删除需要明确的栅栏，而不是依赖不等待原子学。
         self._mutation_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
     def _get_mutation_lock(self, thread_id: str) -> asyncio.Lock:
@@ -144,22 +144,22 @@ class MemoryRunEventStore(RunEventStore):
             )
 
     async def list_messages(self, thread_id, *, limit=50, before_seq=None, after_seq=None, user_id: str | None | _AutoSentinel = AUTO):
-        # ``messages`` is messages-only and seq-sorted, so the seq window is a
-        # contiguous slice located with bisect (O(log m)) rather than a full scan.
+        # ``messages`` 是只发和后发的相通信息，所以下发窗口是一个相
+        # 接的片段，位于有双节(O(log m))的地方，而不是一个完整的扫描。
         messages = self._messages.get(thread_id, [])
 
         if after_seq is not None:
-            # Page forward within both exclusive bounds, without copying the
-            # whole window before applying the limit.
+            # 页面在两个专属界限内转发，
+            # 在应用限制前不复制整个窗口。
             lo = bisect.bisect_right(messages, after_seq, key=lambda e: e["seq"])
             hi = len(messages) if before_seq is None else bisect.bisect_left(messages, before_seq, key=lambda e: e["seq"])
             return deepcopy(messages[lo : min(hi, lo + limit)])
         elif before_seq is not None:
-            # Records with seq < before_seq, then the last `limit` of them.
+            # 记录有以下内容: < before_seq,然后是其中最后一个 `limit`。
             hi = bisect.bisect_left(messages, before_seq, key=lambda e: e["seq"])
             return deepcopy(messages[max(0, hi - limit) : hi])
         else:
-            # Return the latest `limit` records, ascending.
+            # 归还最新记录 `limit`,上调。
             return deepcopy(messages[-limit:])
 
     async def list_events(
@@ -173,8 +173,8 @@ class MemoryRunEventStore(RunEventStore):
         after_seq=None,
         user_id: str | None | _AutoSentinel = AUTO,
     ):
-        # ``_events_by_run`` is already scoped to this run and seq-ordered, so we
-        # touch only this run's events instead of scanning the whole thread.
+        # 已经将 ``_events_by_run`` 范围限定为这一跑步
+        # 和以下顺序，因此我们只触及这一跑行的事件，而不是扫描整个跑步会话。
         run_events = self._events_by_run.get(thread_id, {}).get(run_id, [])
         if event_types is not None:
             run_events = [e for e in run_events if e["event_type"] in event_types]
@@ -185,16 +185,16 @@ class MemoryRunEventStore(RunEventStore):
         return deepcopy(run_events[:limit])
 
     async def list_messages_by_run(self, thread_id, run_id, *, limit=50, before_seq=None, after_seq=None, user_id: str | None | _AutoSentinel = AUTO):
-        # Per-run, messages-only, seq-sorted: the seq window is a contiguous
-        # slice located with bisect (O(log m_run)) over only this run's
-        # messages, instead of re-scanning the whole thread's event log.
+        # 由每个运行，只发送消息，然后按下排序: 下方窗口是一
+        # 个相接的切片，位于仅此运行消息上方的双节(O(log
+        # m_run )),而不是重新扫描整个会话的事件日志。
         messages = self._messages_by_run.get(thread_id, {}).get(run_id, [])
         lo = 0 if after_seq is None else bisect.bisect_right(messages, after_seq, key=lambda e: e["seq"])
         hi = len(messages) if before_seq is None else bisect.bisect_left(messages, before_seq, key=lambda e: e["seq"])
         window = messages[lo:hi]
-        # An ``after_seq`` cursor pages forward (first ``limit``); otherwise
-        # return the last ``limit`` (the latest page, or the page ending just
-        # before ``before_seq``). Matches the prior filter-based semantics.
+        # 向前 ``after_seq`` 光标页(第一 ``limit``
+        # );否则返回后 ``limit`` (最新一页，或结束在
+        # ``before_seq`` 之前的一页). 匹配前一个基于过滤器的语义。
         if after_seq is not None:
             return deepcopy(window[:limit])
         return deepcopy(window[-limit:])
@@ -223,12 +223,12 @@ class MemoryRunEventStore(RunEventStore):
             if not isinstance(content, dict):
                 continue
             identity = message_identity(content)
-            # Earliest seq wins: a message replaced later in the same thread
-            # keeps the position it first occupied in the feed.
+            # 厄利斯特后继获胜:一个消息在同名会话中被后
+            # 继所取代，保持了它在饲料中最初占据的位置。
             if identity in wanted and identity not in found:
                 found[identity] = record["seq"]
-                # Later rows can only be re-persisted copies that already lose
-                # that tiebreak, so the scan ends with the last wanted seq.
+                # 后行只能被重覆已失去"断接"的拷贝，
+                # 因此扫描以最后被通缉的后行结束。
                 if len(found) == len(wanted):
                     break
         return found
@@ -257,9 +257,9 @@ class MemoryRunEventStore(RunEventStore):
             remaining = [e for e in all_events if e["run_id"] != run_id]
             removed = len(all_events) - len(remaining)
             self._events[thread_id] = remaining
-            # Keep the message projection in lockstep (same surviving dict objects).
+            # 将消息投影保留在锁步( 和幸存的 dict 对象相同)。
             self._messages[thread_id] = [e for e in remaining if e["category"] == "message"]
-            # Drop the deleted run from the run-keyed projections.
+            # 将已删除的运行从已运行的预测中丢弃。
             self._events_by_run.get(thread_id, {}).pop(run_id, None)
             self._messages_by_run.get(thread_id, {}).pop(run_id, None)
             return removed

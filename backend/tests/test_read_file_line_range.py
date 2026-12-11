@@ -71,7 +71,7 @@ def test_start_line_greater_than_end_line_returns_clean_error(tmp_path, monkeypa
 
     result = _read(tmp_path, monkeypatch, start_line=4, end_line=2)
     assert result == READ_FILE_EMPTY_RANGE
-    # No garbage slice content leaked into the error.
+    # 没有垃圾片内容漏入错误中。
     assert "line4" not in result
 
 
@@ -88,7 +88,7 @@ def test_both_bounds_still_slice_inclusive_range(tmp_path, monkeypatch) -> None:
 def test_only_end_line_zero_returns_clean_error(tmp_path, monkeypatch) -> None:
     result = _read(tmp_path, monkeypatch, end_line=0)
     assert "end_line must be >= 1" in result
-    # No leaked line content in the error.
+    # 错误中没有漏出行内容。
     assert "line1" not in result
 
 
@@ -114,10 +114,10 @@ def test_contract_constants_parity_with_localsandbox() -> None:
 
     assert READ_FILE_INVALID_RANGE in READ_FILE_NO_CONTENT_RESULTS
 
-    # Parity with LocalSandbox.read_file (Python text-mode, universal \n only):
+    # 与 LocalSandbox. read_file Python 文本-模式，通用\n只:
     assert count_file_lines("") == 0
     assert count_file_lines("line1\n") == 1
     assert count_file_lines("line1\nline2\n") == 2
-    assert count_file_lines("line1\nline2") == 2  # no trailing newline
-    assert count_file_lines("page\fend\n") == 1  # \f not a line separator
-    assert count_file_lines("x\u2028y\n") == 1  # \u2028 not a line separator
+    assert count_file_lines("line1\nline2") == 2  # 无后行新行
+    assert count_file_lines("page\fend\n") == 1  # \ f 没有行分隔符
+    assert count_file_lines("x\u2028y\n") == 1  # \u2028 不是一个行分隔符

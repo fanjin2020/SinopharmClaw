@@ -196,7 +196,7 @@ class RemoteSandboxBackend(SandboxBackend):
             requires_replacement=self._requires_shell_capacity_replacement(payload),
         )
 
-    # ── SandboxBackend interface ──────────────────────────────────────────
+    # ++ SandboxBackend 接口 ++
 
     def create(
         self,
@@ -279,7 +279,7 @@ class RemoteSandboxBackend(SandboxBackend):
         """
         return self._provisioner_list()
 
-    # ── Provisioner API calls ─────────────────────────────────────────────
+    # ── 沙箱供给服务的 API 调用 ──
 
     def _provisioner_list(self) -> list[SandboxInfo]:
         """GET /api/sandboxes → list all running sandboxes."""

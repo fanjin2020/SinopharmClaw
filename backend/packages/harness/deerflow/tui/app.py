@@ -52,8 +52,8 @@ class _Run:
     thread_id: str
     cancelled: Event = field(default_factory=Event)
     finished: bool = False
-    # Set by the worker thread itself: the synchronous agent stream cannot be
-    # stopped, so it keeps running after an interrupt until its next event.
+    # 由工人线程自己设定:同步智能体流无法被
+    # 停止，因此在中断后一直运行到下个事件。
     started: Event = field(default_factory=Event)
     stopped: Event = field(default_factory=Event)
 
@@ -191,9 +191,9 @@ class DeerFlowTUI(App):
         Binding("ctrl+c", "interrupt", "Interrupt / Quit", priority=True, show=True),
         Binding("ctrl+l", "redraw", "Redraw", show=False),
         Binding("ctrl+u", "clear_composer", "Clear input", show=False),
-        # Up/Down drive the palette when it's open, otherwise input history.
-        # Tab/Enter/Esc only act when the palette is open. check_action gates all
-        # of these so they never steal keys from a modal overlay or the composer.
+        # 打开后上下驱动调色板，否则输入历史。
+        # Tab/Enter/Esc只在调色板打开时才行动。 check_action
+        # 将所有这些门都打开， 这样他们就不会从模式上覆或作曲者那里偷取密钥。
         Binding("down", "nav_down", show=False, priority=True),
         Binding("up", "nav_up", show=False, priority=True),
         Binding("tab", "palette_complete", show=False, priority=True),
@@ -230,7 +230,7 @@ class DeerFlowTUI(App):
         self._transcript_dirty = False
         self._transcript_scroll_pending = False
 
-    # ----- composition --------------------------------------------------- #
+    # ----- 界面组合 ----- #
 
     def compose(self) -> ComposeResult:
         yield Static(id="header")
@@ -249,12 +249,12 @@ class DeerFlowTUI(App):
         self._load_session_info()
         self._refresh_all()
         self.set_interval(0.1, self._tick_spinner)
-        self.set_interval(0.06, self._flush_transcript)  # coalesce streaming re-renders
+        self.set_interval(0.06, self._flush_transcript)  # 串流重排
         self.query_one("#composer", ComposerInput).focus()
         if self.plan and getattr(self.plan, "message", None) and not self._send_to_agent(self.plan.message):
             self._restore_draft(self.plan.message)
 
-    # ----- session info -------------------------------------------------- #
+    # ----会信息-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _load_session_info(self) -> None:
         self._conv_thread_id = self.session.resolve_thread(self.plan) if self.plan else None
@@ -274,11 +274,11 @@ class DeerFlowTUI(App):
             self._skill_names = []
             self._skills = 0
 
-    # ----- input --------------------------------------------------------- #
+    # ----- 输入 ----- #
 
     def on_composer_input_submitted(self, event: ComposerInput.Submitted) -> None:
-        # Send pasted documents unchanged (leading indentation, trailing newlines);
-        # only slash commands are trimmed so they still resolve as commands.
+        # 发送粘贴文件，不变(引出缩进，后接新行);
+        # 只有斜线命令被剪切，所以它们仍然像命令一样解决。
         stripped = event.value.strip()
         text = stripped if stripped.startswith("/") else event.value
         event.input.value = ""
@@ -290,10 +290,10 @@ class DeerFlowTUI(App):
             self._restore_draft(text)
 
     def _restore_draft(self, text: str) -> None:
-        # A message that did not start is still the user's draft: put it back so
-        # Enter resends it, instead of leaving it only in input history. A bare
-        # "/skill" would reopen the palette, where Enter fills instead of sends,
-        # so the palette stays closed until the draft is edited.
+        # 未启动的消息仍然是用户的草稿: 放回去， 以便
+        # Enter 重新发送， 而不是只放在输入历史中。 一个光
+        # " /skill " 会重新打开调色板， Enter
+        # 而不是发送， 因此调色板在编辑草稿之前会一直关闭。
         self._restored_draft = text
         composer = self.query_one("#composer", ComposerInput)
         composer.value = text
@@ -312,14 +312,14 @@ class DeerFlowTUI(App):
             from .command_registry import build_registry, filter_commands
 
             items = filter_commands(build_registry(self._skills_meta), value[1:])
-            # The candidate set changed, so the previous highlight index is stale —
-            # reset to the top rather than clamping to a now-different command.
+            # 候选集更改了，所以之前的突出索引是被僵化的—
+            # —重置到上方，而不是被夹住到现在不同的命令上。
             self._palette_index = 0
             self._open_palette(items)
         else:
             self._close_palette()
 
-    # ----- slash command palette ----------------------------------------- #
+    # ----- 斜杠命令面板 ----- #
 
     def check_action(self, action: str, parameters):  # noqa: D401 - Textual hook
         custom = {
@@ -332,20 +332,20 @@ class DeerFlowTUI(App):
             "transcript_page_down",
         }
         if action in custom:
-            # A modal overlay (e.g. the model/thread picker) is on top — never
-            # intercept its keys; let the overlay handle them natively.
+            # 模式上覆 e.g. 型号/线程取取取取器
+            # 被放在上-从不截取其键。让上覆在本土处理。
             if len(self.screen_stack) > 1:
                 return None
-            # Within a multiline paste, Up/Down belong to TextArea until the
-            # cursor reaches the first/last document line. At those boundaries
-            # they fall back to shell-style input history.
+            # 在多行粘贴内， Up/ Down 属于 TextArea,
+            # 直到光标到达第一个/ 最后的文档行。 在这
+            # 些边界上， 它们会回到 shell 风格的输入历史。
             if not self._palette_open and action in {"nav_up", "nav_down"}:
                 composer = self.query_one("#composer", ComposerInput)
                 if (action == "nav_up" and composer.can_move_up) or (action == "nav_down" and composer.can_move_down):
                     return None
-            # History navigation, transcript paging, Tab, and Esc are otherwise
-            # consumed. Enter falls through to the composer when the palette is
-            # closed so it submits normally.
+            # 历史导航、记录、调试、调制解调器和
+            # Esc 等其它用途都使用。调制解调器关
+            # 闭后，请输入给作曲者，以便正常提交。
             if action in {
                 "nav_up",
                 "nav_down",
@@ -421,9 +421,9 @@ class DeerFlowTUI(App):
             self._render_palette()
 
     def action_palette_complete(self) -> None:
-        # When the palette is open, Tab completes the highlighted command.
-        # When it's closed, Tab is a no-op here (consumed) so focus stays in the
-        # composer instead of moving to the scroll region.
+        # 当调色板打开后,Tab完成突出显示的命令。
+        # 关闭后,Tab在此不开放(已消费),所
+        # 以焦点留在作曲中，而不要移动到卷轴区域。
         if self._palette_open:
             self._fill_from_palette()
 
@@ -432,7 +432,7 @@ class DeerFlowTUI(App):
         if item is None:
             return
         if getattr(item, "category", "") == "skill":
-            # Skills need a task argument; fill and let the user keep typing.
+            # 技能需要任务参数。填写并让用户继续打入。
             self._fill_from_palette()
             return
         self._close_palette()
@@ -459,8 +459,8 @@ class DeerFlowTUI(App):
         if res.kind == "unknown":
             self._dispatch(SystemMessage(f"Unknown command /{res.name}. Try /help.", tone="error"))
             return True
-        # plain message or skill activation (/skill task) both go to the agent,
-        # which applies skill-activation semantics on the raw text.
+        # 平庸的信息或技能活化 /skill 任务)都去
+        # 到智能体，这个任务在生文本上应用了技能活化语义。
         return self._send_to_agent(text)
 
     def _dispatch_still_working(self) -> None:
@@ -468,11 +468,11 @@ class DeerFlowTUI(App):
 
     def _handle_builtin(self, name: str, args: str) -> None:
         if name == "quit":
-            # Mirror action_interrupt (Ctrl+C): an active run must be interrupted
-            # before we tear the app down. Otherwise the worker thread is left
-            # running against an app that no longer exists — its next
-            # call_from_thread fails silently and the in-flight turn (plus any
-            # post-run persistence, e.g. thread title) is quietly abandoned.
+            # 镜 action_interrupt (Ctrl+C)
+            # :在拆掉应用之前必须中断活动跑道，否则工人线程会被
+            # 丢弃在已经不存在的应用上——它的下个
+            # call_from_thread 静悄悄地失败了，飞行中转道(加上
+            # 任何运行后持续， e.g.线程标题)被悄悄地放弃了。
             if self._streaming:
                 self._interrupt_run()
             self._request_quit()
@@ -519,7 +519,7 @@ class DeerFlowTUI(App):
         else:
             self._dispatch(SystemMessage(f"/{name} is not available yet.", tone="info"))
 
-    # ----- overlays + info commands -------------------------------------- #
+    # ----- 浮层与信息命令 ----- #
 
     def _open_model_picker(self) -> None:
         try:
@@ -682,7 +682,7 @@ class DeerFlowTUI(App):
         names = ", ".join(f.get("filename", "?") for f in uploads)
         self._dispatch(SystemMessage(f"Uploads ({len(uploads)}): {names}"))
 
-    # ----- agent run ----------------------------------------------------- #
+    # ---智能体跑出---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _send_to_agent(self, text: str) -> bool:
         """Start a run for ``text``; return False when it was refused or failed to start."""
@@ -692,10 +692,10 @@ class DeerFlowTUI(App):
         if self._quit_pending:
             self._dispatch(SystemMessage(_QUIT_PENDING_TEXT, tone="info"))
             return False
-        # An interrupted worker cannot be killed: it stops at its next stream
-        # event, so a long tool call keeps running and then checkpoints. A new
-        # run on the same thread would race it, and whichever checkpoint lands
-        # last becomes the thread's state, dropping the other turn.
+        # 中断的工人不能被杀:在下一次溪流活动时停止，
+        # 所以持续跑一圈工具调用，然后检查点。 在
+        # 同一圈会话上的新跑会与其相竞争，而以到底哪
+        # 个检查点地为最后的地势会话， 掉下另一圈。
         self._interrupted_runs = [run for run in self._interrupted_runs if run.worker_running()]
         if any(run.thread_id == self._conv_thread_id for run in self._interrupted_runs):
             self._dispatch(SystemMessage("The interrupted run is still stopping on this thread. Send again once it finishes, or use /new or /resume to continue elsewhere.", tone="info"))
@@ -717,14 +717,14 @@ class DeerFlowTUI(App):
         return True
 
     def _start_run_thread(self, text: str, run: _Run) -> None:
-        # Not a Textual thread worker: those run on asyncio's default executor,
-        # which App.run() and interpreter exit both join, so quitting would hang
-        # until an interrupted step ended. Quit waits for running workers itself.
+        # 而不是文本会话工人:那些运行在 Ayncio 默认执行器上
+        # 的工人，这些操作器 App.run 和翻译都退出，因此退
+        # 出会被吊死直到一个中断的步骤结束。 停止等待运行工人本身。
         Thread(target=self._stream_worker, args=(text, run), name="deerflow-tui-run", daemon=True).start()
 
     def _stream_worker(self, text: str, run: _Run) -> None:
-        # Mark the start before checking cancellation: an interrupt either
-        # stops this worker here or sees it started and waits for it.
+        # 在检查取消前标出开始: 中断或
+        # 在此停工， 或是看到它开始等待。
         run.started.set()
         try:
             self._stream_run(text, run)
@@ -747,9 +747,9 @@ class DeerFlowTUI(App):
 
         writer = getattr(self.session, "writer", None)
         if writer is not None:
-            # Make this terminal session visible in the Web UI sidebar by writing a
-            # threads_meta row under the local default user (best-effort, no-op on
-            # memory backends). Done on this worker thread to keep the UI responsive.
+            # 使此终端会话在网络中可见 UI 边栏写作
+            # threads_meta 本地默认用户下行( 最佳操作， 不打开)
+            # 记忆后端。 完成于这个工人线程保留 UI 反应迅速
             writer.ensure_created(thread_id, assistant_id="lead-agent", metadata={"source": "tui"})
 
         latest_title: str | None = None
@@ -761,14 +761,14 @@ class DeerFlowTUI(App):
             if isinstance(action, ThreadTitle):
                 latest_title = action.title
 
-        # Only persist a title for a run that completed normally — an interrupted
-        # run may only have emitted the title middleware's first, truncated guess.
+        # 仅对正常完成的运行坚持一个标题——中断的
+        # 运行可能只释放了标题中件的第一个短接猜想。
         if writer is not None and latest_title and run.finished and not run.cancelled.is_set():
             writer.set_title(thread_id, latest_title)
 
     def _on_stream_action(self, run: _Run, action) -> bool:
-        # Cancellation and a new send can occur after the worker's check,
-        # including when both runs belong to the same conversation.
+        # 取消和新发送可以在工人检查后
+        # 发生，包括两者属于同一对话时。
         if self._run is not run or run.thread_id != self._conv_thread_id or run.cancelled.is_set() or run.finished:
             return False
         if isinstance(action, RunEnded):
@@ -783,11 +783,11 @@ class DeerFlowTUI(App):
             self._transcript_dirty = True
         elif isinstance(action, RunEnded):
             self._streaming = False
-            # Flush now so the finished message snaps to its Markdown rendering.
+            # 正在模糊，所以完成的信息会快速到它的Markdown渲染。
             self._transcript_dirty = False
             self._refresh_transcript()
         else:
-            # Coalesce rapid streaming deltas; _flush_transcript renders them.
+            # 相干快流三角洲;_flush_transcript 使它们成为。
             self._transcript_dirty = True
         self._refresh_status()
 
@@ -796,7 +796,7 @@ class DeerFlowTUI(App):
             self._transcript_dirty = False
             self._refresh_transcript()
 
-    # ----- key actions --------------------------------------------------- #
+    # ----- 按键动作 ----- #
 
     def action_interrupt(self) -> None:
         if self._streaming:
@@ -823,9 +823,9 @@ class DeerFlowTUI(App):
         return [run for run in runs if run.worker_running()]
 
     def _request_quit(self) -> None:
-        # An interrupted worker finishes its current step (and checkpoints it);
-        # a completed one may still be writing its title. Exit once they return,
-        # unless a second quit request asks to leave now and drop that work.
+        # 中断的工人完成目前的步骤(和检查点;
+        # 完成的可能仍在写标题。一旦他们返回，退出就会退出，
+        # 除非有第二次退出请求要求马上离开并放弃该工作。
         if self._quit_pending or not self._running_workers():
             self.exit()
             return
@@ -857,7 +857,7 @@ class DeerFlowTUI(App):
     def _finish_transcript_scroll(self) -> None:
         self._transcript_scroll_pending = False
 
-    # ----- rendering ----------------------------------------------------- #
+    # ---渲染--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _dispatch(self, action) -> None:
         self.state = reduce(self.state, action)
@@ -897,14 +897,14 @@ class DeerFlowTUI(App):
         reading_position = scroll.scroll_y
         self.query_one("#transcript", Static).update(render_transcript(self.state))
         if self._transcript_scroll_pending:
-            # Let the scheduled page movement win if output arrives between the
-            # key press and Textual's next refresh cycle.
+            # 如果输出到达密钥的按键和Textual的
+            # 下一个刷新周期， 让预定的页面移动获胜。
             return
         if follow_transcript:
             scroll.scroll_end(animate=False)
         else:
-            # Static.update() can change layout before the next refresh. Restore
-            # the absolute reading position after that layout has been applied.
+            # Static.update () 可以更改下次刷
+            # 新前的布局。 在应用了该布局后恢复绝对读取位置。
             scroll.scroll_to(y=reading_position, animate=False)
 
     def _refresh_status(self) -> None:
@@ -921,7 +921,7 @@ def run_tui(plan) -> int:
     try:
         app.run()
     finally:
-        # Stop the background DB loop + dispose the engine so repeated run_tui
-        # calls in one process don't leak loops / connection pools.
+        # 停止背景 DB 回路+处置引擎，这样重复
+        # run_tui 在一个过程中的调用不会泄露回路/连接池。
         session.close()
     return 0

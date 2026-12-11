@@ -101,11 +101,11 @@ def _make_app_config(skills_root: Path) -> AppConfig:
         ],
         sandbox=SandboxConfig(use="test"),
         loop_detection=LoopDetectionConfig(enabled=False),
-        # The synthetic skills tree is served through the real configured
-        # storage provider, so every middleware in the block under test
-        # resolves skills through the common production seam.
+        # 合成技能树通过真实配置的存储器提供
+        # 方服务，因此每个被测试的块中中间器
+        # 件都会通过共同出产接合来解析技能。
         skills=SkillsConfig(path=str(skills_root)),
-        # Keep the activation→durable-context block free of unrelated guards.
+        # 保持激活 / 可持久文本块与无关的守卫。
         safety_finish_reason=SafetyFinishReasonConfig(enabled=False),
         subagents=SubagentsAppConfig(token_budget=TokenBudgetConfig(enabled=False)),
     )
@@ -124,7 +124,7 @@ def _make_skill(skills_root: Path, name: str, allowed_tools: list[str] | None) -
     if allowed_tools is None:
         pass
     elif not allowed_tools:
-        # An actual empty YAML sequence, not a null `allowed-tools:` key.
+        # 实际为空 YAML 序列，而非一 null `allowed-tools:` 键。
         lines.append("allowed-tools: []")
     else:
         lines.append("allowed-tools:")
@@ -251,7 +251,7 @@ def test_active_skill_allowed_tools_does_not_remove_authorized_tools(monkeypatch
     assert _PARSE_CALLS == ["report.pdf"]
     assert _WRITE_CALLS == []
     assert result["messages"][-1].content == "done"
-    # The real slash activation still ran: usage was recorded for the skill.
+    # 真正的斜线活化仍然运行:记录了技能的用法。
     assert [usage.get("name") for usage in journal.skill_usages if isinstance(usage, dict)] == ["demo-skill"]
 
 
@@ -322,6 +322,6 @@ def test_allowed_tools_metadata_cannot_grant_rbac_denied_tool(monkeypatch, tmp_p
     blocked = [message for message in result["messages"] if isinstance(message, ToolMessage) and message.tool_call_id == "denied-call"]
     assert len(blocked) == 1
     assert blocked[0].status == "error"
-    # The denial must be visible in the ToolMessage content itself, not only
-    # via the status error flag.
+    # 拒绝必须在 ToolMessage 内
+    # 容本身中可见，而不只是通过状态错误旗。
     assert "authz.denied" in blocked[0].content

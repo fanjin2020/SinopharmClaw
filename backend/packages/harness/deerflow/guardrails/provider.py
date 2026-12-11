@@ -22,16 +22,16 @@ class GuardrailRequest:
     oauth_id: str | None = None
     run_id: str | None = None
     tool_call_id: str | None = None
-    # Authorization identity fields (populated by GuardrailMiddleware from
-    # runtime context). Default values ensure backward compatibility for
-    # providers that don't read them.
+    # 授权身份字段( 由 GuardrailMiddleware
+    # 从运行时上下文所聚集)。
+    # 默认值确保了不读取它们的提供方的后向兼容性。
     channel_user_id: str | None = None
     is_internal: bool = False
     authz_attributes: dict[str, Any] = field(default_factory=dict)
-    # Host-resolved tool provenance (display/enterprise context) and the bound
-    # tool object itself (opaque identity for the infrastructure exemption).
-    # ``tool_identity`` is never serialized and never forwarded into
-    # AuthzRequest; a missing tool yields ``{}`` / ``None``.
+    # 主机解析工具出处(Display/企业上下文)
+    # 和绑定工具对象本身(基础设施豁免的不透明身份).
+    # ``tool_identity`` 从未被序列化，也从未被转发到
+    # AuthzRequest; 缺少的工具产量 ``{}`` / ``None``.
     tool_provenance: dict[str, Any] = field(default_factory=dict)
     tool_identity: Any = None
 

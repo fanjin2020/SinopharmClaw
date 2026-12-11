@@ -64,7 +64,7 @@ def _as_user(user):
     return _Ctx()
 
 
-# ── TC-API-17 — threads_meta isolation ────────────────────────────────────
+# ── TC-API-17 — threads_meta 隔离 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 
 @pytest.mark.anyio
@@ -77,29 +77,29 @@ async def test_thread_meta_cross_user_isolation(tmp_path):
     try:
         repo = ThreadMetaRepository(get_session_factory())
 
-        # User A creates a thread.
+        # 用户 A 创建 a 会话。
         with _as_user(USER_A):
             await repo.create("t-alpha", display_name="A's private thread")
 
-        # User B creates a thread.
+        # 用户 B 创建 a 会话。
         with _as_user(USER_B):
             await repo.create("t-beta", display_name="B's private thread")
 
-        # User A must see only A's thread.
+        # 用户A必须只看到A's会话。
         with _as_user(USER_A):
             a_view = await repo.get("t-alpha")
             assert a_view is not None
             assert a_view["display_name"] == "A's private thread"
 
-            # CRITICAL: User A must NOT see B's thread.
+            # CRITICAL:用户A必须 NOT 参见B's 会话。
             leaked = await repo.get("t-beta")
             assert leaked is None, f"User A leaked User B's thread: {leaked}"
 
-            # Search should only return A's threads.
+            # 搜索只应回A's会话。
             results = await repo.search()
             assert [r["thread_id"] for r in results] == ["t-alpha"]
 
-        # User B must see only B's thread.
+        # B用户只须看到B'会话。
         with _as_user(USER_B):
             b_view = await repo.get("t-beta")
             assert b_view is not None
@@ -128,21 +128,21 @@ async def test_thread_meta_cross_user_mutation_denied(tmp_path):
         with _as_user(USER_A):
             await repo.create("t-alpha", display_name="original")
 
-        # User B tries to rename A's thread — must be a no-op.
+        # 用户 B试图将A's会话重命名为-必须是一个"不".
         with _as_user(USER_B):
             await repo.update_display_name("t-alpha", "hacked")
 
-        # Verify the row is unchanged from A's perspective.
+        # 从A的角度验证行不变。
         with _as_user(USER_A):
             row = await repo.get("t-alpha")
             assert row is not None
             assert row["display_name"] == "original"
 
-        # User B tries to delete A's thread — must be a no-op.
+        # 用户 B 尝试删除 A' 会话 —— 必须是一个不开放的。
         with _as_user(USER_B):
             await repo.delete("t-alpha")
 
-        # A's thread still exists.
+        # A's 会话仍然存在。
         with _as_user(USER_A):
             row = await repo.get("t-alpha")
             assert row is not None
@@ -150,7 +150,7 @@ async def test_thread_meta_cross_user_mutation_denied(tmp_path):
         await cleanup()
 
 
-# ── TC-API-18 — runs isolation ────────────────────────────────────────────
+# ── TC-API-18)——运行隔离 Q.
 
 
 @pytest.mark.anyio
@@ -170,7 +170,7 @@ async def test_runs_cross_user_isolation(tmp_path):
         with _as_user(USER_B):
             await repo.put("run-b1", thread_id="t-beta")
 
-        # User A must see only A's runs.
+        # A用户必须只看到A的运行。
         with _as_user(USER_A):
             r = await repo.get("run-a1")
             assert r is not None
@@ -182,11 +182,11 @@ async def test_runs_cross_user_isolation(tmp_path):
             a_runs = await repo.list_by_thread("t-alpha")
             assert {r["run_id"] for r in a_runs} == {"run-a1", "run-a2"}
 
-            # Listing B's thread from A's perspective: empty
+            # 从A的角度列出 B's会话:空
             empty = await repo.list_by_thread("t-beta")
             assert empty == []
 
-        # User B must see only B's runs.
+        # B用户只看B的运行。
         with _as_user(USER_B):
             leaked = await repo.get("run-a1")
             assert leaked is None, "User B leaked User A's run"
@@ -210,11 +210,11 @@ async def test_runs_cross_user_delete_denied(tmp_path):
         with _as_user(USER_A):
             await repo.put("run-a1", thread_id="t-alpha")
 
-        # User B tries to delete A's run — no-op.
+        # 用户 B 试图删除 A 的运行 —— no-op.
         with _as_user(USER_B):
             await repo.delete("run-a1")
 
-        # A's run still exists.
+        # A的跑步还存在。
         with _as_user(USER_A):
             row = await repo.get("run-a1")
             assert row is not None
@@ -222,7 +222,7 @@ async def test_runs_cross_user_delete_denied(tmp_path):
         await cleanup()
 
 
-# ── TC-API-19 — run_events isolation (CRITICAL: content leak) ─────────────
+# ── TC-API-19 — run_events 隔离( 4- 5)CRITICAL:内容泄露) QQ:
 
 
 @pytest.mark.anyio
@@ -261,27 +261,27 @@ async def test_run_events_cross_user_isolation(tmp_path):
                 content="User B private question",
             )
 
-        # User A must see only A's events — CRITICAL.
+        # A用户只看A的事件—— CRITICAL.
         with _as_user(USER_A):
             msgs = await store.list_messages("t-alpha")
             contents = [m["content"] for m in msgs]
             assert "User A private question" in contents
             assert "User A private answer" in contents
-            # CRITICAL: User B's content must not appear.
+            # CRITICAL:用户B的内容不得出道。
             assert "User B private question" not in contents
 
-            # Attempt to read B's thread by guessing thread_id.
+            # 试图用猜测读取 B's会话 thread_id.
             leaked = await store.list_messages("t-beta")
             assert leaked == [], f"User A leaked User B's messages: {leaked}"
 
             leaked_events = await store.list_events("t-beta", "run-b1")
             assert leaked_events == [], "User A leaked User B's events"
 
-            # count_messages must also be zero for B's thread from A's view.
+            # count_messages 从A的角度来看,B's会话也必须为零。
             count = await store.count_messages("t-beta")
             assert count == 0
 
-        # User B must see only B's events.
+        # 用户B必须只看到B的事件。
         with _as_user(USER_B):
             msgs = await store.list_messages("t-beta")
             contents = [m["content"] for m in msgs]
@@ -315,12 +315,12 @@ async def test_run_events_cross_user_delete_denied(tmp_path):
                 content="hello",
             )
 
-        # User B tries to wipe A's thread events.
+        # 用户 B试图擦去A's 会话事件。
         with _as_user(USER_B):
             removed = await store.delete_by_thread("t-alpha")
             assert removed == 0, f"User B deleted {removed} of User A's events"
 
-        # A's events still exist.
+        # A的事件依然存在。
         with _as_user(USER_A):
             count = await store.count_messages("t-alpha")
             assert count == 1
@@ -328,7 +328,7 @@ async def test_run_events_cross_user_delete_denied(tmp_path):
         await cleanup()
 
 
-# ── TC-API-20 — feedback isolation ────────────────────────────────────────
+# ── TC-API- 20——反馈隔离 QQ
 
 
 @pytest.mark.anyio
@@ -341,7 +341,7 @@ async def test_feedback_cross_user_isolation(tmp_path):
     try:
         repo = FeedbackRepository(get_session_factory())
 
-        # User A submits positive feedback.
+        # 用户A提交正反馈。
         with _as_user(USER_A):
             a_feedback = await repo.create(
                 run_id="run-a1",
@@ -350,7 +350,7 @@ async def test_feedback_cross_user_isolation(tmp_path):
                 comment="A liked this",
             )
 
-        # User B submits negative feedback.
+        # 用户B提交负面反馈。
         with _as_user(USER_B):
             b_feedback = await repo.create(
                 run_id="run-b1",
@@ -359,21 +359,21 @@ async def test_feedback_cross_user_isolation(tmp_path):
                 comment="B disliked this",
             )
 
-        # User A must see only A's feedback.
+        # 用户 A 必须只看到 A 的反馈。
         with _as_user(USER_A):
             retrieved = await repo.get(a_feedback["feedback_id"])
             assert retrieved is not None
             assert retrieved["comment"] == "A liked this"
 
-            # CRITICAL: cannot read B's feedback by id.
+            # CRITICAL:无法用id读取B的反馈。
             leaked = await repo.get(b_feedback["feedback_id"])
             assert leaked is None, "User A leaked User B's feedback"
 
-            # list_by_run for B's run must be empty.
+            # list_by_run B跑必为空。
             empty = await repo.list_by_run("t-beta", "run-b1")
             assert empty == []
 
-        # User B must see only B's feedback.
+        # 用户 B 必须只看到 B 的反馈。
         with _as_user(USER_B):
             leaked = await repo.get(a_feedback["feedback_id"])
             assert leaked is None, "User B leaked User A's feedback"
@@ -398,12 +398,12 @@ async def test_feedback_cross_user_delete_denied(tmp_path):
         with _as_user(USER_A):
             fb = await repo.create(run_id="run-a1", thread_id="t-alpha", rating=1)
 
-        # User B tries to delete A's feedback — must return False (no-op).
+        # 用户 B 试图删除 A 的反馈 —— 必须返回 False (no-op).
         with _as_user(USER_B):
             deleted = await repo.delete(fb["feedback_id"])
             assert deleted is False, "User B deleted User A's feedback"
 
-        # A's feedback still retrievable.
+        # A的反馈仍然可以检索。
         with _as_user(USER_A):
             row = await repo.get(fb["feedback_id"])
             assert row is not None
@@ -411,7 +411,7 @@ async def test_feedback_cross_user_delete_denied(tmp_path):
         await cleanup()
 
 
-# ── Regression: AUTO sentinel without contextvar must raise ───────────────
+# 退后: AUTO 哨兵没有背景的必须提高 QQ
 
 
 @pytest.mark.anyio
@@ -424,14 +424,14 @@ async def test_repository_without_context_raises(tmp_path):
     cleanup = await _make_engines(tmp_path)
     try:
         repo = ThreadMetaRepository(get_session_factory())
-        # Contextvar is explicitly unset under @pytest.mark.no_auto_user.
+        # 内容明确为“ pytest.mark.no_auto_user ”的未设置。
         with pytest.raises(RuntimeError, match="no user context is set"):
             await repo.get("anything")
     finally:
         await cleanup()
 
 
-# ── Escape hatch: explicit user_id=None bypasses filter (for migration) ──
+# 逃生舱口:明确 user_id=None 绕过过滤器(用于迁移) QQ
 
 
 @pytest.mark.anyio
@@ -445,18 +445,18 @@ async def test_explicit_none_bypasses_filter(tmp_path):
     try:
         repo = ThreadMetaRepository(get_session_factory())
 
-        # Seed data as two different users.
+        # 种子数据作为两个不同的用户。
         with _as_user(USER_A):
             await repo.create("t-alpha")
         with _as_user(USER_B):
             await repo.create("t-beta")
 
-        # Migration-style read: no contextvar, explicit None bypass.
+        # 迁移式为:无上下文var,可明确 None 绕行。
         all_rows = await repo.search(user_id=None)
         thread_ids = {r["thread_id"] for r in all_rows}
         assert thread_ids == {"t-alpha", "t-beta"}
 
-        # Explicit get with None does not apply the filter either.
+        # 与 None 明确获取的，也不适用过滤器。
         row_a = await repo.get("t-alpha", user_id=None)
         assert row_a is not None
         row_b = await repo.get("t-beta", user_id=None)

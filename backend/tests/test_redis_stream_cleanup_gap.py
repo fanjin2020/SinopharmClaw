@@ -131,7 +131,7 @@ async def test_deleted_observed_stream_reports_gap(cleanup_bridge, consumed):
         for _ in range(consumed):
             cursor = await anext(stream)
         await bridge.cleanup("cleanup-gap")
-        # The already-fetched batch may drain, but the absent next batch is a gap.
+        # 已经牵引的批量可能会排出，但缺下一批是缺口。
         with anyio.fail_after(2):
             while True:
                 entry = await anext(stream)
@@ -247,7 +247,7 @@ async def test_wait_completes_when_gap_has_no_retained_tail(store_only):
             else:
                 await manager.set_status(run_id, RunStatus.success)
             yield StreamGap("123-0", None, None)
-            # A new subscription must not wait on the already-deleted stream.
+            # 新的订阅不能等待已删除的流。
             await asyncio.Event().wait()
 
     try:
@@ -625,7 +625,7 @@ async def test_empty_gap_does_not_complete_running_or_retained_run(terminal_with
         subscriptions = 0
 
         async def stream_exists(self, run_id):
-            # Initial probe must not skip the subscription.
+            # 初始探测器不能跳过订阅。
             return True if self.subscriptions == 0 else terminal_with_retained_tail
 
         async def subscribe(self, run_id, *, last_event_id=None):

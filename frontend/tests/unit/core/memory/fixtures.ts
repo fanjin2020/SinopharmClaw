@@ -1,6 +1,6 @@
 import type { UserMemory } from "@/core/memory/types";
 
-/** Legacy export shape before user.cognitiveStyle existed (PR #3182). */
+/** 后遗症出口形状在 user.cognitiveStyle 之前就已存在 PR #3182. */
 export function legacyMemoryWithoutCognitiveStyle(): Omit<
   UserMemory,
   "user"
@@ -31,7 +31,7 @@ export function legacyMemoryWithoutCognitiveStyle(): Omit<
   };
 }
 
-/** Legacy payload whose facts predate generated ids and source/timestamp metadata. */
+/** 其事实在出自身份和来源/时间戳元数据之前的遗产请求数据。 */
 export function legacyMemoryWithIncompleteFacts() {
   return {
     ...legacyMemoryWithoutCognitiveStyle(),

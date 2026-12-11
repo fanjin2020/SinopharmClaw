@@ -42,7 +42,7 @@ def _stop_container(container_name: str) -> None:
     subprocess.run(["docker", "stop", container_name], capture_output=True, timeout=15)
 
 
-# Use a lightweight image for testing to avoid pulling the heavy sandbox image
+# 使用轻量级图像进行测试，以避免拉出重沙箱图像
 E2E_TEST_IMAGE = "busybox:latest"
 E2E_PREFIX = "deer-flow-sandbox-e2e-test"
 
@@ -51,7 +51,7 @@ E2E_PREFIX = "deer-flow-sandbox-e2e-test"
 def cleanup_test_containers():
     """Ensure all test containers are cleaned up after the test."""
     yield
-    # Cleanup: stop any remaining test containers
+    # 清理:停止任何剩余的试验容器
     result = subprocess.run(
         ["docker", "ps", "-a", "--filter", f"name={E2E_PREFIX}-", "--format", "{{.Names}}"],
         capture_output=True,
@@ -79,7 +79,7 @@ class TestOrphanReconciliationE2E:
         """
         container_name = f"{E2E_PREFIX}-orphan01"
 
-        # Step 1: Start a container (simulating previous process lifecycle)
+        # 步骤1:启动一个容器(模拟以前的工艺生命周期)
         result = subprocess.run(
             ["docker", "run", "--rm", "-d", "--name", container_name, E2E_TEST_IMAGE, "sleep", "3600"],
             capture_output=True,
@@ -91,7 +91,7 @@ class TestOrphanReconciliationE2E:
         try:
             assert _container_running(container_name), "Test container should be running"
 
-            # Step 2: Create backend and list running containers
+            # 步骤2: 创建后端并列出运行中的容器
             from deerflow.community.aio_sandbox.local_backend import LocalContainerBackend
 
             backend = LocalContainerBackend(
@@ -102,34 +102,34 @@ class TestOrphanReconciliationE2E:
                 environment={},
             )
 
-            # Step 3: list_running should find our container
+            # 步骤3: list_running 应该找到我们的容器
             running = backend.list_running()
             found_ids = {info.sandbox_id for info in running}
             assert "orphan01" in found_ids, f"Should find orphan01, got: {found_ids}"
 
-            # Step 4: Simulate reconciliation — this container's created_at is recent,
-            # so with a very short idle_timeout it would be destroyed
+            # 第4步:模拟调节——这个容器的 created_at 是最近才出现
+            # 的，因此，只要有一个很短的 idle_timeout,它就会被销毁。
             orphan_info = next(info for info in running if info.sandbox_id == "orphan01")
             assert orphan_info.created_at > 0, "created_at should be parsed from docker inspect"
 
-            # Destroy it (simulating what _reconcile_orphans does for old containers)
+            # 销毁(模拟_reconcile_orphans旧集装箱的用途)
             backend.destroy(orphan_info)
 
-            # Give Docker a moment to stop the container
+            # 给 Docker 个时间来阻止集装箱
             time.sleep(1)
 
-            # Verify container is gone
+            # 检查容器不见了
             assert not _container_running(container_name), "Orphan container should be stopped after destroy"
 
         finally:
-            # Safety cleanup
+            # 安全清理
             _stop_container(container_name)
 
     def test_multiple_orphans_all_cleaned(self):
         """Multiple orphaned containers are all found and can be cleaned up."""
         containers = []
         try:
-            # Start 3 containers
+            # 启动 3个容器
             for i in range(3):
                 name = f"{E2E_PREFIX}-multi{i:02d}"
                 result = subprocess.run(
@@ -158,13 +158,13 @@ class TestOrphanReconciliationE2E:
             assert "multi01" in found_ids
             assert "multi02" in found_ids
 
-            # Destroy all
+            # 全部毁灭
             for info in running:
                 backend.destroy(info)
 
             time.sleep(1)
 
-            # Verify all gone
+            # 全部确认已消失
             for name in containers:
                 assert not _container_running(name), f"{name} should be stopped"
 
@@ -178,13 +178,13 @@ class TestOrphanReconciliationE2E:
         our_name = f"{E2E_PREFIX}-ours001"
 
         try:
-            # Start an unrelated container
+            # 启动一个不相关的容器
             subprocess.run(
                 ["docker", "run", "--rm", "-d", "--name", unrelated_name, E2E_TEST_IMAGE, "sleep", "3600"],
                 capture_output=True,
                 timeout=30,
             )
-            # Start our container
+            # 开始我们的集装箱
             subprocess.run(
                 ["docker", "run", "--rm", "-d", "--name", our_name, E2E_TEST_IMAGE, "sleep", "3600"],
                 capture_output=True,
@@ -204,9 +204,9 @@ class TestOrphanReconciliationE2E:
             running = backend.list_running()
             found_ids = {info.sandbox_id for info in running}
 
-            # Should find ours but not unrelated
+            # 找到我们的，但不要无关紧要
             assert "ours001" in found_ids
-            # "unrelated-test-container" doesn't match "deer-flow-sandbox-e2e-test-" prefix
+            # "无关的测试-容器"与"鹿-流-相框-e2e-test-"前缀不符。
             for info in running:
                 assert not info.sandbox_id.startswith("unrelated")
 

@@ -150,16 +150,16 @@ The `ThreadState` extends LangGraph's `AgentState` with additional fields:
 
 ```python
 class ThreadState(AgentState):
-    # Core state from AgentState
+    # 核心状态从 AgentState
     messages: list[BaseMessage]
 
     # DeerFlow extensions
-    sandbox: dict             # Sandbox environment info
-    artifacts: list[str]      # Generated file paths
-    thread_data: dict         # {workspace, uploads, outputs} paths
-    title: str | None         # Auto-generated conversation title
-    todos: list[dict]         # Task tracking (plan mode)
-    viewed_images: dict       # Vision model image data
+    sandbox: dict             # 沙箱环境信息
+    artifacts: list[str]      # 生成的文件路径
+    thread_data: dict         # {工作空间、上传、输出}路径
+    title: str | None         # 自动生成的对讲标题
+    todos: list[dict]         # 任务跟踪(计划模式)
+    viewed_images: dict       # 远景模型图像数据
 ```
 
 ### Sandbox System

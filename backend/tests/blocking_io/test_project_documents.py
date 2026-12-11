@@ -89,7 +89,7 @@ async def test_upload_staging_and_rename_dispatch_off_the_loop(tmp_path, monkeyp
         assert not staged.staging_path.exists()
         assert "_open_staging" in calls
         assert "write" in calls
-        # Symlink-resolving shelf path resolution is offloaded too.
+        # 共解链- 解析架路径分辨率也被卸载。
         assert "resolve_document_paths" in calls
         assert "_place_staging" in calls
     finally:
@@ -146,7 +146,7 @@ async def test_staging_discard_dispatches_off_the_loop(tmp_path, monkeypatch, ou
             assert result is None
         assert not staged.staging_path.exists()
         assert "cleanup_failed_atomic_write" in calls
-        # No placement happened for either discarded upload.
+        # 被丢弃的上传没有进行放置。
         assert "_place_staging" not in calls
     finally:
         await close_engine()

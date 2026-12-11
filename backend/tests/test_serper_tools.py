@@ -117,8 +117,8 @@ class TestSerperBaseUrl:
         from deerflow.logging_config import UrlRedactionFilter
 
         if redact_urls:
-            # Production logging installs this filter on root handlers; another
-            # test may already have enabled it before this test runs in a shard.
+            # 生产伐木在根接器上安装了这个滤波器。在进
+            # 行这个测试之前，另一个测试可能已经启用了。
             monkeypatch.setattr(caplog.handler, "filters", [*caplog.handler.filters, UrlRedactionFilter()])
 
         monkeypatch.setenv("SERPER_BASE_URL", "https://user:password@proxy.example:8443/api/v1/")
@@ -334,7 +334,7 @@ class TestSafePublicUrl:
     def test_trailing_dot_localhost_is_filtered(self):
         from deerflow.community.serper.tools import _safe_public_url
 
-        # FQDN root label: localhost. still resolves to loopback.
+        # FQDN 根标签 : localhost.仍然决心回转。
         assert _safe_public_url("http://localhost./x.jpg") == ""
 
     def test_trailing_dot_loopback_ip_is_filtered(self):
@@ -350,7 +350,7 @@ class TestSafePublicUrl:
     def test_trailing_dot_public_host_passes(self):
         from deerflow.community.serper.tools import _safe_public_url
 
-        # A trailing dot on a public host is harmless and must not be rejected.
+        # 公共主机上出现后台点是无害的，绝不能拒绝。
         assert _safe_public_url("https://example.com./i.jpg") == "https://example.com./i.jpg"
 
     def test_private_ip_is_filtered(self):
@@ -416,25 +416,25 @@ class TestSafePublicUrl:
     def test_out_of_range_octet_is_not_treated_as_ip(self):
         from deerflow.community.serper.tools import _safe_public_url
 
-        # 999.1.1.1 is not a valid IPv4 literal; treat as a hostname, not blocked.
+        # 999.1.1.1不是有效的IPv4字节。作为主机名处理，不被封。
         assert _safe_public_url("https://999.1.1.1/i.jpg") == "https://999.1.1.1/i.jpg"
 
     def test_too_many_octets_is_not_treated_as_ip(self):
         from deerflow.community.serper.tools import _safe_public_url
 
-        # More than 4 dotted parts cannot be an IPv4 literal; treat as hostname.
+        # 超过4个被点的部件不能是IPv4升。作为主机名处理。
         assert _safe_public_url("https://1.2.3.4.5/i.jpg") == "https://1.2.3.4.5/i.jpg"
 
     def test_empty_octet_is_not_treated_as_ip(self):
         from deerflow.community.serper.tools import _safe_public_url
 
-        # Empty dotted part (e.g. trailing/leading dot) cannot decode to an IP.
+        # 空点部分 e.g. 后继/后继点)不能解码为 IP.
         assert _safe_public_url("https://1.2..3/i.jpg") == "https://1.2..3/i.jpg"
 
     def test_trailing_octet_out_of_range_is_not_treated_as_ip(self):
         from deerflow.community.serper.tools import _safe_public_url
 
-        # Leading octets are valid but the trailing block exceeds its range.
+        # 领先的八分位是有效的，但后导块超过其范围。
         assert _safe_public_url("https://1.2.3.999/i.jpg") == "https://1.2.3.999/i.jpg"
 
 
@@ -938,7 +938,7 @@ class TestImageSearchTool:
             result = image_search_tool.invoke({"query": "test"})
             parsed = json.loads(result)
 
-        # The high-res field stays empty rather than masquerading as the preview.
+        # 高分场保持空地，而不是伪装为预览。
         assert parsed["results"][0]["image_url"] == ""
         assert parsed["results"][0]["thumbnail_url"] == "https://example.com/t.jpg"
 

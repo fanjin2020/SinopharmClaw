@@ -185,8 +185,8 @@ describe("loadArtifactContent", () => {
       full: true,
     });
 
-    // FNV-1a fallback keeps preview working and returns a string; because it
-    // is not a 64-hex digest the UI treats it as non-editable (no 422 on save).
+    // FNV -1a 回退保持预览工作，并返回字符串。因为它不是一个
+    // 64-hex消化器，所以 UI 把它视为非可编辑性(保存上没有422).
     expect(typeof loaded.sha256).toBe("string");
     expect(loaded.sha256).toHaveLength(8);
   });

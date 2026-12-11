@@ -57,7 +57,7 @@ def write_configs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     extensions_path = tmp_path / "extensions_config.json"
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(config_path))
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(extensions_path))
-    # Start from an empty route provider cache and restore it afterwards.
+    # 从空路提供方缓存起，然后恢复。
     monkeypatch.setattr(authz, "_route_provider_cache", {})
     monkeypatch.setattr(authz, "_route_provider_config_id", None)
     monkeypatch.setattr(authz, "_route_provider_config_sig", None)
@@ -102,8 +102,8 @@ async def test_auth_middleware_reads_route_authorization_config_off_the_loop(wri
 
     transport = httpx.ASGITransport(app=_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://gateway.test") as client:
-        # The first request loads the config; the second only revalidates it,
-        # which is the per-request cost.
+        # 第一个请求加载了配置。第二
+        # 个仅重新验证，即每请求成本。
         assert await _permissions(client) == expected
         assert await _permissions(client) == expected
 

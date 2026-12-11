@@ -20,7 +20,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Read only native tool artifacts, never model or human-provided metadata. */
+/** 仅读取本地工具产物，从未出品或人提供元数据。 */
 export function collectKnowledgeSources(messages: readonly Message[]) {
   const sources = new Map<string, KnowledgeSource>();
   for (const message of messages) {
@@ -73,7 +73,7 @@ export function collectKnowledgeSources(messages: readonly Message[]) {
         truncated: raw.truncated,
         pages: raw.pages as number[],
       };
-      // Stream replays can repeat records; never silently replace evidence.
+      // 流回放可以重复记录。从不默默地替换证据。
       if (!sources.has(source.id)) sources.set(source.id, source);
     }
   }
@@ -81,7 +81,7 @@ export function collectKnowledgeSources(messages: readonly Message[]) {
 }
 
 export function knowledgeSourceId(href: string | undefined): string | null {
-  // rehype-sanitize prefixes same-document anchors to prevent DOM clobbering.
+  // 重用- saniitize 前缀同文档锚来防止 DOM 出血。
   const match =
     /^#(?:user-content-)?knowledge-([a-f0-9]{32}-[1-9][0-9]{0,2})$/.exec(
       href ?? "",

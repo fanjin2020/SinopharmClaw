@@ -25,15 +25,15 @@ def split_eval_set(eval_set: list[dict], holdout: float, seed: int = 42) -> tupl
     """Split eval set into train and test sets, stratified by should_trigger."""
     random.seed(seed)
 
-    # Separate by should_trigger
+    # 分别为 should_trigger
     trigger = [e for e in eval_set if e["should_trigger"]]
     no_trigger = [e for e in eval_set if not e["should_trigger"]]
 
-    # Shuffle each group
+    # 分散每个组
     random.shuffle(trigger)
     random.shuffle(no_trigger)
 
-    # Calculate split points
+    # 计算分点
     n_trigger_test = max(1, int(len(trigger) * holdout))
     n_no_trigger_test = max(1, int(len(no_trigger) * holdout))
 
@@ -64,7 +64,7 @@ def run_loop(
     name, original_description, content = parse_skill_md(skill_path)
     current_description = description_override or original_description
 
-    # Split into train/test if holdout > 0
+    # 如果坚持 0, 则拆分为列车/测试
     if holdout > 0:
         train_set, test_set = split_eval_set(eval_set, holdout)
         if verbose:
@@ -83,7 +83,7 @@ def run_loop(
             print(f"Description: {current_description}", file=sys.stderr)
             print(f"{'=' * 60}", file=sys.stderr)
 
-        # Evaluate train + test together in one batch for parallelism
+        # 将列车+试验合并进行一批评估，以平行进行
         all_queries = train_set + test_set
         t0 = time.time()
         all_results = run_eval(
@@ -99,7 +99,7 @@ def run_loop(
         )
         eval_elapsed = time.time() - t0
 
-        # Split results back into train/test by matching queries
+        # 通过匹配查询将结果分回列车/测试
         train_queries_set = {q["query"] for q in train_set}
         train_result_list = [r for r in all_results["results"] if r["query"] in train_queries_set]
         test_result_list = [r for r in all_results["results"] if r["query"] not in train_queries_set]
@@ -130,7 +130,7 @@ def run_loop(
                 "test_failed": test_summary["failed"] if test_summary else None,
                 "test_total": test_summary["total"] if test_summary else None,
                 "test_results": test_results["results"] if test_results else None,
-                # For backward compat with report generator
+                # 用于向后兼容报表生成器
                 "passed": train_summary["passed"],
                 "failed": train_summary["failed"],
                 "total": train_summary["total"],
@@ -138,7 +138,7 @@ def run_loop(
             }
         )
 
-        # Write live report if path provided
+        # 如果提供了路径， 则写入活报告
         if live_report_path:
             partial_output = {
                 "original_description": original_description,
@@ -189,12 +189,12 @@ def run_loop(
                 print(f"\nMax iterations reached ({max_iterations}).", file=sys.stderr)
             break
 
-        # Improve the description based on train results
+        # 根据火车结果改进描述
         if verbose:
             print("\nImproving description...", file=sys.stderr)
 
         t0 = time.time()
-        # Strip test scores from history so improvement model can't see them
+        # 脱去历史测试的分数这样改进模型就看不到了
         blinded_history = [{k: v for k, v in h.items() if not k.startswith("test_")} for h in history]
         new_description = improve_description(
             skill_name=name,
@@ -213,7 +213,7 @@ def run_loop(
 
         current_description = new_description
 
-    # Find the best iteration by TEST score (or train if no test set)
+    # 以 TEST 分(或如果没有测试集，则火车)来寻找最佳的迭代
     if test_set:
         best = max(history, key=lambda h: h["test_passed"] or 0)
         best_score = f"{best['test_passed']}/{best['test_total']}"
@@ -271,14 +271,14 @@ def main():
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    # Set up live report path
+    # 设置实时报告路径
     if args.report != "none":
         if args.report == "auto":
             timestamp = time.strftime("%Y%m%d_%H%M%S")
             live_report_path = Path(tempfile.gettempdir()) / f"skill_description_report_{skill_path.name}_{timestamp}.html"
         else:
             live_report_path = Path(args.report)
-        # Open the report immediately so the user can watch
+        # 立即打开报表， 让用户可以观看
         live_report_path.write_text(
             "<html><body><h1>Starting optimization loop...</h1><meta http-equiv='refresh' content='5'></body></html>",
             encoding="utf-8",
@@ -287,7 +287,7 @@ def main():
     else:
         live_report_path = None
 
-    # Determine output directory (create before run_loop so logs can be written)
+    # 确定输出目录( 在 run_loop 之前创建， 因此日志可以写入)
     if args.results_dir:
         timestamp = time.strftime("%Y-%m-%d_%H%M%S")
         results_dir = Path(args.results_dir) / timestamp
@@ -313,13 +313,13 @@ def main():
         log_dir=log_dir,
     )
 
-    # Save JSON output
+    # 保存 JSON 输出
     json_output = json.dumps(output, indent=2)
     print(json_output)
     if results_dir:
         (results_dir / "results.json").write_text(json_output, encoding="utf-8")
 
-    # Write final HTML report (without auto-refresh)
+    # 写最后报告 HTML (不自动更新)
     if live_report_path:
         live_report_path.write_text(generate_html(output, auto_refresh=False, skill_name=name), encoding="utf-8")
         print(f"\nReport: {live_report_path}", file=sys.stderr)

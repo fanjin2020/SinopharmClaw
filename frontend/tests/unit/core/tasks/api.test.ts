@@ -102,8 +102,8 @@ describe("fetchSubtaskSteps", () => {
 
     const steps = await fetchSubtaskSteps("t", "r", "A", 2);
 
-    // The repeated page is dropped instead of being re-requested up to the
-    // 100-page bound, and the valid first page still reaches the caller.
+    // 重复的页面被删除，而不是重新请求，直到
+    // 100页的绑定，有效的第一页仍然到达呼叫者。
     expect(steps.map((s) => s.message_index)).toEqual([0, 1]);
     expect(mockedFetch).toHaveBeenCalledTimes(2);
   });

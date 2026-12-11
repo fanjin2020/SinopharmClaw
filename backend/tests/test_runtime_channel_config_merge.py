@@ -12,10 +12,10 @@ def _store(data):
 
 
 def test_runtime_config_wins_over_yaml_on_shared_keys():
-    # The runtime store holds credentials entered from the UI, which exist so a
-    # deployment can configure a channel "without needing a config.yaml edit".
-    # When the same provider is also present in config.yaml, the UI value the
-    # user just saved must win; the yaml value must not silently override it.
+    # 由 UI 输入的运行时商店持有凭据，存在此功能，因此部署
+    # 可以配置一个频道"不需要编辑 config.yaml ".
+    # 当同一提供方在 config.yaml 中也存在时， UI
+    # 值必须让刚刚保存的用户取胜。而"活字"值不能默默地压倒它。
     channels_config = {
         "telegram": {"bot_token": "yaml_token", "webhook_secret": "from_yaml"},
     }
@@ -25,11 +25,11 @@ def test_runtime_config_wins_over_yaml_on_shared_keys():
     merge_runtime_channel_configs(channels_config, connections, store=store)
 
     merged = channels_config["telegram"]
-    # UI-entered value wins on the shared key
+    # UI - 共享密钥上输入值获胜
     assert merged["bot_token"] == "user_token"
-    # runtime-only key is added
+    # 添加只运行时间密钥
     assert merged["bot_username"] == "mybot"
-    # yaml-only key the UI never set is preserved
+    # 保留从未设置的 UI 仅 Yaml 键
     assert merged["webhook_secret"] == "from_yaml"
 
 

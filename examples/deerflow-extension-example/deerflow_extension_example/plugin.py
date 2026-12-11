@@ -52,7 +52,7 @@ class ExampleStats:
             self.tool_duration_total_ns += duration_ns
 
     def absorb_task(self, task_stats: ExampleStats, outcome: TaskOutcome) -> None:
-        # Copy the task under its lock, then merge under the app lock.
+        # 复制其锁下的任务，再将它合并到应用锁下。
         with task_stats._lock:
             tool_calls = task_stats.tool_calls
             outcomes = dict(task_stats.tool_outcomes)
@@ -110,7 +110,7 @@ class ExampleMiddleware(AgentMiddleware):
             outcome = "cancelled"
             raise
         except BaseException:
-            # Includes graph interrupts; observation must not consume control flow.
+            # 包括图中断。观察不得消耗控制流。
             outcome = "raised"
             raise
         finally:

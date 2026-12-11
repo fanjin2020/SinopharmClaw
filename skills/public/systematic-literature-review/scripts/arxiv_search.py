@@ -29,9 +29,9 @@ import json
 import sys
 from typing import Any
 
-# Namespace map for arXiv's Atom feed. arXiv extends Atom with its own
-# elements (primary_category, comment, journal_ref) under the `arxiv:`
-# prefix; the core entry fields live under `atom:`.
+# 命名空间地图 arXiv原子的饲料。 arXiv 扩展原子及其本身的元素
+# ( Q)primary_category,评论， journal_ref)
+# 下，在 `arxiv:` 前缀。 核心条目字段位于 `atom:`.
 NS_MAP = {
     "atom": "http://www.w3.org/2005/Atom",
     "arxiv": "http://arxiv.org/schemas/atom",
@@ -42,7 +42,7 @@ MAX_RESULTS_UPPER_BOUND = 50
 DEFAULT_TIMEOUT_SECONDS = 30
 
 
-# --- HTTP client with requests -> urllib fallback --------------------------
+# --- HTTP 客户端有请求 - > urlib 回退 -- --
 
 try:
     import requests  # type: ignore
@@ -88,7 +88,7 @@ except ImportError:
     requests = _UrllibRequestsShim()  # type: ignore
 
 
-# --- Core query + parsing --------------------------------------------------
+# --- 核心查询+解析-------------------------------------------------------------------------------------------------------------------------------- ---------- --- - - -- - - - - - - - - - - - - - - - - - - - - -
 
 
 def _build_search_query(
@@ -104,10 +104,10 @@ def _build_search_query(
     topic (matches title + abstract + authors) and optionally AND it
     with a category filter and a submission date range.
     """
-    # Wrap multi-word queries in double quotes so arXiv's Lucene parser
-    # treats them as a phrase.  Without quotes, `all:diffusion model` is
-    # parsed as `all:diffusion OR model`, pulling in unrelated papers
-    # that merely mention the word "model".
+    # 用双引文 arXiv 的卢塞纳解析器将多字问询作为
+    # 短语。没有引文 `all:diffusion model`
+    # 解析为 `all:diffusion OR model`,
+    # 抽取了仅提及"模型"一词的无关论文。
     if " " in query:
         parts = [f'all:"{query}"']
     else:
@@ -115,7 +115,7 @@ def _build_search_query(
     if category:
         parts.append(f"cat:{category}")
     if start_date or end_date:
-        # arXiv date range format: [YYYYMMDDHHMM TO YYYYMMDDHHMM]
+        # arXiv 日期范围格式: [ YYYYMMDDHHMM TO YYYYMMDDHHMM ]
         lo = (start_date or "19910101").replace("-", "") + "0000"
         hi = (end_date or "29991231").replace("-", "") + "2359"
         parts.append(f"submittedDate:[{lo} TO {hi}]")
@@ -129,12 +129,12 @@ def _normalise_arxiv_id(raw_id: str) -> str:
     - Modern: "http://arxiv.org/abs/1706.03762v5" -> "1706.03762"
     - Legacy: "http://arxiv.org/abs/hep-th/9901001v1" -> "hep-th/9901001"
     """
-    # Extract everything after /abs/ to preserve legacy archive prefix
+    # 提取所有后 /abs/ 保存遗留的归档前缀
     if "/abs/" in raw_id:
         tail = raw_id.split("/abs/", 1)[1]
     else:
         tail = raw_id.rsplit("/", 1)[-1]
-    # Strip version suffix: "1706.03762v5" -> "1706.03762"
+    # 脱口秀版本后缀:"1706.03762v5"- >"1706.03762"
     if "v" in tail:
         base, _, suffix = tail.rpartition("v")
         if suffix.isdigit():
@@ -166,17 +166,17 @@ def _parse_entry(entry: Any) -> dict:
         elif link.get("rel") == "alternate":
             abs_url = link.get("href", abs_url)
 
-    # Dates come as ISO 8601 (2017-06-12T17:57:34Z). Keep the date part.
+    # 日期来历为 ISO )8601 (2017-06-12T17:57:34Z). 保留日期部分。
     published_raw = _text("atom:published")
     updated_raw = _text("atom:updated")
     published = published_raw.split("T", 1)[0] if published_raw else ""
     updated = updated_raw.split("T", 1)[0] if updated_raw else ""
 
-    # Abstract (<summary>) has ragged whitespace from arXiv's formatting.
-    # Collapse internal whitespace to make downstream LLM consumption easier.
+    # 摘要(<摘要>)从 arXiv 格式化时标记了白空格。
+    # 折叠出内部白地来使下游 LLM 消费更加容易。
     abstract = " ".join(_text("atom:summary").split())
 
-    # Silence unused import warning; ET is only needed for type hints above.
+    # 静默未使用的导入警告。 ET 仅用于上面的类型提示。
     del ET
 
     return {
@@ -231,7 +231,7 @@ def search(
     resp = requests.get(ARXIV_ENDPOINT, params=params, timeout=DEFAULT_TIMEOUT_SECONDS)
     resp.raise_for_status()
 
-    # arXiv returns Atom XML, not JSON.
+    # arXiv 返回 Atom XML,而不是 JSON.
     root = ET.fromstring(resp.text)
     entries = root.findall("atom:entry", NS_MAP)
     return [_parse_entry(e) for e in entries]

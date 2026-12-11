@@ -38,16 +38,16 @@ _SECRET_QUERY_KEY = re.compile(
     r"(?:^|[-_])(?:api[-_]?key|access[-_]?key|auth(?:orization)?|code|credential|key|pass(?:wd|word)?|pw|sas|secret|signature|sig|token)(?:$|[-_])",
     re.IGNORECASE,
 )
-# The camel-case splitter only fires on case transitions, so `accessToken` is
-# separated into words while `accesstoken` and `ACCESSTOKEN` are not. These
-# spellings are distinctive enough to match without a word boundary; short
-# generic words stay boundary-anchored above so `keyword` is still installable.
+# 骆驼箱分解器只在案件过渡上起火，所以 `accessToken`
+# 被分解为单词而 `accesstoken` 和 `ACCESSTOKEN`
+# 则不是。 这些拼法具有一定的特色，足以匹配，没有字边界。
+# 短通词在上方会保留边界-焦虑 `keyword` 仍然可以安装。
 _SECRET_QUERY_SUBSTRING = re.compile(
     r"access[-_]?token|api[-_]?key|auth[-_]?token|session[-_]?token|credential|password|passwd|signature|secret",
     re.IGNORECASE,
 )
-# Git's SCP-like shorthand (`git@host:org/repo.git`) is a remote source that
-# carries no URL scheme, so it reaches validation looking like a bare path.
+# Git's SCP - 类似快取 `git@host:org/repo.git`
+# 是一个远程源，它携带了"No" URL 方案，因此它达到了像一条赤裸道一样的验证。
 _SCP_LIKE_REFERENCE = re.compile(r"^[^\s/:@]+@[^\s/:@]+:(?!/)")
 _PEP508_NAME_PREFIX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\s*@\s*")
 _UV_ENV_OVERRIDES = {
@@ -111,7 +111,7 @@ def _write_bytes_atomically(path: Path, content: bytes, mode: int | None) -> Non
     temporary = Path(temporary_name)
     try:
         handle = os.fdopen(fd, "wb")
-        fd = None  # The file object now owns the descriptor.
+        fd = None  # 文件对象现在拥有描述符。
         with handle:
             handle.write(content)
             handle.flush()
@@ -139,8 +139,8 @@ class _FileSnapshot:
 
     def restore(self) -> None:
         if self.content is None:
-            # Rollback loops call this for every snapshot. A bare unlink can
-            # replace the original operation error and skip later restores.
+            # 回滚回回旋循环为每张快照都叫这个。 赤裸的
+            # 脱链接可以取代原来的操作错误并跳过后恢复。
             cleanup_failed_atomic_write(self.path)
         else:
             _write_bytes_atomically(self.path, self.content, self.mode)
@@ -213,12 +213,12 @@ class ExtensionManager:
                     if remote_distribution not in _extension_dependency_names(self.pyproject_path):
                         raise ValueError(f"extension {remote_distribution!r} is not installed; use install")
                 elif _installed_git_distribution(source, self.pyproject_path) is None:
-                    # Bare git+ URLs are not named Requirements; resolve them
-                    # against the already-installed extensions group instead.
+                    # 赤子 git+ URL 并不命名为要求。
+                    # 而不是根据已安装的扩展组来解决它们。
                     raise ValueError("extension source is not installed; use install")
-        # uv add/sync execute the package's build backend. A config this manager
-        # could never write to must fail before that code runs, not afterwards
-        # through rollback.
+        # uv 添加/ 同步执行软件包的构建后
+        # 端。 此管理器无法写入的配置必须在代
+        # 码运行前失败， 而不是通过回滚操作。
         self._read_plugins()
         _require_supported_uv(self.backend_dir)
 
@@ -267,9 +267,9 @@ class ExtensionManager:
                     self.backend_dir,
                 )
             except BaseException:
-                # The manager owns dependency-file mutation while uv is
-                # running. Treat even a failed command's partial writes as
-                # manager output so the outer transaction can restore them.
+                # 管理器在 uv 运行时拥有依赖文件突
+                # 变。 将一个失败的命令的部分写入为
+                # 管理器输出， 以便外部事务恢复它们。
                 managed_dependency_contents = tuple(_read_optional_bytes(snapshot.path) for snapshot in dependency_snapshots)
                 raise
             managed_dependency_contents = tuple(_read_optional_bytes(snapshot.path) for snapshot in dependency_snapshots)
@@ -303,9 +303,9 @@ class ExtensionManager:
             if staging_root is not None:
                 shutil.rmtree(staging_root, ignore_errors=True)
         except BaseException as operation_error:
-            # _enable_plugin performs the only config mutation as the final,
-            # atomic step. A failure before it must not roll back an operator
-            # edit made while dependency resolution was running.
+            # _enable_plugin 执行唯一的配
+            # 置变异作为最后的原子步骤。在失败之前，不
+            # 得将操作员在依赖解析运行时所做的编辑后退。
             expected_contents = managed_dependency_contents or tuple(snapshot.content for snapshot in dependency_snapshots)
             dependency_recovery_conflict = any(
                 _read_optional_bytes(snapshot.path) != expected
@@ -316,9 +316,9 @@ class ExtensionManager:
                 )
             )
             if staging_root is not None:
-                # Key restore off staging, not a flag set after rename: a failed
-                # rename must leave the live snapshot in place and only remove
-                # the empty .*.upgrade-* directory.
+                # 键恢复启动， 而不是重命名后设置的旗帜
+                # : 失败的重命名必须让活的快照到位，
+                # 只删除空的 *. 上等 - * 目录。
                 if staged_source is not None and staged_source.exists():
                     if managed_source is not None:
                         shutil.rmtree(managed_source, ignore_errors=True)
@@ -330,12 +330,12 @@ class ExtensionManager:
                 raise RuntimeError("extension installation recovery preserved a concurrent dependency-file edit") from operation_error
             for snapshot in dependency_snapshots:
                 snapshot.restore()
-            # The recovery sync itself may rewrite the dependency files, so the
-            # second restore has to run even when that sync fails.
+            # 恢复同步本身可能会重写依赖文件，所以
+            # 即使同步失败，第二次恢复也必须运行。
             try:
-                # An interrupt is not answered by a full dependency resolve: the
-                # declarations are already restored, and the next locked startup
-                # sync reconciles the environment.
+                # 中断不能用完全依赖决心来回
+                # 答:声明已经恢复，下一次
+                # 锁定的启动同步调和了环境。
                 if uv_attempted and isinstance(operation_error, Exception):
                     _sync_restored_environment(self.project_root, self.backend_dir, self.config_path)
             except RuntimeError as sync_error:
@@ -386,8 +386,8 @@ class ExtensionManager:
         managed_config_content: bytes | None = None
         uv_attempted = False
         try:
-            # Deactivate first so an abrupt process exit cannot leave a required
-            # plugin configured after its distribution declaration is gone.
+            # 首先取消激活， 因此一个突然的进程退出无
+            # 法在分配声明消失后留下一个已配置的插件。
             _write_plugins_block(self.config_path, original, plugins)
             managed_config_content = self.config_path.read_bytes()
             uv_attempted = True
@@ -407,9 +407,9 @@ class ExtensionManager:
                     self.backend_dir,
                 )
             except BaseException:
-                # A failed uv mutation may still have rewritten either
-                # dependency file. Those writes belong to this locked
-                # transaction and must be rolled back with the config entry.
+                # 失败的 uv 突变可能仍然重写了
+                # 依赖文件。 这些写属于此锁定的
+                # 事务， 并且必须随配置条目回滚。
                 managed_dependency_contents = tuple(_read_optional_bytes(snapshot.path) for snapshot in dependency_snapshots)
                 raise
             managed_dependency_contents = tuple(_read_optional_bytes(snapshot.path) for snapshot in dependency_snapshots)
@@ -446,12 +446,12 @@ class ExtensionManager:
                 snapshot.restore()
             if managed_config_content is not None and not config_recovery_conflict:
                 config_snapshot.restore()
-            # The recovery sync itself may rewrite the dependency files, so the
-            # second restore has to run even when that sync fails.
+            # 恢复同步本身可能会重写依赖文件，所以
+            # 即使同步失败，第二次恢复也必须运行。
             try:
-                # An interrupt is not answered by a full dependency resolve: the
-                # declarations are already restored, and the next locked startup
-                # sync reconciles the environment.
+                # 中断不能用完全依赖决心来回
+                # 答:声明已经恢复，下一次
+                # 锁定的启动同步调和了环境。
                 if uv_attempted and isinstance(operation_error, Exception):
                     _sync_restored_environment(self.project_root, self.backend_dir, self.config_path)
             except RuntimeError as sync_error:
@@ -553,7 +553,7 @@ def _manager_lock(project_root: Path) -> Iterator[None]:
                 stream.flush()
 
             def _acquire_region() -> None:
-                # msvcrt locks a byte range from the current file position.
+                # msvcrt 锁定从当前文件位置到字节的距离。
                 stream.seek(0)
                 msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
 
@@ -696,8 +696,8 @@ def _git_repository_identity(reference: str) -> tuple[str, int | None, str] | No
 
 
 def _is_scp_like_reference(source: str) -> bool:
-    # The bare shorthand is checked directly; a PEP 508 direct reference keeps
-    # it behind the requirement name, which packaging strips off the URL.
+    # 光接字直接检查;a PEP )508直接参考
+    # 件将其保留在要求名称后，包装条被剥去 URL。
     candidates = [source]
     named = _PEP508_NAME_PREFIX.sub("", source, count=1)
     if named != source:
@@ -836,9 +836,9 @@ def _validate_locked_local_sources(lock_path: Path, backend_dir: Path) -> None:
                     elif key in _LOCK_LOCAL_URL_KEYS:
                         local_path = _resolve_locked_local_path(child, backend_root, path_only=False)
                         if local_path is None and _is_loopback_reference(child):
-                            # An explicit loopback source is an operator choice,
-                            # unlike an environment-driven wheelhouse resolution,
-                            # so it is reported rather than rolled back.
+                            # 明确的回回回源是一个操作员的选
+                            # 择，不同于环境驱动的轮式屋分
+                            # 辨率，因此它被报告而不是回滚。
                             logger.warning("%s: %s", _LOCK_LOOPBACK_SOURCE_WARNING, child)
                     if local_path is not None and not is_reproducible_by_backend_builder(local_path):
                         raise ValueError(_LOCK_LOCAL_SOURCE_VIOLATION)

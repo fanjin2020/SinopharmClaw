@@ -31,8 +31,8 @@ logger = logging.getLogger(__name__)
 
 def _parse_created_at(value: str | None) -> datetime:
     timestamp = datetime.fromisoformat(value) if value else datetime.now(UTC)
-    # SQLite drops tzinfo, so convert the clock value before it reaches storage.
-    # Preserve the existing convention that timestamps without an offset are UTC.
+    # SQLite 会降低tzinfo,因此在到达存储之前会转换出时钟值。
+    # 保留现有公约，即无抵消时间戳为 UTC.
     return timestamp.replace(tzinfo=UTC) if timestamp.tzinfo is None else timestamp.astimezone(UTC)
 
 
@@ -40,17 +40,17 @@ class DbRunEventStore(RunEventStore):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession], *, max_trace_content: int = 10240):
         self._sf = session_factory
         self._max_trace_content = max_trace_content
-        # Per-thread asyncio locks serialize seq assignment for concurrent
-        # in-process writers on the same thread. The DB-level FOR UPDATE /
-        # advisory lock guards cross-process races; this guards the common
-        # single-process case where two coroutines interleave between the
-        # max(seq) read and the INSERT and would otherwise collide on seq.
+        # 同一会话上同时进行的进程内作者的连锁(pers-thread
+        # asyncio)将以下任务序列化。 DB -
+        # 级别 FOR UPDATE /咨询锁守卫跨进程竞赛。这
+        # 个保护常见的单一进程案例，即两个接合体在最大(seq)
+        # 读取和 INSERT 之间相接，否则会碰撞在以下各段。
         #
-        # The weak registry preserves one lock generation while an admitted
-        # holder/waiter still references it. A separate pin keeps the historical
-        # one-lock-per-live-thread behavior until delete_by_thread() explicitly
-        # retires that thread; after retirement, outstanding users alone keep
-        # the generation alive until they drain.
+        # 弱的注册保存一个锁代，而被承认的持有者/等待
+        # 者仍然引用它。单独的一个发夹将历史的一锁一
+        # 通的每通路程行为保存到 delete_by_thread
+        # () 明确退休， 会话。退休后，
+        # 杰出用户独自保持一代的生命，直到他们排出。
         self._write_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
         self._write_lock_pins: dict[str, asyncio.Lock] = {}
 
@@ -60,8 +60,8 @@ class DbRunEventStore(RunEventStore):
         if lock is None:
             lock = asyncio.Lock()
             self._write_locks[thread_id] = lock
-        # A fresh caller after deletion makes the thread live again. Repin the
-        # current generation so normal live-thread registry lifetime is stable.
+        # 删除后的新呼叫者使会话再次活化。 重置当
+        # 前一代， 这样正常的活线注册寿命是稳定的。
         self._write_lock_pins[thread_id] = lock
         return lock
 
@@ -71,19 +71,19 @@ class DbRunEventStore(RunEventStore):
         d["metadata"] = d.pop("event_metadata", {})
         val = d.get("created_at")
         if isinstance(val, datetime):
-            # SQLite drops tzinfo on read despite ``DateTime(timezone=True)``;
-            # ``coerce_iso`` normalizes naive datetimes as UTC.
+            # SQLite 读取时减少tzinfo,尽管 ``DateTime(timezone=True)``;
+            # ``coerce_iso`` 将天真的日期时间正常化为 UTC.
             d["created_at"] = coerce_iso(val)
         d.pop("id", None)
-        # Restore structured content that was JSON-serialized on write.
+        # 恢复结构化内容， 其结构化为 JSON - 序列化的写作。
         raw = d.get("content", "")
         metadata = d.get("metadata", {})
         if isinstance(raw, str) and (metadata.get("content_is_json") or metadata.get("content_is_dict")):
             try:
                 d["content"] = json.loads(raw)
             except (json.JSONDecodeError, ValueError):
-                # Content looked like JSON but failed to parse;
-                # keep the raw string as-is.
+                # 内容看起来像 JSON,但未能解析;
+                # 保持原始的字符串为-is。
                 logger.debug("Failed to deserialize content as JSON for event seq=%s", d.get("seq"))
         return d
 
@@ -92,7 +92,7 @@ class DbRunEventStore(RunEventStore):
             text = content if isinstance(content, str) else json.dumps(content, default=str, ensure_ascii=False)
             encoded = text.encode("utf-8")
             if len(encoded) > self._max_trace_content:
-                # Truncate by bytes, then decode back (may cut a multi-byte char, so use errors="ignore")
+                # 由字节进行分叉，然后解码回(可能切出多字节字符，故使用错误="ignore")
                 content = encoded[: self._max_trace_content].decode("utf-8", errors="ignore")
                 metadata = {**(metadata or {}), "content_truncated": True, "original_byte_length": len(encoded)}
         return content, metadata or {}
@@ -127,8 +127,8 @@ class DbRunEventStore(RunEventStore):
         user = get_current_user()
         return str(user.id) if user is not None else None
 
-    #: Characters json.dumps escapes in the stored content (``ensure_ascii``
-    #: is False, so non-ASCII survives verbatim and stays matchable).
+    #:Charles json.dumps 在所存储的内容中逃脱
+    #``ensure_ascii``:是 False,所以非 ASCII 活了下来，可以保持相配。
     _LIKE_UNSAFE_ID = re.compile(r'["\\\x00-\x1f]')
 
     @classmethod
@@ -251,7 +251,7 @@ class DbRunEventStore(RunEventStore):
         if len(thread_ids) > 1:
             raise ValueError(f"put_batch requires all events to belong to the same thread; got {thread_ids!r}")
         user_id = self._user_id_from_context()
-        # All events belong to the same thread (validated above).
+        # 所有事件都属于同一事件会话(上文已确认)。
         thread_id = events[0]["thread_id"]
         async with self._get_write_lock(thread_id):
             async with self._sf() as session:
@@ -363,13 +363,13 @@ class DbRunEventStore(RunEventStore):
             stmt = stmt.where(RunEventRow.seq > after_seq)
 
         if after_seq is not None:
-            # Forward pagination: first `limit` records after cursor
+            # 前进页: 第一张 `limit` 光标后的记录
             stmt = stmt.order_by(RunEventRow.seq.asc()).limit(limit)
             async with self._sf() as session:
                 result = await session.execute(stmt)
                 return [self._row_to_dict(r) for r in result.scalars()]
         else:
-            # before_seq or default (latest): take last `limit` records, return ascending
+            # before_seq 或默认(最晚):取最后 `limit` 记录，回升
             stmt = stmt.order_by(RunEventRow.seq.desc()).limit(limit)
             async with self._sf() as session:
                 result = await session.execute(stmt)
@@ -433,11 +433,11 @@ class DbRunEventStore(RunEventStore):
         if event_types is not None:
             stmt = stmt.where(RunEventRow.event_type.in_(event_types))
         if task_id is not None:
-            # Filter on metadata["task_id"] in SQL (before LIMIT) so cursor
-            # pagination over a single subagent task stays correct (#3779). The
-            # query is already scoped to (thread_id, run_id), so the JSON probe
-            # only runs over this run's small candidate set; ``.as_string()``
-            # renders to json_extract (SQLite) / ->> (Postgres).
+            # 打开过滤器元数据["task_id" ] 进 SQL (在 LIMIT)
+            # 所以光标在一面上子智能体任务保持正确( E)#3779。查询的范围已经扩
+            # 大到(thread_id, run_id),所以， JSON 探测器只
+            # 运行在这个小的候选者组。 ``.as_string()`` 使为
+            # json_extract (SQLite) / ->> (Postgres).
             stmt = stmt.where(RunEventRow.event_metadata["task_id"].as_string() == task_id)
         if after_seq is not None:
             stmt = stmt.where(RunEventRow.seq > after_seq)
@@ -492,8 +492,8 @@ class DbRunEventStore(RunEventStore):
             return {}
         resolved_user_id = resolve_user_id(user_id, method_name="DbRunEventStore.get_last_visible_ai_seq_by_run")
         caller = RunEventRow.event_metadata["caller"].as_string()
-        # RunJournal canonically persists AI message rows as
-        # ``llm.ai.response``; ``ai_message`` remains for legacy compatibility.
+        # RunJournal 相去甚远 AI 电文行作为 ``llm.ai.response``;
+        # ``ai_message`` 留下的相容性仍保留下来。
         stmt = (
             select(RunEventRow.run_id, func.max(RunEventRow.seq))
             .where(
@@ -535,17 +535,17 @@ class DbRunEventStore(RunEventStore):
         if not wanted:
             return {}
         resolved_user_id = resolve_user_id(user_id, method_name="DbRunEventStore.get_message_seqs")
-        # ``content`` is a TEXT column holding a JSON *string* (see
-        # ``_content_to_db``), not a JSON column, so the identity fields cannot
-        # be projected in SQL — matching rows are decoded here instead. The
-        # ``content`` column carries full tool outputs, and a wanted identity
-        # absent from the feed (a message still streaming) defeats the early
-        # exit below — so without a prefilter a `/state`/`/history` read of a
-        # long thread pays a full fetch-and-decode of every message row. The
-        # LIKE prefilter keeps that cost in SQL: only rows containing a wanted
-        # id as a raw substring are fetched (false positives are re-checked by
-        # ``message_identity``; ids the prefilter cannot express fall back to
-        # the full scan).
+        # ``content`` 是一 TEXT 列，持有 JSON *
+        # string * (参见 ``_content_to_db`` )
+        # ,不是一 JSON 列，因此无法在 SQL 中预测身份字段——
+        # 匹配行在此被解码。 ``content`` 列载有完整的工具输出，
+        # 一个没有在消息中被通缉的身份(一条信息仍然流出)会击败早期的。
+        # 出口在下面，所以没有预过滤器 a `/state`/`/history`
+        # 读取长会话每条消息行都支付一个完整的取回和去除代码。
+        # LIKE 预过滤器将成本保持在内 SQL: 只有包含通缉的ID
+        # 作为生底弦的行会被取出( ) :false 阳性值由
+        # ``message_identity``; ID 预过滤器无法表示返回
+        # 完全扫描。
         stmt = select(RunEventRow.seq, RunEventRow.content).where(RunEventRow.thread_id == thread_id, RunEventRow.category == "message").order_by(RunEventRow.seq)
         if resolved_user_id is not None:
             stmt = stmt.where(RunEventRow.user_id == resolved_user_id)
@@ -557,8 +557,8 @@ class DbRunEventStore(RunEventStore):
         async with self._sf() as session:
             result = await session.execute(stmt)
             for seq, raw in result:
-                # Plain-text content (never a message dict) is skipped without
-                # paying for a failed JSON parse.
+                # 平话内容( 绝不是消息 dict) 被跳
+                # 过， 而不为失败 JSON 解析支付费用。
                 if not isinstance(raw, str) or not raw.startswith("{"):
                     continue
                 try:
@@ -568,14 +568,14 @@ class DbRunEventStore(RunEventStore):
                 if not isinstance(content, dict):
                     continue
                 identity = message_identity(content)
-                # Earliest seq wins: a message re-persisted later keeps the
-                # position it first occupied in the feed.
+                # 厄利斯特后台获胜:一个消息被重覆
+                # 后保留了它最初在种子中占据的位置。
                 if identity in wanted and identity not in found:
                     found[identity] = seq
-                    # Later rows can only be re-persisted copies that already
-                    # lose that tiebreak, so the scan (and its JSON decoding)
-                    # ends with the last wanted seq instead of the thread's
-                    # full message count.
+                    # 后行只能被重覆已失去"断接"的
+                    # 复制，因此扫描(及其 JSON
+                    # 解码)以最后被通缉的后行结
+                    # 束，而不用会话的完整消息计数。
                     if len(found) == len(wanted):
                         break
         return found
@@ -608,18 +608,18 @@ class DbRunEventStore(RunEventStore):
                     count = await session.scalar(count_stmt) or 0
                     if count > 0:
                         await session.execute(delete(RunEventRow).where(*count_conditions))
-                    # Owner-scoped deletion is the Gateway's normal path.
-                    # Reset only an empty thread: surviving events from any
-                    # owner still need the allocation floor for deleted runs.
+                    # 拥有者范围删除是网关的正常路径。
+                    # 只重置一空会话: 任何所有者幸存的
+                    # 事件仍然需要被删除的运行的配置下限。
                     remaining_events = select(RunEventRow.id).where(RunEventRow.thread_id == thread_id).exists()
                     await session.execute(delete(RunEventThreadSeqRow).where(RunEventThreadSeqRow.thread_id == thread_id, ~remaining_events))
-            # Retire the live-thread pin, but never remove the weak registry
-            # entry directly. asyncio.Lock.release() clears ``locked()`` before
-            # a queued waiter resumes, so an unlocked check can observe the
-            # handoff window and split one thread onto two lock generations.
-            # Holders/waiters keep the old generation alive until they drain; a
-            # later caller therefore resolves that same lock instead of racing
-            # it with a fresh one.
+            # 退去活字接线针，但绝不直接去掉弱的注册条目。
+            # asyncio.Lock.release ()在排队
+            # 的服务员恢复前清除 ``locked()``,因此
+            # 解锁的检查可以观察接线窗口并分出一会话到两个锁代。
+            # 持枪者/候车者让旧世代活到倒水。
+            # 因此，后来的呼叫者解决了同一种
+            # 锁而不是用一款新鲜的锁来赛跑。
             self._write_lock_pins.pop(thread_id, None)
         return count
 

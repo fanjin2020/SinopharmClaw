@@ -93,9 +93,9 @@ rs.mock("@/core/skills/hooks", () => ({
   }),
 }));
 
-// Each test gets its own thread id: the composer persists the selected skill in
-// a debounced, thread-scoped draft, and a shared id would let the first test's
-// selection land in the second test's storage key.
+// 每次测试都得到自己的会话id:作曲者坚持了所
+// 选技能的a 已防抖，线程范围草案，共享的id会
+// 让第一次测试的选地在第二次测试的存储密钥中。
 function renderComposer(
   threadId = "mentions-thread",
   onSubmit = rs.fn(),
@@ -341,8 +341,8 @@ describe("mention selection focus", () => {
       screen.getByRole("option", { name: "research Research a topic" }),
     );
 
-    // The composer intentionally retains its inline editor after the last
-    // reference; no textarea remount is required to preserve native undo.
+    // 作曲者在上次引用后有意保留其内置编辑器。
+    // 不需要文本区域重挂来保存原生的反向。
     expect(screen.queryByTestId("inline-skill-reference")).toBeNull();
     expect(container.querySelector('[contenteditable="true"]')).toBe(editor);
     expect({
@@ -916,7 +916,7 @@ it("a capability rerender before send acceptance cannot revive the accepted draf
   enterMention(container, "Accepted task");
   fireEvent.submit(container.querySelector("form")!);
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-  // Opening the picker changes state without editing the submitted snapshot.
+  // 打开拾取器更改状态而不编辑已提交的快照。
   fireEvent.click(screen.getByTestId("mention-button"));
   await waitFor(() =>
     expect(screen.getByTestId("mention-picker")).toBeTruthy(),
@@ -969,7 +969,7 @@ describe("reference discovery failures and polish round trips", () => {
     });
     fireEvent.click(screen.getByTestId("retry-conversation-capability"));
     expect(capability.refetch).toHaveBeenCalledTimes(1);
-    // An ordinary editor update observes the recovered mock capability.
+    // 普通编辑器更新后观察到了回收的能力模拟。
     enterMention(container, " now");
     fireEvent.submit(container.querySelector("form")!);
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));

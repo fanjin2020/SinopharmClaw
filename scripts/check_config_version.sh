@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Check the Helm chart's embedded config_version is not behind config.example.yaml.
+# 请检查access-date=中的日期值 (帮助) Helm 地表嵌入 config_version 并非后方 config.example.yaml.
 #
-# The chart's `config:` block in deploy/helm/deer-flow/values.yaml embeds a
-# config_version that must not lag config.example.yaml. A stale version is
-# silent in-cluster (the image ships no example to compare against, so
-# _check_config_version never warns) but means the chart's config is authored
-# against an older schema - so this fails the build, not a user's install.
-# config_version gates no runtime behavior; it only drives the outdated-warning,
-# so a bare version bump needs no field changes.
+# 图表的 `config:` 块在部署/helm/deer-flow/
+# values.yaml 中嵌入了一定不能落后的 config_version 一个
+# config.example.yaml. 沉积版是静默地在集群中(图像船没有
+# 比对的例子，所以_check_config_version从不警告),但表示
+# 图表的配置是针对更古老的策略而作的——因此这个构件失败了，而不是用户的安装。
+# config_version 门号运行时行为。它
+# 只驱动过时的警告，所以光版的凸起不需要字段变化。
 #
-# Usage:
+# 用法 :
 #   scripts/check_config_version.sh
 #
-# Called by .github/workflows/chart.yaml (validate-chart, on PRs + v* tags) and
-# .github/workflows/nightly.yaml (validate-chart) so both stay in sync.
+# 由.github/workflows/调用chart.yaml (验证图，在PRs + v * 标签
+# 上)和.github/workflows/nightly.yaml (验证图) 所以，两者保持同步。
 #
-# Exit status is 0 when the chart is current, 1 otherwise.
+# 当图表为当前时， 退出状态为 0, 否则为 1。
 
 set -uo pipefail
 

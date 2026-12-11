@@ -46,12 +46,12 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/threads/{thread_id}/uploads", tags=["uploads"])
 
-# Ingestion bridge surface (Phase-2 Slice C): the shared thread-upload
-# ingestion service (``app.gateway.upload_ingestion``) resolves these
-# collaborators through this module at call time, so the pre-extraction
-# upload tests keep patching one namespace for both this endpoint and the
-# project-shelf attach route. They are re-exported deliberately — do not
-# prune them as "unused".
+# 摄取桥面(Phase-2 Slic C):共享线程上
+# 载摄取服务 ``app.gateway.upload_ingestion``
+# 在呼叫时通过这个模块解决这些
+# 合作者，因此取取取前上传测试会不断为这个端点和项目包
+# 子附加路由补上一个名位。它们被刻意再出输出——不要。
+# 把它们当"未用"来涂抹
 __all__ = [
     "CONVERTIBLE_EXTENSIONS",
     "UnsafeUploadPathError",
@@ -277,7 +277,7 @@ def _link_staged_no_overwrite(
             if not stat.S_ISREG(os.lstat(file_path).st_mode):
                 raise UnsafeUploadPathError(f"Upload destination is not a regular file: {display_filename}") from None
         except FileNotFoundError:
-            pass  # The winner vanished between link and lstat — plain retry.
+            pass  # 获胜者在连结和LSTAT之间消失了——完全重复。
         raise
     except Exception:
         if unlink_staged:
@@ -337,10 +337,10 @@ def _abort_upload_temp(upload_temp: _UploadTempFile) -> None:
         with suppress(Exception):
             logger.warning("Failed to close staged upload file: %s", upload_temp.temp_path, exc_info=True)
     finally:
-        # Best-effort, not ``os.unlink``: an abandoned duplication worker can
-        # still hold this inode open (Windows refuses to remove it then), and
-        # raising here would replace the caller's cancellation or original
-        # failure with a secondary permission error.
+        # 最佳效果，而不是 ``os.unlink``:
+        # 一个被抛弃的复制工人仍然可以持有这个inode
+        # 打开(Windows拒绝当时去除),在这里提高
+        # 会用二级许可错误来取代呼叫者的取消或原作失败。
         _remove_staged_file(upload_temp.temp_path)
 
 
@@ -417,9 +417,9 @@ async def upload_files(
     if len(files) > limits.max_files:
         raise HTTPException(status_code=413, detail=f"Too many files: maximum is {limits.max_files}")
 
-    # Check reserved staging basenames and Win32 aliases using either separator before
-    # opening storage or a sandbox, so a later reserved name cannot partially
-    # upload the batch. Other unsafe filenames keep ingestion's skip behavior.
+    # 检查预留的中继基名和 Win32 化名， 使用打开
+    # 存储前的分隔符或 a沙箱， 因此后期保留名不能部分上
+    # 传批名。 其他不安全的文件名会保留摄入的跳过行为。
     for file in files:
         if file.filename and is_reserved_upload_filename(Path(file.filename.replace("\\", "/")).name):
             raise HTTPException(
@@ -427,10 +427,10 @@ async def upload_files(
                 detail=f"Filename uses reserved upload staging pattern: {file.filename!r}. Rename the file and upload it again.",
             )
 
-    # Setup runs INSIDE the cleanup scope: open() can acquire the sandbox
-    # request lease and then raise (e.g. the acquired lease yields no
-    # sandbox), and the finally's aclose() is what releases that partially
-    # acquired holder.
+    # 设置运行 INSIDE 清理范围:开放
+    # ()可以获取沙箱请求租赁，然后提高
+    # e.g. 所获取的租赁产量为沙箱，最后的接
+    # 近()是释放部分获得的持有人的是什么。
     service = ThreadUploadIngestionService(request=request, thread_id=thread_id, user_id=get_effective_user_id(), app_config=config)
     uploaded_files = []
     skipped_files = []
@@ -441,20 +441,20 @@ async def upload_files(
             raise HTTPException(status_code=400, detail=str(e))
         for file in files:
             if not file.filename:
-                # Starlette builds an UploadFile even for a part with an empty
-                # filename; dropping it silently kept `success: true` over an
-                # empty `files` + `skipped_files`, bypassing the #7122 gate
-                # exactly like the unsafe-name arm below (#7160).
+                # 星座正在构建一个 UploadFile 即使部分文件名为
+                # 空。 默地将其删除 `success: true` 过一空
+                # 地 `files` + `skipped_files`,
+                # 绕过 #7122 门完全像下面的不安全名臂(#7160).
                 logger.warning("Skipping upload part without a filename")
                 skipped_files.append("(unnamed file)")
                 continue
             try:
                 file_info = await service.ingest_chunks(_stream_upload_file(file), display_name=file.filename)
             except UnsafeFilenameError as exc:
-                # The rejected name must reach the caller: leaving it out of
-                # skipped_files kept `success: true` over an empty `files`
-                # list, which let the chat send proceed without the
-                # attachment the user asked for (#7160).
+                # 被拒绝的名字必须到达呼叫者: 把它从
+                # skipped_files 保留 `success: true`
+                # 过一空地 `files` 列表，它允许
+                # 聊天发送在用户要求的附件之外继续(#7160).
                 logger.warning("Skipping upload with unsafe filename %r: %s", file.filename, exc)
                 skipped_files.append(file.filename)
                 continue
@@ -478,10 +478,10 @@ async def upload_files(
             message += f"; skipped {len(skipped_files)} unsafe file(s)"
 
         return UploadResponse(
-            # ``success`` means "at least one file was stored": an all-rejected
-            # batch must be a failure so the #7122 frontend gate blocks the
-            # send, while a mixed batch still succeeds and reports the dropped
-            # names through ``skipped_files`` (#7160).
+            # ``success`` 指"至少存储了一份文件":一
+            # 个被全部拒绝的批次必须是失败，所以#7122前端门会
+            # 阻断发件，而一个混合批次仍然成功并报告被丢弃的名字通
+            # 过 ``skipped_files`` #7160.
             success=bool(uploaded_files),
             files=uploaded_files,
             message=message,

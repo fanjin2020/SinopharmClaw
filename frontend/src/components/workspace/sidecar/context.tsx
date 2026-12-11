@@ -108,9 +108,9 @@ export function SidecarProvider({
 
   const restoreSidecarThread = useCallback(
     async (options?: { force?: boolean }) => {
-      // A non-forced restore trusts the cached id; a forced restore always
-      // re-queries the backend so a sidecar deleted elsewhere reconciles to
-      // null instead of pointing the trigger at a dead thread (#3555).
+      // 非强制恢复信任被缓存的ID;强制恢复总是重新对后端
+      // 进行平整，这样在其他地方被删除的侧车服务就与
+      // null 调和，而不是将触发器指向死会话#3555.
       if (!options?.force && sidecarThreadIdRef.current) {
         return sidecarThreadIdRef.current;
       }
@@ -129,9 +129,9 @@ export function SidecarProvider({
           if (parentThreadIdRef.current !== parentThreadId) {
             return null;
           }
-          // Reconcile the cache with the backend: adopt a freshly found
-          // thread, and on a forced refresh clear a stale id when the backend
-          // no longer has a matching sidecar thread.
+          // 与后端调和缓存:采用新发现会话，后端
+          // 不再有匹配侧车服务会话时，在被强制刷
+          // 新后，用 stale id 来清除。
           if (threadId) {
             if (!sidecarThreadIdRef.current) {
               updateSidecarThreadId(threadId);

@@ -63,7 +63,7 @@ async def test_group_notification_migration_preserves_legacy_rows_and_retries(tm
             assert tuple(row) == (4, "report ready", None)
             await conn.execute(sa.text(f"UPDATE scheduled_tasks SET {COLUMN}='disconnected-group' WHERE id='existing'"))
 
-        # Retry upgrade over an already-added column without changing its value.
+        # 在已添加一列上重试升级而不改变其值。
         await asyncio.to_thread(command.stamp, cfg, PREVIOUS)
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         async with engine.connect() as conn:
@@ -74,7 +74,7 @@ async def test_group_notification_migration_preserves_legacy_rows_and_retries(tm
             names = await conn.run_sync(lambda sync: {col["name"] for col in sa.inspect(sync).get_columns("scheduled_tasks")})
             assert COLUMN not in names
             assert (await conn.execute(sa.text("SELECT run_count,goal_objective FROM scheduled_tasks WHERE id='existing'"))).one() == (4, "report ready")
-        # Retry downgrade after the column is gone, then upgrade once more.
+        # 栏目走后再重新进行降级，再再升级一次。
         await asyncio.to_thread(command.stamp, cfg, REVISION)
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)
         await asyncio.to_thread(command.upgrade, cfg, REVISION)

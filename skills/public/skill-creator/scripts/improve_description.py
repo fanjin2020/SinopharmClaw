@@ -27,9 +27,9 @@ def _call_claude(prompt: str, model: str | None, timeout: int = 300) -> str:
     if model:
         cmd.extend(["--model", model])
 
-    # Remove CLAUDECODE env var to allow nesting claude -p inside a
-    # Claude Code session. The guard is for interactive terminal conflicts;
-    # programmatic subprocess usage is safe. Same pattern as run_eval.py.
+    # 删除 CLAUDECODE env var 允许在 a Claude
+    # 代码会话内嵌入 claude - p。 守护是交互式终端冲突;
+    # 程序子进程使用是安全的。模式与 run_eval.py 相同。
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
 
     result = subprocess.run(
@@ -60,7 +60,7 @@ def improve_description(
     failed_triggers = [r for r in eval_results["results"] if r["should_trigger"] and not r["pass"]]
     false_triggers = [r for r in eval_results["results"] if not r["should_trigger"] and not r["pass"]]
 
-    # Build scores summary
+    # 构建分数摘要
     train_score = f"{eval_results['summary']['passed']}/{eval_results['summary']['total']}"
     if test_results:
         test_score = f"{test_results['summary']['passed']}/{test_results['summary']['total']}"
@@ -152,11 +152,11 @@ Please respond with only the new description text in <new_description> tags, not
         "over_limit": len(description) > 1024,
     }
 
-    # Safety net: the prompt already states the 1024-char hard limit, but if
-    # the model blew past it anyway, make one fresh single-turn call that
-    # quotes the too-long version and asks for a shorter rewrite. (The old
-    # SDK path did this as a true multi-turn; `claude -p` is one-shot, so we
-    # inline the prior output into the new prompt instead.)
+    # 安全网: 提示已经声明了 1024- Char 硬度
+    # 限制， 但如果模型还是被吹过， 请用一个新单转调来引用
+    # 太长版本， 并要求缩短重写时间。 (旧 SDK 路径
+    # 是用 true 多转来完成的。 `claude -p`
+    # 是一发， 所以我们将先前的输出输入到新的提示中。)
     if len(description) > 1024:
         shorten_prompt = (
             f"{prompt}\n\n"
@@ -230,7 +230,7 @@ def main():
     if args.verbose:
         print(f"Improved: {new_description}", file=sys.stderr)
 
-    # Output as JSON with both the new description and updated history
+    # 输出为 JSON,同时包含新的描述和更新的历史
     output = {
         "description": new_description,
         "history": history

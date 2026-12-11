@@ -27,12 +27,12 @@ def test_mcp_tool_sync_wrapper_generation():
         name="test_tool",
         description="test description",
         args_schema=MockArgs,
-        func=None,  # Sync func is missing
+        func=None,  # 缺少同步 func
         coroutine=mock_coro,
     )
 
     mock_client_instance = MagicMock()
-    # Use AsyncMock for get_tools as it's awaited (Fix for Comment 5)
+    # 使用 AsyncMock 备忘 get_tools 等待(评论5的Fix)
     mock_client_instance.get_tools = AsyncMock(return_value=[mock_tool])
     extensions_config = ExtensionsConfig.model_validate(
         {
@@ -59,16 +59,16 @@ def test_mcp_tool_sync_wrapper_generation():
         ),
         patch("deerflow.mcp.tools.get_initial_oauth_headers", new_callable=AsyncMock, return_value={}),
     ):
-        # Run the async function manually with asyncio.run
+        # 手动运行自动同步函数 asyncio.run
         tools = asyncio.run(get_mcp_tools())
 
         assert len(tools) == 1
         patched_tool = tools[0]
 
-        # Verify func is now populated
+        # 校验 func 现在已有人居住
         assert patched_tool.func is not None
 
-        # Verify it works (sync call)
+        # 校验它的工作( 同步调用)
         result = patched_tool.func(x=42)
         assert result == "result: 42"
 
@@ -147,10 +147,10 @@ def test_mcp_tool_sync_wrapper_in_running_loop():
     sync_func = make_sync_tool_wrapper(mock_coro, "test_tool")
 
     async def run_in_loop():
-        # This call should succeed due to ThreadPoolExecutor in the real helper
+        # 由于 ThreadPoolExecutor 真正的帮助者，这一电话应该成功
         return sync_func(x=100)
 
-    # We run the async function that calls the sync func
+    # 我们运行的同声函数，将同步 func 调用
     result = asyncio.run(run_in_loop())
     assert result == "async_result: 100"
 
@@ -219,7 +219,7 @@ def test_mcp_tool_sync_wrapper_exception_logging():
         with pytest.raises(ValueError, match="Tool failure"):
             sync_func()
         mock_log_error.assert_called_once()
-        # Verify the tool name is in the log message
+        # 校验工具名在日志消息中
         assert mock_log_error.call_args[0][1] == "error_tool"
 
 
@@ -246,7 +246,7 @@ def test_func_patched_mcp_tool_keeps_toolnode_runtime_injection(tmp_path):
 
     from deerflow.mcp.tools import get_mcp_tools
 
-    # Adapter-shaped coroutine: same signature langchain_mcp_adapters produces.
+    # 适配相外形的克罗通:同一种签名 langchain_mcp_adapters 出产。
     async def adapter_coro(
         runtime: Annotated[object | None, InjectedToolArg()] = None,
         **arguments: object,
@@ -291,10 +291,10 @@ def test_func_patched_mcp_tool_keeps_toolnode_runtime_injection(tmp_path):
         reset_session_pool()
         (tool,) = asyncio.run(get_mcp_tools())
 
-    # After func patching, LangGraph must still detect the runtime injection.
+    # 菌补后 LangGraph 仍须检测出运行时注射。
     assert _get_all_injected_args(tool).runtime == "runtime"
 
-    # And a real ToolNode must pass the ToolRuntime through to the coroutine.
+    # 而一出真 ToolNode,必须把 ToolRuntime 通到胸口。
     seen: dict[str, object] = {}
 
     orig = tool.coroutine
@@ -370,6 +370,6 @@ def test_sync_wrapped_builtin_tools_still_resolve_runtime():
 
     for tool in (list_background_tasks, cancel_background_task, batch_status, cancel_batch, read_batch_result):
         patched = copy.copy(tool)
-        # _ensure_sync_invocable_tool does exactly this to async-only tools.
+        # _ensure_sync_invocable_tool完全这样做，只用Aync-Only工具。
         patched.func = make_sync_tool_wrapper(patched.coroutine, patched.name)
         assert _get_all_injected_args(patched).runtime == "runtime", f"sync wrapper dropped runtime resolution for built-in tool {patched.name}"

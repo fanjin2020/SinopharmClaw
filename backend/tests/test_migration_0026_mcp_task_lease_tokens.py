@@ -27,7 +27,7 @@ TOKEN_COLUMNS = {"lease_token", "notification_lease_token"}
 async def test_0026_chains_into_the_single_head():
     script = ScriptDirectory(str(bootstrap._MIGRATIONS_DIR))
     assert len(script.get_heads()) == 1
-    # Later migrations may advance the head without removing this revision.
+    # 后来的迁移可能会在不移除此修订的情况下推进头部。
     assert REVISION in {revision.revision for revision in script.walk_revisions()}
     assert script.get_revision(REVISION).down_revision == PREVIOUS
 
@@ -46,7 +46,7 @@ async def test_0026_adds_nullable_claim_tokens_and_downgrades(tmp_path):
         assert await token_columns() == {}
 
         await asyncio.to_thread(bootstrap._upgrade, cfg, "head")
-        # Nullable so rows written before this revision stay valid.
+        # 修改前可忽略的行仍然有效。
         assert await token_columns() == dict.fromkeys(TOKEN_COLUMNS, True)
 
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)

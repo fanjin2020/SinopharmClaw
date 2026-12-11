@@ -25,7 +25,7 @@ def test_append_read_round_trip_preserves_unicode_separators(storage, separator,
     for record in records:
         storage.append_history("demo-skill", record)
 
-    # The real writer leaves the separator inside a valid JSON string.
+    # 真作作者将分隔符留在了有效的 JSON 字符串内。
     raw = storage.get_skill_history_file("demo-skill").read_bytes().decode("utf-8")
     assert separator in raw
     assert len([json.loads(line) for line in raw.split("\n") if line.strip()]) == 3

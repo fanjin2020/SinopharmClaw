@@ -35,20 +35,20 @@ async def test_terminal_history_contains_loads_recorded_after_tool_callback_and_
     slash = snapshot("slash", activation="slash")
     journal.record_skill_usage(slash)
     respond(journal, AIMessage(content="", tool_calls=[{"id": "read", "name": "read_file", "args": {}}]))
-    # Tool callbacks happen inside the handler, before the wrapper knows the
-    # read succeeded. The raw tool event therefore cannot contain this metadata.
+    # 工具调用发生在处理器内部， 在包装器知道读取成
+    # 功之前。 因此， 原始工具事件不能包含此元数据。
     journal.on_tool_end(ToolMessage(content="# Original instructions", tool_call_id="read"), run_id=uuid4())
     automatic = snapshot()
     journal.record_skill_usage(automatic)
-    # Repeat loads retain the first snapshot and its original position.
+    # 重复负载保留了第一快照及其原始位置。
     journal.record_skill_usage(snapshot(content="# Edited later"))
     automatic["content"] = "mutated by producer"
     terminal = AIMessage(id="final", content="Done")
     respond(journal, terminal)
     await journal.close()
 
-    # This uses only the durable feed, without any retained checkpoint, and
-    # requests a page too small to include the original load events.
+    # 这只使用耐用种子， 没有任何保留检查点， 并
+    # 且请求一个页面太小， 无法包含原始的负载事件。
     page = await store.list_messages("thread", limit=1)
     assert len(page) == 1
     assert page[0]["content"]["id"] == "final"

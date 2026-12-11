@@ -24,16 +24,16 @@ logger = logging.getLogger(__name__)
 
 _SERPLY_BASE_URL = "https://api.serply.io/v1"
 _DEFAULT_MAX_RESULTS = 5
-# Serply accepts ``num`` values from 1 to 100 per request.
+# Serply接受 ``num`` 值从每个请求1到100.
 _SERPLY_MAX_RESULTS = 100
 _DEFAULT_VERTICAL = "search"
-# vertical -> (URL path segment, response key that holds the result rows)
+# 垂直 - > URL 路径段， 持有结果行的响应键)
 _VERTICALS: dict[str, tuple[str, str]] = {
     "search": ("search", "results"),
     "news": ("news", "entries"),
     "scholar": ("scholar", "articles"),
 }
-# Optional request parameters that are passed through from config.yaml as-is.
+# 由 config.yaml 以- 实际值通过可选请求参数。
 _PASSTHROUGH_PARAMS = ("gl", "hl")
 _TAG_RE = re.compile(r"<[^>]+>")
 _api_key_warned: set[str] = set()
@@ -221,7 +221,7 @@ def web_search_tool(query: str, max_results: int = 5) -> str:
     if not rows:
         return json.dumps({"error": "No results found", "query": query}, ensure_ascii=False)
 
-    # The news feed ignores ``num`` server-side, so the cap is also applied here.
+    # 新闻资讯忽略了 ``num`` 服务器侧面，因此也在此应用了盖。
     normalized_results = [_normalize_row(vertical, row) for row in rows[:max_results]]
 
     output = {

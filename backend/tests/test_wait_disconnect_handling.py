@@ -44,7 +44,7 @@ class _FakeRequest:
     after N polls without racing the event loop.
     """
 
-    disconnect_after: int = 10**9  # effectively "never" by default
+    disconnect_after: int = 10**9  # 默认有效“ 永远不要”
     headers: dict[str, str] = field(default_factory=dict)
     _polls: int = 0
 
@@ -148,7 +148,7 @@ async def _create_running_record(mgr: RunManager, *, on_disconnect: DisconnectMo
 
 
 # ---------------------------------------------------------------------------
-# Helper-level unit tests
+# 辅助人员级单位测试
 # ---------------------------------------------------------------------------
 
 
@@ -217,14 +217,14 @@ class TestWaitForRunCompletion:
             mgr = RunManager()
             bridge = MemoryStreamBridge()
             record = await _create_running_record(mgr, on_disconnect=DisconnectMode.cancel)
-            # Attach a real (idle) task so cancel() actually has something to cancel.
+            # 附加一个真实的( idle) 任务， 因此取消( ) 实际有要取消的内容。
             sleeper = asyncio.create_task(asyncio.sleep(30))
             record.task = sleeper
-            request = _FakeRequest(disconnect_after=0)  # disconnected on first poll
+            request = _FakeRequest(disconnect_after=0)  # 第一次民调时断开连接
 
             async def publish_until_cancel() -> None:
-                # Emit one event so subscribe wakes up immediately; helper polls
-                # is_disconnected after each yield.
+                # 放弃一个事件，所以立即宣布，
+                # is_disconnected 每一顺从之后。
                 await asyncio.sleep(0)
                 await bridge.publish(record.run_id, "values", {"step": 1})
 
@@ -236,7 +236,7 @@ class TestWaitForRunCompletion:
 
             assert completed is False
             assert record.status == RunStatus.interrupted
-            # Drain the cancelled sleeper so it does not linger past the test.
+            # 排出已取消的入睡者， 这样它不会停留在测试之后。
             try:
                 await asyncio.wait_for(sleeper, timeout=1.0)
             except asyncio.CancelledError:
@@ -267,8 +267,8 @@ class TestWaitForRunCompletion:
                 timeout=2.0,
             )
 
-            # Disconnected before END — helper still reports incomplete so the
-            # caller skips checkpoint serialization, but the run keeps going.
+            # 之前已断开 END ——帮助者仍然报告不完
+            # 整，所以呼叫者跳过检查点序列化，但运行持续。
             assert completed is False
             assert record.status == RunStatus.running
             sleeper.cancel()
@@ -386,8 +386,8 @@ class TestWaitForRunCompletion:
             mgr = RunManager()
             bridge = MemoryStreamBridge()
             record = await _create_running_record(mgr, on_disconnect=DisconnectMode.cancel)
-            # Publish END before subscribe — helper should see ended=True first
-            # poll and return without ever observing the "disconnect".
+            # 订阅前公布 END ——帮助者应参见end=
+            # True 第一次民调并返回，而从未观察到"断开".
             await mgr.set_status(record.run_id, RunStatus.success)
             await bridge.publish_end(record.run_id)
             request = _FakeRequest(disconnect_after=0)

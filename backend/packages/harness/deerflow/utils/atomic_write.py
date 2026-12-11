@@ -23,8 +23,8 @@ def cleanup_failed_atomic_write(temporary: Path, fd: int | None = None) -> None:
     Also use this to discard staging after a publication decision. Filesystem
     and logging-handler errors remain independent best-effort steps.
     """
-    # Cleanup and diagnostics are best-effort: keep the original error
-    # and attempt unlink even if closing an untransferred descriptor fails.
+    # 清理和诊断是最佳的:保持原有错误并尝试
+    # 解开链接，即使关闭一个未转移描述器失败。
     if fd is not None:
         try:
             os.close(fd)
@@ -57,12 +57,12 @@ def publish_bytes_atomically(path: Path, content: bytes, *, temporary_prefix: st
     prefix = temporary_prefix if temporary_prefix is not None else f".{path.name}."
     temporary = path.with_name(f"{prefix}{uuid4().hex}.tmp")
     flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
-    # Let the kernel apply umask; reading it via os.umask would mutate
-    # process-global state while other threads may be creating files.
+    # 让内核应用 umask; 读取它通过 os.umask
+    # 将改变进程- 全球状态， 而其他会话可能正在创建文件。
     fd = os.open(temporary, flags, 0o600 if preserve_metadata_from is not None else 0o666)
     try:
         handle = os.fdopen(fd, "wb")
-        fd = None  # The file object now owns the descriptor.
+        fd = None  # 文件对象现在拥有描述符。
         with handle:
             if preserve_metadata_from is not None:
                 preserve_revision_metadata(preserve_metadata_from, handle.fileno())

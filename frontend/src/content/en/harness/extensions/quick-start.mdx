@@ -273,9 +273,9 @@ WARNING deerflow_extension_hello: tool web_search took 1432.7 ms
 ### Disable or remove it
 
 ```bash
-make extension-disable NAME=hello   # keep the package and config, stop loading it
+make extension-disable NAME=hello   # 保留软件包和配置， 停止装入
 make extension-enable NAME=hello
-make extension-remove NAME=hello    # uninstall, delete the record and the snapshot
+make extension-remove NAME=hello    # 卸载， 删除记录和快照
 ```
 
 Every command takes effect after the next restart. If you deploy with Docker, rebuild the Gateway image after changing the installed set; a built production container never installs extensions at startup.

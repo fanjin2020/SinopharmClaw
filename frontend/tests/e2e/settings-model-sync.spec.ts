@@ -62,7 +62,7 @@ for (const agent of [false, true]) {
         mode: "pro",
         reasoning_effort: "medium",
         notification_enabled: true,
-        // The account already has the UI language, so only the edits below are sent.
+        // 该账户已经拥有了 UI 语言，因此只有下面的编辑才被发送。
         locale: "en-US",
       };
       await page.route("**/api/v1/auth/preferences", async (route) => {
@@ -155,8 +155,8 @@ test("custom agent automatic default does not become an account preference", asy
     }),
   );
   await page.route("**/api/models", async (route) => {
-    // Do not let the auth-disabled fixture select a model before the account
-    // is activated. The real agent page must then choose its configured model.
+    // 不要让认证无效的测试夹具在账户启动前选择一个模
+    // 型。然后，真实的智能体页面必须选择其配置的模型。
     await modelsReady;
     await route.fulfill({
       json: {
@@ -216,12 +216,12 @@ test("custom agent automatic default does not become an account preference", asy
   await expect(
     page.getByRole("button", { name: "Agent Model", exact: true }),
   ).toBeVisible();
-  // Flush the local outbox cycle through a completed server read, so this also
-  // catches a PATCH that would otherwise arrive just after the UI assertion.
+  // 通过一个读取的服务器来改变本地的发包箱循环，因此这也捕
+  // 获了一个 PATCH,否则在 UI 断言之后就会到达。
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect.poll(() => reads).toBe(2);
   expect(patches).toEqual([]);
-  // Explicit model selections on this same page must still be synchronized.
+  // 同一页上明确模式选择必须保持同步。
   await page.getByRole("button", { name: "Agent Model", exact: true }).click();
   await page
     .getByRole("button", { name: "First Model (first-model)", exact: true })
@@ -278,8 +278,8 @@ test("automatic model fallback cannot overwrite a slowly loaded account preferen
     });
   });
   await page.goto("/workspace/chats/new");
-  // Wait for actual hydration before refreshing the auth-disabled fixture's
-  // AuthProvider into a session account with a deliberately slow preference GET.
+  // 等待实际水分，然后将认证无效的测试夹具's AuthProvider
+  // 刷新入会话账户，并故意缓缓地优先使用 GET.
   await page
     .locator("[data-sidebar='sidebar']")
     .getByRole("button", { name: "Settings", exact: true })

@@ -78,7 +78,7 @@ def test_failed_reinstall_keeps_installed_pack_and_discards_staging(tmp_path, mo
         is_selected_file = destination.name == lark_cli.LARK_CLI_MANIFEST_FILE if file_kind == "manifest" else destination.parent.name == "lark-shared" and destination.name == "SKILL.md"
         if is_selected_file:
             failed_destination = destination
-            # The publish is still private, and the live body/manifest pair is intact.
+            # 出版内容仍为私出，活体/活体对相完好。
             assert destination.is_relative_to(root.parent)
             assert not destination.is_relative_to(root)
             assert _snapshot(root) == previous

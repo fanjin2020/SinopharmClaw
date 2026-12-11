@@ -7,9 +7,9 @@ import {
 } from "@/core/threads/export";
 import type { AgentThread } from "@/core/threads/types";
 
-// Bytedance/deer-flow issue #3107 BUG-006: the chat export path bypasses the
-// UI-level hidden-message filter and emits reasoning content, tool calls, and
-// any other "internal" payload as if it were part of the user transcript.
+// bytedance/deer-flow issue #3107 BUG
+// -006:聊天导出路径绕过 UI -层隐藏消息过滤和出自推理内容，
+// 工具调用，以及任何其他"内部"请求数据，仿佛是用户记录的一部分。
 
 function makeThread(): AgentThread {
   return {
@@ -193,9 +193,9 @@ describe("formatThreadAsJSON", () => {
   });
 
   it("strips inline <think>...</think> wrappers from content", () => {
-    // bytedance/deer-flow#3131 review: JSON export must run the same
-    // sanitiser the Markdown path uses so inline reasoning never leaks
-    // even when `includeReasoning` is left at its default false.
+    // bytedance/deer-flow #3131 评论: JSON 出
+    // 口必须运行Markdown路径使用的同一种疗养机，所以即使
+    // `includeReasoning` 默认时 false,内在推理也永远不会泄露。
     const message = ai("<think>internal monologue</think>visible answer", {
       id: "ai-1",
     } as Partial<Message>);
@@ -230,9 +230,9 @@ describe("formatThreadAsJSON", () => {
   });
 
   it("strips legacy <uploaded_files> markers from content", () => {
-    // Display-only backward compatibility (#4212): pre-#4174 history still
-    // carries <uploaded_files> blocks; exports must keep stripping the
-    // legacy spelling so server-side upload paths never leak.
+    // 仅显示后相#4212:前-#4174历史仍带有 <
+    // uploaded_files > 块。出输出必须不
+    // 断剥去遗留的拼写，这样服务器侧上传路径就不会漏出。
     const message = human(
       "real prompt\n<uploaded_files>\n/mnt/user-data/uploads/secret.pdf\n</uploaded_files>",
       { id: "h-legacy-clean" } as Partial<Message>,
@@ -244,8 +244,8 @@ describe("formatThreadAsJSON", () => {
   });
 
   it("drops AI messages that sanitise to empty content", () => {
-    // Pure-reasoning AI fragments (no visible text, no tool calls) should
-    // not survive as `{content: ""}` rows in the export.
+    // 纯正推理 AI 的碎片(没有可见文本，号工具调用)不应
+    // 像出口中的 `{content: ""}` 行活下来。
     const message = ai("<think>only thinking, no answer</think>", {
       id: "ai-3",
     } as Partial<Message>);
@@ -255,16 +255,16 @@ describe("formatThreadAsJSON", () => {
   });
 
   it("strips <system-reminder>/<memory>/<current_date> as defence in depth", () => {
-    // Primary protection is `isHiddenFromUIMessage` filtering the whole
-    // hidden HumanMessage. If a regression strips the `hide_from_ui` flag
-    // (or the marker leaks into an otherwise-visible message), the
-    // sanitiser must still scrub the payload before export.
+    // 初级防护是 `isHiddenFromUIMessage`
+    // 过滤整个隐藏 HumanMessage. 如果回归剥去
+    // `hide_from_ui` 旗帜(或标记漏入了可被其
+    // 他可见的信息),则在导出前，疗养者必须仍然要擦除请求数据。
     const leaky = human("real user text", {
       id: "leak-1",
       content:
         "<system-reminder>\n<memory>secret fact A</memory>\n<current_date>2026-01-01, Tuesday</current_date>\n</system-reminder>\nreal user text",
-      // Deliberately *not* setting hide_from_ui to model the regression
-      // case the defence-in-depth strip is guarding against.
+      // 故意* 不* 设置 hide_from_ui
+      // 模拟回归案辩护方的深入防守。
     } as unknown as Partial<Message>);
     const raw = formatThreadAsJSON(makeThread(), [leaky]);
     expect(raw).not.toContain("<system-reminder>");
@@ -275,9 +275,9 @@ describe("formatThreadAsJSON", () => {
   });
 
   it("strips <slash_skill_activation> as defence in depth", () => {
-    // Slash activation normally rides in a hidden HumanMessage. If a replay
-    // or state merge loses the flag, export must still not leak full SKILL.md
-    // content into a user-visible transcript.
+    // 斜线活化通常会以隐藏 HumanMessage 为载体。
+    // 如果重放或状态合并会丢失旗子，则导出内容仍不能被泄露为
+    // 完整 SKILL.md 内容而输入用户可看见的文字记录。
     const leaky = human("real user task", {
       id: "leak-slash-skill",
       content:
@@ -309,8 +309,8 @@ describe("formatThreadAsJSON", () => {
   });
 
   it("preserves text and image_url parts in mixed content arrays", () => {
-    // `extractContentFromMessage` keeps `text` and `image_url` parts and
-    // drops `thinking` parts. The JSON export must agree with that
+    // `extractContentFromMessage` 保留 `text` 财务报告和已审计财务报
+    // 表 `image_url` 部件和滴入 `thinking` 部分。 JSON 出口必须同意这一点。
     // contract.
     const message = ai("placeholder", {
       id: "ai-mixed",
@@ -330,10 +330,10 @@ describe("formatThreadAsJSON", () => {
   });
 
   it("drops opted-in empty reasoning rather than emit reasoning: ''", () => {
-    // `extractReasoningContentFromMessage` can legitimately hand back ""
-    // for an AI message that has no reasoning content. The export must
-    // mirror the Markdown path's `!reasoning` `continue` and drop the row
-    // instead of leaking `{reasoning: ""}`.
+    // `extractReasoningContentFromMessage`
+    // 可以合法地将"" AI 没有推理内容的讯息递回。 出
+    // 口必须反映马克登路径 `!reasoning` `continue`,
+    // 并倒行而去而不是漏出 `{reasoning: ""}`.
     const message = ai("", {
       id: "ai-empty-reasoning",
       additional_kwargs: { reasoning_content: "" },

@@ -58,12 +58,12 @@ export function setSettingsDialogOpen(open: boolean) {
 }
 
 /**
- * Shared open/section state for the single application-wide Settings dialog.
+ * 共享用于单一应用程序全局设置对话框的打开/ 分区状态。
  *
- * Multiple entry points (nav menu, command palette, `?settings=` deep link)
- * drive this one store instead of each mounting its own `SettingsDialog`, so
- * two dialogs can never be open at once with racing per-instance flows (e.g.
- * duplicate Lark auth device-code polling).
+ * 多入门点(导航菜单，命令调色板， `?settings=` 深链
+ * 接)驱动这家店而不是每个上架自己的 `SettingsDialog`,
+ * 因此两个对话框永远无法随每进门的赛跑流量 e.g 同时打开。
+ * 复制 Lark 认证设备码民调).
  */
 export function useSettingsDialog() {
   const snapshot = useSyncExternalStore(

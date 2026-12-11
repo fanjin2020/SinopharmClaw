@@ -4,8 +4,8 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /**
- * Shared visual for an attached conversation: a removable chip in the
- * composer, and a read-only chip (linking to the source) in the transcript.
+ * 共享视觉为附着的对话:作曲中可移动的芯片，
+ * 以及笔录中(与源相链接)的一款只读芯片。
  */
 const CHIP_BASE_CLASS =
   "border-border bg-muted text-foreground inline-flex h-6 max-w-60 shrink-0 items-center gap-1 rounded-md border px-1.5 text-xs leading-none font-medium shadow-xs";
@@ -18,10 +18,10 @@ export function ConversationReferenceChip({
   removeLabel,
 }: {
   title: string;
-  /** When provided (and the chip is not removable), the chip links to the source conversation. */
+  /** 当提供(而芯片是不可移动的)时，芯片会链接到源对话。 */
   href?: string;
   className?: string;
-  /** When provided, the chip renders as a removable button with a close icon. */
+  /** 提供时，芯片会以可移动按钮的形式制作并带有相近图标。 */
   onRemove?: () => void;
   removeLabel?: string;
 }) {

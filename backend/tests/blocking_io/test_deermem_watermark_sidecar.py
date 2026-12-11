@@ -33,7 +33,7 @@ class _LLM:
 
 
 def _updater(root: Path, llm: _LLM) -> MemoryUpdater:
-    # Config validation stats storage_path; the host builds DeerMem at startup.
+    # 配置验证数据 storage_path;主机启动时会构建 DeerMem.
     config = DeerMemConfig(storage_path=str(root), retrieval_adapter="")
     return MemoryUpdater(config, FileMemoryStorage(config), llm)
 
@@ -44,7 +44,7 @@ async def test_async_update_reads_and_writes_the_watermark_sidecar_off_the_loop(
 
     first = await asyncio.to_thread(_updater, tmp_path, llm)
     assert await first.aupdate_memory(messages, thread_id="t1", agent_name="a", user_id="u")
-    # A fresh updater (a restarted process) reads the sidecar and skips the batch.
+    # 一个新更新器(一个重新启动的进程)读取了侧车服务并跳过批次。
     restarted = await asyncio.to_thread(_updater, tmp_path, llm)
     assert await restarted.aupdate_memory(messages, thread_id="t1", agent_name="a", user_id="u")
 

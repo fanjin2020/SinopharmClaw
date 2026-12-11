@@ -1,9 +1,9 @@
 name: Publish lark-cli Images
 
-# Publishes the two Lark sandbox runtime images (Pattern A init container and
-# Pattern B broker sidecar). These track the upstream `larksuite/cli` release,
-# not the DeerFlow `v*` release, so they publish on their own trigger and are
-# tagged by the lark-cli version rather than being wired into container.yaml.
+# 发布两张拉克沙箱运行时图像(Pattern A init Control and
+# Pattern B interader 侧车服务). 这些跟踪显示的是上游发行量
+# `larksuite/cli`,而不是 DeerFlow 发行量 `v*`,因此他们自己
+# 发布触发量，被"云克-克利"版本所标记，而不是被接入 container.yaml.
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +20,7 @@ env:
 
 jobs:
   build-images:
-    # Only publish from the upstream repo; a fork dispatch/tag skips the job.
+    # 仅从上游仓库发布。 叉发/tag跳过任务。
     if: github.repository == 'bytedance/deer-flow'
     runs-on: ubuntu-latest
     permissions:
@@ -32,13 +32,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Pattern A init image: relative `COPY build-runtime.sh entrypoint.sh`,
-          # so the build context is its own dir.
+          # 模式 A init 图像:相对 `COPY build-runtime.sh entrypoint.sh`,
+          # 因此构建上下文是它自己的 dir.
           - component: lark-cli-init
             context: docker/lark-cli-init
             file: docker/lark-cli-init/Dockerfile
-          # Pattern B broker image: copies the shared build-runtime.sh and the
-          # harness module, so the build context is the repo root.
+          # 模式 B 经纪人图像:复制了共享 build-runtime.sh
+          # 和被带模块，因此构建上下文为仓库根。
           - component: lark-cli-broker
             context: .
             file: docker/lark-cli-broker/Dockerfile
@@ -47,10 +47,10 @@ jobs:
     steps:
       - name: Resolve lark-cli version
         id: version
-        # workflow_dispatch supplies it as an input; a `lark-cli-v*` tag encodes
-        # it after the prefix (lark-cli-v1.0.65 -> v1.0.65). The input is passed
-        # via env (not interpolated into the script) to avoid shell expression
-        # injection if the repo gate on dispatch ever widens.
+        # workflow_dispatch 作为输入提供;a
+        # `lark-cli-v*` 标记编码它后前缀(
+        # lark-cli-v1.0.65->v1.0.65). 输入通过env(没
+        # 有插入脚本)来避免在发送时的仓库门被拓宽时被外壳表达注射。
         env:
           LARK_CLI_VERSION_INPUT: ${{ inputs.lark_cli_version }}
         run: |
@@ -77,7 +77,7 @@ jobs:
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 #v5.7.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # Tag by the lark-cli version (not the DeerFlow release). No `latest`.
+          # 由"云雀-cli"版本所标注(不是" DeerFlow "发行版). No `latest`.
           tags: |
             type=raw,value=${{ steps.version.outputs.value }}
       - name: Build and push Docker image
@@ -87,8 +87,8 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: true
-          # The sidecar/init image ships a real arch-dispatched lark-cli binary,
-          # so publish both arches the sandbox may run on.
+          # 侧车/尼特图像会搭载一款真正的拱形发售的"
+          # 克力"二进制，因此发布两个拱门沙箱可能运行。
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

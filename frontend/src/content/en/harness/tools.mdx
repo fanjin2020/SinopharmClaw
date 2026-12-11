@@ -104,7 +104,7 @@ tools:
   - use: deerflow.sandbox.tools:grep_tool
   - use: deerflow.sandbox.tools:write_file_tool
   - use: deerflow.sandbox.tools:str_replace_tool
-  - use: deerflow.sandbox.tools:bash_tool # requires host bash or container sandbox
+  - use: deerflow.sandbox.tools:bash_tool # 需要主机击打或容器沙箱
 ```
 
 ## Community tools
@@ -148,7 +148,7 @@ No extra dependency required.
 tools:
   - use: deerflow.community.serply.tools:web_search_tool
     api_key: $SERPLY_API_KEY
-    # vertical: news   # or scholar; defaults to regular Google Search
+    # 垂直: 新闻 # 或学者。 默认为常规的 Google 搜索
 ```
 Live Google results as JSON. Requires a [Serply](https://serply.io) API key. Set `vertical: news` or `vertical: scholar` to search Google News or Google Scholar with the same key; `gl` and `hl` set the result country and language. See the [Serply docs](https://serply.io/docs) for details.
 
@@ -210,7 +210,7 @@ Results include the content of each page, not only a snippet. Requires a [Sofya]
 ```yaml
 tools:
   - use: deerflow.community.youcom.tools:web_search_tool
-    # api_key: $YDC_API_KEY # optional; omit to use the keyless free tier
+    # api_key: $YDC_API_KEY #可选。省略使用无键自由级
 ```
 Results from You.com's own index, each carrying extracted page snippets rather than a
 single meta description. Without a key it uses the keyless endpoint (free tier, currently
@@ -231,7 +231,7 @@ No extra dependency required.
 ```yaml
 tools:
   - use: deerflow.community.jina_ai.tools:web_fetch_tool
-    api_key: $JINA_API_KEY # optional; anonymous usage has rate limits
+    api_key: $JINA_API_KEY # 可选。 匿名使用有费率限制
 ```
 Converts web pages to clean Markdown. Works without an API key at reduced rate
 limits.
@@ -243,7 +243,7 @@ tools:
     group: web
     use: deerflow.community.browserless.tools:web_fetch_tool
     base_url: http://localhost:3032
-    # token: $BROWSERLESS_TOKEN # required for Browserless Cloud; omit for self-hosted (a $VAR that is unset fails startup)
+    # 符号: $BROWSERLESS_TOKEN # 需要浏览器的云。 省略自主机( a $VAR, 未设置失败启动)
 ```
 Renders JavaScript-heavy pages with headless Chrome, then extracts readable Markdown.
   </Tabs.Tab>
@@ -288,7 +288,7 @@ Returns the page as markdown. Requires a [Sofya](https://sofya.co) API key.
 tools:
   - use: deerflow.community.unbrowse.tools:web_fetch_tool
     api_key: $UNBROWSE_API_KEY
-    # render: auto # auto | never (plain HTTP only) | always (cloud browser)
+    # 渲染: 自动 # 自动 QQ 永远( 仅是平面 HTTP ) QQ 永远( 云浏览器)
 ```
 Returns the page as markdown, fetching over plain HTTP when that is enough and rendering JavaScript-heavy pages in a hosted browser. Requires an [Unbrowse](https://unbrowse.ai) API key.
   </Tabs.Tab>
@@ -302,12 +302,12 @@ tools:
     group: web
     use: deerflow.community.browserless.tools:web_capture_tool
     base_url: http://localhost:3032
-    # token: $BROWSERLESS_TOKEN # required for Browserless Cloud; omit for self-hosted (a $VAR that is unset fails startup)
+    # 符号: $BROWSERLESS_TOKEN # 需要浏览器的云。 省略自主机( a $VAR, 未设置失败启动)
     output_format: png
     full_page: true
     viewport_width: 1280
     viewport_height: 720
-    # allow_private_addresses: false # SSRF guard; keep false in production. Set true ONLY to capture internal targets.
+    # allow_private_addresses: false # SSRF 守备。保持 false 生产。 Set true ONLY 捕捉内部目标。
 ```
 
 Captures rendered web pages with Browserless `/screenshot` and presents the image

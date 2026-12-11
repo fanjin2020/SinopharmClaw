@@ -279,8 +279,8 @@ describe("custom agent reasoning update isolation", () => {
       await screen.findByText("Thinking mode");
       await selectOption("Thinking mode", "On");
 
-      // The control is hidden without model data. Edit while available, then
-      // clear the query so the draft survives a pending or failed reload.
+      // 控制没有模型数据而隐藏。 可用时编辑， 然后清
+      // 除查询， 这样草稿在等待或失败的重装中存活下来。
       if (state === "pending") {
         loadModels.mockReturnValue(new Promise(() => undefined));
       } else {

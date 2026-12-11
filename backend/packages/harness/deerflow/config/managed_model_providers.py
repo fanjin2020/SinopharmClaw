@@ -28,7 +28,7 @@ class ManagedModelProvider:
     authentication: str = "bearer"
 
     def public(self) -> dict[str, Any]:
-        # Only form metadata is public. Routing/adapter/defaults stay server-owned.
+        # 只有形式元数据是公开的。 运行/ 适应/ 默认保留服务器的拥有权。
         return {"id": self.id, "display_name": self.display_name, "requires_api_key": self.endpoint is not None, "custom_endpoint": self.endpoint is None}
 
 

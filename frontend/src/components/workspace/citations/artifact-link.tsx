@@ -11,15 +11,15 @@ function isExternalUrl(href: string | undefined): boolean {
   return !!href && /^https?:\/\//.test(href);
 }
 
-/** Knowledge destinations and citation-prefixed links use the source renderer. */
+/** 知识目的地和引用前缀链接使用源渲染器。 */
 export function ArtifactLink(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
-  // Reject unsafe schemes so prompt-injected [label](javascript:...) in a .md
-  // artifact preview cannot execute in the main document, matching the guard in
+  // 拒绝在. md 的产物预览中如此快速地注入 [label] (
+  // javascript:...) 的不安全方案，无法在主文档中执行， 匹配其中的守护符
   // createMarkdownLinkComponent (markdown-link.tsx).
   if (props.href !== undefined && !isSafeHref(props.href)) {
-    // Intentionally no {...props} spread: anchor-only attributes (href,
-    // target, rel) are not valid on a <span> and would leak the unsafe URL
-    // into the DOM / trigger React DOM warnings.
+    // 故意不 {.props} 分布: 仅锚属性(href,
+    // target, rel) 在"span"上无效， 并且会将不安全的
+    // URL 泄露到 DOM / 触发 React DOM 警告中。
     const { className, children } = props;
     return (
       <UnsafeLink href={props.href} className={className}>

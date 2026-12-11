@@ -59,7 +59,7 @@ async def test_missing_preference_uses_the_configured_default(sessions):
 
 @pytest.mark.anyio
 async def test_read_error_falls_back_and_logs(sessions, caplog):
-    # An undecodable stored value makes the repository raise on read.
+    # 一个不可解码的存储值使得寄存器在读取时会提升。
     async with sessions() as session:
         await session.execute(text("INSERT INTO user_preferences (user_id, key, value) VALUES ('alice', 'locale', 'not json {')"))
         await session.commit()
@@ -77,7 +77,7 @@ async def test_no_owner_or_database_skips_the_read(monkeypatch):
     monkeypatch.setattr("app.channels.reply_locale.UserPreferencesRepository", _Unreachable)
     assert await resolve_reply_locale(None, session_factory=object(), default_locale="zh-CN") == "zh-CN"
     assert await resolve_reply_locale("alice", session_factory=None, default_locale="zh-CN") == "zh-CN"
-    # An unsupported configured default ends at en-US.
+    # 不支持配置的默认以 en- US 结束。
     assert await resolve_reply_locale(None, session_factory=None, default_locale="fr-FR") == "en-US"
     assert await ReplyLocaleResolver().locale_for("alice") == "en-US"
 
@@ -147,5 +147,5 @@ async def test_channel_service_gives_its_manager_and_channels_one_resolver(monke
     assert resolver.default_locale == "zh-CN"
     assert resolver.session_factory is repo.session_factory
 
-    # Without channel connections configured, replies default to en-US.
+    # 没有配置频道连接， 默认为 en- US。
     assert ChannelService(channels_config={}, store=JsonChannelStore(path=tmp_path / "other.json")).manager._reply_locale == ReplyLocaleResolver()

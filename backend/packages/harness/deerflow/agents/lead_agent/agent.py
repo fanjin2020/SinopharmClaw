@@ -83,11 +83,11 @@ logger = logging.getLogger(__name__)
 
 _BOOTSTRAP_SKILL_NAMES = {"bootstrap"}
 
-# Channels whose inbound messages originate from untrusted external
-# commenters (anyone on a GitHub repo, etc.) and whose run context is
-# therefore unsafe for admin-shaped tools like ``update_agent``. The
-# corresponding gate lives in :func:`_make_lead_agent`; the channel name
-# itself is plumbed into ``run_context`` by
+# 收发消息来自无信外评论员(任何人在 a GitHub 仓
+# 库等) 上),因此其运行环境对于像 ``update_agent``
+# 这样的被管理的工具来说不安全的频道。 相应的
+# 闸口位于: `_make_lead_agent`; 频道
+# 名称本身被被: ``run_context`` 所覆盖。
 # ``ChannelManager._resolve_run_params``.
 _WEBHOOK_CHANNELS: frozenset[str] = frozenset({"github"})
 
@@ -274,13 +274,13 @@ def _authorize_model_name(
     principal = build_principal_from_context(context, default_role=authz_config.default_role)
     all_names = [m.name for m in app_config.models]
 
-    # Check the resolved model against the action-scoped ``model:use`` policy.
-    # This aligns with the Gateway ``get_model`` route, which also checks
-    # ``authorize("model", "use")``. For the built-in RBAC provider (which
-    # ignores ``action``) this is equivalent to a membership check; for a
-    # custom provider that distinguishes ``list`` from ``use``, it prevents
-    # a model visible via ``filter_resources`` but denied for ``use`` from
-    # being silently selected at runtime.
+    # 对照行动范围 ``model:use`` 政策检查已解决的模型。
+    # 此与网关 ``get_model`` 路径， 也检查
+    # ``authorize("model", "use")``。用于内置 RBAC 提供方
+    # (忽略了 ``action``这相当于会员资格检查。对于惯例而言提
+    # 供方区分 ``list`` 从 ``use``,它防止一个模型通过
+    # ``filter_resources`` 但却被拒绝 ``use`` 从
+    # 默默地选择在运行时。
     try:
         decision = provider.authorize(AuthzRequest(principal=principal, resource="model", action="use", target=model_name))
         if not isinstance(decision, AuthzDecision):
@@ -293,11 +293,11 @@ def _authorize_model_name(
             raise ValueError("No models are authorized for the current role (authorization provider error).")
         return model_name
 
-    # Denied — graceful fallback: pick the first model that ``filter_resources``
-    # says is visible AND that also passes ``authorize("model", "use")``. For the
-    # built-in RBAC provider (which ignores ``action``) this is equivalent to
-    # picking the first visible name; for a custom provider that distinguishes
-    # ``list`` from ``use``, it ensures the fallback is actually usable.
+    # 被否定-优雅回退:取出 ``filter_resources`` 说是
+    # 可见 AND 的第一种也经过了 ``authorize("model", "use")``
+    # 的型号。 对于内置 RBAC 提供方(忽略了
+    # ``action`` ),这相当于取出第一个可见名。对于区分 ``list``
+    # 和 ``use`` 的习惯提供方，它确保了回退实际上可以使用。
     try:
         allowed_names = provider.filter_resources(principal, "model", all_names)
         if not isinstance(allowed_names, list) or any(not isinstance(n, str) for n in allowed_names):
@@ -310,7 +310,7 @@ def _authorize_model_name(
 
     for candidate in allowed_names:
         if candidate == model_name:
-            continue  # already denied above
+            continue  # 上文已否认
         try:
             cb_decision = provider.authorize(AuthzRequest(principal=principal, resource="model", action="use", target=candidate))
             if isinstance(cb_decision, AuthzDecision) and cb_decision.allow:
@@ -368,7 +368,7 @@ def _create_todo_list_middleware(is_plan_mode: bool) -> TodoMiddleware | None:
     if not is_plan_mode:
         return None
 
-    # Custom prompts matching DeerFlow's style
+    # 自定义匹配 DeerFlow 样式的提示
     system_prompt = """
 <todo_list_system>
 You have access to the `write_todos` tool to help you manage and track complex multi-step objectives.
@@ -471,17 +471,17 @@ Being proactive with task management demonstrates thoroughness and ensures all r
     return TodoMiddleware(system_prompt=system_prompt, tool_description=tool_description)
 
 
-# ThreadDataMiddleware must be before SandboxMiddleware to ensure thread_id is available
-# UploadsMiddleware should be after ThreadDataMiddleware to access thread_id
-# DanglingToolCallMiddleware patches missing ToolMessages before model sees the history
-# SummarizationMiddleware should be early to reduce context before other processing
-# TodoListMiddleware should be before ClarificationMiddleware to allow todo management
-# TitleMiddleware generates title after first exchange
-# MemoryMiddleware queues conversation for memory update (after TitleMiddleware)
-# ViewImageMiddleware should be before ClarificationMiddleware to inject image details before LLM
-# ToolErrorHandlingMiddleware should be before ClarificationMiddleware to convert tool exceptions to ToolMessages
-# ModelContentCompatibilityMiddleware sanitizes model-incompatible URL content blocks in the request view; register near the end so it sees the near-final message list
-# ClarificationMiddleware should be last to intercept clarification requests after model calls
+# ThreadDataMiddleware 必须先于 SandboxMiddleware 确保 thread_id
+# 提供 UploadsMiddleware 后于 ThreadDataMiddleware 后于 thread_id
+# DanglingToolCallMiddleware 补丁缺失 ToolMessages 后于模型看到历
+# 史 SummarizationMiddleware 后于(98730) 更早减少上下文后于
+# ClarificationMiddleware 后于(98730) 后于其他处理 TodoListMiddleware 后允许管理做
+# TitleMiddleware 在第一次交换 MemoryMiddleware 排队对话后生成标题，用于记忆更
+# 新 TitleMiddleware 后 ViewImageMiddleware 应在 ClarificationMiddleware
+# 前，在 LLM 后 ToolErrorHandlingMiddleware 在
+# ClarificationMiddleware 前，将工具例外转换为 ToolMessages 后，即应注入图像细节。
+# ModelContentCompatibilityMiddleware 在请求视图中将模型-兼容 URL 内容块进行消毒。
+# 在结尾附近注册，以便看到近最后的电文清单 ClarificationMiddleware 在模型调用后最后应截取澄清请求
 def build_middlewares(
     config: RunnableConfig,
     model_name: str | None,
@@ -554,20 +554,20 @@ def build_middlewares(
     if authorization_provider is not None:
         runtime_middleware_kwargs["authorization_provider"] = authorization_provider
     if skill_authorization is not None:
-        # Shared with the runtime chain (ToolErrorHandlingMiddleware gates the
-        # skill-file-load stamp on the same skill:activate decision the
-        # activation middleware enforces for slash commands).
+        # 与运行时链 ToolErrorHandlingMiddleware
+        # 共享，将技能文件加载的印章盖入
+        # 同一技能上:激活决定激活中间软件强制用于斜线命令。
         runtime_middleware_kwargs["skill_authorization"] = skill_authorization
     if user_id is not None:
-        # ToolErrorHandlingMiddleware canonicalizes skill-read paths through
-        # the same user-scoped registry the activation/policy middlewares use.
+        # ToolErrorHandlingMiddleware 通过激活
+        # /政策中间软件使用的同一用户范围登记册，使技能阅读路径具有可读性。
         runtime_middleware_kwargs["user_id"] = user_id
     if authorization_provider is not None and deferred_setup is not None:
         runtime_middleware_kwargs["deferred_setup"] = deferred_setup
     middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)
 
-    # Always inject current date (and optionally memory) as <system-reminder> into the
-    # first HumanMessage to keep the system prompt fully static for prefix-cache reuse.
+    # 总是将当前日期(和可选的记忆)作为"系统重现器"注入到第一个
+    # HumanMessage,使系统能及时被完全静态地用于前缀-切换再利用。
     from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
     middlewares.append(
@@ -578,9 +578,9 @@ def build_middlewares(
         )
     )
 
-    # Deterministically load a full SKILL.md when the user starts the turn with
+    # 用户开始转弯时， 确定装入一个满 SKILL.md
     # /skill-name. This keeps the base system prompt metadata-only while giving
-    # explicit user activation priority over model-side relevance guessing.
+    # 用户激活的优先权明显高于模型侧关联性猜想。
     from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware
 
     slash_source_owner_token = secrets.token_urlsafe(24)
@@ -594,17 +594,17 @@ def build_middlewares(
         )
     )
 
-    # Observe the final tool_search Command after every inner result
-    # transformer has run. Tool wrappers are first-in-list outermost, so this
-    # must be registered before the deferred filter below.
+    # 在每个内结果变压器运行后， 注意最后命令
+    # tool_search。 工具包最外在，
+    # 因此必须在下面的推迟过滤器之前注册。
     if deferred_setup is not None and deferred_setup.deferred_names:
         from deerflow.agents.middlewares.tool_promotion_audit_middleware import DeferredToolPromotionAuditMiddleware
 
         middlewares.append(DeferredToolPromotionAuditMiddleware(deferred_setup.deferred_names, deferred_setup.catalog_hash))
 
-    # Capture completed task delegations and loaded skill files before
-    # summarization can compact them, then inject durable context channels
-    # (summary + ledger + skills) into model calls.
+    # 在汇总之前先抓完成的任务代表团和装入的技
+    # 能文件可以压缩，然后再将可持久上下文的
+    # 通道(摘要+分类账+技能)注入模型调用。
     from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
 
     middlewares.append(
@@ -614,15 +614,15 @@ def build_middlewares(
             inject_tool_artifacts=resolved_app_config.tool_artifacts.enabled and resolved_app_config.tool_artifacts.inject_model_context,
             task_continuity_enabled=getattr(getattr(resolved_app_config, "task_continuity", None), "enabled", False) is True,
             pii_redaction_config=getattr(resolved_app_config, "pii_redaction", None),
-            # The rendered "Active skills" reminder hides entries the provider
-            # denies; decisions are published per step by the activation
-            # middleware under the shared chain token.
+            # 已渲染的"主动技能"提醒隐藏了
+            # 否认的提供方条目。决定由共享
+            # 链符下激活的中间软件每步发布。
             skill_authorization=skill_authorization,
             entry_decisions_owner_token=slash_source_owner_token,
         )
     )
 
-    # Add summarization middleware if enabled
+    # 如果启用， 则添加总和中间软件
     summarization_middleware = _create_summarization_middleware(
         app_config=resolved_app_config,
         run_model_name=model_name,
@@ -632,14 +632,14 @@ def build_middlewares(
     if summarization_middleware is not None:
         middlewares.append(summarization_middleware)
 
-    # Add TodoList middleware if plan mode is enabled
+    # 如果启用计划模式， 则添加 TodoList 中间软件
     cfg = _get_runtime_config(config)
     is_plan_mode = cfg.get("is_plan_mode", False)
     todo_list_middleware = _create_todo_list_middleware(is_plan_mode)
     if todo_list_middleware is not None:
         middlewares.append(todo_list_middleware)
 
-    # Add TokenUsageMiddleware when token_usage tracking is enabled
+    # 添加( E) TokenUsageMiddleware 当 token_usage 跟踪已启用
     if resolved_app_config.token_usage.enabled:
         middlewares.append(TokenUsageMiddleware())
 
@@ -651,8 +651,8 @@ def build_middlewares(
         )
     )
 
-    # Add MemoryMiddleware after TitleMiddleware. Tool mode normally skips it;
-    # conversation-extraction backends may explicitly retain passive writes.
+    # 在 TitleMiddleware 后添加 MemoryMiddleware. 工具模式通常跳过;
+    # 对话 - 取出后端可能明确保留被动写作。
     if memory_enabled:
         if should_use_memory_tools(resolved_app_config.memory):
             from deerflow.agents.memory.manager import backend_requires_passive_writes_in_tool_mode
@@ -676,21 +676,21 @@ def build_middlewares(
                 )
             )
 
-    # Add ViewImageMiddleware only if the current model supports vision.
-    # Use the resolved runtime model_name from make_lead_agent to avoid stale config values.
+    # 只有在当前模型支持视觉时，才会添加 ViewImageMiddleware.
+    # 使用已解运行时 model_name 从 make_lead_agent 中取出来来来避免被分解的配置值。
     model_config = resolved_app_config.get_model_config(model_name) if model_name else None
     if model_config is not None and model_config.supports_vision:
         middlewares.append(ViewImageMiddleware())
 
-    # Auto-promote deferred MCP schemas from PR1 routing metadata before the
-    # deferred filter decides which schemas to hide for this model call.
+    # 推迟自动推广 MCP 的 PR1 出道元数据的
+    # 计数器，然后才决定为这个模式调用藏出哪些计数器。
     if mcp_routing_middleware is not None:
         middlewares.append(mcp_routing_middleware)
 
-    # Hide deferred tool schemas from model binding until tool_search promotes them.
-    # The lead deferred set + catalog hash come from the full build-time MCP
-    # catalog. Skill `allowed-tools` is compatibility metadata only; agent
-    # assembly/execution authorization owns the permission ceiling.
+    # 隐藏模型绑定的延迟工具计划，直到 tool_search 推广。
+    # 被推迟的铅集 + 分类散列出自全建行 MCP 目录。
+    # Skill `allowed-tools` 仅
+    # 兼容性元数据。 智能体组装/执行授权拥有许可上限。
     if deferred_setup is not None and deferred_setup.deferred_names:
         from deerflow.agents.middlewares.deferred_tool_filter_middleware import DeferredToolFilterMiddleware
 
@@ -699,14 +699,14 @@ def build_middlewares(
 
         assert_mcp_routing_before_deferred_filter(middlewares)
 
-    # Coalesce every SystemMessage into a single leading one before the request
-    # reaches the provider. Strict backends (vLLM, SGLang, Qwen, Anthropic)
-    # reject non-leading SystemMessages. See system_message_coalescing_middleware.py.
+    # 将每 SystemMessage 个接入一个领先的单项，在请求到达提供方之前。 严格后端
+    # vLLM,SGLang,Quen,Anthropic)拒绝非领先 SystemMessages.
+    # 见 system_message_coalescing_middleware.py.
     from deerflow.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
 
     middlewares.append(SystemMessageCoalescingMiddleware())
 
-    # Add SubagentLimitMiddleware to truncate excess parallel task calls
+    # 添加 SubagentLimitMiddleware 以切换超量并行任务呼叫
     subagent_enabled = cfg.get("subagent_enabled", False)
     effective_max_subagents_per_run: int | None = None
     if subagent_enabled:
@@ -719,12 +719,12 @@ def build_middlewares(
         effective_max_subagents_per_run = max_total_subagents
         middlewares.append(SubagentLimitMiddleware(max_concurrent=max_concurrent_subagents, max_total=max_total_subagents))
 
-    # LoopDetectionMiddleware — detect and break repetitive tool call loops
+    # LoopDetectionMiddleware ——检测并破除重复工具调用回路。
     loop_detection_config = resolved_app_config.loop_detection
     if loop_detection_config.enabled:
         middlewares.append(LoopDetectionMiddleware.from_config(loop_detection_config))
 
-    # TokenBudgetMiddleware - enforce per-run token limits
+    # TokenBudgetMiddleware - 执行每跑符限值
     token_budget_config = resolved_app_config.token_budget
     if token_budget_config.enabled:
         from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
@@ -732,21 +732,21 @@ def build_middlewares(
         middlewares.append(TokenBudgetMiddleware.from_config(token_budget_config))
 
     # https://docs.langchain.com/oss/python/langchain/middleware/custom#execution-order
-    # Backfill only completed child usage before budget enforcement. Keep
-    # current-step attribution after the guards that can change tool calls.
+    # 预算执行前回填只完成儿童使用。在可改变
+    # 的警卫之后，保留当前步骤的归属工具调用。
     if token_budget_config.enabled and resolved_app_config.token_usage.enabled:
         middlewares.append(CompletedSubagentUsageMiddleware())
 
-    # Downgrade persisted URL-sourced file/image blocks (pre-fix MCP
-    # ResourceLink results) that the Chat Completions serializer rejects, so
-    # threads bricked before the conversion-layer fix heal at read time.
-    # Request view only: state and checkpoints are never written. Appended
-    # after every built-in content transform so it sanitizes the near-final
-    # message list, and outer of the MODEL_PHYSICAL extension anchor so
-    # extensions placed there keep their final-request guarantee.
+    # 下级坚持 URL -出自Chat Reforms序列器拒绝
+    # 的出自文件/图像块(前缀 MCP ResourceLink
+    # 结果),因此会话在转换层修补器被读取时已平整好之前被砖砌。
+    # 只请求视图: 状态和检查点从未写入。 每条内
+    # 置内容转换后都会附加， 以便它能消化接近最后
+    # 的信息列表， 而 MODEL_PHYSICAL
+    # 扩展主锚的外侧则会保留其最后请求的保证。
     middlewares.append(ModelContentCompatibilityMiddleware())
 
-    # Inject custom middlewares before ClarificationMiddleware
+    # 之前的 ClarificationMiddleware 输入自定义中间器件
     if custom_middlewares:
         middlewares.extend(custom_middlewares)
 
@@ -754,33 +754,33 @@ def build_middlewares(
     if configured_middlewares:
         middlewares.extend(configured_middlewares)
 
-    # LLMErrorHandlingMiddleware gives a run one model-boundary retry for a true
-    # empty stop. Keep a terminal fallback for post-tool responses that still have
-    # no user-visible text, without adding a graph-level recovery turn.
+    # LLMErrorHandlingMiddleware 给出一
+    # 个运行的模型-边界重试一个空站 true,保留一个终端回退，用
+    # 于仍然没有用户可见文本的后工具响应，而无需添加图级恢复转折。
     middlewares.append(TerminalResponseMiddleware())
 
-    # A provider may also cap the final assistant response at the model output
-    # limit. Detector-matched caps stamp stop_reason=model_length_capped,
-    # suppress that response's tool calls, and append a length notice when no
-    # visible text was produced.
+    # A 提供方也可能在模型输出限制时封顶最终的助手响应。
+    # Detector- matched caps 印章 stop_reason
+    # = model_length_capped, 压制该
+    # 响应' 工具调用， 并在没有产生可见文本时附加一个长度通知。
     middlewares.append(ModelLengthFinishReasonMiddleware())
 
-    # SafetyFinishReasonMiddleware — suppress tool execution when the provider
-    # safety-terminated the response. Registered after the terminal-response
-    # and custom/configured middlewares so LangChain's reverse-order after_model
-    # dispatch runs Safety first; cleared tool_calls then flow through the
-    # remaining accounting/terminal guards without firing extra alarms.
+    # SafetyFinishReasonMiddleware
+    # -当提供方安全终止了响应时，压制工具执行。 终端响应后注册
+    # 的自定义/配置的中间器件如此 LangChain 的倒序
+    # after_model 调度先运行安全。被清除
+    # tool_calls 后通过剩余的会计/地心警卫而无需再发出警报。
     safety_config = resolved_app_config.safety_finish_reason
     if safety_config.enabled:
         middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))
 
-    # ClarificationMiddleware should always be last
+    # ClarificationMiddleware 永远是最后的
     middlewares.append(ClarificationMiddleware())
 
-    # Extension contributions are merged only here, once the full stack exists.
-    # Doing it inside build_lead_runtime_middlewares() would place
-    # MODEL_PHYSICAL contributions above the lead-specific middlewares appended
-    # above, changing what "the final request" means for observers.
+    # 扩展贡献仅在全堆存在后在此合并。
+    # 内部 build_lead_runtime_middlewares
+    # ()将 MODEL_PHYSICAL 捐款置于上文
+    # 所附的铅特有中间件之上，从而改变“最后要求”对观察员的意义。
     from deerflow_extension_api import AgentScope
 
     from deerflow.extensions.stack import compose_with_extensions
@@ -852,14 +852,14 @@ def assemble_lead_agent(
     runtime_app_config = app_config or runtime_config.get("app_config")
     if not isinstance(runtime_app_config, AppConfig):
         runtime_app_config = get_app_config()
-    # Mode selection precedence, pinned by test_checkpoint_mode.py:
-    # - First freeze: the app config owns the process mode; a client-supplied
-    #   configurable key is ignored so a direct LangGraph request cannot
-    #   reconfigure (or crash) a fresh process.
-    # - Once frozen: an internally injected key (run worker / gateway) or the
-    #   app config must match the frozen mode; ``freeze_checkpoint_channel_mode``
-    #   fails closed on any mismatch, so neither a forged key nor a config.yaml
-    #   change can silently reconfigure the process.
+    # 模式选择优先级， 由 test_checkpoint_mode.py 来决定:
+    # - 第一次冻结:app配置拥有进程模式。客户端提供
+    #   的可配置密钥被忽略，因此一个直接 LangGraph
+    #   请求无法重新配置(或崩溃)一个新进程。
+    # - 一旦被冻结:内部注入的密钥(运行工人 / 网关)或app配置必须
+    #   匹配被冻结模式。 ``freeze_checkpoint_channel_mode``
+    #   任何不匹配时都无法关闭，因此无论是被伪造的
+    #   密钥还是 config.yaml 更改都不能默默地重新配置过程。
     frozen_mode = frozen_checkpoint_channel_mode()
     if frozen_mode is None:
         requested_mode = runtime_app_config.database.checkpoint_channel_mode
@@ -869,9 +869,9 @@ def assemble_lead_agent(
             runtime_app_config.database.checkpoint_channel_mode,
         )
     mode = freeze_checkpoint_channel_mode(requested_mode)
-    # The snapshot cadence travels with the mode: restart-required, frozen
-    # from the app config, and deliberately not client-injectable (a forged
-    # configurable key must not recompile the channel table either).
+    # 即时快取会随模式而行:重启-需要，从app
+    # 配置中被冻结，故意不能客户端-可插入
+    # (伪造的可配置密钥也不得再编译频道表).
     freeze_checkpoint_snapshot_frequency(runtime_app_config.database.checkpoint_delta.snapshot_frequency)
     inject_checkpoint_mode(config, mode)
     return _assemble_lead_agent(config, app_config=runtime_app_config)
@@ -954,7 +954,7 @@ def _complete_assembly(
 
 
 def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> LeadAgentAssembly:
-    # Lazy import to avoid circular dependency
+    # 懒惰导入以避免循环依赖
     from deerflow.tools import get_available_tools
     from deerflow.tools.builtins import setup_agent, update_agent
     from deerflow.tools.builtins.tool_search import assemble_deferred_tools, build_mcp_routing_middleware, get_mcp_routing_hints_prompt_section
@@ -967,9 +967,9 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         resolved_app_config.database.checkpoint_channel_mode,
     )
 
-    # Resolve one authoritative identity for every user-scoped factory input.
-    # Agent Server's reserved auth fields win over ordinary client-supplied
-    # context/configurable values; the embedded Gateway path uses context.user_id.
+    # 解决每个用户扫描的工厂输入的权威性身份。
+    # 智能体服务器的预留的认证字段战胜了普通客户端提供的上下文/可
+    # 配置值。嵌入式网关路径使用 context.user_id.
     from deerflow.runtime.user_context import resolve_config_user_id
 
     resolved_user_id = resolve_config_user_id(config)
@@ -987,7 +987,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     is_bootstrap = cfg.get("is_bootstrap", False)
     interaction_policy = resolve_run_interaction_policy(config)
     non_interactive = not interaction_policy.allows_clarification
-    # The live host capability never comes from checkpoint-configurable data.
+    # 现场主机能力从来不来自检查站的可配置数据。
     runtime_context = config.get("context")
     scheduler_capability = runtime_context.get(SCHEDULER_CAPABILITY_CONTEXT_KEY) if isinstance(runtime_context, Mapping) else None
     if is_bootstrap or cfg.get("is_subagent") or not is_scheduler_capability(scheduler_capability) or scheduler_capability.mode != interaction_policy.mode.value:
@@ -996,37 +996,37 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
 
     agent_config = load_agent_config(agent_name, user_id=resolved_user_id) if not is_bootstrap else None
     memory_enabled = getattr(agent_config, "memory_enabled", True) is not False
-    # Keep compatibility with lightweight AgentConfig-shaped objects used by
-    # integrations that predate caller-level subagent restrictions.
+    # 与轻量级 AgentConfig -由调用器-级别
+    # 子智能体前所限制的集成体所使用形状物体保持相容性。
     allowed_subagents = getattr(agent_config, "allowed_subagents", None) if agent_config is not None else None
-    # The request switch may disable delegation, but it can never widen the
-    # server-side custom-agent policy. An explicit empty list is a hard deny.
+    # 请求切换可能禁用授权， 但绝对不能扩大服务器
+    # 侧自定义代理政策。 明确的空列表是难以否认的。
     subagent_enabled = bool(requested_subagent_enabled and allowed_subagents != [])
     config.setdefault("configurable", {})["subagent_enabled"] = subagent_enabled
     if isinstance(config.get("context"), dict):
         config["context"]["subagent_enabled"] = subagent_enabled
     available_skills = _available_skill_names(agent_config, is_bootstrap)
 
-    # Phase 3: enforce skill authorization (Layer 1). Filter the skill
-    # allowlist by the provider's "skill" policy so denied skills never
-    # appear in <skill_index>, can never be describe_skill'd, and cannot be
-    # slash-activated (SkillActivationMiddleware checks this set). When
-    # authorization is disabled, this is a no-op. ``available_skills=None``
-    # means "no agent-level allowlist" (all enabled skills); authorization
-    # still constrains via filter_resources in that case. The resolved
-    # provider/principal are threaded into ``SkillActivationMiddleware`` so
-    # explicit activation additionally enforces the action-scoped
-    # ``skill:activate`` decision (visibility != activation for custom
-    # providers).
+    # 阶段3:执行技能授权(Layer 1) 过滤技能授权列表，通过提供方的
+    # "技能"政策，所以被拒绝的技能永远不会出现在 < skill_index
+    # >,永远不能出现 describe_skill 'd,也不能被斜线激
+    # 活 SkillActivationMiddleware 检查此套。当授权
+    # 被禁用时，这是禁用 ``available_skills=None``
+    # 表示“没有代理级许可列表”(所有允许的技能);在这种情况下，
+    # 授权仍然通过 filter_resources 加以限制。解密
+    # 的提供者/主被线接入 ``SkillActivationMiddleware``,
+    # 因此明确激活将额外执行
+    # ``skill:activate`` 行动范围的决定(可见!=激活用于定制)
+    # 提供方 ).
     from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization
 
     skill_authorization = resolve_skill_authorization(cfg, resolved_app_config)
-    # Resolve the filter's candidate names through the cached catalog loader
-    # instead of letting the filter rescan storage: the enabled-skills load
-    # below (``_load_enabled_available_skills``) uses the same
-    # config-identity cache, so a build pays one skill-tree walk when the
-    # cache is cold and none when warm — the filter's own uncached fallback
-    # double-pays it on every build (notably costly on NFS/CSI roots).
+    # 通过缓存目录加载器解决过滤器的候选名称，而不是让过滤器重
+    # 新扫描存储:下面的启用技能负载
+    # ``_load_enabled_available_skills`` 使用相同
+    # 的自定义身份缓存，所以当缓存冷却而温暖时没有技能行走时，
+    # 一个建筑支付一个技能树行走的费用——过滤器自己未加载回退
+    # 双倍付之于每块地(特别是成本为 NFS / CSI 根地上).
     candidate_skill_names = None
     if available_skills is None and skill_authorization is not None:
         try:
@@ -1035,8 +1035,8 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             candidate_skill_names = [s.name for s in get_enabled_skills_for_config(resolved_app_config, user_id=resolved_user_id)]
         except Exception:
             logger.warning("Failed to pre-load enabled skills for authorization candidates", exc_info=True)
-            # Leave None: the filter resolves candidates itself and applies
-            # its fail-closed semantics when that resolution also fails.
+            # 离开 None:过滤器解决了候选人本身，
+            # 并在解析也失败时应用其已失效的语义。
 
     available_skills = filter_available_skills_by_authorization(
         available_skills,
@@ -1046,27 +1046,27 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         candidate_skill_names=candidate_skill_names,
         authorization=skill_authorization,
     )
-    # Custom agent model from agent config (if any), or None to let _resolve_model_name pick the default
+    # 自定义智能体模型从智能体配置( 如果有),或 None 允许 _resolve_model_name 选择默认值
     agent_model_name = agent_config.model if agent_config and agent_config.model else None
 
-    # thinking / reasoning precedence: request > custom agent default > runtime
-    # default (issue #4336). See ``_resolve_runtime_option`` for the falsy-vs-unset
+    # 思考/推理优先:请求 > 自定义智能体默认 > 运行时默认( 问题) #4336。见
+    # ``_resolve_runtime_option`` 用于 falsy-vs-unset 的
     # handling.
     agent_thinking = getattr(agent_config, "thinking_enabled", None) if agent_config else None
     agent_reasoning = getattr(agent_config, "reasoning_effort", None) if agent_config else None
     thinking_enabled = bool(_resolve_runtime_option(cfg, "thinking_enabled", agent_thinking, True))
     reasoning_effort = _resolve_runtime_option(cfg, "reasoning_effort", agent_reasoning, None)
 
-    # Per-agent sampling overrides (temperature / max_tokens) layered on top of
-    # the resolved model profile (issue #4336). None when the agent set none.
+    # 被解析的模型剖面(问题#4336)上层的活性剂采样覆盖(温度
+    # / max_tokens ). None 当智能体设置为无。
     agent_model_settings = getattr(agent_config, "model_settings", None) if agent_config else None
     agent_model_overrides = agent_model_settings.model_dump(exclude_none=True) if agent_model_settings else None
 
-    # Final model name resolution: request → agent config → global default, with fallback for unknown names
+    # 模型名称依次采用请求参数、智能体配置和全局默认值，遇到未知名称时回退。
     model_name = _resolve_model_name(requested_model_name or agent_model_name, app_config=resolved_app_config)
 
-    # Phase 3: enforce model:use authorization. On deny, fall back to the first
-    # allowed model (graceful) rather than crashing the run (RFC §9).
+    # 阶段3:执行模式:使用授权。 拒绝时，返回到第一个允许的模
+    # 式( graceful) 而不是崩溃跑道 RFC 第9节。
     explicit_selection = cfg.get("model_selection_requested")
     if explicit_selection is not None:
         from deerflow.models.selection import authorize_selected_model
@@ -1083,11 +1083,11 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
 
     if model_config is None:
         raise ValueError("No chat model could be resolved. Please configure at least one model in config.yaml or provide a valid 'model_name'/'model' in the request.")
-    # Normalize the request against the model's reasoning contract (issue #5073)
-    # so the run metadata, the assembly descriptor and the factory agree on the
-    # effective policy: required-thinking models turn the flag back on, an
-    # unsupported model turns it off, and a restricted effort vocabulary maps
-    # the generic value onto the provider's own.
+    # 将请求与模型推理合同(问题#5073)相
+    # 呼应正常化，因此跑元数据，编组描述符和工
+    # 厂商定有效的政策:需要思考的模型会打开旗
+    # 帜，一个不支持的模型会关闭旗帜，一个有限
+    # 的努力词汇会将通用值映射到提供方自己的。
     reasoning_contract = resolve_reasoning_contract(model_config)
     resolved_reasoning = resolve_reasoning_request(reasoning_contract, thinking_enabled=thinking_enabled, reasoning_effort=reasoning_effort)
     if "thinking_unsupported" in resolved_reasoning.adjustments:
@@ -1096,9 +1096,9 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         logger.info("Model '%s': reasoning request adjusted by its capability contract (%s)", model_name, ", ".join(resolved_reasoning.adjustments))
     thinking_enabled = resolved_reasoning.thinking_enabled
     if reasoning_contract.source == "contract":
-        # Legacy profiles keep forwarding the raw request (the factory strips
-        # what the profile cannot honor, exactly as before); declared
-        # contracts hand the factory the provider value they resolved to.
+        # 遗留情况简介不断转发原始请求(工厂剥离
+        # 其无法完全尊重的特征，与以前一样);
+        # 申报的合同将工厂的提供方价值交给他们。
         reasoning_effort = resolved_reasoning.reasoning_effort
 
     logger.info(
@@ -1113,7 +1113,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         max_total_subagents,
     )
 
-    # Inject run metadata for LangSmith trace tagging
+    # 注入跑元数据用于 LangSmith 微量标记
     if "metadata" not in config:
         config["metadata"] = {}
 
@@ -1133,12 +1133,12 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         }
     )
 
-    # Inject tracing callbacks at the graph invocation root so a single LangGraph
-    # run produces one trace with all node / LLM / tool calls as child spans,
-    # AND so the Langfuse handler sees ``on_chain_start(parent_run_id=None)`` and
-    # actually propagates ``langfuse_session_id`` / ``langfuse_user_id`` from
-    # ``config["metadata"]`` onto the trace. Without root-level attachment the
-    # model is a nested observation and the handler strips ``langfuse_*`` keys.
+    # 弹出追踪在图表引用根的回调， 所以是一个单 LangGraph 运行生成一个带有所有
+    # 节点的微量 / LLM / 工具调用孩子们的身后， AND 兰福斯的处理者看到了
+    # ``on_chain_start(parent_run_id=None)`` 并且实际上
+    # 传播 ``langfuse_session_id`` / ``langfuse_user_id``
+    # 从 ``config["metadata"]`` 中。没有根级附件，则
+    # 模型是嵌入式观测和接取式条纹 ``langfuse_*`` 键。
     tracing_callbacks = build_tracing_callbacks()
     if tracing_callbacks:
         existing = config.get("callbacks") or []
@@ -1148,17 +1148,17 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
 
     enabled_skills = _load_enabled_available_skills(available_skills, app_config=resolved_app_config, user_id=resolved_user_id)
 
-    # Build skill search setup (deferred skill discovery).
-    # Controlled by skills.deferred_discovery — independent from tool_search.enabled.
+    # 构建技能搜索设置(被延迟的技能发现).
+    # 由 skills.deferred_discovery 控制——独立于 tool_search.
     from deerflow.skills.describe import build_skill_search_setup
 
     skill_search_enabled = resolved_app_config.skills.deferred_discovery
     container_base_path = resolved_app_config.skills.container_path
 
     if is_bootstrap:
-        # Special bootstrap agent with minimal prompt for initial custom agent creation flow
-        # Keep the bootstrap skill set intentionally narrow so agent creation
-        # remains deterministic before the custom agent's own config exists.
+        # 特殊靴子智能体，初始定制的最小快取智能体
+        # 创建流程保留有意缩小的靴子陷阱技能智能体创
+        # 建在习惯存在之前仍具有决定性意义智能体。
         bootstrap_skills = [s for s in enabled_skills if s.name in _BOOTSTRAP_SKILL_NAMES]
         skill_setup = build_skill_search_setup(
             bootstrap_skills,
@@ -1197,11 +1197,11 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             config,
             model_name=model_name,
             agent_name=agent_name,
-            # The authorization-filtered bootstrap set, not the raw
-            # _BOOTSTRAP_SKILL_NAMES: when policy denies "bootstrap" this is an
-            # empty set, which the activation middleware's membership gate
-            # treats as "no skills activatable" (a raw {"bootstrap"} would
-            # re-admit the denied skill to slash activation).
+            # 授权过滤的靴子套装，而不是原始的
+            # _BOOTSTRAP_SKILL_NAMES:当政策否认"
+            # 被包"时，这是一个空的套装，激活的中件的会籍
+            # 门将它视为"没有技能的动作可操作"(生的{"被
+            # 包"),会重新承认被剥夺的技能来被斜线活化。
             available_skills=available_skills,
             memory_enabled=memory_enabled,
             owns_agent_skill_projection=False,
@@ -1224,19 +1224,19 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             subagent_enabled=subagent_enabled,
             max_concurrent_subagents=max_concurrent_subagents,
             max_total_subagents=max_total_subagents,
-            # Same filtered set as build_middlewares above; the legacy prompt
-            # path also consults it, and an unfiltered {"bootstrap"} would let
-            # the full-metadata rendering advertise a policy-denied skill.
+            # 与上面 build_middlewares
+            # 相同的过滤器。
+            # 遗留的快速路径也参考它,
             available_skills=available_skills,
             app_config=resolved_app_config,
             deferred_names=setup.deferred_names,
             user_id=resolved_user_id,
-            # Preserve the (possibly empty) index when deferred discovery is
-            # on: converting an empty set back to None would fall through to
-            # the legacy full-metadata prompt, which reloads every enabled
-            # skill from storage and re-advertises the denied one. When
-            # deferred discovery is off, None keeps the legacy rendering and
-            # the filtered available_skills above already blanks it for a
+            # 保存( 可能空的) 索引， 当延迟发现时:
+            # 将空的设定转换为 None 将进入遗
+            # 留的全元数据提示，它重新装入存储中所有启用
+            # 的技能，并重新发布被否定的技能。当延迟发
+            # 现被关闭时， None 保持遗迹的渲染和
+            # 上面的过滤器 available_skills 已经把它空出，以表示
             # denial.
             skill_names=skill_setup.skill_names if skill_search_enabled else None,
             allowed_subagents=allowed_subagents,
@@ -1289,11 +1289,11 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
             },
         )
 
-    # Custom agents can update their own SOUL.md / config via update_agent.
-    # The default agent (no agent_name) does not see this tool.
-    # Build skill search setup from the agent-available skills. The same
-    # allowlist is enforced by the runtime policy resolver, so describe_skill
-    # cannot expose a skill this custom agent is not allowed to activate.
+    # 自定义智能体可以更新自己的 SOUL.md / 配置通过 update_agent.
+    # 默认智能体(否 agent_name ) 不见此工具。
+    # 从代理可用的技能构建技能搜索设置。 相同的许可列表
+    # 由运行时政策解析器执行， 因此 describe_skill
+    # 不能曝光此自定义智能体不允许激活的技能。
     skill_setup = build_skill_search_setup(
         enabled_skills,
         enabled=skill_search_enabled,
@@ -1301,22 +1301,22 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         skill_authorization=skill_authorization,
     )
     #
-    # Withhold ``update_agent`` from runs triggered by webhook channels
-    # (currently only ``github``). Webhook prompts come from arbitrary
-    # external commenters — anyone who can post on a configured repo and
-    # types ``@<bot>`` clears the trigger gate. Exposing the tool there
-    # gives that commenter a path to mutate the agent's ``tool_groups``
+    # 由 Webhook 频道所触发的运行 ``update_agent``
+    # 的不守旧(目前只有 ``github`` ) Webhook
+    # 提示来自任意的外部评论家——任何人只要能在配置的仓库和类型
+    # ``@<bot>`` 上张贴，就可以清除触发门。 在那里曝光工具
+    # 让评论家有一个变异智能体的路径 ``tool_groups``.
     # / ``SOUL.md`` / ``model``, and the change persists for every
-    # subsequent run. Self-mutation belongs in operator-trusted surfaces
-    # (the chat UI, the HTTP API), not in webhook fan-out.
+    # 自动调试属于操作员信任的表面(聊天 UI, HTTP,
+    # API ),而不是 Webhook 扇出。
     #
-    # The channel name is plumbed into ``run_context`` by
-    # ``ChannelManager._resolve_run_params``; bootstrap and direct invocations
-    # leave it unset, so ``update_agent`` remains available there.
+    # 频道名称被 ``run_context`` 所通通
+    # ``ChannelManager._resolve_run_params``;靴子和直接
+    # 引用使其不设，所以 ``update_agent`` 在那里仍然可用。
     channel_name = cfg.get("channel_name")
     is_webhook_channel = channel_name in _WEBHOOK_CHANNELS
     extra_tools = [update_agent] if agent_name and not is_webhook_channel else []
-    # Resolve the model once so tool guidance uses the same effective settings.
+    # 一旦模型被这样工具引导，解析就会使用同样的有效设置。
     chat_model = create_chat_model(name=model_name, thinking_enabled=thinking_enabled, reasoning_effort=reasoning_effort, app_config=resolved_app_config, attach_tracing=False, model_overrides=agent_model_overrides)
     raw_tools = get_available_tools(
         model_name=model_name,

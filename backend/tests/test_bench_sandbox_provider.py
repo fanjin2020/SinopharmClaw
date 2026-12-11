@@ -384,7 +384,7 @@ def test_deferred_destroy_is_failed_measurement():
     assert not result.success
     assert "destroy" in result.error.lower()
     assert provider.alive
-    assert provider._warm_pool  # retain metadata so final shutdown can still clean it
+    assert provider._warm_pool  # 保留元数据，最后关闭还能清理
 
 
 @pytest.mark.parametrize("command_raises", [False, True])
@@ -457,7 +457,7 @@ def test_fault_injection_uses_returned_aio_identity(tmp_path):
     rows = bench._run_scenario(provider, "aio-docker", "warm_same_thread", "noop", 1, 1, tmp_path / "out.jsonl", False, {}, fault_inject_after=0)
     assert rows[0].success
     assert provider.crashed == [rows[0].sandbox_id]
-    assert rows[0].sandbox_id in provider._warm_pool  # recovery must discover the dead entry
+    assert rows[0].sandbox_id in provider._warm_pool  # 恢复必须发现死亡的入口
     assert not provider.alive
 
 

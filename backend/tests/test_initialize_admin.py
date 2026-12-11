@@ -49,9 +49,9 @@ def client(_setup_auth):
 
     set_auth_config(AuthConfig(jwt_secret=_TEST_SECRET))
     app = create_app()
-    # Do NOT use TestClient as a context manager — that would trigger the
-    # full lifespan which requires config.yaml. The auth endpoints work
-    # without the lifespan (persistence engine is set up by _setup_auth).
+    # Do NOT 使用 TestClient 来作为上下文管理器
+    # ——这将会触发需要 config.yaml 的完整寿命。 认证
+    # 端点工作没有寿命(由_setup_auth设置的持久引擎).
     yield TestClient(app)
 
 
@@ -64,7 +64,7 @@ def _init_payload(**extra):
     }
 
 
-# ── Happy path ────────────────────────────────────────────────────────────
+# 快乐的道路
 
 
 def test_initialize_creates_admin_and_sets_cookie(client):
@@ -85,7 +85,7 @@ def test_initialize_needs_setup_false(client):
     assert me.json()["needs_setup"] is False
 
 
-# ── Rejection when already initialized ───────────────────────────────────
+# ── 系统已经初始化时拒绝该操作 ──
 
 
 def test_initialize_rejected_when_admin_exists(client):
@@ -102,7 +102,7 @@ def test_initialize_rejected_when_admin_exists(client):
 
 def test_initialize_register_does_not_block_initialization(client):
     """/register creating a user before /initialize doesn't block admin creation."""
-    # Register a regular user first
+    # 先登记一个普通用户
     client.post("/api/v1/auth/register", json={"email": "regular@example.com", "password": "Tr0ub4dor3a"})
     # /initialize should still succeed (checks admin_count, not total user_count)
     resp = client.post("/api/v1/auth/initialize", json=_init_payload())
@@ -125,7 +125,7 @@ def test_initialize_existing_regular_user_email_reports_email_conflict(client):
     assert client.get("/api/v1/auth/setup-status").json()["needs_setup"] is True
 
 
-# ── Endpoint is public (no cookie required) ───────────────────────────────
+# QQ 端点为公开( 不需要饼干) QQ
 
 
 def test_initialize_accessible_without_cookie(client):
@@ -138,7 +138,7 @@ def test_initialize_accessible_without_cookie(client):
     assert resp.status_code == 201
 
 
-# ── Password validation ───────────────────────────────────────────────────
+# 密码验证 QQ
 
 
 def test_initialize_rejects_short_password(client):
@@ -159,7 +159,7 @@ def test_initialize_rejects_common_password(client):
     assert resp.status_code == 422
 
 
-# ── setup-status reflects initialization ─────────────────────────────────
+# QQ 设置状态反映初始化 QQ
 
 
 def test_setup_status_before_initialization(client):
@@ -189,11 +189,11 @@ def test_setup_status_returns_cached_result_on_rapid_calls(client):
     """Rapid /setup-status calls return the cached result (200) instead of 429."""
     client.post("/api/v1/auth/initialize", json=_init_payload())
 
-    # First call succeeds and computes the result.
+    # 第一调用成功并计算结果。
     resp1 = client.get("/api/v1/auth/setup-status")
     assert resp1.status_code == 200
 
-    # Immediate second call returns cached result, not 429.
+    # 即时第二通调回取缓存结果，不是429.
     resp2 = client.get("/api/v1/auth/setup-status")
     assert resp2.status_code == 200
     assert resp2.json() == resp1.json()

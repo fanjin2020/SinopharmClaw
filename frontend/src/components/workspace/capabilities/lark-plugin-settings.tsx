@@ -76,7 +76,7 @@ type LarkAuthDomain =
   | "wiki"
   | "all";
 
-// Mirrors `lark-cli auth login --domain` (available business domains + all).
+// 镜像 `lark-cli auth login --domain` (可用商业域+全部).
 const LARK_AUTH_DOMAINS: LarkAuthDomain[] = [
   "calendar",
   "im",
@@ -174,8 +174,8 @@ function LarkIntegrationCard() {
     install.isPending;
   const credentialsConfigured = data?.auth.status === "authenticated";
   const isConnected = credentialsConfigured && data?.auth.verified === true;
-  // The sandbox-runtime readiness row only applies when the sandbox actually
-  // runs lark-cli (AIO / provisioner modes report a non-"none" mode).
+  // 沙盒-跑时准备行仅在沙箱实际运行"克力"
+  // AIO /"提供"模式报告非"无"模式时才适用。
   const showSandboxRuntime = !!data && data.sandbox_runtime_mode !== "none";
   const trimmedCustomAuthScope = customAuthScope.trim();
   const hasAdditionalPermissionRequest =
@@ -366,10 +366,10 @@ function LarkIntegrationCard() {
   };
 
   const handleChangeAppSubmit = () => {
-    // Pre-open the browser tab synchronously inside the click gesture: the
-    // subsequent user authorization runs only after the switch POST resolves,
-    // and opening the window then would be outside the gesture and blocked by
-    // the browser (same constraint as handleConnect).
+    // 点击手势内同步打开浏览器标签:后续用户
+    // 授权仅在开关 POST 解析后运行，然后
+    // 打开窗口会被手势外出并被浏览器所屏蔽(
+    // 与 handleConnect 相同).
     authRequestRef.current = buildAuthRequest();
     const browserWindow = openPendingBrowserWindow();
     const generation = beginFlow();
@@ -386,8 +386,8 @@ function LarkIntegrationCard() {
           toast.success(t.settings.integrations.lark.changeAppSwitched);
           setChangeAppSecret("");
           setShowChangeApp(false);
-          // The new app has no user authorization yet; drive the browser auth
-          // flow immediately so the switch ends in a usable connection.
+          // 新应用程序还没有用户授权。 立即驱动浏
+          // 览器认证流， 使切换以可用的连接结束。
           startUserAuth(
             browserWindow,
             authRequestRef.current,
@@ -432,12 +432,12 @@ function LarkIntegrationCard() {
   const handleConnect = async () => {
     if (!data) return;
     authRequestRef.current = buildAuthRequest();
-    // Pre-open the blank tab synchronously inside the click gesture. We cannot
-    // trust the cached auth status here: an `authenticated` cache can be stale
-    // (session expired server-side), and if we skipped the pre-open and then
-    // discovered that only after `await refetch()`, the later `window.open`
-    // would run outside the user gesture and be blocked by the browser. Opening
-    // now and closing below when it turns out unneeded keeps the popup reliable.
+    // 点击手势中同步打开空白标签。 我们不能信任此缓存的认证状态:
+    // 一个 `authenticated` 缓存可以 stale (
+    // 会话过期服务器侧), 如果我们跳过预打开， 然后发现只有
+    // `await refetch()` 之后， 后一个 `window.open`
+    // 才会运行在用户手势之外， 被浏览器屏蔽。 Open
+    // 现在，当发现不需要时，关闭下面， 保持弹出可靠。
     const browserWindow = openPendingBrowserWindow();
     const generation = beginFlow();
     setIsCheckingConnection(true);
@@ -480,9 +480,9 @@ function LarkIntegrationCard() {
       },
       {
         onSuccess: (result) => {
-          // react-query still fires this after the dialog unmounts; bail so we
-          // don't toast, setState, refetch, or reschedule a retry timer on a
-          // component that is gone.
+          // 反应-克瑞在对话框卸载后仍会发射这个。 保释
+          // 后我们不会吐槽， setState, 重新调试，
+          // 或重新排期一个已消失组件上的重试计时器。
           if (!isActiveFlow(generation)) return;
           if (automatic && attemptId !== authAttemptIdRef.current) {
             return;

@@ -136,7 +136,7 @@ async def test_trial_before_run_time_keeps_the_once_run_scheduled(repos, run_sta
 
     after = await tasks.get(TASK_ID, user_id=OWNER)
     assert (after["status"], after["next_run_at"]) == ("enabled", coerce_iso(run_at))
-    # The trial's own outcome is still recorded on its run row.
+    # 审判本身的结果仍然记录在跑道上。
     (occurrence,) = await runs.list_by_task(TASK_ID)
     assert (occurrence["trigger"], occurrence["status"]) == ("manual", trial_status)
     assert await _claimed_ids(tasks, now=now + timedelta(minutes=1)) == []
@@ -226,7 +226,7 @@ async def test_late_trial_bookkeeping_keeps_a_newer_due_task_claim(repos):
 
     assert (result["outcome"], result["run_id"]) == ("launched", "run-scheduled")
     assert len(scheduled_launches) == 1
-    assert (await tasks.get(TASK_ID, user_id=OWNER))["status"] == "running"  # the scheduled run, not a stuck claim
+    assert (await tasks.get(TASK_ID, user_id=OWNER))["status"] == "running"  # 计划运行， 不是一个卡住的索赔
 
 
 @pytest.mark.asyncio
@@ -283,7 +283,7 @@ async def test_recovered_trial_launch_keeps_the_once_task_enabled(repos):
         expected_task_status="enabled",
     )
     assert await runs.claim_queued_run("occurrence-trial", lease_owner="crashed", now=now, lease_seconds=120, global_max_concurrent_runs=3) is not None
-    # The launcher committed the durable run, then died before its bookkeeping.
+    # 发射机进行了耐用跑道，然后在进行记账前就已经死亡了。
     async with get_session_factory()() as session:
         session.add(
             RunRow(
@@ -373,7 +373,7 @@ async def test_trial_after_missed_recurring_slot_allows_one_catch_up(repos, sche
     assert (await service.dispatch_task(task, now=trial_at, trigger="manual"))["outcome"] == "launched"
     assert (await tasks.get(task_id, user_id=OWNER))["next_run_at"] == coerce_iso(scheduled_at)
 
-    # The due cursor must not bypass the trial's single active-occurrence slot.
+    # 适当的光标不能绕过试验的单个活性-相位。
     await service.run_once(now=trial_at + timedelta(seconds=30))
     assert len(launches) == 1
     assert len(await runs.list_by_task(task_id)) == 1
@@ -384,8 +384,8 @@ async def test_trial_after_missed_recurring_slot_allows_one_catch_up(repos, sche
 
     assert [launch["metadata"]["scheduled_trigger"] for launch in launches] == ["manual", "scheduled"]
     assert (await tasks.get(task_id, user_id=OWNER))["next_run_at"] == coerce_iso(expected_next_run_at)
-    # Neither another poll while active nor one after completion repeats the
-    # overdue occurrence; the catch-up dispatch has moved the cursor forward.
+    # 正在运行的另一项民意测验和完成后的一项民意测验都
+    # 不再重复已逾期的发生。赶超的发件将光标向前移动。
     await service.run_once(now=catch_up_at + timedelta(seconds=1))
     await service.handle_run_completion(_record(launches[1], "run-2", RunStatus.success))
     await service.run_once(now=catch_up_at + timedelta(minutes=1))

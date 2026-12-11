@@ -23,7 +23,7 @@ def test_setup_sandbox_image_selection(tmp_path, encoding, configured, newline):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     capture = tmp_path / "docker-args.txt"
-    # Stub both container engines so the test never pulls a real image.
+    # 双容器引擎都固定好测试从不拉出真实的图像
     for name, script in {
         "docker": '#!/usr/bin/env bash\nprintf "%s\\n" "$@" >> "$CAPTURE_DOCKER_ARGS"\n',
         "container": "#!/usr/bin/env bash\nexit 0\n",
@@ -33,7 +33,7 @@ def test_setup_sandbox_image_selection(tmp_path, encoding, configured, newline):
         path.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "CAPTURE_DOCKER_ARGS": str(capture)}
     result = subprocess.run([BASH, str(REPO_ROOT / "scripts/setup-sandbox.sh")], cwd=tmp_path, env=env, capture_output=True, text=True, check=True)
-    # Preserve carriage returns in arguments instead of normalizing them away.
+    # 保温车厢在参数中返回，而不是使它们正常化。
     args = capture.read_bytes().decode("utf-8").split("\n")[:-1]
     assert args[0] == "pull"
     assert len(args) == 2
@@ -60,8 +60,8 @@ def test_setup_sandbox_image_selection(tmp_path, encoding, configured, newline):
 def test_setup_sandbox_runtime_selection(tmp_path, apple_exit, docker_available, configured, expected_exit, expected_engines):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    # Do not inherit the host PATH: an installed Docker must not mask the bug
-    # or be invoked by a test. All engine commands below are local stubs.
+    # 不要继承主机 PATH:安装的 Docker 不得遮
+    # 盖错误或被测试所引用，下面所有引擎命令都是本地的分贝。
     (bin_dir / "bash").symlink_to(BASH)
     for tool in ("sed", "grep", "awk", "head"):
         executable = shutil.which(tool)

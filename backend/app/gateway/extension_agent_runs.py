@@ -67,8 +67,8 @@ class GatewayAgentRunsHost:
         if str(auth.user.id) != str(user.id):
             raise PermissionError("Agent run control requires an authenticated user")
         source = getattr(request.state, "auth_source", None)
-        # PAT revocation and internal-owner delegation need separate durable
-        # grants. Never turn either into an unrestricted session capability.
+        # PAT 取消和内部拥有者授权需要单独
+        # 的持久赠款，不得变成无限制的会话能力。
         if source not in (AUTH_SOURCE_SESSION, AUTH_SOURCE_AUTH_DISABLED):
             return None
         return _BoundAgentRuns(self, str(user.id), user.token_version, source, frozenset(auth.permissions))
@@ -111,15 +111,15 @@ class _BoundAgentRuns:
         request.state.user = user
         request.state.auth_source = self._source
         request.state.auth = AuthContext(user, list(permissions))
-        # Host-set, never HTTP input: threads and runs created through this
-        # handle are marked as extension work (activity feed, unread state).
+        # 主机设置， 永不 HTTP 输入: 会话和通过此手柄
+        # 创建的运行被标记为扩展工作(活性种子， 未读状态).
         request.state.run_origin = make_origin("extension", namespace=self._plugin_namespace)
         token = set_current_user(user)
         try:
             if thread_id is not None:
                 _THREAD_ID.validate_python(thread_id)
-                # Read routes historically accept untracked legacy threads.
-                # The delegated handle requires a live owned/shared row too.
+                # 阅读路线在历史上接受未追踪的遗产会话。
+                # 授权的手柄也需要一个自有/共享的活行。
                 store = self._host.app.state.thread_store
                 if not await store.check_access(thread_id, self._user_id, require_existing=True):
                     raise AgentRunError(404, "Thread not found")
@@ -178,9 +178,9 @@ class _BoundAgentRuns:
                         continue
                     agents[name] = [config.model_dump(mode="python"), load_agent_soul(name, user_id=self._user_id)]
                 value = [get_app_config().model_dump(mode="python"), get_extensions_config().model_dump(mode="python"), names, agents]
-                # JSON-mode Pydantic dumps turn sets into arbitrarily ordered lists.
-                # Keep set identity until encoding so independent hash seeds agree,
-                # while ordered model/tool lists still detect precedence changes.
+                # JSON - 模式 Pydantic 垃圾堆变成任意订购的垃圾清单。
+                # 保持设定的身份，直到编码如此独立的散列种子同意，
+                # 而所订购的模型/工具列表仍然检测到优先位的更改。
                 raw = json.dumps(value, sort_keys=True, ensure_ascii=True, default=_configuration_json_default).encode()
                 key = self._host.revision_key
                 if durable:
@@ -205,7 +205,7 @@ class _BoundAgentRuns:
 
         if idempotency_key is not None and (not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 200):
             raise AgentRunError(422, "Idempotency key must contain 1 to 200 characters")
-        # Copy inputs before the first await; plugin tasks cannot mutate admitted data.
+        # 在第一个等待之前复制输入。 插件任务不能变换已接受的数据。
         run_input = _json_object(input)
         run_context = _json_object(context)
         command = _json_object({"resume": resume}) if resume is not None else None

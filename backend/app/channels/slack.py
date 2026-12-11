@@ -29,16 +29,16 @@ from deerflow.uploads.manager import is_upload_staging_file, normalize_filename
 
 logger = logging.getLogger(__name__)
 SLACK_STOP_TIMEOUT_SECONDS = 5.0
-# Match the manager's URL download ceiling. Slack workspace limits may be higher;
-# this keeps a single upload from exhausting Gateway memory.
+# 匹配管理器的 URL 下载上限。 空白工作空间限制可能更高;
+# 这使得单次上传不会被耗尽网关记忆。
 SLACK_MAX_INBOUND_FILE_BYTES = 50 * 1024 * 1024
-# Cap total in-memory bytes for one file_share message (N files × per-file max).
+# 在一个 file_share 消息(N文件x每个文件最大)中，总的内嵌字节。
 SLACK_MAX_INBOUND_MESSAGE_BYTES = SLACK_MAX_INBOUND_FILE_BYTES
-# Private download URLs are Slack-hosted; gate Bearer fetches to this suffix.
+# 私人下载URL是Slack托管的;Gate Bearer获取到这个后缀。
 SLACK_ALLOWED_FILE_HOST_SUFFIXES = frozenset({"files.slack.com"})
-# User-authored subtypes we still want to turn into chat turns. Everything else
-# (edits, deletes, joins, bot_message, thread_broadcast, …) stays ignored so we
-# do not double-fire or treat platform noise as a user message.
+# 用户授权的子类型，我们仍然想变成聊天转折。其他所有(编辑、删除、加入、
+# bot_message、 thread_broadcast,
+# ......)都不要被忽略，所以我们不会双发或把平台噪音当作用户信息。
 _SLACK_ACCEPTED_MESSAGE_SUBTYPES = frozenset({"file_share"})
 
 _slack_md_converter = SlackMarkdownConverter()
@@ -137,8 +137,8 @@ class SlackChannel(Channel):
         if self._running:
             return
         if self._socket_client is not None or self._socket_close_task is not None:
-            # A timed-out or cancelled stop still owns its SDK work. Reuse its
-            # bounded wait rather than replacing a client that can still dial.
+            # 超时或取消的站点仍然拥有它的工作 SDK. 重
+            # 用它的有限度等取而代之的是仍然可以拨号的客户端。
             await self.stop()
 
         try:
@@ -177,9 +177,9 @@ class SlackChannel(Channel):
         self._running = True
         self.bus.subscribe_outbound(self._on_outbound)
 
-        # Start socket mode in a background thread.
-        # ``_connect_socket_mode`` logs startup failures. Retain the future so
-        # stop() can wait for an in-flight dial before closing its socket.
+        # 在背景中启动套接字模式线程。
+        # ``_connect_socket_mode`` 日志启动失
+        # 败。 保留未来， 停止可以等待在机内拨号， 然后再关闭插座。
         socket_client = self._socket_client
         self._socket_connect_future = asyncio.get_event_loop().run_in_executor(None, self._connect_socket_mode, socket_client)
         logger.info("Slack channel started")
@@ -201,10 +201,10 @@ class SlackChannel(Channel):
         self._running = False
         self.bus.unsubscribe_outbound(self._on_outbound)
         await self._close_and_drain_threadsafe_futures()
-        # The SDK can publish a session after close() if connect() is already
-        # waiting for its URL. One owned task drains that connect and then
-        # closes off-loop. A timeout or cancellation keeps it available for
-        # retry; cancelling an executor future would not stop its thread.
+        # 电话 SDK 可以在关闭后发布会话( 如果
+        # 连接( ) 已经等待它) URL。一个自有
+        # 的任务排出器连接然后关闭关闭。超时或取消会使
+        # 其可以重试。取消执行器的未来不会停止会话。
         if self._socket_close_task is None and self._socket_client is not None:
             self._socket_close_task = asyncio.create_task(self._close_socket_client(self._socket_client, self._socket_connect_future))
         close_task = self._socket_close_task
@@ -244,7 +244,7 @@ class SlackChannel(Channel):
 
         async def post_message() -> None:
             await asyncio.to_thread(web_client.chat_postMessage, **kwargs)
-            # Add a completion reaction to the thread root
+            # 将完成反应添加到会话根
             if msg.thread_ts:
                 await asyncio.to_thread(
                     self._add_reaction_with_client,
@@ -261,7 +261,7 @@ class SlackChannel(Channel):
                 log_prefix="[Slack]",
             )
         except Exception:
-            # Add failure reaction on error
+            # 错误时添加失败反应
             if msg.thread_ts:
                 try:
                     await asyncio.to_thread(
@@ -297,7 +297,7 @@ class SlackChannel(Channel):
             logger.exception("[Slack] failed to upload file: %s", attachment.filename)
             return False
 
-    # -- internal ----------------------------------------------------------
+    # --内 --相 --相 --相 --相 --相。
 
     async def _initialize_operator_web_client(self, bot_token: str) -> None:
         self._web_client = self._web_client_factory(token=bot_token)
@@ -378,7 +378,7 @@ class SlackChannel(Channel):
         if not self._running:
             return
         try:
-            # Acknowledge the event
+            # 承认这次活动
             response = self._SocketModeResponse(envelope_id=req.envelope_id)
             client.send_socket_mode_response(response)
 
@@ -395,7 +395,7 @@ class SlackChannel(Channel):
             event = req.payload.get("event", {})
             etype = event.get("type", "")
 
-            # Handle message events (DM or @mention)
+            # 处理信件事件 DM 或 @mention)
             if etype in ("message", "app_mention"):
                 self._handle_message_event(
                     event,
@@ -406,9 +406,9 @@ class SlackChannel(Channel):
             logger.exception("Error processing Slack event")
 
     def _handle_message_event(self, event: dict, *, team_id: str | None = None) -> None:
-        # Ignore bot traffic and platform subtypes we do not handle as chat.
-        # file_share is a user upload (optional caption + files[]) and must not
-        # be dropped just because Slack sets subtype.
+        # 忽略我们不作为聊天处理的bot流量和平台子类型。
+        # file_share 是用户上传(可选标题+文件[]
+        # ),不能仅仅因为Slacksets子类型而丢弃。
         subtype = event.get("subtype")
         if event.get("bot_id") or (subtype and subtype not in _SLACK_ACCEPTED_MESSAGE_SUBTYPES):
             return
@@ -418,8 +418,8 @@ class SlackChannel(Channel):
         text = event.get("text", "").strip()
         if event.get("type") == "app_mention":
             text = _strip_leading_slack_bot_mention(text, self._bot_user_id)
-        # Decode after mention stripping: a real mention is a raw <@...>, while
-        # a user-typed "<@...>" arrives as &lt;@...&gt; and must stay text.
+        # 提及剥离后解码: 真正的引用是生的 QQ... >, 而用户键入的 “
+        # QQ...>” 则以 &lt; @... & gt; 的形式到达， 必须保留文本。
         text = _unescape_slack_text(text)
         files = self._extract_inbound_files(event)
         if not text and not files:
@@ -442,8 +442,8 @@ class SlackChannel(Channel):
                     logger.info("[Slack] main loop stopped before channel connection bind could be scheduled")
             return
 
-        # Check allowed users after connect-code handling so browser-initiated
-        # binding can bootstrap a new external identity.
+        # 连接码处理后检查允许的用户， 因此浏
+        # 览器启动绑定可以拖住一个新的外部身份。
         if self._allowed_users is not None and user_id not in self._allowed_users:
             logger.debug("Ignoring message from non-allowed user: %s", user_id)
             return
@@ -456,9 +456,9 @@ class SlackChannel(Channel):
         else:
             msg_type = InboundMessageType.CHAT
 
-        # topic_id: use thread_ts as the topic identifier.
-        # For threaded messages, thread_ts is the root message ts (shared topic).
-        # For non-threaded messages, thread_ts is the message's own ts (new topic).
+        # topic_id:使用 thread_ts 作为专题标识。
+        # 对于线性消息， thread_ts 是根信息 ts(共享话题).
+        # 对于非被打字的訊息， thread_ts 是信息本身的 ts (新话题).
         inbound = self._make_inbound(
             chat_id=channel_id,
             user_id=user_id,
@@ -467,7 +467,7 @@ class SlackChannel(Channel):
             thread_ts=thread_ts,
             files=files,
             metadata={
-                # team_id is already resolved (payload team_id/team, else event team) by the caller.
+                # team_id 已经由呼叫者解决请求数据 team_id /team,其他事件组).
                 "team_id": team_id,
                 "message_id": event.get("ts"),
                 "client_msg_id": event.get("client_msg_id"),
@@ -479,14 +479,14 @@ class SlackChannel(Channel):
             reservation = self._reserve_inbound(inbound)
             if reservation is None:
                 return
-            # Acknowledge with an eyes reaction
+            # 以眼睛的视力来识别
             self._add_reaction(channel_id, event.get("ts", thread_ts), "eyes")
-            # Send "running" reply first (fire-and-forget from SDK thread)
+            # 先发送"跑"回执(从 SDK 起火-并被遗忘) 会话。
             self._send_running_reply(channel_id, thread_ts)
             try:
                 if self._connection_repo is None:
-                    # Reservation bounds callbacks scheduled from the SDK
-                    # thread; no coroutine/Future waits for queue capacity.
+                    # 预定的回调 SDK 会话。
+                    # 没有预留/未来等待排队能力。
                     self._loop.call_soon_threadsafe(self._commit_reserved_inbound, reservation, inbound)
                 else:
                     scheduled = self._submit_threadsafe_coroutine(
@@ -572,7 +572,7 @@ class SlackChannel(Channel):
                 continue
 
             if content is None:
-                # Stream aborted for size; encoding refusals raise above.
+                # 流因大小而中止。 编码拒绝值上升至以上。
                 unavailable.append(f"{filename} (exceeds the download limit)")
                 continue
 
@@ -692,7 +692,7 @@ class SlackChannel(Channel):
                     "filename": filename,
                     "mime_type": mime_type,
                     "size": cls._file_size(raw.get("size")),
-                    # Private URL only — Authorization is attached in receive_file.
+                    # 私人 URL ——授权附于 receive_file.
                     "url_private_download": download_url.strip(),
                 }
             )

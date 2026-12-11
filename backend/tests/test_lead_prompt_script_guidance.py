@@ -59,20 +59,20 @@ def test_prompt_drops_script_guidance_without_bash(render):
     assert SCRIPT_GUIDANCE not in prompt
     assert "inside generated scripts" not in prompt
     assert NO_BASH_GUIDANCE in prompt
-    # The rest of the workspace section is unchanged.
+    # 其余的工作空间部分没有变化。
     assert "Treat `/mnt/user-data/workspace` as your default current working directory" in prompt
     assert "Final deliverables must be copied to `/mnt/user-data/outputs`" in prompt
 
 
 def test_prompt_defaults_to_the_script_guidance(render):
-    # Callers that do not pass bash_available keep today's prompt.
+    # 拨打不通 bash_available 的呼号保持了今天的快。
     assert render() == render(bash_available=True)
 
 
 @pytest.mark.parametrize("max_concurrent", [1, 3])
 def test_subagent_section_agrees_with_the_lead_about_bash(render, max_concurrent):
-    # Host bash allowed, so the registry offers the bash subagent, but the lead's own tools lack bash
-    # (for example a custom agent's tool_groups); the bash subagent inherits those groups.
+    # 故注册处提供子智能体， 但领导自己的工具缺乏(例如习惯智能体'
+    # s tool_groups ); 狂欢子智能体继承了这些团体。
     config = _app_config(allow_host_bash=True)
 
     with_bash = render(config, subagent_enabled=True, max_concurrent_subagents=max_concurrent, bash_available=True)
@@ -88,14 +88,14 @@ def test_subagent_section_agrees_with_the_lead_about_bash(render, max_concurrent
     assert "Run a routine test, build, or git command" not in without_bash
     assert "Bash subagent" not in without_bash
     assert NO_BASH_ROUTINE_EXAMPLE in without_bash
-    # The sandbox provider is not the cause here, so the hint must not send the operator to another one.
+    # 此处的沙箱提供方不是原因，因此提示不能将操作员送到另一个。
     assert "- **bash**: Not available in this run: no `bash` tool is bound for this agent, and a bash subagent is limited to the same tools. Use the direct file/web tools." in without_bash
     assert "AioSandboxProvider" not in without_bash
 
 
 @pytest.mark.parametrize("max_concurrent", [1, 3])
 def test_subagent_examples_drop_shell_work_when_host_bash_is_off(render, max_concurrent):
-    # The default local sandbox: the registry drops the bash subagent and the lead binds no bash.
+    # 默认本地沙箱: 注册会丢掉出击子智能体， 而铅会绑住没有击出。
     prompt = render(_app_config(allow_host_bash=False), subagent_enabled=True, max_concurrent_subagents=max_concurrent, bash_available=False)
 
     assert "- **bash**:" not in prompt
@@ -106,7 +106,7 @@ def test_subagent_examples_drop_shell_work_when_host_bash_is_off(render, max_con
 
 @pytest.mark.parametrize("max_concurrent", [1, 3])
 def test_subagent_examples_do_not_name_a_bash_subagent_that_is_not_offered(render, max_concurrent):
-    # A custom agent may bind bash itself while its allowed_subagents leave the bash subagent out.
+    # 习惯智能体可能束缚自己而其 allowed_subagents 则会将子智能体打出。
     prompt = render(_app_config(allow_host_bash=True), subagent_enabled=True, max_concurrent_subagents=max_concurrent, allowed_subagents=["general-purpose"], bash_available=True)
 
     assert "- **bash**:" not in prompt
@@ -142,7 +142,7 @@ def test_has_bash_tool_matches_the_bash_tool_by_exact_name():
     [
         (["read_file", "write_file", "bash"], False, True),
         (["read_file", "write_file"], False, False),
-        # Authorization removes bash after the tools are loaded: the prompt follows the authorized set.
+        # 工具装入后， 授权会删除 bash: 提示会跟随授权的集。
         (["read_file", "write_file", "bash"], True, False),
     ],
 )

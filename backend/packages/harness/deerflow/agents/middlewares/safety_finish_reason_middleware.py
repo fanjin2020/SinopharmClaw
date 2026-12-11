@@ -81,9 +81,9 @@ _USER_FACING_MESSAGE = (
     "or ask for a narrower output."
 )
 
-# Used when the safety termination produced no tool calls *and* no content:
-# the message is rewritten only so it is not persisted empty (see #4393), so
-# it must not claim any tool calls were suppressed.
+# 当安全终止时使用，编号工具调用 *和* 无内容:
+# 信息被改写，以免它被空地坚持(见#4393)
+# ,因此它决不能声称任何工具调用被压制。
 _USER_FACING_EMPTY_MESSAGE = "The model provider stopped this response with a safety-related signal ({reason_field}={reason_value!r}, detector={detector!r}) and returned no content. Please rephrase your request or start a new conversation."
 
 
@@ -102,7 +102,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
 
     def __init__(self, detectors: list[SafetyTerminationDetector] | None = None) -> None:
         super().__init__()
-        # Copy so caller mutations after construction don't leak into us.
+        # 复制了这些调用器的突变之后建筑不会泄露给我们。
         self._detectors: list[SafetyTerminationDetector] = list(detectors) if detectors else default_detectors()
 
     def release_policy_parameters(self) -> dict[str, object]:
@@ -113,7 +113,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
             for field_name in ("_finish_reasons", "_stop_reasons"):
                 value = getattr(detector, field_name, None)
                 if value is not None:
-                    # frozenset is not JSON-serialisable; project to a sorted list.
+                    # 已冻结的集不是 JSON - 可序列化。 工程为排序列表。
                     parameters[field_name.removeprefix("_")] = sorted(value)
             descriptor: dict[str, object] = {
                 "class": f"{detector_type.__module__}.{detector_type.__qualname__}",
@@ -154,7 +154,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
             detectors.append(detector)
         return cls(detectors=detectors)
 
-    # ----- detection -------------------------------------------------------
+    # ----- 检测 -----
 
     def _detect(self, message: AIMessage) -> SafetyTermination | None:
         for detector in self._detectors:
@@ -167,7 +167,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
                 return hit
         return None
 
-    # ----- message rewriting ----------------------------------------------
+    # -- -- -- 信息重写 -- -- -- —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— ——
 
     @staticmethod
     def _append_user_message(content: object, text: str) -> str | list:
@@ -200,21 +200,21 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
         )
         new_content = self._append_user_message(message.content, explanation)
 
-        # clone_ai_message_with_tool_calls handles structured tool_calls,
-        # raw additional_kwargs.tool_calls, function_call, and provider
-        # tool-call content blocks in one shot.
-        # It only rewrites finish_reason when the old value was "tool_calls",
-        # which is not our case — content_filter / refusal / SAFETY stay put
-        # so downstream SSE / converters keep seeing the real provider reason.
-        # Invalid calls must also be suppressed: the shared helper otherwise
-        # retains their native content blocks for dangling-call recovery.
+        # clone_ai_message_with_tool_calls 手柄结构
+        # tool_calls,生 additional_kwargs.
+        # tool_calls, function_call,和提供方工具调用内容块在一镜头。
+        # 只能重写 finish_reason 旧值为 "tool_calls",
+        # 这与我们的情况不同 -- content_filter /拒绝/
+        # SAFETY 别动下游 SSE / 转换器不断看到真实提供方理由说得没错
+        # 无效的呼叫也必须被压制:否则共享帮
+        # 助者保留其本地内容块来进行调用恢复。
         source = message.model_copy(update={"invalid_tool_calls": []})
         cleared = clone_ai_message_with_tool_calls(source, [], content=new_content)
 
-        # Re-clone additional_kwargs so we don't accidentally mutate the
-        # dict returned by clone_ai_message_with_tool_calls (which already
-        # made a shallow copy, but downstream model_copy still references
-        # it). Then stamp the observability record.
+        # 重加负载 additional_kwargs 所以我们不
+        # 会不小心变异的诏书返回
+        # clone_ai_message_with_tool_calls (已经做了一个浅的复制，
+        # 但是) 下游 model_copy 故你应当记取教诲。
         kwargs = dict(getattr(cleared, "additional_kwargs", None) or {})
         kwargs["safety_termination"] = {
             "detector": termination.detector,
@@ -226,7 +226,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
         }
         return cleared.model_copy(update={"additional_kwargs": kwargs})
 
-    # ----- observability ---------------------------------------------------
+    # ----- 可观测性 -----
 
     @staticmethod
     def _build_event_payload(
@@ -351,10 +351,10 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
                 changes=changes,
             )
         except Exception:  # noqa: BLE001
-            # Audit-event persistence must never break agent execution.
+            # 审计活动的持续执行绝不能中断智能体起)。
             logger.warning("Failed to record middleware:safety_termination event", exc_info=True)
 
-    # ----- main apply ------------------------------------------------------
+    # ----- 主应用流程 -----
 
     def _prepare_intervention(self, state: AgentState, runtime: Runtime) -> _SafetyIntervention | None:
         messages = state.get("messages", [])
@@ -365,21 +365,21 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
         if not isinstance(last, AIMessage):
             return None
 
-        # Two provider-safety failure modes are worth rewriting; a safety
-        # termination that produced visible text with no tool calls is left
-        # untouched so the partial answer still reaches the user naturally.
-        #   1. tool_calls present: they may be truncated/unsafe (#3028), so
-        #      suppress them.
-        #   2. blank content and no tool_calls: an empty assistant message
-        #      that strict OpenAI-compatible providers (Moonshot/Kimi, ...)
-        #      reject on the *next* request ("message ... with role
-        #      'assistant' must not be empty", #4393), which poisons the whole
-        #      thread until a new chat is started. Backfill an explanation so
-        #      the persisted message is non-empty.
+        # 两种供应商-安全故障模式值得重写。生成
+        # 了可见文本而无工具调用的安全终止则未
+        # 受影响，因此部分答案仍然自然到达用户。
+        #   1. 现时 tool_calls:它们可能
+        #      被截断/不安全#3028,所以压制。
+        #   2. 内容为空且无 tool_calls
+        #      时，严格兼容 OpenAI 的提
+        #      供方会在下次请求拒绝该 assistant
+        #      消息（#4393）。补上说
+        #      明，避免已有会话持续被空消息阻断。
+        #      坚持的讯息是非空的。
         tool_calls = [*(last.tool_calls or []), *(last.invalid_tool_calls or [])]
-        # Keep local falsey-content normalization as a defensive guard; the
-        # shared helper also handles None from validation-skipping rewrites.
-        # The trailing strip() makes whitespace-only content blank as well.
+        # 保持局部虚假内容正常化作为防御性后卫。共享
+        # 帮助者也从验证-刷新重写中处理 None.
+        # 后缀条( ) 也使仅白空空空出。
         content_is_blank = not message_content_to_text(last.content or "").strip()
         if not tool_calls and not content_is_blank:
             return None
@@ -390,8 +390,8 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
 
         backfilled_empty = content_is_blank and not tool_calls
 
-        # Stamp stop_reason so the worker can surface this capped completion
-        # alongside loop_capped / token_capped (#4176).
+        # 印花 stop_reason,使工人可以将这个被封顶的完成与
+        # loop_capped / token_capped #4176并立。
         ctx = getattr(runtime, "context", None)
         if isinstance(ctx, dict):
             ctx["stop_reason"] = "safety_capped"
@@ -433,7 +433,7 @@ class SafetyFinishReasonMiddleware(AgentMiddleware[AgentState]):
         self._record_audit_event(intervention.termination, intervention.message, intervention.tool_calls, runtime)
         return intervention.update
 
-    # ----- hooks -----------------------------------------------------------
+    # ----- 钩子 -----
 
     @override
     def after_model(self, state: AgentState, runtime: Runtime) -> dict | None:

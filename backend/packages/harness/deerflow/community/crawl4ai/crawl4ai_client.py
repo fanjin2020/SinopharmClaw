@@ -44,11 +44,11 @@ class Crawl4AiClient:
                     content_type = resp.headers.get("content-type", "unknown")
                     return f"Error: Crawl4AI returned a non-JSON 200 response (content-type: {content_type}): {resp.text[:200]}"
 
-                # A JSON 200 that is not an object is a format error, not a
-                # success: indexing it raised "'list' object has no attribute
-                # 'get'" and the generic handler below echoed that Python text
-                # to the agent. Sibling providers (tavily's _response_objects)
-                # report a format error instead.
+                # A JSON )200不是对象是格式错误，不是成功:
+                # 将其索引为所提升的"'list'对象没有属性'get
+                # ',下面的通用处理器对文本的 Python 反射为
+                # 智能体。 Sibrby 提供方(tavily'
+                # s_response_objects)报告的格式错误代替。
                 if not isinstance(data, dict):
                     logger.error("Crawl4AI returned an unexpected payload type: %s", type(data).__name__)
                     return "Error: Crawl4AI returned an unexpected response format"

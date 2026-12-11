@@ -100,8 +100,8 @@ def test_stop_idle_checker_rejects_live_thread_after_timeout() -> None:
     [
         ("deerflow.community.aio_sandbox.aio_sandbox_provider", "AioSandboxProvider"),
         ("deerflow.community.boxlite.provider", "BoxliteProvider"),
-        # Tenki separates the permanent admission fence from cleanup completion;
-        # test_tenki_lifecycle exercises its retry through the real constructor.
+        # Tengi将永久录取围栏与清理完成分开;
+        # test_tenki_lifecycle 通过真正的构造器进行重试。
         ("deerflow.community.opensandbox.provider", "OpenSandboxProvider"),
     ],
 )

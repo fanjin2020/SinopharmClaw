@@ -38,7 +38,7 @@ def _listen_directives(conf: str) -> list[str]:
     return re.findall(r"^\s*listen\s+([^;]+);", conf, re.M)
 
 
-# ── Launch commands ─────────────────────────────────────────────────────────
+# 发射命令 QQ
 
 
 @pytest.mark.parametrize("path", [SERVE_SH, BACKEND_MAKEFILE], ids=["serve.sh", "backend-Makefile"])
@@ -158,7 +158,7 @@ def _simulate_windows_locale(monkeypatch) -> None:
     native_run = subprocess.run
 
     def run_with_windows_locale(*args, **kwargs):
-        # Exercise real byte decoding even on UTF-8 POSIX hosts.
+        # 甚至在 UTF - POSIX 主机上进行活字节解码。
         if kwargs.get("text"):
             kwargs.setdefault("encoding", "cp1252")
         return native_run(*args, **kwargs)
@@ -185,7 +185,7 @@ def git_bash_layout(tmp_path: Path, monkeypatch, request: pytest.FixtureRequest)
 
 
 def _write_cygpath_stubs(directory: Path, body: str) -> None:
-    # POSIX Bash resolves the bare name; the .exe also models the old lookup.
+    # POSIX Bash解决了赤名;.exe也模拟了旧的取景。
     for name in ("cygpath", "cygpath.exe"):
         path = directory / name
         path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
@@ -273,12 +273,12 @@ def test_bind_host_renders_a_config_listening_there(checkout: Path, bind_host: s
     content = rendered.read_text(encoding="utf-8")
     assert _listen_directives(content) == expected
 
-    # Only the listen directives change.
+    # 只有听指令会改变
     def without_listen(text: str) -> list[str]:
         return [line for line in text.splitlines() if not line.strip().startswith("listen ")]
 
     assert without_listen(content) == without_listen(NGINX_LOCAL_CONF.read_text(encoding="utf-8"))
-    # serve.sh's stop_all finds the running master through the tracked config's pid file.
+    # serve.sh ' stop_all 通过有轨可循的配置的pid文件找到运行中的主机。
     pid_directive = re.compile(r"^\s*pid\s+[^;]+;", re.M)
     assert pid_directive.findall(content) == pid_directive.findall(NGINX_LOCAL_CONF.read_text(encoding="utf-8")) != []
 
@@ -289,13 +289,13 @@ def test_bind_host_renders_a_config_listening_there(checkout: Path, bind_host: s
         "0.0.0.0; return 200",
         "a b",
         "$(id)",
-        # nginx accepts these and binds an address the operator did not write:
-        # "0" resolves to 0.0.0.0, "1.2.3" to 1.2.0.3, "010.0.0.1" to 10.0.0.1.
+        # nginx 接受这些并绑定一个操作员没有写的地址:
+        # "0"解决为0.0.0.0,"1.2.3"解决为1.2.0.3,"010.0.0.1"解决为10.0.0.1.
         "0",
         "1.2.3",
         "010.0.0.1",
-        # nginx fails on these at startup ("host not found", "invalid IPv6
-        # address"), after serve.sh has already stopped the running stack.
+        # nginx在启动时("host not found","invalid
+        # IPv6 地址")这些失败，在 serve.sh 已经停止运行堆栈之后。
         "256.1.1.1",
         "1.2.3.4.5",
         "-foo",
@@ -318,8 +318,8 @@ def test_bind_host_renders_a_config_listening_there(checkout: Path, bind_host: s
         "::ffff:192.0.2",
         ":1",
         "1:",
-        # Every validator must see the whole value, not just its first line:
-        # a second line would become extra listen parameters.
+        # 每个验证员必须看到整个值，而不只是它的第一行:
+        # 第二行将成为额外的听取参数。
         "localhost\nbad",
         "localhost\n",
         "localhost\r",

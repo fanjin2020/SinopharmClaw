@@ -145,7 +145,7 @@ async def test_configured_command_timeout_ends_stalled_command(monkeypatch) -> N
 
     bootstrap_schema = AsyncMock()
 
-    # Patch one key: patch.dict restores all of sys.modules and races with background imports.
+    # 补丁一键: patch.dict 恢复所有 sys.modules 和有背景导入的种族。
     monkeypatch.setitem(sys.modules, "asyncpg", ModuleType("asyncpg"))
     with (
         patch.object(engine_mod, "create_async_engine", side_effect=_create_engine),
@@ -294,7 +294,7 @@ async def test_init_engine_postgres_retries_a_wrapped_missing_database_error(mon
 
 
 def _cyclic_chain() -> BaseException:
-    # The classifier must terminate on a chain that loops back on itself.
+    # 分类器必须在一个循环回回的链上终止。
     error = _PostgresError("42703", 'column "updated_at" does not exist')
     wrapper = RuntimeError("bootstrap failed")
     wrapper.__cause__ = error
@@ -315,9 +315,9 @@ def _cyclic_chain() -> BaseException:
     ],
 )
 async def test_init_engine_postgres_reraises_other_does_not_exist_errors(monkeypatch, error) -> None:
-    # Postgres words all of these "does not exist". Only a missing database
-    # may trigger CREATE DATABASE; anything else must surface unchanged
-    # instead of as "already exists" or "permission denied to create database".
+    # Postgres words 中所有这些"不存在",只有缺失的
+    # 数据库才能触发 CREATE DATABASE;其他任何东西都必
+    # 须不改变地浮出水面，而不是"已经存在"或"不允许创建数据库".
     url = "postgresql+asyncpg://user:password@localhost/deerflow"
     engine = MagicMock()
     engine.dispose = AsyncMock()

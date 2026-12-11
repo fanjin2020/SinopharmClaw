@@ -29,7 +29,7 @@ def build_server_params(server_name: str, config: McpServerConfig) -> dict[str, 
         params["args"] = config.args
         if config.cwd:
             params["cwd"] = config.cwd
-        # Add environment variables if present
+        # 如果存在环境变量， 则添加环境变量
         if config.env:
             params["env"] = config.env
     elif transport_type in ("sse", "http"):
@@ -40,15 +40,15 @@ def build_server_params(server_name: str, config: McpServerConfig) -> dict[str, 
             from deerflow.mcp.personal_network import personal_httpx_client_factory
 
             params["httpx_client_factory"] = personal_httpx_client_factory
-        # Add headers if present
+        # 如果有信头， 则添加信头
         if config.headers:
-            # A statically configured value the transport would refuse gets the
-            # same treatment as a request-scoped one: h11 renders the full
-            # value into its exception on a line break or surrounding
-            # whitespace, which reaches the model through
-            # ToolErrorHandlingMiddleware. These values are API keys often
-            # enough to be worth refusing here, where build_servers_config
-            # already drops just this server and logs the reason.
+            # 静态配置的值传输将拒绝得到与请求范围相
+            # 同的处理: h11 将全部值变成在换行
+            # 或周围白空的例外，通过此值到达模型
+            # ToolErrorHandlingMiddleware。
+            # 这些值是 API 经常键
+            # 足够值得在这里拒绝， 在那里 build_servers_config
+            # 已经掉下来了这个服务器， 并记录原因。
             for header_name, header_value in config.headers.items():
                 reason = illegal_header_value_reason(header_value)
                 if reason is not None:

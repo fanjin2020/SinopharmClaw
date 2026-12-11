@@ -1,101 +1,101 @@
-# DeerFlow Helm chart values
+# DeerFlow Helm 图表值
 #
-# Copy to my-values.yaml, edit, and install with:
+# 复制到 my-values.yaml,编辑，并安装有:
 #   helm install deer-flow deploy/helm/deer-flow -n deer-flow --create-namespace -f my-values.yaml
 
-# -- Target namespace (also used as the K8s sandbox namespace for provisioner-spawned Pods).
+# --目标命名空间(也用作提供生相波德的K8s沙箱命名空间).
 namespace: deer-flow
 
-# -- Image registry & tag for the three DeerFlow images you build+push.
-#    Required: set `registry` to your registry (e.g. ghcr.io/yourorg).
+# -- 图像注册和标签， 用于您构建的三 DeerFlow 图像 + push。
+#    规定: 设置 `registry` 到您的登记 e.g. ghcr.io /yourorg。
 image:
-  registry: ""              # REQUIRED, e.g. ghcr.io/yourorg
+  registry: ""              # REQUIRED, e.g. ghcr.io /yourorg. 维基文库中相关的原始文献: 维基语录链接:名人名言 - 文学作品 - 谚语 - 谚语 - 电影对白 - 电影对白 - 主题 - 主题 - 分类
   tag: "latest"
   pullPolicy: IfNotPresent
-  # -- Existing image pull secrets, e.g. [{ name: regcred }]
+  # - 现有图像拉出秘密， e.g. [{名称: regcred}]
   pullSecrets: []
 
-  # Image names match what .github/workflows/container.yaml publishes on GHCR
-  # as ${repository}-<name> (e.g. ghcr.io/<owner>/deer-flow-backend). Set
-  # `registry` to the owner prefix (e.g. ghcr.io/<owner>) and `tag` to consume
-  # the published images.
+  # 图像名称匹配什么。 github/workflows/container.yaml 出版时
+  # 间: GHCR 作为 ${repository}- < 名称 > (e.g. ghcr.io/
+  # < 所有人>/deer-flow-backend设置 `registry` 改为所有者
+  # 前缀( E)e.g. ghcr.io/ < 所有人> )和 `tag` 以消耗已公布的图像。
   gatewayImage: deer-flow-backend
   frontendImage: deer-flow-frontend
   provisionerImage: deer-flow-provisioner
 
-# -- Gateway (backend) deployment.
+# -网关 (后端)部署。
 gateway:
-  # Replica count. 1 is the conservative default; >1 is supported for the web
-  # and API path once the prerequisites below hold, all of which this chart
-  # sets in `config` by default: Postgres (`database` + `checkpointer`),
-  # `run_events.backend: db`, `run_ownership.heartbeat_enabled: true` and the
-  # Redis stream bridge (sandbox ownership leases are inferred from it). The
-  # chart also exports DEER_FLOW_MULTI_INSTANCE=true when replicas > 1 so the
-  # Gateway's startup gate enforces those prerequisites instead of staying
-  # inert (its worker count only sees one Pod). IM channels follow
-  # `channels.leader_lease` in `config` (default `auto`, on with replicas > 1):
-  # one Pod holds each platform connection and another takes over when it
-  # dies; the startup gate refuses `enabled: false` while channels are enabled
-  # (see the chart README). Still single-instance: the WeChat QR login and
-  # browser tools.
-  # Multi-node clusters also need `persistence.home.accessMode: ReadWriteMany`,
-  # and `agent_storage.backend: db` keeps custom agents visible on every Pod.
-  # Memory stays on that shared volume, but DeerMem's SQLite retrieval index is
-  # Pod-local (`memory.backend_config.retrieval_index_path` in `config`, on an
-  # emptyDir at /var/lib/deerflow/memory-index); keep that line when you
-  # override `config`, or the Gateway warns at startup and every Pod shares one
-  # WAL database over the network filesystem.
-  # Scheduler multi_instance recovery is safe only when its config
-  # prerequisites are met; max_concurrent_runs is shared across Pods then.
+  # 复制计数。 1 是保守的默认。在以下先决条件存在后，支持网络和 API 路径的为
+  # > 1,所有这些图默认都设定在 `config` 中:Postgres
+  # `database` + `checkpointer`, `run_events.backend: db`,
+  # `run_ownership.heartbeat_enabled: true`
+  # 和 Redis 流桥沙箱。 ) 从中推断出所有权租赁。
+  # 图表还显示出口 DEER_FLOW_MULTI_INSTANCE=true
+  # 当复制 > 1 时， 网关启动门执行这些先决条件，而不是呆呆(工人只看到
+  # 一个Pod)。 IM 频道随行 `channels.leader_lease`
+  # 内 `config` (默认) `auto`,并带有 > 1的复制品:
+  # 一个波德持有每个平台连接，另一个在它死后接管。
+  # 启动门拒绝 `enabled: false`,同
+  # 时频道被启用(参见图表 README. ) 仍
+  # 然单层: WeChat QR 登录和浏览器工具。
+  # 多节点集群也需要 `persistence.home.accessMode: ReadWriteMany`,
+  # 而 `agent_storage.backend: db` 则保持每波德上可见的自定义智能体。
+  # 记忆留在共享的量上，但 DeerMem 的 SQLite 检索指数是 `config`
+  # 中的Pod-local `memory.backend_config.retrieval_index_path`,
+  # 在 /var/lib/deerflow/memory-index
+  # 中的 emptyDir;当您超过 `config` 时，保
+  # 持这条线。或者网关启动时警告，每个Pod在网络文件系统中共享一个 WAL 数据库。
+  # 调度器 multi_instance 只有在满足其配置先决条件时，恢
+  # 复才安全。 max_concurrent_runs 在波兹各处共享。
   replicas: 1
-  # Explicit multi-instance declaration (boolean). Leave unset (null) to derive
-  # it from `replicas` above. Set `true` before scaling the gateway with
-  # `kubectl scale` or an HPA: those change the replica count without a Helm
-  # upgrade, so the derived DEER_FLOW_MULTI_INSTANCE, the PodDisruptionBudget
-  # and the required shared AUTH_JWT_SECRET would otherwise keep their
-  # single-replica rendering. Note the PodDisruptionBudget (minAvailable: 1)
-  # is rendered as soon as this is true: until the scale-up actually happens
-  # it blocks voluntary evictions and node drains of the single Pod. Set
+  # 明确多事件声明( 布尔)。 留置未设定( )null)从 `replicas`
+  # 上方。设置 `true` 缩放前网关与 `kubectl scale`
+  # 或一种 HPA:这些修改复制品的计数，没有 Helm 升级，因此
+  # DEER_FLOW_MULTI_INSTANCE,该 PodDisruptionBudget
+  # 和所需共享资源 AUTH_JWT_SECRET 否则，将保留他们的
+  # 注意 PodDisruptionBudget
+  # minAvailable:1)一旦 true,即会立即提供:除非扩
+  # 大规模实际上发生，否则会阻碍单波德的自愿驱逐和节点排出。
   # podDisruptionBudget.enabled: false for that interim if you need to drain.
   multiInstance: null
-  # Rollout strategy. Surge-then-drain keeps one Pod serving while a peer
-  # starts; with run-ownership heartbeats the new Pod leaves the old Pod's live
-  # runs alone (their leases keep renewing) while the old Pod drains them.
+  # 推出策略。 冲锋时雨在同伴开始时会让一个Pod服务。
+  # 随着跑出所有权的心跳，新Pod会让老Pod的活跑(
+  # 他们的租约会续发),而老Pod则会把他们排出水去。
   strategy:
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
       maxUnavailable: 0
-  # PodDisruptionBudget, rendered only for a multi-instance gateway (replicas
-  # > 1 or multiInstance: true; a budget of 1 on a single replica would block
-  # node drains). minAvailable is an integer or a percentage string such as
-  # "50%" (quoted; a plain `int` cast would turn it into 0) and falls back to
-  # 1 when unset. 0 and "0%" fail the render -- a zero budget protects
-  # nothing -- so disable the budget instead.
+  # PodDisruptionBudget,只用于多层网关(复制 >
+  # 1或 multiInstance: true;单层复制上1个
+  # 预算会阻断节点排出。 minAvailable 是一个整数或百分
+  # 比串，如"50%"(引出。平地 `int` 将变成"0"),当
+  # 未定值时会回落到1 -- -- 0和"0%" -- 零预算保护。
+  # 没什么，所以不要预算。
   podDisruptionBudget:
     enabled: true
     minAvailable: 1
-  # uvicorn --timeout-graceful-shutdown (seconds): how long open HTTP
-  # connections (long SSE streams included) may hold up lifespan shutdown
-  # after SIGTERM before uvicorn closes them. Without a bound one idle SSE
-  # client can push the whole shutdown past the grace period into SIGKILL.
-  # 0 closes open connections immediately on SIGTERM.
+  # 乌维克 --timeout-graceful-shutdown
+  # (秒):开放多久 HTTP 连接( 长) SSE 包括流)
+  # 可能使寿命在 SIGTERM 乌维克兰关闭之前，没有束缚的闲置
+  # SSE 客户端可以将整个关闭时间从宽度推到 SIGKILL.
+  # 0 立即关闭打开的连接 SIGTERM。
   uvicornGracefulShutdownSeconds: 10
-  # Pod termination grace period (seconds). MUST exceed the Gateway's graceful
-  # shutdown work: preStopSleepSeconds + uvicornGracefulShutdownSeconds + the
-  # lifespan's worst case (five 5s-bounded hooks: trash sweep, notification
-  # worker, channel service, browser sessions, MCP session pool; the 1s
-  # retrieval-warm wait; the 5s run drain; the memory queue drain,
-  # memory.shutdown_flush_timeout_seconds, default 30s -- about 61s) + buffer.
-  # backend/tests/_gateway_shutdown_budget.py pins the arithmetic. K8s defaults
-  # to 30s, which SIGKILLs the memory drain mid-flight and silently re-introduces
-  # the memory loss that shutdown_flush is fixing. Raise this when you raise the
-  # memory timeout. See gateway-deployment.yaml + README "Graceful shutdown".
+  # Pod终止宽限期(秒). MUST 超过网关's 平滑关闭工作单位:
+  # preStopSleepSeconds +
+  # uvicornGracefulShutdownSeconds + 寿命最差的情况(5个5
+  # 分的钩子:垃圾清理、通知工作人员、频道服务、浏览器会议， MCP 会
+  # 话池。 1s 检索- 温暖等。 5s 运行排出。 记忆排队排出排出,
+  # memory.shutdown_flush_timeout_seconds,默认为30s-约61s)+缓冲。
+  # 后端/测试/_gateway_shutdown_budget.py 将算术钉入。
+  # K8s 默认为 30s, 由 SIGKILLL 默认为 30s 记忆中空排出静静地重
+  # 新引入记忆损失 shutdown_flush 正在修复。当你提高这个时， 记忆暂停。
+  # gateway-deployment.yaml + README "平滑关闭".
   terminationGracePeriodSeconds: 90
-  # preStop hook sleep (seconds) before SIGTERM, so the Service/ingress
-  # deregisters the pod and in-flight HTTP requests drain before graceful
-  # shutdown begins (which runs the memory queue drain). 0 disables the hook.
-  # Counts against terminationGracePeriodSeconds.
+  # preStop 钩子睡眠( 秒) 之前 SIGTERM,
+  # 所以服务/女招待解除了吊舱和飞行 HTTP 请求排
+  # 出前平滑关闭开始( 运行记忆队列排出。 0 禁用钩子。
+  # 计数与 terminationGracePeriodSeconds 相抵。
   preStopSleepSeconds: 5
   resources:
     requests:
@@ -105,7 +105,7 @@ gateway:
       cpu: "2"
       memory: 2Gi
 
-# -- Frontend (Next.js) deployment.
+# - 前端 Next.js 部署。
 frontend:
   replicas: 1
   resources:
@@ -116,7 +116,7 @@ frontend:
       cpu: "1"
       memory: 512Mi
 
-# -- nginx reverse-proxy deployment (preserves compose routing).
+# --正辛克-正丙克力部署(预留 Compose 通路).
 nginx:
   replicas: 1
   image:
@@ -130,54 +130,54 @@ nginx:
       cpu: 500m
       memory: 256Mi
   service:
-    # -- Service type fronting nginx. `LoadBalancer` on Docker Desktop / kind /
-    #    OrbStack routes to localhost (no Ingress controller needed). `ClusterIP`
-    #    pairs with the Ingress resource. `NodePort` exposes on a node port.
+    # --服务类型正面为nginx. `LoadBalancer` 上 Docker 桌面/类型
+    #    / OrbStack 上到 localhost 上行道(不需要入侵控制器)上行道
+    #    `ClusterIP` 上行道与入侵资源对接。 `NodePort` 上行道被一个节点端口曝光。
     type: ClusterIP
     port: 2026
     loadBalancerIP: ""
     nodePort: ""
 
-# -- Sandbox provisioner (K8s-native code execution). Creates sandbox Pods in
-#    this namespace via a ServiceAccount + RBAC.
+# -- 沙箱提供器(K8s-内地代码执行). 透過 a
+#    ServiceAccount + RBAC 创建沙箱名空间中的波兹。
 provisioner:
   enabled: true
-  # The gateway authenticates to the provisioner with PROVISIONER_API_KEY,
-  # which the chart generates into the `<release>-app` Secret (see
-  # existingAppSecret) and injects into both Pods; `config.sandbox` below
-  # references it as `provisioner_api_key: $PROVISIONER_API_KEY`. The
-  # provisioner rejects every /api/* request without a matching key. With
-  # `enabled: false` the gateway takes PROVISIONER_API_KEY from `secrets` /
-  # `existingSecret` when you supply one (external provisioner); otherwise
-  # its start command defaults the variable to "", so the default `config`
-  # below still loads even when a user-managed Secret lacks the key.
-  # Replica count. 1 is the conservative default, matching the gateway; >1 is
-  # safe as the provisioner stands: it keeps no state of its own between
-  # requests -- the sandbox Pods and Services it labels (`app=deer-flow-sandbox`,
-  # `sandbox-id`) are the only registry, every handler reads them back from
-  # the API server, and create tolerates the 409 AlreadyExists a concurrent
-  # creator on another replica produces (the race several gateway Pods already
-  # run against one provisioner). NodePorts are allocated by the API server,
-  # never by the provisioner. The `provisioner` Service spreads requests over
-  # every replica, so with 1 replica this is the last single point of failure
-  # in a multi-replica gateway deployment: while its Pod restarts or its node
-  # drains no sandbox can be created or discovered. Scaling it changes nothing
-  # else in the chart, so there is no multiInstance switch here.
+  # 提供方网关用 PROVISIONER_API_KEY 认证，图中生成到
+  # `<release>-app` 密文(见 existingAppSecret
+  # ),并注入了两个波德。 `config.sandbox` 下面将其引用
+  # 为 `provisioner_api_key: $PROVISIONER_API_KEY`.
+  # 提供方拒绝每个 /api/ * 没有匹配密钥的请求。
+  # `enabled: false` 编号网关带 PROVISIONER_API_KEY
+  # 从 `secrets` / `existingSecret`
+  # 当您提供一个( 外部提供方) 时。 否则它的启动命令默认变量为“ ”,
+  # 所以默认值 `config` 下方仍然装入，即使用户管理的秘密缺少密钥。
+  # 复制计数。 1 是保守的默认值， 匹配网关。 > 1 安全， 如提供
+  # 方所言: 它在请求之间没有保持自己的状态 -- -- e 沙箱标注的
+  # 纸币和服务(`app=deer-flow-sandbox`,
+  # `sandbox-id`)是唯一的注册，每个处理者从"The. API 服
+  # 务器，并创建可容忍 409 AlreadyExists a 同时发生
+  # 另一复制品上的创作者生产(数个竞技网关Pods已经运行在一提
+  # 供商的比赛中) NodePorts 由 API 服务器分配，
+  # 从不由提供商分配。 `provisioner` 服务将请求
+  # 分散到每一份复制品上，因此，有1个复制品，这是多提供商网关部
+  # 署中最后一个失败点:而它的Pod重启或节点则会被分配到其中。
+  # 排水管沙箱可以创建或发现。缩放它不会改变图表中的其他任
+  # 何内容，所以这里没有 multiInstance 开关。
   replicas: 1
-  # Rollout strategy. Surge-then-drain keeps one Pod answering sandbox calls
-  # while a peer starts; a replica has nothing to hand over beyond its
-  # in-flight requests, so the default termination grace period is enough.
+  # 推出策略。 Surge-then-draiin在对等点
+  # 启动时会保持一个Pod接通电话沙箱。复制件除了飞行中的
+  # 请求外没有什么可以交出的，所以默认终止宽限期就足够了。
   strategy:
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
       maxUnavailable: 0
-  # PodDisruptionBudget, rendered only for replicas > 1 (a budget of 1 on a
-  # single replica would block node drains). minAvailable is an integer or a
-  # percentage string such as "50%" and falls back to 1 when unset; 0 and
-  # "0%" fail the render -- a zero budget protects nothing -- so disable the
-  # budget instead. Scaling with `kubectl scale` instead of `replicas` leaves
-  # the budget unrendered.
+  # PodDisruptionBudget,只为复制件 > 1所制造(单
+  # 复制件上的预算为1所将阻断节点排出). minAvailable 是一
+  # 个整数或百分比串，如"50%"等，在未设定时会倒回到1; 0和"0%
+  # "未能渲染 -- -- 零预算保护不了任何东西 -- -- 因此将预算
+  # 禁用 `kubectl scale` 而不是 `replicas`。
+  # 预算未交。
   podDisruptionBudget:
     enabled: true
     minAvailable: 1
@@ -188,44 +188,44 @@ provisioner:
     limits:
       cpu: 500m
       memory: 512Mi
-  # -- AIO-compatible sandbox container image used for sandbox Pods.
+  # -- AIO -相容沙箱用于沙箱波兹的容器图像。
   sandboxImage: "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest"
-  # -- Service type for per-sandbox Services. `ClusterIP` (default) exposes
-  #    sandboxes only inside the cluster via Service DNS - correct for the
-  #    in-cluster gateway and avoids binding the code-execution surface on
-  #    every node's interfaces. `NodePort` is the Docker-Compose/hybrid escape
-  #    hatch (used when the gateway is not in K8s); pair with `nodeHost`.
+  # - 每盒服务的服务类型。 `ClusterIP` (默
+  #    认)曝光沙箱仅通过 Service 在集群内 DNS
+  #    - 分组中正确网关并避免将代码执行表面绑入每个节点的
+  #    界面。 `NodePort` 即多克-成形/带状出逃
+  #    舱口(在网关不在 K8s; 与 `nodeHost`.
   sandboxServiceType: "ClusterIP"
-  # -- Host the gateway uses to reach sandbox NodePorts. Only consulted when
-  #    `sandboxServiceType: NodePort`. Empty (default) falls back to the
-  #    provisioner pod's node IP via the Kubernetes downward API, which routes
-  #    on most clusters because a NodePort is exposed on every node. Set
-  #    explicitly only when pod->node-IP traffic is blocked by your
-  #    CNI/network policy. In Docker Compose this is `host.docker.internal`.
+  # ——主机网关用于到达沙箱 NodePorts. 只有当
+  #    `sandboxServiceType: NodePort` 空(默认) 倒回
+  #    提供舱节点 IP 通过下行 Kubernetes API, 大部分
+  #    集群的路线都会因为每个节点上有一个 NodePort 被暴露出来。
+  #    设定只明确当cock->node- IP 交通被您所阻断时才设置。
+  #    CNI /网络政策，在 Docker ( Compose 中，这是 `host.docker.internal`。
   nodeHost: ""
-  # -- Sandbox container port (must match the sandboxImage's listening port).
+  # -- 沙箱集装箱口(必须和 sandboxImage 的监听口相匹配).
   sandboxPort: 8080
-  # -- Optional lark-cli init image (Pattern A). Empty (default) leaves the
-  #    sandbox without a lark-cli runtime, so an in-sandbox `lark-cli` call
-  #    fails with "command not found". When set (e.g.
-  #    `deer-flow/lark-cli-init:v1.0.65`), sandbox Pods requesting the runtime
-  #    get an init container + shared emptyDir instead of a hostPath/PVC mount.
-  #    Mirrors compose's `LARK_CLI_INIT_IMAGE`. See `docker/lark-cli-init/`.
+  # -可选的lark-cli init图像(Pattern A). 空
+  #    (默认) 离开沙箱没有了lark-cli 运行时，所以一个内放箱
+  #    `lark-cli` 的呼叫失败,"命令找不到". 设定后 e.g.
+  #    `deer-flow/lark-cli-init:v1.0.65`), 沙箱请求提供运
+  #    行时获得一个内置容器+共享 emptyDir 而不是一个 hostPath/PVC 装上
+  #    镜相 Compose 's `LARK_CLI_INIT_IMAGE`. 见 `docker/lark-cli-init/`.
   larkCliInitImage: ""
-  # -- Optional lark-cli broker image (Pattern B, issue #4338). When set, the
-  #    sandbox gets a shim + a `lark-cli-broker` sidecar that holds the
-  #    credentials, so the plaintext config/data dirs are never mounted into
-  #    the sandbox. Supersedes `larkCliInitImage` when both are set. Empty
-  #    (default) ⇒ broker off. Mirrors compose's `LARK_CLI_BROKER_IMAGE`.
-  #    See `docker/lark-cli-broker/`.
+  # ——可选的lark-cli经纪人图像(Pattern B, 第#4338期). 设
+  #    定时， 沙箱得到一个 shim + a `lark-cli-broker` 侧车服
+  #    务， 持有凭据， 因此， 平白文字的配置/数据 dirs 从未被挂入沙箱。 两种都设
+  #    置时被替换 `larkCliInitImage`。 空 (默认) Q 经纪人关闭。
+  #    Mirrers Compose `LARK_CLI_BROKER_IMAGE`。
+  #    见 `docker/lark-cli-broker/`.
   larkCliBrokerImage: ""
 
-# -- PostgreSQL database. Bundled mode (default) deploys a single-instance
-#    postgres StatefulSet; set `enabled: false` to use an external managed DB.
-#    The gateway reads DATABASE_URL from the resolved Secret and config.yaml
-#    references it as $DATABASE_URL in database.postgres_url.
+# -- PostgreSQL 数据库。 Bundled模式(默认)部署单机后置装置
+#    StatefulSet; set `enabled: false` 使用外部管理 DB.
+#    网关号从已解决的机密 DATABASE_URL 中读取， config.yaml 号从
+#    database.postgres_url 中引用它为 $DATABASE_URL.
 postgresql:
-  # -- Deploy a bundled postgres StatefulSet. Disable to use an external DB.
+  # -- 部署捆绑的邮袋 StatefulSet. 禁用外部 DB。
   enabled: true
   image:
     repository: postgres
@@ -233,11 +233,11 @@ postgresql:
   auth:
     database: deerflow
     username: deerflow
-    # -- Password auto-generated (32 chars, persisted across upgrades) when
-    #    empty. Ignored if existingSecret is set.
+    # 密码自动生成( 32个字符， 贯穿升级)。 如果
+    #    设置 existingSecret, 则忽略了。
     password: ""
-  # -- Use an existing Secret (key `database-url`, plus `postgres-password`
-  #    in bundled mode) instead of generating one. Skips Secret creation.
+  # -- 使用已存在的密钥 `database-url`, 附加
+  #    `postgres-password` 而不是生成密钥。 跳过密钥创建。
   existingSecret: ""
   primary:
     resources:
@@ -249,39 +249,39 @@ postgresql:
         memory: 1Gi
     persistence:
       enabled: true
-      storageClass: ""           # "" = cluster default
-      accessMode: ReadWriteOnce  # RWX (NFS) only needed if postgres itself is HA
+      storageClass: ""           # ""=集群默认值。
+      accessMode: ReadWriteOnce  # RWX NFS 只有在邮递服务本身是 HA 的情况下才需要
       size: 20Gi
-  # -- External postgres (used when `enabled: false`). Provide either a full
-  #    `databaseUrl` (chart wraps it into a Secret for you) or an
-  #    `existingSecret` you manage (key `database-url`).
+  # 外部邮袋(使用时为 `enabled: false`,提供全
+  #    `databaseUrl` (图将它包入机密中，供您使用)或
+  #    `existingSecret` 您管理(钥匙 `database-url` )。
   external:
-    # -- Full DSN, e.g. postgresql://user:pass@host:5432/deerflow. Chart
-    #    writes it into the Secret so it never touches the gateway env directly.
+    # 完整 DSN 形如 postgresql://user:pass@host:5432/deerflow。
+    #    Chart 将其放入 Secret，通过引用提供给网关。
     databaseUrl: ""
-    # -- Secret you manage (key `database-url`). Use this with External Secrets
+    # -- Secret you manage (key `database-url` ). 使用此功能与外部密钥
     #    / Vault / Sealed Secrets so the DSN never appears in values files.
     existingSecret: ""
 
-# -- Redis stream bridge. The gateway stores per-run SSE events in Redis Streams
-#    so live run events reach a client connected to any gateway pod (cross-pod
-#    SSE delivery + reconnect replay, PR #3191). Bundled mode (default) deploys
-#    a single-instance redis StatefulSet; set `enabled: false` to use an external
-#    managed Redis. The gateway reads DEER_FLOW_STREAM_BRIDGE_REDIS_URL from the
-#    resolved Secret; config.yaml's stream_bridge.type is `redis` by default.
+# -- Redis 溪桥。 网关每跑一次存储 SSE 事件 Redis 流出如此
+#    活泼运行事件到达连接到任意的客户端网关舱( 交叉波德) SSE 交付+重联重放，
+#    PR #3191。 组合模式( 默认) 部署单倍重置 StatefulSet;
+#    设置 `enabled: false` 用于使用外部管理 Redis。该词网
+#    关读取 DEER_FLOW_STREAM_BRIDGE_REDIS_URL 从
+#    解析后的秘密。 config.yaml 's stream_bridge.type是 `redis` 默认的。
 redis:
-  # -- Deploy a bundled redis StatefulSet. Disable to use an external Redis.
+  # -- 部署捆绑的 redis StatefulSet。 禁用外部 Redis。
   enabled: true
   image:
     repository: redis
     tag: "7-alpine"
   auth:
-    # -- Empty (default) = no auth, matching the compose deployment (ClusterIP
-    #    isolation only). Set a password to enable AUTH; the DSN becomes
+    # -- 空 (默认) = 无认证， 匹配 Compose 部署( 仅
+    #    ClusterIP 隔离)。 设置一个密码以启用 AUTH; DSN 成为。
     #    redis://:<password>@host:6379/0. Ignored if existingSecret is set.
     password: ""
-  # -- Use an existing Secret (key `redis-url`, plus `redis-password` if auth)
-  #    instead of generating one. Skips Secret creation.
+  # -- 使用已有的密钥 `redis-url`, 如果是 auth,
+  #    加上 `redis-password`, 而不是生成。 跳过密钥创建。
   existingSecret: ""
   primary:
     resources:
@@ -293,79 +293,79 @@ redis:
         memory: 512Mi
     persistence:
       enabled: true
-      storageClass: ""           # "" = cluster default
-      accessMode: ReadWriteOnce  # RWX (NFS) only needed if redis itself is HA
+      storageClass: ""           # ""=集群默认值。
+      accessMode: ReadWriteOnce  # RWX NFS 只有在重新调整本身时才需要 HA
       size: 5Gi
-  # -- External redis (used when `enabled: false`). Provide either a full
-  #    `redisUrl` (chart wraps it into a Secret for you) or an `existingSecret`
-  #    you manage (key `redis-url`).
+  # -- 外部重放( 当使用时) `enabled: false`。提供完整
+  #    数据。 `redisUrl` (图把它包入一个秘密里给你) 或一个
+  #    `existingSecret` 您管理( 键) `redis-url`).
   external:
-    # -- Full URL, e.g. redis://:pass@myredis.example:6379/0. Chart writes it
-    #    into the Secret so it never touches the gateway env directly.
+    # ——全 URL, e.g. redis: //:pass@ myredis.example:6379/0.
+    #    Chart将它写入"秘事",这样它就永远不要直接地触碰"网关"内".
     redisUrl: ""
-    # -- Secret you manage (key `redis-url`). Use with External Secrets / Vault
+    # - 你管理的秘密( 密钥) `redis-url`。使用外部密件/ 默认
     #    / Sealed Secrets so the URL never appears in values files.
     existingSecret: ""
 
-# -- Persistent volume for runtime state (.deer-flow): sqlite DB, memory,
-#    custom agents, mutable extensions_config.json, and per-thread user-data.
-#    Also mounted (PVC mode) into provisioner-spawned sandbox Pods. When
-#    disabled, Gateway runtime state uses a pod-local emptyDir instead.
+# -- 持续体积运行时状态 (. deer-flow): sqlite DB, 记忆，自
+#    定义智能体，可变异 extensions_config.json,并有每行读用户数据。
+#    也挂载 PVC 模式) 被提供生沙箱 Pods。 禁用时网关运
+#    行时状态使用一个 pock-local emptyDir 代替。
 persistence:
   home:
     enabled: true
-    storageClass: ""         # "" = cluster default
-    accessMode: ReadWriteOnce  # Use ReadWriteMany (NFS/etc.) for multi-node
+    storageClass: ""         # ""=集群默认值。
+    accessMode: ReadWriteOnce  # 用于多节点 ReadWriteMany NFS /etc.
     size: 10Gi
 
-# -- Skills library mounted at /app/skills. Default: emptyDir (skills disabled).
-#    Populate via an existing PVC or ConfigMap, or bake skills into a custom
-#    gateway image. Provisioner PVC mode references this same claim when set.
+# -- 技能库安装在 /app/skills. 默认: emptyDir (技能已禁用)。
+#    通过已有的 PVC 或减减 ConfigMap,或者将技能烘焙
+#    成习惯网关图像。 提供方 PVC 模式在设定时引用了同一索赔。
 skills:
   enabled: false
   existingClaim: ""
   configMap: ""
 
-# -- Provider/channel/search secrets injected as env vars into the gateway.
-#    Reference them from config.yaml as $VAR. Example:
+# - 提供商/渠道/搜索秘密作为env vars注入网关。
+#    将它们取自 config.yaml,作为 $VAR。
 #      secrets:
 #        OPENAI_API_KEY: "sk-..."
 #        FEISHU_APP_ID: "cli_xxx"
 #        FEISHU_APP_SECRET: "xxx"
 #        GITHUB_TOKEN: "ghp_xxx"
 secrets: {}
-# -- Use an existing Secret instead of creating one from `secrets` above.
+# - 使用现有的密件，而不是上面 `secrets` 所创建的秘密。
 existingSecret: ""
-# -- Use an existing Secret for the app secrets instead of generating
-#    `<release>-app`. It must hold BETTER_AUTH_SECRET (frontend),
-#    DEER_FLOW_INTERNAL_AUTH_TOKEN, PROVISIONER_API_KEY (the shared gateway ->
-#    sandbox-provisioner key, required while `provisioner.enabled`) and, for
-#    more than one gateway instance, AUTH_JWT_SECRET (the session-cookie
-#    signing key every Pod must share). It should also hold
-#    DEER_FLOW_CREDENTIALS_KEY (the at-rest key for stored credentials, a
-#    Fernet key); a multi-instance gateway with channel_connections enabled
-#    refuses to start without it.
+# - 使用现有的机密来获取应用程序机密，而不是生成 `<release>-app`.
+#    它必须持有 BETTER_AUTH_SECRET (前端)、
+#    DEER_FLOW_INTERNAL_AUTH_TOKEN、 PROVISIONER_API_KEY
+#    (共享网关->沙盒-提供商密钥，同时需要 `provisioner.enabled`
+#    ),并且不止一个网关实例， AUTH_JWT_SECRET (会话-曲奇)
+#    签名密钥， 每张纸必须共享。 它也应该持有
+#    DEER_FLOW_CREDENTIALS_KEY (存储的倒置
+#    键) 凭据，一个 Fernet 键。一个多功能网关与
+#    channel_connections 启用后拒绝启动。
 existingAppSecret: ""
 
-# -- Ingress in front of nginx (port 2026). nginx preserves all internal routing.
+# -- 在nginx前(2026港)出入口入内。 nginx保留了所有内部通路。
 ingress:
   enabled: true
   className: "nginx"
   host: "deer-flow.example.com"
   annotations:
-    # Allows a 100 MiB .skill archive plus multipart framing at the outer ingress.
+    # 允许在外出时使用100个 MiB.skill 存档加多段框架。
     nginx.ingress.kubernetes.io/proxy-body-size: "101m"
-    # Streams request bodies to nginx instead of spooling them at the outer ingress.
+    # 流体要求身体去吸干，而不是在外出时把它们挤出。
     nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
-    # Skill validation may perform multiple sequential LLM calls.
+    # 技能验证可以执行多个相继 LLM 调用。
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
   tls:
     enabled: false
     secretName: ""
-    # hosts: []   # defaults to [ingress.host]
+    # hosts: []   # 默认为 [ ingress.host ]
 
-# -- DeerFlow config.yaml content. Secrets MUST stay as $VAR references — never
-#    inline literal secret values here. The default enables provisioner sandbox.
+# -- DeerFlow config.yaml 内容。 secreties MUST stay
+#    as $VAR 引用——这里绝不是内含字面上的秘密值，默认可以使提供者沙箱成为提供者。
 config: |
   config_version: 63
   log_level: info
@@ -562,10 +562,10 @@ config: |
       group: bash
       use: deerflow.sandbox.tools:bash_tool
 
-# -- Initial DeerFlow extensions_config.json content (MCP servers + skill
-#    state). The Gateway copies this ConfigMap seed into its writable home
-#    volume only when no runtime file exists. With persistence enabled, API
-#    updates and the original seed survive pod replacement and Helm upgrades;
-#    remove the runtime file explicitly if a later seed should replace it.
+# 初次 DeerFlow extensions_config.json
+#    内容( A)MCP 服务器 + 技能状态。 网关复制此选项 ConfigMap
+#    种子只有在无种子时才进入可写出的主音量运行时文件已存在。在启
+#    用了持久性后， API 更新和原始种子存活吊舱替换和 Helm 升级;
+#    明确删除运行时文件，如果后期种子应该替换它。
 extensionsConfig: |
   {"mcpServers":{},"skills":{}}

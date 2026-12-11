@@ -99,14 +99,14 @@ async def update_user_account(
     user: object | None = None
     try:
         if update.system_role is not None:
-            # Single serialized column write: the last-admin count and the
-            # write share one transaction (two concurrent demotions cannot
-            # both pass), and credential writers can never race this — see
+            # 单行串行写:最后的admin计数和写作共
+            # 享 1 事务(两个同时降级都无法通过),
+            # 而证书写作者永远无法进行这种比赛——见
             # SQLiteUserRepository.update_system_role / update_user.
             user = await repository.update_system_role(str(user_id), update.system_role)
         if update.disabled is not None:
-            # Same serialization for the active-admin guard; re-enabling is
-            # always allowed.
+            # 现役守军的同名序列化。
+            # 再配制始终是允许的。
             user = await repository.set_disabled(str(user_id), update.disabled)
     except UserNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="user not found") from None

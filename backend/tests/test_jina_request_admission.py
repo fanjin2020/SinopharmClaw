@@ -423,7 +423,7 @@ async def test_closed_owner_loop_returns_reserved_permit(expired):
     assert budget._active == 0
     assert not budget._queue
 
-    # Finishing the orphan again must not decrement a granted or expired ticket.
+    # 孤儿再完成一次，不得减少已发放或过期的罚单。
     budget._finish(ticket)
     assert budget._active == 0
     async with budget.attempt(None):
@@ -727,8 +727,8 @@ async def test_redirect_cleanup_finishes_before_next_permit(monkeypatch, exit_re
         else:
             clock_offset[0] = 2.0
         await until(lambda: first.cancelling() or first.done())
-        # Let cancellation and the HTTPX exception cleanup path run while the
-        # transport close is deliberately held at the event barrier.
+        # 让取消和 HTTPX 例外清理路径运行，
+        # 同时运输关闭被故意地被扣在事件障碍上。
         for _ in range(3):
             await asyncio.sleep(0)
         assert not first.done()

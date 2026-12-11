@@ -20,10 +20,10 @@ import { useI18n } from "@/core/i18n/hooks";
 import { ChannelProviderIcon } from "./channel-provider-icon";
 
 /**
- * Connects an app whose bot links accounts with `/connect <code>` (Slack,
- * Discord, Feishu, …). The command stays on screen, copyable, until the bot
- * reports the binding or the code expires. A code is created when the dialog
- * opens and kept until it closes.
+ * 连接一个将机器人链接到 `/connect <code>`
+ * 账户的应用程序(Slack, Discord, Feishu,
+ * ...)。 命令会保留在屏幕上， 复制， 直到机器人报告
+ * 绑定或代码过期。 当对话框打开并保存到关闭时， 代码会创建。
  */
 export function ChannelBindingCodeDialog({
   provider,
@@ -70,7 +70,7 @@ function ChannelBindingCode({
     provider: provider.provider,
     alreadyConnected: provider.connection_status === "connected",
   });
-  // The server caps unused codes per app; its English detail is not shown.
+  // 服务器封盖每个应用程序未使用的代码。其英文细节没有显示。
   const tooManyCodes = error instanceof GatewayApiError && error.status === 429;
   const errorDetail =
     error instanceof GatewayApiError && !tooManyCodes ? error.rawMessage : "";

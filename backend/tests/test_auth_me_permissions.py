@@ -105,8 +105,8 @@ def client(_setup_auth):
 
     set_auth_config(AuthConfig(jwt_secret=_TEST_SECRET))
     app = create_app()
-    # No context manager: the full lifespan requires config.yaml, the auth
-    # routes work without it (the persistence engine is set up by _setup_auth).
+    # 没有上下文管理器:完整寿命需要 config.yaml,没
+    # 有它认证的路由工作(持续引擎由_setup_auth设置).
     yield TestClient(app)
 
 
@@ -125,7 +125,7 @@ def _enable_authorization(monkeypatch, provider) -> None:
     monkeypatch.setattr("app.gateway.authz._get_cached_route_provider", lambda c: provider)
 
 
-# ── Route-level wiring ────────────────────────────────────────────────────
+# 路线层接线
 
 
 def test_me_lists_all_route_permissions_when_authorization_disabled(client):
@@ -185,7 +185,7 @@ def test_auth_disabled_me_includes_default_admin_permissions(monkeypatch, _setup
     assert res.json()["permissions"] == _ALL_PERMISSIONS
 
 
-# ── Middleware-less fallback ──────────────────────────────────────────────
+# 中无软件回退 ──────────────────────────────────────────────
 
 
 def _fallback_request(user: SimpleNamespace, auth_source: str) -> SimpleNamespace:

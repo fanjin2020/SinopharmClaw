@@ -108,8 +108,8 @@ async def test_cancel_snapshot_discard_is_logged_without_changing_peer_or_retry_
     async def apply_after_ownership_check(*args, **kwargs):
         nonlocal peer
         if reclaimed:
-            # Pause at the persistence boundary after _require_control_lease(),
-            # then let another worker reclaim before the real fenced UPDATE.
+            # 在_require_control_lease之后的持久性边界
+            # 上暂停，然后让另一名工人在真正的栅栏前重新开垦 UPDATE.
             Clock.current += timedelta(seconds=6)
             await repo.claim_cancel_requests(now=Clock.current, lease_owner="peer", lease_seconds=5, limit=1)
             peer = await read_task(repo)
@@ -150,7 +150,7 @@ async def test_slow_control_call_keeps_claim_and_persists_terminal_result(task_r
     try:
         await asyncio.wait_for(driver.started.wait(), timeout=3)
         Clock.current += timedelta(seconds=4)
-        # One real heartbeat interval (5/3s), with a controlled durable clock.
+        # 一个真正的心跳间隔(5/3s),有一个可控的可耐用时钟。
         await asyncio.sleep(2)
         Clock.current += timedelta(seconds=2)
         claim = repo.claim_due_tasks if phase == "poll" else repo.claim_cancel_requests
@@ -189,8 +189,8 @@ async def test_sqlite_claims_have_one_winner_when_reads_overlap(task_repo, monke
     try:
         await asyncio.wait_for(read.wait(), timeout=3)
         second = asyncio.create_task(claim(now=Clock.current, lease_owner="second", lease_seconds=5, limit=1))
-        # Let the competitor attempt its claim while the first read is paused.
-        # Serialized cancel claims and fenced poll UPDATEs must each yield one winner.
+        # 让竞争者尝试其主张，而第一个读取被暂停。
+        # 连环取消债权和围网民意调查更新后，每个项目必须产生一名赢家。
         await asyncio.wait({second}, timeout=0.2)
         resume.set()
         a, b = await asyncio.wait_for(asyncio.gather(first, second), timeout=3)
@@ -409,11 +409,11 @@ async def test_repeated_cancellation_retains_local_owner_until_remote_cleanup(ta
         assert driver.calls == 1
         driver.finish.set()
         await asyncio.wait_for(driver.stopped.wait(), timeout=3)
-        # Wait for the existing service-owned batch handoff, not a sleep guess.
+        # 等待现有的服务拥有的批量交接，而不是睡眠猜想。
         await asyncio.wait_for(asyncio.gather(*service._compensation_tasks), timeout=3)
         assert (await read_task(repo))["status"] == "working"
         assert service._active_control_calls == set()
-        # Once cleanup really completes, ordinary recovery can resume.
+        # 一旦清理工作真正完成，普通的恢复工作就可以恢复。
         monkeypatch.setattr(driver, "get_status", SlowDriver.get_status.__get__(driver))
         await asyncio.wait_for(service.run_once(now=Clock.current), timeout=3)
         assert (await read_task(repo))["status"] == ("completed" if phase == "poll" else "cancelled")
@@ -509,8 +509,8 @@ async def test_uncertain_renewal_cleanup_hands_off_without_stalling_other_tasks(
         await asyncio.wait_for(asyncio.shield(cycle), timeout=0.5)
         assert driver.stopped.is_set() == (uncooperative_child == "renewal")
         assert (await read_task(repo))["status"] == "working"
-        # A draining renewal still owns its local slot, even after its old
-        # durable lease becomes eligible for recovery.
+        # 排水的续约仍然拥有当地的时间档，即
+        # 使在其旧的可持久租约有资格收回之后。
         Clock.current += timedelta(seconds=6)
         await create_working(repo, "task-2", driver_name="healthy")
         healthy = SlowDriver()
@@ -579,7 +579,7 @@ async def test_missing_connection_cancel_does_not_persist_after_local_ownership_
     apply = repo.apply_cancel_snapshot
 
     async def missing_connection(_task):
-        # A transport may finish with an error after ignoring lease-loss cancellation.
+        # 运输在忽略了取消租赁损失之后，可能会有错误。
         lost = service_module._control_lease_lost.get()
         assert lost is not None
         lost.set()

@@ -22,7 +22,7 @@ from deerflow.runtime.events.store.memory import MemoryRunEventStore
 from deerflow.runtime.journal import RunJournal
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 
 
 def _make_runtime(thread_id: str = "t1", run_id: str = "r1") -> MagicMock:
@@ -149,7 +149,7 @@ def _make_mw(**kwargs) -> ToolProgressMiddleware:
 
 
 # ---------------------------------------------------------------------------
-# Unit tests: word_set and is_near_duplicate
+# 单位测试 : word_set 财务报告和已审计财务报表 is_near_duplicate
 
 
 def test_word_set_extracts_words_ge_3():
@@ -167,10 +167,10 @@ def test_is_near_duplicate_above_threshold():
 
 
 def test_is_near_duplicate_near_threshold():
-    # ws1 has 8 words; ws2 shares 7 of them and adds 1 new word.
-    # intersection=7, union=9  →  Jaccard = 7/9 ≈ 0.778 < 0.8 → NOT duplicate.
-    # ws3 shares all 8 original words and adds 1 new word.
-    # intersection=8, union=9  →  Jaccard = 8/9 ≈ 0.889 >= 0.8 → IS duplicate.
+    # ws1有8个字;ws2分享了其中7个字并增加了1个新字。
+    # 相接=7, 结合=9 相接=7/9 相接=0.778 < 0.873 相接 NOT 重复。
+    # ws3共享了全部8个原词并增加了1个新词。
+    # 相接=8, 结合=9 相接=8/9 相接=0.889 相接0.8 相接 IS 相接。
     base = frozenset("alpha bravo charlie delta echo foxtrot golf hotel".split())
     nearly_below = frozenset("alpha bravo charlie delta echo foxtrot golf india".split())  # 7/9 ≈ 0.778
     nearly_above = frozenset("alpha bravo charlie delta echo foxtrot golf hotel india".split())  # 8/9 ≈ 0.889
@@ -187,12 +187,12 @@ def test_is_near_duplicate_below_threshold():
 def test_is_near_duplicate_too_short_skips_check():
     ws1 = frozenset("apple".split())
     ws2 = frozenset("apple".split())
-    # min_words=5 but len==1, so not a duplicate
+    # min_words =5 但len == 1,所以不能重复
     assert not is_near_duplicate(ws2, [ws1], threshold=0.8, min_words=5)
 
 
 # ---------------------------------------------------------------------------
-# Scenario 1: Normal call → no hint, phase stays active
+# 情景1:正常呼叫 ~ 无提示，相位保持活动
 
 
 def test_normal_call_no_hint_phase_active():
@@ -212,7 +212,7 @@ def test_normal_call_no_hint_phase_active():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 2: consecutive no_results → hint injected, phase=warned
+# 情景2:连续 no_results ~ 提示注入，相相=警告
 
 
 def test_repeated_no_results_reaches_warned():
@@ -224,7 +224,7 @@ def test_repeated_no_results_reaches_warned():
     def handler(_r):
         return error_msg
 
-    # stagnation_threshold=2, so the second problem call tips into warned
+    # stagnation_threshold =2,所以第二个问题叫提示被警告
     mw.wrap_tool_call(req, handler)
     mw.wrap_tool_call(req, handler)
 
@@ -232,22 +232,22 @@ def test_repeated_no_results_reaches_warned():
     assert state.phase == "warned"
     assert state.consecutive_problems == 2
 
-    # Hint should be queued
+    # 提示应排入队列
     hints = mw._drain_pending(rt)
     assert len(hints) == 1
     assert "PROGRESS HINT" in hints[0]
 
 
 # ---------------------------------------------------------------------------
-# Scenario 3: Non-recoverable errors escalate warned → blocked
+# 设想3:不可弥补的错误升级警告 + 被封禁
 
 
 def test_warned_to_blocked_after_escalation():
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=2)
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
-    # Non-recoverable error (rate_limited): model cannot fix this by retrying,
-    # so stagnation should escalate to BLOCKED.
+    # 不可还原错误 rate_limited:模型无法
+    # 通过重试来修复，因此停滞会升级为 BLOCKED.
     error_msg = _make_non_recoverable_error_message()
 
     def handler(_r):
@@ -262,14 +262,14 @@ def test_warned_to_blocked_after_escalation():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 4: Blocked tool is front-gate intercepted (handler NOT called)
+# 情景4:被封杀的工具被前门拦截(手提器 NOT 呼叫)
 
 
 def test_blocked_tool_is_intercepted_without_calling_handler():
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=1)
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
-    # Non-recoverable error: stagnation escalates to BLOCKED, handler is never called.
+    # 不可恢复错误:停滞升级为 BLOCKED,处理器从不被调用。
     error_msg = _make_non_recoverable_error_message()
     call_count = [0]
 
@@ -277,14 +277,14 @@ def test_blocked_tool_is_intercepted_without_calling_handler():
         call_count[0] += 1
         return error_msg
 
-    # 2 calls → warned + 1 more = blocked
+    # 2通电话 + 警告 + 1 + 被封禁
     for _ in range(3):
         mw.wrap_tool_call(req, handler)
 
     assert mw._phase_states["t1"]["web_search"].phase == "blocked"
     call_count_before = call_count[0]
 
-    # Next call should be intercepted
+    # 下次电话应该被截取
     result = mw.wrap_tool_call(req, handler)
 
     assert call_count[0] == call_count_before
@@ -293,12 +293,12 @@ def test_blocked_tool_is_intercepted_without_calling_handler():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 4b: Recoverable errors never escalate to BLOCKED — WARNED is terminal
+# 设想4b:可收回的错误从未升级到 BLOCKED —— WARNED 是终端
 
 
 def test_recoverable_errors_stay_warned_indefinitely():
-    # stagnation_threshold=2, warn_escalation_count=1 → would block at call 3 for
-    # non-recoverable errors, but recoverable errors must stay in WARNED forever.
+    # stagnation_threshold =2 warn_escalation_count
+    # =1 → 3 将屏蔽无法恢复的错误，但可恢复的错误必须永远留在 WARNED 中。
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=1)
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
@@ -307,7 +307,7 @@ def test_recoverable_errors_stay_warned_indefinitely():
     def handler(_r):
         return error_msg
 
-    # 10 calls — well past the threshold+escalation
+    # 10个电话——远远超过门槛+升级
     for _ in range(10):
         mw.wrap_tool_call(req, handler)
 
@@ -317,8 +317,8 @@ def test_recoverable_errors_stay_warned_indefinitely():
 
 
 def test_recoverable_error_re_injects_hint_past_escalation():
-    # After crossing threshold+escalation for a recoverable error, each additional
-    # problem call should still queue a hint.
+    # 在通过阈值+可恢复错误的缩放后，
+    # 每个额外的问题呼叫仍应排队提示。
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=1, inject_assessment=True)
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
@@ -327,20 +327,20 @@ def test_recoverable_error_re_injects_hint_past_escalation():
     def handler(_r):
         return error_msg
 
-    # Reach warned (call 2) and past escalation (call 3+)
+    # 警告(呼叫2)和过去升级(呼叫3+)
     for _ in range(4):
         mw.wrap_tool_call(req, handler)
 
-    # All hints from call 2 onward should have been queued (capped at _MAX_PENDING_PER_RUN=3).
-    # >= 2 proves that at least one hint was queued *inside* the escalation zone (calls 3+),
-    # not just the initial WARNED hint at call 2.
+    # 从第二次调用开始，新增提示均应进入队列，容量上限为 _MAX_PENDING_PER_RUN=3。
+    # QQ 2证明至少有一提示被排队* 在*升级区(呼叫3
+    # +),而不仅仅是2号呼叫的初始 WARNED 提示。
     hints = mw._drain_pending(rt)
     assert len(hints) >= 2
     assert all("PROGRESS HINT" in h for h in hints)
 
 
 # ---------------------------------------------------------------------------
-# Scenario 5: Auth error → immediately blocked (no warned phase)
+# 情景5: 错误 – 立即被封禁(无警告相)
 
 
 def test_auth_error_immediately_blocked():
@@ -361,13 +361,13 @@ def test_auth_error_immediately_blocked():
     state = mw._phase_states["t1"]["web_search"]
     assert state.phase == "blocked"
     assert "auth" in state.block_reason.lower() or "Authentication" in state.block_reason
-    # consecutive_problems must be 1 (not 0) even on immediate-block paths so diagnostic
-    # logs and future consumers see a consistent non-zero count after a failed call.
+    # consecutive_problems 必须1(不是0),即使是在即时的
+    # 阻隔道上，因此诊断日志和未来的消费者在一次失败的呼叫后看到一致的非零计数。
     assert state.consecutive_problems == 1
 
 
 # ---------------------------------------------------------------------------
-# Scenario 6: Valid result after problems resets to active
+# 情景6:问题后的有效结果重新调整为活动
 
 
 def test_valid_result_after_problems_resets_to_active():
@@ -390,7 +390,7 @@ def test_valid_result_after_problems_resets_to_active():
     state = mw._phase_states["t1"]["web_search"]
     assert state.phase == "warned"
 
-    # Good result resets
+    # 良好结果重排
     mw.wrap_tool_call(req, handler_good)
 
     state = mw._phase_states["t1"]["web_search"]
@@ -399,7 +399,7 @@ def test_valid_result_after_problems_resets_to_active():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 7: Two different tools have independent states
+# 设想7:两种不同的工具具有独立的状态
 
 
 def test_two_tools_have_independent_states():
@@ -408,23 +408,23 @@ def test_two_tools_have_independent_states():
     req_search = _make_tool_request("web_search", runtime=rt)
     req_read = _make_tool_request("read_file", runtime=rt)
 
-    # Non-recoverable errors so web_search escalates to BLOCKED.
+    # 无法弥补的错误，因此 web_search 升级为 BLOCKED。
     error_search = _make_non_recoverable_error_message(tool_name="web_search")
     error_read = _make_error_message(tool_name="read_file")
 
-    # Drive web_search to BLOCKED (2 → warned, 1 more → blocked)
+    # 开车 web_search 至 BLOCKED (2 + 警告,1 + 被封锁)
     for _ in range(3):
         mw.wrap_tool_call(req_search, lambda r: error_search)
 
     assert mw._phase_states["t1"]["web_search"].phase == "blocked"
 
-    # read_file should still be active — independent state per tool name
+    # read_file 仍应活动——每个工具名称独立状态
     mw.wrap_tool_call(req_read, lambda r: error_read)
     assert mw._phase_states["t1"]["read_file"].phase == "active"
 
 
 # ---------------------------------------------------------------------------
-# Scenario 8: Jaccard near-duplicate result counts as problem
+# 情景8:Jaccard近似重复的结果计为问题
 
 
 def test_jaccard_near_duplicate_counts_as_problem():
@@ -432,12 +432,12 @@ def test_jaccard_near_duplicate_counts_as_problem():
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
 
-    # First call: good unique content (establishes baseline)
+    # 第一次呼叫: 内容独特(确定基线)
     words = "apple banana cherry delta echo foxtrot golf hotel india juliet"
     msg1 = _make_tool_message(words)
     mw.wrap_tool_call(req, lambda r: msg1)
 
-    # Second call: exact same content (Jaccard = 1.0) → near-duplicate → problem count goes up
+    # 第二通电话:内容完全相同(Jaccard = 1.0) → 近似重复 → 问题计数上升
     msg2 = _make_tool_message(words)
     mw.wrap_tool_call(req, lambda r: msg2)
 
@@ -446,7 +446,7 @@ def test_jaccard_near_duplicate_counts_as_problem():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 9: Different Jaccard content does NOT count as problem
+# 情景9:不同的Jaccard内容确实 NOT 算作问题
 
 
 def test_jaccard_different_content_not_a_problem():
@@ -468,7 +468,7 @@ def test_jaccard_different_content_not_a_problem():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 9b: production default min_words=10 skips Jaccard for short content
+# 情景9b:生产默认 min_words =10 跳过Jaccard,以获取短内容
 
 
 def test_jaccard_skipped_when_content_below_production_min_words():
@@ -482,13 +482,13 @@ def test_jaccard_skipped_when_content_below_production_min_words():
         stagnation_threshold=3,
         warn_escalation_count=2,
         jaccard_threshold=0.8,
-        min_words=10,  # production default
+        min_words=10,  # 生产默认
     )
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
 
-    # 7 unique words — above min_words=5 but below production min_words=10.
-    # With min_words=10 the Jaccard check is skipped → never a problem → phase stays active.
+    # 7个独有词——上 min_words =5个，但低于出产 min_words =10个。
+    # 使用 min_words = 10 的 Jacard 检查被跳过 ~ 从不出现问题 ~ 阶段仍然在活动。
     words = "apple banana cherry delta echo foxtrot golf"
     msg = _make_tool_message(words)
 
@@ -501,7 +501,7 @@ def test_jaccard_skipped_when_content_below_production_min_words():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 10: exempt_tools are not tracked
+# 设想10: exempt_tools 没有跟踪
 
 
 def test_exempt_tools_not_tracked():
@@ -520,7 +520,7 @@ def test_exempt_tools_not_tracked():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 11: before_agent clears stale pending hints from previous runs
+# 情景11: before_agent 清除先前运行中未提示的 stale
 
 
 def test_before_agent_clears_stale_pending():
@@ -530,19 +530,19 @@ def test_before_agent_clears_stale_pending():
     req = _make_tool_request(runtime=rt_run1)
     error_msg = _make_error_message()
 
-    # Produce a hint for old-run
+    # 给旧运行的提示
     mw.wrap_tool_call(req, lambda r: error_msg)
     mw.wrap_tool_call(req, lambda r: error_msg)
 
     mw._drain_pending(rt_run1)
-    # Re-queue manually to simulate pending state
+    # 手动重排以模拟待决状态
     mw._queue_assessment(rt_run1, "old hint")
 
-    # before_agent with new-run should clear the old-run's pending hints
+    # before_agent 新跑的应该清除老跑的等待提示
     state_mock = MagicMock()
     mw.before_agent(state_mock, rt_run2)
 
-    # Old pending should be gone
+    # 旧的待决应该都走了
     leftovers = mw._pending.get(("t1", "old-run"), [])
     assert leftovers == []
 
@@ -568,12 +568,12 @@ async def test_abefore_agent_clears_stale_pending():
 
 
 def test_before_agent_preserves_current_run_hints():
-    # _clear_stale_pending deletes keys where thread_id matches but run_id differs.
-    # Hints for the *current* run must not be evicted.
+    # _clear_stale_pending删除 thread_id 相匹配但 run_id 相异的密钥。
+    # * 当前的* 运行的提示不得被拆迁。
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=5)
     rt = _make_runtime(thread_id="t1", run_id="current-run")
-    # _queue_assessment guards against phantom entries by checking _phase_states; seed the
-    # thread so the direct call below isn't silently dropped by the L1 guard.
+    # _queue_assessment 通过检查来防止奇幻条目
+    # _phase_states; 种子为会话所以下面的直通电话不是默默地被 L1 警卫。
     mw._phase_states["t1"] = {}
     mw._queue_assessment(rt, "current hint")
 
@@ -601,7 +601,7 @@ def test_before_agent_resets_blocked_states_for_new_run():
     rt_run2.context["__run_journal"] = journal
     req = _make_tool_request(runtime=rt_run1)
 
-    # Drive the tool to BLOCKED via auth error (immediate block, no WARN stage)
+    # 通过认证错误(即时块，号: WARN 将工具驱动到 BLOCKED
     auth_msg = ToolMessage(
         content="Error: invalid api key",
         tool_call_id="tc-web_search",
@@ -617,11 +617,11 @@ def test_before_agent_resets_blocked_states_for_new_run():
     mw.wrap_tool_call(req, lambda _r: auth_msg)
     assert mw._phase_states["t1"]["web_search"].phase == "blocked"
 
-    # Simulate start of run 2
+    # 模拟运行 2 的开始
     state_mock = MagicMock()
     mw.before_agent(state_mock, rt_run2)
 
-    # _reset_run_states always replaces the entry in-place; it is never None.
+    # _reset_run_states总是替换入位。它从来没有 None.
     tool_state = mw._phase_states.get("t1", {}).get("web_search")
     assert tool_state is not None
     assert tool_state.phase == "active"
@@ -662,7 +662,7 @@ def test_before_agent_resets_warned_states_for_new_run():
     req = _make_tool_request(runtime=rt_run1)
     error_msg = _make_error_message()
 
-    # Drive to WARNED (stagnation_threshold=2 means 2 problems → warned)
+    # 开车到 WARNED stagnation_threshold =2意味着2个问题-警告)
     mw.wrap_tool_call(req, lambda _r: error_msg)
     mw.wrap_tool_call(req, lambda _r: error_msg)
     assert mw._phase_states["t1"]["web_search"].phase == "warned"
@@ -734,19 +734,19 @@ def test_before_agent_resets_active_state_consecutive_problems_and_word_sets():
     problem on R2's first call could then trip WARNED against stale R1 context that
     the model has never seen.
     """
-    # stagnation_threshold=3 so two errors keep the tool ACTIVE.
+    # stagnation_threshold =3,所以两个错误保留了工具 ACTIVE.
     mw = _make_mw(stagnation_threshold=3, warn_escalation_count=5)
     rt_run1 = _make_runtime(thread_id="t1", run_id="run-1")
     rt_run2 = _make_runtime(thread_id="t1", run_id="run-2")
     req = _make_tool_request(runtime=rt_run1)
 
-    # Two successes → recent_word_sets grows.
+    # 两项成功—— recent_word_sets 增加了。
     success_a = _make_tool_message("alpha beta gamma delta epsilon zeta eta theta iota kappa")
     success_b = _make_tool_message("lambda mu nu xi omicron pi rho sigma tau upsilon phi chi")
     mw.wrap_tool_call(req, lambda _r: success_a)
     mw.wrap_tool_call(req, lambda _r: success_b)
 
-    # One recoverable error → consecutive_problems=1, phase stays ACTIVE.
+    # 一条可收回的错误- consecutive_problems =1,相位停留 ACTIVE。
     error_msg = _make_error_message()
     mw.wrap_tool_call(req, lambda _r: error_msg)
 
@@ -756,7 +756,7 @@ def test_before_agent_resets_active_state_consecutive_problems_and_word_sets():
     assert state_r1.consecutive_problems == 1
     assert len(state_r1.recent_word_sets) > 0
 
-    # Start of run 2: all per-run state must be cleared.
+    # 跑出2起:全跑出站必须清除。
     state_mock = MagicMock()
     mw.before_agent(state_mock, rt_run2)
 
@@ -768,13 +768,13 @@ def test_before_agent_resets_active_state_consecutive_problems_and_word_sets():
 
 
 # ---------------------------------------------------------------------------
-# Scenario 12: LRU eviction when max_tracked_threads exceeded
+# 设想12: LRU 超过 max_tracked_threads 时的驱逐
 
 
 def test_get_block_reason_does_not_create_phantom_entries():
-    # _get_block_reason is called on every wrap_tool_call before the handler.
-    # It must not insert an empty entry for new threads (which could prematurely
-    # evict another thread's WARNED state via LRU).
+    # _get_block_reason在操作者面前，每 wrap_tool_call 一个都召来。
+    # 它不得插入一个空条目，用于新建会话(这可能会过早地驱
+    # 逐另一个会话的 WARNED 状态通过 LRU ).
     mw = _make_mw(max_tracked_threads=2, stagnation_threshold=2)
     rt_a = _make_runtime(thread_id="thread-a")
     rt_b = _make_runtime(thread_id="thread-b")
@@ -783,31 +783,31 @@ def test_get_block_reason_does_not_create_phantom_entries():
     req_a = _make_tool_request(runtime=rt_a)
     error_msg = _make_error_message()
 
-    # Drive thread-a to WARNED state (needs 2 error calls with threshold=2).
+    # 驱动线程- a 到 WARNED 状态( 需要 2 个带有阈值的误差调用 = 2)。
     mw.wrap_tool_call(req_a, lambda r: error_msg)
     mw.wrap_tool_call(req_a, lambda r: error_msg)
     assert mw._phase_states["thread-a"]["web_search"].phase == "warned"
 
-    # Drive thread-b so it has a real entry too.
+    # 驱动线 -b 所以它有真正的条目。
     req_b = _make_tool_request(runtime=rt_b)
     good_msg = _make_tool_message("A" * 300)
     mw.wrap_tool_call(req_b, lambda r: good_msg)
     assert "thread-b" in mw._phase_states
 
-    # Now thread-c makes its very first call. max_tracked_threads=2, so adding
-    # thread-c must evict one of {thread-a, thread-b} — but the eviction must
-    # only happen in _update_state_from_result (the write path), not in
-    # _get_block_reason (the read path that runs first).
-    # After wrap_tool_call completes, the two survivors should be thread-b and
-    # thread-c (thread-a is oldest because thread-b was accessed most recently).
+    # 现在线程-c作出它最先的呼叫。 max_tracked_threads
+    # =2) 所以添加线程 -- c必须驱逐{thread-a, sree-b}
+    # 中的一款——但驱逐必须只发生在_update_state_from_result
+    # (写道),而不是_get_block_reason(读道先跑出).
+    # 在 wrap_tool_call 完成后，两位幸存者应该是线
+    # -b和线-c(线-a是最古老的，因为线-b最近才被访问到).
     req_c = _make_tool_request(tool_name="read_file", runtime=rt_c)
     mw.wrap_tool_call(req_c, lambda r: good_msg)
 
-    # thread-c must now have a real entry (not an empty phantom).
+    # 线程- c 现在必须有一个真实的条目( 不是空的幽灵)。
     assert "thread-c" in mw._phase_states
     assert mw._phase_states["thread-c"].get("read_file") is not None
 
-    # No more than max_tracked_threads entries should exist.
+    # 不应存在超过 max_tracked_threads 条目。
     assert len(mw._phase_states) <= 2
 
 
@@ -821,7 +821,7 @@ def test_lru_eviction_of_oldest_thread():
         mw.wrap_tool_call(req, lambda r: error_msg)
 
     assert len(mw._phase_states) == 2
-    # thread-0 should have been evicted (oldest); thread-1 and thread-2 remain
+    # 线程-0应被拆出(最老);线程-1和线程-2仍保留
     assert "thread-0" not in mw._phase_states
     assert "thread-1" in mw._phase_states
     assert "thread-2" in mw._phase_states
@@ -836,34 +836,34 @@ def test_pending_evicted_with_phase_states_on_lru_overflow():
     mw = _make_mw(max_tracked_threads=2, stagnation_threshold=2)
     error_msg = _make_error_message()
 
-    # Thread-0: produce a hint (reach WARNED) so it has a pending entry.
+    # 线程-0:产生提示(reach WARNED ),因此它有一个待取的条目。
     rt0 = _make_runtime(thread_id="thread-0", run_id="run-0")
     req0 = _make_tool_request(runtime=rt0)
     mw.wrap_tool_call(req0, lambda r: error_msg)
     mw.wrap_tool_call(req0, lambda r: error_msg)
-    # Verify thread-0 has a pending hint.
+    # 校验线索 - 0 有个待决提示。
     assert len(mw._pending.get(("thread-0", "run-0"), [])) >= 1
 
-    # Thread-1: occupy the second slot.
+    # 线段-1:占据第二槽。
     rt1 = _make_runtime(thread_id="thread-1", run_id="run-1")
     req1 = _make_tool_request(runtime=rt1)
     good_msg = _make_tool_message("A" * 300)
     mw.wrap_tool_call(req1, lambda r: good_msg)
 
-    # Thread-2: adding this forces LRU eviction of thread-0.
+    # 线条-2:加上这种力 LRU 将线条-0驱逐出。
     rt2 = _make_runtime(thread_id="thread-2", run_id="run-2")
     req2 = _make_tool_request(runtime=rt2)
     mw.wrap_tool_call(req2, lambda r: good_msg)
 
-    # thread-0 must be evicted from phase_states.
+    # 线程 - 0 必须从 phase_states 中被删除。
     assert "thread-0" not in mw._phase_states
 
-    # The pending entry for thread-0 must also be gone (no memory leak).
+    # 线程-0的待取条目也必须去掉(不是记忆出漏。
     assert ("thread-0", "run-0") not in mw._pending, "_pending entry for evicted thread-0 should have been cleaned up"
 
 
 # ---------------------------------------------------------------------------
-# Hint injection via wrap_model_call
+# 通过 wrap_model_call 注射的提示
 
 
 def test_hint_injected_into_model_call():
@@ -872,7 +872,7 @@ def test_hint_injected_into_model_call():
     req = _make_tool_request(runtime=rt)
     error_msg = _make_error_message()
 
-    # Trigger hint
+    # 触发提示
     mw.wrap_tool_call(req, lambda r: error_msg)
     mw.wrap_tool_call(req, lambda r: error_msg)
 
@@ -929,12 +929,12 @@ def test_jaccard_near_dup_hint_is_specific_and_actionable():
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
 
-    # First call: good unique content to seed recent_word_sets.
+    # 初通召:种子有好独有的内容 recent_word_sets.
     words = "apple banana cherry delta echo foxtrot golf hotel india juliet"
     good_msg = _make_tool_message(words)
     mw.wrap_tool_call(req, lambda r: good_msg)
 
-    # Second and third calls: exact same content → near-duplicate → stagnation_threshold=2 → WARNED.
+    # 第二和第三通电话:内容完全相同 – 近似重复 → stagnation_threshold =2 → WARNED.
     dup_msg = _make_tool_message(words)
 
     def handler(_r):
@@ -946,9 +946,9 @@ def test_jaccard_near_dup_hint_is_specific_and_actionable():
     hints = mw._drain_pending(rt)
     assert len(hints) == 1
     hint = hints[0]
-    # Must contain a specific near-dup message, not the generic fallback.
+    # 一定包含一个特定的近乎被打乱的信息，而不是通用的回退。
     assert "duplicate" in hint.lower(), f"expected 'duplicate' in hint, got: {hint!r}"
-    # Must include an actionable suggestion (from action_map["continue"]).
+    # 必须有可采取行动的建议(出自 action_map ["续作"]).
     assert "rephras" in hint.lower() or "different" in hint.lower(), f"expected action guidance in hint, got: {hint!r}"
 
 
@@ -975,10 +975,10 @@ def test_inject_hints_deduplicates_identical_hints():
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=5, inject_assessment=True)
     rt = _make_runtime()
 
-    # _queue_assessment guards against phantom entries; seed the thread so the direct
-    # calls below aren't dropped by the L1 guard.
+    # _queue_assessment 卫所防幽入。
+    # 种子会话因此下方的直通电话没有被 L1 卫所掉下。
     mw._phase_states["t1"] = {}
-    # Manually queue two identical hints to simulate duplicates.
+    # 手动排队两个相同的提示来模拟重复。
     mw._queue_assessment(rt, "[PROGRESS HINT] same hint text")
     mw._queue_assessment(rt, "[PROGRESS HINT] same hint text")
 
@@ -993,12 +993,12 @@ def test_inject_hints_deduplicates_identical_hints():
 
     hint_msgs = [m for m in captured if isinstance(m, HumanMessage)]
     assert len(hint_msgs) == 1
-    # The single injected message must contain the hint exactly once.
+    # 单个被注入的信息必须包含精确的提示一次。
     assert hint_msgs[0].content.count("[PROGRESS HINT] same hint text") == 1
 
 
 # ---------------------------------------------------------------------------
-# L1: _assess_and_transition called with already-blocked state is idempotent
+# L1:_assess_and_transition 已经封锁的州号是幂等
 
 
 def test_assess_and_transition_blocked_state_immediate_stop_is_idempotent():
@@ -1030,7 +1030,7 @@ def test_assess_and_transition_blocked_state_immediate_stop_is_idempotent():
 
     assert new_state.phase == "blocked"
     assert new_state.block_reason is not None
-    assert hint is None  # no hint on immediate block path
+    assert hint is None  # 立即块路径上没有提示
     assert transition is None
 
 
@@ -1061,9 +1061,9 @@ def test_assess_and_transition_blocked_state_non_stop_increments_count():
 
     new_state, _hint, transition = mw._assess_and_transition(blocked_state, rate_meta, "")
 
-    # Must stay blocked (not regress to warned or active).
+    # 必须保持被封锁状态(不得退步以警告或活动).
     assert new_state.phase == "blocked"
-    # Counter must NOT be incremented: blocked is terminal, state returned unchanged.
+    # 计数器 NOT 必须加码:被封为终端，状态返回不变。
     assert new_state.consecutive_problems == 3
     assert transition is None
 
@@ -1084,7 +1084,7 @@ def test_assess_and_transition_blocked_recoverable_does_not_regress_to_warned():
         consecutive_problems=5,
         block_reason="Repeated no-results — rewrite your query or try a different tool.",
     )
-    # Recoverable no_results error (would normally only WARN, never block on its own)
+    # 可回收 no_results 出错(通常只更正 WARN,绝不自行封堵)
     no_results_meta_kwargs = _meta_kwargs(
         status="error",
         error_type="no_results",
@@ -1099,18 +1099,18 @@ def test_assess_and_transition_blocked_recoverable_does_not_regress_to_warned():
 
     assert new_state.phase == "blocked", "blocked must not regress to warned even when the new error is recoverable"
     assert hint is None
-    assert new_state is blocked_state  # exact same object returned (no copy)
+    assert new_state is blocked_state  # 返回的对象完全相同( 无副本)
     assert transition is None
 
 
 # ---------------------------------------------------------------------------
-# Tool without runtime attribute is passed through
+# 没有运行时属性的工具通过
 
 
 def test_no_runtime_passthrough():
     mw = _make_mw()
     req = SimpleNamespace(tool_call={"name": "web_search", "id": "tc-1"})
-    # No runtime attribute
+    # 否运行时属性
     msg = _make_tool_message()
 
     def handler(_r):
@@ -1121,7 +1121,7 @@ def test_no_runtime_passthrough():
 
 
 # ---------------------------------------------------------------------------
-# Command results are passed through unchanged
+# 命令结果没有改变
 
 
 def test_command_result_passthrough():
@@ -1190,7 +1190,7 @@ def test_from_config_default_exempt_tools_round_trip():
 
 
 # ---------------------------------------------------------------------------
-# Defensive meta parsing: malformed dicts must not crash the middleware
+# 防御元解析: 错误的指令不能崩溃中间软件
 
 
 def test_wrap_tool_call_malformed_meta_passthrough():
@@ -1229,7 +1229,7 @@ def test_missing_meta_on_non_exempt_tool_emits_warning(caplog):
         tool_call_id="tc-web_search",
         name="web_search",
         status="success",
-        additional_kwargs={},  # no TOOL_META_KEY at all
+        additional_kwargs={},  # 完全没有 TOOL_META_KEY
     )
 
     with caplog.at_level(logging.WARNING, logger="deerflow.agents.middlewares.tool_progress_middleware"):
@@ -1239,7 +1239,7 @@ def test_missing_meta_on_non_exempt_tool_emits_warning(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Async path: awrap_tool_call mirrors sync path
+# Async 路径: awrap_tool_call 镜像同步路径
 
 
 @pytest.mark.anyio
@@ -1260,7 +1260,7 @@ async def test_awrap_tool_call_blocked_intercepted_without_calling_handler():
     mw = _make_mw(stagnation_threshold=2, warn_escalation_count=1)
     rt = _make_runtime()
     req = _make_tool_request(runtime=rt)
-    # Non-recoverable error: stagnation escalates to BLOCKED.
+    # 不可恢复错误:停滞升级为 BLOCKED.
     error_msg = _make_non_recoverable_error_message()
     call_count = [0]
 
@@ -1268,7 +1268,7 @@ async def test_awrap_tool_call_blocked_intercepted_without_calling_handler():
         call_count[0] += 1
         return error_msg
 
-    # 3 calls: 2 → warned, 1 more → blocked
+    # 3个电话:2 + 警告,1 + 被封锁
     for _ in range(3):
         await mw.awrap_tool_call(req, handler)
 
@@ -1341,7 +1341,7 @@ async def test_awrap_tool_call_malformed_meta_passthrough():
     result = await mw.awrap_tool_call(req, AsyncMock(return_value=bad_msg))
 
     assert result is bad_msg
-    # No state was tracked — malformed meta is silently skipped
+    # 没有跟踪到状态——变形元未静默跳过
     assert mw._phase_states.get("t1", {}).get("web_search") is None
 
 
@@ -1402,7 +1402,7 @@ async def test_awrap_model_call_drains_and_injects_hints():
     req = _make_tool_request(runtime=rt)
     error_msg = _make_error_message()
 
-    # Trigger hint via sync path (state machine is shared)
+    # 通过同步路径触发提示( 状态机器共享)
     mw.wrap_tool_call(req, lambda r: error_msg)
     mw.wrap_tool_call(req, lambda r: error_msg)
 
@@ -1420,7 +1420,7 @@ async def test_awrap_model_call_drains_and_injects_hints():
 
 
 # ---------------------------------------------------------------------------
-# Logging behavior
+# 日志行为
 
 _MW_LOGGER = "deerflow.agents.middlewares.tool_progress_middleware"
 
@@ -1495,7 +1495,7 @@ def test_log_warned_to_active_reset_emits_info(caplog):
     error_msg = _make_error_message()
     good_msg = _make_tool_message("A" * 300)
 
-    # Drive to WARNED
+    # 开车去 WARNED
     mw.wrap_tool_call(req, lambda _r: error_msg)
     mw.wrap_tool_call(req, lambda _r: error_msg)
 
@@ -1530,8 +1530,8 @@ class TestToolProgressRunEvents:
         secret = "SENSITIVE_TOOL_RESULT_MUST_NOT_BE_PERSISTED"
         no_results = _make_error_message(content=f"Error: no results found {secret}")
 
-        # The first problem remains ACTIVE; only the phase-changing second call
-        # is a durable intervention.
+        # 第一个问题仍然存在 ACTIVE;只
+        # 有改变阶段的第二次呼吁才是持久的干预。
         assert middleware.wrap_tool_call(request, lambda _request: no_results) is no_results
         assert middleware.wrap_tool_call(request, lambda _request: no_results) is no_results
 
@@ -1810,7 +1810,7 @@ def test_log_hint_injection_emits_debug(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Coexistence: ToolProgressMiddleware + LoopDetectionMiddleware
+# 共存: ToolProgressMiddleware + LoopDetectionMiddleware
 
 
 def test_tool_progress_and_loop_detection_coexist_without_interfering():
@@ -1833,12 +1833,12 @@ def test_tool_progress_and_loop_detection_coexist_without_interfering():
     ld_mw = LoopDetectionMiddleware(warn_threshold=3, hard_limit=10)
 
     tp_rt = _make_runtime(thread_id="t1", run_id="r1")
-    # LoopDetection uses its own runtime/thread context
+    # LoopDetection 使用自己的运行时间/行走上下文
     ld_rt = _make_runtime(thread_id="ld-thread", run_id="ld-run")
     req = _make_tool_request(runtime=tp_rt)
 
-    # --- Drive ToolProgress to WARNED via repeated error results (result-quality signal) ---
-    error_msg = _make_error_message()  # recoverable error, stagnation_threshold=2
+    # -- -- 通过重复出错结果(结果质量信号)驱动 ToolProgress 至 WARNED -- --
+    error_msg = _make_error_message()  # 可恢复错误， stagnation_threshold = 2
     tp_mw.wrap_tool_call(req, lambda _: error_msg)
     tp_mw.wrap_tool_call(req, lambda _: error_msg)
 
@@ -1846,7 +1846,7 @@ def test_tool_progress_and_loop_detection_coexist_without_interfering():
     tp_hints = list(tp_mw._pending.get(("t1", "r1"), []))
     assert len(tp_hints) == 1, "ToolProgress must queue exactly one hint at stagnation"
 
-    # --- Drive LoopDetection to WARNED via repeated AIMessage tool_calls (call-pattern signal) ---
+    # -- -- 驾驶 LoopDetection 至 WARNED 通过重复的AIMessage tool_calls (呼叫-平面信号) -- --
     repeated_call = [{"name": "web_search", "args": {"query": "q"}, "id": "tc-1"}]
     ld_state = {"messages": [AIMessage(content="", tool_calls=repeated_call)]}
     for _ in range(3):  # warn_threshold=3
@@ -1854,21 +1854,21 @@ def test_tool_progress_and_loop_detection_coexist_without_interfering():
 
     ld_warnings_live = ld_mw._pending_warnings.get(("ld-thread", "ld-run"), [])
     assert len(ld_warnings_live) >= 1, "LoopDetection must queue at least one warning"
-    # Snapshot a copy so the final cross-contamination check compares a frozen
-    # baseline to the live state — a same-object comparison would always be True.
+    # 截取一份副本，以便最后的交叉污染检查将被冻结的基准
+    # 与活状态进行比较——同一对象的比较总是 True.
     ld_warnings_snapshot = list(ld_warnings_live)
 
-    # --- Verify no cross-contamination between the two middlewares ---
-    # ToolProgress internal state is not visible to LoopDetection
+    # --- 验证两个中间器件之间的不交叉污染 -- --
+    # ToolProgress 内部状态不可见 LoopDetection
     assert not hasattr(ld_mw, "_phase_states"), "LoopDetection must not have _phase_states"
-    # LoopDetection internal state is not visible to ToolProgress
+    # LoopDetection 内态不可见 ToolProgress
     assert not hasattr(tp_mw, "_history"), "ToolProgress must not have _history"
-    # LoopDetection does not track ToolProgress's thread id
+    # LoopDetection 没有跟踪 ToolProgress 's 会话id
     assert "t1" not in ld_mw._history, "LoopDetection must not have entries for ToolProgress's thread"
-    # ToolProgress does not have loop detection warnings
+    # ToolProgress 没有循环检测警告
     assert not any("LOOP" in h for h in tp_hints), "ToolProgress hints must not contain loop-detection text"
 
-    # --- ToolProgress hint injection is independent of LoopDetection ---
+    # --- ToolProgress 提示注射独立于 LoopDetection -
     model_req = _make_model_request([], tp_rt)
     captured: list = []
 
@@ -1881,8 +1881,8 @@ def test_tool_progress_and_loop_detection_coexist_without_interfering():
     assert len(injected) == 1, "ToolProgress must inject exactly one hint message"
     assert "PROGRESS HINT" in injected[0].content
 
-    # After ToolProgress drains, its queue is empty; LoopDetection warnings unchanged.
-    # Compare live state against the snapshot taken before the model call — a same-object
-    # comparison would be trivially True and would not detect accidental modifications.
+    # 在 ToolProgress 排水后，它的排行会是空的。 LoopDetection 警告没有改变。
+    # 将现场状态与模型调用前的快照相比较——同对象比
+    # 较是微不足道的 True,不会发现意外的修改。
     assert tp_mw._pending.get(("t1", "r1"), []) == []
     assert ld_mw._pending_warnings.get(("ld-thread", "ld-run"), []) == ld_warnings_snapshot

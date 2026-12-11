@@ -103,7 +103,7 @@ def test_python_extraction_fallback_preserves_article_text(monkeypatch):
     monkeypatch.setattr(readability, "_readability_js_launch_failed", False)
     monkeypatch.setattr(readability, "_readability_js_available_cached", None)
     article = ReadabilityExtractor().extract_article(_article('<a href="../next">Next</a>'), url=PAGE_URL)
-    # The existing Python fallback strips link markup; preserve its text contract.
+    # 现有的 Python 回退条条条链接上标。保留其文本合同。
     assert "Next" in article.to_markdown()
     assert "This article explains the documentation" in article.to_markdown()
 

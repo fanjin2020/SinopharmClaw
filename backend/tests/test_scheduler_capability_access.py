@@ -635,7 +635,7 @@ async def test_capability_pause_of_a_finished_task_is_coded(monkeypatch):
     assert result == {"error": "Scheduled task has finished; resume it to run again", "code": "task_finished", "status_code": 409}
 
 
-# --- WP2: conversation update/resume, run-conversation authority, results --------------------------
+# --- WP2:对话更新/重现，运行对口权限，结果-----------------------------------------------------------------------------------------------------------------------------------------------------------
 
 _INTERVAL = {"title": "Report", "prompt": "Write the report", "schedule_type": "interval", "schedule_spec": {"every_seconds": 3600}}
 
@@ -774,7 +774,7 @@ async def test_resume_recomputes_and_reports_limits_exhausted_with_renewal(monke
         assert resumed["action"] == "resume"
         assert (resumed["task"]["status"], resumed["task"]["max_runs"], resumed["task"]["automatic_runs_used"]) == ("enabled", 4, 2)
         stored = await repo.get("task-1", user_id="alice")
-        # No catch-up run: the next run is computed from now.
+        # 没有补习跑: 下一场是现在算起的跑步。
         assert datetime.fromisoformat(stored["next_run_at"]).astimezone(UTC) > datetime.now(UTC) + timedelta(minutes=55)
         assert resumed["task"]["next_run_local"].endswith("(UTC)")
     finally:
@@ -787,7 +787,7 @@ async def test_run_conversation_can_manage_its_task(monkeypatch, tmp_path):
 
     from deerflow.persistence.engine import close_engine
 
-    # This turn runs in "origin", which is a run conversation of a page-created task.
+    # 此转弯以“ 起源” 进行， 这是对一个页面创建任务进行运行的谈话。
     prepare, sf, repo, *_ = await _real_repos(monkeypatch, tmp_path)
     try:
         await _seed_task(repo, origin_thread_id=None)
@@ -922,7 +922,7 @@ async def test_update_from_a_zone_free_schedule_to_local_time_asks_for_a_timezon
     capability = await prepare(client_timezone="Asia/Shanghai")
     result = await capability.manage(action="update", request={"task_id": "task-1", "schedule_type": "cron", "schedule_spec": {"cron": "0 9 * * *"}})
     assert result["code"] == "timezone_required"
-    # "Now" is reported in the browser zone, never in the UTC placeholder.
+    # "现在"在浏览器区被报道，从未在 UTC 占位符中被报道。
     assert result["params"]["now_local"].endswith("(Asia/Shanghai)")
     repo.update.assert_not_awaited()
 
@@ -937,10 +937,10 @@ async def test_naive_end_at_without_any_timezone_asks(monkeypatch):
     repo.create.assert_not_awaited()
     with_offset = await capability.manage(action="create", request={**_INTERVAL, "end_at": f"{end_local}+08:00"})
     assert with_offset["task"]["timezone_source"] == "not_needed"
-    # An interval task saved with the UTC placeholder: a local end time asks too.
+    # 以 UTC 占位符保存的间隔任务: 本地端时间也询问。
     updated = await capability.manage(action="update", request={"task_id": "task-1", "end_at": end_local})
     assert updated["code"] == "timezone_required"
-    # Resume takes no timezone: it asks too, and an end time with an offset passes.
+    # 恢复不需要时区:它也要求，结束时间则需要相抵的通行证。
     resumed = await capability.manage(action="resume", request={"task_id": "task-1", "end_at": end_local})
     assert resumed["code"] == "timezone_required"
     assert "code" not in await capability.manage(action="resume", request={"task_id": "task-1", "end_at": f"{end_local}+08:00"})
@@ -984,7 +984,7 @@ async def test_resume_clear_fields_removes_cap_and_reactivates(monkeypatch, tmp_
 
     prepare, sf, repo, *_ = await _real_repos(monkeypatch, tmp_path)
     try:
-        # Page-created, run conversation "origin": no sub-hourly cap rule.
+        # 页面创建，运行对话"起源":没有分时封帽规则。
         await _seed_task(repo, origin_thread_id=None, max_runs=1)
         await _seed_runs(sf, occurrence("a1", seq=1, thread_id="origin"))
         await repo.update("task-1", user_id="alice", updates={"status": "completed", "next_run_at": None})

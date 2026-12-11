@@ -31,14 +31,14 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# LRU cap on the per-(app_config, user_id) enabled-skills cache.
-# Without this, a long-running multi-user process leaks one entry per
-# distinct user (and per app_config injection), bounded only by the
-# number of distinct identities the process has ever seen. 256 is
-# generous for realistic traffic and matches the cap used for
-# ``_user_scoped_storages`` in ``deerflow.skills.storage``; the
-# least-recently-used entry is evicted on overflow and re-computed on
-# the next miss.
+# LRU / app_config, user_id 启用技能缓存的上限。
+# 没有这个办法，一个长期运行的多用户程序就会泄露每个不同
+# 用户一个条目(和每个用户) app_config 256
+# 对现实交通十分慷慨，符合用于运输的上限。
+# ``_user_scoped_storages`` 内
+# ``deerflow.skills.storage``; 编号
+# 最近使用最少的入口被挤出，
+# 然后在下一个失窃时重新计算。
 _ENABLED_SKILLS_BY_CONFIG_CACHE_MAXSIZE = 256
 
 _ENABLED_SKILLS_REFRESH_WAIT_TIMEOUT_SECONDS = 5.0
@@ -62,17 +62,17 @@ class _EnabledSkillsRefreshHandle:
 
 _enabled_skills_refresh_waiters: list[_EnabledSkillsRefreshHandle] = []
 
-# Cross-replica invalidation. ``SkillStorage.load_skills()`` rescans disk and
-# re-reads ``extensions_config.json`` on every call, so the caches in this module
-# are the only skill state that can go stale between Gateway processes sharing
-# one home volume. Every skill mutation publishes
-# ``.<extensions config name>.skills-cache-reset.json`` beside the shared config
-# (``publish_skills_cache_reset``); every lookup below compares that marker's
-# signature, throttled to one stat per second, before serving a cached entry.
-# A marker that names a ``user_id`` retires only that user's entries, the same
-# scope the local ``invalidate_user_skill_cache`` applies; anything else retires
-# all three layers. The tracker is module state so tests can swap in a fake
-# clock or call ``reset()``.
+# 交叉重排无效。 ``SkillStorage.load_skills()``
+# 重新扫描磁盘和每通电话的重读 ``extensions_config.json``,
+# 因此本模块中的缓存是唯一可以跳出网关共享一个主卷之间的技能状
+# 态。 每个技能突变都发布
+# ``.<extensions config name>.skills-cache-reset.json``, 并附带共享配置
+# ``publish_skills_cache_reset``;下面的每一个
+# 查询都比较了该标记的签名，每秒节拍到一个stat,然后服务于被缓存的条目。
+# 标记一个名称 ``user_id`` 只退休了用户的条目，其范
+# 围与本地 ``invalidate_user_skill_cache``
+# 相同。其他任何信息都退休了所有三个层次。跟踪器是模块
+# 状态，因此测试可以在假时钟或呼叫中互换 ``reset()``。
 SKILLS_CACHE_RESET_MARKER = SharedResetMarker("skills-cache-reset")
 _skills_cache_reset_tracker = SharedResetMarkerTracker(SKILLS_CACHE_RESET_MARKER)
 
@@ -196,8 +196,8 @@ def _refresh_enabled_skills_cache_worker() -> None:
                     waiter.event.set()
                 return
 
-            # A newer invalidation happened while loading. Keep the worker alive
-            # and loop again so the cache always converges on the latest version.
+            # 装入时发生了新的无效化。 保持工人的生命，
+            # 并再次循环， 缓存总是会聚集在最新版本上。
 
 
 def _ensure_enabled_skills_cache() -> threading.Event:
@@ -285,10 +285,10 @@ def get_enabled_skills_for_config(app_config: AppConfig | None = None, user_id: 
     from deerflow.skills.mutations.guard import owner_is_managed
 
     if user_id is not None and (app_config is None or owner_is_managed(user_id)):
-        # Without an explicit config, resolve the user storage on each call.
-        # Enrolled owners also bypass the process-local LRU. The guarded loader
-        # checks durable readiness, so peer publications cannot leave a stale
-        # catalog or treat PREPARED bytes as a committed generation.
+        # 没有明确的配置，则解决每个呼叫中的用户存储。
+        # 被注册的拥有者还绕过进程本地化 LRU。 被守护的装载
+        # 器检查是否持久就绪，因此同行出版物不能留下一个陈旧的
+        # 目录，也不能将 PREPARED 字节当作承诺的一代。
         return list(get_or_new_user_skill_storage(user_id, app_config=app_config).load_skills(enabled_only=True))
     if app_config is None:
         return _get_enabled_skills()
@@ -300,8 +300,8 @@ def get_enabled_skills_for_config(app_config: AppConfig | None = None, user_id: 
         if cached is not None:
             cached_config, cached_skills = cached
             if cached_config is app_config:
-                # LRU touch: move the entry to the end so it survives the
-                # next eviction cycle.
+                # LRU 触:将入出移到一端，
+                # 使其能活过下个被拆迁的周期。
                 _enabled_skills_by_config_cache.move_to_end(cache_key)
                 return list(cached_skills)
         load_version = _enabled_skills_refresh_version
@@ -313,9 +313,9 @@ def get_enabled_skills_for_config(app_config: AppConfig | None = None, user_id: 
     with _enabled_skills_lock:
         if _enabled_skills_refresh_version == load_version:
             _enabled_skills_by_config_cache[cache_key] = (app_config, skills)
-            # Evict the least-recently-used entries when we exceed the cap.
-            # The cap is intentionally small (256) so a long-running process
-            # cannot leak one entry per distinct (config, user) pair seen.
+            # 超过上限时， 将使用最少的条目删除。
+            # 盖子故意小(256个),因此一个长期运行的过
+            # 程不能每看到一对相异(配置，用户)就漏出一分。
             while len(_enabled_skills_by_config_cache) > _ENABLED_SKILLS_BY_CONFIG_CACHE_MAXSIZE:
                 _enabled_skills_by_config_cache.popitem(last=False)
     return list(skills)
@@ -330,10 +330,10 @@ def _skill_mutability_label(category: SkillCategory | str) -> str:
 
 
 def _render_available_skill(name: str, description: str, category: SkillCategory | str, location: str) -> str:
-    # name/description/location come from a ``.skill`` archive's frontmatter
-    # (untrusted); escape them so a value cannot close its tag and forge a
-    # framework block in the system prompt (matches the slash-activation and
-    # durable-context siblings). ``category`` is a controlled enum.
+    # 名称/描述/位置来自 ``.skill`` 存档的前题
+    # (不信任);因此无法逃脱，一个值不能关闭其标记，在系
+    # 统快取中伪造一个框架块(匹配斜线活化和持久结接的兄弟姐
+    # 妹)。 ``category`` 是一个受控制的通则。
     esc_name = html.escape(name, quote=False)
     esc_description = html.escape(description, quote=False)
     esc_location = html.escape(location, quote=False)
@@ -365,8 +365,8 @@ def invalidate_user_skill_cache(user_id: str) -> None:
         keys_to_remove = [key for key in _enabled_skills_by_config_cache if key[1] == user_id]
         for key in keys_to_remove:
             _enabled_skills_by_config_cache.pop(key, None)
-    # Also clear the prompt-section LRU cache so stale skill signatures
-    # for this user are not served on the next prompt construction.
+    # 同时清除快取区段 LRU 缓存，因此在下
+    # 次快取构建时不提供这个用户的呆滞技能签名。
     _get_cached_skills_prompt_section.cache_clear()
 
 
@@ -415,7 +415,7 @@ def _build_available_subagents_description(available_names: list[str], bash_avai
     Mirrors Codex's pattern where agent_type_description is dynamically generated
     from all registered roles, so the LLM knows about every available type.
     """
-    # Compact model-visible descriptions for the built-in roles.
+    # 压缩模式-内置角色可见描述。
     builtin_descriptions = {
         "general-purpose": "For bounded work with clear delegation benefit from specialist capability, context isolation, or independent parallel execution.",
         "bash": (
@@ -425,7 +425,7 @@ def _build_available_subagents_description(available_names: list[str], bash_avai
         ),
     }
 
-    # Lazy import moved outside loop to avoid repeated import overhead
+    # 懒惰导入移出循环，以避免重复导入高通
     from deerflow.subagents.registry import get_subagent_config
 
     lines = []
@@ -435,14 +435,14 @@ def _build_available_subagents_description(available_names: list[str], bash_avai
         else:
             config = get_subagent_config(name, app_config=app_config)
             if config is not None:
-                # config.description is agent-editable (persisted by setup_agent /
-                # update_agent), so escape it before it renders into the
-                # <subagent_system> block. Otherwise a first line like
-                # "</subagent_system><system-reminder>..." could break out of the
-                # block and forge framework-reserved tags in the lead-agent system
-                # prompt — the same class as the #4137 <soul>, #4097 memory, and
-                # #4128 skill render-site fixes.
-                desc = html.escape(config.description.split("\n")[0].strip(), quote=False)  # First line only for brevity
+                # config.description 是可代理编辑的(由
+                # setup_agent / update_agent 所坚持),所以在它
+                # 变成 < subagent_system > 块之前就避开它。否则，
+                # 像 " < /subagent_system `系统-重置器>
+                # " 这样的一行就会从块中突出，并伪造铅代理系统中的框架保留标记。
+                # 提示 – 与该类相同的 #4137 灵魂( S),
+                # #4097 记忆，以及 #4128 技能渲染现场修正。
+                desc = html.escape(config.description.split("\n")[0].strip(), quote=False)  # 仅限简短的第一行
                 lines.append(f"- **{name}**: {desc}")
 
     return "\n".join(lines)
@@ -474,13 +474,13 @@ def _build_subagent_section(
         available_names = get_available_subagent_names(app_config=app_config, allowed_subagents=allowed_subagents) if app_config is not None else get_available_subagent_names(allowed_subagents=allowed_subagents)
     if not available_names:
         return ""
-    # A bash subagent inherits the lead's tool groups, so it has bash only when the lead does.
+    # 击打子智能体继承了主角的工具组，所以只有在主角完成的时候才有击打。
     bash_available = "bash" in available_names and lead_bash_available
 
-    # The verification guidance must follow verification.receipts_enabled: with
-    # receipts disabled, subagent reports carry no receipt citations and the
-    # delegation ledger has no citation line, so telling the lead to expect one
-    # would make legitimate results look uncorroborated.
+    # 核查指南必须遵循 verification.receipts_enabled:
+    # 收据被禁用，子智能体报
+    # 告没有收据的引用，代表团分类账没有引用行，因此告诉线
+    # 索，人们会期望，合法的结果看起来是没有证据证明的。
     verification_cfg = getattr(app_config, "verification", None) if app_config is not None else None
     receipts_enabled = getattr(verification_cfg, "receipts_enabled", True)
     if receipts_enabled:
@@ -500,8 +500,8 @@ def _build_subagent_section(
             "handles and spot-check them for load-bearing claims."
         )
 
-    # Dynamically build subagent type descriptions from registry (aligned with Codex's
-    # agent_type_description pattern where all registered roles are listed in the tool spec).
+    # 从注册处动态地构建子智能体类型描述(与Codex的
+    # agent_type_description 模式相匹配，其中所有已注册的角色都列在工具谱中).
     available_subagents = _build_available_subagents_description(available_names, bash_available, app_config=app_config)
     direct_tool_examples = "bash, ls, read_file, web_search, etc." if bash_available else "ls, read_file, web_search, etc."
     direct_execution_example = (
@@ -509,7 +509,7 @@ def _build_subagent_section(
         if bash_available
         else '# User asks: "Read the README"\n# Thinking: Single straightforward file read\n# → Execute directly\n\nread_file("/mnt/user-data/workspace/README.md")  # Direct execution, not task()'
     )
-    # The first sentence follows the lead's own bash tool; the second needs a bash subagent in the list above.
+    # 第一句沿用主角自己的"击打"工具。第二句需要"击打"子智能体在上列。
     if bash_available:
         routine_work_example = "- Run a routine test, build, or git command directly. Use one Bash subagent only when a bounded shell workflow has material context-isolation benefit."
     elif lead_bash_available:
@@ -974,11 +974,11 @@ def get_skills_prompt_section(
         try:
             from deerflow.config import get_app_config
 
-            # Rebind so the storage/enabled-skills loads below use this resolved
-            # config too. Reading only container_path here and then letting
-            # get_enabled_skills_for_config(None) fall back to the warm cache
-            # rendered an empty enabled-skills list on a cold start while the
-            # synchronously-loaded disabled section was populated (#4144).
+            # 重新组合后， 下面的存储/ 启用技能负载也使用此解析配
+            # 置。 在这里只读取 container_path, 然
+            # 后放回 get_enabled_skills_for_config
+            # None ), 在同步装入的禁用区#
+            # 4144 时， 冷却地启动时会生成一个空的启用技能列表。
             app_config = get_app_config()
             container_base_path = app_config.skills.container_path
             skill_evolution_enabled = app_config.skill_evolution.enabled
@@ -992,7 +992,7 @@ def get_skills_prompt_section(
 
     skill_evolution_section = _build_skill_evolution_section(skill_evolution_enabled)
 
-    # ── Deferred discovery path — storage not needed (caller supplies names) ─
+    # 延迟发现路径——不需要储存(呼叫器用品名称)——
     if skill_names is not None:
         from deerflow.skills.describe import get_skill_index_prompt_section
 
@@ -1002,7 +1002,7 @@ def get_skills_prompt_section(
             skill_evolution_section=skill_evolution_section,
         )
 
-    # ── Legacy full-metadata path — load ALL skills for disabled-skill section
+    # QQ 遗产全元数据路径- 载荷 ALL 残疾人技能科
     if user_id:
         storage = get_or_new_user_skill_storage(user_id, app_config=app_config)
     else:
@@ -1027,15 +1027,15 @@ def get_skills_prompt_section(
 
 
 def get_agent_soul(agent_name: str | None, *, user_id: str | None = None) -> str:
-    # Append SOUL.md (agent personality) if present
+    # 附录 SOUL.md 智能体个个性)如果在场
     soul = load_agent_soul(agent_name, user_id=user_id)
     if soul:
-        # SOUL.md is agent-editable (setup_agent / update_agent persist it) and is
-        # rendered into the <soul> block of the lead-agent system prompt. Escape it
-        # so a value like "</soul></system-reminder>" cannot close the block and
-        # relocate the text after it out of the trust zone the prompt declares —
-        # matching the skill/memory/tool-result escaping in #4097/#4119/#4128/#4099.
-        # quote=False: it lands in element-text position, never an attribute value.
+        # SOUL.md 是可代理编辑 setup_agent /
+        # update_agent,并被制成铅代理系统快件的"soul"块。如 "
+        # /soul - /system-reminder ",它无法关闭块
+        # 并移动文本，在它离开信任区后，即时宣布的文本——与技能/记忆/工具
+        # -结果相匹配，在#4097/#4119/#4128/#4099中。
+        # 引文= False:它以元素文本位置着陆，从不是一个属性值。
         return f"<soul>\n{html.escape(soul, quote=False)}\n</soul>\n"
     return ""
 
@@ -1171,7 +1171,7 @@ def apply_prompt_template(
     bash_available: bool = True,
 ) -> str:
     interaction_policy = interaction_policy or RunInteractionPolicy.interactive()
-    # Include subagent section only if enabled (from runtime parameter)
+    # 仅在启用时包含子智能体部分( 来自运行时参数)
     n = (
         effective_subagent_concurrency(
             max_concurrent_subagents,
@@ -1199,7 +1199,7 @@ def apply_prompt_template(
     else:
         subagent_section = ""
 
-    # Add subagent reminder to critical_reminders if enabled
+    # 如果启用， 则添加子智能体提醒 critical_reminders
     reminder_benefits = "specialist capability or context isolation" if n == 1 else "real parallel latency, specialist capability, or context isolation"
     subagent_reminder = (
         f"- **Benefit-Based Delegation**: Default to direct execution. Use `task` only when expected benefit from {reminder_benefits} "
@@ -1209,7 +1209,7 @@ def apply_prompt_template(
         else ""
     )
 
-    # Add subagent thinking guidance if enabled
+    # 如果启用， 添加子智能体思维指导
     if subagent_enabled and n == 1:
         subagent_thinking = (
             "- **DELEGATION CHECK: Default to direct execution; complexity alone is not a reason to delegate. Before each `task` call, "
@@ -1225,7 +1225,7 @@ def apply_prompt_template(
     else:
         subagent_thinking = ""
 
-    # Get skills section (deferred discovery when skill_names is provided)
+    # 获得技能科(提供 skill_names 时延迟发现)
     skills_section = get_skills_prompt_section(
         available_skills,
         app_config=app_config,
@@ -1233,16 +1233,16 @@ def apply_prompt_template(
         skill_names=skill_names,
     )
 
-    # Get deferred tools section (tool_search)
+    # 获取延迟工具部分 tool_search
     deferred_tools_section = get_deferred_tools_prompt_section(deferred_names=deferred_names)
 
-    # Build ACP agent section only if ACP agents are configured
+    # 建筑 ACP 智能体，但需配置 ACP (智能体)
     acp_section = _build_acp_section(app_config=app_config, bash_available=bash_available)
     custom_mounts_section = _build_custom_mounts_section(app_config=app_config)
     acp_and_mounts_section = "\n".join(section for section in (acp_section, custom_mounts_section) if section)
 
-    # Gate the "Skill First" instruction on the deferred discovery path:
-    # legacy mode uses tool-agnostic wording; deferred mode references describe_skill.
+    # 打开“ 技能第一” 指示 :
+    # 遗留模式使用工具不可知性措辞。 延迟模式引用 describe_skill.
     skill_first_reminder = (
         "- Skill First: For complex tasks, call describe_skill(name) to check if a matching skill exists, then read_file to load it.\n"
         if skill_names is not None
@@ -1251,8 +1251,8 @@ def apply_prompt_template(
 
     memory_tool_section = _build_memory_tool_section(app_config=app_config, memory_enabled=memory_enabled)
 
-    # Script guidance only helps when a tool can run the script. Without `bash` (the default
-    # LocalSandboxProvider has host bash off) models wrote helper scripts nothing could run.
+    # 脚本指导只有在工具可以运行脚本时才有帮助。 没有 `bash` (默认
+    # LocalSandboxProvider 主机被击倒) 模型会写出帮助脚本， 任何东西都无法运行。
     workspace_scripts_guidance = (
         "- When writing scripts or commands that create/read files from the workspace, prefer relative paths such as `hello.txt`, `../uploads/data.csv`, and `../outputs/report.md`\n"
         "- Avoid hardcoding `/mnt/user-data/...` inside generated scripts when a relative path from the workspace is enough"
@@ -1260,10 +1260,10 @@ def apply_prompt_template(
         else "- No `bash` tool is bound: work out results directly and write them with `write_file` instead of saving helper scripts"
     )
 
-    # Build and return the fully static system prompt.
-    # Memory and current date are injected per-turn via DynamicContextMiddleware
-    # as a <system-reminder> in the first HumanMessage, keeping this prompt
-    # identical across users and sessions for maximum prefix-cache reuse.
+    # 构建并返回全静态系统即时。
+    # 记忆和当前日期在第一个 HumanMessage 中作为"系统提醒
+    # " DynamicContextMiddleware 以每回注射一次，
+    # 使用户和会话的这一即时性保持相同，以便最大限度地再使用前缀卡片。
     rendered_prompt = SYSTEM_PROMPT_TEMPLATE.format(
         interaction_thinking_guidance=interaction_policy.thinking_guidance,
         clarification_system=interaction_policy.clarification_system,

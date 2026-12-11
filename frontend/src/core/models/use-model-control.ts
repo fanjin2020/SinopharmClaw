@@ -18,7 +18,7 @@ import {
 
 type Answer = (response: HumanInputResponse | null) => void;
 
-/** A pending choice owns no agent run; navigation/account changes cancel it. */
+/** 一个待决选择拥有了智能体运行。导航/账户更改取消。 */
 export function useModelControl(owner: string, locale: string) {
   const [request, setRequest] = useState<HumanInputRequest | null>(null);
   const [busy, setBusy] = useState(false);

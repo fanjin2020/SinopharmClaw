@@ -59,8 +59,8 @@ async def web_search_tool(query: str, time_range: SearchTimeRange | None = None)
         time_range: Optional relative publication/update window. Use only when the request requires recent results.
     """
     try:
-        # Config resolution stats and hashes the config files; keep it off the
-        # event loop, and build the client from the same read.
+        # 配置分辨率 stats并散开配置文件。 使其
+        # 不包含事件循环， 并从同一读取的构建客户端。
         cfg = await asyncio.to_thread(_get_tool_config, "web_search")
         max_results = 5
         if cfg is not None:

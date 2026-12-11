@@ -37,8 +37,8 @@ class _FakeAccessor:
         return self.snapshot
 
     async def aget_tuple(self, _config):
-        # Mirror CheckpointStateAccessor.aget_tuple: raw checkpoint tuple with
-        # channel_values. The stub thread is idle, so no __pregel_tasks entry.
+        # 镜像 CheckpointStateAccessor.aget_tuple: 生质检查点拖带
+        # channel_values。 树枝会话闲置， 因此没有 __ pregel_ tasks 条目。
         return SimpleNamespace(checkpoint={"channel_values": dict(self.snapshot.values)})
 
     async def aupdate(self, config, values, *, as_node=None):
@@ -245,7 +245,7 @@ async def test_compact_thread_context_preserves_middleware_contributed_channels(
         as_node="seed",
     )
 
-    # Production path: compact uses the base-schema mutation accessor.
+    # 生产途径:紧凑使用基-schema突变接通器。
     accessor, config = gateway_services.build_checkpoint_state_mutation_accessor(
         request,
         thread_id="thread-ext-compaction",
@@ -311,7 +311,7 @@ async def test_compact_thread_context_raises_on_summary_generation_failure(monke
 
     class _FailingMiddleware:
         async def acompact_state(self, state, runtime, *, force=False, raise_on_failure=False):
-            # The manual path must opt into raise_on_failure regardless of force.
+            # 人工路径无论武力如何，都必须选择 raise_on_failure.
             captured["raise_on_failure"] = raise_on_failure
             raise SummaryGenerationError("summary generation failed")
 
@@ -396,17 +396,17 @@ async def test_resolve_falls_back_to_default(monkeypatch):
 
     app_config = _model_app_config("default-model")
 
-    # No request model and no agent → default.
+    # 没有请求型号和智能体 – 默认。
     assert await context_compaction._aresolve_thread_model_name(None, None, "user-1", app_config) == "default-model"
 
-    # Agent config cannot be loaded (missing/unparseable) → default, not a crash.
+    # 智能体配置无法装入( 丢失/ 无法解禁) —— 默认， 而非崩溃。
     def _raise(name, **_kw):
         raise FileNotFoundError("agent directory not found")
 
     monkeypatch.setattr(agents_config, "load_agent_config", _raise)
     assert await context_compaction._aresolve_thread_model_name(None, "ghost-agent", "user-1", app_config) == "default-model"
 
-    # Agent's model is not a configured model → default.
+    # 智能体'的模型不是被配置的模型 ~默认。
     monkeypatch.setattr(agents_config, "load_agent_config", lambda name, **_kw: SimpleNamespace(model="unconfigured"))
     assert await context_compaction._aresolve_thread_model_name(None, "x-agent", "user-1", app_config) == "default-model"
 
@@ -455,15 +455,15 @@ async def test_compact_thread_context_threads_selected_model_to_factory(monkeypa
 
     messages = [HumanMessage(content="old"), AIMessage(content="a"), HumanMessage(content="new")]
 
-    # 1. Explicit request model wins.
+    # 1. 明确请求模式取胜。
     await compact_thread_context(_FakeAccessor({"messages": messages}), "thread-1", app_config=app_config, user_id="user-1", agent_name="research-agent", model_name="selected-model")
     assert captured["run_model_name"] == "selected-model"
 
-    # 2. No request model → the custom agent's model.
+    # 2. 无请求型号 – 定制型号智能体。
     await compact_thread_context(_FakeAccessor({"messages": messages}), "thread-1", app_config=app_config, user_id="user-1", agent_name="research-agent")
     assert captured["run_model_name"] == "agent-model"
 
-    # 3. No request model, no agent → default.
+    # 3. 没有请求型号，没有智能体 ^ 默认。
     await compact_thread_context(_FakeAccessor({"messages": messages}), "thread-1", app_config=app_config, user_id="user-1")
     assert captured["run_model_name"] == "default-model"
 

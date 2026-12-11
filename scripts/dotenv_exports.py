@@ -38,7 +38,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-# Statement grammar of python-dotenv's parser (`dotenv/parser.py`).
+# 活塞-多腾夫的解析语法声明 `dotenv/parser.py`.
 _LEADING_SPACE = re.compile(r"\s*")
 _EXPORT = re.compile(r"(?:export[^\S\r\n]+)?")
 _SINGLE_QUOTED_KEY = re.compile(r"'([^']+)'")
@@ -54,8 +54,8 @@ _REST_OF_LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r)?")
 _SINGLE_QUOTE_ESCAPES = re.compile(r"\\[\\']")
 _DOUBLE_QUOTE_ESCAPES = re.compile(r"\\[\\'\"abfnrtv]")
 
-# The launcher's variable references, as support_bundle.py resolves them. `$$`
-# is one token, as in the shell, so its second `$` never starts a reference.
+# 发射机的可变引用，如 support_bundle.py 解决了它们。
+# `$$` 是一符号，如壳中，所以它的第二 `$` 从不开始引用。
 _REFERENCE = re.compile(r"\\\$|\$\$|\$(?:\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|([A-Za-z_][A-Za-z0-9_]*))")
 _SHELL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 
@@ -130,7 +130,7 @@ def parse_dotenv(text: str, environment: Mapping[str, str]) -> list[tuple[str, s
             print(f"dotenv_exports: skipping a statement that does not parse at line {line}", file=sys.stderr)
             position = _REST_OF_LINE.match(text, position).end()
             continue
-        # A comment, or a bare name without `=`, assigns nothing.
+        # 评论，或赤名无 `=`,则无所分配。
         if key is None or value is None:
             continue
         if not _SHELL_NAME.match(key):
@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     path = Path(args[0])
     try:
-        # utf-8-sig drops a leading BOM, which would otherwise join the first key.
+        # utf-8-sig会降出一首领先 BOM,否则会加入第一个键。
         text = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         print(f"dotenv_exports: {path} is not valid UTF-8", file=sys.stderr)
@@ -161,10 +161,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"dotenv_exports: cannot read {path}: {exc.strerror or exc}", file=sys.stderr)
         return 1
     environment = dict(os.environ)
-    # serve.sh runs this from the checkout, so `$PWD` resolves against it.
+    # serve.sh 从停工中运行此道，所以 `$PWD` 解决了它。
     environment.setdefault("PWD", os.getcwd())
     exports = "".join(f"export {name}={shlex.quote(value)}\n" for name, value in parse_dotenv(text, environment))
-    # Bytes with "\n" endings: Windows text mode would add a "\r" to every value.
+    # 有"\n"结尾的字节: Windows 文本模式会在每个值中添加"\r".
     sys.stdout.buffer.write(exports.encode("utf-8"))
     return 0
 

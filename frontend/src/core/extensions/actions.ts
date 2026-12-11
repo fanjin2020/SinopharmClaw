@@ -7,7 +7,7 @@ import type {
   FrontendExtension,
 } from "./contracts";
 
-/** Evaluate locale-dependent plugin callbacks inside a per-contribution boundary. */
+/** 评价每个贡献边界内依赖本地端的插件调用。 */
 export function resolveConversationActions(
   extension: FrontendExtension,
   contribution: FrontendContribution,
@@ -24,7 +24,7 @@ export function resolveConversationActions(
       typeof icon !== "string" ||
       !Array.isArray(actions)
     ) {
-      // A misdeclared async factory must not leak a rejected Promise.
+      // 被误报的同业工厂不得泄露一个被拒绝的许诺
       void Promise.resolve(group).catch(() => undefined);
       throw new Error("Invalid conversation action group");
     }
@@ -46,7 +46,7 @@ export function resolveConversationActions(
       ids.add(id);
       const enabled = available.call(action, contribution.settings);
       if (typeof enabled !== "boolean") {
-        // Reject async availability while observing any eventual rejection.
+        // 拒绝同步可用， 同时观察任何最终拒绝。
         void Promise.resolve(enabled).catch(() => undefined);
         throw new Error("Invalid action availability");
       }
@@ -60,7 +60,7 @@ export function resolveConversationActions(
             execute.call(action, context, services),
         });
     }
-    // Copy validated values so plugin getters are not evaluated again by React.
+    // 复制验证的值， 所以插件获取器不会再次被 React 评估。
     return visible.length ? { label, icon, actions: visible } : undefined;
   } catch (error) {
     console.warn(

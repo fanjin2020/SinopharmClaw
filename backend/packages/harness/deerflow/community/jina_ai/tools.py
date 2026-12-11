@@ -57,7 +57,7 @@ async def web_fetch_tool(url: str) -> str:
     proxy = None
     trust_env = True
     request_options = {}
-    # Config resolution stats and hashes the config files; keep it off the event loop.
+    # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
     config = (await asyncio.to_thread(get_app_config)).get_tool_config("web_fetch")
     if config is not None:
         timeout = _coerce_timeout(config.model_extra.get("timeout"), timeout)

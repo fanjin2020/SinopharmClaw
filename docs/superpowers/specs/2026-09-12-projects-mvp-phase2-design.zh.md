@@ -226,7 +226,7 @@ PAT 默认拒绝：每条新路由都必须加入 `auth/pat.py` 的允许清单�
 3. 构建 pinned 快照，写在一个新的服务端所有的键下：
 
 ```python
-# deerflow/runtime/context_keys.py
+# 鹿群/运行时间/ context_keys.py
 PROJECT_CONTEXT_KEY: Final[str] = "__deerflow_project_context"
 ```
 
@@ -235,7 +235,7 @@ PROJECT_CONTEXT_KEY: Final[str] = "__deerflow_project_context"
   "project_id": "…", "name": "…",
   "instructions": "…",
   "shelf": {"total": 7, "entries": [{"id","name","size_bytes","updated_at"}, …]},
-  "shelf_hash": "<hex>"          # sha256 over the rendered index (see below)
+  "shelf_hash": "<hex>"          # 指数的变动(见下文)
 }
 ```
 
@@ -280,9 +280,9 @@ HumanMessage   <project id="…" name="Roadmap">
 
 ```python
 content={"content_sha256": <hex | None>, "project_context_revision": <str | None>, "project_shelf_revision": <str | None>}
-# content_sha256: selected existing __memory message only; null when absent
-# project_context_revision: sha256(rendered <project> text), or null
-# project_shelf_revision: sha256(rendered <documents> text), or null
+# content_sha256: 只选择已选的 __ 邮件。 null 缺席时
+# project_context_revision:sha256(已交出的 " 项目 " 文本),或 null
+# project_shelf_revision:sha256(已交出的 " 文件 " 文本),或 null
 ```
 
 项目哈希描述实际提供给模型的块，绝不与历史比较，也不存入 reminder 的 `additional_kwargs`。扩展 `record_memory_context`，允许 `content_sha256` 为空；首次模型请求装配确定投递内容后，只要有 memory 或任一项目块便发一次事件，覆盖没有 `__memory` 的纯项目 run。同一 run 后续模型调用不重复记录。没有这些上下文的 run 保持不发事件。装配失败不能声称投递成功；既有 memory 失败遵循其配置策略。读取者兼容缺少项目字段的旧 payload。

@@ -135,11 +135,11 @@ describe("derivePendingSubtaskStatus", () => {
 });
 
 /**
- * Structured-status path (bytedance/deer-flow#3146).
+ * 结构化状态路径(bytedance/deer-flow #3146.
  *
- * The backend stamps `ToolMessage.additional_kwargs.subagent_status`
- * directly. The frontend should prefer that over reverse-engineering it
- * from the content string.
+ * 后端邮票
+ * `ToolMessage.additional_kwargs.subagent_status` 直接发
+ * 行，前端应该更喜欢从内容字符串中取出这个来，而不是倒置。
  */
 describe("parseSubtaskResult — structured additional_kwargs (preferred path)", () => {
   it("uses additional_kwargs.subagent_status when present", () => {
@@ -185,13 +185,13 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
   });
 
   it("renders legacy max_turns_reached (checkpointed under #3949) as a terminal failed pill, not spinning in_progress", () => {
-    // Phase 1 wrote `subagent_status: "max_turns_reached"` into ToolMessage
-    // additional_kwargs, which is checkpointed in thread history. Phase 2 (#3980)
-    // stopped producing it, but old turns still carry it. Without the deprecated
-    // alias, readStructuredStatus returns null while hasStructuredSubagentMetadata
-    // stays true (sibling keys present) -> parseSubtaskResult returns
-    // { status: "in_progress" } and the card spins forever. The alias keeps it
-    // terminal, matching how Phase 1 itself rendered the value.
+    // 第一阶段 `subagent_status: "max_turns_reached"` 写作为
+    // ToolMessage additional_kwargs,在会话历史中设置了检查站。 第
+    // 二阶段#3980停止了生产，但旧转弯仍然随身携带。 没有被折损的别名， readStructuredStatus
+    // 返回 null,而 hasStructuredSubagentMetadata
+    // 则停留 true (亲密键在场) - > parseSubtaskResult 返回。
+    // {状态: " in_progress "} 和卡片永远旋
+    // 转。 化名保留了它终端， 匹配了第一阶段本身如何使值产生。
     const parsed = parseSubtaskResult("ignored content", {
       [SUBAGENT_STATUS_KEY]: "max_turns_reached",
       [SUBAGENT_ERROR_KEY]: "Reached max_turns=150",
@@ -199,16 +199,16 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
     });
     expect(parsed.status).toBe("failed");
     expect(parsed.error).toBe("Reached max_turns=150");
-    // result only attaches for the completed pill; legacy data renders as failed.
+    // 结果只附加已完成的药丸。 遗留数据为失败。
     expect(parsed.result).toBeUndefined();
   });
 
   it("surfaces stop_reason on a capped run while keeping a normal pill status", () => {
-    // bytedance/deer-flow#3875 Phase 2: a token-capped run produced a final
-    // answer, so it is `completed` with the cap on the additive
-    // `subagent_stop_reason` field. The card stays green; stopReason carries
-    // the cap detail for a future badge, and the recovered partial result
-    // lives on subagent_result_brief.
+    // bytedance/deer-flow #3875 第2阶段:由一个
+    // 被象征性封住的跑步产生出最终的答案，所以是 `completed`
+    // 在添加剂上盖子 `subagent_stop_reason` 的出场。
+    // 卡片保持绿色。 stopReason 带有未来徽章的封口细节，所
+    // 恢复的部分结果活在 subagent_result_brief 上。
     const parsed = parseSubtaskResult("ignored content", {
       [SUBAGENT_STATUS_KEY]: "completed",
       [SUBAGENT_RESULT_BRIEF_KEY]: "investigated 3 of 5 sources",
@@ -220,8 +220,8 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
   });
 
   it("surfaces stop_reason on a turn-capped run that produced no usable result", () => {
-    // No usable partial -> the backend stamps `failed` + turn_capped. The card
-    // goes red; stopReason still carries the cap so a future badge can say so.
+    // 无可使用的部分 - > 后端邮票 `failed` + turn_capped.
+    // 卡通会走红。 stopReason 仍然会有盖子，所以未来的徽章可以这么说。
     const parsed = parseSubtaskResult("ignored content", {
       [SUBAGENT_STATUS_KEY]: "failed",
       [SUBAGENT_ERROR_KEY]: "Reached max_turns=150",
@@ -233,8 +233,8 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
   });
 
   it("ignores an unknown subagent_stop_reason value", () => {
-    // An unrecognized stop_reason is dropped so a stale frontend never renders
-    // a bogus cap badge.
+    // 一种未识别的 stop_reason 被丢弃，
+    // 所以一个被打乱的前端永远不会弄出假的盖子徽章。
     const parsed = parseSubtaskResult("ignored content", {
       [SUBAGENT_STATUS_KEY]: "completed",
       [SUBAGENT_STOP_REASON_KEY]: "future_cap_kind",
@@ -328,8 +328,8 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
   });
 
   it("leaves `error` undefined when structured says failed with no error and unrecognised text", () => {
-    // Don't dump arbitrary content into the error field — better to render
-    // an empty `failed` pill than to surface noise.
+    // 不要将任意内容倒入出错字段——最好能使一粒空
+    // `failed` 药丸出出错，而不是表面出出错。
     const parsed = parseSubtaskResult("partial streaming chunk", {
       [SUBAGENT_STATUS_KEY]: "failed",
     });
@@ -339,9 +339,9 @@ describe("parseSubtaskResult — structured additional_kwargs (preferred path)",
 });
 
 /**
- * Cross-language contract test for the structured subagent status field.
- * The backend and frontend share the enum values, but task result text is
- * no longer part of the wire contract.
+ * 结构化子智能体状态场的跨语合同测试。
+ * 后端和前端共享enum值，但任务
+ * 结果文本已不是线条合同的一部分。
  */
 describe("parseSubtaskResult — shared contract fixture", () => {
   const expectedCardStatus = (backendStatus: string): string => {

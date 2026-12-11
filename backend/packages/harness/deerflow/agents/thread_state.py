@@ -106,7 +106,7 @@ def merge_artifacts(existing: list[str] | None, new: list[str] | None) -> list[s
         return new or []
     if new is None:
         return existing
-    # Use dict.fromkeys to deduplicate while preserving order
+    # 使用 dict.fromkeys 来维护命令时复制
     return list(dict.fromkeys(existing + new))
 
 
@@ -126,11 +126,11 @@ def merge_viewed_images(existing: dict[str, ViewedImageData] | None, new: dict[s
         return new or {}
     if new is None:
         return existing
-    # Special case: empty dict means clear all viewed images
+    # 特殊情形: 空 dict 表示清除所有已查看图像
     if len(new) == 0:
         return {}
-    # Merge dictionaries; new values override existing ones for same keys, and
-    # updated keys move to the end so insertion order reflects recency.
+    # 合并词典。新值会覆盖同一密钥的现有值，更新
+    # 后键会移动到结尾，所以插入顺序会反映复用性。
     merged = {key: value for key, value in existing.items() if key not in new}
     merged.update(new)
     return merged
@@ -203,15 +203,15 @@ class DelegationEntry(TypedDict):
     result_brief: NotRequired[str]
     result_sha256: NotRequired[str]
     result_ref: NotRequired[str]
-    # Why a guardrail cap ended the run early (#3875 Phase 2): token_capped /
-    # turn_capped / loop_capped. The status stays completed/failed; this field
-    # is the additive signal that distinguishes a capped run from a clean one.
+    # 为何护卫管帽会提前结束跑道#3875 第2阶段: token_capped
+    # / turn_capped / loop_capped. 状态
+    # 会保持完成/失败。这个领域是将被封住跑道与干净跑道区分开来添加信号。
     stop_reason: NotRequired[str]
-    # RFC #4651 PR2: parent-side citation-check verdict (advisory execution
-    # evidence), stamped at task write-back; absent on legacy history.
+    # RFC #4651 PR2: 父母一方引用-检查判决
+    # (咨询执行证据),在任务回写上盖章。在遗留历史上缺席。
     receipt_verdict: NotRequired[dict]
-    # RFC #4651 PR4: deterministic acceptance-checklist verdict, same
-    # provenance as receipt_verdict.
+    # RFC #4651 PR4:确定接受-核对清
+    # 单的裁决，与 receipt_verdict.
     acceptance_verdict: NotRequired[dict]
     created_at: str
 
@@ -234,8 +234,8 @@ def merge_delegations(existing: list[DelegationEntry] | None, new: list[Delegati
         entry_id = entry["id"]
         key = (entry.get("run_id") or None, entry_id)
         if key[0] is None:
-            # Legacy updates without run_id still update the most recent
-            # matching entry, as they did before run-scoped identities.
+            # 遗留更新没有 run_id,仍然更新最新
+            # 的匹配条目，就像在运行扫描身份之前一样。
             key = next((prior for prior in reversed(order) if prior[1] == entry_id), key)
         previous = by_key.get(key)
         if previous is not None and previous["status"] in TERMINAL_STATUSES and entry["status"] not in TERMINAL_STATUSES:
@@ -310,10 +310,10 @@ def merge_skill_context(existing: list[SkillEntry] | None, new: list[SkillEntry]
     return merged
 
 
-# Absolute ceiling applied by the reducer itself. The operator-configured cap
-# (`tool_artifacts.max_entries`) is enforced per-agent by
-# ArtifactCaptureMiddleware when it emits updates, so two agents in one process
-# can carry different caps without sharing state.
+# 减员本身采用的绝对上限。 操作员配置的上限
+# `tool_artifacts.max_entries` 在发布更新时由
+# ArtifactCaptureMiddleware 每个代理执行，
+# 因此一个过程中的两个智能体可以携带不同的上限而无需共享状态。
 _ARTIFACT_MAX_ENTRIES_CEILING = 1000
 
 
@@ -385,7 +385,7 @@ class ThreadState(AgentState):
     goal: Annotated[GoalState | None, merge_goal]
     goal_outcome: NotRequired[GoalOutcomeState | None]
     uploaded_files: NotRequired[list[dict] | None]
-    viewed_images: Annotated[dict[str, ViewedImageData], merge_viewed_images]  # image_path -> metadata (no base64)
+    viewed_images: Annotated[dict[str, ViewedImageData], merge_viewed_images]  # image_path - > 元数据(无基数64)
     promoted: Annotated[PromotedTools | None, merge_promoted]
     delegations: Annotated[list[DelegationEntry], merge_delegations]
     skill_context: Annotated[list[SkillEntry], merge_skill_context]
@@ -421,8 +421,8 @@ def _index_messages(
 
 
 def _raise_null_write(has_messages: bool) -> None:
-    # ``add_messages(left, None)`` reports only ``left`` when the accumulated
-    # message list is non-empty; with an empty list, it reports only ``right``.
+    # ``add_messages(left, None)`` 只报告 ``left``
+    # 所积累的电文列表是非空的。有空的列表，它只报告 ``right``.
     received = "left" if has_messages else "right"
     raise ValueError(f"Must specify non-null arguments for both 'left' and 'right'. Only received: '{received}'.")
 

@@ -33,13 +33,13 @@ from typing import Any
 
 from deerflow.config.agents_config import GitHubTriggerConfig
 
-# Per-event field-level defaults. These are merged into a binding's
-# override when the event IS listed in the binding's ``triggers:``. They
-# no longer enable the event by themselves — the binding must list the
-# event for the agent to register for it.
+# 事件字段默认值。 当约束 ``triggers:``
+# 中列出的事件 IS 时， 这些默
+# 认值将被合并为约束的超标值。 它们不再允许
+# 事件本身—— 约束必须列出事件智能体注册它。
 #
-# ``None`` means "no per-event defaults; use whatever the binding set
-# (or the model's own field defaults)".
+# ``None`` 指"没有每起事件默认。
+# 使用任何约束集(或模型本身的字段默认)".
 DEFAULT_TRIGGERS: dict[str, GitHubTriggerConfig | None] = {
     "ping": None,
     "issues": None,
@@ -121,8 +121,8 @@ def _resolved_trigger(
     if default is None:
         return override
 
-    # Field-wise merge: take fields the binding explicitly set,
-    # backfill the rest from the per-event default.
+    # 字段- window: 将字段明确绑定的
+    # 集取出， 回填其余从每起事件默认中取出。
     explicit = override.model_dump(exclude_unset=True)
     merged = default.model_copy(update=explicit)
     return merged
@@ -172,37 +172,37 @@ def event_should_fire(
         is a short label for logging (e.g. ``"action=opened"``,
         ``"mention"``, ``"disabled"``).
     """
-    # Action whitelist (e.g. only "opened" PRs).
+    # 动作白名单 ( e.g. )只"已开"的公关。
     if trigger.actions is not None:
         action = _action(payload)
         if action not in trigger.actions:
             return False, f"action={action!r} not in {trigger.actions}"
 
-    # allow_authors bypasses require_mention entirely. Useful so a repo
-    # owner can talk to the bot without typing the handle every time.
-    # Match is case-insensitive — GitHub logins are, and the sibling gates
-    # in this module already are (``_mentions`` uses re.IGNORECASE; the
-    # self-event check lowercases both sides). A bare ``in`` membership
-    # test would drop an owner whose YAML casing differs from the payload.
+    # allow_authors 绕行 require_mention
+    # 完全通。 有用，所以仓库所有者可以不每次都打出手柄而与机器人交谈。
+    # Match是不敏感案例的—— GitHub 登录，而这个模块
+    # 中的同道门已经 ``_mentions`` 使用
+    # re.IGNORECASE 自体检查小写两侧。 光是 ``in`` 会员
+    # 资格测试就会掉掉一个主人，他的 YAML 外壳与请求数据不同。
     if trigger.allow_authors:
         author = _author_login(event, payload)
         if author and author.lower() in {a.lower() for a in trigger.allow_authors}:
             return True, f"allow_authors:{author}"
 
     if trigger.require_mention:
-        # ``trigger.mention_login`` is normalized (whitespace-only -> None)
-        # by ``GitHubTriggerConfig``'s field validator, so this ``or`` falls
-        # through a misconfigured ``mention_login: "   "`` to
-        # ``default_mention_login`` instead of gating on a literal
-        # whitespace string that no real ``@mention`` could ever match.
+        # ``trigger.mention_login`` 由
+        # ``GitHubTriggerConfig`` 的字段验证器来规范化(白空- > None ),因此
+        # ``or`` 这个字段通过一个被错配置 ``mention_login: " "``
+        # 到 ``default_mention_login`` 来掉入，而
+        # 不是在字面上刻出一个没有真 ``@mention`` 能够匹配的白空字符串上。
         login = trigger.mention_login or default_mention_login
         body = _comment_body(event, payload)
-        # Boundary-aware @-mention match: ``@deerflow`` must NOT match
-        # ``@deerflow-bot`` (a distinct, legitimate GitHub login). See
-        # :func:`_mentions` for the full rationale.
+        # 边界意识@-mention相克: ``@deerflow`` 必须 NOT
+        # 相克: ``@deerflow-bot`` 相克(一个截然不同，合法的
+        # GitHub 登录),关于理由的完整，请参见: `_mentions` 相克。
         if not login or not _mentions(body, login):
             return False, f"mention required for @{login}"
 
-    # All gates passed.
+    # 所有大门都经过了
     action = _action(payload)
     return True, f"action={action}" if action else "ok"

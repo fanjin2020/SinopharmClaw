@@ -48,7 +48,7 @@
         overflow-x: hidden;
       }
 
-      /* Background Effects */
+      /* 背景影响 */
       .bg-grid {
         position: fixed;
         top: 0;
@@ -182,13 +182,13 @@
         width: 100%;
       }
 
-      /* Main Content */
+      /* 主要内容 */
       main {
         position: relative;
         z-index: 1;
       }
 
-      /* Hero Section */
+      /* 英雄科 (PDF) */
       .hero {
         min-height: 100vh;
         display: flex;
@@ -297,7 +297,7 @@
         letter-spacing: 0.1em;
       }
 
-      /* Section Styles */
+      /* 区域样式 */
       section {
         padding: 6rem 3rem;
         max-width: 1200px;
@@ -330,7 +330,7 @@
         max-width: 600px;
       }
 
-      /* Executive Summary */
+      /* 执行摘要 */
       .summary-card {
         background: var(--bg-secondary);
         border: 1px solid var(--border-subtle);
@@ -426,7 +426,7 @@
         line-height: 1.8;
       }
 
-      /* Architecture Diagram */
+      /* 结构图 */
       .architecture-container {
         background: var(--bg-secondary);
         border: 1px solid var(--border-subtle);
@@ -526,7 +526,7 @@
         );
       }
 
-      /* Features Grid */
+      /* 地物网格 */
       .features-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -570,7 +570,7 @@
         line-height: 1.7;
       }
 
-      /* Comparison Table */
+      /* 比较表 */
       .comparison-table {
         width: 100%;
         border-collapse: separate;
@@ -625,7 +625,7 @@
         color: var(--text-muted);
       }
 
-      /* Strengths/Weaknesses */
+      /* 强项/弱点 */
       .swot-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -768,7 +768,7 @@
         }
       }
 
-      /* Scroll Animations */
+      /* 滚动动画 */
       .fade-in {
         opacity: 0;
         transform: translateY(30px);
@@ -782,7 +782,7 @@
         transform: translateY(0);
       }
 
-      /* Code Block Style */
+      /* 代码块样式 */
       code {
         font-family: "JetBrains Mono", monospace;
         background: var(--bg-tertiary);
@@ -1181,7 +1181,7 @@
     >
 
     <script>
-      // Animated counter
+      // 动画计数器
       const animateCounter = (element) => {
         const target = parseInt(element.getAttribute("data-count"));
         const duration = 2000;
@@ -1201,7 +1201,7 @@
         update();
       };
 
-      // Intersection Observer for animations
+      // 动画的交叉观察
       const observerOptions = {
         threshold: 0.1,
         rootMargin: "0px 0px -50px 0px",
@@ -1212,7 +1212,7 @@
           if (entry.isIntersecting) {
             entry.target.classList.add("visible");
 
-            // Trigger counters if this is the hero section
+            // 如果这是英雄区， 触发计数器
             const counters = entry.target.querySelectorAll(
               ".stat-value[data-count]",
             );
@@ -1226,12 +1226,12 @@
         });
       }, observerOptions);
 
-      // Observe all fade-in elements
+      // 观察所有已淡出元素
       document
         .querySelectorAll(".fade-in")
         .forEach((el) => observer.observe(el));
 
-      // Observe hero for initial counter animation
+      // 初回限定的游戏机
       const hero = document.querySelector(".hero");
       if (hero) {
         const heroObserver = new IntersectionObserver(
@@ -1257,7 +1257,7 @@
         heroObserver.observe(hero);
       }
 
-      // Smooth scroll for navigation
+      // 导航的平滑滚动
       document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
         anchor.addEventListener("click", function (e) {
           e.preventDefault();

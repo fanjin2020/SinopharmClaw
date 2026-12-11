@@ -13,7 +13,7 @@ test("the lockfile excludes xmldom versions affected by GHSA-965w-775f-mr7g", ()
     (match) => match[1]!,
   );
 
-  // The dependency can disappear entirely if Nextra drops its XML parser.
+  // 如果Nextra 放弃了它的 XML 解析器，则依赖性可以完全消失。
   for (const version of versions) {
     expect(version).not.toMatch(/^0\.9\.(?:[0-9]|10|11)(?:$|[(-])/);
   }

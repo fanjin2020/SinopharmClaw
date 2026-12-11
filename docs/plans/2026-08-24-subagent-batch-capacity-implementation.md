@@ -28,7 +28,7 @@ The implementation therefore delivers both the shared capacity foundation and a 
 subagent_runtime:
   max_running: 3
   max_queued: 64
-  admission_policy: queue # queue or reject
+  admission_policy: queue # 队列或拒绝
   queue_timeout_seconds: 300
 ```
 

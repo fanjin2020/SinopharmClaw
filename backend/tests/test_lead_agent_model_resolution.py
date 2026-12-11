@@ -324,13 +324,13 @@ def test_make_lead_agent_attaches_tracing_callbacks_at_graph_root(monkeypatch):
     config: dict = {"configurable": {"model_name": "safe-model"}}
     lead_agent_module._make_lead_agent(config, app_config=app_config)
 
-    # Handler must land on the graph invocation config so the Langfuse
-    # CallbackHandler fires ``on_chain_start(parent_run_id=None)`` and
-    # propagates ``session_id`` / ``user_id`` onto the trace.
+    # Handler必须降落在图上引用的配置，所以Langfuse CallbackHandler
+    # 大火 ``on_chain_start(parent_run_id=None)``
+    # 和向上传播 ``session_id`` / ``user_id``.
     assert sentinel_handler in (config.get("callbacks") or []), "build_tracing_callbacks output must be appended to config['callbacks']"
 
-    # Every in-graph create_chat_model call must opt out of model-level
-    # tracing to avoid duplicate spans.
+    # 每一次内调 create_chat_model
+    # 必须选择退出模型级追踪，以避免重复跨度。
     assert seen_attach_tracing, "_make_lead_agent did not call create_chat_model"
     assert all(flag is False for flag in seen_attach_tracing), f"in-graph create_chat_model must pass attach_tracing=False; got {seen_attach_tracing}"
 
@@ -761,11 +761,11 @@ def test_build_middlewares_uses_resolved_model_name_for_vision(monkeypatch):
     )
 
     assert any(isinstance(m, lead_agent_module.ViewImageMiddleware) for m in middlewares)
-    # verify the custom middleware is injected correctly.
-    # With this test's default safety config enabled, the tail order is:
-    #   ..., custom, TerminalResponseMiddleware, ModelLengthFinishReasonMiddleware,
-    #   SafetyFinishReasonMiddleware, ClarificationMiddleware, so the custom mock
-    #   sits at index [-5].
+    # 校验自定义中间软件的注入正确。
+    # 借助此测试默认的安全配置，尾部顺序为:
+    #   ...,"风俗"," TerminalResponseMiddleware ","
+    #   ModelLengthFinishReasonMiddleware "," SafetyFinishReasonMiddleware
+    #   "," ClarificationMiddleware ","故"风俗"模拟以"索引"为单位相接。
     assert len(middlewares) > 0 and isinstance(middlewares[-5], MagicMock)
 
     from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
@@ -1106,8 +1106,8 @@ def test_build_middlewares_allows_runtime_subagent_total_limit_override(monkeypa
 
 
 def test_build_middlewares_falls_back_to_app_config_for_null_subagent_total_limit(monkeypatch):
-    # API clients may send ``"max_total_subagents": null``; the key is present,
-    # so ``dict.get(key, default)`` alone would hand ``None`` to the middleware.
+    # API 客户端可能发送 ``"max_total_subagents": null``;键已存在，
+    # 因此 ``dict.get(key, default)`` 单是将 ``None`` 手交给中件。
     app_config = _make_app_config(
         [_make_model("safe-model", supports_thinking=False)],
         loop_detection=LoopDetectionConfig(enabled=False),
@@ -1397,16 +1397,16 @@ def test_memory_middleware_async_path_uses_async_manager_call(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Per-agent model settings (issue #4336)
+# 代理模型设置(问题#4336)
 # ---------------------------------------------------------------------------
 
 
 def test_resolve_runtime_option_precedence():
-    # request value wins, even when falsy
+    # 请求值获胜， 即使是 falsy
     assert lead_agent_module._resolve_runtime_option({"thinking_enabled": False}, "thinking_enabled", True, True) is False
-    # agent value used when request omits the key
+    # 智能体请求省略密钥时使用的值
     assert lead_agent_module._resolve_runtime_option({}, "thinking_enabled", True, False) is True
-    # default when neither request nor agent set it
+    # 既未请求，也未设定智能体时默认
     assert lead_agent_module._resolve_runtime_option({}, "thinking_enabled", None, False) is False
 
 
@@ -1448,8 +1448,8 @@ def test_make_lead_agent_applies_agent_model_settings(monkeypatch):
     lead_agent_module._make_lead_agent({"context": {"agent_name": "researcher"}}, app_config=app_config)
 
     assert captured["model_overrides"] == {"temperature": 0.2, "max_tokens": 12000}
-    assert captured["thinking_enabled"] is False  # from agent config
-    assert captured["reasoning_effort"] == "high"  # from agent config
+    assert captured["thinking_enabled"] is False  # 调取智能体配置
+    assert captured["reasoning_effort"] == "high"  # 调取智能体配置
 
 
 def test_request_thinking_overrides_agent_default(monkeypatch):
@@ -1477,7 +1477,7 @@ def test_request_thinking_overrides_agent_default(monkeypatch):
         app_config=app_config,
     )
 
-    assert captured["thinking_enabled"] is True  # request wins over agent's False
+    assert captured["thinking_enabled"] is True  # 请求胜出智能体's False
 
 
 @pytest.mark.parametrize("mcp_plugins", [None, [], ["installed-plugin"]])

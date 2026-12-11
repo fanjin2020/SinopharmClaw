@@ -6,13 +6,13 @@ echo "  Pulling the Latest Code"
 echo "=========================================="
 echo ""
 
-# Check whether the current directory is a Git repository
+# 检查当前目录是否为 Git 仓库
 if [ ! -d ".git" ]; then
     echo "✗ The current directory is not a Git repository"
     exit 1
 fi
 
-# Check Git status
+# 检查 Git 状态
 echo "Checking Git status..."
 if git status --porcelain | grep -q .; then
     echo "⚠  Uncommitted changes detected:"
@@ -29,17 +29,17 @@ else
 fi
 echo ""
 
-# Fetch remote updates
+# 获取远程更新
 echo "Fetching remote updates..."
 git fetch origin main
 echo ""
 
-# Pull the latest code
+# 调取最新代码
 echo "Pulling the latest code..."
 git pull origin main
 echo ""
 
-# Show the latest commit
+# 显示最新承诺
 echo "Latest commit:"
 git log -1 --oneline
 echo ""

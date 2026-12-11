@@ -19,13 +19,13 @@ class Theme:
     dim: str = "#565f89"
     muted: str = "#737aa2"
 
-    primary: str = "#7dcfff"  # headings / app accent
-    user: str = "#7aa2f7"  # user speaker
-    assistant: str = "#c0caf5"  # assistant speaker
-    tool: str = "#bb9af7"  # tool activity
-    accent: str = "#9ece6a"  # success / ok
-    warning: str = "#e0af68"  # running / caution
-    error: str = "#f7768e"  # errors
+    primary: str = "#7dcfff"  # 标题/ 应用重音
+    user: str = "#7aa2f7"  # 用户扬声器
+    assistant: str = "#c0caf5"  # 助理演讲人
+    tool: str = "#bb9af7"  # 工具活动
+    accent: str = "#9ece6a"  # 成功/ 确定( O)
+    warning: str = "#e0af68"  # 运行/ 提醒
+    error: str = "#f7768e"  # 错误
 
 
 THEME = Theme()

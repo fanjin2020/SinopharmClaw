@@ -70,8 +70,8 @@ async def test_audio_tool_reports_error_without_payload_in_agent_messages(transp
     async def fake_session(*args, **kwargs):
         yield Session()
 
-    # Stub only the external session and filesystem root. Discovery, wrapping,
-    # pooling, graph execution, result conversion, and error handling stay real.
+    # 仅拖放外部会话和文件系统根。 发现、 包接、 集
+    # 合、 图表执行、 结果转换、 错误处理都保持真实。
     monkeypatch.setattr("langchain_mcp_adapters.tools.create_session", fake_session)
     monkeypatch.setattr("langchain_mcp_adapters.sessions.create_session", fake_session)
     monkeypatch.setattr("deerflow.mcp.tools.get_paths", lambda: Paths(tmp_path))

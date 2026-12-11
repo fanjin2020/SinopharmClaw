@@ -11,25 +11,25 @@ from deerflow.sandbox.security import is_host_bash_allowed
 
 logger = logging.getLogger(__name__)
 
-# Module-level alias kept for backward compatibility with older callers/tests
-# that reach into ``local_sandbox_provider._singleton`` directly. New code reads
-# the provider instance attributes (``_generic_sandbox`` / ``_thread_sandboxes``)
+# 模块级别名保留，用于与老调用/测试直接达到 ``local_sandbox_provider._singleton``
+# 的后向兼容性。新代码读取提供方实例属性
+# ``_generic_sandbox`` / ``_thread_sandboxes``
 # instead.
 _singleton: LocalSandbox | None = None
 
-# Virtual prefixes that must be reserved by the per-thread mappings created in
-# ``acquire`` — custom mounts from ``config.yaml`` may not overlap with these.
+# 由 ``acquire`` 所创建的每行图所必须保留的虚拟前缀——自
+# ``config.yaml`` 所创建的自定义挂载可能与这些相不相重叠。
 _USER_DATA_VIRTUAL_PREFIX = "/mnt/user-data"
 _ACP_WORKSPACE_VIRTUAL_PREFIX = "/mnt/acp-workspace"
 
-# Default upper bound on per-thread LocalSandbox instances retained in memory.
-# Each cached instance is cheap (a small Python object with a list of
-# PathMapping and a set of agent-written paths used for reverse resolve), but
-# in a long-running gateway the number of distinct thread_ids is unbounded.
-# When the cap is exceeded the least-recently-used entry is dropped; the next
-# ``acquire(thread_id)`` for that thread simply rebuilds the sandbox at the
-# cost of losing its accumulated ``_agent_written_paths`` (read_file falls
-# back to no reverse resolution, which is the same behaviour as a fresh run).
+# 保留在记忆中的每行 LocalSandbox 的默认上行绑定。
+# 每个缓存实例都是廉价的(一个小的 Python 对象，列表为
+# PathMapping 和一组用于倒置解的代理写道),但在一
+# 个长期网关中，区别的 thread_ids 数目是无限制的。
+# 当超过上限时，将取消最近使用最少的条目。下一个条目
+# ``acquire(thread_id)`` 给那个会话仅仅重建沙箱损失其
+# 累积资产 ``_agent_written_paths`` (
+# read_file 回到不反向分辨率，这是与新运行相同的行为)。
 DEFAULT_MAX_CACHED_THREAD_SANDBOXES = 256
 
 
@@ -79,8 +79,8 @@ class LocalSandboxProvider(SandboxProvider):
         try:
             return not is_host_bash_allowed()
         except Exception:
-            # An unreadable config must not turn a host-process provider into
-            # an isolation boundary by accident.
+            # 不可读配置不能意外地将主
+            # 机进程提供方变成隔离边界。
             return False
 
     def __init__(self, max_cached_threads: int = DEFAULT_MAX_CACHED_THREAD_SANDBOXES):
@@ -135,7 +135,7 @@ class LocalSandboxProvider(SandboxProvider):
         """
         mappings: list[PathMapping] = []
 
-        # Map skills: split mount for public + legacy + custom
+        # 地图技能: 公共分拆挂载 + 遗留 + 定制
         try:
             from deerflow.config import get_app_config
 
@@ -144,7 +144,7 @@ class LocalSandboxProvider(SandboxProvider):
             self._skills_container_path = container_path.rstrip("/")
             projection = self._ensure_skills_projection()
 
-            # Public skills: global, read-only — static, shared by all threads
+            # 公共技能:全球，只读——静态，人人共享会话
             public_skills_path = projection.public
             if public_skills_path.exists():
                 mappings.append(
@@ -155,24 +155,24 @@ class LocalSandboxProvider(SandboxProvider):
                     )
                 )
 
-            # NOTE: Legacy skills mount is NOT included here because it must
-            # only be exposed to users who have no per-user custom skills yet
-            # (mirroring ``UserScopedSkillStorage._iter_skill_files`` which only
-            # surfaces SkillCategory.LEGACY to such users). Including it for
-            # every user would let users with per-user custom skills still
-            # ``read_file("/mnt/skills/legacy/<name>/SKILL.md")`` and read
-            # content the listing layer told them doesn't exist. See review
-            # feedback on PR #3889 — the legacy mount is now built in
-            # ``_build_thread_path_mappings`` after we know the user_id.
+            # NOTE: 遗留技能挂载在此 NOT,因为它只允许用户接触尚未
+            # 达到每个用户定制技能的用户(Mirroring
+            # ``UserScopedSkillStorage._iter_skill_files``,
+            # 仅允许用户表面
+            # SkillCategory. LEGACY )。
+            # ``read_file("/mnt/skills/legacy/<name>/SKILL.md")``
+            # 并读取列表层中告诉不存在的内容。请
+            # 参见关于 PR #3889 - 遗迹山现在建在
+            # ``_build_thread_path_mappings`` 等我们知道 user_id.
 
-            # NOTE: Custom skills mount is NOT included here because it is
-            # per-user and must be built dynamically per-thread inside
-            # ``_build_thread_path_mappings``.  The static mount that previously
-            # bound ``get_effective_user_id()`` at init time was incorrect:
-            # every subsequent user's sandbox would resolve
-            # ``/mnt/skills/custom`` to the init-time user's directory.
+            # NOTE: 自定义技能挂载在此 NOT,因为它是每个用户的，必须动态地
+            # 在内部 ``_build_thread_path_mappings``
+            # 每行走构建。 先前绑入的静态挂载
+            # ``get_effective_user_id()`` 是不正确的:
+            # 每个后续用户的沙箱都会解决 ``/mnt/skills/custom``
+            # 到init-time用户的目录。
 
-            # Map custom mounts from sandbox config
+            # 地图自定义自定义挂载自定义沙箱配置
             _RESERVED_CONTAINER_PATHS = {container_path}
             _RESERVED_CONTAINER_PREFIXES = [
                 f"{container_path}/public",
@@ -204,24 +204,24 @@ class LocalSandboxProvider(SandboxProvider):
                         )
                         continue
 
-                    # Reject mounts that conflict with reserved container paths
+                    # 拒绝将冲突与预留的容器路径挂载
                     if container_path in _RESERVED_CONTAINER_PATHS or any(container_path == p or container_path.startswith(p + "/") for p in _RESERVED_CONTAINER_PREFIXES):
                         logger.warning(
                             "Mount container_path conflicts with reserved prefix, skipping: %s",
                             mount.container_path,
                         )
                         continue
-                    # Ensure the host path exists before adding mapping.
+                    # 在添加映射前确保主机路径存在。
                     #
-                    # ``host_path`` is resolved against the filesystem of the
-                    # process running this provider — for ``make dev`` that is
-                    # the host machine, but for ``make up`` it is the
-                    # ``deer-flow-gateway`` container, so any host path that
-                    # isn't bind-mounted into the gateway image will be missing
-                    # here. Skipping silently makes this a high-cost-to-debug
-                    # silent failure (sandbox skill / tool reads an empty dir
-                    # instead of the configured mount), so escalate to ERROR
-                    # and include actionable guidance. See #3244.
+                    # ``host_path`` 是用运行此提供方的流程
+                    # 的文件系统解决的——对于 ``make dev``
+                    # 是主机，但是对于 ``make up`` 是
+                    # ``deer-flow-gateway`` 容器，
+                    # 所以没有被装入网关图像的任何主机路径都会被丢失。
+                    # 在此。 默默跳过会使此功能成为高成本到调试
+                    # 的无声失败沙箱 / 工具读取一个空目录而不
+                    # 是所配置的挂载), 从而升级为 ERROR,
+                    # 并包含可操作的引导。 见 #3244。
                     if host_path.exists():
                         mappings.append(
                             PathMapping(
@@ -243,7 +243,7 @@ class LocalSandboxProvider(SandboxProvider):
                             mount.host_path,
                         )
         except Exception as e:
-            # Log but don't fail if config loading fails
+            # 日志， 但是配置装入失败时不要失败
             logger.warning("Could not setup path mappings: %s", e, exc_info=True)
 
         return mappings
@@ -348,11 +348,11 @@ class LocalSandboxProvider(SandboxProvider):
         paths.ensure_thread_dirs(thread_id, user_id=effective_user_id)
 
         mappings = [
-            # Aggregate parent mapping so ``ls /mnt/user-data`` and other
-            # parent-level operations behave the same as inside AIO (where the
-            # parent directory is real and contains the three subdirs). Longer
-            # subpath mappings below still win for ``/mnt/user-data/workspace/...``
-            # because ``_find_path_mapping`` sorts by container_path length.
+            # 将父目录的映射结果汇总到 ``ls /mnt/user-data``,
+            # 其他父层次的操作表现与内部相同 AIO (母目录是真实的，包含三个子
+            # 目录) 下方的更长子路径映射仍然为 ``/mnt/user-data/workspace/...``
+            # 取胜，因为 ``_find_path_mapping``
+            # 类型由 container_path 长度取出。
             PathMapping(
                 container_path=_USER_DATA_VIRTUAL_PREFIX,
                 local_path=str(paths.sandbox_user_data_dir(thread_id, user_id=effective_user_id)),
@@ -380,8 +380,8 @@ class LocalSandboxProvider(SandboxProvider):
             ),
         ]
 
-        # Category mounts stay present for the sandbox lifetime. Their
-        # enabled-only contents change beneath these stable roots.
+        # 分类挂载在沙箱寿命期内始终存在。 它
+        # 们的允许唯一内容在这些稳定根下会改变。
         try:
             config = get_app_config()
             skills_container_path = config.skills.container_path
@@ -481,26 +481,26 @@ class LocalSandboxProvider(SandboxProvider):
                 return self._generic_sandbox.id
 
         effective_user_id = self._effective_acquire_user_id(user_id)
-        # Runs on every acquire, including cache hits, to self-heal drift —
-        # cheap (~3-4 ms metadata walk) when the manifest is fresh. If another
-        # worker mutated this user's skills since the last check, this
-        # triggers a full rebuild (~400 ms measured locally) under the
-        # cross-process projection lock, serializing concurrent acquires and
-        # mutations for that user. Acceptable for an editing-frequency event.
+        # 每次获取，包括缓存命中，都会运行到新清单刚
+        # 出时的自愈漂移——便宜~3-4ms元数据
+        # walk。 如果另一个工人自上次检查以来就变了
+        # 用户的技能，则会触发跨过程投影锁下的全面重
+        # 建~400ms(当地测得),串接同时获得和
+        # 用户的突变， 编辑频率事件可以接受。
         #
-        # A thread view exists only to enforce an Agent skill allowlist, and
-        # SandboxMiddleware keeps it fresh only while this provider can enforce
-        # one. With host bash allowed it skips the view (restricted runs are
-        # rejected), so mounting a leftover view would pin the last restricted
-        # Agent's allowlist; use the shared projection instead.
+        # A会话视图只用于执行智能体技能许可列表，而
+        # SandboxMiddleware 仅保留其新鲜度，
+        # 而此提供方则可以执行。由于主机击打允许它跳过
+        # 视图(限制运行被拒绝),所以挂起所剩视图将给最后
+        # 一个限制的智能体许可列表贴上。而使用共享投影。
         skill_projection = self._ensure_skills_projection(
             effective_user_id,
             thread_id=thread_id if self.supports_agent_skill_isolation else None,
         )
         key = self._thread_key(thread_id, effective_user_id)
 
-        # ``_build_thread_path_mappings`` touches the filesystem
-        # (``ensure_thread_dirs``); release the lock during I/O.
+        # ``_build_thread_path_mappings`` 触摸了文
+        # 件系统 ``ensure_thread_dirs``;在I/O期间放出锁。
         from deerflow.config.paths import get_paths
 
         policy_scoped = bool(
@@ -568,22 +568,22 @@ class LocalSandboxProvider(SandboxProvider):
             with self._lock:
                 cached = self._thread_sandboxes.get(key)
                 if cached is not None:
-                    # Touching a thread via ``get`` (used by tools.py to look
-                    # up the sandbox once per tool call) promotes it in LRU
-                    # order so an active thread isn't evicted under load.
+                    # 触摸一会话至 ``get`` (被 tools.py
+                    # 使用),每工具调用一次查取一沙箱，在 LRU
+                    # 命令中推广，所以活体会话不会被卸下载量驱逐。
                     self._thread_sandboxes.move_to_end(key)
                 return cached
         return None
 
     def release(self, sandbox_id: str) -> None:
-        # LocalSandbox has no resources to release; keep the cached instance so
-        # that ``_agent_written_paths`` (used to reverse-resolve agent-authored
-        # file contents on read) survives between turns. LRU eviction in
-        # ``acquire`` and explicit ``reset()`` / ``shutdown()`` are the only
-        # paths that drop cached entries.
+        # LocalSandbox 没有资源释放。 保留缓存实例，
+        # 以便 ``_agent_written_paths`` (用
+        # 于倒解代理作者所读文件内容上)在转弯之间存活。 LRU 驱
+        # 逐 ``acquire`` 明确 ``reset()`` /
+        # ``shutdown()`` 是唯一丢弃缓存条目的路径。
         #
-        # Note: This method is intentionally not called by SandboxMiddleware
-        # to allow sandbox reuse across multiple turns in a thread.
+        # 注:本方法故意不由 SandboxMiddleware
+        # 调用，允许沙箱多转弯回用会话。
         pass
 
     def reset(self) -> None:
@@ -601,7 +601,7 @@ class LocalSandboxProvider(SandboxProvider):
             _singleton = None
 
     def shutdown(self) -> None:
-        # LocalSandboxProvider has no extra resources beyond the cached
-        # ``LocalSandbox`` instances, so shutdown uses the same cleanup path
-        # as ``reset``.
+        # LocalSandboxProvider 除了缓存
+        # ``LocalSandbox`` 例外，没有额外的资源，
+        # 因此停机使用与 ``reset`` 相同的清理路径。
         self.reset()

@@ -34,13 +34,13 @@ from deerflow.storage.contract import BlobNotConfiguredError, BlobStore, BlobSto
 
 logger = logging.getLogger(__name__)
 
-# Backend packages live in <this dir>/backends/<name>/.
+# 后端包以 <this dir > /backends/ <name > /. 为单位
 _BACKENDS_DIR = Path(__file__).parent / "backends"
-# Sentinel attribute each backend's __init__ exposes (a BlobStore subclass).
+# 哨兵属性每个后端的 _init_ 曝光 (a BlobStore 子类).
 _STORE_CLASS_ATTR = "STORE_CLASS"
 
-# Singleton instance + the effective settings it was built with. Keep replaced
-# stores alive until reset so callers already holding one can finish using it.
+# Singleton 实例 + 其构建的有效设置。 保留替换
+# 的存储， 直至重置， 这样已经持有一个的呼叫者就可以使用它。
 _blob_store: BlobStore | None = None
 _blob_store_settings: tuple[str, dict[str, Any]] | None = None
 _retired_blob_stores: list[BlobStore] = []
@@ -106,13 +106,13 @@ def _scan_backends() -> dict[str, type[BlobStore]]:
         try:
             module = _import_backend_module(entry.name)
         except ValueError as exc:
-            # Not a backend package (no __init__.py); nothing to register.
+            # 不是后端软件包(号__init__.py;没有注册内容。
             logger.debug("Skipping %s: %s", entry.name, exc)
             continue
         except Exception:
-            # A broken optional backend must not take the whole store down:
-            # log it and leave it out of the registry so the factory can still
-            # resolve the default.
+            # 断开的可选后端不能将整个商店拆下:
+            # 登录并放出注册，以便工
+            # 厂仍然能够解决默认问题。
             logger.exception("Skipping blob store backend %r: import failed", entry.name)
             continue
         cls = getattr(module, _STORE_CLASS_ATTR, None)
@@ -146,9 +146,9 @@ def _resolve_backend_config(cfg: BlobStorageConfig) -> dict[str, Any]:
     if not root:
         backend_config.update(_default_backend_config())
     elif not Path(str(root)).is_absolute():
-        # A relative root is resolved against runtime_home() (base_dir-relative,
-        # CWD-independent) in host code, so backends stay free of any
-        # runtime_home dependency -- same reason the memory factory does it.
+        # 相对根解析 runtime_home() (base_dir-
+        # 相对的， CWD-独立)在主机代码中，后端保持无所顾忌
+        # runtime_home 依赖性 -- -- 与记忆工厂会这样做。
         from deerflow.config.runtime_paths import runtime_home
 
         backend_config["root"] = str((Path(runtime_home()) / str(root)).resolve())

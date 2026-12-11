@@ -58,8 +58,8 @@ export default function ScheduledTasksPage() {
   const taskIdParam = searchParams.get("task_id");
   const feature = useScheduledTasksFeature();
   const createBlocked = !feature.running;
-  // Until /api/features answers, show what an enabled tool shows (as the chat
-  // card does) instead of flipping copy and "Stops when" once it loads.
+  // 直到 /api/features 回答，显示一个启用的工具显
+  // 示什么(像聊天卡一样),而不是在装入后翻转副本并"停止何时".
   const toolEnabled = feature.isLoading || feature.toolEnabled;
 
   const allTasksQuery = useScheduledTasks();
@@ -68,8 +68,8 @@ export default function ScheduledTasksPage() {
   const tasks: ScheduledTask[] = useMemo(
     () =>
       threadId
-        ? // The chat's own tasks, the ones its header button counts; tasks
-          // that merely ran in this chat are reached from the run itself.
+        ? // 聊天本身的任务，其头按钮所统计的任务。在本
+          // 次聊天中仅跑出的任务，从跑出本身就到达了。
           (threadTasksQuery.data ?? []).filter(
             (task) => task.thread_relation !== "run",
           )
@@ -80,17 +80,17 @@ export default function ScheduledTasksPage() {
   const [search, setSearch] = useState("");
   const [formRequest, setFormRequest] = useState<TaskFormRequest | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
-  // The task shown without a `?task_id=` (the first one in the list) stays
-  // shown after an action moves it to another tab; a tab or search change
-  // picks the new first task.
+  // 显示的任务没有 a `?task_id=` (
+  // 列表中的第一个) 在动作移动到另一个标签后会保留
+  // 显示。 一个标签或搜索更改选择新的第一个任务。
   const [shownId, setShownId] = useState<string | null>(null);
 
   const visible = tasks.filter(
     (task) => inTab(task, tab) && matchesScheduledTaskQuery(task, search),
   );
   const pinnedId = taskIdParam ?? shownId;
-  // Look the selection up in every task, not only the visible ones, so
-  // pausing or resuming it never swaps the detail to another task.
+  // 仔细看看每个任务中的选择， 不仅仅是可见的， 所
+  // 以， 缺少或恢复它永远不会将细节换成另一个任务。
   const pinnedTask = pinnedId
     ? (tasks.find((task) => task.id === pinnedId) ?? null)
     : null;
@@ -105,8 +105,8 @@ export default function ScheduledTasksPage() {
     document.title = `${t.sidebar.scheduledTasks} - ${t.pages.appName}`;
   }, [t.pages.appName, t.sidebar.scheduledTasks]);
 
-  // A deep link (`?task_id=`) to a task the current tab or search hides shows
-  // it anyway: switch to "All" and clear the search, once per link.
+  // 深链接 `?task_id=` 到当前标签或搜索隐藏的任务中，
+  // 无论如何显示它: 切换到"All" 并清除搜索， 一次每个链接。
   const appliedLink = useRef<string | null>(null);
   useEffect(() => {
     if (!taskIdParam || appliedLink.current === taskIdParam) return;
@@ -128,7 +128,7 @@ export default function ScheduledTasksPage() {
     [pathname, router, threadId],
   );
 
-  // A tab or search change re-picks the shown task when it is filtered out.
+  // 标签或搜索更改在过滤出时重新选择所显示的任务。
   const changeFilter = (next: { tab?: StatusTab; search?: string }) => {
     const nextTab = next.tab ?? tab;
     const nextSearch = next.search ?? search;
@@ -149,7 +149,7 @@ export default function ScheduledTasksPage() {
   const selectTask = (taskId: string) => {
     appliedLink.current = taskId;
     replaceQuery(taskId);
-    // Below `lg` the detail sits under the list: bring it into view.
+    // 下面 `lg` 细节坐落于列表下:将其取入视野。
     if (
       typeof window !== "undefined" &&
       !window.matchMedia?.("(min-width: 1024px)").matches
@@ -166,8 +166,8 @@ export default function ScheduledTasksPage() {
   const openCreate = () => setFormRequest({ mode: "create" });
   const tabCount = (value: StatusTab) =>
     tasks.filter((task) => inTab(task, value)).length;
-  // The empty state is about the user's tasks, not this chat's: a chat with
-  // no tasks of its own shows the (empty) filtered list instead.
+  // 空状态是针对用户的任务，而不是此聊天:一个没有
+  // 自身任务的对话会显示(空)被过滤的列表取而代之。
   const isEmpty =
     allTasksQuery.isSuccess && (allTasksQuery.data ?? []).length === 0;
 
@@ -392,8 +392,8 @@ export default function ScheduledTasksPage() {
         onSaved={(task, mode) => {
           if (mode !== "edit") {
             appliedLink.current = null;
-            // A new task this chat doesn't own (the default fresh-thread
-            // mode has no chat) is not in the chat's list: drop the filter.
+            // 聊天中不包含的新任务(默认的新线索模式
+            // 没有聊天)不在聊天列表中: 放下过滤器。
             const ownedByChat =
               threadId !== null &&
               (task.thread_id === threadId ||

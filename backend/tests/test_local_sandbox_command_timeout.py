@@ -92,9 +92,9 @@ def test_timeout_output_carries_authoritative_failure_marker(monkeypatch):
     canned = ("12 passed\n", "", 0, True)
     monkeypatch.setattr(LocalSandbox, "_get_shell", lambda self: "/bin/sh")
     monkeypatch.setattr(LocalSandbox, "_run_posix_command", staticmethod(lambda args, timeout, env=None: canned))
-    # Windows hosts dispatch timed-out commands through the MSYS/PowerShell
-    # runner instead of the POSIX one; stub it too so the marker contract is
-    # hermetic and does not require make(1) or a resolvable shell path.
+    # Windows 主机通过该程序发送超时命令
+    # MSYS/PowerShell 运行替换为 POSIX 1;也把它
+    # 接入，所以标记合同是隐含的，不需要制造(1)或可解壳道。
     monkeypatch.setattr(LocalSandbox, "_run_windows_command", staticmethod(lambda *args, **kwargs: canned))
 
     output = LocalSandbox("t").execute_command("make test", timeout=1)
@@ -240,8 +240,8 @@ def test_timeout_uses_saved_process_group_id_if_leader_exits(monkeypatch):
         def wait(self, timeout=None):
             self.wait_calls += 1
             if self.wait_calls == 1:
-                # The command crossed the deadline as its leader exited; its
-                # descendants may still hold the captured pipes open.
+                # 指挥部领导人撤离时越过了最后期限。
+                # 其后人可能仍然把被俘的管子打开。
                 self.returncode = 0
                 raise subprocess.TimeoutExpired("fake-command", timeout)
             return self.returncode
@@ -291,7 +291,7 @@ def test_process_group_lookup_failure_falls_back_to_direct_child_kill(monkeypatc
 
     monkeypatch.setattr(local_sandbox.os, "killpg", missing_process_group)
 
-    # ESRCH from killpg must not escape; the direct-child fallback still runs.
+    # ESRCH 从克勒普克出动，决不能逃跑。直生子回退仍然跑。
     LocalSandbox._terminate_process_group(process, process.pid)
 
     assert calls == [

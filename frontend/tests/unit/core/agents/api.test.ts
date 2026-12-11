@@ -1,20 +1,20 @@
 /**
- * Tests for the error-classification behaviour of `checkAgentName`.
+ * 错误分类行为测试 `checkAgentName`.
  *
- * Issue #3041: when the backend returns a non-200 response (e.g. a 500 with
- * a database error, a 422 from misbehaving routing, or any other 4xx/5xx
- * not in the 502/503/504 set), the UI used to swallow the backend detail
- * into a generic "Could not verify name availability" fallback because the
- * page-level catch block only handled `reason === "backend_unreachable"`.
+ * 问题#3041:当后端返回非200回應 e.g. 有数据库出错的500回應，
+ * 出自行走不当的路由而出道的422回應，或有其他4xx/5xx不是
+ * 502/503/504套中出道后， UI 曾将后端细节吞入通称"Could not
+ * recognition name comble"回退中，因为只处理的页面级接
+ * 取块 `reason === "backend_unreachable"`.
  *
- * The fix carries the raw backend detail as `AgentNameCheckError.detail`
- * (distinct from `message`, which always has a non-empty value because
- * `checkAgentName` substitutes a generated fallback when the backend sent
- * no detail). The UI uses `detail` to decide whether to surface a real
- * backend string or fall back to the localised "could not verify" copy.
+ * 固定带原始后端细节为 `AgentNameCheckError.detail`
+ * (从 `message`,它总是具有非空值，因
+ * 为 `checkAgentName` 替换生成的回退后端没有发出
+ * 任何详细消息的时候， UI 使用情况 `detail` 以决定
+ * 是显示一个真正的后端字符串，还是返回到本地化的“无法验证”复制。
  *
- * These tests pin both halves of the contract so a future refactor doesn't
- * silently drop the detail or leak the generated fallback into the UI.
+ * 这些测试将合同的两半钉住，这样未来的重构者就
+ * 不会默默地将细节掉入或将生成的回退漏入 UI.
  */
 import { beforeEach, describe, expect, test, rs } from "@rstest/core";
 
@@ -88,10 +88,10 @@ describe("checkAgentName", () => {
   });
 
   test("carries backend 422 detail through AgentNameCheckError.detail (issue #3041)", async () => {
-    // This is the exact response shape produced by `_validate_agent_name`
-    // when the user submits a name with disallowed characters — e.g. a
-    // trailing space, a dot, a Chinese character, or invisible whitespace
-    // pasted in from another window.
+    // 这是 `_validate_agent_name`
+    // 用户提交一个带有被禁字符的名称—— e.g,
+    // 一个后缀空间，一个点，一个中国字符，或者从另一
+    // 个窗口粘贴的看不见的白空间时产生的准确响应形状。
     const detail =
       "Invalid agent name 'deal agent'. Must match ^[A-Za-z0-9-]+$ (letters, digits, and hyphens only).";
     mockedFetch.mockResolvedValueOnce(jsonResponse(422, { detail }));
@@ -99,19 +99,19 @@ describe("checkAgentName", () => {
     await expect(checkAgentName("deal agent")).rejects.toMatchObject({
       name: "AgentNameCheckError",
       reason: "request_failed",
-      // The full detail is preserved on both `detail` (for the UI to
-      // recognise "real backend detail vs generated fallback") and
-      // `message` (for stack traces / logs).
+      // 完整的细节保存在 `detail` (用于
+      // UI ) 上，以识别"真实后端细节与生成的回退
+      // " `message` (为堆栈痕迹/日志).
       detail,
       message: detail,
     });
   });
 
   test("falls back to statusText in message but leaves detail null when backend returns no detail", async () => {
-    // The fallback message must NOT mask the absence of a real backend
-    // detail — the page-level catch relies on `detail === null` to choose
-    // the localised generic fallback rather than rendering the bare
-    // "Failed to check agent name: Internal Server Error" string.
+    // 消息回退必须 NOT 掩盖缺乏真实后端细节—
+    // —页面级别捕获量依赖 `detail === null`
+    // 选择本地化的通用回退，而不是使裸
+    // 出"未检查智能体名:内部服务器出错"字符串。
     mockedFetch.mockResolvedValueOnce(
       new Response("", { status: 500, statusText: "Internal Server Error" }),
     );
@@ -124,10 +124,10 @@ describe("checkAgentName", () => {
   });
 
   test("treats non-string detail as null (defence against future schema drift)", async () => {
-    // If the backend ever returns `{detail: {code, message}}` (the shape
-    // used by auth errors today) on this endpoint, we must not surface a
-    // `[object Object]` string. `detail` should fall back to null so the
-    // page uses its localised fallback.
+    // 如果后端曾经返回 `{detail: {code, message}}`
+    // (今天的认证错误所用的形状)在这个端点上，我们决
+    // 不能浮出一 `[object Object]` 字符串。
+    // `detail` 应该倒回 null,所以页面使用其本地化回退。
     mockedFetch.mockResolvedValueOnce(
       jsonResponse(500, { detail: { code: "x", message: "y" } }),
     );
@@ -139,12 +139,12 @@ describe("checkAgentName", () => {
   });
 
   test("does not misclassify a 422 with unrelated detail as agents_api disabled", async () => {
-    // Defence-in-depth: the disabled detector matches on the substring
-    // "agents_api.enabled", so a 422 whose detail accidentally contains
-    // the same substring would be misclassified. The validation detail
-    // produced by `_validate_agent_name` never contains it; this test
-    // simply asserts that "Invalid agent name ..." stays in the
-    // request_failed branch, which is where the page now surfaces it.
+    // 防御深度: 被禁用探测器在下弦上相匹配" agents_api.
+    // uniled)",因此，一个422的细微不
+    // 慎包含同分弦的细微误入密室。 `_validate_agent_name`
+    // 产生的验证细节从未包含。 这项测
+    // 试只是断言"无效智能体 name..." 留在了其中。
+    // request_failed 分行，即是现在页面所浮出水面的地方。
     const detail =
       "Invalid agent name 'deal.agent'. Must match ^[A-Za-z0-9-]+$ (letters, digits, and hyphens only).";
     mockedFetch.mockResolvedValueOnce(jsonResponse(422, { detail }));

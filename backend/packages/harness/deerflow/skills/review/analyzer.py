@@ -316,8 +316,8 @@ def _add_agentskills_findings(metadata: dict[str, Any], declared_name: str | Non
 
 
 def _scan_with_skillscan(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
-    # Eval fixture SKILL.md files are deliberately unsafe review samples. Every
-    # other file, binaries and fixture scripts included, is scanned byte for byte.
+    # Eval测试夹具 SKILL.md 文件是故意不安全的审查样
+    # 本。包含的所有其他文件、二进制和测试夹具脚本，都扫描为字节。
     files = [entry for entry in snapshot.get("files", []) if entry.get("kind") != "symlink" and not is_eval_fixture_skill_md(str(entry.get("path") or ""))]
     if not files:
         return []
@@ -329,8 +329,8 @@ def _scan_with_skillscan(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
             target = root / str(entry["path"])
             target.parent.mkdir(parents=True, exist_ok=True)
-            # Exclusive create: a duplicate archive member or a case-folded name
-            # would otherwise overwrite an earlier file and hide it from the scan.
+            # 独家创建: 重复的归档成员或被大小写所覆盖的名
+            # 称， 否则会覆盖先前的文件， 并隐藏在扫描中。
             with target.open("xb") as handle:
                 handle.write(data)
         result = scan_skill_dir(root)
@@ -372,8 +372,8 @@ def _snapshot_entry_bytes(entry: dict[str, Any], *, truncated: bool) -> bytes | 
     else:
         encoded = entry.get("content_base64")
         data = base64.b64decode(encoded) if isinstance(encoded, str) else None
-    # Oversized entries carry no bytes, and truncation already marks the review
-    # incomplete. Any other bytes-less entry would silently skip the scan.
+    # 超大小的条目没有字节， 而短音已经标记了审查不
+    # 完整。 任何其他字节无条目都会默默地跳过扫描。
     if data is not None or truncated:
         return data
     raise ValueError(f"Snapshot entry has no content to scan: {entry.get('path')}")

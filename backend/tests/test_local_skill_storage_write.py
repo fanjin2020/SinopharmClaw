@@ -51,7 +51,7 @@ def user_skill_dir(tmp_path, user_storage):
 
 
 # ---------------------------------------------------------------------------
-# Happy path
+# 快乐的路
 # ---------------------------------------------------------------------------
 
 
@@ -86,7 +86,7 @@ def test_write_makes_written_path_sandbox_readable(tmp_path, storage):
 
 
 # ---------------------------------------------------------------------------
-# Empty / blank path
+# 空/ 空白路径
 # ---------------------------------------------------------------------------
 
 
@@ -96,7 +96,7 @@ def test_rejects_empty_string(storage):
 
 
 # ---------------------------------------------------------------------------
-# Absolute paths
+# 绝对路径
 # ---------------------------------------------------------------------------
 
 
@@ -113,13 +113,13 @@ def test_rejects_absolute_path_with_skill_prefix(tmp_path, storage):
     This is not an escape — the file lands in the correct location.
     """
     absolute = str(tmp_path / "custom" / "demo-skill" / "SKILL.md")
-    # Does not raise; the write goes to the expected place
+    # 不提高。 写到预期位置
     storage.write_custom_skill("demo-skill", absolute, "# ok")
     assert (tmp_path / "custom" / "demo-skill" / "SKILL.md").read_text() == "# ok"
 
 
 # ---------------------------------------------------------------------------
-# Parent-directory traversal
+# 家长-方向转动
 # ---------------------------------------------------------------------------
 
 
@@ -144,7 +144,7 @@ def test_rejects_dotdot_only(storage):
 
 
 # ---------------------------------------------------------------------------
-# Symlink escape
+# 共通逃逸
 # ---------------------------------------------------------------------------
 
 
@@ -176,15 +176,15 @@ def test_allows_symlink_within_skill_dir(tmp_path, storage, skill_dir):
     real_file.write_text("real")
     link = skill_dir / "alias.md"
     symlink_or_skip(link, real_file)
-    # Should not raise
+    # 不应该加薪
     storage.write_custom_skill("demo-skill", "alias.md", "updated")
-    # resolve() writes through to the real target file
+    # 解析() 写入真实的目标文件
     assert real_file.read_text() == "updated"
     assert (skill_dir / "alias.md").read_text() == "updated"
 
 
 # ---------------------------------------------------------------------------
-# Invalid skill-name traversal
+# 无效的技能名称倒转
 # ---------------------------------------------------------------------------
 
 
@@ -205,7 +205,7 @@ def test_rejects_invalid_skill_name_in_path_helpers(storage, name, method_name):
 
 
 # ---------------------------------------------------------------------------
-# UserScopedSkillStorage write tests
+# UserScopedSkillStorage 写作测试
 # ---------------------------------------------------------------------------
 
 
@@ -213,7 +213,7 @@ def test_user_scoped_write_creates_file_in_user_dir(tmp_path, user_storage):
     user_storage.write_custom_skill("demo-skill", "SKILL.md", "# hello")
     user_file = tmp_path / "users" / "test-user" / "skills" / "custom" / "demo-skill" / "SKILL.md"
     assert user_file.read_text() == "# hello"
-    # Does not create in global custom
+    # 不在全球习惯中创建
     assert not (tmp_path / "custom" / "demo-skill" / "SKILL.md").exists()
 
 

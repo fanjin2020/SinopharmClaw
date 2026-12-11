@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# Assert the Helm chart emits the sandbox Service-type env correctly:
-#   - default (sandboxServiceType unset -> ClusterIP):
-#       SANDBOX_SERVICE_TYPE=ClusterIP, NODE_HOST absent
+# 显示 Helm 图正确释放沙箱服务型内涵:
+#   - 默认( sandboxServiceType unset - > ClusterIP):
+#       SANDBOX_SERVICE_TYPE =ClusterIP, NODE_HOST 缺席。
 #   - provisioner.sandboxServiceType=NodePort:
-#       SANDBOX_SERVICE_TYPE=NodePort, NODE_HOST present
-#   - NodePort + provisioner.nodeHost=<ip>:
-#       NODE_HOST takes the literal value (not the downward API)
+#       SANDBOX_SERVICE_TYPE = NodePort, NODE_HOST 现为
+#   - NodePort 配合 provisioner.nodeHost=<ip>。
+#       NODE_HOST 取字面值(而不是下行值 API ).
 #
-# Locks in the gating added for #3929 so a future change - e.g. re-adding an
-# unconditional NODE_HOST, or dropping the `default "ClusterIP"` fallback that
-# keeps a stale values.yaml from sending an empty string the provisioner
-# rejects - fails CI rather than silently regressing the sandbox exposure
-# surface. The provisioner itself is mode-aware since #4016; this guards the
-# chart wiring that selects the mode.
+# 添加到的指向的锁定 #3929 未来会有所改变 e.g重新添加
+# 无条件 NODE_HOST,或丢弃 `default "ClusterIP"`
+# 回退保持了停滞 values.yaml 发送
+# 一个空字符串时， 提供方拒绝 - 失败 CI 而不是悄悄地倒退
+# 沙箱接触表面。 提供者本身具有模式意识，因为 #4016保护着
+# 选择模式的图表线程。
 #
-# Usage:
+# 用法 :
 #   scripts/check_chart_sandbox_service.sh
 #
-# Called by .github/workflows/chart.yaml (validate-chart, on PRs + v* tags).
-# Requires `helm` (ubuntu-latest ships helm 3 preinstalled).
+# 由.github/workflows/ chart.yaml 所取名(验证-图，在PRs + v*标签上).
+# 需要 helm。ubuntu-latest 环境预装 Helm 3。
 #
-# Exit status is 0 when all assertions pass, 1 otherwise.
+# 退出状态是0 当所有断言通过时， 1 否则。
 
 set -uo pipefail
 
@@ -51,14 +51,14 @@ if ! helm template deer-flow "$CHART" --include-crds \
   exit 1
 fi
 
-# An env-var list item renders as `  - name: <NAME>`. Matching the item (not the
-# comments that merely mention the name) is what makes the NODE_HOST-absent
-# assertion meaningful.
+# 一份内置列表项目是 ` - name: <NAME>`。
+# 匹配该条目(不是仅仅提到名称的评论),
+# 才使 NODE_HOST -缺席的断言有意义。
 has_env() { grep -qE "^[[:space:]]*- name: $1\$" "$2"; }
 env_value() { grep -A1 -E "^[[:space:]]*- name: $1\$" "$2" | grep -oE 'value: "[^"]*"' | head -1; }
 
 errors=0
-check() {  # check <0|1> <desc>  (0 == pass)
+check() {  # 检查 <0>###1> > <desc> (0 == ass)
   if [ "$1" -eq 0 ]; then
     echo "  PASS  $2"
   else

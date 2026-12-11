@@ -91,9 +91,9 @@ export function useKnowledgeBaseEnabled() {
 }
 
 /**
- * Scheduled-task availability. While loading, or when the request fails, the
- * defaults apply (available and running, chat tool off), so the page never
- * flashes an "unavailable" state on a working server.
+ * 排程任务可用性。 在加载或请求失败时， 默认值
+ * 会适用( 可用和运行， 聊天工具关闭), 因此页
+ * 面不会在工作服务器上闪出“ 无法使用” 状态。
  */
 export function useScheduledTasksFeature() {
   const { data, isPending } = useQuery({
@@ -115,9 +115,9 @@ export function useScheduledTasksFeature() {
 }
 
 /**
- * Thread activity (origin markers' live refresh, read markers, unread). Off
- * while loading, on error and on servers without the block, so nothing polls
- * or posts against a backend that lacks the endpoints.
+ * 会话活动(原发地标记的活活性刷新，读取标记，
+ * 未读取). 卸载时，错误和服务器上没有块，
+ * 因此没有针对缺少端点的后端的民意调查或帖子。
  */
 export function useThreadActivityFeature() {
   const { data, isPending } = useQuery({

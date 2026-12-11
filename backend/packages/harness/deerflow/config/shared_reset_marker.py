@@ -48,13 +48,13 @@ logger = logging.getLogger(__name__)
 
 MARKER_VERSION = 1
 
-#: Default minimum spacing between two marker reads by one tracker. The read is
-#: one ``stat`` plus one small file read; the interval only bounds that cost on
-#: hot cache lookups and is far below the cross-replica convergence budget.
+#: 两个标记之间由一个跟踪器读取的默认最小间隔。 读取的是:
+#1 ``stat`` 加上一个小文件读取。 间隔仅限制成
+#本: 热缓存取取取取， 远低于交叉replica 聚合预算。
 DEFAULT_POLL_INTERVAL_SECONDS = 1.0
 
-#: How many of its own recent generations a tracker remembers so it can skip the
-#: redundant self-invalidation that would otherwise follow every local publish.
+#: 多少个自己的近代追踪者记得这样可以跳过:
+#冗余的自我验证，否则会跟随每一个本地的出版。
 _OWN_GENERATIONS_LIMIT = 64
 
 
@@ -298,8 +298,8 @@ class SharedResetMarkerTracker:
 
     def _classify(self, config_path: Path | None, payload: SharedResetMarkerPayload | None) -> SharedResetChange | None:
         generation = payload.generation if payload is not None else None
-        # A config-path switch, a deleted marker or an unreadable one carry no
-        # scope information: retire everything.
+        # 配置-路径开关，被删除的标记或不可读的
+        # 开关没有带范围信息: 将所有内容都退役。
         if config_path != self._last_config_path or payload is None or generation is None:
             return SharedResetChange(user_ids=None, generation=generation)
 
@@ -307,7 +307,7 @@ class SharedResetMarkerTracker:
         if generation in self._own_generations:
             self._own_generations.remove(generation)
             if single_publication:
-                # Exactly one publication since the last poll, and it was ours.
+                # 上次民调以来的出版， 也是我们的。
                 return None
             return SharedResetChange(user_ids=None, generation=generation)
 

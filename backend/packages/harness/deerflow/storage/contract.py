@@ -24,15 +24,15 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-# Blob kinds are also filesystem path segments in the local_fs backend, so the
-# grammar is deliberately narrow: lowercase, digits and hyphens, no leading or
-# trailing hyphen, 1-64 chars. That rules out traversal (".."), separators and
-# case-sensitivity surprises on NTFS/APFS at the contract level instead of
-# leaving every backend to re-check it.
+# Blob 类型也是文件系统路径段 local_fs
+# 后端，所以语法故意缩小:小写，数字和连字
+# 符，没有主或后接连字符,1-64个字符。这排除了
+# 转录(.),分隔符和大小写敏感度出奇的功能。
+# NTFS/APFS 而不是留下每个后端重新检查
 _KIND_PATTERN = re.compile(r"^(?=.{1,64}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
-# The grammar as a caller sees it. One text, one place: this message is the only
-# thing a producer gets when a kind is rejected, and a second copy of the
-# pattern (the local_fs backend had one) drifts from the enforced one.
+# 语法作为调用者看它。一个文本，一个地方:当一个类型被拒
+# 绝时，这个信息是生产者唯一得到的东西，第二个模式的复制
+# local_fs 后端有一个)从被执行的版本中漂出。
 _KIND_GRAMMAR = "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ (1-64 chars, no leading or trailing hyphen)"
 
 
@@ -125,8 +125,8 @@ class BlobStore(ABC):
     needs is the contract line importing :class:`BlobStore`.
     """
 
-    #: Sentinel attribute each backend package's ``__init__`` exposes so the
-    #: folder-scan factory can find it (mirrors memory's ``MANAGER_CLASS``).
+    #: Sentinel属性每个后端包' ``__init__`` 曝光，这样:文
+    #件夹-扫描工厂就可以找到它(镜像记忆's ``MANAGER_CLASS``.
     STORE_CLASS_ATTR: ClassVar[str] = "STORE_CLASS"
 
     @classmethod

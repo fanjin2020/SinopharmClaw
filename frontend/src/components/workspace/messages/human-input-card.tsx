@@ -69,8 +69,8 @@ export function findMissingRequiredFields(
   fields: HumanInputField[],
   values: Record<string, HumanInputFormValue>,
 ) {
-  // Own-property reads only: field names like "toString" must never resolve
-  // to inherited Object.prototype members and satisfy required validation.
+  // 拥有财产只读作: " toString " 等字段名称绝不能决心
+  // 继承 Object.prototype 成员，满足必要的验证要求。
   return fields.filter(
     (field) =>
       field.required &&
@@ -286,8 +286,8 @@ export function HumanInputCard({
     const remaining = new Set(invalidFieldNames);
     remaining.delete(name);
     setInvalidFieldNames(remaining);
-    // Keep the error node mounted while other fields are still invalid —
-    // their aria-describedby must keep pointing at an existing element.
+    // 保留错误节点， 而其他字段仍然无效 —— 他们的aria-
+    // descriptionby 必须不断指向一个已存在的元素。
     if (remaining.size === 0) {
       setError("");
     }
@@ -302,10 +302,10 @@ export function HumanInputCard({
       setError(t.humanInput.requiredError);
       return;
     }
-    // Per the request-side-only protocol scope, form answers are submitted as
-    // a readable v1 text response — no structured response kind is introduced.
-    // The submitted value carries a JSON block keyed by stable field names so
-    // the model can reconstruct the mapping unambiguously.
+    // 根据请求方只协议范围，形式答案作为可读的
+    // v1文本响应提交——没有引入结构化响应类型。
+    // 提交的值包含一个由稳定字段名键入的块
+    // JSON,这样模型就可以毫不含糊地重建绘图。
     if (!buildHumanInputFormSummary(request, formValues).trim()) {
       setError(t.humanInput.emptyError);
       return;
@@ -433,10 +433,10 @@ export function HumanInputCard({
 
                 if (field.type === "checkbox") {
                   const checked = fieldValue === true;
-                  // Native checkbox: real role/checked semantics for assistive
-                  // technology instead of an aria-pressed button. No HTML
-                  // `required` attribute — native constraint validation would
-                  // intercept the form's custom submit handling.
+                  // 原生复选框:真实的角色/被检查的语义用于辅
+                  // 助技术而不是一个被aria-压入的按钮。
+                  // No HTML `required` 属性
+                  // ——原生约束验证会截取表的自定义提交处理。
                   return (
                     <label
                       key={field.name}

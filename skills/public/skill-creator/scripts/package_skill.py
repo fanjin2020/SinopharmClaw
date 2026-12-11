@@ -16,11 +16,11 @@ import zipfile
 from pathlib import Path
 from scripts.quick_validate import validate_skill
 
-# Patterns to exclude when packaging skills.
+# 包装技能时的规律排除。
 EXCLUDE_DIRS = {"__pycache__", "node_modules"}
 EXCLUDE_GLOBS = {"*.pyc"}
 EXCLUDE_FILES = {".DS_Store"}
-# Directories excluded only at the skill root (not when nested deeper).
+# 唯技能根被排除(在筑巢更深时没有).
 ROOT_EXCLUDE_DIRS = {"evals"}
 
 
@@ -29,8 +29,8 @@ def should_exclude(rel_path: Path) -> bool:
     parts = rel_path.parts
     if any(part in EXCLUDE_DIRS for part in parts):
         return True
-    # rel_path is relative to skill_path.parent, so parts[0] is the skill
-    # folder name and parts[1] (if present) is the first subdir.
+    # rel_path 是相对 skill_path. parent, 因此[
+    # 0] 部分是技能文件夹名称和部分 [1] (如果有的话)是第一个子目录。
     if len(parts) > 1 and parts[1] in ROOT_EXCLUDE_DIRS:
         return True
     name = rel_path.name
@@ -52,7 +52,7 @@ def package_skill(skill_path, output_dir=None):
     """
     skill_path = Path(skill_path).resolve()
 
-    # Validate skill folder exists
+    # 验证技能文件夹已存在
     if not skill_path.exists():
         print(f"❌ Error: Skill folder not found: {skill_path}")
         return None
@@ -61,13 +61,13 @@ def package_skill(skill_path, output_dir=None):
         print(f"❌ Error: Path is not a directory: {skill_path}")
         return None
 
-    # Validate SKILL.md exists
+    # 验证 SKILL.md 存在
     skill_md = skill_path / "SKILL.md"
     if not skill_md.exists():
         print(f"❌ Error: SKILL.md not found in {skill_path}")
         return None
 
-    # Run validation before packaging
+    # 在包装前运行验证
     print("🔍 Validating skill...")
     valid, message = validate_skill(skill_path)
     if not valid:
@@ -76,7 +76,7 @@ def package_skill(skill_path, output_dir=None):
         return None
     print(f"✅ {message}\n")
 
-    # Determine output location
+    # 确定输出位置
     skill_name = skill_path.name
     if output_dir:
         output_path = Path(output_dir).resolve()
@@ -86,10 +86,10 @@ def package_skill(skill_path, output_dir=None):
 
     skill_filename = output_path / f"{skill_name}.skill"
 
-    # Create the .skill file (zip format)
+    # 创建.skill文件(zip格式)
     try:
         with zipfile.ZipFile(skill_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
-            # Walk through the skill directory, excluding build artifacts
+            # 穿过技能目录，不包括建筑产物
             for file_path in skill_path.rglob('*'):
                 if not file_path.is_file():
                     continue

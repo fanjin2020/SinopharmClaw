@@ -108,9 +108,9 @@ class LightRAGClient:
             raise LightRAGConnectionError(f"{type(exc).__name__}: {detail}") from None
 
         if response.is_error:
-            # A 404 on the data-retrieval endpoint means either a wrong
-            # base_url or a LightRAG older than v1.4.9, where /query/data did
-            # not exist yet; the default "Not Found" body helps neither case.
+            # 数据检索端点上的一个404表示一个错误 base_url 或一个
+            # 比v1.4.9年还老的光线射线雷达(LightRAG),那里还不
+            # 存在 /query/data;默认"未找到"的正文帮助两个案例。
             if response.status_code == 404:
                 raise LightRAGAPIError("LightRAG data-retrieval endpoint not found; check base_url or upgrade LightRAG to v1.4.9 or newer.")
             try:
@@ -132,9 +132,9 @@ class LightRAGClient:
         status = payload.get("status")
         if status != "success":
             if "chunks" in payload or "entities" in payload:
-                # v1.4.8 answers with a flat {entities, relationships,
-                # chunks, metadata} payload; the status/data envelope and the
-                # reference-bearing chunk fields both shipped in v1.4.9.
+                # v1.4.8 答案为平方{实体、关系、
+                # 块元数据}请求数据。状态/数据封和有
+                # 参考的块字段均用v1.4.9 发运。
                 raise LightRAGAPIError("LightRAG server response predates v1.4.9; upgrade LightRAG to v1.4.9 or newer to use the data-retrieval endpoint.")
             message = payload.get("message")
             text = self._redact(message) if isinstance(message, str) and message.strip() else "LightRAG request failed."

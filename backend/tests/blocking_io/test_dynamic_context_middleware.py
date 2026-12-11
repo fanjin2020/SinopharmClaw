@@ -94,15 +94,15 @@ async def test_abefore_agent_does_not_block_event_loop() -> None:
     """``abefore_agent`` must offload _inject() to a thread pool."""
     mw = DynamicContextMiddleware()
 
-    # Mock _build_full_reminder to simulate a slow synchronous operation
-    # (file I/O + tiktoken download).  The mock sleeps briefly to make any
-    # event-loop blocking visible to the Blockbuster gate.
+    # 模拟_build_full_reminder模拟慢同步操作(
+    # file I/O + tiktoken下載). 模拟睡眠短暂，
+    # 使任何事件-loop屏蔽都可见于Blockbuster门。
     original_build = mw._build_full_reminder
 
     def slow_build_reminder(runtime=None, *, query=None):
         import time
 
-        time.sleep(0.05)  # 50ms sync sleep — blocks the thread it runs on
+        time.sleep(0.05)  # 50分同步睡眠——将它运行的会话阻断。
         return original_build(runtime, query=query)
 
     with (
@@ -139,19 +139,19 @@ async def test_abefore_agent_returns_same_result_as_before_agent() -> None:
     ):
         mock_dt.now.return_value.strftime.return_value = "2026-06-05, Friday"
 
-        # Sync path
+        # 同步路径
         sync_result = mw.before_agent(state, runtime)
 
-        # Async path (offloaded to thread)
+        # Async 路径( 卸载到会话 )
         async_result = await mw.abefore_agent(state, runtime)
 
     assert sync_result is not None
     assert async_result is not None
     assert sync_result.keys() == async_result.keys()
-    # Both return 2 messages: reminder + user content
+    # 双回2个消息:提醒+用户内容
     assert len(sync_result["messages"]) == 2
     assert len(async_result["messages"]) == 2
-    # IDs match
+    # ID 匹配( I)
     assert sync_result["messages"][0].id == async_result["messages"][0].id
     assert sync_result["messages"][1].id == async_result["messages"][1].id
 
@@ -209,14 +209,14 @@ async def test_abefore_agent_returns_none_on_timeout(
 
     assert started.is_set()
     assert result is None
-    # The timed-out injection produced no state update, so the first model
-    # call assembles without any memory block and records no context event.
+    # 超时注射没有产生状态更新，因此第一个型号调
+    # 用组装没有任何记忆块并记录没有上下文事件。
     _drive_model_call(mw, state["messages"], runtime)
     journal.record_memory_context.assert_not_called()
     release.set()
     assert await asyncio.to_thread(finished.wait, 1)
-    # The late worker's phantom ``__memory`` never entered state: a subsequent
-    # assembly still finds nothing to claim.
+    # 后期工人的幻相 ``__memory`` 从
+    # 未入住:后来的集会仍然找不到任何可以主张的。
     _drive_model_call(mw, state["messages"], runtime)
     journal.record_memory_context.assert_not_called()
 
@@ -325,7 +325,7 @@ async def test_abefore_agent_policy_resolution_failure_does_not_replace_timeout(
         def delayed_policy(*, allow_io=True):
             if not allow_io:
                 return None
-            # Exercise a cold worker still resolving policy after the 10ms timeout.
+            # 10分钟后，继续练习冷冻工人的解冻策略。
             threading.Event().wait(0.05)
             return original_policy(allow_io=allow_io)
 
@@ -349,8 +349,8 @@ async def test_abefore_agent_policy_resolution_failure_does_not_replace_timeout(
             with pytest.raises(MemoryReadError) as exc_info:
                 await mw.abefore_agent(state, runtime)
         finally:
-            # The worker can reach self._inject only after cold policy resolution.
-            # Keep its mock installed until the worker exits, including on timeout.
+            # 工人只有在冷政策解决后才能达到 self._inject.
+            # 保持安装模拟，直到工人出站，包括超时。
             release.set()
             assert await asyncio.to_thread(finished.wait, 1)
 
@@ -410,8 +410,8 @@ async def test_abefore_agent_records_checkpointed_memory_on_timeout() -> None:
         try:
             result = await mw.abefore_agent(state, runtime)
             assert result is None
-            # The first model call assembles with the frozen checkpoint block: the
-            # recorded identity is the checkpointed content, not the late replacement.
+            # 首批型号呼叫与被冻结检查点块相接:所记录
+            # 的身份是被检查的内容，而不是被后期替换。
             _drive_model_call(mw, state["messages"], runtime)
             recorded_call = journal.record_memory_context.call_args
         finally:
@@ -432,7 +432,7 @@ async def test_abefore_agent_records_checkpointed_memory_on_timeout() -> None:
 async def test_timeout_does_not_wait_for_saturated_executor(monkeypatch, read_policy, already_saturated):
     """Neither a running read nor another request may delay timeout handling."""
     monkeypatch.setenv("OPENVIKING_API_KEY", "test-key")
-    await asyncio.to_thread(_scan_backends)  # normal Gateway startup discovery
+    await asyncio.to_thread(_scan_backends)  # 正常网关启动发现
     mw = DynamicContextMiddleware(
         app_config=SimpleNamespace(
             memory=MemoryConfig(
@@ -469,7 +469,7 @@ async def test_timeout_does_not_wait_for_saturated_executor(monkeypatch, read_po
                     assert isinstance(exc_info.value.__cause__, TimeoutError)
                 else:
                     assert await asyncio.wait_for(call, 0.25) is None
-                assert not finished.is_set()  # the request returned before its worker
+                assert not finished.is_set()  # 要求是在工人面前提出的
                 assert inject.call_count == (0 if already_saturated else 1)
     finally:
         release.set()

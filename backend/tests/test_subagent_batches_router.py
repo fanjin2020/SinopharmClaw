@@ -95,8 +95,8 @@ async def test_list_and_detail_are_owner_scoped(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_item_list_route_never_reads_full_results(monkeypatch, tmp_path) -> None:
-    # The workspace polls this route every 2 s; only the JSONL export may pay
-    # for full reports, evidence JSON and prompts.
+    # 工作空间每2秒就进行投票。只有出口 JSONL
+    # 才能支付全部报告、证据 JSON 和提示。
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)))
     try:
         repo = SubagentBatchRepository(get_session_factory())
@@ -220,9 +220,9 @@ async def test_jsonl_export_streams_item_results(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_jsonl_export_reads_full_results_in_small_pages(monkeypatch) -> None:
-    # A full row can hold max_result_chars of report plus as much evidence
-    # JSON, up to 2M characters at the config ceiling; 500-row pages
-    # materialized hundreds of MB per request before the first line streamed.
+    # 一行可以持有 max_result_chars 报告并
+    # 加上同样多的证据 JSON,最多2M字符在配置天花板;
+    # 500行的页面在一行流出前，每个请求都实现上百个 MB.
     repo = Repository()
     repo.items = [{"id": f"item-{index}", "batch_id": "batch-1", "status": "succeeded", "result": str(index)} for index in range(25)]
     monkeypatch.setattr(subagent_batches, "get_current_user", AsyncMock(return_value="user-1"))

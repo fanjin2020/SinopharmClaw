@@ -30,11 +30,11 @@ test("staged attachments append to the thread's pending list and never consume o
   stageProjectAttachment("thread-1", ATTACHMENT);
   stageProjectAttachment("thread-1", OTHER);
 
-  // A different thread sees nothing.
+  // 异相会话见一无所取。
   expect(readProjectAttachments("thread-2")).toEqual([]);
 
-  // Read-only: repeated reads keep returning the pending entries — nothing
-  // is consumed until submission or explicit removal.
+  // 只读:重复读取时继续回放待处理的条目——
+  // 在提交或明确删除之前，任何内容都不消耗。
   expect(readProjectAttachments("thread-1")).toEqual([ATTACHMENT, OTHER]);
   expect(readProjectAttachments("thread-1")).toEqual([ATTACHMENT, OTHER]);
 });
@@ -54,7 +54,7 @@ test("a corrupt staged payload is dropped, not thrown", () => {
     "{not json",
   );
   expect(readProjectAttachments("thread-1")).toEqual([]);
-  // The corrupt entry was cleared along the way.
+  // 腐败的入道沿途被清除。
   expect(
     window.sessionStorage.getItem("deerflow.project-attachment.thread-1"),
   ).toBeNull();

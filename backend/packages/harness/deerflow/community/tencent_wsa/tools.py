@@ -202,9 +202,9 @@ def _parse_results(response: dict[str, Any], *, max_results: int) -> list[dict[s
                 logger.warning("Skipping malformed Tencent Cloud WSA page entry")
                 continue
         elif isinstance(page, dict):
-            # The documented schema is a JSON-string array. Accepting an object
-            # too keeps the provider forward-compatible with a harmless API
-            # representation change.
+            # 记录的schema是 JSON -
+            # 字符串阵列。接受一个物体也保持提供
+            # 方与无害 API 的表示变化相容。
             page_data = page
         else:
             logger.warning("Skipping Tencent Cloud WSA page entry of type %s", type(page).__name__)

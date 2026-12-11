@@ -16,8 +16,8 @@ from deerflow.subagents.status_contract import format_subagent_result_message
 
 @pytest.fixture
 def executor_module(monkeypatch, tmp_path):
-    # conftest installs an executor stub. Load the production module separately
-    # so the real subagent middleware chain runs.
+    # conftest 安装了执行器 stub。 将生
+    # 产模块单独装入， 从而实现真子智能体中件链运行。
     path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
     spec = importlib.util.spec_from_file_location("_model_length_capped_executor", path)
     module = importlib.util.module_from_spec(spec)

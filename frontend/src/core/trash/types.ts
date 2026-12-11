@@ -1,24 +1,24 @@
 import type { ProjectDocument } from "../projects/types";
 
 /**
- * Origin snapshot written when a document is trashed (spec §6.1): display
- * label plus the restore-target hint for ``POST /api/trash/documents/{id}/restore``.
+ * 当文档被丢弃时( spec §6.1) 写出源头快照: 显示标签并加上恢复目标提示
+ * ``POST /api/trash/documents/{id}/restore``。
  */
 export type TrashOrigin = {
   project_id: string;
   project_name: string;
 };
 
-/** One trashed shelf row as returned by ``GET /api/trash/documents``. */
+/** 以 ``GET /api/trash/documents`` 返回的一行被倒置的货架。 */
 export type TrashDocument = ProjectDocument & {
   trashed_at: string;
   trash_origin: TrashOrigin | null;
 };
 
 /**
- * Restore result (spec §8.2): ``merged`` means the target already had an
- * active row with the same content; ``document`` is then the surviving
- * active row, not the (deleted) trash row.
+ * 还原结果(spec §8.2): ``merged``
+ * 指目标已经有一个内容相同的活行。
+ * ``document`` 然后是活行活行，而不是被删除的倒行。
  */
 export type RestoreOutcome = "restored" | "merged";
 
@@ -28,8 +28,8 @@ export type RestoreDocumentResult = {
 };
 
 /**
- * Result of ``POST /api/trash/purge`` (empty trash): how many trashed
- * documents were permanently deleted.
+ * ``POST /api/trash/purge``
+ * (空垃圾)的结果:永久删除了多少被倒垃圾的文件。
  */
 export type EmptyTrashResult = {
   purged: number;

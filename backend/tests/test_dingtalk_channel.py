@@ -46,7 +46,7 @@ async def _take_inbound(bus: MessageBus):
 
 
 # ---------------------------------------------------------------------------
-# Helper: build mock ChatbotMessage
+# 助力:建设模拟 ChatbotMessage
 # ---------------------------------------------------------------------------
 
 
@@ -84,7 +84,7 @@ def _make_chatbot_message(
 
 
 # ---------------------------------------------------------------------------
-# _DingTalkMessageHandler SDK contract
+# _DingTalkMessageHandler SDK 合同
 # ---------------------------------------------------------------------------
 
 
@@ -122,7 +122,7 @@ class TestDingTalkMessageHandlerSdkContract:
 
 
 # ---------------------------------------------------------------------------
-# _parse_allowed_users tests
+# _parse_allowed_users测试
 # ---------------------------------------------------------------------------
 
 
@@ -165,16 +165,16 @@ class TestParseAllowedUsers:
         ids=["blank-entry", "blank-entries", "null-entry", "bool-entry", "mapping", "empty-mapping", "bool-scalar", "float-scalar"],
     )
     def test_allowlist_without_a_valid_staff_id_denies_everyone(self, allowed_users, caplog):
-        # A mapping must not authorize its keys, and a list whose entries are
-        # all blank (e.g. ``[$DINGTALK_STAFF_ID]`` with the variable set to an
-        # empty string) must not turn into "allow all".
+        # 映射不能授权其密钥，其条目全部为空白 e.g.
+        # ``[$DINGTALK_STAFF_ID]``
+        # 的列表，将变量设置为空字符串)不得变成"所有".
         with caplog.at_level(logging.ERROR, logger="app.channels.dingtalk"):
             assert _parse_allowed_users(allowed_users) == frozenset()
         assert any(record.levelno == logging.ERROR for record in caplog.records)
 
 
 # ---------------------------------------------------------------------------
-# _normalize_conversation_type tests
+# _normalize_conversation_type测试
 # ---------------------------------------------------------------------------
 
 
@@ -189,7 +189,7 @@ class TestNormalizeConversationType:
 
 
 # ---------------------------------------------------------------------------
-# _is_dingtalk_command tests
+# _is_dingtalk_command测试
 # ---------------------------------------------------------------------------
 
 
@@ -213,7 +213,7 @@ class TestIsDingTalkCommand:
 
 
 # ---------------------------------------------------------------------------
-# _extract_text_from_rich_text tests
+# _extract_text_from_rich_text测试
 # ---------------------------------------------------------------------------
 
 
@@ -240,7 +240,7 @@ class TestExtractTextFromRichText:
 
 
 # ---------------------------------------------------------------------------
-# DingTalkChannel._extract_text tests
+# DingTalkChannel. _ 摘录_文本测试
 # ---------------------------------------------------------------------------
 
 
@@ -266,7 +266,7 @@ class TestExtractText:
 
 
 # ---------------------------------------------------------------------------
-# DingTalkChannel._on_chatbot_message tests (inbound parsing)
+# DingTalkChannel. _ 在_聊天站_信息测试(输入解析)
 # ---------------------------------------------------------------------------
 
 
@@ -587,7 +587,7 @@ class TestOnChatbotMessage:
 
 
 # ---------------------------------------------------------------------------
-# allowed_users filtering tests
+# allowed_users 过滤测试
 # ---------------------------------------------------------------------------
 
 
@@ -646,8 +646,8 @@ class TestAllowedUsersFiltering:
 
             bus.publish_inbound.assert_not_awaited()
             assert bus.inbound_queue.empty()
-            # The parsed-message INFO log (with message content) must not fire for
-            # a blocked sender — allowed_users still acts as a privacy/noise filter.
+            # 解析消息日志 INFO (有消息内容)不得为被封杀的发件人开
+            # 火—— allowed_users 仍然充当隐私/噪音过滤器。
             assert "parsed message" not in caplog.text
             assert "secret blocked content" not in caplog.text
 
@@ -715,7 +715,7 @@ class TestAllowedUsersFiltering:
 
 
 # ---------------------------------------------------------------------------
-# send routing tests (P2P vs Group)
+# 发送路由测试 P2P vs Group)
 # ---------------------------------------------------------------------------
 
 
@@ -822,7 +822,7 @@ class TestSendRouting:
 
 
 # ---------------------------------------------------------------------------
-# send retry tests
+# 发送重试测试
 # ---------------------------------------------------------------------------
 
 
@@ -903,7 +903,7 @@ class TestSendRetry:
 
 
 # ---------------------------------------------------------------------------
-# topic_id mapping tests
+# topic_id 测绘试验。
 # ---------------------------------------------------------------------------
 
 
@@ -955,7 +955,7 @@ class TestTopicIdMapping:
 
 
 # ---------------------------------------------------------------------------
-# Token caching tests
+# 切换测试
 # ---------------------------------------------------------------------------
 
 
@@ -1123,7 +1123,7 @@ class TestTokenCaching:
 
 
 # ---------------------------------------------------------------------------
-# Group message @ mention format tests
+# 分组消息@ 提及格式测试
 # ---------------------------------------------------------------------------
 
 
@@ -1407,7 +1407,7 @@ class TestChannelRegistration:
 
 
 # ---------------------------------------------------------------------------
-# AI Card streaming mode tests
+# AI 运卡流模式测试
 # ---------------------------------------------------------------------------
 
 
@@ -1503,7 +1503,7 @@ class TestCardMode:
 
             channel._stream_update_card = AsyncMock()
 
-            # Pre-populate card tracking
+            # 人口调查前卡追踪
             source_key = f"{_CONVERSATION_TYPE_P2P}:user_001::msg_001"
             channel._card_track_ids[source_key] = "track_001"
 
@@ -1528,7 +1528,7 @@ class TestCardMode:
                 "Partial response...",
                 is_finalize=False,
             )
-            # Track ID should still exist (not final)
+            # 轨迹 ID 应仍然存在(不是最终的)
             assert source_key in channel._card_track_ids
 
         _run(go())
@@ -1565,7 +1565,7 @@ class TestCardMode:
                 "Final answer.",
                 is_finalize=True,
             )
-            # Track ID should be cleaned up after final
+            # 轨迹 ID 应在最后确定后清理
             assert source_key not in channel._card_track_ids
 
         _run(go())
@@ -1603,7 +1603,7 @@ class TestCardMode:
 
             await channel.send(msg)
 
-            # Raw markdown should be passed through without adaptation
+            # 原创减记应不经调整通过
             assert captured_content[0] == raw_markdown
 
         _run(go())
@@ -1614,7 +1614,7 @@ class TestCardMode:
             channel = DingTalkChannel(bus, config={"card_template_id": "tpl_123"})
             channel._client_id = "test_key"
 
-            # Card creation returns None (failure)
+            # 出牌返回 None (失败)
             channel._create_and_deliver_card = AsyncMock(return_value=None)
             channel._send_text_message_to_user = AsyncMock()
 
@@ -1635,7 +1635,7 @@ class TestCardMode:
 
             await channel._send_running_reply("user_001", inbound)
 
-            # Should fall through to text message
+            # 应该通过短信
             channel._send_text_message_to_user.assert_awaited_once()
             assert len(channel._card_track_ids) == 0
 
@@ -1713,7 +1713,7 @@ class TestCardMode:
 
             await channel.send(msg)
 
-            # Should fallback to markdown
+            # 应回退以减值
             channel._send_markdown_fallback.assert_awaited_once_with(
                 "test_key",
                 _CONVERSATION_TYPE_P2P,
@@ -1721,7 +1721,7 @@ class TestCardMode:
                 "",
                 "Final answer.",
             )
-            # Track ID should be cleaned up
+            # 轨迹 ID 应当被清理
             assert source_key not in channel._card_track_ids
 
         _run(go())
@@ -1867,7 +1867,7 @@ class TestCardMode:
                 track = await channel._create_and_deliver_card("Working on it...", chatbot_message=incoming)
                 assert track
 
-                # An expired channel token is refreshed before the streamed update.
+                # 流更新前刷新已过期的频道符。
                 channel._token_expires_at = 0.0
                 api.body = {"accessToken": "tok-2", "expireIn": 7200}
                 await channel._stream_update_card(track, "done", is_finalize=True)
@@ -1991,7 +1991,7 @@ class TestStreamTaskLifecycle:
                     if not remaining:
                         handlers_finalized.set()
 
-                # These observers run after the production done callbacks.
+                # 这些观察者在制作完成回调后运行。
                 for task in handler_tasks:
                     task.add_done_callback(finalized)
                     if outcome == "cancelled":
@@ -2090,7 +2090,7 @@ class TestStop:
                     assert channel._stream_client is None
                     assert channel.is_running is False
 
-                    # The ticket request mirrors DingTalkStreamClient.open_connection().
+                    # 票务要求镜 DingTalkStreamClient. open_connection (.
                     request = tickets.requests[0]
                     assert request["clientId"] == "id"
                     assert request["clientSecret"] == "secret"
@@ -2128,7 +2128,7 @@ class TestStop:
                 assert elapsed < 5, f"stop() took {elapsed:.2f}s"
                 assert not thread.is_alive()
                 assert channel._thread is None
-                # The socket is released by stop() itself, not by a later GC pass.
+                # 套接字由站()本身释放，而不是由后 GC 通过。
                 assert sock.fileno() == -1
                 assert "transport aborted" in caplog.text
                 await asyncio.wait_for(peer.closed.wait(), 5)
@@ -2170,7 +2170,7 @@ class TestStop:
             async with LocalHttpServer(stall=True) as tickets:
                 monkeypatch.setattr(dingtalk_stream.DingTalkStreamClient, "OPEN_CONNECTION_API", tickets.url)
                 monkeypatch.setattr(dingtalk_stream.DingTalkStreamClient, "open_connection", forbidden_open_connection)
-                await asyncio.to_thread(lambda: None)  # warm the test loop's own executor before the baseline
+                await asyncio.to_thread(lambda: None)  # 温暖测试循环在基线之前的自身执行器
                 baseline = {thread.ident for thread in threading.enumerate()}
                 channel = self._channel()
                 await channel.start()
@@ -2183,9 +2183,9 @@ class TestStop:
 
                 assert elapsed < 5, f"stop() took {elapsed:.2f}s"
                 assert not thread.is_alive()
-                # The cancelled request released its connection ...
+                # 已取消的请求已放出连接...
                 await asyncio.wait_for(tickets.closed.wait(), 5)
-                # ... and nothing non-daemon is left to block interpreter exit.
+                # ...而且没有非守护者可以阻止翻译员退出。
                 lingering = [t.name for t in threading.enumerate() if t.ident not in baseline and t.is_alive() and not t.daemon]
                 assert lingering == []
 
@@ -2228,10 +2228,10 @@ class TestStop:
         async def go():
             channel = DingTalkChannel(MessageBus(), config={})
             release = threading.Event()
-            # dingtalk-stream's start_forever() never returns, so the join in
-            # stop() waits out its timeout; this thread blocks the same way,
-            # bounded so a join run on the event loop fails the assertion
-            # below instead of hanging the test.
+            # dingtalk-stream's start_forever
+            # () 永远不返回， 因此站( ) 中的加盟
+            # 会等待它的超时。 这会话挡住同样的路， 以事件循环上
+            # 的加盟运行为界， 无法在下面的断言， 而不是挂起测试。
             stream_thread = threading.Thread(target=release.wait, args=(2,), daemon=True)
             stream_thread.start()
             channel._thread = stream_thread
@@ -2249,7 +2249,7 @@ class TestStop:
 
 
 # ---------------------------------------------------------------------------
-# Inbound file support
+# 输入文件支持
 # ---------------------------------------------------------------------------
 
 
@@ -2414,7 +2414,7 @@ class TestOnChatbotMessageFiles:
             channel._main_loop = asyncio.get_event_loop()
             channel._running = True
 
-            # picture message whose image carries no download_code -> no files, no text
+            # 图像中包含有不 download_code - > 没有文件、 没有文本的图片信息
             msg = _make_chatbot_message(text="", message_type="picture")
             msg.image_content = SimpleNamespace(download_code=None)
             channel._on_chatbot_message(msg)
@@ -2745,7 +2745,7 @@ class TestReceiveFile:
             assert out_first.text != out_second.text
             first_name = out_first.text.rsplit("/", 1)[-1]
             second_name = out_second.text.rsplit("/", 1)[-1]
-            # Each advertised path must still resolve to its own bytes.
+            # 每个被公布的路径都必须仍然决定自己的字节。
             assert (uploads / first_name).read_bytes() == b"FIRST"
             assert (uploads / second_name).read_bytes() == b"SECOND"
 
@@ -3184,7 +3184,7 @@ class TestHandlerStashesRawData:
 
             msg = captured["msg"]
             assert getattr(msg, "_df_raw_data", None) == cb.data
-            # _extract_files can now read the document descriptor from the stash.
+            # _extract_files 现在可以从隐藏处读取文档描述符。
             assert DingTalkChannel._extract_files(msg) == [{"type": "file", "download_code": "dc_doc", "filename": "a.xlsx"}]
 
         _run(go())

@@ -25,7 +25,7 @@ pytestmark = pytest.mark.anyio
 
 
 # ---------------------------------------------------------------------------
-# Output contract (pure)
+# 产出合同(纯度)
 # ---------------------------------------------------------------------------
 
 
@@ -42,7 +42,7 @@ class TestSanitizeSummary:
     def test_curly_quotes_strip_as_pairs(self):
         assert _sanitize_summary("“季度报告”", 256) == "季度报告"
         assert _sanitize_summary("‘report’", 256) == "report"
-        # Mismatched pairs are not stripped.
+        # 相配的一对不剥取。
         assert _sanitize_summary("“report”".replace("”", '"'), 256) == '“report"'
 
     def test_newlines_collapse_to_one_line(self):
@@ -55,7 +55,7 @@ class TestSanitizeSummary:
         assert _sanitize_summary("  \n ", 256) is None
 
     def test_truncation_respects_character_boundary(self):
-        # 每 is 3 UTF-8 bytes; a 7-byte cap must not split the third character.
+        # μH为3 UTF -8字节。一个7字节的盖子不能分出第三个字符。
         result = _sanitize_summary("每每每每", 7)
         assert result == "每每"
         assert len(result.encode("utf-8")) <= 7
@@ -67,7 +67,7 @@ class TestSanitizeSummary:
 
     def test_reasoning_only_output_is_none(self):
         assert _sanitize_summary("<think>only internal reasoning</think>", 256) is None
-        # An unfinished reasoning section has no answer to store.
+        # 尚未完成的推理部分没有答案可以存储。
         assert _sanitize_summary("<think>unclosed reasoning", 256) is None
 
     def test_think_tag_inside_the_answer_is_kept_literal(self):
@@ -76,7 +76,7 @@ class TestSanitizeSummary:
 
 
 # ---------------------------------------------------------------------------
-# Repository: set_summary preserves updated_at
+# 藏品: set_summary 保存地: updated_at
 
 
 @pytest.fixture
@@ -114,7 +114,7 @@ class TestSetSummary:
         assert await docs.set_summary("doc-1", "one line", user_id="u1") is True
         after = await docs.get("doc-1", user_id="u1")
         assert after["summary"] == "one line"
-        # The shelf order key and rendered "modified" date must not move (§6.4).
+        # 已修改的"日期"不得移动(§6.4)
         assert after["updated_at"] == before
 
     async def test_foreign_or_vanished_row_is_noop(self, repos):
@@ -126,7 +126,7 @@ class TestSetSummary:
 
 
 # ---------------------------------------------------------------------------
-# Generator: queue, model-call semantics, identity
+# 生成器:队列，模式调用语义，身份
 # ---------------------------------------------------------------------------
 
 
@@ -257,15 +257,15 @@ class TestGenerator:
 
         monkeypatch.setattr(summaries, "run_oneshot_llm_detailed", dispatch)
         generator = SummaryGenerator(session_factory=sf, paths=None, app_config=_app_config(summary_concurrency=1))
-        generator._timeout = 0.2  # shorten the caller-side wait for the test
+        generator._timeout = 0.2  # 缩短呼叫方等待测试
         await generator.start()
         row = await docs.get("doc-1", user_id="u1")
         generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1")
         generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1")
 
-        # The first job times out its wait; the worker must still hold the
-        # slot until the provider call actually finishes, so the second job
-        # cannot start while the first is blocked.
+        # 第一次工作时间结束其等待时间。工人必须保
+        # 持时间档，直到提供方电话实际完成，因此
+        # 第二次工作不能在第一次工作被阻断时开始。
         await asyncio.sleep(0.5)
         assert not second_started.is_set()
         blocker.set()
@@ -273,8 +273,8 @@ class TestGenerator:
         await generator.stop()
 
         assert second_started.is_set()
-        # Late result never written; the timeout counted as a failure.
-        assert (await docs.get("doc-1", user_id="u1"))["summary"] == "second"  # second job overwrites nothing late
+        # 晚结果从未写入。 超时算作失败。
+        assert (await docs.get("doc-1", user_id="u1"))["summary"] == "second"  # 第二活儿不会晚点完成
         assert generator.metrics()["failed"] >= 1
 
     async def test_full_queue_drops_and_counts(self, repos, text_file, monkeypatch):
@@ -292,7 +292,7 @@ class TestGenerator:
         await generator.start()
         row = await docs.get("doc-1", user_id="u1")
         assert generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1") is True  # in-flight
-        # Let the single worker pick up the first job.
+        # 让单身工人来接第一份工作
         await asyncio.sleep(0.1)
         assert generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1") is True  # queued
         assert generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1") is False  # dropped
@@ -309,8 +309,8 @@ class TestGenerator:
         generator = SummaryGenerator(session_factory=sf, paths=None, app_config=_app_config())
         await generator.start()
         row = await docs.get("doc-1", user_id="u1")
-        # Identity comes from the job payload, not ambient context (§6.1):
-        # a job carrying another user's id cannot even read the row.
+        # 身份来自工作请求数据，而不是环境背景(第6.1节):
+        # 工作携带另一个用户的ID,甚至不能读取行。
         generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u2")
         await _drain(generator)
         await generator.stop()
@@ -344,8 +344,8 @@ class TestGenerator:
         await _drain(generator)
         await generator.stop()
 
-        # Workers run on the lifespan's empty context; without the explicit
-        # binding this would be "default".
+        # 工人们在寿命的空格上奔跑。如果
+        # 没有明确的约束，那将是"默认".
         assert seen == ["u1"]
 
     async def test_worker_cancellation_cancels_the_shielded_model_task(self, repos, text_file, monkeypatch):
@@ -373,9 +373,9 @@ class TestGenerator:
         generator.enqueue(document_id="doc-1", project_id=row["project_id"], user_id="u1")
         await asyncio.wait_for(model_started.wait(), 2)
 
-        # stop() cancels the worker after the grace budget; the shielded
-        # child must be cancelled and settled with it — never left running
-        # untracked after stop() returns.
+        # stop()在宽限期预算后取消工人。
+        # 被保护的孩子必须取消并与之和解——
+        # 在停止()返回后绝不离开运行的轨道。
         await generator.stop()
         assert model_cancelled.is_set()
         assert all(task.done() for task in workers)
@@ -389,8 +389,8 @@ class TestGenerator:
         started = time.monotonic()
         await generator.stop()
         elapsed = time.monotonic() - started
-        # Sentinels wake idle loops: an empty queue shuts down immediately
-        # instead of consuming the full grace period.
+        # 哨兵会叫醒闲散的回环:一队空排会
+        # 立即关闭，而不是消耗整个宽限期。
         assert elapsed < 2.0
         assert generator._workers == []
 

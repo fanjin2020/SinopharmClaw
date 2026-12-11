@@ -65,9 +65,9 @@ def test_written_path_readability_is_limited_to_written_path(tmp_path):
 
     make_skill_written_path_sandbox_readable(root, target)
 
-    # The resolve()/relative_to() traversal is the platform-sensitive part
-    # (drive letters, case-insensitive roots, symlinks), so keep it executing
-    # on Windows where the chmod effects themselves are not observable.
+    # 决心 () /relative_to () traversal
+    # 是平台敏感部分(驱动字母，大小写不敏感根，同义链接),所以在
+    # chmod效应本身不可见的地方，保持它在Windows上的执行。
     assert target.read_text(encoding="utf-8") == "guide"
     assert sibling.read_text(encoding="utf-8") == "note"
 

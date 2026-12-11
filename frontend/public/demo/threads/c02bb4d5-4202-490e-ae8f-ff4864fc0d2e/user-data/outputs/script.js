@@ -1,16 +1,16 @@
-// Pride and Prejudice - Interactive Features
+// 骄傲与偏见 - 互动特征
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Navigation scroll effect
+  // 导航滚动效果
   initNavigation();
 
-  // Quotes slider
+  // 引用幻灯片
   initQuotesSlider();
 
-  // Scroll reveal animations
+  // 滚动显示动画
   initScrollReveal();
 
-  // Smooth scroll for anchor links
+  // 锁定链接的平滑滚动
   initSmoothScroll();
 });
 
@@ -24,7 +24,7 @@ function initNavigation() {
   window.addEventListener("scroll", () => {
     const currentScroll = window.pageYOffset;
 
-    // Add/remove scrolled class
+    // 添加/ 移动滚动类
     if (currentScroll > 100) {
       nav.classList.add("scrolled");
     } else {
@@ -45,11 +45,11 @@ function initQuotesSlider() {
   let autoSlideInterval;
 
   function showQuote(index) {
-    // Remove active class from all quotes and dots
+    // 从所有引用和点中删除活动类
     quotes.forEach((quote) => quote.classList.remove("active"));
     dots.forEach((dot) => dot.classList.remove("active"));
 
-    // Add active class to current quote and dot
+    // 在当前引用和点中添加活动类
     quotes[index].classList.add("active");
     dots[index].classList.add("active");
 
@@ -61,7 +61,7 @@ function initQuotesSlider() {
     showQuote(nextIndex);
   }
 
-  // Dot click handlers
+  // 点击处理器
   dots.forEach((dot, index) => {
     dot.addEventListener("click", () => {
       showQuote(index);
@@ -69,7 +69,7 @@ function initQuotesSlider() {
     });
   });
 
-  // Auto-slide functionality
+  // 自动滑行功能
   function startAutoSlide() {
     autoSlideInterval = setInterval(nextQuote, 6000);
   }
@@ -79,10 +79,10 @@ function initQuotesSlider() {
     startAutoSlide();
   }
 
-  // Start auto-slide
+  // 开始自动滑行
   startAutoSlide();
 
-  // Pause on hover
+  // 暂停悬浮
   const slider = document.querySelector(".quotes-slider");
   slider.addEventListener("mouseenter", () => clearInterval(autoSlideInterval));
   slider.addEventListener("mouseleave", startAutoSlide);
@@ -104,7 +104,7 @@ function initScrollReveal() {
   const revealObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry, index) => {
       if (entry.isIntersecting) {
-        // Add staggered delay for grid items
+        // 添加网格项目的错位延迟
         const delay =
           entry.target.classList.contains("character-card") ||
           entry.target.classList.contains("theme-item")

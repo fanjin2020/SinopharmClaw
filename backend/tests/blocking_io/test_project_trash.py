@@ -39,8 +39,8 @@ def _spy_offload(monkeypatch) -> list[str]:
         return await _real_run_file_io(func, *args, **kwargs)
 
     monkeypatch.setattr("deerflow.projects.trash.run_file_io", spy)
-    # ``check_document_content``/``_content_intact`` live in the documents
-    # module (shared with the serving path); spy its offload too.
+    # ``check_document_content`` /
+    # ``_content_intact`` 活在文档模块中(与服务路径共享); 也间谍其卸载。
     monkeypatch.setattr("deerflow.projects.documents.run_file_io", spy)
     return calls
 

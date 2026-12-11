@@ -108,7 +108,7 @@ def reader(service):
 
 
 async def submit(env):
-    # Use the real batch submission tool; the fake executor replaces only paid work.
+    # 使用真正的批量提交工具。假执行器只取代有酬工作。
     from deerflow.subagents.config import SubagentConfig
 
     tool = {t.name: t for t in tools_module.bind_batch_tools(env.service)}["batch_task"]
@@ -184,7 +184,7 @@ async def test_real_submission_worker_reopen_and_toolnode_continuation(env):
     assert document["acceptance_criteria"] == ["Human review required"]
     assert document["acceptance_verdict"]["all_hold"] is False
     assert document["acceptance_verdict"]["leaves"][0]["checked"] is False
-    assert env.launches == launches  # Reads never schedule or re-execute work.
+    assert env.launches == launches  # 阅读从不安排或重新执行工作。
     assert document.keys() == {"id", "item_key", "position", "status", "attempt", "result", "result_truncated", "error", "stop_reason", "acceptance_criteria", "acceptance_verdict"}
     await service.stop()
 
@@ -243,7 +243,7 @@ async def test_failed_report_retry_and_cancel_states(env):
     before = await read(env.service, batch)
     failed = json.loads(before["content"])
     assert failed["status"] == "failed" and failed["error"] == "Worker failed"
-    assert failed["result"] is None  # Existing failed-worker policy is preserved.
+    assert failed["result"] is None  # 现行失败工人政策得以保留。
     await env.repo.retry_item(batch, failed["id"], user_id="user-1")
     assert await read(env.service, batch, offset=1, expected_revision=before["revision"]) == {"status": "restart_required"}
     pending = json.loads((await read(env.service, batch))["content"])

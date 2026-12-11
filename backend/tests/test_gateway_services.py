@@ -277,7 +277,7 @@ def test_external_run_goal_clears_the_previous_goal_outcome(mode):
     assert before["goal_outcome"] == record
     assert after["goal"] == next_goal
     assert after["goal_outcome"] is None
-    # merge_goal keeps the goal on None; trusted internal input is not rewritten.
+    # merge_goal 将入球保持在 None 上。信任的内部输入不被重写。
     assert "goal_outcome" not in normalize_input({"goal": None})
     assert "goal_outcome" not in normalize_input({"goal": next_goal}, trusted_internal=True)
 
@@ -664,7 +664,7 @@ def test_normalize_input_strips_external_delegation_receipt_verdict():
 
     entry = result["delegations"][0]
     assert "receipt_verdict" not in entry
-    # Caller-owned fields survive — this strips the forgery, not the entry.
+    # 召唤者拥有的田地能活下来——这剥去伪造，而不是入场。
     assert entry["id"] == "call-forged"
     assert entry["status"] == "completed"
     assert "citations:" not in render_delegation_ledger(result["delegations"])
@@ -1037,10 +1037,10 @@ async def test_start_run_rejects_suspended_internal_owner(_stub_app_config, tmp_
         assert error.value.detail["code"] == "account_disabled"
         assert await manager.list_by_thread("suspended-owner-thread", user_id=None) == []
 
-        # Re-enabling the owner re-admits internal launches (exact-restore
-        # semantics of the lifecycle: suspension is not destructive). The
-        # agent worker is scheduled as a task, so admission is proven by the
-        # created run record rather than a synchronous await.
+        # 重新赋予主人公重新认可内部发射(精确的
+        # 恢复生命周期的语义:中止不是破坏性的).
+        # 智能体工人被安排为任务，因此录取是由
+        # 所创建的运行记录而不是同步等待来证明。
         await repo.set_disabled(str(owner.id), False)
         with patch("app.gateway.services.resolve_agent_factory", return_value=object()), patch("app.gateway.services.run_agent", new_callable=AsyncMock):
             record = await start_run(RunCreateRequest(input={"messages": [{"role": "user", "content": "scheduled tick"}]}), "suspended-owner-thread", _request())
@@ -1148,13 +1148,13 @@ def test_build_run_config_context_path_still_sets_configurable_thread_id(_stub_a
     assert config["context"]["secrets"] == {"ERP_TOKEN": "v"}
     assert config["context"]["thread_id"] == "thread-1"
     assert config["configurable"]["thread_id"] == "thread-1"
-    # Secrets must NOT be mirrored into configurable.
+    # 密相 NOT 须入镜而为可相。
     assert "secrets" not in config["configurable"]
 
 
 # ---------------------------------------------------------------------------
-# recursion_limit clamping: the Gateway must not trust a client-supplied
-# recursion_limit verbatim (runaway LLM cost / DoS). See build_run_config.
+# recursion_limit 夹: 网关不得相信客户端提供 recursion_limit
+# 逐字记录( 离家出走) LLM 成本/ doS。 见 build_run_config.
 # ---------------------------------------------------------------------------
 
 
@@ -1306,8 +1306,8 @@ def test_build_run_config_clamps_recursion_limit_with_context(_stub_app_config):
 
 
 # ---------------------------------------------------------------------------
-# Regression tests for issue #1644:
-# assistant_id not mapped to agent_name → custom agent SOUL.md never loaded
+# 退后测试，用于发行#1644:
+# assistant_id 未被绘制为 agent_name – 智能体 SOUL.md 从未上载
 # ---------------------------------------------------------------------------
 
 
@@ -1594,7 +1594,7 @@ def test_state_accessor_graph_cache_honors_configured_cap():
         gateway_services._state_accessor_graph(fake_factory, "a", "full", None, config)
         gateway_services._state_accessor_graph(fake_factory, "b", "full", None, config)
         assert len(builds) == 2
-        # Third distinct key exceeds the configured cap of 2: wholesale clear.
+        # 第三分明的键超过配置的上限2:批发清晰。
         gateway_services._state_accessor_graph(fake_factory, "c", "full", None, config)
         assert len(gateway_services._state_accessor_graph_cache) == 1
         assert len(builds) == 3
@@ -1640,8 +1640,8 @@ def test_state_accessor_graph_serializes_same_key_cold_construction():
         first.start()
         assert first_inside.wait(timeout=5)
         second.start()
-        # The second reader blocks on the per-key lock while the first is
-        # still inside the factory: no duplicate construction.
+        # 第二部读者屏蔽每把钥匙锁上，而第
+        # 一部仍在工厂内部:没有重复的建造。
         deadline = time.monotonic() + 5
         while second.is_alive() and time.monotonic() < deadline:
             time.sleep(0.01)
@@ -1655,7 +1655,7 @@ def test_state_accessor_graph_serializes_same_key_cold_construction():
         assert len(builds) == 1
         assert len(results) == 2 and results[0] is results[1]
 
-        # A different factory object is an identity change: rebuild, not reuse.
+        # 不同的工厂对象是身份变化:重建，而不是再利用。
         other = gateway_services._state_accessor_graph(lambda *, config: object(), None, "full", None, {})
         assert other is not results[0]
         assert len(builds) == 1
@@ -1769,8 +1769,8 @@ def test_interaction_policy_context_override_honored_for_internal_caller():
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# Regression tests for issue #1699:
-# context field in langgraph-compat requests not merged into configurable
+# 退后测试，用于发行#1699:
+# 朗格法-相匹配请求中的背景字段未合并为可配置
 # ---------------------------------------------------------------------------
 
 
@@ -1985,7 +1985,7 @@ async def test_checkpoint_history_seed_guard_tolerates_missing_user_context():
     captured: dict[str, object] = {}
 
     async def list_messages(thread_id, *, limit=50, before_seq=None, after_seq=None, user_id=AUTO):
-        # Mirror DbRunEventStore: AUTO with no user context raises.
+        # 镜 DbRunEventStore: AUTO,没有用户上下文的起。
         if isinstance(user_id, _AutoSentinel):
             raise RuntimeError("list_messages called with user_id=AUTO but no user context is set")
         captured["user_id"] = user_id
@@ -2091,14 +2091,14 @@ async def test_checkpoint_history_seed_runs_exactly_once_across_principals(tmp_p
             "app.gateway.services.build_checkpoint_state_accessor",
             new=MagicMock(return_value=(accessor, {"configurable": {"thread_id": "thread-1"}})),
         ):
-            # First seed: ownerless (no user contextvar) — rows stamped NULL.
+            # 第一种子:无主(无用户上下文var)——行被戳出 NULL.
             await ensure_checkpoint_history_seeded(
                 request,
                 thread_id="thread-1",
                 assistant_id="lead_agent",
             )
-            # Second attempt: authenticated user on the same thread — must
-            # see the NULL-stamped rows and skip.
+            # 第二次尝试:同一会话上的认证用户——必
+            # 须看到 NULL -被打出一行并跳过。
             token = set_current_user(SimpleNamespace(id="user-a"))
             try:
                 await ensure_checkpoint_history_seeded(
@@ -2334,15 +2334,15 @@ async def test_start_run_admits_cross_process_run_when_producer_tracking_unavail
         )
         try:
             await asyncio.wait_for(agent_started.wait(), timeout=1)
-            # Admitted (no 500); no lease was transferred or finished because
-            # none could be established.
+            # 获准(无500份);没有转让
+            # 或完成租约，因为没有一份租约。
             assert events == [("start", record.run_id)]
             assert (await run_store.get(record.run_id))["status"] == "pending"
         finally:
             release.set()
             await asyncio.wait_for(record.task, timeout=1)
 
-    # No lease was taken, so none is transferred, finished, or aborted.
+    # 没有租房，因此没有转让、完成或中止。
     assert events == [("start", record.run_id)]
 
 
@@ -2452,7 +2452,7 @@ def test_context_merges_into_configurable():
     """
     from app.gateway.services import build_run_config
 
-    # Simulate the context merging logic from start_run
+    # 模拟上下文合并逻辑从 start_run
     config = build_run_config("thread-1", None, None)
 
     context = {
@@ -2490,9 +2490,9 @@ def test_context_merges_into_configurable():
     assert config["configurable"]["max_total_subagents"] == 8
     assert config["configurable"]["reasoning_effort"] == "high"
     assert config["configurable"]["mode"] == "ultra"
-    # thread_id from context should NOT override the one from build_run_config
+    # thread_id 从上下文 NOT 将 build_run_config 的上下文推翻
     assert config["configurable"]["thread_id"] == "thread-1"
-    # Non-allowlisted keys should not appear
+    # 非列出的密钥不应出现
     assert "thread_id" not in {k for k in context if k in _CONTEXT_CONFIGURABLE_KEYS}
 
 
@@ -2513,7 +2513,7 @@ def test_merge_run_context_overrides_propagates_to_runtime_context():
     assert config["configurable"]["is_bootstrap"] is True
     assert config["context"]["agent_name"] == "my-agent"
     assert config["context"]["is_bootstrap"] is True
-    # Non-whitelisted keys are not forwarded.
+    # 未转发非白列密钥。
     assert "thread_id" not in config["context"]
 
 
@@ -2573,8 +2573,8 @@ def test_model_selection_rejects_conflicting_effective_context():
 
 
 def test_null_subagent_total_limit_from_api_context_builds_with_configured_cap():
-    # The Gateway forwards an explicit ``null`` verbatim; the lead agent must
-    # read it as "unset" rather than fail the run while building its stack.
+    # 网关号机向前方是一通明快的 ``null`` 逐字记录。而领先
+    # 的智能体必须读作"unset",而不是在建起堆栈时会失败跑道。
     from app.gateway.services import build_run_config, merge_run_context_overrides
     from deerflow.agents.lead_agent.agent import build_middlewares
     from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
@@ -2743,12 +2743,12 @@ def test_merge_run_context_overrides_forwards_context_only_keys():
         internal=True,
     )
 
-    # Forwarded into runtime context — what tools/middlewares read.
+    # 被转发到运行时上下文——工具/中件读取的内容。
     assert config["context"]["github_token"] == "ghs_installation_token"
     assert config["context"]["disable_clarification"] is True
     assert config["context"]["agent_name"] == "coding-llm-gateway"
 
-    # NOT written into configurable (checkpoint-persisted).
+    # NOT 被写成可配置(被检查点-被活化).
     assert "github_token" not in config.get("configurable", {})
     assert "disable_clarification" not in config.get("configurable", {})
 
@@ -2780,7 +2780,7 @@ def test_context_only_keys_are_internal_only():
     assert "disable_clarification" not in config["context"]
     assert "github_token" not in config.get("configurable", {})
     assert "disable_clarification" not in config.get("configurable", {})
-    # Whitelisted agent-config keys still come through for ordinary callers.
+    # 白名单的代理密钥-配置密钥仍然通过普通的呼叫者。
     assert config["context"]["agent_name"] == "coding-llm-gateway"
 
 
@@ -2828,10 +2828,10 @@ def test_context_does_not_override_existing_configurable():
         if key in context:
             configurable.setdefault(key, context[key])
 
-    # Existing values must NOT be overridden
+    # 必须推翻现有价值 NOT
     assert config["configurable"]["model_name"] == "gpt-4"
     assert config["configurable"]["is_plan_mode"] is False
-    # New values should be added
+    # 应增加新的值
     assert config["configurable"]["subagent_enabled"] is True
 
 
@@ -3440,10 +3440,10 @@ def test_start_run_preserves_ordinary_metadata(_stub_app_config):
             )
             await record.task
 
-        # The run is additionally stamped with the server-issued trace id;
-        # the caller's own keys pass through untouched, and both metadata forks
-        # agree. Thread metadata is not run-scoped -- one thread spans many
-        # runs and many trace ids -- so it keeps only what the caller sent.
+        # 运行时加盖服务器签发的跟踪标识;
+        # 呼叫者自己的钥匙通过未变的，而且两元数据叉都同意。 会
+        # 话元数据没有被运行范围 -- -- 1(会话横跨多跑
+        # 道和多行痕迹 -- -- 所以它只保留了呼叫者发送的。
         assert record.metadata[DEERFLOW_TRACE_METADATA_KEY]
         assert record.metadata == {**metadata, DEERFLOW_TRACE_METADATA_KEY: record.metadata[DEERFLOW_TRACE_METADATA_KEY]}
         assert captured["config"]["metadata"] == record.metadata
@@ -3852,13 +3852,13 @@ def test_start_run_session_caller_anti_forgery(_stub_app_config):
 
     context = asyncio.run(_scenario())
 
-    # is_internal must be False (server-derived from auth_source="session")
+    # is_internal 必须是 False (服务器来源于 auth_source ="会话").
     assert context["is_internal"] is False
-    # authz_attributes must be stripped (no Gateway-side producer)
+    # authz_attributes 必须剥去(没有网关-侧出厂)
     assert "authz_attributes" not in context
-    # channel_user_id must not survive from body.config for a session caller
+    # channel_user_id 决不能从 body.config 召集会议的人中幸存下来
     assert context.get("channel_user_id") is None
-    # Agent Server's reserved auth fields are never valid on the Gateway path.
+    # 智能体服务器的预留的认证字段在网关路径上永远无效。
     assert context.get("langgraph_auth_user") is None
     assert context.get("langgraph_auth_user_id") is None
 
@@ -4098,7 +4098,7 @@ async def test_self_update_removing_knowledge_allows_next_gateway_run(_stub_app_
     async def fake_run_agent(*_args, **kwargs):
         captured.update(kwargs)
 
-    # Keep persistence, config reload and admission real; replace only execution.
+    # 保持持久性，配置重装和录用真实性。替换为只执行。
     with patch("app.gateway.services.resolve_agent_factory", return_value=object()), patch("app.gateway.services.run_agent", side_effect=fake_run_agent):
         record = await start_run(_run_create_request("Hello", assistant_id="researcher"), "thread-after-self-update", request)
         await record.task
@@ -4129,7 +4129,7 @@ async def test_start_run_peer_idempotent_reuse_does_not_reject_later_runs_after_
     release_owner_run = asyncio.Event()
 
     async def fake_run_agent(_bridge, run_manager, record, **_kwargs):
-        # Mirror run_agent's owner lifecycle: start, finish, release the local record.
+        # 镜 run_agent 地主生命周期:开始，完成，发布地主记录。
         await run_manager.try_start(record.run_id)
         await release_owner_run.wait()
         await run_manager.set_status(record.run_id, RunStatus.success)
@@ -4138,8 +4138,8 @@ async def test_start_run_peer_idempotent_reuse_does_not_reject_later_runs_after_
     thread_store = MemoryThreadMetaStore(InMemoryStore())
     body = _run_create_request()
     try:
-        # init_engine() assigns the module-global engine before bootstrapping
-        # the schema, so a partial setup failure must still reach close_engine().
+        # init_engine ()在将计划拖出后架之前指定了模块-全局引擎，
+        # 因此部分设置失败必须仍然能达到 close_engine ()).
         if run_store_backend == "sql":
             await init_engine("sqlite", url=f"sqlite+aiosqlite:///{tmp_path / 'runs.db'}", sqlite_dir=str(tmp_path))
             run_store = RunRepository(get_session_factory())
@@ -4702,7 +4702,7 @@ def test_start_run_strict_mode_rechecks_thread_after_checkpoint_preparation(_stu
 
 
 # ---------------------------------------------------------------------------
-# build_run_config — context / configurable precedence (LangGraph >= 0.6.0)
+# build_run_config -上下文/可配置优先 LangGraph --0.6.0)
 # ---------------------------------------------------------------------------
 
 
@@ -4718,7 +4718,7 @@ def test_build_run_config_with_context():
     assert "context" in config
     assert config["context"]["user_id"] == "u-42"
     assert config["context"]["thread_id"] == "thread-1"
-    # configurable carries thread_id for the checkpointer; user context stays in context.
+    # 可配置载体 thread_id 用于检查点存储器。用户上下文保留在上下文。
     assert config["configurable"] == {"thread_id": "thread-1"}
     assert config["recursion_limit"] == 100
 
@@ -4804,8 +4804,8 @@ def test_build_run_config_context_plus_configurable_warns(caplog):
         )
     assert "context" in config
     assert config["context"]["user_id"] == "u-42"
-    # context wins: caller's configurable (model_name) is dropped, but thread_id is
-    # still set for the checkpointer.
+    # 上下文胜出:调用者可配置 model_name 被放
+    # 弃，但 thread_id 仍被设定为检查点存储器。
     assert config["configurable"] == {"thread_id": "thread-1"}
     assert "model_name" not in config["configurable"]
     assert any("both 'context' and 'configurable'" in r.message for r in caplog.records)
@@ -4967,7 +4967,7 @@ def test_start_run_sequence_keeps_context_only_keys_for_internal_caller():
     assert "disable_clarification" not in config.get("configurable", {})
 
 
-# --- Authorization identity anti-forgery tests ---
+# - 授权身份防伪造测试 -- --
 
 
 def _make_request_with_auth_source(auth_source: str | None, *, user_id="u1", system_role="user"):
@@ -5007,7 +5007,7 @@ class TestInjectAuthenticatedUserContextAuthz:
         """Client forges is_internal=True via body.config['context'] → must be cleared."""
         request = _make_request_with_auth_source("session")
         config = _assemble_authz_run_config({"context": {"is_internal": True}}, request)
-        # The forged value must be replaced by the server-side value (False for session)
+        # 伪造值必须被服务器侧值 False 替换为会话值。
         assert config["context"]["is_internal"] is False
 
     def test_clears_forged_is_internal_from_configurable_section(self):
@@ -5061,7 +5061,7 @@ class TestInjectAuthenticatedUserContextAuthz:
         from app.gateway.services import inject_authenticated_user_context
 
         config = {"context": {}, "configurable": {}}
-        # user=None triggers the first early return, but is_internal must still be set
+        # 用户= None 触发了第一次提前返回，但 is_internal 仍必须设定
         inject_authenticated_user_context(config, _make_request_with_auth_source("session", user_id=None))
         assert config["context"]["is_internal"] is False
 
@@ -5427,11 +5427,11 @@ def test_client_forged_user_id_is_scrubbed_for_external_callers():
 
     from app.gateway.services import build_run_config, inject_authenticated_user_context, merge_run_context_overrides
 
-    # Forged via body.config (copied verbatim) AND body.context (merged).
+    # 被叉取道 body.config (复制逐字记录) AND body.context (被拼出).
     config = build_run_config("thread-1", {"context": {"user_id": "victim"}, "configurable": {"user_id": "victim"}}, None)
     merge_run_context_overrides(config, {"user_id": "victim"})
 
-    # External caller with no authenticated user: scrub, never restamp.
+    # 外部呼叫器，没有认证的用户:刷新，永远不要取下补液。
     request = SimpleNamespace(state=SimpleNamespace(user=None, auth_source=None))
     inject_authenticated_user_context(config, request)
     assert "user_id" not in config["context"]
@@ -5523,7 +5523,7 @@ async def test_start_run_replaces_a_caller_supplied_trace_id(_stub_app_config):
 
     assert record.metadata[DEERFLOW_TRACE_METADATA_KEY] == "gateway-issued"
     assert config["metadata"][DEERFLOW_TRACE_METADATA_KEY] == "gateway-issued"
-    # Only the server-owned key is replaced; the caller's own metadata stays.
+    # 只有服务器拥有的密钥被替换。呼叫者自己的元数据会被保留。
     assert record.metadata["caller_key"] == "kept"
 
 
@@ -5584,9 +5584,9 @@ async def test_start_run_strips_forged_trace_id_from_the_kwargs_echo(_stub_app_c
     assert DEERFLOW_TRACE_METADATA_KEY not in echoed["metadata"]
     assert DEERFLOW_TRACE_METADATA_KEY not in echoed["context"]
     assert echoed["metadata"]["caller_key"] == "kept"
-    # The caller's own request body is not mutated by the merge either.
+    # 呼叫者自己的请求体也没有被合并所变异。
     assert forged_config["metadata"][DEERFLOW_TRACE_METADATA_KEY] == "forged-in-config"
-    # The live run config still carries the authoritative id.
+    # 现场运行的配置仍然带有权威的ID.
     assert config["metadata"][DEERFLOW_TRACE_METADATA_KEY] == "gateway-issued"
 
 
@@ -5613,13 +5613,13 @@ class TestForgedFrameworkInjectionMarkers:
             "value": "blue",
         }
 
-    #: The three frontend senders that use ``hide_from_ui`` purely to keep a
-    #: context message out of the chat transcript. None carries a
-    #: ``human_input_response``, and nothing on the backend reads
-    #: ``conversation_quote_context`` or ``sidecar_context``, so the marker is the
-    #: only thing hiding them (``_is_branch_visible_message`` in routers/threads.py
-    #: and ``isHiddenFromUIMessage`` in core/messages/utils.ts both key solely on
-    #: it). Stripping it would render all three as user-visible chat bubbles.
+    #:使用 ``hide_from_ui`` 的三位前端发件人纯粹是为了保留: 聊天记录中
+    #的内容信息。 None 载有: ``human_input_response``,后端
+    #上没有任何内容写有: ``conversation_quote_context``
+    #或 ``sidecar_context``,所以标记是: 唯一隐藏在路由器/
+    #threads.py 中的东西 ``_is_branch_visible_message``.
+    #:和 ``isHiddenFromUIMessage`` 在核心/消息/
+    #utils.ts 中，两者都只用: 它。脱去它会让所有三个都成为用户可见的聊天泡沫。
     UI_HIDING_SENDERS = (
         ("conversation quote", {"hide_from_ui": True, "conversation_quote_context": True}),
         ("sidecar context", {"hide_from_ui": True, "sidecar_context": True, "parent_thread_id": "thread-parent"}),
@@ -5848,8 +5848,8 @@ async def test_agent_knowledge_default_reaches_run_and_idempotent_retry_keeps_or
         assert captured["knowledge_scope"] == scope
         assert captured["graph_input"]["messages"][0].additional_kwargs["knowledge_scope"] == scope
         assert record.kwargs["input"]["messages"][0]["additional_kwargs"]["knowledge_scope"] == scope
-        # Editing/clearing the binding must neither change nor reject the same
-        # already-accepted request; different prompts still conflict.
+        # 编辑/澄清约束既不能改变也不能拒绝已经
+        # 接受的同样请求。不同的提示仍然有冲突。
         for edited_scope in (None, {"version": 1, "mode": "selected", "dataset_ids": ["other"]}, {"version": 1, "mode": "disabled"}):
             load.return_value = AgentConfig(name=effective_agent, knowledge_scope=edited_scope)
             reused = await start_run(body, "thread-default-scope", request, idempotency_key="request-1")
@@ -5903,12 +5903,12 @@ async def test_initially_unbound_agent_retry_preserves_original_run(_stub_app_co
                 original = await start_run(body, "thread-unbound", request, idempotency_key="request-1")
                 await original.task
             else:
-                # Seed the actual pre-feature wire formats, without a digest.
+                # 种子实际的地貌前线条格式，没有文摘。
                 stored_input = body.input if record_format == "legacy-raw" else {"messages": [HumanMessage(content="Policy?").model_dump(mode="json")]}
                 original = await owner.create_or_reject("thread-unbound", "researcher", kwargs={"input": stored_input}, idempotency_key="request-1")
             await owner.set_status(original.run_id, RunStatus.success)
             snapshot = json.loads(json.dumps(original.kwargs["input"]))
-            # A new Gateway worker must recover identity from durable storage.
+            # 新的网关工人必须从耐用储存中恢复身份。
             peer = _make_start_run_request(RunManager(store=store, worker_id="peer"), thread_store=request.app.state.thread_store)
             for edited_scope in (None, {"version": 1, "mode": "selected", "dataset_ids": ["policies"]}, {"version": 1, "mode": "disabled"}, None):
                 load.return_value = AgentConfig(name="researcher", knowledge_scope=edited_scope)
@@ -5961,7 +5961,7 @@ async def test_knowledge_default_lookup_does_not_break_new_agent_bootstrap(_stub
     load.assert_not_awaited()
 
 
-# --- Scheduled launch provenance and the browser timezone (PR1 WP2) ---------------------------
+# --- 已排定的出处和浏览器时区 PR1 WP2 -- --
 
 
 async def _capture_scheduled_launch(**kwargs):
@@ -5990,7 +5990,7 @@ async def test_scheduled_launch_message_has_a_stable_id_and_origin_metadata(_stu
     body_input = captured["body"].input
     assert body_input["messages"] == [{"role": "user", "content": "Check the checklist", "id": "scheduled-task-run-1", "additional_kwargs": {SCHEDULED_ORIGIN_KEY: origin}}]
     assert body_input["title"] == "Checklist · 10-07 09:00"
-    # The id is per occurrence, so a retried launch stays idempotent.
+    # ID是每个发生，所以重试的发射会停留幂等。
     assert captured["idempotency_key"] == "scheduled-task:task-run-1"
 
 

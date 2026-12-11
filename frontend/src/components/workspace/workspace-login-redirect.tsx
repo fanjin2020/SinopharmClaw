@@ -6,13 +6,13 @@ import { useEffect } from "react";
 import { buildLoginUrl, currentReturnPath } from "@/core/auth/types";
 
 /**
- * Sends a signed-out visitor to the login page with this page as `next`.
+ * 将一个签名的访客发送到登录页面，该页面为 `next`.
  *
- * The workspace layout learns the session is missing on the server, but a
- * layout cannot read the request URL, so a server redirect there would drop
- * the page the user opened (e.g. a `?task_id=` link from a notification).
- * The browser still has it. `replace` keeps this empty page out of history,
- * as the server redirect did.
+ * 工作空间布局学习到服务器上缺少会话，但一个布局无法读取请求
+ * URL,所以服务器在那里重定向会从通知中将用户所打开的页面
+ * e.g. a `?task_id=` )接通的链接从通知中去掉。
+ * 浏览器仍然有它。 `replace` 将这
+ * 个空页保留在历史之外，就像服务器重定向那样。
  */
 export function WorkspaceLoginRedirect() {
   const router = useRouter();

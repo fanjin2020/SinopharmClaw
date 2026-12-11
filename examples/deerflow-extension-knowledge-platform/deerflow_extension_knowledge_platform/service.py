@@ -24,7 +24,7 @@ class Platform:
         return await asyncio.to_thread(self.store.effective, principal, space_id)
 
     async def _admit(self, principal, space_id, resource, operation):
-        # Keep phase 2's explicit administrator floor; never impersonate a member.
+        # 保留第二阶段的明晰管理员层。绝不冒充成员。
         administrator(principal)
         effective = await self.effective(principal, space_id)
         for item in effective["resources"]:
@@ -55,14 +55,14 @@ class Platform:
         if operation not in capabilities.operations:
             raise NotImplementedError("Provider does not support this operation")
         if operation in {"manual", "url", "upload"}:
-            # Defaults are for NEW documents; an empty reprocess preserves upstream policy.
+            # 默认是 NEW 文档。空后处理保留上游策略。
             supplied = payload.processing if operation != "upload" else payload
             options = ProcessingOptions.model_validate({**item["processing"], **supplied.model_dump(exclude_none=True)})
         else:
             options = payload
         if not options.model_dump(exclude_none=True).keys() <= capabilities.processing_options:
             raise NotImplementedError("Provider does not support selected processing options")
-        # Capabilities may involve upstream I/O. Recheck all policy before submitting a write.
+        # 能力可能涉及上游 I/O. 在提交书面报告之前重新检查所有政策。
         latest, _ = await self._admit(principal, space_id, resource, operation)
         if latest != revision:
             raise RevisionConflict("Policy changed during admission; reconcile before retrying")

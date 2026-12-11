@@ -34,7 +34,7 @@ class _FileIOProbingSandboxClass(_FakeSandboxClass):
 
     def create(self, image: str, **kwargs) -> _FakeRemote:
         probe = self._probe_dir / f"create-{len(self.create_calls) + 1}.probe"
-        probe.write_text("x" * 4096)  # real blocking file IO at the SDK boundary
+        probe.write_text("x" * 4096)  # 位于 SDK 边界的真实屏蔽文件 IO
         return super().create(image, **kwargs)
 
 
@@ -44,7 +44,7 @@ async def test_concurrent_acquire_async_stays_off_event_loop(tmp_path: Path, mon
         provider.acquire_async("thread-anchor", user_id="u-anchor"),
         provider.acquire_async("thread-anchor", user_id="u-anchor"),
     )
-    assert first == second  # same scope serialized, second caller reuses
+    assert first == second  # 相同的范围序列化，二次呼叫者再用
     provider.shutdown()
 
 

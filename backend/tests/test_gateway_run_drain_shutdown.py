@@ -36,8 +36,8 @@ from deerflow.runtime import RunManager, RunStatus
 from deerflow.runtime.runs.store.memory import MemoryRunStore
 
 
-# Module-level so langgraph's get_type_hints (which resolves annotations against
-# module globals under `from __future__ import annotations`) can see Annotated.
+# 模块级的等词 get_type_hints (根据以下模块解决说明)
+# `from __future__ import annotations`)可见"注释".
 class _CountState(TypedDict):
     count: Annotated[int, operator.add]
 
@@ -118,7 +118,7 @@ async def test_shutdown_is_bounded_when_run_ignores_cancellation():
             except asyncio.CancelledError:
                 if stop.is_set():
                     raise
-                # else: swallow — simulates a run stuck in slow cleanup
+                # 其它: 吞入- 模拟被困在缓慢清理中的跑步
 
     record.task = asyncio.create_task(stubborn())
     try:
@@ -131,7 +131,7 @@ async def test_shutdown_is_bounded_when_run_ignores_cancellation():
 
         assert elapsed < 2.0, f"shutdown took {elapsed:.2f}s; drain is not bounded"
     finally:
-        # cleanup the deliberately-stubborn task
+        # 清理故意的粗糙任务
         stop.set()
         record.task.cancel()
         with suppress(asyncio.CancelledError):
@@ -143,7 +143,7 @@ async def test_shutdown_is_noop_without_inflight_runs():
     """shutdown() on an idle manager completes cleanly and is idempotent."""
     rm = RunManager()
     await rm.shutdown(timeout=1.0)
-    # already-finished runs must not be re-cancelled or error out
+    # 已完成的运行不能被取消或出错
     record = await rm.create("t-done")
     await rm.set_status(record.run_id, RunStatus.success)
     await rm.shutdown(timeout=1.0)
@@ -341,22 +341,22 @@ async def test_drain_flushes_real_graph_checkpoint_before_close():
     try:
         await asyncio.wait_for(started.wait(), timeout=1.0)
 
-        # Deterministically wait until the run is genuinely in-flight — poll for
-        # the first persisted checkpoint instead of a fixed sleep (avoids CI
-        # flakiness on slow runners / under event-loop contention).
+        # 最终要等到飞行中真正跑出——第一次投
+        # 票持续检查点，而不是固定入睡 CI,慢
+        # 跑者/在事件-落跑的争吵下出现片段。
         async def _await_first_checkpoint() -> None:
             while (await saver.aget_tuple(thread_cfg)) is None:
                 await asyncio.sleep(0.01)
 
         await asyncio.wait_for(_await_first_checkpoint(), timeout=5.0)
 
-        # The fix: drain while the checkpointer is still open ...
+        # 固定:排出而检查点存储器仍然开放。.
         await rm.shutdown(timeout=5.0)
-        # ... and only then close it (mirrors langgraph_runtime's ExitStack).
+        # ... 并仅于此关闭(镜像 langgraph_runtime 's ExitStack.
         saver.close()
 
         assert saver.writes_after_close == [], f"a checkpoint write raced a closed checkpointer: {saver.writes_after_close}"
-        # The final checkpoint landed before close.
+        # 最终检查点在关闭前就已着陆。
         snapshot = await saver.aget_tuple(thread_cfg)
         assert snapshot is not None
     finally:
@@ -382,15 +382,15 @@ async def test_shutdown_preserves_status_of_run_completed_during_drain():
         try:
             await asyncio.Event().wait()
         except asyncio.CancelledError:
-            # The run had effectively finished; swallow the cancellation and
-            # record success, like a run that completed in the same tick the
-            # shutdown cancelled it.
+            # 运行已经有效完成。 吞下取
+            # 消并记录成功， 就像运行
+            # 在同一勾选完成关闭取消它。
             pass
         await rm.set_status(record.run_id, RunStatus.success)
 
     record.task = asyncio.create_task(worker())
     try:
-        await asyncio.sleep(0)  # let the task reach its await point
+        await asyncio.sleep(0)  # 让任务达到等待点
 
         await rm.shutdown(timeout=5.0)
 
@@ -432,14 +432,14 @@ async def test_shutdown_awaits_staged_terminal_finalization_without_cancelling()
     record.task = asyncio.create_task(finalizer())
     try:
         await asyncio.wait_for(finalizer_started.wait(), timeout=1.0)
-        # The worker stages the terminal status before the deferred commit.
+        # 工人在推迟承诺之前先进入终点状态。
         record.status = RunStatus.success
         record.terminal_commit_pending = True
 
         shutdown_task = asyncio.create_task(rm.shutdown(timeout=5.0))
-        # The idle-manager shutdown path has no suspension points, so one
-        # scheduler turn is enough for the unfixed code to run to completion;
-        # the fixed path parks in ``asyncio.wait`` on the finalizer.
+        # 闲置管理关闭路径没有悬停点，因此一个调
+        # 度器转弯就足以使未固定代码运行到完成;
+        # 定点器上的固定路径公园 ``asyncio.wait``
         for _ in range(3):
             await asyncio.sleep(0)
         assert not shutdown_task.done(), "shutdown() returned without awaiting the staged-terminal finalizer"
@@ -492,8 +492,8 @@ async def test_shutdown_preserves_staged_terminal_status_after_drain_timeout(mon
         persist_status.assert_not_awaited()
         assert (await store.get(record.run_id))["status"] == "running"
         assert "run task(s) still active" in caplog.text
-        # Without the finalizing skip, shutdown incorrectly queues this staged
-        # record for interrupted persistence, even though the budget is spent.
+        # 没有最终跳过，关闭会错误地排出这个被中断
+        # 的持续状态的阶段记录，即使预算已经用完。
         assert "before persisting" not in caplog.text
     finally:
         allow_finish.set()
@@ -580,13 +580,13 @@ async def test_shutdown_surfaces_failed_interrupted_persist(caplog):
 
     rm = RunManager(store=_FailingStore())
     record = await rm.create("t-failpersist")
-    record.status = RunStatus.running  # set in memory; the failing store is exercised by the drain
+    record.status = RunStatus.running  # 设置于记忆。故障储存由排水管行使
 
     started = asyncio.Event()
 
     async def worker() -> None:
         started.set()
-        await asyncio.Event().wait()  # blocks until cancelled by the drain
+        await asyncio.Event().wait()  # 块直到被排水管所取消
 
     record.task = asyncio.create_task(worker())
     try:

@@ -32,38 +32,38 @@ __all__ = ["NotificationDeliveryWorker", "redact_egress_text", "render_notificat
 
 logger = logging.getLogger(__name__)
 
-# Resolves a provider name (e.g. "wecom") to a running Channel instance, or
-# None when the channel is not configured/running. Sync or async callables
-# are both accepted (``ChannelService.get_channel`` is sync).
+# 将 a提供方名称 e.g. "wecom" 确定为运行中的频道实例，或者当频
+# 道没有配置/运行时 None. Sync或async callables同时被
+# 接受 ``ChannelService.get_channel`` 为同步。
 ChannelResolver = Callable[[str], Any]
 
-# Resolves the run's final reply, keyed ``(run_id, owner_user_id)``, or None
-# when no reply is available. The renderer reduces it to the tasks page's
-# one-line run summary. Sync or async callables are both accepted; failures
-# send the notice without a result line.
+# 解析运行的最后回复， 键为
+# ``(run_id, owner_user_id)``, 或当没有回复时
+# None。 渲染器将其缩小为任务页的一行运行摘要。
+# 同步或同步调用都被接受。 失败发送通知时没有结果行。
 SummaryResolver = Callable[[str, str | None], Any]
 
-# Lists an owner's channel connections (``ChannelConnectionRepository
-# .list_connections``), each a dict with ``provider``, ``external_account_id``
-# and ``status``. Sync or async callables are both accepted. The worker uses
-# it to confirm, at send time, that the delivery's target is still bound.
+# 列出一个所有者的频道连接 ``ChannelConnectionRepository.list_connections``,
+# 每个频道的指令与 ``provider``,
+# ``external_account_id`` 和 ``status``.
+# Sync或async调用功能都被接受，工人使用它来确认发送时，发送的目标仍然被束缚。
 ConnectionResolver = Callable[[str], Any]
 
-# Returns the providers this instance must not claim rows for, or None for no
-# restriction. Under ``channels.leader_lease`` (``ChannelService
-# .notification_excluded_providers``) these are the providers another instance
-# holds the transport of: claiming their rows here would only park them.
+# 返回提供方,或 None 不受限制，在以下
+# ``channels.leader_lease`` (
+# ``ChannelService .notification_excluded_providers``
+# 这些是提供方另一例是运输:声称他们的行只可能停放。
 ExcludedProvidersResolver = Callable[[], Any]
 
-# A claimed row stuck in "sending" longer than this is considered orphaned
-# (process died between claim and the final status write) and flipped back
-# to pending. Generous on purpose: a healthy send plus status write finishes
-# in seconds, and resetting too eagerly would double-send live deliveries.
+# 一条声称的行停留在“结束”的时间长于这段时间，被
+# 认为是孤儿(在结束状态书和要求书之间程序就已死),
+# 然后又被翻回了待定状态。 慷慨地:健康的发送加状
+# 态书在几秒钟内完成，重置太急切地会双向发送活分娩。
 _STALE_SENDING_TIMEOUT_SECONDS = 600
 
-# Matches Gateway ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``: this worker sits in
-# front of external IM I/O, so an unbounded join would stall the whole
-# lifespan shutdown path the channel-service bound was added to protect.
+# 匹配网关 ``_SHUTDOWN_HOOK_TIMEOUT_SECONDS``:
+# 这个工人坐在外部 IM I/O)前面，所以没有
+# 限制的加入会拖住整个寿命关闭路径，而加入的通道服务是用来保护的。
 _STOP_TIMEOUT_SECONDS = 5.0
 
 
@@ -99,8 +99,8 @@ class NotificationDeliveryWorker:
         self._batch_size = batch_size
         self._stale_sending_timeout_seconds = stale_sending_timeout_seconds
         self._stop_timeout_seconds = stop_timeout_seconds
-        # ``channel_connections.notification_locale``: the language of rows
-        # whose owner has no UI language preference (and of legacy rows).
+        # ``channel_connections.notification_locale``:
+        # 行所主有"无" UI 语言偏好(和"遗"行)的行所通用语。
         self._default_locale = default_locale
         self._task: asyncio.Task | None = None
         self._stop = asyncio.Event()
@@ -147,10 +147,10 @@ class NotificationDeliveryWorker:
             try:
                 await self._deliver(row)
             except Exception:
-                # One poisoned row must not abort the loop and strand the
-                # rest of the claimed batch in "sending". Best-effort
-                # mark_failed; if even that raises, the stale reset above
-                # reclaims the row on a later poll.
+                # 毒死一行人，不能中断循环，把其余的声
+                # 称批次都“终止 ”。 最佳效果
+                # mark_failed,即使这样，上面的僵
+                # 硬重置也会在稍后的民意测验中恢复该行。
                 logger.exception("Notification delivery %s crashed; isolating from the rest of the batch", row.get("id"))
                 try:
                     await self._delivery_repo.mark_failed(row["id"], claim_token=row.get("claim_token"), error="delivery crashed before completion")
@@ -232,17 +232,17 @@ class NotificationDeliveryWorker:
         if connections is None:
             connections = []
         if not isinstance(connections, (list, tuple)):
-            # An unexpected shape is a lookup problem, not evidence that the
-            # binding is gone: iterating a dict or a str would "find" nothing
-            # and drop the row for good.
+            # 一个出乎意料的形状是一个找寻问题，而不是
+            # 束缚已经消失的证据: 重复地念一字令或一字
+            # 弦会"找到"一分不漏地"并永远地放下行。
             logger.warning("Channel connection lookup for delivery %s returned %s, not a list; parking it", delivery.get("id"), type(connections).__name__)
             return None
         for connection in connections:
             if not isinstance(connection, dict):
                 continue
-            # The resolver is called with the row's owner; a row that names a
-            # different owner is skipped as well, so a resolver that is not
-            # owner-scoped still cannot make another user's binding count.
+            # 解析器与行所有者一起被调用。一个名下另一个
+            # 所有者的名字也被跳过，所以一个没有所有者范
+            # 围仍然无法使另一个用户的绑定计数的解析器。
             row_owner = connection.get("owner_user_id")
             if row_owner is not None and row_owner != owner_user_id:
                 continue
@@ -352,9 +352,9 @@ class NotificationDeliveryWorker:
             await self._delivery_repo.mark_failed(delivery_id, claim_token=delivery.get("claim_token"), error="unsupported notification target type", terminal=True)
             return
         if not supports_proactive_notifications(provider):
-            # The scheduler enqueues only for providers with proactive push;
-            # a row for any other provider predates that rule. It can never
-            # be sent, so it ends now instead of using up its retries.
+            # 调度器号车厢仅供提供方主动推进;
+            # 其它任何提供方的行比该规则早。它永远无法
+            # 发送，所以它现在结束而不是用掉它的复读。
             await self._delivery_repo.mark_failed(
                 delivery_id,
                 claim_token=delivery.get("claim_token"),
@@ -363,13 +363,13 @@ class NotificationDeliveryWorker:
             )
             return
         if self._resolve_connections is not None or target_type == "group":
-            # Re-check the binding at delivery time, before anything else: a
-            # target the owner has disconnected since enqueue must never
-            # receive the push, however long the row waited, and it must not
-            # sit in parking for a day either when the channel is also down
-            # (disconnecting a provider revokes its connections and stops its
-            # channel together). A lookup failure parks instead, so a
-            # transient store error neither drops nor sends the row.
+            # 交付时重新检查绑定， 之前任何其
+            # 它: 目标自排队以来就断开， 绝
+            # 对不能接受推力， 无论排队等待了多
+            # 久， 也不得停放一天， 频道也停
+            # 了( 断接提供方取消连接并停止)
+            # )。查找失败会停放，所以瞬间存
+            # 储错误既不会下降也不会发送行。
             still_connected = await self._target_still_connected(delivery)
             if still_connected is False:
                 await self._delivery_repo.mark_failed(
@@ -386,27 +386,27 @@ class NotificationDeliveryWorker:
             return
         if not await self._check_human_input_pending(delivery):
             return
-        # Re-check channel liveness at delivery time, not enqueue time: the
-        # channel may have been disabled or disconnected after the outbox row
-        # was written, and the row stays retryable for when it comes back.
+        # 发送时重检查频道活性，而非排队时间:
+        # 该频道在发箱行被写入后可能已被禁
+        # 用或断开，行在返回时仍可重新试取。
         channel = self._resolve_channel(provider)
         if inspect.isawaitable(channel):
             channel = await channel
         if channel is None or not getattr(channel, "is_running", True):
-            # Channel outage is not the delivery's fault: park the row
-            # without consuming its retry budget so it survives an
-            # hours-long outage and delivers once the channel returns.
+            # 频道停播并非送货
+            # 的错:停放排行而不
+            # 消耗其重试预算,
             await self._delivery_repo.mark_failed(delivery_id, claim_token=delivery.get("claim_token"), error=f"channel '{provider}' is not running", count_attempt=False)
             return
         enriched = delivery
         if wants_result_summary(delivery):
             summary = await self._resolve_summary(delivery)
             if summary is not None:
-                # Copy before enriching: the claimed row must not be mutated
-                # in place (its payload is the durable outbox snapshot).
+                # 补充前复制: 所主张行不得被变换(
+                # 它请求数据是可耐用的发包快照)。
                 enriched = dict(delivery)
                 enriched["payload"] = {**(delivery.get("payload") or {}), "result_summary": summary}
-        # Summary/config lookups can await long enough for a user to mute.
+        # 摘要/配置的浏览可以等待足够长的时间让用户哑音。
         if not await self._check_notification_preference(delivery):
             return
         if not await self._check_human_input_pending(delivery):
@@ -434,8 +434,8 @@ class NotificationDeliveryWorker:
             try:
                 await self.run_once(now=datetime.now(UTC))
             except Exception:
-                # A transient DB error must not kill the poller task for the
-                # rest of the process life (same policy as the scheduler).
+                # 瞬间 DB 出错不得使传票人任务在
+                # 过程后半生死亡(政策与调度器相同。
                 logger.exception("Notification delivery poll failed; retrying next interval")
             try:
                 await asyncio.wait_for(

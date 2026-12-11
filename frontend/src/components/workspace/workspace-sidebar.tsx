@@ -26,9 +26,9 @@ import {
 export function WorkspaceSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
-  // One activity poll per workspace (off unless the Gateway offers it): new
-  // and changed server-created threads reach the thread lists without a
-  // reload, and a read on another device clears their dots here.
+  // 每个工作空间(关闭，除非网关提供):新建和
+  // 已更改的服务器创建会话未重新装入会话列表，另
+  // 一个设备上的读取可以在这里清除出它们的点。
   useThreadActivity();
   return (
     <ThreadDeleteDialogProvider>

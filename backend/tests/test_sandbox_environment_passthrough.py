@@ -33,8 +33,8 @@ _RESOLVED = {
 
 @pytest.fixture
 def secret_env(monkeypatch):
-    # One value names no host variable (blanked by a second pass), one names a
-    # real host variable (swapped for the host value by a second pass).
+    # 一个值名没有主机变量(被第二个通路所覆盖),一个取名一
+    # 个真正的主机变量(被第二个通路所覆盖的主机值所覆盖).
     monkeypatch.setenv("DEERFLOW_TEST_HASH", _RESOLVED["PASSWORD_HASH"])
     monkeypatch.setenv("DEERFLOW_TEST_SECRET", _RESOLVED["API_SECRET"])
     monkeypatch.setenv("DEERFLOW_TEST_HOST_ONLY", "host-value")
@@ -75,7 +75,7 @@ sandbox:
 
 @pytest.mark.usefixtures("secret_env")
 def test_acp_agent_env_is_resolved_once_at_load(monkeypatch, tmp_path):
-    # invoke_acp_agent passes this env through unchanged; see
+    # invoke_acp_agent 穿过这个地洞， 变化不变。 参见
     # test_invoke_acp_agent_tool.py::test_invoke_acp_agent_passes_env_to_spawn.
     app_config = _load(
         monkeypatch,

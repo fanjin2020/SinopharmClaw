@@ -99,15 +99,15 @@ def main() -> int:
     model = os.environ.get("RECORD_MODEL", "gpt-5.5")
     out = Path(record_out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("", encoding="utf-8")  # fresh capture per recording run
+    out.write_text("", encoding="utf-8")  # 每一次录音运行新抓取
 
     from _replay_fixture import build_config_yaml, prepare_hermetic_extras, real_model_block
 
     home = Path(tempfile.mkdtemp(prefix="record-gw-"))
     cfg = home / "config.yaml"
     cfg.write_text(build_config_yaml(model_block=real_model_block(model), home=home), encoding="utf-8")
-    # Override (not setdefault): the recorder must be hermetic, so an outer
-    # DEER_FLOW_HOME can't leak in and shift prompt-affecting paths/skills.
+    # 覆接(不是设置默认):记录器必须是有致密性的，所以外接
+    # DEER_FLOW_HOME 不能被漏出并转移出即时影响路径/技能。
     os.environ["DEER_FLOW_HOME"] = str(home)
     os.environ["DEER_FLOW_CONFIG_PATH"] = str(cfg)
     os.environ["DEER_FLOW_EXTENSIONS_CONFIG_PATH"] = str(prepare_hermetic_extras(home))

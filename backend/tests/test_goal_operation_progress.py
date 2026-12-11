@@ -58,7 +58,7 @@ def test_exact_history_has_no_64_operation_cutoff(count):
     goal = evaluate(build_goal_state("Write the parts"), turn(*(operation(index) for index in range(count))))
     assert len(goal["last_evaluation"]["operation_progress"]["seen_keys"]) == count
     assert "text" not in goal["last_evaluation"]["operation_progress"]
-    # The previous PR revision wrote this unused field; it remains readable.
+    # 上一个 PR 修订版写了这个未使用的字段。它仍然可以读取。
     goal["last_evaluation"]["operation_progress"]["text"] = "old-format-field"
     goal = json.loads(json.dumps(goal))
     assert evaluate(goal, turn(operation(count - 1, call_id="restart")))["no_progress_count"] == 1

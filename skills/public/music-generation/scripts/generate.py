@@ -40,7 +40,7 @@ def generate_music(prompt_file: str, output_file: str) -> str:
     prompt = (spec.get("prompt") or "").strip()
     if not prompt:
         raise ValueError("`prompt` is required in the music spec")
-    lyrics = spec.get("lyrics") or None  # treat empty string the same as absent
+    lyrics = spec.get("lyrics") or None  # 将空字符串与缺漏一样
     is_instrumental = bool(spec.get("is_instrumental", False))
 
     body = {
@@ -72,11 +72,11 @@ def generate_music(prompt_file: str, output_file: str) -> str:
     audio_hex = (payload.get("data") or {}).get("audio")
     if not audio_hex:
         raise Exception("MiniMax returned no audio data")
-    # Decode before opening the output: malformed responses must not erase it.
+    # 打开输出前解码: 无法删除错误的响应。
     audio = bytes.fromhex(audio_hex)
     if not audio:
         raise ValueError("MiniMax audio decoded to empty bytes")
-    # The request pins MP3; reject obvious non-audio responses before writing.
+    # 请求的标点 MP3;在写作前拒绝明显的非音频回复。
     if not _has_mp3_header(audio):
         raise ValueError("MiniMax audio does not have an MP3 header")
 

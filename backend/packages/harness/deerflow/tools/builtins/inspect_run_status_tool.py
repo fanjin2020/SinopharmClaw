@@ -31,8 +31,8 @@ def _current_messages(messages: list, context: Mapping[str, Any]) -> tuple[list,
     for index in range(len(messages) - 1, -1, -1):
         if getattr(messages[index], "id", None) in previous:
             return messages[index + 1 :], "current_run_visible"
-    # Compaction or checkpoint rewriting can remove every pre-run ID. Do not
-    # label an uncertain count as a run-scoped count.
+    # 收缩或检查点重写可以去除每个预运行 ID。
+    # 不要将不确定的计数标记为已运行的计数。
     return messages, "visible_state"
 
 
@@ -60,8 +60,8 @@ def snapshot_run_status(state: Mapping[str, Any], context: Mapping[str, Any], *,
         output_tokens += output_value
         total_tokens += _nonnegative_int(usage.get("total_tokens")) or input_value + output_value
         last_input = input_value if isinstance(raw_input, int) and not isinstance(raw_input, bool) and raw_input >= 0 else None
-        # TokenUsageMiddleware can fold a completed subagent's usage into the
-        # dispatch AIMessage. Its input count is no longer a context-size proxy.
+        # TokenUsageMiddleware 可以将一个已完成的子智能体
+        # 用法折叠到调度AIMessage中，其输入计数不再是上下文大小的代用。
         if any(isinstance(call, Mapping) and call.get("name") in _SUBAGENT_DISPATCH_TOOL_NAMES for call in (calls or [])):
             last_input = None
 

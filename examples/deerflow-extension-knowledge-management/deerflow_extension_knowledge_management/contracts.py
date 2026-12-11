@@ -24,8 +24,8 @@ class Model(BaseModel):
 @dataclass(frozen=True)
 class ManagementContext:
     principal: ExtensionPrincipal
-    # HTTP management does not claim an executing Agent or a platform space.
-    # Future delegates must be supplied by a trusted host, never request JSON.
+    # HTTP 管理层不主张执行智能体或平台空间。
+    # 未来代表必须由信任的东道主提供，决不要求 JSON.
 
 
 class ProcessingOptions(Model):
@@ -71,7 +71,7 @@ class ProcessingResult(Model):
     state: Literal["queued", "running", "completed", "failed", "cancelled", "unknown"]
     provider_state: str
     searchable: bool
-    # Deliberately no made-up per-stage completion, percent, or synthetic task ID.
+    # 故意没有每阶段完成的化妆品，百分比，或合成任务 ID.
 
 
 class Capabilities(Model):

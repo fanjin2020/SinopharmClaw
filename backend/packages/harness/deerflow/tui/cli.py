@@ -56,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_help=True,
     )
     parser.add_argument("message", nargs="*", help="initial prompt for the TUI, or the message for --print, --json or --cli")
-    # One headless mode runs per invocation; refuse both so neither message is dropped.
+    # 每次引用都会有一个无头模式运行。拒绝两种模式，因此两个消息都无法丢出。
     headless = parser.add_mutually_exclusive_group()
     headless.add_argument(
         "--print",
@@ -168,7 +168,7 @@ def plan_launch(
                 continue_recent=continue_recent,
                 recursion_limit=args.recursion_limit,
             )
-        # Mirror --print: a piped message or --continue is enough to run headless.
+        # 镜-印:一管通通或--continue已足以跑出无头。
         if continue_recent or not stdin_isatty:
             return LaunchPlan(
                 mode="print",
@@ -205,7 +205,7 @@ def plan_launch(
 
 
 # --------------------------------------------------------------------------- #
-# Runtime dispatch (not unit-tested here; covered by smoke + integration).
+# 运行时调度(此处未测试单位。被烟雾+整合所覆盖).
 # --------------------------------------------------------------------------- #
 
 _HEADLESS_HELP = """\
@@ -268,9 +268,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _make_session():
-    # Imported lazily so the pure planning path never imports the heavy harness.
-    # Headless one-shots never use the threads_meta writer, so skip persistence
-    # (no background loop / engine / connection pool just to discard it).
+    # 懒惰的进口所以纯正的规划路径永远不进口重的绳子
+    # 无头一发从不使用 threads_meta 刻录器，所
+    # 以跳过持久性(没有背景环/引擎/连接池只是为了丢弃它).
     from .session import open_session
 
     return open_session(persistence=False)
@@ -325,7 +325,7 @@ class _RunOutcome:
 
     def error_text(self) -> str | None:
         """One-line description when the final AI message is an error fallback."""
-        # Error fallbacks carry text, or follow up on an id whose text was already sent.
+        # 错误倒置会带出文本， 或者跟踪一个其文本已经发送的 ID。
         error = self._errors.get(self._messages.last_id)
         if error is None:
             return None
@@ -391,11 +391,11 @@ def _run_json(plan: LaunchPlan) -> int:
 
 def _run_tui(plan: LaunchPlan) -> int:
     try:
-        # Absolute import (not `from .app`) so the harness import-boundary check,
-        # which records relative module names verbatim, doesn't mistake the sibling
-        # `deerflow.tui.app` module for the forbidden top-level `app` package.
+        # 绝对导入(不是 `from.app` ),因此记录相对模块名称的"从"导入"检
+        # 查的"从"从"切入"到"从"切入"的"切入"的"切入" `deerflow.tui.app`,
+        # 不会误入被禁顶级 `app` 包的"接取"("切入")模块。
         from deerflow.tui.app import run_tui
-    except ModuleNotFoundError as exc:  # textual missing
+    except ModuleNotFoundError as exc:  # 文本缺失
         if getattr(exc, "name", "") == "textual" or "textual" in str(exc):
             msg = "The terminal UI needs the optional 'textual' dependency.\nInstall it with:  uv pip install 'deerflow-harness[tui]'   (or: pip install textual)\n"
             if plan.forced_tui:

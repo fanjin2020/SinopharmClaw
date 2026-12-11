@@ -26,7 +26,7 @@ async def window_store(request, tmp_path):
 
 @pytest.fixture
 async def populated_window_store(window_store):
-    # Message seqs are 1, 3, 5, 7, 9 across two runs; trace rows fill the gaps.
+    # 信息下方为一，三，五，七，九行横行两行。微行相接可填补空白。
     for i in range(1, 10):
         await window_store.put(
             thread_id="t1",

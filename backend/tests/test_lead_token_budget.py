@@ -54,8 +54,8 @@ async def test_lead_budget_counts_last_subagent_batch_across_same_run_continuati
         memory_enabled=False,
         available_skills=set(),
     )
-    # Preserve the production factory's accounting order; unrelated middleware
-    # and live child model execution are outside this offline regression.
+    # 保留出厂的会计秩序。无关的中件和活生生
+    # 的孩子模型被处决，都在这个下线回归之外。
     accounting = [middleware for middleware in assembled if isinstance(middleware, _ACCOUNTING_MIDDLEWARE_TYPES)]
     budget = next(middleware for middleware in accounting if isinstance(middleware, TokenBudgetMiddleware))
 
@@ -104,8 +104,8 @@ async def test_lead_budget_counts_last_subagent_batch_across_same_run_continuati
     assert budget._cumulative_usage["run-1"].total == expected
     assert ("TOKEN BUDGET EXCEEDED" in first["messages"][-1].content) == (expected >= 1000)
 
-    # Rebuilding the seen-message baseline must neither discard the last child
-    # batch nor count checkpointed usage a second time.
+    # 重建可见信息基线既不能丢弃最后一
+    # 批儿童，也不能第二次计算检查用途。
     await invoke("Continue within the same run.", "run-1")
     assert budget._cumulative_usage["run-1"].total == expected + 100
     assert budget.consume_stop_reason("run-1") == ("token_capped" if expected >= 1000 else None)

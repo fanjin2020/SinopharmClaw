@@ -32,11 +32,11 @@ export function isBranchThread(thread: AgentThread | null | undefined) {
 }
 
 /**
- * Project the loaded flat thread page into a safe visual lineage.
+ * 将已装入的平面会话页投放为安全的可视线。
  *
- * Only loaded parents in the same pinned partition can own a child. Missing,
- * malformed, cross-pin, self-parented, and cyclic links remain top-level so
- * partial pagination or bad metadata can never hide a conversation.
+ * 只有在相同的被绑住的分区中装入的家长才能拥有一个孩子。
+ * 缺少、畸形、交叉平板、自父母身份和自行车链接仍然
+ * 处于顶级，因此部分的页盖或坏元数据永远无法隐藏对话。
  */
 export function flattenThreadBranches(
   threads: readonly AgentThread[],
@@ -158,7 +158,7 @@ export function flattenThreadBranches(
   };
 
   roots.forEach((root) => emit(root, 0, true));
-  // Defense in depth: no malformed lineage should make a loaded thread vanish.
+  // 深度防御:任何畸形的分界线都不应该使装入会话的分界线消失。
   threads.forEach((thread) => emit(thread, 0, true));
   return entries;
 }

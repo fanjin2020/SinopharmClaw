@@ -19,10 +19,10 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     from deerflow.persistence.migrations._helpers import safe_add_column
 
-    # Occurrences at or below this sequence never count toward the automatic
-    # pause streak. NULL means no boundary (every existing row).
+    # 发生于此序列或以下的情况， 绝不算向自动暂停
+    # 的曲线。 NULL 表示没有边界( 每行)。
     safe_add_column("scheduled_tasks", sa.Column("unmet_streak_after_seq", sa.BigInteger(), nullable=True))
-    # The user's normalized "stop when ..." rule. NULL means none.
+    # 用户的"当.时停止"的规范化规则。 NULL 表示无。
     safe_add_column("scheduled_tasks", sa.Column("stop_condition", sa.Text(), nullable=True))
 
 

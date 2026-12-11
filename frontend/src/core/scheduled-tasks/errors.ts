@@ -6,9 +6,9 @@ import { browserTimeZone, formatTaskTime } from "./format";
 type ApiErrorKey = keyof Translations["scheduledTasks"]["apiErrors"];
 
 /**
- * Contract code (`detail.code`, contracts/scheduled_task_errors_contract.json
- * `ui_codes`) → `t.scheduledTasks.apiErrors` key. `limits_exhausted` picks
- * between two keys by `params.limit`, so it maps to null here.
+ * 合同代码( 3)`detail.code`合同/合同scheduled_task_errors_contract.json
+ * `ui_codes`) → `t.scheduledTasks.apiErrors` 键。
+ * `limits_exhausted` 选择两个键之间的键 `params.limit`,所以它地图到 null 给
  */
 export const SCHEDULED_TASK_ERROR_KEYS: Readonly<
   Record<string, ApiErrorKey | null>
@@ -49,21 +49,21 @@ export const SCHEDULED_TASK_ERROR_KEYS: Readonly<
 };
 
 export type ScheduledTaskErrorDescription = {
-  /** Localized text for a toast or an inline message. */
+  /** 本地化的文本，用于敬酒或内含信息。 */
   message: string;
-  /** Raw server text for a "Details" disclosure; null when the message says it all. */
+  /** 原始服务器文本用于"细节"的披露。 null 当消息中全部说出时。 */
   details: string | null;
 };
 
 export type DescribeErrorOptions = {
-  /** App locale, used to format times inside the message. */
+  /** App 地區，用于格式化消息内部的时间。 */
   locale?: string;
-  /** Zone for times inside the message (the task's display zone); defaults to the viewer's. */
+  /** 信件内时间的分区(任务显示区);默认为取景者。 */
   timeZone?: string;
   now?: Date;
 };
 
-/** False for errors that must not produce a toast (a 401 already redirects to login). */
+/** False,用于不能产生干杯的错误(一个401已经重新定向到登录). */
 export function shouldReportScheduledTaskError(error: unknown): boolean {
   return !(error instanceof UnauthorizedError);
 }
@@ -81,11 +81,11 @@ function interpolate(
 }
 
 /**
- * Localized copy for a scheduled-task API error. Known contract codes use
- * their `apiErrors` key with params filled in (times are formatted, never
- * ISO); a 403 with a plain string detail (the shared permission decorator)
- * reads `permissionDenied`; FastAPI's validation list reads `invalidRequest`;
- * anything else reads `generic` with the server text as `details`.
+ * 本地化的已排定任务 API 错误。已知的合同代码使用其 `apiErrors`
+ * 键，其中包含参数(时间格式化，永远不 ISO );403个带有平
+ * 整字符串细节(共享权限装饰)的字串代码为 `permissionDenied`;
+ * FastAPI 的验证列表为 `invalidRequest`;
+ * 其它任何内容都读作 `generic`,服务器文本为 `details`.
  */
 export function describeScheduledTaskError(
   error: unknown,

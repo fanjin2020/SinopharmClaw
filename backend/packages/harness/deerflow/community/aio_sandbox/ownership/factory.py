@@ -83,9 +83,9 @@ def make_sandbox_ownership_store(config: SandboxOwnershipConfig | None, *, owner
 
     Caller owns the returned store and must ``close()`` it.
     """
-    # Trust an already-resolved config; only fill in an omitted section. The
-    # provider resolves once (with the stream_bridge inference this factory
-    # cannot do) and passes that in, so re-resolving here would be a no-op.
+    # 信任一个已经解开的配置。 只填写一个省略的章节。
+    # 提供方解决一次 stream_bridge,
+    # 并传递到此， 因此在这里重新解开将是一个不操作。
     resolved = config if config is not None else resolve_ownership_config(None)
     effective_owner_id = owner_id or generate_owner_id()
     ttl = compute_lease_ttl(resolved)

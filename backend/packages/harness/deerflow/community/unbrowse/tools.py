@@ -150,7 +150,7 @@ def _strip_url_userinfo(url: str) -> str:
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             return ""
     except ValueError:
-        # Never echo raw credentials when parsing the authority fails.
+        # 分析权威失败时， 绝不回声凭据。
         return ""
     if "@" not in parsed.netloc:
         return url

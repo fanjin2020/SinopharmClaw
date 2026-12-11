@@ -61,8 +61,8 @@ function renderItem(user: User): ReturnType<typeof render> {
   return render(tree);
 }
 
-/** Opens the row's "more" dropdown — the Delete item lives inside it.
- * Radix triggers open on pointerdown, not click (verified in happy-dom). */
+/** 打开行"更"的倒放——"删除"项目活在其中。
+ * Radix触发器在指向下打开，而不是点击(在Happy-dom中验证). */
 async function openRowMenu(): Promise<void> {
   const trigger = await screen.findByRole("button", { name: /more/i });
   fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
@@ -84,10 +84,10 @@ describe("ThreadSidebarItem delete-menu gating (threads:delete)", () => {
   it("omits Delete for a role denied threads:delete, keeping the other menu actions", async () => {
     renderItem(makeUser(["threads:read"]));
     await openRowMenu();
-    // Other actions survive the gating…
+    // 其他动作在捕食中幸存下来...
     expect(await screen.findByText("Rename")).not.toBeNull();
-    // …and Delete is gone. Anchor via waitFor on Rename first so the menu is
-    // provably open before asserting absence.
+    // 重新命名时先锁定 waitFor, 以
+    // 便菜单在声称缺席之前可以证明是打开的。
     await waitFor(() => {
       expect(screen.queryByText("Delete")).toBeNull();
     });

@@ -20,9 +20,9 @@ from deerflow.authz.provider import (
     Principal,
 )
 
-# Explicit resource-type → config-key mapping. Prevents silent mis-lookup
-# when ``AuthzRequest.resource`` (singular, e.g. "tool") doesn't match the
-# config key (plural, e.g. "tools").
+# 明确资源类型 → 配置键映射。 防止静态误看当
+# ``AuthzRequest.resource`` (单声道， e.g.
+# "工具") 配置键不匹配时(平面， e.g. "工具").
 _RESOURCE_POLICY_KEYS: dict[str, str] = {
     "tool": "tools",
     "model": "models",
@@ -30,23 +30,23 @@ _RESOURCE_POLICY_KEYS: dict[str, str] = {
     "sandbox": "sandbox",
     "mcp_server": "mcp_servers",
     "route": "routes",
-    # Plugin resources. The left side is the request ``resource`` and the right
-    # side is the ``config.yaml`` key. ``plugin_management`` is genuinely
-    # self-mapped (like ``sandbox``), so a config key of the same name is legal;
-    # ``plugin_action`` is not, and using it as a config key is rejected at
-    # construction. A resource with no policy key is unrestricted, which is the
-    # documented non-breaking path for deployments that enable authorization
-    # without listing these keys.
+    # 插件资源。 左侧是请求 ``resource``, 右侧是
+    # ``config.yaml`` 键。 ``plugin_management`` 真正是
+    # 自成型的( 如 ``sandbox`` ), 因此同名的配置密钥是合法的;
+    # ``plugin_action``,而使
+    # 用它作为配置密钥在构建时被拒绝。没有政策
+    # 密钥的资源是不受限制的，这是记录的部署的
+    # 不突破路径，可以不经列出这些密钥而授权。
     "plugin_action": "plugin_actions",
     "plugin_management": "plugin_management",
 }
 
-_ALL = object()  # sentinel meaning "allow all candidates"
-_ABSENT = object()  # sentinel meaning "key not present in dict"
+_ALL = object()  # 代表"让所有候选人都参加"
+_ABSENT = object()  # 指"密钥在dict中不存在"的 sentinel 意思是"密钥在dict中不存在"
 
 
-# The only supported keys in a resource policy dict. Any other key (typos,
-# unknown fields) is rejected at construction to prevent silent mis-grants.
+# 资源政策命令中唯一支持的密钥。 任何其它密钥( typos,
+# 未知的字段) 都会在构建时被拒绝， 以防止默默的误赠。
 _SUPPORTED_POLICY_KEYS: frozenset[str] = frozenset({"allow", "deny"})
 
 
@@ -67,7 +67,7 @@ class _CompiledPolicy:
         self.denied = denied
 
     def is_allowed(self, target: str) -> bool:
-        # Deny always wins.
+        # 拒绝总是赢。
         if target in self.denied:
             return False
         if self.allowed is _ALL:
@@ -108,7 +108,7 @@ class RbacAuthorizationProvider:
         if not isinstance(roles, dict):
             raise ValueError(f"roles must be a dict, got {type(roles).__name__}")
 
-        # Compile all policies up front.
+        # 把所有政策都写到前面
         self._policies: dict[tuple[str, str], _CompiledPolicy] = {}
         self._known_roles: frozenset[str] = frozenset(roles.keys())
 
@@ -160,21 +160,21 @@ class RbacAuthorizationProvider:
         (invalid — reject). Unknown keys (typos) are rejected to prevent
         silent mis-grants.
         """
-        # --- reject unknown keys (catch typos like "alow") ---
+        # -- -- 拒绝未知的密钥( 抓取“ 慢” 等打字) -- -- --
         unknown_keys = set(policy.keys()) - _SUPPORTED_POLICY_KEYS
         if unknown_keys:
             raise ValueError(f"role '{role_name}' resource '{resource_key}': unknown policy keys {sorted(unknown_keys, key=repr)}; supported: {sorted(_SUPPORTED_POLICY_KEYS)}")
 
-        # --- allow ---
+        # - 允许 -- --
         raw_allow = policy.get("allow", _ABSENT)
         if raw_allow is _ABSENT:
-            allowed: frozenset[str] | object = _ALL  # missing allow = allow all (deny still applies)
+            allowed: frozenset[str] | object = _ALL  # 缺少允许 = 允许全部( 仍然适用 )
         elif raw_allow is None:
             raise ValueError(f"role '{role_name}' resource '{resource_key}': allow must not be null; omit the key, or use '*' / bool / list")
         elif raw_allow is True:
             allowed = _ALL
         elif raw_allow is False:
-            allowed = frozenset()  # allow: false = deny all
+            allowed = frozenset()  # 允许: false =拒绝所有
         elif isinstance(raw_allow, str):
             if raw_allow == "*":
                 allowed = _ALL
@@ -188,7 +188,7 @@ class RbacAuthorizationProvider:
         else:
             raise ValueError(f"role '{role_name}' resource '{resource_key}': allow must be '*', bool, or list of strings, got {type(raw_allow).__name__}")
 
-        # --- deny ---
+        # - 否认 - -
         raw_deny = policy.get("deny", _ABSENT)
         if raw_deny is _ABSENT or raw_deny is None:
             if raw_deny is None:
@@ -232,7 +232,7 @@ class RbacAuthorizationProvider:
         policy = self._resolve_policy(request.principal, request.resource)
         target = _require_non_empty_string(request.target, field="target")
         if policy is None:
-            # No policy for this role+resource → unrestricted.
+            # 对该角色+资源没有政策限制。
             return AuthzDecision(
                 allow=True,
                 reasons=[AuthzReason(code="authz.no_policy", message="no policy configured")],

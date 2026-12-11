@@ -348,8 +348,8 @@ test("builds a readable form summary submitted as a v1 text response", () => {
   const summary = buildHumanInputFormSummary(request, values);
   expect(summary).toBe("Amount: 300; Category: travel; Receipts: A-1, A-2");
 
-  // Request-side-only protocol scope: form answers reuse the existing v1
-  // text response — no structured response kind is introduced.
+  // 请求-只限边协议范围:形式答案再用已存在
+  // 的v1文本响应——没有引入结构化响应类型。
   expect(createHumanInputTextResponse(request, summary)).toEqual({
     version: 1,
     kind: "human_input_response",
@@ -383,7 +383,7 @@ test("form submission value is collision-free via the JSON block", () => {
   expect(first).not.toBe(second);
   expect(first).toContain('[values: {"a":"x; B: y","b":"z"}]');
   expect(second).toContain('[values: {"a":"x","b":"y; B: z"}]');
-  // Readable prefix is retained for display.
+  // 可读前缀保留用于显示。
   expect(first.startsWith("A: x; B: y; B: z")).toBe(true);
 });
 
@@ -406,9 +406,9 @@ test("rejects select options with empty values or duplicates", () => {
       }),
     );
 
-  // Empty option value would crash Radix <SelectItem value="">.
+  // 空选项值会崩溃 Radix < SelectItem 值=" >。
   expect(withOptions([{ id: "o1", label: "travel", value: "" }])).toBeNull();
-  // Duplicate option ids / values.
+  // 复制选项 ID / 值。
   expect(
     withOptions([
       { id: "o1", label: "travel", value: "travel" },
@@ -435,11 +435,11 @@ test("rejects duplicate field names and enforces the form/version binding", () =
       }),
     ),
   ).toBeNull();
-  // form mode is a v2 construct; a v1 payload carrying it is malformed.
+  // 形式模式是 v2 构造。 携带它的 v1 请求数据结构不正确。
   expect(
     extractHumanInputRequest(toolMessage({ ...formPayload, version: 1 })),
   ).toBeNull();
-  // and v2 without form has no defined meaning yet.
+  // 而v2没有形式，还没有定义的含义。
   expect(
     extractHumanInputRequest(
       toolMessage({
@@ -524,8 +524,8 @@ test("a plain reply closes only the latest unanswered request", () => {
     } as unknown as Message,
   ]);
 
-  // The reply answers the request the user was looking at (the latest); the
-  // older decision must not be silently swallowed with the same text.
+  // 答复答复了用户正在研究的请求(最新请求);
+  // 不应用同样的文字默默地吞没了先前的决定。
   expect(state.answeredResponses.get("clarification:call-form")?.value).toBe(
     "answer to the second question",
   );
@@ -534,9 +534,9 @@ test("a plain reply closes only the latest unanswered request", () => {
 });
 
 test("a visible plain human reply bypasses and closes an open request", () => {
-  // The normal composer deliberately sends no structured response metadata.
-  // Treating its message as the answer lets users bypass the form and also
-  // preserves compatibility with old frontends that render v2 as plain text.
+  // 普通作曲家故意发出无结构化响应元数据。
+  // 将它的消息当作答案，让用户绕过窗体，并
+  // 保留与旧前端的相容性，使v2成为纯文本。
   const messages = [
     toolMessage(formPayload),
     {

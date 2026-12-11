@@ -47,8 +47,8 @@ def sdk_home(tmp_path):
     sessions = sessionmaker(engine, expire_on_commit=False)
     with sessions.begin() as session:
         session.add(UserRow(id="owner", email="owner@example.test"))
-    # Release the fixture's pooled SQLite connection before SDK subprocesses
-    # exercise database removal, which Windows forbids while the file is open.
+    # 释放测试夹具集合 SQLite 的连接在 SDK 子进程
+    # 之前，进行数据库去除,Windows在文件打开时禁止去除。
     engine.dispose()
     repository = SkillMutationRepository(sessions)
     yield tmp_path, config, root, repository

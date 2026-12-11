@@ -24,7 +24,7 @@ test("sends the visitor to login with the page they opened as next", () => {
   expect(replace).toHaveBeenCalledWith(
     "/login?next=%2Fworkspace%2Fscheduled-tasks%3Ftask_id%3Dt-1",
   );
-  // A replace, so Back does not return to this empty page.
+  // 替换， 因此返回不会返回到此空页。
   expect(push).not.toHaveBeenCalled();
   expect(container.innerHTML).toBe("");
 });

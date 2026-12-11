@@ -1,28 +1,28 @@
-# DeerFlow Development Environment
+# DeerFlow 发展环境
 #
-# Requires Docker Compose >= 2.24. The env_file entries below use the long-form
+# 要求 Docker Compose -- 2.24. 下方 env_file 条目使用长式
 # path/required syntax so a missing ../.env or ../frontend/.env does not abort
-# Compose on Windows ("file not found" / "Le fichier spécifique est
-# introuvable"). Clients older than 2.24 do not understand that field and
-# reject this file with:
-#   validating docker-compose-dev.yaml: services.gateway.env_file.0 must be a string
-# make docker-start checks the version and says so; direct `docker compose`
-# callers get the message above instead.
+# Windows 版 Compose 会出现 “file not found
+# ” 或 “Le fichier spécifique est
+# introuvable”。低于 2.24 的客户端无法识别该字段，并会拒绝这个文件。
+#   校验 docker-compose-dev.yaml:
+# services.gateway.env_file.0必须是字符串使多克启动检查版本并说。
+# 直接 `docker compose` 呼叫者得到上面的信息取而代之。
 #
-# Supported entry: from the repository root, run `make docker-start`. That
-# wrapper checks the Compose version, creates missing .env files, exports
-# DEER_FLOW_ROOT, and invokes Compose from this directory with a relative
+# 支持的条目: 从寄存器根起， 运行 `make docker-start`。
+# 该包盘检查了 Compose 版本， 创建了缺失的。 env 文件， 导出
+# DEER_FLOW_ROOT, 并引用 Compose 从此目录中找到一个相对的
 # filename.
 #
-# Running Compose yourself works too, but export DEER_FLOW_ROOT as the absolute
-# checkout path first (see CONTRIBUTING.md for the Windows form). Unset, the
-# DEER_FLOW_HOST_BASE_DIR and THREADS_HOST_PATH values below render as
+# 运行 Compose 本身也工作，但导出 DEER_FLOW_ROOT 作为Windows
+# 形式的绝对出票路径(见 CONTRIBUTING.md ). Unset,下面的
+# DEER_FLOW_HOST_BASE_DIR 和 THREADS_HOST_PATH 值可导出为
 # /backend/.deer-flow, so the provisioner bind-mounts the wrong host paths.
-# The default stack does not need Kubernetes:
+# 默认堆栈不需要 Kubernetes:
 #   DEER_FLOW_ROOT="$PWD" docker compose -f docker/docker-compose-dev.yaml up --build
-# Add `--profile provisioner` when using provisioner/Kubernetes sandbox mode.
-# The -f path resolves against your shell's directory, not against this file:
-# from the repository root use docker/docker-compose-dev.yaml; from inside
+# 在使用提供方/Kubernetes沙箱模式时加上 `--profile provisioner`。
+# -f路径会解决您的外壳目录， 而不是此文件 :
+# 从寄存器根使用点/ docker-compose-dev.yaml;从内部
 # docker/ use the bare docker-compose-dev.yaml, as make docker-start does.
 #
 # Services:
@@ -30,15 +30,15 @@
 #   - frontend: Frontend Next.js dev server (port 3000)
 #   - gateway: Backend Gateway API + agent runtime (port 8001)
 #   - redis: Redis Streams backend for cross-worker SSE stream bridge
-#   - provisioner (optional): Sandbox provisioner (creates Pods in host Kubernetes)
+#   - 提供者(可选): 沙箱提供者(创建主机中的Pods Kubernetes )
 #
 # Prerequisites:
-#   - Kubernetes cluster + kubeconfig are only required when using provisioner mode.
+#   - Kubernetes 集群+kubeconfig 仅在使用提供器模式时才需要。
 #
 # Access: http://localhost:2026
 
 services:
-  # ── Redis Stream Bridge ────────────────────────────────────────────────
+  # ── Redis 流桥接 ──
   redis:
     image: redis:7-alpine
     container_name: deer-flow-redis
@@ -54,10 +54,10 @@ services:
       - deer-flow-dev
     restart: unless-stopped
 
-  # ── Sandbox Provisioner ────────────────────────────────────────────────
-  # Manages per-sandbox Pod + Service lifecycle in the host Kubernetes
-  # cluster via the K8s API.
-  # Backend accesses sandboxes directly via host.docker.internal:{NodePort}.
+  # QQ 沙箱提供人QQ管理主机中每发发
+  # 箱Pod + 服务生命周期
+  # Kubernetes 通过K8s API.
+  # 后端接入沙箱直接通过 host.docker.internal:{ NodePort }.
   provisioner:
     profiles:
       - provisioner
@@ -72,38 +72,38 @@ services:
     environment:
       - K8S_NAMESPACE=deer-flow
       - SANDBOX_IMAGE=enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
-      # Optional lark-cli init image (Pattern A). Empty ⇒ legacy runtime mount.
-      # Set to a published tag (e.g. deer-flow/lark-cli-init:v1.0.65) to provision
-      # the sandbox lark-cli runtime via an init container + emptyDir.
+      # 可选的 lark- cli init 图像( 帕特恩 A)。 空后遗症运行时挂载。
+      # 设定为已公布的标签( S)e.g. 提供下列设备: 沙箱云雀花(
+      # Clark- cli) Name 运行时通过一个内容器+ emptyDir.
       - LARK_CLI_INIT_IMAGE=${LARK_CLI_INIT_IMAGE:-}
-      # Optional lark-cli broker image (Pattern B, issue #4338). Empty ⇒ broker
-      # off. Supersedes LARK_CLI_INIT_IMAGE when both are set.
+      # 可选的 lark- cli 经纪人图像( 父版 B, 发行) #4338空的 XQ
+      # 经纪人关闭。 已取代。 LARK_CLI_INIT_IMAGE 二者都设定好了时。
       - LARK_CLI_BROKER_IMAGE=${LARK_CLI_BROKER_IMAGE:-}
-      # Host paths for K8s HostPath volumes (must be absolute paths accessible by K8s node)
-      # On Docker Desktop/OrbStack, use your actual host paths like /Users/username/...
-      # Set these in your shell before running docker-compose:
+      # K8s HostPath 卷的主机路径(必须是 K8s 节点可以访问的绝对路径) On Docker
+      # D桌面/ OrbStack 使用您实际的主机路径， 如 /Users/username/...
+      # 在运行插头编组前， 把这些设定在您的外壳中 :
       #   export DEER_FLOW_ROOT=/absolute/path/to/deer-flow
-      # Deliberately left without a ${DEER_FLOW_ROOT:-...} fallback. The obvious
-      # candidate, $PWD, is exported by POSIX shells but not by PowerShell or
-      # cmd, so the default would resolve to an empty string on Windows — the
-      # platform this variable exists to get right. A wrong-but-plausible host
-      # path mounts an empty directory instead of failing, so we require the
-      # caller to be explicit; make docker-start sets it for you.
+      # 故意留下一个 ${DEER_FLOW_ROOT:-} 回退。 显而
+      # 易见的候选者 $PWD 由 POSIX shells 输出，但不是
+      # PowerShell 或 cmd 输出，所以默认会解决Windows
+      # 上的空字符串—— 这个变量存在的平台是用来获取正确的。 一个错
+      # 误但可验证的主机路径会挂载一个空目录而不是失败， 所以我们需要这个
+      # 呼叫器要明确。 设置 Docker- start。
       - THREADS_HOST_PATH=${DEER_FLOW_ROOT}/backend/.deer-flow/threads
-      # Per-user data base directory for user-scoped skill mounts
+      # 用户范围技能挂载的数据库目录
       - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_ROOT}/backend/.deer-flow
       # Production: use PVC instead of hostPath to avoid data loss on node failure.
-      # When set, hostPath vars above are ignored for the corresponding volume.
-      # USERDATA_PVC_NAME uses subPath (deer-flow/users/{user_id}/threads/{thread_id}/user-data) automatically.
-      # - SKILLS_PVC_NAME=deer-flow-skills-pvc
-      # - USERDATA_PVC_NAME=deer-flow-userdata-pvc
+      # 设定后,(上方为 hostPath vars)被忽略对应的卷。
+      # USERDATA_PVC_NAME 使用 subPath (鹿流/用户/{ user_id } /threads/ { thread_id }} /user-data )自动使用。
+      # - SKILLS_PVC_NAME =鹿-花-技能-pvc
+      # - USERDATA_PVC_NAME =鹿-流量-用户数据-pvc
       - KUBECONFIG_PATH=/root/.kube/config
       - NODE_HOST=host.docker.internal
-      # Override K8S API server URL since kubeconfig uses 127.0.0.1
-      # which is unreachable from inside the container
+      # 覆盖 K8S API 服务器 URL 由于kubeconfig
+      # 使用 127.0.0.1,而集装箱内无法达到
       - K8S_API_SERVER=https://host.docker.internal:26443
-      # Optional: set PROVISIONER_API_KEY in .env to enable provisioner auth.
-      # The same value must be set on the gateway side via config.yaml sandbox.provisioner_api_key.
+      # 可选: set PROVISIONER_API_KEY in.env 中，以启用提供方认证。
+      # 必须在网关至 config.yaml sandbox.provisioner_api_key 的一面设定同样的值。
       - PROVISIONER_API_KEY=${PROVISIONER_API_KEY:-}
     env_file:
       - path: ../.env
@@ -120,20 +120,20 @@ services:
       retries: 6
       start_period: 15s
 
-  # ── Reverse Proxy ──────────────────────────────────────────────────────
-  # Routes API traffic to gateway and (optionally) provisioner.
+  # +++ 倒置代理 ++ 路线
+  # API 流量到网关和(可选)提供者。
   nginx:
-    # Pinned tag, not `nginx:alpine`: from 1.31.3 the alpine builds ship musl
-    # 1.2.6, whose pwrite() issues pwritev2(RWF_NOAPPEND) — seccomp profiles
-    # on older Docker/EOL kernels reject that syscall and the master dies in a
-    # restart loop with `pwrite() "/run/nginx.pid" failed (1: Operation not
-    # permitted)` (#7615, nginx/docker-nginx#1059). 1.31.2 is the last musl
-    # 1.2.5 (pwrite64) alpine build. Keep in lockstep with docker-compose.yaml.
+    # 平板标签，而不是 `nginx:alpine`:从1.31.3起高山建造了"船"(musl
+    # 1.2.6, () 由它发行"活字"(writv2( RWF_NOAPPEND ))——分解剖出老多克
+    # 克/ EOL 内核拒绝"活字调",主人死在了与
+    # `pwrite() "/run/nginx.pid" failed (1: Operation not permitted)` (#7615,
+    # nginx/docker-nginx #1059)的重启回路中。 1.31.2是最后一个"活字调".
+    # 1.2.5(平面64)高山建筑，与 docker-compose.yaml 保持锁定。
     image: nginx:1.31.2-alpine
     container_name: deer-flow-nginx
-    # Loopback-only by default; see the note in docker-compose.yaml. Override
-    # with BIND_HOST when you deliberately need the dev stack reachable from
-    # another machine.
+    # 默认情况下只循环。 请参看 docker-compose.yaml
+    # 中的注解。 当您需要从另一机器中到达的可读
+    # 的 Dev 堆栈时， 将它覆盖到 BIND_HOST。
     ports:
       - "${BIND_HOST:-127.0.0.1}:${PORT:-2026}:2026"
     volumes:
@@ -153,7 +153,7 @@ services:
       - deer-flow-dev
     restart: unless-stopped
 
-  # Frontend - Next.js Development Server
+  # 前端 - Next.js 开发服务器
   frontend:
     build:
       context: ../
@@ -169,7 +169,7 @@ services:
       - ../frontend/public:/app/frontend/public
       - ../frontend/next.config.js:/app/frontend/next.config.js:ro
       - ../logs:/app/logs
-      # Mount pnpm store for caching
+      # 挂载 pnpm 仓库以缓存
       - ${PNPM_STORE_PATH:-~/.local/share/pnpm/store}:/root/.local/share/pnpm/store
     working_dir: /app
     environment:
@@ -185,7 +185,7 @@ services:
       - deer-flow-dev
     restart: unless-stopped
 
-  # Backend - Gateway API
+  # 后端 - 网关 API (中文(简体) ).
   gateway:
     build:
       context: ../
@@ -199,45 +199,45 @@ services:
         NPM_REGISTRY: ${NPM_REGISTRY:-}
         LARK_CLI_NPM_VERSION: ${LARK_CLI_NPM_VERSION:-1.0.65}
     container_name: deer-flow-gateway
-    # Startup logic lives in docker/dev-entrypoint.sh — UV_EXTRAS validation,
-    # `uv sync --all-packages`, .venv self-heal, and uvicorn handoff. Keeps
-    # this file readable and lets the script be linted (shellcheck-clean).
-    # See PR #2767 / Issue #2754.
+    # 启动逻辑生活在 Docker/ dev-entrypoint.sh — UV_EXTRAS
+    # 验证， `uv sync --all-packages`,. venv自愈， 和乌维
+    # 克纳交接。 保留此文件可读性， 让脚本被被闪烁( shellcheck- clean)。
+    # 见 PR #2767/ 发#2754.
     command: ["sh", "/usr/local/bin/dev-entrypoint.sh"]
-    # Docker's 10s default SIGKILLed the 30s memory queue flush
-    # (memory.shutdown_flush_timeout_seconds) on every `make docker-restart`;
-    # dev-entrypoint.sh bounds uvicorn's graceful shutdown to 10s inside this.
-    # Must cover that bound plus the lifespan's worst case (~61s, see the
-    # gateway comment in docker-compose.yaml) with slack.
+    # Docker 's 10s默认 SIGKILLL 30s 记忆队列冲
+    # memory.shutdown_flush_timeout_seconds 在每 `make docker-restart` 上;
+    # dev-entrypoint.sh 将乌维克纳的平滑关闭圈入了这个内部的10个。
+    # 包括这个界限，加上寿命最差的情况~61s,参见网关注释
+    # docker-compose.yaml)与懒惰相会。
     stop_grace_period: 90s
     volumes:
-      # Mount the dev entrypoint as a read-only file so edits to the script
-      # take effect on `make docker-restart` without requiring an image rebuild.
+      # 将dev 入口点上载为只读文件， 因此编辑到脚本生效
+      # `make docker-restart` 不需要重建图像。
       - ./dev-entrypoint.sh:/usr/local/bin/dev-entrypoint.sh:ro
       - ../backend/:/app/backend/
-      # Preserve the .venv built during Docker image build — mounting the full backend/
-      # directory above would otherwise shadow it with the (empty) host directory.
+      # 保存 Docker 图像构建期间所建的.venv——将上
+      # 面的完整后端/目录挂起否则会用(空的)主机目录来阴影它。
       - gateway-venv:/app/backend/.venv
-      # Mount the project directory instead of its mutable config files individually.
-      # Host editors commonly replace files on save; a directory bind keeps those
-      # replacements visible inside Docker Desktop/WSL containers.
+      # 将工程目录而不是其可变配置文件逐一挂载。
+      # 主机编辑器通常在保存时替换文件。一个目录绑定这些替
+      # 换器保存在 Docker 桌面/ WSL 容器内。
       - ../:/app/project
       - ../skills:/app/skills
       - ../logs:/app/logs
-      # Use a Docker-managed uv cache volume instead of a host bind mount.
-      # On macOS/Docker Desktop, uv may fail to create symlinks inside shared
-      # host directories, which causes startup-time `uv sync` to crash.
+      # 使用一个由 Docker 管理的 uV 缓存音量， 而不是主机绑定挂载。
+      # 在 macOS /Docker Drowtop上,uv可能无法在共享
+      # 主机目录内创建同位素链接，这导致启动时间 `uv sync` 崩溃。
       - gateway-uv-cache:/root/.cache/uv
       # DooD: the host Docker socket is NOT mounted by default. It is added only
-      # for aio (pure-DooD) sandbox mode via the opt-in docker-compose.dood.yaml
-      # overlay (appended by scripts/docker.sh). See backend/docs/CONFIGURATION.md 
+      # aio（纯 DooD）沙箱模式使用可选的 docker-compose.dood.yaml，由
+      # scripts/docker.sh 加载。配置详见 backend/docs/CONFIGURATION.md。
       
-      # CLI auth dirs (Claude Code / Codex) are NOT mounted by default: they
-      # expose the entire ~/.claude and ~/.codex (history, projects, global
-      # config, credentials) into the container. Mount them only when you use
-      # the Claude/Codex CLI login as a model provider or ACP agent, via the
-      # opt-in docker-compose.cli-auth.yaml overlay. Prefer an env token
-      # (CLAUDE_CODE_OAUTH_TOKEN, see .env.example / backend/docs/CONFIGURATION.md).
+      # CLI auth 二维( R)Claude 代码/代码x)是 NOT 默认挂载:
+      # 它们会暴露全部 ~/.claude 财务报告和已审计财务报表 ~/.codex
+      # (历史、项目、全球布局、 凭据进入容器。只有在使用克洛德/科德克斯时才
+      # 能挂载它们。 CLI 登录为模型提供方或者说 ACP 智能体，通过选入
+      # docker-compose.cli-auth.yaml 覆盖。 优先使用一个嵌入符
+      # CLAUDE_CODE_OAUTH_TOKEN,见。 env.example /后端/docs/ CONFIGURATION.md.
     working_dir: /app
     environment:
       - CI=true
@@ -249,30 +249,30 @@ services:
       - DEER_FLOW_CHANNELS_LANGGRAPH_URL=${DEER_FLOW_CHANNELS_LANGGRAPH_URL:-http://gateway:8001/api}
       - DEER_FLOW_CHANNELS_GATEWAY_URL=${DEER_FLOW_CHANNELS_GATEWAY_URL:-http://gateway:8001}
       - DEER_FLOW_INTERNAL_AUTH_TOKEN=${DEER_FLOW_INTERNAL_AUTH_TOKEN:-}
-      # At-rest key for stored credentials; empty falls back to .credentials_key in DEER_FLOW_HOME.
+      # 存储的备用密钥凭据。空倒倒倒回。credentials_key 内 DEER_FLOW_HOME.
       - DEER_FLOW_CREDENTIALS_KEY=${DEER_FLOW_CREDENTIALS_KEY:-}
       - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_ROOT}/backend/.deer-flow
       - DEER_FLOW_SANDBOX_HOST=host.docker.internal
-      # The login lockout counts failures per client IP, but every browser
-      # request reaches the Gateway from nginx. Trust nginx's X-Real-IP (it
-      # overwrites the header on every Gateway route) so one client's wrong
-      # passwords cannot lock everyone out. Hostname, re-resolved every 10s.
-      # `:-` on purpose: an empty value also means nginx, because every browser
-      # request arrives through it, so direct mode would only bring back the
-      # shared lockout. Set another list in .env to change whom to trust.
+      # 登录锁定每客户端 IP 计数失败，但每个浏览器请求都从 nginx
+      # 中被取出网关。 Trust nginx's X-Real-
+      # IP (它覆盖了每个网关路由上的标题) 所以一个客户端错
+      # 误的密码不能将每个人锁出。 Hostname, 每10s重解。
+      # `:-`,目的:空值也指nginx,因为每个浏
+      # 览器请求都会通过它到达，所以直接模式只会带回共
+      # 享的锁定.env中设置另一个列表来更改谁信任。
       - AUTH_TRUSTED_PROXIES=${AUTH_TRUSTED_PROXIES:-nginx}
-      # Pass PROVISIONER_API_KEY into the gateway container so config.yaml can reference it
-      # as sandbox.provisioner_api_key: $PROVISIONER_API_KEY
+      # 将 PROVISIONER_API_KEY 通入网关集装箱，这样 config.yaml 可以将其称
+      # 为 sandbox.provisioner_api_key: $PROVISIONER_API_KEY
       - PROVISIONER_API_KEY=${PROVISIONER_API_KEY:-}
-      # Proxy values (HTTP_PROXY/HTTPS_PROXY/ALL_PROXY) are inherited from ../.env via env_file.
-      # Only NO_PROXY is declared here so internal service hostnames are always exempt from the proxy.
+      # 代用值 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY 从。 /.env 到。 env_file 继承。
+      # 这里只宣布 NO_PROXY,所以内部服务主机名总是可以免去代理。
       - NO_PROXY=${NO_PROXY:-}${NO_PROXY:+,}localhost,127.0.0.1,::1,gateway,frontend,nginx,provisioner,openviking,host.docker.internal
       - no_proxy=${no_proxy:-}${no_proxy:+,}localhost,127.0.0.1,::1,gateway,frontend,nginx,provisioner,openviking,host.docker.internal
     env_file:
       - path: ../.env
         required: false
     extra_hosts:
-      # For Linux: map host.docker.internal to host gateway
+      # Linux: 地图 host.docker.internal 到主机网关
       - "host.docker.internal:host-gateway"
     depends_on:
       redis:
@@ -282,8 +282,8 @@ services:
     restart: unless-stopped
 
 volumes:
-  # Persist .venv across container restarts so dependencies installed during
-  # image build are not shadowed by the host backend/ directory mount.
+  # 跨越容器重启的 Persist.venv, 因此在图像
+  # 构建过程中安装的依赖性不会被主机后端/ 目录挂载所阴影。
   gateway-venv:
   gateway-uv-cache:
   redis-data:

@@ -86,10 +86,10 @@ def test_reasoning_effort_rejects_codex_unsupported_minimal() -> None:
 
 
 def test_model_settings_are_managed_fields() -> None:
-    # These are managed by the HTTP agent settings API, so the generic
-    # preserve_non_managed_fields helper must not also carry them. Surfaces that
-    # do not expose them directly, such as the harness update_agent tool, need a
-    # dedicated carry-forward path instead.
+    # 这些由 HTTP 智能体 API 设置管理，因此通用
+    # preserve_non_managed_fields 帮
+    # 助者也不得携带这些装置。 不直接暴露这些装置的表面，如:被
+    # 带 update_agent 工具，需要专用的后传路径。
     for field in ("model_settings", "thinking_enabled", "reasoning_effort", "allowed_subagents"):
         assert field in MANAGED_AGENT_CONFIG_FIELDS
 
@@ -104,7 +104,7 @@ def test_preserve_non_managed_excludes_model_settings() -> None:
     preserved = preserve_non_managed_fields(cfg)
     assert "model_settings" not in preserved
     assert "thinking_enabled" not in preserved
-    # github stays preserved (hand-authored, not managed by the update surfaces).
+    # github 保留( 手写， 不受更新表面管理)。
     assert "github" in preserved
 
 

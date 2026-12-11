@@ -109,7 +109,7 @@ async def test_mention_with_file_only_caption_still_publishes() -> None:
     bus = MessageBus()
     channel = _ready_channel(bus)
     channel._mention_only = True
-    # Avoid discord.py ChannelType / HTTPException stubs: fall back to channel replies.
+    # 避免 discord.py ChannelType /HTTP例外分节:倒回频道回复。
     channel._create_thread = AsyncMock(return_value=None)
 
     await channel._on_message(_make_discord_message("<@999>", attachments=[_attachment()]))
@@ -363,7 +363,7 @@ class TestDiscordCdnHostGate:
     def test_rejects_lookalike_hosts(self):
         assert not DiscordChannel._is_discord_cdn_url("https://evil.example/x")
         assert not DiscordChannel._is_discord_cdn_url("https://cdn.discordapp.com.evil.io/x")
-        assert DiscordChannel._is_discord_cdn_url("http://cdn.discordapp.com/x")  # host-only gate
+        assert DiscordChannel._is_discord_cdn_url("http://cdn.discordapp.com/x")  # 仅限主机的门
 
 
 @pytest.mark.asyncio

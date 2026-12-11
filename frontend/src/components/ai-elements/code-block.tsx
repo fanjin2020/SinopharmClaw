@@ -57,8 +57,8 @@ export const CodeBlock = ({
         if (currentRenderId === renderId.current) setHtml(highlighted);
       })
       .catch(() => {
-        // The raw-code fallback below remains visible when Shiki cannot load
-        // or a model emits an unsupported language identifier.
+        // 下方的生码回退在Shiki无法加载或模型
+        // 发出不支持的语言标识符时仍然可以被看到。
       });
 
     return () => {

@@ -55,7 +55,7 @@ def test_non_executable_content_is_stored_verbatim(tmp_path, name, content):
 
     stored = (tmp_path / "outputs" / name).read_bytes().decode("utf-8")
     assert stored == content
-    # read_file returns the stored bytes, so the agent cannot claim a rewrite it did not see.
+    # read_file 返回所存储的字节，因此智能体不能声称它没有看到重写。
     assert sandbox.read_file(virtual) == content
 
 
@@ -108,7 +108,7 @@ def test_executable_content_still_translates_paths(tmp_path, name, content):
     stored = (tmp_path / "workspace" / name).read_text(encoding="utf-8")
     assert "/mnt/user-data" not in stored
     assert Path(os.path.realpath(tmp_path)).as_posix() in stored
-    # The reverse translation keeps the agent's view consistent with what it wrote.
+    # 倒行译使智能体的观点与其所写的一致。
     assert sandbox.read_file(virtual) == content
 
 

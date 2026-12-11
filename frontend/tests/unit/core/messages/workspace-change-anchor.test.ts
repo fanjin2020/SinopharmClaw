@@ -34,8 +34,8 @@ function toolResult(id: string, runId: string, callId: string): Message {
 
 describe("workspace change card placement", () => {
   test("anchors one card on the run's last assistant bubble", () => {
-    // A settled run whose model emitted answer text mid-run that never gained a
-    // tool call: two terminal assistant bubbles share one run_id (#4555).
+    // 固定运行，其模式发布答题文字，从未获得工具调用:两
+    // 个终端助理泡沫共用一个 run_id #4555)。
     const groups = getMessageGroups([
       message("human-1", "human", "Update the config"),
       message("ai-middle", "ai", "Let me check the repo first.", "run-1"),
@@ -66,8 +66,8 @@ describe("workspace change card placement", () => {
   });
 
   test("ignores groups that never render the card", () => {
-    // Processing groups hold the tool steps and carry the same run_id, but the
-    // card is rendered only by terminal assistant bubbles.
+    // 处理组持有工具步骤并携带相同的 run_id,
+    // 但卡片只能由终端助理出泡来提供。
     const groups = getMessageGroups([
       message("human-1", "human", "Just run a tool"),
       toolCall("ai-tool-1", "run-1", "call-1"),
@@ -78,8 +78,8 @@ describe("workspace change card placement", () => {
   });
 
   test("skips assistant bubbles without a run id", () => {
-    // The card resolves from (threadId, runId); a bubble with no run_id cannot
-    // fetch one and must not claim the anchor.
+    // 牌从 threadId, runId 解出。 有没
+    // 有 run_id 的泡泡不能取出一个而不能要求锚。
     const groups = getMessageGroups([
       message("human-1", "human", "Hello"),
       message("ai-final", "ai", "Hi there"),
@@ -89,8 +89,8 @@ describe("workspace change card placement", () => {
   });
 
   test("keeps the streaming bubble anchored while the turn is still loading", () => {
-    // Mid-stream a content-only message stays in the processing group, so the
-    // run has no terminal bubble yet and no card position.
+    // 中流只包含内容的信息留在处理组，因
+    // 此运行还没有终端泡，也没有卡片位置。
     const messages = [
       message("human-1", "human", "Update the config"),
       message("ai-middle", "ai", "Let me check the repo first.", "run-1"),

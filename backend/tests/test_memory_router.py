@@ -30,7 +30,7 @@ def _sample_memory(facts: list[dict] | None = None) -> dict:
     }
 
 
-# ── export ─────────────────────────────────────────────────────────────────
+# ++ 导出 +++
 
 
 def test_export_memory_route_returns_current_memory() -> None:
@@ -94,7 +94,7 @@ def test_export_memory_route_preserves_source_error() -> None:
     assert response.json()["facts"][0]["sourceError"] == "The agent previously suggested npm start."
 
 
-# ── import ─────────────────────────────────────────────────────────────────
+# 导入 QQ
 
 
 def test_import_memory_route_returns_imported_memory() -> None:
@@ -190,7 +190,7 @@ def test_clear_memory_routes_persistent_write_through_mutation_drain() -> None:
     assert calls == [(manager.clear_memory, expected_errors, (), {"user_id": "user-1"})]
 
 
-# ── clear ──────────────────────────────────────────────────────────────────
+# 说得很清楚
 
 
 def test_clear_memory_route_returns_cleared_memory() -> None:
@@ -206,7 +206,7 @@ def test_clear_memory_route_returns_cleared_memory() -> None:
     assert "agent_name" not in mock_mgr.clear_memory.call_args.kwargs
 
 
-# ── fact CRUD (normal / error) ─────────────────────────────────────────────
+# QQ事实 CRUD (正常/ 错误) QQ
 
 
 def test_create_memory_fact_route_returns_updated_memory() -> None:
@@ -641,9 +641,9 @@ def test_update_memory_fact_route_preserves_omitted_fields() -> None:
         with TestClient(app) as client:
             response = client.patch("/api/memory/facts/fact_edit", json={"content": "User prefers spaces"})
     assert response.status_code == 200
-    # The router calls _require_capability("update_fact") -> getattr(mgr, "update_fact")
-    # which returns mock_mgr.update_fact (a MagicMock).  Then the call is
-    #   update_fact(fact_id=..., content=..., category=..., confidence=..., user_id=...)
+    # 路由器打来 _require_capability("update_fact" -- > 获取(mgr,)
+    # update_fact" () 返回时 mock_mgr.update_fact (a MagicMock。
+    #   然后，电话是 update_fact(fact_id=... 内容=. 类别=. user_id=...)
     mock_mgr.update_fact.assert_called_once()
     call_kwargs = mock_mgr.update_fact.call_args.kwargs
     assert call_kwargs.get("fact_id") == "fact_edit"
@@ -678,7 +678,7 @@ def test_update_memory_fact_route_returns_specific_error_for_invalid_confidence(
     assert response.json()["detail"] == "Invalid confidence value; must be between 0 and 1."
 
 
-# ── bound-owner (internal caller) ──────────────────────────────────────────
+# 受约束者(内部呼叫者)
 
 
 def _internal_owner_request(owner_user_id: str) -> SimpleNamespace:
@@ -793,14 +793,14 @@ def test_import_memory_scopes_overwrite_to_bound_owner() -> None:
         assert seen["user_id"] == "real-user"
 
 
-# ── unsupported-backend 501s ────────────────────────────────────────────────
-# A minimal backend (only add + get_context) inherits the tier-2/tier-3 default
-# raise for get_memory / clear_memory / import_memory / reload_memory. Before
-# the contract change these were @abstractmethod (every backend implemented
-# them, so the endpoints could never raise); now the endpoints catch
-# NotImplementedError -> 501 so an unsupported backend gets a clean "not
-# supported" instead of a raw 500 (there is no global NotImplementedError
-# handler, so an uncaught raise is a 500).
+# \\ 不支持后端 501s\\ a最小后端(仅添加+ get_context
+# ) 继承了 get_memory / clear_memory
+# / import_memory / reload_memory 的第
+# 2级/第3级默认加价。 在合同变更之前， 它们是 @ abstractmedod
+# ( 每个后端都执行， 所以终点永远无法提高); 现在终点捕获
+# NotImplementedError - > 501,因此一个不支持的
+# 后端会得到一个干净的"不支持"而不是一个生500(没有全局
+# NotImplementedError 处理器，所以一个未被捕获的加高就是500).
 
 
 def _unsupported_manager() -> MagicMock:

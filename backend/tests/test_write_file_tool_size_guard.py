@@ -87,7 +87,7 @@ def test_env_override_raises_cap(monkeypatch: pytest.MonkeyPatch):
     payloads when the underlying LLM/network can demonstrably handle them.
     """
     monkeypatch.setenv("DEERFLOW_WRITE_FILE_MAX_BYTES", str(300 * 1024))
-    payload = "a" * (150 * 1024)  # 150 KB — would normally trip the 80 KB cap
+    payload = "a" * (150 * 1024)  # 150 KB ——通常会出行80 KB 起重点
     result = _call_write_file(content=payload)
     assert result == "OK"
 
@@ -109,8 +109,8 @@ def test_env_override_malformed_falls_back_to_default(monkeypatch: pytest.Monkey
     of a misconfigured env var would be far worse than ignoring it.
     """
     monkeypatch.setenv("DEERFLOW_WRITE_FILE_MAX_BYTES", "lots")
-    # 100 KB should still be rejected because the malformed value falls back
-    # to the 80 KB default.
+    # 100 KB 仍应拒绝，因为畸
+    # 形值回落到80 KB 的默认值。
     payload = "a" * (100 * 1024)
     result = _call_write_file(content=payload)
     assert result.startswith("Error: write_file content")

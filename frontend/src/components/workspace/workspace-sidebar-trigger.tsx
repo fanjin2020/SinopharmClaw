@@ -28,7 +28,7 @@ export function WorkspaceSidebarTrigger({
       onClick={(event) => {
         onClick?.(event);
         if (event.defaultPrevented) return;
-        // Touch browsers need an explicit focus target for drawer dismissal.
+        // 触摸浏览器需要明确针对抽屉解雇的焦点目标。
         if (isMobile && !openMobile) event.currentTarget.focus();
         toggleSidebar();
       }}

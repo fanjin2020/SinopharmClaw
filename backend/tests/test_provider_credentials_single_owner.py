@@ -85,7 +85,7 @@ def _single_delegation(fn: ast.AST, owner_name: str) -> bool:
     return isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and len(fn.body) == 1 and isinstance(fn.body[0], ast.Return) and getattr(fn.body[0].value.func, "id", None) == owner_name
 
 
-# --- 1. the bar -----------------------------------------------------------------
+# - 1. 栏--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -134,7 +134,7 @@ def test_reject_url_userinfo_accepts_clean_url_and_refers_credentials() -> None:
         owner.reject_url_userinfo(dirty)
 
 
-# --- 2. every provider face still goes through the owner -----------------------
+# - 2. 每张提供方相貌仍会穿透主人--------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("provider", sorted(PROVIDER_FACES))
@@ -192,7 +192,7 @@ def test_ragflow_keeps_dataset_masking_layered_over_credential_redaction() -> No
     assert "[DATASET_ID]" in redacted and PROVIDER_KEY not in redacted
 
 
-# --- 3. census: nobody restates the three rules --------------------------------
+# --- 第三项盘点，确认三条规则没有重复定义 ---
 
 
 def _provider_files() -> list[Path]:

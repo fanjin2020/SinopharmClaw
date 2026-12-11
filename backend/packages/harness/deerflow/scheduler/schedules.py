@@ -17,8 +17,8 @@ def validate_timezone(timezone_name: str) -> str:
     try:
         ZoneInfo(timezone_name)
     except (ZoneInfoNotFoundError, OSError, ValueError):
-        # A tzdata directory name such as "Europe" raises IsADirectoryError
-        # (an OSError) and malformed keys raise ValueError; all are an unknown zone.
+        # 一个tzdata目录名称如"Europe"会起IsA DirectyError
+        # (一种OSError)和畸形的键起 ValueError;都是未知的区域。
         raise ValueError(f"Unknown timezone: {timezone_name}") from None
     return timezone_name
 
@@ -74,12 +74,12 @@ def next_run_at(
             raise ValueError("once schedule requires run_at")
         run_at = datetime.fromisoformat(run_at_raw)
         if run_at.tzinfo is None:
-            # A naive run_at means "wall-clock time in the task's declared
-            # timezone", matching how cron schedules interpret it.
+            # 天真 run_at 指"任务所宣布的时区
+            # 中墙上小时",与克龙时间表如何解释相匹配。
             run_at = run_at.replace(tzinfo=ZoneInfo(timezone_name))
-        # Normalize to UTC like the cron branch: next_run_at is persisted to
-        # timezone-discarding columns (SQLite), where a non-UTC offset shifts
-        # the effective fire time by the whole offset.
+        # 规范化为 UTC 就像树枝一样: next_run_at
+        # 持续到时区丢弃列( Q)SQLite),
+        # 其中非 --UTC 实际火力时间由全部火力变化。
         run_at = run_at.astimezone(UTC)
         return run_at if run_at > now else None
 
@@ -92,13 +92,13 @@ def next_run_at(
         if next_local.tzinfo is None:
             next_local = next_local.replace(tzinfo=zone)
 
-        # During a daylight-saving fall-back (e.g. 03:00 -> 02:00), an ambiguous
-        # wall-clock hour repeats twice. croniter returns both occurrences (the
-        # first with fold=0, the second with fold=1). For fixed-time tasks
-        # (where neither minute nor hour contains '*'), running twice on the
-        # same calendar day violates the cron contract (Vixie cron / POSIX
-        # behavior). Skip the second occurrence (fold=1) to preserve once-per-day
-        # semantics while letting wildcard schedules (e.g. '0 * * * *') fire each hour.
+        # 在一次防日倒计时 e.g 中,03:00 - > 02:00,
+        # 模糊的相壁时钟重复了两次。 croniter返回了
+        # 两次出错(第一次为折叠=0,第二次为折叠=1),对于固定时
+        # 间任务(无论分钟或小时均不含"*"),在同一日历日跑两次
+        # 违反克龙合同(Vixie cron / POSIX ).
+        # 行为。 跳过第二次发生( 倍= 1) 以保留每天一次的语义， 同时
+        # 让通配符时间表 e.g. '0 * * * * *' 每小时起火。
         if next_local.fold == 1 and _is_fixed_time_cron(cron_expr) and _is_ambiguous_datetime(next_local):
             next_local = it.get_next(datetime)
             if next_local.tzinfo is None:

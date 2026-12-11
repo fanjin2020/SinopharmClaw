@@ -12,7 +12,7 @@ from collections.abc import Mapping
 
 from deerflow_extension_api.state import ExtensionData
 
-#: Host-owned key. Extensions must not write to the runtime context directly.
+#:主机拥有的密钥。 扩展不能直接写入上下文运行时。
 EXTENSION_TASK_STORE_KEY = "__deerflow_extension_task_store"
 
 

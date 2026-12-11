@@ -230,8 +230,8 @@ async def test_linear_thread_prunes_nothing(saver_env: _SaverEnv) -> None:
 
     assert report.deleted_checkpoint_ids == []
     assert report.protected_head_ids == {"": checkpoint_ids[-1]}
-    # one invoke lands several checkpoints (input/task/result); the ids we
-    # collected are the resumable results, and all of them must survive
+    # 一种是数个土地检查点(投入/任务/结果);我们
+    # 收集的ID是可恢复的结果，所有它们都必须活下来。
     listed = await _listed_checkpoint_ids(saver_env, thread_id)
     assert set(checkpoint_ids).issubset(listed)
 
@@ -244,12 +244,12 @@ async def test_runtime_duration_leaf_pruned_by_default(saver_env: _SaverEnv) -> 
     thread_id, checkpoint_ids, message_ids = await _write_turns(saver_env, steps=3)
     duration_id = await _append_duration_checkpoint(saver_env, thread_id)
 
-    # Shipping default (strict_pending_write_guard=True): the duration-only
-    # leaf owns no writes rows — on memory its ``writes`` entry is the phantom
-    # empty dict that ``_checkpoint_ids_with_writes`` does not count — so the
-    # default policy itself prunes it. This is the proof that the headline
-    # "enabled by default" E1 shape is reachable on every backend, not only
-    # after relaxing the guard.
+    # 航运默认 strict_pending_write_guard =
+    # True:只持续时间的叶子没有写行——在记忆上，它的
+    # ``writes`` 条目是 ``_checkpoint_ids_with_writes``
+    # 不计数的幽灵空地令，所以默认政策本身就把它推倒了。
+    # 这是证明"默认启用" E1 头条形状可以到达每个后端，而不仅仅是
+    # 放松了警卫后
     report = await enforce_thread_retention(saver_env.saver, thread_id)
 
     assert report.deleted_checkpoint_ids == [duration_id]
@@ -288,31 +288,31 @@ async def test_postgres_round_trip_shape_pruned_by_default(saver_env: _SaverEnv)
 
     def _pg_round_trip_meta(parent_meta: dict[str, Any]) -> dict[str, Any]:
         meta = dict(parent_meta or {})
-        meta.pop("writes", None)  # what get_serializable_checkpoint_metadata does on Postgres
+        meta.pop("writes", None)  # 邮递公司 get_serializable_checkpoint_metadata 的什么
         meta["source"] = "update"
         meta["run_durations"] = {"run-1": 7}
         meta["step"] = (meta["step"] + 1) if isinstance(meta.get("step"), int) else 1
         return meta
 
     def _leaf_config(parent_id: str) -> dict[str, Any]:
-        # aput needs the full configurable (namespace included) for the parent link.
+        # aput 需要父链接的完整可配置(包含名称空间).
         return {"configurable": {"thread_id": thread_id, "checkpoint_ns": "", "checkpoint_id": parent_id}}
 
-    # Control: one NEW channel version on an otherwise verbatim clone — a
-    # client ``update_state`` can produce this, the runtime writer cannot.
+    # 控制:一个 NEW 频道版本在原为逐字记录的克隆上——一个客户端
+    # ``update_state`` 可以产生这个，运行时写作机不能。
     control = copy.deepcopy(dict(head.checkpoint))
     control.update(_new_checkpoint_marker())
     control["channel_versions"] = dict(control["channel_versions"])
-    # A version value no real channel would carry; the classifier compares the
-    # frozenset of versions against the parent's, so any strictly-different
-    # set is what matters.
+    # 版本值没有真实的频道会携带。分类器将
+    # 版本被冻结的套件与母版本进行比较，
+    # 所以任何严格不同的套件都是关键所在。
     control["channel_versions"]["_control"] = "__control_version__"
     control_id = control["id"]
     control_meta = _pg_round_trip_meta(head.metadata)
     await saver_env.saver.aput(_leaf_config(head_id), control, control_meta, {})
 
-    # The Postgres round-trip shape on top: verbatim clone of the control
-    # (identical ``channel_versions``), marker popped from the metadata.
+    # 顶部的Postgres回转形状: 控制平面的逐字记录(同为
+    # ``channel_versions`` ),从元数据上出出标记。
     pg_leaf = copy.deepcopy(control)
     pg_leaf.update(_new_checkpoint_marker())
     pg_leaf_id = pg_leaf["id"]
@@ -505,7 +505,7 @@ async def test_chain_walk_tolerates_missing_ancestor_row() -> None:
         snapshot = await graph.aget_state(_config(thread_id))
         checkpoint_ids.append(snapshot.config["configurable"]["checkpoint_id"])
 
-    # Simulate a partially pruned thread: the middle resumable row is gone.
+    # 模拟部分被挤出会话:中可复用行已去。
     namespace = saver.storage[thread_id][""]
     assert checkpoint_ids[1] in namespace
     namespace.pop(checkpoint_ids[1], None)
@@ -513,8 +513,8 @@ async def test_chain_walk_tolerates_missing_ancestor_row() -> None:
     report = await enforce_thread_retention(saver, thread_id)
 
     assert report.protected_head_ids == {"": checkpoint_ids[-1]}
-    # The head is protected; the remaining off-chain node (the oldest turn) is
-    # a leaf sibling, which is not pruned unless opted in.
+    # 头被保护。所剩出链节点(最古老的转弯)是叶
+    # 子的同花鸟，除非被选择入会，否则不会被打出。
     assert report.deleted_checkpoint_ids == []
 
 
@@ -532,7 +532,7 @@ async def test_thread_lock_parameter_accepted(saver_env: _SaverEnv) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Policy validation and report shape
+# 政策验证和报告形式
 # ---------------------------------------------------------------------------
 
 
@@ -550,8 +550,8 @@ async def test_negative_max_delete_per_run_fails_closed_before_any_read(saver_en
     await graph.ainvoke({"messages": [fork_message]}, _config_thread(thread_id, checkpoint_ids[1]))
     duration_id = await _append_duration_checkpoint(saver_env, thread_id)
     before = await _listed_checkpoint_ids(saver_env, thread_id)
-    # Both leaves are prunable under this policy, so a widened batch would show
-    # up as deletions rather than as an empty report.
+    # 这两段叶子在此政策下都是可被穿透的，因此拓
+    # 宽的批次会以删除而非空出的报告的形式出现。
     assert {old_head_id, duration_id}.issubset(before)
 
     async def _no_store_access(*args: Any, **kwargs: Any) -> dict[str, int]:
@@ -824,7 +824,7 @@ async def test_admission_retention_bounds_storage_work_independently_of_history(
     head = await original_get(_config(thread_id))
     assert head is not None
     assert head.checkpoint["id"] == checkpoint_ids[-1]
-    # The parent retains all shared blobs, even though no blob GC ran.
+    # 父母保留所有共享的blobs, 即使没有blob GC 运行。
     materialized = await _build_graph(FullState, saver_env.saver).aget_state(_config(thread_id))
     assert len(materialized.values["messages"]) == steps
 
@@ -863,7 +863,7 @@ async def test_admission_retention_checks_only_a_proven_metadata_leaf(
         if shape == "changed-versions":
             versions["messages"] = "different-version"
         else:
-            # Equal sets of version values do not prove identical channel maps.
+            # 等同的版本值集不能证明频道地图完全相同。
             versions["renamed-messages"] = versions.pop("messages")
         await saver_env.saver.aput(head.parent_config, checkpoint, head.metadata, {})
     elif shape in {"missing-parent", "no-parent-link"}:
@@ -1066,7 +1066,7 @@ async def test_gateway_admission_retention_failure_isolated_from_scheduler_compl
 
 
 # ---------------------------------------------------------------------------
-# Namespaced (persistent subgraph) histories
+# 命名空间( 永久子图) 历史
 # ---------------------------------------------------------------------------
 
 

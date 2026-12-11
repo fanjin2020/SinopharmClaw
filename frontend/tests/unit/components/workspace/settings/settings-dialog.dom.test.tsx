@@ -44,8 +44,8 @@ afterEach(() => {
   rs.clearAllMocks();
 });
 
-// The deep-link bridge calls `openSettingsDialog(section)`, so
-// `defaultSection` is the section a `?settings=<section>` URL lands on.
+// 深通桥通电话 `openSettingsDialog(section)`,故
+// `defaultSection` 为a段 `?settings=<section>` URL 上岸。
 function mountDialog(section?: SettingsSection) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -73,8 +73,8 @@ test("an admin `?settings=users` deep link lands on user management", async () =
 });
 
 test("a static-website admin deep link keeps the Users entry but loads nothing", async () => {
-  // The nav splice keys on the role only, so the demo's nominal admin still
-  // sees the Users entry; the page-level mode gate is what stops the query.
+  // 仅角色上的导航相接键，因此演示人的名义管理员仍
+  // 然看到用户的入门。页面级模式门是停止查询的出门。
   rs.mocked(isStaticWebsiteOnly).mockReturnValue(true);
   mountDialog("users");
   expect(screen.getByRole("button", { name: "Users" })).toBeTruthy();

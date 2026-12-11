@@ -64,7 +64,7 @@ def model() -> ClaudeChatModel:
 
 
 # ---------------------------------------------------------------------------
-# Basic correctness
+# 基本正确性
 # ---------------------------------------------------------------------------
 
 
@@ -86,7 +86,7 @@ def test_last_tool_gets_cached_when_budget_allows(model):
         "tools": [{"name": "t1"}, {"name": "t2"}],
     }
     model._apply_prompt_caching(payload)
-    # With no system or messages the last tool should be cached.
+    # 如果没有系统或信件，最后的工具应该被缓存。
     assert payload["tools"][-1].get("cache_control") == {"type": "ephemeral"}
     assert "cache_control" not in payload["tools"][0]
 
@@ -114,7 +114,7 @@ def test_string_message_content_converted_and_cached(model):
 
 
 # ---------------------------------------------------------------------------
-# Budget enforcement (the core regression test for issue #2448)
+# 预算执行(问题的核心回归测试#2448)
 # ---------------------------------------------------------------------------
 
 
@@ -130,7 +130,7 @@ def test_never_exceeds_4_breakpoints_with_large_system(model):
 
 def test_never_exceeds_4_breakpoints_multi_turn_with_multi_block_messages(model):
     """Multi-turn conversation where each message has multiple content blocks."""
-    # 1 system block + 3 messages × 2 blocks + 1 tool = 8 candidates → must cap at 4
+    # 1个系统块+3个信息 × 2个站点+1个工具 = 8个候选人 + 必须在4个站点上限
     payload: dict = {
         "system": [{"type": "text", "text": "system prompt"}],
         "messages": [
@@ -204,21 +204,21 @@ def test_exactly_4_breakpoints_when_4_or_more_candidates(model):
 
 def test_breakpoints_placed_on_last_candidates(model):
     """Breakpoints should be on the *last* candidates, not the first."""
-    # 5 system blocks but budget = 4 → first system block should NOT be cached,
-    # last 4 (indices 1-4) should be.
+    # 5个系统块，但预算=4 + 第一个系统块 NOT
+    # 应被缓存，最后4个(指数1-4)应被缓存。
     payload: dict = {
         "system": [{"type": "text", "text": f"sys {i}"} for i in range(5)],
     }
     model._apply_prompt_caching(payload)
-    # First block is NOT in the last-4 window
+    # 第一个区块是 NOT 最后4个窗口
     assert "cache_control" not in payload["system"][0]
-    # Last 4 blocks ARE cached
+    # 最后4个区块 ARE 已缓存
     for i in range(1, 5):
         assert payload["system"][i].get("cache_control") == {"type": "ephemeral"}, f"block {i} should be cached"
 
 
 # ---------------------------------------------------------------------------
-# Edge cases
+# 边缘案件
 # ---------------------------------------------------------------------------
 
 
@@ -251,13 +251,13 @@ def test_old_messages_outside_cache_window_not_cached(model):
         ],
     }
     m._apply_prompt_caching(payload)
-    # Only the last message should be within the cache window
+    # 只有最后一条消息应该位于缓存窗口内
     assert "cache_control" not in payload["messages"][0]["content"][0]
     assert payload["messages"][1]["content"][0].get("cache_control") == {"type": "ephemeral"}
 
 
 # ---------------------------------------------------------------------------
-# Caller-owned blocks
+# 呼叫者拥有的区块
 # ---------------------------------------------------------------------------
 
 
@@ -329,8 +329,8 @@ def test_markers_already_in_the_request_are_replaced(model):
 
     model._apply_prompt_caching(payload)
 
-    # Candidates: the system block, the last three messages, the tool — the
-    # system block falls outside the last four.
+    # 候选:系统块，后三条信息，
+    # 工具——系统块倒出后四条外。
     assert _count_cache_control(payload) == 4
     assert [index for index, message in enumerate(payload["messages"]) if "cache_control" in message["content"][0]] == [2, 3, 4]
     assert "cache_control" not in payload["system"][0]

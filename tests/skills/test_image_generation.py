@@ -170,7 +170,7 @@ def test_minimax_extracts_json_prompt_field(monkeypatch, tmp_path):
     )
     img.generate_image(str(prompt_file), [], str(tmp_path / "o.jpg"), "16:9")
 
-    # Only the JSON `prompt` field reaches MiniMax — no other fields, no JSON syntax.
+    # 只有 JSON `prompt` 字段到达 MiniMax ——没有其他字段，没有 JSON 语法。
     assert captured["json"]["prompt"] == "a red barn at dawn"
     assert captured["json"]["prompt_optimizer"] is True
 

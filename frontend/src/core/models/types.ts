@@ -1,18 +1,18 @@
 export type ModelThinkingMode = "unsupported" | "optional" | "required";
 
 export interface ModelReasoningEffortCapabilities {
-  /** Accepted effort values in the provider's own vocabulary, in display order. */
+  /** 接受提供方自身词汇中的工作值，以显示顺序排列。 */
   values: string[];
-  /** Effort the Gateway applies when the caller does not choose one. */
+  /** 努力网关适用于打电话者不选择一个。 */
   default: string | null;
-  /** DeerFlow generic value (minimal/low/medium/high) -> provider value. */
+  /** DeerFlow 通用值(最小/低/中/高)-> 提供方。 */
   aliases: Record<string, string>;
 }
 
 /**
- * Normalized reasoning capability contract projected by `/api/models`
- * (issue #5073). Legacy profiles report `source: "legacy"` with the generic
- * effort vocabulary, which is what the UI used to assume from the booleans.
+ * 由 `/api/models` #5073预测的正常推理能
+ * 力合同。 遗留情况简介报告 `source: "legacy"`,
+ * 带有通用努力词汇，这是 UI 从布尔人那里假设的。
  */
 export interface ModelReasoningCapabilities {
   thinking: ModelThinkingMode;
@@ -27,9 +27,9 @@ export interface Model {
   model: string;
   display_name: string;
   description?: string | null;
-  /** @deprecated derived from `reasoning`; kept for older Gateways. */
+  /** @deprecated 来源于 `reasoning`;为网关老年保留。 */
   supports_thinking?: boolean;
-  /** @deprecated derived from `reasoning`; kept for older Gateways. */
+  /** @deprecated 来源于 `reasoning`;为网关老年保留。 */
   supports_reasoning_effort?: boolean;
   reasoning?: ModelReasoningCapabilities | null;
 }

@@ -41,9 +41,9 @@ def build_thread_workspace_roots(thread_id: str, *, user_id: str | None = None) 
 
 
 def _prepare_capture(thread_id: str, *, user_id: str | None, include_text: bool) -> tuple[list[WorkspaceRoot], Path | None]:
-    # Worker thread: resolving the sandbox roots hits the filesystem, and mkdtemp
-    # creates the text cache directory — both blocking IO that must stay off the
-    # event loop.
+    # 工人线程:解决沙箱根会打入文件系统，
+    # 而mkdtemp会创建文本缓存目录——
+    # 两者都屏蔽 IO,必须远离事件循环。
     roots = build_thread_workspace_roots(thread_id, user_id=user_id)
     text_cache_dir = Path(tempfile.mkdtemp(prefix="deerflow-workspace-changes-")) if include_text else None
     return roots, text_cache_dir
@@ -71,7 +71,7 @@ async def _reclaim_prepare_and_cleanup(prepare: asyncio.Future[tuple[list[Worksp
     try:
         _, orphaned = await prepare
     except Exception:
-        return  # prepare failed before creating a dir; nothing to reclaim
+        return  # 创建目录前的准备失败。 无要恢复的内容
     if orphaned is not None:
         await _remove_text_cache_dir(orphaned)
 
@@ -111,8 +111,8 @@ async def _drain_scan_and_cleanup(
         except Exception:
             break
 
-    # Cancellation remains the caller-visible outcome, but consume any late scan
-    # failure so the drained task cannot emit an un-retrieved exception warning.
+    # 取消仍然是呼叫器可见的结果，但消耗任何后期扫描
+    # 失败，因此被耗尽的任务不能发出未获取的例外警告。
     _consume_cancelled_scan_outcome(scan, thread_id=thread_id)
 
     cleanup = asyncio.create_task(_remove_text_cache_dir(text_cache_dir))
@@ -131,20 +131,20 @@ async def capture_workspace_snapshot(
     include_text: bool = True,
     extra_excluded_dir_names: frozenset[str] | None = None,
 ) -> WorkspaceSnapshot:
-    # `_prepare_capture` creates the text cache dir inside the worker, so the
-    # handoff must be cancellation-safe: if the run is cancelled after mkdtemp
-    # but before we receive the path, the shielded worker still finishes and we
-    # reclaim its result to remove the orphaned dir before re-raising.
+    # `_prepare_capture` 在工人内部创建
+    # 文本缓存目录，所以交接必须取消安全:如果在mkdtemp
+    # 之后取消跑跑，但在获得路径之前，被屏蔽的工人仍然完
+    # 成并重新恢复其结果，在重新提升之前去除被孤 dir.
     prepare = asyncio.ensure_future(asyncio.to_thread(_prepare_capture, thread_id, user_id=user_id, include_text=include_text))
     try:
         roots, text_cache_dir = await asyncio.shield(prepare)
     except asyncio.CancelledError:
-        # `prepare` is shielded, so it keeps running and may still create the dir
-        # after this cancel. Own the reclaim+remove in a task the caller cannot
-        # abandon: a repeat cancel can interrupt our await but not the task, so we
-        # drain repeated cancellation until cleanup finishes, then restore it. A
-        # second `shield()` on the await alone would let a re-cancel skip the
-        # reclaim and orphan the dir.
+        # `prepare` 被屏蔽，所以它会继续运行，并且可
+        # 能在此取消后仍然会创建目录。在调用者无法放弃的任务中
+        # 拥有回收+再移动:重复取消可以中断我们的等待，但不能
+        # 中断任务，所以我们排出重复取消，直到清理结束，然后恢
+        # 复它。 `shield()` 单凭等待，就让重赛跳过
+        # 以物配主，以物配主，以物配主,
         cleanup = asyncio.ensure_future(_reclaim_prepare_and_cleanup(prepare))
         while not cleanup.done():
             try:
@@ -166,18 +166,18 @@ async def capture_workspace_snapshot(
     try:
         return await asyncio.shield(scan)
     except asyncio.CancelledError:
-        # A metadata-only scan has no cache resource to protect. It still runs in
-        # the worker after caller cancellation, so retain ownership only long
-        # enough to consume/log its eventual outcome instead of delaying the
-        # cancellation until a full workspace scan finishes.
+        # 仅限元数据扫描没有缓存资源可以保护。 用户取
+        # 消后， 仍会在工人体内运行， 因此保留所有权
+        # 的时间只能足够长， 以消耗/记录其最终结果，
+        # 而不是将取消延迟到工作空间扫描完成后再进行。
         if text_cache_dir is None:
             scan.add_done_callback(partial(_consume_cancelled_scan_outcome, thread_id=thread_id))
             raise
 
-        # Text capture is different: the worker may still read/write the cache,
-        # so deleting it immediately would race the scan. Keep the cache alive
-        # until the worker drains, then remove it before propagating cancellation.
-        # Repeated cancellation must not abandon either phase.
+        # 文本抓取不同:工人可能仍然读出/写入缓存，
+        # 所以立即删除它会与扫描相竞争。在工人排水
+        # 之前，保留缓存，然后在宣传取消之前删除它。
+        # 重复取消不得放弃任何阶段。
         await _drain_scan_and_cleanup(scan, text_cache_dir, thread_id=thread_id)
         raise
     except Exception:

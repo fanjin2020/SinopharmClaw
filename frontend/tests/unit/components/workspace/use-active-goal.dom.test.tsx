@@ -64,7 +64,7 @@ describe("useActiveGoal", () => {
     act(() => result.current.setLocalGoal(GOAL, "set"));
     expect(result.current.hasGoal).toBe(true);
 
-    // The satisfied clear: values without the goal key, plus the record.
+    // 满意的清晰:没有目标键的价值观，加上记录。
     rerender({
       threadId: "thread-1",
       outcome: recordOf(GOAL),
@@ -112,7 +112,7 @@ describe("useActiveGoal", () => {
     const shown = { outcome: recordOf(GOAL), messages: [HUMAN, AI] };
     const status = renderGoal(shown);
     expect(status.result.current.goalOutcome).not.toBeNull();
-    // GET /goal answers goal: null while only the record exists.
+    // GET /goal 回答目标: null,而只有记录存在。
     act(() => status.result.current.setLocalGoal(null, "status"));
     expect(status.result.current.goalOutcome).toEqual(recordOf(GOAL));
 
@@ -161,7 +161,7 @@ describe("useActiveGoal", () => {
   });
 
   it("keeps a thread-value goal stored without timestamps", () => {
-    // POST /state stored it without created_at; the backend still locks edit.
+    // POST /state 所储存的没有 created_at;后端仍然会锁定编辑。
     const bare = { objective: GOAL.objective, status: "active" } as GoalState;
     const { result } = renderGoal({ goal: bare });
     expect(result.current.hasGoal).toBe(true);
@@ -174,7 +174,7 @@ describe("useActiveGoal", () => {
     act(() => result.current.setLocalGoal(bare, "status"));
     expect(result.current.activeGoal).toBe(bare);
 
-    // The satisfied clear: no goal key, plus the record.
+    // 满意的清晰:没有入球键，加上记录。
     rerender({
       threadId: "thread-1",
       outcome: recordOf(GOAL, { goal_created_at: "" }),

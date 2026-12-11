@@ -47,7 +47,7 @@ class SubagentTokenCollector(BaseCallbackHandler):
                     total_tk = input_tk + output_tk
                 if total_tk <= 0:
                     continue
-                # Prompt-cache hits (needed for cache-aware cost accounting)
+                # 快速缓存点击(缓存-意识到成本核算需要)
                 details = usage_dict.get("input_token_details") or {}
                 cache_read_tk = 0
                 if isinstance(details, Mapping):
@@ -55,9 +55,9 @@ class SubagentTokenCollector(BaseCallbackHandler):
                         cache_read_tk = max(int(details.get("cache_read") or 0), 0)
                     except (TypeError, ValueError):
                         cache_read_tk = 0
-                # Capture the model that actually produced this response so the
-                # parent journal can bucket tokens by real model rather than the
-                # lead agent's resolved model
+                # 抓取实际生成此响应的模型， 这
+                # 样母日记就可以用真实的模型而不
+                # 是铅智能体的解析模型来桶装符号
                 response_metadata = getattr(gen.message, "response_metadata", None) or {}
                 model_name: str | None = None
                 if isinstance(response_metadata, Mapping):
@@ -71,8 +71,8 @@ class SubagentTokenCollector(BaseCallbackHandler):
                     "output_tokens": output_tk,
                     "total_tokens": total_tk,
                 }
-                # Sparse, matching the journal's per-model buckets: the key is
-                # only present when the provider actually reported cache hits.
+                # Sparse,匹配日记的每个模型桶: 只
+                # 有在提供方实际报告缓存点击时，键才会出现。
                 if cache_read_tk > 0:
                     record["cache_read_tokens"] = cache_read_tk
                 self._records.append(record)

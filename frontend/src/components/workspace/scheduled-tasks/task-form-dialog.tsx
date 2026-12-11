@@ -64,9 +64,9 @@ export type TaskFormMode = "create" | "edit" | "duplicate";
 
 export type TaskFormRequest = {
   mode: TaskFormMode;
-  /** Source task for edit and duplicate. */
+  /** 用于编辑和复制的源任务。 */
   task?: ScheduledTask;
-  /** Field to focus when the dialog opens. */
+  /** 对话框打开时要聚焦的字段。 */
   focus?: "goal";
 };
 
@@ -78,7 +78,7 @@ export type TaskFormState = {
   stopCondition: string;
   goal: string;
   maxRuns: string;
-  /** datetime-local wall value in the schedule's timezone; "" = no end time. */
+  /** datetime-local 采用计划所在时区的当地时间。空字符串表示不限结束时间。 */
   endAtLocal: string;
   schedule: ScheduleValue;
   assistantId: string;
@@ -111,7 +111,7 @@ function scheduleOf(task: ScheduledTask): ScheduleValue {
   };
 }
 
-/** "Daily report (copy)" / "日报（副本）": a half-width suffix gets a space. */
+/** “Daily report (copy)” 和 “日报（副本）” 中，半角后缀前加入空格。 */
 export function copyTitle(title: string, suffix: string): string {
   return suffix.startsWith("(") ? `${title} ${suffix}` : `${title}${suffix}`;
 }
@@ -186,9 +186,9 @@ function sameSchedule(task: ScheduledTask, value: ScheduleValue): boolean {
     case "interval":
       return spec.every_seconds === next.every_seconds;
     case "cron": {
-      // The schedule input re-serializes a cron it shows as a preset
-      // ("0 09 * * 0,6" -> "0 9 * * 6,0"); compare that form, so an untouched
-      // schedule is never re-sent and never re-arms a finished task.
+      // 调度输入重排显示一个显示为预设的克龙 ("0 09 * *
+      // 0,6" - > "0 9 * * 6,0"); 比较
+      // 该表，因此一个未调整的调度从不重排，也从不重装完成的任务。
       const canonical = (cron: unknown) => {
         if (typeof cron !== "string") return "";
         const { preset, parts } = parseCron(cron);
@@ -212,8 +212,8 @@ export type FormValidation =
     };
 
 /**
- * `storedEndAt` is the source task's end time (edit and duplicate): kept
- * as is while the end-time field still shows it.
+ * `storedEndAt` 是源任务的结束时间(
+ * 编辑和重复):保持原样，而结束时间字段仍然显示。
  */
 export function validateForm(
   state: TaskFormState,
@@ -252,7 +252,7 @@ export function validateForm(
   return { ok: true, maxRuns, endAt };
 }
 
-/** Full create body (also used by Duplicate). */
+/** 完整的创建正文(也由再复制所使用). */
 export function createPayload(
   state: TaskFormState,
   valid: { maxRuns: number | null; endAt: string | null },
@@ -282,9 +282,9 @@ export function createPayload(
 }
 
 /**
- * PATCH body: only what changed. Clearing the goal, stop condition, run limit
- * or end time sends `null`; the schedule is sent (with its timezone) only
- * when it changed, so an untouched one-time instant is never re-submitted.
+ * PATCH 正体:只有改变的。 清除目标，停止条件，跑限
+ * 或结束时间发送 `null`; 时刻表只在改变时(带有时
+ * 区)发送，所以一个未更改的一次性瞬间永远不再被重新提交。
  */
 export function updatePayload(
   task: ScheduledTask,
@@ -319,8 +319,8 @@ export function updatePayload(
   if (valid.maxRuns !== (task.max_runs ?? null)) {
     updates.max_runs = valid.maxRuns;
   }
-  // The input has minute precision: an untouched end time with seconds must
-  // not count as a change.
+  // 输入有分量精度:一个未被触及
+  // 的有秒的结束时间不能算作变化。
   const minute = (iso: string) => Math.floor(Date.parse(iso) / 60_000);
   const endChanged =
     valid.endAt === null
@@ -343,7 +343,7 @@ export function TaskFormDialog({
 }: {
   request: TaskFormRequest | null;
   toolEnabled: boolean;
-  /** Server floor for interval schedules (`/api/features`). */
+  /** 间隔时间表的服务器层 `/api/features`. */
   minIntervalSeconds?: number;
   onOpenChange: (open: boolean) => void;
   onSaved?: (task: ScheduledTask, mode: TaskFormMode) => void;
@@ -423,7 +423,7 @@ function TaskForm({
   const updateTask = useUpdateScheduledTask(task?.id ?? "");
   const pending = createTask.isPending || updateTask.isPending;
   const reuse = state.contextMode === "reuse_thread";
-  // A duplicate or a new task has used no runs yet, whatever its source did.
+  // 重复或新任务尚未使用运行，无论来源如何。
   const used = editing ? (task.automatic_runs_used ?? 0) : 0;
   const showFrequentWarning =
     editing &&
@@ -468,8 +468,8 @@ function TaskForm({
     }
     setError(null);
     if (editing) {
-      // Edit sends the stop condition only while its field is shown; a hidden
-      // field is left untouched on the server.
+      // 编辑状态仅在显示其字段时发
+      // 送。服务器上未显示隐藏字段。
       const updates = updatePayload(task, state, valid, {
         includeStopCondition: toolEnabled,
       });
@@ -486,9 +486,9 @@ function TaskForm({
       });
       return;
     }
-    // Create and Duplicate always send it: a duplicate copies the source's
-    // stop condition even while the field is hidden (the run is then told
-    // the condition without being given the tool, spec 3.4).
+    // 创建和复制总是发送:即使隐藏字段(然后
+    // 在不给工具的情况下告诉该条件,spect
+    // 3.4),重复复制源的停止条件。
     createTask.mutate(createPayload(state, valid), {
       onSuccess: (created) => {
         toast.success(st.feedback.created);
@@ -517,7 +517,7 @@ function TaskForm({
           {st.form.instructionsHint}
         </DialogDescription>
       </DialogHeader>
-      {/* Not a <form>: the schedule input's toggle buttons have no type. */}
+      {/* 不是"形式": 调度输入的切换按钮没有类型。 */}
       <div className="flex min-w-0 flex-col gap-4">
         {mode === "create" && (
           <div
@@ -604,8 +604,8 @@ function TaskForm({
             ref={goalRef}
             rows={2}
             value={state.goal}
-            // In an existing chat a goal can't be saved; keep the field
-            // editable while it still holds text so the user can clear it.
+            // 在现有聊天中，无法保存目标。保留字段可
+            // 编辑，同时仍保留文本，以便用户能够清除。
             disabled={reuse && !state.goal}
             aria-describedby={`${id("goal")}-hint`}
             onChange={(event) => set("goal", event.target.value)}

@@ -39,7 +39,7 @@ def _copy_darwin_metadata(source: int, destination: int) -> None:
     if not acl:
         if ctypes.get_errno() != errno.ENOENT:
             raise _darwin_error()
-        # An empty source ACL must remove any grants inherited by staging.
+        # 空来源 ACL 必须取消通过集结而继承的任何赠款。
         acl = library.acl_init(0)
         if not acl:
             raise _darwin_error()
@@ -48,7 +48,7 @@ def _copy_darwin_metadata(source: int, destination: int) -> None:
             raise _darwin_error()
     finally:
         library.acl_free(acl)
-    # COPYFILE_XATTR only: do not copy old data or restore its modification time.
+    # COPYFILE_XATTR 仅:不复制旧数据或恢复其修改时间。
     if library.fcopyfile(source, destination, None, 1 << 2) != 0:
         raise _darwin_error()
 
@@ -58,7 +58,7 @@ def _copy_linux_metadata(source: int, destination: int) -> None:
         names = os.listxattr(source)
     except OSError as error:
         if error.errno == errno.ENOTSUP:
-            return  # Both files are on the same filesystem, without xattrs.
+            return  # 两个文件都在同一文件系统中，没有xatrs.
         raise
     if {"security.capability", "security.ima", "security.evm"}.intersection(names):
         raise OSError(errno.ENOTSUP, "Cannot safely transfer content-bound file privileges")

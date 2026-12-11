@@ -12,7 +12,7 @@ memory, MCP, and sandbox settings as the rest of DeerFlow.
 The TUI ships as an optional extra so the core harness install stays lean:
 
 ```bash
-uv pip install 'deerflow-harness[tui]'    # or: pip install textual
+uv pip install 'deerflow-harness[tui]'    # 或: pip 安装文字
 ```
 
 Launch modes:

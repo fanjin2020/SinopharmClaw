@@ -27,7 +27,7 @@ export function useNotification(): UseNotificationReturn {
   const lastNotificationTime = useRef<number | null>(null);
 
   useEffect(() => {
-    // Check if browser supports Notification API
+    // 检查浏览器是否支持通知 API
     if ("Notification" in window) {
       setIsSupported(true);
       setPermission(Notification.permission);
@@ -82,7 +82,7 @@ export function useNotification(): UseNotificationReturn {
 
       const notification = new Notification(title, options);
 
-      // Optional: Add event listeners
+      // 可选: 添加事件听众
       notification.onclick = () => {
         window.focus();
         notification.close();

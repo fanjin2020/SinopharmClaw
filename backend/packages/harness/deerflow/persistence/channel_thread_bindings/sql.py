@@ -38,7 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from deerflow.persistence.channel_thread_bindings.model import ChannelThreadBinding, ChannelThreadBindingRow
 
-#: Rows per ``INSERT`` statement during the import; keeps bind-parameter counts small on both dialects.
+#:导入时每行 ``INSERT`` 语句。保持绑定参数计数小于两种方言。
 IMPORT_BATCH_SIZE = 500
 
 _COLUMNS = (

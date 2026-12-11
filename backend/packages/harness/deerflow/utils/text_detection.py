@@ -10,14 +10,14 @@ def is_text_file_by_content(path: Path, sample_size: int = 8192) -> bool:
     try:
         with open(path, "rb") as f:
             chunk = f.read(sample_size)
-            # Text files shouldn't contain null bytes
+            # 文本文件不应包含 null 字节
             return b"\x00" not in chunk
     except Exception:
         return False
 
 
-# Exact matches include platform MIME aliases; the helper also treats every
-# ``+xml`` subtype as active content.
+# 精确匹配包括平台 MIME 的别名。帮助者还将
+# 每个 ``+xml`` 子类型都视为活性内容。
 ACTIVE_CONTENT_MIME_TYPES = {
     "text/html",
     "application/xhtml+xml",

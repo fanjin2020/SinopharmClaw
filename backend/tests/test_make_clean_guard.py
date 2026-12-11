@@ -36,9 +36,9 @@ def _checkout(tmp_path: Path) -> Path:
     (root / "scripts").mkdir(parents=True)
     shutil.copy2(REPO_ROOT / "Makefile", root / "Makefile")
     shutil.copy2(REPO_ROOT / "scripts" / "check-data-not-in-use.sh", root / "scripts" / "check-data-not-in-use.sh")
-    # Records each stop call and whether the data still existed at that point:
-    # the real serve.sh --stop also stops deer-flow-sandbox* containers, which
-    # bind-mount thread directories under backend/.deer-flow.
+    # 记录每一次停电，以及数据是否在那个时候仍然存在:
+    # 真实的 serve.sh --stop还停止了鹿-流
+    # -散*容器，后端/.鹿-流下装有活化-相接会话目录。
     (root / "scripts" / "serve.sh").write_text(
         '#!/usr/bin/env bash\nif [ -e backend/.deer-flow ]; then state=data-present; else state=data-gone; fi\necho "$* $state" >> stop-calls\n',
         encoding="utf-8",
@@ -94,7 +94,7 @@ def test_clean_refuses_while_the_gateway_container_runs(tmp_path: Path, names: s
     assert "deer-flow-gateway container is running" in result.stderr
     assert (root / "backend" / ".deer-flow" / "data" / "deerflow.db").exists()
     assert (root / "logs" / "gateway.log").exists()
-    # The guard runs before stop, which would stop the stack's sandboxes.
+    # 警卫在停车前就跑，这可以阻止堆积沙箱。
     assert not (root / "stop-calls").exists()
 
 
@@ -112,7 +112,7 @@ def test_clean_deletes_runtime_data_when_no_gateway_container_runs(tmp_path: Pat
     assert "Deleting local runtime data in backend/.deer-flow" in result.stdout
     assert not (root / "backend" / ".deer-flow").exists()
     assert not (root / "logs" / "gateway.log").exists()
-    # stop (and with it the sandbox-container cleanup) runs before the deletion.
+    # 停止(并随之而来是沙盒-容器清理)在删除前运行。
     assert (root / "stop-calls").read_text(encoding="utf-8").split() == ["--stop", "data-present"]
 
 

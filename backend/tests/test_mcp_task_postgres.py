@@ -100,9 +100,9 @@ async def test_postgres_task_create_serializes_with_thread_mutation(postgres_rep
         await asyncio.sleep(0.1)
         assert not mutation_task.done()
 
-        # PostgreSQL grants the mutation's earlier queued row-lock request
-        # before this later FOR SHARE request. The task therefore observes the
-        # committed delete/owner change rather than the pre-mutation row.
+        # 任务 PostgreSQL 在稍后 FOR SHARE
+        # 请求之前，就批准了突变器早先排队的行-锁请求。
+        # 因此，任务是观察承诺的删除/所有者更改而不是预移行。
         create_task = asyncio.create_task(
             _create_task(
                 task_repo,

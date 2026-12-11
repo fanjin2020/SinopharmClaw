@@ -1,9 +1,9 @@
 /**
- * The `schedule_task` tool result as the chat card reads it. The backend
- * capability returns `{action, display, task, ...}` (see
+ * 聊天卡读取的 `schedule_task` 工具结果，后端能力返回
+ * `{action, display, task,...}` (见)
  * `backend/app/gateway/scheduled_task_access.py` `_task_view`); LangChain
- * serializes that dict to JSON in the tool message. Only results that change
- * or show one task become a card; `list`, `note` and errors do not.
+ * 将命令序列化到 JSON 工具信息中。只有改变或显示一个任务
+ * 的结果才成为卡片。 `list`, `note` 和出错不会。
  */
 
 import { zonedLocalToUtcIso } from "./cron";
@@ -32,7 +32,7 @@ const CARD_ACTIONS: ReadonlySet<string> = new Set<ScheduleCardAction>([
   "delete",
 ]);
 
-/** The task projection the tool returns (`_task_view`); `delete` returns only id and title. */
+/** 任务预测工具返回 `_task_view`; `delete` 仅返回 id和标题。 */
 export type ScheduleToolTask = {
   id: string;
   title?: string | null;
@@ -40,14 +40,14 @@ export type ScheduleToolTask = {
   schedule_type?: ScheduledTask["schedule_type"];
   schedule_spec?: Record<string, unknown>;
   timezone?: string;
-  /** "2026-10-07 09:00 (Asia/Shanghai)"; model-facing, never rendered as is. */
+  /** "2026-10-07 09:00 (亚洲/上海)"; 模范化，从未被渲染过。 */
   next_run_local?: string | null;
   active_run_status?: ScheduledTaskActiveRunStatus | null;
   prompt?: string | null;
   stop_condition?: string | null;
   goal_objective?: string | null;
   max_runs?: number | null;
-  /** Same format as `next_run_local`. */
+  /** 格式与 `next_run_local` 相同。 */
   end_at_local?: string | null;
   automatic_runs_used?: number;
   context_mode?: ScheduledTask["context_mode"];
@@ -90,9 +90,9 @@ function contentText(content: unknown): string | null {
 }
 
 /**
- * Parse a `schedule_task` tool message's content into a card result, or null
- * for anything that is not a successful create/update/pause/resume/trial/delete
- * of one task (lists, notes, coded errors, legacy or unparsable text).
+ * 将 a `schedule_task` 工具消息的内容分析为卡结果，
+ * 或 null 对于任何未成功创建/更新/暂停/再使用/重置/trial/
+ * 删除一个任务(列表，注释，编码错误，遗留或无法解析的文本)的事务。
  */
 export function parseScheduleToolResult(
   content: unknown,
@@ -126,7 +126,7 @@ export function parseScheduleToolResult(
 
 const LOCAL_TIME = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) \(([^)]+)\)$/;
 
-/** "2026-10-07 09:00 (Asia/Shanghai)" → UTC ISO, or null. */
+/** "(2026-10-07-9:00 (亚洲/上海))" → UTC ISO,或 null. */
 export function localTimeToIso(
   value: string | null | undefined,
 ): string | null {
@@ -142,9 +142,9 @@ export function localTimeToIso(
 }
 
 /**
- * The tool's task snapshot shaped as a `ScheduledTask`, used as the card's
- * first paint until the live task loads. Fields the snapshot does not carry
- * (last run, last error, agent) are empty; the live fetch fills them.
+ * 工具的任务快照被形状为 a `ScheduledTask`,
+ * 用作卡片的第一幅画直到活任务负载。 Fields
+ * shapt不携带(上行，上行错误， 智能体) 空。活取补全。
  */
 export function snapshotToTask(snapshot: ScheduleToolTask): ScheduledTask {
   return {
@@ -163,7 +163,7 @@ export function snapshotToTask(snapshot: ScheduleToolTask): ScheduledTask {
     last_run_id: null,
     last_thread_id: null,
     last_error: null,
-    // Not in the snapshot; launched scheduled runs are the closest count.
+    // 不在快照中。 启动的预定运行是最接近的计数。
     run_count: snapshot.automatic_runs_used ?? 0,
     goal_objective: snapshot.goal_objective ?? null,
     max_runs: snapshot.max_runs ?? null,

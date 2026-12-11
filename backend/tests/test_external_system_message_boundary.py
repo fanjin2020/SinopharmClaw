@@ -63,8 +63,8 @@ async def test_rejected_system_never_reaches_checkpoint_or_model_on_followup(bou
     except HTTPException as error:
         assert error.status_code == 400
     else:
-        # On the unfixed revision this records the real model boundary, not a
-        # guess from output or checkpoint type. Report booleans, never history.
+        # 在未固定的修订版中， 记录的是真实的模型边界， 而不是
+        # 输出或检查点类型的猜测。 报告布林斯， 永远没有历史。
         state = await graph.aget_state(config)
         persisted = any(isinstance(m, SystemMessage) and m.content == MARKER for m in state.values["messages"])
         promoted = model.requests[-1][0].type == "system" and model.requests[-1][0].content == f"Server-owned instructions\n\n{MARKER}"

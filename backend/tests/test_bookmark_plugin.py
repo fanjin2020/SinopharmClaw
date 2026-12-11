@@ -39,7 +39,7 @@ async def test_save_search_rename_delete_are_owner_scoped_and_persisted(bookmark
     _, actions, reload_plugin = bookmarks
     payload = {"thread_id": "thread-1", "message_id": "answer-1", "label": "Release notes", "text": "ORCHID launches on Friday."}
     saved = await actions["save"](payload, user("alice"))
-    # Retrying save does not create duplicate bookmarks.
+    # 重试保存不会创建重复的书签。
     assert (await actions["save"](payload, user("alice")))["id"] == saved["id"]
     assert (await actions["search"]({"query": "orchid"}, user("alice")))["items"][0]["text"] == payload["text"]
     assert (await actions["search"]({"query": ""}, user("bob")))["items"] == []
@@ -64,7 +64,7 @@ async def test_concurrent_duplicate_save_and_payload_identity_rejection(bookmark
         await actions["save"]({**payload, "user_id": "bob"}, user("alice"))
     with pytest.raises(ValueError):
         await actions["save"]({**payload, "text": "x" * 12001}, user("alice"))
-    # Query is literal text, not SQL wildcard syntax.
+    # 查询为文字，不是 SQL 通配符语法。
     assert (await actions["search"]({"query": "%"}, user("alice")))["items"] == []
 
 

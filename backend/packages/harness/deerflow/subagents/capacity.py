@@ -43,13 +43,13 @@ class SubagentExecutionCapacity:
         self._waiters: deque[asyncio.Future[None]] = deque()
 
     def snapshot(self) -> SubagentCapacitySnapshot:
-        # snapshot() is read from non-loop threads (notably
-        # configure_subagent_execution_capacity), while the loop thread mutates
-        # the waiters deque under its own asyncio lock — iterating cross-thread
-        # can raise "deque mutated during iteration". ``len()`` reads the
-        # deque's size atomically instead. The raw length may count a waiter
-        # that just timed out but has not removed itself yet; that only makes
-        # the "capacity busy" answer more conservative, never less.
+        # shapt () 从非loop 会话(特别是
+        # configure_subagent_execution_capacity )
+        # 读取，而回转会话则在自己的 Ayncio 锁下变换服务员去克——
+        # 穿行的交叉行走可以提出"迭代时去克变异" ``len()``
+        # 读取deque 的大小取而代之的解剖。 生长可能算作服务员。
+        # 时间刚刚过去，但还没有去掉自己。 这使
+        # 得"容量繁忙"的回答更加保守，从不减少。
         return SubagentCapacitySnapshot(
             max_running=self._config.max_running,
             running=self._running,
@@ -80,9 +80,9 @@ class SubagentExecutionCapacity:
                 try:
                     self._waiters.remove(waiter)
                 except ValueError:
-                    # A release transferred the slot just as the timeout fired.
-                    # If the future completed, this caller owns that transfer and
-                    # must release it before reporting the timeout.
+                    # 一次发布会将时空点移出
+                    # 如果未来完成，这个呼叫者拥有
+                    # 该转移，必须在报告超时前发布。
                     if waiter.done() and not waiter.cancelled():
                         self._release_locked()
             if isinstance(exc, asyncio.CancelledError):
@@ -94,7 +94,7 @@ class SubagentExecutionCapacity:
             waiter = self._waiters.popleft()
             if waiter.done():
                 continue
-            # Transfer the existing slot; _running intentionally stays flat.
+            # 转移现有槽。 _running故意保持平地。
             waiter.set_result(None)
             return
         if self._running <= 0:
@@ -144,9 +144,9 @@ def configure_subagent_execution_capacity(config: SubagentRuntimeConfig) -> None
     global _config, _controller, _controller_loop
     candidate = config.model_copy(deep=True)
     with _state_lock:
-        # Gateway startup and embedded clients may initialize the same process.
-        # Treat installing the same frozen startup configuration as a no-op so
-        # those entry points cannot reset a live queue.
+        # 网关启动和嵌入客户端可能初始化了相同的过程。
+        # 将安装相同的被冻结的启动配置作为禁
+        # 用， 这样这些入口无法重设活的队列。
         if _config == candidate:
             return
         if _controller is not None:
@@ -170,10 +170,10 @@ def get_subagent_execution_capacity() -> SubagentExecutionCapacity:
             snapshot = _controller.snapshot()
             if snapshot.running or snapshot.queued:
                 raise RuntimeError("Native subagent capacity cannot move event loops while executions are active")
-            # Direct async consumers (notably embedded callers and tests) may
-            # legitimately use a new event loop after the previous idle loop
-            # has closed. Rebind only while completely idle; production sync
-            # and background paths still share the persistent isolated loop.
+            # 直接的同位素消费者(特别是嵌入式呼叫器和
+            # 测试)在之前的闲置循环关闭后可以合法使用
+            # 新事件循环。只在完全闲置时重新进行复选。生
+            # 产同步和背景路径仍然共享持续的孤立循环。
             _controller = SubagentExecutionCapacity(_config)
             _controller_loop = loop
         return _controller

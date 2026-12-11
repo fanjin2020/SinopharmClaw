@@ -75,8 +75,8 @@ def _poll_video_task(host: str, auth: str, task_id: str, max_attempts: int = 120
         if status == "Fail":
             base = payload.get("base_resp") or {}
             raise Exception(f"MiniMax video task {task_id} failed: {base.get('status_code')} {base.get('status_msg')}")
-        # Surface query-level errors (bad task_id, auth) that arrive as a non-zero
-        # base_resp without a terminal status, then keep polling.
+        # 表面查询级别错误(bad task_id, auth),在没
+        # 有终点站状态下以非零 base_resp 到达，然后保留投票。
         _check_base_resp(payload)
         time.sleep(interval)
     raise Exception(f"MiniMax video task {task_id} timed out after {max_attempts} polls")
@@ -106,7 +106,7 @@ def _poll_gemini_operation(api_key: str, operation_name: str, max_attempts: int 
         video_response = (payload.get("response") or {}).get("generateVideoResponse") or {}
         samples = video_response.get("generatedSamples") or []
         if not samples:
-            # A filtered prompt finishes successfully without any sample.
+            # 过滤的快取成功完成， 没有任何样本。
             reasons = "; ".join(video_response.get("raiMediaFilteredReasons") or [])
             detail = f": {reasons}" if reasons else ""
             raise Exception(f"Gemini video operation {operation_name} returned no generated sample{detail}")
@@ -213,7 +213,7 @@ def generate_video(
         prompt = f.read()
     provider = _resolve_provider("VIDEO_GENERATION_PROVIDER", "gemini", bool(os.getenv("GEMINI_API_KEY")))
     if provider == "minimax":
-        # MiniMax video uses resolution/duration, not aspect_ratio; aspect_ratio ignored.
+        # MiniMax 视频使用分辨率/长度，而不是 aspect_ratio; aspect_ratio 被忽略。
         return _generate_video_minimax(prompt, reference_images, output_file)
     if provider in ("gemini", "google"):
         return _generate_video_gemini(prompt, reference_images, output_file, aspect_ratio)

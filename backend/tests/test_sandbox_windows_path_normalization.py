@@ -9,7 +9,7 @@ from unittest.mock import patch
 from deerflow.sandbox.local.local_sandbox import LocalSandbox, PathMapping
 from deerflow.sandbox.tools import replace_virtual_paths_in_command
 
-# Windows-style thread data with backslash paths
+# Windows-tyle 会话有反斜路径的数据
 _WIN_THREAD_DATA = {
     "workspace_path": r"C:\Users\admin\deer-flow\backend\.deer-flow\users\user1\threads\t1\user-data\workspace",
     "uploads_path": r"C:\Users\admin\deer-flow\backend\.deer-flow\users\user1\threads\t1\user-data\uploads",

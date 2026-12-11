@@ -38,9 +38,9 @@ class SkillsConfig(BaseModel):
     @field_validator("container_path")
     @classmethod
     def _normalize_container_path(cls, value: str) -> str:
-        # _is_skills_path() compares the configured prefix as-is, so a
-        # trailing slash would make every gated skills access fail with a
-        # confusing PermissionError; share the mounts' normalization.
+        # _is_skills_path()将所配置的前缀作正
+        # 时比较，因此后缀的斜线会使每个入门技能访问都以混乱
+        # PermissionError;共享山体的正常化。
         return normalize_container_path(value)
 
     deferred_discovery: bool = Field(
@@ -62,7 +62,7 @@ class SkillsConfig(BaseModel):
         can still surface a stable "no skills" location without raising.
         """
         if self.path:
-            # Use configured path (can be absolute or relative to project root)
+            # 使用配置路径( 可以是绝对的， 也可以相对项目根)
             return resolve_path(self.path)
         if env_path := os.getenv("DEER_FLOW_SKILLS_PATH"):
             return resolve_path(env_path)

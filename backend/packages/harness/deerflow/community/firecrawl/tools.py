@@ -101,15 +101,15 @@ async def web_search_tool(query: str) -> str:
     """
     client: AsyncFirecrawlApp | None = None
     try:
-        # Config resolution stats and hashes the config files; keep it off the
-        # event loop, and build the client from the same read.
+        # 配置分辨率 stats并散开配置文件。 使其
+        # 不包含事件循环， 并从同一读取的构建客户端。
         cfg = await asyncio.to_thread(_get_tool_config_extra, "web_search")
         max_results = coerce_max_results(cfg.get("max_results", DEFAULT_MAX_RESULTS), provider="Firecrawl", logger=logger)
 
         client = _get_firecrawl_client("web_search", cfg=cfg)
         result = await client.search(query, limit=max_results)
 
-        # result.web contains list of SearchResultWeb objects
+        # result.web 包含 SearchResultWeb 天体列表
         web_results = result.web or []
         normalized_results = [
             {
@@ -141,7 +141,7 @@ async def web_fetch_tool(url: str) -> str:
     """
     client: AsyncFirecrawlApp | None = None
     try:
-        # Config resolution stats and hashes the config files; keep it off the event loop.
+        # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
         cfg = await asyncio.to_thread(_get_tool_config_extra, "web_fetch")
         allow_private_addresses = _coerce_bool(cfg.get("allow_private_addresses"), False)
         url_error = await asyncio.to_thread(validate_public_http_url, url, allow_private_addresses=allow_private_addresses)

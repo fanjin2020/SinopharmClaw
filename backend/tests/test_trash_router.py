@@ -197,9 +197,9 @@ class TestTrashListing:
         assert entry["name"] == "a.txt"
         assert entry["trashed_at"]
         assert entry["trash_origin"] == {"project_id": project["id"], "project_name": "Roadmap"}
-        # Trashed rows stay invisible to the shelf.
+        # 被打倒的行在货架上是隐形的
         assert client.get(f"/api/projects/{project['id']}/documents").json()["total"] == 0
-        # Foreign users see none of it.
+        # 外用者不见。
         assert client.get("/api/trash/documents", headers=_as_user("user-b")).json()["total"] == 0
 
     def test_project_delete_moves_shelf_into_the_same_trash_listing(self, tmp_path):
@@ -361,7 +361,7 @@ class TestRestore:
 
         assert client.post(f"/api/trash/documents/{doc_gone['id']}/restore").status_code == 404
         assert client.post(f"/api/trash/documents/{doc_arch['id']}/restore").status_code == 404
-        # Explicit valid target still restores them.
+        # 明确有效的目标仍然能恢复它们。
         target = _create_project(client, name="T")
         assert client.post(f"/api/trash/documents/{doc_gone['id']}/restore", json={"project_id": target["id"]}).status_code == 200
 
@@ -379,7 +379,7 @@ class TestRestore:
         assert client.post(f"/api/trash/documents/{doc['id']}/restore", json={"project_id": foreign["id"]}).status_code == 404
         assert client.post(f"/api/trash/documents/{doc['id']}/restore", json={"project_id": archived["id"]}).status_code == 404
         assert client.post(f"/api/trash/documents/{doc['id']}/restore", json={"project_id": "missing"}).status_code == 404
-        # Still trashed after every failed attempt.
+        # 每次失败后仍被丢弃
         assert client.get("/api/trash/documents").json()["total"] == 1
 
     def test_restore_of_missing_or_foreign_document_is_404(self, tmp_path):
@@ -425,7 +425,7 @@ class TestPurge:
         assert _get_row(app, doc["id"]) is None
         assert not original.exists()
         assert client.get("/api/trash/documents").json()["total"] == 0
-        # Second purge: the row is gone — fail-closed 404.
+        # 二清:行已去——倒闭404.
         assert client.post(f"/api/trash/documents/{doc['id']}/purge").status_code == 404
 
     def test_purge_rejects_active_foreign_and_missing_documents(self, tmp_path):
@@ -440,7 +440,7 @@ class TestPurge:
         doc = _upload(client, project["id"], "b.txt", b"b")
         _trash(client, project["id"], doc["id"])
         assert client.post(f"/api/trash/documents/{doc['id']}/purge", headers=_as_user("user-b")).status_code == 404
-        # Untouched by all of it.
+        # 被所有的东西都触倒了
         assert client.get("/api/trash/documents").json()["total"] == 1
 
     def test_purge_file_failure_is_500_retryable_and_keeps_row(self, tmp_path, monkeypatch):
@@ -487,7 +487,7 @@ class TestPurge:
         assert _get_row(app, fresh["id"]) is None
         assert _get_row(app, old["id"]) is None
         assert not fresh_path.exists()
-        # Only the trash emptied: the shelf keeps its active row and bytes.
+        # 只有垃圾被清空: 托盘保留活的行和字节。
         shelf = client.get(f"/api/projects/{project['id']}/documents").json()
         assert [entry["id"] for entry in shelf["documents"]] == [kept["id"]]
 

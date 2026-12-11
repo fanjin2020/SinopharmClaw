@@ -24,9 +24,9 @@ from deerflow.persistence.base import Base
 
 @pytest.fixture()
 def store(tmp_path):
-    # Unique file per test → the store's per-URL engine cache never collides.
+    # 每测试一个独特的文件 —— 商店的每- URL 引擎缓存从不相撞。
     url = f"sqlite:///{tmp_path}/agents.db"
-    create_engine(url)  # touch the file
+    create_engine(url)  # 触摸文件
     engine = create_engine(url)
     Base.metadata.create_all(engine, tables=[AgentRow.__table__])
     engine.dispose()
@@ -56,8 +56,8 @@ def test_display_name_is_config_data_not_storage_identity(store):
 
 def test_name_is_stored_lowercase_and_excluded_from_document(store):
     store.create("Mixed", {"name": "Mixed", "description": "d"}, "s", user_id="u1")
-    # Stored lowercase (matches the on-disk layout), and the JSON document does
-    # not duplicate the name column.
+    # 存储的小写(匹配了上盘布局),
+    # 而 JSON 文档不重复名称列。
     with store._Session() as session:
         row = session.query(AgentRow).one()
     assert row.name == "mixed"
@@ -66,7 +66,7 @@ def test_name_is_stored_lowercase_and_excluded_from_document(store):
 
 
 def test_get_missing_raises_file_not_found(store):
-    # The historical contract routers/tools rely on for a 404 / "does not exist".
+    # 历史的合同路由器/工具依赖的是一个404 /"不存在".
     with pytest.raises(FileNotFoundError):
         store.get("nope", user_id="u1")
     assert store.get_soul("nope", user_id="u1") is None
@@ -80,16 +80,16 @@ def test_create_duplicate_raises_agent_exists(store):
 
 
 def test_update_is_upsert_and_partial(store):
-    # Upsert: update on a missing agent creates it.
+    # Upsert: 缺少智能体的更新创建了它。
     store.update("a", {"name": "a", "description": "first"}, "soul1", user_id="u1")
     assert store.get("a", user_id="u1").description == "first"
 
-    # config=None leaves config untouched, only soul changes.
+    # 相接= None 留下相接未受触动，只有灵魂会改变。
     store.update("a", None, "soul2", user_id="u1")
     assert store.get("a", user_id="u1").description == "first"
     assert store.get_soul("a", user_id="u1") == "soul2"
 
-    # soul=None leaves soul untouched, only config changes.
+    # 灵魂= None 使灵魂不受影响，只有相貌变化。
     store.update("a", {"name": "a", "description": "second"}, None, user_id="u1")
     assert store.get("a", user_id="u1").description == "second"
     assert store.get_soul("a", user_id="u1") == "soul2"
@@ -106,16 +106,16 @@ def test_update_insert_race_recovers_via_upsert(store):
     already-committed winner, forcing the ``IntegrityError`` recovery path.
     """
     store.create("a", {"name": "a", "description": "winner"}, "winner-soul", user_id="u1")
-    real_row = store._row  # bound method captured before patching
+    real_row = store._row  # 补丁前捕获的绑定方法
     seen = {"n": 0}
 
     def racing_row(session, name, user_id):
         seen["n"] += 1
-        # First call is the pre-insert probe: pretend the winner isn't there yet.
+        # 首通电话是"插入前"探测器:假装胜利者还没有到场。
         return None if seen["n"] == 1 else real_row(session, name, user_id)
 
     with mock.patch.object(store, "_row", side_effect=racing_row):
-        # Must not raise: the loser recovers into a true upsert (last write wins).
+        # 不得提高:输家恢复到 true 上升(最后写成胜出).
         store.update("a", {"name": "a", "description": "loser"}, "loser-soul", user_id="u1")
 
     assert store.get("a", user_id="u1").description == "loser"
@@ -128,7 +128,7 @@ def test_list_and_list_all(store):
     store.create("c-agent", {"name": "c-agent"}, "s", user_id="u2")
 
     u1 = store.list(user_id="u1")
-    assert [c.name for c in u1] == ["a-agent", "b-agent"]  # sorted by name
+    assert [c.name for c in u1] == ["a-agent", "b-agent"]  # 按名称排序
     assert store.list(user_id="u2") == store.list(user_id="u2")
     assert [c.name for c in store.list(user_id="u2")] == ["c-agent"]
 
@@ -142,7 +142,7 @@ def test_list_and_list_all(store):
 
 def test_user_isolation(store):
     store.create("shared-name", {"name": "shared-name", "description": "u1's"}, "s1", user_id="u1")
-    # Same name under a different user is a distinct agent (no conflict).
+    # 不同用户下的同名是相异的智能体(没有冲突).
     store.create("shared-name", {"name": "shared-name", "description": "u2's"}, "s2", user_id="u2")
 
     assert store.get("shared-name", user_id="u1").description == "u1's"
@@ -165,7 +165,7 @@ def test_signature_changes_on_mutation(store):
     after_create = store.signature()
     assert after_create != empty
 
-    # A no-op read does not change the token.
+    # 不可读读不会改变符号。
     assert store.signature() == after_create
 
     store.update("x", {"name": "x", "description": "changed"}, None, user_id="u1")
@@ -203,10 +203,10 @@ def test_signature_changes_when_update_reuses_timestamp(store, monkeypatch):
 
 
 def test_sync_engine_mirrors_async_pragmas(tmp_path):
-    # The db backend's sync engine must set the same per-connection SQLite PRAGMAs
-    # the async engine does (persistence/engine.py), not leave synchronous=FULL
-    # and pysqlite's default 5s busy_timeout. WAL is persistent on the file;
-    # synchronous / busy_timeout are per-connection and must be re-applied here.
+    # db后端同步引擎必须设置相同的每相接 SQLite PRAGMAs ASync引
+    # 擎所完成(持久性/ engine.py ),不留同步= FULL 和pysqlite
+    # 默认为5s busy_timeout. WAL 的相接状态在文件中是持续的。.
+    # 同步 / busy_timeout 的每条连接，必须在此重新应用。
     from sqlalchemy import text
 
     from deerflow.persistence.agents.sql import _get_sessionmaker
@@ -224,8 +224,8 @@ def test_sync_engine_mirrors_async_pragmas(tmp_path):
 
 
 def test_engine_cache_is_reused_per_url(tmp_path):
-    # Two stores on the same URL share one cached engine (the lock-guarded
-    # double-checked cache), so we never build duplicate engines/pools.
+    # 同为 URL 的两家商店共用一款缓存引擎(锁护
+    # 双检查缓存),因此我们从未建造过重复的引擎/池。
     from deerflow.persistence.agents.sql import _get_sessionmaker
 
     url = f"sqlite:///{tmp_path}/reuse.db"
@@ -235,10 +235,10 @@ def test_engine_cache_is_reused_per_url(tmp_path):
 
 
 def test_delete_preserves_memory_only_dir_when_no_row(store, tmp_path, monkeypatch):
-    # #4279 invariant carried into the db backend: with no agent row, a bare
-    # on-disk directory holds only memory/facts data (config lives in the row in
-    # db mode), so delete must preserve it and report "not-custom-agent" instead
-    # of rmtree-ing a user's memory.
+    # #4279 被带入db后端的不常数:有没有智能体
+    # 行),光碟上目录只持有内存/事实数据(以db模式
+    # 在行中配置活活口),所以删除必须保存并报告"非客
+    # 户代理",而不是Rmtree-ing用户的记忆。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     from deerflow.config import paths as paths_module
 
@@ -256,8 +256,8 @@ def test_delete_preserves_memory_only_dir_when_no_row(store, tmp_path, monkeypat
 
 
 def test_delete_removes_memory_dir_when_row_exists(store, tmp_path, monkeypatch):
-    # The complement: when the agent row exists, its co-located on-disk memory is
-    # cleaned along with the row.
+    # 补:当智能体行存在时，其同
+    # 地盘上记忆与行一起被清理。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     from deerflow.config import paths as paths_module
 

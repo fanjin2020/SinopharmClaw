@@ -543,7 +543,7 @@ test("renaming an Agent preserves concurrently updated plugin and skill selectio
   await page.getByTitle("Agent settings", { exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Display name")).toHaveValue("Analyst");
-  // Another editor saves capability selections after this dialog has opened.
+  // 另外一个编辑器在此对话框打开后保存能力选择。
   saved = { ...saved, mcp_plugins: ["new-plugin"], skills: ["new-skill"] };
   await dialog.getByLabel("Display name").fill("Renamed analyst");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();

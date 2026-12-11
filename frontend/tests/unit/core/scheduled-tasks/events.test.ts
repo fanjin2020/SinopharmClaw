@@ -53,7 +53,7 @@ function event(overrides: Partial<ScheduledTaskEvent>): ScheduledTaskEvent {
   };
 }
 
-/** One example per lifecycle reason (and the variants the copy distinguishes). */
+/** 每个生命周期原因(以及该副本的变体)都有一个例子。 */
 const CASES: Array<[string, Partial<ScheduledTaskEvent>]> = [
   ["stopped with condition", { stop_condition: "all items are ticked" }],
   ["stopped without condition", {}],
@@ -177,7 +177,7 @@ describe("describeTaskEvent", () => {
         zhCN,
       )!.text,
     ).toBe("Check the release checklist 已结束：5 次运行已全部完成。");
-    // A cap of one is not "all 1 runs".
+    // 盖一不是"所有1跑".
     const one = event({
       event: "task_finished",
       reason_code: "max_runs",
@@ -235,7 +235,7 @@ describe("describeTaskEvent", () => {
       zhCN,
     )!;
     expect(finishedUnmet.suffix).toBe("最后一次运行未达成目标。");
-    // "Interrupted" is said on stopped lines only.
+    // "中断"只在被停行的线路上被说出。
     expect(
       describeTaskEvent(
         event({
@@ -365,7 +365,7 @@ function group(type: string, ...messages: Message[]): Group {
   return { type, messages };
 }
 
-// Turn 1: human (run-1) → processing → assistant; turn 2: human (run-2) → assistant.
+// 转一:人(跑一) + 处理 → 助手。转二:人(跑二) → 助手。
 const GROUPS: Group[] = [
   group("human", message("human", "run-1")),
   group("assistant:processing", message("ai", "run-1")),

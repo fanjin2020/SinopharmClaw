@@ -279,7 +279,7 @@ def test_polling_finalizes_async_generators_when_resource_cleanup_fails(monkeypa
             channel._tg_loop.call_soon_threadsafe(channel._tg_loop.stop)
             thread.join(timeout=5)
         assert not thread.is_alive(), "test must not leave a Telegram worker"
-        # RED must not leak the generator; assertions above precede fallback cleanup.
+        # RED 不得泄露发电机。上述说法在清理前回退不得泄露。
         for generator in generators:
             asyncio.run(generator.aclose())
 

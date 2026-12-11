@@ -1,11 +1,11 @@
 /**
- * Format a context-usage percentage for display.
+ * 格式化显示的上下文使用百分比。
  *
- * Returns `null` when the percentage is unknown so callers can choose to
- * hide the indicator entirely rather than render a placeholder.
+ * 当百分比未知时返回 `null`,因此，呼叫
+ * 者可以选择完全隐藏该指标，而不是使一个占位符。
  *
- * Whole-number percentages are rendered without a decimal point; otherwise
- * a single decimal place is shown to stay readable at high resolution
+ * 整数百分比在不小数点的情况下实现。否
+ * 则显示一个小数点的位数，以高分辨率读取
  * (e.g. ``35.4%``).
  */
 export function formatContextUsagePercentage(

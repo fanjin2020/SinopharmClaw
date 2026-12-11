@@ -20,11 +20,11 @@ import pytest
 from deerflow.integrations import lark_broker
 from deerflow.integrations.lark_broker import BrokerConfig, run_lark_cli, serve
 
-# Several tests execute the broker's POSIX artifacts directly: the fake
-# ``lark-cli`` binary, the shim, and the launcher are ``#!`` scripts (the real
-# ones target POSIX sandbox images), and Windows CreateProcess cannot execute a
-# shebang script (WinError 193 / ENOEXEC). CI runs on Linux and keeps the
-# coverage; Windows dev hosts skip these instead of hard-failing.
+# 几个测试执行经纪人的 POSIX 直接的产物: 假的 ``lark-cli``
+# 二进制，闪电和发射装置是 ``#!`` 脚本( 真正的目标) POSIX 沙
+# 箱图像),和 Windows CreateProcess 无法执行 shebang
+# 脚本( Q)WinError 193 / ENOEXEC). CI 运行在
+# Linux 上并保持覆盖。 Windows dev 主机跳过这些而不是硬盘。
 _skip_windows = pytest.mark.skipif(
     os.name == "nt",
     reason="spawns '#!' scripts (fake lark-cli / shim / launcher) that only a POSIX host can execute",
@@ -68,7 +68,7 @@ def _config(tmp_path: Path, port: int = 0) -> BrokerConfig:
     )
 
 
-# ── run_lark_cli (in-process, no server) ───────────────────────────────────
+# ── run_lark_cli (正在处理，没有服务器) QQ
 
 
 @_skip_windows
@@ -80,7 +80,7 @@ def test_run_lark_cli_forwards_argv_stdin_and_credential_env(tmp_path: Path) -> 
     payload = json.loads(result.stdout.decode())
     assert payload["argv"] == ["auth", "status", "--json"]
     assert payload["stdin"] == "piped-input"
-    # The broker, not the caller, owns the credential paths.
+    # 经纪人，而不是打电话的人，拥有证书之路。
     assert payload["config_dir"] == "/broker/only/config"
     assert payload["data_dir"] == "/broker/only/data"
     assert result.stderr == b"ERR:auth status --json\n"
@@ -94,8 +94,8 @@ def test_run_lark_cli_propagates_exit_code(tmp_path: Path) -> None:
 
 @_skip_windows
 def test_run_lark_cli_never_shell_interprets_args(tmp_path: Path) -> None:
-    # A shell metacharacter must reach the binary as one literal arg, not run a
-    # second command (shell=False, argv list).
+    # 外壳元化器必须作为一字形的正格到达二进制，而不能运行二字
+    # 形命令(shell= False,argv list).
     result = run_lark_cli(_config(tmp_path), ["value; touch /tmp/pwned"], b"")
     payload = json.loads(result.stdout.decode())
     assert payload["argv"] == ["value; touch /tmp/pwned"]
@@ -108,7 +108,7 @@ def test_run_lark_cli_missing_binary_returns_127(tmp_path: Path) -> None:
     assert result.exit_code == 127
 
 
-# ── HTTP server ────────────────────────────────────────────────────────────
+# QQ HTTP 服务器 QQ
 
 
 @pytest.fixture
@@ -185,8 +185,8 @@ def test_exec_endpoint_logs_never_include_argument_values(broker_server, caplog,
 @_skip_windows
 def test_exec_endpoint_ignores_client_supplied_credential_paths(broker_server) -> None:
     host, port = broker_server
-    # Even if a malicious client tries to smuggle env-like args, the broker sets
-    # the credential dirs itself; the stub reports the broker-owned values.
+    # 即使恶意客户试图走私类似嵌入的齿轮，经纪人也会
+    # 自行设定证书的齿轮。齿轮会报告经纪人拥有的值。
     status, body = _post_exec(host, port, {"args": ["whoami"]})
     assert status == 200
     payload = json.loads(base64.b64decode(body["stdout_b64"]).decode())
@@ -221,7 +221,7 @@ def test_exec_endpoint_returns_500_json_on_unexpected_error(broker_server, monke
     assert body["error"]
 
 
-# ── Shim script ─────────────────────────────────────────────────────────────
+# Shim 脚本
 
 
 @_skip_windows
@@ -250,7 +250,7 @@ def test_shim_fails_loudly_when_broker_unreachable(tmp_path: Path) -> None:
         [sys.executable, str(shim), "auth", "status"],
         input=b"",
         capture_output=True,
-        # Nothing is listening here.
+        # 这儿什么也没有听
         env={**os.environ, lark_broker.LARK_BROKER_URL_ENV: "http://127.0.0.1:1"},
         timeout=30,
     )
@@ -268,7 +268,7 @@ def test_shim_terminal_stdin_needs_no_command_wrapper(broker_server, tmp_path: P
     shim.write_text(lark_broker.LARK_CLI_BROKER_SHIM_SCRIPT, encoding="utf-8")
     master, slave = pty.openpty()
     try:
-        # Keep the terminal open throughout execution: there is no EOF to read.
+        # 整个执行过程中保持终端开放:没有 EOF 可读。
         completed = subprocess.run(
             [sys.executable, str(shim), "auth", "status"],
             stdin=slave,
@@ -295,7 +295,7 @@ def test_shim_open_pipe_stdin_fails_without_executing(broker_server, tmp_path: P
 
     proc = subprocess.Popen(
         [sys.executable, str(shim), "auth", "status"],
-        stdin=subprocess.PIPE,  # held open by the parent, never written: no EOF ever arrives
+        stdin=subprocess.PIPE,  # 由家长公开，从未写过: 否 EOF 从未到来
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env={
@@ -305,7 +305,7 @@ def test_shim_open_pipe_stdin_fails_without_executing(broker_server, tmp_path: P
         },
     )
     try:
-        # Do not use communicate(): it would close stdin and mask the bug.
+        # 不要使用通讯( ): 它会关闭 stdin 并遮住错误。
         proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
         proc.kill()
@@ -359,7 +359,7 @@ def test_shim_drip_fed_stdin_round_trips(broker_server, tmp_path: Path) -> None:
         for piece in (b"streamed", b"-", b"input"):
             proc.stdin.write(piece)
             proc.stdin.flush()
-            time.sleep(0.3)  # each pause stays below the default tail window
+            time.sleep(0.3)  # 每个暂停都停留在默认尾端窗口下方
         proc.stdin.close()
         proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
@@ -398,7 +398,7 @@ def test_shim_idle_stdin_fails_without_executing_partial_input(broker_server, tm
     proc.stdin.write(b"first-chunk")
     proc.stdin.flush()
     try:
-        # The producer never writes again and never closes: the tail window fires.
+        # 制作人再不写作也不再关:尾窗起火。
         proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
         proc.kill()
@@ -494,8 +494,8 @@ def test_install_shim_writes_runtime_layout(tmp_path: Path) -> None:
     assert Path(launcher) == dest / "bin" / "lark-cli"
     launcher_text = (dest / "bin" / "lark-cli").read_text(encoding="utf-8")
     assert launcher_text.startswith("#!/bin/sh")
-    # The shim body's absolute path is baked into the launcher (not derived from
-    # $0, which is the bare command name when run off PATH).
+    # shim body的绝对路径被烤入发射装置(不是
+    # 从$0中衍生出，而0是跑出时的光命令名 PATH.
     shim_body = dest / "bin" / lark_broker.LARK_CLI_BROKER_SHIM_FILENAME
     assert str(shim_body) in launcher_text
     assert lark_broker._LARK_CLI_BROKER_SHIM_PATH_PLACEHOLDER not in launcher_text
@@ -514,7 +514,7 @@ def test_launcher_resolves_python_and_forwards(broker_server, tmp_path: Path) ->
     lark_broker.install_shim(str(dest), version="v1.0.65")
     launcher = dest / "bin" / "lark-cli"
 
-    # A PATH that has the python from this test runner so the launcher resolves it.
+    # A PATH 上面有这个试验跑道上的蟒蛇所以发射装置就解决了
     py_dir = str(Path(sys.executable).parent)
     completed = subprocess.run(
         [str(launcher), "do", "--boom"],
@@ -543,7 +543,7 @@ def test_launcher_can_pin_interpreter_via_env(broker_server, tmp_path: Path) -> 
         [str(launcher), "ping"],
         input=b"",
         capture_output=True,
-        # Deliberately no python on PATH; the pin is the only way to resolve it.
+        # 故意地没有蟒蛇在 PATH;针是解决它的唯一方法。
         env={
             "PATH": "/nonexistent",
             lark_broker.LARK_BROKER_PYTHON_ENV: sys.executable,
@@ -573,7 +573,7 @@ def test_launcher_fails_loudly_without_python(tmp_path: Path) -> None:
     assert b"Python 3 interpreter" in completed.stderr
 
 
-# ── cwd is not forwarded (command surface only, no sandbox file I/O) ─────────
+# QQ cwd 不转发( 只命令表面， 不沙箱文件 I/O) QQ
 
 
 def test_exec_payload_omits_cwd(tmp_path: Path) -> None:
@@ -583,7 +583,7 @@ def test_exec_payload_omits_cwd(tmp_path: Path) -> None:
     assert "os.getcwd()" not in lark_broker.LARK_CLI_BROKER_SHIM_SCRIPT
 
 
-# ── subcommand denylist (issue #4338 hardening) ──────────────────────────────
+# ++子命令拒绝列表( 问题 #4338 硬化) ++
 
 
 def test_parse_deny_subcommands() -> None:
@@ -593,7 +593,7 @@ def test_parse_deny_subcommands() -> None:
         ("config", "show"),
         ("auth", "token"),
     )
-    # Blank entries are dropped.
+    # 空入分数被删除。
     assert lark_broker.parse_deny_subcommands("config show, ,") == (("config", "show"),)
 
 
@@ -607,7 +607,7 @@ def test_denied_subcommand_is_refused_before_spawning_binary(tmp_path: Path) -> 
     result = run_lark_cli(config, ["config", "show", "--json"], b"")
     assert result.exit_code == 126
     assert b"disabled in broker mode" in result.stderr
-    # The stub echoes argv on stdout; a refused call never runs it.
+    # 树枝回响了 stdout 的argv;一个被拒绝的呼叫从未运行过。
     assert result.stdout == b""
 
 
@@ -618,7 +618,7 @@ def test_denied_subcommand_matches_through_leading_flags(tmp_path: Path) -> None
         data_dir="d",
         deny_subcommands=(("config", "show"),),
     )
-    # Options interleaved with the subcommand path are skipped when matching.
+    # 匹配时会跳过与子命令路径相隔的选项。
     result = run_lark_cli(config, ["--json", "config", "show"], b"")
     assert result.exit_code == 126
 
@@ -632,10 +632,10 @@ def test_denied_subcommand_matches_through_leading_flags(tmp_path: Path) -> None
     ],
 )
 def test_denied_subcommand_matches_through_separate_option_values(tmp_path: Path, args: list[str]) -> None:
-    # ``--profile`` is lark-cli's root value flag; lark-cli 1.0.65 runs
-    # ``config show`` for every shape above. The broker cannot tell which
-    # options take a value, so a value passed as its own token must not hide the
-    # denied path, whether it sits before the path or between its tokens.
+    # ``--profile`` 是拉克-克利的根值旗。 对于上面的每个形
+    # 状， lark-cli 1. 0. 65 运行 ``config show``。
+    # 经纪人无法分辨哪个选项取出一个值， 因此， 传递作为自
+    # 己标志的值绝不能隐藏被否定的路径， 无论是在路径之前还是其标志之间。
     config = BrokerConfig(
         lark_cli_path=_fake_lark_cli(tmp_path),
         config_dir="c",

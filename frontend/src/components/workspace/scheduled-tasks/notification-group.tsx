@@ -26,7 +26,7 @@ type NotificationGroupSelectProps = {
   onChange: (value: string) => void;
 };
 
-/** Older Gateways ignore unknown fields: do not offer a destination they cannot save. */
+/** 旧网关忽略未知字段:不提供他们无法保存的目的地。 */
 export function NotificationGroupSelect(props: NotificationGroupSelectProps) {
   const { groupNotifications, isLoading } = useScheduledTasksFeature();
   const { t } = useI18n();
@@ -60,7 +60,7 @@ export function NotificationGroupSelect(props: NotificationGroupSelectProps) {
   ) : null;
 }
 
-/** Loading or losing the list must never reset the form's saved selection. */
+/** 装入或丢失列表时， 绝不能重设已保存的窗体选择。 */
 function EnabledNotificationGroupSelect({
   id,
   value,
@@ -129,7 +129,7 @@ function EnabledNotificationGroupSelect({
   );
 }
 
-/** Shares the existing connections query cache, without adding a polling loop. */
+/** 共享已有的连接查询缓存，而不添加投票回路。 */
 export function NotificationGroupSummary({
   connectionId,
 }: {

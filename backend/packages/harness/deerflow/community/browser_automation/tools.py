@@ -46,14 +46,14 @@ from .session import BrowserSession, BrowserSessionManager, PageSnapshot, Screen
 logger = logging.getLogger(__name__)
 
 _OUTPUTS_VIRTUAL_PREFIX = f"{VIRTUAL_PATH_PREFIX}/outputs"
-# Auto-captured per-step screenshots are live progress feedback (shown in the
-# browser panel + inline thumbnails), not deliverables. Keep them in a hidden
-# subdir so the workspace-changes review does not list them as file changes.
-# The dir name is a shared constant so the scanner's ignore list cannot drift.
+# 自动抓取的每步截图是实时进度反馈(shown in the 浏览器
+# 面板 + inline smunnails),而不是可交付的。将其保
+# 存在隐藏的子目录中，这样工作空间更改审查就不会把它们列为文件更改。
+# dir名称是共享常数，所以扫描仪的忽略列表不能漂移。
 _BROWSER_FRAMES_DIRNAME = BROWSER_FRAMES_DIRNAME
 _FRAMES_VIRTUAL_PREFIX = f"{_OUTPUTS_VIRTUAL_PREFIX}/{_BROWSER_FRAMES_DIRNAME}"
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-# Without no-follow support, os.link may follow a symlink at the staged name.
+# 没有后继支持， os.link 可能会在舞台名称上跟随同位素链接。
 _LINK_CAN_SKIP_SYMLINKS = os.link in os.supports_follow_symlinks
 
 

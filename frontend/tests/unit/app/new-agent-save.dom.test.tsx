@@ -46,7 +46,7 @@ rs.mock("@/components/workspace/artifacts", () => ({
   ArtifactsProvider: ({ children }: PropsWithChildren) => <>{children}</>,
 }));
 rs.mock("@/components/workspace/messages", () => ({ MessageList: () => null }));
-// Keep Save interactions accessible without depending on menu positioning.
+// 保持可访问的保存交互，而不取决于菜单位置。
 rs.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenu: ({ children }: PropsWithChildren) => <>{children}</>,
   DropdownMenuContent: ({ children }: PropsWithChildren) => <>{children}</>,
@@ -250,7 +250,7 @@ describe("New-Agent Save read-back ownership", () => {
     await openSetup();
     await save();
     await finish("success");
-    // Another chat completion starts a second read while Save is still requested.
+    // 另一聊天完成开始第二个读取， 而 Save 仍然被请求。
     mocks.getAgent.mockResolvedValueOnce(savedAgent);
     await finish("success");
     expect(screen.getByText(enUS.agents.agentCreated)).toBeTruthy();

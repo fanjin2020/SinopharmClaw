@@ -15,8 +15,8 @@ from deerflow.community.url_safety import safe_public_result_url as _safe_public
 
 logger = logging.getLogger(__name__)
 
-# httpx defaults to a 5s timeout. This bounds local connect/read inactivity;
-# fetch_timeout and fetch_navigation_timeout configure the remote crawl only.
+# httpx 默认为 5s 超时。 这将限制本地连接/ 读取不活动 ;
+# fetch_timeout 和 fetch_navigation_timeout 配置远程爬行仅限。
 _REQUEST_TIMEOUT_SECONDS = 30
 
 
@@ -71,10 +71,10 @@ class InfoQuestClient:
                 f"request_type=async"
             )
 
-        # Prepare headers
+        # 准备标题
         headers = self._prepare_headers()
 
-        # Prepare request data
+        # 准备请求数据
         data = self._prepare_crawl_request_data(url, return_format)
 
         logger.debug("Sending crawl request to InfoQuest API")
@@ -82,36 +82,36 @@ class InfoQuestClient:
             async with httpx.AsyncClient(follow_redirects=True) as client:
                 response = await client.post("https://reader.infoquest.bytepluses.com", headers=headers, json=data, timeout=_REQUEST_TIMEOUT_SECONDS)
 
-            # Check if status code is not 200
+            # 检查状态代码是否不是 200
             if response.status_code != 200:
                 error_message = f"fetch API returned status {response.status_code}: {response.text}"
                 logger.debug("InfoQuest Crawler fetch API return status %d: %s for URL: %s", response.status_code, response.text, url)
                 return f"Error: {error_message}"
 
-            # Check for empty response
+            # 检查空响应
             if not response.text or not response.text.strip():
                 error_message = "no result found"
                 logger.debug("InfoQuest Crawler returned empty response for URL: %s", url)
                 return f"Error: {error_message}"
 
-            # Try to parse response as JSON and extract reader_result
+            # 尝试解析响应为 JSON 和取出 reader_result
             try:
                 response_data = json.loads(response.text)
                 if not isinstance(response_data, dict):
                     logger.warning("InfoQuest returned unexpected response type: %s for URL: %s", type(response_data).__name__, url)
                     return "Error: InfoQuest returned an unexpected response format"
-                # Extract reader_result if it exists
-                # Preserve primary-field precedence: a malformed primary result must
-                # remain visible rather than being masked by secondary content.
+                # 摘录 reader_result 如果存在的话,
+                # Preserve prime-field优先:一个
+                # 畸形的主结果必须保持可见，而不是被二级内容所掩盖。
                 if "reader_result" in response_data:
                     logger.debug("Successfully extracted reader_result from JSON response")
                     content_field = "reader_result"
                 elif "content" in response_data:
-                    # Fallback to content field if reader_result is not available
+                    # 回退到内容字段，如果 reader_result 没有可用的话
                     logger.debug("reader_result missing in JSON response, falling back to content field")
                     content_field = "content"
                 else:
-                    # If neither field exists, return the original response
+                    # 如果两个字段都不存在， 请返回原响应
                     logger.warning("Neither reader_result nor content field found in JSON response")
                     content_field = None
                 if content_field is not None:
@@ -124,11 +124,11 @@ class InfoQuestClient:
                         return "Error: no result found"
                     return content
             except json.JSONDecodeError:
-                # If response is not JSON, return the original text
+                # 如果答复不是 JSON,则返回正文
                 logger.debug("Response is not in JSON format, returning as-is")
                 return response.text
 
-            # Print partial response for debugging
+            # 打印调试的部分响应
             if logger.isEnabledFor(logging.DEBUG):
                 response_sample = response.text[:200] + ("..." if len(response.text) > 200 else "")
                 logger.debug("Successfully received response, content length: %d bytes, first 200 chars: %s", len(response.text), response_sample)
@@ -145,7 +145,7 @@ class InfoQuestClient:
             "Content-Type": "application/json",
         }
 
-        # Add API key if available
+        # 添加 API 密钥(如果有的话)
         if os.getenv("INFOQUEST_API_KEY"):
             headers["Authorization"] = f"Bearer {os.getenv('INFOQUEST_API_KEY')}"
             logger.debug("API key added to request headers")
@@ -164,7 +164,7 @@ class InfoQuestClient:
 
         data = {"url": url, "format": normalized_format}
 
-        # Add timeout parameters if set to positive values
+        # 如果设置为正值， 则添加超时参数
         timeout_params = {}
         if self.fetch_time > 0:
             timeout_params["fetch_time"] = self.fetch_time
@@ -173,7 +173,7 @@ class InfoQuestClient:
         if self.fetch_navigation_timeout > 0:
             timeout_params["navi_timeout"] = self.fetch_navigation_timeout
 
-        # Log applied timeout parameters
+        # 日志应用超时参数
         if timeout_params:
             logger.debug("Applying timeout parameters: %s", timeout_params)
             data.update(timeout_params)
@@ -200,7 +200,7 @@ class InfoQuestClient:
             response = await client.post("https://search.infoquest.bytepluses.com", headers=headers, json=params, timeout=_REQUEST_TIMEOUT_SECONDS)
         response.raise_for_status()
 
-        # Print partial response for debugging
+        # 打印调试的部分响应
         response_json = response.json()
         if logger.isEnabledFor(logging.DEBUG):
             response_sample = json.dumps(response_json)[:200] + ("..." if len(json.dumps(response_json)) > 200 else "")
@@ -360,9 +360,9 @@ class InfoQuestClient:
                     return "Error: InfoQuest returned an unexpected response format"
 
                 logger.debug("InfoQuest Web-Search - Processing raw search results")
-                # A missing or null ``results`` is an empty search; a container
-                # that is not a list, or one holding no usable entry, is the
-                # provider's format error (raised by ``clean_results``).
+                # 缺少或 null ``results`` 是空搜索。不
+                # 是列表的容器，或者一个没有可用的条目，是提供方的格式
+                # 错误(由 ``clean_results`` 提出).
                 cleaned_results = self.clean_results(results.get("results") if results.get("results") is not None else [])
 
                 result_json = json.dumps(cleaned_results, indent=2, ensure_ascii=False)
@@ -371,12 +371,12 @@ class InfoQuestClient:
                 return result_json
 
             elif "content" in raw_results:
-                # Fallback to content field if search_result is not available
+                # 回退到内容字段，如果 search_result 没有可用的话
                 error_message = "web search API return wrong format"
                 logger.error("web search API return wrong format, no search_result nor content field found in JSON response, content: %s", raw_results["content"])
                 return f"Error: {error_message}"
             else:
-                # Unknown envelopes must not bypass result-URL screening.
+                # 未知信封不得绕过结果- URL 筛选。
                 logger.warning("InfoQuest Web-Search - Missing search_result envelope")
                 return "Error: InfoQuest returned an unexpected response format"
 
@@ -424,17 +424,17 @@ class InfoQuestClient:
 
         params = {"format": output_format, "query": query, "search_type": "Images"}
 
-        # Add time_range filter if specified (1-365)
+        # 如果指定，加 time_range 过滤器(1-365)
         if 1 <= self.image_search_time_range <= 365:
             params["time_range"] = self.image_search_time_range
         elif self.image_search_time_range > 0:
             logger.warning(f"time_range {self.image_search_time_range} is out of valid range (1-365), ignoring")
 
-        # Add site filter if specified
+        # 指定后添加站点过滤器
         if site:
             params["site"] = site
 
-        # Add image_size filter if specified
+        # 指定后添加 image_size 过滤器
         if self.image_size and self.image_size in ["l", "m", "i"]:
             params["image_size"] = self.image_size
         elif self.image_size:
@@ -444,7 +444,7 @@ class InfoQuestClient:
             response = await client.post("https://search.infoquest.bytepluses.com", headers=headers, json=params, timeout=_REQUEST_TIMEOUT_SECONDS)
         response.raise_for_status()
 
-        # Print partial response for debugging
+        # 打印调试的部分响应
         response_json = response.json()
         if logger.isEnabledFor(logging.DEBUG):
             response_sample = json.dumps(response_json)[:200] + ("..." if len(json.dumps(response_json)) > 200 else "")
@@ -498,12 +498,12 @@ class InfoQuestClient:
                 return result_json
 
             elif "content" in raw_results:
-                # Fallback to content field if search_result is not available
+                # 回退到内容字段，如果 search_result 没有可用的话
                 error_message = "image search API return wrong format"
                 logger.error("image search API return wrong format, no search_result nor content field found in JSON response, content: %s", raw_results["content"])
                 return f"Error: {error_message}"
             else:
-                # Unknown envelopes must not bypass result-URL screening.
+                # 未知信封不得绕过结果- URL 筛选。
                 logger.warning("InfoQuest Image Search - Missing search_result envelope")
                 return "Error: InfoQuest returned an unexpected response format"
 

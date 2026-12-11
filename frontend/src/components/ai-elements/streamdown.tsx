@@ -8,16 +8,16 @@ import { installClipboardFallback } from "@/core/clipboard";
 
 export type ClipboardSafeStreamdownProps = ComponentProps<typeof Streamdown>;
 
-// Only patch browser globals in client context; skip during SSR
+// 客户端上下文中仅包含补丁浏览器全域。 跳过 SSR 期间
 if (typeof document !== "undefined") {
   installClipboardFallback();
 }
 
-// marked (used by Streamdown to split content into blocks) has mutually
-// recursive tokenizers — blockquote/list nesting a couple thousand levels
-// deep overflows the call stack during render and would otherwise take down
-// the whole route. When rendering a message throws, fall back to showing
-// that message as plain pre-formatted text instead.
+// 标记(被流放用于将内容分成块)具有相互
+// 递归的标语符——块引出/列表嵌入了几千个
+// 深层的调用堆栈，在渲染过程中会溢出调用
+// 堆栈，否则会将整个路由都取下。在发送信件
+// 时，会回转显示该信件为格式化前的文本。
 class StreamdownFallbackBoundary extends Component<
   { raw: ClipboardSafeStreamdownProps["children"]; children: ReactNode },
   { errored: boolean; prevRaw: ClipboardSafeStreamdownProps["children"] }
@@ -35,7 +35,7 @@ class StreamdownFallbackBoundary extends Component<
       prevRaw: ClipboardSafeStreamdownProps["children"];
     },
   ) {
-    // Retry rendering when the content changes (e.g. the next streaming chunk).
+    // 当内容变化时重试渲染 e.g. 下一流块。
     if (props.raw !== state.prevRaw) {
       return { errored: false, prevRaw: props.raw };
     }
@@ -58,9 +58,9 @@ export function ClipboardSafeStreamdown({
   children,
   ...props
 }: ClipboardSafeStreamdownProps) {
-  // Strip leaked system-internal tags (<memory>, <system-reminder>, etc.)
-  // that would cause React to log "unrecognized tag" console errors when
-  // the markdown renderer passes them through as raw HTML.
+  // 脱去被泄露的系统-内部标记( < 记忆 >, <
+  // system-reminder >等),在标记下渲染器以生 HTML
+  // 方式通过时会使 React 记录"未识别的标记"控制台出错。
   const sanitizedChildren =
     typeof children === "string" ? stripLeakedSystemTags(children) : children;
 

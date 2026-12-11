@@ -20,9 +20,9 @@ function taskUrl(taskId: string, suffix = ""): string {
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-// Every failure goes through `throwGatewayApiError`, which throws a
-// `GatewayApiError` carrying the coded `detail` (see core/api/errors.ts and
-// core/scheduled-tasks/errors.ts for the localized copy).
+// 每一次故障都经过 `throwGatewayApiError`,投出一个
+// `GatewayApiError`,上面有编码 `detail` (见核心/api/
+// errors.ts 和核心/预定任务/ errors.ts,以备本地化的复制。
 
 export async function fetchScheduledTasks(): Promise<ScheduledTask[]> {
   const response = await fetch(scheduledTasksUrl(""));
@@ -88,7 +88,7 @@ export type ScheduledTaskPayload = {
   thread_id?: string | null;
   assistant_id?: string | null;
   title: string;
-  /** Task instructions only; the stop condition is always its own field. */
+  /** 任务指令。停止条件总是自己的字段。 */
   prompt: string;
   schedule_type: "once" | "cron" | "interval";
   schedule_spec: Record<string, unknown>;
@@ -101,11 +101,11 @@ export type ScheduledTaskPayload = {
 };
 
 /**
- * PATCH body: send only changed fields. `null` clears `goal_objective`,
- * `max_runs`, `end_at`, `stop_condition` and `notification_group_connection_id`;
- * other fields ignore `null`.
- * `schedule_type` is accepted (with `schedule_spec`), though the page keeps it
- * locked when editing.
+ * PATCH 正体:只发已改的地 `null`,清 `goal_objective`, `max_runs`, `end_at`,
+ * `stop_condition` 和 `notification_group_connection_id`;
+ * 其他字段忽略 `null`.
+ * `schedule_type` 被接受(与
+ * `schedule_spec` ),虽然页面在编辑时保持了锁。
  */
 export type ScheduledTaskUpdatePayload = Partial<ScheduledTaskPayload>;
 
@@ -157,7 +157,7 @@ export async function pauseScheduledTask(
   return response.json();
 }
 
-/** Resume; `renewal` (sent as the JSON body only when given) raises or clears caps in the same request. */
+/** 复出。 `renewal` (仅在给出时作为 JSON 正文) 在同一请求中起起或清除出盖。 */
 export async function resumeScheduledTask(
   taskId: string,
   renewal?: ScheduledTaskRenewal,

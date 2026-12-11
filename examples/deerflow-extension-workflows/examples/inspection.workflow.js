@@ -1,4 +1,4 @@
-// Return complete report text, not mutable file links, for exact-output review.
+// 返回完整的报告文本，而不是可变文件链接，以供精确输出审查。
 const evidence = await agent({stepId:'evidence',agentRef:args.complianceAgent,task:{product:args.product,referenceDate:args.referenceDate}});
 await humanCheckpoint({stepId:'confirm-evidence',sourceStepId:'evidence',artifactVersion:evidence.artifactVersion});
 const findings = await agent({stepId:'ingredients',agentRef:args.ingredientAgent,task:{formula:args.formula,evidence:evidence.output}});

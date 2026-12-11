@@ -14,19 +14,19 @@ import { enUS } from "@/core/i18n/locales/en-US";
 import { zhCN } from "@/core/i18n/locales/zh-CN";
 import * as messageUtils from "@/core/messages/utils";
 
-// The unit under test is the row's copy-data memo, not message rendering.
-// Stubbing the markdown pipeline also removes its first-render suspension:
-// when a settled body suspends, React restarts the render attempt and
-// legitimately re-runs useMemo factories, which would make call counts
-// depend on microtask timing instead of the memo's own deps.
+// 被测试的单位是行的复制数据备忘录，而不是消息渲染。
+// 停止了对输油管的干扰也取消了它的第一发吊销:
+// 当一个安顿的机体暂停时， React 重新开启渲染
+// 尝试并合法地重新运行 useMemo 工厂， 这使得
+// 呼叫计数取决于微任务的时间而不是备忘录本身的道具。
 rs.mock("@/components/workspace/messages/markdown-content", () => ({
   MarkdownContent: () => null,
 }));
 
-// Count calls to the copy-data derivation itself. The render path reads the
-// message content for the body (markdown, reasoning, tasks), so content
-// getters cannot distinguish rendering reads from copy derivation — the spy
-// on the derived entry point can.
+// 计算给复制数据衍生本身的调用。 渲染路径读取
+// 了给主体的信息内容( markdown, 推
+// 理， 任务), 因此内容获取器无法区分渲染读取
+// 和复制数据衍生—— 衍生出入口上的间谍可以。
 const copyDataCalls = rs.spyOn(messageUtils, "getMessageCopyData");
 
 function makeMessage(type: "human" | "ai"): Message {
@@ -138,9 +138,9 @@ describe("MessageListItem copy-data derivation guard", () => {
     const view = renderRow(message, { showCopyButton: false });
     expect(copyDataCalls).toHaveBeenCalledTimes(0);
 
-    // The sole call site passes showCopyButton only for non-assistant rows;
-    // the memo must stay gated so settled assistant rows skip the derivation
-    // entirely (the pre-memo call sat behind the same toolbar guard).
+    // 仅限非助理行的呼叫站口 showCopyButton;
+    // 备忘录必须被关在门外，这样定居的助理行完全
+    // 跳过衍生(前记忆召唤坐在同一个工具栏后)。
     view.rerender(
       withI18n(
         <MessageListItem
@@ -158,7 +158,7 @@ describe("MessageListItem copy-data derivation guard", () => {
     const message = makeMessage("human");
 
     const view = renderRow(message, { showCopyButton: true });
-    // One memo serves both editing and the toolbar — not one derivation per
+    // 一份备忘录既用于编辑，也用于工具栏，而不是每个工具栏的衍生。
     // consumer.
     expect(copyDataCalls).toHaveBeenCalledTimes(1);
 
@@ -243,7 +243,7 @@ describe("MessageListItem edit lock while a goal is set", () => {
     const view = renderHumanRow({ editLockedByGoal: true });
     const pencil = screen.getByRole("button", { name: "Edit and rerun" });
     expect(pencil.getAttribute("aria-disabled")).toBe("true");
-    // Only the icon is dimmed, so the keyboard focus ring keeps full contrast.
+    // 只有图标被暗淡，因此键盘焦点环保持了完整的对比。
     expect(pencil.className.split(" ")).not.toContain(
       "aria-disabled:opacity-50",
     );
@@ -260,8 +260,8 @@ describe("MessageListItem edit lock while a goal is set", () => {
     fireEvent.click(pencil);
     expect(view.container.querySelector("textarea")).toBeNull();
 
-    // The tooltip opens on keyboard focus, and the toolbar shows while focus
-    // is inside it, so the locked pencil is visible to keyboard users.
+    // 工具提示打开键盘焦点，工具栏在焦点内出场时
+    // 显示，因此被锁入的铅笔可以被键盘用户看到。
     await act(async () => {
       pencil.focus();
     });

@@ -28,10 +28,10 @@ from deerflow.utils.time import coerce_iso
 
 logger = logging.getLogger(__name__)
 
-# Bounded retries for upsert_connection when a concurrent writer commits a
-# conflicting row first (same owner identity, or the same active external
-# identity guarded by the partial unique index). Each retry re-reads the
-# now-visible state, so a small bound converges under realistic contention.
+# 当同时代的作者先行(相同的所有者身份，或由部分独有索
+# 引保护的相同的主动外部身份)时，进行
+# upsert_connection 的复刻。 每一次复刻都重读现在
+# 可见的状态，所以一个小的回刻在现实的争论中会相会合。
 _UPSERT_MAX_ATTEMPTS = 3
 
 
@@ -175,9 +175,9 @@ class ChannelConnectionRepository:
             for _ in range(_UPSERT_MAX_ATTEMPTS):
                 try:
                     row = (await session.execute(stmt)).scalar_one_or_none()
-                    # Revoke any other owner's active row for this external identity
-                    # *before* our connected row is flushed, so the partial unique
-                    # index on active identities is satisfied at commit time.
+                    # 取消其它所有者对这个外部身份的活行 *
+                    # 在* 我们连接的行被冲出之前， 因此关
+                    # 于活性身份的部分独有索引在承诺时已满足。
                     await _revoke_other_active_owners(session)
                     if row is None:
                         row = ChannelConnectionRow(
@@ -193,10 +193,10 @@ class ChannelConnectionRepository:
                     await session.refresh(row)
                     return self._connection_to_dict(row)
                 except IntegrityError as exc:
-                    # A concurrent writer committed a conflicting row first (this
-                    # owner's identity, or the same active external identity). Roll
-                    # back and retry: the next pass re-reads the now-visible state,
-                    # revokes the newly-committed owner, and writes our row.
+                    # 一个同时代的作家先做了相冲突的行(这个
+                    # 主人的身份，或者相同的主动外部身份).
+                    # 倒回并重试:下一个传子重读现在可见的状
+                    # 态，撤销新承诺的主人，并写出我们的行。
                     last_error = exc
                     await session.rollback()
             raise last_error  # type: ignore[misc]  # loop runs at least once
@@ -251,9 +251,9 @@ class ChannelConnectionRepository:
         if self._cipher is None:
             raise RuntimeError("channel connection encryption key is required")
         async with self.session_factory() as session:
-            # The guarded write locks the parent on both SQLite and PostgreSQL.
-            # Transfer/disconnect must finish before this check or wait until
-            # our credential write commits, then revoke and delete it normally.
+            # 被看守的写作将父母锁在了两个上 SQLite 和 PostgreSQL.
+            # 传输/ 断开连接必须在此检查前完成， 或
+            # 等待我们证书书写承诺， 然后取消并删除它。
             result = await session.execute(
                 update(ChannelConnectionRow)
                 .where(
@@ -393,12 +393,12 @@ class ChannelConnectionRepository:
         current_time = now or datetime.now(UTC)
         async with self.session_factory() as session:
             await self._serialize_oauth_owner_scope(session, owner_user_id, provider)
-            # Prune only this owner/provider's expired codes (the ones that affect
-            # this cap), not every user's — avoids a global DELETE on each connect
-            # POST. Issuing this write first also takes the SQLite database write
-            # lock so the count below cannot race a concurrent inserter between
-            # count and commit. Stale codes for other owners are pruned globally
-            # by consume_oauth_state / delete_expired_oauth_states.
+            # 仅此所有者/ 提供者过期的代码( 影响此上限的代码),
+            # 而不是每个用户的代码 —— 在每个连接 POST 上避免
+            # 一个全局 DELETE。 发布此写入首先也使用 SQLite
+            # 数据库写入锁， 因此下面的计数不能在计数和承诺之间同
+            # 时进行插入。 其它所有者的 Stale 代码将遍及全球。
+            # 由 consume_oauth_state / delete_expired_oauth_states 来进行。
             await session.execute(
                 delete(ChannelOAuthStateRow).where(
                     ChannelOAuthStateRow.owner_user_id == owner_user_id,
@@ -453,7 +453,7 @@ class ChannelConnectionRepository:
     @staticmethod
     def _oauth_scope_lock_key(owner_user_id: str, provider: str) -> int:
         digest = hashlib.sha256(f"{owner_user_id}\x00{provider}".encode()).digest()
-        # 63-bit non-negative key for pg_advisory_xact_lock(bigint).
+        # 63位非负键为 pg_advisory_xact_lock (bigint).
         return int.from_bytes(digest[:8], "big") & 0x7FFFFFFFFFFFFFFF
 
     async def delete_expired_oauth_states(self, *, now: datetime | None = None) -> int:
@@ -508,9 +508,9 @@ class ChannelConnectionRepository:
                 await session.commit()
                 return None
 
-            # Conditional UPDATE so two concurrent workers cannot both consume
-            # the same binding code: only the writer that flips consumed_at
-            # from NULL wins.
+            # 有条件 UPDATE,因此两个同时工作的工人
+            # 不能同时消耗相同的约束代码:只有翻转
+            # consumed_at 从 NULL 中取胜的作家。
             result = await session.execute(
                 update(ChannelOAuthStateRow)
                 .where(

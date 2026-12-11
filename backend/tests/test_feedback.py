@@ -300,7 +300,7 @@ class TestFeedbackRepository:
 
         repo = await _make_feedback_repo(tmp_path)
         await repo.upsert(run_id="r1", thread_id="t1", rating=1, user_id="u1")
-        # Guarantee a strictly later created_at than the first row.
+        # 保证严格晚于一行 created_at.
         await asyncio.sleep(0.01)
         second = await repo.upsert(run_id="r1", thread_id="t1", rating=-1, user_id="u2")
 
@@ -321,7 +321,7 @@ class TestFeedbackRepository:
         await _cleanup()
 
 
-# -- Follow-up association --
+# - 后续协会 -- -- 3
 
 
 class TestFollowUpAssociation:
@@ -332,8 +332,8 @@ class TestFollowUpAssociation:
 
         store = MemoryRunStore()
         await store.put("r1", thread_id="t1", status="success")
-        # MemoryRunStore doesn't have follow_up_to_run_id as a top-level param,
-        # but it can be passed via metadata
+        # MemoryRunStore 没有 follow_up_to_run_id
+        # 作为顶级的param,但可以通过元数据通过。
         await store.put("r2", thread_id="t1", metadata={"follow_up_to_run_id": "r1"})
         run = await store.get("r2")
         assert run["metadata"]["follow_up_to_run_id"] == "r1"
@@ -364,15 +364,15 @@ class TestFollowUpAssociation:
         await store.put("r1", thread_id="t1", status="success")
         await store.put("r2", thread_id="t1", status="error")
 
-        # Auto-detect: list_by_thread returns newest first
+        # 自动检测: list_by_thread 返回最新
         recent = await store.list_by_thread("t1", limit=1)
         follow_up = None
         if recent and recent[0].get("status") == "success":
             follow_up = recent[0]["run_id"]
-        # r2 (error) is newest, so no follow_up detected
+        # r2(error)是最新发现的，所以没有检测到 follow_up
         assert follow_up is None
 
-        # Now add a successful run
+        # 现在添加一个成功的运行
         await store.put("r3", thread_id="t1", status="success")
         recent = await store.list_by_thread("t1", limit=1)
         follow_up = None

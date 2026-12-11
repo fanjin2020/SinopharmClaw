@@ -69,8 +69,8 @@ def test_github_block_minimal_uses_defaults() -> None:
     assert cfg.github is not None
     assert cfg.github.installation_id is None
     assert cfg.github.bindings == []
-    # recursion_limit defaults to None — the channel default (250) is
-    # applied later by ChannelManager._resolve_run_params, not here.
+    # recursion_limit 默认为 None ——频道默认为 (250)在后期被
+    # ChannelManager 所应用。 _resolve_run_params, 不在此。
     assert cfg.github.recursion_limit is None
 
 
@@ -94,7 +94,7 @@ def test_github_bindings_must_have_repo() -> None:
 
 
 # ---------------------------------------------------------------------------
-# YAML round-trip via load_agent_config
+# YAML 往返 load_agent_config
 # ---------------------------------------------------------------------------
 
 
@@ -106,7 +106,7 @@ def _write_agent(base: Path, user_id: str, name: str, body: dict) -> None:
 
 def test_load_agent_config_reads_github_block(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    # Reset the singleton so the new HOME is picked up.
+    # 重置单通，所以取出新通 HOME.
     from deerflow.config import paths as paths_module
 
     monkeypatch.setattr(paths_module, "_paths", None)
@@ -149,7 +149,7 @@ def test_load_agent_config_without_github_block_is_none(tmp_path: Path, monkeypa
 
 
 # ---------------------------------------------------------------------------
-# Single-binding-per-repo validator (PR feedback R3)
+# 单装订/每件验证器 PR 反馈 R3.
 # ---------------------------------------------------------------------------
 
 

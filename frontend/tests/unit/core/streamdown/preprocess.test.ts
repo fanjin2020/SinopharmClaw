@@ -75,10 +75,10 @@ test("capListNesting leaves fenced code content untouched", () => {
   expect(capListNesting(input).split("\n")[1]).toBe(literal);
 });
 
-// Outside a fence, deep indentation is capped regardless of blank-line context:
-// we cannot tell an indented-code line from deeply nested list content (both can
-// follow a blank line), and exempting either reopens the crash — blank-separated
-// deep-indent lists otherwise blow up marked just like contiguous ones.
+// 纵然是空行,
+// 我们无法从深层嵌入式列表内容中分辨出一条缩入式代码行(两者都可
+// 以遵循一行空白),并且可以免除两种情况，要么重新打开崩溃——
+// 空白相隔的深层缩入式列表否则会像相接相接的列表一样被打出标记。
 test("capListNesting caps deep indentation even after a blank line", () => {
   const input = `- a\n\n${" ".repeat(500)}- deep`;
   const lines = capListNesting(input).split("\n");
@@ -218,7 +218,7 @@ test("preprocessStreamdownMarkdown applies only Mermaid fixes (not math)", () =>
 });
 
 test("normalizeStreamdownMathMarkdown preserves escaped backslash before parens", () => {
-  // When the backslash itself is escaped (\\), the following ( is not a math open
+  // 当反斜拉本身被逃脱(\\)时，以下(不是数学打开)
   const input = "Use \\\\( to start inline math.";
   expect(normalizeStreamdownMathMarkdown(input)).toBe(
     "Use \\\\( to start inline math.",
@@ -233,7 +233,7 @@ test("normalizeStreamdownMathMarkdown preserves escaped backslash before bracket
 });
 
 test("normalizeStreamdownMathMarkdown preserves delimiters inside multi-line code spans", () => {
-  // A backtick code span opened on line 1 should protect line 2 content
+  // 1号线打开的回击码跨度应保护2号线内容
   const input = ["`code span", "with \\(x\\) inside`"].join("\n");
   expect(normalizeStreamdownMathMarkdown(input)).toBe(input);
 });
@@ -336,9 +336,9 @@ test("stripLeakedSystemTags strips <current_uploads> tag", () => {
 });
 
 test("stripLeakedSystemTags strips legacy <uploaded_files> tag", () => {
-  // Display-only backward compatibility (#4212): pre-#4174 history still
-  // carries <uploaded_files> blocks; the leaked-tag stripper keeps handling
-  // the legacy spelling so old threads do not render raw XML.
+  // 仅显示后相#4212:前相#4174历史还携带有 <
+  // uploaded_files > 块。被泄露的塔格脱衣
+  // 舞女继续处理遗留的拼写，如此旧会话不会使生相 XML.
   expect(
     stripLeakedSystemTags("<uploaded_files>file.pdf</uploaded_files>"),
   ).toBe("file.pdf");
@@ -429,8 +429,8 @@ test("stripLeakedSystemTags preserves tags inside 4-backtick fence with inner 3-
 });
 
 test("stripLeakedSystemTags handles backtick fence inside tilde fence with shorter tilde closing", () => {
-  // A 4-tilde fence containing a 3-backtick sub-fence; the closing tilde run
-  // is shorter (3 vs 4) so it should NOT close the fence.
+  // 4平面栅栏包含3后反向的分栅。关闭的平面栅栏跑
+  // 得更短(3对4),因此应该 NOT 关闭栅栏。
   const input = [
     "<memory>outside</memory>",
     "~~~~",
@@ -464,8 +464,8 @@ test("stripLeakedSystemTags strips tags after real closing fence", () => {
 });
 
 test("stripLeakedSystemTags keeps a fence open across a line with an info string", () => {
-  // A closing fence cannot carry an info string, so "```python" is content of
-  // the outer fence and the marker inside it must not become visible text.
+  // 关闭的栅栏不能携带信息字符串，因此"QQpython
+  // "是外墙的内容，其内部的标记不得成为可被看得到的文本。
   const input = ["```", "```python", "<memory>inside</memory>", "```"].join(
     "\n",
   );

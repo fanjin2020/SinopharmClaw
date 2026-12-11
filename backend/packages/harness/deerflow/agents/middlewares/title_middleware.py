@@ -122,7 +122,7 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
         if isinstance(additional_kwargs, Mapping) and isinstance(additional_kwargs.get(ORIGINAL_USER_CONTENT_KEY), str):
             user_msg_content = get_original_user_content_text(self._message_content(user_message), additional_kwargs)
         else:
-            # Keep TitleMiddleware's richer normalization for ordinary structured content.
+            # 保持 TitleMiddleware 更丰富的普通结构化内容正常化。
             user_msg_content = self._message_content(user_message)
         return self._normalize_content(user_msg_content)
 
@@ -132,9 +132,9 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
         if not isinstance(filename, str) or not filename or Path(filename).name != filename:
             return None
 
-        # File names enter the title as display text, never as a URL. Preserve
-        # readable Unicode and punctuation while preventing control characters
-        # from changing the thread-list layout.
+        # 文件名输入标题为显示文本， 绝不是 a URL.
+        # 预保存可读 Unicode和 puncture,
+        # 同时防止控制字符更改线程列表布局。
         cleaned = "".join(" " if category(char).startswith("C") else char for char in filename)
         cleaned = re.sub(r"\s+", " ", cleaned).strip()
         return cleaned or None
@@ -159,9 +159,9 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
             cleaned = self._clean_attachment_filename(filename)
             if cleaned is None:
                 continue
-            # UploadsMiddleware builds the path from a verified basename.
-            # Deduplicate that stable attachment identity before display-name
-            # cleanup: distinct names can intentionally normalize alike.
+            # UploadsMiddleware 从一个经过验证的基名来构建路径。
+            # 在清理显示名称之前，将稳定附件身份复
+            # 制:不同名称可有意地实现相同正常化。
             attachment_id = file.get("path")
             if not isinstance(attachment_id, str) or not attachment_id:
                 attachment_id = filename
@@ -181,26 +181,26 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
         if not config.enabled:
             return False
 
-        # Check if thread already has a title in state
+        # 检查是否会话已经有一个标题在状态中
         if state.get("title"):
             return False
 
-        # Check if this is the first turn (has at least one user message and one assistant response).
-        # Defensively coerce a None ``messages`` channel (possible when reading a
-        # partially-initialized checkpoint) into an empty list so ``len()`` is safe.
+        # 检查是否是第一个转弯( 至少有一个用户消息和一个助手响应)。
+        # 防御性地强迫 a None ``messages`` ) 通道(当将部分
+        # 初始化检查点)读入空列表时可能实现，所以 ``len()`` 是安全的。
         messages = state.get("messages") or []
         min_messages = 1 if allow_partial_exchange else 2
         if len(messages) < min_messages:
             return False
 
-        # Count user and assistant messages
+        # 计算用户和助理消息
         user_messages = [m for m in messages if self._is_user_message_for_title(m)]
         assistant_messages = [m for m in messages if self._message_type(m) == "ai"]
 
-        # Normal path: title only after first complete exchange. Interrupted path
-        # (``allow_partial_exchange=True``) accepts a lone first-turn user message
-        # so a fallback title can still be persisted when the run is cancelled
-        # before any AI chunk reaches the checkpoint.
+        # 普通路径: 标题仅待第一次完整交换后。 中断路径( )
+        # Name``allow_partial_exchange=True``)
+        # 接受一个单一的第一回合用户信息，这样回退标题
+        # 仍然可以持续， 当运行取消之前有任何 AI 块到达检查点。
         return len(user_messages) == 1 and (len(assistant_messages) >= 1 or allow_partial_exchange)
 
     def _build_title_prompt(self, state: TitleMiddlewareState) -> tuple[str, str]:
@@ -216,8 +216,8 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
         user_msg = self._get_title_user_message(state)
         assistant_msg = self._strip_think_tags(self._normalize_content(assistant_msg_content))
 
-        # This model is invoked directly, outside the main model wrappers.
-        # Redact complete fields before truncation can split an identifier.
+        # 这种模型直接被引用，在主模型包装外。
+        # 校正完整字段后再切分一个标识符。
         redacted_user, redacted_assistant = redact_texts([user_msg, assistant_msg], getattr(self._app_config, "pii_redaction", None))
         prompt = config.prompt_template.format(
             max_words=config.max_words,
@@ -245,8 +245,8 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
         config = self._get_title_config()
         fallback_chars = min(config.max_chars, 50)
         if len(user_msg) > fallback_chars:
-            # Reserve room for the ellipsis so this path honours ``max_chars``
-            # exactly as ``_parse_title`` does on the model path.
+            # 椭圆形的预留室，所以这个路径荣誉 ``max_chars``
+            # 与 ``_parse_title`` 模型路径上完全相同。
             ellipsis = "..."
             body = min(fallback_chars, config.max_chars - len(ellipsis))
             return user_msg[:body].rstrip() + ellipsis
@@ -328,8 +328,8 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
             return {"title": attachment_title}
 
         user_msg = self._get_title_user_message(state)
-        # An attachment-only first turn has no user-authored text. Do not let a
-        # configured title model infer a title from the assistant response.
+        # 仅附件的第一个回合没有用户授权的文本。 不
+        # 要让配置的标题模型从助理的响应中推断标题。
         if not user_msg.strip():
             return {"title": self._fallback_title(user_msg)}
 
@@ -339,10 +339,10 @@ class TitleMiddleware(AgentMiddleware[TitleMiddlewareState]):
 
         try:
             prompt, user_msg = self._build_title_prompt(state)
-            # attach_tracing=False because ``_get_runnable_config()`` inherits
-            # the graph-level RunnableConfig (set in ``_make_lead_agent``) whose
-            # callbacks already carry tracing handlers; binding them again at
-            # the model level would emit duplicate spans.
+            # attach_tracing = False 因为
+            # ``_get_runnable_config()`` 继承了已携带追踪处理器的回
+            # 调图级 RunnableConfig (设置于
+            # ``_make_lead_agent`` );再次将回调装入模型级会发出重复的跨度。
             model_kwargs = {"thinking_enabled": False, "attach_tracing": False}
             if self._app_config is not None:
                 model_kwargs["app_config"] = self._app_config

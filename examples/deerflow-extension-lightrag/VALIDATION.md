@@ -144,7 +144,7 @@ The two chat issues above were reproduced and fixed on 2026-10-20:
   no frontend text stripping or global change to official GLM profiles was made.
 
 ```yaml
-# For the tested proxy's glm-5.3 deployment, not a universal GLM default.
+# 对于被测试的代理的glm-5.3部署，并非通用 GLM 默认。
 extra_body:
   chat_template_kwargs:
     enable_thinking: false

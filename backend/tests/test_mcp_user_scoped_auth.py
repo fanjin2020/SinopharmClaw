@@ -309,7 +309,7 @@ def test_explicit_users_map_still_replaces_and_can_remove():
         user_auth=McpUserScopedAuthConfigResponse(users={"u1": "***"}),
     )
     merged = _merge_preserving_secrets(incoming, existing)
-    assert merged.user_auth.users == {"u1": "Bearer s1"}  # u2 removed, u1 preserved through mask
+    assert merged.user_auth.users == {"u1": "Bearer s1"}  # 已删除的 u2, 使用口罩保存的 u1
 
 
 def test_complete_replacement_user_auth_honors_omitted_subfields():
@@ -425,7 +425,7 @@ def test_stdio_server_user_auth_is_skipped_with_warning(caplog):
     )
     with caplog.at_level(logging.WARNING, logger="deerflow.mcp.user_scoped_auth"):
         interceptor = build_user_scoped_auth_interceptor(config)
-    assert interceptor is None  # no eligible servers -> nothing registered, no deny errors
+    assert interceptor is None  # 没有合格的服务器 - > 没有注册， 没有否认错误
     assert any("user_auth" in r.message and "stdio" in r.message for r in caplog.records)
 
 
@@ -440,7 +440,7 @@ def test_gateway_rejects_blank_user_auth_header():
     for blank in ("", "   ", "\t"):
         with pytest.raises(pydantic.ValidationError, match="must not be empty"):
             McpUserScopedAuthConfigResponse(header=blank)
-    # Non-blank still fine, and default untouched.
+    # 不可脱脱的还是好的， 默认没有被破坏。
     assert McpUserScopedAuthConfigResponse(header="X-Api-Key").header == "X-Api-Key"
     assert McpUserScopedAuthConfigResponse().header == "Authorization"
 
@@ -471,7 +471,7 @@ def test_user_credential_wins_over_oauth_set_header_through_real_composition():
     handler = compose_tool_interceptors(interceptors, _echo_handler)
     final = asyncio.run(handler(_request(runtime=_runtime_for_user("u1"))))
     assert final.headers["Authorization"] == "Bearer user-cred"
-    # And on a server without user_auth the OAuth header must survive untouched.
+    # 而在一个没有 user_auth 的服务器上， OAuth 头必须活下来。
     final_other = asyncio.run(handler(_request(server_name="other", runtime=_runtime_for_user("u1"))))
     assert final_other.headers["Authorization"] == "Bearer oauth-token"
 
@@ -495,7 +495,7 @@ def test_gateway_masks_sensitive_user_auth_extra_keys():
     assert masked.user_auth.model_extra["client_secret"] == "***"
     assert masked.user_auth.model_extra["custom_note"] == "keep-me"
 
-    # Round-trip: PUT of the masked GET payload keeps the stored secret.
+    # 圆通: PUT 被蒙 GET 请求数据保存所储存的秘密。
     merged = _merge_preserving_secrets(masked, server)
     assert merged.user_auth.model_extra["client_secret"] == "super-secret"
     assert merged.user_auth.users == {"u1": "Bearer s1"}

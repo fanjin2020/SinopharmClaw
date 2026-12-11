@@ -66,14 +66,14 @@ class TestInsertActive:
 
         async def place() -> None:
             calls.append("placed")
-            # File-before-row (§10.3): at placement time the row must not exist yet.
+            # 文件先行(§10.3):在放置时行必须尚未存在。
             assert await docs.find_active_by_sha256(project["id"], "sha-x", user_id="u1") is None
 
         row = await docs.insert_active(project["id"], document_id="d1", name="a", relpath="r", sha256="sha-x", size_bytes=1, place_file=place, user_id="u1")
         assert row is not None and row["id"] == "d1"
         assert calls == ["placed"]
 
-        # Dedup hit: the existing row comes back and placement is skipped.
+        # 地德普击出:已存在的一行回放并跳出位置。
         calls.clear()
         hit = await docs.insert_active(project["id"], document_id="d2", name="b", relpath="r2", sha256="sha-x", size_bytes=1, place_file=place, user_id="u1")
         assert hit is not None and hit["id"] == "d1" and hit["name"] == "a"
@@ -121,7 +121,7 @@ class TestReadsFilterTrashed:
         project = await _project(projects)
         first = await _insert(docs, project["id"], sha="c" * 64, name="same.txt", doc_id="first")
         assert await docs.trash(first["id"], user_id="u1") is True
-        # Re-add after trash: a fresh row with a distinct ID and namespace (§10.9).
+        # 垃圾后再添加:有区别的一行 ID 和取名空间(§10.9).
         second = await _insert(docs, project["id"], sha="c" * 64, name="same.txt", doc_id="second")
         assert second["id"] == "second"
         assert (await docs.find_active_by_sha256(project["id"], "c" * 64, user_id="u1"))["id"] == "second"
@@ -161,7 +161,7 @@ class TestShelfSnapshot:
         rows = []
         for i in range(5):
             rows.append(await _insert(docs, project["id"], sha=f"{i}" * 64, name=f"f{i}.txt", doc_id=f"d{i}"))
-        # Re-touch d2 so it becomes the most recently updated row.
+        # 重触 D2 从而成为最新更新的行。
         await _insert(docs, project["id"], sha="e" * 64, name="f5.txt", doc_id="d5")
         base = datetime(2026, 1, 1, tzinfo=UTC)
         stamps = {f"d{i}": base + timedelta(seconds=i) for i in range(6)}
@@ -173,7 +173,7 @@ class TestShelfSnapshot:
         assert [r["id"] for r in snapshot_rows] == ["d2", "d5", "d4"]
         listed = await docs.list_active(project["id"], limit=10, offset=0, user_id="u1")
         assert [r["id"] for r in listed][:3] == ["d2", "d5", "d4"]
-        # The +1 row convention: limit N+1 lets the caller decide truncation.
+        # +1行会:限制N+1让呼叫者决定分会。
         plus_one, _ = await docs.shelf_snapshot(project["id"], limit=4, user_id="u1")
         assert len(plus_one) == 4
 
@@ -212,7 +212,7 @@ class TestTrash:
         assert await docs.trash("missing", user_id="u1") is False
         assert await docs.trash(row["id"], user_id="u2") is False
         assert await docs.trash(row["id"], user_id="u1") is True
-        # Already trashed: the guarded UPDATE matches nothing.
+        # 已经丢弃了: 被保护的 UPDATE 与任何事物都无关。
         assert await docs.trash(row["id"], user_id="u1") is False
 
         archived = await _project(projects, name="A")
@@ -227,9 +227,9 @@ class TestTrash:
         project_b = await _project(projects, name="B")
         row = await _insert(docs, project_b["id"], sha="9" * 64, doc_id="b-doc")
 
-        # The expected project gates the probe, the locked re-read and the
-        # guarded UPDATE (§6.1): a sibling shelf row is indistinguishable from
-        # missing even when the caller owns both projects.
+        # 预期的项目会打开探测器，锁上重读和被看守的
+        # UPDATE (§6.1):即使呼叫者拥
+        # 有两个项目，一对同架行也与缺失是分不开的。
         assert await docs.trash(row["id"], project_id=project_a["id"], user_id="u1") is False
         assert await docs.get(row["id"], user_id="u1") is not None
         assert await docs.trash("missing", project_id=project_a["id"], user_id="u1") is False
@@ -248,14 +248,14 @@ class TestProjectDelete:
 
         assert await projects.delete(project["id"], user_id="u1") is True
 
-        # No active row may point at the deleted project.
+        # 任何活动行都不得指向被删除的工程。
         assert await docs.list_active(project["id"], limit=10, offset=0, user_id="u1") == []
         assert await docs.count_active(project["id"], user_id="u1") == 0
         for row_id in (a["id"], b["id"]):
             trashed = await docs.get(row_id, include_trashed=True, user_id="u1")
             assert trashed is not None and trashed["trashed_at"]
             assert trashed["trash_origin"] == {"project_id": project["id"], "project_name": "Doomed"}
-        # The previously trashed row keeps its original trash timestamp/origin.
+        # 先前被倒置的行保留了原来的倒垃圾时间戳/出处。
         untouched = await docs.get(already["id"], include_trashed=True, user_id="u1")
         assert untouched["trash_origin"] == {"project_id": project["id"], "project_name": "Doomed"}
 
@@ -291,7 +291,7 @@ class TestProjectDelete:
         ids = {r["id"] for r in results}
         assert len(ids) == 1
         assert await docs.count_active(project["id"], user_id="u1") == 1
-        # First writer's name wins for every caller (§10.9).
+        # 初出名者名胜出相(一一十九节).
         names = {r["name"] for r in results}
         assert len(names) == 1
 
@@ -335,7 +335,7 @@ class TestListTrashed:
         rest = await docs.list_trashed(limit=1, offset=1, user_id="u1")
         assert {page[0]["id"], rest[0]["id"]} == {"lt-first", "lt-second"}
 
-        # Foreign users see nothing (fail closed).
+        # 外用"无所见"失败时拒绝访问。
         assert await docs.list_trashed(limit=10, offset=0, user_id="u2") == []
         assert await docs.count_trashed(user_id="u2") == 0
 
@@ -358,7 +358,7 @@ class TestRestore:
         assert restored["trashed_at"] is None
         assert restored["trash_origin"] is None
         assert restored["stored_relpath"] == row["stored_relpath"]
-        # The content check ran (under the lock) before the re-point.
+        # 内容检查在重点前运行(在锁下).
         assert checked == [row["id"]]
         assert await docs.get(row["id"], user_id="u1") is not None
         active = await docs.list_active(target["id"], limit=10, offset=0, user_id="u1")
@@ -380,7 +380,7 @@ class TestRestore:
         outcome, doc = await docs.restore(row["id"], target_project_id=target["id"], user_id="u1")
         assert outcome == "merged"
         assert doc["id"] == surviving["id"]
-        # The trash row is gone; the surviving row is the only one left.
+        # 垃圾行已经走了。仅存一排。
         assert await docs.get(row["id"], include_trashed=True, user_id="u1") is None
         assert await docs.count_active(target["id"], user_id="u1") == 1
 
@@ -389,13 +389,13 @@ class TestRestore:
         origin, row = await _trashed(docs, projects, sha="ab" * 32, doc_id="rn-1")
 
         assert (await docs.restore("missing", target_project_id=origin["id"], user_id="u1"))[0] == "not_found"
-        # Foreign source with an owned target: indistinguishable from missing.
+        # 外方来源有自有目标:无法区分与失踪。
         u2_target = await projects.create(name="U2P", user_id="u2")
         assert (await docs.restore(row["id"], target_project_id=u2_target["id"], user_id="u2"))[0] == "not_found"
-        # Active (never trashed) source.
+        # 活动( 从未被丢弃) 源。
         active = await _insert(docs, origin["id"], sha="ac" * 32, doc_id="rn-active")
         assert (await docs.restore(active["id"], target_project_id=origin["id"], user_id="u1"))[0] == "not_found"
-        # Already restored once: the second attempt sees trashed_at IS NULL.
+        # 已经恢复一次: 第二次尝试看到 trashed_at IS NULL.
         assert (await docs.restore(row["id"], target_project_id=origin["id"], user_id="u1"))[0] == "restored"
         assert (await docs.restore(row["id"], target_project_id=origin["id"], user_id="u1"))[0] == "not_found"
 
@@ -409,7 +409,7 @@ class TestRestore:
         assert (await docs.restore(row["id"], target_project_id="missing", user_id="u1"))[0] == "no_target"
         assert (await docs.restore(row["id"], target_project_id=foreign["id"], user_id="u1"))[0] == "no_target"
         assert (await docs.restore(row["id"], target_project_id=archived["id"], user_id="u1"))[0] == "no_target"
-        # The source stays trashed through all of it.
+        # 源头一直被它弄得一团糟
         still = await docs.get(row["id"], include_trashed=True, user_id="u1")
         assert still is not None and still["trashed_at"]
 
@@ -436,12 +436,12 @@ class TestRestore:
 
         async def check(r: dict) -> bool:
             checked.append(r["id"])
-            return r["id"] != surviving["id"]  # surviving target content is broken
+            return r["id"] != surviving["id"]  # 幸存的目标内容被打破
 
         outcome, doc = await docs.restore(row["id"], target_project_id=target["id"], check_content=check, user_id="u1")
         assert outcome == "content_missing"
         assert doc is None
-        # Source checked first, then the merge candidate; both rows unchanged.
+        # 源头先检查，然后是合并候选人。两行不变。
         assert checked == [row["id"], surviving["id"]]
         still = await docs.get(row["id"], include_trashed=True, user_id="u1")
         assert still is not None and still["trashed_at"]
@@ -488,7 +488,7 @@ class TestPurgeCandidates:
 
         candidates = await docs.purge_candidates(30, now=now, user_id="u1")
         ids = [c["id"] for c in candidates]
-        assert ids == ["pc-old", "pc-edge"]  # oldest first
+        assert ids == ["pc-old", "pc-edge"]  # 长者第一
         assert active["id"] not in ids
         assert await docs.purge_candidates(30, now=now, user_id="u2") == []
 
@@ -502,7 +502,7 @@ class TestPurge:
         events: list[str] = []
 
         async def remove_files(r: dict) -> None:
-            # Under the lock the row still exists and is still trashed.
+            # 锁下，行仍然存在，仍然被废。
             assert await docs.get(row["id"], include_trashed=True, user_id="u1") is not None
             assert r["id"] == row["id"] and r["stored_relpath"] == row["stored_relpath"]
             events.append("files")
@@ -523,7 +523,7 @@ class TestPurge:
 
         assert await docs.purge("missing", user_id="u1") is False
         assert await docs.purge(active["id"], user_id="u2") is False
-        # An active row is not purgeable — and the file hook never runs.
+        # 活行是不能被清除的——文件钩永远不能运行。
         assert await docs.purge(active["id"], remove_files=remove_files, user_id="u1") is False
         assert called is False
         assert await docs.get(active["id"], user_id="u1") is not None
@@ -558,16 +558,16 @@ class TestPurge:
         first = (await docs.get(row["id"], include_trashed=True, user_id="u1"))["trashed_at"]
         cutoff = datetime.now(UTC) - timedelta(days=30)
 
-        # Restored, then re-trashed: the former selection no longer applies.
+        # 已恢复，再重新显示:前所选已不适用。
         assert (await docs.restore(row["id"], target_project_id=origin["id"], user_id="u1"))[0] == "restored"
         assert await docs.trash(row["id"], user_id="u1") is True
         assert await docs.purge(row["id"], retention_cutoff=cutoff, expected_trashed_at=first, user_id="u1") is False
         still = await docs.get(row["id"], include_trashed=True, user_id="u1")
         assert still is not None and still["trashed_at"]
 
-        # A candidate whose trash is younger than the cutoff: refused.
+        # 垃圾比截取时间还小的候选者:被拒绝。
         assert await docs.purge(row["id"], retention_cutoff=cutoff, expected_trashed_at=still["trashed_at"], user_id="u1") is False
-        # Matching selection (old enough + same timestamp): purged.
+        # 匹配选择(已用足够多的相接时间戳):已清洗。
         await _set_trashed_at(row["id"], cutoff - timedelta(days=1))
         current = (await docs.get(row["id"], include_trashed=True, user_id="u1"))["trashed_at"]
         assert await docs.purge(row["id"], retention_cutoff=cutoff, expected_trashed_at=current, user_id="u1") is True
@@ -657,8 +657,8 @@ class TestPublishUnderLiveLock:
             calls.append(r["id"])
 
         assert await docs.publish_under_live_lock("missing", project_id=project["id"], publish=publish, user_id="u1") is None
-        # Foreign owner, sibling project, and trashed rows all decline without
-        # ever invoking the publish callback.
+        # 外国老板，兄弟项目，和被倒闭的行
+        # 都下降了，从来没有援引过出版回调。
         assert await docs.publish_under_live_lock(row["id"], project_id=project["id"], publish=publish, user_id="u2") is None
         assert await docs.publish_under_live_lock(row["id"], project_id=other["id"], publish=publish, user_id="u1") is None
         assert await docs.publish_under_live_lock(trashed["id"], project_id=trashed_project["id"], publish=publish, user_id="u1") is None
@@ -760,9 +760,9 @@ class TestLockedOffloadDrain:
         purge_task = asyncio.create_task(docs.purge(row["id"], remove_files=remove_files, user_id="u1"))
         await asyncio.to_thread(entered.wait, 10)
         purge_task.cancel()
-        # While the unlink worker is gated, the purge holds its document lock
-        # and keeps draining: a restore cannot pass its source-row lock in
-        # this window (never validate-then-lose-bytes).
+        # 虽然解链接工人被关上门，但清洗时会保持文
+        # 件锁并持续排出:恢复无法通过它在这个窗口
+        # 中的源行锁(从不验证-当时-丢失字节).
         restore_task = asyncio.create_task(docs.restore(row["id"], target_project_id=target["id"], check_content=check_content, user_id="u1"))
         await asyncio.sleep(0.3)
         assert not purge_task.done()
@@ -770,11 +770,11 @@ class TestLockedOffloadDrain:
         finish.set()
         with pytest.raises(asyncio.CancelledError):
             await purge_task
-        # The worker finished before the cancellation unwound the transaction.
+        # 工人在取消前就完成了事务的伤痕。
         assert state["unlinked"]
-        # Coherent final state per the §8.3 retry contract: the purge rolled
-        # back (row still trashed) with the bytes gone, so restore surfaces
-        # content_missing instead of activating a byteless row.
+        # §8.3重试合同中一致的最终状态:清洗后滚回(
+        # 仍被倒垃圾),字节已去，所以恢复了表面
+        # content_missing 而不再激活一行无字节。
         outcome, restored = await restore_task
         assert outcome == "content_missing"
         assert restored is None
@@ -804,9 +804,9 @@ class TestLockedOffloadDrain:
         publish_task = asyncio.create_task(docs.publish_under_live_lock(row["id"], project_id=project["id"], publish=publish, user_id="u1"))
         await asyncio.to_thread(entered.wait, 10)
         publish_task.cancel()
-        # The document lock stays held while the publish worker drains: a
-        # trash blocks on it, so the publish never lands after the lock is
-        # gone (the round-2 serialization survives cancellation).
+        # 文档锁在出版工人排水时保持:上面有一
+        # 个垃圾块，因此，在锁被关闭后，出版物永
+        # 远不会降落(圆-2系列化活了取消).
         trash_task = asyncio.create_task(docs.trash(row["id"], user_id="u1"))
         await asyncio.sleep(0.3)
         assert not publish_task.done()

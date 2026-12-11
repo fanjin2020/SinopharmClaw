@@ -125,8 +125,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             logger.warning("OpenSandboxProvider: no api_key or domain configured (set sandbox.api_key/sandbox.domain in config.yaml or OPEN_SANDBOX_API_KEY/OPEN_SANDBOX_DOMAIN). The SDK will default to unauthenticated localhost:8080.")
         if _uses_insecure_remote_http(effective_domain, protocol):
             logger.warning("OpenSandboxProvider: remote OpenSandbox domain uses HTTP; use HTTPS to protect credentials and sandbox traffic.")
-        # $VARS in config.yaml are already resolved by AppConfig.resolve_env_variables;
-        # resolving again would rewrite a secret that itself starts with $.
+        # $VARS 内 config.yaml 已经解决 AppConfig.resolve_env_variables;
+        # 重新解决将重写一个以美元开头的秘密。
         environment = dict(option("environment") or {})
         _validate_extra_env(environment)
         replicas = option("replicas")
@@ -166,9 +166,9 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             return self._sdk
 
     def _new_connection_config(self, connection_config_cls: type[ConnectionConfigSync]) -> ConnectionConfigSync:
-        # SandboxSync.create() derives an SDK-owned transport on a config copy,
-        # and destroy() closes that transport. A fresh base config per remote
-        # ensures no live sandbox can inherit another sandbox's transport.
+        # SandboxSync创建()生成一个 SDK- 配
+        # 置副本上的自有运输，并销毁() 关闭该运输。每个远程
+        # 的新的基础配置可确保不运行沙箱能够继承另一个沙箱运输
         return connection_config_cls(
             api_key=self._config["api_key"],
             domain=self._config["domain"],
@@ -259,10 +259,10 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
                 active.renew()
                 return existing
             except Exception:
-                # A terminal renewal failure invokes _invalidate_sandbox,
-                # which removes and closes this exact client. Rebuild in the
-                # same acquire; transient errors leave the registry intact
-                # and must remain visible to the caller.
+                # 终端更新失败引用_invalidate_sandbox,
+                # 它将删除并关闭这个精确的客
+                # 户端。 在同一获取中重建。 瞬间错误会使注册
+                # 完好无损， 并且必须保持对调用者的可见性。
                 with self._lock:
                     invalidated = self._sandboxes.get(existing) is not active and existing not in self._warm_pool
                     shutting_down = self._shutdown_called
@@ -365,9 +365,9 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             return self._sandboxes.get(sandbox_id)
 
     def release(self, sandbox_id: str) -> None:
-        # Same scope lock as acquire: no next turn may reuse a client while its
-        # previous outputs are still being mirrored. Keep it active until sync
-        # finishes so the warm-pool reaper cannot destroy it during transfer.
+        # 与获取相同的瞄准锁定: 在客户端的先前输出仍在
+        # 被镜像时， 下一转不能重用。 保持激活， 直到同
+        # 步完成， 以便温暖池收割者在传输时无法破坏它。
         with self._lock:
             if sandbox_id not in self._sandboxes:
                 return
@@ -375,8 +375,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             with self._acquire_serializer.hold(sandbox_id):
                 self._release_scope_locked(sandbox_id)
         except AcquireSerializerClosed:
-            # reset/shutdown can close the serializer between the existence
-            # check and checkout. Preserve release's no-op after termination.
+            # 重置/ shutdown 可以关闭存在于检查和取出之
+            # 间的序列器。 Proreserve 发布终止后不开放。
             with self._lock:
                 untracked = sandbox_id not in self._sandboxes
             if not untracked:
@@ -394,8 +394,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             except Exception:
                 logger.warning("Failed to synchronize OpenSandbox outputs for %s", sandbox_id, exc_info=True)
         with self._lock:
-            # Terminal transfer failures or shutdown may already untrack
-            # this client. Never resurrect it in the warm pool.
+            # 终端传输失败或关闭可能已经无法追踪到客
+            # 户端。 永远不要在温水池中重新激活它。
             if self._sandboxes.get(sandbox_id) is not sandbox:
                 return
             self._sandboxes.pop(sandbox_id)
@@ -423,8 +423,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
 
     @classmethod
     def _ambiguous_output_paths(cls, remote_paths: list[str | None]) -> set[str]:
-        # Component IDs keep this preflight linear in the bounded listing size,
-        # even for deeply nested names. A directory alias rejects all children.
+        # 组件ID 将这个飞行前的线性保留在有界限的列表大小中， 即
+        # 使对于深层嵌入的名字也是如此。 一个目录别名拒绝所有的孩子。
         components: dict[tuple[int, str], tuple[str, int]] = {}
         ambiguous: set[int] = set()
         path_nodes: dict[str, list[int]] = {}
@@ -450,8 +450,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
     def _output_destination(cls, root: Path, remote_path: str) -> Path:
         parts = cls._output_parts(remote_path)
         target = root.joinpath(*PurePosixPath(*parts).parts)
-        # Reject links/junctions in existing parents, including the owner/thread
-        # bucket. Resolving the root first would trust an escaped linked root.
+        # 拒绝当前父目录中的链接/ 连接， 包括所有者/
+        # 线程桶。 首先解决根会信任一个已脱逃的链接根。
         for component in reversed((target, *target.parents)):
             if component.is_symlink() or component.is_junction():
                 raise ValueError("Symlinked output destination")
@@ -476,7 +476,7 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
         deadline = time.monotonic() + self._SYNC_DEADLINE_SECONDS
         remote_root = shlex.quote("/mnt/user-data/outputs")
         command = (
-            # POSIX sh lacks pipefail: preserve each stage's own exit status.
+            # POSIX sh缺乏管故障:保留每个舞台自己的出站状态。
             'set +e; ( for _tool in find head base64 mktemp; do command -v "$_tool" >/dev/null || exit 127; done; '
             f"[ -d {remote_root} ] && [ ! -L {remote_root} ] || exit 1; "
             "_st=$(mktemp -d) || exit 1; "
@@ -489,8 +489,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
         execution = sandbox._run(command, timeout=self._SYNC_DEADLINE_SECONDS)
         if getattr(execution, "exit_code", None) != 0 or getattr(execution, "error", None) is not None:
             raise OSError("OpenSandbox output listing failed")
-        # SSE stdout is line-oriented. Base64 keeps event boundaries from
-        # inserting newlines into filenames (NUL frames alone cannot do that).
+        # SSE stdout 是面向行的。 Base64使事件边界不
+        # 能够将新行插入到文件名 NUL 中，单是帧本身不能做到这一点。
         payload, marker = execution_stdout(execution).rsplit("\n", 1)
         if marker not in {"__DF_OUTPUT_SYNC__:0:0:0", "__DF_OUTPUT_SYNC__:1:0:0", "__DF_OUTPUT_SYNC__:141:0:0"}:
             raise OSError(f"OpenSandbox output listing failed: {marker}")
@@ -511,8 +511,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             except UnicodeDecodeError:
                 logger.warning("Skipping non-UTF-8 OpenSandbox output %r", remote_record)
                 remote_paths.append(None)
-        # Include records beyond the transfer cap: publishing the first of two
-        # aliases would otherwise expose its bytes through both artifact URLs.
+        # 包含传输封顶以外的记录:发布两个别名中的第一
+        # 个，否则会通过两个产物URL来暴露它的字节。
         ambiguous_paths = self._ambiguous_output_paths(remote_paths)
         total = 0
         for index, remote_path in enumerate(remote_paths):
@@ -535,14 +535,14 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
                 with tempfile.NamedTemporaryFile(prefix=".opensandbox-sync-", dir=target.parent, delete=False) as output:
                     staged = Path(output.name)
                     output.write(data)
-                # Recheck confinement after the network operation before
-                # publishing, preserving any previous complete version on error.
+                # 在网络操作后重新检查封存后再发
+                # 布， 保留任何先前的完整版本。
                 self._output_destination(root, remote_path)
                 staged.replace(target)
             except (OSError, ValueError):
                 logger.warning("Could not synchronize OpenSandbox output %r", remote_path, exc_info=True)
-                # A failed stream may already have consumed bytes that the
-                # caller cannot account for. Stop rather than reset its budget.
+                # 失败的流可能已经消耗了调用者无法
+                # 说明的字节。 停止而不是重设预算。
                 if transferring:
                     break
             finally:

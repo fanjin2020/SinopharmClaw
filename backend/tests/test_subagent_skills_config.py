@@ -23,7 +23,7 @@ from deerflow.config.subagents_config import (
 from deerflow.subagents.config import SubagentConfig
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -33,7 +33,7 @@ def _reset_subagents_config(**kwargs) -> None:
 
 
 # ---------------------------------------------------------------------------
-# SubagentConfig.skills field
+# SubagentConfig. 技能领域。
 # ---------------------------------------------------------------------------
 
 
@@ -62,7 +62,7 @@ class TestSubagentConfigSkills:
 
 
 # ---------------------------------------------------------------------------
-# SubagentOverrideConfig.skills field
+# SubagentOverrideConfig. 技能领域。
 # ---------------------------------------------------------------------------
 
 
@@ -153,7 +153,7 @@ class TestCustomSubagentConfig:
 
 
 # ---------------------------------------------------------------------------
-# SubagentsAppConfig.custom_agents and get_skills_for()
+# SubagentsAppConfig. custom_agents 和 get_skills_for ()
 # ---------------------------------------------------------------------------
 
 
@@ -233,7 +233,7 @@ class TestGetSkillsFor:
 
 
 # ---------------------------------------------------------------------------
-# load_subagents_config_from_dict with skills and custom_agents
+# load_subagents_config_from_dict 拥有技能并 custom_agents
 # ---------------------------------------------------------------------------
 
 
@@ -311,7 +311,7 @@ class TestLoadSubagentsConfigWithSkills:
 
 
 # ---------------------------------------------------------------------------
-# Registry: custom agent lookup
+# 登记: 习惯智能体查询
 # ---------------------------------------------------------------------------
 
 
@@ -409,7 +409,7 @@ class TestRegistryCustomAgentLookup:
             }
         )
         config = get_subagent_config("general-purpose")
-        # Should get the builtin description, not the custom one
+        # 应该得到内置的描述，而不是自定义的
         assert config.description == BUILTIN_SUBAGENTS["general-purpose"].description
 
     def test_custom_agent_with_override(self):
@@ -432,12 +432,12 @@ class TestRegistryCustomAgentLookup:
         )
         config = get_subagent_config("analysis")
         assert config is not None
-        assert config.timeout_seconds == 300  # Override applied
-        assert config.skills == ["overridden-skill"]  # Override applied
+        assert config.timeout_seconds == 300  # 覆盖已应用
+        assert config.skills == ["overridden-skill"]  # 覆盖已应用
 
 
 # ---------------------------------------------------------------------------
-# Registry: skills override on builtin agents
+# 登记册:内置技术超载智能体
 # ---------------------------------------------------------------------------
 
 
@@ -476,7 +476,7 @@ class TestRegistrySkillsOverride:
 
         _reset_subagents_config()
         config = get_subagent_config("general-purpose")
-        assert config.skills is None  # Default: inherit all
+        assert config.skills is None  # 默认: 全部继承
 
     def test_skills_override_does_not_mutate_builtin(self):
         from deerflow.subagents.builtins import BUILTIN_SUBAGENTS
@@ -494,7 +494,7 @@ class TestRegistrySkillsOverride:
 
 
 # ---------------------------------------------------------------------------
-# Registry: get_available_subagent_names merges custom types
+# 注册: get_available_subagent_names 合并自定义类型
 # ---------------------------------------------------------------------------
 
 
@@ -551,7 +551,7 @@ class TestRegistryAvailableNames:
 
 
 # ---------------------------------------------------------------------------
-# Registry: list_subagents includes custom agents
+# 书记官处: list_subagents 包括自定义智能体
 # ---------------------------------------------------------------------------
 
 
@@ -598,7 +598,7 @@ class TestRegistryListSubagentsWithCustom:
 
 
 # ---------------------------------------------------------------------------
-# Skills filter passthrough: verify config.skills is used in task_tool assembly
+# 技能过滤通过:在 task_tool 组装中使用验证 config.skills
 # ---------------------------------------------------------------------------
 
 
@@ -613,7 +613,7 @@ class TestSkillsFilterPassthrough:
             system_prompt="test",
             skills=None,
         )
-        # Verify: set(None) would raise, so the code must check for None first
+        # 校验: set None 将提高， 因此代码必须先检查 None
         available = set(config.skills) if config.skills is not None else None
         assert available is None
 

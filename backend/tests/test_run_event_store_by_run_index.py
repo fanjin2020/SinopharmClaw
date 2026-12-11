@@ -104,15 +104,15 @@ async def test_run_index_stays_in_lockstep_after_delete_by_run():
     store = MemoryRunEventStore()
     await _seed(store)
     removed = await store.delete_by_run("t1", "run-a")
-    assert removed == 7  # run-a: 5 messages + 2 traces
+    assert removed == 7  # 运行a:5个消息+2个痕迹
 
-    # The deleted run vanishes from both per-run reads.
+    # 被删除的运行从每个运行的读取中消失。
     assert await store.list_events("t1", "run-a") == []
     assert await store.list_messages_by_run("t1", "run-a") == []
     assert "run-a" not in store._events_by_run.get("t1", {})
     assert "run-a" not in store._messages_by_run.get("t1", {})
 
-    # The surviving run is untouched, and the thread-wide projection agrees.
+    # 幸存的跑道没有被破坏，线状全线投影也同意。
     msgs_b = await store.list_messages_by_run("t1", "run-b")
     assert len(msgs_b) == 4
     assert all(m["run_id"] == "run-b" for m in msgs_b)

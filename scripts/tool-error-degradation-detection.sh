@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Detect whether the current branch has working tool-failure downgrade:
-# - Lead agent middleware chain includes error-handling
-# - Subagent middleware chain includes error-handling
-# - Failing tool call does not abort the whole call sequence
-# - Subsequent successful tool call result is still preserved
+# 检测当前分支是否有工作工具失败的下调级 :
+# - 铅智能体中件链包括错误处理
+# - 子智能体中件链包括出错处理
+# - 失败工具调用并不中止整个调用序列
+# - 其后的成功结果工具调用仍然保留
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="${ROOT_DIR}/backend"

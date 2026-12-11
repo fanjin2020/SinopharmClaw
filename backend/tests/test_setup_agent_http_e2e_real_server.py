@@ -73,11 +73,11 @@ def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-fake-key-not-used-because-llm-is-mocked")
     monkeypatch.setenv("OPENAI_API_BASE", "https://example.invalid")
 
-    # Hermetic config: do not depend on whether the dev machine has a real
-    # ``config.yaml`` at the repo root. CI's ``actions/checkout`` only ships
-    # ``config.example.yaml`` (and its ``models:`` list is commented out, so
-    # AppConfig validation would reject it). Write a minimal, self-sufficient
-    # config to tmp_path and pin ``DEER_FLOW_CONFIG_PATH`` to it.
+    # 隐形配置: 不取决于dev机器是否真实 ``config.yaml`` 现场仓库
+    # 根切开后， CI's ``actions/checkout`` 仅限船舶
+    # ``config.example.yaml`` (及其资源) ``models:``
+    # 列表被评论出来，所以 AppConfig 写一个最小的、自给自足的配置到
+    # tmp_path 和针 ``DEER_FLOW_CONFIG_PATH`` 来，来
     staged_config = tmp_path / "config.yaml"
     staged_config.write_text(_MINIMAL_CONFIG_YAML, encoding="utf-8")
     monkeypatch.setenv("DEER_FLOW_CONFIG_PATH", str(staged_config))
@@ -85,11 +85,11 @@ def isolated_deer_flow_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     return home
 
 
-# Minimal config that satisfies AppConfig + LeadAgent's _resolve_model_name.
-# The model `use` path must resolve to a real class for config parsing to
-# succeed; the test patches ``create_chat_model`` on the lead agent module,
-# so the model is never actually instantiated. SandboxConfig.use is required
-# at schema level; LocalSandboxProvider is the only sandbox that runs without
+# 满足 AppConfig + LeadAgent 的最小配置_resolve_model_name.
+# 模型 `use` 路径必须确定为配置解析要成功的真正类。 测试补丁
+# ``create_chat_model`` 领先智能体模块，所以模型实
+# 际上从未被即时化。 SandboxConfig.使用需要达到计划水平。
+# LocalSandboxProvider 是唯一一个沙箱运行时没有
 # Docker.
 _MINIMAL_CONFIG_YAML = """\
 log_level: info
@@ -153,8 +153,8 @@ def isolated_app(isolated_deer_flow_home: Path, monkeypatch: pytest.MonkeyPatch)
     """
     _reset_process_singletons(monkeypatch)
 
-    # Re-resolve the config from the test-only DEER_FLOW_HOME and pin its
-    # sqlite path into tmp_path so the lifespan-time engine init lands there.
+    # 重新解析仅试取 DEER_FLOW_HOME 的配置并把它的sqlite
+    # 路径钉入 tmp_path,所以寿命-时间引擎进入它在那里着陆。
     from deerflow.config import app_config as app_config_module
 
     cfg = app_config_module.get_app_config()
@@ -222,11 +222,11 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
     4. Assert SOUL.md exists under users/<authenticated_uid>/agents/<name>/.
     5. Assert NOTHING exists under users/default/agents/<name>/.
     """
-    # ``deerflow.agents.lead_agent.agent`` imports ``create_chat_model`` with
-    # ``from deerflow.models import create_chat_model`` at module load time,
-    # rebinding the symbol into its own namespace. So the only patch that
-    # intercepts the call is the bound name on ``lead_agent.agent`` — patching
-    # ``deerflow.models.create_chat_model`` would be too late.
+    # ``deerflow.agents.lead_agent.agent`` 进口
+    # ``create_chat_model`` 与 ``from deerflow.models import create_chat_model``
+    # 模块载荷时间， 将符号重新装入自己的名片空间，
+    # 因此唯一拦截到呼叫的补丁是 ``lead_agent.agent`` 上绑定的名称——
+    # 补丁 ``deerflow.models.create_chat_model`` 将太迟了。
     agent_name = "real-http-agent"
 
     from starlette.testclient import TestClient
@@ -238,7 +238,7 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         ),
         TestClient(isolated_app) as client,
     ):
-        # --- 1. Register & auto-login ---
+        # -- -- 1. 登记和自动登录 -- --
         register = client.post(
             "/api/v1/auth/register",
             json={"email": "e2e-user@example.com", "password": "very-strong-password-123"},
@@ -246,15 +246,15 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         assert register.status_code == 201, register.text
         registered = register.json()
         auth_uid = registered["id"]
-        # The endpoint sets both access_token (auth) and csrf_token (CSRF Double
-        # Submit Cookie) cookies; the TestClient cookie jar propagates them.
+        # 终点设置了两个 access_token (奥地利)和 csrf_token (
+        # CSRF 双份提交 Cookie 饼干。 ; TestClient 饼干罐子会传播它们
         assert client.cookies.get("access_token"), "register endpoint must set session cookie"
         csrf_token = client.cookies.get("csrf_token")
         assert csrf_token, "register endpoint must set csrf_token cookie"
 
-        # --- 2. Create a thread (require_existing=True on /runs/stream means
-        # we must call POST /api/threads first; the React frontend does the
-        # same via the LangGraph SDK's threads.create) ---
+        # ---2. 创建会话 (require_existing=True 打开 /runs/stream
+        # 意味着我们必须打电话 POST /api/threads 第一。 数据
+        # React 前端通过 LangGraph SDK's threads.create) ---
         import uuid as _uuid
 
         thread_id = str(_uuid.uuid4())
@@ -265,11 +265,11 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         )
         assert created.status_code == 200, created.text
 
-        # --- 3. POST /runs/stream with the bootstrap wire format ---
-        # This is the EXACT shape the React frontend sends after PR #2784:
-        #   thread.submit(input, {config, context}) ->
-        #   POST /api/threads/{id}/runs/stream body =
-        #     {assistant_id, input, config, context}
+        # --- 3. POST /runs/stream 带靴子的线条格式 --
+        # -- 这是 EXACT 形状 React 前端发送后 PR #2784:
+        #   thread.submit (输入,{已配置，上下文})->
+        #   POST /api/threads/ {id} /runs/stream
+        #     正文={ assistant_id,输入，已配置，上下文}
         body = {
             "assistant_id": "lead_agent",
             "input": {
@@ -291,8 +291,8 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
             },
             "stream_mode": ["values"],
         }
-        # The /stream endpoint returns SSE; we drain it so the server-side
-        # background task (run_agent) gets to completion before we look at disk.
+        # 端点返回 /stream SSE; 我们把它排出， 这样服务
+        # 器侧背景任务 run_agent 就可以在查看磁盘之前完成。
         with client.stream(
             "POST",
             f"/api/threads/{thread_id}/runs/stream",
@@ -302,16 +302,16 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
             assert resp.status_code == 200, resp.read().decode()
             transcript = _drain_stream(resp)
 
-        # Sanity: the stream should have produced at least one event
+        # Sanity:溪流至少应产生一个事件
         assert "event:" in transcript, f"no SSE events in response: {transcript[:500]!r}"
 
-        # --- 4. Verify filesystem outcome ---
+        # -- -- 4. 核实文件系统结果 -- --
         expected_dir = isolated_deer_flow_home / "users" / auth_uid / "agents" / agent_name
         default_dir = isolated_deer_flow_home / "users" / "default" / "agents" / agent_name
 
-        # The setup_agent tool runs inside the background asyncio task spawned
-        # by start_run; SSE-drain typically waits for it, but we add a bounded
-        # poll to be robust against scheduler jitter.
+        # 电话 setup_agent 工具运行在背景中，由
+        # Ayncio 任务产生 start_run; SSE- 排水
+        # 管通常等着它， 但我们加一个范围投票强烈反对调度器紧张。
         assert _wait_for_file(expected_dir / "SOUL.md", timeout=15.0), (
             "SOUL.md did not appear under users/<auth_uid>/agents/. "
             f"Expected: {expected_dir / 'SOUL.md'}. "
@@ -322,5 +322,5 @@ def test_real_http_create_agent_lands_in_authenticated_user_dir(
         soul_text = (expected_dir / "SOUL.md").read_text()
         assert agent_name in soul_text, f"unexpected SOUL content: {soul_text!r}"
 
-        # The smoking-gun assertion: the agent must NOT have landed in default/
+        # 吸烟枪的说法:智能体必须 NOT 在默认情况下着陆/
         assert not default_dir.exists(), f"REGRESSION: agent landed under users/default/{agent_name} instead of the authenticated user. Default-dir contents: {list(default_dir.rglob('*')) if default_dir.exists() else 'n/a'}"

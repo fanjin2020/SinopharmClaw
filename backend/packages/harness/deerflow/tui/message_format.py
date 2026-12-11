@@ -10,8 +10,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-# Friendly titles for built-in tools. Anything not listed falls back to a
-# humanized version of the raw name.
+# 内置工具的友好标题。 任何未
+# 列出的都属于原名的人化版本。
 _TOOL_TITLES: dict[str, str] = {
     "read_file": "Read",
     "write_file": "Write",
@@ -29,7 +29,7 @@ _TOOL_TITLES: dict[str, str] = {
     "grep": "Search",
 }
 
-# Per-tool: which arg holds the single most salient value to show inline.
+# 平面工具:哪个arg持有单一最显著的值来显示内含。
 _DETAIL_KEYS: dict[str, tuple[str, ...]] = {
     "read_file": ("path", "file_path", "filename"),
     "write_file": ("path", "file_path", "filename"),
@@ -43,7 +43,7 @@ _DETAIL_KEYS: dict[str, tuple[str, ...]] = {
     "web_fetch": ("url",),
 }
 
-# Generic arg keys to try when a tool isn't in _DETAIL_KEYS.
+# 当工具不在 _DETAIL_KEYS 时， 将使用通用的参数键来尝试。
 _GENERIC_DETAIL_KEYS = ("path", "file_path", "command", "query", "url", "pattern", "name")
 
 DEFAULT_DETAIL_LIMIT = 80
@@ -76,7 +76,7 @@ def format_tool_detail(tool_name: str, args: Any, limit: int = DEFAULT_DETAIL_LI
         if isinstance(value, str) and value.strip():
             return truncate(_one_line(value), limit)
 
-    # Fallback: compact JSON of the args.
+    # 回退: 紧凑 JSON 的词组。
     try:
         compact = json.dumps(args, ensure_ascii=False, separators=(",", ":"))
     except (TypeError, ValueError):

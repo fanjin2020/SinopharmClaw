@@ -29,7 +29,7 @@ export default function SetupPage() {
   const [mode, setMode] = useState<SetupMode>("loading");
   const [setupStatusAttempt, setSetupStatusAttempt] = useState(0);
 
-  // --- Shared state ---
+  // - 共享状态 - -
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -39,7 +39,7 @@ export default function SetupPage() {
     () => loadRememberLoginPreference().rememberMe,
   );
 
-  // --- Change-password mode only ---
+  // -- -- 只更改密码模式 -- --
   const [currentPassword, setCurrentPassword] = useState("");
 
   useEffect(() => {
@@ -48,8 +48,8 @@ export default function SetupPage() {
     if (isAuthenticated && user?.needs_setup) {
       setMode("change_password");
     } else if (!isAuthenticated) {
-      // Check if the system has no users yet. A slow Gateway must not leave the
-      // setup page in an infinite loading state or silently redirect away.
+      // 检查系统是否还没有用户。 慢速网关绝不能将设置
+      // 页面置于无限的加载状态， 或默默地向外方向移动。
       setMode("loading");
       void fetchSetupStatus()
         .then((data: { needs_setup?: boolean }) => {
@@ -57,7 +57,7 @@ export default function SetupPage() {
           if (data.needs_setup) {
             setMode("init_admin");
           } else {
-            // System already set up and user is not logged in — go to login
+            // 系统已经建立， 用户没有登录 —— 登录
             router.replace("/login");
           }
         })
@@ -65,7 +65,7 @@ export default function SetupPage() {
           if (!cancelled) setMode("unavailable");
         });
     } else {
-      // Authenticated but needs_setup is false — already set up
+      // 已经认证，但 needs_setup 是 false ——已经建立
       router.replace("/workspace");
     }
 
@@ -74,13 +74,13 @@ export default function SetupPage() {
     };
   }, [isAuthenticated, user, router, setupStatusAttempt]);
 
-  // ── Init-admin handler ─────────────────────────────────────────────
+  // ── 管理员初始化处理器 ──
   const handleInitAdmin = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setError("");
 
-    // `noValidate` + JS check: the browser's `type="email"` rule would reject
-    // addresses the backend accepts, e.g. a non-ASCII local part (#7488).
+    // `noValidate` + JS 检查:浏览器的 `type="email"` 规则会
+    // 拒绝地址后端接受， e.g. a no- ASCII local part #7488.
     const address = email.trim();
     if (!isValidEmail(address)) {
       setError("Please enter a valid email address");
@@ -128,13 +128,13 @@ export default function SetupPage() {
     }
   };
 
-  // ── Change-password handler ────────────────────────────────────────
+  // · 更改密码处理器
   const handleChangePassword = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setError("");
 
-    // The address field also carries the account's existing email here, so
-    // the same permissive check applies (#7488).
+    // 地址字段还包含账户中现有的电子邮件，
+    // 因此同样的允许检查#7488适用。
     const address = email.trim();
     if (!isValidEmail(address)) {
       setError("Please enter a valid email address");
@@ -231,7 +231,7 @@ export default function SetupPage() {
     );
   }
 
-  // ── Admin initialization form ──────────────────────────────────────
+  // 管理初始化表
   if (mode === "init_admin") {
     return (
       <div className="bg-background flex min-h-screen items-center justify-center">
@@ -307,7 +307,7 @@ export default function SetupPage() {
     );
   }
 
-  // ── Change-password form (needs_setup after login) ─────────────────
+  // ++ 更改- 密码表 needs_setup 登录后为++
   return (
     <div className="bg-background flex min-h-screen items-center justify-center">
       <FlickeringGrid

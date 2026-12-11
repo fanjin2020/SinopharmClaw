@@ -136,7 +136,7 @@ def test_concurrent_sync_calls_and_duplicate_finalization():
     def invoke(_):
         assert ExampleMiddleware().wrap_tool_call(request, handler) is request
 
-    # A constant clock also verifies that zero durations still produce samples.
+    # 恒定时钟还验证了零持续时间仍然产生样品。
     with patch("deerflow_extension_example.plugin.monotonic_ns", return_value=42):
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(invoke, range(8)))
@@ -179,7 +179,7 @@ def test_overlapping_async_calls_merge_outcomes_and_elapsed_time():
         assert sum(isinstance(result, ValueError) for result in results) == 1
         await lifecycle.on_task_stop(app, task, info, TaskOutcome.COMPLETED)
 
-    # Three starts at zero, then completions after 10, 20 and 30 milliseconds.
+    # 三从零开始，再由10,20和30毫秒后完成。
     with patch("deerflow_extension_example.plugin.monotonic_ns", side_effect=[0, 0, 0, 10_000_000, 20_000_000, 30_000_000]):
         asyncio.run(exercise())
     snapshot = app.get(ExampleStats).snapshot()

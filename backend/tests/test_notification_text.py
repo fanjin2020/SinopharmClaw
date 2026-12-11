@@ -15,7 +15,7 @@ OCCURRENCE_ID = "task-run-6a1d0c4e9b7f2a35"
 RUN_ID = "3f2b8c1e-6d4a-4b9e-9a7c-0e5d1f2a3b4c"
 CLOSING = {"en-US": "Open DeerFlow → Scheduled tasks for details.", "zh-CN": "在 DeerFlow 的定时任务页查看详情。"}
 _CJK = re.compile(r"[一-鿿]")
-# Stems of every English sentence; none may leak into the Chinese text.
+# 每句英文的成语。任何字都不得漏入中文本。
 _EN_STEMS = ("Scheduled task", "Finished", "A run failed", "Ran, but", "Paused", "Result:", "Open DeerFlow", "The last run", "Goal met", "Untitled")
 
 
@@ -24,7 +24,7 @@ def notice(event, *, locale="en-US", run_id=RUN_ID, **payload):
     return {"id": "delivery-1", "task_id": TASK_ID, "task_run_id": OCCURRENCE_ID, "run_id": run_id, "event": event, "provider": "wecom", "target": "someone", "payload": {**base, **payload}}
 
 
-# Every event the scheduler enqueues, with the payloads it writes.
+# 每一个事件调度器的序号， 和它写的有效载荷。
 CASES = {
     "run_completed": dict(reason_code=None, run_status="success", result_summary="## All 12 items are done\nmore detail"),
     "run_completed_goal": dict(reason_code=None, run_status="success", relied_on_assumption=False, result_summary="Report is ready"),
@@ -74,7 +74,7 @@ def test_english_templates():
     assert line2("run_completed_assumption") == "Finished a run. Goal met, with an assumption."
     assert line2("run_failed") == "A run failed."
     assert line2("run_unmet") == "Ran, but the goal wasn't met: it needs your input."
-    # goal_not_met_yet only restates the miss: the reason-less sentence.
+    # goal_not_met_yet 只重述了"失":无理性的句子。
     assert line2("task_paused") == "Paused after 3 runs in a row missed the goal."
     assert line2("task_stopped") == "Paused by agent: its stop condition was met (all items are ticked)."
     assert line2("task_stopped_no_condition") == "Paused by agent: its stop condition was met."
@@ -169,7 +169,7 @@ def test_every_reason_code_exists_in_both_locales():
 def test_unknown_reason_is_never_forwarded(locale):
     text = render_notification_text(notice("run_unmet", locale=locale, reason_code="provider said: secret", run_status="unmet"))
     assert "secret" not in text
-    # An unrecognized code says nothing more than "the goal wasn't met".
+    # 一个未识别代码只说"目标没有达到".
     assert text.splitlines()[1] == {"en-US": "Ran, but the goal wasn't met.", "zh-CN": "已运行，但目标未达成。"}[locale]
 
 
@@ -234,9 +234,9 @@ def test_redact_egress_text_scrubs_entire_pem_block():
 @pytest.mark.parametrize(
     "secret",
     [
-        # GitHub fine-grained PAT: `github_pat_` + 22 chars + `_` + 59 chars.
+        # GitHub 精细的 PAT: `github_pat_` +22 个字符+ `_` + 59个字符。
         "github_pat_11ABCDEFG0123456789012_" + "A" * 59,
-        # Google API key: `AIza` + exactly 35 more characters.
+        # Google API 键: `AIza` + 完全35个字符。
         "AIza" + "SyA1234567890abcdefghijklmnopqrstuv",
     ],
 )
@@ -284,7 +284,7 @@ def test_failed_run_never_forwards_raw_error_text():
 @pytest.mark.parametrize(
     ("delivery", "expected"),
     [
-        # Rows written before payload version 2.
+        # 之前所写的行请求数据第2版。
         ({"event": "run_completed", "task_id": TASK_ID, "run_id": RUN_ID, "payload": {"run_status": "success", "error": None, "task_id": TASK_ID}}, "Finished a run."),
         ({"event": "run_failed", "task_id": TASK_ID, "run_id": RUN_ID, "payload": {"run_status": "failed", "error": "boom", "task_id": TASK_ID, "task_title": "Digest"}}, "A run failed."),
         ({"event": "run_unmet", "task_id": TASK_ID, "run_id": RUN_ID, "payload": {"task_id": TASK_ID, "reason_code": "goal_not_met_yet"}}, "Ran, but the goal wasn't met."),
@@ -302,7 +302,7 @@ def test_locale_falls_back_to_the_configured_default():
     delivery = notice("run_failed", locale=None, run_status="failed")
     assert render_notification_text(delivery).splitlines()[-1] == CLOSING["en-US"]
     assert render_notification_text(delivery, default_locale="zh-CN").splitlines()[-1] == CLOSING["zh-CN"]
-    # A row's own valid locale wins over the default; an invalid one does not.
+    # 列本身的有效地块胜过默认。无效地块则不然。
     assert render_notification_text(notice("run_failed", locale="zh-CN", run_status="failed"), default_locale="en-US").splitlines()[-1] == CLOSING["zh-CN"]
     assert render_notification_text(notice("run_failed", locale="fr-FR", run_status="failed"), default_locale="zh-CN").splitlines()[-1] == CLOSING["zh-CN"]
     assert render_notification_text(delivery, default_locale="fr-FR").splitlines()[-1] == CLOSING["en-US"]

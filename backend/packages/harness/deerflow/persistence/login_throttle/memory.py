@@ -15,7 +15,7 @@ from dataclasses import replace
 
 from deerflow.persistence.login_throttle.base import LoginThrottlePolicy, LoginThrottleRecord, evaluate_check
 
-#: Upper bound on tracked IPs before the capacity sweep runs (historical constant).
+#:在容量扫射运行前，在有轨IP上上方绑定(历史常数).
 MAX_TRACKED_IPS = 10000
 
 
@@ -46,7 +46,7 @@ class MemoryLoginThrottleStore:
         if ip not in self._records:
             return 0.0
         max_attempts, lockout_seconds = await policy()
-        record = self._records.get(ip)  # fresh: the policy read yielded the loop
+        record = self._records.get(ip)  # 新鲜: 读取的策略生成了循环
         if record is None:
             return 0.0
         now = time.time() if now is None else now
@@ -66,15 +66,15 @@ class MemoryLoginThrottleStore:
         else:
             new_count = record.fail_count + 1
             if new_count < max_attempts:
-                # Below the (possibly raised) threshold: counting, any lock is cleared.
+                # 低于(可能提高的)阈值:计数，任何锁被清除。
                 new_record = LoginThrottleRecord(fail_count=new_count)
             elif record.locked and now < record.expires_at:
-                # A failure during an active lock keeps the lock's start and its
-                # committed duration: the sentence is "N seconds after the lock
-                # started", not "after the last attempt" (#6501 review).
+                # 活锁期间的失败会保持锁的起步和承诺持
+                # 续时间:句子为"锁起后N秒",而不
+                # 是"最后一次尝试后"#6501审查。
                 new_record = LoginThrottleRecord(fail_count=new_count, locked_at=record.locked_at, lock_duration=record.lock_duration)
             else:
-                # Never locked, or the lock already served its sentence: start anew.
+                # 永远不要锁锁，否则锁已经刑满:重新开始。
                 new_record = LoginThrottleRecord(fail_count=new_count, locked_at=now, lock_duration=lockout_seconds)
         self._records[ip] = new_record
         return new_record
@@ -83,7 +83,7 @@ class MemoryLoginThrottleStore:
         self._records.pop(ip, None)
 
     def _discard(self, ip: str, snapshot: LoginThrottleRecord) -> None:
-        # Compare-and-delete: only remove the record the decision was made on.
+        # 相较并删除:只删除该决定的收录。
         if self._records.get(ip) == snapshot:
             del self._records[ip]
 
@@ -107,9 +107,9 @@ class MemoryLoginThrottleStore:
             return
         for key in [k for k, record in self._records.items() if k != keep and record.locked and now >= record.expires_at]:
             del self._records[key]
-        # If still too large, evict the cheapest-to-lose half ordered by each
-        # record's own expiry: never-locked counters (expires_at == 0.0) first,
-        # then locked records whose committed sentence expires earliest.
+        # 容量仍超限时按每条记录的过期时间移除优先级最低的
+        # 一半。先移除从未锁定的计数器（expires_at
+        # == 0.0），再从锁定到期最早的记录开始。
         if len(self._records) >= self._max_tracked_ips:
             by_expiry = sorted(((k, record) for k, record in self._records.items() if k != keep), key=lambda kv: kv[1].expires_at)
             for key, _ in by_expiry[: len(by_expiry) // 2]:

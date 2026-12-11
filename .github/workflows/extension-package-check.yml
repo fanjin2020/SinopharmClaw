@@ -53,8 +53,8 @@ jobs:
             uv run --project backend --no-sync python scripts/check_extension.py "$package"
             echo "::endgroup::"
           done
-      # Each package's own tests run in an isolated environment against this
-      # checkout's extension-api, so a contract change that breaks them fails here.
+      # 每个包的测试都是在孤立的环境中进行的与这个测试的
+      # 扩展-api相对应所以合同的更改打破了它们在这里。
       - name: Test bundled extension packages that ship tests
         shell: bash
         run: |

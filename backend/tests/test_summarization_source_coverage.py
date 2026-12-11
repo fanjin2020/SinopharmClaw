@@ -40,8 +40,8 @@ class RecordingSummaryModel(BaseChatModel):
         self.prompts.append("\n".join(str(message.content) for message in messages))
         if self.fail_after is not None and len(self.prompts) > self.fail_after:
             raise RuntimeError("offline provider failed after a successful summary step")
-        # Deliberately short: the configured budget leaves room for this rolling
-        # summary and progress instructions, rather than creating a no-progress case.
+        # 故意短:预算的配置为这一滚动摘要和进展指
+        # 示留下了空间，而不是造成一个无进展的情况。
         answer = self.output_text if self.output_text is not None else f"DIGEST_STEP_{len(self.prompts):03d}: remembered prior evidence."
         return ChatResult(generations=[ChatGeneration(message=AIMessage(content=answer))])
 
@@ -51,7 +51,7 @@ class RecordingSummaryModel(BaseChatModel):
 
 def _payload(label: str, padding: int = 500) -> tuple[str, tuple[str, ...]]:
     markers = (f"{label}_BEGIN", f"{label}_MIDDLE", f"{label}_END")
-    # HTML-sensitive text exercises the raw-before-escaping budget as well.
+    # HTML - 敏感文本也练习了原始的先于后逃的预算。
     filler = " factual <value> & " * (padding // 18 + 1)
     return f"{markers[0]} {filler} {markers[1]} {filler} {markers[2]}", markers
 
@@ -80,8 +80,8 @@ def _history(case: str):
                 ]
             )
             markers.extend((*plan_labels, *result_labels))
-        # Preserve the final complete AI/Tool exchange. The first real user
-        # request is rescued independently of the selected older exchanges.
+        # 保存最终的完整 AI / Tool 交换。 第一
+        # 个真正的用户请求是独立于所选的旧交换器而得到的。
         recent = [
             AIMessage(content="RECENT_PLAN_STAYS_RAW", id="recent-plan", tool_calls=[{"name": "read_file", "args": {}, "id": "recent-call"}]),
             ToolMessage(content="RECENT_RESULT_STAYS_RAW", id="recent-result", tool_call_id="recent-call"),
@@ -106,9 +106,9 @@ def _history(case: str):
 
 
 def _raw_sections(prompt: str) -> list[tuple[str, str]]:
-    # These are the documented model-facing source sections, not an internal
-    # chunk planner. Decode after extraction so escaped source text cannot forge
-    # a section boundary. No assertion depends on how many chunks are produced.
+    # 这些是文件记录的模型化源码， 而不是内部
+    # 块规划器。 在提取后解码源文本无法伪造
+    # 分区边界。 没有断言要取决于产生多少块。
     matches = re.findall(r"<(existing_summary|new_messages)>\n(.*?)\n</\1>", prompt, re.DOTALL)
     assert matches, "the captured model input must contain the actual source text"
     return [(name, html.unescape(body)) for name, body in matches]
@@ -148,8 +148,8 @@ async def test_every_selected_source_reaches_bounded_summary_input(case, previou
     assert "current-user" in {message.id for message in result.preserved_messages}
     assert model.prompts
     sections = [_raw_sections(prompt) for prompt in model.prompts]
-    # Only new source participates in this stream: inserting the rolling
-    # existing_summary between chunks would break a marker at a valid edge.
+    # 只有新源参与此流: 在块间插入滚动
+    # existing_summary 会在有效边缘断开标记。
     captured_source = "".join(body for prompt_sections in sections for name, body in prompt_sections if name == "new_messages")
     missing = [marker for marker in markers if marker not in captured_source]
     assert not missing, f"sources were removed without reaching the summary model: {missing}"

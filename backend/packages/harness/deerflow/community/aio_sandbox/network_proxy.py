@@ -96,9 +96,9 @@ def address_is_public(address: str, *, allow_synthetic_dns: bool = False) -> boo
         return False
     if parsed.is_global and not parsed.is_multicast and not getattr(parsed, "is_site_local", False):
         return True
-    # Docker Desktop's DNS inhibition layer maps public names into the
-    # benchmarking-only 198.18.0.0/15 range. Accept it only when the host
-    # backend explicitly identifies Desktop; native Linux keeps rejecting it.
+    # Docker 桌面的 DNS 抑制层图公共名称被打入了
+    # 仅标定基准的198.18.0.0/15范围。 只有在主
+    # 机后端明确识别出桌面时才接受。本地Linux持续拒绝。
     return allow_synthetic_dns and parsed in ipaddress.ip_network("198.18.0.0/15")
 
 
@@ -139,8 +139,8 @@ def policy_allows(host: str, port: int, now: float | None = None) -> bool:
 def record_denial(host: str, port: int, method: str) -> str:
     now = time.time()
     with _connect_db() as db:
-        # Serialize the read-before-insert deduplication so simultaneous proxy
-        # requests cannot create multiple approval cards for one destination.
+        # 将读取前的分解序列化，这样同时代理请
+        # 求就不能为一个目的地创建多张批准卡。
         db.execute("BEGIN IMMEDIATE")
         recent = db.execute(
             "SELECT request_id FROM events WHERE host = ? AND port = ? AND decision IS NULL AND created_at >= ? ORDER BY created_at DESC LIMIT 1",
@@ -158,19 +158,19 @@ def record_denial(host: str, port: int, method: str) -> str:
 
 def pending_events() -> list[dict[str, object]]:
     with _connect_db() as db:
-        # Tool execution timestamps cannot reliably delimit proxy events: a
-        # background process may emit a denial after its launching tool returns,
-        # and subagent/non-interactive paths must drain events without prompting.
-        # Claim the oldest unsurfaced event atomically, independent of age.
+        # 工具执行时间戳无法可靠地定义代理事件:一个
+        # 背景进程在启动工具返回后可能会发出否定，
+        # 子代理/非交互路径必须排出事件而无需提示。
+        # 声称最古老的未露出表面的事件解剖学上，独立于年龄。
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT request_id, host, port, method, created_at FROM events WHERE surfaced = 0 AND decision IS NULL ORDER BY created_at LIMIT 1",
         ).fetchone()
         if row is not None:
             db.execute("UPDATE events SET surfaced = 1 WHERE request_id = ?", (row[0],))
-            # One Human Input card makes one destination decision. Close any
-            # sibling denials from the same tool call so a later retry records
-            # a fresh event instead of leaving an invisible surfaced request.
+            # 一张人输入卡会做出一个目的地决定。 关闭任何来自
+            # 同一工具调用的兄弟姐妹拒绝， 因此以后的重试记
+            # 录了一个新事件， 而不是留下一个隐形的表面请求。
             db.execute("UPDATE events SET decision = 'superseded' WHERE surfaced = 0 AND decision IS NULL")
     if row is None:
         return []
@@ -243,9 +243,9 @@ async def _open_public(resolved: tuple[tuple[int, tuple], ...], port: int) -> tu
         remaining = deadline - loop.time()
         if remaining <= 0:
             break
-        # Reserve an equal share of the remaining budget for every later
-        # address so a black-holed first answer cannot consume the full
-        # deadline and strand otherwise reachable candidates.
+        # 为以后的每个地址保留同等份额的剩余
+        # 预算，因此，黑洞的第一个答案不能占
+        # 用全部期限，而且无法接触到候选人。
         attempt_timeout = remaining / (len(resolved) - index)
         try:
             return await asyncio.wait_for(
@@ -427,8 +427,8 @@ async def _read_tls_client_hello(reader: asyncio.StreamReader) -> tuple[str, byt
             offset += extension_size
             if offset > extensions_end:
                 return None
-            # Reject encrypted ClientHello: its hidden SNI cannot be compared
-            # with the approved CONNECT host without TLS interception.
+            # 拒绝加密 ClientHello:其隐藏 SNI 不能与
+            # 核准的 CONNECT 主机相比，而不进行 TLS 截取。
             if extension_type in {0xFE0D, 0xFFCE}:
                 return None
             if extension_type != 0 or len(extension) < 5:
@@ -569,9 +569,9 @@ async def handle_proxy(reader: asyncio.StreamReader, writer: asyncio.StreamWrite
         upstream_writer.write_eof()
         await upstream_writer.drain()
     try:
-        # One request per client connection is intentional. Relaying arbitrary
-        # remaining client bytes would let a pipelined request bypass the next
-        # destination/Host policy check.
+        # 每个客户端连接一个请求是有意的。 重
+        # 复任意的剩余客户端字节会让一个管道请
+        # 求绕过下一个目的地/ 住房政策检查。
         await _relay(upstream_reader, writer)
     finally:
         with contextlib.suppress(Exception):

@@ -298,7 +298,7 @@ class TestWebFetchTool:
             patcher.stop()
 
         assert result == "# Page\n\nBody text"
-        # web_fetch uses mode=page with the URL as the query.
+        # web_fetch 使用模式=页以 URL 为查询。
         assert body["mode"] == "page"
         assert body["query"] == "https://ex.com"
 

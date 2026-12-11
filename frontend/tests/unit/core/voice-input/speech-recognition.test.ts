@@ -58,8 +58,8 @@ describe("speech recognition helpers", () => {
   });
 
   it("separates unpadded final and interim segments", () => {
-    // WebKit-style providers trim final transcripts; without an explicit
-    // separator the finalized text glues onto the interim hypothesis.
+    // WebKit - style 提供方修饰最终记
+    // 录。没有明确的分隔符，最终文本粘合到临时假说上。
     expect(
       readSpeechRecognitionTranscript({
         length: 2,

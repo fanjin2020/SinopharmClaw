@@ -73,7 +73,7 @@ class TestTokenBudgetTracking:
         config = TokenBudgetConfig(max_tokens=100000, warn_threshold=0.8, enabled=True)
         mw = TokenBudgetMiddleware.from_config(config)
 
-        # history with multiple AIMessages that add up to 85000 tokens (>80%)
+        # 多个AIMessages 的相加为 85000 个令牌的历史 (> 80%)
         msg1 = AIMessage(id="msg1", content="1", usage_metadata={"total_tokens": 45000, "input_tokens": 45000, "output_tokens": 0})
         msg2 = ToolMessage(content="ok", tool_call_id="call1")
         msg3 = AIMessage(id="msg3", content="3", usage_metadata={"total_tokens": 45000, "input_tokens": 45000, "output_tokens": 0})
@@ -81,7 +81,7 @@ class TestTokenBudgetTracking:
         state = {"messages": [msg1, msg2, msg3]}
         result = mw._apply(state, _make_runtime())
 
-        # should queue warning but not mutate state (return None)
+        # 请求队列警告，但不能变异状态(返回 None )
         assert result is None
         assert len(mw._pending_warnings["test-run"]) == 1
         assert "TOKEN BUDGET WARNING" in mw._pending_warnings["test-run"][0]
@@ -103,7 +103,7 @@ class TestTokenBudgetLifecycle:
             mw.before_agent({"messages": []}, runtime)
             mw.after_model(state, runtime)
 
-        # Missing identities are invocation-local, never shared under None or "".
+        # 失踪身份是当地身份，从未根据 None 或 " )共享。
         key = mw._get_run_id(runtime)
         assert key.startswith("__invocation__:")
         assert mw._cumulative_usage[key].total == 850
@@ -118,7 +118,7 @@ class TestTokenBudgetLifecycle:
         for values in (mw._cumulative_usage, mw._warned, mw._pending_warnings, mw._seen_messages):
             assert key not in values
 
-        # Reusing even the same runtime object starts a fresh invocation budget.
+        # 重用甚至相同的运行时对象开始重新引用预算。
         mw.before_agent(state, runtime)
         follow_up = _make_state_with_usage(total=200)
         follow_up["messages"][0].id = "next-msg"
@@ -153,7 +153,7 @@ class TestTokenBudgetLifecycle:
         assert len(mw._pending_warnings["goal-run"]) == 1
         assert mw.consume_stop_reason("goal-run") == "token_capped"
 
-        # Continuations may get another Runtime object with the same run identity.
+        # 续作可能获得另一个具有相同运行身份的运行时对象。
         continuation = _make_runtime(run_id="goal-run")
         await mw.abefore_agent(state, continuation)
         await mw.aafter_model(state, continuation)
@@ -167,7 +167,7 @@ class TestTokenBudgetWarning:
         mw = TokenBudgetMiddleware.from_config(config)
         runtime = _make_runtime()
 
-        # trigger warning queue
+        # 触发警告队列
         mw._apply(_make_state_with_usage(total=85000), runtime)
 
         ai_msg = AIMessage(content="", tool_calls=[{"name": "test", "args": {}, "id": "1"}])
@@ -217,7 +217,7 @@ class TestTokenBudgetWarning:
 
         assert len(mw._pending_warnings["test-run"]) == 1
 
-        # call 2: still above threshold, but already warning -> no second enqueue
+        # 调用 2: 仍然高于阈值， 但已经警告 - > 没有第二次队列
         mw._apply(_make_state_with_usage(total=90000), runtime)
         assert len(mw._pending_warnings["test-run"]) == 1
 
@@ -236,15 +236,15 @@ class TestTokenBudgetHardStop:
         msgs = res["messages"]
         assert len(msgs) == 1
 
-        # tool calls must be stripped
+        # 工具调用必须剥去
         assert msgs[0].tool_calls == []
-        # content must have the warning appended
+        # 内容必须附有警告
         assert "Thinking" in msgs[0].content
         assert "TOKEN BUDGET EXCEEDED" in msgs[0].content
 
     def test_hard_stop_drops_provider_tool_call_content_blocks(self):
-        # Anthropic keeps tool_use blocks in content; one left behind without a
-        # tool_result makes every later request on the thread fail with a 400.
+        # 安东尼保存了 tool_use 块的内容。一个没有
+        # tool_result 的后遗症在会话上每晚一次请求就以400来失败。
         config = TokenBudgetConfig(max_tokens=100000, hard_stop_threshold=1.0, enabled=True)
         mw = TokenBudgetMiddleware.from_config(config)
         tool_calls = [{"name": "bash", "args": {"command": "ls"}, "id": "toolu_1"}]
@@ -272,11 +272,11 @@ class TestTokenBudgetHardStop:
         state = _make_state_with_usage(total=105000, tool_calls=tool_calls, content="partial answer")
         mw._apply(state, runtime)
 
-        # First read pops the reason.
+        # 先读出原因
         assert mw.consume_stop_reason("capped-run") == "token_capped"
-        # Second read is None — the reason is per-run and consumed once.
+        # 二读为 None -原因为每跑一次并消耗一次。
         assert mw.consume_stop_reason("capped-run") is None
-        # A run that never hit the cap has no stop reason.
+        # 跑步永远没有被撞到的盖子没有停止的理由
         assert mw.consume_stop_reason("uncapped-run") is None
 
     def test_stop_reason_round_trips_an_explicit_none_run_id(self):
@@ -297,7 +297,7 @@ class TestTokenBudgetHardStop:
         mw = TokenBudgetMiddleware.from_config(config)
 
         runtime = _make_runtime(run_id="warn-run")
-        # 80k of 100k -> crosses warn (0.7) but not hard stop (1.0).
+        # 100k - > 的80k 交叉警告 (0. 7) 但不会硬站 (1.0).
         state = _make_state_with_usage(total=80000)
         mw._apply(state, runtime)
 
@@ -309,7 +309,7 @@ class TestIndependentDimensions:
         config = TokenBudgetConfig(max_tokens=100000, max_input_tokens=10000, warn_threshold=0.8, enabled=True)
         mw = TokenBudgetMiddleware.from_config(config)
 
-        # total is safe (10k < 100k) but input is over limit (9k >= 8k)
+        # 总计安全( 10k < 100k) 但输入超过限制( 9k QQ 8k)
         state = _make_state_with_usage(total=10000, input_tk=9000, output_tk=1000)
         mw._apply(state, _make_runtime())
 
@@ -321,7 +321,7 @@ class TestIndependentDimensions:
         config = TokenBudgetConfig(max_tokens=100_000, max_output_tokens=5_000, hard_stop_threshold=1.0, enabled=True)
         mw = TokenBudgetMiddleware.from_config(config)
 
-        # Total is safe (10k < 100k) but output is over hard limit (6k >= 5k)
+        # 总计安全(10克 < 100克),但产出超过硬限制(6克+++ 5克)
         state = _make_state_with_usage(total=10_000, input_tk=4000, output_tk=6000)
         result = mw._apply(state, _make_runtime())
 
@@ -377,16 +377,16 @@ class TestTokenBudgetAgentGraph:
         graph = create_agent(model=model, tools=[bash], middleware=[mw], checkpointer=InMemorySaver())
         config = {"configurable": {"thread_id": "goal-thread"}}
 
-        # User turn: 9k of 10k.
+        # 用户转会:10k中的9k.
         graph.invoke({"messages": [HumanMessage("research")]}, config=config, context={"thread_id": "goal-thread", "run_id": "run-1"})
         assert executed == ["a", "b"]
 
-        # Goal continuation in the same run: the next 4k call crosses the cap.
+        # 同一跑道中入球续:下4k呼叫会越过封顶。
         result = graph.invoke({"messages": [HumanMessage("keep going")]}, config=config, context={"thread_id": "goal-thread", "run_id": "run-1"})
         assert executed == ["a", "b"]
         assert "TOKEN BUDGET EXCEEDED" in result["messages"][-1].content
 
-        # A later user run still starts with a fresh budget.
+        # 后一用户运行时仍以新预算为起点。
         graph.invoke({"messages": [HumanMessage("next question")]}, config=config, context={"thread_id": "goal-thread", "run_id": "run-2"})
         assert executed == ["a", "b", "d"]
 
@@ -453,11 +453,11 @@ class TestTokenBudgetAgentGraph:
         graph = create_agent(model=model, tools=[bash], middleware=[mw], checkpointer=InMemorySaver())
         config = {"configurable": {"thread_id": "no-run-id"}}
 
-        # 8.5k of 10k after "b": the warning reaches the next model request.
+        # "b"后为10k的8.5k:警告会达到下个型号请求。
         graph.invoke({"messages": [HumanMessage("research")]}, config=config, context=dict(context))
         assert [getattr(message, "name", None) for message in model.requests[2]][-1] == "budget_warning"
 
-        # The next invocation has its own 10k; the first one's 9k doesn't count.
+        # 后一引有自取出出出入入出出取出入出取入出入取出取取出自出出自取入入入取入取取入去出取自出取来取出所取出之出出分出出从出取去取出。
         result = graph.invoke({"messages": [HumanMessage("next question")]}, config=config, context=dict(context))
         assert executed == ["a", "b", "c", "d"]
         assert result["messages"][-1].content == "second answer"

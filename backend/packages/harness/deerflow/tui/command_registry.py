@@ -21,7 +21,7 @@ from deerflow.skills.slash import RESERVED_SLASH_SKILL_NAMES, parse_slash_skill_
 
 @dataclass(frozen=True)
 class Command:
-    name: str  # without leading slash
+    name: str  # 而不带斜线
     description: str
     category: Literal["builtin", "skill"] = "builtin"
 
@@ -34,7 +34,7 @@ class Resolution:
     text: str = ""
 
 
-# Built-in commands, ordered for display in /help and the picker.
+# 建中令，以 /help 年)和取取取取为出品。
 BUILTIN_COMMANDS: tuple[Command, ...] = (
     Command("help", "Show commands and keybindings"),
     Command("new", "Start a fresh thread"),

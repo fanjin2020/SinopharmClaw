@@ -19,7 +19,7 @@ class Store:
             raise ValueError("storage_path must be an absolute deployment-owned path")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connection()) as db, db:
-            # Serialize schema discovery and backfill with concurrent writers.
+            # 将计划发现和回填与同时期的作者进行序列化。
             db.execute("BEGIN IMMEDIATE")
             db.execute("CREATE TABLE IF NOT EXISTS teams (id TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL, has_pending_jobs INTEGER NOT NULL DEFAULT 0)")
             if "has_pending_jobs" not in {row[1] for row in db.execute("PRAGMA table_info(teams)")}:
@@ -33,8 +33,8 @@ class Store:
         return sqlite3.connect(self.path, timeout=5)
 
     def scheduling_snapshots(self):
-        # Service-only, indexed projection. Completed history is never decoded;
-        # all unfinished work is retained, regardless of capability availability.
+        # 仅服务，索引投影。完成的历史从未解码;
+        # 不论能力是否成熟，所有未完成的工作都保留下来。
         with closing(self.connection()) as db:
             return {(owner, team_id): json.loads(data) for owner, team_id, data in db.execute("SELECT owner, id, data FROM teams WHERE has_pending_jobs=1 ORDER BY rowid")}
 

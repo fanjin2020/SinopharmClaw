@@ -1,4 +1,4 @@
-/** Coalesces lossy browser frames to the display refresh rate. */
+/** 相机丢失的浏览器框架到显示刷新率。 */
 export class LatestBrowserFrameBuffer {
   private pendingFrame: Blob | null = null;
   private pendingFrameRequest: number | null = null;

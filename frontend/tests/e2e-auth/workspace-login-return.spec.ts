@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * A workspace page opened without a session — an expired cookie, or a
- * notification link opened later — must come back to the same page, query
- * string included, after the user signs in. The workspace layout cannot read
- * the request URL on the server, so the bounce happens in the browser.
+ * 工作空间页面打开时没有会话——过期的饼干，或稍
+ * 后打开的通知链接——必须在用户签名输入后返回同
+ * 一页面，包括查询字符串。工作空间布局无法读取服
+ * 务器上的请求 URL,所以弹出发生在浏览器中。
  */
 test.describe("workspace login bounce", () => {
   test.beforeEach(async ({ page }) => {
@@ -40,7 +40,7 @@ test.describe("workspace login bounce", () => {
   });
 
   test("keeps the fragment in next", async ({ page }) => {
-    // The server never sees the fragment; only the browser bounce can keep it.
+    // 服务器从不看到碎片。只有浏览器可以反弹保存。
     await page.goto("/workspace/chats/thread-1#message-3");
 
     await expect(page).toHaveURL(
@@ -49,8 +49,8 @@ test.describe("workspace login bounce", () => {
   });
 
   test("does not mount workspace pages before the bounce", async ({ page }) => {
-    // The layout renders only the redirect, so the chat page under it must
-    // never start loading data for a visitor without a session.
+    // 版式只使重定向，所以其下方的聊天页面必须永
+    // 远不能开始为访问者装入数据而无需一个会话。
     const workspaceRequests: string[] = [];
     page.on("request", (request) => {
       const { pathname } = new URL(request.url());

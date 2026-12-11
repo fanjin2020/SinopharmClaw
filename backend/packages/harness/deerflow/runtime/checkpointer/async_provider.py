@@ -63,11 +63,11 @@ def _build_postgres_pool(conn_string: str, schema: str = ""):
         "keepalives_interval": 10,
         "keepalives_count": 6,
     }
-    # Inject search_path into the DSN (merging with any libpq options already in
-    # the conn string) rather than via kwargs["options"], which psycopg applies
-    # *on top of* the conninfo and would silently drop a DSN-supplied option
-    # such as statement_timeout. This also strips a SQLAlchemy ``+driver``
-    # suffix so libpq can parse the DSN. Matches the sync/DSN paths.
+    # 注射 search_path 输入 DSN (与任何已存在于 conn 字符串中的
+    # libpq 选项合并) 而不是通过 kwargs [" 选项"], 其 syscopg 应
+    # 用在 * 上方的 conninfo 上， 并默默地丢入一个 DSN- 提供选项，例如
+    # statement_timeout。此选项还会剥去 SQLAlchemy 的条形
+    # ``+driver`` 后缀，这样 libpq 可以解析 DSN。匹配同步/。DSN 路径。
     dsn = dsn_with_search_path(conn_string, schema)
 
     return AsyncConnectionPool(
@@ -82,9 +82,9 @@ async def _ensure_postgres_schema_with_pool(pool, schema: str) -> None:
     statement = create_schema_sql(schema)
     if statement is None:
         return
-    # Drain the connection's exit like the pool context around it: caller
-    # cancellation must not leave the connection checked out while the pool's
-    # own teardown runs (backend-ownership invariant in runtime/AGENTS.md).
+    # 排出连接的退出， 如周围的池上下文: 呼叫者取消
+    # 不能在池上自行关闭时留下连接检查出( 运行时间中后
+    # 端所有权变化不常/ AGENTS.md ) )。
     async with drained_async_context(pool.connection()) as conn:
         await conn.execute(statement)
 
@@ -105,7 +105,7 @@ def _ensure_postgres_imports():
 
 
 # ---------------------------------------------------------------------------
-# Async factory
+# 自动合成厂
 # ---------------------------------------------------------------------------
 
 
@@ -147,7 +147,7 @@ async def _async_checkpointer(config) -> AsyncIterator[Checkpointer]:
 
 
 # ---------------------------------------------------------------------------
-# Public async context manager
+# 公共自动同步上下文管理器
 # ---------------------------------------------------------------------------
 
 
@@ -197,20 +197,20 @@ async def _select_inner_checkpointer(app_config: AppConfig) -> AsyncIterator[Che
     2. Unified ``database:`` config section
     3. Default InMemorySaver
     """
-    # Legacy: standalone checkpointer config takes precedence
+    # 遗产: 独立检查点存储器配置优先
     if app_config.checkpointer is not None:
         async with _async_checkpointer(app_config.checkpointer) as saver:
             yield saver
             return
 
-    # Unified database config
+    # 统一数据库配置
     db_config = getattr(app_config, "database", None)
     if db_config is not None and db_config.backend != "memory":
         async with _async_checkpointer_from_database(db_config) as saver:
             yield saver
             return
 
-    # Default: in-memory
+    # 默认: 内存
     from langgraph.checkpoint.memory import InMemorySaver
 
     yield InMemorySaver()

@@ -38,18 +38,18 @@ def validate_skill_frontmatter_text(content: str) -> tuple[bool, str, str | None
         return False, "Invalid frontmatter format", None
     frontmatter = parts.metadata
 
-    # Check for unexpected properties
+    # 检查出乎意料的属性
     unexpected_keys = set(frontmatter.keys()) - ALLOWED_FRONTMATTER_PROPERTIES
     if unexpected_keys:
         return False, f"Unexpected key(s) in SKILL.md frontmatter: {', '.join(sorted(unexpected_keys))}", None
 
-    # Check required fields
+    # 检查需要的字段
     if "name" not in frontmatter:
         return False, "Missing 'name' in frontmatter", None
     if "description" not in frontmatter:
         return False, "Missing 'description' in frontmatter", None
 
-    # Validate name
+    # 验证名称
     name = frontmatter.get("name", "")
     if not isinstance(name, str):
         return False, f"Name must be a string, got {type(name).__name__}", None
@@ -57,7 +57,7 @@ def validate_skill_frontmatter_text(content: str) -> tuple[bool, str, str | None
     if not name:
         return False, "Name cannot be empty", None
 
-    # Check naming convention (hyphen-case: lowercase with hyphens)
+    # 检查命名会议( 连字符大小写: 小写有连字符)
     if not re.match(r"^[a-z0-9-]+$", name):
         return False, f"Name '{name}' should be hyphen-case (lowercase letters, digits, and hyphens only)", None
     if name.startswith("-") or name.endswith("-") or "--" in name:
@@ -65,13 +65,13 @@ def validate_skill_frontmatter_text(content: str) -> tuple[bool, str, str | None
     if len(name) > 64:
         return False, f"Name is too long ({len(name)} characters). Maximum is 64 characters.", None
 
-    # Validate description
+    # 验证说明
     description = frontmatter.get("description", "")
     if not isinstance(description, str):
         return False, f"Description must be a string, got {type(description).__name__}", None
     description = description.strip()
-    # The loader (parse_skill_file) drops a skill whose description is blank, so
-    # accepting one here would write a SKILL.md that never loads again.
+    # 装入器 parse_skill_file 会丢出一个描述为空白的技
+    # 巧，所以接受这里的操作会写出一个永远不再装入的 SKILL.md.
     if not description:
         return False, "Description cannot be empty", None
     if "<" in description or ">" in description:

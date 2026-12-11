@@ -36,8 +36,8 @@ class MemoryOwnershipStore(SandboxOwnershipStore):
         self._owner_id = owner_id
         self._ttl = float(ttl_seconds)
         self._now = time_source
-        # sandbox_id -> _Lease. Guarded by _lock: the acquire path, the idle
-        # checker thread, and the renewal thread all touch it.
+        # sandbox_id -> _Lease警卫人员 _lock:
+        # 获取路径， 闲置的检查器会话，并更新会话都碰了都摸了起来
         self._leases: dict[str, _Lease] = {}
         self._lock = threading.Lock()
 
@@ -60,8 +60,8 @@ class MemoryOwnershipStore(SandboxOwnershipStore):
     def take(self, sandbox_id: str) -> bool:
         with self._lock:
             lease = self._live_lease_locked(sandbox_id)
-            # Refuse only a teardown in progress; a live peer's normal lease is
-            # taken over, which is the point of take().
+            # 拒绝的只是正在中被撕裂的。一个活的同
+            # 辈的正常租借权被接管，这是取用点().
             if lease is not None and lease.destroying:
                 return False
             self._write_locked(sandbox_id, destroying=False)
@@ -73,9 +73,9 @@ class MemoryOwnershipStore(SandboxOwnershipStore):
             if lease is not None and lease.owner_id != self._owner_id:
                 return False
             if not for_destroy and lease is not None and lease.destroying:
-                # Never unwind our own teardown: the stop is already in flight
-                # and cannot be recalled, so downgrading to `own:` would let a
-                # `take()` hand out a container that is about to die.
+                # 永远不要放松我们自己的撕裂:停站已经在飞行中，
+                # 无法召回，因此降为 `own:` 会让
+                # `take()` 一个即将死亡的容器被放出。
                 return False
             self._write_locked(sandbox_id, destroying=for_destroy)
             return True

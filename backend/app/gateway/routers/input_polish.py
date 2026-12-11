@@ -26,10 +26,10 @@ class InputPolishResponse(BaseModel):
 
 
 def _clean_rewritten_text(text: str) -> str:
-    # The polished draft may legitimately contain a literal "<think>" substring
-    # (e.g. a draft that asks about the tag), so do NOT truncate at a dangling
-    # open tag here — that would silently drop the rest of a valid rewrite and
-    # can produce a spurious 503. Complete <think>...</think> blocks are still
+    # 被磨过的草案可以合法地包含一个字面的"<思想>"下弦(e.g
+    # 一份询问标签的草稿，同样 NOT 此处切换到一个正在折叠的开口
+    # 标记—— 它将默默地丢弃其它有效的重写， 并可以产生一个假的
+    # 503. 完整 < 思量 >... </think> 块仍然
     # removed.
     candidate = llm_text.strip_think_blocks(text, truncate_unclosed=False)
     candidate = llm_text.strip_markdown_code_fence(candidate)
@@ -67,14 +67,14 @@ async def polish_input(
     request: Request,
     config: AppConfig = Depends(get_config),
 ) -> InputPolishResponse:
-    del request  # Required by the auth decorator.
+    del request  # 由认证人要求
 
     if not config.input_polish.enabled:
         raise HTTPException(status_code=404, detail="Input polishing is disabled")
 
-    # Validate the same normalized view of the input that we send to the model,
-    # so the user-facing length boundary and the model input cannot disagree
-    # (e.g. a padded draft passing the check but arriving with stray whitespace).
+    # 验证我们发送到模型的输入的同一种正态视图，因此
+    # 用户的显示长度边界和模型输入不能有异议 e.g.
+    # 附加的草稿通过检查但到达时带有偏差的白空。
     text = body.text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Input text is required")

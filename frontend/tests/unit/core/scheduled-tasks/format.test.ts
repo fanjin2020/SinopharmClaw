@@ -11,7 +11,7 @@ import {
   formatWithViewerTime,
 } from "@/core/scheduled-tasks/format";
 
-// 2026-10-06 12:00 in Asia/Shanghai (a Tuesday).
+// 2026-10-06 中午12:00亚洲/上海(一星期二).
 const NOW = new Date("2026-10-06T04:00:00Z");
 const en = { locale: "en-US", labels: enUS.scheduledTasks.time, now: NOW };
 const zh = { locale: "zh-CN", labels: zhCN.scheduledTasks.time, now: NOW };
@@ -61,7 +61,7 @@ describe("formatTaskTime", () => {
   });
 
   it("decides the day in the given zone, not UTC", () => {
-    // 23:30 UTC on the 6th is already the 7th in Shanghai.
+    // 6日23:30( UTC 已经是上海的"七".
     expect(
       formatTaskTime("2026-10-06T23:30:00Z", {
         ...en,
@@ -201,11 +201,11 @@ describe("briefReason", () => {
   });
 
   it("counts code points so a cut never splits an emoji", () => {
-    // 120 code points but 121 UTF-16 units: the whole summary fits.
+    // 120个代码点但121 UTF -16个单元:整个摘要相合。
     const fits = `${"a".repeat(118)}😀b`;
     expect(briefReason(fits)).toBe(fits);
 
-    // Cut lands before the extra text, after the whole emoji: no lone surrogate.
+    // 剪地取出外文后，通通通后:没有孤独的代孕。
     const overflow = `${"a".repeat(118)}😀bc`;
     expect(briefReason(overflow)).toBe(`${"a".repeat(118)}😀…`);
     expect(briefReason(overflow)).not.toMatch(

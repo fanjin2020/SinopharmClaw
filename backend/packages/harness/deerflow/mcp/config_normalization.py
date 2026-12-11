@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-# Server fields that only affect how tools are presented or routed to the
-# model, never how a durable-task server is contacted or driven.
+# 服务器字段只影响工具的呈现或路由到
+# 模型，从不联系或驱动持久任务服务器。
 TASK_PRESENTATION_FIELDS = ("description", "routing", "tools", "tool_name_prefix")
 
 

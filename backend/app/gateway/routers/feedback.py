@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/threads", tags=["feedback"])
 
 
 # ---------------------------------------------------------------------------
-# Request / response models
+# 请求/响应模式
 # ---------------------------------------------------------------------------
 
 
@@ -124,7 +124,7 @@ async def create_feedback(
 
     user_id = await get_current_user(request)
 
-    # Validate run exists and belongs to thread
+    # 验证运行存在并属于会话
     run_store = get_run_store(request)
     run = await run_store.get(run_id)
     if run is None:
@@ -177,7 +177,7 @@ async def delete_feedback(
 ) -> dict[str, bool]:
     """Delete a feedback record."""
     feedback_repo = get_feedback_repo(request)
-    # Verify feedback belongs to the specified thread/run before deleting
+    # 删除前验证属于指定线索/ 运行的反馈
     existing = await feedback_repo.get(feedback_id)
     if existing is None:
         raise HTTPException(status_code=404, detail=f"Feedback {feedback_id} not found")

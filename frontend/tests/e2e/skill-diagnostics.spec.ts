@@ -110,8 +110,8 @@ test("ordinary users never request management diagnostics", async ({
     requests++;
     return route.fulfill({ json: { diagnostics: [] } });
   });
-  // The local preview starts with an SSR admin. Refresh the real auth
-  // provider before opening the skill gallery as an ordinary user.
+  // 本地预览以 SSR 管理员开始。 在打开技能画廊之前，
+  // 要先刷新真实的 auuth 提供方， 然后再作为普通用户。
   await page.goto("/workspace/capabilities");
   await expect(
     page.getByRole("textbox", { name: "Search plugins by name or purpose" }),

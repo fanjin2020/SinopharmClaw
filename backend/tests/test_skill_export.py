@@ -245,7 +245,7 @@ def test_public_skill_real_install_roundtrip(tmp_path, monkeypatch, skill_name):
         archive_path.write_bytes(archive.file.read())
     finally:
         archive.close()
-    # Run the real installer and deterministic scanner; substitute only the remote LLM decision.
+    # 运行真正的安装器和定型扫描仪。仅替换远程 LLM 决定。
     scan = AsyncMock(return_value=SimpleNamespace(decision="allow", reason="test approval"))
     monkeypatch.setattr(installer, "scan_skill_content", scan)
     target = LocalSkillStorage(host_path=str(tmp_path / "target"), app_config=SimpleNamespace(skill_scan=SimpleNamespace(enabled=True)))
@@ -378,7 +378,7 @@ def test_temp_creation_and_cleanup_within_mutation(tmp_path, monkeypatch, user_s
 @requires_safe_capture
 def test_ancestor_symlink_is_not_followed(package, tmp_path):
     storage, root = package
-    # A user scope ancestor is also an ownership boundary, even if custom itself is real.
+    # 用户范围祖先也是所有权边界，即使自定义本身是真实的。
     custom = root.parent
     custom.rename(tmp_path / "outside")
     (tmp_path / "scope").symlink_to(tmp_path, target_is_directory=True)
@@ -455,8 +455,8 @@ def test_duplicate_required_secrets_keep_first_position_and_required_wins(packag
         encoding="utf-8",
     )
     manifest = export.export_manifest(storage, "sample")
-    # The manifest must agree with the runtime parser: an earlier optional
-    # declaration cannot hide a later required one (issue #7568).
+    # 清单必须同意运行时的表述:先前的任择声明
+    # 不能隐藏后一项要求的声明(问题#7568。
     assert manifest["requirements"]["required_secrets"] == [
         {"name": "ERP_TOKEN", "optional": False},
         {"name": "OTHER_TOKEN", "optional": True},
@@ -471,10 +471,10 @@ def test_non_boolean_optional_blocks_export_instead_of_coercing(package):
         encoding="utf-8",
     )
     manifest = export.export_manifest(storage, "sample")
-    # validate_skill_frontmatter_text gates the dedup loop, so the optional read
-    # never sees a string: the package is refused rather than reported with the
-    # truthy-string coercion (optional=True) that would disagree with
-    # parse_required_secrets' fail-closed read.
+    # validate_skill_frontmatter_text
+    # 打开去除循环， 因此可选读读时从未看到字符串 : 包被拒
+    # 绝， 而不是用真字符串强制( 可选=True),该观点不同意
+    # parse_required_secrets' 闭门读取。
     assert manifest["can_export"] is False
     assert manifest["requirements"]["required_secrets"] is None
     assert any(blocker["code"] == "skill_export_invalid_frontmatter" for blocker in manifest["blockers"])

@@ -83,7 +83,7 @@ async def _assert_find_latest_ai_message_run_ids_contract(store, *, allow_empty_
     }
 
 
-# -- Basic write and query --
+# -- 基本写作和查询 -- --
 
 
 class TestPutAndSeq:
@@ -215,22 +215,22 @@ class TestListMessages:
 
     @pytest.mark.anyio
     async def test_pagination_with_interleaved_trace_events(self, store):
-        # Messages and non-message events interleave, so message seqs are
-        # non-contiguous (1, 3, 5, 7, 9). Seq-window pagination must still be
-        # correct over the messages-only projection, including when the cursor
-        # lands in a gap or exactly on a message seq (exclusive bound).
+        # 信件和非信件事件互通，因此信件后继部分是非相接的(
+        # 1,3,5,7,9). Seq-window
+        # pagining 仍然必须正确，只针对信件投影，包括光标
+        # 落到空白部分或完全位于以下信件上(排他性约束)时。
         for i in range(10):
             category = "message" if i % 2 == 0 else "trace"
             await store.put(thread_id="t1", run_id="r1", event_type="e", category=category, content=str(i))
 
         assert [m["seq"] for m in await store.list_messages("t1")] == [1, 3, 5, 7, 9]
-        # before_seq in a gap: seq < 6 -> [1, 3, 5], last 2
+        # 中 before_seq,以以下字母顺序排列: < 6 > [1、3、5],最后2
         assert [m["seq"] for m in await store.list_messages("t1", before_seq=6, limit=2)] == [3, 5]
-        # before_seq on a message seq is exclusive: seq < 5 -> [1, 3]
+        # 下列信息 before_seq 为排他性信息:下列 < 5 -- > [1、3]
         assert [m["seq"] for m in await store.list_messages("t1", before_seq=5, limit=5)] == [1, 3]
-        # after_seq in a gap: seq > 4 -> [5, 7, 9], first 2
+        # after_seq,差距:以下各项 > 4 -- > [5、7、9],前2
         assert [m["seq"] for m in await store.list_messages("t1", after_seq=4, limit=2)] == [5, 7]
-        # after_seq on a message seq is exclusive: seq > 5 -> [7, 9]
+        # 下一条电文的 after_seq 是排他性:下行 > 5 -- > [7,9]
         assert [m["seq"] for m in await store.list_messages("t1", after_seq=5, limit=5)] == [7, 9]
 
 
@@ -293,9 +293,9 @@ class TestFindLatestAiMessageRunIds:
             page = await original_list_messages(*args, **kwargs)
             calls.append(kwargs)
             if len(calls) == 1:
-                # This duplicate is newer than the first page's snapshot.  A
-                # backward cursor must not let it replace the older answer
-                # while resolving the rest of that same lookup.
+                # 此复制比第一页的快照更新。
+                # 反向光标不能让它取代旧的答案，
+                # 并解决了相同的其他浏览。
                 await store.put(
                     thread_id="t1",
                     run_id="concurrent-new-run",
@@ -467,7 +467,7 @@ class TestPutBatch:
         assert results[1]["seq"] == 2
 
 
-# -- delete --
+# 删除 -- --
 
 
 class TestDelete:
@@ -579,7 +579,7 @@ class TestDelete:
         assert await store.delete_by_run("nope", "r1") == 0
 
 
-# -- Edge cases --
+# - 边缘案件 -- -- 3
 
 
 class TestEdgeCases:
@@ -596,7 +596,7 @@ class TestEdgeCases:
         assert await store.count_messages("empty") == 0
 
 
-# -- DB-specific tests --
+# -- -- -- DB -- -- 具体测试 -- --
 
 
 class TestDbRunEventStore:
@@ -676,7 +676,7 @@ class TestDbRunEventStore:
 
         assert count == 3
         assert session.execute_calls
-        # The shared changed-run clock precedes every run-row mutation.
+        # 共享已更改运行的时钟会先于每跑行变异。
         assert "run_change_clock" in str(session.execute_calls[0][0])
         assert "pg_advisory_xact_lock" in str(session.execute_calls[1][0])
         assert session.execute_calls[1][1] == {"thread_id": "thread-1"}
@@ -940,7 +940,7 @@ class TestDbRunEventStore:
         assert len(r["content"]) == 100
         assert r["metadata"].get("content_truncated") is True
 
-        # message content NOT truncated
+        # 信件内容 NOT 已切换
         m = await s.put(thread_id="t1", run_id="r1", event_type="ai_message", category="message", content=long)
         assert len(m["content"]) == 200
 
@@ -988,7 +988,7 @@ class TestDbRunEventStore:
         msgs = await s.list_messages("t1", after_seq=7, limit=3)
         assert [m["seq"] for m in msgs] == [8, 9, 10]
 
-        # default (latest)
+        # 默认( 最新)
         msgs = await s.list_messages("t1", limit=3)
         assert [m["seq"] for m in msgs] == [8, 9, 10]
 
@@ -1215,7 +1215,7 @@ class TestDbRunEventStoreWriteLock:
 
         from deerflow.runtime.events.store.db import DbRunEventStore
 
-        # The lock accessor does not touch the session factory, so a stub is fine.
+        # 锁接接器不碰会话工厂，所以一个接接棒是好的。
         store = DbRunEventStore(MagicMock())
 
         lock = store._get_write_lock("thread-1")
@@ -1245,13 +1245,13 @@ class TestDbRunEventStoreWriteLock:
         def _batch(run_id: str):
             return [{"thread_id": "t1", "run_id": run_id, "event_type": "trace", "category": "trace"} for _ in range(20)]
 
-        # Fire two concurrent batches at the same thread; without the per-thread
-        # lock this races on seq and raises IntegrityError / duplicates seq.
+        # 在同一地会话同时放出两批。没有每行车锁住这一赛事的后
+        # 起 IntegrityError /后起(重复后起).
         results = await asyncio.gather(s.put_batch(_batch("r1")), s.put_batch(_batch("r2")))
 
         all_seqs = [r["seq"] for batch in results for r in batch]
         assert len(all_seqs) == 40
-        # Seq values are unique and contiguous 1..40 across both writers.
+        # 世克价值观在两位作家中都是独特的和相接的 1.40.
         assert sorted(all_seqs) == list(range(1, 41))
 
         await close_engine()
@@ -1265,16 +1265,16 @@ class TestDbRunEventStoreWriteLock:
         await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
         s = DbRunEventStore(get_session_factory())
 
-        # A write materializes the per-thread lock in the registry.
+        # 写字实现注册簿中的每行码锁。
         await s.put_batch([{"thread_id": "t1", "run_id": "r1", "event_type": "trace", "category": "trace"}])
         assert "t1" in s._write_locks
 
-        # Deleting the thread must evict the now-orphaned lock so the registry
-        # does not grow unbounded across the singleton store's lifetime.
+        # 删除会话必须将现在被孤的锁驱逐出，这样
+        # 注册不会在单通店的一生中无所不包地成长。
         await s.delete_by_thread("t1", user_id=None)
         assert "t1" not in s._write_locks
 
-        # A subsequent write recreates a fresh lock and seq restarts from 1.
+        # 后一作文从 1 重新创建出一款新锁并重新激活后后一作。
         result = await s.put_batch([{"thread_id": "t1", "run_id": "r2", "event_type": "trace", "category": "trace"}])
         assert "t1" in s._write_locks
         assert result[0]["seq"] == 1
@@ -1292,12 +1292,12 @@ class TestDbRunEventStoreWriteLock:
         await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
         s = DbRunEventStore(get_session_factory())
 
-        # Simulate a writer mid-flight by holding the lock. Deletion now shares
-        # the fence, so it must queue behind the in-flight writer instead of
-        # running concurrently with it. The strict ordering guarantee is pinned
-        # without wall-clock timing by the Event-driven tests in
-        # tests/test_db_event_store_lock_lifecycle.py; this test covers the real
-        # SQLite deletion path and the registry state it leaves behind.
+        # 通过锁定来模拟一个编剧的中途飞行。 删除现在共享了栅栏，
+        # 因此它必须排在编剧后方， 而不是同时运行。 严格订
+        # 购的保证不会被事件驱动的测试/
+        # test_db_event_store_lock_lifecycle.py
+        # 中测试所锁定， 而不会在墙上按时计时。 测试覆盖真实的
+        # SQLite 删除路径和它留下的注册状态。
         lock = s._get_write_lock("t1")
         await lock.acquire()
 
@@ -1309,15 +1309,15 @@ class TestDbRunEventStoreWriteLock:
 
         await delete_task
 
-        # The eviction must not drop a lock another coroutine still holds: the
-        # generation this test references stays resolvable for later writers.
+        # 驱逐不能再丢出另一块锁链:这一代
+        # 测试参考文献仍可供后期作家解决。
         assert "t1" in s._write_locks
         assert s._write_locks["t1"] is lock
 
         await close_engine()
 
 
-# -- Factory tests --
+# - 工厂测试 -- --
 
 
 class TestMakeRunEventStore:
@@ -1366,7 +1366,7 @@ class TestMakeRunEventStore:
         from deerflow.persistence.engine import close_engine, init_engine
         from deerflow.runtime.events.store import make_run_event_store
 
-        await init_engine("memory")  # no engine created
+        await init_engine("memory")  # 没有创建引擎
 
         config = MagicMock()
         config.backend = "db"
@@ -1397,7 +1397,7 @@ class TestMakeRunEventStore:
             make_run_event_store(config)
 
 
-# -- JSONL-specific tests --
+# -- -- -- JSONL -- -- 具体测试 -- --
 
 
 class TestJsonlRunEventStore:
@@ -1519,7 +1519,7 @@ class TestJsonlRunEventStore:
 
         s = JsonlRunEventStore(base_dir=tmp_path / "jsonl")
         await s.put(thread_id="t1", run_id="r1", event_type="ai_message", category="message")
-        # ``../decoy`` would resolve here if the ID reached the filesystem.
+        # 如果 ID 文件系统到达， ``../decoy`` 将在这里解决。
         decoy = tmp_path / "jsonl" / "threads" / "t1" / "decoy.jsonl"
         decoy.write_text('{"seq": 9, "category": "message", "event_type": "ai_message"}\n', encoding="utf-8")
 
@@ -1790,8 +1790,8 @@ class TestGetMessageSeqs:
 
             monkeypatch.setattr(db_module, "json", SimpleNamespace(loads=counting_loads, dumps=real_json.dumps, JSONDecodeError=real_json.JSONDecodeError))
 
-            # "message:in-flight" is not in the feed: without the SQL
-            # prefilter it would defeat the early exit and decode all rows.
+            # "消息:在飞行"不在收音机中:没有 SQL
+            # 预过滤器，它会打倒提前出站并解码出行。
             assert await s.get_message_seqs("t1", ["message:u1", "message:in-flight"]) == {"message:u1": 1}
             assert len(decoded) == 1
         finally:

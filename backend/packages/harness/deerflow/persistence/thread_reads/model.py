@@ -21,7 +21,7 @@ class ThreadReadMarkerRow(Base):
 
     user_id: Mapped[str] = mapped_column(String(64), nullable=False)
     thread_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    # Never moves backwards: concurrent reads from several devices keep the max.
+    # 绝不向后移动: 由多个设备同时读取保留最大值。
     seen_change_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default=text("0"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
 

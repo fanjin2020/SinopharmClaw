@@ -88,9 +88,9 @@ from deerflow.tools.resource_placeholder import model_visible_location, resource
 
 logger = logging.getLogger(__name__)
 
-# URL schemes a chat model provider can resolve for image blocks. Everything
-# else (``ui://``, scheme-less virtual paths, unknown schemes) is downgraded to
-# a text reference. ``data:`` embeds the payload inline, so it is fetchable.
+# URL 计划聊天模式提供方可以解决图像块。 其它所有
+# ``ui://``, 计划虚拟路径， 未知方案) 都被降格为文本引用。
+# ``data:`` 嵌入了请求数据内线， 因此可以取取取。
 _FETCHABLE_IMAGE_SCHEMES = frozenset({"http", "https", "data"})
 
 
@@ -142,18 +142,18 @@ def _sanitize_block(block: Any, model: Any) -> Any:
         return block
     block_type = block.get("type")
     if block_type == "file":
-        # URL-sourced file blocks are rejected by Chat Completions whenever a
-        # ``url`` KEY is present — langchain-core raises even for an empty
-        # string or None — so gate on key presence, not truthiness. Base64 /
-        # file_id blocks carry no ``url`` key and stay untouched. A present but
-        # unusable URL ("" / None) gets a location-less placeholder.
+        # URL - 来源文件块在存在一个 ``url`` KEY 时被Chat
+        # Reformations拒绝——连空字符串或 None 的
+        # langchain-core起子，所以键存在上是门，而不是真伪。 Base64 /
+        # file_id 键上是没有被移动的 ``url`` 键上，一个现时但
+        # 无法使用 URL ("""" None )的块会得到一个位置无占位符。
         if "url" not in block:
             return block
         url = _str_or_none(block.get("url"))
         if url and _is_http_url(url) and _accepts_http_file_urls(model):
-            # The selected provider serializes http(s) file URLs natively
-            # (Responses API ``input_file`` / Anthropic ``document`` URL):
-            # keep the block instead of dropping a readable document.
+            # 选中的提供方以本地方式序列化 http(s) 文件 URL( 答复) API
+            # ``input_file`` / 人类 ``document`` URL):
+            # 保留块，而不是丢弃可读文档。
             return block
         return {"type": "text", "text": resource_placeholder_text(mime_type=_neutralize(_str_or_none(block.get("mime_type"))), url=_neutralize(model_visible_location(url)))}
     if block_type == "image":
@@ -163,11 +163,11 @@ def _sanitize_block(block: Any, model: Any) -> Any:
         try:
             scheme = urlparse(url).scheme.lower()
         except ValueError:
-            # Structurally invalid URL (bad IPv6 literal, invalid netloc
-            # characters): urlparse raises instead of returning a scheme.
-            # Downgrade like any other non-fetchable location — one malformed
-            # persisted URL must not raise on every model call and re-brick
-            # the thread this middleware exists to heal.
+            # 结构无效 URL (坏的IPv6升，无效的netloc
+            # 字符):urlparse升起而不是还出一个方案。
+            # 与其它任何不可触摸的地点一样，降级——一个畸形
+            # 的 URL 持续地在每一个模型呼叫上都决不能提
+            # 起，并且重新打出这个会话中间的器件存在来治愈。
             scheme = ""
         if scheme not in _FETCHABLE_IMAGE_SCHEMES:
             return {"type": "text", "text": resource_placeholder_text(mime_type=_neutralize(_str_or_none(block.get("mime_type"))), url=_neutralize(model_visible_location(url)))}
@@ -224,7 +224,7 @@ class ModelContentCompatibilityMiddleware(AgentMiddleware[AgentState]):
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelCallResult:
-        # Pure in-memory rewrite: no sandbox or file I/O, so it stays on the loop.
+        # 纯入宫重写:没有沙箱或文件一/O,所以它会留在回环上。
         return await handler(self._sanitize_request(request))
 
     @staticmethod

@@ -17,7 +17,7 @@ class TestGoldenVectors:
         assert derive_sandbox_scope_token(user_id="alice", thread_id="thread-1") == "dc977b840cb8638e"
 
     def test_empty_user(self):
-        # Tenki/OpenSandbox resolution path: user_id or ""
+        # Tenki/ OpenSandbox 分辨率路径: user_id 或""
         assert derive_sandbox_scope_token(user_id="", thread_id="t") == "983743815e8fe2ac"
 
     def test_empty_thread(self):
@@ -27,8 +27,8 @@ class TestGoldenVectors:
         assert derive_sandbox_scope_token(user_id="用户", thread_id="线程") == "cfa8a5bf41ddff8d"
 
     def test_literal_none_string(self):
-        # BoxLite quirk: user_id=None renders as the literal "None" (RFC #4741
-        # §2.2; pinned, NOT fixed — unifying is a separate behavior change).
+        # BoxLite 克: user_id = None 作成字元 " None "
+        # RFC #4741 第2.2节。被固定， NOT 固定——统一是单独的行为改变。
         assert derive_sandbox_scope_token(user_id="None", thread_id="abc") == "c0b80df1b97d187e"
 
     def test_version_constant(self):

@@ -64,7 +64,7 @@ async def test_compaction_excludes_todo_reminders_from_summary_and_retained_cont
     middleware = _middleware(trigger=1000 if force else 4, hooks=[events.append])
     messages = _messages()
     memory = HumanMessage(content="User prefers detailed API examples.", id="memory", additional_kwargs={"hide_from_ui": True, _DYNAMIC_CONTEXT_REMINDER_KEY: True})
-    # An unrelated hidden message must not be removed with the todo reminders.
+    # 不可用待办事宜提醒删除不相关的隐藏信件。
     messages.insert(1, memory)
     state = {"messages": messages, "todos": _todos()}
     original = deepcopy(state)

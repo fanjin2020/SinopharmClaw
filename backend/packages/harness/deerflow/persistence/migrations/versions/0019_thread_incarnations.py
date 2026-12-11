@@ -85,9 +85,9 @@ def upgrade() -> None:
         ("threads_meta", sa.Column("incarnation", sa.VARCHAR(length=32), nullable=True)),
         ("mcp_tasks", sa.Column("thread_incarnation", sa.VARCHAR(length=32), nullable=True)),
     )
-    # Preflight every pre-existing column before changing either table. Expand
-    # must not silently accept a narrow, non-VARCHAR, NOT NULL, or value-defaulted
-    # manual column. In particular, finish both tables' preflight before DDL.
+    # 在修改任何表格之前， 飞行前的每个列都不得默默接受
+    # 狭义的、非VARCHAR, NOT NULL,或默认
+    # 值的手动栏。特别是，在两个表的飞行前完成 DDL.
     for table, column in columns:
         _assert_existing_column_compatible(table, str(column.name))
     for table, column in columns:

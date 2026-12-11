@@ -32,7 +32,7 @@ def install(registry, config):
     if not registry.plugin(PluginContribution(namespace=NAMESPACE, title="Knowledge management", enabled=True, backend=(BackendAction("contract", describe_contract),))):
         raise RuntimeError("Host does not support knowledge management plugin admission")
     if settings.routes_enabled:
-        # Executable factory paths are operator-owned configuration, never HTTP input.
+        # 可执行的工厂路径是运营商拥有的配置，从未 HTTP 输入。
         module, attribute = settings.provider_factory.split(":", 1)
         provider = getattr(import_module(module), attribute)(settings.provider_config)
         registry.routers((build_router(provider),))

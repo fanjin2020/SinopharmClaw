@@ -125,7 +125,7 @@ async def resolve_model_selection(body: ModelControlRequest, request: Request, c
                     else:
                         usable_names.add(candidate["name"])
                 if not usable_names:
-                    # A recognized but denied choice must not become ordinary task text.
+                    # 一项得到承认但被拒绝的选择不得成为普通的任务文本。
                     result.update(status="unavailable", model_name=None, candidates=[])
                 else:
                     result = resolve_model_control(body.text, [model for model in visible_models if model.name in usable_names], model_name=body.model_name, scope=body.scope)
@@ -188,10 +188,10 @@ async def list_models(
 
     user = await get_optional_user_from_request(request)
     if user is not None:
-        # Internal channel calls authenticate as a synthetic principal that
-        # falls under default_role; when they carry a trusted bound owner,
-        # filter with the owner's role so the list matches what run admission
-        # would admit for that account.
+        # 内部频道称认证为属于 default_role
+        # 的合成主机。当它们携带一个可信任
+        # 的绑定主机时，过滤出所有者的角色，这样列
+        # 表就与运行中接收该账户的哪些内容相匹配。
         owner = await _resolve_bound_owner_for_model_list(request)
         principal_user = owner if owner is not None else user
         try:
@@ -257,8 +257,8 @@ async def get_model(
     if model is None:
         raise HTTPException(status_code=404, detail=f"Model '{model_name}' not found")
 
-    # Phase 3: enforce model:use authorization (deny → 403, not 404, since the
-    # model exists but the role lacks permission to use it).
+    # 第三阶段:执行模式:使用授权(拒绝)-403,
+    # 不是404,因为模式存在，但角色缺乏使用许可。
     user = await get_optional_user_from_request(request)
     if user is not None:
         authorize_model_use(user, model_name, is_internal=_is_internal_caller(request, user), app_config=config)

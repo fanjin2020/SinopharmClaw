@@ -110,8 +110,8 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps a citation whose paragraph sits between two unclosed backtick runs", () => {
-    // An inline span cannot cross a blank line, so neither stray backtick opens
-    // a span here and the citation is a rendered link, not sample code.
+    // 内线跨度不能跨出一行空白，所以这里既不会出现偏差回回
+    // 击打开一个跨度，引文是已渲染的链接，而不是样本代码。
     const markdown = [
       "Install it with `npm i",
       "",
@@ -162,9 +162,9 @@ describe("extractCitationSources", () => {
   });
 
   it("ends an inline span at a heading, thematic break or list marker", () => {
-    // CommonMark ends the paragraph at these block boundaries too, so "Use
-    // `npm" cannot steal the opener of `npm start` two lines later and the
-    // citation between them is a rendered link, not sample code.
+    // CommonMark 段落也结束于这些块边界上，所以"使用
+    // `npm" cannot steal the opener of ` npm
+    // start"两行后，两行之间的引文是已渲染出的一个链接，而不是样本代码。
     for (const boundary of ["## Title", "---", "- item"]) {
       const markdown = [
         "Use `npm",
@@ -191,8 +191,8 @@ describe("extractCitationSources", () => {
   });
 
   it("masks citations inside a fenced block nested in a list item", () => {
-    // The fence is indented past the list marker, so recognising it needs the
-    // container prefix; the blank line inside keeps it open across paragraphs.
+    // 栅栏被缩入列表标记上，因此承认它需要容
+    // 器前缀。内部的空白线保持横跨段落的开口。
     const markdown = [
       "- run:",
       "    ```md",
@@ -210,9 +210,9 @@ describe("extractCitationSources", () => {
   });
 
   it("masks a blockquoted fence, and stops at the line that ends the quote", () => {
-    // Fake1 is inside the fence. The blank line has no `>` marker, so it closes
-    // the blockquote — and the fence with it — which makes Fake2 a rendered link
-    // again. Verified against remark-parse rather than by eye.
+    // 假1就在围栏内。空白线没有 `>` 标记，因此它关闭
+    // 了块状方块——并用它关闭了围栏——这使假2再次成为
+    // 了已成事实的链接。 验证了对正反的语句而不是用眼睛。
     const markdown = [
       "> ```md",
       "> [citation:Fake1](https://example.com/fake1)",
@@ -230,10 +230,10 @@ describe("extractCitationSources", () => {
   });
 
   it("masks a dedented citation that lands in an indented code block", () => {
-    // Losing the `>` closes the block quote and the fence inside it, but the
-    // escaping line is not free: four columns of indentation at the top level
-    // is an indented code block, so Fake still renders as code. Verified
-    // against remark-parse, whose tree is quote>code, code, quote>code, paragraph.
+    // 丢失 `>` 关闭了块引出和其中的栅栏， 但逃出行并不
+    // 是免费的: 顶层的四列缩进是缩入的代码块， 因此假的
+    // 仍然是编为代码。 校验了 moment-parse,
+    // 其树为引出 > 代码， 代码， 引出> 代码， 第段。
     const markdown = [
       "> ```md",
       "    [citation:Fake](https://example.com/fake)",
@@ -247,8 +247,8 @@ describe("extractCitationSources", () => {
   });
 
   it("counts a tab-indented escaping line as the same four-column run", () => {
-    // A tab reaches the next tab stop, so `\t` is four columns and `\t\t` eight;
-    // both are indented code, and the marker padding on the opener is irrelevant.
+    // 标签到达下一个标签站，所以 `\t` 是4个列和 `\t\t` )8个;
+    // 两者都是缩进代码，打开器上所贴的标记无关紧要。
     const markdown = [
       ">\t```md",
       "\t[citation:Fake](https://example.com/fake)",
@@ -262,9 +262,9 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps an indented run across a blank line inside it", () => {
-    // The CRLF variant pins the blankness classification: after a split on
-    // "\n" the blank line still carries its "\r", and reading it as content
-    // cleared the run and let Fake2 through.
+    // CRLF 变体将空白分级:在"\n"
+    // 上分出后，空白行仍会带有"\r",
+    // 读作内容清除了跑道并让"假2"通过。
     for (const eol of ["\n", "\r\n"]) {
       const markdown = [
         "> ```md",
@@ -282,9 +282,9 @@ describe("extractCitationSources", () => {
   });
 
   it("masks the indented code block that follows the blank line ending a quoted fence", () => {
-    // The blank line ends the blockquote, and the four-space line after it is a
-    // top-level indented code block, so Fake stays code instead of surfacing as
-    // a phantom source. Verified against remark-parse.
+    // 空白行会结束块引出，而后四相行是顶级缩进的
+    // 代码块，因此假相保留了代码而不是以"幽灵"
+    // 来表面来源。 校验了针对语句-parse.
     const markdown = [
       "> ```md",
       "",
@@ -299,9 +299,9 @@ describe("extractCitationSources", () => {
   });
 
   it("renders the paragraph that follows the blank line ending a quoted fence", () => {
-    // Two columns is paragraph territory, so the pending quote exit must not
-    // mask the line that classifies it: this pins the boundary against the
-    // four-column case above.
+    // 两列是段落地，所以待取引
+    // 出不得遮掩其分类的行:这
+    // 把边界与上面的四列相接。
     const markdown = [
       "> ```md",
       "",
@@ -317,10 +317,10 @@ describe("extractCitationSources", () => {
   });
 
   it("measures a quote escape against the list item the quote sat in", () => {
-    // The quote is a child of the list item and the item outlives it, so four
-    // columns of indentation are only two past the item's content column: the
-    // citation is paragraph content, not an indented code block. Verified
-    // against remark-parse.
+    // 引文是列表项的一个孩子，项目比它
+    // 活用多，所以四列缩进仅超过项目内
+    // 容栏:引文是段落内容，而不是缩进的
+    // 代码块。验证时与语句-参数相对。
     const markdown = [
       "- item",
       "  > ```md",
@@ -333,9 +333,9 @@ describe("extractCitationSources", () => {
   });
 
   it("still masks a quote escape indented past the surviving list item", () => {
-    // Six columns are four past the item's content column, so the escaped line
-    // does start an indented code block — and the unindented line after it ends
-    // the item and the run, rendering again.
+    // 六列是四行过项目内容列，所以被逃
+    // 出行确实会启动缩入的代码块——在
+    // 结束项目和跑后未缩入行，再渲染。
     const markdown = [
       "- item",
       "  > ```md",
@@ -349,8 +349,8 @@ describe("extractCitationSources", () => {
   });
 
   it("ends the indented run at a dedent so that citation renders again", () => {
-    // Two columns is inside the item-less paragraph the run gives way to, so the
-    // second citation is a rendered link while the four-column one above stays
+    // 运行所允许的无项段落内有两列， 因此第二列
+    // 引文是已渲染的链接， 而上面的四列一则会保留
     // code.
     const markdown = [
       "> ```md",
@@ -367,8 +367,8 @@ describe("extractCitationSources", () => {
   });
 
   it("resumes normal scanning once an indented run meets a quoted line", () => {
-    // The run ends at `> [citation:Quoted]`, which is quote content again, and
-    // the `> ``` ` below it opens the fence that the final line escapes.
+    // 跑道以 `> [citation:Quoted]` 结束，这
+    // 又引出内容， `> ``` '下方打开了最后一行所逃出之栅栏。
     const markdown = [
       "> ```md",
       "    [citation:Fake](https://example.com/fake)",
@@ -384,9 +384,9 @@ describe("extractCitationSources", () => {
   });
 
   it("does not mask an escaping citation three columns in", () => {
-    // Three columns is not enough to start an indented code block, so the line
-    // is a top-level paragraph and its citation is a real rendered link. This
-    // pins the threshold against the four-column case above.
+    // 三列不足以启动缩进的代码块，所以行
+    // 是顶级段落，其引文是真实的渲染链接，
+    // 这把阈值与上面的四列大小写相比。
     const markdown = [
       "> ```md",
       "   [citation:Fake](https://example.com/fake)",
@@ -428,9 +428,9 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps an indented top-level fence open for unindented content", () => {
-    // The opener's own indentation is not container indentation: content lines
-    // may sit further left than the marker, and the closer only has to come back
-    // within three columns of the opener.
+    // 开口人自己的缩进不是容器缩入:
+    // 内容行可能比标记更左侧坐入，最
+    // 接近的要回到开口人的三个列内。
     const markdown = [
       "Intro text.",
       "  ```md",
@@ -459,8 +459,8 @@ describe("extractCitationSources", () => {
   });
 
   it("does not open a fence from a marker indented four columns at the top level", () => {
-    // Four columns past the container's content column is an indented code
-    // block, not a fence opener, so the citation below it renders as a link.
+    // 容器内容栏上方有四列是缩入的码块，不是打
+    // 开栅栏的码块，所以下面的引文会成为链接。
     const markdown = [
       "    ```md",
       "[citation:Real](https://example.com/real)",
@@ -472,8 +472,8 @@ describe("extractCitationSources", () => {
   });
 
   it("still opens a fence from a marker indented three columns at the top level", () => {
-    // The limit is three columns, so the next case up pins the boundary rather
-    // than overshooting it.
+    // 极限是三列，所以下个箱子会
+    // 把边界钉上而不是过量地射出。
     const markdown = [
       "   ```md",
       "[citation:Fake](https://example.com/fake)",
@@ -487,8 +487,8 @@ describe("extractCitationSources", () => {
   });
 
   it("does not open a fence from a list marker with no space after it", () => {
-    // `-` has to be followed by indentation to start a list item, so `-```md`
-    // is ordinary paragraph text and nothing behind it is code.
+    // `-` 之后必须先缩进后开始列表项，所以 `-```
+    // md'是普通段落文本，后面没有任何是代码。
     const markdown = [
       "-```md",
       "Real [citation:Real](https://example.com/real).",
@@ -500,9 +500,9 @@ describe("extractCitationSources", () => {
   });
 
   it("counts a tab after a list marker as columns when it sizes the item", () => {
-    // `-<TAB>` advances to the next four-column stop, so this item's content
-    // starts at column four and the citation two spaces in has left the fence
-    // rather than sitting inside it.
+    // `-<TAB>` 向下行四栏站推进，因
+    // 此此项目的内容从第四栏开始，引用的两
+    // 处空间已经留下了栅栏，而不是坐入其中。
     const markdown = [
       "-\t```md",
       "  [citation:Real](https://example.com/real)",
@@ -526,10 +526,10 @@ describe("extractCitationSources", () => {
   });
 
   it("lets a citation after a list-nested quote escape its fence", () => {
-    // `- > ```md` opens the quote behind a list marker, so the line has no
-    // leading `>` for a line-start pattern to find even though the fence really
-    // is quoted. The dedented citation below sits two columns past the item's
-    // content column, which is a paragraph rather than an indented code block.
+    // `- > ``` md
+    // ` opens the quote behind a list marker, so the line has no leading `
+    // 用于线起模式， 即使真的引用了栅栏。 下面
+    // 的缩写引用在项目内容栏上方的两个栏上， 是一个段落而不是缩写代码块。
     const markdown = [
       "- > ```md",
       "    [citation:Fake](https://example.com/fake)",
@@ -571,8 +571,8 @@ describe("extractCitationSources", () => {
   });
 
   it("escapes a quote fence nested behind an ordered marker", () => {
-    // `1. ` gives the item a content column of three, so four columns of
-    // indentation is one column of content rather than an indented code block.
+    // `1. ` 给项目一个由三部分组成的内容栏，
+    // 所以四个缩入的栏是一列内容而并非缩入的代码块。
     const markdown = [
       "1. > ```md",
       "    [citation:Fake](https://example.com/fake)",
@@ -586,8 +586,8 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps a list-nested quote open for a line that carries its marker", () => {
-    // The mirror of the cases above: `>` on the second line means the quote did
-    // not end, so nothing about the escape path applies here.
+    // 以上案例的镜像: `>` 二行上指引文没有
+    // 结束，因此这里没有关于出逃路径的文字适用。
     const markdown = [
       "- >> ```md",
       ">> [citation:Fake](https://example.com/fake)",
@@ -617,9 +617,9 @@ describe("extractCitationSources", () => {
   });
 
   it("gives a quoted closer its full three-column budget", () => {
-    // The one optional space after `>` belongs to the block quote marker, not to
-    // the fence, so `>` plus four spaces indents the closer by three columns and
-    // it closes the block.
+    // 在 `>` 之后的一个可选空间属于块引号
+    // 标记，而不是栅栏，所以 `>` 加上四个
+    // 相距相近的空格相加为三列相加而关闭了块。
     const markdown = [
       "> ```md",
       "> [citation:Fake](https://example.com/fake)",
@@ -633,8 +633,8 @@ describe("extractCitationSources", () => {
   });
 
   it("does not let a marker with an info string close the fence", () => {
-    // A closing fence is bare, so ` ```text ` here is literal content and the
-    // citation after it stays inside the block instead of becoming a source.
+    // 关闭的围栏是裸露的，因此 ` ``` 文本`此处是
+    // 文字内容和在它留在街区内而不是成为来源之后的引用。
     const markdown = [
       "```md",
       "```text",
@@ -649,9 +649,9 @@ describe("extractCitationSources", () => {
   });
 
   it("does not close a fence from list-looking content inside it", () => {
-    // Inside a fenced block `- ``` ` is literal content: a closing fence may
-    // carry indentation and a marker, nothing else. Reading it as a closer leaks
-    // Fake, and the real closer then masks away Real.
+    // 围成的地块 `- ``` 内是字面内容:关闭的
+    // 地块可能带有凹陷和标记，其他的则没有。 把它看成
+    // 是更接近的漏出，而真正的更接近的则掩盖了真实。
     const markdown = [
       "```md",
       "- ```",
@@ -666,9 +666,9 @@ describe("extractCitationSources", () => {
   });
 
   it("closes a list-nested fence at the item's content column", () => {
-    // The same rule one container deeper: `- ```md` opens the fence at the list
-    // item's content column, `  - ``` ` stays literal content, and the bare
-    // `  ``` ` at that column closes it. Verified against remark-parse, not by
+    // 同一规则规定，一个集装箱更深: `- ``` md
+    // ` opens the fence at the list item's content column, `
+    // - ``` ` 保留了文字内容，而该栏的裸体 ` ``` ' 关闭了它。
     // eye.
     const markdown = [
       "- ```md",
@@ -684,8 +684,8 @@ describe("extractCitationSources", () => {
   });
 
   it("does not open a backtick fence whose info string holds a backtick", () => {
-    // ` ```md `x` ` is paragraph text, so the citation below it is a link the
-    // reader can reach and must not be masked away.
+    // ` ``` md `x` "是段落文本，所以
+    // 下面的引用是读者可以达到的链接，决不能被蒙上。
     const markdown = [
       "```md `x`",
       "[citation:Real](https://example.com/real)",
@@ -697,8 +697,8 @@ describe("extractCitationSources", () => {
   });
 
   it("opens a tilde fence whatever its info string says", () => {
-    // Tilde fences take backticks in the info string, so the boundary above is
-    // about the marker character rather than a blanket rule.
+    // 蒂尔德栅栏取回信息字符串中的回击，因此上
+    // 方的边界是"标记"字符，而不是被子规则。
     const markdown = [
       "~~~md `x`",
       "[citation:Fake](https://example.com/fake)",
@@ -712,11 +712,11 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps a literal quote marker inside an open list fence", () => {
-    // Once a fence is open its lines are literal, so the `>` here is code rather
-    // than a new block quote. Reading it as a container made the line look
-    // dedented to column zero, which escaped the column-two list fence and
-    // surfaced the sample's citation while reinterpreting the real closer as a
-    // top-level opener.
+    // 一旦一个栅栏打开了它的行是字面的，所以这里
+    // 的 `>` 是代码而不是一个新的块引用。把
+    // 它当作一个容器来读，使行看起来凹为零栏，
+    // 它从一栏二列表的栏上逃出，并浮出样本的引用，
+    // 同时重新解释真正的更接近的为顶级开口器。
     const markdown = [
       "- ```md",
       "  > example",
@@ -731,7 +731,7 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps a citation on a literal quote line inside a list fence", () => {
-    // Same shape with the citation on the quoted line itself: it stays code.
+    // 与引用行本身的引用内容相同的形状: 它仍然为代码。
     const markdown = [
       "- ```md",
       "  > [citation:Fake](https://example.com/fake)",
@@ -745,9 +745,9 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps a citation inside a fence opened behind several list markers", () => {
-    // `- - - ```md` is a fence in the third list item, whose content column is
-    // six. Recording only the first marker put the fence at column two, which
-    // rejected the valid opener as four columns past its container.
+    // `- - - ``` md'是第三列表项中的一栏，
+    // 其内容栏为六道。 记录中只有第一个标记将栅栏放入第
+    // 二栏，而第二栏拒绝有效开口器，因为其容器有四个栏。
     const markdown = [
       "- - - ```md",
       "      [citation:Fake1](https://example.com/fake1)",
@@ -763,10 +763,10 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps a literal quote marker inside a quoted list fence", () => {
-    // The fence already consumed the quote it was opened in, so the second `>`
-    // here is literal code. `linePosition()` stripped both markers, which made
-    // the sample line look dedented past the fence's column and ended the fence
-    // one line early, surfacing the citation the renderer shows as code.
+    // 栅栏已经消耗了它打开的引号，所以这里的第二 `>`
+    // 字面代码是 `linePosition()` 剥
+    // 去两个标记，这使得样条线看起来在栅栏柱上凹出，并提
+    // 前结束了栅栏一行，将出物器显示的引号以代码来表面。
     const markdown = [
       "> - ```md",
       ">   > example",
@@ -781,10 +781,10 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps the list item open across a lazy paragraph continuation", () => {
-    // An unindented line of paragraph text continues the item's paragraph rather
-    // than leaving it, so the item's content column still measures the fence two
-    // columns in. Popping the item there recorded the fence at column zero, which
-    // swallowed the unindented citation to end of input.
+    // 段落文字中一条未缩入的行继续保留段落，
+    // 而不是留下，因此项目的内容栏仍然测量
+    // 了两栏的栅栏。将项目按零栏记录了栅栏，
+    // 该栏将未缩入的引文吞入了输入的结尾。
     const markdown = [
       "- note",
       "lazy continuation",
@@ -800,10 +800,10 @@ describe("extractCitationSources", () => {
   });
 
   it("reads five columns after a list marker as indented code, not padding", () => {
-    // Only up to four columns of whitespace pad a list marker; the fifth belongs
-    // to an indented code block inside an item whose content column is two.
-    // Consuming the whole run recorded column six, so the two-space fence looked
-    // like a dedent that left the item and the citation after it hid to EOF.
+    // 最多只有4列白空平板一列表标记。第5个
+    // 属于内容为2个的条目内一个缩入的代码块。
+    // 整个运行记录了第六栏，所以双空栅栏看起来像一个
+    // 留下了物品的凹痕和被藏到 EOF 后被引用的字。
     const markdown = [
       "-     code",
       "",
@@ -818,10 +818,10 @@ describe("extractCitationSources", () => {
   });
 
   it("restores the enclosing list when an ordinary quote ends", () => {
-    // The blank line ends `> note`, but the list item outlives the quote, so the
-    // two-space fence still belongs to an item whose content column is two. The
-    // citation at column zero leaves that item and ends the unclosed fence with
-    // it, which makes it a rendered link.
+    // 空白行结束 `> note`,但列表项比引文
+    // 有效，所以双空格栅栏仍然属于一个其内容为2个
+    // 栏目的栏目。引用栏0时，该栏留下了该栏目，并用
+    // 它结束未关闭的栏目，这使它成为已实现的链接。
     const markdown = [
       "- item",
       "  > note",
@@ -838,9 +838,9 @@ describe("extractCitationSources", () => {
   });
 
   it("restores the enclosing list when a quote ends at the fence line", () => {
-    // The same exit without a blank line: a fence cannot be lazily continued by
-    // a block quote, so `~~~md` already left the quote and the item's column is
-    // what the following lines measure against.
+    // 同一出口没有空白行:栅栏不能被块引出来懒
+    // 散地继续，所以 `~~~md` 已经留
+    // 下了引出，且物品的一栏是以下行所计量的。
     const markdown = [
       "- item",
       "  > note",
@@ -871,8 +871,8 @@ describe("extractCitationSources", () => {
   });
 
   it("does not open a fence from an ordered marker that cannot interrupt a paragraph", () => {
-    // An ordered list that does not start at 1 cannot interrupt a paragraph, so
-    // all three lines are one paragraph and its citation renders.
+    // 命令列表从1开始，不能中断一段落，所
+    // 以所有三行都是一段落，其引文会发出。
     const markdown = [
       "Intro",
       "2. ~~~md",
@@ -907,8 +907,8 @@ describe("extractCitationSources", () => {
   });
 
   it("still opens a fence from a `2.` marker after a block boundary", () => {
-    // The blank line closes the paragraph, so the ordered item starts a real
-    // container and its fence hides the citation again.
+    // 空白行会关闭段落，因此被订购的物品会启
+    // 动一个真正的容器，其栅栏会再次隐藏引用。
     const markdown = [
       "Intro",
       "",
@@ -920,11 +920,11 @@ describe("extractCitationSources", () => {
   });
 
   it("keeps the citation a newly entered quote renders as a paragraph", () => {
-    // Pinned against the parser rather than against a rule: remark's tree for
-    // these lines is blockquote > [paragraph "2. ```md", paragraph with the
-    // Fake link, code], so `2. ```md` never becomes a list item inside the
-    // fresh quote and `>    ``` ` is the opener of an unclosed fence. Both
-    // citations render, and Sources has to surface both.
+    // 与标语相接而不是与规则相接:这些行的注解树是块引文
+    // > [第2段
+    // ```md", paragraph with the Fake link, code], so `
+    // 2. ```md` 绝不成为新引文中的
+    // 列表项目，而 `> ``` `是未关闭栅栏的开口者。
     const markdown = [
       "Intro",
       "> 2. ```md",
@@ -958,10 +958,10 @@ describe("extractCitationSources", () => {
   });
 
   it("ends the paragraph for a setext underline over CRLF", () => {
-    // The trailing "\r" belongs to the line ending, so `---` is still a setext
-    // underline and the paragraph is over: `2.` opens a real list, both of its
-    // citations are fenced code, and the `   ``` ` line closes that fence rather
-    // than starting a new one that would hide the rendered citation to EOF.
+    // 后行"\r"属于行尾，所以 `---` 仍然是一出定
+    // 格下划线，段落已过: `2.` 打开了真实的列表，其
+    // 引用词都是被栅栏编码的。 ` ``` '线关闭了栅栏，
+    // 而不是开始一个新的线来隐藏所引用的引用词到 EOF.
     const markdown = [
       "Intro",
       "---",
@@ -990,17 +990,17 @@ describe("extractCitationSources", () => {
 });
 
 describe("scans a deeply repeated blockquote chain in one pass", () => {
-  // tests/e2e/user-message-plain-text.spec.ts renders an AI message whose whole
-  // body is one line of thousands of `>` markers, and the citation pass runs on
-  // that text before the renderer does. Reading the containers a fence marker
-  // may sit behind has to reach each position once: an alternation that can take
-  // a space either as a step of its own or as the padding of the next marker
-  // describes the same prefix many ways, so a line carrying no fence leaves the
-  // engine to enumerate them all. Measured against the pattern this file guards,
-  // one check costs about a second at 26 markers and roughly doubles for each
-  // marker added, so a three-thousand-marker line never returns. The budget sits
-  // two orders of magnitude above what a single pass takes, which pins the growth
-  // rather than the machine.
+  // 测试/e2e/ user-message-plain-text.spec.ts
+  // 使一个 AI 信息，其整体为一
+  // 行上千 `>` 标记，引用证在渲染器之前在文字上运行。
+  // 读取容器时，一个栅栏标记可能坐到每个位置一次:交替可以占
+  // 用空间，要么作为自己的一步，要么作为下一个标记的垫地。
+  // 描述相同的前缀， 所以没有栅栏的行会让引擎全部列出。
+  // 根据文件守护者的模式， 检查成本大约为1秒，
+  // 计分为26个标记， 并且每个标记的长度大约为2倍，
+  // 因此一个三千个标记的行永远不会返回。 预算比
+  // 一个通过所带的要多两个数量级， 从而将增长定在了。
+  // 而不是机器，没有
   const shapes: Array<[string, string]> = [
     ["> ".repeat(26) + "deep", "26-level quote"],
     ["- " + "> ".repeat(26) + "deep-list", "26-level quote behind a list"],
@@ -1019,8 +1019,8 @@ describe("scans a deeply repeated blockquote chain in one pass", () => {
   }
 
   it("still reaches a citation that follows a deep quote chain", () => {
-    // Skipping the scan would keep every case above green, so the same shape is
-    // checked with real work to find after it.
+    // 跳过扫描会让每个大小写都保持绿色以上，所以同样
+    // 的形状会被检查为真实的工作，以便找到之后的外观。
     const markdown = [
       "> ".repeat(26) + "deep",
       "[citation:Deep](https://example.com/deep)",

@@ -35,12 +35,12 @@ from deerflow.config import paths as paths_module
 from deerflow.config.paths import Paths
 from deerflow.integrations import lark_cli
 
-# A code page that cannot represent the payload below and is not UTF-8.
+# 无法代表下面请求数据而不是 UTF -8的代码页。
 MANGLING_CODEPAGE = "cp1252"
 
 EXPECTED_USER = "\u5f20\u4f1f"  # 张伟
 EXPECTED_TITLE = "\u5b63\u5ea6\u590d\u76d8"  # 季度复盘
-EXPECTED_VERSION = "lark-cli v1.0.65 \u5f20\u4f1f"  # the CLI's --version payload
+EXPECTED_VERSION = "lark-cli v1.0.65 \u5f20\u4f1f"  # CLI 's--version请求数据 - 使用
 
 _FAKE_CLI_BODY = f"""\
 import json
@@ -177,6 +177,6 @@ def test_unpinned_capture_corrupts_the_same_output(fake_cli) -> None:
     unpinned = subprocess.run(argv, check=False, capture_output=True, text=True)
     raw = unpinned.stdout or ""
     if raw.strip() and json.loads(raw)["userName"] == EXPECTED_USER:
-        # A UTF-8 host locale: the locale decode happens to be correct here.
+        # A UTF -8 主机地语:这里的地语解码恰好是正确的。
         return
     assert EXPECTED_USER not in raw

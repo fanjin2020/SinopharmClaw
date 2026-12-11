@@ -78,16 +78,16 @@ async def test_cancelled_caller_does_not_block_others(tmp_path: Path) -> None:
     engine = create_async_engine(_url(tmp_path))
     try:
         task = asyncio.create_task(bootstrap_schema(engine, backend="sqlite"))
-        # Give the event loop a turn so the task can start; then cancel.
+        # 给事件循环一个转弯， 任务就可以开始。 然后取消。
         await asyncio.sleep(0)
         task.cancel()
-        # Cancelled task may have raced past the lock; swallow either outcome.
+        # 取消的任务可能已经通过锁。 吞入任意一个结果。
         try:
             await task
         except (asyncio.CancelledError, Exception):  # noqa: BLE001
             pass
 
-        # Lock must be free for the next caller.
+        # 锁定必须免费给下一个呼叫者。
         await bootstrap_schema(engine, backend="sqlite")
         assert await _alembic_version(engine) == HEAD
     finally:
@@ -104,7 +104,7 @@ async def test_late_caller_after_head_is_noop(monkeypatch, tmp_path: Path) -> No
     """
     engine = create_async_engine(_url(tmp_path))
     try:
-        # First caller: empty branch.
+        # 初召者:空分行。
         await bootstrap_schema(engine, backend="sqlite")
         first_version = await _alembic_version(engine)
         assert first_version == HEAD
@@ -118,7 +118,7 @@ async def test_late_caller_after_head_is_noop(monkeypatch, tmp_path: Path) -> No
 
         monkeypatch.setattr(bootstrap_mod, "_upgrade", counting_upgrade)
 
-        # Second caller: versioned branch -> calls _upgrade('head').
+        # 第二通电话:版本分支 - > 调用 _upgrade ('head').
         await bootstrap_schema(engine, backend="sqlite")
         assert upgrade_calls == ["head"]
         assert await _alembic_version(engine) == HEAD

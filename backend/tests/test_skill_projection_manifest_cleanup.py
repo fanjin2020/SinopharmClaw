@@ -92,7 +92,7 @@ def test_manifest_preserves_primary_error_and_independent_cleanup(tmp_path, monk
         monkeypatch.setattr(Path, "replace", replace)
 
     records = _Records()
-    # A real stdlib handler: opening this delayed destination raises from emit.
+    # 一个真正的 stdlib 处理器: 打开这个延迟的目的地从发射升起。
     broken = logging.FileHandler(tmp_path / "missing-logs" / "gateway.log", delay=True)
     broken.emit = Mock(wraps=broken.emit)
     monkeypatch.setattr(atomic_write.logger, "handlers", [records, broken] if logging_fails else [records])

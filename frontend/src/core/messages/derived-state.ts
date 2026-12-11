@@ -97,9 +97,9 @@ export function deriveStableMessageGroups(
 
     const turnStartMessage = messages[turnStartIndex];
     let previousTurnStartGroupIndex = -1;
-    // Only human boundaries can be split independently. A clarification result
-    // also belongs to its preceding processing group for tool association;
-    // use full grouping below at that boundary, then stabilize the groups.
+    // 只有人边界才能独立分割。澄清结
+    // 果也属于其先前的工具关联处理组;
+    // 使用下面的完整组分，然后稳定组分。
     if (turnStartMessage?.type === "human") {
       for (let index = previousGroups.length - 1; index >= 0; index -= 1) {
         const group = previousGroups[index];

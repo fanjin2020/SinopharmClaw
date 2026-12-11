@@ -228,12 +228,12 @@ describe("latest editable user turn", () => {
 });
 
 test("reasoning + content (no tool calls) yields a single assistant bubble, not a duplicate processing group", () => {
-  // Regression for #3868: in thinking/pro/ultra modes the final assistant
-  // message carries both reasoning_content and answer text. It must surface its
-  // reasoning exactly once — inside the assistant bubble's <Reasoning>
-  // collapsible. Routing the same message into a processing group as well makes
-  // the ChainOfThought panel above the bubble paint the identical reasoning a
-  // second time.
+  // 递回#3868:在思维/促进/超模式中，最后的助理消息同
+  // 时包含 reasoning_content 和回答文本。
+  // 它必须一次完全浮出其推理——在助理泡沫的"Reasoning
+  // "相撞中。将同一消息带入一个处理组中，也使
+  // ChainOfThought 气泡上方的面板描绘出相同的推理。
+  // 第二次，我说，我...
   const messages = [
     { id: "human-1", type: "human", content: "Why is the sky blue?" },
     {
@@ -248,8 +248,8 @@ test("reasoning + content (no tool calls) yields a single assistant bubble, not 
 
   expect(groups.map((group) => group.type)).toEqual(["human", "assistant"]);
 
-  // The reasoning-bearing message lands in exactly one group, so turn-usage
-  // aggregation never double-counts it (see #2770).
+  // 推理信息完全集中在一个群体，因此转动
+  // 使用汇总从未重复计算(见#2770.
   const turnUsage = getAssistantTurnUsageMessages(groups);
   expect(turnUsage.at(-1)?.map((message) => message.id)).toEqual(["ai-1"]);
 });
@@ -481,10 +481,10 @@ test("keeps post-tool streaming text in the processing group until the turn sett
 });
 
 test("keeps tool-call reasoning in the processing group while the final answer's reasoning rides its own bubble", () => {
-  // Companion to #3868: only the message that also becomes an assistant bubble
-  // (content, no tool calls) is pulled out of the processing group. Reasoning
-  // attached to an intermediate tool-calling step still belongs above, with its
-  // tool steps.
+  // company to #3868: 仅
+  // 从处理组中抽出同样成为辅助泡(内容，号
+  // 为工具调用)的信息。 中间工具调用步骤
+  // 上附加的理由是上面的， 及其工具步骤。
   const messages = [
     { id: "human-1", type: "human", content: "Search and summarize" },
     {
@@ -671,8 +671,8 @@ describe("inline <think> tag splitting", () => {
     (marker) => {
       const prefix = `${marker.repeat(3)}${" ".repeat(40_000)}x\n`;
       const message = aiMessage(`${prefix}<think>real</think>Answer.`);
-      // Time the first extraction, not a content-cache hit. The old overlapping
-      // whitespace repetitions take seconds; leave ample headroom for slow CI.
+      // 第一次提取时间， 不是内容- cache 击中。 重
+      // 复的白空间需要几秒钟。 留下充足的头室以慢取 CI。
       const start = performance.now();
       const answer = extractContentFromMessage(message);
       const elapsed = performance.now() - start;
@@ -797,7 +797,7 @@ describe("inline <think> tag splitting", () => {
 
   test.each([
     "```prefix <think>sample</think>```",
-    // A bare triple-backtick run at line start would begin a fenced block.
+    // 线起跑时一无所有三后卫会开始围成一圈
     "Use ```prefix\n<think>sample</think>\ntail ```",
   ])(
     "recognizes multi-backtick inline code before real reasoning: %s",
@@ -827,7 +827,7 @@ describe("inline <think> tag splitting", () => {
   });
 
   test("during streaming, an unclosed <think> tag does not leak its tail into content", () => {
-    // Simulates accumulated content mid-stream, before </think> arrives.
+    // 模拟中流中流中积分内容，在 < /think > 到达之前。
     const message = aiMessage(
       "<think>I need to analyze the user's question step by",
     );
@@ -891,9 +891,9 @@ describe("inline <think> tag splitting", () => {
   });
 
   test("a closed <think> pair inside markdown inline code stays in content", () => {
-    // The model talking about the tag literally, e.g. when explaining prompt
-    // engineering. Hollowing the code span out into the reasoning panel
-    // corrupts the visible answer.
+    // 模型在解释即时工程时， 字面上
+    // 谈论了标记 e.g。 将代码覆
+    // 盖到推理板中会腐蚀可见的答案。
     const message = aiMessage(
       "Wrap your reasoning in `<think>your reasoning</think>` before answering.",
     );
@@ -915,19 +915,19 @@ describe("inline <think> tag splitting", () => {
   });
 
   test("a backtick-prefixed <think> mid-stream is not split into reasoning", () => {
-    // Simulates the moment the model has emitted the opening backtick and
-    // `<think>` for a literal documentation reference, before the closing
-    // backtick arrives. The pre-fix behaviour would have permanently
-    // truncated the content here.
+    // 模拟模型在关闭后背键到达之前释
+    // 放出打开回键和 `<think>`
+    // 字面文档参考的那一刻。
+    // 前缀行为会永久缩短这里的内容。
     const message = aiMessage("Documentation: `<think>");
     expect(extractContentFromMessage(message)).toBe("Documentation: `<think>");
     expect(extractReasoningContentFromMessage(message)).toBeNull();
   });
 
   test("re-splits when the same message object gets new content", () => {
-    // Streaming replaces `content` on the accumulating message, so a split
-    // cached against the message object must be keyed by the content it was
-    // derived from.
+    // 流取取代了正在积累的信件
+    // `content`,所以针对信件对象的分拆缓
+    // 存必须被它从中衍生出的内容所键入。
     const message = aiMessage("<think>first</think>one");
 
     expect(extractContentFromMessage(message)).toBe("one");
@@ -958,10 +958,10 @@ describe("isHiddenFromUIMessage", () => {
   }
 
   test("does not read AI content to decide visibility", () => {
-    // Only the human branch consults the text, but this predicate runs over
-    // every message on every stream chunk (grouping, dedup, human-input
-    // state), so reading AI content here costs a full content scan per
-    // message per chunk.
+    // 只有人类分支会查阅文本， 但这个上游运
+    // 行在每条流块(分组，解调，人输入状态)
+    // 上的每一条消息上， 所以读 AI 内
+    // 容在这里花费每个块一个完整的内容扫描。
     const { probe, counter } = contentReadCounter(
       { id: "ai-visible", type: "ai" } as Message,
       "<think>long reasoning</think>a long streamed answer",
@@ -1017,9 +1017,9 @@ describe("isHiddenFromUIMessage", () => {
 
 describe("human message internal context stripping", () => {
   test("strips legacy uploaded_files context from copy data", () => {
-    // Display-only backward compatibility (#4212): pre-#4174 history still
-    // carries <uploaded_files> blocks, which copy data must strip rather
-    // than leak as raw XML with server-side paths.
+    // 仅显示后相#4212:前-#4174历史仍然带有 <
+    // uploaded_files > 块，复制数据必
+    // 须剥去，而不是以原始 XML 形式与服务器侧路相通。
     const message = {
       id: "human-with-legacy-upload",
       type: "human",
@@ -1031,8 +1031,8 @@ describe("human message internal context stripping", () => {
   });
 
   test("strips current_uploads context from copy data", () => {
-    // Mirrors the block UploadsMiddleware emits since #4174, including the
-    // trailing usage-guidance lines.
+    // 镜像块 UploadsMiddleware
+    // 自#4174起发出，包括后行的用法指导线。
     const message = {
       id: "human-with-current-uploads",
       type: "human",
@@ -1047,9 +1047,9 @@ describe("human message internal context stripping", () => {
     const content =
       "<current_uploads>\nThe following files were uploaded in this message:\n\n- paper.docx (177.6 KB)\n  Path: /mnt/user-data/uploads/paper.docx\n  Document outline (use `read_file` with line ranges to read sections):\n    L1: Introduction\n- data.xlsx (12.0 KB)\n  Path: /mnt/user-data/uploads/data.xlsx\n</current_uploads>\n\nSummarize";
 
-    // size is bytes (FileInMessage contract): the block's "177.6 KB" /
-    // "12.0 KB" are converted back from the human-readable form the backend
-    // emits, so formatBytes re-renders them at the original magnitude.
+    // 大小为字节 FileInMessage 合同:块"177.6
+    // KB "/"120 KB "从人可读形式转换回后
+    // 端出体，所以 formatBytes 以原分量重新投放。
     expect(parseUploadedFiles(content)).toEqual([
       {
         filename: "paper.docx",
@@ -1065,8 +1065,8 @@ describe("human message internal context stripping", () => {
   });
 
   test("parses uploaded filenames that contain parentheses", () => {
-    // Browsers name duplicate downloads "photo (1).png"; the backend emits the
-    // filename verbatim, so the parser must not stop the name at the first "(".
+    // 浏览器名称重复下载"photo (1).png";后端会
+    // 逐字出文件名，因此解析器在第一个"(.)"时不能停止名称。
     const content =
       "<current_uploads>\nThe following files were uploaded in this message:\n\n- photo (1).png (12.3 KB)\n  Path: /mnt/user-data/uploads/photo (1).png\n- report (final) (2).docx (1.5 MB)\n  Path: /mnt/user-data/uploads/report (final) (2).docx\n- normal.pdf (3.0 KB)\n  Path: /mnt/user-data/uploads/normal.pdf\n</current_uploads>\n\nSummarize";
 
@@ -1130,7 +1130,7 @@ describe("human message internal context stripping", () => {
     );
     expect(stripInternalMarkers(tilde)).toBe(tilde);
 
-    // The leading text keeps ``trim()`` from eating the code's indentation.
+    // 主文保持了 ``trim()`` 不吃代码缩入。
     const indented = [
       "Pasted snippet:",
       "",
@@ -1141,9 +1141,9 @@ describe("human message internal context stripping", () => {
   });
 
   test("stripInternalMarkers keeps a fence open across a line with an info string", () => {
-    // CommonMark: a closing fence cannot carry an info string, so "```python"
-    // is content of the outer fence. Treating it as the closer exposes the
-    // following block and the export silently deletes real user content.
+    // CommonMark:关闭的栅栏不能携带信息字符串，
+    // 因此"QQpython"是外墙的内容。 把它当作更接近
+    // 的暴露出以下块，而导出时默默地删除了真实的用户内容。
     const content = [
       "Fence tutorial:",
       "```",
@@ -1249,9 +1249,9 @@ test("hides assistant copy data while that turn is streaming", () => {
 });
 
 test("falls back to reasoning for a reasoning-only assistant turn's copy data", () => {
-  // A turn can end with reasoning but no answer text (e.g. stopped during
-  // thinking). getMessageCopyData already copies the reasoning in that case;
-  // the turn-level copy button must not disappear instead.
+  // 转弯可以以推理结束，但无答案文本 e.g.).在思考时停止了).
+  // getMessageCopyData 已经复制了该案例的推理。.
+  // 切换到切换到切换时，切换到切换到切换时，切换到切换时，切换到切换到切换时，然后打开切换到切换的切换位置。
   const messages = [
     {
       id: "ai-1",
@@ -1265,10 +1265,10 @@ test("falls back to reasoning for a reasoning-only assistant turn's copy data", 
 });
 
 test("settled copy data is derived once per messages array reference (#5094)", () => {
-  // Settled group arrays keep their identity across streaming chunks, and the
-  // copy button re-renders per chunk. Reading `content` through a getter
-  // proves the second settled call is served from the array-reference cache
-  // instead of re-running the O(turn bytes) extraction.
+  // 已解决的组数组保留其身份跨流块， 复制按钮每
+  // 块重发。 通过一个获取器读取 `content`
+  // 证明第二个已解决的调用来自数组引用缓
+  // 存， 而不是重运行 O( 转动字节) 提取。
   let contentReads = 0;
   const message = {
     id: "ai-1",
@@ -1298,15 +1298,15 @@ test("copy-data cache does not leak across array references", () => {
 
   expect(getAssistantTurnCopyData(first)).toBe("first answer");
   expect(getAssistantTurnCopyData(second)).toBe("second answer");
-  // The streaming short-circuit stays ahead of the cache.
+  // 流出短路的路程停留在缓存前。
   expect(getAssistantTurnCopyData(second, { isStreaming: true })).toBeNull();
   expect(getAssistantTurnCopyData(second)).toBe("second answer");
 });
 
 test("null copy data is not cached for a reference", () => {
-  // A turn with no copyable AI text must keep recomputing (and stay null)
-  // rather than a cached null hiding a later value — the same array can be
-  // re-used once messages are appended to a rebuilt group.
+  // 转动无可复制 AI 文本必须保持重算(并停留
+  // null ),而不要隐藏后期值的缓存 null ——
+  // 一旦消息被附在重建组后，同样的数组就可以被再用。
   const messages = [
     { id: "human-1", type: "human", content: "hi" },
   ] as Message[];
@@ -1705,10 +1705,10 @@ test("keeps streaming assistant hidden when a hidden control message follows it"
 });
 
 describe("multi-part content with bare-string continuations", () => {
-  // Gemini streams the first content block as a {type:"text"} object carrying
-  // the thinking signature, then emits continuation deltas as plain strings.
-  // LangChain's Python merge_content preserves these as bare-string elements,
-  // so the finalized message content is [{type:"text", ...}, "...rest..."].
+  // Gemini 流出第一个内容块作为{类型:"text"}
+  // 带有思维签名的对象，然后将续作三角形作为平面字符串来发出。
+  // LangChain 's Python merge_content 将这些保留为
+  // 赤弦元素，因此最终完成的信息内容是 [{:"text",.}".rest...".
   const geminiMessage = {
     id: "ai-1",
     type: "ai",
@@ -1737,14 +1737,14 @@ describe("multi-part content with bare-string continuations", () => {
 });
 
 describe("orphan tool messages", () => {
-  // LangGraph stream-mode "messages-tuple" can emit tool-result events out of order or
-  // replayed from subagent state (e.g. bash subagent under LocalSandboxProvider with
-  // allow_host_bash). When that happens, the tool message arrives after a terminal
-  // assistant/human group, so getMessageGroups' lastOpenGroup() returns null.
+  // LangGraph stream-mode"messages-tuple"可以将工具结果事件排出顺
+  // 序出错或从中重放。 子智能体状态( N)e.g击掌子智能体下级 LocalSandboxProvider
+  // 与 allow_host_bash。当发生这种情况时，工具信息会在一个终端助手/人类组之
+  // 后到达，所以 getMessageGroups' lastOpenGroup() 回报 null.
   //
-  // The previous behaviour was console.error + drop, which silently hid the tool
-  // result from the UI. The fix falls back to attaching the orphan tool to the most
-  // recent group so the user can still see what the agent did.
+  // 之前的行为是 console.error +倒下，它默默
+  // 地将工具结果从 UI 中隐藏起来。 固定的回归是将孤儿工
+  // 具附在最近一组中，这样用户仍然可以看到智能体做了些什么。
 
   test("attaches orphan tool message to the most recent group instead of dropping it", () => {
     const messages = [
@@ -1762,8 +1762,8 @@ describe("orphan tool messages", () => {
         tool_call_id: "call-1",
         content: "output-1",
       },
-      { id: "ai-2", type: "ai", content: "Done." }, // terminal assistant group
-      // Orphan tool: arrives after a terminal group, no preceding processing group
+      { id: "ai-2", type: "ai", content: "Done." }, // 终端助理组孤儿工具:在终端
+      // 组后抵达，没有前作的处理组
       {
         id: "t-2",
         type: "tool",
@@ -1775,12 +1775,12 @@ describe("orphan tool messages", () => {
 
     const groups = getMessageGroups(messages);
 
-    // Expect groups: human, assistant:processing (ai-1 + t-1), assistant (ai-2), and
-    // t-2 should be attached to the last group (assistant), not dropped.
+    // 期望组:人力，助理:处理(ai-1+t-1),助理(
+    // ai-2),和t-2应附在最后一组(助理)上，而不应掉入。
     const types = groups.map((g) => g.type);
     expect(types).toEqual(["human", "assistant:processing", "assistant"]);
 
-    // t-2 must be retrievable from one of the groups — must NOT be silently dropped
+    // t-2必须从其中的一个团体收回——必须悄悄地放弃 NOT
     const allMessages = groups.flatMap((g) => g.messages);
     const t2 = allMessages.find((m) => m.id === "t-2");
     expect(t2).toBeDefined();
@@ -1788,10 +1788,10 @@ describe("orphan tool messages", () => {
   });
 
   test("opens a processing group for a leading orphan tool message", () => {
-    // History pagination cuts by event seq, not turn boundaries, so the first
-    // loaded page can begin mid-turn with tool results whose AI tool-call
-    // message sits on an unloaded older page (#4399). They must stay visible
-    // in a processing group, not be dropped with a console error per render.
+    // 历史的页码切除方式是事件后继，而不是转出边界，所以第一
+    // 个加载的页面可以以工具结果开始中转，工具结果 AI 的
+    // 调用信息会坐落在已卸载的旧页面上#4399. 它们必须
+    // 留在处理组中可见，而不是在每次渲染时被丢入控制台出错。
     const messages = [
       {
         id: "t-lead-1",
@@ -1816,7 +1816,7 @@ describe("orphan tool messages", () => {
       "assistant:processing",
       "assistant",
     ]);
-    // Both leading orphans cluster into the same processing group.
+    // 两者都带领孤儿集群进入同一组加工组。
     expect(groups[0]?.messages.map((m) => m.id)).toEqual([
       "t-lead-1",
       "t-lead-2",
@@ -1824,9 +1824,9 @@ describe("orphan tool messages", () => {
   });
 
   test("leading orphan absorbs the following real AI turn into one processing group", () => {
-    // A leading orphan followed by a real tool-call turn must accumulate into
-    // a single processing group via the assistant:processing branch, not
-    // strand the orphan as a separate empty group beside the real turn.
+    // 领头的孤儿，然后是真正的工具调用转会，必须通
+    // 过助手累积成一个单一的处理组:处理分支，而
+    // 不是将孤儿作为单独的空组，放在真正的转会旁。
     const messages = [
       {
         id: "t-lead",
@@ -1852,7 +1852,7 @@ describe("orphan tool messages", () => {
 
     const groups = getMessageGroups(messages);
 
-    // One processing group holds the orphan, the AI turn, and its tool result.
+    // 一个加工组拥有孤儿， AI 转弯，及其工具结果。
     expect(groups.map((g) => g.type)).toEqual(["assistant:processing"]);
     expect(groups[0]?.messages.map((m) => m.id)).toEqual([
       "t-lead",
@@ -1862,8 +1862,8 @@ describe("orphan tool messages", () => {
   });
 
   test("tool message preceded only by hidden messages gets a group", () => {
-    // messages is non-empty, but every earlier message is hidden from the UI —
-    // groups is still empty when the tool message arrives.
+    // 消息是非空的，但早期的每条消息都隐藏在
+    // UI 中——工具消息到来时，组仍然是空的。
     const messages = [
       {
         id: "hidden-1",
@@ -1887,9 +1887,9 @@ describe("orphan tool messages", () => {
   });
 
   test("replayed tool with same tool_call_id is not lost (duplicate stream events)", () => {
-    // LangGraph subagent state restoration can replay tool-result events. The
-    // frontend log shows the same tool_call_id arriving twice. Both occurrences
-    // should be visible in the UI, not just the first.
+    // LangGraph 子智能体状态恢复可以重放工具结果事
+    // 件。前端日志显示同样 tool_call_id 两次到
+    // 达。两次事件都应该在 UI 中可见，而不仅仅是第一次。
     const messages = [
       { id: "h-1", type: "human", content: "q" },
       {
@@ -1905,13 +1905,13 @@ describe("orphan tool messages", () => {
         tool_call_id: "call-x",
         content: "first delivery",
       },
-      // Terminal assistant group ends the turn and closes the processing group.
-      // Without this interleave the replayed t-1b would still take the
-      // unchanged happy path; with it, t-1b arrives when lastOpenGroup()
-      // returns null and must take the new fallback branch to be visible.
+      // 终端助手组结束转弯并关闭处理组。
+      // 如果没有这种互放，重放的t-1b仍然会走不变的幸福道路。
+      // 有了它,t-1b在 lastOpenGroup ()
+      // 返回 null 时到达，必须取出新的回退分支来可见。
       { id: "ai-2", type: "ai", content: "Done." },
-      // Replayed tool-result for the original tool_call — must reach the new
-      // else-if (groups.length > 0) branch instead of being dropped.
+      // 原作 tool_call 的重放工具-结果——必须到达新的
+      // -if groups.length > 0)分支而不要被丢弃。
       {
         id: "t-1b",
         type: "tool",
@@ -1924,9 +1924,9 @@ describe("orphan tool messages", () => {
     const groups = getMessageGroups(messages);
     const allMessages = groups.flatMap((g) => g.messages);
 
-    // Strict assertion: the replayed tool message must be reachable from a
-    // group (i.e. attached via the new fallback). Before the fix this was
-    // silently dropped by console.error.
+    // 严格断言: 重播的工具信息必须能够从一个组
+    // i.e 中获取回退。 在修复之前， 这些信
+    // 息被静默地删除 console.error。
     const t1b = allMessages.find((m) => m.id === "t-1b");
     expect(t1b).toBeDefined();
     expect(t1b?.type).toBe("tool");
@@ -2037,7 +2037,7 @@ describe("scheduled task cards and run prompts", () => {
         "assistant:scheduled-task",
         "assistant",
       ]);
-      // The step stays in its processing group for the tool label.
+      // 该步骤会留在其处理组中，用于工具标签。
       expect(groups[1]?.messages.map((message) => message.id)).toContain(
         "tool-c1",
       );
@@ -2164,7 +2164,7 @@ describe("scheduled task cards and run prompts", () => {
       stop_condition: "清单中所有条目都已完成（没有未勾选项）",
     });
     expect(getLatestEditableTurn(groups, false)).toBeNull();
-    // The same thread with an ordinary user message is editable.
+    // 同样的会话，有普通用户消息，可以编辑。
     expect(
       getLatestEditableTurn(
         getMessageGroups(withOrdinaryHumanTurn(fixture.messages)),
@@ -2227,7 +2227,7 @@ describe("scheduled task cards and run prompts", () => {
   });
 
   test("a card group does not split the turn's usage or hide its final answer", () => {
-    // Live: create (after a read_file), trial, edit, pause and resume.
+    // 活:创建(在 a read_file 后),会试，会编辑，会暂停并恢复。
     const fixture = loadScheduledThread("weekday-chat");
     const groups = getMessageGroups(fixture.messages);
     const turn = [
@@ -2241,13 +2241,13 @@ describe("scheduled task cards and run prompts", () => {
     );
     const usage = getAssistantTurnUsageMessages(groups);
     expect(usage[2]).toBeNull();
-    // The create turn: the read_file call, the schedule_task call, the reply.
+    // 创制转会: read_file 呼号， schedule_task 呼号，回音。
     expect(usage[3]?.map((message) => message.id)).toEqual([
       "lc_run--01a11061-400e-7982-8069-f72fa84b8751",
       "lc_run--01a11061-4b2d-7c70-9d7a-22394f32b6c9",
       "lc_run--01a11062-4f24-70a3-a118-57c8024d40bd",
     ]);
-    // Every turn's final answer stays branchable, one per turn.
+    // 每转一转，最后的答案仍然可以分解，每转一回。
     const replies = fixture.messages
       .filter(
         (message) =>

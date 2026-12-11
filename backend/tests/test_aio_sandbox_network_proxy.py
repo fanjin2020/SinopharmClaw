@@ -79,7 +79,7 @@ def test_pending_events_surface_only_one_destination_per_approval(tmp_path, monk
     network_proxy.record_denial("two.example", 443, "CONNECT")
 
     assert [event["request_id"] for event in network_proxy.pending_events()] == [first]
-    # The sibling is superseded so a retry can create a fresh approvable event.
+    # 兄弟姐妹被取代，因此重试可以创建出新的认可事件。
     assert network_proxy.pending_events() == []
     fresh = network_proxy.record_denial("two.example", 443, "CONNECT")
     assert [event["request_id"] for event in network_proxy.pending_events()] == [fresh]

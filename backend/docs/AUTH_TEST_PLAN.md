@@ -233,7 +233,7 @@ curl -s $BASE/api/langgraph/threads -b user1.txt | jq length
 #### TC-API-12: LangGraph-compatible 路由隔离 — 用户只看到自己的
 
 ```bash
-# user2 查 threads
+# 用户2 CH会话
 curl -s $BASE/api/langgraph/threads -b user2.txt | jq length
 ```
 
@@ -1263,7 +1263,7 @@ curl -s -w "%{http_code}" -X POST $BASE/api/langgraph/threads/search \
 #### TC-MODE-02: Gateway owner filter 隔离
 
 ```bash
-# user1 创建 thread
+# 用户 1 出值 154 会话
 curl -s -X POST $BASE/api/v1/auth/login/local \
   -d "username=user1@example.com&password=UserPass1!" -c u1.txt
 CSRF1=$(grep csrf_token u1.txt | awk '{print $NF}')
@@ -1316,7 +1316,7 @@ curl -s -X POST $BASE/api/langgraph/threads \
 # CSRF 保护（CSRFMiddleware 覆盖所有 Gateway 路由）
 curl -s -w "%{http_code}" -o /dev/null -X POST $BASE/api/langgraph/threads \
   -b cookies.txt -H "Content-Type: application/json" -d '{"metadata":{}}'
-# 预期: 403（CSRF token missing）
+# ^: 403( CSRF 缺少令牌
 ```
 
 ### 7.3 直连 Gateway（无 nginx）
@@ -1372,7 +1372,7 @@ curl -s -w "%{http_code}" $GW/api/models -b gw_cookies.txt
 
 # POST 无 CSRF
 curl -s -w "%{http_code}" -o /dev/null -X POST $GW/api/memory/reload -b gw_cookies.txt
-# 预期: 403（CSRF token missing）
+# ^: 403( CSRF 缺少令牌
 
 # POST 有 CSRF
 CSRF=$(grep csrf_token gw_cookies.txt | awk '{print $NF}')
@@ -1488,7 +1488,7 @@ done
 
 ```bash
 # IM 渠道（Feishu/Slack/Telegram）在 gateway 容器内部通过 LangGraph SDK 调 Gateway
-# 请求携带 process-local internal auth header，并带匹配的 CSRF cookie/header
+# QQ 进程- 本地认证头,%%% CSRF cookie/ header
 
 # 验证方式：检查 gateway 日志中 channel manager 的请求不包含 auth 错误
 docker logs deer-flow-gateway 2>&1 | grep -E "ChannelManager|channel" | head -10
@@ -1510,7 +1510,7 @@ cat ${DEER_FLOW_HOME:-backend/.deer-flow}/admin_initial_credentials.txt
 
 # 容器日志只输出文件路径，不输出密码本身
 docker logs deer-flow-gateway 2>&1 | grep -E "Credentials written to|Admin account"
-# 预期看到: "Credentials written to: /...../admin_initial_credentials.txt (mode 0600)"
+# 预期看到: "凭据写给: /...../admin_initial_credentials.txt (第0600号)".
 
 # 反向验证: 日志里 NEVER 出现明文密码
 docker logs deer-flow-gateway 2>&1 | grep -iE "Password: .{15,}" && echo "FAIL: leaked" || echo "OK: not leaked"
@@ -1664,7 +1664,7 @@ curl -s -X POST $BASE/api/v1/auth/login/local \
 
 CSRF=$(grep csrf_token cookies.txt | awk '{print $NF}')
 
-# Case 1: 有 cookie 无 header → 403
+# 案例1:1. cookie licret 头版-403
 curl -s -w "%{http_code}" -o /dev/null \
   -X POST $BASE/api/threads -b cookies.txt \
   -H "Content-Type: application/json" -d '{"metadata":{}}'
@@ -1818,7 +1818,7 @@ cd backend && PYTHONPATH=. uv run pytest \
 
 # 核心接口冒烟
 curl -s $BASE/health                              # 200
-curl -s $BASE/api/models                          # 401 (无 cookie)
+curl -s $BASE/api/models                          # 401 (Licookie) (英语).
 curl -s $BASE/api/v1/auth/setup-status            # 200
-curl -s $BASE/api/v1/auth/me -b cookies.txt       # 200 (有 cookie)
+curl -s $BASE/api/v1/auth/me -b cookies.txt       # 200 (1. 饼干)
 ```

@@ -13,7 +13,7 @@ def _content(description: str) -> str:
 
 
 def _mutate_in_process(base_dir, action, content, gate_phase, ready, start, attempted, parked, release, done):
-    # Use spawn, not fork: each worker has its own lock registry and storage.
+    # 使用产卵，不是叉:每个工人都有自己的锁登记和储存。
     from app.gateway.routers import skills as router
     from deerflow.config.paths import Paths
     from deerflow.skills.security_scanner import ScanResult

@@ -90,9 +90,9 @@ import { VirtualThreadList } from "./thread-list-virtualizer";
 import { useThreadArchiveAction } from "./use-thread-archive-action";
 
 /**
- * A single thread row in the sidebar: link + hover action menu (pin, rename,
- * share, export, delete) + rename dialog. Shared by the flat recent-chat list
- * and the grouped-by-project rendering in `ProjectsSection`.
+ * 侧边栏中单行会话:链接+悬浮动作菜单(pin, rename,
+ * share, export, ext)+重命名对话框。 由平直的最近聊
+ * 天列表和组合逐个项目渲染共享于 `ProjectsSection`.
  */
 export function ThreadSidebarItem({
   thread,
@@ -111,12 +111,12 @@ export function ThreadSidebarItem({
   const requestDelete = useThreadDeleteDialog();
   const { mutate: renameThread } = useRenameThread();
   const { mutate: updatePinnedThread } = usePinThread();
-  // The move mutation is owned here (not inside `MoveToProjectMenu`) because
-  // selecting a project closes the dropdown and unmounts the menu — a
-  // per-mutate `onError` registered there would be dropped before a failed
-  // request settles, failing silently. This row persists, so a hook-level
-  // `onError` always fires. Same ownership-hoisting precedent as the
-  // `NewProjectDialog` below.
+  // 移动突变是这里拥有的(而不是内部 `MoveToProjectMenu`
+  // ),因为选择一个工程会关闭下拉并卸
+  // 载菜单——在失败的请求解决之前会丢弃在那里注册的平移
+  // `onError`。这行会一直存在，所以钩位 `onError`
+  // 总是会起火。与该类相同的所有权-自控先例是:
+  // `NewProjectDialog` 号文如下。
   const { mutate: moveThreadToProject } = useMoveThreadToProject({
     onError: (error) => {
       toast.error(
@@ -178,12 +178,12 @@ export function ThreadSidebarItem({
   }, [t.chats.pinChatFailed, thread, updatePinnedThread]);
 
   const handleShare = useCallback(async () => {
-    // Always use Vercel URL for sharing so others can access
+    // 总是使用Vercel URL 进行共享，以便其他人可以访问
     const VERCEL_URL = "https://deer-flow-v2.vercel.app";
     const isLocalhost =
       window.location.hostname === "localhost" ||
       window.location.hostname === "127.0.0.1";
-    // On localhost: use Vercel URL; On production: use current origin
+    // 于 localhost:使用Vercel URL; 在生产:使用当前来源
     const baseUrl = isLocalhost ? VERCEL_URL : window.location.origin;
     const shareUrl = `${baseUrl}${pathOfThread(thread)}`;
     try {
@@ -236,8 +236,8 @@ export function ThreadSidebarItem({
   const branchLabel = parentTitle
     ? t.chats.branchLabel(title, parentTitle)
     : undefined;
-  // The open thread is being read, so it never shows the dot (the chat page
-  // clears its server-side unread state).
+  // 打开的会话正在被读取，因此它从未显示出
+  // 点(聊天页清除了它的服务器侧未读状态).
   const unread = thread.unread === true && !isActive;
   const rowLabel = unread
     ? unreadLabelOfThread(branchLabel ?? title, t, origin)
@@ -378,7 +378,7 @@ export function ThreadSidebarItem({
         </DropdownMenu>
       )}
 
-      {/* Rename Dialog */}
+      {/* 重命名对话框 */}
       <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
@@ -408,8 +408,8 @@ export function ThreadSidebarItem({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {/* New Project Dialog (mounted outside the DropdownMenu so it survives
-          the menu closing when "New project…" is selected) */}
+      {/* 新建工程对话框( 挂在 DropdownMenu 外，
+          因此它能在“ 新建工程... ” 选中时关闭菜单中幸存) */}
       <NewProjectDialog
         thread={thread}
         open={newProjectDialogOpen}
@@ -428,9 +428,9 @@ export function RecentChatList() {
   }>();
   const [settings] = useLocalSettings();
   const groupByProject = settings.projectsDisplayMode === "grouped";
-  // Static-demo mode never renders project groups (ProjectsSection is hidden
-  // and project queries stay off), so a persisted "grouped" preference must
-  // behave as flat — otherwise assigned threads would vanish from this list.
+  // 静态- demo 模式从来不使项目组(
+  // NameProjectsSection,因此,“分组”的偏
+  // 好必须表现为平平，否则就指定了会话就会从名单中消失
   const grouped = groupByProject && !isStaticWebsiteOnly();
   const {
     data: infiniteThreads,
@@ -441,16 +441,16 @@ export function RecentChatList() {
     archived:
       env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ? undefined : false,
   });
-  // Project discovery doubles as the exclusion oracle for grouped mode: an
-  // assigned thread may leave this flat list ONLY when its project group can
-  // actually render in `ProjectsSection`. Any query error (or not-yet-loaded
-  // data) yields `null` → exclude nothing (fail-visible), and a thread whose
-  // project id is unknown to both lists stays here too. TanStack dedupes
-  // these shared queries with `GroupedProjectList`.
-  // The discovery queries only feed that grouped-mode filter; in the default
-  // flat mode the results are read by nobody, so keep the two project round
-  // trips off the page load (`GroupedProjectList` fetches these same keys
-  // when grouped mode is on, and TanStack dedupes the observers).
+  // 项目发现是集合模式的排除预言的双倍:当项目组实际能提供
+  // `ProjectsSection` 时，指定会话的项目可能留下这个平
+  // 面列表 ONLY。 任何查询错误(或未载入的数据)的得分
+  // `null` – 排除任何东西(无法看见),以及会话项目编号对两
+  // 个列表都不清楚的 TanStack dedupes也留在此处。
+  // 与 `GroupedProjectList` 共享查询。
+  // 发现查询只提供分组模式过滤器。在默认平面模式下，结果
+  // 无人读取，因此，在分组模式启动时，将两个工程的回转
+  // `GroupedProjectList` 从页面负载中
+  // 取出这些相同的密钥，并 TanStack 去掉观察者。
   const activeProjectsQuery = useProjects("active", { enabled: grouped });
   const archivedProjectsQuery = useProjects("archived", { enabled: grouped });
   const knownProjectIds = useMemo(() => {
@@ -492,10 +492,10 @@ export function RecentChatList() {
       ? [...threadListModel.displayedThreads, activeThread]
       : threadListModel.displayedThreads;
   }, [threadIdFromPath, threadListModel]);
-  // In grouped mode, project-assigned threads render under their project
-  // header in `ProjectsSection`; this list keeps only unassigned threads —
-  // plus any assigned thread whose project cannot render a group (unknown id,
-  // or project discovery failed/loading), so no chat silently vanishes.
+  // 在分组模式下，项目指定会话在其项目标题下
+  // `ProjectsSection` 渲染。此列表仅保留未指定
+  // 会话——加上任何项目不能使一组(未知的id,或项目发
+  // 现失败/装入)的被指定会话，所以没有聊天无声地消失。
   const visibleThreads = useMemo(
     () =>
       grouped && knownProjectIds
@@ -539,10 +539,10 @@ export function RecentChatList() {
     threadListModel.canLoadMore,
   ]);
 
-  // Grouped mode moves project threads under `ProjectsSection`, so this list
-  // can be empty while older pages (possibly holding unassigned threads) still
-  // exist on the server. Keep the pagination controls mounted then; flat mode
-  // keeps the original "empty list renders nothing" behavior.
+  // 组合模式移动项目会话在 `ProjectsSection`
+  // 下， 因此此列表可以是空的， 而服务器上仍然存在更旧的页面
+  // (可能持有未指定会话)。 保留 pagination 控件，
+  // 然后挂载。 平面模式保留原始的"空列表使无所事事" 行为。
   if (
     visibleThreads.length === 0 &&
     !(grouped && hasNextPage && threadListModel.canLoadMore)
@@ -558,7 +558,7 @@ export function RecentChatList() {
       </SidebarGroupLabel>
       <SidebarGroupContent className="group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0">
         <SidebarMenu>
-          {/* Keep pagination at the old list boundary when this switches to virtual rows. */}
+          {/* 当此切换到虚拟行时， 将页化保留在旧列表边界上。 */}
           <div
             className="flex w-full flex-col gap-1"
             style={{ overflowAnchor: "none" }}

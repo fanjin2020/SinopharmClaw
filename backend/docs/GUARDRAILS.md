@@ -222,7 +222,7 @@ class MyGuardrailProvider:
     def evaluate(self, request):
         from deerflow.guardrails.provider import GuardrailDecision, GuardrailReason
 
-        # Example: block any bash command containing "delete"
+        # 示例: 屏蔽包含“ 删除” 的任意击打命令
         if request.tool_name == "bash" and "delete" in str(request.tool_input):
             return GuardrailDecision(
                 allow=False,
@@ -232,8 +232,8 @@ class MyGuardrailProvider:
         return GuardrailDecision(allow=True, reasons=[GuardrailReason(code="oap.allowed")])
 
     async def aevaluate(self, request):
-        # This skeleton reuses the sync path. If policy evaluation performs
-        # async I/O, call and await the async evaluator here instead.
+        # 此骨架可以重用同步路径。 如果政策评价执行 ASync
+        # I/ O, 请在此呼叫并等待 ASync 评价器。
         return self.evaluate(request)
 ```
 
@@ -289,8 +289,8 @@ class ContextAwareGuardrailProvider:
     def __init__(self, *, policy_path, audit_path="./logs/guardrail-audit.jsonl", **kwargs):
         self.policy_path = Path(policy_path)
         self.audit_path = Path(audit_path)
-        # Load policy rules here. In a real deployment this could call an
-        # internal policy service, OPA/Cedar, AGT, or another rule engine.
+        # 装入政策规则。在实际部署中，这可以称为内部政策服务
+        # OPA /Cedar, AGT,也可以称为另一个规则引擎。
         self.policy = self._load_policy(self.policy_path)
 
     def evaluate(self, request):
@@ -299,18 +299,18 @@ class ContextAwareGuardrailProvider:
         return decision
 
     async def aevaluate(self, request):
-        # ``_decide`` is in-memory policy work; the audit write is blocking
-        # file I/O, so offload it off the event loop with ``asyncio.to_thread``
-        # (DeerFlow enforces a blocking-IO gate in CI). If your policy
-        # evaluation itself does blocking I/O — external policy service, file
-        # read per call — move that behind ``asyncio.to_thread`` too, or
-        # implement a native async evaluator and await it here.
+        # ``_decide`` 是内幕政策工作。审计书写屏蔽了文件一/O,
+        # 所以从事件循环中卸下它与 ``asyncio.to_thread``
+        # DeerFlow 的 CI 中执行一个屏蔽- IO 大门。 如果
+        # 您的政策评价本身确实屏蔽了I/O——对外政策服务，每个呼叫读取文件
+        # ——也移动后面的 ``asyncio.to_thread``,或者
+        # 执行本地的麻醉评估，并在这里等待。
         decision = self._decide(request)
         await asyncio.to_thread(self._write_audit, request, decision)
         return decision
 
     def _decide(self, request):
-        # 1. Normalize DeerFlow request data into policy context.
+        # 1. 将数据正常化 DeerFlow,以纳入政策背景。
         context = {
             "tool_name": request.tool_name,
             "tool_input": request.tool_input,
@@ -323,17 +323,17 @@ class ContextAwareGuardrailProvider:
             "tool_call_id": request.tool_call_id,
             "agent_id": request.agent_id,
             "timestamp": request.timestamp,
-            # Derived fields make simple rule engines handle multi-field checks.
-            # Example policy: allow bash only for admin users.
+            # 衍生出地使简单的规则引擎处理多地检查。
+            # 示例策略: 仅允许针对管理员用户的bash。
             "role_tool_key": f"{request.user_role or ''}:{request.tool_name}",
             "command": request.tool_input.get("command", ""),
             "message": json.dumps(request.tool_input, ensure_ascii=False, default=str),
         }
 
-        # 2. Evaluate the provider-defined policy schema.
+        # 2. 评估提供者确定的政策计划。
         result = self._evaluate_policy(self.policy, context)
 
-        # 3. Convert the policy result back to DeerFlow's decision object.
+        # 3. 将策略结果转换回 DeerFlow 决定对象。
         return GuardrailDecision(
             allow=result["allow"],
             reasons=[
@@ -375,12 +375,12 @@ class ContextAwareGuardrailProvider:
             f.write(json.dumps(event, ensure_ascii=False) + "\n")
 
     def _load_policy(self, path):
-        # Load your provider-defined policy file.
+        # 装入您自定义的政策文件。
         raise NotImplementedError
 
     def _evaluate_policy(self, policy, context):
-        # Evaluate ordered rules and return:
-        # {"allow": bool, "code": str, "message": str, "policy_id": str | None}
+        # 评价命令规则并返回:
+        # {"ALLOU":bool,"代码":str;"消息":str.policy_id": 斯特尔········· None}
         raise NotImplementedError
 ```
 
@@ -444,13 +444,13 @@ guardrails:
   provider:
     use: deerflow.guardrails.typesafe:TypeSafeGuardrailProvider
     config:
-      # api_key: <explicit key>; when omitted, read from api_key_env
+      # api_key: " 解释性密钥 "; 省略后，从 api_key_env 读取
       api_key_env: TYPESAFE_API_KEY
-      model: jev-latest        # pin an exact version (e.g. jev-1.13.0) when
-                               # decisions must stay traceable across releases
-      threshold: 0.5           # example value; calibrate with the online evaluation
-      tools: ["bash"]          # SMOKE-TEST scope only -- see "Coverage" below
-      # allowed_tools: ["bash", "read_file", "write_file"]   # permission list; see "Allowed tools" below
+      model: jev-latest        # 将决定在释放时必须始终追踪的确切版本
+                               # e.g.jev-1.13.0)标出
+      threshold: 0.5           # 示例值。 与在线评价校正
+      tools: ["bash"]          # SMOKE-TEST 范围 - 见下文“ 遮盖” allowed_tools: ["bash",
+      # "read_file", "write_file"] # 权限列表。 见下文"Allowed工具"
 ```
 
 | Setting | Default | Notes |
@@ -475,7 +475,7 @@ The eight connection settings (`api_key` / `api_key_env` / `base_url` / `model` 
 **Effective configuration.** Connection settings resolve with the precedence consumer `config` > top-level `typesafe:` > built-in defaults, so an existing `guardrails.provider.config` keeps working unchanged while a deployment with several TypeSafe consumers shares one block:
 
 ```yaml
-typesafe:                # optional; only the connection/model/timeout defaults
+typesafe:                # 可选。 只有连接/模型/超时默认值
   api_key_env: TYPESAFE_API_KEY
   model: jev-latest
   timeout: 5.0
@@ -486,7 +486,7 @@ guardrails:
   provider:
     use: deerflow.guardrails.typesafe:TypeSafeGuardrailProvider
     config:
-      threshold: 0.5     # consumer policy stays here
+      threshold: 0.5     # 消费者政策留在这
       tools: ["bash"]
 ```
 
@@ -527,7 +527,7 @@ authorization:
       roles:
         user:
           tools:
-            deny: ["write_file"]   # the allow half lives in the provider's allowed_tools
+            deny: ["write_file"]   # 允许半人生活在提供方年代 allowed_tools
 ```
 
 Only the deny half needs RBAC now: the provider's `allowed_tools` carries the allow half for every caller, subagents included. Apply the migrated limits to **every role the old global guardrail covered**, admin/internal roles included; `default_role` only fills missing roles and never overrides an authenticated principal's role, and unknown roles fail closed. The mapping covers tool permissions only -- RBAC sets no limit on resources a known role has no policy for, and an OAP provider may carry semantics this mapping does not express. Verify allow, deny, omitted list, empty list, allow/deny overlap, the default role and real roles, including from a subagent, before switching. Rollback means restoring the old provider; keep the migrated RBAC limits until that restore is verified. RBAC also filters tool visibility at assembly time, so identical tool permissions do not guarantee identical model behavior.
@@ -539,7 +539,7 @@ Only the deny half needs RBAC now: the provider's `allowed_tools` carries the al
 ```bash
 cd backend
 uv run python -m pytest tests/test_typesafe_guardrail_provider.py tests/blocking_io/test_typesafe_guardrail_provider.py -v
-make dev   # then ask the agent to delete the disposable file with bash
+make dev   # 然后请智能体用 shash 删除可支配文件
 ```
 
 Check the denial message the agent receives and the `middleware:guardrail` journal event. Do not run this against real project data or a production key.
@@ -641,7 +641,7 @@ The provider is instantiated with `**config` kwargs if `config:` is set, plus `f
 ```python
 class YourProvider:
     def __init__(self, framework: str = "generic", **kwargs):
-        # framework="deerflow" tells you which config dir to use
+        # 框架=“ 鹿流” 告诉你要使用哪个配置目录
         ...
 ```
 
@@ -649,20 +649,20 @@ class YourProvider:
 
 ```yaml
 guardrails:
-  # Enable/disable guardrail middleware (default: false)
+  # 启用/ 失效的守护链中间软件( 默认: false )
   enabled: true
 
-  # Block tool calls if provider raises an exception (default: true)
+  # 如果提供方提出例外(默认: true ),则块工具调用
   fail_closed: true
 
-  # Passport reference -- passed as request.agent_id to the provider.
-  # File path, hosted agent ID, or null (provider resolves from its config).
+  # 护照编号 -- -- 以 request.agent_id 号的号码提供方通过。
+  # 文件路径，主机智能体 ID,或 null 提供方从它的配置中解析出。
   passport: null
 
-  # Provider: loaded by class path via resolve_variable
+  # 提供方:按类路径通过 resolve_variable 加载
   provider:
     use: deerflow.guardrails.builtin:AllowlistProvider
-    config:  # optional kwargs passed to provider.__init__
+    config:  # 已传递到 provider.__init__ 的可选 kwargs
       denied_tools: ["bash"]
 ```
 

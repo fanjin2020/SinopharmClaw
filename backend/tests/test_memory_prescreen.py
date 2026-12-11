@@ -45,8 +45,8 @@ _API_KEY = "memory-judge-test-key"
 _PRESCREEN_Q = "memory_worth_keeping"
 _JUDGE_HOOK = "judge"
 
-# Signal-free on purpose: any deterministic signal removes the pre-screen's
-# eligibility (L3), so a fixture that trips one would silently test the fallback.
+# 故意无信号:任何定心信号都会去除预屏的资格
+# L3,所以一个测试夹具，即一行会默地测试回退。
 _KEEPING_TEXT = "We reviewed the release candidate on Tuesday afternoon and the notes are in /tmp/notes.md"
 _CHATTER_TEXT = "ok, thanks"
 
@@ -100,7 +100,7 @@ def _combined_judge(server: _Server, *, prescreen_mode: str = MODE_ENFORCE, clas
     The transport factory is part of the sharing identity (§2.2.5), so both sides
     must be handed the *same* factory object for a shared request.
     """
-    factory = server.transport  # one bound method object: sharing identity must match (§2.2.5)
+    factory = server.transport  # 绑定方法对象:共享身份必须匹配(§2.2.5)
     return _judge(
         _prescreen(server, mode=prescreen_mode, transport_factory=factory, **overrides),
         prescreen_mode=prescreen_mode,
@@ -120,7 +120,7 @@ def _context(text: str = _KEEPING_TEXT, **overrides) -> MemoryBatchContext:
     return MemoryBatchContext(**context)
 
 
-# --- the updater harness ---------------------------------------------------
+# ---更新机的牵引装置----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class _FakeLLM:
@@ -179,10 +179,10 @@ class _Storage(MemoryStorage):
 
 def _updater(*, judge=None, llm=None, recorded: list | None = None, **config_overrides) -> MemoryUpdater:
     config = DeerMemConfig()
-    # DeerMem defaults staleness_review_enabled=True, and L8 then removes the
-    # pre-screen's eligibility entirely (a skip would also skip that batch's
-    # maintenance review). Tests that need judging mirror a deployment which
-    # allows skipping; the L8 cases flip it back on explicitly.
+    # DeerMem 默认值 staleness_review_enabled
+    # = True,以及 L8 随后完
+    # 全取消预屏幕的资格(跳过也会跳出该批次的维护审查 )。
+    # 需要判断镜像的测试允许跳出。 L8 案例明确翻回。
     config_overrides.setdefault("staleness_review_enabled", False)
     for key, value in config_overrides.items():
         setattr(config, key, value)
@@ -201,7 +201,7 @@ def _watermark(updater: MemoryUpdater) -> tuple | None:
     return updater._watermarks.get(("thread-1", "user-1", None))
 
 
-# --- L1: no judge, no change ----------------------------------------------
+# -- L1:没有法官，没有变化。.
 
 
 class TestNoJudge:
@@ -227,14 +227,14 @@ class TestNoJudge:
         assert "signal_classification" not in recorded[0]
 
 
-# --- phase A eligibility (L3 / L4 / L7 / L8 / L5) -------------------------
+# --- A级资格 L3 / L4 / L7 / L8 / L5 --.
 
 
 class TestEligibility:
     def test_deterministic_signals_force_extraction_without_a_request(self):
-        # The updater re-detects signals on the post-watermark feed, so L3 reads
-        # the same set the extraction hints use -- not the admission-time set the
-        # queue already consumed.
+        # 更新器在后水印的种子上重新检测到信号，
+        # 所以 L3 读取相同的套件取出提示—
+        # —而不是录入时间设置已经消耗的队列。
         text = "No, that's wrong - use tabs not spaces"
         server = _Server()
         llm = _FakeLLM()
@@ -245,8 +245,8 @@ class TestEligibility:
 
         assert server.count == 0, "L3: deterministic signals answer for the pre-screen"
         assert llm.calls == 1
-        # §5 counts local fallbacks, so the reason has to reach the extraction record
-        # the shadow evaluation reads.
+        # §5计算出本地倒计时，所以原因必须
+        # 到达取出记录所读到的"影子评价".
         assert recorded[0]["prescreen"]["fallback_reason"] == "deterministic_signals"
 
     def test_a_signal_outside_the_hint_window_still_keeps_the_batch_out_of_judging(self):
@@ -307,7 +307,7 @@ class TestEligibility:
 
     def test_a_cjk_batch_is_limited_by_characters_not_wire_bytes(self):
         """Shared-client design §2.4: the limit stays a character count over the judged text."""
-        text = "我们决定用标签" * 5  # 35 characters, 105 UTF-8 bytes
+        text = "我们决定用标签" * 5  # 35个字符， 105 UTF - 8 字节
         server = _Server(lambda request: httpx.Response(200, json=_answer(0.9)))
         judge = _judge(_prescreen(server, mode=MODE_ENFORCE, max_state_chars=len(text)), prescreen_mode=MODE_ENFORCE)
 
@@ -326,13 +326,13 @@ class TestEligibility:
 
         assert server.count == 0, "L5: no request, extract as usual"
         assert llm.calls == 1
-        # No second truncation: the extractor sees exactly the formatter's output.
+        # 没有第二次切出:提取器看到精确的取出物。
         formatted = format_conversation_for_update(_conversation(text))
         prompt_text = "\n".join(str(getattr(message, "content", message)) for message in llm.prompts[0])
         assert formatted in prompt_text
 
 
-# --- L2: every failure direction extracts ---------------------------------
+# --- L2:每个故障方向都提取出-----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TestFailureDirection:
@@ -410,7 +410,7 @@ class TestFailureDirection:
         assert recorded[0]["prescreen"]["fallback_reason"] == "no_verdict"
 
 
-# --- modes: shadow / enforce ----------------------------------------------
+# ---模式:阴影/执行-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TestShadowAndEnforce:
@@ -501,7 +501,7 @@ class TestShadowAndEnforce:
         assert server.count == 2
 
 
-# --- signal classification: hints, per-question failure, the veto ---------
+# - -信号分类:提示，每个问题失败，否决 -- - - - -
 
 
 class TestSignalClassification:
@@ -565,7 +565,7 @@ class TestSignalClassification:
         assert set(server.bodies()[0]["questions"]) == {QUESTION_AFFIRMATION, QUESTION_NEGATION}
 
 
-# --- the coordinator's contract (unit level) ------------------------------
+# --——协调员合同(单位级).
 
 
 class TestCoordinatorRules:
@@ -755,16 +755,16 @@ class TestCoordinatorRules:
         server = _Server(responder)
         judge = _combined_judge(server)
 
-        judge.judge(_context())  # buckets the pre-screen answer, served by jev-A
-        judge.judge(_context())  # fills the classifier answers, served by jev-B
-        third = judge.judge(_context())  # full cache hit, no request
+        judge.judge(_context())  # 装上预屏的答案，由Jev -A服务
+        judge.judge(_context())  # 填入分类器的答案， 由 Jev- B 服务
+        third = judge.judge(_context())  # 完全缓存被击中， 没有请求
 
         assert server.count == 2, "the third round is a full cache hit"
         assert third.payload["prescreen"]["cached"] is True and third.payload["prescreen"]["model"] == "jev-A"
         assert third.payload["signal_classification"]["cached"] is True and third.payload["signal_classification"]["model"] == "jev-B"
 
     def test_per_side_limits_are_enforced_separately(self):
-        judged_chars = len(_KEEPING_TEXT)  # the limit is a character count, not the wire size (design §2.4)
+        judged_chars = len(_KEEPING_TEXT)  # 限制是字符数，而不是线条大小(设计§2.4)
         server = _Server(lambda request: httpx.Response(200, json=_answer(0.9, 0.1, questions=(QUESTION_AFFIRMATION, QUESTION_NEGATION))))
         factory = server.transport
         judge = _judge(
@@ -782,7 +782,7 @@ class TestCoordinatorRules:
 
     def test_only_the_side_over_its_limit_falls_back(self):
         """Scenario row 11: the classifier is over *its* limit while the pre-screen is not."""
-        judged_chars = len(_KEEPING_TEXT)  # the limit is a character count, not the wire size (design §2.4)
+        judged_chars = len(_KEEPING_TEXT)  # 限制是字符数，而不是线条大小(设计§2.4)
         server = _Server(lambda request: httpx.Response(200, json=_answer(0.01)))
         factory = server.transport
         judge = _judge(
@@ -818,7 +818,7 @@ class TestCoordinatorRules:
         assert declared["combine"] == "auto"
 
 
-# --- the adapters' own contracts ------------------------------------------
+# -- --适配方自签合同 -- -- —— 中外合作。
 
 
 class TestAdapterContracts:
@@ -946,7 +946,7 @@ class TestAdapterContracts:
             resolve_memory_prescreen(mode=MODE_SHADOW, use="not.a.real.module:Cls")
 
 
-# --- the audit metric ------------------------------------------------------
+# -- --审计度量衡 -- ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TestMutationsAccepted:
@@ -1066,7 +1066,7 @@ class TestMutationsAccepted:
         recorded: list = []
         payload = '{"user":{},"history":{},"newFacts":[{"content":"User prefers dark mode","category":"preference","confidence":0.9,"scope":"user","durability":"durable","authority":"descriptive"}],"factsToRemove":[]}'
         updater = _updater(llm=_FakeLLM(payload), recorded=recorded)
-        updater._storage.save = lambda *args, **kwargs: False  # persistence rejects the commit
+        updater._storage.save = lambda *args, **kwargs: False  # 永不渝地否认他的行为,
 
         assert updater.update_memory(_conversation(), thread_id="thread-1", user_id="user-1") is False
 
@@ -1203,7 +1203,7 @@ def _patterns_dir(tmp_path, **patterns: str) -> pathlib.Path:
     return directory
 
 
-# --- the production wiring: memory config -> host hooks -> DeerMem ---------
+# --- 生产线线:记忆配置 - > 主机钩 DeerMem -- --
 
 
 class TestHostWiring:
@@ -1331,18 +1331,18 @@ class TestJudgeHotReload:
         assert first is not None
         assert "https://first.example" in json.dumps(first._prescreen.release_policy_parameters())
 
-        # An inherited endpoint edit invalidates without touching a memory slot.
+        # 继承的端点编辑无效，而不触及一个记忆位。
         load_typesafe_config_from_dict({"base_url": "https://second.example"})
         second = get_memory_manager()._config.judge
         assert second is not first, "a shared typesafe edit must invalidate the cached judge"
         assert "https://second.example" in json.dumps(second._prescreen.release_policy_parameters())
 
-        # A rotated env credential invalidates even though no config text changed:
-        # the signature carries the resolved credential fingerprint, not just the block.
+        # 旋转的嵌入式证书无效， 尽管配置文本没有更改 :
+        # 签名带有解析的证书指纹，而不只是块。
         monkeypatch.setenv("TYPESAFE_API_KEY", "second-key")
         assert get_memory_manager()._config.judge is not second, "a rotated credential must invalidate the cached judge"
 
-        # A credential set in the block is picked up the same way.
+        # 街区内的证书套装也是以同样的方式取出。
         load_typesafe_config_from_dict({"api_key": "block-key"})
         assert get_memory_manager()._config.judge is not second, "a block credential edit must invalidate the cached judge"
 
@@ -1371,7 +1371,7 @@ class TestJudgeHotReload:
         real_build = manager_module._host_default_judge
 
         def build_then_hold():
-            judge = real_build()  # the enabled judge, built before the rollback lands
+            judge = real_build()  # 被允许的法官，在倒地前建造
             started.set()
             released.wait(timeout=5)
             return judge
@@ -1380,7 +1380,7 @@ class TestJudgeHotReload:
         refresher = threading.Thread(target=manager_module._refresh_judge_for_reloaded_config, args=(manager,))
         refresher.start()
         assert started.wait(timeout=5), "the enabled build started"
-        set_memory_config(MemoryConfig(manager_class="deermem"))  # roll back to off mid-build
+        set_memory_config(MemoryConfig(manager_class="deermem"))  # 滚回中建楼
         released.set()
         refresher.join(timeout=5)
 
@@ -1459,7 +1459,7 @@ class TestThroughTheQueue:
         assert llm.calls == 0, "enforce + skip saved the extraction call"
         assert recorded and recorded[0]["prescreen"]["verdict"] == "skip"
         assert "mutations_accepted" not in recorded[0], "no apply ran, so there is nothing to count"
-        # DeerMem resolves a default agent bucket, so match the thread/user scope.
+        # DeerMem 解决了默认智能体桶，因此匹配线程/用户范围。
         assert [key for key in deer_mem._updater._watermarks if key[:2] == ("t1", "u1")], "the skipped batch is consumed, not re-judged every turn"
 
     def test_a_queued_batch_with_a_signal_still_extracts(self, tmp_path):
@@ -1476,12 +1476,12 @@ class TestThroughTheQueue:
         deer_mem._llm = llm
         deer_mem._updater._llm = llm
 
-        # A correction phrase trips detect_signals, which answers for the pre-screen.
+        # 更正短语出行 detect_signals,为预屏取出答案。
         deer_mem.add(thread_id="t2", messages=[HumanMessage(content="No, that's wrong - use tabs not spaces"), AIMessage(content="Understood.")], user_id="u1")
         deer_mem._queue.flush()
 
         assert llm.calls == 1, "L3: a deterministic signal forces extraction"
-        # L3 removes only the *pre-screen's* eligibility: the classifier has no such
-        # rule and still asks its own questions (design §2.2.3, scenario row 6).
+        # L3 只去掉了"预屏"的"*资格":分类者没有这样的规
+        # 则，仍然会提出自己的问题(设计§2.2.3,情景行6).
         assert set(server.bodies()[0]["questions"]) == {QUESTION_AFFIRMATION, QUESTION_NEGATION}
         assert _PRESCREEN_Q not in server.bodies()[0]["questions"], "the pre-screen was never asked"

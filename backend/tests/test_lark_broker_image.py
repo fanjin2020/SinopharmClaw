@@ -37,8 +37,8 @@ def image_broker(tmp_path: Path) -> Path:
 
 def run_isolated(broker: Path, code: str, *args: str) -> subprocess.CompletedProcess[str]:
     bootstrap = "import runpy, sys\nfrom pathlib import Path\nbroker = Path(sys.argv.pop(1))\nsys.path.insert(0, str(broker.parent))\n"
-    # -I ignores inherited PYTHONPATH and -S skips installed editable packages.
-    # Only the image's script directory is added back, matching its entrypoint.
+    # -我忽略了继承的 PYTHONPATH 和 -S跳过已安装的可编辑软件包。
+    # 只有图像的脚本目录被后加，与其入站点相匹配。
     return subprocess.run(
         [sys.executable, "-I", "-S", "-c", bootstrap + textwrap.dedent(code), str(broker), *args],
         cwd=broker.parent,

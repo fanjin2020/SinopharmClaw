@@ -31,22 +31,22 @@ export interface FeaturesResponse {
 }
 
 export interface ScheduledTasksFeature {
-  /** The scheduled-task APIs exist on this server. */
+  /** 预定任务 API 存在于此服务器上。 */
   available: boolean;
-  /** This Gateway's scheduler is running: tasks run on schedule and new tasks can be created. */
+  /** ——此网关'调度器正在运行:任务按计划运行，可以创建出新的任务。 */
   running: boolean;
-  /** Chats can create and manage tasks, and runs can pause their own schedule. */
+  /** 聊天可以创建和管理任务，跑可以暂停自己的日程。 */
   toolEnabled: boolean;
-  /** Explicit support is required before submitting an additional Feishu group. */
+  /** 在提交额外费修组之前，需要明确支持。 */
   groupNotifications: boolean;
-  /** Shortest interval and earliest one-time delay, in seconds. */
+  /** 最短的间隔和最短的一次延迟，以秒计。 */
   minIntervalSeconds: number;
 }
 
 /**
- * Assumed when the backend sends no `scheduled_tasks` block (an older backend
- * or a test mock): the page keeps working as before, and chat-only copy (stop
- * conditions, "ask in any chat") stays hidden.
+ * 假设后端发送了"No `scheduled_tasks`
+ * "块(更古老的后端或测试模拟):页面保持了以前的工作，而只
+ * 聊天的复制(停止条件,"在任何聊天中的任务")仍然被隐藏。
  */
 export const DEFAULT_SCHEDULED_TASKS_FEATURE: ScheduledTasksFeature = {
   available: true,
@@ -58,13 +58,13 @@ export const DEFAULT_SCHEDULED_TASKS_FEATURE: ScheduledTasksFeature = {
 
 export interface ThreadActivityFeature {
   /**
-   * The activity feed, read markers and unread state exist (SQL persistence).
-   * When false the sidebar does not poll and chats are never marked read.
+   * 活性饲料，读取标记和未读状态存在 SQL stainable).
+   * 当 false 侧栏不进行民意调查，聊天时则从未被标记为读取。
    */
   available: boolean;
 }
 
-/** Assumed while loading, on error, and when an older backend sends no block. */
+/** 假设在加载时， 在错误时， 当一个更旧的后端发送不块时。 */
 export const DEFAULT_THREAD_ACTIVITY_FEATURE: ThreadActivityFeature = {
   available: false,
 };

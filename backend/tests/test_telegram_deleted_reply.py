@@ -22,7 +22,7 @@ class _BotApiRequest(BaseRequest):
         return 5
 
     def __init__(self):
-        self.messages = {42}  # The inbound user message.
+        self.messages = {42}  # 入境用户信息。
         self.calls = []
         self.next_id = 100
 
@@ -77,7 +77,7 @@ async def test_private_final_reply_survives_chat_history_cleared_during_run(tele
     await channel._send_running_reply("12345", 42)
     assert channel._stream_messages["12345:42"]["message_id"] in request.messages
 
-    # Clearing history removes both the prior reply and the in-flight preview.
+    # 清除历史可以同时删除先前的回覆和飞行中预览。
     request.messages.clear()
     before = len(request.calls)
     await channel.send(_reply(thread_ts="42"))
@@ -100,7 +100,7 @@ async def test_deleted_inbound_target_is_optional_only_for_private_previews(tele
         assert channel._stream_messages[key]["message_id"] in request.messages
         monkeypatch.setattr(telegram_module, "_monotonic", lambda: 20.0)
 
-    # Deletion removes the inbound target and, when present, the preview too.
+    # 删除删除了入境目标，当存在时，预览也删除。
     request.messages.clear()
     before = len(request.calls)
     if stage == "running":

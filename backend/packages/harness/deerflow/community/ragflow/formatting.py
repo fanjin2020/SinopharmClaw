@@ -146,7 +146,7 @@ def format_retrieval_sources(
         dataset_id = chunk.get("dataset_id")
         document_id = chunk.get("document_id")
         chunk_id = chunk.get("id")
-        # Incomplete or out-of-scope locators must not become verified sources.
+        # 不完整或范围外的定位器不得成为经核实的来源。
         if not all(isinstance(value, str) and value and len(value) <= 256 for value in (dataset_id, document_id, chunk_id)):
             continue
         if dataset_id not in dataset_names_by_id:
@@ -154,7 +154,7 @@ def format_retrieval_sources(
         source_id = f"{call_id}-{len(sources) + 1}"
         dataset_name = redact(dataset_names_by_id[dataset_id])[:512]
         document_name = redact(str(chunk.get("document_keyword") or names.get(document_id) or "Unknown document"))[:512]
-        # Keep untrusted names outside the Markdown label to avoid link injection.
+        # 将不可信名称保留在Markdown标签外，以避免链接注入。
         header = f"[citation:{len(sources) + 1}](#knowledge-{source_id}) {dataset_name} / {document_name}\n"
         text = redact(str(chunk.get("content") or "").strip())
         allowance = min(max_chars_per_chunk, remaining - len(header) - (2 if entries else 0))
@@ -185,6 +185,6 @@ def format_retrieval_sources(
             }
         )
     if not sources:
-        # Legacy/incomplete provider responses still yield useful readable text.
+        # 遗留/不完整提供方的答复仍然产生有用的可读文本。
         return redact(format_retrieval_result(result, dataset_names_by_id=dataset_names_by_id, max_chars_per_chunk=max_chars_per_chunk, max_total_chars=max_total_chars)), None
     return "\n\n".join(entries), {"knowledge_sources": {"version": 1, "sources": sources}}

@@ -13,8 +13,8 @@ from support.shell import find_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Only the two deploy.sh tests shell out; they need Git Bash on Windows (the
-# WSL launcher and Store alias stubs cannot run the repo scripts).
+# 只有两个 deploy.sh 测试外壳。它们需要用Windows上的Git
+# Bash(即 WSL 发射器和Store别名的活字根来运行仓库脚本).
 SCRIPT_BASH = find_script_bash()
 requires_script_bash = pytest.mark.skipif(SCRIPT_BASH is None, reason="repo shell-script tests need Git Bash on Windows")
 
@@ -49,8 +49,8 @@ def test_gateway_runtime_commands_never_sync_dependencies() -> None:
     compose = _read("docker/docker-compose.yaml")
     serve = _read("scripts/serve.sh")
 
-    # Dependency syncing is independent of the surrounding shell/exec form.
-    # Exact container launch forms belong to test_gateway_sigterm_delivery.py.
+    # 依赖同步独立于周围的 shell/exect形式。
+    # 准确的容器发射形式属于 test_gateway_sigterm_delivery.py.
     assert "uv run --no-sync uvicorn app.gateway.app:app" in compose
     assert "uv run --no-sync uvicorn app.gateway.app:app" in serve
 
@@ -126,10 +126,10 @@ def test_deploy_failure_prints_gateway_diagnostics_and_never_claims_success(tmp_
     assert " logs --no-color --tail 100 gateway" in calls
 
 
-# Hands only read-only calls to the real client: `up`, `down` and `logs` become
-# `config --quiet` on the same global flags, so Compose parses exactly the
-# project the entry point would act on without touching a running stack.
-# Anything else fails loudly instead of reaching the real daemon.
+# 仅手只读给真正的客户打电话: `up`, `down` 和
+# `logs` 成为同全球旗上 `config --quiet` 的电
+# 话，因此 Compose 准确地描述了入口不会触碰跑起堆的项目。
+# 其它的都响亮地失败了，而不是到达真正的守护进程。
 _READ_ONLY_COMPOSE = """#!/usr/bin/env bash
 args=()
 for arg in "$@"; do

@@ -204,7 +204,7 @@ function StreamingCode({
   );
 }
 
-/** Renders markdown content. */
+/** 伦德斯标记下的内容。 */
 export function MarkdownContent({
   content,
   isLoading,

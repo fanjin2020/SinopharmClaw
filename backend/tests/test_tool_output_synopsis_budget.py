@@ -32,11 +32,11 @@ def test_long_json_labels_and_paths_are_bounded(key, nested):
 @pytest.mark.parametrize("head,tail", [(0, 0), (1, 0), (0, 1), (1000, 500), (2000, 1000)])
 @pytest.mark.parametrize("kind", ["json", "xml", "csv", "yaml", "text", "unknown"])
 def test_renderer_bounds_aggregate_synopsis_and_keeps_samples(monkeypatch, head, tail, kind):
-    # Check every format at the shared renderer so no parser bypasses the budget.
+    # 检查共享渲染器的每一种格式， 所以没有解析器绕过预算。
     monkeypatch.setattr(synopsis_module, "build_tool_output_synopsis", lambda *args, **kwargs: ToolOutputSynopsis(kind, "title", ["s" * 10000], ["p" * 10000] * 24, ["v" * 10000] * 6))
     content = "H" * 5000 + "T" * 5000
     preview = _build_preview(content, tool_name="bash", virtual_path="/mnt/result.txt", head_chars=head, tail_chars=tail)
-    # Use two existing short excerpts as the synopsis floor; retain raw samples separately.
+    # 将现有的两个短节选作为概要底。分别保留生样品。
     assert len(preview) <= max(840, head + tail) + head + tail + 600
     if kind != "text" or head + tail == 0:
         assert "Synopsis truncated" in preview

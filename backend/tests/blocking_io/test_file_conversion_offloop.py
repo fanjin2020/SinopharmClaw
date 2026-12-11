@@ -28,11 +28,11 @@ pytestmark = pytest.mark.asyncio
 async def test_convert_file_to_markdown_parse_and_write_do_not_block_event_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from deerflow.utils import file_conversion
 
-    large_text = "x" * (2 * 1024 * 1024)  # 2 MB conversion result
+    large_text = "x" * (2 * 1024 * 1024)  # 2 MB 转换结果
     monkeypatch.setattr(file_conversion, "_do_convert", lambda path, _converter: path.read_text(encoding="utf-8") + large_text)
 
     source = tmp_path / "doc.txt"
-    source.write_text("source", encoding="utf-8")  # test-side seeding (not in scanned_modules)
+    source.write_text("source", encoding="utf-8")  # 试验侧播种(不见于 scanned_modules.
 
     md_path = await file_conversion.convert_file_to_markdown(source)
 
@@ -73,9 +73,9 @@ async def test_cancelled_conversion_cleanup_failure_preserves_cancellation(
 
     async def gated_run_file_io(fn, *args, **kwargs):
         if getattr(fn, "__name__", "") == "write_text":
-            # Hold the write-back worker start until the test has cancelled
-            # the task, so the cancellation arrives while the write is in
-            # flight (deterministic ordering, no sleeps).
+            # 将回写工人开始，直到测试取
+            # 消任务，所以取消在写作时
+            # 到达(决定命令，不入眠).
             started.set()
             await asyncio.to_thread(finish.wait, 5)
         return await real_run_file_io(fn, *args, **kwargs)

@@ -20,13 +20,13 @@ test("falls back when there is no text to quote", () => {
 });
 
 test("a body that fits the code-point budget keeps its trailing emoji", () => {
-  // 200 code points but 201 UTF-16 units: UTF-16 counting would cut this.
+  // 200个代码点，但201个 UTF -16个单位: UTF - 16个计数会切断这个。
   const text = `${"a".repeat(MAX_NOTIFICATION_BODY_CODE_POINTS - 1)}😀`;
   expect(notificationBody(text)).toBe(text);
 });
 
 test("a truncated body never ends in half an emoji", () => {
-  // 201 code points; the old UTF-16 cut landed inside the surrogate pair.
+  // 201个代码点。旧的 UTF -16个切口在代对内着陆。
   const text = `${"a".repeat(MAX_NOTIFICATION_BODY_CODE_POINTS - 1)}😀b`;
   const body = notificationBody(text);
   expect(body).toBe(

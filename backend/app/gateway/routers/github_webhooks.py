@@ -44,8 +44,8 @@ router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 _SECRET_ENV_VAR = "GITHUB_WEBHOOK_SECRET"
 _ALLOW_UNVERIFIED_ENV_VAR = "DEER_FLOW_ALLOW_UNVERIFIED_GITHUB_WEBHOOKS"
 
-# Events we explicitly recognise. Anything else still returns 200 (so
-# GitHub does not retry) but is logged as "unhandled" for visibility.
+# 我们明确承认的事件。 其他的都仍然返回200(所以
+# GitHub 不会重试),而是被记录为“未处理”的能见度。
 _KNOWN_EVENTS: frozenset[str] = frozenset(
     {
         "ping",
@@ -140,7 +140,7 @@ def _summarise_event(event: str, payload: dict[str, Any]) -> str:
             pr = payload.get("pull_request") or {}
             number = pr.get("number")
             review = payload.get("review") or {}
-            state = review.get("state")  # approved | changes_requested | commented
+            state = review.get("state")  # 核定数 changes_requested | commented
             author = (review.get("user") or {}).get("login")
             return f"pull_request_review action={action} repo={repo} #{number} state={state} author={author}"
 
@@ -223,9 +223,9 @@ async def receive_github_webhook(
     secret = _get_webhook_secret()
     if secret is None:
         if not _unverified_webhooks_allowed():
-            # Should be unreachable if startup-time is_route_enabled() was honored,
-            # but a runtime rotation that cleared the secret without a restart
-            # would land here. Refuse the delivery.
+            # 如果启动时间 is_route_enabled
+            # 被尊重，那么就应该无法到达，但是，不重新启动
+            # 就清除秘密的运行时轮回会降落在这里。拒绝交付。
             logger.error(
                 "github_webhook: %s is not set and %s=1 not set; rejecting delivery (event=%s delivery=%s)",
                 _SECRET_ENV_VAR,
@@ -255,7 +255,7 @@ async def receive_github_webhook(
     if not x_github_event:
         raise HTTPException(status_code=400, detail="Missing X-GitHub-Event header")
 
-    # Parse JSON payload after signature is verified (verify-then-parse).
+    # 签字核实后进行(核实-当时的)第 JSON (请求数据段。
     try:
         payload: dict[str, Any] = json.loads(body) if body else {}
     except json.JSONDecodeError as exc:
@@ -274,20 +274,20 @@ async def receive_github_webhook(
             _summarise_event(x_github_event, payload),
         )
         handled = True
-        # Publish inbound messages onto the channel bus so the
-        # ChannelManager picks them up and routes them to the right
-        # custom agents. No direct agent-run calls here.
+        # 在频道总线上发布入境信息， 因此
+        # ChannelManager 将信件接上并引导它们到正确
+        # 的习惯智能体。 这里没有直接代理运行的电话。
         from app.channels.service import get_channel_service
 
         service = get_channel_service()
         if service is None:
-            # Permanent state, not a transient failure: ``channels.github``
-            # is not enabled in this deployment. Returning 503 would mark
-            # this delivery "failed" and invite a manual "Redeliver" or an
-            # operator's recovery script to retry it — pointlessly, since
-            # every such retry hits this same disabled-channel state until
-            # the config changes. Stay on 200 and surface the reason in
-            # the response body for operators checking the redelivery
+            # 永久状态， 而非瞬间失败: ``channels.github``
+            # 无法在此部署中启用。 返回503
+            # 将标记此送出“ 失败 ”, 并邀请手动“ 转
+            # 发” 或操作员的恢复脚本进行重试 —— 毫无意义，
+            # 因为每次重试都会击中相同的禁用通道状态， 直到
+            # 配置更改。请在200号上继
+            # 续检查操作员检查重递的原因。
             # page.
             logger.warning(
                 "github_webhook: channel service not available — no agents fired (delivery=%s event=%s)",
@@ -299,19 +299,19 @@ async def receive_github_webhook(
                 "hint": "add channels.github.enabled: true to config.yaml",
             }
         elif not service.is_channel_enabled("github"):
-            # ``channels.github.enabled: false`` is the documented operator
-            # kill-switch for GitHub integration. The webhook route itself
-            # is governed by ``GITHUB_WEBHOOK_SECRET`` (fail-closed when
-            # unset), so an operator who flipped only ``enabled: false``
-            # without also unsetting the secret would otherwise keep
-            # firing agents on every delivery — agents that then post
-            # back to GitHub via ``gh``, contradicting the documented
-            # off-switch. Bail before ``fanout_event`` so no inbound
-            # ever reaches the bus consumer in ChannelManager. Stay on
-            # 200 (permanent state, not transient) rather than mark the
-            # delivery failed and invite a pointless manual/scripted
-            # redelivery; surface the reason in dispatch_result for the
-            # Recent Deliveries panel.
+            # ``channels.github.enabled: false``
+            # 是 GitHub 集成的有文件记载的操作员的杀-开关。
+            # Webhook 路径本身由 ``GITHUB_WEBHOOK_SECRET``
+            # 来管理(未设定时无法关闭),所以一个操作员只要
+            # 翻转 ``enabled: false`` 而不解开秘密就会保存
+            # 开火智能体每一件货物， 智能体然后发回 GitHub
+            # 途经 ``gh``,与文件的关闭开关相矛
+            # 盾。 ``fanout_event`` 无法到
+            # 达巴士消费者的车厢 ChannelManager.
+            # 留在200(永久状态，不短暂)上，而不是在
+            # 发送失败，请使用无意义的手写/文字
+            # 重发。在 dispatch_result
+            # 中显示最近交付面板的原因。
             logger.info(
                 "github_webhook: channels.github.enabled=false — skipping fan-out (delivery=%s event=%s)",
                 x_github_delivery,
@@ -319,36 +319,36 @@ async def receive_github_webhook(
             )
             dispatch_result = {"skipped": "channel_disabled"}
         else:
-            # Pull the operator-set default mention handle from the live
-            # ``channels.github`` block so the dispatcher can use it as a
-            # fallback when neither the trigger nor the agent's own
-            # ``github.bot_login`` declares one. CLAUDE.md documents this
-            # field as the global default for ``require_mention`` triggers;
-            # reading the live config (which tracks UI-driven flips via
-            # ``configure_channel``) keeps the documented contract honest
-            # without forcing a process restart for operators tuning it.
+            # 从活的中拉出操作员设置默认的提示控件 ``channels.github``
+            # 块，以便调度器可以用作回退既无触发，
+            # 又无触发智能体属于自己的 ``github.bot_login``
+            # 宣布一个。 CLAUDE.md 文档此字段为全
+            # 局默认值 ``require_mention`` 触发器;
+            # 读取活配置(它跟踪 UI - 驱动翻转通过
+            # ``configure_channel`` ),使所记录的
+            # 合同保持诚实，而不会迫使操作员重新启动进程来调试。
             github_channel_config = service.get_channel_config("github") or {}
             raw_default_mention = github_channel_config.get("default_mention_login")
             operator_default_mention_login = raw_default_mention.strip() if isinstance(raw_default_mention, str) else None
 
-            # Let fan-out exceptions propagate as 503, not 200.
-            # ``fanout_event`` calls the registry (filesystem) and the
-            # message bus; both can fail transiently (disk hiccup, bus
-            # queue full, asyncio cancellation). Swallowing those into a
-            # 200 would hide a real failure: GitHub treats 200 as final
-            # success and never automatically retries any failure,
-            # including 5xx (see
+            # 让粉丝出场的例外以503,而不是200来宣传。
+            # ``fanout_event`` 调用注册(文
+            # 件系统)和消息总线。两者都可以瞬间故障(盘打出，
+            # 公交队排满,Ayncio取消). 将那些拆入
+            # 200会隐藏一个真正的失败: GitHub 将
+            # 200作为最终成功，并且从不自动重复任何失败,
+            # 包括5xx(见
             # https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries).
-            # A 200 delivery can still be redelivered by hand — GitHub's
-            # manual "Redeliver" button and REST redelivery endpoint have
-            # no failed-status precondition (see
+            # 200个交货仍可手动重新交付—— GitHub
+            # 手动"Redelivers"按钮，
+            # REST 再交付终点没有故障状态的先决条件(见
             # https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks)
-            # — but nothing flags it for an operator or recovery script
-            # to do so. 503 keeps the delivery correctly recorded as
-            # failed so that same manual click, REST call, or recovery
-            # script actually finds and recovers it. The startup-time
-            # ``is_route_enabled`` check still covers fail-closed
-            # *configuration* errors.
+            # – 但没有任何标记显示操作员或恢复脚本可以这
+            # 样做。 503 将发送正确记录为失败， 以便
+            # 同一手动点击 REST 呼叫， 或恢复脚本实
+            # 际找到并恢复。 启动时间
+            # ``is_route_enabled`` 检查仍覆盖了失败关闭
+            # * 配置 * 错误。
             try:
                 dispatch_result = await fanout_event(
                     service.bus,

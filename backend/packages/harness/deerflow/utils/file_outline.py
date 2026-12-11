@@ -14,28 +14,28 @@ from deerflow.uploads.companions import resolve_companion
 
 logger = logging.getLogger(__name__)
 
-# Regex for bold structural headings produced by pymupdf4llm when it can't
-# promote bold text to a Markdown # heading (common in SEC filings).
+# pymupdf4llm 生成的粗体结构标题的正则ex, 当它不能将粗
+# 体文本推广到 Markdown # 标题(常见于 SEC 备案) 时。
 #
-# Chinese headings (第三节...) are already captured as standard # headings
-# by pymupdf4llm, so they don't need this pattern.
+# 中文标题 (-----) 已经被 pymupdf4llm
+# 收录为标准#标题，所以它们不需要这种模式。
 _BOLD_HEADING_RE = re.compile(r"^\*\*((ITEM|PART|SECTION|SCHEDULE|EXHIBIT|APPENDIX|ANNEX|CHAPTER)\b[A-Z0-9 .,\-]*)\*\*\s*$")
 
-# Regex for split-bold headings produced by pymupdf4llm when a heading spans
-# multiple text spans in the PDF (e.g. section number and title are separate spans).
-# Matches lines like:  **1** **Introduction**  or  **3.2** **Multi-Head Attention**
+# 由 pymupdf4llm 生成的分粗标题的正则x, 当标题
+# 跨多文本跨度在 PDF e.g. 节号与标题是相隔的跨度时。
+# 匹配线条，如:**1******引言**或**3.2******多头注意**
 # Requirements:
-#   1. Entire line consists only of **...** blocks separated by whitespace (no prose)
-#   2. First block is a section number (digits and dots, e.g. "1", "3.2", "A.1")
-#   3. Every block after the section number must contain more than numbers, punctuation,
-#      or currency symbols — excludes financial table columns while allowing titles such as
-#      **1** **概述** or accented words (negative lookahead instead of [A-Za-z])
-#   4. One to three title blocks (four total) with [^*]+ (no * inside) to keep
-#      the regex linear and avoid ReDoS on attacker-controlled content
+#   1. 全线仅由**...**个由白空相隔的块(无出名)所组成。
+#   2. 第一组为区号(数字和点数， e.g. " 1""3.2""A. 1").
+#   3. 区号后每个区块必须包含多于数字，平分符号或货币符
+#      号——不包括财务表列，同时允许标题如**1**
+#      QQ或重音单词(负取景头来代替[A-Za-z]).
+#   4. 将正则线性并避免使用 [QQ] + (没有 * 在内)
+#      的一到三个标题块( 共四个) ReDoS 攻击者控制的内容
 _SPLIT_BOLD_HEADING_RE = re.compile(r"^\*\*[\dA-Z][\d\.]*\*\*(?:\s+\*\*(?![\d\s.,+\-–—/:()%$€£¥]+\*\*)[^*]+\*\*){1,3}\s*$")
 
-# Maximum number of outline entries injected into the agent context.
-# Keeps prompt size bounded even for very long documents.
+# 注入上下文的大纲条目最大数智能体。
+# 保持快速大小， 即使对很长的文档。
 MAX_OUTLINE_ENTRIES = 50
 
 _OUTLINE_PREVIEW_LINES = 5
@@ -43,19 +43,19 @@ _OUTLINE_TITLE_MAX_CHARS = 200
 _OUTLINE_PREVIEW_MAX_CHARS = 2000
 _TRUNCATION_MARKER = "… (truncated)"
 
-# Root-level Markdown fences allow up to three leading spaces. The rest of
-# the line is an info string when opening, or whitespace only when closing.
+# 根级的Markdown栅栏最多允许有3个前置空格，其余
+# 行是打开时的信息字符串，或者只有关闭时才允许有白空格。
 _CODE_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
-# HTML comment blocks end on the first line containing -->.
+# HTML 第1行的评论块结尾有 -- >.
 _HTML_COMMENT_START_RE = re.compile(r"^ {0,3}<!--")
 
-# ATX headings require 1-6 hashes and a space/tab separator (or end of line).
-# Match the original indentation so indented code cannot become a heading.
+# ATX 标题需要1-6个散列和空间/分位分隔符(或行尾).
+# 匹配原始缩进， 这样缩入代码不能成为标题。
 _ATX_HEADING_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+(.*))?$")
 
-# Root-level indented code starts at four columns, including
-# a tab after up to three spaces. Do not strip it into a heading.
+# 根级缩进代码从四个列开始，包括最多三个
+# 空格后的一个标签。不要将其剥去为标题。
 _INDENTED_CODE_RE = re.compile(r"^( {4}| {0,3}\t)")
 
 
@@ -82,9 +82,9 @@ def _clean_bold_title(raw: str) -> str:
         "**UNITED STATES** **SECURITIES**"   → "UNITED STATES SECURITIES"
         "plain text"                         → "plain text"  (unchanged)
     """
-    # Merge adjacent bold spans: "** **" → " "
+    # 将相邻粗体相接: "** **" − "
     merged = re.sub(r"\*\*\s*\*\*", " ", raw).strip()
-    # Strip one whole-title wrapper, not the ends of separate bold spans.
+    # 脱去一个整片标题的包装，而不是分开的粗体的末端。
     if m := re.fullmatch(r"\*\*(.+?)\*\*", merged, re.DOTALL):
         if "**" not in m.group(1):
             return m.group(1).strip()
@@ -151,8 +151,8 @@ def extract_outline(md_path: Path) -> list[dict]:
                     continue
                 if fence:
                     marker, info = fence.groups()
-                    # Backtick info strings cannot contain backticks; tilde
-                    # info strings have no such restriction.
+                    # 回击信息字符串不能包含回击;
+                    # tilde信息字符串没有这样的限制。
                     if marker[0] == "~" or "`" not in info:
                         fence_char = marker[0]
                         fence_length = len(marker)
@@ -165,20 +165,20 @@ def extract_outline(md_path: Path) -> list[dict]:
                 if not stripped:
                     continue
 
-                # Style 1: standard Markdown heading
+                # 样式1:标准马克下行方向
                 if m := _ATX_HEADING_RE.fullmatch(line.rstrip("\r\n")):
                     title = _clean_bold_title(_strip_atx_closing_hashes(m.group(1) or "").strip())
                     if title:
                         outline.append({"title": _truncate_outline_text(title, _OUTLINE_TITLE_MAX_CHARS), "line": lineno})
 
-                # Style 2: single bold block with SEC structural keyword
+                # 样式2: 带有 SEC 结构关键字的单粗块
                 elif m := _BOLD_HEADING_RE.match(stripped):
                     title = m.group(1).strip()
                     if title:
                         outline.append({"title": _truncate_outline_text(title, _OUTLINE_TITLE_MAX_CHARS), "line": lineno})
 
-                # Style 3: split-bold heading — **<num>** **<title>**
-                # Regex enforces max 4 blocks and rejects numeric columns after the number.
+                # 第三种格式把编号和标题分别加粗，即 **<num>** **<
+                # title>**。正则最多接受 4 个分块，编号后不能是数字列。
                 elif _SPLIT_BOLD_HEADING_RE.match(stripped):
                     title = " ".join(re.findall(r"\*\*([^*]+)\*\*", stripped))
                     if title:
@@ -216,7 +216,7 @@ def extract_outline_for_file(file_path: Path) -> tuple[list[dict], list[str]]:
         logger.debug("Extracted %d outline entries from %s", len(outline), file_path.name)
         return outline, []
 
-    # outline is empty — read the first few non-empty lines as a content preview
+    # 大纲为空- 读取第一批非空行作为内容预览
     preview: list[str] = []
     remaining_chars = _OUTLINE_PREVIEW_MAX_CHARS
     try:

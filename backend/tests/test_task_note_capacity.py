@@ -282,7 +282,7 @@ async def test_malformed_sibling_arguments_preserve_valid_note_receipts(async_mo
     first_key = "art_ab12cd34" if resolve_handles else "new_a"
     calls = [note_call("invalid"), note_call(first_key, call_id="first"), note_call("overflow")]
     message = AIMessage(content="", tool_calls=calls)
-    # Inject malformed internal state after AIMessage validation to test this boundary directly.
+    # AIMessage 验证后注入畸形的内部状态，直接测试此边界。
     message.tool_calls[0]["args"] = malformed_args
     initial_notes = notebook(7)
     state = {

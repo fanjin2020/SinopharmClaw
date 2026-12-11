@@ -21,13 +21,13 @@ from deerflow.extensions.loader import (
 )
 from deerflow.extensions.registry import EMPTY_EXTENSIONS, ExtensionRegistry, LoadedExtensions
 
-#: Runtime-context key carrying the run's immutable extension snapshot.
+#: 运行时- 连接键， 带有运行中不可改变的扩展快照。
 #:
-#: The graph-build binding below is a ContextVar scoped to synchronous agent
-#: construction, so it is long gone by the time a tool delegates work. Runtime
-#: context is how the run reaches that later code. The double-underscore prefix
-#: marks it as host-internal: the Gateway strips caller-supplied ``__`` keys,
-#: and this snapshot is never part of the public extension contract.
+#:下面的图建绑定是被标为同步 ContextVar
+#的智能体:构造，所以在工具代表工作时早已走光了。
+#运行时:上下文是跑是如何到达后期代码的。 双下分数前
+#缀:将其标记为主机-内部: 网关条形调用 ``__``
+#键。:和这个快照从来不是公共扩展合同的一部分。
 EXTENSION_SNAPSHOT_CONTEXT_KEY = "__deerflow_extension_snapshot"
 
 _loaded: LoadedExtensions = EMPTY_EXTENSIONS

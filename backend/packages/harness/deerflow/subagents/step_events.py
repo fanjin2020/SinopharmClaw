@@ -32,18 +32,18 @@ from deerflow.utils.messages import message_content_to_text
 
 from .status_contract import normalize_token_usage
 
-#: Default per-step character cap for the ``text`` field. Tool outputs (web
-#: search results, file contents) can be large; this cap bounds the persisted
-#: run-event row and the streamed frame. It only affects display/storage — the
-#: subagent's own LLM context is bounded separately by ToolOutputBudgetMiddleware.
+#: 默认每步字符封顶 ``text`` 字段。 工具输出( web:
+#搜索结果， 文件内容) 可以很大。 此封顶将持续运行的: 运行事
+#件行和流框。 它只影响显示/存储 — 子智能体自己的 LLM 上下文
+#被 ToolOutputBudgetMiddleware 单独限定。
 SUBAGENT_STEP_MAX_CHARS = 8192
 
-#: ``RunEvent.category`` for persisted subagent steps. A dedicated category (not
-#: ``"message"``) keeps these events out of ``list_messages`` (the thread message
-#: feed) while still being returned by ``list_events`` for fetch-on-expand (#3779).
+#: ``RunEvent.category``,用于坚持子智能体步骤。 专用类别(不是:
+#``"message"`` )将这些事件保留在 ``list_messages`` 会话
+#消息:feed)中，而仍然由 ``list_events`` 返回以取回被扩展#3779.
 SUBAGENT_EVENT_CATEGORY = SUBAGENT_START_EVENT.category
 
-#: Map of ``task_*`` terminal custom-event types to their persisted status.
+#: 地图 ``task_*`` 终端自定义活动类型，以说明其持续状态。
 _TERMINAL_EVENT_STATUS: dict[str, str] = {
     "task_completed": "completed",
     "task_failed": "failed",
@@ -173,8 +173,8 @@ def build_subagent_step(
     ``truncated`` flag set accordingly.
     """
     kind = "tool" if message.get("type") == "tool" else "ai"
-    # Keep local falsey-content normalization for tool-call-only turns as a
-    # defensive guard; message_content_to_text also handles None directly.
+    # 保持局部虚假内容正常化，只作为防卫后卫进行工具召唤转弯。
+    # message_content_to_text 还直接处理 None。
     text, truncated = truncate_step_text(message_content_to_text(message.get("content") or ""), max_chars)
 
     step: dict[str, Any] = {
@@ -246,9 +246,9 @@ def subagent_run_event(chunk: Any) -> dict[str, Any] | None:
         usage = normalize_token_usage(chunk.get("usage"))
         if usage is not None:
             content["usage"] = usage
-        # The final result/error can be a multi-page report; cap it so the
-        # persisted run-event row stays bounded (it is also kept verbatim on the
-        # terminal ToolMessage, which the card reads separately).
+        # 最终的结果/错误可以是多页报告。封顶后，持续
+        # 运行的行会保持限制(它也会在终端上保持逐字记
+        # 录 ToolMessage,卡片单独读取).
         if chunk.get("result") is not None:
             result, result_truncated = truncate_step_text(str(chunk["result"]), SUBAGENT_STEP_MAX_CHARS)
             content["result"] = result

@@ -32,64 +32,64 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-# Keep the standalone image's Python COPY list in sync with this import and its
-# transitive dependencies: docker/lark-cli-broker/Dockerfile.
+# 保持独立图像 Python COPY 列表中与此导入及其中转依赖同步:
+# docker/lark-cli-broducer/Dockerfile。
 from deerflow.utils.atomic_write import cleanup_failed_atomic_write
 
 logger = logging.getLogger(__name__)
 
-# ── Loopback wire contract ────────────────────────────────────────────────
+# 环回线合同
 
-# The sandbox and the broker sidecar share the Pod network namespace, so the
-# shim reaches the broker on loopback. The port is fixed and injected into the
-# sandbox as DEERFLOW_LARK_BROKER_URL.
+# 接通沙箱和经纪人侧车服务共享了Pod网络名片空间，因此
+# shim通过回回路到达经纪人。 接通端口被固定并注入到沙
+# 箱为 DEERFLOW_LARK_BROKER_URL.
 LARK_BROKER_DEFAULT_HOST = "127.0.0.1"
 LARK_BROKER_DEFAULT_PORT = 8788
 LARK_BROKER_URL_ENV = "DEERFLOW_LARK_BROKER_URL"
 LARK_BROKER_EXEC_PATH = "/v1/exec"
 LARK_BROKER_HEALTH_PATH = "/v1/health"
 
-# Guards. Bounded so a compromised sandbox cannot exhaust the broker.
+# 守卫被打得如此地折腾沙箱无法让经纪人疲惫不堪
 LARK_BROKER_MAX_REQUEST_BYTES = 1 * 1024 * 1024
 LARK_BROKER_MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 LARK_BROKER_DEFAULT_TIMEOUT_SECONDS = 120
 LARK_BROKER_MAX_CONCURRENCY = 8
-# Per-connection socket timeout. ThreadingHTTPServer spawns a thread per
-# connection, so without this a sandbox could declare a large Content-Length and
-# never send the body, parking a thread forever. Bounds the read so a slow/stuck
-# client releases its thread. (Loopback-only, so this only guards the sandbox
-# against tying up its own broker.)
+# 连接套接字超时。 Threading HTTPServer
+# 生成了 a 会话每条连接， 因此如果没有这个沙箱就可以宣布一个
+# 大内容- Length, 并且永远不发送尸体， 停车 a 会
+# 话。 将读取的读取的慢/ stuck 客户端锁定在会话中。 (
+# 仅循环， 所以这个只守护沙箱， 防止绑取自己的经纪人。 )
 LARK_BROKER_SOCKET_TIMEOUT_SECONDS = 30
 
-# Optional env knob (comma-separated) for the subcommand denylist below.
+# 下方的子命令拒绝列表可选 env knob( comma- septembered)。
 LARK_BROKER_DENY_SUBCOMMANDS_ENV = "DEERFLOW_LARK_BROKER_DENY_SUBCOMMANDS"
 
-# The runtime layout the sandbox sees is two files in ``bin/``:
+# 运行时版面图沙箱是 ``bin/`` 的两个文件:
 #
-#   bin/lark-cli          the POSIX-sh *launcher* (below) — the executable on PATH
-#   bin/lark-cli-shim.py  the Python *shim* body (below) it execs
+#   宾克-克利 POSIX-sh * 发射器 * (下方) —— 可执行文件 PATH
+#   宾/ 宾lark-cli-shim.py 编号 Python * 身体(下) 它执行
 #
-# Pattern A's launcher is pure ``#!/bin/sh`` (it just execs the arch-dispatched
-# binary) and therefore has no runtime deps. The broker shim has to speak HTTP,
-# so it is Python — but shipping it as a bare ``#!/usr/bin/env python3`` script
-# would make every ``lark-cli`` call ENOEXEC/exit-127 on a sandbox image without
-# ``python3`` on PATH, and because broker mode is opt-in that could slip past CI
-# and only surface for an operator. The ``/bin/sh`` launcher resolves a Python 3
-# interpreter itself (using only shell built-ins, so it still works when PATH is
-# empty and the interpreter is pinned) and, if none exists, fails *loudly* with
-# an actionable message instead of an opaque ENOEXEC. ``DEERFLOW_LARK_BROKER_PYTHON``
-# pins a specific interpreter for images that ship Python under a non-standard
+# 原型A的发射装置是纯正的 ``#!/bin/sh`` (它只是执行拱门分发的二进制)
+# 因此没有运行时先生，经纪人Shim要说话 HTTP,所以这是 Python 但它的
+# 运输作为赤裸裸的 ``#!/usr/bin/env python3`` 脚本会制作
+# 每 ``lark-cli`` 调用 ENOEXEC/ 离开127 a 沙箱无图像
+# ``python3`` 打开 PATH,并且因为经纪人模式是可选择的，可能会滑过 CI
+# 并且只为操作员提供表面。 ``/bin/sh`` 发射装置解决 a
+# Python 3 个解释器本身(只使用外壳内置，所以在 PATH 空而解
+# 译器被固定),如果没有，则以可操作信息而不是不透明信息* 粗略地* 失
+# 败 ENOEXEC. ``DEERFLOW_LARK_BROKER_PYTHON``
+# 给传送的图像刻出一个特定的解译器 Python 标准下
 # name.
 #
-# The launcher's path to the shim body is baked in at install time rather than
-# derived from ``$0``: when the sandbox runs ``lark-cli`` off PATH, ``$0`` is the
-# bare command name with no directory, so a sibling lookup would fail. The
-# install dir is a stable, shared mount, so the absolute path is valid in both
-# the init container that writes it and the sandbox that reads it.
+# 发射人到shim身体的路径在安装时间被烘焙出自 ``$0``:
+# 当沙箱运行 ``lark-cli`` 关闭 PATH,
+# ``$0`` 是赤色的命令名称，没有目录，所以一
+# 对兄弟的搜索会失败。 安装dir是一个稳定的，共享的上架，
+# 因此绝对路径在写它和读它时的沙箱的内装箱中都是有效的。
 #
-# Both scripts are kept here as the single source of truth and mirrored by the
-# broker image build via ``install_shim``, exactly like ``LARK_CLI_SANDBOX_LAUNCHER_SCRIPT``
-# for Pattern A, so the image copies can never drift from the Gateway's.
+# 两本剧本都保存在这里，作为真实的单一出处，由经纪人图像所建的镜像通过
+# ``install_shim`` 来取出，与 ``LARK_CLI_SANDBOX_LAUNCHER_SCRIPT``
+# 图案A完全相同，因此图像副本永远不能从网关的出处漂移。
 LARK_BROKER_PYTHON_ENV = "DEERFLOW_LARK_BROKER_PYTHON"
 LARK_CLI_BROKER_SHIM_FILENAME = "lark-cli-shim.py"
 _LARK_CLI_BROKER_SHIM_PATH_PLACEHOLDER = "@@LARK_CLI_BROKER_SHIM_PATH@@"
@@ -122,13 +122,13 @@ def render_launcher_script(shim_path: str) -> str:
     return LARK_CLI_BROKER_LAUNCHER_TEMPLATE.replace(_LARK_CLI_BROKER_SHIM_PATH_PLACEHOLDER, shim_path)
 
 
-# The shim reads argv/stdin, POSTs to the broker, and replays the broker's
-# stdout/stderr/exit code. On any transport failure it fails loudly and non-zero
-# so a broker outage never looks like a successful lark-cli run. It is invoked as
-# ``<python> lark-cli-shim.py <args...>`` by the launcher above (so it does not
-# rely on its own shebang being resolvable), and stdin/argv pass straight through.
-# It runs as a standalone script inside the sandbox, so it carries its own
-# imports (select/time included) that deliberately duplicate this module's.
+# shim读取了 argv/stdin, POSTs 给经纪人， 并重放经纪人的
+# stdout/ stderr/ exit 代码。 在任何运输故障上， 它都响亮地和不0,
+# 所以经纪人的出局从来不像成功的 lark- cli 跑道。 它被上面的发射机引用为
+# ``<python> lark-cli-shim.py <args...>`` (所
+# 以它不依赖自己的 shebang 来解), 并且 stdin/ argv 直接通过。
+# 它作为一个独立的脚本运行在沙箱内部，所以它携带着
+# 自己的进口(包括选择/时间),故意复制这个模块的。
 LARK_CLI_BROKER_SHIM_SCRIPT = r'''#!/usr/bin/env python3
 """DeerFlow lark-cli broker shim (Pattern B). Forwards argv/stdin to the broker.
 
@@ -241,7 +241,7 @@ if __name__ == "__main__":
 '''
 
 
-# ── Broker server ─────────────────────────────────────────────────────────
+# ++ 经纪服务器 ++
 
 
 @dataclass(frozen=True)
@@ -254,13 +254,13 @@ class BrokerConfig:
     host: str = LARK_BROKER_DEFAULT_HOST
     port: int = LARK_BROKER_DEFAULT_PORT
     timeout_seconds: int = LARK_BROKER_DEFAULT_TIMEOUT_SECONDS
-    # Opt-in denylist of ``lark-cli`` subcommand paths the broker refuses to run
-    # (issue #4338 hardening). Each entry is a space-joined command path, e.g.
-    # "config show" or "auth token", matched in order against the non-flag
-    # tokens of the request (see ``_denied_subcommand``). Narrows the command
-    # surface a prompt-injected agent can reach — the broker already removes the
-    # credential *files*, but the full command surface stays reachable unless a
-    # secret-dumping subcommand is denied here. Empty by default (no behavior
+    # 拒绝列表 ``lark-cli`` 代理商拒绝运行的子命令路
+    # 径( 问题) #4338 每个条目都是空格命令路径， e.g.
+    # 配置显示或“ 自动令牌 ”, 与请求的非标记令牌相匹配(
+    # 见 ``_denied_subcommand`` )。
+    # 缩小命令表面可迅速插入智能体。 经纪人已经删除证书
+    # * 文件 *, 但完整命令表面仍然可以到达， 除非在此拒
+    # 绝设置一个秘密的倾销子命令。 默认情况下空出( 无行为)
     # change).
     deny_subcommands: tuple[tuple[str, ...], ...] = ()
 
@@ -311,7 +311,7 @@ def _denied_subcommand(deny: tuple[tuple[str, ...], ...], args: list[str]) -> tu
         return None
     positional = [token for token in args if not token.startswith("-")]
     for rule in deny:
-        # ``in`` advances the shared iterator: an ordered-subsequence test.
+        # ``in`` 推进共享的活化器:一个命令-子序列测试。
         remaining = iter(positional)
         if all(token in remaining for token in rule):
             return rule
@@ -373,13 +373,13 @@ def make_handler(config: BrokerConfig) -> type[BaseHTTPRequestHandler]:
     semaphore = threading.BoundedSemaphore(LARK_BROKER_MAX_CONCURRENCY)
 
     class Handler(BaseHTTPRequestHandler):
-        # Bound per-connection reads so a client that declares a large
-        # Content-Length and never sends the body cannot park its thread forever
-        # (ThreadingHTTPServer is one-thread-per-connection). stdlib reads this
-        # to arm socket timeouts.
+        # 连接对象读取的客户端是: 宣布一个大内容 -
+        # Length 并且从未发送身体无法永久停放会话 (
+        # Threading HTTPServer是一字读取/每
+        # 通取). Stdlib读取此内容以解除套接字超时。
         timeout = LARK_BROKER_SOCKET_TIMEOUT_SECONDS
 
-        # Quiet: default BaseHTTPRequestHandler logs to stderr per request.
+        # 静音:默认 BaseHTTP RequestHandler 日志为 stderr 每个请求。
         def log_message(self, *_args: Any) -> None:  # noqa: D401
             return
 
@@ -427,11 +427,11 @@ def make_handler(config: BrokerConfig) -> type[BaseHTTPRequestHandler]:
             try:
                 result = run_lark_cli(config, args, stdin)
             except Exception:  # noqa: BLE001 - keep the wire contract uniform
-                # run_lark_cli already maps the expected failures (timeout,
-                # missing binary) to ExecResults; anything else (OSError,
-                # PermissionError, …) would otherwise close the connection with
-                # no body and surface as an opaque transport error in the shim.
-                # Return a structured 500 so the shim reports a meaningful error.
+                # run_lark_cli 已经将预期的故障(出站，缺二
+                # 进制)映射到 ExecResults;其他任何(
+                # OSError, PermissionError,.)否则会将
+                # 连接与无机和地表相接，作为shim中不透明的运输错误。
+                # 返回一个结构化的500,所以shim报告一个有意义的错误。
                 logger.exception("lark-cli exec failed unexpectedly")
                 self._send_json(500, {"error": "broker exec failed"})
                 return
@@ -480,7 +480,7 @@ def _write_text_atomically(path: str, content: str, *, mode: int) -> None:
     temporary = Path(temporary_name)
     try:
         handle = os.fdopen(fd, "w", encoding="utf-8")
-        fd = None  # The file object now owns the descriptor.
+        fd = None  # 文件对象现在拥有描述符。
         with handle:
             handle.write(content)
             handle.flush()
@@ -526,7 +526,7 @@ def _config_from_env() -> BrokerConfig:
         config_dir=os.environ.get("LARKSUITE_CLI_CONFIG_DIR", "/var/lark/config"),
         data_dir=os.environ.get("LARKSUITE_CLI_DATA_DIR", "/var/lark/data"),
         host=os.environ.get("DEERFLOW_LARK_BROKER_HOST", LARK_BROKER_DEFAULT_HOST),
-        # A blank value means "unset" (`-e DEERFLOW_LARK_BROKER_PORT=`); int("") would abort startup.
+        # 空白值表示"unset" `-e DEERFLOW_LARK_BROKER_PORT=`; int (""""""""""") 将中止启动。
         port=int(os.environ.get("DEERFLOW_LARK_BROKER_PORT") or LARK_BROKER_DEFAULT_PORT),
         timeout_seconds=int(os.environ.get("DEERFLOW_LARK_BROKER_TIMEOUT") or LARK_BROKER_DEFAULT_TIMEOUT_SECONDS),
         deny_subcommands=parse_deny_subcommands(os.environ.get(LARK_BROKER_DENY_SUBCOMMANDS_ENV)),

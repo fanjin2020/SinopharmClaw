@@ -1,19 +1,19 @@
 /**
- * Regex matching known suggestion template placeholders.
+ * 匹配已知建议模板占位符的正则x。
  *
- * These are the exact placeholder tokens used in suggestion prompt templates
- * defined in the i18n locale files (e.g., zh-CN.ts, en-US.ts).
+ * 这些是i18n locale文件 e.g 所定义的建议即时模板
+ * 中所使用的精确占位符符。 zh-CN.ts, en-US.ts.
  *
- * Update this pattern whenever new placeholder tokens are added to templates.
+ * 当模板中添加了新的占位符时， 更新此模式。
  */
 export const SUGGESTION_TEMPLATE_PLACEHOLDER_PATTERN =
   /\[(?:主题|来源|topic|source)\]/i;
 
 /**
- * Locates an unreplaced suggestion template placeholder in the given text.
+ * 在给定文本中找到一个未替换的建议模板占位符。
  *
- * Returns the start/end character indices of the placeholder if found,
- * or `null` if the text contains no known placeholder tokens.
+ * 如果找到占位符，返回其起始/结束字符索引，如果
+ * 文本中没有已知占位符符号，则返回 `null`。
  */
 export function findSuggestionTemplatePlaceholder(
   text: string,

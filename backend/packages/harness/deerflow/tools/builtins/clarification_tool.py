@@ -88,7 +88,7 @@ def ask_clarification_tool(
             24 options per field, and 200 characters per name/label/option/placeholder — exceeding a limit degrades
             the whole request to a plain-text question.
     """
-    # This is a placeholder implementation
-    # The actual logic is handled by ClarificationMiddleware which intercepts this tool call
-    # and interrupts execution to present the question to the user
+    # 这是占位符执行实际逻辑由
+    # ClarificationMiddleware 处理，它
+    # 截取了此工具调用并中断执行向用户提出问题
     return "Clarification request processed by middleware"

@@ -22,14 +22,14 @@ def _mock_async_client(response: httpx.Response) -> MagicMock:
 class TestInfoQuestClient:
     def test_infoquest_client_initialization(self):
         """Test InfoQuestClient initialization with different parameters."""
-        # Test with default parameters
+        # 带有默认参数的测试
         client = InfoQuestClient()
         assert client.fetch_time == -1
         assert client.fetch_timeout == -1
         assert client.fetch_navigation_timeout == -1
         assert client.search_time_range == -1
 
-        # Test with custom parameters
+        # 使用自定义参数进行测试
         client = InfoQuestClient(fetch_time=10, fetch_timeout=30, fetch_navigation_timeout=60, search_time_range=24)
         assert client.fetch_time == 10
         assert client.fetch_timeout == 30
@@ -111,7 +111,7 @@ class TestInfoQuestClient:
         client = InfoQuestClient()
         result = await client.web_search("test query")
 
-        # Check if result is a valid JSON string with expected content
+        # 检查结果是否为有效的 JSON 字符串， 并带有预期的内容
         result_data = json.loads(result)
         assert len(result_data) == 1
         assert result_data[0]["title"] == "Test Result"
@@ -170,7 +170,7 @@ class TestInfoQuestClient:
     def test_get_infoquest_client(self, mock_get_app_config):
         """Test _get_infoquest_client function with config."""
         mock_config = MagicMock()
-        # Add image_search config to the side_effect
+        # 将 image_search 配置加到 side_effect
         mock_config.get_tool_config.side_effect = [
             MagicMock(model_extra={"search_time_range": 24}),  # web_search config
             MagicMock(model_extra={"fetch_time": 10, "timeout": 30, "navigation_timeout": 60}),  # web_fetch config
@@ -277,7 +277,7 @@ class TestImageSearch:
         )
         mock_async_client_cls.return_value = _mock_async_client(mock_response)
 
-        # Create client with invalid time_range (should be ignored)
+        # 创建无效的客户端 time_range (应当被忽略)
         client = InfoQuestClient(image_search_time_range=400, image_size="x")
         await client.image_search_raw_results(
             query="test",
@@ -304,7 +304,7 @@ class TestImageSearch:
         client = InfoQuestClient()
         result = await client.image_search("cat")
 
-        # Check if result is a valid JSON string with expected content
+        # 检查结果是否为有效的 JSON 字符串， 并带有预期的内容
         result_data = json.loads(result)
 
         assert len(result_data) == 1
@@ -324,7 +324,7 @@ class TestImageSearch:
         )
         mock_async_client_cls.return_value = _mock_async_client(mock_response)
 
-        # Create client with image search parameters
+        # 创建带有图像搜索参数的客户端
         client = InfoQuestClient(image_search_time_range=7, image_size="m")
         await client.image_search(query="dog", site="flickr.com", output_format="JSON")
 
@@ -357,7 +357,7 @@ class TestImageSearch:
 
         result = await tools.image_search_tool.ainvoke({"query": "test query"})
 
-        # Check if result is a valid JSON string
+        # 检查结果是否有效 JSON 字符串
         result_data = json.loads(result)
         assert len(result_data) == 1
         assert result_data[0]["image_url"] == "https://example.com/image1.jpg"
@@ -372,12 +372,12 @@ class TestImageSearch:
         mock_client.image_search = AsyncMock(return_value=json.dumps([{"image_url": "https://example.com/image1.jpg"}]))
         mock_get_client.return_value = mock_client
 
-        # Pass all parameters as a dictionary (extra parameters will be ignored)
+        # 将所有参数作为字典传递( 外部参数将被忽略)
         await tools.image_search_tool.ainvoke({"query": "sunset", "time_range": 30, "site": "unsplash.com", "image_size": "l"})
 
         mock_get_client.assert_called_once()
-        # image_search_tool only passes query to client.image_search
-        # site parameter is empty string by default
+        # image_search_tool 仅通过查询到
+        # client.image_search 站点参数默认为空字符串
         mock_client.image_search.assert_awaited_once_with("sunset")
 
 
@@ -436,8 +436,8 @@ class TestInfoQuestMalformedSearchPayloads:
     @staticmethod
     def _client(payload):
         if payload is None:
-            # `json=None` omits the body entirely; a literal `null` document is
-            # what actually reaches the outer "is it an object" guard.
+            # `json=None` 完全省略出身体。一字形
+            # `null` 的文档是实际到达外"是物体"的后卫。
             response = httpx.Response(200, text="null", request=httpx.Request("POST", "https://search.infoquest.bytepluses.com"))
         else:
             response = httpx.Response(200, json=payload, request=httpx.Request("POST", "https://search.infoquest.bytepluses.com"))

@@ -164,21 +164,21 @@ def filter_messages_for_memory(messages: list[Any], *, should_keep_hidden_messag
         msg_type = getattr(msg, "type", None)
 
         if msg_type == "human":
-            # Middleware-injected hidden messages (e.g. TodoMiddleware.todo_reminder,
-            # ViewImageMiddleware, p0 DynamicContextMiddleware.__memory) carry
-            # hide_from_ui and must never reach the memory-updating LLM — otherwise
-            # framework-internal text pollutes long-term memory (and the p0 __memory
-            # payload could trigger a self-amplification loop).
+            # 中端输入的隐藏信件( E)e.g. TodoMiddleware.todo_reminder,
+            # ViewImageMiddleware, p0
+            # DynamicContextMiddleware. -- -- 纪念品)
+            # hide_from_ui 永远不能到达记忆更新 LLM ——否则就是框架——内
+            # 部文本长期污染记忆 (和p0 —— 记忆) 请求数据可能触发自我放大回路。
             additional_kwargs = getattr(msg, "additional_kwargs", {}) or {}
             if additional_kwargs.get("hide_from_ui"):
-                # Framework-injected hidden messages (TodoMiddleware reminders,
-                # ViewImage payloads, p0 __memory self-amplification guard) are
-                # excluded. User-authored clarification answers (a well-formed
-                # human_input_response) ARE real content worth remembering, so
-                # they are kept by default via a host-agnostic structural check.
-                # A host ``should_keep_hidden_message`` hook, when supplied,
-                # overrides this (production DeerMem injects one delegating to
-                # the authoritative read_human_input_response).
+                # 框架注入的隐藏信件 TodoMiddleware 提
+                # 醒， ViewImage 有效载荷,p0_元自标后卫被
+                # 排除在外。 用户授权的澄清答案(一个完善的
+                # human_input_response ) ARE 真实内容
+                # 值得记住，因此它们默认通过宿主不可知的结构检查保存。
+                # 主办单位 ``should_keep_hidden_message``
+                # 钩子，在提供时，将覆盖此( 生产) DeerMem 向权威机构
+                # 注入一个授权 read_human_input_response).
                 if should_keep_hidden_message is not None:
                     keep = should_keep_hidden_message(additional_kwargs)
                 else:
@@ -199,7 +199,7 @@ def filter_messages_for_memory(messages: list[Any], *, should_keep_hidden_messag
                 filtered.append(msg)
                 skip_next_ai = False
         elif msg_type == "ai":
-            # Invalid/provider-raw calls are still tool turns, not final replies.
+            # 无效/ 提供者- raw 呼叫仍然是工具转折， 而不是最后回复。
             additional_kwargs = getattr(msg, "additional_kwargs", {}) or {}
             if getattr(msg, "tool_calls", None) or getattr(msg, "invalid_tool_calls", None) or additional_kwargs.get("tool_calls") or additional_kwargs.get("function_call"):
                 continue
@@ -250,11 +250,11 @@ def detect_reinforcement(messages: list[Any], *, patterns: list[re.Pattern[str]]
     return False
 
 
-# Signal classes detected by :func:`detect_signals`. Names align with the fact
-# ``category`` enum (CORE_CATEGORIES) so a signal can drive an extraction
-# category hint directly, except ``reinforcement`` (no same-named category; it
-# maps to preference/behavior in the extraction hint). Keep new signal names in
-# sync with CORE_CATEGORIES before adding them here.
+# 由: func: `detect_signals` 所检测到的信号类。 Names
+# comple 符合事实 ``category`` enum
+# CORE_CATEGORIES ),所以一个信号可以直接驱动一个提取类提示，除了
+# ``reinforcement`` (没有同名分类。它会将提取提示中的偏好/行为映
+# 射). 将新信号名称与 CORE_CATEGORIES 同步，然后添加到此处。
 SIGNAL_NAMES: tuple[str, ...] = (
     "correction",
     "reinforcement",
@@ -264,10 +264,10 @@ SIGNAL_NAMES: tuple[str, ...] = (
     "decision",
 )
 
-#: Trailing messages :func:`detect_signals` scans by default. This is the "recent
-#: turns" window the extraction hints and the reinforcement gate are about; a caller
-#: with a different question -- the pre-screen's L3 veto, which has to answer for a
-#: whole batch -- passes ``window=None``.
+#: Trailing messages: `detect_signals`
+#默认扫描。 这是"最近:转"窗口提取提示和加固
+#门是有关。一个呼叫者:有一个不同的问题——预屏 L3 的否决，
+#它必须回答一个:整批——通过 ``window=None``.
 _SIGNAL_WINDOW = 6
 
 
@@ -306,8 +306,8 @@ def detect_signals(
     return hits
 
 
-# Trailing characters stripped before a whole-message trivial match: a pure
-# acknowledgment with trailing punctuation ("ok.", "好的！") is still trivial.
+# 连连连的人
+# 物都剥去,
 _TRIVIAL_TRAIL = " \t\n\r.。,，!！?？;；"
 
 

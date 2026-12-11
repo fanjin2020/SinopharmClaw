@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app.gateway.routers import runs
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -50,7 +50,7 @@ def _make_message(seq: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Tests
+# 测试
 # ---------------------------------------------------------------------------
 
 
@@ -86,7 +86,7 @@ def test_run_messages_404_when_run_not_found():
 
 def test_run_messages_has_more_true_when_extra_row_returned():
     """has_more=True when event store returns limit+1 rows."""
-    # Default limit is 50; provide 51 rows
+    # 默认限制为 50; 提供51行
     rows = [_make_message(i) for i in range(1, 52)]  # 51 rows
     run_record = {"run_id": "run-2", "thread_id": "thread-2"}
     app = _make_app(
@@ -98,7 +98,7 @@ def test_run_messages_has_more_true_when_extra_row_returned():
     assert response.status_code == 200
     body = response.json()
     assert body["has_more"] is True
-    assert len(body["data"]) == 50  # trimmed to limit
+    assert len(body["data"]) == 50  # 已调整以限制
     assert [m["seq"] for m in body["data"]] == list(range(2, 52))
 
 
@@ -161,7 +161,7 @@ def test_run_messages_passes_after_seq_to_event_store():
     event_store.list_messages_by_run.assert_awaited_once_with(
         "thread-3",
         "run-3",
-        limit=51,  # default limit(50) + 1
+        limit=51,  # 默认限制(50)+1
         before_seq=None,
         after_seq=5,
     )
@@ -299,7 +299,7 @@ class TestRunFeedback:
         app = _make_app(
             run_store=_make_run_store(run_record),
         )
-        # Explicitly set feedback_repo to None to simulate missing DB
+        # 明确设定 feedback_repo 改为 None 模拟缺失 DB
         app.state.feedback_repo = None
         with TestClient(app) as client:
             response = client.get("/api/runs/run-fb-3/feedback")
@@ -318,9 +318,9 @@ def test_resolve_thread_id_handles_null_configurable():
     from app.gateway.routers.thread_runs import RunCreateRequest
 
     tid = runs._resolve_thread_id(RunCreateRequest(config={"configurable": None}))
-    uuid.UUID(tid)  # a freshly generated id, not a crash
+    uuid.UUID(tid)  # 一个新生成的ID, 不是崩溃
 
-    # working inputs are unaffected
+    # 工作投入不受影响
     assert runs._resolve_thread_id(RunCreateRequest(config={"configurable": {"thread_id": "t1"}})) == "t1"
 
 
@@ -352,6 +352,6 @@ def test_build_run_config_handles_null_configurable():
     config = build_run_config("t1", {"configurable": None}, None)
     assert config["configurable"]["thread_id"] == "t1"
 
-    # the context branch logs the caller's configurable keys; a null value must not crash
+    # 上下文分支记录呼叫者的可配置密钥。 a null 值不能崩溃
     config = build_run_config("t1", {"context": {}, "configurable": None}, None)
     assert config["configurable"]["thread_id"] == "t1"

@@ -8,16 +8,16 @@ import { detectLocaleServer } from "@/core/i18n/server";
 export const dynamic = "force-dynamic";
 
 /**
- * Chrome-free layout for the standalone artifact window.
+ * 独立出品出品窗口无色布局。
  *
- * Deliberately not nested under `/workspace`: this route opens in its own
- * browser window, so it wants the same rich-content styles as the chat page
- * but none of its sidebar/thread shell.
+ * 故意地不巢于 `/workspace`:这个路
+ * 由在自己的浏览器窗口中打开，所以它想要和聊天页一
+ * 样丰富的风格，但是它没有它的侧边栏/行脚外壳。
  *
- * The auth guard lives in the page rather than here. A layout cannot read
- * `searchParams`, and this route carries its whole target in the query string
- * — guarding here would redirect to /login with nothing to come back to.
- * No AuthProvider either: nothing under this route reads `useAuth`.
+ * 认证守护者住在页面中而不是这里。 排版不能读取 `searchParams`,
+ * 而这条路线在查询字符串中包含它的全部目标 ——
+ * 守卫这里会重新定向到 /login, 没有任何东西可以回溯。
+ * 编号 AuthProvider 亦:本路线下无一写为 `useAuth`.
  */
 export default async function ArtifactViewerLayout({
   children,

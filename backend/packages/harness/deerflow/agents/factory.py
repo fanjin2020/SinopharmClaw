@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# TodoMiddleware prompts (minimal SDK version)
+# TodoMiddleware 提示 (最小 SDK 个版本))
 # ---------------------------------------------------------------------------
 
 _TODO_SYSTEM_PROMPT = """
@@ -173,7 +173,7 @@ def create_deerflow_agent(
             subagent_runtime=subagent_runtime,
             pii_redaction_config=pii_redaction_config,
         )
-        # Deduplicate by tool name — user-provided tools take priority.
+        # 按工具名称进行复制——用户提供的工具优先。
         existing_names = {t.name for t in effective_tools}
         for t in extra_tools:
             if t.name not in existing_names:
@@ -198,7 +198,7 @@ def create_deerflow_agent(
 
 
 # ---------------------------------------------------------------------------
-# Internal: feature-driven middleware assembly
+# 内部: 特性驱动的中件组装
 # ---------------------------------------------------------------------------
 
 
@@ -258,25 +258,25 @@ def _assemble_from_features(
             chain.append(UploadsMiddleware())
             chain.append(SandboxMiddleware(lazy_init=True))
 
-    # --- [3] DanglingToolCall (always) ---
+    # -- --[3] DanglingToolCall (总是) -- --
     chain.append(DanglingToolCallMiddleware())
 
-    # --- [4] Guardrail ---
+    # [4] 护卫 -- --
     if feat.guardrail is not False:
         if isinstance(feat.guardrail, AgentMiddleware):
             chain.append(feat.guardrail)
         else:
             raise ValueError("guardrail=True requires a custom AgentMiddleware instance (no built-in GuardrailMiddleware yet)")
 
-    # --- [5] ToolErrorHandling (always) ---
+    # -- -- [5] ToolErrorHandling (总是) -- --
     chain.append(ToolErrorHandlingMiddleware())
 
-    # --- [5a] DurableContext (always) ---
-    # Summarization moves compacted history into ``summary_text``, and
-    # SubagentLimitMiddleware counts the run's delegations from the
-    # ``delegations`` ledger. This middleware writes that ledger and projects
-    # both into model requests. It sits ahead of summarization, as in
-    # make_lead_agent, so delegations are captured before they are compacted.
+    # ——[5a] DurableContext -- -- 总
+    # 结将压缩历史移入 ``summary_text``,
+    # SubagentLimitMiddleware 将运行代表团从
+    # ``delegations`` 分类账中计算出来。这个中
+    # 间软件写道，分类账和项目都成为模型请求。它比汇总更早，如:
+    # make_lead_agent,因此各代表团在压缩之前就被俘虏。
     from deerflow.agents.middlewares.durable_context_middleware import DurableContextMiddleware
     from deerflow.agents.middlewares.system_message_coalescing_middleware import SystemMessageCoalescingMiddleware
 
@@ -286,11 +286,11 @@ def _assemble_from_features(
         chain.append(PiiRedactionMiddleware(pii_redaction_config))
 
     chain.append(DurableContextMiddleware(pii_redaction_config=pii_redaction_config))
-    # DurableContext adds its authority contract as a second SystemMessage; strict backends
-    # (vLLM, SGLang, Qwen, Anthropic) reject that, so merge them into one leading message.
+    # DurableContext 增加了其权威合同作为第二 SystemMessage;严格的后端
+    # vLLM,SGLang,Quen,Anthropic)拒绝这一点，所以将它们合并为一条主要信息。
     chain.append(SystemMessageCoalescingMiddleware())
 
-    # --- [6] Summarization ---
+    # -- -- [6] 总结 -- --
     if feat.summarization is not False:
         if isinstance(feat.summarization, AgentMiddleware):
             chain.append(feat.summarization)
@@ -312,7 +312,7 @@ def _assemble_from_features(
 
             chain.append(TitleMiddleware())
 
-    # --- [9] Memory ---
+    # --- [9] 记忆 ---
     if feat.memory is not False:
         if isinstance(feat.memory, AgentMiddleware):
             chain.append(feat.memory)
@@ -354,7 +354,7 @@ def _assemble_from_features(
                     )
                 )
 
-    # --- [10] Vision ---
+    # -- -- [10] 愿景 -- --
     if feat.vision is not False:
         if isinstance(feat.vision, AgentMiddleware):
             chain.append(feat.vision)
@@ -368,7 +368,7 @@ def _assemble_from_features(
 
             extra_tools.append(view_image_tool)
 
-    # --- [11] Subagent ---
+    # --- [11] 子智能体 ---
     if feat.subagent is not False:
         if isinstance(feat.subagent, AgentMiddleware):
             chain.append(feat.subagent)
@@ -434,30 +434,30 @@ def _assemble_from_features(
             from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
             from deerflow.config.token_budget_config import TokenBudgetConfig
 
-            # ``enabled`` defaults to False for config.yaml; ``token_budget=True`` is the opt-in.
+            # ``enabled`` 默认为 config.yaml ) False; ``token_budget=True`` 是入选。
             chain.append(TokenBudgetMiddleware.from_config(TokenBudgetConfig(enabled=True)))
 
-    # --- [13a] ModelContentCompatibility (always) ---
-    # Read-time sanitizer: rewrites URL-sourced file/image blocks in list-form
-    # message content into text placeholders in the request view only, so
-    # threads poisoned before the conversion-layer fix heal on the next model
-    # call. Placement contract: after every built-in content transform so it
-    # sees the near-final request, and before the custom/extension injection
-    # point (_insert_extra) and the terminal tail — in the lead chain it is
-    # followed by configured extensions, terminal-response and finish-reason
-    # middlewares, and the always-last ClarificationMiddleware.
+    # -- -- [13a] ModelContentCompatibility
+    # -- -- 读取时的消毒器:重写 URL
+    # -- -- 列表格式信息内容中的文件/图像块仅输入请求视
+    # 图中的文本占位符，因此会话在转换层修复器在下一个模型调用上
+    # 痊愈之前被毒死。放置合同:在每个内置内容转换后，它就变了。
+    # 参见近最后请求，在自定义/扩展注入点_insert_extra
+    # 和终端尾部之前——在铅链中，它后面是配
+    # 置的扩展、终端响应和完成的中间软件，以及总是最后一个
+    # ClarificationMiddleware。
     from deerflow.agents.middlewares.model_content_compatibility_middleware import ModelContentCompatibilityMiddleware
 
     chain.append(ModelContentCompatibilityMiddleware())
 
-    # --- [14] Clarification (always last among built-ins) ---
+    # -- -- [14] 澄清(总是在内部建筑中最后) -- --
     chain.append(ClarificationMiddleware())
     extra_tools.append(ask_clarification_tool)
 
-    # --- Insert extra_middleware via @Next/@Prev ---
+    # -- -- 通过@Next/@Prev -- -- 插入 extra_middleware
     if extra_middleware:
         _insert_extra(chain, extra_middleware)
-        # Invariant: ClarificationMiddleware must always be last.
+        # 变相: ClarificationMiddleware 必须永远是最后。
         # @Next(ClarificationMiddleware) could push it off the tail.
         clar_idx = next(i for i, m in enumerate(chain) if isinstance(m, ClarificationMiddleware))
         if clar_idx != len(chain) - 1:
@@ -467,7 +467,7 @@ def _assemble_from_features(
 
 
 # ---------------------------------------------------------------------------
-# Internal: extra middleware insertion with @Next/@Prev
+# 内部: 附加中间软件插入， 包含 @ Next/ @ Prev
 # ---------------------------------------------------------------------------
 
 
@@ -511,13 +511,13 @@ def _insert_extra(chain: list[AgentMiddleware], extras: list[AgentMiddleware]) -
         else:
             unanchored.append(mw)
 
-    # Unanchored → before ClarificationMiddleware
+    # —— ClarificationMiddleware 号前
     clarification_idx = next(i for i, m in enumerate(chain) if isinstance(m, ClarificationMiddleware))
     for mw in unanchored:
         chain.insert(clarification_idx, mw)
         clarification_idx += 1
 
-    # Anchored → iterative insertion (supports external-to-external anchoring)
+    # - 迭接插入(支持外部对外部锚固)
     pending = list(anchored)
     max_rounds = len(pending) + 1
     for _ in range(max_rounds):

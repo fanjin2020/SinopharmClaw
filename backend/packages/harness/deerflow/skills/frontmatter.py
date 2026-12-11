@@ -26,11 +26,11 @@ ALLOWED_FRONTMATTER_PROPERTIES = {
     "author",
 }
 
-# `\ufeff` is the UTF-8 byte-order mark that Windows Notepad and PowerShell's
-# `Set-Content -Encoding UTF8` prepend to a saved file. It is consumed by the match, so
-# neither the front matter nor the body carries it downstream.
-# Delimiter whitespace must stay on its own line; do not consume body
-# indentation or accept a closing line that merely starts with three hyphens.
+# `\ufeff` 是那个 UTF-8字节顺序标记 Windows Notepad
+# 和 PowerShell's `Set-Content -Encoding UTF8`
+# 预存到保存的文件。它被匹配所消耗，所以前置物质和身体都没有携带它。 下游。
+# 分解器白空必须保持自有行。不要消耗体
+# 缩进或接受仅从三个连字符开始的收缩行。
 _FRONTMATTER_RE = re.compile(r"^\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", re.DOTALL)
 
 
@@ -63,8 +63,8 @@ def split_skill_markdown(content: str) -> tuple[SkillMarkdownParts | None, str |
     if not isinstance(metadata, dict):
         return None, "Frontmatter must be a YAML dictionary"
 
-    # YAML permits non-string keys, but downstream validation expects field
-    # names to be strings.
+    # YAML 允许非字符串键，但
+    # 下游验证预期字段名称是字符串。
     metadata = {str(key): value for key, value in metadata.items()}
 
     return (

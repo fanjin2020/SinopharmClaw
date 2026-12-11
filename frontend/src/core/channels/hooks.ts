@@ -42,7 +42,7 @@ export function useConnectChannelProvider() {
     new Map(),
   );
 
-  // Cancel any in-flight polls when the component using this hook unmounts.
+  // 使用这个钩子卸载部件时取消任何飞行中投票。
   useEffect(() => {
     const pollers = pollersRef.current;
     return () => {
@@ -60,8 +60,8 @@ export function useConnectChannelProvider() {
         queryKey: channelConnectionsQueryKey,
       });
 
-      // Replace any existing poll for this provider so repeated Connect clicks
-      // don't spawn parallel polling chains racing on the same query keys.
+      // 更换任何现有的民调提供方，所以重复的Connect
+      // 点击不会在同一个查询键上产生平行的投票链赛跑。
       pollersRef.current.get(provider)?.cancel();
       pollersRef.current.set(
         provider,
@@ -74,7 +74,7 @@ export function useConnectChannelProvider() {
               queryFn: () => listChannelConnections(),
             }),
           onConnected: () => {
-            // Refresh derived provider state exactly once when the bind lands.
+            // 刷新得到提供方， 说明约束地的确切时间为一次。
             void queryClient.invalidateQueries({
               queryKey: channelProviderQueryKey,
             });

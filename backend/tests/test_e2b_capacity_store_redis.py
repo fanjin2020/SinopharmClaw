@@ -105,7 +105,7 @@ def test_two_gateways_atomically_share_one_hash(make_store) -> None:
     gateway_a.track("sandbox-a", reservation_token=winner)
     gateway_a.track("sandbox-a", reservation_token=winner)
     assert _counts(gateway_a) == (1, 0)
-    # A successful but stale list must not release a just-tracked slot.
+    # 成功但僵硬的清单不能释放一个有正轨的槽。
     assert gateway_b.reconcile(
         expected_revision=gateway_b.revision(),
         remote_sandboxes={},
@@ -179,11 +179,11 @@ def test_mismatched_hard_limits_fail_closed(make_store) -> None:
 
 
 def test_ledger_meta_field_count_matches_constant(make_store) -> None:
-    # Admission derives the live-entry count as HLEN - META_FIELD_COUNT, so the
-    # Lua constant must equal the number of 'meta:*' fields initialize() writes.
-    # Adding a meta field without updating the constant also trips the existing
-    # concurrency tests, but those report an unexpected reservation outcome; this
-    # one names the cause.
+    # 输入得活入数为 HLEN - META_FIELD_COUNT,
+    # 因此Lua常数必须等于“ meta:*”字段初始化()。
+    # 添加元字段而不更新常数也会通过现
+    # 有的并发测试，但那些测试报告有意外
+    # 的预定结果。这个结果将命名原因。
     store = make_store(3)
     _initialize(store)
     fields = store._redis.hkeys(store.key)
@@ -194,9 +194,9 @@ def test_ledger_meta_field_count_matches_constant(make_store) -> None:
 
 
 def test_reserve_admits_exactly_hard_limit_entries(make_store) -> None:
-    # Locks the invariant the constant exists to protect: an off-by-one in the
-    # HLEN offset shifts the ceiling, which this catches regardless of how the
-    # offset happens to be spelled.
+    # 锁定常数存在以保护:相抵 HLEN 中
+    # 一个离一移出天花板，无论相抵的相抵恰
+    # 好如何拼出，这个接取的天花板都会移动。
     store = make_store(3)
     _initialize(store)
 

@@ -36,10 +36,10 @@ Thank you for your interest in contributing to DeerFlow! This document provides 
 ### Install Dependencies
 
 ```bash
-# From project root
+# 从工程根
 cp config.example.yaml config.yaml
 
-# Install backend dependencies
+# 安装后端依赖性
 cd backend
 make install
 ```
@@ -50,13 +50,13 @@ Set up your API keys for testing:
 
 ```bash
 export OPENAI_API_KEY="your-api-key"
-# Add other keys as needed
+# 需要时添加其他密钥
 ```
 
 ### Run the Development Server
 
 ```bash
-# Gateway API + embedded agent runtime
+# 网关 API + 内嵌智能体运行时
 make dev
 ```
 
@@ -106,10 +106,10 @@ See [AGENTS.md](AGENTS.md) for the full module-by-module breakdown.
 We use `ruff` for both linting and formatting:
 
 ```bash
-# Check for issues
+# 检查问题
 make lint
 
-# Auto-fix and format
+# 自动固定和格式
 make format
 ```
 
@@ -245,7 +245,7 @@ Include in your PR description:
 1. Create tool in `packages/harness/deerflow/tools/builtins/` or `packages/harness/deerflow/community/`:
 
 ```python
-# packages/harness/deerflow/tools/builtins/my_tool.py
+# 包/发热/鹿流/工具/已建/ my_tool.py
 from langchain_core.tools import tool
 
 @tool
@@ -275,7 +275,7 @@ tools:
 1. Create middleware in `packages/harness/deerflow/agents/middlewares/`:
 
 ```python
-# packages/harness/deerflow/agents/middlewares/my_middleware.py
+# 包/机械/鹿花/剂/中相/ my_middleware.py
 from langchain.agents import AgentState
 from langchain.agents.middleware import AgentMiddleware
 from langgraph.runtime import Runtime
@@ -346,7 +346,7 @@ code that needs committed, programmatic lead-only wiring can use
 1. Create router in `app/gateway/routers/`:
 
 ```python
-# app/gateway/routers/my_router.py
+# 应用/出入口/路由/ my_router.py
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/my-endpoint", tags=["my-endpoint"])

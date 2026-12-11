@@ -1,15 +1,15 @@
 name: Publish Helm Chart
 
-# Publishes the DeerFlow Helm chart as an OCI artifact to GHCR alongside the
-# container images (see container.yaml). Triggers on the same `v*` tags.
+# 出版 DeerFlow Helm 图表为 OCI 产物到 GHCR 与容器图像
+# 相并列(参见 container.yaml。 触发器在同一条上 `v*` 标签。
 #
-# On pull requests touching the chart or config.example.yaml, `validate-chart`
-# runs lint + template render + a sandbox Service-type gating check + a
-# config_version drift check (the chart's embedded config_version must not lag
-# config.example.yaml) so a broken or stale chart fails the PR, not the release.
+# 在触摸到图或 config.example.yaml 时， `validate-chart`
+# 运行 lint + splame compare + a 沙箱服务型的地标检查 + a
+# config_version 漂移检查(图被嵌入 config_version ) 时不能落后于
+# config.example.yaml ) 所以一个已断裂或已停滞的图不能 PR, 而不是释放。
 #
-# Users then install with:
-#   helm install deer-flow oci://ghcr.io/${{ owner }}/charts/deer-flow --version <ver>
+# 然后用户安装 :
+#   舵手安装鹿流相干 ://ghcr.io/额，所有者/charts/deer-flow --version <ver> (中文(简体) ).
 
 on:
   push:
@@ -27,10 +27,10 @@ on:
 
 jobs:
   validate-chart:
-    # Runs on PRs and release tags: catch a broken render or a stale
-    # config_version before merge / publish. A broken chart published under a
-    # vX.Y.Z tag is an immutable OCI artifact (GHCR won't let you overwrite
-    # --version), so a regression must fail here, not on install.
+    # 在PR和放行标记上运行:在合并/发布前抓取已断开的渲染或 stale
+    # config_version. 以 vX.Y.Z 标记下发布的
+    # 已断开的图表是不可变的 OCI 产物 GHCR 不会让你覆盖 --
+    # version), 因此回归必须在这里失败， 而不是安装时失败。
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -39,46 +39,46 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 #v6.0.3
 
-      # ubuntu-latest ships with helm 3 preinstalled - no setup-helm action needed.
+      # 3艘舰只已安装完毕不需要安装防护装置
       - name: Lint chart
         run: helm lint deploy/helm/deer-flow
       - name: Validate templates render
         run: helm template deer-flow deploy/helm/deer-flow --include-crds >/dev/null
 
-      # Assert the sandbox Service-type gating: default emits
+      # 显示沙箱服务类型的显示器: 默认发送
       # SANDBOX_SERVICE_TYPE=ClusterIP and no NODE_HOST; the NodePort opt-in
-      # emits both. Guards the #3929 default flip against regressions.
+      # 输出两者。守护#3929默认翻转逆向反向反向。
       - name: Validate sandbox Service-type gating
         run: bash scripts/check_chart_sandbox_service.sh
 
-      # Gateway-generated skill projections are sent to the provisioner as
-      # paths under DEER_FLOW_HOST_BASE_DIR. With the shared home PVC enabled,
-      # both components must use the same logical root so those paths can be
-      # translated into PVC subPaths instead of being rejected as out-of-base.
+      # 网关生成的技能预测作为 DEER_FLOW_HOST_BASE_DIR
+      # 的路径发送给提供方。 在共享主机 PVC
+      # 启用后，两个组件必须使用相同的逻辑根来将这些路径翻译
+      # 成 PVC subPaths,而不是作为出局方式被拒绝。
       - name: Validate sandbox storage path contract
         run: bash scripts/check_chart_sandbox_storage.sh
 
-      # Keep the rendered Ingress aligned with the Gateway's .skill upload
-      # size, streaming, and long-running validation requirements.
+      # 使制成的入侵与网关.skill上传大
+      # 小，流出，以及长跑验证要求保持一致。
       - name: Validate skill upload ingress policy
         run: bash scripts/check_chart_skill_upload_size.sh
 
-      # The chart's `config:` block embeds a config_version that must not fall
-      # behind config.example.yaml. A stale version is silent in-cluster (the
-      # image ships no example to compare against, so _check_config_version
-      # never warns) but means the chart's config is authored against an older
-      # schema. Bump it in values.yaml and the README example. config_version
-      # gates no runtime behavior - it only drives the outdated-warning - so a
-      # bare version bump needs no field changes. Logic lives in
-      # scripts/check_config_version.sh (shared with nightly.yaml).
+      # 图表 `config:` 块嵌入 a config_version 千万别
+      # 落后 config.example.yaml。一个 stale 版本是无声的
+      # 集群(图像轮船没有比对的示例，所以_check_config_version
+      # 从来不警告),但表示图表的配置是针对一个更古老的策略编写的。 跳入
+      # values.yaml 编辑 README 实例。 config_version
+      # 门号运行时行为 - 它只驱动过时的警告 - 因此光版凸起不需要字
+      # 段变化。 Logic 生活在脚本/ check_config_version.sh
+      # (和 nightly.yaml 共享 )。
       - name: config_version drift check
         run: bash scripts/check_config_version.sh
 
   verify-versions:
-    # Gate the release: every version source must match the v* tag. A forgotten
-    # bump in Chart.yaml, pyproject.toml, or package.json, or a stale
-    # backend/uv.lock, fails here and skips the publish. See
-    # scripts/verify_versions.sh.
+    # 打开发布: 每个版本源代码必须匹配 v* 标记。 被遗忘的出错
+    # Chart.yaml, pyproject.toml, 或
+    # package.json, 或 stale后端/ uv.lock, 此处失败
+    # 并跳过发布。 请参看脚本/ verify_versions.sh。
     if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/verify-versions.yml
 

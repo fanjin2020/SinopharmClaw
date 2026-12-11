@@ -87,9 +87,9 @@ def _patch_update_agent_dependencies(tmp_path: Path):
             "deerflow.tools.builtins.update_agent_tool.get_app_config",
             return_value=fake_app_cfg,
         ),
-        # load_agent_config (used by update_agent to read existing config) also
-        # reads paths via its own module-level get_paths reference. Patch it too
-        # or the tool returns "Agent does not exist" before touching disk.
+        # load_agent_config (被 update_agent 用
+        # 来读取已存在的配置) 也通过自己的模块级别 get_paths 引用来
+        # 读取路径， 补丁也可以， 工具返回 "智能体不存在" 后再触摸到磁盘。
         patch(
             "deerflow.config.agents_config.get_paths",
             return_value=_make_paths_mock(tmp_path),
@@ -112,8 +112,8 @@ def _build_update_graph(*, soul_payload: str):
 
 
 # ---------------------------------------------------------------------------
-# Negative control — proves the test environment puts update_agent in the
-# regime where the contextvar fallback would land in default/.
+# 负控制——证明试验环境 update_agent
+# 在当时的政权中，背景回退默认着陆/.
 # ---------------------------------------------------------------------------
 
 
@@ -128,7 +128,7 @@ def test_update_agent_falls_back_to_default_when_no_inject_and_no_contextvar(tmp
 
     config = _assemble_config(
         body_context={"agent_name": "fallback-target"},
-        request_user_id=None,  # no auth, inject is no-op
+        request_user_id=None,  # 无认证， 注射是无操作
         thread_id="thread-update-1",
     )
     runtime_ctx = _build_runtime_context("thread-update-1", "run-1", config.get("context"), None)
@@ -151,7 +151,7 @@ def test_update_agent_falls_back_to_default_when_no_inject_and_no_contextvar(tmp
 
 
 # ---------------------------------------------------------------------------
-# Regression guard — passes on this branch, would fail on main before the fix.
+# 后退后卫——通过这支分会，在固定前主力会失败。
 # ---------------------------------------------------------------------------
 
 
@@ -169,7 +169,7 @@ def test_update_agent_should_use_runtime_context_user_id_when_contextvar_missing
 
     auth_uid = "abcdef01-2345-6789-abcd-ef0123456789"
 
-    # Seed the agent in BOTH locations so we can prove which one was opened.
+    # 种子智能体内 BOTH 地点，我们就可以证明哪个被打开了。
     auth_dir = _seed_existing_agent(tmp_path, auth_uid, "shared-name", soul="# Auth Original")
     default_dir = _seed_existing_agent(tmp_path, "default", "shared-name", soul="# Default Original")
 
@@ -203,9 +203,9 @@ def test_update_agent_should_use_runtime_context_user_id_when_contextvar_missing
 
 
 # ---------------------------------------------------------------------------
-# Positive — when contextvar IS the auth user (the normal HTTP case), things
-# already work. Pin it as a regression guard so future refactors don't
-# accidentally break the contextvar path in pursuit of the runtime-context fix.
+# 正态 — 当上下文 IS 时， 认证用户( 正常 HTTP ),
+# 事情已经起作用了。 把它作为回归守护符， 这样未来的再构件不会在
+# 追求运行时的文本修正时意外地打破上下文( compact) 路径。
 # ---------------------------------------------------------------------------
 
 
@@ -247,7 +247,7 @@ def test_update_agent_uses_contextvar_when_present(tmp_path: Path, monkeypatch):
         finally:
             reset_current_user(token)
 
-    # surface the tool's reply for debug if it errored
+    # 如果错误， 显示工具调试的回覆
     tool_replies = [m.content for m in final["messages"] if getattr(m, "type", "") == "tool"]
     soul = (tmp_path / "users" / auth_uid / "agents" / "ctxvar-agent" / "SOUL.md").read_text()
     assert soul == "# CtxVar Updated", f"tool replies: {tool_replies}"

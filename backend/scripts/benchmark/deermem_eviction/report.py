@@ -55,8 +55,8 @@ def grade_answer_rows(cases: list[PreparedCase], results_by_row: dict[str, Polic
     for row_id in sorted(rows):
         row = rows[row_id]
         result = results_by_row[row_id]
-        # The recomputed task is authoritative: the reference case is derived from it,
-        # never from the stored row, and every persisted identity field must match it.
+        # 重算的任务具有权威性:参考案例来源于它，从来不从
+        # 被存储的行，每个被坚持的身份字段都必须与之相匹配。
         case = cases_by_id[result.case_id]
         if row.get("row_id") != row_id or row.get("case_id") != result.case_id or row.get("source") != result.source or row.get("scenario") != result.scenario:
             raise AnswerRowIntegrityError(f"row {row_id} case identity does not match the expected task")

@@ -12,8 +12,8 @@ from deerflow.config import (
 
 logger = logging.getLogger(__name__)
 
-# Read by build_tracing_callbacks() to hint embedded/TUI processes that
-# enabled MONOCLE_TRACING but never ran the Gateway-lifespan setup.
+# 由 build_tracing_callbacks () 来读取提示嵌入/ TUI 进程，这些
+# 进程启用 MONOCLE_TRACING 但从未运行过 Gateway-lishspan 设置。
 _setup_completed = False
 
 
@@ -32,23 +32,23 @@ def setup_monocle_tracing_if_enabled() -> bool:
         return False
 
     monocle = get_tracing_config().monocle
-    # Fail fast on an unknown MONOCLE_EXPORTERS value or a missing OKAHU_API_KEY,
-    # with a clear message, before instrumenting. Validated here (not in the
-    # per-run callback path) so a config typo never breaks agent runs.
+    # 无法快速地在未知值 MONOCLE_EXPORTERS 或缺失值
+    # OKAHU_API_KEY 上，在仪器使用前有清晰的信息。此
+    # 处验证(不是每跑回调路径),所以一个配置字号永远不会中断智能体。
     monocle.validate()
 
-    # Coexistence with Langfuse (v4, also OTel-based) is verified: whichever
-    # library initializes second reuses the existing global TracerProvider and
-    # attaches its own span processor, so neither side loses spans (see
-    # test_coexists_with_langfuse). Both processors see all spans, so Monocle's
-    # exporters also capture Langfuse's spans when both are enabled.
+    # 与Langfuse(v4,也基于OTel)的共存被验证:无论哪个库会
+    # 第二次再用现有的Global TracerProvider 并附附
+    # 着自己的跨度处理器，因此两个侧都失去跨度(参见
+    # test_coexists_with_langfuse ). 两个处理器都看到所有跨度，
+    # 因此Monocle的出口商在启用时也会捕获Langfuse的跨度。
     exporters = monocle.exporters
 
-    # `console` stays on local stdout, so only the remote exporters are flagged.
+    # `console` 留在当地 stdout,因此只有远方出口商被标出。
     off_box = [e for e in monocle.exporter_list if e not in ("file", "console")]
     if off_box:
-        # Monocle's exporters see every span on the shared global provider, so a
-        # co-enabled OTel provider's spans leave the box too.
+        # 摩诺克的出口商看到全球共享的提供方，所以一
+        # 个共同的 OTel 提供方横跨的也离开盒子。
         langfuse_note = " Langfuse is also enabled and shares the global provider, so its spans are exported there as well." if "langfuse" in get_enabled_tracing_providers() else ""
         logger.warning(
             "Monocle is exporting trace data (prompts, tool inputs/outputs, completions) beyond the local .monocle/ file via: %s. Make sure that destination is trusted.%s",
@@ -61,7 +61,7 @@ def setup_monocle_tracing_if_enabled() -> bool:
     except ImportError as exc:
         raise RuntimeError("MONOCLE_TRACING is enabled but monocle_apptrace is not installed. Install the 'monocle' extra: `uv sync --extra monocle` in backend/, or `pip install 'deerflow-harness[monocle]'`.") from exc
 
-    # monocle_exporters_list takes the comma-separated string as-is (monocle_apptrace's API).
+    # monocle_exporters_list 取逗号分隔的字符串为-is monocle_apptrace 's API.
     setup_monocle_telemetry(workflow_name="deer-flow", monocle_exporters_list=exporters)
     global _setup_completed
     _setup_completed = True

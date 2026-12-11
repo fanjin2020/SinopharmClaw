@@ -9,9 +9,9 @@ import { enUS } from "@/core/i18n/locales/en-US";
 import { DEFAULT_LOCAL_SETTINGS } from "@/core/settings/local";
 import type { UploadResponse } from "@/core/uploads/api";
 
-// onSent tells callers they may drop one-time composer state (quotes,
-// references, staged files, the stored draft). It must not fire for a send
-// whose attachments never upload, or a retry goes out without that context.
+// onSent 告诉呼叫者他们可能放弃一次性作曲状态(引
+// 用、引用、已上演的文件、已存储的草稿 )。 它不能对
+// 附件从未上传的发送开火，也不能对没有上下文的重试进行。
 
 const mocks = rs.hoisted(() => ({
   events: [] as string[],

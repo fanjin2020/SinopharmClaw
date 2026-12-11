@@ -183,9 +183,9 @@ test("archive invalidates project-scoped thread lists on success", async () => {
   await act(async () => {
     await result.current.mutateAsync({ threadId: "chat", archived: true });
   });
-  // The project page's thread list changes membership with the archive flag;
-  // every other thread mutation invalidates this prefix (regression: archive
-  // was the lone path leaving an open project page stale).
+  // 项目页面会话列表中随档案旗而更改会员。 互联网档案馆的存檔，存档日期2013-12-02.
+  // 每一次会话突变都会使这个前缀失效(递归:存档
+  // 是留下了开放的项目页面 stale的孤道).
   const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
   expect(keys).toContainEqual([...PROJECTS_QUERY_KEY, "threads"]);
   expect(client.getQueryState(projectListKey)?.isInvalidated).toBe(true);

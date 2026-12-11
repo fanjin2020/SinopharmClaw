@@ -51,16 +51,16 @@ On top of that, `subagents.agents.<name>` can override `timeout_seconds`, `max_t
 subagents:
   custom_agents:
     analysis:
-      description: "Data analysis specialist for processing datasets and generating insights"   # required; shown in the Lead Agent's catalog
+      description: "Data analysis specialist for processing datasets and generating insights"   # 需要。 在铅智能体的目录中显示
       system_prompt: |                                                                          # required
         You are a data analysis specialist...
-      tools: null            # null inherits every Lead Agent tool; or give an allowlist
-      disallowed_tools:      # default; task is always unavailable, the other two only while listed here
+      tools: null            # null 继承了每个铅智能体工具。或给出了允许列表
+      disallowed_tools:      # 默认。 任务总是不可用， 在此列出时仅另两个
         - task
         - ask_clarification
         - present_files
-      skills: null           # null inherits all enabled skills; [] exposes none
-      model: inherit         # or a configured model name
+      skills: null           # null 继承所有已启用的技能;[] 暴露无一
+      model: inherit         # 或配置的模型名称
       max_turns: 50
       timeout_seconds: 900
 ```
@@ -111,8 +111,8 @@ acp_agents:
     args: ["-y", "@zed-industries/claude-agent-acp"]
     description: Claude Code for implementation, refactoring, and debugging
     model: null
-    # auto_approve_permissions: false   # false denies every permission request from the agent
-    # timeout_seconds: 1800             # same shape as subagents.timeout_seconds
+    # auto_approve_permissions: false # false 否认了从智能体 timeout_seconds
+    # 中发出的每一份许可请求:1800# 形状与 subagents.timeout_seconds 相同
     # env:
     #   ANTHROPIC_API_KEY: $ANTHROPIC_API_KEY
 

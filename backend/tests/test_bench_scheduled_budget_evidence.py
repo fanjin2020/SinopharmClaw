@@ -41,8 +41,8 @@ async def test_public_history_projection_omits_older_goals_but_native_accessor_r
         active_shape = await public_history()
         assert active_shape[0]["values"]["goal"]["continuation_count"] == 2
         assert all("goal" not in entry["values"] for entry in active_shape[1:])
-        # The production control writer removes the channel; the reducer's
-        # ordinary None update deliberately preserves an active goal.
+        # 制作控制编剧去除频道。减员普通
+        # None 更新刻意保留活性目标。
         await write_thread_goal(saver, "budget-thread", None)
         api_shape = await public_history()
         assert all("goal" not in entry["values"] for entry in api_shape)

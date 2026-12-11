@@ -29,44 +29,44 @@ logger = logging.getLogger(__name__)
 
 TELEGRAM_MAX_MESSAGE_LENGTH = 4096
 TELEGRAM_MAX_RICH_MESSAGE_LENGTH = 32768
-# Telegram's hosted Bot API documents this as 20 MB (decimal bytes).
+# Telegram主机Bot API 将此文件作为20 MB (十进制字节) 的文档。
 TELEGRAM_MAX_INBOUND_FILE_BYTES = 20_000_000
-# Keep Telegram cleanup inside the Gateway's five-second shutdown-hook budget.
+# 将电报清理工作控制在网关)5秒停机赫克预算范围内。
 TELEGRAM_SHUTDOWN_TIMEOUT_SECONDS = 4.0
 TELEGRAM_BRIDGE_DRAIN_TIMEOUT_SECONDS = 1.0
 STREAM_EDIT_MIN_INTERVAL_SECONDS = 1.0
-# Groups (negative chat_id) are capped at 20 messages/minute by Telegram,
-# so stream edits there must pace well below the private-chat 1 msg/s guideline.
+# 组(负数 chat_id ) 由Telegram在20个消息/分
+# 钟时被封顶，因此流编辑必须远远低于私人聊天 1 msg/s 指引。
 STREAM_EDIT_GROUP_MIN_INTERVAL_SECONDS = 3.0
-# Bound on tracked in-flight streamed messages; entries normally clear on the
-# final update, this only guards against leaks when a final never arrives.
+# 被跟踪的飞行中流传的信息所包围。条目通常在最后更
+# 新时清晰，这只防止在最终信息没有到达时出现泄漏。
 MAX_TRACKED_STREAM_MESSAGES = 256
 
-# Indirection so tests can patch the clock without touching the global time module.
+# 间接性，因此测试可以不触摸全球时间模块而补上时钟。
 _monotonic = time.monotonic
 
-# Rich Messages only earn their keep when the text carries a construct that
-# renders natively: a fenced code block, emphasis, a table, a task list,
-# <details>, block math, or a link. Structured command/error replies are plain
-# text with none of these, so they stay plain and their newlines and
-# <placeholder> tokens survive verbatim instead of being collapsed by the
-# rich parser.
+# 丰富的信件只有在文本带有一个使本地化的构造时才能保存:
+# 一个被栅栏设置的代码块、强调、表格、任务列表、 <
+# 细节>、块数学或链接。结构化的命令/错误答复是纯
+# 文本，没有这些内容，所以它们保持平坦，其新行和 "
+# 位置持有人" 符号能够从字面上活下来，而不是被倒塌。
+# 富贵分解。
 #
-# The patterns are deliberately *well-formed*, not "contains this character":
-# a table must be a line that leads with a pipe, a link must be [text](url),
-# so a command line like "/goal [condition|clear]" (brackets + a mid-line pipe)
-# never trips the detector.
+# 这些图案是刻意的*好构型*,而不是"包含这个角色":
+# 表格必须是一条用管子引出，链接必须是[text](url),
+# 因此，像" /goal [条件XXClear]"(
+# brackets + a 中线管)这样的命令行从不行走探测器。
 _TELEGRAM_RICH_CONSTRUCT_RE = re.compile(
     r"(?m)"
-    r"^\s*(`{3,}|~{3,})"  # fenced code block
-    r"|^\s*[-*+]\s+\[[ xX]\]"  # task list item
-    r"|^\s*\|.*\|"  # table row (line leads with a pipe)
-    r"|^\s*\|?\s*:?-{2,}\s*\|"  # table separator row (needs a pipe, so "--flag" stays plain)
-    r"|\[[^\]]*\]\("  # markdown link [text](url)
+    r"^\s*(`{3,}|~{3,})"  # 栅栏码块
+    r"|^\s*[-*+]\s+\[[ xX]\]"  # 任务列表项目
+    r"|^\s*\|.*\|"  # 表格行( 有管线的行)
+    r"|^\s*\|?\s*:?-{2,}\s*\|"  # 桌排分隔线(需要管子，所以“-flag”保持平整)
+    r"|\[[^\]]*\]\("  # 下加标记链接 [text] (url)
     r"|\*\*[^*\n]+\*\*"  # bold
-    r"|\*(?!\s)[^*\n]+?(?<!\s)\*"  # italic (tight delimiters, so "2 * 3" stays plain)
-    r"|<details"  # collapsible details
-    r"|\$\$"  # block math
+    r"|\*(?!\s)[^*\n]+?(?<!\s)\*"  # 斜体( 紧接的分界线， 因此“ 2 * 3” 保持平直)
+    r"|<details"  # 可拼接的细节
+    r"|\$\$"  # 块数学
 )
 
 
@@ -103,7 +103,7 @@ def _load_telegram_input_file(path, filename: str):
 def _parse_telegram_user_id(entry: Any) -> int | None:
     """A positive Telegram user ID from an ``int`` or a digit string, else ``None``."""
     if isinstance(entry, bool):
-        # bool is an int subclass: ``true`` must not become user 1.
+        # bul是一个 int 子类: ``true`` 绝不能成为用户 1.
         return None
     if isinstance(entry, int):
         return entry if entry > 0 else None
@@ -144,26 +144,26 @@ class TelegramChannel(Channel):
         self._main_loop: asyncio.AbstractEventLoop | None = None
         self._bootstrap_task: asyncio.Task[None] | None = None
         self._polling_cleanup_started = False
-        # Dedicated Bot for inbound file downloads. The Application's Bot is
-        # built on the manager/main loop (see start()), so its httpx
-        # connection pool is bound to that loop; opening a fresh download
-        # connection from the Telegram loop then trips "Event bound to a
-        # different event loop". A Bot initialized on the Telegram loop keeps
-        # its pool on the loop that performs the download.
+        # 指定输入文件下载的Bot。 应用程序的Bot 是在管理器/
+        # 主循环( 见 start ()) 上构建的， 因此它的
+        # httpx 连接池与该循环绑定。 从Telegram 循环打
+        # 开一个新的下载连接， 然后“ Event 绑定到不同的事件
+        # 循环 ”。 Telegram 循环上初始化的 bot 保存
+        # 其位于执行下载的环路上的池。
         self._download_bot: Any = None
         self._download_bot_lock = asyncio.Lock()
-        # The first stop() owns this Telegram-loop cleanup. A bounded or
-        # cancelled caller leaves it running so a retry can join the same work.
+        # 第一站()拥有此 Telegram- loop 清理。 已设
+        # 定或取消的呼叫器会让它运行， 这样重试就可以加入相同的工作。
         self._shutdown_resources_future: Future[None] | None = None
         self._shutdown_resources_lock = threading.Lock()
-        # Tasks submitted from the main dispatcher loop back to PTB's loop.
-        # Only the Telegram loop mutates this set.
+        # 从主调度器回路 PTB 提交的任务。
+        # 只有Telegram环路会改变这个集。
         self._tg_bridge_tasks: set[asyncio.Task[Any]] = set()
         self._allowed_users = _parse_allowed_users(config.get("allowed_users"))
-        # chat_id -> last sent message_id for threaded replies
+        # chat_id - > 上次发送 message_id 用于线性回复
         self._last_bot_message: dict[str, int] = {}
-        # stream_key ("chat_id:thread_ts") -> state of the in-flight streamed
-        # bot message being edited in place: {"message_id", "last_edit_at", "last_text"}
+        # stream_key (" chat_id ": thread_ts - > 正在就地编辑的飞行中流体
+        # 电文状态:{" message_id "," last_edit_at "," last_text "}
         self._stream_messages: dict[str, dict[str, Any]] = {}
 
     @property
@@ -197,10 +197,10 @@ class TelegramChannel(Channel):
         self._running = True
         self.bus.subscribe_outbound(self._on_outbound)
 
-        # Build the application
+        # 构建应用程序
         app = ApplicationBuilder().token(bot_token).build()
 
-        # Command handlers
+        # 命令处理器
         app.add_handler(CommandHandler("start", self._cmd_start))
         app.add_handler(CommandHandler("bootstrap", self._cmd_generic))
         app.add_handler(CommandHandler("new", self._cmd_generic))
@@ -212,20 +212,20 @@ class TelegramChannel(Channel):
         app.add_handler(CommandHandler("goal", self._cmd_generic))
         app.add_handler(CommandHandler("help", self._cmd_generic))
 
-        # Slash skill commands are dynamic and cannot all be pre-registered
-        # with Telegram, so route unknown slash commands through chat handling.
+        # 斜线技能命令是动态的，不能全部用Telegram
+        # 预先注册，因此通过聊天处理路径未知的斜线命令。
         app.add_handler(MessageHandler(filters.TEXT & filters.COMMAND, self._on_text))
 
-        # General message handler
+        # 一般信件处理器
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self._on_text))
 
-        # Telegram keeps attachment captions separate from message.text, and
-        # photo/document updates do not match filters.TEXT.
+        # Telegram保留附件标题与 message.text
+        # 分开，照片/文档更新与 filters.TEXT 不符。
         app.add_handler(MessageHandler(filters.PHOTO | filters.Document.ALL, self._on_text))
 
         self._application = app
 
-        # Run polling in a dedicated thread with its own event loop
+        # 使用自己的活动循环进行投票会话
         self._thread = threading.Thread(target=self._run_polling, daemon=True)
         self._thread.start()
         logger.info("Telegram channel started")
@@ -240,16 +240,16 @@ class TelegramChannel(Channel):
         worker_thread = self._thread
         telegram_loop_running = telegram_loop is not None and telegram_loop.is_running()
 
-        # Bridge tasks and the download Bot's HTTPX clients may only be released
-        # on the Telegram loop, so that loop has to outlive the cleanup. Exactly
-        # one cleanup generation is scheduled per channel: a bounded or
-        # cancelled caller leaves it running, and a retried stop() joins the
-        # same work instead of scheduling a second shutdown next to it.
+        # Bridge任务和下载 Bot HTTPX 的客户
+        # 端可能只能在Telegram回路上发布，这样循环必
+        # 须超过清理时间。每个频道都排一个完全的清理生成:一
+        # 个有界限或取消的呼叫器会让它运行，一个经过重试的站
+        # ()会加入同样的工作，而不是在旁边安排第二次关闭。
         cleanup_future = self._shutdown_resources_future
         if cleanup_future is None and telegram_loop_running:
             cleanup_future = self._request_telegram_cleanup(telegram_loop)
         if cleanup_future is not None and not telegram_loop_running and not cleanup_future.done():
-            # Its owner loop is gone, so nothing can finish this cleanup.
+            # 其主人环已去，故无所能完成此清。
             logger.warning("[Telegram] Telegram loop stopped before its resource cleanup finished; the download bot's HTTPX clients may not have been closed")
             with self._shutdown_resources_lock:
                 if self._shutdown_resources_future is cleanup_future:
@@ -258,12 +258,12 @@ class TelegramChannel(Channel):
         if cleanup_future is not None:
             try:
                 remaining = max(0.0, deadline - shutdown_loop.time())
-                # shield(): the deadline and caller cancellation must interrupt
-                # only this wait, never the cleanup the Telegram loop owns.
+                # 屏蔽 (): 截止日期和呼叫器取消只须中断此
+                # 等， 绝不要清理Telegram 循环所拥有。
                 await asyncio.wait_for(asyncio.shield(asyncio.wrap_future(cleanup_future)), timeout=remaining)
             except asyncio.CancelledError:
-                # Retain the loop and its cleanup: ChannelService keeps this
-                # instance, and its next stop() converges on the same generation.
+                # 保留回路及其清理: ChannelService
+                # 保持了这个实例，它的下一站()会同代相会。
                 raise
             except TimeoutError:
                 logger.warning("[Telegram] timed out shutting down Telegram loop resources during shutdown")
@@ -304,8 +304,8 @@ class TelegramChannel(Channel):
             return self._shutdown_resources_future
 
     def _stop_telegram_loop(self, loop: asyncio.AbstractEventLoop) -> None:
-        # A stop retry must not interrupt run_until_complete while the polling
-        # thread is joining its cleanup after bootstrap cancellation/failure.
+        # 停止重试时不能中断 run_until_complete
+        # 投票时会话正在加入清理工作， 取消拖带/ 失败。
         if not self._polling_cleanup_started:
             loop.stop()
 
@@ -355,12 +355,12 @@ class TelegramChannel(Channel):
         if not text:
             return
 
-        # The manager republishes the whole cumulative reply as it grows, so the
-        # preview is clipped by a bounded scan instead of measuring and splitting
-        # the full text on every update.
+        # 管理器随着增长而重新复制整个累积回覆，
+        # 因此预览被一个有边框的扫描所剪接，
+        # 而不是在每次更新时测量和分拆全文。
         display, over_limit = _first_utf16_chunk(text, TELEGRAM_MAX_MESSAGE_LENGTH)
         if over_limit:
-            # Clip again with one unit free, so the ellipsis stays inside the limit.
+            # 一次再用一个单元自由剪接，所以椭圆会留在限制内。
             display, _ = _first_utf16_chunk(display, TELEGRAM_MAX_MESSAGE_LENGTH - 1)
             display += "…"
 
@@ -421,8 +421,8 @@ class TelegramChannel(Channel):
         if edited:
             self._last_bot_message[chat_key] = state["message_id"]
         else:
-            # Edit could not be applied (e.g. message deleted) — deliver the
-            # first chunk as a fresh message with the standard retry policy.
+            # 编辑无法应用( 删除了 e.g ——
+            # 用标准重试政策将第一个块作为新消息发送。
             await self._send_new_message(chat_id, chat_key, chunks[0])
 
         for chunk in chunks[1:]:
@@ -445,15 +445,15 @@ class TelegramChannel(Channel):
         return False
 
     def _can_send_rich(self, text: str) -> bool:
-        # Rich Messages are used only when rich_messages is on and the text
-        # actually contains a rich construct. Structured command/error replies
-        # are plain text with none, so they stay plain and their newlines and
-        # <placeholder> tokens are not collapsed into one line.
+        # 富信件只在文本 rich_messages 打开时使用，
+        # 而文本中实际上包含一个丰富的构造。 结构化命令/ 错误
+        # 回复是纯文本， 没有， 因此它们保持平整， 并且其新行和
+        # < placeholders> 符号不会被倒塌为一行。
         if not self.config.get("rich_messages"):
             return False
-        # Telegram measures this cap in UTF-16 code units like its other limits, while
-        # `len()` counts code points, so reuse the bounded scan the plain-text path
-        # uses: an emoji-heavy reply that fits by code points is still rejected.
+        # Telegram在 UTF -16中测量了这个封顶，与其他限制一
+        # 样，而 `len()` 则计算出代码点，因此再用被捆绑的扫描平正文
+        # 字路径使用:一个符合代码点的emoji-havy回执仍然被拒绝。
         _, over_limit = _first_utf16_chunk(text, TELEGRAM_MAX_RICH_MESSAGE_LENGTH)
         return not over_limit and _has_rich_constructs(text)
 
@@ -503,12 +503,12 @@ class TelegramChannel(Channel):
         """Send a fresh message with retry/backoff. Returns the sent message_id."""
         kwargs: dict[str, Any] = {"chat_id": chat_id, "text": text}
 
-        # Reply to the last bot message in this chat for threading
+        # 回复此聊天中用于线程的最后一个 bot 消息
         reply_to = self._last_bot_message.get(chat_key)
         if reply_to:
             kwargs["reply_to_message_id"] = reply_to
-            # A deleted private-chat reply must not block delivery. Keep group
-            # replies strict: dropping their target could change forum routing.
+            # 被删除的私人聊天回复不能阻断发送。 保持小组
+            # 回复的严格性: 降低目标可能会改变论坛路径。
             if chat_id > 0:
                 kwargs["allow_sending_without_reply"] = True
 
@@ -535,7 +535,7 @@ class TelegramChannel(Channel):
             logger.error("[Telegram] Invalid chat_id: %s", msg.chat_id)
             return False
 
-        # Telegram limits: 10MB for photos, 50MB for documents
+        # 电报限制:照片为10MB,文档为50MB
         if attachment.size > 50 * 1024 * 1024:
             logger.warning("[Telegram] file too large (%d bytes), skipping: %s", attachment.size, attachment.filename)
             return False
@@ -575,8 +575,8 @@ class TelegramChannel(Channel):
         downloaded bytes to ``ChannelManager`` through a short-lived private
         field that the manager consumes before persisting safe upload metadata.
         """
-        # Owner/thread scoping is intentionally applied by ChannelManager when
-        # it persists these bytes through _ingest_inbound_files().
+        # 当所有者/行走范围通过_ingest_inbound_files
+        # () 坚持这些字节时，则有意使用 ChannelManager。
         del thread_id, user_id
         if not msg.files:
             return msg
@@ -596,12 +596,12 @@ class TelegramChannel(Channel):
                 unavailable.append(f"{filename} (exceeds the 20 MB download limit)")
                 continue
 
-            # Resolve the loop-bound download Bot. It is created on the
-            # Telegram loop so its httpx pool is bound to the loop that
-            # performs the download (the Application's Bot is main-loop-bound).
-            # First-time resolution performs a network getMe, so it runs inside
-            # its own guard: an init failure must mark only this attachment
-            # unavailable, never abort the whole message.
+            # 解析环行下载 Bot。 它创建于Telegram
+            # 环行上， 因此它的 httpx 池会被绑定到执行
+            # 下载的环行上( 应用程序的 Bot 以主行输入)。
+            # 第一次解析会执行网络 getMe,所以它运
+            # 行在自己的警戒内:一个init失败必须只
+            # 标记这个无法完成的附件，从不中止整个消息。
             try:
                 bot = await self._get_download_bot()
             except Exception as exc:
@@ -622,9 +622,9 @@ class TelegramChannel(Channel):
             try:
                 resolved_size, content = await self._run_on_telegram_loop(self._download_inbound_file(bot, file_id))
             except Exception as exc:
-                # Exception strings from HTTP clients can contain request URLs.
-                # Log only class names so a Bot API token can never leak, but
-                # include the cause chain to distinguish timeout / reset / TLS.
+                # 来自 HTTP 客户端的例外字符串可以包含请求的URL.
+                # 仅记录类名，这样一个Bot API 的令牌永远不能
+                # 漏出，而是包括了因子链来区分出时/重设/ TLS.
                 logger.error(
                     "[Telegram] failed to download inbound file %s: %s%s",
                     filename,
@@ -660,7 +660,7 @@ class TelegramChannel(Channel):
             msg.text = f"{msg.text}\n\n{notice}" if msg.text else notice
         return msg
 
-    # -- helpers -----------------------------------------------------------
+    # -- 辅助函数 --
 
     def _describe_download_cause(self, exc: BaseException) -> str:
         """Build a token-safe suffix describing a download failure's cause.
@@ -711,10 +711,10 @@ class TelegramChannel(Channel):
                 try:
                     await bot.initialize()
                 except BaseException:
-                    # initialize() performs a network getMe and may have left
-                    # partially-open HTTPX clients. Close them (no-op if the
-                    # request objects never initialized) before the error
-                    # propagates, and never cache a bot that failed to start.
+                    # 初始化() 执行一个网络 getMe, 并且可
+                    # 能已经部分打开 HTTPX 客户端。 在错误传
+                    # 播之前关闭它们( 如果请求对象从未初始化， 则
+                    # 不关闭), 并且永远不缓存一个未启动的机器人。
                     try:
                         await bot.shutdown()
                     except BaseException:
@@ -785,7 +785,7 @@ class TelegramChannel(Channel):
                 application_cleanup_failed = True
                 raise
             finally:
-                # Idempotent after full shutdown, necessary after partial init.
+                # 幂等完全关闭后， 部分关闭后必须完成。
                 try:
                     await application.bot.shutdown()
                 except Exception:
@@ -824,8 +824,8 @@ class TelegramChannel(Channel):
         try:
             future = asyncio.run_coroutine_threadsafe(tracked_coroutine, telegram_loop)
         except BaseException:
-            # A concurrent shutdown can close the loop between the running
-            # check and scheduling. Close the unscheduled coroutine explicitly.
+            # 同时关闭可以关闭运行中的检查和排程之间的回
+            # 路。 明确关闭未排定的 Coroutine。
             tracked_coroutine.close()
             coroutine.close()
             raise
@@ -859,8 +859,8 @@ class TelegramChannel(Channel):
         files: list[dict[str, Any]] = []
         message_id = str(getattr(message, "message_id", "message"))
 
-        # Materialize the PTB sequence once. Test doubles and partially shaped
-        # update objects can expose a truthy but empty iterable here.
+        # 将 PTB 序列一次实现物质化。测试双倍和部分形
+        # 状更新对象可以在此暴露出一个真实但空的可执行性。
         photo_sizes = tuple(getattr(message, "photo", None) or ())
         if photo_sizes:
             photo = max(
@@ -891,8 +891,8 @@ class TelegramChannel(Channel):
             mime_type = getattr(document, "mime_type", None)
             if not isinstance(mime_type, str) or not mime_type:
                 mime_type = "application/octet-stream"
-            # Avoid the lazy system MIME database lookup on the Telegram event
-            # loop. The original name is preferred; an opaque extension is safe.
+            # 避免在Telegram事件回路上搜索懒惰系统 MIME
+            # 的数据库。 首选的是原名。 不透明扩展是安全的。
             fallback = f"telegram-document-{message_id}.bin"
             files.append(
                 {
@@ -995,15 +995,15 @@ class TelegramChannel(Channel):
         self._tg_loop = loop
         asyncio.set_event_loop(loop)
         try:
-            # Cannot use run_polling() because it calls add_signal_handler(),
-            # which only works in the main thread.  Instead, manually
-            # initialize the application and start the updater.
+            # 无法使用 run_polling (),因为它呼叫
+            # add_signal_handler (),这只用
+            # 于主机线程。 相反，手动初始化应用程序并启动更新器。
             self._bootstrap_task = loop.create_task(self._bootstrap_telegram(application))
             loop.run_until_complete(self._bootstrap_task)
             if self._running:
                 loop.run_forever()
         except asyncio.CancelledError:
-            # stop() cancelled and awaits bootstrap on this same loop.
+            # 停止() 并等待 riot 拖曳在这个相同的回路上。
             pass
         except Exception:
             if self._running:
@@ -1093,8 +1093,8 @@ class TelegramChannel(Channel):
             )
             if not scheduled:
                 logger.info("[Telegram] main loop stopped before channel connection bind could be scheduled")
-            # Schedule counts as handled so /start does not fall through to help
-            # while SQL runs on the main loop.
+            # 时间表计算如下 /start 不会
+            # 通过，而 SQL 则运行在主循环上。
             return scheduled
         logger.warning("[Telegram] main loop not running, cannot bind channel connection")
         return False
@@ -1138,8 +1138,8 @@ class TelegramChannel(Channel):
         """Handle /start command."""
         args = getattr(context, "args", []) if context is not None else []
         if args:
-            # Handle the deep-link bind token before applying allowed_users so a
-            # browser-initiated bind can bootstrap a new external identity.
+            # 在应用 allowed_users 前处理深链接绑
+            # 定符，所以浏览器启动绑定可以拖住一个新的外部身份。
             handled = await self._bind_connection_from_start_token(update, str(args[0]))
             if handled:
                 return
@@ -1193,8 +1193,8 @@ class TelegramChannel(Channel):
         user_id = str(update.effective_user.id)
         msg_id = str(update.message.message_id)
 
-        # Use the same topic_id logic as _on_text so that commands
-        # like /new target the correct thread mapping.
+        # 使用与_on_text相同的 topic_id 逻
+        # 辑，这样命令像 /new 一样瞄准正确的会话映射。
         if update.effective_chat.type == "private":
             topic_id = None
         else:
@@ -1259,11 +1259,11 @@ class TelegramChannel(Channel):
         user_id = str(update.effective_user.id)
         msg_id = str(update.message.message_id)
 
-        # topic_id determines which DeerFlow thread the message maps to.
-        # In private chats, use None so that all messages share a single
-        # thread (the store key becomes "channel:chat_id").
-        # In group chats, use the reply-to message id or the current
-        # message id to keep separate conversation threads.
+        # topic_id 确定信息地图到哪个 DeerFlow 会话。
+        # 在私人聊天中，使用 None,使所有消息共享一单
+        # 会话(商店密钥变为"通道: chat_id ").
+        # 在分组聊天中，使用回信id或当
+        # 前消息id来保持单独的对话会话。
         if update.effective_chat.type == "private":
             topic_id = None
         else:

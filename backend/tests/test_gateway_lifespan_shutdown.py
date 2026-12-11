@@ -47,8 +47,8 @@ def test_enabled_scheduler_start_failure_aborts_gateway_lifespan():
         startup_config.scheduler.poll_interval_seconds = 5
         startup_config.scheduler.lease_seconds = 120
         startup_config.scheduler.max_concurrent_runs = 3
-        # Set explicitly: a bare MagicMock attribute must never reach the
-        # per-owner cap the drain query compares against.
+        # 明确设定:赤色 MagicMock
+        # 属性绝不能到达排水查询相对的人均上限。
         startup_config.scheduler.max_concurrent_runs_per_user = 2
         startup_config.scheduler.queue_timeout_seconds = 3600
         startup_config.run_ownership.grace_seconds = 10
@@ -76,7 +76,7 @@ def test_enabled_scheduler_start_failure_aborts_gateway_lifespan():
 
         scheduler_service.start.assert_awaited_once()
         start_channel_service.assert_not_awaited()
-        # The startup-captured per-owner cap reaches the service unchanged.
+        # 启动时被扣入的人均上限未变，服务不变。
         assert service_class.call_args.kwargs["max_concurrent_runs_per_user"] == 2
         assert service_class.call_args.kwargs["max_concurrent_runs"] == 3
 
@@ -96,7 +96,7 @@ async def _run_lifespan_with_hanging_stop() -> float:
     app = FastAPI()
     startup_config = MagicMock()
     startup_config.log_level = "INFO"
-    # Keep this test focused on the channel-hang timing: skip the memory drain.
+    # 保持本次测试重点为频道-上行时间:跳过记忆排水口。
     startup_config.memory.enabled = False
     startup_config.memory.shutdown_flush_timeout_seconds = 5.0
     fake_service = MagicMock()
@@ -134,9 +134,9 @@ def test_shutdown_is_bounded_when_channel_stop_hangs():
 
     elapsed = asyncio.run(_run_lifespan_with_hanging_stop())
 
-    # Generous upper bound: timeout + 2s slack for scheduling overhead.
+    # 优等上限:超时+2s 超时调度超时。
     assert elapsed < _SHUTDOWN_HOOK_TIMEOUT_SECONDS + 2.0, f"Lifespan shutdown took {elapsed:.2f}s; expected <= {_SHUTDOWN_HOOK_TIMEOUT_SECONDS + 2.0:.1f}s"
-    # Lower bound: the wait_for should actually have waited.
+    # 下行: wait_for 实际上应该已经等待了。
     assert elapsed >= _SHUTDOWN_HOOK_TIMEOUT_SECONDS - 0.5, f"Lifespan exited too quickly ({elapsed:.2f}s); wait_for may not have been invoked."
 
 
@@ -408,7 +408,7 @@ def test_lifespan_closes_memory_manager_when_flush_raises() -> None:
     manager.close.assert_called_once_with()
 
 
-# ── startup warm-up log accuracy ────────────────────────────────────────────
+# 启动热电图精确度
 
 
 async def _run_lifespan_with_warm_return(warm_return: bool | None) -> MagicMock:
@@ -760,7 +760,7 @@ def test_lifespan_closes_mcp_sessions_created_during_run_drain():
                 await run_manager.shutdown(timeout=1.0)
 
         async def shutdown_memory_backend(**_kwargs):
-            # This hook runs before langgraph_runtime drains the active run.
+            # 此钩在 langgraph_runtime 前行会排出活跑。
             resume.set()
             await asyncio.wait_for(session_created.wait(), timeout=5)
 
@@ -787,7 +787,7 @@ def test_lifespan_closes_mcp_sessions_created_during_run_drain():
     asyncio.run(scenario())
 
 
-# ── notification delivery worker wiring (issue #4254) ───────────────────────
+# 通知发送人员接线(问题#4254)
 
 
 @asynccontextmanager
@@ -845,7 +845,7 @@ async def _run_lifespan_with_notification_worker(*, channel_service_available: b
         return fake_service
 
     def fake_get_channel_service():
-        # The real accessor returns None until start_channel_service() has run.
+        # 真正的访问者返回 None,直到 start_channel_service 已经运行。
         if not channel_service_available or (visible_only_after_start and not channel_service_started):
             return None
         return fake_service
@@ -888,7 +888,7 @@ def test_lifespan_skips_notification_worker_when_channel_service_missing(caplog)
     worker_start.assert_not_awaited()
     assert worker_on_app is None
     assert any("write-only outbox" in record.message for record in caplog.records)
-    # The enqueue side was wired with the scheduler; without delivery it is switched off again.
+    # 排队方被用调度器接通。没有交货，它再次被关闭。
     scheduled_service.detach_notification_outbox.assert_called_once_with()
     stop_channel_service.assert_awaited_once()
 
@@ -898,12 +898,12 @@ def test_lifespan_starts_notification_worker_when_enqueue_and_channel_are_wired(
 
     worker_start.assert_awaited_once()
     assert worker_on_app is not None
-    # The worker re-checks the target's connection at delivery time, so it
-    # must be handed the connection repository's lookup, not left unwired.
+    # 工人在交货时重新检查目标连接，所以必须交接
+    # 连接寄存器的取出，而不要留下未接通的取出。
     resolve_connections = worker_on_app.factory_kwargs["resolve_connections"]
     assert resolve_connections is not None
     assert getattr(resolve_connections, "__name__", None) == "list_connections"
-    # Notices of owners without a UI language preference use channel_connections.notification_locale.
+    # 关于无 UI 语言偏好使用权人的通知 channel_connections. notification_locale.
     assert worker_on_app.factory_kwargs["default_locale"] == "en-US"
     scheduled_service.detach_notification_outbox.assert_not_called()
     worker_stop.assert_awaited_once()
@@ -912,8 +912,8 @@ def test_lifespan_starts_notification_worker_when_enqueue_and_channel_are_wired(
 
 
 def test_lifespan_wires_notifications_after_the_channel_service_starts() -> None:
-    # The lifespan starts the scheduler before the channel service (#5035), so the
-    # outbox has to look the channel service up after that start.
+    # 使用寿命从频道服务#5035之前开始调度器，
+    # 所以发件箱必须在频道服务启动后向上查询。
     worker_start, worker_stop, _stop_channel_service, worker_on_app, _shutdown_events, scheduled_service = asyncio.run(_run_lifespan_with_notification_worker(channel_service_available=True, visible_only_after_start=True))
 
     worker_start.assert_awaited_once()
@@ -955,5 +955,5 @@ def test_lifespan_detaches_the_outbox_when_the_delivery_worker_cannot_start() ->
 
     asyncio.run(run())
 
-    # Startup survives, and nothing keeps enqueueing rows that no worker would send.
+    # 启动能活下来，没有东西能一直排队工人不会派来的
     scheduled_service.detach_notification_outbox.assert_called_once_with()

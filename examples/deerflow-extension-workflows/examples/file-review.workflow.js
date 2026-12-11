@@ -1,4 +1,4 @@
-// Requires authenticated browser approval and read_workflow_artifact enabled.
+// 需要认证浏览器批准，并启用 read_workflow_artifact.
 await agent({stepId:'write',agentRef:'lead_agent',task:'Write a concise report to /mnt/user-data/outputs/report.md and return its path.'});
 const file = await captureArtifact({stepId:'report-file',sourceStepId:'write',path:'/mnt/user-data/outputs/report.md'});
 await humanCheckpoint({stepId:'confirm-report',sourceStepId:'report-file',artifactVersion:file.artifactVersion});

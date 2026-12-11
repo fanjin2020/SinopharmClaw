@@ -263,7 +263,7 @@ for (const source of ["default", "custom-toolbar", "custom-sidebar"]) {
       .getByRole("button", { name: "Open conversation", exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`${conversationURL}$`));
-    // Verify continuing the reopened conversation still invokes its originating agent.
+    // 继续重新开口的核查仍以原创智能体为准。
     const runRequest = page.waitForRequest(
       (request) =>
         request.method() === "POST" && request.url().includes("/runs/stream"),
@@ -327,7 +327,7 @@ for (const source of ["default", "custom-toolbar", "custom-sidebar"]) {
     await expect(
       page.getByText("No matching bookmarks", { exact: true }),
     ).toBeVisible();
-    // A refreshed deployment snapshot removes both the entry and direct-page access.
+    // 更新的部署快照可以同时去除条目和直接页面访问。
     await page.route("**/api/plugins", async (route) => {
       const response = await request.get(`${gatewayURL}/api/plugins`);
       const entries = await response.json();

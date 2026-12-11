@@ -4,11 +4,11 @@ import type { AgentThread } from "./types";
 import { channelSourceOfThread, labelOfChannelProvider } from "./utils";
 
 /**
- * Server-owned run/thread origin key (`metadata.deerflow_origin`), stamped by
- * the Gateway on runs a server-side launcher starts and on the thread it
- * creates for them. Pinned by `contracts/thread_origin_contract.json`. Not to
- * be confused with the message-level `deerflow_scheduled_origin` key
- * (`core/messages/utils.ts`), which marks the scheduled prompt inside a run.
+ * 服务器自有运行/线程源密钥( T)`metadata.deerflow_origin`)
+ * ,由该章所盖。 网关运行服务器侧发射器启动并运行会话以它为他们的定制。
+ * `contracts/thread_origin_contract.json`。不要与
+ * 信件级别相混淆 `deerflow_scheduled_origin` 键( 键)
+ * (`core/messages/utils.ts`),这标志着运行中预定的提示。
  */
 export const DEERFLOW_ORIGIN_KEY = "deerflow_origin";
 
@@ -69,12 +69,12 @@ function originFromMetadata(value: unknown): ThreadOrigin | null {
 }
 
 /**
- * Who created a thread, for the sidebar marker. In order:
- * 1. the server-owned `metadata.deerflow_origin`;
- * 2. else the IM `channel_source` marker (also covers IM threads from before
- *    the origin key existed; a `github` provider is a GitHub agent thread);
- * 3. else a legacy scheduled run thread (`metadata.scheduled_task_id`);
- * 4. else `null`: the user's own chat.
+ * 是谁为侧边栏标记创建了 a 会话。 顺序:
+ * 1. 服务器拥有 `metadata.deerflow_origin`;
+ * 2. 其它的，请 IM `channel_source` 标记( 也覆盖) IM 会话来
+ *    源密钥存在前的。 a `github` 提供方是一个 GitHub 智能体会话);
+ * 3. 其余的遗产计划会话项) `metadata.scheduled_task_id` 项);
+ * 4. 其它 `null`:用户自己聊天。
  */
 export function threadOriginOf(
   thread: Pick<AgentThread, "metadata">,
@@ -82,7 +82,7 @@ export function threadOriginOf(
   const metadata = thread.metadata;
   const stamped = originFromMetadata(metadata?.[DEERFLOW_ORIGIN_KEY]);
   if (stamped) {
-    // An IM origin without a provider falls through to `channel_source`.
+    // 一种 IM 来源而无提供方的活体，倒入 `channel_source`.
     return stamped;
   }
   const channel = channelSourceOfThread(thread);
@@ -98,9 +98,9 @@ export function threadOriginOf(
 }
 
 /**
- * The marker label of an origin ("Scheduled run", "From Feishu", "From
- * GitHub", "From an extension"); `null` when the origin has no marker
- * (`mcp_notification` runs never create threads).
+ * 来源的标记标签("被排定跑","从飞虎","从"从")
+ * GitHub","从延伸"; `null` 当来源没有标记时( Q)
+ * `mcp_notification` 运行从不创建会话).
  */
 export function labelOfThreadOrigin(
   origin: ThreadOrigin | null,

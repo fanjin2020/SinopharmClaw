@@ -153,9 +153,9 @@ def _failure_row(case: ProductionCase, error: str) -> dict:
 
 
 def _comparison_key(row: dict) -> tuple:
-    # snapshot_frequency is intentionally excluded: every delta frequency
-    # pairs against the same full row, and all frequencies must agree on
-    # the materialized digests.
+    # 故意排除 snapshot_frequency:
+    # 每个三角洲频率对同
+    # 一行，所有频率必须商定实取的文摘。
     return (row.get("turns"), row.get("payload_bytes"), row.get("repetition"))
 
 
@@ -276,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Worker: production-shaped run + read phases (single event loop)
+# 工人:生产-形状跑步+读相(单事件环)
 # ---------------------------------------------------------------------------
 
 import asyncio  # noqa: E402
@@ -355,8 +355,8 @@ class _TimingSaver:
         return await self._timed("aget_tuple", self._saver.aget_tuple, *args, **kwargs)
 
     def alist(self, *args: Any, **kwargs: Any) -> Any:
-        # alist is an async generator on real savers; wrap it to time the
-        # full iteration when consumed.
+        # alist是真实保存器上的自动同步生
+        # 成器。 将其包成消耗后的全部迭代时间。
         agen = self._saver.alist(*args, **kwargs)
         timing = self.timings_ms
 
@@ -383,9 +383,9 @@ async def _run_phase(case: ProductionCase, saver: Any, timing: _TimingSaver, wor
 
     app_config = AppConfig.model_validate(
         {
-            # Mirrors tests/test_lead_agent_model_resolution.py::_make_model:
-            # `use` is a required ModelConfig field, so a provider/api_key
-            # style entry does not validate.
+            # 镜像测试/ test_lead_agent_model_resolution.py * _make_model:
+            # `use` 是需要的 ModelConfig 字段，
+            # 因此一个提供商/ api_key 样式条目不能验证。
             "models": [
                 {
                     "name": "bench-model",
@@ -398,8 +398,8 @@ async def _run_phase(case: ProductionCase, saver: Any, timing: _TimingSaver, wor
                 }
             ],
             "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-            # Title and memory middleware would fire background LLM calls and
-            # debounce timers; both pollute per-turn latency, so disable them.
+            # 标题和记忆中间软件会点出背景 LLM 和防抖定
+            # 时器。两者都污染了每回转的空位，因此使其失效。
             "title": {"enabled": False},
             "memory": {"enabled": False},
             "database": {
@@ -419,9 +419,9 @@ async def _run_phase(case: ProductionCase, saver: Any, timing: _TimingSaver, wor
 
     with patch("deerflow.agents.lead_agent.agent.create_chat_model", _fake_create_chat_model):
         graph = make_lead_agent({"configurable": {}})
-    # Attach the timed saver post-construction, mirroring the run worker
-    # (deerflow.runs.worker assigns ``agent.checkpointer`` the same way), so
-    # every checkpoint write flows through ``timing``.
+    # 附加定时的后起建筑保存器，镜像运行的工人 deerflow.runs.worker
+    # 以同样的方式分配 ``agent.checkpointer``,
+    # 所以每检查点写出流经 ``timing``.
     graph.checkpointer = timing
 
     config: dict[str, Any] = {"configurable": {"thread_id": _thread_id(case)}}
@@ -460,10 +460,10 @@ def _merged_busy_ms(intervals: Any) -> float:
     return sum(end - start for start, end in merged)
 
 
-# ``ThreadHistoryRequest.limit`` is validated with ``le=100``: the production
-# route cannot serve a larger page. Configured history limits above the cap
-# are measured at the cap and labelled by the *effective* limit so no metric
-# field ever claims a request the API would reject.
+# 使用 ``le=100`` 验证
+# ``ThreadHistoryRequest.limit``:生产路线不能服务于更大的
+# 一页。 超过上限的配置历史限制在上限上测量，并被*有效* 上限
+# 所标记，因此，任何参数字段都不会声称 API 会拒绝的请求。
 _HISTORY_ROUTE_MAX_LIMIT = 100
 
 
@@ -502,8 +502,8 @@ def _make_gateway_app(saver: Any, mode: str, store: Any) -> Any:
             user = User(email="bench@example.com", password_hash="x", system_role="user", id=uuid4())
             request.state.user = user
             request.state.auth = AuthContext(user=user, permissions=list(permissions))
-            # Mirror the production AuthMiddleware: the user contextvar must be
-            # set or thread-meta lookups hit user_id=AUTO and raise per request.
+            # 镜像出品 AuthMiddleware:用户背景var必须被设定或
+            # 线-meta取景被击中 user_id = AUTO 并按请求提高。
             token = set_current_user(user)
             try:
                 return await call_next(request)
@@ -552,13 +552,13 @@ async def _read_phase(case: ProductionCase, saver: Any, timing: _TimingSaver) ->
         graph_build_ms.append((time.perf_counter() - start) * 1000)
         return graph
 
-    # The accessor graph cache is keyed (assistant_id, mode); the factory
-    # identity check compares the callable, so one stable wrapper instance.
+    # 访问器图缓存被键入 assistant_id,模式。
+    # 工厂身份检查比较了可调用，所以一个稳定的包装实例。
     gateway_services.resolve_agent_factory = lambda assistant_id=None: _timed_factory
 
-    # The accessor graph is compiled lazily inside the first request and
-    # rebuilds the lead agent, so the scripted model must be patched in for
-    # the whole read phase, exactly as in _run_phase.
+    # 访问器图被编译为懒散地在第一次请求内并重
+    # 建了铅智能体，因此脚本模型必须被补入整
+    # 个读相，与_run_phase完全一样。
     model = _ScriptedBenchModel(payload_bytes=case.payload_bytes)
 
     def _fake_create_chat_model(**kwargs: Any) -> Any:
@@ -572,27 +572,27 @@ async def _read_phase(case: ProductionCase, saver: Any, timing: _TimingSaver) ->
             async with httpx.AsyncClient(transport=transport, base_url="http://bench") as client:
 
                 async def _timed_request(label: str, method: str, url: str, **kwargs: Any) -> tuple[Any, float, float]:
-                    del label  # timing only; labels aid debugging failures
+                    del label  # 只计时。 标签辅助调试失败
                     saver_before = timing.timings_ms["aget_tuple"] + timing.timings_ms["alist"]
                     start = time.perf_counter()
                     response = await client.request(method, url, **kwargs)
                     elapsed_ms = (time.perf_counter() - start) * 1000
-                    # The read phase drives the RAW saver (see docstring), so
-                    # the timing wrapper never advances here: saver_ms — and
-                    # thus every read-path *_saver_ms field — is structurally 0.0.
+                    # 读相驱动 RAW 保存器( 请参见 docstring),
+                    # 因此计时包从不在此推进 : saver_ms ——因此，每
+                    # 一个读取路径_saver_ms 字段 – 结构为 0.0。
                     saver_ms = timing.timings_ms["aget_tuple"] + timing.timings_ms["alist"] - saver_before
                     response.raise_for_status()
                     return response, elapsed_ms, saver_ms
 
-                # --- state endpoint: one cold sample after clearing the accessor cache
+                # --- 状态端点: 清除访问器缓存后的一个冷样
                 gateway_services._state_accessor_graph_cache.clear()
                 graph_build_ms.clear()
                 response, state_cold_ms, state_cold_saver_ms = await _timed_request("state-cold", "GET", f"/api/threads/{thread_id}/state")
-                # Cold/warm contract, asserted structurally: the cold request
-                # MUST build the accessor graph exactly once (otherwise the
-                # cold sample did not exercise the cold path), and warm
-                # requests MUST NOT build again (otherwise the cache is not
-                # hit and warm samples silently measure the cold path).
+                # 冷/暖合同，结构上断言:冷请求 MUST
+                # 精确地构建了一次接通器图(而冷
+                # 样本没有锻炼出冷道),而温请求 MUST
+                # NOT 再次构建(否则缓存没有被
+                # 击中，而温取样品默默地测量出冷道).
                 if len(graph_build_ms) != 1:
                     raise AssertionError(f"state cold read triggered {len(graph_build_ms)} accessor graph builds; expected exactly 1")
                 cold_graph_build_ms = graph_build_ms[0]
@@ -606,7 +606,7 @@ async def _read_phase(case: ProductionCase, saver: Any, timing: _TimingSaver) ->
                 if len(graph_build_ms) != 1:
                     raise AssertionError("state warm reads triggered an accessor graph rebuild; cache was not hit")
 
-                # --- history endpoint per limit, same cold/warm split
+                # -- -- 历史终点每限，同同寒/暖分
                 history_metrics: dict[str, Any] = {}
                 history_digests: list[str] = []
                 effective_limits = list(dict.fromkeys(min(limit, _HISTORY_ROUTE_MAX_LIMIT) for limit in case.history_limits))
@@ -681,7 +681,7 @@ def _run_case(case: ProductionCase, *, work_dir: Path) -> dict:
             timing = _TimingSaver(saver)
             run_info = await _run_phase(case, saver, timing, work_dir)
 
-            # Seed correctness: materialize through the mode-matched accessor.
+            # 种子正确性:通过模式匹配的存取器实现。
             from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
 
             accessor = CheckpointStateAccessor.bind(run_info["graph"], saver, mode=case.mode)

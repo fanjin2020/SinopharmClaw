@@ -15,18 +15,18 @@ from pathlib import Path
 
 import pytest
 
-# from app.<module> import <real_async_entry_point>
+# 从app.<模块>导入 < real_async_entry_point >
 
 pytestmark = pytest.mark.asyncio
 
 
 async def test_<entry_point>_offloads_blocking_io_on_<branch>(tmp_path: Path) -> None:
-    # Arrange: real inputs at the boundary the code blocks on (FS -> tmp_path;
-    #   HTTP/subprocess -> stub the external service). Mock ONLY the external
-    #   boundary, never the offload under test.
+    # 排列:边界上 FS - > tmp_path 上编码块的实际输入;
+    #   HTTP /子进程 - > 站出外服务)
+    #   模拟 ONLY 外接边界，从未被测试下卸。
 
-    # Act + Assert: call the REAL production async entry point and drive the
-    # specific branch you are guarding (e.g. force a failure to hit the cleanup
-    # path). If the entry point performs blocking IO on the loop, the gate fails.
+    # Act + Assert: 调用 REAL 生产
+    # 合成入口， 并驱动您所守护的特定分支 e.g。
+    # 如果该入口在环路上执行阻塞 IO, 闸门失效。
     #   await <real_async_entry_point>(...)
     raise NotImplementedError("Replace with the real async entry point call.")

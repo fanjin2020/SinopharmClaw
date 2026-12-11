@@ -225,7 +225,7 @@ def _advance_lark_flow(user_id: str = "alice") -> str:
 class _InstantLoginProcess:
     """Popen-shaped double whose device-login CLI exits immediately."""
 
-    pid = None  # Markers treat a missing CLI pid as owned by this process.
+    pid = None  # 标记将缺失 CLI 的pid视为属于此过程所拥有。
 
     def __init__(self, *, stdout: str = "{}", stderr: str = "", returncode: int = 0) -> None:
         self._result = (stdout, stderr)
@@ -264,7 +264,7 @@ def test_init_image_launcher_matches_python_constant() -> None:
     build_script = repo_root / "docker" / "lark-cli-init" / "build-runtime.sh"
     assert build_script.is_file(), f"missing init image build script at {build_script}"
     body = build_script.read_text(encoding="utf-8")
-    # The launcher heredoc in the build script must contain the exact script body.
+    # 构建脚本中的出發器异地语必须包含准确的脚本正文。
     assert lark_cli.LARK_CLI_SANDBOX_LAUNCHER_SCRIPT.strip() in body
 
 
@@ -286,8 +286,8 @@ def test_managed_sandbox_runtime_verifies_and_installs_linux_archives(monkeypatc
     assert (runtime / "linux-arm64" / "lark-cli").read_bytes() == b"\x7fELF-arm64-payload"
     installed_mode = stat.S_IMODE((runtime / "linux-amd64" / "lark-cli").stat().st_mode)
     if os.name == "nt":
-        # NTFS cannot represent the exec bit; writability is the strongest
-        # host-side contract the extractor can establish for the artifact.
+        # NTFS 不能代表执行位。可写性是提取
+        # 器为产物可以确定的最强主机-侧式合同。
         assert installed_mode & 0o222
     else:
         assert installed_mode == 0o755
@@ -440,8 +440,8 @@ def test_managed_sandbox_runtime_accepts_filler_prefixed_binaries_on_windows(mon
 def test_managed_sandbox_runtime_rejects_non_executable_prestaged_binary(monkeypatch, tmp_path) -> None:
     _patch_paths(monkeypatch, tmp_path / "home")
     source = tmp_path / "pre-staged"
-    # On Windows chmod() cannot clear the exec bit, so rejection there comes
-    # from the non-magic payload content rather than the 0o644 mode below.
+    # 在Windows chmod () 上无法清除exec bit,
+    # 所以拒绝来自非magic请求数据内容，而不是下面的0o644模式。
     for arch in ("amd64", "arm64"):
         binary = source / f"linux-{arch}" / "lark-cli"
         binary.parent.mkdir(parents=True)
@@ -483,8 +483,8 @@ def test_managed_sandbox_runtime_rejects_launcher_without_shebang_on_windows(mon
     launcher.chmod(0o755)
     monkeypatch.setenv(lark_cli.LARK_CLI_SANDBOX_RUNTIME_SOURCE_ENV, str(source))
     windows_os = _windows_os_stub()
-    # The installer also touches a few host-neutral os helpers; only os.name
-    # must read "nt" to drive the validation branch under test.
+    # 安装器还触及了少数主机中性Os帮助。只有 os.name
+    # 必须读作"nt"来驱动正在测试中的验证分支。
     windows_os.getenv = os.getenv
     windows_os.getpid = os.getpid
     monkeypatch.setattr(lark_cli, "os", windows_os)
@@ -633,8 +633,8 @@ def test_remote_provisioner_install_skips_gateway_sandbox_runtime(monkeypatch, t
     result = lark_cli.install_lark_integration("alice", config, source_archive=archive)
 
     assert result.success is True
-    # Remote provisioner mode gets the runtime from an init container, so the
-    # Gateway must not download Linux binaries at install time.
+    # 远程提供器模式从init容器得到运行时，因
+    # 此网关在安装时不得下载Linux 二进制。
     assert provisioned_versions == []
     reset_skill_storage()
 
@@ -654,7 +654,7 @@ def test_status_runtime_mode_gateway_download_ready(monkeypatch, tmp_path) -> No
     config = _config(tmp_path / "skills")
     config.sandbox = SimpleNamespace(use="deerflow.community.aio_sandbox:AioSandboxProvider")
 
-    # Stage a valid runtime dir so validation passes.
+    # 阶段有效运行时 dir 验证通过。
     runtime = lark_cli.lark_cli_managed_sandbox_dir()
     (runtime / "bin").mkdir(parents=True)
     (runtime / "bin" / "lark-cli").write_text("#!/bin/sh\n", encoding="utf-8")
@@ -703,7 +703,7 @@ def test_status_runtime_mode_broker_supersedes_init_container(monkeypatch, tmp_p
         use="deerflow.community.aio_sandbox:AioSandboxProvider",
         provisioner_url="http://provisioner:8002",
     )
-    # Broker (Pattern B) wins even when the init image is also configured.
+    # 经纪(Pattern B)即使Init图像也被配置，也会取胜。
     monkeypatch.setattr(lark_cli, "_probe_provisioner_capabilities", lambda _config: {"lark_cli_init_image": True, "lark_cli_broker_image": True})
     mode, ready, detail, probed = lark_cli._resolve_sandbox_runtime_readiness(config, probe=True)
     assert mode == "broker"
@@ -827,7 +827,7 @@ def test_sandbox_lark_broker_active_caches_negative_result(monkeypatch, tmp_path
     try:
         assert lark_cli.sandbox_lark_broker_active(config) is False
         assert lark_cli.sandbox_lark_broker_active(config) is False
-        # Second call served from cache — the provisioner is probed only once.
+        # 从缓存中发送了第二次呼叫——提供方只被探出一次。
         assert calls["n"] == 1
     finally:
         _reset_broker_mode_cache()
@@ -866,8 +866,8 @@ def test_sandbox_lark_broker_active_recovers_after_failed_probe(monkeypatch, tmp
     monkeypatch.setattr(lark_cli.urllib.request, "urlopen", urlopen)
 
     try:
-        # Cold-start unknown may be reported as unavailable or raised; neither
-        # outcome may suppress the later successful capability response.
+        # 冷启动未知可报告为无法提供或提出。
+        # 结果均无法抑制后来成功的能力反应。
         try:
             lark_cli.sandbox_lark_broker_active(config)
         except RuntimeError:
@@ -1171,7 +1171,7 @@ def test_install_lark_integration_is_idempotent_across_reinstalls(monkeypatch, t
 
     first = lark_cli.install_lark_integration("alice", config, source_archive=archive)
     root = lark_cli.lark_integration_root("alice")
-    # Drop a stray file so the reinstall must replace the whole tree, not merge.
+    # 丢弃一个出错的文件， 因此重新安装必须替换整个树， 而不是合并。
     stray = root / "lark-doc" / "stray.txt"
     stray.write_text("stale", encoding="utf-8")
 
@@ -1181,7 +1181,7 @@ def test_install_lark_integration_is_idempotent_across_reinstalls(monkeypatch, t
     assert second.status.installed is True
     assert (root / "lark-doc" / "SKILL.md").is_file()
     assert not stray.exists()
-    # No leftover backup/staging dirs beside the target after a reinstall.
+    # 重新安装后， 目标旁边没有剩余备份/ 堆积的 dirs。
     parent = root.parent
     leftovers = [p.name for p in parent.iterdir() if p.name not in {lark_cli.INTEGRATION_ID, ".lark-cli.install.lock"}]
     assert leftovers == []
@@ -1286,18 +1286,18 @@ def test_install_lark_integration_succeeds_when_backup_cleanup_fails(monkeypatch
     monkeypatch.setattr(lark_cli, "probe_lark_cli", lambda: lark_cli.LarkCliProbe(available=True, path="/usr/bin/lark-cli", version="v1.0.65"))
     monkeypatch.setattr(lark_cli, "probe_lark_auth", lambda _user_id, **_kwargs: lark_cli.LarkAuthProbe(status="not_configured", message="not configured"))
 
-    # First install lays down the target so the reinstall has a backup to clean.
+    # 首先安装设定目标，所以再安装有备份来清理。
     lark_cli.install_lark_integration("alice", config, source_archive=archive)
 
     real_rmtree = shutil.rmtree
     forced_raises = {"count": 0}
 
     def _rmtree(path, *args, **kwargs):
-        # The post-rename backup deletion is best-effort and now passes
-        # ignore_errors=True, so a transient FS error there must not flip a
-        # successful install into a failure. Force any rmtree that does *not*
-        # ignore errors to raise, proving the success path no longer depends on
-        # a fragile backup cleanup.
+        # 重命名后备份删除是最佳的， 现在通过
+        # ignore_errors = True, 因此一个瞬态
+        # FS 错误不能将一个成功的安装翻转为失败。 强
+        # 制任何 rmtree 做 * not* 忽略错误
+        # 来提升， 证明成功路径不再依赖于脆弱的备份清理。
         if kwargs.get("ignore_errors"):
             return real_rmtree(path, *args, **kwargs)
         forced_raises["count"] += 1
@@ -1310,8 +1310,8 @@ def test_install_lark_integration_succeeds_when_backup_cleanup_fails(monkeypatch
     assert result.success is True
     root = lark_cli.lark_integration_root("alice")
     assert (root / "lark-doc" / "SKILL.md").is_file()
-    # No non-ignoring rmtree is relied upon on the success path, and no leftover
-    # backup dir remains beside the target after the reinstall.
+    # 没有非无光的rmtree依赖于成功路径，
+    # 在重置后没有剩余备份目录仍然留在目标旁。
     assert forced_raises["count"] == 0
     leftovers = [p.name for p in root.parent.iterdir() if p.name not in {lark_cli.INTEGRATION_ID, ".lark-cli.install.lock"}]
     assert leftovers == []
@@ -1736,9 +1736,9 @@ def test_windows_credential_tree_hardening_applies_single_private_dacl(monkeypat
 
     lark_cli.ensure_lark_cli_credential_tree("alice")
 
-    # whoami is resolved via the documented command.
+    # 由有文件可查的指令解决
     assert [args for args in subprocess_calls if args and args[0] == "whoami"] == [["whoami", "/user", "/fo", "csv", "/nh"]]
-    # No shelled icacls path remains.
+    # 没有被炮击的icacls路径残留。
     assert not any(args and args[0] == "icacls" for args in subprocess_calls)
 
     expected = {
@@ -1828,9 +1828,9 @@ def test_windows_credential_tree_hardening_issues_single_owner_apply_no_reset_fa
 
     lark_cli.ensure_lark_cli_credential_tree("alice")
 
-    # No shelled icacls /reset /remove path anywhere.
+    # 无被炮弹击中的icacls /reset /remove 路径任何地方。
     assert not any(args and args[0] == "icacls" for args in subprocess_calls)
-    # One private-DACL apply per entry, always to the owner SID (never a denylist).
+    # 每个条目都适用一个私人- DACL,总是适用于所有人 SID (从未列入拒绝名单)。
     assert len(dacl_calls) == 6
     assert all(owner_sid == sid for _, owner_sid, _ in dacl_calls)
     assert {path for path, _, _ in dacl_calls} == {
@@ -1955,8 +1955,8 @@ def test_windows_credential_tree_rejects_real_junction(monkeypatch, tmp_path) ->
         with pytest.raises(ValueError, match="reparse"):
             lark_cli.ensure_lark_cli_credential_tree("alice")
     finally:
-        # Remove only the junction itself (not its target) so pytest's recursive
-        # temp cleanup does not hit a WinError on the reparse point.
+        # 只去掉接合点本身(而不是它的目标),所以pytest的
+        # 递归性临时清理不会在接合点上打出一 WinError.
         if junction.exists():
             os.rmdir(junction)
 
@@ -1991,7 +1991,7 @@ def test_windows_credential_tree_hardening_removes_arbitrary_existing_explicit_s
     )
     assert unwanted_sid in _windows_acl_sids(secret_file), "seed explicit grant was not applied"
 
-    # Real hardening path: do not mock subprocess here so the actual ACLs change.
+    # 真正的硬化路径: 在此不要模拟子进程， 因此实际的 ACLs 更改。
     lark_cli.ensure_lark_cli_credential_tree("alice")
 
     owner_sid = lark_cli._resolve_current_user_sid()
@@ -2037,7 +2037,7 @@ def test_validate_lark_app_credentials_establishes_boundary_before_writing(monke
         config_dir = Path(env["LARKSUITE_CLI_CONFIG_DIR"])
         data_dir = Path(env["LARKSUITE_CLI_DATA_DIR"])
         temp_root = config_dir.parent
-        # The private root is protected; children inherit owner-only.
+        # 私人根受保护。子女只继承所有者。
         assert _windows_acl_protected(temp_root)
         assert _windows_acl_owner_sid(temp_root) == owner_sid
         assert _windows_acl_sids(config_dir) == {owner_sid}
@@ -2071,8 +2071,8 @@ def test_lark_credential_transaction_establishes_boundary_before_copy(monkeypatc
     def guarded_copytree(*args, **kwargs):
         dst = Path(args[1])
         if dst.parent.name == "credentials":
-            # The snapshot boundary (dst.parent) must already be protected + owner-only
-            # before any top-level credential directory is copied into it.
+            # 抓取边界 dst.parent 必须已经保护 +
+            # 仅保护所有者，否则任何顶级证书目录都会被复制到它中。
             assert _windows_acl_protected(dst.parent)
             assert _windows_acl_owner_sid(dst.parent) == owner_sid
             observed.append(dst)
@@ -2083,7 +2083,7 @@ def test_lark_credential_transaction_establishes_boundary_before_copy(monkeypatc
         assert _windows_acl_protected(snapshot)
         assert _windows_acl_owner_sid(snapshot) == owner_sid
         assert (snapshot / "data" / "auth.json").exists()
-        # Copied children inherit owner-only from the protected snapshot.
+        # 被复制的孩子只继承受保护快照中的主人。
         assert _windows_acl_sids(snapshot / "data") == {owner_sid}
         assert _windows_acl_sids(snapshot / "data" / "auth.json") == {owner_sid}
     assert observed
@@ -2108,10 +2108,10 @@ def test_windows_credential_tree_rejects_reparse_ancestor(monkeypatch, tmp_path)
     try:
         with pytest.raises(ValueError, match="reparse"):
             lark_cli.ensure_lark_cli_credential_tree("alice")
-        # The reparse ancestor was rejected before the credential root was used.
+        # 复生祖师在使用证书根之前被否决。
         assert not (outside / "lark-cli").exists()
         assert not (integrations / "lark-cli").exists()
-        # The hardening lock is anchored under the trusted base_dir, never the external target.
+        # 硬化锁被固定在信任的 base_dir 下，从不是外在目标。
         assert not (outside / ".lark-cli.hardening.lock").exists()
     finally:
         if integrations.exists():
@@ -2142,13 +2142,13 @@ def test_public_config_flow_rejects_ancestor_junction_before_credential_lock_wri
         text=True,
     )
     lock_file = outside / ".lark-cli.credentials.lock"
-    lock_file.write_bytes(b"")  # sentinel: detects a write to the old credential-lock path
+    lock_file.write_bytes(b"")  # 发送器: 检测到旧的证书- 锁路的写法
     try:
         with pytest.raises(ValueError, match="reparse"):
             lark_cli.start_lark_config("alice")
-        # The junction ancestor was rejected before the credential root was used, and the
-        # credential-operation lock never opened the external lock file (opening an empty
-        # a+b file under the old path would have written a b"\0" byte).
+        # 相接的祖先在使用证书根之前被否决了，而证书
+        # 操作锁从未打开外部锁文件(在旧路径下打开一
+        # 个空的a+b文件会写出一个"\0"字节).
         assert not (outside / "lark-cli").exists()
         assert lock_file.read_bytes() == b""
     finally:
@@ -2211,9 +2211,9 @@ def test_windows_credential_tree_swap_blocked_by_exclusive_parent(monkeypatch, t
         assert (outside / "foreign-secret").read_text(encoding="utf-8") == "secret"
         assert not any(str(outside) in p for p in hardened), "walker must never harden the external target"
     finally:
-        # Decide from the recorded swap outcome — ``Path.is_symlink()`` is unreliable
-        # for NTFS junctions, so do not re-derive it here. If the swap succeeded,
-        # ``nested`` is a junction pointing outside; remove only the junction itself.
+        # 从记录的互换结果中决定—— ``Path.is_symlink()``
+        # 对于 NTFS 相接点是不可靠的，所以不要在这里重新划分。 如
+        # 果互换成功， ``nested`` 是外接相接点。只去掉相接点本身。
         if swapped and swapped[0] == "swapped":
             if nested.exists():
                 os.rmdir(nested)
@@ -2252,8 +2252,8 @@ def test_windows_credential_tree_rejects_hard_linked_file(monkeypatch, tmp_path)
         assert _windows_acl_sids(victim) == before_sids
         assert _windows_acl_owner_sid(victim) == before_owner
     finally:
-        # Remove only the hard link (not the victim) so pytest's recursive temp
-        # cleanup does not hit a WinError on the shared file object.
+        # 只去掉硬链接(而不是被害者),所以pytest的递归性
+        # 临时清理不会在共享文件对象上击中 a WinError.
         if planted.exists():
             planted.unlink()
 
@@ -2282,7 +2282,7 @@ def test_windows_credential_tree_exclusive_parent_no_propagation(monkeypatch, tm
         share=lark_cli._WINDOWS_EXCLUSIVE_SHARE,
     )
     try:
-        # Exclusive handle: applying an inheritable OI|CI DACL must NOT rewrite the child.
+        # 独有的手柄:采用可继承的 OI - CI DACL 必须 NOT 重写孩子。
         handle.set_security(owner_sid, inheritable_full=True)
     finally:
         handle.close()
@@ -2372,7 +2372,7 @@ def test_windows_credential_walker_iterative_handles_deep_tree() -> None:
         def __exit__(self, *_exc):
             return False
 
-    # Must not raise RecursionError even though the chain is far deeper than the default limit.
+    # 不得加高 RecursionError,即使链子比默认限制要深得多。
     lark_cli._walk_and_harden_windows_handle(Path("root"), _DeepHandle(Path("root"), depth), "S-1-5-21-1", Path("root"))
 
 
@@ -2411,7 +2411,7 @@ def test_concurrent_ensure_serialized_by_hardening_lock(monkeypatch, tmp_path) -
     assert started.wait(timeout=10), "thread A did not reach the root hardening step"
     thread_b = threading.Thread(target=_worker)
     thread_b.start()
-    time.sleep(0.2)  # give thread B a chance to race for the exclusive root
+    time.sleep(0.2)  # 给会话B种独家竞争的机会
     release.set()
     thread_a.join(timeout=20)
     thread_b.join(timeout=20)
@@ -2430,7 +2430,7 @@ def test_lark_cli_env_rejects_symlinks_in_credential_tree(monkeypatch, tmp_path)
     except (NotImplementedError, OSError) as exc:
         pytest.skip(f"symlinks are not available: {exc}")
 
-    # POSIX reports a symlink; the Windows walker reports a reparse point.
+    # POSIX 报告一个同义链接;Windows行走者报告一个回放点。
     expected_error = "reparse" if os.name == "nt" else "symlink"
     with pytest.raises(ValueError, match=expected_error):
         lark_cli.lark_cli_env_overlay("alice")
@@ -2458,7 +2458,7 @@ def test_ensure_posix_rejects_symlink_root_before_creating_children(monkeypatch,
     with pytest.raises(ValueError, match="symlink"):
         lark_cli.ensure_lark_cli_credential_tree("alice")
 
-    # The root symlink must have been rejected before any child was created inside it.
+    # 根相联的连锁一定在它内部任何孩子被创造之前就被拒绝了
     assert not (outside / "config").exists()
     assert not (outside / "data").exists()
 
@@ -2478,7 +2478,7 @@ def test_save_lark_app_config_rehardens_files_written_by_cli(monkeypatch, tmp_pa
         config_file = Path(env["LARKSUITE_CLI_CONFIG_DIR"]) / "config.json"
         config_file.write_text('{"appSecret":"secret"}', encoding="utf-8")
         if os.name != "nt":
-            config_file.chmod(0o644)  # simulate a permissive CLI-written file
+            config_file.chmod(0o644)  # 模拟允许性 CLI - 写入文件
 
     monkeypatch.setattr(lark_cli, "_run_lark_config_init", _run_init)
 
@@ -2536,17 +2536,17 @@ def test_lark_cli_json_rehardens_auth_files_written_by_cli(monkeypatch, tmp_path
     orig_ensure = lark_cli.ensure_lark_cli_credential_tree
 
     def _spy_ensure(user_id, *, paths=None):
-        # Record-only: this is an orchestration contract (the CLI writes files then
-        # re-hardens). On POSIX run the real walker so the tightened mode is observable;
-        # on Windows the native ACL regressions cover the real behavior (and the identity
-        # probe must not be intercepted by the CLI subprocess fake).
+        # 仅记录: 这是一份管弦乐合同 CLI 写文件然后重新加固。
+        # 在 POSIX 上运行真正的行走器， 从而收紧模式是可观察的;
+        # 原生 ACL 回归覆盖真实行为(身份
+        # 探头不能被 CLI 子进程假截取).
         rehardened.append(user_id)
         if os.name != "nt":
             return orig_ensure(user_id, paths=paths)
 
     monkeypatch.setattr(lark_cli, "ensure_lark_cli_credential_tree", _spy_ensure)
-    # The env is built without the credential subsystem so the identity probe
-    # (whoami) does not get intercepted by the CLI subprocess fake.
+    # 嵌入器是没有证书子系统的而建造的，因此身份探针
+    # (whoami)不会被 CLI 子进程假截取。
     monkeypatch.setattr(
         lark_cli,
         "lark_cli_env",
@@ -2561,7 +2561,7 @@ def test_lark_cli_json_rehardens_auth_files_written_by_cli(monkeypatch, tmp_path
         token_file.parent.mkdir(parents=True, exist_ok=True)
         token_file.write_text('{"token":"secret"}', encoding="utf-8")
         if os.name != "nt":
-            token_file.chmod(0o644)  # simulate a permissive CLI-written file
+            token_file.chmod(0o644)  # 模拟允许性 CLI - 写入文件
         return subprocess.CompletedProcess(args=args, returncode=0, stdout="{}", stderr="")
 
     monkeypatch.setattr(lark_cli.subprocess, "run", _run)
@@ -2604,8 +2604,8 @@ def test_lark_auth_probe_distinguishes_local_configuration_from_live_verificatio
         "read_lark_app_config",
         lambda _user_id: {"configured": True, "app_id": "cli_app", "brand": "feishu"},
     )
-    # Build env without the credential subsystem so the identity probe (whoami)
-    # does not get intercepted by the CLI subprocess fake.
+    # 构建没有证书子系统的嵌入，所以身份探针(
+    # whoami)不会被 CLI 子进程假截取。
     monkeypatch.setattr(
         lark_cli,
         "lark_cli_env",
@@ -2717,19 +2717,19 @@ def test_complete_lark_auth_captures_status_under_lock_and_probes_runtime_after(
                 lock_exits["count"] += 1
                 first_unlock.set()
                 if lock_exits["count"] == 2:
-                    # Model another tab switching credentials after the
-                    # request captures its post-completion snapshot.
+                    # 在请求获取完成后快照后，
+                    # 模拟另一个分页切换凭据。
                     credential_state["app_id"] = "next-app"
                     credential_state["auth"] = lark_cli.LarkAuthProbe(status="not_authorized", user=None)
             credential_mutex.release()
 
     class _LoginProcess:
-        pid = None  # Markers treat a missing CLI pid as owned by this process.
+        pid = None  # 标记将缺失 CLI 的pid视为属于此过程所拥有。
 
         def communicate(self, timeout=None):
-            # The login runs outside the credential lock: it starts once the
-            # spawn lock is released, and its credential write lands before the
-            # completion snapshot re-acquires the lock.
+            # 登录运行在证书锁外:一旦产卵
+            # 锁被放出，它就会从证书写出
+            # 地开始，完成快照再取回了锁。
             assert first_unlock.wait(timeout=5)
             credential_state["app_id"] = "completed-app"
             credential_state["auth"] = lark_cli.LarkAuthProbe(status="authenticated", user="Alice", verified=True)
@@ -2831,7 +2831,7 @@ def test_complete_lark_auth_status_ignores_credential_changes_during_runtime_pro
     runtime_probes: list[bool] = []
 
     def _runtime_probe(_config, *, probe):
-        # A concurrent app switch clears these tokens while the runtime probe runs.
+        # 一台同时相接的应用开关在运行时探测器运行时清除了这些指使。
         credential_state["app"] = {"configured": True, "app_id": "racer-app", "brand": "feishu"}
         credential_state["auth"] = lark_cli.LarkAuthProbe(status="not_authorized", message="tokens cleared")
         runtime_probes.append(probe)
@@ -2867,7 +2867,7 @@ def test_complete_lark_config_captures_status_under_lock_and_probes_runtime_afte
 
         def __exit__(self, *_args):
             lock_state["active"] = False
-            # Model another tab switching credentials as soon as this operation unlocks.
+            # 模式化另一个分页切换凭据，一旦这一操作解锁。
             credential_state["app_id"] = "next-app"
             credential_state["auth"] = lark_cli.LarkAuthProbe(status="not_authorized", user=None)
 
@@ -2954,7 +2954,7 @@ def test_set_lark_app_credentials_captures_status_under_lock_and_probes_runtime_
 
         def __exit__(self, *_args):
             lock_state["active"] = False
-            # Model another tab switching credentials as soon as this operation unlocks.
+            # 模式化另一个分页切换凭据，一旦这一操作解锁。
             credential_state["app_id"] = "racer-app"
             credential_state["auth"] = lark_cli.LarkAuthProbe(status="authenticated", user="Racer")
 
@@ -3063,8 +3063,8 @@ def test_complete_lark_auth_accepts_short_automatic_poll_timeout(monkeypatch, tm
     )
 
     assert result.success is True
-    # The short poll budget only bounds the caller's wait: the shared login
-    # process is spawned once and is never terminated by the wait.
+    # 短民意调查预算只限定了呼叫者的等待:共
+    # 享登录过程一次被产出，从未被等待所终止。
     assert len(spawned) == 1
     assert spawned[0].killed is False
 
@@ -3428,7 +3428,7 @@ def test_lark_status_redacts_host_paths_for_non_admin(monkeypatch, tmp_path):
 
     assert body["install_path"] == ""
     assert body["cli"]["path"] is None
-    # Non-sensitive fields are still reported.
+    # 仍然有关于非敏感字段的报告。
     assert body["installed"] is True
     assert body["cli"]["version"] == "1.0.65"
 

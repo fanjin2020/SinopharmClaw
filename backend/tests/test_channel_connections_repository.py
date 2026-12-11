@@ -125,8 +125,8 @@ class TestChannelConnectionRepository:
 
     @pytest.mark.anyio
     async def test_active_identity_unique_index_rejects_second_connected_owner(self, repo):
-        # The single-active-owner invariant must be enforced by the database, not
-        # only by the app-level revoke step (which can race under READ COMMITTED).
+        # 单活性所有者无变体必须被数据库强制实施，而不只是应用级吊销
+        # 步骤(它可以按照 READ COMMITTED 进行比赛).
         from sqlalchemy.exc import IntegrityError
 
         await repo.upsert_connection(
@@ -153,8 +153,8 @@ class TestChannelConnectionRepository:
 
     @pytest.mark.anyio
     async def test_active_identity_unique_index_allows_revoked_rows(self, repo):
-        # A revoked row must not occupy the active-identity slot, so a fresh
-        # connected bind for the same identity is allowed afterwards.
+        # 被撤销的行不得占用活性识别槽，因
+        # 此之后允许为同一身份重新连接绑定。
         first = await repo.upsert_connection(
             owner_user_id="alice",
             provider="slack",
@@ -382,8 +382,8 @@ class TestChannelConnectionRepository:
         assert await repo.count_oauth_states(owner_user_id="alice", provider="slack", active_only=True, now=now) == 1
         assert await repo.delete_expired_oauth_states(now=now) == 1
         assert await repo.count_oauth_states(owner_user_id="alice", provider="slack") == 1
-        # Pin that the surviving row is the active one (an inverted expiry
-        # predicate would delete the active row, still return 1, and pass above).
+        # 平线表示幸存行为活行行行(倒行过期
+        # 上游会去掉活行行，仍回一行并上行).
         async with repo.session_factory() as session:
             survivors = (await session.execute(select(ChannelOAuthStateRow))).scalars().all()
         assert [row.state_hash for row in survivors] == [repo.hash_state("active-state")]
@@ -397,17 +397,17 @@ class TestChannelConnectionRepository:
             inserted = await repo.create_oauth_state_within_cap(owner_user_id="alice", provider="slack", state=f"code-{i}", expires_at=expires, max_pending=3, now=now)
             assert inserted is True
 
-        # Cap reached: the next issuance is rejected and nothing is inserted.
+        # 已到达 Cap: 下一张发售被拒绝， 并且没有插入任何内容。
         assert await repo.create_oauth_state_within_cap(owner_user_id="alice", provider="slack", state="code-over", expires_at=expires, max_pending=3, now=now) is False
         assert await repo.count_oauth_states(owner_user_id="alice", provider="slack", active_only=True, now=now) == 3
 
-        # Expired rows are pruned and free up capacity; a different owner is unaffected.
+        # 过期行被挤出并腾出容量。另一个所有者不受影响。
         assert await repo.create_oauth_state_within_cap(owner_user_id="bob", provider="slack", state="bob-1", expires_at=expires, max_pending=3, now=now) is True
 
     @pytest.mark.anyio
     async def test_create_oauth_state_within_cap_ignores_expired_rows(self, repo):
         now = datetime.now(UTC)
-        # Three already-expired rows must not count against the cap.
+        # 三行已出已出不得相违入盖。
         for i in range(3):
             await repo.create_oauth_state(owner_user_id="alice", provider="slack", state=f"old-{i}", expires_at=now - timedelta(minutes=1))
 

@@ -82,8 +82,8 @@ from deerflow.workspace_changes import get_workspace_changes_response
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/threads", tags=["runs"])
 REGENERATE_HISTORY_SCAN_LIMIT = 200
-# Doubled to keep ~200 effective checkpoints when duration-only checkpoints
-# (one per successful run in steady state) consume roughly half of history.
+# 双倍保留~200有效检查点，当持续时间仅为检查点(每
+# 一次运行成功一次，处于平稳状态)消耗了大约一半的历史。
 REGENERATE_HISTORY_RAW_SCAN_LIMIT = REGENERATE_HISTORY_SCAN_LIMIT * 2
 THREAD_MESSAGE_PAGE_SCAN_BATCH = 201
 _artifact_archive_slots = asyncio.Semaphore(4)
@@ -173,8 +173,8 @@ def compute_run_durations(runs) -> dict[str, int]:
             try:
                 created = datetime.fromisoformat(r.created_at.replace("Z", "+00:00"))
                 updated = datetime.fromisoformat(r.updated_at.replace("Z", "+00:00"))
-                # Note: updated_at - created_at represents the row's total lifetime,
-                # which can slightly overshoot the actual AI turn end if the row is mutated later.
+                # 注: updated_at - created_at 代表行
+                # 总寿命，如果行后变异，可以略微过量地射出实际 AI 转会结束。
                 durations[r.run_id] = int((updated - created).total_seconds())
             except Exception:
                 logger.warning("Failed to parse timestamps for run %s", r.run_id, exc_info=True)
@@ -217,7 +217,7 @@ def stamp_turn_duration_on_last_ai(messages, run_durations: dict[str, int]) -> N
 
 
 # ---------------------------------------------------------------------------
-# Request / response models
+# 请求/响应模式
 # ---------------------------------------------------------------------------
 
 
@@ -312,7 +312,7 @@ class ThreadTokenUsageResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -361,7 +361,7 @@ def _compute_retry_after(lease_expires_at: str | None, grace_seconds: int) -> in
 
 async def _raise_lease_valid_elsewhere(
     run_id: str,
-    run_mgr,  # RunManager (avoid import for testability)
+    run_mgr,  # RunManager (避免导入以检验)
     record: RunRecord,
 ) -> None:
     """Re-fetch the lease and raise HTTP 409 + Retry-After.
@@ -388,9 +388,9 @@ def _record_to_response(record: RunRecord) -> RunResponse:
     kwargs = dict(record.kwargs or {})
     legacy_idempotency_request = kwargs.pop(_LEGACY_IDEMPOTENCY_REQUEST_KEY, None)
     if isinstance(legacy_idempotency_request, dict) and legacy_idempotency_request.get("kind") == "resume":
-        # Readers may outlive rows written by the pre-0034 rolling-upgrade
-        # fence. Keep its private digest and synthetic input out of every
-        # public run response; new writers use the dedicated ORM column.
+        # 读者可能比0034前滚动升级围栏所写的行长。
+        # 保留其私人摘要和合成输入， 避免在每次公共
+        # 运行响应中出现。 新作者使用专用栏 ORM。
         kwargs["input"] = None
     if "config" in kwargs:
         kwargs["config"] = redact_config_secrets(kwargs["config"])
@@ -525,9 +525,9 @@ def _clean_human_message_for_regenerate(message: Any) -> dict[str, Any]:
     additional_kwargs = _message_additional_kwargs(message)
     content = get_original_user_content_text(_message_content(message), additional_kwargs)
     additional_kwargs.pop(ORIGINAL_USER_CONTENT_KEY, None)
-    # A validated card answer must remain hidden and keep its request
-    # correlation when it re-enters the graph. Other replayed user inputs are
-    # made visible just as before.
+    # 验证的卡答必须保持隐藏，并在重新输
+    # 入图表时保持其请求的相关性。其他
+    # 重播的用户输入会像以前一样被显示。
     is_hidden_human_input_response = additional_kwargs.get("hide_from_ui") is True and read_human_input_response(additional_kwargs) is not None
     if not is_hidden_human_input_response:
         additional_kwargs.pop("hide_from_ui", None)
@@ -537,11 +537,11 @@ def _clean_human_message_for_regenerate(message: Any) -> dict[str, Any]:
         "content": [{"type": "text", "text": content}],
         "additional_kwargs": additional_kwargs,
     }
-    # Replay the id the client originally sent. The dynamic-context reminder
-    # re-keys the first user message of a thread to `{id}__user`, and replaying
-    # that persisted id into a state that has no reminder yet makes the
-    # middleware treat the turn as already injected, silently dropping the date
-    # and memory block the original turn had.
+    # 重放客户端最初发送的ID. 动态- 康特提醒
+    # 重键 a 会话到 `{id}__user`
+    # 的第一个用户消息， 并重放坚持 id 的状态，
+    # 尚未提醒的状态使中间软件将转弯视为已经注
+    # 入， 默地放下了日期记忆并屏蔽了原来的转弯。
     message_id = strip_injected_user_message_id_suffix(_message_id(message))
     if message_id:
         clean_message["id"] = message_id
@@ -619,7 +619,7 @@ def _run_last_ai_matches_message(record: RunRecord, message: Any) -> bool:
     target_text = _message_text(message)
     if not target_text:
         return False
-    # Match both historical raw summaries and newer visible-answer summaries.
+    # 匹配历史生动摘要和较新的可见解析。
     return any(last_ai_message == text[: len(last_ai_message)] for text in (target_text.strip(), strip_leading_think_blocks(target_text)))
 
 
@@ -680,8 +680,8 @@ async def _find_base_checkpoint_before_human(
                 max_depth=REGENERATE_HISTORY_RAW_SCAN_LIMIT,
             )
         except CheckpointParentMissingError:
-            # Old checkpoints and imported histories may not have parent links.
-            # Preserve the bounded chronological fallback for those records.
+            # 旧的检查点和被导入的历史可能没有父链接。
+            # 保留这些记录的限定时间顺序回退。
             logger.debug(
                 "Could not resolve parent lineage for regenerate thread %s; falling back to history scan",
                 sanitize_log_param(thread_id),
@@ -742,8 +742,8 @@ async def _require_successful_source_run(thread_id: str, run_id: str, request: R
     user_id = await _run_scope_user_id(request, thread_id)
     record = await run_mgr.get(run_id, user_id=user_id)
     if record is None:
-        # The run-event journal is the authoritative lookup above. This fallback
-        # only covers recent in-memory/store hydration gaps for the latest turn.
+        # 运行事件日记是上面的权威检索。 这回退
+        # 只覆盖最近轮回的内存/ 仓库水分缺口。
         records = await run_mgr.list_by_thread(thread_id, user_id=user_id, limit=20)
         record = next((candidate for candidate in records if getattr(candidate, "run_id", None) == run_id), None)
     if record is None:
@@ -797,9 +797,9 @@ async def _prepare_regenerate_payload(thread_id: str, message_id: str, request: 
     messages = _checkpoint_messages(latest_checkpoint)
     target_index = next((i for i, message in enumerate(messages) if _message_id(message) == message_id), None)
     if target_index is None:
-        # A response interrupted during an LLM call can be visible in the live
-        # stream without ever reaching a checkpoint. The server-stamped run ID
-        # on the latest user message is the durable link to that partial turn.
+        # 在 LLM 呼叫中中断的响应可以在直播流中被
+        # 看到，而从未达到检查点。 最新用户信息上由服务
+        # 器标注的运行 ID 是该部分转弯的持久链接。
         previous_human = next(
             (message for message in reversed(messages) if _is_regenerate_human_message(message)),
             None,
@@ -852,10 +852,10 @@ async def _prepare_regenerate_payload(thread_id: str, message_id: str, request: 
     latest_values = latest_checkpoint.values if isinstance(latest_checkpoint.values, dict) else {}
     latest_title = latest_values.get("title")
     if isinstance(latest_title, str) and latest_title:
-        # Regenerate resumes from the checkpoint before the target human turn.
-        # That checkpoint can predate a manual rename, so replay the current
-        # title as graph input instead of letting checkpoint rollback restore
-        # the older automatically generated title (#4457).
+        # 转基因从目标人转弯前的检查点恢复。
+        # 即检查点可以提前手动重命名，因此重放当
+        # 前标题作为图输入，而不是放出检查点回滚
+        # 来恢复更古老的自动生成标题#4457.
         regenerate_input["title"] = latest_title
     return RegeneratePrepareResponse(
         input=regenerate_input,
@@ -913,8 +913,8 @@ async def _prepare_edit_regenerate_payload(
     replacement_human_message_id = str(uuid.uuid4())
     source_metadata = getattr(source_record, "metadata", None) or {}
     existing_group_id = source_metadata.get("edit_version_group_id") if isinstance(source_metadata, dict) else None
-    # Reserved for future edit-chain grouping across repeated edits of the same
-    # original prompt; current visibility still keys off regenerate_from_run_id.
+    # 保留用于未来编辑链分组， 重复编辑相同的原始提示。 当前可
+    # 见度仍然关闭 regenerate_from_run_id。
     edit_version_group_id = existing_group_id if isinstance(existing_group_id, str) and existing_group_id else source_human_id
     metadata = {
         "replay_kind": "edit",
@@ -938,12 +938,12 @@ async def _prepare_edit_regenerate_payload(
     latest_values = latest_checkpoint.values if isinstance(latest_checkpoint.values, dict) else {}
     latest_title = latest_values.get("title")
     if _has_title(base_values) and isinstance(latest_title, str) and latest_title:
-        # The replay base can predate a manual rename, so replay the current
-        # title rather than letting checkpoint rollback restore the older one
-        # (#4457, the same rollback regenerate already guards against). An
-        # untitled base is deliberately left alone: it belongs to a thread the
-        # title middleware has not named yet, and pinning the current title
-        # there would keep a name generated from the prompt this edit replaced.
+        # 重播基础可以先于手动重取名，所以重放
+        # 当前标题而不是让检查点回滚恢复旧标题#
+        # 4457,同样的回滚再生已经对着卫士
+        # 了。 无标题基础被故意留下:属于会话标
+        # 题中件尚未命名，并给当前标题定了名。
+        # 将保留此编辑替换的提示所产生的名称。
         edit_input["title"] = latest_title
     return EditRegeneratePrepareResponse(
         input=edit_input,
@@ -1023,11 +1023,11 @@ async def stream_run(
         idempotency_key=_scope_http_run_idempotency_key(request, thread_id, idempotency_key),
     )
 
-    # Same shape join already rejects: a reused store-only handle on a
-    # process-local bridge has no owner stream. Subscribing would create an
-    # empty log and wait forever. Terminal reuse still goes through
-    # sse_consumer with emit_gap_on_missing_stream so a missing stream emits
-    # gap rather than a bare end. First-time creates keep the default `end`.
+    # 相同的形状加入已拒绝 : 进程本地桥上一个再利用的只存储
+    # 的控件没有所有者流。 订阅将创建空日志并永远等待。 终端
+    # 再利用仍然通过。 sse_consumer 与
+    # emit_gap_on_missing_stream 因此缺少了流
+    # 出缺口而不是空端。第一次创建时会保留默认值 `end`.
     if record.store_only and not bridge.supports_cross_process and record.status in (RunStatus.pending, RunStatus.running):
         raise HTTPException(
             status_code=409,
@@ -1043,9 +1043,9 @@ async def stream_run(
             emit_gap_on_missing_stream=record.idempotency_reused,
         ),
         media_type="text/event-stream",
-        # LangGraph Platform includes run metadata in Content-Location.
-        # The SDK uses a greedy regex to extract the run id from this path,
-        # so it must point at the canonical run resource without extra suffixes.
+        # LangGraph 平台包括运行元数据内容-定位。
+        # 电话 SDK 使用贪婪的regex从这条路径中取出
+        # 运行的ID,因此它必须指向犬跑资源而无需额外的后缀。
         headers=sse_response_headers(content_location=f"/api/threads/{thread_id}/runs/{record.run_id}"),
     )
 
@@ -1072,14 +1072,14 @@ async def wait_run(
         request,
         idempotency_key=_scope_http_run_idempotency_key(request, thread_id, idempotency_key),
     )
-    # Capture before waiting: create_or_reject mutates the shared cached
-    # record's idempotency_reused flag, so an overlapping retry must not
-    # change this request's checkpoint-vs-status decision.
+    # 等待前抓取: create_or_reject 变换了共
+    # 享缓存记录的旗 idempotency_reused,
+    # 所以重叠的重试不得改变这个请求的检查站-vs-状态决定。
     reused = bool(getattr(record, "idempotency_reused", False))
 
-    # Reused/hydrated records have no local task. Wait on the bridge when this
-    # worker can observe it; otherwise return durable status rather than
-    # serializing whatever checkpoint happens to exist.
+    # 重新使用/水分记录没有本地任务。 当这名工人
+    # 能够观察时， 等待桥上。 否则， 返回永久
+    # 状态， 而不是将偶然存在的检查点进行序列化。
     if getattr(record, "store_only", False) and not getattr(bridge, "supports_cross_process", False):
         record = await _refresh_store_backed_run(run_mgr, record)
         return serialize_wait_run_status(record)
@@ -1092,12 +1092,12 @@ async def wait_run(
     if completed:
         record = await _refresh_store_backed_run(run_mgr, record)
         if record.status == RunStatus.error:
-            # A failure before the first checkpoint leaves an earlier answer at
-            # the thread head. Return this run's error, never that old state.
+            # 第一次检查点之前的失败留下了更早的答案会话头
+            # 部。返回这次运行的错误，永远不要回到旧状态。
             return serialize_wait_run_status(record)
 
-    # Idempotent reuse is not bound to a run-specific checkpoint id. The latest
-    # thread head may be a later run, so do not claim it as this run's result.
+    # 幂等再利用不拘一跑特有检查点id. 最新会
+    # 话头可能为后跑，所以不要声称这是跑的结果。
     if completed and not reused:
         try:
             accessor, config = await abuild_checkpoint_state_accessor(
@@ -1166,17 +1166,17 @@ async def _run_scope_user_id(request: Request, thread_id: str) -> str | None:
     / ``list_by_run_ids`` order deterministically (latest wins, ``feedback_id``
     breaks ties) to keep that well-defined.
     """
-    # Tolerate state-less request stand-ins used by focused unit tests.
+    # 集中单位测试使用的无状态申请对台。
     state = getattr(request, "state", None)
     user = getattr(state, "user", None)
     if getattr(user, "system_role", None) != INTERNAL_SYSTEM_ROLE:
         return await get_current_user(request)
     if await _thread_ownership_established(request, thread_id):
         return None
-    # Missing or NULL-owner meta row: ownership was never established, so the
-    # isolation boundary is the acting owner's raw stamp (the exact value
-    # start_run writes) — or, without an owner header, the synthetic
-    # "default" identity, which only matches legacy default-stamped rows.
+    # 缺少或 NULL - 拥有者元行:所有权从未建立，
+    # 因此隔离边界是代理拥有者的活口印章(确切值
+    # start_run 写作)——或者，没有拥有者头目，
+    # 合成"默认"身份，这只匹配了遗留的默认被标记行。
     owner = get_trusted_internal_owner_user_id(request)
     if owner is not None:
         return owner
@@ -1304,8 +1304,8 @@ async def cancel_run(
 
     outcome = await run_mgr.cancel(run_id, action=action)
 
-    # Success paths — the run was cancelled locally, durably requested from
-    # a live owner, or taken over from a dead worker.
+    # 成功路径——跑步被当地取消，长期要求
+    # 现场业主，或者从死去的工人手中接任。
     if outcome in (
         CancelOutcome.cancelled,
         CancelOutcome.requested,
@@ -1333,7 +1333,7 @@ async def cancel_run(
     if outcome == CancelOutcome.lease_valid_elsewhere:
         await _raise_lease_valid_elsewhere(run_id, run_mgr, record)
 
-    # not_cancellable, not_active_locally, unknown
+    # not_cancellable, not_active_locally, 不详。
     raise HTTPException(status_code=409, detail=_cancel_conflict_detail(run_id, record))
 
 
@@ -1351,8 +1351,8 @@ async def join_run(thread_id: ThreadId, run_id: str, request: Request) -> Stream
         raise HTTPException(status_code=409, detail=f"Run {run_id} is not active on this worker and cannot be streamed")
 
     return StreamingResponse(
-        # Joins are read-only observation: the creator's cancel-on-disconnect
-        # policy must not fire because an observer closed their connection.
+        # join是只读观察:由于一个观察者关闭了他
+        # 们的连接，所以创作者的取消接通政策不能开火。
         sse_consumer(bridge, record, request, run_mgr, apply_on_disconnect=False),
         media_type="text/event-stream",
         headers=sse_response_headers(),
@@ -1364,9 +1364,9 @@ def _reject_get_stream_action(
 ) -> None:
     """Keep the GET join read-only before thread ownership or run lookup."""
     if action is not None:
-        # SameSite=Lax still sends the session cookie on a cross-site top-level
-        # safe navigation. Reject the state-changing action before the endpoint
-        # wrapper performs its thread ownership lookup.
+        # SameSite =Lax仍然发送会话
+        # cookie进行跨站点顶级安全导航。 拒绝在端
+        # 点包件完成所有者查询会话前进行状态变化动作。
         raise HTTPException(
             status_code=405,
             detail="`action` is only supported on POST requests",
@@ -1399,23 +1399,23 @@ async def _stream_existing_run(
     if record.store_only and action is None and not bridge.supports_cross_process:
         raise HTTPException(status_code=409, detail=f"Run {run_id} is not active on this worker and cannot be streamed")
 
-    # Cancel if an action was requested (stop-button / interrupt flow)
+    # 如果请求动作( 停止按钮/ 中断流量) 取消
     if action is not None:
         outcome = await run_mgr.cancel(run_id, action=action)
         if outcome == CancelOutcome.taken_over:
-            # The run was on another worker and is now marked ``error`` in the
-            # store.  There is no local stream to drain — return immediately so
-            # the client doesn't hang on an SSE subscription this worker can
-            # never serve.
+            # 跑步是另一工人身上的，现在店里标有
+            # ``error``. 当地没有溪流可以
+            # 排水——立即返回，这样客户就不会挂在
+            # SSE 订阅上，这名工人永远不能服务。
             return Response(status_code=202)
         if outcome not in (CancelOutcome.cancelled, CancelOutcome.requested):
             if outcome == CancelOutcome.lease_valid_elsewhere:
                 await _raise_lease_valid_elsewhere(run_id, run_mgr, record)
             raise HTTPException(status_code=409, detail=_cancel_conflict_detail(run_id, record))
         if outcome == CancelOutcome.requested and record.store_only and not bridge.supports_cross_process:
-            # The request is durable, but this bridge cannot observe the
-            # owner's stream. Returning 202 is safer than hanging forever on
-            # a process-local subscription.
+            # 请求是可持久地，但这座桥无法观察主人
+            # 的溪流。 Returning 202
+            # 比永远挂在进程-本地订阅上更安全。
             return Response(status_code=202)
         if wait and record.task is not None:
             try:
@@ -1433,20 +1433,20 @@ async def _stream_existing_run(
             return Response(status_code=204 if completed else 202)
 
     return StreamingResponse(
-        # Both methods of this handler are join surfaces: a POST carrying an
-        # action cancels explicitly above (already gated by
-        # require_cancel_permission_when_action), and an action-less join is
-        # read-only observation — the creator's cancel-on-disconnect policy
-        # must not fire because a joiner closed their connection.
+        # 这个处理器的两种方法都是结合表面: a POST,上
+        # 面明确载有一个动作取消(已经由
+        # require_cancel_permission_when_action
+        # 入门),一个无动作的结合是只读观察——创作者
+        # 取消接通的政策不能因为结合者关闭了他们的连接而开火。
         sse_consumer(bridge, record, request, run_mgr, apply_on_disconnect=False),
         media_type="text/event-stream",
         headers=sse_response_headers(),
     )
 
 
-# Register POST before GET to preserve the historical route precedence and
-# Allow header, while separate signatures keep cancel-only parameters off the
-# GET schema. The shared route name keeps generated operationIds stable.
+# 注册 POST 之前的 GET,以保留历史路线优先和允许标
+# 题，而单独的签名则保持了取消参数与 GET 计划相去甚远。
+# 共享路线名称保持生成 operationIds 的稳定。
 @router.post("/{thread_id}/runs/{run_id}/stream", response_model=None, name="stream_existing_run")
 @require_permission("runs", "read", owner_check=True)
 async def stream_existing_run(
@@ -1473,7 +1473,7 @@ async def join_existing_run_stream(thread_id: ThreadId, run_id: str, request: Re
 
 
 # ---------------------------------------------------------------------------
-# Messages / Events / Token usage endpoints
+# 信件/ 事件/ 托肯用法终点
 # ---------------------------------------------------------------------------
 
 
@@ -1487,10 +1487,10 @@ async def list_thread_messages(
     after_seq: int | None = Query(default=None, ge=1),
 ) -> list[dict]:
     """Return displayable messages for a thread (across all runs), with feedback attached."""
-    # Resolve the data-filter id once (None for internal callers on threads
-    # with established ownership — see `_run_scope_user_id`); it scopes the
-    # feedback query, the hidden-run lookup, the event-store scan and
-    # turn-duration injection.
+    # 一次解析数据过滤器 id (None 内部呼叫
+    # 员请按会话拥有既定所有权——见
+    # `_run_scope_user_id`;它能对反馈查询，隐藏
+    # 运行的查询，事件存储扫描和转弯注射进行范围测算。
     user_id = await _run_scope_user_id(request, thread_id)
     run_mgr = get_run_manager(request)
     hidden_run_ids = await _default_history_hidden_run_ids(run_mgr, thread_id, user_id=user_id)
@@ -1507,17 +1507,17 @@ async def list_thread_messages(
         batch_size=THREAD_MESSAGE_LEGACY_SCAN_BATCH,
     )
 
-    # Find the last AI message per run_id. AI messages are persisted by
-    # RunJournal with event_type "llm.ai.response" (see runtime/journal.py);
-    # the event store returns that value verbatim, so match on it here.
-    last_ai_per_run: dict[str, int] = {}  # run_id -> index in messages list
+    # 查找最后 AI 条消息，每条 run_id. AI 条信息由 RunJournal 与
+    # event_type " llm.ai.response " (见运行时间/ journal.py )坚持;
+    # 事件存储返回该值的逐字记录， 因此匹配此值。
+    last_ai_per_run: dict[str, int] = {}  # run_id - > 信件列表中的索引
     for i, msg in enumerate(messages):
         if msg.get("event_type") == "llm.ai.response":
             last_ai_per_run[msg["run_id"]] = i
 
-    # Attach feedback to the last AI message of each run. Only query when there
-    # is an AI message to attach it to — threads with no completed AI turn yet
-    # would otherwise pay for a grouped feedback lookup whose result is unused.
+    # 将反馈附加到每个运行的最后一个消息 AI 上。 只有当有
+    # 一个 AI 消息被附加到—— 会话没有完成 AI 时， 才
+    # 会进行查询， 否则会支付分组反馈查询， 其结果没有使用。
     feedback_map: dict[str, dict] = {}
     if last_ai_per_run:
         feedback_repo = get_feedback_repo(request)
@@ -1606,13 +1606,13 @@ async def _enrich_thread_message_page(
                     "comment": feedback.get("comment"),
                 }
 
-    # ``turn_duration`` is the run's wall-clock lifetime, not model thinking
-    # time — stamp it on the run's LAST visible AI message only so the UI does
-    # not repeat the same number on every intermediate AI message of a
-    # multi-step turn (#4152). The legacy ``GET /messages`` and ``/history``
-    # endpoints already use ``stamp_turn_duration_on_last_ai``; the page
-    # endpoint was inlining the equivalent loop but stamping every AI row,
-    # which #4163 fixed for the other paths and missed here.
+    # ``turn_duration`` 是跑道的墙上行走时间，不是模型思维时
+    # 间——在跑道上盖上可以看见的 LAST AI 消息，只好让 UI 在每道
+    # 中间 AI 重复多步转弯#4152的同名消息。 ) 后传
+    # ``GET /messages`` 和 ``/history`` 的终点已经使用
+    # ``stamp_turn_duration_on_last_ai``;页。
+    # 端点是内嵌等同回路，但每行 AI 都盖上印
+    # 章,#4163固定在其他路径上并错失在此。
     stamp_turn_duration_on_last_ai(data, run_durations)
     return data
 

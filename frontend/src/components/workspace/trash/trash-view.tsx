@@ -42,8 +42,8 @@ function errorToastMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-/** Remaining whole days of the retention window (spec §8.3); the effective
- * window comes from ``GET /api/projects/config`` — expired rows are swept
+/** 保留窗口剩下的整日( 第8.3段); 有效窗口来自
+ * ``GET /api/projects/config`` —— 过期行被扫走
  * server-side. */
 function retentionDaysLeft(trashedAt: string, retentionDays: number): number {
   const expiresAt = new Date(trashedAt).getTime() + retentionDays * 86_400_000;
@@ -51,9 +51,9 @@ function retentionDaysLeft(trashedAt: string, retentionDays: number): number {
 }
 
 /**
- * Trash view (spec §9): trashed shelf documents with their origin project
- * and remaining retention, per-entry Restore / Delete-permanently behind an
- * irreversible confirmation, and "Empty trash" with its own confirmation.
+ * 垃圾视图(spec §9):被废弃的有原产地项目
+ * 并保留下来的货架文件，每入地恢复/删除-永久地在不
+ * 可逆确认后，并用自己的确认"Empty 垃圾".
  */
 export function TrashView() {
   const { t } = useI18n();
@@ -249,8 +249,8 @@ function TrashDocumentRow({
 }) {
   const { t } = useI18n();
   const restoreDocument = useRestoreDocument();
-  // Set when a targetless restore 404s: the origin project is gone or
-  // archived, so the row offers the active-project picker (§8.2, §11).
+  // 设定一个没有目标恢复404s时:原生项目已消失或存档，
+  // 因此行会提供活动项目取取取器(§8.2,§11).
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const restore = (projectId?: string) => {
@@ -267,7 +267,7 @@ function TrashDocumentRow({
         },
         onError: (error) => {
           if (error instanceof RestoreConflictError) {
-            // 409 content_missing: the bytes are gone; the row stays.
+            // 409 content_missing:字节已去。行会留。
             toast.error(t.trash.restoreConflict);
             return;
           }

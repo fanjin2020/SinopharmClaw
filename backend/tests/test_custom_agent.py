@@ -18,14 +18,14 @@ from deerflow.agents.memory.backends.deermem.deermem.core.paths import DEFAULT_A
 from deerflow.config.agents_api_config import AgentsApiConfig, get_agents_api_config, set_agents_api_config
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
 def test_reserved_memory_bucket_stays_outside_both_public_agent_patterns() -> None:
     assert GATEWAY_AGENT_NAME_PATTERN.fullmatch(DEFAULT_AGENT_BUCKET) is None
     assert DEERMEM_AGENT_NAME_PATTERN.fullmatch(DEFAULT_AGENT_BUCKET) is None
-    validate_agent_name(DEFAULT_AGENT_BUCKET)  # Internal storage sentinel remains usable.
+    validate_agent_name(DEFAULT_AGENT_BUCKET)  # 内部储存哨仍然可用。
 
 
 @pytest.mark.parametrize("name", ["reviewer\n", "reviewer \n"])
@@ -69,7 +69,7 @@ def _write_agent(base_dir: Path, name: str, config: dict, soul: str = "You are h
 
 
 # ===========================================================================
-# 1. Paths class – agent path methods
+# 1. 路径类 — 智能体路径方法
 # ===========================================================================
 
 
@@ -99,7 +99,7 @@ class TestPaths:
 
 
 # ===========================================================================
-# 2. AgentConfig – Pydantic parsing
+# 2. AgentConfig - Pydantic 解析
 # ===========================================================================
 
 
@@ -163,7 +163,7 @@ class TestLoadAgentConfig:
                 load_agent_config("nonexistent-agent")
 
     def test_load_missing_config_yaml_raises(self, tmp_path):
-        # Create directory without config.yaml
+        # 创建目录无需 config.yaml
         (tmp_path / "agents" / "broken-agent").mkdir(parents=True)
 
         with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
@@ -235,7 +235,7 @@ class TestLoadAgentConfig:
 
 
 # ===========================================================================
-# 3b. resolve_agent_dir — memory-only directory fallback (#3390)
+# 3b. resolve_agent_dir -只记名目录回退 #3390.
 # ===========================================================================
 
 
@@ -252,13 +252,13 @@ class TestResolveAgentDirMemoryOnlyFallback:
         """User dir has memory.json but no config.yaml → use legacy dir."""
         from deerflow.config.agents_config import resolve_agent_dir
 
-        # Legacy agent with full config
+        # 带有完整配置的遗产智能体
         legacy_dir = tmp_path / "agents" / "my-agent"
         legacy_dir.mkdir(parents=True)
         (legacy_dir / "config.yaml").write_text("name: my-agent\n", encoding="utf-8")
         (legacy_dir / "SOUL.md").write_text("legacy soul", encoding="utf-8")
 
-        # User dir created by memory write — no config.yaml
+        # 由记忆写入 —— 号 config.yaml 创建的用户目录
         user_dir = tmp_path / "users" / "u1" / "agents" / "my-agent"
         user_dir.mkdir(parents=True)
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
@@ -277,7 +277,7 @@ class TestResolveAgentDirMemoryOnlyFallback:
         legacy_dir.mkdir(parents=True)
         (legacy_dir / "config.yaml").write_text("name: my-agent\n", encoding="utf-8")
 
-        # User dir with full config (migrated)
+        # 用户目录， 包含完整配置( 已移出)
         user_dir = tmp_path / "users" / "u1" / "agents" / "my-agent"
         user_dir.mkdir(parents=True)
         (user_dir / "config.yaml").write_text("name: my-agent\nmodel: gpt-4\n", encoding="utf-8")
@@ -293,7 +293,7 @@ class TestResolveAgentDirMemoryOnlyFallback:
         config_dict = {"name": "my-agent", "description": "Legacy agent", "model": "deepseek-v3"}
         _write_agent(tmp_path, "my-agent", config_dict)
 
-        # Simulate memory write creating user dir without config
+        # 模拟记忆写入创建用户目录而不配置
         user_dir = tmp_path / "users" / "u1" / "agents" / "my-agent"
         user_dir.mkdir(parents=True)
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
@@ -360,7 +360,7 @@ class TestLoadAgentSoul:
         agent_dir = tmp_path / "agents" / "no-soul"
         agent_dir.mkdir(parents=True)
         (agent_dir / "config.yaml").write_text("name: no-soul\n")
-        # No SOUL.md created
+        # 编号 SOUL.md 已创建
 
         with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
             from deerflow.config.agents_config import AgentConfig, load_agent_soul
@@ -388,7 +388,7 @@ class TestLoadAgentSoul:
         """SOUL.md should load even when the agent dir has no config.yaml (#4135)."""
         agent_dir = tmp_path / "agents" / "soul-only"
         agent_dir.mkdir(parents=True)
-        # Deliberately no config.yaml – the agent is configured externally
+        # 故意编号 config.yaml -智能体是外部配置的
         (agent_dir / "SOUL.md").write_text("You are a brave agent.", encoding="utf-8")
 
         with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="default"):
@@ -407,12 +407,12 @@ class TestLoadAgentSoul:
         default (neither dir has config.yaml). The fallback then finds
         SOUL.md in the legacy directory.
         """
-        # Per-user dir: memory-only (no config.yaml, no SOUL.md)
+        # 用户目录:只包含内存(否 config.yaml,否 SOUL.md )
         user_dir = tmp_path / "users" / "test-user" / "agents" / "foo"
         user_dir.mkdir(parents=True)
         (user_dir / "memory.json").write_text("{}", encoding="utf-8")
 
-        # Legacy dir: has SOUL.md but no config.yaml
+        # 遗产目录:有 SOUL.md,但没有 config.yaml
         legacy_dir = tmp_path / "agents" / "foo"
         legacy_dir.mkdir(parents=True)
         (legacy_dir / "SOUL.md").write_text("You are a legacy agent.", encoding="utf-8")
@@ -432,17 +432,17 @@ class TestLoadAgentSoul:
         that simply has no SOUL.md returns None, preserving the
         "per-user entries fully shadow legacy entries" invariant.
         """
-        # Legacy dir: has SOUL.md
+        # 遗产目录: SOUL.md
         legacy_dir = tmp_path / "agents" / "foo"
         legacy_dir.mkdir(parents=True)
         (legacy_dir / "config.yaml").write_text("name: foo\n")
         (legacy_dir / "SOUL.md").write_text("You are a legacy agent.", encoding="utf-8")
 
-        # Per-user dir: has config.yaml (resolver returns this) but no SOUL.md
+        # 用户目录: 有 config.yaml ( 解回此) 但无 SOUL.md
         user_dir = tmp_path / "users" / "test-user" / "agents" / "foo"
         user_dir.mkdir(parents=True)
         (user_dir / "config.yaml").write_text("name: foo\n")
-        # No SOUL.md in per-user dir
+        # 以每用户目录表示的编号 SOUL.md
 
         with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)), patch("deerflow.config.agents_config.get_effective_user_id", return_value="test-user"):
             from deerflow.config.agents_config import load_agent_soul
@@ -480,9 +480,9 @@ class TestListCustomAgents:
         assert "agent-b" in names
 
     def test_skips_dirs_without_config_yaml(self, tmp_path):
-        # Valid agent
+        # 有效智能体
         _write_agent(tmp_path, "valid-agent", {"name": "valid-agent"})
-        # Invalid dir (no config.yaml)
+        # 无效的目录( 否 config.yaml )
         (tmp_path / "agents" / "invalid-dir").mkdir(parents=True)
 
         with patch("deerflow.config.agents_config.get_paths", return_value=_make_paths(tmp_path)):
@@ -494,7 +494,7 @@ class TestListCustomAgents:
         assert agents[0].name == "valid-agent"
 
     def test_skips_non_directory_entries(self, tmp_path):
-        # Create the agents dir with a file (not a dir)
+        # 创建文件( 不是目录) 的智能体 dir
         agents_dir = tmp_path / "agents"
         agents_dir.mkdir(parents=True)
         (agents_dir / "not-a-dir.txt").write_text("hello")
@@ -523,7 +523,7 @@ class TestListCustomAgents:
 
 
 # ===========================================================================
-# 7. Memory isolation: _get_memory_file_path
+# 7. 记忆隔离: _get_memory_file_path
 # ===========================================================================
 
 
@@ -562,16 +562,16 @@ class TestMemoryFilePath:
 
 
 # ===========================================================================
-# 8. Gateway API – Agents endpoints
+# 8. 网关 API - 智能体终点
 # ===========================================================================
 
 
-# Model names the agents API tests may send in a create/update payload. The
-# router validates `model` against the app config, so the fixture pins a stub
-# config exposing exactly these instead of leaving the assertion at the mercy
-# of whatever `config.yaml` happens to sit in the repo root: CI has none (the
-# validation is skipped and the request passes), a real dev checkout does (an
-# unlisted model name yields 422 and the test fails).
+# 模型名称智能体 API 测试可能发送到创建/更新中请求数
+# 据。路由器验证 `model` 对抗应用配置，所以测试夹
+# 具针插一个插图完全暴露这些而不是任由任何事物摆布
+# `config.yaml` 恰好坐在那个仓库根数 : CI 没
+# 有(验证被跳过，请求被通过),一个真正的虔诚的结账(一个
+# 未列出的模型名输出为422并测试失败).
 _KNOWN_TEST_MODELS = frozenset({"deepseek-v3"})
 
 
@@ -868,7 +868,7 @@ class TestAgentsAPI:
         payload = {"name": "my-agent", "soul": "test"}
         agent_client.post("/api/agents", json=payload)
 
-        # Second create should fail
+        # 第二出应失败
         response = agent_client.post("/api/agents", json=payload)
         assert response.status_code == 409
 
@@ -932,9 +932,9 @@ class TestAgentsAPI:
         Mirrors the same property the harness ``update_agent`` tool enforces
         via ``preserve_non_managed_fields``; both surfaces share the helper.
         """
-        # Create an agent through the API, then hand-author a github: block
-        # into its config.yaml — exactly the workflow an operator would
-        # follow when wiring a new repo binding.
+        # 通过 API 创建一个智能体，然后手写出一个
+        # github:块入到它的 config.yaml
+        # ——正是操作员在给新仓库装订时会遵循的工作流程。
         agent_client.post("/api/agents", json={"name": "github-agent", "description": "old desc", "soul": "p"})
 
         tmp_path: Path = agent_client._tmp_path  # type: ignore[attr-defined]
@@ -954,11 +954,11 @@ class TestAgentsAPI:
         config_data["memory_enabled"] = False
         config_file.write_text(yaml.safe_dump(config_data, sort_keys=False), encoding="utf-8")
 
-        # PATCH only the description.
+        # PATCH 只记述。
         response = agent_client.put("/api/agents/github-agent", json={"description": "new desc"})
         assert response.status_code == 200
 
-        # github: block must survive verbatim.
+        # 木头:块必须活下来。
         reloaded = yaml.safe_load(config_file.read_text())
         assert reloaded["description"] == "new desc"
         assert reloaded["memory_enabled"] is False
@@ -1009,7 +1009,7 @@ class TestAgentsAPI:
         response = agent_client.delete("/api/agents/del-me")
         assert response.status_code == 204
 
-        # Verify it's gone
+        # 检查它不见了
         response = agent_client.get("/api/agents/del-me")
         assert response.status_code == 404
 
@@ -1050,9 +1050,9 @@ class TestAgentsAPI:
     def test_create_persists_files_on_disk(self, agent_client, tmp_path):
         agent_client.post("/api/agents", json={"name": "disk-check", "soul": "disk soul"})
 
-        # tests/conftest.py installs an autouse fixture that sets the
-        # contextvar to "test-user-autouse", so the agent is persisted under
-        # users/test-user-autouse/agents/ rather than the legacy shared dir.
+        # tests/ conftest.py 安装了自動用测试夹具，将上下文var
+        # 设置为"test-user-autouse",因此智能体在用户
+        # /test-user-autouse/agents/下被持续使用，而不是遗留的共享目录。
         agent_dir = tmp_path / "users" / "test-user-autouse" / "agents" / "disk-check"
         assert agent_dir.exists()
         assert (agent_dir / "config.yaml").exists()
@@ -1080,7 +1080,7 @@ class TestAgentsAPI:
 
 
 # ===========================================================================
-# 9. Gateway API – User Profile endpoints
+# 9. 网关 API – 用户配置文件端点
 # ===========================================================================
 
 
@@ -1096,9 +1096,9 @@ class TestUserProfileAPI:
         assert response.status_code == 200
         assert response.json()["content"] == content
 
-        # File should be written to the caller's per-user bucket. The autouse
-        # _auto_user_context fixture in conftest.py sets user
-        # "test-user-autouse", so that is the effective id here.
+        # 文件应该写到呼叫者的每个用户桶。自动使用 _auto_user_context
+        # 测试夹具内 conftest.py 设置用户“
+        # test-user-autouse”,所以这里是有效的ID。
         user_md = tmp_path / "users" / "test-user-autouse" / "USER.md"
         assert user_md.exists()
         assert user_md.read_text(encoding="utf-8") == content
@@ -1115,8 +1115,8 @@ class TestUserProfileAPI:
 
         got = agent_client.get("/api/user-profile")
         assert got.status_code == 200
-        # Per-user file does not exist yet and the legacy global file is not
-        # consulted as a fallback.
+        # 用户文件尚不存在， 遗留的
+        # 全球文件没有作为回退查阅。
         assert got.json()["content"] is None
 
     def test_get_user_profile_after_put(self, agent_client):

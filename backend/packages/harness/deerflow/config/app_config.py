@@ -410,10 +410,10 @@ class AppConfig(BaseModel):
         ),
     )
 
-    # Name -> config lookup tables, (re)built after validation by
-    # ``_build_name_indexes``. They make ``get_model_config`` / ``get_tool_config``
+    # 名称 - > 配置搜索表， (在验证后由 ``_build_name_indexes`` 重建),
+    # 它们制作 ``get_model_config`` / ``get_tool_config``
     # / ``get_tool_group_config`` O(1) instead of an O(n) ``next(...)`` scan per
-    # call. Private attrs are excluded from serialization.
+    # 私人服务不包含在序列化中。
     _managed_model_names: set[str] = PrivateAttr(default_factory=set)
     _models_by_name: dict[str, ModelConfig] = PrivateAttr(default_factory=dict)
     _tools_by_name: dict[str, ToolConfig] = PrivateAttr(default_factory=dict)
@@ -501,22 +501,22 @@ class AppConfig(BaseModel):
         """
         config_data = yaml.safe_load(text) or {}
 
-        # Check config version before processing
+        # 处理前检查配置版本
         cls._check_config_version(config_data, resolved_path)
 
         config_data = cls.resolve_env_variables(config_data)
         cls._apply_database_defaults(config_data)
 
-        # Load circuit_breaker config if present
+        # 装入 circuit_breaker 配置( 如果有)
         if "circuit_breaker" in config_data:
             config_data["circuit_breaker"] = config_data["circuit_breaker"]
 
-        # Load extensions config separately (it's in a different file), while
-        # preserving any config.yaml-backed extension fields. config.yaml wins
-        # when it explicitly declares a field because those values are part of
-        # the main AppConfig hot-reload contract. The process-wide cache passes
-        # its revalidated ``get_extensions_config()`` instance in; a direct
-        # ``from_file`` call reads the file itself.
+        # 单独装入扩展配置( 它在不同的文件中), 同时保留任何
+        # config.yaml - 支持的扩展字段。 config.yaml
+        # 当它明确宣布一个字段时获胜， 因为这些值是主
+        # AppConfig 热重装合同的一部分。 全过程缓存通过重验证
+        # ``get_extensions_config()`` 实例。
+        # ``from_file`` 电话读取文件本身。
         yaml_extensions = config_data.get("extensions")
         extensions_config = ExtensionsConfig.from_file() if extensions is None else extensions
         extensions_data = extensions_config.model_dump(by_alias=True)
@@ -565,18 +565,18 @@ class AppConfig(BaseModel):
         load_acp_config_from_dict({name: agent.model_dump() for name, agent in acp_agents.items()})
 
         if previous_checkpointer_config != config.checkpointer:
-            # These runtime singletons derive their backend from checkpointer config.
-            # Keep imports local to avoid cycles: both providers import get_app_config.
+            # 这些运行时单子从检查点存储器配置中衍生出后端。
+            # 将进口保持局部，避免循环:既提供方进口 get_app_config.
             #
-            # The unified ``database`` section is intentionally NOT handled here.
-            # ``database`` is a restart-required field (reload_boundary.STARTUP_ONLY_FIELDS):
-            # ``init_engine_from_config()`` builds the ORM engine once at startup and
-            # never rebuilds it on a config.yaml edit. Resetting only the sync
-            # checkpointer/store singletons on a live ``database``/``postgres_schema``
-            # change would half-migrate the deployment -- new checkpoint/store tables
-            # would land in the new schema while ORM rows keep landing in the old one,
-            # with no error surfaced. Requiring the documented restart keeps the
-            # deployment self-consistent.
+            # 统一 ``database`` 部分是在这里有意处理的 NOT.
+            # ``database`` 是需要重启的球场 reload_boundary. STARTUP_ONLY_FIELDS:
+            # ``init_engine_from_config()`` 一次启动时
+            # 就建造了 ORM 引擎，并且从未在 config.yaml 编辑上重
+            # 建它。只重置同步检查器/存储单通的活版 ``database`` /
+            # ``postgres_schema`` 变化会使部署半幅相差-新的检
+            # 查站/存储台会降落在新的计划中，而 ORM 行则会继续降落在旧的一排,
+            # 显示没有出错。需要文件的重
+            # 新启动可以保持部署自相容性。
             from deerflow.runtime.checkpointer import reset_checkpointer
             from deerflow.runtime.store import reset_store
 
@@ -607,10 +607,10 @@ class AppConfig(BaseModel):
         except (TypeError, ValueError):
             user_version = 0
 
-        # Find config.example.yaml by searching config.yaml's directory and its parents
+        # 查找 config.example.yaml 搜索 config.yaml 目录及其父目录
         example_path = None
         search_dir = config_path.parent
-        for _ in range(5):  # search up to 5 levels
+        for _ in range(5):  # 搜索最高为5级
             candidate = search_dir / "config.example.yaml"
             if candidate.exists():
                 example_path = candidate
@@ -724,27 +724,27 @@ class AppConfig(BaseModel):
         return self._tool_groups_by_name.get(name)
 
 
-# Compatibility singleton layer for code paths that have not yet been
-# migrated to explicit ``AppConfig`` threading. New composition roots should
-# prefer constructing ``AppConfig`` once and passing it down directly.
-# Serialize cache revisions and their source pin across readers and writers.
+# 尚未迁移到清晰 ``AppConfig`` 的
+# 代码路径的兼容性单通层。 新组成根应该选择一次
+# 构建 ``AppConfig`` 并直接传递。
+# 将缓存修改及其源针串入读者和作家之间。
 _app_config_lock = threading.RLock()
 _app_config: AppConfig | None = None
 _app_config_path: Path | None = None
 _app_config_mtime: float | None = None
 _app_config_signature: _ConfigSignature | None = None
 _app_config_is_custom = False
-# The absolute explicit path the cached revision was loaded from, when
-# ``reload_app_config(config_path=...)`` chose a file that default resolution
-# would not. ``get_app_config()`` follows that file until ``reset_app_config()``,
-# ``set_app_config()``, or an argument-less reload; probing default resolution
-# instead would either flip the cache back to a sibling default or raise when
-# no ambient config exists (discarding the explicit load).
+# 缓存版本的绝对明确路径是从 ``reload_app_config(config_path=...)``
+# 中被装入的，当(98730)选择了一个默认解析度不会被安装的文
+# 件时。 ``get_app_config()`` 遵循了该文件直到
+# ``reset_app_config()``, ``set_app_config()``, 或者是无
+# 参数重装。 验证默认解析度会将缓存反转回到兄弟默认值， 或者在(98730) 时加高
+# 不存在环境配置( 丢弃明确负载)。
 _app_config_source: str | None = None
-# The ``get_extensions_config()`` instance the cached AppConfig's ``extensions``
-# snapshot was built from. That singleton is replaced only when the shared
-# ``extensions_config.json`` changes (or a writer reloads it), so identity is
-# the freshness signal for the snapshot.
+# 缓存的 ``get_extensions_config()`` 实例
+# AppConfig ``extensions`` shapt 是建自。
+# 单通只有在共享 ``extensions_config.json``
+# 改变(或作者重新加载) 时才被替换， 所以身份是shaptt的新鲜信号。
 _app_config_extensions_source: ExtensionsConfig | None = None
 _current_app_config: ContextVar[AppConfig | None] = ContextVar("deerflow_current_app_config", default=None)
 _current_app_config_stack: ContextVar[tuple[AppConfig | None, ...]] = ContextVar("deerflow_current_app_config_stack", default=())
@@ -866,15 +866,15 @@ def reload_app_config(config_path: str | None = None) -> AppConfig:
 
     with _app_config_lock:
         if config_path is None:
-            # Drop the pin before ambient resolve so a subsequent ``get_app_config``
-            # does not keep following a discarded explicit file. Failed ambient
-            # loads leave the cache content as-is but with no pin.
+            # 在环境解析前放下指针， 之后的 ``get_app_config``
+            # 将不会继续跟踪一个被丢弃的显性文件。
+            # 失败的环境负载会将缓存内容留在原地， 但没有指针。
             _app_config_source = None
         loaded = _load_and_cache_app_config(config_path)
-        # Record only after a successful load so a failed explicit reload keeps the
-        # prior pin (mirrors ``_extensions_config_source``). Ambient refreshes go
-        # through ``get_app_config`` -> ``_load_and_cache_app_config`` and must not
-        # pin the resolved path.
+        # 只有在装入成功后才能记录，所以失败的清晰重装保留了先前的接头(镜像
+        # ``_extensions_config_source`` )。 Ambient respers
+        # got through ``get_app_config`` - >
+        # ``_load_and_cache_app_config``, 并且不能将解开的路径钉入。
         _app_config_source = str(_app_config_path) if config_path else None
     return merge_managed_models(loaded)
 

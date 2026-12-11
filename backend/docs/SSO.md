@@ -98,28 +98,28 @@ cd backend && make dev
 ```yaml
 providers:
   <provider-id>:
-    display_name: "Display Name"    # Shown on the SSO button
-    issuer: "https://..."           # OIDC issuer URL (must match the provider's .well-known/openid-configuration)
-    client_id: "..."                # OAuth2 client ID
-    client_secret: $SECRET          # OAuth2 client secret (supports $ENV_VAR)
-    redirect_uri: "..."             # Optional: explicit callback URL
-    scopes:                         # Default: ["openid", "email", "profile"]
+    display_name: "Display Name"    # 在 SSO 按钮上显示
+    issuer: "https://..."           # OIDC 发行者 URL (必须匹配提供方'. 熟知/开口-配置'
+    client_id: "..."                # OAuth2 客户端 ID
+    client_secret: $SECRET          # OAuth2 客户端秘密( 支持 $ENV_VAR )
+    redirect_uri: "..."             # 可选:明确召回 URL
+    scopes:                         # 默认: ["openid","email","profile"] (中文(简体) ).
       - openid
       - email
-    token_endpoint_auth_method: "client_secret_post"  # client_secret_post, client_secret_basic, or none
+    token_endpoint_auth_method: "client_secret_post"  # client_secret_post, client_secret_basic, 或无
 
-    # User provisioning
-    auto_create_users: true         # Auto-create DeerFlow account on first SSO login (default: true)
-    require_verified_email: true    # Reject logins without verified email (default: true)
-    allowed_email_domains: []       # Restrict to specific domains (default: no restriction)
-    admin_emails: []                # Auto-grant admin role to these emails (default: none)
+    # 用户提供
+    auto_create_users: true         # 自动创建 DeerFlow 账户在第一个 SSO 登录(默认: true )
+    require_verified_email: true    # 拒绝未核实的电子邮件登录( 默认: true )
+    allowed_email_domains: []       # 限于特定域( 默认: 无限制)
+    admin_emails: []                # 自动授予这些邮件的管理员角色( 默认: 无)
 
-    # Security features (both enabled by default)
+    # 安全特性( 默认情况下均启用)
     pkce_enabled: true
     nonce_enabled: true
 
-    # Endpoint overrides (optional)
-    # Use if the provider has non-standard endpoints.
+    # 如果提供方有非标准
+    # 的终点，则使用端点。
     # authorization_endpoint: "https://..."
     # token_endpoint: "https://..."
     # userinfo_endpoint: "https://..."
@@ -161,7 +161,7 @@ This section walks through setting up a local Keycloak instance with Podman or D
 ### 1. Start Keycloak
 
 ```bash
-# Using Podman
+# 使用 Podman
 podman run -d \
   --name keycloak \
   -p 8080:8080 \
@@ -170,7 +170,7 @@ podman run -d \
   quay.io/keycloak/keycloak:26.1 \
   start-dev
 
-# Using Docker
+# 使用 Docker
 docker run -d \
   --name keycloak \
   -p 8080:8080 \

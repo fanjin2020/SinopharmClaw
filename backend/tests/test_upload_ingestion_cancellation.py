@@ -91,8 +91,8 @@ def test_upload_worker_ownership_survives_request_cancellation(tmp_path, monkeyp
     elif stage == "write":
         monkeypatch.setattr(uploads, "_write_upload_chunk", pause(uploads._write_upload_chunk))
     elif stage == "commit":
-        # The native hard link already exists, but its returned owner has not
-        # reached the coroutine that records it for rejected-request cleanup.
+        # 本地硬链接已经存在，但返回的主人还
+        # 没有到达记录它用于拒绝的清理的皮层。
         monkeypatch.setattr(uploads, "_commit_upload_temp_no_overwrite", pause(uploads._commit_upload_temp_no_overwrite, after=True))
     elif stage == "directory":
         mkdtemp = upload_ingestion.tempfile.mkdtemp
@@ -121,8 +121,8 @@ def test_upload_worker_ownership_survives_request_cancellation(tmp_path, monkeyp
             assert await asyncio.to_thread(entered.wait, 10), "owning upload did not reach the worker"
             if cancelled:
                 task.cancel()
-                # Give both the owning coroutine and any shield/drain task
-                # their ready turns, then deliver a second host cancellation.
+                # 给自有的克罗通和任何屏蔽/排水任务都提供
+                # 他们的可备轮回，然后交付第二个主机取消。
                 await asyncio.sleep(0)
                 await asyncio.sleep(0)
                 task.cancel()
@@ -155,8 +155,8 @@ def test_upload_worker_ownership_survives_request_cancellation(tmp_path, monkeyp
             release.set()
             await asyncio.gather(task, return_exceptions=True)
             assert await asyncio.to_thread(settled.wait, 10)
-            # The red baseline intentionally leaks resources. Reclaim only
-            # the test's captures after all consumer-boundary assertions.
+            # 红色基线故意泄露资源。 在所有消费者
+            # 边界断言之后， 仅恢复测试的捕获量。
             for temporary in temporaries:
                 if not temporary.handle.closed:
                     temporary.handle.close()
@@ -428,8 +428,8 @@ def test_rejected_request_preserves_outcome_when_cleanup_fails(local_uploads, mo
     monkeypatch.setattr(Path, "unlink", unlink_record)
     monkeypatch.setattr(uploads.logger, "warning", warn)
     monkeypatch.setattr(upload_ingestion.logger, "warning", warn)
-    # The ownership record belongs to the companion module, so a failed removal
-    # is reported there rather than through the upload handler.
+    # 所有权记录属于伴模，因此在那里报告一
+    # 个失败的去除，而不是通过上传处理器。
     monkeypatch.setattr(companions.logger, "warning", warn)
     error_log = MagicMock()
     monkeypatch.setattr(uploads.logger, "error", error_log)

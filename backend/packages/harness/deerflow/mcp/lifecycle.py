@@ -115,9 +115,9 @@ def _stdio_fingerprints(config) -> dict[str, str]:
         try:
             connection = build_server_params(server_name, server)
         except Exception:  # noqa: BLE001 - unusable servers are absent from discovery too
-            # ``build_servers_config`` drops a server whose parameters cannot be
-            # built, so it is absent from discovery too. Omitting it keeps the
-            # connection-identity baseline aligned with what discovery installs.
+            # ``build_servers_config``
+            # 丢弃一个参数无法构建的服务器， 因此它也不存在发现。
+            # 关闭它会保持连接- 身份基线与安装的连接一致。
             logger.debug(
                 "MCP server '%s' has unusable parameters; omitting it from the connection-identity baseline",
                 server_name,
@@ -202,6 +202,6 @@ def plan_mcp_lifecycle(
 
     for server_name in set(previous_fingerprints) | set(new_fingerprints) | set(ledger):
         if previous_fingerprints.get(server_name) != new_fingerprints.get(server_name):
-            # identity change, delete or re-add: always a fresh generation
+            # 身份更改、删除或重新添加:总是新一代
             ledger[server_name] = new_token()
     return {"version": LIFECYCLE_VERSION, "servers": ledger}

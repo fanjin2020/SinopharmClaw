@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Bump the project version across every version source in lockstep.
+# 将工程版本跳出锁定步骤的每个版本源。
 #
-# Usage:
-#   scripts/bump_version.sh <version>     # e.g. scripts/bump_version.sh 2.2.0
+# 用法 :
+#   脚本/ bump_version.sh "版"# e.g. 脚本/ bump_version.sh 2.2.0
 #
 # Updates:
-#   backend/pyproject.toml                      (version = "...")
-#   backend/packages/harness/pyproject.toml     (deerflow-harness version = "...")
-#   backend/uv.lock                             (root + harness package versions, via `uv lock`)
-#   frontend/package.json                       ("version": "...")
-#   deploy/helm/deer-flow/Chart.yaml            (version: + appVersion:)
+#   后端/ pyproject.toml (版本=".")后端/包装/harness/
+#   pyproject.toml (鹿流-harness版本=".")后端/
+#   uv.lock (root + habel package版本，通过
+#   `uv lock` )前端/ package.json ("版本":".") 部署
+#   /helm/鹿流/ Chart.yaml (版本:+ appVersion:)
 #
-# Requires `uv` on PATH: backend/uv.lock pins the root package version too, and
-# lint CI runs `uv lock --check`, so the lock has to move with the sources.
+# 需要 `uv` 在 PATH:后端/ uv.lock 也将根包版本钉入，而
+# lint CI 运行 `uv lock --check`,所以锁必须随源而移动。
 #
-# This does NOT edit CHANGELOG.md or create/push a git tag — keep those manual.
-# After running, commit and tag v<version> to trigger the release workflows
-# (container.yaml + chart.yaml), which gate on scripts/verify_versions.sh.
+# 这样做 NOT 编辑 CHANGELOG.md 或创建/推出一克标记——保存这些手册。
+# 运行后，承诺并标记 v <version> 以触发发布工作流程 container.yaml
+# + chart.yaml ),该出入口在脚本上/ verify_versions.sh.
 
 set -euo pipefail
 
@@ -25,7 +25,7 @@ if [ "$#" -ne 1 ]; then
   exit 1
 fi
 
-VERSION="${1#v}"  # tolerate a leading "v" (tag form) if passed by mistake
+VERSION="${1#v}"  # 如果错误通过， 容忍领先的"v"(tag形式)
 
 if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([0-9A-Za-z.+-]+)?$'; then
   echo "error: '$VERSION' is not a valid SemVer (expected X.Y.Z[, -prerelease])" >&2
@@ -45,12 +45,12 @@ for f in "$PYPROJECT" "$HARNESS_PYPROJECT" "$PACKAGE" "$CHART"; do
   fi
 done
 
-# backend/uv.lock records the root package's version as well (uv normalizes a
-# prerelease, so `2.1.0-rc0` is stored as `2.1.0rc0`). Leaving it behind is not
-# a cosmetic drift: `uv lock --check` in lint CI fails on the stale lock, and
-# `uv sync --locked` refuses the tree — so the release step would produce a
-# commit whose own CI is red. Refresh it here, and fail before editing anything
-# when uv is missing rather than leaving a half-bumped tree behind.
+# 后端/ uv.lock 记录了根包的版本以及(uv 使预放程序正常化，所
+# 以 `2.1.0-rc0` 被保存为 `2.1.0rc0`。 留下它不是化
+# 妆品漂移: `uv lock --check` 在 lint CI 上失
+# 败， `uv sync --locked` 拒绝树—— 因此， 释放步骤将
+# 产生一个自有 CI 为红色的约定。 在这里刷新它，在编辑任何内容前失败。
+# 而不是留下一棵被砍了半根的树
 if ! command -v uv >/dev/null 2>&1; then
   echo "error: 'uv' is required to refresh backend/uv.lock in lockstep; install it from https://docs.astral.sh/uv/ and re-run" >&2
   exit 1

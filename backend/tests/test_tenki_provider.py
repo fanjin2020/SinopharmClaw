@@ -27,7 +27,7 @@ from deerflow.community.tenki.provider import _BOOTSTRAP_TIMEOUT, TenkiSandboxPr
 from deerflow.community.tenki.sandbox import TenkiSandbox
 from deerflow.config.app_config import AppConfig
 
-# ── Fake Tenki SDK ────────────────────────────────────────────────────
+# 假的天基，你来这干什么? SDK ────────────────────────────────────────────────────
 
 
 class _FakeResult:
@@ -50,7 +50,7 @@ class _FakeSessionTerminatedError(RuntimeError):
     """Stand-in whose class name matches a Tenki terminal error."""
 
 
-# Rename so ``type(e).__name__`` matches the adapter's terminal-name set.
+# 重命名为 ``type(e).__name__``,与适配器的终端名集相匹配。
 _FakeSessionTerminatedError.__name__ = "SessionTerminatedError"
 
 
@@ -71,7 +71,7 @@ class _FakeFileInfo:
 class _FakeFS:
     """In-memory stand-in for Tenki's native ``sandbox.fs`` API."""
 
-    _READ_FRAME = 64  # small, so multi-frame reads are exercised
+    _READ_FRAME = 64  # 很小，所以多框读取
 
     def __init__(self, owner: _FakeSandbox) -> None:
         self._owner = owner
@@ -94,7 +94,7 @@ class _FakeFS:
         return self.read_bytes(path).decode(encoding, errors="replace")
 
     def read_stream(self, path: str, *, offset: int = 0, length: int = 0, chunk_bytes: int = 0):
-        # A generator, like the real SDK: errors surface while iterating.
+        # 发电机，如真相 SDK:在活取时出错表面。
         data = self.read_bytes(path)
         for i in range(0, len(data), self._READ_FRAME):
             yield data[i : i + self._READ_FRAME]
@@ -164,7 +164,7 @@ class _FakeSandbox:
             return _FakeResult(stdout=b"ok\n")
         if script == "failing-tests":
             return _FakeResult(exit_code=1, stdout=b"5 passed, 1 error\n")
-        if "BOOTSTRAP_OK" in script:  # provider create-time bootstrap script
+        if "BOOTSTRAP_OK" in script:  # 提供方创建时的靴子脚本
             return _FakeResult(stdout=b"BOOTSTRAP_OK\n")
         if "__DF_SEARCH_STATUS__:" in script:
             return self._search(script)
@@ -179,7 +179,7 @@ class _FakeSandbox:
                 return _FakeResult(stdout=f"{listing}\n__DF_FIND_STATUS__:{marker}\n".encode(), exit_code=status)
             return _FakeResult(stdout=listing.encode())
         if script.startswith("grep "):
-            # grep <flags> -e <pattern> <root> 2>/dev/null | head -N
+            # 腺体 < flags > -e <pattern > <root > 2>/dev/null 头-头-恩
             tokens = shlex.split(script)
             needle, root = tokens[tokens.index("-e") + 1], tokens[tokens.index("-e") + 2]
             lines = []
@@ -193,7 +193,7 @@ class _FakeSandbox:
         return _FakeResult()
 
     def _search(self, script: str) -> _FakeResult:
-        # remote_search_command: a root-existence check, then the wrapped search and its status marker.
+        # remote_search_command: 根存在检查，再用被包的搜索及其状态标记。
         root = shlex.split(re.search(r"\[ ! -e (.+?) \]; then", script).group(1))[0].rstrip("/") or "/"
         if not any(p == root or p.startswith(f"{root}/") for p in (*self.files, *self.dirs)):
             return _FakeResult(stdout=b"__DF_SEARCH_STATUS__:missing\n")
@@ -233,11 +233,11 @@ class _FakeClient:
     def who_am_i(self):
         return _FakeIdentity(self._workspaces)
 
-    # Keyword-only and deliberately WITHOUT **kwargs, mirroring tenki 1.0.2's
-    # Client.create. The 0.4.0-era double accepted **kwargs, so it swallowed the
-    # project_id the real 1.x rejects and the suite passed against a provider
-    # that could not create a sandbox. An unexpected kwarg must be a TypeError
-    # here exactly as it is against the real SDK.
+    # 关键词是专一的，并且是故意的 WITHOUT **克瓦格，反射出
+    # tenki 1.0.2' Client.create. 0:0时
+    # 代的双人接受**克瓦格，因此它吞并了 project_id 真正
+    # 的1.x拒绝和套房，而一个不能产生沙箱的提供方。 一个出乎意料的
+    # 克瓦格必须在这里像反对 SDK 一样是一个 TypeError.
     def create(
         self,
         *,
@@ -278,7 +278,7 @@ class _FakeClient:
         return self._by_id[sandbox_id]
 
 
-# ── Config stub ───────────────────────────────────────────────────────
+# 配置结巴
 
 
 def _stub_config(sandbox_attrs=None):
@@ -305,7 +305,7 @@ def _no_tenki(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "tenki_sandbox", None)
 
 
-# ── Lazy import ────────────────────────────────────────────────────────
+# 懒惰导入 QQ
 
 
 def test_import_client_missing_raises_actionable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -326,7 +326,7 @@ def test_acquire_without_tenki_raises_and_shuts_down_cleanly(monkeypatch: pytest
     provider.shutdown()  # idempotent
 
 
-# ── Adapter: guards, env, output, terminal detection ──────────────────
+# 适配器:卫兵，入室，输出，终端检测 QQ
 
 
 def test_guard_traversal() -> None:
@@ -342,7 +342,7 @@ def test_resolve_path_remaps_virtual_prefix_to_home() -> None:
     box = TenkiSandbox("sb", _FakeSandbox(), home_dir="/home/tenki")
     assert box._resolve_path("/mnt/user-data") == "/home/tenki"
     assert box._resolve_path("/mnt/user-data/workspace/a.txt") == "/home/tenki/workspace/a.txt"
-    # Non-virtual absolute paths pass through unchanged.
+    # 非虚拟绝对路径通过不变。
     assert box._resolve_path("/etc/hostname") == "/etc/hostname"
     with pytest.raises(PermissionError):
         box._resolve_path("/mnt/user-data/../etc/passwd")
@@ -352,10 +352,10 @@ def test_download_file_guards_reject_before_touching_sandbox() -> None:
     fake = _FakeSandbox()
     box = TenkiSandbox("sb", fake)
     with pytest.raises(PermissionError):
-        box.download_file("/etc/passwd")  # outside the virtual prefix
+        box.download_file("/etc/passwd")  # 虚拟前缀外
     with pytest.raises(PermissionError):
         box.download_file("/mnt/user-data/../etc/passwd")  # traversal
-    assert fake.exec_calls == []  # guards raised before any exec
+    assert fake.exec_calls == []  # 警卫在任何执行官面前长大
 
 
 def test_execute_command_rejects_invalid_env_key() -> None:
@@ -368,12 +368,12 @@ def test_execute_command_formats_stdout_and_forwards_env_timeout() -> None:
     fake = _FakeSandbox()
     box = TenkiSandbox("sb", fake, default_env={"BASE": "1"})
     out = box.execute_command("echo ok", env={"EXTRA": "2"}, timeout=5)
-    assert out == "ok\n"  # combined output is returned verbatim (matches boxlite/e2b)
+    assert out == "ok\n"  # 合并输出为逐字记录(boxlite/e2b)
     call = fake.exec_calls[-1]
     assert call["argv"] == ("sh", "-lc", "echo ok")
     assert call["env"] == {"BASE": "1", "EXTRA": "2"}
     assert call["timeout"] == 5
-    assert call["cwd"] is None  # no forced cwd; runs in sandbox default dir
+    assert call["cwd"] is None  # 没有强制 cwd; 运行于沙箱默认目录
 
 
 def test_execute_command_appends_exit_marker_when_failure_has_output() -> None:
@@ -439,17 +439,17 @@ def test_regular_error_does_not_trigger_terminal_callback() -> None:
 
 
 def test_transient_transport_error_is_not_retried_and_not_evicted() -> None:
-    # exec is not idempotent, so a transient transport error must NOT be retried
-    # (re-running could double a command's side effects or duplicate a base64
-    # write chunk). It surfaces as text, and — not being a terminal session
-    # error — does not evict the sandbox.
+    # exec不是幂等，所以一个瞬态的运输错误 NOT
+    # 必须重新测试(再运行可以使命令的副作用翻
+    # 倍或重复一个基数64写块),它会以文字出场，并
+    # 且——而不是作为终端会话错误——不会驱逐沙箱。
     invalidated: list[tuple[str, str]] = []
     fake = _FakeSandbox(exec_error=RuntimeError("UNAVAILABLE: Socket closed"))
     box = TenkiSandbox("sb", fake, on_terminal_failure=lambda sid, reason: invalidated.append((sid, reason)))
     out = box.execute_command("echo ok")
     assert out.startswith("Error:")
-    assert len(fake.exec_calls) == 1  # executed exactly once — no retry
-    assert invalidated == []  # transient, not terminal → sandbox not evicted
+    assert len(fake.exec_calls) == 1  # 完全执行一次——不重试
+    assert invalidated == []  # 临时，不是终点站 ——沙箱没有被逐出
 
 
 def test_connection_error_is_terminal() -> None:
@@ -473,13 +473,13 @@ def test_close_is_idempotent() -> None:
 
 
 def test_close_failure_leaves_sandbox_retryable() -> None:
-    # Marking the adapter closed before a failed termination would strand a
-    # running (billed) microVM with no handle left to retry it.
+    # 在失败终止前标记关闭的适配器会拖住一个运行(拨号)
+    # microVM,没有可用的手柄来重新测试它。
     fake = _FakeSandbox(close_error=RuntimeError("terminate rejected"))
     box = TenkiSandbox("sb", fake)
     with pytest.raises(RuntimeError, match="terminate rejected"):
         box.close()
-    assert box.is_closed is False  # still ours to terminate
+    assert box.is_closed is False  # 仍然要结束
 
     fake.close_error = None
     box.close()
@@ -489,11 +489,11 @@ def test_close_failure_leaves_sandbox_retryable() -> None:
 def test_close_treats_terminal_error_as_already_gone() -> None:
     fake = _FakeSandbox(close_error=_FakeSessionTerminatedError("session gone"))
     box = TenkiSandbox("sb", fake)
-    box.close()  # nothing left to terminate → not an error
+    box.close()  # 终止时无所剩 —— 不是错误
     assert box.is_closed is True
 
 
-# ── Adapter: native fs file round-trip ────────────────────────────────
+# 适应器:本地 fs 文件来回 QQ
 
 
 def test_file_round_trip_text() -> None:
@@ -512,7 +512,7 @@ def test_write_creates_parent_directory() -> None:
 def test_file_round_trip_large_binary_streams_in_frames() -> None:
     fake = _FakeSandbox()
     box = TenkiSandbox("sb", fake)
-    data = bytes(range(256)) * 8192  # 2 MB → more than one 1 MiB upload frame
+    data = bytes(range(256)) * 8192  # 2 MB → 1个以上 MiB 上传框架
     box.update_file("/mnt/user-data/outputs/blob.bin", data)
     assert fake.write_frame_counts[-1] > 1
     assert box.download_file("/mnt/user-data/outputs/blob.bin") == data
@@ -544,11 +544,11 @@ def test_read_file_supports_bounded_ranges() -> None:
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=2, end_line=4) == "line 2\nline 3\nline 4"
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=4) == "line 4\nline 5"
     assert box.read_file("/mnt/user-data/workspace/range.txt", end_line=2) == "line 1\nline 2"
-    # A start past EOF comes back empty rather than raising: the tool layer's
-    # "(start_line exceeds file length)" message and the truncated-read
-    # continuation path both depend on that contract.
+    # 起步过去 EOF 会空出而不会升起:工具层
+    # 的" start_line 超过文件长度"
+    # 消息和被截取的读取续作路径都取决于该合同。
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=99) == ""
-    # Negative bounds clamp like LocalSandbox instead of wrapping around.
+    # 负边夹口如 LocalSandbox 而不用被包住。
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=-1) == ("line 1\nline 2\nline 3\nline 4\nline 5")
     assert box.read_file("/mnt/user-data/workspace/range.txt", end_line=-1) == ""
 
@@ -560,8 +560,8 @@ def test_download_missing_file_raises_oserror() -> None:
 
 
 def test_download_cap_counts_bytes_actually_received(monkeypatch) -> None:
-    # The cap must not rely on a separate size probe: a file that grows between
-    # the probe and the read would slip past it.
+    # 盖子不得依赖单独的大小探测器:在探
+    # 测器与读取器之间生长出的文件会滑过。
     monkeypatch.setattr("deerflow.community.tenki.sandbox._MAX_DOWNLOAD_SIZE", 100)
     fake = _FakeSandbox()
     box = TenkiSandbox("sb", fake)
@@ -572,8 +572,8 @@ def test_download_cap_counts_bytes_actually_received(monkeypatch) -> None:
 
 
 def test_download_size_cap_does_not_evict_sandbox(monkeypatch) -> None:
-    # Hitting the size cap is a client-side limit, not a dead session — the
-    # sandbox must stay live.
+    # 击打"尺寸"上限是客户端的极限，
+    # 而不是一个死会话——沙箱必须活住。
     monkeypatch.setattr("deerflow.community.tenki.sandbox._MAX_DOWNLOAD_SIZE", 100)
     invalidated: list[tuple[str, str]] = []
     fake = _FakeSandbox()
@@ -585,9 +585,9 @@ def test_download_size_cap_does_not_evict_sandbox(monkeypatch) -> None:
 
 
 def test_download_terminal_transport_error_evicts_sandbox() -> None:
-    # A ConnectionError mid-stream is an OSError subclass and terminal; the old
-    # `except OSError: raise` re-raised it before _note_failure, so a session
-    # that died mid-download never got evicted.
+    # A ConnectionError 中流是OSError子类和终端。
+    # 旧的 `except OSError: raise` 在
+    # _note_failure之前重新提出，因此一个中下行刑而死的会话从未被逐出。
     invalidated: list[tuple[str, str]] = []
     fake = _FakeSandbox()
     box = TenkiSandbox("sb", fake, on_terminal_failure=lambda sid, reason: invalidated.append((sid, reason)))
@@ -607,7 +607,7 @@ def test_fs_terminal_failure_evicts_sandbox() -> None:
     assert invalidated == [("sb", "session gone")]
 
 
-# ── Adapter: returned paths stay caller-facing ────────────────────────
+# QQ适配器:回路保持呼叫者视线。 QQ
 
 
 def test_search_results_use_virtual_paths() -> None:
@@ -623,7 +623,7 @@ def test_search_results_use_virtual_paths() -> None:
     assert [m.path for m in matches] == ["/mnt/user-data/workspace/pkg/mod.py"]
     assert matches[0].line_number == 2
 
-    # Results feed straight back into the file APIs.
+    # 结果直接反馈到文件 API 中。
     assert box.read_file(found[0]).startswith("def foo()")
 
 
@@ -637,9 +637,9 @@ def test_grep_glob_keeps_its_directory_prefix() -> None:
 
 
 def test_grep_passes_capital_h_so_single_file_matches_parse() -> None:
-    # Without -H, `grep -r` on a path that resolves to a single file prints
-    # "line:text" and the file:line:text unpack drops every match. The flag must
-    # always be present regardless of the other options.
+    # 缺少 -H, `grep -r` 在一条路径上， 解决到
+    # 一个文件打印出“ 行: 文本”, 文件: 线: 文本解开
+    # 会丢掉每个匹配。 无论其他选项如何， 旗帜必须始终存在。
     fake = _FakeSandbox()
     box = TenkiSandbox("sb", fake)
     box.write_file("/mnt/user-data/workspace/a.txt", "needle here\n")
@@ -670,8 +670,8 @@ def test_grep_literal_uses_fixed_string_flag() -> None:
     box.write_file("/mnt/user-data/workspace/a.txt", "a.b\n")
     box.grep("/mnt/user-data/workspace", "a.b", literal=True)
     tokens = _grep_script(fake)
-    assert "-F" in tokens and "-E" not in tokens  # -F matches the pattern literally
-    assert "-i" in tokens  # case-insensitive is still the default
+    assert "-F" in tokens and "-E" not in tokens  # -F和图案字面相符
+    assert "-i" in tokens  # 大小写不敏感仍然是默认值
 
 
 def test_grep_case_sensitive_omits_ignore_case_flag() -> None:
@@ -680,17 +680,17 @@ def test_grep_case_sensitive_omits_ignore_case_flag() -> None:
     box.write_file("/mnt/user-data/workspace/a.txt", "Needle\n")
     box.grep("/mnt/user-data/workspace", "Needle", case_sensitive=True)
     tokens = _grep_script(fake)
-    assert "-i" not in tokens  # case-sensitive → no -i
+    assert "-i" not in tokens  # 大小写敏感 + 无 -i
     assert "-E" in tokens
 
 
 def test_glob_include_dirs_adds_directory_type_to_find() -> None:
     fake = _FakeSandbox()
     box = TenkiSandbox("sb", fake)
-    box.write_file("/mnt/user-data/workspace/a.txt", "x")  # glob searches an existing root
+    box.write_file("/mnt/user-data/workspace/a.txt", "x")  # glob 搜索已有的根
     box.glob("/mnt/user-data/workspace", "*", include_dirs=True)
     find_scripts = [_search_inner(c["argv"][2]) for c in fake.exec_calls if c["argv"][:2] == ("sh", "-lc") and _search_inner(c["argv"][2]).startswith("find ")]
-    assert find_scripts and "-type d" in find_scripts[-1]  # dirs requested, not just files
+    assert find_scripts and "-type d" in find_scripts[-1]  # 请求的 Dirs, 不仅仅是文件
 
 
 def test_list_dir_forwards_max_depth() -> None:
@@ -708,13 +708,13 @@ def test_paths_outside_the_virtual_prefix_are_reported_as_is() -> None:
     assert box._virtual_path("/home/tenki") == "/mnt/user-data"
 
 
-# ── Provider: id derivation ───────────────────────────────────────────
+# ── 提供方: id 衍生词 QQ
 
 
 def test_sandbox_id_deterministic(monkeypatch):
     provider = _install(monkeypatch)
     assert provider._sandbox_id("t1", "u1") == provider._sandbox_id("t1", "u1")
-    assert len(provider._sandbox_id("t1", "u1")) == 16  # 64-bit, like community/e2b_sandbox
+    assert len(provider._sandbox_id("t1", "u1")) == 16  # 64位， 如群落/ e2b_sandbox
 
 
 def test_sandbox_id_distinct_users_and_threads(monkeypatch):
@@ -731,9 +731,9 @@ def test_idle_timeout_zero_disables_reaper(monkeypatch):
 
 
 def test_load_config_rejects_invalid_environment_key(monkeypatch):
-    # The config `environment` is merged into every command; a bad key must
-    # fail fast at load time, like the per-call env in execute_command, not
-    # surface as a confusing SDK error at create/exec time.
+    # 配置 `environment` 被合并到每个命令。一个坏键必须
+    # 在负载时间快速失败，就像 execute_command 中的每
+    # 发调用内装，而不是表面在创建/执行时间中作为混淆 SDK 出错。
     monkeypatch.setattr("deerflow.community.tenki.provider.get_app_config", lambda: _stub_config({"environment": {"bad-key": "1"}}))
     with pytest.raises(ValueError, match=r"POSIX"):
         TenkiSandboxProvider()
@@ -745,7 +745,7 @@ def test_load_config_accepts_valid_environment_key(monkeypatch):
     provider.shutdown()
 
 
-# ── Provider: acquire / create / warm pool ────────────────────────────
+# ── 提供方: 获取/ 创建/ 温暖池 * * @ info
 
 
 def test_create_passes_prefixed_name_and_scope(monkeypatch):
@@ -756,7 +756,7 @@ def test_create_passes_prefixed_name_and_scope(monkeypatch):
     kwargs = client.create_kwargs[0]
     assert kwargs["name"].startswith("deer-flow-tenki-")
     assert kwargs["workspace_id"] == "ws1"
-    # Tenki 1.x has no project layer; passing one is a TypeError against the SDK.
+    # Tenki 1.x 没有工程层。通过一个是一 TypeError,对 SDK.
     assert "project_id" not in kwargs
     provider.shutdown()
 
@@ -766,12 +766,12 @@ def test_create_waits_client_side_and_configures_lifetime(monkeypatch):
     provider = _install(monkeypatch, client=client, config_attrs={"max_duration": 7200})
     provider.acquire("thread-1", user_id="u1")
     kwargs = client.create_kwargs[0]
-    # wait=False keeps the handle on our side of create() so a readiness failure
-    # is still terminable (see the next test).
+    # 等= False 将控件放在我们一边的创建()
+    # 上，所以准备失败仍然可以终止(见下个测试).
     assert kwargs["wait"] is False
     assert client.last_sandbox.wait_ready_calls == 1
-    # Without an explicit lifetime, Tenki reaps the sandbox out from under a
-    # long-lived thread at its default (~30 min).
+    # 没有明确的寿命，滕基在默认~30分)
+    # 时从长寿会话分)下取出沙箱分).
     assert kwargs["max_duration"] == 7200
     assert kwargs["sticky"] is False
     provider.shutdown()
@@ -826,15 +826,15 @@ def test_create_terminates_the_microvm_when_readiness_fails(monkeypatch):
     provider = _install(monkeypatch, client=client)
     with pytest.raises(RuntimeError, match="never became ready"):
         provider.acquire("thread-1", user_id="u1")
-    # The session exists remotely even though create() failed — it must not leak.
+    # 届会即使创建失败， 也仍然遥不可及—— 它不能漏出。
     assert client.last_sandbox.closed is True
     assert provider._sandboxes == {}
     provider.shutdown()
 
 
 def test_create_survives_bootstrap_failure(monkeypatch, caplog):
-    # Bootstrap is best-effort: the file APIs still work via the home remap, so a
-    # non-zero bootstrap must warn, not fail the acquire.
+    # 靴子是最佳的:文件API仍然通过家用回图工
+    # 作，因此非零的靴子必须警告，不能让获取失败。
     class _BootstrapFailSandbox(_FakeSandbox):
         def _run_script(self, script: str) -> _FakeResult:
             if "BOOTSTRAP_OK" in script:
@@ -846,22 +846,22 @@ def test_create_survives_bootstrap_failure(monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         sid = provider.acquire("thread-1", user_id="u1")
     box = provider.get(sid)
-    assert box is not None and not box.is_closed  # usable despite bootstrap failure
+    assert box is not None and not box.is_closed  # 尽管靴子夹失效，但仍可用
     assert any("bootstrap" in r.message.lower() for r in caplog.records)
     provider.shutdown()
 
 
 def test_bootstrap_is_non_interactive_and_time_bounded(monkeypatch):
-    # The bootstrap runs under the per-scope acquire lock, so it must not hang:
-    # `sudo -n` fails fast instead of blocking on a password prompt, and the exec
-    # carries a timeout so any other stall drops to the warning path.
+    # 靴子在被子下方获得锁，所以它不能挂:
+    # `sudo -n` 快速失败， 而不是在密码提示上被封杀，
+    # 而执行器带有超时， 所以其他的拖放都掉入了警告路径。
     client = _FakeClient()
     provider = _install(monkeypatch, client=client)
     provider.acquire("thread-1", user_id="u1")
     bootstrap = next(c for c in client.last_sandbox.exec_calls if "BOOTSTRAP_OK" in (c["argv"][2] if len(c["argv"]) > 2 else ""))
     assert "sudo -n ln -sfn" in bootstrap["argv"][2]
-    # Pin the actual bounded value, not merely "some timeout": a regression to
-    # timeout=0 (no timeout in some SDKs) would slip past an `is not None` check.
+    # 将实际的限定值， 而不仅仅是“ 有超时”: 返回到超时=0( 有些
+    # SDKs 中没有超时) 会滑过一个 `is not None` 的检查。
     assert bootstrap["timeout"] == _BOOTSTRAP_TIMEOUT
     provider.shutdown()
 
@@ -995,7 +995,7 @@ def test_release_parks_in_warm_pool(monkeypatch):
     assert sid not in provider._sandboxes
     assert sid in provider._warm_pool
     sandbox, _ = provider._warm_pool[sid]
-    assert not sandbox.is_closed  # microVM not terminated
+    assert not sandbox.is_closed  # microVM 没有终止
     provider.shutdown()
 
 
@@ -1006,7 +1006,7 @@ def test_acquire_reclaims_from_warm_pool(monkeypatch):
     provider.release(sid1)
     sid2 = provider.acquire("thread-1", user_id="u1")
     assert sid1 == sid2
-    assert client.create_count == 1  # reused, not recreated
+    assert client.create_count == 1  # 重新使用， 不重现
     assert sid2 in provider._sandboxes
     provider.shutdown()
 
@@ -1028,12 +1028,12 @@ def test_warm_pool_reclaim_failed_health_check_creates_new(monkeypatch):
     provider = _install(monkeypatch, client=client)
     sid1 = provider.acquire("thread-1", user_id="u1")
     provider.release(sid1)
-    # Kill the warm sandbox so the health check fails.
+    # 杀死暖气沙箱，所以健康检查失败。
     sandbox, _ = provider._warm_pool[sid1]
     sandbox.close()
     sid2 = provider.acquire("thread-1", user_id="u1")
-    assert sid2 == sid1  # same deterministic id
-    assert client.create_count == 2  # a fresh sandbox was created
+    assert sid2 == sid1  # 同一确定性编号
+    assert client.create_count == 2  # 创建了新产品沙箱
     replacement = provider.get(sid2)
     assert replacement is not None and not replacement.is_closed
     provider.shutdown()
@@ -1045,9 +1045,9 @@ def test_terminal_failure_evicts_active_sandbox(monkeypatch):
     sid = provider.acquire("thread-1", user_id="u1")
     box = provider.get(sid)
     assert box is not None
-    # Only fail command-time, not the create-time mkdir bootstrap.
+    # 只有命令时间失败， 而不是创建时间 mkdir 拖曳。
     client.last_sandbox.exec_error = _FakeSessionTerminatedError("gone")
-    box.execute_command("echo hi")  # terminal failure → invalidate
+    box.execute_command("echo hi")  # 终端故障 – 无效
     assert provider.get(sid) is None
     provider.shutdown()
 
@@ -1124,8 +1124,8 @@ def test_reset_parks_running_with_monotonic_timestamp_for_idle_cleanup(monkeypat
     assert provider._sandboxes == {}
     assert provider._warm_pool[sid_active] == (active_box, 100.0)
 
-    # Ten elapsed monotonic seconds exceed the configured timeout even though
-    # the wall clock moves backwards. This is the reset writer missed by #6996.
+    # 10 个已过期的单音秒超过所配置的超时， 即使墙上时
+    # 钟向后移动。 这是重置的被 #6996 错过的写入器。
     monkeypatch.setattr(time, "monotonic", lambda: 110.0)
     monkeypatch.setattr(time, "time", lambda: -1_000_000.0)
     provider._reap_expired_warm(idle_timeout=5)
@@ -1182,7 +1182,7 @@ def test_shutdown_destroys_all_and_stops_reaper(monkeypatch):
     assert provider._sandboxes == {} and provider._warm_pool == {}
 
 
-# ── Provider: scope resolution ─────────────────────────────────────────
+# ── 提供方作用域解析 ──
 
 
 def test_scope_auto_resolves_single_workspace(monkeypatch):
@@ -1238,7 +1238,7 @@ def test_create_rejects_project_id_like_the_real_sdk(monkeypatch):
         client.create(name="n", workspace_id="ws1", project_id="proj1")
 
 
-# ── Live integration (opt-in) ──────────────────────────────────────────
+# 现场融合(选择入场)
 
 
 @pytest.mark.skipif(
@@ -1274,7 +1274,7 @@ def test_list_dir_raises_when_find_returns_no_entries() -> None:
 
 
 def test_list_dir_raises_oserror_when_find_exit_is_not_missing_path() -> None:
-    # find exit 1 is "start point absent"; 127 (no binary) must not look missing.
+    # 查找出处 1 是“ 缺少起始点 ”; 127 (没有二进制) 绝不能看起来缺少。
     box = TenkiSandbox("sb", _FakeSandbox())
     box._sh = lambda *args, **kwargs: _FakeResult(exit_code=127)
 
@@ -1283,8 +1283,8 @@ def test_list_dir_raises_oserror_when_find_exit_is_not_missing_path() -> None:
 
 
 def test_list_dir_and_glob_preserve_trailing_space_in_filename() -> None:
-    # "notes.txt " (trailing space) is a legal Linux filename; find prints it
-    # verbatim, one entry per line, so a per-line strip() corrupts the name.
+    # " notes.txt "(training space)是一个合法的
+    # Linux文件名。查找打印它逐字，每行一个条目，所以每行条()会腐蚀名称。
     box = TenkiSandbox("sb", _FakeSandbox())
     box.write_file("/mnt/user-data/workspace/notes.txt ", "payload\n")
 
@@ -1295,7 +1295,7 @@ def test_list_dir_and_glob_preserve_trailing_space_in_filename() -> None:
     assert truncated is False
 
 
-# ── Remote grep/glob failure contract against a real POSIX sh (#5376) ─────────
+# 远地grep/glob 失败合同对真假 POSIX sh( 简洁的)#5376) ─────────
 
 _RS_POSIX = pytest.mark.skipif(
     os.name == "nt" or any(shutil.which(tool) is None for tool in ("sh", "head", "grep", "find")),
@@ -1320,7 +1320,7 @@ def _rs_box(tmp_path, monkeypatch, failing: str | None = None) -> TenkiSandbox:
     shell_env = _rs_env(tmp_path, failing)
 
     def sh(script: str, env=None, timeout=None) -> _FakeResult:
-        # ``sh -c`` (not ``-lc``) keeps a login profile from overriding the fake PATH.
+        # ``sh -c`` (不是 ``-lc`` )保持登录配置，防止凌驾于假人 PATH.
         proc = subprocess.run(["sh", "-c", script], capture_output=True, text=True, env=shell_env, check=False)
         return _FakeResult(exit_code=proc.returncode, stdout=proc.stdout.encode(), stderr=proc.stderr.encode())
 
@@ -1363,10 +1363,10 @@ def test_remote_search_keeps_real_matches_and_genuine_no_match(tmp_path, monkeyp
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 51, False), ("grep", 52, True), ("glob", 51, False), ("glob", 52, True)])
 def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tmp_path, monkeypatch, op, entries, truncated) -> None:
-    # max_results=1 caps the raw stream at 51 lines, and every line falls outside
-    # the glob, so nothing survives the Python-side filter. Only the cap decides
-    # whether that empty result is complete; reporting it as such reads as "no
-    # matches" while an in-scope file may sit past the cap.
+    # max_results =1 将生流封入51
+    # 行，每行都掉入克格布外，因此没有活出平通
+    # 侧滤波器。 只有盖来决定空出结果是否完整。报
+    # 告时这样读作"无相"而镜内文件可能坐过盖。
     (tmp_path / "other").mkdir()
     for index in range(entries):
         (tmp_path / "other" / f"f{index}.js").write_text("needle\n", encoding="utf-8")
@@ -1383,10 +1383,10 @@ def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tm
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 1, False), ("grep", 2, True), ("glob", 1, False), ("glob", 2, True)])
 def test_remote_search_exactly_full_is_not_truncated(tmp_path, monkeypatch, op, entries, truncated) -> None:
-    # max_results=1 over a tree holding one in-scope match is a complete result:
-    # the Python-side loop used to return on the max-th match without looking for
-    # one more, so an exhausted search over a one-match tree read as cut off. A
-    # second match keeps that report honest.
+    # max_results =1 过一棵树持有一相机在镜中匹配是完全的结果:
+    # Python- side 循环用于返回最大匹配，
+    # 而无需再寻找一个， 因此对一对被读取为被切除
+    # 的树进行疲惫的搜索。 第二对匹配保持了报告诚实。
     (tmp_path / "src").mkdir()
     for index in range(entries):
         (tmp_path / "src" / f"f{index}.js").write_text("needle\n", encoding="utf-8")

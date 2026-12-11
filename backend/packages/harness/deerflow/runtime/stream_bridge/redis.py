@@ -17,10 +17,10 @@ try:
     from redis.asyncio import Redis
     from redis.exceptions import RedisError, ResponseError
 except ImportError:  # pragma: no cover - only hit when the optional extra is missing
-    # ``redis`` is an optional extra (mirrors the ``postgres``/asyncpg path in
-    # persistence/engine.py). This module is imported lazily from
-    # ``make_stream_bridge`` only when ``stream_bridge.type == "redis"``, so the
-    # hint surfaces exactly when a Redis bridge is requested without the package.
+    # ``redis`` 是可选的额外(模仿 ``postgres`` /asyncpg 路
+    # 径在恒定/ engine.py ). 此模块从 ``make_stream_bridge``
+    # 中懒入来，只有在 ``stream_bridge.type == "redis"``
+    # 时，提示才在没有包件的情况下，精确地在请求一个 Redis 桥时会浮出水面。
     raise ImportError(
         "stream_bridge.type is set to 'redis' but the redis package is not installed.\n"
         "Install it with:\n"
@@ -40,21 +40,21 @@ _KIND_EVENT = "event"
 _KIND_END = "end"
 _REDIS_STREAM_ID_RE = re.compile(r"[0-9]+(-[0-9]+)?")
 _MAX_STREAM_ID_COMPONENT = 2**64 - 1
-# Lua XADD scripts return one of these integers before any event ID.
+# Lua XADD 脚本在任何事件 ID 之前都会还原其中的一款整数。
 _XADD_BLOCKED = 0
 _XADD_ALREADY_ENDED = 1
 _XADD_STREAM_MISSING = 2
 
-# Batch size for ``XREAD``. Reading more than one entry per round-trip collapses
-# a large ``Last-Event-ID`` replay into far fewer calls; live tailing still
-# yields each event as it arrives because the consume loop returns mid-batch on
-# the end marker.
+# 批量大小 ``XREAD``. 阅读每回回程崩溃一
+# 个多条目会重放一个大 ``Last-Event-ID``
+# 回回回到远远少于的呼叫。活尾跟踪仍然在每次
+# 事件到达时产生结果，因为消耗回旋返回了端标上中批。
 _XREAD_COUNT = 64
 
-# Maximum consecutive transient Redis errors (``ConnectionError``,
-# ``TimeoutError``, etc.) tolerated during ``subscribe`` before the error
-# propagates to the caller.  Brief blips are retried with exponential backoff
-# capped at ``heartbeat_interval``.
+# 最大连续瞬间 Redis 错误 ``ConnectionError``,
+# ``TimeoutError`` 等在错误传播到呼叫者之前
+# ``subscribe`` 被容忍的瞬间(98730). 短发被重审
+# 时，以指数回放封顶为 ``heartbeat_interval``.
 _MAX_SUBSCRIBE_RETRIES = 3
 _PRODUCER_LEASE_SECONDS = 30
 _PRODUCER_LEASE_RENEW_INTERVAL_SECONDS = 10
@@ -200,9 +200,9 @@ class RedisStreamBridge(StreamBridge):
             self._stream_ttl_seconds = stream_ttl_seconds
         else:
             self._stream_ttl_seconds = None
-        # Each live SSE subscriber holds one pooled connection blocked in
-        # ``XREAD ... BLOCK`` for up to ``heartbeat_interval``. ``max_connections``
-        # caps that pool; ``None`` keeps redis-py's effectively-unbounded default.
+        # 每个直播用户 SSE 持有一个集合连接被封堵在 ``XREAD... BLOCK`` 中，
+        # 最多可被封 ``heartbeat_interval``. ``max_connections``
+        # 接通了该集合的盖子。 ``None`` 保持了redis-py有效无限制的默认。
         self._redis = client if client is not None else Redis.from_url(redis_url, decode_responses=True, max_connections=max_connections)
         self._owns_client = client is None
         self.producer_lease_recovery_enabled = producer_lease_recovery_enabled
@@ -502,7 +502,7 @@ class RedisStreamBridge(StreamBridge):
             if fields.get("kind") == _KIND_END:
                 return
             raise RuntimeError(f"Redis stream for run {run_id} has already ended")
-        # Every remaining successful Lua reply is an XADD stream ID.
+        # 其余的Lua答复都是 XADD ( ID 个流。
         assert isinstance(result, (str, bytes)), f"Unexpected Redis stream append result: {result!r}"
 
     async def _xadd_without_active_producer(
@@ -535,7 +535,7 @@ class RedisStreamBridge(StreamBridge):
                 logger.debug("Skipping stream END for %s: retained stream no longer exists", run_id)
                 return
             raise RuntimeError(f"Redis stream for run {run_id} no longer exists")
-        # Every remaining successful Lua reply is an XADD stream ID.
+        # 其余的Lua答复都是 XADD ( ID 个流。
         assert isinstance(result, (str, bytes)), f"Unexpected Redis stream append result: {result!r}"
 
     async def _stop_producer_lease(
@@ -590,7 +590,7 @@ class RedisStreamBridge(StreamBridge):
                         lease.token,
                     )
             except (RedisError, TimeoutError):
-                # The key still has a short TTL; consumers remain conservative until it expires.
+                # 钥匙仍然有短 TTL;消费者在到期前保持保守。
                 logger.warning(
                     "Failed to stop Redis stream producer lease for run %s",
                     run_id,
@@ -722,7 +722,7 @@ class RedisStreamBridge(StreamBridge):
             parts = int(milliseconds), int(sequence) if separator else 0
         except ValueError:
             return None
-        # Redis stream id components are unsigned 64-bit integers.
+        # Redis 流式id组件是无符号的64位整数。
         return parts if max(parts) <= _MAX_STREAM_ID_COMPONENT else None
 
     @classmethod
@@ -772,7 +772,7 @@ class RedisStreamBridge(StreamBridge):
                 maxlen=self._maxsize + 1,
             )
             return
-        # Keep the configured number of data events plus the internal end marker.
+        # 保留已配置的数据事件数量并加内部端标记。
         await self._xadd_without_active_producer(
             run_id,
             fields,
@@ -855,18 +855,18 @@ class RedisStreamBridge(StreamBridge):
                 if pending_initial_tail_id is None:
                     pending_initial_response = None
                 else:
-                    # The first blocking XREAD began against a proven-empty
-                    # stream. Its response is a provisional live baseline, not
-                    # yet client-visible data. Validate that baseline against
-                    # the retained watermark before yielding any of it.
+                    # 第一个阻塞 XREAD 开始于一个被证
+                    # 明是空的流。 它的反应是一个暂时的活基
+                    # 线， 尚未发现客户端的数据。 在生成任
+                    # 何数据之前， 请先用保留水印验证基准。
                     snapshot_stream_id = pending_initial_tail_id
 
             try:
                 earliest_entries, latest_entries, response = await self._read_retained_snapshot(key, snapshot_stream_id)
             except ResponseError:
-                # Last-Event-ID is client-controlled and validated before XREAD.
-                # If Redis still rejects the id, fail instead of resetting to
-                # 0-0, which would replay the whole retained buffer on reconnect.
+                # Last-Event- ID 是客户端控制与验证的前作 XREAD.
+                # 如果 Redis 仍然拒绝id,失败而不是重设
+                # 为0-0,这样会在再连接时重放整个被保留的缓冲。
                 logger.warning(
                     "Redis rejected stream id %r for stream bridge subscription",
                     snapshot_stream_id,
@@ -888,20 +888,20 @@ class RedisStreamBridge(StreamBridge):
                 await asyncio.sleep(delay)
                 continue
             else:
-                # A non-empty snapshot is forward progress. For an empty
-                # snapshot, keep any preceding wake-up failure count until the
-                # blocking XREAD itself succeeds; otherwise a permanently
-                # failing blocking read could retry forever because the
-                # non-blocking transaction succeeds between attempts.
+                # 非空快照是前进进度。 对于空快照，
+                # 请保留任何先前的醒悟失败数，
+                # 直到屏蔽 XREAD 成功。 否
+                # 则永久失效的屏蔽读取会永远被重试，
+                # 因为非屏蔽事务在尝试之间成功。
                 if response:
                     consecutive_errors = 0
 
             if earliest_entries:
                 stream_observed = True
             elif stream_observed or pending_initial_response is not None:
-                # Cleanup/expiry can remove unread events and END while a slow
-                # subscriber drains its fetched batch. An absent observed stream
-                # is lost history, not an idle stream waiting for its producer.
+                # 清理/ 过期可以清除未读事件， 并且 END
+                # 而慢订阅者会排出其取来批次。 缺失的被观测到
+                # 的流会失去历史， 而不是等待其生产者的闲置流。
                 yield StreamGap(
                     requested_event_id=stream_id if pending_initial_response is None else None,
                     earliest_available_event_id=None,
@@ -925,9 +925,9 @@ class RedisStreamBridge(StreamBridge):
                     )
                     return
 
-            # A syntactically valid but future Last-Event-ID cannot replay from
-            # this retained stream. In particular, an already-ended run would
-            # otherwise heartbeat forever because XREAD never sees its end marker.
+            # 同步有效但未来最后- Event- ID 无法从
+            # 保留流中重放。 特别是， 已经到期的运行会永远
+            # 心跳， 因为 XREAD 从未看到它的结束标记。
             if latest_entries and gap_detection_enabled:
                 latest_id = self._decode(latest_entries[0][0])
                 if self._stream_id_lt(latest_id, stream_id):
@@ -990,10 +990,10 @@ class RedisStreamBridge(StreamBridge):
                 if not wake_response:
                     yield HEARTBEAT_SENTINEL
                 elif last_event_id is None and not gap_detection_enabled and not earliest_entries:
-                    # Do not discard the first wake-up from a proven-empty
-                    # stream. Holding it until the next atomic bounds check
-                    # gives no-cursor subscribers the same fell-behind signal
-                    # as Memory without changing malformed-cursor live tailing.
+                    # 不要丢弃第一个来自被证明为空的流的
+                    # 醒悟。 持有它直到下一次原子边界检查
+                    # 时， 无曲线用户的后方信号与记忆相
+                    # 同， 并且不会改变错误的曲线活跟踪。
                     pending_initial_response = wake_response
                 continue
 

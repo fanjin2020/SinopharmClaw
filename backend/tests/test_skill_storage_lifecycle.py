@@ -80,9 +80,9 @@ class _AppConfig:
     skills = _SkillsConfig()
 
 
-# A single, stable AppConfig identity: the singleton keys its cache on the
-# identity of the object returned by get_app_config(), so all threads must see
-# the same instance for the singleton path to engage.
+# 单一而稳定的 AppConfig 身份:单通键按其缓存上
+# 由 get_app_config ()返回的对象的身份，
+# 所以所有会话都必须看到单通路径的同一个实例来进行活化。
 _APP_CONFIG = _AppConfig()
 
 
@@ -105,8 +105,8 @@ def test_get_or_new_skill_storage_constructs_one_singleton_under_concurrent_acce
     n_threads = 8
     storages: list[SkillStorage] = []
     storages_lock = threading.Lock()
-    # Barrier makes all threads enter get_or_new_skill_storage() at the same
-    # moment, so the race is triggered deterministically rather than by chance.
+    # 障碍使所有会话同时入会 get_or_new_skill_storage
+    # (),因此比赛的触发方式是决定性的，而不是偶然的。
     barrier = threading.Barrier(n_threads)
 
     def get_storage() -> None:
@@ -142,7 +142,7 @@ def test_reset_racing_get_of_live_singleton_never_returns_none(monkeypatch):
     SlowSkillStorage.instances_created = 0
     _patch_storage_resolution(monkeypatch)
 
-    # Populate the singleton up front so the reset races a live instance.
+    # 将单子排出前面，这样重置就能够进行现场比赛。
     skill_storage.get_or_new_skill_storage()
 
     results: list[object] = []
@@ -174,7 +174,7 @@ def test_reset_racing_get_of_live_singleton_never_returns_none(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Per-user skill storage lifecycle
+# 用户技能储存生命周期
 # ---------------------------------------------------------------------------
 
 
@@ -230,8 +230,8 @@ def _patch_user_storage_resolution(monkeypatch, cls=SlowUserSkillStorage) -> Non
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: _APP_CONFIG)
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=Path("/tmp")))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
-    # get_or_new_user_skill_storage calls UserScopedSkillStorage(user_id, **kwargs)
-    # directly — not via resolve_class. Patch the class reference in the module.
+    # get_or_new_user_skill_storage 直接调用 UserScopedSkillStorage
+    # user_id,**kwargs)——而不是通过 resolve_class. 补入模块中的类参考。
     monkeypatch.setattr("deerflow.skills.storage.UserScopedSkillStorage", cls)
 
 
@@ -314,11 +314,11 @@ def test_reset_user_skill_storage_only_clears_target_user(monkeypatch):
 
     skill_storage.reset_user_skill_storage("alice")
 
-    # Alice's storage is gone
+    # 爱丽丝的储存器不见了
     s_alice_new = skill_storage.get_or_new_user_skill_storage("alice")
     assert s_alice_new is not s_alice
 
-    # Bob's is still cached
+    # 鲍勃的还是被藏起来的
     s_bob_cached = skill_storage.get_or_new_user_skill_storage("bob")
     assert s_bob_cached is s_bob
 
@@ -341,13 +341,13 @@ def test_reset_user_skill_storage_normalises_cache_key(monkeypatch):
     raw_id = "feishu:ou_abc123"
     safe_id = make_safe_user_id(raw_id)
 
-    # Create storage via the normal flow (which normalises the key)
+    # 通过正常流量创建存储( 使密钥正常化)
     s = skill_storage.get_or_new_user_skill_storage(raw_id)
     assert s._user_id == safe_id
 
-    # Reset using the raw ID — must successfully clear the cache
+    # 使用原始 ID 重置——必须成功清除缓存
     skill_storage.reset_user_skill_storage(raw_id)
 
-    # A new storage should be created (old one was evicted)
+    # 应建立一个新的储存库(旧的被拆出)
     s_new = skill_storage.get_or_new_user_skill_storage(raw_id)
     assert s_new is not s

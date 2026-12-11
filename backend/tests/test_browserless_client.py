@@ -641,7 +641,7 @@ class TestBrowserlessTools:
 
         with patch("deerflow.community.browserless.tools._get_tool_config") as mock_cfg:
             mock_cfg.return_value = {
-                "wait_for_timeout_ms": "2500",  # quoted number: parsed, not rejected
+                "wait_for_timeout_ms": "2500",  # 引用数字: 解析后未拒绝
                 "wait_for_selector": "article",
                 "wait_for_selector_timeout_ms": 9000,
             }

@@ -222,13 +222,13 @@ def _make_subagent_date_context_middleware():
     return SubagentDateContextMiddleware()
 
 
-# Single source of truth for "which middlewares declare a release policy" so
-# the existence check and the construct-call-hash check below can never drift
-# apart into two separately-maintained middleware lists. Every entry here is
-# constructible with the minimum arguments needed for a valid instance; if a
-# future addition genuinely cannot be constructed in a unit test, keep its
-# entry and mark it with `pytest.param(..., marks=pytest.mark.skip(reason=...))`
-# instead of dropping it — a documented gap beats an invisible one.
+# 用于“哪个中间软件宣布释放策略”的单一真理源，
+# 因此下面的“存在”检查和“构造调用”检查永
+# 远不能分开为两个单独保存的中间软件列表。 这里
+# 的每个条目都具有有效实例所需的最小参数， 如
+# 果未来添加真的无法在单位测试中构建， 请保留其
+# 输入并用 `pytest.param(..., marks=pytest.mark.skip(reason=...))`
+# 来标记，而不是把它丢掉——一个有记录的漏洞比一个隐形的漏洞要好。
 _MIDDLEWARE_DECLARATIONS = [
     ("deerflow.agents.middlewares.loop_detection_middleware", "LoopDetectionMiddleware", _make_loop_detection_middleware),
     ("deerflow.agents.middlewares.subagent_limit_middleware", "SubagentLimitMiddleware", _make_subagent_limit_middleware),
@@ -239,8 +239,8 @@ _MIDDLEWARE_DECLARATIONS = [
         "ModelLengthFinishReasonMiddleware",
         _make_model_length_finish_reason_middleware,
     ),
-    # DeerFlow's own subclass, not the LangChain base class re-exported into
-    # this module under the same import path (TodoListMiddleware).
+    # DeerFlow 自有子类，不是 LangChain 基类在同
+    # 入道 TodoListMiddleware 下再出口入本单元。
     ("deerflow.agents.middlewares.todo_middleware", "TodoMiddleware", _make_todo_middleware),
     ("deerflow.agents.middlewares.token_budget_middleware", "TokenBudgetMiddleware", _make_token_budget_middleware),
     ("deerflow.agents.middlewares.deferred_tool_filter_middleware", "DeferredToolFilterMiddleware", _make_deferred_tool_filter_middleware),
@@ -250,8 +250,8 @@ _MIDDLEWARE_DECLARATIONS = [
     ("deerflow.agents.middlewares.tool_output_budget_middleware", "ToolOutputBudgetMiddleware", _make_tool_output_budget_middleware),
     ("deerflow.agents.middlewares.skill_activation_middleware", "SkillActivationMiddleware", _make_skill_activation_middleware),
     ("deerflow.agents.middlewares.system_message_coalescing_middleware", "SystemMessageCoalescingMiddleware", _make_system_message_coalescing_middleware),
-    # The date middlewares declare the effective timezone the injected
-    # <current_date> follows, so differently-anchored deployments fingerprint
+    # 中间器件声明所注入的 < current_date
+    # > 的有效时区， 指纹的排列方式不同
     # differently.
     ("deerflow.agents.middlewares.dynamic_context_middleware", "DynamicContextMiddleware", _make_dynamic_context_middleware),
     ("deerflow.agents.middlewares.dynamic_context_middleware", "SubagentDateContextMiddleware", _make_subagent_date_context_middleware),

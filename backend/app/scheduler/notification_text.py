@@ -31,7 +31,7 @@ from typing import Any, get_args
 from deerflow.config.channel_connections_config import NotificationLocale
 from deerflow.persistence.scheduled_task_runs.sql import run_summary
 
-# One source of truth: the config type that ``/preferences`` also accepts.
+# 真相的一个来源: ``/preferences`` 也接受的相貌类型。
 NOTIFICATION_LOCALES: tuple[str, ...] = get_args(NotificationLocale)
 DEFAULT_NOTIFICATION_LOCALE = "en-US"
 
@@ -39,8 +39,8 @@ _CONDITION_LIMIT = 200
 _TITLE_LIMIT = 200
 
 _EGRESS_REDACTION = "[redacted]"
-# Best-effort scrub before run content leaves for a third-party IM platform.
-# Patterns mirror the high-confidence secret detectors in skillscan.
+# 运行内容离开前最好洗刷到第三方平台 IM.
+# 模式与高自信的秘密探测器在技能扫描仪中相仿。
 _EGRESS_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
@@ -69,9 +69,9 @@ def redact_egress_text(text: str) -> str:
     return redacted
 
 
-# Readable text for host-defined goal reason codes (``blocked:`` prefix
-# removed), per locale. Keys mirror the goal blockers and stand-down reasons;
-# model or provider error text is never forwarded.
+# 可读文本，用于每个地方自定义的目标理由代码(去除前缀为
+# ``blocked:``,Keys映射了目标阻塞器和站起原因;
+# 模式或提供方错误文本从不转发。
 _GOAL_REASON_TEXT: dict[str, dict[str, str]] = {
     "en-US": {
         "missing_evidence": "the goal check found evidence missing",
@@ -186,12 +186,12 @@ _TEXT: dict[str, dict[str, str]] = {
     },
 }
 
-# Events whose notice may carry the run's one-line result, and the run
-# outcomes that have one (the agent replied; a failed or interrupted run's
-# partial reply is not a result).
+# 通知可能带有跑道一行结果的事件，以及有
+# 跑道结果的跑道结果(例如: 智能体答复。
+# 运行失败或中断的部分答复不是结果)。
 _SUMMARY_EVENTS = frozenset({"run_completed", "run_unmet", "task_paused", "task_stopped", "task_finished"})
 _SUMMARY_RUN_STATUSES = frozenset({"success", "unmet"})
-# Rows written before payload version 2 carry no ``run_status`` for these.
+# 前作请求数据年版2版)所写的行为这些作" ``run_status`` ".
 _LEGACY_RUN_STATUS = {"run_completed": "success", "run_failed": "failed", "run_unmet": "unmet", "task_paused": "unmet"}
 _RUNTIME_SOURCE_KINDS = frozenset({"run", "human_input_request"})
 
@@ -239,8 +239,8 @@ def _truncate(text: str, *, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-# Codes that only restate "the goal wasn't met" (or say nothing): the notice
-# uses its reason-less sentence instead of "…wasn't met: the goal is not met yet."
+# 只重复"目标没有实现"(或说无所事事):通知使用其
+# 无理性的句子来代替".没有实现:目标还没有实现".
 _NO_EXTRA_REASON = frozenset({"goal_not_met_yet", "unknown"})
 
 
@@ -308,12 +308,12 @@ def _what_happened(delivery: dict[str, Any], locale: str, *, runtime: bool = Fal
         if "relied_on_assumption" in payload:
             parts.append(text["goal_met_with_assumption"] if payload.get("relied_on_assumption") is True else text["goal_met"])
     elif event == "run_failed":
-        # Raw error text never leaves: tracebacks can carry hosts, paths and tokens.
+        # 原始错误文本从不离开:可追溯到可携带主机，路径和符。
         parts = [text["runtime_failed" if runtime else "run_failed"]]
     elif event == "run_unmet":
         parts = [_with_reason("run_unmet", payload.get("reason_code"), locale)]
     elif event == "task_paused":
-        # The pause reason itself is fixed (3 misses); show the latest miss's reason.
+        # 暂停理由本身是固定的( 3 个错。 显示最近错失的理由 )。
         latest = payload.get("latest_reason_code")
         if latest is None and payload.get("reason_code") != "consecutive_unmet":
             latest = payload.get("reason_code")

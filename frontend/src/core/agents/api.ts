@@ -16,12 +16,12 @@ export class AgentNameCheckError extends Error {
     message: string,
     public readonly reason: "backend_unreachable" | "request_failed",
     /**
-     * Raw backend `detail` string when the failure came from a backend
-     * response carrying one. `null` when no detail was provided (e.g.
-     * network-layer failure, empty response body, unparseable body) — in
-     * which case `message` is a generated fallback like "Failed to check
-     * agent name: Bad Gateway" and the UI should prefer its own localized
-     * fallback instead of surfacing the generated string.
+     * 原始后端 `detail` 字符串，当失败来自背端
+     * 响应，携带一。 `null`,而未提供细节 e.g.
+     * 网络层故障，空响应机体，不可解析机体)——在这
+     * 种情况下 `message` 是生成的回退，
+     * 如"未检查智能体名:坏网关"和 UI 应该更喜
+     * 欢自己的本地化回退而不要表面显示生成的字符串。
      */
     public readonly detail: string | null = null,
   ) {

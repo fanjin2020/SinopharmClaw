@@ -30,7 +30,7 @@ from deerflow.skills.types import SkillCategory
 logger = logging.getLogger(__name__)
 
 
-# ── Setup ────────────────────────────────────────────────────────────────────
+# 设置 QQ
 
 
 @dataclass(frozen=True)
@@ -182,7 +182,7 @@ def build_skill_search_setup(
     )
 
 
-# ── Rendering ────────────────────────────────────────────────────────────────
+# 翻译 ===
 
 
 def _render_skill_metadata(skills: list, container_base_path: str) -> str:
@@ -190,15 +190,15 @@ def _render_skill_metadata(skills: list, container_base_path: str) -> str:
     blocks: list[str] = []
     for s in skills:
         mutability = "[custom, editable]" if s.category == SkillCategory.CUSTOM else "[built-in]"
-        # allowed-tools is compatibility metadata copied from other agent
-        # frameworks; it never filters, grants, or denies tools in DeerFlow.
-        # "(not declared)" only means the field was omitted; "(empty
-        # declaration)" only means it was declared empty. Agent
-        # assembly/execution authorization owns the actual permission ceiling.
+        # 允许工具是从其他智能体框架复制的相容性元数据。它从
+        # 来不过滤、给予或否认 DeerFlow 中的工具。
+        # "(未宣布)"只表示字段被省略;"
+        # (空宣布)"只表示被宣布为空。 智能
+        # 体组装/执行授权拥有实际许可上限。
         tools_line = "(not declared)" if s.allowed_tools is None else (", ".join(s.allowed_tools) or "(empty declaration)")
         location = s.get_container_file_path(container_base_path)
-        # name/description/allowed-tools come from untrusted ``.skill`` frontmatter;
-        # escape so a value cannot forge a framework tag in the describe_skill output.
+        # 名称/说明/被转让工具来自未信任的 ``.skill`` 前题;
+        # 跳出，所以一个值无法在 describe_skill 输出中创建框架标记。
         name = html.escape(s.name, quote=False)
         description = html.escape(s.description, quote=False)
         tools = html.escape(tools_line, quote=False)
@@ -207,7 +207,7 @@ def _render_skill_metadata(skills: list, container_base_path: str) -> str:
     return "\n\n".join(blocks)
 
 
-# ── Prompt rendering ─────────────────────────────────────────────────────────
+# 快速渲染 {}
 
 
 def get_skill_index_prompt_section(

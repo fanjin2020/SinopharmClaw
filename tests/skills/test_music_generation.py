@@ -8,7 +8,7 @@ from skill_loader import FakeResp, load  # noqa: E402
 
 mus = load("music-generation")
 
-# Synthetic payloads exercise signatures, not complete audio decoding.
+# 合成有效载荷进行签名，不完成音频解码。
 _ID3_AUDIO = b"ID3\x04\x00\x00\x00\x00\x00\x00\xff\xfb\x90\x64synthetic MP3 bytes"
 
 
@@ -114,7 +114,7 @@ def test_raises_on_missing_audio_data(monkeypatch, tmp_path):
     monkeypatch.setenv("MINIMAX_API_KEY", "m")
 
     def fake_post(url, headers=None, json=None, **kw):
-        return FakeResp({"base_resp": {"status_code": 0}})  # no "data" key
+        return FakeResp({"base_resp": {"status_code": 0}})  # 没有“ 数据” 密钥
 
     monkeypatch.setattr(mus.requests, "post", fake_post)
     spec = tmp_path / "s.json"
@@ -133,7 +133,7 @@ def test_empty_prompt_raises(monkeypatch, tmp_path):
     spec = tmp_path / "s.json"
     spec.write_text(
         '{"title":"X","lyrics":"[verse]\\nhi"}', encoding="utf-8"
-    )  # no prompt
+    )  # 无提示
     with pytest.raises(ValueError, match="prompt"):
         mus.generate_music(str(spec), str(tmp_path / "o.mp3"))
 

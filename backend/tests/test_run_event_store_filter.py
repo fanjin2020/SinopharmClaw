@@ -28,9 +28,9 @@ def _task_ids(events):
 async def _check_task_id_filter(store):
     await _seed_two_tasks(store)
     a_events = await store.list_events("t1", "r1", task_id="A")
-    assert _task_ids(a_events) == ["A", "A", "A", "A"]  # start + 3 steps
+    assert _task_ids(a_events) == ["A", "A", "A", "A"]  # 开始 + 3 个步骤
     b_events = await store.list_events("t1", "r1", task_id="B")
-    assert _task_ids(b_events) == ["B", "B", "B"]  # start + 2 steps
+    assert _task_ids(b_events) == ["B", "B", "B"]  # 开始+2个步骤
 
 
 async def _check_task_id_with_event_types(store):
@@ -54,7 +54,7 @@ async def _check_task_id_after_seq_paginate(store):
     await _seed_two_tasks(store)
     collected = []
     after_seq = None
-    for _ in range(10):  # safety bound
+    for _ in range(10):  # 安全绑定
         page = await store.list_events("t1", "r1", task_id="A", event_types=["subagent.step"], limit=2, after_seq=after_seq)
         collected.extend(page)
         if len(page) < 2:
@@ -66,10 +66,10 @@ async def _check_task_id_after_seq_paginate(store):
 async def _check_no_task_id_returns_all(store):
     await _seed_two_tasks(store)
     everything = await store.list_events("t1", "r1")
-    assert len(everything) == 7  # 2 starts + 5 steps
+    assert len(everything) == 7  # 2个开始+5个步骤
 
 
-# -- Memory backend --
+# -- 记忆后端( E) -
 
 
 @pytest.mark.anyio
@@ -97,7 +97,7 @@ async def test_memory_no_task_id_returns_all():
     await _check_no_task_id_returns_all(MemoryRunEventStore())
 
 
-# -- DB backend (sqlite): exercises the JSON-field filter on a real dialect --
+# - DB 后端 (sqlite):在真方言上进行 JSON -场滤波 --
 
 
 @pytest.mark.anyio
@@ -139,7 +139,7 @@ async def test_db_no_task_id_returns_all(tmp_path):
         await close_engine()
 
 
-# -- JSONL backend --
+# -- JSONL 后端( E) -
 
 
 @pytest.mark.anyio

@@ -16,8 +16,8 @@ import { cn } from "@/lib/utils";
 
 const ExpandedContext = createContext<boolean | undefined>(undefined);
 
-// Workspace content follows the surface it is rendered in, independently of
-// the saved desktop preference owned by SidebarProvider.
+// 工作空间内容遵循它被提供的表面，独立于
+// SidebarProvider 拥有的被保存的桌面偏好。
 export function useWorkspaceSidebarExpanded() {
   const { open } = useSidebar();
   return useContext(ExpandedContext) ?? open;
@@ -59,7 +59,7 @@ function Presentation({
             destination.origin === window.location.origin &&
             destination.pathname !== window.location.pathname
           ) {
-            // Release the focus trap before the destination mounts its input.
+            // 在目标挂载输入前释放焦点陷阱。
             setOpenMobile(false);
           }
         }}
@@ -78,7 +78,7 @@ function RestoreSidebarFocus({
   pathnameRef: RefObject<string | null>;
 }) {
   useLayoutEffect(() => {
-    // Capture the opener before the drawer's focus scope moves focus inside.
+    // 在抽屉的焦点瞄准镜将焦点移入内部前抓取开关。
     const opener = document.activeElement;
     const openedOn = pathnameRef.current;
     const restoreFocus = () => {
@@ -98,7 +98,7 @@ function RestoreSidebarFocus({
             );
       target?.focus();
     };
-    // Read the latest refs after the stock drawer portal has unmounted.
+    // 阅读在库存抽屉门户卸载后的最新版本。
     return () => {
       setTimeout(restoreFocus, 0);
     };
@@ -149,7 +149,7 @@ export function WorkspaceSidebarFrame({
 
   return (
     <>
-      {/* Keep the gap while the modal is open so the page does not reflow. */}
+      {/* 在模式打开时保留空白， 以便页面不回流。 */}
       <div
         className="w-(--sidebar-width-icon) shrink-0"
         style={style}
@@ -176,7 +176,7 @@ export function WorkspaceSidebarFrame({
       </div>
       <Sidebar side={side} variant={variant} collapsible={collapsible}>
         <RestoreSidebarFocus railRef={railRef} pathnameRef={pathnameRef} />
-        {/* Only one content tree is mounted: no duplicate menus or queries. */}
+        {/* 仅挂载了一棵内容树:没有重复菜单或查询。 */}
         {openMobile && <Presentation expanded>{children}</Presentation>}
       </Sidebar>
     </>

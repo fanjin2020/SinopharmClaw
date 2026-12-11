@@ -28,12 +28,12 @@ from deerflow.persistence.base import Base
 from deerflow.persistence.run.model import RunRow
 from deerflow.persistence.thread_meta.model import ThreadMetaRow
 
-# Pinned to noon UTC so hour-level seed offsets (NOW - 1h, NOW - 2h) never cross
-# the midnight boundary into the previous calendar day, which would otherwise
-# make "today" rows bucket into yesterday whenever the suite runs within a few
-# hours of UTC midnight. The client fixture freezes the console router's
-# `datetime.now` to this same instant, keeping the router's view of "today"
-# (and active-run durations) aligned with these seed timestamps.
+# 被固定到正午 UTC,所以小时级种子相抵 NOW - 1h,
+# NOW - 2h),从未越过午夜边界进入上个日历日，否则当
+# 套房在 UTC 午夜后数小时内运行时，会让"今天"一行的桶
+# 子进入昨天。 客户端测试夹具冻结了控制台路由器
+# `datetime.now`,直到这一刻，保持了路由器对"今天"的看法。
+# (和活跑时间)与这些种子时间戳一致。
 NOW = datetime.now(UTC).replace(hour=12, minute=0, second=0, microsecond=0)
 
 
@@ -98,7 +98,7 @@ def _seed_rows() -> tuple[list[ThreadMetaRow], list[RunRow]]:
             total_tokens=50,
             total_input_tokens=50,
             total_output_tokens=0,
-            token_usage_by_model={},  # legacy row → model_name fallback path
+            token_usage_by_model={},  # 传统行 ∗ model_name 回退路径
             message_count=2,
             created_at=NOW - timedelta(days=1),
             updated_at=NOW - timedelta(days=1) + timedelta(seconds=5),
@@ -111,12 +111,12 @@ def _seed_rows() -> tuple[list[ThreadMetaRow], list[RunRow]]:
             model_name="minimax-m2",
             total_tokens=999,
             token_usage_by_model={"minimax-m2": {"input_tokens": 600, "output_tokens": 399, "total_tokens": 999}},
-            created_at=NOW - timedelta(days=40),  # outside the default usage window
+            created_at=NOW - timedelta(days=40),  # 默认使用窗口外
             updated_at=NOW - timedelta(days=40) + timedelta(seconds=10),
         ),
         RunRow(
             run_id="r5",
-            thread_id="t3",  # no threads_meta row → exercises the outer join
+            thread_id="t3",  # 否 threads_meta 行 = 练习外接
             user_id="user-b",
             status="success",
             model_name="qwen",
@@ -164,10 +164,10 @@ def client(session_factory, monkeypatch):
     monkeypatch.setattr(console, "get_session_factory", lambda: session_factory)
     monkeypatch.setattr(console, "get_current_user", AsyncMock(return_value=None))
     monkeypatch.setattr(console, "list_custom_agents", lambda: [object(), object()])
-    # No pricing configured by default; TestPricing patches its own config.
+    # 没有默认配置的定价。 TestPricing 补丁自己的配置。
     monkeypatch.setattr(console, "get_app_config", lambda: SimpleNamespace(models=[]))
-    # Pin the router's wall-clock to NOW so day-bucketing and durations are
-    # independent of when the suite runs (see NOW's docstring).
+    # 将路由器的行走时钟固定为 NOW,因此日间接和
+    # 持续时间与套房运行时无关(参见 NOW 道克弦。
     _FrozenDatetime._frozen = NOW
     monkeypatch.setattr(console, "datetime", _FrozenDatetime)
     app = make_authed_test_app()
@@ -182,7 +182,7 @@ class TestConsoleStats:
         data = resp.json()
         assert data["total_runs"] == 5
         assert data["active_runs"] == 1  # r2 running
-        assert data["failed_runs"] == 1  # r3 error
+        assert data["failed_runs"] == 1  # r3 错误
         assert data["total_threads"] == 2
         assert data["total_agents"] == 2
         assert data["total_tokens"] == 1200 + 300 + 50 + 999 + 70
@@ -195,11 +195,11 @@ class TestConsoleRuns:
         data = resp.json()
         assert data["has_more"] is True
         ids = [r["run_id"] for r in data["runs"]]
-        assert ids == ["r2", "r1", "r5"]  # newest first
+        assert ids == ["r2", "r1", "r5"]  # 最新第一页
         by_id = {r["run_id"]: r for r in data["runs"]}
         assert by_id["r2"]["thread_title"] == "调研鹿角再生"
-        assert by_id["r5"]["thread_title"] is None  # t3 has no threads_meta row
-        # Terminal run: duration from created→updated; active run: live elapsed > 0.
+        assert by_id["r5"]["thread_title"] is None  # t3没有 threads_meta 行终端运
+        # 行:从创建到更新的长度。活跑:活过 > 0.
         assert by_id["r1"]["duration_seconds"] == pytest.approx(30.0, abs=1.0)
         assert by_id["r2"]["duration_seconds"] > 0
 
@@ -222,17 +222,17 @@ class TestConsoleUsage:
         assert resp.status_code == 200
         data = resp.json()
         assert len(data["days"]) == 14
-        # r4 (40 days old) excluded from the window
+        # r4(40天) 窗外不计
         assert data["total_runs"] == 4
         assert data["total_tokens"] == 1200 + 300 + 50 + 70
-        # Zero-filled series sums to the window total
+        # 零填充系列总和到窗口总计
         assert sum(d["total_tokens"] for d in data["days"]) == data["total_tokens"]
         yesterday = (NOW - timedelta(days=1)).date().isoformat()
         day_map = {d["date"]: d for d in data["days"]}
         assert day_map[yesterday]["total_tokens"] == 50
         assert data["by_model"]["minimax-m2"]["tokens"] == 1500
         assert data["by_model"]["qwen"]["tokens"] == 70
-        # Legacy row (empty token_usage_by_model) falls back to model_name
+        # 遗行(空出 token_usage_by_model 回倒入 model_name.
         assert data["by_model"]["gpt-x"]["tokens"] == 50
         assert data["by_model"]["gpt-x"]["input_tokens"] == 50
 
@@ -273,16 +273,16 @@ def _priced_config(*, cache_hit_price: float | None = 0.8):
     return SimpleNamespace(
         models=[
             SimpleNamespace(name="minimax-m2", model="MiniMax-M2", pricing=pricing),
-            SimpleNamespace(name="gpt-x", model="gpt-x-1", pricing=None),  # explicitly unpriced
+            SimpleNamespace(name="gpt-x", model="gpt-x-1", pricing=None),  # 明确无价
         ]
     )
 
 
-# Expected per-run costs at 8 (miss) / 0.8 (hit) / 32 (output) per million:
-# r1: 500 of 800 input tokens were cache hits → 300*8 + 500*0.8 + 400*32 (µ¥)
+# 每百万人按8(误)/0.8(重)/32(产出)计算预计费用:
+# 第 1 轮 800 个输入 token 中有 500 个命中缓存，费用为 300*8 + 500*0.8 + 400*32（微元）。
 _R1_COST_CACHED = 300 * 8e-6 + 500 * 0.8e-6 + 400 * 32e-6  # 0.0156
-_R1_COST_UNCACHED = 800 * 8e-6 + 400 * 32e-6  # 0.0192 (no hit price configured)
-_R2_COST = 200 * 8e-6 + 100 * 32e-6  # 0.0048 (no cache hits recorded)
+_R1_COST_UNCACHED = 800 * 8e-6 + 400 * 32e-6  # 0.0192(未配置命中价格)
+_R2_COST = 200 * 8e-6 + 100 * 32e-6  # 0.0048 (没有记录缓存点击)
 _R4_COST = 600 * 8e-6 + 399 * 32e-6  # 0.017568
 
 
@@ -424,7 +424,7 @@ class TestPricing:
             stats = client.get("/api/console/stats").json()
         assert stats["currency"] is None
         assert stats["total_cost"] is None
-        # The warning names both offending models so operators can locate the misconfiguration.
+        # 警告中将两种违法模型命名，这样操作员就可以找到错位。
         assert any("minimax-m2" in rec.getMessage() and "gpt-x" in rec.getMessage() for rec in caplog.records)
 
         usage = client.get("/api/console/usage").json()
@@ -456,12 +456,12 @@ class TestPricing:
                 ]
             ),
         )
-        # qwen's only run (r5) is now priced alongside the minimax runs.
+        # Quen唯一的跑道(r5)现在与迷你马克斯跑道同时定价。
         qwen_cost = 40 * 8e-6 + 30 * 32e-6
 
         stats = client.get("/api/console/stats").json()
         assert stats["currency"] == "CNY"
-        # No cache-hit price configured → r1 billed at the miss price.
+        # 没有配置以错误价格计价的快取- 重置价格 ~ r1。
         assert stats["total_cost"] == pytest.approx(_R1_COST_UNCACHED + _R2_COST + _R4_COST + qwen_cost)
 
         usage = client.get("/api/console/usage").json()
@@ -472,12 +472,12 @@ class TestPricing:
         monkeypatch.setattr(console, "get_app_config", lambda: _priced_config())
         stats = client.get("/api/console/stats").json()
         assert stats["currency"] == "CNY"
-        # r3 (gpt-x) and r5 (qwen) are unpriced and excluded.
+        # r3(gpt-x)和r5(qwen)是无价的并被排除在外。
         assert stats["total_cost"] == pytest.approx(_R1_COST_CACHED + _R2_COST + _R4_COST)
 
         usage = client.get("/api/console/usage").json()
         assert usage["currency"] == "CNY"
-        assert usage["total_cost"] == pytest.approx(_R1_COST_CACHED + _R2_COST)  # r4 outside window
+        assert usage["total_cost"] == pytest.approx(_R1_COST_CACHED + _R2_COST)  # r4 窗口外侧
         assert usage["by_model"]["minimax-m2"]["cost"] == pytest.approx(_R1_COST_CACHED + _R2_COST)
         assert usage["by_model"]["minimax-m2"]["input_tokens"] == 1000
         assert usage["by_model"]["minimax-m2"]["cache_read_tokens"] == 500
@@ -487,7 +487,7 @@ class TestPricing:
         runs = client.get("/api/console/runs", params={"limit": 50}).json()
         by_id = {r["run_id"]: r for r in runs["runs"]}
         assert by_id["r1"]["cost"] == pytest.approx(_R1_COST_CACHED)
-        assert by_id["r3"]["cost"] is None  # unpriced model
+        assert by_id["r3"]["cost"] is None  # 未定价的型号
 
     def test_cache_hits_billed_at_miss_price_without_hit_price(self, client, monkeypatch):
         """No input_cache_hit_per_million configured → conservative upper bound."""
@@ -510,7 +510,7 @@ class TestUserScoping:
     def test_rows_filtered_by_resolved_user(self, client, monkeypatch):
         monkeypatch.setattr(console, "get_current_user", AsyncMock(return_value="user-a"))
         stats = client.get("/api/console/stats").json()
-        assert stats["total_runs"] == 4  # r5 (user-b) excluded
+        assert stats["total_runs"] == 4  # r5(用户-b)除外
         assert stats["total_tokens"] == 1200 + 300 + 50 + 999
         runs = client.get("/api/console/runs", params={"limit": 50}).json()
         assert all(r["run_id"] != "r5" for r in runs["runs"])

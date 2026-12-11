@@ -108,22 +108,22 @@ async def list_features(request: Request, config: AppConfig = Depends(get_config
     return FeaturesResponse(
         agents_api=AgentsApiFeature(enabled=config.agents_api.enabled),
         browser_control=BrowserControlFeature(enabled=browser.available),
-        # MCP task bindings and the submitter are startup-scoped. Report the
-        # capability that actually started rather than a hot-reloaded config
-        # value that would require a Gateway restart to take effect.
+        # MCP 任务绑定和提交者被设定了启动范
+        # 围。报告实际启动的能力，而不是需要加
+        # 热再装入的配置值。 网关重新开始生效。
         mcp_tasks=McpTasksFeature(enabled=bool(getattr(request.app.state, "mcp_tasks_available", False))),
         subagent_batches=SubagentBatchesFeature(
-            # Keep the historical `enabled` field as a compatibility alias
-            # while exposing read persistence independently from execution.
-            # A stopped/disabled worker must not hide durable history/export.
+            # 保留历史 `enabled` 字段作为相容性
+            # 别名，同时将读取的持久性与执行独立地暴露出来。
+            # 被拦截/残疾工人不得隐瞒可持久历史/出口。
             enabled=subagent_batch_worker_running,
             repository_available=getattr(request.app.state, "subagent_batch_repo", None) is not None,
             worker_running=subagent_batch_worker_running,
             max_running=configured_subagent_max_running(),
         ),
-        # Same predicate as run admission (``prepare_conversation_reader``), read
-        # through ``get_config`` so enabling the tool in config.yaml shows up
-        # without a restart. A UI with no entry point still needs no change here.
+        # 与运行的录入 ``prepare_conversation_reader``
+        # 相同，读取 ``get_config``,所以启用 config.yaml
+        # 中的工具不重启而出现。 A UI,没有入场点在此仍然需要更改。
         conversation_references=ConversationReferencesFeature(
             enabled=conversation_references_enabled(config),
             max_references=MAX_CONVERSATION_REFERENCES,
@@ -132,14 +132,14 @@ async def list_features(request: Request, config: AppConfig = Depends(get_config
             scope_selection_enabled=_knowledge_scope_selection_enabled(config, getattr(request.app.state, "extensions", None)),
         ),
         scheduled_tasks=_scheduled_tasks_feature(request, config),
-        # Startup-scoped: the read repository exists only with SQL persistence.
+        # 起动范围:读取寄存器仅以 SQL 的持久性存在。
         thread_activity=ThreadActivityFeature(available=thread_activity_available(request.app.state)),
     )
 
 
 def _scheduled_tasks_feature(request: Request, config: AppConfig) -> ScheduledTasksFeature:
-    # Repository and service are startup-scoped (same rationale as mcp_tasks):
-    # report what this process actually started.
+    # 仓库和服务是启动范围(理由与 mcp_tasks 相同):
+    # 报告这一过程实际开始的情况。
     state = request.app.state
     service = getattr(state, "scheduled_task_service", None)
     running = bool(getattr(service, "is_running", False))

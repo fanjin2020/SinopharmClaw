@@ -55,12 +55,12 @@ def _seed_pre_0004_with_duplicates(db_path: Path) -> None:
     try:
         Base.metadata.create_all(sync_engine)
         with sync_engine.begin() as conn:
-            # Drop only the partial unique index — this is the invariant the
-            # migration rebuilds, and its absence is what permits duplicate
-            # active rows to exist in the first place.
+            # 仅放弃部分独有的索引——这是
+            # 迁移重建的不常有的，而它缺失是
+            # 允许重复活行存在最早的原因。
             conn.execute(sa.text("DROP INDEX IF EXISTS uq_runs_thread_active"))
-            # Stamp at 0003 so bootstrap takes the versioned branch and runs
-            # ``alembic upgrade head`` (which is what executes 0004.upgrade()).
+            # 印章在0003 所以靴子拉带取出版本分支并运行
+            # ``alembic upgrade head`` (这是执行0004.upplate ()).
             conn.execute(sa.text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))
             conn.execute(sa.text("DELETE FROM alembic_version"))
             conn.execute(sa.text("INSERT INTO alembic_version (version_num) VALUES ('0003_scheduled_tasks')"))
@@ -137,31 +137,31 @@ async def test_migration_dedupes_duplicate_active_rows_before_unique_index(tmp_p
     try:
         runs = _fetch_runs(db_path)
 
-        # Newest active row on the duplicated thread survives unchanged.
+        # 复制上最新的活性行会话存活不变。
         assert runs["run-newest"] == ("pending", None)
 
-        # Older duplicate active rows are cancelled with an explanatory error.
+        # 旧的重复活动行被取消，并带有解释错误。
         assert runs["run-old-a"][0] == "error"
         assert "uq_runs_thread_active" in (runs["run-old-a"][1] or "")
         assert runs["run-old-b"][0] == "error"
         assert "uq_runs_thread_active" in (runs["run-old-b"][1] or "")
 
-        # Untouched threads: single active row stays active, terminal rows stay terminal.
+        # 通取会话:单活行保持活行，终端行保持站台。
         assert runs["run-solo"] == ("running", None)
         assert runs["run-success"] == ("success", None)
 
-        # The partial unique index was successfully created — the upgrade did
-        # not abort with ``UNIQUE constraint failed``.
+        # 部分独有的指数被成功创建——升级没有以
+        # ``UNIQUE constraint failed`` 中止。
         assert _index_exists(db_path, "uq_runs_thread_active")
         assert _index_exists(db_path, "ix_runs_lease")
 
         with sqlite3.connect(db_path) as raw:
             version_row = raw.execute("SELECT version_num FROM alembic_version").fetchone()
-        # Bootstrap upgrades through the later revisions after 0004.
+        # 后期修订后"靴子"升级。
         assert version_row[0] == _get_head_revision()
 
-        # Sanity: the invariant the index enforces is now true — at most one
-        # active row per thread.
+        # 圣:指数执行的无变体是现在 true
+        # ——最多为每行一行活体会话。
         with sqlite3.connect(db_path) as raw:
             dupes = raw.execute("SELECT thread_id, COUNT(*) FROM runs WHERE status IN ('pending', 'running') GROUP BY thread_id HAVING COUNT(*) > 1").fetchall()
         assert dupes == []

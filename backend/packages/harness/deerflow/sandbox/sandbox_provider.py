@@ -19,9 +19,9 @@ class SandboxProvider(ABC):
 
     uses_thread_data_mounts: bool = False
     needs_upload_permission_adjustment: bool = True
-    # Capability for enforcing a lead Agent's physical skill view across the
-    # provider's current Agent-accessible tool surface. Host-backed providers
-    # must return False whenever shell access can bypass managed path mappings.
+    # 能够执行一个线索智能体的物理技能视图，横跨当前提
+    # 供方的代理可访问工具表面。主机备份提供方在每次弹壳
+    # 访问时必须返回 False,以绕过管理路径映射。
     supports_agent_skill_isolation: bool = False
 
     @abstractmethod
@@ -162,26 +162,26 @@ class SandboxProvider(ABC):
 
 
 _default_sandbox_provider: SandboxProvider | None = None
-# Guards every read and write of `_default_sandbox_provider`. The singleton is
-# reachable from more than one OS thread (e.g. the main event loop and the Feishu
-# channel thread, which runs its own loop), so a bare check-then-create can double
-# initialize the provider, and an unsynchronized reset/shutdown racing a get can
-# hand a caller `None` or a torn instance. Every access to the global below takes
-# this lock, including the read+return in `get_sandbox_provider()`.
+# 守护每一次读写 `_default_sandbox_provider`.
+# 单通从一个以上的 OS 线程 e.g. 主事件
+# 回路和运行自有回路的飞舒频道线程可以到达，因此，光验时创建
+# 可以双回初始化提供方，不同步的重设/下沉赛车可以手接呼叫者
+# `None` 或被撕破的例。 下方每个访问全球的通道都使用。
+# ,包括读出后返回 `get_sandbox_provider()` 的锁。
 #
-# The lock guards only the reference swap. Provider callbacks (`__init__`,
-# `reset()`, `shutdown()`) and the dynamic import in `resolve_class()` run
-# *outside* the lock: they are plugin-supplied (`config.sandbox.use` resolves to
-# an arbitrary class) and may be slow or, worse, re-enter these lifecycle
-# functions. Holding a non-reentrant `threading.Lock` across them would
-# self-deadlock such a provider and would block every concurrent `get()` during a
-# slow teardown. Keeping callbacks off the lock avoids both.
+# 锁只看守参考交换机提供方回调( N)`__init__`, `reset()`,
+# `shutdown()`和动态导入 `resolve_class()`
+# 运行 * 外部 * 锁: 它们都是插件提供( )
+# `config.sandbox.use` ),并且可能缓慢，或者更糟糕的是，重新
+# 进入这些生命周期功能。 `threading.Lock` 将他们之间,
+# 自动锁定提供方，并在缓慢的拆卸过程中将每个同时被
+# 封住 `get()`。将回调关闭锁可以避免两者。
 _provider_lock = threading.Lock()
 
-# Number of hosts (the Gateway lifespan) currently owning provider shutdown.
-# Providers built while it is positive leave SIGTERM/SIGINT to the host, which
-# drains in-flight runs before calling `shutdown_sandbox_provider()`. Guarded by
-# `_provider_lock`; read by provider constructors, never under it.
+# 目前拥有的宿主网关年寿命)数量提供方年)已停用。
+# 提供方建造时正向留相 SIGTERM / SIGINT 宿主，在召唤前排出飞
+# 行中跑道 `shutdown_sandbox_provider()`. 由
+# `_provider_lock` 守卫。由提供方建造者阅读，从未被它所覆盖。
 _host_shutdown_owners = 0
 
 
@@ -226,15 +226,15 @@ def get_sandbox_provider(**kwargs) -> SandboxProvider:
         A sandbox provider instance.
     """
     global _default_sandbox_provider
-    # Fast path: a single locked read so a concurrent reset/shutdown can't null
-    # the global between the check and the return.
+    # 快路:单个被锁读出，所以同时重置/下沉不
+    # 能 null 在检查和回取之间实现全局。
     with _provider_lock:
         if _default_sandbox_provider is not None:
             return _default_sandbox_provider
 
-    # Cold start. Resolve + construct outside the lock: the import and the
-    # provider constructor are plugin code and must not run under a non-reentrant
-    # lock. The construction may race another caller; we reconcile under the lock.
+    # 冷启动。 解析 + 构建到锁外: 导入和提供方构
+    # 建器是插件代码， 并且不能在非惯用锁下运行。 构造
+    # 可能与另一个呼叫器相竞争。 我们在锁下进行调节。
     config = get_app_config()
     cls = resolve_class(config.sandbox.use, SandboxProvider)
     provider = cls(**kwargs)
@@ -243,13 +243,13 @@ def get_sandbox_provider(**kwargs) -> SandboxProvider:
         if _default_sandbox_provider is None:
             _default_sandbox_provider = provider
             return provider
-        # We lost the install race: another thread got there first. `winner` is
-        # read under the same lock, so it is always a live instance, never None.
+        # 我们输掉了安装比赛:另一场会话先到， `winner`
+        # 在同一锁下读取，所以它总是活生生的例子，从不 None.
         winner = _default_sandbox_provider
 
-    # Discard the instance we just built (outside the lock). For providers with
-    # side-effectful constructors (e.g. AioSandboxProvider starts an idle-checker
-    # thread), this tears down the orphan so it does not leak — issue #3721.
+    # 放弃我们刚刚建造的实验(在锁外),因为提供方有副作用的建造者
+    # e.g. AioSandboxProvider 开始一个闲
+    # 置的检查者会话，这让孤儿泪下，以免它漏出——问题#3721.
     if hasattr(provider, "shutdown"):
         provider.shutdown()
     return winner
@@ -273,8 +273,8 @@ def reset_sandbox_provider() -> None:
     Use `shutdown_sandbox_provider()` for proper cleanup.
     """
     global _default_sandbox_provider
-    # Detach the reference under the lock, then run the provider's `reset()`
-    # callback outside it (see the `_provider_lock` note).
+    # 将锁下引用的去除，再运行外接提供方的 `reset()`
+    # 回调(参见 `_provider_lock` 注).
     with _provider_lock:
         provider = _default_sandbox_provider
         _default_sandbox_provider = None
@@ -293,8 +293,8 @@ def shutdown_sandbox_provider() -> None:
     only after successful shutdown.
     """
     global _default_sandbox_provider
-    # Detach the reference under the lock, then run the (potentially slow)
-    # `shutdown()` callback outside it (see the `_provider_lock` note).
+    # 解开锁下引用，然后运行外接(可能慢) `shutdown()`
+    # 回调(参见 `_provider_lock` 注).
     with _provider_lock:
         provider = _default_sandbox_provider
         _default_sandbox_provider = None
@@ -304,8 +304,8 @@ def shutdown_sandbox_provider() -> None:
         try:
             provider.shutdown()
         except BaseException:
-            # Keep a failed cleanup reachable for a later shutdown call, without
-            # replacing a new provider installed while this callback ran.
+            # 保留一个失败的清理可到达的后关机呼叫，
+            # 而不替换在本次调用运行时安装的新提供方。
             with _provider_lock:
                 if _default_sandbox_provider is None:
                     _default_sandbox_provider = provider

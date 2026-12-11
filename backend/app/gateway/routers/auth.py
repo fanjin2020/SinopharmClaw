@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
-# ── Request/Response Models ──────────────────────────────────────────────
+# 请求/答复模式
 
 
 class LoginResponse(BaseModel):
@@ -57,10 +57,10 @@ class LoginResponse(BaseModel):
     needs_setup: bool = False
 
 
-# Top common-password blocklist. Drawn from the public SecLists "10k worst
-# passwords" set, lowercased + length>=8 only (shorter ones already fail
-# the min_length check). Kept tight on purpose: this is the **lower bound**
-# defense, not a full HIBP / passlib check, and runs in-process per request.
+# 上等通口字块列表从公众 SecLists 中抽取"最差密码
+# "10k套，下等写出后加长XQ8(更短的已失败了
+# min_length 检查). 故意紧凑:这是**下等绑定**防御，
+# 不是完整 HIBP /通过lib检查，每请求运行在进程内。
 _COMMON_PASSWORDS: frozenset[str] = frozenset(
     {
         "password",
@@ -154,7 +154,7 @@ class MessageResponse(BaseModel):
     message: str
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────
+# 帮助者
 
 
 def _set_session_cookie(response: Response, token: str, request: Request, *, remember_me: bool | None = None) -> None:
@@ -162,39 +162,39 @@ def _set_session_cookie(response: Response, token: str, request: Request, *, rem
     set_session_cookie(response, request, token, remember_me=remember_me)
 
 
-# ── Rate Limiting ────────────────────────────────────────────────────────
-# Failed logins are counted per client IP in a ``LoginThrottleStore``
-# (``deerflow.persistence.login_throttle``). The store is resolved once per
-# process by ``app.gateway.auth.login_throttle`` — the Gateway lifespan
-# installs it from the startup config and the persistence engine, a bare app
-# resolves it lazily on the first throttle call — and ``auth.local.
+# QQ 利率限制 QQ 失败登录按客户端计算 IP a
+# ``LoginThrottleStore``
+# ``deerflow.persistence.login_throttle``. 商店在
+# ``app.gateway.auth.login_throttle`` 之前每
+# 流程解决一次——网关寿命从启动配置和持续引擎中安装它，一个赤裸的应用
+# 第一次限流电话和 auth.local 电话时，它懒惰地决定。
 # throttle_storage`` picks the implementation: the shared ``login_throttle``
-# table whenever an application database exists (every replica sharing that
-# database enforces one lockout per IP), otherwise the historical in-process
-# counter (per process: N replicas give an attacker N × max_login_attempts
-# guesses; ``deps._validate_login_throttle_storage`` warns about that).
+# 表格中，如果存在应用程序数据库(每个共享数据库的复制件执行每 IP 一
+# 个封站),否则历史的流程中计数器(每个流程:N复制件给出攻击者N×
+# max_login_attempts 猜想。
+# ``deps._validate_login_throttle_storage`` 对此提出警告).
 #
-# The policy values are operator-configurable via auth.local.max_login_attempts /
-# auth.local.lockout_seconds (read live per call, matching _local_registration_enabled,
-# so a config reload applies to the next login without a Gateway restart). The
-# no-config.yaml fallback is the LocalAuthConfig model defaults — a single source
-# of truth, not a second copy of the numbers.
+# 策略值通过操作员配置 auth.local.max_login_attempts
+# / auth.local.lockout_seconds (每个呼叫读取直播，匹配)
+# _local_registration_enabled,因此重新加载的配置适用
+# 于下一个登录时没有网关重新启动。 no-config.yaml 回退是那个
+# LocalAuthConfig 模型默认——一个单一的真理来源，而不是数字的第二个副本。
 #
-# A lock's stored duration always matches the policy the lock was last
-# evaluated under (its creation counts as an evaluation, and every check that
-# leaves the lock active commits the then-current duration, decreases
-# included): a lowered lockout_seconds releases an active lock early, a raised
-# one extends it — and a sentence that already served the last-evaluated
-# duration is never resurrected. The stores implement that contract
-# (``deerflow/persistence/login_throttle/base.py``); this module only sequences
-# the calls and keeps the config read off the event loop.
+# 锁的存储时间总是符合上次评估的政策(
+# 其创建值为评价，每一次检查让锁活化时，
+# 减少值包括):降低
+# lockout_seconds 提早释放活化锁，提
+# 高后延长锁——已经服完最后评价的刑期
+# 持续时间永远无法恢复。 存储执行合同
+# ``deerflow/persistence/login_throttle/base.py``;
+# 此模块只按顺序调用， 并保留配置读取事件循环。
 
 
 async def _login_throttle_store() -> LoginThrottleStore:
     """The process-wide store, resolving it off the loop on first use in a bare app."""
     store = login_throttle.installed_login_throttle_store()
     if store is None:
-        # Resolution reads config.yaml (stat + hash); never on the loop.
+        # 决议为 config.yaml (stat + hash);从未在环行。
         store = await asyncio.to_thread(login_throttle.resolve_and_install_from_live_config)
     return store
 
@@ -223,17 +223,17 @@ def _login_throttle_policy() -> tuple[int, float]:
     return local.max_login_attempts, local.lockout_seconds
 
 
-# Hostname entries (e.g. the compose service ``nginx``) are re-resolved at most
-# this often: a restarted proxy container comes back on a new address, and
-# nginx's own resolver uses the same validity (docker/nginx/nginx.conf).
+# 主机名条目 e.g. Compose 服务 ``nginx`` 最多重解，
+# 这时经常:一个重启的代理容器在新地址上重回，而nginx自己的解析器
+# 使用相同的有效性(docker/nginx/ nginx.conf ).
 _TRUSTED_PROXY_HOST_TTL_SECONDS = 10.0
 _HOSTNAME_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
-# hostname -> (monotonic expiry, resolved addresses). Failed lookups are cached
-# as an empty set too, so unauthenticated requests cannot drive a lookup storm.
+# 主机名 - > ( 模拟过期， 解析地址)。 失败的搜
+# 索也被缓存为空集， 因此没有认证的请求无法驱动搜索风暴。
 _trusted_proxy_host_cache: dict[str, tuple[float, frozenset]] = {}
-# hostname -> the lookup in progress. Concurrent cache misses (a burst of
-# setup-status / login requests when the entry expires) join it, so a refresh
-# costs one resolver call however many requests arrive while DNS is slow.
+# 主机名 - > 正在查找中。 同时的缓存错过( 当条目到期时，
+# 设置状态/ 登录请求突然出现) 加入其中， 所以一个解析
+# 器调用一个更新的成本， 不论请求在何时到达。 DNS 慢着呢
 _trusted_proxy_host_inflight: dict[str, asyncio.Task[frozenset]] = {}
 
 
@@ -353,7 +353,7 @@ async def _get_client_ip(request: Request) -> str:
         try:
             peer_ip = ip_address(peer_host)
         except ValueError:
-            # peer_host wasn't a parseable IP (e.g. "unknown") — fall through
+            # peer_host 不是可解析的 IP e.g. "未知"——倒下。
             peer_ip = None
         if peer_ip is not None and await _is_trusted_proxy(peer_ip):
             return real_ip
@@ -404,13 +404,13 @@ async def _record_login_failure(ip: str) -> None:
     try:
         max_attempts, lockout_seconds = await asyncio.to_thread(_login_throttle_policy)
     except Exception:
-        # A malformed config keeps failing loudly, but dropping the failure
-        # here would leave the IP clean — and a clean IP skips the config
-        # read in _check_rate_limit, so every subsequent wrong password would
-        # reach authenticate() again: unlimited password verification for as
-        # long as the file stays broken. Count under the model defaults so
-        # the throttle fails closed (the next check reads the broken config
-        # before authenticate), then re-raise.
+        # 一个不正确的配置总是大声地失败，但在这里丢弃失败会
+        # 留下 IP 干净的——一个 IP 跳过在
+        # _check_rate_limit中读取的配置，因此以后的每一
+        # 个错误的密码都会再次达到认证():只要文件被打破，无
+        # 限的密码验证就会被保存下来。在模型默认下计数如此。
+        # 关闭限流失败( 下一张检查在认证前
+        # 读取已破损的配置), 然后重新加价。
         from deerflow.config.auth_config import LocalAuthConfig
 
         fallback = LocalAuthConfig()
@@ -425,7 +425,7 @@ async def _record_login_success(ip: str) -> None:
     await store.reset(ip)
 
 
-# ── Endpoints ─────────────────────────────────────────────────────────────
+# 终点 QQ
 
 
 @router.post("/login/local", response_model=LoginResponse)
@@ -541,8 +541,8 @@ async def change_password(request: Request, response: Response, body: ChangePass
     user = await get_current_user_from_request(request)
 
     if getattr(request.state, "auth_source", None) in {AUTH_SOURCE_PAT, AUTH_SOURCE_AUTH_DISABLED}:
-        # PAT-authenticated callers must not alter auth state (#4849 point 6);
-        # auth-disabled mode has no passwords to change.
+        # PAT - 认证的呼叫者不得改变认证状态#4849 第6点;
+        # 认证- 无效模式没有需要更改的密码。
         if getattr(request.state, "auth_source", None) == AUTH_SOURCE_PAT:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -564,24 +564,24 @@ async def change_password(request: Request, response: Response, body: ChangePass
 
     provider = get_local_provider()
 
-    # Update email if provided
+    # 如果提供， 更新电子邮件
     if body.new_email is not None:
         existing = await provider.get_user_by_email(body.new_email)
         if existing and str(existing.id) != str(user.id):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=AuthErrorResponse(code=AuthErrorCode.EMAIL_ALREADY_EXISTS, message="Email already in use").model_dump())
         user.email = body.new_email
 
-    # Update password + bump version
+    # 更新密码+ 接通版本
     user.password_hash = await hash_password_async(body.new_password)
     user.token_version += 1
 
-    # Clear setup flag if this is the setup flow
+    # 如果这是设置流程， 则清除设置旗
     if user.needs_setup and body.new_email is not None:
         user.needs_setup = False
 
     await provider.update_user(user)
 
-    # Re-issue cookie with new token_version
+    # 以新 token_version 再发行饼干
     token = create_access_token(str(user.id), token_version=user.token_version)
     _set_session_cookie(response, token, request, remember_me=body.remember_me)
     _set_csrf_cookie(response, request)
@@ -595,12 +595,12 @@ async def get_me(request: Request):
     user = await get_current_user_from_request(request)
     auth = getattr(getattr(request, "state", None), "auth", None)
     if auth is not None:
-        # AuthMiddleware already resolved the per-request permission set (with
-        # PAT-scope intersection and internal-caller semantics applied) — reuse
-        # it instead of evaluating the provider a second time.
+        # AuthMiddleware 已经解决了
+        # 每请求权限集(与 PAT -镜相接和内调语
+        # 义相接)——第二次重用而不是评估提供方。
         permissions: list[str] = list(auth.permissions)
     else:
-        # Middleware-less composition: resolve exactly as _authenticate does.
+        # 中无相器组成:正像 _authenticate 那样解决。
         from app.gateway.authz import resolve_route_permissions_for_request
 
         permissions = await resolve_route_permissions_for_request(request, user)
@@ -614,7 +614,7 @@ async def get_me(request: Request):
     )
 
 
-# ── Personal Access Tokens (#4849) ────────────────────────────────────────
+# 个人访问托肯斯#4849.
 
 
 def require_session_source(request: Request) -> None:
@@ -633,13 +633,13 @@ def require_session_source(request: Request) -> None:
 class PATCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=PAT_MAX_NAME_LENGTH)
     scopes: list[str] = Field(min_length=1)
-    expires_in_days: int | None = Field(default=None, ge=1, le=365)  # None = never expires
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)  # None = 永远不过期
 
     @field_validator("name")
     @classmethod
     def _strip_and_require_non_empty_name(cls, value: str) -> str:
-        # A whitespace-only name passes min_length but would persist as an
-        # empty label; the trimmed value is what gets stored and shown.
+        # 仅白空域名称传出 min_length,但会作
+        # 为空标签持续存在。被存储并显示的为被修剪的值。
         stripped = value.strip()
         if not stripped:
             raise ValueError("PAT name must contain at least one non-whitespace character")
@@ -738,10 +738,10 @@ async def revoke_pat(request: Request, pat_id: str):
     return MessageResponse(message="Token revoked")
 
 
-# Per-IP cache: ip → (timestamp, result_dict).
-# Returns the cached result within the TTL instead of 429, because
-# the answer (whether an admin exists) rarely changes and returning
-# 429 breaks multi-tab / post-restart reconnection storms.
+# per- IP 缓存: ip → (时间戳， result_dict.
+# 返回 TTL 内而非429内被缓存的结果，
+# 因为答案(是否存在管理员)很少改变，返
+# 回429个断裂多塔布/再起后再连接风暴。
 _SETUP_STATUS_CACHE: dict[str, tuple[float, dict]] = {}
 _SETUP_STATUS_CACHE_TTL_SECONDS = 60
 _MAX_TRACKED_SETUP_STATUS_IPS = 10000
@@ -755,7 +755,7 @@ async def setup_status(request: Request):
     client_ip = await _get_client_ip(request)
     now = time.time()
 
-    # Return cached result when within TTL — avoids 429 on multi-tab reconnection.
+    # 返回缓存结果当在 TTL 内时——避免了429个多塔布重联。
     cached = _SETUP_STATUS_CACHE.get(client_ip)
     if cached is not None:
         cached_time, cached_result = cached
@@ -763,7 +763,7 @@ async def setup_status(request: Request):
             return cached_result
 
     async with _SETUP_STATUS_INFLIGHT_GUARD:
-        # Recheck cache after waiting for the inflight guard.
+        # 等待飞行后再检查缓存。
         now = time.time()
         cached = _SETUP_STATUS_CACHE.get(client_ip)
         if cached is not None:
@@ -773,7 +773,7 @@ async def setup_status(request: Request):
 
         task = _SETUP_STATUS_INFLIGHT.get(client_ip)
         if task is None:
-            # Evict stale entries when dict grows too large to bound memory usage.
+            # 当dict生长得太大，无法约束记忆使用时,Evict stale 条目被删除。
             if len(_SETUP_STATUS_CACHE) >= _MAX_TRACKED_SETUP_STATUS_IPS:
                 cutoff = now - _SETUP_STATUS_CACHE_TTL_SECONDS
                 stale = [k for k, (t, _) in _SETUP_STATUS_CACHE.items() if t < cutoff]
@@ -799,7 +799,7 @@ async def setup_status(request: Request):
             if _SETUP_STATUS_INFLIGHT.get(client_ip) is task:
                 del _SETUP_STATUS_INFLIGHT[client_ip]
 
-    # Cache only the stable "initialized" result to avoid stale setup redirects.
+    # 缓存只产生稳定的"初始化"结果来避免被 stale setup reference.
     if result["needs_setup"] is False:
         _SETUP_STATUS_CACHE[client_ip] = (time.time(), result)
     else:
@@ -834,9 +834,9 @@ async def initialize_admin(request: Request, response: Response, body: Initializ
         detail=AuthErrorResponse(code=AuthErrorCode.SYSTEM_ALREADY_INITIALIZED, message="System already initialized").model_dump(),
     )
 
-    # Fast path only: an initialized system answers without hashing a
-    # password. The claim below is what actually decides, because a count
-    # read here cannot exclude a request already in flight.
+    # 快速路径: 一个初始化的系统在不花掉密码的
+    # 情况下回答。 下面的主张是实际决定的， 因为
+    # 这里读到的计数不能排除已经在飞行中的请求。
     if await get_local_provider().count_admin_users() > 0:
         raise already_initialized
 
@@ -857,7 +857,7 @@ async def initialize_admin(request: Request, response: Response, body: Initializ
     return UserResponse(id=str(user.id), email=user.email, system_role=user.system_role, oauth_provider=user.oauth_provider)
 
 
-# ── OIDC / SSO Endpoints ────────────────────────────────────────────────
+# ── OIDC / SSO 结束点 QQ
 
 _OIDC_PROVIDER_KEY_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
@@ -883,12 +883,12 @@ def _set_csrf_cookie(response: Response, request: Request) -> None:
     response.set_cookie(
         key=CSRF_COOKIE_NAME,
         value=csrf_token,
-        httponly=False,  # Must be JS-readable for Double Submit Cookie pattern
+        httponly=False,  # 必须是 JS - 可读双提交 Cookie 模式
         secure=secure,
         samesite="strict",
-        # Persist for the same lifetime as the access_token (see _set_session_cookie)
-        # so the double-submit pair is evicted together, never leaving a logged-in
-        # session whose csrf_token was dropped (e.g. iOS Safari PWA termination).
+        # 坚持一生与 access_token (参见_set_session_cookie)
+        # 相同，因此双子投递的对子被一起驱逐，从未留下被丢弃 csrf_token
+        # 的登录会话 e.g. iOS Safari PWA 被终止).
         max_age=max_age,
     )
 
@@ -917,10 +917,10 @@ def _resolve_oidc_redirect_uri(request: Request, provider_id: str, provider_conf
     if provider_config.redirect_uri:
         return provider_config.redirect_uri
 
-    # Development fallback: build from the request's proxy-aware origin (honors
-    # Forwarded / X-Forwarded-* the same way CSRF origin checks do) rather than
-    # the raw Host header, so a spoofed Host cannot steer the IdP redirect_uri
-    # and the scheme reflects the real client-facing protocol behind a proxy.
+    # 开发回退:从请求的代理意识源(Honors Forwarded /
+    # X-Forwarded- *,同样方式 CSRF 的源检查做)而不是
+    # 原始主机头来构建，因此被spoofed主机无法引导IDP
+    # redirect_uri,而这个方案反映了代理机背后真正的客户端-face协议。
     origin = _request_origin(request)
     if not origin:
         origin = f"{request.url.scheme}://{request.headers.get('host', 'localhost:8001')}"
@@ -976,19 +976,19 @@ async def oauth_login(
     if not provider_config:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unknown SSO provider: {provider}")
 
-    # Validate `next` / open redirect prevention
+    # 鉴定 `next` /开放式重新定向预防
     redirect_path = validate_next_param(next) or "/workspace"
 
-    # Resolve redirect URI
+    # 解决重定向问题 URI
     redirect_uri = _resolve_oidc_redirect_uri(request, provider, provider_config)
 
-    # Generate state, nonce, PKCE
+    # 生成状态， 非ce, PKCE
     state_value = generate_oidc_state()
     nonce_value = generate_nonce() if provider_config.nonce_enabled else None
     code_verifier = generate_code_verifier() if provider_config.pkce_enabled else None
     code_challenge = compute_code_challenge(code_verifier) if code_verifier else None
 
-    # Get provider metadata via discovery
+    # 通过发现获取提供方元数据
     overrides = {
         "authorization_endpoint": provider_config.authorization_endpoint,
         "token_endpoint": provider_config.token_endpoint,
@@ -1012,7 +1012,7 @@ async def oauth_login(
         code_challenge=code_challenge,
     )
 
-    # Set signed state cookie
+    # 设定已签名的状态 cookie
     state_payload = OIDCStatePayload(
         provider=provider,
         state=state_value,
@@ -1045,7 +1045,7 @@ async def oauth_callback(
     """
     oidc_config = await _oidc_config()
 
-    # ── Provider error ───────────────────────────────────────────────
+    # QQ提供方错误 QQ
     if error:
         logger.warning("OIDC provider returned error for %s: %s (description: %s)", provider, error, error_description)
         redirect = _build_error_redirect(oidc_config.frontend_base_url, "sso_failed")
@@ -1064,7 +1064,7 @@ async def oauth_callback(
     if not code or not state:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing code or state parameter")
 
-    # ── Verify state cookie ──────────────────────────────────────────
+    # 校验状态饼干 {}
     state_payload = get_state_cookie(request, provider)
     if not state_payload:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Missing or expired OIDC state cookie")
@@ -1072,10 +1072,10 @@ async def oauth_callback(
     if not constant_time_equals(state_payload.state, state):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="OIDC state mismatch")
 
-    # ── Resolve redirect URI ─────────────────────────────────────────
+    # 解决方向调整 URI
     redirect_uri = _resolve_oidc_redirect_uri(request, provider, provider_config)
 
-    # ── Get metadata ─────────────────────────────────────────────────
+    # ── 读取元数据 ──
     overrides = {
         "authorization_endpoint": provider_config.authorization_endpoint,
         "token_endpoint": provider_config.token_endpoint,
@@ -1089,7 +1089,7 @@ async def oauth_callback(
         logger.error("OIDC discovery failed for provider %s during callback: %s", provider, exc)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to connect to SSO provider")
 
-    # ── Authenticate ─────────────────────────────────────────────────
+    # 认证 QQ
     try:
         identity = await service.authenticate_callback(
             provider_id=provider,
@@ -1107,7 +1107,7 @@ async def oauth_callback(
         redirect = _build_error_redirect(oidc_config.frontend_base_url, "sso_failed")
         return RedirectResponse(url=redirect, status_code=status.HTTP_302_FOUND)
 
-    # ── Provision / link user ────────────────────────────────────────
+    # ── 开通或关联用户账号 ──
     try:
         result = await get_or_provision_oidc_user(provider, provider_config, identity, get_local_provider())
     except HTTPException as exc:
@@ -1122,23 +1122,23 @@ async def oauth_callback(
 
     user = result["user"]
 
-    # ── Issue DeerFlow session ───────────────────────────────────────
+    # QQ 问题 DeerFlow 会) QQ
     token = create_access_token(str(user.id), token_version=user.token_version)
 
-    # Revalidate as defense-in-depth if future state writers populate this target.
+    # 如果未来的州作家将这个目标充斥在内
     redirect_target = validate_next_param(state_payload.next_path) or "/workspace"
     frontend_base = oidc_config.frontend_base_url or ""
     callback_redirect = f"{frontend_base}/auth/callback?next={urllib.parse.quote(redirect_target)}"
 
     redirect_response = RedirectResponse(url=callback_redirect, status_code=status.HTTP_302_FOUND)
 
-    # Set session cookie (reuse existing helper)
+    # 设定会话 cookie( 重用已有的帮助)
     _set_session_cookie(redirect_response, token, request, remember_me=state_payload.remember_me)
 
-    # Set CSRF cookie (callback is a GET, so CSRF middleware won't set it)
+    # 设定 CSRF cookie(召回为 GET ),所以 CSRF 中件不会设置。
     _set_csrf_cookie(redirect_response, request)
 
-    # Delete state cookie
+    # 删除状态饼干
     delete_state_cookie(redirect_response, request, provider)
 
     return redirect_response

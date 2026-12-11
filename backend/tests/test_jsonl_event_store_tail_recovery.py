@@ -61,7 +61,7 @@ async def test_append_after_incomplete_tail_preserves_history_and_sequence(tmp_p
 
     assert saved["seq"] == 42
     assert path.read_bytes().startswith(original_bytes), "recovery must not rewrite or discard existing bytes"
-    # The new record needs its own physical line, even after an invalid tail.
+    # 新唱片需要自己的物理线条，即使在一尾无效后。
     assert json.loads(path.read_bytes().split(b"\n")[-2]) == saved
     assert await store.list_events("t1", "r1") == [old, saved]
     assert await store.list_messages("t1") == [old, saved]

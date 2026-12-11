@@ -67,7 +67,7 @@ async def test_start_without_discord_module_points_at_the_extra(caplog) -> None:
 
 
 # ---------------------------------------------------------------------------
-# thread-mapping persistence across restart (#2897)
+# 整个重新启动期间线程映射的持久性#2897 )
 # ---------------------------------------------------------------------------
 
 
@@ -76,7 +76,7 @@ def test_discord_thread_mapping_persists_across_restart(tmp_path) -> None:
     subsequent start, so conversations are not lost across restarts (#2897)."""
     store_path = tmp_path / "discord_threads.json"
 
-    # First process lifetime: record and persist a mapping.
+    # 第一个过程寿命:记录和坚持绘图。
     first = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     first._thread_store_path = store_path
     first._record_thread_mapping("chan-1", "thread-1")
@@ -84,7 +84,7 @@ def test_discord_thread_mapping_persists_across_restart(tmp_path) -> None:
     assert store_path.exists()
     assert json.loads(store_path.read_text()) == {"chan-1": "thread-1"}
 
-    # Restart: a brand-new channel instance reads the same file.
+    # 重启:全新的频道实例读取同一份文件。
     second = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     second._thread_store_path = store_path
     second._active_threads.clear()
@@ -101,11 +101,11 @@ async def test_discord_stop_flushes_thread_mappings(tmp_path) -> None:
     most recent mapping survives a hard shutdown."""
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     channel._thread_store_path = tmp_path / "discord_threads.json"
-    # stop() only flushes once the load has marked the in-memory map
-    # authoritative (see DiscordChannel._thread_store_loaded); simulate the
-    # normal post-start() state so this exercises the flush, not the guard.
+    # stop() 仅在负载标记了内嵌地图权威( 见
+    # DiscordChannel._thread_store_loadd);
+    # 模拟正常的启动后状态(), 这样可以练习冲出， 而不是守护。
     channel._thread_store_loaded = True
-    # Minimal shutdown context: no live client/loop/thread to tear down.
+    # 最小关闭上下文:没有直播客户端/浏览/线程可以拆卸。
     channel._discord_loop = None
     channel._client = None
     channel._thread = None
@@ -133,9 +133,9 @@ async def test_discord_stop_does_not_clobber_store_before_load(tmp_path) -> None
 
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     channel._thread_store_path = store_path
-    # start() bailed before the load, so the flag is still False.
+    # 开始()在负载前被保释，所以旗帜仍然是 False.
     assert channel._thread_store_loaded is False
-    # Minimal shutdown context: no live client/loop/thread to tear down.
+    # 最小关闭上下文:没有直播客户端/浏览/线程可以拆卸。
     channel._discord_loop = None
     channel._client = None
     channel._thread = None
@@ -143,7 +143,7 @@ async def test_discord_stop_does_not_clobber_store_before_load(tmp_path) -> None
 
     await channel.stop()
 
-    # The pre-existing mapping survives intact: nothing was flushed over it.
+    # 原已存在的地图保存完好:没有什么东西被冲出。
     assert json.loads(store_path.read_text()) == {"chan-9": "thread-9"}
 
 
@@ -157,8 +157,8 @@ async def test_discord_stop_joins_client_thread_off_the_event_loop() -> None:
     """
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     release = threading.Event()
-    # Bounded so a join run on the event loop fails the assertion below
-    # instead of hanging the test.
+    # 被捆绑起来，事件循环的连接运行
+    # 失败了下面的断言而不是挂起测试。
     client_thread = threading.Thread(target=release.wait, args=(2,), daemon=True)
     client_thread.start()
     channel._discord_loop = None
@@ -234,7 +234,7 @@ async def test_start_typing_warns_on_first_failure_then_logs_at_debug(caplog, mo
     async def fast_sleep(_delay):
         await real_sleep(0)
 
-    # Collapse the 10s tick so several ticks run inside the test.
+    # 折叠10s的勾选，所以数个勾选在测试内部运行。
     monkeypatch.setattr(discord_module.asyncio, "sleep", fast_sleep)
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
     channel._running = True
@@ -295,7 +295,7 @@ async def test_discord_bot_mention_slash_skill_routes_as_chat() -> None:
     channel._add_reaction = noop
 
     await channel._on_message(_make_discord_message("<@999> /data-analysis analyze uploads/foo.csv"))
-    # The commit runs as a task on the Gateway loop (identity lookup included).
+    # 承诺是网关环线(包括身份查询)的一项任务。
     inbound = await asyncio.wait_for(bus.get_inbound(), timeout=5)
     bus.inbound_task_done()
     assert inbound.text == "/data-analysis analyze uploads/foo.csv"
@@ -319,7 +319,7 @@ async def test_discord_bot_mention_known_command_routes_as_command() -> None:
     channel._add_reaction = noop
 
     await channel._on_message(_make_discord_message("<@999> /help"))
-    # The commit runs as a task on the Gateway loop (identity lookup included).
+    # 承诺是网关环线(包括身份查询)的一项任务。
     inbound = await asyncio.wait_for(bus.get_inbound(), timeout=5)
     bus.inbound_task_done()
     assert inbound.text == "/help"
@@ -367,7 +367,7 @@ async def test_discord_releases_early_reservation_when_thread_creation_raises() 
     with pytest.raises(RuntimeError, match="thread create failed"):
         await channel._on_message(_make_discord_message("hello"))
 
-    # The exception path must return the capacity slot to the shared bus.
+    # 例外路径必须返回容量槽到共享总线。
     await bus.publish_inbound(
         InboundMessage(
             channel_name="slack",
@@ -380,7 +380,7 @@ async def test_discord_releases_early_reservation_when_thread_creation_raises() 
 
 
 # ---------------------------------------------------------------------------
-# send_file file-handle lifecycle
+# send_file 文件处理生命周期
 # ---------------------------------------------------------------------------
 
 
@@ -535,7 +535,7 @@ async def test_ack_reaction_task_retained_under_gc() -> None:
 
     await asyncio.wait_for(retained, timeout=1.0)
     assert reacted.is_set()
-    # Completed tasks are discarded so the retention set cannot grow unboundedly.
+    # 已完成的任务被丢弃，所以保留集不能无限制地增长。
     assert retained not in channel._ack_reaction_tasks
 
 
@@ -556,12 +556,12 @@ async def test_ack_reaction_retention_is_isolated_per_channel() -> None:
         await release.wait()
 
     task = second._schedule_ack_reaction(SimpleNamespace(id=666, add_reaction=_hang))
-    await asyncio.sleep(0)  # let the task start and suspend
+    await asyncio.sleep(0)  # 让任务开始并暂停
     assert task in second._ack_reaction_tasks
     assert task not in first._ack_reaction_tasks
 
-    # Full shutdown of the first channel must leave the second instance's
-    # in-flight reaction alone (the review asked for independent shutdown).
+    # 第一通道完全关闭必须让第二审机内
+    # 反应单独进行(审查要求独立关闭).
     await first.stop()
 
     assert not task.done()
@@ -605,8 +605,8 @@ async def test_stop_drains_in_flight_ack_reaction_tasks() -> None:
 
     task = channel._schedule_ack_reaction(message)
     assert task in channel._ack_reaction_tasks
-    # Yield once so the task actually starts and suspends inside _hang —
-    # cancelling a never-started task would not exercise the mid-flight path.
+    # 一旦任务开始并暂停在_hang内部——
+    # 取消从未开始的任务，将不会在飞行中行走。
     await asyncio.sleep(0)
     assert not task.done()
 
@@ -653,7 +653,7 @@ async def test_stop_wiring_drains_ack_tasks_across_loops() -> None:
 
         async def _schedule_on_bg_loop() -> asyncio.Task:
             task = channel._schedule_ack_reaction(SimpleNamespace(id=555, add_reaction=_hang))
-            await asyncio.sleep(0.05)  # let the task start and suspend on the event
+            await asyncio.sleep(0.05)  # 让任务在事件上开始并暂停
             return task
 
         schedule_future = asyncio.run_coroutine_threadsafe(_schedule_on_bg_loop(), bg_loop)
@@ -669,7 +669,7 @@ async def test_stop_wiring_drains_ack_tasks_across_loops() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Dead-client fail-fast and is_running thread-aliveness
+# 死客户故障快和 is_running 线活性
 # ---------------------------------------------------------------------------
 
 
@@ -682,7 +682,7 @@ async def test_send_fails_fast_when_discord_loop_is_not_running() -> None:
     that never run — the permanent-hang case this guards against.
     """
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
-    channel._discord_loop = asyncio.new_event_loop()  # created, never run
+    channel._discord_loop = asyncio.new_event_loop()  # 创建， 永远不运行
     channel._running = True
     msg = OutboundMessage(channel_name="discord", chat_id="c1", thread_id="t1", text="hello")
 
@@ -707,9 +707,9 @@ async def test_outbound_loop_call_times_out_when_never_completes() -> None:
         with pytest.raises(TimeoutError):
             await channel._run_on_discord_loop(_never_completes(), timeout=0.1)
 
-        # The cancelled call leaves its task parked on the bg loop (concurrent
-        # cancellation cannot reach a running run_coroutine_threadsafe task);
-        # clean it up so stopping the loop has nothing pending.
+        # 取消的呼叫将它的任务停放在 bg 环上( 取消时无法达到运行
+        # run_coroutine_threadsafe 任务);
+        # 清理干净所以阻止循环没有待解决的
         async def _cancel_leftovers() -> None:
             current = asyncio.current_task()
             for task in asyncio.all_tasks():
@@ -725,19 +725,19 @@ async def test_outbound_loop_call_times_out_when_never_completes() -> None:
 def test_is_running_tracks_thread_aliveness() -> None:
     """``is_running`` reflects the client thread, so readiness can restart a dead channel."""
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "token"})
-    assert channel.is_running is False  # never started
+    assert channel.is_running is False  # 从未开始
 
     channel._running = True
-    assert channel.is_running is False  # started but the thread object is gone
+    assert channel.is_running is False  # 已启动， 但会话对象已消失
 
     finished = threading.Thread(target=lambda: None)
     finished.start()
     finished.join()
     channel._thread = finished
-    assert channel.is_running is False  # dead client thread (fatal exit)
+    assert channel.is_running is False  # 已死亡客户端会话(从空出)
 
     channel._thread = threading.current_thread()
-    assert channel.is_running is True  # live thread -> healthy
+    assert channel.is_running is True  # 活会话 - > 健康
 
 
 def _close_unawaited_mock_coroutines(run_mock) -> None:
@@ -777,9 +777,9 @@ async def test_send_file_upload_call_uses_the_dedicated_upload_timeout(tmp_path)
     finally:
         _close_unawaited_mock_coroutines(run_mock)
 
-    assert len(run_mock.await_args_list) == 2  # stop_typing, then the upload
+    assert len(run_mock.await_args_list) == 2  # stop_typing,然后是上传
     stop_call, upload_call = run_mock.await_args_list
-    assert "timeout" not in stop_call.kwargs  # control-plane call keeps the 30 s default
+    assert "timeout" not in stop_call.kwargs  # 控制飞机呼叫保持30个默认值
     assert upload_call.kwargs.get("timeout") == DISCORD_UPLOAD_TIMEOUT_SECONDS
 
 
@@ -798,13 +798,13 @@ async def test_send_control_calls_keep_the_default_outbound_bound() -> None:
     finally:
         _close_unawaited_mock_coroutines(run_mock)
 
-    assert len(run_mock.await_args_list) == 2  # stop_typing + one text chunk
+    assert len(run_mock.await_args_list) == 2  # stop_typing +一个文本块
     for call in run_mock.await_args_list:
         assert "timeout" not in call.kwargs
 
 
 # ---------------------------------------------------------------------------
-# allowed_guilds / allowed_channels parsing
+# allowed_guilds / allowed_channels 解析
 # ---------------------------------------------------------------------------
 
 
@@ -834,9 +834,9 @@ class TestDiscordAllowedGuilds:
 
     @pytest.mark.parametrize("allowed_guilds", ["321", 321], ids=["str", "int"])
     def test_scalar_guild_id_is_one_entry_not_its_digits(self, allowed_guilds):
-        # config.example.yaml sells this shorthand ("can also be a single guild
-        # ID"). Iterating the string "321" admitted guilds 1, 2 and 3 while
-        # blocking 321; an unquoted YAML int raised TypeError in the constructor.
+        # config.example.yaml 销售此快手( “也可以是单一的盾 )
+        # ID". ) 使用字符串 "321" 输入了 $ 1, 2和 3, 同时
+        # 屏蔽了 321; 未引用 YAML 升起的单位 TypeError 建筑师。
         channel = self._channel({"allowed_guilds": allowed_guilds})
 
         assert channel._check_guild(SimpleNamespace(id=321))
@@ -850,13 +850,13 @@ class TestDiscordAllowedGuilds:
         assert channel._check_guild(SimpleNamespace(id=321))
         assert not channel._check_guild(SimpleNamespace(id=1))
         assert repr(bad_entry) in caplog.text
-        # 0, -5 and True are numeric, so the hint has to say what they lack.
+        # 0, -5和 True 是数字，所以提示必须说明它们缺少什么。
         assert "positive numeric guild ID" in caplog.text
 
     @pytest.mark.parametrize(
         "allowed_guilds",
-        # "321,654" is what a $ENV reference to a comma-separated value resolves
-        # to; the dict reaches the constructor from the runtime channel config.
+        # "321,654"是指被逗号分隔的值所决定的
+        # $ENV;dict从运行时通道配置中到达了构造者。
         [["@acme", "server"], "@acme", "321,654", [True], [4.2], {"id": 321}],
     )
     def test_allowlist_without_a_parseable_entry_denies_every_guild(self, allowed_guilds, caplog):
@@ -870,14 +870,14 @@ class TestDiscordAllowedGuilds:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(("allowed_guilds", "admitted"), [("321", True), ("322", False)])
     async def test_on_message_applies_the_allowlist(self, allowed_guilds, admitted):
-        # _make_discord_message reports guild ID 321 — the documented scalar.
+        # _make_discord_message报告为"盾" ID )321——有记载的"平分".
         channel = self._channel({"allowed_guilds": allowed_guilds})
         channel._running = True
         channel._client = SimpleNamespace(user=SimpleNamespace(id=999, mention="<@999>"))
         channel._discord_module = SimpleNamespace(Thread=type("FakeThread", (), {}))
         channel._main_loop = asyncio.get_running_loop()
-        # A refused capacity slot ends the hand-off here, so nothing is stubbed
-        # beyond it: the assertion is purely "did the gate let the message in".
+        # 拒绝的容量档结束这里的接发， 因此除了它之外， 没
+        # 有什么是被绊倒的: 断言纯粹是"门是否让消息进来".
         channel._reserve_inbound = MagicMock(return_value=None)
 
         await channel._on_message(_make_discord_message("hello"))
@@ -949,7 +949,7 @@ class TestDiscordDedupeClaimBeforeThreadCreation:
     @pytest.mark.asyncio
     async def test_message_claimed_by_a_peer_creates_no_thread(self, tmp_path) -> None:
         bus, channel, dedupe = self._wire(tmp_path)
-        assert await dedupe.try_record(self._key()) is False  # the peer instance won
+        assert await dedupe.try_record(self._key()) is False  # 共赢的对等实例
 
         await channel._on_message(_make_discord_message("hello"))
 
@@ -969,7 +969,7 @@ class TestDiscordDedupeClaimBeforeThreadCreation:
         assert (inbound.chat_id, inbound.topic_id, inbound.dedupe_claimed) == ("456", "777", True)
         assert self._key() in dedupe._store
 
-        # The same MESSAGE_CREATE on a second session sharing the dedupe store.
+        # 同一 MESSAGE_CREATE 在第二会话上分享了去都商店。
         _, peer, _ = self._wire(tmp_path, dedupe=dedupe)
         await peer._on_message(_make_discord_message("hello"))
         peer._create_thread.assert_not_awaited()
@@ -1007,7 +1007,7 @@ class TestDiscordDedupeClaimBeforeThreadCreation:
     @pytest.mark.asyncio
     async def test_failed_commit_gives_the_claim_back(self, tmp_path) -> None:
         bus, channel, dedupe = self._wire(tmp_path)
-        # The intake closed (shutdown) between the reservation and the commit.
+        # 保留与承诺之间收录的(收录)关闭。
         channel._commit_reserved_inbound = MagicMock(return_value=False)
 
         await channel._on_message(_make_discord_message("hello"))
@@ -1059,7 +1059,7 @@ class TestDiscordDedupeClaimBeforeThreadCreation:
         channel._create_thread = create_then_fail
         handling = asyncio.create_task(channel._on_message(_make_discord_message("hello")))
         await asyncio.wait_for(create_started.wait(), timeout=5)
-        await channel._close_and_drain_threadsafe_futures()  # stop() has begun
+        await channel._close_and_drain_threadsafe_futures()  # 停止( ) 已启动
         fail_create.set()
         with pytest.raises(RuntimeError, match="thread create failed"):
             await handling

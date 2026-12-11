@@ -99,19 +99,19 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
     (mirrors ``build_oauth_tool_interceptor`` / ``build_user_scoped_auth_interceptor``).
     """
     mapping_by_server: dict[str, McpContextHeadersConfig] = {}
-    # The server's static header spellings, so a mapped name that differs from
-    # the configured one only in case still *replaces* it at the adapter's
-    # case-sensitive connection merge instead of riding alongside it.
+    # 服务器的静态头拼写， 因此一个与配置的名称不同
+    # 的映射名称只用于在* 替换 * 时， 将它放
+    # 在适配器的大小写敏感连接上， 而不是同时骑行。
     spellings_by_server: dict[str, dict[str, str]] = {}
     for server_name, server_config in extensions_config.get_enabled_mcp_servers().items():
         context_headers = server_config.headers_from_context
         if context_headers is None or not context_headers.enabled or not context_headers.headers:
             continue
         if server_config.type not in ("sse", "http"):
-            # A stdio server has no HTTP headers: the pooled stdio path forwards
-            # rewritten headers as call meta, never a transport header, so the
-            # credential would go nowhere while deny errors still fired for
-            # runs that carry no secrets. Warn-and-skip matches user_auth.
+            # astdio服务器没有 HTTP 头:集合的stdio
+            # 路径向前重写头像调用元，从不给运输头像，因此证书不会去任
+            # 何地方，同时否认仍然为没有秘密的跑跑发射错误。
+            # Warn-and-skip matchs user_auth.
             logger.warning(
                 "MCP server '%s' declares headers_from_context but uses the '%s' transport; request-scoped headers only apply to 'sse'/'http' servers — ignoring headers_from_context for this server",
                 server_name,
@@ -119,12 +119,12 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
             )
             continue
         if server_config.task_toolsets:
-            # Submitting a durable task happens inside the Agent run and carries
-            # the request secrets; the later status/cancel polls do not, because
-            # the task runtime drives them long after that run ended. Those calls
-            # deliberately skip this interceptor (see McpTaskToolCaller), so the
-            # background half uses configured credentials, including user_auth
-            # selected by the persisted task owner.
+            # 提交持久任务发生在智能体运行中，并带有请求的秘密。
+            # 后期状态/取消投票没有，因为任务运行时在结束很
+            # 久后就驱动了它们。 这些呼叫故意跳过这个拦截器(
+            # 见 McpTaskToolCaller ),所以
+            # 背景的一半使用配置凭据，包括 user_auth
+            # 由顽固的任务拥有者选择。
             logger.warning(
                 "MCP server '%s' declares both headers_from_context and task_toolsets; background task status/cancel polls run outside an Agent run and will use configured credentials instead of the per-request headers",
                 server_name,
@@ -145,21 +145,21 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
         missing: list[str] = []
         illegal: dict[str, str] = {}
         for header_name, secret_key in context_headers.headers.items():
-            # Empty string covers a caller-side `$ENV_VAR` that was unset: an
-            # empty credential must fail closed rather than send an empty header.
+            # 空字符串覆盖一个未被设定的调用方 `$ENV_VAR`:
+            # 空证书必须失败时拒绝访问而不是发送空信头。
             value = secrets.get(secret_key, "")
             if not value:
                 missing.append(secret_key)
                 continue
-            # A value the transport would refuse (trailing newline from reading
-            # a token file, CR/LF, non-ASCII) must be rejected *here*. h11
-            # renders the full value into its exception message on the line
-            # break and whitespace cases, and ToolErrorHandlingMiddleware
-            # copies that message into a model-visible ToolMessage — putting
-            # the secret in the prompt, the checkpoint, and traces, everywhere
-            # this module promises it never goes. Always denied, regardless of
-            # on_missing: the key is present, so falling back to the discovery
-            # credential would silently run this tenant's call under the shared
+            # 传输会拒绝的值(读取一个符号文件时的一行新线，
+            # CR/LF,非, (中文(简体) ).ASCIIh11
+            # 将全部值输入到其断线和白空格的例外信息中，
+            # ToolErrorHandlingMiddleware 复制到
+            # 一个可显示模式 ToolMessage 设置( P)
+            # 即时的秘密，即检查点和痕迹，无论在哪里，
+            # 这个模块都承诺永远不会去。无论怎样，总是
+            # 否认 on_missing钥匙在，所以回
+            # 到发现证将默默地管理这个租户的电话在共享
             # authority.
             reason = illegal_header_value_reason(value)
             if reason is not None:
@@ -175,8 +175,8 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
                 illegal_keys,
             )
             details = "; ".join(f"'{key}' {reason}" for key, reason in sorted(illegal.items()))
-            # Like the missing-key denial below, only the configured key names
-            # (plus the reason) are surfaced — never the value.
+            # 和下面的缺失键拒绝一样，只有被配置的键
+            # 名(加上原因)被浮出水面——永远不值。
             raise ToolException(
                 f"MCP server '{request.server_name}' cannot send request-scoped credential(s) as HTTP header values: {details}. "
                 "Fix the value passed in config.context.secrets; a stray newline picked up when reading a token from a file is the usual cause."
@@ -189,9 +189,9 @@ def build_context_headers_interceptor(extensions_config: ExtensionsConfig) -> An
                 request.server_name,
                 missing_keys,
             )
-            # Only the configured *key names* are surfaced — they already live in
-            # the config file, so this leaks nothing the operator has not written
-            # down, while telling the caller exactly what to send.
+            # 只有配置的 *key names * 被浮出水面
+            # ——它们已经活在了配置文件中，因此这泄露了操作员没
+            # 有记录到的任何信息，同时告诉呼叫者确切发送什么。
             raise ToolException(f"MCP server '{request.server_name}' needs request-scoped credential(s) {missing_keys}. Send them in config.context.secrets, or set this server's headers_from_context.on_missing to 'passthrough'.")
 
         if not resolved:

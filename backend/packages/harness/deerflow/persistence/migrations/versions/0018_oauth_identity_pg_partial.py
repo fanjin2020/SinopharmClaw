@@ -28,17 +28,17 @@ depends_on: str | Sequence[str] | None = None
 _INDEX_NAME = "idx_users_oauth_identity"
 _WHERE = sa.text("oauth_provider IS NOT NULL AND oauth_id IS NOT NULL")
 
-# 0001_baseline's create_index call for this index passed sqlite_where but
-# not postgresql_where, so every deployment provisioned via
-# `alembic upgrade head` (the only path production actually runs, per this
-# package's own AGENTS.md) has idx_users_oauth_identity as a FULL
-# (non-partial) unique index on Postgres, even after UserRow.__table_args__
-# gained postgresql_where -- ORM metadata only affects fresh create_all
-# databases, never an already-versioned one. Not a correctness bug (NULL is
-# never equal to NULL in a unique index on either backend, so real
-# duplicates are already rejected and unlimited NULL/NULL rows already
-# coexist) -- see UserRow.__table_args__'s own comment -- but the index
-# stays full-table-sized instead of covering only the OAuth-linked rows.
+# 千分之一的基线 create_index 调用此索引 sqlite_where 但
+# 没有 postgresql_where因此，每个部署都通过 `alembic upgrade head`
+# (唯一一条路径生产实际运行，按此包本身 AGENTS.md)
+# 已经 idx_users_oauth_identity 担任国家 FULL (非
+# 部分)关于邮递公司的独有索引，即使在 UserRow. 表格_args_( 缩写)
+# 获得 postgresql_where - ORM 元数据只影响新鲜
+# create_all 数据库，从未出现过已经编辑过的数据库。在后端的单个索引
+# 中，没有正确性错误 NULL 永远不能等于 NULL,因此真实的重复已经
+# 被拒绝，而且没有限制 NULL / NULL 行已经共存) -- -- 见
+# UserRow..-table_args___自己的评论 -- 但索引
+# 保持全表大小，而不是只覆盖与OAuth相链接的行。
 
 
 def _pg_index_missing_predicate(bind) -> bool:
@@ -54,7 +54,7 @@ def _pg_index_missing_predicate(bind) -> bool:
 def upgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name != "postgresql":
-        return  # SQLite already got sqlite_where from 0001_baseline; nothing for this revision to do there.
+        return  # SQLite 已经从0001_基线获得 sqlite_where; 没有任何修改可以在那里进行。
     if not _pg_index_missing_predicate(bind):
         return
     op.drop_index(_INDEX_NAME, table_name="users")
@@ -67,6 +67,6 @@ def downgrade() -> None:
         return
     row = bind.execute(sa.text(f"SELECT indpred FROM pg_index WHERE indexrelid = to_regclass('{_INDEX_NAME}')")).first()
     if row is None or row[0] is None:
-        return  # doesn't exist, or already the pre-migration full form -- nothing to revert
+        return  # 并不存在，或者已经是移民前的完整形式 -- 没有可回想的
     op.drop_index(_INDEX_NAME, table_name="users")
     op.create_index(_INDEX_NAME, "users", ["oauth_provider", "oauth_id"], unique=True)

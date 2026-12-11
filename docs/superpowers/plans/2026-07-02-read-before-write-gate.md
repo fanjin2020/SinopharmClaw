@@ -97,7 +97,7 @@ def read_current_file_content(runtime: Runtime | None, path: str) -> str:
             path = _resolve_acp_workspace_path(path, _extract_thread_id_from_thread_data(thread_data))
         elif not _is_custom_mount_path(path):
             path = _resolve_and_validate_user_data_path(path, thread_data)
-        # Custom mount paths are resolved by LocalSandbox._resolve_path()
+        # 自定义挂载路径由 LocalSandbox 解决。 _resolve_ path ()
     return sandbox.read_file(path)
 ```
 
@@ -229,7 +229,7 @@ class TestWriteGate:
     PATH = "/mnt/user-data/outputs/report.md"
 
     def test_new_file_write_allowed(self):
-        mw = _middleware({})  # file does not exist
+        mw = _middleware({})  # 文件不存在
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v1"})
         handler = MagicMock(return_value=ToolMessage(content="OK", tool_call_id="call-1", name="write_file"))
         result = mw.wrap_tool_call(request, handler)
@@ -280,7 +280,7 @@ class TestWriteGate:
         assert result.status != "error"
 
     def test_stale_mark_after_modification_blocked(self):
-        mw = _middleware({self.PATH: "v2"})  # file changed since the read of v1
+        mw = _middleware({self.PATH: "v2"})  # 文件自读取 v1 后已更改
         messages = [_read_marked_message(self.PATH, "v1")]
         request = _make_request("write_file", {"description": "d", "path": self.PATH, "content": "v3", "append": True}, messages)
         handler = MagicMock()
@@ -434,7 +434,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
             await asyncio.to_thread(self._attach_read_mark, request, result)
         return result
 
-    # -- gate ----------------------------------------------------------
+    # ——出门--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _check_write_gate(self, request: ToolCallRequest) -> ToolMessage | None:
         tool_call = request.tool_call
@@ -444,7 +444,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
         try:
             current = self._content_reader(request.runtime, path)
         except FileNotFoundError:
-            # write_file creates the file; str_replace surfaces its own error.
+            # write_file 创建文件。 str_replace 显示自己的错误。
             return None
         except Exception:
             logger.warning("read-before-write gate could not inspect %r; allowing the write (fail-open)", path, exc_info=True)
@@ -482,7 +482,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
                 return mark_hash if isinstance(mark_hash, str) else None
         return None
 
-    # -- mark stamping ---------------------------------------------------
+    # ——标记印记 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _attach_read_mark(self, request: ToolCallRequest, result: ToolMessage | Command) -> None:
         path = self._requested_path(request)
@@ -705,10 +705,10 @@ from deerflow.config.read_before_write_config import ReadBeforeWriteConfig
 `config.example.yaml` — bump `config_version` by one (landed as 17); add next to the `loop_detection:` section:
 
 ```yaml
-# Read-before-write file gate (issue #3857).
-# Blocks write_file (append / overwrite of an existing file) and str_replace
-# unless the agent has read the file's current version first; any write
-# invalidates earlier reads, forcing a re-read between consecutive edits.
+# 读取- 写出文件前门( 问题 #3857 ).
+# 块 write_file (追加/覆盖已存在文件)和
+# str_replace 除非智能体已经先读过文件的当前版
+# 本。任何写作无效都早前读过，迫使在相接编辑之间重新读取。
 read_before_write:
   enabled: true
 ```

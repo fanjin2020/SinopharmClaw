@@ -105,10 +105,10 @@ async def test_bad_observer_is_fail_open_and_does_not_hide_later_observers():
 async def test_observer_raising_cancellederror_is_fail_open_like_any_other_failure(
     _notification_loop_state,
 ):
-    # An observer that implements its own timeout with cancellation can let a
-    # CancelledError escape. Fail-open is about the origin of the failure, not
-    # its base class: a contributor must never skip its successors or reach the
-    # host, and CancelledError does not derive from Exception.
+    # 执行取消的自己超时的观察者可以让 a
+    # CancelledError 逃脱。 失败开放是失败的根源，
+    # 而不是其基础等级:贡献者绝不能跳出其继任者或到达主
+    # 机， CancelledError 不是来自例外。
     class _Rogue:
         async def on_system_model_call(self, app_store, task_store, kind, request, result):
             raise asyncio.CancelledError()
@@ -129,7 +129,7 @@ async def test_observer_raising_cancellederror_is_fail_open_like_any_other_failu
 async def test_genuine_host_cancellation_during_notification_still_propagates(
     _notification_loop_state,
 ):
-    # The guard above must not swallow a real cancellation of the host task.
+    # 上面的警卫不能吞下真正的取消主机任务。
     entered = asyncio.Event()
     survivor = _Observer()
 
@@ -199,10 +199,10 @@ async def test_observe_uses_explicit_snapshot_and_store_on_both_paths():
 async def test_observe_reports_cancellation_without_awaiting_inside_the_cancelled_task(
     _notification_loop_state,
 ):
-    # Interrupt/rollback admission cancels the in-flight run task, so a system
-    # model call being cancelled is routine, not exotic. Awaiting observers here
-    # is unreliable (a repeated cancel interrupts that await too), so the
-    # cancellation terminal path is submitted to the notify loop instead.
+    # 中断/ 回滚录会取消飞行中运行的任务， 因此一
+    # 个系统模型调用被取消是例行的， 而不是异国性
+    # 的。 在这里等待观察者是不可靠的( 重复取消也
+    # 等待), 因此取消终端路径会提交到通知循环中。
     observer = _Observer()
     store = ExtensionData("live-task")
     set_extension_notify_loop(asyncio.get_running_loop())
@@ -350,8 +350,8 @@ async def test_title_middleware_uses_build_bound_snapshot_and_live_task_store(mo
     assert result == {"title": "A Good Title"}
     assert [call[0] for call in observer.calls] == [SystemOperationKind.TITLE]
     assert observer.stores == [store]
-    # The title call sends one prompt string, so observers must see it whole
-    # rather than as a character-by-character sequence.
+    # 标题调用发送出一串快取字符串，因此观察
+    # 者必须将其整体看出，而不是逐个字符序列。
     (prompt,) = observer.calls[0][1].messages
     assert isinstance(prompt, str)
     assert "Question" in prompt
@@ -469,8 +469,8 @@ async def test_memory_callback_dispatches_the_captured_snapshot_and_live_store()
 
 
 def test_memory_callback_does_not_swallow_interpreter_shutdown(monkeypatch):
-    # Fail-open covers the bridge's own failures, not a process teardown
-    # signal — the same boundary the DeerMem-side call site pins in
+    # 失败打开覆盖了桥本身的故障，而不是一个过程撕裂信号—
+    # —与 DeerMem 相同的边界线——侧调站站点的接线
     # `test_memory_updater.py`.
     from deerflow.agents.memory.manager import LangfuseMemoryCallbacks
     from deerflow.extensions import notify as notify_module

@@ -16,7 +16,7 @@ def _reference(name: str) -> bool:
 
 
 _SAMPLES = [
-    # exact-name ignores
+    # 确切名称忽略
     ".git",
     "node_modules",
     "__pycache__",
@@ -28,7 +28,7 @@ _SAMPLES = [
     ".DS_Store",
     "Thumbs.db",
     "desktop.ini",
-    # glob ignores
+    # 擦去阴影
     "thing.egg-info",
     "x.swp",
     "y.swo",
@@ -39,7 +39,7 @@ _SAMPLES = [
     "d.cache",
     "core~",
     "shortcut.lnk",
-    # kept (must NOT be ignored)
+    # 保存( 必须 NOT 被忽略)
     "foo.py",
     "README.md",
     "src",

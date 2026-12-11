@@ -33,11 +33,11 @@ async def test_cancelled_conversion_drains_worker_before_source_cleanup(tmp_path
         started.set()
         loop.call_soon_threadsafe(worker_started.set)
         try:
-            # An inline regression must reach the test body's diagnostic
-            # instead of parking the event loop waiting for its own release.
+            # 内入式回归必须达到测试机构的诊断，
+            # 而不是停放等待自身释放的事件回路。
             if worker_threads[0] != loop_thread:
                 assert release.wait(timeout=10), "test did not release conversion worker"
-            # A converter may reopen/read the source throughout conversion.
+            # 转换器在整个转换过程中可以重新打开/读取源。
             assert path.read_bytes().startswith(b"x")
             source_read.set()
             if conversion_fails:
@@ -53,7 +53,7 @@ async def test_cancelled_conversion_drains_worker_before_source_cleanup(tmp_path
         try:
             return await file_conversion.convert_file_to_markdown(source, output_path=output)
         finally:
-            # UploadIngestionSession removes its private source in a finally.
+            # UploadIngestionSession 最终去除其私人来源。
             cleanup_before_finish.append(not finished.is_set())
             source.unlink(missing_ok=True)
 
@@ -64,8 +64,8 @@ async def test_cancelled_conversion_drains_worker_before_source_cleanup(tmp_path
         assert len(worker_threads) == 1
         assert worker_threads[0] != loop_thread, "converter must not block the event loop"
         task.cancel()
-        # Yield scheduler turns, not a wall-clock delay, so cancellation reaches
-        # the suspended await while the worker is held by the release event.
+        # ield 调度器转弯，不是一站墙-时钟延迟，所以
+        # 取消会到达被暂停等待，而工人则被解除活动所持有。
         await asyncio.sleep(0)
         task.cancel()
         await asyncio.sleep(0)

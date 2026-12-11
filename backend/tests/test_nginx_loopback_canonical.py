@@ -21,7 +21,7 @@ def _extract_block(content: str, marker: re.Pattern[str]) -> str:
     """Return the brace-balanced block whose header matches ``marker``."""
     match = marker.search(content)
     assert match, f"could not find block matching {marker.pattern!r}"
-    start = match.end() - 1  # index of the opening brace
+    start = match.end() - 1  # 打开的括号索引
     depth = 0
     for i, ch in enumerate(content[start:], start=start):
         if ch == "{":
@@ -90,24 +90,24 @@ def _canonical_origin(content: str, method: str, host: str, upgrade: str = "") -
 @pytest.mark.parametrize(
     ("method", "host", "expected"),
     [
-        # The reported split: both spellings serve :2026, cookies do not follow.
+        # 报告的分法:两种拼写都服务于:2026,饼干不遵循。
         ("GET", "127.0.0.1:2026", "localhost:2026"),
         ("HEAD", "127.0.0.1:2026", "localhost:2026"),
         ("GET", "127.0.0.1", "localhost"),
         ("GET", "[::1]:2026", "localhost:2026"),
         ("GET", "[::1]", "localhost"),
-        # Docker publishes an arbitrary host port; it must survive the redirect.
+        # Docker 发布任意的宿主端口。它必须活过方向调整。
         ("GET", "127.0.0.1:18080", "localhost:18080"),
-        # API clients re-sending no bodies must never be redirected mid-POST.
+        # API 客户重新提供任何尸体绝不能在中途 POST 重新定向。
         ("POST", "127.0.0.1:2026", ""),
         ("PUT", "[::1]:2026", ""),
-        # The canonical target must not match: that would be a redirect loop.
+        # 犬科目标不能匹配:这将是一个方向回路。
         ("GET", "localhost:2026", ""),
         ("GET", "localhost", ""),
-        # LAN names and ingress domains stay untouched.
+        # LAN 地名和入侵域保持不变。
         ("GET", "deerflow.lan:2026", ""),
         ("GET", "deerflow.example.com", ""),
-        # Suffix spoofs of the numeric spelling must not match.
+        # 后缀出数字拼音的后缀不能相匹配。
         ("GET", "127.0.0.1.evil.example", ""),
         ("GET", "evil-127.0.0.1.example:2026", ""),
     ],
@@ -119,7 +119,7 @@ def test_loopback_canonicalization(config_path: str, method: str, host: str, exp
 @pytest.mark.parametrize("config_path", NGINX_CONFIGS)
 @pytest.mark.parametrize("host", ["127.0.0.1:2026", "[::1]:2026", "127.0.0.1:18080"])
 def test_websocket_handshake_is_not_redirected(config_path: str, host: str) -> None:
-    # WS clients do not follow 301s; the upgrade request must reach the proxy as-is.
+    # WS 客户端不遵循301;升级请求必须到达代理端作为-is.
     assert _canonical_origin(read_config(config_path), "GET", host, upgrade="websocket") == ""
 
 

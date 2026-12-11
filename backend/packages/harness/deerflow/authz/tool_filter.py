@@ -49,10 +49,10 @@ def apply_tool_authorization(
         ``None`` when authorization is disabled).
     """
     authz_config = app_config.authorization
-    # Guard against Mock objects in tests: MagicMock attribute access returns
-    # a truthy child mock for ``enabled``, which would trigger provider
-    # resolution on a non-string ``provider.use``. Real AuthorizationConfig
-    # has ``enabled: bool``; if it's not actually ``True``, skip.
+    # 防模拟测试中的物体: MagicMock 属性访问返回一个真子模拟，为
+    # ``enabled``,这将会触发提供方关于非弦 ``provider.use``
+    # 的解析。 Real AuthorizationConfig 有
+    # ``enabled: bool``;如果不是实际的 ``True``,跳过。
     if authz_config.enabled is not True:
         return tools, None
 

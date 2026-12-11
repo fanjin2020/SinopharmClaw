@@ -18,7 +18,7 @@ from deerflow.models.openai_codex_provider import CodexChatModel
 
 @pytest.fixture(autouse=True)
 def _isolate_file_descriptor_secret_cache(monkeypatch):
-    # Descriptor numbers are recycled across tests, so a shared cache would leak tokens.
+    # 描述器的号码通过测试进行循环，所以共享缓存会泄露出符号。
     monkeypatch.setattr(credential_loader, "_fd_secret_cache", {})
 
 
@@ -125,7 +125,7 @@ def test_load_claude_code_credential_survives_closed_file_descriptor(tmp_path, m
     read_fd = _pipe_with_secret(b"sk-ant-oat01-fd")
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR", str(read_fd))
     first = load_claude_code_credential()
-    # Closing a drained handoff must not strand the models built after it.
+    # 关闭一个耗尽的交接，决不能拖住之后建造的模型。
     os.close(read_fd)
     second = load_claude_code_credential()
 
@@ -144,7 +144,7 @@ def test_concurrent_loads_drain_file_descriptor_once(tmp_path, monkeypatch):
     def slow_read(fd, length):
         if fd == read_fd:
             handoff_reads.append(fd)
-            # Hold the first reader inside os.read so an unguarded second reader drains EOF.
+            # 里面有第一对读者 os.read 所以一个没有守卫的第二读者排出 EOF.
             time.sleep(0.1)
         return real_read(fd, length)
 
@@ -174,7 +174,7 @@ def test_claude_chat_model_instances_share_file_descriptor_token(tmp_path, monke
     read_fd = _pipe_with_secret(b"sk-ant-oat01-fd")
     try:
         monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR", str(read_fd))
-        # Each run builds fresh models (lead agent, title, subagents) from the same handoff.
+        # 每跑从同一份交接中构建出新的车型(领跑智能体，标题，子智能体。
         models = [ClaudeChatModel(model="claude-sonnet-4-6") for _ in range(2)]
     finally:
         os.close(read_fd)
@@ -211,7 +211,7 @@ def test_load_claude_code_credential_from_override_path(tmp_path, monkeypatch):
 
 def test_load_claude_code_credential_ignores_directory_path(tmp_path, monkeypatch):
     _clear_claude_code_env(monkeypatch)
-    # Redirect HOME so the default ~/.claude/.credentials.json doesn't exist
+    # 重定向 HOME,所以默认~/.claude/.credentials.json不存在
     monkeypatch.setenv("HOME", str(tmp_path))
     cred_dir = tmp_path / "claude-creds-dir"
     cred_dir.mkdir()

@@ -17,9 +17,9 @@ export type ThreadScheduledTasksTarget =
   | { kind: "tasks"; count: number; href: string };
 
 /**
- * Where the chat header button leads. A run conversation (the thread only
- * holds runs of a task) links to that task; a chat that created or hosts
- * tasks links to its one task, or to the list filtered to this chat.
+ * 聊天头按钮引导何处。 运行的对话( 会话只持
+ * 有任务运行) 链接到该任务。 创建或主机任务
+ * 链接到它的一项任务， 或过滤到此聊天的列表。
  */
 export function threadScheduledTasksTarget(
   threadId: string,
@@ -40,8 +40,8 @@ export function threadScheduledTasksTarget(
 }
 
 /**
- * Chat header entry to the scheduled tasks of this chat. Hidden when the
- * feature is unavailable, while loading, on error, or when the chat has no
+ * 聊天标题条目， 用于此聊天的预定任务。 当特性无
+ * 法使用时， 隐藏在加载时、 错误时， 或聊天没有时
  * task.
  */
 export function ThreadScheduledTasksButton({ threadId }: { threadId: string }) {

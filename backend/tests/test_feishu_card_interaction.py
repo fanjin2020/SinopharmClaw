@@ -317,7 +317,7 @@ class TestFeishuChannelButtonCardWiring:
         channel = self._channel(enabled=False, tmp_path=tmp_path)
         await channel._send_card_message(self._clarification_outbound())
 
-        # Plain-text path: markdown text, no raw-card bypass, nothing registered.
+        # 平正文字路径:标出文字，无生卡绕行，无所注册。
         text_arg = channel._reply_card.call_args.args[1]
         assert "Pick one" in text_arg
         assert '"action"' not in text_arg
@@ -377,7 +377,7 @@ class TestConsumeIfOriginator:
         assert reason is None
         assert entry is not None
         assert entry["card_message_id"] == "om_card_1"
-        # replayed click: entry already gone
+        # 重播点击: 项已走
         entry2, reason2 = registry.consume_if_originator("callback-1", "ou_originator", option_id="option-1", option_value="Alpha")
         assert entry2 is None
         assert reason2 == "unknown"
@@ -387,7 +387,7 @@ class TestConsumeIfOriginator:
         entry, reason = registry.consume_if_originator("callback-1", "ou_someone_else", option_id="option-1", option_value="Alpha")
         assert entry is None
         assert reason == "not_originator"
-        # the real originator can still click afterwards
+        # 真正的发端人可以在此之后点击
         entry2, reason2 = registry.consume_if_originator("callback-1", "ou_originator", option_id="option-1", option_value="Alpha")
         assert reason2 is None
         assert entry2 is not None
@@ -410,7 +410,7 @@ class TestConsumeIfOriginator:
         entry, reason = registry.consume_if_originator("callback-1", "ou_originator", option_id="option-1", option_value="注入值")
         assert entry is None
         assert reason == "unknown"
-        # the real button value still works afterwards
+        # 之后真实的按钮值仍然有效
         entry2, reason2 = registry.consume_if_originator("callback-1", "ou_originator", option_id="option-1", option_value="Alpha")
         assert reason2 is None and entry2 is not None
 
@@ -466,7 +466,7 @@ class TestOnCardActionValidation:
         assert resp.toast is not None
         assert "发起人" in resp.toast.content
         channel._submit_threadsafe_coroutine.assert_not_called()
-        # entry not consumed: originator can still click
+        # 未消耗的条目: 发端人仍然可以点击
         entry, reason = channel._card_registry.consume_if_originator("callback-1", "ou_originator", option_id="option-1", option_value="Alpha")
         assert reason is None and entry is not None
 
@@ -490,7 +490,7 @@ class TestOnCardActionValidation:
         assert resp.toast is not None
         assert "Alpha" in resp.toast.content
         channel._submit_threadsafe_coroutine.assert_called_once()
-        # one-time: the entry is consumed by the click
+        # 一次性:点击时已消耗条目
         entry, reason = channel._card_registry.consume_if_originator("callback-1", "ou_originator", option_id="option-1", option_value="Alpha")
         assert entry is None and reason == "unknown"
 
@@ -532,13 +532,13 @@ class TestResolveCardClick:
         }
         await channel._resolve_card_click(entry, option_id="option-1", option_value="Alpha", operator_open_id="ou_originator")
 
-        # terminal card: no buttons, shows the choice
+        # 终端卡:没有按钮，显示选择
         assert channel._update_card.await_count == 1
         terminal_text = channel._update_card.await_args.args[1]
         assert "Alpha" in terminal_text
 
-        # synthetic inbound: hidden human-input response routed at the card message,
-        # carrying the routing identity the manager keys on (topic + connection).
+        # 合成入站:隐藏在卡通消息上的人入站响应，携带路由身份
+        # 管理器键上 (title + connection).
         assert len(published) == 1
         inbound = published[0]
         assert inbound.chat_id == "chat-1"
@@ -601,8 +601,8 @@ class TestCardClickEndToEndRouting:
                 external_account_id="ou_originator",
                 workspace_id="chat-1",
             )
-            # What the channel persisted when the button card was delivered:
-            # the card's topic maps to the clarified thread.
+            # 提供按钮卡时，频道内容是:
+            # 这张卡片的主题地图到澄清会话。
             await repo.set_thread_id(
                 connection_id=conn["id"],
                 owner_user_id="deer-user-1",
@@ -621,8 +621,8 @@ class TestCardClickEndToEndRouting:
             mock_client.threads.get = AsyncMock(return_value={"thread_id": "thread-existing"})
             mock_client.runs.wait = AsyncMock(return_value={"messages": [{"type": "human", "content": "Alpha"}, {"type": "ai", "content": "resumed"}]})
 
-            # Feishu is a streaming channel: the run goes through runs.stream,
-            # whose first positional argument is the thread id.
+            # 飞舒是流道:跑道通 runs.stream,
+            # 其第一个位置论是会话id.
             class _Part:
                 def __init__(self, event, data):
                     self.event = event
@@ -634,7 +634,7 @@ class TestCardClickEndToEndRouting:
             mock_client.runs.stream = MagicMock(side_effect=lambda *args, **kwargs: _stream(*args, **kwargs))
             manager._client = mock_client
 
-            # The synthetic inbound exactly as _resolve_card_click builds it.
+            # 合成入地的原为_resolve_card_click所建。
             inbound = InboundMessage(
                 channel_name="feishu",
                 chat_id="chat-1",
@@ -659,12 +659,12 @@ class TestCardClickEndToEndRouting:
             )
             await manager._handle_chat(inbound)
 
-            # The clarified thread is reused — nothing is created anew.
+            # 澄清的会话被再用——没有再创造出新的。
             mock_client.threads.create.assert_not_called()
             assert mock_client.runs.stream.call_count == 1
             assert mock_client.runs.stream.call_args.args[0] == "thread-existing"
 
-            # And the posted human message carries the hidden human-input response.
+            # 而贴出的人文信息带有隐藏的人文输入响应。
             posted = mock_client.runs.stream.call_args.kwargs["input"]["messages"][0]
             assert posted["additional_kwargs"]["hide_from_ui"] is True
             assert posted["additional_kwargs"][HUMAN_INPUT_RESPONSE_METADATA_KEY]["value"] == "Alpha"
@@ -721,8 +721,8 @@ class TestCardClickEndToEndRouting:
             mock_client.runs.stream = MagicMock(side_effect=lambda *args, **kwargs: _stream(*args, **kwargs))
             manager._client = mock_client
 
-            # Build the inbound through the channel's real click-resolution path,
-            # then hand it to the manager — this is the production seam.
+            # 通过频道真正的点击分辨率路径来构建输
+            # 入，然后交给管理器——这是制作接合。
             from app.channels.feishu import FeishuChannel
 
             channel = FeishuChannel(MessageBus(), {"app_id": "t", "app_secret": "t", "card_interaction_enabled": True})
@@ -774,7 +774,7 @@ class TestThreadReplacementRetiresCards:
             MessageBus(),
             {"app_id": "t", "app_secret": "t", "card_interaction_enabled": True},
         )
-        # Register two pending cards on the target thread and one on another.
+        # 登记目标会话上的两张待发卡，以及一张待发卡。
         for token_suffix in ("a", "b"):
             channel._card_registry.register(
                 callback_token=f"cb-{token_suffix}",
@@ -806,14 +806,14 @@ class TestThreadReplacementRetiresCards:
 
         channel.on_thread_replaced("thread-old")
 
-        # The two cards for the replaced thread are gone.
+        # 被换取的两张牌会话已经不见了。
         assert len(channel._card_registry) == 1
         entry_a, _ = channel._card_registry.consume_if_originator("cb-a", "ou_originator", option_id="option-1", option_value="Alpha")
         assert entry_a is None
         entry_b, _ = channel._card_registry.consume_if_originator("cb-b", "ou_originator", option_id="option-1", option_value="Alpha")
         assert entry_b is None
 
-        # The unrelated thread's card is unaffected.
+        # 无关的会话卡片没有受到影响。
         entry_other, reason = channel._card_registry.consume_if_originator("cb-other", "ou_originator", option_id="option-1", option_value="Alpha")
         assert reason is None and entry_other is not None
 
@@ -837,7 +837,7 @@ class TestThreadReplacementRetiresCards:
             card_message_id="om_card_1",
         )
         channel.on_thread_replaced("thread-old")
-        # Card interaction is off, so nothing is retired.
+        # 牌互动停止，所以没有东西可以退休。
         assert len(channel._card_registry) == 1
 
     def test_manager_new_command_notifies_channel(self, tmp_path):
@@ -855,7 +855,7 @@ class TestThreadReplacementRetiresCards:
             store = JsonChannelStore(path=tmp_path / "routes.json")
             manager = ChannelManager(bus=bus, store=store)
 
-            # Pre-seed the thread mapping so /new finds an old thread to replace.
+            # 出土前的会话测绘图于是 /new 发现一出旧相会话来取而代之。
             channel = FeishuChannel(
                 MessageBus(),
                 {"app_id": "t", "app_secret": "t", "card_interaction_enabled": True},
@@ -876,7 +876,7 @@ class TestThreadReplacementRetiresCards:
             mock_client.threads.create = AsyncMock(return_value={"thread_id": "thread-new"})
             manager._client = mock_client
 
-            # Simulate: _lookup_thread_id returns the old thread
+            # 模拟: _lookup_thread_id 返回旧会话
             manager._lookup_thread_id = AsyncMock(return_value="thread-old")
             manager._store_thread_id = AsyncMock()
 
@@ -888,14 +888,14 @@ class TestThreadReplacementRetiresCards:
                 msg_type=InboundMessageType.COMMAND,
             )
 
-            # Patch get_channel_service to return our channel instance
+            # 补丁 get_channel_service 以返回频道实例
             mock_service = MagicMock()
             mock_service.get_channel.return_value = channel
 
             with patch("app.channels.service.get_channel_service", return_value=mock_service):
                 await manager._handle_command(inbound)
 
-            # The old thread's card should be retired.
+            # 旧会话的卡片应退役。
             assert len(channel._card_registry) == 0
             entry, _ = channel._card_registry.consume_if_originator("cb-old", "ou_originator", option_id="option-1", option_value="Alpha")
             assert entry is None

@@ -12,7 +12,7 @@ test.describe("Landing page", () => {
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("h1")).toContainText("DeerFlow");
 
-    // "Get Started" call-to-action button in hero
+    // "开始" 呼叫 -动作按钮，英雄
     await expect(
       page.getByRole("link", { name: /get started/i }),
     ).toBeVisible();
@@ -38,7 +38,7 @@ test.describe("Landing page", () => {
     const getStarted = page.getByRole("link", { name: /get started/i });
     await getStarted.click();
 
-    // Should redirect to /workspace/chats/new
+    // 应重新定向到 /workspace/chats/new
     await page.waitForURL("**/workspace/chats/new");
     await expect(page).toHaveURL(/\/workspace\/chats\/new/);
   });

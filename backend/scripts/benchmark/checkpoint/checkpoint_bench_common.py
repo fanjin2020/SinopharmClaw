@@ -123,7 +123,7 @@ def resolve_git_sha() -> str:
     try:
         return subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            # scripts/benchmark/checkpoint/checkpoint_bench_common.py -> repo root
+            # 脚本/基准/检查点/ checkpoint_bench_common.py ->仓库根
             cwd=Path(__file__).resolve().parents[4],
             check=True,
             capture_output=True,

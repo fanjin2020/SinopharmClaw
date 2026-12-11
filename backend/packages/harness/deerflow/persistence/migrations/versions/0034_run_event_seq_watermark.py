@@ -29,8 +29,8 @@ def upgrade() -> None:
         sa.Column("seq", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
         sa.PrimaryKeyConstraint("thread_id", name="pk_run_event_thread_seq"),
     )
-    # Existing rows predate the durable watermark; seed it so a subsequent
-    # single-run deletion cannot lower the thread's allocation floor.
+    # 已存在的行早于可持久水印。种子它因此
+    # 后续的单跑删除不能降低会话的分配层。
     op.execute(sa.text(f"INSERT INTO {_TABLE} (thread_id, seq) SELECT thread_id, MAX(seq) FROM run_events GROUP BY thread_id"))
 
 

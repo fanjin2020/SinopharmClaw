@@ -33,7 +33,7 @@ from deerflow.agents.memory.backends.deermem.deermem.core.updater import (
     _select_stale_candidates,
 )
 
-# ── Helpers ────────────────────────────────────────────────────────────────
+# 帮助者
 
 _DURABLE_USER_CLASSIFICATION = {
     "scope": "user",
@@ -108,7 +108,7 @@ def _days_ago(days: int) -> str:
     return (datetime.now(UTC) - timedelta(days=days)).isoformat().replace("+00:00", "Z")
 
 
-# ── _select_consolidation_candidates ──────────────────────────────────────
+# ── _select_consolidation_candidates 用例 ──
 
 
 class TestSelectConsolidationCandidates:
@@ -143,7 +143,7 @@ class TestSelectConsolidationCandidates:
         result = _select_consolidation_candidates(memory, config)
         assert "knowledge" in result
         assert "preference" in result
-        assert "context" not in result  # only 3, below threshold
+        assert "context" not in result  # 仅3个低于阈值
 
     def test_non_dict_facts_skipped(self):
         memory = _make_memory(
@@ -154,7 +154,7 @@ class TestSelectConsolidationCandidates:
         assert len(result.get("knowledge", [])) == 8
 
 
-# ── Trigger conditions ────────────────────────────────────────────────────
+# 触发条件 +++
 
 
 class TestConsolidationTriggerConditions:
@@ -169,7 +169,7 @@ class TestConsolidationTriggerConditions:
         assert len(result) > 0
 
 
-# ── _build_consolidation_section ──────────────────────────────────────────
+# +_ 建设_ 合并_ 部分_ {{}。相关标识为 `_build_consolidation_section`。
 
 
 class TestBuildConsolidationSection:
@@ -238,7 +238,7 @@ class TestBuildConsolidationSection:
         assert "pref&quot;erences" in section
 
 
-# ── _normalize_memory_update_data with factsToConsolidate ─────────────────
+# ── _normalize_memory_update_data 与 factsToConsolidate ─────────────────
 
 
 class TestNormalizeFactsToConsolidate:
@@ -336,7 +336,7 @@ class TestNormalizeFactsToConsolidate:
         assert result["factsToConsolidate"] == []
 
 
-# ── _apply_updates with consolidation ─────────────────────────────────────
+# ── _apply_updates 合并处理用例 ──
 
 
 class TestApplyUpdatesConsolidation:
@@ -377,7 +377,7 @@ class TestApplyUpdatesConsolidation:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # 3 sources removed, 1 consolidated added, fact_keep preserved
+        # 3个来源被移除,1个合并后增加 fact_keep
         assert len(result["facts"]) == 2
         remaining_ids = {f["id"] for f in result["facts"]}
         assert "fact_keep" in remaining_ids
@@ -394,7 +394,7 @@ class TestApplyUpdatesConsolidation:
         updater = _make_updater(
             max_facts=100,
             consolidation_enabled=True,
-            consolidation_max_groups_per_cycle=2,  # cap at 2
+            consolidation_max_groups_per_cycle=2,  # 上限为 2
             consolidation_max_sources=8,
         )
         facts = [_make_fact(f"f_{i}", f"Fact {i}", "knowledge", 0.8) for i in range(10)]
@@ -414,7 +414,7 @@ class TestApplyUpdatesConsolidation:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # Only first 2 groups processed: 4 sources removed, 2 consolidated added
+        # 仅处理前两组:删除4个来源，增加2个综合资源
         consolidated = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(consolidated) == 2
 
@@ -448,7 +448,7 @@ class TestApplyUpdatesConsolidation:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # Nothing consolidated, original facts preserved
+        # 没有巩固，原始事实保存
         assert len(result["facts"]) == 2
 
     def test_over_max_sources_refused(self):
@@ -468,7 +468,7 @@ class TestApplyUpdatesConsolidation:
             "staleFactsToRemove": [],
             "factsToConsolidate": [
                 {
-                    "sourceIds": [f"f_{i}" for i in range(10)],  # 10 sources, cap is 5
+                    "sourceIds": [f"f_{i}" for i in range(10)],  # 10个来源，上限为5
                     "consolidated": {**_DURABLE_USER_CLASSIFICATION, "content": "Over-merged", "category": "knowledge", "confidence": 0.8},
                 },
             ],
@@ -476,7 +476,7 @@ class TestApplyUpdatesConsolidation:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # Nothing consolidated
+        # 没有合并
         assert len(result["facts"]) == 10
 
     def test_double_consume_prevented(self):
@@ -509,7 +509,7 @@ class TestApplyUpdatesConsolidation:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # First group succeeds (fact_a, fact_b consumed), second skipped (fact_b already consumed)
+        # 第一组成功( E)fact_a, fact_b 第二次跳过(fact_b 已经消费)
         consolidated = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(consolidated) == 1
         assert consolidated[0]["content"] == "AB"
@@ -546,13 +546,13 @@ class TestApplyUpdatesConsolidation:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # contradiction removed fact_contradicted, staleness removed fact_stale,
-        # consolidation merged fact_a + fact_b into 1
+        # 矛盾被去除 fact_contradicted, Stalety被去除
+        # fact_stale,合并 fact_a + fact_b 合并为1.
         assert len(result["facts"]) == 1
         assert result["facts"][0]["content"] == "React + Python"
 
 
-# ── Regression tests for reviewer findings ────────────────────────────────
+# 审评员结论的回归测试
 
 
 class TestReviewerFindings:
@@ -589,7 +589,7 @@ class TestReviewerFindings:
         big_group = [_make_fact(f"f_{i}", category="knowledge") for i in range(20)]
         candidates = {"knowledge": big_group}
         section = _build_consolidation_section(candidates, max_groups=3, max_sources=8)
-        # The XML attribute count must be 8 (shown), not 20 (total)
+        # 属性计数 XML 必须是 8 (shown), 而不是 20 ( 总数)
         assert 'count="8"' in section
         assert 'count="20"' not in section
 
@@ -626,11 +626,11 @@ class TestReviewerFindings:
             consolidation_max_groups_per_cycle=3,
             consolidation_max_sources=8,
         )
-        # 3 low-confidence facts that consolidation wants to merge
+        # 3 合并想要合并的低信心事实
         facts = [
             _make_fact("low_a", "Low conf A", "knowledge", 0.71),
             _make_fact("low_b", "Low conf B", "knowledge", 0.71),
-            # 1 fact that will survive the trim
+            # 能够活下来的事实
             _make_fact("high_keep", "High conf fact", "preference", 0.99),
         ]
         current_memory = _make_memory(facts)
@@ -638,8 +638,8 @@ class TestReviewerFindings:
             "user": {},
             "history": {},
             "newFacts": [
-                # 2 high-confidence new facts that push us to max_facts=3,
-                # forcing the trim to evict low_a and low_b
+                # 2 高自信的新事实，迫使我们达到 max_facts
+                # =3,迫使修饰者驱逐 low_a 和 low_b
                 {**_DURABLE_USER_CLASSIFICATION, "content": "New high 1", "category": "knowledge", "confidence": 0.98},
                 {**_DURABLE_USER_CLASSIFICATION, "content": "New high 2", "category": "knowledge", "confidence": 0.97},
             ],
@@ -654,9 +654,9 @@ class TestReviewerFindings:
         }
         result = updater._apply_updates(current_memory, update_data)
 
-        # After trim: high_keep(0.99) + new_high_1(0.98) + new_high_2(0.97) = 3 facts.
-        # low_a and low_b were evicted by the trim, so consolidation is rejected
-        # (source IDs no longer exist) - neither low_a/low_b nor "Merged low" appear.
+        # 三分后: high_keep (0.99) + new_high_1 (0.98) + new_high_2 (0.97) = 3个事实。
+        # 被修剪所驱逐 low_a 和 low_b,因此合并被拒绝(来源ID已不
+        # 存在)-既不出现 low_a / low_b,也不出现"被磨损的低".
         ids = {f["id"] for f in result["facts"]}
         contents = {f["content"] for f in result["facts"]}
         assert "Merged low" not in contents, "consolidated fact must not appear when sources were trimmed"
@@ -707,10 +707,10 @@ class TestReviewerFindings:
             consolidation_max_groups_per_cycle=3,
             consolidation_max_sources=8,
         )
-        # correction category has consolidation_min_facts-1 facts (below threshold),
-        # but we give the LLM a chance to propose them anyway (simulating a slip).
-        # We need >= consolidation_min_facts correction facts to even appear in
-        # allowed_source_ids - so we put them BELOW threshold to confirm they're blocked.
+        # 更正类别有 consolidation_min_facts -1个事
+        # 实(低于门槛),但我们给了 LLM 机会，无论如何提出(模拟滑倒).
+        # 我们需要... ... ... consolidation_min_facts 更正事实甚至
+        # 出现在 allowed_source_ids - 所以我们把它们 BELOW 以确认它们被封锁
         correction_facts = [{**_make_fact(f"corr_{i}", f"Correction {i}", "correction", 0.95), "sourceError": "wrong approach"} for i in range(3)]
         current_memory = _make_memory(correction_facts)
         update_data = {
@@ -728,7 +728,7 @@ class TestReviewerFindings:
         }
         result = updater._apply_updates(current_memory, update_data)
 
-        # All 3 correction facts must survive untouched
+        # 所有三个纠正的事实必须保持未变
         assert len(result["facts"]) == 3
         ids = {f["id"] for f in result["facts"]}
         assert "corr_0" in ids and "corr_1" in ids and "corr_2" in ids
@@ -750,7 +750,7 @@ class TestReviewerFindings:
         ]
         current_memory = _make_memory(facts)
 
-        # Case 1: LLM returns conf=1.0, sources max at 0.75 -> capped to 0.75
+        # 例1: LLM 返回 conf= 1. 0, 最大来源为 0.75 - > 上限为 0.75
         update_data = {
             "user": {},
             "history": {},
@@ -770,7 +770,7 @@ class TestReviewerFindings:
         assert len(merged) == 1, "merge should succeed"
         assert merged[0]["confidence"] == 0.75, "confidence must be capped at max source confidence"
 
-        # Case 2: sources max at 0.65, below fact_confidence_threshold=0.7 -> rejected
+        # 判例2:来源最大值为下0.65 fact_confidence_threshold =0.7-> 被拒绝
         facts2 = [
             _make_fact("fact_c", "Fact C", "knowledge", 0.65),
             _make_fact("fact_d", "Fact D", "knowledge", 0.60),
@@ -791,7 +791,7 @@ class TestReviewerFindings:
         }
         result2 = updater._apply_updates(current_memory2, update_data2)
 
-        # Both source facts must survive untouched - consolidation was rejected
+        # 这两种来源的事实必须不受侵犯----合并被拒绝
         assert len(result2["facts"]) == 2
         assert all(f.get("source") != "consolidation" for f in result2["facts"])
 
@@ -835,12 +835,12 @@ class TestReviewerFindings:
         null_fact = {**_make_fact("fact_null", "null conf fact", "knowledge"), "confidence": None}
         other_fact = _make_fact("fact_b", "normal fact", "knowledge", 0.9)
 
-        # Prompt rendering must use _coerce_source_confidence default (0.5), not 0.0
+        # 迅速渲染必须使用_coerce_source_confidence默认(0.5),而不是0.0
         section = _build_consolidation_section({"knowledge": [null_fact, other_fact]})
         assert "0.50" in section, "null confidence must render as 0.50 (coerced default), not 0.00"
         assert "0.00" not in section
 
-        # Apply-time cap must also use 0.5 for the null-confidence source
+        # 应用时间上限还必须使用 0.5 来表示不信任源
         updater = _make_updater(
             max_facts=100,
             fact_confidence_threshold=0.5,
@@ -859,7 +859,7 @@ class TestReviewerFindings:
             "factsToConsolidate": [
                 {
                     "sourceIds": ["fact_null", "fact_b"],
-                    # LLM returns 1.0; cap = max(0.5, 0.9) = 0.9
+                    # LLM 返回 1.0;上限为最大(0.5,0.9)=0.9
                     "consolidated": {**_DURABLE_USER_CLASSIFICATION, "content": "Merged", "category": "knowledge", "confidence": 1.0},
                 },
             ],
@@ -868,7 +868,7 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1, "merge should succeed"
-        # cap = max(coerce(null)=0.5, coerce(0.9)=0.9) = 0.9; LLM conf 1.0 capped -> 0.9
+        # 上限=最大(硬度 null )=0.5,强迫值(0.9)=0.9; LLM conf 1.0 上限- > 0.9
         assert merged[0]["confidence"] == pytest.approx(0.9)
 
     def test_consolidated_created_at_tracks_newest_source(self):
@@ -904,11 +904,11 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # createdAt must be the newest source's date - staleness clock not reset
+        # createdAt 必须是最新消息源的日期 - 僵硬的时钟不重置
         assert merged[0]["createdAt"] == newer_date, "createdAt must equal newest source's date"
-        # consolidatedAt must be present as an audit field
+        # consolidatedAt 必须作为审计领域存在
         assert "consolidatedAt" in merged[0], "consolidatedAt must be set for auditability"
-        # consolidatedAt should be more recent than the source dates
+        # consolidatedAt 应为较出处日期更近的
         assert merged[0]["consolidatedAt"] > newer_date
 
     def test_consolidated_evd_uses_earliest_source_deadline(self):
@@ -924,10 +924,10 @@ class TestReviewerFindings:
             consolidation_max_groups_per_cycle=3,
             consolidation_max_sources=8,
             staleness_age_days=90,
-            staleness_max_lifetime_multiplier=20.0,  # creation cap = 1800
+            staleness_max_lifetime_multiplier=20.0,  # 创建上限=1800
         )
-        # Both sources 100 days old; evd 365 and 730 -> earliest deadline is the
-        # 365-day source's, so the merged fact inherits 365 (under the 1800 cap).
+        # 两者来源相距为100天;evd 365和730->最早的最后期限是
+        # 365天来源相距，所以合并的事实继承了365个(在1800上限下).
         created = _days_ago(100)
         facts = [
             {**_make_fact("fact_a", "Fact A", "knowledge", 0.9), "createdAt": created, "expected_valid_days": 365},
@@ -951,7 +951,7 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # earliest deadline (365-day source) - merged createdAt (same) = 365, under cap
+        # 最早的最后期限(365天来源) - 合并 createdAt (相同)=365,在上限下
         assert merged[0]["expected_valid_days"] == 365
 
     def test_consolidated_evd_capped_by_creation_multiplier(self):
@@ -964,10 +964,10 @@ class TestReviewerFindings:
             consolidation_max_groups_per_cycle=3,
             consolidation_max_sources=8,
             staleness_age_days=90,
-            staleness_max_lifetime_multiplier=3.0,  # creation cap = 270
+            staleness_max_lifetime_multiplier=3.0,  # 创建上限=270
         )
-        # Both sources fresh (10 days old) with long evd: earliest deadline is far
-        # out, but the creation cap (270) still clamps the inherited window.
+        # 两种来源都新鲜(10天出道)有长的evd:最早的最后期
+        # 限远未到来，但创建封顶(270)仍然会夹住所继承的窗口。
         created = _days_ago(10)
         facts = [
             {**_make_fact("fact_a", "Fact A", "knowledge", 0.9), "createdAt": created, "expected_valid_days": 3650},
@@ -991,7 +991,7 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # earliest deadline (10 + 3650) - merged createdAt (10 days ago) = 3650, clamped to 270
+        # 最早的最后期限(10+3650) - 合并 createdAt (10天前)=3650,被夹入270个。
         assert merged[0]["expected_valid_days"] == 270
 
     def test_consolidated_evd_all_legacy_sources_uses_global_fallback_deadline(self):
@@ -1009,11 +1009,11 @@ class TestReviewerFindings:
             staleness_age_days=90,
             staleness_max_lifetime_multiplier=20.0,
         )
-        # Both legacy facts 100 days old, no evd -> effective lifetime 90 (global),
-        # deadline = createdAt + 90 = 10 days ago... but relative to the merged
-        # createdAt (100 days ago, same as both sources) that deadline is 90 days
-        # AFTER the merged createdAt, so the inherited window is 90 (not overdue:
-        # the deadline is a point in time; its offset from merged createdAt is 90).
+        # 两种遗留事实相距100天，无evd->有效寿命90(全球),最后
+        # 期限= createdAt +90=10天。 但相对于合并
+        # createdAt (100天前，与两个来源相同),期限为90天
+        # AFTER,合并 createdAt,因此继承窗口为90(未逾期:
+        # 期限是时间点。从合并 createdAt 中抵消90个。
         created = _days_ago(100)
         facts = [
             {**_make_fact("fact_a", "Fact A", "knowledge", 0.9), "createdAt": created},
@@ -1037,10 +1037,10 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # Legacy fallback deadline (createdAt + 90) - merged createdAt (same) = 90.
+        # 遗产回退截止期 createdAt +90)-合并 createdAt (同名)=90.
         assert merged[0]["expected_valid_days"] == 90
-        # The 100-day-old merged fact (age 100 > 90) is immediately a staleness
-        # candidate next cycle.
+        # 百日合并的事实(年龄为100 >
+        # 90)立即成为下个周期的呆板候选人。
         next_cycle_candidates = _select_stale_candidates(result, updater._config)
         assert any(f.get("source") == "consolidation" for f in next_cycle_candidates)
 
@@ -1059,9 +1059,9 @@ class TestReviewerFindings:
             staleness_age_days=90,
             staleness_max_lifetime_multiplier=20.0,  # cap 1800
         )
-        # Equal createdAt, 50 days old. Legacy source's fallback deadline is
-        # createdAt + 90 = 40 days from now; stable source's is far future.
-        # earliest = legacy's; relative to merged createdAt (same) = 90.
+        # 等同 createdAt,50天出道。 遗产来源回退的截止日期
+        # 为 createdAt +90=40天出道。稳定的来源未来遥远。
+        # 最早=遗产。相对合并 createdAt (同名)=90.
         created = _days_ago(50)
         facts = [
             {**_make_fact("fact_legacy", "Legacy", "knowledge", 0.9), "createdAt": created},
@@ -1085,13 +1085,13 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # Legacy source's 90-day deadline governs (not the stable 3650/cap-1800).
+        # 遗产来源的90天期限(不是马厩的360/cap-180)。
         assert merged[0]["expected_valid_days"] == 90
 
-        # Different createdAt: legacy source older, so its fallback deadline is
-        # earlier still. Legacy 200 days old (deadline 110 days ago, past), stable
-        # 10 days old (deadline far future). merged createdAt = stable (10 days
-        # ago); earliest deadline is legacy's (110 days ago) -> negative, clamped.
+        # 不同 createdAt 年):遗产来源较旧，因此其回退年)
+        # 期限更早。 遗产200天(死线110天，过去),稳定地10天
+        # (死线远期),合并 createdAt 年)=稳定(活线10
+        # 天);最早的最后期限是遗产(活线110天)——>负，被夹住。
         facts_diff = [
             {**_make_fact("fact_legacy", "Legacy", "knowledge", 0.9), "createdAt": _days_ago(200)},
             {**_make_fact("fact_stable", "Stable", "knowledge", 0.85), "createdAt": _days_ago(10), "expected_valid_days": 3650},
@@ -1099,8 +1099,8 @@ class TestReviewerFindings:
         result_diff = updater._apply_updates(_make_memory(facts_diff), update_data)
         merged_diff = [f for f in result_diff["facts"] if f.get("source") == "consolidation"]
         assert len(merged_diff) == 1
-        # Legacy deadline (200 + 90 = 110 days ago) is before merged createdAt
-        # (10 days ago) -> negative delta clamped to 1.
+        # 遗产期限(200+90=110天前)在合并前
+        # createdAt (10天前)->负三角洲被夹到1.
         assert merged_diff[0]["expected_valid_days"] == 1
 
     def test_consolidated_evd_volatile_source_governs_earliest_deadline(self):
@@ -1118,9 +1118,9 @@ class TestReviewerFindings:
             staleness_age_days=90,
             staleness_max_lifetime_multiplier=20.0,
         )
-        # Both sources 100 days old. The volatile source (evd=7) makes the merged
-        # fact's review window 7 days (the earliest source deadline relative to
-        # the merged createdAt) - NOT the stable source's 3650/cap-1800.
+        # 两个来源都已经100天了。 波动源(evd=7)使得合并事
+        # 实的审查窗口7天了(相对于合并 createdAt 的最
+        # 早来源期限)- NOT 稳定源的3650/cap-180.
         created = _days_ago(100)
         facts = [
             {**_make_fact("fact_stable", "Stable", "knowledge", 0.9), "createdAt": created, "expected_valid_days": 3650},
@@ -1144,12 +1144,12 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # earliest deadline = createdAt + 7 (volatile source); relative to merged
-        # createdAt (same) the window is 7 - far below the stable source's 3650.
+        # 最早的截止时间为 createdAt + 7 (波动源);相较于合并
+        # createdAt (同)窗口为 7 - 远低于稳定源的3650.
         assert merged[0]["expected_valid_days"] == 7
-        # The merged fact is 100 days old but has a 7-day window, so it is
-        # immediately a staleness candidate next cycle - the volatile sub-detail
-        # gets re-reviewed instead of being buried for years.
+        # 合并的事实已经是100天了，但有一个7天的
+        # 窗口，所以它立即成为了下个周期的呆板候选——
+        # 波动分细节会重新被审查，而不是被埋了多年。
         next_cycle_candidates = _select_stale_candidates(result, updater._config)
         assert any(f.get("source") == "consolidation" for f in next_cycle_candidates), "volatile-source merge must re-enter staleness review"
 
@@ -1188,14 +1188,14 @@ class TestReviewerFindings:
                 },
             ],
         }
-        # Must not raise. The bad source's non-finite evd falls back to the global
-        # 90, whose deadline (createdAt + 90) governs over the stable 3650.
+        # 绝对不能提高。 坏消息源的非无限 evd 回到了全球 90, 其
+        # 截止时间 createdAt + 90) 支配了稳定 3650。
         result = updater._apply_updates(current_memory, update_data)
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # earliest deadline = createdAt + 90 (non-finite source fallback), relative
-        # to merged createdAt (same) = 90.
+        # 最早的截止时间= createdAt +90(非无限来源
+        # 回退),相对合并时间为 createdAt (同)=90.
         assert merged[0]["expected_valid_days"] == 90
 
     @pytest.mark.parametrize(
@@ -1238,8 +1238,8 @@ class TestReviewerFindings:
                 },
             ],
         }
-        # Must not raise. The bad source's huge-int evd falls back to the global
-        # 90, whose deadline governs over the stable 3650.
+        # 坏消息源的巨型电源回到了全球90,
+        # 其截止时间控制在3650平方英尺上。
         result = updater._apply_updates(current_memory, update_data)
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
@@ -1262,11 +1262,11 @@ class TestReviewerFindings:
             staleness_age_days=90,
             staleness_max_lifetime_multiplier=20.0,
         )
-        # Old source: 200 days old, evd=7 -> deadline 193 days ago.
-        # Fresh source: 10 days old, evd=3650 -> deadline far in future.
-        # merged createdAt = fresh source (10 days ago); earliest deadline is the
-        # old source's (193 days ago), which is BEFORE the merged createdAt ->
-        # negative delta clamped to 1.
+        # 旧出处:200天,evd=7-> 截止日期为193天前。
+        # 新鲜来源:10天,evd=3650-> 未来很久的最后期限。
+        # 合并 createdAt =新源(10天前);最早的
+        # 最后期限是旧源(193天前),即 BEFORE 被
+        # 合并 createdAt ->被夹到一分的负三角洲。
         facts = [
             {**_make_fact("fact_old", "Old volatile", "knowledge", 0.9), "createdAt": _days_ago(200), "expected_valid_days": 7},
             {**_make_fact("fact_fresh", "Fresh stable", "knowledge", 0.85), "createdAt": _days_ago(10), "expected_valid_days": 3650},
@@ -1289,7 +1289,7 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # Overdue deadline relative to merged createdAt -> clamped to 1.
+        # 与合并 createdAt 相比逾期的最后期限 -- > 被夹到1.
         assert merged[0]["expected_valid_days"] == 1
 
     def test_consolidated_evd_volatile_source_with_equal_created_at_future_deadline(self):
@@ -1306,9 +1306,9 @@ class TestReviewerFindings:
             staleness_age_days=90,
             staleness_max_lifetime_multiplier=20.0,
         )
-        # The window is relative to the merged createdAt, not elapsed-since-
-        # creation: days_until = (createdAt + 7) - createdAt = 7, regardless of
-        # the source's current age.
+        # 窗口相对合并 createdAt,自创建起未通过:
+        # days_until = createdAt +7)
+        # - createdAt =7,而不论来源的当前年龄。
         created = _days_ago(3)
         facts = [
             {**_make_fact("fact_stable", "Stable", "knowledge", 0.9), "createdAt": created, "expected_valid_days": 3650},
@@ -1332,8 +1332,8 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # earliest deadline is the volatile source's (createdAt + 7); relative to
-        # merged createdAt (same) that is 7 days - well under the 1800 cap.
+        # 最早的最后期限是起伏源的 createdAt +7);相对
+        # 合并的 createdAt (同为7天-在1800上限下).
         assert merged[0]["expected_valid_days"] == 7
 
     def test_consolidated_evd_float_source_coerced_to_int(self):
@@ -1349,8 +1349,8 @@ class TestReviewerFindings:
             staleness_age_days=90,
             staleness_max_lifetime_multiplier=20.0,
         )
-        # Sources 10 days old; float evds 365.7 and 180.2 -> int 365 and 180.
-        # Earliest deadline is the 180-day source's -> inherited window = 180.
+        # 出处为10天。浮出表365.7和180.2−>为正文365和180.
+        # 厄利最晚的最后期限是180天源的->被继承的窗口=180.
         created = _days_ago(10)
         facts = [
             {**_make_fact("fact_a", "Fact A", "knowledge", 0.9), "createdAt": created, "expected_valid_days": 365.7},
@@ -1374,7 +1374,7 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # int(180.2) = 180 governs (earliest deadline), under the 1800 cap
+        # int(180.2) = 180 管制(最早的最后期限),1800上限下
         assert merged[0]["expected_valid_days"] == 180
 
     def test_consolidation_preserves_stable_lifetime_across_cycle(self):
@@ -1392,7 +1392,7 @@ class TestReviewerFindings:
             staleness_max_lifetime_multiplier=20.0,
             staleness_min_candidates=1,
         )
-        # Two 200-day-old stable facts (evd 5 years) in the same category.
+        # 同一类中两起200天稳定事实(前5年).
         created = _days_ago(200)
         facts = [
             {**_make_fact("fact_a", "Fact A", "knowledge", 0.9), "createdAt": created, "expected_valid_days": 3650},
@@ -1416,10 +1416,10 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1
-        # Both sources share createdAt + evd=3650, so earliest deadline is
-        # createdAt+3650; relative to the merged createdAt that is 3650, clamped
-        # to the 1800 creation cap. The 200-day-old merged fact (200 < 1800) is
-        # therefore NOT yet stale and stays out of the next-cycle candidate set.
+        # 两个来源都分享 createdAt +evd=3650),所以最早的
+        # 截止日期是 createdAt +3650);相对合并 createdAt
+        # 为3650,被夹入了1800创作上限。 200天后合并的事实(
+        # 200 < 1800)因此 NOT 仍然僵化并留在下个周期的候选者中。
         assert merged[0]["expected_valid_days"] == 1800
         next_cycle_candidates = _select_stale_candidates(result, updater._config)
         assert all(f.get("source") != "consolidation" for f in next_cycle_candidates), "merged stable fact must not re-enter staleness review immediately"
@@ -1447,7 +1447,7 @@ class TestReviewerFindings:
             "factsToConsolidate": [
                 {
                     "sourceIds": ["fact_a", "fact_b"],
-                    # LLM omits the confidence field entirely
+                    # LLM 完全省略了信任字段
                     "consolidated": {**_DURABLE_USER_CLASSIFICATION, "content": "Merged without confidence", "category": "knowledge"},
                 },
             ],
@@ -1456,11 +1456,11 @@ class TestReviewerFindings:
 
         merged = [f for f in result["facts"] if f.get("source") == "consolidation"]
         assert len(merged) == 1, "merge should succeed"
-        # fallback: max(coerce(0.85), coerce(0.75)) = 0.85
+        # 回退: 最大(硬度(0.85),强迫(0.75)=0.85
         assert merged[0]["confidence"] == pytest.approx(0.85)
 
 
-# ── Integration: _prepare_update_prompt ────────────────────────────────────
+# · 一体化:_prepare_update_prompt
 
 
 class TestPrepareUpdatePromptConsolidation:
@@ -1536,7 +1536,7 @@ class TestPrepareUpdatePromptConsolidation:
         assert "Memory Consolidation" not in prompt
 
 
-# ── Staleness KeyError regression (upstream c0b917cc) ──────────────────────
+# ── 过期检查的 KeyError 回归场景（上游 c0b917cc） ──
 
 
 class TestStalenessKeyErrorRegression:
@@ -1555,7 +1555,7 @@ class TestStalenessKeyErrorRegression:
     def test_stale_candidate_without_id_does_not_raise(self):
         updater = _make_updater(max_facts=100, staleness_max_removals_per_cycle=10)
         aged = (datetime.now(UTC) - timedelta(days=120)).isoformat().replace("+00:00", "Z")
-        # An aged, non-protected fact deliberately missing the "id" key.
+        # 一个老的，没有保护的事实故意错过了"id"的钥匙。
         idless_fact = {"content": "User uses Vue.js", "category": "knowledge", "confidence": 0.8, "createdAt": aged}
         keep_fact = {"id": "fact_keep", "content": "User knows Python", "category": "knowledge", "confidence": 0.9, "createdAt": aged, "source": "test"}
         current_memory = _make_memory([keep_fact, idless_fact])
@@ -1569,11 +1569,11 @@ class TestStalenessKeyErrorRegression:
             ],
         }
 
-        # Must not raise KeyError: 'id'.
+        # 绝对不能提高 KeyError:"id".
         result = updater._apply_updates(current_memory, update_data)
 
-        # The id-less fact survives (it can never be targeted by the id-based
-        # removal set), and the id-based removal of fact_keep still applies.
+        # 无 ID 的事实会保留，因为按 ID 移除无法定
+        # 位它。删除 fact_keep 的操作依然生效。
         contents = {f.get("content") for f in result["facts"]}
         assert "User uses Vue.js" in contents
         assert "User knows Python" not in contents

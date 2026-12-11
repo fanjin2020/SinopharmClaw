@@ -9,9 +9,9 @@ export type TaskAction =
   | "delete";
 
 /**
- * Why an action is disabled. UI copy: running → `actions.busyRunning`,
- * queued → `actions.busyQueued` (says Pause cancels it), queuedNoPause →
- * `actions.busyQueuedPaused` (a paused or finished task offers no Pause),
+ * 为何一个动作被禁用 UI 复制:运行 – `actions.busyRunning`,队列
+ * - `actions.busyQueued` (说暂停取消), queuedNoPause
+ * - `actions.busyQueuedPaused` (暂停或完成的任务不会暂停),
  * alreadyQueued → `actions.alreadyQueued`, createBlocked → `page.createBlocked`.
  */
 export type TaskActionBlockReason =
@@ -43,18 +43,18 @@ function state(
 }
 
 /**
- * Which actions a task offers and whether they can be used now. Reads only
- * `status`, `schedule_type` and `active_run_status`, so the list, the detail
- * and the chat card agree without loading runs.
+ * 任务提供哪些动作， 以及是否现在可以使用这些动作。 仅读 `status`,
+ * `schedule_type` 财务报告和已审计财务报表
+ * `active_run_status`,所以列表，细节和聊天卡在不加载的情况下达成一致。
  *
- * - Pause is offered while the task can still run on its own (active or a
- *   one-time task mid-run), Resume while it is paused, or finished for a
- *   recurring task (a finished one-time task is edited instead).
- * - A starting/running run blocks every change (`running`). A queued run
- *   blocks edit, delete and resume (`queued`) but not Pause, which cancels it;
- *   Run once now would only return the waiting run (`alreadyQueued`).
- * - Duplicate is a create, so it is blocked like New task when the scheduler
- *   is off (`createBlocked`).
+ * - 暂停是当任务仍然可以单独运行(主动或一次
+ *   性任务中跑),在暂停时恢复，或完成重复任
+ *   务(完成的一次性任务则被编辑)时提供的。
+ * - 启动/运行的块每次变化 `running`。 排队的块编
+ *   辑、删除和恢复 `queued`, 但不能暂停， 取消它;
+ *   跑一次只能回跑等待 `alreadyQueued`.
+ * - 复制是一个创造，所以在调度器关闭
+ *   `createBlocked` 时，它像新任务一样被屏蔽。
  */
 export function availableActions(
   task: Pick<ScheduledTask, "status" | "schedule_type" | "active_run_status">,
@@ -64,8 +64,8 @@ export function availableActions(
   const queued = !busy && task.active_run_status === "queued";
   const terminal = TERMINAL.has(task.status);
   const pauseVisible = task.status === "enabled" || task.status === "running";
-  // Only point at Pause when Pause is offered (a trial queued on a paused
-  // task waits its turn instead).
+  // 暂停时只停留点( 暂停任务
+  // 上排队的试验等待轮到它)。
   const blocked: TaskActionBlockReason | undefined = busy
     ? "running"
     : queued

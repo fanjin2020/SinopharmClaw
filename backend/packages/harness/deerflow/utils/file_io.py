@@ -31,8 +31,8 @@ def _default_file_io_workers() -> int:
 
 _FILE_IO_EXECUTOR = ThreadPoolExecutor(max_workers=_default_file_io_workers(), thread_name_prefix="file-io")
 
-# Marks the threads of ``_FILE_IO_EXECUTOR`` so ``run_file_io`` can detect
-# (and run inline on) re-entrant calls.
+# 标记 ``_FILE_IO_EXECUTOR`` 的会话，这样
+# ``run_file_io`` 就可以检测(并运行入内)再入呼叫。
 _FILE_IO_WORKER = threading.local()
 
 
@@ -97,8 +97,8 @@ async def await_drained[T](coro: Coroutine[Any, Any, T]) -> T:
     try:
         return await asyncio.shield(task)
     except asyncio.CancelledError:
-        # Drain: the shielded inner task keeps running; absorb repeated
-        # cancellation until it finishes, then let the cancellation through.
+        # 排水:被屏蔽的内置任务持续运行。吸收
+        # 重复取消，直到完成，然后让取消通过。
         while not task.done():
             try:
                 await asyncio.wait({task})

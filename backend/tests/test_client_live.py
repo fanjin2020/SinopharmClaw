@@ -25,7 +25,7 @@ pytestmark = pytest.mark.live
 
 _LIVE_TEST_OPT_IN = "DEER_FLOW_RUN_LIVE_TESTS"
 
-# Skip the entire module unless every live-test precondition is satisfied.
+# 除非每个测试前题都满足否则整个模块都跳过
 _skip_reason = None
 if os.environ.get("CI"):
     _skip_reason = "Live tests skipped in CI"
@@ -38,7 +38,7 @@ if _skip_reason:
     pytest.skip(_skip_reason, allow_module_level=True)
 
 # ---------------------------------------------------------------------------
-# Fixtures
+# 测试夹具
 # ---------------------------------------------------------------------------
 
 
@@ -58,7 +58,7 @@ def thread_tmp(tmp_path):
 
 
 # ===========================================================================
-# Scenario 1: Basic chat — model responds coherently
+# 设想1:基本聊天——模式一致回应
 # ===========================================================================
 
 
@@ -78,7 +78,7 @@ class TestLiveBasicChat:
 
 
 # ===========================================================================
-# Scenario 2: Streaming — events arrive in correct order
+# 设想2:流出——事件按正确顺序抵达
 # ===========================================================================
 
 
@@ -105,7 +105,7 @@ class TestLiveStreaming:
 
 
 # ===========================================================================
-# Scenario 3: Tool use — agent calls a tool and returns result
+# 情景3:工具使用——智能体调用工具和返回结果
 # ===========================================================================
 
 
@@ -122,7 +122,7 @@ class TestLiveToolUse:
         for e in events:
             print(f"  [{e.type}] {e.data}")
 
-        # All message events are now messages-tuple
+        # 所有消息事件现在都是消息图普勒
         mt_events = [e for e in events if e.type == "messages-tuple"]
         tc_events = [e for e in mt_events if e.data.get("type") == "ai" and "tool_calls" in e.data]
         tr_events = [e for e in mt_events if e.data.get("type") == "tool"]
@@ -148,7 +148,7 @@ class TestLiveToolUse:
 
 
 # ===========================================================================
-# Scenario 4: Multi-tool chain — agent chains tools in sequence
+# 设想4:多工具链——智能体链式工具顺序
 # ===========================================================================
 
 
@@ -168,7 +168,7 @@ class TestLiveMultiToolChain:
         assert "write_file" in tool_names, f"Expected write_file, got: {tool_names}"
         assert "read_file" in tool_names, f"Expected read_file, got: {tool_names}"
 
-        # Final AI message or tool result should mention the content
+        # 最后 AI 或工具结果信息应提及内容
         ai_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and e.data.get("content")]
         tr_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "tool"]
         final_text = ai_events[-1].data["content"] if ai_events else ""
@@ -176,7 +176,7 @@ class TestLiveMultiToolChain:
 
 
 # ===========================================================================
-# Scenario 5: File upload lifecycle with real filesystem
+# 情景5:文件上传生命周期与真实文件系统
 # ===========================================================================
 
 
@@ -185,7 +185,7 @@ class TestLiveFileUpload:
         """Upload → list → delete → verify deletion."""
         thread_id, tmp_path = thread_tmp
 
-        # Create test files
+        # 创建测试文件
         f1 = tmp_path / "test_upload_a.txt"
         f1.write_text("content A")
         f2 = tmp_path / "test_upload_b.txt"
@@ -208,7 +208,7 @@ class TestLiveFileUpload:
         assert listed["count"] == 2
         print(f"  listed: {[f['filename'] for f in listed['files']]}")
 
-        # Delete one
+        # 删除一个
         del_result = client.delete_upload(thread_id, "test_upload_a.txt")
         assert del_result["success"] is True
         remaining = client.list_uploads(thread_id)
@@ -216,7 +216,7 @@ class TestLiveFileUpload:
         assert remaining["files"][0]["filename"] == "test_upload_b.txt"
         print(f"  after delete: {[f['filename'] for f in remaining['files']]}")
 
-        # Delete the other
+        # 删除其他
         client.delete_upload(thread_id, "test_upload_b.txt")
         empty = client.list_uploads(thread_id)
         assert empty["count"] == 0
@@ -228,7 +228,7 @@ class TestLiveFileUpload:
 
 
 # ===========================================================================
-# Scenario 6: Configuration query — real config loading
+# 情景6:配置查询——真实配置加载
 # ===========================================================================
 
 
@@ -239,7 +239,7 @@ class TestLiveConfigQueries:
         assert "models" in result
         assert len(result["models"]) >= 1
         names = [m["name"] for m in result["models"]]
-        # Verify Gateway-aligned fields
+        # 校验网关对齐的字段
         for m in result["models"]:
             assert "display_name" in m
             assert "supports_thinking" in m
@@ -270,7 +270,7 @@ class TestLiveConfigQueries:
 
 
 # ===========================================================================
-# Scenario 7: Artifact read after agent writes
+# 情景7:在智能体之后读取的人工活性
 # ===========================================================================
 
 
@@ -281,7 +281,7 @@ class TestLiveArtifact:
 
         thread_id = f"live-artifact-{uuid.uuid4().hex[:8]}"
 
-        # Ask agent to write a file
+        # 请求智能体写一个文件
         events = list(
             client.stream(
                 'Use write_file to create /mnt/user-data/outputs/artifact_test.json with content: {"status": "ok", "source": "live_test"}',
@@ -289,11 +289,11 @@ class TestLiveArtifact:
             )
         )
 
-        # Verify write happened
+        # 校验写入已发生
         tc_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and "tool_calls" in e.data]
         assert any(any(tc["name"] == "write_file" for tc in e.data["tool_calls"]) for e in tc_events)
 
-        # Read artifact
+        # 读取产物
         content, mime = client.get_artifact(thread_id, "mnt/user-data/outputs/artifact_test.json")
         data = json.loads(content)
         assert data["status"] == "ok"
@@ -307,7 +307,7 @@ class TestLiveArtifact:
 
 
 # ===========================================================================
-# Scenario 8: Per-call overrides
+# 设想8:按呼号的超常
 # ===========================================================================
 
 
@@ -323,7 +323,7 @@ class TestLiveOverrides:
 
 
 # ===========================================================================
-# Scenario 9: Error resilience
+# 设想9: 抗误能力
 # ===========================================================================
 
 

@@ -71,7 +71,7 @@ describe("useMCPConfig retry policy", () => {
       }),
     ).rejects.toThrow("network down");
 
-    // initial + 3 retries = 4 calls
+    // 初步+3次复试=4次通话
     expect(mockedFetch).toHaveBeenCalledTimes(4);
   });
 

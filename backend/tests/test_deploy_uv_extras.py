@@ -15,8 +15,8 @@ from support.shell import find_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Every test here shells out to sh/bash; on Windows that must be Git Bash —
-# the WSL launcher and Store alias stubs cannot run the repo scripts.
+# 这里的每个测试都向sh/bash发射。在必须为Git Bash的Windows
+# 上—— WSL 的发射装置和Store的别名的活字根不能运行仓库脚本。
 BASH = find_script_bash()
 pytestmark = pytest.mark.skipif(BASH is None, reason="repo shell-script tests need Git Bash on Windows")
 
@@ -188,10 +188,10 @@ def test_deploy_uses_dotenv_without_sourcing_shell_syntax(tmp_path):
     args = capture_args.read_text(encoding="utf-8").splitlines()
     assert "--env-file" in args
     env_file_arg = args[args.index("--env-file") + 1]
-    # The flag must reference the worktree's .env, but its spelling depends on
-    # the shell that produced it: Git Bash renders host paths in MSYS form
-    # (/tmp/... for %TEMP%, /c/... otherwise). Resolve through that same bash
-    # instead of comparing against this platform's literal path string.
+    # 旗帜必须引用 worktree 的.env,但其拼写取决于生成它
+    # 的外壳: Git Bash 以 MSYS 的形式 /tmp/...
+    # 表示主机路径,% TEMP %, /c/... %。 否则，
+    # 通过同样的shall 而不是与这个平台的字面路径字符串进行比较。
     assert env_file_arg.replace("\\", "/").endswith("/.env")
     probe = subprocess.run(
         [BASH, "-c", 'test -f "$1" && cmp -s "$1" "$2"', "--", env_file_arg, str(worktree / ".env")],

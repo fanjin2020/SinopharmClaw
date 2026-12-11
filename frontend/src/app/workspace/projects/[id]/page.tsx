@@ -68,8 +68,8 @@ export default function ProjectPage() {
   const { id: projectId } = useParams<{ id: string }>();
   const projectQuery = useProject(projectId);
   const project = projectQuery.data;
-  // Skip the threads request entirely when the project 404s — the endpoint
-  // itself 404s for a missing project, so firing it would be pure noise.
+  // 完全跳过会话项目404s——终点本身404s
+  // 为一个缺失的项目，所以发射会是纯噪音。
   const threadsQuery = useInfiniteProjectThreads(projectId, {
     enabled: project != null,
   });
@@ -82,7 +82,7 @@ export default function ProjectPage() {
       : `${t.projects.title} - ${t.pages.appName}`;
   }, [project?.name, t.projects.title, t.pages.appName]);
 
-  // Static demo mode has no Gateway and hides every project surface.
+  // 静态演示模式有没有网关，并隐藏了每个工程表面。
   if (isStaticWebsiteOnly()) {
     return null;
   }
@@ -131,22 +131,22 @@ export default function ProjectPage() {
                     />
                   </TabsContent>
                   <TabsContent value="instructions">
-                    {/* Key on the project id only: a route switch must reset
-                        the editor, but a save round-trip must NOT remount it
-                        — the section reconciles server updates against the
-                        last-synced value so keystrokes typed while a save is
-                        in flight survive the refetch. */}
+                    {/* 工程id上的密钥:一个路由开关必须
+                        重置编辑器，但保存回转 NOT 必
+                        须重挂它——本节将服务器更新与所
+                        输入的最后一个键值相协调，这样在保
+                        存在飞行中幸存回转时键键键被键入。 */}
                     <ProjectInstructionsSection
                       key={project.id}
                       project={project}
                     />
                   </TabsContent>
                   <TabsContent value="settings">
-                    {/* Key on the project id only, same contract as the
-                        instructions tab: a rename save round-trip must NOT
-                        remount the section — it reconciles server updates
-                        against the last-synced name so keystrokes typed
-                        while a save is in flight survive the refetch. */}
+                    {/* 仅标为工程id上的密钥，与指令标
+                        签相同的合同:重命名保存回程
+                        NOT 必须重挂该段——它调和服务器
+                        的更新与最后一个键盘名称，这样键
+                        盘键键键在保存在飞行中幸存回程。 */}
                     <ProjectSettingsSection
                       key={project.id}
                       project={project}
@@ -207,11 +207,11 @@ function ProjectSettingsSection({ project }: { project: Project }) {
   const deleteProject = useDeleteProject();
 
   const [name, setName] = useState(project.name);
-  // Same reconciliation contract as the instructions editor: the section is
-  // keyed on the project id (not updated_at), so a rename save round-trip —
-  // or an archive/restore status flip — does not remount the field and
-  // discard in-flight keystrokes. The refetched name overwrites the draft
-  // ONLY while the draft still equals the last-synced value.
+  // 与指令编辑器相同的调节合同:该部分被键入项目
+  // id上(不是 updated_at ),因此
+  // 重命名保存回转——或存档/重存状态翻转——不
+  // 会重挂出场并丢弃飞行中键键盘。 被回转的名称
+  // 会覆盖草稿 ONLY 而草稿仍然等同上弦值。
   const lastSyncedNameRef = useRef(project.name);
   useEffect(() => {
     const serverValue = project.name;
@@ -355,20 +355,20 @@ function ProjectInstructionsSection({ project }: { project: Project }) {
   const { t } = useI18n();
   const patchProject = usePatchProject();
   const configQuery = useProjectsConfig();
-  // The gateway enforces ``projects.instructions_max_bytes`` with a 422, so
-  // the editor blocks the save before the round trip; while the config
-  // endpoint is unavailable (older gateway), fall back to the server
-  // default and keep the 422 as the guard of last resort.
+  // 网关号以422号执行
+  // ``projects.instructions_max_bytes``,因此编辑
+  // 器在来回前会屏蔽保存。而配置端点则无法使用(老网关)
+  // ,倒回服务器默认状态并保留422号作为最后的后卫。
   const maxBytes =
     configQuery.data?.instructions_max_bytes ??
     PROJECTS_CONFIG_DEFAULT.instructions_max_bytes;
   const [instructions, setInstructions] = useState(project.instructions);
-  // Last server value the draft was synced from. The section is keyed on
-  // the project id (not updated_at), so a save's refetch does not remount
-  // the editor; instead this effect reconciles: overwrite the draft ONLY
-  // while it still equals the last-synced value (the user has not typed
-  // since). A diverged draft is kept and the server value becomes the new
-  // baseline for future comparisons.
+  // 上次服务器值是同步草稿的。 段落按键在工程 id(
+  // 不是 updated_at ) 上， 因此保存的回移
+  // 不会重挂编辑器。 而这个效果可以调节: 覆盖草稿
+  // ONLY, 而它仍然等于最后的字节值( 用户自此没有
+  // 打过字)。 保留了一个偏差的草稿， 服务器值成为新的
+  // 未来比较的基线。
   const lastSyncedRef = useRef(project.instructions);
   useEffect(() => {
     const serverValue = project.instructions;

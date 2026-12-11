@@ -39,7 +39,7 @@ class MemoryStreamBridge(StreamBridge):
         self._streams: dict[str, _RunStream] = {}
         self._counters: dict[str, int] = {}
 
-    # -- helpers ---------------------------------------------------------------
+    # -- 辅助函数 --
 
     def _get_or_create_stream(self, run_id: str) -> _RunStream:
         if run_id not in self._streams:
@@ -67,7 +67,7 @@ class MemoryStreamBridge(StreamBridge):
         try:
             return int(match.group(1))
         except ValueError:
-            # Numeric-looking reconnect ids can exceed Python's digit limit.
+            # 数字外观重联的ID可以超过 Python 的位数限制。
             return None
 
     @staticmethod
@@ -79,7 +79,7 @@ class MemoryStreamBridge(StreamBridge):
         )
 
     def _resolve_start_offset(self, stream: _RunStream, last_event_id: str | None) -> int | StreamGap:
-        # Cleanup can win the Condition after a new reader captures this generation.
+        # 清理可以在新读者抓住这代人后赢得"条件".
         if stream.retired:
             return StreamGap(last_event_id, None, None)
         if last_event_id is None:
@@ -87,13 +87,13 @@ class MemoryStreamBridge(StreamBridge):
         if last_event_id == stream.last_evicted_event_id:
             return stream.start_offset
 
-        # Event ids embed a per-run, monotonically increasing ``seq`` that equals
-        # the event's absolute offset, so locate the event by arithmetic in O(1)
-        # rather than scanning the retained buffer. Retained ids are verified at
-        # the computed index. The exact last evicted id is a known predecessor
-        # whose successors are all retained. Other ids below the watermark cannot
-        # be verified and take the conservative gap path. Unknown ids at or above the
-        # watermark keep the legacy replay-from-earliest behavior.
+        # 事件 ID 嵌入了每运行一个单调增量 ``seq``,
+        # 相当于事件的绝对相抵， 因此用算术将事件定位在 O(
+        # 1) 中， 而不是扫描保留的缓冲。 保留 ID 是在计算
+        # 索引中验证的。 准确的最后一个被拆迁的 ID 是已知的
+        # 前身， 其继任者全部被保留。 水印下的其他 ID 无法
+        # 并选择保守的缺口路径。水印上或上方未知的
+        # 标识符会保留遗留的从最早期开始的重放行为。
         seq = self._parse_event_seq(last_event_id)
         if seq is not None:
             if seq < stream.start_offset:
@@ -202,9 +202,9 @@ class MemoryStreamBridge(StreamBridge):
         if stream is None:
             return
         async with stream.condition:
-            # Established generators retain this object after registry removal.
-            # Retire that generation, release its payloads, and wake readers so
-            # they can reload durable state rather than waiting on an orphan.
+            # 已建立的发电机在登记册被移除后保留此物体。
+            # 停止这代人，释放出其有效载荷，唤醒读者，让
+            # 他们可以重新装入耐久状态，而不是等待孤儿。
             stream.retired = True
             stream.start_offset += len(stream.events)
             stream.events.clear()

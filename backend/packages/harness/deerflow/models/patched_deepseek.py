@@ -41,7 +41,7 @@ def _normalize_moonshot_k31_payload(payload: dict[str, Any]) -> None:
         payload.pop(key, None)
     extra_body = payload.get("extra_body")
     if isinstance(extra_body, Mapping):
-        # The SDK merges extra_body last. Copy it to preserve caller-owned values.
+        # SDK 合并 extra_body 的最后一个。 复制它以保存呼叫者拥有的值。
         payload["extra_body"] = {key: value for key, value in extra_body.items() if key not in omitted}
 
 
@@ -71,10 +71,10 @@ def _restore_deepseek_assistant_payload(
     restore_reasoning_content(payload_msg, orig_msg)
     has_tool_calls = bool(payload_msg.get("tool_calls"))
     if has_tool_calls and payload_msg.get("content") is None:
-        # DeepSeek requires an empty string, rather than null, for tool-call history.
+        # DeepSeek 需要空弦来表示，而不是 null,用于工具调用历史。
         payload_msg["content"] = ""
     if thinking_enabled and has_tool_calls and "reasoning_content" not in payload_msg:
-        # Thinking-mode tool turns require this field even when no reasoning was emitted.
+        # 思考-模式工具转弯需要这个领域，即使没有给出推理。
         payload_msg["reasoning_content"] = ""
 
 
@@ -110,7 +110,7 @@ class PatchedChatDeepSeek(ChatDeepSeek):
         original_messages = self._convert_input(input_).to_messages()
         request_messages = [message for message in original_messages if not (isinstance(message, AIMessage) and (message.additional_kwargs or {}).get("deerflow_error_fallback"))]
 
-        # Call parent to get the base payload
+        # 呼叫父公司获取底座请求数据
         payload = super()._get_request_payload(request_messages, stop=stop, **kwargs)
 
         moonshot_k31 = _is_moonshot_k31_request(self.api_base, payload)

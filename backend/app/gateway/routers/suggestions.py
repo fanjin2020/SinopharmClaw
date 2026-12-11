@@ -118,9 +118,9 @@ async def generate_suggestions(
     if not conversation:
         return SuggestionsResponse(suggestions=[])
 
-    # Check the same effective model the factory will use, including its
-    # default when the caller omits model_name. Keep permission failures out
-    # of the best-effort LLM error handler below so a denial remains a 403.
+    # 请检查工厂将使用的相同有效模式， 包括当调用者省略
+    # model_name 时的默认。 将许可失败保留在下面的最
+    # 好操作 LLM 错误处理器中， 这样拒绝仍然为 403。
     user = await get_current_user_from_request(request)
     authorize_model_use(user, body.model_name, is_internal=_is_internal_caller(request, user), app_config=config)
 

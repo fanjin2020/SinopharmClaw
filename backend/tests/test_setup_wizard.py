@@ -75,9 +75,9 @@ class TestProviders:
             "history": "clear",
             "effort": {
                 "values": ["low", "high", "max"],
-                # Background callers (summarization, title, subagents) never
-                # choose an effort, so the default must not be the provider's
-                # deepest and most expensive level; `max` stays selectable.
+                # 背景呼叫者(摘要，标题，子智能体)从不
+                # 选择努力，因此默认不能是提供方最深最
+                # 贵的水平。 `max` 仍然可以选择。
                 "default": "high",
                 "aliases": {"minimal": "low", "medium": "high"},
             },
@@ -144,7 +144,7 @@ class TestProviders:
             assert provider.extra_config_for("MiniMax-M3")["supports_vision"] is True
             assert provider.extra_config_for("MiniMax-M2.7")["supports_vision"] is False
             assert provider.extra_config_for("MiniMax-M2.7-highspeed")["supports_vision"] is False
-            # Override must not mutate the shared provider-level config.
+            # 覆盖不能突变共享提供者级配置。
             assert provider.extra_config["supports_vision"] is True
 
     def test_anthropic_sonnet_5_5_omits_rejected_thinking_templates(self):
@@ -158,7 +158,7 @@ class TestProviders:
         assert "when_thinking_disabled" not in config
 
         assert anthropic.extra_config_for("claude-sonnet-4-5")["when_thinking_enabled"]["thinking"]["budget_tokens"] == 4096
-        # Omission must not mutate the shared provider-level config.
+        # 排除不能突变共享提供者级配置。
         assert "when_thinking_enabled" in anthropic.extra_config
 
     def test_extra_config_for_returns_provider_config_without_override(self):
@@ -470,7 +470,7 @@ class TestThinkingSupport:
         assert updated.extra_config["supports_thinking"] is True
         assert updated.extra_config["when_thinking_enabled"]["extra_body"]["thinking"]["type"] == "enabled"
         assert updated.extra_config["when_thinking_disabled"]["extra_body"]["thinking"]["type"] == "disabled"
-        # The shared provider singleton must not be mutated.
+        # 共享提供方单子不得被变异。
         assert other.extra_config == original
 
     def test_with_thinking_support_disabled_marks_unsupported(self):
@@ -633,7 +633,7 @@ class TestWizardUi:
 
 
 # ---------------------------------------------------------------------------
-# writer.py — env file helpers
+# writer.py — env 文件帮助器
 # ---------------------------------------------------------------------------
 
 
@@ -650,7 +650,7 @@ class TestEnvFileHelpers:
         write_env_file(env_file, {"OPENAI_API_KEY": "new-key"})
         pairs = read_env_file(env_file)
         assert pairs["OPENAI_API_KEY"] == "new-key"
-        # Should not duplicate
+        # 不应重复
         content = env_file.read_text()
         assert content.count("OPENAI_API_KEY") == 1
 

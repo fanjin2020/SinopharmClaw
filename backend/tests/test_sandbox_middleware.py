@@ -622,7 +622,7 @@ def test_after_agent_unwraps_overwrite_sandbox_state() -> None:
         reset_sandbox_provider()
 
     assert result is None
-    # The wrapped value replays the parent's sandbox; this run must not release it.
+    # 包裹值重放父的沙箱。 此运行不能释放它。
     assert provider.released_ids == []
 
 
@@ -668,7 +668,7 @@ async def test_aafter_agent_releases_own_sandbox_state() -> None:
 
 
 # ---------------------------------------------------------------------------
-# wrap_tool_call / awrap_tool_call: persistent sandbox state via Command
+# wrap_tool_call / awrap_tool_call:通过指挥部的状态持续沙箱
 # ---------------------------------------------------------------------------
 
 
@@ -697,7 +697,7 @@ def test_wrap_tool_call_emits_command_when_lazy_init_happens() -> None:
     request = _make_tool_call_request(state)
 
     def handler(req: ToolCallRequest) -> ToolMessage:
-        # Simulate ensure_sandbox_initialized() mutating runtime.state in-place.
+        # 模拟 ensure_sandbox_initialized ()在位变异 runtime.state。
         req.runtime.state["sandbox"] = {"sandbox_id": "new-sandbox"}
         return ToolMessage(content="ok", tool_call_id="call-1", name="bash")
 
@@ -1114,7 +1114,7 @@ def test_wrap_tool_call_does_not_override_non_dict_update() -> None:
 
     result = middleware.wrap_tool_call(request, handler)
 
-    # Non-dict update is left untouched to avoid silent data loss.
+    # 非定格更新未被更改，以避免无声数据丢失。
     assert result is cmd
 
 
@@ -1296,7 +1296,7 @@ def test_wrap_tool_call_preserves_existing_command_fields_when_merging() -> None
         "existing_key": "existing_value",
         "sandbox": {"sandbox_id": "sbx-merge"},
     }
-    # Critical: other Command fields must NOT be dropped by the merge.
+    # 关键:其他指挥领域 NOT 必须被合并所放弃。
     assert result.graph == "parent"
     assert result.goto == "next_node"
     assert result.resume == "resume-token"

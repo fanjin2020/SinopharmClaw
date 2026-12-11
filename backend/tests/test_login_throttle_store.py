@@ -98,7 +98,7 @@ async def _lock(store: LoginThrottleStore, ip: str, *, max_attempts: int = 2, lo
     return record
 
 
-# ── shared contract ─────────────────────────────────────────────────────────
+# 共享合同
 
 
 async def test_clean_ip_has_no_record_and_is_allowed(store):
@@ -125,7 +125,7 @@ async def test_reset_clears_the_counter(store):
     await store.reset(ip)
     assert await store.get(ip) is None
     assert await store.check(ip, policy=_policy(5, 300.0), now=T0) == 0.0
-    # Resetting an unknown IP is a no-op.
+    # 重置未知数 IP 为无上正。
     await store.reset("203.0.113.77")
 
 
@@ -150,7 +150,7 @@ async def test_tightened_threshold_preserves_failures_and_locks_on_next(store):
     ip = "10.0.0.5"
     for _ in range(4):
         await store.record_failure(ip, max_attempts=5, lockout_seconds=60.0, now=T0)
-    # Over the new threshold but never locked under it: allowed once, count kept.
+    # 超过新门槛但从未锁定在下:允许一次，计数保留。
     assert await store.check(ip, policy=_policy(2, 60.0), now=T0 + 1) == 0.0
     assert (await store.get(ip)).fail_count == 4
     record = await store.record_failure(ip, max_attempts=2, lockout_seconds=60.0, now=T0 + 2)
@@ -172,7 +172,7 @@ async def test_raised_duration_extends_an_active_lock(store):
     ip = "10.0.0.7"
     await _lock(store, ip, lockout_seconds=1.0, now=T0)
     assert await store.check(ip, policy=_policy(2, 60.0), now=T0 + 0.5) == pytest.approx(59.5)
-    # The raise was committed while the lock was active, so it outlives the original 1s.
+    # 升起是在锁活出时执行的，因此它比起原来的1活出。
     assert (await store.get(ip)).lock_duration == 60.0
     assert await store.check(ip, policy=_policy(2, 60.0), now=T0 + 2.0) == pytest.approx(58.0)
 
@@ -180,7 +180,7 @@ async def test_raised_duration_extends_an_active_lock(store):
 async def test_served_sentence_is_not_resurrected_by_a_later_raise(store):
     ip = "10.0.0.8"
     await _lock(store, ip, lockout_seconds=1.0, now=T0)
-    # No check happened while the 1s sentence ran; raising afterwards must not revive it.
+    # 1s 句子执行时没有检查。之后的抚养不能恢复。
     assert await store.check(ip, policy=_policy(2, 60.0), now=T0 + 2.0) == 0.0
     assert await store.get(ip) is None
 
@@ -214,7 +214,7 @@ async def test_now_defaults_to_the_wall_clock(store):
     record = await store.record_failure(ip, max_attempts=2, lockout_seconds=60.0)
     assert record.fail_count == 1 and record.locked_at == 0.0
     record = await store.record_failure(ip, max_attempts=2, lockout_seconds=60.0)
-    assert record.locked_at > T0  # a real timestamp, after this test was written
+    assert record.locked_at > T0  # 写完测试后， 写出一个真实的时间戳
     assert 0.0 < await store.check(ip, policy=_policy(2, 60.0)) <= 60.0
 
 
@@ -232,7 +232,7 @@ async def test_failures_during_an_active_lock_do_not_slide_the_sentence(store):
         record = await store.record_failure(ip, max_attempts=2, lockout_seconds=60.0, now=T0 + offset)
         assert record == LoginThrottleRecord(fail_count=n, locked_at=T0, lock_duration=60.0)
     assert await store.check(ip, policy=_policy(2, 60.0), now=T0 + 59.0) == pytest.approx(1.0)
-    assert await store.check(ip, policy=_policy(2, 60.0), now=T0 + 61.0) == 0.0  # expires at the original time
+    assert await store.check(ip, policy=_policy(2, 60.0), now=T0 + 61.0) == 0.0  # 原时到期
     assert await store.get(ip) is None
 
 
@@ -260,12 +260,12 @@ async def test_raised_threshold_clears_the_lock_below_the_new_max_and_restarts_i
     ip = "10.0.0.23"
     await _lock(store, ip, max_attempts=2, lockout_seconds=60.0, now=T0)  # (2, T0, 60)
     record = await store.record_failure(ip, max_attempts=5, lockout_seconds=60.0, now=T0 + 1.0)
-    assert record == LoginThrottleRecord(fail_count=3, locked_at=0.0, lock_duration=0.0)  # counting again under the raised max
+    assert record == LoginThrottleRecord(fail_count=3, locked_at=0.0, lock_duration=0.0)  # 重新计数到最高值
     assert await store.check(ip, policy=_policy(5, 60.0), now=T0 + 1.5) == 0.0
     record = await store.record_failure(ip, max_attempts=5, lockout_seconds=60.0, now=T0 + 2.0)
     assert record == LoginThrottleRecord(fail_count=4, locked_at=0.0, lock_duration=0.0)
     record = await store.record_failure(ip, max_attempts=5, lockout_seconds=60.0, now=T0 + 3.0)
-    assert record == LoginThrottleRecord(fail_count=5, locked_at=T0 + 3.0, lock_duration=60.0)  # fresh lock, not the stale T0
+    assert record == LoginThrottleRecord(fail_count=5, locked_at=T0 + 3.0, lock_duration=60.0)  # 新鲜锁，不是被打烂 T0
     assert await store.check(ip, policy=_policy(5, 60.0), now=T0 + 4.0) == pytest.approx(59.0)
 
 
@@ -288,7 +288,7 @@ async def test_check_resolves_the_policy_exactly_once_for_a_recorded_ip(store):
     assert policy.calls == 1
 
 
-# ── memory store specifics ──────────────────────────────────────────────────
+# \记忆存储细节\(%)
 
 
 async def test_memory_eviction_expires_by_stored_sentence_not_current_threshold():
@@ -300,12 +300,12 @@ async def test_memory_eviction_expires_by_stored_sentence_not_current_threshold(
     earliest), handing an active offender a fresh budget.
     """
     store = MemoryLoginThrottleStore(max_tracked_ips=2)
-    # Seed the lock first: the capacity sweep runs inside record_failure once
-    # the set is full, and this test wants the sweep to run on the fresh IP.
-    await _lock(store, "expired-lock", max_attempts=2, lockout_seconds=1.0, now=10.0)  # served at 11.0
+    # 种子先入锁:容量扫荡在套装满后会跑入 record_failure
+    # 内部，这次测试希望扫荡能跑出新鲜 IP.
+    await _lock(store, "expired-lock", max_attempts=2, lockout_seconds=1.0, now=10.0)  # 服务时间为11: 0
     await store.record_failure("live-counter", max_attempts=3, lockout_seconds=60.0, now=90.0)
 
-    await store.record_failure("fresh-ip", max_attempts=3, lockout_seconds=60.0, now=100.0)  # hits the sweep
+    await store.record_failure("fresh-ip", max_attempts=3, lockout_seconds=60.0, now=100.0)  # 击出扫荡
 
     assert await store.get("expired-lock") is None
     assert await store.get("live-counter") == LoginThrottleRecord(fail_count=1, locked_at=0.0, lock_duration=0.0)
@@ -321,7 +321,7 @@ async def test_memory_eviction_drops_the_cheapest_half_when_nothing_expired():
 
     await store.record_failure("fresh-ip", max_attempts=5, lockout_seconds=60.0, now=T0 + 1)
 
-    # Never-locked counters sort first (expiry key 0.0) and go; locks survive.
+    # 永不锁入的计数器先排序(过期键为0.0)并去。锁能活下来。
     assert await store.get("counter-a") is None
     assert await store.get("counter-b") is None
     assert (await store.get("lock-early")).locked_at == T0
@@ -334,7 +334,7 @@ async def test_memory_store_default_capacity_matches_the_historical_constant():
     assert MemoryLoginThrottleStore()._max_tracked_ips == MAX_TRACKED_IPS
 
 
-# ── SQL store specifics ─────────────────────────────────────────────────────
+# \ SQL 存储细节\(%)
 
 
 class _CountingSession:
@@ -381,10 +381,10 @@ async def test_sql_check_opens_exactly_one_session_per_call(tmp_path):
         assert counters["sessions"] == 1
         await _lock(store, ip, max_attempts=2, lockout_seconds=60.0, now=T0)
         counters["sessions"] = 0
-        assert await store.check(ip, policy=_policy(2, 300.0), now=T0 + 1) > 0.0  # recorded IP, duration committed
+        assert await store.check(ip, policy=_policy(2, 300.0), now=T0 + 1) > 0.0  # 记录 IP,已执行期限
         assert counters["sessions"] == 1
         counters["sessions"] = 0
-        assert await store.check(ip, policy=_policy(2, 300.0), now=T0 + 2) > 0.0  # recorded IP, nothing to write
+        assert await store.check(ip, policy=_policy(2, 300.0), now=T0 + 2) > 0.0  # 记录 IP,无可写
         assert counters["sessions"] == 1
     finally:
         await engine.dispose()
@@ -399,7 +399,7 @@ async def test_sql_record_failure_commits_one_transaction(tmp_path):
         counters["commits"] = 0
         await store.record_failure("10.0.0.32", max_attempts=5, lockout_seconds=300.0, now=T0)
         assert counters["commits"] == 1
-        assert await store.get("other-served-lock") is None  # the sweep still ran, inside that transaction
+        assert await store.get("other-served-lock") is None  # 扫描还在，里面事务
     finally:
         await engine.dispose()
 
@@ -408,7 +408,7 @@ async def test_sql_record_failure_sweeps_expired_locks_and_stale_counters(tmp_pa
     engine = await _sqlite_engine(tmp_path / "sweep.db")
     try:
         store = _sql_store(engine)
-        await _lock(store, "expired-lock", lockout_seconds=1.0, now=T0)  # served at T0 + 1
+        await _lock(store, "expired-lock", lockout_seconds=1.0, now=T0)  # 服务时间: T0 +1
         await store.record_failure("stale-counter", max_attempts=5, lockout_seconds=60.0, now=T0 - STALE_COUNTER_SECONDS - 1)
         await store.record_failure("live-counter", max_attempts=5, lockout_seconds=60.0, now=T0)
         await _lock(store, "live-lock", lockout_seconds=600.0, now=T0)
@@ -440,8 +440,8 @@ async def test_sql_sweep_leaves_the_row_being_recorded_to_the_upsert(tmp_path):
         await _lock(store, "other-served-lock", lockout_seconds=1.0, now=T0 - 10.0)
 
         record = await store.record_failure("stale-counter", max_attempts=5, lockout_seconds=60.0, now=T0)
-        assert record == LoginThrottleRecord(fail_count=5, locked_at=T0, lock_duration=60.0)  # 4 + 1 reaches the threshold
-        assert await store.get("other-served-lock") is None  # swept by that same call
+        assert record == LoginThrottleRecord(fail_count=5, locked_at=T0, lock_duration=60.0)  # 4+1 达到阈值
+        assert await store.get("other-served-lock") is None  # 被同一个电话所打扫
     finally:
         await engine.dispose()
 
@@ -459,7 +459,7 @@ async def test_sql_stores_truncate_overlong_keys_consistently(tmp_path, caplog):
         truncation_warnings = [r.message for r in caplog.records if "truncat" in r.message.lower()]
         assert truncation_warnings, caplog.records
         assert "400" in truncation_warnings[0] and str(LoginThrottleRow.ip.type.length) in truncation_warnings[0]
-        assert key not in truncation_warnings[0]  # never log the (possibly token-like) key itself
+        assert key not in truncation_warnings[0]  # 永远不要登录(可能类似符号的)密钥本身
         assert await store.check(key, policy=_policy(2, 60.0), now=T0 + 1) > 0.0
         async with engine.connect() as conn:
             stored = (await conn.execute(sa.select(LoginThrottleRow.ip))).scalar_one()
@@ -491,7 +491,7 @@ async def test_two_sql_stores_over_one_database_share_the_lock(tmp_path):
         assert (await replica_a.get(ip)).fail_count == 5
         assert await replica_a.check(ip, policy=_policy(5, 300.0), now=T0 + 2) > 0.0
         assert await replica_b.check(ip, policy=_policy(5, 300.0), now=T0 + 2) > 0.0
-        # A successful login on one replica releases the IP everywhere.
+        # 成功登录一个复制品到处放出 IP
         await replica_b.reset(ip)
         assert await replica_a.check(ip, policy=_policy(5, 300.0), now=T0 + 3) == 0.0
     finally:
@@ -515,8 +515,8 @@ async def test_failure_committing_after_a_reset_counts_as_a_fresh_first_failure(
         replica_a, replica_b = _sql_store(engine_a), _sql_store(engine_b)
         ip = "198.51.100.9"
         await _lock(replica_a, ip, max_attempts=5, lockout_seconds=300.0, now=T0)
-        await replica_a.reset(ip)  # successful login on replica A
-        record = await replica_b.record_failure(ip, max_attempts=5, lockout_seconds=300.0, now=T0 + 1.0)  # peer's wrong password lands after
+        await replica_a.reset(ip)  # 成功登录复制品 A
+        record = await replica_b.record_failure(ip, max_attempts=5, lockout_seconds=300.0, now=T0 + 1.0)  # 等对等者在密码后错误降落
         assert record == LoginThrottleRecord(fail_count=1, locked_at=0.0, lock_duration=0.0)
         assert await replica_a.get(ip) == record
         assert await replica_a.check(ip, policy=_policy(5, 300.0), now=T0 + 2.0) == 0.0
@@ -536,7 +536,7 @@ async def test_two_memory_stores_do_not_share_the_lock():
     assert await replica_b.get(ip) is None
 
 
-# ── sweep versus a concurrent lock extension ─────────────────────────────────
+# 扫描对并锁扩展名
 
 
 def _outer_where_without_candidate_subquery(sql: str) -> str:
@@ -564,14 +564,14 @@ async def test_sweep_delete_repeats_the_expiry_predicate_on_the_deleted_row(dial
     """
     sql = str(SqlLoginThrottleStore.sweep_statement(T0).compile(dialect=dialect))
     assert sql.startswith("DELETE FROM login_throttle")
-    assert "LIMIT" in sql  # bounded candidate selection is kept
+    assert "LIMIT" in sql  # 保留有限制的候选人甄选
     outer = _outer_where_without_candidate_subquery(sql)
     assert "login_throttle.ip IN" in outer
     assert "login_throttle.locked_at IS NOT NULL" in outer
     assert "login_throttle.locked_at + login_throttle.lock_duration_seconds <=" in outer
     assert "login_throttle.locked_at IS NULL" in outer
     assert "login_throttle.updated_at <=" in outer
-    # The row being recorded is excluded on the target too, not only among the candidates.
+    # 记录的行次也不在目标上，不仅在候选人中。
     with_keep = str(SqlLoginThrottleStore.sweep_statement(T0, keep="203.0.113.1").compile(dialect=dialect))
     assert "login_throttle.ip !=" in _outer_where_without_candidate_subquery(with_keep)
 
@@ -611,14 +611,14 @@ async def test_postgres_sweep_keeps_a_lock_extended_by_a_concurrent_check():
         session_factory_a = async_sessionmaker(engine_a, expire_on_commit=False)
         replica_a, replica_b = _sql_store(engine_a), _sql_store(engine_b)
         ip = "198.51.100.42"
-        await _lock(replica_a, ip, lockout_seconds=1.0, now=T0)  # sentence ends at T0 + 1
+        await _lock(replica_a, ip, lockout_seconds=1.0, now=T0)  # 句子结束于 T0 +1
 
         async with session_factory_a() as extending:
-            # Replica A at T0 + 0.5 under lockout_seconds=60: the lock is still
-            # active, so check() commits the longer sentence — held open here.
+            # 复制A在 T0 +0.5下 lockout_seconds
+            # =60:锁仍然活，所以检查()执行更长的句子——在这里开。
             await extending.execute(sa.update(LoginThrottleRow).where(LoginThrottleRow.ip == ip).values(lock_duration_seconds=60.0, updated_at=datetime.fromtimestamp(T0 + 0.5, UTC)))
-            # Replica B at T0 + 2: an unrelated failure sweeps; its snapshot sees
-            # the IP as expired and the DELETE blocks on A's row lock.
+            # 复制B at T0 + 2: 一次无关的失败扫射。它的
+            # 快照认为 IP 已过期，而A行锁上的 DELETE 块。
             sweeping = asyncio.create_task(replica_b.record_failure("203.0.113.5", max_attempts=5, lockout_seconds=60.0, now=T0 + 2.0))
             await _wait_until_a_session_waits_on_a_lock(engine_a)
             await extending.commit()
@@ -626,7 +626,7 @@ async def test_postgres_sweep_keeps_a_lock_extended_by_a_concurrent_check():
 
         assert await replica_a.get(ip) == LoginThrottleRecord(fail_count=2, locked_at=T0, lock_duration=60.0)
         assert await replica_b.check(ip, policy=_policy(2, 60.0), now=T0 + 2.0) == pytest.approx(58.0)
-        assert (await replica_b.get("203.0.113.5")).fail_count == 1  # the sweeping failure was still counted
+        assert (await replica_b.get("203.0.113.5")).fail_count == 1  # 仍然计算了大失败
     finally:
         async with engine_a.begin() as conn:
             await conn.execute(sa.text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
@@ -634,7 +634,7 @@ async def test_postgres_sweep_keeps_a_lock_extended_by_a_concurrent_check():
             await engine.dispose()
 
 
-# ── check(): compare-and-set misses between the snapshot read and the write ──
+# QQ 检查( ): 读取快照和写出快照之间的比较和设置缺失 QQ
 
 
 class _RacingSession:
@@ -706,8 +706,8 @@ async def test_check_recommits_a_raised_duration_after_a_concurrent_increment(tm
         policy = _CountingPolicy(5, 60.0)
         assert await replica_a.check(ip, policy=policy, now=T0 + 0.5) == pytest.approx(59.5)
         assert state["fired"] == 1
-        assert policy.calls == 1  # resolved once, even though the compare-and-set retried
-        assert await replica_b.get(ip) == LoginThrottleRecord(fail_count=6, locked_at=T0, lock_duration=60.0)  # increment kept, extension committed
+        assert policy.calls == 1  # 一次解决，即使比较和设置重新测试
+        assert await replica_b.get(ip) == LoginThrottleRecord(fail_count=6, locked_at=T0, lock_duration=60.0)  # 增量保留，承诺延长
         assert await replica_b.check(ip, policy=_policy(5, 60.0), now=T0 + 2.0) == pytest.approx(58.0)
     finally:
         await engine_a.dispose()
@@ -728,8 +728,8 @@ async def test_check_recommits_a_lowered_duration_after_a_concurrent_increment(t
         replica_a, state = _racing_store(engine_a, peer_failure)
         assert await replica_a.check(ip, policy=_policy(5, 10.0), now=T0 + 6.0) == pytest.approx(4.0)
         assert state["fired"] == 1
-        assert await replica_b.get(ip) == LoginThrottleRecord(fail_count=6, locked_at=T0, lock_duration=10.0)  # the decrease is committed
-        assert await replica_b.check(ip, policy=_policy(5, 30.0), now=T0 + 12.0) == 0.0  # 10s sentence served; not resurrected
+        assert await replica_b.get(ip) == LoginThrottleRecord(fail_count=6, locked_at=T0, lock_duration=10.0)  # 已承诺减少
+        assert await replica_b.check(ip, policy=_policy(5, 30.0), now=T0 + 12.0) == 0.0  # 10s 刑期已执行。未恢复
     finally:
         await engine_a.dispose()
         await engine_b.dispose()
@@ -747,7 +747,7 @@ async def test_check_releases_early_on_the_fresh_row_after_a_concurrent_incremen
             await replica_b.record_failure(ip, max_attempts=5, lockout_seconds=60.0, now=T0 + 20.0)
 
         replica_a, state = _racing_store(engine_a, peer_failure)
-        # Lowered to 10s and 20s have passed: release early — on the row as it is now.
+        # 降为10分和20分已经过去:提前释放——照现在的排行。
         assert await replica_a.check(ip, policy=_policy(5, 10.0), now=T0 + 20.0) == 0.0
         assert state["fired"] == 1
         assert await replica_b.get(ip) is None
@@ -796,10 +796,10 @@ async def test_check_fails_closed_when_the_compare_and_set_keeps_missing(tmp_pat
         replica_a, state = _racing_store(engine_a, peer_failure, every_time=True)
         with caplog.at_level(logging.DEBUG, logger="deerflow.persistence.login_throttle.sql"):
             remaining = await replica_a.check(ip, policy=_policy(5, 60.0), now=T0 + 0.5)
-        assert remaining == pytest.approx(59.5)  # locked snapshot under the live 60s policy: fail closed
-        # One probe read before the policy is resolved, then one read per compare-and-set attempt.
+        assert remaining == pytest.approx(59.5)  # 现场60s策略下锁定快照:失败时拒绝访问一次在
+        # 策略解决前读取，然后每次比较和设定尝试读取一次。
         assert state["fired"] == 1 + CHECK_CAS_ATTEMPTS
-        # Nothing was committed by the losing checks; every peer increment survived.
+        # 损失的支票没有造成任何损失。每一次同行增量都活了下来。
         assert await replica_b.get(ip) == LoginThrottleRecord(fail_count=5 + 1 + CHECK_CAS_ATTEMPTS, locked_at=T0, lock_duration=1.0)
         assert any("compare-and-set" in r.message for r in caplog.records if r.levelno == logging.DEBUG)
     finally:

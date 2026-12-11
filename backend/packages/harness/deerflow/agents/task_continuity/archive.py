@@ -55,14 +55,14 @@ def records(messages, cap: int = 16000) -> list[dict]:
     for message in messages:
         if not isinstance(message, (HumanMessage, AIMessage, ToolMessage)):
             continue
-        # Framework injections are data for the current call, not source history.
+        # 框架注入是当前呼叫的数据，不是源历史。
         hidden_injection = message.additional_kwargs.get("hide_from_ui") and not (isinstance(message, HumanMessage) and read_human_input_response(message.additional_kwargs) is not None)
         if hidden_injection or any(message.additional_kwargs.get(key) for key in ("deerflow_content_kind", "dynamic_context_reminder")) or (message.name or "").startswith("__"):
             continue
         content = message.content
-        # Mixed LangChain content may contain plain strings. Filter typed blocks
-        # before normalization so a reasoning/image/unknown block's text field
-        # cannot enter the archive through the broader shared text extractor.
+        # 混合 LangChain 内容可能包含平面字符串。
+        # 过滤键在恢复正常前键入块，所以一个推理/图像/未知
+        # 块的文本字段不能通过更广泛的共享文本提取器输入归档。
         if isinstance(content, list):
             content = [block for block in content if isinstance(block, str) or (isinstance(block, dict) and block.get("type") == "text")]
         text = message_content_to_text(content)
@@ -121,8 +121,8 @@ def _search_excerpt(text: str, keywords: list[str], *, substring: bool) -> dict:
                     break
                 if not substring:
                     break
-                # A later occurrence can have a shorter original span even
-                # though it casefolds to the same term. Preserve overlaps.
+                # 后一事件即使案件倍数到同一术
+                # 语，也可能有更短的原发时间。
                 left = folded.find(term, left + 1)
                 right = left + len(term)
         hits = fitting_hits
@@ -152,12 +152,12 @@ def capture(state: dict, runtime, messages, config) -> dict:
         batch = digest([owner, sources])
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with closing(sqlite3.connect(path, timeout=5)) as db, db:
-            db.execute("PRAGMA max_page_count=32768")  # 128 MiB at SQLite's default page size.
+            db.execute("PRAGMA max_page_count=32768")  # 128 MiB at SQLite 's 默认的页面大小。
             db.execute("CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, created INTEGER)")
             db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS sources USING fts5(batch UNINDEXED, id UNINDEXED, payload UNINDEXED, words)")
-            # Lock before selecting victims, so concurrent captures cannot plan
-            # against stale retention state. Rollback restores evicted rows if
-            # the replacement still cannot fit within SQLite's page ceiling.
+            # 在选择受害者之前锁定， 因此同时捕获无法针对 stale
+            # retent 状态进行规划。 如果替换仍无法在
+            # SQLite 的页上限内进行， 则回滚还原被拆卸的行。
             db.execute("BEGIN IMMEDIATE")
             exists = db.execute("SELECT 1 FROM batches WHERE id=?", (batch,)).fetchone()
             created = db.execute("SELECT COALESCE(MAX(created) + 1, 1) FROM batches").fetchone()[0]
@@ -176,7 +176,7 @@ def capture(state: dict, runtime, messages, config) -> dict:
 
 
 async def acapture(*args) -> dict:
-    # Drain a started filesystem write before cancellation can release thread resources.
+    # 在取消前先排出一个已启动的文件系统写入会话资源。
     task = asyncio.create_task(run_file_io(capture, *args))
     try:
         return await asyncio.shield(task)
@@ -221,7 +221,7 @@ def lookup(state: dict, runtime, *, query: str | None = None, source_id: str | N
                     row = json.loads(payload)
                     found[row["id"]] = row
                 if excerpts and query is not None and found:
-                    # A source may be archived at different lengths; select its first stored version, as history_read does.
+                    # 源可能以不同的长度存档。选择其第一个存储的版本，如 history_read.
                     ids = list(found)
                     id_placeholders = ",".join("?" for _ in ids)
                     canonical = {}
@@ -246,7 +246,7 @@ def lookup(state: dict, runtime, *, query: str | None = None, source_id: str | N
     if excerpts and query is not None:
         excerpts_result = []
         for row in results:
-            # Active text takes precedence when reading by ID, even if only archived FTS matched the source.
+            # 活性文本在读取到 ID 时优先，即使只存档 FTS 与源相匹配。
             row = dict(active_by_id.get(row["id"], row))
             row.update(_search_excerpt(row.pop("text"), keywords, substring=row["id"] in active_by_id))
             excerpts_result.append(row)

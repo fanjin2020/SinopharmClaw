@@ -166,7 +166,7 @@ def test_grep_tool_truncates_results(tmp_path, monkeypatch) -> None:
     (workspace / "main.py").write_text("TODO one\nTODO two\nTODO three\n", encoding="utf-8")
 
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
-    # Prevent config.yaml tool config from overriding the caller-supplied max_results=2.
+    # 防止 config.yaml 工具配置凌驾于呼叫器提供 max_results =2.
     monkeypatch.setattr("deerflow.sandbox.tools.get_app_config", lambda: SimpleNamespace(get_tool_config=lambda name: None))
 
     result = grep_tool.func(
@@ -213,7 +213,7 @@ def test_grep_tool_literal_mode(tmp_path, monkeypatch) -> None:
 
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox(id="local"))
 
-    # literal=True should treat (a+b) as a plain string, not a regex group
+    # 升= True 应将(a+b) 当作平整的字符串，而不是正则克克星组
     result = grep_tool.func(
         runtime=runtime,
         description="literal search",
@@ -271,7 +271,7 @@ def test_aio_sandbox_glob_include_dirs_filters_nested_ignored(monkeypatch) -> No
                 files=[
                     SimpleNamespace(name="src", path="/mnt/workspace/src"),
                     SimpleNamespace(name="node_modules", path="/mnt/workspace/node_modules"),
-                    # child of node_modules — should be filtered via should_ignore_path
+                    # 儿童为 node_modules ——应经过 should_ignore_path 过滤。
                     SimpleNamespace(name="lib", path="/mnt/workspace/node_modules/lib"),
                 ]
             )
@@ -346,11 +346,11 @@ def _filtered_tail_entries(*, second_eligible: bool):
     entries = [
         SimpleNamespace(name="a.py", path="/mnt/workspace/a.py"),
         SimpleNamespace(name="b.py", path="/mnt/workspace/b.py"),
-        # ignored directory
+        # 忽略目录
         SimpleNamespace(name="lib.py", path="/mnt/workspace/node_modules/lib.py"),
-        # outside the search root
+        # 搜索根外侧
         SimpleNamespace(name="c.py", path="/mnt/elsewhere/c.py"),
-        # inside the root but not matched by the pattern
+        # 根内，但不匹配图案
         SimpleNamespace(name="notes.txt", path="/mnt/workspace/notes.txt"),
     ]
     if second_eligible:
@@ -720,7 +720,7 @@ def test_aio_sandbox_grep_reports_a_dropped_match_as_truncated(monkeypatch) -> N
 
 
 # ---------------------------------------------------------------------------
-# ls_tool — path masking
+# ls_tool -道口遮挡。
 # ---------------------------------------------------------------------------
 
 
@@ -739,9 +739,9 @@ def test_ls_tool_masks_user_data_host_paths(tmp_path, monkeypatch) -> None:
         path="/mnt/user-data/workspace",
     )
 
-    # Virtual paths must be present
+    # 虚拟路径必须存在
     assert "/mnt/user-data/workspace" in result
-    # Host paths must NOT leak
+    # 主机路径必须 NOT 出泄
     assert str(workspace) not in result
     assert str(tmp_path) not in result
 
@@ -767,9 +767,9 @@ def test_ls_tool_masks_skills_host_paths(tmp_path, monkeypatch) -> None:
         path="/mnt/skills",
     )
 
-    # Virtual paths must be present
+    # 虚拟路径必须存在
     assert "/mnt/skills" in result
-    # Host paths must NOT leak
+    # 主机路径必须 NOT 出泄
     assert str(skills_dir) not in result
     assert str(tmp_path) not in result
 
@@ -802,9 +802,9 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
     """
     from deerflow.runtime.user_context import reset_current_user, set_current_user
 
-    # Create two user-specific custom skill directories:
-    # - user-abc: has a skill "my-skill"
-    # - default: empty (the fallback when contextvar is unset)
+    # 创建两个用户自定义技能目录 :
+    # - 用户-abc:具有“我的技能”技能
+    # - 默认: 空 (当上下文var 被取消时的回退)
     base_dir = tmp_path / ".deer-flow"
     user_abc_custom = base_dir / "users" / "user-abc" / "skills" / "custom"
     user_abc_custom.mkdir(parents=True)
@@ -812,10 +812,10 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
     (user_abc_custom / "my-skill" / "SKILL.md").write_text("# My Skill\n", encoding="utf-8")
 
     default_custom = base_dir / "users" / "default" / "skills" / "custom"
-    default_custom.mkdir(parents=True)  # exists but empty
+    default_custom.mkdir(parents=True)  # 已存在但为空
 
-    # Create a sandbox with PathMappings that use user-abc's directory
-    # (simulating a sandbox acquired for user-abc)
+    # 使用用户bc的目录(模拟为用户bc获得的 a
+    # 沙箱) 创建 a沙箱和 PathMappings
     sandbox = LocalSandbox(
         id="local:user-abc:thread-1",
         path_mappings=[
@@ -824,10 +824,10 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
     )
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
 
-    # Listing a category root descends into the skills below it, so the
-    # disabled-skill gate now resolves each one's enabled state. That lookup
-    # needs app config; without it the gate fails closed (see PR #3889) and the
-    # listing would be empty for a reason unrelated to what this test asserts.
+    # 列出一个分类根会降入下面的技能， 因此现在禁用
+    # 技能门解决了每个人的启用状态。 搜索需要应用配
+    # 置。 没有它， 门会关闭( 见 PR #3889)
+    # , 并且列表会空出与测试所声称的无关的原因。
     skills_root = tmp_path / "skills"
     (skills_root / "custom").mkdir(parents=True)
     app_config = SimpleNamespace(
@@ -839,10 +839,10 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
         skill_evolution=SimpleNamespace(enabled=False),
     )
 
-    # Leave contextvar unset → get_effective_user_id() returns "default"
-    # Before the fix, _resolve_skills_path would resolve to default_custom (empty)
-    # After the fix, the sandbox PathMapping resolves to user-abc_custom (has my-skill)
-    token = set_current_user(SimpleNamespace(id="default"))  # contextvar says "default"
+    # 留上下文未设定 ~ get_effective_user_id(d) 在固定之前返回“默认”,
+    # _resolve_skills_path 将决心 default_custom (空地)
+    # 修补后， 沙箱 PathMapping 决定使用 -abc_custom (有我的技能)
+    token = set_current_user(SimpleNamespace(id="default"))  # 上下文var 说"默认"
     try:
         with patch("deerflow.config.paths.get_paths", return_value=Paths(base_dir=base_dir)):
             with patch("deerflow.config.get_app_config", return_value=app_config):
@@ -852,9 +852,9 @@ def test_ls_tool_skills_path_uses_sandbox_mapping_user_id_not_contextvar(tmp_pat
                     path="/mnt/skills/custom",
                 )
 
-        # Must show user-abc's skill (sandbox mapping), NOT default's empty dir (contextvar)
+        # 显示用户- abc 的技巧沙箱， NOT 默认为空 dir( contextvar)
         assert "my-skill" in result
-        assert str(user_abc_custom) not in result  # host paths must not leak
+        assert str(user_abc_custom) not in result  # 主机路径不能漏出
     finally:
         reset_current_user(token)
 
@@ -896,7 +896,7 @@ def test_ls_tool_lists_user_data_root(tmp_path, monkeypatch, path) -> None:
         assert f"/mnt/user-data/{name}" in result
     assert "/mnt/user-data/uploads/report.txt" in result
     assert "/mnt/user-data/workspace/src" in result
-    # Two levels from the root, like any other ls.
+    # 根部的两层，就像其他的一样
     assert "deep.py" not in result
     assert ".upload-active.part" not in result
     assert str(tmp_path) not in result
@@ -1015,7 +1015,7 @@ def test_glob_tool_does_not_surface_disabled_skill_from_ancestor_root(tmp_path, 
     )
 
     assert "secret-skill" not in result
-    # ...while the enabled sibling is still returned.
+    # ...而那能用的弟弟们却还在返回
     assert "/mnt/skills/public/open-skill/SKILL.md" in result
 
 
@@ -1033,7 +1033,7 @@ def test_grep_tool_does_not_surface_disabled_skill_content_from_ancestor_root(tm
 
     assert "SECRET_PROCEDURE = step-1-step-2" not in result
     assert "secret-skill" not in result
-    # ...while the enabled sibling still matches.
+    # ...而允许的弟弟们仍然匹配。
     assert "PUBLIC_PROCEDURE = hello" in result
 
 
@@ -1049,7 +1049,7 @@ def test_ls_tool_does_not_surface_disabled_skill_from_category_root(tmp_path, mo
     )
 
     assert "secret-skill" not in result
-    # ...while the enabled sibling is still listed.
+    # ...而允许的兄弟姐妹仍然被列出。
     assert "open-skill" in result
 
 
@@ -1082,11 +1082,11 @@ def test_extract_skill_name_treats_category_dir_with_trailing_slash_as_root() ->
     """
     from deerflow.sandbox.tools import _extract_skill_name_from_skills_path as extract
 
-    # Changed direction: trailing-slash category roots used to yield "".
+    # 改变方向:后行-斜线类根用于出".
     assert extract("/mnt/skills/public/") is None
     assert extract("/mnt/skills/custom/") is None
     assert extract("/mnt/skills/legacy/") is None
-    # Unchanged directions: real skills still resolve, with or without the slash.
+    # 不变方向:真正的技能仍然有决心，无论是否有斜线。
     assert extract("/mnt/skills/public") is None
     assert extract("/mnt/skills/public/bootstrap") == "bootstrap"
     assert extract("/mnt/skills/public/bootstrap/") == "bootstrap"
@@ -1134,8 +1134,8 @@ def _make_custom_skills_sandbox(tmp_path, monkeypatch, *, user_id: str, disabled
         path_mappings=[PathMapping(container_path="/mnt/skills/custom", local_path=str(user_custom), read_only=True)],
     )
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: sandbox)
-    # The storage cache is keyed by user id, not by base_dir: a cached instance
-    # from another test would read the wrong _skill_states.json.
+    # 存储缓存由用户 id 键入， 而不是 base_dir: 从另一
+    # 个测试中缓存的实例会读出错误_skill_states.json。
     reset_skill_storage()
     monkeypatch.setattr("deerflow.sandbox.tools.resolve_runtime_user_id", lambda runtime: user_id)
     return base_dir, app_config
@@ -1163,7 +1163,7 @@ def test_grep_tool_does_not_surface_disabled_custom_skill(tmp_path, monkeypatch)
 
     assert "SECRET_PROCEDURE = step-1-step-2" not in result
     assert "secret-custom" not in result
-    # ...while the enabled sibling still matches.
+    # ...而允许的弟弟们仍然匹配。
     assert "PUBLIC_PROCEDURE = hello" in result
 
 

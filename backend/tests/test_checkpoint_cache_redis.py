@@ -114,14 +114,14 @@ def _make_cache(
 
 
 def _entry(i: int) -> dict:
-    # Real message-like payloads to prove serde fidelity beyond plain dicts.
+    # 真正的信息类有效载荷证明忠诚度超越了普通的地道
     from langchain_core.messages import AIMessage
 
     return {"writes": [("task-1", "messages", AIMessage(content=f"m{i}", id=f"ai-{i}"))], "seed": [AIMessage(content="s", id="ai-s")]}
 
 
-# AppConfig requires the sandbox section (no default); the rest of the config
-# is optional. Mirrors test_checkpoint_mode.py's construction pattern.
+# AppConfig 需要沙箱节(没有默认);其余的配置是可选的。
+# Mirrors test_checkpoint_mode.py 的构造模式。
 def _app_config(database: dict) -> AppConfig:
     return AppConfig.model_validate(
         {
@@ -168,7 +168,7 @@ async def test_redis_outage_skips_write(monkeypatch: pytest.MonkeyPatch, caplog:
     fake = _FailingRedis()
     cache = _make_cache(monkeypatch, fake)
     with caplog.at_level("WARNING"):
-        await cache.aset_many({"k1": _entry(1)})  # must not raise
+        await cache.aset_many({"k1": _entry(1)})  # 不得举起
     assert fake.store == {}
     assert "write failed" in caplog.text
 
@@ -210,7 +210,7 @@ async def test_zero_ttl_disables_expiry_explicitly(monkeypatch: pytest.MonkeyPat
     cache = _make_cache(monkeypatch, fake, ttl_seconds=0)
     await cache.aset_many({"k1": _entry(1)})
     assert cache._ttl is None
-    assert fake.ttls["k1"] is None  # SET without EX: redis maxmemory policy only
+    assert fake.ttls["k1"] is None  # SET 不含 EX:仅重排最大政策
 
 
 @pytest.mark.anyio
@@ -222,7 +222,7 @@ async def test_adelete_thread_purges_matching_keys_only(monkeypatch: pytest.Monk
         {
             f"{prefix}:t1:aaa": _entry(1),
             f"{prefix}:t1:bbb": _entry(2),
-            f"{prefix}:t10:ccc": _entry(3),  # 't1' stem must not over-match 't10'
+            f"{prefix}:t10:ccc": _entry(3),  # 词干 't1' 的匹配范围应排除 't10'
             f"{prefix}:t2:ddd": _entry(4),
         }
     )
@@ -230,7 +230,7 @@ async def test_adelete_thread_purges_matching_keys_only(monkeypatch: pytest.Monk
     await cache.adelete_thread(prefix, "t1")
 
     assert sorted(fake.store) == [f"{prefix}:t10:ccc", f"{prefix}:t2:ddd"]
-    assert fake.unlinked  # UNLINK, not DEL: non-blocking on big histories
+    assert fake.unlinked  # UNLINK,不是 DEL:没有封杀大历史。
 
 
 @pytest.mark.anyio
@@ -238,7 +238,7 @@ async def test_adelete_thread_outage_degrades_without_raising(monkeypatch: pytes
     fake = _FailingRedis()
     cache = _make_cache(monkeypatch, fake)
     with caplog.at_level("WARNING"):
-        await cache.adelete_thread("p", "t1")  # must not raise
+        await cache.adelete_thread("p", "t1")  # 不得举起
     assert "thread purge failed" in caplog.text
 
 
@@ -289,7 +289,7 @@ def test_db_hash_unparseable_url_falls_back_to_raw():
     from deerflow.config.database_config import DatabaseConfig
 
     cfg = DatabaseConfig.model_validate({"backend": "postgres", "postgres_url": "not-a-url"})
-    assert len(checkpoint_cache_db_hash(cfg)) == 12  # stable, never raises
+    assert len(checkpoint_cache_db_hash(cfg)) == 12  # 稳定，不升起
 
 
 def test_key_prefix_override_wins():

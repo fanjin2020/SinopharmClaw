@@ -155,16 +155,16 @@ async def test_sequential_run_composes_without_inner_walks() -> None:
     final = await accessor.aget(config)
     assert _digest(final.values) == _expected_final_digest()
 
-    # Cold pass: materialize every checkpoint in the thread.
+    # 冷通:在会话中实现每检查点。
     cold = await accessor.ahistory(config)
     cold_walks = inner.history_walks
 
-    # Warm pass: identical reads must be served entirely from the cache.
+    # 发暖通关:必须完全从缓存处送达同文读取。
     warm = await accessor.ahistory(config)
     assert inner.history_walks == cold_walks, "warm re-read triggered an inner walk"
     assert _history_digests(warm) == _history_digests(cold)
 
-    # Differential oracle: same run through the raw saver.
+    # 使用原始保存器运行相同任务，作为差分校验的基准。
     oracle_inner, oracle_graph, oracle_accessor = _make_oracle_stack()
     oracle_config = _config()
     await oracle_graph.ainvoke(_input(), oracle_config)
@@ -237,12 +237,12 @@ async def test_branch_divergence_no_cross_contamination() -> None:
     config = _config()
     by_next = await _run_branch_scenario(graph, accessor, config, fork_next="step2", as_node="step2", branch_id="branch")
 
-    # Oracle: identical branch scenario on the raw saver.
+    # 甲骨文:生储物上相同的分支情景。
     oracle_inner, oracle_graph, oracle_accessor = _make_oracle_stack()
     oracle_config = _config()
     oracle_by_next = await _run_branch_scenario(oracle_graph, oracle_accessor, oracle_config, fork_next="step2", as_node="step2", branch_id="branch")
 
-    # Branch head = thread's latest checkpoint after the forked resume.
+    # 分行头=会话后起事的"叉"回回后起事的"最晚"检查点。
     branch_head = await accessor.aget(config)
     oracle_branch_head = await oracle_accessor.aget(oracle_config)
     expected_branch = [
@@ -256,8 +256,8 @@ async def test_branch_divergence_no_cross_contamination() -> None:
     assert _digest(branch_head.values) == expected_branch
     assert _digest(branch_head.values) == _digest(oracle_branch_head.values)
 
-    # The original chain still materializes its own un-branched history: the
-    # snapshot head and a non-snapshot mid checkpoint (cache-exercising read).
+    # 原连锁仍然实现自己的无分枝历史:快照头和一分非斯诺普肖
+    # 特中段检查点(cache-exercing read.
     for next_key, expected_len in [((), 6), (("step4",), 5)]:
         reread_original = await accessor.aget(by_next[next_key].config)
         oracle_reread_original = await oracle_accessor.aget(oracle_by_next[next_key].config)
@@ -302,8 +302,8 @@ async def test_interrupt_resume_appended_head_writes() -> None:
     assert _digest(final.values) == expected
     assert _digest(final.values) == _digest(oracle_final.values)
 
-    # Every checkpoint along the resumed thread matches the oracle, including
-    # the interrupted head whose pending writes grew at resume time.
+    # 恢复的会话一带每检查点个都与神谕相匹配，包括
+    # 中断的头部，其待决的书写在恢复的时段会增长。
     history = await accessor.ahistory(config)
     oracle_history = await oracle_accessor.ahistory(oracle_config)
     assert _history_digests(history) == _history_digests(oracle_history)
@@ -341,7 +341,7 @@ async def test_rollback_supersede_does_not_pollute() -> None:
     oracle_config = _config()
     oracle_by_next = await _run_branch_scenario(oracle_graph, oracle_accessor, oracle_config, fork_next="step0", as_node="step0", branch_id="rollback")
 
-    # New head equals the reference run's new head.
+    # 新头等于引用跑跑的新头。
     new_head = await accessor.aget(config)
     oracle_new_head = await oracle_accessor.aget(oracle_config)
     expected_new_head = [
@@ -355,9 +355,9 @@ async def test_rollback_supersede_does_not_pollute() -> None:
     assert _digest(new_head.values) == expected_new_head
     assert _digest(new_head.values) == _digest(oracle_new_head.values)
 
-    # Re-reading ORIGINAL chain checkpoints (pinned by checkpoint_id) returns
-    # their own original histories - their cached entries predate the fork and
-    # must be untouched by the superseding branch.
+    # 重读 ORIGINAL 链检查点(由 checkpoint_id
+    # 所支撑) 返回自己的原始历史 - 它们的缓存
+    # 条目在叉出之前就已经存在了，必须被被接通的分支所未受。
     for next_key, expected_len in [((), 6), (("step4",), 5), (("step2",), 3)]:
         reread = await accessor.aget(by_next[next_key].config)
         oracle_reread = await oracle_accessor.aget(oracle_by_next[next_key].config)
@@ -442,8 +442,8 @@ async def test_full_to_delta_migration_under_cache_states(cache_state: str) -> N
     assert history == oracle_history
 
     if cache_state == "warm":
-        # A second identical pass over the SAME saver must be served from the
-        # populated cache: same digests, no extra inner history walks.
+        # 另一段相同的传出 SAME 保存器必须从人口
+        # 密集的缓存中送达:同样的文摘，不增加内史行走。
         accessor = CheckpointStateAccessor.bind(_build_noop_graph(saver, _state_schema()), saver, mode="delta")
         walks_before = inner.history_walks
         assert _digest((await accessor.aget(config)).values) == replayed

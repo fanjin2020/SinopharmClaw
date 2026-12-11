@@ -34,11 +34,11 @@ except ImportError:  # pragma: no cover - exercised via the tokenizer fallback
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9_]+|[\u3400-\u4dbf\u4e00-\u9fff]+")
 
-#: A token pair overlaps when the tokens are equal or one is a prefix of the
-#: other (minimum 4 characters so short words do not over-match).
+#:当符等值时一对符相重叠，或者一个是: : 其它符
+#相重叠 (最小为4个字符如此短的单词不会相重叠).
 _PREFIX_MATCH_MIN_CHARS = 4
 
-#: Shared bound for lexical ranking and near-duplicate similarity.
+#: 共享约束以进行词汇排名和近相重复的类似性。
 _SIMILARITY_TOKEN_BUDGET = 128
 _TEXT_CHAR_BUDGET = 4096
 
@@ -61,8 +61,8 @@ def tokenize(text: str) -> list[str]:
         return []
     lowered = text[:_TEXT_CHAR_BUDGET].strip().lower()
     if _jieba_available:
-        # jieba emits punctuation as standalone tokens; drop them like the
-        # fallback does so they neither count as matches nor eat the budget.
+        # jieba 发出出点缀作为独立的符号。 把它们像
+        # 回退一样放下， 这样他们既不算匹配，也不吃预算。
         tokens = (token for token in jieba.cut(lowered) if any(char.isalnum() for char in token))
         return list(islice(tokens, _SIMILARITY_TOKEN_BUDGET))
 
@@ -131,16 +131,16 @@ def _lexical_relevance(query_text: str, query_tokens: list[str], content: str, *
     for content_token in content_set:
         if len(content_token) >= _PREFIX_MATCH_MIN_CHARS:
             prefix_buckets.setdefault(content_token[:_PREFIX_MATCH_MIN_CHARS], []).append(content_token)
-    # Each distinct query token contributes its squared IDF at most once.
-    # Compare the matched-query norm to the complete-query norm: repetition
-    # cannot replace missing terms, and the result needs no clipping. The
-    # norm ratio keeps useful partial matches competitive in confidence blends.
+    # 每个不同的查询符最多贡献了一次平方 IDF.
+    # 将匹配的克热规范与完全克热规范相比较:重
+    # 复不能取代缺失的术语，结果不需要剪接。
+    # 规范比例在置信混合中保持有用的部分匹配。
     matched_weight = total_weight = 1.0 if containment else 0.0
     for token in dict.fromkeys(query_tokens):
         weight = weights.get(token, 1.0) ** 2
         total_weight += weight
-        # Sharing four characters only narrows the candidate set. Count a
-        # match only when one complete token is a prefix of the other.
+        # 共享四个字符只缩小候选集的大小。只有当一个完
+        # 整的符号是另一个符号的前缀时，才算出匹配值。
         if token in content_set or (len(token) >= _PREFIX_MATCH_MIN_CHARS and any(token.startswith(candidate) or candidate.startswith(token) for candidate in prefix_buckets.get(token[:_PREFIX_MATCH_MIN_CHARS], ()))):
             matched_weight += weight
     return math.sqrt(matched_weight / total_weight) if total_weight > 0.0 else 0.0

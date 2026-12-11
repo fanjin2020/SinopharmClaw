@@ -53,10 +53,10 @@ def test_values_declare_both_lark_cli_image_keys_as_empty() -> None:
 
 def test_default_chart_omits_both_lark_cli_image_env_vars() -> None:
     env = _provisioner_env(_render_chart())
-    # The provisioner keys off ``bool(env)``, so the chart must omit the variable
-    # rather than inject an empty string: an empty value would still be "off",
-    # but only absence keeps the rendered Pod byte-identical to a chart that
-    # never knew about lark-cli.
+    # 提供方键关闭 ``bool(env)``,因此
+    # 图表必须省略变量而不是注入空字符串:空值仍然会"
+    # 关闭",但只有缺位时才将已渲染的Pod字节-同
+    # 位素保留在从未知道"lark-cli"的图表上。
     for name in LARK_CLI_ENV_VARS:
         assert name not in env
 

@@ -49,8 +49,8 @@ def _publish_text(target: Path, text: str) -> None:
         temporary.replace(target)
     finally:
         if temporary is not None:
-            # The publish outcome is already decided; a temp we cannot discard
-            # must not replace it with the cleanup error.
+            # 公布结果已经决定。我们不能放弃
+            # 的暂时性决不能被清理错误所取代。
             cleanup_failed_atomic_write(temporary)
 
 
@@ -69,13 +69,13 @@ def setup_agent(
         skills: Optional list of skill names this agent should use. None means use all enabled skills, empty list means no skills.
     """
 
-    # Reject empty / whitespace-only soul before touching the filesystem.
-    # Without this guard the tool would happily persist an empty SOUL.md and
-    # still report success, which caused the frontend to enter the "agent
-    # created" state for an unusable agent (issue #3549). Failing loud lets
-    # the model retry instead of silently producing a broken artifact and,
-    # together with the upstream agent_name fix, prevents the global default
-    # SOUL.md from being overwritten with empty content.
+    # 在触摸文件系统之前拒绝空/ 仅白空的灵魂。
+    # 如果没有这个守卫，这个工具将快乐地坚持一个空 SOUL.md,
+    # 并且仍然报告成功，这导致前端进入了"智能体所创建
+    # 的"状态，以表示无法使用智能体 (issue #3549
+    # ). 失败让模型重试而不是默地生产出被破坏的产物，并
+    # 连同上游 agent_name 一起解决了全球默认问题。
+    # SOUL.md 由被以空内容覆盖而来。
     if not soul or not soul.strip():
         return Command(
             update={
@@ -93,17 +93,17 @@ def setup_agent(
     try:
         agent_name = validate_agent_name(agent_name)
         if agent_name:
-            # Custom agents are persisted under the current user's bucket (via
-            # the configured store — file or db) so different users, and
-            # different nodes, resolve the same agent. setup is idempotent, so
-            # this is an upsert.
+            # 自定义智能体在目前用户的桶下(通过配
+            # 置的商店——文件或db)被坚持，因此
+            # 用户不同，不同的节点，解析相同的智能
+            # 体。 设置是幂等，所以这是一个上调。
             user_id = resolve_runtime_user_id(runtime)
             config_data: dict = {"name": agent_name}
             store = get_agent_store()
             try:
                 existing = store.get(agent_name, user_id=user_id)
             except FileNotFoundError:
-                pass  # First bootstrap has no user-authored label to preserve.
+                pass  # 第一个靴子没有用户授权的标签可以保存。
             else:
                 if existing.knowledge_scope is not None:
                     config_data["knowledge_scope"] = canonicalize_knowledge_scope(existing.knowledge_scope)
@@ -115,9 +115,9 @@ def setup_agent(
                 config_data["skills"] = skills
             store.update(agent_name, config_data, soul, user_id=user_id)
         else:
-            # Default agent (no agent_name): SOUL.md lives at the global base
-            # dir. It is not a custom-agent record, so it stays file-based
-            # regardless of the agent-storage backend.
+            # 默认智能体(号 agent_name ):
+            # SOUL.md 住在全球底目录上，它不是一个自定义代理记
+            # 录，所以无论代理存储后端如何，它都保持基于文件的。
             paths = get_paths()
             paths.base_dir.mkdir(parents=True, exist_ok=True)
             _publish_text(paths.base_dir / SOUL_FILENAME, soul)

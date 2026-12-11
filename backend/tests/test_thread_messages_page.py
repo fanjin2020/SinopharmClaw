@@ -291,11 +291,11 @@ def test_thread_page_keeps_earlier_branch_turns_when_the_last_one_is_regenerated
             parent_thread_id="parent-thread",
         )
         await store.put_batch(seed_events)
-        # The regenerate run re-journals the same human id plus a fresh answer.
+        # 复生机运行重回原样相同的人ID加一新答案。
         await _put_message(store, "live-run", "human", "h2")
         await _put_message(store, "live-run", "ai", "a2-new")
-        # Resolve the superseded source the way `_find_target_run_id` does:
-        # the run id carried by the regenerated assistant row itself.
+        # 解决被取代的来源的方式 `_find_target_run_id` 是:
+        # 由重生的助理行本身携带的运行代号。
         return next(event["run_id"] for event in seed_events if event["content"]["id"] == "a2")
 
     superseded_run_id = asyncio.run(seed())
@@ -444,8 +444,8 @@ def test_thread_page_batch_hydrates_duration_for_old_runs():
 
 
 def test_thread_page_stamps_turn_duration_on_last_ai_message_only():
-    # #4152 regression: a run with multiple AI messages (multi-step turn) must
-    # carry turn_duration on the LAST AI message only, not on every one.
+    # #4152 回归: 多重运行 AI 信件(多步转弯)必须携带
+    # turn_duration 自动调试 LAST AI 仅发短信，不是每个都发
     store = MemoryRunEventStore()
 
     async def seed():
@@ -467,7 +467,7 @@ def test_thread_page_stamps_turn_duration_on_last_ai_message_only():
         response = client.get("/api/threads/thread-1/messages/page")
 
     data = response.json()["data"]
-    # Messages are returned newest-first; the last AI message is data[0].
+    # 消息是最新第一个返回的。最后 AI 消息是数据[0].
     first_row = next(row for row in data if row["content"]["id"] == "first-answer")
     second_row = next(row for row in data if row["content"]["id"] == "second-answer")
     assert second_row["content"]["additional_kwargs"]["turn_duration"] == 7

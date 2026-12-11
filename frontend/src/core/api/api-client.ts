@@ -18,15 +18,15 @@ import { isStateChangingMethod, readCsrfCookie } from "./fetcher";
 import { forceChatRunStreamOptions } from "./stream-mode";
 
 /**
- * SDK ``onRequest`` hook that mints the ``X-CSRF-Token`` header from the
- * live ``csrf_token`` cookie just before each outbound fetch.
+ * SDK ``onRequest`` 钩子，从活口取出 ``X-CSRF-Token``
+ * 头片 ``csrf_token`` 饼干之前，每片出道取出。
  *
- * Reading the cookie per-request (rather than baking it into the SDK's
- * ``defaultHeaders`` at construction) handles login / logout / password
- * change cookie rotation transparently. Both the ``/api/langgraph/*`` SDK
- * path and the direct REST endpoints in ``fetcher.ts:fetchWithAuth``
- * share :func:`readCsrfCookie` and :const:`STATE_CHANGING_METHODS` so
- * the contract stays in lockstep.
+ * 阅读饼干每份要求(而不是烘焙到 SDK's ``defaultHeaders`` )
+ * 以透明方式处理登录/登录/密码更改 cookie 旋转。
+ * ``/api/langgraph/*`` SDK 路径和直线 REST 结束点在
+ * ``fetcher.ts:fetchWithAuth`` 共享: 已关闭 :`readCsrfCookie`
+ * 和: 康斯特:`STATE_CHANGING_METHODS` 这么说
+ * 合同会一直锁着
  */
 function injectCsrfHeader(_url: URL, init: RequestInit): RequestInit {
   if (!isStateChangingMethod(init.method ?? "GET")) {
@@ -41,28 +41,28 @@ function injectCsrfHeader(_url: URL, init: RequestInit): RequestInit {
   return { ...init, headers };
 }
 
-// Run statuses that have reached a terminal state where no further streaming
-// is possible. Reconnecting (``joinStream``) to such a run either 409s or, once
-// the backend's in-memory stream bridge is reaped (``worker.py`` calls
-// ``publish_end`` unconditionally, including for interrupted runs, then reaps
-// the bridge after 60s), blocks forever on a drained condition variable —
-// pinning ``isLoading`` true so the submit button stays a stop button and the
-// first message after a reload never sends. The ``joinStream`` wrapper below
-// short-circuits these *before* joining.
+// 运行状态已到达终端状态， 无法进行再流。 重新连接( R)
+// ``joinStream``),去这种跑道或409s,或等后端
+// 的入室出行回流桥被收割后再去取出。``worker.py``
+// 电话 ``publish_end`` 无条件，包括中断跑
+// 道，然后在60多后收获大桥，永久地以排水条件变量为屏障——.
+// 平接 ``isLoading`` true 因此，提交按钮会
+// 保留一个停止按钮，重装后的第一个消息从不发送。短路下方的
+// ``joinStream`` 包裹器会把这些* 连接到* 之前。
 //
-// ``interrupted`` is included because in DeerFlow it is only ever written by
-// ``RunManager.cancel()`` (a user-initiated stop); the resumable human-in-the-
-// loop path uses ``Command(goto=END)`` (``ClarificationMiddleware``), which
-// ends the run as ``success``, not ``interrupted``. So an interrupted run has
-// nothing left to stream — its state lives in the checkpoint, fetched
-// independently by ``useThreadHistory``, and resuming means a fresh ``submit``.
+// ``interrupted`` 是包含在内，因为在 DeerFlow 中，它只有
+// ``RunManager.cancel()`` 的写法(用户发起的停站);可重复的人工环
+// 路使用 ``Command(goto=END)`` ``ClarificationMiddleware``,
+// 它以 ``success`` 而不是 ``interrupted``
+// 结束运行。 因此中断运行没有留下任何可流的痕迹——它在检查点中的生活，被取走。
+// 由 ``useThreadHistory`` 独立，恢复表示新鲜 ``submit``.
 //
-// ``error``/``timeout`` are terminal too, so a reload within the ~60s
-// bridge-reap window no longer replays the buffered error event through
-// ``onError`` — the transient error toast (``getStreamErrorMessage``) is
-// dropped. The persisted error state still loads from the checkpoint via
-// ``useThreadHistory``, so only the toast is lost; that is intentional, since
-// surfacing a stale error toast on every reload is noise rather than signal.
+// ``error`` / ``timeout`` 也是终端，所以~
+// 60s桥-后起倒取窗口内的再装入不再通过 ``onError`` —
+// —即倒取瞬间出错的土司 ``getStreamErrorMessage``
+// 来回回放缓发出错事，持续出错状态仍然从检查点到
+// ``useThreadHistory``,所以只丢掉土司。这是故意的，因为
+// 每次重装时都用沉淀出一个错误的土司来表示噪音而不是信号
 const TERMINAL_RUN_STATUSES = new Set([
   "success",
   "error",
@@ -70,8 +70,8 @@ const TERMINAL_RUN_STATUSES = new Set([
   "interrupted",
 ]);
 
-// This is a rejoin budget: the original stream is not counted, so exhausting
-// five recovery attempts can consume six streams in total.
+// 这是一个重新加入的预算:原来的流不计算，
+// 因此耗尽了5个恢复尝试可以消耗总共6个流。
 const MAX_STREAM_GAP_RECOVERIES = 5;
 
 export type StreamReplayGapData = {
@@ -108,15 +108,15 @@ function streamOptionSignal(options: unknown): AbortSignal | undefined {
 }
 
 /**
- * Recover the submitted input before replaying an active run. The incremental
- * chat stream intentionally omits `values`, so a page reload can otherwise
- * receive the run's AI/tool chunks before its human message has reached the
- * durable history feed. Initial streams supply the sanitized `submittedInput`
- * directly, avoiding a run-metadata read. Otherwise, use `kwargs.input` from
- * the supplied run record, falling back to `runs.get` when needed. Merge the
- * input into the latest durable values for one synthetic snapshot. Any read
- * failure is deliberately ignored so reconnect semantics remain unchanged for
- * deployments without run metadata.
+ * 在重放活动运行前恢复所提交输入。 递增聊天流故意省略
+ * `values`, 因此在人类信息到达持久历史种子之前， 页面
+ * 重载可以收到运行的 AI / 工具块。 初始流直接提供已
+ * 消化 `submittedInput`, 避免读取运行元数
+ * 据。 否则， 使用 `kwargs.input` from
+ * 运行记录，返回到 `runs.get` 当
+ * 需要时。将输入合并到一个合成快照的最新持
+ * 久值。任何读取失败都会被故意忽略，因此重新
+ * 连接语义学对于不运行的部署保持不变元数据。
  */
 async function loadReconnectInputSnapshot(
   client: LangGraphClient,
@@ -229,17 +229,17 @@ function parseStreamReplayGap(data: unknown): StreamReplayGapData {
 }
 
 /**
- * Shared matcher for the gateway's 409 conflict responses. The SDK surfaces
- * non-2xx responses as ``HTTPError { status, message }`` where ``message`` is
- * ``"HTTP 409: {\"detail\":\"...\"}"``, so a 409 may be detected either via the
- * numeric ``status`` or a substring of ``message``.
+ * 共享匹配器用于网关)409个冲突响应。 SDK 的表出非-2xx的响应为
+ * ``HTTPError { status, message }`` ) ``message``
+ * 所在 ``"HTTP 409: {\"detail\":\"...\"}"``,因此
+ * 可以通过数字 ``status`` 或下弦 ``message`` 检测出409个。
  *
- * Every passed ``needles`` substring must be present; this AND semantics is what
- * lets a caller distinguish sibling conflict branches by phrase (e.g. the
- * terminal-state cancel branch from the still-active-on-another-worker branch).
+ * 每经 ``needles`` 子弦必须存在。这个 AND
+ * 语义是让一个被呼叫者用短语 e.g 区分兄弟姐妹冲突分支的(.
+ * ) 终端-状态取消分支与仍然活-在-其他-工人分支).
  *
- * Match strings until the API exposes a structured error code; the source of
- * truth is ``_cancel_conflict_detail`` / the store-only response in
+ * 匹配字符串直到 API 暴露出结构化错误代码。 真理的来源是
+ * ``_cancel_conflict_detail`` / 仅存储的响应 in
  * ``backend/app/gateway/routers/thread_runs.py``.
  */
 function isRunConflictError(error: unknown, ...needles: string[]): boolean {
@@ -262,8 +262,8 @@ function isRunConflictError(error: unknown, ...needles: string[]): boolean {
   );
 }
 
-// Store-only run cannot be streamed (no in-memory stream bridge on this
-// worker): reconnect has nothing to rejoin.
+// 仅存储跑不能被流(这个工人上没有内出水的
+// 相接小道桥):重接没有东西可以重新接通。
 export function isInactiveRunStreamError(error: unknown): boolean {
   return isRunConflictError(
     error,
@@ -273,29 +273,29 @@ export function isInactiveRunStreamError(error: unknown): boolean {
 }
 
 /**
- * Matches the gateway's terminal-state cancel conflict, raised by
- * ``_cancel_conflict_detail`` in ``backend/app/gateway/routers/thread_runs.py``
- * as ``Run X is not cancellable (status: success|error|timeout)`` when
- * ``RunManager.cancel`` refuses a run that already finished.
+ * 匹配网关终端状态取消冲突， 由 ``_cancel_conflict_detail`` 内
+ * ``backend/app/gateway/routers/thread_runs.py`` 作为
+ * ``Run X is not cancellable (status: success|error|timeout)``
+ * 当 ``RunManager.cancel`` 拒绝已经完成的运行。
  *
- * The sibling ``"not active on this worker and cannot be cancelled"`` branch
- * (run still pending/running on another worker in a multi-instance deploy) is
- * intentionally NOT matched — that is a real cancel failure on a live run and
- * must stay visible. Only the terminal-state branch is a true no-op.
+ * 兄弟姐妹会 ``"not active on this worker and cannot be cancelled"``
+ * 分支(在多场部署中运
+ * 行/运行在另一个工人身上)是有意的 NOT 相匹配的——这是一次直播中真正
+ * 的取消失败，必须保持可见。 只有终端-状态分支是 true no-op.
  */
 export function isRunNotCancellableError(error: unknown): boolean {
   return isRunConflictError(error, "is not cancellable");
 }
 
 /**
- * Preflight a reconnect and return the run record when it can be read. A
- * missing record or failed request returns ``undefined`` so a legitimately
- * active reconnect falls back to the original join and the terminal-state
- * check remains owned by the caller.
+ * 飞行前重联， 并在读取时返回运行记录。
+ * 缺少记录或请求失败返回 ``undefined``,
+ * 因此合法活动的重联会回
+ * 到原连接， 终端状态检查仍为呼叫者所有。
  *
- * Any error (404 for an evicted record, network blip, auth hiccup, …) falls
- * back to the original join so a legitimately active reconnect is never
- * silently suppressed.
+ * 任何错误(404 用于被拆卸的记录，网络
+ * blip, authccup,...) 都回到原
+ * 加入，所以合法活动的再连接从不会被默默地压制。
  */
 async function getReconnectRun(
   client: LangGraphClient,
@@ -323,7 +323,7 @@ export function clearReconnectRun(
       storage.removeItem(key);
     }
   } catch {
-    // Ignore storage access failures so reconnect cleanup never throws.
+    // 忽略存储访问失败， 因此重新连接清理永远不会丢出。
   }
 }
 
@@ -337,11 +337,11 @@ function rememberReconnectRun(
     const storage = window.sessionStorage;
     const key = `lg:stream:${threadId}`;
     const rememberedRunId = storage.getItem(key);
-    // Another run may claim the pointer while durable state is loading.
+    // 另一个运行可能在耐用状态加载时要求指针。
     if (rememberedRunId !== null && rememberedRunId !== runId) return;
     storage.setItem(key, runId);
   } catch {
-    // Ignore storage access failures so gap recovery remains usable.
+    // 忽略存储访问失败， 漏洞恢复仍然可用。
   }
 }
 
@@ -392,10 +392,10 @@ async function* recoverStreamReplayGaps({
     }
     recoveryAttempts += 1;
 
-    // The SDK would otherwise ignore an unknown `gap` event and report a
-    // normal finish. Surface a custom control event to DeerFlow's hook, reload
-    // durable values, then resume after the retained tail when it exists
-    // (or rejoin without a cursor if the buffer is empty).
+    // SDK 将忽略未知事件 `gap`,并报告正常完
+    // 成。 表面显示自定义控制事件到 DeerFlow
+    // 的钩子， 重新装入耐用值， 并在保留尾巴存在后恢
+    // 复( 或者如果缓冲器为空则重新返回而不带光标)。
     clearReconnectRun(threadId, runId);
     yield {
       event: "custom",
@@ -411,9 +411,9 @@ async function* recoverStreamReplayGaps({
         throw new StreamReplayGapError(gap, recoveryAttempts, error);
       });
     if (durableState.values != null) {
-      // A gap can arrive after the initial hydration frame but before the
-      // input reaches the checkpoint. Rebuild the snapshot from submitted or
-      // saved run input so recovery cannot overwrite the human message.
+      // 初始水合框架之后但输入到达检查点之前， 缺
+      // 口可以到达。 重建从提交或保存的运行输入
+      // 中获取的快照， 从而恢复不能覆盖人类信息。
       const recoveredSnapshot =
         reconnectRun || submittedInput !== undefined
           ? await loadReconnectInputSnapshot(
@@ -458,8 +458,8 @@ async function* handleInactiveRunStream({
   }
 }
 
-// Reuse the SDK's retry budget, backoff and HTTP error handling for recovery
-// requests that have already been prepared by the run-creation client.
+// 重用 SDK 重试预算，后置和 HTTP 错
+// 误处理，用于运行创建客户端已经准备的回收请求。
 class StreamRecoveryClient extends RunsClient {
   fetchWithRetries(...args: Parameters<typeof fetch>): Promise<Response> {
     return this.asyncCaller.fetch(...args);
@@ -477,10 +477,10 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
     onRequest: injectCsrfHeader,
   });
 
-  // Creating a run is not idempotent. Retrying an ambiguous gateway failure
-  // can create the same run more than once after the backend accepted the
-  // original request. The SDK also uses this client's transport for recovery
-  // GETs, which must retain normal HTTP retries (including transient 5xx).
+  // 创建跑步不是幂等。 重试模棱网关失败可以在后端
+  // 接受原始请求后不止一次地创建出同样的跑步。
+  // SDK 还使用此客户端的运输来回收Gets,它必须
+  // 保留正常的 HTTP 回取(包括转速5xx).
   const streamRecoveryClient = new StreamRecoveryClient({ apiUrl });
   const runCreationClient = new RunsClient({
     apiUrl,
@@ -495,9 +495,9 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
   });
   const originalRunStream = runCreationClient.stream.bind(runCreationClient);
   const originalJoinStream = client.runs.joinStream.bind(client.runs);
-  // Preserve the SDK's lazy AsyncIterable contract. Its StreamManager consumes
-  // this return value with `for await`, so run creation still starts on first
-  // iteration rather than when `runs.stream()` is called.
+  // 保留 SDK 懒惰 AsyncIterable 的合同，其
+  // StreamManager 消耗了 `for await` 的回放值，所以跑出创作
+  // 仍然从第一次重复开始，而不是在 `runs.stream()` 召来时。
   client.runs.stream = async function* (threadId, assistantId, payload) {
     const sanitizedPayload = forceChatRunStreamOptions(payload);
     const originalOnRunCreated = sanitizedPayload?.onRunCreated;
@@ -519,8 +519,8 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
       reconnectRun: undefined,
       submittedInput: sanitizedPayload?.input,
       resume: (resolvedRunId, lastEventId) => {
-        // Keep the recovery run id available to the shared inactive-stream
-        // handler even if the SDK omitted its onRunCreated callback.
+        // 即使 SDK 省略了 onRunCreated
+        // 回调，仍保留对共享不活动流处理器的回收运行id.
         runId = resolvedRunId;
         return originalJoinStream(threadId, resolvedRunId, {
           lastEventId,
@@ -542,12 +542,12 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
       return await originalCancel(threadId, runId, wait, action, options);
     } catch (error) {
       if (isRunNotCancellableError(error)) {
-        // The run already reached a terminal state, so cancelling it is a
-        // no-op. Swallow the 409 so a stop click during the finish window
-        // (backend flipped to ``success`` but the SSE stream hasn't drained)
-        // doesn't surface as an unhandled rejection, and clear the now-stale
-        // reconnect key. clearReconnectRun only removes the key when it still
-        // matches this runId, so a newer run's key is never touched.
+        // 运行已经到达终端状态，所以取消是无操作状态。吞下
+        // 409,在完成窗口期间点击停止(后端翻转到
+        // ``success``,但 SSE 流没有排出)作为无操作
+        // 的拒绝来表面，清除现在的重接键。
+        // clearReconnectRun 只有在仍然关闭时才会删除密钥。
+        // 匹配此 runId, 因此新运行的密钥永远不会被触碰。
         clearReconnectRun(threadId, runId);
         return;
       }
@@ -556,10 +556,10 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
   }) as typeof client.runs.cancel;
 
   client.runs.joinStream = async function* (threadId, runId, options) {
-    // Short-circuit reconnects to runs that have already finished: otherwise a
-    // reload after the backend's stream bridge is reaped blocks forever on a
-    // drained condition variable, pinning ``isLoading`` true so the first
-    // post-reload message is routed to ``stop`` instead of ``submit``.
+    // 短路再接通已完成的运行:否则后端的溪桥后再接再接会被接通
+    // 的块会永远被收成一个被排出的状况变量，被接通
+    // ``isLoading`` true,所以第一个再接通后发回的信息被
+    // 接通 ``stop`` 而不再接通 ``submit``.
     const reconnectSignal = streamOptionSignal(options);
     const reconnectRun = threadId
       ? await getReconnectRun(client, threadId, runId, reconnectSignal)
@@ -578,10 +578,10 @@ function createCompatibleClient(isMock?: boolean): LangGraphClient {
         reconnectSignal,
       );
       if (reconnectSnapshot) {
-        // This is an internal hydration frame. The requested network stream
-        // remains incremental; the SDK receives the current input before any
-        // replayed messages-tuple AI/tool chunks and deduplicates it against
-        // later history or stream copies by message id.
+        // 这是一个内部水合框架。 请求的网络流仍然
+        // 是递增的。 在重放消息- tuple
+        // AI / table 块之前， SDK 接
+        // 收当前输入， 并用消息 id 来复制它。
         yield { event: "values", data: reconnectSnapshot };
       }
     }

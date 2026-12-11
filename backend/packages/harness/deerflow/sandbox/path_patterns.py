@@ -28,48 +28,48 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-# Only match where a host base ends at a real path-segment boundary, so a mount
-# root does not match inside a sibling that merely shares its prefix
-# (``.../skills`` inside ``.../skills-extra``).
+# 只有在主机基部结束于真实路径分界时才匹配，因此挂载根在仅与
+# 前缀 ``.../skills`` 在
+# ``.../skills-extra`` 内部共享的同位兄弟内部并不匹配。
 #
-# The class is text-oriented, not shell-oriented (contrast
-# ``LocalSandbox._command_pattern``): both callers run over arbitrary command
-# output or file listings, where a root can legitimately be followed by ``,``
-# ``:`` or ``\``, all of which a shell-oriented class would reject.
+# 类以文字为导向，而并非以外壳为导向(contrast
+# ``LocalSandbox._command_pattern`` ):两个
+# 呼叫者都运行于任意命令输出或文件列表，其中根可以合法地被 ``,``
+# ``:`` 或 ``\`` )跟踪，所有面向外壳的类都会拒绝。
 #
-# ``$`` is load-bearing: output ending exactly at a mount root would otherwise
-# fail the lookahead and be emitted as the raw host path.
+# ``$`` 是负载的:输出完全以挂载根为结束，
+# 否则会使取景头失败并被作为原始主机路径出出。
 _SEGMENT_BOUNDARY = r"(?=/|$|[^\w./-])"
 
-# The mirror rule on the left: a base must start a path, not continue one.
-# Without it ``/mnt/user-data`` matches inside the artifact URL
-# ``.../artifacts/mnt/user-data/outputs/x.html`` or a relative
-# ``backup/mnt/user-data``, and a mount at ``/data`` inside ``/var/data``.
-# ``/`` is deliberately allowed so ``file:///mnt/user-data`` still maps; ``.``
-# and ``~`` reject ``./`` and ``~/`` relative spellings. Forward-resolution
-# patterns (container → host) in ``LocalSandbox`` and ``sandbox.tools`` share
-# this rule, so it is public.
+# 左侧的镜像规则:一个基要开始一条路径，而不是继续一条。
+# 没有它 ``/mnt/user-data``,产物内部的火柴 URL
+# ``.../artifacts/mnt/user-data/outputs/x.html`` 或亲属
+# ``backup/mnt/user-data``,以及内部的一座山 ``/data`` ``/var/data``.
+# ``/`` 被故意允许这样 ``file:///mnt/user-data``
+# 仍然使用地图。 ``.`` 和 ``~`` 拒绝 ``./`` 和 ``~/``
+# 相对拼写。 前向解析图案(收发器 – 主机) 在 ``LocalSandbox``
+# 和 ``sandbox.tools`` 中都认同这个规则，所以它是公开的。
 #
-# Known false negative: a value attached directly to a short option
-# (``curl -o/data/x``, ``ssh -i/data/key``, ``gcc -I/data/inc``) follows a
-# letter, so it is left virtual instead of being translated. Spell those with a
-# space (``-o /data/x``) or ``=``. Rejecting embedded roots matters more: the
-# alternative rewrites unrelated paths and URLs.
+# 已知 false 负:直接附在短选项上的一个值
+# ``curl -o/data/x``, ``ssh -i/data/key``,
+# ``gcc -I/data/inc``,随后是字母，所以它被留作虚
+# 拟而不是被翻译。 拼写那些有空间 ``-o /data/x``
+# 或 ``=``. 拒绝嵌入根更重要:替代重写不相关的路径和URL.
 #
-# The scanner and the regex lookbehind derive from one character class so
-# ``replace_output_path_matches`` and ``build_output_mask_pattern`` cannot drift.
+# 扫描仪和正则外观来自一个字符类，因此 ``replace_output_path_matches``
+# 和 ``build_output_mask_pattern`` 不能漂移。
 _PATH_START_BLOCKERS = re.compile(r"[\w.~-]")
 PATH_START_BOUNDARY = rf"(?<!{_PATH_START_BLOCKERS.pattern})"
 
-# The path tail following the base. ``[/\\]`` keeps Windows-separated paths
-# matching; the negated class stops at whitespace and shell punctuation so a
-# path embedded in a larger line is not over-consumed.
+# 路径尾随后基。 ``[/\\]`` 保持了
+# Windows分隔路径相匹配。被否定的类会停留在白空和外
+# 壳相接处，因此嵌入到更宽线的路径不会被过度消耗。
 #
-# ``:`` ends the tail as well. Scanning resumes after a match, so a tail that
-# ran on through a ``:``-joined list ($PATH, $PYTHONPATH) carried every later
-# entry under the same base to the model unmasked. ``;``, the Windows list
-# separator, already ended it. A ``:`` inside one path (``grep -n`` output,
-# a file name) only shortens the match; the rest is copied through verbatim.
+# ``:`` 也结束了尾巴。 扫描在一次比赛后恢复了，所以一个尾巴在经过一
+# 个 ``:`` -joined列表 $PATH, $PYTHONPATH
+# 之后每一次在同一个基座下携带到模型上解面的后入， ``;``,
+# Windows列表分隔符已经结束了。 A ``:`` 在一个路径 ``grep -n``
+# 内输出，一个文件名)只缩短了比赛。其余部分通过逐字记录复制。
 _PATH_TAIL = r"(?:[/\\][^\s\"';&|<>():]*)?"
 
 _SEGMENT_BOUNDARY_CHAR = re.compile(r"[^\w./-]")

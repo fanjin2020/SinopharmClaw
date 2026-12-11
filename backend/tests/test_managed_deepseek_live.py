@@ -66,7 +66,7 @@ async def test_managed_deepseek_tool_round_trip_live(profile, thinking, tmp_path
     assistant = payload["messages"][1]
     assert assistant["content"] is not None
     if thinking:
-        # Reasoning can be empty. Verify faithful replay, not model verbosity.
+        # 理由可以是空的。 验证忠实的重播， 而不是模式动词。
         assert assistant["reasoning_content"] == first.additional_kwargs.get("reasoning_content", "")
     final = None
     async for chunk in bound.astream(history, config={"callbacks": []}):

@@ -41,7 +41,7 @@ def test_high_rpm_wait_tracks_next_admission(clock):
     clock[0] = 0.009
     assert limiter._delay(300) == pytest.approx(0.001)
     clock[0] = 0.02
-    # A non-head waiter must yield, rather than spin on an overdue schedule.
+    # 非头等侍者必须屈服，而不是按逾期的日程来转。
     assert 0 < limiter._delay(300) <= 0.01
 
 
@@ -212,7 +212,7 @@ def test_group_sharing_isolation_and_conflict(registry, clock):
     assert admission.get_request_admission("b", config) is a
     assert a.acquire(blocking=False)
     assert not admission.get_request_admission("b", config).acquire(blocking=False)
-    # An implicit model named 'shared' must not collide with that group.
+    # 一种名为"共享"的隐含模型不能与该组相冲突。
     b = admission.get_request_admission("shared", RequestAdmissionConfig(requests_per_minute=60))
     assert b.acquire(blocking=False)
     with pytest.raises(ValueError, match="restart"):
@@ -242,7 +242,7 @@ async def test_factory_invoke_and_stream_share_budget(monkeypatch, registry, clo
     assert a.rate_limiter is b.rate_limiter
     assert a.invoke("hello").content == "ok"
     pending = asyncio.create_task(b.ainvoke("hello"))
-    # Drive the normal BaseChatModel pipeline up to admission, not just a mock.
+    # 推动正常 BaseChatModel 管道向入院，而不仅仅是a模拟。
     for _ in range(100):
         if a.rate_limiter._waiters:
             break
@@ -468,8 +468,8 @@ async def test_codex_529_middleware_retry_reenters_admission(monkeypatch, regist
     def respond(request):
         calls.append(clock[0])
         if len(calls) == 1:
-            # HTTPStatusError omits this body; retry must recognize the status
-            # even when the reason phrase carries no overload/busy wording.
+            # HTTP StatusError 省略了此机构。即使
+            # 理由短语没有超载/繁忙的措辞，重试也必须承认该状态。
             return httpx.Response(529, extensions={"reason_phrase": reason_phrase}, json={"error": "overloaded"})
         event = {"type": "response.completed", "response": {"output": [{"type": "message", "content": [{"type": "output_text", "text": "recovered"}]}], "usage": {}}}
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, text=f"data: {json.dumps(event)}\n\n")
@@ -494,8 +494,8 @@ async def test_codex_529_middleware_retry_reenters_admission(monkeypatch, regist
 
     assert result["messages"][-1].content == "recovered"
     assert model.retry_max_attempts == 1
-    # Middleware's 25ms backoff alone cannot satisfy the one-second pacing
-    # interval: the second HTTP attempt must also wait for admission.
+    # 中件25ms回放单能满足一秒相距:
+    # 第二次 HTTP 尝试也必须等入会。
     assert calls == pytest.approx([0, 1])
     assert sleeps[0] == pytest.approx(0.025)
     assert len(sleeps) > 1

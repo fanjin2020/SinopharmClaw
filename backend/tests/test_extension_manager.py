@@ -112,7 +112,7 @@ default-groups = ["extensions"]
         encoding="utf-8",
     )
     if no_index:
-        # Use uv's supported project setting; UV_NO_INDEX is not recognized.
+        # 使用 uv 支持的项目设置。 UV_NO_INDEX 不被识别。
         with (backend / "pyproject.toml").open("a", encoding="utf-8") as project:
             project.write("no-index = true\n")
     (root / "config.yaml").write_text("config_version: 1\n", encoding="utf-8")
@@ -870,9 +870,9 @@ def test_install_rejects_a_relative_find_links_wheelhouse_outside_the_build_cont
     root.mkdir()
     _write_host_project(root, no_index=True)
     _write_demo_wheel(root / "backend" / "wheelhouse")
-    # uv resolves a relative UV_FIND_LINKS against its working directory (the
-    # backend project), so the lock records a relative registry that only
-    # exists on this host.
+    # uv解决了相对 UV_FIND_LINKS
+    # 与其工作目录(后端工程)相对，因此锁
+    # 会记录一个只存在于这个主机上的相对注册。
     monkeypatch.setenv("UV_FIND_LINKS", "wheelhouse")
     pyproject_path = root / "backend" / "pyproject.toml"
     config_path = root / "config.yaml"
@@ -2424,8 +2424,8 @@ def test_install_uses_one_controlled_uv_project_and_deferred_sync(
     assert "--no-sync" in add
     assert "--no-workspace" in add
     assert add[-2] == "--"
-    # The manager passes the snapshot's native relative path; compare as paths
-    # so the assertion is separator-neutral.
+    # 管理器通过快照的本土相对路径。
+    # 比较为路径，因此断言是中和的。
     assert Path(add[-1]) == Path("extensions/sources/deerflow-extension-demo")
     assert ["--project", backend] == sync[sync.index("--project") : sync.index("--project") + 2]
     assert "--locked" in sync

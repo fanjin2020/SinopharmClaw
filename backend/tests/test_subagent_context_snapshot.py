@@ -250,9 +250,9 @@ def test_snapshot_preserves_visible_text_blocks_without_private_block_fields(mes
 @pytest.mark.parametrize("message_type", [HumanMessage, AIMessage, ToolMessage])
 @pytest.mark.parametrize("block_type", [[], {}, ["text"], {"type": "text"}])
 def test_snapshot_skips_blocks_with_unhashable_types_without_losing_history(message_type, block_type):
-    # `type: []` / `type: {}` are legal JSON from a provider; probing the type
-    # by equality skips the block instead of raising TypeError out of the
-    # dispatch snapshot the child subagent is built from.
+    # `type: []` / `type: {}` 从a提
+    # 供方中合法地 JSON;通过平等来测试类型跳过块来代
+    # 替从快递快递 TypeError 中抚养孩子子智能体。
     content = [
         {"type": block_type, "text": "MALFORMED BLOCK"},
         {"type": "text", "text": "kept answer"},
@@ -268,8 +268,8 @@ def test_snapshot_skips_blocks_with_unhashable_types_without_losing_history(mess
 
 
 def test_snapshot_warns_about_non_string_types_but_keeps_deliberate_exclusions_quiet(caplog):
-    # A malformed block must not vanish without a trace, while the deliberate
-    # reasoning/signature/tool-use exclusions stay silent.
+    # 结构不齐整的块不得消失而无踪迹，而故意
+    # 推理/签名/工具-使用排除则保持沉默。
     content = [
         {"type": [], "text": "MALFORMED BLOCK"},
         {"type": "reasoning", "reasoning": "deliberately excluded"},
@@ -288,7 +288,7 @@ def test_snapshot_warns_about_non_string_types_but_keeps_deliberate_exclusions_q
 
 @pytest.mark.parametrize("content, expected", [({"key": "value"}, ["key", "value"]), (["text", 42, None, True], ["text", "42", "None", "True"])])
 def test_snapshot_keeps_tool_content_normalized_by_message_constructor(content, expected):
-    # ToolMessage coerces non-list payloads and non-dict list items to strings.
+    # ToolMessage 强迫非清单有效载荷和非专有清单项目串起。
     message = ToolMessage(content=content, tool_call_id="structured-parent-tool")
     snapshot = ParentContextSnapshot.from_state({"messages": [message]})
     text = message_content_to_text(snapshot.to_message().content)
@@ -320,8 +320,8 @@ def test_snapshot_excludes_other_hidden_message_content_and_calls(message_type, 
     message = message_type(content="FRAMEWORK_CONTENT", additional_kwargs={"hide_from_ui": hidden}, **kwargs)
     messages = [HumanMessage(content="Keep the user request"), message]
     if message_type is AIMessage:
-        # A visible result keeps this test focused on call-frame visibility,
-        # rather than having an unfinished-call guard mask that boundary.
+        # 一个明显的结果使这项测试侧重于呼叫框的能见度，
+        # 而不是有一个未完成的呼叫后卫掩盖了这一边界。
         messages.append(ToolMessage(content="Command finished", tool_call_id="call-id"))
     snapshot = ParentContextSnapshot.from_state({"messages": messages})
     assert ("FRAMEWORK_CONTENT" in snapshot.content_json) is not hidden
@@ -360,8 +360,8 @@ def test_hidden_tool_frames_do_not_complete_visible_calls(hidden_part, tool_name
         AIMessage(content="", tool_calls=[{"name": tool_name, "args": {"input": "UNFINISHED_CALL"}, "id": "reused-id"}]),
     ]
     if hidden_part == "call":
-        # Removing this frame before matching IDs would attach its result to
-        # the preceding visible delegation, which never actually completed.
+        # 在匹配身份证明之前删除此框架，结果将
+        # 附加在前一个未实际完成的可见代表团上。
         messages.append(AIMessage(content="PRIVATE_CALL", tool_calls=[{"name": tool_name, "args": {"input": "PRIVATE_ARGUMENT"}, "id": "reused-id"}], additional_kwargs={"hide_from_ui": True}))
     messages.append(ToolMessage(content="TOOL_RESULT", tool_call_id="reused-id", additional_kwargs={"hide_from_ui": hidden_part == "result"}))
     snapshot = ParentContextSnapshot.from_state({"messages": messages})

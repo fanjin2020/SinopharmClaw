@@ -118,17 +118,17 @@ _HIDDEN_SENSITIVE_FILES = {
     "config",
 }
 _PLACEHOLDER_VALUES = {"", "x", "xx", "xxx", "xxxx", "changeme", "change-me", "example", "placeholder", "test", "dummy", "your-key", "<your-key>"}
-# `name[:=]value` sweep for line-oriented text (config, shell, YAML, Markdown). Python is
-# analyzed from its AST instead, because a regex cannot tell an annotation from a value.
-# The key may be quoted, so that JSON (`{"api_key": "..."}`) reads the same as the YAML,
-# `.env`, `.ini` and shell spellings of the same binding.
-# The leading guard is "not preceded by an alphanumeric" rather than `\b`: a separator
-# may introduce the credential word (`access_token`, `client_secret`, `MY_API_KEY`),
-# which `\b` cannot match because `_` is a word character. A run of letters before the
-# word (`tokenizer`, `secretive`) still stays quiet, so this is not a blanket match.
+# `name[:=]value` 搜索面向行的文本( 配置、 外壳、 外壳、 ) YAML马
+# 克德。 Python 分析其 AST 相反，因为一个正则标记不能从一个值中分辨出一个注释。
+# 键可以被引用，这样 JSON `{"api_key": "..."}`
+# 读取与同装的 YAML, `.env`, `.ini` 和外壳拼写相同。
+# 头等侍卫是"没有字母前缀",而不是"没有字母前缀" `\b`: 分隔符可以引入证书词(
+# :`access_token`, `client_secret`, `MY_API_KEY`)
+# ,其中，该 `\b` 无法匹配， 因为 `_` 是单词字符。在单词前的字母串(
+# Q)`tokenizer`, `secretive`保持安静，所以这不是一个被子匹配。
 _SECRET_ASSIGNMENT_RE = re.compile(r"(?im)(?<![A-Za-z0-9])(token|password|passwd|api[_-]?key|secret|credential)s?\b[\"']?\s*[:=]\s*[\"']?([^\"'\s#]+)")
 _SECRET_ASSIGNMENT_NAME_RE = re.compile(r"(?i)^(?:token|password|passwd|api[_-]?key|secret|credential)s?$")
-# Model-usage counters share the credential suffix but hold integer measurements.
+# 模型使用计数器共享证书后缀但持有整数测量。
 _TOKEN_COUNT_NAMES = {"tokens", "total_tokens", "input_tokens", "output_tokens", "prompt_tokens", "completion_tokens", "cached_tokens", "reasoning_tokens"}
 _SECRET_TOKEN_PATTERNS = tuple(
     re.compile(pattern)
@@ -145,30 +145,30 @@ _SENSITIVE_PATH_RE = re.compile(r"(~/.ssh|/etc/passwd|/etc/shadow|/var/run/docke
 _EXTERNAL_HTTP_RE = re.compile(r"(?i:http)://(?:[^/?#\s)'\"<>]*@)?(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::\d+)?(?:/|\b|(?=$|[\s)'\"<>?#]))")
 _URL_RE = re.compile(r"(?i:https?)://[^\s)'\"<>]+")
 _LOCAL_HTTP_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
-# A fork bomb is matched by shape, not spelling: a shell function whose body
-# pipes into a background job that names the function itself, e.g.
-# `bomb(){ bomb|bomb& };bomb` as well as `:(){ :|:& };:`. The name must recur
-# after the pipe, so a benign pipeline such as
-# `backup() { rsync -a src/ | logger & }` stays clean. Every quantifier is
-# bounded so a whitespace-free blob costs O(n), not O(n^2); pipe-less
-# self-backgrounding recursion (`f(){ f & };f`, `f(){ f & f & };f`) and the
-# spaced `|&` spelling are out of scope for this pattern. Kept byte-identical
-# to the runtime gate in agents/middlewares/sandbox_audit_middleware.py so the
-# pre-LLM static scan never passes a payload (renamed or respaced included)
-# the sandbox blocks.
+# 一个叉子炸弹的相配是形状，而不是拼写:一个外壳函数，
+# 其体管被打入一个背景工作，将函数本身命名， e.g.
+# `bomb(){ bomb|bomb& };bomb` 以及， 国家 `:(){ :|:& };:`。
+# 这个名称必须重复在管道之后，所以一个良性管道，例如
+# `backup() { rsync -a src/ | logger & }` 每个修饰符的边框都为 O(
+# n) 而不是 O(n^2), 所以一个无白空的布lob 成本是 O(n) ; 无管自反
+# 转( ) ( )`f(){ f & };f`, `f(){ f & f & };f`和
+# 平面空间 `|&` 拼写已超出此模式的范围。在代理/
+# 中件 sandbox_audit_middleware.py
+# 中将字节-同为运行时门，所以前 LLM 静
+# 态扫描从未通过请求数据(已更名或已重新空格)沙箱块。
 _FORK_BOMB_PATTERN = r"(?P<fn>[^\s(){};|&]{1,64})\(\)\s*\{[^{}]{0,2048}\|\s*[^{}\s&]{0,64}(?P=fn)\s*&"
-# `rm` with a recursive flag (any order/combination, optional --no-preserve-root)
-# targeting the filesystem root, a wildcard, or a complete system-root directory.
-# Subpaths like ``/tmp/scratch`` or ``/home/user/project`` stay unflagged.
+# `rm` 带有一个递归式旗(任何顺序/组合，可选的--
+# preserve-root),针对文件系统根，通配符，或完整的系统根目录。
+# 亚行道如 ``/tmp/scratch`` 或 ``/home/user/project`` 等，保持无旗。
 _DESTRUCTIVE_RM_RE = (
     r"\brm\s+(?:-\S+\s+|--no-preserve-root\s+)*-\S*[rR]\S*\s+"
     r"(?:-\S+\s+|--no-preserve-root\s+)*"
     r"/(?:\*|\s|$|(?:bin|boot|dev|etc|home|lib|lib64|opt|proc|root|run|sbin|srv|sys|usr|var)(?:/\*?)?(?:\s|$))"
 )
-# `env`, `printenv` and `export -p` count only at a real command position. The
-# text is first reduced to shell code by `_shell_code_only`, excluding comments
-# and heredoc bodies. The `env` match is classified separately because `env` may
-# launch a command instead of dumping the environment.
+# `env`, `printenv` 财务报告和已审计财务报表
+# `export -p` 仅数到真正的命令位置。文本首先被缩小为 shell 代码。
+# `_shell_code_only`,不包括评论和异教文体。
+# `env` 匹配被单独分类，因为 `env` 可能发出命令，而不是倾倒环境。
 _SHELL_ENV_COMMAND_RE = re.compile(
     r"(?m)(?:^|(?<=[;&|()`])|\{(?=[ \t])|(?<![\w/.-])(?:if|then|elif|else|while|until|do|exec)\b[ \t]+)"
     r"[ \t]*(?:[A-Za-z_]\w*=[^\s]*[ \t]+)*(?P<cmd>(?:/[\w./-]+/)?(?:env|sudo|command|exec)\b|printenv\b|export[ \t]+-p\b)"
@@ -182,16 +182,16 @@ _ENV_EXIT_OPTIONS = {"--help", "--version", "--null"}
 _ENV_MAX_SPLIT_STEPS = 256
 _ENV_MAX_SPLIT_CHARS = 65_536
 _SHELL_NAMES = {"ash", "bash", "csh", "dash", "fish", "ksh", "mksh", "sh", "tcsh", "zsh"}
-# The download-pipe matcher below and the structural `env` fallback share this one
-# vocabulary: a name listed here is matched after a pipe, after an interpreter path
-# and behind `env`/`sudo`. Every entry starts with a distinct character, which is
-# what keeps the alternation free of the overlapping repeats the pattern above
-# documents, so a new name has to keep that property.
+# 下面的下载管匹配器和结构 `env` 回退共享这
+# 个词汇:这里列出的名被匹配到管后，被匹配到解释
+# 路径后和后面 `env` / `sudo`. 每
+# 个条目都以一个不同的字符开始，这就是使交替的不
+# 重复重复上方文档的图案，所以新名必须保留该属性。
 _SHELL_NAME_ALTERNATION = "|".join(sorted(_SHELL_NAMES))
 _SHELL_SEPARATORS = {";", "&", "&&", "|", "||", "(", ")", "`", "\n"}
-# The head of a heredoc redirection: `<<` or `<<-`, an optional quoted delimiter,
-# then the delimiter word. Requiring a leading letter/underscore keeps arithmetic
-# shifts such as `$((1 << 2))` from being read as a heredoc opener.
+# 异端重定向的首字母: `<<` 或减减 `<<-`,可选引用的
+# 分隔符，然后是分隔符词。需要主字母/下分数时会保留诸如算术等
+# 的相位移。 `$((1 << 2))` 从被读取为异端开口语。
 _HEREDOC_HEAD_RE = re.compile(r"<<(-?)[ \t]*([\"']?)([A-Za-z_]\w*)\2")
 
 
@@ -252,8 +252,8 @@ def scan_archive_preflight(archive_path: Path) -> ScanResult:
         with zipfile.ZipFile(archive_path, "r") as zf:
             members = zf.infolist()
             if len(members) > _MAX_ARCHIVE_MEMBERS:
-                # Early-abort before the per-member reads below: a huge member
-                # count is a bounded DoS vector even when the total size is small.
+                # 成员数之前的早期破坏如下: 巨大的成员
+                # 数是被限制的DoS矢量，即使总大小很小。
                 finding = _finding("package-too-many-members", file=None, evidence=f"{len(members)} members")
                 return _scan_result([finding], scanner_errors)
             for info in members:
@@ -303,10 +303,10 @@ def scan_skill_dir(skill_dir: Path) -> ScanResult:
             scanner_errors.append(f"{rel_path}: failed to stat file: {e}")
             continue
         try:
-            # One bounded read for every file: files smaller than MAX_FILE_BYTES
-            # come back whole, oversized ones are truncated and recorded below —
-            # no unbounded read regardless of growth between stat() and here
-            # (mirrors _read_archive_member).
+            # 每个文件都有一个被绑定的读取:文件小于 MAX_FILE_BYTES
+            # 的完整返回，超大小的则被截取并记录在下
+            # 面——无论STAT()和这里(镜像_read_archive_member)
+            # 之间是否增长，都不要被无绑定读取。
             with path.open("rb") as handle:
                 file_bytes = handle.read(MAX_FILE_BYTES + 1)
         except OSError as e:
@@ -321,8 +321,8 @@ def scan_skill_dir(skill_dir: Path) -> ScanResult:
                 continue
             evidence = "NUL byte" if b"\x00" in file_bytes[:_TEXT_PROBE_BYTES] else "invalid UTF-8"
             findings.append(_finding("package-undecodable-script", file=rel_path, evidence=evidence))
-            # A decoded executable is string-table noise that reads as secrets
-            # and URLs; its CRITICAL executable finding already blocks it.
+            # 已解码可执行文件是作为机密和URL读取的字符串表噪声。
+            # 其 CRITICAL 可执行文件的查找已经封存了它。
             if is_executable_binary_prefix(file_bytes[:EXEC_SNIFF_BYTES]):
                 continue
 
@@ -422,8 +422,8 @@ def _is_token_usage_measurement(text: str, match: re.Match[str]) -> bool:
     if match.group(1).lower() != "token" or text[match.end(1) : match.end(1) + 1].lower() != "s":
         return False
     start = match.start(1)
-    # Recover the entire key: matching only its suffix would also exempt an
-    # unrelated credential such as access_total_tokens. Scan only this key.
+    # 回收整个密钥: 仅匹配其后缀也会免除一个不相关的证书，
+    # 如 access_total_tokens. 扫描此密钥。
     while start and (text[start - 1].isalnum() or text[start - 1] in "_.-"):
         start -= 1
     end = match.end(1) + 1
@@ -434,14 +434,14 @@ def _is_token_usage_measurement(text: str, match: re.Match[str]) -> bool:
         return False
     value_start = match.start(2)
     quote = text[value_start - 1] if value_start else ""
-    # The text sweep includes an adjacent JSON delimiter in the value. Require
-    # the whole value to be numeric so strings and trailing payloads stay visible.
+    # 文本扫描包括一个相邻的 JSON 值分解
+    # 器。要求整个值为数字字符串并跟踪有效载荷。
     if quote not in {'"', "'"} and re.fullmatch(r"[0-9]+[,}\]]?", match.group(2)):
         return True
     if name != "tokens":
         return False
-    # Benchmark summaries use four numeric statistics or a signed numeric delta.
-    # Bound parsing independently of file size; other containers remain findings.
+    # 基准摘要使用四个数字统计或一个签名的数字三角洲。
+    # 与文件大小无关的绑定解析。其他容器仍为发现。
     if quote == '"':
         value_start -= 1
     try:
@@ -503,7 +503,7 @@ def _python_secret_unpacked_pairs(target: ast.expr, value: ast.expr) -> list[tup
             return []
         head, tail = len(target.elts), 0
     else:
-        # A star-free side is fully fixed, so its tail is whatever its head did not consume.
+        # 无星侧被完全固定，所以它的尾巴是不管它的头没有消耗。
         head = min(target_head, value_head)
         tail = min(len(target.elts) - head if not target_starred else target_tail, len(value.elts) - head if not value_starred else value_tail)
     pairs = list(zip(target.elts[:head], value.elts[:head], strict=True))
@@ -535,16 +535,16 @@ def _python_secret_bindings(tree: ast.AST) -> list[tuple[str | None, ast.expr]]:
                     continue
                 bindings.extend((_python_secret_assignment_target(paired_target), paired_value) for paired_target, paired_value in pairs)
         elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)):
-            # A bare annotation binds no value at all, so ``AnnAssign.value`` is None.
+            # 赤裸的注解完全没有价值，所以 ``AnnAssign.value`` 是 None。
             bindings.append((_python_secret_assignment_target(node.target), node.value))
         elif isinstance(node, ast.keyword):
-            # ``**spread`` carries ``arg=None`` and binds no name of its own.
+            # ``**spread`` 携带 ``arg=None`` 并约束了自己没有名字的。
             if node.arg is not None:
                 bindings.append((node.arg, node.value))
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             params = [*node.args.posonlyargs, *node.args.args]
             if node.args.defaults:
-                # Positional defaults align with the trailing parameters.
+                # 位置默认值与后缀参数一致。
                 bindings.extend((param.arg, default) for param, default in zip(params[len(params) - len(node.args.defaults) :], node.args.defaults, strict=True))
             bindings.extend((param.arg, default) for param, default in zip(node.args.kwonlyargs, node.args.kw_defaults, strict=True) if default is not None)
     return bindings
@@ -585,8 +585,8 @@ def _python_secret_literal_parts(expr: ast.expr) -> list[ast.expr]:
         if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)):
             parts.append(node)
             continue
-        # Right goes on first so the left operand is collected first: a
-        # concatenation reads in source order however it is parenthesised.
+        # 右起先是，左起后起的操作被收集:一
+        # 个接合按源顺序读取，但以括号表示。
         stack.append(node.right)
         stack.append(node.left)
     return parts
@@ -624,7 +624,7 @@ def _python_secret_literal_members(expr: ast.expr) -> list[ast.expr]:
     if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
         return list(expr.elts)
     if isinstance(expr, ast.Dict):
-        # A ``{**spread}`` entry carries a None key and names nothing of its own.
+        # A ``{**spread}`` 条目携带了 None 个密钥，没有自己的名字。
         members: list[ast.expr] = []
         for key, value in zip(expr.keys, expr.values, strict=True):
             if key is not None:
@@ -781,8 +781,8 @@ def _scan_python(rel_path: str, text: str) -> list[SecurityFinding]:
                 has_network_sink = True
                 network_node = network_node or handle_sink
         except RecursionError:
-            # The AST is untrusted. Preserve deterministic findings collected above when an
-            # adversarially deep tree exceeds the recursive handle-analysis budget.
+            # AST 是不信任的。 当一个对峙的深树超过递
+            # 归式手柄分析预算时，保留上面收集的确定性结论。
             logger.warning("SkillScan client-handle analysis hit recursion limit for %s", rel_path)
 
     if {"dup2", "socket", "subprocess"} <= reverse_shell_parts:
@@ -965,7 +965,7 @@ def _tokenize_shell(command: str, start: int = 0, *, budget: _ShellTokenBudget |
                 i += len(operator)
                 continue
             if ch in "\n;|&()`":
-                # A leading subshell group can wrap the pipeline consumer.
+                # 一个领先的子壳组可以包接管道消费者。
                 if ch == "(" and not word_started and (not tokens or (tokens[-1] == "(" and not isinstance(tokens[-1], _ShellWord))):
                     tokens.append("(")
                     i += 1
@@ -1171,8 +1171,8 @@ def _env_launches_shell(tokens: list[str]) -> bool:
 
 def _scan_shell(rel_path: str, text: str) -> list[SecurityFinding]:
     findings: list[SecurityFinding] = []
-    # Unmistakable reverse-shell signals hard-block; weaker idioms (bash -i,
-    # mkfifo) only warn->LLM because they appear in legitimate scripts.
+    # 不可移动的倒壳信号硬块。更弱的平面(bash-i,mkfifo)
+    # 只发出警告-> LLM,因为它们出现在合法的脚本中。
     if match := re.search(r"(/dev/tcp/|nc\s+-e\b)", text):
         findings.append(_finding_from_match("shell-reverse-shell", rel_path, text, match))
     if match := re.search(r"(bash\s+-i\b|mkfifo\s+)", text):
@@ -1180,28 +1180,28 @@ def _scan_shell(rel_path: str, text: str) -> list[SecurityFinding]:
     if re.search(r"(/etc/shadow|/etc/passwd)", text) and re.search(r"\b(curl|wget|nc|scp)\b", text):
         findings.append(_finding_for_text("shell-sensitive-exfil", rel_path, text, "/etc"))
     code = _shell_code_only(text)
-    # Both passes share a file-sized work bound, even if regex anchors overlap
-    # inside untrusted quoted text. Exhaustion conservatively retains a warning.
+    # 两个通过都共享一个文件大小的工作绑定，即使regex锚在未
+    # 信任的引用文本中重叠。 Exfective保守地保留了警告。
     token_budget = _ShellTokenBudget(2 * len(code))
     if match := re.search(
-        # Each repeated alternative consumes a distinct first character (or
-        # a backslash plus a distinct following character), avoiding nested
-        # overlapping repeats when a download command has no pipe.
+        # 每个重复的替代程序会消耗一个独特的第一个
+        # 字符(或者反斜加一个不同的后继字符),
+        # 避免一个下载命令没有管时被嵌入重叠重复。
         r"\b(?:curl|wget)\b(?:[^\\\r\n|;]|\\\r?\n|\\[^\r\n])*"
         r"\|(?:\s|\\\r?\n)*(?:sudo(?:\s|\\\r?\n)+"
-        # A sudo option that takes a separate value (`-u user`, `-g group`,
-        # `-h host`, ...) must swallow that value too: otherwise
-        # `| sudo -u deploy bash` leaves the matcher parked on the username and
-        # misses the shell. This class is hand-maintained, so an option that
-        # takes a value must be listed here or it regresses to a miss; the
-        # case-sensitivity also keeps `-H` (no value) in the next branch.
+        # sudo 选项需要单独的值 `-u user`,
+        # `-g group`, `-h host`, 也必须吞入该值:
+        # 否则 `| sudo -u deploy bash` 将
+        # 匹配者停放在用户名上， 并错过了 shell。 此类是手
+        # 持的， 因此一个需要值的选项必须在此列出， 或退到错;。
+        # 大小写敏感性也保留 `-H` (无值)在下一个分支中。
         r"(?:-[acCDghprRtTuU]\b(?:\s|\\\r?\n)+[^\s|;\\]+(?:\s|\\\r?\n)+"
-        # The standalone branch must not re-consume a value-taking option:
-        # `-u` would otherwise match both alternatives, and a chain of them
-        # inside `*?` lets the matcher explore every one-/two-token partition
-        # (exponential) before the non-shell tail fails. The lookahead keeps
-        # the two branches mutually exclusive, so each token is consumed in
-        # exactly one way and a failing chain stays linear.
+        # 独立的分支不得重新承担一个取值选项:
+        # `-u` 将匹配两种替代品，其中的一串在
+        # `*?` 内部让匹配者在非壳尾失败前每探索一个
+        # - /two-token 分区(责任 )。
+        # 望头组织保持两分支相互排斥，因此每个令牌都以
+        # 完全一个方式被消耗，一个失败的链条保持线性。
         r"|-(?![acCDghprRtTuU]\b)\S+(?:\s|\\\r?\n)+)*?)?(?:/usr/(?:local/)?bin/|/bin/)?"
         rf"(?:{_SHELL_NAME_ALTERNATION})\b",
         text,
@@ -1218,7 +1218,7 @@ def _scan_shell(rel_path: str, text: str) -> list[SecurityFinding]:
         text,
     ):
         findings.append(_finding_from_match("shell-destructive-command", rel_path, text, match))
-    # Only a command position counts, and only in shell code: see `_shell_code_only`.
+    # 只有命令位置才算数，并且只有外壳代码:见 `_shell_code_only`.
     for match in _SHELL_ENV_COMMAND_RE.finditer(code):
         command = match.group("cmd")
         if command != "printenv" and not command.startswith("export"):
@@ -1319,9 +1319,9 @@ def _read_archive_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes | 
 
 
 def _redact_secret_evidence(value: str) -> str:
-    # Drop the value entirely: the rule_id already names the secret category, and
-    # any retained prefix (e.g. value[:6]) leaks real token bytes into findings
-    # that flow to Gateway responses and LLM context.
+    # 完全放下值: rule_id 已经命名了密类， 任何保留
+    # 前缀 e.g. value [:6]) 都会将真正的符
+    # 号字节泄露到结果中， 流到网关响应和 LLM 上下文中。
     return "[redacted]"
 
 
@@ -1360,14 +1360,14 @@ def _archive_member_traverses(name: str) -> bool:
 
 
 def _archive_member_has_colon(name: str) -> bool:
-    # A colon has no legitimate use in a relative archive member path (zip
-    # entries use ``/`` separators; a real Windows drive prefix is already
-    # caught by ``_archive_member_is_absolute``). On Windows/NTFS a colon
-    # elsewhere in the path addresses an Alternate Data Stream on the
-    # preceding path component (e.g. ``scripts/run.sh:hidden.txt`` attaches
-    # hidden content to ``run.sh`` instead of creating a sibling file), and
-    # that stream is invisible to directory-listing-based scanning. Reject
-    # outright rather than trying to allow-list "safe" colon positions.
+    # 结肠在相对归档成员路径(zip access ``/`` sepalators;
+    # 一个真实的Windows驱动器前缀已被
+    # ``_archive_member_is_absolute`` 所捕获) 中没有合法用途。 在 Windows/
+    # NTFS 路径中其他地方的结肠会地址是上一条路径组件 e.g 上的备
+    # 用数据流。 ``scripts/run.sh:hidden.txt`` 附加
+    # 隐藏内容到 ``run.sh`` 而不是创建兄弟姐
+    # 妹文件， 而该流对于基于目录列表的扫描是看不见的。
+    # 直接拒绝而不是试图允许列表“ 安全” 的结肠位置。
     return ":" in name
 
 
@@ -1407,8 +1407,8 @@ def _binary_magic_evidence(prefix: bytes) -> str:
 
 
 def _decode_text_for_analysis(file_bytes: bytes) -> str | None:
-    # Binaries are rejected by the NUL probe and the decode failure below, so
-    # every NUL-free, UTF-8-decodable file is analyzed regardless of extension.
+    # 二进制被 NUL 探测器所拒绝，下面的解码失败，所以无论扩展
+    # 与否，都会分析出每 NUL -无， UTF -8-可解码文件。
     if b"\x00" in file_bytes[:_TEXT_PROBE_BYTES]:
         return None
     try:
@@ -1418,9 +1418,9 @@ def _decode_text_for_analysis(file_bytes: bytes) -> str | None:
 
 
 def _decode_script_lossily(rel_path: str, file_bytes: bytes) -> str | None:
-    # Interpreters run code despite a stray NUL or non-UTF-8 byte (a PEP 263
-    # cookie even makes Latin-1 valid Python), so skipping code files as binaries
-    # would let one byte hide the whole file. Replacement characters keep line numbers.
+    # 翻译员尽管有出轨但仍运行代码 NUL 或非国家UTF-8字节(a)
+    # PEP 263个饼干甚至让拉丁一号有效 Python),所以跳
+    # 过代码文件作为二进制会让一个字节隐藏整个文件。替换字符会保留行号。
     if not is_code_file(rel_path, file_bytes):
         return None
     return file_bytes.decode("utf-8", errors="replace")
@@ -1446,8 +1446,8 @@ def _http_host(url: str) -> str | None:
     if not url[:8].lower().startswith(("http://", "https://")):
         return None
     try:
-        # Parse the authority so IPv6 brackets and userinfo cannot be mistaken
-        # for the host. Malformed URLs remain outbound in _is_outbound_url.
+        # 解析权限， 因此 IPv6 括号和 userinfo 无法误认为主机。
+        # 错误的 URL 仍然在 _is_outbound_url 中存在。
         host = urlsplit(url).hostname
     except ValueError:
         return None
@@ -1500,22 +1500,22 @@ def _compile_mode_is_exec(node: ast.Call) -> bool:
 
 
 def _call_shell_may_be_true(node: ast.Call) -> bool:
-    # Fail closed on ambiguity: a ``shell=`` keyword is only safe when it is a
-    # literal, statically-provable ``False``. Any other value under that keyword,
-    # the literal ``True``, any other literal, or a non-literal expression such as
-    # a variable or a function call (``shell=shell_flag``, ``shell=bool(1)``),
-    # cannot be proven safe by static analysis, so it is treated the same as an
-    # explicit ``shell=True`` rather than silently falling through to the
-    # non-blocking ``python-subprocess`` classification.
+    # 失败时拒绝访问，关于歧义:a ``shell=`` 关键词只有在是字面，
+    # 静态可被证实 ``False`` 时才安全。 该关键词下的任何其他值，
+    # 字面 ``True``,其他任何字面，或非字面表达，如可变或函数调用
+    # ``shell=shell_flag``, ``shell=bool(1)``
+    # 等，都无法通过静态分析证明是安全的，所以它与一个字一样被处理。
+    # 明确 ``shell=True``,而不是默默地通过非
+    # 阻塞 ``python-subprocess`` 分类。
     for keyword in node.keywords:
         if keyword.arg is None:
-            # ``**mapping`` / ``**kwargs`` unpacking: represented in the AST as a
-            # keyword with ``arg is None``. The mapping's contents (and whether it
-            # even carries a ``shell`` key) are not knowable by static analysis, so
-            # this fails closed the same as a variable/expression shell= value.
-            # Deliberate, documented over-block: a harmless kwargs-unpack with no
-            # ``shell`` key also blocks, since the alternative (inspecting the
-            # unpacked mapping's contents) is not generally possible statically.
+            # ``**mapping`` / ``**kwargs`` 解包:
+            # 作为关键词 AST 中表示为 ``arg is None``.
+            # 映射的内容(以及它是否携带了 ``shell`` 密钥)通过静态
+            # 分析是无法知道的，因此这个失败关闭了与变量/表达外壳=值相同的。
+            # 精心设计，记录的过度块:一个无害的克瓦格-外包装，
+            # 没有 ``shell`` 键，也存在块，因为替代
+            # 物(检查已解开的绘图内容)一般不可能静态地进行。
             return True
         if keyword.arg == "shell":
             return not (isinstance(keyword.value, ast.Constant) and keyword.value.value is False)
@@ -1548,31 +1548,31 @@ def _call_is_network_sink(call_name: str) -> bool:
     }
 
 
-# Instance clients split construction from egress: the constructor does no I/O and the
-# outbound call is an attribute call on a variable, so neither statement alone is a
-# call-name sink. The signal therefore follows only the minimum high-confidence chain:
-# known constructor -> simple name/alias -> constructor-supported direct method call in
-# the same lexical scope. Nested scopes inherit only stable import aliases and never client
-# handles. Comprehensions, walrus-bearing statements, annotations, and executable expressions
-# in complex binding targets deliberately produce no finding from this signal; any names those
-# skipped constructs may bind are invalidated so stale state cannot create a finding.
+# 实例客户端将构建从 Egress 中分割: 构造器不执行
+# I/O, 并且外出调用是一个变量上的属性调用， 因此单是声明
+# 都不是一个调用名槽。 因此， 信号只遵循最小的高信任链 :
+# 已知的构造器 - > 简单名称/ 化名 - > 构造器支持的直
+# 接方法调用相同的语法范围。 Nested 范围只继承稳定的导
+# 入化名，而从来不会处理客户端。复杂绑定目标中的理解、有海象的语
+# 句、说明和可执行表达式会故意不从此信号中找到任何结果。任何名称
+# 被跳过的结构可能绑定为无效， 因此 stale 状态不能创建一个结果。
 #
-# Handles reached by a value rather than by a name -- an attribute, a container item, a factory
-# return, a locally aliased constructor, a dynamic `getattr` -- and sinks invoked as anything other
-# than `name.method(...)` are outside that chain by construction: following them is value tracking,
-# which RFC #2634 puts beyond Phase 5. These are scope decisions, not gaps; issue #4296 enumerates
-# them and `test_python_declared_false_negatives_stay_unreported` pins each one, so widening or
-# narrowing the model has to change that test rather than change behaviour silently.
+# 由价值而不是名称达到的处理 -- -- 属性、容器项目、工厂返回、本地化建筑
+# 者、动态 `getattr` -- -- 以及作为非 `name.method(...)`
+# 的物料引用的汇通过建筑在链外:后面是价值追踪， RFC #2634
+# 将价值追踪放在第五阶段之外。这些是范围决定，而不是差距。问题#4296列举
+# 并且 `test_python_declared_false_negatives_stay_unreported`
+# 将每个都钉上， 所以扩大或缩小模型必须改变这个测试而不是默默改变行为。
 #
-# Compound bodies are still walked from isolated entry-state copies so `if True:` is not a
-# universal bypass. A part that cannot follow a sibling's binding -- an `if` branch, the one
-# `match` case that runs, a `try` or loop body -- keeps the enclosing handle live and applies its
-# own rebinding in source order; parts that can follow a sibling (a loop or `try` `else`, a
-# handler, a `finally`) still start with those names dropped, so a rebind on one path cannot be
-# read as live on the next. Names the statement binds as it dispatches -- a loop target, an
-# `except ... as` name, a `match` capture -- are always dropped first. Every AST visit
-# and copied scope entry consumes a deterministic work budget, and the walk stops as soon
-# as it finds one sink. This bounds the branch-copy cost on untrusted source.
+# 复合体仍然从孤立的输入状态复制品中走出，因此 `if True:` 不是通用的绕行。
+# 不能遵循兄弟会约束的部分 -- -- 分支 `if`,运行的分支 `match`,
+# 运行的分支 `try` 或循环体 -- -- 保持了附加的手柄的活性，并按源顺
+# 序应用自己的再约束。部分可以遵循兄弟会约束(循环或 `try`, `else`,a
+# 处理器， a `finally` ) 仍然从这些名字被丢弃开始， 因此无法在下一个
+# 路径上读取一个重置的状态。 名称: 声明发送时绑定 -- -- 循环目标， 名称
+# `except... as`, 名称 `match` 抓取 -- -- 总是先被丢弃。
+# 每一次 AST 访问和复制的镜面条目都会消耗确定的工作预算， 步行会立刻停止。
+# 因为它找到一个沉入。这限制了未信任源的分支复制成本。
 
 
 @dataclass(frozen=True)
@@ -1582,7 +1582,7 @@ class _ClientSpec:
     async_context: bool = False
 
 
-# Keep response-only operations such as `getresponse()` out: this signal needs outbound I/O.
+# 保持仅响应操作， 如 `getresponse()`: 此信号需要输出 I/O.
 _PYTHON_CLIENT_SPECS = {
     "http.client.HTTPConnection": _ClientSpec(frozenset({"request", "connect", "send"})),
     "http.client.HTTPSConnection": _ClientSpec(frozenset({"request", "connect", "send"})),
@@ -1595,8 +1595,8 @@ _PYTHON_CLIENT_ANALYSIS_BUDGET = 100_000
 _PYTHON_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
 _PYTHON_COMPREHENSION_NODES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 _PYTHON_MATCH_CAPTURE_NODES = (ast.MatchAs, ast.MatchStar, ast.MatchMapping)
-# Statements whose parts do not all run, or run an unknown number of times. Their bodies are
-# analyzed from a copy and every name they bind is dropped afterwards.
+# 部分不全运行或运行次数未知的语句，其身体从副
+# 本中分析出来，然后将每个被绑起来的名字都丢掉。
 _PYTHON_BRANCHING_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.TryStar, ast.Match)
 
 
@@ -1684,11 +1684,11 @@ def _walk_client_scope(node: ast.AST, scope: _ClientScope, inherited: _ClientSco
         _drop_client_bindings(scope, set(_client_assignment_target_names(node.target)))
         return
     if isinstance(node, ast.TypeAlias):
-        # PEP 695: the value of `type X = ...` is evaluated lazily -- never on import, only on a
-        # later access to `X.__value__`. Walking it for sinks reports egress that cannot happen and
-        # hard-blocks a benign file, the same reason annotations are not walked (see
-        # _client_scope_prelude). The name it binds is invalidated here rather than descended into,
-        # so skipping the value cannot leave a stale handle behind.
+        # PEP 695: 价值为 `type X = ...` 被粗略评价
+        # -- -- 从不进口，只在以后进入时使用 `X.__value__`。
+        # 为无法发生的汇行报告而走去，并硬地屏蔽一个良性文件，同样的理由
+        # 说明没有被行走(见 _client_scope_prelude。它
+        # 绑定的名称在此无效而不是降入，因此跳过值不能留下一个被打乱的手柄。
         _drop_client_bindings(scope, set(_client_assignment_target_names(node.name)))
         return
     if isinstance(node, _PYTHON_BRANCHING_NODES):
@@ -1760,8 +1760,8 @@ def _walk_client_branching(node: ast.AST, scope: _ClientScope, inherited: _Clien
     follows the statement.
     """
     entry_names = _branching_entry_bound_names(node, analysis)
-    # Names rebound by ordinary statements inside the parts: which part ran is undecided here, so they
-    # stay dropped for the parts that can follow a sibling and live for the parts that cannot.
+    # 名字通过普通语句在部分内部反弹:哪个部分运行在这里没有决定，所
+    # 以它们会留在可以跟随同父异母兄弟的部位上并活到不能运行的部分。
     sibling_names = _branching_bound_names(node, analysis) - entry_names
     for header in _branching_header_exprs(node):
         walrus_names = _walrus_target_names(header, analysis)
@@ -1789,7 +1789,7 @@ def _branching_header_exprs(node: ast.AST) -> list[ast.AST]:
         return [node.test]
     if isinstance(node, ast.Match):
         return [node.subject]
-    return []  # `try` has no header; handler types run only when an exception was raised
+    return []  # `try` 没有标题。处理器类型仅在提出例外时运行
 
 
 def _branching_parts(node: ast.AST) -> list[tuple[list[ast.AST], bool]]:
@@ -1804,7 +1804,7 @@ def _branching_parts(node: ast.AST) -> list[tuple[list[ast.AST], bool]]:
     its `try` body, a later `except*` clause, and a `finally` after any of them.
     """
     if isinstance(node, (ast.Try, ast.TryStar)):
-        # A handler's `type` expression and its body run on the same path, so they share one copy.
+        # 接取者 `type` 的表达方式及其身体运行在同一条路径上，所以他们共享了一张。
         handlers = [[*([handler.type] if handler.type is not None else []), *handler.body] for handler in node.handlers]
         return [(node.body, False), *((body, True) for body in [*handlers, node.orelse, node.finalbody])]
     if isinstance(node, ast.Match):
@@ -1993,7 +1993,7 @@ def _client_scope_bindings(node: ast.AST, analysis: _ClientAnalysis) -> set[str]
 def _collect_client_scope_bindings(node: ast.AST, names: set[str], declared: set[str], analysis: _ClientAnalysis) -> None:
     analysis.charge()
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        names.add(node.name)  # The statement binds its own name here; its body is a separate scope.
+        names.add(node.name)  # 声明在这里约束着自己的名字。其正文是单独的范畴。
         return
     if isinstance(node, ast.Lambda):
         return
@@ -2010,10 +2010,10 @@ def _collect_client_scope_bindings(node: ast.AST, names: set[str], declared: set
     elif isinstance(node, _PYTHON_MATCH_CAPTURE_NODES):
         names.update(_match_capture_names(node))
     if isinstance(node, _PYTHON_COMPREHENSION_NODES):
-        # The expression is not analyzed for sinks, but a walrus target is local to the
-        # containing function. Removing a same-named inherited constructor alias prevents a
-        # definition-order false positive; whether the comprehension executes remains a false
-        # negative by design.
+        # 表达式没有分析汇，但海象目标对内包含
+        # 函数。删除同名的继承构造器别名可防
+        # 止定义顺序 false 为正。理解执
+        # 行是否通过设计仍然是负 false。
         names.update(_walrus_target_names(node, analysis))
         return
     for child in ast.iter_child_nodes(node):

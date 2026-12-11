@@ -12,16 +12,16 @@ import {
   sameGoalInstance,
 } from "./goal-status-helpers";
 
-/** What a `/goal` command did: set and clear write the goal, status only reads it. */
+/** 命令 `/goal` 到底做了什么:设定并清晰地写出目标，状态只读它。 */
 export type GoalChangeKind = "set" | "clear" | "status";
 
 export type UseActiveGoalResult = {
-  /** The goal to render — the optimistic override while set, else server state. */
+  /** 渲染的目标——设定时的乐观覆盖，其他服务器状态。 */
   activeGoal: GoalState | null;
   hasGoal: boolean;
-  /** The current "Goal met" record; null while a goal is active. */
+  /** 目前的"目标已实现"纪录。 null,而一入球是活的。 */
   goalOutcome: ThreadGoalOutcome | null;
-  /** Apply the result of a `/goal` command (`null` hides the goal). */
+  /** 应用一个 `/goal` 命令的结果 `null` 隐藏了入球。 */
   setLocalGoal: (goal: GoalState | null, kind: GoalChangeKind) => void;
 };
 
@@ -33,9 +33,9 @@ export function resolveActiveGoal(
 }
 
 /**
- * The goal and met record to render. An active goal wins over any record; a
- * record shows only while it is current (`isGoalOutcomeCurrent`) and this
- * tab's own `/goal` set or clear has not removed it on the server.
+ * 目标并符合记录来渲染。 一个活动目标胜过任何记录。 一个记录只在它
+ * 为当前 `isGoalOutcomeCurrent` 时显示， 而这
+ * 个标签的自有 `/goal` 设置或清晰度还没有在服务器上删除它。
  */
 export function resolveGoalView({
   localGoal,
@@ -74,7 +74,7 @@ export function shouldResetLocalGoalOverride({
   return serverGoalProvided;
 }
 
-/** A present `goal` value that is not an active goal counts as no goal. */
+/** 现值 `goal` 不是积极目标，则算作没有目标。 */
 export function normalizeServerGoal(
   value: unknown,
 ): GoalState | null | undefined {
@@ -82,25 +82,25 @@ export function normalizeServerGoal(
 }
 
 /**
- * A `/goal` status read, judged by the same rule as thread values. A goal
- * stored without `created_at` stays; its met record has `goal_created_at` "".
+ * A `/goal` 状态读取，根据与会话数值相同的规则判断。 存储在 `created_at`
+ * 之外的一目标会保留。其符合记录的 `goal_created_at` ".
  */
 export function normalizeGoalStatusRead(value: unknown): GoalState | null {
   return isGoalState(value) ? value : null;
 }
 
 /**
- * Reconciles the optimistic `/goal`-command result with the server's goal
- * state and its met record.
+ * 重新调和乐观 `/goal` -command
+ * 的结果，以服务器的目标状态及其满足记录。
  *
- * A `/goal` command updates the UI immediately via `setLocalGoal`. The
- * override yields when the server reports goal state: a thread switch, a
- * present `goal` value (a new `continuation_count`, a stand-down), or a met
- * record of that same goal. Chat streams carry no `values` snapshots, so a
- * goal met on the first run arrives only as a frame without the `goal` key
- * plus `goal_outcome`. A missing key alone is not a clear, since partial
- * values can omit it; the record is. Matching the record to the override's
- * own goal keeps a goal set in the same tick.
+ * A `/goal` 命令立即通过 `setLocalGoal` 更新了
+ * UI. 服务器报告目标状态时的超标收分: a会话开关， 现值 `goal`
+ * (新值 `continuation_count`, 站立), 或同一目
+ * 标的一个满足记录。 Chat 溪流携带了"No `values` 快照",
+ * 因此在第一次运行时实现的目标只作为没有 `goal` 键的框架到达。
+ * + `goal_outcome`。 仅缺一键并不
+ * 明确， 因为部分值可以省略它。 记录是。 匹配记
+ * 录与覆盖目标本身的目标保持一个目标在同一勾选中。
  */
 export function useActiveGoal(
   threadId: string,
@@ -148,8 +148,8 @@ export function useActiveGoal(
     (goal: GoalState | null, kind: GoalChangeKind) => {
       setLocalGoalState(goal);
       if (kind !== "status") {
-        // The write removed the record on the server, but this tab's values
-        // keep it until the next run.
+        // 写入删除了服务器上的记录， 但此
+        // 标签的值将它保存到下一次运行时。
         setHiddenOutcomeKey(goalOutcomeKey(outcomeRef.current));
       }
     },

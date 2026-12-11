@@ -91,7 +91,7 @@ describe("artifact drafts with real authentication", () => {
     const view = render(<App />);
     act(() => draftState.setDrafts({ [filepath]: dirtyDraft }));
     view.rerender(<App offline />);
-    // Unknown auth must not expose the previous account's file contents.
+    // 未知的认证不能披露上一个账户的文件内容。
     expect(screen.getByText("no draft")).toBeTruthy();
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);

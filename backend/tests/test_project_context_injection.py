@@ -92,7 +92,7 @@ def test_render_project_block_neutralizes_blocked_tags_in_instructions():
     assert "</project> and" not in block
     assert "&lt;/project&gt;" in block
     assert "&lt;system-reminder&gt;" in block
-    # Exactly one structural close tag remains — the block's own.
+    # 只有一个结构上的近距离标记仍然属于这个街区
     assert block.count("</project>") == 1
 
 
@@ -109,7 +109,7 @@ def test_render_project_block_unassigned_or_malformed_returns_none():
 
 
 # ---------------------------------------------------------------------------
-# is_project_context_message — recognition requires prefix + marker + provenance
+# is_project_context_message -识别需要前缀+标记+出处。
 # ---------------------------------------------------------------------------
 
 
@@ -162,7 +162,7 @@ def test_transient_message_is_hidden_and_not_a_dynamic_context_reminder():
 
 
 # ---------------------------------------------------------------------------
-# project_context_insertion_index — anchoring
+# project_context_insertion_index -锚地。
 # ---------------------------------------------------------------------------
 
 
@@ -201,8 +201,8 @@ def test_index_is_stable_across_the_tool_loop():
     ]
     runtime = _runtime(pre_existing_message_ids={"sys"})
     index = project_context_insertion_index(messages, runtime)
-    # Before the user turn: never between the tool call and its result, never
-    # appended after the tool result.
+    # 在用户转出前:从不在工具调用及其
+    # 结果之间，从不在工具结果后附出。
     assert index == 1
 
 
@@ -241,7 +241,7 @@ def test_index_recomputes_from_the_current_request_after_compaction():
 
 
 # ---------------------------------------------------------------------------
-# wrap_model_call — request-only delivery
+# wrap_model_call ——只要求交付
 # ---------------------------------------------------------------------------
 
 
@@ -261,11 +261,11 @@ def test_wrap_inserts_exactly_one_project_message_before_the_user_turn():
     project_messages = _project_messages(assembled)
     assert len(project_messages) == 1
     block = project_messages[0]
-    assert assembled.index(block) == 3  # immediately before u-2
+    assert assembled.index(block) == 3  # 就在U -2号线前
     assert block.content == '<project id="p-1" name="Roadmap">\nPrefer boring solutions.\n</project>'
     assert block.additional_kwargs["hide_from_ui"] is True
     assert _DYNAMIC_CONTEXT_REMINDER_KEY not in block.additional_kwargs
-    # User content untouched.
+    # 用户内容未受影响。
     assert [m.content for m in assembled if isinstance(m, HumanMessage) and m is not block] == ["old turn", "current turn"]
 
 
@@ -333,11 +333,11 @@ def test_wrap_places_block_after_leading_system_messages_when_no_current_user_an
 
     project_messages = _project_messages(assembled)
     assert len(project_messages) == 1
-    assert assembled.index(project_messages[0]) == 1  # after the leading SystemMessage
+    assert assembled.index(project_messages[0]) == 1  # 领先 SystemMessage 之后
 
 
 # ---------------------------------------------------------------------------
-# Latest-only semantics — the next run renders the next pinned snapshot only
+# 最新唯一语义——下一轮运行只让下一轮被钉住的快照
 # ---------------------------------------------------------------------------
 
 
@@ -404,7 +404,7 @@ def test_no_correction_or_update_messages_appear_anywhere():
 
 
 # ---------------------------------------------------------------------------
-# Memory/date injection is untouched by the pinned snapshot
+# 内存/ 日期注射未被被被绑住的快照所影响
 # ---------------------------------------------------------------------------
 
 
@@ -451,7 +451,7 @@ def test_midnight_update_is_identical_with_and_without_pinned_snapshot():
 
 
 # ---------------------------------------------------------------------------
-# Journal fingerprints — one context:memory event at first successful assembly
+# 期刊指纹——一个背景:记忆活动，第一次成功组装
 # ---------------------------------------------------------------------------
 
 

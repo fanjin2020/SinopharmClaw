@@ -40,16 +40,16 @@ class LocalAuthProvider(AuthProvider):
         if user is None:
             return None
 
-        # Operator-disabled account (#3462 gap 3): no password is even
-        # compared — the failure is indistinguishable from unknown-credentials
-        # to the caller, so nothing about the account state leaks through the
-        # login path (the distinct ACCOUNT_DISABLED code is surfaced only by
-        # the session dependency once a token exists).
+        # 操作员-残疾账户( )#3462 缺口3:没
+        # 有密码甚至被比对——失败与未知的证书无法区
+        # 分给呼叫者，因此账户状态没有任何信息通过登录
+        # 路径泄露(区别) ACCOUNT_DISABLED
+        # 代码仅由会话依赖在符号存在后表面。
         if getattr(user, "disabled", False):
             return None
 
         if user.password_hash is None:
-            # OAuth user without local password
+            # OAuth 用户没有本地密码
             return None
 
         if not await verify_password_async(password, user.password_hash):
@@ -60,8 +60,8 @@ class LocalAuthProvider(AuthProvider):
                 user.password_hash = await hash_password_async(password)
                 await self._repo.update_user(user)
             except Exception:
-                # Rehash is an opportunistic upgrade; a transient DB error must not
-                # prevent an otherwise-valid login from succeeding.
+                # Rehash是一种机会性升级。瞬态 DB
+                # 出错不得阻止一个否则有效的登录成功。
                 logger.warning("Failed to rehash password for user %s; login will still succeed", user.email, exc_info=True)
 
         return user

@@ -103,8 +103,8 @@ class OpenAICompatibleContentFilterDetector:
             return None
 
         extras: dict[str, Any] = {}
-        # Azure OpenAI ships a structured content_filter_results block; carry it
-        # through so operators can see *what* was filtered without re-tracing.
+        # Azure OpenAI 船体为结构化 content_filter_results
+        # 块。携带过后，操作者可以看到 * * 被过滤而无再跟踪。
         response_metadata = getattr(message, "response_metadata", None) or {}
         if isinstance(response_metadata, dict):
             filter_results = response_metadata.get("content_filter_results")
@@ -200,13 +200,13 @@ class GeminiSafetyDetector:
     name = "gemini_safety"
 
     _DEFAULT_FINISH_REASONS = (
-        # Text safety
+        # 文本安全
         "SAFETY",
         "BLOCKLIST",
         "PROHIBITED_CONTENT",
         "SPII",
         "RECITATION",
-        # Image safety (multimodal generation)
+        # 图像安全(多式联运生成)
         "IMAGE_SAFETY",
         "IMAGE_PROHIBITED_CONTENT",
         "IMAGE_RECITATION",
@@ -224,7 +224,7 @@ class GeminiSafetyDetector:
         extras: dict[str, Any] = {}
         response_metadata = getattr(message, "response_metadata", None) or {}
         if isinstance(response_metadata, dict):
-            # Gemini surfaces per-category scoring under safety_ratings.
+            # Gemini 下按类别计分的表面 safety_ratings.
             ratings = response_metadata.get("safety_ratings")
             if ratings:
                 extras["safety_ratings"] = ratings

@@ -69,7 +69,7 @@ async function getAgentWithRetry(agentName: string) {
     try {
       return await getAgent(agentName);
     } catch {
-      // Retry until the write settles or the attempts are exhausted.
+      // 重试直到写完或尝试用完为止
     }
   }
 
@@ -90,7 +90,7 @@ export default function NewAgentPage() {
   const [setupAgentStatus, setSetupAgentStatus] =
     useState<SetupAgentStatus>("idle");
 
-  // Each Save or later setup result supersedes earlier read-back callbacks.
+  // 每个保存或后期设置结果取代了更早的回调。
   const saveAttempt = useRef(0);
   useEffect(
     () => () => {
@@ -176,15 +176,15 @@ export default function NewAgentPage() {
         err instanceof AgentNameCheckError &&
         err.reason === "request_failed"
       ) {
-        // Surface the backend-provided detail (e.g. validation error) when
-        // one is present, wrapped in a localised prefix so zh-CN users
-        // don't see a bare English string next to the surrounding Chinese
-        // UI. Falls back to the generic localised fallback when the backend
-        // sent no detail — `err.message` is unreliable for this branch
-        // because `checkAgentName` substitutes a generated fallback string
-        // ("Failed to check agent name: ${statusText}") when `detail` is
-        // missing, so testing `err.message` would always be truthy and the
-        // generated fallback would leak through.
+        // 表面显示后端提供的详情 e.g. 验证错误当一个存
+        // 在时， 包裹在本地化的前缀中， 所以zh- CN
+        // 用户不会看到周围的中文旁边的一串赤色的英文字符串
+        // UI. 回到通用本地化回退当后端发送无细节时——
+        // `err.message` 对于这个分支是不可靠的。
+        // 因为 `checkAgentName` 替换生成的回退字符
+        // 串 (“ 未能检查 ” 智能体名称 : ${statusText}
+        // " ) 何时 `detail` 缺少， 所以测试
+        // `err.message` 永远是真实的，产生回退就会漏出。
         setNameError(
           err.detail
             ? t.agents.nameStepCheckErrorWithDetail.replace(

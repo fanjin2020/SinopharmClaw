@@ -15,22 +15,22 @@ class LLMProvider:
     default_model: str
     env_var: str | None
     package: str | None
-    # Optional: some providers use a different field name for the API key in YAML
+    # 可选: 有的提供方在 YAML 中键使用不同的字段名 API
     api_key_field: str = "api_key"
-    # Extra config fields beyond the common ones (merged into YAML)
+    # 超出普通字段的外置配置字段( 合并为 YAML )
     extra_config: dict = field(default_factory=dict)
-    # Per-model supports_vision overrides for providers whose models differ in
-    # capability (e.g. MiniMax M3 supports vision but M2.7 is text-only). The
-    # provider-level extra_config holds the default (default_model) capability.
+    # per-model supports_vision 的超接提供方，其型号在能力上
+    # 有所不同 e.g. MiniMax M3 支持视觉，但 M2 7. 仅限文本。 提
+    # 供方级 extra_config 持有默认 default_model 的能力。
     model_vision_overrides: dict[str, bool] = field(default_factory=dict)
-    # Per-model extra_config keys to leave out for models whose API rejects
-    # them (e.g. Claude Sonnet 5.5 rejects budget_tokens and thinking disabled).
+    # 平均每名模特 extra_config 键以保留给其 API 拒绝他们(e.g. Claude
+    # 索内 5.5拒绝 budget_tokens and thinking disabled).
     model_omitted_config: dict[str, tuple[str, ...]] = field(default_factory=dict)
     auth_hint: str | None = None
     base_url_prompt: str | None = None
     model_prompt: str | None = None
-    # For generic OpenAI-compatible gateways the wizard cannot infer whether the
-    # user-supplied model supports thinking/reasoning, so prompt for it explicitly.
+    # 对于通用的OpenAI兼容性网关，向导不能推断
+    # 用户提供的模式是否支持思维/推理，因此明确迅速。
     ask_thinking_support: bool = False
 
     def extra_config_for(self, model_name: str) -> dict:
@@ -52,7 +52,7 @@ class WebProvider:
     display_name: str
     description: str
     use: str
-    env_var: str | None  # None = no API key required
+    env_var: str | None  # None =无 API 所需密钥
     tool_name: str
     extra_config: dict = field(default_factory=dict)
 
@@ -63,7 +63,7 @@ class SearchProvider:
     display_name: str
     description: str
     use: str
-    env_var: str | None  # None = no API key required
+    env_var: str | None  # None =无 API 所需密钥
     tool_name: str = "web_search"
     extra_config: dict = field(default_factory=dict)
 
@@ -198,16 +198,16 @@ LLM_PROVIDERS: list[LLMProvider] = [
             "max_tokens": 131072,
             "context_window": 1000000,
             "supports_vision": True,
-            # Declarative reasoning contract (issue #5073). GLM-5.3-Flash cannot
-            # disable thinking and only accepts low/high/max effort, so the
-            # contract keeps thinking on for every foreground and background
-            # call, maps DeerFlow's generic minimal/medium presets onto the
-            # provider vocabulary, and serializes clear_thinking=true so the
-            # model does not require exact reasoning replay after summarization.
-            # `default` also governs callers that never choose an effort
-            # (summarization, title generation, subagents), so it stays at
-            # `high` rather than the provider's deepest `max`; `max` remains
-            # selectable in the composer.
+            # 声明推理合同(问题#5073) GLM -5.3-Flash
+            # 不能使思维失去功能，只能接受低/高/最大努力，
+            # 因此合同继续思考每个前景和背景的呼声，地图 DeerFlow
+            # 的通用最小/中度预设值会放在提供方词汇上，序
+            # 列化 clear_thinking = true,所以
+            # 模型不需要在总结后精确的推理重放。
+            # `default` 还管辖从未选择努力的来电
+            # 者(总结，标题生成，子智能体),因此它停留在
+            # `high` 而不再是提供方最深处 `max`;
+            # `max` 仍然可以在作曲家中选择。
             "reasoning": {
                 "thinking": "required",
                 "dialect": "openai_extra_body",
@@ -219,8 +219,8 @@ LLM_PROVIDERS: list[LLMProvider] = [
                 },
             },
             "extra_body": {"tool_stream": True},
-            # Z.AI streams terminal usage without requiring OpenAI's undocumented
-            # stream_options.include_usage request field.
+            # Z.AI 溪口站使用无需 OpenAI 无证
+            # stream_options. include_usage 请求字段。
             "stream_usage": False,
         },
     ),
@@ -274,7 +274,7 @@ LLM_PROVIDERS: list[LLMProvider] = [
             "supports_vision": True,
             **ANTHROPIC_THINKING_CONFIG,
         },
-        # Sonnet 5.5 thinks by default and rejects budget_tokens and thinking disabled.
+        # 索内 5.5默认认为并拒绝 budget_tokens,认为是残疾。
         model_omitted_config={"claude-sonnet-5-5": ("when_thinking_enabled", "when_thinking_disabled")},
     ),
     LLMProvider(
@@ -728,9 +728,9 @@ SEARCH_PROVIDERS: list[SearchProvider] = [
         display_name="You.com",
         description="Own index with extracted page snippets, free tier needs no key",
         use="deerflow.community.youcom.tools:web_search_tool",
-        # No env_var: the provider falls back to You.com's keyless endpoint, so the
-        # wizard should not demand a key. Operators who have one set YDC_API_KEY in
-        # .env (or api_key in config.yaml) and the provider switches endpoints.
+        # 没有 env_var: 数据提供方倒车 You.com键入无端点， 因此
+        # 向导不应该要求键入。 拥有一个组合的运算符 YDC_API_KEY 中文本
+        # 中(或 api_key 内 config.yaml和数据提供方切换端点。
         env_var=None,
         extra_config={"max_results": 5},
     ),

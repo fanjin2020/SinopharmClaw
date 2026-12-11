@@ -23,12 +23,12 @@ from app.channels.service import _CHANNEL_REGISTRY
 from deerflow.reflection import resolve_class
 
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
-# Third-party modules the channel implementations import at module level.
+# 第三方模块，频道执行在模块一级导入。
 _CHANNEL_SDK_MODULES = ("lark_oapi", "slack_sdk", "telegram", "discord", "dingtalk_stream", "aibot", "websockets", "cryptography", "markdown_to_mrkdwn")
 
 
 def test_capabilities_cover_channel_registry():
-    # A provider registered without a capability entry (as qq once was) fails here.
+    # 登记无能力条目的A提供方在此失效(如qq一次)。
     assert set(CHANNEL_CAPABILITIES) == set(_CHANNEL_REGISTRY)
     assert CHANNEL_CAPABILITIES["qq"]["proactive_notifications"] is True
 
@@ -71,13 +71,13 @@ def _missing_optional_module(exc: BaseException) -> str | None:
 
 @pytest.mark.parametrize("provider", sorted(CHANNEL_CAPABILITIES))
 def test_proactive_flag_matches_send_notification_override(provider):
-    # Resolved exactly as the channel service starts a channel.
+    # 完全在频道服务启动频道时解决。
     try:
         cls = resolve_class(_CHANNEL_REGISTRY[provider], base_class=None)
     except ImportError as exc:
         missing = _missing_optional_module(exc)
         if missing is None or provider == "wecom":
-            # wecom imports no SDK at module level, so it must always resolve.
+            # wecom在模块级别上导入了" SDK "号，所以它必须始终解决。
             raise
         pytest.skip(f"{provider}: optional SDK {missing} not installed")
     overrides = cls.send_notification is not Channel.send_notification
@@ -102,6 +102,6 @@ def test_importing_capabilities_loads_no_channel_sdk():
 def test_qq_streaming_is_unchanged_by_its_new_entry():
     from app.channels.manager import ChannelManager
 
-    # No running channel service: the manager falls back to the static table,
-    # which says False for qq, as the missing entry did before.
+    # 没有运行的频道服务:管理器倒回静态表，其中
+    # qq的标注 False,和之前的缺失条目一样。
     assert ChannelManager._channel_supports_streaming("qq") is False

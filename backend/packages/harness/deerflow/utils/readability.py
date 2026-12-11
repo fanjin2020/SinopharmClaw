@@ -92,7 +92,7 @@ class Article:
                 if text_part:
                     content.append({"type": "text", "text": text_part})
 
-        # If after processing all parts, content is still empty, provide a fallback message.
+        # 如果处理完所有部分后，内容仍为空，则提供回退消息。
         if not content:
             content = [{"type": "text", "text": "No content available"}]
 
@@ -100,41 +100,41 @@ class Article:
 
 
 _BASE_TAG_RE = re.compile(r"<base", re.IGNORECASE)
-# A successful Readability.js extraction always strips <body> and <title>;
-# their presence in the content signals the subprocess returned the raw document.
+# 成功的取出 Readability.js 总是会剥去 " 身体 " 和 " 标题 ";
+# 中显示的符号，子进程返回原始文档。
 _UNEXTRACTED_DOC_RE = re.compile(r"<body\b[^>]*>|<title\b[^>]*>", re.IGNORECASE)
 _BODY_INNER_RE = re.compile(r"<body[^>]*>(.*)</body>", re.DOTALL | re.IGNORECASE)
 
 
 def _resolve_html_urls(html: str, url: str) -> str:
     """Resolve destinations before extraction can discard the document's base tag."""
-    # A base element requires a literal start-tag prefix. False positives in
-    # comments or text elements still go through HTML5 tree construction.
+    # 一个基元素需要一个字面起步塔克前缀。 False
+    # 评论或文本元素中正数仍然通过 HTML5 树构。
     base = BeautifulSoup(html, "html5lib").find("base", href=True) if _BASE_TAG_RE.search(html) else None
     base_url = url
     if base is not None:
         try:
             candidate = urljoin(url, str(base["href"]).strip())
-            # Keep only bases urljoin can resolve relative paths against.
-            # Opaque bases fall back to the fetched URL; hierarchical FTP remains valid.
+            # 只有库克乌尔克林才能解决相对路径的对立。
+            # 不透明基座倒回取取取的 URL;分级取取取 FTP )仍然有效。
             if urlparse(candidate).scheme in uses_relative:
                 base_url = candidate
         except ValueError:
-            pass  # An invalid base must not prevent extraction of the page.
+            pass  # 无效的基数不能阻止页面被提取。
     resolver = _DestinationRewriter(html, base_url)
     resolver.feed(html)
     resolver.close()
     return resolver.result()
 
 
-# Tokenize attributes only inside a start tag identified by HTMLParser. Keeping
-# source spans avoids rebuilding malformed markup before jsdom parses it.
+# 仅在 HTMLParser 识别的起步标记内切入属性。
+# 保存源长避免在 jsdom 解析前重建错误的标记。
 _ATTRIBUTE_RE = re.compile(r"""([^\s/>=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]*))?""")
 
 
 class _DestinationRewriter(HTMLParser):
-    # Treat link examples inside text-only elements as data, including nested
-    # script-looking text; only the matching closing tag resumes tokenization.
+    # 将文本仅元素内部的链接示例作为数据处理，包括嵌入
+    # 脚本外观的文本。只有匹配的关闭标记恢复了符号化。
     CDATA_CONTENT_ELEMENTS = ("script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext")
 
     def __init__(self, html: str, base_url: str):
@@ -174,7 +174,7 @@ class _DestinationRewriter(HTMLParser):
                 line, column = self.getpos()
                 offset = self.line_offsets[line - 1] + column + match.end(1)
                 self.replacements.append((offset, offset, '="' + escape(self.base_url, quote=True) + '"'))
-            # Browsers use the first duplicate attribute, including a bare one.
+            # 浏览器使用第一个重复属性，包括一个赤色的属性。
             return
 
     def handle_endtag(self, tag):
@@ -205,9 +205,9 @@ class ReadabilityExtractor:
             try:
                 article = simple_json_from_html_string(html, use_readability=True)
             except (subprocess.CalledProcessError, FileNotFoundError) as exc:
-                # A missing executable is an environment-level failure. A
-                # non-zero exit can be document-specific (OOM, stack depth,
-                # malformed input), so only disable Node for the former.
+                # 缺少可执行文件是环境级的失败。非零退
+                # 出可以是文档专用 OOM,堆栈深度，
+                # 输入错误),因此只禁用前者的节点。
                 if isinstance(exc, FileNotFoundError):
                     _readability_js_launch_failed = True
                 stderr = getattr(exc, "stderr", None)
@@ -227,11 +227,11 @@ class ReadabilityExtractor:
         if not html_content or not str(html_content).strip():
             html_content = "No content could be extracted from this page"
 
-        # Detect silent Readability.js degradation: a successful extraction always
-        # strips <body> and <title> from the content. Their presence means the
-        # subprocess returned the raw document (e.g. on Windows where the node
-        # bridge may not produce real output). When detected, use the resolved
-        # HTML's <body> content so that <a> destinations survive.
+        # 检测到无声 Readability.js 降解: 成功的提取总是从
+        # 内容中剥去 < body > 和 < title>。 它们的存在
+        # 意味着子进程返回了Windows上的原始文档 e.g, 而其中节点
+        # 桥可能无法产生真实输出。 当检测到时， 使用已解析的 HTML
+        # ' s <body > 内容， 以使 < a > 目的地存活下来。
         if url and html and _UNEXTRACTED_DOC_RE.search(html_content):
             logger.info("Readability.js returned the unextracted document; using resolved HTML body")
             body_match = _BODY_INNER_RE.search(html)

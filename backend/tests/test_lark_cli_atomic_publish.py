@@ -104,7 +104,7 @@ def test_success_replaces_bytes_and_keeps_the_temporary_mode(tmp_path):
 
     assert target.read_bytes() == b"new runtime"
     if os.name != "nt":
-        # mkstemp publishes mode 0o600; callers chmod the final path afterward.
+        # mkstemp发布模式为0o600;调用者chmod 后取出最终路径。
         assert stat.S_IMODE(target.stat().st_mode) == 0o600
     assert [path for path in target.parent.iterdir() if path.suffix == ".tmp"] == []
 

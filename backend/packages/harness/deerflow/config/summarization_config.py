@@ -9,9 +9,9 @@ from deerflow.config._boolean_guards import reject_boolean
 
 ContextSizeType = Literal["fraction", "tokens", "messages"]
 DEFAULT_SKILL_FILE_READ_TOOL_NAMES: tuple[str, ...] = ("read_file", "read", "view", "cat")
-#: Documented default retention policy after summarization. Shared with the
-#: summarization middleware's fraction-keep degradation fallback so the two
-#: cannot drift apart.
+#: 汇总后记录了默认保留政策。 共
+#享: 汇总中件的分数- 保持降解回退，
+#因此两者: 无法相去相去相去。
 DEFAULT_KEEP: tuple[ContextSizeType, int] = ("messages", 20)
 
 
@@ -103,7 +103,7 @@ class SummarizationConfig(BaseModel):
     )
 
 
-# Global configuration instance
+# 全球配置实例
 _summarization_config: SummarizationConfig = SummarizationConfig()
 
 

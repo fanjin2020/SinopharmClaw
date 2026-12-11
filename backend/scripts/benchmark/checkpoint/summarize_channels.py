@@ -72,9 +72,9 @@ def _load_jsonl(paths: list[Path]) -> list[dict[str, Any]]:
                 if not isinstance(row, dict):
                     errors.append(f"{path}:{line_number}: expected a JSON object")
                     continue
-                # Repetition numbers restart at zero for every benchmark
-                # invocation. Keep the source input in the in-memory row so
-                # separate result files cannot overwrite or pair each other.
+                # 重复编号在 0 点重新开始。
+                # 将源输入保留在内嵌行中， 因此
+                # 无法覆盖或对等单独的结果文件。
                 row[_INPUT_INDEX_FIELD] = input_index
                 rows.append(row)
     if errors:

@@ -16,7 +16,7 @@ from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY
 
 
 def _clone_title_config(config: TitleConfig) -> TitleConfig:
-    # Avoid mutating shared global config objects across tests.
+    # 避免在测试中突变共享的全球配置对象。
     return TitleConfig(**config.model_dump())
 
 
@@ -30,7 +30,7 @@ def _set_test_title_config(**overrides) -> TitleConfig:
 
 class TestTitleMiddlewareCoreLogic:
     def setup_method(self):
-        # Title config is a global singleton; snapshot and restore for test isolation.
+        # 标题配置是一个全局单子。快照并恢复用于测试隔离。
         self._original = _clone_title_config(get_title_config())
 
     def teardown_method(self):
@@ -743,9 +743,9 @@ class TestTitleMiddlewareCoreLogic:
         """A checkpoint with ``messages=None`` (partially-initialized state) must not crash."""
         _set_test_title_config(enabled=True)
         middleware = TitleMiddleware()
-        # ``messages`` key exists but is None — ``state.get("messages", [])`` would
-        # have returned ``None`` (default only applies on missing key), so this
-        # exercises the ``or []`` coercion the helper relies on.
+        # ``messages`` 键虽存在，但 None -
+        # ``state.get("messages", [])`` 本会返回 ``None`` (默认只
+        # 适用于缺失的键),因此这一操作是 ``or []`` 帮助者所依赖的强制。
         state = {"messages": None}
 
         assert middleware._should_generate_title(state) is False
@@ -759,8 +759,8 @@ class TestTitleMiddlewareCoreLogic:
 
         prompt, user_msg = middleware._build_title_prompt(state)
         assert user_msg == ""
-        # Prompt is still well-formed — just empty user/assistant slots.
-        assert "{user_msg}" not in prompt  # the template was formatted, not left raw
+        # 提示仍然很完善——只是空的用户/助理插槽。
+        assert "{user_msg}" not in prompt  # 模板已格式化，而不是未为原样
 
     def test_should_generate_title_dict_messages_role_normalization(self):
         """Dict-form messages may use either ``type`` or ``role``; both must map correctly."""
@@ -768,9 +768,9 @@ class TestTitleMiddlewareCoreLogic:
         middleware = TitleMiddleware()
         state = {
             "messages": [
-                # ``role: user`` should be normalized to ``human``
+                # ``role: user`` 应实现正常化，改为 ``human``
                 {"role": "user", "content": "Q"},
-                # ``role: assistant`` should be normalized to ``ai``
+                # ``role: assistant`` 应实现正常化，改为 ``ai``
                 {"role": "assistant", "content": "A"},
             ]
         }

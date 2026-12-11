@@ -23,7 +23,7 @@ def prefix(request):
 @pytest.fixture(params=[False, True], ids=["unterminated", "closed"])
 def fenced_reply(request, fence_delimiters, prefix):
     outer, inner = fence_delimiters
-    # The inner pair must never close or escape an outer fence of either kind.
+    # 内人绝不可关闭或逃离任何一种外墙。
     code = f"{outer}python\\nouter\\n{inner}json\\ninner\\n{inner}\\ntail\\n"
     suffix = ""
     if request.param:

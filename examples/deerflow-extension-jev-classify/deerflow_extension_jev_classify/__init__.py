@@ -18,7 +18,7 @@ def install(registry, config):
     async def status(payload, context):
         if payload:
             raise ValueError("Status takes no arguments")
-        # Configuration only: never keys, environment variable names or item text.
+        # 配置: 永远不要按键， 环境变量名称或项目文本。
         return {"enabled": options.enabled, "backend": options.backend, "configured": bool(os.environ.get(key_env)), "batch_size": options.batch_size, "max_items": options.max_items}
 
     contribution = PluginContribution(

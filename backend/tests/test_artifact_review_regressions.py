@@ -39,7 +39,7 @@ def test_reused_provider_id_creates_distinct_artifacts_across_turns():
     apply(state, middleware.before_model(state, runtime()))
     assert [e["real_ref"] for e in state["tool_artifacts"]] == ["/x/first.pdf", "/x/second.pdf"]
     assert len({e["handle"] for e in state["tool_artifacts"]}) == 2
-    # Removing the earlier turn cannot change the surviving occurrence's handle.
+    # 切除更早的转弯无法改变幸存的发生柄。
     second = state["tool_artifacts"][1]
     fresh = ArtifactCaptureMiddleware().before_model({"messages": [state["messages"][-1]]}, runtime())
     assert fresh["tool_artifacts"][0]["handle"] == second["handle"] != first["handle"]
@@ -71,7 +71,7 @@ def test_eviction_remains_final_after_checkpoint_and_middleware_recreation(mode)
     first = graph.invoke({"messages": [HumanMessage(content="start"), *messages]}, config, context={"thread_id": "review-thread"})
     assert len(first["tool_artifacts"]) == 10
     retained = first["tool_artifacts"]
-    # Mark a retained entry as consumed, then reload through a different graph instance.
+    # 标记保留条目为已消耗， 然后通过不同的图表实例重新装入。
     graph.update_state(config, {"tool_artifacts": [{**retained[-1], "consumed_by": ["read"]}]})
     for _ in range(3):
         restored = agent().invoke({"messages": [HumanMessage(content="continue")]}, config, context={"thread_id": "review-thread"})
@@ -96,7 +96,7 @@ def test_structured_artifact_labels_follow_configured_pii_redaction(enabled):
     captured = []
     original = model._generate
 
-    # Record the actual model request, after capture and durable projection.
+    # 记录实际模型请求，在捕获和持久投影后。
     def record(messages, **kwargs):
         captured.extend(messages)
         return original(messages, **kwargs)

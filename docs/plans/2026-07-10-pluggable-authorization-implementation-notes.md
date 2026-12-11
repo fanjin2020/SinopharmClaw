@@ -1,8 +1,8 @@
 # 可插拔授权系统实施记录
 
-<!-- Language: Chinese. This document is the cumulative handoff record for the
-     pluggable authorization system (RFC #4063). An English summary is provided
-     below for navigation; the detailed content is in Chinese. -->
+<!-- 语言:中文。 本文为可插件授权系统
+     RFC #4063的累计交接记录。 英
+     文摘要如下: 为导航。详细内容为中文。 -->
 
 > **English summary:** This is the cumulative implementation log for the
 > pluggable authorization RFC ([#4063](https://github.com/bytedance/deer-flow/issues/4063)).

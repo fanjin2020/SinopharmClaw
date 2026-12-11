@@ -85,7 +85,7 @@ test("useInfiniteProjectDocuments pages the shelf under the documents key", asyn
   );
   try {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    // total (3) exceeds the loaded count (1): another page exists.
+    // 总计 (3) 超过已装入的数 (1): 另一页存在。
     expect(result.current.hasNextPage).toBe(true);
     const [firstUrl] = mocks.fetch.mock.calls[0] as [string];
     expect(firstUrl).toBe(
@@ -98,7 +98,7 @@ test("useInfiniteProjectDocuments pages the shelf under the documents key", asyn
     expect(nextUrl).toBe(
       "/backend/api/projects/proj-1/documents?limit=100&offset=1",
     );
-    // All 3 rows are loaded across the two pages: no further page.
+    // 所有3行都被装入了两页:没有再加一页。
     await waitFor(() =>
       expect(
         result.current.data?.pages.flatMap((page) => page.documents),
@@ -209,8 +209,8 @@ test("useInfiniteProjectThreadFiles refetches every retained page on invalidatio
       "/backend/api/projects/proj-1/thread-files?offset=1",
     ]);
 
-    // t-a is moved out of the project between page loads: the shifted
-    // boundary now answers page 1 with groupB and page 2 with nothing.
+    // t-a在页面负载之间被移出工程:现在转出
+    // 边界的答案是第1页有组B,第2页无一分。
     mocks.fetch
       .mockResolvedValueOnce(
         new Response(JSON.stringify(envelope([groupB], 1))),
@@ -221,14 +221,14 @@ test("useInfiniteProjectThreadFiles refetches every retained page on invalidatio
         queryKey: ["projects", "thread-files", "proj-1"],
       });
     });
-    // BOTH retained pages refetch — never only the current offset.
+    // BOTH 保留了页面回溯——从不只保留当前冲抵。
     await waitFor(() => expect(urls()).toHaveLength(4));
     expect(urls().slice(2)).toEqual([
       "/backend/api/projects/proj-1/thread-files?offset=0",
       "/backend/api/projects/proj-1/thread-files?offset=1",
     ]);
-    // The moved-out thread's group is gone, and the shifted boundary did
-    // not duplicate the surviving group.
+    // 被迁出会话的组已经消失，被移
+    // 入的边界并没有与幸存组相重复。
     const groups = result.current.data!.pages.flatMap((page) => page.groups);
     expect(groups.map((group) => group.thread_id)).toEqual(["t-b"]);
   } finally {
@@ -248,9 +248,9 @@ test("document queries do not fire in static-demo mode", async () => {
     { wrapper: wrapperFor(client) },
   );
   try {
-    // Give any (erroneously) enabled query a macrotask to fire.
+    // 给任何( 绝对) 启用的查询一个宏任务来点火。
     await act(async () => {
-      // ES2022 lib has no Promise.withResolvers typing; executor form required.
+      // ES2022 lib没有 Promise.withResolvers 打字。需要执行人表。
       await new Promise<void>((resolve) => setTimeout(() => resolve(), 20));
     });
     expect(mocks.fetch).not.toHaveBeenCalled();

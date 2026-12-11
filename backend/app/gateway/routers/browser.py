@@ -90,7 +90,7 @@ async def navigate_browser(thread_id: ThreadId, body: BrowserNavigateRequest, re
 
     try:
         from deerflow.community.browser_automation import navigate_and_capture, redact_browser_url
-    except ImportError as exc:  # Playwright is an optional dependency.
+    except ImportError as exc:  # Playwright 是可选的依赖。
         raise HTTPException(status_code=501, detail="Browser automation is not available") from exc
 
     url = body.url.strip()
@@ -101,7 +101,7 @@ async def navigate_browser(thread_id: ThreadId, body: BrowserNavigateRequest, re
     try:
         result = await navigate_and_capture(thread_id=thread_id, url=url, outputs_path=outputs_path)
     except ValueError as exc:
-        # SSRF / URL validation failure.
+        # SSRF / URL 验证失败。
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         logger.error(
@@ -134,10 +134,10 @@ async def _authenticate_ws(websocket: WebSocket):
             provider = get_local_provider()
             user = await provider.get_user(payload.sub)
             if user is not None:
-                # Same post-lookup verdicts as every other JWT surface —
-                # including account suspension: WebSockets bypass
-                # AuthMiddleware, so a disabled user's still-valid cookie
-                # must not open a streaming/browser session.
+                # 与其他 JWT 表面相同——包括账户暂停:
+                # WebSockets 绕行
+                # AuthMiddleware,因此一个被禁用的用
+                # 户的仍然有效的饼干不能打开流/浏览会话。
                 from app.gateway.deps import validate_resolved_session_user
 
                 if validate_resolved_session_user(user, payload) is None:
@@ -226,15 +226,15 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
         return
 
     if not _ws_origin_allowed(websocket):
-        # Cross-origin upgrade — reject before touching any session (WS-CSRF).
+        # 交叉起源的升级——在接触任何会话前拒绝 WS - CSRF。
         await websocket.close(code=4403)
         return
 
-    # HTTP auth middleware does not run for WebSockets. Live is bidirectional,
-    # so even a viewer must have the same write permission as REST navigation.
-    # _authenticate_ws accepts session cookies or the auth-disabled user, not
-    # internal-auth tokens. Both sources are non-internal, including the
-    # synthetic admin used when authentication is disabled.
+    # HTTP 认证中件不运行 WebSockets. Live是双
+    # 向的，所以即使是取景者也必须有与 REST 通航相同的写权限。
+    # _authenticate_ws 接受会话 cookie 或
+    # auth- disable 用户， 而不是内部- 自动令牌。
+    # 这两个源都是非内部的， 包括认证被禁用时使用的合成管理员。
     try:
         permissions = await resolve_route_permissions(user, is_internal=False)
     except Exception:
@@ -247,15 +247,15 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
 
     thread_store = getattr(websocket.app.state, "thread_store", None)
     if thread_store is None:
-        # Fail closed: the live stream drives a real browser (cookies,
-        # logged-in pages), so if the ownership store can't be resolved we must
-        # deny rather than let any authenticated caller attach to any thread's
-        # retained session.
+        # 失败时拒绝访问:直播流驱动一个真实的浏览器(
+        # cookies, 登录页面), 因此如果所有
+        # 权商店无法解决， 我们必须拒绝， 而不是让任
+        # 何经过认证的呼叫者附加在任何会话保留会话上。
         await websocket.close(code=4404)
         return
-    # Browser control is stricter than ordinary legacy-thread access: NULL-owner
-    # rows are not shared because a retained page may expose cookies or account
-    # data from a previous authenticated browser session.
+    # 浏览器控制比普通的遗留行访问更为严格: NULL
+    # - 所有人行不共享，因为保留一页可能会暴露出之
+    # 前经认证的浏览器会话中的cookie或账户数据。
     if not await _browser_thread_owned_by(thread_store, thread_id, str(user.id)):
         await websocket.close(code=4404)
         return
@@ -294,8 +294,8 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
             await websocket.send_text(json.dumps(payload))
 
     def _on_frame(data: bytes) -> None:
-        # Invoked on the private Playwright loop; hop to this loop and drop the
-        # oldest frame when the client can't keep up (screencast is lossy).
+        # 被单独 Playwright 循环上被发声。在客户端无法
+        # 跟上时跳到这个循环上并放下最老的帧(屏幕被收录为丢失).
         def _enqueue() -> None:
             if frame_queue.full():
                 with contextlib.suppress(asyncio.QueueEmpty):
@@ -305,9 +305,9 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
 
         loop.call_soon_threadsafe(_enqueue)
 
-    # Match the tool's session config (headless/viewport/cdp_url) so the live
-    # stream reuses the same session the agent drives — including CDP-attach to
-    # the user's real Chrome when configured.
+    # 匹配工具的会话配置( 无头/ viewport/ cdp_url
+    # ), 因此活流在配置时会重复使用相同的会话智能体驱动器—
+    # —包括 CDP - attach 到用户的真 Chrome.
     from deerflow.config import get_app_config
 
     tool_cfg = get_app_config().get_tool_config("browser_navigate")
@@ -354,9 +354,9 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
                 await _send_browser_frame(websocket, data, binary=use_binary_frames)
 
     async def _send_url() -> None:
-        # Report the page's real URL so the client's address bar reflects the
-        # actual location after navigations, redirects, and history moves — not
-        # the optimistic value the user typed.
+        # 报告页面真实性 URL,所以客户端的地
+        # 址栏反映了导航后的实际位置，重定向，
+        # 历史移动——而不是用户所打入的乐观值。
         with contextlib.suppress(Exception):
             url = await session.current_url()
             if url:
@@ -381,13 +381,13 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
             )
 
     async def _poll_location() -> None:
-        # The agent drives the same session through its tools (browser_navigate /
-        # click / type), which do not flow through this socket's input handler, so
-        # those location changes would otherwise never reach the address bar/tabs.
-        # Tool actions push their own settled Live frame after the inline
-        # screenshot is captured; this poll only keeps URL/tabs metadata in sync.
-        # Avoid screenshotting here, because opening a Live panel already primes a
-        # frame and GitHub-style SPAs can generate many URL/render transitions.
+        # 智能体通过它的工具驱动同一会话 browser_navigate
+        # /点击/类型),这些工具不会通过这个套接字的输入处理器
+        # 来流出，所以这些位置的改变否则永远不会到达地址的巴/tab.
+        # 工具动作在内线截图被捕获后将自己的已定居的Live帧推
+        # 向。这次民意调查只保持了 URL /tabs元数据同步。
+        # 避免在这里截图， 因为打开一个 Live 面板已经将一个帧质素作为质素，
+        # GitHub - 风格的 SPA 可以生成许多 URL / 退位过渡。
         last_url: str | None = None
         while True:
             await asyncio.sleep(1.0)
@@ -463,8 +463,8 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
                         input_event.set()
                     break
                 if event.get("type") == "navigate":
-                    # SSRF-screen client-driven navigations with the same policy
-                    # the agent tools enforce; reject rather than dispatch.
+                    # SSRF - 筛选客户端驱动的导航，其政策与
+                    # 智能体工具所执行的政策相同。拒绝而不是发送。
                     url = event.get("url")
                     reason = await asyncio.to_thread(validate_browser_url, url) if isinstance(url, str) else "Error: invalid navigation URL"
                     if reason is not None:
@@ -475,7 +475,7 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
                 except Exception as exc:
                     logger.warning("browser stream input failed: %s", exc)
                 else:
-                    # A location may have changed — resync the client's URL bar.
+                    # 一个位置可能已经改变——重新同步客户端的 URL 栏。
                     if event.get("type") in {"navigate", "back", "forward", "click", "activate_tab"}:
                         await _send_url()
                         await _send_tabs()
@@ -486,10 +486,10 @@ async def browser_stream(websocket: WebSocket, thread_id: ThreadId) -> None:
     poll_task: asyncio.Task | None = None
     cancellation: asyncio.CancelledError | None = None
     try:
-        # Seed the live page from the latest browser_view URL. A thread can have
-        # a stale browser session from an earlier panel/live attempt; if that
-        # page differs from the latest visible browser artifact, align Live with
-        # what the user expects instead of requiring an off/on reconnect.
+        # 种子来自最新版本 browser_view URL 的活
+        # 页。 A 会话可以从早期的面板/活页尝试中获得一个
+        # stale浏览器会话。如果该页面与最新可见浏览器的工艺不同，那
+        # 么将Live与用户的期望一致，而不是要求关闭/重新连接。
         seed = websocket.query_params.get("seed")
         if seed and await asyncio.to_thread(validate_browser_url, seed) is None:
             with contextlib.suppress(Exception):

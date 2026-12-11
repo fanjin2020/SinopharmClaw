@@ -24,7 +24,7 @@ from .browserless_client import BrowserlessClient, BrowserlessFetchResult, Brows
 
 logger = logging.getLogger(__name__)
 
-# readability_extractor runs CPU-bound parsing; always call via asyncio.to_thread
+# readability_extractor 运行 CPU - 捆绑的解析。始终通过 asyncio.to_thread 调用
 _readability_extractor = ReadabilityExtractor()
 _OUTPUTS_VIRTUAL_PREFIX = f"{VIRTUAL_PATH_PREFIX}/outputs"
 _OUTPUT_FORMAT_TO_EXTENSION = {
@@ -304,7 +304,7 @@ async def web_fetch_tool(url: str) -> str:
         url: The URL to fetch the contents of.
     """
     try:
-        # Config resolution stats and hashes the config files; keep it off the event loop.
+        # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
         cfg = await asyncio.to_thread(_get_tool_config, "web_fetch") or {}
         allow_private_addresses = _as_bool(cfg.get("allow_private_addresses"), False)
         url_error = await asyncio.to_thread(
@@ -380,7 +380,7 @@ async def web_capture_tool(
         viewport_height: Optional viewport height in pixels.
     """
     try:
-        # Config resolution stats and hashes the config files; keep it off the event loop.
+        # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
         cfg = await asyncio.to_thread(_get_tool_config, "web_capture") or {}
         allow_private_addresses = _as_bool(cfg.get("allow_private_addresses"), False)
 

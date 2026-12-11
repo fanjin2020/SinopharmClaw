@@ -32,12 +32,12 @@ from app.channels.message_bus import HUMAN_INPUT_REQUEST_METADATA_KEY
 
 logger = logging.getLogger(__name__)
 
-# Feishu renders one action row legibly up to four buttons; beyond that the
-# plain-text fallback reads better than a wrapped button pile.
+# 飞舒使一行动作可清晰地可达四个按钮。再过这
+# 段平正文字回退的读取比被包住的按钮堆要好。
 MAX_CARD_OPTIONS = 4
 
-# Mirrors PENDING_CLARIFICATION_TTL_SECONDS: a clarification unanswered for 30
-# minutes is abandoned, whether the answer path is typed text or a button.
+# 镜像 PENDING_CLARIFICATION_TTL_SECONDS:
+# 30分钟未解答的澄清被放弃，无论是"答题"路径是打出文字还是按键。
 PENDING_CARD_TTL_SECONDS = 30 * 60
 
 
@@ -51,8 +51,8 @@ class PendingCardEntry(TypedDict):
     option_ids: tuple[str, ...]
     created_at: float
     card_message_id: str | None
-    # Routing identity the ChannelManager keys on; without these the synthetic
-    # inbound would open a new thread (groups) or be rejected as unbound.
+    # 运行 ChannelManager 键的标识。没有
+    # 这些合成输入将打开一个新的会话(组)或被拒为无约束。
     topic_id: str | None
     connection_id: str | None
     owner_user_id: str | None

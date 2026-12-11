@@ -381,7 +381,7 @@ describe("interval wording for one unit and for more", () => {
     expect(describeTaskSchedule(saved(2 * 86400), "en-US").text).toBe(
       "Every 2 days",
     );
-    // 36 hours is not a whole number of days: it stays in hours.
+    // 36小时不是全部天数:停留在数小时之内。
     expect(describeTaskSchedule(saved(36 * 3600), "zh-CN").text).toBe(
       "每 36 小时",
     );
@@ -424,7 +424,7 @@ describe("interval conversion", () => {
     expect(minIntervalAmount("minutes", 90)).toBe(2);
     expect(clampIntervalAmount(2, "minutes", 300)).toBe(5);
     expect(clampIntervalAmount(120, "seconds", 300)).toBe(300);
-    // An unknown or broken floor falls back to the default.
+    // 未知或已断层倒回默认。
     expect(minIntervalAmount("seconds", Number.NaN)).toBe(60);
   });
 
@@ -493,7 +493,7 @@ describe("utcToZonedLocalInput", () => {
 });
 
 describe("zonedLocalToUtcIso DST transitions", () => {
-  // Expected instants match scheduler.next_run_at's ZoneInfo(fold=0) reading.
+  // 预期即时相配 scheduler.next_run_at ' ZoneInfo (倍=0)读取。
   test.each([
     ["America/Santiago", "2026-09-06T00:00", "2026-09-06T04:00:00+00:00"],
     ["America/Santiago", "2026-09-06T00:30", "2026-09-06T04:30:00+00:00"],
@@ -508,9 +508,9 @@ describe("zonedLocalToUtcIso DST transitions", () => {
     expect(onceRunAtInstant(local, timezone)).toBe(expected);
   });
 
-  // US spring-forward 2026: clocks jump 02:00 -> 03:00 EST->EDT on 2026-03-08.
+  // US 春前2026:钟跳出02:00- > 03:00( EST - > EDT ) 2026-03-08.
   test("New_York wall time after spring-forward uses the post-transition offset", () => {
-    // 03:30 EDT (-4) is 07:30Z; the stale pre-transition offset (-5) would say 08:30Z.
+    // 03:30 EDT (4)是07:30Z;暂时停止过渡前的平分(5)将称为08:30Z。
     expect(zonedLocalToUtcIso("2026-03-08T03:30", "America/New_York")).toBe(
       "2026-03-08T07:30:00+00:00",
     );
@@ -522,7 +522,7 @@ describe("zonedLocalToUtcIso DST transitions", () => {
     );
   });
 
-  // US fall-back 2026: clocks repeat 01:00-02:00 EDT->EST on 2026-11-01.
+  // US 倒倒回 2026:钟重播 01:00-02:00( EDT -> EST 在2026-11-01.
   test("New_York ambiguous fall-back wall time resolves deterministically", () => {
     expect(zonedLocalToUtcIso("2026-11-01T01:30", "America/New_York")).toBe(
       "2026-11-01T05:30:00+00:00",
@@ -554,11 +554,11 @@ describe("onceRunAtInstant", () => {
   });
 
   test("a date-only run_at is midnight in the task's zone, as the server runs it", () => {
-    // `-07` at the end of a bare date is a day, not a UTC offset.
+    // 赤日末为一日 `-07`,不是一日 UTC 相抵。
     expect(onceRunAtInstant("2026-12-07", "Asia/Shanghai")).toBe(
       "2026-12-06T16:00:00+00:00",
     );
-    // West of UTC the old reading (UTC midnight) also fell on the previous day.
+    // 取道: UTC 以西的旧读 UTC 也于前一天倒下。
     expect(onceRunAtInstant("2026-12-07", "America/New_York")).toBe(
       "2026-12-07T05:00:00+00:00",
     );
@@ -654,7 +654,7 @@ describe("describeTaskSchedule", () => {
         now: new Date("2026-10-06T04:00:00Z"),
       }).text,
     ).toBe("Once, Tomorrow 09:00 (Asia/Shanghai)");
-    // Without labels: a plain local date, never an ISO-like value.
+    // 没有标签:一个平地的本地日期，从不是一个 ISO ——类似值。
     const plain = describeTaskSchedule(once, "zh-CN", {
       now: new Date("2026-10-06T04:00:00Z"),
     }).text;

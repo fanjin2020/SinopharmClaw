@@ -18,7 +18,7 @@ import pytest
 from deerflow.skills.parser import parse_skill_file
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -32,7 +32,7 @@ def _write_skill(tmp_path: Path, front_matter: str, body: str = "# My Skill\n", 
 
 
 # ---------------------------------------------------------------------------
-# Basic parsing
+# 基本分析
 # ---------------------------------------------------------------------------
 
 
@@ -267,7 +267,7 @@ def test_parse_nonexistent_file_returns_none(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Friendly YAML error reporting
+# 友好 YAML 错误报告
 # ---------------------------------------------------------------------------
 
 
@@ -288,9 +288,9 @@ def test_parse_unquoted_colon_value_logs_line_and_hint(tmp_path, caplog):
       * a copy-pasteable `key: "value"` hint.
     """
 
-    # The description value is intentionally long enough to trigger
-    # PyYAML's own '...' truncation in the rendered str(exc); our hint
-    # must echo the *full* value regardless.
+    # 描述值故意足够长， 以触发 PyYAML 在已渲染的字
+    # 符串( exc) 中自导出“ ... ” 的切入。
+    # 我们的提示必须回响 * full * 值， 不管如何。
     long_value = "StarRun collector: progress, errors, tables out, plus assorted diagnostic notes"
     front_matter = f"name: collect-startrun\ndescription: {long_value}"
     skill_file = _write_skill(tmp_path, front_matter)
@@ -302,20 +302,20 @@ def test_parse_unquoted_colon_value_logs_line_and_hint(tmp_path, caplog):
     combined = "\n".join(rec.getMessage() for rec in caplog.records)
     assert "Invalid YAML front-matter" in combined
 
-    # 1. File-line, not front-matter-line. `description` is the 2nd line
-    #    of the front-matter body, which is line 3 of the file (line 1
-    #    is the leading `---` fence). Before this PR the log said
-    #    `line 2`, which sent authors to the wrong row.
+    # 1. 文件行，不是前事行。 `description`
+    #    是前事行体的2行，即文件行3(一行为前事行
+    #    `---` 栅栏). 在此之前 PR,日志上
+    #    说 `line 2`,它把作者送入了错误的行。
     assert f"line 3: description: {long_value}" in combined
 
-    # 2. The full value is preserved -- PyYAML's own message truncates
-    #    long values with '...', so the presence of the un-truncated tail
-    #    proves we are reading the source line ourselves, not echoing
-    #    PyYAML's snippet.
+    # 2. 完整值被保存——PyYAML自己的
+    #    消息将长值与"."相切，所以未通缩
+    #    尾巴的存在证明了我们自己正在读取源
+    #    行，而不是回應PyYAML的片断。
     assert "plus assorted diagnostic notes" in combined
     assert "..." not in [line for line in combined.splitlines() if line.startswith("  line ")][0]
 
-    # 3. The copy-pasteable quoting hint is the actually-new diagnostic.
+    # 3. 复制-可复制的引用提示是实际的新诊断。
     assert f'hint: values containing ":" must be quoted, e.g. description: "{long_value}"' in combined
 
 
@@ -329,8 +329,8 @@ def test_parse_unquoted_colon_value_preserves_nested_key_indent(tmp_path, caplog
     the original indentation so authors can copy-paste-fix in place.
     """
 
-    # A two-space-indented nested key triggers the same scanner error,
-    # but its hint must keep the indentation.
+    # 双相距缩入式嵌入式键触发了同一种
+    # 扫描仪出错，但其提示必须保持缩入。
     front_matter = "name: nested-skill\nmetadata:\n  author: Jane: Doe"
     skill_file = _write_skill(tmp_path, front_matter)
 
@@ -339,15 +339,15 @@ def test_parse_unquoted_colon_value_preserves_nested_key_indent(tmp_path, caplog
 
     assert skill is None
     combined = "\n".join(rec.getMessage() for rec in caplog.records)
-    # Two leading spaces in front of `author` are preserved.
+    # 前面的两个领先空间 `author` 被保留。
     assert 'hint: values containing ":" must be quoted, e.g.   author: "Jane: Doe"' in combined
 
 
 def test_parse_unrelated_yaml_error_omits_quoting_hint(tmp_path, caplog):
     """Errors other than 'mapping values are not allowed' must NOT carry the quoting hint."""
 
-    # Unclosed flow sequence is a scanner error of a different shape; the
-    # quoting hint would be misleading and must be suppressed.
+    # 被关闭的流序是不同形状的扫描器错
+    # 误。引用提示会误导，必须被压制。
     skill_file = _write_skill(tmp_path, "name: [unclosed\ndescription: x")
 
     with caplog.at_level(logging.ERROR, logger="deerflow.skills.parser"):
@@ -384,9 +384,9 @@ def test_parse_unquoted_colon_value_escapes_backslashes_in_hint(tmp_path, caplog
     suggested scalar is valid YAML when pasted back.
     """
 
-    # The second ``: `` (after ``path``) is what trips PyYAML's
-    # "mapping values are not allowed here"; the ``C:\Temp`` segment
-    # carries the backslash that the hint must escape.
+    # 第二 ``: `` (后为 ``path`` 是
+    # PyYAML的"这里不允许映射值"的出行。
+    # ``C:\Temp`` 段带有暗示必须逃脱的回击。
     front_matter = "name: path-skill\ndescription: Windows path: C:\\Temp"
     skill_file = _write_skill(tmp_path, front_matter)
 
@@ -420,7 +420,7 @@ def test_parse_unquoted_colon_value_escapes_regex_in_hint(tmp_path, caplog):
 
 
 # ---------------------------------------------------------------------------
-# UTF-8 byte-order mark
+# UTF - 8 字节顺序标记
 # ---------------------------------------------------------------------------
 
 

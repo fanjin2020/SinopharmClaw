@@ -47,7 +47,7 @@ def test_thread_id_is_uuid5_under_namespace() -> None:
     repo, num, agent = "zhfeng/llm-gateway", 11, "coder"
     expected = str(uuid.uuid5(GITHUB_THREAD_NAMESPACE, f"{repo}#{num}:{agent}"))
     assert resolve_thread_id(repo, num, agent) == expected
-    # And valid UUID.
+    # 且有效 UUID (中文(简体) ).
     uuid.UUID(resolve_thread_id(repo, num, agent))
 
 
@@ -84,7 +84,7 @@ def test_extract_target_pull_request() -> None:
 
 
 def test_extract_target_pull_request_falls_back_to_top_level_number() -> None:
-    # Some PR payloads put the number at the top level, not on pull_request.
+    # 有些 PR 有效载荷将数字放在了顶级，而不是 pull_request.
     payload = {"repository": {"full_name": "a/b"}, "pull_request": {}, "number": 4}
     assert extract_target("pull_request", payload) == ("a/b", 4)
 

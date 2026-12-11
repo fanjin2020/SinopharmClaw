@@ -46,11 +46,11 @@ class ChannelConnectionRow(Base):
             name="uq_channel_connection_owner_provider_identity",
         ),
         Index("idx_channel_connections_event_lookup", "provider", "workspace_id", "bot_user_id"),
-        # Enforce the single-active-owner invariant at the database layer: at most
-        # one non-revoked row may exist per external identity. This makes ownership
-        # transfer race-safe (concurrent connects from different owners can no
-        # longer both commit a connected row). Partial unique indexes are
-        # supported by both SQLite (>= 3.8.0) and PostgreSQL.
+        # 在数据库层执行单活动所有者不变量:每个外部身份最
+        # 多可能存在一行非重排行，这使得所有权转移是安全的
+        # (不同所有者目前的连接不能再同时执行连接行).
+        # 部分独有的索引得到两个索引的支持 SQLite
+        # (\\ 3.8.0)和 PostgreSQL。
         Index(
             "uq_channel_connection_active_identity",
             "provider",

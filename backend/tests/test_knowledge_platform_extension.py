@@ -64,7 +64,7 @@ def deep_policy(settings, directory, resources_per_connection=40, connections=5)
     spaces["s0"] = {"title": "Root", "resources": list(store.resources), "members": {"alice": "manager", "bob": "viewer"}}
     spaces["s250"]["processing"] = {"chunk_size": 256, "chunk_overlap": 32}
     spaces["s499"].update(processing={"summary_enabled": False}, default_tool=None, tools=[])
-    # Resolve leaves before parents to exercise arbitrary policy JSON order.
+    # 向父母提出休假要求，以实施任意政策 JSON 令。
     policy = {
         "defaults": {"default_tool": "knowledge_search", "processing": {"summary_enabled": True}},
         "connections": {f"c{i}": {"processing": {"graph_enabled": bool(i % 2)}, "default_tool": "knowledge_entries_search" if i == 4 else "knowledge_search"} for i in range(connections)},
@@ -85,7 +85,7 @@ def test_deep_policy_does_not_reserialize_processing_per_resource_ancestor(platf
     def counted_dump(self, *args, **kwargs):
         nonlocal dumps
         dumps += 1
-        # A depth/resource product used to perform 25M dumps for this valid tree.
+        # 用于为这棵有效树进行25M倾斜的深度/资源产品。
         assert dumps <= 2000, "Processing serialization multiplied by resource count and ancestor depth"
         return original(self, *args, **kwargs)
 
@@ -372,7 +372,7 @@ async def test_policy_storage_lock_returns_503_without_mutating(platform, monkey
         return True
 
     app.state.deerflow_extension_plugin_authz_resolver_async = authorize
-    # Exercise the real busy-timeout error without waiting the production ten seconds.
+    # 练习真正的忙碌时间出错，而不等待制作10秒。
     monkeypatch.setattr(store, "connect", lambda: sqlite3.connect(store.path, timeout=0.01))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test") as client:
         with closing(sqlite3.connect(store.path)) as owner:
@@ -509,7 +509,7 @@ async def test_real_management_adapter_composition(platform, monkeypatch):
     with pytest.raises(PermissionError):
         await service.invoke(ADMIN, "project", resource, "manual", body)
     assert len(calls) == before + 1
-    # Correct space policy still cannot bypass the existing provider's exact-user grant.
+    # 正确的空间政策仍然不能绕过现有的提供方确切用户的赠款。
     data = document(resource)
     data["spaces"]["org"]["members"]["unbound"] = "manager"
     store.replace(ADMIN, data, 1)
@@ -686,7 +686,7 @@ async def test_remaining_management_operations_preserve_contract(platform, opera
             return result
 
     value = await Platform(settings, store, {"local": Provider()}).invoke(ADMIN, "project", resource, operation, ProcessingOptions(), document="doc", filename="guide.txt", content=b"synthetic")
-    assert value == result  # No fabricated success for an unknown upstream state.
+    assert value == result  # 不得为未知上游州所捏造成功。
     assert calls == ([("guide.txt", b"synthetic", {"summary_enabled": False})] if operation == "upload" else [("doc", operation, {})])
 
 

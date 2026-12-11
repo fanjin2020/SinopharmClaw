@@ -15,12 +15,12 @@ import {
 } from "./utils/scheduled-fixtures";
 
 test.describe.configure({ mode: "serial" });
-// The live takes were recorded in Asia/Shanghai, and interval tasks read in
-// the viewer's zone; pin it so CI (UTC) renders the recorded times.
+// 现场拍摄记录在亚洲/上海，在收视区读取间隔
+// 任务。将记录的时间定在 CI UTC 后。
 test.use({ timezoneId: "Asia/Shanghai" });
 
-// Recorded live (fixtures/scheduled/live-*.json): the conversations are
-// Chinese; the UI runs in both locales over them.
+// 录音直播(fixtures/chedured/live-
+// *.json):对话为中文。 UI 在两个地上运行。
 const weekday = liveTake("weekday");
 const minute = liveMinuteTake();
 
@@ -53,7 +53,7 @@ const COPY = {
   },
 } as const;
 
-/** The per-minute task as it was right after creation: active, nothing run yet. */
+/** 创建后每分钟的任务:活动， 还没有运行。 */
 function freshMinuteTask(): MockScheduledTask {
   return {
     ...minute.task,
@@ -89,11 +89,11 @@ for (const lang of LOCALES) {
     page,
   }) => {
     await openChat(page, lang, weekday.chatThread, weekday.task);
-    // create, trial, edit, pause, resume: one card per turn, all one task.
+    // 创建，审判，编辑，暂停，恢复:每转一卡，全部一个任务。
     await expect(cards(page)).toHaveCount(5);
     for (const card of await cards(page).all()) {
       await expect(card).toHaveAttribute("data-task-id", weekday.task.id);
-      // Every card follows the live task: resumed, daily at 10:00.
+      // 每张卡都跟随现场任务:恢复，每天10:00.
       await expect(card.getByTestId("scheduled-task-card-status")).toHaveText(
         copy.active,
       );
@@ -107,7 +107,7 @@ for (const lang of LOCALES) {
       `${weekday.task.stop_condition}${copy.pausesItself}`,
     );
     await expect(page.getByText(copy.footer).first()).toBeVisible();
-    // The agent's recorded replies stay plain chat text next to the cards.
+    // 收录的智能体答题在牌旁边保留了纯聊天文字。
     await expect(conversation(page)).toContainText(
       "已恢复，每天早上 10 点（含周末）继续检查清单",
     );
@@ -164,7 +164,7 @@ for (const lang of LOCALES) {
   test(`${lang}: the per-minute card follows the task to Paused by agent without a reload`, async ({
     page,
   }) => {
-    // The afternoon of the recording (16:48 Asia/Shanghai is 08:48 UTC).
+    // 收录的下午 (16:48 Asia/上海:08:48 UTC.
     await page.clock.install({ time: new Date("2026-10-06T09:00:00Z") });
     await openChat(page, lang, minute.chatThread, freshMinuteTask());
     const card = cards(page);
@@ -175,7 +175,7 @@ for (const lang of LOCALES) {
     await expect(card.getByTestId("scheduled-task-card-schedule")).toHaveText(
       copy.everyMinute,
     );
-    // The recorded final state: run 2 asked the schedule to stop.
+    // 收录的最终状态:跑出2要求时间表停止。
     await page.route(`**/api/scheduled-tasks/${minute.task.id}`, (route) =>
       route.request().method() === "GET"
         ? route.fulfill({ json: minute.task })

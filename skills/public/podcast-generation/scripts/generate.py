@@ -16,7 +16,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 MINIMAX_DEFAULT_HOST = "https://api.minimaxi.com"
-# MiniMax base_resp codes worth retrying: unknown, timeout, RPM limit, TPM limit.
+# MiniMax base_resp 代码值得重试:未知，超时， RPM 限取， TPM 限取。
 MINIMAX_RETRYABLE_CODES = {1000, 1001, 1002, 1039}
 DEFAULT_TTS_MAX_RETRIES = 4
 DEFAULT_MAX_WORKERS = 4

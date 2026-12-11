@@ -72,8 +72,8 @@ class WarmPoolLifecycleMixin[WarmEntryT]:
         if timeout <= 0:
             return
 
-        # Idle age is a duration. Wall-clock steps (NTP, VM resume, manual
-        # correction) must neither expire fresh entries nor preserve old ones.
+        # 倒行年是持续时间。 站点 NTP、 VM 恢复、
+        # 人工修正) 既不必须过期， 也不得保留旧条目。
         now = time.monotonic()
         expired: list[tuple[str, WarmEntryT]] = []
         with self._lock:

@@ -498,15 +498,15 @@ def test_error_message_identifies_the_hook():
     assert "wrap_tool_call" in errors[0].message
 
 
-# --- interface preservation -------------------------------------------------
+# --- 界面保存 -- -- —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— ——
 #
-# LangChain discovers middleware capabilities by inspecting the *wrapper*: hook
-# participation is a class-level identity check (`m.__class__.before_model is
-# not AgentMiddleware.before_model`, see langchain/agents/factory.py), and
-# tools/state_schema/transformers are read off the middleware instance. The
-# wrapper must mirror the inner middleware's full interface, not just the four
-# wrap-call hooks — otherwise lifecycle hooks silently never enter the graph
-# and contributed tools/state never register.
+# LangChain 通过检查 *spraper * 发现中件能力: 钩子参与
+# 是级身份检查 `m.__class__.before_model is not AgentMiddleware.before_model`,
+# 参见
+# langchain/agents/ factory.py ),工具/ state_schema
+# /转换器读取中件实例。 包装器必须反映内件中件的全接口，而不只是四个
+# 包打钩——否则生命周期钩从不默默地
+# 输入图，贡献出的工具/状态从不注册。
 
 _LIFECYCLE_HOOKS = (
     "before_agent",

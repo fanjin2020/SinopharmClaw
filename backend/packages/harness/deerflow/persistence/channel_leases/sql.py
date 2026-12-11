@@ -47,7 +47,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from deerflow.persistence.channel_leases.model import ChannelLeaseGrant, ChannelLeaseRow, ChannelLeaseState
 
-#: Julian day number of the Unix epoch (1970-01-01T00:00:00Z).
+#Unix 纪元（1970-01-01T00:00:00Z）的儒略日编号。
 _UNIX_EPOCH_JULIAN_DAY = 2440587.5
 _SECONDS_PER_DAY = 86400.0
 
@@ -98,7 +98,7 @@ class SqlChannelLeaseRepository:
             if (await session.execute(stmt)).rowcount != 1:
                 await session.rollback()
                 return None
-            # Our own write, read inside the transaction that still holds it.
+            # 我们自己的书，在仍然保存着的事务书中读取。
             row = (await session.execute(select(ChannelLeaseRow.epoch, ChannelLeaseRow.lease_expires_at).where(ChannelLeaseRow.provider == provider, ChannelLeaseRow.owner_id == owner_id))).one()
             await session.commit()
         return ChannelLeaseGrant(provider=provider, epoch=int(row.epoch), lease_expires_at=float(row.lease_expires_at))

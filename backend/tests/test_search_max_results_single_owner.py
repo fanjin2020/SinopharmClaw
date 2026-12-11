@@ -36,10 +36,10 @@ from deerflow.community.youcom import tools as youcom_tools
 
 COMMUNITY_ROOT = Path(ddg_search_tools.__file__).resolve().parent.parent
 
-# Providers folded onto the shared owner, with the exact provider text their
-# warning used before the extraction. The label is kept so existing log-based
-# tests (tests/test_fastcrw_tools.py, tests/test_firecrawl_tools.py) stay
-# meaningful; the module is imported so a coercer cannot come back at runtime.
+# 提供方折叠到共享的拥有者上， 并精确提供方文本中它们提取前使用的警
+# 告。标签被保留到现有的基于日志的测试(测试/test_fastcrw_tools.py,
+# 测试/test_firecrawl_tools.py
+# 保持有意义的。 模块被导入， 使胁迫者无法返回到运行时。
 SHARED_OWNER_PROVIDERS = {
     "ddg_search": ("DDG Search", ddg_search_tools),
     "image_search": ("DDG image search", image_search_tools),
@@ -49,12 +49,12 @@ SHARED_OWNER_PROVIDERS = {
     "youcom": ("You.com", youcom_tools),
 }
 
-# Providers that still normalize locally, including Exa's generic helper and
-# SearXNG's inline validation. Their differing bounds or rejection profiles mean
-# folding them is a behaviour change
-# that #5865's follow-up has to settle first. The equality assertion in
-# test_deferral_list_matches_the_providers_that_still_copy is what forces this
-# list to shrink as they land -- see PRs #5866 / #5867.
+# 提供方, 仍然在本地正常化， 包括 Exa 的通用助手和
+# SearXNG 的内置验证。 它们的不同的界限或拒绝配置表示折叠
+# 它们是一种行为改变， #5865后续行动必须首先解决。
+# test_deferral_list_matches_the_providers_that_still_copy
+# 是什么迫使这样
+# 列表以缩放，请参见PRs #5866/ #5867.
 DEFERRED_PROVIDERS = {
     "brave",
     "exa",
@@ -133,17 +133,17 @@ def _imports_shared_owner(tree: ast.Module) -> bool:
     [
         (5, 5),
         ("5", 5),
-        (4.0, 4),  # integral floats are a valid way to write 4
-        (True, DEFAULT_MAX_RESULTS),  # bool is an int subclass: never 1
+        (4.0, 4),  # 整体浮点数是写出 4 的有效方式
+        (True, DEFAULT_MAX_RESULTS),  # 布尔是一个内分类: 从来没有一个
         (False, DEFAULT_MAX_RESULTS),
-        (3.5, DEFAULT_MAX_RESULTS),  # never silently truncated to 3
+        (3.5, DEFAULT_MAX_RESULTS),  # 从未默默地切入到 3
         ("abc", DEFAULT_MAX_RESULTS),
         ("", DEFAULT_MAX_RESULTS),
         (None, DEFAULT_MAX_RESULTS),
         (0, DEFAULT_MAX_RESULTS),
         (-2, DEFAULT_MAX_RESULTS),
-        (float("inf"), DEFAULT_MAX_RESULTS),  # int() would raise OverflowError
-        (10_000, 10_000),  # no upper bound: that policy is still per-provider
+        (float("inf"), DEFAULT_MAX_RESULTS),  # int()将提高 OverflowError
+        (10_000, 10_000),  # 无上限 : 该政策仍然是按提供方执行的
     ],
 )
 def test_shared_owner_is_the_bar_for_every_value(value, expected, caplog):

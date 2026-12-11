@@ -404,7 +404,7 @@ class TestLoopDetection:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # First two identical calls — no warning
+        # 前两个相同的电话——没有警告
         for _ in range(2):
             result = mw._apply(_make_state(tool_calls=call), runtime)
             assert result is None
@@ -443,12 +443,12 @@ class TestLoopDetection:
         for _ in range(2):
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Third identical call triggers warning detection.
+        # 第三同调触发了警告检测。
         result = mw._apply(_make_state(tool_calls=call), runtime)
-        # Detection must not mutate state — the AIMessage with tool_calls is
-        # left untouched so the tools node runs normally.
+        # 侦测不能使状态变异——将 tool_calls 的
+        # AIMessage未被改变，所以工具节点正常运行。
         assert result is None
-        # ...but a warning is queued for the next model call.
+        # ...但是下一个模式呼叫的警告已经排队。
         assert mw._pending_warnings[_pending_key()]
         assert "LOOP DETECTED" in mw._pending_warnings[_pending_key()][0]
 
@@ -463,8 +463,8 @@ class TestLoopDetection:
         for _ in range(3):
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Build the messages the agent runtime would assemble for the next
-        # turn: prior AIMessage(tool_calls), its ToolMessage responses, ...
+        # 将智能体运行时收集的信息建立起来，供下个回合使用:前AIMessage
+        # tool_calls,其 ToolMessage 反应,......
         ai_msg = AIMessage(content="", tool_calls=call)
         tool_msg = ToolMessage(content="ok", tool_call_id=call[0]["id"], name="bash")
         request = _make_request([ai_msg, tool_msg], runtime)
@@ -473,10 +473,10 @@ class TestLoopDetection:
         mw.wrap_model_call(request, handler)
 
         sent = captured[0].messages
-        # AIMessage and ToolMessage stay in order, untouched.
+        # 相和 ToolMessage 入住正法，未受出没。
         assert sent[0] is ai_msg
         assert sent[1] is tool_msg
-        # HumanMessage(warning) appears AFTER the ToolMessage — pairing intact.
+        # HumanMessage(警告)出现 AFTER 编号 ToolMessage - 配对完好无损
         assert isinstance(sent[2], HumanMessage)
         assert sent[2].name == "loop_warning"
         assert "LOOP DETECTED" in sent[2].content
@@ -492,12 +492,12 @@ class TestLoopDetection:
         request = _make_request([AIMessage(content="hi")], runtime)
         captured, handler = _capture_handler()
 
-        # First call: warning is appended.
+        # 第一次呼叫:警告附后。
         mw.wrap_model_call(request, handler)
         first = captured[0].messages
         assert any(isinstance(m, HumanMessage) for m in first)
 
-        # Subsequent call without new detection: no warning re-emitted.
+        # 后续呼叫未有新发现:没有再次发出警告。
         request2 = _make_request([AIMessage(content="hi")], runtime)
         mw.wrap_model_call(request2, handler)
         second = captured[1].messages
@@ -655,15 +655,15 @@ class TestLoopDetection:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # First two — no warning
+        # 前两段——无警告
         for _ in range(2):
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Third — warning queued
+        # 第三，警告队列已排队
         mw._apply(_make_state(tool_calls=call), runtime)
         assert len(mw._pending_warnings[_pending_key()]) == 1
 
-        # Fourth — already warned for this hash, no additional enqueue.
+        # 第四，已经警告过不要再乱动。
         mw._apply(_make_state(tool_calls=call), runtime)
         assert len(mw._pending_warnings[_pending_key()]) == 1
 
@@ -675,12 +675,12 @@ class TestLoopDetection:
         for _ in range(3):
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Fourth call triggers hard stop
+        # 第四通电话触发了硬站
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is not None
         msgs = result["messages"]
         assert len(msgs) == 1
-        # Hard stop strips tool_calls
+        # 硬站条 tool_calls
         assert isinstance(msgs[0], AIMessage)
         assert msgs[0].tool_calls == []
         assert _HARD_STOP_MSG in msgs[0].content
@@ -696,12 +696,12 @@ class TestLoopDetection:
 
         for _ in range(3):
             mw._apply(_make_state(tool_calls=call), runtime)
-        # Fourth call triggers the hard stop -> stamps loop_capped.
+        # 第四次呼叫触发了硬站 - > 邮票 loop_capped.
         hard_stop_result = mw._apply(_make_state(tool_calls=call), runtime)
         assert hard_stop_result is not None
 
         assert mw.consume_stop_reason("test-run") == "loop_capped"
-        # Popped on read — a second read is None (no double-report on reuse).
+        # 被弹出在读数上——第二个读数是 None (没有关于再利用的双重报告)。
         assert mw.consume_stop_reason("test-run") is None
 
     def test_warn_only_does_not_stamp_stop_reason(self):
@@ -711,7 +711,7 @@ class TestLoopDetection:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # Two identical calls cross warn (2) but not hard (10).
+        # 两个相同的电话交叉警告(2),但并不硬(10)。
         mw._apply(_make_state(tool_calls=call), runtime)
         mw._apply(_make_state(tool_calls=call), runtime)
 
@@ -723,7 +723,7 @@ class TestLoopDetection:
         tool *type* called many times with varying arguments."""
         mw = LoopDetectionMiddleware(tool_freq_warn=2, tool_freq_hard_limit=3)
         runtime = _make_runtime()
-        # Same tool type, varying args -> frequency detector, not hash detector.
+        # 相同的工具类型， 不同的参数 - >频率探测器， 而不是散列探测器。
         for i in range(3):
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             if i < 2:
@@ -758,18 +758,18 @@ class TestLoopDetection:
         hard_stop = mw._apply(_make_state(tool_calls=call), runtime)
         assert hard_stop is not None
 
-        # Exactly what SubagentExecutor._consume_guard_stop_reason does:
-        # consume_stop_reason(self.run_id), where self.run_id is the raw,
-        # un-normalized (possibly-None) attribute value.
+        # 确切的说 SubagentExecutor._假设_守护_停止_理由是:
+        # consume_stop_reason self.run_id,
+        # 其中 self.run_id 为生地，非正态(可能为-无)属性值。
         assert mw.consume_stop_reason(None) == "loop_capped"
-        # Popped on read — a second read is None (no double-report on reuse).
+        # 被弹出在读数上——第二个读数是 None (没有关于再利用的双重报告)。
         assert mw.consume_stop_reason(None) is None
 
     def test_different_calls_dont_trigger(self):
         mw = LoopDetectionMiddleware(warn_threshold=2)
         runtime = _make_runtime()
 
-        # Each call is different
+        # 每次通话都不一样
         for i in range(10):
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None
@@ -779,15 +779,15 @@ class TestLoopDetection:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # Fill with 2 identical calls
+        # 填入两个相同的电话
         mw._apply(_make_state(tool_calls=call), runtime)
         mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Push them out of the window with different calls
+        # 把他们从窗户上推出来，用不同的电话
         for i in range(5):
             mw._apply(_make_state(tool_calls=[_bash_call(f"other_{i}")]), runtime)
 
-        # Now the original call should be fresh again — no warning
+        # 现在，最初的电话应该又是新鲜的，没有警告
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is None
 
@@ -799,7 +799,7 @@ class TestLoopDetection:
         mw._apply(_make_state(tool_calls=call), runtime)
         mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Would trigger warning, but reset first
+        # 警告会触发，但先重置
         mw.reset()
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is None
@@ -825,18 +825,18 @@ class TestLoopDetection:
         runtime_b = _make_runtime("thread-B")
         call = [_bash_call("ls")]
 
-        # One call on thread A
+        # 一次通话会话 A
         mw._apply(_make_state(tool_calls=call), runtime_a)
-        # One call on thread B
+        # 电话:会话B
         mw._apply(_make_state(tool_calls=call), runtime_b)
 
-        # Second call on thread A — queues warning under thread-A only.
+        # 第二次呼叫会话 A —— 排队警告仅以线条- A 为主。
         mw._apply(_make_state(tool_calls=call), runtime_a)
         assert mw._pending_warnings.get(_pending_key("thread-A"))
         assert "LOOP DETECTED" in mw._pending_warnings[_pending_key("thread-A")][0]
         assert not mw._pending_warnings.get(_pending_key("thread-B"))
 
-        # Second call on thread B — independent queue.
+        # 第二次呼叫会话 B-独立队列。
         mw._apply(_make_state(tool_calls=call), runtime_b)
         assert mw._pending_warnings.get(_pending_key("thread-B"))
         assert "LOOP DETECTED" in mw._pending_warnings[_pending_key("thread-B")][0]
@@ -846,12 +846,12 @@ class TestLoopDetection:
         mw = LoopDetectionMiddleware(warn_threshold=2, max_tracked_threads=3)
         call = [_bash_call("ls")]
 
-        # Fill up 3 threads
+        # 填充 3 会话个
         for i in range(3):
             runtime = _make_runtime(f"thread-{i}")
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Add a 4th thread — should evict thread-0
+        # 增加第4个会话——应驱逐线程0
         runtime_new = _make_runtime("thread-new")
         mw._apply(_make_state(tool_calls=call), runtime_new)
 
@@ -912,7 +912,7 @@ class TestLoopDetection:
     def test_thread_safe_mutations(self):
         """Verify lock is used for mutations (basic structural test)."""
         mw = LoopDetectionMiddleware()
-        # The middleware should have a lock attribute
+        # 中间软件应该有锁属性
         assert hasattr(mw, "_lock")
         assert isinstance(mw._lock, type(mw._lock))
 
@@ -1123,11 +1123,11 @@ class TestLoopDetectionRunEvents:
         )
         call = [_bash_call("SUPER_SECRET_COMMAND")]
 
-        # The second identical call reaches the warning threshold.
+        # 第二次相同的呼叫达到了警告的门槛。
         for _ in range(2):
             assert mw._apply(_make_state(tool_calls=call), runtime) is None
 
-        # A subsequent occurrence must not duplicate the warning event.
+        # 事后发生的，不得重复警告。
         assert mw._apply(_make_state(tool_calls=call), runtime) is None
 
         journal.record_middleware.assert_called_once()
@@ -1146,7 +1146,7 @@ class TestLoopDetectionRunEvents:
             "threshold": 2,
         }
 
-        # Tool arguments and argument-derived values must not be persisted.
+        # 工具参数和由参数衍生的数值决不能持续存在。
         assert "SUPER_SECRET_COMMAND" not in repr(recorded)
         assert "args" not in recorded.kwargs["changes"]
 
@@ -1211,7 +1211,7 @@ class TestLoopDetectionRunEvents:
         assert result is not None
         assert result["messages"][0].tool_calls == []
 
-        # One warning transition followed by one hard-stop transition.
+        # 一次警告过渡，然后是艰难的过渡。
         assert journal.record_middleware.call_count == 2
         recorded = journal.record_middleware.call_args_list[-1]
 
@@ -1236,7 +1236,7 @@ class TestLoopDetectionRunEvents:
             tool_freq_hard_limit=10,
         )
 
-        # Vary the arguments so the identical-call detector cannot fire.
+        # 调用各种参数，使相同的调用探测器不能起火。
         for index in range(3):
             result = mw._apply(
                 _make_state(tool_calls=[_bash_call(f"command-{index}")]),
@@ -1476,7 +1476,7 @@ class TestLoopDetectionAgentGraphIntegration:
             config={"recursion_limit": 20},
         )
 
-        # Three tool-calling requests, then the failed attempt and its retry.
+        # 三次工具调用请求，然后失败的尝试并重试。
         assert len(model.seen_messages) == 5
         has_warning = [any(isinstance(message, HumanMessage) and message.name == "loop_warning" for message in messages) for messages in model.seen_messages]
         assert has_warning == [False, False, False, True, True]
@@ -1618,8 +1618,8 @@ class TestAppendText:
         """_append_text must not modify the original list."""
         original = [{"type": "text", "text": "hello"}]
         result = LoopDetectionMiddleware._append_text(original, "appended")
-        assert len(original) == 1  # original unchanged
-        assert len(result) == 2  # new list has the appended block
+        assert len(original) == 1  # 原作未变
+        assert len(result) == 2  # 新列表有附加块
 
 
 class TestHardStopWithListContent:
@@ -1631,7 +1631,7 @@ class TestHardStopWithListContent:
         runtime = _make_runtime()
         call = [_bash_call("ls")]
 
-        # Build state with list content (e.g. Anthropic thinking mode)
+        # 构建列表内容状态 e.g. Anthropic 思维模式
         list_content = [
             {"type": "thinking", "text": "Let me think..."},
             {"type": "text", "text": "I'll run ls"},
@@ -1640,13 +1640,13 @@ class TestHardStopWithListContent:
         for _ in range(3):
             mw._apply(_make_state(tool_calls=call, content=list_content), runtime)
 
-        # Fourth call triggers hard stop — must not raise TypeError
+        # 第四次呼叫触发硬站——不得加高 TypeError
         result = mw._apply(_make_state(tool_calls=call, content=list_content), runtime)
         assert result is not None
         msg = result["messages"][0]
         assert isinstance(msg, AIMessage)
         assert msg.tool_calls == []
-        # Content should remain a list with the stop message appended
+        # 内容应保留为一份清单，并附上停止信件
         assert isinstance(msg.content, list)
         assert len(msg.content) == 3
         assert msg.content[2]["type"] == "text"
@@ -1679,7 +1679,7 @@ class TestHardStopWithListContent:
         for _ in range(3):
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # Fourth call with default empty-string content
+        # 以默认空字符串内容调用第四通
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is not None
         msg = result["messages"][0]
@@ -1768,7 +1768,7 @@ class TestToolFrequencyDetection:
         for i in range(4):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime)
 
-        # 5th call queues a per-tool-type frequency warning; state untouched.
+        # 5th呼叫队列会发出每个工具类型的频率警告。状态未变。
         result = mw._apply(_make_state(tool_calls=[self._read_call("/file_4.py")]), runtime)
         assert result is None
         queued = mw._pending_warnings.get(_pending_key(), [])
@@ -1783,11 +1783,11 @@ class TestToolFrequencyDetection:
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime)
 
-        # 3rd queues a frequency warning.
+        # 3 第一组队列会发出频率警告。
         mw._apply(_make_state(tool_calls=[self._read_call("/file_2.py")]), runtime)
         assert len(mw._pending_warnings[_pending_key()]) == 1
 
-        # 4th: same tool name, no additional enqueue.
+        # 第4道:同名工具名，不另加"入等".
         result = mw._apply(_make_state(tool_calls=[self._read_call("/file_3.py")]), runtime)
         assert result is None
         assert len(mw._pending_warnings[_pending_key()]) == 1
@@ -1799,7 +1799,7 @@ class TestToolFrequencyDetection:
         for i in range(5):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime)
 
-        # 6th call triggers hard stop
+        # 第六局呼叫触发器硬站
         result = mw._apply(_make_state(tool_calls=[self._read_call("/file_5.py")]), runtime)
         assert result is not None
         msg = result["messages"][0]
@@ -1820,10 +1820,10 @@ class TestToolFrequencyDetection:
         mw = LoopDetectionMiddleware(tool_freq_warn=100, tool_freq_hard_limit=4, window_size=5)
         runtime = _make_runtime()
 
-        # Alternate read_file with bash. In any window of 5 consecutive calls the
-        # read_file count peaks at 3 (< hard_limit=4), so no hard stop fires even
-        # though total read_file calls (8) exceeds window_size (5). Distinct args
-        # keep the Layer-1 hash detector from firing, isolating Layer 2.
+        # 交替调用 read_file 和 bash。任意连续 5 次调用
+        # 中，read_file 最多 3 次，低于 hard_limit
+        # =4。即使其总调用次数 8 超过 window_size=5，也
+        # 不触发硬停止。通过不同参数抑制第一层哈希判断，以单独验证第二层。
         read_count = 0
         for i in range(8):
             result = mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime)
@@ -1832,7 +1832,7 @@ class TestToolFrequencyDetection:
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None, f"bash call {i} unexpectedly hard-stopped"
 
-        assert read_count == 8  # more than window_size total read_file calls, no hard stop
+        assert read_count == 8  # 超过 window_size 次)电话总数 read_file 次),无硬站
 
     def test_rapid_identical_tool_type_in_one_window_still_hard_stops(self):
         """The decay must not weaken the guard: ``window_size``+ rapid calls to the
@@ -1840,8 +1840,8 @@ class TestToolFrequencyDetection:
         mw = LoopDetectionMiddleware(tool_freq_warn=100, tool_freq_hard_limit=4, window_size=5)
         runtime = _make_runtime()
 
-        # Distinct args each call -> the hash-based (Layer 1) detector never fires,
-        # isolating the per-tool-type frequency layer.
+        # 区分调用每个调用 - > 以散列(Layer 1)
+        # 为基础的探测器永不起火，隔离出每个工具类型的频率层。
         for i in range(3):
             assert mw._apply(_make_state(tool_calls=[self._read_call(f"/f_{i}.py")]), runtime) is None
 
@@ -1858,16 +1858,16 @@ class TestToolFrequencyDetection:
         mw = LoopDetectionMiddleware(tool_freq_warn=3, tool_freq_hard_limit=10)
         runtime = _make_runtime()
 
-        # 2 read_file calls
+        # 2 read_file 电话
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime)
 
-        # 2 bash calls — should not trigger (bash count = 2, read_file count = 2)
+        # 2个打响的电话——不应触发(bash计数=2 read_file 计数=2)
         for i in range(2):
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None
 
-        # 3rd read_file triggers — warning is queued (state unchanged).
+        # 第3个 read_file 触发器——警告被排队(状态不变).
         result = mw._apply(_make_state(tool_calls=[self._read_call("/file_2.py")]), runtime)
         assert result is None
         assert "read_file" in mw._pending_warnings[_pending_key()][0]
@@ -1881,7 +1881,7 @@ class TestToolFrequencyDetection:
 
         mw.reset()
 
-        # After reset, count restarts — should not trigger
+        # 重设后， 数起重启—— 不应触发。
         result = mw._apply(_make_state(tool_calls=[self._read_call("/file_new.py")]), runtime)
         assert result is None
 
@@ -1891,22 +1891,22 @@ class TestToolFrequencyDetection:
         runtime_a = _make_runtime("thread-A")
         runtime_b = _make_runtime("thread-B")
 
-        # 2 calls on each thread
+        # 每人2次呼叫会话
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/a_{i}.py")]), runtime_a)
             mw._apply(_make_state(tool_calls=[self._read_call(f"/b_{i}.py")]), runtime_b)
 
-        # Reset only thread-A
+        # 仅重置线程- A
         mw.reset(thread_id="thread-A")
 
         assert _scope_key("thread-A") not in mw._tool_name_history
 
-        # thread-B state should still be intact — 3rd call queues a warn.
+        # 线程- B 状态应该仍然完整—— 第3个呼叫队列发出警告。
         result = mw._apply(_make_state(tool_calls=[self._read_call("/b_2.py")]), runtime_b)
         assert result is None
         assert "LOOP DETECTED" in mw._pending_warnings[_pending_key("thread-B")][0]
 
-        # thread-A restarted from 0 — should not trigger
+        # 线程- A 从 0 重新开始 —— 不应触发
         result = mw._apply(_make_state(tool_calls=[self._read_call("/a_new.py")]), runtime_a)
         assert result is None
 
@@ -1916,15 +1916,15 @@ class TestToolFrequencyDetection:
         runtime_a = _make_runtime("thread-A")
         runtime_b = _make_runtime("thread-B")
 
-        # 2 calls on thread A
+        # 两次呼吁会话 A
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime_a)
 
-        # 2 calls on thread B — should NOT push thread A over threshold
+        # 2个呼叫会话B——应 NOT 推会话A超门槛
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/other_{i}.py")]), runtime_b)
 
-        # 3rd call on thread A — queues a warning (count=3 for thread A only).
+        # 3rd call on 会话 A——排出警告(计为:3,仅为会话A.
         result = mw._apply(_make_state(tool_calls=[self._read_call("/file_2.py")]), runtime_a)
         assert result is None
         assert "LOOP DETECTED" in mw._pending_warnings[_pending_key("thread-A")][0]
@@ -1939,17 +1939,17 @@ class TestToolFrequencyDetection:
         mw = LoopDetectionMiddleware(tool_freq_warn=2, tool_freq_hard_limit=3, max_tracked_threads=2)
         evicted = _make_runtime("thread-evicted")
 
-        # Build the thread's frequency counter up toward the hard limit.
+        # 将会话的频率计数器向上加至硬度。
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), evicted)
 
-        # Two other threads push it out of the LRU window (max_tracked_threads=2).
+        # 另两台会话将其推出 LRU 窗口 max_tracked_threads =2).
         mw._apply(_make_state(tool_calls=[_bash_call("ls")]), _make_runtime("thread-a"))
         mw._apply(_make_state(tool_calls=[_bash_call("ls")]), _make_runtime("thread-b"))
         assert _scope_key("thread-evicted") not in mw._tool_name_history
         assert _scope_key("thread-evicted") not in mw._tool_name_counter
 
-        # Thread id reused: its first fresh read_file must not force-stop.
+        # 会话id再生:其首次新鲜 read_file 不得强制停止。
         result = mw._apply(_make_state(tool_calls=[self._read_call("/fresh.py")]), evicted)
         assert result is None
 
@@ -1957,7 +1957,7 @@ class TestToolFrequencyDetection:
         """reset() must clear the per-tool frequency counter, not just the
         window deque, so a restarted thread counts from zero.
         """
-        # Per-thread reset.
+        # 每行重设。
         mw = LoopDetectionMiddleware(tool_freq_warn=2, tool_freq_hard_limit=3)
         runtime = _make_runtime("thread-A")
         for i in range(2):
@@ -1967,7 +1967,7 @@ class TestToolFrequencyDetection:
         result = mw._apply(_make_state(tool_calls=[self._read_call("/fresh.py")]), runtime)
         assert result is None
 
-        # Full reset.
+        # 完全重置。
         mw2 = LoopDetectionMiddleware(tool_freq_warn=2, tool_freq_hard_limit=3)
         runtime2 = _make_runtime("thread-B")
         for i in range(2):
@@ -1982,17 +1982,17 @@ class TestToolFrequencyDetection:
         mw = LoopDetectionMiddleware(tool_freq_warn=5, tool_freq_hard_limit=10)
         runtime = _make_runtime()
 
-        # Response 1: 2 read_file calls → count = 2
+        # 答复1:2( read_file 呼叫 ——计数=2
         call = [self._read_call("/a.py"), self._read_call("/b.py")]
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is None
 
-        # Response 2: 2 more → count = 4
+        # 答复2:再增加2个 ——计数=4
         call = [self._read_call("/c.py"), self._read_call("/d.py")]
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is None
 
-        # Response 3: 1 more → count = 5 → queues warn.
+        # 回应3:1再+数=5=队列警告。
         result = mw._apply(_make_state(tool_calls=[self._read_call("/e.py")]), runtime)
         assert result is None
         assert "read_file" in mw._pending_warnings[_pending_key()][0]
@@ -2006,7 +2006,7 @@ class TestToolFrequencyDetection:
         )
         runtime = _make_runtime()
 
-        # 10 bash calls — would hit global hard_limit=10, but bash override is 100
+        # 10个点击电话——将打出全球 hard_limit =10,但点击超过100个
         for i in range(10):
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None, f"unexpected trigger on call {i + 1}"
@@ -2023,9 +2023,9 @@ class TestToolFrequencyDetection:
         for i in range(2):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/file_{i}.py")]), runtime)
 
-        # 3rd read_file call hits global warn=3 (read_file has no override).
-        # Warning delivery is deferred to wrap_model_call so the just-emitted
-        # AIMessage(tool_calls=...) is not mutated before ToolMessages exist.
+        # 3rd read_file 呼叫点击全球警告=3( read_file 没有被覆盖。
+        # 警告交付被推迟到 wrap_model_call,所以刚刚发出的AIMessage
+        # tool_calls =.)在 ToolMessages 之前不存在突变。
         result = mw._apply(_make_state(tool_calls=[self._read_call("/file_2.py")]), runtime)
         assert result is None
         queued = mw._pending_warnings.get(_pending_key(), [])
@@ -2046,7 +2046,7 @@ class TestToolFrequencyDetection:
         for _ in range(2):
             mw._apply(_make_state(tool_calls=call), runtime)
 
-        # 3rd identical call → hash hard_limit=3 fires (not freq)
+        # 第三次相同呼叫 → hash hard_limit = 3起火灾(非freq)
         result = mw._apply(_make_state(tool_calls=call), runtime)
         assert result is not None
         msg = result["messages"][0]
@@ -2308,15 +2308,15 @@ class TestFromConfig:
         ``window_size`` (20) below the hard limit (50)."""
         mw = LoopDetectionMiddleware.from_config(self._config())
         runtime = _make_runtime()
-        hard = mw.tool_freq_hard_limit  # 50 by default
+        hard = mw.tool_freq_hard_limit  # 50 默认
 
-        # Distinct args every call -> unique hashes -> Layer 1 (hash) never trips.
-        # Only Layer 2 (per-tool-type frequency) can catch this tight burst.
+        # 区分调用每个调用 - > 独特的散列 - > 第1层( hash) 永远不会出行。
+        # 只有第2层(每工具型频率)才能接住这种紧凑的爆破。
         for i in range(hard - 1):
             result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{i}")]), runtime)
             assert result is None, f"unexpected hard stop before the limit at call {i}"
 
-        # The call that pushes freq_count to the hard limit fires the stop.
+        # 将 freq_count 推向硬限的呼号将"站"点火。
         result = mw._apply(_make_state(tool_calls=[_bash_call(f"cmd_{hard}")]), runtime)
         assert result is not None
         assert mw.consume_stop_reason("test-run") == "loop_capped"
@@ -2362,8 +2362,8 @@ class TestWarningLetsAgentSaveResultsFirst:
         for i in range(3):
             mw._apply(_make_state(tool_calls=[self._read_call(f"/f_{i}")]), runtime)
         assert mw._pending_warnings[_pending_key()]
-        # The follow-up write is a different tool and a different call set:
-        # neither detection layer acts on it, so the write reaches the tools node.
+        # 后续写作是不同的工具和不同的调用集:
+        # 检测层在它上都没有作用，所以写到工具节点。
         assert mw._apply(_make_state(tool_calls=[self._write_call()]), runtime) is None
 
     @pytest.mark.parametrize("layer", ["hash", "frequency"])
@@ -2393,8 +2393,8 @@ class TestWarningLetsAgentSaveResultsFirst:
 
     @pytest.mark.parametrize("layer", ["hash", "frequency"])
     def test_warning_asks_to_present_created_outputs_before_answering(self, layer):
-        # Told only to stop calling tools, agents skipped present_files for
-        # outputs they had already created, so the run failed its delivery check.
+        # 仅要求停止调用工具， 智能体跳过它们已经创建的产出
+        # present_files, 因此运行失败了它的交付检查。
         mw = LoopDetectionMiddleware(warn_threshold=3 if layer == "hash" else 10, hard_limit=20, tool_freq_warn=3 if layer == "frequency" else 10, tool_freq_hard_limit=20)
         runtime = _make_runtime()
         for i in range(3):

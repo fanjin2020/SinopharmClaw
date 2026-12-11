@@ -130,7 +130,7 @@ const CASES: Case[] = [
     href: RUN_HREF,
   },
   {
-    // The condition is the user's own words, without a final stop.
+    // 条件为用户自有的口语，无终站。
     name: "paused by the agent with its stop condition, after a failed run",
     event: {
       stop_condition: "清单上的所有项都已勾选",
@@ -291,13 +291,13 @@ describe("ScheduledTaskEventLine", () => {
         expect(note.getAttribute("data-event-id")).toBe(EVENT_ID);
         expect(note.getAttribute("data-event-kind")).toBe(item.kind);
 
-        // Main sentence and suffix; the time follows in its own element.
+        // 主句和后缀。时间在自成一格后接。
         const time = text().querySelector("time");
         expect(time).not.toBeNull();
         expect(time!.getAttribute("datetime")).toBe(
           "2026-10-07T01:01:00+00:00",
         );
-        // A real space before the time keeps the accessible text apart.
+        // 在时间之前， 真正的空间可以将可访问文本分开。
         expect(text().textContent).toBe(
           `${copy.text} ${time!.textContent ?? ""}`,
         );
@@ -331,7 +331,7 @@ describe("ScheduledTaskEventLine", () => {
     expect(text().querySelector("strong")?.textContent).toBe(
       "发布清单未完成项监控",
     );
-    // No ASCII space between a Chinese title and the predicate.
+    // 号 ASCII,中国名下与上方相间空格。
     expect(text().textContent).toContain(
       "发布清单未完成项监控已由智能体暂停。停止条件已满足：清单上的所有项都已勾选",
     );
@@ -367,8 +367,8 @@ describe("ScheduledTaskEventLine", () => {
   });
 
   test.each([
-    // The agent that ran it, whatever chat the line is shown in: a task's
-    // agent can change after the chat created it.
+    // 运行它的智能体，无论该行的聊天内容在: a
+    // work's智能体在聊天创建后都可以被改变。
     ["release-bot", `/workspace/agents/release-bot/chats/${RUN_THREAD_ID}`],
     ["lead_agent", `/workspace/chats/${RUN_THREAD_ID}`],
     [null, `/workspace/chats/${RUN_THREAD_ID}`],

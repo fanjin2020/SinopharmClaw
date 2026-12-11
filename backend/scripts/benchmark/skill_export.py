@@ -80,7 +80,7 @@ def run(case):
             root.mkdir(parents=True)
             (root / "SKILL.md").write_text("---\nname: benchmark\ndescription: Export benchmark\n---\n", encoding="utf-8")
             if case in ("large", "cancel"):
-                # Incompressible bytes exercise ZIP disk limits realistically.
+                # 不可压缩的字节活性 ZIP 磁盘现实限制。
                 with (root / "asset.bin").open("wb") as file:
                     for _ in range(64):
                         file.write(os.urandom(1024 * 1024))

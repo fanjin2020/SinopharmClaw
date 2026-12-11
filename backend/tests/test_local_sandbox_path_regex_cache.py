@@ -30,7 +30,7 @@ def _make_sandbox(tmp_path: Path) -> LocalSandbox:
 
 def test_patterns_are_compiled_once_and_cached(tmp_path):
     sb = _make_sandbox(tmp_path)
-    # Each cached_property returns the identical object across accesses.
+    # 每个 cached_property 在访问权限之间返回相同对象。
     assert sb._command_pattern is sb._command_pattern
     assert sb._content_pattern is sb._content_pattern
     assert sb._resolved_local_paths is sb._resolved_local_paths
@@ -57,25 +57,25 @@ def test_empty_mappings_yield_no_pattern(tmp_path):
     assert sb._command_pattern is None
     assert sb._content_pattern is None
     assert sb._resolved_local_paths == {}
-    # No mappings -> command/content pass through unchanged.
+    # 没有映射 - > 命令/内容通过不变。
     assert sb._resolve_paths_in_command("echo hello") == "echo hello"
     assert sb._resolve_paths_in_content("plain text") == "plain text"
 
 
 def test_command_paths_resolved_to_local(tmp_path):
     sb = _make_sandbox(tmp_path)
-    # Command resolution spells the local path with forward slashes so bash
-    # never sees backslash escape sequences on Windows hosts.
+    # 命令解析度用前向斜线拼写本地路径， 所以shash
+    # 从不看到Windows主机上的回击逃生序列。
     ws_local = str((tmp_path / "workspace").resolve()).replace("\\", "/")
     out = sb._resolve_paths_in_command("cat /mnt/user-data/workspace/foo.txt")
     assert out == f"cat {ws_local}/foo.txt"
-    # Calling again uses the cached pattern and produces the same result.
+    # 调用时使用缓存模式并产生相同的结果。
     assert sb._resolve_paths_in_command("cat /mnt/user-data/workspace/foo.txt") == out
 
 
 def test_segment_boundary_not_matched_inside_longer_name(tmp_path):
     sb = _make_sandbox(tmp_path)
-    # "/mnt/skills-extra" must NOT be rewritten by the "/mnt/skills" mapping.
+    # "/mnt/skills-extra" 必须 NOT 由 " 重新撰写 "/mnt/skills" 测绘。
     out = sb._resolve_paths_in_command("ls /mnt/skills-extra/data")
     assert out == "ls /mnt/skills-extra/data"
 
@@ -110,9 +110,9 @@ def test_reverse_resolve_does_not_match_inside_longer_sibling(tmp_path, suffix):
 @pytest.mark.parametrize(
     ("trailer", "expected_trailer"),
     [
-        (", ok", ", ok"),  # comma — a path can end a clause in prose output
-        (":/other", ":/other"),  # colon — PATH-style concatenation
-        ("\\win\\p", "/win/p"),  # backslash — Windows-style separator
+        (", ok", ", ok"),  # 逗号——一条路径可以在出品中结束一个条款
+        (":/other", ":/other"),  # 结肠- PATH - 有型接合
+        ("\\win\\p", "/win/p"),  # 后斜拉 — Windows 风格分隔符
         (" done", " done"),  # whitespace
         ("' ", "' "),  # quote
     ],
@@ -176,8 +176,8 @@ def test_reverse_resolve_path_matches_windows_backslash_containment(monkeypatch)
     mapping = sb.path_mappings[0]
 
     monkeypatch.setattr(local_sandbox_module.os, "sep", "\\")
-    # Bypass the real (POSIX) filesystem resolution this cached_property would
-    # otherwise perform and pin it directly to the Windows-resolved root.
+    # 绕过真实 POSIX 文件系统解析度此 cached_property
+    # 否则会执行， 直接把它钉入 Windows 解析后根。
     sb._resolved_local_paths = {mapping: "C:\\Users\\test\\workspace"}
 
     monkeypatch.setattr(local_sandbox_module.os.path, "realpath", lambda raw: raw.replace("/", "\\"))
@@ -189,28 +189,28 @@ def test_reverse_resolve_path_matches_windows_backslash_containment(monkeypatch)
 
 def test_resolved_paths_and_sorted_views_are_cached(tmp_path):
     sb = _make_sandbox(tmp_path)
-    # Resolved-local map and sorted views are computed once and reused.
+    # 已解析的本地地图和排序视图一经计算，再使用。
     assert sb._resolved_local_paths is sb._resolved_local_paths
     assert sb._mappings_by_container_specificity is sb._mappings_by_container_specificity
     assert sb._mappings_by_local_specificity is sb._mappings_by_local_specificity
-    # Map covers every mapping with its filesystem-resolved local root.
+    # 地图用它的文件系统解析本地根覆盖了每张映射。
     assert set(sb._resolved_local_paths.values()) == {
         str((tmp_path / "workspace").resolve()),
         str((tmp_path / "skills").resolve()),
     }
-    # Most-specific (longest) container path is ordered first.
+    # 最具体的(最长的)容器路径首先被订购。
     assert sb._mappings_by_container_specificity[0].container_path == "/mnt/user-data/workspace"
 
 
 def test_forward_resolution_behavior_unchanged(tmp_path):
     sb = _make_sandbox(tmp_path)
     ws_local = str((tmp_path / "workspace").resolve())
-    # _resolve_path feeds file operations, so the resolved path keeps the
-    # native separator spelling (os.path.join/realpath).
+    # _resolve_path feed 文件操作，所以已解析的路径保
+    # 持了本地分隔符拼写 os.path.join /realpath.
     expected = os.path.join(ws_local, "sub", "foo.txt")
-    # Container path resolves to the mapped local path.
+    # 容器路径可以解决所绘制的本地路径。
     assert sb._resolve_path("/mnt/user-data/workspace/sub/foo.txt") == expected
-    # An unmapped path is returned unchanged.
+    # 未标记路径返回时不变。
     assert sb._resolve_path("/etc/hosts") == "/etc/hosts"
 
 

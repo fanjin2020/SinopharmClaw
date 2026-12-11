@@ -59,7 +59,7 @@ _SUCCESS = _tuple("success", None, True, "continue")
 
 
 # ---------------------------------------------------------------------------
-# Titles that are nothing but a status line
+# 标题只是状态行
 
 
 @pytest.mark.parametrize(
@@ -76,9 +76,9 @@ _SUCCESS = _tuple("success", None, True, "continue")
         ("# 401 Unauthorized", "auth", False, "stop"),
         ("# 407 Proxy Authentication Required", "auth", False, "stop"),
         ("# 429 Too Many Requests", "rate_limited", False, "summarize"),
-        # The 5xx split (review on #4314): 500/501 stay `internal` (stop), 502/503/504
-        # are `transient` (try_alternative) — a gateway error page warns and escalates
-        # instead of hard-blocking web_fetch on first sight.
+        # 5xx分出(回顾 #4314:500/501 留 `internal` 站住,
+        # 502/503/504为 `transient` try_alternative
+        # )- a 网关错误页警告并升级，而不是一见钟情地硬挡住 web_fetch.
         ("# 500 Internal Server Error", "internal", False, "stop"),
         ("# 501 Not Implemented", "internal", False, "stop"),
         ("# 502 Bad Gateway", "transient", False, "try_alternative"),
@@ -101,44 +101,44 @@ def test_body_prose_does_not_rescue_an_error_title():
 
 
 # ---------------------------------------------------------------------------
-# Negative controls: documents that merely mention a status stay successful.
+# 消极控制:仅提及地位的文件仍然成功。
 
 
 @pytest.mark.parametrize(
     "content",
     [
-        # Legitimate titles that begin with a bare status number. This is why a bare
-        # numeric code is stripped but never matched on its own.
+        # 合法标题， 以空位号码为开头。 这就是为什
+        # 么一个空位数字代码被剥去， 但从未单独匹配。
         f"# 404 Ways to Cook Rice\n\n{_SUBSTANTIVE_BODY}",
         "# 404 Ways to Cook Rice",
         f"# 404 ways to improve API reliability\n\n{_SUBSTANTIVE_BODY}",
         "# 500 Startup Ideas Worth Stealing",
         "# 403",
         "404",
-        # A document *about* a status: the phrase is there, but so are other words, and
-        # matching is by equality. This is the case a substring scan would break.
+        # 文档 * 大约 * 状态: 短语存在， 但其他单
+        # 词也存在， 匹配是平等的。 子字符串扫描会断开。
         f"# Not Found: a short history of the 404\n\n{_SUBSTANTIVE_BODY}",
         "# Not Found: a short history of the 404",
         "# The Page Not Found Problem",
         "# Forbidden Planet",
-        # Single-word document titles that collide with a reason phrase. "Gone" was dropped
-        # from the phrase table for exactly this reason (410 is rare; the title is not), so
-        # this is the control that records the decision.
+        # 单词文档标题与一个理由短语相撞。 "Gone"
+        # 从短语表中被删除，原因正是这个原因(410个
+        # 是罕见的。标题不是),所以这是记录决定的控件。
         "# Gone",
         "# Gone\n\nA novel about a disappearance.",
-        # API documentation listing status codes. Every reason phrase appears verbatim
-        # as its own line, so this is what keeps the rule anchored to the *title* rather
-        # than scanning the body. Dropping it makes a whole-document scan look safe.
+        # API 文档列出状态代码。 每个原因短语都以逐字显示为
+        # 自己的行， 因此， 规则被固定在 * title *
+        # 上而不是扫描正文。 丢弃它会使整个文档扫描看起来安全。
         "# HTTP Status Codes\n\nThe most common client errors are:\n\nNot Found\n\nForbidden\n\nToo Many Requests\n\nAll are defined in RFC 9110.",
         f"# Debugging 404s\n\nWhen a page is not found, check the router first.\n\n{_SUBSTANTIVE_BODY}",
-        # Explicitly *not* failure evidence per the issue triage: an untitled page, an
-        # untitled-but-substantive page, and short valid content.
+        # *not* 故障证据，按问题分类:无
+        # 标题页，无标题-但内容繁多，内容短。
         "# Untitled",
         f"# Untitled\n\n{_SUBSTANTIVE_BODY}",
         "# Untitled\n\nNo content could be extracted from this page",
         "# Status\n\nAll systems operational.",
         "OK",
-        # Empty / whitespace-only content must not be classified as an error.
+        # 空/ 仅白空空间的内容不能归类为错误。
         "",
         "   \n\n  ",
     ],
@@ -148,12 +148,12 @@ def test_document_content_stays_successful(content: str):
 
 
 # ---------------------------------------------------------------------------
-# Cross-path consistency: a phrase must not classify differently through the shell
-# table than the same words would through _classify_error_text. (Review on #4314:
-# "service temporarily unavailable" was `internal` here while _ERROR_RULES'
-# "temporarily unavailable" keyword → `transient`; "gateway timeout" had the same
-# split via the "timeout" keyword.) Phrases the keyword rules are silent on pass
-# vacuously — the table deliberately knows phrases the rules don't.
+# 交叉路径一致性:一个短语不得通过 shell 表对同一种词通过
+# _classify_error_text进行不同分类。 (关于#4314的评论):
+# "服务暂时无法使用"是 `internal` 在这里，而
+# _ERROR_RULES的"暂时无法使用"关键词 → `transient`;
+# "网关超时"通过"超时"关键词也有相同的分出。 ) 关
+# 键词规则的词句在通过时不动地沉默——表格故意知道规则的短语没有。
 
 
 @pytest.mark.parametrize("phrase,shell_type", sorted(_ERROR_SHELL_PHRASES.items()))
@@ -191,8 +191,8 @@ def test_existing_structured_stamp_is_not_overwritten():
 
 
 # ---------------------------------------------------------------------------
-# Scoping: normalize_tool_message() normalizes EVERY tool, so the rule is gated on
-# web_fetch identity. Other tools legitimately return these exact words.
+# 定义: normalize_tool_message () 工具正常化 EVERY,
+# 所以规则被锁定在 web_fetch 身份上。其他工具合法地返回这些精确的字。
 
 
 @pytest.mark.parametrize("tool_name", ["read_file", "bash", "grep", "web_search", "memory_search", "test_tool"])
@@ -208,7 +208,7 @@ def test_unnamed_tool_message_is_unchanged():
 
 
 # ---------------------------------------------------------------------------
-# Rendered by the real producer, then through the real middleware chain.
+# 由真正的出品人制作，再通过真正的中件链。
 
 _NGINX_404 = "<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n<center><h1>404 Not Found</h1></center>\r\n<hr><center>nginx/1.24.0</center>\r\n</body>\r\n</html>\r\n"
 _NGINX_503 = "<html>\r\n<head><title>503 Service Temporarily Unavailable</title></head>\r\n<body>\r\n<center><h1>503 Service Temporarily Unavailable</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
@@ -315,10 +315,10 @@ class TestRenderedByRealProducer:
         assert results[5].content.startswith("[TOOL_BLOCKED]")
 
 
-# Measured output of crawl4ai 0.9.2's DefaultMarkdownGenerator over the same corpus
-# HTML: "fit" (PruningContentFilter — the tool's default f=fit) shown; "raw" agrees on
-# the leading line. The body heading renders first, so the title rule keys on the same
-# line the in-process renderers produce.
+# 测量出同体 HTML 上所显示的craw4ai 6.9.2's
+# DefaultMarkdownGenerator 的输出:"fit"
+# PruningContentFilter ——工具的默认 f=fit)显示;"raw"
+# 同意了主线。 车体标题先使，所以在进程内渲染器所生成的同线上的标题规则键。
 _CRAWL4AI_NGINX_404_FIT = "# 404 Not Found\nnginx/1.24.0\n"
 _CRAWL4AI_NGINX_503_FIT = "# 503 Service Temporarily Unavailable\nnginx\n"
 _CRAWL4AI_ARTICLE_FIT = "# 404 Ways to Cook Rice\nRice is a staple for most of the planet, and great rice is technique.\n"

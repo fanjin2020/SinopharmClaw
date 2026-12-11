@@ -40,8 +40,8 @@ export function buildConversationChapters(
     }
 
     const message = group.messages[0];
-    // A scheduled launch's text carries host-written instructions; its task
-    // title is what the run block shows.
+    // 预定发射的文本带有主机写作指令。
+    // 其任务标题是运行块显示的内容。
     const text = group.scheduledOrigin
       ? group.scheduledOrigin.task_title
       : message

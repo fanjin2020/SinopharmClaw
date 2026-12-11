@@ -31,9 +31,9 @@ def _default_assembly_workers() -> int:
 _ASSEMBLY_WORKERS = _default_assembly_workers()
 _ASSEMBLY_EXECUTOR = ThreadPoolExecutor(max_workers=_ASSEMBLY_WORKERS, thread_name_prefix="assembly")
 
-# Pending (submitted, unfinished) assembly count. Increments on the event
-# loop before dispatch and decrements from the dispatched work item's
-# `finally` on a pool thread; guarded for multi-loop test environments.
+# 尚未提交(提交)组装计数。在发送前增加事件
+# 环，并从已发出的工作项目 `finally`
+# 中减少会话。为多径试验环境进行防守。
 _pending_assemblies = 0
 _pending_lock = threading.Lock()
 _last_starvation_log = 0.0
@@ -69,9 +69,9 @@ async def run_assembly[**P, T](func: Callable[P, T], /, *args: P.args, **kwargs:
     with _pending_lock:
         _pending_assemblies += 1
         pending = _pending_assemblies
-        # Saturation is invisible otherwise: workers parked on a hung MCP
-        # server leave later assemblies queued indefinitely while the loop
-        # stays healthy. Warn at most once per interval while starved.
+        # 饱和性是看不见的:停在挂号 MCP 服务器
+        # 上的工人在循环保持健康时，会无限期地离开排队
+        # 的后期组件。每段间歇，饥饿时最多警告一次。
         warn = pending > _ASSEMBLY_WORKERS and (time.monotonic() - _last_starvation_log) > _STARVATION_LOG_INTERVAL_SECONDS
         if warn:
             _last_starvation_log = time.monotonic()
@@ -86,11 +86,11 @@ async def run_assembly[**P, T](func: Callable[P, T], /, *args: P.args, **kwargs:
     ctx = contextvars.copy_context()
 
     def _work() -> T:
-        # The decrement must ride the dispatched work item, not the asyncio
-        # future: if the submitting loop is closed while the worker is still
-        # running, the future never resolves and an asyncio-future callback
-        # would never fire, ratcheting the count up permanently and eventually
-        # firing the starvation warning with no starvation behind it.
+        # 减速必须用所发送的工作项目，而不是Ayncio
+        # 的未来:如果提交循环在工人仍在运行时
+        # 关闭，未来永远不会解决,Ayncio未来的
+        # 召回则永远不会开火，永远地将计数推向倒数，
+        # 并最终在不发生饥饿的情况下发出饥饿警告。
         global _pending_assemblies
         try:
             return ctx.run(func, *args, **kwargs)
@@ -101,18 +101,18 @@ async def run_assembly[**P, T](func: Callable[P, T], /, *args: P.args, **kwargs:
     try:
         executor_future = _ASSEMBLY_EXECUTOR.submit(_work)
     except Exception:
-        # Nothing was dispatched, so the work item's finally will never run;
-        # release the slot claimed above or the count wedges.
+        # 没有发货所以工作项目就永远跑不掉了
+        # 释放上面的空格或计数楔形。
         with _pending_lock:
             _pending_assemblies -= 1
         raise
 
     def _release_if_cancelled(future: Future[T]) -> None:
-        # Exactly-once cleanup for jobs cancelled while still queued:
-        # ``Future.cancel`` only succeeds before the executor starts the
-        # item, so ``cancelled()`` is true precisely when ``_work()`` never
-        # ran and its finally-block decrement never will. Runs in whichever
-        # thread cancels or completes the job — loop-independent.
+        # 完全清除在队列中取消的任务 :
+        # ``Future.cancel`` 仅在执行器启动项目前成功，
+        # 所以 ``cancelled()`` 实值 true 准
+        # 确的何时 ``_work()`` 永远也不会跑， 最终的减速也
+        # 永远不会跑。 运行在任意一个会话取消或完成任务——循环独立。
         global _pending_assemblies
         if future.cancelled():
             with _pending_lock:

@@ -56,11 +56,11 @@ DEFAULT_BASE_URL = "https://api.openai.com"
 DEFAULT_API_KEY_ENV = "OPENAI_API_KEY"
 ENDPOINT_PATH = "/v1/decisions"
 
-#: The Decisions spelling of a bounded yes/no judgement, which is what ``noul`` asks for.
+#: 定界是/否判决的拼写，这是 ``noul`` 要求的。
 QUESTION_PREDICATE = "predicate"
 QUESTION_CHOICE = "choice"
 
-#: ``refusal`` is a value of an answer's ``type``, so it is a per-question outcome.
+#: ``refusal`` 是答 ``type`` 的一个值，所以是每个问题的结果。
 ANSWER_TYPE_REFUSAL = "refusal"
 CATEGORY_REFUSAL = "refusal"
 
@@ -100,8 +100,8 @@ class OpenAIDecisionsClient(TypeSafeClient):
     response parsing, which are the parts that are protocol-specific.
     """
 
-    #: ``noul``/System One wording in an inherited message would attribute a decision to the
-    #: wrong service, and these messages reach logs, denial reasons and the evaluation report.
+    #: ``noul`` /System 所继承的电文中有一个措辞
+    #将决定归于:错误的服务，这些电文到达日志，否定理由和评价报告。
     provider_label = "OpenAI Decisions"
 
     def _payload(self, state: object, questions: Mapping[str, Question]) -> dict[str, object]:
@@ -115,9 +115,9 @@ class OpenAIDecisionsClient(TypeSafeClient):
         """Split one response into an envelope plus per-question outcomes, as ``typesafe`` does."""
         try:
             payload = json.loads(body)
-        # ``RecursionError`` and not ``ValueError`` is what deep nesting raises, and it must stay
-        # inside this taxonomy: a hostile or broken endpoint must not escape as an unrelated
-        # exception, which the consumer would lose the round's record over.
+        # ``RecursionError`` 而并非 ``ValueError``
+        # 是深筑巢所起起，它必须留在这个分类体系中:一个敌对或断
+        # 裂的终点绝不能作为无关的例外而逃脱，消费者会失去圆盘的纪录来结束。
         except (ValueError, RecursionError) as exc:
             raise TypeSafeError(f"{self.provider_label} response was not valid JSON", cause=CAUSE_INVALID_RESPONSE) from exc
         if not isinstance(payload, dict):
@@ -127,10 +127,10 @@ class OpenAIDecisionsClient(TypeSafeClient):
             raise TypeSafeError(f"{self.provider_label} response is missing an 'answers' array", cause=CAUSE_INVALID_RESPONSE)
 
         by_name = _answers_by_name(raw_answers)
-        # ``model`` is optional here: the endpoint may echo the served version, and when it does
-        # that value is what a consumer records. When it does not, the model this request named is
-        # recorded instead — provenance is still needed for the audit trail, and unlike a value
-        # the endpoint returned it cannot have been chosen to be echoed into a log.
+        # ``model`` 在这里是可选的:端点可能与服务版本
+        # 相呼应，当它进行时，消费者记录的内容就是这个值。如果没有，
+        # 则这个命名的模型会被记录下来——审计线索仍然需要出处，
+        # 而与一个值不同，返回的端点无法被选择被回放到日志中去。
         model = payload.get("model")
         served = model if isinstance(model, str) and model else self._connection.model
 
@@ -148,8 +148,8 @@ class OpenAIDecisionsClient(TypeSafeClient):
 def encode_question(question_id: str, question: Question) -> dict[str, object]:
     """Encode one shared :class:`Question` as a Decisions question object."""
     if question.type == QUESTION_CHOICE:
-        # A choice question does carry its options, so the criteria map onto them directly and the
-        # instruction text is left alone; silently narrowing it would change what is judged.
+        # 一个选择问题确实带有其选项，所以标准映射到它们上，
+        # 指令文本就被单独放入。默默地缩小它会改变判断的内容。
         return {
             "type": QUESTION_CHOICE,
             "name": question_id,
@@ -191,8 +191,8 @@ def validate_answer(question_id: str, question: Question, entry: dict[object, ob
         return None, QuestionError(question_id=question_id, category=CATEGORY_MISSING, message=f"{provider_label} response has no answer for question {question_id!r}")
     answer_type = entry.get("type")
     if answer_type == ANSWER_TYPE_REFUSAL:
-        # Only the outcome is reported. A refusal object is response content and can carry text the
-        # endpoint chose, which must not reach a log or a reason message unchecked.
+        # 只有结果被报告。拒绝对象是响应内容，可以携带所选择的结
+        # 尾点的文字，而该文字不能未受限制地到达日志或理由消息。
         return None, QuestionError(question_id=question_id, category=CATEGORY_REFUSAL, message=f"{provider_label} refused to answer question {question_id!r}")
     expected = QUESTION_CHOICE if question.type == QUESTION_CHOICE else QUESTION_PREDICATE
     if answer_type != expected:

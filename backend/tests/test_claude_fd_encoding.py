@@ -59,9 +59,9 @@ def test_undecodable_descriptor_skips_to_file_credentials(tmp_path, monkeypatch,
         _credential_file(tmp_path / ".claude" / ".credentials.json")
 
     with caplog.at_level(logging.WARNING, logger=credential_loader.__name__), _handoff(payload, monkeypatch) as read_fd:
-        # A failed handoff must not strand either the first model or later loads.
+        # 失败的交接不能拖动第一个模型或以后的负载。
         credentials = [credential_loader.load_claude_code_credential() for _ in range(2)]
-        os.fstat(read_fd)  # The loader does not own or close the descriptor.
+        os.fstat(read_fd)  # 装载器不拥有或关闭描述器。
 
     if fallback == "none":
         assert credentials == [None, None]

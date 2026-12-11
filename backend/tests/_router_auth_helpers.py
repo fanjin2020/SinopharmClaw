@@ -41,8 +41,8 @@ from app.gateway.auth.models import User
 from app.gateway.authz import AuthContext, Permissions
 from deerflow.runtime.user_context import reset_current_user, set_current_user
 
-# Default permission set granted to the stub user. Mirrors `_ALL_PERMISSIONS`
-# in authz.py — kept inline so the tests don't import a private symbol.
+# 默认给 stub 用户的权限设置。 Mirrers `_ALL_PERMISSIONS`
+# in authz.py ——保持内置，使测试不会导入一个私人符号。
 _STUB_PERMISSIONS: list[str] = [
     Permissions.THREADS_READ,
     Permissions.THREADS_WRITE,

@@ -68,7 +68,7 @@ class TestLocalSandboxPathResolution:
             ],
         )
         resolved = sandbox._resolve_path("/mnt/skills/file.py")
-        # Should match /mnt/skills first (longer prefix)
+        # 应先匹配 /mnt/skills (更长的前缀)
         assert resolved == str(Path("/home/user/skills/file.py").resolve())
 
     def test_reverse_resolve_path_exact_match(self, tmp_path):
@@ -126,7 +126,7 @@ class TestReadOnlyPath:
                 PathMapping(container_path="/mnt/skills", local_path="/home/user/skills", read_only=True),
             ],
         )
-        # Path not under any mapping
+        # 任何映射下没有路径
         assert sandbox._is_read_only_path("/tmp/other/file.txt") is False
 
     def test_is_read_only_true_for_exact_match(self):
@@ -148,7 +148,7 @@ class TestReadOnlyPath:
                 PathMapping(container_path="/mnt/skills", local_path=str(skills_dir), read_only=True),
             ],
         )
-        # Skills dir is read-only, write should be blocked
+        # 技能 dir 为只读， 写作应该被屏蔽
         with pytest.raises(OSError) as exc_info:
             sandbox.write_file("/mnt/skills/new_file.py", "content")
         assert exc_info.value.errno == errno.EROFS
@@ -534,15 +534,15 @@ class TestMultipleMounts:
             ],
         )
 
-        # Skills is read-only
+        # 技能为只读
         with pytest.raises(OSError):
             sandbox.write_file("/mnt/skills/file.py", "content")
 
-        # Data is writable
+        # 数据可写入
         sandbox.write_file("/mnt/data/file.txt", "data content")
         assert (data_dir / "file.txt").read_text() == "data content"
 
-        # External is read-only
+        # 外部为只读
         with pytest.raises(OSError):
             sandbox.write_file("/mnt/external/file.txt", "content")
 
@@ -561,11 +561,11 @@ class TestMultipleMounts:
             ],
         )
 
-        # Parent mount is read-only
+        # 父挂载是只读
         with pytest.raises(OSError):
             sandbox.write_file("/mnt/repo/file.txt", "content")
 
-        # Nested writable mount should allow writes
+        # 内嵌可写挂载应允许写入
         sandbox.write_file("/mnt/repo/writable/file.txt", "content")
         assert (rw_dir / "file.txt").read_text() == "content"
 
@@ -582,11 +582,11 @@ class TestMultipleMounts:
             ],
         )
 
-        # Capture the resolved command at the runner seam. POSIX and Windows
-        # hosts dispatch through different runners (the Windows MSYS branch
-        # spawns the shell directly, so a delegating Popen mock would try to
-        # execute a POSIX shell path that does not exist), and the contract
-        # under test is the rewritten command, not the execution.
+        # 在跑道接缝上捕获解答指令 POSIX 和Windows
+        # 主机通过不同的跑道发送(Windows
+        # MSYS 分支直接将外壳产出，因此一个发包Popen
+        # 模拟会尝试执行一个不存在的 POSIX
+        # 外壳路径),被测试的合同是重写命令，而不是执行。
         captured = {}
 
         def capture_posix(args, timeout, env=None):
@@ -602,8 +602,8 @@ class TestMultipleMounts:
         monkeypatch.setattr("deerflow.sandbox.local.local_sandbox.LocalSandbox._run_windows_command", staticmethod(capture_windows))
 
         sandbox.execute_command("cat /mnt/data/test.txt")
-        # Verify the command received the resolved local path. Both runners
-        # receive the argv list, so join it before asserting.
+        # 验证命令收到了解析的本地路径。 两名跑者都会
+        # 收到 argv 列表， 因此在坚持前加入它。
         text = " ".join(captured.get("command", []))
         assert str(data_dir.as_posix()) in text
 
@@ -661,7 +661,7 @@ class TestMultipleMounts:
         masked = sandbox._reverse_resolve_paths_in_output(f"{workspace}/link.py{suffix}")
 
         assert masked == f"/mnt/user-data/workspace/link.py{suffix}"
-        # Structured results take the same path back: ``glob`` returned the target's host path.
+        # 结构化的结果取回了同样的路径: ``glob`` 返回了目标的主机路径。
         assert sandbox.glob("/mnt/user-data/workspace", "*.py") == (["/mnt/user-data/workspace/link.py"], False)
 
     def test_reverse_resolve_prefers_the_mount_a_symlink_resolves_into(self, tmp_path):
@@ -764,10 +764,10 @@ class TestLocalSandboxProviderMounts:
         with patch("deerflow.config.get_app_config", return_value=config):
             provider = LocalSandboxProvider()
 
-        # Public skills are the only static skills mount; custom skills are
-        # per-user and built dynamically in _build_thread_path_mappings.
-        # Custom volume mount /custom-skills/nested is also included (not
-        # a reserved prefix like /custom-skills/custom).
+        # 公共技能是唯一的静态技能。定制技能是每个用户的，在
+        # _build_thread_path_mappings中充满活力地构建。
+        # 自定义音量挂载 /custom-skills/nested 也包括
+        # 在内(不是保留前缀，如 /custom-skills/custom.
         assert [m.container_path for m in provider._path_mappings] == ["/custom-skills/public", "/custom-skills/nested"]
 
     def test_setup_path_mappings_skips_relative_host_path(self, tmp_path):
@@ -792,7 +792,7 @@ class TestLocalSandboxProviderMounts:
         with patch("deerflow.config.get_app_config", return_value=config):
             provider = LocalSandboxProvider()
 
-        # Public skills mount is static; custom skills are per-thread.
+        # 公共技能上架是静态的。定制技能是每行。
         assert [m.container_path for m in provider._path_mappings] == ["/mnt/skills/public"]
 
     def test_setup_path_mappings_skips_non_absolute_container_path(self, tmp_path):
@@ -854,19 +854,19 @@ class TestLocalSandboxProviderMounts:
             with patch("deerflow.config.get_app_config", return_value=config):
                 provider = LocalSandboxProvider()
 
-        # Silent-skip behaviour is preserved (no breaking change for existing deployments).
-        # Only public skills mount is static; custom skills are per-thread.
+        # 静音-滑动行为得到保存(现有部署没有突破变化).
+        # 只有公共技能上架是静态的。定制技能是每行。
         assert [m.container_path for m in provider._path_mappings] == ["/mnt/skills/public"]
 
-        # The failure must be observable at ERROR level and reference the offending paths.
+        # 失败必须在 ERROR 一级观察到，并参考违法路径。
         error_records = [r for r in caplog.records if r.levelname == "ERROR"]
         assert error_records, "expected an ERROR log when host_path is missing"
         message = "\n".join(r.getMessage() for r in error_records)
         assert str(missing_host_path) in message
         assert "/mnt/knowledge" in message
 
-        # And it must include actionable Docker guidance so users don't lose hours
-        # to a silent empty-mount failure in production.
+        # 并且它必须包括可操作性 Docker 的指针，
+        # 这样用户就不会因为一个静态的空起起落而失去时间。
         lowered = message.lower()
         assert "docker" in lowered
         assert "gateway" in lowered
@@ -888,7 +888,7 @@ class TestLocalSandboxProviderMounts:
             'import pathlib\npath = "/mnt/data/output"\nprint(path)',
         )
         written = (data_dir / "script.py").read_text()
-        # Container path should be resolved to local path (forward slashes)
+        # 集装箱道应通向当地道(向前斜去)
         assert str(data_dir).replace("\\", "/") in written
         assert "/mnt/data/output" not in written
 
@@ -908,7 +908,7 @@ class TestLocalSandboxProviderMounts:
             'DATA_DIR = "/mnt/data/files"',
         )
         written = (data_dir / "config.py").read_text()
-        # Must not contain backslashes that could break escape sequences
+        # 不得含有可以打破逃生序列的后鞭
         assert "\\" not in written.split("DATA_DIR = ")[1].split("\n")[0]
 
     def test_read_file_reverse_resolves_local_paths_in_agent_written_files(self, tmp_path):
@@ -922,7 +922,7 @@ class TestLocalSandboxProviderMounts:
                 PathMapping(container_path="/mnt/data", local_path=str(data_dir)),
             ],
         )
-        # Use write_file so the path is tracked as agent-written
+        # 使用 write_file,所以路径被跟踪为代理写
         sandbox.write_file("/mnt/data/info.txt", "File located at: /mnt/data/info.txt")
 
         content = sandbox.read_file("/mnt/data/info.txt")
@@ -939,12 +939,12 @@ class TestLocalSandboxProviderMounts:
                 PathMapping(container_path="/mnt/data", local_path=str(data_dir)),
             ],
         )
-        # Write directly to filesystem (simulates user upload or external tool output)
+        # 直接写入文件系统( 模拟用户上传或外部工具输出)
         local_path = str(data_dir).replace("\\", "/")
         (data_dir / "config.yml").write_text(f"output_dir: {local_path}/outputs")
 
         content = sandbox.read_file("/mnt/data/config.yml")
-        # Content should be returned as-is, NOT reverse-resolved
+        # 内容应作为- 即时返回， NOT 倒置后
         assert local_path in content
 
     def test_write_then_read_roundtrip(self, tmp_path):
@@ -961,7 +961,7 @@ class TestLocalSandboxProviderMounts:
         original = 'cfg = {"path": "/mnt/data/config.json", "flag": true}'
         sandbox.write_file("/mnt/data/settings.py", original)
         result = sandbox.read_file("/mnt/data/settings.py")
-        # The container path should be preserved through roundtrip
+        # 集装箱路径应通过往返方式加以保存
         assert "/mnt/data/config.json" in result
 
     def test_read_file_line_range_streams_without_full_read(self, tmp_path):
@@ -1111,7 +1111,7 @@ class TestLocalSandboxProviderResetClearsSingleton:
             [VolumeMountConfig(host_path=str(second_dir), container_path="/mnt/second", read_only=False)],
         )
 
-        # Make sure no leftover singleton from a prior test interferes.
+        # 确保之前测试中留下的单子不会被干扰。
         lsp_module._singleton = None
         reset_sandbox_provider()
 
@@ -1126,7 +1126,7 @@ class TestLocalSandboxProviderResetClearsSingleton:
 
             reset_sandbox_provider()
 
-            # The whole point of the regression: reset must drop the cached LocalSandbox.
+            # 回归的全部点:重置必须将缓存 LocalSandbox 放下。
             assert lsp_module._singleton is None
 
             with patch("deerflow.sandbox.sandbox_provider.get_app_config", return_value=second_cfg), patch("deerflow.config.get_app_config", return_value=second_cfg):
@@ -1141,8 +1141,8 @@ class TestLocalSandboxProviderResetClearsSingleton:
             lsp_module._singleton = None
             reset_sandbox_provider()
 
-        # Sanity: the local sandbox module still exposes the singleton symbol
-        # at the same module path (guards against accidental rename).
+        # Sanity: 本地沙箱模块仍然会在同一模块
+        # 路径上暴露出单通符号(防意外重命名的护卫).
         assert hasattr(local_module.local_sandbox_provider, "_singleton")
 
     def test_shutdown_sandbox_provider_clears_local_singleton(self, tmp_path):
@@ -1200,7 +1200,7 @@ class TestLocalSandboxProviderResetClearsSingleton:
             provider.reset()
             assert lsp_module._singleton is None
 
-            # Calling reset again on an already-cleared singleton is safe.
+            # 重设一个已经清除的单子是安全的
             provider.reset()
             assert lsp_module._singleton is None
         finally:

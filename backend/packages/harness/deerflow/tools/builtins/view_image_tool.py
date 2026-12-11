@@ -207,11 +207,11 @@ def _view_image_authorized(runtime: Runtime, image_path: str, tool_call_id: str)
                 update={"messages": [ToolMessage(f"Error: Path is not a file: {image_path}", tool_call_id=tool_call_id)]},
             )
         except Exception as e:
-            # A replacement sandbox may be live without containing files from
-            # the earlier generation. Recover only from an explicitly missing
-            # file and only when the synchronized host copy matches the exact
-            # metadata of the previously viewed image. Other live-client
-            # failures stay fail-closed so a stale mirror cannot mask them.
+            # 替换沙箱可能不会包含早期文件的活性。 只
+            # 有从一个明显缺失的文件中恢复， 并且只有在
+            # 同步主机副本符合先前查看的图像的精确元数
+            # 据时才会恢复。 其他的活性客户端失败会一直
+            # 被关闭， 因此一个已变质的镜像无法遮盖。
             if _is_file_not_found_error(e) and isinstance(previous_view, dict) and previous_source_id != sandbox_id:
                 previous_size = previous_view.get("size")
                 previous_sha256 = previous_view.get("sha256")

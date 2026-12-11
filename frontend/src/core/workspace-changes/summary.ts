@@ -24,9 +24,9 @@ export function getWorkspaceChangeBadgeLabel(summary: WorkspaceChangeSummary) {
 export function getWorkspaceChangeLineClass(
   line: string,
 ): WorkspaceChangeLineClass {
-  // Unified-diff file headers are "+++ " / "--- " with a trailing space. A bare
-  // "+++"/"---" prefix would also match real content lines that begin with those
-  // sequences (e.g. an added line "+++foo"), styling them as meta by mistake.
+  // 统一diff文件头是"__" / "-",带有后缀的空间。一个
+  // 赤裸的"__"-"-"的前缀也会匹配从这些序列 e.g 开始
+  // 的真实内容行。 添加一行"__"foo",将其刻入为错误的元。
   if (line.startsWith("+++ ") || line.startsWith("--- ")) {
     return "meta";
   }
@@ -43,12 +43,12 @@ export function getWorkspaceChangeLineClass(
 }
 
 export function sortWorkspaceChanges(files: WorkspaceFileChange[]) {
-  // `symlink_created` shares modified's rank: it is a distinct change kind
-  // (a symlink replacing a file) that otherwise renders like a modification
-  // (see StatusIcon / statusLabel). This `satisfies Record<...>` guard forces
-  // every WorkspaceChangeStatus variant to have a rank, so adding a new status
-  // without updating this table is a compile error instead of a silent NaN
-  // from an unranked lookup (which broke Array#sort's ordering contract).
+  // `symlink_created` 共享被修改的军衔:这是一种截然不同的改变
+  // 类型(一个取代文件的同名词),否则会像修改(参见 StatusIcon /
+  // statusLabel )一样。 这个 `satisfies Record<...>`
+  // 的卫队每个变体 WorkspaceChangeStatus 都有军
+  // 衔，所以在不更新本表的情况下添加一个新的军衔是编译错误，而不是沉默的NaN.
+  // 由无排名的查询(打破了Array#sort的订购合同).
   const statusRank = {
     created: 0,
     modified: 1,

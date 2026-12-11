@@ -34,16 +34,16 @@ async def _make_repo(tmp_path) -> PersonalAccessTokenRepository:
     return PersonalAccessTokenRepository(session_factory)
 
 
-# ── Token utilities ───────────────────────────────────────────────────────
+# 公用事业
 
 
 def test_generate_pat_token_format():
     token = generate_pat_token()
     assert token.startswith(PAT_TOKEN_PREFIX)
     body = token[len(PAT_TOKEN_PREFIX) :]
-    assert len(body) == 43  # fixed width: 62^43 > 2^256 > 62^42
+    assert len(body) == 43  # 固定宽度: 62^43 > 2^256 > 62^42
     assert body.isalnum()
-    # Two draws must differ: CSPRNG, not a counter.
+    # 两张图必须不同: CSPRNG,不是柜台。
     assert token != generate_pat_token()
 
 
@@ -63,8 +63,8 @@ def test_pat_token_digest_is_deterministic_and_constant_time_comparable():
     assert pat_token_digest(token) == pat_token_digest(token)
     assert len(pat_token_digest(token)) == 64
     assert digest_matches(pat_token_digest(token), token) is True
-    # The mutated token must differ from the original even when the CSPRNG
-    # tail already ends in "X" (1/62), or this assertion fails intermittently.
+    # 变异的符号必须不同于原相，即使 CSPRNG 尾已
+    # 以"X"(1/62)结尾，或此断言断断续续地失败。
     mutated_tail = "X" if token[-1] != "X" else "Y"
     assert digest_matches(pat_token_digest(token), token[:-1] + mutated_tail) is False
     assert digest_matches(None, token) is False
@@ -74,8 +74,8 @@ def test_pat_token_digest_is_deterministic_and_constant_time_comparable():
 def test_extract_bearer_token_classifies_absent_scheme_and_credential():
     assert extract_bearer_token(None) is None
     assert extract_bearer_token("Bearer dfp_abc") == "dfp_abc"
-    assert extract_bearer_token("bearer dfp_abc") == "dfp_abc"  # scheme is case-insensitive
-    assert extract_bearer_token("Basic dXNlcg==") == ""  # present but unusable
+    assert extract_bearer_token("bearer dfp_abc") == "dfp_abc"  # 方案是忽略大小写
+    assert extract_bearer_token("Basic dXNlcg==") == ""  # 已存在但无法使用
     assert extract_bearer_token("Bearer ") == ""
     assert extract_bearer_token("Bearer") == ""
 
@@ -83,7 +83,7 @@ def test_extract_bearer_token_classifies_absent_scheme_and_credential():
 def test_validate_scopes_deduplicates_and_rejects_unknown():
     assert validate_scopes(["runs:read", "threads:read", "runs:read"]) == ["runs:read", "threads:read"]
     with pytest.raises(ValueError, match="Unknown PAT scopes"):
-        validate_scopes(["runs:write"])  # not a route permission
+        validate_scopes(["runs:write"])  # 不是一个路由权限
     with pytest.raises(ValueError, match="at least one scope"):
         validate_scopes([])
 
@@ -97,11 +97,11 @@ def test_pat_scopes_stay_aligned_with_route_permissions():
 
     route_permissions = frozenset(_ALL_PERMISSIONS)
     assert PAT_ALLOWED_SCOPES <= route_permissions
-    # The deliberate exclusions, pinned so they cannot drift silently.
+    # 蓄意排除，是因为它们不能默默地进行。
     assert not (PAT_ALLOWED_SCOPES & {"memory:read", "memory:write", "agents:read", "agents:write"})
 
 
-# ── Repository ────────────────────────────────────────────────────────────
+# · 仓库
 
 
 @pytest.mark.asyncio
@@ -122,7 +122,7 @@ async def test_create_and_resolve_by_digest_roundtrip(tmp_path):
     assert resolved is not None
     assert resolved["id"] == record["id"]
     assert resolved["token_digest"] == pat_token_digest(token)
-    # Digest lookup never matches a different token.
+    # 文摘的搜索与其它的标记完全不符。
     assert await repo.get_active_by_digest(pat_token_digest(generate_pat_token())) is None
 
 
@@ -133,7 +133,7 @@ async def test_revoked_token_no_longer_resolves(tmp_path):
     record = await repo.create(user_id="user-1", name="temp", scopes=["runs:read"], token_digest=pat_token_digest(token))
 
     assert await repo.revoke(record["id"], "user-1") is True
-    # Revoking twice is a no-op.
+    # 两次撤销是无缘无故的
     assert await repo.revoke(record["id"], "user-1") is False
     assert await repo.get_active_by_digest(pat_token_digest(token)) is None
 
@@ -144,7 +144,7 @@ async def test_revoke_is_scoped_to_the_owning_user(tmp_path):
     token = generate_pat_token()
     record = await repo.create(user_id="user-1", name="mine", scopes=["runs:read"], token_digest=pat_token_digest(token))
 
-    assert await repo.revoke(record["id"], "user-2") is False  # not the owner
+    assert await repo.revoke(record["id"], "user-2") is False  # 不是主人，是那个
     assert await repo.get_active_by_digest(pat_token_digest(token)) is not None
 
 
@@ -171,7 +171,7 @@ async def test_list_for_user_is_isolated_and_never_returns_raw_tokens(tmp_path):
 
     listed = await repo.list_for_user("user-1")
     assert [item["id"] for item in listed] == [created["id"]]
-    assert listed[0]["token_digest"] == pat_token_digest(token)  # digest only; raw token never persisted
+    assert listed[0]["token_digest"] == pat_token_digest(token)  # 仅消化。 原始符号从未被坚持
 
 
 @pytest.mark.asyncio
@@ -196,12 +196,12 @@ async def test_touch_last_used_is_throttled(tmp_path):
     first = (await repo.list_for_user("user-1"))[0]["last_used_at"]
     assert first is not None
 
-    # A second touch inside the throttle window must not produce a write.
+    # 窗口内部的第二次触摸限流不得产生出出出出字。
     await repo.touch_last_used(record["id"])
     second = (await repo.list_for_user("user-1"))[0]["last_used_at"]
     assert second == first
 
-    # After the window elapses the next touch writes again.
+    # 窗子一闪再出一触
     repo._last_used_written_at.clear()
     await repo.touch_last_used(record["id"])
     third = (await repo.list_for_user("user-1"))[0]["last_used_at"]
@@ -212,4 +212,4 @@ async def test_touch_last_used_is_throttled(tmp_path):
 async def test_touch_last_used_never_raises_on_unknown_id(tmp_path):
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)))
     repo = PersonalAccessTokenRepository(get_session_factory())
-    await repo.touch_last_used("no-such-pat")  # update affects 0 rows; still a commit
+    await repo.touch_last_used("no-such-pat")  # 更新影响 0行。 仍然是任务

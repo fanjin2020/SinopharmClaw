@@ -18,8 +18,8 @@ def make_tool(name="aaa_tool", description="ordinary"):
 
 @pytest.mark.parametrize("mode", ["name", "valid_name", "description", "required"])
 def test_pathological_regex_finishes_in_isolated_process(mode):
-    # Allow cold imports on shared runners; the regex work still has a 100 ms
-    # budget. A process deadline protects pytest if the engine regresses.
+    # 允许共享跑道的冷藏进口。 regex工程的预算仍为100
+    # ms。 如果引擎出现倒退， 进程期限将保护 pytest。
     script = """
 import sys
 from langchain_core.tools import StructuredTool
@@ -76,7 +76,7 @@ def test_keyword_search_bypasses_regex_limits(monkeypatch):
 
 @pytest.mark.parametrize("query", ["a", "+aaa a", "+aaa (?=a)"])
 def test_query_uses_one_budget_across_candidates(monkeypatch, query):
-    # Deterministic elapsed time: the second candidate crosses the deadline.
+    # 决定时间过后:第二个候选人超过最后期限。
     ticks = iter([0, 0.01, 0.02, 0.03, 0.2] + [0.2] * 20)
     monkeypatch.setattr(search_module, "monotonic", lambda: next(ticks))
     catalog = DeferredToolCatalog(tuple(make_tool(f"aaa_{i}") for i in range(10)))

@@ -580,7 +580,7 @@ async def test_personal_discovery_uses_personal_pool_domain_and_task_scope(monke
     assert pool.ensure_binding.call_args.kwargs == {"domain": "personal"}
     assert ownership_domains == ["personal"]
     assert connection_scopes == ["personal"]
-    # Stored OAuth tokens are keyed by the owner of a personal connection.
+    # 被存储 OAuth 的代币由个人连接的所有人按键。
     assert oauth_owners == ["alice"]
     deployment_manager.assert_not_called()
 
@@ -751,6 +751,6 @@ async def test_per_server_discovery_failure_log_redacts_resolved_credentials(mon
         result = await get_mcp_tools_by_server(config, server_names={"A"})
 
     assert result == {}
-    assert secret not in caplog.text  # the resolved credential never reaches the log
-    assert "server 'A'" in caplog.text  # the offending server name is retained
-    assert "HTTPStatusError" in caplog.text  # exception type retained
+    assert secret not in caplog.text  # 解析的证书从未到达日志
+    assert "server 'A'" in caplog.text  # 保留违法服务器名称
+    assert "HTTPStatusError" in caplog.text  # 保留例外类型

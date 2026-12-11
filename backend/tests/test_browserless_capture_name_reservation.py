@@ -188,8 +188,8 @@ def test_exhausted_timestamp_claims_refuse_to_overwrite(outputs, monkeypatch):
 
     monkeypatch.setattr(output_names, "MAX_COLLISION_PROBES", 1)
     monkeypatch.setattr(output_names, "datetime", _FrozenClock)
-    # The timestamped fallbacks offset one frozen clock sample, so they are all
-    # distinct names; exhausting them means holding every one of them.
+    # 被时间戳倒倒的倒计时抵消了被冻结的时钟样本，所以
+    # 它们都是个相通的名字。用完它们就意味着每个都握住。
     held = [
         "report.png",
         "report-1.png",

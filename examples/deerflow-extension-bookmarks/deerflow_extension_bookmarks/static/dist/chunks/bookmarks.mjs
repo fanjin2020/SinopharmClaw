@@ -1,4 +1,4 @@
-// Original web adaptation of Pi's bookmark concept. No React/DeerFlow imports.
+// 原始网页改编了皮的书签概念，没有React/ DeerFlow 导入。
 export function mountBookmarks(root, context) {
   const zh = context.locale.startsWith("zh");
   const words = zh
@@ -126,7 +126,7 @@ export function mountBookmarks(root, context) {
         row.append(label, rename);
         const content = make("pre", item.text);
         const actions = make("div", "", { class: "actions" });
-        // The host resolves current routing metadata, including for old bookmarks.
+        // 主机解决了当前路由元数据，包括旧书签。
         const open = make("button", words.open, { type: "button" });
         open.addEventListener(
           "click",

@@ -26,10 +26,10 @@ export function SidecarTrigger() {
       sidecar.close();
       return;
     }
-    // The cached id may point at a sidecar thread deleted elsewhere. Re-query
-    // the backend before opening; if it's gone, the forced restore clears the
-    // id and this trigger unmounts (self-heals) instead of opening a dead
-    // thread (#3555).
+    // 被缓存的id可能指向侧车服务会话被删除的
+    // 某位。 打开前重新平整后端。如果它已经消
+    // 失，强制恢复id和这个触发器会解开(自愈)
+    // 而不再打开一个死尸会话(#3555).
     setIsReconciling(true);
     try {
       const restoredThreadId = await sidecar.restoreSidecarThread({

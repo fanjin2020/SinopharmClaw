@@ -98,9 +98,9 @@ class _ScriptedAgent:
         self.interrupt_before_nodes = None
         self.interrupt_after_nodes = None
         self.model = FakeToolCallingModel(responses=[AIMessage(content=self.answer)])
-        # Gateway read paths consume graph-materialized snapshots
-        # (``aget_state``/``get_state_history``), so the double delegates those
-        # reads to a real state-only graph bound to the same checkpointer.
+        # 网关读取路径消耗图形化快照( Q)``aget_state``
+        # /``get_state_history``),所以两
+        # 位代表读到一个真正的州立专有的图，绑同同。 检查点存储器。
         self._state_graph = build_state_mutation_graph("scripted_state", "full")
 
     def _bound_state_graph(self):
@@ -147,11 +147,11 @@ class _ScriptedAgent:
                 while not self.controller.release.is_set():
                     await asyncio.sleep(0.05)
         except asyncio.CancelledError:
-            # Catch cancellation arriving anywhere in the body — including the
-            # `await ainvoke()` / `_write_checkpoint()` / `yield` points between
-            # ``started.set()`` and the original inner ``try`` — so tests that
-            # wait for ``cancelled`` after issuing ``POST /cancel`` no longer
-            # race with cancellation arriving early.
+            # 接取取消到达身体任何地方——包括 `await ainvoke()`
+            # / `_write_checkpoint()` / `yield`
+            # 在 ``started.set()`` 和原内地 ``try``
+            # 之间的分数——因此，在发出 ``POST /cancel`` 之
+            # 后等待 ``cancelled`` 的测试不再有取消提前到达的比赛。
             self.controller.cancelled.set()
             raise
 
@@ -510,7 +510,7 @@ async def _write_checkpoint(checkpointer: Any, *, thread_id: str, state: dict[st
 
 def _stream_item_for_mode(stream_mode: Any, state: dict[str, Any]) -> Any:
     if isinstance(stream_mode, list):
-        # ``run_agent`` passes a list when multiple modes/subgraphs are active.
+        # ``run_agent`` 当多个模式/子图活动时，通过列表。
         return stream_mode[0], state
     return state
 
@@ -857,7 +857,7 @@ def test_static_breakpoint_resumes_with_null_input(isolated_app, checkpoint_mode
                     run = sdk.runs.create(thread_id, "lead_agent", **options)
                     _wait_for_status(client, thread_id, run["run_id"], "success")
                 elif endpoint == "/wait":
-                    # Gateway does not accept the SDK's optional raise_error field.
+                    # 网关不接受 SDK 的可选 raise_error 字段。
                     result = sdk.runs.wait(thread_id, "lead_agent", raise_error=None, **options)
                     assert "__error__" not in result, result
                 else:
@@ -1139,6 +1139,6 @@ def test_cancel_rollback_restores_pre_run_checkpoint(isolated_app):
         after = client.get(f"/api/threads/{thread_id}/state")
         assert after.status_code == 200, after.text
         assert after.json()["values"]["title"] == "Before rollback"
-        # Admission canonicalizes messages; rollback must restore that exact
-        # checkpoint, including normalized message metadata.
+        # 收录信息可以使信息变得光彩化。回滚必须
+        # 恢复准确性检查点，包括正常信息元数据。
         assert after.json()["values"]["messages"] == before.json()["values"]["messages"]

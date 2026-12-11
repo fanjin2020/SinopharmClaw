@@ -1,7 +1,7 @@
 import { formatTokenCount, type TokenUsage } from "@/core/messages/usage";
 import type { Model } from "@/core/models/types";
 
-/** Resolve the card label when a provider omits the task tool's optional description. */
+/** 当 a提供方省略任务工具的可选描述时，解析出卡标签。 */
 export function resolveSubtaskDescription(
   description: unknown,
   prompt: unknown,
@@ -16,7 +16,7 @@ export function resolveSubtaskDescription(
   return fallback;
 }
 
-/** Return the user-facing label for a configured subagent model. */
+/** 返回配置的子智能体模型的用户界面标签。 */
 export function resolveSubtaskModelLabel(
   modelName: string | undefined,
   models: Model[],

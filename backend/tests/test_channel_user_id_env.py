@@ -32,8 +32,8 @@ _THREAD_DATA = {
     "outputs_path": "/tmp/deer-flow/threads/t1/user-data/outputs",
 }
 
-# Pinned so expected command strings do not depend on whichever identity the
-# ambient test fixture happens to install.
+# 被固定到如此预期的命令字符串并不取决
+# 于安装环境测试测试夹具时的哪个身份。
 _USER_ID = "u-test"
 _USER_PREFIX = f"export {USER_ID_ENV}={_USER_ID}; "
 
@@ -84,7 +84,7 @@ class TestGatewayChannelUserIdTrustBoundary:
         )
 
         assert config["context"]["channel_user_id"] == "ou_feishu_123"
-        # Never into configurable: that mapping is checkpointed with the thread.
+        # 永远不要被设定:地图与会话是对照的。
         assert "channel_user_id" not in config["configurable"]
 
     def test_free_form_config_value_cannot_override_internal_sender(self):
@@ -126,7 +126,7 @@ class TestBashToolChannelIdentityPrefix:
     def test_no_channel_user_id_omits_identity_prefix(self, monkeypatch):
         sandbox = _run_bash(monkeypatch, _aio_runtime({"thread_id": "t1"}))
 
-        # The user id is always present, so only the channel half is skipped.
+        # 用户代号总是存在的，所以只有频道半被跳过。
         assert sandbox.calls[0]["command"] == f"{_USER_PREFIX}cd /mnt/user-data/workspace; echo hi"
         assert CHANNEL_USER_ID_ENV not in sandbox.calls[0]["command"]
         assert sandbox.calls[0]["env"] is None
@@ -146,8 +146,8 @@ class TestBashToolChannelIdentityPrefix:
 
         command = sandbox.calls[0]["command"]
         assert command.endswith("; cd /mnt/user-data/workspace; echo hi")
-        # shlex.quote wraps the value; the raw injection payload must not appear
-        # as executable syntax outside the quoted region.
+        # shlex.quote 将值包入。生入请求
+        # 数据不得作为可执行语法出现于被引用区域外。
         assert _USER_PREFIX + "export " + CHANNEL_USER_ID_ENV + "='x'\"'\"'; rm -rf /tmp/y; '\"'\"''; cd /mnt/user-data/workspace; echo hi" == command
 
     def test_secrets_and_identity_compose(self, monkeypatch):

@@ -95,11 +95,11 @@ class FakeError(Exception):
         self.response = SimpleNamespace(status_code=status_code, headers=headers or {}) if status_code is not None or headers else None
 
 
-# Middleware-level attribute -> ``LlmCallConfig`` field. ``llm_call`` knobs are
-# routed through ``AppConfig`` so ``__init__`` resolves the cap on the process
-# limiter (startup-only: the first construction freezes it). Circuit-breaker
-# knobs are read per-call from ``self`` (not via the limiter), so setattr after
-# ``__init__`` still works for them.
+# 中元件级属性 - > ``LlmCallConfig`` 字段。
+# ``llm_call`` knobs通过 ``AppConfig`` 来通
+# 路，所以 ``__init__`` 解决过程限制器上的上限(启动后只:第
+# 一次构造会冻结它) 电路破解器的取出 ``self`` 读取(不是通过
+# 限制器),所以 ``__init__`` 之后的定取器仍然为它们工作。
 _LLM_CALL_ATTR_MAP: dict[str, str] = {
     "max_concurrent_llm_calls": "max_concurrent_calls",
     "retry_max_attempts": "retry_max_attempts",
@@ -1073,12 +1073,12 @@ def test_circuit_half_open_non_retriable_error_resets_probe() -> None:
 
     result = middleware.wrap_model_call(SimpleNamespace(), handler)
 
-    # Non-retriable errors still surface a graceful fallback (not a raise) and
-    # must NOT trip the breaker.
+    # 不可弥补的错误仍然浮出一出优雅的回退(
+    # 不是加薪)并必须 NOT 绊倒断路器。
     assert isinstance(result, AIMessage)
     assert middleware._circuit_state == "half_open"
-    # The probe was released, so the real gate re-admits the next probe instead
-    # of fast-failing forever.
+    # 探测器被放出，所以真正的出门重新接纳
+    # 了下个探测器，而不是永远地快起起伏。
     assert middleware._circuit_probe_in_flight is False
     assert middleware._check_circuit() is False
     assert middleware._circuit_probe_in_flight is True
@@ -1104,15 +1104,15 @@ async def test_async_circuit_half_open_non_retriable_error_resets_probe() -> Non
     assert middleware._circuit_probe_in_flight is True
 
 
-# ---------- Circuit Breaker Tests ----------
+# ---------- 熔断器测试 ----------
 
 
 def transient_failing_handler(request: Any) -> Any:
-    raise FakeError("Server Error", status_code=502)  # Used for transient error
+    raise FakeError("Server Error", status_code=502)  # 用于瞬态错误
 
 
 def quota_failing_handler(request: Any) -> Any:
-    raise FakeError("Quota exceeded", body={"error": {"code": "insufficient_quota"}})  # Used for quota error
+    raise FakeError("Quota exceeded", body={"error": {"code": "insufficient_quota"}})  # 用于配额错误
 
 
 def success_handler(request: Any) -> Any:
@@ -1130,14 +1130,14 @@ def mock_classify_non_retriable(exc: BaseException) -> tuple[bool, str]:
 def test_circuit_breaker_trips_and_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify that circuit breaker trips, fast fails, correctly transitions to Half-Open, and recovers or re-opens."""
 
-    # Mock time.sleep to avoid slow tests during retry loops (Speed up from ~4s to 0.1s)
+    # 模拟 time.sleep 以避免在重试回旋时进行缓慢测试(从 ~4s 至0.1s) 超文本链接
     waits: list[float] = []
     monkeypatch.setattr("time.sleep", lambda d: waits.append(d))
 
-    # Drive the breaker's recovery timing through its injectable monotonic clock
-    # so the test can time-travel deterministically. The breaker measures the
-    # recovery window on this clock (not wall time), so advancing it is what
-    # moves the open->half_open transition.
+    # 驱动断路器的恢复时间通过它可注入的单音钟来进行，
+    # 从而可以定时地进行测试。断路器测量了这个钟上的
+    # 恢复窗口(不是墙上时间),所以推进是移动开 —
+    # — — — — half_open 过渡的方法。
     current_time = 1000.0
 
     middleware = _build_middleware(circuit_failure_threshold=3, circuit_recovery_timeout_sec=10)
@@ -1146,46 +1146,46 @@ def test_circuit_breaker_trips_and_recovers(monkeypatch: pytest.MonkeyPatch) -> 
 
     request: Any = {"messages": []}
 
-    # --- 0. Test initial state & Success ---
-    # Success handler does not increase count. If it's already 0, it stays 0.
+    # ---0. 测试初始状态和成功 -- -- 成功处
+    # 理器不会增加数。 如果已经是 0, 它会保持为 0。
     middleware.wrap_model_call(request, success_handler)
     assert middleware._circuit_failure_count == 0
     assert middleware._check_circuit() is False
 
-    # --- 1. Trip the circuit ---
-    # Fails 3 overall calls. Threshold (3) is reached.
+    # -1. 绕道行走 -- --
+    # 3次总电话故障，达到极限(3)。
     middleware.wrap_model_call(request, transient_failing_handler)
     assert middleware._circuit_failure_count == 1
     middleware.wrap_model_call(request, transient_failing_handler)
     assert middleware._circuit_failure_count == 2
     middleware.wrap_model_call(request, transient_failing_handler)
     assert middleware._circuit_failure_count == 3
-    assert middleware._check_circuit() is True  # Circuit is OPEN
+    assert middleware._check_circuit() is True  # 电路是 OPEN
 
-    # --- 2. Fast Fail ---
-    # 2nd call: fast fail immediately without calling handler.
-    # Count should not increase during OPEN state.
+    # -2.快失败 - - 第2个
+    # 呼叫:快速失败，不拨打操作员。
+    # 在 OPEN 状态下不应增加计数。
     result = middleware.wrap_model_call(request, success_handler)
     assert result.content == middleware._build_circuit_breaker_message()
     assert middleware._circuit_failure_count == 3
 
-    # --- 3. Half-Open -> Fail -> Re-Open ---
-    # Time travel 11 seconds (timeout is 10s). Current time becomes 1011.0
+    # -- -- -- 3. 半开 -- -- > 失败 -- -- 重新开放
+    # -- -- 时间旅行11秒(超时为10秒),目前时间变为101.1分。
     current_time += 11.0
 
-    # Verify that the timeout was set EXACTLY relative to current_time + timeout_sec
+    # 核实超时时间 EXACTLY 相对于 current_time + timeout_sec
     assert middleware._circuit_open_until == current_time - 11.0 + middleware.circuit_recovery_timeout_sec
 
-    # Fails again! The request will go through the 3-attempt retry loop again.
+    # 失败了，请求将再次通过3尝试重试循环。
     middleware.wrap_model_call(request, transient_failing_handler)
     assert middleware._circuit_failure_count == middleware.circuit_failure_threshold
     assert middleware._circuit_state == "open"  # Re-OPENed
 
-    # --- 4. Half-Open -> Success -> Reset ---
-    # Time travel another 11 seconds
+    # -- -- 4. 半开 -- -- > 成功
+    # -- -- > 重置 -- -- 时间旅行再11秒
     current_time += 11.0
 
-    # Succeeds this time! Should completely reset.
+    # 这次成功，应该完全重置
     result = middleware.wrap_model_call(request, success_handler)
     assert result.content == "Success"
     assert middleware._circuit_failure_count == 0  # Fully RESET!
@@ -1209,7 +1209,7 @@ def test_circuit_breaker_does_not_trip_on_non_retriable_errors(monkeypatch: pyte
     assert middleware._check_circuit() is False
 
 
-# ---------- ReadError / RemoteProtocolError retriable classification ----------
+# ---------- ReadError / RemoteProtocolError 可追溯分类 -- -- -- -- --
 
 
 class _ReadError(Exception):
@@ -1256,13 +1256,13 @@ def test_sync_read_error_triggers_retry_loop(monkeypatch: pytest.MonkeyPatch) ->
     result = middleware.wrap_model_call(SimpleNamespace(), handler)
 
     assert isinstance(result, AIMessage)
-    # ReadError is a generic connection drop, not a chunk-gap timeout, so
-    # it must fall back to the legacy transient copy rather than the
-    # specialized "split the work into smaller steps" guidance (#3195 CR).
+    # ReadError 是通通的接通滴出，不是块-gap
+    # 超时，所以必须回溯到遗留的瞬间复制，而不是专门
+    # "将工作分入更小的步"#3195 CR )的指引。
     assert "temporarily unavailable" in result.content
     assert "streaming response was interrupted" not in result.content
-    assert attempts == 3  # exhausted all retries
-    assert len(waits) == 2  # slept between attempts 1→2 and 2→3
+    assert attempts == 3  # 已经用尽所有回覆
+    assert len(waits) == 2  # 尝试1~2和2~3之间睡觉
 
 
 @pytest.mark.anyio
@@ -1284,13 +1284,13 @@ async def test_async_read_error_triggers_retry_loop(monkeypatch: pytest.MonkeyPa
     result = await middleware.awrap_model_call(SimpleNamespace(), handler)
 
     assert isinstance(result, AIMessage)
-    # ReadError is a generic connection drop, not a chunk-gap timeout, so
-    # it must fall back to the legacy transient copy rather than the
-    # specialized "split the work into smaller steps" guidance (#3195 CR).
+    # ReadError 是通通的接通滴出，不是块-gap
+    # 超时，所以必须回溯到遗留的瞬间复制，而不是专门
+    # "将工作分入更小的步"#3195 CR )的指引。
     assert "temporarily unavailable" in result.content
     assert "streaming response was interrupted" not in result.content
-    assert attempts == 3  # exhausted all retries
-    assert len(waits) == 2  # slept between attempts 1→2 and 2→3
+    assert attempts == 3  # 已经用尽所有回覆
+    assert len(waits) == 2  # 尝试1~2和2~3之间睡觉
 
 
 @pytest.mark.anyio
@@ -1303,7 +1303,7 @@ async def test_async_circuit_breaker_trips_and_recovers(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
 
-    # Time-travel via the breaker's injectable monotonic clock (see the sync twin).
+    # 穿越时间通过断路器可注入的单音钟(参见同步双音).
     current_time = 1000.0
 
     middleware = _build_middleware(circuit_failure_threshold=3, circuit_recovery_timeout_sec=10)
@@ -1315,8 +1315,8 @@ async def test_async_circuit_breaker_trips_and_recovers(monkeypatch: pytest.Monk
 
     request: Any = {"messages": []}
 
-    # --- 1. Trip the circuit ---
-    # Fails 3 overall calls. Threshold (3) is reached.
+    # -1. 绕道行走 -- --
+    # 3次总电话故障，达到极限(3)。
     await middleware.awrap_model_call(request, async_failing_handler)
     assert middleware._circuit_failure_count == 1
     await middleware.awrap_model_call(request, async_failing_handler)
@@ -1325,8 +1325,8 @@ async def test_async_circuit_breaker_trips_and_recovers(monkeypatch: pytest.Monk
     assert middleware._circuit_failure_count == 3
     assert middleware._check_circuit() is True
 
-    # --- 2. Fast Fail ---
-    # 2nd call: fast fail immediately without calling handler
+    # -2. 快速故障 -- -- 第
+    # 2个呼叫:快速故障即时不拨打处理器
     async def async_success_handler(request: Any) -> Any:
         return AIMessage(content="Success")
 
@@ -1334,20 +1334,20 @@ async def test_async_circuit_breaker_trips_and_recovers(monkeypatch: pytest.Monk
     assert result.content == middleware._build_circuit_breaker_message()
     assert middleware._circuit_failure_count == 3  # Unchanged
 
-    # --- 3. Half-Open -> Fail -> Re-Open ---
-    # Time travel 11 seconds
+    # -- -- -- -- 3. 半开 -- -- > 失
+    # 败 -- -- 重新开放 -- -- 时间旅行 11秒
     current_time += 11.0
 
-    # Verify timeout formula
+    # 校验超时公式
     assert middleware._circuit_open_until == current_time - 11.0 + middleware.circuit_recovery_timeout_sec
 
-    # Fails again! The request goes through the 3-attempt retry loop.
+    # 失败了，请求通过3尝试重试循环
     await middleware.awrap_model_call(request, async_failing_handler)
     assert middleware._circuit_failure_count == middleware.circuit_failure_threshold
     assert middleware._circuit_state == "open"  # Re-OPENed
 
-    # --- 4. Half-Open -> Success -> Reset ---
-    # Time travel another 11 seconds
+    # -- -- 4. 半开 -- -- > 成功
+    # -- -- > 重置 -- -- 时间旅行再11秒
     current_time += 11.0
 
     result = await middleware.awrap_model_call(request, async_success_handler)
@@ -1447,9 +1447,9 @@ def test_sync_stream_chunk_timeout_retries_once(
 
     assert isinstance(result, AIMessage)
     assert "streaming response was interrupted" in result.content
-    # Override caps StreamChunkTimeoutError at 2 attempts (1 first call + 1 retry).
+    # 两次尝试(第一次呼叫+1重试)时会被覆盖盖 StreamChunkTimeoutError.
     assert attempts == 2
-    # Exactly one sleep between the first attempt and the single retry.
+    # 第一次尝试和单曲重试之间只能睡一觉
     assert len(waits) == 1
 
 
@@ -1484,7 +1484,7 @@ async def test_async_stream_chunk_timeout_retries_once(
     assert isinstance(result, AIMessage)
     assert "streaming response was interrupted" in result.content
     assert attempts == 2
-    # Exactly one sleep between the first attempt and the single retry.
+    # 第一次尝试和单曲重试之间只能睡一觉
     assert len(waits) == 1
 
 
@@ -1540,8 +1540,8 @@ def test_user_message_for_stream_chunk_timeout_mentions_split_or_shorten() -> No
 
     assert "streaming response was interrupted" in message
     assert "split" in message or "shorten" in message
-    # The old generic "streaming response was interrupted" wording must NOT appear here,
-    # otherwise the actionable guidance is buried.
+    # 旧通"流回被中断"的用词必须 NOT
+    # 出现在这里，否则可操作的指南被埋没。
     assert "temporarily unavailable" not in message
 
 
@@ -1748,7 +1748,7 @@ def test_sync_empty_stream_exhausted_uses_configured_attempts(
     assert result.additional_kwargs["error_reason"] == "transient"
 
 
-# ---------- Process-wide concurrency limiter ----------
+# -- -- -- -- -- -- 整个进程并发限制器 - - - - - - -
 
 
 async def _run_concurrent(
@@ -1780,8 +1780,8 @@ async def _run_concurrent(
 
     tasks = [asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler)) for _ in range(count)]
 
-    # Yield until the steady state is reached: the cap is hit (capped case), or
-    # every task has been admitted (uncapped case).
+    # 被击出后，直到达到平稳状态:被击出盖子(被击出
+    # 盖子),或者被每一次任务都承认了(被击出盖子).
     limit = middleware.max_concurrent_llm_calls
     target = count if limit <= 0 else min(count, limit)
     for _ in range(100):
@@ -1806,8 +1806,8 @@ async def test_limiter_caps_concurrent_llm_calls() -> None:
     max_in_flight, steady_in_flight = await _run_concurrent(middleware, 5, event)
 
     assert max_in_flight == 2
-    # At steady state exactly two handlers are parked on the event; the other
-    # three are blocked on the semaphore and have not entered the handler.
+    # 活动上停有两名处理人员，其余三名则被塞
+    # 入semaphore,没有进入处理人员。
     assert steady_in_flight == 2
 
 
@@ -1860,7 +1860,7 @@ async def test_limiter_is_shared_across_instances() -> None:
             break
         await asyncio.sleep(0)
 
-    assert max_in_flight == 2  # shared global cap, not 2+2 per instance
+    assert max_in_flight == 2  # 共享全球上限，而不是每个实例2+2
     event.set()
     await asyncio.gather(*tasks)
 
@@ -1892,7 +1892,7 @@ async def test_limiter_releases_slot_during_backoff_sleep(
 
     async def fake_sleep(_delay: float) -> None:
         a_entered_backoff.set()
-        # Park call A in backoff until the test releases it.
+        # 朴正熙呼叫A支援，直到测试发布。
         await backoff_gate.wait()
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
@@ -1900,7 +1900,7 @@ async def test_limiter_releases_slot_during_backoff_sleep(
     async def handler_a(_request) -> AIMessage:
         nonlocal attempts_a
         attempts_a += 1
-        # Always fails -> call A enters backoff after attempt 1, exhausts after 2.
+        # 总是失败 - > 呼叫 A 在尝试 1 后进入后退， 2后排出废气。
         raise FakeError("server busy", status_code=503)
 
     async def handler_b(_request) -> AIMessage:
@@ -1908,17 +1908,17 @@ async def test_limiter_releases_slot_during_backoff_sleep(
         return AIMessage(content="b-ok")
 
     task_a = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_a))
-    # Wait until call A has failed attempt 1 and parked in its backoff sleep -
-    # at which point its semaphore slot has been released.
+    # 等待呼叫A失败了尝试1,并停在了它的后起之眠
+    # 中——此时它的semaphore槽已经放出。
     await asyncio.wait_for(a_entered_backoff.wait(), timeout=2.0)
 
     task_b = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_b))
-    # Call B must be admitted to the single slot while A is still parked in
-    # backoff (A has not retried yet).
+    # 呼叫B必须进入单位，而A仍然
+    # 停靠在后站(A尚未重新测试).
     await asyncio.wait_for(b_admitted.wait(), timeout=2.0)
     assert attempts_a == 1
 
-    # Release A: it retries once more, fails again, and exhausts its budget.
+    # A版:再次重复，再次失败，并耗尽了预算。
     backoff_gate.set()
     result_a = await task_a
     result_b = await task_b
@@ -1926,7 +1926,7 @@ async def test_limiter_releases_slot_during_backoff_sleep(
     assert result_a.additional_kwargs.get("deerflow_error_fallback") is True
 
 
-# ---------- Decorrelated jitter ----------
+# - - - - - - - - 装饰相关的焦躁 - - - - - - - - - - - -
 
 
 def test_retry_delay_decorrelated_jitter_within_bounds() -> None:
@@ -2113,7 +2113,7 @@ async def test_async_retry_loop_emits_jittered_delays_within_bounds(
         assert 0.1 <= w <= 10.0
 
 
-# ---------- Config wiring ----------
+# ---------- 配置接线 ----------
 
 
 def test_max_concurrent_llm_calls_defaults_to_disabled() -> None:
@@ -2155,7 +2155,7 @@ async def test_configured_cap_bounds_concurrency_end_to_end() -> None:
     assert steady_in_flight == 2
 
 
-# ---------- Burst-rate (limit_burst_rate) classification ----------
+# ---------- 突发速率（limit_burst_rate）分类 ----------
 
 
 def test_classify_error_limit_burst_rate_by_code() -> None:
@@ -2218,7 +2218,7 @@ def test_burst_rate_delay_uses_longer_base() -> None:
         burst_retry_base_delay_ms=100,
     )
     exc = FakeError("rate increased too quickly", status_code=429, code="limit_burst_rate")
-    # prev = burst base (100) -> high = max(100, 300) = 300 -> delay in [100, 200] (capped)
+    # prev = 爆破基数 (100) - > 高 = 最大 (100, 300) = 300 - > 延迟 [100, 200] (封顶)
     delay = middleware._build_retry_delay_ms(100, exc, reason="burst_rate")
     assert 100 <= delay <= 200
 
@@ -2232,7 +2232,7 @@ def test_normal_transient_delay_uses_normal_base_not_burst() -> None:
         burst_retry_base_delay_ms=100,
     )
     exc = FakeError("server busy", status_code=503)
-    # prev = 10 -> high = max(10, 30) = 30 -> delay in [10, 30]
+    # prev = 10 - > 高 = 最大 (10, 30) = 30 - > 延迟 [10, 30]
     delay = middleware._build_retry_delay_ms(10, exc, reason="transient")
     assert 10 <= delay <= 30
 
@@ -2293,9 +2293,9 @@ async def test_async_burst_rate_uses_tight_budget_and_longer_base(
 
     result = await middleware.awrap_model_call(SimpleNamespace(), handler)
 
-    assert attempts == 2  # tight budget: 1 first attempt + 1 retry
+    assert attempts == 2  # 预算紧张:第一次尝试+1次重试
     assert len(waits) == 1
-    # Longer burst base: delay in [burst_base, cap] = [0.1s, 0.2s]
+    # 更长的爆裂基:延迟在 [ burst_base,盖)= [0.1s,0.2s]
     assert 0.1 <= waits[0] <= 0.2
     assert result.additional_kwargs.get("deerflow_error_fallback") is True
     assert result.additional_kwargs.get("error_reason") == "burst_rate"
@@ -2315,17 +2315,17 @@ def test_burst_rate_exhaustion_does_not_trip_circuit_breaker(monkeypatch: pytest
     def handler(_request) -> AIMessage:
         raise FakeError("rate increased too quickly", status_code=429, code="limit_burst_rate")
 
-    # Exceed the failure threshold with burst-rate failures: the CB must stay
-    # closed (burst-rate is transient-by-design, not a provider outage).
+    # 以爆出率故障超越了故障阈值: CB 必须保持闭
+    # 塞(爆炸速率是瞬变相设计，而不是提供方出局).
     for _ in range(5):
         result = middleware.wrap_model_call(SimpleNamespace(), handler)
         assert result.additional_kwargs.get("error_reason") == "burst_rate"
 
     assert middleware._circuit_failure_count == 0
     assert middleware._circuit_state == "closed"
-    assert middleware._check_circuit() is False  # still admitting calls
+    assert middleware._check_circuit() is False  # 仍然接受电话
 
-    # A subsequent successful call still goes through (CB never opened).
+    # 随后成功的呼叫仍然通过 CB,从未打开。
     def ok_handler(_request) -> AIMessage:
         return AIMessage(content="ok")
 
@@ -2360,7 +2360,7 @@ async def test_async_burst_rate_exhaustion_does_not_trip_circuit_breaker(
     assert middleware._check_circuit() is False
 
 
-# ---------- Effective retry budget in retry events (review P2) ----------
+# --------- 重试事件有效重试预算(复试 P2 )-----------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def _capture_retry_events(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
@@ -2390,7 +2390,7 @@ def test_burst_rate_retry_event_reports_effective_budget_sync(monkeypatch: pytes
     """
     monkeypatch.setattr("time.sleep", lambda _d: None)
     events = _capture_retry_events(monkeypatch)
-    middleware = _build_middleware(retry_max_attempts=3)  # default global budget
+    middleware = _build_middleware(retry_max_attempts=3)  # 默认全球预算
 
     attempts = 0
 
@@ -2401,10 +2401,10 @@ def test_burst_rate_retry_event_reports_effective_budget_sync(monkeypatch: pytes
 
     result = middleware.wrap_model_call(SimpleNamespace(), handler)
 
-    assert attempts == 2  # 1 first attempt + 1 retry; budget is 2, not 3
+    assert attempts == 2  # 1 第一次尝试+ 1 重试。 预算为 2, 而不是 3
     assert result.additional_kwargs.get("error_reason") == "burst_rate"
-    assert len(events) == 1  # exactly one retry event (attempt 1 -> 2)
-    assert events[0]["max_attempts"] == 2  # effective budget, not the ceiling 3
+    assert len(events) == 1  # 完全重试事件( 尝试 1 - > 2)
+    assert events[0]["max_attempts"] == 2  # 有效预算，而不是上限 3
     assert events[0]["attempt"] == 1
     assert "1/2" in events[0]["message"]
 
@@ -2442,7 +2442,7 @@ async def test_burst_rate_retry_event_reports_effective_budget_async(
     assert "1/2" in events[0]["message"]
 
 
-# ---------- Retry params config wiring ----------
+# ---------- 重试参数配置接线 ----------
 
 
 def test_retry_params_default_values() -> None:
@@ -2488,7 +2488,7 @@ def test_burst_retry_base_delay_is_configurable_end_to_end() -> None:
     assert 100 <= delay <= 200
 
 
-# ---------- Process-wide limiter across call paths (review P1) ----------
+# -- -- -- -- -- -- 全流程限制器跨调用路径(审查 P1 ) -- -- --
 
 
 def _run_on_isolated_loop(coro_factory: Any) -> concurrent.futures.Future:
@@ -2505,7 +2505,7 @@ def _run_on_isolated_loop(coro_factory: Any) -> concurrent.futures.Future:
         try:
             asyncio.set_event_loop(loop)
             done.set_result(loop.run_until_complete(coro_factory()))
-        except Exception as exc:  # propagate to the awaiting test
+        except Exception as exc:  # 传播到等待测试中
             done.set_exception(exc)
         finally:
             loop.close()
@@ -2522,7 +2522,7 @@ async def test_limiter_is_process_wide_across_event_loops() -> None:
     never both be in-flight. Regression for the per-loop cap the reviewer found.
     """
     middleware = _build_middleware(max_concurrent_llm_calls=1)
-    gate = threading.Event()  # cross-loop-safe block
+    gate = threading.Event()  # 跨行安全块
     in_flight = 0
     max_in_flight = 0
     lock = threading.Lock()
@@ -2539,12 +2539,12 @@ async def test_limiter_is_process_wide_across_event_loops() -> None:
                 in_flight -= 1
         return AIMessage(content="ok")
 
-    # Call A on the test (main) loop; call B on a separate event loop / thread.
+    # 在测试(主)回路上呼叫A;在单独的事件回路上呼叫B / 会话。
     task_a = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler))
     fut_b = _run_on_isolated_loop(lambda: middleware.awrap_model_call(SimpleNamespace(), handler))
 
-    # Let both loops run; with cap=1 only one handler may be in-flight at a time
-    # across BOTH loops.
+    # 双环运行。 上限=1 时， 只有一
+    # 位操作员可以飞过 BOTH 循环。
     for _ in range(100):
         await asyncio.sleep(0)
         with lock:
@@ -2559,7 +2559,7 @@ async def test_limiter_is_process_wide_across_event_loops() -> None:
     result_b = await asyncio.wait_for(asyncio.wrap_future(fut_b), timeout=5)
     assert result_b.content == "ok"
     with lock:
-        assert in_flight == 0  # both calls completed; no handler left in-flight
+        assert in_flight == 0  # 两次通话均已完成。飞行中没有处理器
 
 
 def test_limiter_caps_concurrent_sync_calls() -> None:
@@ -2592,7 +2592,7 @@ def test_limiter_caps_concurrent_sync_calls() -> None:
     t2 = threading.Thread(target=run_one)
     t1.start()
     t2.start()
-    # Wait until one handler is in-flight; the other blocks on the limiter.
+    # 等待一个接头机在飞行中。限制器上的其他区块。
     for _ in range(400):
         with lock:
             if max_in_flight >= 1:
@@ -2626,8 +2626,8 @@ def test_cap_is_frozen_at_first_construction_and_unchanged_by_later_instances() 
     assert limiter is not None
     assert limiter.limit == 1
 
-    # A holder takes the single permit so we can observe whether later instances
-    # disturb in-flight state (they must not).
+    # 持证者持有单一许可，以便我们观察
+    # 以后是否扰乱飞行状态(不得扰乱).
     gate = threading.Event()
     in_flight = 0
     max_in_flight = 0
@@ -2653,21 +2653,21 @@ def test_cap_is_frozen_at_first_construction_and_unchanged_by_later_instances() 
             time.sleep(0.005)
         with lock:
             assert max_in_flight == 1
-        assert limiter.in_flight == 1  # holder holds the single permit
+        assert limiter.in_flight == 1  # 持有单一许可证者
 
-        # Later instances try to raise (3) and to disable (0): both ignored.
+        # 后例尝试起起(3)并禁用(0):两者都忽略了。
         _build_middleware(max_concurrent_llm_calls=3)
-        assert _get_process_limiter() is limiter  # same instance, not recreated
-        assert limiter.limit == 1  # frozen; raise attempt had no effect
+        assert _get_process_limiter() is limiter  # 相同实例， 而不是重现
+        assert limiter.limit == 1  # 冻结。 升起尝试没有效果
         _build_middleware(max_concurrent_llm_calls=0)
-        assert limiter.limit == 1  # frozen; disable attempt had no effect
-        assert limiter.in_flight == 1  # holder's permit untouched
+        assert limiter.limit == 1  # 被冻结。 禁用尝试没有效果
+        assert limiter.in_flight == 1  # 持证人的许可未受影响
     finally:
-        # Always release the holder so a failing assertion doesn't leak the thread.
+        # 总是释放持有者，这样一个失败的断言就不会泄露会话。
         gate.set()
         holder.join(timeout=5)
     assert not holder.is_alive()
-    assert limiter.in_flight == 0  # permit returned, not leaked
+    assert limiter.in_flight == 0  # 许可证已返回， 但未泄露
 
 
 def test_first_constructed_cap_wins_over_later_config_snapshot() -> None:
@@ -2687,13 +2687,13 @@ def test_first_constructed_cap_wins_over_later_config_snapshot() -> None:
     """
     from deerflow.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
 
-    # "Newer" config (cap 1) constructed FIRST -> freezes the cap at 1.
+    # "更新"的配置(第1章)构造 FIRST ->将封顶冻结为一。
     _build_middleware(max_concurrent_llm_calls=1)
-    # "Older/stale" config (cap 3) constructed AFTER -> must not raise the cap.
+    # "老/砖"配置(第3章)构造 AFTER -> 不得提高盖。
     older_mw = _build_middleware(max_concurrent_llm_calls=3)
     limiter = _get_process_limiter()
     assert limiter is not None
-    assert limiter.limit == 1  # frozen at first construction; older snapshot did not raise
+    assert limiter.limit == 1  # 初建时被冻结。 旧的快照没有提升
 
     gate = threading.Event()
     in_flight = 0
@@ -2710,9 +2710,9 @@ def test_first_constructed_cap_wins_over_later_config_snapshot() -> None:
             in_flight -= 1
         return AIMessage(content="ok")
 
-    # 3 overlapping calls through the OLDER-cap (cap 3) instance: the live cap is
-    # frozen at 1, so only one may be in-flight - the older snapshot cannot
-    # restore 3 AND callers cannot be admitted above the frozen cap.
+    # 3个重叠呼叫通过 OLDER -cap (cap 3) 实例:
+    # 活封盖被冻结在 1 上，所以只有 1个可能是在飞行中 - 旧的
+    # 快照无法恢复 3 AND 呼叫者不能被允许在被冻结的封盖上方。
     threads = [threading.Thread(target=lambda: older_mw.wrap_model_call(SimpleNamespace(), handler)) for _ in range(3)]
     for t in threads:
         t.start()
@@ -2722,13 +2722,13 @@ def test_first_constructed_cap_wins_over_later_config_snapshot() -> None:
                 if max_in_flight >= 1:
                     break
             time.sleep(0.005)
-        # Give the queued calls a chance to (incorrectly) exceed the frozen cap.
+        # 给队列中的呼叫一个(错误地)超过被冻结的上限的机会。
         time.sleep(0.05)
         with lock:
-            assert max_in_flight == 1  # never exceeded the frozen cap of 1
-        assert limiter.limit == 1  # still 1; older snapshot did not restore 3
+            assert max_in_flight == 1  # 从未超过1个冰封的上限
+        assert limiter.limit == 1  # 仍然是 1; 旧快照没有恢复 3
     finally:
-        # Always release the holder threads so a failing assertion doesn't hang.
+        # 总是释放持有者会话，这样一个失败的断言就不会被挂起。
         gate.set()
         for t in threads:
             t.join(timeout=5)
@@ -2745,12 +2745,12 @@ async def test_frozen_cap_binds_calls_across_isolated_loop() -> None:
     """
     from deerflow.agents.middlewares.llm_error_handling_middleware import _get_process_limiter
 
-    # First construction (cap 1) freezes the cap; a later cap=3 instance can't raise it.
+    # 第一构造(第1个顶点)会冻结盖。后起顶点=3个实例无法提升。
     _build_middleware(max_concurrent_llm_calls=1)
     older_mw = _build_middleware(max_concurrent_llm_calls=3)
     limiter = _get_process_limiter()
     assert limiter is not None
-    assert limiter.limit == 1  # frozen at 1; later cap=3 instance did not raise
+    assert limiter.limit == 1  # 冻结在 1; 后期上限=3 个实例没有提高
 
     gate = threading.Event()
     counter_lock = threading.Lock()
@@ -2769,8 +2769,8 @@ async def test_frozen_cap_binds_calls_across_isolated_loop() -> None:
                 in_flight -= 1
         return AIMessage(content="ok")
 
-    # Lead-loop call + isolated-loop call, both on the cap-3 (older) instance:
-    # the frozen cap is 1, so only one may be in-flight across BOTH loops.
+    # 铅-起落架呼叫+孤立-起落架呼叫，两者都位于盖-3 (老年人)实例上:
+    # 被冻结的帽子是1,所以只有1个在飞行中可以跨越 BOTH 回路。
     task_lead = asyncio.create_task(older_mw.awrap_model_call(SimpleNamespace(), handler))
     fut_iso = _run_on_isolated_loop(lambda: older_mw.awrap_model_call(SimpleNamespace(), handler))
     try:
@@ -2779,15 +2779,15 @@ async def test_frozen_cap_binds_calls_across_isolated_loop() -> None:
             with counter_lock:
                 if max_in_flight >= 1:
                     break
-        await asyncio.sleep(0.05)  # let the second call queue on the limiter
+        await asyncio.sleep(0.05)  # 让限制器上的第二个调用队列
         with counter_lock:
-            assert max_in_flight == 1  # never exceeded the frozen cap across loops
-        assert limiter.limit == 1  # still 1; later cap=3 instance did not raise
+            assert max_in_flight == 1  # 从未超过冰封的跨圈
+        assert limiter.limit == 1  # 仍然是 1; 后期的上限=3 个实例没有提高
     finally:
-        # Release the gate so parked handlers unblock and complete, then drain
-        # both tasks. return_exceptions surfaces any late failure as a value
-        # rather than masking the assertion above with a raise; gate.set()
-        # guarantees both complete, so no timeout/empty-except is needed.
+        # 释放停放的门将卸下路障并完成，然后排出两个任务。
+        # return_exceptions 将任何延迟失败都作为
+        # 价值来显示，而不是用加价来掩盖上面的说法。 gate.set
+        # () 保证两者都完整，因此不需要超时/空出。
         gate.set()
         await asyncio.gather(task_lead, asyncio.wrap_future(fut_iso), return_exceptions=True)
     with counter_lock:
@@ -2813,27 +2813,27 @@ async def test_limiter_cancellation_does_not_leak_capacity() -> None:
     async def handler_b(_request) -> AIMessage:
         return AIMessage(content="b-ok")
 
-    # A acquires the single permit and blocks.
+    # A获得单一许可和区块。
     task_a = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_a))
     await asyncio.wait_for(a_started.wait(), timeout=2)
 
-    # B queues on the limiter (no permit available).
+    # 限制符上的 B 队列( 无法使用许可)。
     task_b = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_b))
     await asyncio.sleep(0.05)
-    assert not task_b.done()  # B is waiting, not admitted
+    assert not task_b.done()  # B在等，没有被录取
 
-    # Cancel B while it waits on the limiter.
+    # 取消 B 时等待限制器。
     task_b.cancel()
     with pytest.raises(asyncio.CancelledError):
         await asyncio.gather(task_b)
 
-    # Release A; its permit returns. B's cancellation must not have consumed it.
+    # 释放A;其许可返回。B的取消不能消耗它。
     gate.set()
     result_a = await task_a
     assert result_a.content == "a-ok"
 
-    # A fresh call C must be admitted immediately - proving B's cancellation
-    # didn't leak capacity (in_flight back to 0, not stuck at 1).
+    # 必须立即接受新的C呼叫——证明B的取消没有泄露
+    # 容量 in_flight 回到0,而不是卡在1.
     task_c = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_b))
     result_c = await asyncio.wait_for(task_c, timeout=2)
     assert result_c.content == "b-ok"
@@ -2870,58 +2870,58 @@ async def test_limiter_cancellation_after_dequeue_hands_off_to_next_waiter(
     task_a = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_a))
     await asyncio.wait_for(a_started.wait(), timeout=2)
 
-    # B and C queue on the limiter (no permit available).
+    # 限制器上的 B 和 C 队列( 无许可)。
     task_b = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_ok))
     task_c = asyncio.create_task(middleware.awrap_model_call(SimpleNamespace(), handler_ok))
-    await asyncio.sleep(0.05)  # let B and C register as waiters
+    await asyncio.sleep(0.05)  # 让B和C登记为服务员
     assert not task_b.done() and not task_c.done()
 
     limiter = _get_process_limiter()
     assert limiter is not None
 
-    # Patch the wake so the FIRST granted waiter (B) does NOT wake yet - this
-    # is the post-dequeue / pre-reacquire handoff window. Later wakes (C, handed
-    # off from B's cancellation) proceed via the real path. ``_wake_locked`` is
-    # called under the limiter lock and must not block, so we only toggle which
-    # branch runs; B's event is simply never set, leaving B parked until cancel.
+    # 唤醒你，这样 FIRST 准侍从(B) NOT 醒过来 - 这
+    # 是后退状态 / 预取交接窗口。 稍后的醒醒( C, 从 B
+    # 取消时递出) 将沿着真实路径进行。 ``_wake_locked``
+    # 被叫到限制锁下， 并且不能阻断， 所以我们只切换哪个
+    # 分支运行。 B 的活动根本没有设置， 离开 B 一直停到取消。
     real_wake = type(limiter)._wake_locked
     state = {"first_done": False}
 
     def patched_wake(waiter: Any) -> bool:
         if not state["first_done"]:
             state["first_done"] = True
-            return True  # pretend the loop is alive; do NOT set B's event
+            return True  # 假装循环是活的。 做 NOT 设置 B 的事件
         return real_wake(limiter, waiter)
 
     monkeypatch.setattr(limiter, "_wake_locked", patched_wake)
 
-    # Release A: reserves the permit for B (dequeues B, granted=True) but B does
-    # not wake (patched). B sits in the handoff window.
+    # A版:保留B版(dequees B,发牌为 True
+    # )许可，但B版不醒(被挂上). B版坐落在接发窗口。
     gate.set()
     result_a = await task_a
     assert result_a.content == "a-ok"
-    await asyncio.sleep(0.02)  # let A's release grant B
-    assert state["first_done"]  # B was dequeued+granted, never woken
+    await asyncio.sleep(0.02)  # 给A的放款
+    assert state["first_done"]  # B被解了排队+被授予，从未被唤醒
 
-    # Cancel B while it is granted-but-not-yet-awake. Its cancellation must hand
-    # the reserved permit to C (the next waiter), waking C via the real path.
+    # 取消 B 时， 它被授予- 但非 - 尚未醒。 它的取消必须
+    # 把保留许可交给 C( 下一个服务员), 通过真实路径唤醒 C。
     task_b.cancel()
-    # gather(return_exceptions=True) surfaces B's cancellation as a value so we
-    # can assert on it directly, instead of a bare ``await task_b`` inside
+    # ce集合 return_exceptions = True 将B的取消表露为一个
+    # 值，这样我们就可以直接断言它，而不是在其中一幅光 ``await task_b``
     # pytest.raises (whose discarded result trips the "statement has no effect"
-    # analyzer without adding any assertion strength here).
+    # 分析器，不增加任何断言强度。
     b_outcomes = await asyncio.gather(task_b, return_exceptions=True)
     assert isinstance(b_outcomes[0], asyncio.CancelledError)
 
-    # C completes WITHOUT another release - no stranded permit.
+    # C完成 WITHOUT 又一次发布 - 没有被搁置的许可。
     result_c = await asyncio.wait_for(task_c, timeout=2)
     assert result_c.content == "ok"
 
-    # No permit leaked: in_flight is back to 0 after C completes and releases.
+    # 不得泄露许可: in_flight 在C完成并释放后恢复为0.
     assert limiter.in_flight == 0
 
 
-# ---------- Burst-rate first-retry jitter (review P1) ----------
+# - - - - - - - Burst - 首发复读的焦急( 复读) P1) ----------
 
 
 def test_burst_first_retry_is_non_degenerate_with_default_config() -> None:
@@ -2930,19 +2930,19 @@ def test_burst_first_retry_is_non_degenerate_with_default_config() -> None:
     not fixed at 5000ms. Regression for the deterministic-herd bug (prev was
     seeded from the 1000ms normal base, collapsing the window to a point).
     """
-    middleware = _build_middleware()  # defaults
+    middleware = _build_middleware()  # 默认值
     exc = FakeError("rate increased too quickly", status_code=429, code="limit_burst_rate")
-    # prev_delay_ms=None simulates the first retry (loops now init it to None).
+    # prev_delay_ms = None 模拟了第一次重试(卢布现在输入到 None ).
     delays = {middleware._build_retry_delay_ms(None, exc, reason="burst_rate") for _ in range(20)}
     assert all(5000 <= d <= 8000 for d in delays)
-    assert len(delays) > 1  # non-degenerate: more than one distinct value observed
+    assert len(delays) > 1  # 非衍生物:观察到的数值不止一个
 
 
 def test_burst_first_retry_uses_jitter_not_fixed_value(monkeypatch: pytest.MonkeyPatch) -> None:
     """Controlled RNG: forcing randint to an upper-window value yields that
     value (capped), proving the first burst retry is jittered rather than a
     constant 5000ms."""
-    middleware = _build_middleware()  # defaults
+    middleware = _build_middleware()  # 默认值
     exc = FakeError("rate increased too quickly", status_code=429, code="limit_burst_rate")
     monkeypatch.setattr(
         "deerflow.agents.middlewares.llm_error_handling_middleware.random.randint",
@@ -2957,7 +2957,7 @@ async def test_async_burst_first_retry_non_degenerate_default_config(
 ) -> None:
     """End-to-end on the real async wrapper with default burst config: the
     first (and only) burst retry lands at a jittered value, not fixed at 5s."""
-    middleware = _build_middleware()  # defaults: burst_base=5000, cap=8000
+    middleware = _build_middleware()  # 默认值: burst_base =5000,上限=8000
     waits: list[float] = []
 
     async def fake_sleep(delay: float) -> None:
@@ -2974,7 +2974,7 @@ async def test_async_burst_first_retry_non_degenerate_default_config(
 
     result = await middleware.awrap_model_call(SimpleNamespace(), handler)
     assert len(waits) == 1
-    assert waits[0] == 7.0  # 7000ms, jittered - not the fixed 5.0s
+    assert waits[0] == 7.0  # 7 000ms, 颤抖 -- -- 而不是固定的 5.0s
     assert result.additional_kwargs.get("error_reason") == "burst_rate"
 
 
@@ -2989,7 +2989,7 @@ def test_concurrent_burst_failures_get_distinct_jittered_delays() -> None:
     """
     import random as _random
 
-    middleware = _build_middleware()  # defaults
+    middleware = _build_middleware()  # 默认值
     exc = FakeError("rate increased too quickly", status_code=429, code="limit_burst_rate")
     saved_state = _random.getstate()
     _random.seed(42)
@@ -2998,7 +2998,7 @@ def test_concurrent_burst_failures_get_distinct_jittered_delays() -> None:
     finally:
         _random.setstate(saved_state)
     assert all(5000 <= d <= 8000 for d in delays)
-    assert len(set(delays)) > 1  # de-synchronized, not a single 5000ms tick
+    assert len(set(delays)) > 1  # 已去同步， 单个 5000ms 滴答
 
 
 class _FakeMonotonic:
@@ -3020,7 +3020,7 @@ def _trip_circuit_open(middleware: LLMErrorHandlingMiddleware) -> None:
     middleware.circuit_recovery_timeout_sec = 60
     middleware._record_failure()
     assert middleware._circuit_state == "open"
-    assert middleware._check_circuit() is True  # fast-fail while open
+    assert middleware._check_circuit() is True  # 打开时快失败
 
 
 def test_circuit_recovery_is_measured_on_the_injected_monotonic_clock() -> None:
@@ -3036,12 +3036,12 @@ def test_circuit_recovery_is_measured_on_the_injected_monotonic_clock() -> None:
     middleware._circuit_clock = clock
     _trip_circuit_open(middleware)
 
-    # Just before the window elapses: still open.
+    # 就在窗子被撞倒前:仍然开着。
     clock.advance(59.9)
     assert middleware._check_circuit() is True
     assert middleware._circuit_state == "open"
 
-    # Once the monotonic window elapses: a single probe is admitted (half_open).
+    # 一旦单调相窗被撞出: 接受单调相机探测器 half_open.
     clock.advance(0.1)
     assert middleware._check_circuit() is False
     assert middleware._circuit_state == "half_open"
@@ -3065,9 +3065,9 @@ def test_circuit_recovery_survives_a_backward_wall_clock_step(monkeypatch: pytes
     middleware._circuit_clock = clock
     _trip_circuit_open(middleware)
 
-    # Simulate a large backward wall-clock step (e.g. the host's clock is pulled
-    # back by an hour) after the circuit opened. Monotonic elapsed time still
-    # reaches the recovery window, so the breaker must probe on schedule.
+    # 模拟电路打开后一个巨大的后墙-时钟步骤 e.g. 主
+    # 机的时钟被拉回了1小时。 Monotonic经过的
+    # 时间仍然会到达恢复窗口，因此断路器必须按期进行探测。
     monkeypatch.setattr(mod.time, "time", lambda: 1_000_000.0 - 3600.0)
     clock.advance(60.0)
 
@@ -3076,16 +3076,16 @@ def test_circuit_recovery_survives_a_backward_wall_clock_step(monkeypatch: pytes
     assert middleware._circuit_probe_in_flight is True
 
 
-# ---------- Provider errors reported inside a 200 stream ----------
+# -- -- -- --提供方)200个流体内报出的错误 -- --
 #
-# A provider (or a gateway in front of one) that has already answered ``200``
-# reports a later failure as an SSE ``error`` event. The openai SDK raises it as
-# the base ``APIError``: ``body`` is the event's ``error`` object, ``code`` and
-# ``type`` are copied from it, and there is no status code and no response.
-# ``_in_stream_error`` builds exactly that object.
+# A 提供方 (或a) 减少网关已经回答过的问题 ``200`` 报告后来的失败情
+# 况为: SSE ``error`` 活动。 SDK 把它作为基地 ``APIError``:
+# ``body`` 属于事件 ``error`` 对象， ``code``
+# 财务报告和已审计财务报表 ``type`` 并没有任何状态代码和响应。
+# ``_in_stream_error`` 确切地建构该对象。
 
-# What OmniRoute (an OpenAI-compatible gateway) sent after committing to ``200``
-# with SSE keepalives: its combo's error, wrapping the target's own 504 frame.
+# 或 OmniRoute (一个与 OpenAI 兼容的网关承诺执行之后发
+# 送的 ``200`` 与 SSE 活性:它的组合错误，包住目标自己的504帧。
 _OMNIROUTE_COMBO_504 = (
     "openai-compatible-chat-conn:7b9b6797/glm-5.3: provider — data: "
     '{"error":{"message":"[504]: Request exceeded OmniRoute\'s local rate-limit execution expiration '
@@ -3226,7 +3226,7 @@ def test_status_less_error_matches_busy_patterns_across_separators(exc: Exceptio
         pytest.param(_in_stream_error("upstream failed: status503"), id="status-without-separator"),
         pytest.param(_in_stream_error("upstream failed: statuscode503"), id="statuscode-without-separator"),
         pytest.param(_in_stream_error("upstream failed: status_code503"), id="status_code-without-separator"),
-        # Arabic-Indic and fullwidth digits for 503: int() accepts them, the status regex must not.
+        # 503的阿拉伯-印地语和全维数字:int()接受它们，状态正则ex不能。
         pytest.param(_in_stream_error("upstream answered HTTP \u0665\u0660\u0663"), id="http-arabic-indic-digits"),
         pytest.param(_in_stream_error("upstream answered HTTP \uff15\uff10\uff13"), id="http-fullwidth-digits"),
         pytest.param(_in_stream_error("upstream failed: [\u0665\u0660\u0663]"), id="bracketed-arabic-indic-digits"),
@@ -3253,7 +3253,7 @@ def test_in_stream_error_without_a_retriable_signal_stays_generic(exc: openai.AP
         pytest.param(_in_stream_error("Upstream request failed.", error="upstream timeout"), id="string-error-field"),
         pytest.param(_in_stream_error("Upstream request failed.", code={"value": 503}), id="dict-code"),
         pytest.param(_in_stream_error("Upstream request failed.", status=["503"]), id="list-status"),
-        # Arabic-Indic digits for 503: int() accepts them, the status check must not.
+        # 503的阿拉伯-印地语数字:int()接受，状态检查不能接受。
         pytest.param(_in_stream_error("Upstream request failed.", code="\u0665\u0660\u0663"), id="non-ascii-digit-code"),
     ],
 )
@@ -3262,8 +3262,8 @@ def test_in_stream_error_with_a_malformed_body_stays_generic(exc: openai.APIErro
 
 
 def test_in_stream_status_parsing_stays_fast_on_a_long_message() -> None:
-    # Spaces before and after ``:``/``=`` must be separate runs in the status
-    # regex; two adjacent ``[ \t]*`` would backtrack quadratically here.
+    # 前后的空间 ``:`` / ``=`` 必须在状态正格克克中分
+    # 别运行。相邻的两个相邻的 ``[ \t]*`` 将在此倒行四进。
     exc = _in_stream_error("status" + " " * 50_000 + "x")
     started = time.perf_counter()
     assert _build_middleware()._classify_error(exc) == (False, "generic")

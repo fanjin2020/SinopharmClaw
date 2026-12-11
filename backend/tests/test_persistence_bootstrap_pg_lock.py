@@ -95,7 +95,7 @@ async def test_postgres_lock_disables_idle_in_transaction_kill_before_locking() 
 
     sqls = [stmt for stmt, _ in engine.conn.executed]
 
-    # 1. SET LOCAL fires.
+    # 1. SET LOCAL 大火。
     set_local_idx = next(
         (i for i, s in enumerate(sqls) if "set local idle_in_transaction_session_timeout" in s.lower()),
         None,
@@ -103,12 +103,12 @@ async def test_postgres_lock_disables_idle_in_transaction_kill_before_locking() 
     assert set_local_idx is not None, f"SET LOCAL never executed; saw: {sqls}"
     assert "0" in sqls[set_local_idx], f"SET LOCAL did not target value 0: {sqls[set_local_idx]!r}"
 
-    # 2. SET LOCAL precedes the lock acquire.
+    # 2. SET LOCAL 锁先于得到。
     lock_idx = next((i for i, s in enumerate(sqls) if "pg_try_advisory_lock" in s), None)
     assert lock_idx is not None, f"pg_try_advisory_lock never executed; saw: {sqls}"
     assert set_local_idx < lock_idx, f"SET LOCAL must run before pg_try_advisory_lock; got order {sqls}"
 
-    # 3. pg_advisory_unlock still fires on exit.
+    # 3. pg_advisory_unlock 出口仍然起火。
     assert any("pg_advisory_unlock" in s for s in sqls), f"pg_advisory_unlock missing; saw: {sqls}"
 
 
@@ -232,7 +232,7 @@ async def test_postgres_lock_outwaits_command_timeout_while_a_peer_migrates(monk
     with caplog.at_level(logging.INFO, logger=bootstrap_mod.__name__):
         task = asyncio.create_task(bootstrap())
         try:
-            # The peer's migration outlasts command_timeout several times over.
+            # 相公的迁徙数度超过 command_timeout.
             await asyncio.sleep(0.25)
             assert not task.done(), f"bootstrap stopped waiting while the peer held the lock: {task.exception()!r}"
 
@@ -264,7 +264,7 @@ async def test_init_engine_outwaits_command_timeout_on_live_postgres(monkeypatch
             await peer_conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": bootstrap_mod._PG_LOCK_KEY})
             task = asyncio.create_task(init_engine_from_config(db_config))
             try:
-                # The peer's migration outlasts command_timeout more than twice over.
+                # 同行的迁徙超过两次 command_timeout 以上。
                 await asyncio.sleep(2.5)
                 assert not task.done(), f"startup stopped waiting while the peer held the lock: {task.exception()!r}"
             finally:

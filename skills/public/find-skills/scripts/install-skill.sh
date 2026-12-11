@@ -1,8 +1,8 @@
 #!/bin/bash
 
-# Install a skill and link it to the project's skills/custom directory
-# Usage: ./skills/install-skill.sh <owner/repo@skill-name>
-# Example: ./skills/install-skill.sh vercel-labs/agent-skills@vercel-react-best-practices
+# 安装一个技能并将其与项目的技能/客户目录链接
+# 用法:. /skills/install-skill.sh < 所有人/repo@skill-name>
+# 示例:./skills/install-skill.sh 动词片/代理技能@活字片-反应-最佳做法
 
 set -e
 
@@ -14,7 +14,7 @@ fi
 
 FULL_SKILL_NAME="$1"
 
-# Extract skill name (the part after @)
+# 提取技能名称( 后面的部分@)
 SKILL_NAME="${FULL_SKILL_NAME##*@}"
 
 if [[ -z "$SKILL_NAME" || "$SKILL_NAME" == "$FULL_SKILL_NAME" ]]; then
@@ -22,7 +22,7 @@ if [[ -z "$SKILL_NAME" || "$SKILL_NAME" == "$FULL_SKILL_NAME" ]]; then
   exit 1
 fi
 
-# Find project root by looking for deer-flow.code-workspace
+# 通过寻找鹿来查找工程根- flow.code - 工作空间
 find_project_root() {
   local dir="$PWD"
   while [[ "$dir" != "/" ]]; do
@@ -46,16 +46,16 @@ fi
 SKILL_SOURCE="$HOME/.agents/skills/$SKILL_NAME"
 SKILL_TARGET="$PROJECT_ROOT/skills/custom"
 
-# Step 1: Install the skill using npx
+# 步骤1: 使用 npx 安装技能
 npx skills add "$FULL_SKILL_NAME" -g -y > /dev/null 2>&1
 
-# Step 2: Verify installation
+# 第2步:核查安装
 if [[ ! -d "$SKILL_SOURCE" ]]; then
   echo "Skill '$SKILL_NAME' installation failed"
   exit 1
 fi
 
-# Step 3: Create symlink
+# 第3步: 创建同义链接
 mkdir -p "$SKILL_TARGET"
 ln -sf "$SKILL_SOURCE" "$SKILL_TARGET/"
 

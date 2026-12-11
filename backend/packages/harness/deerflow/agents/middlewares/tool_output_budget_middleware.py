@@ -62,31 +62,31 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Virtual outputs root inside the sandbox. Host-mounted sandboxes map this to
-# the thread outputs dir on the host; for non-mounted (remote) sandboxes the
-# same path is written directly into the sandbox filesystem so the model's
-# ``read_file`` tool can read it back (issue #3416).
+# 虚拟输出根在沙箱。 主机挂载沙箱将此映射到主机上输出
+# 目录会话。 对于非挂载(远程)沙箱， 同一路径直接被
+# 写入沙箱文件系统， 这样模型的 ``read_file``
+# 工具可以读取回 (issue #3416).
 _VIRTUAL_OUTPUTS_BASE = "/mnt/user-data/outputs"
 
-# Checkpointed capability added only by this middleware. The Gateway strips
-# client-supplied copies before they can enter state.
+# 检查后的能力只通过这个中间软件添加。
+# 网关会在客户端提供的副本进入状态前剥离。
 TOOL_OUTPUT_BLOB_KEY = "deerflow_tool_output_blob"
 _TOOL_OUTPUT_BLOB_VERSION = 1
 _TOOL_OUTPUT_BLOB_KIND = "tool-output"
 _TOOL_OUTPUT_CONTENT_TYPE = "text/plain; charset=utf-8"
-# Matches the default local_fs backend object limit. A producer must not create
-# a reference that another default-configured Gateway cannot read.
+# 匹配默认 local_fs 后端对象限制。 制
+# 作人不得创建另一个默认配置网关无法读取的引用。
 _MAX_TOOL_OUTPUT_BLOB_BYTES = 64 * 1024 * 1024
-# A configured shared store must never fail back to an unbounded model payload,
-# even when the operator disabled the ordinary disk-unavailable fallback.
+# 配置的共享商店绝不能失败回到无约束的模型请求
+# 数据上，即使操作员禁用普通磁盘-无可用回退。
 _DURABLE_FAILURE_FALLBACK_MAX_CHARS = 30_000
 
-# Mirrors ``sandbox.tools._BASH_EXIT_MARKER_TAIL_RE`` (pinned by a test). The
-# subagent executor reads the exit status only from the end of a bash result
-# (trailing ``Exit Code: N``, or whole-output ``Command exited with code N``),
-# so a budget rewrite must keep the marker last or a failed command is harvested
-# as success. Restricted to the same names ``executor._BASH_EVIDENCE_TOOL_NAMES``
-# uses; other tools may print the phrase as ordinary text.
+# 镜像 ``sandbox.tools._BASH_EXIT_MARKER_TAIL_RE``
+# (由测试支撑). 子智能体执行者只从出击结果(training ``Exit Code: N``,
+# 或全输出 ``Command exited with code N`` )
+# 的结尾读取退出状态，所以预算重写必须保留标记为最后的或者失败的命令被收录为成功。 限制在
+# 相同名称 ``executor._BASH_EVIDENCE_TOOL_NAMES``。
+# 使用。其他工具可能将该短语打印为普通文本。
 _BASH_EXIT_MARKER_TAIL_RE = re.compile(r"(?:\nExit Code: -?\d+|\n?Command exited with code -?\d+)\s*$")
 _EXIT_MARKER_TOOL_NAMES = frozenset({"bash", "bash_tool"})
 
@@ -102,7 +102,7 @@ def _default_config() -> ToolOutputConfig:
 
 
 # ---------------------------------------------------------------------------
-# Text helpers
+# 文本助手
 # ---------------------------------------------------------------------------
 
 
@@ -122,7 +122,7 @@ def _split_budgetable_content(content: Any) -> tuple[str | None, list[Any]]:
             if isinstance(part, str):
                 pieces.append(part)
             elif isinstance(part, dict) and part.get("type") == "json" and "json" in part:
-                # Keep this serialization in sync with mindie_provider._fix_messages.
+                # 使此序列化与 mindie_provider 同步。 _fix_messages。
                 has_json = True
                 try:
                     pieces.append(json.dumps(part["json"], ensure_ascii=False))
@@ -180,7 +180,7 @@ def _snap_start_to_line_boundary(text: str, pos: int) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Disk persistence
+# 磁盘持续性
 # ---------------------------------------------------------------------------
 
 _EXT_MAP: dict[str, str] = {
@@ -205,9 +205,9 @@ def _build_externalized_filename(*, tool_name: str, tool_call_id: str, content: 
     """
     safe_name = _sanitize_tool_name(tool_name)
     ext = _EXT_MAP.get(tool_name, "txt")
-    # Hash the raw ID and content so missing IDs, sanitization collisions and
-    # oversized IDs cannot overwrite distinct output. Frame the ID length to
-    # keep the boundary unambiguous, including when either value contains NUL.
+    # 将原始 ID 和内容都覆盖起来，从而缺失ID、消毒相
+    # 撞和过大ID无法覆盖不同的输出。框架 ID 长度以
+    # 保持边界的清晰，包括其中任何一个值包含 NUL 时。
     call_id_bytes = tool_call_id.encode("utf-8")
     digest = hashlib.sha256()
     digest.update(len(call_id_bytes).to_bytes(8, "big"))
@@ -233,9 +233,9 @@ def _externalize(
     except OSError:
         return None
 
-    # Each writer owns a unique sibling temp file, so concurrent calls cannot
-    # truncate or clean up each other's pending output. Publish only after close
-    # (also required on Windows), keeping the final filename deterministic.
+    # 每个编剧拥有一个独特的兄弟临时文件，因此同时调用无
+    # 法截断或清理对方的待发输出。 发布只有在关闭后(
+    # 在Windows上也要求),保留最终文件名决定性。
     tmp_path = None
     try:
         filename = _build_externalized_filename(tool_name=tool_name, tool_call_id=tool_call_id, content=content)
@@ -244,10 +244,10 @@ def _externalize(
             return None
 
         candidate_path = os.path.join(storage_dir, f".tool-output-{uuid.uuid4().hex}.tmp")
-        # Exclusive creation keeps per-writer ownership while honoring umask,
-        # unlike NamedTemporaryFile's fixed 0600 mode on mounted outputs.
-        # newline="" keeps the bytes equal to the stamped blob ref; Windows
-        # text mode would write CRLF and restore would discard the file.
+        # 独家创作在尊重umask的同时保持每作曲者的所有权，与
+        # NamedTemporaryFile 固定的0600模式在挂载输出上不同。
+        # 新行="保持了与被盖章的blob ref等值的字节;
+        # Windows文本模式会写入 CRLF 并恢复会丢弃文件。
         with open(candidate_path, "x", encoding="utf-8", newline="") as f:
             tmp_path = candidate_path
             f.write(content)
@@ -320,21 +320,21 @@ def _externalize_to_sandbox(
     if os.path.isabs(storage_subdir) or ".." in storage_subdir:
         return None
     try:
-        # Hashing encodes provider text too; keep encoding errors within the
-        # same failure boundary as sandbox writes so callers can truncate.
+        # 汉字编码提供方文本也。在与沙箱相同的故障
+        # 边界内保留编码错误，因此来电者可以截取。
         filename = _build_externalized_filename(tool_name=tool_name, tool_call_id=tool_call_id, content=content)
         virtual_dir = f"{_VIRTUAL_OUTPUTS_BASE}/{storage_subdir}"
         virtual_path = f"{virtual_dir}/{filename}"
-        # AIO sandbox write_file does NOT create parent directories, so create
-        # them explicitly before writing. execute_command returns its stdout
-        # verbatim (including an "Error: ..." string on failure) rather than
-        # raising, so we cannot rely on exception propagation here.
+        # AIO 沙箱 write_file 已经 NOT 创建
+        # 父目录， 因此在写入前明确创建它们。 execute_command
+        # 返回其 stdout 拼写(包括“错误
+        # :......”)而不是提高，所以我们不能依赖例外传播。
         sandbox.execute_command(f"mkdir -p {shlex.quote(virtual_dir)}")
         sandbox.write_file(virtual_path, content)
-        # Validate the file landed completely: execute_command may have silently
-        # failed to create the directory, or write_file may have truncated the
-        # content (disk full, backend pipe error). Refuse to hand the model an
-        # incomplete or unreadable read_file path.
+        # 完全验证已登陆的文件: execute_command
+        # 可能默默地没有创建目录，或者 write_file
+        # 可能已经截断了内容(盘子全，后端管错误). 拒绝将
+        # 模型交给不完整或无法读取的路径 read_file.
         expected_bytes = len(content.encode("utf-8"))
         quoted_path = shlex.quote(virtual_path)
         check = sandbox.execute_command(f'test -f {quoted_path} && test "$(wc -c < {quoted_path})" -eq {expected_bytes} && echo OK || echo MISSING')
@@ -357,7 +357,7 @@ def _externalize_to_sandbox(
 
 
 # ---------------------------------------------------------------------------
-# Preview / fallback builders
+# 预览 / 回退构建器
 # ---------------------------------------------------------------------------
 
 
@@ -467,7 +467,7 @@ def _build_fallback(
 
 
 # ---------------------------------------------------------------------------
-# Core budget logic
+# 核心预算逻辑
 # ---------------------------------------------------------------------------
 
 
@@ -555,11 +555,11 @@ def _budget_content(
         blob_metadata: dict[str, Any] | None = None
         host_outputs_path: str | None = None
         durable_fallback_required = False
-        # Decide persistence target based on what's available, without touching
-        # the sandbox provider unless a sandbox was actually resolved for this
-        # call. This keeps the legacy host-disk path provider-free, so callers
-        # without a configured sandbox (and CI environments without a
-        # config.yaml) continue to externalize to the host as before.
+        # 根据已有情况决定持久性目标，而不触及沙箱提供方，
+        # 除非实际解决了沙箱这个呼叫。 这让遗留下来
+        # 的宿主磁盘路径提供者没有问题，因此没有配置沙箱
+        # (和 CI 环境没有配置 config.yaml
+        # )的呼叫者继续像以前一样外化到宿主身上。
         if sandbox is not None:
             provider = None
             try:
@@ -567,10 +567,10 @@ def _budget_content(
             except Exception:
                 logger.exception("Failed to get sandbox provider for tool-output externalization; falling back to inline truncation")
             if provider is not None and getattr(provider, "uses_thread_data_mounts", False):
-                # Host-mounted sandbox: host outputs path is bind-mounted into
-                # the sandbox at the same virtual path, so writing host-side is
-                # equivalent. Preserve the original behavior to avoid extra
-                # sandbox round-trips.
+                # 主机挂载沙箱:主机输出路径
+                # 在同一虚拟路径被绑载入沙箱，
+                # 因此写入主机侧等同。 保
+                # 留原作来避免额外沙箱回转。
                 if outputs_path:
                     host_outputs_path = outputs_path
             else:
@@ -582,8 +582,8 @@ def _budget_content(
                     sandbox=sandbox,
                 )
         elif outputs_path:
-            # No sandbox in this call (legacy / non-sandbox tools): write to
-            # host outputs path directly, no provider needed.
+            # 此调用中的编号沙箱 (legacy / 非 sandbox
+            # 工具): 直接写给主机输出路径， 需要的编号提供方。
             host_outputs_path = outputs_path
 
         if host_outputs_path is not None:
@@ -624,9 +624,9 @@ def _budget_content(
                             tool_name,
                             exc_info=True,
                         )
-                        # A concurrent publisher may already have replaced the
-                        # deterministic host path. Do not unlink a file that
-                        # may belong to another successful blob checkpoint.
+                        # 同步出版者可能已经替换了决定性主
+                        # 机路径。 请不要将可能属于另一个成
+                        # 功blob检查点的文件连接起来。
                         virtual_path = None
                     else:
                         blob_metadata = {
@@ -685,7 +685,7 @@ def _budget_content(
 
 
 # ---------------------------------------------------------------------------
-# Result patchers
+# 结果补丁
 # ---------------------------------------------------------------------------
 
 
@@ -930,8 +930,8 @@ def _write_restored_output(filepath: str, data: bytes) -> bool:
     try:
         os.makedirs(directory, exist_ok=True)
         candidate_path = os.path.join(directory, f".tool-output-{uuid.uuid4().hex}.tmp")
-        # Match initial publication's creation permissions for mounted sandbox
-        # readers, while retaining the recovering Gateway's restrictive umask.
+        # 匹配初始出版的安装阅读器创建权限沙箱，
+        # 同时保留恢复器网关的限制性umask.
         with open(candidate_path, "xb") as handle:
             tmp_path = candidate_path
             handle.write(data)
@@ -1041,24 +1041,24 @@ def _restore_tool_output_blobs(messages: list[Any], *, outputs_path: str) -> Non
 
 
 # ---------------------------------------------------------------------------
-# Superseded write payload elision (issue #5328, step 2)
+# 被取代的写作请求数据消除 (问题 #5328, 第 2步)
 # ---------------------------------------------------------------------------
 
 _WRITE_TOOL = "write_file"
-# A successful call of these tools changes the file, so every earlier write's
-# content is stale afterwards. ``str_replace`` payloads are never elided
-# themselves: they are usually small, and the issue scopes step 2 to
+# 这些工具的成功调用改变了文件，所以之前的每个写入内容
+# 都会在之后被扭曲。 ``str_replace`` 有
+# 效载荷从不被自己滑出:它们通常很小，问题范围步骤2到
 # ``write_file.content``.
 _FILE_MODIFYING_TOOLS = frozenset({"write_file", "str_replace"})
-# A non-error read (full, ranged, or head-truncated — ``partial_success``)
-# showed the model the on-disk file, which is what the placeholder points at.
+# 一个非读取过错(完整，范围，或头部被打出- ``partial_success``
+# )的显示模型显示的是盘上的文件，这就是占位符所指向的。
 _FILE_READING_TOOLS = frozenset({"read_file"})
 _SUPERSEDING_READ_STATUSES = frozenset({"success", "partial_success"})
-# Deterministic for a given payload so repeated model calls keep the same
-# request prefix (prompt caching) instead of drifting. Framework-owned static
-# text plus a character count; no model-supplied value is interpolated (the
-# path stays visible in the call's own ``path`` argument). The template is
-# shared with ``write_file``, which refuses to write it back out (#7319).
+# 对给定的请求数据进行定时调用，所以重复的模型调用保留了相同
+# 的请求前缀(promt caching)而不用漂移。 框架
+# 自有的静态文本外加字符计数。没有模型提供值被插入(路径在
+# 调用自身 ``path`` 参数中保持可见). 模板与
+# ``write_file`` 共享，后者拒绝回写#7319.
 _ELIDED_WRITE_CONTENT_TEMPLATE = WRITE_ELISION_PLACEHOLDER_TEMPLATE
 
 
@@ -1151,7 +1151,7 @@ def _normalized_path_arg(args: Mapping[str, Any]) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Middleware class
+# 中件类
 # ---------------------------------------------------------------------------
 
 
@@ -1184,7 +1184,7 @@ class ToolOutputBudgetMiddleware(AgentMiddleware[AgentState]):
             skills_root=getattr(skills, "container_path", DEFAULT_SKILLS_CONTAINER_PATH),
         )
 
-    # -- tool call hooks ---------------------------------------------------
+    # -- 工具调用钩----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     @override
     def wrap_tool_call(
@@ -1214,9 +1214,9 @@ class ToolOutputBudgetMiddleware(AgentMiddleware[AgentState]):
         result = await handler(request)
         if self._config.enabled and _needs_budget(result, self._config):
             outputs_path = _resolve_outputs_path(request)
-            # _resolve_sandbox only touches runtime.state and the provider's
-            # in-memory sandbox registry, so it is safe to call on the event
-            # loop. The actual sandbox I/O happens in the worker thread.
+            # _resolve_sandbox 只接觸
+            # runtime.state 和提供方的入行记录沙箱，所以可以安全
+            # 地调用事件回路。 实际沙箱 I/O发生在工人身上线程。
             sandbox = _resolve_sandbox(request)
             result = await asyncio.to_thread(
                 _patch_result,
@@ -1228,7 +1228,7 @@ class ToolOutputBudgetMiddleware(AgentMiddleware[AgentState]):
             )
         return _record_visible_skill_usage(result, request, skill_read_tool_names=self._skill_read_tool_names, skills_root=self._skills_root)
 
-    # -- model call hooks (historical context budgeting) -------------------
+    # --模式调用钩 (历史背景预算编制) -- --
 
     @override
     def wrap_model_call(
@@ -1247,8 +1247,8 @@ class ToolOutputBudgetMiddleware(AgentMiddleware[AgentState]):
         messages = getattr(request, "messages", None)
         outputs_path = _model_outputs_path(request)
         if isinstance(messages, list) and outputs_path is not None and _has_tool_output_blob_refs(messages):
-            # A blob read and atomic host write may outlive cancellation. Drain
-            # the worker before the request boundary releases its resources.
+            # 读取和原子主机写入可能会超过取消。
+            # 在请求边界释放资源之前排出工人。
             prepared = await run_sync_lifecycle_operation(self._budget_model_request, request)
         else:
             prepared = self._budget_model_request(request)

@@ -53,7 +53,7 @@ from deerflow.persistence.channel_thread_bindings.model import BINDING_KEY_LENGT
 
 logger = logging.getLogger(__name__)
 
-#: Suffix appended to ``store.json`` once its entries live in the database.
+#: 其条目存入数据库后，后缀为 ``store.json``.
 MIGRATED_SUFFIX = ".migrated"
 
 
@@ -126,7 +126,7 @@ class JsonChannelStore:
         """The directory sibling channel state files (Discord thread map, Buzz seen events) live in."""
         return self._path.parent
 
-    # -- persistence (worker thread, lock held by the caller) ---------------
+    # ——坚持 (工人线程人，被呼叫者所持锁) -- --
 
     def _ensure_loaded(self) -> dict[str, dict[str, Any]]:
         if self._data is None:
@@ -141,9 +141,9 @@ class JsonChannelStore:
             fd.close()
             Path(fd.name).replace(self._path)
         except BaseException:
-            # Cleanup is best-effort: a failing close or unlink must not take the
-            # original save error with it, and the unlink is still attempted after
-            # a failed close.
+            # 清理是最佳的:失败的关闭或解
+            # 链接不得带去原保存错误，而解
+            # 链接在失败的关闭后仍然尝试。
             try:
                 fd.close()
             except OSError:
@@ -156,7 +156,7 @@ class JsonChannelStore:
                     logger.warning("Failed to remove temporary channel store file %s", fd.name, exc_info=True)
             raise
 
-    # -- sync bodies -------------------------------------------------------
+    # ——同步体 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
 
     def _get_sync(self, key: str) -> str | None:
         with self._lock:
@@ -207,8 +207,8 @@ class JsonChannelStore:
             return True
 
     def _list_sync(self, channel_name: str | None) -> list[dict[str, Any]]:
-        # Snapshot under the lock, format after release: a concurrent writer
-        # cannot resize the dict while this iterates.
+        # 锁定下快照， 发布后的格式: 此显
+        # 示时并行的写入器不能更改命令大小。
         with self._lock:
             entries = [(key, entry.copy()) for key, entry in self._ensure_loaded().items()]
         results = []
@@ -222,7 +222,7 @@ class JsonChannelStore:
             results.append(item)
         return results
 
-    # -- public API --------------------------------------------------------
+    # -- 公众 API --------------------------------------------------------
 
     async def get_thread_id(self, channel_name: str, chat_id: str, topic_id: str | None = None) -> str | None:
         return await asyncio.to_thread(self._get_sync, binding_key(channel_name, chat_id, topic_id))

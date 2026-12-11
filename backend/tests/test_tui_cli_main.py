@@ -78,7 +78,7 @@ def test_invalid_recursion_limit_fails_before_session_creation(monkeypatch):
 
 
 def test_main_headless_help_returns_2_and_prints_usage(monkeypatch, capsys):
-    # On a TTY with no message and no piped stdin, --cli has nothing to run.
+    # 在一个 TTY 上，没有消息，没有管子 stdin,--cli没有跑道。
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
     rc = cli.main(["--cli"])
     assert rc == 2
@@ -86,10 +86,10 @@ def test_main_headless_help_returns_2_and_prints_usage(monkeypatch, capsys):
 
 
 # --------------------------------------------------------------------------- #
-# Headless error boundary: client/setup failures must not escape main() as
-# tracebacks. --print reports on stderr; --json appends one terminal error
-# record while keeping every stdout line valid NDJSON. KeyboardInterrupt and
-# SystemExit are not part of the boundary.
+# 无头错误边界:客户端/设置失败不得以回溯为主()而逃脱。 --print
+# 报告 stderr; --json 附加了1个终端错误记录，
+# 同时保留了每 stdout 行有效 NDJSON.
+# KeyboardInterrupt 和 SystemExit 不是边界的一部分。
 # --------------------------------------------------------------------------- #
 
 
@@ -183,7 +183,7 @@ class _BrokenStdout:
         pass
 
     def fileno(self):
-        raise OSError  # forces the devnull dup2 to take its best-effort path
+        raise OSError  # 迫使 Devnul dup2 走上其最优的路径
 
 
 def test_main_print_broken_pipe_exits_without_traceback(monkeypatch):
@@ -202,7 +202,7 @@ def test_main_json_broken_pipe_error_record_fails_silently(monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
-# Headless exit status: an LLM error fallback is a failed run, not an answer.
+# 无头退出状态: a LLM 出错回退是一次失败的运行，而不是一个答案。
 # --------------------------------------------------------------------------- #
 
 
@@ -288,6 +288,6 @@ def test_print_outputs_only_last_ai_message(run_headless, capsys):
 
 @pytest.mark.parametrize("mode", ["--print", "--json"])
 def test_headless_recovered_run_is_not_a_failure(mode, run_headless):
-    # A fallback earlier in the thread does not fail a run whose final answer succeeded.
+    # 早些时候的会话A回退没有失败，其最终答案成功。
     events = [_ai("m1", "oops", deerflow_error_fallback=True, error_reason="auth"), _ai("m2", "real answer")]
     assert run_headless([mode, "hello"], events) == 0

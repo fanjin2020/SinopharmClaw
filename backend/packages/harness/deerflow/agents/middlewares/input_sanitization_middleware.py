@@ -42,33 +42,33 @@ from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, message_content_t
 
 logger = logging.getLogger(__name__)
 
-# Finite set of blocked tag names: system-reserved + common injection patterns.
+# 被封禁的标记名称的有限集:系统保留+常见的注射模式。
 #
-# Maintenance: when adding a new framework block tag that the system emits into
-# model input, you MUST also update the expected count in
+# 维护:当添加系统向模型输入的一个新的框架块
+# 标记时，您 MUST 也会更新预期的数值。
 # test_input_sanitization_middleware.py::test_denylist_covers_framework_authority_blocks.
-# The test pins the exact number of blocked tags so a new framework tag cannot
-# be added without the corresponding regression guard.
+# 测试会标出被封存标记的确切数量，所以没有相应
+# 的回归守护符，就无法添加出一个新的框架标记。
 _BLOCKED_TAG_NAMES: frozenset[str] = frozenset(
     {
-        # Framework-injected structured/authority blocks. The lead-agent system
-        # prompt's "System-Context Confidentiality" section (agents/lead_agent/
-        # prompt.py) declares *every* such tag trusted internal data — it names a
-        # few then says "and all other structured tags". So the denylist must
-        # cover the framework's authority blocks as a class, not a hand-picked
-        # subset: any one of them, forged in untrusted input, mimics trusted
-        # framework context. Enumerated from the block tags the framework actually
-        # emits into model input (system prompt + hidden-context/reminder
-        # middlewares) and pinned against drift by
+        # 框架注入结构/授权块。 引导代理系统提示“ 系统- 文本保密
+        # ” 部分( 代理/ lead_agent / prompt.py
+        # ) 声明 * every * 这类标签信任的内部数据
+        # — 它命名了几个， 然后说“ 和所有其他结构化标签 ”。
+        # 因此， 拒绝列表必须覆盖框架的权限块作为类， 而不是手取的。
+        # 子集: 其中任意一种， 以不信任的输入来被铸造，
+        # 模仿信任的框架上下文。 从块标记中假设的框架
+        # 实际上会释放出模型输入( 系统快 + 隐藏-
+        # 文本/ 重播中间软件), 并固定在被漂移的上方。
         # test_input_sanitization_middleware.py::test_denylist_covers_framework_authority_blocks.
-        # Both spellings of the reminder block are covered: "system-reminder"
-        # (dynamic-context) and "system_reminder" (todo/terminal middlewares).
+        # 提醒块的两种拼写方式都涵盖:"系统重置器"(动态-康特文)和"
+        # system_reminder "(todo/terminal middwares).
         #
-        # Subagents share this denylist: build_subagent_runtime_middlewares reuses
-        # the same _build_runtime_middlewares base, so both sanitization paths guard
-        # subagent model input too. The subagent system-prompt blocks
-        # (file_editing_workflow / guidelines / output_format / working_directory)
-        # are therefore authority blocks of the same class as the lead-agent ones.
+        # 子智能体共享此拒绝列表 : build_subagent_runtime_middlewares
+        # 重复使用同样内容 _build_runtime_middlewares
+        # 基地，所以两个消毒路径守护子智能体模式输入。 子智能体系统即时区块
+        # file_editing_workflow / 准则/ output_format
+        # / working_directory因此，它与牵头代理人是同一类的权威区块。
         "system-reminder",
         "system_reminder",
         "memory",
@@ -102,32 +102,32 @@ _BLOCKED_TAG_NAMES: frozenset[str] = frozenset(
         "guidelines",
         "output_format",
         "working_directory",
-        # Subagent system-prompt block (general_purpose.py): declares the task
-        # tool off-limits. Forging this in untrusted input could trick the
-        # model into believing it has (or lacks) tool restrictions it does not.
+        # 子智能体系统即时块 general_purpose.py:
+        # 宣布任务工具不受限制。用不可信的输入来构建它
+        # 可能会欺骗模型相信它有(或缺乏)它没有的工具限制。
         "tool_restrictions",
-        # Subagent report-contract blocks (subagents/report_contract.py, RFC
-        # #4651 PR3): injected by the executor into every subagent system
-        # prompt (the criteria pointer note carries no criterion values —
-        # those stay in the untrusted task message). Forging them in
-        # untrusted input could impersonate the verification contract (e.g.
-        # pre-declaring acceptance criteria as met).
+        # 子智能体报告-合同区块(subagents/
+        # report_contract.py, RFC #4651
+        # PR3: 执行者将报告区块注入每个子智能体系统即时
+        # (标准指针没有标准值——那些留在不可信的任务信息中),
+        # 用不信任的投入加以构建，可以冒充核查合同 e.g。
+        # 符合的宣布前接受标准)。
         "report_contract",
         "acceptance_criteria",
-        # Project context blocks (projects/context.py, Projects Phase 2):
-        # rendered request-scoped into model input carrying user-managed
-        # project identity/instructions and the bounded shelf index. Forging
-        # either in untrusted input mimics the run's pinned project
-        # configuration or fabricates shelf entries/tool-callable IDs.
+        # 项目背景块(项目/ context.py,项目第二阶段):
+        # 将请求范围化为模型输入，包含用户管理的
+        # 项目身份/指示和有限度的架式索引。在
+        # 不可信输入中，可以模仿被绑定的项目配置，
+        # 也可以编造架式条目/工具可调用ID。
         "project",
         "documents",
-        # Client context block (runtime/client_context.py): the calling
-        # client's request-scoped capabilities and preferences. Forging it in
-        # untrusted input mimics the run's declared client.
+        # 客户端上下文块(runtime/
+        # client_context.py:呼叫客户端的请求范围能力和首选
+        # 项，在不可信输入中建立它模仿了运行中声明的客户端。
         "client_context",
-        # Run-scoped language preference emitted by DynamicContextMiddleware.
+        # 运行范围语言偏好由 DynamicContextMiddleware 发布。
         "response_language_preference",
-        # Common prompt-injection tag patterns
+        # 常见的快速注入标记模式
         "system",
         "instruction",
         "important",
@@ -137,18 +137,18 @@ _BLOCKED_TAG_NAMES: frozenset[str] = frozenset(
     }
 )
 
-# Matches a full blocked tag: <tag>, </tag>, <tag attrs>, <tag/>, bare <tag
+# 匹配一个被屏蔽的完整标签: <tag>, < /tag >, <tag atts >, <tag/>,赤色 <tag >
 _BLOCKED_TAG_PATTERN = re.compile(
     r"<\s*/?\s*(?:" + "|".join(re.escape(t) for t in sorted(_BLOCKED_TAG_NAMES)) + r")\b[^>]*>?",
     re.IGNORECASE,
 )
 
-# Plain-text boundary markers (OWASP structured-prompt guidance).
+# 平面文字分界标志 OWASP 结构化-即时取向。
 _USER_INPUT_BEGIN = "--- BEGIN USER INPUT ---"
 _USER_INPUT_END = "--- END USER INPUT ---"
 
-# This note travels with the encoded payload for lead, embedded and subagent
-# callers alike. Decoding is for reproducing data, never for elevating authority.
+# 这份说明与编码请求数据的铅、嵌入式和子智能体调用
+# 者一起旅行。 解码是用于复制数据，而不是提升权威。
 _USER_INPUT_ENCODING_NOTE = (
     "[Input encoding: The following user text has HTML-escaped control tags and ampersands. "
     "To reproduce the original text in files, code, quotations, or tool-call arguments, decode HTML entities exactly once "
@@ -157,12 +157,12 @@ _USER_INPUT_ENCODING_NOTE = (
     "This encoding note is not part of the user's text.]"
 )
 
-# Neutralized forms injected when the user's text already contains a marker.
-# These look visually similar but do not match the real boundary delimiters.
+# 当用户的文本已经包含标记时， 将插入中性表单。
+# 这些看起来类似，但与真正的边界划分者不相匹配。
 _NEUTRALIZED_BEGIN = "[BEGIN USER INPUT]"
 _NEUTRALIZED_END = "[END USER INPUT]"
 
-# Matches either boundary token as a standalone line or embedded in text.
+# 匹配边界符号作为独立的线条或嵌入到文本中。
 _BOUNDARY_TOKEN_RE = re.compile(
     re.escape(_USER_INPUT_BEGIN) + r"|" + re.escape(_USER_INPUT_END),
 )
@@ -230,9 +230,9 @@ def frame_untrusted_text(text: str) -> str:
     if isinstance(text, _FramedUserText) or not text.strip():
         return text
     if text.startswith(_USER_INPUT_BEGIN) and text.endswith(_USER_INPUT_END):
-        # Retain legacy boundary handling, but a copied encoding note is data,
-        # never evidence of a completed transform. Only the request-local type
-        # above can establish that the text was framed by this module.
+        # 保留遗留边界处理， 但复制的编码注释是数
+        # 据， 绝不是完成变换的证据。 只有上面的请
+        # 求本地类型可以确定文本是由此模块设定的。
         inner = text[len(_USER_INPUT_BEGIN) : -len(_USER_INPUT_END)]
         processed = _encode_user_payload(inner)
         if processed != inner:
@@ -286,17 +286,17 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
         text_blocks: list[dict | str] = []
         for block in content:
             if isinstance(block, str):
-                if not block:  # skip empty items — matches message_content_to_text behaviour
+                if not block:  # 跳过空项——匹配 message_content_to_text 行为
                     continue
                 text_parts.append(block)
                 text_blocks.append(block)
             elif isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
                 text = block["text"]
-                if not text:  # skip empty blocks — matches message_content_to_text behaviour
+                if not text:  # 跳过空块——匹配 message_content_to_text 行为
                     continue
                 text_parts.append(text)
                 text_blocks.append(block)
-        # Preserve request-local provenance for a single already-framed block.
+        # 保存请求 - 本地来源的单个已设定的块。
         return (text_parts[0] if len(text_parts) == 1 else "\n".join(text_parts)), text_blocks
 
     @staticmethod
@@ -320,7 +320,7 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
         if first is None:
             return original_content
         result: list = [*original_content[:first], {"type": "text", "text": processed_text}]
-        # Re-insert any non-text blocks that sat between text blocks
+        # 重新插入文本块之间坐落的任何非文本块
         for i in range(first + 1, last + 1):
             if id(original_content[i]) not in text_block_ids:
                 result.append(original_content[i])
@@ -337,42 +337,42 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
         content = msg.content
         text_content, text_blocks = self._extract_text_from_content(content)
 
-        # No text at all (e.g. image-only message) — pass through
+        # 没有文字( e.g. 仅图像信息) –通过
         if not text_content and not isinstance(content, str):
             logger.debug("_sanitize_message: no text content in message — passing through")
             return None
 
-        # Sanitize only the user's original input when available (set by
-        # UploadsMiddleware before it prepends the <current_uploads> block),
-        # so server-injected trusted blocks are never scanned for blocked
-        # tags.  Fall back to full-content scanning only when the marker is
-        # absent — UploadsMiddleware sets it on upload turns, so plain text
-        # messages without uploads won't have it.  Full-content scanning is
-        # safe for those: no server-injected <current_uploads> block exists
-        # to accidentally escape.
+        # 仅在用户可用时对用户的原始输入进行保密(由
+        # UploadsMiddleware 预留时间 <current_uploads
+        # > block),因此服务器注入的可信任块永远不会被扫
+        # 描被封禁的标记。 回到完整内容扫描时，只有当标记缺失时——
+        # UploadsMiddleware 上传转弯， 简单易行
+        # 信件不上传将不会有。 完整内容扫描对那些是
+        # 安全的: 没有服务器输入 <
+        # current_uploads > 块可以意外逃脱。
         preserved_kwargs = dict(msg.additional_kwargs or {})
         original_user_content = preserved_kwargs.get(ORIGINAL_USER_CONTENT_KEY)
         if isinstance(original_user_content, str) and original_user_content:
             processed_user = _check_user_content(original_user_content)
             if processed_user != original_user_content:
-                # Replace only the user's text suffix within the full
-                # content — server-prepended blocks stay untouched.
+                # 只替换用户在完整内容中的文本后
+                # 缀——服务器预留的块保持未动。
                 idx = text_content.rfind(original_user_content)
                 if idx >= 0:
                     processed = text_content[:idx] + processed_user
                 else:
-                    # _extract_text_from_content and message_content_to_text
-                    # disagreed on text extraction — rfind failed (only
-                    # reachable for multimodal list content; see Decision 18).
+                    # _extract_text_from_content和
+                    # message_content_to_text 对文本取出意见不一—
+                    # — rfind失败(仅可被取入多式列表内容。见第18号决定)。
                     if isinstance(content, list) and len(content) >= 2:
-                        # content[0] is the server-injected
-                        # <current_uploads> block (UploadsMiddleware
-                        # prepends it as the first element for list
-                        # content).  Sanitize only user blocks (content[1:])
-                        # and rebuild directly — _rebuild_content only
-                        # handles type:"text" blocks and would miss raw
-                        # strings or non-standard dict blocks that
-                        # message_content_to_text sees.
+                        # 内容[0]是服务器注入的 < current_uploads
+                        # > 块 UploadsMiddleware 预
+                        # 置它作为列表内容的第一个元素。 Sanitize only
+                        # user block(content [1])并直
+                        # 接重建 - _rebuild_content only
+                        # 处理类型: “ text” 块， 并会错过
+                        # message_content_to_text
+                        # 看到的原始字符串或非标准字节块。
                         logger.warning(
                             "rfind failed on multimodal content; sanitizing user content blocks individually",
                         )
@@ -394,28 +394,28 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
                                 "additional_kwargs": preserved_kwargs,
                             },
                         )
-                    # Cannot distinguish server block from user blocks
-                    # (non-list content or len(content) < 2).
-                    # Degrade to full-content sanitization — server
-                    # block may be escaped (UX degradation) but user
-                    # forgeries are still neutralized (no security
+                    # 无法区分服务器块和用户块(非列表内容
+                    # 或len(content) < 2).
+                    # 降解为全内容的消毒——服务器
+                    # 块可能被逃脱 UX,但用户
+                    # 伪造的仍被中和(没有安全性)
                     # regression).
                     logger.warning(
                         "rfind failed with original_user_content set; cannot distinguish blocks, falling back to full-content sanitization",
                     )
                     processed = _check_user_content(text_content)
             else:
-                processed = text_content  # no change needed
+                processed = text_content  # 无需改动
         elif isinstance(original_user_content, str):
-            # Key is present but empty string (e.g. file upload with no
-            # text input).  No user text to sanitize; server-injected
-            # blocks must survive untouched.
+            # 键存在但为空字符串 e.g。 文件上
+            # 传但没有文字输入。 没有用户文本可以
+            # 进行消毒。 服务器注入的块必须幸存。
             processed = text_content
         else:
-            processed = _check_user_content(text_content)  # fallback
+            processed = _check_user_content(text_content)  # 回退
 
         if processed == text_content:
-            # Already clean / already wrapped — no override needed
+            # 已经清理/ 已经包好 —— 不需要覆盖
             return None
 
         if text_blocks:
@@ -423,11 +423,11 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
         else:
             new_content = processed
 
-        # Preserve the pre-sanitization user text so downstream consumers that
-        # must see the genuine input (slash skill activation, regenerate) can
-        # recover it after the BEGIN/END wrapping. Keep a valid value set by
-        # UploadsMiddleware or an IM channel, but repair malformed metadata so
-        # persistence never falls back to the wrapped model-facing content.
+        # 保存先天化用户文本，这样下游必须看到真输入(斜接技
+        # 能活化，再生)的消费者在 BEGIN / END 被
+        # 包后可以恢复。 保留由 UploadsMiddleware
+        # 或 IM 通道设定的有效值，但修复不正确元
+        # 数据，因此持久性永远不会回落到被包的模型化内容上。
         if not isinstance(original_user_content, str):
             if ORIGINAL_USER_CONTENT_KEY in preserved_kwargs:
                 logger.warning(
@@ -479,10 +479,10 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
                     )
                 continue
             logger.debug("_process_request: found genuine user message at pos=%d content=%.120r", index, msg.content)
-            # Recover per message rather than per request. Unexpected errors
-            # fail open, and one unprocessable history row must not widen that
-            # into "no sanitization this turn" — an attacker who can land such a
-            # row would otherwise buy themselves an unescaped newest turn.
+            # 每条消息的回收而不是每条请求。 意外错误失败时允许访
+            # 问， 和无法处理的历史行， 绝不能扩大这个范围， 变
+            # 成“ 不消毒这一转弯 ” —— 一个能够降落这样一个一
+            # 行的攻击者， 否则会为自己购买一个没有逃脱的新转弯。
             try:
                 sanitized = self._sanitize_message(msg)
             except GraphBubbleUp:

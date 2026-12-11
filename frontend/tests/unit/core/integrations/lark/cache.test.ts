@@ -57,8 +57,8 @@ test("unprobed mutation status preserves runtime fields from the authoritative G
   });
   const mutationStatus: LarkIntegrationStatus = {
     ...status,
-    // Different mode from the cached status, so the assertions below prove
-    // the runtime fields came from the cache rather than the mutation.
+    // 与缓存状态不同的模式，因此下面的断
+    // 言证明运行时字段来自缓存而不是突变。
     sandbox_runtime_mode: "gateway-download",
     sandbox_runtime_probed: false,
     sandbox_runtime_ready: false,
@@ -76,8 +76,8 @@ test("unprobed mutation status preserves runtime fields from the authoritative G
     sandbox_runtime_ready: true,
     sandbox_runtime_detail: null,
   });
-  // Unprobed mutation responses self-heal: the cancelled in-flight GET is
-  // refetched so the conservative fallback cannot linger.
+  // 无被检出突变反应自愈:取消的飞行中
+  // GET 被重新调试，使保守派回退不能停留。
   expect(invalidateQueries).toHaveBeenCalledWith({
     queryKey: ["integrations", "lark"],
   });
@@ -87,8 +87,8 @@ test("missing sandbox_runtime_probed (older backend) is treated as unprobed", as
   const queryClient = new QueryClient();
   const invalidateQueries = rs.spyOn(queryClient, "invalidateQueries");
   queryClient.setQueryData(["integrations", "lark"], status);
-  // Simulate a pre-field backend response: the key is absent at runtime even
-  // though the type marks it required.
+  // 模拟一个前场后端响应:即使类型标
+  // 记它需要，键在运行时时还是没有。
   const mutationStatus = { ...status } as Partial<LarkIntegrationStatus>;
   delete mutationStatus.sandbox_runtime_probed;
 

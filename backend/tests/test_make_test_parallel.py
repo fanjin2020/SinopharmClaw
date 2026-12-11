@@ -63,8 +63,8 @@ def run_make(project: Path, *args: str, fail_group: str = "", parallel: bool = T
         "EXPECT_PARALLEL": "1" if parallel else "0",
         "FAIL_GROUP": fail_group,
     }
-    # Make exports command-line variables to pytest. This copied project must
-    # exercise its own defaults, not the outer test runner's shard/job settings.
+    # 使导出命令行变量进行 pytest。 此复制的工程必须执行
+    # 自己的默认操作， 而不是外部测试跑取者的硬性/ 工作设置。
     for name in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "TEST_JOBS", "SPLITS", "GROUP", "DURATIONS_FILE"):
         env.pop(name, None)
     return subprocess.run([MAKE, *args], cwd=project, env=env, capture_output=True, text=True, encoding="utf-8", check=False, timeout=30)

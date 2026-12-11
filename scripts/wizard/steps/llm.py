@@ -33,7 +33,7 @@ def run_llm_step(step_label: str = "Step 1/3") -> LLMStepResult:
 
     print()
 
-    # Model selection (show list, default to provider preference)
+    # 模式选择( 显示列表， 默认为提供方偏好)
     if len(provider.models) > 1:
         print_info(f"Available models for {provider.display_name}:")
         default_model_idx = provider.models.index(provider.default_model)

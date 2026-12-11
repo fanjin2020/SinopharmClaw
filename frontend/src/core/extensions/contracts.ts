@@ -14,16 +14,16 @@ export type SurfaceContext = {
   threadId?: string;
   signal: AbortSignal;
   callBackend: FrontendServices["callBackend"];
-  /** Host resolves current thread ownership before navigating; unavailable on older hosts. */
+  /** 主机在导航前解决了当前会话的所有权。在旧主机上无法使用。 */
   openConversation?: (threadId: string) => Promise<void>;
 };
 export type PluginSurface = {
   id: string;
   slot: SurfaceSlot;
   title: string;
-  /** Optional sidebar entry for a page surface; the host owns its URL. */
+  /** 页面表面的可选侧边栏条目。主机拥有其 URL. */
   navigation?: { label: string; labelZh?: string; icon?: string };
-  /** Mount synchronously; async work must observe context.signal. */
+  /** 同步上山。同步工作必须观察 context.signal. */
   mount: (
     root: HTMLElement,
     context: SurfaceContext,
@@ -34,7 +34,7 @@ export type FrontendContribution = {
   namespace: string;
   module: string | null;
   entry: string | null;
-  /** Known transports: inline-v1 and assets-v1; unknown values fail per plugin. */
+  /** 已知的传输:内置-v1和资产-v1;每个插件未知值失败。 */
   transport?: string | null;
   title: string;
   description: string;
@@ -91,7 +91,7 @@ export type MentionProvider = {
   ) => Promise<readonly { id: string; label: string; description?: string }[]>;
 };
 
-/** Browser package API v1. Modules are installed by trusted deployment operators. */
+/** 浏览器包 API v1. 模块由可信任的部署操作员安装。 */
 export interface FrontendExtension {
   apiVersion: 1;
   module: string;

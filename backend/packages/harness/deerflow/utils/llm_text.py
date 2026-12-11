@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 
-# A word boundary also accepts punctuation in unrelated XML/HTML tag names.
-# Keep the exact unfinished prefix for leading-summary cleanup.
-# Accept the self-closing delimiter without treating <think/other> as reasoning.
+# 一个字边界也接受不相干 XML / HTML 标记名中的平分。
+# 保留前期总结清理的准确未完成前缀。
+# 接受自闭分界器，而不将 " 思考/其他 " 视为推理。
 _THINK_OPEN_PREFIX_RE = re.compile(r"<think(?=[\s>]|/>|$)", re.IGNORECASE)
 _THINK_CLOSE_PREFIX_RE = re.compile(r"</think", re.IGNORECASE)
 
@@ -110,7 +110,7 @@ def strip_leading_think_blocks(text: str) -> str:
         newline = text.rfind("\n", whitespace_start, start)
         indent = text[max(newline + 1, whitespace_start) : start]
         if (whitespace_start == 0 or newline >= 0) and ("\t" in indent or indent.startswith("    ")):
-            break  # Root-level indented Markdown code is a literal example.
+            break  # 根级缩进的Markdown代码是一个字面上的例子。
         opening = _THINK_OPEN_PREFIX_RE.match(text, start)
         if opening is None:
             break

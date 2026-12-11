@@ -72,16 +72,16 @@ The default token ceiling is coupled to the summarization switch: 1,000,000 when
 ## Configuration example
 
 ```yaml
-subagent_runtime:              # restart required; shared by task and batches
+subagent_runtime:              # 需要重新启动。 由任务和批次共享
   max_running: 3
   max_queued: 64
-  admission_policy: queue       # or reject
+  admission_policy: queue       # 拒绝
   queue_timeout_seconds: 300
 
 subagents:
-  timeout_seconds: 1800         # default timeout for built-in subagents
-  # max_turns: 120              # global turn override for built-ins; unset keeps 150 / 60
-  max_total_per_run: 6          # delegations per run, 1 to 50
+  timeout_seconds: 1800         # 内置默认超时子智能体 max_turns:120
+  # #内置全局转盘覆盖。未设置保存150 / 60
+  max_total_per_run: 6          # 代表团每轮1至50次
 
   token_budget:
     enabled: true
@@ -90,7 +90,7 @@ subagents:
 
   agents:
     general-purpose:
-      timeout_seconds: 2700     # 45 minutes for deep research
+      timeout_seconds: 2700     # 深究45分钟
       max_turns: 250
       token_budget:
         max_tokens: 3000000

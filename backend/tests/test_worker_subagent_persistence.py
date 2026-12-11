@@ -48,7 +48,7 @@ class _FakeStore:
         return kwargs
 
     async def put_batch(self, events):
-        # Copy so later buffer reuse can't mutate what we recorded.
+        # 复制到后期缓冲再利用不能改变我们记录的
         self.batches.append([dict(e) for e in events])
         return list(events)
 
@@ -69,15 +69,15 @@ def _running_step(task_id="call_1", message_index=1):
 
 @pytest.mark.asyncio
 async def test_steps_are_buffered_not_put_per_event():
-    # Steps must not hit the low-frequency put() path; they accumulate until flush.
+    # 步骤不能击中低频( ) 路径。 它们会累积到冲出。
     store = _FakeStore()
     buffer = _SubagentEventBuffer(store, "thread_1", "run_1")
 
     await buffer.add(_running_step(message_index=1))
     await buffer.add(_running_step(message_index=2))
 
-    assert store.puts == []  # never uses the per-event put path
-    assert store.batches == []  # nothing flushed yet
+    assert store.puts == []  # 永远不要使用每个事件设置路径
+    assert store.batches == []  # 还没冲出
 
     await buffer.flush()
 
@@ -93,7 +93,7 @@ async def test_flush_is_idempotent_when_empty():
     store = _FakeStore()
     buffer = _SubagentEventBuffer(store, "t", "r")
 
-    await buffer.flush()  # nothing buffered
+    await buffer.flush()  # 无缓冲
     await buffer.flush()
 
     assert store.batches == []
@@ -101,8 +101,8 @@ async def test_flush_is_idempotent_when_empty():
 
 @pytest.mark.asyncio
 async def test_terminal_event_flushes_eagerly():
-    # A completed subagent's steps should be durable promptly, not stuck in the
-    # buffer until the whole run ends.
+    # 完成的子智能体步骤应该能迅速持久，
+    # 在跑道全程结束之前不要被卡入缓冲。
     store = _FakeStore()
     buffer = _SubagentEventBuffer(store, "thread_1", "run_1")
 
@@ -122,7 +122,7 @@ async def test_size_threshold_triggers_flush():
     for i in range(_SubagentEventBuffer.FLUSH_THRESHOLD):
         await buffer.add(_running_step(message_index=i + 1))
 
-    # Reaching the threshold flushes without waiting for the run to end.
+    # 到达极限冲出，而不等待跑道结束。
     assert len(store.batches) == 1
     assert len(store.batches[0]) == _SubagentEventBuffer.FLUSH_THRESHOLD
 
@@ -140,7 +140,7 @@ async def test_skips_non_task_chunk():
 
 @pytest.mark.asyncio
 async def test_missing_store_is_noop():
-    # Must not raise when run_events is not configured.
+    # 不得在未配置 run_events 时加高。
     buffer = _SubagentEventBuffer(None, "t", "r")
     await buffer.add({"type": "task_started", "task_id": "c1"})
     await buffer.flush()
@@ -148,21 +148,21 @@ async def test_missing_store_is_noop():
 
 @pytest.mark.asyncio
 async def test_store_errors_do_not_propagate():
-    # A persistence failure must never break the live stream loop.
+    # 持续失败绝不能打破活流循环。
     buffer = _SubagentEventBuffer(_BoomStore(), "t", "r")
     await buffer.add(_running_step())
-    await buffer.flush()  # BoomStore raises inside; must be swallowed
+    await buffer.flush()  # BoomStore 内生。必须吞下
 
 
 @pytest.mark.asyncio
 async def test_flush_rebuffers_batch_on_store_failure():
-    # A failed put_batch must re-buffer the events instead of dropping them, so a
-    # transient store error does not silently lose subagent step history.
+    # 一个失败 put_batch 必须重起事件而不是丢弃，
+    # 因此一个瞬态存储错误不会默默地丢失子智能体阶行历史。
     buffer = _SubagentEventBuffer(_BoomStore(), "thread_1", "run_1")
     await buffer.add(_running_step(message_index=1))
     await buffer.add(_running_step(message_index=2))
 
-    await buffer.flush()  # BoomStore raises; batch must be retained, not dropped
+    await buffer.flush()  # BoomStore 提。批量必须保留，而不能丢弃
 
     assert [e["metadata"]["message_index"] for e in buffer._pending] == [1, 2]
 
@@ -184,15 +184,15 @@ class _FailOnceStore:
 
 @pytest.mark.asyncio
 async def test_rebuffered_batch_is_prepended_ahead_of_new_events():
-    # After a failed flush the retained batch is prepended, so once the store
-    # recovers the events persist in original order ahead of later arrivals.
+    # 冲洗失败后，保留批次准备就绪，因此一旦商店
+    # 恢复了原有的顺序，事件就持续到后来到达之前。
     store = _FailOnceStore()
     buffer = _SubagentEventBuffer(store, "thread_1", "run_1")
 
     await buffer.add(_running_step(message_index=1))
-    await buffer.flush()  # fails -> re-buffers [1]
+    await buffer.flush()  # 失败 - > 重装机 [1]
 
-    await buffer.add(_running_step(message_index=2))  # arrives after the failure
+    await buffer.add(_running_step(message_index=2))  # 失败后到达
     await buffer.flush()  # succeeds
 
     assert len(store.batches) == 1
@@ -202,9 +202,9 @@ async def test_rebuffered_batch_is_prepended_ahead_of_new_events():
 
 @pytest.mark.asyncio
 async def test_roundtrip_step_is_listable_but_not_in_message_feed():
-    # End-to-end against the real in-memory store: a persisted subagent step is
-    # retrievable via list_events (fetch-on-expand) yet never leaks into the
-    # thread message feed (list_messages), which filters category == "message".
+    # 端到端对正的内存店:一串坚持子智能体步骤可取回通过 list_events
+    # (fetch-on-expansed),但从未被漏入会话消息
+    # 活塞 list_messages,该消息活塞过滤出分类为:"消息".
     from deerflow.runtime.events.store.memory import MemoryRunEventStore
 
     store = MemoryRunEventStore()

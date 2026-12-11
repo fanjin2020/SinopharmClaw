@@ -41,9 +41,9 @@ import re
 import sys
 from pathlib import Path
 
-# Mirrors uv's accepted shape for extra names — keeps the eventual
-# `uv sync --extra <name>` invocation free of shell metacharacters even when
-# `UV_EXTRAS` comes from `.env` or another semi-trusted source.
+# Mirrers uv 接受的外名外形——即使 `UV_EXTRAS`
+# 来自 `.env` 或另一个半受托来源时，仍然可以免去外
+# 壳元相引用 `uv sync --extra <name>`.
 _EXTRA_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 
 
@@ -87,20 +87,20 @@ _SECTION_RE = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*$")
 _INDENTED_SECTION_RE = re.compile(r"^\s+([A-Za-z_][\w-]*)\s*:\s*$")
 _KEY_RE = re.compile(r"^\s+([A-Za-z_][\w-]*)\s*:\s*(\S.*?)\s*$")
 _LIST_ITEM_KEY_RE = re.compile(r"^(\s*)-\s+([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$")
-# `use:` on a models list item, whether it is the first key (`- use: X`) or a
-# later one (`  use: X`). Leading whitespace is optional because
-# `yaml.safe_dump` (the setup wizard, config-upgrade.sh) writes list items
-# unindented. The caller pins matching to the model's own key indent, so a
-# `use` nested in a sub-mapping (e.g. `when_thinking_enabled`) is not mistaken
-# for the model's provider.
+# 模型列表项上的 `use:`,无论是第一键 `- use: X` 还是后一
+# 键 ` use: X`. 铅白空间是可选的，因为 `yaml.safe_dump`
+# (设置向导， config-upgrade.sh )写出未缩进
+# 的项目。 呼叫者将与模型本身的密钥缩进相匹配，所以一个 `use` 嵌入
+# 子映射 e.g. `when_thinking_enabled` 没有错。
+# 给模型的提供方。
 _MODEL_USE_RE = re.compile(r"^\s*(?:-\s+)?use\s*:\s*(\S.*?)\s*$")
-# A sequence item: group 1 is the dash's indent, group 2 the dash plus the
-# spaces before the item's first key, so their combined length is where that
-# item's keys sit.
+# 序列项: 第一组是线段的缩进， 第2
+# 组是线段加项目第一个键前的空格，所
+# 以它们的总长度就是该件键所坐的位置。
 _LIST_ITEM_RE = re.compile(r"^(\s*)(-\s+)\S")
 
-# Provider module (the part before `:` in `models[].use`) -> uv extra that
-# ships it. Mirrors `[project.optional-dependencies]` in the harness package.
+# 提供方模块(前部分) `:` 内 `models[].use`) - > 额外运送。
+# `[project.optional-dependencies]` 装在套装里
 _PROVIDER_EXTRAS = {"langchain_ollama": "ollama"}
 
 
@@ -196,7 +196,7 @@ def nested_section_value(lines: list[str], section_path: str, key: str) -> str |
         stripped = line.lstrip()
         indent = len(line) - len(stripped)
 
-        # Top-level section match
+        # 顶级区域匹配
         sect_match = _SECTION_RE.match(line)
         if sect_match:
             if indent == 0:
@@ -209,19 +209,19 @@ def nested_section_value(lines: list[str], section_path: str, key: str) -> str |
         if not inside_parent:
             continue
 
-        # Track parent indent from first child
+        # 从第一个孩子开始跟踪父缩进
         if parent_indent is None and indent > 0:
             parent_indent = indent
 
-        # If indent goes back to 0, we left the parent section
+        # 如果缩进0,我们离开母部分
         if indent == 0:
             inside_parent = False
             inside_child = False
             continue
 
-        # Check if we're at the parent's child level (subsection)
+        # 检查是否属于父母的孩子级别(分节)
         if parent_indent is not None and indent == parent_indent:
-            # This could be a subsection or a direct key of parent
+            # 这可以是父的分节或直接的密钥
             sub_match = _INDENTED_SECTION_RE.match(line)
             if sub_match and sub_match.group(1) == child_section:
                 inside_child = True
@@ -234,7 +234,7 @@ def nested_section_value(lines: list[str], section_path: str, key: str) -> str |
         if not inside_child:
             continue
 
-        # We're inside the subsection — track child indent
+        # 我们进入小节了追踪孩子的缩进
         if child_indent is None and indent > (parent_indent or 0):
             child_indent = indent
 
@@ -279,8 +279,8 @@ def tools_include_name(lines: list[str], tool_name: str) -> bool:
                 list_indent = indent
             if indent != list_indent:
                 continue
-            # The first mapping key need not be name. Its column determines
-            # which continuation keys belong to the tool rather than options.
+            # 第一个映射密钥不需要名称。 它的列决定
+            # 了哪些是工具的续作密钥， 而不是选项。
             field_indent = item_match.start(2)
             key, value = item_match.group(2, 3)
         elif indent == 0:
@@ -330,18 +330,18 @@ def models_use_providers(lines: list[str]) -> set[str]:
         indent = len(line) - len(stripped)
         item_match = _LIST_ITEM_RE.match(line)
         if item_match and (item_indent is None or len(item_match.group(1)) == item_indent):
-            # A model entry. Checked before the section-end test below because
-            # `yaml.safe_dump` puts these at column 0.
+            # 模型条目。 在下面的节末测试之前检查过， 因为
+            # `yaml.safe_dump` 将这些放在了第 0 栏。
             item_indent = len(item_match.group(1))
             key_indent = item_indent + len(item_match.group(2))
         elif indent == 0 or (item_indent is not None and indent <= item_indent):
-            # A new top-level key, or a dedent past the model list.
+            # 一个新的顶级密钥，或一个从模型列表上经过的缩写。
             inside = False
             item_indent = key_indent = None
             continue
         elif item_match or indent != key_indent:
-            # A sequence item inside a model option, or content nested deeper
-            # than the model's own keys. Neither is the model's provider.
+            # 模型选项中的序列项，或内容比模型自己
+            # 的密钥更深地嵌入。模型的提供方也不是。
             continue
         use_match = _MODEL_USE_RE.match(line)
         if use_match:
@@ -366,7 +366,7 @@ def detect_from_config(path: Path) -> list[str]:
     if (nested_section_value(lines, "sandbox.ownership", "type") or "").lower() == "redis":
         extras.add("redis")
     connections_enabled = (section_value(lines, "channel_connections", "enabled") or "").lower() == "true"
-    # Only channel providers with extras in backend/pyproject.toml [project.optional-dependencies] belong here; keep this set in sync.
+    # 只有频道提供方在后端/ pyproject.toml [ project.optional -依赖性]中带有额外内容，属于这里。保持此集同步。
     for provider in ("discord", "buzz"):
         legacy_enabled = (nested_section_value(lines, f"channels.{provider}", "enabled") or "").lower() == "true"
         browser_enabled = connections_enabled and (nested_section_value(lines, f"channel_connections.{provider}", "enabled") or "").lower() == "true"

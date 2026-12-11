@@ -34,7 +34,7 @@ def test_usable_claude_retry_after_is_preserved(raw: str, expected_ms: int) -> N
 @pytest.mark.parametrize("error_type", [anthropic.RateLimitError, anthropic.InternalServerError])
 @pytest.mark.parametrize("raw", ["999999999999999999999999999999", "86401", "1e999", "60"])
 async def test_claude_retry_loops_use_safe_delay(monkeypatch: pytest.MonkeyPatch, mode: str, error_type: type[anthropic.APIStatusError], raw: str) -> None:
-    # Avoid credential discovery/client construction; only the provider call is fake.
+    # 避免证明性发现/客户构建。只有提供方呼叫是伪造的。
     monkeypatch.setattr(ClaudeChatModel, "model_post_init", lambda self, context: None)
     model = ClaudeChatModel(model="claude-sonnet-4-6", anthropic_api_key="sk-ant-fake", retry_max_attempts=2)
     model._is_oauth = False

@@ -35,8 +35,8 @@ class CandidateScanner:
 
     @staticmethod
     def _policy(config):
-        # Credentials never enter the returned value. Model configuration and
-        # explicit code-policy versions invalidate approvals after changes.
+        # 凭据永远不要输入返回的值。 模型配置和
+        # 明确的代码政策版本在修改后会使批准无效。
         models = [model.model_dump(mode="json", exclude={"api_key"}) for model in config.models]
         policy = [CHECK_POLICY_VERSION, PARSER_VERSION, config.skill_scan.enabled, config.skill_evolution.moderation_model_name, models]
         return hashlib.sha256(json.dumps(policy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -59,7 +59,7 @@ class CandidateScanner:
             except UnicodeError:
                 if executable or item.path == "SKILL.md":
                     return None, None
-                continue  # Binary assets still receive the whole-package static scan.
+                continue  # 二进制资产仍接收到整包静态扫描。
             if "\0" in content:
                 if executable or item.path == "SKILL.md":
                     return None, None
@@ -85,7 +85,7 @@ class CandidateScanner:
             policy = self._policy(config)
             if not config.skill_scan.enabled:
                 return ScanVerdict("unavailable", "SCANNER_DISABLED", policy)
-            # This capability never inherits the old manual path's fail-open flag.
+            # 这种能力从不继承旧手动路径的已失效开通旗。
             config = config.model_copy(deep=True)
             config.skill_evolution.security_fail_closed = True
             async with asyncio.timeout(CHECK_TIMEOUT_SECONDS):
@@ -107,5 +107,5 @@ class CandidateScanner:
         except (asyncio.CancelledError, TimeoutError):
             raise
         except Exception:
-            # Error details can include model/provider content. Return codes only.
+            # 出错细节可以包括模型/提供方内容。仅返回代码。
             return ScanVerdict("unavailable", "SCANNER_UNAVAILABLE", policy)

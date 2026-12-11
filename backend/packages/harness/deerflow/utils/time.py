@@ -69,12 +69,12 @@ def coerce_iso(value: object) -> str:
     if value is None or value == "":
         return ""
     if isinstance(value, bool):
-        # ``bool`` is a subclass of ``int`` — treat as garbage, not 0/1.
+        # ``bool`` 是 ``int`` 的一个子类——作为垃圾处理，而不是0/1.
         return str(value)
     if isinstance(value, datetime):
-        # ``datetime`` must be handled before the ``int``/``float`` check;
-        # str(datetime) would produce ``"YYYY-MM-DD HH:MM:SS+00:00"``
-        # (space separator), which breaks strict ISO 8601 consumers.
+        # ``datetime`` 必须在 ``int`` / ``float`` 检查前处理;
+        # st (date time) 将生成 ``"YYYY-MM-DD HH:MM:SS+00:00"``
+        # (空间分隔符), 它会打破严格的 ISO 8601 消费者。
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
         else:

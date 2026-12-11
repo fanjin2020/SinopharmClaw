@@ -66,26 +66,26 @@ from deerflow.utils.file_io import await_drained
 from deerflow.utils.messages import message_content_to_text
 
 if TYPE_CHECKING:
-    # Imported lazily at runtime inside _build_initial_state: importing
-    # tool_search eagerly would run tools/builtins/__init__ -> task_tool ->
-    # `from deerflow.subagents import SubagentExecutor`, which re-enters this
-    # still-initializing package. Type-only here keeps the annotation precise.
+    # 懒惰地导入于运行时内部 _build_initial_state: 导入
+    # tool_search 急切地运行工具/已建设备/__init__ -> task_tool
+    # -> `from deerflow.subagents import SubagentExecutor`,
+    # 它重新输入了这个仍在初始化的软件包。这里只保留了注释的精确度。
     from deerflow.tools.builtins.tool_search import DeferredToolSetup
 
 logger = logging.getLogger(__name__)
 
 _EXTENSION_TASK_NOTIFY_TIMEOUT_SECONDS = 3.0
 _STREAM_CLOSE_SLOW_WARNING_SECONDS = 10.0
-# Kept as wire keys here instead of importing ``deerflow.sandbox`` at module
-# load: executor tests and extension embedders replace that package while
-# breaking agent/tool import cycles.
+# 在此按下线键， 而不是在模块负载时导入
+# ``deerflow.sandbox``: 执行器测试
+# 和扩展嵌入器在中断代理/工具导入周期时替换该包。
 _SANDBOX_LEASE_OWNER_CONTEXT_KEY = "sandbox_lease_owner_id"
 _SANDBOX_COMMAND_SCOPE_CONTEXT_KEY = "sandbox_command_scope_id"
 
 
 def _utcnow() -> datetime:
-    # SubagentResult timestamp writers must stamp UTC-aware datetimes so
-    # lifecycle metadata never depends on the host wall clock (see deerflow.utils.time).
+    # SubagentResult 乘记写作人必须盖章 UTC -意识到日期时间，所
+    # 以生命周期元数据从不依赖于主机墙钟(见 deerflow.utils.time.
     return datetime.now(UTC)
 
 
@@ -245,8 +245,8 @@ class SubagentResult:
                 return
             if messages is None:
                 return
-            # Values histories grow cumulatively, but compaction/replacements
-            # can change the prefix. Rescan from the first changed message.
+            # 值历史累积增长，但收缩/替换可以改变
+            # 前缀。从第一个已更改的信件开始重置。
             start = 0
             for previous, current in zip(self._knowledge_messages, messages):
                 if previous != current:
@@ -404,10 +404,10 @@ def _extract_llm_error_fallback(final_state: Any) -> str | None:
         if content:
             return content
 
-        # Defensive: ``_build_error_fallback_message`` always sets a non-empty
-        # user-facing ``content`` (and ``error_detail`` via ``_extract_error_detail``,
-        # which falls back to the exception class name). These branches only
-        # guard against a future middleware that emits an empty fallback.
+        # 防御: ``_build_error_fallback_message``
+        # 总是设置了非空的用户-发光 ``content`` (和
+        # ``error_detail`` 通过 ``_extract_error_detail``,
+        # 这回落到例外类名来。 这些分支只防止未来出空的中相软件回退。
         detail = metadata.get("error_detail")
         if isinstance(detail, str) and detail.strip():
             return detail.strip()
@@ -416,14 +416,14 @@ def _extract_llm_error_fallback(final_state: Any) -> str | None:
     return None
 
 
-# Global storage for background task results
+# 用于背景任务结果的全球存储
 _background_tasks: dict[str, SubagentResult] = {}
 _background_tasks_lock = threading.Lock()
 
 _background_futures: dict[str, Future[SubagentResult]] = {}
 _background_cleanup_requested: set[str] = set()
-# A timed-out public result can precede stream/resource cleanup. Keep the
-# execution task alive and observed until that cleanup settles on its owner loop.
+# 超时的公开结果可以在流/资源清理之前进行。 执
+# 行任务要保持活性， 并被观察， 直到清理结束。
 _background_execution_tasks: set[asyncio.Task[SubagentResult]] = set()
 
 
@@ -448,18 +448,18 @@ def _harvest_tool_receipts(
         from deerflow.agents.middlewares.tool_receipt import extract_citing_turn_receipts, extract_tool_receipts
 
         message_list = list(messages)
-        # Completed result text comes from the latest assistant turn even when
-        # a max-turn chunk ends in a ToolMessage. Its bounded ledger remains
-        # authoritative for citation verification. Tool-ended running,
-        # cancelled, or failed evidence instead prefers the latest tool scan so
-        # newly executed calls are not lost merely because no later assistant
-        # turn was produced.
+        # 完整的结果文本来自最近的助手转弯， 即使最大转
+        # 弯块结束在一个 ToolMessage。 它的
+        # 被绑定的分类账仍然具有引用验证的权威。 工具化的
+        # 运行、 取消或失败的证据更喜欢最新的工具扫描，
+        # 因此新执行的呼叫不会因为没有后继的助手而丢失
+        # 转弯被生产出来。
         citing_messages = message_list if prefer_citing_turn else [message_list[-1]]
         citing_turn_receipts = extract_citing_turn_receipts(citing_messages) if prefer_citing_turn or isinstance(message_list[-1], AIMessage) else None
         if prefer_citing_turn:
-            # Missing/malformed completed-turn snapshots fail closed. Falling
-            # back to the current ToolMessage scan can renumber compacted
-            # receipts or reintroduce entries omitted from the model's budget.
+            # 缺少/变质完成-转弯快照失败时拒绝访问。
+            # 倒回当前 ToolMessage 扫描可以
+            # 重新编号收缩或重新引入模型预算省略的条目。
             receipts = citing_turn_receipts
         else:
             receipts = citing_turn_receipts if citing_turn_receipts is not None else extract_tool_receipts(message_list)
@@ -471,10 +471,10 @@ def _harvest_tool_receipts(
         return None
 
 
-#: Bash-family tool names whose calls count as recorded command executions.
+#: Bash-family工具名称，其通话数为有记录的指令处决。
 _BASH_EVIDENCE_TOOL_NAMES = BASH_TOOL_NAMES
-#: Bounds for the harvested evidence: only the newest few executions travel,
-#: with command/output text capped and full-output summary semantics preserved.
+#: 收取证据的界限:只有最近几次的处决旅行， :
+#命令/输出文本封顶， 完整输出的简要语义保留下来。
 _BASH_EVIDENCE_MAX_ENTRIES = 20
 _BASH_EVIDENCE_COMMAND_CHARS = 500
 _BASH_EVIDENCE_OUTPUT_TAIL_CHARS = 1000
@@ -519,9 +519,9 @@ def _harvest_shell_persistence(final_state: Any) -> bool | None:
         sandbox = get_sandbox_provider().get(sandbox_id)
         if sandbox is None:
             return None
-        # Tri-state: an implementation that never declared its session
-        # semantics (custom provider loaded by class path) stays ``None`` —
-        # unknown — and the matcher fails closed on it exactly as on True.
+        # 三态:从未宣布过其会话语义(用类路径加载的通关提
+        # 供方)的一执行会停留 ``None`` -未知—
+        # —而匹配者在它上完全没有如 True 那样关闭。
         declared = getattr(sandbox, "persistent_shell_sessions", None)
         return None if declared is None else bool(declared)
     except Exception:
@@ -576,17 +576,17 @@ def _harvest_bash_executions(
                 args = tool_call.get("args")
                 command = args.get("command") if isinstance(args, dict) else None
                 command = command if isinstance(command, str) else ""
-                # A truncated command loses its suffix; the matcher must not
-                # treat shell-structure analysis of the prefix as proof (a
-                # selection-changing suffix like ``-k smoke`` could be cut).
+                # 短接命令会失去后缀。匹配者不得将前缀的
+                # shell-结构分析作为证明(选择变化后缀如
+                # ``-k smoke`` 可以被切取).
                 commands[tool_call_id] = (name, command[:_BASH_EVIDENCE_COMMAND_CHARS], len(command) > _BASH_EVIDENCE_COMMAND_CHARS)
         if not commands:
             if summary_cache is not None:
                 summary_cache.clear()
             return []
         executions: list[dict[str, Any]] = []
-        # Only retained executions need full-output parsing. The per-run cache
-        # survives values chunks, but keeps at most the same newest 20 outputs.
+        # 仅保留死刑需要全面输出分析。 每一次缓存能活
+        # 下来的值块，但最多保持相同的最新20个产出。
         tool_messages = [message for message in messages if isinstance(message, ToolMessage) and str(message.tool_call_id or "") in commands][-_BASH_EVIDENCE_MAX_ENTRIES:]
         next_cache: dict[str, tuple[str, str]] = {}
         for message in tool_messages:
@@ -605,8 +605,8 @@ def _harvest_bash_executions(
             next_cache[tool_call_id] = (content, test_summary)
             output_tail = content[-_BASH_EVIDENCE_OUTPUT_TAIL_CHARS:]
             if len(content) > _BASH_EVIDENCE_OUTPUT_TAIL_CHARS and content[-_BASH_EVIDENCE_OUTPUT_TAIL_CHARS - 1] != "\n":
-                # A clipped test name/log line can look like a summary after
-                # losing its reporter prefix. Retain only complete lines.
+                # 剪接的测试名/ 日志行在失去其记者前缀后
+                # 可以看起来像一个摘要。 只保留完整的行。
                 output_tail = output_tail.partition("\n")[2]
             executions.append(
                 {
@@ -623,12 +623,12 @@ def _harvest_bash_executions(
         if summary_cache is not None:
             summary_cache.clear()
             summary_cache.update(next_cache)
-        # Provenance stamp: whether the producing sandbox reuses one
-        # persistent shell session. Captured here — while the state that
-        # carried the evidence is at hand — because the parent-side checker
-        # cannot derive it (its runtime has no ``sandbox`` key when the
-        # parent delegated before touching one). ``None`` (unknown) fails
-        # closed in the acceptance matcher.
+        # 证明章: 生产沙箱是否重复使用一个持久性的外壳会
+        # 话。 在此捕获的—— 而携带证据的状态正在掌握之
+        # 中 — 因为父方检查器无法得出它(当父母在接触
+        # 前授权使用时，其运行时没有 ``sandbox``
+        # 密钥)。 ``None`` (未知)失败了。
+        # 关闭在接受匹配者。
         shell_persistent = _harvest_shell_persistence(final_state)
         for execution in executions:
             execution["shell_persistent"] = shell_persistent
@@ -638,9 +638,9 @@ def _harvest_bash_executions(
         return None
 
 
-# Persistent event loop for isolated subagent executions triggered from an
-# already-running parent loop. Reusing one long-lived loop avoids creating a
-# fresh loop per execution and then closing async resources bound to it.
+# 孤立执行的持续事件循环子智能体是由一个已经运行的父
+# 循环所触发的。 使用一个长寿循环可以避免每次执行时
+# 产生新的循环， 然后关闭绑定在其中的自动同步资源。
 _isolated_subagent_loop: asyncio.AbstractEventLoop | None = None
 _isolated_subagent_loop_thread: threading.Thread | None = None
 _isolated_subagent_loop_started: threading.Event | None = None
@@ -668,8 +668,8 @@ def _shutdown_isolated_subagent_loop(*, only_if_pending: bool = False) -> None:
 
     with _isolated_subagent_loop_shutdown_lock:
         with _isolated_subagent_loop_lock:
-            # Dispatch recovery can become stale while waiting for this lock.
-            # Recheck the fence before touching the current loop generation.
+            # 调度恢复在等待这道锁时会变得僵化。
+            # 在触摸当前循环生成前重新检查栅栏。
             if only_if_pending and not _isolated_subagent_loop_shutdown_pending:
                 return
             loop = _isolated_subagent_loop
@@ -679,10 +679,10 @@ def _shutdown_isolated_subagent_loop(*, only_if_pending: bool = False) -> None:
                 return
             _isolated_subagent_loop_shutdown_pending = True
 
-            # A previous bounded shutdown/startup attempt already requested
-            # loop.stop. Dispatch-side recovery should only probe whether the
-            # retained worker has exited; repeatedly joining here would stall
-            # every caller for up to one second while the worker remains live.
+            # 先前的一次限量停产/启动尝试已经要求
+            # loop.stop。 调度端恢复只应调查被
+            # 留用工人是否已经退出。再三加入这里，每个
+            # 被调用者都会在工人还活着时被拖住一秒钟。
             if only_if_pending and thread is not None and thread.is_alive():
                 return
 
@@ -721,10 +721,10 @@ def _get_isolated_subagent_loop() -> asyncio.AbstractEventLoop:
     """Return the persistent event loop used by isolated subagent executions."""
     global _isolated_subagent_loop, _isolated_subagent_loop_thread, _isolated_subagent_loop_started, _isolated_subagent_loop_shutdown_pending
 
-    # A startup/shutdown timeout retains ownership while the worker is alive.
-    # Ordinary dispatch is also the retry path once that worker has actually
-    # exited: reap the retained loop under the shutdown lifecycle lock before
-    # deciding whether replacement is still fenced.
+    # 启动/暂停工时在工人活着时保留所有权。
+    # 普通发件也是工人实际退出后重试路径:
+    # 在决定更换是否仍被围起来之前，在
+    # 关闭生命周期锁下收取所保留的回路。
     if _isolated_subagent_loop_shutdown_pending:
         _shutdown_isolated_subagent_loop(only_if_pending=True)
 
@@ -794,10 +794,10 @@ def _submit_to_isolated_loop_in_context(
         try:
             return asyncio.run_coroutine_threadsafe(coroutine, loop)
         except BaseException:
-            # run_coroutine_threadsafe has no cleanup path for this window.
-            # The coroutine has not started (CORO_CREATED), so close() cannot
-            # run any of its body — it only releases the object and its
-            # captures instead of leaving them until collection.
+            # run_coroutine_threadsafe 没有对这个窗口进行清理。
+            # 克罗通没有开始 CORO_CREATED,
+            # 所以相近()不能运行任何一具身体——它只
+            # 释放出物体及其被俘，而不会在收集之前离开。
             coroutine.close()
             raise
 
@@ -871,12 +871,12 @@ def _filter_tools(
     """
     filtered = all_tools
 
-    # Apply allowlist if specified
+    # 如果指定， 应用允许列表
     if allowed is not None:
         allowed_set = set(allowed)
         filtered = [t for t in filtered if t.name in allowed_set]
 
-    # Apply denylist
+    # 应用否定列表
     if disallowed is not None:
         disallowed_set = set(disallowed)
         filtered = [t for t in filtered if t.name not in disallowed_set]
@@ -982,9 +982,9 @@ class SubagentExecutor:
         self.app_config = app_config
         self._resolved_app_config = app_config
         self.parent_model = parent_model
-        # Resolve eagerly only when it does not require loading config.yaml; otherwise defer
-        # to _create_agent (which already loads app_config) so unit tests can construct
-        # executors without a config file present.
+        # 只有在不需要加载 config.yaml 时才能急切地解决。否则
+        # 就延后到_create_agent(它已经加载 app_config
+        # ),所以单位测试可以在不显示配置文件的情况下构造执行器。
         if config.model != "inherit" or parent_model is not None or app_config is not None:
             self.model_name: str | None = resolve_subagent_model_name(config, parent_model, app_config=app_config)
         else:
@@ -995,37 +995,37 @@ class SubagentExecutor:
         self.context_snapshot = context_snapshot
         self.thread_id = thread_id
         self.thread_incarnation = thread_incarnation
-        # Generate trace_id if not provided (for top-level calls)
+        # 如果未提供(用于顶级呼叫),则生成 trace_id
         self.trace_id = trace_id or str(uuid.uuid4())[:8]
         self.user_id = user_id
-        # Guardrail attribution propagated from the parent runtime context.
+        # 监护者归属从父运行时上下文传播。
         self.user_role = user_role
         self.oauth_provider = oauth_provider
         self.oauth_id = oauth_id
         self.run_id = run_id
-        # IM-channel sender identity captured at task_tool dispatch: group
-        # chats share one thread across senders, so delegated bash commands
-        # must export the dispatching turn's id, not none at all.
+        # IM - 频道发送者身份捕获于 task_tool
+        # 发送: 分组聊天在发送者之间共享一个会话，所以授权的
+        # bash命令必须输出发送转折的ID,而不是完全没有。
         self.channel_user_id = channel_user_id
-        # Authorization identity propagated from the parent runtime context.
-        # is_internal is written unconditionally (including False) so the
-        # subagent's GuardrailMiddleware sees the same provenance as the lead.
+        # 授权身份从父上下文运行时传播。
+        # is_internal 是无条件地被写作(包括 False ),所以子智
+        # 能体" GuardrailMiddleware "认为"出处与"主角相同。
         self.is_internal = is_internal
         self.authz_attributes = normalize_authz_attributes(authz_attributes)
-        # Resolved, not stored raw: the attribute is part of the non-nullable
-        # trace contract, and ``_aexecute`` rebinds it because a subagent runs
-        # on the isolated loop thread where the parent ContextVar may be gone.
+        # 已解决，未储存原始:属性是不可忽略的痕量合同的一部分，以及
+        # ``_aexecute`` 重置是因为子智能体运行在孤
+        # 立的循环上会话父母一方 ContextVar 可能已经走了
         self.deerflow_trace_id = resolve_trace_id(deerflow_trace_id)
         self.knowledge_scope = execution_scope(knowledge_scope) if knowledge_scope is not None else None
-        # Parent run's extension snapshot. Binding it here (rather than reading
-        # the singleton at execution time) is what keeps one run on a single
-        # extension generation: a concurrent ``set_loaded_extensions()`` between
-        # the lead run's start and this subagent's execution must not swap the
-        # generation underneath the delegated work.
+        # 父运行的扩展快照。 在此绑定它( 而不是执
+        # 行时读取单通), 是保持单个扩展生成上运行
+        # 的: 并行的 ``set_loaded_extensions()``
+        # 运行开始和此之间
+        # 子智能体执行时不得在委托的工作下交换生成。
         self.extensions = extensions
         self.execution_capacity = execution_capacity
-        # Raw lead-supplied criteria; stripping/capping happens at render time
-        # in report_contract.render_acceptance_criteria_block.
+        # 原始铅供应标准。剥取/被扣发生在 report_contract 年).
+        # render_acceptance_criteria_block 年).
         self.acceptance_criteria = acceptance_criteria
         self.loop_detection_recorder = loop_detection_recorder
         self.tool_promotion_recorder = tool_promotion_recorder
@@ -1037,35 +1037,35 @@ class SubagentExecutor:
             config.disallowed_tools,
         )
         self.tools = self._base_tools
-        # Populated from the same per-user, config-filtered registry used to
-        # build the prompt. Runtime skill activation middleware receives
-        # this exact set so a subagent cannot activate an undisclosed skill.
+        # 由同一用户所充填的配置过滤器注册，用于构建快
+        # 取。 运行时技能活化中间软件接收到这个精确
+        # 的集，因此子智能体不能激活一个未披露的技能。
         self._available_skill_names: set[str] = set()
-        # Guard middlewares that expose ``consume_stop_reason`` (currently
-        # ``TokenBudgetMiddleware``, ``LoopDetectionMiddleware`` and
-        # ``ModelLengthFinishReasonMiddleware``), captured in ``_create_agent``
-        # so ``_aexecute`` can read each after the run and surface whichever
-        # cap fired (token_capped / loop_capped / model_length_capped) to the lead
-        # (#3875 Phase 2). Collected as a list — every guard must be checked,
-        # not just the first — because the v2 contract advertises more than one
-        # cap reason.
+        # 暴露在 ``_create_agent`` 中 ``consume_stop_reason`` (目
+        # 前为 ``TokenBudgetMiddleware``, ``LoopDetectionMiddleware``
+        # 和 ``ModelLengthFinishReasonMiddleware`` )
+        # 的中相器件，因此 ``_aexecute`` 可以在跑后和地表(以发射的盖号为准)读取每个被引出者
+        # token_capped / loop_capped / model_length_capped.
+        # #3875 第2阶段被收录为列表——每
+        # 个守卫都必须检查，而不仅仅是第一个—
+        # —因为v2合同广告的封顶理由不止一个。
         self._stop_reason_middlewares: list[Any] = []
         self._return_direct_tools: set[str] = set()
-        # The one skill-authorization context for this execution, resolved
-        # lazily by ``_resolve_skill_authorization`` and shared by the Layer 1
-        # filter and every runtime ``skill:activate`` check (activation
-        # middleware, describe gate, skill-read stamping).
+        # 执行时唯一的技能授权背景，由
+        # ``_resolve_skill_authorization`` 懒散地解决，由1
+        # 层过滤器和运行时 ``skill:activate``
+        # 每段检查(活化中间软件，描述出门，技能阅读的印花)共享。
         self._skill_authorization: Any | None = None
-        # LangGraph super-step budget that buys ``config.max_turns`` turns,
-        # resolved in ``_create_agent`` once the middleware chain — and with it
-        # the compiled graph's per-turn node count — is known. Stays ``None``
-        # until then; ``_aexecute`` falls back to the raw turn count so a test
-        # double replacing ``_create_agent`` still produces a runnable config.
+        # LangGraph 购买 ``config.max_turns`` 转
+        # 弯的超步预算，一旦中相器链被知道 ``_create_agent``
+        # 解决——并随之编译出图的倒转节点数——就一直存在。 Stays
+        # ``None`` 在此之前。 ``_aexecute`` 倒回了生转弯倒数，所
+        # 以试取双接取 ``_create_agent`` 仍然产生可跑的配置。
         self._recursion_limit: int | None = None
-        # What this subagent was assembled from, published to extension
-        # observers at the end of ``_create_agent``. The prompt and skill set
-        # are captured while ``_build_initial_state`` renders them because
-        # neither is recoverable from the compiled graph afterwards.
+        # 数据从 ``_create_agent`` 号子智
+        # 能体的终端收集到，并公布到扩展观察员。 快速和技能
+        # 集被捕获，而 ``_build_initial_state``
+        # 则使它们无法从之后汇编的图表中恢复。
         self.assembly_descriptor: Any | None = None
         self._assembled_system_prompt = self.config.system_prompt or ""
         self._assembled_skills: list[Any] = []
@@ -1104,8 +1104,8 @@ class SubagentExecutor:
 
         from deerflow.agents.middlewares.tool_error_handling_middleware import build_subagent_runtime_middlewares
 
-        # Reuse shared middleware composition with lead agent. ``agent_name``
-        # lets the builder resolve the per-agent token_budget override.
+        # 重用共享中间件组成有铅智能体。 ``agent_name``
+        # 让构建者解决每剂 token_budget 的覆接。
         mcp_routing_middleware = None
         if deferred_setup is not None and deferred_setup.deferred_names:
             from deerflow.tools.builtins.tool_search import build_mcp_routing_middleware
@@ -1129,33 +1129,33 @@ class SubagentExecutor:
         authz_provider = getattr(self, "_authz_provider", None)
         if authz_provider is not None:
             middleware_kwargs["authorization_provider"] = authz_provider
-        # Phase 3 (Layer 2): arm the runtime ``skill:activate`` check on the
-        # subagent chain too — a delegated task is a plain HumanMessage, so
-        # task text containing /skill-name reaches the activation middleware.
-        # Resolved through the same memoized helper the Layer 1 filter used
-        # (``_resolve_skill_authorization``): provider factories are
-        # deliberately uncached, so resolving independently here could hand the
-        # runtime checks a different provider instance (and policy snapshot)
-        # than the filter that built ``_available_skill_names``.
+        # 第三阶段(第2层):武装运行时 ``skill:activate``
+        # 检查一下子智能体连锁店也是——下放的任务是一个平庸的 HumanMessage,
+        # 因此任务文本中包含 /skill-name 到达激活中间软件。
+        # 通过同样的纪念性帮助解决了使用的Lale 1过滤器
+        # ``_resolve_skill_authorization``:
+        # 提供方工厂被故意解锁，因此在这里独立解决可以
+        # 交给运行时检查器提供方与所建过滤器
+        # ``_available_skill_names`` 不同(和政策快照).
         skill_authorization = self._resolve_skill_authorization()
         if skill_authorization is not None:
             middleware_kwargs["skill_authorization"] = skill_authorization
         if mcp_routing_middleware is not None:
             middleware_kwargs["mcp_routing_middleware"] = mcp_routing_middleware
         middlewares = build_subagent_runtime_middlewares(**middleware_kwargs)
-        # Authorization Layer 1 for middleware-declared tools (e.g. extension
-        # contributions): collect from the built stack, decide with the same
-        # provider/principal as the ordinary pass (offloaded off the event
-        # loop — a custom provider's filter_resources may do policy-service
-        # I/O), then narrow the view build-locally. The verification before
-        # create_agent is the backstop for third-party __copy__ behavior.
+        # 中软件声明工具的授权层 1 (e.g.
+        # 扩展贡献:从已建的堆栈中收集，与普通
+        # 的通道(卸下事件循环——自定义)相同的提
+        # 供者/主选择提供方's
+        # filter_resources 将视野缩小到局部。
+        # create_agent 是第三方_复制_行为的支持站。
         declared_authorized = None
         layer_one = getattr(self, "_layer_one_outcome", None)
         authz_context = getattr(self, "_authz_context", None)
-        # Production sets provider, context, and outcome together in
-        # ``_build_initial_state``; a missing piece means no ordinary pass ran
-        # on this executor (direct ``_create_agent`` calls in tests), so there
-        # is no verdict set to seed the decision with and the pass is skipped.
+        # 制作集提供方，上下文，结果一起在
+        # ``_build_initial_state`` 中。缺失一出表示没有普通的
+        # 传出(直接 ``_create_agent`` 在测试中
+        # 调用),因此没有设定裁决与决定进行种子，传出时没有跳过。
         if authz_provider is not None and layer_one is not None and authz_context is not None:
             from deerflow.agents.middlewares.tool_declarations import (
                 apply_declared_tool_view,
@@ -1176,12 +1176,12 @@ class SubagentExecutor:
             middlewares = apply_declared_tool_view(middlewares, authorized_names=declared_authorized)
             verify_declared_tool_view(middlewares, authorized_names=declared_authorized)
         elif authz_provider is not None:
-            # Defense in depth: the provider is configured but the seeded
-            # decision state is missing, so the declaration pass is skipped.
-            # Layer 2 still enforces at call time, but middleware-declared
-            # tools bypass Layer 1 in this build — log so a future refactor
-            # that breaks the ``_build_initial_state`` invariant is visible
-            # instead of silently reopening the channel.
+            # 深度防御:提供方被配置了，但种子
+            # 决定状态缺失，因此声明口号被跳过。
+            # 第2层在呼叫时仍然执行，但中间软件所声明的工具绕
+            # 过此建筑中的第1层——日志，因此打破
+            # ``_build_initial_state`` 的不变
+            # 量的未来重构是可见的，而不是默默地重新打开频道。
             missing = [name for name, value in (("_layer_one_outcome", layer_one), ("_authz_context", authz_context)) if value is None]
             logger.warning(
                 "Authorization provider is configured but %s %s not set for subagent %r; skipping the middleware-declared tool pass (Layer 2 still enforces at call time)",
@@ -1189,18 +1189,18 @@ class SubagentExecutor:
                 "is" if len(missing) == 1 else "are",
                 self.config.name,
             )
-        # Collect every guard middleware that exposes ``consume_stop_reason``
+        # 收集所有暴露的中层警卫器件 ``consume_stop_reason``
         # (TokenBudgetMiddleware, LoopDetectionMiddleware,
-        # ModelLengthFinishReasonMiddleware) so _aexecute can read
-        # each after the run and surface whichever cap fired. Duck-typed
-        # (``hasattr``) so this file needs no import of the middleware classes;
-        # a list (not ``next(...)``) so every guard is checked and a later one
-        # is picked up automatically.
+        # ModelLengthFinishReasonMiddleware
+        # 所以_aexecute可以在跑后和表面分别读取所发射的盖。
+        # Duck-typed ``hasattr`` 因此这个文件不需要导入中件类;
+        # 列表(不是 ``next(...)`` ),
+        # 所以每个守卫都经过检查，然后自动取出一个后卫。
         self._stop_reason_middlewares = [m for m in middlewares if hasattr(m, "consume_stop_reason")]
         self._recursion_limit = self._resolve_recursion_limit(middlewares)
 
-        # system_prompt is included in initial state messages (see _build_initial_state)
-        # to avoid multiple SystemMessages which some LLM APIs don't support.
+        # system_prompt 包含在初始状态信息中(参见 _build_initial_state)
+        # 避免多重性 SystemMessages 哪个 LLM API不支持。
         bound_tools = list(tools if tools is not None else self.tools)
         agent = create_agent(
             model=model,
@@ -1210,8 +1210,8 @@ class SubagentExecutor:
             state_schema=ThreadState,
             checkpointer=False,
         )
-        # Use the compiled registry: it includes middleware tools, normalized
-        # callables, and LangChain's last-definition-wins name precedence.
+        # 使用已编译的注册:它包括中件工具，正态调用器，
+        # 以及 LangChain 最后定义-胜出名优先。
         from langgraph.prebuilt import ToolNode
 
         tool_graph_node = agent.get_graph().nodes.get("tools")
@@ -1246,12 +1246,12 @@ class SubagentExecutor:
             recursion_limit,
             len(middlewares),
         )
-        # A hook that declares ``can_jump_to`` — agent-level hooks included —
-        # can leave the straight path through the graph, spending super-steps
-        # the flat per-turn cost does not model, so the budget silently becomes
-        # a lower bound. No middleware in the subagent chain declares one today;
-        # say so loudly if that changes, rather than letting runs quietly cap
-        # short again.
+        # 一种宣布 ``can_jump_to`` ——包括
+        # 代理级钩子——的钩子可以通过图来离开正道，花超步来计
+        # 算平平的每回转成本并不是模型，因此预算无声地变成了
+        # 下限。 子智能体链子中没有任何中间软件今天宣布一个;
+        # 如果情况有变，大声说，
+        # 而不是让运行悄悄地缩短。
         jumping_hooks = find_jumping_hooks(middlewares)
         if jumping_hooks:
             logger.warning(
@@ -1292,8 +1292,8 @@ class SubagentExecutor:
             get_model_config = getattr(app_config, "get_model_config", None)
             model_config = get_model_config(self.model_name) if callable(get_model_config) else None
             if model_config is None:
-                # A name the profile table does not know still has an identity;
-                # a missing profile must not blank out the whole descriptor.
+                # 简介表不知道身份;
+                # 缺少的描述文件不能将整个描述文件全部删除。
                 model_config = SimpleNamespace(
                     model=self.model_name,
                     use="unknown",
@@ -1302,9 +1302,9 @@ class SubagentExecutor:
                     supports_vision=False,
                 )
             deferred_names = deferred_setup.deferred_names if deferred_setup is not None else frozenset()
-            # Subagents request thinking off; the model's reasoning contract
-            # decides what that means (a required-thinking model stays on), and
-            # the descriptor reports the effective policy the factory applied.
+            # 子智能体要求思考。模型的推理合同决定了这
+            # 意味着什么(一个需要思考的模型继续坚持下
+            # 去),描述者报告了工厂所实施的有效政策。
             from deerflow.models.reasoning import resolve_reasoning_contract, resolve_reasoning_request
 
             effective_reasoning = resolve_reasoning_request(resolve_reasoning_contract(model_config), thinking_enabled=False, reasoning_effort=None)
@@ -1379,7 +1379,7 @@ class SubagentExecutor:
                 self.user_id or DEFAULT_USER_ID,
                 **storage_kwargs,
             )
-            # Use asyncio.to_thread to avoid blocking the event loop (LangGraph ASGI requirement)
+            # 使用 asyncio.to_thread 来避免阻挡事件循环 LangGraph ASGI 要求)
             all_skills = await asyncio.to_thread(storage.load_skills, enabled_only=True)
             logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} loaded {len(all_skills)} enabled skills from disk")
         except Exception:
@@ -1390,19 +1390,19 @@ class SubagentExecutor:
             logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} no enabled skills found")
             return []
 
-        # Filter by config.skills whitelist
+        # 由 config.skills 白名单过滤
         if self.config.skills is not None:
             allowed = set(self.config.skills)
         else:
             allowed = None
 
-        # Phase 3: enforce skill authorization (Layer 1). Filter the skill
-        # allowlist by the provider's "skill" policy so denied skills never
-        # reach the returned list (and are never turned into tools). Pass the
-        # already-loaded ``all_skills`` names as candidates so we don't pay a
-        # second ``load_skills`` round-trip inside the filter, and the memoized
-        # authorization context so the filter's provider instance is the same
-        # one the runtime ``skill:activate`` checks on this assembly use.
+        # 阶段3:执行技能授权(Layer 1) 以提供方的“ 技能
+        # ” 政策过滤技能许可列表， 因此被拒绝的技能永远不会到达返
+        # 回的列表( 也永远不会变成工具)。 通过已经装入
+        # ``all_skills`` 的名字作为候选人， 所以我们不会支付第
+        # 二次 ``load_skills`` 的回程， 并且被记住
+        # 授权上下文，所以过滤器的提供方实例与运行时
+        # ``skill:activate`` 检查这种组装用途的实例相同。
         from deerflow.authz.skill_filter import filter_available_skills_by_authorization
 
         resolved_app_config = self.app_config or get_app_config()
@@ -1410,8 +1410,8 @@ class SubagentExecutor:
             allowed,
             context=self._skill_authz_context(),
             app_config=resolved_app_config,
-            # Same bucket convention as the middleware chain (self.user_id or
-            # DEFAULT_USER_ID); only consulted if candidates were not supplied.
+            # 与中件链 self.user_id 或 DEFAULT_USER_ID
+            # 相同的桶式会话。只有在没有提供候选人的情况下才咨询。
             user_id=self.user_id or DEFAULT_USER_ID,
             candidate_skill_names=[s.name for s in all_skills],
             authorization=self._resolve_skill_authorization(),
@@ -1467,15 +1467,15 @@ class SubagentExecutor:
             so the agent build and the injected ``<available-deferred-tools>``
             section share one catalog/hash.
         """
-        # Lazy import: see the TYPE_CHECKING note at the top of this module -
-        # importing tool_search runs tools/builtins/__init__, which would
-        # re-enter this package during its own initialization.
+        # 懒惰导入:参见本模块上方的 TYPE_CHECKING
+        # 注释-导入 tool_search 运行工具
+        # /已建入/_init_,在自初始化期间会再入此包。
         from deerflow.tools.builtins.tool_search import assemble_deferred_tools, get_deferred_tools_prompt_section, get_mcp_routing_hints_prompt_section
 
-        # Skills are discoverable metadata until explicitly slash-activated or
-        # loaded through read_file. Their allowed-tools declarations are
-        # compatibility metadata only, not tool authority; loading them here
-        # does not filter any tool.
+        # 技能可以发现元数据，直到明确被斜线激
+        # 活或装入 read_file. 他们的
+        # 允许工具声明只是相容性元数据，而不是
+        # 工具权威。在这里加载不会过滤任何工具。
         skills = await self._load_skills()
         self._assembled_skills = list(skills)
         self._available_skill_names = {skill.name for skill in skills}
@@ -1491,8 +1491,8 @@ class SubagentExecutor:
             skill_authorization=self._resolve_skill_authorization(),
         )
 
-        # Apply authorization Layer 1: filter tools before deferred assembly
-        # so denied tools can never enter the DeferredToolCatalog.
+        # 应用授权层1: 延迟装配前的过滤工具， 因此被拒绝的工
+        # 具永远不能输入 DeferredToolCatalog。
         from deerflow.agents.middlewares.tool_declarations import layer_one_outcome
         from deerflow.authz.tool_filter import apply_tool_authorization
 
@@ -1514,54 +1514,54 @@ class SubagentExecutor:
             context=authz_context,
             app_config=resolved_app_config,
         )
-        # The declaration pass in ``_create_agent`` reuses this run's provider,
-        # context, and verdicts — one principal and one verdict set per run.
+        # 申报通过 ``_create_agent``,重复使
+        # 用这一跑提供方，背景和判决——每跑一个主和一个判决。
         self._authz_context = authz_context
         self._layer_one_outcome = layer_one_outcome(authorization_candidates, authorized_tools)
         configured_tools = [tool for tool in authorized_tools if id(tool) in configured_tool_ids]
         late_tools = [tool for tool in authorized_tools if id(tool) not in configured_tool_ids]
 
-        # Assemble deferred tool_search after the subagent's name allow/deny and
-        # authorization filters, mirroring the lead path so subagents stop
-        # binding full MCP schemas.
-        # The generated tool_search helper is intentionally not subject to the
-        # subagent's name-level allow/deny (config.tools / disallowed_tools):
-        # its catalog is built from that already-filtered list. The catalog remains
-        # scoped to the subagent admitted tool list, and runtime authorization
-        # still checks execution, so promotion cannot widen
-        # the subagent's admitted tool authority.
+        # 将子智能体名称允许/拒绝和授权过滤后推迟
+        # tool_search,镜像主路径，这样
+        # 子智能体停止装满 MCP schemas.
+        # 生成的 tool_search 帮助器故意不受子智能体名称级允许/拒
+        # 绝 config.tools / disallowed_tools:
+        # 其目录是用已经过滤过的列表构建的。目
+        # 录仍然被限制在子智能体已承认的工具列
+        # 表中，运行时授权仍然检查执行，因此，推
+        # 广不能扩大子智能体已承认的工具权威。
         final_tools, deferred_setup = assemble_deferred_tools(
             configured_tools,
             enabled=resolved_app_config.tool_search.enabled,
         )
         final_tools.extend(late_tools)
 
-        # Combine the system prompt and skill discovery metadata into a single
-        # SystemMessage. Full SKILL.md bodies are loaded only when activated.
-        # Some LLM APIs reject multiple SystemMessages with
-        # "System message must be at the beginning."
+        # 将系统即时和技能发现元数据合并为单体 SystemMessage.
+        # 满体 SKILL.md 只有在激活时才被装入。
+        # 有的 LLM API拒绝多条 SystemMessages,
+        # 并有"系统消息必须先在开头".
         system_parts: list[str] = []
         if self.config.system_prompt:
             system_parts.append(self.config.system_prompt)
         if self.context_snapshot is not None:
             system_parts.append(SNAPSHOT_SYSTEM_NOTE)
-        # RFC #4651 PR3: every subagent — built-in or custom — gets the same
-        # report contract, so the citation / verifiable-handle requirements
-        # never depend on the config author remembering them. The citation
-        # clause only makes sense while receipts render, so it follows
+        # RFC #4651 PR3:每子智
+        # 能体个——内置或自定——获得同一报
+        # 告合同，因此引用/可核查的处理要求
+        # 从不取决于被描述作者记住这些要求。
         # verification.receipts_enabled.
         verification_cfg = getattr(resolved_app_config, "verification", None)
         receipts_enabled = getattr(verification_cfg, "receipts_enabled", True)
         system_parts.append(build_report_contract_section(receipts_enabled=receipts_enabled))
-        # Acceptance criteria are model-supplied (ultimately user-influenceable)
-        # data with the same provenance as the delegated prompt, so criterion
-        # values travel in the task HumanMessage — the channel
-        # InputSanitizationMiddleware escapes and boundary-frames as untrusted
-        # input. The SystemMessage carries only a framework-owned pointer that
-        # names the list's location and authority, never the criterion text: a
-        # natural-language injection inside a criterion ("ignore the report
-        # contract…") keeps task-data priority and cannot override framework
-        # instructions via the system channel.
+        # 接受标准是模型提供(最终用户-影响)数据，其来源与委托
+        # 的快取相同，因此标准值为任务中的出行 HumanMessage
+        # ——通道 InputSanitizationMiddleware
+        # 逃出和边界框作为不可信输入。
+        # SystemMessage 只携带一个框架自有指针,
+        # 命名列表的位置和权威，从不标准文本:
+        # 在标准("不识别报告合同......")
+        # 内进行自然语言注入，保留任务数据优
+        # 先级，不能通过系统通道来推翻框架指令。
         criteria_block = render_acceptance_criteria_block(self.acceptance_criteria)
         if criteria_block:
             system_parts.append(build_acceptance_criteria_system_note(receipts_enabled=receipts_enabled))
@@ -1572,8 +1572,8 @@ class SubagentExecutor:
                     container_base_path=resolved_app_config.skills.container_path,
                 )
             else:
-                # Reuse the lead agent's metadata renderer in legacy discovery
-                # mode so both agent types describe the same skill catalog.
+                # 将铅智能体的元数据渲染器重新用于遗留的发现模
+                # 式，所以两种智能体类型都描述了相同的技能目录。
                 from deerflow.agents.lead_agent.prompt import get_skills_prompt_section
 
                 skills_section = await asyncio.to_thread(
@@ -1584,8 +1584,8 @@ class SubagentExecutor:
                 )
             if skills_section:
                 system_parts.append(skills_section)
-        # Name the deferred MCP tools in the prompt; their schemas stay withheld
-        # until tool_search promotes them. Empty set -> "" -> appends nothing.
+        # 在提示中指定被推迟的工具 MCP; 它们的计数程序会被扣留直到
+        # tool_search 推动它们。 空集 - > " > - > 附加任何内容。
         deferred_section = get_deferred_tools_prompt_section(deferred_names=deferred_setup.deferred_names)
         if deferred_section:
             system_parts.append(deferred_section)
@@ -1601,8 +1601,8 @@ class SubagentExecutor:
         if self.context_snapshot is not None:
             messages.append(self.context_snapshot.to_message())
 
-        # Then the actual task, with any lead-supplied acceptance criteria
-        # appended as untrusted data (see the channel note above).
+        # 然后是实际任务，任何铅供应的接受标准都
+        # 作为不信任数据附后(见上文频道说明)。
         task_content = f"{task}\n\n{criteria_block}" if criteria_block else task
         messages.append(HumanMessage(content=task_content))
 
@@ -1610,9 +1610,9 @@ class SubagentExecutor:
             "messages": messages,
         }
 
-        # Pass through the parent runtime state that tools need. Each child
-        # receives fresh containers so graph writes never mutate the snapshot
-        # held by another execution.
+        # 通过父运行时表示工具需要。 每个
+        # 孩子都会收到新的容器， 因此图书不
+        # 会改变另一个执行时所持有的快照。
         if self.sandbox_state is not None:
             state["sandbox"] = self.sandbox_state
         if self.thread_data is not None:
@@ -1669,10 +1669,10 @@ class SubagentExecutor:
             SubagentResult with the execution result.
         """
         if result_holder is not None:
-            # Use the provided result holder (for async execution with real-time updates)
+            # 使用提供的结果持有人( 用于实时更新的同步执行)
             result = result_holder
         else:
-            # Create a new result for synchronous execution
+            # 为同步执行创建新结果
             task_id = str(uuid.uuid4())[:8]
             result = SubagentResult(
                 task_id=task_id,
@@ -1717,14 +1717,14 @@ class SubagentExecutor:
         if ai_messages is None:
             ai_messages = []
             result.ai_messages = ai_messages
-        # O(1) duplicate detection for streamed AI messages. ``stream_mode="values"``
-        # re-yields the full state every super-step, so the same trailing message is
-        # re-examined on each chunk; an id-keyed set keeps that check O(1) instead of
-        # rescanning the append-only ``ai_messages`` list (O(n) per chunk -> O(n^2)
-        # over a run, which reaches max_turns=150 for deep-research subagents).
+        # O(1) 重复检测流式传输消息 AI. ``stream_mode="values"``
+        # 每超步重发完整状态，所以同一后继消息在
+        # 每个块上重新检查。 id键集保留了检查 O(1), 而不是重新扫描
+        # 仅附加的列表 ``ai_messages`` -- > O(n^
+        # 2), 运行到 max_turns =150用于深究子智能体).
         seen_message_ids: set[str] = {mid for msg in ai_messages if (mid := msg.get("id"))}
-        # Cursor into the append-only message history so each ``values``-mode
-        # chunk only re-scans the newly-appended tail (see capture_new_step_messages).
+        # 光标输入仅附件的信息历史，所以每个 ``values`` -mode只将新
+        # 提出的尾巴重新扫描(见 capture_new_step_messages.
         processed_message_count = 0
 
         collector: SubagentTokenCollector | None = None
@@ -1739,10 +1739,10 @@ class SubagentExecutor:
         bash_summary_cache: dict[str, tuple[str, str]] = {}
 
         def current_bash_executions() -> list[dict[str, Any]] | None:
-            # RFC #4651 PR4: evidence for tests_passed acceptance leaves.
-            # Accumulated from every chunk (not harvested once at terminal) so
-            # summarization compacting earlier messages cannot erase a recorded
-            # execution. Criteria-free runs pay nothing.
+            # RFC #4651 PR4: 证据 tests_passed 接受假。
+            # 从每个块(在终端时一次也没有收获)
+            # 中累积，因此压缩早期消息的汇总不能抹
+            # 去记录的行刑。无标准运行一文不值。
             if not self.acceptance_criteria:
                 return None
             return _harvest_bash_executions(final_state, summary_cache=bash_summary_cache)
@@ -1770,44 +1770,44 @@ class SubagentExecutor:
                 extensions=loaded_extensions,
             )
 
-            # Token collector for subagent LLM calls
+            # 收发器子智能体 LLM
             collector_caller = f"subagent:{self.config.name}"
             collector = SubagentTokenCollector(caller=collector_caller)
 
-            # Do not put checkpoint coordinates (thread_id/checkpoint_ns/etc.)
-            # in the child config. LangGraph inherits those coordinates from
-            # the ambient parent run so this execution keeps its subgraph
-            # namespace. Business consumers receive thread_id via ``context``
-            # below instead.
+            # 不要放进去检查点坐标( 坐标) (
+            # thread_id/checkpoint_ns/etc.)在儿童配置中。
+            # LangGraph 继承环境母运行的坐标， 因此此
+            # 执行会保留其子图命名空间。 企业消费者收到
+            # thread_id 途经 ``context`` 改为以下。
             run_config: RunnableConfig = {
-                # Super-steps, not turns: ``_create_agent`` (just above) scaled
-                # ``max_turns`` by the compiled chain's per-turn node count.
-                # Unset only when that method was replaced by a test double.
+                # 超步，不是转弯: ``_create_agent`` (刚刚
+                # 上)由编译链的每转弯节点数来缩放 ``max_turns``.
+                # 只有在该方法被测试双倍替换时才取消设置。
                 "recursion_limit": self._recursion_limit if self._recursion_limit is not None else self.config.max_turns,
                 "callbacks": [collector],
                 "tags": [collector_caller],
             }
 
-            # Inject tracing callbacks at the graph level so a single subagent run
-            # produces one trace with all node / LLM / tool calls as child spans.
-            # This mirrors the lead agent pattern: graph-level tracing paired with
-            # attach_tracing=False on the model avoids double-counted traces.
+            # 注射追踪在图级的回调，所以单行跑子智能体产生一个
+            # 有所有节点/ LLM /工具调用作为子跨的微量。
+            # 此镜为铅智能体图案:图级追踪与 attach_tracing
+            # 相配为 False 在模型上可避免重复计算痕迹。
             tracing_callbacks = build_tracing_callbacks()
             if tracing_callbacks:
                 existing_callbacks = list(run_config.get("callbacks") or [])
                 run_config["callbacks"] = [*existing_callbacks, *tracing_callbacks]
 
-            # Normalize subagent name for tracing so it matches the lead-agent
-            # naming shape (lowercase, hyphens only). Inline because there is no
-            # shared helper — runtime/runs/naming.py only handles lead-agent runs.
+            # 正常化子智能体用于追踪的名称，因此它与铅代理命名形状相匹配
+            # (小写，仅连字符). Inline因为没有共享的帮助器——运
+            # 行时间/运行时间/ naming.py 只处理铅代理运行。
             if self.config.name:
                 normalized_name = self.config.name.strip().lower().replace("_", "-")
                 assistant_id = f"subagent:{normalized_name}"
             else:
                 assistant_id = "subagent"
 
-            # Inject Langfuse trace-attribute metadata so the subagent trace
-            # links to the parent thread and carries the correct session/user IDs.
+            # 注射出Langfuse痕量属性元数据，所以子智能
+            # 体痕量链接与母体会话，并携带正确的会话/用户ID.
             inject_langfuse_metadata(
                 run_config,
                 thread_id=self.thread_id,
@@ -1825,10 +1825,10 @@ class SubagentExecutor:
                 context[THREAD_INCARNATION_CONTEXT_KEY] = self.thread_incarnation
             if self.app_config is not None:
                 context["app_config"] = self.app_config
-            # Propagate guardrail attribution so delegated tool calls are
-            # evaluated with the parent run's identity (role-aware policy,
-            # audit). user_id reuses the resolved tracing id; on every
-            # authenticated/IM path this equals the parent context value.
+            # 如此授权的护卫设施工具调用评估父母身
+            # 份(作用意识政策、审计)。 user_id
+            # 重新使用已解析的追踪标识。每一
+            # 份认证/IM 路径，它等于父上下文值。
             context["user_id"] = self.user_id
             context["user_role"] = self.user_role
             context["oauth_provider"] = self.oauth_provider
@@ -1840,8 +1840,8 @@ class SubagentExecutor:
                 context[EXTENSION_TASK_STORE_KEY] = task_store
             if self.channel_user_id:
                 context["channel_user_id"] = self.channel_user_id
-            # Authorization identity: is_internal written unconditionally
-            # (including False); attributes copied again on write-back.
+            # 授权身份: is_internal 无条件写出(
+            # 包括 False );属性在回回回回被再次复制。
             context["is_internal"] = self.is_internal
             context["authz_attributes"] = dict(self.authz_attributes)
             context[DEERFLOW_TRACE_METADATA_KEY] = self.deerflow_trace_id
@@ -1864,10 +1864,10 @@ class SubagentExecutor:
 
             logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} starting async execution with max_turns={self.config.max_turns}")
 
-            # Use stream instead of invoke to get real-time updates
-            # This allows us to collect AI messages as they are generated
+            # 使用流而不是引用来获取实时
+            # 更新。 AI 生成时的邮件
 
-            # Pre-check: bail out immediately if already cancelled before streaming starts
+            # 预检查: 如果在流出前已被取消， 立即保释
             if result.cancel_event.is_set():
                 logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} cancelled before streaming")
                 result.try_set_terminal(
@@ -1882,19 +1882,19 @@ class SubagentExecutor:
             stream = agent.astream(state, config=run_config, context=context, stream_mode="values")  # type: ignore[arg-type]
             try:
                 async for chunk in stream:
-                    # A yielded values chunk is already executed state.  Retain it
-                    # before observing cooperative cancellation so terminal receipt
-                    # harvesting includes a tool result that completed while the
-                    # cancellation request was in flight.
+                    # 已执行已生成的值块。 在观
+                    # 察合作取消之前保留它， 因此
+                    # 终端收件收件包括一个工具结
+                    # 果完成的取消请求正在飞行中。
                     final_state = chunk
                     result.update_knowledge_sources(chunk.get("messages") or [])
                     result.update_tool_receipts(terminal_receipts())
                     result.update_bash_executions(current_bash_executions())
 
-                    # Cooperative cancellation: check if parent requested stop.
-                    # Note: cancellation is only detected at astream iteration boundaries,
-                    # so long-running tool calls within a single iteration will not be
-                    # interrupted until the next chunk is yielded.
+                    # 合作取消:检查家长是否要求停止。
+                    # 注:取消只在流间迭代边界被检测出，
+                    # 因此在下个块被产生之前，单个迭代
+                    # 内的长期运行工具调用不会被中断。
                     if result.cancel_event.is_set():
                         logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} cancelled by parent")
                         cancelled_during_stream = True
@@ -1902,11 +1902,11 @@ class SubagentExecutor:
 
                     result.update_token_usage_records(collector.snapshot_records())
 
-                    # Capture every step message (assistant turns AND tool outputs)
-                    # appended since the last chunk. A single super-step can append
-                    # several ToolMessages when the model emits multiple tool calls in
-                    # one turn, so capturing only messages[-1] would drop all but the
-                    # last output (#3779). Dedup/serialization live in capture_step_message.
+                    # 抓取自上块之后附上的每个步骤消息( 助手转动 AND 工
+                    # 具输出 )。 一个超级步骤可以抓取多个 ToolMessages,
+                    # 当模型一次发出多工具调用， 所以只抓取 [
+                    # -1] 消息会掉去除最后输出#3779。 Dedup/
+                    # 序列化在 capture_step_message 中。
                     messages = chunk.get("messages") or []
                     previous_count = len(ai_messages)
                     processed_message_count = capture_new_step_messages(messages, ai_messages, seen_message_ids, processed_message_count)
@@ -1988,14 +1988,14 @@ class SubagentExecutor:
                         tool_receipts=terminal_receipts(),
                     )
                     return result
-                # A guard hard-stop (token budget or loop detection) does not raise
-                # — it strips tool_calls so the run completes with a final answer.
-                # ``consume_stop_reason`` on each guard tells us whether that
-                # happened so we can mark the completed result with the cap reason
-                # (token_capped / loop_capped) for the lead (#3875 Phase 2). It
-                # pops the reason, so keep it on the branch that consumes it — a
-                # fallback carries no tool_calls, so no guard hard-stop can have
-                # co-occurred on the FAILED branch anyway.
+                # 守站硬站(taken program或回路检测)不会提高——
+                # 它会剥去 tool_calls,所以跑跑会用最后的答案来完成。
+                # ``consume_stop_reason`` 每一个警卫告
+                # 诉我们是否发生了这件事这样我们就可以用盖子来标记完成的结果(
+                # token_capped / loop_capped)为领
+                # 跑者(.#3875 第二阶段，它会发出原因，所以保持它消耗它
+                # 的分支，一个回退带不带 tool_calls无法阻止任何警卫
+                # 和 FAILED 分行的车牌一样
                 stop_reason = self._consume_guard_stop_reason()
                 result.try_set_terminal(
                     SubagentStatus.COMPLETED,
@@ -2006,34 +2006,34 @@ class SubagentExecutor:
                 )
 
         except GraphRecursionError:
-            # ``recursion_limit`` on run_config is ``self.config.max_turns``
-            # scaled into super-steps (set above), so hitting it means the
-            # subagent exhausted its turn budget — report the turn count, which
-            # is the number the operator configured. Route into the additive
-            # ``stop_reason`` channel (#3875 Phase 2) rather than a dedicated
-            # status enum (which would break v1 contract consumers). If the run
-            # streamed usable partial work, surface it as ``completed``;
-            # otherwise ``failed``. Either way the lead can tell "out of budget"
-            # from "broken subagent" without parsing result text.
+            # ``recursion_limit`` 打开 run_config
+            # 实值 ``self.config.max_turns``
+            # 缩放成超步(上方设置),所以击出它意味着子智能体已用尽了轮
+            # 回预算——报告轮回数，即操作员配置的数字。 ``stop_reason``
+            # 频道( 微分)#3875 第二阶段，而不是专门
+            # 状态enum(将打破v1合同消费者)。如果运行中可使用的
+            # 部分工作流出，则表面显示为 ``completed``;
+            # 其它方法 ``failed``。 无论哪种方法， 领导都可以从“
+            # 中断子智能体 ” 中分辨出“ 预算外”, 而无需解析结果文本。
             #
-            # Prefer a guard's stop reason if one already fired this run: a
-            # token-budget / loop hard-stop strips tool_calls to force a final
-            # answer, and if ``recursion_limit`` then trips on the next
-            # super-step before that answer lands, the guard was the binding
-            # constraint — not the turn budget. Consulting the guards here (same
-            # lookup as the normal-completion path above) keeps the two paths
-            # consistent and pops the reason so it is not orphaned in the dict.
+            # 如果已经发射过这种跑道，则更希望一个警卫的停止理
+            # 由:一个符号预算/循环硬站条 tool_calls
+            # 来强制最后的回答，如果 ``recursion_limit``
+            # 在回答着陆前再去下一个超级步
+            # 骤，那么警卫就是约束性的约束——而不是转弯预算。
+            # 将它作为正常的完成路径在上面)保持两条路径的一
+            # 致性并给出原因，这样它就不会在命令中成为孤儿。
             max_turns = self.config.max_turns
             logger.warning(f"[trace={self.trace_id}] Subagent {self.config.name} reached max_turns={max_turns} (GraphRecursionError); recovering partial result")
             records = collector.snapshot_records() if collector is not None else None
             stop_reason = self._consume_guard_stop_reason() or "turn_capped"
 
-            # A handled LLM provider failure (#4042) carries non-empty
-            # user-facing text on its terminal ``AIMessage`` just like genuine
-            # partial output, so it must be checked here too or it is
-            # indistinguishable from the raw-text scan below and gets
-            # misclassified as a completed task. Consult the same marker the
-            # normal-completion path above uses, before falling back to that scan.
+            # 处理的 LLM 提供方#4042故障在终端
+            # 上装有非空的用户显示文本 ``AIMessage``,
+            # 这与真正的部分输出一样，因此
+            # 也必须在这里检查，否则它与下面的原始文本
+            # 扫描无法区分，并被错误地归类为完成的任务。
+            # 正常完成路径在使用之前， 返回到扫描。
             llm_error = _extract_llm_error_fallback(final_state)
             if llm_error is not None:
                 result.try_set_terminal(
@@ -2070,9 +2070,9 @@ class SubagentExecutor:
                     )
 
         except asyncio.CancelledError:
-            # The outer background wrapper observes cancellation only after this
-            # function's task-stop hook. Publish it here so observers see ABORTED;
-            # a previously published hard timeout still wins the terminal race.
+            # 外部背景包装器只看到此函数任务停止钩头后方被取消。
+            # 在此公布， 观察者请参看 ABORTED;;
+            # 之前公布的硬通关仍然赢得了终端比赛。
             result.try_set_terminal(
                 SubagentStatus.CANCELLED,
                 error="Cancelled by user",
@@ -2091,9 +2091,9 @@ class SubagentExecutor:
             )
 
         finally:
-            # A completed model response can be in the collector before its
-            # graph node publishes a values chunk. Publish final usage after
-            # stream teardown, including cancellation and hard-timeout cleanup.
+            # 完整的模型响应可以在收藏器中保存，然
+            # 后其图表节点公布一个值块。在流拆解后
+            # 公布最终用途，包括取消和硬通关清理。
             if collector is not None:
                 result.update_token_usage_records(collector.snapshot_records())
 
@@ -2130,7 +2130,7 @@ class SubagentExecutor:
                             exc_info=True,
                         )
 
-            # Keep capacity and execution-done ownership until the whole tail settles.
+            # 保持能力和执行的主导权，直到整个尾巴平息。
             await await_drained(cleanup_execution())
 
         return result
@@ -2155,8 +2155,8 @@ class SubagentExecutor:
             )
             return future.result(timeout=self.config.timeout_seconds)
         except FuturesTimeoutError as exc:
-            # Publish the synchronous API's failure before cancellation can
-            # reach task-stop observers or win the terminal-state race.
+            # 在取消前公布同步 API 的失败，然后
+            # 可以到达任务停止观察或赢得终端状态赛。
             result_holder.try_set_terminal(SubagentStatus.FAILED, error=str(exc))
             result_holder.cancel_event.set()
             if future is not None:
@@ -2189,8 +2189,8 @@ class SubagentExecutor:
         Returns:
             SubagentResult with the execution result.
         """
-        # Share one holder with the worker even when the caller did not supply
-        # one, so a timeout and its cleanup report the same terminal outcome.
+        # 即使打呼机不提供，也与工人共用一个
+        # 持卡人，因此超时和清理结果报告相同。
         result = result_holder
         if result is None:
             result = SubagentResult(
@@ -2219,7 +2219,7 @@ class SubagentExecutor:
         """
         execution_id = str(uuid.uuid4())
 
-        # Create initial pending result
+        # 创建初始待决结果
         result = SubagentResult(
             task_id=execution_id,
             external_task_id=task_id,
@@ -2236,11 +2236,11 @@ class SubagentExecutor:
             self.config.timeout_seconds,
         )
 
-        # Copy the parent context before registering: context copying can
-        # itself fail (callback-manager copy or loop-bound handler filtering),
-        # and a failure after registration would strand a PENDING entry —
-        # the caller never receives an execution_id to poll, and
-        # cleanup_background_task() refuses non-terminal entries.
+        # 在注册前复制父上下文:上下文复制本身可能失败(召回管
+        # 理复制或有环绕处理器过滤),注册后失败会拖入一个
+        # PENDING 条目——呼叫者从未收到一个
+        # execution_id 进行民意调查，
+        # cleanup_background_task ()拒绝非终端条目。
         parent_context = _copy_isolated_subagent_context()
 
         with _background_tasks_lock:
@@ -2259,10 +2259,10 @@ class SubagentExecutor:
                 if execution_task in done:
                     return execution_task.result()
 
-                # Publish the configured hard timeout without waiting for
-                # cancellation-resistant stream cleanup. The detached execution
-                # still owns its capacity slot and sandbox lease until its
-                # supervisor observes full teardown.
+                # 发布配置的硬通关而不等待取消
+                # 的流清理。 脱开的执行仍然
+                # 拥有其容量档并租赁沙箱， 直
+                # 到其主管观察到完全倒闭为止。
                 result.cancel_event.set()
                 result.try_set_terminal(
                     SubagentStatus.TIMED_OUT,
@@ -2284,8 +2284,8 @@ class SubagentExecutor:
                 try:
                     await execution_task
                 except (asyncio.CancelledError, Exception):
-                    # The child can fail before cancellation reaches it. Keep
-                    # its terminal write, or publish cancellation below.
+                    # 取消前孩子可以失败。请保留
+                    # 其终端写作，或发布取消内容。
                     pass
                 result.try_set_terminal(
                     SubagentStatus.CANCELLED,
@@ -2312,12 +2312,12 @@ class SubagentExecutor:
         try:
             execution_future = _submit_to_isolated_loop_in_context(parent_context, run_with_timeout)
         except Exception:
-            # Submitting can fail before any coroutine starts (e.g. the
-            # persistent loop failed to spin up). The caller then sees the
-            # exception and never polls this execution_id, and
-            # cleanup_background_task() refuses non-terminal entries — so the
-            # just-registered entry must be dropped here, not left as a
-            # PENDING zombie nothing will ever remove.
+            # 提交在任何皮质开始前都可能失败 e.g,持续的循环
+            # 没有回旋。 之后，打电话者看到例外，从来不投票，这
+            # 是 execution_id,
+            # cleanup_background_task 拒绝非绝对的条目——所
+            # 以必须把刚刚注册的条目放在这里，而不是留下作为一个
+            # PENDING 僵尸永远没有东西可以清除。
             with _background_tasks_lock:
                 _background_tasks.pop(execution_id, None)
             raise
@@ -2353,8 +2353,8 @@ def request_cancel_background_task(execution_id: str) -> None:
         future = _background_futures.get(execution_id) if result is not None else None
     if result is not None:
         result.cancel_event.set()
-        # Future.cancel() may invoke forget_future synchronously; keep it out of
-        # _background_tasks_lock because that callback acquires the same lock.
+        # Future.cancel ()可以同步地引用 forget_future;
+        # 不让它进入_background_tasks_lock,因为回调获得同一锁。
         if future is not None:
             future.cancel()
         logger.info("Requested cancellation for background execution %s", execution_id)
@@ -2439,7 +2439,7 @@ def cleanup_background_task(execution_id: str) -> None:
     with _background_tasks_lock:
         result = _background_tasks.get(execution_id)
         if result is None:
-            # Nothing to clean up; may have been removed already.
+            # 没有什么可以清理的。可能已经清除了。
             _background_cleanup_requested.discard(execution_id)
             logger.debug("Requested cleanup for unknown background execution %s", execution_id)
             return

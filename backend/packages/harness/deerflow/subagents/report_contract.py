@@ -29,9 +29,9 @@ Both are pure functions over the single-owner citation format in
 
 from __future__ import annotations
 
-#: Bounds for model-supplied acceptance criteria before they enter a subagent
-#: prompt. Criteria are model-supplied (ultimately user-influenceable) data, so
-#: hygiene is twofold: neutralize framework/injection tags, then cap size.
+#: 模型提供接受标准在输入一个子智能体前的边界: 即时。
+#标准是模型提供( 最终用户影响) 数据， 因此: 卫
+#生是双重的: 中和框架/ 注射标记， 然后是上限大小。
 MAX_ACCEPTANCE_CRITERIA = 20
 MAX_CRITERION_CHARS = 500
 
@@ -60,11 +60,11 @@ def build_report_contract_section(*, receipts_enabled: bool = True) -> str:
         "",
     ]
     if receipts_enabled:
-        # Lazy import: the executor package is imported in cycles with
-        # ``deerflow.agents``; resolving the citation format at call time keeps
-        # module init order-independent (same pattern as the receipt harvest).
-        # The fallback literals only serve contexts where that module is not
-        # importable at all (e.g. cycle-breaking test doubles).
+        # 懒惰导入:执行器包以 ``deerflow.agents``
+        # 为周期导入。在呼叫时解开引用格式，
+        # 会将模块按顺序独立保存(模式与收件收件相同).
+        # 回退字仅用于该模块完全无法导入的
+        # 背景 e.g. 循环破解测试双倍。
         try:
             from deerflow.agents.middlewares.tool_receipt import format_citation, receipt_id
 
@@ -121,9 +121,9 @@ def normalize_acceptance_criteria(acceptance_criteria: list[str] | None) -> list
     """
     if not acceptance_criteria:
         return []
-    # Lazy import: the executor package is imported in cycles with
-    # ``deerflow.agents``; resolving the sanitizer at call time keeps module
-    # init order-independent (same pattern as build_report_contract_section).
+    # 懒惰导入:执行器包以 ``deerflow.agents`` 为周
+    # 期导入。在呼叫时解析出分泌器使模块保持了它的顺序独立(模式与
+    # build_report_contract_section 相同).
     from deerflow.agents.middlewares.input_sanitization_middleware import neutralize_untrusted_tags
 
     criteria: list[str] = []
@@ -132,9 +132,9 @@ def normalize_acceptance_criteria(acceptance_criteria: list[str] | None) -> list
             continue
         cleaned = criterion.strip()[:MAX_CRITERION_CHARS].strip()
         if cleaned:
-            # Expansion can move the cap into an otherwise allowed tag name
-            # (e.g. <systematic> -> <system). Neutralize that final prefix too;
-            # recapping its escaped form cannot expose another literal tag.
+            # 扩展可以将盖移动到允许的标签名 e.g. < systematic
+            # > - > < system'。 中和该最后前缀;
+            # 重新打开它逃出的形式无法暴露另一个字面标记。
             cleaned = neutralize_untrusted_tags(cleaned)[:MAX_CRITERION_CHARS].strip()
             criteria.append(neutralize_untrusted_tags(cleaned)[:MAX_CRITERION_CHARS].strip())
         if len(criteria) >= MAX_ACCEPTANCE_CRITERIA:

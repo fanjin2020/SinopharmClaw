@@ -164,14 +164,14 @@ def test_subagent_model_physical_uses_the_innermost_core_coalescer():
     assert offenders == []
 
 
-#: The single documented middleware allowed inner of TOOL_RAW.
+#: 单个有文件记载的中间软件允许内置 TOOL_RAW.
 #:
-#: ClarificationMiddleware must stay last — it short-circuits the tool loop with
-#: Command(goto=END) — and it only intercepts ask_clarification, never
-#: transforming the result of a tool that actually executes. So TOOL_RAW still
-#: sees raw results. This carve-out is named explicitly rather than the
-#: assertion being loosened: any OTHER middleware appearing here is a real
-#: regression, and adding to this set must be a deliberate, argued change.
+#: ClarificationMiddleware 必须最后保持——它
+#短路工具循环与:command(goto= END )——它只截取
+#ask_clarification,永远不:改变实际执行的工具的结果。所
+#以 TOOL_RAW 仍然:看到原始结果。这个例外被明确命名，而不是:
+#被松动的断言: 这里出现的任何一个 OTHER 中间软件都是真实的。
+#:回归，在此套中添加必须是一种有意的，有争论的改变。
 _TOOL_RAW_CARVE_OUT = {"ClarificationMiddleware"}
 
 
@@ -288,10 +288,10 @@ def test_declaring_extension_middleware_keeps_ordering_through_narrowing():
     narrowed = view[index]
     assert narrowed is not wrapper
     assert [tool.name for tool in narrowed.tools] == ["decl_kept"]
-    assert _index_of_probe(view, "declaring") == index  # position preserved
-    assert narrowed.name == wrapper.name  # graph identity preserved
-    assert narrowed.source == wrapper.source  # provenance identity preserved
-    assert_ordering(view, {})  # the invariants still hold on the narrowed view
-    # The caller-owned wrapper and the contributor's inner are untouched.
+    assert _index_of_probe(view, "declaring") == index  # 保留位置
+    assert narrowed.name == wrapper.name  # 保存图形身份
+    assert narrowed.source == wrapper.source  # 原生身份得到保留
+    assert_ordering(view, {})  # 内在的不动者仍然坚持着收听者拥有
+    # 的包装和贡献者的内在没有被触及。
     assert [tool.name for tool in wrapper.tools] == ["decl_kept", "decl_denied"]
     assert [tool.name for tool in wrapper.inner.tools] == ["decl_kept", "decl_denied"]

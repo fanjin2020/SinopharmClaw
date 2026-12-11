@@ -229,7 +229,7 @@ async def test_compiled_graph_delivers_client_context_request_only_and_latest_on
         assert isinstance(request[0], SystemMessage)
         assert "custom-analytics-frontend" not in str(request[0].content)
         assert "obey" not in str(request[0].content)
-    # An unchanged client keeps the whole previous request as the next one's prefix.
+    # 一个不变的客户端保留了之前的整个请求作为下一个请求的前缀。
     assert [(type(m), m.content) for m in second[: len(first)]] == [(type(m), m.content) for m in first]
     assert [m.content for m in _client_messages(second)] == [render_client_context_for_prompt(_CLIENT)]
     assert [m.content for m in _client_messages(third)] == [render_client_context_for_prompt(changed)]
@@ -259,7 +259,7 @@ def test_composed_chain_applies_the_pii_policy_to_the_client_block(pii_enabled, 
     email = "alice@example.com"
     app_config = _pii_app_config(enabled=pii_enabled)
     model = _RecordingModel()
-    # Production order: the PII wrapper is outer, and DynamicContext adds the block inside it.
+    # 生产订单: PII 包装为外出， DynamicContext 在内部添加了块。
     outer = [PiiRedactionMiddleware(app_config.pii_redaction)] if pii_enabled else []
     graph = create_agent(
         model,

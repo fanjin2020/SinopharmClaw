@@ -34,8 +34,8 @@ class ThreadMetaRepository(ThreadMetaStore):
         for key in ("created_at", "updated_at"):
             val = d.get(key)
             if isinstance(val, datetime):
-                # SQLite drops tzinfo despite ``DateTime(timezone=True)``;
-                # ``coerce_iso`` normalizes naive values as UTC so the wire format always carries tz.
+                # SQLite 滴出tzinfo尽管 ``DateTime(timezone=True)``;
+                # ``coerce_iso`` 将天真值正常化为 UTC,因此线条格式总是带有tz.
                 d[key] = coerce_iso(val)
         return d
 
@@ -49,8 +49,8 @@ class ThreadMetaRepository(ThreadMetaStore):
         metadata: dict | None = None,
         project_id: str | None = None,
     ) -> dict:
-        # Auto-resolve user_id from contextvar when AUTO; explicit None
-        # creates an orphan row (used by migration scripts).
+        # 自动解 user_id 从上下文var AUTO;明
+        # 文 None )中生成一行孤行(被迁移脚本所使用).
         resolved_user_id = resolve_user_id(user_id, method_name="ThreadMetaRepository.create")
         now = datetime.now(UTC)
         async with self._sf() as session:
@@ -60,12 +60,12 @@ class ThreadMetaRepository(ThreadMetaStore):
                 from deerflow.persistence.projects import ProjectNotAssignableError
                 from deerflow.persistence.projects.model import ProjectRow
 
-                # Lock the project row (FOR UPDATE on Postgres; the clause
-                # renders nothing on SQLite) so a concurrent
-                # ProjectRepository.delete — which holds the same lock across
-                # its membership-clear and DELETE — either commits first (this
-                # read then finds no row) or waits for this transaction.
-                # RFC v2 §14.14: no dangling ``threads_meta.project_id``.
+                # 将Postgres上的项目行 FOR UPDATE;
+                # 该条款使任何内容都无法同时 SQLite,因
+                # 此 ProjectRepository.delete
+                # ——在会员资格上保持同一锁并 DELETE —
+                # —要么首先作出承诺(本读后无行),要么等待事务。
+                # RFC v2 第14.14:无被夹克 ``threads_meta.project_id``.
                 locked = await session.scalar(
                     select(ProjectRow.id)
                     .where(
@@ -124,17 +124,17 @@ class ThreadMetaRepository(ThreadMetaStore):
 
         async with self._sf() as session:
             if session.get_bind().dialect.name == "sqlite":
-                # Read-then-write transaction: take the write lock up front
-                # (create() precedent) so a concurrent writer cannot
-                # interleave between the project check and the UPDATE.
+                # 读取-write事务: 将写入前置(
+                # 创建()先例), 因此同时写作者不能在
+                # 项目检查和 UPDATE 之间互出。
                 await session.execute(text("BEGIN IMMEDIATE"))
             if project_id is not None:
-                # Lock the project row (FOR UPDATE on Postgres; the clause
-                # renders nothing on SQLite) so a concurrent
-                # ProjectRepository.delete — which holds the same lock across
-                # its membership-clear and DELETE — either commits first (this
-                # read then finds no row) or waits for this transaction.
-                # RFC v2 §14.14: no dangling ``threads_meta.project_id``.
+                # 将Postgres上的项目行 FOR UPDATE;
+                # 该条款使任何内容都无法同时 SQLite,因
+                # 此 ProjectRepository.delete
+                # ——在会员资格上保持同一锁并 DELETE —
+                # —要么首先作出承诺(本读后无行),要么等待事务。
+                # RFC v2 第14.14:无被夹克 ``threads_meta.project_id``.
                 locked = await session.scalar(
                     select(ProjectRow.id)
                     .where(
@@ -152,8 +152,8 @@ class ThreadMetaRepository(ThreadMetaStore):
                 .where(ThreadMetaRow.thread_id == thread_id)
                 .values(
                     project_id=project_id,
-                    # Explicit self-assignment: satisfies the column so the
-                    # ``onupdate`` hook does not bump recency (pin precedent, G5).
+                    # 明确自我指派:满足列，所以 ``onupdate``
+                    # 钩子不会突然出现(前例， G5.
                     updated_at=ThreadMetaRow.__table__.c.updated_at,
                 )
             )
@@ -174,7 +174,7 @@ class ThreadMetaRepository(ThreadMetaStore):
             row = await session.get(ThreadMetaRow, thread_id)
             if row is None:
                 return None
-            # Enforce owner filter unless explicitly bypassed (user_id=None).
+            # 强制所有者过滤器，除非明确绕行 user_id = None。
             if resolved_user_id is not None and row.user_id != resolved_user_id:
                 return None
             return self._row_to_dict(row)
@@ -249,15 +249,15 @@ class ThreadMetaRepository(ThreadMetaStore):
                 except (ValueError, TypeError) as exc:
                     logger.warning("Skipping metadata filter key %s: %s", ascii(key), exc)
             if applied == 0:
-                # Comma-separated plain string (no list repr / nested
-                # quoting) so the 400 detail surfaced by the Gateway is
-                # easy for clients to read. Sorted for determinism.
+                # 逗号分隔平原字符串( 无列表 repr /
+                # 被嵌入引用) 因此网关显示的400个细
+                # 节对客户端来说很容易读取。 排序为决定性。
                 rejected_keys = ", ".join(sorted(str(k) for k in metadata))
                 raise InvalidMetadataFilterError(f"All metadata filter keys were rejected as unsafe: {rejected_keys}")
 
         if archived is not None:
-            # CASE handles missing/JSON-null keys and non-boolean legacy values
-            # identically on SQLite and Postgres, including for the active view.
+            # CASE 处理缺失/ JSON - null keys和同于
+            # SQLite 和Postgres上的非布尔后遗值，包括用于活视图。
             archive_flag = case((json_match(ThreadMetaRow.metadata_json, THREAD_ARCHIVED_METADATA_KEY, True), 1), else_=0)
             stmt = stmt.where(archive_flag == int(archived))
         if not isinstance(project_id, _ProjectFilterUnset):
@@ -274,7 +274,7 @@ class ThreadMetaRepository(ThreadMetaStore):
     async def _check_ownership(self, session: AsyncSession, thread_id: str, resolved_user_id: str | None) -> bool:
         """Return True if the row exists and is owned (or filter bypassed)."""
         if resolved_user_id is None:
-            return True  # explicit bypass
+            return True  # 明确绕行
         row = await session.get(ThreadMetaRow, thread_id)
         return row is not None and row.user_id == resolved_user_id
 
@@ -341,10 +341,10 @@ class ThreadMetaRepository(ThreadMetaStore):
         resolved_user_id = resolve_user_id(user_id, method_name="ThreadMetaRepository.update_metadata")
         async with self._sf() as session:
             if session.get_bind().dialect.name == "sqlite":
-                # A deferred SQLite transaction does not reserve the writer
-                # until the UPDATE, which is too late for a read-modify-write
-                # merge. BEGIN IMMEDIATE serializes writers before the read,
-                # including writers in other processes using the same file.
+                # 被推迟的 SQLite 事务直到 UPDATE 才
+                # 保留出写作机，对于读取-修改-写作合并来说已经太迟了。
+                # BEGIN IMMEDIATE 在被读取前将写
+                # 作机序列化，包括使用同一份文件的其他过程中的写作机。
                 await session.execute(text("BEGIN IMMEDIATE"))
                 row = await session.get(ThreadMetaRow, thread_id)
             else:
@@ -360,10 +360,10 @@ class ThreadMetaRepository(ThreadMetaStore):
             if touch:
                 row.updated_at = datetime.now(UTC)
             else:
-                # ``updated_at`` has an ``onupdate`` hook that fires on any row
-                # UPDATE unless the column has an explicit SET value. Mark the
-                # current value dirty so SQLAlchemy emits it in SET, skips the
-                # hook, and preserves recency ordering.
+                # ``updated_at`` 有一个 ``onupdate``
+                # 钩子，它可以在任意一行 UPDATE 上起火，
+                # 除非柱子有明确值 SET. 标记当前值的脏故 SQLAlchemy
+                # 发音为 SET,跳过钩子，并保留了重任命令。
                 flag_modified(row, "updated_at")
             await session.commit()
 

@@ -7,7 +7,7 @@ import {
 import type { RetrievalSource } from "@/core/citations/sources";
 import { useI18n } from "@/core/i18n/hooks";
 
-/** Local evidence is readable even when the provider returned no public URL. */
+/** 即使当提供方号未公开归还 URL 时，当地证据也是可以读取的。 */
 export function KnowledgeCitation({ source }: { source: RetrievalSource }) {
   return (
     <HoverCard closeDelay={0} openDelay={0}>

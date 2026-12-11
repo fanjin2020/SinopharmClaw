@@ -164,7 +164,7 @@ Swap the existing `SummarizationMiddleware()` instantiation in `_build_middlewar
 **History helper change**: extend `_get_event_store_messages` in `backend/app/gateway/routers/threads.py` to surface `category="middleware"` rows as pseudo-messages, e.g.:
 
 ```python
-# In the per-event loop, after the existing message branch:
+# 在每件事件循环中， 在现有信件分支之后 :
 if evt.get("category") == "middleware" and evt.get("event_type") == "middleware:summarize":
     meta = evt.get("metadata") or {}
     messages.append({

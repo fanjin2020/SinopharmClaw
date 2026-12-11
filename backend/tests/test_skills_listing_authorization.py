@@ -28,7 +28,7 @@ from deerflow.config.sandbox_config import SandboxConfig
 from deerflow.skills import Skill
 from deerflow.skills.types import SkillCategory
 
-# ── Helpers ────────────────────────────────────────────────────────────
+# 帮助者
 
 
 def _user(**overrides):
@@ -84,9 +84,9 @@ def _make_skills_app(app_config: AppConfig) -> FastAPI:
 
 
 def _stub_storage(monkeypatch, storage: _FakeStorage) -> None:
-    # list_skills resolves the candidate universe through user-scoped storage
-    # (a plain module-level call, not a FastAPI dependency); pin it so tests
-    # control the catalog without touching the filesystem.
+    # list_skills 通过用户扫描存储(一个平版模块
+    # 级的调用，而不是一个 FastAPI 依赖性)解决了候
+    # 选宇宙。将它打入所以测试可以控制目录而不触碰文件系统。
     monkeypatch.setattr("app.gateway.routers.skills._get_user_skill_storage", lambda config: storage)
 
 
@@ -138,7 +138,7 @@ def _stub_user(monkeypatch, user) -> None:
     )
 
 
-# ── list_skills tests ──────────────────────────────────────────────────
+# ── list_skills 测试
 
 
 def test_list_skills_disabled_returns_all(monkeypatch):
@@ -375,7 +375,7 @@ def test_list_skills_requests_skill_resource_type(monkeypatch):
     ]
 
 
-# ── list_custom_skills / get_skill: the remaining visibility surfaces ──
+# ── list_custom_skills / get_skill: 其余能见度表面 {}
 
 
 def test_list_custom_skills_rbac_filters_by_deny(monkeypatch):
@@ -425,9 +425,9 @@ def test_get_skill_denied_is_indistinguishable_from_missing(monkeypatch):
 
     assert denied.status_code == 404
     assert missing.status_code == 404
-    # The detail echoes the caller-supplied name through the standard
-    # not-found template — byte-identical to a genuine miss of that name,
-    # so the response carries no extra information.
+    # 细节通过标准未找到的模板——
+    # 字节与真正错过该名的同名词相呼
+    # 应，因此回复中没有附加信息。
     assert denied.json()["detail"] == "Skill 'web-research' not found"
     assert missing.json()["detail"] == "Skill 'does-not-exist' not found"
     assert allowed.status_code == 200

@@ -87,11 +87,11 @@ def build_resource_graph(snapshot: dict[str, Any]) -> tuple[dict[str, Any], list
     return graph, findings
 
 
-# Trailing sentence punctuation a resource path can legitimately be followed
-# by in prose (".", "?", "!") but that is never part of a package-relative
+# 将句子戳出一条资源路径，在道词(""""""""""""!"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+# """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 # path. "." in particular is also a valid path character, so it must only be
-# stripped from the very end — e.g. "references/setup.md." -> "references/setup.md"
-# while "references/config.yaml" keeps its extension.
+# 被剥去的，从最后... e.g。“参考/setup.md“ ->“参考/
+# ”setup.md",而 " 参考/config.yaml" 继续延长。
 _TRAILING_SENTENCE_PUNCTUATION = ".?!"
 
 
@@ -115,57 +115,57 @@ def _quoted_title_end(content: str, terminator: int) -> int:
 
 def _extract_references(content: str) -> set[str]:
     refs: set[str] = set()
-    # Markdown link syntax fixes the fragment semantics: the text after '#'
-    # in a link target is ALWAYS a URL fragment, never part of the filename
-    # — a link to a file literally named "faq.md#pricing" would have to
-    # percent-encode it. So links always strip the fragment, and their full
-    # construct is blanked out of the residual text: the code-span and
-    # bare-path passes below are literal-path contexts where '#' may be
-    # part of a real filename, and they must never see link-internal text.
-    # Trailing sentence punctuation is still stripped here (#5739).
+    # 马克下链接语法将碎片语义修饰:链接目标中"#"后文本
+    # 为 ALWAYS a URL,从不包含文件名的片段
+    # ——一个与一个字面名称为" faq.md #定价"的
+    # 文件的链接，必须用百分率编码。所以链接总是将片段剥
+    # 去，其完整的构造从剩余文本中空白出:代码-span和
+    # 光通路下方是字面-通路上下文，其中"#"可能是真
+    # 实文件名的一部分，它们绝不能看到链接-内部文本。
+    # 拖曳的句子被扣在这里#5739.
     #
-    # The link scan is opener-driven instead of a regex: `finditer` over
-    # `!?\\[[^\\]]*]\\(([^)\\s]+)(?:\\s+"[^"]*")?\\)` re-scans the same target
-    # run from every candidate opener, which is quadratic on content dense in
-    # "](" closers whose run never completes (#5714: "[a](" + "x]([" * 16_000
-    # + "b y)" took 11 s). The scan below reproduces `finditer` exactly — the
-    # regex engine's own start-position scan — while skipping provably
-    # match-less regions whole, so each character is visited a constant number
-    # of times and the scan stays linear:
-    # - `[^\\]]*` cannot cross "]", so the only viable "]" for an opener is
-    #   the first one after it; no backtracking can rescue a failed "](".
-    # - Every opener sharing that first "]" fails the target run identically,
-    #   so a failed run is skipped whole instead of retried inside; only
-    #   openers past the last "]" before the terminator may still match and
-    #   are retried individually.
+    # 链接扫描采用开口驱动，而不是正则扫描: `finditer` 重扫描 `!?\\[[^\\]]*]\\(([^)\\s]+)(?:\\s+"[^"]*")?\\)`
+    # 从每个候选开口器中重复扫描出相同的目标，在内容密集度上为"(")"(""""
+    # """)的更近处，其跑道永远不完成("#5714"):"[a](")"+"(")"("*""")""""""""""""
+    # """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+    # + "b y"取了11 s.. 以下扫描完全复制了
+    # `finditer` ——regex引擎自己
+    # 的起动位置扫描——同时跳过可证明不匹配的区域整
+    # 体，因此每个字符都经常被访问，扫描保持线性:.
+    # - `[^\\]]*` 不能横跨"],所以开口者唯一可
+    #   行的""是后一。没有回溯追踪可以营救失败的"()".
+    # - 每个打开者共享第一个"]"失败的目标运行完
+    #   全相同，因此一个失败的运行被跳出整个而不是
+    #   在内部重新试。只有打开者通过最后一个"]",
+    #   最后结束者可能仍然匹配，并且单独重新试。
     length = len(content)
     spans: list[tuple[int, int]] = []
     position = 0
     while True:
-        # A match can only start at "[" (or at the "!" of "!["): this is the
-        # regex engine's start-position scan, one candidate at a time.
+        # 相配只能从"["(或"!"的"!")开始:这是
+        # regex引擎的起动位置扫描，一次一个候选人。
         opener = content.find("[", position)
         if opener < 0:
             break
         start = opener - 1 if opener > 0 and content[opener - 1] == "!" else opener
         closer = content.find("]", opener + 1)
         if closer < 0:
-            # No "]" anywhere later: no opener at/after this one can match.
+            # 以后任何地方都不许"":此一款的开口者，此一款的开口者，此一款相配也。
             break
         if closer + 1 >= length or content[closer + 1] != "(":
-            # Every "[" in [opener, closer) shares this same first "]" and
-            # fails the "(" check identically: skip them all. This keeps the
-            # scan linear on opener-dense input ("[" * n + "]" * n).
+            # 区间 [opener, closer) 内的每个 “[
+            # ” 都会先遇到同一个 “]”，并同样无法通过 “(” 检
+            # 查。一起跳过这些字符，可在线性时间内处理大量连续括号。
             position = closer + 1
             continue
-        # The target is a maximal run of non-")"/non-whitespace characters.
+        # 目标为"非-" /non-whitespace 字符的最大跑道。
         target = closer + 2
         terminator = target
         while terminator < length and content[terminator] != ")" and not content[terminator].isspace():
             terminator += 1
         if terminator == target:
-            # "[]()" / "[]( x)": the target needs at least one character;
-            # every "[" in [opener, closer) fails the same way.
+            # "[] ()" /"[] (x)":目标至少需要一个字符。 2.
+            # 每一个"["在[开口，更近]中，都以同样的方式失败。
             position = target
             continue
         if terminator < length and content[terminator] == ")":
@@ -173,22 +173,22 @@ def _extract_references(content: str) -> set[str]:
         else:
             end = _quoted_title_end(content, terminator)
             if end < 0:
-                # Failed target run. Openers up to the last "]" before the
-                # terminator share this same failure (their target run ends
-                # at the same terminator with the same title verdict), but an
-                # opener after that "]" may still match — its target run
-                # starts past the terminator — so only the provably failing
-                # prefix is skipped.
+                # 失败的目标运行。 终止者共享此失败之前的最
+                # 后一个“ ] (其目标运行结束于同一终止者，
+                # 标题裁决相同), 但结束于“ ]” 之
+                # 后的打开者可能仍然匹配 —— 它的目标运行
+                # 开始于终止者之后， 因此只有可证明的失败。
+                # 前缀被跳过。
                 position = content.rfind("]", closer, terminator) + 1
                 continue
         refs.add(content[target:terminator].split("#", 1)[0].rstrip(_TRAILING_SENTENCE_PUNCTUATION))
         spans.append((start, end))
         position = end
-    # Blank matched spans by position, not by text: `str.replace` blanks an
-    # unrelated later occurrence of the same text once spans can overlap
-    # consumed text, and it re-scans the whole residual per match (O(n*m) in
-    # link count). Spans are non-overlapping and ordered, so a single pass
-    # over them blanks each exactly once.
+    # 空白匹配的跨度按位置，而不是文本: `str.replace`
+    # 空白同一文本一旦跨出， 就会与所消耗的文
+    # 本相重叠， 它会重新扫描每对匹配的全部剩余值( 链接中
+    # 为 O( n* m ) )。 Spans 不重叠，
+    # 并且命令， 所以一次通过它们， 一次就完全空白一次。
     parts: list[str] = []
     cursor = 0
     for span_start, span_end in spans:
@@ -222,15 +222,15 @@ def _resolve_reference(
             return None
         if "#" in ref:
             pre_hash, fragment = ref.split("#", 1)
-            # A '..' segment in the post-'#' text must never participate in
-            # normalization: it would collapse the hash-bearing segment and
-            # retarget the edge ("faq.md#/../other.md" must resolve to
-            # faq.md). Any other fragment gets its chance first: the whole
-            # token may name a real package file — '#' is legal in file AND
-            # directory names ("references/C#.md", "references/C#/readme.md"),
-            # from nested sources too ("../C#.md"). Only when the
-            # canonicalized whole token matches no file does the suffix
-            # become a section fragment and get stripped.
+            # 后'#'文本中的'.'部分绝不必须参与正常化:它会
+            # 崩溃散列部分并重定向边缘(" faq.md #
+            # /../other.md "必须决心去 faq.md.
+            # ) 任何其他部分首先获得机会:整个符号可能
+            # 命名一个真正的包文件——'#'是合法文件 AND.
+            # 目录名称 ("引用/C#.md","引用/C
+            # # /readme.md "),来自巢来源(.
+            # /C #.md)"). 只有当被封条化的整
+            # 个符号匹配无文件时后缀才会成为被剥去的片段。
             if "/.." in f"/{fragment}" or fragment.startswith(".."):
                 ref = pre_hash
             elif files is not None and posixpath.normpath((base / ref).as_posix()) in files:

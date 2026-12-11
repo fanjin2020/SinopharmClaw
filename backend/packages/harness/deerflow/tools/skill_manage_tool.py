@@ -66,8 +66,8 @@ class _SkillLock:
         try:
             await asyncio.wrap_future(waiter)
         except BaseException:
-            # cancel() fails only once release has handed us the lock: pass it
-            # on, or the callers queued behind us would wait forever.
+            # 取消( ) 只有在释放时才失败。 发送锁:
+            # 传递它， 否则排在我们后面的呼叫者会永远等待。
             if not waiter.cancel():
                 self._release()
             raise
@@ -81,19 +81,19 @@ class _SkillLock:
                 raise RuntimeError("release unlocked skill lock")
             while self._waiters:
                 waiter, loop = self._waiters.popleft()
-                # Claiming the future makes a racing cancellation a no-op, so
-                # the lock is either handed over here or skipped to the next.
+                # 声称未来使得赛车取消是禁赛，所以锁要
+                # 么在这里被移交，要么跳到下一场比赛。
                 if not loop.is_closed() and waiter.set_running_or_notify_cancel():
                     break
             else:
                 self._locked = False
                 return
-        # Outside the state lock: the result callback schedules the waiter's
-        # wakeup on its own loop.
+        # 州锁外:结果回叫日程
+        # 安排服务员自环上醒。
         waiter.set_result(None)
 
 
-# Lock granularity: (user_id, skill_name) to avoid cross-user blocking.
+# 锁颗粒性: user_id, skill_name 为避免交叉用户阻塞。
 _skill_locks: WeakValueDictionary[tuple[str, str], _SkillLock] = WeakValueDictionary()
 _skill_locks_guard = threading.Lock()
 
@@ -129,8 +129,8 @@ def _history_record(*, action: str, file_path: str, prev_content: str | None, ne
 
 
 async def _scan_or_raise(content: str, *, executable: bool, location: str, static_findings: list[StaticFinding] | None = None) -> dict[str, Any]:
-    # In-graph: the graph root already attached tracing (see the INVARIANT in
-    # agents/lead_agent/agent.py), so the scan model must not attach it again.
+    # 印地:已附图根追踪(见 INVARIANT 在剂/
+    # lead_agent / agent.py 中),因此扫描模型不得再附。
     result = await scan_skill_content(content, executable=executable, location=location, static_findings=static_findings or [], attach_tracing=False)
     if result.decision == "block":
         raise ValueError(f"Security scan blocked the write: {result.reason}")
@@ -165,8 +165,8 @@ async def _scan_static_candidate_or_raise(name: str, updates: dict[str, str], sk
             for relative_path, content in updates.items():
                 target = skill_dir / relative_path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                # Match the bytes skill storage publishes, including on Windows.
-                # Default text mode would rewrite LF before the scanner reads it.
+                # 匹配字节技能存储发布，包括Windows上。
+                # 默认文本模式会在扫描仪读取前重写 LF.
                 target.write_text(content, encoding="utf-8", newline="")
             return enforce_static_scan(skill_dir, skill_name=name)
 
@@ -205,9 +205,9 @@ async def _settle_skill_mutation(user_id: str, name: str, persist: Callable[[], 
         try:
             await _to_thread(publish_skills_cache_reset, user_id=user_id)
         except SkillCacheResetPublishError as exc:
-            # Logged here because a cancelled run never sees the raise below.
+            # 此处登录是因为取消运行后， 从未看到下面的加价。
             logger.error("Custom skill %r changed, but the shared skills cache reset could not be published", name, exc_info=True)
-            # The change is durable; say so, or the model reads a failed write and retries it.
+            # 变化是持久的。说吧，或者模型读取一个失败的写法并重试。
             raise SkillCacheResetPublishError(f"The change to custom skill '{name}' was applied, but other Gateway processes were not notified and may keep serving the previous skill list: {exc}") from exc
 
     await await_drained(_tail())
@@ -238,8 +238,8 @@ async def _skill_manage_impl(
     user_id = resolve_runtime_user_id(runtime)
     lock = _get_lock(user_id, name)
     thread_id = _get_thread_id(runtime)
-    # The lookup resolves the app config (a config.yaml stat on every call)
-    # and, on a cold cache, the project root: blocking filesystem IO.
+    # 取出查询解决了app配置(a config.yaml stat on
+    # every call),并在冷缓存上解决了工程根:屏蔽文件系统 IO.
     skill_storage = await _to_thread(get_or_new_user_skill_storage, user_id)
 
     async with lock:
@@ -310,14 +310,14 @@ async def _skill_manage_impl(
             from deerflow.skills.mutations.guard import read_optional_text
 
             prev_content = await _to_thread(read_optional_text, skill_storage, target)
-            # Executable content is whatever the shared package-file rule classifies
-            # as code: a file under the top-level ``scripts/`` directory, a code-suffix
-            # file anywhere in the package, or an extensionless file that starts with
-            # a shebang. Classify with that shared rule instead of re-deriving it; a
-            # substring test here also caught static support files such as
-            # references/scripts/overview.md and templates/my-scripts/setup.md, while
-            # the ``scripts/``-member rule alone would downgrade runnable files such as
-            # references/scripts/helper.py or assets/my-scripts/tool.js to static.
+            # 可执行内容是共享包文件规则归类为代码的任意内容:
+            # 上层目录下的文件 ``scripts/``,包中任
+            # 何地方的代码后缀文件，或以 shebang 为起
+            # 始的无扩展文件。用共享规则进行分类，而不是重新构建
+            # 它。这里的子字符串测试也捕获了静态支持文件，例如
+            # 参考/标注/ overview.md 和模板/我的标注/ setup.md,
+            # 而仅 ``scripts/`` -member规则就将把可操作文件，如参考
+            # /标注/ helper.py 或资产/我的标注/ tool.js 降为静态。
             executable = is_code_file(path, content[:8].encode("utf-8", "surrogatepass"))
             static_findings = await _scan_static_candidate_or_raise(name, {path: content}, skill_storage)
             scan = await _scan_or_raise(content, executable=executable, location=f"{name}/{path}", static_findings=static_findings)
@@ -343,9 +343,9 @@ async def _skill_manage_impl(
             return f"Removed '{path}' from custom skill '{name}'."
 
         if await _to_thread(skill_storage.public_skill_exists, name):
-            # public_skill_exists covers both built-in (PUBLIC) and legacy (LEGACY)
-            # skills; the UserScopedSkillStorage override distinguishes them in
-            # ensure_custom_skill_is_editable with category-specific messages.
+            # public_skill_exists 既包括内置 PUBLIC,也包括后遗
+            # LEGACY 技能。 UserScopedSkillStorage 的覆写在
+            # ensure_custom_skill_is_editable 中用特定类别的信息来区分。
             raise ValueError(f"'{name}' is a read-only skill (built-in or legacy shared). To customise it, create your own version with the same name.")
         raise ValueError(f"Unsupported action '{action}'.")
 

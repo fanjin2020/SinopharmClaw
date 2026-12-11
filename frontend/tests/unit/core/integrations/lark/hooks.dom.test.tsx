@@ -58,10 +58,10 @@ afterEach(() => {
 
 describe("useInstallLarkIntegration", () => {
   it("writes the mutation status through cacheLarkMutationStatus", async () => {
-    // Regression guard: the install mutation must cancel stale in-flight
-    // reads (i.e. go through cacheLarkMutationStatus) instead of a bare
-    // setQueryData, so version-skewed unprobed responses cannot clobber the
-    // authoritative runtime fields.
+    // 后退后卫:安装突变必须取消在飞行中被 stale i.e.
+    // go through cacheLarkMutationStatus
+    // 而不是一个赤裸 setQueryData,
+    // 因此版本被扭曲的无被铺设的响应无法打乱权威运行时字段。
     mockedInstall.mockResolvedValueOnce({
       success: true,
       installed_skills: ["lark-doc"],

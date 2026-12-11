@@ -61,9 +61,9 @@ def test_blob_ref_validates_digest_shape():
     with pytest.raises(ValidationError):
         BlobRef(sha256="not-a-digest", size=1, kind="tool-output")
     with pytest.raises(ValidationError):
-        BlobRef(sha256="z" * 64, size=1, kind="tool-output")  # right length, not hex
+        BlobRef(sha256="z" * 64, size=1, kind="tool-output")  # 右长， 不是六进制
     with pytest.raises(ValidationError):
-        BlobRef(sha256="a" * 63, size=1, kind="tool-output")  # too short
+        BlobRef(sha256="a" * 63, size=1, kind="tool-output")  # 内容过短
     ref = BlobRef(sha256=hashlib.sha256(b"x").hexdigest(), size=1, kind="tool-output")
     assert ref.sha256 == hashlib.sha256(b"x").hexdigest()
 
@@ -85,7 +85,7 @@ def test_blob_ref_matches_detects_corruption():
 
 
 # ---------------------------------------------------------------------------
-# local_fs backend semantics
+# local_fs 后端语义
 # ---------------------------------------------------------------------------
 
 
@@ -162,8 +162,8 @@ def test_get_missing_blob_raises_not_found(store: LocalFsBlobStore):
 def test_get_detects_size_mismatch(store: LocalFsBlobStore):
     data = b"intact"
     ref = store.put_bytes(data, kind="tool-output")
-    # Corrupt the stored bytes behind the store's back with a DIFFERENT length:
-    # this is the truncation / partial-write failure mode.
+    # 将存储在店后部的字节的长度 DIFFERENT 腐蚀:
+    # 这是截取 / 部分写入失败模式。
     data_path = next((store._root / "tool-output").rglob(ref.sha256))
     data_path.write_bytes(b"tampered")
     with pytest.raises(BlobReadError, match="size mismatch"):
@@ -188,7 +188,7 @@ def test_delete_is_idempotent(store: LocalFsBlobStore):
     ref = store.put_bytes(b"doomed", kind="tool-output")
     store.delete(ref)
     assert store.exists(ref) is False
-    store.delete(ref)  # absent blob: not an error
+    store.delete(ref)  # 不存在 blob: 不是错误
     with pytest.raises(BlobNotFoundError):
         store.get_bytes(ref)
 
@@ -334,7 +334,7 @@ def test_content_allocation_failure_still_fails_put(store: LocalFsBlobStore, mon
 
 
 # ---------------------------------------------------------------------------
-# Factory + config wiring
+# 工厂+配置线条
 # ---------------------------------------------------------------------------
 
 
@@ -366,7 +366,7 @@ def test_enabled_factory_resolves_folder_backend(tmp_path: Path):
     reset_blob_store()
     store = get_blob_store_if_enabled()
     assert isinstance(store, LocalFsBlobStore)
-    # Singleton: a second call returns the same instance.
+    # 单通:二通呼回同例。
     assert get_blob_store() is store
 
 

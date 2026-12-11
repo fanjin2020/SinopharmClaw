@@ -44,8 +44,8 @@ type RenewTask = Pick<
 >;
 
 /**
- * Build the resume body from the dialog state: a removed cap is sent as
- * `null`, a changed value as the new value, an untouched cap not at all.
+ * 从对话框状态构建恢复正文:一个已删除的封顶以 `null`
+ * 发送，一个已更改的值作为新值，一个根本没有被更改的封顶。
  */
 export function renewalFromForm(
   task: Pick<ScheduledTask, "max_runs" | "end_at">,
@@ -81,10 +81,10 @@ export function renewalFromForm(
 }
 
 /**
- * "Extend the safety cap": raise or remove the run limit and/or move or
- * remove the end time, then resume, in one request. Removing the last cap of
- * a chat-created task that runs more often than hourly is not offered (the
- * server enforces the same rule).
+ * "延长安全盖":在一次请求中提高或去除运行
+ * 限制和/或移动或去除结束时间，然后恢复。 删
+ * 除一个聊天所创建的任务中运行频率超过小时的
+ * 最后一个上限不提供(服务器执行同样的规则).
  */
 export function RenewLimitsDialog({
   task,
@@ -122,12 +122,12 @@ export function RenewLimitsDialog({
   const needsCap =
     task.origin_thread_id != null &&
     isFrequentSchedule(task.schedule_type, task.schedule_spec);
-  // Removing a cap is blocked when the other one is absent or removed too.
+  // 另一顶没有或也被移除时，取消盖被封住。
   const removeRunsBlocked = needsCap && (!hasEndCap || removeEndAt);
   const removeEndBlocked = needsCap && (!hasRunsCap || removeMaxRuns);
 
-  // An untouched end time keeps its stored instant, seconds included, so
-  // it is not sent.
+  // 未知的结束时间保留其存储的
+  // 瞬间，秒数，所以没有发送。
   const endAtIso = endAtLocal
     ? editedZonedLocalToUtcIso(endAtLocal, timeZone, task.end_at)
     : null;

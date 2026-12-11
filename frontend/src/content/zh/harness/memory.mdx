@@ -68,7 +68,7 @@ import { Callout } from "nextra/components";
 memory:
   enabled: true
   mode: middleware          # middleware（默认）| tool（模型直接调用 memory_* 工具）
-  manager_class: deermem    # 后端选择：deermem | mem0 | honcho | openviking | noop
+  manager_class: deermem    # 后端选择项包括 deermem、mem0、honcho、openviking 和 noop。
   backend_config: {}        # 该后端自己的参数，由后端自行解释
 ```
 
@@ -241,11 +241,11 @@ memory:
     # 记忆提取使用的模型。整段省略 = 宿主工厂注入应用默认模型（等同于旧写法
     # model_name: null）；显式填写可换用更便宜或不同的模型。
     model:
-      # provider: openai
-      # model: gpt-4o-mini
+      # 提供方:开平型号:gpt-4o-mini
+      # 出道后，可使用"取出".
       # api_key: $OPENAI_API_KEY
       # base_url:               # 可选，用于 OpenAI 兼容网关
-      # temperature:            # 可选
+      # 温度 : # # # # #
 
     # 要存储的最大事实数
     max_facts: 100

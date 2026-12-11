@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from deerflow.config.channel_connections_config import ChannelConnectionsConfig
     from deerflow.runtime import StreamBridge
 
-# Channel name → import path for lazy loading
+# 频道名 ~ 为懒惰的加载导入路径
 _CHANNEL_REGISTRY: dict[str, str] = {
     "buzz": "app.channels.buzz:BuzzChannel",
     "dingtalk": "app.channels.dingtalk:DingTalkChannel",
@@ -43,7 +43,7 @@ _CHANNEL_REGISTRY: dict[str, str] = {
     "wecom": "app.channels.wecom:WeComChannel",
 }
 
-# Keys that indicate a user has configured credentials for a channel.
+# 表示用户已配置凭据的频道密钥。
 _CHANNEL_CREDENTIAL_KEYS: dict[str, list[str]] = {
     "buzz": ["private_key"],
     "dingtalk": ["client_id", "client_secret"],
@@ -56,13 +56,13 @@ _CHANNEL_CREDENTIAL_KEYS: dict[str, list[str]] = {
     "wechat": ["bot_token"],
 }
 
-# Providers the leader lease never arbitrates: GitHub receives webhooks pushed
-# to whichever instance the load balancer picks and opens no platform
-# connection of its own, so every instance keeps it.
+# 提供方领队的租约绝不是仲裁的， GitHub 接收
+# Webhook 被推到任何一个实例中，负载平衡器选择了哪个
+# 实例，并且没有打开自己的平台连接，所以每个实例都保留它。
 _UNARBITRATED_PROVIDERS = frozenset({"github"})
 
-# Ceiling for the supervisor's retry backoff when a leader cannot start its
-# transport (bad credentials, platform outage).
+# 当领导者无法开始运输时，主管人员重
+# 试退站的上限(坏凭据，平台出站).
 _LEASE_START_BACKOFF_MAX_SECONDS = 300.0
 
 _CHANNELS_LANGGRAPH_URL_ENV = "DEER_FLOW_CHANNELS_LANGGRAPH_URL"
@@ -221,24 +221,24 @@ class ChannelService:
         credentials_cipher: Any | None = None,
     ) -> None:
         config = dict(channels_config or {})
-        # ``channels.leader_lease`` is a settings block, not a provider: take it
-        # out before the per-provider loops below and in ensure_ready_channels
-        # see it. The startup gate has already validated it; a direct caller
-        # (tests, embedded use) gets the same ValueError on a bad block.
+        # ``channels.leader_lease`` 是一个设置块，
+        # 而不是提供方:在下方和 ensure_ready_channels
+        # 的提供方环路之前取出它，启动门已经验证了。一个直接调用者(
+        # 测试，嵌入式使用)在一个坏块上得到同样的 ValueError.
         self.leader_lease: ChannelLeaderLeaseConfig = channel_leader_lease_config({CHANNEL_LEADER_LEASE_KEY: config.pop(CHANNEL_LEADER_LEASE_KEY, None)})
         inbound_queue_maxsize = _resolve_positive_int(config, "inbound_queue_maxsize", DEFAULT_INBOUND_QUEUE_MAXSIZE)
         max_concurrency = _resolve_positive_int(config, "max_concurrency", DEFAULT_CHANNEL_MAX_CONCURRENCY)
         shutdown_grace_period_seconds = _resolve_non_negative_float(config, "shutdown_grace_period_seconds", DEFAULT_CHANNEL_SHUTDOWN_GRACE_PERIOD_SECONDS)
         self.bus = MessageBus(inbound_queue_maxsize=inbound_queue_maxsize)
-        # Chat-to-thread bindings: the shared ``channel_thread_bindings`` table
-        # for a sqlite/postgres database, the legacy JSON file otherwise. The
-        # JSON path resolves ``base_dir`` through realpath, so ``from_app_config``
-        # runs this constructor off the loop.
+        # 聊天到线程绑定:共享的 ``channel_thread_bindings``
+        # sqlite/postgres数据库的表， 遗留文件 JSON。
+        # JSON 路径通过 realpath 解决 ``base_dir``,
+        # 所以 ``from_app_config`` 运行此构造器脱离了循环。
         self.store: ChannelStore = store if store is not None else resolve_channel_store(app_config)
         self._connection_repo = connection_repo
-        # Language of DeerFlow's own replies (/connect, /goal): the owner's web UI
-        # language, read from the connection repository's database, else
-        # channel_connections.notification_locale (captured here; restart-scoped).
+        # 语言 DeerFlow 自己的答复 /connect, /goal:所有者网络 UI 语言，
+        # 从连接寄存器的数据库读取，其他 channel_connections.
+        # notification_locale (captured here; recret-scoped).
         self._reply_locale = ReplyLocaleResolver(
             session_factory=getattr(connection_repo, "session_factory", None),
             default_locale=supported_locale(getattr(getattr(app_config, "channel_connections", None), "notification_locale", None)),
@@ -265,7 +265,7 @@ class ChannelService:
             get_stream_bridge=get_stream_bridge,
             reply_locale=self._reply_locale,
         )
-        self._channels: dict[str, Any] = {}  # name -> Channel instance
+        self._channels: dict[str, Any] = {}  # 名称 - > 频道实例
         self._config = config
         self._running = False
         self._stopping = False
@@ -273,21 +273,21 @@ class ChannelService:
         self._manager_start_lock = asyncio.Lock()
         self._readiness_locks: dict[str, asyncio.Lock] = {}
         self._config_epochs: dict[str, int] = {}
-        # ``None`` unless ``channels.leader_lease`` is active for this process:
-        # then only the lease holder of a provider may start its transport.
+        # ``None``,除非 ``channels.leader_lease`` 积极从事这一过程:
+        # 因而，只有提供方租赁持有人才能开始运输。
         self._leadership = leadership
         self._supervisor_task: asyncio.Task | None = None
-        # One transport action (start / stop) in flight per provider, so a
-        # slow platform never delays another provider's renewal.
+        # 一次运输动作(起/站)在每架飞行提供方中，
+        # 所以一个慢速站台从不拖延另一个提供方的续航。
         self._lease_actions: dict[str, asyncio.Task] = {}
-        # provider -> (consecutive failed starts, monotonic time of next retry)
+        # 提供方 - > (连续失败的启动，下一次重试的单调时间)
         self._lease_start_backoff: dict[str, tuple[int, float]] = {}
-        # Web-UI runtime config (``channel_runtime_configs`` for a database).
-        # Resolved on first reload when not given; the cipher decrypts it then.
+        # Web- UI 运行时配置 ``channel_runtime_configs`` 为数据库。
+        # 解析未给定时先重载。然后由密码解密。
         self._runtime_config_store = runtime_config_store
         self._credentials_cipher = credentials_cipher
-        # provider -> runtime config version this instance has applied; the
-        # lease supervisor compares it with the store to apply peers' saves.
+        # 提供方 - > 运行时配置版本此例已应用。
+        # 租赁主管将其与商店相比较， 以应用同级保存。
         self._runtime_config_versions: dict[str, int] = {}
 
     @classmethod
@@ -317,7 +317,7 @@ class ChannelService:
 
             app_config = get_app_config()
         channels_config = {}
-        # extra fields are allowed by AppConfig (extra="allow")
+        # 允许由 AppConfig 的额外字段( extra="allow")
         extra = app_config.model_extra or {}
         if "channels" in extra:
             channels_config = dict(extra["channels"] or {})
@@ -350,20 +350,20 @@ class ChannelService:
             if generation != self._shutdown_generation or self._running:
                 return
             if isinstance(self.store, SqlChannelStore):
-                # One-time move of a pre-database ``channels/store.json`` into the
-                # shared table (idempotent; a peer replica importing concurrently is
-                # tolerated). It runs under the start lock, after the generation
-                # check and before the manager starts, so the bindings are in the
-                # table before the first message is routed (a known chat would
-                # otherwise get a second thread), and a stop() that lands during
-                # the import bumps the generation and invalidates this start.
+                # 一次性将一个预置数据库
+                # ``channels/store.json`` 移动到共享表格幂
+                # 等。同时允许对等复制导入。它运行在启动锁定
+                # 下，在生成检查后和管理器启动前，因此在第一个
+                # 消息被路由之前，绑定在表格中(已知的聊天会)
+                # 否则就坐一会儿会话),在进口过程中着陆
+                # 的一站使生成者颠倒并使得这一起步无效。
                 await self.store.import_legacy_json()
                 if generation != self._shutdown_generation:
                     return
             await self.manager.start()
             if generation != self._shutdown_generation:
-                # Keep newer starts waiting until this late start is drained.
-                # stop() must remain free to invalidate an in-flight startup.
+                # 保持新人开始等待直到这个晚开始被耗尽。
+                # stop()必须保持自由，使飞行中启动失效。
                 await self.manager.stop()
                 return
             self._running = True
@@ -382,10 +382,10 @@ class ChannelService:
             ", ".join(led_elsewhere) or "none",
         )
         if self._running and generation == self._shutdown_generation:
-            # Learn peers' leases before the first tick, so status and
-            # notification claims are right from the start.
+            # 第一次勾结前先学习同伴的租赁，所以
+            # 从一开始状态和通知要求就是正确的。
             await self._leadership.observe_all()
-        # Re-check after the read: a stop() during it must not be followed by a supervisor.
+        # 读完后重新检查:在检查过程中不得有监督员跟踪。
         if self._running and generation == self._shutdown_generation:
             self._start_supervisor()
 
@@ -396,9 +396,9 @@ class ChannelService:
             if not isinstance(channel_config, dict):
                 continue
             if name not in _CHANNEL_REGISTRY:
-                # __init__ already popped the settings blocks (session, leader_lease),
-                # so an enabled dict here is almost certainly a misspelled provider
-                # key; say so instead of skipping it silently.
+                # _init_已经打开了设置块(会话， leader_lease
+                # ), 因此此处启用的字节几乎肯定是一个
+                # 拼错提供方键。 说出这个字节，而不是默默地跳过它。
                 if name != CHANNEL_LEADER_LEASE_KEY and channel_config.get("enabled", False):
                     logger.warning("Ignoring channels.%s: it is enabled but is not a registered provider (%s). Check the key spelling in config.yaml.", name, ", ".join(sorted(_CHANNEL_REGISTRY)))
                 continue
@@ -451,19 +451,19 @@ class ChannelService:
                 return True
 
             if channel is not None:
-                # Ownership-preserving cleanup: the instance is retained when
-                # its stop() fails or is cancelled, and this round must NOT
-                # start a replacement over it — _start_channel would overwrite
-                # the tracked entry and orphan the still-subscribed listener
-                # one hop later (the gap this closes from the review on 5227).
+                # 保留所有权的清理:当其停止()失败或取消时，
+                # 实例被保留，这轮必须 NOT 开始替换
+                # ——_start_channel将覆盖有轨
+                # 条目，而孤儿则会在后面成为仍订阅的收听者
+                # 一跳(这一缺口从5227年的审查中收尾).
                 await self._stop_and_discard_channel(name, channel)
                 if self._channels.get(name) is channel:
                     logger.warning("Readiness retry deferred: previous %s channel failed to stop and remains tracked", name)
                     return False
 
             if not await self._claim_transport(name):
-                # Another instance holds the lease: its transport is the one
-                # that serves this provider, so there is nothing to start here.
+                # 租赁是另一个例子:运输是服务于这一合
+                # 同提供方，因此这里没有什么可开始的。
                 return False
 
             max_attempts = max(1, attempts)
@@ -474,10 +474,10 @@ class ChannelService:
                     logger.info("Retrying channel startup after readiness check")
                 if await self._start_channel(name, channel_config):
                     return True
-                # A failed attempt whose cleanup retained the instance ends
-                # the loop for this round: the next attempt would be refused
-                # by _start_channel's retained-instance guard anyway, and the
-                # still-tracked channel must not be replaced one hop later.
+                # 一次失败的尝试， 其清理保留
+                # 了实例， 结束了本轮循环:
+                # 下一次尝试会被_start_channel
+                # 的留守者拒绝,
                 if self._channels.get(name) is not None:
                     logger.warning("Readiness retries deferred: %s channel failed to clean up after a failed start and remains tracked", name)
                     return False
@@ -488,22 +488,22 @@ class ChannelService:
         self._shutdown_generation += 1
         self._stopping = True
         self._running = False
-        # The supervisor starts and stops transports on its own; it must be
-        # gone before shutdown snapshots the transports it is about to stop.
+        # 主管自行开始和停止运输。在关闭前
+        # 必须先离开，然后才能立即停止运输。
         await self._stop_supervisor()
-        # Reject new provider work first. Existing workers keep draining during
-        # manager.stop(), and channel transports remain alive until that drain
-        # completes so an already-sent "Working on it..." can still receive its
-        # final update.
+        # 拒绝新工作提供方，现有工人在
+        # manager.stop 期间持续排水，而
+        # 且渠道运输仍然活到排水完成，这样已经发
+        # 售的“努力解决”仍然能得到最后更新。
         await self.manager.stop()
         stop_errors: list[Exception] = []
         for name, channel in list(self._channels.items()):
             try:
                 await channel.stop()
             except asyncio.CancelledError:
-                # Keep this and the remaining transports owned by the service.
-                # The Gateway deadline interrupted shutdown, so detaching them
-                # would hide resources that may still be in use.
+                # 保留这个和其余的运输工具，由服务所有。
+                # 网关的最后期限中断了关闭，因此拆
+                # 卸它们会隐藏可能仍在使用的资源。
                 raise
             except ChannelStopTimeout as exc:
                 logger.warning("Channel %s remains retained after bounded stop timeout: %s", name, exc)
@@ -516,10 +516,10 @@ class ChannelService:
                     self._channels.pop(name, None)
                 logger.info("Channel stopped")
 
-        # Hand back the leases of providers whose transport is gone, so a peer
-        # connects on its next tick instead of after lease + grace. A retained
-        # transport (bounded stop timed out) may still hold its socket: keep
-        # its lease to expire on its own rather than invite a second connection.
+        # 将提供方的租赁交给已经没有运输的同行，因
+        # 此，同行在下一勾上连接，而不是在租赁+优惠
+        # 之后。 保留运输(限停超时)仍可能持有套
+        # 接字:保持租赁到期，而不是邀请第二次连接。
         if self._leadership is not None:
             await asyncio.gather(*(self._leadership.release(name) for name in self._leadership.held_providers() if name not in self._channels))
 
@@ -614,19 +614,19 @@ class ChannelService:
         """
         if name in self._channels:
             channel = self._channels[name]
-            # Same ownership rule as readiness retries: retain an instance
-            # whose stop() fails, and decline the restart rather than
-            # overwriting a still-tracked (still-listening) channel.
+            # 与准备重试相同的所有权规则: 保留一个
+            # 停止失败的实例， 并拒绝重启， 而不是覆
+            # 盖一个仍然跟踪( 仍在等待) 的频道。
             await self._stop_and_discard_channel(name, channel)
             if self._channels.get(name) is channel:
                 logger.warning("Restart deferred: %s channel failed to stop and remains tracked", name)
                 return False
 
         if reload_config:
-            # Reading config.yaml and the runtime store is disk IO; keep it
-            # off the event loop.
+            # 阅读 config.yaml 和运行时商
+            # 店为磁盘 IO; 保持它不发生事件循环。
             loaded_config = await asyncio.to_thread(self._load_channel_config, name)
-            # Publish under the lifecycle lock after await; abandoned workers stay read-only.
+            # 等待后在生命周期锁下发布。被废弃工人留下来只读。
             if loaded_config is not None:
                 self._config[name] = loaded_config
             config = self._config.get(name)
@@ -645,8 +645,8 @@ class ChannelService:
         if not await self._claim_transport(name):
             leader = self.leader_of(name)
             if accept_peer_leader and leader is not None:
-                # The caller persists the config to the shared runtime config
-                # store; the holder applies it on its next lease round.
+                # 呼叫者坚持对共享的配置运行时配
+                # 置店。持有者在下一轮租赁时应用。
                 logger.info("Channel %s is connected by Gateway instance %s, which applies the saved configuration on its next leader lease round", name, leader)
                 return True
             return False
@@ -661,9 +661,9 @@ class ChannelService:
                 self._config[name] = dict(config)
                 if not self._running:
                     return True
-                # The caller just supplied the authoritative config (e.g. credentials
-                # entered in the browser that are never written to config.yaml) — a
-                # file reload here would clobber it with the stale on-disk entry.
+                # 呼叫者刚刚提供了权威配置 e.g. 凭据输入浏
+                # 览器中，从未写入 config.yaml ——
+                # 一个文件在这里重载会用被打碎的盘上条目来拼接。
                 return await self._restart_channel_locked(name, reload_config=False, accept_peer_leader=True)
             finally:
                 self._bump_config_epoch(name)
@@ -678,9 +678,9 @@ class ChannelService:
                 if channel is None:
                     await self._release_idle_lease(name)
                     return True
-                # Stop-then-drop with the shared ownership rule: a channel whose
-                # stop() fails stays tracked (and returns False) instead of being
-                # popped first and leaking its subscribed listener on failure.
+                # 使用共享所有权规则停止- 时下投放: 其停止( )
+                # 失败的频道会一直被跟踪( 和返回 False ),
+                # 而不是先被跳出， 并因失败而泄露其订阅的收听者。
                 await self._stop_and_discard_channel(name, channel)
                 if self._channels.get(name) is channel:
                     logger.warning("Removal incomplete: %s channel failed to stop and remains tracked", name)
@@ -723,9 +723,9 @@ class ChannelService:
         try:
             await channel.stop()
         except asyncio.CancelledError:
-            # Keep this transport owned by the service: the Gateway deadline
-            # interrupted cleanup, so detaching it here would hide resources
-            # that may still be in use (mirrors ChannelService.stop()).
+            # 保持服务拥有的运输:网关最后期限中断了清理，因此在
+            # 这里拆卸会隐藏可能仍在使用的资源(milrors
+            # ChannelService.stop ()).
             raise
         except ChannelStopTimeout as exc:
             logger.warning("Channel %s remains retained after bounded stop timeout: %s", name, exc)
@@ -747,22 +747,22 @@ class ChannelService:
             logger.warning("Unknown channel type")
             return False
 
-        # Never install a fresh instance over a retained one: a channel whose
-        # failed cleanup kept it tracked still holds a subscribed outbound
-        # listener, and overwriting the entry here is the one remaining way to
-        # orphan it (nothing would be able to stop it afterwards). Callers
-        # decline the operation when they see the name still tracked; this
-        # guard makes the invariant hold at the mechanism itself.
+        # 永远不要在保留的情况下安装新实例:一个被
+        # 清理失败的频道仍然保留着一个订阅的外出听
+        # 众，在这里覆盖该条目是将它孤儿化的剩余方法
+        # (之后没有任何人能够阻止它 )。 呼叫者
+        # 看到名称仍然被跟踪时会拒绝操作。 这一点
+        # 守卫让无常者控制机制本身。
         retained = self._channels.get(name)
         if retained is not None:
             logger.warning("Refusing to start %s: another channel instance is still tracked under this name (previous cleanup incomplete, or the instance is still running)", name)
             return False
 
-        # The lease fence at the mechanism itself: every start path (startup,
-        # readiness, restart, runtime config, supervisor) ends here, and only
-        # the holder of a provider's leader lease may open its platform
-        # connection. Callers acquire first (_claim_transport); this check
-        # makes no database call.
+        # 机制本身的租赁围栏:每一起动路径(启动、
+        # 准备、重新启动、 运行时配置，主管)
+        # 结束于此，只有持有者提供方领头人租赁可
+        # 以打开其平台连接。_claim_transport)
+        # ;此检查不会调用数据库。
         if self._arbitrated(name) and not self._leadership.holds(name):
             logger.warning("Refusing to start %s: this Gateway instance does not hold its leader lease", name)
             return False
@@ -780,34 +780,34 @@ class ChannelService:
             config = dict(config)
             config["channel_store"] = self.store
             if name == "buzz" and "seen_event_store_path" not in config:
-                # Durable processed-event ids for the Buzz connector's replay
-                # guard. Wired here (like channel_store) rather than defaulted
-                # inside the connector so that directly constructed channels
-                # (tests, tooling) stay free of filesystem side effects.
+                # 持久处理过的巴斯连接器的回放守护符。 连接到
+                # 这里( 如 channel_store )
+                # 而不是默认在连接器内， 这样直接构造的通道
+                # ( 测试， 工具) 就不会有文件系统副作用。
                 from deerflow.config.paths import get_paths
 
                 def _default_seen_store_path() -> str:
-                    # Worker thread: ``base_dir`` resolves through realpath, and a
-                    # channel start runs on the Gateway event loop — including the
-                    # per-request ``POST /api/channels/{name}/restart`` path.
+                    # 工人线程: ``base_dir`` 通过realpath解决，
+                    # 一个频道的起跑在网关事件回跑上——包括按要求回跑
+                    # ``POST /api/channels/{name}/restart``.
                     return str(Path(get_paths().base_dir) / "channels" / "buzz_seen_events.json")
 
                 config["seen_event_store_path"] = await asyncio.to_thread(_default_seen_store_path)
             if self._connection_repo is not None:
                 config["connection_repo"] = self._connection_repo
             config["reply_locale"] = self._reply_locale
-            # A stop may have started while this coroutine was suspended in
-            # pre-start I/O above. Fence publication again immediately before
-            # the new instance becomes service-owned.
+            # 此时，在I/O启动前，这个Coroutine
+            # 已经暂停。在新实例成为服务拥
+            # 有之前,Fence 的出版再次开始。
             if self._stopping or not self._running:
                 logger.warning("Refusing to publish %s channel while ChannelService is stopped or stopping", name)
                 return False
             channel = channel_cls(bus=self.bus, config=config)
             self._channels[name] = channel
             await channel.start()
-            # A concurrent service stop may finish while channel.start() is
-            # suspended, removing this instance before it subscribes. Drain
-            # the late-started transport rather than leaving an orphan.
+            # 同步服务站 channel.start
+            # 在暂停期间可以结束，在订阅前取消此列。
+            # 排出延迟开始的运输，而不是留下孤儿。
             if self._stopping or not self._running:
                 await self._stop_and_discard_channel(name, channel)
                 return False
@@ -825,16 +825,16 @@ class ChannelService:
                 self._channels.pop(name, None)
             return False
 
-    # -- leader lease ---------------------------------------------------------
+    # -- 主节点租约 --
     #
-    # With ``channels.leader_lease`` active, every arbitrated provider (all but
-    # GitHub) has one transport across the deployment: the instance holding
-    # its ``channel_leases`` row. The manager, bus and GitHub webhooks keep
-    # running on every instance. ``_supervise`` renews held leases every
-    # ``renew_interval`` seconds, takes free ones, and stops a transport
-    # *before* giving its lease up for lost (see ``app.channels.leadership``).
-    # The same round applies web-UI runtime config saved on any instance: the
-    # store's per-provider ``version`` says which providers to re-read.
+    # 每一个仲裁 ``channels.leader_lease`` 在进行中，每个
+    # 仲裁提供方(除 GitHub 外)都有一条运输线:即持有其
+    # ``channel_leases`` 一行的运输线。 管理者、公共汽车和 GitHub 公共汽
+    # 车 Webhook 在每次仲裁中都运行。 ``_supervise`` 每
+    # ``renew_interval`` 秒延长一次租约，免费租一次，并停止运输。
+    # * 在* 放弃其租约之前，损失(见 ``app.channels.leadership`` )。
+    # 同一轮采用网络- UI 运行时配置保存在任何实例上:店家
+    # 每家提供商 ``version`` 说，是提供方重新阅读。
 
     def _arbitrated(self, name: str) -> bool:
         """Whether ``name``'s transport is subject to the leader lease in this process."""
@@ -905,9 +905,9 @@ class ChannelService:
         loop = asyncio.get_running_loop()
         next_tick = loop.time()
         while self._running:
-            # Fixed rate rather than sleep-after-round: a slow round must not
-            # stretch the gap between renewals the deadline is computed from.
-            # Missed ticks are skipped, not replayed as a burst.
+            # 固定费率而不是轮后入睡:缓慢的一
+            # 轮不得缩短期限的延长之间的间隔。
+            # 漏掉的勾子被跳过，而不是重放为爆破。
             now = loop.time()
             next_tick = max(next_tick + lead.renew_interval, now)
             await asyncio.sleep(next_tick - now)
@@ -923,10 +923,10 @@ class ChannelService:
         names.update(name for name in self._config if self._arbitrated(name) and self._wants_transport(name))
         names.update(name for name in self._channels if self._arbitrated(name))
         ordered = sorted(names)
-        # Lease calls are bounded and run concurrently; transport work is
-        # handed to per-provider tasks so it never delays a renewal. The
-        # whole-table read keeps status and notification claims aware of
-        # leases this instance has no config for.
+        # 租赁电话是同时开通的。运输工作
+        # 由每个供应商承担，因此不会拖延续
+        # 约。全表读会保留状态，而通知要
+        # 求知道租赁情况，但此例没有配置。
         observed, versions, *decisions = await asyncio.gather(
             self._leadership.observe_all(),
             self._read_runtime_config_versions(),
@@ -938,9 +938,9 @@ class ChannelService:
         if isinstance(versions, BaseException):
             logger.error("Channel runtime config versions read failed; retrying on the next tick", exc_info=versions)
         elif self._running:
-            # Scheduled before the lease decisions: applying a provider's new
-            # config outranks a plain start of the same provider this round,
-            # while a fail-closed stop below still preempts it.
+            # 排在租赁决定之前:采用提供方新配
+            # 置后，本轮的开局会比同样提供方简
+            # 单，而倒闭后停站仍然会先发制人。
             for name, version in sorted(versions.items()):
                 if self._arbitrated(name) and self._runtime_config_versions.get(name) != version:
                     self._schedule_lease_action(name, lambda name=name, version=version: self._apply_runtime_config(name, version), preempt=False)
@@ -965,9 +965,9 @@ class ChannelService:
             if outcome is RenewOutcome.UNCONFIRMED:
                 if lead.holds(name):
                     return None
-                # Fail closed: a peer may take the lease once it has been
-                # expired for grace_seconds, so the transport stops now, while
-                # that is still at least grace_seconds away.
+                # 失败时拒绝访问:同伴一旦租借期满 grace_seconds,
+                # 就可能收回租借，因此现在运输停止，而
+                # 至少这时 grace_seconds 仍然在离开。
                 logger.error("Stopping the %s transport: its leader lease renewal could not be confirmed before the local deadline", name)
                 lead.forget(name)
                 return (lambda: self._stop_transport(name, release=False)), True
@@ -977,12 +977,12 @@ class ChannelService:
                 return (lambda: self._start_led_transport(name, reload_config=False)), False
             return None
         if name in self._channels:
-            # A transport left without a lease (its stop failed after the lease
-            # ended): keep trying to stop it.
+            # 一辆没有租借的运输车(在租借结
+            # 束后停运失败):继续试图停止。
             return (lambda: self._stop_transport(name, release=False)), False
         if self._wants_transport(name) and await lead.acquire(name):
-            # Taking over from another instance: reload the provider's config
-            # so credentials saved since this instance started are used.
+            # 接管另一个实例: 重装自此实例
+            # 开始以来保存的提供方配置凭据。
             return (lambda: self._start_led_transport(name, reload_config=True)), False
         return None
 
@@ -1014,7 +1014,7 @@ class ChannelService:
                 return
             current = self._config.get(name)
             if config is not None and current is None and runtime_channel_disconnected(config):
-                config = None  # a disconnect this instance already applied by never loading the provider
+                config = None  # 已应用的此实例断开， 绝不装入提供方。
             started = False
             if config != current:
                 self._bump_config_epoch(name)
@@ -1023,7 +1023,7 @@ class ChannelService:
                         self._config.pop(name, None)
                     else:
                         self._config[name] = config
-                    # New credentials deserve an immediate start, not the backoff earned by the old ones.
+                    # 新凭据应该立即开始，而不是旧的应该得到的回扣。
                     self._lease_start_backoff.pop(name, None)
                     channel = self._channels.get(name)
                     if channel is not None:
@@ -1041,7 +1041,7 @@ class ChannelService:
                 logger.info("Applied runtime config version %d of channel %s", version, name)
             self._runtime_config_versions[name] = version
         if started:
-            # Same retry bookkeeping as a start from the lease round.
+            # 与租界的开始一样重试簿记
             self._record_lease_start(name, ok=self._transport_running(name) or not self._wants_transport(name))
 
     def _schedule_lease_action(self, name: str, action: Callable[[], Awaitable[None]], *, preempt: bool) -> None:
@@ -1169,7 +1169,7 @@ class ChannelService:
         return dict(config)
 
 
-# -- singleton access -------------------------------------------------------
+# ——单通通 --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 _channel_service: ChannelService | None = None
 
@@ -1201,9 +1201,9 @@ async def start_channel_service(
     global _channel_service
     if _channel_service is not None:
         return _channel_service
-    # from_app_config resolves the channel store path (realpath) and reads the
-    # runtime config files; keep that disk IO off the event loop.
-    # asyncio.to_thread forwards both args and kwargs to the target callable.
+    # from_app_config 解决了频道存储路径(realpath)
+    # ,并读取了运行时配置文件。将该磁盘 IO 从事件回路中保留下来。
+    # asyncio.to_thread 将参数和克warg同时转发到目标可调用。
     service = await asyncio.to_thread(
         ChannelService.from_app_config,
         app_config,
@@ -1226,12 +1226,12 @@ async def start_channel_service(
         try:
             await await_drained(rollback_failed_start())
         except asyncio.CancelledError:
-            # A repeated caller cancellation arrives only after the owned
-            # rollback has drained; preserve cancellation semantics.
+            # 重复的呼叫器取消只有在自有回滚
+            # 排出之后才到达。保留取消语义。
             raise
         except Exception:
-            # Retain the singleton when cleanup itself fails so shutdown can
-            # retry it instead of orphaning partially-started resources.
+            # 当清理本身失败时保留单子，所以关闭可以重
+            # 新测试，而不是使部分启动的资源成为孤儿。
             logger.exception("Failed to stop ChannelService after startup failure; retaining singleton")
         raise
     return service

@@ -43,7 +43,7 @@ class _BlockingProbeStore:
         return "worker-blockingio"
 
     def _blocking_touch(self) -> str:
-        # Mirrors what a real store does on this call: sync IO the strict gate sees.
+        # 镜出真店在这个电话上做什么:同步 IO 严格门所看到的。
         return self._probe_path.read_text(encoding="utf-8")
 
     def take(self, sandbox_id: str) -> bool:
@@ -107,7 +107,7 @@ async def test_get_does_no_blocking_io_on_event_loop(tmp_path):
     provider = _make_provider(tmp_path)
     provider._sandboxes["sb-blockingio"] = MagicMock()
 
-    # If get() touches the ownership store, the probe's file read trips the gate.
+    # 如果被()触碰所有权商店，则被探测器的文件会读取出出行门。
     assert provider.get("sb-blockingio") is not None
 
 
@@ -145,9 +145,9 @@ async def test_async_acquire_offloads_ownership_publish(tmp_path, monkeypatch):
     )
     provider._backend.discover = MagicMock(return_value=info)
 
-    # The lock path is resolved in a worker thread, so the real `Paths` object can
-    # stay in place; DEER_FLOW_HOME keeps the thread directories and the lock file
-    # inside the test's own tmp_path.
+    # 锁道由工人线程解决，所以真 `Paths` 物体可
+    # 以留在原地。 DEER_FLOW_HOME 保留了线
+    # 程目录和测试本身 tmp_path 内的锁取文件。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
 
@@ -177,8 +177,8 @@ async def test_async_lock_path_resolution_stays_off_the_loop(tmp_path, monkeypat
 
     monkeypatch.setattr(aio_mod, "_open_lock_file", _stop_at_lock_file)
 
-    # Red before the fix: the gate raises BlockingError from the inline
-    # ``paths.thread_dir(...)`` before the sentinel is ever reached.
+    # 修补前红色: 大门升起 BlockingError 从内线
+    # ``paths.thread_dir(...)`` 在哨兵到达之前
     with pytest.raises(_ReachedLockFile):
         await provider._discover_or_create_with_lock_async("t-lock", "sb-lock", user_id="u1")
 
@@ -219,8 +219,8 @@ async def test_async_acquire_derives_sandbox_id_off_the_loop(tmp_path, monkeypat
     provider._acquire_worker_executor = ThreadPoolExecutor(thread_name_prefix="aio-sandbox-owned-worker")
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
-    # Already offloaded with asyncio.to_thread; stubbed so the anchor does not
-    # build a real skills projection.
+    # 已经卸载了 asyncio.to_thread;
+    # 被压住，所以锚无法建立真正的技能投影。
     monkeypatch.setattr(provider, "_ensure_skills_projection", lambda user_id: None)
     if skills_view:
         await asyncio.to_thread(lambda: get_paths().thread_skills_view_dir("t-id", user_id="u1").mkdir(parents=True))
@@ -238,8 +238,8 @@ async def test_async_acquire_derives_sandbox_id_off_the_loop(tmp_path, monkeypat
     monkeypatch.setattr(provider, "_reclaim_warm_pool_sandbox", _stop_at_warm_pool)
 
     try:
-        # Red before the fix: the gate raises BlockingError from the inline
-        # ``_sandbox_id_for_thread`` before the warm-pool layer is reached.
+        # 固定前为红色:出闸 BlockingError 从内线
+        # ``_sandbox_id_for_thread`` 升起后再到达暖池地层。
         with pytest.raises(_ReachedWarmPool):
             await provider._acquire_internal_async("t-id", user_id="u1")
     finally:

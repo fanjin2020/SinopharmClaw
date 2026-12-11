@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# nginx-local-conf.sh — Print the nginx config path for local (non-Docker) runs.
+# nginx-local-conf.sh — 为本地(非 Docker) 运行打印 nginx 配置路径。
 #
 # docker/nginx/nginx.local.conf listens on loopback only, matching the Docker
-# stack's default BIND_HOST. When BIND_HOST names another address, render a
-# copy under temp/ that listens there instead and print that path, so local
-# runs honor the same opt-in as the Docker stack. Gateway and frontend stay on
-# loopback either way: nginx is the only entry point.
+# 堆栈默认值 BIND_HOST。 当 BIND_HOST 命
+# 名另一个地址时， 将一个副本在临时/ 下复制， 并按该路径
+# 打印， 因此本地运行符合与 Docker 堆栈相同的选择入内
+# 值。 网关和前端停留在回回路上: nginx 是唯一的入口。
 #
-# Usage: NGINX_CONF="$(bash ./scripts/nginx-local-conf.sh)"
+# 用法: NGINX_CONF ="(bash. /scripts/nginx-local-conf.sh )".
 
 set -e
 
@@ -18,14 +18,14 @@ RENDERED_CONF="$REPO_ROOT/temp/nginx.local.conf"
 
 bind_host="${BIND_HOST:-127.0.0.1}"
 if [ "$bind_host" = "127.0.0.1" ]; then
-    # Drop a copy rendered for an earlier BIND_HOST so its listen lines do not linger.
+    # 丢掉为更早 BIND_HOST 提供的副本，这样其听行就不会被停留。
     rm -f "$RENDERED_CONF"
     printf '%s\n' "$SOURCE_CONF"
     exit 0
 fi
 
-# Dotted-quad IPv4, every octet 0-255 without leading zeros. nginx resolves
-# shorthand forms itself ("0" binds 0.0.0.0, "1.2.3" binds 1.2.0.3).
+# Dotted-quad IPv4,每分0-255个不带正0. nginx解决
+# 了短指形式本身("0"绑定0.0.0.0,"1.2.3"绑定1.2.0.3).
 is_ipv4() {
     local IFS=. octet
     local -a octets
@@ -37,9 +37,9 @@ is_ipv4() {
     done
 }
 
-# IPv6 literal: up to eight 1-4 digit hex groups, at most one "::", and an
-# optional trailing dotted-quad that counts as two groups. No zone index:
-# nginx rejects "%eth0" in listen.
+# IPv6 字节:最多有8个 1-4 位数的六进制组， 最多一个"::
+# ", 以及一个可选的后缀点- quad, 计为两个组。 无区索引 :
+# nginx 拒绝在听取中“%eth0”。
 is_ipv6() {
     local addr="$1" groups=0 group rest
     case "$addr" in *:*) ;; *) return 1 ;; esac
@@ -65,9 +65,9 @@ is_ipv6() {
     esac
 }
 
-# RFC 1123 hostname: dot-separated labels of letters, digits and inner hyphens,
-# 1-63 characters each, 253 in all. All-numeric values are IPv4 or nothing.
-# The character check covers the whole value: read below stops at a newline.
+# RFC )1123主机名:字母，数字和内连字符的点-相隔标
+# 签，每个字符1-63个，共253个。 全数值为IPv4或无。
+# 字符检查覆盖了整个值:在一行新行时，以下为停止。
 is_hostname() {
     local IFS=. label
     local -a labels
@@ -81,8 +81,8 @@ is_hostname() {
     done
 }
 
-# The value is written into an nginx listen directive, so it must be exactly
-# one address or hostname; brackets are accepted around an IPv6 address only.
+# 值被写入nginx的收听指令，所以它必须是完全一个
+# 地址或主机名。括号只被接受在一个IPv6地址周围。
 invalid_bind_host() {
     echo "BIND_HOST must be an IP address or hostname: ${BIND_HOST}" >&2
     exit 1

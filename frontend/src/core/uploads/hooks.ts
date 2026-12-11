@@ -1,5 +1,5 @@
 /**
- * React hooks for file uploads
+ * React 文件上传的钩子
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,8 +15,8 @@ import {
 } from "./api";
 
 /**
- * Hook to load the gateway-enforced upload limits.
- * Callers intentionally degrade to server-side validation if this request fails.
+ * 钩来装入网关强制上传限制。
+ * 如果请求失败， 呼叫者会故意降低到服务器侧验证。
  */
 export function useUploadLimits(threadId: string) {
   return useQuery({
@@ -29,7 +29,7 @@ export function useUploadLimits(threadId: string) {
 }
 
 /**
- * Hook to upload files
+ * 钩上上传文件
  */
 export function useUploadFiles(threadId: string) {
   const queryClient = useQueryClient();
@@ -37,7 +37,7 @@ export function useUploadFiles(threadId: string) {
   return useMutation<UploadResponse, Error, File[]>({
     mutationFn: (files: File[]) => uploadFiles(threadId, files),
     onSuccess: () => {
-      // Invalidate the uploaded files list
+      // 无效上传的文件列表
       void queryClient.invalidateQueries({
         queryKey: ["uploads", "list", threadId],
       });
@@ -46,7 +46,7 @@ export function useUploadFiles(threadId: string) {
 }
 
 /**
- * Hook to list uploaded files
+ * 挂起上传文件列表
  */
 export function useUploadedFiles(threadId: string) {
   return useQuery({
@@ -57,7 +57,7 @@ export function useUploadedFiles(threadId: string) {
 }
 
 /**
- * Hook to delete an uploaded file
+ * 钩子删除上传的文件
  */
 export function useDeleteUploadedFile(threadId: string) {
   const queryClient = useQueryClient();
@@ -65,7 +65,7 @@ export function useDeleteUploadedFile(threadId: string) {
   return useMutation({
     mutationFn: (filename: string) => deleteUploadedFile(threadId, filename),
     onSuccess: () => {
-      // Invalidate the uploaded files list
+      // 无效上传的文件列表
       void queryClient.invalidateQueries({
         queryKey: ["uploads", "list", threadId],
       });
@@ -74,8 +74,8 @@ export function useDeleteUploadedFile(threadId: string) {
 }
 
 /**
- * Hook to handle file uploads in submit flow
- * Returns a function that uploads files and returns their info
+ * 钩子处理提交流程中的文件上传
+ * 返回上传文件并返回其信息功能
  */
 export function useUploadFilesOnSubmit(threadId: string) {
   const uploadMutation = useUploadFiles(threadId);

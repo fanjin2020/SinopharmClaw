@@ -1,16 +1,16 @@
-# Trivial pure-acknowledgment patterns for filter_trivial (message_processing).
+# 三角纯确认模式为 filter_trivial message_processing.
 #
-# Each entry is a regex matched against the WHOLE (stripped) human message via
-# ``fullmatch`` -- a message is trivial only if it is nothing but an ack, so a
-# substantive turn that happens to contain "ok" is never dropped. Trailing
-# punctuation/whitespace is stripped before matching, so "ok." / "好的！" count.
+# 每个条目都是一个与 WHOLE 人类信息相匹配的正则信息，通过 ``fullmatch``
+# ——只有一个消息只是个"一"的"一",这个消息才算微不足道，所以
+# 一个恰好包含"ok"的实质性转弯从不掉出。 Trailing
+# puncture/whitespace在匹配前被剥去，所以"ok"/"ok!"就是"O".".
 #
-# Each list entry is either:
-#   - a string                       -> compiled with no flags
-#   - a mapping {pattern, flags}     -> flags is a list of names: "ignorecase"
+# 每个列表条目要么:
+#   - 字符串 - > 编译后没有旗帜
+#   - 映射{pattern, sg旗} - > 旗帜是名称列表 :"ignorecase"
 #
-# Keep these narrow: a false positive silently drops a real user turn from
-# memory. Extend here without touching code.
+# 保持这些窄: a false 正向静默地从记忆中
+# 掉出一个真正的用户转动。 在此扩展而不触碰代码。
 
 - pattern: '嗯+'
 - pattern: 'ok(?:ay)?'

@@ -24,10 +24,10 @@ class MemoryRunStore(RunStore):
     def __init__(self) -> None:
         self._runs: dict[str, dict[str, Any]] = {}
         self._change_seq = 0
-        # Secondary index: thread_id -> insertion-ordered run_id set (a dict is
-        # used as an ordered set), maintained in lockstep with ``_runs`` so
-        # per-thread queries avoid O(total in-memory runs) full scans. Mirrors
-        # the index ``RunManager`` keeps over its own in-memory records.
+        # 二级指数: thread_id - > 插入顺序
+        # run_id 集(命令集),与 ``_runs``
+        # 因此，每行查询避免O(总的内存运行)全扫描。镜像索引
+        # ``RunManager`` 保存着自己的记忆记录
         self._runs_by_thread: dict[str, dict[str, None]] = {}
 
     def _index_run(self, run_id: str, thread_id: str) -> None:
@@ -97,13 +97,13 @@ class MemoryRunStore(RunStore):
             "lease_expires_at": lease_expires_at,
             "idempotency_key": idempotency_key,
             "idempotency_request": copy.deepcopy(idempotency_request),
-            # ``put`` is an idempotent snapshot write. Preserve a cancellation
-            # request that may have raced a retry of an earlier snapshot.
+            # ``put`` 是幂等快照写出。保存一个取
+            # 消请求，该请求可能已经重复了早先快照的尝试。
             "cancel_action": existing.get("cancel_action") if existing else None,
             "cancel_requested_at": existing.get("cancel_requested_at") if existing else None,
         }
-        # Move membership only after the replacement snapshot was built; a
-        # failed copy must leave the prior row and its index intact.
+        # 仅在替换快照建成后移动会员。失败
+        # 的复制必须离开上行及其索引完整。
         if existing is not None and existing["thread_id"] != thread_id:
             self._unindex_run(run_id, existing["thread_id"])
         self._mark_changed(self._runs[run_id])
@@ -139,9 +139,9 @@ class MemoryRunStore(RunStore):
         before_created_at=None,
         before_run_id=None,
     ):
-        # Use the thread index for an O(runs-in-thread) lookup instead of
-        # scanning every run. ``self._runs.get`` is defense-in-depth: it drops a
-        # stale id still in the index but already gone from ``_runs``.
+        # 使用会话索引进行 O( 运行在行) 的搜索， 而不是扫描每一次运行。
+        # ``self._runs.get`` 是防御深入的: 它将一个
+        # stale id 仍然留在索引中， 但已经从 ``_runs`` 中消失。
         run_ids = self._runs_by_thread.get(thread_id)
         if not run_ids:
             return []
@@ -219,8 +219,8 @@ class MemoryRunStore(RunStore):
             return False
         if owner_worker_id is not None and status == "success" and (run["status"] not in ("pending", "running") or run.get("cancel_action") is not None):
             return False
-        # Guard: only transition rows that are still active. ``interrupted``
-        # is included for the rollback path (``interrupted → error`` finalize).
+        # 后卫:仅包含仍在运行的过渡行。 ``interrupted``
+        # 包含回滚路径 ``interrupted → error``.
         if run["status"] not in ("pending", "running", "interrupted"):
             return False
         run["status"] = status
@@ -316,8 +316,8 @@ class MemoryRunStore(RunStore):
 
     async def aggregate_tokens_by_thread(self, thread_id: str, *, include_active: bool = False, user_id: str | None = None) -> dict[str, Any]:
         statuses = ("success", "error", "running") if include_active else ("success", "error")
-        # Use the thread index for an O(runs-in-thread) lookup instead of
-        # scanning every run in the process (mirrors ``list_by_thread``).
+        # 使用会话索引进行 O( 运行在行) 的搜索， 而不是扫描进程
+        # 的每一跑( 镜像 ``list_by_thread`` )。
         run_ids = self._runs_by_thread.get(thread_id) or ()
         completed = [run for run_id in run_ids if (run := self._runs.get(run_id)) is not None and run.get("operation_kind", "run") == "run" and run.get("status") in statuses and (user_id is None or run.get("user_id") == user_id)]
         by_model: dict[str, dict] = {}
@@ -329,10 +329,10 @@ class MemoryRunStore(RunStore):
                     entry["tokens"] += usage.get("total_tokens", 0)
                     entry["runs"] += 1
             else:
-                # Fallback for rows written before per-model accounting landed:
-                # attribute the whole run to its single ``model_name``. Keeps
-                # the legacy lead-only behavior for old data instead of
-                # silently dropping it.
+                # 回退，指在每款模式会计登陆前所写的行:
+                # 将整个运行归为它的单曲
+                # ``model_name``。 保留旧数据的遗留
+                # 的仅铅行为，而不是默不作声地放弃它。
                 model = r.get("model_name") or "unknown"
                 entry = by_model.setdefault(model, {"tokens": 0, "runs": 0})
                 entry["tokens"] += r.get("total_tokens", 0)
@@ -351,7 +351,7 @@ class MemoryRunStore(RunStore):
         }
 
     # ------------------------------------------------------------------
-    # Multi-worker run ownership methods
+    # 多工人经营所有权方法
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -390,8 +390,8 @@ class MemoryRunStore(RunStore):
         lease_expires_at: str,
         allow_interrupted: bool = False,
     ) -> LeaseRenewal:
-        # Delegate through ``update_lease`` so lightweight subclasses and tests
-        # that override the legacy primitive keep the same behavior.
+        # 透过 ``update_lease`` 来表
+        # 示轻量级和测试以取代原始的遗迹保持同样的行为
         renewed = await self.update_lease(
             run_id,
             owner_worker_id=owner_worker_id,
@@ -501,16 +501,16 @@ class MemoryRunStore(RunStore):
                 continue
             lease = r.get("lease_expires_at")
             if lease is None:
-                # Pre-ownership rows: no lease means orphaned
+                # 所有权前行:没有租赁意味着孤儿
                 results.append(r)
             else:
                 try:
                     lease_dt = datetime.fromisoformat(lease)
-                    # Treat naive values as UTC — same convention as
-                    # ``coerce_iso`` in the SQL store, so the comparison
-                    # against the aware ``cutoff`` does not raise
-                    # ``TypeError`` when heartbeat is enabled on SQLite
-                    # (which drops tzinfo on read).
+                    # 将天真值视为 UTC ——与
+                    # ``coerce_iso`` 输入 SQL 以有识之士
+                    # 为比较者 ``cutoff`` 不增加
+                    # ``TypeError`` 当心跳被启用时
+                    # SQLite (读取时会降低tzinfo).
                     if lease_dt.tzinfo is None:
                         lease_dt = lease_dt.replace(tzinfo=UTC)
                     if lease_dt < cutoff:
@@ -551,19 +551,19 @@ class MemoryRunStore(RunStore):
                 if existing.get("idempotency_key") == idempotency_key:
                     raise RunIdempotencyConflict(existing)
 
-        # For reject: check if any active run exists
+        # 拒绝: 检查是否存在任何活动运行
         if multitask_strategy == "reject":
             for r in self._runs.values():
                 if r["thread_id"] == thread_id and r["status"] in ("pending", "running"):
                     raise ConflictError(f"Thread {thread_id} already has an active run")
 
-        # For interrupt/rollback: claim inflight runs.
-        # Two-pass so the memory path mirrors the SQL store's transactional
-        # semantics — if any candidate is a live run owned by another worker
-        # we must raise ConflictError WITHOUT having already mutated earlier
-        # candidates. Mutating inline would leave the store in a half-
-        # interrupted state on raise, diverging from SQL where a raise rolls
-        # the whole transaction back.
+        # 中断/回滚:飞行中的索赔。
+        # 双通所以记忆路径映射 SQL 商店的交易
+        # 语义学——如果任何候选人是另一个工人的活
+        # 体经营，我们必须提高 ConflictError
+        # WITHOUT 已经改变之前的
+        # 候选人。 SQL 在那里，有沸腾的沸腾,
+        # 整个事务回。
         claimed = []
         change_seq: int | None = None
         if multitask_strategy in ("interrupt", "rollback"):
@@ -578,32 +578,32 @@ class MemoryRunStore(RunStore):
                 if existing_lease is not None:
                     try:
                         lease_dt = datetime.fromisoformat(existing_lease)
-                        # Treat naive values as UTC — same convention as
-                        # the SQL store and ``coerce_iso``, so the
-                        # comparison against the aware ``cutoff`` does not
-                        # raise ``TypeError``.
+                        # 把天真值当作 UTC ——与 SQL 商店
+                        # 和 ``coerce_iso`` 的同名公约，
+                        # 因此，与 ``cutoff`` 知情人进
+                        # 行比较不会引起 ``TypeError``.
                         if lease_dt.tzinfo is None:
                             lease_dt = lease_dt.replace(tzinfo=UTC)
                         lease_expired = lease_dt < cutoff
                         if lease_dt >= cutoff and r.get("owner_worker_id") != owner_worker_id:
-                            # Live run owned by another worker — cannot
-                            # interrupt, and the partial unique index would
-                            # reject the INSERT anyway. Surface as ConflictError
-                            # so the caller gets a clean signal. Raise before
-                            # any mutation so the store is left untouched.
+                            # 由另一个工人拥有的活性运行 — — 不能打断，
+                            # 部分独特的指数无论如何都会拒绝 INSERT.
+                            # Surface as ConflictError,
+                            # 所以呼叫者会得到干净的信号。
+                            # 在任何突变之前提高， 这样商店就不会被破坏。
                             raise ConflictError(f"Thread {thread_id} already has an active run owned by another worker")
                     except (ValueError, TypeError):
                         pass
                 if r.get("operation_kind", "run") != "run" and not lease_expired:
                     raise ConflictError(f"Thread {thread_id} has an active checkpoint write")
                 candidates.append(r)
-            # One position covers this atomic set of changes, with ``run_id``
-            # ordering ties. The SQL store allocates the same single value for
-            # the set from its singleton clock (``runtime/AGENTS.md``); marking
-            # each row separately split one interrupt-and-replace into two
-            # positions in the ``(change_seq, run_id)`` cursor consumers page
-            # with. Allocate after the raise-only scan above so a rejected
-            # operation does not consume a position.
+            # 一个位置覆盖了这组原子变化，有 ``run_id``
+            # 命令链接。 SQL 商店从其单通钟
+            # ``runtime/AGENTS.md`` 中为该集分配相同的单一值。
+            # 标记每行将一个中断和替换在 ``(change_seq, run_id)``
+            # 光标消费者页中分割成两个位置。
+            # 。在上面只加价扫描后分配，这样一
+            # 个被拒绝的操作就不会占用一个位置。
             change_seq = self._next_change_seq()
             for r in candidates:
                 r["status"] = "interrupted"
@@ -641,6 +641,6 @@ class MemoryRunStore(RunStore):
         new_row["change_seq"] = change_seq
         self._runs[run_id] = new_row
         self._index_run(run_id, thread_id)
-        # Commit acknowledgments must not change when a later writer mutates
-        # the in-memory row while the caller is waiting to receive this result.
+        # 当后任作者在呼叫者等待收到结果时，
+        # 在记忆行中变异时，承诺承认不得改变。
         return copy.deepcopy(new_row), copy.deepcopy(claimed)

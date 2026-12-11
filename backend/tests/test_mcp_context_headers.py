@@ -106,7 +106,7 @@ def test_stdio_server_is_skipped_with_warning(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Header injection
+# 头部注射
 # ---------------------------------------------------------------------------
 
 
@@ -163,14 +163,14 @@ def test_falls_back_to_ambient_runtime_when_request_runtime_is_missing():
 
 
 # ---------------------------------------------------------------------------
-# Header-name casing
+# 标题外壳
 #
-# HTTP field names are case-insensitive, but every dict on the path to the wire
-# is case-sensitive — including the adapter's ``{**connection_headers,
-# **override_headers}`` merge. A mapped name spelled differently from the static
-# one would therefore travel *alongside* it rather than replacing it, and a
-# server reading the field with a single-value accessor would see the static
-# discovery credential first.
+# HTTP 字段名称是大小写不敏感，但线道上每个字段都对小写不
+# 敏感——包括适配器
+# ``{**connection_headers, **override_headers}`` 的合
+# 并。因此，与静配器不同的是所拼写的名称将“同时”行走，而不
+# 是取而代之，一个使用单值存取器读取字段的服务器会看到静配器。
+# 发现证书第一。
 # ---------------------------------------------------------------------------
 
 
@@ -297,7 +297,7 @@ def test_gateway_rejects_the_same_header_under_two_spellings():
 
 
 # ---------------------------------------------------------------------------
-# Fail-closed behaviour
+# 失职行为
 # ---------------------------------------------------------------------------
 
 
@@ -344,16 +344,16 @@ def test_passthrough_still_injects_the_secrets_that_are_present():
 
 
 # ---------------------------------------------------------------------------
-# Illegal header values
+# 非法信头值
 #
-# A secret that cannot travel as an HTTP header value (trailing newline from
-# reading a token file, CR/LF, characters outside ASCII) must be rejected
-# here, before it reaches the HTTP client. On the line break and whitespace
-# cases h11 renders the full value into its LocalProtocolError message,
-# ToolErrorHandlingMiddleware copies that message into a model-visible
-# ToolMessage, and the secret lands in the prompt, the checkpoint, and traces —
-# everywhere this module promises it never goes. Non-ASCII fails earlier,
-# inside httpx, with only the offending character in the message.
+# 无法以 HTTP 头值(读取一个令牌文件的一行新线， CR / LF,
+# 外出字符 ASCII )的方式移动的秘密必须在这里被拒绝，然后才
+# 能到达 HTTP 客户端。 在换行和白空格上h11将全部值变成其
+# LocalProtocolError 消息，
+# ToolErrorHandlingMiddleware 复制该消息成为可被模式显示的文本。
+# ToolMessage,以及即时的秘密地盘，检查点，和痕迹——无
+# 论在哪里，这个模块都保证它永远不会去。 Non- ASCII 在
+# 更早的时候失败了，在httpx内部，只有信息中带有冒犯性的角色。
 # ---------------------------------------------------------------------------
 
 
@@ -427,7 +427,7 @@ def test_one_illegal_mapping_denies_the_whole_call():
 
 
 # ---------------------------------------------------------------------------
-# Config model
+# 配置模型
 # ---------------------------------------------------------------------------
 
 
@@ -488,7 +488,7 @@ def test_mapping_values_are_not_env_resolved(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Interceptor chain assembly
+# 拦截链组装
 # ---------------------------------------------------------------------------
 
 
@@ -517,7 +517,7 @@ def test_shared_assembly_skips_when_not_configured():
 
 
 # ---------------------------------------------------------------------------
-# End-to-end contract with LangGraph + langchain-mcp-adapters
+# 与 LangGraph +朗链-mcp-适应器的端到端合同
 # ---------------------------------------------------------------------------
 
 
@@ -598,7 +598,7 @@ def test_adapter_tool_receives_the_runtime_langgraph_injects():
 
 
 # ---------------------------------------------------------------------------
-# Durable background tasks
+# 二。 持久的背景任务
 # ---------------------------------------------------------------------------
 
 
@@ -779,7 +779,7 @@ async def test_durable_task_calls_are_not_denied_for_a_missing_run_context():
 
 
 # ---------------------------------------------------------------------------
-# Gateway API surface
+# 网关 API 地表
 # ---------------------------------------------------------------------------
 
 

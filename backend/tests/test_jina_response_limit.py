@@ -53,7 +53,7 @@ def transport(monkeypatch):
 
     def client(**kwargs):
         options.append(kwargs)
-        # Record proxy configuration but keep all traffic on the offline transport.
+        # 记录代理配置， 但将所有流量保持在离线运输中。
         return real_client(transport=httpx.MockTransport(handle), trust_env=False)
 
     monkeypatch.setattr(httpx, "AsyncClient", client)
@@ -180,8 +180,8 @@ async def test_shared_deadline_covers_retry_stream(transport, monkeypatch):
     assert "retry time budget exhausted" in result
     assert first.closed and second.closed and second.entered.is_set()
     timeouts = [request.extensions["timeout"]["read"] for request in transport[1]]
-    # Windows' monotonic clock can return the same sample for both attempts.
-    # Equality still proves the second request did not receive a fresh budget.
+    # Windows的单调时钟可以返回两个尝试的同樣取出样本。
+    # 平等仍然证明第二项要求没有获得新的预算。
     assert len(timeouts) == 2 and 0 < timeouts[1] <= timeouts[0] <= 0.05 * (1 + 2**-24)
 
 

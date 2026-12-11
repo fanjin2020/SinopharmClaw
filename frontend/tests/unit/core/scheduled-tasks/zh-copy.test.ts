@@ -3,7 +3,7 @@ import { describe, expect, test } from "@rstest/core";
 import { fill } from "@/components/workspace/scheduled-tasks/shared";
 import { zhCN } from "@/core/i18n/locales/zh-CN";
 
-/** Every string leaf of a copy tree, with its dotted path. */
+/** 每一串相接的树叶， 有被点出的道路。 */
 function leaves(node: unknown, path: string): [string, string][] {
   if (typeof node === "string") {
     return [[path, node]];
@@ -18,9 +18,9 @@ function leaves(node: unknown, path: string): [string, string][] {
 
 describe("zh-CN scheduled-task copy", () => {
   test("an interpolated time, date or number is followed by a space before Chinese", () => {
-    // `{title}` is exempt: the event lines glue a Chinese title to the
-    // predicate ("检查发布清单已结束") and add the space at render time only
-    // after a title ending in a Latin letter or digit (events.ts).
+    // `{title}` 免责:事件行将中文标题粘贴到上
+    // 游("Q")上，并在成时仅在以拉丁字母或数字结尾的
+    // 标题后再添加空间("Q").events.ts).
     const glued = leaves(zhCN.scheduledTasks, "scheduledTasks").filter(
       ([, text]) => /\{(?!title\})[a-z_]+\}[一-鿿]/i.test(text),
     );

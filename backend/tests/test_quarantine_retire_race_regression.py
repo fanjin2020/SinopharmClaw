@@ -46,13 +46,13 @@ def test_retire_survives_a_peer_fencing_between_listing_and_rmdir(tmp_path, monk
 
     def racing_rmdir(self):
         if self == directory:
-            # Peer fences the live generation right after retire() listed the dir.
+            # 退休后对等的用户设置了实时栅栏( ) 列出目录。
             (self / store._key("gen-2")).touch()
         return real_rmdir(self)
 
     monkeypatch.setattr(Path, "rmdir", racing_rmdir)
 
-    store.retire(info)  # must not raise
+    store.retire(info)  # 不得举起
 
     assert directory.exists()
     assert (directory / store._key("gen-2")).exists()
@@ -78,7 +78,7 @@ def test_teardown_survives_the_directory_disappearing_before_the_listing(tmp_pat
     def racing_iterdir(self):
         if self == directory and not raced:
             raced.append(self)
-            # The peer's retire() completes inside our own teardown window.
+            # 同伴退休()完成在我们自己的拆卸窗口内。
             for record in list(real_iterdir(self)):
                 record.unlink()
             Path.rmdir(self)
@@ -86,7 +86,7 @@ def test_teardown_survives_the_directory_disappearing_before_the_listing(tmp_pat
 
     monkeypatch.setattr(Path, "iterdir", racing_iterdir)
 
-    getattr(store, method)(info)  # must not raise
+    getattr(store, method)(info)  # 不得举起
 
     assert not directory.exists()
 
@@ -116,10 +116,10 @@ def test_retire_survives_a_record_disappearing_mid_loop(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Path, "unlink", racing_unlink)
 
-    store.retire(info)  # must not raise
+    store.retire(info)  # 不得举起
 
     assert not raced_record.exists()
-    # The loop reached the second record, so the emptied directory was removed.
+    # 环通已达第二回记录，因此被取出已空出目录。
     assert not directory.exists()
 
 
@@ -149,7 +149,7 @@ def test_retire_replaced_generations_keeps_the_live_fence_when_a_peer_drops_a_st
 
     monkeypatch.setattr(Path, "unlink", racing_unlink)
 
-    store.retire_replaced_generations(live)  # must not raise
+    store.retire_replaced_generations(live)  # 不得举起
 
     assert not raced_record.exists()
     assert (directory / store._key("gen-2")).exists()

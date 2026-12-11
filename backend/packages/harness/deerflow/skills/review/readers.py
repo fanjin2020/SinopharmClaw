@@ -61,8 +61,8 @@ def _file_entry(rel_path: str, data: bytes) -> dict[str, Any]:
     if text is not None:
         entry["content"] = text
     else:
-        # SkillScan's package rules (executable magic, nested archives, scripts
-        # that fail strict decoding) need the original bytes.
+        # SkillScan 的包规则(可执行魔法，被
+        # 巢的档案，失败的脚本严格解码)需要原始字节。
         entry["content_base64"] = base64.b64encode(data).decode("ascii")
     return entry
 

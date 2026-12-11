@@ -24,7 +24,7 @@ from deerflow.config.authorization_config import AuthorizationConfig
 
 @pytest.fixture(autouse=True)
 def _isolate_route_authorization(monkeypatch):
-    # Existing routing/ownership tests must not inherit local operator policies.
+    # 现有的路线/所有权测试不得继承当地经营者的政策。
     monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: AuthorizationConfig(enabled=False))
 
 
@@ -212,13 +212,13 @@ def test_browser_stream_seed_ignores_hash_and_trailing_slash_for_same_page():
 
 
 def test_ws_origin_allowed_without_origin_header():
-    # Native ws clients / tests do not send Origin — allow them.
+    # 原生ws客户口/测试不会发送Origin——允许。
     assert _ws_origin_allowed(_FakeWebSocket({"host": "app.example.com"})) is True
 
 
 def test_ws_origin_allowed_same_origin_host():
-    # Browser page scheme (https) differs from the ws scheme, so same-origin
-    # compares host[:port] against the upgrade target Host.
+    # 浏览器的页面方案(https)与ws方案不同，
+    # 因此同源比较主机[:port]与升级目标主机。
     ws = _FakeWebSocket({"origin": "https://app.example.com", "host": "app.example.com"})
     assert _ws_origin_allowed(ws) is True
 
@@ -298,7 +298,7 @@ def test_ws_origin_allowed_honors_configured_cors_origin(monkeypatch):
 
 
 def test_ws_origin_allowed_honors_forwarded_host():
-    # Behind a proxy the real upgrade target is X-Forwarded-Host, not Host.
+    # 在代理机背后，真正的升级目标为X-Forwarded-Host,而不是Host.
     ws = _FakeWebSocket(
         {
             "origin": "https://app.example.com",
@@ -334,14 +334,14 @@ def test_validate_browser_url_rejects_private_and_non_http(monkeypatch):
     from deerflow.community.browser_automation import tools as browser_tools
     from deerflow.community.browser_automation import validate_browser_url
 
-    # Isolate from any local config.yaml that may set allow_private_addresses.
+    # 与任何可能设置的地方 config.yaml 隔离 allow_private_addresses。
     monkeypatch.setattr(browser_tools, "_get_tool_config", lambda _tool_name: {})
 
     assert validate_browser_url("http://169.254.169.254/latest/meta-data/") is not None
     assert validate_browser_url("http://127.0.0.1:8001/") is not None
     assert validate_browser_url("file:///etc/passwd") is not None
     assert validate_browser_url("ftp://example.com") is not None
-    # A normal public URL passes (returns None = allowed).
+    # 普通公交 URL 出行(回行 None =允许出行).
     monkeypatch.setattr(browser_tools, "_resolve_host_addresses", lambda _host: [ipaddress.ip_address("93.184.215.14")])
     assert validate_browser_url("https://github.com/bytedance/deer-flow") is None
 
@@ -392,8 +392,8 @@ def test_browser_stream_resolves_seed_and_navigate_urls_off_the_loop():
 
 
 def test_browser_stream_acquires_the_session_with_pinned_egress():
-    # The first caller's launch options stick to a thread's session, so a Live
-    # viewer that opens it first must not launch Chromium without the egress proxy.
+    # 第一个呼叫者的发射选项粘接在会话的会话上，所以一个首
+    # 先打开它的活取取景器，没有后退代理，决不能发射克洛米。
     store = MagicMock()
     store.check_access = AsyncMock(return_value=True)
     store.get = AsyncMock(return_value={"thread_id": "thread-1", "user_id": "browser-user"})

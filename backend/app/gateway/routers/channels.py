@@ -55,8 +55,8 @@ async def restart_channel(name: str, request: Request) -> ChannelRestartResponse
         return ChannelRestartResponse(success=True, message=f"Channel {name} restarted successfully")
     leader = service.leader_of(name) if hasattr(service, "leader_of") else None
     if isinstance(leader, str) and leader != getattr(service, "lease_owner_id", None):
-        # channels.leader_lease: only the instance holding the provider's lease
-        # runs its transport, and this request reached a different instance.
+        # channels.leader_lease:只有持有提
+        # 供方租约的法院才负责运输，而这一要求又达到了另一个情况。
         logger.info("Channel %s restart declined: Gateway instance %s holds its leader lease", name, leader)
         return ChannelRestartResponse(success=False, message=f"Channel {name} is connected by another Gateway instance ({leader}); it can only be restarted there")
     logger.warning("Failed to restart channel %s", name)

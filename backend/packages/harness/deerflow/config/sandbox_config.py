@@ -11,9 +11,9 @@ SandboxOverflowPolicy = Literal["wait", "reject", "burst"]
 SandboxNetworkMode = Literal["open", "isolated", "allowlist"]
 SandboxNetworkApproval = Literal["deny", "prompt"]
 
-# Redis converts relative PX values to absolute Unix-millisecond timestamps.
-# Reserving half the signed range for that timestamp keeps accepted TTLs usable
-# without making config validation depend on the current clock.
+# Redis 将相对值 PX 转换为绝对的Unix-mili秒印。
+# 保留一半的签名范围，用于时间戳，保留可使用的
+# 接受TTL,而无需使配置验证取决于当前的时钟。
 _REDIS_MAX_SAFE_TTL_MILLISECONDS = (2**63 - 1) // 2
 
 
@@ -182,8 +182,8 @@ class VolumeMountConfig(BaseModel):
     @field_validator("container_path")
     @classmethod
     def _normalize_container_path(cls, value: str) -> str:
-        # Keep a natural "/mnt/reports/" spelling from producing a mount the
-        # tool gates reject with a confusing PermissionError.
+        # 使用自然 " /mnt/reports/ " 拼写，避免
+        # 产生一个被混淆的工具门 PermissionError。
         return normalize_container_path(value)
 
 

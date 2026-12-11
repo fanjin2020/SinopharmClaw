@@ -133,23 +133,23 @@ Scheduled-task note:
 **Root stack commands** (from repo root):
 
 ```bash
-make setup       # Interactive setup wizard (recommended for new users)
-make doctor      # Check configuration and system requirements
-make support-bundle  # Generate redacted troubleshooting summary, AI issue draft, and optional zip
-make config      # Generate local config files from the examples
-make check       # Check that required tools are installed
-make install     # Install all dependencies (frontend + backend + pre-commit hooks)
-make extension-install SOURCE=...  # Install and enable a trusted Python extension
-make extension-upgrade SOURCE=...  # Replace an installed extension and keep its config
-make extension-list                # List configured Python extensions
-make extension-enable NAME=...     # Enable an installed extension (restart required)
-make extension-disable NAME=...    # Disable without uninstalling (restart required)
-make extension-remove NAME=...     # Remove package and config entry (restart required)
-make dev         # Start all services with hot-reload (Gateway + Frontend + Nginx)
-make start       # Start all services in production mode (local, optimized); SKIP_FRONTEND_BUILD=1 reuses the last frontend build
-make stop        # Stop all running services
-make up / down   # Build/stop the production Docker stack (browser at localhost:2026)
-make docker-start / docker-stop / docker-logs   # Docker development environment
+make setup       # 交互式设置向导( 建议新用户)
+make doctor      # 检查配置和系统要求
+make support-bundle  # 生成编辑的故障解析摘要， AI 发行草稿， 以及可选的拉链
+make config      # 从示例生成本地配置文件
+make check       # 检查是否安装了所需的工具
+make install     # 安装所有依赖( 前端+后端+ 前端承诺钩)
+make extension-install SOURCE=...  # 安装并启用一个可信任的扩展名 Python
+make extension-upgrade SOURCE=...  # 替换已安装的扩展名并保留其配置
+make extension-list                # 列表已配置 Python 扩展
+make extension-enable NAME=...     # 启用已安装的扩展名( 需要重新启动)
+make extension-disable NAME=...    # 禁用不全程( 需要重新启动)
+make extension-remove NAME=...     # 删除软件包和配置项( 需要重新启动)
+make dev         # 启动所有热重载服务( 网关 + 前端 + Nginx)
+make start       # 以生产模式( 本地、 优化) 启动所有服务。 SKIP_FRONTEND_BUILD = 1 重用最后的前端构建
+make stop        # 停止所有运行中的服务
+make up / down   # 建立/停止生产 Docker 堆栈(浏览器，编号 localhost:2026))
+make docker-start / docker-stop / docker-logs   # Docker 发展环境
 ```
 
 Production uses image Python (`uv run --no-sync`) and `exec` for SIGTERM;
@@ -164,17 +164,17 @@ Full list: `make help`.
 **Module commands** (from each module):
 
 ```bash
-# Backend (see backend/AGENTS.md for the full set)
-cd backend && make dev        # Gateway API with reload (port 8001)
-cd backend && make test       # Four parallel shards; excludes live and blocking-I/O tests
-cd backend && make test-blocking-io  # Strict blocking-I/O suite
-cd backend && make lint       # ruff check
-cd backend && make format     # ruff format
+# 后端( 完整套件请参见后端/ AGENTS.md )
+cd backend && make dev        # 网关 API,并重载(8001号口)
+cd backend && make test       # 四个平行的硬块。排除活的和阻塞的一/O试验
+cd backend && make test-blocking-io  # 严格封禁- I/ O 套件
+cd backend && make lint       # 粗略检查
+cd backend && make format     # 粗略格式
 
-# Frontend (see frontend/AGENTS.md for the full set)
-cd frontend && pnpm dev       # Dev server: Webpack by default (override with DEER_FLOW_DEV_BUNDLER=turbo)
-cd frontend && pnpm check     # Lint + type check (run before committing)
-cd frontend && pnpm test      # Unit tests
+# 前端( 全套见前端/ AGENTS.md )
+cd frontend && pnpm dev       # Dev 服务器: Webpack 默认(覆盖到 DEER_FLOW_DEV_BUNDLER =turbo)
+cd frontend && pnpm check     # 林特+类型检查( 执行前运行)
+cd frontend && pnpm test      # 单位测试
 ```
 
 Host pnpm calls use `scripts/pnpm.py`: native Windows tries `pnpm.cmd` before
@@ -191,12 +191,12 @@ gitignored. Never commit them.
 ### Run a single test
 
 ```bash
-# Backend (pytest); run one file or one test function
+# 后端( pytest); 运行一个文件或一个测试功能
 cd backend && python -m pytest tests/test_compose_default_bind_host.py -q
 cd backend && python -m pytest tests/path/to/test.py::test_func -q
 
-# Frontend (rstest)
-cd frontend && pnpm rstest run <pattern>     # e.g. pnpm rstest run my-component
+# 前端( rstest)
+cd frontend && pnpm rstest run <pattern>     # e.g. pnpm rstest 运行我的组件
 ```
 
 ### Logs
@@ -211,8 +211,7 @@ cd frontend && pnpm rstest run <pattern>     # e.g. pnpm rstest run my-component
 - Backend work → **[backend/AGENTS.md](backend/AGENTS.md)**
 - Frontend work → **[frontend/AGENTS.md](frontend/AGENTS.md)**
 - Setup & install → **[Install.md](Install.md)**, **[CONTRIBUTING.md](CONTRIBUTING.md)**
-- Project overview & usage → **[README.md](README.md)** (translations: `README_zh.md`,
-  `README_ja.md`, `README_fr.md`, `README_ru.md`, `README_pt.md`, `README_ko.md`)
+- 项目概览与使用说明见 **[README.md](README.md)**。
 - Security policy → **[SECURITY.md](SECURITY.md)**
 - Changes → **[CHANGELOG.md](CHANGELOG.md)**
 - Cutting a release → **[RELEASING.md](RELEASING.md)**

@@ -30,8 +30,8 @@ function renderSharedMarkdown(content: string) {
   );
 }
 
-// Mirrors the memory settings page: shared preset plus the safe link
-// component it passes for stored/LLM-generated summary content.
+// 镜像记忆设置页面:共享预设外加它通过的安全链
+// 接组件被存储/ LLM - 生成的概要内容。
 function renderMemorySummaryMarkdown(content: string) {
   return renderToStaticMarkup(
     createElement(
@@ -52,8 +52,8 @@ test("adds GitHub-style heading anchors to artifact markdown previews", () => {
     ["[概述](#概述)", "", "## 概述"].join("\n"),
   );
 
-  // Anchors keep sanitize's user-content- clobber prefix; fragment links
-  // are translated to the prefixed id so they still resolve.
+  // 锁定器保持了 sanize 的用户-内容-块块前缀。
+  // 碎片链接被翻译为前缀的id,这样它们仍然能解析。
   expect(html).toContain('href="#user-content-%E6%A6%82%E8%BF%B0"');
   expect(html).toContain('id="user-content-概述"');
   expect(html).not.toContain('id="概述"');
@@ -65,25 +65,25 @@ test("scoped heading anchors cannot mint clobberable ids", () => {
     ["## current", "", "[go](#current)", "", "## forms"].join("\n"),
   );
 
-  // `id="current"` on a heading is the DOM-clobbering shape rehype-sanitize
-  // guards against; the scoped slug must keep the user-content- prefix.
+  // `id="current"` 标题是 DOM- 被打
+  // 穿的外形重置安全防护。 瞄准弹必须保持用户内容的前缀。
   expect(html).toContain('id="user-content-current"');
   expect(html).not.toContain('id="current"');
-  // In-page fragment links are translated to the prefixed anchors.
+  // 页面中分出出链接翻译为前缀锚。
   expect(html).toContain('href="#user-content-current"');
   expect(html).not.toContain('href="#current"');
 });
 
 test("identical artifact markdown renders stable anchors across renders", () => {
-  // Streamdown caches the unified processor by plugin name, so the scoped
-  // slug's slugger survives across parses — it must reset per tree or the
-  // second render of the same heading gets a -1 suffix that keeps growing.
+  // 由插件名称来流出统一处理器，所以被瞄准的弹簧弹
+  // 能活过parses——它必须每棵树重置，或者同
+  // 一标题的第二个渲染得到一个-1后缀，不断增长。
   const content = ["## Stable heading", "", "## Stable heading"].join("\n");
   const first = renderArtifactMarkdown(content);
   const second = renderArtifactMarkdown(content);
 
-  // Streamdown parses blocks separately, so both headings get the base
-  // slug; the guard is that repeated RENDERS never grow -1/-2 suffixes.
+  // 向下流分解块，所以两个标题都得到底弹。后卫是
+  // 重复 RENDERS,不会长出-1/-2后缀。
   expect(first).toContain('id="user-content-stable-heading"');
   expect(second).toContain('id="user-content-stable-heading"');
   expect(first).not.toContain("user-content-stable-heading-1");
@@ -92,10 +92,10 @@ test("identical artifact markdown renders stable anchors across renders", () => 
 });
 
 test("footnote references survive the sanitize clobber prefix", () => {
-  // remark-rehype emits footnote anchors pre-prefixed (user-content-fn-1);
-  // sanitize would double-prefix the ids while leaving hrefs single-prefixed.
-  // rehypeClobberFragments normalizes ids back to one prefix and translates
-  // unprefixed fragment hrefs, so forward and back references keep resolving.
+  // 注释- 重音发出前置的脚注锚( 用户- 内容- fn-1) ;
+  // 进行消毒会同时给ID双前缀而留下hrefs单前缀。
+  // rehypeClobberFragments 将ids 调回一
+  // 个前缀并翻译出未被固定的片段hrefs,所以前后引用会不断解。
   const html = renderSharedMarkdown(
     [
       "Body with a note[^1] and a second[^2].",
@@ -105,10 +105,10 @@ test("footnote references survive the sanitize clobber prefix", () => {
     ].join("\n"),
   );
 
-  // Streamdown renders footnote refs/backrefs as its link component
-  // (buttons), so the DOM contract is the id side: single clobber prefix on
-  // the footnote/list ids, never double, matching the reference hrefs the
-  // link component receives (#user-content-fn-1 before React mapping).
+  // 倒流让脚注 refs/backrefs作为其链接组件(按钮)
+  // ,所以 DOM 合同是id一面:在脚注/list ids上
+  // 单块前缀，从不重复，匹配链接组件收到的参考hrefs(在
+  // React 映射之前#user-content-fn-1).
   expect(html).not.toContain("user-content-user-content-");
   expect(html).toContain('id="user-content-fn-1"');
   expect(html).toContain('id="user-content-fn-2"');
@@ -124,11 +124,11 @@ test("does not add heading anchors to the shared streamdown plugin config", () =
   expect(html).not.toContain('id="summary"');
 });
 
-// Stored-XSS payload: hostile markdown that must not degrade into an
-// executable/clickable DOM in any render path. Streamdown@2.5 replaces its
-// default [rehype-raw, rehype-sanitize, rehype-harden] chain with whatever
-// rehypePlugins the caller passes, so the custom chains under test must
-// carry their own sanitize step (core/streamdown/plugins.ts).
+// 存储- XSS 请求数据:敌对的标记下行，在任何变速道上都不得降解为可执
+// 行/可点击 DOM. Streamd@2.5将其默认的[rehype-raw,
+// rehype-sanitize,rehype-harden]链替换为
+// 任何调用器通过 rehypePlugins,因此被测试的自定义链必须携带自
+// 己的消毒步骤(core/stream down/ plugins.ts.
 const XSS_PAYLOAD = [
   '<a href="javascript:alert(1)">click-me</a>',
   '<img src="x" onerror="alert(2)" />',
@@ -143,18 +143,18 @@ const XSS_PAYLOAD = [
 test("sanitizes hostile HTML in artifact markdown previews", () => {
   const html = renderArtifactMarkdown(XSS_PAYLOAD);
 
-  // No executable or clickable equivalents survive.
+  // 无法执行或点击等效的参数存在。
   expect(html).not.toContain("javascript:");
   expect(html).not.toContain("onerror");
   expect(html).not.toContain("ontoggle");
   expect(html).not.toContain("<script");
   expect(html).not.toContain("<iframe");
   expect(html).not.toContain("<style");
-  // `script` is stripped with its children; iframe/style are unwrapped.
+  // `script` 与孩子一起剥去;iframe/type被解开。
   expect(html).not.toContain("alert(3)");
-  // CSS injection for UI spoofing is dropped (attribute and tag).
+  // 投放 UI 的 CSS 打入(属性和标签)
   expect(html).not.toContain("position:fixed");
-  // Legitimate authored HTML and the visible link label survive.
+  // 合法作者 HTML,可见链接标签活下来。
   expect(html).toContain("<details");
   expect(html).toContain("<summary");
   expect(html).toContain("click-me");
@@ -171,8 +171,8 @@ test("sanitizes hostile HTML in memory summary markdown", () => {
   expect(html).not.toContain("<style");
   expect(html).not.toContain("alert(3)");
   expect(html).not.toContain("position:fixed");
-  // The link label stays visible but never becomes a javascript: anchor
-  // (streamdown's image component legitimately emits href="x" preloads).
+  // 链接标签保持可见但永远不会成为javascript:
+  // socket(流下图像组件合法地出出href="x"预装).
   expect(html).toContain("click-me");
   expect(html).not.toContain('href="javascript');
 });
@@ -201,7 +201,7 @@ test("sanitize step does not break KaTeX math rendering", () => {
     ["Inline $x^2$ math", "", "$$", "E=mc^2", "$$"].join("\n"),
   );
 
-  // rehype-katex runs after the sanitize step; its output must still be
-  // produced (both inline and display math markers survive sanitization).
+  // Rehype-katex在消毒步骤后运行。它的输出
+  // 仍然必须产生(既能内线又能显示数学标记能活过消毒).
   expect(html.match(/class="katex"/g)?.length).toBeGreaterThanOrEqual(2);
 });

@@ -31,7 +31,7 @@ from deerflow.agents.memory.backends.deermem.deermem.core.updater import (
     _select_stale_candidates,
 )
 
-# ── Helpers ────────────────────────────────────────────────────────────────
+# 帮助者
 
 _DURABLE_USER_FACT = {
     "scope": "user",
@@ -105,7 +105,7 @@ def _make_memory(facts: list[dict] | None = None) -> dict:
     }
 
 
-# ── _parse_fact_datetime ──────────────────────────────────────────────────
+# ── _parse_fact_datetime 用例 ──
 
 
 class TestParseFactDatetime:
@@ -132,7 +132,7 @@ class TestParseFactDatetime:
         assert result.tzinfo is not None
 
 
-# ── _read_expected_valid_days ─────────────────────────────────────────────
+# ── _read_expected_valid_days 用例 ──
 
 
 class TestReadExpectedValidDays:
@@ -157,9 +157,9 @@ class TestReadExpectedValidDays:
         assert _read_expected_valid_days({"expected_valid_days": -5}) is None
 
     def test_fractional_below_one_returns_none(self):
-        # 0.5 passes a raw > 0 check but truncates to 0 - the int coercion must
-        # happen BEFORE the positivity guard, else 0 leaks out as a (non-positive)
-        # lifetime instead of None. Regression for the helper-extraction order bug.
+        # 0.5 满足原始 > 0 检查，但转换为 int
+        # 后变为 0。先转换类型再检查正数，才能按预期返回
+        # None。此项回归检查辅助函数提取后的执行顺序。
         assert _read_expected_valid_days({"expected_valid_days": 0.5}) is None
         assert _read_expected_valid_days({"expected_valid_days": 0.9}) is None
 
@@ -167,23 +167,23 @@ class TestReadExpectedValidDays:
         assert _read_expected_valid_days({"expected_valid_days": "365"}) is None
 
     def test_rejects_non_finite_values(self):
-        # int(nan) raises ValueError and int(inf) raises OverflowError; the helper
-        # must reject non-finite floats (NaN, +/-inf) before coercion so a single
-        # malformed field in a hand-edited memory.json cannot abort staleness
-        # selection or consolidation. Python's JSON decoder accepts these as floats.
+        # int(nan)起 ValueError 和int(inf)起
+        # OverflowError;帮助者必须在被强迫之前拒绝非无限浮体(NaN, +
+        # /-inf ),因此手版 memory.json 中单个畸形的字段不能中止
+        # Stales 选择或合并。 Python ' JSON 解码器接受这些为浮体。
 
         for bad in (float("nan"), float("inf"), float("-inf")):
             assert _read_expected_valid_days({"expected_valid_days": bad}) is None
-        # sanity: the helper no longer raises on these
+        # 理智:帮助者不再提这些
         assert _read_expected_valid_days({"expected_valid_days": float("nan")}) is None
 
     def test_accepts_huge_int_without_routing_through_float(self):
-        # Python's JSON decoder parses an integer literal with no decimal point as
-        # an arbitrary-precision int (not a float), so a hand-edited memory.json
-        # can carry 10**400. The helper must not route it through float() (which
-        # raises OverflowError); it returns the int as-is. Whether that int can
-        # participate in datetime arithmetic is the caller's concern, handled by
-        # _safe_add_days - the helper's job is type/positivity validation only.
+        # Python's JSON 解码器将一个无小数点的
+        # 整数字面解为任意精度入(不是浮点),所以是手编辑的
+        # memory.json 帮助者不能通过浮点( )。
+        # OverflowError; 它返回内置值为-。
+        # 该内置值是否能够参与日期算术是呼叫者的关切， 由
+        # _safe_add_days - 帮助者的工作是类型/ 仅是寄存性验证。
         from datetime import timedelta
 
         assert _read_expected_valid_days({"expected_valid_days": 10**400}) == 10**400
@@ -191,7 +191,7 @@ class TestReadExpectedValidDays:
         assert _read_expected_valid_days({"expected_valid_days": timedelta.max.days + 1}) == timedelta.max.days + 1
 
 
-# ── _effective_fact_staleness_age ─────────────────────────────────────────
+# __有效_事实_年龄__。相关标识为 `_effective_fact_staleness_age`。
 
 
 class TestEffectiveFactStalenessAge:
@@ -206,8 +206,8 @@ class TestEffectiveFactStalenessAge:
         assert _effective_fact_staleness_age(fact, config) == 90
 
     def test_returns_raw_value_above_creation_cap(self):
-        # Read-time cap is removed; the stored value is returned directly even
-        # when it exceeds staleness_age_days * multiplier (creation cap only).
+        # 读取时间上限被去除。所存储值即使超过 staleness_age_days
+        # *乘数(仅设定上限)时也会直接被还原。
         fact = _make_fact("f1", days_ago=100, expected_valid_days=999)
         config = _memory_config(staleness_age_days=90, staleness_max_lifetime_multiplier=3.0)
         assert _effective_fact_staleness_age(fact, config) == 999
@@ -232,10 +232,10 @@ class TestEffectiveFactStalenessAge:
             assert _effective_fact_staleness_age(fact, config) == 90
 
     def test_falls_back_for_fractional_below_one(self):
-        # A hand-edited 0.5 must NOT be treated as an explicit (zero) lifetime
-        # that makes the fact immediately stale - it falls back to the global
-        # age like any other invalid value. Guards the coercion-order regression
-        # where int() ran after the > 0 check.
+        # 手版的0.5( NOT 必须被当作一个明确
+        # 的(零)寿命，使事实立即变得僵化 — —
+        # 它像其他无效值一样回到全球时代。 保护
+        # int()在 > 0检查后运行的强制令回归。
         config = _memory_config(staleness_age_days=90)
         for bad in (0.5, 0.9):
             fact = _make_fact("f1", days_ago=100)
@@ -243,9 +243,9 @@ class TestEffectiveFactStalenessAge:
             assert _effective_fact_staleness_age(fact, config) == 90
 
     def test_falls_back_for_non_finite_values(self):
-        # NaN / +/-inf in a hand-edited memory.json must fall back to the global
-        # age instead of raising (int(nan) -> ValueError, int(inf) -> OverflowError).
-        # Drives the persisted-fact read path the reviewer flagged.
+        # 纳能 / +/-inf 手动编辑的 memory.json 必须回到全球时代，而不是提高(int(
+        # nan)-) ValueError, int(inf) - >,则 OverflowError).
+        # 驱动持续事实读取的路径。
         config = _memory_config(staleness_age_days=90)
         for bad in (float("nan"), float("inf"), float("-inf")):
             fact = _make_fact("f1", days_ago=100)
@@ -253,9 +253,9 @@ class TestEffectiveFactStalenessAge:
             assert _effective_fact_staleness_age(fact, config) == 90
 
     def test_returns_huge_int_as_is(self):
-        # A huge int is returned as-is (not routed through float, not rejected);
-        # datetime-overflow safety is the caller's job (_safe_add_days). The read
-        # path itself must not raise on such a stored value.
+        # 将一整整整回(不是通过浮点线，不是拒绝);
+        # 日期时间过量安全是呼叫者的工作(_safe_add_days)
+        # ,读取路径本身不能在这样的存储值上提高。
         config = _memory_config(staleness_age_days=90)
         for v in (10**400, 10**12, 10**9):
             fact = _make_fact("f1", days_ago=100)
@@ -263,7 +263,7 @@ class TestEffectiveFactStalenessAge:
             assert _effective_fact_staleness_age(fact, config) == v
 
 
-# ── _safe_add_days ────────────────────────────────────────────────────────
+# ── _safe_add_days 用例 ──
 
 
 class TestSafeAddDays:
@@ -295,15 +295,15 @@ class TestSafeAddDays:
             assert _safe_add_days(dt, bad) is None
 
     def test_overflow_past_datetime_max_returns_none(self):
-        # timedelta.max.days itself constructs but now + timedelta.max.days
-        # overflows datetime.max - must return None, not raise.
+        # timedelta.max.days 本身建筑，但现在+ timedelta.max.days
+        # 外溢 datetime.max ——必须返回 None,而不是加高。
         from datetime import UTC, datetime, timedelta
 
         dt = datetime.now(UTC)
         assert _safe_add_days(dt, timedelta.max.days) is None
 
 
-# ── _select_stale_candidates ──────────────────────────────────────────────
+# ── _select_stale_candidates 用例 ──
 
 
 class TestSelectStaleCandidates:
@@ -339,7 +339,7 @@ class TestSelectStaleCandidates:
         assert _select_stale_candidates(memory, config) == []
 
     def test_fact_within_evd_not_selected(self):
-        # days_ago=300 but evd=999 -> within its own review window, not stale.
+        # days_ago =300 但evd=999 - > 属于本级审查窗口，不作僵化。
         memory = _make_memory([_make_fact("f1", days_ago=300, expected_valid_days=999)])
         config = _memory_config(staleness_age_days=90)
         assert _select_stale_candidates(memory, config) == []
@@ -359,17 +359,17 @@ class TestSelectStaleCandidates:
         assert _select_stale_candidates(memory, _memory_config(staleness_age_days=90)) == []
 
     def test_huge_evd_does_not_abort_selection(self):
-        # A huge persisted expected_valid_days (10**400) makes the review window
-        # unrepresentable in datetime arithmetic. The fact cannot yet be stale
-        # (its window is astronomically large), so it is skipped - not selected,
-        # and crucially the selection does not raise.
+        # 巨大的持续 expected_valid_days
+        # (10**400)使得审查窗口在日期算术上无法代
+        # 表。 事实还不能被扭曲(其窗口是天文上的巨大),因
+        # 此它被跳过 — — 没有选中，关键是选择不会提升。
         config = _memory_config(staleness_age_days=90)
         for bad in (10**400, 10**12, 10**9):
             memory = _make_memory([_make_fact("f1", days_ago=100, expected_valid_days=bad)])
             assert _select_stale_candidates(memory, config) == []
 
 
-# ── Trigger conditions via _select_stale_candidates + config ─────────────
+# ── _select_stale_candidates 与配置共同决定触发条件 ──
 
 
 class TestStalenessTriggerConditions:
@@ -380,7 +380,7 @@ class TestStalenessTriggerConditions:
         memory = _make_memory([_make_fact("fact_a", days_ago=100), _make_fact("fact_b", days_ago=100)])
         config = _memory_config(staleness_review_enabled=True, staleness_age_days=90, staleness_min_candidates=3)
         candidates = _select_stale_candidates(memory, config)
-        assert len(candidates) == 2  # below min_candidates -> caller won't build section
+        assert len(candidates) == 2  # 下 min_candidates - > 呼叫者不会构建区域
 
     def test_at_min_candidates(self):
         memory = _make_memory([_make_fact(f"fact_{i}", days_ago=100) for i in range(3)])
@@ -395,7 +395,7 @@ class TestStalenessTriggerConditions:
         assert len(candidates) == 5
 
 
-# ── _build_staleness_section ─────────────────────────────────────────────
+# ── _build_staleness_section 用例 ──
 
 
 class TestBuildStalenessSection:
@@ -409,7 +409,7 @@ class TestBuildStalenessSection:
         assert "<stale_facts>" in section
         assert "fact_1" in section
         assert "User knows Python" in section
-        assert "valid:90d" in section  # global fallback annotation
+        assert "valid:90d" in section  # 全球回退注解
 
     def test_multiple_facts(self):
         candidates = [
@@ -436,7 +436,7 @@ class TestBuildStalenessSection:
         assert "<b>" not in section
         assert "&lt;b&gt;" in section
         assert "&amp;" in section
-        assert '"quotes"' in section  # " left unescaped in element-text position
+        assert '"quotes"' in section  # " 元素文本位置未脱逃
         assert "&quot;" not in section
 
     def test_closing_tag_in_content_is_escaped(self):
@@ -455,10 +455,10 @@ class TestBuildStalenessSection:
         ]
         section = _build_staleness_section(candidates, _memory_config())
         assert 'pref<"erences>' not in section
-        assert 'pref&lt;"erences&gt;' in section  # " left unescaped
+        assert 'pref&lt;"erences&gt;' in section  # " 左出未逃出
 
 
-# ── _apply_updates with staleness removals ─────────────────────────────────
+# ___________apply_updates,含去除固态的_______________
 
 
 class TestApplyUpdatesStaleness:
@@ -502,7 +502,7 @@ class TestApplyUpdatesStaleness:
             ],
         }
 
-        result = updater._apply_updates(current_memory, update_data)  # must not raise KeyError
+        result = updater._apply_updates(current_memory, update_data)  # 不得加薪 KeyError
 
         contents = {f.get("content") for f in result["facts"]}
         assert "User uses Vue.js" in contents
@@ -653,7 +653,7 @@ class TestApplyUpdatesStaleness:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # fact_stale removed, fact_fresh kept (not aged)
+        # fact_stale 已删除 fact_fresh 保留(未使用年限)
         ids = {f["id"] for f in result["facts"]}
         assert ids == {"fact_fresh"}
 
@@ -687,7 +687,7 @@ class TestApplyUpdatesStaleness:
         assert result["facts"] == []
 
 
-# ── _apply_updates: lifetime extensions (staleFactsToExtend) ──────────────
+# ________________apply_updates:寿命延长 staleFactsToExtend ________________________
 
 
 class TestApplyUpdatesStaleFactsExtend:
@@ -708,16 +708,16 @@ class TestApplyUpdatesStaleFactsExtend:
         assert len(result["facts"]) == 1
         fact = result["facts"][0]
         assert "expected_valid_days" in fact
-        # days_since ~= 100; new_evd = days_since + 365. Allow +/-1 to avoid
-        # flakiness if the test crosses a UTC midnight between _make_fact and
-        # _apply_updates.
+        # days_since ~= 100; new_evd = days_since
+        # + 365. 允许 +/-1 如果测试跨越 a,则避免碎片化 UTC 午夜之间
+        # _make_fact 财务报告和已审计财务报表 _apply_updates.
         assert abs(fact["expected_valid_days"] - (100 + 365)) <= 1
 
     def test_extension_not_capped_by_multiplier(self):
-        # Extensions bypass the staleness_max_lifetime_multiplier creation cap.
-        # A large extend_by_days (9999) with multiplier=3.0 (creation cap=270)
-        # should NOT be clamped to 270. staleness_max_extension_days is set high
-        # enough (36500) to let the value through and isolate the multiplier check.
+        # 扩展绕过 staleness_max_lifetime_multiplier 创建盖。
+        # 一大块 extend_by_days (9999)乘以3.0(创建上限=
+        # 270),应 NOT 被钉入270个 staleness_max_extension_days
+        # 设置高(36500),使数值通过并隔离乘数检查。
         updater = _make_updater(
             _memory_config(
                 max_facts=100,
@@ -743,8 +743,8 @@ class TestApplyUpdatesStaleFactsExtend:
         assert abs(fact.get("expected_valid_days", 0) - expected) <= 1
 
     def test_extension_capped_by_max_extension_days(self):
-        # staleness_max_extension_days provides an absolute safety ceiling for
-        # extensions, guarding against timedelta overflow and LLM misfires.
+        # staleness_max_extension_days 为延
+        # 期规定了绝对安全上限，防止时间delta溢出和 LLM 误射。
         updater = _make_updater(
             _memory_config(
                 max_facts=100,
@@ -766,14 +766,14 @@ class TestApplyUpdatesStaleFactsExtend:
         result = updater._apply_updates(current_memory, update_data)
 
         fact = result["facts"][0]
-        # days_since + 9999 >> 3650, so the absolute cap kicks in
+        # days_since +9999 + Q 3 650,所以绝对的盖子踢入
         assert fact.get("expected_valid_days") == 3650
 
     def test_huge_extend_by_days_does_not_overflow_next_cycle(self):
-        # Regression: before staleness_max_extension_days, an LLM-supplied
-        # extend_by_days=10**9 could store a value that later caused
-        # OverflowError in timedelta(days=...) during the next
-        # _select_stale_candidates call, permanently breaking memory updates.
+        # 递回: 在 staleness_max_extension_days,一个
+        # LLM- 提供 extend_by_days=10**9 可以存储一个后来产
+        # 生的值 OverflowError 在下一轮中时间delta( 天数=.)
+        # _select_stale_candidates 呼叫， 永久断开记忆更新。
         cfg = _memory_config(
             max_facts=100,
             staleness_age_days=90,
@@ -793,9 +793,9 @@ class TestApplyUpdatesStaleFactsExtend:
 
         result = updater._apply_updates(current_memory, update_data)
 
-        # Stored value must be within timedelta-safe range
+        # 存储值必须在时间delta安全范围内
         assert result["facts"][0]["expected_valid_days"] == 3650
-        # Next-cycle candidate selection must not raise OverflowError
+        # 下一轮候选人甄选不得增加 OverflowError
         candidates = _select_stale_candidates(result, cfg)
         assert isinstance(candidates, list)
 
@@ -821,7 +821,7 @@ class TestApplyUpdatesStaleFactsExtend:
             "factsToRemove": [],
             "staleFactsToRemove": [{"id": "fact_gone", "reason": "outdated"}],
             "staleFactsToExtend": [
-                {"id": "fact_gone", "extend_by_days": 180},  # ignored: removed this cycle
+                {"id": "fact_gone", "extend_by_days": 180},  # 忽略: 删除了此循环
                 {"id": "fact_kept", "extend_by_days": 180},
             ],
         }
@@ -869,8 +869,8 @@ class TestApplyUpdatesStaleFactsExtend:
         assert "expected_valid_days" not in result["facts"][0]
 
     def test_fractional_extend_by_days_below_one_is_silently_skipped(self):
-        # extend_by_days=0.9 coerces to int 0, which is not a positive extension
-        # - must be rejected without writing a zero-delta expected_valid_days.
+        # extend_by_days =0.9 强迫为正 0,这不是正扩展
+        # - 拒绝时必须不写出0-delta expected_valid_days。
         updater = _make_updater(_memory_config(max_facts=100, staleness_age_days=90))
         current_memory = _make_memory([_make_fact("fact_a", days_ago=100)])
         update_data = {
@@ -887,11 +887,11 @@ class TestApplyUpdatesStaleFactsExtend:
         assert "expected_valid_days" not in result["facts"][0]
 
     def test_proposed_removal_not_extendable_even_when_cap_trims(self):
-        # When the per-cycle removal cap trims actual deletions, proposed-removal
-        # facts that survive the cap must still be excluded from extensions.
-        # f_low (confidence=0.6) and f_high (confidence=0.9) are both proposed
-        # for removal; cap=1 so only f_low is actually removed.  f_high must NOT
-        # be extended even though it wasn't removed this cycle.
+        # 当每周期取出上限的修剪实际删除时，
+        # 仍然必须排除在上限后的拟议取出事实。
+        # f_low (自信=0.6)和 f_high (自信=0.9)
+        # 均被提议去除。所以，只有 f_low 上限被实际去除。
+        # f_high 即使没有去除这个周期，也必须延长 NOT 上限。
         updater = _make_updater(
             _memory_config(
                 max_facts=100,
@@ -920,18 +920,18 @@ class TestApplyUpdatesStaleFactsExtend:
         result = updater._apply_updates(current_memory, update_data)
 
         ids = {f["id"] for f in result["facts"]}
-        assert "f_low" not in ids  # removed (lowest confidence=0.6 after sort; cap=1)
-        assert "f_high" in ids  # survived cap but must NOT be extended
+        assert "f_low" not in ids  # 删除( 最小置信度=0. 6 排序后。 上限= 1)
+        assert "f_high" in ids  # 存活上限，但必须延长 NOT
         f_high = next(f for f in result["facts"] if f["id"] == "f_high")
         assert "expected_valid_days" not in f_high
 
 
-# ── expected_valid_days on new facts (creation-time cap) ──────────────────
+# ── expected_valid_days 新的事实(创制-时间上限)
 
 
 class TestNewFactsExpectedValidDays:
     def test_stored_on_new_fact(self):
-        # evd=180 is within the default cap (90 * 20.0 = 1800), so stored as-is.
+        # evd=180在默认的上限(90 * 20.0 = 1800)内，所以存储为-is.
         updater = _make_updater(_memory_config(max_facts=100, fact_confidence_threshold=0.7))
         current_memory = _make_memory([])
         update_data = {
@@ -947,7 +947,7 @@ class TestNewFactsExpectedValidDays:
         assert result["facts"][0]["expected_valid_days"] == 180
 
     def test_creation_time_cap_applied_to_new_fact(self):
-        # evd=3650 exceeds the creation-time cap (90 * 3.0 = 270); stored as 270.
+        # evd=3650 超过创建时间上限(90 * 3.0 = 270;被存储为270.
         updater = _make_updater(
             _memory_config(
                 max_facts=100,
@@ -967,7 +967,7 @@ class TestNewFactsExpectedValidDays:
         result = updater._apply_updates(current_memory, update_data)
 
         assert len(result["facts"]) == 1
-        assert result["facts"][0]["expected_valid_days"] == 270  # clamped to 90 * 3
+        assert result["facts"][0]["expected_valid_days"] == 270  # 被夹住90 * 3
 
     def test_not_stored_when_absent(self):
         updater = _make_updater(_memory_config(max_facts=100, fact_confidence_threshold=0.7))
@@ -985,7 +985,7 @@ class TestNewFactsExpectedValidDays:
         assert "expected_valid_days" not in result["facts"][0]
 
 
-# ── Normalization of staleFactsToRemove ────────────────────────────────────
+# ── 规范化 staleFactsToRemove ──
 
 
 class TestNormalizeStaleFactsToRemove:
@@ -1067,7 +1067,7 @@ class TestNormalizeStaleFactsToRemove:
         assert result["staleFactsToRemove"][0]["reason"] == ""
 
 
-# ── Normalization of staleFactsToExtend ────────────────────────────────────
+# ── 规范化 staleFactsToExtend ──
 
 
 class TestNormalizeStaleFactsToExtend:
@@ -1150,7 +1150,7 @@ class TestNormalizeStaleFactsToExtend:
         assert result["staleFactsToExtend"] == []
 
 
-# ── Integration: _prepare_update_prompt ────────────────────────────────────
+# · 一体化:_prepare_update_prompt
 
 
 class TestPrepareUpdatePromptStaleness:
@@ -1179,7 +1179,7 @@ class TestPrepareUpdatePromptStaleness:
         assert "<stale_facts>" in prompt
 
     def test_staleness_section_omitted_when_not_triggered(self):
-        memory = _make_memory([])  # no facts at all
+        memory = _make_memory([])  # 完全没有事实
         updater = _make_updater(
             _memory_config(staleness_review_enabled=True, staleness_age_days=90, staleness_min_candidates=3),
             memory=memory,
@@ -1244,6 +1244,6 @@ class TestPrepareUpdatePromptStaleness:
 
         assert result is not None
         _, prompt = result
-        # After chat-format externalization, prompt is [SystemMessage, HumanMessage];
-        # the staleness section is injected into the user message.
+        # 聊天-信息外部化后，即为 SystemMessage, HumanMessage ];
+        # 将 staleness 部分注入用户信息。
         assert any("valid:365d" in getattr(m, "content", "") for m in prompt)

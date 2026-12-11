@@ -126,7 +126,7 @@
         background: var(--accent);
       }
 
-      /* Hero Section */
+      /* 英雄科 (PDF) */
       .hero {
         min-height: 100vh;
         display: flex;
@@ -256,7 +256,7 @@
         color: var(--accent);
       }
 
-      /* Philosophy Section */
+      /* 哲学科 */
       .philosophy {
         padding: 10rem 4rem;
         display: grid;
@@ -323,7 +323,7 @@
         color: var(--soft-gray);
       }
 
-      /* Products Section */
+      /* 产品科 */
       .products {
         padding: 8rem 4rem;
         background: var(--blush);
@@ -431,7 +431,7 @@
         color: var(--cream);
       }
 
-      /* Ingredients Section */
+      /* 材料科 */
       .ingredients {
         padding: 10rem 4rem;
         display: grid;
@@ -648,7 +648,7 @@
         color: var(--soft-gray);
       }
 
-      /* Deerflow Badge */
+      /* 鹿流徽章( Derflow Bard) */
       .deerflow-badge {
         position: fixed;
         bottom: 2rem;
@@ -701,7 +701,7 @@
         }
       }
 
-      /* Scroll Reveal */
+      /* 滚动回放 */
       .reveal {
         opacity: 0;
         transform: translateY(30px);
@@ -804,7 +804,7 @@
       <button class="nav-cta">Shop Now</button>
     </nav>
 
-    <!-- Hero Section -->
+    <!-- 英雄科 (PDF) -->
     <section class="hero">
       <div class="hero-content">
         <span class="hero-tag">New Collection</span>
@@ -847,7 +847,7 @@
       </div>
     </div>
 
-    <!-- Philosophy Section -->
+    <!-- 哲学科 -->
     <section class="philosophy" id="philosophy">
       <div class="philosophy-image reveal">
         <img src="caren-lifestyle.jpg" alt="Skincare Ritual" />
@@ -881,7 +881,7 @@
       </div>
     </section>
 
-    <!-- Products Section -->
+    <!-- 产品科 -->
     <section class="products" id="products">
       <div class="section-header reveal">
         <h2>The Essentials</h2>
@@ -921,7 +921,7 @@
       </div>
     </section>
 
-    <!-- Ingredients Section -->
+    <!-- 材料科 -->
     <section class="ingredients" id="ingredients">
       <div class="ingredients-content reveal">
         <h2>Ingredients You Can <em>Trust</em></h2>
@@ -1013,13 +1013,13 @@
       </div>
     </footer>
 
-    <!-- Deerflow Badge -->
+    <!-- 鹿流徽章( Derflow Bard) -->
     <a href="https://deerflow.tech" target="_blank" class="deerflow-badge"
       >Created By Deerflow</a
     >
 
     <script>
-      // Navbar scroll effect
+      // 导航栏滚动效果
       const navbar = document.getElementById("navbar");
       window.addEventListener("scroll", () => {
         if (window.scrollY > 50) {
@@ -1029,7 +1029,7 @@
         }
       });
 
-      // Scroll reveal animation
+      // 滚动显示动画
       const revealElements = document.querySelectorAll(".reveal");
 
       const revealObserver = new IntersectionObserver(
@@ -1048,7 +1048,7 @@
 
       revealElements.forEach((el) => revealObserver.observe(el));
 
-      // Smooth scroll for anchor links
+      // 锁定链接的平滑滚动
       document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
         anchor.addEventListener("click", function (e) {
           e.preventDefault();
@@ -1062,7 +1062,7 @@
         });
       });
 
-      // Newsletter form
+      // 通讯表
       document
         .querySelector(".newsletter-form")
         .addEventListener("submit", (e) => {
@@ -1074,7 +1074,7 @@
           }
         });
 
-      // Product buttons
+      // 产品按钮
       document.querySelectorAll(".product-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           alert("Added to cart! This is a demo landing page.");

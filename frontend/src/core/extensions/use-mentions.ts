@@ -56,7 +56,7 @@ export function useExtensionMentions(query: string, threadId: string) {
           if (!abort.signal.aborted) setState({ request, result });
         })
         .catch(() => {
-          /* Unmount, account, thread, or query change. */
+          /* 卸载，账户， 会话，或查询更改。 */
         });
     }, 150);
     return () => {
@@ -64,8 +64,8 @@ export function useExtensionMentions(query: string, threadId: string) {
       abort.abort();
     };
   }, [scope, request, hasProviders]);
-  // Keep settled suggestions during query/retry refreshes, but never across
-  // viewer, thread, locale or installed-snapshot changes.
+  // 在查询/重试时保留已解决的建议， 但绝对不会横跨查看器，
+  // 会话， locale 或已安装的 snapshot 更改。
   const result = !hasProviders
     ? empty
     : state?.request.scope === scope

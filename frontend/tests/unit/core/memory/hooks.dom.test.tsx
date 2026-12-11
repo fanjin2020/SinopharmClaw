@@ -113,8 +113,8 @@ for (const { action, contents } of cases) {
     );
     await waitFor(() => expect(result.current.query.memory).toEqual(before));
 
-    // Model a focus/refetch GET that captured the old server snapshot before
-    // the user mutated memory, but whose response is delayed in transit.
+    // 模拟一个焦点/回放 GET,在用户变异记忆之
+    // 前捕获了旧服务器快照，但其反应被延迟在中转。
     let refetch!: Promise<void>;
     act(() => {
       refetch = client.refetchQueries({ queryKey: ["memory"] });
@@ -156,7 +156,7 @@ for (const { action, contents } of cases) {
     expect(client.getQueryData(["memory"])).toEqual(confirmed);
     await waitFor(() => expect(result.current.query.memory).toEqual(confirmed));
 
-    // Cancelling the older read must not prevent subsequent server refreshes.
+    // 取消旧读数不能阻止随后的服务器刷新。
     const refreshed = memory(["newer server fact"], 3);
     rs.mocked(api.loadMemory).mockResolvedValueOnce(refreshed);
     await act(async () => {

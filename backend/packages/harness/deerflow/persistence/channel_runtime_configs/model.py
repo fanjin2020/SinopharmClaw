@@ -25,7 +25,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from deerflow.persistence.base import Base
 
-#: Longest provider key (registry names are short; this leaves headroom).
+#:最长提供方密钥(注册名为短。此为叶取出正厅).
 CHANNEL_RUNTIME_CONFIG_PROVIDER_LENGTH = 64
 
 
@@ -36,7 +36,7 @@ class ChannelRuntimeConfigRow(Base):
     config_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
     disconnected: Mapped[bool] = mapped_column(Boolean, nullable=False)
     version: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    # Epoch seconds of the last save, for operators; nothing compares it.
+    # Epoch 秒的最后一个保存， 对于操作员。 没有比对它。
     updated_at: Mapped[float] = mapped_column(Double, nullable=False)
 
     __table_args__ = (PrimaryKeyConstraint("provider", name="pk_channel_runtime_configs"),)

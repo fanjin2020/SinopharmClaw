@@ -164,7 +164,7 @@ def load_extensions(specs: Sequence[ExtensionSpec]) -> tuple[LoadedExtensions, l
     the Gateway still starts. `required: true` flips that to fail-closed for
     extensions whose absence changes behaviour rather than just observability.
     """
-    # Validate attribution before importing any extension, even optional ones.
+    # 在导入任何扩展名之前验证归属， 甚至可选的扩展名。
     bind_host_access(specs)
     registry = ExtensionRegistry()
     diagnostics: list[Diagnostic] = []
@@ -172,18 +172,18 @@ def load_extensions(specs: Sequence[ExtensionSpec]) -> tuple[LoadedExtensions, l
 
     for spec in specs:
         if spec.table_prefix:
-            # Registered unconditionally -- even for a disabled or later-failing
-            # spec -- because the tables it names may already exist in the
-            # database from a previous run. Excluding them from alembic's view
-            # is the safe direction; the risk this guards against is
-            # autogenerate proposing to drop them, not registering one prefix
-            # too many.
+            # 无条件注册 -- -- 即使是残疾或后发型
+            # -- -- 因为数据库中可能已经存在它从先前运行
+            # 起的名字的表格。 排除它们从 alembic
+            # 的观点中被排除是安全的方向。 这个守护者面临的
+            # 风险是主动提出放弃这些表格，而不是登记一个前缀
+            # 太多了，我还没说完呢
             #
-            # A prefix that collides with a host table name is not a
-            # per-extension failure `required: false` can shrug off: it
-            # corrupts the shared alembic filter for that host table for the
-            # life of the process, regardless of whether this extension ever
-            # loads. It always aborts startup.
+            # 与主机表名称相拼的前缀不是每扩展失败
+            # `required: false`,
+            # 可以缩出:它腐蚀了该主机表在进程寿
+            # 命上的共享 alembic 过滤器，
+            # 无论该扩展是否加载。它总是中止启动。
             try:
                 register_extension_table_prefix(spec.table_prefix)
             except ValueError as exc:
@@ -230,10 +230,10 @@ def load_extensions(specs: Sequence[ExtensionSpec]) -> tuple[LoadedExtensions, l
                 raise ExtensionLoadError(f"required extension {spec.use} declares invalid api marker")
             continue
         if declared is not None:
-            # ``isinstance(..., str)`` also accepts subclasses whose
-            # ``__str__``/``__format__`` methods can execute plugin code while
-            # we build an incompatibility diagnostic. Normalize with the base
-            # implementation before compatibility checks and rendering.
+            # ``isinstance(..., str)`` 也
+            # 接受子类，其 ``__str__`` /
+            # ``__format__`` 方法可以在我们构建不兼容诊断时执行
+            # 插件代码。在兼容性检查和渲染之前，与基础执行规范化。
             declared = str.__str__(declared)
         if declared is not None and not _compatible(declared, API_VERSION):
             message = f"extension requires extension-api {declared}, host provides {API_VERSION}. Install a matching version: pip install 'deerflow-extension-api{_range_for(declared)}'"
@@ -243,10 +243,10 @@ def load_extensions(specs: Sequence[ExtensionSpec]) -> tuple[LoadedExtensions, l
                 raise ExtensionLoadError(f"required extension {spec.use} declares incompatible api {declared}")
             continue
 
-        # Positional rollback, not registry.discard(spec.use): two specs may
-        # legitimately share the same `use` with different config, and
-        # discard-by-source would also erase an earlier, successfully
-        # installed instance that happens to share this spec's `use`.
+        # 位置回滚，而不是 registry.discard
+        # spec.use:两个光谱可能合法地与不同的
+        # 光谱共用 `use`,逐个被丢弃的光谱也会擦去一
+        # 个较早成功安装的，恰好是共享光谱的 `use`.
         mark = registry.mark()
         try:
             grant = spec.host_access.model_invocation
@@ -264,17 +264,17 @@ def load_extensions(specs: Sequence[ExtensionSpec]) -> tuple[LoadedExtensions, l
 
         loaded_sources.append(spec.use)
 
-    # Loading third-party code is exactly the event an operator needs positive
-    # confirmation of, and every other branch here is failure-only — so without
-    # this line a fully successful load is indistinguishable from a `plugins:`
-    # block the host never read. The x/y count names the difference between
-    # "all loaded" and "some were skipped" without repeating the per-failure
-    # errors already logged above.
+    # 装入第三方代码正是操作员需要肯定的事件，这里的
+    # 每一个分支都是只失败的——所以没有这条线，完全
+    # 成功的载荷就无法区分一个 `plugins:`
+    # 阻断主机从未读取。 x/y 点出"全部装入"
+    # 和"有些被跳过"之间的区别而不重复每一次失败。
+    # 上面已经记录出错误。
     if specs:
         logger.info("Extensions loaded: %d/%d (%s)", len(loaded_sources), len(specs), ", ".join(loaded_sources) or "none")
     else:
-        # Debug, not info: no configured plugins is the default state for almost
-        # every deployment, and an unconditional line would be pure boot noise.
+        # 调试，而不是信息:没有配置插件是几乎每个
+        # 部署的默认状态，无条件的行会是纯靴子噪声。
         logger.debug("No extensions configured")
 
     return registry.build(), diagnostics

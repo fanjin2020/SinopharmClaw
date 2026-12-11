@@ -11,10 +11,10 @@ from deerflow.community.url_safety import is_blocked_address, validate_delegated
     "address",
     [
         "100.64.0.0",
-        "100.64.1.1",  # CGNAT / Tailscale node
-        "100.100.100.200",  # Alibaba Cloud ECS instance metadata
+        "100.64.1.1",  # CGNAT / 分级节点
+        "100.100.100.200",  # 阿里巴巴克云 ECS 例元数据
         "100.127.255.255",
-        "::ffff:100.100.100.200",  # IPv4-mapped spelling of the same endpoint
+        "::ffff:100.100.100.200",  # 同一端点的IPv4- mapped 拼写
     ],
 )
 def test_shared_address_space_is_blocked(address):
@@ -33,8 +33,8 @@ def test_shared_address_space_is_blocked(address):
         "fe80::1",
         "fc00::1",
         "::ffff:127.0.0.1",
-        # NAT64 spelling of a metadata address reports is_global, so the
-        # reserved/private flags must keep applying alongside it.
+        # NAT64 拼写 a 元数据地址报告
+        # is_global,所以保留/私有旗帜必须同时使用。
         "64:ff9b::a9fe:a9fe",
     ],
 )

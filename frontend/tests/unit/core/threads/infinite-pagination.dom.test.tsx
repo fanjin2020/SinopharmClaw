@@ -25,8 +25,8 @@ import {
 } from "@/core/threads/hooks";
 import type { AgentThread } from "@/core/threads/types";
 
-// The first 50 server rows hold three sidecar threads, so the first visible
-// page of 50 primary threads ends at server offset 53, not 50.
+// 首个50个服务器行持有3个侧车服务个)会话个),因此50个主
+// 机会话个)的第一个可见页以服务器抵消53而结束，而不是50个。
 const SIDECAR_INDEXES = new Set([5, 22, 39]);
 const FIRST_PAGE_SERVER_ROWS =
   INFINITE_THREADS_PAGE_SIZE + SIDECAR_INDEXES.size;

@@ -53,9 +53,9 @@ _SAFE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_\-]+$")
 class JsonlRunEventStore(RunEventStore):
     def __init__(self, base_dir: str | Path | None = None):
         self._base_dir = Path(base_dir) if base_dir else Path(".deer-flow")
-        self._seq_counters: dict[str, int] = {}  # thread_id -> current max seq
-        # Weak ownership avoids leaking one lock per historical thread without
-        # splitting a live lock generation while a holder/waiter still owns it.
+        self._seq_counters: dict[str, int] = {}  # thread_id - > 当前最大
+        # 后列弱所有制避免每历史会话漏出一门锁而
+        # 活锁一代，而持锁人/侍者仍然拥有它。
         self._write_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
     def _get_write_lock(self, thread_id: str) -> asyncio.Lock:
@@ -76,7 +76,7 @@ class JsonlRunEventStore(RunEventStore):
                 if cancellation is None:
                     cancellation = exc
             except Exception:
-                # Retrieve the failure below after the owned work has settled.
+                # 将自有工程解决后发生的故障收回以下。
                 break
         if cancellation is not None:
             try:
@@ -164,7 +164,7 @@ class JsonlRunEventStore(RunEventStore):
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, prefix=".seq-", suffix=".tmp", delete=False) as file:
                 temporary = Path(file.name)
                 file.write(str(seq))
-            # Match the run's access policy before atomically publishing the floor.
+            # 在解剖版发布前，要符合运行的存取政策。
             temporary.chmod(run_mode)
             temporary.replace(path)
         finally:
@@ -221,7 +221,7 @@ class JsonlRunEventStore(RunEventStore):
         if thread_dir.exists():
             for f in thread_dir.glob("*.jsonl"):
                 f.unlink()
-            # Reset only after every run file has been removed successfully.
+            # 仅在每个运行文件成功被删除后重置。
             (thread_dir / ".seq-watermark").unlink(missing_ok=True)
 
     def _delete_run_file(self, thread_id: str, run_id: str) -> None:
@@ -265,7 +265,7 @@ class JsonlRunEventStore(RunEventStore):
         if not events:
             return []
 
-        # Group by thread_id; each thread has its own write lock and seq counter.
+        # 由 thread_id 组合。每组会话有自己的写锁和后继的取出柜台。
         by_thread: dict[str, list[dict[str, Any]]] = {}
         for ev in events:
             by_thread.setdefault(ev["thread_id"], []).append(ev)
@@ -345,8 +345,8 @@ class JsonlRunEventStore(RunEventStore):
             if f.tell():
                 f.seek(-1, os.SEEK_END)
                 if f.read(1) != b"\n":
-                    # A crash can leave either valid JSON without its newline
-                    # or a partial record. Never concatenate new JSON onto it.
+                    # 崩溃可以留下有效的 JSON, 但没有新线或部
+                    # 分记录。 永远不会将新的 JSON 写入其中。
                     f.write(b"\n")
             f.write(lines.encode("utf-8"))
 
@@ -397,9 +397,9 @@ class JsonlRunEventStore(RunEventStore):
         if not pending:
             return {}
 
-        # Keep the one-pass view stable against this backend's supported
-        # single-process writers. Without the write lock, reading run files one
-        # by one can mix events from opposite sides of a concurrent append.
+        # 相对于此后端支持的单进程写器， 保持单行视
+        # 图的稳定。 没有写入锁， 逐一读取运行的文件
+        # 就可以将事件从并行附件的相向侧面混合起来。
         async with self._get_write_lock(thread_id):
             task = asyncio.create_task(
                 asyncio.to_thread(self._read_thread_events, thread_id),
@@ -480,12 +480,12 @@ class JsonlRunEventStore(RunEventStore):
             if not isinstance(content, dict):
                 continue
             identity = message_identity(content)
-            # Earliest seq wins: a message re-persisted later keeps the position
-            # it first occupied in the feed.
+            # 厄利斯特后台获胜:一个消息被重覆
+            # 后保留了它最初在种子中占据的位置。
             if identity in wanted and identity not in found:
                 found[identity] = event["seq"]
-                # Later events can only be re-persisted copies that already lose
-                # that tiebreak, so the scan ends with the last wanted seq.
+                # 后来的事件只能是已经失去"断"的再活化的拷
+                # 贝，所以扫描以最后的被通缉的后遗症为结尾。
                 if len(found) == len(wanted):
                     break
         return found
@@ -503,8 +503,8 @@ class JsonlRunEventStore(RunEventStore):
             count = len(all_events)
             await asyncio.to_thread(self._delete_thread_files, thread_id)
             self._seq_counters.pop(thread_id, None)
-            # Mutations already queued on this lock resume after deletion; with
-            # files and the counter cleared, they recreate the thread at seq 1.
+            # 已排队于此锁上被删除后恢复。 在文件和计数
+            # 器被清除后， 它们会在以下 1 重现会话。
             return count
 
         return await self._run_mutation(thread_id, mutate)

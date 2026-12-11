@@ -110,8 +110,8 @@ export function ChannelProviderIcon({
   }
 
   if (normalizedProvider === "github") {
-    // GitHub agent threads (GitHub webhooks reach the channel manager as the
-    // `github` provider). Octicons mark-github, in the text color.
+    // GitHub 智能体会话 (GitHub Webhook 以
+    // `github` 提供方)八角形标记-github,以文字颜色。
     return (
       <svg
         viewBox="0 0 16 16"

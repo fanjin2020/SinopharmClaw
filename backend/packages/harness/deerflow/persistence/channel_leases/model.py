@@ -23,10 +23,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from deerflow.persistence.base import Base
 
-#: Longest provider key (registry names are short; this leaves headroom).
+#:最长提供方密钥(注册名为短。此为叶取出正厅).
 CHANNEL_LEASE_PROVIDER_LENGTH = 64
-#: Longest owner id. Matches ``runs.owner_worker_id``: the Gateway uses the
-#: RunManager worker id (``hostname:uuid``) as the lease owner.
+#:最长的业主id. Matches ``runs.owner_worker_id``: 网
+#关使用: RunManager 工人id ``hostname:uuid`` 作为租赁业主。
 CHANNEL_LEASE_OWNER_LENGTH = 128
 
 
@@ -36,10 +36,10 @@ class ChannelLeaseRow(Base):
     provider: Mapped[str] = mapped_column(String(CHANNEL_LEASE_PROVIDER_LENGTH), nullable=False)
     owner_id: Mapped[str] = mapped_column(String(CHANNEL_LEASE_OWNER_LENGTH), nullable=False)
     epoch: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    # Database-clock epoch seconds; see the module docstring.
+    # 数据库-时钟时代秒。参见模块docstring.
     lease_expires_at: Mapped[float] = mapped_column(Double, nullable=False)
-    # Whether the holder's transport was running at its last renewal, so a
-    # peer's status endpoint can report "configured but not running".
+    # 持有者运输在上次更新时是否运行，因此对等
+    # 方的地位终点可以报告"已配置但未运行".
     transport_running: Mapped[bool] = mapped_column(Boolean, nullable=False)
     updated_at: Mapped[float] = mapped_column(Double, nullable=False)
 

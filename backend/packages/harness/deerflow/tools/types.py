@@ -4,8 +4,8 @@ from langchain.tools import ToolRuntime
 
 from deerflow.agents.thread_state import ThreadState
 
-# Concrete runtime type used by all DeerFlow tools.
-# Using dict[str, Any] for the context parameter instead of the unbound ContextT
-# TypeVar prevents PydanticSerializationUnexpectedValue warnings when LangChain
-# calls model_dump() on a tool's auto-generated args_schema.
+# 混凝土运行时型被所有工具 DeerFlow 所使用。
+# 使用dict[str, Any]来代替无约束的上下文T TypeVar 防止
+# PydanticSerializationUnexpectedValue 当 LangChain
+# 在工具自动生成 args_schema 上调用 model_dump ()时的警告。
 Runtime = ToolRuntime[dict[str, Any], ThreadState]

@@ -38,7 +38,7 @@ class TestProjectRepository:
         assert [r["id"] for r in active] == [a["id"]]
         archived = await repo.list(status="archived", user_id="u1")
         assert [r["id"] for r in archived] == [b["id"]]
-        # other users see nothing
+        # 其他用户无一见
         assert await repo.list(user_id="u2") == []
 
     @pytest.mark.anyio
@@ -80,5 +80,5 @@ class TestProjectRepository:
 
         assert await repo.delete(p["id"], user_id="u1") is True
         record = await threads.get("t1", user_id="u1")
-        assert record is not None  # thread row intact
+        assert record is not None  # 会话行完好无损
         assert "deerflow_project_id" not in record["metadata"]

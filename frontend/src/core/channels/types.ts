@@ -21,8 +21,8 @@ export interface ChannelProvider {
   credential_fields: ChannelCredentialField[];
   credential_values?: ChannelRuntimeConfigValues;
   /**
-   * The app can receive scheduled-task updates through proactive push. This
-   * is a capability, not a notification preference. Older backends may omit it.
+   * 应用程序可以通过主动推进接收任务列表更新。 这
+   * 是能力， 不是通知的首选。 旧后端可能会忽略它。
    */
   proactive_notifications?: boolean;
   proactive_group_notifications?: boolean;

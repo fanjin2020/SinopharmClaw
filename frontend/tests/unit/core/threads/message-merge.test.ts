@@ -56,16 +56,16 @@ test("mergeMessages removes duplicate messages already present in history", () =
 });
 
 test("mergeMessages keeps a protected early message before the first shared anchor instead of dropping it", () => {
-  // #4065 established that an early message rescued by summarization must not
-  // be appended to the tail: its canonical position is earlier, and the tail is
-  // provably wrong. Suppressing it entirely was the other half of that fix, and
-  // it is how a user's own question disappeared from a long thread once the
-  // first history page no longer reached back to it (#4666).
+  // #4065规定，通过总结挽救的早期信息不
+  // 得附在尾巴上:它的犬齿位置更早，尾巴明
+  // 显是错误的。 完全将其压制在了该固定的另
+  // 外一半，而第一历史页再也无法回通后#
+  // 4666,用户自己的问题如何从长会话消失。
   //
-  // Both concerns hold at once: the message stays before the first shared
-  // anchor (never the tail), which is the one position both the checkpoint and
-  // seq-sorted history agree on. The gap to the unloaded pages remains, but a
-  // gap is recoverable by paging — a dropped message is not.
+  // 这两种关切同时存在:信息停留在第一个共享锚地(
+  // 从来不留尾巴)之前，这是检查点和随后各行各业历
+  // 史都同意的一站。 与已卸页的缺口依然存在，但通
+  // 过呼救可以恢复空白 — — 被丢弃的信息不是。
   const protectedEarly = {
     id: "protected-early",
     type: "human",
@@ -145,8 +145,8 @@ test("mergeMessages preserves historical run metadata on a live checkpoint repla
     {
       ...checkpointAi,
       run_id: "run-1",
-      // The replacement keeps the trusted feed position alongside the run
-      // metadata: dropping deerflow_seq here was defect R3.
+      // 替换者将信任的种子位置与跑道元数据并列: 下降
+      // deerflow_seq 这里有缺陷 R3.
       additional_kwargs: {
         turn_duration: 114,
         deerflow_seq: 1,
@@ -410,9 +410,9 @@ test("mergeMessages shows server human instead of optimistic duplicate after fir
 });
 
 test("edit replay of the only turn hides the optimistic copy once the server human arrives", () => {
-  // The runtime re-keys the first user message of a thread, so the persisted
-  // replacement never matches the optimistic id and only the count can confirm
-  // it. Masking the superseded turn drops the live count to zero first.
+  // 重键运行时重键 a会话的第一个用户消息，因此
+  // 坚持的替换从未与乐观的ID相匹配，只有计数才
+  // 能确认。 遮住被取代的转折将活计数降为0先。
   const supersededHuman = {
     id: "human-1__user",
     type: "human",
@@ -895,8 +895,8 @@ test("buildVisibleHistoryMessages filters superseded runs but keeps regenerated 
     },
   ];
 
-  // run_id is carried onto each content message (#3779) so historical subtask
-  // cards can fetch their persisted step history on expand.
+  // run_id 被带入每个内容消息( E)#3779)
+  // 所以历史子任务卡可以获取他们坚持的步道历史来进行扩展。
   expect(buildVisibleHistoryMessages(rows, new Set(["run-old"]))).toEqual([
     { ...newHuman, run_id: "run-new", additional_kwargs: { deerflow_seq: 3 } },
     { ...newAi, run_id: "run-new", additional_kwargs: { deerflow_seq: 4 } },
@@ -919,10 +919,10 @@ test("buildVisibleHistoryMessages attaches run_id to each content message (#3779
   expect((result[0] as { run_id?: string }).run_id).toBe("run-1");
 });
 
-// Regression coverage for #3825: after context summarization the backend emits
-// RemoveMessage(ALL) + summary + retained, and onUpdateEvent rescues the removed
-// messages into a current-stream transient bridge. The bridge fills only the
-// journal flush/refetch gap and never mutates canonical history pages.
+// 退缩覆盖率 #3825: 上下文摘要后， 后端会发出
+// RemoveMessage(ALL+ 摘要+保留，以及
+// onUpdateEvent 将删除的信息保存到当前流中转桥。
+// 桥只填补了日记冲出/补出空格，并且从未变异犬科历史页面。
 
 const summarizationHuman1 = {
   id: "human-1",
@@ -974,12 +974,12 @@ test("resolveTransientHistoryBridge appends rescued messages after canonical his
 });
 
 test("resolveTransientHistoryBridge does not collapse an unloaded gap before its first canonical anchor", () => {
-  // Real regression shape from thread 4e81444d-c6ce-471e-93fd-b6ddb18dc938:
-  // the default history page starts at event seq=35, while the clarification
-  // conversation lives at seq=2..14. Context compression captured both the
-  // old turns and a later message that overlaps the canonical page. The old
-  // turns must stay suppressed until their canonical page loads; otherwise
-  // the unloaded seq=15..34 gap is visually collapsed before the page anchor.
+  // 真实回归形状来自会话)4e81444d-c6ce-471e-93fd-b6ddb18dc938:
+  // 默认历史页起始于事件下=35,而澄清对话则停
+  // 留在事件下=2.14。背景压缩既捕捉了旧的转
+  // 折，又捕捉了与相重叠的后发消息。旧的转折必须
+  // 被压制，直到其加载到相容的取出。否则所卸的后
+  // 发=15.34个空隙在页面锁定之前视同崩溃。
   const clarificationRequest = {
     id: "clarification-request",
     type: "ai",
@@ -1217,8 +1217,8 @@ test("mergeTransientHistoryBridgeOrder returns the same array when nothing is ne
     [summarizationHuman1, summarizationAi1],
   );
 
-  // Identity, not just equality: this runs per render while the bridge is
-  // active and feeds the coalesced render memo (#4409 Phase 1).
+  // 身份，而不仅仅是平等:在桥通时，每条指向每个指向，
+  // 并供养被接合的指向备忘录#4409,第1阶段。
   expect(mergeTransientHistoryBridgeOrder(order, [summarizationAi1])).toBe(
     order,
   );
@@ -1268,8 +1268,8 @@ test("mergeTransientHistoryBridgeOrder keeps a recaptured protected prefix in pl
 });
 
 test("merge keeps the full conversation across summarization even when visibleHistory lags (regression for #3825)", () => {
-  // Hidden summary (name === "summary") + the retained latest answer is all the
-  // live thread carries after RemoveMessage(ALL).
+  // 隐藏摘要(取名QQ"摘要")+保留了最新答案是所有现场
+  // 会话所携带的后传 RemoveMessage ALL.
   const hiddenSummary = {
     id: "summary-1",
     type: "human",
@@ -1278,8 +1278,8 @@ test("merge keeps the full conversation across summarization even when visibleHi
   } as Message;
   const postSummaryThread = [hiddenSummary, summarizationAi2];
 
-  // The bad render: visibleHistory is still empty, so without the buffer the
-  // rescued round-1/2 messages exist in neither merge input and are lost.
+  // 差的渲染: visibleHistory 仍然是空的，所以没有
+  // 缓冲器，被救出回回回1/2的消息就存在于两个输入中，并且丢失了。
   const effectiveHistory = resolveTransientHistoryBridge(
     [],
     summarizationMovedMessages,
@@ -1296,7 +1296,7 @@ test("merge keeps the full conversation across summarization even when visibleHi
 });
 
 test("pruneConfirmedTransientMessages drops canonical identities but keeps the rest", () => {
-  // History has caught up on the first two rescued messages only.
+  // 历史只赶上了前两条被拯救的信息。
   expect(
     pruneConfirmedTransientMessages(summarizationMovedMessages, [
       summarizationHuman1,
@@ -1312,9 +1312,9 @@ test("pruneConfirmedTransientMessages keeps entries while canonical history is s
 });
 
 test("resolveTransientHistoryBridge prefers canonical copy over stale transient copy", () => {
-  // Same identity, but the buffered copy is an older snapshot. The live history
-  // copy (e.g. the finalized answer) must win — the buffer only fills gaps, it
-  // must never overwrite a message history already shows.
+  // 相同身份，但缓冲副本是更古老的快照。 活历史副
+  // 本 e.g. 已定稿的答案必须取胜——缓冲只能
+  // 填补空白，它绝不能覆盖一个已经显示的信息历史。
   const staleBuffered = {
     id: "ai-1",
     type: "ai",
@@ -1349,7 +1349,7 @@ test("computeSummarizationTransientMessages captures live turns dropped before t
     summarizationHuman2,
     summarizationAi2,
   ];
-  // Summarization emits RemoveMessage(ALL) + hidden summary + retained answer.
+  // 总结出 RemoveMessage ALL + 隐藏摘要+ 保留答案。
   const summarizationMessages = [removeAll, hiddenSummary, summarizationAi2];
 
   expect(
@@ -1371,8 +1371,8 @@ test("computeSummarizationTransientMessages rescues rendered processing steps mi
       content: `step ${step}`,
     } as Message;
   });
-  // The SDK has already advanced to the 10-message post-compaction window,
-  // while the UI's previous committed frame still contains steps 1..10.
+  // SDK 已经推进到10元后相接窗口，而
+  // UI 之前承诺的帧仍然包含有步骤1.10.
   const staleLiveSnapshot = processingMessages.slice(4);
   const summarizationMessages = [
     {
@@ -1501,8 +1501,8 @@ test("rendered message ledger survives rolling live windows before repeated comp
     processingMessages.map((message) => message.id),
   );
 
-  // A later compaction retains only 19..23. The accumulated display ledger
-  // must still supply 14..18 (and every older displayed step) to the bridge.
+  // 后期的收缩只保留了19.23. 累积的显示分类账
+  // 仍须向桥提供14.18(和每个更古老的显示步骤).
   const retainedTail = processingMessages.slice(18);
   const moved = computeSummarizationTransientMessages(
     retainedTail,
@@ -1677,8 +1677,8 @@ test("local turn order keeps an existing clarification card with its original tu
     "tool:clarification-call",
   ]);
 
-  // A live checkpoint tail can be woven after the newly persisted human
-  // message even though the card was already visible before submission.
+  // 活检查点尾可被编织出新坚持的人类
+  // 信息，尽管卡片在提交前已经可见。
   expect(
     restoreLocalTurnMessageOrder(
       [
@@ -1867,10 +1867,10 @@ test("local turn order repairs a displaced suffix when the human is first", () =
 });
 
 test("local turn order anchors on the latest non-baseline human after compaction", () => {
-  // A summarized checkpoint may omit an older human that remains in canonical
-  // history. The latest non-baseline human is the submitted turn even before
-  // the server assigns it an id; choosing the first identifiable one would move
-  // established intervening turns around the old human.
+  // 简略检查点可能会忽略一个在犬科史上还留
+  // 下的老人类。 最新的非基线人类是在服务
+  // 器指定身份之前提交的转弯。选择第一个可
+  // 以识别的人将固定的干预转弯绕出老人类。
   const oldHistoryHuman = {
     id: "old-history-human",
     type: "human",
@@ -1953,10 +1953,10 @@ test("history-confirmed current steps still move behind their human", () => {
 });
 
 test("local turn order keeps the current run's persisted steps after the new human", () => {
-  // After an interrupt/stop, the current turn's already-executed steps are
-  // flushed into canonical history. They belong AFTER the new human input even
-  // though history now confirms them — treating them as displaced old message
-  // would move the current run's own progress above the message that owns it.
+  // 中断/停止后，当前已经执行的步子被冲入了犬科
+  // 历史。它们属于新的人类投入 AFTER,尽管
+  // 历史现在证实了它们——把它们当作被转移的旧信息，
+  // 将推动当前跑步本身的进步超越拥有它的信息。
   const previousHuman = {
     id: "previous-human",
     type: "human",
@@ -1989,7 +1989,7 @@ test("local turn order keeps the current run's persisted steps after the new hum
     "tool:call-current",
   ]);
 
-  // The human already at its correct position, followed by its own steps.
+  // 人类已经处于正确位置，然后是自己的步骤。
   expect(
     restoreLocalTurnMessageOrder(
       [previousHuman, currentHuman, currentAnsweredStep, currentToolStep],
@@ -2004,8 +2004,8 @@ test("local turn order keeps the current run's persisted steps after the new hum
     currentToolStep,
   ]);
 
-  // An empty explicit set exercises the pending-human run_id anchor and still
-  // protects the persisted current-run steps.
+  // 空的显式套装会锻炼待发人 run_id
+  // 锚地，仍能保护被持续执行的当前步骤。
   expect(
     restoreLocalTurnMessageOrder(
       [previousHuman, currentHuman, currentAnsweredStep, currentToolStep],
@@ -2020,8 +2020,8 @@ test("local turn order keeps the current run's persisted steps after the new hum
     currentToolStep,
   ]);
 
-  // Even when the current turn's human is missing its run_id, explicit
-  // current-turn run ids keep its steps in place below the human.
+  // 即使现在的转弯人缺失了 run_id,明确
+  // 的倒转跑道代号仍然将它的步子保持在人下方。
   const humanWithoutRun = {
     id: "current-human",
     type: "human",
@@ -2043,10 +2043,10 @@ test("local turn order keeps the current run's persisted steps after the new hum
 });
 
 test("local turn order restores a clarification card that only canonical history confirmed", () => {
-  // The card can reach the merged list through the REST history page without
-  // ever entering the live checkpoint `messages` value, so it is not in the
-  // pre-submit baseline. It must still be treated as an established-past-turn
-  // message (not an in-flight pending step) and stay above the new human.
+  // 该卡可以通过 REST 历史页到达合并名单，而从
+  // 未进入活检查点 `messages` 值，因此
+  // 它不在提交前的基准中，仍然必须作为既定的后转回信
+  // 息(不是飞行中等待步骤)对待，并停留在新人上方。
   const previousHuman = {
     id: "previous-human",
     type: "human",
@@ -2074,20 +2074,20 @@ test("local turn order restores a clarification card that only canonical history
     type: "ai",
     content: "Reading the report",
   } as Message;
-  // Baseline captured at submit time: the previous turn is there, but the
-  // card has not reached the live checkpoint yet, so it is absent.
+  // 提交时捕获的基线:上个转弯就在那里，
+  // 但卡片尚未到达活检查点，所以没有。
   const baselineIdentities = new Set([
     "message:previous-human",
     "message:previous-answer",
   ]);
-  // Canonical history has already committed the card identity.
+  // 警棍队已经把身份证身份交出来
   const historyIdentities = new Set([
     "message:previous-human",
     "message:previous-answer",
     "tool:clarification-call",
   ]);
 
-  // The merged list has the card woven after the new human (from history).
+  // 合并名单有新人后所编出(从历史)的卡。
   expect(
     restoreLocalTurnMessageOrder(
       [
@@ -2110,10 +2110,10 @@ test("local turn order restores a clarification card that only canonical history
 });
 
 test("reconnected turn order moves same-run steps back behind the user message", () => {
-  // Reload mid-run: replayed `messages-tuple` steps reach the merged list
-  // before the turn's human message (the retained replay buffer may have
-  // dropped it). The live-only human is woven before the next shared anchor,
-  // leaving same-run steps above the user message they belong to.
+  // 重装中跑:重放 `messages-tuple` 步
+  // 骤在转弯的人类消息(被保留的再播放缓冲器可能已经丢
+  // 弃)之前到达合并列表。 仅活的人类被编织到下一个共享
+  // 主播之前，让相同的运行步骤在他们所属的用户消息上方。
   const stepA1 = {
     id: "step-a1",
     type: "ai",
@@ -2146,9 +2146,9 @@ test("reconnected turn order moves same-run steps back behind the user message",
 });
 
 test("reconnected turn order leaves a resent turn after an interrupted run untouched", () => {
-  // Legit layout: an interrupted earlier run left steps without a final
-  // answer, then the user sent a new message. The earlier run's steps must
-  // NOT be pulled below the new human message.
+  // 合法布局:一个中断的左行步骤，没有最后的
+  // 答案，然后用户发送了新的消息。 先前的跑
+  // 步 NOT 必须被拉到新的人类消息下面。
   const interruptedStep = {
     id: "step-old",
     type: "ai",
@@ -2174,9 +2174,9 @@ test("reconnected turn order leaves a resent turn after an interrupted run untou
 });
 
 test("reconnected turn order keeps interrupted uniform-run history in its original turn", () => {
-  // Branch-seeded and mocked feeds can stamp every message with one run_id.
-  // Without a terminal answer, that synthetic id cannot prove that the older
-  // tool step belongs to the newer human turn.
+  // 分会种子和模拟的种子可以用一 run_id 来给每条消息盖上印章。
+  // 没有终端答案，这个合成的id无法证
+  // 明更古老的工具步骤属于更新的人转弯。
   const human1 = {
     id: "human-1",
     type: "human",
@@ -2259,10 +2259,10 @@ test("reconnected turn order only moves steps of the sandwiched run in multi-tur
 });
 
 test("reconnected turn order moves live-only steps before any history loads", () => {
-  // Right after reconnect no history page has landed yet: every live message
-  // lacks run_id. A run_id-less step below the human proves the live stream
-  // is past turn start, so run_id-less steps above the human belong to the
-  // same reconnected run.
+  // 重新连接之后， 历史页面还没有登陆: 每条直播信息
+  // 都缺少 run_id. A run_id - 人类
+  // 以下的低阶证明直播溪流已经过了转弯起跑期， 因此
+  // run_id - 人类之上的低阶属于同一重接跑道。
   const earlyStep = {
     id: "live-early",
     type: "ai",
@@ -2286,10 +2286,10 @@ test("reconnected turn order moves live-only steps before any history loads", ()
 });
 
 test("reconnected turn order keeps run_id-less steps when no run_id-less step follows the human", () => {
-  // A run_id-less step above the human is only attributable to the current
-  // run when the run_id-less live stream continues below the human. With
-  // every message below the human carrying a (different) run_id, the stray
-  // step may belong to an older turn and must stay put.
+  // A run_id —人类上下行走的一步只能归因于
+  // 当前运行 run_id —人类下行走的一行无活溪。
+  // 人类下行的每条信息(不同)都带有 run_id,
+  // 而走的一行可能属于更老的一行，必须停留在原地。
   const human1 = { id: "human-1", type: "human", content: "First" } as Message;
   const step1 = {
     id: "step-1",
@@ -2392,10 +2392,10 @@ test("reconnected turn order is a no-op when the human message already leads its
 });
 
 test("reconnected turn order keeps a completed turn's answer above the next human message", () => {
-  // Regression for the branch-thread e2e shape: history feeds where every
-  // message shares one run_id (branch-seeded threads, mocked feeds). A
-  // terminal answer completes its turn and must never be pulled below the
-  // next human message even though the naive same-run check would match.
+  // 分行行走e2e形状的回转:历史反馈，每条消息共
+  // 享一个 run_id (分支种子会话， 模拟的)
+  // . 终端解答完成后会完成回转，即使天真同运行
+  // 的检查会匹配，也绝不能被拉到下一条人类信息下。
   const human1 = {
     id: "human-1",
     type: "human",
@@ -2463,10 +2463,10 @@ test("reconnected turn order keeps a completed turn's answer above the next huma
 });
 
 test("reconnected turn order treats a content-only streaming text as a boundary", () => {
-  // Accepted transient (#4304): a still-streaming text step looks like a
-  // terminal answer until its tool call arrives, so it stays above the human
-  // until canonical history heals the order. Tool-calling steps after the
-  // last such boundary are still restored.
+  // 接受瞬间#4304:一个静流的文本步骤看起来
+  // 就像一个终端答案，直到它工具调用到达，所以
+  // 它停留在人类之上，直到犬科历史愈合了命令。
+  // 上次这样的边界之后的工具调用步骤仍然被恢复。
   const streamingText = {
     id: "streaming-text",
     type: "ai",
@@ -2585,7 +2585,7 @@ test("computeSummarizationTransientMessages excludes already-summarized control 
     summarizationAi2,
   ];
 
-  // priorSummary is in the summarized set, so it must not enter the bridge.
+  // priorSummary 为集后集，故不得入通通通通通。
   expect(
     computeSummarizationTransientMessages(
       liveThreadBeforeSummary,
@@ -2596,9 +2596,9 @@ test("computeSummarizationTransientMessages excludes already-summarized control 
 });
 
 test("full summarization rescue pipeline keeps the conversation when history state lags (regression for #3825)", () => {
-  // Exercises the whole rescue algorithm the hook runs: derive the moved
-  // messages, buffer them, then merge against the post-summary thread while the
-  // canonical run-event page is still stale (empty).
+  // 练习钩子所运行的整个救援算法: 获取被移
+  // 动的消息，缓冲它们，然后与后摘要会话相并并
+  // 用，而犬科运行事件页仍然被僵化(空出).
   const removeAll = {
     id: "__remove_all__",
     type: "remove",
@@ -2657,15 +2657,15 @@ test("refresh reconstructs the same 1-to-6 order from run events without a bridg
 });
 
 test("a compacted checkpoint's protected user message survives a history page window that misses it (#4666)", () => {
-  // Captured from a real two-round long run: once the thread passes the
-  // 50-row `/messages/page` window AND context compaction fires, the two
-  // sources stop overlapping at the head. History's first page starts
-  // mid-run, while the compacted checkpoint still carries the turn's first
-  // user message (summarization rescues the dynamic-context triplet).
+  // 从真正的两轮长跑中被抓住:一经会话通过50-行
+  // `/messages/page` 窗口 AND
+  // 上下文收紧起火，两个来源就停止了头部重叠。 历史
+  // 第一页从中跑起，而收紧的检查点仍然背负着转弯的第
+  // 一个用户信息(摘要拯救了动态-收紧的三重通訊).
   //
-  // That message is the user's own question. Suppressing it because its
-  // canonical position sits in an unloaded page makes it vanish from the
-  // transcript entirely — the "用户消息消失" reports in #4666 / #4508 / #4363.
+  // 信息是用户自己提出的问题。 压制它是因为其虚构的姿势
+  // 坐落在被卸下一页， 使它从记录中完全消失—— “ ”
+  // 报告在 #4666/ #4508/ #4363 中。
   const reminder = {
     id: "u1",
     type: "system",
@@ -2688,9 +2688,9 @@ test("a compacted checkpoint's protected user message survives a history page wi
     content: "SECOND-QUESTION",
   } as Message;
 
-  // First history page: starts mid-run, has_more=true — no first user message.
+  // 第一历史页:起中跑， has_more = true ——无第一位用户信息。
   const canonicalWindow = [recentStep, laterUserMessage];
-  // Compacted checkpoint: reminder + rescued first user message + recent tail.
+  // 收缩检查点:提醒+已救出首个用户消息+最近尾。
   const compactedCheckpoint = [reminder, firstUserMessage, recentStep];
 
   const merged = mergeMessages(canonicalWindow, compactedCheckpoint, []);
@@ -2701,10 +2701,10 @@ test("a compacted checkpoint's protected user message survives a history page wi
 });
 
 test("a checkpoint message earlier than the loaded window is placed by its seq (#4666)", () => {
-  // With `deerflow_seq` on both sides, placement stops being a guess. Captured
-  // shape: after compaction the checkpoint still holds the turn's first user
-  // message (seq=2) while the first history page starts at seq=29, so the only
-  // anchor available to the old rule sat 25 rows into the window.
+  // 由两侧的 `deerflow_seq` 设置停止为
+  // 猜想。 被捕获的形状:收缩后检查点仍然持有转弯的第
+  // 一个用户信息(seq=2),而第一个历史页则起于下
+  // 行=29,所以旧规则唯一可用的锚坐入了窗口25行。
   const withSeq = (message: Message, seq: number) =>
     ({
       ...message,
@@ -2733,9 +2733,9 @@ test("a checkpoint message earlier than the loaded window is placed by its seq (
     58,
   );
 
-  // The anchor must sit INSIDE the window, as it does in the captured run
-  // (canonical #25 of 50): weaving before the anchor is what puts the message
-  // in the middle, and only seq can say it belongs at the head.
+  // 锚必须坐到窗口上 INSIDE,就像被捕获跑道
+  // (被俘50跑道#25道))一样:在锚上前编织
+  // 是将信息放入中间的，只有后方才能说它属于头部。
   const canonicalWindow = [windowStep, laterUserMessage, anchorStep];
   const compactedCheckpoint = [firstUserMessage, anchorStep];
 
@@ -2764,13 +2764,13 @@ test("buildVisibleHistoryMessages carries each row's seq onto the message", () =
 });
 
 test("a checkpoint message earlier than the loaded window is placed by its seq even when the two sides share no anchor (#4666)", () => {
-  // What a user hits by opening an old, already-summarized conversation and
-  // sending a new message. The loaded page is the newest rows from BEFORE that
-  // turn; the compacted checkpoint holds only the rescued first user message
-  // plus steps of the new run, which are not in the feed yet. The two sides
-  // therefore share no identity at all and the anchor walk never runs — so the
-  // rescued turn was appended after the whole window (measured at row 50 of 50
-  // on a reproducing run) even though its seq was known the entire time.
+  // 用户打开一个已经概括的旧对话并发送了新消息，这段内
+  // 容是怎样的点击。 已装入的页面是 BEFORE 中
+  // 最新的一行， 转接。 压缩的检查点仅保存了已救的第
+  // 一个用户信息加上新运行的步骤， 但这些步骤尚未在种
+  // 子中。 因此， 双方完全没有身份， 锚行从不运行。
+  // 整个窗口(在复制跑道上50行中衡量)之后，又被
+  // 附加了被拯救的转弯，尽管其后继部分是一直已知的。
   const withSeq = (message: Message, seq: number) =>
     ({
       ...message,
@@ -2795,8 +2795,8 @@ test("a checkpoint message earlier than the loaded window is placed by its seq e
       174,
     ),
   ];
-  // Steps of the run the user just started: still streaming, so no seq yet, and
-  // no identity in common with the page on screen.
+  // 运行步骤用户刚刚开始: 仍然流出， 所以
+  // 还没有， 和屏幕上的页面没有共同的特性。
   const newRunSteps = [
     { id: "step-new-1", type: "ai", content: "…new step 1" } as Message,
     { id: "step-new-2", type: "ai", content: "…new step 2" } as Message,
@@ -2816,8 +2816,8 @@ test("a checkpoint message earlier than the loaded window is placed by its seq e
 });
 
 test("local turn order anchors on the exact submitted human identity (X__user normalized)", () => {
-  // The anchor recorded at submit time names one identity; the server's
-  // visible copy arrives as `<id>__user` and normalizes onto it.
+  // 提交时记录的锚点名称为一身份。服务器的可见副本以
+  // `<id>__user` 形式到达，并正常登入。
   const previousHuman = {
     id: "previous-human",
     type: "human",
@@ -2853,10 +2853,10 @@ test("local turn order anchors on the exact submitted human identity (X__user no
 });
 
 test("local turn order keeps established history while the anchored human is absent", () => {
-  // R2: the checkpoint baseline covers only the latest turn while canonical
-  // history holds an older one. Until the submitted human reaches the render
-  // snapshot, no reordering may happen — a history-only human outside the
-  // baseline is not proof of the current turn.
+  // R2:检查点基线只涵盖最近的转弯，而犬科历史
+  // 则保留了更古老的转弯。 在被提交人类到达剖
+  // 面快照之前，不可能出现再排序的情况——一个仅
+  // 位于基线之外的历史人类并不能证明目前的转弯。
   const earlierAnswer = {
     id: "earlier-answer",
     type: "ai",
@@ -2904,8 +2904,8 @@ test("local turn order keeps established history while the anchored human is abs
 });
 
 test("local turn order with a null anchor never borrows a history-only human", () => {
-  // Hidden human-input replies and regenerate replays submit no visible
-  // human, so no human identity may anchor the repair at all.
+  // 隐藏的人类输入回放和再生再出游戏不会提交任何可
+  // 见的人类，因此任何人类身份都不可能将修复锚地。
   const earlierAnswer = {
     id: "earlier-answer",
     type: "ai",
@@ -2968,15 +2968,15 @@ test("local turn order repair is idempotent across repeated deliveries", () => {
 
   const once = restoreLocalTurnMessageOrder(displaced, ...args);
   expect(once).toEqual([previousHuman, submittedHuman, earlyStep]);
-  // Re-merging the same repaired snapshot converges to the identical order.
+  // 重现相同的被修复的快照与相同的顺序一致
   expect(restoreLocalTurnMessageOrder(once, ...args)).toEqual(once);
   expect(restoreLocalTurnMessageOrder(displaced, ...args)).toEqual(once);
 });
 
 test("mergeMessages preserves canonical seq when a live copy without seq replaces the content (R3)", () => {
-  // Content replacement must not drop trusted ordering metadata: the live
-  // checkpoint copy refreshes the text, but the thread-global position the
-  // feed established stays attached to the merged message.
+  // 内容替换不能丢弃信任的订单元数据:活
+  // 字检查点复制件刷新了文本，但线程-全
+  // 局位置已建立的信息保留在合并消息上。
   const history = buildVisibleHistoryMessages(
     [
       {
@@ -3017,10 +3017,10 @@ test("mergeMessages preserves canonical seq when a live copy without seq replace
 });
 
 test("mergeMessages places a live message with seq inside the loaded window by position (R4)", () => {
-  // Identity anchors alone weave a pending live message before the NEXT shared
-  // anchor, inverting positions the server already settled: history
-  // H-first(1), A-second(3), A-last(5) plus live H-second(2), A-last(5) came
-  // out as 1,3,2,5. The trusted seq skeleton must produce 1,2,3,5.
+  // 身份主播单在 NEXT 共享主播之前编织了待发的活口信，倒
+  // 置服务器已经确定的位置:历史 H-第一(1),A-第二(3),
+  // A-最后(5)外加活口 H-第二(2),A-最后(5)出
+  // 自1,3,2,5. 被信任的后继骨架必须出出1,2,3,5.
   const withSeq = (message: Message, seq: number) =>
     ({
       ...message,

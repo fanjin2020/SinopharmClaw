@@ -19,8 +19,8 @@ from deerflow.authz.plugin_targets import (
     plugin_page_target,
 )
 
-# One sample set reused for every copy of the namespace rule, so a divergence
-# between them fails here instead of at runtime.
+# 一种样集对命名空间规则的每一份复制件都重复使
+# 用，因此它们之间的分歧在此失败，而不是运行时。
 VALID_NAMESPACES = [
     "a",
     "acme.reports",
@@ -49,7 +49,7 @@ VALID_SURFACE_IDS = ["reports", "my-page", "a1", "x" * 64]
 INVALID_SURFACE_IDS = ["", "Reports", "1a", "my_page", "a.b", "a" * 65, "-page"]
 
 
-# --- Composing -----------------------------------------------------------------
+# --编-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出
 
 
 @pytest.mark.parametrize("namespace", VALID_NAMESPACES)
@@ -75,7 +75,7 @@ def test_action_and_page_targets_are_byte_identical_for_one_declared_name():
     assert plugin_action_target("acme.reports", "reports") == plugin_page_target("acme.reports", "reports")
 
 
-# --- Rejecting -----------------------------------------------------------------
+# --- 拒绝- – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
 
 
 @pytest.mark.parametrize("namespace", INVALID_NAMESPACES)
@@ -132,7 +132,7 @@ def test_namespace_charset_is_not_reused_for_parts():
         plugin_action_target("acme.reports", "report.v2")
 
 
-# --- Drift guard ---------------------------------------------------------------
+# ——活活活卫 --活活地卫。
 
 
 def _accepted_by_plugin_targets(namespace: str) -> bool:

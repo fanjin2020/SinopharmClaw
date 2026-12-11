@@ -100,8 +100,8 @@ from deerflow_extension_api.settings import SettingsField
 from deerflow_extension_api.skill_mutations import AssessmentRef, AssetRevision, BundleFile, HostCheckResult, MutationCapabilities, Operation, Proposal, ProposalBundle, SkillMutationService, SkillRevisionView
 from deerflow_extension_api.state import ExtensionData
 
-#: Contract version. Before 1.0, minors may break and patches are additive.
-#: From 1.0 on, bump the major for breaking changes.
+#:合同版在1.0之前，未成年人可以断裂并被补丁为添加剂。
+#:从1.0起，为突破变化而撞出主机。
 API_VERSION = "0.2.9"
 
 __all__ = [

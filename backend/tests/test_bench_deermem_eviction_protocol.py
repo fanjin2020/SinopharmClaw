@@ -35,7 +35,7 @@ def _dataset(rows: list[dict[str, Any]]) -> LongMemEvalDataset:
 def _rows_with_exclusions() -> list[dict[str, Any]]:
     rows = [_row(question_id, "knowledge-update") for question_id in _eligible_ids("ku")]
     rows += [_row(question_id, "temporal-reasoning") for question_id in _eligible_ids("tr")]
-    # Every excluded row sorts before the eligible IDs, so a broken exclusion changes the recomputed selection.
+    # 每一个在合格ID之前被排除的行类型，所以一个被打破的排除会改变重算的选择。
     rows.append(_row("ku-000-pilot", "knowledge-update"))
     rows.append(_row("ku-000_abs", "knowledge-update"))
     rows.append(_row("ku-000-long-answer", "knowledge-update", answer="a" * 150))
@@ -91,7 +91,7 @@ def test_selection_recomputation_applies_every_published_exclusion() -> None:
     excluded = {"ku-000-pilot", "ku-000_abs", "ku-000-long-answer", "ku-000-refusal", "ku-000-evidence"}
     pinned = {question_id for question_ids in manifest.scenarios.values() for question_id in question_ids}
     assert not (excluded & pinned)
-    # Dropping the pilot exclusion changes the recomputed selection, so validation must fail against the pinned IDs.
+    # 放弃试播集会改变重算的选择，因此，对被绑定的ID的验证必须失败。
     with pytest.raises(DatasetIntegrityError):
         validate_official_selection(_dataset(_rows_with_exclusions()), _manifest(excluded_pilot_ids=[]))
 
@@ -107,8 +107,8 @@ def _bank(size: int = 5) -> list[EvidenceRecord]:
 
 
 def test_distractor_offset_derivation_and_wraparound_are_pinned() -> None:
-    # Hardcoded expectations for sha256(f"offset-ns:{case_id}").digest()[:4] % 5;
-    # a regression in the digest slice, modulus, or wraparound changes these indices.
+    # sha256(f)"抵消-ns:{ case_id }"的硬码预期值". digest()[:4]% 5;
+    # a 消化片、模数或包式的回移改变这些指数。
     bank = _bank()
     no_wrap = _distractors("case-a", bank, count=3, namespace="offset-ns")
     assert [record.question_id for record in no_wrap] == ["b0", "b1", "b2"]

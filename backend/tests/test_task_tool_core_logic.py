@@ -30,9 +30,9 @@ from deerflow.subagents.status_contract import (
     SUBAGENT_TOOL_RECEIPTS_KEY,
 )
 
-# Use module import so tests can patch the exact symbols referenced inside task_tool().
-# NOTE: conftest.py replaces deerflow.subagents.executor with a MagicMock, so the
-# executor-bound names inside task_tool are mocks; tests patch them explicitly.
+# 使用模块导入， 这样测试就可以补入内部引用的精确符号 task_tool ().
+# NOTE: conftest.py 将 deerflow.subagents.executor 替换为
+# MagicMock a,因此 task_tool 内部的行刑人名是模拟对象。测试时明确补上。
 task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
 
 
@@ -128,7 +128,7 @@ def test_parent_loop_middleware_recorder_close_is_fail_open_off_owner_loop(caplo
 
 
 class FakeSubagentStatus(Enum):
-    # Match production enum values so branch comparisons behave identically.
+    # 匹配生产素值，所以分支比较行为相同。
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -138,7 +138,7 @@ class FakeSubagentStatus(Enum):
 
 
 def _make_runtime(*, app_config=None) -> SimpleNamespace:
-    # Minimal ToolRuntime-like object; task_tool only reads these three attributes.
+    # 最小 ToolRuntime -类似对象。 task_tool 只读取这三种属性。
     context = {"thread_id": "thread-1"}
     if app_config is not None:
         context["app_config"] = app_config
@@ -279,10 +279,10 @@ def test_task_result_command_derives_content_from_status_payload():
     assert timed_out_without_detail.additional_kwargs[SUBAGENT_STATUS_KEY] == "timed_out"
     assert timed_out_without_detail.additional_kwargs[SUBAGENT_ERROR_KEY] == "Task timed out."
 
-    # #3875 Phase 2: a capped run keeps a normal status and carries the cap on
-    # the additive ``subagent_stop_reason`` field; the model-visible text folds
-    # a ``(capped: ...)`` note in. The recovered partial work still travels on
-    # ``result_brief`` like a clean success.
+    # #3875 第2阶段:被封顶的跑步保持了正常状态，并搭载了添加剂
+    # ``subagent_stop_reason`` 字段的盖子。模型-可见文字
+    # 折叠了 a ``(capped:...)`` 个音符入去。 回收的部分
+    # 活活活在 ``result_brief`` 上仍像一干净的成功一样行走。
     capped = _task_tool_message(
         task_tool_module._task_result_command(
             tool_call_id="tc-capped",
@@ -309,19 +309,19 @@ def test_task_result_command_carries_loop_capped_from_real_loop_detection():
 
     from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
 
-    # Drive the real middleware to a hard stop (4 identical calls, hard_limit=4).
+    # 将正中软件驱动至硬站(4个相同的呼叫， hard_limit =4个).
     mw = LoopDetectionMiddleware(warn_threshold=2, hard_limit=4)
     runtime = SimpleNamespace(context={"thread_id": "t", "run_id": "r1"})
     tool_calls = [{"name": "bash", "args": {"command": "ls"}, "id": "c1", "type": "tool_call"}]
     for _ in range(3):
         mw._apply({"messages": [AIMessage(content="", tool_calls=tool_calls)]}, runtime)
     hard_stop = mw._apply({"messages": [AIMessage(content="", tool_calls=tool_calls)]}, runtime)
-    assert hard_stop is not None  # hard stop fired
+    assert hard_stop is not None  # 硬停止射击
 
     stop_reason = mw.consume_stop_reason("r1")
     assert stop_reason == "loop_capped"
 
-    # The produced reason flows through the task-tool result path onto the wire.
+    # 产生的原因通过任务工具的结果路径流到线上。
     message = _task_tool_message(
         task_tool_module._task_result_command(
             tool_call_id="tc-loop",
@@ -595,7 +595,7 @@ def test_bound_task_tool_sync_path_uses_the_explicit_capacity(monkeypatch):
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
 
-    # Snapshot func so monkeypatch undoes the in-place wrap after this test.
+    # 抓取真菌猴子帕克取消测试后的位置包装
     monkeypatch.setattr(task_tool_module.task_tool, "func", task_tool_module.task_tool.func)
     _ensure_sync_invocable_tool(task_tool_module.task_tool)
 
@@ -773,7 +773,7 @@ def test_task_tool_copies_attributes_to_executor(monkeypatch):
     _run_task_tool(runtime=runtime, description="test", prompt="p", subagent_type="general-purpose", tool_call_id="tc-1")
     executor_attrs = captured["executor_kwargs"]["authz_attributes"]
     assert executor_attrs == {"dept": "eng"}
-    # Mutate the executor's copy; original context should not change
+    # 将执行者的副本进行变换。 初始上下文不应更改
     executor_attrs["dept"] = "changed"
     assert runtime.context["authz_attributes"]["dept"] == "eng"
 
@@ -914,7 +914,7 @@ def test_task_tool_emits_running_and_completed_events(monkeypatch):
             captured["task_id"] = task_id
             return "execution-456"
 
-    # Simulate two polling rounds: first running (with one message), then completed.
+    # 模拟两轮投票:先跑(带一通留言),后完成。
     responses = iter(
         [
             _make_result(FakeSubagentStatus.RUNNING, ai_messages=[{"id": "m1", "content": "phase-1"}]),
@@ -939,7 +939,7 @@ def test_task_tool_emits_running_and_completed_events(monkeypatch):
     monkeypatch.setattr(task_tool_module, "get_stream_writer", lambda: events.append)
     monkeypatch.setattr(task_tool_module, "aemit_custom_event", fake_emit_custom_event)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", _no_sleep)
-    # task_tool lazily imports from deerflow.tools at call time, so patch that module-level function.
+    # task_tool 零星进口 deerflow.tools 调用时，请补齐模块级函数。
     monkeypatch.setattr("deerflow.tools.get_available_tools", get_available_tools)
 
     output = _run_task_tool(
@@ -958,8 +958,8 @@ def test_task_tool_emits_running_and_completed_events(monkeypatch):
     assert captured["executor_kwargs"]["deerflow_trace_id"] == "task-trace-1"
     assert captured["executor_kwargs"]["uploaded_files"] == runtime.state["uploaded_files"]
     assert captured["executor_kwargs"]["config"].max_turns == config.max_turns
-    # Skills are no longer appended to system_prompt; they are loaded per-session
-    # by SubagentExecutor and injected as conversation items (Codex pattern).
+    # 技能不再附加于 system_prompt;它们由
+    # SubagentExecutor 每会装入并注入到对话项目(Codex图案).
     assert captured["executor_kwargs"]["config"].system_prompt == "Base system prompt"
 
     get_available_tools.assert_called_once_with(model_name="ark-model", groups=None, subagent_enabled=False, include_upload_tool=True)
@@ -1075,7 +1075,7 @@ def test_task_tool_context_mode_captures_dispatch_time_history(monkeypatch, cont
             return task_id
 
     def load_tools(**kwargs):
-        # Snapshot must already be detached when child setup begins.
+        # 当孩子开始设置时， 快照必须已经脱去。
         runtime.state["messages"][0].content = "Changed during setup"
         runtime.state["summary_text"] = "Changed summary"
         return []
@@ -1161,8 +1161,8 @@ def test_task_tool_propagates_tool_groups_to_subagent(monkeypatch, mcp_plugins):
         state={
             "sandbox": {"sandbox_id": "local"},
             "thread_data": {"workspace_path": "/tmp/workspace"},
-            # An empty current-run snapshot is valid and is the common case
-            # when the subagent needs to discover uploads from an earlier turn.
+            # 当子智能体需要从更早的转弯中发现上传时，
+            # 空的当前运行快照是有效的，是常见的。
             "uploaded_files": [],
         },
         context={"thread_id": "thread-1"},
@@ -1201,7 +1201,7 @@ def test_task_tool_propagates_tool_groups_to_subagent(monkeypatch, mcp_plugins):
 
     assert _task_tool_message(output).content == "Task Succeeded. Result: done"
     assert captured["uploaded_files"] == []
-    # The key assertion: groups should be propagated from parent metadata
+    # 关键主张:应当从父母那里宣传群体元数据
     get_available_tools.assert_called_once_with(model_name="ark-model", groups=parent_tool_groups, subagent_enabled=False, include_upload_tool=True, **({"mcp_plugins": mcp_plugins} if mcp_plugins is not None else {}))
 
 
@@ -1217,8 +1217,8 @@ def test_task_tool_uses_subagent_model_override_for_tool_loading(monkeypatch):
     )
     runtime = _make_runtime()
     runtime.config["metadata"]["model_name"] = "parent-text-model"
-    # Do not enable upload discovery when the parent boundary is malformed:
-    # doing so could expose a same-run upload as if it were historical.
+    # 当父边界不正确时， 不启用上传发现 :
+    # 这样做可以暴露出同样运行的上传，仿佛是历史一样。
     runtime.state["uploaded_files"] = [{"filename": ""}]
     events = []
     get_available_tools = MagicMock(return_value=[])
@@ -1346,7 +1346,7 @@ def test_task_tool_intersects_parent_and_subagent_skill_allowlists(monkeypatch):
 def test_task_tool_no_tool_groups_passes_none(monkeypatch):
     """Verify that when metadata has no tool_groups, groups=None is passed (backward compat)."""
     config = _make_subagent_config()
-    # Default _make_runtime() has no tool_groups in metadata
+    # 默认值 _make_runtime( )无 tool_groups 内元数据
     runtime = _make_runtime()
     events = []
     get_available_tools = MagicMock(return_value=[])
@@ -1379,7 +1379,7 @@ def test_task_tool_no_tool_groups_passes_none(monkeypatch):
     )
 
     assert _task_tool_message(output).content == "Task Succeeded. Result: ok"
-    # No tool_groups in metadata → groups=None (default behavior preserved)
+    # 编号 tool_groups 在元数据 → 组= None (默认行为被保留)
     get_available_tools.assert_called_once_with(model_name="ark-model", groups=None, subagent_enabled=False, include_upload_tool=False)
 
 
@@ -1419,7 +1419,7 @@ def test_task_tool_runtime_none_passes_groups_none(monkeypatch):
     )
 
     assert _task_tool_message(output).content == "Task Succeeded. Result: ok"
-    # runtime is None -> metadata is empty dict -> groups=None, model falls back to app default.
+    # 运行时是 None -> 元数据是空的dict - > group= None,模型倒回了应用默认。
     get_available_tools.assert_called_once_with(
         model_name="default-model",
         groups=None,
@@ -1529,10 +1529,10 @@ def test_task_tool_surfaces_stop_reason_for_capped_run(monkeypatch):
     )
 
     message = _task_tool_message(output)
-    # The cap is folded into the model-visible text...
+    # 盖被折入可被模型所见的文字中。.
     assert message.content.startswith("Task Succeeded (capped: token budget)")
     assert "investigated 3 of 5 sources" in message.content
-    # ...and carried structurally on the additive field.
+    # ...在添加剂领域上结构上承载着
     assert message.additional_kwargs[SUBAGENT_STATUS_KEY] == "completed"
     assert message.additional_kwargs[SUBAGENT_STOP_REASON_KEY] == "token_capped"
     assert message.additional_kwargs[SUBAGENT_RESULT_BRIEF_KEY] == "investigated 3 of 5 sources"
@@ -1542,7 +1542,7 @@ def test_task_tool_surfaces_stop_reason_for_capped_run(monkeypatch):
 
 def test_task_tool_polling_safety_timeout(monkeypatch):
     config = _make_subagent_config()
-    # Keep max_poll_count small for test speed: (1 + 60) // 5 = 12
+    # 保持 max_poll_count 小于试验速度:1+60 // 5=12
     config.timeout_seconds = 1
     events = []
 
@@ -1743,7 +1743,7 @@ def test_cleanup_not_called_on_polling_safety_timeout(monkeypatch):
     cooperative cancellation is requested and a deferred cleanup is scheduled.
     """
     config = _make_subagent_config()
-    # Keep max_poll_count small for test speed: (1 + 60) // 5 = 12
+    # 保持 max_poll_count 小于试验速度:1+60 // 5=12
     config.timeout_seconds = 1
     events = []
     cleanup_calls = []
@@ -1798,11 +1798,11 @@ def test_cleanup_not_called_on_polling_safety_timeout(monkeypatch):
     message = _task_tool_message(output)
     assert isinstance(message.content, str)
     assert message.content.startswith("Task polling timed out after 0 minutes")
-    # cleanup_background_task must NOT be called directly (task is still RUNNING)
+    # cleanup_background_task 必须直接调用 NOT (任务仍然是 RUNNING ).
     assert cleanup_calls == []
-    # cooperative cancellation must be requested
+    # 必须请求合作取消
     assert cancel_requests == ["tc-no-cleanup-safety-timeout"]
-    # a deferred cleanup coroutine must be scheduled
+    # 推迟清理的皮层必须安排
     assert len(scheduled_cleanups) == 1
 
 
@@ -1816,7 +1816,7 @@ def test_cleanup_scheduled_on_cancellation(monkeypatch):
     def get_result(_: str):
         nonlocal poll_count
         poll_count += 1
-        # Main loop polls RUNNING twice, then shielded wait gets COMPLETED
+        # 主要的循环民意测验 RUNNING 两次，然后被屏蔽等得到 COMPLETED
         if poll_count <= 2:
             return _make_result(FakeSubagentStatus.RUNNING, ai_messages=[])
         return _make_result(FakeSubagentStatus.COMPLETED, result="done")
@@ -1856,7 +1856,7 @@ def test_cleanup_scheduled_on_cancellation(monkeypatch):
             tool_call_id="tc-cancelled-cleanup",
         )
 
-    # Cleanup happens synchronously within the cancellation handler
+    # 清除在取消处理器中同步进行
     assert cleanup_calls == ["tc-cancelled-cleanup"]
 
 
@@ -1941,22 +1941,22 @@ def test_unexpected_poller_error_deferred_cleanup_survives_sync_invocation(monke
         return None
 
     def flip_terminal_off_caller_thread(queried_id):
-        # The poller, its bounded unwind wait, and the final snapshot all run
-        # on the caller thread (asyncio.run) and must keep seeing RUNNING so
-        # the deferred path is taken; once the deferred cleaner polls from the
-        # long-lived loop thread, the subagent reaches terminal. Gated on the
-        # caller loop actually closing so the loop-pinned final report is
-        # deterministically dropped here (while that loop is alive, delivery
-        # is legitimate — that case is pinned by the live-loop test).
+        # 传票人，其被限定的无风等待，最后的快照全部
+        # 运行在呼叫者身上会话 asyncio.run,
+        # 必须不断看到 RUNNING,所以推迟的
+        # 路径被取走。一旦从长生回路会话中推迟的更清洁
+        # 的民意调查到达终端，子智能体就会到达终端。
+        # 确定性地掉在这里(虽然循环是活的，但分娩是合
+        # 法的——这个案例是由活的-跑的测试所支撑的)。
         if threading.current_thread() is not main_thread:
             caller_loop_finished.wait(timeout=10.0)
             result.status = FakeSubagentStatus.COMPLETED
         return result
 
     def transport_to_persistent_loop(coro):
-        # Same primitive production uses via run_on_isolated_subagent_loop:
-        # pin the coroutine to a loop that outlives the caller's asyncio.run()
-        # loop instead of a caller-loop asyncio.create_task.
+        # 相同的原始生产用途通过 run_on_isolated_subagent_loop:
+        # 将接线管钉入一个循环，使其活度超过呼叫者的 asyncio.run ()
+        # 循环，而不是一个呼叫-loop asyncio.create_task.
         handle = asyncio.run_coroutine_threadsafe(coro, persistent_loop)
         scheduled_handles.append(handle)
         return handle
@@ -1987,24 +1987,24 @@ def test_unexpected_poller_error_deferred_cleanup_survives_sync_invocation(monke
                 subagent_type="general-purpose",
                 tool_call_id="tc-poll-fail-sync",
             )
-        # asyncio.run() has returned: the caller loop is fully closed now, so
-        # the deferred cleaner may safely flip to terminal.
+        # asyncio.run ()已回:呼叫器回环现已
+        # 完全关闭，因此被推迟的清洁器可能安全地翻到终端。
         caller_loop_finished.set()
 
-        # The caller loop is torn down by asyncio.run() at this point. The
-        # cooperative cancel already fired and the snapshot usage was
-        # reported on the caller loop itself... The stub accepts **kwargs so
-        # the deferred final report (final=True) would ALSO be recorded if it
-        # were ever delivered — the caller loop is closed by the time the
-        # deferred cleaner reaches terminal, so the loop-pinned delivery
-        # intentionally drops it and the count stays at exactly one.
+        # 呼叫器的回路被撕毁 asyncio.run
+        # ()此时，合作社已经取消，在呼叫器循环本身上
+        # 报告了快照的使用。 . . 分会接受**克
+        # 华克，所以推迟的最后报告(最后=)True)
+        # 会 ALSO 如果发送过， 则记录到。。
+        # 延迟的清洁剂到达终端，所以循环固定的交付
+        # 会故意将其丢弃，计数会停留在准确的一站。
         assert cancel_calls == [execution_id], "unexpected poller exit must cooperatively cancel the subagent"
         assert reported == [result], "snapshot usage reported on the caller loop; closed-loop final report must be dropped, not threaded in"
 
-        # ...and the deferred cleanup, pinned to the long-lived loop, removes
-        # the registry entry even though the caller loop that scheduled it is
-        # gone. A caller-loop asyncio.create_task would have been cancelled at
-        # teardown and this would time out.
+        # ... 而被推迟的清理被固定在长寿循环上，
+        # 它会删除登记项，即使预定的调用器循环已经消
+        # 失。调用器循环 asyncio.create_task
+        # 在拆分时会被取消，这将会暂停。
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline and not cleanup_calls:
             time.sleep(0.05)
@@ -2074,9 +2074,9 @@ def test_unexpected_error_with_failing_status_accessor_preserves_exception_and_a
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
 
     try:
-        # The ORIGINAL exception is the accessor failure from the polling
-        # loop; finalization re-reading through the same broken accessor must
-        # not replace it with anything else.
+        # ORIGINAL 的例外是投票圈的接通
+        # 器故障。通过同一破损的接通器进行最后的
+        # 再读，决不能用其他任何东西来取而代之。
         with pytest.raises(RuntimeError, match="registry lookup boom"):
             _run_task_tool(
                 runtime=_make_runtime(),
@@ -2089,9 +2089,9 @@ def test_unexpected_error_with_failing_status_accessor_preserves_exception_and_a
         assert cancel_calls == [execution_id], "broken status accessor must not prevent cooperative cancellation"
         assert reported == [], "an unreadable result must not be force-reported"
 
-        # The deferred cleaner keeps hitting the broken accessor and, once its
-        # poll budget is exhausted, force-removes the entry instead of leaking
-        # it forever.
+        # 被推迟的清洁工不断打出断路的接
+        # 通器，一旦其民意调查预算用完，
+        # 强制拆除入口，而不再永远泄露。
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline and not force_cleanup_calls:
             time.sleep(0.05)
@@ -2149,8 +2149,8 @@ def test_unexpected_error_re_raised_promptly_via_short_grace(monkeypatch):
     monkeypatch.setattr(task_tool_module, "aemit_custom_event", fail_on_second_emit)
     monkeypatch.setattr(task_tool_module, "request_cancel_background_task", lambda execution_id: cancel_calls.append(execution_id))
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", fake_run_on_isolated_subagent_loop)
-    # Real asyncio.sleep + a tiny grace window: the unwind must return within
-    # the grace bound, not after max_poll_count * 5s.
+    # 真实 asyncio.sleep + 一个小的恩典窗口: 风必须返回
+    # 恩典范围内， 而不是在之后 max_poll_count * 5s.
     monkeypatch.setattr(task_tool_module, "_UNEXPECTED_EXIT_GRACE_SECONDS", 0.2)
     monkeypatch.setattr("deerflow.tools.get_available_tools", lambda **kwargs: [])
 
@@ -2191,8 +2191,8 @@ def test_deferred_cleanup_drops_final_usage_when_parent_loop_closed(monkeypatch)
         status=FakeSubagentStatus.RUNNING,
         ai_messages=["partial"],
         result=None,
-        # The unwind's snapshot report already ran and set this flag; the
-        # deferred final report must bypass it rather than return early.
+        # 已运行并设置了此旗帜的未收风的快照报告。
+        # 推迟的最后报告必须绕过它， 而不是提前返回。
         usage_reported=True,
         token_usage_records=[{"source_run_id": "run-1", "total_tokens": 10}],
     )
@@ -2226,14 +2226,14 @@ def test_deferred_cleanup_drops_final_usage_when_parent_loop_closed(monkeypatch)
 
     def flip_terminal_and_grow_usage_after_caller_teardown(queried_id):
         if threading.current_thread() is not main_thread:
-            # Deterministic ordering: only reach terminal once the caller's
-            # asyncio.run() loop has fully returned and closed. Flipping any
-            # earlier would let the loop-pinned report legitimately deliver
-            # while that loop is still alive (correct, but not what this
-            # test pins down).
+            # 决定性命令:只有在呼叫者 asyncio.run
+            # 的回路完全恢复并关闭之后才
+            # 能到达终端。 翻转任何早先的回路都会
+            # 让回路锁定的报告合法地交付，而回路却依
+            # 然活着(正确，但这个测试会不正确 )。
             caller_loop_finished.wait(timeout=10.0)
             result.status = FakeSubagentStatus.COMPLETED
-            # Usage accumulated after the snapshot the unwind reported.
+            # 使用量在被报告为风后累积。
             result.token_usage_records = [
                 {"source_run_id": "run-1", "total_tokens": 10},
                 {"source_run_id": "run-2", "total_tokens": 25},
@@ -2286,18 +2286,18 @@ def test_deferred_cleanup_drops_final_usage_when_parent_loop_closed(monkeypatch)
                 subagent_type="general-purpose",
                 tool_call_id="tc-final-usage",
             )
-        # asyncio.run() has returned: the caller loop is fully closed now, so
-        # the deferred cleaner may safely flip to terminal.
+        # asyncio.run ()已回:呼叫器回环现已
+        # 完全关闭，因此被推迟的清洁器可能安全地翻到终端。
         caller_loop_finished.set()
 
         assert cancel_calls == [execution_id]
 
-        # The deferred cleaner reaches terminal off the caller thread and
-        # removes the entry. The caller loop is closed by then, so the
-        # loop-pinned final report is dropped: the recorder is real and
-        # present (resolved at unwind time), so an empty journal proves the
-        # drop is loop-based — a worker-thread report would have recorded
-        # with no running loop instead.
+        # 被推迟的清洁剂到达呼叫器的终端会话并去掉
+        # 条目。呼叫器循环到那时已关闭，所以将循环
+        # 锁定的最后报告删除:记录器真实且现出(在
+        # 未倒取时被解开),因此空出日记证明投放是
+        # 基于循环的——一个工人行走报告会记录下来
+        # 而不是运行循环。
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline and not cleanup_calls:
             time.sleep(0.05)
@@ -2336,8 +2336,8 @@ def test_deferred_final_usage_reported_on_parent_loop_with_real_recorder(monkeyp
         status=FakeSubagentStatus.RUNNING,
         ai_messages=["partial"],
         result=None,
-        # The snapshot report already ran during the run; the final report
-        # must bypass this flag and deliver the post-snapshot delta.
+        # 短报在运行期间已经运行。最后报告必
+        # 须绕过这面旗帜，并传送后速报三角洲。
         usage_reported=True,
         token_usage_records=[{"source_run_id": "run-1", "total_tokens": 10}],
     )
@@ -2372,7 +2372,7 @@ def test_deferred_final_usage_reported_on_parent_loop_with_real_recorder(monkeyp
     def flip_terminal_and_grow_usage_from_deferred_thread(queried_id):
         if threading.current_thread() is persistent_thread:
             result.status = FakeSubagentStatus.COMPLETED
-            # Usage accumulated after the snapshot the unwind reported.
+            # 使用量在被报告为风后累积。
             result.token_usage_records = [
                 {"source_run_id": "run-1", "total_tokens": 10},
                 {"source_run_id": "run-2", "total_tokens": 25},
@@ -2432,10 +2432,10 @@ def test_deferred_final_usage_reported_on_parent_loop_with_real_recorder(monkeyp
             tool_future.result(timeout=10)
         assert cancel_calls == [execution_id]
 
-        # The deferred cleaner (persistent loop) reaches terminal, pins the
-        # final report onto the still-live parent loop, and removes the entry.
-        # Wait for the report to be OBSERVED on the parent loop, not merely
-        # scheduled — the journal only records once the callback actually ran.
+        # 被推迟的清除器(持久循环)到达终端，将
+        # 最终报告钉入静活的母循环，并去掉条目。
+        # 等待报告在母循环上 OBSERVED,而不仅
+        # 仅是排行——该日记只在回调实际运行后才记录。
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline and not journal.calls:
             time.sleep(0.05)
@@ -2584,9 +2584,9 @@ async def test_unexpected_error_grace_wait_cancellation_is_honored(monkeypatch):
         return None
 
     async def absorbing_finalize(runtime_arg, execution_id_arg, trace_id_arg, max_polls, grace_seconds=None):
-        # Mimic the production unwind: park inside the grace wait and absorb
-        # the outer cancellation, then return so the tool's generic-error
-        # branch continues past the unwind.
+        # 模仿出品出品取风:在优等后将入园内
+        # 并吸收外取消，再回放后，使工具的通
+        # 效-error分行继续过取出取风。
         unwind_entered.set()
         try:
             await asyncio.Future()
@@ -2641,14 +2641,14 @@ async def test_deferred_cleanup_does_not_retain_runtime(monkeypatch):
         return asyncio.run_coroutine_threadsafe(coro, current_loop)
 
     monkeypatch.setattr(task_tool_module, "SubagentStatus", FakeSubagentStatus)
-    # Never terminal: the cleaner keeps polling for its whole budget.
+    # 永不终点站:清洁工保留了整个预算的投票。
     monkeypatch.setattr(task_tool_module, "get_background_task_result", lambda _: _make_result(FakeSubagentStatus.RUNNING, ai_messages=[]))
     monkeypatch.setattr(task_tool_module, "cleanup_background_task", lambda _: None)
     monkeypatch.setattr(task_tool_module, "run_on_isolated_subagent_loop", transport_to_current_loop)
     monkeypatch.setattr(task_tool_module.asyncio, "sleep", lambda _: orig_sleep(0))
 
-    # SimpleNamespace rejects weakref; a plain class instance does not. Only
-    # runtime.config is read on the scheduling path (recorder resolution).
+    # SimpleNamespace 拒绝 varf; 普通类实例不会。 列表
+    # 路径( 记录分辨率) 上只读取 runtime.config。 Name
     class WeakrefableRuntime:
         config = {"metadata": {"model_name": "ark-model", "trace_id": "trace-1"}}
 
@@ -2661,7 +2661,7 @@ async def test_deferred_cleanup_does_not_retain_runtime(monkeypatch):
 
     assert runtime_ref() is None, "deferred cleanup must not pin the run runtime (journal + event store) for its poll budget"
 
-    # Let the cleaner exhaust its budget (no-op sleeps) so the handle settles.
+    # 让清洁工用完预算(不睡觉),
     await asyncio.wait_for(asyncio.wrap_future(handle), timeout=10.0)
     task_tool_module._deferred_cleanup_tasks.discard(handle)
 
@@ -2705,9 +2705,9 @@ def test_execute_async_failure_leaves_no_background_residue(monkeypatch):
             subagent_type="general-purpose",
             tool_call_id="tc-executor-submit-failure",
         )
-    # Nothing was registered (execute_async rolls its own entry back before
-    # re-raising), so nothing may be cancelled, cleaned, or deferred either —
-    # the guarded region's invariants hold vacuously before it starts.
+    # 没有登记 execute_async 在重新升起之
+    # 前将自己的入口卷回),因此任何内容都不能取消、清
+    # 理或推迟——被守卫地区的不常客在开始前都保持空洞。
     assert deferred_schedules == []
     assert cleanup_calls == []
 
@@ -2725,7 +2725,7 @@ def test_cancelled_cleanup_stops_after_timeout(monkeypatch):
     cleanup_calls = []
     scheduled_cleanups = []
 
-    # Always return RUNNING — subagent never finishes
+    # 总是返回 RUNNING ——子智能体永远没有完成
     monkeypatch.setattr(
         task_tool_module,
         "get_background_task_result",
@@ -2777,11 +2777,11 @@ def test_cancelled_cleanup_stops_after_timeout(monkeypatch):
             tool_call_id="tc-cancelled-timeout",
         )
 
-    # Non-terminal tasks cannot be cleaned immediately; a deferred cleanup
-    # keeps polling after the parent cancellation path exits.
+    # 非定点任务不能立即清理。推迟清理
+    # 会让父母取消路径退出后进行投票。
     assert cleanup_calls == []
     assert len(scheduled_cleanups) == 1
-    # _report_subagent_usage is called (but skips because result has no records)
+    # _report_subagent_usage叫做(但跳过是因为结果没有记录)
     assert len(report_calls) == 1
 
 
@@ -2960,7 +2960,7 @@ def test_task_tool_returns_cancelled_message(monkeypatch):
     events = []
     cleanup_calls = []
 
-    # First poll: RUNNING, second poll: CANCELLED
+    # 第一次民调: RUNNING,第二次民调: CANCELLED
     responses = iter(
         [
             _make_result(FakeSubagentStatus.RUNNING, ai_messages=[]),
@@ -3112,7 +3112,7 @@ def test_cancellation_reports_subagent_usage(monkeypatch):
     report_calls = []
     cleanup_calls = []
 
-    # Terminal result with token usage collected after cancellation processing
+    # 取消处理后收集的符号使用量终端结果
     cancel_result = _make_result(FakeSubagentStatus.CANCELLED, error="Cancelled by user")
     cancel_result.token_usage_records = [{"source_run_id": "sub-run-1", "caller": "subagent:gp", "input_tokens": 50, "output_tokens": 25, "total_tokens": 75}]
     cancel_result.usage_reported = False
@@ -3122,13 +3122,13 @@ def test_cancellation_reports_subagent_usage(monkeypatch):
     def get_result(_: str):
         nonlocal poll_count
         poll_count += 1
-        # Main loop polls 3 times (RUNNING each time to keep looping)
+        # 主要的循环投票3次(每次 RUNNING,以保持循环。
         if poll_count <= 3:
             running = _make_result(FakeSubagentStatus.RUNNING, ai_messages=[])
             running.token_usage_records = []
             running.usage_reported = False
             return running
-        # Shielded wait poll gets the terminal result
+        # 屏蔽等民意调查得到终极结果
         return cancel_result
 
     sleep_count = 0
@@ -3170,8 +3170,8 @@ def test_cancellation_reports_subagent_usage(monkeypatch):
             tool_call_id="tc-cancel-report",
         )
 
-    # _report_subagent_usage is called synchronously within the cancellation
-    # handler (after the shielded wait), before CancelledError is re-raised.
+    # _report_subagent_usage在取消处理器(屏蔽等
+    # 后)中称为同步，在 CancelledError 被重新加分之前。
     assert len(report_calls) == 1
     assert report_calls[0][1] is cancel_result
     assert cleanup_calls == ["tc-cancel-report"]
@@ -3267,9 +3267,9 @@ async def test_deferred_cleanup_task_retained_and_survives_gc(monkeypatch):
     cleaned = []
     orig_sleep = asyncio.sleep
 
-    # Route the production transport onto this test's running loop so the
-    # scheduled coroutine actually executes; the retention and completion
-    # behavior under test is the real scheduling wrapper.
+    # 将生产运输路线运行到测试的循环所
+    # 以计划皮管实际上执行。 测试中的
+    # 保留和完成行为是真正的排程包装。
     current_loop = asyncio.get_running_loop()
 
     def transport_to_current_loop(coro):
@@ -3295,12 +3295,12 @@ async def test_deferred_cleanup_task_retained_and_survives_gc(monkeypatch):
     await orig_sleep(0.01)
 
     assert cleaned == ["exec-gc"]
-    # The transport runs on this test's own loop, so the production
-    # add_done_callback(_deferred_cleanup_tasks.discard) fires on the same
-    # loop — deterministic once `cleaned` was observed. The assert (not a
-    # manual discard) is the point: if that done-callback were deleted from
-    # _schedule_deferred_subagent_cleanup, the handle would linger and this
-    # would fail instead of the test silently cleaning up after itself.
+    # 运输是按这个测试的循环进行的所以生产 add_done_callback
+    # (_deferred_cleanup_tasks.丢弃) 同一
+    # 回路上起火——确定一次 `cleaned` 有人注意到，断言(不是
+    # 手动丢弃)是关键:如果从中删除了已做回调。
+    # _schedule_deferred_subagent_cleanup握把会一直拉着像这样
+    # 而不是在事后悄悄地清理
     for _ in range(10):
         if weak_task() not in task_tool_module._deferred_cleanup_tasks:
             break
@@ -3361,14 +3361,14 @@ def _run_completed_task_tool_with_criteria(monkeypatch, *, criteria: list[str], 
     ``read_current_file_content``; patching the sandbox module attribute swaps
     in a fake reader without touching the sandbox provider stack.
     """
-    # The checklist reads through the sandbox-native virtual path form.
+    # 核对表通过沙盒-内在虚拟路径表来读取。
     files = {"/mnt/user-data/outputs/report.md": "report body"}
     monkeypatch.setattr(
         "deerflow.sandbox.tools.read_current_file_content",
         lambda _runtime, path: files[path] if path in files else (_ for _ in ()).throw(FileNotFoundError(path)),
     )
-    # A bounded size is established before any read; fake the prober over the
-    # same fake filesystem.
+    # 任何读取前都设定了边框大小。 假写
+    # 同一假文件系统上的 prober。
     monkeypatch.setattr(
         "deerflow.subagents.acceptance_checks._probe_file_size",
         lambda _runtime, path, _thread_data: len(files[path].encode("utf-8")) if path in files else (_ for _ in ()).throw(FileNotFoundError(path)),
@@ -3415,7 +3415,7 @@ def test_task_tool_completed_stamps_acceptance_verdict(monkeypatch):
     assert verdict["source"] == "acceptance_checklist"
     assert [leaf["holds"] for leaf in verdict["leaves"]] == [True, True, False]
     assert verdict["unchecked"] == ["open ended"]
-    # The rendered checklist section rides the model-visible result text.
+    # 制成的核对表部分载有可查看模型的结果文本。
     assert "- [holds] file:../outputs/report.md non-empty" in message.content
     assert "- [holds] tests_passed:make test" in message.content
     assert "- [UNVERIFIED] open ended" in message.content
@@ -3463,7 +3463,7 @@ def test_task_tool_acceptance_check_failure_is_isolated(monkeypatch):
     )
     message = _task_tool_message(command)
 
-    # The checker error never changes the outcome: completed result, no verdict.
+    # 检查器错误从不改变结果:完成结果，没有判决。
     assert message.content.startswith("Task Succeeded.")
     assert "subagent_acceptance_verdict" not in message.additional_kwargs
 
@@ -3496,8 +3496,8 @@ def test_task_tool_completed_flags_uncited_action_claims(monkeypatch):
 
 
 def test_task_tool_completed_without_receipts_produces_no_verdict(monkeypatch):
-    # receipts=None means no harvest happened (disabled or pre-stream end):
-    # skip the verdict entirely, keeping disabled deployments pre-PR2.
+    # 收成= None 是指没有收获(残废或前流端):
+    # 跳过判决，保留禁用部署前 PR2.
     message = _run_completed_task_tool(monkeypatch, result_text="done [r1]", tool_receipts=None)
 
     assert "subagent_receipt_verdict" not in message.additional_kwargs

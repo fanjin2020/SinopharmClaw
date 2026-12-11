@@ -257,8 +257,8 @@ async def test_delta_storage_shape_and_snapshot_cadence(saver_env: _SaverEnv) ->
     first_tuple = await saver_env.saver.aget_tuple(config)
     assert first_tuple is not None
     assert "messages" not in first_tuple.checkpoint["channel_values"]
-    # The node's output persists as pending writes attached to the checkpoint
-    # saved *before* its superstep (an ancestor of the latest checkpoint).
+    # 节点的输出持续，作为附在所保存的检查点上(
+    # 上行前)的待决写作(是最新检查点的祖先).
     chain_has_messages_write = False
     async for chain_tuple in saver_env.saver.alist(config):
         if any(channel == "messages" for _, channel, _ in chain_tuple.pending_writes or []):
@@ -266,11 +266,11 @@ async def test_delta_storage_shape_and_snapshot_cadence(saver_env: _SaverEnv) ->
             break
     assert chain_has_messages_write
 
-    # Second update crosses snapshot_frequency=2 -> one checkpoint on the
-    # chain carries a _DeltaSnapshot blob for messages. (Which checkpoint
-    # reassembles it into channel_values differs per saver: InMemorySaver
-    # resolves the versioned blob on the latest checkpoint, AsyncSqliteSaver
-    # on its parent. The cadence contract is that the snapshot exists.)
+    # 第二次更新的十字 snapshot_frequency =2-> 1 检查点)
+    # 链上带有一个_DeltaSnapshot blob用于消息。 (Whhich
+    # 检查点重新组合它为 channel_values, 每一个保存者不同:
+    # InMemorySaver 解决了最新版本的blob 检查点，
+    # AsyncSqliteSaver 父母的blob。 cadence 合同是快照存在。 )
     await graph.ainvoke({"messages": [AIMessage(id="m2", content="two")]}, config)
     snapshot_found = False
     async for chain_tuple in saver_env.saver.alist(config):
@@ -308,8 +308,8 @@ async def test_non_delta_writers_preserve_delta_messages_and_markers(saver_env: 
         durations={"run-1": 7},
     )
     assert durations_written
-    # Delta checkpoints carry no messages in channel_values, so the title
-    # helper has nothing to derive from and must stay inert (no write).
+    # Delta 检查点中没有包含任何消息 channel_values,
+    # 因此标题帮助者没有从中获取什么，必须保持惰性(没有写入).
     title = await _ensure_interrupted_title(checkpointer=saver_env.saver, thread_id=thread_id, app_config=None)
     assert title is None
 
@@ -320,7 +320,7 @@ async def test_non_delta_writers_preserve_delta_messages_and_markers(saver_env: 
     latest_tuple = await saver_env.saver.aget_tuple(config)
     assert latest_tuple is not None
 
-    # Production materialized read path (same one the Gateway uses).
+    # 生产可实现读取路径(与网关使用的路径相同)。
     snapshot = await accessor.aget(config)
     assert [m.id for m in snapshot.values["messages"]] == ["u1", "a1"]
     assert [m.content for m in snapshot.values["messages"]] == ["hello goal writer", "reply"]
@@ -331,24 +331,24 @@ async def test_non_delta_writers_preserve_delta_messages_and_markers(saver_env: 
 
 
 # ---------------------------------------------------------------------------
-# Known-unfixed upstream DeltaChannel defects.
+# 已知无修上游 DeltaChannel 缺陷。
 #
-# langgraph #8382 (parallel-superstep delta replay order) and #8448 (Postgres
-# paginated delta-walk cursor) are both still open against the pinned
-# langgraph-checkpoint 4.2.0 / langgraph-checkpoint-postgres 3.1.2, with fixes
-# (PR #8544 / PR #8556) unmerged and no released version carrying them. Each
-# test below asserts the CORRECT contract; while the defect is present it trips
-# (skips, naming the upstream issue) instead of failing, so a later dependency
-# bump that lands the fix flips it into a live gate. The contract is never
-# asserted as buggy behaviour.
+# 词典 #8382 (平行-超步三角洲重放顺序)和 #8448
+# (后加成三角地平线光标)仍然开放，与被钉住的长尾图-检
+# 查点4.2.0/长尾图-检查点-后端3.1.2相接并有修正(
+# PR #8544 / PR #8556)未合并，没有发布版
+# 本携带。 CORRECT 合同。 缺陷出现时， 将进行旅行
+# (skips,命名为上游问题)而不是失败，
+# 因此后来的依赖性会撞倒固定点，把它翻
+# 入活门。 合同从未被断言为有错误的行为。
 # ---------------------------------------------------------------------------
 
 _PARALLEL_LABELS = tuple("abcdefgh")
 _PAGINATION_STEPS = 12
-# Shrink the Postgres stage-1 page so a dozen checkpoints cross it. The defect
-# is decided by which page the target lands on, not the absolute count; upstream
-# PR #8556 makes the same substitution in its own regression rather than writing
-# 1024+ real checkpoints.
+# 缩小Postgres阶段-1页， 从而十几页检查点
+# 交叉。 缺陷是由哪一页决定目标落在哪一页，而不是
+# 绝对数。上游 PR (#8556) 使自己的回归中
+# 出现同样的替代，而不是写出1024+真实的检查点。
 _PAGINATION_PAGE_SIZE = 3
 
 
@@ -410,8 +410,8 @@ async def test_long_chain_history_survives_pagination(saver_env: _SaverEnv, monk
     got = await _long_chain_history(saver_env.saver, _thread_id(), _PAGINATION_STEPS)
     oracle = await _long_chain_history(InMemorySaver(), _thread_id(), _PAGINATION_STEPS)
 
-    # Reference sanity: newest-first, the head carries the whole chain, and
-    # only the pre-input root checkpoint is empty.
+    # 参考智通:最出名的一，头部承载了
+    # 整个链条，只有前入根检查点是空的。
     assert oracle[0] == (_expected_long_chain(_PAGINATION_STEPS), ())
     assert all(digest for digest, next_key in oracle if next_key != ("__start__",))
 
@@ -448,8 +448,8 @@ async def test_parallel_superstep_replay_matches_live_write_order(saver_env: _Sa
     live = await graph.ainvoke({"messages": []}, config)
     live_order = [m.content for m in live["messages"]]
 
-    # Live superstep writes are deterministic and path-sorted, so the fan-out
-    # lands in label order regardless of task completion order.
+    # 活出超步写作是决定性的，路径的分型，所以无论
+    # 任务完成顺序如何，粉丝出出场都按标签顺序进行。
     assert live_order == list(_PARALLEL_LABELS)
 
     replayed = await graph.aget_state(config)

@@ -60,8 +60,8 @@ def test_unknown_flag_exits_2_with_usage_error(doctor_checkout: Path):
 def test_no_arguments_still_runs_the_diagnostics(doctor_checkout: Path):
     result = _run_doctor(doctor_checkout)
 
-    # Missing host tools or an incomplete fixture config may produce failures;
-    # either exit code must still come with the normal diagnostic report.
+    # 缺少主机工具或不完整测试夹具配置可能产生故障;
+    # 要么退出代码要么必须随正常诊断报告而来
     assert result.returncode in (0, 1), result.stderr
     assert "Status:" in result.stdout
     assert "System Requirements" in result.stdout

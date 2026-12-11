@@ -48,8 +48,8 @@ describe("useIsMobile", () => {
   });
 
   it("drops its media-query listener on unmount", () => {
-    // The subscribe callback creates its own MediaQueryList, so the only way to
-    // observe the leak is to count through the factory it calls.
+    // 用户调用后创建了自己的 MediaQueryList,
+    // 所以观察漏出的唯一方法就是通过它所叫的工厂进行计数。
     const nativeMatchMedia = window.matchMedia.bind(window);
     let added = 0;
     let removed = 0;

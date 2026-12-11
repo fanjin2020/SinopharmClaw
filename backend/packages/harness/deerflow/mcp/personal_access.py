@@ -18,8 +18,8 @@ def set_personal_mcp_admin_checker(checker: PersonalMcpAdminChecker | None) -> P
 
 
 def requires_admin(server: McpServerConfig) -> bool:
-    # Only definitions admitted under the ordinary-user policy carry True.
-    # Missing markers, including legacy personal files, require authority too.
+    # 只有根据普通用户政策 True 接受的定义才适用。
+    # 缺少标记，包括遗留的个人档案，也需要授权。
     return (server.model_extra or {}).get("personal_public_network") is not True
 
 
@@ -30,7 +30,7 @@ async def _is_current_admin(owner: str) -> bool:
     try:
         return await checker(owner) is True
     except Exception:
-        # Authority lookup failures must not reuse a previous admin decision.
+        # 当局的检查失败不得重复先前的行政决定。
         return False
 
 

@@ -12,24 +12,24 @@ import { GatewayOfflineBanner } from "@/components/workspace/gateway-offline-ban
 import { AuthProvider, useAuth } from "@/core/auth/AuthProvider";
 import type { User } from "@/core/auth/types";
 
-// AuthProvider pulls useRouter/usePathname from next/navigation. Hand it a
-// no-op router so logout()'s `router.push("/")` stays inert under happy-dom
-// instead of trying to drive a real Next.js router.
+// AuthProvider 从下/航海取出 useRouter / usePathname
+// 拉出。 把它交给一个不开放的路由器，这样就登录 `router.push("/")`
+// 在幸福地盘下保持惰性，而不是尝试驾驶一个真实地 Next.js 路由器。
 rs.mock("next/navigation", () => ({
   useRouter: () => ({ push: rs.fn(), replace: rs.fn(), refresh: rs.fn() }),
   usePathname: () => "/workspace",
 }));
 
-// Force the SPA (non-static) branch of AuthProvider.logout — that is the
-// branch that actually performs the POST that issue #3001 is about. The
-// static branch would short-circuit into a `router.push("/")` and never
-// touch the network, masking the very regression we need to lock down.
+// 强制 SPA (非静态)分支 AuthProvider.logout
+// — — 也就是实际履行 POST 问题#
+// 3001的分支。 静态分支会短路入 `router.push("/")`,
+// 永远不会触摸网络，掩盖我们需要锁定的倒退。
 rs.mock("@/core/static-mode", () => ({
   isStaticWebsiteOnly: () => false,
 }));
 
-// Keep the banner's i18n lookup hermetic — real translations are not
-// relevant here, we just need a stable accessible name for the button.
+// 保留横幅的i18n取景地——真实翻译在这里不
+// 相关，我们只需要一个稳定的可访问名来取用按钮。
 rs.mock("@/core/i18n/hooks", () => ({
   useI18n: () => ({
     locale: "en-US",
@@ -50,17 +50,17 @@ afterEach(() => {
 });
 
 /**
- * Install a fetch double that keeps the gateway "unavailable" for the
- * banner's `/auth/me` probe (so the banner stays mounted and the recovery
- * button stays actionable) while recording every call so the logout
- * request can be inspected. Returns the captured calls for assertions.
+ * 安装一个取出双倍， 保留网关旗下探测器
+ * `/auth/me` 的“ 无法获取 ” (所以保留挂起
+ * 的旗子， 恢复按钮仍可操作), 同时记录每通呼叫，
+ * 这样可以检查登出请求。 返回抓取的断言呼叫。
  */
 function installFetch(): Array<{ url: string; method: string }> {
   const calls: Array<{ url: string; method: string }> = [];
   rs.spyOn(globalThis, "fetch").mockImplementation(
     (input: RequestInfo | URL, init?: RequestInit) => {
-      // `input` may be a Request object whose default stringification would
-      // yield "[object Request]" — normalise to the URL string either way.
+      // `input` 可能是请求对象，其默认的转为字符串会使"[对
+      // 象请求]"产生——无论是哪种方式，都使 URL 字符串正常化。
       const url =
         typeof input === "string"
           ? input
@@ -77,8 +77,8 @@ function installFetch(): Array<{ url: string; method: string }> {
           }),
         );
       }
-      // `/auth/me` probe — return a transient failure so `classifyProbe`
-      // yields "transient" and the banner keeps showing the logout button.
+      // `/auth/me` 探针——还原一瞬间故障，这样
+      // `classifyProbe` 会产生"瞬间",并横幅会不断显示出登出按钮。
       return Promise.resolve(
         new Response("service unavailable", { status: 503 }),
       );
@@ -100,8 +100,8 @@ describe("GatewayOfflineBanner logout recovery (#3001)", () => {
     installFetch();
     renderBanner();
 
-    // The recovery control must be a <button>, not an <a>/<Link> whose
-    // browser navigation would turn into a GET against the POST-only
+    // 回收控制必须是 " 按钮 ",而不是 " a " / " Link
+    // ",其浏览器导航将变为 " GET ",而仅用于 " POST "。
     // /auth/logout endpoint — the exact 405 reported in #3001.
     const logout = await screen.findByRole("button", { name: /log out/i });
     expect(logout.tagName).toBe("BUTTON");
@@ -126,8 +126,8 @@ describe("GatewayOfflineBanner logout recovery (#3001)", () => {
 
     expect(logoutCall.url).toBe("/api/v1/auth/logout");
     expect(logoutCall.method).toBe("POST");
-    // Lock down the regression documented in #3001: a GET against this
-    // POST-only endpoint returns 405 and fails to clear the session.
+    // 锁定#3001中记录的回归: a GET 与此相对抗
+    // POST - 只有端点返回 405, 并且无法清除会话。
     expect(logoutCall.method).not.toBe("GET");
   });
 });

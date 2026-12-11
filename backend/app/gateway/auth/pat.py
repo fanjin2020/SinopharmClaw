@@ -21,8 +21,8 @@ from typing import Any
 
 PAT_TOKEN_PREFIX = "dfp_"
 PAT_RANDOM_BYTES = 32
-# Best-effort ``last_used_at`` writes are throttled per token so high-volume
-# automation does not turn every request into a database write.
+# 最佳效果 ``last_used_at`` 的写作每件信
+# 使被节制，所以高容量自动化不会将每个请求变成数据库写作。
 PAT_LAST_USED_WRITE_INTERVAL_SECONDS = 300.0
 
 PAT_ALLOWED_SCOPES: frozenset[str] = frozenset(
@@ -39,24 +39,24 @@ PAT_ALLOWED_SCOPES: frozenset[str] = frozenset(
     }
 )
 
-# Deliberately NOT in PAT_ALLOWED_SCOPES: the route permissions "memory:read",
-# "memory:write", "agents:read", and "agents:write" exist in authz
-# (they guard the memory/agent routers), but PATs stay on the thread/run
-# lifecycle only — _PAT_ROUTE_RULES default-denies the memory/agent routes
-# for PAT callers regardless of scopes, so admitting these scopes would not
-# even reach those routes. Opening them to PATs is a product decision that
-# must change all three of: this set, _PAT_ROUTE_RULES, and the API docs.
+# 故意的 NOT 内 PAT_ALLOWED_SCOPES: 路由权限 "
+# 记忆:已读),"记忆: write,"(写作).智能体:已读),以及“智
+# 能体:write"存在于authz(他们守护内存/代理路由器)中，但
+# PAT只停留在线程/运行的生命周期上—— _PAT_ROUTE_RULES
+# 默认识别内存/代理路由 PAT 呼叫者，无论范围，所以承认这些范围不会
+# 开放给 PATs 是必须改变所有三种产品的决定:这一
+# 套_PAT_ROUTE_RULES和 API 文件。
 
 PAT_MAX_NAME_LENGTH = 128
 
-# Default-deny route boundary for PAT callers (#5041 review P1-1): scope
-# intersection in AuthMiddleware only constrains routes that consult
-# ``request.state.auth.permissions`` (``@require_permission``). Authenticated
-# mutation routes without that decorator — memory deletion, agent creation,
-# credential switching, channel configuration — would otherwise accept a
-# PAT holding a single read scope. A route is reachable by PAT only when it
-# is explicitly listed here, and only together with the thread/run lifecycle
-# the v1 scopes govern; everything else answers 403 regardless of scopes.
+# 默认-密度路由边界 PAT 调用者#5041 复议 P1 -1):
+# AuthMiddleware 范围相接的路由仅限制可查询的路由
+# ``request.state.auth.permissions``
+# ``@require_permission`` 认证的变异路由，没有该
+# 路由的——记忆删除，智能体创建，证书切换，通道配置——否则会接受一个
+# PAT 持有一单读范围。 一条路线只有在此处明确列出时
+# 才能被 PAT 到达，并且只能与线程/运行的生命周期
+# 一起v1范围支配。其他一切都回答403,无论范围如何。
 _PAT_ROUTE_RULES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = (
     (frozenset({"POST"}), re.compile(r"^/api/threads$")),
     (frozenset({"POST"}), re.compile(r"^/api/threads/search$")),
@@ -65,45 +65,45 @@ _PAT_ROUTE_RULES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = (
     (frozenset({"GET", "POST"}), re.compile(r"^/api/threads/[^/]+/state$")),
     (frozenset({"POST"}), re.compile(r"^/api/threads/[^/]+/(compact|history|branches)$")),
     (frozenset({"POST"}), re.compile(r"^/api/threads/[^/]+/move$")),
-    # Projects subtree: same enumerated-no-dead-methods precision as the
-    # threads/runs rules — only the methods the projects router implements
-    # are admitted, so a future projects route is default-denied until
-    # explicitly listed. Scope narrowing (projects:read|write|delete and
-    # threads:write for move) stays enforced by ``@require_permission``.
+    # 子树项目: 与线程/ 运行规则相同的被列举的- 不死法精确度 —
+    # 只有项目路由器执行的方法被允许， 因此在明确列出之前， 未来的项目
+    # 路径会被默认拒绝。 范围缩小( 项目: read- write-
+    # deleate and 会话: write for moving)
+    # 继续由 ``@require_permission`` 执行。
     (frozenset({"GET", "POST"}), re.compile(r"^/api/projects$")),
-    # ``/config`` is a literal collection route, not a project id — pinned
-    # explicitly so its admission never depends on the item regex below.
+    # ``/config`` 是一字形的收集路线，而不是项目id
+    # ——明确被钉住，所以其接纳从来不取决于下面的regex项目。
     (frozenset({"GET"}), re.compile(r"^/api/projects/config$")),
     (frozenset({"GET", "PATCH", "DELETE"}), re.compile(r"^/api/projects/[^/]+$")),
     (frozenset({"POST"}), re.compile(r"^/api/projects/[^/]+/(archive|restore)$")),
     (frozenset({"GET"}), re.compile(r"^/api/projects/[^/]+/threads$")),
-    # Project document shelf (Phase 2 Slice B): enumerated per implemented
-    # route — list/upload on the collection, content and trash on the item.
+    # 项目文件架(第二阶段B节):按已执行的路线
+    # 列出——项目收集、内容和垃圾上的清单/上载。
     (frozenset({"GET", "POST"}), re.compile(r"^/api/projects/[^/]+/documents$")),
     (frozenset({"GET"}), re.compile(r"^/api/projects/[^/]+/documents/[^/]+/content$")),
     (frozenset({"DELETE"}), re.compile(r"^/api/projects/[^/]+/documents/[^/]+$")),
-    # Promotion and the conversation-files view (Phase 2 Slice C): save a
-    # thread file to the shelf, attach a shelf document to a thread, and the
-    # read-only member-thread file aggregation. Scope narrowing
-    # (projects:write + threads:read/write as decorated) stays enforced by
+    # 促销和对话文件视图(第二阶段 C):保存 a
+    # 会话文件到书架，将书架文档附加到会话，并只读
+    # 成员行脚文件汇总。 范围缩小( 项目: write
+    # +) 会话: 读取/写作装饰) 保留执行
     # ``@require_permission``.
     (frozenset({"POST"}), re.compile(r"^/api/projects/[^/]+/documents/from-thread$")),
     (frozenset({"POST"}), re.compile(r"^/api/projects/[^/]+/documents/[^/]+/attach-to-thread/[^/]+$")),
     (frozenset({"GET"}), re.compile(r"^/api/projects/[^/]+/thread-files$")),
-    # Trash tier (Phase 2 Slice D): trash listing, restore, per-document
-    # purge, and empty-trash — enumerated per implemented route, same
-    # no-dead-methods precision; scope narrowing (projects:read|write|delete)
-    # stays enforced by ``@require_permission``.
+    # 垃圾等级(第2阶段: D): 垃圾列表、恢复、每份文件清理
+    # 和空垃圾 —— 按已执行的路径列出， 相同的不死方法精确度。
+    # 缩小范围( 项目: read-write-%delete)
+    # 继续由 ``@require_permission``.
     (frozenset({"GET"}), re.compile(r"^/api/trash/documents$")),
     (frozenset({"POST"}), re.compile(r"^/api/trash/documents/[^/]+/(restore|purge)$")),
     (frozenset({"POST"}), re.compile(r"^/api/trash/purge$")),
-    # Runs subtree: enumerated per implemented subroute instead of a
-    # ``runs(/.*)?`` wildcard, so a route added under /runs is default-denied
-    # until explicitly listed — the same no-dead-methods precision the
-    # threads collection rule enforces. The ``{run_id}`` slot necessarily
-    # matches any single segment; the POST-only collection endpoints sharing
-    # that depth (stream, wait, regenerate, edit-regenerate) are excluded
-    # from the GET run-id rule so no unimplemented method is pre-authorized.
+    # 运行子树: 列出每个已执行的子路由而不是一个
+    # ``runs(/.*)?`` 通配符， 因此在 /runs 下添加的路
+    # 径会被默认为默认， 直到明确列出为止—— 相同的不死方法 —
+    # — 会话收藏规则执行的精确度。 ``{run_id}``
+    # 位值必然匹配任意的片段。 POST - 只有收藏端点共享。
+    # 深度(流、等、再生、编辑再生)被排除在 GET
+    # 运行码规则之外，因此没有未执行的方法是事先授权的。
     (frozenset({"GET", "POST"}), re.compile(r"^/api/threads/[^/]+/runs$")),
     (
         frozenset({"POST"}),
@@ -222,14 +222,14 @@ async def authenticate_pat(app: Any, authorization: str | None) -> tuple[Any, fr
 
     user = await get_local_provider().get_user(str(record["user_id"]))
     if user is None:
-        # The owning user was deleted or became unresolvable; the token is
-        # dead even though its row survives (deleting a user revokes their
-        # PATs, without needing a FK cascade).
+        # 拥有的用户被删除或变得无法解决。即使其
+        # 行存续(删除用户取消其PAT,而不需
+        # 要一个 FK 级联),该指使还是死了。
         raise HTTPException(status_code=401, detail="Invalid token")
     if getattr(user, "disabled", False):
-        # Operator-disabled account (#3462 gap 3): the token stays valid on
-        # disk but resolves nothing while the account is suspended; the same
-        # generic 401 keeps the verdict from serving as an oracle.
+        # 运算器-残疾账户#3462相差3:在账户被
+        # 暂停时，该符号在磁盘上仍然有效但解决不了任何
+        # 问题。同名通称401使判断不能充当甲骨文。
         raise HTTPException(status_code=401, detail="Invalid token")
     await pat_repo.touch_last_used(str(record["id"]))
     return user, frozenset(record.get("scopes") or ())

@@ -116,7 +116,7 @@ def _install_prompt_storage(monkeypatch: pytest.MonkeyPatch, skills_root: Path) 
 
 
 # --------------------------------------------------------------------------- #
-# Prompt layer: replica B observes a marker written by replica A
+# 提示层:复制品B观察到由复制品A所写的标记
 # --------------------------------------------------------------------------- #
 
 
@@ -131,11 +131,11 @@ def test_peer_global_reset_invalidates_per_config_cache_and_prompt_section(share
     assert "old description" in prompt_module.get_skills_prompt_section(app_config=config, user_id="alice")
     assert prompt_module._get_cached_skills_prompt_section.cache_info().currsize == 1
 
-    # Replica A: the skill changed on the shared volume and A published a reset.
+    # 复制A:技能在共享卷上被改变,A出版重置。
     _write_public_skill(skills_root, "changed-skill", "new description")
     shared_config.marker.publish(shared_config.path)
 
-    # Inside the throttle window B keeps serving its cache (bounded staleness).
+    # 窗口B内部限流继续服务于它的缓存(被捆绑的 Staleness).
     assert prompt_module.get_enabled_skills_for_config(config, user_id="alice")[0].description == "old description"
 
     shared_config.clock.advance(1.0)
@@ -159,7 +159,7 @@ def test_peer_user_scoped_reset_invalidates_only_that_user(shared_config, monkey
     shared_config.clock.advance(1.0)
 
     assert prompt_module.get_enabled_skills_for_config(config, user_id="alice")[0].description == "new description"
-    # Mirrors invalidate_user_skill_cache(): the other user's entry is untouched.
+    # 镜相 invalidate_user_skill_cache:其他用户的入帐情况未受影响。
     assert prompt_module.get_enabled_skills_for_config(config, user_id="bob")[0].description == "old description"
     with prompt_module._enabled_skills_lock:
         assert (id(config), "bob") in prompt_module._enabled_skills_by_config_cache
@@ -184,7 +184,7 @@ def test_peer_global_reset_refreshes_the_global_enabled_skills_cache(shared_conf
     first_after = prompt_module.get_cached_enabled_skills()
     assert prompt_module._enabled_skills_refresh_event.wait(timeout=5), "the reset must start the off-loop refresh"
     assert prompt_module.get_cached_enabled_skills()[0].description == "new description"
-    # The last-known-good list is served while the refresh runs.
+    # 最新已知好名单在刷新运行时提供。
     assert first_after[0].description in {"old description", "new description"}
 
 
@@ -244,7 +244,7 @@ def test_publish_skills_cache_reset_writes_marker_without_invalidating_the_publi
 
 
 # --------------------------------------------------------------------------- #
-# Router: every mutation publishes the marker; reload reports its scope
+# 路由器:每次突变都会发布标记。再装入报告其范围
 # --------------------------------------------------------------------------- #
 
 
@@ -536,8 +536,8 @@ def test_reload_marker_publication_failure_is_a_generic_server_error(shared_conf
 
 
 # --------------------------------------------------------------------------- #
-# Review follow-ups: cancellation drains the reload tail; publication errors
-# are never reported as 404
+# 审查后续:取消排出重载尾部。
+# 出版物错误从未报告为404
 # --------------------------------------------------------------------------- #
 
 
@@ -614,7 +614,7 @@ def test_install_marker_publication_failure_is_500_not_404(shared_config, custom
     assert response.status_code == 500, response.text
     assert response.json()["detail"].startswith("Failed to install skill:")
     assert missing not in response.text
-    # The install itself succeeded; only the cross-replica publication failed.
+    # 安装本身成功。 只有跨replica 发布失败。
     assert (_user_custom_dir(custom_skill_app.base_dir) / "install-skill").exists()
     assert custom_skill_app.events == [("refresh", "default"), ("publish", "default")]
 
@@ -707,7 +707,7 @@ def test_publish_skills_cache_reset_wraps_filesystem_errors(shared_config, monke
 
 
 # --------------------------------------------------------------------------- #
-# Agent tool: skill_manage publishes the same marker as the routes
+# 智能体工具: skill_manage 公布与路线相同的标记
 # --------------------------------------------------------------------------- #
 
 _AGENT_USER = "alice"

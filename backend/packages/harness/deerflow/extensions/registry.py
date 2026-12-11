@@ -44,22 +44,22 @@ class LoadedExtensions:
     task_lifecycle: tuple[tuple[str, TaskLifecycleContributor], ...] = ()
     system_model_observers: tuple[tuple[str, SystemModelCallObserver], ...] = ()
     agent_assembly_observers: tuple[tuple[str, AgentAssemblyObserver], ...] = ()
-    # No has_context_compaction_observers precomputed flag: unlike agent-assembly
-    # description (a synchronous, per-graph-build cost worth short-circuiting
-    # ahead of time), the compaction hook sites test this tuple's own truthiness
-    # directly, so a redundant flag would just be another thing to keep in sync.
-    # Note "sites", plural: notify_context_compacted is the last of them, and a
-    # check there cannot cover work already done by the time it is called --
-    # _freeze_compaction_sources runs an O(context-size) hashing pass one frame
-    # earlier and has to make the same test itself.
+    # 号 has_context_compaction_observers
+    # 预计算旗:与代理-组装描述(一个同步，每幅
+    # 图的构建成本值能提前进行短路)不同，收缩钩站点直接测试了
+    # 这只拖轮本身的真实性，因此冗余旗只是保持同步的另一回事。
+    # 注"站",复数: notify_context_compacted 是其中
+    # 最后一个站"站",那里的一个检查无法覆盖在它被叫作"站"时已经完成的工作
+    # -- -- _freeze_compaction_sources运行一个O
+    # (context-size)的散列器提前通过一个帧，必须自己做同样的测试。
     context_compaction_observers: tuple[tuple[str, ContextCompactionObserver], ...] = ()
     services: tuple[tuple[str, ExtensionService], ...] = ()
     routers: tuple[tuple[str, Any], ...] = ()
     plugins: tuple[tuple[str, PluginContribution], ...] = ()
     knowledge_providers: tuple[tuple[str, tuple[str, Any]], ...] = ()
 
-    # Precomputed attributes, not methods: hook sites read one attribute to
-    # short-circuit, so the zero-extension path constructs nothing.
+    # 预想属性，不是方法:钩子站点读取了短路的
+    # 一个属性，所以零延伸路径构造出什么也没有。
     has_middleware_contributors: bool = False
     has_task_lifecycle: bool = False
     has_system_model_observers: bool = False
@@ -136,8 +136,8 @@ class ExtensionRegistry(ExtensionRegistryContract):
                 raise ValueError("Browser code must be nonempty and at most 512 KiB")
         elif contribution.frontend is not None:
             raise ValueError("Unsupported browser transport")
-        # Validate everything before writing the plugin bucket; loader rollback also
-        # covers a later failure elsewhere in this package's install function.
+        # 在写入插件桶之前验证所有内容。装入器回滚还
+        # 覆盖了此包安装功能中其它部分后来发生的故障。
         from deerflow.config.plugin_settings import validate_contribution
 
         validate_contribution(contribution.settings_contribution())
@@ -267,5 +267,5 @@ class ExtensionRegistry(ExtensionRegistryContract):
         )
 
 
-#: Shared empty instance for hosts that load no extensions.
+#: 用于未加载扩展名的主机的共享空实例。
 EMPTY_EXTENSIONS = ExtensionRegistry().build()

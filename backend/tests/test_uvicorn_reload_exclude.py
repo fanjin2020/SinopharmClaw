@@ -38,7 +38,7 @@ LAUNCHERS = {
     "backend/Makefile": REPO_ROOT / "backend" / "Makefile",
 }
 
-# Shell terminators / redirects that end a simple command's argument list.
+# shell 终结符 / 重定向以结束一个简单的命令的参数列表。
 _CMD_BOUNDARY = re.compile(r"[;&|<>]")
 
 
@@ -62,10 +62,10 @@ def _shlex(fragment: str) -> list[str]:
         return fragment.split()
 
 
-# ``--reload-exclude`` followed by ``=`` or whitespace, then a value that is a
-# single-quoted group, a double-quoted group, or a bare token. The quoted
-# alternatives match a *balanced* pair first, so serve.sh's surrounding
-# ``GATEWAY_EXTRA_FLAGS="..."`` closing quote is never swallowed into the value.
+# ``--reload-exclude`` 后面是 ``=`` 或白空， 然后
+# 是一个值， 一个单引组， 一个双引组， 或者一个光彩的符号。 引用的替代物匹
+# 配一个 * 均衡 * 的对先， 所以 serve.sh 周围的
+# ``GATEWAY_EXTRA_FLAGS="..."`` 关闭引出永远不会被吞入到值中。
 _RELOAD_EXCLUDE = re.compile(r"""--reload-exclude[=\s]+('[^']*'|"[^"]*"|[^\s'"]+)""")
 
 
@@ -116,7 +116,7 @@ def _mkdir_dirs(script: str) -> set[str]:
 )
 def test_resolve_reload_patterns_crashes_on_missing_absolute_dir(tmp_path):
     """The exact #3454 failure: absolute exclude + missing dir on Python 3.12."""
-    missing = tmp_path / "sandbox"  # absolute path that does not exist yet
+    missing = tmp_path / "sandbox"  # 尚未存在的绝对路径
     assert not missing.exists()
     with pytest.raises(NotImplementedError):
         resolve_reload_patterns([str(missing)], [])
@@ -182,6 +182,6 @@ def test_precreated_sandbox_artifacts_are_gitignored():
         ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", probe],
         capture_output=True,
     )
-    if result.returncode == 128:  # not a git checkout (e.g. packaged install)
+    if result.returncode == 128:  # 而不是一个 git 退账 e.g. 已装入包)
         pytest.skip("not inside a git working tree")
     assert result.returncode == 0, "backend/sandbox/* should be gitignored (see backend/.gitignore '/sandbox/')"

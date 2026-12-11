@@ -184,10 +184,10 @@ class MCPSessionPool:
     """Manages persistent MCP sessions scoped by ``(server_name, scope_key, owning_loop, ownership_domain)``."""
 
     MAX_SESSIONS = 256
-    SESSION_CLOSE_TIMEOUT = 5.0  # seconds to wait when closing a session on a foreign loop
+    SESSION_CLOSE_TIMEOUT = 5.0  # 秒， 等待在外环关闭会话时
 
     def __init__(self) -> None:
-        # Each entry: (session, owning_loop, owner_task, close_event).
+        # 每条条目:(会话， owning_loop, owner_task, close_event.
         self._entries: OrderedDict[
             tuple[str, str, asyncio.AbstractEventLoop, MCPPoolDomain],
             tuple[
@@ -197,13 +197,13 @@ class MCPSessionPool:
                 asyncio.Event,
             ],
         ] = OrderedDict()
-        # In-flight creations, keyed by (server, scope, owning_loop, ownership_domain). Lets concurrent callers
-        # on the same loop share a single creation instead of each spawning a
-        # duplicate session. Value: (loop, ready_future, owner_task, close_event).
-        # The owner task promotes the record into ``_entries`` and resolves
-        # ``ready`` with the session in one atomic critical section (see
-        # ``_run_session``), so ``ready`` resolving with a *result* always means
-        # the session is registered — never merely handed to one caller.
+        # 飞行中创建，由(服务器、范围、 owning_loop, ownership_domain
+        # 键入。让同一回路上的同时呼叫者共享一个单一的创建，而不是每个生成一个重复会话。值:(
+        # loop, ready_future, owner_task, close_event )
+        # 主人公的任务促进记录，将记录变为 ``_entries``,并
+        # 将 ``ready`` 会议分一个原子关键部分(见
+        # ``_run_session`` )解决，因此 ``ready`` 以
+        # *结果*解决总是意味着会议得到登记——绝不只是交给一个呼叫者。
         self._inflight: dict[
             tuple[str, str, asyncio.AbstractEventLoop, MCPPoolDomain],
             tuple[
@@ -213,27 +213,27 @@ class MCPSessionPool:
                 asyncio.Event,
             ],
         ] = {}
-        # threading.Lock is not bound to any event loop, so it is safe to
-        # acquire from both async paths and sync/worker-thread paths.
+        # threading.Lock 没有约束到任何事件回
+        # 路，因此从同声道和同步/工人行走道都能够安全地获得。
         self._lock = threading.Lock()
-        # Counts follow owner identity, not the reusable server/scope key.
-        # Explicit retirement may detach an owner while its calls unwind.
+        # 计数遵循所有者身份，而不是可重用服务器/镜像键。
+        # 明确退休可能让业主在不听话时离开。
         self._active_calls: dict[asyncio.Task[Any], int] = {}
-        # Strong references to detached teardown reaper tasks. The event loop
-        # only keeps weak references to tasks, so an unheld reaper — and with
-        # it the owner it is awaiting, mid-__aexit__ — could be
-        # garbage-collected before teardown completes; the done callback keeps
-        # the set from growing without bound.
+        # 强烈提及拆解收割者任务。 事件循环只保留了对
+        # 任务的微弱引用， 因此一个无人控的收割者—
+        # — 并且它正在等待的主人， 中 -- --
+        # 出 -- -- 在拆解完成之前可能被垃圾收
+        # 集。 已完成的回调使设定无法不受约束地生长。
         self._teardown_tasks: set[asyncio.Task[Any]] = set()
-        # Per-(ownership-domain, server-name) configuration capability.
-        # Session registry keys remain the four-tuple introduced by PR A.
+        # per-( 所有权域， 服务器名) 配置能力。
+        # 会话登记键仍然是由 PR A 引入的四图。
         self._bindings: dict[tuple[MCPPoolDomain, str], ServerBinding] = {}
         self._binding_lifecycle_servers: set[tuple[MCPPoolDomain, str]] = set()
         self._next_binding_epoch = 1
         self._retired = False
 
     # ------------------------------------------------------------------
-    # Server binding identity
+    # 服务器绑定身份
     # ------------------------------------------------------------------
 
     def _install_binding_locked(
@@ -350,8 +350,8 @@ class MCPSessionPool:
                 self._signal_close(loop, close_evt)
                 self._cancel_owner(loop, task, ready)
 
-        # Owners are already out of the registry, so retain their teardown even
-        # if the caller never awaits the returned PreparedRetirement.
+        # 所有人已经离开登记，因此即使打电话者从未等待退还
+        # PreparedRetirement,仍保留其拆解。
         for _session, loop, task, _close_evt in entries:
             self._track_detached_owner(loop, task)
         for loop, _ready, task, _close_evt in inflight:
@@ -380,7 +380,7 @@ class MCPSessionPool:
             self._retired = True
 
     # ------------------------------------------------------------------
-    # Session owner task
+    # 会话所有者任务
     # ------------------------------------------------------------------
 
     @contextmanager
@@ -556,10 +556,10 @@ class MCPSessionPool:
                     raise StaleMCPBindingError(server_name)
                 expected_binding = binding
             else:
-                # Compatibility for callers not yet binding-aware. Once a
-                # server participates in explicit binding lifecycle, callers
-                # must present the opaque capability; fingerprint equality
-                # alone cannot distinguish remove/re-add ABA.
+                # 尚未意识到约束的呼叫者的兼容性。 一
+                # 旦服务器参与明确的约束生命周期，
+                # 呼叫者必须显示不透明的能力。 指纹平
+                # 等本身无法区分删除/再添加 ABA。
                 if binding_key in self._binding_lifecycle_servers:
                     raise StaleMCPBindingError(server_name)
                 expected_binding = self._bindings.get(binding_key)
@@ -580,7 +580,7 @@ class MCPSessionPool:
             if inflight is not None:
                 join = inflight[1]
             else:
-                # Reject before publishing an owner if there is no idle victim.
+                # 在公布所有者之前，如果没有闲置的受害者，则拒绝。
                 evicted = self._evict_idle_locked()
                 ready = current_loop.create_future()
                 close_evt = asyncio.Event()
@@ -608,10 +608,10 @@ class MCPSessionPool:
 
         if join is not None:
             session = await asyncio.shield(join)
-            # Check-before-return fence, not a lease across subsequent caller
-            # use: a reconcile racing after this check detaches and closes the
-            # owner, and the caller then fails through the existing transport
-            # disconnect path.
+            # 返回前的检查栅栏，而不是跨越后续
+            # 呼叫器使用的租赁:在本次检查解
+            # 开后调节赛跑并关闭了车主，然后呼
+            # 叫器通过现有的运输断开路径失败。
             if not self._binding_is_current(expected_binding):
                 raise StaleMCPBindingError(server_name)
             return session
@@ -634,13 +634,13 @@ class MCPSessionPool:
                         self._inflight.pop(key)
             raise
 
-        # Same check-before-return fence as the joiner path above; not a lease.
+        # 返回前的检查围栏与上方的接合道相同。不是租约。
         if not self._binding_is_current(expected_binding):
             raise StaleMCPBindingError(server_name)
         return session
 
     # ------------------------------------------------------------------
-    # Cleanup helpers
+    # 清理帮助者
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -655,7 +655,7 @@ class MCPSessionPool:
         try:
             loop.call_soon_threadsafe(close_evt.set)
         except RuntimeError:
-            # Loop was closed between the is_closed() check and now.
+            # 循环在 is_closed 检查与现在之间关闭。
             pass
 
     @staticmethod
@@ -707,7 +707,7 @@ class MCPSessionPool:
         try:
             loop.call_soon_threadsafe(_guarded_cancel)
         except RuntimeError:
-            # Loop was closed between the is_closed() check and now.
+            # 循环在 is_closed 检查与现在之间关闭。
             pass
 
     def _track_detached_owner(
@@ -734,7 +734,7 @@ class MCPSessionPool:
             try:
                 loop.call_soon_threadsafe(self._track_owner_teardown, task)
             except RuntimeError:
-                # Loop was closed between the is_closed() check and now.
+                # 循环在 is_closed 检查与现在之间关闭。
                 pass
 
     def _track_owner_teardown(self, task: asyncio.Task[Any]) -> None:
@@ -791,12 +791,12 @@ class MCPSessionPool:
         try:
             await asyncio.shield(task)
         except asyncio.CancelledError:
-            # ``shield`` surfaces the victim's cancellation (we cancelled it
-            # above, or someone else did). But if the count rose, the
-            # cancellation belongs to US — the awaiting task was cancelled
-            # while waiting (e.g. a get_session parked in eviction teardown
-            # under asyncio.wait_for). Propagate it while keeping the owner's
-            # teardown tracked so __aexit__ still completes.
+            # ``shield`` 表面呈现出受害者的被取消(我们
+            # 在上面取消了，或者有人取消了). 但如果被取消的伯爵
+            # 上升了，则属于 US ——等待的任务被取消 e.g.
+            # a get_session 被停在
+            # asyncio.wait_for 下拆迁的被拆迁者被拆迁时被取消。
+            # 追踪到的"被撕" 仍然完结
             if caller is not None and caller.cancelling() > caller_cancels:
                 self._track_owner_teardown(task)
                 raise
@@ -825,15 +825,15 @@ class MCPSessionPool:
             except Exception:
                 logger.warning("Error closing MCP session on owning loop", exc_info=True)
         else:
-            # Owning loop exists but is neither the current loop nor running.
-            # We are inside an async context here, so run_until_complete() would
-            # raise "Cannot run the event loop while another loop is running";
-            # and the loop may belong to another thread, where driving it from
-            # here is unsafe. This branch is not expected in practice — a
-            # session's owning loop is either the long-lived gateway loop (which
-            # is running) or a short-lived asyncio.run loop (which is closed and
-            # caught above). Fall back to a best-effort thread-safe signal so the
-            # owner task tears down if/when its loop runs again.
+            # 拥有循环是存在的，但既不是当前循环，也不是运行。
+            # 我们在这里处于一个同步上下文，所以 run_until_complete
+            # 会提出"在另一个循环运行时不能运行事件循环";
+            # 并且循环可能属于另一个线程，从这里驱动它
+            # 不安全。这个分支在实践中并不期望——一
+            # 个会话的自有循环要么是长寿命网关循环(运
+            # 行中),要么是短寿命 asyncio.run
+            # 循环(关闭后在上方被捕获)循环。
+            # 任务主如果/ 当循环再次运行时会泪下。
             logger.warning("Owning loop for MCP session is idle; signalling close best-effort. Session may leak until the loop runs again.")
             self._signal_close(loop, close_evt)
             if cancel:
@@ -977,11 +977,11 @@ class MCPSessionPool:
             inflight = list(self._inflight.values())
             self._inflight.clear()
 
-        # Entries are initialized (gentle close_evt path). In-flight creations
-        # may be blocked mid-init, so they are cancelled to unblock teardown —
-        # but every guard below re-checks on the owning loop (or atomically on
-        # this thread for the current-loop branch), so an owner that has since
-        # failed and is unwinding in __aexit__ is never cancelled.
+        # 条目被初始化(gentle close_evt
+        # path). 飞行中创建可能被屏蔽于一站中，因此被取消
+        # 以解屏蔽拆解——但下方的每个守护者在自有回路上重新
+        # 检查(或解剖此会话为当前-loop分支),因此一个自
+        # 此失败并正在倒入_aexit_的拥有者从未被取消。
         owners = [(loop, task, close_evt, False, None) for _s, loop, task, close_evt in entries]
         owners += [(loop, task, ent_close, True, ent_ready) for loop, ent_ready, task, ent_close in inflight]
         try:
@@ -993,18 +993,18 @@ class MCPSessionPool:
                 continue
             try:
                 if loop is current_running_loop:
-                    # We are executing inside this loop's thread, so synchronously
-                    # waiting on run_coroutine_threadsafe(...).result() would
-                    # deadlock until timeout. Signal the owner task directly and
-                    # let it finish once this synchronous call returns control to
-                    # the running loop. Same-thread, no yield between the guard
-                    # and the cancel, so the check is atomic here.
+                    # 我们正在执行此循环会话， 因此同步等待
+                    # run_coroutine_threadsafe (. )
+                    # 的结果会陷入僵局， 直到超时。 直接给主人任务
+                    # 信号， 一旦这个同步调用控制返回运行的循环， 让它
+                    # 完成。 相同线程， 守护者之间不会产生任何结果。
+                    # 和取消，所以检查这里是原子。
                     close_evt.set()
                     if cancel and not self._owner_unwinding_after_failure(ent_ready):
                         task.cancel()
                 elif loop.is_running():
-                    # Schedule the shutdown on the owning loop from this thread;
-                    # _shutdown applies the failure guard on that loop.
+                    # 计划关闭自有环路会话;
+                    # _shutdown在该回路上应用了故障防护。
                     future = asyncio.run_coroutine_threadsafe(self._shutdown(close_evt, task, cancel, ready=ent_ready), loop)
                     future.result(timeout=self.SESSION_CLOSE_TIMEOUT)
                 else:
@@ -1014,7 +1014,7 @@ class MCPSessionPool:
 
 
 # ------------------------------------------------------------------
-# Module-level singleton
+# 模块级单子
 # ------------------------------------------------------------------
 
 _pool: MCPSessionPool | None = None
@@ -1024,11 +1024,11 @@ _pool_lock = threading.Lock()
 def get_session_pool() -> MCPSessionPool:
     """Return the global session-pool singleton."""
     global _pool
-    # Build and return under the lock so racing cold-start callers construct
-    # exactly one pool and reset_session_pool() can't null the global between
-    # reading it and returning it (which previously could hand back None). The
-    # critical section is tiny and never awaits, so a threading.Lock is safe to
-    # hold from both the async and sync/worker-thread paths.
+    # 锁下构建并返回，这样，竞速冷启动呼叫器就构造了完全一个池
+    # 和 reset_session_pool 无法 null
+    # 从读取到还取(它以前可以递回 None 之间)的全局
+    # 性。 关键部分很小，从未等待过，因此 threading.Lock
+    # 可以安全地从同步和同步/工人行走路径中保持。
     with _pool_lock:
         if _pool is None:
             _pool = MCPSessionPool()

@@ -108,7 +108,7 @@ def _rank_by_intent(entries: tuple[_SearchEntry, ...], query: str, *, include_un
         else:
             scored.append((score, entry.skill))
 
-    # Python's sort is stable, so equal-score skills retain catalog order.
+    # Python 的类是稳定的，因此等分技能保留了目录顺序。
     scored.sort(key=lambda item: item[0], reverse=True)
     ranked = [skill for _, skill in scored]
     if include_unmatched:
@@ -116,9 +116,9 @@ def _rank_by_intent(entries: tuple[_SearchEntry, ...], query: str, *, include_un
     return ranked[:MAX_RESULTS]
 
 
-# NOTE: frozen=True without slots=True keeps __dict__, which is what lets the
+# NOTE: 被冻结= True 无槽= True 保留 = (dit_),这是让
 # @cached_property fields below cache (they write to instance.__dict__, bypassing
-# the frozen __setattr__). Do NOT add slots=True or hash/names break at runtime.
+# 将“ ” 和“ ”。 NOT 添加插槽=( 秒数)True 或散列/ 名称断开时间运行时。
 @dataclass(frozen=True)
 class SkillCatalog:
     """Immutable catalog of skills.  Pure search, no mutation.
@@ -153,18 +153,18 @@ class SkillCatalog:
         if not query:
             return []
 
-        # ── Exact selection ────────────────────────────────────────────
+        # 准确选择 QQ
         if query.startswith("select:"):
             wanted = {n.strip() for n in query[7:].split(",")}
             return [s for s in self.skills if s.name in wanted]
 
         query = query[:MAX_QUERY_CHARS]
 
-        # ── Required-prefix search ─────────────────────────────────────
+        # 需要前缀搜索 {}
         if query.startswith("+"):
             parts = query[1:].split(None, 1)
             if not parts:
-                return []  # bare "+" with no required token
+                return []  # 赤色“ +”, 无必需的符号
             required = _normalize_search_text(parts[0])
             if not _TOKEN_RE.search(required):
                 return []
@@ -173,5 +173,5 @@ class SkillCatalog:
                 return _rank_by_intent(candidates, parts[1], include_unmatched=True)
             return [entry.skill for entry in candidates[:MAX_RESULTS]]
 
-        # ── Free-text intent search ────────────────────────────────────
+        # QQ 自由文本意图搜索QQ
         return _rank_by_intent(self._search_index, query)

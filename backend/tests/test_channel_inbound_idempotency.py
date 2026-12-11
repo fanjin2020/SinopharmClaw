@@ -126,7 +126,7 @@ def _human_message(call) -> dict:
     return message
 
 
-# -- Discord dedupe key --------------------------------------------------------
+# -- 迪斯克解调键 -- -- 相接键
 
 
 async def test_discord_direct_message_gets_a_dedupe_key():
@@ -200,7 +200,7 @@ async def test_shutdown_gives_back_the_claim_of_a_queued_message_it_discards(can
     if cancelled:
         manager._shutdown_grace_period_seconds = 30
         stopping = asyncio.create_task(manager.stop())
-        await asyncio.sleep(0)  # stop() is now waiting out the grace period
+        await asyncio.sleep(0)  # stop( ) 正在等待宽限期
         stopping.cancel()
         with pytest.raises(asyncio.CancelledError):
             await stopping
@@ -212,13 +212,13 @@ async def test_shutdown_gives_back_the_claim_of_a_queued_message_it_discards(can
         await manager.stop()
 
 
-# -- Idempotency-Key on IM run requests ----------------------------------------
+# --同上 -- Key on IM 运行请求 -- -- – -- – --
 
 
 async def test_wait_request_carries_an_idempotency_key_stable_across_redeliveries():
     clients = []
     for _ in range(2):
-        # A fresh dedupe store per delivery: the window expired, or the process restarted.
+        # 每交付一款新鲜的去dupe商店:窗口已过期，或进程重新启动。
         manager = _manager()
         manager._client = client = _client()
         await manager._handle_message(_slack())
@@ -228,8 +228,8 @@ async def test_wait_request_carries_an_idempotency_key_stable_across_redeliverie
     key = _request_headers(first)["Idempotency-Key"]
     assert key == ChannelManager._run_idempotency_key(_slack())
     assert _request_headers(retry)["Idempotency-Key"] == key
-    # The Gateway reuses a keyed run only for an identical input, so the
-    # human message id must be the same on the redelivery too.
+    # 网关重用一个键盘运行只用于相同的输入，
+    # 因此在再发时人类信息ID也必须相同。
     assert _human_message(first) == _human_message(retry)
     uuid.UUID(_human_message(first)["id"])
 
@@ -293,7 +293,7 @@ async def test_idempotency_key_rides_along_with_the_owner_headers():
     assert headers.get(INTERNAL_OWNER_USER_ID_HEADER_NAME) == "alice"
 
 
-# -- attaching a redelivery to the admitted run --------------------------------
+# - 附加重送到被录取的跑道上 - --
 
 
 def _state_with_turns(manager_msg: InboundMessage) -> dict:
@@ -432,7 +432,7 @@ async def test_redelivery_after_new_rebinds_the_conversation_meets_the_admitted_
         await first._handle_message(msg)
         await first._create_thread(_client("thread-new"), _slack("evt-new-command"))  # /new
 
-        dedupe = MemoryInboundDedupeStore()  # the dedupe window expired
+        dedupe = MemoryInboundDedupeStore()  # 已过期的去dupe窗口
         redelivery = _manager(dedupe=dedupe, store=store)
         redelivery._client = client = _client("thread-unused")
         request = httpx.Request("POST", "http://gateway/api/threads/thread-new/runs/wait")
@@ -451,7 +451,7 @@ async def test_redelivery_after_new_rebinds_the_conversation_meets_the_admitted_
         await engine.dispose()
 
 
-# -- converging on one thread across replicas ----------------------------------
+# -- 相会一会话跨相会----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 async def _shared_sql_store(tmp_path: Path):
@@ -470,7 +470,7 @@ async def test_replica_that_lost_the_first_binding_adopts_the_winner_and_discard
         msg = _slack()
 
         assert await manager_a._get_or_create_thread(client_a, msg) == ("thread-a", True)
-        # B looked the conversation up before A's binding committed.
+        # B在A绑定之前查了一下谈话
         manager_b._lookup_thread_id = AsyncMock(return_value=None)
         assert await manager_b._get_or_create_thread(client_b, msg) == ("thread-a", False)
 

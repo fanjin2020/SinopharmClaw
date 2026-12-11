@@ -8,14 +8,14 @@ import requests
 MINIMAX_DEFAULT_HOST = "https://api.minimaxi.com"
 OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1"
 OPENAI_DEFAULT_MODEL = "gpt-image-2.5-flare"
-# MiniMax image-01 caps the prompt at 1500 characters and rejects longer requests
-# with a generic "invalid params" error, so validate before calling the API.
+# MiniMax 图像-01将提示符封上1500个字符并拒绝较长
+# 的请求，带有通称"无效参数"错误，因此在调用 API 之前验证。
 MINIMAX_PROMPT_MAX_CHARS = 1500
 
 
 def validate_image(image_path: str) -> bool:
     """Validate if an image file can be opened and is not corrupted."""
-    from PIL import Image  # lazy import: keeps module importable without Pillow
+    from PIL import Image  # 懒惰导入: 保留模块导入时无需 Pillow
 
     try:
         with Image.open(image_path) as image:
@@ -175,8 +175,8 @@ def _generate_image_minimax(
         "prompt_optimizer": True,
     }
     if reference_images:
-        # Reference images are passed as character subjects as-is; unlike the Gemini
-        # path we do not pre-validate them — invalid files surface as a MiniMax API error.
+        # 引用图像作为字符主体按-s传递。与 Gemini 路径不同，我们没
+        # 有在它们被验证前——无效文件表面为 MiniMax API 错误。
         body["subject_reference"] = [
             {"type": "character", "image_file": _to_data_url(p)}
             for p in reference_images

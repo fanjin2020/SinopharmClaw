@@ -25,7 +25,7 @@ else
 fi
 echo ""
 
-# Check pnpm
+# 检查 pnpm
 echo "2. Checking pnpm..."
 if command -v pnpm >/dev/null 2>&1; then
     echo "✓ pnpm is installed (version: $(pnpm --version))"
@@ -36,7 +36,7 @@ else
 fi
 echo ""
 
-# Check uv
+# 检查 uv
 echo "3. Checking uv..."
 if command -v uv >/dev/null 2>&1; then
     echo "✓ uv is installed (version: $(uv --version))"
@@ -46,7 +46,7 @@ else
 fi
 echo ""
 
-# Check nginx
+# 检查 nginx
 echo "4. Checking nginx..."
 if command -v nginx >/dev/null 2>&1; then
     echo "✓ nginx is installed (version: $(nginx -v 2>&1))"
@@ -58,7 +58,7 @@ else
 fi
 echo ""
 
-# Check ports
+# 检查端口
 echo "5. Checking ports..."
 if ! command -v lsof >/dev/null 2>&1; then
     echo "✗ lsof is not installed, so port availability cannot be verified"

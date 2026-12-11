@@ -95,15 +95,15 @@ from deerflow.sandbox.sandbox import Sandbox
 
 class MyCustomSandboxProvider(SandboxProvider):
     def acquire(self, thread_id: str | None = None) -> str:
-        # Return a sandbox_id
+        # 返回 a sandbox_id 单位
         ...
 
     def get(self, sandbox_id: str) -> Sandbox | None:
-        # Return the sandbox instance for this id
+        # 返回沙箱，例如这个编号
         ...
 
     def release(self, sandbox_id: str) -> None:
-        # Cleanup
+        # 清理
         ...
 ```
 
@@ -125,12 +125,12 @@ from deerflow.agents.memory.backends.deermem.deermem.core.storage import MemoryS
 
 
 class RedisMemoryStorage(MemoryStorage):
-    # `create_storage()` builds the class as `cls(config)`, so it must take the backend config.
+    # `create_storage()` 将类建设为 `cls(config)`,所以必须取后端的配置。
     def __init__(self, config) -> None:
         ...
 
-    # The memory updater calls these with `user_id=` — and `save()` also with
-    # `expected_revision=` — so both extra parameters must stay in the signature.
+    # 更新器记忆用 `user_id=` -和 `save()` 也用
+    # `expected_revision=` -来称呼这些，因此两个额外的参数必须留在签名中。
     def load(self, agent_name: str | None = None, *, user_id: str | None = None) -> dict[str, Any]:
         ...
 
@@ -165,7 +165,7 @@ Any LangChain-compatible chat model can be used by specifying it in the `use:` f
 models:
   - name: my-custom-model
     use: mypackage.models:MyCustomChatModel
-    # Any extra fields are passed as kwargs to the constructor
+    # 任何额外的字段都作为 kwarg 传递到构造器
     base_url: http://my-model-server:8080
     api_key: $MY_MODEL_API_KEY
 ```

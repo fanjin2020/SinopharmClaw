@@ -39,7 +39,7 @@ def test_truncate_short_text_unchanged():
 
 def test_truncate_long_text_adds_marker():
     out = truncate("x" * 200, 50)
-    assert len(out) <= 50 + 1  # marker char
+    assert len(out) <= 50 + 1  # 标记字符
     assert out.endswith("…")
 
 

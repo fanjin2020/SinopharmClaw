@@ -134,12 +134,12 @@ async def test_reconcile_force_rebind_reepochs_same_fingerprint_and_preserves_ot
     assert current_a.fingerprint == "same-fp"
     assert current_a.epoch > a.epoch
 
-    # Only the forced server changed; its sibling and the personal same-name
-    # binding keep their exact capability objects.
+    # 只有被强制服务器改变了。其兄弟会和个
+    # 人同名约束保留了它们的确切能力对象。
     assert pool._bindings[("deployment", "B")] is b
     assert pool._bindings[("personal", "A")] is personal_a
 
-    # Only the forced server's established session is detached and signalled.
+    # 只有强制服务器的已建立会话被解开并被指示。
     assert [entry[0] for entry in prepared.entries] == [session_a]
     assert prepared.inflight == ()
     assert pool._entries[("B", "u:t", loop, "deployment")][0] is session_b
@@ -147,14 +147,14 @@ async def test_reconcile_force_rebind_reepochs_same_fingerprint_and_preserves_ot
     assert cm_b.closed is False
     assert cm_personal.closed is False
 
-    # The old capability can no longer create or return the session.
+    # 旧的能力不能再创建或返回会话。
     with pytest.raises(StaleMCPBindingError):
         await pool.get_session("A", "u:t", _CONNECTION, binding=a)
 
     await asyncio.wait_for(prepared.entries[0][2], timeout=1)
     assert cm_a.closed is True
 
-    # Re-consuming an already-applied generation is a no-op: A stays stable.
+    # 重新消耗一个已经应用的一代是无操作:A保持稳定。
     again = pool.reconcile_bindings({"A": "same-fp", "B": "b-fp"}, ())
     assert again.entries == ()
     assert pool._bindings[("deployment", "A")] is current_a
@@ -372,7 +372,7 @@ def test_ensure_binding_rejects_tombstoned_server():
     pool.ensure_binding("A", "same-fp")
     pool.reconcile_bindings({}, ("A",))
 
-    # remove -> identical re-add must not re-authorize from fingerprint equality
+    # 删除 - > 相同的再添加不得从指纹平等中重新授权
     with pytest.raises(StaleMCPBindingError):
         pool.ensure_binding("A", "same-fp")
 
@@ -397,8 +397,8 @@ async def test_reconcile_retains_detached_owners_when_retirement_is_dropped():
         creator = asyncio.create_task(pool.get_session("A", "u:t", _CONNECTION, binding=binding))
         await asyncio.wait_for(cm.initialize_started.wait(), 1)
 
-        # Return value deliberately dropped: the pool itself must retain the
-        # detached owner's teardown instead of leaving a dangling task.
+        # 返回值被故意掉入:池子本身必须保留被拆
+        # 掉的主人被撕毁而不要留下一团糟的任务。
         pool.reconcile_bindings({"A": "a2"}, ())
         reapers = set(pool._teardown_tasks)
         assert reapers, "detached owner teardown was not retained"
@@ -447,8 +447,8 @@ async def test_joiner_rechecks_binding_after_ready_resolves():
     async def gated_shield(awaitable):
         if awaitable is not ready:
             return await real_shield(awaitable)
-        # Past admission, parked on the shared future: report progress so the
-        # test can sequence the supersede strictly after the result is consumed.
+        # 过去在共享的未来上停放的录入:报告进度，以
+        # 便测试可以严格在结果被耗尽后进行替换排序。
         joined.set()
         result = await real_shield(awaitable)
         resolved.set()
@@ -458,13 +458,13 @@ async def test_joiner_rechecks_binding_after_ready_resolves():
     with patch("deerflow.mcp.session_pool.asyncio.shield", new=gated_shield):
         joiner = asyncio.create_task(pool.get_session("A", "u:t", _CONNECTION, binding=old))
 
-        # Proves the joiner cleared admission, saw the in-flight entry and
-        # captured the join future instead of failing on the admission fence.
+        # 证明加盟者已清除入会，看到入会后，
+        # 抓住加盟未来而不是在入会围栏上失败。
         await asyncio.wait_for(joined.wait(), 1)
 
         ready.set_result(MagicMock())
-        # Proves shield already consumed the result while still parked, so the
-        # supersede below lands before the post-await fence is evaluated.
+        # 证明盾牌在停放时已经消耗了结果，因此在等待
+        # 后栅栏被评价之前，下面的地势就已经被取出。
         await asyncio.wait_for(resolved.wait(), 1)
 
         pool.reconcile_bindings({"A": "a2"}, ())

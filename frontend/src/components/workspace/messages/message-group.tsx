@@ -100,8 +100,8 @@ function MessageGroupComponent({
     () => convertToSteps(messages, toolArtifacts),
     [messages, toolArtifacts],
   );
-  // Keep the original messages and tool associations intact. Only the display
-  // of clarification context moves outside the execution disclosure (#5503).
+  // 保持原始信息和工具关联的完整。 只有显示澄清上
+  // 下文时， 才会移动到执行披露#5503 之外。
   const clarificationTextSteps = useMemo(
     () =>
       allSteps.filter(
@@ -172,12 +172,12 @@ function MessageGroupComponent({
     () => getTrailingReasoningStep(steps),
     [steps],
   );
-  // Assistant text emitted after the trailing reasoning is the answer that
-  // reasoning produced, so it renders below the reasoning disclosure. The
-  // settled assistant bubble always paints reasoning above content, and the
-  // streaming processing group has to agree or the two swap places the moment
-  // the turn ends (#4576). Text emitted before that reasoning keeps its
-  // earlier position.
+  // 后继推理后发布的助理文本是推理产生的
+  // 答案，因此它使得推理披露低于推理披露。
+  // 解析后的助理泡沫总是将推理涂上内容
+  // 之上，流出处理组必须同意或将两个交换点
+  // 放在转折结束的时刻#4576. )。
+  // 更早的位置。
   const belowLastReasoningAssistantTextSteps = useMemo(() => {
     if (!lastReasoningStep) {
       return [];
@@ -667,10 +667,10 @@ const SCHEDULE_TASK_LABEL_KEYS = {
 } as const;
 
 /**
- * Human step labels for the scheduler tools ("Scheduled a task", "Paused this
- * scheduled task …"), never `Use "schedule_task" tool`. `result` is the parsed
- * tool result when it has arrived; a coded error or unparsable text reads as
- * a failed change.
+ * 人类步骤标签用于调度器工具("已排定任务","已停止此预
+ * 定任务..."),绝不 `Use "schedule_task" tool`.
+ * `result` 是已到时解析工
+ * 具结果。一个被编码错误或无法解析的文本读作已失败的更改。
  */
 export function scheduleToolLabel(
   name: string,
@@ -688,8 +688,8 @@ export function scheduleToolLabel(
       ? t.toolCalls.stopScheduledTaskPending
       : t.toolCalls.scheduleTaskPending;
   }
-  // Both tools return an object; a missing or invalid response cannot confirm
-  // that the requested operation succeeded.
+  // 两个工具都返回对象。缺失或无效
+  // 的响应无法确认请求的操作成功。
   if (
     typeof result !== "object" ||
     Array.isArray(result) ||
@@ -712,7 +712,7 @@ export function scheduleToolLabel(
   return t.toolCalls[key];
 }
 
-// Shared routing for result conversion and specialized rendering.
+// 共享结果转换和专门渲染的路由。
 function getToolCallKind(name: string) {
   if (name.startsWith("browser_")) return "browser";
   switch (name) {
@@ -903,9 +903,9 @@ function ToolCall({
       >
         {sources.length > 0 && (
           <ChainOfThoughtSearchResults>
-            {/* Tool args and results are model- or provider-controlled, so
-                every tool link passes the same scheme allowlist as markdown
-                links and degrades to the same UnsafeLink marker. */}
+            {/* 工具的参数和结果都是模型或提供者控制的，因此每
+                个工具链接都会通过相同的方案允许列表，作为下行链
+                接并降解为相同的 UnsafeLink 标记。 */}
             {sources.map((item) => (
               <ChainOfThoughtSearchResult key={item.url}>
                 {isSafeHref(item.url) ? (
@@ -984,8 +984,8 @@ function ToolCall({
       </ChainOfThoughtStep>
     );
   } else if (kind === "web_fetch") {
-    // Models occasionally emit non-string args mid-stream; an object here
-    // would reach the JSX below and throw.
+    // 模型偶尔会发出非弦的中流星。这里的
+    // 物体会到达下方的 JSX 并被抛出。
     const url = typeof args.url === "string" ? args.url : undefined;
     let title = url;
     if (typeof result === "string") {
@@ -1284,9 +1284,9 @@ function convertToSteps(
   }
   for (const [messageIndex, message] of messages.entries()) {
     if (message.type === "ai") {
-      // Reasoning precedes the answer text it produced, so it is pushed first:
-      // step order is what the group renders in, and a message carrying both
-      // would otherwise paint its answer above its own thinking (#4576).
+      // 理由先于它生成的答案文本，所以被推为:
+      // 步骤顺序是小组所得出的，如果两者都带有信
+      // 息，则其答案将高于其自己的思维#4576。
       const reasoning = extractReasoningContentFromMessage(message);
       if (reasoning) {
         const step: CoTReasoningStep = {
@@ -1319,15 +1319,15 @@ function convertToSteps(
           messageId: message.id,
           type: "toolCall",
           name: tool_call.name,
-          // Persisted or mid-stream tool calls can omit args (or send null);
-          // every ToolCall branch reads them, so normalize once here.
+          // 浸润或中流工具调用可以省略正弦(或发出 null );
+          // 每一个 ToolCall 分支读取它们，所以在这里正常化一次。
           args: tool_call.args ?? {},
         };
         const toolCallId = tool_call.id;
         if (toolCallId) {
           const toolCallResult = toolCallResults.get(toolCallId);
           step.resultMessage = resultMessages.get(toolCallId);
-          // Generic details preserve received text; specialized tools retain their parsing.
+          // 一般细节保存收到的文本。专门工具保留其解析。
           if (toolCallResult && getToolCallKind(tool_call.name) !== "generic") {
             try {
               const json = JSON.parse(toolCallResult);
@@ -1349,8 +1349,8 @@ function convertToSteps(
   return steps;
 }
 
-// Use the same selection for rendering and duration ownership: reasoning that
-// precedes the final tool remains inside the execution timeline, not this header.
+// 渲染和持续时间所有权使用相同的选择: 最终工具之前
+// 的推理仍然保留在执行时间线之内， 而不是这个标题。
 function getTrailingReasoningStep(steps: CoTStep[]) {
   const lastToolCall = [...steps]
     .reverse()

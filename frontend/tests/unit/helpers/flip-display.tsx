@@ -2,8 +2,8 @@ import type { ComponentProps } from "react";
 
 import type { FlipDisplay as AnimatedFlipDisplay } from "@/components/workspace/flip-display";
 
-// Content/state tests keep real React behavior without exercising Motion's
-// browser animation lifecycle in Happy DOM. Preserve keyed child remounts.
+// 内容/状态测试保持真实 React 的行为，而不在"快乐" DOM 中行使Motion
+// 的浏览器动画生命周期。 Preserve keyed child remounts.
 export function FlipDisplay({
   uniqueKey,
   children,

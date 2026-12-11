@@ -209,7 +209,7 @@ describe("SubtaskCard message synchronization", () => {
       fireEvent.focus(citation);
       expect(await screen.findByText("Real retrieved evidence")).toBeTruthy();
       expect(view.container.textContent).not.toContain("unavailable");
-      // A different task or non-evidence content must not authorize the report.
+      // 不同的任务或无证据的内容不得授权报告。
       view.rerender(
         draw([
           invocation,
@@ -225,7 +225,7 @@ describe("SubtaskCard message synchronization", () => {
       expect(
         screen.queryByRole("button", { name: "Retrieved guide" }),
       ).toBeNull();
-      // The final report text is unchanged when its evidence becomes available.
+      // 报告最后文本在获得证据后保持不变。
       view.rerender(draw([invocation, result]));
       expect(
         await screen.findByRole("button", { name: "Retrieved guide" }),

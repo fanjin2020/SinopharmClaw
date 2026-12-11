@@ -39,8 +39,8 @@ def test_build_subagent_section_hides_bash_examples_when_unavailable(monkeypatch
 
     section = prompt_module._build_subagent_section(3)
 
-    # When bash is not available, it should not appear at all (aligned with Codex:
-    # unavailable roles are omitted, not listed as disabled)
+    # 当没有bash时，它就根本不应该出现(与 Codex 相接:
+    # 未提供的角色被省略，没有列为已禁用)
     assert "**bash**" not in section
     assert 'bash("npm test")' not in section
     assert 'read_file("/mnt/user-data/workspace/README.md")' in section
@@ -105,4 +105,4 @@ def test_general_purpose_subagent_prompt_prohibits_task_tool() -> None:
     prompt = GENERAL_PURPOSE_CONFIG.system_prompt
     assert "task" in prompt.lower()
     assert "NOT available" in prompt or "must NEVER" in prompt
-    assert "disallowed_tools" not in prompt  # don't leak internal implementation details
+    assert "disallowed_tools" not in prompt  # 不要泄露内部执行细节

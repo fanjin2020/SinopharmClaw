@@ -28,7 +28,7 @@ class FeedbackRepository:
         d = row.to_dict()
         val = d.get("created_at")
         if isinstance(val, datetime):
-            # SQLite drops tzinfo on read; normalize via ``coerce_iso`` so output is always tz-aware.
+            # SQLite 在读取时会降低tzinfo;通过 ``coerce_iso`` 实现常态化，所以输出总是tz-意识。
             d["created_at"] = coerce_iso(val)
         return d
 

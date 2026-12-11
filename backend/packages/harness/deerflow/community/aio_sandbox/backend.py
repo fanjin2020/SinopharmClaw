@@ -42,10 +42,10 @@ def sandbox_http_trust_env(sandbox_url: str) -> bool:
     return not (address.is_loopback or address.is_private or address.is_link_local)
 
 
-# The readiness deadline the local-container provider paths (sync and async)
-# enforce before destroying a sandbox that never became ready. Tests that
-# validate the shipped image must use this same budget: a longer one can
-# pass while every real acquisition still fails.
+# 本地容器提供方路径(同步和同步)在销毁从未
+# 准备好的沙箱路径之前执行的准备期限。 验证
+# 所发图像的测试必须使用同样的预算:一个更长
+# 的路径可以通过，而每个真正的获取仍然失败。
 SANDBOX_LOCAL_PROVIDER_READY_TIMEOUT = 60
 
 
@@ -72,15 +72,15 @@ def wait_for_sandbox_ready(
     Returns:
         True if sandbox is ready, False otherwise.
     """
-    # Measure the readiness budget on the monotonic clock and honor it the way
-    # the async twin does. ``timeout`` is an elapsed-time budget, so a backward
-    # wall-clock step (NTP correction, VM resume, manual change) must not stretch
-    # the wait — which on the acquisition path would pin the thread far past
-    # ``timeout`` — and a forward jump must not cut it short and destroy a sandbox
-    # that was about to become ready. Clamp both the per-probe request timeout and
-    # the inter-probe sleep to the remaining budget (``min(5.0, remaining)`` /
-    # ``min(1.0, remaining)``) so a single slow probe plus its backoff cannot
-    # overshoot ``timeout``, mirroring ``wait_for_sandbox_ready_async``.
+    # 测量单音钟的准备预算并像双音双音一样尊重它
+    # ``timeout`` 是一个过时的预算，
+    # 所以是落后的时钟步骤(NTP 更正， VM
+    # ——在获取路径上， 会话远去 ``timeout``
+    # 向前跳不能缩短时间，摧毁一个沙箱
+    # 将每个检测请求的超时和检测间睡眠都压缩到剩余预算 ``min(5.0, remaining)``
+    # / ``min(1.0, remaining)``,
+    # 所以一个单一的慢探测器加上它的后起力不能过度射击 ``timeout``,
+    # 镜像 ``wait_for_sandbox_ready_async``.
     deadline = time.monotonic() + timeout
     with requests.Session() as session:
         session.trust_env = sandbox_http_trust_env(sandbox_url)

@@ -78,7 +78,7 @@ def test_concurrent_externalizations_do_not_share_temporary_files(tmp_path, monk
 
     def ordered_replace(source, destination):
         if not first_ready.is_set():
-            # The first writer has closed its file but has not published it.
+            # 第一位编剧已经关闭了文件，但还没有发表。
             first_ready.set()
             assert release_first.wait(timeout=10)
         elif second_publish_fails:
@@ -93,7 +93,7 @@ def test_concurrent_externalizations_do_not_share_temporary_files(tmp_path, monk
             assert first_ready.wait(timeout=10)
             second_path = mw._externalize(second_content, **kwargs)
         finally:
-            # Always release the worker, including when the second call fails.
+            # 总是释放工人，包括当第二次呼叫失败时。
             release_first.set()
         first_path = first.result(timeout=10)
 
@@ -105,7 +105,7 @@ def test_concurrent_externalizations_do_not_share_temporary_files(tmp_path, monk
         assert (first_path == second_path) is (second_content == "A" * 1000)
     written = [p for p in tmp_path.rglob("*") if p.is_file()]
     assert len(written) == (2 if second_path is not None and second_path != first_path else 1)
-    # Every advertised path retains its complete bytes, with no leftover temps.
+    # 每个被公布的路径都保留了完整的字节，没有剩余临时通路。
     assert (tmp_path / "sub" / first_path.rsplit("/", 1)[1]).read_text(encoding="utf-8") == "A" * 1000
     if second_path is not None:
         assert (tmp_path / "sub" / second_path.rsplit("/", 1)[1]).read_text(encoding="utf-8") == second_content
@@ -132,7 +132,7 @@ def test_temporary_file_creation_failure_preserves_existing_output(tmp_path, mon
 @pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits are not available on Windows")
 @pytest.mark.parametrize("mask", [0o022, 0o002, 0o077], ids=["other-readable", "group-writable", "private"])
 def test_published_output_respects_umask(tmp_path, mask):
-    # Set umask only in a child; it is process-global and must not race other tests.
+    # 设定 umask 只在孩子身上。 它是一个全过程， 并且不能与其他测试比赛。
     script = """
 import json
 import os

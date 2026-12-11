@@ -11,8 +11,8 @@ from deerflow.community.image_search.tools import image_search_tool
 
 @pytest.mark.anyio
 async def test_image_search_uses_full_image_url_not_thumbnail():
-    # Regression: `image_url` must expose the full-resolution `image` from the DDGS result,
-    # not the low-res `thumbnail` (both fields were previously set to `thumbnail`).
+    # 后退: `image_url` 必须从 DDGS 结果中暴露出全解 `image`,而
+    # 不是低分 `thumbnail` (这两个字段以前都被设定为 `thumbnail`.
     fake_results = [
         {
             "title": "a cat",
@@ -33,7 +33,7 @@ async def test_image_search_uses_full_image_url_not_thumbnail():
     result = output["results"][0]
     assert result["image_url"] == "https://example.com/full.jpg"
     assert result["thumbnail_url"] == "https://example.com/thumb.jpg"
-    # The web UI links each thumbnail through `source_url`, as Brave's image_search emits it.
+    # 网络 UI 将每个缩略图连接到 `source_url`,作为Brave image_search 的发音。
     assert result["source_url"] == "https://example.com/cats/page"
 
 

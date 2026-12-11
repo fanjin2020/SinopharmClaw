@@ -1,17 +1,17 @@
 #!/bin/sh
-# Stage the DeerFlow sandbox lark-cli runtime layout from official release
-# binaries. Runs at image BUILD time (network available).
+# 阶段 DeerFlow 沙箱 lark-cli 运行时从官方
+# 发布二进制的布局。 运行在图像 BUILD 时间(网络可用)。
 #
-# Usage: LARK_CLI_VERSION=v1.0.65 build-runtime.sh /opt/lark-cli
+# 用法: LARK_CLI_VERSION =v1.0.65( build-runtime.sh /opt/lark-cli
 #
 # Produces:
-#   <dest>/bin/lark-cli            arch-dispatch launcher (uname -m)
+#   <dest> /bin/lark-cli 拱发射装置(uname-m)
 #   <dest>/linux-amd64/lark-cli
 #   <dest>/linux-arm64/lark-cli
-#   <dest>/.deerflow-lark-cli-runtime.json   {"version": "vX.Y.Z"}
+#   <dest> /.deerflow-lark-cli-runtime.json {"版本":" vX.Y.Z "}
 #
-# The layout mirrors the Gateway writer (_write_lark_cli_sandbox_launcher) and
-# satisfies _validate_lark_cli_sandbox_runtime, so the sandbox PATH contract is
+# 布局与网关写入器 _write_lark_cli_sandbox_launcher 一致，并符合
+# _validate_lark_cli_sandbox_runtime 要求的沙箱 PATH 契约。
 # unchanged.
 set -eu
 
@@ -20,7 +20,7 @@ VERSION="${LARK_CLI_VERSION:?LARK_CLI_VERSION required}"
 REPO="larksuite/cli"
 ARCHES="amd64 arm64"
 
-# Normalize to a leading-v tag and a bare version.
+# 将正版化为正版V标签和赤版。
 case "$VERSION" in
   v*) TAG="$VERSION" ;;
   *)  TAG="v$VERSION" ;;
@@ -53,7 +53,7 @@ for arch in $ARCHES; do
   fi
 
   mkdir -p "${DEST}/linux-${arch}"
-  # Extract only the single lark-cli executable from the archive.
+  # 从归档中取出只可执行的单个 lark- cli。
   tar -xzf "${WORK}/${asset}" -C "${WORK}"
   found="$(find "${WORK}" -type f -name lark-cli ! -path "${DEST}/*" | head -n1)"
   if [ -z "$found" ]; then
@@ -64,10 +64,10 @@ for arch in $ARCHES; do
   rm -f "$found"
 done
 
-# Arch-dispatch launcher. Kept byte-identical to
+# 发射装置与发射装置相同
 # LARK_CLI_SANDBOX_LAUNCHER_SCRIPT in
-# backend/packages/harness/deerflow/integrations/lark_cli.py
-# (a unit test asserts the two never drift).
+# 后端/包装/冷却/干燥/综合/
+# lark_cli.py (单位测试表明两者从未漂移)。
 cat > "${DEST}/bin/lark-cli" <<'LAUNCHER'
 #!/bin/sh
 set -eu

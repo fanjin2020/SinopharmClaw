@@ -23,11 +23,11 @@ import {
   parseAuthError,
 } from "./types";
 
-// Re-export for consumers
+// 消费者再出口
 export type { User };
 
 /**
- * Authentication context provided to consuming components
+ * 向消耗部件提供认证背景
  */
 interface AuthContextType {
   user: User | null;
@@ -41,28 +41,28 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 /**
- * True when the SSR auth verdict for this auth-page render was
- * `account_disabled`: the visitor holds a live session cookie for a
- * suspended account, so /login states the known reason immediately instead
- * of waiting for a login attempt the backend deliberately answers with the
- * generic invalid-credentials message (#4063 gap 3).
+ * True 当 SSR 认证对此认证页面渲染的判决
+ * 是 `account_disabled`: 访客
+ * 持有一个被暂停账户的活会话饼干，所以 /login
+ * 立即说明已知的原因，而不是等待登录尝试后端故意
+ * 用通用无效证书消息#4063 空格 3 的回答。
  */
 export const AuthDisabledContext = createContext(false);
 
 interface AuthProviderProps {
   children: ReactNode;
   initialUser: User | null;
-  /** The Gateway could not determine authentication; null is not a confirmed logout. */
+  /** 无法确定认证的网关。 null 不是一个确认的登录。 */
   initialAuthUnknown?: boolean;
 }
 
 /**
- * AuthProvider - Unified authentication context for the application
+ * AuthProvider - 应用程序的统一认证上下文
  *
  * Per RFC-001:
- * - Only holds display information (user), never JWT or tokens
- * - initialUser comes from server-side guard, avoiding client flicker
- * - Provides logout and refresh capabilities
+ * - 只持有显示信息( 用户), 绝不 JWT 或指使符
+ * - initialUser 来自服务器侧式守护，避免客户端闪烁
+ * - 提供登录和刷新能力
  */
 export function AuthProvider({
   children,
@@ -74,7 +74,7 @@ export function AuthProvider({
   const authQueryScope = authKnown ? (user?.id ?? null) : undefined;
   useArtifactDraftOwner(authQueryScope);
   const [isLoading, setIsLoading] = useState(false);
-  // Logout and externally confirmed users supersede pending auth refreshes.
+  // 登录和外部确认的用户取代等待认证更新的用户。
   const authRequestRef = React.useRef(0);
   const authRefreshInFlightRef = React.useRef(false);
   const reconnectPendingRef = React.useRef(false);
@@ -85,9 +85,9 @@ export function AuthProvider({
   const isAuthenticated = user !== null;
 
   /**
-   * Apply a user value supplied by a caller (e.g. banner probe) that has
-   * already fetched it. Equivalent to setUser, exposed with a stable name
-   * so consumers don't reach into React internals.
+   * 应用已经取取的呼叫器 e.g.)提供的用户
+   * 值。等同于 setUser,暴露在稳定的名
+   * 字中，使消费者无法接触 React 内部。
    */
   const applyUser = useCallback((next: User | null) => {
     authRequestRef.current++;
@@ -99,8 +99,8 @@ export function AuthProvider({
   }, []);
 
   /**
-   * Fetch current user from FastAPI
-   * Used when initialUser might be stale (e.g., after tab was inactive)
+   * 从 FastAPI 获取当前用户，当 initialUser
+   * 被搁置时使用 e.g.,在标签不活动后使用)
    */
   const refreshUser = useCallback(async () => {
     if (staticMode) return;
@@ -128,13 +128,13 @@ export function AuthProvider({
           .catch(() => null);
         if (requestId !== authRequestRef.current) return;
         if (code === "account_disabled") {
-          // Operator-disabled account (#4063 gap 3): the login page states
-          // the reason. Unlike an expired session there is nothing to come
-          // back to, so no `next` is preserved and the path gate does not
-          // apply — every authenticated page is equally unreachable.
+          // 操作员-残疾账户 #4063 空格 3:
+          // 登录页说明原因。 与已过期会话不同， 没有
+          // 恢复， 因此没有保留 `next`, 路径门
+          // 不适用 —— 每个认证的页面同样无法访问。
           router.push(ACCOUNT_DISABLED_LOGIN_URL);
         } else if (pathname?.startsWith("/workspace")) {
-          // Session expired or invalid — redirect on protected routes
+          // 会话已过期或无效——在受保护的路线上方向
           router.push(buildLoginUrl(currentReturnPath()));
         }
       }
@@ -152,18 +152,18 @@ export function AuthProvider({
   }, [staticMode, pathname, router]);
 
   /**
-   * Logout - call FastAPI logout endpoint and clear local state
-   * Per RFC-001: Immediately clear local state, don't wait for server confirmation
+   * 登录 - 呼叫 FastAPI 登录结束点和清除本地状态 Per
+   * RFC - 001: 立即清除本地状态， 不要等待服务器确认
    *
-   * When the gateway is unreachable the fetch silently fails — the SPA
-   * router.push("/") would leave the user on "/" still holding stale
-   * React state and any in-flight SSE / fetch / query subscriptions.
-   * We therefore fall back to a hard navigation (window.location.href),
-   * which discards all client state the same way the legacy form-POST
-   * logout used to.
+   * 当网关无法到达时，获取无声地失败—— SPA router.push
+   * ("/"))将使用户处于"/"上仍然持有 stale
+   * React 状态并有任何在飞 SSE /取出/查询订阅。
+   * 因此，我们回到了硬通航
+   * window.location.href,它抛弃了所有客户端，
+   * 其形式与以往的遗留形式 POST 一样。
    */
   const logout = useCallback(async () => {
-    // Immediately clear local state to prevent UI flicker
+    // 立即清除当地防线 UI 闪烁器
     authRequestRef.current++;
     authRefreshInFlightRef.current = false;
     reconnectPendingRef.current = false;
@@ -189,19 +189,19 @@ export function AuthProvider({
     }
 
     if (logoutFailed && typeof window !== "undefined") {
-      // Hard navigation ensures every in-flight subscription is torn down,
-      // matching the legacy form-POST logout behaviour during a gateway outage.
+      // 硬通航确保每一次机上订阅都被撕下，与遗留形式相
+      // 匹配—— POST 一次停机期间的登机行为网关。
       window.location.href = "/";
       return;
     }
 
-    // Redirect to home page
+    // 重定向到主页
     router.push("/");
   }, [staticMode, router]);
 
   /**
-   * Revalidate visible tabs, including unknown auth after a transport failure.
-   * Tab switches are throttled to 60 s; reconnect wakes unknown auth immediately.
+   * 重现可见标签， 包括运输失败后未知的认证。
+   * 标签开关被节制到60 s; 重新连接立即唤醒未知的 auuth。
    */
   const lastCheckRef = React.useRef(0);
 
@@ -235,7 +235,7 @@ export function AuthProvider({
       if (!authKnown || authRefreshInFlightRef.current) checkUser(true);
     };
 
-    // isLoading re-runs this effect when a failed request leaves auth unchanged.
+    // isLoading 当失败的请求未更改时， 重新运行此效果。
     if (reconnectPendingRef.current && !authRefreshInFlightRef.current) {
       if (authKnown) reconnectPendingRef.current = false;
       else checkUser();
@@ -268,8 +268,8 @@ export function AuthProvider({
 }
 
 /**
- * Hook to access authentication context
- * Throws if used outside AuthProvider - this is intentional for proper usage
+ * 钩入认证上下文，如果在外部使用
+ * AuthProvider - 这是有意为适当使用而设计的
  */
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
@@ -280,8 +280,8 @@ export function useAuth(): AuthContextType {
 }
 
 /**
- * Hook to require authentication - redirects to login if not authenticated
- * Useful for client-side checks in addition to server-side guards
+ * Hook 要求认证 - 用户端检查除服
+ * 务器端的守护器外是否有用户端的用户端访问
  */
 export function useRequireAuth(): AuthContextType {
   const auth = useAuth();
@@ -291,7 +291,7 @@ export function useRequireAuth(): AuthContextType {
   useEffect(() => {
     if (isStaticWebsiteOnly()) return;
 
-    // Only redirect if we're sure user is not authenticated (not just loading)
+    // 只有在确定用户没有被认证( 不仅仅是加载) 时才进行方向调整
     if (!auth.isLoading && !auth.isAuthenticated) {
       router.push(buildLoginUrl(currentReturnPath()));
     }

@@ -13,7 +13,7 @@ import os
 
 import pytest
 
-# ``replace_main`` walks directory descriptors with ``O_DIRECTORY``/``O_NOFOLLOW``.
+# ``replace_main`` 行走目录描述符有 ``O_DIRECTORY`` / ``O_NOFOLLOW``.
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="host skill mutation tests require POSIX filesystem primitives")
 
 

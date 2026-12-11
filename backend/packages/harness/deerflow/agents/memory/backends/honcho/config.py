@@ -113,13 +113,13 @@ class HonchoConfig:
     storage_path: str = ""
 
     def __post_init__(self) -> None:
-        # A scheme-less or non-http value is not a relative address: httpx turns
-        # "localhost:8000" into the bogus scheme "localhost:", so every later
-        # request fails while Gateway startup stays green. An authority without a
-        # host ("http://", "http://:8000") is the same accepted-now, dead-later
-        # shape, so the guard reads hostname rather than netloc. The mem0 and
-        # OpenViking backends already reject this shape; README.md and
-        # HonchoMemoryManager.from_config both promise a bad URL fails fast.
+        # 无计划或非http值不是相对地址: httpx将" localhost:8000)
+        # "变成"假" localhost:",所以以后每次请求
+        # 失败，而网关启动时则保持绿色。 under a 权威没有主机("
+        # http: // "," http://:8000 ")是同一被接受的
+        # -现在，死后形状，所以警卫读取主机名而不是netloc. Mem0和
+        # OpenViking 后端已经拒绝这种形状。 README.md 和
+        # HonchoMemoryManager. from_config 都承诺过一个坏 URL 快失败。
         parsed_base_url = urlsplit(self.base_url)
         if parsed_base_url.scheme not in {"http", "https"} or not parsed_base_url.hostname:
             raise ValueError("Honcho backend: base_url must be an absolute http:// or https:// URL")
@@ -127,8 +127,8 @@ class HonchoConfig:
             raise ValueError("Honcho backend: timeout_seconds must be a finite value > 0")
         if not isfinite(self.connect_timeout_seconds) or self.connect_timeout_seconds <= 0:
             raise ValueError("Honcho backend: connect_timeout_seconds must be a finite value > 0")
-        # add()/get_context() truncate with text[:n]. n <= 0 is empty (n == 0)
-        # or a Python negative slice (n == -1 -> text[:-1]), not a length cap.
+        # add() 和 get_context() 使用 text[:n] 截断。n 为 0 时结
+        # 果为空，负数采用 Python 切片语义，例如 n == -1 对应 text[:-1]。
         if self.message_char_limit <= 0:
             raise ValueError("Honcho backend: message_char_limit must be > 0")
         if self.max_injection_chars <= 0:
@@ -141,9 +141,9 @@ class HonchoConfig:
         base_url = str(cfg.get("base_url", "http://localhost:8000")).rstrip("/")
         api_key = cfg.get("api_key") or None
         allow_insecure = _bool(cfg, "allow_insecure_http", False)
-        # The parsed scheme, not startswith("http://"): a caller can write
-        # "HTTP://internal:8000" and urlsplit/httpx both treat that as plain
-        # HTTP, so a case-sensitive prefix test leaks the key unencrypted.
+        # 解析出的方案，不是从("http: // "):一个呼叫者可以写出" HTTP:
+        # //internal:: 8000)",而urlsplit/httpx都
+        # 把这当作平平话 HTTP,所以一个对大小写敏感的前缀测试会泄露未加密的密钥。
         if api_key and urlsplit(base_url).scheme == "http" and not allow_insecure:
             raise ValueError("Honcho backend: api_key over plain http requires backend_config.allow_insecure_http: true (the key would be sent unencrypted). Use https, or set the opt-in for local development.")
         return cls(

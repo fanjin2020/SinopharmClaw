@@ -49,20 +49,20 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
 
-# The nodes every turn traverses whatever the middleware chain looks like:
-# LangChain's ``model`` node, and the ``tools`` node the loop returns through.
-# The turn that answers without tool calls skips ``tools`` but instead pays the
-# graph's entry step, so the per-turn cost is the same either way — which is why
-# this is a flat multiplier and not a multiplier plus a one-off correction.
+# 节点每转弯都会穿过中间软件链的形状:
+# LangChain 's ``model`` 节点，而 ``tools`` 节点的回环通过。
+# 答不答工具调用的转弯跳出 ``tools``,而是支付
+# 图的入行步骤，所以每转弯成本是相同的，无论哪种方式——
+# 这就是为什么这是平分乘数，而不是乘数加上一次性的校正。
 _LOOP_NODES_PER_TURN = 2
 
-# Sync/async hook pairs, in the grouping LangChain compiles them: one node per
-# pair, whichever side (or both) a middleware overrides.
+# 同步/同步钩对，在组 LangChain 中会编译出:
+# 每对一个节点，以哪个侧(或两个侧)为中间软件所覆盖。
 _LOOP_HOOK_PAIRS = (("before_model", "abefore_model"), ("after_model", "aafter_model"))
 _INVOCATION_HOOK_PAIRS = (("before_agent", "abefore_agent"), ("after_agent", "aafter_agent"))
 
-# Where LangChain's ``hook_config(can_jump_to=...)`` decorator leaves its
-# declaration; the factory reads the same attribute off the same hook methods.
+# 哪里 LangChain 的装饰者 ``hook_config(can_jump_to=...)``
+# 离开申报。工厂从同一个钩子方法读取相同的属性。
 _JUMP_DECLARATION_ATTR = "__can_jump_to__"
 
 
@@ -116,10 +116,10 @@ def find_jumping_hooks(middlewares: Sequence[Any]) -> list[tuple[str, str]]:
         middleware_type = type(middleware)
         for hook_pair in _LOOP_HOOK_PAIRS + _INVOCATION_HOOK_PAIRS:
             for hook in hook_pair:
-                # No identity check against the base method is needed here, unlike
-                # in the node counting above: only ``hook_config`` writes this
-                # attribute, and it is never on ``AgentMiddleware``'s own hooks, so
-                # a middleware that leaves the hook alone reads back as no jump.
+                # 这里不需要对照基法进行身份检查，与上面节点计数不同:
+                # 只有 ``hook_config`` 写下这个属性，它
+                # 从不挂上 ``AgentMiddleware`` 自
+                # 己的钩子，所以一个让钩子单独出动的中相器读回了没有跳。
                 if getattr(getattr(middleware_type, hook, None), _JUMP_DECLARATION_ATTR, None):
                     jumping.append((middleware_type.__name__, hook))
     return jumping

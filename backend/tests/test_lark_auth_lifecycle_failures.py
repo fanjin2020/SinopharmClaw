@@ -114,8 +114,8 @@ def test_result_io_failure_is_terminal_for_local_and_foreign_polls(monkeypatch, 
         lark_cli.complete_lark_auth("alice", None, generation=generation, device_code="code-A", wait_timeout_seconds=5)
     assert injected.is_set(), "failure injection was not reached"
 
-    # A fresh worker has no registry entry; the shared terminal receipt must
-    # reject this code instead of starting a second login.
+    # 新鲜工人没有注册登记簿。共享终端收据必
+    # 须拒绝这一代码，而不必开始第二次登录。
     with lark_cli._LARK_LOGIN_RUNS_LOCK:
         run = lark_cli._LARK_LOGIN_RUNS.pop(("alice", generation))
     run.thread.join(5)
@@ -151,8 +151,8 @@ def test_lost_result_and_fallback_are_bounded_without_redeeming_again(monkeypatc
     with lark_cli._LARK_LOGIN_RUNS_LOCK:
         lark_cli._LARK_LOGIN_RUNS.pop(("alice", generation))
 
-    # Storage recovers, but neither result nor failure receipt made it to disk.
-    # A new worker may wait one publication grace, then must reject the old code.
+    # 存储恢复，但结果或故障收据都没有将其送入磁盘。
+    # 新工人可以等待出版恩典，然后必须拒绝旧守则。
     clock = [lark_cli.time.time()]
     monkeypatch.setattr(lark_cli, "time", SimpleNamespace(time=lambda: clock[0], monotonic=lark_cli.time.monotonic, sleep=lark_cli.time.sleep))
     with pytest.raises(TimeoutError):
@@ -179,8 +179,8 @@ def test_foreign_poll_rereads_result_after_marker_disappears(monkeypatch, login_
 
     def is_file(path):
         if path == marker and not injected.is_set():
-            # The foreign poll has already read a missing result. Let the
-            # real owner finish publishing before its next marker probe.
+            # 外国民意调查已经读取了缺失的结果。 让真
+            # 正的所有者在下一个标记探测器之前完成发布。
             assert not result.exists()
             injected.set()
             spawned[0].released.set()

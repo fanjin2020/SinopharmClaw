@@ -38,7 +38,7 @@ class CheckpointerConfig(BaseModel):
         return validate_postgres_schema(value)
 
 
-# Global configuration instance — None means no checkpointer is configured.
+# 全球配置实例—— None 表示没有检查点存储器被配置。
 _checkpointer_config: CheckpointerConfig | None = None
 
 

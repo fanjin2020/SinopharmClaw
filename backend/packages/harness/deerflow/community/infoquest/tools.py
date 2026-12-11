@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 readability_extractor = ReadabilityExtractor()
 
-# config.example.yaml documents -1 as "no time filtering" for every option below.
+# config.example.yaml 文档 -1 作为对下面每个选项的"无时间过滤".
 _NO_TIME_FILTER = -1
 
 

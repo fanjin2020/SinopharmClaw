@@ -77,7 +77,7 @@ def _load_settings() -> _JsonifySettings | str:
     try:
         return _JsonifySettings(**extra)
     except ValidationError as exc:
-        # Log only where and why validation failed; the input values are serve URLs, which are credentials.
+        # 仅记录验证失败的地点和原因。 输入值是服务 URL, 即凭据。
         problems = "; ".join(f"{'.'.join(str(part) for part in err['loc']) or '<root>'}: {err['type']}" for err in exc.errors())
         logger.warning("Invalid %s configuration: %s", _TOOL_NAME, problems)
         return f"Error: {_TOOL_NAME} is not configured. Add a 'datasets' map of name to serve URL in config.yaml."
@@ -139,7 +139,7 @@ async def _read_rows(settings: _JsonifySettings, args: _RowsArgs) -> dict[str, A
             if len(rows) >= max_rows:
                 truncated = has_more or len(rows) > max_rows
                 break
-            # Stop on an empty page or a cursor that does not advance, so a misbehaving endpoint cannot spin the loop.
+            # 停止在一页空或光标上不前进，因此一个行为不端点不能旋转回路。
             if not has_more or not page_rows or not isinstance(next_offset, int) or next_offset <= offset:
                 break
             offset = next_offset

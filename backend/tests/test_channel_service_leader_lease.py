@@ -107,7 +107,7 @@ def _service(engine, owner: str, tmp_path: Path, *, clock=None, channels=None, r
     service.manager.stop = noop
     if not supervise:
         service._start_supervisor = lambda: None
-    # A takeover reloads the provider's config from disk; keep the cached one.
+    # 收购从磁盘中重新装入提供方的配置。 保留缓存的配置。
     service._load_channel_config = lambda name: None
     return service
 
@@ -134,12 +134,12 @@ async def test_only_the_lease_holder_starts_an_arbitrated_transport(engine, tmp_
     await b.start()
     try:
         assert _running(a) == {"telegram", "discord", "github"}
-        # GitHub is webhook-driven and stays on every instance; the rest have one transport.
+        # GitHub 是由网路驱动的，并且每个实例都保留。其余的有一条运输道。
         assert _running(b) == {"github"}
         assert len([t for t in FakeTransport.started if "bot_token" in t.config]) == 2
 
-        await _round(a)  # A's renewal reports its transports running
-        await _round(b)  # B's refused acquisitions observe A
+        await _round(a)  # A的续约报告它正在运行
+        await _round(b)  # B拒绝收购观察A
         for service in (a, b):
             status = service.get_status()["channels"]
             assert status["telegram"]["running"] is True
@@ -160,9 +160,9 @@ async def test_a_stopping_holder_releases_and_the_peer_takes_over_on_its_next_ro
     try:
         await a.stop()
         row = await _lease(engine, "telegram")
-        assert (row.owner_id, row.lease_expires_at) == ("A", 0.0)  # released, not left to expire
+        assert (row.owner_id, row.lease_expires_at) == ("A", 0.0)  # 已释放，不留待失效
 
-        # The new holder starts from its freshly loaded config (credentials saved since it started).
+        # 新持有者从它刚上膛的配置(自开始后保存了凭据)开始。
         b._load_channel_config = lambda name: {"enabled": True, "bot_token": f"{name}-rotated"}
         await _round(b)
         assert _running(b) == {"telegram", "discord", "github"}
@@ -176,18 +176,18 @@ async def test_a_lost_lease_stops_the_transport(engine, tmp_path):
     a = _service(engine, "A", tmp_path)
     await a.start()
     try:
-        async with engine.begin() as conn:  # a peer took the row over (newer epoch)
+        async with engine.begin() as conn:  # 端点取下行( 新的时代)
             await conn.execute(sa.update(ChannelLeaseRow).where(ChannelLeaseRow.provider == "telegram").values(owner_id="B", epoch=ChannelLeaseRow.epoch + 1))
         await _round(a)
         assert "telegram" not in a._channels
         assert _running(a) == {"discord", "github"}
-        # The next round only observes the peer; it does not reconnect.
+        # 下一轮只观察对等点。它不会重接。
         await _round(a)
         assert "telegram" not in a._channels
         assert a.get_status()["channels"]["telegram"]["leader"] == "B"
     finally:
         await a.stop()
-    assert (await _lease(engine, "telegram")).owner_id == "B"  # shutdown never releases someone else's lease
+    assert (await _lease(engine, "telegram")).owner_id == "B"  # 关机永远不释放别人的租约
 
 
 async def test_unconfirmed_renewals_stop_the_transport_before_a_peer_may_connect(engine, tmp_path):
@@ -203,15 +203,15 @@ async def test_unconfirmed_renewals_stop_the_transport_before_a_peer_may_connect
         repo.renew = unreachable
         clock.now += 10
         await _round(a)
-        assert _running(a) == {"telegram", "discord", "github"}  # one missed renewal is tolerated
+        assert _running(a) == {"telegram", "discord", "github"}  # 一次错过了续约，是容忍的
 
-        clock.now += 10  # the next tick would be at the local deadline (1000 + 30)
+        clock.now += 10  # 下一个勾选时间是当地截止日期(1 000+30)
         await _round(a)
         assert _running(a) == {"github"}
-        # A peer may connect only lease + grace after the last confirmed renewal was sent:
-        # stopping at 1020 leaves grace_seconds + one interval of margin.
+        # 端点在上次确认续约后可能只连接租赁+宽度:
+        # 1020分时停站 grace_seconds + 相差一时。
         assert clock.now + a._leadership.renew_interval + a._leadership.grace_seconds <= 1000 + 30 + 10
-        # The row is not released: the database may be the one that is unreachable.
+        # 行不放出:数据库可能是无法取用的数据库。
         assert (await _lease(engine, "telegram")).owner_id == "A"
     finally:
         await a.stop()
@@ -225,10 +225,10 @@ async def test_paths_on_a_non_holder_never_start_the_transport(engine, tmp_path)
         assert await b.ensure_channel_ready("telegram") is False
         assert await b.restart_channel("telegram", reload_config=False) is False
         assert b.leader_of("telegram") == "A"
-        # Runtime config is accepted (the holder's transport serves the provider) but starts nothing here.
+        # 运行时配置被接受(持有者的运输服务于提供方) 但在这里没有开始任何工作。
         assert await b.configure_channel("telegram", {"enabled": True, "bot_token": "t-2"}) is True
         assert b._config["telegram"]["bot_token"] == "t-2"
-        assert await b._start_channel("telegram", {"enabled": True}) is False  # the fence itself
+        assert await b._start_channel("telegram", {"enabled": True}) is False  # 栅栏本身
         assert "telegram" not in b._channels
         assert len([t for t in FakeTransport.started if t.config.get("bot_token", "").startswith("t-")]) == 1
     finally:
@@ -244,7 +244,7 @@ async def test_a_transport_that_fails_to_stop_keeps_its_lease_on_shutdown(engine
         await a.stop()
     FakeTransport.stop_error = None
     row = await _lease(engine, "telegram")
-    assert row.owner_id == "A" and row.lease_expires_at > 0  # left to expire: the old socket may still be open
+    assert row.owner_id == "A" and row.lease_expires_at > 0  # 剩余至过期: 旧套接字可能仍然打开
     await b.start()
     try:
         assert "telegram" not in b._channels
@@ -304,18 +304,18 @@ async def test_a_provider_connected_on_a_peer_is_left_to_it_although_absent_from
     try:
         assert await a.configure_channel("telegram", {"enabled": True, "bot_token": "ui-token"}) is True
         assert "telegram" in _running(a) and "telegram" not in b._config
-        await _round(a)  # A's renewal reports its transport running
-        assert "telegram" not in b.notification_excluded_providers()  # before B has seen the lease table
+        await _round(a)  # A的续约报告它正在运行运输
+        assert "telegram" not in b.notification_excluded_providers()  # 在B看到租房前
 
         await _round(b)
         assert b.notification_excluded_providers() == frozenset({"telegram"})
         status = b.get_status()["channels"]["telegram"]
         assert (status["leader"], status["leader_here"], status["running"]) == ("A", False, True)
-        assert "telegram" not in b._channels  # observing never starts anything
+        assert "telegram" not in b._channels  # 观察从不开始任何动作
 
-        assert await a.remove_channel("telegram") is True  # released: no instance runs it now
+        assert await a.remove_channel("telegram") is True  # 释放: 现在没有实例运行
         await _round(b)
-        assert b.notification_excluded_providers() == frozenset()  # rows settle again (park / fail)
+        assert b.notification_excluded_providers() == frozenset()  # 复行结算( park/ 失败)
         assert b.get_status()["channels"]["telegram"]["leader"] is None
     finally:
         await a.stop()
@@ -326,14 +326,14 @@ async def test_a_slow_start_never_delays_another_providers_renewal(engine, tmp_p
     a = _service(engine, "A", tmp_path, channels={"telegram": {"enabled": True}, "discord": {"enabled": True}})
     await a.start()
     try:
-        a._channels.pop("discord")  # the transport died; the next round restarts it
+        a._channels.pop("discord")  # 运输器已死亡。 下一回合重新启动
         gate = asyncio.Event()
         FakeTransport.start_gate = gate
-        await a._supervise_once()  # schedules the (blocked) discord start and returns
+        await a._supervise_once()  # 调度( 被锁入) 不和开始和返回
         assert "discord" in a._lease_actions
         before = (await _lease(engine, "telegram")).updated_at
         await asyncio.sleep(0.01)
-        await a._supervise_once()  # telegram renews while discord's start is still pending
+        await a._supervise_once()  # 电报续订，而不和的开始还有待于完成
         assert (await _lease(engine, "telegram")).updated_at > before
         gate.set()
         await asyncio.gather(*list(a._lease_actions.values()))
@@ -359,7 +359,7 @@ async def test_a_holder_that_cannot_start_backs_off(engine, tmp_path):
 
         a.ensure_channel_ready = counting
         await _round(a)
-        await _round(a)  # inside the backoff window: no new attempt
+        await _round(a)  # 后退窗口内: 无新尝试
         assert attempts == ["telegram"]
         clock.now += a._leadership.renew_interval * 2
         await _round(a)
@@ -430,18 +430,18 @@ async def test_a_crashed_holder_is_replaced_within_one_lease_period(engine, tmp_
     await b.start()
     try:
         assert "telegram" in _running(a) and "telegram" not in b._channels
-        await asyncio.sleep(1.5)  # several renewals: B must not take a live lease
+        await asyncio.sleep(1.5)  # 几次续约:B不得采用活租。
         assert "telegram" not in b._channels
 
-        # Crash A: its loop stops renewing and nothing is released.
+        # 崩溃A:它的回路停止了更新，没有被放出。
         await a._stop_supervisor()
         crashed_at = time.monotonic()
-        deadline = crashed_at + 3 + 1 + 3  # lease + grace + slack for B's tick and the SQLite round trips
+        deadline = crashed_at + 3 + 1 + 3  # B的滴答和 SQLite 次)往返旅行的租赁+优惠+减让
         while "telegram" not in _running(b) and time.monotonic() < deadline:
             await asyncio.sleep(0.1)
         assert "telegram" in _running(b)
         async with engine.connect() as conn:
-            # The takeover respected the grace period on the database clock.
+            # 收购尊重数据库钟上的宽限期。
             row = (await conn.execute(sa.select(ChannelLeaseRow.owner_id, ChannelLeaseRow.epoch, db_now("sqlite")).where(ChannelLeaseRow.provider == "telegram"))).one()
         assert (row.owner_id, row.epoch) == ("B", 2)
         assert time.monotonic() - crashed_at >= 1.0
@@ -502,7 +502,7 @@ async def test_gateway_lifespan_passes_the_gate_signal_and_the_run_worker_id():
         patch("app.gateway.app.get_gateway_config", return_value=MagicMock(host="x", port=0)),
         patch("app.gateway.app.langgraph_runtime", runtime),
         patch("app.gateway.app.multi_process_deployment", return_value=True) as signal,
-        # The real configure_logging would raise the root logger to INFO for every later test.
+        # 真实的 configure_logging 会将根对数提升到 INFO,用于以后的每次测试。
         patch("app.gateway.app.configure_logging"),
         patch("deerflow.skills.projection.ensure_public_skill_projection"),
         patch("app.gateway.app.auth.close_oidc_service", AsyncMock()),

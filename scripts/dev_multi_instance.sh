@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# dev_multi_instance.sh — run two Gateways as one local multi-instance cluster.
+# dev_multi_instance.sh 跑两跑网关成为当地多功能集群。
 #
-# Starts throwaway Postgres and Redis containers, renders a multi-instance
-# config.yaml from your own config (or config.example.yaml), and runs Gateway A
-# and Gateway B on one shared DEER_FLOW_HOME with shared auth secrets, plus an
-# optional round-robin nginx in front of both. Run with --help for commands.
+# 启动抛出后置和 Redis 容器，从自己的配置(或
+# config.example.yaml )中制出多层 config.yaml,并用一个
+# 共享的认证秘密 DEER_FLOW_HOME 运行网关 A和网关 B,
+# 同时在两个部分前方加一个可选的圆形正弦。运行时使用--help命令。
 #
-# Config rendering, secrets, the nginx config and the checks live in
-# dev_multi_instance.py (unit-tested); this file owns containers and processes.
-# Everything lives under DEERFLOW_MI_STATE_DIR so it never collides with
-# `make dev` state in backend/.deer-flow.
+# 配置渲染，秘密,nginx配置和检查在 dev_multi_instance.py
+# 进行现场直播(单位测试);此文件拥有容器和流程。
+# 所有东西都生活在 DEERFLOW_MI_STATE_DIR
+# 之下，所以它从不与 `make dev` 状态相撞后端/.
 
 set -euo pipefail
 
@@ -19,7 +19,7 @@ BACKEND_DIR="$REPO_ROOT/backend"
 HELPER="$REPO_ROOT/scripts/dev_multi_instance.py"
 
 STATE_DIR="${DEERFLOW_MI_STATE_DIR:-$REPO_ROOT/.deer-flow/multi-instance}"
-# Gateways run from backend/, so every path handed to them must be absolute.
+# 网关从后端/跑出，所以交给他们的每条道都必须是绝对的。
 case "$STATE_DIR" in
     /*) ;;
     *) STATE_DIR="$PWD/$STATE_DIR" ;;
@@ -38,8 +38,8 @@ HEALTH_TIMEOUT="${DEERFLOW_MI_HEALTH_TIMEOUT:-180}"
 
 LABEL_KEY="deerflow.harness"
 LABEL_VALUE="dev-multi-instance"
-# Container names are global, so each container also records the state dir
-# that created it; only that state dir may remove it.
+# 集装箱名称是通用的，因此每个集装箱也记录创
+# 建该目录的状态目录。只有该状态目录可以去除。
 STATE_LABEL_KEY="deerflow.harness.state-dir"
 STATE_MARKER=".dev-multi-instance"
 RUN_DIR="$STATE_DIR/run"
@@ -105,8 +105,8 @@ pid_file() {
     printf '%s/%s.pid' "$RUN_DIR" "$1"
 }
 
-# Print the pid recorded for $1 when that process is still the one we started
-# ($2 is a fragment of its command line), so a reused pid is never signalled.
+# 打印记录的一美元，当那个过程仍然是我们开始的(2个是
+# 它的指令行的一分块),所以再利用的一分从没有指示出。
 live_pid() {
     local pid command
     pid="$(cat "$(pid_file "$1")" 2>/dev/null || true)"
@@ -135,9 +135,9 @@ gateway_port() {
     esac
 }
 
-# Resolve the backend interpreter once (in this shell, not a subshell) and run
-# it directly: `uv run` would sit between us and uvicorn, so the recorded pid
-# would not be the process that serves (SIGKILL would orphan the server).
+# 解决后端解释器一次(在这个外壳中，不是子壳),直接运行:
+# `uv run` 会坐在我们和乌维克纳之间，所以所记录的
+# pid不会是服务的过程 SIGKILL 会使服务器失去主机。
 ensure_python() {
     if [ -z "${PYTHON_BIN:-}" ]; then
         PYTHON_BIN="$(uv run --no-sync --project "$BACKEND_DIR" python -c 'import sys; print(sys.executable)')" ||
@@ -158,7 +158,7 @@ load_secrets() {
     set +a
 }
 
-# ── State directory ──────────────────────────────────────────────────────────
+# ── 状态目录 ──
 
 ensure_state_dir() {
     if [ -d "$STATE_DIR" ] && [ ! -f "$STATE_DIR/$STATE_MARKER" ] && [ -n "$(ls -A "$STATE_DIR" 2>/dev/null)" ]; then
@@ -168,14 +168,14 @@ ensure_state_dir() {
     touch "$STATE_DIR/$STATE_MARKER"
 }
 
-# Delete everything the harness created except logs. Guarded by the marker so
-# a mistyped DEERFLOW_MI_STATE_DIR can never point this at someone's data.
+# 删除除日志以外的所有创建的带子。 由标记守护， 错误的打字
+# DEERFLOW_MI_STATE_DIR 永远无法指向某人的数据。
 wipe_runtime_data() {
     [ -f "$STATE_DIR/$STATE_MARKER" ] || return 0
     find "$STATE_DIR" -mindepth 1 -maxdepth 1 ! -name logs ! -name "$STATE_MARKER" -exec rm -rf {} +
 }
 
-# ── Containers ───────────────────────────────────────────────────────────────
+# 集装箱
 
 require_docker() {
     command -v docker >/dev/null 2>&1 || die "docker is not installed."
@@ -190,9 +190,9 @@ container_label() {
     docker inspect -f "{{ index .Config.Labels \"$2\" }}" "$1" 2>/dev/null || true
 }
 
-# Remove container $1, with its anonymous volumes (both images declare a
-# VOLUME), when this state dir created it. A container from another harness
-# state dir, or from outside the harness, is never touched: returns 1.
+# 将容器 1 美元， 连同其匿名卷( 图像都声明为 a
+# VOLUME ), 当该状态目录创建时。 从另一个状
+# 态目录或从控制带外的容器永远不会被触碰: 返回 1。
 remove_container() {
     local owner
     container_exists "$1" || return 0
@@ -234,7 +234,7 @@ start_containers() {
     docker run -d --name "$REDIS_CONTAINER" --label "$LABEL_KEY=$LABEL_VALUE" --label "$STATE_LABEL_KEY=$STATE_DIR" \
         -p "127.0.0.1:$REDIS_PORT:6379" "$REDIS_IMAGE" >/dev/null || return 1
 
-    # TCP readiness: the image's init-time server listens on the Unix socket only.
+    # TCP 准备:图像的init-time服务器只听Unix套接字。
     if ! wait_until 90 docker exec "$PG_CONTAINER" pg_isready -h 127.0.0.1 -U deerflow -d deerflow; then
         docker logs --tail 30 "$PG_CONTAINER" >&2 || true
         echo "✗ Postgres did not become ready" >&2
@@ -249,7 +249,7 @@ start_containers() {
     echo "✓ Redis ready"
 }
 
-# ── Gateways and nginx ───────────────────────────────────────────────────────
+# ── 网关和nginx 键
 
 start_gateway() {
     local name=$1 port log pid waited=0
@@ -278,7 +278,7 @@ start_gateway() {
     } >>"$log"
     (
         cd "$BACKEND_DIR"
-        # One worker per Gateway: the pid file must name the process that serves.
+        # 每人一个工人网关人):pid文件必须指定服务过程。
         export DEER_FLOW_CONFIG_PATH="$CONFIG_OUT" \
             DEER_FLOW_EXTENSIONS_CONFIG_PATH="$EXTENSIONS_OUT" \
             DEER_FLOW_HOME="$STATE_DIR/home" \
@@ -293,8 +293,8 @@ start_gateway() {
         exec nohup "$PYTHON_BIN" -m uvicorn app.gateway.app:app --host 127.0.0.1 --port "$port" </dev/null
     ) >>"$log" 2>&1 &
     pid=$!
-    # The Gateway outlives this script: drop it from the job table so stopping
-    # it later (teardown, stop/restart) prints no "Terminated" job notice.
+    # 网关的超活: 从工作
+    # 表上丢出， 以停止它。
     disown "$pid" 2>/dev/null || true
     echo "$pid" >"$(pid_file "gateway-$name")"
 
@@ -361,7 +361,7 @@ start_nginx() {
     echo "✓ nginx ready on http://localhost:$NGINX_PORT (pid $(nginx_pid))"
 }
 
-# Stop processes and remove containers; keep config and logs for inspection.
+# 停止处理并去除容器。保留配置和日志以供检查。
 teardown() {
     stop_process nginx "nginx" QUIT
     stop_process gateway-b "app.gateway.app:app" TERM
@@ -379,7 +379,7 @@ fail_up() {
     exit 1
 }
 
-# EXIT trap while `up` starts things: any exit before the banner (fail_up, die,
+# EXIT 陷阱而在 `up` 开始的事情: 任何在旗帜前出口 fail_up,死亡,
 # set -e, Ctrl+C) stops what was started instead of leaving it running.
 UP_IN_PROGRESS=false
 on_up_exit() {
@@ -393,7 +393,7 @@ on_up_exit() {
     exit "$status"
 }
 
-# ── Inputs ───────────────────────────────────────────────────────────────────
+# 输入
 
 absolute_path() {
     printf '%s/%s' "$(builtin cd "$(dirname "$1")" >/dev/null 2>&1 && pwd -P)" "$(basename "$1")"
@@ -429,8 +429,8 @@ copy_extensions_config() {
     echo "  extensions: none found; using an empty extensions_config.json"
 }
 
-# Extras the base config needs (models, channels, ...) plus the two this
-# topology always needs. The detector only emits validated extra names.
+# 添加基础配置需求( 模型、 通道,...) 加上这种
+# 地形学总是需要的两个。 探测器只释放验证的额外名称。
 uv_extra_flags() {
     local detected="" token previous="" flags="--extra postgres --extra redis"
     if command -v python3 >/dev/null 2>&1; then
@@ -445,7 +445,7 @@ uv_extra_flags() {
     printf '%s' "$flags"
 }
 
-# ── Commands ─────────────────────────────────────────────────────────────────
+# 命令数
 
 cmd_up() {
     local skip_install=false with_nginx=true arg port extras
@@ -468,8 +468,8 @@ cmd_up() {
     ensure_state_dir
     resolve_base_config
 
-    # A previous session of this state dir that was not taken down: clear it
-    # before the port checks. Containers of any other owner are refused.
+    # 上次的州目录没有被删除: 在港口检查
+    # 前清除它。 拒绝其他所有者的集装箱。
     remove_container "$PG_CONTAINER" || die "Container name $PG_CONTAINER is taken; set DEERFLOW_MI_POSTGRES_CONTAINER (and the ports) to run a second harness."
     remove_container "$REDIS_CONTAINER" || die "Container name $REDIS_CONTAINER is taken; set DEERFLOW_MI_REDIS_CONTAINER (and the ports) to run a second harness."
     for port in "$GATEWAY_A_PORT" "$GATEWAY_B_PORT" "$PG_PORT" "$REDIS_PORT"; do
@@ -488,7 +488,7 @@ cmd_up() {
     if ! $skip_install; then
         extras="$(uv_extra_flags)"
         echo "Syncing backend dependencies ($extras)..."
-        # Intentionally unquoted: splats validated `--extra NAME` pairs.
+        # 有意未引出:花板验证 `--extra NAME` 对。
         # shellcheck disable=SC2086
         (cd "$BACKEND_DIR" && uv sync --locked --quiet --all-packages $extras) || die "Backend dependency sync failed."
     fi
@@ -500,8 +500,8 @@ cmd_up() {
     if [ "${DEERFLOW_MI_KEEP_CHANNELS:-}" = "1" ]; then
         keep_channels="--keep-channels"
     fi
-    # The URLs stay $VAR references so the file holds no harness secret; each
-    # Gateway process exports them (see start_gateway).
+    # URLs 保留 $VAR 参考文献，因此文件没有隐藏被调用的
+    # 秘密。每个网关处理它们导出(见 start_gateway.
     # shellcheck disable=SC2016
     run_helper render-config --base "$BASE_CONFIG" --out "$CONFIG_OUT" --state-dir "$STATE_DIR" \
         --database-url '$DEERFLOW_MI_DATABASE_URL' --redis-url '$DEERFLOW_MI_REDIS_URL' $keep_channels ||
@@ -512,8 +512,8 @@ cmd_up() {
     trap on_up_exit EXIT
     trap 'echo ""; fail_up "Interrupted"' INT TERM
     start_containers || fail_up "Containers failed to start."
-    # Sequential cold start: Alembic migrations are advisory-locked, but the
-    # LangGraph checkpointer/store setup() is not, so B starts after A is up.
+    # 接连冷起: Alembic 迁移是咨询被封住的，但是
+    # LangGraph 检查器/商店设置()不是，所以B在A起后开始。
     start_gateway a || fail_up "Gateway A failed to start."
     start_gateway b || fail_up "Gateway B failed to start."
     if $with_nginx; then

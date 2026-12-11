@@ -57,9 +57,9 @@ class KnowledgeScopeMiddleware(AgentMiddleware[AgentState]):
             pre_existing_ids = {str(message_id) for message_id in raw_boundary if message_id}
             candidates = [message for message in messages if str(getattr(message, "id", "") or "") not in pre_existing_ids]
         else:
-            # Standalone harness callers do not always expose a checkpoint
-            # boundary. Only the terminal input message is eligible; never
-            # search backwards through arbitrary history for a scope.
+            # 独立的调用程序并不总是会暴露一个检
+            # 查点边界。只有终端输入消息才有资格。
+            # 绝不通过任意历史来回搜索某个范围。
             candidates = messages[-1:]
 
         scoped = []

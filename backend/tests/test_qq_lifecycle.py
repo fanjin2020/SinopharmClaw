@@ -43,7 +43,7 @@ def adapter(monkeypatch, port):
     channel = qq.QQChannel(MessageBus(), {"app_id": "fixture-app", "client_secret": "fixture-secret"})
     channel._api_request = AsyncMock(return_value={"url": f"ws://127.0.0.1:{port}/"})
     channel._get_access_token = AsyncMock(return_value="fixture-token")
-    # Only test-local discovery may use plaintext loopback.
+    # 只有测试内部的发现过程可以使用明文回环地址。
     monkeypatch.setattr(qq, "validate_gateway_url", lambda url: url)
     monkeypatch.setattr(qq, "RECONNECT_DELAY", 0.001)
     return channel
@@ -81,9 +81,9 @@ async def test_reconnect_resume_invalid_session_reidentify_and_deduplicate(monke
             assert authentications[0]["d"]["intents"] == 1 << 25
             assert authentications[1]["d"]["session_id"] == "fixture-session"
             assert authentications[1]["d"]["seq"] == 2
-            # Duplicate delivery is handled by ChannelManager's failure-aware
-            # dedupe in production; this lifecycle fixture only checks that a
-            # recovered event reaches the bus.
+            # 重复交付由 ChannelManager
+            # 的失能意识去除出出产处理。这个生命周期
+            # 测试夹具只检查回收出的事件到达了公交车。
             assert channel.bus.inbound_queue.qsize() == 1
             assert channel.bus.get_inbound_nowait().thread_ts == "fixture-message"
         finally:
@@ -340,7 +340,7 @@ async def test_service_registers_starts_and_disposes_qq(tmp_path, monkeypatch):
         AsyncMock(return_value={"url": "wss://api.sgroup.qq.com/websocket/"}),
     )
     monkeypatch.setattr(qq.QQChannel, "_run_connection", connected)
-    service._running = True  # Direct-start fixture models an active service.
+    service._running = True  # 直接起动测试夹具模式为现役。
     try:
         assert await service._start_channel("qq", config)
         channel = service.get_channel("qq")

@@ -137,7 +137,7 @@ async def test_operation_pagination_terminates_with_null_cursor(count, limit):
             else:
                 pytest.fail("Pagination failed to terminate")
             assert seen == [row.operation_id for row in operations]
-            # A stale end cursor must not echo itself back forever.
+            # 站不住脚的一端光标不能永远回放。
             empty = await client.get("/api/skill-mutations/operations", params={"after_id": "f" * 32, "limit": limit})
             assert empty.json() == {"items": [], "has_more": False, "next_cursor": None}
     finally:

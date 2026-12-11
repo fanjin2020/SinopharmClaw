@@ -29,7 +29,7 @@ from deerflow.runtime.runs.store.memory import MemoryRunStore
 from deerflow.runtime.runs.worker import RunContext, run_agent
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -50,7 +50,7 @@ def _make_manager(store=None, **kwargs) -> RunManager:
 
 
 # ---------------------------------------------------------------------------
-# create_or_reject — reject strategy
+# create_or_reject ——拒绝策略。
 # ---------------------------------------------------------------------------
 
 
@@ -160,7 +160,7 @@ async def test_reject_blocks_reentrant_same_thread_locally():
 
 
 # ---------------------------------------------------------------------------
-# create_or_reject — cross-worker idempotent reuse
+# create_or_reject ——跨工幂等再利用。
 # ---------------------------------------------------------------------------
 
 
@@ -208,7 +208,7 @@ async def test_peer_idempotent_reuse_does_not_shield_crashed_owner_from_reconcil
     await owner.set_status(first.run_id, RunStatus.running)
     await peer.create_or_reject("thread-1", idempotency_key="mcp-task:task-1:1:0")
 
-    # The owner crashes: its lease lapses past the grace window without renewal.
+    # 业主倒闭:其租赁在优雅之窗过后不续。
     expired_lease = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
     store._runs[first.run_id]["lease_expires_at"] = expired_lease
 
@@ -249,7 +249,7 @@ async def test_peer_cancel_of_reused_run_leaves_live_owner_status_to_the_owner(h
 
 
 # ---------------------------------------------------------------------------
-# create_or_reject — interrupt strategy
+# create_or_reject ——中断战略。
 # ---------------------------------------------------------------------------
 
 
@@ -266,11 +266,11 @@ async def test_interrupt_cancels_old_run_and_creates_new():
     assert new.run_id != old.run_id
     assert new.status == RunStatus.pending
 
-    # Old run must be interrupted locally
+    # 旧运行必须中断本地
     assert old.status == RunStatus.interrupted
     assert old.abort_event.is_set()
 
-    # Old run must be marked interrupted in-store (persist_status after local cancel)
+    # 旧运行必须标出中断的商店( 本地取消后为 persist_status
     old_after = await store.get(old.run_id)
     assert old_after["status"] == "interrupted"
 
@@ -322,12 +322,12 @@ async def test_interrupt_exhausted_retries_surface_as_conflict_error():
     with pytest.raises(ConflictError, match="already has an active run"):
         await manager.create_or_reject("thread-1", multitask_strategy="interrupt")
 
-    # Sanity: the loop actually retried 3 times before giving up.
+    # 取出"圣":环道实际在放弃前重试了3次。
     assert store.atomic_call_count == 3
 
 
 # ---------------------------------------------------------------------------
-# create_or_reject — run ownership metadata
+# create_or_reject ——经营所有权元数据。
 # ---------------------------------------------------------------------------
 
 
@@ -342,7 +342,7 @@ async def test_run_record_stores_owner_and_lease():
     assert isinstance(record.owner_worker_id, str) and len(record.owner_worker_id) > 0
     assert record.lease_expires_at is not None
 
-    # Store row must also carry the fields
+    # 存储行还必须携带字段
     stored = await store.get(record.run_id)
     assert stored is not None
     assert stored["owner_worker_id"] == manager.worker_id
@@ -392,7 +392,7 @@ async def test_reconciliation_releases_expired_internal_operation_without_report
 
 
 # ---------------------------------------------------------------------------
-# reconcile_orphaned_inflight_runs — lease-based
+# reconcile_orphaned_inflight_runs ——以租赁为主。
 # ---------------------------------------------------------------------------
 
 
@@ -402,7 +402,7 @@ async def test_reconciliation_claims_expired_lease_runs():
     store = MemoryRunStore()
     manager = _make_manager(store=store)
 
-    # Insert a run with an already-expired lease
+    # 插入已过期的租赁的运行
     expired_lease = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
     await store.put(
         "expired-run",
@@ -431,7 +431,7 @@ async def test_reconciliation_skips_active_lease_runs():
     store = MemoryRunStore()
     manager = _make_manager(store=store)
 
-    # Insert a run with a still-valid lease
+    # 插入一个仍有效的租赁运行
     valid_lease = (datetime.now(UTC) + timedelta(seconds=60)).isoformat()
     await store.put(
         "live-run",
@@ -446,7 +446,7 @@ async def test_reconciliation_skips_active_lease_runs():
         error="Gateway restarted before this run reached a durable final state.",
     )
 
-    # Live run's lease is still valid — must not be reclaimed
+    # 活跑的租约仍然有效——不得收回
     assert all(r.run_id != "live-run" for r in recovered)
 
     stored = await store.get("live-run")
@@ -572,21 +572,21 @@ async def test_heartbeat_disabled_crashed_run_reclaimed_immediately():
     preserving the pre-ownership recovery latency.
     """
     store = MemoryRunStore()
-    # Worker A: heartbeat disabled (single-worker default)
+    # 工人 A: 心跳已禁用( 单个工人默认)
     manager_a = _make_manager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=False))
     record = await manager_a.create("thread-1")
     await manager_a.set_status(record.run_id, RunStatus.running)
 
-    # Verify the run was stored WITHOUT a lease (heartbeat off)
+    # 检查运行记录存储 WITHOUT 租赁(心跳关闭)
     stored = await store.get(record.run_id)
     assert stored is not None
     assert stored["lease_expires_at"] is None
 
-    # Simulate crash: drop manager_a's local state, build a fresh manager
-    # (same store) as if Worker A restarted.
+    # 模拟崩溃: 滴出 manager_a 本地状态， 新建一个
+    # 管理器( 相同的商店), 如 Worker A 重新启动。
     manager_b = _make_manager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=False))
 
-    # Reconciliation must reclaim the run IMMEDIATELY — no lease to wait out.
+    # 和解必须收回跑道 IMMEDIATELY ——没有租约等待。
     recovered = await manager_b.reconcile_orphaned_inflight_runs(
         error="Gateway restarted before this run reached a durable final state.",
     )
@@ -602,11 +602,11 @@ async def test_reconciliation_skips_locally_active_runs():
     store = MemoryRunStore()
     manager = _make_manager(store=store)
 
-    # Create a live local run
+    # 创建本地运行的活化
     record = await manager.create("thread-1")
     await manager.set_status(record.run_id, RunStatus.running)
 
-    # Its lease hasn't expired yet, so this is mostly testing the local-ownership guard
+    # 租期还没有到期所以这主要是测试本地的保镖
     recovered = await manager.reconcile_orphaned_inflight_runs(
         error="Gateway restarted before this run reached a durable final state.",
     )
@@ -884,7 +884,7 @@ async def test_shutdown_applies_shared_deadline_to_heartbeat_stop():
 
 
 # ---------------------------------------------------------------------------
-# Lease heartbeat
+# 租赁心跳
 # ---------------------------------------------------------------------------
 
 
@@ -901,15 +901,15 @@ async def test_heartbeat_renews_active_run_leases():
     original_lease = record.lease_expires_at
     assert original_lease is not None
 
-    # Start heartbeat and let it tick once
+    # 开始心跳，让它跳动一次
     await manager.start_heartbeat()
-    await asyncio.sleep(0.2)  # heartbeat interval = 10s, too long; manually renew
+    await asyncio.sleep(0.2)  # 心跳间隔=10s,太长。手动更新
 
     await manager._renew_leases()
     await manager.stop_heartbeat()
 
     assert record.lease_expires_at is not None
-    # Lease should have been extended
+    # 租约应该延长
     assert record.lease_expires_at >= original_lease
 
 
@@ -932,15 +932,15 @@ async def test_heartbeat_renews_pending_run_before_task_is_spawned():
 
     record = await manager.create_or_reject("thread-1")
     assert record.status == RunStatus.pending
-    # No task has been spawned — this is the regression sentinel.
+    # 没有产生任何任务——这就是回归哨。
     assert record.task is None
 
     original_lease = record.lease_expires_at
     assert original_lease is not None
 
-    # Force a measurable gap so the renewed lease strictly post-dates the
-    # original — without this the two timestamps land in the same
-    # microsecond on fast hosts and the strict comparison fails trivially.
+    # 强制了一个可以测量的缺口，因此续租严格地在原定
+    # 日期之后——没有这个，两个乘数印在快宿主上相
+    # 同的微秒上着陆，严格的比较也微乎其微地失败了。
     await asyncio.sleep(0.001)
 
     store.update_lease = AsyncMock(wraps=store.update_lease)
@@ -972,9 +972,9 @@ async def test_transient_renewal_exception_before_deadline_keeps_run_alive():
         return await original_update_lease(*args, **kwargs)
 
     store.update_lease = fail_once_then_renew
-    # Keep the confirmed deadline inside the 30-second lease window. Renewal
-    # computes a fresh now+lease value; Windows' coarse clock can otherwise make
-    # two immediate samples identical and defeat the strict > below.
+    # 将确认的最后期限保留在30秒租赁窗口内。 更新计算
+    # 出新鲜的现在+租赁值。 Windows的粗时钟可以让
+    # 两个直接的样本完全相同， 并击败下面的严格值 >。
     record.lease_expires_at = (datetime.now(UTC) + timedelta(seconds=10)).isoformat()
     original_expiry = record.lease_expires_at
 
@@ -1077,11 +1077,11 @@ async def test_late_successful_renewal_still_fences_local_run():
         try:
             await asyncio.sleep(3600)
         except asyncio.CancelledError:
-            # Simulate a store operation that commits successfully despite the
-            # caller's deadline cancellation.
+            # 模拟一个尽管呼叫者取消了最
+            # 后期限但成功执行的商店操作。
             pass
-        # Deliberately bypass the built-in Store's expiry guard to exercise
-        # the Manager against an unsafe/legacy Store's late positive result.
+        # 故意绕过内置商店的过期后卫，以锻炼经理
+        # 人，对抗不安全/遗留商店晚期的正反结果。
         store._runs[args[0]]["lease_expires_at"] = kwargs["lease_expires_at"]
         return True
 
@@ -1106,7 +1106,7 @@ async def test_heartbeat_skips_runs_not_owned_by_this_worker():
     store = MemoryRunStore()
     manager = _make_manager(store=store, run_ownership_config=config)
 
-    # Create a run owned by a different worker
+    # 创建由不同工人拥有的运行
     old_lease = (datetime.now(UTC) + timedelta(seconds=5)).isoformat()
     await store.put(
         "other-worker-run",
@@ -1120,7 +1120,7 @@ async def test_heartbeat_skips_runs_not_owned_by_this_worker():
     await manager._renew_leases()
 
     stored = await store.get("other-worker-run")
-    # Lease should be unchanged (other worker's run)
+    # 租赁应保持不变(其他工人的经营)
     assert stored["lease_expires_at"] == old_lease
 
 
@@ -1172,8 +1172,8 @@ async def test_staged_terminal_run_keeps_lease_through_worker_finalization():
         assert record.status == RunStatus.success
         assert (await store.get(record.run_id))["status"] == "running"
 
-        # Shrink the confirmed lease so it lapses during the test; only a
-        # heartbeat renewal can keep the peer from claiming the row.
+        # 收缩确认的租约，使其在测试期间失效。
+        # 只有心跳续展才能使同位素不要求行。
         near_expiry = (datetime.now(UTC) + timedelta(milliseconds=50)).isoformat()
         record.lease_expires_at = near_expiry
         store._runs[record.run_id]["lease_expires_at"] = near_expiry
@@ -1200,7 +1200,7 @@ async def test_renewal_rejected_by_own_terminal_commit_releases_barrier():
     record.task = asyncio.create_task(asyncio.sleep(3600))
     record.terminal_commit_pending = True
     await manager.set_status(record.run_id, RunStatus.success, persist=False)
-    # Only a Manager-owned operation supplies an attributable acknowledgment.
+    # 只有管理人员拥有的业务才提供可归属的确认。
     await manager.set_status_if_not_cancelled(record.run_id, RunStatus.success)
 
     try:
@@ -1271,7 +1271,7 @@ async def test_heartbeat_not_started_when_disabled():
 
 
 # ---------------------------------------------------------------------------
-# cancel with cross-worker lease awareness
+# 取消对跨工人租赁的认识
 # ---------------------------------------------------------------------------
 
 
@@ -1311,7 +1311,7 @@ async def test_cancel_idempotent():
 
 
 # ---------------------------------------------------------------------------
-# GATEWAY_WORKERS=1 backward compatibility
+# GATEWAY_WORKERS =1 后相兼容性
 # ---------------------------------------------------------------------------
 
 
@@ -1322,7 +1322,7 @@ async def test_single_worker_default_config_behavior_unchanged():
     store = MemoryRunStore()
     manager = _make_manager(store=store, run_ownership_config=config)
 
-    # Create runs, cancel, create_or_reject — all must work
+    # 创建运行， 取消， create_or_reject —— 所有运行都必需工作
     r1 = await manager.create("thread-1")
     assert r1.owner_worker_id is not None
 
@@ -1342,9 +1342,9 @@ async def test_manager_without_run_ownership_config():
 
     record = await manager.create_or_reject("thread-1")
     assert record is not None
-    assert record.owner_worker_id is not None  # always set, even without config
+    assert record.owner_worker_id is not None  # 总是设定， 即使没有配置
 
-    # Heartbeat must be a no-op without config
+    # 心跳必须是一个不动的，没有配置
     assert manager.heartbeat_enabled is False
     await manager.start_heartbeat()
     assert manager._heartbeat_task is None
@@ -1371,7 +1371,7 @@ def test_two_managers_have_different_default_ids():
 
 
 # ---------------------------------------------------------------------------
-# Store atomic methods
+# 储存原子方法
 # ---------------------------------------------------------------------------
 
 
@@ -1408,7 +1408,7 @@ async def test_create_thread_operation_atomic_interrupt_claims_and_creates():
     """Atomic thread-operation creation with interrupt must claim and replace."""
     store = MemoryRunStore()
     config = _lease_config()
-    # Create an active run with an expired lease (simulating a crashed worker)
+    # 创建使用过期租赁的运行运行( 模拟一个坠机工人)
     expired_lease = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
 
     await store.create_thread_operation_atomic(
@@ -1434,7 +1434,7 @@ async def test_create_thread_operation_atomic_interrupt_claims_and_creates():
     assert len(claimed) == 1
     assert claimed[0]["run_id"] == "run-old"
 
-    # Old run must be interrupted in-store
+    # 旧跑道必须中断
     old_row = await store.get("run-old")
     assert old_row["status"] == "interrupted"
 
@@ -1476,9 +1476,9 @@ async def test_create_thread_operation_atomic_uses_one_change_position():
     assert [row["run_id"] for row in claimed] == ["run-old"]
     assert claimed[0]["change_seq"] == new_row["change_seq"]
 
-    # The shared position is what a paging consumer observes: the interrupted
-    # row and its replacement surface under one cursor value, ordered by
-    # ``run_id``, exactly as the SQL store reports them.
+    # 共同位置是呼号消费者观察到的:被中断的行及
+    # 其更换表面在一个光标值下，由 ``run_id``
+    # 订购，恰好是 SQL 商店报告的。
     changed = await store.list_changed(after_change_seq=-1, after_run_id="")
     positions = {row["run_id"]: row["change_seq"] for row in changed}
     assert positions["run-old"] == positions["run-new"]
@@ -1561,7 +1561,7 @@ async def test_create_thread_operation_atomic_interrupt_rejects_other_worker_val
             grace_seconds=config.grace_seconds,
         )
 
-    # The valid-lease run must be untouched (transaction rolled back).
+    # 有效租赁运行必须不受影响事务，必须回滚。
     old_row = await store.get("valid-lease-run")
     assert old_row["status"] == "pending"
     assert old_row["owner_worker_id"] == "other-worker"
@@ -1586,7 +1586,7 @@ async def test_create_thread_operation_atomic_interrupt_allows_self_owned_valid_
     new_row, claimed = await store.create_thread_operation_atomic(
         run_id="run-new",
         thread_id="thread-1",
-        owner_worker_id="w1",  # same worker
+        owner_worker_id="w1",  # 同工为生
         lease_expires_at=(datetime.now(UTC) + timedelta(seconds=30)).isoformat(),
         multitask_strategy="interrupt",
         grace_seconds=config.grace_seconds,
@@ -1620,11 +1620,11 @@ async def test_create_thread_operation_atomic_interrupt_rolls_back_earlier_mutat
     expired_lease = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
     valid_lease = (datetime.now(UTC) + timedelta(seconds=30)).isoformat()
 
-    # Seed both active rows directly via ``put`` (bypassing atomic operation creation's
-    # reject check, which would refuse the second row). Insert the
-    # interruptible run first so dict iteration visits it first — that's the
-    # ordering that exposes the half-interrupted divergence in a naive
-    # single-pass implementation.
+    # 直接通过 ``put`` 播映两行活
+    # 性(通过原子操作创建的拒绝检查，这将
+    # 会拒绝第二行 )。 插入可中断的运行首
+    # 先这样命令重排访问它，这就是命令在天
+    # 真地单行道执行中暴露出半中断的分歧。
     await store.put(
         "expired-run",
         thread_id="thread-1",
@@ -1650,19 +1650,19 @@ async def test_create_thread_operation_atomic_interrupt_rolls_back_earlier_mutat
             grace_seconds=config.grace_seconds,
         )
 
-    # The expired run must be UNTOUCHED — the interrupt pass must roll back
-    # on ConflictError, not leave a half-interrupted store.
+    # 过期跑道必须是 UNTOUCHED ——中断出行口必须
+    # 回滚 ConflictError,不要留下半中断的商店。
     expired_row = await store.get("expired-run")
     assert expired_row["status"] == "pending"
     assert expired_row["owner_worker_id"] == "old-worker"
     assert expired_row["error"] is None
 
-    # The valid-lease run that caused the conflict is also untouched.
+    # 造成冲突的有效租赁运行也未受影响。
     valid_row = await store.get("valid-lease-run")
     assert valid_row["status"] == "pending"
     assert valid_row["owner_worker_id"] == "other-worker"
 
-    # The new run was never inserted.
+    # 新的运行从未被插入。
     assert await store.get("run-new") is None
 
 
@@ -1730,12 +1730,12 @@ async def test_update_lease_returns_false_for_wrong_owner():
     new_lease = (datetime.now(UTC) + timedelta(seconds=30)).isoformat()
     updated = await store.update_lease(
         "run-1",
-        owner_worker_id="w2",  # different worker
+        owner_worker_id="w2",  # 不同工人
         lease_expires_at=new_lease,
     )
     assert updated is False
 
-    # The original lease must be untouched
+    # 原租的必须不受影响
     stored = await store.get("run-1")
     assert stored["owner_worker_id"] == "w1"
     assert stored["lease_expires_at"] == old_lease
@@ -1753,18 +1753,18 @@ async def test_list_inflight_with_expired_lease_filters_correctly():
     now = datetime.now(UTC)
     grace = 10
 
-    # Expired lease
+    # 过期租赁
     expired = (now - timedelta(seconds=60)).isoformat()
     await store.put("expired-run", thread_id="t1", status="running", owner_worker_id="w1", lease_expires_at=expired, created_at=expired)
 
-    # Valid lease
+    # 有效租赁
     valid = (now + timedelta(seconds=60)).isoformat()
     await store.put("valid-run", thread_id="t2", status="running", owner_worker_id="w2", lease_expires_at=valid, created_at=valid)
 
-    # NULL lease (legacy)
+    # NULL 租赁(遗产)
     await store.put("null-lease-run", thread_id="t3", status="running", created_at=(now - timedelta(seconds=30)).isoformat())
 
-    # Terminal status (should not appear)
+    # 终端状态( 不应出现)
     await store.put("success-run", thread_id="t4", status="success", created_at=(now - timedelta(seconds=60)).isoformat())
 
     results = await store.list_inflight_with_expired_lease(grace_seconds=grace)
@@ -1777,7 +1777,7 @@ async def test_list_inflight_with_expired_lease_filters_correctly():
 
 
 # ---------------------------------------------------------------------------
-# MemoryRunStore — datetime comparison for created_at filtering
+# MemoryRunStore —— created_at 过滤的日期时间比较
 # ---------------------------------------------------------------------------
 
 
@@ -1793,10 +1793,10 @@ async def test_list_inflight_with_expired_lease_compares_created_at_as_datetime(
     now = datetime.now(UTC)
     grace = 10
 
-    # A run created "now" — should be included when before=None (defaults to now).
+    # 创建“ 现在” 的运行—— 当前= None (默认为现在) 时应当包含。
     await store.put("recent-run", thread_id="t1", status="running", created_at=now.isoformat())
-    # A run created far in the future — should be excluded by the before filter
-    # even though the string "2300-01-01..." > "2025-..." lexically.
+    # 未来远处创造出一跑——尽管弦"2300-01-01"
+    # >"2025-."在逻辑上是应该被前滤波器所排除。
     far_future = "2300-01-01T00:00:00+00:00"
     await store.put("future-run", thread_id="t2", status="running", created_at=far_future)
 
@@ -1826,7 +1826,7 @@ async def test_list_inflight_with_expired_lease_handles_malformed_created_at():
     }
 
     results = await store.list_inflight_with_expired_lease(grace_seconds=grace)
-    # Both should be skipped because their created_at can't be parsed
+    # 两者都应该跳过，因为 created_at 无法解析
     result_ids = {r["run_id"] for r in results}
     assert "bad-run" not in result_ids
     assert "empty-run" not in result_ids
@@ -1845,17 +1845,17 @@ async def test_list_inflight_with_expired_lease_datetime_aware_naive_handling():
     now = datetime.now(UTC)
     grace = 10
 
-    # Naive datetime (no timezone suffix) — common on SQLite read-back
+    # 直觉日期时间(无时区后缀)——常见于 SQLite 回读
     naive_expired = (now - timedelta(seconds=60)).isoformat()  # "2025-01-01T00:00:00"
     await store.put("naive-run", thread_id="t1", status="running", lease_expires_at=naive_expired, created_at=naive_expired)
 
-    # Aware datetime (with +00:00)
+    # 了解日期时间( 以+ 00: 00 为单位)
     aware_expired = (now - timedelta(seconds=60)).replace(tzinfo=UTC).isoformat()  # "2025-01-01T00:00:00+00:00"
     await store.put("aware-run", thread_id="t2", status="running", lease_expires_at=aware_expired, created_at=aware_expired)
 
     results = await store.list_inflight_with_expired_lease(grace_seconds=grace)
     result_ids = {r["run_id"] for r in results}
-    # Both expired, both should be returned
+    # 都过期了，都该还回去
     assert "naive-run" in result_ids
     assert "aware-run" in result_ids
 
@@ -1866,8 +1866,8 @@ async def test_list_inflight_with_expired_lease_null_lease_always_reclaimed():
     store = MemoryRunStore()
     grace = 10
 
-    # NULL lease is the single-worker mode default — every inflight row
-    # must be returned so reconciliation can reclaim it.
+    # NULL 租赁是单工模式的默认——
+    # 每行飞行必须返回，这样调节才能恢复。
     await store.put("null-run", thread_id="t1", status="running", created_at=datetime.now(UTC).isoformat())
 
     results = await store.list_inflight_with_expired_lease(grace_seconds=grace)
@@ -1876,7 +1876,7 @@ async def test_list_inflight_with_expired_lease_null_lease_always_reclaimed():
 
 
 # ---------------------------------------------------------------------------
-# claim_for_takeover — store primitive
+# claim_for_takeover -存储原始
 # ---------------------------------------------------------------------------
 
 
@@ -1951,7 +1951,7 @@ async def test_claim_for_takeover_fails_for_nonexistent_run():
 
 
 # ---------------------------------------------------------------------------
-# cancel() cross-worker takeover — work item 4
+# 取消()跨工人接管——工作项目4
 # ---------------------------------------------------------------------------
 
 
@@ -2028,8 +2028,8 @@ async def test_non_owner_cancel_is_observed_by_owner_heartbeat():
 
     try:
         assert await peer.cancel(record.run_id, action="rollback") == CancelOutcome.requested
-        # Match local idempotency: once accepted, a later action cannot change
-        # whether the owner rolls back or merely interrupts.
+        # 匹配本地幂等性: 接受后， 后方动
+        # 作不能改变是否所有者翻回或只是中断。
         assert await peer.cancel(record.run_id, action="interrupt") == CancelOutcome.requested
 
         await owner._renew_leases()
@@ -2045,8 +2045,8 @@ async def test_non_owner_cancel_is_observed_by_owner_heartbeat():
         assert stored["status"] == "running"
         assert stored["cancel_action"] == "rollback"
 
-        # The worker's existing cancellation path, not heartbeat, owns the
-        # terminal status write and any rollback cleanup.
+        # 工人现有的取消路径，不是心跳，
+        # 拥有终端状态写作和任何回滚清理。
         await owner.set_status(
             record.run_id,
             RunStatus.error,
@@ -2190,7 +2190,7 @@ async def test_owner_cancel_uses_store_while_terminal_status_is_staged_locally()
     record = await manager.create_or_reject("thread-1")
     await manager.set_status(record.run_id, RunStatus.running)
 
-    # Event-store finalization stages success in memory before persisting it.
+    # 活动储存阶段的完成阶段在记忆取得成功，然后才能持续。
     record.status = RunStatus.success
 
     assert await manager.cancel(record.run_id, action="rollback") == CancelOutcome.cancelled
@@ -2227,13 +2227,13 @@ async def test_cancel_takeover_race_owner_renewed_lease():
     expired_lease = (datetime.now(UTC) - timedelta(seconds=grace + 5)).isoformat()
     await store.put("run-race", thread_id="t1", status="running", created_at=datetime.now(UTC).isoformat(), owner_worker_id="w-a", lease_expires_at=expired_lease)
 
-    # Simulate the race: right before claim_for_takeover writes, another
-    # heartbeat renews the lease.  We monkey-patch claim_for_takeover to
-    # simulate the lease having been renewed.
+    # 模拟比赛:就在 claim_for_takeover
+    # 年)之前，另一个心跳延长了租约。 我们猴胸
+    # claim_for_takeover 模拟租约已经延期。
     original = store.claim_for_takeover
 
     async def race_lost(run_id, *, grace_seconds, error, stop_reason=None):
-        # Simulate a heartbeat renewal between the read and the write
+        # 模拟读取和写取之间的心跳更新
         run = store._runs.get(run_id)
         if run and run["status"] in ("pending", "running"):
             run["lease_expires_at"] = (datetime.now(UTC) + timedelta(seconds=60)).isoformat()
@@ -2252,7 +2252,7 @@ async def test_cancel_takeover_respects_grace_seconds():
     """Within the grace window, cancellation must notify rather than take over."""
     store = MemoryRunStore()
     grace = 10
-    # Lease expired, but only by 3s — still within the 10s grace window
+    # 租赁到期，但只有3分，仍在10分宽度窗口之内
     just_expired = (datetime.now(UTC) - timedelta(seconds=3)).isoformat()
     await store.put("run-grace", thread_id="t1", status="running", created_at=datetime.now(UTC).isoformat(), owner_worker_id="w-a", lease_expires_at=just_expired)
 
@@ -2274,7 +2274,7 @@ async def test_cancel_not_cancellable_for_store_terminal_run():
 
 
 # ---------------------------------------------------------------------------
-# HTTP-level — cancel endpoint cross-worker responses
+# HTTP - 级别 - 取消端口跨工人响应。
 # ---------------------------------------------------------------------------
 
 
@@ -2336,7 +2336,7 @@ def test_http_cancel_non_owner_valid_lease_returns_202():
     assert resp.status_code == 202
     assert "Retry-After" not in resp.headers
 
-    # The owner remains fenced, while the cancellation request is durable.
+    # 业主仍被围住，而取消申请是持久的。
     row = asyncio.run(store.get("run-alive"))
     assert row["status"] == "running"
     assert row["cancel_action"] == "interrupt"
@@ -2455,7 +2455,7 @@ def test_http_cancel_non_owner_expired_lease_returns_202_takeover():
     resp = client.post("/api/threads/t1/runs/run-dead/cancel")
     assert resp.status_code == 202
 
-    # Store row must be marked error
+    # 存储行必须是标记出错
     row = asyncio.run(store.get("run-dead"))
     assert row["status"] == "error"
 
@@ -2478,7 +2478,7 @@ def test_http_stream_action_interrupt_takeover_returns_202_not_hang():
     mgr = _make_manager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=True, grace_seconds=grace))
     client = _make_cancel_test_app(mgr)
 
-    # This must NOT hang — the takeover path returns 202 before reaching StreamingResponse.
+    # 这必须挂起 NOT ——收购路径在到达 StreamingResponse 前返回202.
     resp = client.post("/api/threads/t1/runs/run-dead-stream/stream", params={"action": "interrupt"})
     assert resp.status_code == 202
 
@@ -2487,7 +2487,7 @@ def test_http_stream_action_interrupt_takeover_returns_202_not_hang():
 
 
 # ---------------------------------------------------------------------------
-# Split-brain defences — update_status guard + heartbeat self-termination
+# 分脑防御—— update_status 后卫+心跳自断。
 # ---------------------------------------------------------------------------
 
 
@@ -2498,17 +2498,17 @@ async def test_update_status_rejects_terminal_row():
     a completed run. interrupted is NOT terminal — the rollback path needs
     ``interrupted → error`` to finalize."""
     store = MemoryRunStore()
-    # error (takeover) must stay locked
+    # 错误( 接收) 必须保持锁定
     await store.put("run-err", thread_id="t1", status="error", created_at=datetime.now(UTC).isoformat())
     assert await store.update_status("run-err", "success") is False
     assert (await store.get("run-err"))["status"] == "error"
 
-    # success must stay locked
+    # 成功必须锁定
     await store.put("run-ok", thread_id="t1", status="success", created_at=datetime.now(UTC).isoformat())
     assert await store.update_status("run-ok", "error") is False
     assert (await store.get("run-ok"))["status"] == "success"
 
-    # interrupted → error MUST pass (rollback finalize path)
+    # 被中断 ~ 出错 MUST 传(回滚最终路径)
     await store.put("run-rb", thread_id="t1", status="interrupted", created_at=datetime.now(UTC).isoformat())
     assert await store.update_status("run-rb", "error", error="Rolled back by user") is True
     row = await store.get("run-rb")
@@ -2526,16 +2526,16 @@ async def test_persist_status_skips_recovery_when_row_taken_over():
     store = MemoryRunStore()
     mgr = RunManager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=True))
 
-    # Simulate: this worker created and started a run, but a peer took it over.
+    # 模拟:这个工人创造并开始了跑步，但有一个同级接了它。
     record = await mgr.create("thread-1")
     await mgr.set_status(record.run_id, RunStatus.running)
-    # Peer takeover: directly flip the store row to error
+    # 同行接收: 直接将存储行翻转为错误
     await store.update_status(record.run_id, "error")
-    # Now simulate the original owner's task finishing and trying to write success
+    # 现在模拟原主人的任务完成并尝试写成功
     ok = await mgr._persist_status(record, RunStatus.success)
-    assert ok is False  # skipped recovery, row already exists and is terminal
+    assert ok is False  # 跳过恢复， 行已存在， 并且是终端
     row = await store.get(record.run_id)
-    assert row["status"] == "error"  # not overwritten
+    assert row["status"] == "error"  # 未覆盖
 
 
 @pytest.mark.anyio
@@ -2549,23 +2549,23 @@ async def test_heartbeat_cancels_task_on_lease_loss():
     store = MemoryRunStore()
     mgr = RunManager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=True, lease_seconds=30))
 
-    # Create a run that this worker owns
+    # 创建一个运行，由这个工人拥有
     record = await mgr.create("thread-1")
     await mgr.set_status(record.run_id, RunStatus.running)
 
-    # Spawn a dummy task so cancel has something to stop
+    # 突然冒出假任务，取消任务就停止了
     loop = asyncio.get_running_loop()
     record.task = loop.create_task(asyncio.sleep(3600))
 
-    # Simulate takeover: directly flip the store row to error
+    # 模拟接收: 直接将存储行翻转为错误
     await store.update_status(record.run_id, "error")
 
-    # Run a single heartbeat tick — it should see update_lease return False
-    # and cancel the task
+    # 运行一个心跳滴答——它应该看到
+    # update_lease 返回 False 并取消任务
     await mgr._renew_leases()
 
-    # Let the event loop process the cancellation (task.cancel() schedules,
-    # doesn't await).
+    # 让事件循环处理取消(
+    # task.cancel )时间表，不要等待。
     await asyncio.sleep(0)
     assert record.ownership_lost is True
     assert record.terminal_status_persisted is False
@@ -2585,19 +2585,19 @@ async def test_cancel_returns_taken_over_when_peer_claims_during_local_cancel():
     record = await mgr.create("thread-1")
     await mgr.set_status(record.run_id, RunStatus.running)
 
-    # Wrap update_status so that the first call (from cancel's _persist_status)
-    # is rejected as if a peer already marked the row error. This simulates
-    # the race: in-memory cancel succeeds, but store write is blocked.
+    # 围棋 update_status 从而拒绝第一个呼叫( 从取消
+    # 的 _persist_status ), 仿佛一个对等方已经标记
+    # 了行错误。 这模拟了比赛: 内置取消成功， 但存储写入被屏蔽。
     original = store.update_status
 
     async def race_update(run_id, status, *, error=None, stop_reason=None, **kwargs):
-        # Simulate peer takeover: flip to error before our write lands
+        # 模拟对等方接收: 在写入地块前翻转到错误
         run = store._runs.get(run_id)
         if run and run["status"] == "running" and status == "interrupted":
             run["status"] = "error"
             run["error"] = "peer takeover"
             run["updated_at"] = datetime.now(UTC).isoformat()
-            return False  # our write was blocked
+            return False  # 我们的写作被封禁了
         return await original(run_id, status, error=error, stop_reason=stop_reason, **kwargs)
 
     store.update_status = race_update
@@ -2605,7 +2605,7 @@ async def test_cancel_returns_taken_over_when_peer_claims_during_local_cancel():
     outcome = await mgr.cancel(record.run_id)
     assert outcome == CancelOutcome.taken_over
 
-    # Store row must reflect the takeover, not the local cancel
+    # 存储行必须反映收购情况， 而不是本地取消
     row = await store.get(record.run_id)
     assert row["status"] == "error"
 
@@ -2626,15 +2626,15 @@ async def test_cancel_action_rollback_finalizes_to_error_in_store():
     record = await mgr.create("thread-1")
     await mgr.set_status(record.run_id, RunStatus.running)
 
-    # Step 1: cancel(action=rollback) flips running → interrupted
+    # 步骤1: 取消( 动作=回滚) 翻转运行 ~ 中断
     outcome = await mgr.cancel(record.run_id, action="rollback")
     assert outcome == CancelOutcome.cancelled
     row = await store.get(record.run_id)
     assert row["status"] == "interrupted"
 
-    # Step 2: worker.py finalize path — task raises CancelledError, then
-    # set_status(error, "Rolled back by user"). The widened guard
-    # (interrupted is in the whitelist) must let this through.
+    # 第2步: worker.py 最终确定路径——任务增加
+    # CancelledError,再 set_status (error,"由
+    # 用户旋转回"). 被扩大后后后卫(中断在白名单中)必须让这个通过。
     await mgr.set_status(record.run_id, RunStatus.error, error="Rolled back by user")
     row = await store.get(record.run_id)
     assert row["status"] == "error"
@@ -2759,7 +2759,7 @@ async def test_unconfirmed_staged_success_is_fenced_on_deferred_persistence():
 
 
 # ---------------------------------------------------------------------------
-# cancel() claim_for_takeover False → re-read precision
+# 取消( ) claim_for_takeover False ——再读精度
 # ---------------------------------------------------------------------------
 
 
@@ -2771,7 +2771,7 @@ async def test_cancel_claim_lost_to_terminal_returns_not_cancellable():
     store = MemoryRunStore()
     mgr = _make_manager(store=store, run_ownership_config=_lease_config(heartbeat_enabled=True, grace_seconds=10))
 
-    # Seed as running so cancel()'s first read passes the status guard.
+    # 种子运行到此取消( ) 第一次读取时通过状态守护。
     expired = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
     await store.put(
         "run-race",
@@ -2782,8 +2782,8 @@ async def test_cancel_claim_lost_to_terminal_returns_not_cancellable():
         created_at=datetime.now(UTC).isoformat(),
     )
 
-    # Wrap claim_for_takeover: flip the row to success just before the
-    # conditional UPDATE so it matches 0 rows.
+    # 围 claim_for_takeover:在条件
+    # UPDATE 之前将行翻到成功，因此与0行相匹配。
     original = store.claim_for_takeover
 
     async def race_claim(run_id, *, grace_seconds, error, stop_reason=None):
@@ -2814,8 +2814,8 @@ async def test_cancel_claim_lost_to_takeover_returns_taken_over():
         created_at=datetime.now(UTC).isoformat(),
     )
 
-    # Wrap claim_for_takeover: flip the row to error before the conditional
-    # UPDATE so it matches 0 rows (peer already took it over).
+    # 围 claim_for_takeover:将行翻到条件
+    # UPDATE 之前出错，因此与0行相匹配(peer已经接手了).
     original = store.claim_for_takeover
 
     async def race_takeover(run_id, *, grace_seconds, error, stop_reason=None):
@@ -2830,7 +2830,7 @@ async def test_cancel_claim_lost_to_takeover_returns_taken_over():
 
 
 # ---------------------------------------------------------------------------
-# _compute_retry_after unit tests
+# _compute_retry_after单元测试
 # ---------------------------------------------------------------------------
 
 
@@ -2852,7 +2852,7 @@ def test_compute_retry_after_normal():
     future = (datetime.now(UTC) + timedelta(seconds=45)).isoformat()
     val = _compute_retry_after(future, 10)
     assert val is not None
-    # lease_expires_at is ~45s from now + grace_seconds 10 = ~55, within reason
+    # lease_expires_at 是~45s 从现在+ grace_seconds 10=~55,在理由范围内。
     assert 40 <= val <= 65
 
 

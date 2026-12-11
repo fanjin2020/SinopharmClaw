@@ -42,7 +42,7 @@ async def _invoke(awaitable):
         logger.warning("Knowledge management local configuration failed: %s", type(exc).__name__)
         raise HTTPException(503, "Management credential is not configured") from None
     except RuntimeError as exc:
-        # Exception text/chains can contain provider credentials or source data.
+        # 例外文本/链可以包含提供方凭据或源数据。
         logger.warning("Knowledge management provider invocation failed: %s", type(exc).__name__)
         raise HTTPException(502, "Provider request failed; reconcile state before retrying a write") from None
 

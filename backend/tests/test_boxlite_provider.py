@@ -30,7 +30,7 @@ _LEGACY_COLLIDING_IDENTITIES = (
     ("user-94361", "thread-94361"),
 )
 
-# ── Fake BoxLite SDK ──────────────────────────────────────────────────
+# 装作是假的 BoxLite SDK ──────────────────────────────────────────────────
 
 
 class _FakeBox:
@@ -50,11 +50,11 @@ class _FakeBox:
     async def exec(self, *argv, env=None, timeout=None):
         self._exec_history.append((argv, env, timeout))
         _FakeResult = type("_FakeResult", (), {"stdout": "", "stderr": "", "exit_code": 0})
-        # Health check: box.execute_command("echo ok") → exec("sh", "-lc", "echo ok")
+        # 健康检查: box.execute_command("Echo OK") ——执行("sh","-lc","Echo OK").
         if len(argv) >= 3 and argv[0] == "sh" and argv[1] == "-lc" and argv[2] == "echo ok":
             return type("_FakeResult", (), {"stdout": "ok\n", "stderr": "", "exit_code": 0})()
         if len(argv) >= 3 and argv[0] == "sh" and argv[1] == "-lc" and "__DF_SEARCH_STATUS__:" in argv[2]:
-            # A search that ran and found nothing (see sandbox/remote_search.py).
+            # 搜索运行后发现一无所获(参见沙盒/ remote_search.py.
             return type("_FakeResult", (), {"stdout": "\n__DF_SEARCH_STATUS__:1\n", "stderr": "", "exit_code": 0})()
         return _FakeResult()
 
@@ -67,7 +67,7 @@ def _fake_run(coro, *, timeout=None):
     return asyncio.run(coro)
 
 
-# ── Config stub ───────────────────────────────────────────────────────
+# 配置结巴
 
 
 def _stub_config(sandbox_attrs=None):
@@ -111,7 +111,7 @@ def test_import_simplebox_missing_raises_actionable(monkeypatch: pytest.MonkeyPa
 
 
 def test_acquire_without_boxlite_raises_and_shuts_down_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Stub config so the provider constructs without a config.yaml on disk.
+    # 斯图克配置，所以提供方在磁盘上没有 config.yaml 的构造。
     stub = types.SimpleNamespace(sandbox=types.SimpleNamespace())
     monkeypatch.setattr("deerflow.community.boxlite.provider.get_app_config", lambda: stub)
     _no_boxlite(monkeypatch)
@@ -121,8 +121,8 @@ def test_acquire_without_boxlite_raises_and_shuts_down_cleanly(monkeypatch: pyte
         with pytest.raises(ImportError, match=r"deerflow-harness\[boxlite\]"):
             provider.acquire("thread-1", user_id="u")
     finally:
-        provider.shutdown()  # must not raise even though no box was ever created
-    # Idempotent shutdown.
+        provider.shutdown()  # 即使没有创建任何盒子
+    # 幂等关闭，也不得增加。
     provider.shutdown()
 
 
@@ -136,13 +136,13 @@ def test_guard_traversal() -> None:
 
 
 def test_download_file_guards_reject_before_touching_box() -> None:
-    # ``run`` must never be called: both guards raise before any exec.
+    # 绝对不能叫 ``run``: 两个守卫都比任何执行官都高。
     def _fail_run(_coro: object) -> None:
         raise AssertionError("download_file must reject the path before running a command")
 
     box = BoxliteBox("box-id", box=object(), run=_fail_run)
     with pytest.raises(PermissionError):
-        box.download_file("/etc/passwd")  # outside the /mnt/user-data prefix
+        box.download_file("/etc/passwd")  # 前缀外 /mnt/user-data 键
     with pytest.raises(PermissionError):
         box.download_file("/mnt/user-data/../etc/passwd")  # traversal
 
@@ -244,8 +244,8 @@ def test_read_file_supports_optional_line_ranges(monkeypatch: pytest.MonkeyPatch
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=2, end_line=4) == "line 2\nline 3\nline 4"
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=4) == "line 4\nline 5"
     assert box.read_file("/mnt/user-data/workspace/range.txt", end_line=2) == "line 1\nline 2"
-    # A start past EOF comes back empty rather than raising, and a negative
-    # start reads from the first line instead of wrapping around.
+    # 一个起步过去 EOF 是空而来而不是
+    # 起步，负起步从一行读取而不是被包入。
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=99) == ""
     assert box.read_file("/mnt/user-data/workspace/range.txt", start_line=-1) == "line 1\nline 2\nline 3\nline 4\nline 5"
     assert box.read_file("/mnt/user-data/workspace/range.txt", end_line=-1) == ""
@@ -413,7 +413,7 @@ def test_create_box_passes_prefixed_sandbox_id_as_name(monkeypatch):
         "deerflow.community.boxlite.provider.get_app_config",
         lambda: _stub_config(),
     )
-    # Inject fake SimpleBox and fake loop runner
+    # 喷出假冒 SimpleBox 和假回路跑道
     created_boxes = []
 
     class _RecordingBox(_FakeBox):
@@ -427,7 +427,7 @@ def test_create_box_passes_prefixed_sandbox_id_as_name(monkeypatch):
     )
 
     provider = BoxliteProvider()
-    # Replace _loop.run with our sync runner
+    # 以同步跑车替换_loop.run
     provider._loop.run = _fake_run
 
     box = provider._create_box("test-sandbox-id")
@@ -498,22 +498,22 @@ def test_release_parks_in_warm_pool(monkeypatch):
     provider = BoxliteProvider()
     provider._loop.run = _fake_run
 
-    # Acquire a box
+    # 获取一个盒子
     sid = provider.acquire("thread-1", user_id="u1")
 
-    # Verify box is active
+    # 校验框已激活
     assert sid in provider._boxes
     assert sid not in provider._warm_pool
 
     # Release
     provider.release(sid)
 
-    # Verify box is in warm pool, not active
+    # 校验框在温池中， 不活动
     assert sid not in provider._boxes
     assert sid in provider._warm_pool
     box, ts = provider._warm_pool[sid]
     assert isinstance(box, BoxliteBox)
-    assert not box._box._stopped  # VM not destroyed
+    assert not box._box._stopped  # VM 没有被销毁
 
 
 def test_acquire_reclaims_from_warm_pool(monkeypatch):
@@ -530,13 +530,13 @@ def test_acquire_reclaims_from_warm_pool(monkeypatch):
     provider = BoxliteProvider()
     provider._loop.run = _fake_run
 
-    # First acquire → create
+    # 首先获得 – 创建
     sid1 = provider.acquire("thread-1", user_id="u1")
     provider.release(sid1)
 
-    # Second acquire → should reclaim from warm pool
+    # 第二次收购 —— 应该从暖水池中回收
     sid2 = provider.acquire("thread-1", user_id="u1")
-    assert sid1 == sid2  # Same deterministic ID
+    assert sid1 == sid2  # 同一定型 ID
     assert sid2 in provider._boxes
     assert sid2 not in provider._warm_pool
 
@@ -566,7 +566,7 @@ async def test_acquire_async_propagates_request_trace_context(monkeypatch):
     original = BoxliteProvider._acquire_scope_locked
 
     def spy(self, key, sandbox_id):
-        # Runs inside the executor worker thread, under the copied context.
+        # 运行在执行器工人线程内部，在被复制的上下文下。
         seen.append(get_current_trace_id())
         return original(self, key, sandbox_id)
 
@@ -578,8 +578,8 @@ async def test_acquire_async_propagates_request_trace_context(monkeypatch):
         assert sid
         assert seen == ["trace-boxlite-5089"]
     finally:
-        # _fake_run uses asyncio.run, which cannot run inside this test's event
-        # loop thread; shut down on a worker thread so box close() completes.
+        # _fake_run 用途 asyncio.run,无法在此
+        # 测试事件循环中运行线程关闭一个工人线程因此，框关闭()完成。
         await asyncio.to_thread(provider.shutdown)
 
 
@@ -860,11 +860,11 @@ def test_acquire_different_threads_dont_reclaim_each_other(monkeypatch):
     sid_a = provider.acquire("thread-a", user_id="u1")
     provider.release(sid_a)
 
-    # Thread B acquires — should NOT get thread A's box
+    # 会话B得到——应该 NOT 得到会话A的盒子
     sid_b = provider.acquire("thread-b", user_id="u1")
-    assert sid_b != sid_a  # Different deterministic ID
-    assert sid_a in provider._warm_pool  # A's box still in warm pool
-    assert sid_b in provider._boxes  # B's box is new
+    assert sid_b != sid_a  # 不同的决定因素 ID
+    assert sid_a in provider._warm_pool  # 还在暖水池里的A盒
+    assert sid_b in provider._boxes  # B的盒子是新来的
 
 
 def test_warm_pool_reclaim_failed_health_check_creates_new(monkeypatch):
@@ -885,14 +885,14 @@ def test_warm_pool_reclaim_failed_health_check_creates_new(monkeypatch):
     provider.release(sid1)
     assert sid1 in provider._warm_pool
 
-    # Corrupt the warm pool box: close it so health check fails
+    # 损坏了暖池盒:关闭它，健康检查失败
     box, _ = provider._warm_pool[sid1]
-    box.close()  # Stop VM, marks _closed=True
+    box.close()  # 停下来 VM标记 _closed=True
 
-    # Re-acquire — health check should fail on the dead box
-    # A new box is created with the same deterministic ID
+    # 重新获得——死亡盒子上的健康检查应失
+    # 败新的盒子是用同样的定型 ID 创建的
     sid2 = provider.acquire("thread-1", user_id="u1")
-    assert sid2 == sid1  # Same deterministic ID
+    assert sid2 == sid1  # 同一定型 ID
     assert sid2 in provider._boxes
     replacement = provider.get(sid2)
     assert replacement is not None
@@ -1049,7 +1049,7 @@ def test_reset_parked_resources_are_reaped_after_idle_timeout(monkeypatch):
     provider.shutdown()
 
 
-# ── Task 6: Idle reaper ───────────────────────────────────────────────
+# 任务6: 离子收割者
 
 
 def test_idle_reaper_destroys_expired_warm_boxes(monkeypatch):
@@ -1063,32 +1063,32 @@ def test_idle_reaper_destroys_expired_warm_boxes(monkeypatch):
         lambda: _FakeBox,
     )
 
-    # Use a very short check interval so the reaper runs quickly
+    # 检查间隔很短，收割者就快跑
     monkeypatch.setattr(BoxliteProvider, "IDLE_CHECK_INTERVAL", 0.1)
     provider = BoxliteProvider()
     provider._loop.run = _fake_run
 
-    # Acquire and release a box into the warm pool
+    # 获取并释放出一个盒子入暖池
     sid = provider.acquire("thread-1", user_id="u1")
     provider.release(sid)
 
     assert sid in provider._warm_pool
 
-    # Backdate the warm-pool timestamp so it appears long-expired
+    # 背对暖池时间戳，所以看起来很长
     warm_box = provider._warm_pool[sid][0]
     provider._warm_pool[sid] = (warm_box, time.monotonic() - 9999)
 
-    # Wait long enough for the reaper to detect and destroy it
+    # 等死神发现并摧毁它
     time.sleep(0.3)
 
-    # Box should be gone from warm pool and closed
+    # 盒子应该从暖水池里取出然后关上
     assert sid not in provider._warm_pool
     assert warm_box._closed
 
     provider.shutdown()
 
 
-# ── Task 7: Replica enforcement ───────────────────────────────────────
+# 任务7:复制执行
 
 
 def test_replica_enforcement_evicts_oldest_warm(monkeypatch):
@@ -1105,7 +1105,7 @@ def test_replica_enforcement_evicts_oldest_warm(monkeypatch):
     provider = BoxliteProvider()
     provider._loop.run = _fake_run
 
-    # Fill warm pool with 2 boxes from different threads
+    # 将两个不同的箱子装入暖池会话
     sid_a = provider.acquire("thread-a", user_id="u1")
     provider.release(sid_a)
 
@@ -1116,23 +1116,23 @@ def test_replica_enforcement_evicts_oldest_warm(monkeypatch):
     assert sid_a in provider._warm_pool
     assert sid_b in provider._warm_pool
 
-    # Make sid_a definitely older by backdating its timestamp
+    # 使用时间戳来让 sid_a 更老
     box_a = provider._warm_pool[sid_a][0]
     provider._warm_pool[sid_a] = (box_a, time.monotonic() - 100)
-    # Refresh sid_b's timestamp so it's newer
+    # 刷新 sid_b 的时间戳，所以更新
     box_b = provider._warm_pool[sid_b][0]
     provider._warm_pool[sid_b] = (box_b, time.monotonic())
 
-    # Acquiring a third thread triggers replica enforcement:
-    # warm pool count (2) >= replicas (2) → evict oldest (sid_a)
+    # 获得第三种会话触发了复制执法:
+    # 热池数(2) ——复制品(2) ——驱逐最老(sid_a)
     sid_c = provider.acquire("thread-c", user_id="u1")
 
-    # Oldest (sid_a) should be evicted (gone from warm pool, closed)
+    # 旧 sid_a 应被逐出(从暖池走去，关闭)
     assert sid_a not in provider._warm_pool
     assert box_a._closed
-    # Newer (sid_b) should remain in warm pool
+    # 更新 sid_b 的应留在暖池里
     assert sid_b in provider._warm_pool
-    # New box (sid_c) should be active
+    # 新框 sid_c 应活动
     assert sid_c in provider._boxes
     assert sid_c not in provider._warm_pool
 
@@ -1167,7 +1167,7 @@ def test_replica_enforcement_counts_active_and_warm(monkeypatch):
     provider.shutdown()
 
 
-# ── Task 8: Shutdown and reset including warm pool ────────────────────
+# 任务8:关闭并重置包括取暖池
 
 
 @pytest.mark.parametrize("thread_id", [None, "thread-late"])
@@ -1363,7 +1363,7 @@ def test_shutdown_stops_idle_reaper_and_destroys_all_boxes(monkeypatch):
     provider = BoxliteProvider()
     provider._loop.run = _fake_run
 
-    # Create one active box (thread-1) and one warm pool box (thread-2 released)
+    # 创建一个活动框( 线条-1) 和一个暖池框( 线条-2 已发布)
     sid_active = provider.acquire("thread-1", user_id="u1")
     sid_warm = provider.acquire("thread-2", user_id="u1")
     provider.release(sid_warm)
@@ -1371,25 +1371,25 @@ def test_shutdown_stops_idle_reaper_and_destroys_all_boxes(monkeypatch):
     assert sid_active in provider._boxes
     assert sid_warm in provider._warm_pool
 
-    # Get box references before shutdown
+    # 关闭前获取框引用
     box_active = provider._boxes[sid_active]
     box_warm = provider._warm_pool[sid_warm][0]
 
-    # Remember the idle checker thread
+    # 记住闲置的检查器会话
     checker_thread = provider._idle_checker_thread
 
     provider.shutdown()
 
-    # Idle checker should be stopped
+    # 闲置检查器应该停止
     assert provider._idle_checker_stop.is_set()
     assert checker_thread is not None
     assert not checker_thread.is_alive()
 
-    # All boxes (active + warm) should be closed
+    # 所有盒(活性+温暖)应关闭
     assert box_active._closed
     assert box_warm._closed
 
-    # All collections should be empty
+    # 所有收藏应该都是空的
     assert len(provider._boxes) == 0
     assert len(provider._warm_pool) == 0
     assert len(provider._thread_boxes) == 0
@@ -1554,8 +1554,8 @@ def test_sandbox_id_none_user_quirk_pinned():
 
 
 def test_list_dir_and_glob_preserve_trailing_space_in_filename() -> None:
-    # "notes.txt " (trailing space) is a legal Linux filename; find prints it
-    # verbatim, one entry per line, so a per-line strip() corrupts the name.
+    # " notes.txt "(training space)是一个合法的
+    # Linux文件名。查找打印它逐字，每行一个条目，所以每行条()会腐蚀名称。
     class _FindBox:
         async def exec(self, *argv, env=None, timeout=None):
             marker = "__DF_SEARCH_STATUS__" if "__DF_SEARCH_STATUS__:" in argv[2] else "__DF_FIND_STATUS__"
@@ -1584,7 +1584,7 @@ def test_list_dir_classifies_empty_failure(marker, error) -> None:
 
 
 def test_list_dir_raises_oserror_when_find_exit_is_not_missing_path() -> None:
-    # 127 (no binary) must not look like a missing path.
+    # 127 (无二进制) 决不能看起来像一个缺失的路径。
     class _MissingBinaryBox:
         async def exec(self, *argv, env=None, timeout=None):
             return types.SimpleNamespace(stdout="", stderr="", exit_code=127)
@@ -1609,7 +1609,7 @@ def test_list_dir_uses_find_H_to_dereference_start_point() -> None:
     assert any(len(argv) >= 3 and "find -H " in str(argv[2]) for argv in captured)
 
 
-# ── Remote grep/glob failure contract against a real POSIX sh (#5376) ─────────
+# 远地grep/glob 失败合同对真假 POSIX sh( 简洁的)#5376) ─────────
 
 _RS_POSIX = pytest.mark.skipif(
     os.name == "nt" or any(shutil.which(tool) is None for tool in ("sh", "head", "grep", "find")),
@@ -1634,7 +1634,7 @@ def _rs_box(tmp_path, monkeypatch, failing: str | None = None) -> BoxliteBox:
     shell_env = _rs_env(tmp_path, failing)
 
     def sh(script: str, env=None, timeout=None):
-        # ``sh -c`` (not ``-lc``) keeps a login profile from overriding the fake PATH.
+        # ``sh -c`` (不是 ``-lc`` )保持登录配置，防止凌驾于假人 PATH.
         proc = subprocess.run(["sh", "-c", script], capture_output=True, text=True, env=shell_env, check=False)
         return types.SimpleNamespace(stdout=proc.stdout, stderr=proc.stderr, exit_code=proc.returncode)
 
@@ -1677,10 +1677,10 @@ def test_remote_search_keeps_real_matches_and_genuine_no_match(tmp_path, monkeyp
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 51, False), ("grep", 52, True), ("glob", 51, False), ("glob", 52, True)])
 def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tmp_path, monkeypatch, op, entries, truncated) -> None:
-    # max_results=1 caps the raw stream at 51 lines, and every line falls outside
-    # the glob, so nothing survives the Python-side filter. Only the cap decides
-    # whether that empty result is complete; reporting it as such reads as "no
-    # matches" while an in-scope file may sit past the cap.
+    # max_results =1 将生流封入51
+    # 行，每行都掉入克格布外，因此没有活出平通
+    # 侧滤波器。 只有盖来决定空出结果是否完整。报
+    # 告时这样读作"无相"而镜内文件可能坐过盖。
     (tmp_path / "other").mkdir()
     for index in range(entries):
         (tmp_path / "other" / f"f{index}.js").write_text("needle\n", encoding="utf-8")
@@ -1697,10 +1697,10 @@ def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tm
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 1, False), ("grep", 2, True), ("glob", 1, False), ("glob", 2, True)])
 def test_remote_search_exactly_full_is_not_truncated(tmp_path, monkeypatch, op, entries, truncated) -> None:
-    # max_results=1 over a tree holding one in-scope match is a complete result:
-    # the Python-side loop used to return on the max-th match without looking for
-    # one more, so an exhausted search over a one-match tree read as cut off. A
-    # second match keeps that report honest.
+    # max_results =1 过一棵树持有一相机在镜中匹配是完全的结果:
+    # Python- side 循环用于返回最大匹配，
+    # 而无需再寻找一个， 因此对一对被读取为被切除
+    # 的树进行疲惫的搜索。 第二对匹配保持了报告诚实。
     (tmp_path / "src").mkdir()
     for index in range(entries):
         (tmp_path / "src" / f"f{index}.js").write_text("needle\n", encoding="utf-8")
@@ -1717,9 +1717,9 @@ def test_remote_search_exactly_full_is_not_truncated(tmp_path, monkeypatch, op, 
 
 @_RS_POSIX
 def test_grep_glob_keeps_its_directory_prefix(tmp_path, monkeypatch) -> None:
-    # grep has no portable --include, so the glob is applied in Python. Matching
-    # only its basename broadened "src/*.js" to every *.js in the tree; the scope
-    # must follow the same relative-to-root semantics as glob() (Tenki, E2B).
+    # grep没有可移植的- 包含， 因此 glob 应用于 Python。
+    # 只匹配其基名扩展为树上每个 *.js; 范围必须遵循
+    # glob () (Tenki, E2B ) 的相对至根的语义。
     for rel in ("src/a.js", "src/deep/b.js", "vendor/c.js"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("const needle = 1;\n", encoding="utf-8")

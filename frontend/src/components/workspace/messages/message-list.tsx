@@ -203,9 +203,9 @@ function getRenderedReasoningMessages(group: ThreadMessageGroup): Message[] {
 const LOAD_MORE_HISTORY_THROTTLE_MS = 1200;
 
 const SELECTION_TOOLBAR_MARGIN = 8;
-// Approximate rendered height of the pill (p-1 padding + h-8 button). Used only
-// to decide whether the toolbar fits above the selection; exact height isn't
-// needed because we flip below when space is tight.
+// 大约是制成的避孕药高(p-1 贴上+h-8按钮)。
+// 仅用于决定工具栏是否适合选择之上。 不需要
+// 精确的高度， 因为当空间紧凑时， 我们翻到下面。
 const SELECTION_TOOLBAR_ESTIMATED_HEIGHT = 48;
 
 type SelectionToolbarState = {
@@ -374,7 +374,7 @@ export function MessageList({
   ) => void | Promise<void>;
   canRegenerate?: boolean;
   canEdit?: boolean;
-  /** Edit would be allowed but for an active goal: show the pencil locked. */
+  /** 编辑将被允许， 但用于活动目标: 显示锁定的铅笔。 */
   editLockedByGoal?: boolean;
   canBranch?: boolean;
   enableSidecarActions?: boolean;
@@ -382,7 +382,7 @@ export function MessageList({
   sidecarSurface?: boolean;
   initialScroll?: ConversationProps["initial"];
   resizeScroll?: ConversationProps["resize"];
-  /** Lifecycle events of schedules created in this chat, one line each. */
+  /** 本次聊天中创建的时程的生命周期事件， 每一行一行。 */
   scheduledTaskEvents?: readonly ScheduledTaskEvent[];
 }) {
   const { t } = useI18n();
@@ -418,7 +418,7 @@ export function MessageList({
     return byMessage;
   }, [messages, readMessageKnowledgeSources]);
   const groupedMessages = useStableMessageGroups(messages, thread.isLoading);
-  // Schedule event lines sit at the end of the turn they followed.
+  // 时间表事件线坐落在他们所遵循的转弯后。
   const placedTaskEvents = useMemo(
     () =>
       scheduledTaskEvents && scheduledTaskEvents.length > 0
@@ -428,8 +428,8 @@ export function MessageList({
         : null,
     [groupedMessages, scheduledTaskEvents, hasMoreHistory],
   );
-  // Stable historical groups survive streaming updates. Weak keys also release
-  // cached targets when pagination or a thread change removes those groups.
+  // 稳定的历史组在流更新中幸存下来。当 pagination
+  // 或 a 会话更改删除时， 弱键也会释放缓存目标。
   const reasoningTargetsCache = useRef(
     new WeakMap<ThreadMessageGroup, Message[]>(),
   );
@@ -490,8 +490,8 @@ export function MessageList({
   const browserView = useMaybeBrowserView();
   const pushBrowserFrame = browserView?.pushFrame;
   const messageCount = messages.length;
-  // The backend exposes no live start timestamp, so a mid-run mount measures
-  // from mount until authoritative persisted turn_duration replaces it.
+  // 后端没有显示现场启动时间戳，因此从上山到权威坚持
+  // turn_duration 的中跑上架措施被取代。
   const [turnStartTime, setTurnStartTime] = useState<number | null>(() =>
     thread.isLoading ? Date.now() : null,
   );
@@ -530,10 +530,10 @@ export function MessageList({
   }, [groupedMessages, thread.error, thread.isLoading, threadId]);
 
   useEffect(() => {
-    // Only the primary chat surface drives the shared browser panel. The
-    // sidecar renders a different thread's messages against the same
-    // BrowserViewProvider; pushing its frames would make the panel resolve
-    // another thread's screenshot with the primary threadId (404 / wrong page).
+    // 只有主聊天表面驱动共享浏览器面板。 侧车服务使一个
+    // 不同的会话对同 BrowserViewProvider
+    // 的訊息。推出其帧会使面板用主屏幕 threadId
+    // 解决另一个会话的截图(404/错误的一页).
     if (sidecarSurface || !pushBrowserFrame) {
       return;
     }
@@ -562,8 +562,8 @@ export function MessageList({
         return;
       }
     }
-    // messages is intentionally read (not a dep) so token updates do not
-    // repeatedly scan long history looking for the last browser frame.
+    // 信件是故意读取的(不是dep),所以符号更
+    // 新不会反复扫描长历史来寻找上一个浏览器框架。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messageCount, pushBrowserFrame, sidecarSurface]);
   const [regeneratingMessageId, setRegeneratingMessageId] = useState<
@@ -609,8 +609,8 @@ export function MessageList({
   );
 
   useEffect(() => {
-    // Synchronize message-derived snapshots after render. The task context
-    // ignores identical updates, so streamed re-renders remain idempotent.
+    // 渲染后同步消息生成快照。 任务上下文忽略
+    // 了相同的更新， 因此流式重置仍然保留幂等。
     for (const task of renderedSubtasks.updates) {
       updateSubtask(task);
     }
@@ -781,9 +781,9 @@ export function MessageList({
       return;
     }
 
-    // `sendMessage` can return after dispatching while the SDK stream later
-    // reports an async error through `thread.error`. In that case the hidden
-    // human reply never reaches history, so unlock the card for retry.
+    // `sendMessage` 在发出后可以返回，而 SDK 流后
+    // 来报告通过 `thread.error` 的Aync错误。在
+    // 这种情况下，隐藏的人类回复从未达到历史，所以解锁卡片进行重试。
     setPendingHumanInputRequestIds(new Set());
   }, [pendingHumanInputRequestIds.size, thread.error]);
 
@@ -904,10 +904,10 @@ export function MessageList({
         return;
       }
 
-      // Widen containment to the shared assistant-turn container so a selection
-      // that spans multiple AI messages within the same turn still yields a
-      // toolbar (#3553). Fall back to the per-message wrapper if the turn
-      // container can't be found.
+      // 将容器宽放到共享的助手-回合容器中， 因
+      // 此在同一回合内覆盖多条消息 AI 的选择
+      // 仍然产生一个工具栏#3553。 如果找不
+      // 到回合容器， 则返回到每条消息的包装上。
       const turnContainer =
         event.currentTarget.closest<HTMLElement>("[data-assistant-turn]") ??
         event.currentTarget;
@@ -915,8 +915,8 @@ export function MessageList({
         return;
       }
       if (!turnContainer.contains(selection.focusNode)) {
-        // The selection leaked into another turn/message; the quote would be
-        // ambiguous, so surface a hint instead of failing silently.
+        // 选择被泄露成另一个转弯/消息。引文会含糊不
+        // 清，因此表面显示一个提示而不是默默地失败。
         toast.info(t.sidecar.selectionCrossesMessages);
         setSelectionToolbar(null);
         return;
@@ -929,10 +929,10 @@ export function MessageList({
         return;
       }
 
-      // The pill is rendered with `-translate-y-full`, so anchoring it at
-      // `rect.top` moves it up by its own height. When the selection sits near
-      // the viewport top there isn't room above, so flip it below the selection
-      // to keep both actions reachable (#3551).
+      // 药丸是用 `-translate-y-full` 来
+      // 制成的，因此，把它固定在 `rect.top` 自己
+      // 高度上。当选择坐在取景口顶端时，上面没有空间，所以将它
+      // 翻到选择的下方，以保持两个动作都能达到#3551)。
       const rect = selection.getRangeAt(0).getBoundingClientRect();
       const fitsAbove =
         rect.top -
@@ -960,10 +960,10 @@ export function MessageList({
     if (!selectionToolbar) {
       return;
     }
-    // On the sidecar surface, "add to conversation" targets the side chat's
-    // own composer (activeReferences) rather than the main composer's quotes,
-    // so the selected snippet is attached to the conversation the user is
-    // actually reading.
+    // 在侧车服务表面,"添加到对话"针对的是侧
+    // 聊天自己的作曲家 activeReferences,
+    // 而不是主作曲家的引文，因此所
+    // 选的片段被附在用户实际正在阅读的对话上。
     if (sidecarSurface) {
       sidecar?.openContext(selectionToolbar.context);
     } else {
@@ -1153,7 +1153,7 @@ export function MessageList({
     [stateArtifactPaths, messages],
   );
   const artifactPaths = useStableArtifactPaths(threadArtifactPaths);
-  // Message text rendered outside MessageListItem resolves artifact links too.
+  // 外部传递的信息文本 MessageListItem 也解决了产物链接。
   const threadLinkComponents = useMemo(
     () => ({ a: createMarkdownLinkComponent(threadId) }),
     [threadId],
@@ -1283,8 +1283,8 @@ export function MessageList({
               );
 
               if (group.type === "human" && group.scheduledOrigin) {
-                // A scheduled launch: the run block replaces the launched
-                // prompt; it is the task's, so it has no edit or copy actions.
+                // 计划发射:运行块取代所发射的快取。
+                // 这是任务，所以没有编辑或复制动作。
                 return withRunDuration(
                   group,
                   groupIndex,

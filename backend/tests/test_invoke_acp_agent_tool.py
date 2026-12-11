@@ -206,8 +206,8 @@ async def test_invoke_acp_agent_uses_fixed_acp_workspace(monkeypatch, tmp_path):
     """ACP agent uses {base_dir}/acp-workspace/ when no thread_id is available (no config)."""
     from deerflow.config import paths as paths_module
 
-    # An empty PATH directory keeps the configured command unresolvable, so the
-    # spawn assertion below checks the configuration rather than the host PATH.
+    # 一个空 PATH 目录使所配置的命令无法解析，所
+    # 以下面的产卵断言检查了配置而不是主机 PATH.
     monkeypatch.setenv("PATH", str(tmp_path / "empty-bin"))
     monkeypatch.setattr(paths_module, "get_paths", lambda: paths_module.Paths(base_dir=tmp_path))
 
@@ -454,7 +454,7 @@ async def test_invoke_acp_agent_passes_env_to_spawn(monkeypatch, tmp_path):
         "deerflow.config.extensions_config.ExtensionsConfig.from_file",
         classmethod(lambda cls: ExtensionsConfig(mcp_servers={}, skills={})),
     )
-    # A resolved secret that itself starts with $ must not be resolved again.
+    # 决不能再次解决一个以美元为起点的已决秘密。
     monkeypatch.setenv("TEST_OPENAI_KEY", "$2b$12$from-env")
 
     captured: dict[str, object] = {}
@@ -857,8 +857,8 @@ def test_get_available_tools_uses_explicit_app_config_for_acp_agents(monkeypatch
     assert "invoke_acp_agent" in [tool.name for tool in tools]
 
 
-# A real ACP subprocess can stop responding at any protocol phase. Keep the
-# SDK's transport and cleanup intact so these tests detect leaked child processes.
+# 一个真实的 ACP 子进程可以在任何协议阶段停止响应。 保持
+# SDK 的传输和清理完好，这样这些测试检测出漏出的儿童过程。
 _ACP_AGENT_SCRIPT = """\
 import asyncio
 import sys
@@ -954,7 +954,7 @@ def acp_subprocess_tool(monkeypatch, tmp_path):
 async def test_invoke_acp_agent_times_out_and_kills_hung_subprocess(acp_subprocess_tool, phase):
     tool = acp_subprocess_tool.build_tool(hang_phase=phase)
     start = time.monotonic()
-    # The outer timeout only bounds a regression; it must not supply the tool's deadline.
+    # 外部超时只限制回归。它不能提供工具的最后期限。
     result = await asyncio.wait_for(tool.coroutine(agent="test", prompt="do work"), timeout=15)
     assert time.monotonic() - start < 10
     assert "timed out" in result.lower()
@@ -965,7 +965,7 @@ async def test_invoke_acp_agent_times_out_and_kills_hung_subprocess(acp_subproce
 
 @pytest.mark.anyio
 async def test_invoke_acp_agent_shares_one_timeout_budget(acp_subprocess_tool):
-    # Each phase completes within 3s, but their combined 3.6s exceeds one invocation budget.
+    # 每个阶段在3s范围内完成，但其合并3.6超过一个引用预算。
     tool = acp_subprocess_tool.build_tool(phase_delay=1.2, timeout_seconds=3)
     result = await asyncio.wait_for(tool.coroutine(agent="test", prompt="do work"), timeout=15)
     assert "timed out" in result.lower()
@@ -1092,17 +1092,17 @@ def acp_stderr_tool(monkeypatch, tmp_path):
 @pytest.mark.anyio
 @pytest.mark.parametrize("phase", ["initialize", "new_session", "prompt"])
 async def test_invoke_acp_agent_reports_an_agent_that_exits_mid_invocation(acp_stderr_tool, caplog, phase):
-    # More stderr than the retained tail, so the fatal line (written last) is
-    # only logged if the tail keeps the end of the stream rather than its start.
+    # 比所保留的尾巴还多 stderr,因此致命的行(上行写作
+    # "活")只有在尾巴保持了溪流的末端而不是开始时才会被记录。
     tool = acp_stderr_tool(stop_phase=phase, stderr_bytes=40 * 1024)
     start = time.monotonic()
     with caplog.at_level(logging.ERROR, logger="deerflow.tools.builtins.invoke_acp_agent_tool"):
-        # The tool's own 60s budget must not be what ends the call.
+        # 工具自己的60多岁预算一定不是结束呼吁的原因
         result = await asyncio.wait_for(tool.coroutine(agent="test", prompt="do work"), timeout=30)
     assert time.monotonic() - start < 15
     assert result.startswith("Error: ACP agent 'test' exited with code 3 before completing the ACP invocation.")
     assert "timeout_seconds" not in result
-    # The agent's diagnostics reach the operator log, not the model.
+    # 智能体的诊断结果到达操作员日志，而不是模型。
     assert f"fatal: cannot {phase} without credentials" in caplog.text
     assert "credentials" not in result
 
@@ -1113,14 +1113,14 @@ async def test_invoke_acp_agent_logs_the_stderr_of_a_stalled_agent(acp_stderr_to
     with caplog.at_level(logging.ERROR, logger="deerflow.tools.builtins.invoke_acp_agent_tool"):
         result = await asyncio.wait_for(tool.coroutine(agent="test", prompt="do work"), timeout=30)
     assert "timed out after 3 seconds" in result
-    # The last line the agent wrote before stalling is the one an operator needs.
+    # 在拖放前写到的最后一行智能体是操作员需要的一行。
     assert "stalled: waiting for prompt login" in caplog.text
     assert "login" not in result
 
 
 @pytest.mark.anyio
 async def test_invoke_acp_agent_drains_verbose_stderr(acp_stderr_tool):
-    # Far beyond what an unread stderr pipe absorbs before the agent's writes block.
+    # 远超未读 stderr 管子在智能体写作块之前吸收的。
     tool = acp_stderr_tool(stderr_bytes=1024 * 1024, timeout_seconds=20)
     result = await asyncio.wait_for(tool.coroutine(agent="test", prompt="do work"), timeout=40)
     assert result == "done"
@@ -1178,8 +1178,8 @@ async def test_invoke_acp_agent_spawns_the_path_resolved_command(monkeypatch, tm
     tool = build_invoke_acp_agent_tool({"probe": ACPAgentConfig(command=shim_name, description="Probe", timeout_seconds=30)})
     result = await asyncio.wait_for(tool.coroutine(agent="probe", prompt="do work"), timeout=20)
 
-    # Windows PATHEXT matching reports the shim with its extension case
-    # normalized, so compare paths rather than raw strings.
+    # Windows PATHEXT 匹配 shim 及
+    # 其扩展大小写正常化， 因此比较路径而不是原始字符串。
     assert Path(captured["cmd"]) == shim
     assert result == "(no response)"
 
@@ -1209,7 +1209,7 @@ async def test_invoke_acp_agent_spawns_an_absolute_command_without_an_extension(
     shim_name = "deerflow-acp-probe"
     shim = _write_launcher_shim(tmp_path / "npm", shim_name, f'"{sys.executable}" "{script_path}" "" 0 "{phase_path}"')
     if sys.platform == "win32":
-        # npm also drops an extensionless shell script next to the .cmd shim.
+        # npm还将一个无扩展的 shell 脚本放入.cmd shim旁边。
         (shim.parent / shim_name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
 
     captured: dict[str, object] = {}
@@ -1501,8 +1501,8 @@ async def test_invoke_acp_agent_spawns_an_absolute_path_for_a_relative_path_entr
     script_path.write_text(_ACP_AGENT_SCRIPT, encoding="utf-8")
     phase_path = tmp_path / "phase.txt"
 
-    # Pin the process cwd so the relative PATH entry below points at a shim
-    # beside the ACP workspace rather than inside it.
+    # 将进程 cwd 绑定在 ACP 工作空间旁边的
+    # shim 下方的相对 PATH 输入，而不是在它内部。
     monkeypatch.chdir(tmp_path)
     shim_name = "deerflow-acp-probe"
     shim = _write_launcher_shim(tmp_path / "bin", shim_name, f'"{sys.executable}" "{script_path}" "" 0 "{phase_path}"')

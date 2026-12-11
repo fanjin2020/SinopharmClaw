@@ -32,8 +32,8 @@ async def accounts(tmp_path, monkeypatch):
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     repository = SQLiteUserRepository(sessions)
     user = await repository.create_user(User(email="admin@example.com", system_role="admin"))
-    # A second admin so the revocation test's demote path cannot trip the
-    # last-admin lockout guard (demoting the only remaining admin raises).
+    # 第二任管理员，所以撤销测试的降级路径不能绊倒最后
+    # 一位管理员锁出后卫(去除唯一剩下的管理员加高).
     await repository.create_user(User(email="second-admin@example.com", system_role="admin"))
     monkeypatch.setattr(gateway_access, "get_local_provider", lambda: LocalAuthProvider(repository))
     monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
@@ -102,8 +102,8 @@ async def test_revocation_blocks_discovery_existing_tools_and_cached_durable_cal
             oauth.reset_mock()
 
             if revocation == "demote":
-                # update_user is field-scoped (roles never written there);
-                # update_system_role is the sole role writer.
+                # update_user 是外延范围(从未写过;
+                # update_system_role 是唯一的角色编剧。
                 await repository.update_system_role(str(user.id), "user")
             elif revocation == "delete":
                 async with sessions() as session:
@@ -125,8 +125,8 @@ async def test_revocation_blocks_discovery_existing_tools_and_cached_durable_cal
             invoke.assert_not_awaited()
             assert path.read_bytes() == before
             assert await public_tool.ainvoke({}) == "ok"
-            # Deployment calls retain their existing policy and never query
-            # personal ownership or the owner's current role.
+            # 部署电话保留其现行政策，绝不
+            # 问个人所有权或业主目前的作用。
             assert await caller.call_tool(**(call | {"connection_scope": "deployment"})) == "ok"
     finally:
         reset_current_user(token)

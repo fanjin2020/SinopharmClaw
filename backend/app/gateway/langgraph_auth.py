@@ -33,12 +33,12 @@ from deerflow.mcp_scope import (
 
 auth = Auth()
 
-# StudioUser was added after DeerFlow's historical langgraph-sdk floor. Resolve
-# it once so older compatible SDK installs keep ordinary owner scoping instead
-# of failing every request with an AttributeError.
+# 在 DeerFlow 历史长语-sdk 楼层之后添加了 StudioUser。
+# 解决它曾经如此旧的兼容性 SDK 安装时， 将普通所有
+# 者范围界定， 而不是以 AttributeError 失败每个请求。
 _STUDIO_USER_TYPE = getattr(Auth.types, "StudioUser", None)
 
-# Methods that require CSRF validation (state-changing per RFC 7231).
+# 需要验证的方法 CSRF (每 RFC )7231个状态变化).
 _CSRF_METHODS = frozenset({"POST", "PUT", "DELETE", "PATCH"})
 _allow_thread_incarnation_write: ContextVar[bool] = ContextVar(
     "deerflow_allow_standalone_thread_incarnation_write",
@@ -71,8 +71,8 @@ def _scrub_run_incarnation(value: dict) -> None:
     if not isinstance(context, dict):
         context = {}
         kwargs["context"] = context
-    # Child execution identity is installed only by SubagentExecutor. Public
-    # runs must not impersonate a child when providers evaluate agent access.
+    # 儿童行刑身份仅由 SubagentExecutor
+    # 安装。当提供方评估智能体进入时，公众不得冒充儿童。
     runtime_keys = (*lifecycle_keys, "user_id", "thread_id", "run_id", "is_subagent", "agent_id")
     for key in runtime_keys:
         context.pop(key, None)
@@ -118,10 +118,10 @@ async def _ensure_standalone_thread_incarnation(
         metadata = thread.get("metadata")
         stored = metadata.get(THREAD_INCARNATION_CONTEXT_KEY, _MISSING) if isinstance(metadata, dict) else _MISSING
         if stored is _MISSING:
-            # Match the rollout contract used by the Gateway and embedded
-            # runtime: a persisted pre-incarnation thread remains in the
-            # explicit legacy generation. A read/patch backfill cannot fence
-            # deletion plus same-ID recreation through LangGraph's public API.
+            # 与网关和运行时嵌入式的推出合同相匹配:持续地
+            # 被化为先天会话仍然存在于明确的遗产中。 读取
+            # /标语回填不能通过 LangGraph 公众
+            # API 来进行围栏删除和相同 ID 的娱乐。
             return None
         if not is_valid_thread_incarnation(stored):
             raise RuntimeError("Standalone LangGraph thread has an invalid incarnation")
@@ -165,8 +165,8 @@ async def _ensure_standalone_thread_incarnation(
     persisted_metadata = persisted.get("metadata")
     value = persisted_metadata.get(THREAD_INCARNATION_CONTEXT_KEY, _MISSING) if isinstance(persisted_metadata, dict) else _MISSING
     if value is _MISSING:
-        # A mixed-version peer may have won the do-nothing create with a
-        # legacy thread. Keep that persisted lifecycle on the legacy scope.
+        # 混合版本的同行可能已经赢得了遗产会话的无所
+        # 事事。 将这一持续寿命周期保留在遗产范围上。
         return None
     if not is_valid_thread_incarnation(value):
         raise RuntimeError("Standalone LangGraph thread incarnation could not be verified")
@@ -179,10 +179,10 @@ async def _bind_standalone_run_incarnation(ctx, value: dict) -> None:
     if thread_id is None:
         incarnation: str | None = None
     else:
-        # Pre-creation bypasses LangGraph's implicit-create metadata merge.
-        # Preserve its precedence using only the already-sanitized metadata;
-        # the helper adds the server incarnation last and never updates an
-        # existing thread (including a concurrent creation winner).
+        # 创制前绕道 LangGraph 的隐性创建元数据被合并。
+        # 仅使用已经禁用元数据的，保留其优先地位;
+        # 帮助者最后添加服务器化身，并且永远不更
+        # 新已有的会话 (包括同时创建的胜出者).
         config_metadata = value["kwargs"]["config"].get("metadata")
         creation_metadata = {
             **(config_metadata if isinstance(config_metadata, dict) else {}),
@@ -200,8 +200,8 @@ async def _bind_standalone_run_incarnation(ctx, value: dict) -> None:
         assert is_valid_thread_incarnation(incarnation)
 
     context = value["kwargs"]["context"]
-    # Assistant defaults are merged after admission. Explicit primary-run
-    # values also override forged fields saved by older server versions.
+    # 助理默认在录入后合并。 明确的主运行值
+    # 也覆盖了旧服务器版本保存的已伪造的字段。
     context["is_subagent"] = False
     context["agent_id"] = None
     context["user_id"] = ctx.user.identity
@@ -255,8 +255,8 @@ async def authenticate(request):
       cookie → decode JWT → DB lookup → token_version match
     Also enforces CSRF on state-changing methods.
     """
-    # CSRF check before authentication so forged cross-site requests
-    # are rejected early, even if the cookie carries a valid JWT.
+    # CSRF 在认证之前进行核对，如此伪造的跨站
+    # 请求会被提前拒绝，即使饼干携带有效 JWT.
     _check_csrf(request)
 
     if is_auth_disabled():
@@ -282,9 +282,9 @@ async def authenticate(request):
             status_code=401,
             detail="User not found",
         )
-    # Same post-lookup verdicts as every other JWT surface — including
-    # account suspension, so a disabled user's still-valid cookie is
-    # rejected here exactly as the Gateway's HTTP dependency rejects it.
+    # 与其他 JWT 判决相同， 包括账户暂
+    # 停， 因此这里拒绝一个残疾用户的仍有效饼
+    # 干， 正好是网关依赖 HTTP 拒绝。
     from app.gateway.auth.errors import AuthErrorCode
     from app.gateway.deps import validate_resolved_session_user
 
@@ -305,9 +305,9 @@ async def add_owner_filter(ctx: Auth.types.AuthContext, value: dict):
     Gateway stores thread ownership as ``metadata.user_id``.
     This handler ensures LangGraph Server enforces the same isolation.
     """
-    # LangGraph represents its trusted local Studio principal with a dedicated
-    # user type. Do not infer that privilege from its public identity string:
-    # an ordinary authenticated principal may reuse the same string.
+    # LangGraph 代表其可信赖的本地 Studio 主机，
+    # 并带有专用用户类型。 不要从它的公共身份字符串中推断此特权:
+    # 普通认证的正则可以重用同一种字符串。
     if _STUDIO_USER_TYPE is not None and isinstance(ctx.user, _STUDIO_USER_TYPE) and ctx.resource == "assistants" and ctx.action in {"read", "search"}:
         return {
             "$or": [
@@ -316,12 +316,12 @@ async def add_owner_filter(ctx: Auth.types.AuthContext, value: dict):
             ]
         }
 
-    # Ownership and provenance on external assistant writes are server-owned.
-    # LangGraph treats ``created_by=system`` as privileged during run creation,
-    # so accepting that marker from request metadata would cross the auth
-    # boundary. The standalone pre-runtime persistence repair also scrubs this
-    # marker from legacy active rows and their version history before normal
-    # version selection becomes available.
+    # 外部助理写作的所有权和出处为服务器所有。
+    # LangGraph 治疗
+    # ``created_by=system`` 在运行创建期间被赋予特
+    # 权，因此接受请求中的标记元数据将跨越认证边界。
+    # 独立运行前的持久性修复也会从遗留的活行及其版本
+    # 历史中擦除此标记，然后才能找到正常的版本选择。
     metadata = _metadata(value)
     metadata["user_id"] = ctx.user.identity
     if ctx.resource == "threads" and ctx.action == "create_run":
@@ -345,5 +345,5 @@ async def add_owner_filter(ctx: Auth.types.AuthContext, value: dict):
                 section.pop("is_subagent", None)
                 section.pop("agent_id", None)
 
-    # Return filter dict — LangGraph applies it to search/read/delete
+    # 回放过滤器 dict — LangGraph 应用到搜索/ 读取/ 删除
     return {"user_id": ctx.user.identity}

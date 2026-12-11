@@ -22,7 +22,7 @@ The primary integration point is `DeerFlowClient`. It wraps the LangGraph runtim
 ```python
 from deerflow.client import DeerFlowClient
 
-# The client loads configuration on construction (reads config.yaml
+# 客户端在构造上加载配置(读取 config.yaml )
 # or DEER_FLOW_CONFIG_PATH)
 client = DeerFlowClient()
 ```
@@ -45,13 +45,13 @@ def run_agent(thread_id: str, user_message: str):
         model_name="gpt-4o",
         subagent_enabled=True,
     ):
-        # `stream()` yields `StreamEvent` dataclasses, not strings. Serialise each
-        # one before it goes over the wire: Starlette calls `.encode()` on any
-        # chunk that is not already `str` / `bytes`, so yielding the dataclass
-        # raises `AttributeError` on the very first event.
+        # `stream()` 产量 `StreamEvent` 数据类，而
+        # 不是字符串。在通过线前，按顺序排列:Starlette呼叫
+        # `.encode()` 任何尚未实现的块 `str` / `bytes`,
+        # 因此，生成数据类提高 `AttributeError` 第一次见面
         yield f"event: {event.type}\ndata: {json.dumps(event.data, default=str)}\n\n"
 
-# In a FastAPI handler:
+# a FastAPI 处理器:
 # from fastapi.responses import StreamingResponse
 # return StreamingResponse(run_agent(thread_id, message), media_type="text/event-stream")
 ```
@@ -76,11 +76,11 @@ Threads represent persistent conversations. Use unique thread IDs to isolate dif
 ```python
 import uuid
 
-# New conversation
+# 新对话
 thread_id = str(uuid.uuid4())
 
-# Continuing an existing conversation (same thread_id)
-# The agent will see the full history if a checkpointer is configured
+# 继续现有的对话(同为 thread_id ) 如
+# 果配置 a检查点存储器，则智能体将看到完整的历史
 client.chat(message="Follow up question", thread_id=existing_thread_id)
 ```
 
@@ -89,7 +89,7 @@ client.chat(message="Follow up question", thread_id=existing_thread_id)
 Build domain-specific agents by creating named agent configs and passing the `agent_name` when constructing the client:
 
 ```python
-# agents/research-assistant/config.yaml must exist with skills and tool config
+# 代理/研究-助理/ config.yaml 必须具备技能和工具配置
 
 research_client = DeerFlowClient(agent_name="research-assistant")
 
@@ -109,7 +109,7 @@ from fastapi import FastAPI
 
 app = FastAPI()
 
-# Mount the DeerFlow gateway router
+# 挂载 DeerFlow 网关路由器
 from app.gateway.app import app as gateway_app
 app.mount("/deerflow", gateway_app)
 ```
@@ -130,8 +130,8 @@ client = DeerFlowClient()
 async def chat(thread_id: str, body: dict):
     def generate():
         for event in client.stream(message=body["message"], thread_id=thread_id):
-            # Serialise the `StreamEvent` dataclass; a raw f-string of the object
-            # would ship its `repr()`, which no SSE client can parse.
+            # 序列化 `StreamEvent` 数据类。一个原始的f-string
+            # 会将对象 `repr()` 发回，而编号 SSE 客户端可以解析。
             yield f"event: {event.type}\ndata: {json.dumps(event.data, default=str)}\n\n"
     return StreamingResponse(generate(), media_type="text/event-stream")
 ```
@@ -144,7 +144,7 @@ DeerFlow Harness is built on LangGraph. The Lead Agent is a standard LangGraph g
 from deerflow.agents.lead_agent.agent import make_lead_agent
 from langgraph.graph import StateGraph
 
-# Access the underlying LangGraph agent factory
+# 进入地下 LangGraph 智能体工厂
 agent = make_lead_agent(config)
 ```
 

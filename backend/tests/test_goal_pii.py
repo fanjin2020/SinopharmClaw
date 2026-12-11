@@ -31,7 +31,7 @@ def _evaluator():
 
 
 def _cut_identifiers(cuts, length=5000):
-    # An email at each cut, so a value shortened there ends mid-address ("alice600@exa").
+    # 每个切口都有一个电子邮件， 因此一个数值缩短到中间地址( “ alice600@ exa ”)。
     text = ""
     for cut in cuts:
         start = cut - len(f"alice{cut}@exa")
@@ -40,7 +40,7 @@ def _cut_identifiers(cuts, length=5000):
 
 
 def _contacts_run():
-    # A tool argument, a tool result and a card answer, each with an address where its evidence cap cuts it.
+    # 工具论证,a 工具结果和卡答，每个卡答都有其证据上限所切入的地址。
     answer = {"version": 1, "kind": "human_input_response", "source": "ask_clarification", "request_id": "req-1", "response_kind": "text", "value": _cut_identifiers([goal.MAX_GOAL_REQUEST_CHARS], length=2500)}
     return [
         HumanMessage(content="Collect the contacts into outputs/contacts.md."),
@@ -66,15 +66,15 @@ async def test_identifiers_are_redacted_before_the_evidence_cuts_them():
     _, raw = await _evaluator_input(messages, _DISABLED)
     _, redacted = await _evaluator_input(messages, _ENABLED)
 
-    # Off, the argument, the result and the card answer are each cut inside an address,
-    # where a pass over the assembled input no longer finds it.
+    # 关闭， 参数， 结果和卡答， 都切入到地址
+    # 内， 即一个通过组装的输入的通道不再找到它。
     assert len(re.findall(r"alice\d+@exa(?!mple)", raw)) == 3
     assert "alice" not in redacted
     assert "@exa" not in redacted
-    # Each value shows a placeholder where its first address was.
+    # 每个值都显示其第一个地址所在的占位符。
     for prefix in ('Assistant tool call: write_file {"path": "/mnt/user-data/outputs/contacts.md", "content": "', 'Tool result (write_file): "', goal.GOAL_CARD_ANSWER_PREFIX):
         assert re.search(re.escape(prefix) + r"x+ \[EMAIL_[a-z]", redacted)
-    # Thread state keeps the raw text for display.
+    # 会话状态保存原始文本以显示。
     assert [message.model_dump() for message in messages] == before
 
 
@@ -97,7 +97,7 @@ async def test_evaluator_input_is_unchanged_when_redaction_is_off(app_config):
 
     assert human == f"Active goal:\n{_OBJECTIVE}\n\nVisible conversation evidence:\n{goal.format_visible_conversation(messages)}\n\nIs the active goal fully satisfied?"
     assert system == enabled_system
-    # Enabled, input without identifiers is unchanged too.
+    # 启用， 无标识符的输入也保持不变。
     clean = [
         HumanMessage(content="Summarize notes.md."),
         AIMessage(content="", tool_calls=[{"name": "read_file", "args": {"path": "notes.md"}, "id": "call-read"}]),
@@ -109,10 +109,10 @@ async def test_evaluator_input_is_unchanged_when_redaction_is_off(app_config):
 
 @pytest.mark.asyncio
 async def test_only_the_evidence_window_is_redacted(monkeypatch):
-    # The first exchange is outside the evaluator's window, so redacting it would only hold the event loop.
+    # 第一个交换机是在评估员的窗口外，所以修改它只会维持事件循环。
     early = [HumanMessage(content="Write to dave@example.com first."), AIMessage(content="Noted, dave@example.com.")]
-    # Tool-only replies and tool results fill the window, so a windowing that counted them
-    # differently from the evidence would start elsewhere.
+    # 仅用工具的回复和工具结果填充了窗口，因此，
+    # 一个与证据不同的窗口会从其他地方开始计算。
     steps = goal.MAX_GOAL_CONVERSATION_MESSAGES // 2 - 1
     later = [
         *(
@@ -139,7 +139,7 @@ async def test_only_the_evidence_window_is_redacted(monkeypatch):
     _, redacted = await _evaluator_input(messages, _ENABLED)
 
     assert redacted_batches == [later]
-    # The evidence is the same as when the whole thread is redacted.
+    # 证据和整个证据一样会话已编辑。
     assert f"Visible conversation evidence:\n{goal.format_visible_conversation(redact_queued_messages(messages, _PII))}\n\n" in redacted
     assert "erin@example.com" not in redacted
 

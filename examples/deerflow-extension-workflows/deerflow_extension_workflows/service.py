@@ -48,7 +48,7 @@ def text(value, limit):
 
 
 def pending_input(messages):
-    # Any unanswered human-input artifact in this one-step conversation stops the script.
+    # 任何未解的人类输入产物在这个一步一步的对话停止脚本。
     return any(isinstance(m.get("artifact"), dict) and isinstance(m["artifact"].get("human_input"), dict) and m["artifact"]["human_input"].get("kind") == "human_input_request" for m in messages if m.get("type", m.get("role")) == "tool")
 
 
@@ -133,8 +133,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                     fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                     store = Store(path)
                     store.interrupt_unfinished()
-                # Include worker code and engine version in the conservative
-                # replay compatibility guard; upgrades never silently replay.
+                # 将工人代码和引擎版本纳入保守的回放相容
+                # 性后卫。升级后永远不会默不作声地回放。
                 from importlib.metadata import version
 
                 signature = hashlib.sha256()
@@ -177,8 +177,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 entry["suspending"] = entry["record"]["status"] != "cancelling"
                 entry["cancel"].set()
             workers = list(self.workers.values())
-        # Admissions waiting for launch_lock see unavailable; committed admissions
-        # held the lock through worker publication and are included above.
+        # 等待 launch_lock 的录取人数见不见。
+        # 承诺的录取通过工人出版物锁住锁，并列入上文。
         if self.admissions:
             await asyncio.gather(*list(self.admissions), return_exceptions=True)
         if workers:
@@ -204,8 +204,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
         return context.principal.user_id
 
     async def save(self, owner, record):
-        # SQLite commits survive cancellation of to_thread. Keep the lock and
-        # observe the new revision before propagating cancellation to cleanup.
+        # SQLite 承诺活生生取消 to_thread.
+        # 保持锁并观察新修订后再宣传取消以进行清理。
         task = asyncio.create_task(self.save_drained(owner, record))
         try:
             await asyncio.shield(task)
@@ -300,8 +300,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
             "logs": [],
             "result": None,
         }
-        # SQLite threads survive caller cancellation. Retain a service-owned task
-        # through commit AND supervisor publication, shielding only the caller's wait.
+        # SQLite 会话幸存的呼叫者取消。 通过承诺 AND
+        # 主管出版物保留服务自有的任务，只屏蔽了呼叫者的等待。
         admission = asyncio.create_task(self.admit(owner, record, context))
         self.admissions.add(admission)
         admission.add_done_callback(self.admission_finished)
@@ -322,7 +322,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
             self.owner(context)
             request_id, fingerprint = record["request_id"], record["fingerprint"]
             current = [e for e in self.entries.values() if e["owner"] == owner]
-            # Capacity admission happens before persist, but matching retries bypass it.
+            # 能力承认在持续之前就已经发生，但匹配的重复却绕过它。
             retry = await asyncio.to_thread(self.store.by_request, owner, request_id)
             if retry:
                 if retry["fingerprint"] != fingerprint:
@@ -384,8 +384,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
         return await asyncio.shield(task)
 
     async def apply_cancel(self, payload, context):
-        # Serialize against recovery publication. A recovered record cannot be
-        # published after a concurrent cancellation has committed.
+        # 对照回收出版物进行序列化，在同
+        # 时取消之后，无法公布回收记录。
         async with self.launch_lock:
             owner = self.owner(context)
             run_id = text(payload.get("run_id"), 64)
@@ -461,7 +461,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                     "approved_artifacts": references,
                     "artifact_instruction": "Read these exact versions using read_workflow_artifact (run_id, version, offset). Follow next_offset until null. Do not use source file paths.",
                 }
-            # Stable identity/input are recorded BEFORE thread creation or run admission.
+            # 稳定的身份/投入记录 BEFORE 会话创建或运行入院。
             thread_id = "workflow-" + identity([record["id"], step_id])[:32]
             message_id = "workflow-" + identity([record["id"], step_id, 1])[:32]
             input = {
@@ -483,7 +483,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                     return response
                 if row["status"] not in ("queued", "running"):
                     raise ValueError("Child outcome requires reconciliation")
-            # Revalidate after file IO; validation and reservation must not yield.
+            # 复出文件 IO;验证和保留不得屈服。
             if not existing:
                 if any(s["step_id"] == step_id for s in record["steps"] + record.get("checkpoints", []) + record.get("artifacts", [])):
                     raise ValueError("Step ID already used")
@@ -519,8 +519,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 if row["status"] == "queued":
                     row["status"] = "creating_thread"
                     await self.save(owner, record)
-                    # Never cancel these awaits just because a workflow cancel was requested.
-                    # Keep tracking the response so an admitted child cannot disappear.
+                    # 永远不要因为要求取消工作流程而取消这些等待。
+                    # 继续追踪反应以便被接纳的孩子不会消失
                     async with asyncio.timeout(self.config["admission_timeout_seconds"]):
                         await runs.create_thread(
                             assistant_id=payload["agentRef"],
@@ -567,9 +567,9 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 if run.status != "success":
                     row["status"] = "failed"
                     raise ValueError("Agent run did not succeed")
-                # Dynamic context keeps X on a hidden system reminder and moves
-                # the visible human input to X__user. Never anchor on the reminder
-                # or hidden memory; genuinely later human messages still conflict.
+                # 动态上下文将 X 保存在隐藏的系统提醒上，并将可
+                # 见的人类输入移动到 X__user 上。 永不锁
+                # 定提醒或隐藏记忆。 真正的后期人类信息仍然冲突。
                 marker = next(
                     (
                         i
@@ -595,15 +595,15 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 else:
                     output = content
                 encoded(output, AGENT_OUTPUT_BYTES)
-                # Evidence comes from the run's completed host assembly, never a
-                # fresh read of mutable configuration after the Agent finishes.
+                # 证据来自跑道完成的主机组装，在智能
+                # 体完成后，从未再有新读出可变配置。
                 async with asyncio.timeout(5):
                     proof = await runs.configuration_evidence(thread_id=thread_id, run_id=run.run_id)
                 if proof.get("run_id") != run.run_id or proof.get("thread_id") != thread_id or proof.get("source") != "host_assembly":
                     raise ValueError("Host configuration evidence does not match child run")
                 row["configuration_evidence"] = proof
                 row["configuration_version"] = proof["version"]
-                # Capture before any later turn can alter the thread checkpoint.
+                # 以后任何转弯前的捕捉可以改变会话检查点。
                 row.update(
                     status="completed",
                     output=copy.deepcopy(output),
@@ -612,8 +612,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 response["value"] = self.step_result(row)
         except TimeoutError:
             if row and row["run_id"] is not None:
-                # Admission is known. Final cleanup interrupts/observes the tracked
-                # run and escalates to reconciliation only if that cleanup fails.
+                # 录取是已知的。 最后清理会中断/观察跟踪
+                # 运行， 只有在清理失败时才会升级为和解。
                 row["status"] = "failed"
                 entry["fault"] = "Child observation timed out; interrupting tracked run"
             else:
@@ -681,7 +681,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
             await self.save(owner, record)
             workspace = await asyncio.to_thread(tempfile.TemporaryDirectory, prefix="deerflow-workflow-")
             directory = workspace.name
-            # -I excludes cwd/PYTHONPATH and the environment contains no host credentials.
+            # -我排除了cwd/ PYTHONPATH,环境没有宿主凭据。
             env = {"PATH": os.defpath, "LANG": "C.UTF-8"}
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
@@ -775,8 +775,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                         encoded(outcome["value"], 12000)
                         final_state.update(status="completed", result=outcome["value"])
                         break
-                    # Poll cancel/fault/worker exit while a response is pending. An idle worker can only progress
-                    # on a response, so keep waiting here instead of sending empty frames (turns).
+                    # 正在等待回复时， Poll 取消/ 错误/ 工人退出。 闲置的工人
+                    # 只能对响应进行进步， 所以请在这里等待， 而不是发送空框( 回合)。
                     if entry["tasks"]:
                         while True:
                             finished, _ = await asyncio.wait(
@@ -795,8 +795,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                     entry["tasks"].difference_update(finished)
                     await self.deliver_frame(entry, process, responses)
         except TimeoutError:
-            # Keep this outside asyncio.timeout: its own cancellation must first
-            # leave the context manager so it can be translated to TimeoutError.
+            # 保持这个外出 asyncio.timeout:它自己的取消必须先
+            # 离开上下文管理器，这样它才能被翻译为 TimeoutError.
             final_state.update(
                 status="failed",
                 error="Checkpoint wait deadline exceeded" if record["status"] in ("paused", "waiting_approval") else "Execution deadline exceeded",
@@ -821,7 +821,7 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
             self.processes.pop(record["id"], None)
             if workspace:
                 await asyncio.to_thread(workspace.cleanup)
-            # Admission tasks run to a bounded completion; no lost response on workflow cancel.
+            # 接收任务运行到一个限定的完成。 没有对工作流程的丢失响应取消。
             if entry["tasks"]:
                 await asyncio.gather(*entry["tasks"], return_exceptions=True)
             if entry.get("lease_lost"):
@@ -833,8 +833,8 @@ class Workflows(Cluster, Recovery, Lifecycle, Artifacts):
                 for row in record["steps"]:
                     if self.slot_releasable(row):
                         await asyncio.to_thread(self.store.release_slot, owner, record, row["step_id"])
-            # Child saves must not publish a terminal workflow and retire its
-            # lease before all fenced cleanup and reservation releases finish.
+            # 儿童储蓄不得发布终端工作流程，并在所
+            # 有栅栏清理和保留释放完成之前取消租赁。
             record.update(final_state)
             if any(s["status"] == "needs_reconciliation" for s in record["steps"]):
                 record.update(

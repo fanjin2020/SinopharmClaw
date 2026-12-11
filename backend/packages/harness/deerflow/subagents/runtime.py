@@ -143,16 +143,16 @@ class SubagentRuntime:
         async with self._lifecycle_lock:
             if not self._batch_started:
                 return
-            # Hide the submitter immediately, but keep this lifecycle operation
-            # alive until the owned worker has actually finished stopping.
+            # 立刻隐藏提交者，但保持这一生命周期操作
+            # 的活性，直到拥有的工人实际上完成停止。
             self._batch_started = False
             stop_task = asyncio.create_task(service.stop(), name="subagent-runtime-batch-stop")
             cancellation: asyncio.CancelledError | None = None
             while not stop_task.done():
                 try:
-                    # wait() neither forwards caller cancellation to the owned
-                    # task nor raises that task's exception. Inspect its outcome
-                    # below so a service failure cannot replace cancellation.
+                    # 等待 () 既未将呼叫器取消转发到自有
+                    # 任务， 也未提出该任务的例外。 请检
+                    # 查下面的结果， 服务失败无法替换取消。
                     await asyncio.wait({stop_task})
                 except asyncio.CancelledError as exc:
                     if cancellation is None:

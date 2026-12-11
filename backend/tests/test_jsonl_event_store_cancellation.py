@@ -35,8 +35,8 @@ class _PausedIO:
 
 
 async def _checkpoint():
-    # Let cancellation delivery and already-ready lock waiters run. I/O completion
-    # is controlled by Events, not by elapsed time or a fixed sleep budget.
+    # 让取消的交付和已经准备好的锁式服务员运行。 I/O
+    # 完成由事件控制，而不是在过期时间或固定的睡眠预算之前。
     await asyncio.sleep(0)
     await asyncio.sleep(0)
 

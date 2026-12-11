@@ -106,7 +106,7 @@ def test_corruption_recovery_touches_only_the_configured_index(tmp_path: Path) -
         adapter.close()
 
 
-# ── cross-instance freshness ─────────────────────────────────────────────────
+# 交际新鲜度
 
 
 def test_search_sees_facts_a_peer_instance_wrote(tmp_path: Path) -> None:
@@ -115,7 +115,7 @@ def test_search_sees_facts_a_peer_instance_wrote(tmp_path: Path) -> None:
     pod_a = _instance(storage_root, tmp_path / "index-a")
     pod_b = _instance(storage_root, tmp_path / "index-b")
     try:
-        assert pod_a.rebuild_index()["failed"] == 0  # startup warm-up on both Pods
+        assert pod_a.rebuild_index()["failed"] == 0  # 启动两个 Pods 的热身
         assert pod_b.rebuild_index()["failed"] == 0
 
         pod_a.upsert_fact(_fact("one", "alpha written on pod a"), user_id="alice", agent_name="agent-a")
@@ -158,7 +158,7 @@ def test_own_writes_do_not_rebuild_a_scope_this_instance_indexed(tmp_path: Path)
             assert _ids(pod.search_facts("alpha", scopes=[SCOPE])) == ["one"]
             pod.upsert_fact(_fact("two", "beta written here"), user_id="alice", agent_name="agent-a")
             assert _ids(pod.search_facts("beta", scopes=[SCOPE])) == ["two"]
-            # Summary updates and writes to another agent bump the shared user manifest too.
+            # 简讯更新后写给另一个用户智能体,
             summaries = create_empty_memory()
             summaries["user"]["workContext"]["summary"] = "works on deployments"
             assert pod.save(summaries, user_id="alice")
@@ -386,7 +386,7 @@ def _racing_pods(tmp_path: Path) -> tuple[FileMemoryStorage, _PausableAdapter, F
     assert pod_a.rebuild_index()["failed"] == 0
     summaries = create_empty_memory()
     summaries["user"]["workContext"]["summary"] = "peer summary refresh"
-    assert pod_b.save(summaries, user_id="alice")  # r+1 on the shared manifest: A's next search re-syncs
+    assert pod_b.save(summaries, user_id="alice")  # 共享运单上的r+1: A的下个搜索再同步
     return pod_a, adapter, pod_b, _ReadHold(pod_a)
 
 
@@ -402,14 +402,14 @@ def test_promotion_is_fenced_against_a_refresh_that_installs_in_between(tmp_path
     errors: list[BaseException] = []
     try:
         refresh = _run(lambda: pod_a.search_facts("alpha", scopes=[SCOPE]), errors)
-        assert hold.at_read.wait(10)  # refresh holds f1/f2 read at r+1, not yet installed
+        assert hold.at_read.wait(10)  # 更新持有 f1/f2 读取于 r+1, 尚未安装
 
         deletion = _run(lambda: pod_a.delete_fact("f2", user_id="alice", agent_name="agent-a"), errors)
-        assert adapter.removed.wait(10)  # r+2 committed, index row removed, promotion pending
+        assert adapter.removed.wait(10)  # r+2 承诺，删除索引行，待晋升
 
-        hold.allow_install.set()  # stale install resurrects f2 and records the r+1 signature
+        hold.allow_install.set()  # stale 安装复活 f2并记录 r+1 签名
         _join(refresh, errors)
-        adapter.allow_promote.set()  # the deletion must not stamp that index as r+2
+        adapter.allow_promote.set()  # 删除时不得将该索引印为 r+2
         _join(deletion, errors)
 
         assert pod_a.search_facts("beta", scopes=[SCOPE]) == []
@@ -432,13 +432,13 @@ def test_stale_refresh_installing_after_a_promotion_is_caught_by_the_next_search
     try:
         stale_refresh = _run(lambda: pod_a.search_facts("alpha", scopes=[SCOPE]), errors)
         assert hold.at_read.wait(10)
-        assert pod_a.rebuild_index([SCOPE])["failed"] == 0  # a second, unpaused refresh syncs the scope at r+1
+        assert pod_a.rebuild_index([SCOPE])["failed"] == 0  # 秒， 未被刷新的同步范围 r+1
 
         adapter.allow_promote.set()
-        pod_a.delete_fact("f2", user_id="alice", agent_name="agent-a")  # r+2: removes the row and promotes r+1 -> r+2
+        pod_a.delete_fact("f2", user_id="alice", agent_name="agent-a")  # r+2:去掉行并推广 r+1 - > r+2
         assert pod_a.search_facts("beta", scopes=[SCOPE]) == []
 
-        hold.allow_install.set()  # the stale install resurrects f2 under its own r+1 signature
+        hold.allow_install.set()  # 已安装的 stale 将恢复 f2, 并使用它自己的 r+1 签名
         _join(stale_refresh, errors)
 
         assert pod_a.search_facts("beta", scopes=[SCOPE]) == []
@@ -463,17 +463,17 @@ def test_rebuild_publication_stays_ordered_with_row_replacement(tmp_path: Path) 
     errors: list[BaseException] = []
     try:
         first = _run(lambda: pod_a.search_facts("alpha", scopes=[SCOPE]), errors)
-        assert hold.at_read.wait(10)  # R1 holds f1/f2 read at r+1
+        assert hold.at_read.wait(10)  # R1 持有 f1/f2, 读取为 r+1
 
         pod_b.delete_fact("f2", user_id="alice", agent_name="agent-a")  # r+2
 
         adapter.pause_after_next_install = True
         second = _run(lambda: pod_a.search_facts("alpha", scopes=[SCOPE]), errors)
-        assert adapter.installed.wait(10)  # R2 installed f1 at r+2, publication pending
+        assert adapter.installed.wait(10)  # R2 在r+2安装了f1,待出版
 
-        hold.allow_install.set()  # R1 proceeds: with install+publish serialized it waits for R2; unfixed, it installs f1/f2 and publishes r+1 now
+        hold.allow_install.set()  # R1 收益: 安装后+publish 序列化等待 R2; 未固定后， 安装 f1/f2 并发布 r+1 现在
         first.join(1.5)
-        adapter.allow_publish.set()  # R2 publishes r+2
+        adapter.allow_publish.set()  # R2 出版r+2
         _join(second, errors)
         _join(first, errors)
 
@@ -535,7 +535,7 @@ def test_manifest_read_failure_during_the_freshness_compare_serves_the_local_ind
         assert key not in pod_a._retrieval_dirty_scopes
 
         pod_b.upsert_fact(_fact("two", "beta written on pod b"), user_id="alice", agent_name="agent-a")
-        assert _ids(pod_a.search_facts("beta", scopes=[SCOPE])) == ["two"]  # the compare works again and re-syncs
+        assert _ids(pod_a.search_facts("beta", scopes=[SCOPE])) == ["two"]  # 比较作品，然后重新同步
     finally:
         pod_a.close()
         pod_b.close()
@@ -558,18 +558,18 @@ def test_stale_own_delta_replayed_over_a_newer_snapshot_forgets_the_scope(tmp_pa
     errors: list[BaseException] = []
     try:
         pod_a.apply_changes({"upserts": [_fact("f1", "alpha stays"), _fact("f2", "beta version one")]}, user_id="alice", agent_name="agent-a")
-        assert pod_a.rebuild_index()["failed"] == 0  # warmed at r
+        assert pod_a.rebuild_index()["failed"] == 0  # 热得像R一样
         stored = pod_a.get_fact("f2", user_id="alice", agent_name="agent-a")
         assert stored is not None
 
         adapter.pause_next_upsert = True
         patch_thread = _run(lambda: pod_a.upsert_fact({**stored, "content": "beta version two"}, user_id="alice", agent_name="agent-a", expected_fact_revision=stored["revision"]), errors)
-        assert adapter.at_upsert.wait(10)  # r+1 committed, user lock released, adapter upsert pending
+        assert adapter.at_upsert.wait(10)  # r+1 已执行， 用户锁定已发布， 适配器升空待决
 
-        pod_b.delete_fact("f2", user_id="alice", agent_name="agent-a")  # r+2 on the shared manifest
-        assert pod_a.search_facts("beta", scopes=[SCOPE]) == []  # A re-syncs without f2 and publishes r+2
+        pod_b.delete_fact("f2", user_id="alice", agent_name="agent-a")  # r+2 共享运单
+        assert pod_a.search_facts("beta", scopes=[SCOPE]) == []  # 重新同步， 不使用 f2 并发布 r+2
 
-        adapter.allow_upsert.set()  # the stale r+1 delta reinserts the deleted fact
+        adapter.allow_upsert.set()  # r+1三角洲重新插入已删除的事实
         _join(patch_thread, errors)
 
         assert pod_a.search_facts("beta", scopes=[SCOPE]) == []

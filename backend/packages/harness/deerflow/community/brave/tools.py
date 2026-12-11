@@ -26,9 +26,9 @@ logger = logging.getLogger(__name__)
 _BRAVE_WEB_ENDPOINT = "https://api.search.brave.com/res/v1/web/search"
 _BRAVE_IMAGES_ENDPOINT = "https://api.search.brave.com/res/v1/images/search"
 _DEFAULT_MAX_RESULTS = 5
-# Brave Search API caps the `count` parameter at 20 results per request.
+# 勇敢地搜索 API 将 `count` 参数封顶，每请求20个结果。
 _BRAVE_WEB_MAX_COUNT = 20
-# Brave Image Search supports larger batches than web search.
+# 勇敢的图像搜索支持比网页搜索更大的批次。
 _BRAVE_IMAGE_MAX_COUNT = 200
 _api_key_warned: set[str] = set()
 
@@ -250,9 +250,9 @@ def image_search_tool(query: str, max_results: int = 5) -> str:
         safe_thumb = _safe_public_url(raw_thumb)
         safe_source = _safe_public_url(raw_source)
 
-        # Surface a URL and remember which dict it came from, so the reported
-        # width/height describe the URL we actually return rather than a
-        # dropped one.
+        # 表面a URL 记住它来自哪个地方，
+        # 所以报告宽度/高度描述 URL
+        # 我们实际上返回而不是一个掉下来的。
         if safe_image:
             image_url, image_dims = safe_image, properties
         elif not _is_url_present(raw_image):

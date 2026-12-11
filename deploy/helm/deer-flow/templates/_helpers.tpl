@@ -1,5 +1,5 @@
 {{/*
-Common helpers for the DeerFlow chart.
+普通助行员为 DeerFlow 图。
 */}}
 
 {{- define "deer-flow.name" -}}
@@ -37,9 +37,9 @@ imagePullSecrets:
 {{- end }}
 {{- end -}}
 
-{{/* Fully-qualified image refs for the three DeerFlow images.
-     When `image.registry` is empty, omit the prefix so the ref is
-     `deer-flow-gateway:latest` (local-image mode, imagePullPolicy: Never). */}}
+{{/* 完全合格图像回放三 DeerFlow 相片。
+     当 `image.registry` 为空时，省略前缀，因此参考为 `deer-flow-gateway:latest`
+     (local-image模式， imagePullPolicy: Never). */}}
 {{- define "deer-flow.gatewayImage" -}}
 {{- if .Values.image.registry -}}{{- printf "%s/%s:%s" .Values.image.registry .Values.image.gatewayImage .Values.image.tag -}}
 {{- else -}}{{- printf "%s:%s" .Values.image.gatewayImage .Values.image.tag -}}{{- end -}}
@@ -59,33 +59,33 @@ imagePullSecrets:
 {{- printf "%s:%s" .Values.nginx.image.repository .Values.nginx.image.tag -}}
 {{- end -}}
 
-{{/* PVC name for the .deer-flow home directory. */}}
+{{/* PVC. 鹿流家目录名称。 */}}
 {{- define "deer-flow.homePVC" -}}
 {{- printf "%s-home" (include "deer-flow.fullname" .) -}}
 {{- end -}}
 
-{{/* Name of the Secret holding provider/channel keys. */}}
+{{/* 秘密控股提供者/通道密钥的名称。 */}}
 {{- define "deer-flow.providerSecret" -}}
 {{- if .Values.existingSecret -}}{{- .Values.existingSecret -}}
 {{- else -}}{{- printf "%s-provider" (include "deer-flow.fullname" .) -}}{{- end -}}
 {{- end -}}
 
-{{/* Name of the Secret holding the app secrets (BETTER_AUTH_SECRET,
+{{/* 秘密持有应用程序机密的名称 BETTER_AUTH_SECRET,
      DEER_FLOW_INTERNAL_AUTH_TOKEN, AUTH_JWT_SECRET, PROVISIONER_API_KEY,
      DEER_FLOW_CREDENTIALS_KEY).
-     `existingAppSecret` points every consumer (gateway, frontend,
-     provisioner) at a user-managed Secret instead and skips generating one;
-     it must carry PROVISIONER_API_KEY while the provisioner is enabled and
-     AUTH_JWT_SECRET for more than one gateway instance. */}}
+     `existingAppSecret` 将每个消费者网关，
+     前端，提供者)的分数放在用户管理的秘密上，并跳出生成的秘密;
+     一定要携带 PROVISIONER_API_KEY 提供方被启
+     用时， AUTH_JWT_SECRET 不止一个网关举个例子。 */}}
 {{- define "deer-flow.appSecret" -}}
 {{- if .Values.existingAppSecret -}}{{- .Values.existingAppSecret -}}
 {{- else -}}{{- printf "%s-app" (include "deer-flow.fullname" .) -}}{{- end -}}
 {{- end -}}
 
-{{/* "true" when more than one gateway instance shares the database. An explicit
-     boolean `gateway.multiInstance` wins -- set it before scaling with
-     `kubectl scale` or an HPA, which change the replica count without a Helm
-     upgrade -- otherwise it is derived from `gateway.replicas`. */}}
+{{/* 当一个以上网关实例共享数据库时,“ true ”胜出。一个明显的布尔
+     `gateway.multiInstance` -- -- 将其设定在以
+     `kubectl scale` 或 HPA 缩放之前，后者在不升级的情况下改变复制
+     数 Helm -- -- 否则它来自 `gateway.replicas`. */}}
 {{- define "deer-flow.gatewayMultiInstance" -}}
 {{- if kindIs "invalid" .Values.gateway.multiInstance -}}
 {{- gt (int .Values.gateway.replicas) 1 -}}
@@ -94,18 +94,18 @@ imagePullSecrets:
 {{- end -}}
 {{- end -}}
 
-{{/* PodDisruptionBudget minAvailable as Kubernetes accepts it: a positive
-     integer or a percentage string such as "50%". Takes a dict with `value`
-     (the raw values entry; unset falls back to 1) and `key` (the values path,
-     named in the error). `int` on "50%" is 0 -- a budget that protects
-     nothing -- so a YAML number renders as an integer, a digit string from
-     --set-string becomes that integer, a percentage is preserved quoted, and
-     0, "0%", more than 100% or anything else fails the render. Anything that
-     is not a plain Go number is normalized with toString before the string
-     branches: Helm 3.18.0 loads YAML numbers as json.Number, whose kind is
-     "string" but which regexMatch and friends reject at argument validation,
-     so the unoverridden default would otherwise fail every multi-replica
-     render on that release. */}}
+{{/* PodDisruptionBudget minAvailable 作为
+     Kubernetes 接受:正整数或百分比字符串如"50%". 取一个与
+     `value` 的字节(原始值条目。未设置回1)和 `key` (值路径，在
+     错误中命名). ) `int` 在"50%"上是0 -- -- 预算是保护
+     无物 -- -- 所以 YAML 数字是整数，数字字符串从中变成一个数字。
+     --set-string 成为整数， 引用百分比， 并且 0, “
+     0%”, 超过100% 或其它任何内容都无法完成渲染。 任何非普
+     通 Go 数字都会与 toString 字符串分支之前: Helm
+     3.1.8.0 载重 YAML 数字为 json.Number,
+     它的种类是"弦",但是什么 regexMatch 朋友否认真理,
+     所以，未被推翻的默认否则
+     会失败每一个多反演的释放。 */}}
 {{- define "deer-flow.pdbMinAvailable" -}}
 {{- $raw := .value -}}
 {{- if kindIs "invalid" $raw -}}{{- $raw = 1 -}}{{- end -}}
@@ -128,68 +128,68 @@ imagePullSecrets:
 {{- end -}}
 {{- end -}}
 
-{{/* Name of the postgres StatefulSet/Service. */}}
+{{/* 邮递品名称 StatefulSet /服务。 */}}
 {{- define "deer-flow.postgresFullname" -}}
 {{- printf "%s-postgres" (include "deer-flow.fullname" .) -}}
 {{- end -}}
 
-{{/* Name of the operator-managed postgres Secret, or empty when the chart owns
-     the credentials. This is the only place the precedence chain is encoded:
-     databaseUrlSecret, the gateway's DATABASE_URL, the StatefulSet's
-     POSTGRES_PASSWORD and postgres-secret.yaml's render gate all read it, so a
-     source added here cannot make them disagree.
+{{/* 操作员管理后文件夹密钥的名称， 当图表拥有
+     凭据时为空。 这是唯一编码优先链条的地方:
+     databaseUrlSecret,"网关" DATABASE_URL,"
+     StatefulSet " POSTGRES_PASSWORD 和"
+     postgres-secret.yaml "使出闸都读了，所以此处增加的出处不能让他们不同意。
 
-     `default` rather than `or`: `or` returns its last operand even when falsy,
-     so `existingSecret: false` (or `0`) would render the literal name
-     "false". Chaining `default` keeps the old if/else-if truthiness and yields
-     an empty string for any falsy value. */}}
+     `default` 而不是 `or`: `or` 即使有发病，
+     `existingSecret: false` (或 `0` )
+     也会使字形名称" false ". 链条 `default`
+     保持了旧的如果/else-if的真伪并产生出任何发病值的空弦。 */}}
 {{- define "deer-flow.databaseUserSecret" -}}
 {{- .Values.postgresql.external.existingSecret | default .Values.postgresql.existingSecret | default "" -}}
 {{- end -}}
 
-{{/* Name of the Secret holding DATABASE_URL (and, in bundled mode, the
-     postgres superuser password). Resolution order:
-       1. postgresql.external.existingSecret (user-managed, key=database-url)
-       2. postgresql.existingSecret          (user-managed, bundled image)
-       3. chart-managed secret `<release>-postgres`
-     Only #3 is created by this chart; #1/#2 must exist already. */}}
+{{/* 密控 DATABASE_URL 的名称(
+     以及捆绑模式中的后置密码)。 分辨率命令:
+       1. postgresql.external.existingSecret (用户管理， key=database-url) (中文(简体) ).
+       2. postgresql.existingSecret (用户管理，捆绑的图像)
+       3. 图表管理的秘密 `<release>-postgres`
+     仅此图表创建了 #3; #1/#2 已经存在。 */}}
 {{- define "deer-flow.databaseUrlSecret" -}}
 {{- include "deer-flow.databaseUserSecret" . | default (include "deer-flow.postgresFullname" .) -}}
 {{- end -}}
 
-{{/* Name of the redis StatefulSet/Service. */}}
+{{/* 复刻 StatefulSet /服务名称。 */}}
 {{- define "deer-flow.redisFullname" -}}
 {{- printf "%s-redis" (include "deer-flow.fullname" .) -}}
 {{- end -}}
 
-{{/* Name of the Secret holding the redis stream-bridge URL (key `redis-url`,
-     plus `redis-password` in bundled mode when a password is set). Resolution:
-       1. redis.external.existingSecret (user-managed, key=redis-url)
-       2. redis.existingSecret          (user-managed, bundled image)
-       3. chart-managed secret `<release>-redis`
-     Only #3 is created by this chart; #1/#2 must exist already. */}}
+{{/* 密件持有再分流-桥 URL (密件 `redis-url`,加上被
+     捆绑的密码时的 `redis-password` )名称。 分辨率:
+       1. redis.external.existingSecret (用户管理， key=redis-url) (中文(简体) ).
+       2. redis.existingSecret (用户管理，捆绑的图像)
+       3. 图表管理的秘密 `<release>-redis`
+     仅此图表创建了 #3; #1/#2 已经存在。 */}}
 {{- define "deer-flow.redisUrlSecret" -}}
 {{- include "deer-flow.redisUserSecret" . | default (include "deer-flow.redisFullname" .) -}}
 {{- end -}}
 
-{{/* Name of the operator-managed redis Secret, or empty when the chart owns the
-     credentials. Only the chart-managed Secret is created by this chart, and
-     only there is the AUTH password known at render time — a user-managed
-     Secret may or may not carry `redis-password`.
+{{/* 操作员管理的名称 rediscree, 或当图表拥有凭
+     据时为空。 只有图表管理的秘密由本图表创建， 只有
+     AUTH 密码在渲染时已知—— 一个用户管理的秘密可能携带
+     也可能携带或不携带 `redis-password`.
 
-     Same truthiness rule as databaseUserSecret: `default` (not `or`) so a
-     falsy `existingSecret` yields an empty string instead of the literal name
+     与 databaseUserSecret 相同的真理规则是: `default` (不是
+     `or` )所以一个发作 `existingSecret` 产生一个空字符串来代替字面名。
      "false". */}}
 {{- define "deer-flow.redisUserSecret" -}}
 {{- .Values.redis.external.existingSecret | default .Values.redis.existingSecret | default "" -}}
 {{- end -}}
 
-{{/* Args for the bundled redis container. With a user-managed Secret the
-     password is only knowable at runtime, so the container reads
-     `redis-password` from that Secret and enables AUTH only when the value is
-     nonempty. This keeps a `redis-url`-only Secret in no-auth mode instead of
-     failing to start, and keeps a stale `redis.auth.password` from winning over
-     the user-managed Secret (values.yaml documents it as ignored there). */}}
+{{/* 捆绑的再分解容器的参数。 密码只有用户管理的秘密运行时才能知道，
+     所以容器从该秘密中读取 `redis-password`, 并且只
+     有在值为非空时才能启用 AUTH。 这保留了 `redis-url`
+     -only ) 无自动模式的秘密而不是启动失败， 并且保持了
+     stale `redis.auth.password` 的胜利。
+     用户管理的秘密 values.yaml 将它记录为忽略。 */}}
 {{- define "deer-flow.redisServerArgs" -}}
 {{- if include "deer-flow.redisUserSecret" . -}}
 if [ -n "$REDIS_PASSWORD" ]; then exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"; fi; exec redis-server --appendonly yes
@@ -200,9 +200,9 @@ exec redis-server --appendonly yes
 {{- end -}}
 {{- end -}}
 
-{{/* Readiness/liveness command for the bundled redis container. Mirrors
-     redisServerArgs so the probes authenticate exactly when the server has a
-     password — otherwise a password-protected server reports itself unhealthy. */}}
+{{/* 捆绑的再分解容器的准备/活性命令。 Mirrors
+     redisServerArgs 所以当服务器有密码时，探测器就能够准确
+     认证——否则的话，一个受密码保护的服务器会报告自己是不健康的。 */}}
 {{- define "deer-flow.redisPingCommand" -}}
 {{- if include "deer-flow.redisUserSecret" . -}}
 if [ -n "$REDIS_PASSWORD" ]; then redis-cli --no-auth-warning -a "$REDIS_PASSWORD" ping; else redis-cli ping; fi
@@ -213,18 +213,18 @@ redis-cli ping
 {{- end -}}
 {{- end -}}
 
-{{/* Whether any redis stream-bridge backend is configured (bundled StatefulSet,
-     external URL, or a user-managed Secret). Drives the env injection in the
-     gateway deployment. */}}
+{{/* 是否配置了任何再分流-桥后端(被捆绑
+     StatefulSet,外部 URL,或用户管
+     理的秘密). 驱动网关部署中的嵌入式注入。 */}}
 {{- define "deer-flow.redisConfigured" -}}
 {{- or .Values.redis.enabled .Values.redis.external.redisUrl (include "deer-flow.redisUserSecret" .) -}}
 {{- end -}}
 
-{{/* SHA256 checksums of the ConfigMaps. Mount these as pod-template
-     annotations: ConfigMaps mounted via subPath do NOT receive live updates,
-     so a `helm upgrade` that only changes a ConfigMap would leave pods on stale
-     config. A checksum annotation makes any content change alter the pod spec,
-     which triggers a rolling restart. */}}
+{{/* SHA256 的检查和 ConfigMaps。 挂上这些作为
+     cock-template 注释的检查和 ConfigMaps: subPath
+     挂上， do NOT 接收实时更新， 因此， `helm upgrade`
+     只需更改 a ConfigMap 就可以在 stale 配置上留
+     下被子。 检查和符号的注释会改变 rob 的光谱， 从而触发滚动重启。 */}}
 {{- define "deer-flow.configChecksum" -}}
 {{- include (print $.Template.BasePath "/configmap-config.yaml") . | sha256sum -}}
 {{- end -}}
@@ -237,13 +237,13 @@ redis-cli ping
 {{- include (print $.Template.BasePath "/configmap-nginx.yaml") . | sha256sum -}}
 {{- end -}}
 
-{{/* Percent-encode a string for safe interpolation into a URL userinfo
-     (password) segment of a DSN. Sprig lacks urlqueryescape, and
-     regexReplaceAllLiteral treats `replacement` as a regex template so chars
-     like `[`, `]`, `?` break it - so we chain plain `replace` calls instead.
-     `%` is encoded first to avoid double-encoding the percent signs emitted
-     for the other characters. Covers the URL-special chars a managed-DB
-     password might contain (`@ : / # ? % [ ]` and space). */}}
+{{/* 将一个用于安全插值的字符串编码为 URL 用户info(密码)段的 DSN.
+     Sprig缺少urlqueryescape, regexReplaceAllLiteral
+     将 `replacement` 作为正则模板处理，其字符如
+     `[`, `]`, `?` 等——所以我们链条平原 `replace` 调用。
+     代码 `%` 首先是为了避免对其他字符的百分数信号进
+     行双编码。它覆盖了 URL - DB 密码可能包含
+     的特殊字符 `@: / #? % [ ]` 和空格。 */}}
 {{- define "deer-flow.urlEscape" -}}
 {{- $s := . -}}
 {{- $s = replace "%" "%25" $s -}}

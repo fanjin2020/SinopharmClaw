@@ -29,8 +29,8 @@ def screen(request):
     ],
 )
 def test_image_results_reject_idna_normalized_private_hosts(screen, url, normalized_host):
-    # Parse with the real client, without connecting, to pin the normalization
-    # that makes these spellings equivalent to the blocked ASCII hosts.
+    # 与真实客户端解析，不连接，将使得这些拼写
+    # 等同于被封 ASCII 主机的正常化定点。
     assert httpx.URL(url).host == normalized_host
     assert screen(url) == ""
 

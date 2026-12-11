@@ -47,13 +47,13 @@ async def test_worker_surfaces_stop_reason_from_loop_detection():
             assert runtime is not None, "LangGraph Runtime must be in configurable"
             captured_runtime[0] = runtime
 
-            # Drive the real middleware to a hard stop with repeated identical
-            # tool calls.  With hard_limit=3, the 3rd identical call fires the
-            # hard stop, triggering the runtime.context write.
+            # 将正中软件驱动到一个硬站，重复的同值工具调用。 使用
+            # hard_limit =3,由同值调用的第3个点火来点
+            # 火硬站，触发了 runtime.context 写出。
             tool_calls = [{"name": "bash", "args": {"command": "ls"}, "id": "c1", "type": "tool_call"}]
             for _ in range(2):
                 mw._apply({"messages": [AIMessage(content="", tool_calls=tool_calls)]}, runtime)
-            # 3rd call — hard stop fires here.
+            # 第三通电话——这里硬地停止起火。
             mw._apply({"messages": [AIMessage(content="", tool_calls=tool_calls)]}, runtime)
 
             yield {"messages": [AIMessage(content="Done.")]}
@@ -76,9 +76,9 @@ async def test_worker_surfaces_stop_reason_from_loop_detection():
         config={},
     )
 
-    # Prove runtime object identity: the DummyAgent captured the same Runtime
-    # object the worker reads from; if LangGraph's merge created a copy, the
-    # worker would see a different context dict and stop_reason would be None.
+    # 证明运行时物体身份: DummyAgent 俘获了工人读取的同
+    # 一种运行时物体。如果 LangGraph 合并创造了副本，工人就
+    # 会看到不同的上下文， stop_reason 将是 None.
     assert captured_runtime[0] is not None, "DummyAgent never captured runtime"
     runtime_ctx = captured_runtime[0].context
     assert isinstance(runtime_ctx, dict)
@@ -99,8 +99,8 @@ async def test_worker_surfaces_stop_reason_from_token_budget():
 
     run_manager = RunManager()
     record = await run_manager.create("thread-1")
-    # Use a moderate budget with hard_stop_threshold=0.0 so even
-    # modest usage triggers the hard stop immediately.
+    # 使用一个中度预算，以 hard_stop_threshold
+    # =0.0,所以即使使用中度，也立即触发了硬站。
     config = TokenBudgetConfig(
         enabled=True,
         max_tokens=1000,
@@ -118,7 +118,7 @@ async def test_worker_surfaces_stop_reason_from_token_budget():
             assert runtime is not None, "LangGraph Runtime must be in configurable"
             captured_runtime[0] = runtime
 
-            # Feed a single AIMessage with token usage that exceeds the budget.
+            # 以超过预算的象征性使用量为单一的 AIMessage 提供种子。
             msg = AIMessage(
                 id="msg-budget",
                 content="hello",
@@ -145,7 +145,7 @@ async def test_worker_surfaces_stop_reason_from_token_budget():
         graph_input={"messages": []},
         config={},
     )
-    # Prove runtime object identity (same rationale as the loop-detection test).
+    # 证明运行时对象身份(与循环-检测测试相同的理由).
     assert captured_runtime[0] is not None, "DummyAgent never captured runtime"
     runtime_ctx = captured_runtime[0].context
     assert isinstance(runtime_ctx, dict)
@@ -166,7 +166,7 @@ async def test_worker_surfaces_stop_reason_from_safety_finish_reason():
     from deerflow.agents.middlewares.safety_finish_reason_middleware import SafetyFinishReasonMiddleware
     from deerflow.agents.middlewares.safety_termination_detectors import SafetyTermination
 
-    # A detector that always fires, simulating any provider safety signal.
+    # 总是起火的探测器，模拟任何提供方安全信号。
     always_detector = MagicMock()
     always_detector.name = "test-always-fire"
     always_detector.detect.return_value = SafetyTermination(
@@ -185,7 +185,7 @@ async def test_worker_surfaces_stop_reason_from_safety_finish_reason():
             assert runtime is not None
             captured_runtime[0] = runtime
 
-            # Feed an AIMessage with tool_calls so the middleware triggers.
+            # 以 tool_calls 为AIMessage提供饲料，所以中间的软件触发。
             msg = AIMessage(
                 content="I can't do that.",
                 tool_calls=[{"name": "bash", "args": {}, "id": "c1", "type": "tool_call"}],
@@ -280,7 +280,7 @@ async def test_worker_surfaces_stop_reason_from_subagent_limit():
     real SubagentLimitMiddleware hits the total per-run cap."""
     from deerflow.agents.middlewares.subagent_limit_middleware import SubagentLimitMiddleware
 
-    # max_total=1: first delegation exhausts the cap.
+    # max_total =1:第一代表团将顶盖用完。
     mw = SubagentLimitMiddleware(max_concurrent=3, max_total=1)
     captured_runtime: list[Any] = [None]
 
@@ -293,7 +293,7 @@ async def test_worker_surfaces_stop_reason_from_subagent_limit():
             captured_runtime[0] = runtime
 
             run_id = runtime.context.get("run_id")
-            # Simulate one prior delegation so remaining_total = 0.
+            # 模拟先前的一个代表团 remaining_total =0.
             state: dict[str, Any] = {
                 "messages": [
                     AIMessage(

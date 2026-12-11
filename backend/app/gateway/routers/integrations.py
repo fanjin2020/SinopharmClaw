@@ -184,8 +184,8 @@ def _auth_probe_to_response(probe: LarkAuthProbe) -> LarkAuthProbeResponse:
 def _status_to_response(status: LarkIntegrationStatus, *, include_host_paths: bool = True) -> LarkIntegrationStatusResponse:
     cli = _cli_probe_to_response(status.cli)
     if not include_host_paths:
-        # Host filesystem paths (Gateway layout) are admin-only info; redact them
-        # for non-admin callers of the otherwise non-gated status/complete routes.
+        # 主机文件系统路径网关布局是只管理信息。为原本
+        # 非管理状态/完成路径的非管理者调用它们而编辑。
         cli = cli.model_copy(update={"path": None})
     return LarkIntegrationStatusResponse(
         installed=status.installed,

@@ -93,7 +93,7 @@ class LiveClient:
                     data = r.json()
                     choice = data["choices"][0]
                     message = choice["message"]
-                    # Only final text/tool calls; do not retain hidden reasoning.
+                    # 只使用最后文本/工具调用。不保留隐藏推理。
                     clean_message = {k: message[k] for k in ("role", "content", "tool_calls") if k in message}
                     metrics = {"seconds": time.monotonic() - start, "usage": data.get("usage", {}),
                                "finish_reason": choice.get("finish_reason"), "attempts": attempt + 1,

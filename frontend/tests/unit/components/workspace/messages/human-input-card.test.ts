@@ -122,8 +122,8 @@ describe("HumanInputCard", () => {
     expect(html).toContain("A-1");
     expect(html).toContain("Note");
     expect(html).toContain("Submit");
-    // Checkbox fields render as a single toggle row — the label must not be
-    // duplicated by an additional field label above the control.
+    // 复选框字段作为单切行渲染——标签不
+    // 得被控制上方的额外字段标签所复制。
     expect(html.split("DesignPriority").length - 1).toBe(1);
   });
 
@@ -143,7 +143,7 @@ describe("HumanInputCard", () => {
       },
     });
 
-    // Every visible label is linked to its control via htmlFor/id.
+    // 每个可见的标签通过 htmlFor /id与它的控制相接。
     const htmlForIds = [...html.matchAll(/<label[^>]*for="([^"]+)"/g)].map(
       (match) => match[1],
     );

@@ -264,8 +264,8 @@ def _constraint_keys(schema):
 def test_model_visible_parameters_carry_no_value_constraints():
     from deerflow.tools.scheduled_tasks import schedule_task
 
-    # Value rules come back as coded results (same codes as REST), never as a
-    # schema rejection the model cannot read.
+    # 价值规则作为编码结果(与 REST
+    # 相同)而回来，绝不是拒绝模型的图谋。
     assert _constraint_keys(schedule_task.tool_call_schema.model_json_schema()) == set()
 
 
@@ -290,7 +290,7 @@ async def test_update_and_resume_forward_only_allowlisted_fields():
     )
     capability.manage.reset_mock()
     await schedule_task.coroutine(runtime=_runtime(capability=capability), action="resume", task_id="task-1", max_runs=10)
-    # context_mode is a create-only field; it is never forwarded to resume/update.
+    # context_mode 是一个只创建的字段。它从不被转发到恢复/更新。
     capability.manage.assert_awaited_once_with(action="resume", request={"task_id": "task-1", "max_runs": 10})
 
 

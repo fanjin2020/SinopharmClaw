@@ -204,8 +204,8 @@ def test_ensure_sandbox_initialized_unwraps_overwrite_state() -> None:
 
     assert sandbox is provider.sandbox
     assert runtime.context["sandbox_id"] == "parent-sandbox"
-    # The reuse path must not take ownership: the wrapped state is left
-    # untouched, so after_agent still sees fork_restored and skips release.
+    # 复用路径不得取取所有权:被包裹的状态被未受去，所以
+    # after_agent 仍然看到 fork_restored 并跳出放出。
     assert isinstance(runtime.state["sandbox"], Overwrite)
 
 

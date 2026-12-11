@@ -17,7 +17,7 @@ def _default_route_authorization_config(monkeypatch):
     )
 
 
-# ── _is_public unit tests ─────────────────────────────────────────────────
+# * 单位测试____________________is_public__________
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,7 @@ def test_protected_paths(path: str):
     assert _is_public(path) is False
 
 
-# ── Trailing slash / normalization edge cases ─────────────────────────────
+# · 拖拉/正常化边缘案例
 
 
 @pytest.mark.parametrize(
@@ -98,7 +98,7 @@ def test_unknown_api_path_is_protected():
     assert _is_public("/api/v1/auth/new-endpoint") is False
 
 
-# ── Middleware integration tests ──────────────────────────────────────────
+# 中件集成测试
 
 
 def _make_app():
@@ -498,12 +498,12 @@ def test_internal_auth_owner_header_of_suspended_account_rejected(tmp_path):
             assert status_code == 401
             assert body["detail"]["code"] == "account_disabled"
 
-            # Unknown owner ids stay allowed: an account that does not exist
-            # in the users store cannot be suspended.
+            # 未知的拥有者 IDs 允许保留:
+            # 用户商店中不存在的账户不能被中止。
             status_code, body = await _dispatch("no-such-owner")
             assert status_code == 200
 
-            # Re-enabling restores the internal surface immediately.
+            # 重新启用后立即恢复内部访问入口。
             await repo.set_disabled(str(owner.id), False)
             status_code, body = await _dispatch(str(owner.id))
             assert status_code == 200
@@ -546,8 +546,8 @@ def test_internal_auth_owner_gate_skipped_in_auth_disabled_mode(monkeypatch):
         async def call_next(_request):
             return PlainTextResponse("route-reached")
 
-        # No engine / users store is configured on purpose: a lookup here
-        # would raise and 500 the request.
+        # 没有故意配置引擎/ 用户存储:
+        # 这里的查询会提出500个请求。
         response = await AuthMiddleware(None).dispatch(StarletteRequest(scope), call_next)
         assert response.status_code == 200
 
@@ -565,7 +565,7 @@ def test_protected_post_with_non_ascii_internal_auth_header_returns_401(client):
     assert res.status_code == 401
 
 
-# ── Method matrix: PUT/DELETE/PATCH also protected ────────────────────────
+# 方法矩阵 : PUT/DELETE/PATCH 也保护了 QQ
 
 
 def test_protected_put_no_cookie(client):
@@ -597,7 +597,7 @@ def test_delete_with_junk_cookie_rejected(client):
     assert res.status_code == 401
 
 
-# ── Fail-closed: unknown future endpoints ─────────────────────────────────
+# QQ 失败关闭:未知的未来终点QQ
 
 
 def test_unknown_endpoint_no_cookie_returns_401(client):

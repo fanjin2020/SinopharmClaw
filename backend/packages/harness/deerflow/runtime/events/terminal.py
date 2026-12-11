@@ -125,7 +125,7 @@ class _RecoveryRunLifecycleGuard(SessionAwareRunEventLifecycleGuard):
         return self._matches(await self.run_store.get(self.run_id, user_id=self.user_id))
 
     async def check_in_session(self, session) -> bool:
-        # Import lazily so memory/JSONL recovery does not load SQL persistence.
+        # 导入懒惰的内存/ JSONL 回收不会加载 SQL 持久性。
         from deerflow.persistence.run.sql import RunRepository
 
         if isinstance(self.run_store, RunRepository):
@@ -190,8 +190,8 @@ class RecoveryTerminalPublisher:
                 lifecycle_guard=guard,
             )
         except Exception:
-            # Cancellation is BaseException and must retain its independent
-            # propagation semantics after the one-shot target was consumed.
+            # 取消是 BaseException,必须
+            # 在一发目标被消耗后保留其独立的传播语义学。
             logger.warning(
                 "Unexpected recovery terminal confirmation failure for run %s; preserving the committed RunRow",
                 identity.run_id,

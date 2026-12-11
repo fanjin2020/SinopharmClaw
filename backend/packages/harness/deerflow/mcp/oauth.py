@@ -26,10 +26,10 @@ from deerflow.mcp.oauth_store import (
 
 logger = logging.getLogger(__name__)
 
-# Used when the token endpoint omits ``expires_in`` or returns a value the
-# manager cannot turn into a lifetime.
+# 当符号端点省略 ``expires_in``
+# 或返回一个值时使用，管理器不能变成一个寿命。
 _DEFAULT_TOKEN_LIFETIME_SECONDS = 3600
-# How often a still-valid token retries storing a rotation the store missed.
+# 仍然有效的符号重试存储一个旋转的商店错过了多久。
 _UNSAVED_ROTATION_RETRY_SECONDS = 5.0
 
 
@@ -46,8 +46,8 @@ class _RefreshTokenRejected(Exception):
 
     def __init__(self) -> None:
         super().__init__("invalid_grant")
-        # Set when this process fell back to the seed because it could not
-        # decrypt the chain a peer stored: a key mismatch, not a lapsed grant.
+        # 设定此进程返回种子时， 因为它无法解密链条的
+        # 对等端存储: 密钥不匹配， 不是过期的授与。
         self.stored_chain_unreadable = False
 
 
@@ -83,17 +83,17 @@ class _OAuthState:
 
     config: McpOAuthConfig
     token: _OAuthToken | None = None
-    # Sync tool wrappers and the Gateway can refresh from different loops.
+    # 同步工具包装和网关可以从不同的回路刷新。
     lock: threading.Lock = field(default_factory=threading.Lock)
-    # Shared-store row and token-chain identity; only the refresh_token grant
-    # has a rotating credential worth sharing across processes.
+    # 共用储存行和象征性链身份。只有
+    # refresh_token 赠款具有跨进程轮流的证书价值。
     store_key: McpOAuthTokenKey | None = None
     fingerprint: str | None = None
     request_fingerprint: str | None = None
-    # Set when this process's latest refresh could not be stored: the row
-    # version it refreshed from. Peers still see the consumed refresh token,
-    # so the live one in ``config`` is written back before anything older is
-    # adopted or refreshed with.
+    # 设定此进程的最新刷新无法存储时: 它从
+    # 中刷新的行版本。 同行仍然看到被消耗
+    # 的刷新符， 因此在采用或刷新旧符之前，
+    # 将活符 ``config`` 写回。
     unsaved_base_version: int | None = None
     unsaved_retry_at: float = 0.0
 
@@ -108,22 +108,22 @@ class OAuthTokenManager:
         owner_user_id: str | None = None,
         token_store: McpOAuthTokenStore | None = None,
     ):
-        # Refresh-token rotation belongs to runtime state, not the parsed config
-        # used by cache/snapshot validation or custom interceptor builders.
-        # A plain threading.Lock, not asyncio.Lock: the embedded/TUI sync tool-call
+        # 刷新-托肯旋转属于运行时状态，而不是缓存/snapshot
+        # 验证或自定义截取器构建器所使用的解析配置。
+        # 平原 threading.Lock,不是 asyncio.Lock:嵌入式/ TUI 同步工具调用
         # path (DeerFlowClient.stream() -> LangGraph ToolNode._func -> a
         # ThreadPoolExecutor -> deerflow.tools.sync.make_sync_tool_wrapper's
-        # per-call asyncio.run()) invokes get_authorization_header from a fresh
-        # event loop on a fresh OS thread for every concurrent tool call. An
-        # asyncio.Lock binds to whichever loop first contends on it; a second
-        # caller's release/wake-up crossing loops without call_soon_threadsafe
-        # either deadlocks silently or raises "bound to a different event loop".
-        # threading.Lock has no loop affinity, so it is safe to share across
-        # however many event loops/threads call into the same server's lock.
+        # 电话 asyncio.run() 援引 get_authorization_header
+        # 从新事件循环中 OS 线程用于每个并行工具
+        # 调用。一个 asyncio.Lock 绑定在其中任何第一个环线上。第
+        # 二个呼叫者释放/醒来时的过道没有 call_soon_threadsafe
+        # 要么沉默地陷入僵局，要么提出“被束缚到不同的事件循环”。
+        # threading.Lock 没有环相近性，所以可以安全
+        # 地分享，无论许多事件环相/线程呼叫到同一个服务器的锁上。
         #
-        # ``owner_user_id`` marks a personal connection's manager; ``token_store``
-        # overrides the host-installed store (``oauth_store``) for refresh_token
-        # connections, which then survive restarts and are shared by replicas.
+        # ``owner_user_id`` 标记了个人连接的管理员。
+        # ``token_store`` 将主机安装的商店 ``oauth_store`` 覆盖到
+        # refresh_token 连接，然后在重启后幸存下来，被复制品所共享。
         self._token_store = token_store
         self._states = {name: self._new_state(name, oauth, owner_user_id) for name, oauth in oauth_by_server.items()}
 
@@ -178,32 +178,32 @@ class OAuthTokenManager:
             return self._authorization_value(token, server_name)
 
         lock = state.lock
-        # Acquire the OS-level lock off-thread so a blocking wait never blocks this
-        # event loop, then release it synchronously (release() never blocks). This
-        # keeps the de-duplication behavior of the old `async with lock:` (only one
-        # concurrent caller per server actually fetches a token) while remaining
-        # safe when callers are on different event loops/threads.
+        # 获取 OS - 关上锁， 所以屏蔽等待不会阻断此事件
+        # 循环， 然后同步释放( 释放( ) )。 这样会保持旧
+        # 的 `async with lock:` 的去重复行
+        # 为( 每个服务器只有一位同时呼叫者实际获取一个令牌),
+        # 而当呼叫者在不同的事件循环/ 线程上时则保持安全。
         #
-        # The acquisition itself runs as an explicit Task, shielded from this
-        # coroutine's own cancellation. A bare `await asyncio.to_thread(lock.acquire)`
-        # cannot be safely cancelled: once the executor thread has started running
-        # lock.acquire(), Python has no way to stop it, so a cancellation delivered
-        # at that await would still let the thread go on to acquire the lock later
-        # (whenever the current holder releases it) with this coroutine already
-        # gone and nobody left to call release() -- the lock would stay locked
-        # forever and every later call for this server would block permanently at
-        # this same line. Shielding the acquisition task means a cancelled caller
-        # can instead wait for that (unstoppable) acquisition to actually land and
-        # release the lock immediately, rather than leaking ownership of it.
+        # 收购本身是一个明确的任务，不受这道克罗提纳自己取消的阻碍。
+        # 裸 `await asyncio.to_thread(lock.acquire)`
+        # 无法安全取消:一旦执行者会话
+        # 开始运行 lock.acquire (), Python
+        # 无法阻止它，那么在等待时交付的取消仍然让会话继续获得锁。
+        # (当当前持有者释放它时),只要这个管管管已经
+        # 消失，没有人可以呼叫解锁()——锁将永远被锁
+        # 住，而以后每一次为这个服务器发出的呼叫都会永久
+        # 地阻断在同一行。屏蔽收购任务意味着一个被取消
+        # 的呼叫者可以等待(不可阻止)获取到实际着陆,
+        # 立即释放锁，而不是泄露其所有权。
         acquire_task = asyncio.create_task(asyncio.to_thread(lock.acquire), name=f"oauth-lock-acquire:{server_name}")
         try:
             await asyncio.shield(acquire_task)
         except asyncio.CancelledError:
-            # Keep waiting -- shielded on every retry -- until the acquisition
-            # actually finishes, even if this coroutine is cancelled again while
-            # cleaning up: the underlying thread cannot be interrupted, so this is
-            # the only way to learn when the lock becomes ours and release it
-            # right away instead of leaving it locked forever.
+            # 继续等待-- 屏蔽在每次重试上-- 直
+            # 到收购实际上完成， 即使这道接合曲在清
+            # 理时再次被取消: 基础会话不能被打断，
+            # 所以这是唯一可以学习的方法当锁变成我
+            # 们的，并立即释放它而不是永远将其锁住。
             while not acquire_task.done():
                 try:
                     await asyncio.shield(acquire_task)
@@ -253,23 +253,23 @@ class OAuthTokenManager:
         """
         key, fingerprint, request_fingerprint, oauth = state.store_key, state.fingerprint, state.request_fingerprint, state.config
         assert key is not None and fingerprint is not None and request_fingerprint is not None
-        # A waiter must outlast a live holder, which may renew its lease for
-        # up to REFRESH_MAX_SECONDS; a dead holder's lease expires sooner.
+        # 服务员必须超过现场服务员，现场服务员可以延长其租约，最多可达
+        # REFRESH_MAX_SECONDS;死亡服务员的租约提前到期。
         deadline = time.monotonic() + oauth_store.REFRESH_MAX_SECONDS + oauth_store.REFRESH_LEASE_SECONDS
         while True:
             version, stored, unreadable = await asyncio.to_thread(store.load, key, fingerprint=fingerprint, request_fingerprint=request_fingerprint)
             if state.unsaved_base_version is not None and version != state.unsaved_base_version:
-                # A peer stored a newer chain after this process's rotation.
+                # 同行在此进程旋转后存储了更新的链条。
                 state.unsaved_base_version = None
             if state.unsaved_base_version is not None:
-                # The row still holds the refresh token this process consumed;
-                # store the live one first, then continue from the row.
+                # 排行仍然持有这个过程所消耗的新鲜的代号;
+                # 存储活的先，然后从行中继续。
                 if await self._store_unsaved_rotation(state, store, version):
                     continue
             else:
                 if stored is not None:
-                    # The row continues this chain; without one (or under another
-                    # fingerprint) the configured seed is the refresh token.
+                    # 行延续了这个链条。没有一条(或另一条
+                    # 指印下)所配置的种子就是刷新的符号。
                     oauth.refresh_token = stored.refresh_token
                     if stored.access_token and stored.expires_at is not None:
                         token = _OAuthToken(access_token=stored.access_token, token_type=stored.token_type or oauth.default_token_type, expires_at=stored.expires_at)
@@ -282,7 +282,7 @@ class OAuthTokenManager:
                 raise McpOAuthTokenStoreUnavailable(f"Timed out waiting for another DeerFlow process to refresh the OAuth token for MCP server '{server_name}'")
             await asyncio.sleep(oauth_store.REFRESH_POLL_SECONDS)
 
-        # A claim on a missing row inserts it at version 0.
+        # 缺行的索赔在0版被插入。
         base_version = 0 if version is None else version
         used_refresh_token = oauth.refresh_token
         renewal = asyncio.create_task(self._renew_lease(store, key, lease_owner, server_name), name=f"oauth-lease-renewal:{server_name}")
@@ -290,8 +290,8 @@ class OAuthTokenManager:
             async with asyncio.timeout(oauth_store.REFRESH_MAX_SECONDS):
                 fresh = await self._fetch_token(oauth)
         except asyncio.CancelledError:
-            # A cancelled caller cannot await the release; hand it to a worker
-            # rather than make every peer wait out the lease.
+            # 被取消的电话商不能等待释放。把它交给工
+            # 人，而不是让每个同伴都等待租约的签发。
             asyncio.get_running_loop().run_in_executor(None, self._release_quietly, store, key, lease_owner)
             raise
         except Exception as exc:
@@ -318,15 +318,15 @@ class OAuthTokenManager:
                 rotated=oauth.refresh_token != used_refresh_token,
             )
         except McpOAuthTokenStoreUnavailable:
-            # Logged by the store. Free the claim so the pending rotation (or a
-            # peer) need not wait out the lease once the database answers again.
+            # 由商店登录。 解禁此请求， 以便待决的旋转(
+            # 或对等) 不需要等待租借， 一旦数据库再次回复。
             saved = False
             await asyncio.to_thread(self._release_quietly, store, key, lease_owner)
         if saved:
             state.unsaved_base_version = None
         else:
-            # The token is valid for this process, but peers still read the
-            # refresh token it consumed: keep the new one pending.
+            # 符号对这个过程有效， 但同行仍然读取它
+            # 所消耗的刷新符号: 保留新的符号待处理。
             state.unsaved_base_version = base_version
             state.unsaved_retry_at = time.monotonic() + _UNSAVED_ROTATION_RETRY_SECONDS
             logger.warning("The new OAuth token for MCP server '%s' could not be stored; this process keeps it and retries storing it before other processes refresh again", server_name)
@@ -380,7 +380,7 @@ class OAuthTokenManager:
                 return
             await self._store_unsaved_rotation(state, store, version)
         except McpOAuthTokenStoreUnavailable:
-            pass  # Logged by the store.
+            pass  # 记录在商店。
 
     async def _renew_lease(self, store: McpOAuthTokenStore, key: McpOAuthTokenKey, lease_owner: str, server_name: str) -> None:
         """Keep the claim's lease alive while its token request runs (cancelled when it ends)."""
@@ -389,7 +389,7 @@ class OAuthTokenManager:
             try:
                 renewed = await asyncio.to_thread(store.renew, key, lease_owner)
             except McpOAuthTokenStoreUnavailable:
-                continue  # Logged by the store; the next tick retries.
+                continue  # 登录在商店。 下一次勾选重试。
             if not renewed:
                 logger.warning("The refresh lease for MCP server '%s' expired while its token request was running; another process may refresh too", server_name)
                 return
@@ -399,7 +399,7 @@ class OAuthTokenManager:
         try:
             store.release(key, lease_owner)
         except McpOAuthTokenStoreUnavailable:
-            pass  # Logged by the store; the lease expires on its own.
+            pass  # 由商店登录。租赁期自行到期。
 
     @staticmethod
     def _authorization_value(token: _OAuthToken, server_name: str) -> str:
@@ -426,8 +426,8 @@ class OAuthTokenManager:
         value = f"{token.token_type} {token.access_token}"
         reason = illegal_header_value_reason(value)
         if reason is not None:
-            # Names the server and the reason, never the token: this message
-            # travels to the model on the interceptor path.
+            # 命名服务器和原因，从不表示:此
+            # 消息会前往截取器路径上的模型。
             raise ValueError(f"OAuth token for MCP server '{server_name}' cannot be sent as an HTTP header value: the Authorization value {reason}. Check what the token endpoint returned for this server.")
         return value
 
@@ -439,11 +439,11 @@ class OAuthTokenManager:
     async def _fetch_token(self, oauth: McpOAuthConfig) -> _OAuthToken:
         import httpx  # pyright: ignore[reportMissingImports]
 
-        # extra_token_params is spread first so the reserved fields below
-        # (grant_type, scope, audience, client_id, ...) cannot be silently
-        # overridden by an operator-supplied key — otherwise the branch logic
-        # below (which keys off oauth.grant_type) and the value actually sent
-        # to the token endpoint would disagree.
+        # extra_token_params 先被分散，所以下
+        # 面的预留字段 grant_type,范围，受众，
+        # client_id,.)不能被一个操作员提供的密钥默默地所压
+        # 倒——否则下面的分支逻辑(它关闭了 oauth.grant_type
+        # ),以及实际发送到符号端点的值会有分歧。
         data: dict[str, str] = dict(oauth.extra_token_params)
         data["grant_type"] = oauth.grant_type
 
@@ -482,12 +482,12 @@ class OAuthTokenManager:
         if not access_token:
             raise ValueError(f"OAuth token response missing '{oauth.token_field}'")
 
-        # Persist a rotated refresh_token so subsequent refreshes use the latest
-        # value. This updates our private runtime copy only — neither the parsed
-        # extensions config nor extensions_config.json; the shared token store,
-        # when installed, receives it from ``_refresh_shared``. Providers that rotate
-        # refresh tokens (Auth0, Okta, Google, etc.) return a new refresh_token on
-        # each refresh; discarding it makes the next refresh fail with invalid_grant.
+        # 坚持旋转 refresh_token, 因此后续刷新使用最新的值。 这只更
+        # 新了我们的私人运行时复制件 — 既不是解析的扩展配置， 也不是
+        # extensions_config.json; 共享的代币店安装后， 接收自
+        # ``_refresh_shared``。 提供方， 即旋转刷新代币( Auth0,
+        # Okta, Google等) 返回一个新的 refresh_token。
+        # 每一次刷新。 丢弃它， 下一次刷新会以 invalid_grant 失败。
         if oauth.grant_type == "refresh_token":
             rotated = payload.get("refresh_token")
             if isinstance(rotated, str) and rotated:
@@ -499,17 +499,17 @@ class OAuthTokenManager:
         try:
             expires_in = int(expires_in_raw)
         except (TypeError, ValueError, OverflowError):
-            # ``OverflowError``: ``json.loads`` accepts ``Infinity``/``NaN``, and
-            # ``int()`` rejects a non-finite float. Treat it like any other
-            # unusable value instead of failing the whole token fetch.
+            # ``OverflowError``: ``json.loads`` 接受
+            # ``Infinity`` / ``NaN``, 和 ``int()``
+            # 拒绝非无限浮标。 把它当作其他任何不可使用值， 而不是整个取出令牌失败。
             expires_in = _DEFAULT_TOKEN_LIFETIME_SECONDS
         now = datetime.now(UTC)
         try:
             expires_at = now + timedelta(seconds=max(expires_in, 1))
         except OverflowError:
-            # Either timedelta construction or datetime addition can overflow.
-            # Let the arithmetic enforce its exact range, avoiding a rounded
-            # total_seconds() ceiling, and use the same instant for fallback.
+            # 无论是时间delta建造还是日期加长，都可以溢出。
+            # 让算术执行精确的射程，避免一个四舍五入
+            # total_seconds ()的天花板，并用同分瞬间来为回退。
             expires_at = now + timedelta(seconds=_DEFAULT_TOKEN_LIFETIME_SECONDS)
         return _OAuthToken(access_token=access_token, token_type=token_type, expires_at=expires_at)
 
@@ -524,9 +524,9 @@ def build_oauth_tool_interceptor(
     if not token_manager.has_oauth_servers():
         return None
 
-    # The servers' static header spellings, so the injected token replaces a
-    # static header spelled 'authorization' at the adapter's case-sensitive
-    # connection merge instead of riding alongside it (see ``mcp/headers.py``).
+    # 服务器的静态头拼写，因此被注入的符号取代了在适配器
+    # 的大小写敏感连接上拼出"授权"的静态头被拼出，而不是
+    # 并骑(参见 ``mcp/headers.py``.
     spellings_by_server = {server_name: header_spellings(server_config.headers) for server_name, server_config in extensions_config.get_enabled_mcp_servers().items()}
 
     async def oauth_interceptor(request: Any, handler: Any) -> Any:

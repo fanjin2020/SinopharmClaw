@@ -108,8 +108,8 @@ async def test_unsafe_filename_is_reported_as_skipped(tmp_path: Path, monkeypatc
         config=SimpleNamespace(),
     )
 
-    # A mixed batch still succeeds because a file was stored; the dropped name
-    # is visible in skipped_files instead of disappearing.
+    # 混合批次仍然成功，因为一个文件被存储。所丢的名
+    # 字可见于 skipped_files 而未消失。
     assert result.success is True
     assert [item.filename for item in result.files] == ["ok.txt"]
     assert result.skipped_files == ["bad\x00name.txt"]
@@ -167,7 +167,7 @@ async def test_unnamed_part_is_reported_as_skipped(tmp_path: Path, monkeypatch: 
     "filename", [".upload-notes.part", r"folder\.upload-notes.part", r"C:\users\.upload-notes.part", ".upload-notes.part.", ".upload-notes.part ", r"folder\.upload-notes.part. ", ".UPLOAD-NOTES.PART", r"folder\.Upload-NoTeS.Part ."]
 )
 async def test_reserved_name_rejects_batch_without_blocking_or_writing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, filename: str) -> None:
-    # Emulate Linux parsing of the multipart name while keeping disk paths native.
+    # 模拟 Linux 在保留磁盘路径原生性的同时解析多段名称。
     monkeypatch.setattr(uploads, "Path", lambda value: PurePosixPath(value) if value == filename else Path(value))
     _reset_paths(tmp_path, monkeypatch)
     uploads_dir = await _thread_uploads_dir("t-reserved")

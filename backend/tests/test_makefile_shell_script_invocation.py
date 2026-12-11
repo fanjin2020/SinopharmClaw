@@ -30,7 +30,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MAKEFILE = REPO_ROOT / "Makefile"
 
-# A recipe line is a tab-indented command, optionally silenced with "@".
+# 食谱行是分页缩进的命令，可选地用"@"来沉默。
 _RECIPE_SHELL_SCRIPT = re.compile(r"^\t@?(?P<command>.*\./scripts/[\w.-]+\.sh.*)$")
 
 
@@ -68,11 +68,11 @@ def test_posix_run_shell_script_names_an_interpreter() -> None:
 
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 
-# Any reference to a shell script, however the path is spelled: "./scripts/x.sh",
-# "$REPO_ROOT/scripts/x.sh", "$SCRIPT_DIR/x.sh".
+# 任何提及外壳脚本之处，但路径被拼写为: "./scripts/x.sh", "
+# $REPO_ROOT/ 标注/x.sh", "$SCRIPT_DIR/x.sh".
 _SCRIPT_REFERENCE = re.compile(r"\S*[\w.-]+\.sh\b")
 
-# A script name inside a usage string or hint is prose, not an invocation.
+# 使用字符串或提示中的脚本名称是道词，而不是引用。
 _MESSAGE_COMMAND = re.compile(r"\b(echo|printf|cat)\b")
 _SERVE_MODE_FLAG = re.compile(r"--(?:dev|prod|daemon)\b")
 
@@ -109,11 +109,11 @@ def _sibling_script_invocations() -> list[tuple[str, int, str]]:
             for match in _SCRIPT_REFERENCE.finditer(line):
                 reference = match.group(0)
                 before = line[: match.start()]
-                if "://" in reference:  # a download URL, not a local script
+                if "://" in reference:  # 下载 URL,而不是本地脚本
                     continue
-                if reference.endswith(script.name):  # usage string / log prefix
+                if reference.endswith(script.name):  # 使用字符串/日志前缀
                     continue
-                if _MESSAGE_COMMAND.search(before):  # a hint printed to the user
+                if _MESSAGE_COMMAND.search(before):  # 向用户打印的提示
                     continue
                 if not re.search(r"\bbash\s+$", before):
                     found.append((script.name, number, line))

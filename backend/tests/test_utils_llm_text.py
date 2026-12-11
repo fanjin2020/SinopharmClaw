@@ -40,7 +40,7 @@ def test_strip_think_blocks_removes_complete_block() -> None:
 
 
 def test_strip_think_blocks_removes_multiline_block() -> None:
-    # DOTALL: the block spans newlines and surrounding whitespace is stripped.
+    # DOTALL:块跨出新线而周围的白地被剥去。
     text = "answer\n<think>\nmulti\nline\n</think>\n"
     assert strip_think_blocks(text) == "answer"
 
@@ -54,8 +54,8 @@ def test_strip_think_blocks_handles_open_tag_attributes() -> None:
 
 
 def test_strip_think_blocks_removes_multiple_blocks_non_greedy() -> None:
-    # Non-greedy matching removes each block independently, not everything
-    # between the first open and the last close.
+    # 非光线匹配可以独立地去除每个块，而不是
+    # 从第一个开口到最后一个关闭之间的所有。
     assert strip_think_blocks("a<think>1</think>b<think>2</think>c") == "abc"
 
 
@@ -68,8 +68,8 @@ def test_strip_think_blocks_passes_plain_text_through() -> None:
 
 
 def test_strip_think_blocks_truncates_unclosed_by_default() -> None:
-    # A dangling open tag means the model was truncated mid-thought; drop the
-    # rest of the text so downstream JSON parsers do not choke on it.
+    # 一个被打出开口的标签表示模型被中思所截断。将其余
+    # 文本放下，这样下游 JSON 解析器不会被它窒息。
     assert strip_think_blocks("visible answer <think>partial reasoning") == "visible answer"
 
 
@@ -142,7 +142,7 @@ def test_strip_markdown_code_fence_ignores_inline_backticks() -> None:
 
 
 def test_strip_markdown_code_fence_leaves_lone_fence_line_unchanged() -> None:
-    # Fewer than three lines cannot be an opening + body + closing fence.
+    # 不到三行不能成为开口+正体+收尾栅栏。
     assert strip_markdown_code_fence("```json") == "```json"
 
 
@@ -156,7 +156,7 @@ def test_strip_markdown_code_fence_leaves_unterminated_fence_unchanged() -> None
 
 
 def test_extract_response_text_passes_string_through_verbatim() -> None:
-    # No stripping: the raw string content is returned unchanged.
+    # 无剥离:原始字符串内容未变回。
     assert extract_response_text("  hi  ") == "  hi  "
 
 

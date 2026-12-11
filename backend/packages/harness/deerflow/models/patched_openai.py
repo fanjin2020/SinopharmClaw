@@ -57,11 +57,11 @@ class PatchedChatOpenAI(ChatOpenAI):
         ``additional_kwargs["tool_calls"]`` by LangChain but dropped during
         serialisation.
         """
-        # Capture the original LangChain messages *before* conversion so we can
-        # access fields that the serialiser might drop.
+        # 获取原始 LangChain 信件 * 在 *
+        # 转换前， 这样我们就可以访问序列器可能掉入的字段。
         original_messages = self._convert_input(input_).to_messages()
 
-        # Obtain the base payload from the parent implementation.
+        # 从母执行中获得基础请求数据。
         payload = super()._get_request_payload(input_, stop=stop, **kwargs)
 
         restore_assistant_payloads(payload.get("messages", []), original_messages, _restore_tool_call_signatures)
@@ -88,7 +88,7 @@ def _restore_tool_call_signatures(payload_msg: dict, orig_msg: AIMessage) -> Non
     if not raw_tool_calls or not payload_tool_calls:
         return
 
-    # Build an id → raw_tc lookup for efficient matching.
+    # 构建 id ~ raw_tc 搜索以高效匹配。
     raw_by_id: dict[str, dict] = {}
     for raw_tc in raw_tool_calls:
         tc_id = raw_tc.get("id")
@@ -96,7 +96,7 @@ def _restore_tool_call_signatures(payload_msg: dict, orig_msg: AIMessage) -> Non
             raw_by_id[tc_id] = raw_tc
 
     for idx, payload_tc in enumerate(payload_tool_calls):
-        # Try matching by id first, then fall back to positional.
+        # 先尝试用 id 匹配，然后返回位置。
         raw_tc = raw_by_id.get(payload_tc.get("id", ""))
         if raw_tc is None and idx < len(raw_tool_calls):
             raw_tc = raw_tool_calls[idx]
@@ -104,7 +104,7 @@ def _restore_tool_call_signatures(payload_msg: dict, orig_msg: AIMessage) -> Non
         if raw_tc is None:
             continue
 
-        # The gateway may use either snake_case or camelCase.
+        # 电话网关可用其中之一 snake_case 或减减 camelCase.
         sig = raw_tc.get("thought_signature") or raw_tc.get("thoughtSignature")
         if sig:
             payload_tc["thought_signature"] = sig

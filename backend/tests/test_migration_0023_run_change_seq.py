@@ -20,7 +20,7 @@ PREVIOUS = "0022_scheduled_occurrence_seq"
 async def test_changed_run_revision_is_in_single_head_chain():
     script = ScriptDirectory(str(_MIGRATIONS_DIR))
     assert len(script.get_heads()) == 1
-    # Later migrations may advance the head without removing this revision.
+    # 后来的迁移可能会在不移除此修订的情况下推进头部。
     assert REVISION in {revision.revision for revision in script.walk_revisions()}
     assert script.get_revision(REVISION).down_revision == PREVIOUS
 
@@ -49,8 +49,8 @@ async def test_upgrade_exposes_legacy_runs_and_allocates_new_positions(tmp_path)
         async with engine.connect() as connection:
             rows = (await connection.execute(sa.text("SELECT change_seq, run_id FROM runs ORDER BY change_seq, run_id"))).all()
             assert rows == [(0, "legacy-a"), (0, "legacy-b")]
-        # The historical revision is asserted with its own SQL shape. Current
-        # repositories require the later nullable columns installed at startup.
+        # 历史修正用自己的 SQL 形状来断言，目前
+        # 的储存库需要安装在启动时的后一可失效的列。
         await asyncio.to_thread(command.upgrade, cfg, "head")
         factory = async_sessionmaker(engine, expire_on_commit=False)
         repo = RunRepository(factory)

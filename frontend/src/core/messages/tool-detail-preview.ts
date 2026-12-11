@@ -2,7 +2,7 @@ export const TOOL_PREVIEW_LIMIT = 12_000;
 const MAX_NODES = TOOL_PREVIEW_LIMIT;
 const MAX_DEPTH = 6;
 
-// UTF-16 limits must not leave half of a surrogate pair in the visible prefix.
+// UTF -16限制不得将半个代对留在可见前缀。
 function textPrefix(text: string, length: number): string {
   let end = Math.min(text.length, Math.max(0, length));
   if (
@@ -17,7 +17,7 @@ function textPrefix(text: string, length: number): string {
   return text.slice(0, end);
 }
 
-/** Serialize bounded previews with space reserved for complete JSON tokens. */
+/** 将有完整空间 JSON 个)的已绑定预览进行序列化。 */
 export function formatToolDetail(value: unknown): {
   text: string;
   truncated: boolean;
@@ -34,7 +34,7 @@ export function formatToolDetail(value: unknown): {
     return JSON.stringify("…");
   };
   const quote = (text: string, budget: number): string => {
-    // Bound the input before escaping; escaping can expand each character.
+    // 出逃前先绑定输入。出逃可以扩展出每个字符。
     const candidate = JSON.stringify(textPrefix(text, budget));
     if (text.length <= budget && candidate.length <= budget) return candidate;
     truncated = true;
@@ -68,7 +68,7 @@ export function formatToolDetail(value: unknown): {
     const indent = "  ".repeat(depth + 1);
     const closing = "\n" + "  ".repeat(depth) + (array ? "]" : "}");
     const notice = array ? '"…"' : '"…": "…"';
-    // Reserve the closing delimiter and a possible final truncation entry.
+    // 保留关闭分界线和可能的最后一分分界线。
     const reserve = closing.length + 2 + indent.length + notice.length;
     if (budget < 1 + reserve) return marker(true);
     seen.add(item);
@@ -78,8 +78,8 @@ export function formatToolDetail(value: unknown): {
     let tailMarkerEnd: number | undefined;
     const append = (entry: string, generated: boolean) => {
       output += entry;
-      // Remember a complete entry boundary, never a character-budget cut.
-      // A real later value clears it so middle array indices stay intact.
+      // 记住一个完整的入门边界， 绝不是字符预算的切入。
+      // 真正的后期值可以澄清它，所以中间数组指数保持不变。
       if (array && generated) tailMarkerEnd ??= output.length;
       else tailMarkerEnd = undefined;
     };
@@ -87,7 +87,7 @@ export function formatToolDetail(value: unknown): {
       if (!Object.prototype.hasOwnProperty.call(item, key)) continue;
       const prefix = (count ? ",\n" : "\n") + indent;
       const available = budget - output.length - prefix.length - reserve;
-      // Never shorten a property name, including its JSON escape sequences.
+      // 永远不要缩短一个属性名称，包括其 JSON 出逃序列。
       const encodedKey = array
         ? ""
         : key.length <= available
@@ -109,8 +109,8 @@ export function formatToolDetail(value: unknown): {
         descriptor && "value" in descriptor
           ? visit(descriptor.value, depth + 1, available - encodedKey.length)
           : marker();
-      // Only exhausted space ends the array. Cycles/accessors/depth limits must
-      // not hide later siblings, and a literal ellipsis is ordinary data.
+      // 只有耗尽的空间结束阵列。循环/ 存取器/ 深度限
+      // 制不能隐藏后继的兄弟姐妹， 字面椭圆是普通数据。
       if (
         array &&
         budgetCollapses > previousBudgetCollapses &&
@@ -130,8 +130,8 @@ export function formatToolDetail(value: unknown): {
     if (tailMarkerEnd !== undefined) output = output.slice(0, tailMarkerEnd);
     return output + (output.length === 1 ? (array ? "]" : "}") : closing);
   };
-  // Preserve tool text verbatim: JSON.parse can round IDs, drop duplicate keys,
-  // and change quoted strings. Structured values are already decoded by the SDK.
+  // 保存工具文本 palive: JSON.parse 能够绕行 ID,
+  // 丢出重复的密钥并更改引用的字符串。 结构化的值已经被 SDK 解码。
   if (typeof value === "string") {
     truncated = value.length > TOOL_PREVIEW_LIMIT;
     return {

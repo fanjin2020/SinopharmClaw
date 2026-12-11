@@ -22,9 +22,9 @@ def upgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     if inspector.has_table("webhook_deliveries"):
-        # Idempotent: a DB whose full-metadata create_all already provisioned
-        # the table (e.g. a fresh DB, or a legacy test seed) must not have it
-        # re-created here.
+        # 幂等: a DB,其全元数据
+        # create_all 已经提供表 e.g. 新鲜
+        # DB 或遗试种子，一定不能在这里再再生。
         return
     op.create_table(
         "webhook_deliveries",
@@ -38,10 +38,10 @@ def upgrade() -> None:
             server_default=sa.func.now(),
             nullable=False,
         ),
-        # Composite PK mirrors ChannelManager._inbound_dedupe_key exactly. A
-        # single joined surrogate key is deliberately avoided: the components
-        # can contain characters (e.g. NUL) that are illegal in a Postgres TEXT
-        # column, and a joined key would also risk length overflow.
+        # 复合 PK 镜像 ChannelManager._inbound_dedupe_key
+        # 准确无误。 单相接的代键被故意
+        # 所避免:组件可以包含在Postgres TEXT 一列中属
+        # 于非法的字符 e.g. NUL,而相接的键也会有超长的风险。
         sa.PrimaryKeyConstraint(
             "channel",
             "workspace_id",

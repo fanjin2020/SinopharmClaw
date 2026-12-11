@@ -197,11 +197,11 @@ async def test_event_row_commits_with_state_change(tmp_path):
         occurrence_id, run_id = await occurrence(sf, runs)
         with pytest.raises(RuntimeError, match="outbox unavailable"):
             await complete(tasks, occurrence_id, run_id)
-        # Both the event and the state change rolled back.
+        # 事件和州变都回滚。
         assert await event_rows(sf) == []
         assert (await runs.list_by_task("task"))[0]["status"] == "running"
         assert (await tasks.get("task", user_id=OWNER))["status"] == "enabled"
-        # The next completion (or recovery) writes both, once.
+        # 接下来的完成(或恢复)都写作，一次。
         tasks.set_finalization_observer(service._on_finalization)
         assert await complete(tasks, occurrence_id, run_id) is True
         assert [row.event for row in await event_rows(sf)] == ["task_finished"]
@@ -243,7 +243,7 @@ async def test_recovery_races_late_completion_writes_one_event(tmp_path, recover
         rows = await event_rows(sf)
         assert [(row.event, row.anchor) for row in rows] == [("task_finished", occurrence_id)]
         assert (await tasks.get("task", user_id=OWNER))["status"] == "completed"
-        # Exactly one IM notice too, committed with the same finalization.
+        # 完全一样 IM 也注意到，在同样最后敲定的情况下，承诺。
         assert [(row.event, row.task_run_id, row.provider) for row in await outbox_rows(sf)] == [("task_finished", occurrence_id, "wecom")]
 
 
@@ -262,16 +262,16 @@ async def test_poisoned_row_does_not_block_recovery_of_other_rows(tmp_path):
         await occurrence(sf, runs, "task-b", stop=True)
         await occurrence(sf, runs, "task-c")
         async with sf() as session:
-            # Bad stored values: a blank title and a non-numeric max_runs
-            # (SQLite keeps text in an INTEGER column).
+            # 已存储的值为:空白标题和非数字 max_runs
+            # SQLite 保留了文本为一 INTEGER 列。
             await session.execute(text("UPDATE scheduled_tasks SET title = '   ', max_runs = 'many' WHERE id = 'task-c'"))
-            # An unreadable locale preference (not even JSON) for the owner.
+            # 无法读取的地产偏好(甚至 JSON )给所有者。
             await session.execute(text("INSERT INTO user_preferences (user_id, key, value) VALUES (:owner, 'locale', 'not json {')"), {"owner": OWNER})
             await session.commit()
 
         def unreadable_end_at(target, *_args):
-            # A stored end time the observer cannot parse (the DateTime column
-            # itself cannot hold one, so it is injected at load time).
+            # 被存储的结束时间，观察者无法解析(即 DateTime
+            # 列本身不能持有一个，因此在负载时间注入).
             if target.id == "task-c":
                 set_committed_value(target, "end_at", "not a time")
 
@@ -294,8 +294,8 @@ async def test_poisoned_row_does_not_block_recovery_of_other_rows(tmp_path):
         poisoned = rows["task-c"].payload_json
         assert (poisoned["task_title"], poisoned["end_at"], poisoned["max_runs"]) == (None, None, None)
         assert rows["task-c"].anchor == "task-c-occ-1"
-        # Each occurrence also staged its one IM notice, the unreadable locale
-        # falling back to the configured default (locale None).
+        # 每次发生也都进行了一次 IM 通知，不可读的地
+        # 块会倒回所配置的默认(locale None.
         notices = {row.task_id: row for row in await outbox_rows(sf)}
         assert {task_id: row.event for task_id, row in notices.items()} == {"task-a": "task_finished", "task-b": "task_stopped", "task-c": "run_completed"}
         assert {row.payload_json["locale"] for row in notices.values()} == {None}
@@ -362,7 +362,7 @@ def test_origin_thread_lookup_takes_a_share_lock():
 
     statement = _origin_thread_share_lock("origin")
     assert "FOR SHARE" in str(statement.compile(dialect=postgresql.dialect()))
-    # SQLite has no row locks; its single writer already serializes the two.
+    # SQLite 没有行锁。其单行作家已经将两者相串。
     assert "FOR" not in str(statement.compile(dialect=sqlite.dialect()))
 
 
@@ -434,7 +434,7 @@ async def test_after_run_id_is_latest_origin_run(tmp_path):
             runs=[
                 ("chat-run-1", NOW - timedelta(minutes=2), "run"),
                 ("chat-run-2", NOW - timedelta(minutes=1), "run"),
-                # A thread operation reservation is not a turn of the chat.
+                # A会话操作预定不是聊天的转折。
                 ("chat-op", NOW, "checkpoint_write"),
             ],
         )
@@ -447,7 +447,7 @@ async def test_after_run_id_is_latest_origin_run(tmp_path):
         await complete(tasks, quiet_occurrence, quiet_run, task_id="quiet")
         rows = {row.task_id: row for row in await event_rows(sf)}
         assert rows["task"].after_run_id == "chat-run-2"
-        # A chat without runs of its own: the line goes to the tail.
+        # 闲聊自有跑道:行去后去。
         assert rows["quiet"].after_run_id is None
 
 
@@ -463,12 +463,12 @@ async def test_events_route_is_owner_scoped(tmp_path):
             own = await client.get("/api/threads/origin/scheduled-task-events")
         assert own.status_code == 200
         assert len(own.json()["events"]) == 1
-        # Another user who may read the thread still sees only their own rows.
+        # 另一个可能读取会话的用户仍然只看到自己的行。
         async with http_client(sf, user=_OTHER) as client:
             other = await client.get("/api/threads/origin/scheduled-task-events")
         assert other.status_code == 200
         assert other.json() == {"events": []}
-        # Without access to the thread, the route refuses before listing.
+        # 无法进入会话,
         async with http_client(sf, user=_OTHER, owner_check_passes=False) as client:
             denied = await client.get("/api/threads/origin/scheduled-task-events")
         assert denied.status_code == 404
@@ -495,7 +495,7 @@ async def test_thread_delete_removes_events(tmp_path):
 @pytest.mark.asyncio
 async def test_payload_has_title_condition_run_number(tmp_path):
     async with database(tmp_path) as (sf, tasks, runs):
-        # The task runs on a custom agent: the run link must open on its route.
+        # 任务运行在自定义上智能体:运行的链接必须在其路线上打开。
         await make_task(tasks, stop_condition="all items are ticked", end_at=NOW + timedelta(days=30), assistant_id="release-bot")
         await chat(sf, runs=[("chat-run", NOW - timedelta(minutes=5), "run")])
         service_for(tasks, runs)
@@ -540,7 +540,7 @@ def _task(**values):
         ({"end_at": "not a time"}, "task_finished", None, "max_runs"),
         ({"schedule_type": "once"}, "task_finished", "success", "once_done"),
         ({"schedule_type": "once", "status": "failed"}, "task_finished", "unmet", "once_failed"),
-        # A once task finished by its end time before it ran is not "has run".
+        # 一次任务在运行前结束时间完成，不是"已经运行".
         ({"schedule_type": "once", "end_at": NOW - timedelta(seconds=1)}, "task_finished", None, "end_at"),
     ],
 )

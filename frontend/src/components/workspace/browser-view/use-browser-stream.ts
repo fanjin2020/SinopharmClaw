@@ -46,16 +46,16 @@ function normalizeSeedUrl(url: string | null | undefined): string {
 }
 
 /**
- * Manage a live browser screencast WebSocket.
+ * 管理一个活浏览器屏幕广播 WebSocket.
  *
- * When ``enabled`` is true, opens the stream, exposes the latest JPEG frame as
- * an object URL, and returns a ``sendInput`` callback that forwards user input
- * to the live page. Closes and cleans up when disabled or unmounted.
+ * 当 ``enabled`` 是 true 时，打开溪流，将最新的
+ * JPEG 框架曝光为对象 URL,并返回一个 ``sendInput``
+ * 调回，将用户输入转发到活页。当禁用或卸载时，关闭并清理。
  *
- * ``seedUrl`` is only read when a connection is first established (via a ref, so
- * it is NOT a reconnect trigger). A separate effect steers an already-open live
- * page toward a changed seed with an in-band ``navigate`` event, so ordinary
- * navigations no longer tear down and rebuild the socket.
+ * ``seedUrl`` 只有在连接首次建立时(通过一个参考，
+ * 所以是 NOT 再连接触发器)才会被读取。 一个单独的效
+ * 果将已经打开的活页引导到一个带内 ``navigate``
+ * 事件的已改变种子上，因此普通导航不再被撕毁并重建套接字。
  */
 export function useBrowserStream(
   threadId: string,
@@ -77,9 +77,9 @@ export function useBrowserStream(
   );
   const [liveUrl, setLiveUrl] = useState<string | null>(null);
   const [tabs, setTabs] = useState<BrowserTab[]>([]);
-  // This state is only a lifecycle-generation signal. The actual consecutive
-  // reconnect count lives in a ref so resetting it after a successful open
-  // does not recreate the WebSocket effect.
+  // 此状态只是一个生命周期生成信号。 实际连
+  // 续重联的计算在一个 ref中存在， 成功打
+  // 开后不会重现 WebSocket 效果。
   const [reconnectGeneration, setReconnectGeneration] = useState(0);
   const reconnectAttemptRef = useRef(0);
   const socketRef = useRef<WebSocket | null>(null);
@@ -87,11 +87,11 @@ export function useBrowserStream(
     BrowserInputEvent,
     { type: "navigate" }
   > | null>(null);
-  // Read the seed at connect time only; it must not be a reconnect dependency.
+  // 仅在连接时间读取种子。它不能是一个再连接的依赖。
   const seedRef = useRef(seedUrl);
   seedRef.current = seedUrl;
-  // Latest live page URL reported by the server, used to decide whether an
-  // open stream already shows the seed target (avoids redundant navigations).
+  // 服务器报告的最新活页 URL,用来决定一个
+  // 开口流是否已经显示种子目标(避免冗余导航).
   const liveUrlRef = useRef<string | null>(null);
   const onNavRejectedRef = useRef(onNavRejected);
   onNavRejectedRef.current = onNavRejected;
@@ -102,8 +102,8 @@ export function useBrowserStream(
       socket.send(JSON.stringify(event));
       return true;
     }
-    // URL bar submissions are user intent and must not be lost during the
-    // short Live connection window right after opening the panel.
+    // URL 栏提交是用户的意向，在打开面板
+    // 后，在短短的Live连接窗口中不得丢失。
     if (event.type === "navigate") {
       pendingNavigateRef.current = event;
     }
@@ -140,10 +140,10 @@ export function useBrowserStream(
     let handshakeTimer: number | null = null;
     let reconnectTimer: number | null = null;
     setStatus("connecting");
-    // browserStreamURL treats empty/undefined seed identically (no seed param),
-    // so the raw ref value is fine here. Record the seed optimistically so the
-    // "steer to seed" effect below does not fire a duplicate navigate right
-    // after open (the server already aligns the page to the connect-time seed).
+    // browserStreamURL 将空出/ 未定义种子完全处
+    // 理( 没有种子参数), 因此原始的 ref值在这里是好的。
+    // 乐观地记录种子， 这样下面的“ 向种子转移” 效果不会在打
+    // 开后立即发射重复导航( 服务器已经将页面与连接时种子对齐)。
     liveUrlRef.current = seedRef.current ?? null;
     const socket = new WebSocket(browserStreamURL(threadId, seedRef.current));
     socket.binaryType = "blob";
@@ -172,8 +172,8 @@ export function useBrowserStream(
       if (reconnectTimer !== null) {
         return;
       }
-      // Exponential backoff with a ceiling + attempt cap so a server that keeps
-      // rejecting the upgrade cannot pin the client in a tight reconnect loop.
+      // 带有天花板+尝试盖的指向回转，所以一个不断拒绝升
+      // 级的服务器不能将客户端钉入紧密的再连接回回回路。
       const attempt = reconnectAttemptRef.current;
       if (attempt >= RECONNECT_MAX_ATTEMPTS) {
         return;
@@ -190,8 +190,8 @@ export function useBrowserStream(
 
     const closeAttempt = (reason: BrowserStreamClosedReason) => {
       if (closedByEffect || attemptClosed) return;
-      // Fence all callbacks before close() can emit another event. A retired
-      // attempt must not accept input or reset the reconnect budget on late open.
+      // 在关闭( ) 之前的所有回调都可能发出另一个事件。 退
+      // 出的尝试不能接受输入或重新设置延迟打开时的重连接预算。
       attemptClosed = true;
       clearHandshakeTimer();
       socketRef.current = null;
@@ -208,11 +208,11 @@ export function useBrowserStream(
         socket.send(JSON.stringify(pendingNavigate));
         pendingNavigateRef.current = null;
       }
-      // Reset the reconnect budget on a successful open. Without this the
-      // cumulative attempt counter never returns to 0 while the panel stays
-      // mounted, so after RECONNECT_MAX_ATTEMPTS total reconnects — even across
-      // many healthy connections — scheduleReconnect would bail forever and
-      // Live would go permanently dead until the panel is toggled off/on.
+      // 重置重联的预算，以成功打开。没有这个，累积尝试计数器在板
+      // 子被挂起时永远不会返回到0,所以
+      // RECONNECT_MAX_ATTEMPTS 之后的总重联——即使在许多健康
+      // 连接上—— scheduleReconnect 将永远
+      // 保有，而Live将永久地死去，直到板子被切开/打开为止。
       reconnectAttemptRef.current = 0;
       setClosedReason(null);
       setStatus("open");
@@ -255,8 +255,8 @@ export function useBrowserStream(
         console.warn("Ignoring malformed browser stream message", error);
       }
     };
-    // WebSocket events do not reliably disclose whether an upgrade was refused
-    // by auth, an origin policy, or the network. Keep this reason generic.
+    // 事件 WebSocket 无法可靠地揭示升级是否被认证
+    // 人、 来源政策、 或网络拒绝。 请保持这个理由的通用性。
     socket.onclose = () => closeAttempt("connection_failed");
     socket.onerror = () => closeAttempt("connection_failed");
 
@@ -268,8 +268,8 @@ export function useBrowserStream(
       ) {
         return;
       }
-      // A stalled upgrade may never emit error/close, even after close() is
-      // requested. Enter the bounded reconnect path without waiting for either.
+      // 已停顿的升级可能永远不会出现错误/ 关闭， 即使请求
+      // 关闭( )。 输入已绑定的再连接路径时， 也不会等待。
       closeAttempt("handshake_timeout");
       closeSocket();
     }, HANDSHAKE_TIMEOUT_MS);
@@ -286,10 +286,10 @@ export function useBrowserStream(
     };
   }, [reconnectGeneration, enabled, frameBuffer, threadId]);
 
-  // Steer an already-open stream toward a changed seed in-band instead of
-  // rebuilding the socket. Only navigates when the live page differs from the
-  // seed target, so redirects/history moves the server already reflects do not
-  // cause a redundant navigation loop.
+  // 引导已打开的流向已改变的种子在波段内而
+  // 不是重建套接字。 只有在活页与种子目标
+  // 不同时才导航， 所以重定向/ 历史移动服
+  // 务器已经反映的不会造成冗余的导航回路。
   useEffect(() => {
     if (!enabled || status !== "open") {
       return;

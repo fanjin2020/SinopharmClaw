@@ -101,9 +101,9 @@ export default function AgentChatPage() {
 
   const { threadId, setThreadId, isNewThread, setIsNewThread, isMock } =
     useThreadChat();
-  // `isNewThread` gates history/token-usage fetches until the backend creates
-  // the thread. `isWelcomeMode` controls only the centered welcome layout, so
-  // it can flip immediately on submit without triggering eager history loads.
+  // `isNewThread` 出入口历史/托肯-usage取取取
+  // 直到后端创建会话。 `isWelcomeMode` 只控制了中受
+  // 欢迎的布局，因此在提交时可以立即翻转而不会触发急切的历史负载。
   const [isWelcomeMode, setIsWelcomeMode] = useState(isNewThread);
   const [settings, setSettings] = useThreadSettings(threadId);
   const modelControl = useModelControl(
@@ -123,13 +123,13 @@ export default function AgentChatPage() {
     enabled: !isNewThread && !isMock,
     isMock,
   });
-  // A saved thread that exists on the server is being read while open:
-  // clears its unread dot (sidebar and chats list) on every device.
+  // 服务器上存在的已保存的会话正在读取，同时打开:
+  // 清除每个设备上的未读点(侧栏和聊天列表)。
   const markThreadRead = useMarkOpenThreadRead(threadId, {
     enabled: !isNewThread && !isMock && threadMetadata.data != null,
   });
-  // Lifecycle lines of schedules created in this chat ("Paused by agent",
-  // "Finished"); they stay after the task is deleted.
+  // 在此聊天中创建的生命周期行时间表( “ Paused by 智能
+  // 体 ”, “ Finished ” ); 它们会留在任务被删除后。
   const scheduledTaskEvents = useThreadScheduledTaskEvents(threadId, {
     isNewThread,
     enabled: !isMock,
@@ -218,8 +218,8 @@ export default function AgentChatPage() {
       setIsNewThread(false);
     },
     onFinish: (state) => {
-      // A run in this thread ended (a send, or a joined scheduled run) while
-      // it is open: it has been read.
+      // 此会话中的运行结束( 发送， 或联合
+      // 的预定运行), 其打开时: 已读取。
       markThreadRead();
       if (document.hidden || !document.hasFocus()) {
         const lastMessage = state.messages[state.messages.length - 1];
@@ -460,7 +460,7 @@ export default function AgentChatPage() {
       ),
     [thread.messages],
   );
-  // A goal blocks edit-and-rerun server-side; show the pencil locked.
+  // 目标块编辑和重运行服务器侧。 显示已锁定的铅笔。
   const editBase =
     !isNewThread &&
     !isMock &&
@@ -487,7 +487,7 @@ export default function AgentChatPage() {
               )}
             >
               <WorkspaceSidebarTrigger className="md:hidden" />
-              {/* Agent badge */}
+              {/* 智能体徽标 */}
               <div className="flex min-w-0 shrink-0 items-center gap-1.5 rounded-md border px-2 py-1">
                 <BotIcon className="text-primary h-3.5 w-3.5" />
                 <span className="hidden max-w-24 truncate text-xs font-medium sm:inline sm:max-w-none">

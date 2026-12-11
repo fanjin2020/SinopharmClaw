@@ -9,9 +9,9 @@ import type { ScheduledTaskErrorDescription } from "./errors";
 type ErrorLabels = Pick<Translations, "scheduledTasks">;
 
 /**
- * The raw server text behind a collapsed "Details" disclosure (spec T6):
- * kept out of the default view, never thrown away. Renders nothing when the
- * localized message says it all.
+ * 崩溃的"细节"披露背后的原始服务器文本( spec T6 ):
+ * 保存在默认视图之外， 绝不丢弃。 当本
+ * 地化消息全部说出时， 将不显示任何内容。
  */
 export function ErrorDetails({
   details,
@@ -33,7 +33,7 @@ export function ErrorDetails({
   );
 }
 
-/** "Failed to pause scheduled task: …" / "暂停定时任务失败：…" with the locale's colon. */
+/** "未能暂停预定任务:"/"QQ:"与地语的结肠相接。 */
 export function errorWithReason(
   t: ErrorLabels,
   action: string,
@@ -44,7 +44,7 @@ export function errorWithReason(
     .replace("{reason}", reason);
 }
 
-/** Toast a failed action; any raw server text sits behind "Details". */
+/** 向失败的动作提示。 任何原始服务器文本都坐落在"细节"后。 */
 export function toastScheduledTaskError(
   t: ErrorLabels,
   action: string,

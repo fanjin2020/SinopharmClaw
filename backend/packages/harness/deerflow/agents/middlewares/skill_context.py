@@ -15,17 +15,17 @@ from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from deerflow.agents.thread_state import _SKILL_DESCRIPTION_MAX_CHARS, SkillEntry
 
 _SKILL_FILE_NAME = "SKILL.md"
-# `\ufeff` is the UTF-8 byte-order mark a Windows-saved SKILL.md can carry. The loader and
-# validator already tolerate it (see `deerflow.skills.frontmatter._FRONTMATTER_RE`); without it
-# here the match fails on the leading marker and the captured description comes back empty.
+# `\ufeff` 是 UTF -8字节顺序标记，一个被保存的Windows SKILL.md
+# 可以携带。 加载器和验证器已经容忍了(参见 `deerflow.skills.frontmatter._FRONTMATTER_RE`
+# );没有它，在主标记上匹配失败，被捕获的描述会回空。
 _FRONT_MATTER_RE = re.compile(r"^\ufeff?---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 SKILL_CONTEXT_ENTRY_KEY = "skill_context_entry"
-# Stamped instead of SKILL_CONTEXT_ENTRY_KEY when the read SKILL.md belongs to
-# a skill whose action-scoped ``skill:activate`` decision is denied: the file
-# content was served (Layer 1 visibility allows it) but the skill must not
-# activate — no durable skill_context entry or secret binding.
-# extract_skills uses it to skip the entry without the "missing skill read
-# metadata" warning that an unstamped read would otherwise produce.
+# 被印出而不是 SKILL_CONTEXT_ENTRY_KEY,当读取
+# SKILL.md 属于一个被行动范围 ``skill:activate``
+# 决定被拒绝的技巧:文件内容被送达(Layer 1能见度允许),但该
+# 技能不能被激活——没有耐用 skill_context 条目或秘密绑定。
+# extract_skills 用它跳过条目，而没有"缺少
+# 技能读取元数据"警告未被打上标记的读取者否则会产生效果。
 SKILL_CONTEXT_DENIED_KEY = "skill_context_denied"
 logger = logging.getLogger(__name__)
 
@@ -168,9 +168,9 @@ def extract_skills(
         if expected_path is None:
             continue
         if (message.additional_kwargs or {}).get(SKILL_CONTEXT_DENIED_KEY):
-            # The skill:activate decision denied this read's skill — the
-            # middleware stamped the denial instead of entry metadata on
-            # purpose, so this is not the "missing metadata" bug shape.
+            # 技能:激活决定否定了这个读取的技巧——中
+            # 间软件故意地将拒绝而不是输入元数据盖上印章，
+            # 所以这不是"丢失元数据"的bug形状。
             continue
         metadata = read_skill_entry_metadata(message.additional_kwargs)
         if metadata is None:

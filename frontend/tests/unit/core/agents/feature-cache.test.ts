@@ -13,8 +13,8 @@ describe("resolveAgentsApiEnabled", () => {
   });
 
   test("falls back to the cached value when live is unknown (sticky)", () => {
-    // Disabled stays disabled during an /api/features outage, so the 403
-    // storm (#3757) does not come back.
+    // 残疾人在 /api/features 停业期间继续留
+    // 在残疾人身边，因此403起暴风雨#3757不再出现。
     expect(resolveAgentsApiEnabled(undefined, false)).toBe(false);
     expect(resolveAgentsApiEnabled(undefined, true)).toBe(true);
   });
@@ -57,7 +57,7 @@ describe("agents_api feature cache persistence", () => {
   });
 
   test("no-ops without a browser environment (SSR)", () => {
-    // window is undefined in the node test environment.
+    // 窗口在节点测试环境中未定义。
     expect(readCachedAgentsApiEnabled()).toBeUndefined();
     expect(() => writeCachedAgentsApiEnabled(true)).not.toThrow();
   });

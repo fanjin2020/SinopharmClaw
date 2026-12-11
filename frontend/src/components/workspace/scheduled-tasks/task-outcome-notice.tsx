@@ -70,9 +70,9 @@ function Notice({
 }
 
 /**
- * Why a task stopped running (T2), derived from task and run state: paused
- * by the agent, auto-paused after three missed goals, finished by its safety
- * cap, or a one-time task that ran or failed.
+ * 为什么任务停止运行 T2,源于任务和运行状态:被
+ * 智能体暂停，在三个被错过的入球后自动被暂停，由
+ * 它的安全盖完成，或者一个运行或失败的一次性任务。
  */
 export function TaskOutcomeNotice({
   outcome,
@@ -95,7 +95,7 @@ export function TaskOutcomeNotice({
   const st = t.scheduledTasks;
   const time = (iso: string) =>
     formatTaskTime(iso, { timeZone, locale, labels: st.time });
-  // Mid-sentence: "yesterday 20:22", not "Yesterday 20:22".
+  // 中刑:"元"作"元","元"作"元"作"元"作"元"作"元"作"元".
   const inlineTime = (iso: string) =>
     formatTaskTime(iso, { timeZone, locale, labels: st.timeInline });
 

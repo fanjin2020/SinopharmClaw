@@ -1,4 +1,4 @@
-/** Native module graphs preserve relative URLs and credentialed chunk imports. */
+/** 原生模块图保存了相对的URL并认证了块导入。 */
 export function importAssetModule(url: string): Promise<{ default: unknown }> {
   const absoluteURL = new URL(url, document.baseURI).href;
   return new Promise((resolve, reject) => {
@@ -19,15 +19,15 @@ export function importAssetModule(url: string): Promise<{ default: unknown }> {
           : new Error("Plugin module failed", { cause: error }),
       );
     };
-    // Stop host waiting for loading/evaluation (including top-level await).
-    // Removing the node cannot cancel native evaluation or its late side effects.
+    // 停止主机等待加载/评价(包括顶级等待).
+    // 删除节点不能取消原生评价或其后期副作用。
     const timer = setTimeout(
       () => fail(new Error("Plugin module timed out")),
       30_000,
     );
     script.onload = () => {
-      // The credentialed script populated the document's module map. Reuse that
-      // module instance to obtain its exports; do not fetch it as a Blob.
+      // 证书脚本包含文档的模块映射。 重用该模块
+      // 实例来获取其导出。 不把它取为 Blob。
       void import(
         /* webpackIgnore: true */ /* turbopackIgnore: true */ absoluteURL
       ).then((module: { default: unknown }) => {

@@ -9,8 +9,8 @@ import {
 } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 
-// Hoisted hook doubles: the section reads everything through the projects
-// barrel, so the mock swaps data stores instead of the network.
+// 相控钩双:该部分通过项目桶读取所有内
+// 容，因此模拟互换了数据存储而不用网络。
 const mocks = rs.hoisted(() => {
   class MockContentMissingError extends Error {
     constructor() {
@@ -57,8 +57,8 @@ const mocks = rs.hoisted(() => {
 });
 
 rs.mock("@/core/projects", () => {
-  // Stable identities across renders: the section's accumulate-pages effect
-  // keys on ``data`` identity, so a fresh object per call would render-loop.
+  // 稳定身份横跨使: 区段的累积页效果键对 ``data``
+  // 身份， 所以每个呼叫一个新对象会变形- loop.
   const documentsResult = {
     data: {
       pages: [
@@ -161,9 +161,9 @@ rs.mock("next/navigation", () => ({
   useRouter: () => ({ push: rs.fn() }),
 }));
 
-// The real preview pulls Streamdown/KaTeX into the worker bundle (several GB
-// under rstest); the shelf tests only need the byte formatter and an inert
-// preview body.
+// 真实的预览将Streat down/ KaTeX
+// 拉入工人捆绑(rstest下数个 GB )
+// ;而货架测试只需要字节前题和惰性预览机体。
 rs.mock("@/components/workspace/artifacts/artifact-file-preview", () => ({
   ArtifactFilePreview: () => null,
   formatArtifactBytes: (bytes: number | undefined) => {
@@ -290,7 +290,7 @@ describe("ProjectDocumentsSection", () => {
     expect(screen.getByText("summary.pdf")).toBeDefined();
     expect(screen.getAllByText(/2\.0 KiB/).length).toBeGreaterThan(0);
     expect(screen.getByText("from Report chat · output")).toBeDefined();
-    // Upload-sourced rows carry no provenance badge: exactly one badge total.
+    // 上传出源行无出处徽:正一徽总。
     expect(screen.getByText("notes.txt")).toBeDefined();
     expect(screen.getAllByText(/from Report chat/)).toHaveLength(1);
   });
@@ -309,8 +309,8 @@ describe("ProjectDocumentsSection", () => {
     render(<ProjectDocumentsSection project={makeProject()} threads={[]} />, {
       wrapper: Wrapper,
     });
-    // The list response's ``content_missing`` flag is authoritative: badge +
-    // trash-only action render immediately, no preview fetch is probed.
+    // 列表响应的 ``content_missing`` 旗帜是权威的:
+    // 徽章 + 仅以垃圾为主的动作立即渲染， 没有预览取取被被探测到。
     expect(screen.getByTestId("content-missing-badge")).toBeDefined();
     expect(screen.getByText("Content missing")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
@@ -332,9 +332,9 @@ describe("ProjectDocumentsSection", () => {
         within(dialog).getByText("Couldn't load project documents"),
       ).toBeDefined();
     });
-    // The row is NOT marked missing from a failed preview: the server flag
-    // on the next list response owns that state. (Close the modal first —
-    // it hides the shelf from the accessibility tree.)
+    // 该行被标记为 NOT 在失败的预览中缺失:
+    // 下一个列表响应中的服务器旗拥有该状态。 (先
+    // 关闭模式——它隐藏了无障碍树上的架子。 )
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -373,13 +373,13 @@ describe("ProjectDocumentsSection", () => {
     expect(
       screen.getByTestId("project-documents-archived-banner"),
     ).toBeDefined();
-    // Reads stay: preview, download, attach.
+    // 读取会停留:预览，下载，附加。
     expect(screen.getByRole("button", { name: "Preview" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Download" })).toBeDefined();
     expect(
       screen.getByRole("button", { name: /Attach to chat/ }),
     ).toBeDefined();
-    // Mutations go: upload, trash, save-to-project.
+    // 变异:上传，倒垃圾，保存到项目。
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Move to trash/ })).toBeNull();
     expect(
@@ -487,8 +487,8 @@ describe("ProjectDocumentsSection", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     const dialog = await screen.findByRole("dialog");
-    // The unified PDF mechanism: an iframe WITHOUT sandbox (Chromium blocks
-    // its built-in viewer inside sandbox=""), same as the artifact detail
+    // 统一 PDF 机能:一iframe WITHOUT
+    // 沙箱(铬将内置取景器挡住沙箱=")),与产物细节相同。
     // view.
     const frame = within(dialog).getByTestId("project-document-preview-frame");
     expect(frame.getAttribute("src")).toBe(
@@ -597,8 +597,8 @@ describe("ProjectDocumentsSection", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Attach to chat/ }));
     const dialog = await screen.findByRole("dialog");
-    // Archived chats are requested away server-side and filtered again
-    // client-side, so one never occupies an eligible slot.
+    // 归档聊天请求离服务器侧并再次过滤客户端
+    // 侧，所以从没有占用过一个符合条件的槽。
     expect(mocks.infiniteThreadsParams).toMatchObject({ archived: false });
     expect(within(dialog).getByText("Active chat")).toBeDefined();
     expect(within(dialog).queryByText("Archived chat")).toBeNull();
@@ -637,7 +637,7 @@ describe("ProjectDocumentsSection", () => {
       <ProjectDocumentsSection project={makeProject()} threads={THREADS} />,
       { wrapper: Wrapper },
     );
-    // The query asks for the API's maximum per-thread cap to minimize cuts.
+    // 查询要求 API 的最大每行车上限以尽量减少削减。
     expect(mocks.threadFilesParams).toMatchObject({ file_limit: 200 });
     const notice = screen.getByTestId("thread-files-truncated");
     expect(notice.textContent).toContain(
@@ -647,7 +647,7 @@ describe("ProjectDocumentsSection", () => {
       name: "Browse all files in the chat",
     });
     expect(link.getAttribute("href")).toBe("/workspace/chats/thread-9");
-    // Listed rows keep their save-to-project action.
+    // 已列出行保留其保存到项目动作。
     expect(
       screen.getAllByRole("button", { name: "Save to project" }),
     ).toHaveLength(2);
@@ -687,8 +687,8 @@ describe("ProjectDocumentsSection", () => {
   ])(
     "labels a thread group whose title is %s as Untitled instead of rendering an empty heading",
     (_label, displayName) => {
-      // ``display_name`` is nullable on the wire: the thread meta row starts
-      // as ``null`` and is only filled once title generation has run.
+      // ``display_name`` 在电线上是无效的: 会话
+      // 元行起于 ``null``,并只在标题生成运行后才被填充。
       mocks.threadFileGroups = [
         {
           thread_id: "thread-9",

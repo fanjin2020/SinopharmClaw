@@ -9,7 +9,7 @@ import {
 
 export type { DelimitedPreviewResult } from "./delimited-preview-types";
 
-/** Find the first record separator outside quoted fields, even in a prefix. */
+/** 在引用字段外找到第一个记录分隔符，甚至可以在前缀中找到。 */
 function detectRecordNewline(content: string, delimiter: string) {
   let quoted = false;
   let fieldStart = true;
@@ -27,24 +27,24 @@ function detectRecordNewline(content: string, delimiter: string) {
     else if (char === "\n") return "\n";
     fieldStart = char === delimiter;
   }
-  // No complete record separator: Papa still validates quotes and the caller
-  // drops an unfinished terminal record when the input is truncated.
+  // 没有完整的记录分隔符:爸爸仍然验证引文，在输
+  // 入被截断时，呼叫符会丢掉一个未完成的终端记录。
   return "\n";
 }
 
-/** Parse only the bounded, already-loaded sample. Runs exclusively in a Worker. */
+/** 仅分析已装入的有界样本。 运行在工作人中。 */
 export function parseDelimitedPreview({
   content,
   delimiter,
   truncated,
 }: DelimitedPreviewInput): DelimitedPreviewResult {
-  // Papa strips BOM too; strip here so cursor and length use the same coordinates.
+  // 帕帕条 BOM 也一样。 条在这里划出，光标和长度使用相同的坐标。
   let input = content.startsWith("\uFEFF") ? content.slice(1) : content;
-  // Papa's auto-detection can count CRs inside an unfinished quoted field.
+  // 爸爸的自动探测器可以计算一个未完成被引用字段内的CR.
   const newline = detectRecordNewline(input, delimiter);
-  // A range may end halfway through CRLF. Without the LF, Papa treats the CR
-  // after a closing quote as malformed syntax. Keep the terminal record
-  // incomplete so the normal prefix handling below discards it.
+  // 范围可能结束一半 CRLF。没有 LF爸爸会照
+  // 顾我 CR 在关闭引号后作为错误的语法。 保
+  // 存终端记录不全， 因此通常的前缀处理会丢弃它。
   if (truncated && newline !== "\r" && input.endsWith("\r")) {
     input = input.slice(0, -1);
   }
@@ -77,8 +77,8 @@ export function parseDelimitedPreview({
         }
         throw new Error("Invalid delimited file syntax");
       }
-      // Papa emits an EOF empty row after a trailing record separator. Its cursor
-      // does not advance; actual blank records consume their separator.
+      // 爸爸在跟踪记录分隔符后发出一行 EOF 空行。它
+      // 的光标不会前进。实际空白记录会消耗它们的分隔符。
       if (nextCursor === cursor) return;
       cursor = nextCursor;
       if (truncated && terminal && !input.endsWith(record.meta.linebreak))

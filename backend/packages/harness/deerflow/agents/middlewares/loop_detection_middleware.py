@@ -90,21 +90,21 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Defaults — can be overridden via constructor
-_DEFAULT_WARN_THRESHOLD = 3  # inject warning after 3 identical calls
-_DEFAULT_HARD_LIMIT = 5  # force-stop after 5 identical calls
-_DEFAULT_WINDOW_SIZE = 20  # track last N tool calls
-_DEFAULT_MAX_TRACKED_THREADS = 100  # LRU limit for tracked thread/run scopes
-_DEFAULT_TOOL_FREQ_WARN = 30  # warn after 30 calls to the same tool type
-_DEFAULT_TOOL_FREQ_HARD_LIMIT = 50  # force-stop after 50 calls to the same tool type
+# 默认——可以通过构建器被推翻
+_DEFAULT_WARN_THRESHOLD = 3  # 3次相同通话后注射警告
+_DEFAULT_HARD_LIMIT = 5  # 5个相同电话后停止使用
+_DEFAULT_WINDOW_SIZE = 20  # 最后一个 N 工具调用音轨
+_DEFAULT_MAX_TRACKED_THREADS = 100  # 履带式线程/运行范围限制 LRU
+_DEFAULT_TOOL_FREQ_WARN = 30  # 30次呼叫后警告同一工具类型
+_DEFAULT_TOOL_FREQ_HARD_LIMIT = 50  # 50次呼叫后， 部队停止使用同一工具类型
 _MAX_PENDING_WARNINGS_PER_RUN = 4
-# Stands in for ``read_file``'s omitted ``end_line`` in a call key: the read
-# runs to the last line, which is not the same window as any numbered bound.
+# 代表 ``read_file`` 在调用键中省略
+# ``end_line``:读取行到最后一行，这与任何编号的绑定都不同。
 _OPEN_ENDED_READ = "end"
-# Sandbox tools on the generic key path whose ``description`` is only the UI
-# explanation of the call. Elsewhere ``description`` can be the operation's
-# payload (``update_agent``/``setup_agent`` persist it; MCP tools such as
-# ``create_issue`` send it), so it stays in the key.
+# 沙箱通用键道上的工具， ``description`` 只是对调用的解释
+# UI,在其他地方 ``description`` 可以是操作的请求数据
+# ``update_agent`` / ``setup_agent`` 坚持。 MCP
+# 等工具，如 ``create_issue`` 发送，所以它留在了键道上。
 _UI_NARRATION_TOOLS = frozenset({"bash", "ls", "glob", "grep"})
 
 type _RunScopeKey = tuple[str, str | None]
@@ -141,9 +141,9 @@ def _coerce_line_number(value: object) -> int | None:
     try:
         line = int(value)  # type: ignore[arg-type]
     except (TypeError, ValueError, OverflowError):
-        # OverflowError: a model-emitted JSON number such as ``1e999`` parses to
-        # a float('inf') that ``int()`` rejects. Treat it like any other
-        # unusable bound so key derivation cannot crash the after_model hook.
+        # OverflowError: 模型发送 JSON 数字，例如 ``1e999``
+        # 将浮点画为“ inf”, ``int()`` 拒绝。 把它当作其
+        # 他无法使用的约束， 这样密钥衍生不能崩溃 after_model 钩子。
         return None
     return max(line, 1)
 
@@ -184,9 +184,9 @@ def _stable_tool_key(name: str, args: dict, fallback_key: str | None) -> str:
         start_line, end_line = _normalized_read_range(args)
         return f"{path}:{start_line}-{end_line if end_line is not None else _OPEN_ENDED_READ}"
 
-    # write_file / str_replace are content-sensitive: same path may be updated
-    # with different payloads during iteration. Using only salient fields (path)
-    # can collapse distinct calls, so we hash full args to reduce false positives.
+    # write_file / str_replace 内容敏感: 相
+    # 同路径在迭接期间可能会被不同的有效载荷所更新。 只有突出的域(路
+    # 径)才能崩溃不同的呼叫，所以我们散去全速减速 false 正数。
     if name in {"write_file", "str_replace"}:
         if fallback_key is not None:
             return fallback_key
@@ -195,12 +195,12 @@ def _stable_tool_key(name: str, args: dict, fallback_key: str | None) -> str:
     if fallback_key is not None:
         return fallback_key
 
-    # Every other argument can change what the call does: keying only a salient
-    # field (``path``/``url``/``query``...) collapsed paging a URL or a search
-    # (``start_index``, ``page``, ``cursor``) and rewriting one skill file onto a
-    # single key, so the fifth *distinct* call hard-stopped the run. A sandbox
-    # tool's UI narration is dropped, so rewording it cannot make a repeated
-    # call look new (#1905).
+    # 所有其他论点都能够改变呼叫的作用:只按键一个突出领域(``path``
+    # /``url``/``query``倒闭的呼唤 a URL 或查询
+    # (``start_index``, ``page``, ``cursor``)
+    # 并重写一个技能文件到一个单一的密钥上，所以第五个*ix*
+    # 调用硬通取了运行。 A 沙箱工具的 UI 解开叙述，所以重写不能重复
+    # 调用新( #1905).
     if name in _UI_NARRATION_TOOLS:
         args = {field: value for field, value in args.items() if field != "description"}
     return json.dumps(args, sort_keys=True, default=str)
@@ -212,7 +212,7 @@ def _hash_tool_calls(tool_calls: list[dict]) -> str:
     This is intended to be order-independent: the same multiset of tool calls
     should always produce the same hash, regardless of their input order.
     """
-    # Normalize each tool call to a stable (name, key) structure.
+    # 将每个工具调用规范为稳定(名称，密钥)结构。
     normalized: list[str] = []
     for tc in tool_calls:
         name = tc.get("name", "")
@@ -221,21 +221,21 @@ def _hash_tool_calls(tool_calls: list[dict]) -> str:
 
         normalized.append(f"{name}:{key}")
 
-    # Sort so permutations of the same multiset of calls yield the same ordering.
+    # 排序相同多集呼叫的相接方式发出相同的命令。
     normalized.sort()
     blob = json.dumps(normalized, sort_keys=True, default=str)
     return hashlib.md5(blob.encode()).hexdigest()[:12]
 
 
-# Warn-level messages ask the agent to wrap up, but must not make it drop work
-# it was asked to persist: a subagent whose task names an output file would
-# otherwise stop *all* tool calls, including the write that delivers its
-# result, and finish as "completed" with nothing on disk. So the wrap-up
-# allows a bounded save/read/retry before the final answer, without reusing
-# a looping writer or bypassing the read-before-write gate. It also names
-# present_files: an agent told only to stop calling tools skipped presenting
-# outputs it had already created, so the run failed its delivery check. The
-# hard-stop path below is unchanged (it strips tool calls).
+# 警告级别信件要求智能体收尾， 但不能让它放弃它被要求坚
+# 持的工作: a 子智能体任务名称输出文件会停止 * *
+# 工具调用， 包括发送结果的写入， 并在磁盘上无内容的
+# 情况下以“ 完成” 完成。 因此， 结束可以让一个有界
+# 限的保存/ 读取/ 重写在最后的答案之前， 而不重用。
+# 循环写入或绕过已读出前的写出器。它也叫
+# present_files:一个智能体只告诉停止调用工
+# 具，以显示它已经创建的输出，所以运行失败了它的发
+# 送检查。下面的硬站路径没有改变(它条工具调用)。
 _WRAP_UP_INSTRUCTIONS = (
     "If your task asks you to save results to a file, first write what you have collected so far to that file "
     "with a file-writing tool (for example write_file, unless it is the looping tool). "
@@ -328,62 +328,62 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
         self.tool_freq_hard_limit = tool_freq_hard_limit
         self._default_tool_freq_thresholds = (tool_freq_warn, tool_freq_hard_limit)
         self._tool_freq_overrides: dict[str, tuple[int, int]] = tool_freq_overrides or {}
-        # Layer 2's windowed frequency count can never exceed the deque length,
-        # so the deque MUST be at least as long as the largest hard limit it is
-        # compared against — otherwise the hard-stop branch is dead code. Do NOT
-        # reuse Layer 1's ``window_size`` (which is unrelated and defaults below
-        # the freq thresholds, e.g. 20 < hard 50); size the frequency window to
-        # the largest hard limit in play (global + every per-tool override) so a
-        # tight burst can actually reach it while spread-out calls still decay
-        # out of the window. Warn thresholds are intentionally excluded: a sane
-        # config enforces warn <= hard (covered by sizing to hard), and a misconfig
-        # with warn > hard would hard-stop first anyway, so an unreachable warn
-        # is harmless and must not inflate the window.
+        # 第二层的窗口频率计数永远不能超过分数长度，因此分数
+        # MUST 至少要与其相比最大的硬度限制——否则硬站
+        # 分机是死码。 Do NOT 再用第1层'
+        # ``window_size`` (不相干，默认低于freq阈
+        # 值， e.g. 20 < 硬50; 频率窗口大小为
+        # 在游戏中最大的硬度限制(全球+每个工具的覆盖),因此在
+        # 分散的呼叫仍然从窗口衰减时，紧凑的爆发可以实际到达它。
+        # 警告阈值被故意排除:一个理智的配置强制强制警告了QQ硬度
+        # (用缩放来覆盖到硬度),而一个错误的配置加警告>硬度无
+        # 论如何都会被硬度阻止，所以无法到达的警告是不可到达的。
+        # 无害的，不能给窗户充气。
         self._tool_freq_window = max(
             self.window_size,
             self.tool_freq_hard_limit,
             *(hard for _, hard in self._tool_freq_overrides.values()),
         )
         self._lock = threading.Lock()
-        # LangGraph replaces Runtime per graph node but retains one RunControl
-        # object for the whole invocation. Map that stable anchor to an opaque
-        # token when embedders omit run_id. Keeping the anchor strongly referenced
-        # also prevents CPython from reusing its address while the mapping is live;
-        # after_agent releases normal invocations and the cap bounds abnormal ones.
+        # LangGraph 替换运行时每个图表节点，但保留一个用于整个
+        # 引用的对象 RunControl。 嵌入器省略 run_id
+        # 时稳定地锚到不透明符号的地图。 保留重注的锚也使CPython
+        # 在地图直播时无法重新使用其地址。 使用“ CPython”。
+        # after_agent 释放出正常引用，而盖子约束异常引用。
         self._fallback_run_ids: OrderedDict[int, tuple[object, str]] = OrderedDict()
         self._max_fallback_run_ids = max(1, self.max_tracked_threads * 2)
         self._history: OrderedDict[_RunScopeKey, list[str]] = OrderedDict()
         self._warned: dict[_RunScopeKey, set[str]] = defaultdict(set)
-        # Windowed per-tool-type frequency: recent tool names per run scope,
-        # trimmed to ``window_size`` so the count decays instead of growing
-        # monotonically (replaces the old monotonic ``_tool_freq`` integer).
+        # 窗口为每工具型频率:最近每跑范围的工具名，被修剪为
+        # ``window_size``,因此计数衰变而不是生长为单调
+        # (取代了旧的单调 ``_tool_freq`` 整数).
         self._tool_name_history: defaultdict[_RunScopeKey, deque[str]] = defaultdict(deque)
-        # Per-run Counter mirroring the deque so freq_count is O(1) instead
-        # of scanning the whole window on every tool call. A single high
-        # per-tool override (e.g. bash: {hard_limit: 1000}) inflates the window
-        # globally, so the scan would cost 1000 per call for every tool; Counter
-        # increments on append and decrements on popleft.
+        # 倒计时器，倒置 freq_count 是在 O(1)
+        # 而不是扫描每个窗口的全窗口工具调用单高的每台工具覆
+        # 盖(e.g。击打 :{hard_limit:1000}
+        # )在全球范围充气了窗口，因此扫描每个工具的每个呼叫
+        # 都要花费1000美元。 反向附加增量和弹出左侧减值。
         self._tool_name_counter: defaultdict[_RunScopeKey, Counter[str]] = defaultdict(Counter)
-        # Per-run set of tool names already warned about in Layer 2, so a
-        # frequency warning is enqueued once rather than on every subsequent
-        # call. Cleared per name when the windowed count decays back below the
-        # warn threshold, mirroring the hash-layer ``_warned`` pruning.
+        # 每套工具名已经在Layle 2中警告过， 因此
+        # 频率警告被一次而不是每次呼叫中都排出。 当窗口
+        # 计数衰减回到警告阈值以下时， 每个名称都清除，
+        # 并反映散列层 ``_warned`` 的穿行。
         self._tool_freq_warned: dict[_RunScopeKey, set[str]] = defaultdict(set)
-        # Per-thread/run queue of warnings to inject at the next model call.
-        # Populated by ``after_model`` (detection) and drained by
-        # ``wrap_model_call`` (injection); see module docstring.
+        # 下个模式调用时， 每行/ 运行警告队列以注入。
+        # 由 ``after_model`` (检测)来充气并被
+        # ``wrap_model_call`` (注射);参见模块多克弦。
         self._pending_warnings: dict[_RunScopeKey, list[str]] = defaultdict(list)
         self._pending_warning_touch_order: OrderedDict[_RunScopeKey, None] = OrderedDict()
         self._max_pending_warning_keys = max(1, self.max_tracked_threads * 2)
-        # Stop reason set when a hard-stop fires (#3875 Phase 2). Keyed by run_id
-        # (matching ``TokenBudgetMiddleware``) and bounded — the lead agent's
-        # middleware instance is long-lived across many runs, so without a cap
-        # an entry would accumulate for every looped lead run. Intentionally NOT
-        # cleared by ``after_agent``/``_clear_current_run_pending_warnings`` so
-        # the subagent executor can consume it after the run returns; ``reset()``
-        # still drops it. The parallel bounded owner map lets
-        # ``reset(thread_id)`` remove only that thread's unconsumed reasons;
-        # both maps are written, evicted, and popped together under ``_lock``.
+        # 停止理性的设定当一站起火#3875 第二阶段由键入 run_id (对齐)
+        # ``TokenBudgetMiddleware``)和被约束——领先智能体中
+        # 间软件实例在许多运行中是长寿命的， 因此没有上限， 每个循环的铅运行都会累积一
+        # 个条目。 故意 NOT 清关出处 ``after_agent``/
+        # ``_clear_current_run_pending_warnings`` 这么说
+        # 编号子智能体执行器在运行返回后可以消耗它。 ``reset()``
+        # 仍然丢弃它。 平行的边框所有者地图允许
+        # ``reset(thread_id)`` 只删除会话其未确定的原因;
+        # 地图都写下来，被拆掉，一起被弹出 ``_lock``.
         self._stop_reason: BoundedDict[str | None, str] = BoundedDict(1000)
         self._stop_reason_thread_id: BoundedDict[str | None, str] = BoundedDict(1000)
 
@@ -593,7 +593,7 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
         call_hash = _hash_tool_calls(tool_calls)
 
         with self._lock:
-            # Touch / create entry (move to end for LRU)
+            # 触摸/ 创建条目( 移动至结束 LRU )
             if scope_key in self._history:
                 self._history.move_to_end(scope_key)
             else:
@@ -614,7 +614,7 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
             count = history.count(call_hash)
             tool_names = [str(tc.get("name") or "?") for tc in tool_calls]
 
-            # --- Layer 1: hash-based (identical call sets) ---
+            # -- -- 第1层:基于散列(同声调用) -- --
             if count >= self.hard_limit:
                 logger.error(
                     "Loop hard limit reached — forcing stop",
@@ -635,11 +635,11 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
                     threshold=self.hard_limit,
                 )
 
-            # Warnings admit the whole batch, so they must not skip frequency
-            # accounting or hide a later hard limit. Keep one candidate (hash
-            # warnings retain priority over frequency warnings) until every
-            # admitted call has been checked. Only the selected warning is
-            # marked/logged; a hard stop may supersede it below.
+            # 警告会接受整批， 因此它们不能跳过频率核算或
+            # 隐藏一个后期的硬限制。 在每次被允许的呼叫被
+            # 检查之前， 保留一个候选选项( 提醒会保留
+            # 相对于频率警告的优先级)。 只有选中的警告会
+            # 被标记/ 记录。 硬站可能会取代下面的提醒。
             warning: _LoopDecision | None = None
             if count >= self.warn_threshold and call_hash not in self._warned.get(scope_key, set()):
                 warning = _LoopDecision(
@@ -651,18 +651,18 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
                     threshold=self.warn_threshold,
                 )
 
-            # --- Layer 2: per-tool-type frequency (windowed) ---
+            # -- -- 第2层:每工具类型的频率(窗形) -- --
             tool_name_history = self._tool_name_history[scope_key]
             name_counter = self._tool_name_counter[scope_key]
             for tc in tool_calls:
                 name = tc.get("name", "")
                 if not name:
                     continue
-                # Windowed counting: append the name and trim to the frequency
-                # window (>= the largest threshold) so the count can reach the
-                # warn/hard limits on a tight burst yet still decay for
-                # spread-out calls. A mirrored Counter gives O(1) freq_count
-                # even when a per-tool override inflates the window globally.
+                # 窗口计数: 将名称和修剪附加到频率窗口( QQ
+                # 最大阈值) 上， 以便计数在紧快的爆破上达到警
+                # 告/ 硬度极限， 但仍会衰减， 用于扩展调用。
+                # 一个镜像计数器给 O(1) freq_count,
+                # 即使一个每台工具覆盖全球范围窗口充气。
                 tool_name_history.append(name)
                 name_counter[name] += 1
                 while len(tool_name_history) > self._tool_freq_window:
@@ -674,9 +674,9 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
                         name_counter[old] = c
                     old_warn = self._tool_freq_overrides.get(old, self._default_tool_freq_thresholds)[0]
                     if c < old_warn:
-                        # Any tool can evict an older name from the shared
-                        # window. Rearm that name as soon as its burst decays,
-                        # even when the current call belongs to another tool.
+                        # 任何工具都可以将一个更古老的名称从共享窗口
+                        # 中驱逐出。 当它崩溃后， 即使是当前调用属
+                        # 于另一个工具时， 也立即重新武装它的名称。
                         self._tool_freq_warned[scope_key].discard(old)
                 freq_count = name_counter.get(name, 0)
 
@@ -713,8 +713,8 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
                             threshold=eff_warn,
                         )
                 else:
-                    # Windowed count decayed below the warn threshold; allow a
-                    # future burst of this tool to warn again.
+                    # 窗口计数衰减到警告阈值以下。
+                    # 允许未来这个工具爆发再次警告。
                     self._tool_freq_warned[scope_key].discard(name)
 
             if warning is not None:
@@ -732,8 +732,8 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
                     )
                 else:
                     warned_name = warning.tool_names[0]
-                    # Later calls in this batch may already have decayed this
-                    # burst. Do not suppress the next burst with a stale mark.
+                    # 这批次的后期电话可能已经衰减了。 不要
+                    # 用 Stale 标记压制下一批的破损。
                     if name_counter.get(warned_name, 0) >= warning.threshold:
                         self._tool_freq_warned[scope_key].add(warned_name)
                     logger.warning(
@@ -761,7 +761,7 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
             return [*content, {"type": "text", "text": f"\n\n{text}"}]
         if isinstance(content, str):
             return content + f"\n\n{text}"
-        # Fallback: coerce unexpected types to str to avoid TypeError
+        # 回退:强迫出乎意料的类型来被字符串所避免 TypeError.
         return str(content) + f"\n\n{text}"
 
     def _record_audit_event(
@@ -793,7 +793,7 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
                 },
             )
         except Exception:  # noqa: BLE001
-            # Audit persistence must never break the agent run.
+            # 审计的持久性绝不能打破智能体运行。
             logger.warning(
                 "Failed to record middleware:loop_detection event",
                 exc_info=True,
@@ -804,34 +804,34 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
         if decision is None:
             return None
 
-        # Keep the shared loop-detection lock's critical section bounded; the
-        # journal append is cheap and non-blocking but does not belong under it.
+        # 保留共享的环路检测锁的临界部分被绑定。日
+        # 记附件是廉价的，非屏蔽的，但不属于其下。
         self._record_audit_event(decision, runtime)
         warning = decision.message
 
         if decision.hard_stop:
-            # Record the stop reason so the executor can surface
-            # ``stop_reason=loop_capped`` after the run returns (#3875 Phase 2).
-            # The hard stop does not raise — it strips tool_calls and lets the
-            # run finish with a forced final answer — so without this the caller
-            # would see a clean ``completed``. See ``consume_stop_reason``.
-            # Written under the lock to match ``TokenBudgetMiddleware``: the lead
-            # agent's middleware instance is shared across concurrent Gateway
-            # threads, so the bounded-dict write needs the same guard.
+            # 记录停止原因，使执行器在运行返回后#3875可以浮出
+            # ``stop_reason=loop_capped`` 第2阶段。
+            # 硬站不会提高——它剥去 tool_calls,让跑跑以强制最后回答
+            # 结束——所以没有这个，呼叫者会看到一个干净 ``completed``.
+            # See ``consume_stop_reason``.
+            # 由锁下写出以匹配 ``TokenBudgetMiddleware``:
+            # 铅智能体的中件实例是并存的网
+            # 关会话，所以被捆绑的-被标注的书写需要同一位后卫。
             thread_id, run_id = self._run_scope_key(runtime)
             with self._lock:
                 self._stop_reason[run_id] = "loop_capped"
                 self._stop_reason_thread_id[run_id] = thread_id
-            # Also write to runtime.context so the lead worker can read it
-            # without needing a reference to this middleware instance (#4176).
+            # 也写到 runtime.context,这样领头工人
+            # 就可以读取它，而不需要参考这个中间软件实例#4176.
             ctx = getattr(runtime, "context", None)
             if isinstance(ctx, dict):
                 ctx["stop_reason"] = "loop_capped"
-            # Strip tool calls from every provider surface of the last
-            # AIMessage (structured, raw, and content blocks) to force text
-            # output. With no call left on any surface, the AIMessage no
-            # longer requires matching ToolMessage responses, so replacing it
-            # here is safe for strict provider pairing validators.
+            # 将工具调用从上一个AIMessage(结构化，原始
+            # 的，和内容块)的每个提供方表面剥去，强制文本输出。
+            # 由于任何表面都没有任何呼叫,AIMessage
+            # 不再需要匹配 ToolMessage 的响应，所
+            # 以在这里替换它对于严格的提供方对等验证器是安全的。
             messages = state.get("messages", [])
             last_msg = messages[-1]
             content = self._append_text(last_msg.content, warning or _HARD_STOP_MSG)
@@ -839,13 +839,13 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
             return {"messages": [stripped_msg]}
 
         if decision.action == "warn":
-            # Defer injection to the next model call. We must NOT alter the
-            # AIMessage(tool_calls=...) here (would put framework words in
-            # the model's mouth, polluting downstream consumers like
-            # MemoryMiddleware), nor insert a separate non-tool message
-            # (would break OpenAI/Moonshot tool-call pairing because the
-            # tools node has not produced ToolMessage responses yet). The
-            # warning is delivered via ``wrap_model_call`` below.
+            # 下个模特儿电话要打推迟注射，我们必须 NOT 更改图
+            # 像( E)tool_calls=.)这里(会把框架词
+            # 放入模型的口中，污染下游消费者喜欢 MemoryMiddleware)
+            # ,也不再插入单独的非工具消息(会打破
+            # OpenAI/Moonshot 工具调用对等，因为
+            # 工具节点尚未生成 ToolMessage 警告通过下列途径
+            # 发出: ``wrap_model_call`` 下同为下。
             self._queue_pending_warning(runtime, warning)
             return None
 
@@ -865,14 +865,14 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
 
     @override
     def before_agent(self, state: AgentState, runtime: Runtime) -> dict | None:
-        # Keep this hook in the compiled graph topology. Pending warnings are
-        # already run-scoped; touching sibling runs here would break overlapping
-        # invocations, while after_agent and the bounded queue own cleanup.
+        # 将这个钩子保存在编译的图表地形中。 等待警告已经运
+        # 行了范围。 触摸的兄弟会在这里中断重复引用， 而
+        # after_agent 和被约束的队列会自行清理。
         return None
 
     @override
     async def abefore_agent(self, state: AgentState, runtime: Runtime) -> dict | None:
-        # Async topology must mirror the sync hook above.
+        # 同步地貌必须照亮上面的同步钩。
         return None
 
     @override
@@ -916,7 +916,7 @@ class LoopDetectionMiddleware(AgentMiddleware[AgentState]):
         with self._lock:
             queued = self._pending_warnings[pending_key]
             queued[:0] = [warning for warning in warnings if warning not in queued]
-            # Keep the restored warnings at the front; trim what came after them.
+            # 保持恢复的警告在前。 修剪他们之后的线索。
             del queued[_MAX_PENDING_WARNINGS_PER_RUN:]
             self._touch_pending_warning_key_locked(pending_key)
             self._prune_pending_warning_state_locked(protected_key=pending_key)

@@ -20,7 +20,7 @@ const fetchTask = rs.mocked(fetchScheduledTask);
 const clients: QueryClient[] = [];
 
 function setup() {
-  // No default retry override: the hook's own retry policy is under test.
+  // 没有默认的重试覆盖: 正在测试勾钩自己的重试策略。
   const client = new QueryClient();
   clients.push(client);
   const wrapper = ({ children }: PropsWithChildren) => (

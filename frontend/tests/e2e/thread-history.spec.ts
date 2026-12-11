@@ -29,7 +29,7 @@ test.describe("Thread history", () => {
 
     await page.goto("/workspace/chats/new");
 
-    // Both thread titles should appear in the sidebar
+    // 标题会话均应在边栏中显示
     await expect(page.getByText("First conversation")).toBeVisible({
       timeout: 15_000,
     });
@@ -41,14 +41,14 @@ test.describe("Thread history", () => {
 
     await page.goto("/workspace/chats/new");
 
-    // Wait for sidebar to populate
+    // 等待侧边栏来填充
     const firstThread = page.getByText("First conversation");
     await expect(firstThread).toBeVisible({ timeout: 15_000 });
 
-    // Click on the first thread
+    // 点击第一个会话
     await firstThread.click();
 
-    // Should navigate to that thread's URL
+    // 航向应该达到会话 's URL
     await page.waitForURL(`**/workspace/chats/${MOCK_THREAD_ID}`);
     await expect(page).toHaveURL(new RegExp(MOCK_THREAD_ID));
   });
@@ -85,10 +85,10 @@ test.describe("Thread history", () => {
   test("existing thread loads historical messages", async ({ page }) => {
     mockLangGraphAPI(page, { threads: THREADS });
 
-    // Navigate directly to an existing thread
+    // 直接导航到已有的会话
     await page.goto(`/workspace/chats/${MOCK_THREAD_ID}`);
 
-    // The historical AI response should be displayed
+    // 历史反应 AI 应显示
     await expect(
       page.getByText("Response in thread First conversation"),
     ).toBeVisible({ timeout: 15_000 });
@@ -300,9 +300,9 @@ test.describe("Thread history", () => {
           thread_id: MOCK_THREAD_ID,
           title: "Long presentation task",
           updated_at: "2025-06-03T12:00:00Z",
-          // This scenario exercises persisted run-event pagination. Keep the
-          // checkpoint empty so its generic mock messages do not interfere
-          // with optimistic -> server reconciliation after the follow-up.
+          // 此情景练习持续运行事件 pagination。
+          // 保留检查点空置， 以便其通用模拟消息不
+          // 会干扰乐观 - > 服务器在后续后进行调节。
           messages: [],
         },
       ],
@@ -371,8 +371,8 @@ test.describe("Thread history", () => {
     await expect
       .poll(() => latestPageRequestCount, { timeout: 15_000 })
       .toBeGreaterThan(latestPageRequestsBeforeSubmit);
-    // The refreshed page extends the virtualized list after submission. Keep
-    // positioning its measured tail until the follow-up enters the DOM.
+    // 更新的页面在提交后会扩展虚拟化列表。 继续
+    // 定位其测量到的尾部， 直到后续进入 DOM。
     await expect
       .poll(async () => {
         await scroller.evaluate((element) => {
@@ -691,9 +691,9 @@ test.describe("Thread history", () => {
       timeout: 15_000,
     });
 
-    // A newly created chat changes the URL with history.replaceState so the
-    // active stream is not remounted. Reproduce that history-only transition:
-    // the canonical pathname becomes the UUID while useParams can stay "new".
+    // 新建的聊天器将 URL 更改为 history.replaceState,所以活动
+    // 流不会被重载。 Reploduce that tory-least-tition:
+    // 犬科路径名变为 UUID,而 useParams 可以停留"新".
     await page.evaluate((threadId) => {
       history.replaceState(null, "", `/workspace/chats/${threadId}`);
     }, MOCK_THREAD_ID);
@@ -706,8 +706,8 @@ test.describe("Thread history", () => {
     );
     await expect(newChatLink).toHaveAttribute("data-active", "false");
 
-    // One click must reset the chat without a second click or unrelated UI
-    // interaction forcing another render.
+    // 一击必须重置聊天，而无需再点击或
+    // 不相关的 UI 交互强迫另一渲染。
     await newChatLink.click();
     await expect(page).toHaveURL(/\/workspace\/chats\/new$/);
     await expect(page.getByText("Hello from DeerFlow!")).toHaveCount(0);
@@ -757,8 +757,8 @@ test.describe("Thread history", () => {
       .getByRole("button", { name: "Delete", exact: true })
       .click();
 
-    // Remote deletion succeeded, but local cleanup failed. Keep the dialog
-    // and streamed content until the user retries the remaining cleanup.
+    // 远程删除成功， 但本地清理失败。 保留对话框
+    // 和流出的内容， 直到用户重新检查剩下的清理。
     await expect(
       page.getByText("Local cleanup failed", {
         exact: true,
@@ -872,7 +872,7 @@ test.describe("Thread history", () => {
 
     await page.goto("/workspace/chats");
 
-    // Both threads should be listed in the main content area
+    // 两者会话均应在主内容领域列出
     const main = page.locator("main");
     await expect(main.getByText("First conversation")).toBeVisible({
       timeout: 15_000,

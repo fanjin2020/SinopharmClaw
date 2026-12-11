@@ -1,12 +1,12 @@
-# Optional OpenViking memory service overlay.
+# 可选 OpenViking 记忆服务上线。
 #
-# First-time initialization:
-#   docker compose -f docker/docker-compose.yaml \
+# 首次初始化:
+#   点球 Compose -f 点球/ docker-compose.yaml \
 #     -f docker/docker-compose.openviking.yaml up -d openviking
 #   docker exec -it deer-flow-openviking openviking-server init
 #
-# Full stack:
-#   docker compose -f docker/docker-compose.yaml \
+# 全堆栈 :
+#   点球 Compose -f 点球/ docker-compose.yaml \
 #     -f docker/docker-compose.openviking.yaml up -d --build
 
 services:

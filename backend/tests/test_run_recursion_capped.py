@@ -129,7 +129,7 @@ async def test_recursion_cap_reports_a_plain_stop_with_unpresented_outputs(tmp_p
     assert record.error == (f"The run stopped at its step limit (recursion_limit=6) before finishing. Created but not presented: {', '.join(produced)}. Send a message to continue.")
     assert "config key" not in record.error and "troubleshooting" not in record.error
     assert result["error_frames"] == [{"message": record.error, "name": "GraphRecursionError"}]
-    # One scan feeds both the message and the delivery receipt.
+    # 一次扫描既能输入消息，也能输入送货收据。
     assert len(result["deliveries"]) == 1
     assert result["deliveries"][0]["produced_paths"] == produced
     assert result["deliveries"][0]["satisfied"] is False
@@ -149,7 +149,7 @@ async def test_recursion_cap_stands_the_goal_down_without_an_evaluator_call(tmp_
     assert goal["continuation_count"] == 0
     assert record.goal_verdict is not None
     assert record.goal_verdict["stand_down_reason"] == "recursion_capped"
-    assert json.dumps(record.goal_verdict)  # stored as plain data on the run record
+    assert json.dumps(record.goal_verdict)  # 存储为运行记录中的纯数据
 
 
 def test_recursion_cap_message_without_outputs_or_limit():

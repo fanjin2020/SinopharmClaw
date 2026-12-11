@@ -1,13 +1,13 @@
-# Correction signal patterns for detect_correction (message_processing).
+# 校正信号模式用于 detect_correction message_processing.
 #
-# Each list entry is either:
-#   - a string                       -> compiled with no flags
-#   - a mapping {pattern, flags}     -> flags is a list of names: "ignorecase"
+# 每个列表条目要么:
+#   - 字符串 - > 编译后没有旗帜
+#   - 映射{pattern, sg旗} - > 旗帜是名称列表 :"ignorecase"
 #
-# In single-quoted strings backslashes are literal (regex \b stays \b); double
-# '' for a literal single quote. Default content mirrors the pre-externalization
-# hardcoded _CORRECTION_PATTERNS (en+zh) so zero-config behavior is unchanged.
-# Add languages / business phrases here without touching code.
+# 在单引用的字符串后鞭为正字(regex\b stays\b);
+# 双"为正文单引号。 默认内容映射了外部化前的硬码
+# _CORRECTION_PATTERNS(en+zh),因此零配置行为不变。
+# 在此添加语言/ 商业短语而不触碰代码。
 
 - pattern: '\bthat(?:''s| is) (?:wrong|incorrect)\b'
   flags: [ignorecase]

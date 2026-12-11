@@ -182,7 +182,7 @@ class RuntimeFeatures:
 # 改 memory 参数 → config
 client = DeerFlowClient(config={"memory": {"max_facts": 50}})
 
-# 换 memory 实现 → features
+# 换记忆 ○ 特征
 client = DeerFlowClient(features=RuntimeFeatures(memory=MyMemoryMiddleware()))
 
 # 两者组合 — config 参数给默认 middleware，但 title 换实现

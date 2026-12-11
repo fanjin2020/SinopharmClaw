@@ -22,8 +22,8 @@ interface GenericMessageGroup<T = string> {
 
 interface HumanMessageGroup extends GenericMessageGroup<"human"> {
   /**
-   * Set when the human message is a scheduled launch: the host-written prompt
-   * is replaced by these user-language parts, and the message is not editable.
+   * 设定当人类消息是预定的发布时:主机所写的提示
+   * 被这些用户语言部分所取代，消息是不可编辑的。
    */
   scheduledOrigin?: ScheduledOrigin;
 }
@@ -39,9 +39,9 @@ interface AssistantClarificationGroup extends GenericMessageGroup<"assistant:cla
 interface AssistantSubagentGroup extends GenericMessageGroup<"assistant:subagent"> {}
 
 /**
- * A `schedule_task` result shown as a live card. Like a clarification it is a
- * standalone copy of a tool message that also stays in its processing group;
- * unlike a clarification it is not a turn boundary.
+ * A `schedule_task` 结果显示为活卡。它
+ * 像澄清一样是一份工具信息的独立副本，也留在其处理组中;
+ * 与澄清不同，它不是转弯边界。
  */
 interface AssistantScheduledTaskGroup extends GenericMessageGroup<"assistant:scheduled-task"> {
   scheduleResult: ScheduleToolResult;
@@ -57,9 +57,9 @@ export type MessageGroup =
   | AssistantScheduledTaskGroup;
 
 /**
- * `additional_kwargs` key of a scheduled launch's human message. Pinned as
+ * `additional_kwargs` 预定发射人信息的关键。 Pinned as
  * `scheduled_origin_key` in `contracts/scheduled_goal_notes_contract.json`
- * (backend `SCHEDULED_ORIGIN_KEY`).
+ * (后端 `SCHEDULED_ORIGIN_KEY`.
  */
 export const SCHEDULED_ORIGIN_KEY = "deerflow_scheduled_origin";
 
@@ -67,7 +67,7 @@ function stringOr<T>(value: unknown, fallback: T): string | T {
   return typeof value === "string" ? value : fallback;
 }
 
-/** The scheduled-launch origin of a human message, or null for ordinary input. */
+/** 人类信息预定发射源，或 null 用于普通输入。 */
 export function scheduledOriginOf(message: Message): ScheduledOrigin | null {
   if (message.type !== "human") {
     return null;
@@ -105,7 +105,7 @@ export function scheduledOriginOf(message: Message): ScheduledOrigin | null {
   };
 }
 
-/** A `schedule_task` tool message whose result renders as a card. */
+/** 以卡片形式产生结果的 A `schedule_task` 工具信息。 */
 export function scheduleCardResultOf(
   message: Message,
 ): ScheduleToolResult | null {
@@ -135,10 +135,10 @@ export function getMessageGroups(
     ? findCurrentTurnStartIndex(messages)
     : -1;
 
-  // Returns the last group if it can still accept tool messages
-  // (i.e. it's an in-flight processing group, not a terminal human/assistant group).
-  // A schedule card sits after its processing group while sibling tool results
-  // of the same AI message may still arrive, so look past it.
+  // 如果仍然可以接受工具消息 i.e,返回最后一个组。
+  // 这是一个飞行中处理组，而不是终端人/助理组。
+  // 排行卡在它的处理组后坐落而同 AI 消息的
+  // 同道工具结果可能仍然会到来，所以请看过去。
   function lastOpenGroup() {
     let index = groups.length - 1;
     while (groups[index]?.type === "assistant:scheduled-task") {
@@ -179,8 +179,8 @@ export function getMessageGroups(
     if (message.type === "tool") {
       const scheduleResult = scheduleCardResultOf(message);
       if (isClarificationToolMessage(message)) {
-        // Add to the preceding processing group to preserve tool-call association,
-        // then also open a standalone clarification group for prominent display.
+        // 添加到前面的处理组中，以保留工具调用关联，
+        // 然后也打开一个单独的澄清组，用于突出显示。
         lastOpenGroup()?.messages.push(message);
         groups.push({
           id: message.id,
@@ -188,13 +188,13 @@ export function getMessageGroups(
           messages: [message],
         });
       } else if (scheduleResult) {
-        // Same association rule as clarifications: the step stays in its
-        // processing group and the card is a standalone group after it.
+        // 与澄清相同的关联规则: 该步骤会留
+        // 在其处理组中，卡片是之后的独立组。
         const open = lastOpenGroup();
         if (open) {
           open.messages.push(message);
         }
-        // One card per task within an assistant turn: the latest result wins.
+        // 助手转内每任务一张牌:最新结果取胜。
         for (let index = groups.length - 1; index >= 0; index -= 1) {
           const group = groups[index]!;
           if (group.type === "human") break;
@@ -216,34 +216,34 @@ export function getMessageGroups(
         if (open) {
           open.messages.push(message);
         } else {
-          // Fallback for orphan tool messages — LangGraph `messages-tuple` can
-          // emit tool-result events out of order or replay them from subagent
-          // state (e.g. bash subagent under LocalSandboxProvider with
-          // allow_host_bash). When that happens, the tool message arrives after
-          // a terminal group and lastOpenGroup() returns null. Previously we
-          // dropped the message with console.error, silently hiding the tool
-          // result from the UI. Attach to the most recent group instead so the
-          // user can still see what the agent did.
+          // 回退用于孤儿工具信息—— LangGraph `messages-tuple`
+          // 可能将工具结果事件排出异常状态，或从子智能体状态( N)e.g击掌子智能
+          // 体下级 LocalSandboxProvider 与 allow_host_bash。
+          // 当发生这种情况时，工具信息会在一个终端组之后到达， lastOpenGroup
+          // () 返回(A/C.5/56/L. null. . . 前情提要
+          // 将信件以 console.error 丢弃，
+          // 默默地隐藏工具结果从 UI。 附加到最近
+          // 组中， 以便用户仍然能看到智能体做了什么。
           const lastGroup = groups[groups.length - 1];
           if (lastGroup) {
             lastGroup.messages.push(message);
           } else {
-            // Leading orphan: `groups` is empty when this tool message
-            // arrives. Two paths reach here: (1) history pagination cuts by
-            // event seq, not turn boundaries, so the first loaded page begins
-            // mid-turn with a tool result whose AI tool-call sits on an
-            // unloaded older page (#4399); (2) the tool message is preceded
-            // only by hidden control messages. Open a processing group so it
-            // stays visible instead of being dropped with a per-render console
-            // error.
+            // 领头孤儿: `groups` 当工具消息到达时是
+            // 空的。 这里有两条路径:(1) 历史页标切切分事
+            // 件， 而不是转弯边界， 因此第一个被载入的页面
+            // 开始于中转工具结果， AI 工具调用坐在已卸载的
+            // 旧页面上 #4399; (2) 工具消息在前面。
+            // 打开一个处理组，使其保持
+            // 可见，而不是被丢弃，并
+            // 带有每个发送控制台错误。
             //
-            // Only case (1) self-heals — loading the older page re-groups the
-            // tool under its real turn. Case (2), and any truly orphaned tool
-            // with no AI antecedent, has no page to load: the group persists
-            // and renders as an empty ChainOfThought shell (convertToSteps
-            // emits steps only for `type === "ai"`). That empty shell is an
-            // accepted degradation — still a net win over dropping the result
-            // and firing console.error every render.
+            // 唯一例(1) 自愈:装入旧页后，工具在真实转弯下重新
+            // 组合。例(2),以及任何真正的孤本工具，如果没有 AI
+            // 前缀，则没有可装入的页: 组持续并制成空壳
+            // ChainOfThought convertToSteps
+            // 出出只为 `type === "ai"` 的步子。
+            // 被接受的退化——仍然是净胜于降下结果和发射
+            // console.error,每一次渲染。
             groups.push({
               id: message.id,
               type: "assistant:processing",
@@ -256,33 +256,33 @@ export function getMessageGroups(
     }
 
     if (message.type === "ai") {
-      // A message with answer content and no tool calls becomes its own
-      // assistant bubble below, which already renders the message's
-      // reasoning_content inside the bubble's <Reasoning> collapsible. Such a
-      // message must NOT also feed the processing group, or the ChainOfThought
-      // panel above the bubble paints the identical reasoning a second time
-      // (#3868). Intermediate reasoning (no content) and tool-calling steps
-      // still belong in the processing group.
-      // A content-only message is not necessarily the final answer while its
-      // turn is still streaming: providers can append tool-call chunks to the
-      // same message later. Keep that unresolved message in the processing
-      // group so its visible text does not jump from an assistant bubble into
-      // the steps panel when the tool call arrives (#4304).
-      // A reasoning-bearing answer is treated as terminal until tool calls
-      // actually arrive. If they do arrive on that same message, it is
-      // deliberately reclassified as processing so its tool activity remains
-      // visible with the text that introduced it.
-      // Non-empty content arrays can contain only Anthropic thinking blocks.
-      // Require content the answer renderer can actually display.
+      // 包含答案内容且编号工具调用的信息成为下面的自家助手气泡，
+      // 这已经使得该信息在气泡"Reasoning"中
+      // reasoning_content 相撞。这样的信息也必
+      // 须 NOT 为加工组提供食物，或者 ChainOfThought
+      // 气泡上方的面板将相同的推理再次描绘出来。
+      // #3868. 中间推理(无内容)
+      // 和取用工具步骤仍然属于处理组。
+      // 仅包含内容的信息不一定是最后的答案， 而其
+      // 转弯仍在流出:提供方可以在稍后将工具调用
+      // 块附加到同一个消息中。 将未解决的信息保留
+      // 在处理组中， 以便其可见的文本不会从助手
+      // 泡跳入到工具调用到达时的步板 #4304。
+      // 包含推理的答案被作为终端处理，直到工具
+      // 调用实际到达。如果它们真的收到同一消
+      // 息，则被刻意重新归类为处理，这样，其工
+      // 具活动与引入该信息的文本一样仍然可见。
+      // 非空内容阵列只能包含Anthropic思维块。
+      // 需要内容解答渲染器可以实际显示。
       const hasAnswerContent = extractContentFromMessage(message).length > 0;
       const isUnresolvedAssistantText =
         currentTurnStartIndex >= 0 &&
         messageIndex > currentTurnStartIndex &&
         hasAnswerContent &&
         !hasToolCalls(message) &&
-        // A provider that has already supplied reasoning with answer text is
-        // completing an answer, not merely streaming a pre-tool narration.
-        // Keep it out of the processing disclosure while the turn is active.
+        // 已经提供了答案文本的推理的A提供方正在完成
+        // 一个答案，而不仅仅是流出一个前工具的描述。
+        // 在转弯活动时，不要将其披露到处理中。
         !hasReasoning(message);
       const becomesAssistantBubble =
         hasAnswerContent &&
@@ -308,7 +308,7 @@ export function getMessageGroups(
           isUnresolvedAssistantText)
       ) {
         const lastGroup = groups[groups.length - 1];
-        // Accumulate consecutive intermediate AI messages into one processing group.
+        // 将相继的中间件 AI 积分成一个处理组。
         if (lastGroup?.type !== "assistant:processing") {
           groups.push({
             id: message.id,
@@ -333,11 +333,11 @@ export function getBranchableAssistantGroupIds(
   groups: MessageGroup[],
   isCurrentTurnLoading: boolean,
 ): Set<string> {
-  // Hidden messages were already removed by getMessageGroups, matching the
-  // backend's branch checkpoint visibility rules. Within each visible human
-  // turn, branching is exposed only when the final AI-bearing group is a
-  // terminal assistant text group. Processing, present-files, and subagent
-  // groups do not render assistant actions.
+  // 隐藏信件已被 getMessageGroups
+  // 删除， 匹配后端的分支检查点可见规则。
+  // 在每一个可见的人类转弯中， 分支仅在最终
+  // AI 包含的组是终端助理文本组时才会被曝光。
+  // 处理、 现文件以及子智能体组不提供助理动作。
   const branchableGroupIds = new Set<string>();
   let lastAIGroup: MessageGroup | null = null;
 
@@ -412,7 +412,7 @@ export function getLatestEditableTurn(
 
     if (
       currentHumanGroup &&
-      // A scheduled launch's prompt belongs to the task, not to the user.
+      // 预定发射的快件属于任务，而不是用户。
       !(
         currentHumanGroup.type === "human" && currentHumanGroup.scheduledOrigin
       ) &&
@@ -590,10 +590,10 @@ export function getStreamingMessageLookup(
     }
 
     if (typeof message.id === "string" && message.id.length > 0) {
-      // MessageTupleManager retains metadata until the whole stream instance is
-      // cleared. A later run therefore exposes the completed turn's metadata
-      // again. Only an unchanged metadata object is stale: a new object for the
-      // same message id means that message received another stream event.
+      // MessageTupleManager 保留了元数据，
+      // 直到整个流实例被清除为止，因此，后一跑再次暴露了完成的
+      // 转弯元数据。 只有一个不变的元数据对象被 stale:一
+      // 个用于同一消息id的新对象意味着消息收到另一个流事件。
       if (settledMetadata?.ids.get(message.id) === streamMetadata) {
         return;
       }
@@ -628,16 +628,16 @@ export function isAssistantMessageGroupStreaming(
   });
 }
 
-// `deriveStableMessageGroups` preserves the identity of a settled group's
-// `messages` array across streaming chunks, so caching on that array lets the
-// message list re-render per chunk without re-running the derivation for
-// every settled turn (#5094). For string-content turns the saved work is the
-// reverse/filter/map traversal and its allocations — the regex/trim split
-// itself is already cached per message by `inlineReasoningCache`; for
-// array-content turns `extractContentFromMessage` has no lower-level cache,
-// so this also skips its O(bytes) map/join/trim re-run. Settled group arrays
-// are treated as immutable everywhere else, so the same reference always
-// yields the same result.
+// `deriveStableMessageGroups` 保留
+// 了一个已结算组 `messages` 阵列跨流块的特性，因
+// 此在该阵列上缓冲让消息列表在不重运行每个已结算转折的出值的情
+// 况下，每块重排#5094. 对于字符串-内容转折，所保存的
+// 工作是倒转/过滤/映射转和分配——Regex/trim分出。
+// 本身已经以 `inlineReasoningCache` 为每个
+// 信件缓存。 对于数组内容转折 `extractContentFromMessage`
+// 没有更低级缓存， 因此它也跳过它的 O(字
+// 节) 映射/ join/ trim 重运行。 已解决的组数组被处
+// 理为在其它任何地方都不可变， 所以同样的引用总是产生相同的结果。
 const assistantTurnCopyDataCache = new WeakMap<Message[], string>();
 
 export function getAssistantTurnCopyData(
@@ -658,9 +658,9 @@ export function getAssistantTurnCopyData(
       .reverse()
       .filter((message) => message.type === "ai")
       .map((message) => {
-        // extractContentFromMessage never returns null, so fall back to
-        // reasoning on empty text (same rule as getMessageCopyData) —
-        // otherwise a reasoning-only turn loses its copy button entirely.
+        // extractContentFromMessage 永远不返回
+        // null,所以回到空文本的推理上(规则与 getMessageCopyData
+        // 相同)——否则只有推理的转折会完全失去其复制按钮。
         const content = extractContentFromMessage(message);
         return content.length > 0
           ? content
@@ -738,8 +738,8 @@ function skipListFence(
     const whitespace = /^[ \t]*/.exec(line)![0];
     const indent = markdownColumns(whitespace);
     if (line.trim() !== "") {
-      // A fenced block cannot outlive its containing list item, even when
-      // the model has not supplied a closing fence yet.
+      // 栅栏状的块无法活过其包含的清单
+      // 项，即使模型尚未提供关闭的栅栏。
       if (indent < listIndent) return lineStart;
       const closer = /^(`{3,}|~{3,})[ \t]*\r?$/.exec(
         line.slice(whitespace.length),
@@ -763,11 +763,11 @@ function splitInlineReasoning(content: string): InlineReasoningSplit {
   }
   const reasoningParts: string[] = [];
   const contentParts: string[] = [];
-  // Scan code delimiters and reasoning openers in source order. Once inside
-  // real reasoning, jump directly to its closing tag: Markdown in reasoning
-  // must not change how the following answer is parsed.
-  // Thematic-break repetitions already consume trailing whitespace. Do not add
-  // another whitespace repetition after them: near-matches then backtrack quadratically.
+  // 扫描代码分隔符和推理打开符的源序。一旦在真实
+  // 推理中， 直接跳转到其关闭标记: 逻辑中的
+  // Markdown 绝不能改变以下答案的解析方式。
+  // 主题断开重复已经消耗了后端的白空间。 在它们之后
+  // 不要添加后端的白空间重复: 近比对然后倒转四轨。
   const tokens =
     /^ {0,3}(`{3,}|~{3,})|^( {4}|\t)|(\r?\n[ \t]*\r?\n)|^ {0,3}(#{1,6})(?=[ \t]|\r?$)|^ {0,3}((?:(?:=+|-+)[ \t]*|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,})\r?$)|^ {0,3}((?:[-+*]|\d{1,9}[.)])[ \t]+)(?=\S)|`+|<think>/gm;
   let fence: string | null = null;
@@ -782,8 +782,8 @@ function splitInlineReasoning(content: string): InlineReasoningSplit {
       headingEnd = null;
     }
     if (match[4] || match[5] || match[6]) {
-      // Headings, thematic breaks and nonempty lists delimit inline spans
-      // without a blank line. Ordered lists must start at 1 to interrupt.
+      // 标题、主题断开和不空列表在无空行的情况下划定
+      // 内行间距。有序列表必须从 1 开始才能中断。
       if (fence === null) {
         if (match[6] && !/^(?:[-+*]|1[.)])/.test(match[6])) {
           const previousLineStart =
@@ -825,13 +825,13 @@ function splitInlineReasoning(content: string): InlineReasoningSplit {
       continue;
     }
     if (match[3]) {
-      // Inline spans cannot cross paragraph boundaries, unlike fenced code.
+      // 与被栅栏所设置的代码不同，内嵌跨度不能跨越段落边界。
       if (fence === null) inlineDelimiter = null;
       continue;
     }
     if (match[2]) {
-      // An indented continuation can still close an open inline code span.
-      // Indented code cannot interrupt an existing paragraph either.
+      // 缩进后继续仍可关闭开口内线码段。
+      // 缩进代码也不能中断已有的段落。
       const previousLineStart = content.lastIndexOf("\n", match.index - 2) + 1;
       const startsBlock =
         content.slice(previousLineStart, match.index).trim() === "";
@@ -863,10 +863,10 @@ function splitInlineReasoning(content: string): InlineReasoningSplit {
         tokens.lastIndex = lineEnd;
         continue;
       }
-      // Backtick fence info strings cannot contain backticks. Such a run
-      // may instead open or close an inline code span on this line.
+      // 回击栏信息字符串不能包含回击。 这样运
+      // 行可能会打开或关闭此行的内置代码跨度。
       if (marker.startsWith("~") || !lineTail.includes("`")) {
-        // Fenced blocks also interrupt paragraphs, including unfinished spans.
+        // 栅栏块还打断了段落，包括未完成的跨度。
         inlineDelimiter = null;
         fence = marker;
         tokens.lastIndex = lineEnd;
@@ -878,13 +878,13 @@ function splitInlineReasoning(content: string): InlineReasoningSplit {
     }
     let delimiter = marker ?? match[0];
     if (delimiter.startsWith("`")) {
-      // Backslash escapes apply outside a code span, not within one.
+      // 后斜拉出局在代码跨度之外适用，不在代码跨度之内。
       let escapeStart = match.index;
       while (escapeStart > 0 && content[escapeStart - 1] === "\\") {
         escapeStart--;
       }
       if (inlineDelimiter === null && (match.index - escapeStart) % 2 === 1) {
-        // An escape consumes one character, not the whole delimiter run.
+        // 逃脱会消耗一个字符，而不是整个分界线运行。
         delimiter = delimiter.slice(1);
         if (!delimiter) continue;
       }
@@ -919,12 +919,12 @@ function splitInlineReasoning(content: string): InlineReasoningSplit {
   };
 }
 
-// The split is re-derived on every render: `hasContent`, `hasReasoning`,
-// `extractContentFromMessage` and `extractReasoningContentFromMessage` all run
-// over the whole message list on each stream chunk, so an unmemoized scan costs
-// O(total content) per chunk — quadratic across a long run. Cache per message
-// object, keyed by the exact content string it was derived from so a message
-// whose `content` is reassigned recomputes instead of serving a stale split.
+// 每一分数都重现: `hasContent`, `hasReasoning`,
+// `extractContentFromMessage` 财务报告和已审计财务报表
+// `extractReasoningContentFromMessage` 全部运行在
+// 每条流块上的全部信件列表上， 所以一个未计数的扫描成本为 O( 总内容) 每块 —
+// — 四进制， 跨长程。 每个信件对象缓存， 按它从这样一条消息中得出的确切内容串键
+// 他们的 `content` 被重新分配，而不是服务于一个僵硬的分期。
 const inlineReasoningCache = new WeakMap<
   object,
   { content: string; split: InlineReasoningSplit }
@@ -1041,7 +1041,7 @@ export function hasReasoning(message: Message) {
   }
   if (Array.isArray(message.content)) {
     const part = message.content[0];
-    // Compatible with the Anthropic gateway
+    // 与Anthropic相兼容网关
     return (part as unknown as { type: "thinking" })?.type === "thinking";
   }
   if (typeof message.content === "string") {
@@ -1065,14 +1065,14 @@ export function hasPresentFiles(message: Message) {
   );
 }
 
-/** The latest visible user input or clarification result delimits a run. */
+/** 最新的可见用户输入或澄清结果可以限定运行。 */
 export function findCurrentTurnStartIndex(
   messages: readonly Message[],
 ): number {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
-    // Clarification replies are hidden: the result, rather than the last
-    // visible human, separates completed answers from their continuation.
+    // 澄清答复被隐藏:结果而不是最后的可
+    // 见人，将已完成的回答与其延续分开。
     if (
       message &&
       !isHiddenFromUIMessage(message) &&
@@ -1135,10 +1135,10 @@ export function isHiddenFromUIMessage(message: Message) {
   ) {
     return true;
   }
-  // Only the human branch consults the text. Extracting it up front made every
-  // caller pay a full content scan for every AI message it was about to
-  // discard, and this predicate runs over the whole message list on each
-  // stream chunk (grouping, dedup, human-input state).
+  // 只有人类分支会查阅文本。 提取它前方让每个呼叫
+  // 者支付所有内容扫描， 以检查它即将丢弃的每条消
+  // 息 AI, 而这个上游部分会覆盖每个流块( 分
+  // 组、 解调、 人输入状态) 上的全部信息列表。
   if (message.type !== "human") {
     return false;
   }
@@ -1150,32 +1150,32 @@ export function isHiddenFromUIMessage(message: Message) {
 }
 
 /**
- * Represents a file stored in message additional_kwargs.files.
- * Used for optimistic UI (uploading state) and structured file metadata.
+ * 代表一个存储在信件 additional_kwargs. files 中的文件。
+ * 用于乐观 UI (上载状态)和结构化文件元数据。
  */
 export interface FileInMessage {
   filename: string;
   size: number; // bytes
-  path?: string; // virtual path, may not be set during upload
+  path?: string; // 虚拟路径， 上传时可能无法设置
   status?: "uploading" | "uploaded";
 }
 
 /**
- * Strip backend-injected human context tags from message content.
- * Kept under its historical name because callers use it for uploaded-file
- * display cleanup.
+ * 从消息内容中去掉后端被注入的人类上下文标记。
+ * 以它的历史名号来保存，因为呼叫者
+ * 使用它来进行上传-文件显示清理。
  *
- * Display-only backward compatibility for #4212: ``<uploaded_files>`` is no
- * longer emitted by the backend and is treated as plain content by the
- * memory/sanitization pipelines, but threads persisted before #4174 still
- * carry legacy blocks in their history. This display/export layer keeps
- * stripping it so old threads render cleanly instead of showing raw XML
- * with server-side upload paths.
+ * 仅显示后置兼容性#4212:
+ * ``<uploaded_files>`` 不再由后端排放，而是
+ * 被内存/卫生管道视为平面内容，但会话在#4174
+ * 之前仍会保留其历史遗留的块。 此显示/出口层一
+ * 直把它剥去如此老旧会话，而不是显示生 XML.
+ * 带有服务器侧上传路径。
  *
- * Accepted tradeoff (review): a live user typing the legacy spelling can
- * hide their own message text / fabricate file chips — display-only and
- * self-inflicted, with no backend semantics. Age-gating the legacy
- * spelling is a possible follow-up if this ever matters.
+ * 接受权衡(review):一个输入遗留拼写的
+ * 活用户可以隐藏自己的消息文本/编织文件芯片—
+ * —只显示并自发地被删除，没有后端语义。 年龄
+ * 分解遗留拼写是可能的后继，如果这有关系的话。
  */
 export function stripUploadedFilesTag(content: string): string {
   return content
@@ -1187,24 +1187,24 @@ export function stripUploadedFilesTag(content: string): string {
 }
 
 /**
- * Tag names that backend middlewares wrap around internal payloads before
- * letting them ride along inside LangGraph message ``content``.
+ * 后端中间器件在允许其沿内载 LangGraph 信息
+ * ``content`` 行走之前，先将内部有效载荷包裹在后端的标记名称。
  *
- * These markers are *not* user copy — they come from:
+ * 这些标记是*不是*用户副本——来自:
  *
- * - ``UploadsMiddleware`` → ``<current_uploads>`` (``<uploaded_files>`` is
- *   the pre-#4174 spelling, still stripped here for display/export only so
- *   legacy history does not leak raw blocks or server paths — see #4212)
+ * - ``UploadsMiddleware`` → ``<current_uploads>``
+ *   (``<uploaded_files>`` 预#4174 拼写， 此处仍然
+ *   剥去仅用于显示/导出， 这样历史不会泄露原始块或服务器路径 —— 见 #4212)
  * - ``SkillActivationMiddleware`` → ``<slash_skill_activation>``
- * - ``DynamicContextMiddleware`` → ``<system-reminder>`` (carrying
- *   ``<memory>`` / ``<current_date>`` inside), plus the Phase-2 project
- *   context blocks: ``<project name="…">`` (instructions identity) and the
- *   request-scoped ``<documents count=… shown=…>`` shelf index.
+ * - ``DynamicContextMiddleware`` → ``<system-reminder>``
+ *   (载运) ``<memory>`` / ``<current_date>``,
+ *   加上第二阶段项目上下文块: ``<project name="…">`` (指示身份)
+ *   和请求范围d ``<documents count=… shown=…>`` 架式索引。
  *
- * The primary export filter is {@link isHiddenFromUIMessage}. This list is
- * the defence-in-depth strip for any message that — by middleware bug,
- * provider quirk, or merge-conflict regression — slips through without
- * its ``hide_from_ui`` flag set.
+ * 主导出过滤器是 QQlink isHiddenFromUIMessage
+ * }。 此列表是任何消息的防御- 深入
+ * 条， 由中件错误， 提供方突起， 或合并- 冲突回归，
+ * 没有设置它的 ``hide_from_ui`` 旗帜。
  */
 export const INTERNAL_MARKER_TAGS = [
   "current_uploads",
@@ -1217,24 +1217,24 @@ export const INTERNAL_MARKER_TAGS = [
   "documents",
 ] as const;
 
-// The project context blocks carry attributes (``<project name="…">``,
-// ``<documents count=… shown=…>``), so the opener match tolerates an
-// attribute span — same shape as the streamdown preprocess regex.
+// 项目上下文块会携带属性 ``<project name="…">``,
+// ``<documents count=… shown=…>``
+// 等，因此开口者会容忍一个属性跨度——形状与下行进程预处理正版相同。
 const INTERNAL_MARKER_RE = new RegExp(
   `<(${INTERNAL_MARKER_TAGS.join("|")})(?:\\s[^>]*)?>[\\s\\S]*?</\\1>`,
   "g",
 );
 
 /**
- * Character ranges that must survive marker stripping: fenced code blocks
- * (marker-aware, so a shorter or different fence inside a block does not
- * close it, and a fence line that carries an info string never closes one)
- * and 4-space indented code lines — the same protection the render
- * path applies in ``stripLeakedSystemTags``. ``project`` and ``documents``
- * are generic tag names, so a fenced Maven ``pom.xml`` or pasted XML must not
- * lose its span on export; a marker whose span STARTS inside a protected
- * range is left alone, while injected blocks (never fenced) keep being
- * removed even when their content contains a fence.
+ * 必须在标记剥取后幸存的字符范围:栅栏式代码块(标记-意识，所
+ * 以一个街区内一个较短或不同的栅栏不会关闭，而一个带信息串的栅
+ * 栏线永远不会关闭一个)和4个空间缩放的代码行——与渲染道
+ * ``stripLeakedSystemTags`` 一样的保
+ * 护。 ``project`` 和 ``documents``
+ * 标记名称是通用的，因此，一个被栅栏所贴的Maven
+ * ``pom.xml`` 或被粘贴的 XML 在出口时不得失
+ * 去其期限。保护范围内的长度 STARTS 被单独地放出，
+ * 而注射的块(从未被栅栏)即使其内容含有栅栏，仍被取出。
  */
 function protectedCodeRanges(content: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
@@ -1253,32 +1253,32 @@ function protectedCodeRanges(content: string): Array<[number, number]> {
         fenceMarker = null;
       }
     } else if (fenceMarker !== null) {
-      // Inside a fenced block: covered by the open range.
+      // 被围成的地块内:被开阔的地段所覆盖。
     } else if (INDENTED_CODE_RE.test(line)) {
       ranges.push([offset, offset + line.length]);
     }
     offset += line.length + 1;
   }
   if (fenceMarker !== null) {
-    // Unclosed fence: everything after the opener is code.
+    // 被关闭的栅栏:打开器后的一切都是代码。
     ranges.push([fenceStart, content.length]);
   }
   return ranges;
 }
 
 /**
- * Strip every known backend-injected marker from message content.
+ * 从信件内容中去除所有已知的后端注入标记。
  *
- * Intended for the chat export path where a marker leaking through is a
- * privacy regression. UI render paths should keep using
- * {@link stripUploadedFilesTag} — they receive ``hide_from_ui`` messages
- * via a separate filter and the narrower function avoids stripping content
- * a user might legitimately type into a meta-discussion (e.g. asking the
- * model about its own ``<memory>`` system).
+ * 用于聊天导出路径，其中一个标记被泄露是隐私回归。 UI
+ * 使路径应该继续使用QQlink
+ * stripUploadedFilesTag } —— 它们通过单独的过滤器
+ * 接收消息 ``hide_from_ui``, 并且更窄
+ * 的功能避免将用户可能合法输入元讨论的内容剥去 e.g。
+ * 模型关于它自己的 ``<memory>`` 系统。
  *
- * Code-aware like the renderer: markers inside fenced or indented code
- * blocks are preserved, so a pasted ``<project>``/``<documents>`` snippet in
- * a code block is not silently deleted from the exported markdown.
+ * 代码意识像渲染器:被栅栏或缩入的代码块内的标记被保留，因此一
+ * 个被粘贴 ``<project>`` / ``<documents>``
+ * 代码块中的片段不会默地从输出的标记下被删除。
  */
 export function stripInternalMarkers(content: string): string {
   const protectedRanges = protectedCodeRanges(content);
@@ -1296,11 +1296,11 @@ export function stripInternalMarkers(content: string): string {
     .trim();
 }
 
-// The upload context block renders sizes as human-readable strings
-// (uploads_middleware.py::_format_file_entry emits "<n> KB" / "<n> MB",
-// mirroring formatBytes). Convert them back to bytes so the parsed
-// FileInMessage.size honours its bytes contract and chips re-render at the
-// original magnitude instead of e.g. treating "177.6 KB" as 177 bytes.
+// 上传上下文使用易读大小，例如 “<n> KB” 或 “<n
+// > MB”。uploads_middleware.py::_format_file_entry
+// 与 formatBytes
+// 使用同一格式。解析后转回字节，以符合
+// FileInMessage.size 的单位要求，保留标签的正确显示。
 function parseHumanReadableSize(raw: string): number {
   const match = /([\d.]+)\s*(B|KB|MB|GB|TB)?/i.exec(raw.trim());
   if (!match) return 0;
@@ -1318,9 +1318,9 @@ function parseHumanReadableSize(raw: string): number {
 }
 
 export function parseUploadedFiles(content: string): FileInMessage[] {
-  // Match the upload context block. <current_uploads> is what
-  // UploadsMiddleware emits (#4174); <uploaded_files> is kept for
-  // display-only backward compatibility with pre-#4174 history (#4212).
+  // 匹配上传上下文块。 < current_uploads > 是哪些内容
+  // UploadsMiddleware 发送 #4174; < uploaded_files
+  // > 保存在只显示后与前- #4174 历史#4212相容的上传上。
   const uploadedFilesRegex =
     /<(current_uploads|uploaded_files)>([\s\S]*?)<\/\1>/;
   // eslint-disable-next-line @typescript-eslint/prefer-regexp-exec
@@ -1332,21 +1332,21 @@ export function parseUploadedFiles(content: string): FileInMessage[] {
 
   const uploadedFilesContent = match[2];
 
-  // Check if it's "No files have been uploaded yet."
+  // 检查是否为"还没有上传文件".
   if (uploadedFilesContent?.includes("No files have been uploaded yet.")) {
     return [];
   }
 
-  // Check if the backend reported no new files were uploaded in this message
+  // 检查后端是否报告此信件中没有上传新文件
   if (uploadedFilesContent?.includes("(empty)")) {
     return [];
   }
 
-  // Parse file list
-  // Format: - filename (size)\n  Path: /path/to/file
-  // The filename itself may contain parentheses (e.g. "photo (1).png"), so
-  // the size group is anchored on the trailing "(<number> <unit>)" pair the
-  // backend emits instead of stopping the filename at the first "(".
+  // 解析文件列表格式: - 文件名( 大小)\n 路
+  // 径: /path/to/file 文件名本身可能
+  // 包含括号 e.g. “ pg”, 因此大小组以后
+  // 端的“ ( < 数字 > <unit>)” 来定
+  // 位， 而不是在第一个“ () ” 时停止文件名。
   const fileRegex =
     /- (.+)\s*\(([\d.]+\s*(?:B|KB|MB|GB|TB))\)\s*\n\s*Path:\s*([^\n]+)/gi;
   const files: FileInMessage[] = [];

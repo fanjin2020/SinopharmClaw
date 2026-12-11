@@ -62,8 +62,8 @@ async def test_cancelled_async_rebind_holds_serializer_until_previous_release_fi
         rebind_task.cancel("second cancellation")
         await asyncio.sleep(0)
 
-        # Cancelling the awaiter must not release the per-thread serializer
-        # while the blocking provider release is still running in its worker.
+        # 取消等待器不得在屏蔽提供方仍
+        # 在其工人运行时放出每行串行器。
         assert not rebind_task.done()
 
         contender_done = threading.Event()

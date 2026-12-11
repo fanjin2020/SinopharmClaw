@@ -12,8 +12,8 @@ for (const lang of ["en", "zh"]) {
       "lang",
       lang === "zh" ? "zh-CN" : "en-US",
     );
-    // Keep the real Nextra combobox, portal, Radix modal and browser scrolling.
-    // Only the search-engine response is deterministic; no generated index is needed.
+    // 保留真实的Nextra组合框，出入口,Radix模式和浏览器滚动。
+    // 只有搜索引擎响应是决定性的。不需要生成索引。
     await page.evaluate((language) => {
       Object.defineProperty(window, "pagefind", {
         configurable: true,
@@ -56,7 +56,7 @@ for (const lang of ["en", "zh"]) {
       ),
     ).toBe(true);
 
-    // Wait for the sheet/anchored panel's opening transition before gestures.
+    // 等待表/被检查板的开放过渡，然后手势。
     await results.hover({ position: { x: 20, y: 60 } });
     const bounds = (await results.boundingBox())!;
     await page.mouse.wheel(0, 300);

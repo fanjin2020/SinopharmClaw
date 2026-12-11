@@ -85,10 +85,10 @@ describe("ArtifactTablePreview", () => {
     ).toBe(longText);
   });
   it("cuts a long cell by code points so an emoji never splits", () => {
-    // 120 code points but 121 UTF-16 units: the cell fits and keeps its last
-    // character instead of losing it to a unit-based cut.
+    // 120个代码点但121个 UTF -16个单元:单元格
+    // 符合并保持其最后一个字符，而不是丢失给一个单位取的切口。
     const fits = `${"a".repeat(118)}😀b`;
-    // 122 code points: the cut lands after the whole emoji, never inside it.
+    // 122码点:被割去的地块整个"情感"之后，从不在里面。
     const overflows = `${"a".repeat(119)}😀bc`;
     state.result.rows = [
       ["ID", "Note"],
@@ -96,7 +96,7 @@ describe("ArtifactTablePreview", () => {
       ["00456", overflows],
     ];
     mount();
-    // 120 code points is inside the budget: no expand control at all.
+    // 120个代码点在预算范围内:完全没有扩展控制。
     expect(screen.getByRole("cell", { name: fits })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "View cell: row 1, column 2" }),

@@ -82,33 +82,33 @@ def _legacy_entry(thread_id: str, *, user_id: str = "u", created_at: float = 1_7
     return {"thread_id": thread_id, "user_id": user_id, "created_at": created_at, "updated_at": created_at if updated_at is None else updated_at}
 
 
-# ── key helpers ─────────────────────────────────────────────────────────────
+# 关键帮助者
 
 
 async def test_binding_key_matches_the_legacy_json_key_shape():
     assert binding_key("slack", "C1") == "slack:C1"
     assert binding_key("slack", "C1", "171.1") == "slack:C1:171.1"
-    assert binding_key("slack", "C1", "") == "slack:C1"  # an empty topic is "no topic", as the JSON store treated it
+    assert binding_key("slack", "C1", "") == "slack:C1"  # 空的话题是“ 无话题”, 因为 JSON 商店对待它
     assert binding_key("slack", "C1", None) == "slack:C1"
 
 
 async def test_split_binding_key_mirrors_the_legacy_list_entries_parsing():
     assert split_binding_key("slack:C1") == ("slack", "C1", None)
     assert split_binding_key("slack:C1:171.1") == ("slack", "C1", "171.1")
-    # The legacy format is ambiguous once a chat id carries a colon; the JSON
-    # ``list_entries`` split on the first two colons and so does the import.
+    # 遗留格式在聊天id带有克号后会模糊。 JSON
+    # ``list_entries`` 在前两个克号上会分出并导入。
     assert split_binding_key("github:owner/repo:42:coder") == ("github", "owner/repo", "42:coder")
     assert split_binding_key("broken") == ("broken", "", None)
 
 
-# ── shared contract ─────────────────────────────────────────────────────────
+# 共享合同
 
 
 async def test_set_and_get_thread_id(store):
     await store.set_thread_id("slack", "ch1", "thread-abc", user_id="u1")
     assert await store.get_thread_id("slack", "ch1") == "thread-abc"
     assert await store.get_thread_id("slack", "nonexistent") is None
-    assert await store.get_thread_id("slack", "ch1", topic_id="t") is None  # a topic key is not the base key
+    assert await store.get_thread_id("slack", "ch1", topic_id="t") is None  # 主题密钥不是基础密钥
 
 
 async def test_topic_mappings_are_independent_of_the_base_mapping(store):
@@ -118,7 +118,7 @@ async def test_topic_mappings_are_independent_of_the_base_mapping(store):
     assert await store.get_thread_id("test", "chat1") == "base-thread"
     assert await store.get_thread_id("test", "chat1", topic_id="topic-1") == "topic-thread"
     assert await store.get_thread_id("test", "chat1", topic_id="topic-2") == "topic-thread-2"
-    # An empty topic id means "no topic", exactly as the JSON key builder treated it.
+    # 空出的主题id意为"没有话题",与 JSON 密钥构建者对待它时完全相同。
     assert await store.get_thread_id("test", "chat1", topic_id="") == "base-thread"
 
 
@@ -151,7 +151,7 @@ async def test_remove_without_topic_clears_the_base_and_every_topic_of_that_chat
     await store.set_thread_id("slack", "ch1", "base")
     await store.set_thread_id("slack", "ch1", "topic-a", topic_id="a")
     await store.set_thread_id("slack", "ch1", "topic-b", topic_id="b:c")
-    await store.set_thread_id("slack", "ch10", "other-chat")  # shares the prefix text, not the chat
+    await store.set_thread_id("slack", "ch10", "other-chat")  # 共享前缀文本， 而不是聊天
     await store.set_thread_id("feishu", "ch1", "other-channel")
     assert await store.remove("slack", "ch1") is True
     assert await store.get_thread_id("slack", "ch1") is None
@@ -184,7 +184,7 @@ async def test_list_entries_all_and_filtered_with_the_legacy_shape(store):
     assert (slack["chat_id"], slack["thread_id"], slack["user_id"]) == ("ch1", "t1", "u1")
     assert isinstance(slack["created_at"], float) and isinstance(slack["updated_at"], float)
     feishu = by_channel["feishu"]
-    assert feishu["topic_id"] == "om_1"  # present only for topic mappings
+    assert feishu["topic_id"] == "om_1"  # 仅用于主题映射
     assert (feishu["chat_id"], feishu["thread_id"], feishu["user_id"]) == ("ch2", "t2", "u2")
 
     filtered = await store.list_entries(channel_name="slack")
@@ -213,7 +213,7 @@ async def test_entries_survive_a_new_store_instance_over_the_same_storage(tmp_pa
         await engine.dispose()
 
 
-# ── JSON-specific behaviour kept from the original store ────────────────────
+# QQ JSON - 与原店保持特定行为。 QQ
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
@@ -252,7 +252,7 @@ async def test_json_store_construction_is_io_free_and_exposes_the_channels_dir(t
     path = tmp_path / "nested" / "channels" / "store.json"
     store = JsonChannelStore(path)
     assert store.channels_dir == path.parent
-    assert not path.parent.exists()  # nothing is created or read until the first access
+    assert not path.parent.exists()  # 第一次访问前， 任何内容都不会创建或读取
 
 
 async def test_json_store_concurrent_list_and_mutation(tmp_path, monkeypatch):
@@ -297,7 +297,7 @@ async def test_json_store_concurrent_list_and_mutation(tmp_path, monkeypatch):
     assert {(entry["channel_name"], entry["chat_id"]) for entry in entries} == {("slack", "ch1"), ("feishu", "ch2")}
 
 
-# ── the multi-replica reproduction ──────────────────────────────────────────
+# 复制的多层
 
 
 async def test_two_json_stores_over_one_file_do_not_see_each_other(tmp_path):
@@ -308,13 +308,13 @@ async def test_two_json_stores_over_one_file_do_not_see_each_other(tmp_path):
     path = tmp_path / "store.json"
     replica_a = JsonChannelStore(path)
     replica_b = JsonChannelStore(path)
-    assert await replica_b.get_thread_id("slack", "C1") is None  # B has loaded (an empty) file
+    assert await replica_b.get_thread_id("slack", "C1") is None  # B 已装入( 空) 文件
 
     await replica_a.set_thread_id("slack", "C1", "thread-from-a")
-    assert await replica_b.get_thread_id("slack", "C1") is None  # invisible to B
+    assert await replica_b.get_thread_id("slack", "C1") is None  # B型看不见
 
     await replica_b.set_thread_id("slack", "C2", "thread-from-b")
-    assert json.loads(path.read_text(encoding="utf-8")).keys() == {"slack:C2"}  # A's binding clobbered on disk
+    assert json.loads(path.read_text(encoding="utf-8")).keys() == {"slack:C2"}  # A的绑定被打碎在磁盘上
     assert await JsonChannelStore(path).get_thread_id("slack", "C1") is None
 
 
@@ -352,7 +352,7 @@ async def test_concurrent_set_from_two_sql_stores_keeps_one_row_per_key(tmp_path
         await engine.dispose()
 
 
-# ── one-time import of channels/store.json ──────────────────────────────────
+# 频道一次性导入/ store.json
 
 
 async def test_import_moves_every_legacy_entry_into_the_table_and_renames_the_file(tmp_path, caplog):
@@ -379,7 +379,7 @@ async def test_import_moves_every_legacy_entry_into_the_table_and_renames_the_fi
         entries = {binding_key(e["channel_name"], e["chat_id"], e.get("topic_id")): e for e in await store.list_entries()}
         assert entries["slack:C1"]["user_id"] == "U1"
         assert entries["slack:C1"]["created_at"] == 1_700_000_000.0
-        assert entries["slack:C1"]["updated_at"] == 1_700_000_100.5  # lossless: the stamps are copied, not regenerated
+        assert entries["slack:C1"]["updated_at"] == 1_700_000_100.5  # 无损失: 邮票被复制， 而不是重生成
         assert entries["feishu:oc_1:om_1"]["topic_id"] == "om_1"
         assert entries["github:owner/repo:42:coder"]["chat_id"] == "owner/repo"
 
@@ -387,7 +387,7 @@ async def test_import_moves_every_legacy_entry_into_the_table_and_renames_the_fi
         migrated = path.with_name("store.json.migrated")
         assert set(json.loads(migrated.read_text(encoding="utf-8"))) == {"slack:C1", "feishu:oc_1:om_1", "github:owner/repo:42:coder"}
 
-        # A second start finds no file: nothing to do.
+        # 第二起没有找到文件:没有做。
         assert await store.import_legacy_json() == 0
         assert len(await store.list_entries()) == 3
     finally:
@@ -403,7 +403,7 @@ async def test_import_leaves_the_file_alone_when_the_table_is_already_populated(
         await store.set_thread_id("slack", "C9", "thread-from-db")
         with caplog.at_level(logging.INFO, logger="app.channels.store"):
             assert await store.import_legacy_json() == 0
-        assert path.exists()  # kept for the operator; a populated table is the source of truth
+        assert path.exists()  # 保存在操作员的手中。 填满的表格是真相的来源
         assert not path.with_name("store.json.migrated").exists()
         assert await store.get_thread_id("slack", "C1") is None
         assert "already" in caplog.text
@@ -433,7 +433,7 @@ async def test_import_keeps_a_corrupt_or_malformed_file_and_skips_bad_entries(tm
         assert corrupt.read_bytes() == contents
         assert not corrupt.with_name("store.json.migrated").exists()
         assert await _sql_store(engine).list_entries() == []
-        # Import-path wording: nothing "starts fresh" here, the file is kept and the import skipped.
+        # 导入路径措辞: 这里没有“ 开始新鲜”, 文件被保存， 导入跳过。
         assert "Corrupt legacy channel store at" in caplog.text and "skipping the import (file kept)" in caplog.text
         assert "starting fresh" not in caplog.text
 
@@ -442,9 +442,9 @@ async def test_import_keeps_a_corrupt_or_malformed_file_and_skips_bad_entries(tm
             partial,
             {
                 "slack:C1": _legacy_entry("good"),
-                "slack:C2": {"user_id": "no-thread"},  # no thread_id: skipped
+                "slack:C2": {"user_id": "no-thread"},  # 否 thread_id:跳过
                 "slack:C3": "not-a-dict",  # skipped
-                "slack:C4": {"thread_id": "stampless"},  # missing stamps and user_id get defaults
+                "slack:C4": {"thread_id": "stampless"},  # 缺少邮票和 user_id 缺省
             },
         )
         store = _sql_store(engine, legacy_path=partial)
@@ -517,7 +517,7 @@ async def test_concurrent_import_from_two_replicas_yields_no_duplicates_and_tole
         replica_a, replica_b = _sql_store(engine_a, legacy_path=path), _sql_store(engine_b, legacy_path=path)
         with caplog.at_level(logging.INFO, logger="app.channels.store"):
             counts = await asyncio.gather(replica_a.import_legacy_json(), replica_b.import_legacy_json())
-        assert sum(counts) == 25  # every row inserted exactly once between the two
+        assert sum(counts) == 25  # 每行在两行之间插入一次
         assert len(await replica_a.list_entries()) == 25
         assert not path.exists()
         assert path.with_name("store.json.migrated").exists()
@@ -538,12 +538,12 @@ async def test_repository_insert_missing_never_duplicates_or_overwrites(tmp_path
         assert await repo.insert_missing(rows) == 1199
         assert await repo.insert_missing(rows) == 0
         assert await repo.count() == 1200
-        assert await store.get_thread_id("slack", "C1") == "live-thread"  # DO NOTHING: the live row wins
+        assert await store.get_thread_id("slack", "C1") == "live-thread"  # DO NOTHING:活排胜出互联网档案馆的存檔，存档日期2013-12-02.
     finally:
         await engine.dispose()
 
 
-# ── selection ───────────────────────────────────────────────────────────────
+# 选择
 
 
 class _Config:
@@ -575,7 +575,7 @@ async def test_resolve_channel_store_uses_the_process_engine_by_default(tmp_path
     assert isinstance(resolve_channel_store(_Config("postgres"), path=path), JsonChannelStore)
 
 
-# ── ChannelService wiring ───────────────────────────────────────────────────
+# ── ChannelService 线条 QQ
 
 
 @pytest.mark.parametrize("contents", CORRUPT_FILE_CONTENTS)
@@ -616,7 +616,7 @@ async def test_channel_service_start_imports_the_legacy_file_once_for_the_sql_st
             assert not path.exists() and path.with_name("store.json.migrated").exists()
         finally:
             await service.stop()
-        # A restart of the service (or a peer starting later) imports nothing more.
+        # 服务重新开始( 或者从稍后开始的对等) 将只导入一个字。
         _write_legacy(path, {"slack:C2": _legacy_entry("thread-2")})
         service = ChannelService(channels_config={}, store=_sql_store(engine, legacy_path=path))
         await service.start()
@@ -658,13 +658,13 @@ async def test_channel_service_stop_during_the_legacy_import_invalidates_that_st
 
         start_task = asyncio.create_task(service.start())
         await asyncio.wait_for(import_entered.wait(), timeout=1)
-        await service.stop()  # lands during the import: bumps the shutdown generation
+        await service.stop()  # 进口过程中的地块: 撞倒关闭的生成
         release_import.set()
         await asyncio.wait_for(start_task, timeout=5)
 
-        manager_start.assert_not_awaited()  # the invalidated start never started the manager
+        manager_start.assert_not_awaited()  # 无效的启动从未启动管理器
         assert service._running is False
-        assert await store.get_thread_id("slack", "C1") == "thread-1"  # the import itself completed
+        assert await store.get_thread_id("slack", "C1") == "thread-1"  # 导入本身已完成
         assert not path.exists()
     finally:
         await engine.dispose()
@@ -695,7 +695,7 @@ async def test_channel_service_defaults_to_the_json_store_without_a_database(tmp
     assert isinstance(ChannelService(channels_config={}, app_config=_Config("memory")).store, JsonChannelStore)
 
 
-# ── PostgreSQL (opt-in) ─────────────────────────────────────────────────────
+# ── 可选的 PostgreSQL 路径 ──
 
 
 async def test_sql_store_round_trips_on_postgres(tmp_path):

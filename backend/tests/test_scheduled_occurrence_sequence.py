@@ -35,8 +35,8 @@ async def occurrence_factories(request, tmp_path):
         if not uri:
             pytest.skip("requires TEST_POSTGRES_URI (real Postgres for occurrence ordering)")
         parts = urlsplit(uri)
-        # CI passes a sync ``postgresql://...?sslmode=disable`` URL; the async
-        # engine needs the asyncpg driver and rejects libpq-only query keys.
+        # CI 通过同步 ``postgresql://...?sslmode=disable``
+        # URL;Aync引擎需要Ayncpg驱动程序，并拒绝libpq-只查询键。
         scheme = "postgresql+asyncpg" if parts.scheme in {"postgres", "postgresql"} else parts.scheme
         query = urlencode([(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key not in {"sslmode", "channel_binding"}])
         uri = urlunsplit(parts._replace(scheme=scheme, query=query))
@@ -217,7 +217,7 @@ async def test_recovery_order_keeps_timestamp_fallback_for_legacy_only_history(o
     first, _second = occurrence_factories
     await _create_task(first)
     now = datetime(2026, 7, 15, 12, 0, tzinfo=UTC)
-    # Unsequenced history is deliberately not assigned guessed sequence values.
+    # 未排序的历史被故意不指定被猜测的序列值。
     for index in range(2):
         await _insert_unsequenced_run(first, f"legacy-{index}", created_at=now + timedelta(days=index))
     assert await _latest_run_id(first) == "legacy-1"
@@ -240,7 +240,7 @@ async def test_recovery_lookup_prefers_the_highest_sequence_whenever_one_exists(
     first, second = occurrence_factories
     await _create_task(first)
     now = datetime(2026, 7, 15, 12, 0, tzinfo=UTC)
-    # The later sequence carries the earlier caller clock: sequence still wins.
+    # 后期的序列会携带更早的呼叫者时钟:序列仍然会取胜。
     with patch("deerflow.persistence.scheduled_task_runs.sql.datetime") as clock:
         clock.now.return_value = now + timedelta(seconds=30)
         await _create_run(first, "older-sequenced")
@@ -279,7 +279,7 @@ async def test_once_recovery_defers_while_any_occurrence_is_live_then_projects_t
     task_repo = ScheduledTaskRepository(first)
     await task_repo.update("task", user_id="user-1", updates={"status": "running"})
     await _create_run(first, "sequenced", status=sequenced_status)
-    # A pre-upgrade node on a skewed clock: no sequence, later caller timestamp.
+    # 扭曲时钟上的一个预升级节点:无序列，后呼号计时符。
     await _insert_unsequenced_run(first, "unsequenced", created_at=datetime.now(UTC) + timedelta(minutes=5), status=unsequenced_status)
     assert await _sequence(first, "sequenced") == 1
     assert await _high_water_mark(first) == 1
@@ -297,7 +297,7 @@ async def test_once_recovery_defers_while_any_occurrence_is_live_then_projects_t
     any_live = sequenced_status in ACTIVE_RUN_STATUSES or unsequenced_status in ACTIVE_RUN_STATUSES
     sequence_outcome = ONCE_TASK_STATUS_BY_RUN_STATUS.get(sequenced_status, "running")
     expected_status, expected_count = ("running", 0) if any_live else (sequence_outcome, 1)
-    for _ in range(2):  # a second pass must not change the outcome
+    for _ in range(2):  # 第二次通过不得改变结果
         count, task = await recover()
         assert task["status"] == expected_status
         assert task["last_error"] is None
@@ -305,8 +305,8 @@ async def test_once_recovery_defers_while_any_occurrence_is_live_then_projects_t
         expected_count = 0
 
     if unsequenced_status in ACTIVE_RUN_STATUSES:
-        # The pre-upgrade node died and occurrence recovery terminalised its
-        # row: the sequence winner now decides, not the newer unsequenced row.
+        # 升级前节点已死，发生恢复已最终结束行:
+        # 顺序胜者现在决定，而不是较新的无序行。
         assert await ScheduledTaskRunRepository(first).update_status("unsequenced", status="interrupted", error="pre-upgrade node died")
         count, task = await recover()
         assert task["status"] == sequence_outcome

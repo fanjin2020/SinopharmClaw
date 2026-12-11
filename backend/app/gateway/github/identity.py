@@ -18,10 +18,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-# UUID5 namespace dedicated to GitHub-driven threads. The bytes themselves
-# are arbitrary; what matters is that every gateway in the fleet uses the
-# *same* namespace so two replicas produce the same thread id for the same
-# (repo, number, agent_name) triple. Don't change this without a migration
+# UUID5 专用 GitHub -驱动会话的命名空间。 字
+# 节本身是任意的。 重要的是舰队中每个网关都使用"同*名空
+# 间",所以两个复制品产生相同的会话id来表示相同的仓库，号
+# 码， agent_name 三相。 不迁移就不要改变这个。
 # plan.
 GITHUB_THREAD_NAMESPACE = uuid.UUID("a3f4b2c1-7e8d-4f6a-b9c0-1234567890ab")
 

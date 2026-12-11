@@ -20,10 +20,10 @@ if TYPE_CHECKING:
 
 FinalizationObserver = Callable[..., Awaitable[None]]
 
-# Lifecycle vocabulary, pinned as ``lifecycle_events``, ``lifecycle_reasons``
-# and ``notification_events`` in contracts/scheduled_goal_notes_contract.json.
-# ``task_paused`` is the automatic pause; the agent's own stop is
-# ``task_stopped``; ``task_finished`` is a once task's outcome or a reached
+# 生命周期词汇， 被钉入 ``lifecycle_events``, ``lifecycle_reasons`` 财务报告和已审计财务报
+# 表 ``notification_events`` 合同/合同中scheduled_goal_notes_contract.json.
+# ``task_paused`` 是自动暂停。 智能体自己的站点是
+# ``task_stopped`` ``task_finished`` 是一次任务的结果或达到的
 # ``max_runs`` / ``end_at``.
 RUN_EVENT_BY_STATUS: dict[str, str] = {"success": "run_completed", "failed": "run_failed", "unmet": "run_unmet"}
 LIFECYCLE_EVENTS: tuple[str, ...] = ("task_stopped", "task_paused", "task_finished")
@@ -33,11 +33,11 @@ LIFECYCLE_REASONS: dict[str, tuple[str, ...]] = {
     "task_finished": ("max_runs", "end_at", "once_done", "once_failed"),
 }
 NOTIFICATION_EVENTS: tuple[str, ...] = (*RUN_EVENT_BY_STATUS.values(), "task_paused", "task_stopped", "task_finished")
-# A once task's ``task_finished`` reports its own run outcome only for these.
+# 一次任务 ``task_finished`` 只报告它自己的运行结果。
 _ONCE_OUTCOME_STATUSES = frozenset(RUN_EVENT_BY_STATUS)
 
-# Host-written task ``last_error`` values that the tasks page translates;
-# contracts/scheduled_goal_notes_contract.json pins them for the frontend.
+# 主机写任务 ``last_error`` 值，任务页翻译。 3.
+# 合同/ scheduled_goal_notes_contract.json 为前端贴上。
 AGENT_STOP_LAST_ERROR_PREFIX = "stopped by the agent in run "
 AUTO_PAUSE_LAST_ERROR = "paused after 3 unmet scheduled goal runs"
 
@@ -46,9 +46,9 @@ def utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
-# Goal-check failures: the host could not judge the run, so it neither counts
-# as a miss nor resets the unmet streak. Pinned as ``check_failure_codes`` in
-# contracts/scheduled_goal_notes_contract.json.
+# 目标检查失败: 主机无法判断运行， 因此既不算为错失， 也不重排未实现
+# 的行程。 ``check_failure_codes`` 合同/合同中
+# scheduled_goal_notes_contract.json.
 CHECK_FAILURE_CODES = ("evaluator_failed", "no_durable_end_of_turn", "thread_changed_after_evaluation", "thread_changed_before_continuation")
 _WAIT_CODES = ("external_wait", "blocked:external_wait")
 _STREAK_NEUTRAL_CODES = _WAIT_CODES + CHECK_FAILURE_CODES
@@ -82,8 +82,8 @@ async def _unmet_streak(session: AsyncSession, task: ScheduledTaskRow, occurrenc
     verdict = occurrence.goal_verdict or {}
     if occurrence.trigger != "scheduled" or occurrence.status != "unmet" or occurrence.error in _STREAK_NEUTRAL_CODES or verdict.get("blocker") == "external_wait":
         return False
-    # Runs judged against an earlier goal, prompt, stop condition or note set
-    # never count (the boundary moves on those edits, not on resume).
+    # 运行以先前的入球判断， 快速， 停止条件或注释设
+    # 置从不计数( 这些编辑的边界移动， 而不是恢复)。
     boundary = task.unmet_streak_after_seq
     if boundary is not None and (occurrence.occurrence_seq is None or occurrence.occurrence_seq <= boundary):
         return False
@@ -128,8 +128,8 @@ async def finalize_occurrence(
         return False
     if status not in TERMINAL_RUN_STATUSES:
         raise ValueError(f"unsupported terminal occurrence status: {status!r}")
-    # Copy and validate JSON before committing an evaluator result. Do not let
-    # mutable in-memory evidence rewrite an already recorded occurrence.
+    # 在完成评估结果前复制和验证 JSON,
+    # 不要让可变的内存证据重写已经记录的发生。
     verdict = json.loads(json.dumps(goal_verdict)) if goal_verdict is not None else None
     if status == "success" and occurrence.goal_objective is not None and (verdict is None or verdict.get("satisfied") is not True):
         status = "unmet"
@@ -143,8 +143,8 @@ async def finalize_occurrence(
     occurrence.lease_expires_at = None
     if task is None:
         return True
-    # The lifecycle events below fire only on a real transition, so read the
-    # status before the projection turns ``running`` back into ``enabled``.
+    # 火力下的生命周期事件只在真正的过渡时发生，所以读取投影前的
+    # 状况 ``running`` 回转 ``enabled``.
     previous_status = task.status
     if run_id is not None:
         account_launch(task, occurrence, run_id)
@@ -155,26 +155,26 @@ async def finalize_occurrence(
         task.last_run_at = launched_at
         task.last_run_id = run_id
         task.last_thread_id = occurrence.thread_id
-        # A manual recurring run is an extra trial. Keep the task's existing
-        # cadence; only scheduled runs and once-task boundary logic advance it.
+        # 手动重复运行是额外的尝试。 保留任务的现有
+        # cadence; 只有预定运行和一次任务边界逻辑推进它。
         if should_advance_schedule_cursor(task.schedule_type, trigger=occurrence.trigger):
             task.next_run_at = next_run_at(task.schedule_type, task.schedule_spec, task.timezone, now=launched_at)
         task.lease_owner = None
         task.lease_expires_at = None
         if task.schedule_type != "once" and task.status == "running":
             task.status = "enabled"
-    # A trial on a task the host paused keeps the pause reason ("Paused by
-    # agent" / "Auto-paused"); the trial's own outcome stays on its run row.
+    # 有关任务的审判主持人暂停会保留暂停的理由("Paused by 智能体
+    # " /"Aut-production"); 审判本身的结果会留在跑行上。
     if not (occurrence.trigger == "manual" and task.status == "paused" and is_host_pause_marker(task.last_error)):
         task.last_error = error
     events: tuple[str, ...] = (RUN_EVENT_BY_STATUS[status],) if status in RUN_EVENT_BY_STATUS else ()
-    # A once task's result remains meaningful: an unmet once task failed.
-    # Limits and agent stop apply to the recurring schedule lifecycle.
+    # 一旦任务的结果仍然有意义:一旦任务失败，就无法实现。
+    # 限制和智能体停止适用于经常性的时间表生命周期。
     if task.schedule_type == "once":
-        # A trial ahead of the run time leaves the task as it was.
+        # 提前进行审判，任务就如以前一样。
         if not once_run_still_scheduled(task, occurrence):
             task.status = ONCE_TASK_STATUS_BY_RUN_STATUS[status]
-            # A cancel or a skip (``cancelled``) stays silent, like interrupted runs.
+            # 取消或跳过 ``cancelled`` 保持安静，就像被中断的跑道一样。
             if status in _ONCE_OUTCOME_STATUSES:
                 events += ("task_finished",)
     elif await end_condition_reached(session, task, now=finished_at):
@@ -183,8 +183,8 @@ async def finalize_occurrence(
         if previous_status in LIVE_TASK_STATUSES:
             events += ("task_finished",)
     elif occurrence.stop_requested_run_id is not None and occurrence.stop_requested_run_id == run_id:
-        # The stop applies whatever the run's own outcome (PR1 semantics); the
-        # notice carries ``run_status`` so it never claims a clean finish.
+        # 停止时无论跑队本身的结果 PR1 语义上如何适用。通知中包
+        # 含 ``run_status``,所以它从未声称完事完事。
         task.status = "paused"
         task.last_error = f"{AGENT_STOP_LAST_ERROR_PREFIX}{run_id}"
         if previous_status != "paused":

@@ -27,7 +27,7 @@ from app.gateway.csrf_middleware import (
     should_check_csrf,
 )
 
-# ── Setup ────────────────────────────────────────────────────────────
+# 设置 QQ
 
 _TEST_SECRET = "test-secret-for-auth-type-system-tests-min32"
 
@@ -62,7 +62,7 @@ def _setup_config():
     set_auth_config(AuthConfig(jwt_secret=_TEST_SECRET))
 
 
-# ── CSRF Middleware Path Matching ────────────────────────────────────
+# ++ CSRF 中间软件路径匹配 ++
 
 
 class _FakeRequest:
@@ -124,7 +124,7 @@ def test_csrf_checks_post_to_protected():
     assert should_check_csrf(req) is True
 
 
-# ── Structured Error Response Format ────────────────────────────────
+# QQ 结构化错误反应格式QQ
 
 
 def test_auth_error_response_has_code_and_message():
@@ -147,7 +147,7 @@ def test_auth_error_response_all_codes_serializable():
         assert d["code"] == code.value
 
 
-# ── decode_token Caller Pattern ──────────────────────────────────────
+# ── decode_token 呼叫模式 QQ
 
 
 def test_decode_token_expired_maps_to_token_expired_code():
@@ -162,7 +162,7 @@ def test_decode_token_expired_maps_to_token_expired_code():
     result = decode_token(token)
     assert result == TokenError.EXPIRED
 
-    # Verify the mapping pattern used in route handlers
+    # 验证路由处理器使用的映射模式
     code = AuthErrorCode.TOKEN_EXPIRED if result == TokenError.EXPIRED else AuthErrorCode.TOKEN_INVALID
     assert code == AuthErrorCode.TOKEN_EXPIRED
 
@@ -193,7 +193,7 @@ def test_decode_token_malformed_maps_to_token_invalid_code():
     assert code == AuthErrorCode.TOKEN_INVALID
 
 
-# ── Login Response Format ────────────────────────────────────────────
+# QQ 登录响应格式QQ
 
 
 def test_login_response_model_has_no_access_token():
@@ -215,7 +215,7 @@ def test_login_response_model_fields():
     assert fields == {"expires_in", "needs_setup"}
 
 
-# ── AuthConfig in Route ──────────────────────────────────────────────
+# ── AuthConfig 路线中
 
 
 def test_auth_config_token_expiry_used_in_login_response():
@@ -227,14 +227,14 @@ def test_auth_config_token_expiry_used_in_login_response():
     assert resp.expires_in == expected_seconds
 
 
-# ── UserResponse Type Preservation ───────────────────────────────────
+# QQ UserResponse 类型保存 QQ
 
 
 def test_user_response_system_role_literal():
     """UserResponse.system_role should only accept 'admin' or 'user'."""
     from app.gateway.auth.models import UserResponse
 
-    # Valid roles
+    # 有效作用
     resp = UserResponse(id="1", email="a@b.com", system_role="admin")
     assert resp.system_role == "admin"
 
@@ -260,7 +260,7 @@ def test_user_response_accepts_configured_custom_role():
 # ══════════════════════════════════════════════════════════════════════
 
 
-# ── get_current_user structured 401 responses ────────────────────────
+# ── get_current_user 结构化401个答复
 
 
 def test_get_current_user_no_cookie_returns_not_authenticated():
@@ -336,7 +336,7 @@ def test_get_current_user_malformed_token_returns_token_invalid():
     assert detail["code"] == "token_invalid"
 
 
-# ── decode_token edge cases ──────────────────────────────────────────
+# ── decode_token 边框
 
 
 def test_decode_token_empty_string_returns_malformed():
@@ -351,7 +351,7 @@ def test_decode_token_whitespace_returns_malformed():
     assert result == TokenError.MALFORMED
 
 
-# ── AuthConfig validation edge cases ─────────────────────────────────
+# ── AuthConfig 校正边缘大小写
 
 
 def test_auth_config_missing_jwt_secret_raises():
@@ -401,7 +401,7 @@ def test_get_auth_config_missing_env_var_generates_ephemeral(caplog):
         cfg._auth_config = old
 
 
-# ── CSRF middleware integration (unhappy paths) ──────────────────────
+# ++ CSRF 中间软件集成(不愉快路径) ++
 
 
 def _make_csrf_app():
@@ -486,7 +486,7 @@ def test_csrf_middleware_sets_cookie_on_auth_endpoint():
     assert CSRF_COOKIE_NAME in resp.cookies
 
 
-# ── UserResponse edge cases ──────────────────────────────────────────
+# ── UserResponse 边框
 
 
 def test_user_response_missing_required_fields():
@@ -494,7 +494,7 @@ def test_user_response_missing_required_fields():
     from app.gateway.auth.models import UserResponse
 
     with pytest.raises(ValidationError):
-        UserResponse(id="1")  # missing email, system_role
+        UserResponse(id="1")  # 缺少电子邮件， system_role
 
     with pytest.raises(ValidationError):
         UserResponse(id="1", email="a@b.com")  # missing system_role
@@ -596,7 +596,7 @@ def test_api_login_success_no_token_in_body():
     """Successful login → response body has expires_in but NOT access_token."""
     _setup_config()
     client = _get_auth_client()
-    # Register first
+    # 先登记
     client.post(
         "/api/v1/auth/register",
         json={"email": "contract-test@test.com", "password": "securepassword123"},
@@ -610,7 +610,7 @@ def test_api_login_success_no_token_in_body():
     body = resp.json()
     assert "expires_in" in body
     assert "access_token" not in body
-    # Token should be in cookie, not body
+    # 托克应该用饼干，而不是用身体
     assert "access_token" in resp.cookies
 
 
@@ -619,7 +619,7 @@ def test_api_register_duplicate_returns_structured_400():
     _setup_config()
     client = _get_auth_client()
     email = "dup-contract-test@test.com"
-    # First register
+    # 第一个注册
     client.post("/api/v1/auth/register", json={"email": email, "password": "Tr0ub4dor3a"})
     # Duplicate
     resp = client.post("/api/v1/auth/register", json={"email": email, "password": "AnotherStr0ngPwd!"})
@@ -628,7 +628,7 @@ def test_api_register_duplicate_returns_structured_400():
     assert body["detail"]["code"] == "email_already_exists"
 
 
-# ── Cookie security: HTTP vs HTTPS ────────────────────────────────────
+# QQ Cookie 安全: HTTP vs HTTPS QQ
 
 
 def _unique_email(prefix: str) -> str:
@@ -1073,7 +1073,7 @@ def test_csrf_cookie_persistent_on_https():
     csrf_cookies = [h for h in set_cookies if "csrf_token=" in h]
     assert csrf_cookies, "csrf_token cookie not set on HTTPS register"
     assert "max-age" in csrf_cookies[0].lower(), "csrf_token must be persistent over HTTPS so iOS PWAs don't drop it as a session cookie"
-    # It must pair with the access_token's lifetime: both persistent on HTTPS.
+    # 它必须与 access_token 的寿命相配:两者都坚持在 HTTPS 上。
     access_cookies = [h for h in set_cookies if "access_token=" in h]
     assert access_cookies and "max-age" in access_cookies[0].lower()
 

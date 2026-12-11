@@ -41,14 +41,14 @@ class _Dataset:
 
     @property
     def id(self) -> str:
-        # Recomputed from authorized catalogs; no reverse-map database, truncation,
-        # key material or ambiguous concatenation. Key rotation preserves IDs.
+        # 从授权目录中重算。 没有倒映数据库， 切换， 关
+        # 键材料或模糊的连接。 key 旋转保存了 ID。
         identity = [str(self.binding.space.base_url).rstrip("/"), self.binding.space.tenant_id, self.native_id]
         return "wk1_" + hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
 
 
 def _items(data: object) -> list[dict[str, Any]]:
-    # Go nil slices are encoded as null, including an empty search result.
+    # Go 0 切片被编码为 null,包括空搜索结果。
     if data is None:
         return []
     if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
@@ -86,9 +86,9 @@ class WeKnoraProvider:
         return bindings
 
     async def _request(self, binding: _Binding, method: str, path: str, *, envelope: bool = True, **kwargs: Any) -> dict[str, Any]:
-        # Client per request prevents tenant/credential mutation across users and
-        # event loops. SSL trust loading runs off-loop. Never follow redirects
-        # carrying privileged credentials.
+        # 客户每一次请求都防止用户之间发生租户/信用
+        # 突变，避免事件循环。 SSL 信任加载运
+        # 行关闭，永远不要跟踪带有特权的重定向凭据。
         try:
             async with await asyncio.to_thread(
                 httpx.AsyncClient,
@@ -112,7 +112,7 @@ class WeKnoraProvider:
                             raise RuntimeError("WeKnora response exceeds the supported size")
                     payload = json.loads(raw)
         except (httpx.HTTPError, ValueError):
-            # No raw body, URL, request headers or credential-bearing cause.
+            # 没有任何生体 URL,请求头或证书的有因。
             raise RuntimeError("WeKnora request failed or returned invalid JSON") from None
         if not isinstance(payload, dict):
             raise RuntimeError("Invalid WeKnora response")
@@ -196,8 +196,8 @@ class WeKnoraProvider:
         if not set(selected) <= datasets.keys():
             raise PermissionError("Selected WeKnora knowledge base is unavailable")
         documents: dict[tuple[str, str], dict[str, Any]] = {}
-        # Validate every constrained resource before any search; no partial
-        # success and no unfiltered retry if any selection fails.
+        # 在任何搜索之前验证每个受限制的资源。 没有部分
+        # 成功， 如果任何选择失败， 也不会重新进行过滤。
         for dataset_id, ids in filters.items():
             for document_id in ids:
                 documents[dataset_id, document_id] = await self._document(datasets[dataset_id], document_id)
@@ -207,10 +207,10 @@ class WeKnoraProvider:
                 break
             ds = datasets[dataset_id]
             body: dict[str, Any] = {"query_text": query, "match_count": self.settings.match_count, "skip_context_enrichment": True}
-            # The KB-bound endpoint authorizes restricted API keys and intersects
-            # document IDs with this base. The global knowledge-search endpoint
-            # rejects knowledge_ids for such keys; adding base targets there
-            # would also widen retrieval through its union semantics.
+            # KB 的约束端点授权限制 API 密钥，并将
+            # 文档ID与此基数相交。 全球知识搜索端点拒绝
+            # knowledge_ids 此类密钥。 增
+            # 加该基数目标也会通过联盟语义来扩大检索范围。
             if dataset_id in filters:
                 body["knowledge_ids"] = filters[dataset_id]
             payload = await self._request(ds.binding, "POST", f"/api/v1/knowledge-bases/{ds.native_id}/hybrid-search", json=body)
@@ -226,15 +226,15 @@ class WeKnoraProvider:
                 cache_key = (dataset_id, document_id)
                 if cache_key not in documents:
                     documents[cache_key] = await self._document(ds, document_id)
-                # SearchResult has no knowledge_base_id; the authoritative detail
-                # endpoint above verifies membership even for unfiltered search.
+                # SearchResult 没有 knowledge_base_id;
+                # 上面的权威细节端点甚至为未过滤的搜索验证会员资格。
                 text = ds.binding.text(item.get("content"), 100_000)
                 if not text:
                     continue
                 title = ds.binding.text(item.get("knowledge_title") or item.get("knowledge_filename") or documents[cache_key].get("title") or documents[cache_key].get("file_name"), 500)
                 source = KnowledgeSource(provider="weknora", title=title, excerpt=text, dataset_name=ds.name) if title else None
-                # v0.8.3 gives offsets/chunk indexes, not a verified page or public
-                # document URL. Leave locators absent instead of synthesizing them.
+                # v0.8.3 给出了折叠/整数索引，而不是一个经过核实的页
+                # 面或公共文档 URL。请不要使用定位符，而不要将它们合成。
                 score = item.get("score")
                 score = score if type(score) in {float, int} and math.isfinite(score) else None
                 hits.append(RetrievalHit(content=text, source=source, score=score))
@@ -260,9 +260,9 @@ class WeKnoraProvider:
             ds = datasets[dataset_id]
             if not ds.wiki_enabled:
                 continue
-            # Wiki search is lexical, unlike document hybrid search. A model's
-            # space-separated keyword combination can miss a matching title.
-            # Retry only an empty successful response, within the same bound KB.
+            # 维基搜索是词汇学的，不同于文档混合搜索，模
+            # 型的空间分隔关键字组合可能会错过匹配标题。
+            # 仅在相同范围内 KB 重试一个空成功响应。
             queries = [query.strip()]
             seen = set()
             for keyword in queries:

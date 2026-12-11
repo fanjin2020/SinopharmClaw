@@ -45,8 +45,8 @@ async function panelWidth(panel: Locator): Promise<number> {
 }
 
 async function dragPanel(handle: Locator, ...deltas: number[]): Promise<void> {
-  // hover() waits for a stable bounding box: the open animation moves the
-  // 1px-wide divider, so coordinates read any earlier miss it entirely.
+  // 悬浮()等待一个稳定的边框: 开口动画会移动 1px
+  // 宽分取器， 因此坐标读取任何早期的完全错过它。
   await handle.hover();
   await expect(handle).toHaveAttribute("data-separator", "hover");
 
@@ -66,12 +66,12 @@ async function dragPanel(handle: Locator, ...deltas: number[]): Promise<void> {
   await mouse.up();
 }
 
-/** Drag the divider left by `distance` px, widening the right panel. */
+/** 将左侧的分隔符拖动 `distance` px, 将右面板拓宽。 */
 async function widenPanel(handle: Locator, distance: number): Promise<void> {
   await dragPanel(handle, -distance);
 }
 
-/** Drag the divider right by `distance` px, narrowing the right panel. */
+/** 将分隔符右移到 `distance` px, 缩小右边的面板。 */
 async function narrowPanel(handle: Locator, distance: number): Promise<void> {
   await dragPanel(handle, distance);
 }
@@ -148,8 +148,8 @@ test.describe("Artifacts panel resize", () => {
     const handle = page.locator('[data-slot="resizable-handle"]');
     await expect(artifactsPanel.getByText("report.html")).toBeVisible();
 
-    // Cross the collapse threshold, then reverse the same drag before the
-    // pointer is released. The final non-zero layout should remain open.
+    // 跨越倒塌阈值， 然后在点出前反转相同
+    // 的拖曳。 最后的非零布局应该保持开放。
     await dragPanel(handle, 500, -500);
 
     await expect(artifactsPanel).toHaveAttribute("aria-hidden", "false");
@@ -192,9 +192,9 @@ test.describe("Artifacts panel resize", () => {
       timeout: 15_000,
     });
 
-    // Listen for the transition instead of sampling widths: `transitionrun`
-    // fires when the transition is created, so a loaded machine dropping
-    // frames cannot turn a real animation into a missed one.
+    // 听取过渡而不是采样宽度: `transitionrun`
+    // 过渡创建时会起火，所以装入
+    // 的机器抛放帧不能将真实的动画变成被忽略的。
     await page.evaluate(() => {
       const store = window as unknown as { __transitions?: string[] };
       store.__transitions = [];
@@ -229,8 +229,8 @@ test.describe("Artifacts panel resize", () => {
       await mouse.down();
       await mouse.move(box!.x - 120, box!.y + box!.height / 2, { steps: 5 });
       const transition = await page.evaluate(() => {
-        // `[data-panel]` is the element the library sizes; the child that
-        // `className` lands on is not the flex item.
+        // `[data-panel]` 是图书库大小的元素。
+        // `className` 登陆上的儿童不是弹性项目。
         const panel = document
           .querySelector("#artifacts")
           ?.closest("[data-panel]");

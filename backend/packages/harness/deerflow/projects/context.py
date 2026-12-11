@@ -27,23 +27,23 @@ from deerflow.runtime.context_keys import CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_K
 
 logger = logging.getLogger(__name__)
 
-# Project statuses whose members keep receiving instructions at run time
-# (archived membership retains instructions and read-only shelf access, §7.1).
+# 项目状况，其成员在运行时不断收到指示(
+# 存档成员保留指示和只读架入,§7.1)。
 _RESOLVABLE_PROJECT_STATUSES = frozenset({"active", "archived"})
 
-# Server-owned additional_kwargs marker identifying this injector's transient
-# request message. Gateway admission strips client-supplied copies from input
-# message metadata (spec §12), so a marked message inside a run is always
-# middleware-produced.
+# 服务器拥有 additional_kwargs
+# 标记，识别这个注射器的瞬间请求消息。 网关收录条
+# 从输入消息元数据(spec §12)中提取客户端提
+# 供的拷贝，因此跑道内有标记的消息总是由中件出产。
 PROJECT_CONTEXT_MESSAGE_MARKER = "deerflow_project_context"
 
-# Reserved message-ID prefix for the transient project message. Recognition
-# never relies on this prefix alone — user messages must never be removed by
-# an ID-prefix or text match (§7.2), so :func:`is_project_context_message`
-# additionally requires the marker and this producer's provenance.
+# 保存了消息- ID 临时项目消息的前缀。 识别永远不能只依靠这
+# 个前缀——用户信息绝不能被一个 ID -前缀或文本匹配(§
+# 7.2)去掉，所以:func: `is_project_context_message`
+# 需要额外的标记和这个出厂者的出厂地。
 PROJECT_CONTEXT_MESSAGE_ID_PREFIX = "__deerflow_project_context__"
 
-# Provenance producer kind stamped on the transient project message.
+# 验收制片人实物在"瞬间"项目信息上盖章。
 _PROJECT_CONTEXT_PRODUCER_KIND = "dynamic_context_project"
 
 
@@ -75,8 +75,8 @@ async def resolve_project_context(thread_store: Any, project_repo: Any, thread_i
         metadata = record.get("metadata")
         project_id = metadata.get(THREAD_PROJECT_METADATA_KEY) if isinstance(metadata, dict) else None
         if not project_id:
-            # Unassigned thread: no project context, and no warning — this is
-            # the common case, not a failure.
+            # 未指定会话:没有项目背景，也没有
+            # 警告——这是常见的情况，不是失败。
             return None
         row = await project_repo.get(project_id)
         if row is None or row.get("status") not in _RESOLVABLE_PROJECT_STATUSES:
@@ -153,9 +153,9 @@ def render_project_block(snapshot: Mapping[str, Any] | None) -> str | None:
     return f"{open_tag}\n</project>"
 
 
-# Actionable overflow note for a truncated shelf index (§10.10): names the
-# tool that walks the tail, so the model is never left knowing "there is
-# more" without a next step.
+# 用于折叠式架子索引的可操作外出注释(§
+# 10.10):指走后端的工具名称，因此模型永
+# 远不会被留下知道"还有更多",没有下一步。
 _SHELF_OVERFLOW_NOTE_TEMPLATE = "…and {omitted} more — call list_project_documents to list them all"
 
 

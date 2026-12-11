@@ -30,8 +30,8 @@ def storage_and_root(request, tmp_path, monkeypatch):
         }[category]
     root.mkdir(parents=True)
 
-    # Keep regressions deterministic and bounded, even on the unfixed scanner.
-    # This delegates every entry and pruning decision to the real os.walk.
+    # 保持回归定型和定界，甚至无固定扫描仪上也保持。
+    # 代表所有进入和决定真实 os.walk
     import os
 
     real_walk = os.walk

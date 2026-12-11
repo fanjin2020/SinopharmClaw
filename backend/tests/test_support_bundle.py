@@ -34,7 +34,7 @@ def test_unreadable_dotenv_keeps_thread_diagnostics(tmp_path, monkeypatch, failu
     home = tmp_path / "data" if configured_home else project / ".deer-flow"
     (home / "threads" / "broken-env" / "user-data").mkdir(parents=True)
     env_file = project / ".env"
-    # A valid prefix must not partially change runtime paths when decoding fails.
+    # 有效的前缀在解码失败时不得部分更改路径运行时。
     env_file.write_bytes(b"DEER_FLOW_HOME=wrong-home\n" + b"#" * 10000 + b"\xff")
     if configured_home:
         monkeypatch.setenv("DEER_FLOW_HOME", str(home))
@@ -391,7 +391,7 @@ def test_redact_data_masks_secret_shaped_keys_in_arbitrary_provider_config():
     assert config["webhook_signing_key"] == "<redacted>"
     assert config["SUPABASE_SERVICE_ROLE_KEY"] == "<redacted>"
     assert config["gh_pat"] == "<redacted>"
-    # Legitimate, non-secret fields in the same open-ended dict must survive.
+    # 同一无限制法令中的合法、非机密的领域必须活下来。
     assert config["endpoint"] == "https://policy.internal/v1"
     assert config["timeout_seconds"] == 30
 
@@ -1001,7 +1001,7 @@ def _local_launcher_home(project):
     serve = (scripts / "serve.sh").read_text(encoding="utf-8")
     pick_python = serve[serve.index("_pick_python() {") :].split("\n}\n", 1)[0] + "\n}\n"
     dotenv_block = serve.split("# ── Load .env", 1)[1].split("\n\n", 1)[1].split("# ── Argument parsing", 1)[0]
-    # The block hands .env to the parser beside it in the checkout's scripts/.
+    # 块手握.env到旁边的解析器在退出的脚本/.
     (project / "scripts").mkdir(exist_ok=True)
     shutil.copy2(scripts / "dotenv_exports.py", project / "scripts" / "dotenv_exports.py")
     defaults = serve[serve.index("# Runtime path defaults.") :].split("# Extra flags", 1)[0]
@@ -1009,9 +1009,9 @@ def _local_launcher_home(project):
         [
             bash,
             "-c",
-            # Git Bash answers with POSIX paths, and its mount table (for example Windows TEMP
-            # at /tmp) is not reproducible from Python, so convert inside the shell. Passing the
-            # value through argv instead would let MSYS rewrite shell syntax inside it.
+            # Git Bash 回答时有 POSIX 路径， 而它的挂载表(例如 Windows
+            # TEMP at /tmp ) 则无法从 Python 复制， 因此在 shell
+            # 内部转换。 通过 argv 传递值会让 MSYS 重写 shell 语法。
             'set -e\ncd "$REPO_ROOT"\n' + pick_python + dotenv_block + defaults + '\nif command -v cygpath >/dev/null 2>&1; then cygpath -w "$DEER_FLOW_HOME"; else printf "%s" "$DEER_FLOW_HOME"; fi',
         ],
         cwd=project,
@@ -1030,7 +1030,7 @@ def test_project_root_only_finds_launchers_default_home(tmp_path, monkeypatch, i
     project = tmp_path / "checkout"
     (project / "backend").mkdir(parents=True)
     runtime_project = tmp_path / "custom-project"
-    # A stale standalone-harness thread must not shadow the local launcher.
+    # 僵化的自相残杀会话决不能给当地发射装置遮蔽。
     (runtime_project / ".deer-flow" / "threads" / "launcher" / "user-data").mkdir(parents=True)
     if source == "shell":
         monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(runtime_project))
@@ -1057,8 +1057,8 @@ def test_dotenv_tilde_matches_launcher_quote_semantics(tmp_path, monkeypatch, va
     user_home.mkdir()
     monkeypatch.setenv("HOME", str(user_home))
     if os.name == "nt":
-        # Git Bash expands "~" from HOME, but Python's expanduser() reads USERPROFILE
-        # on Windows; pin both so the two resolution paths stay comparable.
+        # Git Bash从 HOME 扩展出"~",但 Python 扩展用户()读作
+        # USERPROFILE 在 Windows; 双接一针，所以两个解析道保持可比较性。
         monkeypatch.setenv("USERPROFILE", str(user_home))
     (project / ".env").write_text(f"{variable}={value}\n", encoding="utf-8")
     if variable == "DEER_FLOW_HOME":

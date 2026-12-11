@@ -73,7 +73,7 @@ def test_list_models_projects_reasoning_for_every_model(client):
     }
 
     contract = by_name["glm-5.3-flash"]
-    # Deprecation-window projection: the booleans are derived from the contract.
+    # 折旧-窗口预测:布尔从合同中衍生出来。
     assert contract["supports_thinking"] is True
     assert contract["supports_reasoning_effort"] is True
     assert contract["reasoning"] == {

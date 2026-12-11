@@ -23,7 +23,7 @@ def test_stream_accounts_native_gemini_usage(client, last_text, initial_input):
         for index, (text, inputs, outputs) in enumerate([("Hello", initial_input, 1), (last_text, 10, 4)])
     ]
     try:
-        # Only replace the SDK transport; retain the real adapter and graph.
+        # 只更换 SDK 运输。保留了真正的适配器和图。
         with (
             patch.object(model.client.models, "generate_content_stream", return_value=iter(responses)) as transport,
             patch.object(client, "_ensure_agent"),
@@ -190,8 +190,8 @@ def test_stream_keeps_no_id_usage_deltas(client):
     ids=["lower", "zero", "mixed"],
 )
 def test_stream_snapshot_cannot_subtract_already_accounted_usage(client, snapshot_mode, final_usage, expected):
-    # A middleware may rewrite usage in the completed message. Reconciliation
-    # may add missing tokens, but must not retract usage already reported.
+    # 中间软件可能会重写已填好的信件中的用法。 校正
+    # 可能添加缺失的符号， 但不能撤回已报过的用法。
     partial = AIMessageChunk(id="a", content="Hello", usage_metadata={"input_tokens": 10, "output_tokens": 4, "total_tokens": 14})
     full = AIMessage(id="a", content="Hello again", usage_metadata=final_usage)
     snapshot = (snapshot_mode, (full, {}) if snapshot_mode == "messages" else {"messages": [full]})
@@ -212,7 +212,7 @@ def test_stream_snapshot_cannot_subtract_already_accounted_usage(client, snapsho
         events = list(client.stream("hi"))
 
     assert events[-1].data["usage"] == {key: value + other.usage_metadata[key] for key, value in expected.items()}
-    # Raw values remain faithful to state; only accounting is clamped.
+    # 原始价值仍然忠于国家。只有会计才被压制。
     if snapshot_mode == "values":
         assert [event for event in events if event.type == "values"][-1].data["messages"][0]["usage_metadata"] == final_usage
     else:

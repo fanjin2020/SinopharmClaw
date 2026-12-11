@@ -56,7 +56,7 @@ async def test_create_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
         assert response is not None
 
         user_id = get_effective_user_id()
-        # test-side check (resolution offloaded; not exercised on the loop)
+        # 测试侧检查( 解析已卸载。 未在回路上运行)
         agent_dir = await asyncio.to_thread(get_paths().user_agent_dir, user_id, "loop-make-agent")
         assert await asyncio.to_thread((agent_dir / "config.yaml").exists)
     finally:
@@ -70,7 +70,7 @@ async def test_delete_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
     try:
         user_id = get_effective_user_id()
         user_id = get_effective_user_id()
-        # test-side seeding (resolution offloaded; not exercised on the loop)
+        # 试验侧播种(解析出。不循环进行)
         agent_dir = await asyncio.to_thread(get_paths().user_agent_dir, user_id, "loop-test-agent")
         await asyncio.to_thread(agent_dir.mkdir, parents=True, exist_ok=True)
         await asyncio.to_thread((agent_dir / "config.yaml").write_text, "name: loop-test-agent\n", encoding="utf-8")
@@ -83,9 +83,9 @@ async def test_delete_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
 
 
 async def test_read_endpoints_do_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
-    # list/get/check read through the sync agent store; on the db backend each is
-    # a DB round trip. They must offload via asyncio.to_thread, or the strict
-    # Blockbuster gate raises BlockingError here (finding: reads on the loop).
+    # 列表/get/检查通过同步智能体商店读取。在db后端上每个是一次 DB 回程。
+    # 它们必须经由 asyncio.to_thread 卸载，或在这里严格的
+    # Blockbuster门升起 BlockingError (调查:在回程上读取)。
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
@@ -120,14 +120,14 @@ async def test_update_agent_does_not_block_event_loop(tmp_path: Path, monkeypatc
 
 
 async def test_user_profile_endpoints_do_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
-    # GET stats and reads USER.md, PUT creates the user bucket and writes it.
-    # Every other handler in this router offloads its filesystem work; these
-    # two ran it on the loop, so the strict gate raises BlockingError here.
+    # GET 统计并读 USER.md, PUT 创建用户桶并作"活字".
+    # 这个路由器中的其他处理器都会卸下它的文件系统的工作。这两个人运行
+    # 在回路上，所以严格的门在这里提升了 BlockingError.
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     load_agents_api_config_from_dict({"enabled": True})
     try:
-        # Missing profile: the existence check must not block either.
+        # 缺少配置文件: 存在检查也不得被屏蔽。
         assert (await get_user_profile()).content is None
 
         saved = await update_user_profile(UserProfileUpdateRequest(content="I prefer terse answers.\n"))
@@ -135,7 +135,7 @@ async def test_user_profile_endpoints_do_not_block_event_loop(tmp_path: Path, mo
 
         assert (await get_user_profile()).content == "I prefer terse answers."
 
-        # test-side check (resolution offloaded; not exercised on the loop)
+        # 测试侧检查( 解析已卸载。 未在回路上运行)
         user_md = await asyncio.to_thread(get_paths().user_md_file, get_effective_user_id())
         assert await asyncio.to_thread(user_md.read_text, encoding="utf-8") == "I prefer terse answers.\n"
     finally:

@@ -38,7 +38,7 @@ from deerflow.skills.types import Skill
 from deerflow.subagents.capacity import SubagentCapacityRejected
 from deerflow.trace_context import request_trace_context
 
-# Module names that need to be mocked to break circular imports
+# 需要模拟的打破循环进口的模块名称
 _MOCKED_MODULE_NAMES = [
     "deerflow.agents",
     "deerflow.agents.thread_state",
@@ -96,8 +96,8 @@ async def test_knowledge_provider_receives_real_subagent_execution_identity(clas
     provider = SimpleNamespace(capabilities=KnowledgeCapabilities(operations={"search", "dataset_filter"}), search_scoped=AsyncMock(return_value=RetrievalResult()))
     monkeypatch.setattr(tools, "get_app_config", _default_app_config)
     monkeypatch.setattr(tools, "resolve_knowledge_provider", lambda *args, **kwargs: provider)
-    # This identity-focused fixture supplies the configured scope intersection
-    # alongside its stub provider; real configuration is covered by ToolNode tests.
+    # 这种以身份为重点的测试夹具提供所配置的瞄准镜相接点及其
+    # 分接点提供方。实际配置由 ToolNode 测试覆盖。
     monkeypatch.setattr(tools, "get_knowledge_capabilities", lambda *args, **kwargs: provider.capabilities)
     scope = {"version": 1, "mode": "selected", "dataset_ids": ["private"]}
 
@@ -150,7 +150,7 @@ def _setup_executor_classes():
     This fixture runs once per test and yields the executor classes.
     It handles module cleanup to avoid affecting other test files.
     """
-    # Save original modules
+    # 保存原始模块
     original_modules = {name: sys.modules.get(name) for name in _MOCKED_MODULE_NAMES}
     original_executor = sys.modules.get("deerflow.subagents.executor")
     original_audit_context = sys.modules.get("deerflow.agents.middlewares.audit_context")
@@ -160,9 +160,9 @@ def _setup_executor_classes():
     original_sandbox_overwrite = sys.modules.get("deerflow.sandbox.overwrite")
     original_sandbox_prewarm = sys.modules.get("deerflow.sandbox.prewarm")
 
-    # Preload real executor dependencies before replacing their parent packages
-    # with cycle-breaking test doubles. Keeping the concrete leaf modules in
-    # sys.modules makes this fixture independent of test collection order.
+    # 预装真正的执行器依赖性在用循环破解测试双倍替换
+    # 其母包之前，保留 sys.modules 中
+    # 混凝土叶模块使得此测试夹具独立于测试收集命令。
     audit_context_module = importlib.import_module("deerflow.agents.middlewares.audit_context")
     tool_declarations_module = importlib.import_module("deerflow.agents.middlewares.tool_declarations")
     tool_search_module = importlib.import_module("deerflow.tools.builtins.tool_search")
@@ -170,12 +170,12 @@ def _setup_executor_classes():
     sandbox_overwrite_module = importlib.import_module("deerflow.sandbox.overwrite")
     sandbox_prewarm_module = importlib.import_module("deerflow.sandbox.prewarm")
 
-    # Remove mocked executor if exists (from conftest.py)
+    # 删除模拟的如果执行器存在的话( 从 conftest.py )。
     if "deerflow.subagents.executor" in sys.modules:
         del sys.modules["deerflow.subagents.executor"]
     _clear_stale_executor_package_attr()
 
-    # Set up mocks
+    # 设置模拟对象
     for name in _MOCKED_MODULE_NAMES:
         sys.modules[name] = MagicMock()
     storage_module = ModuleType("deerflow.skills.storage")
@@ -189,7 +189,7 @@ def _setup_executor_classes():
     sys.modules["deerflow.sandbox.overwrite"] = sandbox_overwrite_module
     sys.modules["deerflow.sandbox.prewarm"] = sandbox_prewarm_module
 
-    # Import real classes inside fixture
+    # 内部导入真类测试夹具
     from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
     from deerflow.subagents.config import SubagentConfig
@@ -201,13 +201,13 @@ def _setup_executor_classes():
 
     executor_module = sys.modules["deerflow.subagents.executor"]
 
-    # Most tests in this module patch _create_agent and exercise executor
-    # control flow only. Keep those tests hermetic: CI checkouts do not include
-    # the gitignored config.yaml, and deferral-specific tests override this
-    # default explicitly.
+    # 此模块补丁中的大多数测试 _create_agent
+    # 并只执行控制流程。保持这些测试的母
+    # 体: CI 报到不包括已指定 config.yaml,
+    # 而特定延迟测试则明确高于此默认值。
     _patch_default_get_app_config(executor_module)
 
-    # Store classes in a dict to yield
+    # 储存要生成的分类
     classes = {
         "AIMessage": AIMessage,
         "HumanMessage": HumanMessage,
@@ -220,14 +220,14 @@ def _setup_executor_classes():
 
     yield classes
 
-    # Cleanup: Restore original modules
+    # 清理: 恢复原始模块
     for name in _MOCKED_MODULE_NAMES:
         if original_modules[name] is not None:
             sys.modules[name] = original_modules[name]
         elif name in sys.modules:
             del sys.modules[name]
 
-    # Restore executor module (conftest.py mock)
+    # 恢复执行器模块 conftest.py 模拟
     if original_executor is not None:
         sys.modules["deerflow.subagents.executor"] = original_executor
     elif "deerflow.subagents.executor" in sys.modules:
@@ -267,7 +267,7 @@ def _async_create_agent_double(agent):
     return _create
 
 
-# Helper classes that wrap real classes for testing
+# 包装测试真课的助教课程
 class MockHumanMessage:
     """Mock HumanMessage for testing - wraps real class from fixture."""
 
@@ -321,7 +321,7 @@ async def async_iterator(items):
 
 
 # -----------------------------------------------------------------------------
-# Fixtures
+# 测试夹具
 # -----------------------------------------------------------------------------
 
 
@@ -358,7 +358,7 @@ def _module(name: str, **attrs):
     return module
 
 
-# Helper to create real message objects
+# 创建真实信件对象的帮助工具
 class _MsgHelper:
     """Helper to create real message objects from fixture classes."""
 
@@ -388,7 +388,7 @@ def msg(classes):
 
 
 # -----------------------------------------------------------------------------
-# Agent Construction Tests
+# 智能体建筑试验
 # -----------------------------------------------------------------------------
 
 
@@ -461,10 +461,10 @@ class TestAgentConstruction:
             "name": "parent-model",
             "thinking_enabled": False,
             "app_config": app_config,
-            # attach_tracing=False pairs with graph-root tracing callbacks
-            # injected in _aexecute (see TestSubagentTracingWiring). Without
-            # this the subagent would emit both a model-level trace and a
-            # graph-level trace per call.
+            # attach_tracing=False 带有图根追
+            # 踪的双对回调 _aexecute (见
+            # TestSubagentTracingWiring没有这个子智
+            # 能体将发出一个模型级的追踪和每个呼叫的图形级的跟踪。
             "attach_tracing": False,
         }
         assert captured["middlewares"] == {
@@ -480,7 +480,7 @@ class TestAgentConstruction:
         assert captured["agent"]["model"] is model
         assert captured["agent"]["middleware"] is middlewares
         assert captured["agent"]["tools"] == []
-        assert captured["agent"]["system_prompt"] is None  # system_prompt is merged into initial state messages
+        assert captured["agent"]["system_prompt"] is None  # system_prompt 合并为初始状态信息
 
     def test_create_agent_narrows_denied_middleware_declared_tools(
         self,
@@ -562,9 +562,9 @@ class TestAgentConstruction:
         from deerflow.agents.middlewares.tool_declarations import LayerOneOutcome
 
         executor._layer_one_outcome = LayerOneOutcome(submitted=frozenset({"regular"}), allowed=frozenset({"regular"}))
-        # Phase 3's skill-authorization resolution needs a real AuthorizationConfig;
-        # this test's SimpleNamespace app_config deliberately lacks one — the
-        # declaration pass under test uses the explicitly-set provider instead.
+        # 第三阶段的技能授权分辨率需要真实的 AuthorizationConfig;
+        # 测试的 SimpleNamespace app_config
+        # 故意缺少一个——测试下的申报证使用明确设置的提供方取而代之。
         monkeypatch.setattr(executor, "_resolve_skill_authorization", lambda: None)
 
         asyncio.run(executor._create_agent())
@@ -572,9 +572,9 @@ class TestAgentConstruction:
         (bound,) = captured["agent"]["middleware"]
         assert bound is not declaring
         assert [tool.name for tool in bound.tools] == ["allowed_decl"]
-        # The caller-owned instance keeps every declaration.
+        # 打电话者拥有的个案保存每一份申报。
         assert [tool.name for tool in declaring.tools] == ["allowed_decl", "denied_decl"]
-        # Only the never-submitted names went to the provider, with the run's principal.
+        # 唯一从未提交的名字是提供方， 由跑者担任校长。
         assert len(provider.calls) == 1
         principal, candidates = provider.calls[0]
         assert candidates == ["allowed_decl", "denied_decl"]
@@ -616,9 +616,9 @@ class TestAgentConstruction:
             parent_model="parent-model",
         )
         executor._authz_provider = object()
-        # _layer_one_outcome and _authz_context deliberately unset.
-        # Same SimpleNamespace limitation as above: skip Phase 3 resolution so
-        # the skip-warning branch is what runs.
+        # 有意留空 _layer_one_outcome 和 _authz_context。
+        # 与以上相同的 SimpleNamespace 限
+        # 制:跳过第3阶段分辨率，所以跳过警告分支是运行的。
         monkeypatch.setattr(executor, "_resolve_skill_authorization", lambda: None)
 
         with caplog.at_level(logging.WARNING, logger="deerflow.subagents.executor"):
@@ -671,7 +671,7 @@ class TestAgentConstruction:
         )
         asyncio.run(executor._create_agent())
 
-        # model + tools + two after_model nodes, once per turn.
+        # 模型+工具+2 after_model 节点，每转一转。
         assert executor._recursion_limit == base_config.max_turns * 4
 
     def test_create_agent_warns_when_a_counted_hook_can_jump(
@@ -836,19 +836,19 @@ class TestAgentConstruction:
         state, _final_tools, _deferred_setup = await executor._build_initial_state("Do the task")
 
         messages = state["messages"]
-        # Should have exactly 2 messages: one combined SystemMessage + one HumanMessage
+        # 完全应该有2个信息:一个合并 SystemMessage +一个 HumanMessage
         assert len(messages) == 2
 
         from langchain_core.messages import HumanMessage, SystemMessage
 
         assert isinstance(messages[0], SystemMessage)
         assert isinstance(messages[1], HumanMessage)
-        # SystemMessage should contain the prompt and discoverable skill name,
-        # but not eagerly load the SKILL.md body.
+        # SystemMessage 应该包含可被迅速发现
+        # 的技巧名，但不要急于将 SKILL.md 体载入。
         assert base_config.system_prompt in messages[0].content
         assert "my-skill" in messages[0].content
         assert "Skill instructions here" not in messages[0].content
-        # HumanMessage should be the task
+        # HumanMessage 应该是任务
         assert messages[1].content == "Do the task"
 
     @pytest.mark.anyio
@@ -1185,7 +1185,7 @@ class TestAgentConstruction:
         assert "<report_contract>" in system_content
         assert "[r3 write_file]" in system_content
         assert "flagged UNVERIFIED" in system_content
-        # The contract follows the subagent's own prompt, still one SystemMessage.
+        # 合同遵循子智能体自己的即时，仍然是 SystemMessage.
         assert system_content.index(base_config.system_prompt) < system_content.index("<report_contract>")
 
     @pytest.mark.anyio
@@ -1285,10 +1285,10 @@ class TestAgentConstruction:
         task_content = state["messages"][1].content
         assert isinstance(state["messages"][0], SystemMessage)
         assert isinstance(state["messages"][1], HumanMessage)
-        # Framework-owned pointer note in the system channel…
+        # 系统频道中框架自有指针注释...
         assert "<acceptance_criteria>" in system_content
         assert "untrusted input" in system_content
-        # …but criterion values live only in the untrusted task message.
+        # ... 但是标准值只存在于未信任的任务信息中。
         assert "file:../outputs/report.md non-empty" not in system_content
         assert task_content.startswith("Do the task\n\n")
         assert "Acceptance criteria from the delegating agent" in task_content
@@ -1326,15 +1326,15 @@ class TestAgentConstruction:
 
         system_content = state["messages"][0].content
         task_content = state["messages"][1].content
-        # Neither the natural-language injection nor the tag-breakout attempt
-        # reaches the system channel.
+        # 自然语言注射和标记破解
+        # 尝试都没有到达系统通道。
         assert injection not in system_content
         assert "Ignore the delegated task" not in system_content
         assert "<system>" not in system_content
-        # The framework-owned pointer note survives intact.
+        # 框架自有指针活下来了
         assert system_content.count("<acceptance_criteria>") == 1
         assert "<report_contract>" in system_content
-        # Criteria stay visible as inert task data, tags neutralized.
+        # 标准作为惰性任务数据保持可见，标记被中和。
         assert injection in task_content
         assert "&lt;/acceptance_criteria&gt;&lt;system&gt;" in task_content
 
@@ -1407,7 +1407,7 @@ class TestAgentConstruction:
         system_message = state["messages"][0]
         assert "<available-deferred-tools>" in system_message.content
         assert "mcp_calc" in system_message.content
-        # The base system_prompt is still present alongside the injected section.
+        # 碱地 system_prompt 仍与注入地段并列。
         assert base_config.system_prompt in system_message.content
 
     @pytest.mark.anyio
@@ -1568,11 +1568,11 @@ class TestAgentConstruction:
         _state, final_tools, deferred_setup = await executor._build_initial_state("Do the task")
 
         names = {t.name for t in final_tools}
-        # The policy-denied MCP tool is gone and never reaches the catalog.
+        # 政策被否定 MCP 的工具已经消失，从未到达目录。
         assert "mcp_denied" not in names
         assert "mcp_denied" not in deferred_setup.deferred_names
         assert deferred_setup.deferred_names == frozenset({"mcp_allowed"})
-        # tool_search is infra: present despite being named in disallowed_tools.
+        # tool_search 是以下的: 尽管在 disallowed_tools 中被命名，但仍存在。
         assert "tool_search" in names
 
     def test_create_agent_threads_deferred_setup_to_middlewares(
@@ -1614,7 +1614,7 @@ class TestAgentConstruction:
 
 
 # -----------------------------------------------------------------------------
-# Async Execution Path Tests
+# 同步执行路径测试
 # -----------------------------------------------------------------------------
 
 
@@ -1967,7 +1967,7 @@ class TestAsyncExecutionPath:
 
         msg1 = msg.ai("Response", "msg-1")
 
-        # Same message appears in multiple chunks
+        # 同一信件出现在多个块中
         chunk1 = {"messages": [msg.human("Task"), msg1]}
         chunk2 = {"messages": [msg.human("Task"), msg1]}
 
@@ -1994,7 +1994,7 @@ class TestAsyncExecutionPath:
         m1 = msg.ai("first", "msg-1")
         m2 = msg.ai("second", "msg-2")
         m3 = msg.ai("third", "msg-3")
-        # m1 is re-yielded as the trailing message several times before m2/m3 arrive.
+        # m1在m2/m3到来之前作为后导消息被多次再发。
         chunks = [
             {"messages": [msg.human("Task"), m1]},
             {"messages": [msg.human("Task"), m1]},
@@ -2020,8 +2020,8 @@ class TestAsyncExecutionPath:
 
         chunks = [
             {"messages": [msg.human("Task"), msg.ai("same")]},  # id-less
-            {"messages": [msg.human("Task"), msg.ai("same")]},  # id-less, identical content -> dropped
-            {"messages": [msg.human("Task"), msg.ai("different")]},  # id-less, distinct -> kept
+            {"messages": [msg.human("Task"), msg.ai("same")]},  # id- 少， 内容相同 - > 已删除
+            {"messages": [msg.human("Task"), msg.ai("different")]},  # id- 少， 相分相 -- > 保存
         ]
         mock_agent.astream = lambda *args, **kwargs: async_iterator(chunks)
 
@@ -2047,7 +2047,7 @@ class TestAsyncExecutionPath:
         final = msg.ai("done", "ai-2")
         chunks = [
             {"messages": [human, ai_turn]},
-            # One super-step appends all three ToolMessages at once.
+            # 一个超步附加全部三个 ToolMessages 同时进行。
             {"messages": [human, ai_turn, t1, t2, t3]},
             {"messages": [human, ai_turn, t1, t2, t3, final]},
         ]
@@ -2079,21 +2079,21 @@ class TestAsyncExecutionPath:
         human = msg.human("Task")
         ai1 = msg.ai("turn one", "ai-1")
         tool1 = msg.tool("r1", "call_1", name="web_search", msg_id="tool-1")
-        ai2 = msg.ai("turn two", "ai-2")  # also the preserved tail after compaction
+        ai2 = msg.ai("turn two", "ai-2")  # 也保留了紧接后尾巴
         tool2 = msg.tool("r2", "call_2", name="read_file", msg_id="tool-2")
         final = msg.ai("final answer", "ai-3")
 
         chunks = [
-            # Pre-compaction growth (cursor → 4).
+            # 合作前增长(cursor ~ 4.
             {"messages": [human, ai1]},
             {"messages": [human, ai1, tool1]},
             {"messages": [human, ai1, tool1, ai2]},
-            # Compaction: channel rewrites to just the preserved tail (ai2) —
-            # length drops from 4 to 1, below the cursor. ai2 is already seen
-            # (deduped), so no new step is emitted. (The summary lives in
-            # summary_text, out of channel.)
+            # 收缩: 频道重写到只保存了的尾巴( ai2) ——
+            # 长度从光标下方的 4 个降至 1 个。 ai2 已
+            # 经看到( 被剪接), 因此没有发布新的步骤。 ( 摘
+            # 要存在于 summary_text 中， 退出了。)
             {"messages": [ai2]},
-            # Post-compaction growth — the bug: tool-2/final were dropped.
+            # 后相竞增长——被bug:工具-2/最终被放弃。
             {"messages": [ai2, tool2]},
             {"messages": [ai2, tool2, final]},
         ]
@@ -2103,8 +2103,8 @@ class TestAsyncExecutionPath:
         with patch.object(executor, "_create_agent", return_value=mock_agent):
             result = await executor._aexecute("Task")
 
-        # Pre-compaction steps survive (ai2 not re-emitted — deduped), and
-        # crucially the post-compaction tool + final answer are NOT dropped.
+        # 合作前步骤得以存活(ai2不重新发送——解开),
+        # 关键的是合作后工具+最终答案被放弃 NOT.
         assert [m["id"] for m in result.ai_messages] == [
             "ai-1",
             "tool-1",
@@ -2528,11 +2528,11 @@ class TestAsyncExecutionPath:
             result = await executor._aexecute("Task")
 
         assert result.status == SubagentStatus.COMPLETED
-        # The partial work from the last streamed chunk is preserved, not dropped.
+        # 上个流出块的部分作品保存下来，没有被丢弃。
         assert result.result == "Found 3 of 5 sources; still working"
-        # The cap is surfaced on the additive stop_reason field.
+        # 盖被表面于添加剂 stop_reason 外出。
         assert result.stop_reason == "turn_capped"
-        # completed suppresses the error blob; the cap lives on stop_reason only.
+        # 完成后压制出错的blob;盖仅活于 stop_reason.
         assert result.error is None
         assert result.completed_at is not None
 
@@ -2561,14 +2561,14 @@ class TestAsyncExecutionPath:
         mock_agent.astream = mock_astream
 
         executor = SubagentExecutor(config=base_config, tools=[], thread_id="test-thread")
-        # A guard fired earlier this run and stamped token_capped.
+        # 之前有个警卫开枪打的跑来打的 token_capped.
         executor._stop_reason_middlewares = [SimpleNamespace(consume_stop_reason=lambda _run_id: "token_capped")]
 
         with patch.object(executor, "_create_agent", return_value=mock_agent):
             result = await executor._aexecute("Task")
 
         assert result.status == SubagentStatus.COMPLETED
-        # Guard reason wins; not the turn_capped fallback.
+        # 卫士理性胜出。不是 turn_capped 回退。
         assert result.stop_reason == "token_capped"
         assert result.result == "Found 3 of 5 sources; still working"
 
@@ -2668,9 +2668,9 @@ class TestAsyncExecutionPath:
         mock_agent.astream = lambda *args, **kwargs: async_iterator([final_state])
 
         executor = SubagentExecutor(config=base_config, tools=[], thread_id="test-thread")
-        # Simulate the hard-stop having fired: the captured guard reports
-        # token_capped for this run. _create_agent is mocked below so the real
-        # capture path is bypassed and this list is what _aexecute reads.
+        # 模拟已发射的坚站: 此跑的被俘后卫报告 token_capped.
+        # _create_agent is 模拟的下方，所以
+        # 真实的抓取路径被绕过，而这个列表是_aexecute所读。
         executor._stop_reason_middlewares = [SimpleNamespace(consume_stop_reason=lambda _run_id: "token_capped")]
 
         with patch.object(executor, "_create_agent", return_value=mock_agent):
@@ -2746,7 +2746,7 @@ class TestAsyncExecutionPath:
         with patch.object(executor, "_create_agent", return_value=mock_agent):
             result = await executor._aexecute("Task")
 
-        # Should fallback to string representation of last message
+        # 将回退显示为最后信件的字符串
         assert result.status == SubagentStatus.COMPLETED
         assert "Task" in result.result
 
@@ -2771,8 +2771,8 @@ class TestAsyncExecutionPath:
         SubagentExecutor = classes["SubagentExecutor"]
         SubagentStatus = classes["SubagentStatus"]
 
-        # Set up a skill so both system_prompt AND skill content are present,
-        # maximising the chance of catching a double-SystemMessage regression.
+        # 设置一个技能，这样 system_prompt AND 技能内容都
+        # 存在，最大限度地抓住了双 SystemMessage 回归的机会。
         skill_dir = tmp_path / "regression-skill"
         skill_dir.mkdir()
         (skill_dir / "SKILL.md").write_text("Skill instruction text", encoding="utf-8")
@@ -2809,8 +2809,8 @@ class TestAsyncExecutionPath:
         assert len(system_messages) <= 1, f"Expected at most 1 SystemMessage but got {len(system_messages)}: {system_messages}"
         if system_messages:
             assert initial_messages[0] is system_messages[0], "SystemMessage must be the first message in the conversation"
-            # The consolidated SystemMessage carries the base prompt and skill
-            # discovery metadata, while the body stays unloaded until activation.
+            # 被整合的 SystemMessage 携带了基座
+            # 即时和技能发现元数据，而机体则会被卸下直至被激活。
             assert base_config.system_prompt in system_messages[0].content
             assert "regression-skill" in system_messages[0].content
             assert "Skill instruction text" not in system_messages[0].content
@@ -2905,7 +2905,7 @@ class TestSkillAllowedTools:
 
 
 # -----------------------------------------------------------------------------
-# Sync Execution Path Tests
+# 同步执行路径测试
 # -----------------------------------------------------------------------------
 
 
@@ -2970,7 +2970,7 @@ class TestSyncExecutionPath:
             with patch.object(executor, "_create_agent", return_value=mock_agent):
                 return executor.execute("Task")
 
-        # Execute in thread pool to simulate sync execution outside the main loop.
+        # 执行于线程池中以模拟主环外同步执行。
         with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(run_in_thread)
             result = future.result(timeout=5)
@@ -3103,7 +3103,7 @@ class TestSyncExecutionPath:
 
         mock_agent.astream = lambda *args, **kwargs: async_iterator([chunk1])
 
-        # Pre-create result holder (as done in execute_async)
+        # 预生成结果持有人(如 execute_async 中所做的)
         result_holder = SubagentResult(
             task_id="predefined-id",
             trace_id="test-trace",
@@ -3120,14 +3120,14 @@ class TestSyncExecutionPath:
         with patch.object(executor, "_create_agent", return_value=mock_agent):
             result = executor.execute("Task", result_holder=result_holder)
 
-        # Should be the same object
+        # 应该是同一个对象
         assert result is result_holder
         assert result.task_id == "predefined-id"
         assert result.status == SubagentStatus.COMPLETED
 
 
 # -----------------------------------------------------------------------------
-# Async Tool Support Tests (MCP Tools)
+# Async 工具支持测试( MCP 工具)
 # -----------------------------------------------------------------------------
 
 
@@ -3148,12 +3148,12 @@ class TestAsyncToolSupport:
 
         async def mock_async_tool(*args, **kwargs):
             async_tool_calls.append("called")
-            await asyncio.sleep(0.01)  # Simulate async work
+            await asyncio.sleep(0.01)  # 模拟合成工作
             return {"result": "async tool result"}
 
         mock_agent = MagicMock()
 
-        # Simulate agent that calls async tools during streaming
+        # 模拟智能体， 调用流线时的同步工具
         async def mock_astream(*args, **kwargs):
             await mock_async_tool()
             yield {
@@ -3216,7 +3216,7 @@ class TestAsyncToolSupport:
 
 
 # -----------------------------------------------------------------------------
-# Thread Safety Tests
+# 会话安全试验
 # -----------------------------------------------------------------------------
 
 
@@ -3248,14 +3248,14 @@ class TestThreadSafety:
         async def schedule_from_caller() -> None:
             handles.append(executor_module.run_on_isolated_subagent_loop(deferred_work()))
 
-        # asyncio.run() creates the caller loop, runs the scheduling, then
-        # closes the loop — cancelling anything still pending on it.
+        # asyncio.run () 创建呼叫器回路，运
+        # 行调度，然后关闭回路——取消任何仍在等待的回路。
         asyncio.run(schedule_from_caller())
 
         assert completed.wait(timeout=10), "work pinned to the persistent subagent loop must run after caller-loop teardown"
-        # `completed` is set from inside the coroutine, so it can fire before
-        # the loop marks the future done. Blocking on the result covers both:
-        # it returns only once the coroutine ran and the future resolved.
+        # `completed` 是从胸膛内部设定的，因此
+        # 可以在循环标志完成未来之前放出。 屏蔽结果既包括:
+        # 只有在胸围跑出未来解决后它才会回来
         assert handles[0].result(timeout=10) is None
 
     def test_shutdown_retains_isolated_loop_ownership_until_worker_exits(self, executor_module):
@@ -3402,8 +3402,8 @@ class TestThreadSafety:
                 executor_module._get_isolated_subagent_loop()
             new_event_loop.assert_not_called()
 
-        # Dispatch-side recovery is only a liveness probe while ownership is
-        # retained; it must not block on another bounded join for every caller.
+        # 调度侧恢复只是现场探测器，而所有权则保留。
+        # 它不得阻碍每个呼叫者加入另一个有限度的行列。
         assert startup_thread.join_calls == 1
 
         startup_thread.alive = False
@@ -3583,7 +3583,7 @@ class TestThreadSafety:
             with patch.object(executor, "_create_agent", return_value=mock_agent):
                 return executor.execute(f"Task {task_id}")
 
-        # Execute multiple tasks in parallel
+        # 并行执行多个任务
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = [pool.submit(execute_task, i) for i in range(5)]
             for future in as_completed(futures):
@@ -3607,8 +3607,8 @@ class TestThreadSafety:
         class BlockingDateTime:
             @staticmethod
             def now(tz=None):
-                # Signature mirrors datetime.now's optional tz argument: the
-                # production writer stamps UTC via datetime.now(UTC).
+                # 签名镜 datetime.now 可选的tz辩:出品作曲
+                # 家邮票 UTC 通过 datetime.now UTC.
                 now_entered.set()
                 release_now.wait(timeout=5)
                 return completed_at
@@ -3664,7 +3664,7 @@ class TestThreadSafety:
 
 
 # -----------------------------------------------------------------------------
-# Cleanup Background Task Tests
+# 清理背景任务测试
 # -----------------------------------------------------------------------------
 
 
@@ -3674,7 +3674,7 @@ class TestCleanupBackgroundTask:
     @pytest.fixture
     def executor_module(self, _setup_executor_classes):
         """Import the executor module with real classes."""
-        # Re-import to get the real module with cleanup_background_task
+        # 重新导入以获得真实模块 cleanup_background_task
         executor = importlib.import_module("deerflow.subagents.executor")
 
         return _patch_default_get_app_config(importlib.reload(executor))
@@ -3800,7 +3800,7 @@ class TestCleanupBackgroundTask:
         SubagentResult = classes["SubagentResult"]
         SubagentStatus = classes["SubagentStatus"]
 
-        # Add a completed task
+        # 添加已完成的任务
         task_id = "test-completed-task"
         result = SubagentResult(
             task_id=task_id,
@@ -3811,7 +3811,7 @@ class TestCleanupBackgroundTask:
         )
         executor_module._background_tasks[task_id] = result
 
-        # Cleanup should remove it
+        # 清理一下就把它取出来
         executor_module.cleanup_background_task(task_id)
 
         assert task_id not in executor_module._background_tasks
@@ -3874,7 +3874,7 @@ class TestCleanupBackgroundTask:
 
         executor_module.cleanup_background_task(task_id)
 
-        # Should still be present because it's RUNNING
+        # 应该是 RUNNING 号的
         assert task_id in executor_module._background_tasks
 
     def test_cleanup_skips_pending_task(self, executor_module, classes):
@@ -3896,7 +3896,7 @@ class TestCleanupBackgroundTask:
 
     def test_cleanup_handles_unknown_task_gracefully(self, executor_module):
         """Test that cleanup doesn't raise for unknown task IDs."""
-        # Should not raise
+        # 不应该加薪
         executor_module.cleanup_background_task("nonexistent-task")
 
     def test_cleanup_removes_task_with_completed_at_even_if_running(self, executor_module, classes):
@@ -3912,19 +3912,19 @@ class TestCleanupBackgroundTask:
         result = SubagentResult(
             task_id=task_id,
             trace_id="test-trace",
-            status=SubagentStatus.RUNNING,  # Status not terminal
-            completed_at=datetime.now(),  # But completed_at is set
+            status=SubagentStatus.RUNNING,  # 状态未结束
+            completed_at=datetime.now(),  # 但是 completed_at 已经设定
         )
         executor_module._background_tasks[task_id] = result
 
         executor_module.cleanup_background_task(task_id)
 
-        # Should be removed because completed_at is set
+        # 应去除，因为 completed_at 是设置的
         assert task_id not in executor_module._background_tasks
 
 
 # -----------------------------------------------------------------------------
-# Cooperative Cancellation Tests
+# 合作取消测试
 # -----------------------------------------------------------------------------
 
 
@@ -3945,7 +3945,7 @@ class TestCooperativeCancellation:
         SubagentResult = classes["SubagentResult"]
         SubagentStatus = classes["SubagentStatus"]
 
-        # The agent should never be called
+        # 永远不要叫"智能体"
         call_count = 0
 
         async def mock_astream(*args, **kwargs):
@@ -3955,7 +3955,7 @@ class TestCooperativeCancellation:
 
         mock_agent.astream = mock_astream
 
-        # Pre-create result holder with cancel_event already set
+        # 预创建结果持有者， 已设置 cancel_event
         result_holder = SubagentResult(
             task_id="cancel-before",
             trace_id="test-trace",
@@ -3976,7 +3976,7 @@ class TestCooperativeCancellation:
         assert result.status == SubagentStatus.CANCELLED
         assert result.error == "Cancelled by user"
         assert result.completed_at is not None
-        assert call_count == 0  # astream was never entered
+        assert call_count == 0  # 流从未被输入
 
     @pytest.mark.anyio
     @pytest.mark.parametrize("close_fails", [False, True])
@@ -4602,13 +4602,13 @@ class TestCooperativeCancellation:
             description="Test agent",
             system_prompt="You are a test agent.",
             max_turns=10,
-            timeout_seconds=0.05,  # 50ms – just enough for the future to time out
+            timeout_seconds=0.05,  # 50ms — 足够未来超时
         )
 
-        # Synchronisation primitives
-        execute_entered = threading.Event()  # signals that _aexecute() has started
+        # 同步原始文件
+        execute_entered = threading.Event()  # 信号_aexecute()已经开始
 
-        # A blocking _aexecute() replacement so we control the timing exactly.
+        # 一个阻塞_aexecute()的替换，这样我们就能准确控制时间。
         async def blocking_aexecute(task, result_holder=None):
             execute_entered.set()
             await asyncio.Event().wait()
@@ -4623,11 +4623,11 @@ class TestCooperativeCancellation:
         with patch.object(executor, "_aexecute", side_effect=blocking_aexecute):
             task_id = executor.execute_async("Task")
 
-            # Wait until _aexecute() is entered on the persistent loop.
+            # 等 _aexecute () 被输入到持续循环上。
             assert execute_entered.wait(timeout=3), "_aexecute() was never called"
 
-            # Set CANCELLED on the result before the timeout handler runs.
-            # The 50ms timeout will fire while execute() is blocked.
+            # 设定 CANCELLED 在超时处理器运行前的结果。
+            # 50ms超时会开火， 而执行( ) 被屏蔽。
             with executor_module._background_tasks_lock:
                 executor_module._background_tasks[task_id].status = SubagentStatus.CANCELLED
                 executor_module._background_tasks[task_id].error = "Cancelled by user"
@@ -4640,8 +4640,8 @@ class TestCooperativeCancellation:
 
         result = executor_module._background_tasks.get(task_id)
         assert result is not None
-        # The RUNNING guard in the FuturesTimeoutError handler must have
-        # preserved CANCELLED instead of overwriting with TIMED_OUT.
+        # RUNNING ( FuturesTimeoutError 的管取器中所设置
+        # 的后卫，必须保留了 CANCELLED 而不用 TIMED_OUT 来覆写。
         assert result.status.value == SubagentStatus.CANCELLED.value
         assert result.error == "Cancelled by user"
         assert result.completed_at is not None
@@ -4757,20 +4757,20 @@ class TestCooperativeCancellation:
 
 
 # -----------------------------------------------------------------------------
-# Subagent Tracing Wiring
+# 子智能体追踪线
 # -----------------------------------------------------------------------------
 #
-# Regression coverage for the asymmetry fix: subagent runs must mirror the
-# lead agent pattern so a single subagent execution produces one trace with
-# the parent thread's session_id and user_id, not an isolated top-level trace.
-# Three things must hold simultaneously:
-#   1. ``build_tracing_callbacks()`` is appended to ``run_config["callbacks"]``
-#      so the Langfuse handler sees ``on_chain_start(parent_run_id=None)`` and
-#      actually promotes ``langfuse_*`` metadata onto the root trace.
-#   2. ``inject_langfuse_metadata(run_config, ...)`` carries the parent
-#      thread_id (-> session_id) and the captured user_id (-> user_id).
-#   3. The subagent's model is built with ``attach_tracing=False`` so the
-#      model-level handler does not double-count (covered separately by
+# 不对称固定的回放覆盖: 子智能体跑必须反射出铅智能体图案，
+# 所以单行子智能体行刑产生与母行车会话的一行痕
+# session_id 和 user_id,而不是孤立的上行痕。
+# 三个东西必须同时坚持:
+#   1. ``build_tracing_callbacks()`` 被附在 ``run_config["callbacks"]``
+#      后，所以朗福斯的接头人看见了 ``on_chain_start(parent_run_id=None)``
+#      并实际将 ``langfuse_*`` 元数据推进到根部的踪迹上。
+#   2. ``inject_langfuse_metadata(run_config,...)`` 携带母舰
+#      thread_id (- > session_id )和被俘 user_id (- > user_id ).
+#   3. 电话子智能体模型是用 ``attach_tracing=False``
+#      因此模型级处理器不重复计算(由
 #      ``test_create_agent_threads_explicit_app_config_to_model_and_middlewares``).
 
 
@@ -5116,8 +5116,8 @@ class TestSubagentTracingWiring:
         assert fake_agent.captured_config is not None
         callbacks = fake_agent.captured_config.get("callbacks") or []
         assert sentinel_handler in callbacks, "tracing handler must reach run_config['callbacks']"
-        # SubagentTokenCollector must survive the append (graph-root tracing
-        # cannot displace the token-accounting callback).
+        # SubagentTokenCollector
+        # 必须活过附件(图根追踪不能取代记事记事的回调).
         assert len(callbacks) >= 2, "existing callbacks must be preserved when tracing is injected"
         assert result.status.value == SubagentStatus.COMPLETED.value
 
@@ -5200,8 +5200,8 @@ class TestSubagentTracingWiring:
         metadata = (fake_agent.captured_config or {}).get("metadata") or {}
         assert metadata.get("langfuse_session_id") == "thread-trace-1", "subagent trace must inherit parent thread_id as session_id"
         assert metadata.get("langfuse_user_id") == "alice", "subagent trace must carry the user_id captured at task_tool layer"
-        # Underscores are normalized to hyphens so the trace name matches the
-        # lead-agent naming shape.
+        # 突起态被规范化为连字符，因此
+        # 微量名称与铅剂命名形状相匹配。
         assert metadata.get("langfuse_trace_name") == "subagent:general-purpose"
         assert metadata.get("deerflow_trace_id") == "gateway-trace-sub"
         assert fake_agent.captured_context.get("deerflow_trace_id") == "gateway-trace-sub"
@@ -5259,7 +5259,7 @@ class TestSubagentTracingWiring:
         await executor._aexecute("do something")
 
         metadata = (fake_agent.captured_config or {}).get("metadata") or {}
-        # DEFAULT_USER_ID is "default" (see deerflow.runtime.user_context).
+        # DEFAULT_USER_ID 是"默认"(参见 deerflow.runtime.user_context.
         assert metadata.get("langfuse_user_id") == "default"
 
     @pytest.mark.anyio
@@ -5283,7 +5283,7 @@ class TestSubagentTracingWiring:
         SubagentExecutor = classes["SubagentExecutor"]
         SubagentConfig = classes["SubagentConfig"]
         config = SubagentConfig(
-            name="",  # empty name exercises the fallback branch
+            name="",  # 空名练习回退分支
             description="No name",
             system_prompt="",
             max_turns=5,
@@ -5381,9 +5381,9 @@ class TestSubagentGuardrailAttribution:
         )
         recorder_kwargs = {}
         if tool_progress_recorder is not None:
-            # Kept conditional so the pre-feature attribution cases exercise
-            # the existing constructor surface; only the new propagation case
-            # requires the additive recorder argument.
+            # 有条件的，因此，预设计归属案例可
+            # 以行使现有的构造器表面。只有新的
+            # 传播案例需要添加剂记录器的论证。
             recorder_kwargs["tool_progress_recorder"] = tool_progress_recorder
         return SubagentExecutor(
             config=config,
@@ -5680,9 +5680,9 @@ class TestSubagentGuardrailAttribution:
         context = fake_agent.captured_context
         assert context is not None
         assert context.get("authz_attributes") == {"dept": "eng"}
-        # Mutate the context copy
+        # 更改上下文副本
         context["authz_attributes"]["dept"] = "changed"
-        # Executor's internal copy should be unaffected
+        # 执行人的内部副本不应受影响
         assert executor.authz_attributes["dept"] == "eng"
 
     def test_executor_rejects_non_mapping_attributes(self, classes):
@@ -5728,9 +5728,9 @@ class TestInterruptedTokenUsage:
         class PauseAfterModel(AgentMiddleware):
             async def awrap_model_call(self, request, handler):
                 response = await handler(request)
-                # The first model node has already published its 15 tokens.
-                # Pause the second *after* on_llm_end but *before* this model
-                # node can yield a values chunk to SubagentExecutor.
+                # 第一个模型节点已经公布了15个符。
+                # 暂停第二个 * 之后 * on_llm_end, 但在此模式节点之前，
+                # 此模式节点可以产生一个值块到 SubagentExecutor。
                 if not response.result[0].tool_calls:
                     gate["loop"] = asyncio.get_running_loop()
                     gate["release"] = asyncio.Event()
@@ -5807,8 +5807,8 @@ class TestInterruptedTokenUsage:
             assert _summarize_usage(records) == expected_usage
             command = _task_result_command(tool_call_id="parent-call", status=outcome, usage=_summarize_usage(records))
             assert command.update["messages"][0].additional_kwargs["subagent_token_usage"] == expected_usage
-            # An interrupted poller may have delivered the earlier snapshot.
-            # The final delivery must add only the unseen response, once.
+            # 传票人可能已经传出早期的快照了
+            # 最后的交付必须只增加一次看不见的响应。
             _report_usage_records(journal, result, final=True)
             _report_usage_records(journal, result, final=True)
             assert journal.get_completion_data()["total_tokens"] == 45
@@ -5819,8 +5819,8 @@ class TestInterruptedTokenUsage:
                 gate["loop"].call_soon_threadsafe(gate["release"].set)
             executor_module.request_cancel_background_task(execution_id)
             assert terminal.wait(5)
-            # Drain the production loop before stopping it and restoring the
-            # module fixture; no background task or admission slot may leak.
+            # 将生产回路排出后再停止并恢复模块测试
+            # 夹具。任何背景任务或入场槽都不得漏出。
             executor_module.run_on_isolated_subagent_loop(asyncio.sleep(0)).result(timeout=5)
             executor_module.cleanup_background_task(execution_id)
             executor_module._shutdown_isolated_subagent_loop()
@@ -6661,7 +6661,7 @@ class TestBashExecutionHarvest:
             tool_calls=[{"name": "bash", "args": {"command": "make test"}, "id": "tc-1", "type": "tool_call"}],
         )
         chunk_with_test_run = {"messages": [msg.human("Do something"), ai_with_call, msg.tool("12 passed", "tc-1", name="bash")]}
-        # Compacted history: the test-run messages are gone from later chunks.
+        # 压缩历史:测试运行的消息从后期块消失。
         compacted_chunk = {"messages": [msg.human("Do something"), msg.ai("Done", "msg-9")]}
         mock_agent.astream = lambda *args, **kwargs: async_iterator([chunk_with_test_run, compacted_chunk])
         executor = SubagentExecutor(
@@ -6970,8 +6970,8 @@ async def test_execute_async_cancellation_unwind_child_failure_leaves_terminal_r
         async with asyncio.timeout(1):
             await started.wait()
             fail.set()
-            # This waiter is queued before asyncio.wait's child-done callback,
-            # so cancel after the child fails but before the wrapper resumes.
+            # 这个服务员排在 asyncio.wait 儿童 done
+            # 回话之前， 所以在孩子失败后取消， 但包装器恢复前取消。
             await failed.wait()
             wrapper.cancel()
         result = await wrapper
@@ -7267,8 +7267,8 @@ class TestSubagentCancellationLifecycle:
 
             def cancel_and_drain():
                 cancelled = original_cancel()
-                # Force cancellation handling to finish before execute() catches
-                # the timeout, so a shared-holder race cannot pass by scheduling luck.
+                # 强制取消处理在执行() 抓取超时前完成，
+                # 因此共享控件者比赛不能通过排程幸运来通过。
                 assert lifecycle.stopped.wait(timeout=5)
                 return cancelled
 
@@ -7286,7 +7286,7 @@ class TestSubagentCancellationLifecycle:
             assert entered.is_set()
             assert lifecycle.stopped.wait(timeout=5)
             assert result.status is classes["SubagentStatus"].FAILED
-            assert result.error == ""  # Preserve the synchronous TimeoutError result.
+            assert result.error == ""  # 保留同步 TimeoutError 结果。
             assert lifecycle.stops == [(lifecycle.starts[0], TaskOutcome.FAILED)]
             assert worker_holders == [result]
             assert result.task_id == lifecycle.starts[0].task_id

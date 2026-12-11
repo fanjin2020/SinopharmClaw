@@ -16,7 +16,7 @@ from math import isfinite
 from typing import Any
 from urllib.parse import urlsplit
 
-#: Keys the host factory injects into backend_config; accepted and ignored.
+#:主机厂注入 backend_config 的键。被接受并被忽略。
 _HOST_INJECTED_KEYS = frozenset({"storage_path", "should_keep_hidden_message"})
 
 _STARTUP_POLICIES = frozenset({"fail_fast", "tolerate"})
@@ -48,30 +48,30 @@ def _number[T](cfg: dict[str, Any], key: str, default: T, cast: Callable[[Any], 
 class Mem0Config:
     """Validated knobs for the mem0 HTTP backend."""
 
-    #: Name of the environment variable holding the mem0 API key. The key
-    #: itself never appears in config.yaml.
+    #: 环境变量名称， 持有 mem0 API 键。
+    #键: 本身从未出现在 config.yaml 中。
     api_key_env: str = "MEM0_API_KEY"
-    #: mem0 Platform API root; point at a self-hosted server for on-prem.
+    #: mem0平台 API root; 指向自托管服务器上为-prem.
     base_url: str = "https://api.mem0.ai"
-    #: Permit sending the API token over plaintext HTTP. Intended only for
-    #: trusted local development networks.
+    #: 允许在平话版上发送 API 的令牌
+    #HTTP。 仅用于: 信任的本地开发网络。
     allow_insecure_http: bool = False
-    #: Max memories injected by get_context / default search breadth (1-1000).
+    #: 由 get_context /默认搜索宽度 (1-1000)注入的最大记忆。
     top_k: int = 8
-    #: Minimum relevance score for search() results (mem0 `threshold`, 0-1).
+    #:搜索结果的最低相关性分(mem0 `threshold`, 0-1.
     score_threshold: float = 0.1
-    #: Hard cap on the injection text returned by get_context; memories that
-    #: do not fit whole are skipped (truncation happens on entry boundaries).
+    #: 注射文本上硬盖由 get_context 返回。 包
+    #含: 不匹配整段的记忆被跳过( 输入边界时会发生突起)。
     max_injection_chars: int = 12000
-    #: Per-request HTTP timeout in seconds.
+    #: 请求 HTTP 超时数秒。
     timeout_seconds: float = 10.0
-    #: "fail_fast" = auth-check in from_config; "tolerate" = defer to first use.
+    #:" fail_fast "=验证 from_config 中;"分子"=推迟使用。
     startup_policy: str = "fail_fast"
-    #: "fail_open" = recall errors inject nothing and continue;
-    #: "fail_closed" = recall errors raise MemoryManagerError.
+    #: " fail_open " =召回错误不注入任何信息，并持续;
+    #: " fail_closed "=召回错误上升 MemoryManagerError.
     read_policy: str = "fail_open"
-    #: "log_and_drop" = write errors are logged and dropped (at-most-once);
-    #: "raise" = write errors raise MemoryManagerError.
+    #: " log_and_drop " = 记录并删除了(最多一次);
+    #:"取出"=作错升起 MemoryManagerError.
     write_policy: str = "log_and_drop"
 
     @classmethod

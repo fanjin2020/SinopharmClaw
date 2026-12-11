@@ -28,12 +28,12 @@ export type StreamdownComponentOverrides = {
 };
 
 /**
- * Adapts normal intrinsic-element overrides to Streamdown's component map.
+ * 适应正常的内在元素覆盖到 Strawown 组件映射。
  *
- * Streamdown 2.5's public `Components` type combines those overrides with a
- * catch-all index signature whose generic props reject correctly typed React
- * components. The runtime contract still accepts this standard component map,
- * so keep the compatibility cast at this boundary instead of every caller.
+ * 流出 2.5 的公用 `Components` 类型将这
+ * 些覆盖与一个全覆盖的索引签名结合起来，其通用道具拒绝正确
+ * 打出 React 组件。 运行时合同仍然接受这个标准组件
+ * 图，因此保留在这个边界上而不是每个调用者所投放的相容性。
  */
 export function toStreamdownComponents(
   components: StreamdownComponentOverrides,
@@ -63,9 +63,9 @@ export function SafeMessageResponse({
 }: ClipboardSafeStreamdownProps) {
   const safeChildren = useSafeStreamdownChildren(children);
 
-  // Keep this wrapper outside the registry-generated MessageResponse component.
-  // That component memoizes only by children, while Streamdown's animation
-  // lifecycle also needs isAnimating/animated prop changes to render.
+  // 将此包件保存在注册生成的 MessageResponse 组件外。
+  // 这部作品只记着儿童，而Stranstoin的动画生命周期
+  // 也需要 isAnimating /动画道具的改变才能产生。
   return (
     <ClipboardSafeStreamdown
       className={cn(

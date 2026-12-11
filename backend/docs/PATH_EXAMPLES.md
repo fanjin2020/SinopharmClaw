@@ -152,7 +152,7 @@ from deerflow.uploads.manager import get_uploads_dir
 
 def process_uploaded_file(thread_id: str, filename: str):
     # 使用实际路径：Gateway 的上传落在解析后用户的桶里，
-    # 即 .deer-flow/users/{user_id}/threads/{thread_id}/user-data/uploads/
+    # . . 鹿流/用户/{user_id}/threads/{thread_id}/user-data/uploads/
     base_dir = get_uploads_dir(thread_id)
     file_path = base_dir / filename
 

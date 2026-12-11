@@ -59,7 +59,7 @@ def test_disabled_writer_is_a_silent_noop():
     try:
         writer = ThreadMetaWriter(loop, None)
         assert writer.enabled is False
-        # Must not raise even though there is no store.
+        # 一定不会升起，即使没有商店。
         writer.ensure_created("x", assistant_id="lead-agent")
         writer.set_title("x", "title")
     finally:
@@ -123,7 +123,7 @@ def test_timed_out_title_write_cannot_resume_after_newer_title(writer_store_loop
     monkeypatch.setattr(store, "update_display_name", delayed_update)
     monkeypatch.setattr(loop, "run", short_run)
     try:
-        # ThreadMetaWriter intentionally swallows the bridge timeout.
+        # ThreadMetaWriter 故意吞并"桥"超时。
         writer.set_title("th-timeout", "old title")
         assert started.wait(2)
         writer.set_title("th-timeout", "new title")

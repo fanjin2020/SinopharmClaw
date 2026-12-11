@@ -141,7 +141,7 @@ async def test_cited_evidence_survives_worker_database_reopen_and_export(env, mo
     expected_source = deepcopy(source)
     batch = await execute(env)
     assert env.owner == "user-1" and env.scope["dataset_ids"] == ["kb"]
-    # Actual engine teardown/reopen; neither the worker nor provider can serve evidence.
+    # 实际发动机被拆卸/重新打开。工人和提供方都无法提供证据。
     await env.service.stop()
     await close_engine()
     await init_engine_from_config(env.db)
@@ -170,8 +170,8 @@ async def test_real_subagent_graph_captures_artifact_for_durable_export(env, mon
     from deerflow.config.app_config import AppConfig
     from deerflow.subagents.config import SubagentConfig
 
-    # conftest stubs executor to break a circular import. Load the production
-    # executor, keeping its actual graph, middleware, ToolNode and step capture.
+    # 配置 stubs 执行器以打破循环导入。 装入生产执行器，
+    # 保留其实际的图表、 中间软件 ToolNode 和步骤抓取。
     path = Path(__file__).parents[1] / "packages/harness/deerflow/subagents/executor.py"
     spec = importlib.util.spec_from_file_location("_batch_evidence_executor", path)
     module = importlib.util.module_from_spec(spec)
@@ -239,7 +239,7 @@ def test_evidence_budget_keeps_whole_records_and_reports_omissions(max_chars):
     content, messages = retrieval(text='Quoted "evidence" and 中文 ' * 200)
     original = deepcopy(messages)
     small_content, small_messages = retrieval(text="A small source fits")
-    # Both citations occur in the report; a large early source cannot starve a small later one.
+    # 报告提到这两起事件。一个较大的早期来源不能在以后使一个小的源头挨饿。
     result = durable_source_artifact(messages + small_messages, content + small_content, max_chars=max_chars)
     assert messages == original
     if result is None:
@@ -264,7 +264,7 @@ def test_forwarding_limit_counts_duplicate_omissions_once():
     result = durable_source_artifact(messages + messages, content, max_chars=100_000)
     assert len(result["knowledge_sources"]["sources"]) == 100
     assert result["knowledge_sources"]["omitted_count"] == 2
-    # Ordinary task forwarding retains its existing artifact shape.
+    # 普通任务转发保留其现有的产物形状。
     assert "omitted_count" not in cited_source_artifact(messages, content)["knowledge_sources"]
 
 
@@ -285,7 +285,7 @@ async def test_nested_task_omissions_survive_worker_reopen_and_export(env, monke
     report = "\n".join(entry[0] for entry in entries)
     messages = [message for entry in entries for message in entry[1]]
     forwarded = forwarded_task(messages, report)
-    # Repeated child messages and a second delegation must not double-count.
+    # 重复的儿童信息和第二个代表团不得重复计算。
     env.result.result = report
     env.result.ai_messages = forwarded_task(forwarded + forwarded, report)
     snapshot = deepcopy(env.result.ai_messages)
@@ -401,7 +401,7 @@ async def test_fenced_or_failed_attempts_cannot_publish_evidence(env, action):
     )
     assert accepted is (action not in {"cancel", "cancel-running", "stale-lease"})
     if action == "retry":
-        # A legacy/external failure row may have old evidence; explicit retry clears it.
+        # 遗留/外部故障行可能具有旧证据。明确重试澄清。
         from deerflow.persistence.subagent_batches.model import SubagentBatchItemRow
 
         async with get_session_factory()() as session:
@@ -435,8 +435,8 @@ async def test_http_export_checks_permission_thread_and_batch_owner(env, monkeyp
         request.state.auth = AuthContext(user=SimpleNamespace(id=user) if user else None, permissions=["threads:read"] if permission else [])
         return await call_next(request)
 
-    # Authentication and the thread store are controlled; the actual permission decorator,
-    # route, SQL batch ownership, streaming and serialization remain production code.
+    # 认证和会话商店受到控制。实际许可的装饰、路线、
+    # SQL 批次所有权、流线和系列化仍然属于生产代码。
     monkeypatch.setattr(deps, "get_thread_store", lambda request: SimpleNamespace(check_access=AsyncMock(return_value=thread == "thread-1")))
     monkeypatch.setattr(router, "get_current_user", AsyncMock(return_value=user))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:

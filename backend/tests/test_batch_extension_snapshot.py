@@ -65,8 +65,8 @@ async def test_batch_keeps_its_construction_snapshot(monkeypatch, _subagent_env,
     def assemble(**kwargs):
         kwargs["include_mcp"] = False
         tools = real_assembly(**kwargs)
-        # This test isolates extension snapshots; the run-status built-in is
-        # assembled independently of the monkeypatched BUILTIN_TOOLS list.
+        # 此测试隔离扩展快照。运行状态内置组装独立于被
+        # 猴子标注 BUILTIN_TOOLS 列表。
         captured["tool_names"] = [t.name for t in tools if t.name != "inspect_run_status"]
         return tools
 
@@ -104,8 +104,8 @@ async def test_batch_keeps_its_construction_snapshot(monkeypatch, _subagent_env,
         assert result.status == _subagent_env.SubagentStatus.COMPLETED, result.error
         assert captured["tool_names"] == ([] if empty else [plugin_tool_name("probe.alpha", "identify")])
         assert seen["extensions"] is a
-        # Replay the same durable record under a new worker after a restart.
-        # The record carries no Python snapshot; the new worker owns generation B.
+        # 重启后，在新工人的手下重放同样的耐用记录。
+        # 记录中标有" Python 快照";新工人拥有"一代B".
         original_spec = deepcopy(item["batch"]["execution_spec"])
         restarted = service_module.SubagentBatchService(repository=repo, config=SubagentBatchesConfig(), runtime_config=SubagentRuntimeConfig(), app_config=config, extensions=b)
         set_loaded_extensions(a)

@@ -162,14 +162,14 @@ async def test_peer_uses_the_rotated_refresh_token_without_calling_the_token_end
     b = _replica(session_factory, cipher)
 
     assert await a.get_authorization_header(SERVER) == "Bearer access-1"
-    # B has never refreshed, but A's still-valid access token is in the row.
+    # B从未刷新过，但A的仍然有效的访问符被排入了排行。
     assert await b.get_authorization_header(SERVER) == "Bearer access-1"
     assert endpoint.refresh_requests == ["refresh-0"]
 
     _expire_access_tokens()
-    # B refreshes with A's rotated token, not the consumed seed ...
+    # B用A的旋转符来刷新，而不是被消耗的种子。.
     assert await b.get_authorization_header(SERVER) == "Bearer access-2"
-    # ... and A adopts B's result instead of refreshing with its stale copy.
+    # ...A接受B的结果而不是用它那破烂的拷贝来刷新
     assert await a.get_authorization_header(SERVER) == "Bearer access-2"
     assert endpoint.refresh_requests == ["refresh-0", "refresh-1"]
 
@@ -188,13 +188,13 @@ async def test_restart_does_not_reseed_from_the_consumed_seed(session_factory, c
 @pytest.mark.asyncio
 async def test_changed_seed_wins_over_the_stored_rotation(session_factory, cipher, endpoint):
     assert await _replica(session_factory, cipher).get_authorization_header(SERVER) == "Bearer access-1"
-    # The operator revokes the chain and configures a new seed.
+    # 操作员撤销链条并配置新种子。
     endpoint.refresh_token = "replacement-seed"
     changed = _config(seed="replacement-seed")
 
     assert await _replica(session_factory, cipher, changed).get_authorization_header(SERVER) == "Bearer access-2"
     _expire_access_tokens()
-    # The new chain is what the next process continues from.
+    # 新的链条是下一个进程继续从中产生的。
     assert await _replica(session_factory, cipher, changed).get_authorization_header(SERVER) == "Bearer access-3"
     assert endpoint.refresh_requests == ["refresh-0", "replacement-seed", "refresh-2"]
     (row,) = _rows(session_factory)
@@ -250,9 +250,9 @@ async def test_tokens_are_encrypted_at_rest_and_unreadable_rows_fall_back_to_the
     assert cipher.decrypt_text(row.access_token_enc) == "access-1"
     assert cipher.decrypt_text(row.refresh_token_enc) == "refresh-1"
 
-    # A process with another key cannot read the row; it falls back to the
-    # seed (here already consumed) instead of failing on the ciphertext, and
-    # the rejection tells the connection's user why and who can fix it.
+    # 带有另一个键的过程不能读取行。它倒回种
+    # 子(这里已经消耗了)而不是在密码上失败，
+    # 拒绝告诉连接的用户为什么和谁可以修正。
     other = _replica(session_factory, CredentialsCipher.from_keys([Fernet.generate_key()]))
     with caplog.at_level("WARNING", logger="deerflow.mcp.oauth_store"):
         with pytest.raises(McpOAuthReauthorizationRequired) as rejected:
@@ -274,7 +274,7 @@ async def test_personal_and_deployment_connections_with_one_name_keep_separate_r
     assert await _replica(session_factory, cipher, personal, owner_user_id="user-1").get_authorization_header(SERVER) == "Bearer access-2"
     _expire_access_tokens()
 
-    # Each owner continues from its own chain after a restart.
+    # 每个所有者在重启后继续从自己的链条上继续。
     assert await _replica(session_factory, cipher, personal, owner_user_id="user-1").get_authorization_header(SERVER) == "Bearer access-3"
     assert [(row.scope, row.owner_user_id, row.server_key) for row in _rows(session_factory)] == [("deployment", "", SERVER), ("personal", "user-1", SERVER)]
     assert endpoint.refresh_requests == ["refresh-0", "personal-seed", "refresh-2"]
@@ -312,7 +312,7 @@ async def test_failed_refresh_releases_the_lease_for_the_next_caller(session_fac
     assert row.refresh_lease_owner is None
 
     endpoint.fail_with = None
-    # The seed was never consumed, so a peer retries it at once, not after the lease runs out.
+    # 种子从未被消耗，所以同伴一次重复，而不是在租借用完之后。
     assert await asyncio.wait_for(_replica(session_factory, cipher).get_authorization_header(SERVER), 5) == "Bearer access-1"
     assert endpoint.refresh_requests == ["refresh-0", "refresh-0"]
 
@@ -323,7 +323,7 @@ async def test_an_abandoned_refresh_lease_is_taken_over_after_it_expires(session
     crashed = McpOAuthTokenStore(SqlMcpOAuthTokenRepository(session_factory), cipher=cipher)
     key = oauth_store.McpOAuthTokenKey(scope="deployment", owner_user_id="", server_key=SERVER)
     fingerprint = oauth_config_fingerprint(_config().mcp_servers[SERVER].oauth)
-    # A process claimed the first refresh and died before writing a token.
+    # 一个过程声称第一次刷新，在写出一个符号之前就已经死亡。
     assert crashed.claim(key, fingerprint=fingerprint, expected_version=None) is not None
 
     assert await asyncio.wait_for(_replica(session_factory, cipher).get_authorization_header(SERVER), 10) == "Bearer access-1"
@@ -344,7 +344,7 @@ async def test_store_errors_fail_the_refresh_without_leaking_sql_parameters(ciph
         engine.dispose()
     assert SERVER in str(raised.value)
     assert "mcp_oauth_tokens" not in str(raised.value)
-    # Never refresh without a place to put the rotated token.
+    # 没有位置放置旋转的符号， 永远不要刷新。
     assert endpoint.refresh_requests == []
 
 
@@ -362,8 +362,8 @@ async def test_installed_store_is_used_by_managers_built_without_one(session_fac
 async def test_without_a_store_tokens_stay_in_process(endpoint):
     assert await OAuthTokenManager.from_extensions_config(_config()).get_authorization_header(SERVER) == "Bearer access-1"
     _expire_access_tokens()
-    # Today's behaviour: a new manager starts again from the configured seed,
-    # and the rejection names the remedy instead of a bare HTTP 400.
+    # 今天的行为:从所配置的种子开始一个新的管理者，
+    # 拒绝者将补救命名为"光" HTTP )400.
     with pytest.raises(McpOAuthReauthorizationRequired, match="configuring a new refresh token") as rejected:
         await OAuthTokenManager.from_extensions_config(_config()).get_authorization_header(SERVER)
     assert "DEER_FLOW_CREDENTIALS_KEY" not in str(rejected.value)
@@ -374,7 +374,7 @@ def test_fingerprint_follows_the_token_chain_identity_not_the_client_secret():
     fingerprint = oauth_config_fingerprint(base)
     for field, value in {"token_url": "https://other.example.invalid/token", "client_id": "other", "scope": "read", "audience": "api", "refresh_token": "other-seed"}.items():
         assert oauth_config_fingerprint(base.model_copy(update={field: value})) != fingerprint, field
-    # A rotated client secret keeps the issued refresh-token chain valid.
+    # 旋转客户端的秘密使所发行的刷新托肯链有效。
     assert oauth_config_fingerprint(base.model_copy(update={"client_secret": "rotated"})) == fingerprint
     assert "refresh-0" not in fingerprint
 
@@ -390,7 +390,7 @@ def test_a_claim_fails_once_a_peer_wrote_since_the_read(session_factory, cipher)
     lease = a.claim(key, fingerprint=fingerprint, expected_version=None)
     assert a.save(key, lease_owner=lease, fingerprint=fingerprint, request_fingerprint=REQUEST, access_token="access-1", token_type="Bearer", expires_at=expires_at, refresh_token="refresh-1", rotated=True)
     assert b.load(key, fingerprint=fingerprint, request_fingerprint=REQUEST)[0] == 1
-    # Both read version 1; A refreshes first.
+    # 两者都读取了版本1;A先刷新。
     lease = a.claim(key, fingerprint=fingerprint, expected_version=1)
     assert lease is not None
     assert b.claim(key, fingerprint=fingerprint, expected_version=1) is None, "a live lease must block the peer"
@@ -399,7 +399,7 @@ def test_a_claim_fails_once_a_peer_wrote_since_the_read(session_factory, cipher)
     assert b.claim(key, fingerprint=fingerprint, expected_version=1) is None, "the lease is free, but the row moved on"
     version, stored, _unreadable = b.load(key, fingerprint=fingerprint, request_fingerprint=REQUEST)
     assert (version, stored.refresh_token, stored.access_token) == (2, "refresh-2", "access-2")
-    # A write under a lease that is no longer held is refused.
+    # 根据租约写作，不再持有的，不予批准。
     assert not b.save(key, lease_owner="not-the-holder", fingerprint=fingerprint, request_fingerprint=REQUEST, access_token="x", token_type="Bearer", expires_at=expires_at, refresh_token="y", rotated=True)
     assert b.load(key, fingerprint=fingerprint, request_fingerprint=REQUEST)[1].refresh_token == "refresh-2"
     assert b.load(key, fingerprint="another-chain", request_fingerprint=REQUEST) == StoredTokenLookup(2, None)
@@ -446,7 +446,7 @@ def test_forgetting_unconfigured_connections_deletes_only_that_owners_other_rows
         ("personal", "alice", "kept"),
         ("personal", "bob", "removed"),
     ]
-    # An owner with no connections left loses every row.
+    # 失去任何联系的主人会失去每一行
     assert store.forget_unconfigured("bob", set()) == 1
     assert [row.owner_user_id for row in _rows(session_factory)] == ["", "alice"]
 
@@ -540,7 +540,7 @@ def test_a_slow_token_response_keeps_its_lease_until_the_token_lands(session_fac
     monkeypatch.setattr(oauth_store, "REFRESH_LEASE_SECONDS", 0.6)
     monkeypatch.setattr(oauth_store, "REFRESH_POLL_SECONDS", 0.05)
 
-    # About 1.8 s of streaming: three times the lease.
+    # 流出约1.8 s:为租借地的3倍。
     with _SlowStreamingTokenServer(chunks=6, chunk_delay=0.3) as server:
         config = _config(token_url=server.url)
         a = _replica(session_factory, cipher, config)
@@ -593,11 +593,11 @@ async def test_a_rotation_the_store_missed_is_stored_before_the_next_refresh(ses
     assert await a.get_authorization_header(SERVER) == "Bearer access-1"
     _expire_access_tokens()
     _fail_next_writes(a._token_store, monkeypatch)
-    # refresh-1 -> refresh-2, but the row keeps the consumed refresh-1.
+    # 刷新 - > 刷新 - 2, 但行保持所消耗的刷新 - 1.
     assert await a.get_authorization_header(SERVER) == "Bearer access-2"
     _expire_access_tokens()
 
-    # The live refresh-2 is stored first instead of being replaced by refresh-1.
+    # 活式刷新2号先被存储，而后被刷新1所取代。
     assert await a.get_authorization_header(SERVER) == "Bearer access-3"
     _expire_access_tokens()
     assert await _replica(session_factory, cipher).get_authorization_header(SERVER) == "Bearer access-4"
@@ -612,7 +612,7 @@ async def test_a_missed_rotation_reaches_peers_while_the_access_token_is_still_v
     assert await a.get_authorization_header(SERVER) == "Bearer access-1"
     assert _rows(session_factory)[0].refresh_token_enc is None, "the first write failed"
 
-    # The next call, still within the token's lifetime, stores the rotation.
+    # 下一个电话，仍然在符号的生平之内，存储了旋转。
     assert await a.get_authorization_header(SERVER) == "Bearer access-1"
     _expire_access_tokens()
     assert await _replica(session_factory, cipher).get_authorization_header(SERVER) == "Bearer access-2"
@@ -627,7 +627,7 @@ async def test_a_newer_peer_chain_supersedes_a_missed_rotation(session_factory, 
     _fail_next_writes(a._token_store, monkeypatch)
     assert await a.get_authorization_header(SERVER) == "Bearer access-2"
 
-    # Meanwhile a peer stored a newer chain over version 1 (e.g. a provider with a reuse grace period).
+    # 同时，一个同级在1版 e.g 上存储了更新的链条。 a 提供方，并带有再利用宽限期。
     peer = McpOAuthTokenStore(SqlMcpOAuthTokenRepository(session_factory), cipher=cipher)
     key = oauth_store.McpOAuthTokenKey.for_server(SERVER, None)
     oauth = _config().mcp_servers[SERVER].oauth
@@ -654,13 +654,13 @@ async def test_a_newer_peer_chain_supersedes_a_missed_rotation(session_factory, 
 async def test_changed_token_request_parameters_refresh_from_the_stored_chain_instead_of_reusing_the_access_token(session_factory, cipher, endpoint):
     assert await _replica(session_factory, cipher, _config(extra_token_params={"resource": "https://old-api"})).get_authorization_header(SERVER) == "Bearer access-1"
 
-    # A hot-reloaded server asks for another resource: the old access token is
-    # for the wrong audience, but its refresh-token chain is still the live one.
+    # 一个热重装的服务器要求另一个资源:旧的访问符
+    # 是给错误的观众的，但其刷新的托肯链仍然是活的。
     changed = _config(extra_token_params={"resource": "https://new-api"})
     assert await _replica(session_factory, cipher, changed).get_authorization_header(SERVER) == "Bearer access-2"
     assert endpoint.refresh_requests == ["refresh-0", "refresh-1"]
     assert endpoint.forms[-1]["resource"] == ["https://new-api"]
-    # Processes with the new parameters now share the new access token.
+    # 带有新参数的进程现在共享新的访问符号。
     assert await _replica(session_factory, cipher, changed).get_authorization_header(SERVER) == "Bearer access-2"
     assert len(endpoint.refresh_requests) == 2
 

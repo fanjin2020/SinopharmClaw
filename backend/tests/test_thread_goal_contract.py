@@ -34,7 +34,7 @@ _MET = {"satisfied": True, "blocker": "none", "reason": "The report is complete.
 
 def test_stand_down_reason_codes_match_the_worker():
     unmet = {"satisfied": False, "blocker": "goal_not_met_yet", "reason": ""}
-    # goal_not_met_yet never stands down by itself; the caps below decide it.
+    # goal_not_met_yet 从来不自己站倒。下面的盖子决定。
     blocked = {worker._stand_down_reason({}, {**unmet, "blocker": blocker}, 0) for blocker in goal.GOAL_BLOCKERS - {"none"}} - {None}
     caps = {
         worker._stand_down_reason({"continuation_count": goal.DEFAULT_MAX_GOAL_CONTINUATIONS}, unmet, 0),
@@ -77,7 +77,7 @@ async def test_history_head_carries_exactly_the_contract_keys(monkeypatch):
         "title": "Report",
         "thread_data": {"workspace_path": "/synthetic/workspace"},
         "messages": [HumanMessage(id="h1", content="Ship it")],
-        # Server writers never leave both set; the projection must still carry each.
+        # 服务器写器从不离开两个设定。投影必须仍然携带每个设定。
         "goal": active,
         "goal_outcome": goal.build_goal_outcome(active, _MET, reply_message_id=None),
         "todos": [{"content": "write tests", "status": "pending"}],

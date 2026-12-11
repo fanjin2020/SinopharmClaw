@@ -20,7 +20,7 @@ from app.gateway.utils import constant_time_equals
 
 logger = logging.getLogger(__name__)
 
-# ── Data types ────────────────────────────────────────────────────────────
+# 数据类型
 
 OIDC_DISCOVERY_PATH = "/.well-known/openid-configuration"
 METADATA_CACHE_TTL = 300  # 5 minutes
@@ -82,7 +82,7 @@ def _json_object(resp: httpx.Response, what: str) -> dict[str, Any]:
     return data
 
 
-# ── Service ────────────────────────────────────────────────────────────────
+# 服务服务
 
 
 class OIDCService:
@@ -108,7 +108,7 @@ class OIDCService:
         """Close the underlying HTTP client."""
         await self._http.aclose()
 
-    # ── Discovery ──────────────────────────────────────────────────────────
+    # 发现
 
     async def discover(self, issuer: str, overrides: dict[str, str | None] | None = None) -> OIDCMetadata:
         """Fetch and cache OIDC discovery metadata from the issuer.
@@ -132,22 +132,22 @@ class OIDCService:
         data = _json_object(resp, f"OIDC discovery response from {issuer}")
 
         discovered_issuer = data.get("issuer")
-        # Type before presence: a falsy non-string (0, false, []) is a
-        # wrong-typed field, not a missing one.
+        # 存在前的类型: 发作后无弦(0, false,
+        # [])是一个被错误地打出字段，而不是被忽略。
         if discovered_issuer is not None and not isinstance(discovered_issuer, str):
             raise OIDCError(f"OIDC discovery response from {issuer} has a non-string issuer field")
         if not discovered_issuer:
             raise OIDCError(f"OIDC discovery response from {issuer} is missing the issuer field")
 
-        # RFC 8414 §4: the metadata issuer must equal the configured issuer.
-        # Pinning it prevents a tampered/rogue discovery document from steering
-        # the accepted `iss` (and thus the ID-token forgery surface) to an
-        # attacker-chosen value.
+        # RFC )8414§4: 元数据发售人必须等同所配置的发售人。
+        # 把它固定起来，防止被篡改/被破坏的发现文
+        # 件将接受的 `iss` (从而将 ID -
+        # 托肯伪造表面)引导到攻击者选择的数值上。
         if discovered_issuer.rstrip("/") != issuer.rstrip("/"):
             raise OIDCError(f"OIDC discovered issuer '{discovered_issuer}' does not match configured issuer '{issuer}'")
 
-        # Build before caching so a document missing an endpoint is not
-        # served from the cache for the rest of the TTL.
+        # 缓存前先建起， 以显示缺少一个端点的文
+        # 档不会从缓存中为其余部分 TTL 提供。
         metadata = self._metadata_from_dict(data, overrides)
         self._metadata_cache[issuer] = (now, data)
         return metadata
@@ -172,7 +172,7 @@ class OIDCService:
             jwks_uri=endpoint("jwks_uri"),
         )
 
-    # ── Authorization URL ──────────────────────────────────────────────────
+    # 授权 URL
 
     def build_authorization_url(
         self,
@@ -202,11 +202,11 @@ class OIDCService:
             params["code_challenge_method"] = "S256"
 
         endpoint = urlsplit(metadata.authorization_endpoint)
-        # OAuth endpoints may already have a query (RFC 6749 section 3.1).
+        # OAuth 端点可能已经有一个查询 RFC )6749 第3.1节。
         query = f"{endpoint.query}&{urlencode(params)}" if endpoint.query else urlencode(params)
         return urlunsplit(endpoint._replace(query=query))
 
-    # ── Token exchange ─────────────────────────────────────────────────────
+    # 交汇
 
     async def exchange_code(
         self,
@@ -252,7 +252,7 @@ class OIDCService:
             raise OIDCError(f"Token exchange failed: {exc}") from exc
         return _json_object(resp, "Token response")
 
-    # ── JWKS loading ───────────────────────────────────────────────────────
+    # 装入 + JWKS
 
     async def _load_jwks(self, jwks_uri: str, force_refresh: bool = False) -> dict[str, Any]:
         """Load (and cache) JWKS from the provider.
@@ -303,13 +303,13 @@ class OIDCService:
             except jwt.PyJWTError as exc:
                 logger.warning("Skipping invalid JWK (kid=%s) from %s: %s", kid, jwks_uri, exc)
                 if not kid:
-                    # No kid in token — try next key
+                    # 没有孩子在代号上——尝试下个键
                     continue
-                # kid was specified and this key is the one — fail fast
+                # 指定了孩子， 而这个键是这个 —— 快速失败。
                 raise OIDCValidationError(f"JWK for kid={kid} is invalid: {exc}") from exc
         return None
 
-    # ── ID token validation ────────────────────────────────────────────────
+    # ── ID 符号验证 QQ
 
     async def validate_id_token(
         self,
@@ -325,7 +325,7 @@ class OIDCService:
         """
         jwks_data = await self._load_jwks(metadata.jwks_uri)
 
-        # Resolve the signing key from the JWKS using the token's kid header
+        # 使用 object 的 kid 头来解析 JWKS 的签名密钥
         try:
             jwt_header = jwt.get_unverified_header(id_token)
         except jwt.PyJWTError as exc:
@@ -337,7 +337,7 @@ class OIDCService:
         if alg not in allowed_algorithms:
             raise OIDCValidationError(f"ID token uses unsupported algorithm '{alg}'")
 
-        # Resolve signing key, refetching JWKS once on kid miss for key rotation
+        # 解决签名密钥， 一次在孩子失手时进行重排 JWKS 键旋转
         signing_key = await self._resolve_signing_key(jwks_data, kid, alg, metadata.jwks_uri)
         if signing_key is None:
             jwks_data = await self._load_jwks(metadata.jwks_uri, force_refresh=True)
@@ -367,20 +367,20 @@ class OIDCService:
         except jwt.PyJWTError as exc:
             raise OIDCValidationError(f"ID token validation failed: {exc}") from exc
 
-        # Validate nonce if expected
+        # 如果预期， 验证非ce
         if nonce is not None:
             token_nonce = claims.get("nonce")
             if not token_nonce:
                 raise OIDCValidationError("ID token is missing the nonce claim")
-            # A non-string claim is malformed the same way: comparing it would
-            # raise AttributeError inside the shared helper, so reject it here
-            # to keep the sso_failed redirect contract.
+            # 非弦索赔也存在错误:比较后，会在共享帮助人内部
+            # AttributeError 提出，因此在
+            # 此拒绝保留 sso_failed 重定向合同。
             if not isinstance(token_nonce, str):
                 raise OIDCValidationError("ID token nonce claim is not a string")
-            # The nonce claim is provider-controlled text; the shared comparison
-            # encodes before comparing so non-ASCII content rejects instead of
-            # raising TypeError (which the callback turns into a 500, not the
-            # sso_failed redirect an OIDCValidationError produces).
+            # 非ce索赔是提供者控制的文本。在比较如此非 ASCII
+            # 内容之前，共享比较编码拒绝而不是提出 TypeError
+            # (回调变为500个，而不是 sso_failed
+            # 重定向OIDCValidationError所出。
             if not constant_time_equals(nonce, token_nonce):
                 raise OIDCValidationError("ID token nonce does not match")
 
@@ -412,7 +412,7 @@ class OIDCService:
 
         return userinfo
 
-    # ── Orchestrated callback ──────────────────────────────────────────────
+    # 乐团召回
 
     async def authenticate_callback(
         self,
@@ -453,7 +453,7 @@ class OIDCService:
             nonce=nonce,
         )
 
-        # Fetch userinfo for email/name if not present in ID token
+        # 如果在 ID 令牌中不存在， 获取电子邮件/ 名称的用户信息
         userinfo: dict[str, Any] = {}
         if metadata.userinfo_endpoint and access_token:
             try:
@@ -465,7 +465,7 @@ class OIDCService:
             except OIDCError as exc:
                 logger.warning("OIDC userinfo fetch failed (continuing with ID token): %s", exc)
 
-        # Merge userinfo into claims (userinfo takes precedence for email)
+        # 合并用户信息为索偿( 用户信息优先使用电子邮件)
         merged = {**claims, **userinfo}
 
         email = merged.get("email") or ""

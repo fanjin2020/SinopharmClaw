@@ -1,6 +1,6 @@
-/* 2026 Horizons - Modern Minimalist Design */
+/* 2026地平线-现代最小化设计 */
 :root {
-  /* Light Theme Colors */
+  /* 轻主题颜色 */
   --primary-color: #2563eb;
   --primary-dark: #1d4ed8;
   --secondary-color: #7c3aed;
@@ -44,7 +44,7 @@
   --font-heading: "Space Grotesk", system-ui, -apple-system, sans-serif;
 }
 
-/* Dark Theme */
+/* 暗色主题 */
 [data-theme="dark"] {
   --primary-color: #3b82f6;
   --primary-dark: #2563eb;
@@ -71,7 +71,7 @@
     0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
 }
 
-/* Reset & Base Styles */
+/* 重置基样式( B) */
 * {
   margin: 0;
   padding: 0;
@@ -233,7 +233,7 @@ a:hover {
   transform: rotate(15deg);
 }
 
-/* Hero Section */
+/* 英雄科 (PDF) */
 .hero {
   padding: 8rem 0 6rem;
   background: linear-gradient(
@@ -392,7 +392,7 @@ a:hover {
   }
 }
 
-/* Section Styles */
+/* 区域样式 */
 .section {
   padding: 6rem 0;
 }
@@ -414,7 +414,7 @@ a:hover {
   margin: 0 auto;
 }
 
-/* Overview Section */
+/* 概览科 */
 .overview-content {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -472,7 +472,7 @@ a:hover {
   font-size: 1rem;
 }
 
-/* Trends Section */
+/* 趋势科 */
 .trends-grid {
   display: flex;
   flex-direction: column;
@@ -594,7 +594,7 @@ a:hover {
   color: var(--primary-color);
 }
 
-/* Opportunities Section */
+/* 机会科 */
 .opportunities-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -719,7 +719,7 @@ a:hover {
   line-height: 1;
 }
 
-/* Challenges Section */
+/* 挑战科 */
 .challenges-content {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -928,7 +928,7 @@ a:hover {
   font-family: var(--font-sans);
 }
 
-/* Responsive Design */
+/* 响应设计 */
 @media (max-width: 1024px) {
   h1 {
     font-size: 3rem;
@@ -1017,7 +1017,7 @@ a:hover {
   }
 }
 
-/* Animation Classes */
+/* 动画类 */
 .fade-in {
   animation: fadeIn 0.8s ease-out forwards;
 }

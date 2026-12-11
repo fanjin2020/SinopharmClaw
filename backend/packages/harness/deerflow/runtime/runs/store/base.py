@@ -118,19 +118,19 @@ def run_is_before_cursor(
 
 
 class RunStore(abc.ABC):
-    # Explicit idempotency_key / idempotency_request keyword parameters each
-    # declare support for that field. An override accepting them only through
-    # **kwargs must opt in below and persist both the key and resume identity.
-    # The flag must be declared on the class that literally defines
-    # create_thread_operation_atomic: a flag-only child or mixin cannot opt in
-    # another class's method, and a new override cannot inherit a parent's opt-in.
-    # Inheriting the opted-in method unchanged preserves its capability.
+    # 明确 idempotency_key /
+    # idempotency_request 关键字参数都声明支持该字段。仅通过*
+    # *kwargs接收的超度必须选择在下方，并坚持键并恢复身份。
+    # 旗帜必须在字面定义 create_thread_operation_atomic
+    # 的类上被宣告:只使用旗的子或混
+    # 音不能选择另一类的方法，而新的覆写不能继承父母的选择入。
+    # 继承所选入的方法不变地保持其能力。
     supports_idempotency_request_kwargs = False
 
-    # Strict completion requires explicit require_terminal and owner_worker_id
-    # keywords, or this opt-in on the class defining update_run_completion.
-    # Inheriting that method preserves support; overriding it must opt in again.
-    # Accepting **kwargs alone never promises the atomic terminal/owner guards.
+    # 严格完成需要明确 require_terminal 和 owner_worker_id
+    # 关键词，或者在定义的类上选择使用 update_run_completion.
+    # 继承这种方法会保留支持。压倒一切的是必须再次选择采用。
+    # 单接受**克瓦格人永远不会答应原子终端/所有者守卫
     supports_terminal_completion_kwargs = False
 
     async def list_changed(

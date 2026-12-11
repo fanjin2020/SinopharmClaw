@@ -46,11 +46,11 @@ export default function LoginPage() {
   >("checking");
   const [setupStatusAttempt, setSetupStatusAttempt] = useState(0);
 
-  // Extract error from query params (e.g., ?error=sso_failed)
+  // 解析查询参数 e.g 出错?,? error= sso_failed )
   const errorParam = searchParams.get("error");
-  // Direct auth-page entry with a suspended session: the layout hands the
-  // SSR account_disabled verdict down through context — the only place the
-  // reason is known before a (deliberately generic) login attempt.
+  // 直接的认证页条目带有被暂停的会话: 布局将 SSR
+  // account_disabled 判断通过上下文下移—
+  // —唯一一个在(故意通用)登录尝试前已知的原因的地方。
   const ssrDisabled = useContext(AuthDisabledContext);
   const [error, setError] = useState(
     errorParam
@@ -60,19 +60,19 @@ export default function LoginPage() {
         ? t.login.errors.account_disabled
         : "",
   );
-  // Soft hint shown after a failed login when SSO is configured: an SSO-only
-  // account has no local password, so the backend returns a generic
-  // "incorrect email or password" (deliberately, to avoid account enumeration).
-  // Nudge the user toward the SSO buttons without confirming the account exists.
+  // 在 SSO 配置失败的登录后显示的软提示: a SSO
+  // - 只有账户没有本地密码，因此后端返回一个通用"
+  // 不正确的电子邮件或密码"(故意地，避免账户的点出).
+  // 引导用户向 SSO 按钮方向移动，而不确认账户的存在。
   const [showSsoHint, setShowSsoHint] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Get next parameter for validated redirect
+  // 获取下一个参数用于验证重定向
   const nextParam = searchParams.get("next");
   const redirectPath = resolveAuthNextPath(nextParam);
   const regularSignupAllowed = canCreateRegularAccount({
-    // A failed probe must not expose registration while the system's setup
-    // state is unknown. Existing users can still sign in normally.
+    // 失败的探测器在系统设置状态未知时，
+    // 不得暴露注册。 现有用户仍可正常签名。
     checked: setupStatusPhase === "ready",
     status: setupStatus,
   });
@@ -81,8 +81,8 @@ export default function LoginPage() {
     setupStatusPhase === "unavailable" ||
     (setupStatusAttempt > 0 && setupStatusPhase === "checking");
 
-  // Redirect if already authenticated. Replace, so Back does not return to a
-  // sign-in page that immediately redirects again.
+  // 如果已经认证， 重新定向。 替换， 因
+  // 此后退不会返回到立即重新定向的登录页面。
   useEffect(() => {
     if (isAuthenticated) {
       router.replace(redirectPath);
@@ -97,8 +97,8 @@ export default function LoginPage() {
     }
   }, []);
 
-  // Fetch setup state independently so retrying a slow Gateway does not also
-  // refetch unrelated auth-provider configuration.
+  // 独立获取设置状态， 因此重试一个慢网关，
+  // 也无法重刻不相关的 auth 提供器配置。
   useEffect(() => {
     let cancelled = false;
     setSetupStatusPhase("checking");
@@ -124,8 +124,8 @@ export default function LoginPage() {
     };
   }, [setupStatusAttempt]);
 
-  // SSO providers are static for the page lifetime and should not be coupled to
-  // setup-status retries.
+  // SSO 提供方是页面寿命的静
+  // 态，不应与设置状态回溯相配合。
   useEffect(() => {
     let cancelled = false;
 
@@ -141,7 +141,7 @@ export default function LoginPage() {
         },
       )
       .catch(() => {
-        // Ignore errors; no SSO providers shown
+        // 忽略错误。 否 SSO 提供方显示
       });
 
     return () => {
@@ -159,9 +159,9 @@ export default function LoginPage() {
       return;
     }
 
-    // The form is `noValidate`, so the browser no longer rejects addresses
-    // its `type="email"` rule dislikes (e.g. a non-ASCII local part, which
-    // the backend accepts — #7488). Apply the permissive JS check instead.
+    // 形式为 `noValidate`,因此浏览器不再拒绝处理其
+    // `type="email"` 规则所不喜欢的 e.g. a no- ASCII
+    // 本地部分，后端接受——#7488. 应用允许的 JS 检查代替。
     const address = email.trim();
     if (!isValidEmail(address)) {
       setError(t.login.errors.invalid_email);
@@ -198,23 +198,23 @@ export default function LoginPage() {
         method: "POST",
         headers,
         body,
-        credentials: "include", // Important: include HttpOnly cookie
+        credentials: "include", // 重要:包括 HttpOnly 饼干
       });
 
       if (!res.ok) {
         const data = await res.json();
         const authError = parseAuthError(data);
-        // account_disabled is the one code with user-facing copy of its own
-        // (#4063 gap 3): the backend message is not localized. Login-only:
-        // sign-up keeps the backend message verbatim so a suspended
-        // account's email cannot be probed through the register surface.
+        // account_disabled 是一个有用户创建副本的代码
+        // (#4063 空白 3 : 后端消息不是本地化的。 只登录 :
+        // 注册后保留后端消息的逐字， 因此无法通过寄存
+        // 器表面对一个被中止的账户的电子邮件进行检测。
         setError(
           isLogin && authError.code === "account_disabled"
             ? t.login.errors.account_disabled
             : authError.message,
         );
-        // On a failed login with SSO configured, surface a hint pointing at the
-        // SSO buttons — the "wrong password" may really mean "this is an SSO account".
+        // 在配置了 SSO 的失败登录上，会显示指向 SSO 按钮的提
+        // 示——"错误密码"可能真的意味着"这是一个 SSO 账户".
         if (isLogin && ssoProviders.length > 0) {
           setShowSsoHint(true);
         }
@@ -223,7 +223,7 @@ export default function LoginPage() {
 
       saveRememberLoginPreference({ email: address, rememberMe });
 
-      // Both login and register set a cookie — redirect to workspace
+      // 登录和注册都设置了 cookie —— 重定向到工作空间
       router.push(redirectPath);
     } catch {
       setError(t.login.networkError);
@@ -232,8 +232,8 @@ export default function LoginPage() {
     }
   };
 
-  // A signed-in session is already on its way to `redirectPath` (see the
-  // effect above), so it never sees the sign-in form.
+  // 签到的会话已经行到 `redirectPath`
+  // (见上文效果),所以它从不看到签到的形式。
   if (isAuthenticated) {
     return (
       <div className="bg-background flex min-h-screen items-center justify-center">

@@ -57,7 +57,7 @@ def _read(root: Path, path: str, limit: int) -> bytes:
     if not valid_asset_path(path):
         raise ValueError("Invalid browser asset path")
     target = root / path
-    # Reject symlinks at every component rather than following an escaping link.
+    # 拒绝每个组件的同位链接， 而不是跟踪一个逃出链接。
     cursor = root
     for part in path.split("/"):
         cursor = cursor / part
@@ -86,7 +86,7 @@ def load_browser_assets(declaration: BrowserAssets) -> LoadedBrowserAssets:
     declared_root = Path(declaration.root)
     if declared_root.is_symlink():
         raise ValueError("Browser asset root must not be a symlink")
-    # Parent path aliases (for example /var on macOS) remain supported.
+    # 父路径别名(例如 /var 上为 macOS 仍然支持。
     root = declared_root.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("Browser asset root must be a directory")

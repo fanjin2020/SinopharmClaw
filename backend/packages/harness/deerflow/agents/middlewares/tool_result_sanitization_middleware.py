@@ -41,19 +41,19 @@ from deerflow.tools.mcp_metadata import is_mcp_tool
 
 logger = logging.getLogger(__name__)
 
-# Tool names whose results are attacker-influenceable remote content. The
-# first-party search/fetch providers all normalize to ``web_fetch`` /
-# ``web_search`` / ``image_search`` (see community/*/tools.py), so the set stays
-# provider-agnostic. ``web_capture`` (Browserless screenshot) additionally
-# surfaces the target site's response-status text (``X-Response-Status``, a
-# free-form reason phrase controlled by whatever server is being captured) into
-# its result message, so it is untrusted remote content too and belongs here.
-# The gate is name-based for the first-party web tools; MCP-sourced tools are
-# covered by their ``deerflow_mcp`` metadata tag instead (every MCP server is
-# third-party remote code, so its results are untrusted regardless of what the
-# tool is named). A name heuristic for MCP tools (matching fetch/search/crawl
-# substrings) is intentionally avoided because it would also mangle legitimate
-# *local* tool output (e.g. a ``file_search`` result).
+# 其结果为攻击者-可影响远程内容的工具名称。 第一端搜索/牵引提供方均正常化为
+# ``web_fetch`` / ``web_search`` /
+# ``image_search`` (见社区/* /tools.py ),所以该集保
+# 留提供者-不可知性。 ``web_capture`` (无浏览器截图) 额外
+# 显示目标网站的响应-状态文本 ``X-Response-Status``,a
+# 自由形式由任何服务器所控制的理由短语 ), 输入到它
+# 的结果消息中， 因此它也是不可信远程内容， 属于这里。
+# 闸门是首方网络工具的名称。 MCP - 源出工具被其
+# ``deerflow_mcp`` 标记所覆盖元数据而不是(每个 MCP
+# 服务器都是第三方远程代码，因此无论工具名称如何，其结果都
+# 不信任). MCP 工具的命名Heuristic(匹配取取/搜
+# 索/ crawl 子字符串)被故意所避免，因为它也会操纵合法
+# *本地*工具输出 e.g. a ``file_search`` 结果。
 _REMOTE_CONTENT_TOOL_NAMES: frozenset[str] = frozenset(
     {
         "web_fetch",
@@ -76,8 +76,8 @@ def _neutralize_content(content: object) -> object:
       mirrors ``ToolOutputBudgetMiddleware._message_text``, which already
       anticipates ``str`` items inside a content list.
     """
-    # Imported lazily so this module can be loaded even when a test stubs the
-    # input-sanitization module, and to mirror the codebase's deferred-import style.
+    # 被导入了懒惰，因此即使测试会给输入-卫生化模块打上分文，
+    # 也可以装入这个模块，并反射出代码库的延后-进口样式。
     from deerflow.agents.middlewares.input_sanitization_middleware import neutralize_untrusted_tags
 
     if isinstance(content, str):

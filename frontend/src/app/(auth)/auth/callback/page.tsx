@@ -24,7 +24,7 @@ export default function AuthCallbackPage() {
 
       if (res.ok) {
         setStatus("success");
-        // Small delay so the user sees the success message
+        // 稍有延迟， 用户可以看到成功的消息
         setTimeout(() => router.replace(next), 300);
       } else {
         setStatus("error");

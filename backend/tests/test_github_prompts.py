@@ -98,7 +98,7 @@ def test_issue_comment_prompt_includes_issue_title_and_body() -> None:
     prompt = build_prompt("issue_comment", payload)
     assert "Login button is broken" in prompt
     assert "Clicking login throws a 500" in prompt
-    assert "reporter" in prompt  # issue author, distinct from comment author
+    assert "reporter" in prompt  # 问题作者，不同于评论作者
     assert "@bot what do you think?" in prompt
 
 

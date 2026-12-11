@@ -79,8 +79,8 @@ def main() -> int:
         )
         return 0
 
-    # Ensure the schema exists (creates both definition tables via the same
-    # Alembic bootstrap the gateway runs) before the sync stores write rows.
+    # 确保方案存在( 通过相同方式创建两个定义表格)
+    # Alembic 靴子绑住网关运行)在同步商店写行前。
     from deerflow.persistence.engine import init_engine_from_config
 
     asyncio.run(init_engine_from_config(config.database))
@@ -91,8 +91,8 @@ def main() -> int:
     skipped_agents = 0
     for user_id, cfg in agents:
         soul = agent_source.get_soul(cfg.name, user_id=user_id) or ""
-        # exclude_unset keeps the stored document as sparse as the source file
-        # (only the keys the operator actually wrote), matching the file layout.
+        # exclude_unset 将所存储的文档保持到源文件
+        # 所剩无几(只有操作员实际所写的密钥),匹配了文件布局。
         document = cfg.model_dump(exclude_unset=True)
         try:
             agent_dest.create(cfg.name, document, soul, user_id=user_id)

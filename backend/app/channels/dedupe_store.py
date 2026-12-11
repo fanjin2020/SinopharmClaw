@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 INBOUND_DEDUPE_TTL_SECONDS = 10 * 60
 INBOUND_DEDUPE_MAX_ENTRIES = 4096
 
-# Key tuple matches ChannelManager._inbound_dedupe_key:
+# 密钥tuple匹配 ChannelManager. _ inbound_dedupe_key:
 # (channel_name, workspace_id, chat_id, message_id).
 InboundDedupeKey = tuple[str, str, str, str]
 
@@ -52,15 +52,15 @@ class MemoryInboundDedupeStore:
     ) -> None:
         self._ttl = ttl_seconds
         self._max = max_entries
-        # Insertion order == chronological (keys are never re-inserted), so an
-        # OrderedDict lets us evict expired/overflow entries from the front in
-        # O(k) instead of scanning all entries on every inbound message.
+        # 插入命令 == (键从未被再插入),所以
+        # OrderedDict 让我们将过期/流出条目从O(k)中
+        # 的前方驱逐出，而不是扫描每个输入消息上的所有条目。
         self._store: OrderedDict[InboundDedupeKey, float] = OrderedDict()
 
     async def try_record(self, key: InboundDedupeKey) -> bool:
         now = time.monotonic()
-        # Entries are in chronological insertion order, so expired ones cluster at
-        # the front: pop from the front until we hit a still-live entry.
+        # 条目按时间顺序插入，所以前面已过期的一组:
+        # 从前面弹出，直到我们击中一个静态的条目。
         while self._store:
             _, oldest_at = next(iter(self._store.items()))
             if now - oldest_at > self._ttl:
@@ -106,7 +106,7 @@ class PostgresInboundDedupeStore:
     """
 
     def __init__(self, session_factory: Any | None = None) -> None:
-        # Injected in tests; otherwise resolved lazily from the app engine.
+        # 被注入测试中。否则从应用引擎中懒散地解决。
         self._session_factory = session_factory
 
     def _resolve_session_factory(self) -> Any:
@@ -125,25 +125,25 @@ class PostgresInboundDedupeStore:
             sf = self._resolve_session_factory()
             async with sf() as session:
                 async with session.begin():
-                    # Atomic acquire + TTL reclamation in ONE row-locked statement.
+                    # 原子在 ONE 行锁语句中得到+ TTL 再生。
                     #
-                    # - No conflict  -> new row inserted, RETURNING a row -> proceed.
-                    # - Conflict + the existing row is EXPIRED (first_seen older than
-                    #   the TTL) -> DO UPDATE refreshes first_seen to now() and the row
-                    #   is RETURNED, so the redelivery is re-admitted (proceed). This is
-                    #   the cross-pod-safe equivalent of the memory store's "evict
-                    #   expired entries before the membership check", and it honors the
-                    #   10-minute ceiling of issue #4120 even for a row that was never
-                    #   released (e.g. a crashed run): a manual provider "Redeliver" of
-                    #   an old message is re-admitted instead of being dropped forever
-                    #   in a quiet deployment.
-                    # - Conflict + the existing row is still LIVE -> the WHERE fails, no
-                    #   UPDATE, no row RETURNED -> duplicate -> drop.
+                    # - 无冲突 - > 插入了新行， RETURNING 一行 - > 继续。
+                    # - 冲突 + 现有行为 EXPIRED (first_seen
+                    #   长于 TTL) -> DO UPDATE 刷新( T)
+                    #   first_seen 改为现在( ), 行是 RETURNED,
+                    #   因此重送的重送是重新接收的(已获得)。这是跨波德安
+                    #   全等同的记忆商店的"在会员资格检查前已过期的条目",它尊重
+                    #   10分钟的"发行"#4120甚至连一
+                    #   行从未放出 e.g. 坠机跑道: 旧消
+                    #   息的手动提供方"转发"(再发)被重新
+                    #   收录，而不是被静静地部署中永远地丢出。
+                    # - 冲突+现有行仍然是 LIVE -> WHERE 失败，号为
+                    #   UPDATE,无行 RETURNED ->重复->倒行。
                     #
-                    # A single conditional upsert has no TOCTOU window (unlike a separate
-                    # DELETE-then-INSERT), so two pods racing on the same expired key
-                    # cannot both proceed: one wins the update and proceeds, the other
-                    # sees the now-fresh row and is dropped.
+                    # 单一有条件的提升键没有 TOCTOU 窗口(不同于
+                    # 单独的 DELETE -then- INSERT )
+                    # ,因此在同一过期键上的两个吊舱赛跑不能同时进行:
+                    # 一个赢得更新和收益，另一个看到现在的新行并被丢弃。
                     result = await session.execute(
                         text(
                             "INSERT INTO webhook_deliveries "
@@ -162,27 +162,27 @@ class PostgresInboundDedupeStore:
                             "ttl": INBOUND_DEDUPE_TTL_SECONDS,
                         },
                     )
-                    # A returned row means the key was admitted (new delivery, or an
-                    # expired row that was re-admitted). No row means a live duplicate
-                    # that must be dropped. RETURNING (not rowcount) is used because
-                    # rowcount reliability for ON CONFLICT DO NOTHING/DO UPDATE varies
-                    # across DB drivers.
+                    # 返回行表示密钥被接受(新交付，或被重新接受的过期
+                    # 行),任何一行都指必须丢弃的活的重复。
+                    # RETURNING 使用(不是行数)是因为行数可靠性用于
+                    # ON CONFLICT DO NOTHING/DO
+                    # UPDATE 不同，不尽相同 DB 司机们。
                     inserted = result.fetchone() is not None
-                    # Lazy cleanup in the same transaction: drop rows older than the
-                    # TTL. Only when a row was admitted (proceed path) so the periodic
-                    # sweep is amortized into normal inbound traffic and keys never
-                    # re-accessed still get reclaimed.
+                    # 同名事务懒散清理:倒行比 TTL 老。
+                    # 只有当一行被录取(已成功路径),
+                    # 所以周期性扫荡被分期摊还为正常入行流量，
+                    # 再也没有重新接通的钥匙仍然被收回。
                     if inserted:
                         await session.execute(
                             text("DELETE FROM webhook_deliveries WHERE first_seen < now() - make_interval(secs => :ttl)"),
                             {"ttl": INBOUND_DEDUPE_TTL_SECONDS},
                         )
-            # inserted=True -> admitted (proceed, not a duplicate).
+            # 插入= True - > 被接受(已获得，而非重复)。
             return not inserted
         except Exception:
-            # Fail-open: if the store is unavailable we must NOT drop the
-            # message. Return False so the caller treats it as a new delivery
-            # and proceeds (at worst a possible duplicate, never silent loss).
+            # 无法打开: 如果商店没有空， 我们必须 NOT 放弃
+            # 消息。 返回 False, 所以呼叫者将它视为新的送货
+            # 并进行( 最糟糕的是可能重复， 绝不沉默地丢失 )。
             logger.exception("PostgresInboundDedupeStore.try_record failed; proceeding without dedupe (fail-open)")
             return False
 
@@ -200,11 +200,11 @@ class PostgresInboundDedupeStore:
             logger.exception("PostgresInboundDedupeStore.release failed; key left for TTL expiry (fail-open)")
 
 
-# The gateway worker count has two spellings: ``GATEWAY_WORKERS``, which
+# 工人计数网关有两个拼法: ``GATEWAY_WORKERS``,即:
 # docker-compose forwards as ``--workers``, and ``WEB_CONCURRENCY``, which uvicorn reads
-# when no count is passed at all (``backend/Dockerfile``, ``scripts/serve.sh``). Read
-# both, otherwise a multi-worker pod that shares no dedupe state reports itself as
-# single-worker.
+# 完全没有通过计数 ``backend/Dockerfile``,
+# ``scripts/serve.sh``。 读
+# 取两者， 否则共享不调值状态的多工作舱会报告自己为单工。
 _WORKER_COUNT_ENV_VARS = ("GATEWAY_WORKERS", "WEB_CONCURRENCY")
 
 
@@ -227,9 +227,9 @@ def _gateway_workers() -> tuple[int, str]:
         try:
             return int(raw), name
         except (TypeError, ValueError):
-            # Do not let an unparsable ``GATEWAY_WORKERS`` mask a real count in
-            # ``WEB_CONCURRENCY``: on the launchers that pass no ``--workers`` the
-            # former never reaches uvicorn, so the latter is what starts the processes.
+            # 不要让一个无法解析的 ``GATEWAY_WORKERS`` 掩盖
+            # ``WEB_CONCURRENCY`` 中的真实计数:在通过 ``--workers``
+            # 的发射器上，前者从未到达乌维克纳，所以后者才是启动过程的开始。
             continue
     return 1, _WORKER_COUNT_ENV_VARS[0]
 
@@ -271,8 +271,8 @@ def make_inbound_dedupe_store(app_config: Any | None = None) -> InboundDedupeSto
         db_is_postgres = db_backend == "postgres"
 
     workers, worker_env = _gateway_workers()
-    # The worker count only sees one process tree; Kubernetes replicas declare
-    # themselves through deployment.multi_instance / DEER_FLOW_MULTI_INSTANCE.
+    # 工人只看到一棵过程树。 Kubernetes 复制品通过
+    # deployment.multi_instance / DEER_FLOW_MULTI_INSTANCE.
     declaration = multi_instance_declaration(app_config)
     multi_worker = workers > 1 or declaration is not None
     topology = f"{worker_env}>1" if workers > 1 else getattr(declaration, "knob", None)

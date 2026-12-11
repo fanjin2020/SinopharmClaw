@@ -1,23 +1,23 @@
-# DeerFlow — CLI auth overlay (OPT-IN, NOT loaded by default)
+# DeerFlow - CLI auty overlay OPT - IN, NOT 默认装入。
 #
-# Bind-mounts the host Claude Code / Codex CLI config dirs into the gateway so:
-#   - ClaudeChatModel / Codex model providers can reuse the CLI subscription
-#     login (~/.claude/.credentials.json, ~/.codex/auth.json), and
-#   - ACP agents (acp_agents in config.yaml) that run the claude/codex CLI
-#     inside the container can read their config.
+# 将主机 Claude 编码/编码 CLI 配置为网关的二重机:
+#   - ClaudeChatModel /Codex型号提供方可以再用 CLI 订阅登录~
+#     /.claude/.credentials.json,~/.codex/auth.json等，以及
+#   - ACP 智能体 acp_agents 在 config.yaml
+#     中运行容器内克来德/编码 CLI 的可以读取它们的配置。
 #
 # SECURITY: these mounts expose the ENTIRE ~/.claude and ~/.codex dirs
-# (conversation history, projects, global config, long-lived credentials) into
-# the gateway container, read-only. A gateway compromise leaks all of it. That
-# is why they are NOT mounted by default.
+# (对话历史，项目，全球配置，长生凭据)入
+# 网关集装箱，只读。 A网关妥协了全部的
+# 泄漏，这就是为什么它们默认安装 NOT.
 #
-# Prefer passing only a token via env instead (no directory exposure):
-#   CLAUDE_CODE_OAUTH_TOKEN / ANTHROPIC_AUTH_TOKEN for Claude, CODEX_AUTH_PATH
-#   for a single Codex auth file — see .env.example and SECURITY.md.
-# Use this overlay only when you need the full CLI config (e.g. ACP adapters
-# that run the CLI in-container and read more than just the credential file).
+# 更喜欢只通过嵌入式传递一个符号( 没有目录曝光) :
+#   CLAUDE_CODE_OAUTH_TOKEN / ANTHROPIC_AUTH_TOKEN 单个Codex aut
+#   文件 Claude, CODEX_AUTH_PATH – 见。 env.example 和 SECURITY.md.
+# 只有在需要完整 CLI 配置 e.g. ACP 运行
+# CLI 容器并阅读不止证书文件的适配器时，才使用此覆接。
 #
-# Manual use (works with both prod and dev compose):
+# 手动使用( 与 prod 和 dev Compose ):
 #   docker compose -f docker-compose.yaml -f docker-compose.cli-auth.yaml up -d
 services:
   gateway:

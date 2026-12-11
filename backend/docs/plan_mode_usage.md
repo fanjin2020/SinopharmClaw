@@ -21,16 +21,16 @@ Plan mode is controlled via **runtime configuration** through the `is_plan_mode`
 from langchain_core.runnables import RunnableConfig
 from deerflow.agents.lead_agent.agent import make_lead_agent
 
-# Enable plan mode via runtime configuration
+# 通过运行时配置启用计划模式
 config = RunnableConfig(
     configurable={
         "thread_id": "example-thread",
         "thinking_enabled": True,
-        "is_plan_mode": True,  # Enable plan mode
+        "is_plan_mode": True,  # 启用计划模式
     }
 )
 
-# Create agent with plan mode enabled
+# 启用计划模式创建智能体
 agent = make_lead_agent(config)
 ```
 
@@ -74,22 +74,22 @@ The agent will skip using the todo list for:
 from langchain_core.runnables import RunnableConfig
 from deerflow.agents.lead_agent.agent import make_lead_agent
 
-# Create agent with plan mode ENABLED
+# 以计划模式 ENABLED 创建智能体
 config_with_plan_mode = RunnableConfig(
     configurable={
         "thread_id": "example-thread",
         "thinking_enabled": True,
-        "is_plan_mode": True,  # TodoList middleware will be added
+        "is_plan_mode": True,  # TodoList 将添加中间软件
     }
 )
 agent_with_todos = make_lead_agent(config_with_plan_mode)
 
-# Create agent with plan mode DISABLED (default)
+# 以计划模式 DISABLED 创建智能体 (默认)
 config_without_plan_mode = RunnableConfig(
     configurable={
         "thread_id": "another-thread",
         "thinking_enabled": True,
-        "is_plan_mode": False,  # No TodoList middleware
+        "is_plan_mode": False,  # 号 TodoList 中件
     }
 )
 agent_without_todos = make_lead_agent(config_without_plan_mode)
@@ -111,16 +111,16 @@ def create_agent_for_task(task_complexity: str):
         configurable={
             "thread_id": f"task-{task_complexity}",
             "thinking_enabled": True,
-            "is_plan_mode": is_complex,  # Enable only for complex tasks
+            "is_plan_mode": is_complex,  # 仅启用复杂任务
         }
     )
 
     return make_lead_agent(config)
 
-# Simple task - no TodoList needed
+# 简单任务 - 需要编号 TodoList
 simple_agent = create_agent_for_task("low")
 
-# Complex task - TodoList enabled for better tracking
+# 复杂任务 - TodoList 启用，以便更好地跟踪
 complex_agent = create_agent_for_task("high")
 ```
 
@@ -164,8 +164,8 @@ Plan mode is controlled via the `is_plan_mode` parameter in `RunnableConfig.conf
 ```python
 config = RunnableConfig(
     configurable={
-        "is_plan_mode": True,  # Enable plan mode
-        # ... other configurable options
+        "is_plan_mode": True,  # 启用计划模式...
+        # 其他可配置选项
     }
 )
 ```

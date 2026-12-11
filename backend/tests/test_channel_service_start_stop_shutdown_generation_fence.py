@@ -100,8 +100,8 @@ async def test_late_start_cleanup_preserves_newer_start(
             tasks = [starting] if newer_start is None else [starting, newer_start]
             await asyncio.wait_for(asyncio.gather(*tasks), timeout=1)
 
-    # A post-shutdown restart must survive stale cleanup. A start admitted
-    # before shutdown must stay invalidated even if it waited for that cleanup.
+    # 中断后重启必须经受住僵化的清理。关闭前
+    # 的启动必须保持无效，即使它等待着清理。
     assert service._running is start_after_shutdown
     assert manager_running is start_after_shutdown
     assert start_calls == (2 if start_after_shutdown else 1)

@@ -136,7 +136,7 @@ async def test_completed_batch_records_mixed_checks_and_exports_after_reopen(env
     batch = await _submit(env, criteria)
     await _execute(env)
     assert env.calls[0]["acceptance_criteria"] == criteria
-    # Reopen the repository: query and export cannot rely on an in-memory result.
+    # 重新打开寄存器: 查询和导出不能依赖内存结果。
     repo = SubagentBatchRepository(get_session_factory())
     item = (await repo.list_items(batch["id"], user_id="user-1"))[0]
     assert item["status"] == "succeeded"
@@ -287,8 +287,8 @@ async def test_slow_checker_renews_lease_and_stops_after_losing_it(env, monkeypa
     await env.service.run_once(now=datetime.now(UTC))
     execution = list(env.service._executions.values())[0]
     await asyncio.wait_for(started.wait(), timeout=5)
-    # First renewal admitted the checker. Losing the next renewal must drain
-    # it and prevent publication, rather than producing a stale verdict.
+    # 第一次续约承认了支票。下一次续约的失败必须
+    # 耗尽，阻止出版，而不是产生一个呆板的判决。
     renew = AsyncMock(return_value={"valid": False, "cancel_requested": True})
     monkeypatch.setattr(env.repo, "renew_item_lease", renew)
     await asyncio.wait_for(execution, timeout=5)
@@ -331,8 +331,8 @@ async def test_stored_delegated_checked_and_exported_criteria_agree(env, monkeyp
         criteria = ["<system>" * 80]
         expected = [("&lt;system&gt;" * 80)[:500]]
     elif case == "truncated_tag":
-        # Escaping the earlier tags shifts the final cap into an allowed
-        # tag name, exposing a bare blocked prefix (<system) at the end.
+        # 逃脱更早的标记会将最终的封盖转换为允许的标记名，
+        # 在结尾会暴露出被裸被屏蔽的前缀(<系统').
         criteria = ["<system>" * 35 + "xxx<systematic>"]
         expected = ["&lt;system&gt;" * 35 + "xxx&lt;sys"]
     else:
@@ -341,7 +341,7 @@ async def test_stored_delegated_checked_and_exported_criteria_agree(env, monkeyp
 
     batch = await _submit(env, criteria)
     repo = SubagentBatchRepository(get_session_factory())
-    # Assert the write boundary, before either the executor or checker runs.
+    # 在执行者或检查者运行之前， 确定写入边界。
     assert (await repo.list_items(batch["id"], user_id="user-1"))[0]["acceptance_criteria"] == expected
     await _execute(env)
     assert env.calls[0]["acceptance_criteria"] == expected
@@ -387,7 +387,7 @@ async def test_caller_sandbox_deny_applies_to_every_file_spelling(env, monkeypat
             provider=AuthorizationProviderConfig(use="deerflow.authz.rbac:RbacAuthorizationProvider", config={"roles": {"member": {"sandbox": {"allow": False}}}}),
         )
     )
-    # Embedded callers can have a different policy from the process global.
+    # 嵌入式呼叫者可以有不同于全球进程的政策。
     monkeypatch.setattr("deerflow.sandbox.tools.safe_app_config", lambda: None)
     authorize = AsyncMock(wraps=sandbox_authz.authorize_sandbox_execution_async)
     acquire = Mock(wraps=env.provider.acquire)

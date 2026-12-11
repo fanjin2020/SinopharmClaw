@@ -46,7 +46,7 @@ from kubernetes import config as k8s_config
 from kubernetes.client.rest import ApiException
 from pydantic import BaseModel, Field
 
-# Suppress only the InsecureRequestWarning from urllib3
+# 只从urlib3 处 InsecureRequestWarning 进行禁止
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 logger = logging.getLogger(__name__)
@@ -55,43 +55,43 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 
-# ── Configuration (all tuneable via environment variables) ───────────────
+# QQ 配置( 所有可调取环境变量) QQ
 
 K8S_NAMESPACE = os.environ.get("K8S_NAMESPACE", "deer-flow")
 SANDBOX_IMAGE = os.environ.get(
     "SANDBOX_IMAGE",
     "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest",
 )
-# Optional "lark-cli init" image (Pattern A). When set, sandbox Pods get an init
-# container + shared emptyDir that provisions the lark-cli runtime binary, instead
-# of a hostPath/PVC runtime mount fed by a Gateway-side GitHub download. Empty ⇒
-# feature off (legacy behavior).
+# 可选的"Lark-cli init"图像(Pattern A). 设定后，
+# 沙箱 Pods得到一个init容器+共享 emptyDir,即提供"lark-cli
+# "运行时二进制，而不是 hostPath / PVC 运行时由
+# Gateway-side GitHub 下载而提供。 空QQQ特性关闭(遗产行为).
 LARK_CLI_INIT_IMAGE = os.environ.get("LARK_CLI_INIT_IMAGE", "")
 LARK_CLI_RUNTIME_CONTAINER_PATH = "/mnt/integrations/lark-cli/runtime"
 LARK_CLI_RUNTIME_VOLUME_NAME = "lark-cli-runtime"
-# Optional "lark-cli broker" image (Pattern B, issue #4338). When set, sandbox
-# Pods requesting the broker get an init container that stages a shim + a
-# long-running broker sidecar that holds the credentials, instead of mounting the
-# plaintext config/locks/data credential dirs into the sandbox container. Empty ⇒
-# broker off (Pattern A / legacy behavior). Broker supersedes Pattern A when both
-# are set.
+# 选择“ lark-cli 经纪人”图像( Pattern B, issue
+# #4338 )。 当设定时， 沙箱 Pods 请求经纪人获得一个内置容器，
+# 将 shim + 长期持有凭据的经纪人侧车服务， 而不是将平版图配置
+# / 锁/ 数据证书 ders 安装到沙箱容器中。 空 QQ 经纪人(
+# Patern A/ 遗留行为)。 当两者同时存在时， 中间商都取代了模式 A。
+# 已经设定。
 LARK_CLI_BROKER_IMAGE = os.environ.get("LARK_CLI_BROKER_IMAGE", "")
-# Machine-readable marker attached to lark provisioning-config conflict
-# responses (409/503) telling the Gateway to drop its cached broker
-# capability observation for this endpoint. Keep in sync with
+# 机能可读标记附在云克提供-配置冲突
+# 反应(409/503)上，告诉网
+# 关公司放弃其缓存的经纪人能力观察。
 # deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_HEADER.
 CAPABILITY_REFRESH_HEADER = "X-DeerFlow-Capability-Refresh"
-# Marker value for lark broker capability changes. Keep in sync with
+# 用于改变云雀经纪机能力的标记值。 保持同步
 # deerflow.integrations.lark_cli.PROVISIONER_CAPABILITY_REFRESH_LARK_BROKER.
 CAPABILITY_REFRESH_LARK_BROKER = "lark-broker"
-# Optional comma-separated lark-cli subcommand denylist forwarded to the broker
-# sidecar (issue #4338 hardening). Empty ⇒ no subcommand is blocked. See the
-# broker README's "subcommand denylist" section.
+# 可选逗号分隔的lark-cli子命令拒绝列表已转发到经纪人侧车
+# 服务( 问题 #4338 )。 空 QQ 没有任何子命令被屏蔽。
+# 请参见经纪人 README 的“ 子命令拒绝列表” 部分。
 LARK_CLI_BROKER_DENY_SUBCOMMANDS = os.environ.get("DEERFLOW_LARK_BROKER_DENY_SUBCOMMANDS", "")
 LARK_CLI_CONFIG_CONTAINER_PATH = "/mnt/integrations/lark-cli/config"
 LARK_CLI_LOCKS_CONTAINER_PATH = f"{LARK_CLI_CONFIG_CONTAINER_PATH}/locks"
 LARK_CLI_DATA_CONTAINER_PATH = "/mnt/integrations/lark-cli/data"
-# Where the broker sidecar reads the per-user credentials (sidecar-only paths).
+# 经纪人侧车服务读出每个用户凭据(仅侧车道)的地方。
 LARK_BROKER_SIDECAR_CONFIG_PATH = "/var/lark/config"
 LARK_BROKER_SIDECAR_LOCKS_PATH = f"{LARK_BROKER_SIDECAR_CONFIG_PATH}/locks"
 LARK_BROKER_SIDECAR_DATA_PATH = "/var/lark/data"
@@ -140,14 +140,14 @@ RESERVED_SANDBOX_MOUNT_PATHS = (
     "/mnt/integrations/lark-cli",
 )
 
-# Path to the kubeconfig *inside* the provisioner container.
-# Typically the host's ~/.kube/config is mounted here.
+# 库贝配置的路径 * side * 提供方容器。
+# 通常宿主的~/.kube/config被挂载在这里。
 KUBECONFIG_PATH = os.environ.get("KUBECONFIG_PATH", "/root/.kube/config")
 PROVISIONER_API_KEY = os.environ.get("PROVISIONER_API_KEY", "")
 
-# The hostname / IP that the backend uses to reach NodePort services. On Docker
-# Desktop for macOS this is ``host.docker.internal``; on Linux it may be the
-# host's LAN IP. Ignored when SANDBOX_SERVICE_TYPE=ClusterIP.
+# 后端使用的主机名/ IP 到达 NodePort 服务。 On Docker 桌面表示 macOS
+# 这是 ``host.docker.internal``; 在 Linux 上它可能是主机的
+# LAN IP. 忽略了当 SANDBOX_SERVICE_TYPE = ClusterIP 时。
 NODE_HOST = os.environ.get("NODE_HOST", "host.docker.internal")
 
 
@@ -293,9 +293,9 @@ def _lark_cli_broker_enabled(provision_lark_cli_broker: bool) -> bool:
 
 
 def _validate_lark_provisioning_request(runtime: bool, broker: bool) -> None:
-    # Both conflicts mean the Gateway's cached capability observation no longer
-    # matches this deployment's configuration; the marker tells it to re-probe
-    # on the next acquire instead of repeating the failure for the cache TTL.
+    # 两种冲突都意味着网关的缓存能力观察不再符
+    # 合这个部署的配置。标记告诉它要在下次获取时
+    # 重新检测，而不是重复缓存的失败 TTL.
     conflict_headers = {CAPABILITY_REFRESH_HEADER: CAPABILITY_REFRESH_LARK_BROKER}
     if broker and not LARK_CLI_BROKER_IMAGE:
         raise HTTPException(
@@ -381,7 +381,7 @@ def _extra_mount_pvc_sub_path(host_path: str) -> str:
     return posixpath.join("deer-flow", *rel_parts)
 
 
-# ── K8s client setup ────────────────────────────────────────────────────
+# K8s 客户端设置
 
 core_v1: k8s_client.CoreV1Api | None = None
 
@@ -407,14 +407,14 @@ def _init_k8s_client() -> k8s_client.CoreV1Api:
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize Kubernetes client. No kubeconfig at {KUBECONFIG_PATH}, and in-cluster config is unavailable: {exc}") from exc
 
-    # When connecting from inside Docker to the host's K8s API, the
-    # kubeconfig may reference ``localhost`` or ``127.0.0.1``.  We
-    # optionally rewrite the server address so it reaches the host.
+    # 当从内部连接 Docker 到主机的K8s API 时,
+    # kubeconfig可能参考 ``localhost`` 或
+    # ``127.0.0.1``. 我们可选择地重写服务器地址，以便到达主机。
     k8s_api_server = os.environ.get("K8S_API_SERVER")
     if k8s_api_server:
         configuration = k8s_client.Configuration.get_default_copy()
         configuration.host = k8s_api_server
-        # Self-signed certs are common for local clusters
+        # 自签名证书对于本地集群很常见
         configuration.verify_ssl = False
         api_client = k8s_client.ApiClient(configuration)
         return k8s_client.CoreV1Api(api_client)
@@ -457,8 +457,8 @@ def _ensure_namespace() -> None:
             try:
                 core_v1.create_namespace(ns)
             except ApiException as create_exc:
-                # 409 = AlreadyExists: a replica starting alongside this one
-                # created it between our read and our create.
+                # 409= AlreadyExists:一个与这个
+                # 同时起步的复制品，创造了我们阅读和创作之间的一个。
                 if create_exc.status != 409:
                     raise
                 logger.info(f"Namespace '{K8S_NAMESPACE}' was created concurrently; using it")
@@ -468,7 +468,7 @@ def _ensure_namespace() -> None:
             raise
 
 
-# ── FastAPI lifespan ─────────────────────────────────────────────────────
+# ── FastAPI 生命周期 ──
 
 
 @asynccontextmanager
@@ -487,8 +487,8 @@ app = FastAPI(title="DeerFlow Sandbox Provisioner", lifespan=lifespan)
 @app.middleware("http")
 async def verify_api_key(request: Request, call_next):
     if request.url.path.startswith("/api/"):
-        # Compare bytes: compare_digest raises TypeError for non-ASCII str,
-        # and header values are client-controlled (decoded as latin-1).
+        # 比较字节: compare_digest 为非- ASCII str而加
+        # 高 TypeError,而标题值是客户端控制的(已解码为latin-1).
         key = request.headers.get("X-API-Key", "").encode("utf-8", "surrogatepass")
         if not PROVISIONER_API_KEY or not secrets.compare_digest(key, PROVISIONER_API_KEY.encode("utf-8", "surrogatepass")):
             logger.warning("provisioner auth rejected: %s %s", request.method, request.url.path)
@@ -496,7 +496,7 @@ async def verify_api_key(request: Request, call_next):
     return await call_next(request)
 
 
-# ── Request / Response models ───────────────────────────────────────────
+# 请求/回应模式
 
 
 class ExtraMount(BaseModel):
@@ -510,22 +510,22 @@ class CreateSandboxRequest(BaseModel):
     thread_id: str | None = Field(default=None, pattern=SAFE_THREAD_ID_PATTERN)
     user_id: str = Field(default=DEFAULT_USER_ID, pattern=SAFE_USER_ID_PATTERN)
     extra_mounts: list[ExtraMount] = Field(default_factory=list)
-    # Accepted and logged for older Gateway requests; no longer gates mounts.
+    # 接受并登录了较老网关的请求。不再挂起门。
     include_legacy_skills: bool = False
-    # Sent explicitly by new Gateways; the default keeps old Gateways compatible.
+    # 由新网关明确发送。默认保持了旧网关相容。
     skills_container_path: str = DEFAULT_SKILLS_CONTAINER_PATH
-    # When true (and LARK_CLI_INIT_IMAGE is configured), provision the sandbox
-    # lark-cli runtime via an init container + emptyDir instead of a runtime
-    # hostPath/PVC extra mount.
+    # 当 true (和 LARK_CLI_INIT_IMAGE )配
+    # 置时，通过一个内装容器+ emptyDir 提供沙箱lark-cli
+    # 运行时，而不是运行时 hostPath / PVC 额外上载。
     provision_lark_cli_runtime: bool = False
-    # When true (and LARK_CLI_BROKER_IMAGE is configured), provision a lark-cli
-    # broker sidecar (Pattern B, issue #4338): a shim in the sandbox forwards to
-    # the sidecar, which holds the credentials — so the plaintext config/data are
-    # mounted into the sidecar only, never the sandbox. Supersedes the runtime
-    # binary + credential mounts when enabled.
+    # 当 true (和 LARK_CLI_BROKER_IMAGE
+    # ),提供一款云克-cli 经纪人侧车服务 (
+    # 原版B, 发售) #4338: 吸气声入地沙箱转发至侧
+    # 车服务，它持有凭据 ——所以将平话配置/数据挂入侧车服
+    # 务唯一，从来没有沙箱取代了运行时二进制 + 证书挂载。
     provision_lark_cli_broker: bool = False
-    # New Gateways size this from their process-wide subagent capacity. None
-    # keeps requests from older Gateways and custom provisioner callers working.
+    # 新的网关规模来自其全流程子智能体容量。 None
+    # 使老网关和定制服务员的呼叫者能够正常工作。
     max_shell_sessions: int | None = Field(default=None, gt=0)
 
 
@@ -544,7 +544,7 @@ class SandboxPresenceResponse(BaseModel):
     container_id: str | None = None
 
 
-# ── K8s resource helpers ─────────────────────────────────────────────────
+# K8s 资源助手
 
 
 def _pod_name(sandbox_id: str) -> str:
@@ -578,8 +578,8 @@ def _build_extra_volumes(
         )
     ):
         if USERDATA_PVC_NAME:
-            # _build_volumes already declares this claim as user-data. Reuse
-            # that volume with per-mount subPaths instead of republishing it.
+            # _build_volumes 已经宣布这项索赔为用户数
+            # 据。 用每架 subPaths 重用该量，而不是重用它。
             continue
 
         volumes.append(
@@ -649,10 +649,10 @@ def _build_volumes(
     }
     all_skill_categories_overridden = managed_skill_paths <= skill_overrides
 
-    # ── Skills volumes ────────────────────────────────────────────────
+    # 技能卷
 
     if SKILLS_PVC_NAME and not all_skill_categories_overridden:
-        # An unrestricted thread keeps the operator-provided skills PVC root.
+        # 无限制会话使操作员提供的技能 PVC 能保持根。
         logger.warning(
             "SKILLS_PVC_NAME is set — three-way skills layout is not supported in PVC mode yet; "
             "falling back to single %s mount",
@@ -668,7 +668,7 @@ def _build_volumes(
             )
         )
     elif not SKILLS_PVC_NAME:
-        # hostPath mode: three-way layout
+        # hostPath 模式: 三相布局
         public_path = join_host_path(DEER_FLOW_HOST_BASE_DIR, "skills_view", "public")
         if posixpath.join(skills_root, "public") not in skill_overrides:
             volumes.append(
@@ -713,7 +713,7 @@ def _build_volumes(
                 )
             )
 
-    # ── User-data volume ──────────────────────────────────────────────
+    # QQ 用户数据卷 QQ
 
     if USERDATA_PVC_NAME:
         userdata_vol = k8s_client.V1Volume(
@@ -742,8 +742,8 @@ def _build_volumes(
             skills_container_path=skills_root,
         )
     )
-    # The runtime emptyDir is shared by the init container (writer) and the
-    # sandbox container (reader) in both Pattern A and Pattern B (shim).
+    # 机型运行时 emptyDir 由机型A和机型B(shim)
+    # 的机型容器(写作机)和沙箱机型容器(读取机)共用。
     if _lark_cli_runtime_enabled(provision_lark_cli_runtime) or _lark_cli_broker_enabled(provision_lark_cli_broker):
         volumes.append(
             k8s_client.V1Volume(
@@ -751,7 +751,7 @@ def _build_volumes(
                 empty_dir=k8s_client.V1EmptyDirVolumeSource(),
             )
         )
-    # Pattern B: config/locks/data volumes go to the broker sidecar only.
+    # 模式B:配置/锁/数据卷只交给经纪人侧车服务。
     if _lark_cli_broker_enabled(provision_lark_cli_broker):
         credential_mounts = _lark_broker_credential_mounts(
             validated_extra_mounts,
@@ -766,8 +766,8 @@ def _build_volumes(
             if mount is None:
                 continue
             if USERDATA_PVC_NAME:
-                # Broker credentials use their own subPaths on user-data;
-                # only the broker container receives these mounts.
+                # 经纪公司凭据在用户数据上使用自己的 subPaths;
+                # 只有经纪人集装箱收到这些挂载。
                 continue
             volumes.append(
                 k8s_client.V1Volume(
@@ -862,7 +862,7 @@ def _build_volume_mounts(
             skills_container_path=skills_root,
         )
     )
-    # Sandbox reads the runtime dir (real binary in Pattern A, shim in Pattern B).
+    # 沙箱读取运行时 dir(真二进制A,shim 在tample B).
     if _lark_cli_runtime_enabled(provision_lark_cli_runtime) or _lark_cli_broker_enabled(provision_lark_cli_broker):
         mounts.append(
             k8s_client.V1VolumeMount(
@@ -963,8 +963,8 @@ def _build_lark_cli_broker_sidecars(
         k8s_client.V1EnvVar(name="LARKSUITE_CLI_CONFIG_DIR", value=LARK_BROKER_SIDECAR_CONFIG_PATH),
         k8s_client.V1EnvVar(name="LARKSUITE_CLI_DATA_DIR", value=LARK_BROKER_SIDECAR_DATA_PATH),
     ]
-    # Forward the optional subcommand denylist so the broker refuses secret-dump
-    # subcommands (issue #4338 hardening); omitted when unset ⇒ nothing blocked.
+    # 转发可选的子命令拒绝列表， 以便经纪人拒绝密件跳出子命令(
+    # 问题 #4338 ); 当未设置 QQ 任何被封禁时省略。
     if LARK_CLI_BROKER_DENY_SUBCOMMANDS:
         broker_env.append(
             k8s_client.V1EnvVar(
@@ -1193,8 +1193,8 @@ def _sandbox_response(
     required_capacity: int | None = None,
     required_broker: bool | None = None,
 ) -> SandboxResponse:
-    # Attest mode, generation and capacity from the same Pod observation,
-    # including idempotent create and the AlreadyExists race.
+    # 测试模式，生成和容量来自同名Pod观测，包括
+    # 幂等创建和 AlreadyExists 种族。
     pod = core_v1.read_namespaced_pod(_pod_name(sandbox_id), K8S_NAMESPACE)
     capacity = _pod_shell_capacity(pod)
     containers = getattr(getattr(pod, "spec", None), "containers", None) or []
@@ -1210,11 +1210,11 @@ def _sandbox_response(
             detail="Existing sandbox shell capacity is below the requested value; replacement must be coordinated by the Gateway",
         )
     if required_broker is not None and broker is not required_broker:
-        # Post-build conflicts (idempotent re-create, attestation drift,
-        # post-create verification) reach the Gateway through the same 409
-        # handling as the pre-build validation, so they must carry the
-        # capability-refresh marker too — otherwise a broker-mode deploy
-        # change lives out the Gateway's cache TTL instead of re-probing.
+        # 建造后的冲突幂等通过与建造前验证相同的
+        # 409处理达到网关再造，证明漂移，后造的
+        # 验证，所以它们也必须携带能力再造标记——
+        # 否则一个经纪人-模式部署的改变就活在了
+        # 网关缓存 TTL 之外，而不是再作试验。
         raise HTTPException(
             status_code=409,
             detail="Existing sandbox has an incompatible Lark broker mode; replacement must be coordinated by the Gateway",
@@ -1222,10 +1222,10 @@ def _sandbox_response(
         )
     metadata = getattr(pod, "metadata", None)
     status = "Terminating" if getattr(metadata, "deletion_timestamp", None) else pod.status.phase or "Unknown"
-    # Only coordination requests (create with requirements) reject a
-    # Terminating Pod; status/get/list callers pass no requirements and read
-    # the phase as data — raising here would fail the whole fleet listing for
-    # one terminating Pod (HTTPException escapes their narrower catch clause).
+    # 只有协调请求(根据要求创建)拒绝终止Pod;状态
+    # /get/列表呼叫者通过不要求，并将该阶段读作数
+    # 据——在这里提出将无法使整个车队列出终止Pod(
+    # HTTPExcuseion逃脱其较窄的捕获条款)。
     if (required_capacity is not None or required_broker is not None) and status == "Terminating":
         raise HTTPException(status_code=409, detail="Existing sandbox is still terminating")
     return SandboxResponse(
@@ -1238,7 +1238,7 @@ def _sandbox_response(
     )
 
 
-# ── API endpoints ────────────────────────────────────────────────────────
+# ++ API 终点 ++
 
 
 @app.get("/health")
@@ -1292,7 +1292,7 @@ def create_sandbox(req: CreateSandboxRequest):
         max_shell_sessions,
     )
 
-    # ── Fast path: sandbox already exists ────────────────────────────
+    # QQ快道:沙箱已经存在 QQ
     existing_url = _sandbox_access_url(sandbox_id, tolerate_read_errors=True)
     if existing_url:
         try:
@@ -1303,12 +1303,12 @@ def create_sandbox(req: CreateSandboxRequest):
                 required_broker=required_broker,
             )
         except (ApiException, RuntimeError) as exc:
-            # A Service can outlive its old Pod during asynchronous replacement.
-            # Only a confirmed missing Pod may fall through to creation.
+            # 服务在同步替换时可以活过旧的Pod.
+            # 只有确认失踪的波德才能被创造出来
             if not isinstance(exc, ApiException) or exc.status != 404:
                 raise HTTPException(status_code=500, detail=f"Could not verify existing sandbox shell capacity: {exc}") from exc
 
-    # ── Create Pod ───────────────────────────────────────────────────
+    # QQ 创建 Pod QQ
     try:
         core_v1.create_namespaced_pod(
             K8S_NAMESPACE,
@@ -1328,20 +1328,20 @@ def create_sandbox(req: CreateSandboxRequest):
         if exc.status != 409:  # 409 = AlreadyExists
             raise HTTPException(status_code=500, detail=f"Pod creation failed: {exc.reason}")
 
-    # ── Create Service ───────────────────────────────────────────────
+    # QQ 创建服务QQ
     try:
         core_v1.create_namespaced_service(K8S_NAMESPACE, _build_service(sandbox_id))
         logger.info(f"Created Service {_svc_name(sandbox_id)}")
     except ApiException as exc:
         if exc.status != 409:
-            # Roll back the Pod on failure
+            # 失败时退后
             try:
                 core_v1.delete_namespaced_pod(_pod_name(sandbox_id), K8S_NAMESPACE)
             except ApiException:
                 pass
             raise HTTPException(status_code=500, detail=f"Service creation failed: {exc.reason}")
 
-    # ── Wait until the Service has a usable access URL ───────────────
+    # 等待服务处可以使用 URL +=
     sandbox_url: str | None = None
     for _ in range(20):
         sandbox_url = _sandbox_access_url(sandbox_id, tolerate_read_errors=True)
@@ -1352,8 +1352,8 @@ def create_sandbox(req: CreateSandboxRequest):
     if not sandbox_url:
         raise HTTPException(status_code=500, detail="Service access URL was not available in time")
 
-    # A concurrent creator can win the 409 race with a lower-capacity Pod.
-    # Never claim that the requested value was applied without reading it back.
+    # 同步创作者可以以较低的能力Pod来赢得409个赛事。
+    # 从未声称所请求的数值是在不读回读的情况下被应用的。
     try:
         return _sandbox_response(
             sandbox_id,
@@ -1370,7 +1370,7 @@ def destroy_sandbox(sandbox_id: str):
     """Destroy a sandbox Pod + Service."""
     errors: list[str] = []
 
-    # Delete Service
+    # 删除服务
     try:
         core_v1.delete_namespaced_service(_svc_name(sandbox_id), K8S_NAMESPACE)
         logger.info(f"Deleted Service {_svc_name(sandbox_id)}")
@@ -1378,7 +1378,7 @@ def destroy_sandbox(sandbox_id: str):
         if exc.status != 404:
             errors.append(f"service: {exc.reason}")
 
-    # Delete Pod
+    # 删除投影
     try:
         core_v1.delete_namespaced_pod(_pod_name(sandbox_id), K8S_NAMESPACE)
         logger.info(f"Deleted Pod {_pod_name(sandbox_id)}")

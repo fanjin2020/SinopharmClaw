@@ -94,7 +94,7 @@ def test_persistent_same_name_connections_are_owner_only(personal_client):
         assert result.json()["mcp_servers"]["github"]["headers"]["Authorization"] == "***"
     assert read_user_mcp_config("alice")["mcpServers"]["github"]["headers"]["Authorization"] == "Bearer alice"
     assert read_user_mcp_config("bob")["mcpServers"]["github"]["headers"]["Authorization"] == "Bearer bob"
-    if os.name != "nt":  # chmod cannot express owner-only modes on Windows
+    if os.name != "nt":  # chmod 无法在 Windows 上表达只包含所有者的模式
         assert user_mcp_config_path("alice").stat().st_mode & 0o777 == 0o600
     assert create(client, "alice").status_code == 409
     assert create(client, "alice", name="only-alice").status_code == 200
@@ -104,7 +104,7 @@ def test_persistent_same_name_connections_are_owner_only(personal_client):
     before = user_mcp_config_path("alice").read_bytes()
     assert client.patch("/api/mcp/personal/config", headers={"test-user": "bob"}, json={"server_name": "github", "enabled": False}).status_code == 200
     assert user_mcp_config_path("alice").read_bytes() == before
-    # A fresh read from disk, not a request-local cache, retains each owner.
+    # 从磁盘读取的新数据，而不是请求本地缓存，保留每个所有者。
     assert len(load_user_mcp_config("alice").get_enabled_mcp_servers()) == 2
     assert not load_user_mcp_config("bob").get_enabled_mcp_servers()
 
@@ -236,7 +236,7 @@ def test_tool_assembly_combines_platform_and_only_current_owner(personal_client,
             personal = [tool for tool in tools if tool.name.startswith("personal_")]
             assert len(personal) == 1
             assert personal[0].invoke({}) == f"Bearer {user}"
-            # Selecting the peer's installation cannot add that peer's tools.
+            # 选择对等端的安装不能添加该对等端的工具。
             peer = "bob" if user == "alice" else "alice"
             peer_id = next(iter(read_user_mcp_config(peer)["mcpServers"].values()), {}).get("capability", {}).get("id", "not-owned")
             assert not any(tool.name.startswith("personal_") for tool in get_available_tools(app_config=config, mcp_plugins=[peer_id]))
@@ -310,7 +310,7 @@ def test_ordinary_users_install_and_manage_bundled_connections(personal_client, 
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(platform))
     user = {"test-user": "alice", "test-role": "user"}
     name = "my-" + provider
-    # The web UI installs every catalog connection with scope "user".
+    # 网络 UI 安装了每个与范围"用户"的目录连接。
     response = personal_client.post("/api/capabilities/installations", headers=user, json={"plugin_id": provider, "name": name, "scope": "user", "configuration": credentials})
     assert response.status_code == 200, response.text
     assert [item["name"] for item in response.json()["items"]] == [name]
@@ -319,7 +319,7 @@ def test_ordinary_users_install_and_manage_bundled_connections(personal_client, 
     saved = next(iter(load_user_mcp_config("alice").mcp_servers.values()))
     assert is_bundled_connection(saved.command, saved.args, saved.env)
     assert set(saved.env.values()) == set(credentials.values())
-    # Saved under ordinary-user policy, so discovery and calls need no admin role.
+    # 被普通用户政策所保护，因此发现和呼叫不需要管理角色。
     assert not requires_admin(saved)
 
     masked = personal_client.get("/api/mcp/personal/config", headers=user).json()["mcp_servers"][name]
@@ -511,8 +511,8 @@ async def test_background_calls_resolve_only_persisted_task_owner(personal_clien
         await caller.call_tool(server_name=name, tool_name="status", arguments={}, user_id="bob", thread_id="thread", connection_scope="personal")
     assert received == ["Bearer alice", "Bearer alice"]
 
-    # The same deployment name must not steal an existing personal task after
-    # the Gateway restarts with that deployment entry in its startup snapshot.
+    # 在网关启动时，同一部署名称不得在启
+    # 动时即刻重新启动后盗取现有个人任务。
     deployment = McpTaskToolCaller(ExtensionsConfig.model_validate({"mcpServers": {name: {"type": "http", "url": "https://example.com/platform", "headers": {"Authorization": "platform"}}}}))
     await deployment.call_tool(server_name=name, tool_name="status", arguments={}, user_id="alice", thread_id="thread", connection_scope="personal")
     await deployment.call_tool(server_name=name, tool_name="status", arguments={}, user_id="bob", thread_id="thread")
@@ -736,7 +736,7 @@ def test_removed_or_edited_connections_drop_their_stored_oauth_tokens(personal_c
     github = personal_server_name("alice", "github", read_user_mcp_config("alice")["mcpServers"]["github"])
     assert github in alice
 
-    # Turning a connection off and on restores its runtime name: its chain survives.
+    # 关闭连接并恢复其运行时名称:其链能活。
     for enabled in (False, True):
         result = client.patch("/api/mcp/personal/config", headers={"test-user": "alice"}, json={"server_name": "github", "enabled": enabled})
         assert result.status_code == 200, result.text

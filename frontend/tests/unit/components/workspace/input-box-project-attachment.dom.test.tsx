@@ -37,8 +37,8 @@ rs.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The composer's model selector is irrelevant to submit gating; keep the
-// react-query + network machinery out of the way entirely.
+// 作曲家的模型选择器与提交"地标"无
+// 关。使反应-克热+网络机械完全远离。
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
     models: [],
@@ -153,7 +153,7 @@ describe("InputBox staged project attachments", () => {
     const onSubmit = rs.fn();
     const { container } = renderComposer({ onSubmit });
 
-    // The staged chip is applied from session storage on mount.
+    // 舞台芯片从挂载的会话存储处应用。
     await screen.findByTestId("project-attachment-chip");
     fireEvent.click(getSubmitButton(container));
 
@@ -174,9 +174,9 @@ describe("InputBox staged project attachments", () => {
     });
     fireEvent.click(getSubmitButton(container));
 
-    // The line goes out as an ordinary message WITH the attachment — the
-    // goal interception would have stripped the "/goal " prefix and dropped
-    // the staged files.
+    // 这条线作为普通信息 WITH 出出，
+    // 附件——目标截取会剥去 " /goal
+    // " 前缀并丢弃了所上演的文件。
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     const { message, options } = lastSubmit(onSubmit);
     expect(message.text).toBe("/goal check this");
@@ -187,14 +187,14 @@ describe("InputBox staged project attachments", () => {
     const onSubmit = rs.fn();
     const { container } = renderComposer({ onSubmit });
 
-    // No staged attachment, empty text: nothing is submitted.
+    // 没有已分阶段的附件， 空文本: 没有提交。
     fireEvent.click(getSubmitButton(container));
     await waitFor(() =>
       expect(screen.queryByTestId("project-attachment-chip")).toBeNull(),
     );
     expect(onSubmit).not.toHaveBeenCalled();
 
-    // Plain text submits with no staged files attached.
+    // 完整文本提交时未附加已处理的文件。
     fireEvent.change(screen.getByRole("textbox"), {
       target: { value: "hello" },
     });
@@ -206,9 +206,9 @@ describe("InputBox staged project attachments", () => {
   });
 
   it("submits every pending shelf attachment when several were staged across a navigation", async () => {
-    // Attaching the first document and navigating away unmounts the
-    // composer; the project page appends the second one to the same pending
-    // list. Both must reach the next message.
+    // 附加第一个文档并导航离开可以解载作曲
+    // 者。工程页面将第二个文档附加在同一待处
+    // 理列表上。两者都必须到达下一个消息。
     stageProjectAttachment("thread-1", ATTACHMENT);
     stageProjectAttachment("thread-1", OTHER_ATTACHMENT);
     const onSubmit = rs.fn();
@@ -269,8 +269,8 @@ describe("InputBox staged project attachments", () => {
     fireEvent.click(getSubmitButton(container));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 
-    // onSent cleared the staged attachments; a second empty submit is a
-    // no-op again.
+    // onSent 清除了已上演的附
+    // 加。第二次空提交是再次无操作。
     await waitFor(() =>
       expect(screen.queryByTestId("project-attachment-chip")).toBeNull(),
     );
@@ -287,8 +287,8 @@ describe("InputBox staged project attachments", () => {
     let dispatched!: () => void;
     const onSubmit: SubmitSpy = rs.fn(
       (_message: unknown, options?: InputBoxSubmitOptions) => {
-        // Keep the send open, as an attachment upload does, and report it
-        // dispatched only later.
+        // 保持发送的开放， 如附件上传，
+        // 并报告它只是稍后发送的。
         dispatched = () => options?.onSent?.();
         return new Promise<void>(() => undefined);
       },
@@ -314,8 +314,8 @@ describe("InputBox staged project attachments", () => {
     await screen.findByText(OTHER_ATTACHMENT.filename);
     dispatched();
 
-    // The composer now shows thread-2: its staged chip survives, while the
-    // sent thread's persisted draft and staged attachment are retired.
+    // 作曲家现在显示线条-2:其所出演的芯片活了下来，而
+    // 所发会话所出被坚持的草稿和所出演的附着则已经退役。
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getAllByTestId("project-attachment-chip")).toHaveLength(1);
     expect(screen.getByText(OTHER_ATTACHMENT.filename)).toBeTruthy();
@@ -339,8 +339,8 @@ describe("InputBox staged project attachments", () => {
     fireEvent.click(getSubmitButton(container));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 
-    // Leaving mid-upload persists the pending draft so a failed send could
-    // be retried; a later composer for the same key then saves its own.
+    // 中途退出保留了待决的草稿，所以失败的发
+    // 件可以重新试。后期为同键作曲者再自省。
     unmount();
     const draftKey = buildComposerDraftKey({
       userId: "user-1",
@@ -409,8 +409,8 @@ describe("InputBox staged project attachments", () => {
       } else {
         switchThread("thread-2");
       }
-      // Attached from the project page while the first send still uploads;
-      // that send cannot carry it, so the next message must.
+      // 在项目页面上附上，而第一个发送仍然上传;
+      // 发送无法携带，所以下一个信息必须。
       stageProjectAttachment("thread-1", OTHER_ATTACHMENT);
       dispatched();
 

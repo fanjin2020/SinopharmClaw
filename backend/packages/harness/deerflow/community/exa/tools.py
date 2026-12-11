@@ -66,7 +66,7 @@ def _resolve_base_url(extra: dict) -> str | None:
     try:
         parsed = urlparse(base_url)
         valid = parsed.scheme in {"http", "https"} and bool(parsed.netloc and parsed.hostname) and "?" not in base_url and "#" not in base_url
-        # Accessing port also rejects invalid and out-of-range ports.
+        # 接入端口也拒绝无效和外出端口。
         parsed.port
     except ValueError:
         valid = False
@@ -147,7 +147,7 @@ def web_fetch_tool(url: str) -> str:
         extra = config.model_extra if config is not None else {}
         base_url = _resolve_base_url(extra)
         if base_url:
-            # A custom backend fetches the URL in its own network, like other delegated fetch services.
+            # 自定义后端会像其他授权的取取服务一样在自己的网络中取取 URL.
             backend_error = validate_delegated_backend_url(
                 base_url,
                 network_isolation_confirmed=_coerce_bool(extra.get("network_isolation_confirmed"), False),

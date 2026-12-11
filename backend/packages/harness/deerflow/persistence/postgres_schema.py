@@ -194,11 +194,11 @@ def dsn_with_search_path(dsn: str, schema: str) -> str:
         params["options"] = _merge_search_path_option(params.get("options", ""), schema)
         return make_conninfo(**params)
 
-    # Rebuild the query by hand rather than with parse_qsl/urlencode: parse_qsl
-    # decodes '+' as a space (an HTML-form rule libpq does not apply), so
-    # round-tripping an existing parameter would rewrite a literal plus as '%20'
-    # and change the value the server sees. Everything but ``options`` is carried
-    # over exactly as written.
+    # 以手方式重建查询， 而不是用 parse_qsl / urlencode:
+    # parse_qsl 将“ +” 解码为空格( an HTML
+    # - form rule libpq 不适用), 因此， 取出一个已存在
+    # 的参数后， 将重写一个字面加 “% 20 ”, 并更改服务器看到的值。
+    # 除 ``options`` 外， 所有文件都完全按照书面形式进行。
     options_values: list[str] = []
     preserved: list[str] = []
     for pair in parts.query.split("&"):
@@ -211,8 +211,8 @@ def dsn_with_search_path(dsn: str, schema: str) -> str:
             preserved.append(pair)
 
     options = _merge_search_path_option(" ".join(options_values), schema)
-    # quote() encodes space as %20 (libpq-safe) and a literal '+' as %2B, so the
-    # merged value keeps both distinctions.
+    # 引用 () 将空间编码为% 20 (libpq- safe),
+    # 将字元“ +” 编码为% 2B, 因此合并值保持了这两个区分。
     query = "&".join([*preserved, f"options={quote(options, safe='')}"])
     return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
 
@@ -233,10 +233,10 @@ def ensure_postgres_schema(conn_string: str, schema: str, *, install_hint: str) 
     except ImportError as exc:
         raise ImportError(install_hint) from exc
 
-    # psycopg 3's ``Connection.__exit__`` only commits/rolls back -- it does NOT
-    # close the connection (a documented psycopg2->3 change). Use try/finally so
-    # the libpq connection is released deterministically, mirroring the async
-    # counterpart, instead of leaking it until GC.
+    # psycopg 3's ``Connection.__exit__``
+    # 只承诺/回滚——它确实 NOT 关闭了连接(一个有文
+    # 献记载的psycopg2>3变化),使用尝试/最终使libpq
+    # 连接被定断地释放出，镜像同位素对应的相机，而不是泄露到 GC.
     conn = psycopg.connect(normalize_libpq_dsn(conn_string), autocommit=True)
     try:
         conn.execute(statement)

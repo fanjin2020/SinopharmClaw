@@ -85,7 +85,7 @@ test.each(["online", "visibilitychange"] as const)(
     expect(owner).toBeUndefined();
     expect(push).not.toHaveBeenCalled();
 
-    // Reconnect must not wait for the failed visibility check's throttle.
+    // 重接不能等待失败的能见度检查限流。
     rs.mocked(Date.now).mockReturnValue(event === "online" ? 100_001 : 160_001);
     await wake(event);
 

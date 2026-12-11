@@ -64,8 +64,8 @@ def _setup_logging(log_level: int = logging.INFO) -> None:
 
 
 async def main():
-    # Install file logging first so warnings emitted while loading config do not
-    # leak onto the interactive terminal via Python's lastResort handler.
+    # 首先安装文件记录， 这样在装入配置时发出的警告不会通过 Python
+    # ' s lastResort 处理器渗出到交互式终端上。
     _setup_logging()
 
     from deerflow.config import get_app_config
@@ -74,10 +74,10 @@ async def main():
     app_config = get_app_config()
     apply_logging_level(app_config.log_level)
 
-    # Delay the rest of the deerflow imports until *after* logging is installed
-    # so that any import-time side effects (e.g. deerflow.agents starts a
-    # background skill-loader thread on import) emit logs to debug.log instead
-    # of leaking onto the interactive terminal via Python's lastResort handler.
+    # 将其余的去向进口延迟到** 伐木安装后，以便任何进口时间副作用
+    # e.g. deerflow.agents )在进口时启动一个背
+    # 景技能装载器会话将日志发到 debug.log,而不是通过
+    # Python 's lastResort 处理器泄露到交互式终端上。
     from langchain_core.messages import HumanMessage
     from langgraph.runtime import Runtime
 
@@ -86,19 +86,19 @@ async def main():
     from deerflow.mcp import initialize_mcp_tools
     from deerflow.runtime.user_context import get_effective_user_id
 
-    # Initialize MCP tools at startup
+    # 启动时初始化 MCP 工具
     try:
         await initialize_mcp_tools()
     except Exception as e:
         print(f"Warning: Failed to initialize MCP tools: {e}")
 
-    # Create agent with default config
+    # 以默认配置创建智能体
     config = {
         "configurable": {
             "thread_id": "debug-thread-001",
             "thinking_enabled": True,
             "is_plan_mode": True,
-            # Uncomment to use a specific model
+            # 使用特定模型的不表示意见
             "model_name": "kimi-k2.5",
         }
     }
@@ -132,16 +132,16 @@ async def main():
                 print("Goodbye!")
                 break
 
-            # Invoke the agent
+            # 启动智能体
             state = {"messages": [HumanMessage(content=user_input)]}
             result = await agent.ainvoke(state, config=config)
 
-            # Print the response
+            # 打印响应
             if result.get("messages"):
                 last_message = result["messages"][-1]
                 print(f"\nAgent: {last_message.content}")
 
-            # Show files presented to the user this turn (new artifacts only)
+            # 显示此回合向用户提交的文件( 仅限新产物)
             artifacts = result.get("artifacts") or []
             new_artifacts = [p for p in artifacts if p not in seen_artifacts]
             if new_artifacts:

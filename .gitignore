@@ -1,8 +1,8 @@
-# DeerFlow docker image cache
+# DeerFlow 插件图像缓存
 docker/.cache/
-# oh-my-claudecode state
+# 哦，我的克劳德克状态
 .omc/
-# OS generated files
+# OS 生成的文件
 .DS_Store
 *.local
 ._*
@@ -11,25 +11,25 @@ docker/.cache/
 ehthumbs.db
 Thumbs.db
 
-# Python cache
+# Python 缓存
 __pycache__/
 *.pyc
 *.pyo
 
-# Virtual environments
+# 虚拟环境
 .venv
 venv/
 
-# Benchmark outputs
+# 基准产出
 bench_results.jsonl
 bench_optimized.jsonl
 results.jsonl
 backend/scripts/benchmark/*.jsonl
 
-# Environment variables
+# 环境变量
 .env
 
-# Configuration files
+# 配置文件
 config.yaml
 mcp_config.json
 extensions_config.json
@@ -38,7 +38,7 @@ extensions_config.json
 .idea/
 .vscode/
 
-# Coverage report
+# 报道报告
 coverage.xml
 coverage/
 .deer-flow/
@@ -46,21 +46,21 @@ coverage/
 skills/custom/*
 logs/
 log/
-# nginx temp dirs and the BIND_HOST-rendered nginx config from local runs
+# nginx 临时二重机和 BIND_HOST - 本地运行的 nginx 配置
 /temp/
 debug.log
 
-# Local git hooks (keep only on this machine, do not push)
+# 本地的 git 钩子( 只保留在机器上， 不按)
 .githooks/
 
 # pnpm
 .pnpm-store
 sandbox_image_cache.tar
 
-# ignore the legacy `web` folder
+# 忽略遗留 `web` 文件夹
 web/
 
-# Deployment artifacts
+# 部署产物
 backend/Dockerfile.langgraph
 config.yaml.bak
 .playwright-mcp
@@ -69,5 +69,5 @@ config.yaml.bak
 .gstack/
 .worktrees
 
-# Monocle agent-observability trace output (local file exporter)
+# 单管代理可观测跟踪输出( 本地文件导出器)
 .monocle/

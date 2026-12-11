@@ -170,7 +170,7 @@ async def test_generic_tool_uses_run_snapshot_and_validates_source_artifact(monk
     source = KnowledgeSource(provider="test", title="Private manual", excerpt="Actual provider evidence.")
     provider.search_scoped.return_value = RetrievalResult(hits=[RetrievalHit(content=source.excerpt, source=source)])
     loaded = get_loaded_extensions()
-    reset_loaded_extensions()  # A newer singleton must not replace the running snapshot.
+    reset_loaded_extensions()  # 新的单子不能取代运行中的快照。
     monkeypatch.setattr(tools, "get_app_config", provider_config)
     runtime = SimpleNamespace(
         context={
@@ -187,7 +187,7 @@ async def test_generic_tool_uses_run_snapshot_and_validates_source_artifact(monk
     persisted = json.loads(json.dumps(serialize_channel_values_for_api({"messages": [message]})))
     assert sources_from_messages(persisted["messages"]) == [source]
     assert provider.search_scoped.await_args.kwargs["context"].user_id == "alice"
-    # A truncated tool message cannot retain evidence that is no longer visible.
+    # 被截取的工具信息不能保留已无法看到的证据。
     _, pruned = prune_sources("truncated", artifact)
     assert pruned["knowledge_sources"] == []
 
@@ -286,7 +286,7 @@ async def test_standalone_admission_overrides_persisted_assistant_child_identity
     request = {"kwargs": {"context": {}}, "assistant_id": "lead_agent"}
     auth_context = Auth.types.AuthContext(resource="threads", action="create_run", user=SimpleNamespace(identity="alice"), permissions=[])
     await add_owner_filter(auth_context, request)
-    # The standalone runtime merges stored assistant defaults AFTER admission.
+    # 独立运行时合并了存储助理默认 AFTER 录用。
     effective_context = {**defaults, **request["kwargs"]["context"]}
     runtime = SimpleNamespace(context=effective_context, config=request["kwargs"]["config"])
     content, _ = await tools._knowledge_search_entrypoint("q", runtime)

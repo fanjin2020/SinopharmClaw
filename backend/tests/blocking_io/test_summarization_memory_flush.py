@@ -188,8 +188,8 @@ async def test_async_compaction_flushes_memory_off_the_event_loop(tmp_path: Path
 
     assert result is not None
     assert result["summary_text"] == "compressed summary"
-    # The hook swallows failures, so a write that tripped the gate on the loop
-    # would only be logged; the landed write is what proves it ran off-loop.
+    # 钩子会吞下失败，所以一个在回路上绊倒了门的文字只会被记录。而被上岸
+    # 的文字就是它跑出-跑出-跑出(英语:Loop (film))的证明。
     assert writes.written == ["I prefer green tea", "Noted"]
 
 

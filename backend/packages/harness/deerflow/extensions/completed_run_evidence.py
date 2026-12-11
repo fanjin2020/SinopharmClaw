@@ -116,8 +116,8 @@ class HostCompletedRunEvidenceReader:
         return RunPage(tuple(items), next_cursor, len(rows) > len(items))
 
     async def _begin_read(self, session) -> None:
-        # sqlite's legacy transaction mode does not BEGIN on SELECT. Explicitly
-        # start a transaction so owner/revision checks and content share a snapshot.
+        # sqlite的遗存事务模式不包含在 SELECT 上 BEGIN.
+        # Expressive start a 事务所以所有者/修改的检查和内容共享一快照。
         if session.bind.dialect.name == "sqlite":
             await session.execute(text("BEGIN"))
 
@@ -157,8 +157,8 @@ class HostCompletedRunEvidenceReader:
 
     @classmethod
     def revision_for_run(cls, run) -> str:
-        # Include lifecycle transitions before a seal exists. Otherwise a
-        # pending snapshot could hide the subsequent terminal/partial record.
+        # 在封条存在之前包含生命周期的过渡。 否则，
+        # 等待的快照可以隐藏随后的终端/ 部分记录。
         return hashlib.sha256(_json([run.evidence_revision, run.run_id, coerce_iso(run.created_at), run.status, cls._seal_state(run)]).encode()).hexdigest()
 
     @staticmethod
@@ -271,8 +271,8 @@ class HostCompletedRunEvidenceReader:
             conditions = [*self._event_conditions(run), RunEventRow.seq > after, RunEventRow.seq <= snap.upper_event_seq]
             length = (lambda col: func.octet_length(col)) if session.bind.dialect.name == "postgresql" else (lambda col: func.length(cast(col, LargeBinary)))
             metadata_text = cast(RunEventRow.event_metadata, Text)
-            # Metadata and body lengths are projected separately; ORM never
-            # hydrates all rows (or an entire giant event) for a bounded page.
+            # 元数据和车身长度分别预测。 ORM 从未将
+            # 所有行(或整个巨型事件)水合为一受限的一页。
             rows = (
                 await session.execute(
                     select(RunEventRow.id, RunEventRow.seq, RunEventRow.event_type, RunEventRow.category, RunEventRow.content_sha256, length(RunEventRow.content).label("body_size"), length(metadata_text).label("meta_size"))

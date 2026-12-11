@@ -56,8 +56,8 @@ def sync_label(label: dict[str, str], repo: str | None, dry_run: bool) -> bool:
         print(f"[dry-run] {' '.join(cmd)}")
         return True
 
-    # gh emits UTF-8; decoding with the host locale mangles (or crashes on)
-    # failure messages containing non-ASCII on cp1252/cp936/C-locale hosts.
+    # gh 发音 UTF -8; 与主机地语mangles(或崩溃) 解码， 包
+    # 含非 ASCII 的 cp1252/cp936/C- 地语主机上的失败消息。
     result = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         print(f"  ✗ {name}: {result.stderr.strip()}", file=sys.stderr)
@@ -67,10 +67,10 @@ def sync_label(label: dict[str, str], repo: str | None, dry_run: bool) -> bool:
 
 
 def main() -> int:
-    # The status glyphs (✓ / ✗) must survive hosts whose stdio encoding cannot
-    # represent them (Windows code pages, POSIX C locale): the crash happens
-    # after `gh label create --force` has already run, leaving a half-applied
-    # sync and a traceback instead of a status line.
+    # 状态格子 (\ / \ ) 必须活过那些 stdio 编码不能代
+    # 表它们的宿主( Windows 代码页， POSIX C
+    # locale): 崩溃发生在 `gh label create --force`
+    # 已经运行之后， 留下半应用同步和回溯而不是状态行。
     for stream in (sys.stdout, sys.stderr):
         if not hasattr(stream, "reconfigure"):
             continue

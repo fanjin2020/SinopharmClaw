@@ -81,9 +81,9 @@ def _client(user):
     app.state.thread_store = _make_thread_store()
     app.state.stream_bridge = MagicMock()
     app.state.checkpointer = MagicMock()
-    # start_run's checkpoint-history seeding runs before admission: give the
-    # store/checkpointer async stubs so the seed path sees an empty feed and
-    # no checkpoint head, then skips.
+    # start_run "出站-历史"出站前出
+    # 站:给店/检查站出站生接生分会，使出站生
+    # 接生道见空取出活饲料而无检查点头，再跳出。
     app.state.checkpointer.aget_tuple = AsyncMock(return_value=None)
     app.state.store = MagicMock()
     app.state.run_events_config = None
@@ -103,7 +103,7 @@ def _body(thread_id: str | None = None) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Denied: another user's thread
+# 拒绝: 另一个用户会话
 # ---------------------------------------------------------------------------
 
 
@@ -126,7 +126,7 @@ def test_wait_cross_user_returns_404_without_channel_values():
 
 
 # ---------------------------------------------------------------------------
-# Allowed: owner, fresh/untracked/shared threads, internal role
+# 允许:所有者、新鲜/未跟踪/共享会话，内部角色
 # ---------------------------------------------------------------------------
 
 

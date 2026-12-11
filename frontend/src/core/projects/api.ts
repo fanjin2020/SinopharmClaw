@@ -21,7 +21,7 @@ export type ProjectListResponse = {
   projects: Project[];
 };
 
-/** ``GET /api/projects/{id}/documents`` envelope (spec §6.5). */
+/** ``GET /api/projects/{id}/documents`` 信封(参见第6.5节). */
 export type ProjectDocumentListResponse = {
   documents: ProjectDocument[];
   total: number;
@@ -30,15 +30,15 @@ export type ProjectDocumentListResponse = {
 };
 
 /**
- * Upload/promote response: ``deduplicated`` distinguishes the 200 dedup hit
- * (existing row, first name wins, §10.9) from the 201 created row.
+ * 上传/促进响应: ``deduplicated`` 区分了200
+ * 个去向击出(已存在的行，名胜分出,§10.9)和所创建的201行。
  */
 export type ProjectDocumentUploadResponse = {
   document: ProjectDocument;
   deduplicated: boolean;
 };
 
-/** ``GET /api/projects/{id}/thread-files`` envelope (spec §7.4). */
+/** ``GET /api/projects/{id}/thread-files`` 信封(第7.4节)。 */
 export type ProjectThreadFilesResponse = {
   groups: ProjectThreadFileGroup[];
   next_offset: number | null;
@@ -47,23 +47,23 @@ export type ProjectThreadFilesResponse = {
 
 export const PROJECTS_QUERY_KEY = ["projects"] as const;
 
-/** ``GET /api/projects/config`` payload (spec §6.5). */
+/** ``GET /api/projects/config`` 请求数据(第6.5段). */
 export type ProjectsConfig = {
   instructions_max_bytes: number;
   trash_retention_days: number;
 };
 
 /**
- * Client mirror of the server defaults (config/projects_config.py): callers
- * fall back to these when the config endpoint is unavailable (older gateway,
- * network failure), matching what an unconfigured server enforces.
+ * 服务器默认的客户端镜像(config/ projects_config.py:
+ * 当配置端点无法使用时，调用者会倒回这些(
+ * older 网关，网络故障),匹配一个未配置服务器执行的内容。
  */
 export const PROJECTS_CONFIG_DEFAULT: ProjectsConfig = {
   instructions_max_bytes: 8192,
   trash_retention_days: 30,
 };
 
-/** Server-configured projects limits; shared by the editor and trash. */
+/** 服务器配置工程限制。由编辑器和垃圾共享。 */
 export async function getProjectsConfig(): Promise<ProjectsConfig> {
   const response = await fetchWithAuth(
     `${getBackendBaseURL()}/api/projects/config`,
@@ -91,7 +91,7 @@ async function readProjectAPIError(
       return body.detail;
     }
   } catch {
-    // Fall through to the caller-provided message.
+    // 呼叫者提供的信息。
   }
   return fallback;
 }
@@ -282,8 +282,8 @@ export async function listProjectDocuments(
 }
 
 /**
- * Shelf exactly one file per request (spec §17.2); the UI loops for
- * multi-file drops. 201 created and 200 dedup hit are both success.
+ * shelf 准确的每个请求一个文件(spec §17.2);多文
+ * 件滴入的 UI 回路。 201所创建和200所去向被击中都成功。
  */
 export async function uploadProjectDocument(
   projectId: string,
@@ -308,7 +308,7 @@ export async function uploadProjectDocument(
   return (await response.json()) as ProjectDocumentUploadResponse;
 }
 
-/** Save a thread file (upload or output) onto the project shelf (spec §7.4). */
+/** 在工程架上保存 a会话文件(上载或输出)(Spec §7.4). */
 export async function promoteThreadFile(
   projectId: string,
   input: PromoteThreadFileInput,
@@ -340,7 +340,7 @@ export async function promoteThreadFile(
   return (await response.json()) as ProjectDocumentUploadResponse;
 }
 
-/** Attach a shelf document into a thread through the uploads path (§7.3). */
+/** 通过上传路径(§7.3)将一个架式文档附加到 a 会话。 */
 export async function attachProjectDocument(
   projectId: string,
   documentId: string,
@@ -368,7 +368,7 @@ export async function attachProjectDocument(
   return (await response.json()) as AttachProjectDocumentResult;
 }
 
-/** Move one shelf document to trash (204; restore/purge are the trash tier). */
+/** 将一个书架文档移动到垃圾堆 (204; 恢复/清理是垃圾层)。 */
 export async function deleteProjectDocument(
   projectId: string,
   documentId: string,
@@ -388,8 +388,8 @@ export async function deleteProjectDocument(
 }
 
 /**
- * Content endpoint address (spec §6.5): inline text by default, forced
- * attachment with ``download`` — used for the shelf row's download action.
+ * 内容端点地址(spec § 6.5):默认情况下的内置文本，被
+ * 强制附加到 ``download`` 上——用于架行的下载动作。
  */
 export function urlOfProjectDocumentContent(
   projectId: string,
@@ -401,9 +401,9 @@ export function urlOfProjectDocumentContent(
 }
 
 /**
- * Content-missing conflict (HTTP 409 ``content_missing``, spec §11): the
- * row's bytes are gone or damaged, so the page renders the row as
- * content-missing with move-to-trash as its only action.
+ * 内容缺失冲突 HTTP 409 ``content_missing``,
+ * spec §11):行的字节已去或被损坏，
+ * 因此该页面将行作为内容缺失，以移动到垃圾堆作为其唯一动作。
  */
 export class ProjectDocumentContentMissingError extends Error {
   constructor() {
@@ -412,7 +412,7 @@ export class ProjectDocumentContentMissingError extends Error {
   }
 }
 
-/** Media types the preview dialog decodes as text (bounded prefix only). */
+/** 媒体将预览对话框解码为文本(仅绑定前缀). */
 function isTextPreviewMediaType(contentType: string): boolean {
   return (
     contentType.startsWith("text/") ||
@@ -425,12 +425,12 @@ function isTextPreviewMediaType(contentType: string): boolean {
 }
 
 /**
- * Active-content media types — mirror of the backend's
+ * 活性内容媒体类型——后端的镜像
  * ``deerflow.utils.text_detection._is_active_content_mime_type``: any
- * WHATWG XML type (plus ``text/html``/``text/xsl``) can carry script, so the
- * content endpoint always serves them as an attachment. The preview must
- * never navigate its sandboxed iframe to one (the empty sandbox blocks the
- * download and renders a blank frame).
+ * WHATWG XML 型 (+ ``text/html``
+ * / ``text/xsl`` )) 能够携带脚本，因此内
+ * 容端点总是作为附件使用。 预览决不能将它的沙盒式的iframe
+ * 导航到一个(空的沙箱会阻断下载并形成一个空白的框架).
  */
 const ACTIVE_CONTENT_MEDIA_TYPES = new Set([
   "text/html",
@@ -448,11 +448,11 @@ function isActiveContentMediaType(contentType: string): boolean {
 }
 
 /**
- * Media types the browser renders inline inside the sandboxed iframe —
- * passive binaries only; the active-content XML family (SVG included) is
- * excluded because the endpoint serves it as an attachment. PDF is handled
- * separately (its own preview kind): Chromium blocks the built-in PDF
- * viewer inside ``sandbox=""``, so PDFs render in an unsandboxed iframe.
+ * 浏览器使内置于沙盒iframe内-被动二进制。活性内含
+ * XML 个家族(包含 SVG 个))被排除在外，因为端点作为
+ * 附件 PDF 个)被单独处理(它自己的预览类型):铬将内置取
+ * 景器 PDF 个)阻断于内置取景器 ``sandbox=""``
+ * 个),所以PDFs在未放出箱iframe中渲染出。
  */
 function isBrowserViewableMediaType(contentType: string): boolean {
   if (isActiveContentMediaType(contentType)) {
@@ -466,11 +466,11 @@ function isBrowserViewableMediaType(contentType: string): boolean {
 }
 
 /**
- * Preview payload for the shelf preview dialog (§6.5). Binary documents are
- * never text-decoded: browser-viewable kinds render the content URL in a
- * sandboxed iframe, PDFs render in an iframe WITHOUT the sandbox attribute
- * (Chromium blocks its built-in viewer inside ``sandbox=""``), everything
- * else gets an explicit download fallback.
+ * 预览请求数据用于对架上预览对话框 (§6.5)。 二进制文
+ * 档从不解码文本: 浏览器可查看类型使内容变成 URL 在沙
+ * 盒式的iframe中,PDFs在iframe中渲染 WITHOUT
+ * 编号沙箱属性(铬块块其内置查看器在内)
+ * ``sandbox=""``),其他所有东西都得到了明确的下载回退。
  */
 export type ProjectDocumentPreview =
   | {
@@ -484,13 +484,13 @@ export type ProjectDocumentPreview =
   | { kind: "pdf" }
   | { kind: "unsupported" };
 /**
- * Fetch a shelf document for the preview dialog (§6.5). The request asks for
- * at most the first ``ARTIFACT_PREVIEW_MAX_BYTES`` through an HTTP byte range
- * (the content endpoint is a Starlette ``FileResponse``, which answers 206);
- * an oversized ``Content-Length`` on a 200 still marks the preview truncated
- * so the dialog offers the explicit full-file action instead of rendering a
- * partial file as complete. The response media type is inspected before any
- * decode: only textual types are decoded, never binary bytes.
+ * 获取预览对话框的架式文档( 第6.5节). 请求最多需要第一个
+ * ``ARTIFACT_PREVIEW_MAX_BYTES`` 通过一个 HTTP 字节范围(内
+ * 容端点为一Starlette ``FileResponse``,它回答206);
+ * 200 上超大小 ``Content-Length``
+ * 仍标记预览已切换， 因此对话框会提供清晰的完整文件动
+ * 作， 而不是将部分文件变为完整。 任何解码前都会检查响应
+ * 媒体类型: 只有文本类型会被解码， 绝不是二进制字节。
  */
 export async function fetchProjectDocumentPreview(
   projectId: string,
@@ -526,16 +526,16 @@ export async function fetchProjectDocumentPreview(
     .trim()
     .toLowerCase();
   if (contentType === "application/pdf") {
-    // PDFs get their own kind: the dialog renders them in an iframe WITHOUT
-    // the sandbox attribute (Chromium blocks its built-in viewer inside
-    // ``sandbox=""``), unlike other viewable binaries. The bounded prefix is
-    // useless either way — release the body instead of decoding it.
+    // PDF获得自己的同类: 对话框使其在一个iframe WITHOUT
+    // 属性沙箱 (Chrimium 阻塞其内部内置的取景器
+    // ``sandbox=""`` ), 不同于其他可查看的二进制。
+    // 绑定前缀是无用的。 任意一种方式—— 释放出身体而不是去解码。
     await response.body?.cancel();
     return { kind: "pdf" };
   }
   if (isBrowserViewableMediaType(contentType)) {
-    // The bounded prefix is useless to the iframe, which loads the content
-    // URL itself; release the body instead of decoding it.
+    // 被捆绑的前缀对iframe是无用的，它自己
+    // 加载了内容 URL;释放出正体而不是去解码。
     await response.body?.cancel();
     return { kind: "binary" };
   }
@@ -562,8 +562,8 @@ export async function fetchProjectDocumentPreview(
     (totalBytes !== undefined &&
       totalBytes > ARTIFACT_PREVIEW_MAX_BYTES &&
       totalBytes > bytes.byteLength);
-  // Streaming decode intentionally holds an incomplete trailing UTF-8 code
-  // point instead of fabricating U+FFFD at the range boundary.
+  // 流出解码有意地持有一个不完整的后导 UTF -8
+  // 码点，而不是在射程边界上编织出U+ FFFD.
   const content = new TextDecoder().decode(
     bytes.byteLength > ARTIFACT_PREVIEW_MAX_BYTES
       ? bytes.slice(0, ARTIFACT_PREVIEW_MAX_BYTES)
@@ -573,7 +573,7 @@ export async function fetchProjectDocumentPreview(
   return { kind: "text", content, truncated, previewBytes, totalBytes };
 }
 
-/** Read-only conversation-files view over member threads (spec §7.4). */
+/** 只读对话-文件视图大于成员会话(spec §7.4. */
 export async function listProjectThreadFiles(
   projectId: string,
   params: {

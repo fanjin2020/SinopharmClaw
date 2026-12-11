@@ -250,11 +250,11 @@ def _normalize_category(fact: dict[str, Any]) -> None:
     if not isinstance(raw_category, str):
         raise ValueError("fact.category must be a string")
     fact["category"] = raw_category or "context"
-    # ``categoryExtension`` is only meaningful while ``category`` is "other"
-    # (pre-native-category builds parked non-core labels there).  Once a label
-    # is stored natively -- including a legacy "other"+extension fact updated
-    # to a real category -- the leftover field would contradict the Gateway's
-    # documented meaning, so drop it.
+    # ``categoryExtension`` 只有意义，
+    # 而 ``category`` 则是"其他"(事前-类建
+    # 筑在那里停放的非核心标签). 一旦一个标签被本地存储—
+    # —包括一个遗留的"其他"+扩展事实被更新到一个真实的类
+    # 别——所剩的字段会与网关所记载的含义相矛盾，所以放弃。
     if fact["category"] != "other":
         fact.pop("categoryExtension", None)
 
@@ -299,7 +299,7 @@ def _normalize_fact(
         raise ValueError("fact must be an object")
     normalized = copy.deepcopy(fact)
     normalized["id"] = str(normalized.get("id") or f"fact_{uuid.uuid4().hex}")
-    # Validate the id through the canonical path builder's public contract.
+    # 通过"犬道"建设者公約验证id.
     if not normalized["id"] or any(character not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-" for character in normalized["id"]):
         raise ValueError("fact.id may contain only letters, numbers, '_' and '-'")
     normalized["schemaVersion"] = 2
@@ -407,11 +407,11 @@ def _render_fact_markdown(fact: dict[str, Any]) -> bytes:
 
 def _parse_fact_markdown(path: Path) -> dict[str, Any]:
     try:
-        # ``utf-8-sig`` drops a leading BOM, matching ``_load_memory_file``.
-        # Facts are hand-editable ``.md`` files, so a Windows editor can add one;
-        # the ``startswith("---\n")`` check below would then read a valid fact as
-        # "missing YAML front matter" and raise MemoryStorageCorruption over an
-        # encoding artifact.
+        # ``utf-8-sig`` 降一先行 BOM,相配 ``_load_memory_file``.
+        # 事实为可手编辑 ``.md`` 文件，因此Windows编辑器可以添加;
+        # 下面的 ``startswith("---\n")`` 检查
+        # 会读出一个有效的事实，即"丢失 YAML 前事",并针对编码
+        # 产物而提高 MemoryStorageCorruption.
         text = path.read_text(encoding="utf-8-sig")
         if not text.startswith("---\n"):
             raise ValueError("missing YAML front matter")
@@ -500,10 +500,10 @@ def _process_file_lock(lock_path: Path, timeout_seconds: float) -> Iterator[None
     try:
         while not acquired:
             try:
-                # (Re)open inside the retry loop: on Windows two threads/processes
-                # racing to create a not-yet-existing lock file with an append
-                # open transiently raise PermissionError (EACCES) on ``open()``
-                # itself, before the byte-range lock below is ever attempted.
+                # (再) 在回转回回转圈内打开:在Windows上两个线程
+                # /进程相竞，以创建一个不存在的锁文件，并附带一个附件瞬间
+                # 打开 PermissionError EACCES 在
+                # ``open()`` 本身上，在下面的字节距锁被尝试之前。
                 handle = open(lock_path, "a+b")
                 if os.name == "nt":
                     import msvcrt
@@ -642,21 +642,21 @@ class FileMemoryStorage(MemoryStorage):
         self._cache_lock = threading.Lock()
         self._scope_locks: weakref.WeakValueDictionary[tuple[str | None, str | None], threading.RLock] = weakref.WeakValueDictionary()
         self._retrieval_dirty_scopes: set[tuple[str | None, str | None]] = set()
-        # Manifest signature at which this process last brought each agent scope's
-        # index in sync. A different live signature means another process wrote
-        # the user's memory, so the scope is rebuilt before it is searched.
+        # 明确签名， 这一过程最后一次将每个智能体范围
+        # 索引同步。 不同的活签名意味着另一个进程写了
+        # 用户的记忆， 因此在搜索之前， 范围会重建。
         self._retrieval_synced_signatures: dict[tuple[str | None, str | None], tuple[Any, ...]] = {}
-        # Generations bumped (under _cache_lock) whenever rebuild_index publishes
-        # or forgets a scope's rows: per scope for a scoped rebuild, storage-wide
-        # for a full one. Signature promotion after an own commit is fenced on
-        # them, because a rebuild that installed rows in between may have read
-        # its facts before that commit and has recorded its own signature.
+        # 世代相接(在_cache_lock下),每当
+        # rebuild_index 发布或忘记了范围行:
+        # 每个范围重建的空间，一个完整的存储。在自己承诺
+        # 后，签名促进被围住，因为安装在两者之间的重建可
+        # 能已经读取了它的事实，并且记录了它自己的签名。
         self._retrieval_index_generation = 0
         self._retrieval_scope_generations: dict[tuple[str | None, str | None], int] = {}
-        # Serializes a rebuild's row replacement with its signature publication
-        # (see rebuild_index): the adapter lock ends when the install returns, so
-        # two overlapping refreshes of one scope could otherwise install in one
-        # order and publish in the other.
+        # 以签名出版物来序列化重建行替换(参见
+        # rebuild_index ):安装返回时
+        # 适配器锁会结束，因此一个范围的两个相重叠的
+        # 刷新可以按一个顺序安装，另一个范围发布。
         self._retrieval_publish_lock = threading.Lock()
 
     def close(self) -> None:
@@ -745,9 +745,9 @@ class FileMemoryStorage(MemoryStorage):
                 float(getattr(self._config, "file_lock_timeout_seconds", 10)),
             ),
         ):
-            # Coordinate with deletion under the same lock. If a search raced
-            # with an explicit delete, never recreate usage metadata for a fact
-            # whose canonical file is already gone.
+            # 在同一锁下与删除相协调。 如果一个搜索
+            # 竞相使用明确的删除， 绝不要为一个其犬科
+            # 文件已经消失的事实重新创建使用元数据。
             existing_ids = [fact_id for fact_id in unique_ids if fact_file_path(path, fact_id, agent_name=agent_name).exists()]
             if not existing_ids:
                 return
@@ -1056,8 +1056,8 @@ class FileMemoryStorage(MemoryStorage):
             except Exception:
                 failed = True
                 logger.exception("Retrieval notification failed for %s", value)
-        # Decided under _cache_lock together with the generation reads, so a
-        # rebuild publishing concurrently is either seen here or sees the result.
+        # 在_cache_lock下与一代一起读取，所
+        # 以同时重建的出版要么在这里看到，要么看到结果。
         with self._cache_lock:
             if failed:
                 self._retrieval_dirty_scopes.add(key)
@@ -1074,8 +1074,8 @@ class FileMemoryStorage(MemoryStorage):
                 return self._retrieval_scope_generations.get(synced_key, 0) == fence[1].get(synced_key, 0)
 
             if notifications and not provably_compatible(key):
-                # Rows of this scope were mutated by a delta that may be older than
-                # the published snapshot: drop the signature so the next search rebuilds.
+                # 此范围行由可能比已公布快照更年长的三角洲
+                # 变异: 放下签名， 以便下一次搜索重建。
                 self._retrieval_synced_signatures.pop(key, None)
             if committed is None or publication_moved:
                 return
@@ -1109,15 +1109,15 @@ class FileMemoryStorage(MemoryStorage):
             return []
         facts: list[dict[str, Any]] = []
         for fact_path in sorted(agent_facts_directory(path, agent_name).glob("**/*.md")):
-            # Reached both unlocked (load()/reload()) and under the scope locks
-            # (save(), clear_all(), default-bucket migration); the vanished-entry
-            # skip only ever fires on the unlocked paths.
+            # 既已解锁(载() /reload
+            # ()), 也曾在瞄准镜锁下(save
+            # ()、 clear_all (),
             fact = _parse_listed_fact(fact_path)
             if fact is None:
                 continue
             facts.append(self._validate_loaded_fact(fact, fact_path, user_id=user_id, agent_name=agent_name))
-        # Shard directories are an internal layout detail and must not change
-        # the stable fact order observed by callers.
+        # 硬目录是内部布局的细节，不得改变
+        # 被调用者观察到的稳定的事实顺序。
         return sorted(facts, key=lambda fact: str(fact["id"]))
 
     def _read_fact(self, path: Path, fact_id: str, *, user_id: str | None, agent_name: str) -> tuple[dict[str, Any] | None, Path]:
@@ -1197,9 +1197,9 @@ class FileMemoryStorage(MemoryStorage):
             summaries=None,
             expected_revision=int((current_memory or {}).get("revision") or 0),
         )
-        # Delete only the source Markdown files that were parsed above. Never
-        # recursively remove this directory: if an unexpected file appears
-        # concurrently, the final rmdir simply leaves it in place.
+        # 只删除上面分析的源 Markdown 文件。
+        # 永远不要递归删除此目录 : 如果意外文件同时
+        # 出现， 最后的 Rmdir 将直接保留在原地。
         for fact_path in legacy_facts_dir.glob("**/*.md"):
             fact_path.unlink(missing_ok=True)
         directories = sorted(
@@ -1260,10 +1260,10 @@ class FileMemoryStorage(MemoryStorage):
         if not path.exists():
             return None
         try:
-            # utf-8-sig: a summary hand-edited on Windows may carry a BOM. The
-            # payload is still valid JSON, so raising MemoryStorageCorruption
-            # here would brick the backend (and the opt-in Markdown loader
-            # would quarantine recoverable state) over an encoding artifact.
+            # utf-8-sig: Windows上一个手取的简写可能携带一
+            # 个 BOM. 请求数据仍然有效 JSON,因此在这里抬起
+            # MemoryStorageCorruption 会将后端(和选入
+            # 的Markdown加载器会隔离可回收状态)砖砌出一个编码产物。
             value = json.loads(path.read_text(encoding="utf-8-sig"))
         except (json.JSONDecodeError, OSError, UnicodeError) as exc:
             raise MemoryStorageCorruption(f"Failed to load global memory JSON {path}: {exc}") from exc
@@ -1355,7 +1355,7 @@ class FileMemoryStorage(MemoryStorage):
             fact_id = candidate["id"]
             if fact_id in prepared:
                 raise ValueError(f"Duplicate fact id {fact_id!r} in upserts")
-            if agent_name is None:  # guarded above
+            if agent_name is None:  # 上面有守卫
                 raise ValueError("agent_name is required for fact repository changes")
             existing, fact_path = self._read_fact(path, fact_id, user_id=user_id, agent_name=agent_name)
             if upsert_revisions is not None and fact_id in upsert_revisions:
@@ -1377,7 +1377,7 @@ class FileMemoryStorage(MemoryStorage):
         for fact_id in delete_ids:
             if fact_id in prepared:
                 raise ValueError(f"Fact {fact_id!r} cannot be upserted and deleted together")
-            if agent_name is None:  # guarded above
+            if agent_name is None:  # 上面有守卫
                 raise ValueError("agent_name is required for fact repository changes")
             existing, fact_path = self._read_fact(path, fact_id, user_id=user_id, agent_name=agent_name)
             if existing is None:
@@ -1525,9 +1525,9 @@ class FileMemoryStorage(MemoryStorage):
                 pending[candidate["id"]] = candidate
                 upserts.append(candidate)
 
-        # Migration is intentionally one-way for the running application.
-        # Preserve every destructive v1 JSON source before the first v2 write;
-        # a failed/mismatched backup aborts while all source data is untouched.
+        # 移徙是申请的单向。
+        # 在第一次v2写出前，保留每个破坏性v1( JSON 源。 4.
+        # 失败/ 匹配的备份中止， 而所有源数据都未被激活。
         for source_path, _ in sources:
             _ensure_migration_backup(source_path)
 
@@ -1647,9 +1647,9 @@ class FileMemoryStorage(MemoryStorage):
                 migration_notifications = self._run_read_migrations_locked(path, agent_name, user_id=user_id)
         for notification_agent, notifications in migration_notifications:
             self._dispatch_retrieval_notifications(notifications, user_id=user_id, agent_name=notification_agent)
-        # Sign before reading, as load() does: a write landing in between then
-        # leaves a stale signature that forces a re-read, never a stale
-        # document cached under the new signature.
+        # 在读取前签名， 如载( ) : 写入
+        # 之间留下了一种刻度签名， 强制重读，
+        # 绝不是刻度文件在新签名下被缓存。
         signature = self._scope_signature(path, agent_name)
         document = self._read_document(path, agent_name, user_id=user_id)
         with self._cache_lock:
@@ -1736,8 +1736,8 @@ class FileMemoryStorage(MemoryStorage):
                 )
                 document = self._read_document(path, agent_name, user_id=user_id)
                 signature = self._scope_signature(path, agent_name)
-                # A no-op commit hands back the unchanged manifest: nothing was
-                # replaced, so no recorded index signature may move.
+                # 不得将手放回未变的列表:没有替换任何内
+                # 容，因此任何记录的索引签名都不得移动。
                 if int(memory_file.get("revision") or 0) != pre_revision:
                     committed = (pre_revision, signature)
                 with self._cache_lock:
@@ -1937,9 +1937,9 @@ class FileMemoryStorage(MemoryStorage):
                         delete_revisions=copy.deepcopy(delete_revisions),
                         upsert_revisions=normalized_upsert_revisions,
                     )
-                    # A no-op commit (unchanged values, empty change set) hands back
-                    # the unchanged manifest; only a real replacement may advance
-                    # the recorded index signatures.
+                    # 不可操作的输入( 不变值， 空更
+                    # 改集) 手取未变的列表。 只有真正
+                    # 的替换才能推进已录入的索引签名。
                     committed = (pre_revision, self._scope_signature(path, agent_name)) if int(memory_file.get("revision") or 0) != pre_revision else None
                 break
             except MemoryManifestRevisionConflict as exc:
@@ -1950,7 +1950,7 @@ class FileMemoryStorage(MemoryStorage):
                 expected = int((current or {}).get("revision") or 0)
                 logger.info("Rebasing disjoint memory fact change after revision conflict: %s", exc)
         self._dispatch_retrieval_notifications(notifications, user_id=user_id, agent_name=agent_name, committed=committed)
-        if memory_file is None:  # defensive: the bounded loop either commits or raises
+        if memory_file is None:  # 防御: 设定或提高
             raise MemoryStorageError("Memory repository change did not produce a result")
         deleted_fact_ids = [str(value) for action, value, _ in notifications if action == "remove"]
         if agent_name is not None and deleted_fact_ids:
@@ -2029,7 +2029,7 @@ class FileMemoryStorage(MemoryStorage):
         agent_name: str | None = None,
         expected_revision: int | None = None,
     ) -> dict[str, Any]:
-        # Summaries are always user-global, never agent-specific.
+        # 摘要总是用户-全球的，从不针对代理。
         document = self.load(user_id=user_id)
         document.update({key: copy.deepcopy(value) for key, value in summaries.items() if key in {"user", "history"}})
         expected = int(document.get("revision") or 0) if expected_revision is None else expected_revision
@@ -2068,16 +2068,16 @@ class FileMemoryStorage(MemoryStorage):
                 user_id, agent_name = key
                 if agent_name is None:
                     continue
-                # Another process wrote this user's memory since this process last
-                # indexed the scope: the live manifest signature no longer matches.
+                # 另一个过程写下了这个用户的记忆，因为这个过
+                # 程上次索引了范围:活的表征签名不再匹配了。
                 try:
                     live_signature = self._scope_signature(self._get_memory_file_path(agent_name, user_id=user_id), agent_name)
                 except (OSError, ValueError, MemoryStorageCorruption) as exc:
-                    # The local index exists to decouple search from the shared
-                    # volume: a transient read error or a corrupt manifest must not
-                    # fail a search the index can answer. Serve it as is and keep the
-                    # recorded signature so the next search compares again; a dirty
-                    # mark would send the rebuild into the same failing read.
+                    # 本地索引的存在是为了将搜索与共享卷解开:
+                    # 瞬间读取错误或损坏的表不能失败索引
+                    # 可以回答的搜索。 保持原样并保存所记
+                    # 录的签名， 以便下次搜索再次比较。 污
+                    # 秽标记会将重建发送到相同的失败读取中。
                     logger.warning("Memory retrieval freshness check skipped for user %r agent %r; serving the local index: %s", user_id, agent_name, exc)
                     logger.debug("Memory retrieval freshness check failure", exc_info=exc)
                     continue
@@ -2104,14 +2104,14 @@ class FileMemoryStorage(MemoryStorage):
             return []
         results: list[dict[str, Any]] = []
         for scope in scopes:
-            # The ranking covers the whole scope, so read the complete scope
-            # rather than a list_facts page.
+            # 排名涵盖整个范围，因此读取完整范围
+            # 而不是 list_facts 一页。
             for fact in self.load(**self._scope_kwargs(scope)).get("facts", []):
                 if filters and not all(key in fact and fact.get(key) == value for key, value in filters.items()):
                     continue
                 content = fact.get("content")
                 if isinstance(content, str) and query_lower in content.lower():
-                    # 0.0 is a persisted confidence _normalize_fact accepts; only unset/null defaults.
+                    # 0.0是持续信心_normalize_fact接受。只有未设定/无效默认。
                     confidence = fact.get("confidence")
                     score = 0.5 if confidence is None else float(confidence)
                     results.append({"fact": fact, "score": score, "matchType": "substring"})
@@ -2124,15 +2124,15 @@ class FileMemoryStorage(MemoryStorage):
         records: list[tuple[dict[str, Any], dict[str, str | None], str]] = []
         indexed = 0
         failed = 0
-        # Manifest signatures taken before each scope's facts are read. A write that
-        # races the rebuild leaves a newer live signature, so the scope is re-synced on
-        # its next search instead of hiding behind a signature taken after a stale read.
+        # 在每个范围的事实之前所采集的明显签名被读取。 与重建相竞争
+        # 的文字留下了更新的活的签名， 因此在下一次搜索中， 范围
+        # 会重新被记取， 而不是隐藏在被读取的刻录后所拍摄的签名后。
         synced_signatures: dict[tuple[str | None, str | None], tuple[Any, ...]] = {}
         if scopes is None:
             root = Path(self._config.storage_path) if self._config.storage_path else memory_file_path(self._config).parent
             candidates = root.glob("**/facts/**/*.md")
-            # One signature per manifest: every agent bucket of a user shares its
-            # memory.json, and _scope_signature reads only that file.
+            # 每张清单各签一份:每张智能体用户桶共享其 memory.json,
+            # 以及 _scope_signature 只读那个文件。
             manifest_signatures: dict[Path, tuple[Any, ...]] = {}
             for path in candidates:
                 try:
@@ -2171,8 +2171,8 @@ class FileMemoryStorage(MemoryStorage):
                 if agent_name is None:
                     continue
                 synced_signatures[self._cache_key(agent_name, user_id=kwargs.get("user_id"))] = self._scope_signature(memory_path, agent_name)
-                # The bulk replace below drops every row this rebuild does not
-                # supply, so read the complete scope rather than a list_facts page.
+                # 下面的批量替换会减少重建中不供应的每行，所以读
+                # 取完整的范围而不是一 list_facts 页。
                 for fact in self.load(**kwargs).get("facts", []):
                     try:
                         records.append((fact, _scope_dict(kwargs.get("user_id"), agent_name), str(fact_file_path(memory_path, fact["id"], agent_name=agent_name))))
@@ -2209,22 +2209,22 @@ class FileMemoryStorage(MemoryStorage):
                     for key in requested_keys:
                         self._retrieval_synced_signatures.pop(key, None)
 
-        # Row replacement and signature publication form one unit under
-        # _retrieval_publish_lock. The adapter lock ends when the install
-        # returns, so two overlapping refreshes of one scope could otherwise
-        # install in one order and publish in the other, and the later (live)
-        # signature would certify the earlier refresh's stale rows. Serialized,
-        # whichever installs last also publishes last, and a stale captured
-        # signature published last is caught by the next search's compare.
-        # Fact reading above stays outside the lock so a slow read never blocks
-        # refreshes of other scopes. The startup full rebuild holds it for its
-        # single bulk install; scoped refreshes wait for that, which is fine
-        # because before warm-up completes a search would be rebuilding its
-        # scope anyway. Lock order: callers hold no storage lock here
-        # (search_facts releases _cache_lock first; reload() leaves its
-        # scope/file-lock block before rebuilding; DeerMem's warm-up lock is an
-        # outer RLock that nothing inside acquires), and only the adapter's own
-        # lock and _cache_lock are taken inside, both leaf locks.
+        # 行替换和签名发布在_retrieval_publish_lock
+        # 下形成一个单元。 适配器锁在安装
+        # 返回时会结束，因此一个范围的两个相重叠的更新可以
+        # 按一个顺序安装，然后在另一个范围公布，而后一个(
+        # 活的)签名将验证更早更新的被扭曲的行。 串行化,
+        # 最后一个安装的最后一个也公布，最后一个公布的
+        # 被扭曲的抓取的签名被下一个搜索的比较所捕获。
+        # 上面的事实读取停留在锁外， 所以慢读读从不
+        # 刷新其它瞄准镜。 启动时的完整重建会保存
+        # 它进行单个批量安装。 范围更新会等待它，
+        # 因为热身完成搜索之前， 搜索会重建其瞄准
+        # 镜。 锁定命令: 呼叫者在此没有存储锁定。
+        # search_facts 先放出_cache_lock;再装
+        # 入()在重建前会离开其范围/文件-lock块。 DeerMem
+        # 取暖锁是外出RLock,内部没有获得任何东西),只有适配器
+        # 自己的锁和_cache_lock被取入内部，两地都取出叶锁。
         with self._retrieval_publish_lock:
             bulk_rebuild = getattr(self._retrieval, "rebuild", None)
             if callable(bulk_rebuild):

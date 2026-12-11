@@ -37,8 +37,8 @@ def test_quarantine_storage_failure_is_not_treated_as_safe(tmp_path, monkeypatch
 
 
 def test_crash_residue_between_directory_and_record_still_fences(tmp_path):
-    # mark() mkdirs the per-sandbox directory before writing the generation
-    # record; a process dying in between must not silently drop the fence.
+    # 标记 () mkdir 在写入生成记录前先将每个sadbox
+    # 目录进行。在两者之间死去的进程不得默不作声地放下栅栏。
     store = SandboxQuarantine(tmp_path, "provisioner")
     directory = tmp_path / store._key("provisioner") / store._key("thread-sandbox")
     directory.mkdir(parents=True)
@@ -75,8 +75,8 @@ def test_retire_replaced_generations_drops_only_absent_fences(tmp_path):
     store.retire_replaced_generations(live)
 
     assert not store.contains(old)
-    assert not directory.exists()  # fully pruned, no stale record strands future creates
-    directory.mkdir()  # a peer fences the live generation mid-flight
+    assert not directory.exists()  # 完全刷新，没有 stale 记录线未来创建
+    directory.mkdir()  # 飞行中层的同龄人围栏
     directory.joinpath(store._key("new-generation")).touch()
     store.retire_replaced_generations(live)
     assert store.contains(live)
@@ -84,7 +84,7 @@ def test_retire_replaced_generations_drops_only_absent_fences(tmp_path):
 
 def test_retire_replaced_generations_keeps_unversioned_crash_fence(tmp_path):
     store = SandboxQuarantine(tmp_path, "provisioner")
-    store.mark(SandboxInfo("thread-sandbox", "http://sandbox"))  # container_id-less mark → "unknown"
+    store.mark(SandboxInfo("thread-sandbox", "http://sandbox"))  # container_id - 无标记 ~"未知"
     directory = tmp_path / store._key("provisioner") / store._key("thread-sandbox")
 
     store.retire_replaced_generations(SandboxInfo("thread-sandbox", "http://sandbox", container_id="new-generation"))
@@ -93,11 +93,11 @@ def test_retire_replaced_generations_keeps_unversioned_crash_fence(tmp_path):
 
 
 def test_quarantine_keys_are_truncated_for_windows_max_path():
-    # The quarantine nests three hashed path components (scope, sandbox id,
-    # container id). Three full 64-char SHA-256 hexdigests exceed Windows'
-    # 260-char MAX_PATH under a long root, so each key is truncated to 16 hex
-    # chars (64 bits). Pin that bound so a revert can't silently re-break
-    # Windows record creation while Linux CI still passes.
+    # 隔离巢有3个散列道元件(镜，沙箱id,容器id). 三道全
+    # 64-char SHA -256六分管在长根下超过Windows
+    # ' 260-char MAX_PATH,因此每个键被
+    # 切为16个六分管(64位). 捆绑到这样回放的平接无法默地
+    # 重开Windows记录的创建而Linux CI 仍然通过。
     assert len(SandboxQuarantine._key("thread-sandbox")) == 16
     assert len(SandboxQuarantine._key("provisioner-a")) == 16
     assert len(SandboxQuarantine._key("old-generation")) == 16

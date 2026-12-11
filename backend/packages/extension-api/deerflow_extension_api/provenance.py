@@ -25,8 +25,8 @@ MESSAGE_CONTENT_KIND_KEY = "deerflow_content_kind"
 MESSAGE_PRODUCER_KIND_KEY = "deerflow_producer_kind"
 MESSAGE_PRODUCER_ENTITY_ID_KEY = "deerflow_producer_entity_id"
 
-#: Every key this contract owns. The host treats all of them as server-owned and
-#: strips caller-supplied values from untrusted input.
+#: 本合同拥有的每个密钥。 主机将所有它们都视为服
+#务器拥有， 并且: 从不信任输入中剥离调用器提供值。
 PROVENANCE_KEYS: frozenset[str] = frozenset(
     {
         MESSAGE_CONTENT_KIND_KEY,

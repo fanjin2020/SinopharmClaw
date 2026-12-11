@@ -29,13 +29,13 @@ bash /mnt/skills/public/vercel-deploy/scripts/deploy.sh [path]
 **Examples:**
 
 ```bash
-# Deploy current directory
+# 部署当前目录
 bash /mnt/skills/public/vercel-deploy/scripts/deploy.sh
 
-# Deploy specific project
+# 部署具体项目
 bash /mnt/skills/public/vercel-deploy/scripts/deploy.sh /path/to/project
 
-# Deploy existing tarball
+# 部署现有柏油球
 bash /mnt/skills/public/vercel-deploy/scripts/deploy.sh /path/to/project.tgz
 ```
 

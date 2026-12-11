@@ -62,9 +62,9 @@ describe("raw identifier guard", () => {
     "no scheduled-task copy in %s contains a raw identifier",
     (_locale, t) => {
       for (const [path, text] of strings(t.scheduledTasks)) {
-        // The cron field's placeholder is the one place a cron belongs.
+        // 圆柱花地的占位符是圆柱花地所属的地。
         if (path === "fields.cronPlaceholder") continue;
-        // `{max_runs}`-style placeholders are filled before display.
+        // `{max_runs}` -style占位符在显示前被填充。
         const shown = text.replace(/\{[a-z_]+\}/g, "1");
         expect([path, findRawIdentifiers(shown)]).toEqual([path, []]);
       }

@@ -23,8 +23,8 @@ from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillSto
 
 def die():
     os.kill(os.getpid(), signal.SIGKILL)
-    # Signal delivery is asynchronous: never return to a pre-rename fault
-    # injection site if the process is still briefly scheduled.
+    # 信号发送是同步的:如果过程仍然被短暂地
+    # 安排，就永远不要返回到前名断层注射站。
     while True:
         signal.pause()
 

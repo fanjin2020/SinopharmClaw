@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { KnowledgeCitationLink } from "./knowledge-source";
 
-/** Extract visible text from renderer-provided ReactNode children. */
+/** 从渲染器提供的 ReactNode 儿童中提取可见文本。 */
 export function extractReactNodeText(node: ReactNode): string | null {
   if (typeof node === "string" || typeof node === "number") {
     return String(node);
@@ -37,7 +37,7 @@ export function CitationLink({
 }: ComponentProps<"a">) {
   const domain = extractDomain(href ?? "");
 
-  // Priority: children > domain
+  // 优先级:儿童 > 领域
   const childrenText =
     extractReactNodeText(children)?.replace(/^citation:\s*/i, "") ?? null;
   const isGenericText = childrenText === "Source" || childrenText === "来源";

@@ -50,16 +50,16 @@ export function WorkspaceNavChatList() {
               </Link>
             </SidebarMenuButton>
           ) : (
-            // Disabled: aria-disabled drives the sidebar CVA to suppress
-            // pointer events on the button, so wrap it in a hoverable span
-            // that still surfaces the "feature not enabled" tooltip for mouse
-            // users. The button stays in the tab order (no tabIndex={-1}) and
-            // is wired via aria-describedby to a visually-hidden reason, so
-            // keyboard and screen-reader users also learn why it is disabled.
+            // 已禁用: aria- disabled 驱动侧边栏 CVA
+            // 压制按钮上指针事件， 所以把它包裹在一个可悬浮的间距中， 仍
+            // 会显示鼠标用户的“ 特性未启用 ” 工具提示。 按钮会按制表顺
+            // 序( 编号 tabIndex QQ-1}), 并且通过
+            // aria- descriptby 被线接通到一个可视隐藏的原因。
+            // 键盘和屏幕阅读器用户也了解它为什么被禁用。
             <Tooltip>
               <TooltipTrigger asChild>
-                {/* cursor-not-allowed lives on the span (the element that
-                    still receives pointer events), not the inert button. */}
+                {/* 光标未分配的值在跨度(仍然接收指
+                    针事件的要素),而不是惰性按钮。 */}
                 <span className="block w-full cursor-not-allowed">
                   <SidebarMenuButton
                     className="text-muted-foreground/50"

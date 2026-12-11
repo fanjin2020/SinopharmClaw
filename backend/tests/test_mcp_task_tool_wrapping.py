@@ -250,8 +250,8 @@ async def _reports_hangs():
     ids=["discovery-error", "discovery-timeout"],
 )
 async def test_failed_task_server_discovery_keeps_healthy_server_tools(reports_discovery, reports_init_timeout) -> None:
-    # A task server that never answered has not shown its task_toolsets to be
-    # wrong; it is skipped like any other failed server instead of raising.
+    # 一个从未回答过的任务服务器没有显示它 task_toolsets
+    # 是错误的。它像其它失败的服务器一样被跳过而不是升起。
     with patch("langchain_mcp_adapters.client.MultiServerMCPClient", _discovery_client(reports_discovery)):
         tools = await asyncio.wait_for(get_mcp_tools(_discovery_config(reports_init_timeout=reports_init_timeout)), timeout=5)
 
@@ -260,8 +260,8 @@ async def test_failed_task_server_discovery_keeps_healthy_server_tools(reports_d
 
 @pytest.mark.asyncio
 async def test_task_server_answering_with_no_tools_still_fails() -> None:
-    # An empty answer is a successful discovery, so the missing raw tools are a
-    # configuration error rather than an outage.
+    # 空出答案是成功的发现，所以所缺少
+    # 的原始工具是配置错误而不是出局。
     async def reports_without_tools():
         return []
 

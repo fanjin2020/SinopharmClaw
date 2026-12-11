@@ -33,7 +33,7 @@ CATEGORIES = [
     {"name": "account", "description": "Login, password, profile and permission requests."},
     {"name": "other", "description": "Anything that fits none of the other categories."},
 ]
-# Synthetic sentences with an obvious label; a disagreement is worth a look, not a failure.
+# 以明显的标签来作合成句。分歧值得一看，而不是失败。
 ITEMS = [
     ("en-1", "I was charged twice for last month's subscription.", "billing"),
     ("en-2", "The webhook endpoint returns HTTP 500 since yesterday.", "technical"),

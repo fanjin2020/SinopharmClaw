@@ -72,7 +72,7 @@ def test_locations_match_actual_file_and_other_yaml_errors_have_no_colon_hint(sc
     "content",
     [
         "# No frontmatter\n",
-        "---\nname: broken\ndescription: normal\n",  # Unclosed frontmatter.
+        "---\nname: broken\ndescription: normal\n",  # 秘密前题
         "---\n- not\n- a mapping\n---\n",
         "---\nscalar\n---\n",
         "---\nnull\n---\n",
@@ -127,7 +127,7 @@ def test_permission_denied_file_is_not_a_yaml_diagnostic(scope, monkeypatch):
             raise PermissionError(f"private-value: cannot read {path}")
         return original(path, *args, **kwargs)
 
-    # Portable even when tests run as root or on hosts without POSIX chmod.
+    # 即使测试作为根运行，或者在没有 POSIX chmod的主机上运行，也能够移植。
     with monkeypatch.context() as patch:
         patch.setattr(Path, "read_text", deny_owned_file)
         assert [s.name for s in storage.load_skills()] == ["valid"]
@@ -252,7 +252,7 @@ def test_correction_and_reload_restore_runtime_catalog(scope, monkeypatch):
         with client_for(config) as client:
             assert len(client.get("/api/skills/diagnostics/custom").json()["diagnostics"]) == 1
             broken.write_text(GOOD, encoding="utf-8")
-            # A management read alone does not update the runtime's cached list.
+            # 仅一个管理层读取的不更新运行时缓存列表。
             assert client.get("/api/skills/diagnostics/custom").json()["diagnostics"] == []
             assert prompt.get_enabled_skills_for_config(config, user_id=USER_ID) == []
             assert client.post("/api/skills/reload").status_code == 200

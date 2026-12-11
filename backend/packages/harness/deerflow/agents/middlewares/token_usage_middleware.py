@@ -73,9 +73,9 @@ def _todo_action_kind(previous: Todo | None, current: Todo) -> str:
 
 
 def _build_todo_actions(previous_todos: list[Todo], next_todos: list[Todo]) -> list[dict[str, Any]]:
-    # This is the single source of truth for precise write_todos token
-    # attribution. The frontend intentionally falls back to a generic
-    # "Update to-do list" label when this metadata is missing or malformed.
+    # 这是精确 write_todos 符号归属
+    # 的单一真理来源，当此元数据缺失或错位时，前端
+    # 故意回落到一个通称"更新待办列表"的标签。
     previous_by_content: dict[str, list[tuple[int, Todo]]] = defaultdict(list)
     matched_previous_indices: set[int] = set()
 
@@ -267,8 +267,8 @@ def _build_attribution(message: AIMessage, todos: list[Todo]) -> dict[str, Any]:
             tool_call_ids.append(tool_call_id)
 
     return {
-        # Schema changes should remain additive where possible so older
-        # frontends can ignore unknown fields and fall back safely.
+        # 可能时， Schema 变化仍应具有添加性，
+        # 这样更老的前端可以忽略未知的字段，安全地倒回。
         "version": 1,
         "kind": _infer_step_kind(message, actions),
         "shared_attribution": len(actions) > 1,
@@ -279,12 +279,12 @@ def _build_attribution(message: AIMessage, todos: list[Todo]) -> dict[str, Any]:
 
 def _attribute_completed_subagent_usage(messages: list[Any]) -> dict[int, AIMessage | ToolMessage]:
     """Return copied dispatch/terminal message updates without current-step attribution."""
-    # Annotate subagent token usage onto the AIMessage that dispatched it.
-    # Terminal usage travels with the current run's ToolMessage, so provider
-    # tool-call IDs reused by another run cannot overwrite attribution state.
-    # Walk backward through consecutive ToolMessages before the new AIMessage
-    # so that multiple concurrent task tool calls all get their subagent tokens
-    # written back to the same dispatch message (merging into one update).
+    # 将子智能体的符号用法在发送它的AIMessage上注释。
+    # 终端使用量与当前运行 ToolMessage 相通，因
+    # 此提供方工具调用ID被另一个运行再用不能覆盖归属状态。
+    # 在新的AIMessage之前，连续地走过
+    # ToolMessages,这样多个同时进行的任务工具调用都得到他们
+    # 子智能体的符号，写回同一个发送消息(合并成一个更新).
     state_updates: dict[int, AIMessage | ToolMessage] = {}
     if len(messages) >= 2:
         idx = len(messages) - 2
@@ -295,16 +295,16 @@ def _attribute_completed_subagent_usage(messages: list[Any]) -> dict[int, AIMess
 
             subagent_usage = _subagent_usage_from_tool_message(tool_msg)
             if subagent_usage:
-                # Search backward from the ToolMessage to find the AIMessage
-                # that dispatched it.  A single model response can dispatch
-                # multiple task tool calls, so we can't assume a fixed offset.
+                # 向后搜索 ToolMessage 以找到发送它的
+                # AIMessage。一个单一的模型响应可以发送多
+                # 个任务工具调用，所以我们不能假设一个固定的偏移。
                 dispatch_idx = idx - 1
                 while dispatch_idx >= 0:
                     candidate = messages[dispatch_idx]
                     if isinstance(candidate, AIMessage) and _has_tool_call(candidate, tool_msg.tool_call_id):
-                        # Accumulate into an existing update for the same
-                        # AIMessage (multiple task calls in one response),
-                        # or merge fresh from the original message.
+                        # 累积到同一 AIMessage
+                        # 的现有更新( 在一个响应中多任务
+                        # 调用), 或从原始消息中新合并。
                         existing_update = state_updates.get(dispatch_idx)
                         prev = existing_update.usage_metadata if isinstance(existing_update, AIMessage) else (getattr(candidate, "usage_metadata", None) or {})
                         merged = {

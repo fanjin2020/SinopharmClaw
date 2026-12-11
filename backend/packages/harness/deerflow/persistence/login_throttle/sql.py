@@ -94,11 +94,11 @@ from deerflow.persistence.login_throttle.model import LOGIN_THROTTLE_IP_LENGTH, 
 
 logger = logging.getLogger(__name__)
 
-#: Never-locked counters untouched for this long are dropped by the sweep.
+#: 从未被锁的柜台没有被破坏过， 被扫荡掉下来了。
 STALE_COUNTER_SECONDS = 24 * 60 * 60
-#: Rows one ``record_failure`` call may delete; bounds the write transaction.
+#: 第1行(第1行) ``record_failure`` 调用可删除。 绑定写入事务。
 SWEEP_BATCH_SIZE = 200
-#: Snapshot reads one ``check`` may make before it stops retrying a missed compare-and-set.
+#:快照读取了一 ``check``,在停止重试一个被忽略的比较和设置之前，可能可以完成。
 CHECK_CAS_ATTEMPTS = 3
 
 
@@ -147,15 +147,15 @@ class SqlLoginThrottleStore:
         key = _key(ip)
         now = time.time() if now is None else now
         async with self._sf() as session:
-            # Probe first: a clean IP never pays the policy read (the router's
-            # config.yaml stat + hash) nor a second query.
+            # 被检测者首先:一个干净的 IP 从不支付所读的策略(路由器的
+            # config.yaml stat + hash),也不支付第二次查询。
             record = await self._read_snapshot(session, key)
             if record is None:
                 return 0.0
             max_attempts, lockout_seconds = await policy()
-            # The policy read yielded the loop; decide on a snapshot taken after
-            # it (a decision that needs no write has no compare-and-set to catch
-            # a row a peer changed meanwhile). Same session, same pool checkout.
+            # 读取的政策产生了循环。 决定之后的快照(
+            # 一个不需要写入的决定没有比较和设置可以捕
+            # 捉行的对等点。 同一会话， 相同的池检出。
             for _attempt in range(CHECK_CAS_ATTEMPTS):
                 record = await self._read_snapshot(session, key)
                 if record is None:
@@ -169,13 +169,13 @@ class SqlLoginThrottleStore:
                         return decision.remaining
                 else:
                     return decision.remaining
-                # The compare-and-set missed: a peer changed the row between the
-                # snapshot and the write. Never report the stale decision as
-                # applied — re-read and decide again on the fresh row (gone ->
-                # allowed; a fresh lock -> locked; an incremented count -> the
-                # extension or decrease is committed on it).
-        # Sustained contention exhausted the bound. Nothing was written; fail
-        # closed on the last snapshot under the live policy.
+                # 比较和设置丢失: 端点更改了快照和写入之间
+                # 的行。 绝不报告应用的 still 决策
+                # —— 重新读取， 并在新行上再次决定( 允
+                # 许去。 重新锁定 - > ; 重新锁定。
+                # 递增计数 - > 承诺在其中扩展或减少)。
+        # 持续争论已用尽约束。 没有任何内容被写入现
+        # 场政策的最后一张快照上。 失败时拒绝访问。
         remaining = max(0.0, record.locked_at + lockout_seconds - now) if record.locked else 0.0
         logger.debug("Login throttle check gave up after %d compare-and-set misses on a contended row; reporting %.1fs remaining from the last snapshot without writing.", CHECK_CAS_ATTEMPTS, remaining)
         return remaining
@@ -185,14 +185,14 @@ class SqlLoginThrottleStore:
         now = time.time() if now is None else now
         stamp = _timestamp(now)
         async with self._sf() as session:
-            # Housekeeping rides in the upsert's transaction (one commit per
-            # failed login); ``keep`` leaves this IP's row to the upsert below.
+            # 居家骑行在上行事务(每个失败的登录一次承诺);
+            # ``keep`` 将这行 IP 留到下行上行。
             await session.execute(self.sweep_statement(now, keep=key))
             insert = _insert_for(session)
-            # One atomic decision on the row's own values (see the module
-            # docstring): below the threshold -> counting, lock cleared; at or
-            # over it during an *active* lock -> keep the lock's start and
-            # committed duration; otherwise (never locked / served) -> stamp now.
+            # 对行本身值(见模块多克字符串)作出一个原子决定:
+            # 低于阈值 - > 计数，锁定清除。在 *活性*锁定
+            # - > 保持锁定的起始和承诺持续时间时，在它上
+            # 或以上。否则(从未锁定/服务) - > 盖章现在。
             reaches = LoginThrottleRow.fail_count + 1 >= max_attempts
             active = and_(LoginThrottleRow.locked_at.is_not(None), LoginThrottleRow.locked_at + LoginThrottleRow.lock_duration_seconds > now)
             stmt = insert(LoginThrottleRow).values(ip=key, fail_count=1, locked_at=None, lock_duration_seconds=None, updated_at=stamp)

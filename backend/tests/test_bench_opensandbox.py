@@ -119,7 +119,7 @@ def test_cli_measures_real_reclaim_and_destroys_all_created_remotes(transport, t
     assert [row["warm_hit"] for row in rows] == [False, not cold]
     assert all(row["success"] and row["provider"] == "opensandbox" for row in rows)
     assert all(row["health_check_skip_seconds"] is None for row in rows)
-    # One separate warm-up remote, then two cold remotes or one reused remote.
+    # 一个单独的取暖遥控器，然后两个冷遥控器或一个再用遥控器。
     assert len(transport.remotes) == (3 if cold else 2)
     assert all(remote.destroy_calls == 1 for remote in transport.remotes)
     assert "sentinel" not in output.read_text(encoding="utf-8")
@@ -188,7 +188,7 @@ def test_failed_destroy_invalidates_measurement_and_fails_shutdown(transport):
     finally:
         with pytest.raises(RuntimeError, match="cleanup"):
             provider.shutdown()
-    # atexit must not repeat the error or pretend that a closed SDK client retried it.
+    # 自动退出不得重复错误或假装一个关闭的客户端 SDK 重新测试它。
     provider.shutdown()
     assert transport.remotes[0].destroy_calls == 1
 
@@ -250,10 +250,10 @@ def test_image_override_and_failed_construction_restore_config(transport):
 
 def test_idle_reaping_forces_a_new_remote(transport, monkeypatch, tmp_path):
     clock = [100.0]
-    # Warm-pool idle age is written and read on the monotonic clock, so freeze
-    # that one and let the benchmark's sleep advance it. Freezing `time.time`
-    # instead leaves both ends of the comparison on the real clock: the entry
-    # never expires, the reaper removes nothing, and the next turn is a warm hit.
+    # 温暖池闲置时代被写出并读取于单调时钟上，因此将一等冻结并
+    # 让基准入睡推进。 Freezing `time.time`
+    # 取而代之的是将比较的两端留在了真实时钟上:条目永远
+    # 不会过期，收割者清除了任何东西，而下个转弯是温暖的打击。
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(bench.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
     output = tmp_path / "idle.jsonl"

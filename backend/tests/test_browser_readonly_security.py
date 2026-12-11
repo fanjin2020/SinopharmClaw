@@ -147,14 +147,14 @@ async def test_browser_stream_uses_shared_authorization_failure_policy(monkeypat
     if failure == "resolve":
         factory.side_effect = ValueError("synthetic invalid provider")
     monkeypatch.setattr("app.gateway.authz._get_cached_route_provider", factory)
-    user = get_auth_disabled_user()  # Synthetic admin must NOT bypass configured authorization.
+    user = get_auth_disabled_user()  # 合成管理员必须 NOT 绕过配置的授权。
     monkeypatch.setattr(browser, "_authenticate_ws", AsyncMock(return_value=user))
     websocket = MagicMock()
     websocket.headers = {}
     websocket.close = AsyncMock()
     websocket.app.state.thread_store.get = AsyncMock(return_value={"user_id": user.id})
     monkeypatch.setattr(browser, "_browser_tools_enabled", lambda: True)
-    negotiate = AsyncMock(return_value=None)  # Stop before browser acquisition for allowed cases.
+    negotiate = AsyncMock(return_value=None)  # 在浏览器获取允许的大小写之前停止。
     monkeypatch.setattr(browser, "_negotiate_browser_frame_format", negotiate)
 
     await browser.browser_stream(websocket, "test-thread")
@@ -217,12 +217,12 @@ async def test_browser_stream_rechecks_policy_on_new_connection(monkeypatch):
     monkeypatch.setattr(browser, "_negotiate_browser_frame_format", negotiate)
 
     await browser.browser_stream(websocket, "test-thread")
-    factory.assert_not_called()  # Disabled mode keeps legacy behavior.
+    factory.assert_not_called()  # 已禁用模式保留了遗留行为。
     negotiate.assert_awaited_once()
     config.enabled = True
     await browser.browser_stream(websocket, "test-thread")
     websocket.close.assert_awaited_once_with(code=4403)
-    negotiate.assert_awaited_once()  # Second connection never gets this far.
+    negotiate.assert_awaited_once()  # 第二段连接从来没有达到这个程度。
 
 
 @pytest.mark.asyncio

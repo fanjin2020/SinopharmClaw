@@ -216,7 +216,7 @@ def test_unrelated_client_bug_is_not_silently_swallowed(monkeypatch: pytest.Monk
 
 
 def _deep_json_body() -> bytes:
-    # Construct on the wire: json.dumps itself would reject this nesting first.
+    # 构造在电线上: json.dumps 本身会首先拒绝这种筑巢。
     return b'{"results":' + b"[" * 10_000 + b"0" + b"]" * 10_000 + b"}"
 
 

@@ -74,10 +74,10 @@ export const Reasoning = memo(
       () => startTimeProp ?? (isStreaming ? Date.now() : null),
     );
 
-    // Track duration when streaming starts and ends
+    // 流出开始和结束时的音轨持续时间
     useEffect(() => {
       if (isStreaming) {
-        // Force sync the start time with the Turn start time if provided
+        // 如果提供， 强制同步启动时间与回合启动时间
         if (startTimeProp != null && startTime !== startTimeProp) {
           setStartTime(startTimeProp);
         } else if (startTimeProp == null && startTime === null) {
@@ -89,10 +89,10 @@ export const Reasoning = memo(
       }
     }, [isStreaming, startTimeProp, startTime, setDuration]);
 
-    // Auto-open when streaming starts, auto-close when streaming ends (once only)
+    // 流出时自动打开，流出后自动关闭(仅限)
     useEffect(() => {
       if (defaultOpen && !isStreaming && isOpen && !hasAutoClosed) {
-        // Add a small delay before closing to allow user to see the content
+        // 关闭前添加一个小延迟， 允许用户查看内容
         const timer = setTimeout(() => {
           setIsOpen(false);
           setHasAutoClosed(true);

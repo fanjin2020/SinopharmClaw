@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, rs } from "@rstest/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { PropsWithChildren, ReactNode } from "react";
 
-// Hoisted hook doubles: the page reads everything through the projects
-// barrel, so the mock swaps data stores instead of the network.
+// 相控钩双:页面通过项目桶读取所有内容，
+// 因此模拟互换了数据存储而不用网络。
 const mocks = rs.hoisted(() => ({
   project: undefined as
     | {
@@ -70,7 +70,7 @@ rs.mock("@/core/projects", () => ({
   useDeleteProject: () => ({ mutate: rs.fn(), isPending: false }),
 }));
 
-// Chrome around the section under test: layout shell and sibling tabs.
+// Chrome 绕行于试验下一节:布局外壳和同道分页。
 rs.mock("@/components/workspace/workspace-container", () => ({
   WorkspaceContainer: ({ children }: PropsWithChildren) => (
     <div>{children}</div>
@@ -130,8 +130,8 @@ describe("ProjectPage instructions limit", () => {
     mocks.project = makeProject("x".repeat(101));
     openInstructionsTab();
     expect(screen.getByText("101 / 100 bytes")).toBeDefined();
-    // Over the configured cap: the guard fires and the save is blocked,
-    // even though 101 bytes is far below the 8192-byte default.
+    // 超过所配置的封顶: 守护火和保存被屏蔽，
+    // 尽管101字节远低于8192字节默认值。
     expect(screen.getByText(/over the 100-byte limit/)).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
@@ -174,8 +174,8 @@ describe("ProjectPage instructions reconciliation", () => {
   }
 
   function refetchWith(instructions: string) {
-    // A completed save round-trip (or any refetch) delivers a new project
-    // snapshot; ``updated_at`` advances exactly like the gateway's row.
+    // 完成的保存回转(或任何回转)可以提供一个新的项目快照。
+    // ``updated_at`` 推进完全与网关的行完全相同。
     mocks.project = {
       ...makeProject(instructions),
       updated_at: "2026-09-01T01:00:00Z",
@@ -192,18 +192,18 @@ describe("ProjectPage instructions reconciliation", () => {
       expect.objectContaining({ onError: expect.any(Function) }),
     );
 
-    // Save still pending; the user keeps typing.
+    // 保存待定。 用户继续打入。
     mocks.patchPending = true;
     fireEvent.change(editor(), { target: { value: "base v1 v2" } });
 
-    // The round-trip completes: the refetched row carries "base v1".
+    // 来回行完成:回放行携带"base v1".
     mocks.patchPending = false;
     mocks.patchSuccess = true;
     refetchWith("base v1");
     rerender(<ProjectPage />);
 
-    // The newer keystrokes survive — the section is no longer remounted on
-    // updated_at and the diverged draft wins over the refetched value.
+    // 较新的键盘活下来了——该节已经不再被重载上
+    // updated_at,而相差的草稿会战胜被反射出的价值。
     expect(editor()).toHaveProperty("value", "base v1 v2");
   });
 
@@ -218,7 +218,7 @@ describe("ProjectPage instructions reconciliation", () => {
     rerender(<ProjectPage />);
 
     expect(editor()).toHaveProperty("value", "base v1");
-    // Draft equals the server value: clean state + the saved indicator.
+    // 草稿等于服务器值: 干净状态 + 保存的指标。
     expect(screen.getByRole("status")).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
@@ -265,7 +265,7 @@ describe("ProjectPage rename reconciliation", () => {
   }
 
   function refetchWith(name: string, status: "active" | "archived" = "active") {
-    // Any round-trip (rename save, archive/restore) advances updated_at.
+    // 任何往返( 重命名保存， 存档/ 重置) 垫款 updated_at。
     mocks.project = {
       ...makeProject(""),
       name,
@@ -284,11 +284,11 @@ describe("ProjectPage rename reconciliation", () => {
       expect.objectContaining({ onError: expect.any(Function) }),
     );
 
-    // Rename still pending; the user keeps typing.
+    // 重命名尚待处理。 用户继续打入。
     mocks.patchPending = true;
     fireEvent.change(nameInput(), { target: { value: "Beta v2" } });
 
-    // The round-trip completes: the refetched row carries "Beta".
+    // 来回行走完成:被反射行携带"Beta".
     mocks.patchPending = false;
     mocks.patchSuccess = true;
     refetchWith("Beta");
@@ -318,7 +318,7 @@ describe("ProjectPage rename reconciliation", () => {
     const { rerender } = renderSettings();
     fireEvent.change(nameInput(), { target: { value: "Beta" } });
 
-    // Archive flips the status and bumps updated_at; the name is unchanged.
+    // 存档翻转状态和出局 updated_at;名称不变。
     refetchWith("Alpha", "archived");
     rerender(<ProjectPage />);
 

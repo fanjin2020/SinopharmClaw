@@ -3,9 +3,9 @@ import { getBackendBaseURL } from "@/core/config";
 
 import type { Skill, SkillLoadDiagnostic } from "./type";
 
-// Keep this in lockstep with `_MAX_SKILL_ARCHIVE_UPLOAD_BYTES` in
-// `backend/app/gateway/routers/skills.py`; nginx and Ingress allow 101 MiB so
-// multipart framing fits around the same 100 MiB archive limit.
+// 将它与 `_MAX_SKILL_ARCHIVE_UPLOAD_BYTES` 中的
+// `backend/app/gateway/routers/skills.py` 锁定在一起;nginx
+// 和Ingress允许101个MiB这样多段的帧相匹配，与同一个100个MiB存档限制相接。
 export const MAX_SKILL_ARCHIVE_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 export interface SkillSecurityFinding {
@@ -202,12 +202,12 @@ export async function installSkill(
 
   if (!response.ok) {
     const detail = await readErrorDetail(response);
-    // Surface authorization failures so callers can show an admin-only hint
-    // instead of a generic failure.
+    // 表面授权失败，所以呼叫者可以显示一
+    // 个只管理提示而不是一个通用的失败。
     if (response.status === 403) {
       throw new SkillRequestError(response.status, detail.message, detail);
     }
-    // Other HTTP errors keep the existing soft-failure contract.
+    // 其他 HTTP 出错保留了已存在的软失败合同。
     return {
       success: false,
       skill_name: "",

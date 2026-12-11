@@ -324,7 +324,7 @@ class TestRunRepository:
     @pytest.mark.anyio
     async def test_delete_nonexistent_is_noop(self, tmp_path):
         repo = await _make_repo(tmp_path)
-        await repo.delete("nope")  # should not raise
+        await repo.delete("nope")  # 不应该提高
         await _cleanup()
 
     @pytest.mark.anyio
@@ -341,9 +341,9 @@ class TestRunRepository:
     @pytest.mark.anyio
     async def test_list_inflight_returns_pending_and_running_before_cutoff(self, tmp_path):
         repo = await _make_repo(tmp_path)
-        # Each thread can hold at most one pending/running row (partial unique
-        # index ``uq_runs_thread_active``), so spread the inflight rows across
-        # distinct threads to exercise the before-cutoff filter.
+        # 每个会话最多可以持有一排待决/跑行(部分独有索引
+        # ``uq_runs_thread_active`` )
+        # ,因此将飞行行分散到不同的会话来进行截取前的过滤。
         await repo.put("pending-old", thread_id="t1", status="pending", created_at="2026-01-01T00:00:00+00:00")
         await repo.put("running-old", thread_id="t2", status="running", created_at="2026-01-01T00:00:01+00:00")
         await repo.put("success-old", thread_id="t3", status="success", created_at="2026-01-01T00:00:02+00:00")
@@ -592,8 +592,8 @@ class TestRunRepository:
     @pytest.mark.anyio
     async def test_list_by_thread_limit(self, tmp_path):
         repo = await _make_repo(tmp_path)
-        # Only one row can be pending/running per thread; mark earlier ones
-        # terminal so the partial unique index still holds.
+        # 仅一行可以等待/运行每行会话。标记较早
+        # 的一行终端，因此部分独有索引仍然被持有。
         for i in range(4):
             await repo.put(f"r{i}", thread_id="t1", status="success")
         await repo.put("r4", thread_id="t1", status="pending")
@@ -880,8 +880,8 @@ class TestRunRepository:
             ),
         )
 
-        # Pre-insert an active run on thread T directly through the store so
-        # the partial unique index has something to enforce on the second insert.
+        # 预插入一个活动运行在会话 T上直接通过商店，
+        # 所以部分独有的索引在第二个插入上有执行的东西。
         lease = (datetime.now(UTC) + timedelta(seconds=30)).isoformat()
         await repo.create_thread_operation_atomic(
             "run-A",
@@ -892,8 +892,8 @@ class TestRunRepository:
             created_at=datetime.now(UTC).isoformat(),
         )
 
-        # Second reject-strategy create against the same thread must convert the
-        # underlying IntegrityError into ConflictError via ``_is_unique_violation``.
+        # 以同一方式会话创造的第二次拒绝战略必须把基础 IntegrityError 转换为
+        # ConflictError 至 ``_is_unique_violation``.
         with pytest.raises(ConflictError, match="already has an active run"):
             await manager.create_or_reject(
                 "thread-T",
@@ -984,10 +984,10 @@ class TestRunRepository:
         await owner.set_status(first.run_id, RunStatus.success)
         await owner.cleanup(first.run_id, delay=0)
 
-        # Keyed retries resolve through the terminal row's idempotency conflict,
-        # on the peer and on the owner after its local record is cleaned up.
-        # They run before the follow-up: a key retry does not win over a
-        # different run already active on the same worker.
+        # 键盘重置解决通过终端行幂等性冲突，在清
+        # 理了本地记录后，在对等点和所有者上解析。
+        # 追踪前会跑:重试键不会战胜已
+        # 经活跃在同一工人身上的另跑。
         for manager in (peer, owner):
             retried = await manager.create_or_reject("thread-T", user_id="user-1", idempotency_key="mcp-task:task-1:1:0")
             assert retried.run_id == first.run_id
@@ -1107,19 +1107,19 @@ class TestRunRepository:
 
         repo = await _make_repo(tmp_path)
 
-        # First insert succeeds; second collides on the partial unique index.
+        # 第一项插入成功。第二项合并部分独有索引。
         await repo.put("first", thread_id="thread-T", status="pending")
         with pytest.raises(IntegrityError) as exc_info:
             await repo.put("second", thread_id="thread-T", status="pending")
 
-        # The wrapped driver exception must be a sqlite3 IntegrityError carrying
-        # SQLITE_CONSTRAINT_UNIQUE. Walk the chain so we assert on the actual
-        # driver-level signal, not the SQLAlchemy wrapper.
+        # 包好的驱动程序例外必须是 sqlite3 IntegrityError
+        # 携带 SQLITE_CONSTRAINT_UNIQUE沿着
+        # 链走，我们坚持实际的驱动级别信号，而不是SQLAlchemy包装。
         driver = exc_info.value.orig
         assert isinstance(driver, sqlite3.IntegrityError)
         assert driver.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE
 
-        # The detector must return True regardless of message phrasing.
+        # 探测器必须返回 True,无论信件的用词如何。
         assert _is_unique_violation(exc_info.value) is True
 
         await _cleanup()
@@ -1154,9 +1154,9 @@ class TestRunRepository:
 
         from deerflow.runtime.runs.manager import _is_unique_violation
 
-        # Simulate psycopg3's sqlstate attribute on a wrapped IntegrityError
+        # 将所包裹的 sqlstate 属性 IntegrityError 模拟为 scockog3
         dbapi_err = Exception()
-        dbapi_err.sqlstate = "23505"  # psycopg3 uses sqlstate
+        dbapi_err.sqlstate = "23505"  # psycopg3 使用 sqlstate 语句
 
         sa_err = SAIntegrityError(
             "duplicate key value violates unique constraint",
@@ -1187,9 +1187,9 @@ class TestRunRepository:
 
         repo = await _make_repo(tmp_path)
 
-        # Seed an active run owned by another worker with a still-valid lease.
-        # The lease value is stored as ISO; SQLite reads it back as a tz-naive
-        # datetime — exactly the shape that triggered the bug.
+        # 种子是另一个工人拥有的活跑，租期仍然有效。
+        # 租赁值被存储为 ISO; SQLite 将其回读为
+        # tz-naive date time——正是触发bug的形状。
         valid_lease = (datetime.now(UTC) + timedelta(seconds=30)).isoformat()
         await repo.create_thread_operation_atomic(
             "valid-lease-run",
@@ -1200,8 +1200,8 @@ class TestRunRepository:
             created_at=datetime.now(UTC).isoformat(),
         )
 
-        # The interrupt path must surface a clean ConflictError, not a
-        # TypeError from the naive-vs-aware comparison.
+        # 中断路径必须表面清净 ConflictError,而不
+        # 是从天真-vs-意识对比中来显示 TypeError.
         with pytest.raises(ConflictError, match="another worker"):
             await repo.create_thread_operation_atomic(
                 "run-new",
@@ -1215,7 +1215,7 @@ class TestRunRepository:
         await _cleanup()
 
     # ------------------------------------------------------------------
-    # claim_for_takeover SQL path
+    # claim_for_takeover SQL 道 (中文(简体) ).
     # ------------------------------------------------------------------
 
     @pytest.mark.anyio
@@ -1496,6 +1496,6 @@ class TestMemoryRunStoreDeleteByThread:
         assert "alice-run" not in store._runs
         assert "alice-run" not in store._runs_by_thread.get("t1", {})
         assert "delete-reservation" in store._runs_by_thread.get("t1", {})
-        # list_by_thread is run-scoped, so the surviving reservation is not listed
-        # even though the row is still tracked.
+        # list_by_thread 是跑步瞄准镜，
+        # 所以即使行还被跟踪，幸存的保留地也没有列出。
         assert await store.list_by_thread("t1", user_id="alice") == []

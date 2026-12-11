@@ -62,18 +62,18 @@ def _make_skill(name: str, *, enabled: bool) -> Skill:
 
 
 def _make_test_app(config, *, user_factory=None, bind_current_user: bool = False) -> FastAPI:
-    # The listing/detail routes read config.authorization.fail_closed even
-    # when authorization is disabled (mirroring list_models). Many tests here
-    # build minimal SimpleNamespace configs; backfill the real disabled
-    # shape once so each of them exercises the unfiltered path instead of
-    # crashing on a missing attribute.
+    # 列出/ 详细路径读取 config.authorization.fail_closed,
+    # 即使授权被禁用( mirroring
+    # list_models )。 许多测试在此构建最小的
+    # SimpleNamespace 配置。 回填真正的被禁用形状，
+    # 一次就让每个测试都练习未过滤的路径， 而不是在缺失属性上崩溃。
     if not hasattr(config, "authorization"):
         config.authorization = AuthorizationConfig(enabled=False)
-    # bind_current_user=True is what makes the route's real
-    # get_effective_user_id() resolve the stub user, so a test can drive two
-    # requests as two different users.
+    # bind_current_user = True 是使路由
+    # 真实 get_effective_user_id 解决了分站
+    # 用户，因此一个测试可以将两个请求作为两个不同的用户来驱动。
     app = make_authed_test_app(user_factory=user_factory or _make_admin_user, bind_current_user=bind_current_user)
-    app.state.config = config  # kept for any startup-style reads
+    app.state.config = config  # 用于任何启动样式的读取
     app.dependency_overrides[get_config] = lambda: config
     app.include_router(skills_router.router)
     return app
@@ -120,19 +120,19 @@ def test_install_skill_archive_runs_security_scan(monkeypatch, tmp_path):
     from deerflow.config.paths import Paths
 
     paths = Paths(base_dir=tmp_path)
-    # Monkeypatch paths BEFORE constructing UserScopedSkillStorage,
-    # because __init__ calls get_paths() to resolve _user_custom_root.
+    # 猴帕克路径 BEFORE 正在构建 UserScopedSkillStorage, 因为
+    # _init_打电话 get_paths () 来解决_user_custom_root.
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
     monkeypatch.setattr("deerflow.config.paths._paths", None)
 
-    # Use UserScopedSkillStorage so install goes to user-level dir
+    # 使用 UserScopedSkillStorage 所以安装到用户级目录
     storage = UserScopedSkillStorage("default", host_path=str(skills_root))
     config = SimpleNamespace(
         skills=SimpleNamespace(get_skills_path=lambda: skills_root, container_path="/mnt/skills", use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage"),
         skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
     )
     monkeypatch.setattr(skills_router, "resolve_thread_virtual_path", lambda thread_id, path: archive)
-    # Monkeypatch _get_user_skill_storage to return our test storage
+    # 替换 _get_user_skill_storage，让它返回测试存储。
     monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: storage)
     monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _scan)
     monkeypatch.setattr(skills_router, "refresh_user_skills_system_prompt_cache_async", _refresh)
@@ -145,7 +145,7 @@ def test_install_skill_archive_runs_security_scan(monkeypatch, tmp_path):
 
     assert response.status_code == 200
     assert response.json()["skill_name"] == "archive-skill"
-    # UserScopedSkillStorage installs to user-level dir
+    # UserScopedSkillStorage 安装到用户级目录
     user_custom = _user_custom_dir(tmp_path, "default")
     assert (user_custom / "archive-skill" / "SKILL.md").exists()
     assert scan_calls == [
@@ -332,7 +332,7 @@ def test_uploaded_skill_archive_installs_sandbox_readable_tree(monkeypatch, tmp_
     )
     provider = SimpleNamespace(uses_thread_data_mounts=True)
 
-    # Monkeypatch paths BEFORE constructing UserScopedSkillStorage
+    # 猴帕克道 BEFORE 建造 UserScopedSkillStorage
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     monkeypatch.setenv("DEER_FLOW_HOME", str(home))
@@ -393,7 +393,7 @@ def test_install_skill_archive_security_scan_block_returns_400(monkeypatch, tmp_
 
     from deerflow.config.paths import Paths
 
-    # Monkeypatch paths BEFORE constructing UserScopedSkillStorage
+    # 猴帕克道 BEFORE 建造 UserScopedSkillStorage
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
 
@@ -470,7 +470,7 @@ def test_custom_skills_router_lifecycle(monkeypatch, tmp_path):
     skills_root = tmp_path / "skills"
     from deerflow.config.paths import Paths
 
-    # Create a skill in user-level custom dir
+    # 创建用户级自定义目录的技能
     user_custom = _user_custom_dir(tmp_path, "default")
     custom_dir = user_custom / "demo-skill"
     custom_dir.mkdir(parents=True, exist_ok=True)
@@ -640,7 +640,7 @@ def test_custom_skill_rollback_blocked_by_scanner(monkeypatch, tmp_path):
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
 
-    # Write history file directly for the rollback test
+    # 直接为回滚测试写入历史文件
     storage = UserScopedSkillStorage("default", host_path=str(skills_root))
     history_file = storage.get_skill_history_file("demo-skill")
     history_file.parent.mkdir(parents=True, exist_ok=True)
@@ -692,7 +692,7 @@ def test_custom_skill_rollback_rejects_blank_description_before_write(monkeypatc
     custom_dir.mkdir(parents=True, exist_ok=True)
     current_content = _skill_content("demo-skill", "Edited skill")
     (custom_dir / "SKILL.md").write_text(current_content, encoding="utf-8")
-    # A previous revision whose description is an empty string.
+    # 之前的版本，其描述为空字符串。
     blank_content = "---\nname: demo-skill\ndescription: ''\n---\n\n# demo-skill\n"
 
     config = SimpleNamespace(
@@ -703,7 +703,7 @@ def test_custom_skill_rollback_rejects_blank_description_before_write(monkeypatc
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
 
-    # Roll back target is prev_content, so store the blank revision there.
+    # 反转目标是 prev_content,所以把空白的修订版存放在那里。
     storage = UserScopedSkillStorage("default", host_path=str(skills_root))
     history_file = storage.get_skill_history_file("demo-skill")
     history_file.parent.mkdir(parents=True, exist_ok=True)
@@ -733,8 +733,8 @@ def test_custom_skill_rollback_rejects_blank_description_before_write(monkeypatc
 
     assert rollback_response.status_code == 400
     assert "Description cannot be empty" in rollback_response.json()["detail"]
-    # The gate runs before the scanner and before any write, so the current
-    # file survives untouched and no prompt-cache refresh is triggered.
+    # 门在扫描器之前和任何写入之前运行，所以当前
+    # 文件没有被激活而没有被触发的即时缓存刷新。
     assert scan_calls == []
     assert refresh_calls == []
     assert (custom_dir / "SKILL.md").read_text(encoding="utf-8") == current_content
@@ -918,7 +918,7 @@ def test_gateway_skill_reads_keep_load_error_text_out_of_500(monkeypatch, tmp_pa
     def _no_config_yaml():
         raise FileNotFoundError("config.yaml")
 
-    # create_app() reads only the plugin list from config.yaml; keep a local one out of the test.
+    # create_app ()只读出从 config.yaml 的插件列表。 保留本地的， 不让测试中看到。
     monkeypatch.setattr(app_module, "get_app_config", _no_config_yaml)
     try:
         gateway = app_module.create_app()
@@ -1015,9 +1015,9 @@ def test_update_skill_refreshes_prompt_cache_before_return(monkeypatch, tmp_path
     per_user_writes: list[tuple[str, bool]] = []
 
     def _load_skills(*, enabled_only: bool):
-        # Use a CUSTOM skill so the router takes the per-user cache invalidation
-        # branch (PUBLIC skills clear the cache for all users via
-        # ``clear_skills_system_prompt_cache`` — see
+        # 使用 a CUSTOM 技能， 路由器可以使用每个用户的缓存无效分
+        # 支 PUBLIC 技能， 通过
+        # ``clear_skills_system_prompt_cache`` 为所有用户清除缓存 —— 见
         # ``test_public_skill_toggle_clears_all_users_cache``).
         skill = Skill(
             name="demo-skill",
@@ -1040,10 +1040,10 @@ def test_update_skill_refreshes_prompt_cache_before_return(monkeypatch, tmp_path
     async def _refresh(user_id: str):
         refresh_calls.append(("refresh", user_id))
 
-    # Mock storage must be a UserScopedSkillStorage instance so the
-    # router takes the per-user ``set_skill_enabled_state`` branch.
-    # We patch the symbol on the storage module because the router
-    # function imports ``UserScopedSkillStorage`` lazily from there.
+    # 模拟存储必须是 UserScopedSkillStorage 实例，所以路由器
+    # 取取了每个用户 ``set_skill_enabled_state`` 分支。
+    # 我们补上存储模块上的符号，因为路由器的功能从那里懒惰地导
+    # 入 ``UserScopedSkillStorage``.
     from deerflow.skills.storage import user_scoped_skill_storage as uss_module
 
     class _FakeUserScopedStorage:
@@ -1058,9 +1058,9 @@ def test_update_skill_refreshes_prompt_cache_before_return(monkeypatch, tmp_path
             self._write(name, enabled)
 
     monkeypatch.setattr(uss_module, "UserScopedSkillStorage", _FakeUserScopedStorage)
-    # The router also calls ``isinstance(storage, UserScopedSkillStorage)``
-    # against the symbol it imported; monkeypatch the symbol on the
-    # storage module so the isinstance check accepts our mock.
+    # 路由器还用它导入的符号调用
+    # ``isinstance(storage, UserScopedSkillStorage)``;
+    # 将符号在存储模块上按住， 这样异位检查就可以接受我们模拟。
     monkeypatch.setattr("deerflow.skills.storage.user_scoped_skill_storage.UserScopedSkillStorage", _FakeUserScopedStorage)
     mock_storage = _FakeUserScopedStorage()
     monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: mock_storage)
@@ -1077,7 +1077,7 @@ def test_update_skill_refreshes_prompt_cache_before_return(monkeypatch, tmp_path
     assert response.status_code == 200
     assert response.json()["enabled"] is False
     assert refresh_calls == [("refresh", "default")]
-    # CUSTOM skills write to per-user state (not extensions_config.json).
+    # CUSTOM 技能写给每个用户状态(不是 extensions_config.json.
     assert per_user_writes == [("demo-skill", False)]
     assert not config_path.exists() or json.loads(config_path.read_text(encoding="utf-8")) == {"mcpServers": {}, "skills": {}}
 
@@ -1098,9 +1098,9 @@ def test_public_skill_toggle_clears_all_users_cache(monkeypatch, tmp_path):
         from deerflow.config.extensions_config import ExtensionsConfig
         from deerflow.skills.types import Skill
 
-        # The router re-loads after the toggle so the response reflects
-        # the new state. The second call therefore reads the on-disk
-        # JSON, which the PUBLIC branch has just rewritten.
+        # 路由器在切换后重新装入， 因此反应反映了
+        # 新状态。 因此， 第二次呼叫读取了
+        # PUBLIC 分支刚刚重写过的上盘 JSON。
         load_calls["n"] += 1
         if load_calls["n"] >= 2:
             on_disk = ExtensionsConfig.from_file(config_path)
@@ -1130,13 +1130,13 @@ def test_public_skill_toggle_clears_all_users_cache(monkeypatch, tmp_path):
 
     monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: SimpleNamespace(load_skills=_load_skills))
     monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "default")
-    # ``resolve_config_path()`` is called with no args inside the router
-    # to discover where to write; point it at the temp file.
+    # ``resolve_config_path()`` 在路
+    # 由器内部没有加格来被叫来去发现写在何处。将其指向临时文件。
     monkeypatch.setattr(skills_router.ExtensionsConfig, "resolve_config_path", staticmethod(lambda config_path=None: config_path if config_path is not None else config_path))
 
-    # Re-bind the staticmethod to actually default to config_path when
-    # called with no args. ``staticmethod`` is a descriptor, so we wrap
-    # with a callable that always returns the test path.
+    # 将静态方法重新设置为在无正弦调用时实际默认为
+    # config_path. ``staticmethod`` 是一
+    # 个描述符，所以我们用一个总是返回测试路径的可调符来包接。
     def _resolve(_config_path=None):
         return config_path
 
@@ -1152,10 +1152,10 @@ def test_public_skill_toggle_clears_all_users_cache(monkeypatch, tmp_path):
 
     assert response.status_code == 200, response.text
     assert response.json()["enabled"] is False
-    # PUBLIC skills must hit the global cache-clear branch, not per-user refresh.
+    # PUBLIC 技能必须打出全局缓存清空分行，而不是每个用户刷新。
     assert clear_calls == ["clear"]
     assert refresh_calls == []
-    # The global state file must reflect the toggle.
+    # 全球状态文件必须反映切换。
     persisted = json.loads(config_path.read_text(encoding="utf-8"))
     assert persisted["skills"]["public-skill"]["enabled"] is False
 
@@ -1163,8 +1163,8 @@ def test_public_skill_toggle_clears_all_users_cache(monkeypatch, tmp_path):
 def test_public_skill_toggle_creates_missing_extensions_config_at_project_root(monkeypatch, tmp_path):
     from deerflow.config.extensions_config import ExtensionsConfig
 
-    # The working directory's parent is not the project root: the new file
-    # must land where resolution looks first, not next to the cwd.
+    # 工作目录的母不是工程根:新文件必须先在分
+    # 辨率外观上登陆，而不是在 cwd 上登陆。
     backend_dir = tmp_path / "runtime" / "backend"
     backend_dir.mkdir(parents=True)
     monkeypatch.chdir(backend_dir)
@@ -1199,8 +1199,8 @@ def test_public_skill_toggle_creates_missing_extensions_config_at_project_root(m
 
     assert response.status_code == 200, response.text
     assert response.json()["enabled"] is False
-    # Only skill states are seeded; the cached model is never serialized because
-    # its $VAR values are already resolved.
+    # 只有技能状态被种子。缓存模型永远不会被
+    # 序列化，因为其 $VAR 值已经解决。
     assert json.loads(config_path.read_text(encoding="utf-8")) == {
         "skills": {"public-skill": {"enabled": False}},
     }
@@ -1245,9 +1245,9 @@ def test_public_skill_toggle_rebuilds_projection_before_response(monkeypatch, tm
     monkeypatch.setattr("deerflow.config.paths._paths", None)
     monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "default")
     monkeypatch.setattr(skills_router, "clear_skills_system_prompt_cache", lambda: None)
-    # Simulate another worker having updated the file after this worker cached
-    # an older snapshot. The public toggle must reload from disk under the
-    # cross-process projection lock before its read-modify-write.
+    # 模拟另一名工人在这位工人缓存了更旧的快照
+    # 后更新了文件。 公众切换必须在读取修改-
+    # 写入之前从磁盘上重新装入跨进程投影锁。
     set_extensions_config(ExtensionsConfig(skills={"public-skill": SkillStateConfig(enabled=True)}))
 
     storage = UserScopedSkillStorage("default", host_path=str(skills_root), app_config=config)
@@ -1295,10 +1295,10 @@ class TestMultiUserSkillIsolation:
                 use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
             ),
             skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
-            # list_skills reads config.authorization.fail_closed even when
-            # authorization is disabled (mirroring list_models); give the
-            # fake the real disabled shape so the isolation path (no
-            # provider filtering) stays exercised.
+            # list_skills 读作
+            # config.authorization.fail_closed,即使授权被禁用
+            # (mirroring list_models );给假
+            # 的被禁用外形，所以隔离路径(不是提供方过滤)仍然被行使。
             authorization=AuthorizationConfig(enabled=False),
         )
         return alice_storage, bob_storage, config
@@ -1309,13 +1309,13 @@ class TestMultiUserSkillIsolation:
         skills_root.mkdir()
         alice_storage, bob_storage, config = self._setup_two_user_env(monkeypatch, tmp_path, skills_root)
 
-        # Alice creates a skill directly in her per-user directory
+        # 爱丽丝直接在她的用户目录中创造技能
         alice_custom = _user_custom_dir(tmp_path, "alice")
         skill_dir = alice_custom / "alice-secret-skill"
         skill_dir.mkdir(parents=True, exist_ok=True)
         (skill_dir / "SKILL.md").write_text(_skill_content("alice-secret-skill"), encoding="utf-8")
 
-        # Alice's listing includes her skill
+        # 爱丽丝的上市包括她的技能
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: alice_storage)
         monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "alice")
         alice_app = _make_test_app(config)
@@ -1327,7 +1327,7 @@ class TestMultiUserSkillIsolation:
             assert len(alice_custom_skills) == 1
             assert alice_custom_skills[0]["name"] == "alice-secret-skill"
 
-        # Bob's listing does NOT include Alice's skill
+        # Bob的上市量 NOT 包括了Alice的技巧
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: bob_storage)
         monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "bob")
         bob_app = _make_test_app(config)
@@ -1349,7 +1349,7 @@ class TestMultiUserSkillIsolation:
         skill_dir.mkdir(parents=True, exist_ok=True)
         (skill_dir / "SKILL.md").write_text(_skill_content("alice-secret-skill"), encoding="utf-8")
 
-        # Simulate Bob's request context
+        # 模拟 Bob 请求的背景
         bob_storage = UserScopedSkillStorage("bob", host_path=str(skills_root))
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: bob_storage)
         monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "bob")
@@ -1359,7 +1359,7 @@ class TestMultiUserSkillIsolation:
             bob_get_response = client.get("/api/skills/custom/alice-secret-skill")
             assert bob_get_response.status_code == 404
 
-        # Alice can still read it
+        # 爱丽丝还能读到
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: alice_storage)
         monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "alice")
         alice_app = _make_test_app(config)
@@ -1390,7 +1390,7 @@ class TestMultiUserSkillIsolation:
             bob_delete_response = client.delete("/api/skills/custom/alice-secret-skill")
             assert bob_delete_response.status_code == 404
 
-        # Alice's skill file still exists
+        # 爱丽丝的技巧文件还存在
         assert (skill_dir / "SKILL.md").exists()
 
     def test_alice_cannot_edit_bob_skill_via_update_api(self, monkeypatch, tmp_path):
@@ -1418,7 +1418,7 @@ class TestMultiUserSkillIsolation:
             )
             assert alice_update_response.status_code == 404
 
-        # Bob's skill content is unchanged
+        # 鲍勃的技巧内容没有变化
         assert (skill_dir / "SKILL.md").read_text(encoding="utf-8") == _skill_content("bob-priv-skill")
 
     def test_two_users_install_same_skill_name_independently(self, monkeypatch, tmp_path):
@@ -1427,7 +1427,7 @@ class TestMultiUserSkillIsolation:
         skills_root.mkdir()
         alice_storage, bob_storage, config = self._setup_two_user_env(monkeypatch, tmp_path, skills_root)
 
-        # Both users create a skill with the same name but different content
+        # 两个用户都用同名但内容不同的技能创建
         alice_custom = _user_custom_dir(tmp_path, "alice")
         alice_dir = alice_custom / "my-workflow"
         alice_dir.mkdir(parents=True, exist_ok=True)
@@ -1438,7 +1438,7 @@ class TestMultiUserSkillIsolation:
         bob_dir.mkdir(parents=True, exist_ok=True)
         (bob_dir / "SKILL.md").write_text(_skill_content("my-workflow", "Bob's version"), encoding="utf-8")
 
-        # Alice sees her version
+        # 爱丽丝看到她的版本
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: alice_storage)
         monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "alice")
         alice_app = _make_test_app(config)
@@ -1452,7 +1452,7 @@ class TestMultiUserSkillIsolation:
             alice_content = client.get("/api/skills/custom/my-workflow").json()["content"]
             assert "Alice's version" in alice_content
 
-        # Bob sees his version
+        # 鲍勃看到自己的版本
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: bob_storage)
         monkeypatch.setattr(skills_router, "get_effective_user_id", lambda: "bob")
         bob_app = _make_test_app(config)
@@ -1471,17 +1471,17 @@ class TestMultiUserSkillIsolation:
         skills_root = tmp_path / "skills"
         skills_root.mkdir()
 
-        # Create a public skill
+        # 创造公共技能
         public_dir = skills_root / "public" / "deep-research"
         public_dir.mkdir(parents=True, exist_ok=True)
         (public_dir / "SKILL.md").write_text(_skill_content("deep-research", "Built-in skill"), encoding="utf-8")
 
-        # Create a global custom skill (LEGACY fallback for users without per-user dir)
+        # 为没有每个用户目录的用户创建全局自定义技能 LEGACY 回退
         global_custom_dir = skills_root / "custom" / "legacy-shared-skill"
         global_custom_dir.mkdir(parents=True, exist_ok=True)
         (global_custom_dir / "SKILL.md").write_text(_skill_content("legacy-shared-skill", "Legacy shared skill"), encoding="utf-8")
 
-        # Create a per-user custom skill
+        # 创建用户自定义技能
         from deerflow.config.paths import Paths
 
         monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
@@ -1500,8 +1500,8 @@ class TestMultiUserSkillIsolation:
                 use="deerflow.skills.storage.local_skill_storage:LocalSkillStorage",
             ),
             skill_evolution=SimpleNamespace(enabled=True, moderation_model_name=None),
-            # Same shape note as _setup_two_user_env: list_skills reads
-            # config.authorization.fail_closed even when disabled.
+            # 与_setup_two_user_env相同的外形笔记: list_skills
+            # 即使残疾时也是 config.authorization.fail_closed.
             authorization=AuthorizationConfig(enabled=False),
         )
         monkeypatch.setattr(skills_router, "_get_user_skill_storage", lambda cfg: alice_storage)
@@ -1514,12 +1514,12 @@ class TestMultiUserSkillIsolation:
             response = client.get("/api/skills")
             skills = response.json()["skills"]
 
-            # PUBLIC skill: editable=false
+            # PUBLIC 技能:可编辑= false
             public_skill = next(s for s in skills if s["name"] == "deep-research")
             assert public_skill["category"] == "public"
             assert public_skill["editable"] is False
 
-            # CUSTOM skill: editable=true
+            # CUSTOM 技能:可编辑= true
             custom_skill = next(s for s in skills if s["name"] == "alice-custom-skill")
             assert custom_skill["category"] == "custom"
             assert custom_skill["editable"] is True
@@ -1592,8 +1592,8 @@ async def test_update_custom_skill_drains_mutation_tail_across_cancellation(monk
     from deerflow.config.paths import Paths
 
     config = _make_drain_test_config(skills_root)
-    # Patch paths BEFORE constructing UserScopedSkillStorage: __init__ calls
-    # get_paths() to resolve the user custom root.
+    # 补丁路径 BEFORE 正在构建 UserScopedSkillStorage:
+    # __init_打电话 get_paths () 解决用户自定义根。
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
@@ -1668,8 +1668,8 @@ async def test_delete_custom_skill_drains_mutation_tail_across_cancellation(monk
     from deerflow.config.paths import Paths
 
     config = _make_drain_test_config(skills_root)
-    # Patch paths BEFORE constructing UserScopedSkillStorage: __init__ calls
-    # get_paths() to resolve the user custom root.
+    # 补丁路径 BEFORE 正在构建 UserScopedSkillStorage:
+    # __init_打电话 get_paths () 解决用户自定义根。
     monkeypatch.setattr("deerflow.config.get_app_config", lambda: config)
     monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: Paths(base_dir=tmp_path))
     monkeypatch.setattr("deerflow.config.paths._paths", None)
@@ -1955,12 +1955,12 @@ def _gate_first_write(monkeypatch) -> tuple[threading.Event, threading.Event]:
     def _gated_write(self, name, relative_path, content):
         if not first_write_entered.is_set():
             first_write_entered.set()
-            # When the mutation paths are serialized this wait times out —
-            # the second mutation cannot land inside the first one's critical
-            # section — and the write proceeds with a still-true predecessor.
-            # Without serialization the gate releases as soon as the test
-            # signals that the second PUT has fully completed, leaving the
-            # first entry's prev_content stale.
+            # 当变异路径被序列化时，这个等出——第二
+            # 次变异不能降落在第一个的临界部分内—
+            # —而写出的过程是用一个仍然真实的前身。
+            # 不进行序列化，门一有第二作 PUT 完全
+            # 完成的测试信号就立即放出，使第一个入门的
+            # prev_content Stale.
             second_put_done.wait(timeout=2)
         return original_write(self, name, relative_path, content)
 
@@ -2028,12 +2028,12 @@ def test_custom_skill_update_history_survives_concurrent_put(monkeypatch, tmp_pa
     assert history_response.status_code == 200
     entries = history_response.json()["history"]
     assert [entry["action"] for entry in entries] == ["human_edit", "human_edit"]
-    # First entry: A edited from the initial revision it actually overwrote.
+    # 第一条目:从最初的修改中编辑出来的，实际上它过度了编剧。
     assert entries[0]["prev_content"] == initial_content
     assert entries[0]["new_content"] == edited_content
-    # Second entry: B landed after A and recorded A's revision as its
-    # predecessor — the chain stays replayable, so B remains reachable by
-    # a rollback from the latest entry.
+    # 二入:B在A后登陆并记录了A的修订
+    # 为前作——链条可以保留回放，因此B
+    # 通过从最新条目回放仍然可以被取出。
     assert entries[1]["prev_content"] == edited_content
     assert entries[1]["new_content"] == concurrent_content
     assert (custom_dir / "SKILL.md").read_text(encoding="utf-8") == concurrent_content
@@ -2070,7 +2070,7 @@ def test_custom_skill_rollback_history_survives_concurrent_put(monkeypatch, tmp_
     monkeypatch.setattr("app.gateway.routers.skills.get_effective_user_id", lambda: "default")
     monkeypatch.setattr("app.gateway.routers.skills.scan_skill_content", lambda *args, **kwargs: _async_scan("allow", "ok"))
 
-    # One prior human_edit entry so the rollback has something to restore.
+    # 之前的一个 human_edit 条目，所以回滚有东西需要恢复。
     storage = UserScopedSkillStorage("default", host_path=str(skills_root))
     history_file = storage.get_skill_history_file("demo-skill")
     history_file.parent.mkdir(parents=True, exist_ok=True)
@@ -2107,11 +2107,11 @@ def test_custom_skill_rollback_history_survives_concurrent_put(monkeypatch, tmp_
     assert history_response.status_code == 200
     entries = history_response.json()["history"]
     assert [entry["action"] for entry in entries] == ["human_edit", "rollback", "human_edit"]
-    # The rollback restored the prior revision it actually overwrote.
+    # 倒转恢复了它实际上过度渲染的前作。
     assert entries[1]["prev_content"] == current_content
     assert entries[1]["new_content"] == original_content
-    # The concurrent edit serialized after the rollback and recorded the
-    # restored revision as its predecessor — the chain stays replayable.
+    # 倒转后同步编辑并记录了恢复后的修
+    # 订作为前作——链条可以继续回放。
     assert entries[2]["prev_content"] == original_content
     assert entries[2]["new_content"] == concurrent_content
     assert (custom_dir / "SKILL.md").read_text(encoding="utf-8") == concurrent_content
@@ -2242,7 +2242,7 @@ def test_custom_skill_update_does_not_serialize_an_unrelated_user(monkeypatch, t
 
             thread_b = threading.Thread(target=_request_b)
             thread_b.start()
-            # Alice is parked inside her mutation; Bob must not wait for her.
+            # 爱丽丝停在她的变异体里面，鲍勃不能等她
             bob_progressed = concurrent_write_entered.wait(timeout=5)
 
             release_gated_write.set()
@@ -2259,8 +2259,8 @@ def test_custom_skill_update_does_not_serialize_an_unrelated_user(monkeypatch, t
     assert (alice_custom / "SKILL.md").read_text(encoding="utf-8") == alice_edited
     assert (bob_custom / "SKILL.md").read_text(encoding="utf-8") == bob_edited
 
-    # Each user kept its own chain: the concurrent peer never entered the
-    # other user's history.
+    # 每个用户都保持自己的链:同时端
+    # 的同源从未进入另一个用户的历史。
     alice_history = UserScopedSkillStorage(str(alice.id), host_path=str(skills_root)).read_history("demo-skill")
     bob_history = UserScopedSkillStorage(str(bob.id), host_path=str(skills_root)).read_history("demo-skill")
     assert [entry["prev_content"] for entry in alice_history] == [alice_initial]

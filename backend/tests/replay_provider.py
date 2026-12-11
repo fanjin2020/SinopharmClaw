@@ -86,18 +86,18 @@ _FIXTURE_ENV = "DEERFLOW_REPLAY_FIXTURE"
 _DEFAULT_CALLER = "lead_agent"
 _CALLER_TAG_PREFIXES = ("middleware:", "subagent:")
 _CALLER_NAME_ALIASES = {
-    # TitleMiddleware uses this run_name and tags the call as middleware:title.
-    # Some execution paths do not preserve the tag down to the model callback,
-    # so keep the run_name and tag in the same replay namespace.
+    # TitleMiddleware 使用此 run_name 并标记调用为中件:title.
+    # 一些执行路径不会将标记保存到模式回调，因此将
+    # run_name 和标记保存在同一回放名片空间。
     "title_agent": "middleware:title",
 }
 
-# Process-wide record of replay misses. A miss raises inside the model, but the
-# gateway's LLMErrorHandlingMiddleware swallows it into a normal assistant error
-# message — so the SSE *event shapes* are unchanged and a shape-only golden stays
-# green on a stale fixture. The in-process Layer-1 test inspects this list to fail
-# loud on a miss instead. (Layer-2 already fails on a miss: the recorded turns
-# never render.)
+# 重放的全过程记录缺失。 模式内部出现一个错失， 但网关的
+# LLMErrorHandlingMiddleware 将它吞入普通助理错误信
+# 息中 — 因此 SSE * 事件形状* 没有改变， 且仅形状的金色
+# 在 stale 测试夹具上保持绿色。 进程层-1 测试检查此列表时会
+# 大声失败于错失。 ( Layer-2 已经失败了: 记录的转弯 )
+# 永远不要妥协。 )
 _replay_misses: list[str] = []
 
 
@@ -134,33 +134,33 @@ def caller_identity(*, name: str | None = None, tags: list[str] | None = None) -
     return _normalize_caller(_caller_from_tags(tags) or name)
 
 
-# Volatile substrings that differ between a recording run and a replay run but
-# carry no semantic weight for matching. Normalized to stable placeholders
-# before hashing so the same logical input hashes identically across processes.
-# The frontend injects a per-request ``<system-reminder>`` (current date, weekday,
-# dynamic context) that the backend-direct path does not — and its date/weekday
-# change every day. Strip the whole block before hashing so a fixture replays
-# (a) across days and (b) from both the browser and direct-POST paths.
+# 不同记录运行和重播运行的活性子字符串， 但不会
+# 带语义上的重来匹配。 正常化到稳定占位符后，
+# 散开时， 相同的逻辑输入会相同地跨进程进行。
+# 前端注入了每请求 ``<system-reminder>``
+# (当前日期，周日，动态上下文),后端-直接路径不会——其日期/
+# 周日每天都会改变。 将整块块剥去后再将测试夹具散开后再播放(a)
+# 从日取出(a)从浏览器再播放和 POST 直取出(b)从行走。
 _SYSTEM_REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 _UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _ISO_TS_RE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-# Absolute temp/home roots used for per-run isolation (macOS + Linux + DEER_FLOW_HOME tmp).
+# 每跑隔离 macOS +Linux+ DEER_FLOW_HOME tmp)时使用的绝对临时/家用根。
 _PATH_RE = re.compile(r"(?:/private)?/(?:var/folders|tmp)/[^\s\"']*")
 
-# InputSanitizationMiddleware wraps user content in plain-text boundary markers.
-# This is a transport-layer transformation, not a semantic change — strip the
-# wrapper (including its surrounding newlines) before hashing so fixtures
-# recorded before the middleware remain valid.
+# InputSanitizationMiddleware 用平正文字边界标记来包装用户内容。
+# 这是运输层的转换，而不是语义上的变化—
+# —将包装(包括周围的新线)剥去后再将
+# 中间件保持有效之前记录的散列测试夹具。
 _BOUNDARY_BEGIN_RE = re.compile(r"--- BEGIN USER INPUT ---\n?")
 _BOUNDARY_END_RE = re.compile(r"\n?--- END USER INPUT ---")
 
 
-# After _SYSTEM_REMINDER_RE strips a <system-reminder> block, a role label like
-# "User: " or "Assistant: " may remain with nothing after it (just whitespace/newline).
-# Collapse those empty role lines so the hash is resilient to reminder leaks from the
-# frontend (e.g. a HumanMessage(hide_from_ui=True) whose <system-reminder> content
-# was stripped, leaving "User: \n" residue that would otherwise cause a hash mismatch).
+# 在_SYSTEM_REMINDER_RE 后，会剥去一个"系统重置"块，像
+# "用户:"或"助理:"这样的角色标签可能在其后无所事事(只是白空/新线).
+# 将空出的角色线折叠，使散列能够抵御前端的提醒漏出 e.g. a
+# HumanMessage hide_from_ui = True,其"
+# 系统重现"内容被剥去，留下"用户:\n"残片，否则会造成散列不匹配。
 _EMPTY_ROLE_LINE_RE = re.compile(r"^(User|Assistant):\s*$\n?", re.MULTILINE)
 
 
@@ -207,28 +207,28 @@ def _canonical_messages(messages: list[BaseMessage]) -> str:
     """
     projected: list[dict[str, Any]] = []
     for message in messages:
-        # Exclude the system prompt from the match key — see docstring. It is the
-        # most-edited part of the prompt and not part of the contract under test.
+        # 将系统从匹配键中排除出——参见docstring,它
+        # 是被测试的被快速键中最编辑的部分，而不是合同的一部分。
         if message.type == "system":
             continue
-        # Exclude framework-injected hidden messages (dynamic-context reminders,
-        # memory injections, etc.) regardless of type.  These carry volatile
-        # per-session data (current date, user memory) and are not user-authored
-        # content, so they must not participate in the match key.  On the p1
-        # branch they were HumanMessages whose <system-reminder> content was
-        # stripped → empty → excluded by the empty-content check below.  On p0
-        # they may be SystemMessages (excluded by type) or HumanMessages with
-        # standalone <memory> content (not stripped by _SYSTEM_REMINDER_RE,
-        # not empty, so previously leaked into the hash).  Checking hide_from_ui
-        # directly makes the hash stable across all middleware implementations.
+        # 排除框架输入的隐藏信件(动态-文本提醒， 记忆注入等),
+        # 不论类型如何。 这些信件包含不稳定的会话数据( 当前日期，
+        # 用户记忆 ), 并且不是用户授权的内容， 因此它们不能参与
+        # 匹配密钥。 在 p1 分支上， 它们 HumanMessages
+        # 的内容是 < system- reminder>。
+        # 剥去 → 空出 → 被下面的空入检查排除。 p0 上，它们可能是
+        # SystemMessages (按类型不包括在内) 或 HumanMessages,
+        # 内容是独立的 < 记忆 > (没有被
+        # _SYSTEM_REMINDER_RE 剥去，不是空出，所以以前泄露到散列中)。 检查
+        # hide_from_ui 直接使散列在所有中间软件执行中保持稳定。
         additional_kwargs = getattr(message, "additional_kwargs", None) or {}
         if additional_kwargs.get("hide_from_ui"):
             continue
         content = _normalize_text(_content_to_text(message.content))
         tool_calls = getattr(message, "tool_calls", None)
-        # Drop messages that are empty after normalization — e.g. a turn that was
-        # nothing but a frontend-injected <system-reminder>. They carry no
-        # decision-relevant content and differ between client paths.
+        # 将正常状态后空出的信件丢出 e.g。 转弯时
+        # 只能是前端输入的“ 系统重播器 ”。 它们
+        # 没有与决定相关的内容， 并且客户端路径不同。
         if not content.strip() and not tool_calls:
             continue
         entry: dict[str, Any] = {"type": message.type, "content": content}
@@ -293,8 +293,8 @@ class ReplayChatModel(BaseChatModel):
     _run_callers: dict[str, str] = PrivateAttr(default_factory=dict)
 
     def __init__(self, **kwargs: Any) -> None:
-        # Ignore provider noise the factory forwards from config (model, api_key,
-        # base_url, ...). Fixture path comes from the ``fixture`` kwarg or env.
+        # 忽略提供方从配置(模型， api_key, base_url,.) 中发出厂
+        # 家前进的噪声。 测试夹具路径出自 ``fixture`` kwarg或env.
         fixture_path = kwargs.pop("fixture", None) or os.environ.get(_FIXTURE_ENV)
         callbacks = kwargs.pop("callbacks", None)
         super().__init__(callbacks=callbacks)
@@ -311,11 +311,11 @@ class ReplayChatModel(BaseChatModel):
     def _caller_from_run_manager(self, run_manager: CallbackManagerForLLMRun | None) -> str:
         if run_manager is None:
             if len(self._run_callers) == 1:
-                # Some async LangGraph paths fire on_chat_model_start with the
-                # caller metadata but invoke the model implementation without a
-                # run_manager. When there is only one pending start event, it is
-                # the current call; use it so record/replay share the same
-                # caller key.
+                # 一些async LangGraph 路径起火
+                # on_chat_model_start 与呼叫者元
+                # 数据一起，但引用模式执行时没有a run_manager。
+                # 当只有一个待启动事件时， 是当前调
+                # 用。 使用它来记录/重播时共享相同的呼叫者密钥。
                 return self._run_callers.pop(next(iter(self._run_callers)))
             return _DEFAULT_CALLER
         run_id = str(getattr(run_manager, "run_id", ""))
@@ -332,8 +332,8 @@ class ReplayChatModel(BaseChatModel):
         key = hash_replay_input(messages, caller=caller)
         bucket = self._table.get(key)
         if not bucket:
-            # Backward compatibility for fixtures recorded before caller-aware
-            # keys. New recordings write caller-aware ``input_hash`` values.
+            # 后向兼容性，用于测试夹具在调用者-意识键之前记录的。 新
+            # 的录音写出调用者-意识 ``input_hash`` 值。
             legacy_key = hash_messages(messages)
             bucket = self._table.get(legacy_key)
             if bucket:
@@ -403,7 +403,7 @@ class _ReplayCallerCapture(BaseCallbackHandler):
             self._run_callers[str(run_id)] = caller_identity(name=name, tags=tags)
 
 
-# Re-export so the recorder shares the exact hashing logic.
+# 重新出口，所以记录者分享确切的散开逻辑。
 __all__ = [
     "ReplayChatModel",
     "caller_identity",

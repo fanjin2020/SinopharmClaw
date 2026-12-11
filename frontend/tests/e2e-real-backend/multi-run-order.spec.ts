@@ -1,30 +1,30 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * Layer 2 (cross-stack contract): reproduces upstream issue #3352 — after the
- * checkpoint no longer holds the older messages (post context-compression), the
- * frontend rebuilds thread history from the per-run endpoints, and the order it
- * rebuilds them in must stay chronological.
+ * 第2层(跨地合同):复制上游期#
+ * 3352——在检查点不再持有旧消息后(
+ * 后上下文压缩),前端从每跑端点重建历
+ * 史会话，重建顺序必须按时间顺序排列。
  *
- * The dangerous class this guards: a BACKEND change to run ordering silently
- * breaks a FRONTEND assumption. Backend `list_by_thread` returns runs
- * NEWEST-FIRST (PR #2932); the pre-#3354 frontend iterated runs from the end and
- * PREPENDED each loaded page (`core/threads/hooks.ts`), which inverts order. A
- * backend-only ordering test was green the whole time #3352 was live, and the
- * frontend regression unit test hardcodes "backend returns newest-first" in a
- * mock — so only a real frontend against a real backend catches the desync.
+ * 危险的班级，这个警卫:a BACKEND 更改为静静地按键运行 FRONTEND
+ * 后端( 后端) `list_by_thread` 返回运行 NEWEST-FIRST
+ * (PR #2932) 预#3354 前端斜线从尾端运行， PREPENDED
+ * 每页已装入( E)`core/threads/hooks.ts`),
+ * 这倒置顺序。一个仅后端命令的测试是绿色的，整个时间 #3352 现场直播，还有
+ * 前端回归单元在 a 模拟中测试"后端返回最新第一"的
+ * 硬码——因此只有真实后端对应的真实前端才能捕获去色克。
  *
- * This drives the REAL frontend against a REAL gateway with two seeded runs and
- * NO checkpoint (the seeder forces the per-run reload path to be the sole source
- * of truth), then asserts the first run's message renders ABOVE the second's.
- * No model, no recording, no API key — the runs are seeded via a test-only
- * endpoint mounted only on the replay gateway.
+ * 这驱动了 REAL 前端对一 REAL 网关，有两道种子
+ * 跑道和 NO 检查点(锯木所逼出每道跑道重装为唯一真相
+ * 来源),然后声称第一跑道的信息使 ABOVE 第二跑道。
+ * 没有型号，没有录音，没有 API 密钥——跑道
+ * 通过只挂在回放上网关的试验专用终点来进行播种。
  */
 const APP =
   process.env.E2E_APP_URL ??
   `http://localhost:${process.env.E2E_FRONTEND_PORT ?? "3000"}`;
 
-// Distinctive markers so getByText can't collide with UI chrome.
+// 分化标记因此 getByText 不能与 UI 铬相撞。
 const ALPHA = "ALPHA-FIRST-QUESTION-7f3a2c";
 const OMEGA = "OMEGA-SECOND-QUESTION-9b21d4";
 
@@ -37,9 +37,9 @@ test.describe("multi-run thread renders chronologically (replay, no API key)", (
     const threadId = `e2e-multi-run-${uniq}`;
     const email = `e2e-${uniq}@example.com`;
 
-    // Register through the frontend origin (same-origin proxy) so the auth
-    // cookies are stored for localhost and forwarded to the gateway via the
-    // next.config rewrite — never cross-origin from the browser.
+    // 通过前端来源( 相同的原产地代理) 注册， 因此将认证
+    // cookie 存储为 localhost 并转交人权委员会网关通过
+    // next.config 重写——从浏览器中永远不要交叉出源。
     const reg = await context.request.post(`${APP}/api/v1/auth/register`, {
       data: { email, password: "very-strong-password-123" },
     });
@@ -49,9 +49,9 @@ test.describe("multi-run thread renders chronologically (replay, no API key)", (
     const csrf = cookies.find((c) => c.name === "csrf_token")?.value;
     expect(csrf, "register must set csrf_token cookie").toBeTruthy();
 
-    // Seed two runs in one thread: run-1 (ALPHA) older, run-2 (OMEGA) newer, so
-    // the real backend's list_by_thread returns them newest-first. No checkpoint
-    // is seeded — that is the #3352 precondition.
+    // 种子分一会话两跑:跑出一 ALPHA 更老，跑出二 OMEGA
+    // 更新，所以真正的后端 list_by_thread 将他们
+    // 最新一的还原。 No 检查点是种子——即#3352先决条件。
     const seed = await context.request.post(`${APP}/api/test-only/seed-runs`, {
       headers: { "X-CSRF-Token": csrf! },
       data: {
@@ -78,19 +78,19 @@ test.describe("multi-run thread renders chronologically (replay, no API key)", (
     });
     expect(seed.status(), await seed.text()).toBe(200);
 
-    // Load the thread fresh — triggers useThreadHistory's per-run reload path.
+    // 装入会话新鲜-触发 useThreadHistory 每跑重装路径。
     await page.goto(`/workspace/chats/${threadId}`);
 
     const alpha = page.getByText(ALPHA, { exact: false });
     const omega = page.getByText(OMEGA, { exact: false });
     await expect(alpha).toBeVisible({ timeout: 60_000 });
     await expect(omega).toBeVisible({ timeout: 30_000 });
-    // Each marker renders exactly once (guards against accidental duplicate matches).
+    // 每个标记精确制作一次(防止意外重复匹配).
     expect(await alpha.count(), "ALPHA should render exactly once").toBe(1);
     expect(await omega.count(), "OMEGA should render exactly once").toBe(1);
 
-    // The contract: ALPHA (first run) must render ABOVE OMEGA (second run). With
-    // the #3352 bug the per-run rebuild inverts this and OMEGA renders first.
+    // 合同: ALPHA (第一跑步)必须完成 ABOVE OMEGA (第二
+    // 次跑步),与 #3352 错误每个运行的重建倒置此和 OMEGA 使第一。
     const alphaBox = await alpha.first().boundingBox();
     const omegaBox = await omega.first().boundingBox();
     expect(alphaBox, "ALPHA must have a layout box").toBeTruthy();

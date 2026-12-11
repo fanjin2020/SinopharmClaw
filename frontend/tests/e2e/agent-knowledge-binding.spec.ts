@@ -71,7 +71,7 @@ for (const width of [1280, 390]) {
         .getByRole("dialog", { name: "Agent settings", exact: true })
         .getByText("Company policies", { exact: true }),
     ).toBeVisible();
-    // Saving another field must not overwrite a concurrently edited binding.
+    // 保存另一个字段时， 不得覆盖同时编辑的绑定。
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => saves.length).toBe(2);
     expect(saves[1]).not.toHaveProperty("knowledge_scope");
@@ -103,7 +103,7 @@ for (const width of [1280, 390]) {
         ],
       },
     });
-    // Refresh rehydrates the saved agent default; an explicit per-turn opt-out wins.
+    // 刷新保存的智能体默认值。 明确的每回合选择退出胜出。
     await page.goto("/workspace/agents/researcher/chats/new");
     await expect(page.getByTestId("knowledge-scope-trigger")).toHaveAttribute(
       "aria-label",

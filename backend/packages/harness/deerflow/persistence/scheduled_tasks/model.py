@@ -17,9 +17,9 @@ class ScheduledTaskRow(Base):
     thread_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     origin_thread_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     goal_objective: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # The user's normalized "stop when ..." rule; never part of ``prompt``.
+    # 用户的规范化"当.时停止"规则。从不加入 ``prompt``.
     stop_condition: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Optional additional Feishu group; keep the reference after disconnection.
+    # 可选附加的Feishu组。断开后保留引用。
     notification_group_connection_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     max_runs: Mapped[int | None] = mapped_column(Integer, nullable=True)
     end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -42,8 +42,8 @@ class ScheduledTaskRow(Base):
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     run_count: Mapped[int] = mapped_column(Integer, default=0)
     last_occurrence_seq: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
-    # Occurrences with occurrence_seq <= this value never count toward the
-    # unmet streak (moved by goal, prompt, stop-condition and note edits).
+    # 以 occurrence_seq QQ 值为例， 从未计算未
+    # 实现的曲线( 由目标、 快速、 停止条件和注释编辑所移动)。
     unmet_streak_after_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     updated_at: Mapped[datetime] = mapped_column(
@@ -66,9 +66,9 @@ class ScheduledTaskRunStatus(StrEnum):
     INTERRUPTED = "interrupted"
 
 
-# Status constants - shared between scheduled_tasks and scheduled_task_runs
-# to avoid circular import and ensure consistency.
-# Import these from deerflow.persistence.scheduled_tasks.model in both modules.
+# 状态常数 - 由 scheduled_tasks 财务报告和已审计财务
+# 报表 scheduled_task_runs 避免循环导入并确保一致性。
+# 将这两个模块 deerflow.persistence.scheduled_tasks.model 导入。
 TERMINAL_RUN_STATUSES: frozenset[str] = frozenset(
     {
         ScheduledTaskRunStatus.SUCCESS,
@@ -86,15 +86,15 @@ ACTIVE_RUN_STATUSES: frozenset[str] = frozenset(
     }
 )
 
-# Parent task lifecycle: a live task can still run (or be resumed); a terminal
-# one is finished. Defined here, next to the run statuses, so the finalization
-# module can use them without importing ``scheduled_tasks.sql`` (import cycle).
+# 父任务生命周期: 活的任务仍然可以运行( 或被恢复); 终端
+# 完成。 在此定义， 运行状态旁边， 因此定稿模块可以不导入
+# ``scheduled_tasks.sql`` (导入周期)。
 TERMINAL_TASK_STATUSES: frozenset[str] = frozenset({"completed", "failed", "cancelled"})
 LIVE_TASK_STATUSES: frozenset[str] = frozenset({"enabled", "running", "paused"})
 
-# Parent ``once`` task status projected from a terminal occurrence status.
-# Shared by the completion path and both recovery paths so the mapping
-# cannot drift between them.
+# 父母 ``once`` 任务状态从终端发生状态预测。
+# 由完成路径和两个恢复路径共同分
+# 享，因此绘图不能在它们之间漂移。
 ONCE_TASK_STATUS_BY_RUN_STATUS: dict[str, str] = {
     "success": "completed",
     "failed": "failed",

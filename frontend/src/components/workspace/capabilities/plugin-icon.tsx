@@ -22,7 +22,7 @@ const nativeIcons = {
   filesystem: FolderIcon,
 };
 
-/** Use the same resolver in the catalog, installed rows, and edit previews. */
+/** 在目录中使用相同的解析器，已安装行并编辑预览。 */
 export function PluginIcon({
   name,
   icon,
@@ -56,7 +56,7 @@ export function PluginIcon({
           className,
         )}
       >
-        {/* Inline PNGs and local brand assets need no image optimization request. */}
+        {/* 内置PNG和本地品牌资产不需要图像优化请求。 */}
         <img
           key={src}
           src={src}

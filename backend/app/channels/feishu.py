@@ -50,29 +50,29 @@ from deerflow.uploads.manager import (
 
 logger = logging.getLogger(__name__)
 PENDING_CLARIFICATION_TTL_SECONDS = 30 * 60
-# stop() budget for the lark-oapi thread: ask its private loop to close the
-# socket (bounded by the close timeout) and stop, then join the thread.
+# stop() lark-oapi的预算会话: 要求它的私人循
+# 环关闭套接字( 以关闭超时为限制) 并停止， 然后加入会话。
 FEISHU_STOP_TIMEOUT_SECONDS = 5
 FEISHU_WS_CLOSE_TIMEOUT_SECONDS = 2
 _PENDING_CARD_METADATA_KEY = "_feishu_pending_card_id"
-# Channel-store deadlines. ``_on_message`` runs on lark-oapi's private event loop,
-# which also carries the SDK's websocket reads, pongs and its 120s ping loop:
-# every second the bridge blocks that loop is a second the connection cannot
-# service keepalives, so the bound is a few seconds (one indexed SELECT per
-# candidate), not the database's 30s command timeout. The deadline lives on the
-# Gateway-loop side (``asyncio.wait_for`` around the store calls, which actually
-# cancels them); the bridge wait only adds slack for a stalled Gateway loop.
+# 频道-商店的最后期限。 ``_on_message`` 运行在 lark-oapi
+# 的私人活动环上， 也携带 SDK 的网络口袋读取， 乒乓球和120s的打出环:
+# 每秒循环的桥块是第二秒连接不能服务于恒定，所以绑定是几秒
+# (每个候选者一个索引 SELECT ),而不是数据库的30s
+# 命令超时。 最后期限停留在商店呼叫周围的Gateway-loop
+# 侧 ``asyncio.wait_for`` 上，
+# 实际上取消了它们。而桥只等了一圈被停滞网关的后再放出。
 FEISHU_STORE_LOOKUP_TIMEOUT_SECONDS = 3.0
 FEISHU_STORE_BRIDGE_TIMEOUT_SECONDS = FEISHU_STORE_LOOKUP_TIMEOUT_SECONDS + 1.0
-# A lookup that missed its deadline (or failed) is *unresolved*, never a miss:
-# the message is deferred to the Gateway loop, which retries with backoff up to
-# the database's own command budget and then drops it rather than opening a new
-# conversation for a reply whose mapping the database could still have served.
-# The budget runs from the message's arrival, not from when it reaches its
-# chat's queue head, and every deferred message holds a bus intake reservation
-# taken before routing, so the deferred backlog is bounded by
-# ``inbound_queue_maxsize`` exactly like live messages (a message that cannot be
-# admitted is dropped with a warning, never queued).
+# 错过了最后期限(或失败)的搜索“无法解决*,永远不会错过:
+# 消息被推迟到网关循环，循环用备份重试到数据库自
+# 己的命令预算，然后放弃它，而不是打开一个新的
+# 对话来回答一个数据库的映射仍然可以服务的答复。
+# 预算来自消息的到来，而不是在消息到达聊天排队头时，
+# 每个被推迟的消息都会在路由之前持有公交车的收
+# 发预留，因此被推迟的积压完全与直播消息
+# ``inbound_queue_maxsize`` 相
+# 同(无法接收的消息会被带警告而掉出，从不排队).
 FEISHU_STORE_RESOLVE_TOTAL_BUDGET_SECONDS = 30.0
 FEISHU_STORE_RESOLVE_RETRY_BACKOFF_SECONDS = 1.0
 FEISHU_STORE_RESOLVE_RETRY_MAX_BACKOFF_SECONDS = 8.0
@@ -89,8 +89,8 @@ class StoreLookupUnresolved(Exception):
     def __init__(self, reason: str, *, future: Future[Any] | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
-        # The still-running bridge future when the lark-thread wait gave up before
-        # the coroutine's own deadline; the deferred path awaits its outcome first.
+        # 仍然在行走的桥的未来，当"云雀"行走的路程在"克罗通
+        # "自己最后期限之前就放弃了。被推迟的路程首先等待结果。
         self.future = future
 
 
@@ -172,8 +172,8 @@ class FeishuChannel(Channel):
         super().__init__(name="feishu", bus=bus, config=config)
         self._thread: threading.Thread | None = None
         self._main_loop: asyncio.AbstractEventLoop | None = None
-        # The SDK thread's private loop and client, published under _ws_lock once
-        # constructed so stop() can shut them down from the Gateway loop.
+        # 电话 SDK 会话私有回路和客户端， 发布在 _ws_lock
+        # 下， 一旦构建， 停止( ) 可以关闭它们网关循环。
         self._ws_loop: asyncio.AbstractEventLoop | None = None
         self._ws_client: Any = None
         self._ws_lock = threading.Lock()
@@ -186,12 +186,12 @@ class FeishuChannel(Channel):
         self._background_tasks: set[asyncio.Task] = set()
         self._running_card_ids: dict[str, str] = {}
         self._running_card_tasks: dict[str, asyncio.Task] = {}
-        # Thread aliases (chat_id, thread_id, topic_id, user_id) already written
-        # for each in-flight reply, keyed by source message id.
+        # 会话别名 chat_id, thread_id, topic_id,
+        # user_id 为每一份飞行中回复书已经写出，按出处信息编号键。
         self._remembered_thread_aliases: dict[str, set[tuple[str, str, str, str]]] = {}
         self._pending_clarifications: dict[tuple[str, str], list[dict[str, Any]]] = {}
-        # Interactive clarification cards (button answers). Off by default: the
-        # feature needs a one-time console subscription to card.action.trigger.
+        # 交互式澄清卡(按钮答题). off in accident:该功
+        # 能需要一次性的控制台订阅 card.action.trigger.
         self._card_interaction_enabled = bool(config.get("card_interaction_enabled", False))
         self._card_registry = PendingCardRegistry()
         self._CallBackToast = None
@@ -204,9 +204,9 @@ class FeishuChannel(Channel):
         self._GetMessageResourceRequest = None
         self._GetChatRequest = None
         self._thread_lock = threading.Lock()
-        # Per-chat FIFO of messages whose routing is deferred to the Gateway loop
-        # (unresolved store lookups); guarded by ``_thread_lock``. A chat with a
-        # queue has one drain task owning that deque.
+        # 一条消息的每个聊天 FIFO,其路由被推迟到了网关回路
+        # (未解决的商店查询);由 ``_thread_lock``
+        # 守护。一条排队的聊天有一个排出任务，拥有这个分叉。
         self._deferred_routing: dict[str, deque[_RoutingAttempt]] = {}
 
     @staticmethod
@@ -290,9 +290,9 @@ class FeishuChannel(Channel):
             .register_p2_im_message_recalled_v1(self._on_ignored_message_event)
         )
         if self._card_interaction_enabled:
-            # Card clicks arrive as WS EVENT frames routed through the SDK's
-            # callback processor map (verified against lark-oapi source); the
-            # synchronous return value becomes the click's toast ack.
+            # 卡片点击以 WS EVENT 帧为途径 SDK
+            # 的回调处理器地图(已对照拉克-oapi源进行验
+            # 证)到达。同步回取值会成为点击的"土司"一克。
             builder = builder.register_p2_card_action_trigger(self._on_card_action)
         return builder.build()
 
@@ -363,10 +363,10 @@ class FeishuChannel(Channel):
         self._running = True
         self.bus.subscribe_outbound(self._on_outbound)
 
-        # Both ws.Client construction and start() must happen in a dedicated
-        # thread with its own event loop.  lark-oapi caches the running loop
-        # at construction time and later calls loop.run_until_complete(),
-        # which conflicts with an already-running uvloop.
+        # 建造和启动 ws.Client 都必须在自有事件回路
+        # 的专用会话中进行。 lark-oapi缓存了建设时的
+        # 运行回路和后起调 loop.run_until_complete
+        # (),这与已经运行的uvloop相冲突。
         self._thread = threading.Thread(
             target=self._run_ws,
             args=(app_id, app_secret, domain),
@@ -401,9 +401,9 @@ class FeishuChannel(Channel):
             import lark_oapi as lark
             import lark_oapi.ws.client as _ws_client_mod
 
-            # Replace the SDK's module-level loop so Client.start() uses
-            # this thread's (non-running) event loop instead of the main
-            # thread's uvloop.
+            # 替换 SDK 的模块级回路，这样
+            # Client.start ()使用此线程的(非运
+            # 行)事件回路来代替主线程的uvloop.
             _ws_client_mod.loop = loop
 
             event_handler = self._build_event_handler(lark)
@@ -416,7 +416,7 @@ class FeishuChannel(Channel):
             )
             with self._ws_lock:
                 if not self._running:
-                    # stop() ran before the client existed: never dial.
+                    # stop() 在客户端存在之前运行: 永远不要拨号。
                     return
                 self._ws_loop = loop
                 self._ws_client = ws_client
@@ -444,8 +444,8 @@ class FeishuChannel(Channel):
         try:
             loop.call_soon_threadsafe(self._begin_ws_shutdown, loop, ws_client)
         except RuntimeError:
-            # The loop closed between the snapshot and the call: the thread is
-            # already on its way out and the join below observes that.
+            # 截图和呼叫之间的循环关闭:会话已
+            # 经出道，下面的同道观察到了这一点。
             logger.debug("[Feishu] SDK loop already closed before shutdown could be scheduled")
 
     def _begin_ws_shutdown(self, loop: asyncio.AbstractEventLoop, ws_client: Any) -> None:
@@ -455,15 +455,15 @@ class FeishuChannel(Channel):
         """Runs on the SDK loop: disarm reconnects, close the socket, stop the loop."""
         try:
             if ws_client is not None:
-                # Must precede any await: once the loop stops, start() lands in
-                # its ``except Exception`` branch and consults this flag.
+                # 必须在等待之前:一旦循环停止，启动()其
+                # ``except Exception`` 分支并查阅这面旗帜。
                 ws_client._auto_reconnect = False
                 deadline = loop.time() + FEISHU_WS_CLOSE_TIMEOUT_SECONDS
-                # _disconnect() clears _conn in its finally (also when cancelled
-                # mid-acquire), so take the handle first — once any in-flight
-                # dial has settled — and release the socket here if the close
-                # handshake does not finish, rather than whenever the
-                # connection object happens to be garbage-collected.
+                # _disconnection() 清除了
+                # _conn 最后(也是在取消中获取时),所
+                # 以首先拿下手柄——一旦任何在机内拨号确定下
+                # 来，如果闭合的握手没有完成，就放在这里接上
+                # 插座，而不是每当连接对象恰好被收起垃圾时。
                 connection = await self._settled_ws_connection(ws_client, deadline)
                 disconnect = getattr(ws_client, "_disconnect", None)
                 if disconnect is not None:
@@ -474,9 +474,9 @@ class FeishuChannel(Channel):
                         logger.debug("[Feishu] WebSocket close did not complete cleanly", exc_info=True)
                 if abort_connection_transport(connection):
                     logger.warning("[Feishu] WebSocket close handshake did not finish within %ss; transport aborted", FEISHU_WS_CLOSE_TIMEOUT_SECONDS)
-                    await asyncio.sleep(0)  # let connection_lost run before the loop stops
+                    await asyncio.sleep(0)  # 让 connection_lost 在循环停止前运行
         except asyncio.CancelledError:
-            # The thread is already draining this loop; leave it to that.
+            # 会话已经耗尽了这个循环，就让它去掉。
             raise
         loop.stop()
 
@@ -508,8 +508,8 @@ class FeishuChannel(Channel):
     async def stop(self) -> None:
         self._running = False
         self.bus.unsubscribe_outbound(self._on_outbound)
-        # Signal the SDK thread first so its loop winds down while the
-        # Gateway-side drain below runs.
+        # 信号 SDK 会话首先发出，所以它的环向风向下
+        # 降，而Gateway-side排水管下方则运行。
         self._request_ws_shutdown()
         await self._close_and_drain_threadsafe_futures()
 
@@ -524,8 +524,8 @@ class FeishuChannel(Channel):
         self._background_tasks.clear()
         self._running_card_tasks.clear()
         if self._thread:
-            # The thread exits once its loop has stopped; keep the join off the
-            # event loop because a wedged SDK call can still use up the budget.
+            # 其回路停止后会话退出。因为一个接通了 SDK 的电
+            # 话仍然可以用上预算，所以将连接子从事件回路中退出。
             thread = self._thread
             await asyncio.to_thread(thread.join, timeout=FEISHU_STOP_TIMEOUT_SECONDS)
             if thread.is_alive():
@@ -580,7 +580,7 @@ class FeishuChannel(Channel):
                     return
             if not matching_binding:
                 raise RuntimeError("Feishu notification identity is no longer connected")
-        # Legacy and group bindings do not prove that their chat is private.
+        # 遗产和团体绑定并不能证明他们的聊天是私人的。
         await self.send_notification(target=target, text_markdown=text_markdown)
 
     async def _send_notification_card(self, *, receive_id: str, receive_id_type: Literal["open_id", "chat_id"], text_markdown: str) -> None:
@@ -627,7 +627,7 @@ class FeishuChannel(Channel):
         if not self._api_client:
             return False
 
-        # Check size limits (image: 10MB, file: 30MB)
+        # 请检查大小限制( 图像: 10MB, 文件: 30MB)
         if attachment.is_image and attachment.size > 10 * 1024 * 1024:
             logger.warning("[Feishu] image too large (%d bytes), skipping: %s", attachment.size, attachment.filename)
             return False
@@ -816,9 +816,9 @@ class FeishuChannel(Channel):
 
         try:
             resolved_target = await asyncio.to_thread(_persist)
-            # Root-written uploads are 0o600, which the non-root sandbox cannot
-            # read on a bind-mounted thread dir; grant group/other read like the
-            # channel manager's inbound-file path and the HTTP upload route.
+            # root-write上传为0o600,非root沙箱无法在
+            # 绑定挂载上读取会话 dir;Grant group/其他
+            # 读取方式如频道管理器的入行文件路径和 HTTP 上传路径。
             await asyncio.to_thread(apply_upload_sandbox_permits, resolved_target, stat.S_IRGRP | stat.S_IROTH)
         except (OSError, ValueError, RuntimeError):
             logger.exception("[Feishu] failed to persist downloaded resource: %s, type=%s", safe_filename, type)
@@ -847,7 +847,7 @@ class FeishuChannel(Channel):
         logger.info("[Feishu] downloaded resource mapped: file_key=%s -> %s", file_key, virtual_path)
         return virtual_path
 
-    # -- message formatting ------------------------------------------------
+    # -- 消息格式 --
 
     @staticmethod
     def _build_card_content(text: str) -> str:
@@ -862,7 +862,7 @@ class FeishuChannel(Channel):
         }
         return json.dumps(card)
 
-    # -- reaction helpers --------------------------------------------------
+    # ——反应助力-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     async def _add_reaction(self, message_id: str, emoji_type: str = "THUMBSUP") -> None:
         """Add an emoji reaction to a message."""
@@ -1007,8 +1007,8 @@ class FeishuChannel(Channel):
         user_id = self._non_empty_str(msg.metadata.get("user_id"))
         if not (user_id and msg.thread_id and msg.thread_ts):
             return None
-        # Provider message IDs cannot address this namespace, and the alias
-        # is reused across a thread's cards without exposing callback tokens.
+        # 提供方消息ID不能解决这个取名空间，而别
+        # 名则被再用到一会话的卡上，而不暴露回调符。
         topic_id = f"feishu-card:{msg.thread_id}"
         try:
             if msg.connection_id:
@@ -1047,8 +1047,8 @@ class FeishuChannel(Channel):
         )
 
     async def _remember_card_delivery(self, msg: OutboundMessage, request: ClarificationCardRequest | None, card_message_id: str | None, *, topic_id: str | None) -> None:
-        # Admit callbacks immediately after the SDK returns. Auxiliary message
-        # aliases may involve slow storage, but the thread alias is already bound.
+        # 返回 SDK 后立即承认回调。辅助消息别
+        # 名可能涉及缓慢存储，但会话别名已经绑定。
         if request and topic_id:
             self._register_pending_card(msg, request, card_message_id, topic_id=topic_id)
         self._remember_pending_clarification(msg, card_message_id, topic_id=topic_id)
@@ -1057,15 +1057,15 @@ class FeishuChannel(Channel):
     async def _send_card_message(self, msg: OutboundMessage) -> None:
         """Send or update the Feishu card tied to the current request."""
         source_message_id = msg.thread_ts
-        # Option clarifications render as an interactive button card on the
-        # final outbound; everything else keeps the plain markdown card.
+        # 选项澄清在最终出站时会变成交互式按钮
+        # 卡。其他所有东西都会保留平面的出站卡。
         card_request = ClarificationCardRequest.from_metadata(msg.metadata) if (self._card_interaction_enabled and msg.is_final) else None
         card_topic_id = await self._bind_card_thread(msg) if card_request else None
         if card_topic_id is None:
             card_request = None
         card_text = build_button_card(card_request) if card_request else self._compose_card_text(msg.text, msg.metadata)
-        # Button cards arrive as serialized card JSON and bypass the markdown
-        # wrapper; the plain path keeps its exact historical call signature.
+        # 按键卡作为序列卡 JSON 来取出并绕
+        # 过打分包装。平通道保持了准确的历史呼号。
         raw_card_kw: dict[str, bool] = {"raw_card_content": True} if card_request else {}
         if source_message_id:
             running_card_id = self._running_card_ids.get(source_message_id)
@@ -1120,7 +1120,7 @@ class FeishuChannel(Channel):
 
         await self._create_card(msg.chat_id, msg.text)
 
-    # -- internal ----------------------------------------------------------
+    # --内 --相 --相 --相 --相 --相。
 
     async def _remember_thread_mapping(self, msg: OutboundMessage, *topic_ids: str | None) -> None:
         """Map the reply's message, card and topic ids to its DeerFlow thread.
@@ -1139,8 +1139,8 @@ class FeishuChannel(Channel):
         metadata_topic_ids = [msg.metadata.get("message_id"), topic_id]
         if not (topic_id and topic_id.startswith("feishu-card:")):
             metadata_topic_ids.extend([msg.metadata.get("root_id"), msg.metadata.get("parent_id"), msg.metadata.get("thread_id")])
-        # A reply to an older card stays in that card's thread. Its inherited
-        # root/parent must not overwrite the conversation switched by /new.
+        # 旧卡的回复会话保留在该卡中。其继承的根/
+        # 父母不能覆盖 /new. 所切换的谈话。
         user_id = ""
         raw_user_id = msg.metadata.get("user_id")
         if isinstance(raw_user_id, str):
@@ -1167,7 +1167,7 @@ class FeishuChannel(Channel):
                     user_id=user_id,
                 )
             except Exception:
-                # Not remembered, so the next chunk retries it.
+                # 不记得了，所以下一块重试它。
                 logger.exception("[Feishu] failed to remember thread mapping for topic_id=%s", topic_id)
             else:
                 remembered.add(alias)
@@ -1216,8 +1216,8 @@ class FeishuChannel(Channel):
         try:
             return future.result(timeout=FEISHU_STORE_BRIDGE_TIMEOUT_SECONDS)
         except TimeoutError:
-            # Not cancelled: the coroutine carries its own deadline and the
-            # deferred path awaits its outcome before retrying.
+            # 未取消: 皮管带有自己的最后期限，
+            # 推迟路径等待结果后再重新试运行。
             logger.warning("[Feishu] %s did not answer within %.0fs; deferring message %s", name, FEISHU_STORE_BRIDGE_TIMEOUT_SECONDS, msg_id)
             raise StoreLookupUnresolved("bridge wait exhausted", future=future) from None
         except FutureCancelledError:
@@ -1270,8 +1270,8 @@ class FeishuChannel(Channel):
                 )
             )
         if not scheduled:
-            # Never ack success for a click we could not dispatch: the entry is
-            # already consumed, so an honest warning beats a fake "已选择".
+            # 从未成功点击， 我们无法发送: 条目已经耗尽，
+            # 因此诚实的警告会比假“ @ @%”更胜一筹。
             logger.warning("[Feishu] card click could not be dispatched (no running loop or loop closing): request_id=%s", entry["request_id"])
             return self._card_action_toast("处理失败，请改用文字回复", toast_type="warning")
         return self._card_action_toast(f"已选择：{option_value}", toast_type="success")
@@ -1307,10 +1307,10 @@ class FeishuChannel(Channel):
         inbound.topic_id = entry.get("topic_id")
         inbound.connection_id = entry.get("connection_id")
         inbound.owner_user_id = entry.get("owner_user_id")
-        # Bound-identity admission re-reads the connection with the message's
-        # workspace_id, and Feishu connections are bound with workspace_id =
-        # chat_id (see _bind_connection_from_connect_code). Without this the
-        # re-read misses and every click is rejected as unbound.
+        # 校对:Soup workspace_id,而飞翔连接与
+        # workspace_id = chat_id (见
+        # _bind_connection_from_connect_code。
+        # 没有此选项，则重读缺失，每次点击都以未绑定的方式被拒绝。
         inbound.workspace_id = entry.get("chat_id")
 
         published = await self._publish_inbound_or_drop(inbound)
@@ -1355,9 +1355,9 @@ class FeishuChannel(Channel):
             "created_at": time.time(),
         }
         with self._thread_lock:
-            # Plain-message clarification continuity is a short-lived in-memory
-            # hint; explicit Feishu replies are still covered by persisted
-            # message-id mappings.
+            # 平面信息澄清连续性是一个短时间
+            # 的内在提示。明确的"飞书"答复仍
+            # 然被坚持的信息标识映射所覆盖。
             self._pending_clarifications.setdefault(key, []).append(pending)
         logger.info(
             "[Feishu] pending clarification remembered: chat_id=%s user_id=%s topic_id=%s thread_id=%s",
@@ -1376,9 +1376,9 @@ class FeishuChannel(Channel):
 
             now = time.time()
             pending_items = [pending for pending in pending_items if isinstance(pending.get("created_at"), (int, float)) and now - pending["created_at"] <= PENDING_CLARIFICATION_TTL_SECONDS]
-            # Explicit replies target a card/source, while accepted ordinary
-            # replies use their current thread alias. Shared roots cannot select
-            # a card belonging to a conversation replaced by /new.
+            # 明确的答复针对的是一张卡/出自，而接受的普
+            # 通答复则使用其当前会话的别名。 共享根不
+            # 能选择属于对话的卡被 /new. 所取代。
             if reply_to_ids is None:
                 matched = 0 if pending_items else None
             else:
@@ -1438,8 +1438,8 @@ class FeishuChannel(Channel):
             if parsed.msg_type != InboundMessageType.CHAT:
                 return _Routing(topic_id, False, False)
             if self._card_interaction_enabled and parsed.chat_type == "p2p" and not candidates:
-                # Unthreaded P2P messages follow the current conversation,
-                # including /new. Only explicit card replies use the old alias.
+                # 未被撕毁 P2P 的消息跟随了当前的对话，
+                # 包括 /new. 只有显卡回复使用旧名。
                 return _Routing(None, False, False)
             reply_to_ids = [parsed.parent_id] if self._card_interaction_enabled and parsed.parent_id else None
             pending = self._consume_pending_clarification(parsed.chat_id, parsed.sender_id, reply_to_ids=reply_to_ids)
@@ -1465,8 +1465,8 @@ class FeishuChannel(Channel):
         except TimeoutError:
             return StoreLookupUnresolved(f"channel store did not answer within {FEISHU_STORE_LOOKUP_TIMEOUT_SECONDS:g}s")
         except Exception as exc:
-            # A failing store is not "no mapping": routing on it would open a new
-            # conversation for a reply whose thread the database still knows.
+            # 一家失败的商店不是“不绘图”:如果在
+            # 店里找到路由， 会话数据库仍然知道。
             logger.warning("[Feishu] channel store call failed for message %s (%s); treating the lookup as unresolved", attempt.parsed.msg_id, exc.__class__.__name__, exc_info=True)
             return StoreLookupUnresolved(f"channel store error: {exc.__class__.__name__}")
 
@@ -1525,8 +1525,8 @@ class FeishuChannel(Channel):
                     attempt = queue[0]
                 routing: _Routing | None = None
                 if first_future is not None:
-                    # The lark thread's own call may still finish (its deadline is
-                    # the coroutine's); use that answer before spending retries.
+                    # 云雀会话自己的呼号可能仍然会结束(它的最后
+                    # 期限是克罗通。在花时间重复之前使用这个答案。
                     pending_first, first_future = first_future, None
                     try:
                         outcome = await asyncio.shield(asyncio.wrap_future(pending_first))
@@ -1804,8 +1804,8 @@ class FeishuChannel(Channel):
             clarification_card_id = inbound.metadata.pop(_PENDING_CARD_METADATA_KEY, None)
             inbound = await self._attach_connection_identity(inbound)
             if self._card_interaction_enabled and not clarification_card_id and inbound.msg_type == InboundMessageType.CHAT:
-                # Ordinary answers retire only the current thread's buttons;
-                # older cards cannot redirect a fresh /new conversation.
+                # 普通的答案只保留当前会话的按钮;
+                # 旧的卡不能重定向新对话 /new.
                 thread_id = await lookup_thread_id(inbound, repo=self._connection_repo, store=self.config.get("channel_store"))
                 pending = self._consume_pending_clarification(inbound.chat_id, inbound.user_id, reply_to_ids=[f"feishu-card:{thread_id}"]) if thread_id else None
                 if pending:
@@ -1889,16 +1889,16 @@ class FeishuChannel(Channel):
         parent_id = self._non_empty_str(getattr(message, "parent_id", None))
         feishu_thread_id = self._non_empty_str(getattr(message, "thread_id", None))
 
-        # Parse message content
+        # 解析信件内容
         content = json.loads(message.content)
 
-        # files_list store the any-file-key in feishu messages, which can be used to download the file content later
-        # In Feishu channel, image_keys are independent of file_keys.
-        # The file_key includes files, videos, and audio, but does not include stickers.
+        # files_list 将任意文件键存储于feishu消息中，可用于后期下载文件
+        # 内容In Feischu频道 image_keys,独立于 file_keys.
+        # 这部 file_key 包括了文件，视频，和音频，但不包括贴纸。
         files_list = []
 
         if "text" in content:
-            # Handle plain text messages
+            # 处理纯文本消息
             text = content["text"]
         elif "file_key" in content:
             file_key = content.get("file_key")
@@ -1915,14 +1915,14 @@ class FeishuChannel(Channel):
             else:
                 text = ""
         elif "content" in content and isinstance(content["content"], list):
-            # Handle rich-text messages with a top-level "content" list (e.g., topic groups/posts)
+            # 处理有顶级"内容"列表的富文本信息 e.g.,主题组/帖子。
             text_paragraphs: list[str] = []
             for paragraph in content["content"]:
                 if isinstance(paragraph, list):
                     paragraph_text_parts: list[str] = []
                     for element in paragraph:
                         if isinstance(element, dict):
-                            # Include both normal text and @ mentions
+                            # 包含正则文本和@ 提及
                             if element.get("tag") in ("text", "at"):
                                 text_value = element.get("text", "")
                                 if text_value:
@@ -1938,10 +1938,10 @@ class FeishuChannel(Channel):
                                     files_list.append({"file_key": file_key})
                                     paragraph_text_parts.append("[file]")
                     if paragraph_text_parts:
-                        # Join text segments within a paragraph with spaces to avoid "helloworld"
+                        # 将段落中的文本段与空格相连接， 以避免“ 厚地 ”
                         text_paragraphs.append(" ".join(paragraph_text_parts))
 
-            # Join paragraphs with blank lines to preserve paragraph boundaries
+            # 将段落与空白行合并，以保留段落边界
             text = "\n\n".join(text_paragraphs)
         else:
             text = ""
@@ -2003,29 +2003,29 @@ class FeishuChannel(Channel):
                     logger.warning("[Feishu] main loop not running, cannot bind channel connection")
                 return
 
-            # Only treat known slash commands as commands; absolute paths and
-            # other slash-prefixed text should be handled as normal chat.
-            # Feishu group chats deliver "@bot /goal" with the mention left in the
-            # text (Slack/Discord strip their own bot mention upstream). Skip a
-            # leading mention only for the command path so ordinary chat keeps any
+            # 只将已知的斜线命令作为命令。绝对路径和
+            # 其他斜线前缀文本应当作为普通聊天处理。
+            # Feishu 群聊发送“@bot /goal ”, 文本中则留
+            # 下提及( Slack/ Discord 条条其自己的 bot
+            # 提及上游 )。 跳过只为命令路径的首选项， 普通聊天保留任何
             # @mentions intact for the agent; the stripped form also flows into the
-            # inbound so ChannelManager._handle_command parses the bare command.
+            # 输入此值 ChannelManager。 _ handle_ command 描述赤裸的命令。
             command_text = strip_leading_mentions(text)
             if _is_feishu_command(command_text):
                 parsed.msg_type = InboundMessageType.COMMAND
                 parsed.text = command_text
 
-            # topic_id determines which LangGraph thread the message maps to.
-            # P2P chats: topic_id=None so all messages share one thread (like Telegram DMs).
-            # But check stored mappings first for backward compatibility with pre-upgrade P2P threads.
+            # topic_id 确定信息地图到哪个 LangGraph 会话。
+            # P2P 聊天: topic_id = None 所以所有消息都共享一个会话(像Telegram DMs).
+            # 但检查所储存的映射首先与升级前相容 P2P 会话。
             if self.config.get("channel_store") is None:
                 self._dispatch_inbound(parsed, self._route_without_store(parsed))
                 return
 
-            # Reserve bounded intake *before* routing: a message that may be deferred
-            # while the store is slow holds a real slot of the inbound queue, so the
-            # deferred backlog shares ``inbound_queue_maxsize`` with live messages.
-            # The placeholder only feeds the bus's capacity warning.
+            # 预留有界收录* 在*路由前:当商店慢行时可能推迟的邮件
+            # 会持有入界队列的正位，所以被推迟的积压共享
+            # ``inbound_queue_maxsize`` 与活口消息。
+            # 占位符只提供公交车容量警告。
             placeholder = self._make_inbound(chat_id=chat_id, user_id=sender_id, text=parsed.text, msg_type=parsed.msg_type, thread_ts=msg_id, files=parsed.files)
             reservation = self._reserve_inbound(placeholder)
             if reservation is None:
@@ -2035,7 +2035,7 @@ class FeishuChannel(Channel):
             with self._thread_lock:
                 queue = self._deferred_routing.get(chat_id)
                 if queue is not None:
-                    # Per-chat FIFO: never overtake a deferred predecessor onto another thread.
+                    # 每集 FIFO:从未超过一个被推迟的前集会话。
                     queue.append(attempt)
                     logger.info("[Feishu] queued message %s behind a deferred message for chat %s", msg_id, chat_id)
                     return

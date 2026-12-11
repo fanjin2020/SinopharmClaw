@@ -110,7 +110,7 @@ async def web_search_tool(
     except ValueError:
         return json.dumps({"error": "Webz dates must use YYYY-MM-DD with published_from <= published_to"})
 
-    # Lazy configuration resolution can read files; keep it off the event loop.
+    # 懒人配置分辨率可以读取文件。使其远离事件循环。
     options = await asyncio.to_thread(_options)
     key = options.get("api_key")
     key = key.strip() if isinstance(key, str) else ""

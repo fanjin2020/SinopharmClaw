@@ -13,9 +13,9 @@ import { useI18n } from "@/core/i18n/hooks";
 import { isStaticWebsiteOnly } from "@/core/static-mode";
 
 /**
- * Trash lives at ``/workspace/trash`` — deliberately NOT under
- * ``/workspace/projects/``, where the dynamic ``[id]`` segment would swallow
- * a literal ``trash`` path (spec §9).
+ * 垃圾生活于 ``/workspace/trash`` -
+ * ``/workspace/projects/`` 下刻意地 NOT,其中活性
+ * ``[id]`` 部分会吞入一升 ``trash`` 路径(spect §9).
  */
 export default function TrashPage() {
   const { t } = useI18n();
@@ -24,7 +24,7 @@ export default function TrashPage() {
     document.title = `${t.trash.title} - ${t.pages.appName}`;
   }, [t.trash.title, t.pages.appName]);
 
-  // Static demo mode has no Gateway and hides every project surface.
+  // 静态演示模式有没有网关，并隐藏了每个工程表面。
   if (isStaticWebsiteOnly()) {
     return null;
   }

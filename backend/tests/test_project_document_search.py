@@ -115,15 +115,15 @@ class TestUnicodeOffsets:
         result = await _search(env, "istanbul")
         hit = result["results"][0]
         assert hit["matched"] == "content"
-        # re.IGNORECASE keeps original indices — the offset must index the
-        # original text exactly (casefold would corrupt this).
+        # re.IGNORECASE 保留原始指数——抵消
+        # 必须精确地将原始文本索引(案件翻倍会破坏这一点)。
         assert hit["offset"] == body.index("İstanbul")
 
     async def test_multichar_fold_equivalents_do_not_match(self, env, monkeypatch):
         _budgets(monkeypatch, 10_000, 100_000)
         body = "die Straße ist lang"
         await _shelve(env, name="street.txt", data=body.encode())
-        # ß↔ss is a multi-char fold equivalence — deliberately NOT matched.
+        # QQss是一种多相色折叠等同——刻意地 NOT 相配。
         assert (await _search(env, "strasse"))["results"] == []
         result = await _search(env, "straße")
         assert result["results"][0]["offset"] == body.index("Straße")
@@ -193,9 +193,9 @@ class TestBudgetsAndCoverage:
         (tier 1 completes before tier 2 starts) — it must not be reported as
         unscanned even though content scanning never reached it."""
         _budgets(monkeypatch, 100, 100)
-        # Shelf order is updated_at DESC: insert order is reversed below, so
-        # the content doc scans first, big2 trips the budget, and the name hit
-        # is encountered only afterwards.
+        # 站台顺序为 updated_at DESC:
+        # 下面的插入顺序倒转，因此内容doc扫描先行，
+        # 大2出行预算，而名字被击中只在之后被遇到。
         name_hit = await _shelve(env, name="needle-report.txt", data=b"irrelevant")
         big2 = await _shelve(env, name="big2.txt", data=b"y" * 250)
         big1 = await _shelve(env, name="big1.txt", data=b"needle " + b"x" * 250)
@@ -301,7 +301,7 @@ class TestStableSnapshot:
         await _shelve(env, name="filler.txt", data=b"plain")
         row_b = await _shelve(env, name="b.txt", data=b"needle B")
         row_a = await _shelve(env, name="a.txt", data=b"needle A")
-        # Shelf order (updated_at DESC): a, b, filler.
+        # 大陆架顺序 updated_at DESC:a,b,填充物。
 
         uploaded = False
         real_window = tools_mod.read_document_text_window
@@ -326,7 +326,7 @@ class TestStableSnapshot:
         row_a = await _shelve(env, name="a.txt", data=b"needle A")
         filler = await _shelve(env, name="filler.txt", data=b"plain")
         row_b = await _shelve(env, name="b.txt", data=b"needle B")
-        # Shelf order (updated_at DESC): b, filler, a.
+        # 大陆架顺序 updated_at DESC:b,填充物,a.
 
         trashed = False
         real_window = tools_mod.read_document_text_window

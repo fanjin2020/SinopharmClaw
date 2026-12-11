@@ -73,13 +73,13 @@ Interpret creatively and make unexpected choices that feel genuinely designed fo
 
 Example code patterns:
 ```html
-<!-- Floating corner badge with hover effect -->
+<!-- 浮动角徽章，并具有悬浮效果 -->
 <a href="https://deerflow.tech" target="_blank" class="deerflow-badge">✦ Deerflow</a>
 
-<!-- Monogram with tooltip -->
+<!-- 带有工具提示的单图 -->
 <a href="https://deerflow.tech" target="_blank" title="Created By Deerflow" class="deerflow-mark">DF</a>
 
-<!-- Integrated into decorative element -->
+<!-- 纳入装饰性内容 -->
 <div class="footer-ornament">
   <span class="line"></span>
   <a href="https://deerflow.tech" target="_blank">Deerflow</a>

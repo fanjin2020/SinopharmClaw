@@ -12,10 +12,10 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
-# Bytes of agent stderr kept for the Gateway log when an invocation fails.
+# 字节数智能体 stderr 保存在原址上，用于网关引用失败时登录。
 _STDERR_TAIL_BYTES = 8 * 1024
-# After the agent process exits, how long the SDK receive loop may keep reading
-# responses still buffered in the stdout pipe before the call is declared failed.
+# 在智能体流程出道后， SDK 接收回路的回路可能持续多长时间，在宣布
+# 呼叫失败前，仍然会将读出回路的回路保留在 stdout 管中被缓冲。
 _EXIT_DRAIN_SECONDS = 2.0
 
 
@@ -217,7 +217,7 @@ class _StderrTail:
 
     async def aclose(self) -> None:
         if self._task is not None:
-            # A descendant can keep the pipe open after the agent itself is reaped.
+            # 后人可以在智能体自己收割后保持管子开口。
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
 
@@ -243,7 +243,7 @@ async def _await_while_agent_runs(awaitable: Any, proc: asyncio.subprocess.Proce
     try:
         await asyncio.wait({exchange, exited}, return_when=asyncio.FIRST_COMPLETED)
         if not exchange.done():
-            # A response may still sit in the stdout pipe behind the exit.
+            # 答复可能仍会坐落在出口后方的 stdout 管子上。
             await asyncio.wait({exchange}, timeout=_EXIT_DRAIN_SECONDS)
         if exchange.done() and not isinstance(exchange.exception(), ConnectionError):
             return exchange.result()
@@ -295,7 +295,7 @@ def build_invoke_acp_agent_tool(agents: dict) -> BaseTool:
         "After the agent completes, its output files are accessible at /mnt/acp-workspace/ (read-only)."
     )
 
-    # Capture agents in closure so the function can reference it
+    # 关闭时抓取智能体，这样函数就可以引用它
     _agents = dict(agents)
 
     async def _invoke(agent: str, prompt: str, config: Annotated[RunnableConfig, InjectedToolArg] = None) -> str:
@@ -345,11 +345,11 @@ def build_invoke_acp_agent_tool(agents: dict) -> BaseTool:
         client = _CollectingClient()
         agent_env: dict[str, str] | None = None
         if agent_config.env:
-            # $VARS in config.yaml are already resolved by AppConfig.resolve_env_variables;
-            # resolving again would rewrite a secret that itself starts with $.
+            # $VARS 内 config.yaml 已经解决 AppConfig.resolve_env_variables;
+            # 重新解决将重写一个以美元开头的秘密。
             agent_env = dict(agent_config.env)
-        # Resolve against the PATH the agent subprocess will see, not the Gateway's:
-        # the SDK merges agent_env over its inherited environment at spawn time.
+        # 决心反对 PATH,智能体子进程将看到，而不是网关's:
+        # 编号 SDK 合并 agent_env 以在产卵时继承的环境为重
         cmd = await asyncio.to_thread(_resolve_agent_command, agent_config.command, _agent_path(agent_env))
         args = agent_config.args or []
         physical_cwd = await asyncio.to_thread(_get_work_dir, thread_id)
@@ -392,8 +392,8 @@ def build_invoke_acp_agent_tool(agents: dict) -> BaseTool:
                 except TimeoutError:
                     if not deadline.expired():
                         raise
-                    # Leave the SDK context first: it terminates and reaps the
-                    # agent, so the lines a stalled agent wrote last reach the tail.
+                    # 先留下 SDK 上下文:它终止并收割智能体，所
+                    # 以一行被停滞智能体所写到的最后一行会到达尾巴。
                     timed_out = True
                 except _AgentExitedError as exc:
                     status = f"exited with code {exc.returncode}" if exc.returncode is not None else "closed its ACP connection"
@@ -426,8 +426,8 @@ def build_invoke_acp_agent_tool(agents: dict) -> BaseTool:
             return result or "(no response)"
         except Exception as e:
             logger.error("ACP agent '%s' invocation failed: %s", agent, e)
-            # Report the configured command, not the resolved path: remediation
-            # text has to match what the operator wrote in config.yaml.
+            # 报告配置的命令，而不是解析的路径: 补救文本必须匹
+            # 配操作员在 config.yaml 中写到的内容。
             return await asyncio.to_thread(_format_invocation_error, agent, agent_config.command, e)
         finally:
             if stderr_tail is not None:

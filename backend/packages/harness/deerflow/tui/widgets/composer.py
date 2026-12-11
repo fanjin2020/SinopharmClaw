@@ -50,8 +50,8 @@ class ComposerInput(TextArea):
         column = len(prefix.rsplit("\n", 1)[-1])
         self.move_cursor((row, column))
 
-    # Boundaries are visual rows: TextArea soft-wraps long lines, and its Up/Down
-    # move between wrapped rows of one logical line before leaving it.
+    # 边界是视觉行: TextArea 软-围线长行，
+    # 它上下行在被包住的一通逻辑行之间移动后再离开。
     @property
     def can_move_up(self) -> bool:
         return not self.navigator.is_first_wrapped_line(self.cursor_location)

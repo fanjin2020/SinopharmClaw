@@ -37,12 +37,12 @@ def _anchors() -> dict[Placement, PlacementAnchor]:
     from deerflow.agents.middlewares.terminal_response_middleware import TerminalResponseMiddleware
 
     return {
-        # Outer of the retry loop, so one logical decision stays one event even
-        # when LLMErrorHandlingMiddleware retries underneath.
+        # 重试回回路圈外，所以一个逻辑决定即使
+        # LLMErrorHandlingMiddleware在下方重试时，仍会保留一个事件。
         Placement.MODEL_LOGICAL: outer_of(LLMErrorHandlingMiddleware),
-        # Inner of every lead-agent request transform. Deliberately NOT
-        # innermost(): ClarificationMiddleware sits inner of this point today,
-        # and moving the anchor past it would change what "the final request"
+        # 内在的每个铅剂请求都变了。 故意 NOT 最内在的( ):
+        # ClarificationMiddleware 今
+        # 天坐在这里， 移动锚过去会改变“ 最后的要求” 是什么。
         # means.
         Placement.MODEL_PHYSICAL: PlacementAnchor.of(
             inner_of_last_after(
@@ -54,17 +54,17 @@ def _anchors() -> dict[Placement, PlacementAnchor]:
             innermost(),
         ),
         Placement.TOOL_VISIBLE: outermost(),
-        # As close to the tool callable as the chain allows. Deliberately NOT
-        # inner_of(ToolErrorHandlingMiddleware): later-appended middlewares such
-        # as ClarificationMiddleware also wrap tool calls, so anchoring there
-        # left wrappers inner of "raw" and the placement silently stopped
-        # meaning what it says.
+        # 与可调用的工具相近，如链条允许。 故意地 NOT
+        # inner_of ToolErrorHandlingMiddleware:
+        # 后被修正的中件，如 ClarificationMiddleware
+        # 也用包接工具调用来固定，因此将"
+        # 行"的内在包装放在那里，而放置静静地停止了它所说的意义。
         #
-        # ClarificationMiddleware remains the one carve-out, the same shape as
-        # MODEL_PHYSICAL's above: it must stay last (it short-circuits the tool
-        # loop with Command(goto=END)), and it only ever intercepts
-        # ask_clarification — it does not transform the result of any tool that
-        # actually executes, so TOOL_RAW still sees raw results.
+        # ClarificationMiddleware 仍然是被所隔开的
+        # 一环，形状与上行 MODEL_PHYSICAL 相同:它必须保
+        # 持最后行(它短路与Command(goto= END )),它只
+        # 截取过 ask_clarification ——它不会改变任何
+        # 实际执行的工具的结果，所以 TOOL_RAW 仍然看到原始结果。
         Placement.TOOL_RAW: PlacementAnchor.of(
             outer_of_last(ClarificationMiddleware),
             innermost(),

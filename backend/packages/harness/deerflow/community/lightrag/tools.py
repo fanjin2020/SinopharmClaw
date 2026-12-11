@@ -34,13 +34,13 @@ class _LightRAGRetrievalSettings(BaseModel):
 
     base_url: AnyHttpUrl = Field(default="http://localhost:9621")
     api_key: SecretStr | None = Field(default=None)
-    # LightRAG's QueryRequest also accepts "bypass", which skips the index and
-    # answers straight from the LLM; that would defeat a retrieval tool, so it
-    # is excluded on purpose. "mix" matches the LightRAG API's own default.
+    # LightRAG's QueryRequest 也接受"bypass
+    # ",它跳过索引，直接从 LLM 中解答。这将会击败一个检索工具，因此
+    # 故意排除。 "mix"与LightRAG API 本身的默认相匹配。
     mode: Literal["naive", "local", "global", "hybrid", "mix"] = Field(default="mix")
     timeout: float = Field(default=30, gt=0, le=600)
-    # The server caps both fields at MAX_QUERY_TOP_K = 1000; match that limit
-    # instead of inventing a tighter client-side one.
+    # 服务器将两个字段封顶为 MAX_QUERY_TOP_K =
+    # 1000; 匹配这个限制，而不是发明更紧的客户端侧面的字段。
     top_k: int = Field(default=60, ge=1, le=1000)
     chunk_top_k: int | None = Field(default=None, ge=1, le=1000)
     max_chars_per_chunk: int = Field(default=800, ge=1, le=100_000)
@@ -71,8 +71,8 @@ class _LightRAGRetrievalSettings(BaseModel):
 
 
 def _api_key(settings: _LightRAGRetrievalSettings) -> str | None:
-    # LightRAG may run without authentication, so a missing key stays valid;
-    # blank values are treated as unconfigured rather than rejected.
+    # LightRAG 可能运行时没有认证，所以缺失的密钥仍然有效;
+    # 空白值被视为未配置，而不是拒绝。
     return resolve_api_key(settings.api_key)
 
 
@@ -130,7 +130,7 @@ async def _search(query: str, *, with_sources: bool = False) -> str | tuple[str,
     if not query:
         return "Error: query must not be empty."
 
-    # Config resolution stats and hashes the config files; keep it off the event loop.
+    # 配置分辨率 STATs并散开配置文件。 使其远离事件循环。
     settings, error = await asyncio.to_thread(_settings_or_error)
     if settings is None:
         return error or "Error: Invalid LightRAG settings for knowledge_search; check config.yaml."
@@ -151,8 +151,8 @@ async def _search(query: str, *, with_sources: bool = False) -> str | tuple[str,
             max_chars_per_chunk=settings.max_chars_per_chunk,
             max_total_chars=settings.max_total_chars,
         )
-        # API-key redaction remains mandatory on the success path; chunk and
-        # reference identifiers never enter the formatted text at all.
+        # API - 键编辑在成功路径上仍然强制。
+        # 块和参考标识符完全没有输入格式化文本。
         return redact_secret(formatted, _api_key(settings))
     except Exception as exc:
         return _tool_error(exc, settings)

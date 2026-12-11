@@ -102,7 +102,7 @@ test.describe("Agent chat", () => {
 
     await page.goto("/workspace/agents");
 
-    // The agent card should appear with the agent name
+    // 牌号智能体应同名智能体一同出名
     await expect(page.getByText("test-agent")).toBeVisible({
       timeout: 15_000,
     });
@@ -160,7 +160,7 @@ test.describe("Agent chat", () => {
 
     await page.goto("/workspace/agents/test-agent/chats/new");
 
-    // The prompt input textarea should be visible
+    // 快速输入文本区域应可见
     const textarea = page.getByPlaceholder(/how can i assist you/i);
     await expect(textarea).toBeVisible({ timeout: 15_000 });
     await expect(
@@ -291,8 +291,8 @@ test.describe("Agent chat", () => {
 
     await page.goto("/workspace/agents/test-agent/chats/new");
 
-    // The agent badge should display in the header (scoped to header to avoid
-    // matching the welcome area which also shows the agent name)
+    // 徽章智能体应在头部显示(被瞄准到头部，以
+    // 避免与同样显示智能体名称的欢迎区域相匹配)
     await expect(
       page.locator("header span", { hasText: "test-agent" }),
     ).toBeVisible({ timeout: 15_000 });

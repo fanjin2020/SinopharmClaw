@@ -20,9 +20,9 @@ import {
 import type { EmptyTrashResult, RestoreDocumentResult } from "./types";
 
 /**
- * Invalidate trash and project queries. Restore re-points a document onto a
- * project shelf (and ``merged`` deletes the trash row), so both surfaces
- * change together.
+ * 无效的垃圾和工程查询。 恢复将文档重新指
+ * 向工程的架上( 和 ``merged``
+ * 删除垃圾行), 因此两者都一起显示更改。
  */
 function invalidateTrashCaches(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: TRASH_QUERY_KEY });
@@ -32,9 +32,9 @@ function invalidateTrashCaches(queryClient: QueryClient) {
 export const TRASH_DOCUMENTS_PAGE_SIZE = 100;
 
 /**
- * Infinite trash list. The response envelope carries ``total``, so
- * ``hasNextPage`` is exact; the view flattens pages and offers a Load-more
- * button (same convention as the project shelf).
+ * 无限垃圾列表。 响应信封包含 ``total``, 所以
+ * ``hasNextPage`` 是准确的。 视图会平整页面， 并
+ * 提供一个 load- more 按钮( 和工程架相同的常规)。
  */
 export function useInfiniteTrashDocuments({
   enabled = true,
@@ -57,7 +57,7 @@ export function useInfiniteTrashDocuments({
       const loaded = lastPage.offset + lastPage.documents.length;
       return loaded < lastPage.total ? loaded : undefined;
     },
-    // Static-demo mode has no Gateway; never fire trash requests there.
+    // 静态- demo 模式没有网关。 永远不要点燃垃圾请求。
     enabled: enabled && !isStaticWebsiteOnly(),
   });
 }
@@ -92,7 +92,7 @@ export function useEmptyTrash() {
   return useMutation<EmptyTrashResult, Error, void>({
     mutationFn: () => emptyTrash(),
     onSettled() {
-      // Purging trash rows changes no project shelf; only the trash list.
+      // 清理垃圾行会更改任何工程的架子。 只有垃圾列表。
       void queryClient.invalidateQueries({ queryKey: TRASH_QUERY_KEY });
     },
   });

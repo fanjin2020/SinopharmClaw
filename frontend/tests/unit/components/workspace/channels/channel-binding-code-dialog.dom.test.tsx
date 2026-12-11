@@ -125,7 +125,7 @@ describe("ChannelBindingCodeDialog", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText("Waiting for your message in Slack…")).toBeTruthy();
-    // The server's English sentence is no longer shown.
+    // 服务器的英语句子不再显示。
     expect(screen.queryByText(/DeerFlow Slack bot/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Copy command" }));
@@ -134,7 +134,7 @@ describe("ChannelBindingCodeDialog", () => {
       "/connect abc123",
     );
 
-    // A refreshed provider list re-renders the dialog with the same code.
+    // 刷新提供方列表重交一个代码相同的对话框。
     rerender({ ...provider() });
     expect(screen.getByText("/connect abc123")).toBeTruthy();
     expect(connectChannelProvider).toHaveBeenCalledExactlyOnceWith("slack");

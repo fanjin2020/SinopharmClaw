@@ -229,7 +229,7 @@ def test_render_prefers_task_title_over_id():
     assert "“Daily digest”" in text
     assert "task-1" not in text
     assert not any(line.startswith("Task:") for line in text.splitlines())
-    # Without a title the notice says so instead of printing the id.
+    # 没有标题，通知是这么说的，而不是打印身份证。
     untitled = render_notification_text(_delivery_row())
     assert "Untitled task" in untitled
     assert "task-1" not in untitled
@@ -265,7 +265,7 @@ def test_render_truncates_unbounded_error_text():
 @pytest.mark.parametrize("prefix", ["sk-", "sk-proj-", "sk-svcacct-", "sk-admin-", "sk-ant-api03-"])
 @pytest.mark.asyncio
 async def test_delivery_scrubs_sk_bearer_tokens(prefix):
-    # Synthetic credentials, with no secret assignment to provide a fallback.
+    # 合成凭据，没有秘密任务提供a 回退。
     secret = prefix + "A1b2_C3d4-E5f6_G7h8-I9j0" * 3
     summary = f"Authorization: Bearer {secret}; Repeated: {secret}"
     safe_summary = "Authorization: Bearer [redacted]; Repeated: [redacted]"
@@ -312,8 +312,8 @@ async def test_run_once_marks_failed_when_channel_is_not_running():
     delivery_id, error, count_attempt = repo.failed[0]
     assert delivery_id == "delivery-1"
     assert "wecom" in error
-    # A channel that is simply not running must not burn the retry budget:
-    # the row comes back on a flat long backoff until the channel returns.
+    # 无法运行的频道不能烧掉重试预算 :
+    # 排队在平地的长后退，直到频道恢复。
     assert count_attempt is False
 
 
@@ -366,9 +366,9 @@ async def test_run_once_sends_when_target_is_still_connected():
 
 @pytest.mark.asyncio
 async def test_run_once_drops_delivery_whose_target_was_disconnected():
-    # The owner unbound the identity after the row was enqueued (the row can
-    # wait up to a day in parking). The push must not go out, and there is
-    # nothing to wait for: the row is finalized, not parked or retried.
+    # 排行后车主不绑取身份(排行可等
+    # 一天停车),推出不得出行，再无所
+    # 等待:排行已定，不停车或重试。
     repo = FakeDeliveryRepo([_delivery_row()])
     channel = FakeChannel()
     worker = _make_worker(repo, channel, resolve_connections=lambda owner: [_connection(status="revoked")])
@@ -382,10 +382,10 @@ async def test_run_once_drops_delivery_whose_target_was_disconnected():
 
 @pytest.mark.asyncio
 async def test_run_once_ignores_another_owners_binding_of_the_same_target():
-    # The resolver is called with the row's own owner, and a returned row that
-    # names a different owner is skipped too, so a resolver that is not
-    # owner-scoped still cannot make another user's connected binding of the
-    # same external account count for this delivery.
+    # 解析器与行的自有者一起调用，一个名为不
+    # 同所有者名字的回行也被跳过，因此一个没
+    # 有自有范围解析器仍然不能让另一个用户连接
+    # 到同一个外部账户的绑定来计算这个送出。
     repo = FakeDeliveryRepo([_delivery_row()])
     channel = FakeChannel()
     calls = []
@@ -406,8 +406,8 @@ async def test_run_once_ignores_another_owners_binding_of_the_same_target():
 
 @pytest.mark.asyncio
 async def test_run_once_parks_when_connection_lookup_returns_an_unexpected_shape():
-    # A dict or a str is iterable and would "find" nothing; that is a lookup
-    # problem to park on, not proof that the binding is gone.
+    # 命令或命令是可执行的，而且不会“发现”任何东西。
+    # 这是停车的望去问题，而不是证明约束物已经消失。
     repo = FakeDeliveryRepo([_delivery_row()])
     channel = FakeChannel()
     worker = _make_worker(repo, channel, resolve_connections=lambda owner: {"items": [_connection()]})
@@ -423,9 +423,9 @@ async def test_run_once_parks_when_connection_lookup_returns_an_unexpected_shape
 
 @pytest.mark.asyncio
 async def test_run_once_drops_a_disconnected_target_even_while_the_channel_is_down():
-    # Disconnecting a provider revokes its connections and stops its channel
-    # together. The binding check runs first, so the row is finalized instead
-    # of parking for a day behind the channel-down branch.
+    # 断开 a提供方取消连接并一起停止频道。
+    # 绑定检查先行， 因此该行将最终
+    # 确定， 而不是停放在频道下行后一天。
     repo = FakeDeliveryRepo([_delivery_row()])
     worker = _make_worker(repo, FakeChannel(running=False), resolve_connections=lambda owner: [_connection(status="revoked")])
 
@@ -433,12 +433,12 @@ async def test_run_once_drops_a_disconnected_target_even_while_the_channel_is_do
 
     assert repo.sent == []
     assert len(repo.terminal_failures) == 1
-    assert all(count_attempt is True for _, _, count_attempt in repo.failed)  # no park entry was written
+    assert all(count_attempt is True for _, _, count_attempt in repo.failed)  # 没有写公园条目
 
 
 @pytest.mark.asyncio
 async def test_run_once_parks_when_connection_lookup_fails():
-    # A store error must neither drop the row nor send against unknown intent.
+    # 存储错误既不能丢出行， 也不能针对未知的意向发送。
     repo = FakeDeliveryRepo([_delivery_row()])
     channel = FakeChannel()
 
@@ -460,7 +460,7 @@ async def test_run_once_parks_when_connection_lookup_fails():
 
 @pytest.mark.asyncio
 async def test_run_once_checks_the_connection_before_resolving_the_summary():
-    # The run content must not be read for a push that will not be sent.
+    # 运行内容不得被读取为不会发送的推力。
     repo = FakeDeliveryRepo([_delivery_row()])
     channel = FakeChannel()
     summary_calls = []
@@ -488,7 +488,7 @@ async def test_run_once_marks_failed_when_send_raises():
     delivery_id, error, count_attempt = repo.failed[0]
     assert delivery_id == "delivery-1"
     assert "platform rejected" in error
-    # A real send error does count against the retry budget.
+    # 真正的发送错误与重试预算算上。
     assert count_attempt is True
 
 
@@ -525,9 +525,9 @@ async def test_run_once_without_due_rows_is_noop():
 
 
 # ---------------------------------------------------------------------------
-# Crash recovery (review follow-up): a row exploding mid-delivery must not
-# strand the rest of the batch in "sending", and rows orphaned between claim
-# and the final status write come back through the stale reset.
+# 崩溃恢复(审查后续):一行爆炸的中途交付
+# 不得将其余批次"抛出",在索赔和最后状态
+# 书之间失去的一行通过被打乱的重置而回来。
 # ---------------------------------------------------------------------------
 
 
@@ -572,8 +572,8 @@ async def test_run_once_isolates_crashes_so_rest_of_batch_still_delivers():
 
     await worker.run_once(now=datetime.now(UTC))
 
-    # Row one is left for the stale reset to recover; row two must not be
-    # sacrificed with it.
+    # 所剩一行为"被"的"重置取回。
+    # 所出二行不得以"为"而取出".
     assert repo.sent == ["delivery-2"]
     assert repo.failed == []
 
@@ -585,20 +585,20 @@ async def test_start_stop_lifecycle():
 
     await worker.start()
     await worker.stop()
-    # Idempotent stop mirrors the scheduler service contract.
+    # 幂等停止倒影服务合同调度器。
     await worker.stop()
 
 
 # ---------------------------------------------------------------------------
-# Result summary enrichment (issue #4254): completed runs carry the agent's
-# final answer into the IM push; failed runs keep the error-only skeleton.
+# 结果即兴浓缩(问题#4254:完成的跑道将智能体的最
+# 后答案带入 IM 推。失败的跑道保留了只出错的骨架。
 # ---------------------------------------------------------------------------
 
 
 def test_render_includes_result_summary_for_completed_runs():
     text = render_notification_text(_delivery_row(payload={"run_status": "success", "error": None, "task_id": "task-1", "result_summary": "The answer is 42\nand a second line"}))
 
-    # The tasks page's run summary: the reply's first line only.
+    # 任务页运行摘要:仅回复一行。
     assert "Result: The answer is 42" in text.splitlines()
     assert "second line" not in text
 
@@ -606,7 +606,7 @@ def test_render_includes_result_summary_for_completed_runs():
 def test_render_truncates_long_result_summary():
     text = render_notification_text(_delivery_row(payload={"run_status": "success", "error": None, "task_id": "task-1", "result_summary": "x" * 5000}))
 
-    # Bounded like the tasks page: at most 160 chars, ending in an ellipsis.
+    # 被捆绑到像任务页:最多160个字符，以椭圆为结尾。
     result_line = next(line for line in text.splitlines() if line.startswith("Result: "))
     assert len(result_line) == len("Result: ") + 160
     assert result_line.endswith("\u2026")
@@ -641,7 +641,7 @@ async def test_delivery_enriches_completed_run_with_summary():
     assert seen == [("run-1", "user-1")]
     assert repo.sent == ["delivery-1"]
     assert "The answer is 42" in channel.sent[0][1]
-    # The claimed outbox row itself must not be mutated in place.
+    # 不得将声称的排出物本身加以变异。
     assert "result_summary" not in row["payload"]
 
 
@@ -691,7 +691,7 @@ async def test_delivery_falls_back_to_skeleton_when_resolver_raises():
 
     await worker.run_once(now=datetime.now(UTC))
 
-    # A summary lookup failure must never block the notification itself.
+    # 简要的检查失败绝不能阻止通知本身。
     assert repo.sent == ["delivery-1"]
     assert repo.failed == []
     assert "Finished a run." in channel.sent[0][1]
@@ -714,8 +714,8 @@ async def test_delivery_sends_skeleton_when_summary_is_missing():
 
 @pytest.mark.asyncio
 async def test_legacy_row_for_unsupported_provider_fails_terminally_without_send():
-    # Rows queued before only push-capable providers got rows: they can never
-    # be sent, so they end at once instead of using up five retries.
+    # 在只可推力提供方之前排队的行有行:它们永远无法
+    # 被发送，所以它们一次结束，而不是用上5个回转。
     repo = FakeDeliveryRepo([_delivery_row(provider="slack", target="U123")])
     channel = FakeChannel()
     resolved_channels, checked_connections = [], []
@@ -827,7 +827,7 @@ async def test_worker_uses_default_locale_for_rows_without_locale():
     texts = [text for _target, text in channel.sent]
     assert texts[0].splitlines()[1:] == ["一次运行出错了。", "在 DeerFlow 的定时任务页查看详情。"]
     assert texts[1] == texts[0].replace("Untitled task", "未命名任务")
-    # The owner's own UI language wins over the configured default.
+    # 拥有者自己的 UI 语言胜过所配置的默认。
     assert texts[2].splitlines()[1] == "A run failed."
 
 
@@ -882,8 +882,8 @@ async def test_wecom_send_notification_raises_when_not_connected():
 
 @pytest.mark.asyncio
 async def test_wecom_send_notification_parks_when_the_sdk_socket_is_closed():
-    # The real SDK client raises a plain RuntimeError when its socket is not open,
-    # which would count against the retry budget instead of parking the row.
+    # 真正的 SDK 客户端在套接字未打开时会提起平地
+    # RuntimeError,这与重新尝试预算而不是停放行算上。
     aibot = pytest.importorskip("aibot")
     ws_client = aibot.WSClient(aibot.WSClientOptions(bot_id="bot", secret="secret"))
     assert ws_client.is_connected is False
@@ -902,7 +902,7 @@ async def test_wecom_send_notification_wraps_transport_errors_as_unavailable():
             raise ConnectionError("websocket closed")
 
     channel = _wecom_channel(BrokenWsClient())
-    channel._ws_transport_up = False  # single probe; no retry/sleep storm
+    channel._ws_transport_up = False  # 单人探测器。 无重试/ 睡眠风暴
 
     with pytest.raises(ChannelUnavailable, match="transport unavailable"):
         await channel.send_notification(target="GaoZhiChao", text_markdown="**done**")
@@ -912,10 +912,10 @@ async def test_wecom_send_notification_wraps_transport_errors_as_unavailable():
 
 @pytest.mark.asyncio
 async def test_wecom_send_notification_parks_on_the_sdk_runtime_error():
-    # The SDK's send path raises plain RuntimeError for a closed socket, a
-    # connection dropped with replies pending and a full reply queue; none is
-    # a ConnectionError/OSError. With is_connected still (stale) True this used
-    # to escape the ChannelUnavailable wrapping and count against the budget.
+    # SDK 的发送路径为闭塞而提高了平地 RuntimeError,连接与
+    # 待答复和完整答复排队。没有一条是 ConnectionError
+    # /OSError。 这条路径是 is_connected 仍然(被) True
+    # 用来躲避 ChannelUnavailable 的包接和盘算预算。
     class StaleSocketWsClient:
         is_connected = True
 
@@ -928,7 +928,7 @@ async def test_wecom_send_notification_parks_on_the_sdk_runtime_error():
 
     ws_client = StaleSocketWsClient()
     channel = _wecom_channel(ws_client)
-    channel._ws_transport_up = False  # single probe; no retry/sleep storm
+    channel._ws_transport_up = False  # 单人探测器。 无重试/ 睡眠风暴
 
     with pytest.raises(ChannelUnavailable, match="transport unavailable"):
         await channel.send_notification(target="GaoZhiChao", text_markdown="**done**")
@@ -939,9 +939,9 @@ async def test_wecom_send_notification_parks_on_the_sdk_runtime_error():
 
 @pytest.mark.asyncio
 async def test_wecom_send_notification_counts_the_sdk_ack_rejection():
-    # The SDK never returns a non-zero errcode ACK as a dict: _handle_reply_ack
-    # turns it into RuntimeError("Reply ack error: ...") from send_message. The
-    # socket is fine, so this must count against the budget, not park.
+    # 电话 SDK 永远不返回非零错误代码 ACK 作为命令:_handle_reply_ack
+    # 将其转换为 RuntimeError("回击错误:...
+    # ")来自 send_message插座很好，所以这必须算预算，而不是停车。
     class RejectingWsClient:
         is_connected = True
 
@@ -949,20 +949,20 @@ async def test_wecom_send_notification_counts_the_sdk_ack_rejection():
             raise RuntimeError("Reply ack error: errcode=60111, errmsg=invalid userid")
 
     channel = _wecom_channel(RejectingWsClient())
-    channel._ws_transport_up = False  # single probe; no retry/sleep storm
+    channel._ws_transport_up = False  # 单人探测器。 无重试/ 睡眠风暴
 
     with pytest.raises(RuntimeError, match="errcode=60111"):
         await channel.send_notification(target="GaoZhiChao", text_markdown="**done**")
 
-    # The ACK came back on this socket, so the transport is known to be up.
+    # ACK 号机又回到了这个套接字上，所以已知运输机已经起动。
     assert channel._ws_transport_up is True
 
 
 @pytest.mark.asyncio
 async def test_wecom_send_notification_rejection_prefix_survives_the_retry_branch(monkeypatch):
-    # With the transport believed up, the send runs under _send_with_retry; the
-    # prefix check relies on the helper re-raising the SDK's own exception
-    # object rather than wrapping it.
+    # 随着运输的被相信，发送运行在
+    # _send_with_retry 下。前缀检查依赖于帮助者
+    # 重新提升 SDK 自己的例外对象而不是包接。
     import app.channels.base as base_module
 
     async def no_sleep(_delay):
@@ -1004,7 +1004,7 @@ async def test_wecom_send_notification_parks_on_the_socket_layer_close_exception
             raise websockets_exceptions.ConnectionClosedError(close, None)
 
     channel = _wecom_channel(ClosingWsClient())
-    channel._ws_transport_up = False  # single probe; no retry/sleep storm
+    channel._ws_transport_up = False  # 单人探测器。 无重试/ 睡眠风暴
 
     with pytest.raises(ChannelUnavailable, match="transport unavailable"):
         await channel.send_notification(target="GaoZhiChao", text_markdown="**done**")
@@ -1026,8 +1026,8 @@ async def test_wecom_send_notification_propagates_deterministic_errors():
 
 @pytest.mark.asyncio
 async def test_binding_check_reads_the_real_connection_repository_shape(tmp_path):
-    # The worker matches on the dict keys the real repository emits; a key
-    # rename there would otherwise fail every delivery silently.
+    # 工人在命令上匹配真正的寄存器发出。
+    # 否则，将默默地使每一次发送都失败。
     from deerflow.persistence.channel_connections import ChannelConnectionRepository
     from deerflow.persistence.engine import close_engine, get_session_factory, init_engine
 
@@ -1039,7 +1039,7 @@ async def test_binding_check_reads_the_real_connection_repository_shape(tmp_path
         worker = _make_worker(repo, FakeChannel(), resolve_connections=conn_repo.list_connections)
 
         assert await worker._target_still_connected(_delivery_row()) is True
-        # Another owner's row never counts for this delivery.
+        # 另一行的老板从来不会考虑这个货
         assert await worker._target_still_connected({**_delivery_row(), "owner_user_id": "user-2"}) is False
 
         assert await conn_repo.disconnect_connection(connection_id=bound["id"], owner_user_id="user-1") is True
@@ -1059,11 +1059,11 @@ async def test_worker_leaves_rows_of_providers_another_instance_leads():
     await worker.run_once(now=datetime.now(UTC))
     assert repo.exclusions == [frozenset({"feishu"})]
     assert repo.sent == ["d-wecom"]
-    assert [row["id"] for row in repo.rows] == ["d-feishu"]  # left pending, not parked
+    assert [row["id"] for row in repo.rows] == ["d-feishu"]  # 留待处理， 不停
 
     led_elsewhere["value"] = frozenset()
     await worker.run_once(now=datetime.now(UTC))
-    assert repo.exclusions[-1] is None  # no restriction: the plain claim
+    assert repo.exclusions[-1] is None  # 无限制:普通索赔
     assert repo.rows == []
 
 
@@ -1134,8 +1134,8 @@ async def test_wecom_group_notification_for_owner_and_multi_group_binding_isolat
         priv_id = by_workspace["bot-1"]["id"]
         assert len({g1_id, g2_id, priv_id}) == 3
 
-        # A group-specific binding resolves only that group; a private binding
-        # must not authorize an unrelated, unbound group.
+        # 特定团体的约束只解决该团体的问题。私人
+        # 约束不得授权一个无关的，无约束的团体。
         bound_group_inbound = channel._make_inbound(
             chat_id="wr_group_1",
             user_id="GaoZhiChao",
@@ -1171,7 +1171,7 @@ async def test_wecom_group_notification_for_owner_and_multi_group_binding_isolat
             ("wr_group_2", {"msgtype": "markdown", "markdown": {"content": "**group 2 notice**"}}),
         ]
 
-        # Private binding ID or foreign owner must not be accepted as a group target.
+        # 私人约束 ID 或外国所有者不得被接受为集体目标。
         with pytest.raises(RuntimeError, match="group notification destination"):
             await channel.send_group_notification_for_owner(
                 owner_user_id="user-1",

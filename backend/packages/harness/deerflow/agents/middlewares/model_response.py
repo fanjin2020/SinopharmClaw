@@ -36,9 +36,9 @@ def has_visible_content(message: AIMessage) -> bool:
     for block in content:
         if isinstance(block, str) and block.strip():
             return True
-        # Probe by equality, not set membership: `type: []` / `type: {}` are
-        # legal JSON from a provider, and hashing an unhashable value would
-        # raise TypeError out of the middleware chain instead of skipping.
+        # 平等检验，不设定成员: `type: []` /
+        # `type: {}` 从a提供方中合法 JSON,并挥霍出不可刷
+        # 卡值会提高 TypeError 出中枢软件链而不会跳出。
         if not isinstance(block, dict) or block.get("type") not in ("text", "output_text"):
             continue
         text = block.get("text")

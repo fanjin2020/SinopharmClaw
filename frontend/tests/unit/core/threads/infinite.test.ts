@@ -18,12 +18,12 @@ import {
 } from "@/core/threads/hooks";
 import type { AgentThread } from "@/core/threads/types";
 
-// Issue #3482: the sidebar and /workspace/chats list used to be capped at
-// 50 threads because `useThreads()` exits as soon as `threads.length >=
+// 问题#3482:侧栏和 /workspace/chats 列表曾经被封为50 会话，因
+// 为 `useThreads()` 出站时间一到 ' threads.length QQ
 // params.limit`.  These pure helpers back the `useInfiniteThreads()`
-// pagination logic and the mirrored cache writes that keep rename / delete
+// 页形逻辑和镜像缓存写出保留重命名/ 删除
 // / stream-finish in sync with both the legacy array cache and the new
-// infinite cache.
+// 无限缓存。
 
 function makeThread(
   id: string,
@@ -264,8 +264,8 @@ describe("filterInfiniteThreadsCache", () => {
       pageParams: [0, 53],
     };
 
-    // The deleted thread also leaves the server list, so the next server
-    // offset moves back by one; the hidden sidecar rows still count.
+    // 删除的会话也留下了服务器列表，所以下个服务
+    // 器相抵消后移动回一。隐藏的侧车服务行仍然数。
     const filtered = filterInfiniteThreadsCache(
       data,
       (t) => t.thread_id !== "t-0",
@@ -310,9 +310,9 @@ describe("upsertThreadInInfiniteCache", () => {
   test("merges into the existing entry instead of duplicating it", () => {
     const existing = makeThread("a", "Old title");
     const client = seedClient(makeInfiniteData([[existing, makeThread("b")]]));
-    // Simulate an onCreated upsert that races with a thread already in cache:
-    // the cache copy should win for title/metadata (it represents later state),
-    // but no duplicate row should appear.
+    // 模拟一个 onCreated, 以已缓存中的会话进行比赛:
+    // 缓存副本应该为标题/元数据赢得(它
+    // 代表后期状态),但不应出现重复行。
     upsertThreadInInfiniteCache(client, {
       ...makeThread("a", "New title"),
       status: "busy",

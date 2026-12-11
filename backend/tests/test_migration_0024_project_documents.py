@@ -42,14 +42,14 @@ COLUMNS = {
     "trash_origin",
     "created_at",
     "updated_at",
-    # Added by 0037_project_document_summaries: the empty-DB bootstrap path
-    # creates the table from the ORM model, so the column is present here.
+    # 由0037_project_document_摘要所添加:空-
+    # DB 靴子夹路径从 ORM 模型中创建出表格，所以列在这里。
     "summary",
 }
 
-#: The shape produced by the 0024 revision's own ``create_table`` — without
-#: the later 0037 column. Bootstrap (create_all from ORM) carries ``summary``;
-#: a downgrade-and-re-upgrade to 0024 does not.
+#:由0024号修正版自发 ``create_table`` 所出出出外形——不含:后期的0037列。 Bootstrap create_all from
+#ORM 载行 ``summary``;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+#:降级后再升至0024级并不如此。
 COLUMNS_AT_0024 = COLUMNS - {"summary"}
 
 
@@ -94,7 +94,7 @@ async def test_0024_downgrade_drops_table_and_reupgrade_recreates(tmp_path):
         exists, _, _ = await _inspect(engine)
         assert not exists
 
-        # Downgrade is guarded and idempotent: repeating it is a no-op.
+        # 下级是看守和幂等:重复它是一个不开放。
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)
 
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
@@ -111,8 +111,8 @@ async def test_0024_upgrade_is_guarded_against_an_existing_table(tmp_path):
     engine = await _engine(tmp_path)
     try:
         cfg = _get_alembic_config(engine)
-        # Simulate a database that already carries the table (create_all
-        # bootstrap path): upgrading again must not fail.
+        # 模拟一个已经带了表格的数据库 create_all
+        # 的靴子夹路径: 升级不能再次失败。
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         exists, columns, _ = await _inspect(engine)
         assert exists and columns == COLUMNS

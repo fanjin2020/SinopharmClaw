@@ -8,7 +8,7 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, 
 
 
 def native_id(value: object) -> str:
-    # WeKnora uses UUID-like IDs. Reject path syntax before constructing URLs.
+    # WeKnora 使用 UUID - 类似ID. 在构建 URL 之前拒绝路径语法。
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", value):
         raise ValueError("Invalid WeKnora resource ID")
     return value

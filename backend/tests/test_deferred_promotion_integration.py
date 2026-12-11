@@ -68,12 +68,12 @@ def test_tool_search_promotes_into_next_turn():
     result = asyncio.run(graph.ainvoke({"messages": [HumanMessage(content="use the deferred calculator", id="user-1")]}))
 
     assert len(bound) >= 2, f"expected >=2 model binds, got {bound}"
-    # Turn 1: both deferred MCP tools hidden.
+    # 转一:两个被推迟 MCP 的工具都隐藏了。
     assert "mcp_calc" not in bound[0] and "mcp_other" not in bound[0]
-    # Turn 2: the searched tool is promoted (visible); the un-searched one stays hidden.
+    # 转二:被搜索的工具被推广(可被识别);被搜索到的未被隐藏。
     assert "mcp_calc" in bound[1]
     assert "mcp_other" not in bound[1]
-    # Promotion recorded in graph state, scoped by catalog and user turn.
+    # 推广记录为图态，范围由目录和用户转接。
     assert result["promoted"] == {
         "catalog_hash": setup.catalog_hash,
         "names": ["mcp_calc"],

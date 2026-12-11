@@ -89,7 +89,7 @@ def isolated_worker_env(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Unit tests of the gate function itself
+# 门功能本身的单元测试
 # ---------------------------------------------------------------------------
 
 
@@ -109,7 +109,7 @@ def test_gate_noop_for_single_worker(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Uvicorn's WEB_CONCURRENCY fallback also starts several worker processes
+# 乌维克纳的 WEB_CONCURRENCY 回退也开始几个工人流程
 # ---------------------------------------------------------------------------
 
 
@@ -417,7 +417,7 @@ def test_gate_error_message_lists_both_remediations(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Heartbeat enforcement: multi-worker requires heartbeat_enabled=true
+# 心地执行:多工人需要 heartbeat_enabled = true
 # ---------------------------------------------------------------------------
 
 
@@ -453,7 +453,7 @@ def test_gate_heartbeat_check_not_triggered_for_sqlite(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Integration: the gate is wired into langgraph_runtime before init_engine
+# 整合:大门被接通 langgraph_runtime,之前是 init_engine
 # ---------------------------------------------------------------------------
 
 
@@ -492,7 +492,7 @@ async def test_langgraph_runtime_invokes_gate_before_persistence_setup(monkeypat
 
 
 # ---------------------------------------------------------------------------
-# Cross-process stream bridge: multi-worker now needs it too
+# 跨流程的溪道桥:多工人现在也需要它
 # ---------------------------------------------------------------------------
 
 
@@ -518,7 +518,7 @@ def test_multi_worker_rejects_explicit_memory_sandbox_ownership(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Explicit multi-instance declaration: Kubernetes replicas run one worker per Pod
+# 明确多事件申报: Kubernetes 复制品每波德操作一名工人
 # ---------------------------------------------------------------------------
 
 
@@ -665,13 +665,13 @@ def test_offered_env_rollback_clears_the_gate(monkeypatch):
     with pytest.raises(SystemExit):
         _enforce_postgres_for_multi_worker(sqlite)
 
-    # Resetting only the worker count is the half-step the message must not suggest.
+    # 重置只有工人的计数是信息不能暗示的半步。
     monkeypatch.setenv("GATEWAY_WORKERS", "1")
     with pytest.raises(SystemExit) as exc_info:
         _enforce_postgres_for_multi_worker(sqlite)
     assert f"{MULTI_INSTANCE_ENV_VAR}=1" in str(exc_info.value)
 
-    # The full rollback the message offered clears the gate.
+    # 信息完全倒转提供了清出大门。
     monkeypatch.delenv(MULTI_INSTANCE_ENV_VAR)
     _enforce_postgres_for_multi_worker(sqlite)
 
@@ -713,7 +713,7 @@ def test_deployment_declaration_helpers(monkeypatch):
     assert (by_config.source, by_config.knob, by_config.rollback) == ("config", "deployment.multi_instance=true", "set deployment.multi_instance=false")
     assert str(by_config) == by_config.knob
 
-    # The environment wins over config.yaml and keeps the operator's spelling.
+    # 环境取胜 config.yaml 并保持接线员的拼写。
     monkeypatch.setenv(MULTI_INSTANCE_ENV_VAR, "replicas")
     by_env = multi_instance_declaration(SimpleNamespace(deployment=DeploymentConfig(multi_instance=True)))
     assert by_env is not None
@@ -721,7 +721,7 @@ def test_deployment_declaration_helpers(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Login throttle storage warning (auth.local.throttle_storage)
+# 登录限流存储警告 auth.local.throttle_storage.
 # ---------------------------------------------------------------------------
 
 
@@ -743,7 +743,7 @@ def test_login_throttle_warning_fires_for_a_declared_multi_instance_deployment_o
     messages = _throttle_warnings(caplog)
     assert messages and "deployment.multi_instance=true" in messages[0]
     assert "max_login_attempts" in messages[0]
-    # The selector is a StrEnum; the warning must render its value, not "LoginThrottleStorage.MEMORY".
+    # 选择者是a StrEnum;警告必须使其价值达到，而不是 " LoginThrottleStorage. MEMORY ) "。
     assert "auth.local.throttle_storage=memory:" in messages[0]
     assert "LoginThrottleStorage" not in messages[0]
 
@@ -775,8 +775,8 @@ def test_login_throttle_gate_tolerates_a_config_without_an_auth_section(caplog):
     assert _throttle_warnings(caplog) == []
 
 
-# DeerMem retrieval index: a declared multi-instance deployment must keep the
-# derived SQLite index off the shared memory volume.
+# DeerMem 检索指数:申报的多层部署必须使
+# 出自 SQLite 指数与共享记忆卷相去开来。
 # ---------------------------------------------------------------------------
 
 
@@ -860,7 +860,7 @@ def test_retrieval_index_warning_only_covers_the_bundled_fts5_index(caplog, memo
 
 
 # ---------------------------------------------------------------------------
-# At-rest credentials key (DEER_FLOW_CREDENTIALS_KEY)
+# 恢复凭据键 DEER_FLOW_CREDENTIALS_KEY
 # ---------------------------------------------------------------------------
 
 _VALID_KEY = "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
@@ -983,7 +983,7 @@ async def test_langgraph_runtime_enforces_the_credentials_key_before_persistence
 
 
 # ---------------------------------------------------------------------------
-# IM channel leader lease clause (channels.leader_lease)
+# IM 频道领跑者租赁条款 channels.leader_lease.
 # ---------------------------------------------------------------------------
 
 
@@ -1012,7 +1012,7 @@ def test_multi_worker_rejects_disabled_leader_lease_with_an_enabled_channel(monk
     msg = str(exc_info.value)
     assert "GATEWAY_WORKERS=2" in msg
     assert "channels.leader_lease.enabled=false" in msg
-    assert "discord, telegram" in msg  # sorted, only the enabled ones
+    assert "discord, telegram" in msg  # 排序， 只有启用的
     assert "slack" not in msg
     assert "409" in msg
     assert "set GATEWAY_WORKERS=1" in msg
@@ -1099,9 +1099,9 @@ def test_single_instance_explicit_leader_lease_runs_on_a_sql_database(backend):
 @pytest.mark.parametrize(
     ("leader_lease", "channels"),
     [
-        ({"enabled": "auto"}, {"telegram": {"enabled": True}}),  # auto stays off on a single instance
-        ({"enabled": True}, {"telegram": {"enabled": False}}),  # nothing for the lease to arbitrate
-        ({"enabled": True}, {"github": {"enabled": True}}),  # webhooks are never arbitrated
+        ({"enabled": "auto"}, {"telegram": {"enabled": True}}),  # 自动在单个实例中保持关闭
+        ({"enabled": True}, {"telegram": {"enabled": False}}),  # 租赁仲裁没有
+        ({"enabled": True}, {"github": {"enabled": True}}),  # Webhook 从未被仲裁
     ],
 )
 def test_single_instance_memory_database_passes_when_the_lease_has_nothing_to_hold(leader_lease, channels):

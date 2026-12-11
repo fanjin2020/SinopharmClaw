@@ -122,7 +122,7 @@ def test_real_host_prunes_before_summary_and_checkpoints_same_message_ids(jev, m
     state = graph.get_state(config).values
     assert state["messages"][2] == sent
     assert state[jev.STATE_KEY] == {"remaining": 3}
-    # Persisted cooldown is local to the thread, not to the cached agent instance.
+    # 冷却器是局部的会话，而不是缓存的智能体。
     graph.invoke({"messages": [HumanMessage(content="continue", id="followup")]}, config)
     assert graph.get_state(config).values[jev.STATE_KEY] == {"remaining": 2}
     assert len(requests) == 1
@@ -261,7 +261,7 @@ def test_cooldown_survives_failure_and_reconstruction(jev, monkeypatch):
     requests = transport(monkeypatch, error=httpx.ConnectError("offline"))
     state = {"messages": history()}
     for expected in (3, 2, 1, 0, 3):
-        # Equivalent to reconstructing from the saved checkpoint on each run.
+        # 等同从所救检查点起于每跑。
         state.update(jev.JevCompaction(options(jev)).before_model(state, None))
         assert state[jev.STATE_KEY]["remaining"] == expected
     assert len(requests) == 2

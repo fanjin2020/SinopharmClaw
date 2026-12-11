@@ -74,7 +74,7 @@ class TestResolveOutputsConfinedPath:
         assert resolved == target.resolve()
 
     def test_does_not_require_the_file_to_exist(self, thread_dirs) -> None:
-        # Existence is the caller's decision (the editor 404s, channels warn).
+        # 存在是打电话者的决定(编辑404s,频道警告).
         outputs, _ = thread_dirs
 
         resolved = resolve_outputs_confined_path(THREAD_ID, "/mnt/user-data/outputs/missing.txt", user_id=USER_ID)
@@ -102,8 +102,8 @@ class TestResolveOutputsConfinedPath:
         assert exc_info.value.status_code == 400
 
     def test_symlink_escaping_user_data_is_a_traversal(self, thread_dirs, tmp_path) -> None:
-        # Above ``user-data/`` the underlying resolver already refuses; that 403
-        # must not be downgraded by the outputs check layered on top.
+        # 上面 ``user-data/`` 的下限解析
+        # 器已经拒绝;403不能被上方的输出检查分层降级。
         outputs, _ = thread_dirs
         outside = tmp_path / "outside.txt"
         outside.write_text("outside", encoding="utf-8")
@@ -115,9 +115,9 @@ class TestResolveOutputsConfinedPath:
         assert exc_info.value.status_code == 403
 
     def test_symlinked_outputs_root_outside_user_data_is_a_traversal(self, thread_dirs, tmp_path) -> None:
-        # An outputs root re-pointed outside ``user-data/`` is refused by the
-        # underlying resolver (matching ``artifact_archive``), not accepted
-        # because both sides happen to resolve consistently.
+        # 外部重新指定的输出根 ``user-data/`` 被基
+        # 础解析器拒绝(匹配 ``artifact_archive``
+        # ),因为双方恰好都一致地解决了，所以没有被接受。
         outputs, _ = thread_dirs
         real_outputs = tmp_path / "real-outputs"
         real_outputs.mkdir()

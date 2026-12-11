@@ -35,8 +35,8 @@ def test_cache_signature_identifies_the_parsed_revision(tmp_path: Path, monkeypa
             nonlocal edited
             if not edited:
                 edited = True
-                # Real I/O at the parser boundary: legacy json.load reads the
-                # replacement; a parser handed already-read bytes retains alpha.
+                # 解析器边界上的真实 I/O: 遗留 json.load
+                # 读取替换。 一个解析器已读取的字节保留了α.
                 path.write_text(json.dumps(payload("beta")), encoding="utf-8")
 
         def load_after_peer_edit(*args, **kwargs):
@@ -69,7 +69,7 @@ def test_cache_signature_identifies_the_parsed_revision(tmp_path: Path, monkeypa
                 extensions.get_extensions_config()
         assert edited and json.loads(path.read_text(encoding="utf-8"))["mcpServers"]["example"]["args"] == ["beta"]
 
-        # Restore both bytes and metadata, as cp -p/backup restoration can do.
+        # 恢复字节和元数据，如cp-p/后卫恢复可以做到。
         shutil.copy2(backup, path)
         assert path.read_bytes() == backup.read_bytes()
         assert path.stat().st_mtime_ns == backup.stat().st_mtime_ns

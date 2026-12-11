@@ -19,14 +19,14 @@ class Preferences(BaseModel):
     notification_enabled: bool | None = None
     model_name: Annotated[str, StringConstraints(max_length=200)] | None = None
     mode: Literal["flash", "thinking", "pro", "ultra"] | None = None
-    # Provider vocabularies differ (issue #5073): accept any effort token so a
-    # model-specific default such as ``max`` can be remembered. The UI checks
-    # remembered values against the selected model; the factory enforces
-    # declared contracts while preserving legacy direct-request behavior.
+    # 提供方词汇不同(问题#5073:接受任何努力符号，
+    # 这样可以记住一个像 ``max`` 这样的模式特
+    # 定的默认。 UI 对照选定的模式检查记忆中的值。
+    # 工厂执行已申报的合同，同时保留遗留的直接要求行为。
     reasoning_effort: Annotated[str, StringConstraints(max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")] | None = None
-    # The web app's UI language, synced on sign-in and on every language
-    # switch. Scheduled-task IM notices and the IM /connect and /goal replies
-    # are written in it; without it they use
+    # 网络应用的 UI 语言，在登录和每个语言开关上同步。
+    # 计划任务 IM 通知和 IM 答复 /connect
+    # 和 /goal 都写在其中。没有这些答复，它们就使用
     # ``channel_connections.notification_locale``.
     locale: NotificationLocale | None = None
 
@@ -52,7 +52,7 @@ def _repository() -> UserPreferencesRepository:
 async def get_preferences(request: Request, x_expected_user_id: str = Header(...)) -> Preferences:
     owner = await _owner(request, x_expected_user_id)
     stored = await _repository().get(owner)
-    # An invalid optional cosmetic setting must not hide the rest of the page.
+    # 无效的可选化妆品设置不得隐藏其他页面。
     valid = {}
     for key, value in stored.items():
         try:

@@ -22,14 +22,14 @@ logger = logging.getLogger(__name__)
 
 ASK_CLARIFICATION_TOOL_NAME = "ask_clarification"
 
-# Whitelisted form field types; anything else degrades to "text" so a bad
-# model-provided type can never produce an unrenderable card.
+# 白上市的表字段类型。其他任何的都降解为"文本",因
+# 此一个糟糕的模型提供类型永远不能产生出不可折叠的卡。
 FORM_FIELD_TYPES = frozenset({"text", "textarea", "number", "select", "multi_select", "checkbox", "date"})
 _OPTION_FIELD_TYPES = frozenset({"select", "multi_select"})
 
-# Field names that collide with JavaScript Object.prototype properties. The
-# frontend stores form values in a plain object keyed by field name, so these
-# would read inherited prototype members instead of user input.
+# 与 JavaScript Object.prototype
+# 属性相撞的字段名称，前端存储在由字段名称键入的平面对象
+# 中形成值，因此这些字段会读取继承的原型成员而不是用户输入。
 _RESERVED_FIELD_NAMES = frozenset(
     {
         "__proto__",
@@ -48,19 +48,19 @@ _RESERVED_FIELD_NAMES = frozenset(
     }
 )
 
-# Hard caps so a runaway model cannot publish an unbounded form. Exceeding a
-# cap is a structural error: the whole form degrades to the legacy modes
-# instead of silently truncating business fields.
+# 硬盖，所以跑出模型无法发布无约束的形式。 Excered
+# a cap is a structure 错误:
+# 整个形式会降解为遗留模式，而不是默默地切换商业领域。
 MAX_FORM_FIELDS = 16
 MAX_FIELD_OPTIONS = 24
 MAX_FIELD_TEXT_CHARS = 200
-# Total budget over the serialized normalized fields, in UTF-8 bytes. The
-# per-item caps alone still admit forms whose plain-text IM fallback exceeds
-# channel delivery limits (Slack truncates at 40k chars per message; Feishu
-# guides ~30KB per card), which would silently drop trailing fields — the very
-# thing atomic validation exists to prevent. 16KB keeps the fallback text of
-# any accepted form comfortably inside the strictest supported channel while
-# leaving headroom for question/context.
+# 序列化正常化字段的总预算，以 UTF -8字节计。 单
+# 是每个字节，就仍然收录了其通文 IM 回退超过频道发送限
+# 制(每封信40克字符。 Feishu guides ~
+# 30KB) 的表格，这将静悄悄地放下后行字段—— 也就是
+# 原子验证存在的防止问题。 16KB 保留了回退的文本。
+# 任何接受的表格，在最严格的支持频道
+# 内，同时离开前厅，以便提问/整理。
 MAX_FORM_SERIALIZED_BYTES = 16_384
 
 _XML_TAG_RE = re.compile(r"</?[A-Za-z_][\w:.-]*(?:\s[^<>]*?)?\s*/?>")
@@ -107,9 +107,9 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
         """Normalize tool-provided options into displayable string values."""
         options = raw_options
 
-        # Some models (e.g. Qwen3-Max) serialize array parameters as JSON strings
-        # instead of native arrays. Deserialize and normalize so `options`
-        # is always a list for the rendering logic below.
+        # 一些模型 e.g. Qune3-Max) 将数组参数序列化为 JSON
+        # 字符串而不是本地数组。 Deerialize and
+        # commonization so `options` 总是下面的渲染逻辑的列表。
         if isinstance(options, str):
             try:
                 options = json.loads(options)
@@ -123,9 +123,9 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
         elif not isinstance(options, list):
             options = [options]
 
-        # Trim, drop blanks, and dedupe (order-preserving): the frontend parser
-        # rejects the whole payload on blank option labels, so they must never
-        # be emitted.
+        # 缩放、 空放和去除( 顺序保存):
+        # 前端解析器拒绝空白选项标签上的整件
+        # 请求数据， 因此它们绝不能被放出。
         normalized: list[str] = []
         seen: set[str] = set()
         for option in options:
@@ -204,9 +204,9 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
                 return []
 
             field_type = entry.get("type")
-            # isinstance guard first: `type: []` / `type: {}` are legal JSON
-            # from a model, and an unhashable membership probe would raise
-            # TypeError instead of degrading.
+            # 主动守护者先: `type: []` /
+            # `type: {}` 合法 JSON 和不可动摇的会员
+            # 调查将会提高 TypeError 而不是贬低人格
             if not isinstance(field_type, str) or field_type not in FORM_FIELD_TYPES:
                 field_type = "text"
 
@@ -322,15 +322,15 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
             Formatted message string
         """
         question = args.get("question", "")
-        # str() coercion keeps the icon lookup hashable — `clarification_type:
-        # []` is legal JSON from a model and would raise TypeError as a dict key.
+        # str () 强制使图标的搜索可以散开 —— ` clarification_type:
+        # []`从一个模型中是合法的 JSON,并将提出 TypeError 作为法定钥匙。
         clarification_type = str(args.get("clarification_type", "missing_info"))
         context = args.get("context")
         if fields is None:
             fields = self._normalize_fields(args.get("fields"))
         options = self._normalize_options(args.get("options", []))
 
-        # Type-specific icons
+        # 类型特定图标
         type_icons = {
             "missing_info": "❓",
             "ambiguous_requirement": "🤔",
@@ -341,21 +341,21 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
 
         icon = type_icons.get(clarification_type, "❓")
 
-        # Build the message naturally
+        # 自动构建信件
         message_parts = []
 
-        # Add icon and question together for a more natural flow
+        # 添加图标并一起提问， 以获取更自然的流量
         if context:
-            # If there's context, present it first as background
+            # 如果有背景，请先作为背景
             message_parts.append(f"{icon} {context}")
             message_parts.append(f"\n{question}")
         else:
-            # Just the question with icon
+            # 仅显示问题与图标
             message_parts.append(f"{icon} {question}")
 
-        # Form fields take precedence over options, mirroring the payload logic.
+        # 形式字段优先于选项，它反映了请求数据逻辑。
         if fields:
-            message_parts.append("")  # blank line for spacing
+            message_parts.append("")  # 空行间距
             for i, field in enumerate(fields, 1):
                 line = f"  {i}. {field['label']}"
                 if field["required"]:
@@ -369,7 +369,7 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
             message_parts.append("")
             message_parts.append("Please reply with a value for each field.")
         elif options and len(options) > 0:
-            message_parts.append("")  # blank line for spacing
+            message_parts.append("")  # 空行间距
             for i, option in enumerate(options, 1):
                 message_parts.append(f"  {i}. {option}")
 
@@ -441,8 +441,8 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
             dropped_names,
         )
 
-        # The clone also drops the siblings' provider content blocks, keeping
-        # blocks for calls that remain on tool_calls or invalid_tool_calls.
+        # 克隆人还放下了兄弟姐妹的"提供方内容块",保留了保留在 tool_calls
+        # 或 invalid_tool_calls 上所留下的来电的块。
         patched = clone_ai_message_with_tool_calls(last, clarification_calls)
         return {"messages": [patched]}
 
@@ -480,28 +480,28 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
         Returns:
             Command that interrupts execution with the formatted clarification message
         """
-        # Extract clarification arguments
+        # 摘录澄清论据
         args = request.tool_call.get("args", {})
         question = args.get("question", "")
 
         logger.info("Intercepted clarification request")
         logger.debug("Clarification question: %s", question)
 
-        # Normalize form fields once; both the text fallback and the payload
-        # consume the same result.
+        # 一次将表态字段正常化。文本回退
+        # 和请求数据都消耗了同样的结果。
         fields = self._normalize_fields(args.get("fields"))
 
-        # Format the clarification message
+        # 格式化澄清信件
         formatted_message = self._format_clarification_message(args, fields=fields)
 
-        # Get the tool call ID
+        # 获取工具调用 ID
         tool_call_id = request.tool_call.get("id", "")
 
         request_id = self._stable_message_id(tool_call_id, formatted_message)
         human_input_payload = self._build_human_input_payload(args, tool_call_id=tool_call_id, request_id=request_id, fields=fields)
 
-        # Create a ToolMessage with the formatted question
-        # This will be added to the message history
+        # 创建一个 ToolMessage, 并
+        # 使用格式化的问题。 这将添加到信件历史中
         tool_message = ToolMessage(
             id=request_id,
             content=formatted_message,
@@ -510,11 +510,11 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
             artifact={"human_input": human_input_payload},
         )
 
-        # Return a Command that:
-        # 1. Adds the formatted tool message
-        # 2. Interrupts execution by going to __end__
-        # Note: We don't add an extra AIMessage here - the frontend will detect
-        # and display ask_clarification tool messages directly
+        # 返回命令，该命令:
+        # 1. 添加格式化工具消息
+        # 2. 中断执行， 将至 end_
+        # 注: 我们在此不添加额外的 AIMessage - 前端将
+        # 直接检测和显示 ask_clarification 工具消息
         return Command(
             update={"messages": [tool_message]},
             goto=END,
@@ -535,9 +535,9 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
         Returns:
             Command that interrupts execution with the formatted clarification message
         """
-        # Check if this is an ask_clarification tool call
+        # 检查这是不是 ask_clarification 工具调用
         if request.tool_call.get("name") != ASK_CLARIFICATION_TOOL_NAME:
-            # Not a clarification call, execute normally
+            # 不是澄清要求， 而是正常执行
             return handler(request)
 
         if self._is_disabled(request):
@@ -560,9 +560,9 @@ class ClarificationMiddleware(AgentMiddleware[ClarificationMiddlewareState]):
         Returns:
             Command that interrupts execution with the formatted clarification message
         """
-        # Check if this is an ask_clarification tool call
+        # 检查这是不是 ask_clarification 工具调用
         if request.tool_call.get("name") != ASK_CLARIFICATION_TOOL_NAME:
-            # Not a clarification call, execute normally
+            # 不是澄清要求， 而是正常执行
             return await handler(request)
 
         if self._is_disabled(request):

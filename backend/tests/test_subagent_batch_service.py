@@ -423,8 +423,8 @@ async def test_execute_item_polls_completion_without_waiting_for_lease_renewal(m
             raise AssertionError("a task that completes between polls need not expose running")
 
         async def renew_item_lease(self, *_args, **_kwargs):
-            # Renew before assembly and revalidate before dispatch; neither
-            # heartbeat nor polling should delay a task completing between polls.
+            # 集会前重新举行，在发出通知前重新确认。心跳
+            # 和投票都不得拖延在两次投票之间完成的任务。
             self.renews = getattr(self, "renews", 0) + 1
             return {"valid": True, "cancel_requested": False}
 
@@ -485,7 +485,7 @@ class _Registry:
         return self.results.get(execution_id)
 
     def cleanup(self, execution_id) -> None:
-        # The real cleanup_background_task keeps entries that are not terminal.
+        # 真人 cleanup_background_task 保留不是终端的条目。
         result = self.results.get(execution_id)
         if result is not None and result.status.is_terminal:
             del self.results[execution_id]
@@ -498,8 +498,8 @@ class _Registry:
         self.cancelled.append(execution_id)
         result = self.results.get(execution_id)
         if result is not None:
-            # The executor turns a cancelled run terminal on its own loop,
-            # after the caller has already left its finally block.
+            # 执行器在呼叫者已经离开其最后块后，在
+            # 自己的环路上转动一个被取消的运行终端。
             asyncio.get_running_loop().call_later(0.05, setattr, result, "status", FakeStatus.CANCELLED)
 
 
@@ -603,9 +603,9 @@ async def test_terminal_item_waits_for_execution_cleanup_before_finalizing(monke
 
 @pytest.mark.asyncio
 async def test_stopped_item_releases_its_execution_once_it_turns_terminal(monkeypatch) -> None:
-    # stop() cancels the item task while its subagent is still running, so the
-    # finally-block cleanup alone saw a live entry, kept it, and nothing ever
-    # removed the SubagentResult (with its whole transcript) afterwards.
+    # stop()在物品子智能体仍在运行时取消此项目任务，因此
+    # 仅最后的块清理就看到一个活入，保存下来，之后没有任何东西
+    # 移除 SubagentResult (连同整份记录稿).
     registry = _Registry()
     running = asyncio.Event()
 
@@ -627,8 +627,8 @@ async def test_stopped_item_releases_its_execution_once_it_turns_terminal(monkey
 
 @pytest.mark.asyncio
 async def test_item_error_cancels_and_releases_an_unfinished_execution(monkeypatch) -> None:
-    # A repository error while polling fails the durable item; the subagent
-    # must not keep running unsupervised, nor stay in the registry.
+    # 投票失败时存储器错误。子智能体不得继
+    # 续运行不受监督，也不得留在登记册中。
     registry = _Registry()
 
     async def mark_item_running():
@@ -646,8 +646,8 @@ async def test_item_error_cancels_and_releases_an_unfinished_execution(monkeypat
 
 @pytest.mark.asyncio
 async def test_release_removes_an_execution_that_never_turns_terminal(monkeypatch) -> None:
-    # Cancellation is cooperative; a run that ignores it must not keep its
-    # entry, or this poll, alive forever.
+    # 取消是合作性的。这种无视它的行动决不
+    # 能让其进入或这项民意调查永远存在下去。
     registry = _Registry()
     registry.results["execution-1"] = SimpleNamespace(status=FakeStatus.RUNNING)
     _install_registry(monkeypatch, registry)
@@ -660,8 +660,8 @@ async def test_release_removes_an_execution_that_never_turns_terminal(monkeypatc
 
 @pytest.mark.asyncio
 async def test_release_survives_an_unavailable_subagent_loop(monkeypatch) -> None:
-    # Runs in a finally block: failing to schedule must not replace the
-    # in-flight CancelledError, and must not strand an unawaited coroutine.
+    # 最终会跑出一个街区:不能以计划为例取代飞行中
+    # CancelledError,也不能用等待不到的胸围来压住。
     registry = _Registry()
     registry.results["execution-1"] = SimpleNamespace(status=FakeStatus.RUNNING)
     _install_registry(monkeypatch, registry)
@@ -814,8 +814,8 @@ async def test_cancel_during_tool_assembly_skips_launch(monkeypatch, tmp_path) -
         assembly_release = threading.Event()
 
         def _blocking_assembly(**_kwargs):
-            # Real blocking wait in the assembly-pool worker: parks assembly
-            # until the test has cancelled the batch.
+            # 真正的阻塞在集合-集合工人中等
+            # 待:公园集合直到测试取消批次。
             assembly_started.set()
             assembly_release.wait(timeout=15)
             return []
@@ -1150,9 +1150,9 @@ async def test_batch_stop_cleanup_failure_is_reported_to_retry(monkeypatch: pyte
 
 @pytest.mark.asyncio
 async def test_release_logs_a_failure_on_the_subagent_loop(monkeypatch, caplog) -> None:
-    # The release runs as a concurrent future, which never reports an
-    # exception nobody retrieved; a failing release would leak its entry
-    # without a trace.
+    # 释放是同时进行的未来，从未报告
+    # 任何人被找到的例外。如果未能释
+    # 放，就会无从追查地泄露其进入。
     registry = _Registry()
     registry.results["execution-1"] = SimpleNamespace(status=FakeStatus.RUNNING)
     _install_registry(monkeypatch, registry)
@@ -1194,7 +1194,7 @@ async def test_terminal_item_cleanup_fence_budget_does_not_renew_forever(monkeyp
     service, finalized = _running_item_service(monkeypatch, registry, mark_item_running=mark_item_running)
     registry.results["execution-1"].execution_done_event = execution_done
     monkeypatch.setattr(service_module, "_TERMINAL_CLEANUP_GRACE_SECONDS", 0.0, raising=False)
-    # Like the real registry, retain the result while resource teardown is live.
+    # 与真实的注册一样，在资源拆解启动时保留结果。
     monkeypatch.setattr(service_module, "cleanup_background_task", cleanup_requests.append)
     await service.run_once(now=service_module.datetime.now(service_module.UTC))
     workers = list(service._executions.values())

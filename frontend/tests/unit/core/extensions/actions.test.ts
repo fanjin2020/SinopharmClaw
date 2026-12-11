@@ -52,7 +52,7 @@ for (const callback of ["factory", "availability", "thenable"]) {
           "en-US",
         ),
       ).toBeUndefined();
-      // Give rejected promises a full event-loop turn. Rstest fails on unhandled rejections.
+      // 给被拒绝的诺言一个完全的转折。 Rstest 失败了， 毫无办法的拒绝。
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(warning).toHaveBeenCalledTimes(1);
     } finally {

@@ -138,11 +138,11 @@ class CheckpointStateAccessor:
             "metadata": dict(config.get("metadata", {})),
         }
         if self.direct_namespace and prepared["configurable"].get("checkpoint_ns"):
-            # A state-only mutation graph has no subgraphs to delegate to. Bind
-            # the saver explicitly so LangGraph reads/writes this namespace on
-            # the graph itself, including when reading back an updated config.
-            # This private key is verified against LangGraph 1.2.9; recheck it
-            # when upgrading LangGraph because its internal location may move.
+            # 仅状态变异图没有子图可委托给。 将保存器明确
+            # 如此 LangGraph 绑定在图本身上读取/
+            # 写出这个命名空间， 包括读取更新的配置时。
+            # 此私钥被对照 LangGraph )1.2.9进行校验。升
+            # 级时重新校验 LangGraph,因为其内部位置可能移动。
             from langgraph._internal._constants import CONFIG_KEY_CHECKPOINTER
 
             prepared["configurable"][CONFIG_KEY_CHECKPOINTER] = self.checkpointer
@@ -159,14 +159,14 @@ class CheckpointStateAccessor:
         prepared = self._prepare_config(config)
         snapshot = await self.graph.aget_state(prepared)
         raise_if_snapshot_incompatible(snapshot, self.mode)
-        # Delta materialization may perform a second saver read after LangGraph
-        # has resolved the latest checkpoint. Retention can remove a trailing
-        # metadata-only leaf in that interval. CachedHistorySaver then cannot
-        # walk the vanished target's parent chain and the first materialization
-        # can contain an empty messages channel. For an unpinned latest-state
-        # read, verify that the resolved target still exists and retry once from
-        # the new head when it does not. Explicit historical selections remain
-        # fail-closed instead of silently moving to another checkpoint.
+        # 三角洲的可实现二次保存器， 读取时间是 LangGraph
+        # 解决了最新检查点。 保留可以删除间隔中仅包含一
+        # 个后端元数据。 CachedHistorySaver
+        # 然后无法走被消失的目标的母链， 而第一个可实现化可以
+        # 包含一个空消息通道。 对于一个未绑定的最新状态来说。
+        # 读取，验证已解决的目标仍然存在，并在没有解
+        # 决的目标时从新头重试一次。明确的历史选择
+        # 仍然失败，而不是默默地移动到另一个检查点。
         if self.mode == "delta" and not prepared["configurable"].get("checkpoint_id"):
             snapshot_config = getattr(snapshot, "config", None)
             checkpoint_id = (snapshot_config or {}).get("configurable", {}).get("checkpoint_id")

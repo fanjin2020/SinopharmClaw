@@ -38,9 +38,9 @@ def write_initial_credentials(email: str, password: str, *, label: str = "initia
         f"# DeerFlow admin {label} credentials\n# This file is generated on first boot or password reset.\n# Change the password after login via Settings -> Account,\n# then delete this file.\n#\nemail: {email}\npassword: {password}\n"
     )
 
-    # Atomic 0600 create-or-truncate. O_TRUNC (not O_EXCL) so the
-    # reset-password path can rewrite an existing file without a
-    # separate unlink-then-create dance.
+    # Atomic 0600 创建-或-truncate.
+    # O_TRUNC (不是 O_EXCL ),所以重置-密码路径可以
+    # 重写一个现有的文件，而无需单独进行不链接-当时-创建的舞蹈。
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(content)

@@ -73,8 +73,8 @@ def install(registry, config):
             filename, document, count, total_chars = assembled
             if len(document.encode("utf-8")) > MAX_DOCUMENT_BYTES:
                 return _error(f"assembled report is {len(document.encode('utf-8'))} bytes, over the {MAX_DOCUMENT_BYTES}-byte tool-result cap; sections remain stored — assemble fewer sections per thread")
-            # content is model-visible and stays short; the artifact carries the
-            # full document to the UI without re-entering the model context.
+            # 内容是可模式的，并且不短。产物将完整的
+            # 文档带入 UI,而不会再进入模式上下文。
             return PluginToolResult(
                 content=(f"OK assembled {count} sections, {total_chars} chars into {filename}. Give the user a brief completion summary now (section list and total length)."),
                 artifact={

@@ -30,10 +30,10 @@ def _extract_shell_function(name: str) -> str:
     raise AssertionError(f"Could not extract shell function {name}")
 
 
-# Shells out to bash with a stub-only PATH plus an optional `env` override,
-# exactly the split that broke Windows: the candidate stubs succeed when
-# invoked directly, while the mocked `env` mimics /usr/bin/env resolving the
-# WindowsApps alias (exit 127 = cannot exec).
+# 外壳会用只接字 PATH 和可选字 `env` 来打，正
+# 好是打破了Windows的分数:候选人直接被引用时接字模
+# 拟的 `env` 会模仿 /usr/bin/env 解决
+# WindowsApps 别名(出局127=不能执行).
 _SCRIPT_TEMPLATE = r"""
 set -u
 BIN=__BIN__
@@ -71,8 +71,8 @@ def _run_pick_python(tmp_path: Path, *, env_mock: str = "") -> subprocess.Comple
     bash = require_script_bash()
 
     script = _SCRIPT_TEMPLATE.replace("__BIN__", shlex.quote(_to_bash_path(tmp_path / "bin"))).replace("__STUBS__", "python3 python py").replace("__ENV_MOCK__", env_mock).replace("__FUNCTION__", _extract_shell_function("_pick_python"))
-    # errors="replace": bash's diagnostics may arrive in the console's code
-    # page (GBK on a Chinese Windows host) while the selection output is ASCII.
+    # 出错="替换":bash的诊断可能到达一个中国Windows
+    # 主机上的控制台代码页 GBK 上，而选择输出为 ASCII.
     return subprocess.run(
         [bash, "-c", script],
         capture_output=True,
@@ -83,7 +83,7 @@ def _run_pick_python(tmp_path: Path, *, env_mock: str = "") -> subprocess.Comple
 
 
 def test_pick_python_prefers_python3_when_env_agrees(tmp_path):
-    # Real env: all stubs are ordinary executables, so python3 wins.
+    # 活塞:所有活塞都为普通可执行文件，因此python3获胜。
     result = _run_pick_python(tmp_path)
 
     assert result.returncode == 0
@@ -91,8 +91,8 @@ def test_pick_python_prefers_python3_when_env_agrees(tmp_path):
 
 
 def test_pick_python_skips_candidate_that_env_cannot_exec(tmp_path):
-    # Store-alias world: python3 execs fine directly but env fails on it;
-    # python works through both paths. Must select python, not python3.
+    # 存储-异名世界:蟒蛇3 直接执行精细但内存失效;
+    # 蟒蛇通过两条路径都有效。必须选择蟒蛇，而不是蟒蛇3。
     env_mock = """
 env() {
     case "$1" in

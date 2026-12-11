@@ -13,7 +13,7 @@ import {
 import { describeTaskLastError } from "./goal-outcome";
 import { isTaskBusy, type ScheduledTask } from "./types";
 
-/** Keys of `t.scheduledTasks.status` used for a task's badge. */
+/** 用于任务徽章的钥匙 `t.scheduledTasks.status`. */
 export type TaskStatusKey =
   | "active"
   | "paused"
@@ -33,10 +33,10 @@ export type TaskStatusPresentation = {
 };
 
 /**
- * Badge for a task. "Running now" wins whenever a run is starting or running,
- * including a recurring task whose `status` stays `enabled` while its
- * occurrence runs. A pause by the agent or by three missed goals keeps
- * `status: "paused"` and is told apart by the host-written `last_error`.
+ * 任务标记。 “ 现在就跑” 会在每次运行时获胜， 包括一个重复的任
+ * 务， 其 `status` 持续运行时会保留 `enabled`。
+ * 暂停智能体或三个被错过的入球会保留 `status: "paused"`,
+ * 并且被主机写作 `last_error` 分开显示。
  */
 export function presentTaskStatus(
   task: Pick<ScheduledTask, "status" | "active_run_status" | "last_error">,
@@ -68,7 +68,7 @@ export function presentTaskStatus(
   }
 }
 
-/** Localized label for a badge key (`active` reads `status.enabled`, `finished` reads `status.completed`). */
+/** 徽章钥匙的本地化标签 `active` 为 `status.enabled`, `finished` 为 `status.completed`. */
 export function taskStatusLabel(
   key: TaskStatusKey,
   labels: {

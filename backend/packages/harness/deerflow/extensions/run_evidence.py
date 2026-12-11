@@ -162,7 +162,7 @@ class StoreRunEvidenceReaderFactory:
         self._event_store = event_store
 
     def for_principal(self, principal: ExtensionPrincipal) -> StoreRunEvidenceReader:
-        # Reject malformed IDs instead of normalizing an authorization identity.
+        # 拒绝错误的ID, 而不是使授权身份正常化。
         if not isinstance(principal, ExtensionPrincipal) or not isinstance(principal.user_id, str) or not principal.user_id or principal.user_id != principal.user_id.strip():
             raise ValueError("a host-authenticated extension principal is required")
         return StoreRunEvidenceReader(self._run_store, self._event_store, user_id=principal.user_id)

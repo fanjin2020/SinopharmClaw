@@ -41,9 +41,9 @@ from deerflow.utils.atomic_write import cleanup_failed_atomic_write
 logger = logging.getLogger(__name__)
 
 _POLL_INTERVAL_SECONDS = 0.05
-# How long to wait on a peer's replacement claim before declaring it abandoned.
+# 等待一个同伴的替代索赔需要多久才能宣布放弃。
 _CLAIM_WAIT_SECONDS = 10.0
-# os.link() errors meaning the filesystem cannot hard-link at all.
+# os.link () 错误，指文件系统完全无法硬链接。
 _NO_HARD_LINK_ERRNOS = frozenset({errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.ENOSYS})
 
 
@@ -73,7 +73,7 @@ def read_or_create_secret_file(
         value = _read(path)
         if value is None:
             if _create_exclusive(path, generate):
-                # Read back what we published, or what a peer published first.
+                # 读回我们发表的， 或者什么同行发表。
                 continue
         elif value and _is_valid(value, validate):
             return value
@@ -87,8 +87,8 @@ def read_or_create_secret_file(
                 raise InvalidSecretFileError(f"{path} does not hold a valid secret; restore it from a backup or remove it")
             if _publish_under_claim(path, generate, replace_empty=True):
                 continue
-        # A peer holds the replacement claim: wait for its value, bounded so a
-        # replacer that crashed mid-claim cannot block startup forever.
+        # 换取者持有替换请求:等待其价值， 以一个在中位
+        # 请求中坠毁的替换者为界， 无法永久地阻挡启动。
         if claim_deadline is None:
             claim_deadline = time.monotonic() + max(_CLAIM_WAIT_SECONDS, settle_seconds)
         if time.monotonic() >= claim_deadline:
@@ -98,10 +98,10 @@ def read_or_create_secret_file(
 
 def _read(path: Path) -> str | None:
     try:
-        # utf-8-sig: a secret restored or edited on Windows may carry a BOM.
-        # It is not whitespace, so the strip below keeps it, validation then
-        # rejects the value, and a credentials key file bricks every stored
-        # secret. A BOM is never part of a legitimate secret.
+        # utf-8-sig:一个在Windows上被恢复或编辑的秘密可能携带 BOM.
+        # 它不是白空间，所以下面的条保存它，然后验证拒
+        # 绝这个值，并且一个凭据密钥文件砖会每一个存储的
+        # 秘密。 A BOM 从不属于一个合法的秘密。
         return path.read_text(encoding="utf-8-sig").strip()
     except FileNotFoundError:
         return None
@@ -141,7 +141,7 @@ def _create_exclusive(path: Path, generate: Callable[[], str]) -> bool:
         try:
             os.link(temporary, path)
         except FileExistsError:
-            pass  # A peer published first.
+            pass  # 同行先出品。
         except OSError as exc:
             if exc.errno not in _NO_HARD_LINK_ERRNOS:
                 raise
@@ -149,10 +149,10 @@ def _create_exclusive(path: Path, generate: Callable[[], str]) -> bool:
             return _publish_under_claim(path, generate, replace_empty=False)
         return True
     finally:
-        # Removing our own temporary name is best-effort on every exit path —
-        # whether the hard link published the value, a peer won the name, a
-        # hard-link-less filesystem published through the replacement claim, or
-        # an earlier step already failed — and must never mask that outcome.
+        # 移除我们自己的临时名称是每个退出路径上的最佳办
+        # 法——无论硬链接公布了数值，同级赢得了名称，
+        # 通过替换索赔发布的没有硬链接的文件系统，还是早
+        # 先的一步已经失败了——并且决不能掩盖这一结果。
         cleanup_failed_atomic_write(Path(temporary))
 
 
@@ -180,7 +180,7 @@ def _publish_under_claim(path: Path, generate: Callable[[], str], *, replace_emp
     try:
         try:
             if _read(path) != ("" if replace_empty else None):
-                # A peer's value landed (or the name changed state) before our claim.
+                # 相亲的值在我们索赔之前就已经落地(或名称已更改)了。
                 return True
             if replace_empty:
                 logger.warning("Replacing the empty secret file %s left by an interrupted creation", path)
@@ -192,6 +192,6 @@ def _publish_under_claim(path: Path, generate: Callable[[], str], *, replace_emp
         return True
     finally:
         if not published:
-            # Dropping our unpublished claim is best-effort: a failure here must
-            # not replace the error that aborted the publication.
+            # 放弃我们未公布的主张是最佳的:这
+            # 里的失败不能取代中止出版的错误。
             cleanup_failed_atomic_write(claim)

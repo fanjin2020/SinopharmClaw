@@ -55,7 +55,7 @@ class _BarrierRunRepo(ScheduledTaskRunRepository):
 
 def _make_service(task_repo, run_repo, launched: list) -> ScheduledTaskService:
     async def fake_launch(**kwargs):
-        # Yield so a truly-concurrent sibling can interleave, then record.
+        # 真正的同流合污的弟弟可以互相离开然后记录下来
         await asyncio.sleep(0)
         launched.append(kwargs)
         return {"run_id": f"run-{len(launched)}", "thread_id": kwargs["thread_id"]}
@@ -95,9 +95,9 @@ class _PausingTaskRepo(ScheduledTaskRepository):
 
 
 async def _seed_task(task_repo: ScheduledTaskRepository, task_id: str, *, next_run_at: datetime | None = None) -> dict:
-    # fresh_thread_per_run: every dispatch gets a NEW thread_id, so #4003's
-    # per-thread uq_runs_thread_active can never fire for two dispatches of the
-    # same task — this is precisely the gap the per-task index closes.
+    # fresh_thread_per_run:每发一次就得到一个 NEW
+    # thread_id,所以#4003的每行行车 uq_runs_thread_active
+    # 永远不能为同一任务的两次发车开火——这恰恰是每个任务指数收尾的缺口。
     await task_repo.create(
         task_id=task_id,
         user_id="user-1",
@@ -140,8 +140,8 @@ async def test_two_concurrent_manual_dispatches_launch_exactly_once(tmp_path):
         )
 
         outcomes = sorted(result["outcome"] for result in results)
-        # Exactly one wins the occurrence slot; the loser either observes the
-        # queued row and coalesces into it or sees execution already starting.
+        # 完全有一个赢得了发生位置。失败者要么观察已
+        # 排队的行并联入其中，要么看到已经开始执行。
         assert outcomes.count("launched") == 1, outcomes
         assert set(outcomes) <= {"launched", "queued", "conflict"}, outcomes
         assert len(launched) == 1, launched
@@ -169,7 +169,7 @@ async def test_scheduled_and_manual_dispatch_launch_exactly_once(tmp_path):
         )
 
         outcomes = sorted(result["outcome"] for result in results)
-        # Whichever won launched; the loser coalesces or sees execution begin.
+        # 无论哪一个胜出，失败者联合起来，或者看到执行开始。
         assert outcomes.count("launched") == 1, outcomes
         assert set(outcomes) <= {"launched", "queued", "conflict"}, outcomes
         assert len(launched) == 1, launched
@@ -179,10 +179,10 @@ async def test_scheduled_and_manual_dispatch_launch_exactly_once(tmp_path):
 
 
 async def test_natural_timing_concurrent_dispatch_launches_exactly_once(tmp_path):
-    # No barrier: exercise the fix under the same natural interleaving that
-    # reproduced the bug (5/5 both-launch on main). The fix must hold whether
-    # the second dispatch is caught by the has_active_runs fast path or by the
-    # index-violation path.
+    # 无障碍:在复制了bug的同一种自然相接下(
+    # 5/5双发射在主上)进行固定。 固定必须控
+    # 制第二次发送是被 has_active_runs
+    # 快道所接住还是被索引-违反道所接住。
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)))
     try:
         sf = get_session_factory()
@@ -210,7 +210,7 @@ async def test_natural_timing_concurrent_dispatch_launches_exactly_once(tmp_path
 
 
 async def test_partial_unique_index_enforces_one_active_run_per_task(tmp_path):
-    # Focused repository-level test of the index semantics + the typed conflict.
+    # 索引语义+打出冲突的重点寄存器级测试。
     await init_engine_from_config(DatabaseConfig(backend="sqlite", sqlite_dir=str(tmp_path)))
     try:
         sf = get_session_factory()
@@ -220,22 +220,22 @@ async def test_partial_unique_index_enforces_one_active_run_per_task(tmp_path):
 
         await run_repo.create(run_record_id="r1", task_id="t1", thread_id="th1", scheduled_for=now, trigger="scheduled", status="queued")
 
-        # queued -> running is a same-row UPDATE: keeps the one active slot, no
-        # violation (this is the normal launch transition).
+        # 队列已- > 运行是同一行 UPDATE:保
+        # 持一个活动槽，没有违反(这是正常的发射过渡).
         await run_repo.update_status("r1", status="running", run_id="run-1", started_at=now)
         assert await run_repo.has_active_runs("t1") is True
 
-        # A second active insert for the same task is a domain conflict.
+        # 同一任务的第二个活性插入是域冲突。
         with pytest.raises(ActiveScheduledRunConflict):
             await run_repo.create(run_record_id="r2", task_id="t1", thread_id="th2", scheduled_for=now, trigger="manual", status="queued")
 
-        # Terminal-status rows for the same task are outside the index predicate.
+        # 同一任务的终端状态行位于索引上游之外。
         await run_repo.create(run_record_id="r3", task_id="t1", thread_id="th3", scheduled_for=now, trigger="scheduled", status="skipped")
 
-        # A different task's active row is independent.
+        # 不同任务活性行是独立的。
         await run_repo.create(run_record_id="r4", task_id="t2", thread_id="th4", scheduled_for=now, trigger="scheduled", status="queued")
 
-        # Finishing the active run frees the slot; a fresh active row is allowed.
+        # 完成活动运行可以释放槽。允许新活动行。
         await run_repo.update_status("r1", status="success", run_id="run-1", finished_at=now)
         assert await run_repo.has_active_runs("t1") is False
         await run_repo.create(run_record_id="r5", task_id="t1", thread_id="th5", scheduled_for=now, trigger="scheduled", status="queued")
@@ -267,7 +267,7 @@ async def test_release_dispatch_lease_does_not_revive_a_paused_task(tmp_path):
         await asyncio.wait_for(holding.wait(), timeout=5)
 
         release = asyncio.create_task(task_repo.release_dispatch_lease("task-pause-race", expected_lease_owner="scheduler-A", status="enabled"))
-        await asyncio.sleep(0.2)  # the release is in flight while the pause holds the row
+        await asyncio.sleep(0.2)  # 暂停时释放在飞行中
         resume.set()
 
         assert await asyncio.wait_for(pause, timeout=10) == "paused"
@@ -361,8 +361,8 @@ async def test_update_status_lease_guard_does_not_read_a_stale_snapshot(tmp_path
         late = asyncio.create_task(parked_repo.update_status("run-stale-guard", status="failed", error="late completion", expected_lease_owner="scheduler-A"))
         await asyncio.wait_for(state["holding"].wait(), timeout=5)
 
-        # A lease-expiry requeue plus a fresh claim by another scheduler land
-        # while the late write is parked between its read and its write.
+        # 租赁期满后再加另一块地调度器提出的新要
+        # 求，而后期的写作则停在读取和写作之间。
         assert await plain_repo.requeue_claimed_run("run-stale-guard", lease_owner="scheduler-A") is True
         reclaimed = await plain_repo.claim_queued_run("run-stale-guard", lease_owner="scheduler-B", now=now, lease_seconds=120, global_max_concurrent_runs=10)
         assert reclaimed is not None and reclaimed["lease_owner"] == "scheduler-B"

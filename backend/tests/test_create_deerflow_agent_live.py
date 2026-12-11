@@ -32,7 +32,7 @@ def _make_model():
 
 
 # ---------------------------------------------------------------------------
-# 1. Minimal creation — model only, no features
+# 1. 最小创建——只建模，无特性
 # ---------------------------------------------------------------------------
 @requires_llm
 def test_minimal_agent_responds():
@@ -55,7 +55,7 @@ def test_minimal_agent_responds():
 
 
 # ---------------------------------------------------------------------------
-# 2. With custom tool — verifies tool injection and execution
+# 2. 使用自定义工具——验证工具注入和执行
 # ---------------------------------------------------------------------------
 @requires_llm
 def test_agent_with_custom_tool():
@@ -76,14 +76,14 @@ def test_agent_with_custom_tool():
     )
 
     messages = result.get("messages", [])
-    # Should have: user msg, AI tool_call, tool result, AI final
+    # 应该是: 用户 msg, AI tool_call, 工具结果， AI 最终
     assert len(messages) >= 3
     last_content = messages[-1].content
     assert "10" in last_content
 
 
 # ---------------------------------------------------------------------------
-# 3. RuntimeFeatures mode — middleware chain runs without errors
+# 3. RuntimeFeatures 模式——中件链运行无出错。
 # ---------------------------------------------------------------------------
 @requires_llm
 def test_features_mode_middleware_chain():

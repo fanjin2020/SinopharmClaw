@@ -4,28 +4,28 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttachProjectDocumentResult } from "./types";
 
 /**
- * Cross-route handoff for attach-to-thread (spec §9): the project page's
- * Documents tab stages the *completed* attachment here on success and
- * navigates to the target thread, where the composer shows the file as an
- * already-uploaded attachment. The handoff only ever carries a
- * server-confirmed ingestion result — never an in-flight upload — so the
- * composer receives a completed attachment only on success.
+ * 附加到线的交叉路由交接( spec §9)
+ * :工程页面的文档分接分接*完成* 附加在
+ * 此， 并导航目标会话。 作曲者将文件显示
+ * 为已加载附件。 交接只携带过服务器确认的摄
+ * 取结果—— 绝不是飞行中上传的—— 所以
+ * 作曲家只收到一个已完成的附加，只收录于成功。
  *
- * The staged set is a per-thread pending LIST that persists until the
- * message is actually sent or the chip is explicitly removed:
+ * 所上演的集是一首每行待读 LIST,持
+ * 续到消息实际发送或芯片被明确去除时为止:
  *
- * - Attaching a second document appends to the list (re-attaching the same
- *   document refreshes its entry), so navigating back to the project page
- *   between attaches cannot drop the earlier attachment.
- * - Mounting the composer only *reads* the list — nothing is consumed on
- *   mount, so a reload or a remount before submission keeps every chip.
- * - ``setAttachments`` writes every change through, and submission retires
- *   the entries it sent in its ``onSent`` callback, which only fires once the
- *   send is dispatched (after any upload), so a failed upload keeps the chip
- *   and a document staged during the upload is kept for the next message.
+ * - 将第二个文档附加到列表中(重新附加同
+ *   一文档可以刷新其条目),因此在附件
+ *   之间返回工程页面不能丢弃更早的附件。
+ * - 上载作曲家只读 * 列表——在上载时没有消耗任何东
+ *   西，所以在提交前重新装入或重载会保留出每一个芯片。
+ * - ``setAttachments`` 通过每个更改来写，
+ *   提交会使其寄入的 ``onSent`` 回调中条目退
+ *   役，回调中只有发送后(上传后)才放出火花，所以一个失败上
+ *   传会保存芯片，在上传期间所播放的文档会保存到下一封信。
  *
- * sessionStorage (not module memory) so the pending list also survives a
- * full page load of the target thread.
+ * sessionStorage (不是模块记忆)
+ * ,所以待定的列表也活了目标会话的一整页负载。
  */
 const STORAGE_KEY_PREFIX = "deerflow.project-attachment.";
 
@@ -37,8 +37,8 @@ function safeSessionStorage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.sessionStorage;
   } catch {
-    // Storage can be unavailable (privacy mode, sandboxed frame). The
-    // handoff is best-effort — degrading to memory-only state.
+    // 存储可以不可用( privace 模式， 有沙盒
+    // 框)。 交接是最佳的 —— 贬低到仅包含内存状态。
     return null;
   }
 }
@@ -55,9 +55,9 @@ function isAttachment(value: unknown): value is AttachProjectDocumentResult {
 }
 
 /**
- * Stage one thread-confirmed attachment, appending it to that thread's
- * pending list. Re-staging the same document (same ``virtual_path``)
- * refreshes its entry instead of duplicating it.
+ * 第一阶段线程确认附件， 并附在待处理的列表会话
+ * 上。 重置同一文档( 相同 ``virtual_path``
+ * ) 将更新其条目而不是复制。
  */
 export function stageProjectAttachment(
   threadId: string,
@@ -77,9 +77,9 @@ export function stageProjectAttachment(
 }
 
 /**
- * Read a thread's pending attachments **without consuming them**. Corrupt
- * payloads are dropped; the pre-list single-object payload shape is read as a
- * one-element list so a mid-session upgrade keeps the staged chip.
+ * 读取 a 会话的待取附件 ** 不消耗这些附件 **.
+ * 已丢弃了腐败的有效载荷。 将预列表单对象请求数据形状读
+ * 取为单元素列表，这样会场升级后就可以保留所上架的芯片。
  */
 export function readProjectAttachments(
   threadId: string,
@@ -101,17 +101,17 @@ export function readProjectAttachments(
       return [parsed];
     }
   } catch {
-    // Corrupt payload: drop it.
+    // 腐败请求数据:放弃。
   }
   storage.removeItem(storageKey(threadId));
   return [];
 }
 
 /**
- * Drop the given attachments from a thread's pending list, keeping any staged
- * since. For a send dispatched after its composer has unmounted or moved on to
- * another thread: that send carries only what it captured, so documents
- * attached to the thread meanwhile must stay for the next message.
+ * 从 a 中丢弃给定的附件会话正在等待列表，
+ * 保留任何阶段。 对于在其作曲者已卸载或移
+ * 动到另一个会话:发送文件只载有它所捕获的东
+ * 西，因此，文件附于会话接下来的讯息必须留下
  */
 export function retireProjectAttachments(
   threadId: string,
@@ -133,16 +133,16 @@ export function retireProjectAttachments(
 }
 
 /**
- * The current thread's pending attachments, held by the mounted composer.
+ * 由挂载作曲家所持有的会话"待取附件".
  *
- * The list is loaded from storage on mount and on every thread change, and
- * every mutation is written back immediately, so unmounting (navigating to
- * the project page, reloading) never loses a pending chip. A Strict-Mode
- * effect replay re-reads the same list and re-applies the same state — there
- * is no consume step left to replay wrongly.
+ * 列表从挂载和每会话个变化上被载入，每个变
+ * 换都立即被回写，因此卸载(导航到项目页面，
+ * 再装入)永远不会丢失一个待发芯片。 严格
+ * 模式效应重放重放同一列表，并重新应用同一
+ * 状态——没有再有消耗步骤可以错误地重放。
  *
- * The returned setter accepts the same value-or-updater shapes as
- * ``useState`` and is stable per thread.
+ * 返回的设置器接受与 ``useState``
+ * 相同的值或更新器形状，并且每会话稳定。
  */
 export function useStagedProjectAttachments(threadId: string) {
   const [attachments, setAttachmentsState] = useState<

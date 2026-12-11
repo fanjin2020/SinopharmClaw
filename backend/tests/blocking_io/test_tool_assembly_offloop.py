@@ -40,13 +40,13 @@ from deerflow.runtime.runs.manager import RunManager
 from deerflow.runtime.runs.worker import RunContext, run_agent
 from deerflow.subagents.config import SubagentConfig
 
-# importlib.import_module binds the real module: the package attribute
-# ``deerflow.tools.builtins.task_tool`` is shadowed by the StructuredTool.
+# importlib.import_module 将真实的模块绑定:包属性
+# ``deerflow.tools.builtins.task_tool`` 被 StructuredTool 所阴影。
 task_tool_module = importlib.import_module("deerflow.tools.builtins.task_tool")
 batch_service_module = importlib.import_module("deerflow.subagents.batch_service")
-# Imported at module scope: the first import of app.gateway.services pulls in
-# fastapi/pydantic, whose one-time metadata reads must not run inside a gated
-# test item.
+# 被从模块范围导入:第一次被导入
+# app.gateway.services 拉入快取(快取/平取),
+# 其一次性元数据读取时不得在有门的测试项目内运行。
 gateway_services = importlib.import_module("app.gateway.services")
 
 pytestmark = pytest.mark.asyncio
@@ -66,7 +66,7 @@ def _blocking_probe_tools(probe_file: Path, observed_threads: list | None = None
     """A ``get_available_tools`` replacement performing real blocking file IO."""
 
     def get_tools(**_kwargs):
-        # Real filesystem IO: trips the strict gate when it runs on the loop.
+        # 真实文件系统 IO:在环行时会出行严格的出行门。
         body = probe_file.read_text(encoding="utf-8")
         if observed_threads is not None:
             observed_threads.append(threading.current_thread())
@@ -250,11 +250,11 @@ async def test_run_agent_assembles_off_loop(monkeypatch, tmp_path):
     cfg.write_text(json.dumps({"mcpServers": {}, "skills": {}}), encoding="utf-8")
     monkeypatch.setenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH", str(cfg))
     observed_threads: list = []
-    # Sentinel bound via ctx.extensions: pins that run_assembly() preserves
-    # ContextVars, so bind_agent_build_extensions reaches the factory. Dropping
-    # the ctx.run in run_assembly makes the factory observe the startup
-    # fallback instead, with no error — this is the regression nothing else
-    # in the suite catches.
+    # 哨兵通过 ctx.extensions: 被 run_assembly
+    # ()保存的针头 ContextVars (),所以
+    # bind_agent_build_extensions 到达了工
+    # 厂。 将 run_assembly ) ctx.run 扔入工厂，
+    # 使工厂观察起动回退，没有出错——这是套装渔获量中其他的倒置。
     sentinel_extensions = SimpleNamespace(
         id="sentinel-extensions",
         needs_task_store=False,
@@ -269,8 +269,8 @@ async def test_run_agent_assembles_off_loop(monkeypatch, tmp_path):
     def _factory(*, config):
         observed_threads.append(threading.current_thread())
         observed_extensions.append(get_agent_build_extensions())
-        # Real production blocking read (executed inside a deerflow.* frame):
-        # trips the strict gate when the factory runs on the loop.
+        # 真实生产封存读取( 在 deerflow. * 框架内执行) :
+        # 工厂运行时要走严格的大门
         ExtensionsConfig.from_file()
         return _DummyStreamAgent()
 
@@ -314,13 +314,13 @@ async def test_state_accessor_build_assembles_off_loop(monkeypatch, tmp_path):
     monkeypatch.setattr(gateway_services, "resolve_thread_assistant_id", _no_assistant)
 
     def _resolve_factory(_assistant_id):
-        # A fresh factory per resolution: the accessor graph cache validates
-        # the factory identity, so this always misses and always reaches the
-        # probe regardless of what earlier tests left cached.
+        # 一台新鲜的工厂，每分辨度:访问器图缓存验
+        # 证了工厂的身份，所以无论早期的测试留下
+        # 了哪些缓存，这总是漏掉并总是到达探测器。
         def _factory(*, config):
             observed_threads.append(threading.current_thread())
-            # Real production blocking read (executed inside a deerflow.* frame):
-            # trips the strict gate when the factory runs on the loop.
+            # 真实生产封存读取( 在 deerflow. * 框架内执行) :
+            # 工厂运行时要走严格的大门
             ExtensionsConfig.from_file()
             return SimpleNamespace()
 

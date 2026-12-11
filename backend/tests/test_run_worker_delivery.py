@@ -410,8 +410,8 @@ async def test_externalized_tool_results_do_not_trigger_delivery_verification(tm
 
     class ExternalizingAgent:
         async def astream(self, graph_input, config=None, stream_mode=None, subgraphs=False):
-            # Simulates ToolOutputBudgetMiddleware persisting an oversized tool
-            # output mid-run (default storage_subdir is ".tool-results").
+            # 模拟 ToolOutputBudgetMiddleware 持续超大小工具输出
+            # 中跑(默认 storage_subdir 为".tool-results").
             tool_results = paths.sandbox_outputs_dir("thread-1", user_id=get_effective_user_id()) / ".tool-results"
             tool_results.mkdir(parents=True, exist_ok=True)
             (tool_results / "bash-abcdef123456.log").write_text("x" * 20000, encoding="utf-8")
@@ -850,8 +850,8 @@ async def test_delivery_write_failure_preserves_real_durable_terminal_status():
         config={},
     )
 
-    # A receipt outage must not let lease recovery rewrite a genuine success
-    # as an error. After bounded retries, preserve the worker's real outcome.
+    # 收货中断不得让租赁回收重新写出真正的成功，因为它是
+    # 一个错误。 在进行限定的复票后，保留工人的真实结果。
     assert event_store.attempts > 1
     assert record.status == RunStatus.success
     assert (await run_store.get(record.run_id))["status"] == "success"

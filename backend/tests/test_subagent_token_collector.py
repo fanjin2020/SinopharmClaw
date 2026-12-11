@@ -138,7 +138,7 @@ class TestSubagentTokenCollector:
         snap2 = collector.snapshot_records()
         assert snap1 == snap2
         assert snap1 is not snap2
-        # Mutating snapshot does not affect internal records
+        # 变化快照不影响内部记录
         snap1.append({"source_run_id": "fake"})
         assert len(collector.snapshot_records()) == 1
 
@@ -165,7 +165,7 @@ class TestSubagentTokenCollector:
         """A response where message has no usage_metadata attribute must be skipped."""
         collector = SubagentTokenCollector(caller="subagent:test")
 
-        msg = MagicMock(spec=[])  # object without usage_metadata
+        msg = MagicMock(spec=[])  # 没有 usage_metadata 的对象
         gen = MagicMock()
         gen.message = msg
         response = MagicMock()
@@ -179,7 +179,7 @@ class TestSubagentTokenCollector:
         """A generation without a message attribute must be skipped."""
         collector = SubagentTokenCollector(caller="subagent:test")
 
-        gen = MagicMock(spec=[])  # object without message
+        gen = MagicMock(spec=[])  # 无消息的对象
         response = MagicMock()
         response.generations = [[gen]]
 

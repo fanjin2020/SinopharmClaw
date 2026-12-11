@@ -45,16 +45,16 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _SANDBOX_NAME_PREFIX = "deer-flow-tenki-"
-# Tenki terminates a sandbox at its max lifetime (~30 min by default), which
-# would silently drop a long-running thread's state mid-conversation. DeerFlow
-# owns the lifecycle here — the warm pool's idle_timeout reaps unused sandboxes
-# — so ask for a lifetime that comfortably outlives a research run. Override
-# with sandbox.max_duration (seconds); 0 falls back to the Tenki account default.
+# 腾基终止 a 沙箱最大寿命(~30 分钟默认),这将会默默地放
+# 弃一个长期运行的会话'""州中论". DeerFlow 拥有
+# 这里的生命周期——温水池 idle_timeout 收获未使用
+# 沙箱 ——所以要求一生能比研究活得更舒适。
+# sandbox.max_duration (秒);0回落到Tenki账户默认。
 DEFAULT_MAX_DURATION = 4 * 60 * 60
-# Bootstrap is best-effort and holds the per-scope acquire lock, so bound its
-# exec: a hang here (e.g. a stuck sudo) would otherwise stall acquire for that
-# scope indefinitely and queue later acquires behind it. A timeout drops it to
-# the existing warning path instead.
+# 靴子是最佳的，并握有镜面的获取锁，所以将它绑
+# 定:在这里被绞死 e.g,卡住的sudo(
+# 被困),否则会无限期地拖住它，然后排队，然后
+# 得到它。一个超时退出会掉到现有的警告路径去。
 _BOOTSTRAP_TIMEOUT = 30.0
 
 
@@ -123,7 +123,7 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
         """
         return derive_sandbox_scope_token(user_id=user_id, thread_id=thread_id)
 
-    # ── Provider lifecycle ───────────────────────────────────────────────
+    # ── 提供方生命周期 ──
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -138,8 +138,8 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
         self._shutdown_lock = threading.Lock()
         self._accepting = True
         self._acquires = 0
-        # Object identity matters: a replacement can have the same logical id
-        # while an older remote generation still needs termination.
+        # 对象身份事项:一个被替换者可以拥有相同的
+        # 逻辑代号，而一个更老的远程代仍然需要终止。
         self._pending_closes: dict[int, TenkiSandbox] = {}
         self._closing: set[int] = set()
         self._client: Client | None = None
@@ -159,27 +159,27 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
         max_duration = _opt("max_duration")
         sticky = _opt("sticky", False)
         environment = dict(_opt("environment") or {})
-        # Fail fast on a misconfigured key (e.g. "bad-key"): the per-call env goes
-        # through the same POSIX-name check in execute_command, but this static
-        # config env is merged into every command and would otherwise only surface
-        # as a confusing SDK error at create/exec time.
+        # 在一个错配置的密钥上失速 e.g. "坏键":每发调用
+        # 后被打入相同的 POSIX -名检查入
+        # execute_command,但这个静态的相接后被合并到每个指令中，
+        # 否则只会被表面打乱 SDK,在创建/执行时间出现错误。
         _validate_extra_env(environment)
-        # Tenki 1.x removed projects: ``Client.create`` no longer takes project_id
-        # and IdentityWorkspace no longer carries ``projects``. Scope is the
-        # workspace alone. Warn rather than fail so an existing config.yaml keeps
-        # booting — SandboxConfig is extra="allow", so a stale key would otherwise
-        # be read by nobody and silently change how scope resolves.
+        # Tenki 1.x被移除的项目: ``Client.create`` 不再需
+        # 要 project_id 和 IdentityWorkspace 不再携带
+        # ``projects``. 范围是工作空间本身，警告而不是失败，所以一个现
+        # 有的 config.yaml 保持启动—— SandboxConfig 是"
+        # 额外",所以一个被扭曲的密钥否则会被任何人读取，并且默默地改变范围如何解决。
         if _opt("project_id") is not None:
             logger.warning("sandbox.project_id is ignored: Tenki 1.x removed projects. Scope is resolved by workspace alone — set sandbox.workspace_id if the account has more than one.")
         return {
             "max_duration": float(max_duration if max_duration is not None else DEFAULT_MAX_DURATION),
-            # Off by default (the SDK default). Warm-pool sandboxes stay running
-            # between turns, so host pinning only matters to deployments that
-            # also pause/resume; expose it rather than decide for them.
+            # 默认关闭 SDK 默认 )。 温池沙箱保持旋转间
+            # 运行， 所以主机只将问题固定在部署上， 而部署时
+            # 也会暂停/ 重置。 显示它， 而不是为他们决定。
             "sticky": TypeAdapter(bool).validate_python(sticky) if sticky is not None else False,
-            "api_key": api_key,  # None → SDK falls back to TENKI_API_KEY / TENKI_AUTH_TOKEN
+            "api_key": api_key,  # None - SDK 回落到 TENKI_API_KEY / TENKI_AUTH_TOKEN
             "base_url": _opt("base_url"),
-            "image": _opt("image"),  # None → Tenki account default base image
+            "image": _opt("image"),  # None — Tenki 账户默认基站图像
             "home_dir": _opt("home_dir") or DEFAULT_TENKI_HOME_DIR,
             "workspace_id": _opt("workspace_id"),
             "cpu_cores": _opt("cpu_cores"),
@@ -256,10 +256,10 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
             warm_entry = self._warm_pool.get(sandbox_id)
             current = active or (warm_entry[0] if warm_entry is not None else None)
             if expected_sandbox is not None and current is not expected_sandbox:
-                # Operations already in flight can fail after another failure
-                # has removed their adapter and acquire rebuilt this scope.
-                # The logical id is stable; only the originating adapter owns
-                # the right to invalidate this active or warm generation.
+                # 已经飞行的操作在另一起故障拆除了它们的适
+                # 配器并获得重建了这个范围后，可能会失败。
+                # 逻辑id是稳定的。只有发端适配器拥
+                # 有使这种活性或温暖的一代无效的权利。
                 logger.debug("Ignoring late terminal failure from replaced Tenki sandbox %s: %s", sandbox_id, reason)
                 return
             active = self._sandboxes.pop(sandbox_id, None)
@@ -268,8 +268,8 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
                 self._thread_sandboxes.pop(key, None)
             to_close = active or (warm_entry[0] if warm_entry is not None else None)
             if to_close is not None:
-                # Transfer ownership atomically with deregistration. Shutdown
-                # must see this handle even before its close worker starts.
+                # 解除了注册，在解剖上转移所有权。关闭时
+                # 必须看到这个把手，甚至在它接近工人之前。
                 self._pending_closes[id(to_close)] = to_close
 
         if to_close is None:
@@ -278,7 +278,7 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
         logger.warning("Invalidating Tenki sandbox %s after terminal failure: %s", sandbox_id, reason)
         self._close_quietly(to_close, context="terminal failure")
 
-    # ── Acquire / release ────────────────────────────────────────────────
+    # 获得/释放 QQ
 
     @contextmanager
     def _acquiring(self) -> Iterator[None]:
@@ -311,8 +311,8 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
                 if key is not None:
                     self._thread_sandboxes[key] = sandbox.id
                 return sandbox.id
-        # The synchronous SDK worker owns its handle through this cleanup even
-        # when the async caller abandoned its await while create was running.
+        # 同步 SDK 工人通过这次清理拥有了它的手柄，
+        # 即使当Aync呼叫器在创作运行时放弃了等待。
         self._close_quietly(sandbox, context="acquired after provider retirement")
         raise RuntimeError("Tenki provider retired or shut down during acquire")
 
@@ -348,8 +348,8 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
         return self._publish_sandbox(sandbox, key)
 
     def _create_sandbox(self, sandbox_id: str) -> TenkiSandbox:
-        # Enforce replica soft cap: evict the oldest warm sandbox if active + warm
-        # are at capacity.
+        # 强制复制软盖:如果活性+温暖
+        # 处于容量，驱逐最古老的暖沙箱。
         replicas, total = self._replica_count()
         if total >= replicas:
             evicted = self._evict_oldest_warm()
@@ -361,10 +361,10 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
             "name": self._sandbox_name(sandbox_id),
             "workspace_id": workspace_id,
             "sticky": self._config["sticky"],
-            # Wait for readiness ourselves (below) instead of inside create():
-            # create(wait=True) raises with the session handle still local to the
-            # SDK, so a readiness failure would leak a running, billed microVM
-            # that this provider never sees and can never terminate.
+            # 等待我们自己(在下方),而不是在内部创造(:
+            # 创建(wait= True ) 将会话处理器仍局部到
+            # SDK,所以准备失败会泄露出一个运行，计费
+            # microVM,这个提供方永远不会看到，也永远不会终止。
             "wait": False,
         }
         if self._config["max_duration"] > 0:
@@ -382,8 +382,8 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
             self._terminate_orphan(sandbox_id, remote)
             raise
 
-        # Materialise DeerFlow's virtual path layout under the writable HOME.
-        # Best-effort: on failure the file APIs still work via the home remap.
+        # 唯物化 DeerFlow 在可写 HOME 下虚拟路径布局。
+        # Best-effort:在失败时，文件API仍然通过家用回图工作。
         try:
             result = remote.exec("sh", "-lc", _bootstrap_script(self._config["home_dir"]), timeout=_BOOTSTRAP_TIMEOUT)
             if result.timed_out or result.exit_code not in (0, None) or "BOOTSTRAP_OK" not in (result.stdout_text or ""):
@@ -480,8 +480,8 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
 
         try:
             result = sandbox.execute_command("echo ok", timeout=10)
-            # Login-shell profiles can add stdout/stderr around the probe marker.
-            # Keep rejecting adapter failure diagnostics even if "ok" was printed.
+            # 登录壳剖面可以围绕探测器标记添加stdout/stderr.
+            # 继续拒绝适配器故障诊断，即使"ok"被打印出。
             lines = result.splitlines()
             healthy = "ok" in lines and not any(line.startswith(("Error:", "Exit Code:")) for line in lines)
             if not healthy:
@@ -500,7 +500,7 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
         with self._lock:
             warm_entry = self._warm_pool.pop(sandbox_id, None)
             if warm_entry is None:
-                return None  # Raced with another thread
+                return None  # 与另一人相赛会话
             admitted = self._accepting
             if admitted:
                 self._sandboxes[sandbox_id] = warm_entry[0]
@@ -536,10 +536,10 @@ class TenkiSandboxProvider(WarmPoolLifecycleMixin[TenkiSandbox], SandboxProvider
             logger.warning("%s", e)
 
     def shutdown(self) -> None:
-        # Shutdown retries cleanup but never reopens admission. An SDK call
-        # cannot be forcibly cancelled: its worker retains ownership and closes
-        # a late handle. Report unfinished work instead of pretending to drain
-        # it or blocking shutdown on an unbounded remote call.
+        # 关闭复工清理但永远不重新开放。 无法强制
+        # 取消 SDK 电话:其工人保留所有权并关
+        # 闭了后期的手柄。 报告未完成的工作而不是
+        # 假装耗尽它，或者阻止关闭无限制远程电话。
         with self._shutdown_lock:
             with self._lock:
                 if self._shutdown_complete:

@@ -22,7 +22,7 @@ from deerflow.config.subagents_config import (
 from deerflow.subagents.config import SubagentConfig
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -92,7 +92,7 @@ class TestSubagentOverrideConfig:
 
 
 # ---------------------------------------------------------------------------
-# SubagentsAppConfig – defaults and validation
+# SubagentsAppConfig - 默认和验证
 # ---------------------------------------------------------------------------
 
 
@@ -146,16 +146,16 @@ class TestSubagentsAppConfigDefaults:
         because Phase 2 acknowledged legitimate deep-research runs can exceed
         1M without compaction, so tightening to 1M unconditionally would
         prematurely cap summarization-off deployments."""
-        # Default (no summarization): 2M — preserves Phase 2 headroom.
+        # 默认(无总称):2M——保留第二阶段头室。
         budget_off = default_subagent_token_budget(summarization_enabled=False)
         assert budget_off.enabled is True
         assert budget_off.max_tokens == 2_000_000
         assert budget_off.warn_threshold == 0.7
-        # Summarization on: 1M — compaction justifies the tighter ceiling.
+        # 1M的简况——收缩说明必须收紧上限。
         budget_on = default_subagent_token_budget(summarization_enabled=True)
         assert budget_on.max_tokens == 1_000_000
-        # The AppConfig model-level default cannot read summarization.enabled,
-        # so it falls back to the no-compaction 2M; the builder recomputes via
+        # 模式级别默认值 AppConfig 不能读取 summarization.enabled,
+        # 因此它回到了无compaction 2M;构建者通过
         # get_token_budget_for(summarization_enabled=...).
         config = SubagentsAppConfig()
         assert config.token_budget.max_tokens == 2_000_000
@@ -165,7 +165,7 @@ class TestSubagentsAppConfigDefaults:
         """``get_token_budget_for`` must re-couple the DEFAULT ceiling to the
         summarization switch, but a user-set budget (global or per-agent) must
         always win regardless of the switch (#3875 Phase 3 review)."""
-        # Default global budget → re-coupled.
+        # 默认全球预算 + 重新挂钩。
         config = SubagentsAppConfig()
         assert config.get_token_budget_for("general-purpose", summarization_enabled=True).max_tokens == 1_000_000
         assert config.get_token_budget_for("general-purpose", summarization_enabled=False).max_tokens == 2_000_000
@@ -176,7 +176,7 @@ class TestSubagentsAppConfigDefaults:
         from deerflow.config.token_budget_config import TokenBudgetConfig
 
         config = SubagentsAppConfig(token_budget=TokenBudgetConfig(enabled=True, max_tokens=500_000))
-        # Explicit global wins for an agent with no per-agent override.
+        # 明确全球胜负智能体，没有代理重置。
         assert config.get_token_budget_for("general-purpose", summarization_enabled=True).max_tokens == 500_000
         assert config.get_token_budget_for("general-purpose", summarization_enabled=False).max_tokens == 500_000
 
@@ -192,7 +192,7 @@ class TestSubagentsAppConfigDefaults:
 
 
 # ---------------------------------------------------------------------------
-# SubagentsAppConfig resolution helpers
+# SubagentsAppConfig 解析帮助者
 # ---------------------------------------------------------------------------
 
 
@@ -279,12 +279,12 @@ class TestRuntimeResolution:
             agents={"bash": SubagentOverrideConfig(timeout_seconds=300, model=None)},
         )
         assert config.get_model_for("bash") is None
-        # Timeout override is still applied even when model is None.
+        # 即使型号是 None,仍然适用超时。
         assert config.get_timeout_for("bash") == 300
 
 
 # ---------------------------------------------------------------------------
-# load_subagents_config_from_dict / get_subagents_app_config singleton
+# load_subagents_config_from_dict / get_subagents_app_config 单子
 # ---------------------------------------------------------------------------
 
 
@@ -341,7 +341,7 @@ class TestLoadSubagentsConfig:
         cfg = get_subagents_app_config()
         assert cfg.get_model_for("general-purpose") == "qwen3.5-35b-a3b"
         assert cfg.get_model_for("bash") == "gpt-5.4"
-        # Other override fields on the same agent must still load correctly.
+        # 同一智能体上的其他覆盖字段仍必须正确装入。
         assert cfg.get_timeout_for("bash") == 300
 
     def test_load_empty_dict_uses_defaults(self):
@@ -366,7 +366,7 @@ class TestLoadSubagentsConfig:
 
 
 # ---------------------------------------------------------------------------
-# registry.get_subagent_config – runtime overrides applied
+# registry.get_subagent_config - 运行时应用的超常
 # ---------------------------------------------------------------------------
 
 
@@ -403,11 +403,11 @@ class TestRegistryGetSubagentConfig:
         """
         from deerflow.subagents.registry import get_subagent_config
 
-        load_subagents_config_from_dict({})  # no subagents config -> model defaults
+        load_subagents_config_from_dict({})  # 否子智能体配置 - > 模型默认
         config = get_subagent_config("general-purpose")
         assert config.max_turns == 150
         assert config.timeout_seconds == 1800
-        # Pin bash too so the config.example.yaml "bash=60" doc cannot drift.
+        # 平克也一样，所以 config.example.yaml "bash=60"医生不能漂移。
         assert get_subagent_config("bash").max_turns == 60
 
     def test_global_timeout_override_applied(self):
@@ -518,7 +518,7 @@ class TestRegistryGetSubagentConfig:
         assert overridden.model == "gpt-5.4-mini"
         assert overridden.name == original.name
         assert overridden.description == original.description
-        # No timeout / max_turns override was set, so they use global default / builtin.
+        # 没有设置超时 / max_turns 超常， 因此它们使用全局默认 / 内置。
         assert overridden.timeout_seconds == 900
         assert overridden.max_turns == original.max_turns
 
@@ -570,7 +570,7 @@ class TestRegistryGetSubagentConfig:
 
 
 # ---------------------------------------------------------------------------
-# registry.list_subagents – all agents get overrides
+# registry.list_subagents — 所有智能体都获得覆盖
 # ---------------------------------------------------------------------------
 
 
@@ -614,7 +614,7 @@ class TestRegistryListSubagents:
 
 
 # ---------------------------------------------------------------------------
-# Polling timeout calculation (logic extracted from task_tool)
+# 投票超时计算(从 task_tool 提取逻辑)
 # ---------------------------------------------------------------------------
 
 
@@ -624,11 +624,11 @@ class TestPollingTimeoutCalculation:
     @pytest.mark.parametrize(
         "timeout_seconds, expected_max_polls",
         [
-            (900, 192),  # default 15 min → (900+60)//5 = 192
-            (300, 72),  # 5 min → (300+60)//5 = 72
-            (1800, 372),  # 30 min → (1800+60)//5 = 372
-            (60, 24),  # 1 min → (60+60)//5 = 24
-            (1, 12),  # minimum → (1+60)//5 = 12
+            (900, 192),  # 默认 15分 − (900+60) //5 =192
+            (300, 72),  # 5分 = (300+60) //5 =72
+            (1800, 372),  # 30分 = (1800+60) //5 = 372
+            (60, 24),  # 1分 = (60+60) //5 = 24
+            (1, 12),  # 最小 + (1+60) //5 =12
         ],
     )
     def test_polling_timeout_formula(self, timeout_seconds: int, expected_max_polls: int):

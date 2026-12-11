@@ -22,23 +22,23 @@ EXCLUDED_DIR_NAMES = {
     ".hg",
     ".svn",
     ".cache",
-    # Stdio MCP subprocess temp/debug files live below this server-owned
-    # namespace. They remain addressable when a tool returns their path, but
-    # they are not user-authored workspace deliverables or workspace changes.
+    # Stdio MCP 子进程临时/调试文件位于服务器拥有的命
+    # 名空间下方。 当一个工具返回路径时， 它们仍然可以地址， 但
+    # 是它们不是用户授权的工作空间可实现的目标或工作空间的改变。
     MCP_INTERNAL_DIRNAME,
     ".next",
     ".venv",
-    # Transient per-step browser screenshots: live progress feedback surfaced in
-    # the browser panel + inline thumbnails, not workspace deliverables. Shared
-    # constant with the browser tools so the name cannot drift out of sync.
+    # 瞬间每步浏览器截图:在浏览器面板上浮出活的进度
+    # 反馈+内含缩略图，而不是工作空间可实现的目标。共
+    # 享恒定与浏览器工具共享，这样名称不能漂出同步。
     BROWSER_FRAMES_DIRNAME,
-    # Externalized oversized tool outputs (the tool-output budget middleware's
-    # default storage_subdir): process feedback the model reads back via
-    # read_file, not workspace deliverables — same intent as the browser frames
-    # exclusion above. Without this, a run that externalizes any tool output
-    # would trip run delivery verification (produced output never presented)
-    # and fail as an error. Custom storage_subdir values are passed through
-    # ``extra_excluded_dir_names`` instead.
+    # 外部化的超大工具输出(工具输出预算中间软件默认值为
+    # storage_subdir:该模型通过 read_file
+    # 读取过程反馈，而不是工作空间可交付内容，目的
+    # 与上面的浏览器框架排除相同。没有此选项，任何工具输出的
+    # 外部化运行都会绊倒运行的交付验证(生成输出从未显示)
+    # 失败为错误。自定义 storage_subdir 的值通过
+    # ``extra_excluded_dir_names`` 来传递。
     TOOL_RESULTS_DIRNAME,
     "__pycache__",
     "build",
@@ -121,12 +121,12 @@ def scan_workspace_roots(
     cache_dir = Path(text_cache_dir) if text_cache_dir is not None else None
     if cache_dir is not None:
         cache_dir.mkdir(parents=True, exist_ok=True)
-    # Operator-customized tool_output.storage_subdir values arrive here; the
-    # default name is already part of EXCLUDED_DIR_NAMES, so merging is safe.
-    # Only single-segment directory names are meaningful: os.walk yields
-    # one-segment dirnames, so a nested value like "cache/tool-results" would
-    # never match. ToolOutputConfig enforces the single-segment contract, so a
-    # multi-segment value is a caller error, not a silent no-op.
+    # 操作员定制 tool_output. storage_subdir 值到达此处。
+    # 默认名称已经是 EXCLUDED_DIR_NAMES 的一部分，所以合并是安全的。
+    # 只有单分目录名称才有意义: os.walk 出自单分目录的
+    # dirname,所以"cache/tool-results"等
+    # 巢中值永远无法相匹配。 ToolOutputConfig 执
+    # 行单分目录合同，所以多分目录值是调用者错误，而不是无声无声。
     excluded_dir_names = EXCLUDED_DIR_NAMES | extra_excluded_dir_names if extra_excluded_dir_names else EXCLUDED_DIR_NAMES
     files: dict[str, FileSnapshot] = {}
     scanned = 0
@@ -149,11 +149,11 @@ def scan_workspace_roots(
 
                 host_file = Path(dirpath) / filename
                 if host_file.is_symlink():
-                    # A symlink must never be followed for stat/content purposes: its
-                    # target can point anywhere on the host (including outside the
-                    # scanned root), so it is recorded as a metadata-only stub -
-                    # mirroring how binary/large/sensitive-looking files are handled
-                    # below - instead of being silently omitted from the snapshot.
+                    # 绝对不能为stat/content目的遵
+                    # 循一个同义链接:它的目标可以在主机上任意位
+                    # 置(包括扫描根外)指向，所以它被记录为只
+                    # 元数据分贝-镜像下面如何处理二进制/大/敏
+                    # 感外观文件，而不是被默默地从快照中省略。
                     symlink_snapshot = _snapshot_symlink(root, host_file)
                     if symlink_snapshot is not None:
                         files[symlink_snapshot.path] = symlink_snapshot
@@ -291,10 +291,10 @@ def _normalize_symlink_target(target: str) -> str:
 
 
 def _snapshot_symlink(root: WorkspaceRoot, host_file: Path) -> FileSnapshot | None:
-    # Deliberately never follows the link (no read_bytes()/open() on the target):
-    # the target may point anywhere on the host, including outside the scanned
-    # root, so stat'ing or reading through it here would risk exposing arbitrary
-    # host file content/metadata as if it belonged to the workspace.
+    # 故意永远不要跟随(目标上号 read_bytes () /open (): 目标:
+    # 目标可能在主机上指向任何地方，包括扫描根外，所
+    # 以在这里进行stat'或读取会冒着暴露任意主
+    # 机文件内容/元数据的风险，仿佛它属于工作空间。
     try:
         stat = host_file.lstat()
         size = stat.st_size

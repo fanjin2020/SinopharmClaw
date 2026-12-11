@@ -60,12 +60,12 @@ async def test_install_skill_archive_does_not_block_event_loop(tmp_path: Path, m
     async def _allow_scan(content: str, *, executable: bool = False, location: str = "SKILL.md", app_config=None, static_findings=None):
         return SimpleNamespace(decision="allow", reason="anchor stub")
 
-    # External dependency boundary only: the security scanner is an LLM call.
+    # 外部依赖边界:安全扫描仪是 LLM 呼叫。
     monkeypatch.setattr("deerflow.skills.installer.scan_skill_content", _allow_scan)
 
-    # Constructor resolves paths (one-time, cached in production via
-    # get_or_new_skill_storage); offloaded here so the anchor exercises only
-    # the install pipeline itself on the loop.
+    # 构造器会通过 get_or_new_skill_storage
+    # 解决路径(一次性，在生产中缓存)
+    # ;在此卸下，因此锚只练习安装管道本身在环上。
     storage = await asyncio.to_thread(LocalSkillStorage, host_path=str(tmp_path / "skills"))
 
     result = await storage.ainstall_skill_from_archive(archive)
@@ -97,8 +97,8 @@ async def test_user_scoped_install_skill_archive_does_not_block_event_loop(tmp_p
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
     monkeypatch.setattr(paths_mod, "_paths", None)
 
-    # Constructor resolves per-user paths; offloaded so the only production
-    # work on the loop is the install pipeline itself.
+    # 构造器解决每个用户路径。卸下后，所以
+    # 环路上唯一的生产活就是安装管线本身。
     storage = await asyncio.to_thread(UserScopedSkillStorage, "anchoruser", host_path=str(tmp_path / "skills"))
 
     result = await storage.ainstall_skill_from_archive(archive)

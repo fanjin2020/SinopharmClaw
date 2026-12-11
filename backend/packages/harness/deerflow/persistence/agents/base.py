@@ -54,20 +54,20 @@ def parse_agent_config(data: dict[str, Any], name: str) -> AgentConfig:
     except ValidationError as exc:
         if not any(error["loc"] == ("display_name",) for error in exc.errors()):
             raise
-        # A cosmetic value in old/hand-edited storage must not make the agent
-        # inaccessible. Retry only without that field: other errors still fail.
+        # 旧/手版存储器中的化妆品价值不能使智能体无法
+        # 进入。 重试时没有这个字段:其他错误仍然失败。
         data.pop("display_name", None)
         config = AgentConfig(**data)
         logger.warning("Ignoring invalid stored agent display_name for agent %r", name)
         return config
 
 
-# Delete outcome, mirroring the agents router's result:
-# a row/dir was removed ("deleted"); only a legacy shared-layout entry exists,
-# which the current write path never removes ("legacy"); nothing was there
-# ("missing"); or a per-user directory exists holding memory/facts data but is
-# not a custom agent (no config.yaml), so it is preserved rather than deleting a
-# user's memory ("not-custom-agent", #4279).
+# 删除结果， 镜像智能体路由器的结果:
+# a 行/ dir被删除("删除");仅存在遗留的共享放出
+# 条目，当前写入路径从未去除("遗留");不存在("缺失")
+# ;或每个用户目录存在持有内存/事实数据，但并非自定义智
+# 能体(不是 config.yaml ),因此保留了该条目，
+# 而不是删除用户的记忆("不是客户代理",#4279).
 AgentDeleteOutcome = Literal["deleted", "legacy", "missing", "not-custom-agent"]
 
 

@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Module names mocked to break circular imports (same set as test_subagent_executor.py)
+# 打破循环进口的模块名称模拟的 (与 test_subagent_executor.py 相同)
 _MOCKED_MODULE_NAMES = [
     "deerflow.agents",
     "deerflow.agents.thread_state",
@@ -124,7 +124,7 @@ class TestSubagentCheckpointerIsolation:
             tools=[],
         )
 
-        # Simulate lazy model_name resolution
+        # 模拟懒惰 model_name
         def fake_create_chat_model(**kwargs):
             return MagicMock()
 

@@ -44,8 +44,8 @@ def _compose_nginx_script(compose_path: Path) -> str:
 
 
 def _helm_nginx_script() -> str:
-    # The template carries Helm expressions elsewhere; the nginx container's
-    # ``args`` block is plain YAML, so pull the folded scalar out textually.
+    # 模板在别处载有 Helm 表达;nginx容器的
+    # ``args`` 块是平地 YAML,所以用文字将折叠的相片拉出。
     text = HELM_NGINX_DEPLOYMENT.read_text(encoding="utf-8")
     match = re.search(r"args:\n\s+- >-\n((?:\s{14}.*\n)+)", text)
     assert match, "could not find the nginx args block in the Helm deployment"
@@ -70,11 +70,11 @@ def test_every_nginx_launcher_strips_the_ipv6_listen_when_ipv6_is_unavailable(la
     script = LAUNCHERS[launcher]()
 
     guard = _guard(script)
-    # The guard must run on the copied config, between the copy and the start.
+    # 警卫必须在复制的配置上运行，在复制到开始之间运行。
     assert script.index("cp /etc/nginx/nginx.conf.template") < guard.start() < script.index("nginx -")
     start = script[guard.end() :]
     explicit = re.search(r"nginx (?:.*\s)?-c (\S+)", start)
-    loaded = explicit.group(1) if explicit else "/etc/nginx/nginx.conf"  # nginx's compiled-in default
+    loaded = explicit.group(1) if explicit else "/etc/nginx/nginx.conf"  # nginx 的默认编译
     assert guard.group("target") == loaded, f"the guard edits {guard.group('target')} but nginx loads {loaded}"
 
 

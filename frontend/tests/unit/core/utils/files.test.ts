@@ -31,9 +31,9 @@ test.each(["constructor", "data.constructor", "__proto__", "data.__proto__"])(
   },
 );
 
-// `extensionMap` maps a file extension to a language name. Both halves of that
-// direction matter: `checkCodeFile` tests extension membership, and the language
-// is what the editor and previewers receive.
+// `extensionMap` 将文件扩展为语言名称。
+// 两者都包含方向事项的一半: `checkCodeFile`
+// 测试扩展成员， 语言是编辑和预览者得到的。
 test("resolves a language from its extension", () => {
   expect(checkCodeFile("script.hs")).toEqual({
     isCodeFile: true,

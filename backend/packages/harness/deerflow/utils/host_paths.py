@@ -24,9 +24,9 @@ def extended_length_path(path: Path) -> Path:
         return path
     absolute = os.path.abspath(path)
     if absolute.startswith("\\\\"):
-        # Win32 only accepts \\?\UNC\server\share\...; a share-less UNC root
-        # (\\server, \\server\, or a bare \) is not a valid device path, so
-        # keep its ordinary spelling instead of forging an invalid one.
+        # Win32只接受\\\?\ UNC \server\share\.;
+        # 一个没有股份的根 UNC 不是有效的设备路径(\\ server,
+        # \\ server\或赤),所以保留其普通拼写而不是伪造无效的。
         server, separator, share = absolute[2:].partition("\\")
         if server and separator and share:
             return Path("\\\\?\\UNC\\" + absolute[2:])
@@ -34,9 +34,9 @@ def extended_length_path(path: Path) -> Path:
     return Path("\\\\?\\" + absolute)
 
 
-# Windows also treats the ISO-8859-1 superscript digits ¹, ² and ³ as device numbers.
+# Windows还将 ISO -8859-1上标数字1,2和3作为设备编号处理。
 # https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
-# CONIN$ and CONOUT$ open the console input and output buffers, not ordinary files.
+# CONIN 美元)和 CONOUT 美元)打开了控制台输入和输出缓冲器，而不是普通文件。
 # https://learn.microsoft.com/en-us/windows/console/console-handles
 _WINDOWS_RESERVED_NAMES = frozenset({"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {f"COM{i}" for i in "123456789¹²³"} | {f"LPT{i}" for i in "123456789¹²³"})
 
@@ -58,8 +58,8 @@ def windows_incompatible_segment(segment: str) -> str | None:
         return None
     if segment.endswith((" ", ".")):
         return "trailing dot or space"
-    # Windows ignores ASCII spaces before a device name's extension (NUL .txt).
-    # Trim only for comparison; ordinary filenames must retain their spaces.
+    # Windows忽略了 ASCII 设备名扩展前的空格 NUL.txt).
+    # 仅用于比较的调理。 普通文件名必须保留其空格。
     stem = segment.split(".", 1)[0].rstrip(" ")
     if stem.upper() in _WINDOWS_RESERVED_NAMES:
         return "reserved Windows device name"

@@ -95,11 +95,11 @@ async def test_backoff_jitter_is_capped_by_remaining_budget(requests, monkeypatc
 
     assert requests.await_count == 2
     sleep.assert_awaited_once()
-    # Tolerance, not an exact bound: deadline = now + budget rounds, so the
-    # remaining-budget cap can land above the exact 0.05 by ~ulp(loop.time())/4
-    # — the error scales with the host's uptime, not with 0.05. A relative
-    # tolerance covers any realistic uptime while a genuine regression
-    # overshoots the cap by >= 0.025.
+    # 容忍，而不是确切的束缚:最后期限=现在+预算回合，
+    # 所以剩余的预算上限可以降落在准确的0.05上到~
+    # ulp loop.time () /4 ——与宿主的
+    # 上升时间相差错比，而不是0.05。 相对容忍覆盖任
+    # 何现实的上升时间，而真实回归将上限射出0.025。
     assert 0 < sleep.await_args.args[0] <= 0.05 * (1 + 2**-24)
 
 
@@ -109,9 +109,9 @@ async def test_shared_deadline(requests, monkeypatch, during_backoff):
     loop = asyncio.get_running_loop()
     real_time = loop.time
     start = 0.0
-    # Freeze only mock-client setup. Once the request starts, the actual asyncio
-    # deadline runs for 50ms; host scheduling cannot consume it before this test
-    # reaches the request/backoff operation it intends to exercise.
+    # 冻结只设置模拟客户端。 一旦请求启动， 实际的
+    # Ayncio 最后期限为 50 ms; 主机调度不
+    # 能在测试达到它打算进行的请求/ 后退操作之前消耗。
     monkeypatch.setattr(loop, "time", lambda: start)
 
     async def post(*args, **kwargs):

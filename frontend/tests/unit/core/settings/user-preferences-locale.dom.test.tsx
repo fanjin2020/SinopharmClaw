@@ -87,7 +87,7 @@ describe("notification language follows the UI language", () => {
   });
 
   it("writes nothing to an older Gateway that does not know the field", async () => {
-    // Its strict schema would reject the PATCH and hold every other edit.
+    // 其严格的计划会拒绝 PATCH,并举行其他的编辑。
     mocks.server = { notification_enabled: true };
     render(<Workspace locale="zh-CN" />);
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1));
@@ -101,7 +101,7 @@ describe("notification language follows the UI language", () => {
     render(<Workspace locale="zh-CN" />);
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1));
     await settle();
-    // Another device switched the account to English.
+    // 另一个设备将账户切换为英文。
     mocks.server = { locale: "en-US" };
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -109,7 +109,7 @@ describe("notification language follows the UI language", () => {
     await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(2));
     await settle();
     expect(patches()).toEqual([]);
-    // Switching here still saves this device's choice.
+    // 切换这里仍然可以保存此设备的选择。
     act(() => switchLocale("en-US"));
     act(() => switchLocale("zh-CN"));
     await waitFor(() => expect(patches()).toEqual([{ locale: "zh-CN" }]));

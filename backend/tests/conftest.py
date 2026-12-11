@@ -14,22 +14,22 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Make 'app' and 'deerflow' importable from any working directory
+# 从任何工作目录中导入“ app” 和“ deerflow”
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
-# Break the circular import chain that exists in production code:
+# 打破生产代码中存在的循环导入链:
 #   deerflow.subagents.__init__
-#     -> .executor (SubagentExecutor, SubagentResult)
+#     - >. 执行者 SubagentExecutor, SubagentResult
 #       -> deerflow.agents.thread_state
 #         -> deerflow.agents.__init__
 #           -> lead_agent.agent
 #             -> subagent_limit_middleware
-#               -> deerflow.subagents.executor  <-- circular!
+#               - > deerflow.subagents.executor < -- 环形!
 #
-# By injecting a mock for deerflow.subagents.executor *before* any test module
-# triggers the import, __init__.py's "from .executor import ..." succeeds
-# immediately without running the real executor module.
+# 通过在*任何测试模块触发导入之前为 deerflow.subagents.executor
+# *插入 a 模拟， __init__.py's "从
+# .executor import." 立即成功，而无需运行真正的执行模块。
 _executor_mock = MagicMock()
 _executor_mock.SubagentExecutor = MagicMock
 _executor_mock.SubagentResult = MagicMock
@@ -67,15 +67,15 @@ def provisioner_module():
 
 
 # ---------------------------------------------------------------------------
-# Auto-set user context for every test unless marked no_auto_user
+# 除非标记， 每次测试的自动设置用户上下文 no_auto_user
 # ---------------------------------------------------------------------------
 #
-# Repository methods read ``user_id`` from a contextvar by default
-# (see ``deerflow.runtime.user_context``). Without this fixture, every
-# pre-existing persistence test would raise RuntimeError because the
-# contextvar is unset. The fixture sets a default test user on every
-# test; tests that explicitly want to verify behaviour *without* a user
-# context should mark themselves ``@pytest.mark.no_auto_user``.
+# 存储器方法默认读取自上下文var ``user_id`` (见
+# ``deerflow.runtime.user_context`` ).
+# 如果没有这个测试夹具，每个先前存在的持久性测试都会提高 RuntimeError,
+# 因为上下文var是未设置的。 测试夹具在每个测试上设置了
+# 一个默认测试用户。 测试中明确想要验证行为 * 没有用户 * 的测试
+# 上下文应标出自己 ``@pytest.mark.no_auto_user``.
 
 
 @pytest.fixture(autouse=True)

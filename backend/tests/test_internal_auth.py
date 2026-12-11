@@ -65,16 +65,16 @@ def test_get_internal_user_normalises_unsafe_owner_user_id():
     assert "/" not in user_a.id
     assert ".." not in user_a.id
 
-    # Negative chat ids and unsafe punctuation must be normalised.
+    # 负式聊天ID和不安全的标点必须实现正态化。
     user_neg = internal_auth.get_internal_user(owner_user_id="-1001234567890:alice")
     assert user_neg.id == make_safe_user_id("-1001234567890:alice")
     assert ":" not in user_neg.id
     assert user_neg.system_role == "internal"
 
-    # Already-safe ids pass through unchanged.
+    # 安全身份证明没有改变
     user_safe = internal_auth.get_internal_user(owner_user_id="alice_42")
     assert user_safe.id == "alice_42"
 
-    # Empty / None falls back to default.
+    # 空 / None 倒回默认值。
     assert internal_auth.get_internal_user().id == "default"
     assert internal_auth.get_internal_user(owner_user_id="").id == "default"

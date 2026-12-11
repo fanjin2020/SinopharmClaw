@@ -93,8 +93,8 @@ def test_same_size_edit_with_unchanged_mtime_is_detected(config_path: Path) -> N
     get_extensions_config()
     stat_before = config_path.stat()
 
-    # Same byte length, and the mtime pinned back, so neither stat field can
-    # reveal the edit: only the content digest does.
+    # 相同的字节长度，而mtime被后被封住，因此两
+    # 个stat字段都无法显示编辑:只有内容摘要才有。
     _write_from_peer_process(config_path, _filesystem_server_payload("/data/alphb"))
     os.utime(config_path, ns=(stat_before.st_atime_ns, stat_before.st_mtime_ns))
     assert config_path.stat().st_size == stat_before.st_size
@@ -116,8 +116,8 @@ def test_local_bash_allowlist_follows_peer_write(config_path: Path) -> None:
 def test_half_written_file_keeps_last_known_good_and_warns_once(config_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     first = get_extensions_config()
 
-    # atomic_write_extensions_config falls back to an in-place overwrite on a
-    # bind-mounted file, so a peer can observe a truncated document.
+    # atomic_write_extensions_config 倒回
+    # 到绑定挂载文件中的正处覆盖，因此对等点可以观察到一个被截取的文档。
     config_path.write_text('{"mcpServers": {"filesystem": {"enabled": true, "type": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/serv', encoding="utf-8")
 
     with caplog.at_level(logging.WARNING, logger=_LOGGER_NAME):
@@ -129,7 +129,7 @@ def test_half_written_file_keeps_last_known_good_and_warns_once(config_path: Pat
     assert _KEEPING_PREVIOUS in warnings[0].getMessage()
     assert str(config_path) in warnings[0].getMessage()
 
-    # Once the writer finishes, the new revision is adopted.
+    # 编剧完成后，通过新修订。
     _write_from_peer_process(config_path, _filesystem_server_payload("/data/beta"))
     assert _allowed_paths_of(get_extensions_config()) == ["/data/beta"]
 
@@ -137,8 +137,8 @@ def test_half_written_file_keeps_last_known_good_and_warns_once(config_path: Pat
 def test_invalid_revision_warning_does_not_leak_resolved_values(config_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     get_extensions_config()
     monkeypatch.setenv("EXT_FRESHNESS_SECRET", "hunter2-secret")
-    # Valid JSON, invalid schema: ``args`` must be a list. The resolved
-    # placeholder is the failing input, which pydantic embeds in its message.
+    # 有效 JSON,无效的 schema: ``args``
+    # 必须是列表。 解析的占位符是失败的输入， 它嵌入到其信件中。
     config_path.write_text(
         '{"mcpServers": {"filesystem": {"enabled": true, "type": "stdio", "command": "npx", "args": "$EXT_FRESHNESS_SECRET"}}, "skills": {}}',
         encoding="utf-8",
@@ -184,7 +184,7 @@ def test_deleted_file_keeps_last_known_good_until_it_returns(config_path: Path, 
 def test_search_mode_deletion_during_reload_keeps_last_known_good(config_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, deletion_stage: str) -> None:
     monkeypatch.delenv("DEER_FLOW_EXTENSIONS_CONFIG_PATH")
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(tmp_path))
-    # Keep search-mode fallback locations isolated from the checkout's config.
+    # 保持搜索-模式回退位置与出票配置相隔离。
     monkeypatch.setattr(extensions_config_module, "__file__", str(tmp_path / "isolated/backend/packages/harness/deerflow/config/extensions_config.py"))
     assert ExtensionsConfig.resolve_config_path() == config_path
     first = get_extensions_config()
@@ -231,7 +231,7 @@ def test_config_appearing_after_unconfigured_start_is_adopted(tmp_path: Path, mo
         loaded = get_extensions_config()
         assert _allowed_paths_of(loaded) == ["/data/alpha"]
 
-        # Search mode losing the file keeps the last-known-good configuration.
+        # 搜索模式丢失文件会保留最后已知的好配置。
         resolved[0] = None
         assert get_extensions_config() is loaded
     finally:
@@ -274,7 +274,7 @@ def test_reload_with_explicit_path_follows_that_file(config_path: Path, tmp_path
     assert _allowed_paths_of(reloaded) == ["/data/explicit"]
     assert get_extensions_config() is reloaded, "default resolution must not pull the cache back"
 
-    # Edits to the explicitly chosen file are followed; the default file is not.
+    # 遵循了对明确选中文件的编辑。 默认文件不是。
     _write_from_peer_process(explicit, _filesystem_server_payload("/data/explicit-2"))
     assert _allowed_paths_of(get_extensions_config()) == ["/data/explicit-2"]
     _write_from_peer_process(config_path, _filesystem_server_payload("/data/beta"))
@@ -283,7 +283,7 @@ def test_reload_with_explicit_path_follows_that_file(config_path: Path, tmp_path
     explicit.unlink()
     assert _allowed_paths_of(get_extensions_config()) == ["/data/explicit-2"]
 
-    # An argument-less reload returns to default resolution.
+    # 无参数的重装返回默认解析。
     assert _allowed_paths_of(reload_extensions_config()) == ["/data/beta"]
     assert _allowed_paths_of(get_extensions_config()) == ["/data/beta"]
 

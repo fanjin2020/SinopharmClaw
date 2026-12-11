@@ -32,13 +32,13 @@ class TestTitleConfig:
 
     def test_config_validation(self):
         """Test configuration validation."""
-        # max_words should be between 1 and 20
+        # max_words 应为1至20岁
         with pytest.raises(ValueError):
             TitleConfig(max_words=0)
         with pytest.raises(ValueError):
             TitleConfig(max_words=21)
 
-        # max_chars should be between 10 and 200
+        # max_chars 应为10至200之间
         with pytest.raises(ValueError):
             TitleConfig(max_chars=5)
         with pytest.raises(ValueError):
@@ -61,15 +61,15 @@ class TestTitleConfig:
         """Test global config getter and setter."""
         original_config = get_title_config()
 
-        # Set new config
+        # 设置新配置
         new_config = TitleConfig(enabled=False, max_words=10)
         set_title_config(new_config)
 
-        # Verify it was set
+        # 校验它已经设定
         assert get_title_config().enabled is False
         assert get_title_config().max_words == 10
 
-        # Restore original config
+        # 恢复原始配置
         set_title_config(original_config)
 
 
@@ -82,22 +82,22 @@ class TestTitleMiddleware:
         assert middleware is not None
         assert middleware.state_schema is not None
 
-    # TODO: Add integration tests with mock Runtime
+    # TODO: 加入融合测试与模拟运行时
     # def test_should_generate_title(self):
-    #     """Test title generation trigger logic."""
+    #     """试题生成触发逻辑"".
     #     pass
 
     # def test_generate_title(self):
-    #     """Test title generation."""
+    #     """试题生成".
     #     pass
 
     # def test_after_agent_hook(self):
-    #     """Test after_agent hook."""
+    #     """试取 after_agent 钩取".
     #     pass
 
 
-# TODO: Add integration tests
-# - Test with real LangGraph runtime
-# - Test title persistence with checkpointer
-# - Test fallback behavior when LLM fails
-# - Test concurrent title generation
+# TODO: 添加整合测试
+# - 实相试验 LangGraph 运行时
+# - 测试标题是否持续使用检查点存储器
+# - 测试回退行为当 LLM 失败
+# - 测试同时生成标题

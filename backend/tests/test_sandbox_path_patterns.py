@@ -42,9 +42,9 @@ def _legacy_local_pattern(base: str) -> re.Pattern[str]:
     return re.compile(re.escape(base) + r"(?=/|$|[^\w./-])" + r"(?:[/\\][^\s\"';&|<>()]*)?")
 
 
-# The only intentional change to either expression since the extraction: the
-# tail also stops at ``:``, so a ``:``-joined path list ($PATH, $PYTHONPATH)
-# cannot swallow a second host path into the first match's tail.
+# 自取出后唯一有意对两种表达方式的改变:尾巴也停留于 ``:``,
+# 因此一个 ``:`` -joined路径列表 $PATH,
+# $PYTHONPATH 无法吞入第二主机路径入出第一对比赛的尾巴。
 _LEGACY_TAIL = r"(?:[/\\][^\s\"';&|<>()]*)?"
 _CURRENT_TAIL = r"(?:[/\\][^\s\"';&|<>():]*)?"
 
@@ -54,8 +54,8 @@ def _with_current_tail(legacy: str) -> str:
     return legacy.removesuffix(_LEGACY_TAIL) + _CURRENT_TAIL
 
 
-# The second intentional change: a base must start a path, so it no longer
-# matches inside a longer path or URL (``.../artifacts/mnt/user-data/...``).
+# 第二个有意变化:一个基地必须开始一条路径，所以它不再在更长的路径内相匹配或
+# URL ``.../artifacts/mnt/user-data/...``.
 _CURRENT_START = r"(?<![\w.~-])"
 
 
@@ -71,9 +71,9 @@ _BASES = [
     "/Users/a/.deer-flow/users/u1/threads/t1/user-data",
     "C:\\host\\skills",
     "/host/技能",
-    # Drive root: the only base either caller can hand the helper that still ends in a
-    # separator (``Path.resolve()`` strips them everywhere else), so it is the one shape
-    # that goes red if the helper starts normalizing the base it is given.
+    # 驱动根:任何一个调用者都可以将仍然以分隔符
+    # ``Path.resolve()`` 结束的帮助者递出，将它们从其它地方剥去，
+    # 所以如果帮助者开始使其得到的基数正常化，它就是红色的一面形状。
     "C:\\",
 ]
 
@@ -104,7 +104,7 @@ def test_separator_agnostic_is_the_only_difference_between_the_two_modes() -> No
     assert build_output_mask_pattern(windows_base, separator_agnostic=True).search(posix_spelling)
     assert build_output_mask_pattern(windows_base).search(posix_spelling) is None
 
-    # On a base with no separator ambiguity the two modes agree exactly.
+    # 在没有分隔符的基础之上，两种模式完全一致。
     posix_base = "/host/skills"
     assert build_output_mask_pattern(posix_base, separator_agnostic=True).pattern == build_output_mask_pattern(posix_base).pattern
 
@@ -113,14 +113,14 @@ def test_boundary_still_rejects_prefix_siblings_and_accepts_real_segments() -> N
     """The #4035/#4053 rule itself, now asserted once against the shared helper."""
     pattern = build_output_mask_pattern("/host/skills")
 
-    # Matches: the root itself, a child, a Windows-separated child, and a root
-    # followed by text punctuation (``$`` and the ``[^\w./-]`` class).
+    # 匹配:根本身，一个孩子，一个Windows分离的孩子，以及一个接
+    # 后文字平分 ``$`` 和 ``[^\w./-]`` 等类的根。
     assert pattern.fullmatch("/host/skills")
     assert pattern.match("/host/skills/a/b.md")
     assert pattern.match("/host/skills\\a\\b.md")
     assert pattern.search("paths: /host/skills, and more")
 
-    # Does not match inside a sibling that merely shares the prefix.
+    # 和兄弟间不匹配， 仅仅分享前缀。
     assert pattern.search("/host/skills-extra/file.md") is None
     assert pattern.search("/host/skills.bak") is None
     assert pattern.search("/host/skills2/file.md") is None
@@ -137,10 +137,10 @@ def test_direct_replacer_matches_the_shared_boundary_and_tail_contract() -> None
 
 
 def test_direct_replacer_normalizes_nested_tail_to_virtual_posix_style() -> None:
-    # The tail is sliced from the original output, so a Windows-spelled nested
-    # path kept its backslashes and was spliced into the POSIX-style virtual
-    # path as e.g. /mnt/skills/pkg\\a.md. Virtual paths are always POSIX, so
-    # nested tails must be normalized the same way depth-1 tails already are.
+    # 尾巴由原出品被切出，因此一款由Windows拼接的嵌入式路由能保
+    # 持后鞭打并被分出到 POSIX -风格虚拟路由为 e.g.
+    # /mnt/skills/pkg\\a.md. 虚拟路由总是 POSIX,
+    # 所以嵌入式的嵌入式后尾必须像已经是深度-1尾巴一样正常化。
     assert (
         path_patterns_module.replace_output_path_matches(
             "see \\host\\skills\\pkg\\a.md",
@@ -294,11 +294,11 @@ def test_tools_mask_patterns_route_through_the_helper(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("output", "expected"),
     [
-        # A base inside a longer path is not that path.
+        # 长道中的基地不是这条道。
         ("log at /var/data/app.log", "log at /var/data/app.log"),
         ("backup/data/x and ./data/y and ~/data/z", "backup/data/x and ./data/y and ~/data/z"),
         ("see https://example.com/data/report.csv", "see https://example.com/data/report.csv"),
-        # A base that starts a path still maps, including after ``/`` and punctuation.
+        # 一个启动路径静态图的基地，包括 ``/`` 和通点后。
         ("file:///data/report.html", "file:///mnt/data/report.html"),
         ("--out=/data/x, PATH=/data/bin:/data/lib", "--out=/mnt/data/x, PATH=/mnt/data/bin:/mnt/data/lib"),
         ("/data/a (/data/b)", "/mnt/data/a (/mnt/data/b)"),

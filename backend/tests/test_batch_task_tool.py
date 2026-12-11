@@ -297,7 +297,7 @@ def test_bound_batch_tools_sync_path_uses_the_explicit_submitter(monkeypatch) ->
     monkeypatch.setattr(tool_module, "get_subagent_batch_submitter", lambda: fallback)
     _mock_subagent_catalog(monkeypatch)
 
-    # Snapshot func so monkeypatch undoes the in-place wrap after this test.
+    # 抓取真菌猴子帕克取消测试后的位置包装
     monkeypatch.setattr(tool_module.batch_task, "func", tool_module.batch_task.func)
     _ensure_sync_invocable_tool(tool_module.batch_task)
 

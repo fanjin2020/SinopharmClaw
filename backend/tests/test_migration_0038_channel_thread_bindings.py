@@ -33,7 +33,7 @@ async def test_0038_remains_in_the_single_migration_chain():
     assert len(script.get_heads()) == 1
     assert REVISION in {revision.revision for revision in script.walk_revisions()}
     assert script.get_revision(REVISION).down_revision == PREVIOUS
-    # alembic_version.version_num is VARCHAR(32).
+    # alembic_version. version_num 为 VARCHAR (32.
     assert len(REVISION) <= 32
 
 
@@ -104,8 +104,8 @@ async def test_0038_creates_the_table_matching_the_orm_and_downgrades_cleanly(tm
         assert shape["columns"]["user_id"]["nullable"] is False
         assert shape["columns"]["created_at"]["nullable"] is False
         assert shape["columns"]["updated_at"]["nullable"] is False
-        assert shape["indexes"][INDEX] == ["channel_name", "chat_id"]  # serves list_entries(channel) and the prefix remove
-        # ``make migrate-rev`` would propose nothing: the revision matches the ORM model.
+        assert shape["indexes"][INDEX] == ["channel_name", "chat_id"]  # 服务 list_entries (通道)和删除前缀
+        # ``make migrate-rev`` 不会提出任何建议:修订与 ORM 模式相符。
         assert await _orm_diff(engine) == []
 
         async with engine.begin() as conn:
@@ -123,11 +123,11 @@ async def test_0038_creates_the_table_matching_the_orm_and_downgrades_cleanly(tm
         shape = await _shape(engine)
         assert TABLE not in shape["tables"]
         async with engine.connect() as conn:
-            # The index goes with the table on downgrade (named, so a leftover would be visible).
+            # 指数与下级的表格(名取出，因此所剩的会被看到)相接。
             leftover = await conn.run_sync(lambda sync: [name for table in sa.inspect(sync).get_table_names() for name in {index["name"] for index in sa.inspect(sync).get_indexes(table)} if name == INDEX])
         assert leftover == []
 
-        # Downgrade then upgrade again is clean.
+        # 降级后再升级是干净的。
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         shape = await _shape(engine)
         assert TABLE in shape["tables"]
@@ -150,18 +150,18 @@ async def test_0038_completes_a_partially_applied_upgrade(tmp_path, backend):
                 await conn.execute(sa.text(f'CREATE SCHEMA "{schema}"'))
         await asyncio.to_thread(command.upgrade, cfg, PREVIOUS)
         async with engine.begin() as conn:
-            # The table exists but its index was never built (an interrupted earlier attempt).
+            # 该表存在，但其索引从未被构建(之前的尝试被中断).
             await conn.run_sync(Base.metadata.create_all, tables=[ChannelThreadBindingRow.__table__])
             await conn.execute(sa.text(f"DROP INDEX {INDEX}"))
             await conn.execute(sa.insert(ChannelThreadBindingRow).values(key="slack:C1", channel_name="slack", chat_id="C1", thread_id="thread-1", user_id="", created_at=1.0, updated_at=1.0))
 
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
-        assert INDEX in (await _shape(engine))["indexes"]  # the partial upgrade is completed
+        assert INDEX in (await _shape(engine))["indexes"]  # 部分升级完成
         async with engine.connect() as conn:
             assert (await conn.execute(sa.text(f"SELECT thread_id FROM {TABLE} WHERE key='slack:C1'"))).scalar_one() == "thread-1"
             assert (await conn.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == REVISION
 
-        # A downgrade after someone already dropped the table still completes.
+        # 已经有人把桌子放下了之后的降级还算完成
         async with engine.begin() as conn:
             await conn.execute(sa.text(f"DROP TABLE {TABLE}"))
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)
@@ -183,8 +183,8 @@ async def test_bootstrap_provisions_the_table_on_an_empty_database_and_is_idempo
         assert set(shape["columns"]) == COLUMNS
         assert INDEX in shape["indexes"]
         async with engine.connect() as conn:
-            # Bootstrap runs the chain to its head, which this test no longer
-            # owns once later revisions chain after 0038.
+            # 靴子将链子运行到其头部，这个测试在
+            # 0038后不再拥有一次后期的修改链。
             assert (await conn.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == bootstrap._get_head_revision()
     finally:
         await engine.dispose()

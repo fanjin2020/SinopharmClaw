@@ -160,7 +160,7 @@ def _execute_with_open_session_stdin(command, env=None, *, shell="/bin/sh", term
         env={**os.environ, **(env or {})},
     )
     try:
-        # communicate() would close the inherited session stdin and mask the bug.
+        # communication () 将关闭继承的会话 stdin 并遮盖错误。
         proc.wait(timeout=5)
         stdout = proc.stdout.read().decode()
         return SimpleNamespace(data=SimpleNamespace(output=stdout, stdout=stdout, stderr=proc.stderr.read().decode(), exit_code=proc.returncode))
@@ -180,7 +180,7 @@ def test_command_preserves_transport_stdin_and_explicit_input(sandbox, tmp_path,
     """Model the actual AIO transports: shell PTY versus bash.exec's open pipe."""
     from deerflow.integrations.lark_broker import LARK_BROKER_URL_ENV
 
-    # The shim ignores terminal input, while explicit input is drained to EOF.
+    # shim忽略了终端输入，而明确的输入被排入 EOF.
     reader = f"{shlex.quote(sys.executable)} -c 'import sys; print(\"tty\" if sys.stdin.isatty() else repr(sys.stdin.read()))'"
     expected = "''\n" if execution_path == "env" else "tty\n"
     if input_kind == "pipeline":
@@ -304,7 +304,7 @@ def test_persistent_shell_preserves_session_state(sandbox, tmp_path):
     sandbox._client.shell.exec_command = record_command
     sandbox.execute_command(f"cd {shlex.quote(str(tmp_path))}; export SESSION_VALUE=preserved")
     sandbox.execute_command('printf "%s\\n" "$PWD" "$SESSION_VALUE"; exit 7')
-    # Run the commands in one shell, as the persistent AIO session does.
+    # 在一个外壳中运行命令， 如持久 AIO 会话所做的。
     completed = subprocess.run(["/bin/sh", "-c", "\n".join(commands)], input=b"", capture_output=True, timeout=5)
     assert completed.returncode == 7
     assert completed.stdout.decode().splitlines() == [str(tmp_path), "preserved"]
@@ -363,7 +363,7 @@ class TestExecuteCommandSerialization:
         sandbox._client.shell.exec_command = slow_exec
 
         def worker(cmd):
-            barrier.wait()  # ensure all threads contend for the lock simultaneously
+            barrier.wait()  # 保证所有会话同时为锁进行争吵
             sandbox.execute_command(cmd)
 
         threads = []
@@ -376,8 +376,8 @@ class TestExecuteCommandSerialization:
         for t in threads:
             t.join()
 
-        # Verify serialization: each "enter" should be followed by its own
-        # "exit" before the next "enter" (no interleaving).
+        # 校验序列:每"入"出后，下"入"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出
+        # "出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"
         enters = [i for i, (action, _) in enumerate(call_log) if action == "enter"]
         exits = [i for i, (action, _) in enumerate(call_log) if action == "exit"]
         assert len(enters) == 3
@@ -441,16 +441,16 @@ class TestErrorObservationRetry:
 
         assert result == "ok"
         assert len(exec_calls) == 2
-        # First attempt runs on the default session (no id).
+        # 第一次尝试运行在默认会话上( 无 id)。
         assert "id" not in exec_calls[0]
-        # A fresh session was explicitly created...
+        # 明确创建了新的会话...
         assert len(created_ids) == 1
         assert len(created_ids[0]) == 36  # UUID format
-        # ...and the retry targets exactly that created session, never an
-        # uncreated/fabricated id (which would 404).
+        # ...以及重新测试的目标准确的创造了会话， 从来
+        # 没有一个未创建/ 伪造的ID( 这将404 ).
         assert exec_calls[1].get("id") == created_ids[0]
-        # The recovered session is promoted: future commands must not return
-        # to the corrupted implicit default session.
+        # 恢复会话被促进:未来命令决不
+        # 能回到被腐蚀的隐性默认会话。
         assert cleaned_ids == []
         assert sandbox.execute_command("again") == "ok"
         assert exec_calls[-1].get("id") == created_ids[0]
@@ -654,8 +654,8 @@ class TestErrorObservationRetry:
         sandbox._client.shell.create_session = lambda id, **kwargs: SimpleNamespace(data=SimpleNamespace(session_id=id))
         sandbox._client.shell.cleanup_session = mock_cleanup_session
 
-        # The retry succeeded; the swallowed cleanup error must not turn this
-        # into an "Error: ..." result.
+        # 重试成功。被吞噬的清理错误不
+        # 能将它变成"错误:."的结果。
         assert sandbox.execute_command("test") == "recovered"
 
     def test_failed_replacement_never_falls_back_to_corrupt_default(self, sandbox):
@@ -680,8 +680,8 @@ class TestErrorObservationRetry:
         assert sandbox.execute_command("second") == "healthy"
         assert exec_ids[0] is None
         assert exec_ids[1] == created_ids[0]
-        # The next call creates another explicit session instead of touching
-        # the already-proven-corrupt implicit default again.
+        # 下一个呼叫会创造另一个明确的会话，而不是再
+        # 次触及已经证实的-corrupt隐含的默认。
         assert exec_ids[2] == created_ids[1]
         assert all(session_id is not None for session_id in exec_ids[1:])
 
@@ -1080,7 +1080,7 @@ class TestShellSessionCreationOwnership:
         thread.start()
         assert first_entered.wait(timeout=2)
 
-        # This create began while the plane was still CLEAN.
+        # 这个创造开始于飞机静止 CLEAN 期间。
         assert (
             sandbox.execute_command_in_scope(
                 "second",
@@ -1097,7 +1097,7 @@ class TestShellSessionCreationOwnership:
         assert "session creation outcome is unknown" in first_results[0]
         assert sandbox.requires_container_recycle is True
 
-        # Existing confirmed ownership remains usable.
+        # 现有确认的所有权仍然可用。
         assert (
             sandbox.execute_command_in_scope(
                 "reuse",
@@ -1389,7 +1389,7 @@ class TestBashSessionCreationOwnership:
             "max_retries": 0,
         }
 
-        # Cleanup is compensation, not proof that a late create cannot commit.
+        # 清理是补偿，不是证明迟到的创造不能承担。
         assert sandbox.requires_container_recycle is True
 
 
@@ -2028,11 +2028,11 @@ class TestBashExecUnsupportedFailFast:
         out = sandbox.execute_command("echo $TOK", env={"TOK": "secret-v"})
 
         assert out.startswith("Error:")
-        # Actionable: names the missing capability and the minimum image version.
+        # 可操作性: 命名缺失的能力和最小图像版本。
         assert "/v1/bash/exec" in out
         assert "1.9.3" in out
         assert "required-secrets" in out
-        # Not the raw upstream 404 body the model can't act on.
+        # 而不是原生上游)404体，模型不能行动。
         assert "nginx" not in out
 
     def test_bash_exec_404_is_cached_and_stops_retry_storm(self, sandbox):
@@ -2331,8 +2331,8 @@ class TestListDirTimeout:
         assert len(calls) == 1
         assert calls[0]["hard_timeout"] == budget
         assert calls[0]["request_options"] == {"timeout_in_seconds": 65, "max_retries": 0}
-        # no_change_timeout must not be the binding constraint: it stays strictly above
-        # the hard timeout, so a find that is merely quiet still dies on hard_timeout.
+        # no_change_timeout 一定不是约束性的约束:它严格地保持于困
+        # 难的超时状态，所以一个仅仅是安静的发现仍然在消失 hard_timeout.
         assert calls[0]["no_change_timeout"] > budget
 
     def test_list_dir_transport_timeout_releases_lock_and_fences_implicit_shell(self, sandbox):
@@ -2984,7 +2984,7 @@ class TestClose:
         one-level lookup (the original bug) would silently close nothing.
         """
         real_httpx = MagicMock(spec=["close"])
-        fern_http = SimpleNamespace(httpx_client=real_httpx)  # no close on this layer
+        fern_http = SimpleNamespace(httpx_client=real_httpx)  # 此图层没有关闭
         sandbox._client._client_wrapper = SimpleNamespace(httpx_client=fern_http)
 
         sandbox.close()
@@ -3028,7 +3028,7 @@ class TestClose:
 
     def test_close_falls_back_to_client_close(self, sandbox):
         """If no nested httpx.Client is reachable, close() degrades to the client's own close()."""
-        # Replace the mocked client with a stub that exposes only top-level close()
+        # 将模拟的客户端替换为只暴露顶级关闭的分接符()
         client = MagicMock(spec=["close"])
         sandbox._client = client
 
@@ -3038,8 +3038,8 @@ class TestClose:
 
     def test_close_when_no_close_attr_does_not_raise(self, sandbox):
         """A client without any close attribute must not crash close()."""
-        sandbox._client = SimpleNamespace()  # no close, no _client_wrapper
-        sandbox.close()  # must not raise
+        sandbox._client = SimpleNamespace()  # 没有接近，没有_client_wrapper
+        sandbox.close()  # 不得举起
         assert sandbox._client is None
 
     def test_close_scoped_session_cleanup_uses_bounded_request(self, sandbox):

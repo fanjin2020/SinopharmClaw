@@ -40,7 +40,7 @@ def _run(coro):
 
 
 # ---------------------------------------------------------------------------
-# _pymupdf_output_too_sparse
+# _pymupdf_output_too_sparse (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -52,7 +52,7 @@ class TestPymupdfOutputTooSparse:
         pdf = tmp_path / "dense.pdf"
         pdf.write_bytes(b"%PDF-1.4 fake")
 
-        # 10 pages × 10 000 chars → 1000/page ≫ threshold
+        # 10页x 1万个字符= 1 000/页= 门槛值
         with patch.dict(sys.modules, {"pymupdf": _make_pymupdf_mock(page_count=10)}):
             result = _pymupdf_output_too_sparse("x" * 10_000, pdf)
         assert result is False
@@ -62,7 +62,7 @@ class TestPymupdfOutputTooSparse:
         pdf = tmp_path / "image.pdf"
         pdf.write_bytes(b"%PDF-1.4 fake")
 
-        # 612 chars / 31 pages ≈ 19.7/page < _MIN_CHARS_PER_PAGE (50)
+        # 612 个字符除以 31 页约等于每页 19.7 个字符，低于 _MIN_CHARS_PER_PAGE（50）。
         with patch.dict(sys.modules, {"pymupdf": _make_pymupdf_mock(page_count=31)}):
             result = _pymupdf_output_too_sparse("x" * 612, pdf)
         assert result is True
@@ -72,8 +72,8 @@ class TestPymupdfOutputTooSparse:
         pdf = tmp_path / "broken.pdf"
         pdf.write_bytes(b"%PDF-1.4 fake")
 
-        # Remove pymupdf from sys.modules so the `import pymupdf` inside the
-        # function raises ImportError, triggering the absolute-threshold fallback.
+        # 从 sys.modules 中去掉 pymupdf, 因此函数内的
+        # `import pymupdf` 上升 ImportError, 触发了绝对阈值回退。
         with patch.dict(sys.modules, {"pymupdf": None}):
             sparse = _pymupdf_output_too_sparse("x" * 100, pdf)
             not_sparse = _pymupdf_output_too_sparse("x" * 300, pdf)
@@ -86,14 +86,14 @@ class TestPymupdfOutputTooSparse:
         pdf = tmp_path / "boundary.pdf"
         pdf.write_bytes(b"%PDF-1.4 fake")
 
-        # 2 pages × _MIN_CHARS_PER_PAGE chars = exactly at threshold
+        # 2页× _MIN_CHARS_PER_PAGE 字符 = 正好处于阈值
         with patch.dict(sys.modules, {"pymupdf": _make_pymupdf_mock(page_count=2)}):
             result = _pymupdf_output_too_sparse("x" * (_MIN_CHARS_PER_PAGE * 2), pdf)
         assert result is False
 
 
 # ---------------------------------------------------------------------------
-# _do_convert — routing logic
+# _do_convert——路线逻辑。
 # ---------------------------------------------------------------------------
 
 
@@ -119,7 +119,7 @@ class TestDoConvert:
         pdf = tmp_path / "report.pdf"
         pdf.write_bytes(b"%PDF-1.4 fake")
 
-        dense_text = "# Heading\n" + "word " * 2000  # clearly dense
+        dense_text = "# Heading\n" + "word " * 2000  # 明显密集
 
         with (
             patch(
@@ -145,7 +145,7 @@ class TestDoConvert:
         with (
             patch(
                 "deerflow.utils.file_conversion._convert_pdf_with_pymupdf4llm",
-                return_value="x" * 612,  # 19.7 chars/page for 31-page doc
+                return_value="x" * 612,  # 19.7个31页文件的字符/页
             ),
             patch(
                 "deerflow.utils.file_conversion._pymupdf_output_too_sparse",
@@ -166,7 +166,7 @@ class TestDoConvert:
         pdf = tmp_path / "explicit.pdf"
         pdf.write_bytes(b"%PDF-1.4 fake")
 
-        sparse_text = "x" * 10  # very short
+        sparse_text = "x" * 10  # 十分短小
 
         with (
             patch(
@@ -205,7 +205,7 @@ class TestDoConvert:
         with (
             patch(
                 "deerflow.utils.file_conversion._convert_pdf_with_pymupdf4llm",
-                return_value=None,  # None signals not installed
+                return_value=None,  # None 未安装信号
             ),
             patch(
                 "deerflow.utils.file_conversion._convert_with_markitdown",
@@ -378,12 +378,12 @@ class TestExtractOutline:
         )
         outline = extract_outline(md)
         titles = [e["title"] for e in outline]
-        # Cover-page boilerplate should be excluded
+        # 封面页锅炉板应排除在外
         assert "WASHINGTON, DC 20549" not in titles
         assert "CURRENT REPORT" not in titles
         assert "SIGNATURES" not in titles
         assert "TESLA, INC." not in titles
-        # Real SEC heading must be included
+        # 实际 SEC 标题必须包括在内
         assert "ITEM 2.02. RESULTS OF OPERATIONS" in titles
 
     def test_chinese_headings_via_standard_markdown(self, tmp_path):
@@ -404,9 +404,9 @@ class TestExtractOutline:
         md = tmp_path / "long.md"
         md.write_text("\n".join(lines), encoding="utf-8")
         outline = extract_outline(md)
-        # Last entry is the truncation sentinel
+        # 最后一个条目是短道速滑
         assert outline[-1] == {"truncated": True}
-        # Visible entries are exactly MAX_OUTLINE_ENTRIES
+        # 可见的条目是准确的 MAX_OUTLINE_ENTRIES
         visible = [e for e in outline if not e.get("truncated")]
         assert len(visible) == MAX_OUTLINE_ENTRIES
 
@@ -468,7 +468,7 @@ class TestExtractOutline:
         )
         outline = extract_outline(md)
         titles = [e["title"] for e in outline]
-        # Only the # heading should appear, not the year-column row
+        # 只有标题，而不是一行
         assert titles == ["Financial Summary"]
 
     def test_adjacent_bold_spans_merged_in_markdown_heading(self, tmp_path):
@@ -480,13 +480,13 @@ class TestExtractOutline:
         )
         outline = extract_outline(md)
         assert len(outline) == 1
-        # Title must be clean — no ** ** artefacts
+        # 所有权必须干净——不****** 产物
         assert outline[0]["title"] == "UNITED STATES SECURITIES AND EXCHANGE COMMISSION"
 
 
 # ---------------------------------------------------------------------------
-# Off-loop stat/write-back: cancellation drain and executor re-entrancy
-# (review follow-ups on the uploads conversion PR)
+# 关闭存储状态/写入后:取消排出和执行
+# 器重入(审查上传转换的跟踪 PR )
 # ---------------------------------------------------------------------------
 
 
@@ -515,13 +515,13 @@ def test_cancelled_conversion_drains_write_and_removes_partial(tmp_path, monkeyp
         done.set()
         return result
 
-    # Seed the source BEFORE installing the patch, so the setup write is not
-    # captured by _blocking_write_text (which would pre-set started/done).
+    # 种子源 BEFORE 安装了补丁， 因此设置的写法不会被
+    # _blocking_write_text(它会预设起动/done)所捕获。
     src = tmp_path / "doc.txt"
     out = tmp_path / "doc.md"
     src.write_text("hello")
 
-    # Isolate write cancellation from parser imports and conversion latency.
+    # 从 parser 导入和转换中单独写入取消。
     monkeypatch.setattr("deerflow.utils.file_conversion._do_convert", lambda _path, _converter: "hello")
     monkeypatch.setattr(Path, "write_text", _blocking_write_text)
 
@@ -529,16 +529,16 @@ def test_cancelled_conversion_drains_write_and_removes_partial(tmp_path, monkeyp
         task = asyncio.create_task(convert_file_to_markdown(src, output_path=out))
         assert await asyncio.to_thread(started.wait, 10), "the write worker never started"
         task.cancel()
-        # Release the worker only after the cancel is in flight, so the
-        # ordering (cancel first, then the write settles) is forced and the
-        # assertion below cannot pass by racing the releaser.
+        # 只有在取消的飞行中才释放工人，因此
+        # 命令(先取消，再写下和解)是强制的，
+        # 下面的断言不能通过赛跑放行者通过。
         cancel_issued.set()
         try:
             await task
         except asyncio.CancelledError:
-            # The drain invariant: the cancellation is delivered only after
-            # the in-flight write settled. A plain run_file_io await cancels
-            # immediately and leaves the worker running.
+            # 排水道的变异:只有在飞行中写到的文字
+            # 解决后才进行取消。 平地 run_file_io
+            # 将立即取消，让工人运行。
             return done.is_set()
         return "not-cancelled"
 

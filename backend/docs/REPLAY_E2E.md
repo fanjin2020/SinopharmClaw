@@ -80,17 +80,17 @@ Recording drives the **real frontend** so captured inputs match exactly what the
 browser sends; fixtures contain no API key.
 
 ```bash
-# 1. drive the real frontend against a real-model gateway, capturing model calls
+# 1. 将真实的前端驱动于真实的模型网关,
 OPENAI_API_KEY=... OPENAI_API_BASE=<openai-compatible-endpoint>/v1 \
   DEERFLOW_RECORD_OUT=/tmp/rec/turns.jsonl RECORD_MODEL=<model> \
   bash -c 'cd frontend && pnpm exec playwright test -c playwright.record.config.ts'
 
-# 2. stitch the capture into a fixture
+# 2. 将捕获线缝入测试夹具
 cd backend && uv run python scripts/build_fixture_from_jsonl.py \
   --jsonl /tmp/rec/turns.jsonl --meta /tmp/rec/turns.jsonl.meta.json \
   --out tests/fixtures/replay/<scenario>.<mode>.json --model <model>
 
-# 3. regenerate the committed golden
+# 3. 重生那忠贞的金子
 DEERFLOW_WRITE_GOLDEN=1 PYTHONPATH=. uv run pytest tests/test_replay_golden.py
 ```
 

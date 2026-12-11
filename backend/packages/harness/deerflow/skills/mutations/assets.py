@@ -57,7 +57,7 @@ def capture_package(root: Path) -> PackageSnapshot:
         nonlocal total, entries
         if depth > MAX_DEPTH:
             raise ValueError("QUOTA_EXCEEDED")
-        # Bound directory enumeration, including empty directories, before sort.
+        # 排序前绑定目录目录的目录，包括空目录。
         names = []
         with os.scandir(directory_fd) as iterator:
             for entry in iterator:

@@ -52,24 +52,24 @@ def _request(path: str, root_path: str = "", method: str = "GET") -> Request:
     )
 
 
-# ── Projection edge cases ────────────────────────────────────────────────────
+# 预测边缘案例
 
 
 @pytest.mark.parametrize(
     ("path", "root_path", "expected"),
     [
-        # No mount: the raw ASGI path is already what the router matches.
+        # 无挂载:原始路径 ASGI 已经是路由器匹配的路径。
         ("/api/models", "", "/api/models"),
-        # Mounted: root_path is stripped on the segment boundary.
+        # 挂载: root_path 被剥去分界线。
         ("/prefix/api/models", "/prefix", "/api/models"),
-        # Nested mounts accumulate into root_path; strip all of it.
+        # 巢穴山积为 root_path;剥去全部。
         ("/outer/inner/health", "/outer/inner", "/health"),
-        # The mount itself was requested; the router matches the empty path.
+        # 请求挂载本身。 路由器匹配空路径。
         ("/prefix", "/prefix", ""),
-        # root_path is not a prefix at all -- never strip.
+        # root_path 根本不是前缀--永远不脱。
         ("/other/models", "/prefix", "/other/models"),
-        # Prefix collides mid-segment. Stripping here would produce "foo",
-        # a string the router would never match.
+        # 前缀相接的中段。 脱去这里会产生“
+        # foo”, 路由器永远无法匹配的字符串。
         ("/apifoo/models", "/api", "/apifoo/models"),
         ("/apifoo", "/api", "/apifoo"),
     ],
@@ -78,7 +78,7 @@ def test_projection_strips_root_path_only_on_segment_boundaries(path: str, root_
     assert get_request_route_path(_request(path, root_path)) == expected
 
 
-# ── Agreement with the router ────────────────────────────────────────────────
+# 与路由器达成协议。
 
 
 def test_projection_matches_the_path_the_router_dispatched_on():
@@ -98,7 +98,7 @@ def test_projection_matches_the_path_the_router_dispatched_on():
     parent.mount("/outer", middle)
 
     assert TestClient(parent).get("/outer/inner/health").status_code == 200
-    # The router matched the declared "/health", not the wire path.
+    # 路由器与申报的 " /health " 相符，而不是同线道相匹配。
     assert seen["projection"] == "/health"
 
 
@@ -119,7 +119,7 @@ def test_public_route_stays_public_under_nested_mounts():
     assert TestClient(parent).get("/outer/inner/health").status_code == 200
 
 
-# ── The bypass these predicates exist to prevent ─────────────────────────────
+# ── 这些判断条件防止的绕过方式 ──
 
 
 def test_mounting_under_a_public_prefix_does_not_expose_protected_routes():
@@ -160,21 +160,21 @@ def test_csrf_is_enforced_for_routes_mounted_under_the_webhook_prefix():
     assert "CSRF token missing" in response.json()["detail"]
 
 
-# ── CSRF predicates read the same projection ─────────────────────────────────
+# ── CSRF 上游读取相同的投影
 
 
 def test_csrf_exemptions_follow_the_projection():
-    # Genuine host webhook: no mount, exempt.
+    # 真正的宿主 Webhook:没有上山，免入。
     assert should_check_csrf(_request("/api/webhooks/github", method="POST")) is False
-    # Same wire path, but the router is matching "/github" inside a mount --
-    # not the host's webhook namespace, so CSRF still applies.
+    # 同样的线道，但路由器在一挂载内与 " /github " 相匹配 --
+    # -- 不是主机的 Webhook 名空间，因此 CSRF 仍然适用。
     assert should_check_csrf(_request("/api/webhooks/github", "/api/webhooks", method="POST")) is True
 
 
 def test_auth_endpoint_detection_follows_the_projection():
     assert is_auth_endpoint(_request("/api/v1/auth/login/local", method="POST")) is True
-    # A mount whose prefix is itself the auth namespace: the router matches
-    # "/local", which is not the host's exempt endpoint.
+    # 其前缀本身为认证命名空间的挂载:路由器匹配
+    # " /local ",这不是主机的免责终点。
     assert is_auth_endpoint(_request("/api/v1/auth/login/local", "/api/v1/auth/login", method="POST")) is False
-    # The mount point itself was requested; the router matches the empty path.
+    # 请求挂载点本身。 路由器匹配空路径。
     assert is_auth_endpoint(_request("/api/v1/auth/login/local", "/api/v1/auth/login/local", method="POST")) is False

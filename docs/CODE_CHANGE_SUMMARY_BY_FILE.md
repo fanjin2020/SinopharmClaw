@@ -710,7 +710,7 @@ export type MarkdownContentProps = {
   img?: (props: ImgHTMLAttributes<HTMLImageElement> & { threadId?: string; maxWidth?: string }) => ReactNode;
 };
 
-/** Renders markdown content. */
+/** 伦德斯标记下的内容。 */
 export function MarkdownContent({
   content,
   rehypePlugins,

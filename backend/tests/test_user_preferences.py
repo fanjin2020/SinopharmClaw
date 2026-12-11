@@ -81,7 +81,7 @@ async def test_preferences_api_partial_patch_reset_and_owner_isolation(api):
     assert (await client.get(path)).json() == {"notification_enabled": False, "model_name": "model-a", "mode": "pro", "reasoning_effort": None, "locale": None}
     assert (await client.patch(path, json={"mode": None})).status_code == 204
     identity.id = "bob"
-    # A stale tab with Alice's expected identity must not write using Bob's cookie.
+    # 带有爱丽丝预期身份的一分钱一定不能用鲍勃的饼干写
     assert (await client.patch(path, json={"mode": "ultra"})).status_code == 409
     assert (await client.get(path)).status_code == 409
     client.headers["X-Expected-User-Id"] = "bob"
@@ -134,7 +134,7 @@ async def test_preferences_requires_authentication_and_expected_identity(api):
 @pytest.mark.anyio
 @pytest.mark.parametrize("locale", ["en-US", "zh-CN"])
 async def test_preferences_api_stores_the_ui_locale(api, preference_repo, locale):
-    # The web app syncs its UI language here; scheduled-task IM notices use it.
+    # 网络应用在这里同步其 UI 语言。计划任务 IM 通知使用。
     client, _ = api
     path = "/api/v1/auth/preferences"
     assert (await client.patch(path, json={"locale": locale})).status_code == 204

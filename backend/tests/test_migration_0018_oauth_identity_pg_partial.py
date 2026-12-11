@@ -63,8 +63,8 @@ async def test_0018_adds_partial_predicate_and_downgrade_restores_full_index() -
         async with engine.begin() as conn:
             await conn.execute(sa.text(f'CREATE SCHEMA "{schema}"'))
 
-        # env.py drives migrations with its own asyncio.run, so the sync
-        # command API must run off the test loop (same wrapper production uses).
+        # env.py 驱动自有的迁移 asyncio.run,
+        # 因此同步指令 API 必须跑出测试回路(同包装生产用).
         await asyncio.to_thread(alembic_command.upgrade, cfg, _PREVIOUS)
         assert await _index_predicate(engine, schema) is None, "0001_baseline should create a full index on Postgres"
 
@@ -76,7 +76,7 @@ async def test_0018_adds_partial_predicate_and_downgrade_restores_full_index() -
         await asyncio.to_thread(alembic_command.downgrade, cfg, _PREVIOUS)
         assert await _index_predicate(engine, schema) is None, "downgrade did not restore the full index"
 
-        # Round-trips: re-upgrading is idempotent (0018 also guards on indpred).
+        # 圆通:再升级为幂等(0018也守卫了入地。
         await asyncio.to_thread(alembic_command.upgrade, cfg, "head")
         assert await _index_predicate(engine, schema) is not None
     finally:

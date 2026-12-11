@@ -45,7 +45,7 @@ def test_after_agent_queues_memory_under_runtime_user(monkeypatch):
     )
     assert call.kwargs["agent_name"] == "researcher"
     assert call.kwargs["user_id"] == "runtime-user"
-    # Entry points always bind a trace id, so the memory queue -- which fires
-    # on a Timer thread that inherits no ContextVars -- always gets a real one
-    # captured at enqueue time rather than a None it would have to guard.
+    # 入口总是绑住一个微量的ID,所以记忆队列——向继承编号
+    # ContextVars 的计时器会话开火——总是在
+    # 平时捕获到一个真实的，而不是 None 它必须去守卫。
     assert call.kwargs["trace_id"]

@@ -32,22 +32,22 @@ export interface GoalState {
 }
 
 /**
- * The record of the latest met goal (the `goal_outcome` channel). Only the
- * checkpoint write that clears a satisfied goal writes it, and every other
- * goal write removes it; `contracts/thread_goal_contract.json` pins the keys.
- * Named apart from the scheduled-run `GoalOutcome` in `core/scheduled-tasks`.
+ * 最新实现目标的记录(即 `goal_outcome` 频道). 只有检
+ * 查点写出一个满意的目标，其他目标写出就删除了它。
+ * `contracts/thread_goal_contract.json` 将键钉入了。
+ * 除去 `core/scheduled-tasks` 中预定运行的 `GoalOutcome`.
  */
 export interface ThreadGoalOutcome {
   status: "achieved";
   objective: string;
-  /** The met goal's `created_at`; empty for a goal stored without one. */
+  /** 已实现的入球为 `created_at`;空去一个没有入球的入球。 */
   goal_created_at: string;
   achieved_at: string;
   continuation_count: number;
   max_continuations: number;
   reason: string;
   relied_on_assumption: boolean;
-  /** The reply the verdict judged: the latest visible AI message with text. */
+  /** 判决书的答案是:最新可见 AI 的信息, */
   reply_message_id: string | null;
 }
 
@@ -94,9 +94,9 @@ export interface AgentThreadContext extends Record<string, unknown> {
 export interface AgentThread extends Thread<AgentThreadState> {
   context?: AgentThreadContext;
   /**
-   * Thread search only: a server-originated run of the viewer (schedule, IM,
-   * GitHub, extension) changed since the viewer last opened the thread.
-   * `null`/absent when unknown (another endpoint, or no SQL read state).
+   * 会话只搜索:自取景者最后一次打开会话后，一个服务器出产的取景
+   * 器跑道(时间表， IM, GitHub,扩展)也发生了变化。
+   * `null` /absent 当未知(另一个终点，或不是 SQL 读作状态).
    */
   unread?: boolean | null;
 }

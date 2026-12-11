@@ -1,15 +1,15 @@
-# Decision signal patterns for detect_signals (message_processing).
+# 决策信号模式为 detect_signals message_processing.
 #
-# Detects that the user made a decision / chose an option -- a high-value "what
-# to remember" signal. Matched via ``search`` over the last 6 human turns. Keep
-# these narrow to avoid false positives.
+# 检测到用户做出了一个决定 / 选择了一个选项—— 一个高值的
+# "什么是记忆"信号。 匹配通过 ``search``, 并覆盖
+# 过去6个人类转弯。 保持这些窄度以避免 false 阳性值。
 #
-# Each list entry is either:
-#   - a string                       -> compiled with no flags
-#   - a mapping {pattern, flags}     -> flags is a list of names: "ignorecase"
+# 每个列表条目要么:
+#   - 字符串 - > 编译后没有旗帜
+#   - 映射{pattern, sg旗} - > 旗帜是名称列表 :"ignorecase"
 #
-# In single-quoted strings backslashes are literal (regex \b stays \b); double
-# '' for a literal single quote (apostrophe).
+# 在单引出字符串后鞭为正字(regex\b stays\b)
+# ;双"为正字单引出(apostrope).
 
 - pattern: '\blet.s (?:go with|use|pick|choose)\b'
   flags: [ignorecase]

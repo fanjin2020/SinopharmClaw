@@ -13,13 +13,13 @@ from deerflow.agents.memory.backends.deermem.deermem.core.message_processing imp
 from deerflow.agents.memory.backends.deermem.deermem.core.updater import _strip_upload_mentions_from_memory
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
-# ``_UPLOAD_BLOCK`` uses the tag UploadsMiddleware actually emits since #4174.
-# ``_LEGACY_UPLOAD_BLOCK`` is the pre-#4174 tag: after the #4212 cleanup it is
-# treated as ordinary user content by the memory pipeline (see the dedicated
-# scope-decision tests below).
+# ``_UPLOAD_BLOCK`` 使用标记 UploadsMiddleware 实际上自#4174起发出。
+# ``_LEGACY_UPLOAD_BLOCK`` 是
+# 前-#4174标记:在#4212清理后，它被记忆管道
+# 作为普通用户内容处理(见下文专用的瞄准镜决定测试).
 _UPLOAD_BLOCK = "<current_uploads>\nThe following files have been uploaded and are available for use:\n\n- filename: secret.txt\n  path: /mnt/user-data/uploads/abc123/secret.txt\n  size: 42 bytes\n</current_uploads>"
 
 _LEGACY_UPLOAD_BLOCK = "<uploaded_files>\nThe following files have been uploaded and are available for use:\n\n- filename: report.pdf\n  path: /mnt/user-data/uploads/def456/report.pdf\n  size: 2048 bytes\n</uploaded_files>"
@@ -42,7 +42,7 @@ def _ai(text: str, tool_calls=None) -> AIMessage:
 
 
 class TestFilterMessagesForMemory:
-    # --- upload-only turns are excluded ---
+    # -- -- 仅上传的转折除外 -- --
 
     def test_upload_only_turn_is_excluded(self):
         """A human turn containing only the upload-context tag (no real question)
@@ -82,7 +82,7 @@ class TestFilterMessagesForMemory:
         assert len(result) == 2
         assert result[0].content == _LEGACY_UPLOAD_BLOCK
 
-    # --- non-upload turns pass through unchanged ---
+    # - 非上载转接没有改变 --
 
     def test_plain_conversation_passes_through(self):
         msgs = [
@@ -114,8 +114,8 @@ class TestFilterMessagesForMemory:
         msgs = [
             _human("Hello, how are you?"),
             _ai("I'm doing well, thank you!"),
-            _human(_UPLOAD_BLOCK),  # upload-only → dropped
-            _ai("I read the uploaded file."),  # paired AI → dropped
+            _human(_UPLOAD_BLOCK),  # 仅上传 ^ 已下放
+            _ai("I read the uploaded file."),  # 双 AI - 投放
             _human("What is 2 + 2?"),
             _ai("4"),
         ]
@@ -128,7 +128,7 @@ class TestFilterMessagesForMemory:
         assert _UPLOAD_BLOCK not in human_contents
         assert "I'm doing well, thank you!" in ai_contents
         assert "4" in ai_contents
-        # The upload-paired AI response must NOT appear
+        # 上传的 AI 回复必须出现 NOT
         assert "I read the uploaded file." not in ai_contents
 
     def test_multimodal_content_list_handled(self):
@@ -151,7 +151,7 @@ class TestFilterMessagesForMemory:
         assert "/mnt/user-data/uploads/" not in all_content
         assert "<current_uploads>" not in all_content
 
-    # --- hide_from_ui messages are excluded ---
+    # -- -- hide_from_ui 信息不包括在内 -- --
 
     def test_hide_from_ui_human_message_is_excluded(self):
         """Middleware-injected hidden HumanMessages (TodoMiddleware.todo_reminder,
@@ -164,8 +164,8 @@ class TestFilterMessagesForMemory:
         msgs = [
             _human("What is the capital of France?"),
             _ai("The capital of France is Paris."),
-            hidden_reminder,  # should be skipped
-            _ai("Is there anything else I can help with?"),  # should be kept
+            hidden_reminder,  # 被跳过
+            _ai("Is there anything else I can help with?"),  # 应保留
         ]
         result = filter_messages_for_memory(msgs)
 
@@ -186,7 +186,7 @@ class TestFilterMessagesForMemory:
         msgs = [
             _human("Help me with Python."),
             _ai("Sure."),
-            memory_payload,  # should be skipped
+            memory_payload,  # 被跳过
         ]
         result = filter_messages_for_memory(msgs)
 
@@ -316,7 +316,7 @@ class TestDetectCorrection:
 
 
 # ===========================================================================
-# _strip_upload_mentions_from_memory
+# _strip_upload_mentions_from_memory (中文(简体) ).
 # ===========================================================================
 
 
@@ -328,7 +328,7 @@ class TestStripUploadMentionsFromMemory:
             "facts": facts or [],
         }
 
-    # --- summaries ---
+    # 总结 -- --.
 
     def test_upload_event_sentence_removed_from_summary(self):
         mem = self._make_memory("User is interested in AI. User uploaded a test file for verification purposes. User prefers concise answers.")
@@ -365,7 +365,7 @@ class TestStripUploadMentionsFromMemory:
         assert "test_deerflow_memory_bug.txt" not in summary
         assert "uploading a test file" not in summary
 
-    # --- facts ---
+    # - 事实 - -
 
     def test_upload_fact_removed_from_facts(self):
         facts = [
@@ -448,7 +448,7 @@ class TestDetectReinforcement:
         assert detect_reinforcement(msgs) is False
 
     def test_only_checks_recent_messages(self):
-        # Reinforcement signal buried beyond the -6 window should not trigger
+        # 埋入-6 窗口外的强化信号不应触发
         msgs = [
             _human("Yes, exactly right."),
             _ai("Noted."),
@@ -463,7 +463,7 @@ class TestDetectReinforcement:
         assert detect_reinforcement(msgs) is False
 
     def test_does_not_conflict_with_correction(self):
-        # A message can trigger correction but not reinforcement
+        # 消息可以触发更正，但不能增强
         msgs = [
             _human("That's wrong, try again."),
             _ai("Corrected."),

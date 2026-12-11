@@ -28,26 +28,26 @@ from deerflow.persistence.notification_deliveries.model import NotificationDeliv
 
 logger = logging.getLogger(__name__)
 
-# Exponential backoff base/cap for retries: 60s, 120s, 240s, 480s, ...
-# capped at 15 minutes. Bounded so a broken channel still drains the outbox
-# to "failed" within roughly an hour at max_attempts=5.
+# 反射的指向后退基/顶:60s,120s,240s,480s,.
+# 被一个断了的频道撞倒了大约一小时内排出一
+# 个"故障" max_attempts=5.
 _RETRY_BASE_SECONDS = 60
 _RETRY_MAX_SECONDS = 900
 
-# Flat re-poll interval for rows parked because the owning channel is not
-# running. These failures do not consume the retry budget, so the row can
-# wait out an hours-long channel outage and still deliver once it returns.
+# 平板再排行间隔由于自有通道没有运行而停放。
+# 这些失败不会消耗重试预算， 因此该行可以等待长
+# 达数小时的通道断流， 并且一旦返回仍可交付。
 _CHANNEL_DOWN_RETRY_SECONDS = 900
 
-# Parking is unbounded in count by default; cap it so a permanently absent
-# provider (removed from config, never starts) settles to ``failed`` instead
-# of retrying every 15 minutes for the life of the deployment. Age and
-# parked-attempt limits are both checked — whichever trips first wins.
+# 停车在默认情况下没有限制。因此，永久停泊提供方次)(
+# 从配置中取消，从不开始)的上限将稳定在 ``failed``
+# 次),而不是在部署期间每15分钟重新试车一
+# 次。 年龄和停车尝试限制都经过检查——以先胜者为准。
 _CHANNEL_PARK_MAX_AGE = timedelta(days=2)
-# 96 × 15min ≈ 24h of parking at the flat backoff interval.
+# 96×15min×24小时停放平地后退间隔。
 _CHANNEL_PARK_MAX_ATTEMPTS = 96
 
-# Rows in these states are finished; later status writes are ignored.
+# 这些状态中的行已全部完成。 后期状态写入被忽略。
 _TERMINAL_DELIVERY_STATUSES = frozenset({"sent", "failed"})
 
 
@@ -320,9 +320,9 @@ class NotificationDeliveryRepository:
             if row is None:
                 raise LookupError(f"notification delivery {delivery_id} not found")
             if row.status in _TERMINAL_DELIVERY_STATUSES:
-                # A late write after the row was already finalized (a crash
-                # handler racing a terminal mark_failed, or a stale claimant)
-                # must not reopen or relabel it.
+                # 排行已定后写作过后(撞机手竞速一个终
+                # 端 mark_failed,或一个呆
+                # 板的索赔人)不得重开或重新贴上标签。
                 logger.info("notification delivery %s is already %s; ignoring late mark_sent", delivery_id, row.status)
                 return self._to_dict(row)
             if claim_token is not None:
@@ -449,9 +449,9 @@ class NotificationDeliveryRepository:
             if row is None:
                 raise LookupError(f"notification delivery {delivery_id} not found")
             if row.status in _TERMINAL_DELIVERY_STATUSES:
-                # Terminal states are sticky: a counted or parked mark_failed
-                # arriving after a terminal one must not flip the row back to
-                # pending and send it later after all.
+                # 终点站状态很粘:一个站台一号站台后到达
+                # 的已计数或已停放 mark_failed,
+                # 不得将行翻回待发，毕竟晚点再发送。
                 logger.info("notification delivery %s is already %s; ignoring late mark_failed", delivery_id, row.status)
                 return self._to_dict(row)
             now = datetime.now(UTC)

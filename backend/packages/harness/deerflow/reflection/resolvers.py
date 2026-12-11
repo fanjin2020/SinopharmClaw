@@ -13,8 +13,8 @@ def _build_missing_dependency_hint(module_path: str, err: ImportError) -> str:
     module_root = module_path.split(".", 1)[0]
     missing_module = getattr(err, "name", None) or module_root
 
-    # Prefer provider package hints for known integrations, even when the import
-    # error is triggered by a transitive dependency (e.g. `google`).
+    # 偏好提供方包提示已知的集成，即使被过渡依赖
+    # e.g. `google` )触发了导入错误。
     package_name = MODULE_TO_PACKAGE_HINTS.get(module_root)
     if package_name is None:
         package_name = MODULE_TO_PACKAGE_HINTS.get(missing_module, missing_module.replace("_", "-"))
@@ -44,26 +44,26 @@ def resolve_variable[T](
         module_path, variable_name = variable_path.rsplit(":", 1)
     except ValueError as err:
         raise ImportError(f"{variable_path} doesn't look like a variable path. Example: parent_package_name.sub_package_name.module_name:variable_name") from err
-    # A path carries exactly one colon. Without this check the split above
-    # misfiles the two realistic typos: a trailing colon yields an empty
-    # attribute name ("Module json does not define a  attribute/class"), and an
-    # extra colon leaves it inside the module part, where the failed import is
-    # reported as a missing dependency with an unusable `uv add json:loads`
-    # hint. Both are path mistakes, so they get the path-format message.
+    # 路径中包含一个完全的冒号。 如果没有此检查， 上面的分
+    # 出错误地文件了两个现实的打字: 后继冒号会生成一个空属性
+    # 名( “ Module json” 不定义属性/ 类),
+    # 外接冒号会留在模块部分， 因为它被报告为缺失的依赖性，
+    # 无法使用 `uv add json:loads`。
+    # 提示。 这两个都是路径错误， 因此它们都得到了路径格式的信息。
     #
-    # A leading dot is the third shape: it is a relative import, and
-    # import_module raises TypeError ("the 'package' argument is required")
-    # rather than ImportError, so callers that catch ImportError -- every
-    # provider/extension/middleware loader -- would see an unhandled crash.
-    # These paths are absolute by construction, so reject it here too.
+    # 一个领先点是第三个形状:它是相对的导入， import_module
+    # 加高 TypeError ("需要""包装"的论据")而不是
+    # ImportError,因此捕捉到 ImportError 的
+    # 呼叫者——每个提供/扩展/中件装载者——会看到一场无人处理的相撞。
+    # 这些道路绝对靠建筑，所以也在这里拒绝。
     #
-    # Stray whitespace and a trailing dot are the fourth: they stay inside the
-    # ImportError contract but land in the missing-dependency branch, which
-    # then advertises a distribution named `json.` or `json ` -- text that
-    # cannot work, and where the space is invisible in the rendered hint. A
-    # dotted module path has neither, so the same format guidance applies.
-    # Whitespace is checked inside both halves (not just at the ends), because
-    # `"json :loads"` and `"json:attr\n"` each hide the typo on one side.
+    # 草地白地和后继点是第四个:它们留在 ImportError
+    # 合同内，但降落在缺少依赖的分支，然后广告一
+    # 个名为 `json.` 或 `json ` 的发行,
+    # ——文本不能工作，并且空间在给出的提示中是隐形的。
+    # 一个被点化的模块路径没有，所以同样的格式指导适用。
+    # 检查两个部分的内侧(不仅仅是在结尾),因为 `"json:loads"`
+    # 和 `"json:attr\n"` 每个部分都隐藏了一面的字型。
     if (
         not module_path
         or not variable_name
@@ -83,7 +83,7 @@ def resolve_variable[T](
         if isinstance(err, ModuleNotFoundError) or err_name == module_root:
             hint = _build_missing_dependency_hint(module_path, err)
             raise ImportError(f"Could not import module {module_path}. {hint}") from err
-        # Preserve the original ImportError message for non-missing-module failures.
+        # 保存原 ImportError 信息为非缺失模块故障。
         raise ImportError(f"Error importing module {module_path}: {err}") from err
 
     try:
@@ -91,7 +91,7 @@ def resolve_variable[T](
     except AttributeError as err:
         raise ImportError(f"Module {module_path} does not define a {variable_name} attribute/class") from err
 
-    # Type validation
+    # 类型验证
     if expected_type is not None:
         if not isinstance(variable, expected_type):
             type_name = expected_type.__name__ if isinstance(expected_type, type) else " or ".join(t.__name__ for t in expected_type)

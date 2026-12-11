@@ -2,7 +2,7 @@ import type { Translations } from "@/core/i18n/locales/types";
 
 import type { LoadedContribution } from "./registry";
 
-// Discovery metadata only: catalog entries never enter the runtime module loader.
+// 发现元数据:目录条目从不入运行时模块加载器。
 export const extensionCatalog = [
   {
     key: "agentTeams",

@@ -18,11 +18,11 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-# (mtime, size, sha256-hexdigest) recorded for a config file, or the current
-# values recomputed for comparison against a previously recorded one. A
-# ``None`` digest (third element) means the stat succeeded but the content
-# could not be read; the whole tuple is ``None`` when the file could not be
-# stat-ed at all (e.g. it does not exist).
+# 记录配置文件的 (mtime, size,
+# sha256-hexdigest)，或重新
+# 计算以便比较。第三项为 None 表示文件
+# 状态可读，但内容读取失败。整个元组为 None
+# 表示无法取得文件状态，例如文件不存在。
 ConfigSignature = tuple[float | None, int | None, str | None]
 
 
@@ -38,12 +38,12 @@ def get_config_signature(config_path: Path) -> ConfigSignature | None:
     except OSError:
         return None
 
-    # Always hash the full file here rather than short-circuiting when
-    # mtime/size already match a previously recorded signature: swapping in
-    # different content of identical byte length within the same second
-    # leaves mtime *and* size unchanged, so only the sha256 catches that
-    # swap. Skipping the hash on an mtime/size match would reopen the narrow
-    # gap this signature was built to close.
+    # 当 mtime/ 大小已经匹配了先前记录的签名时，
+    # 总是将全部文件散开， 而不是短路 : 在相同的秒内以
+    # 相同的字节长度的不同内容互换 mtime * 和 *
+    # 大小不变， 所以只有 sha256 捕获了该互换。
+    # 在 mtime/ 大小匹配中跳过散开会重新打开狭义
+    # 间隙此签名是建为关闭的。
     digest = hashlib.sha256()
     try:
         with config_path.open("rb") as f:

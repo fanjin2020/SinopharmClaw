@@ -33,7 +33,7 @@ class AcquireSerializerClosed(RuntimeError):
 @dataclass
 class _Entry:
     lock: threading.Lock = field(default_factory=threading.Lock)
-    refs: int = 0  # holders + waiters
+    refs: int = 0  # 持有者+服务员
 
 
 class _AsyncAcquire:
@@ -156,11 +156,11 @@ class AcquireSerializer[KeyT: Hashable]:
         acquire = _AsyncAcquire(entry, lambda: self._checkin(key, entry))
         try:
             worker_future = self._executor.submit(acquire.run)
-        except RuntimeError:  # executor shut down between checkout and scheduling
+        except RuntimeError:  # 退出和排程之间执行器已关闭
             self._checkin(key, entry)
             raise AcquireSerializerClosed("AcquireSerializer is closed") from None
-        # concurrent.futures callbacks run in the cancelling/worker thread, so
-        # executor-shutdown cleanup does not depend on this loop progressing.
+        # concurrent.futures 取消/ 工作线程中运行的
+        # 回调， 因此执行器- shutdown 清理不取决于此循环进度。
         worker_future.add_done_callback(acquire.worker_done)
         acquire_future = asyncio.wrap_future(worker_future, loop=loop)
         try:
@@ -168,13 +168,13 @@ class AcquireSerializer[KeyT: Hashable]:
         except asyncio.CancelledError:
             task = asyncio.current_task()
             if acquire_future.cancelled() and task is not None and task.cancelling() == 0:
-                # close() cancelled the queued wait via executor shutdown, not
-                # the caller: check in exactly once (no done callback — the
-                # cancelled future is already done) and report the documented
-                # closure error instead of a spurious CancelledError. The
-                # `cancelling() == 0` guard assumes this await is the task's
-                # only pending cancellation (no stale count left by an outer
-                # swallowed CancelledError).
+                # 关闭() 通过执行器关闭而不是呼叫器取消队列等待
+                # : 检查一次( 没有完成回调—— 已取消的未来
+                # 已完成) 并报告记录的关闭错误, 而不是虚假的
+                # CancelledError。该词
+                # `cancelling() == 0` 警卫假设等待是任务
+                # 仅待取消(外吞咽后未留下的 stale
+                # count CancelledError.
                 acquire.cancel_queued()
                 raise AcquireSerializerClosed("AcquireSerializer is closed") from None
             if acquire_future.cancelled():
@@ -182,11 +182,11 @@ class AcquireSerializer[KeyT: Hashable]:
             else:
                 acquire.abandon()
             raise
-        # run() returns False only when the worker observed _abandoned, and
-        # abandon() is called solely from the except handler above, which
-        # always re-raises — so a normal completion implies the lock is held.
-        # If this were reachable, the worker would already have checked in;
-        # an extra _checkin here would underflow the refcount, so assert.
+        # run()返回 False,只有在工人观察到
+        # _abandoned时，放弃()只从上面的操作员那里调用，而
+        # 操作员总是重新调出——所以正常的完成意味着锁被扣住。
+        # 如果能够达到，工人就已经登记;
+        # 额外_checkin会减少重算，所以说。
         assert acquired, "acquire worker returned without holding the lock"
         try:
             yield

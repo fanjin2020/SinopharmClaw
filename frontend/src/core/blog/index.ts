@@ -58,8 +58,8 @@ function isMdxFile(item: PageMapItem): item is BlogMdxFile {
 }
 
 function normalizeBlogRoute(route: string): string {
-  // Posts are sourced from locale-specific content trees but exposed
-  // under the single public /blog route.
+  // 帖子来源于当地特有的内容树，但
+  // 被曝光于单公道 /blog 下。
   return route.replace(/^\/(en|zh)\/(?:posts|blog)(?=\/|$)/, "/blog");
 }
 
@@ -105,8 +105,8 @@ function selectPreferredLanguage(
     return preferredLang;
   }
 
-  // Keep fallback order stable so merged posts resolve predictably
-  // when the preferred locale is unavailable.
+  // 保持回退
+  // 订单稳定,
   for (const lang of BLOG_LANGS) {
     if (languages.includes(lang)) {
       return lang;

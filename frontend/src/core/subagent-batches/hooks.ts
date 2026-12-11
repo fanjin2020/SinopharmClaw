@@ -61,9 +61,9 @@ export function useSubagentBatchItems(
         ? allPages.reduce((total, page) => total + page.length, 0)
         : undefined,
     enabled: options.enabled !== false && Boolean(threadId) && Boolean(batchId),
-    // React Query refetches every loaded infinite page. Keep live polling for
-    // the bounded first page, then stop automatic fan-out after the user loads
-    // more; window-focus/manual invalidation still refreshes the loaded pages.
+    // React 查询会重新绘制每个装入的无限页面。 保留
+    // 已绑定的首页的现场投票， 然后在用户加载更多后停止自动
+    // 扇出。 窗口焦点/ 手动无效化仍然会刷新装入的页面。
     refetchInterval: (query) => {
       if (options.polling === false) return false;
       return (query.state.data?.pages.length ?? 0) <= 1 ? 3000 : false;
@@ -81,9 +81,9 @@ export function useSubagentBatchItemDetail(
   const queryClient = useQueryClient();
   useEffect(() => {
     if (position === null || options.revision === undefined) return;
-    // A terminal detail stops polling, but another client can retry the item.
-    // Compact-list revisions invalidate this cached detail; disabled dialogs do
-    // not refetch until reopened.
+    // 终端细节会停止投票，但另一个客户可以重新测试项目。
+    // 压缩列表修改无效此缓存细节。 禁
+    // 用对话框在重新打开前不会重新显示。
     void queryClient.invalidateQueries({
       queryKey: subagentBatchItemDetailKey(threadId, batchId, position),
       exact: true,

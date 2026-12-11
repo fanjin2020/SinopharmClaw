@@ -23,11 +23,11 @@ from app.channels.wechat import WechatChannel
 
 CLEANUP_ERRNO = 28
 
-# Replacing a file over a non-empty directory is EISDIR (errno 21) on POSIX and
-# WinError 5 (errno 13, PermissionError) on Windows. The regression this file
-# pins is "cleanup must not replace the save error", not the platform's errno,
-# so accept the platform's blocked-rename error and assert it is not the
-# cleanup error instead of hard-coding errno 21 (which failed on Windows dev
+# 将文件替换在非空目录上的是 EISDIR (errno 21) 在
+# Windows上是 POSIX 和 WinError 5 (errno 13,
+# PermissionError ). 回归这个文件的指针是"不能替换
+# 保存错误",而不是平台的错误，所以接受平台被封存的重命名错误，并断言它不
+# 是清理错误，而不是硬编码错误 21(在 Windows dev上失败了)
 # hosts).
 BLOCKED_RENAME_ERRORS: tuple[type[BaseException], ...] = (IsADirectoryError, PermissionError) if os.name == "nt" else (IsADirectoryError,)
 
@@ -108,8 +108,8 @@ def test_wechat_auth_state_persist_failure_stays_attributable(tmp_path, cleanup_
     channel = WechatChannel(bus=MessageBus(), config={"bot_token": "token", "state_dir": str(state)})
     _block_destination(channel._auth_path)
 
-    # A persist failure is reported, not raised: the surviving signal is the log line,
-    # so it has to carry the error that actually happened.
+    # 持续故障被报告，没有被提出:幸存的信号
+    # 是日志行，所以它必须携带实际发生的错误。
     with caplog.at_level(logging.WARNING):
         channel._save_auth_state(status="confirmed")
 
@@ -130,7 +130,7 @@ def test_runtime_config_store_keeps_the_close_error_and_still_unlinks(tmp_path, 
 
     assert raised.value.errno == 9
     assert "Failed to close temporary channel runtime config file" in caplog.text
-    # The unlink is an independent step: it must still run after the close failed.
+    # 解链接是一个独立步骤:它必须在关闭失败后运行。
     assert not staged.exists()
 
 
@@ -237,8 +237,8 @@ def test_buzz_failed_save_keeps_retryable_events_when_cleanup_and_logging_fail(t
         assert len(records) == 1
         assert records[0].exc_info[1] is failure
         assert any("temporary Buzz seen-event" in record.getMessage() for record in caplog.records)
-    # The failed snapshot must remain dirty, including the event recorded before
-    # the failure. A later flush retries without requiring a new incoming event.
+    # 失败的快照必须保持污秽， 包括失败前记录
+    # 的事件。 稍后的冲洗重试不需要新的事件。
     store.flush()
     assert buzz_module.BuzzSeenEventStore(path).seen("chat", "existing")
     assert buzz_module.BuzzSeenEventStore(path).seen("chat", "pending")

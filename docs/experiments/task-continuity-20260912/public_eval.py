@@ -53,7 +53,7 @@ def retrieval_metrics(result: dict, gold: dict) -> dict:
 async def evaluate_case(entry: dict, client: LiveClient, *, memory_only: bool = False) -> dict:
     cid = entry["id"]
     case = json.loads((ROOT / "cases" / "public" / f"{cid}.json").read_text())
-    # Deliberately never pass gold to the memory builder or retrieval index.
+    # 故意从不将金子传递给记忆的构建者或检索指数。
     index = HistoryIndex(case["records"], cid)
     start = time.monotonic()
     try:

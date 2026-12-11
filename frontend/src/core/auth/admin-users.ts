@@ -7,22 +7,22 @@ import { getBackendBaseURL } from "@/core/config";
 import { type User, userSchema } from "./types";
 
 /**
- * Admin user-management surface (RFC #4063 gap 3).
+ * 管理用户-管理表面 RFC #4063相通3.
  *
- * The Gateway list/update endpoints return the same UserResponse shape as
- * ``/auth/me`` (id, email, system_role, needs_setup, oauth_provider,
- * disabled), so ``userSchema`` is reused verbatim — both payloads are
- * parsed, and a malformed body (dropped id, non-boolean disabled) rejects
- * into the caller's error path instead of rendering a phantom row.
- * ``disabled`` is optional in the schema — absent means not disabled — and
- * every writer here sends it explicitly, so the rows this module refreshes
- * always carry it.
+ * 网关列表/更新终点回回与 ``/auth/me`` 相同的形状 UserResponse
+ * (id, email, system_role, needs_setup,
+ * oauth_provider, 已禁用),因此 ``userSchema``
+ * 是再用逐字记录——两个有效载荷都解析，一个畸形的机体(被丢弃的id,非
+ * boolene disacted)拒绝进入呼叫者的错误路径，而不是制造出幻行。
+ * ``disabled`` 在"计划"中是可选的
+ * ——缺位表示不禁用——这里的每一个写作者都明确
+ * 发送，因此这个模块刷新后所刷新的行总是会携带。
  */
 export type AdminUser = User;
 
 const adminUserArraySchema = z.array(userSchema);
 
-/** Partial account update accepted by PATCH /api/v1/admin/users/{id}. */
+/** 部分账户更新被 PATCH 接受 /api/v1/admin/users/ {id}. */
 export interface UserAccountUpdate {
   system_role?: string;
   disabled?: boolean;

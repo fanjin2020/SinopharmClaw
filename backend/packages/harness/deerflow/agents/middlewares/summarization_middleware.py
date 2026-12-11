@@ -138,35 +138,35 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         super().__init__(*args, **kwargs)
         self._task_continuity_config = task_continuity_config if task_continuity_config is not None and task_continuity_config.enabled is True else None
         self._before_summarization_hooks = before_summarization or []
-        # Model-ownership state. The model that actually executes the run is selected
-        # per run and is the authoritative source of truth, so the caller (lead /
-        # subagent / manual builders) supplies it directly as ``run_model_name``
-        # instead of the middleware re-deriving it from ``runtime.context`` /
-        # ``get_config()`` — those fields do not carry a custom agent's or a subagent's
-        # resolved model.
+        # 模式拥有状态。实际执行运行的模型是每运行一次选择的，是权威的真理来
+        # 源，因此，调用者(领导 / 子智能体/ 手动构建者)直接以
+        # ``run_model_name`` 的形式提供，而不是从
+        # ``runtime.context`` / ``get_config()``
+        # 中重新开发的中间软件——这些字段没有习惯智能体's或子智能体's.
+        # 已解决的模型。
         #
-        # ``configured_model_name`` is the explicitly configured summary model
-        # (``None`` => summarize with the run's own model). ``run_model_name`` is the
-        # model the run executes with; when they differ and the summary provider is
-        # broken (expired key, quota, outage) the run's own working model can still
+        # ``configured_model_name`` 是明确配置的汇
+        # 总模型 ``None`` -Q总结与跑跑自己的模式。
+        # ``run_model_name`` 是运行执行的模型。当它们有差异，且汇总提供
+        # 方被打破(过期键，定额，出局)后，跑跑跑自己的工作模式仍然可以继续。
         # compact.
         self._app_config = app_config
         self._configured_summary_model_name = configured_model_name
         self._run_model_name = run_model_name
-        # The summary LLM call runs inside a LangGraph middleware hook, so its token
-        # stream would otherwise be captured by the messages-tuple stream callback and
-        # broadcast to the frontend as a phantom AI message. Tag a dedicated model copy
-        # with TAG_NOSTREAM so the streaming handler skips it.
-        # Keep self.model untagged so the parent's profile / ls_params inspection
-        # still works.
+        # 汇总 LLM 调用在 a LangGraph 中件钩内，所
+        # 以其符号流否则会被消息-tuple流回调被捕获并广播到前端作
+        # 为幽灵 AI. Tag a special model
+        # copy with TAG_NOSTREAM 因此流接器跳过。
+        # 保持 self.model 无标记，所以家长
+        # 的概况/ ls_params 检查仍然有效。
         self._summary_model = self._tag_nostream(self.model)
-        # ``self.model`` is the pre-built *profile anchor*: it drives the parent's
-        # token counter / profile inspection and is reused verbatim by generation
-        # when a candidate matches its name. The factory anchors this to the active
-        # run model even when a separate summary-generation model is configured.
-        # Direct construction (tests) keeps the legacy inference from the supplied
-        # names so the passed ``model`` remains primary unless the caller opts in to
-        # an explicit anchor name.
+        # ``self.model`` 是预建的 * profile
+        # sock *:它驱动母公司的代号计数器/ profile
+        # 检查，并在候选者匹配其名称时逐代重复使用。 工厂
+        # 将它锁定在活动运行模式上，即使配置了单独的即时生成模式。
+        # 直接构造(测试)使遗留的推论从所提供的名
+        # 称中保留，因此通过 ``model``
+        # 仍然为主，除非呼叫者选择一个明确的锚名。
         if anchor_model_name is _UNSET:
             self._anchor_model_name = configured_model_name or self._default_model_name()
         else:
@@ -180,13 +180,13 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         self.summary_noop_count = 0
         self.summary_skip_count = 0
         self._summary_counters_lock = threading.Lock()
-        # P1: exact prompt fingerprints whose summarizer output equalled the existing summary.
+        # P1:准确的即时指纹，其总结输出等于现有的摘要。
         self._noop_prompt_cache: OrderedDict[str, str] = OrderedDict()
         self._noop_prompt_cache_lock = threading.Lock()
-        # Nostream generation models are either prebuilt by the factory or built
-        # lazily by name. An eagerly seeded ``None`` pins the run-model fallback for
-        # this middleware instance; unlike the legacy path, it does not allow one
-        # lazy rebuild of the explicit summary model at the first compaction.
+        # 由工厂预先建造或用名来建造的无流生成模型。一
+        # 个急切地被种子 ``None`` 为这个中相
+        # 器件实例回退定下运行模型。与遗留路径不同，它不
+        # 允许在第一次收缩时懒惰地重建明显的汇总模型。
         self._model_cache: dict[str | None, Any | None] = {name: None if model is None else self._tag_nostream(model) for name, model in (prebuilt_models or {}).items()}
 
     def release_policy_parameters(self) -> dict[str, object]:
@@ -209,9 +209,9 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
             "chunk_limit_retry_max_entries": _SUMMARY_CHUNK_RETRY_MAX_ENTRIES,
             "summary_carry_budget_fraction": 0.5,
             "summary_prompt_hash": canonical_hash(self.summary_prompt),
-            # Model objects are not JSON-serialisable. Keep generation and context
-            # budget ownership distinct in the identity: changing either can alter
-            # when history is discarded or which model produces its replacement.
+            # 模型对象不是 JSON - 可序列化。 保持
+            # 生成和上下文预算所有权在特性上的不同: 历史
+            # 被丢弃时改变或哪个模型产生替换时改变都可以。
             "summary_model": self._configured_summary_model_name or self._run_model_name or self._anchor_model_name,
             "profile_model": self._anchor_model_name,
             "task_continuity": self._task_continuity_config.model_dump(mode="json") if self._task_continuity_config is not None else None,
@@ -299,9 +299,9 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         return stripped or None
 
     def _summary_source_text(self, messages: list[AnyMessage]) -> str:
-        # Redact the complete source before splitting: an identifier spanning a
-        # chunk boundary must not bypass PII screening. Input remains plain text,
-        # so the chat-message human-anchor filter is neither needed nor safe.
+        # 分拆前编辑完整源: 跨越块边界的标识符不能绕
+        # 过筛选 PII。 输入仍然为纯文本， 因此聊天
+        # 信息的人- 锁定过滤器既不需要， 也不安全。
         return redact_text(get_buffer_string(messages), getattr(self._app_config, "pii_redaction", None))
 
     def _summarize_with(self, messages_to_summarize: list[AnyMessage], previous_summary: str | None = None, *, runtime: Runtime | None = None) -> str | None:
@@ -378,7 +378,7 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         for index, name in enumerate(names):
             text = self._invoke_summary(self._model_for(name), prompt, last=index == len(names) - 1)
             if text is not None:
-                # A fallback no-op must not suppress retrying a failed primary.
+                # A回退不得压制重试失败的初级。
                 if index == 0:
                     self._remember_noop_summary(noop_key, text, previous_summary)
                 return text
@@ -513,8 +513,8 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         if summary is None:
             self._log_summary_empty(last)
             return None
-        # Bound every generated carry, including the final output, before it
-        # enters either the no-op cache or persisted summary_text.
+        # 将每个生成的载体，包括最后输出，在进入无闭塞或
+        # 持续 summary_text 之前，加以约束。
         return self._bound_summary_carry(summary)
 
     @staticmethod
@@ -569,8 +569,8 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
             head, tail = (keep + 1) // 2, keep // 2
             return text[:head] + _SHORTENED_SUMMARY_MARKER + text[-tail:]
 
-        # The complete candidate (including its marker) is measured. An
-        # impossibly small budget fails instead of producing an empty carry.
+        # 完整的候选人(包括其标记)被测量。
+        # 无法想象的预算会失败而不是产生空载。
         low, high, bounded = 2, len(text) - 1, None
         while low <= high:
             middle = (low + high) // 2
@@ -599,7 +599,7 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         context = runtime.context if isinstance(runtime.context, Mapping) else {}
         is_subagent = context.get("is_subagent") is True
         agent = context.get("agent_id") if is_subagent else (_resolve_agent_name(runtime) or "lead_agent")
-        # Subagents sharing a parent thread still own separate executions.
+        # 子智能体与父母共同会话仍然拥有单独处决。
         execution = context.get("sandbox_lease_owner_id") if is_subagent else None
         return canonical_hash([resolve_runtime_user_id(runtime), str(thread_id), agent, execution, messages[0].id, previous_summary, self.release_policy_parameters()])
 
@@ -682,8 +682,8 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
                 return None
             end = cursor + self._summary_prefix_length(source, cursor, available)
             if end < len(source):
-                # Prefer complete serialized lines when possible. Oversized
-                # individual messages still advance through contiguous slices.
+                # 尽可能优先选择完整的序列化行。 超大
+                # 小的单个信件仍然通过相接的切片推进。
                 boundary = source.rfind("\n", cursor, end) + 1
                 if boundary > cursor and self._summary_text_tokens(source[cursor:boundary]) <= available:
                     end = boundary
@@ -739,23 +739,23 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         if not force and not self._should_summarize(trigger_messages, total_tokens):
             return None
 
-        # Todo reminders are snapshots of state["todos"], not conversation history.
-        # Exclude them before partitioning so neither the summary nor the retained
-        # tail contains stale task statuses. TodoMiddleware restores current context
-        # when needed before the next model call. Keep state untouched if compaction
-        # is skipped or summary generation fails.
+        # Todo提醒是状态["todos"]的快照，而不是对话历史。
+        # 在分割前排除它们， 因此摘要和保留尾巴都未包含
+        # stale 任务状态。 TodoMiddleware
+        # 在下次模式调用前需要时恢复当前上下文。 如果
+        # 压缩被跳过或摘要生成失败， 请保持状态未受影响。
         messages = [message for message in messages if not (isinstance(message, HumanMessage) and message.name == TODO_REMINDER_MESSAGE_NAME)]
 
         cutoff_index = self._determine_cutoff_index(messages)
         if cutoff_index <= 0:
             return None
 
-        # The latest real user message (the current request) must survive: peer
-        # rescue no longer covers it (see _preserve_required_context), so
-        # lock its id here and rescue by exact id. This keeps the current request
-        # without "moving cutoff" — which would also retain early AI/Tool turns and
-        # never compress a first-turn long analysis. A Human Input Card reply is
-        # hidden from the UI but is still the user's current request.
+        # 最新的真实用户消息(当前请求)必须存活下来:同行救援不再覆
+        # 盖它(见_preserve_required_context)
+        # ,所以将其ID锁定在这里并用精确的ID进行救援。 这
+        # 样可以保持当前请求没有"移动截断"——它也会保留很早 AI
+        # /Tool转弯，从不压缩一回合长分析。 人输入卡回复是
+        # 隐藏于 UI 但仍然是用户当前的请求。
         latest_user_id: str | None = None
         for msg in reversed(messages):
             if is_genuine_user_message(msg):
@@ -884,10 +884,10 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         llm_call_skipped = isinstance(summary, _ReusedSummary)
         summary = str(summary)
         self._record_summary_telemetry(runtime, previous_summary, summary, len(messages_to_summarize), llm_call_skipped=llm_call_skipped)
-        # Fire hooks only once a replacement summary exists — flushing pre-compaction
-        # messages into durable memory for a summary that never materializes would
-        # duplicate that work on the next attempt. Messages are still removed after
-        # this returns (in _maybe_summarize), so hooks run before they are gone.
+        # 火钩只有在替换摘要存在后才会被取出——将预合消息冲
+        # 入持久记忆，因为一个从不实现的概要会重复下次尝试中
+        # 的工作。 信息在此返回后仍然被取去(在
+        # _maybe_summarize),所以在它们消失之前会被取走。
         self._fire_hooks(messages_to_summarize, preserved_messages, runtime)
         self._record_compaction(
             source_content_hashes,
@@ -937,7 +937,7 @@ class DeerFlowSummarizationMiddleware(SummarizationMiddleware):
         llm_call_skipped = isinstance(summary, _ReusedSummary)
         summary = str(summary)
         self._record_summary_telemetry(runtime, previous_summary, summary, len(messages_to_summarize), llm_call_skipped=llm_call_skipped)
-        # Fire hooks only once a replacement summary exists (see compact_state).
+        # 火钩仅在替换摘要存在后才被使用(见 compact_state.
         await self._afire_hooks(messages_to_summarize, preserved_messages, runtime)
         self._record_compaction(
             source_content_hashes,
@@ -1161,8 +1161,8 @@ def _drop_unusable_fraction_clauses(
         )
     new_keep = keep
     if keep_is_fraction:
-        # The shared constant keeps this fallback identical to SummarizationConfig's
-        # documented default keep.
+        # 共享常数保持此回退与 SummarizationConfig
+        # 所记录的默认保存完全相同。
         new_keep = DEFAULT_KEEP
         logger.warning(
             "Summarization keep %s is unusable without the run model's context window; falling back to %s. Declare `context_window` on the run model in config.yaml to use fraction retention.",
@@ -1170,9 +1170,9 @@ def _drop_unusable_fraction_clauses(
             new_keep,
         )
     if not kept:
-        # No trigger clause survived, but only treat that as "nothing usable" when
-        # clauses were configured at all: a trigger of None keeps constructing the
-        # never-firing middleware, exactly as it does outside this degradation path.
+        # 没有触发条款幸存下来，但只是当条款配置时将它视为
+        # "无用":一个 None 的触发器继续构造永不发火
+        # 的中间软件，完全如它在这种降解路径外所做的那样。
         return None, new_keep, not clauses
     return (kept if isinstance(trigger, list) else kept[0]), new_keep, True
 
@@ -1225,10 +1225,10 @@ def create_summarization_middleware(
             trigger = config.trigger.to_tuple()
 
     default_name = resolved_app_config.models[0].name if getattr(resolved_app_config, "models", None) else None
-    # The parent middleware uses one model for token counting and profile lookup.
-    # That owner must be the model receiving the next lead/subagent request, not an
-    # independently configured summary generator: a fraction of the latter's window
-    # can be dangerously late or unnecessarily early for the active run model.
+    # 母中件使用一个模型进行符数和剖面检索。
+    # 该所有者必须是接收下个铅/水下请求的模型，而不
+    # 是一个独立配置的即时生成器:对于活运行模式来说，
+    # 后者的一分之一的窗口可能危险地晚或不必要的早。
     profile_name = run_model_name or default_name
     anchor_model, anchor_name = _build_summary_model(
         [profile_name, default_name, None],
@@ -1238,31 +1238,31 @@ def create_summarization_middleware(
         logger.warning("Summarization is enabled but no run-profile model could be constructed; compaction is unavailable for this build")
         return None
 
-    # A distinct explicit summary model owns generation only. Build it eagerly so
-    # invalid provider/configuration errors remain visible at agent construction as
-    # before, but seed the guarded cache rather than exposing its profile to LangChain.
-    # Cache ``None`` on failure so generation falls back to the run model for this
-    # middleware instance. This deliberately removes the legacy one-time lazy rebuild
-    # at first compaction, so a transient constructor failure during agent build does
-    # not recover until a new middleware instance is built.
+    # 一种明显的简易模型只拥有生成。 建造它时， 如此无效的提供
+    # 者/配置错误仍然与以往一样在智能体建筑中可见， 但将被保护的
+    # 缓存植入其中， 而不是将其外观暴露为 LangChain。
+    # 故障时缓存 ``None``, 因此生成时会回到
+    # 中件实例的运行模式。 这在第一次压缩时会刻意去
+    # 除遗留下来的一次性懒惰重建， 因此在智能体构建过
+    # 程中的瞬态构造器故障直到新建中件实例时才会恢复。
     prebuilt_models: dict[str | None, Any | None] = {}
     if config.model_name is not None and config.model_name != anchor_name:
         summary_model, _ = _build_summary_model([config.model_name], resolved_app_config)
         prebuilt_models[config.model_name] = summary_model
 
-    # LangChain's SummarizationMiddleware raises ValueError at construction when a
-    # fraction clause is configured but the active run model exposes no usable profile
-    # (``profile["max_input_tokens"]``) — the default for any third-party
-    # OpenAI-compatible model whose ``context_window`` was not declared in
-    # config.yaml (#3103: `trigger: fraction` used to fail the whole agent build).
-    # Degrade instead: drop the unusable fraction clauses (absolute ones survive)
-    # and fall the keep policy back to its messages default. When every configured
-    # trigger clause is dropped, construction continues with ``trigger=None`` —
-    # the never-firing shape — so manual compaction (``/compact``, which runs with
-    # ``force=True`` and never consults trigger clauses) keeps working for a
-    # profile-less model instead of reporting "compaction is disabled". The factory
-    # attaches a profile from a declared ``context_window``, so this path is
-    # reached only when the model's capacity is genuinely unknown.
+    # LangChain 's SummarizationMiddleware 在构建时，
+    # 当一个分数条款配置了 ValueError,但活跑模型暴露出没有可用的配置
+    # ``profile["max_input_tokens"]`` ——任何第三方OpenAI
+    # 兼容模型的默认，其 ``context_window`` 在 config.yaml
+    # #3103: `trigger: fraction` 用于失败整个智能体的建造).
+    # 降低: 将无法使用的分数条款(绝对存续), 将保留策略倒回到
+    # 其信件默认状态。 当每个配置的触发条款被放弃时， 构造会继续
+    # 使用 ``trigger=None`` — — 永不发火的形
+    # 状 — — 因此手动收缩 ``/compact``, 与
+    # ``force=True`` 运行， 并且从未咨询触发条款)。
+    # 无配置模型而不是报告“ compaction is department.
+    # ”。 工厂附加了一个来自已声明的 ``context_window``
+    # 配置， 因此只有在模型的能力真正未知时， 才能到达此路径。
     trigger, keep_tuple, has_usable_trigger = _drop_unusable_fraction_clauses(anchor_model, trigger, keep or config.keep.to_tuple())
     if not has_usable_trigger:
         logger.warning(

@@ -69,7 +69,7 @@ def test_disjoint_compaction_snapshots_persist_while_extraction_is_busy(tmp_path
     try:
         with patch(QUEUE_MODULE + ".threading.Timer"), patch(HOOK_MODULE + ".get_memory_config", return_value=MemoryConfig(enabled=True)), patch(HOOK_MODULE + ".get_memory_manager", return_value=manager):
             try:
-                # A real consumer holds another thread's work at the provider boundary.
+                # 一个真正的消费者在提供方号边界持有另一个会话的作品。
                 manager.add_nowait("unrelated", _pair("BLOCK_OTHER_THREAD", "busy"), user_id="alice")
                 worker = threading.Thread(target=lambda: queue._process_queue(skip_inter_item_delay=True))
                 worker.start()
@@ -82,7 +82,7 @@ def test_disjoint_compaction_snapshots_persist_while_extraction_is_busy(tmp_path
                     assert compacted is not None
                     assert [message.id for message in compacted.messages_to_summarize] == [f"human-{index}", f"ai-{index}"]
                     state = {"messages": list(compacted.preserved_messages), "summary_text": compacted.summary_text}
-                    # After-agent capture sees only the tail retained by compaction.
+                    # 后物剂捕捉只看到被收缩所保留的尾部。
                     manager.add("target", state["messages"], agent_name="researcher", user_id="alice")
             finally:
                 extractor.release.set()
@@ -106,7 +106,7 @@ def test_emergency_snapshots_keep_fifo_metadata_and_normal_updates_still_coalesc
     queue = MemoryUpdateQueue(DeerMemConfig(queue_max_depth=1), updater)
     with patch(QUEUE_MODULE + ".threading.Timer"), patch(QUEUE_MODULE + ".time.monotonic", return_value=100), patch(QUEUE_MODULE + ".time.sleep"):
         queue.add("thread", ["old full transcript"], user_id="alice", agent_name="researcher")
-        # Even at capacity, neither one-shot snapshot may be shed or replace another.
+        # 即使是在能力上，也不能一发即发地拍出或取而代之。
         queue.add_nowait("thread", ["removed first"], user_id="alice", agent_name="researcher", trace_id="trace-first", signals=frozenset({"preference"}))
         queue.add_nowait("thread", ["removed second"], user_id="alice", agent_name="researcher", trace_id="trace-second", signals=frozenset({"correction"}))
         queue.add("thread", ["latest full transcript"], user_id="alice", agent_name="researcher", trace_id="trace-normal")

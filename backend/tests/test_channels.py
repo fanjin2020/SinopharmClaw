@@ -46,7 +46,7 @@ def test_model_command_is_a_known_channel_command():
     assert "/model" in KNOWN_CHANNEL_COMMANDS
     assert is_known_channel_command("/model gpt-4")
     assert is_known_channel_command("/MODEL")
-    # Prefix collisions must not classify as the /model command.
+    # 前缀相撞不得被归类为 /model 命令。
     assert not is_known_channel_command("/modeling stuff")
 
 
@@ -59,13 +59,13 @@ def test_strip_leading_mentions_only_drops_flush_leading_mentions():
     assert strip_leading_mentions("@bot @_user_2 /help") == "/help"
     assert strip_leading_mentions("@bot") == ""
     assert strip_leading_mentions("") == ""
-    # No leading mention -> unchanged, including the leading-space non-command case.
+    # 没有主引用 - > 不变， 包括主空间非命令大小写。
     assert strip_leading_mentions("/goal") == "/goal"
     assert strip_leading_mentions(" /new") == " /new"
     assert strip_leading_mentions("hello /goal") == "hello /goal"
-    # The shared classifier is deliberately NOT changed to strip mentions: Slack
-    # relies on it keeping a leading non-bot mention as chat (see Slack tests), so
-    # mention handling lives in the adapters, not here.
+    # 共享分类器被刻意地 NOT 被改为条状引用:Slack
+    # 依靠它保留了一条领先的非机器人的提及作为聊天(参见
+    # Slack测试),所以提到处理适配器中的生命，而不是这里。
     assert not is_known_channel_command("@bot /goal")
 
 
@@ -167,7 +167,7 @@ async def _wait_for(condition, *, timeout=5.0, interval=0.05):
 
 
 # ---------------------------------------------------------------------------
-# MessageBus tests
+# MessageBus 测试
 # ---------------------------------------------------------------------------
 
 
@@ -292,7 +292,7 @@ class TestMessageBus:
 
 
 # ---------------------------------------------------------------------------
-# Channel base class tests
+# 频道基级测试
 # ---------------------------------------------------------------------------
 
 
@@ -428,7 +428,7 @@ class TestChannelBase:
 
 
 # ---------------------------------------------------------------------------
-# _extract_response_text tests
+# _extract_response_text测试
 # ---------------------------------------------------------------------------
 
 
@@ -526,7 +526,7 @@ class TestExtractResponseText:
                 {"type": "tool", "name": "present_files", "content": "ok"},
             ]
         }
-        # Should return "" (no text in current turn), NOT "Hi there!" from previous turn
+        # 返回“”(当前转弯没有文本), NOT “Hi there!”
         assert _extract_response_text(result) == ""
 
     def test_ignores_hidden_human_control_messages(self):
@@ -591,7 +591,7 @@ class TestClarificationDetection:
 
 
 # ---------------------------------------------------------------------------
-# ChannelManager tests
+# ChannelManager 测试
 # ---------------------------------------------------------------------------
 
 
@@ -599,14 +599,14 @@ def _make_mock_langgraph_client(thread_id="test-thread-123", run_result=None):
     """Create a mock langgraph_sdk async client."""
     mock_client = MagicMock()
 
-    # threads.create() returns a Thread-like dict
+    # threads.create () 返回类似线索的字节
     mock_client.threads.create = AsyncMock(return_value={"thread_id": thread_id})
     mock_client.threads.update = AsyncMock(return_value={"thread_id": thread_id})
 
-    # threads.get() returns thread info (succeeds by default)
+    # threads.get () 返回会话信息(默认成功)
     mock_client.threads.get = AsyncMock(return_value={"thread_id": thread_id})
 
-    # runs.wait() returns the final state with messages
+    # runs.wait () 以信件返回最终状态
     if run_result is None:
         run_result = {
             "messages": [
@@ -719,12 +719,12 @@ class TestChannelManager:
         assert headers["X-DeerFlow-Internal-Token"]
 
     def test_concurrent_inbound_for_same_chat_reuses_single_thread(self):
-        # Each inbound message is dispatched on its own task, so two messages
-        # arriving close together for the same chat can both look up a missing
-        # thread before either stores one. Without per-conversation locking they
-        # each create a thread and the second store overwrites the first,
-        # orphaning a Gateway thread and splitting the conversation. The create
-        # path must be serialized so only one thread is created and reused.
+        # 每个输入消息都是按自己的任务发送的，所以两
+        # 个消息为了同一个聊天而一起接近，在两个消息
+        # 都存储一个之前都可以查找一个缺失会话，没有
+        # 每个对话锁定它们各自创建一个会话，第二个商
+        # 店覆盖第一个，孤儿a网关(会话并分割对话。
+        # 路径必须被序列化，所以只创建并再用一个会话。
         from app.channels.manager import ChannelManager
 
         async def go():
@@ -740,8 +740,8 @@ class TestChannelManager:
                 thread_id = f"thread-{len(created_ids) + 1}"
                 created_ids.append(thread_id)
                 first_create_started.set()
-                # Hold the create open so a second concurrent message has a
-                # chance to race in before this one stores its thread_id.
+                # 将创造打开， 以便第二个同时发出的信息有机
+                # 会在它存储前 thread_id 进行比赛。
                 await release_create.wait()
                 return {"thread_id": thread_id}
 
@@ -753,8 +753,8 @@ class TestChannelManager:
 
             task1 = asyncio.create_task(manager._get_or_create_thread(mock_client, msg))
             await first_create_started.wait()
-            # task2 should block on the per-conversation lock rather than enter
-            # threads.create a second time.
+            # 任务2应阻断每对接锁，而不是第二次
+            # 输入 threads.create。
             task2 = asyncio.create_task(manager._get_or_create_thread(mock_client, msg))
             await asyncio.sleep(0)
             release_create.set()
@@ -1070,7 +1070,7 @@ class TestChannelManager:
         """
         from app.channels.manager import _channel_storage_user_id, _safe_user_id_for_run
 
-        # Auth enabled (no auth-disabled owner), unbound (no owner_user_id).
+        # 启用 Auth 启用( 无 aut 无效所有者), 未绑定( 否 owner_user_id )。
         monkeypatch.setattr("app.channels.manager._auth_disabled_owner_user_id", lambda: None)
 
         unbound = InboundMessage(channel_name="slack", chat_id="C1", user_id="U-platform", text="hi")
@@ -1115,7 +1115,7 @@ class TestChannelManager:
             await _wait_for(lambda: len(outbound_received) >= 1)
             await manager.stop()
 
-            # Thread should be created through Gateway
+            # 会话应通过网关创建
             mock_client.threads.create.assert_called_once()
             assert mock_client.threads.create.call_args.kwargs["metadata"] == {
                 "channel_source": {
@@ -1128,11 +1128,11 @@ class TestChannelManager:
                 }
             }
 
-            # Thread ID should be stored
+            # 会话 ID 应储存
             thread_id = await store.get_thread_id("test", "chat1", topic_id="topic1")
             assert thread_id == "test-thread-123"
 
-            # runs.wait should be called with the thread_id
+            # runs.wait 号号应该与 thread_id 号号号一起呼叫。
             mock_client.runs.wait.assert_called_once()
             call_args = mock_client.runs.wait.call_args
             assert call_args[0][0] == "test-thread-123"  # thread_id
@@ -1216,7 +1216,7 @@ class TestChannelManager:
             await manager.start()
 
             def _slack_inbound(message_id: str) -> InboundMessage:
-                # Distinct objects per publish, like a real provider redelivery.
+                # 每个发布时的区别对象，如真相提供方再交付。
                 return InboundMessage(
                     channel_name="slack",
                     chat_id="C123",
@@ -1226,7 +1226,7 @@ class TestChannelManager:
                     metadata={"team_id": "T123", "message_id": message_id},
                 )
 
-            # Same stable message_id delivered twice -> processed once.
+            # 同样稳定 message_id 两次交付 -- >一次处理。
             await bus.publish_inbound(_slack_inbound("1710000000.000200"))
             await bus.publish_inbound(_slack_inbound("1710000000.000200"))
             await _wait_for(lambda: manager._client.runs.wait.call_count == 1 and len(outbound_received) == 1)
@@ -1235,8 +1235,8 @@ class TestChannelManager:
             assert manager._client.runs.wait.call_count == 1
             assert len(outbound_received) == 1
 
-            # Negative control: a *different* message_id must still be processed,
-            # so an over-dedupe regression (dropping distinct messages) is caught.
+            # 负控:仍然必须处理一个"不同"* message_id,
+            # 所以会被捕获到一个被过度分解的回归(丢出不同消息).
             await bus.publish_inbound(_slack_inbound("1710000000.000999"))
             await _wait_for(lambda: manager._client.runs.wait.call_count == 2 and len(outbound_received) == 2)
             await asyncio.sleep(0.05)
@@ -1293,8 +1293,8 @@ class TestChannelManager:
             )
             assert ChannelManager._inbound_dedupe_key(unbound) == (channel, chat_id, chat_id, message_id)
 
-            # Bound shape (workspace already on the message) must keep the same key
-            # so bound and unbound redeliveries of the same chat share the cache.
+            # 绑定形状( 信件上已经存在的工作空间) 必须保留相同
+            # 密钥， 如此绑定且未绑定的相同聊天的再处理共享缓存。
             bound = InboundMessage(
                 channel_name=channel,
                 chat_id=chat_id,
@@ -1334,7 +1334,7 @@ class TestChannelManager:
             chat_id="staff1",
             user_id="staff1",
             text="hi",
-            # Bound P2P still has workspace_id=None on the connection record.
+            # 接驳 P2P 在连接记录上仍有 workspace_id = None.
             connection_id="conn1",
             owner_user_id="owner1",
             workspace_id=None,
@@ -1409,7 +1409,7 @@ class TestChannelManager:
             bus.subscribe_outbound(capture_outbound)
             await manager.start()
 
-            # The mock the channel's dispatch path actually drives.
+            # 频道的发车道模拟实际驱动。
             run_call = manager._client.runs.stream if streaming else manager._client.runs.wait
 
             def _inbound(message_id: str) -> InboundMessage:
@@ -1427,7 +1427,7 @@ class TestChannelManager:
             await asyncio.sleep(0.05)
             assert run_call.call_count == 1
 
-            # Distinct message_id still processes (negative control / newly_missed).
+            # 分化 message_id 仍为工艺(负相控制/ newly_missed.
             await bus.publish_inbound(_inbound("m-2"))
             await _wait_for(lambda: run_call.call_count == 2)
             await asyncio.sleep(0.05)
@@ -1502,13 +1502,13 @@ class TestChannelManager:
             assert manager._client.runs.stream.call_count == 1
             assert key_present_during_final_publish == [True]
 
-            # The provider redelivers the same message after the failure.
+            # 电话提供方失败后删除相同消息。
             await bus.publish_inbound(_inbound())
             await asyncio.wait_for(bus.join_inbound(), timeout=5)
             await manager.stop()
 
-            # Before admission the retry runs; after admission it is a duplicate
-            # of a run the Gateway is still executing and must be dropped.
+            # 入院前重试运行。入院后重复重试
+            # 运行网关仍在执行中，必须倒放。
             assert manager._client.runs.stream.call_count == (1 if admitted else 2)
 
         _run(go())
@@ -1583,7 +1583,7 @@ class TestChannelManager:
 
             bus.subscribe_outbound(capture_outbound)
             manager._client = _make_mock_langgraph_client()
-            # The SDK's exception for the Gateway's /wait error envelope.
+            # SDK "的例外，为"网关" /wait 出错信封。
             manager._client.runs.wait = AsyncMock(side_effect=Exception(f"GraphRecursionError: {step_limit_text}"))
             await manager.start()
 
@@ -1594,7 +1594,7 @@ class TestChannelManager:
             await _wait_for(lambda: len(outbound_received) == 1)
             assert [m.text for m in outbound_received] == [step_limit_text]
 
-            # The run ended, so a provider redelivery may retry it.
+            # 运行结束，所以提供方重送可能重新尝试。
             await bus.publish_inbound(_inbound())
             await _wait_for(lambda: manager._client.runs.wait.call_count == 2)
             await manager.stop()
@@ -1689,11 +1689,11 @@ class TestChannelManager:
         manager = ChannelManager(bus=MessageBus(), store=JsonChannelStore(path=tmp_path / "store.json"))
 
         def _gh(delivery: str, agent: str = "reviewer", owner_user_id: str = "alice") -> InboundMessage:
-            # Shaped exactly as app.gateway.github.dispatcher.fanout_event
-            # emits: a 3-part (delivery, owner_user_id, agent) message_id —
+            # 形状完全为 app.gateway.github.dispatcher.fanout_event
+            # 发射:一个由3个部分组成的(交付， owner_user_id, 智能体) message_id —
             # ``dedupe_message_id = f"{delivery_id}:{match.user_id}:{agent.name}"``
-            # — plus the matching ``owner_user_id`` field fanout_event sets
-            # from ``match.user_id``.
+            # ——加配 ``owner_user_id`` 场
+            # fanout_event 从 ``match.user_id``.
             return InboundMessage(
                 channel_name="github",
                 chat_id="zhfeng/llm-gateway",
@@ -1705,21 +1705,21 @@ class TestChannelManager:
                 metadata={"message_id": f"{delivery}:{owner_user_id}:{agent}", "agent_name": agent},
             )
 
-        # The dedupe key matches the other channels' 4-tuple shape.
+        # 解尘键与其他频道的4个通点形状相匹配。
         assert ChannelManager._inbound_dedupe_key(_gh("d1")) == ("github", "zhfeng/llm-gateway", "zhfeng/llm-gateway", "d1:alice:reviewer")
 
-        # First delivery fires; an identical redelivery of the same GUID is dropped.
+        # 第一次交付起火。同样交付的 GUID 起火被放弃。
         assert await manager._is_duplicate_inbound(_gh("d1")) is False
         assert await manager._is_duplicate_inbound(_gh("d1")) is True
-        # A genuinely new delivery still fires.
+        # 真正的新货还在燃烧
         assert await manager._is_duplicate_inbound(_gh("d2")) is False
-        # A second agent fanned out from the SAME delivery is not cross-deduped.
+        # 由 SAME 出道的一对智能体扇出，不相被交叉。
         assert await manager._is_duplicate_inbound(_gh("d1", agent="coder")) is False
-        # A second user's SAME-named agent on the SAME delivery is not
-        # cross-deduped either. A helper still stamping the old 2-part
-        # (delivery, agent) id could not even express this case — it would
-        # collide with the very first assertion's "d1"+"reviewer" key and
-        # silently drop this user's run (willem-bd, PR #4104 review).
+        # 第二个用户的 SAME- 名称智能体自动调试 SAME
+        # 也不要交叉交付。一个助手，仍加盖旧的2个部分的印记。
+        # 智能体id甚至无法表达这个案例——它会与第一个断言
+        # 的"d1+"审查器"密钥相撞并默地放弃这个用户的运行
+        # (willem-bd, PR #4104 ——审查).
         assert await manager._is_duplicate_inbound(_gh("d1", owner_user_id="bob")) is False
 
     def test_worker_pool_releases_dedupe_key_when_handling_fails(self, tmp_path):
@@ -1758,11 +1758,11 @@ class TestChannelManager:
                 metadata={"team_id": "T123", "message_id": "m-1"},
             )
 
-            # First delivery fails transiently; the dedupe key must be released.
+            # 第一发件即时失效。解调键必须放出。
             await bus.publish_inbound(inbound)
             await _wait_for(lambda: attempts["n"] == 1 and len(outbound_received) >= 1)
 
-            # Provider redelivers the same message_id: it must be reprocessed, not dropped.
+            # 提供方重置同为 message_id:必须再处理而不要掉入。
             await bus.publish_inbound(inbound)
             await _wait_for(lambda: attempts["n"] == 2)
             await asyncio.sleep(0.05)
@@ -1994,7 +1994,7 @@ class TestChannelManager:
             history_by_checkpoint: dict[tuple[str, str], list[str]] = {}
 
             async def _runs_wait(thread_id, assistant_id, *, input, config, context, multitask_strategy=None, metadata=None, on_disconnect=None):
-                del assistant_id, context  # unused in this test, kept for signature parity
+                del assistant_id, context  # 测试中未使用， 用于签名等同
 
                 checkpoint_ns = config.get("configurable", {}).get("checkpoint_ns")
                 key = (thread_id, str(checkpoint_ns))
@@ -2438,7 +2438,7 @@ class TestChannelManager:
             await _wait_for(lambda: any(m.is_final for m in outbound_received))
             await manager.stop()
 
-            # Should have at least one intermediate and one final message
+            # 至少应该有一个中间端和一个最后的信息
             final_msgs = [m for m in outbound_received if m.is_final]
             assert len(final_msgs) == 1
             assert final_msgs[0].thread_ts == "om-source-1"
@@ -2991,7 +2991,7 @@ class TestChannelManager:
             files = human_message.get("additional_kwargs", {}).get("files", [])
             assert len(files) == 1
             assert files[0]["filename"] == "report.pdf", "File metadata must reach the run request via additional_kwargs.files"
-            # injects <current_uploads> downstream.
+            # 注射器 <current_uploads> 下游。
             assert outbound_received[0].text == "Hello from agent!"
 
         _run(go())
@@ -3163,7 +3163,7 @@ class TestChannelManager:
         store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
         manager = ChannelManager(bus=bus, store=store, default_session={"assistant_id": "analyst-agent"})
 
-        # A bound connection: the owner resolves to a real, non-default bucket.
+        # 绑定连接:所有者会解决一个真实的，非默认的桶。
         msg = InboundMessage(
             channel_name="test",
             chat_id="chat1",
@@ -3393,7 +3393,7 @@ class TestChannelManager:
             assert new_thread != "old-thread"
             assert "New conversation started" in outbound_received[0].text
 
-            # threads.create should be called for /new
+            # threads.create 应征 /new
             mock_client.threads.create.assert_called_once()
 
         _run(go())
@@ -3826,7 +3826,7 @@ class TestChannelManager:
             assert pinned == "model-b"
             _, _, run_context = manager._resolve_run_params(msg, "thread-1")
             assert run_context["model_name"] == "model-b"
-            # Second read hits the cache and does not re-fetch.
+            # 第二读点击缓存，而不重放。
             mock_client.threads.get.reset_mock()
             assert await manager._load_thread_model(mock_client, msg, "thread-1") == "model-b"
             mock_client.threads.get.assert_not_called()
@@ -3858,12 +3858,12 @@ class TestChannelManager:
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: model-b (pinned for this conversation). Use /model default to reset."
 
-            # Cleared pin -> the session-configured model is reported.
+            # 已清除的平针 - > 报告会话配置模型。
             manager._remember_thread_model("thread-1", None)
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: session-model (from session configuration)."
 
-            # No thread, no session config -> server default.
+            # 编号会话，没有会话配置 - > 服务器默认值。
             manager2 = ChannelManager(
                 bus=MessageBus(),
                 store=JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json"),
@@ -3927,16 +3927,16 @@ class TestChannelManager:
                 msg_type=InboundMessageType.COMMAND,
             )
 
-            # Within the context carrier, the channel layer beats the default layer.
+            # 在上下文载体内，通道层会比默认层要好。
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: channel-ctx (from session configuration)."
 
-            # A user-layer configurable entry cannot shadow a channel-layer context entry.
+            # 用户级可配置条目不能阴影频道级上下文条目。
             manager._channel_sessions["test"].setdefault("users", {}).setdefault("platform-user", {})["config"] = {"configurable": {"model_name": "user-cfg"}}
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: channel-ctx (from session configuration)."
 
-            # A user-layer context entry wins over every configurable entry.
+            # 用户级上下文条目胜过每个可配置条目。
             manager._channel_sessions["test"]["users"]["platform-user"]["context"] = {"model_name": "user-ctx"}
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: user-ctx (from session configuration)."
@@ -3968,7 +3968,7 @@ class TestChannelManager:
             get_started = asyncio.Event()
             release_get = asyncio.Event()
             responses = [
-                {"thread_id": "thread-1", "metadata": {}},  # stale pre-pin snapshot
+                {"thread_id": "thread-1", "metadata": {}},  # 已停止的预选抓取
                 {"thread_id": "thread-1", "metadata": {"channel_model_name": "new-model"}},
             ]
 
@@ -3982,10 +3982,10 @@ class TestChannelManager:
 
             load = asyncio.create_task(manager._load_thread_model(mock_client, msg, "thread-1"))
             await get_started.wait()
-            # A successful /model write commits, then clear-on-pressure evicts it.
+            # 成功 /model 的写作承诺，然后被清压驱逐。
             manager._remember_thread_model("thread-1", "new-model")
             manager._remember_thread_model("other-thread", "x")
-            manager._remember_thread_model("third-thread", "y")  # cap=1: len 2 > 1 → clear()
+            manager._remember_thread_model("third-thread", "y")  # 上限=1: len 2 > 1 → clear ()
             assert "thread-1" not in manager._thread_model_names
             release_get.set()
 
@@ -4159,7 +4159,7 @@ class TestChannelManager:
             async def delayed_get(tid, **kwargs):
                 get_started.set()
                 await release_get.wait()
-                # The GET returns metadata captured before the pin was written.
+                # 电话 GET 返回元数据在写出针前被俘获
                 return {"thread_id": tid, "metadata": {}}
 
             mock_client.threads.get = delayed_get
@@ -4175,8 +4175,8 @@ class TestChannelManager:
             load_task = asyncio.create_task(manager._load_thread_model(mock_client, msg, "thread-1"))
             await get_started.wait()
             pin_task = asyncio.create_task(manager._handle_model_command(msg, "model-b"))
-            # Without serialization the pin commits now; releasing the GET then
-            # lets the stale snapshot clobber the cache.
+            # 针头不串行，现在就发出 GET,
+            # 然后让被打乱的快照将缓存弹出。
             await asyncio.sleep(0.05)
             release_get.set()
             loaded, pin_reply = await asyncio.gather(load_task, pin_task)
@@ -4191,7 +4191,7 @@ class TestChannelManager:
     @pytest.mark.parametrize(
         ("channel_layer", "expected"),
         [
-            # config.context survives build_run_config and beats every other carrier.
+            # config.context 活了下来 build_run_config 并击败了其他的航空母舰。
             (
                 {
                     "context": {"model_name": "ctx-model"},
@@ -4202,7 +4202,7 @@ class TestChannelManager:
                 },
                 "cfg-ctx-model",
             ),
-            # No config.context: the top-level context carrier beats configurable.
+            # 第 config.context 号:顶级上下文航母击出可配置。
             (
                 {
                     "context": {"model_name": "ctx-model"},
@@ -4210,9 +4210,9 @@ class TestChannelManager:
                 },
                 "ctx-model",
             ),
-            # Only configurable: it is what the run uses.
+            # 只能配置:这是运行的用法。
             ({"config": {"configurable": {"model_name": "cfg-conf-model"}}}, "cfg-conf-model"),
-            # Only config.context.
+            # 仅 config.context.
             ({"config": {"context": {"model_name": "cfg-ctx-model"}}}, "cfg-ctx-model"),
         ],
     )
@@ -4241,7 +4241,7 @@ class TestChannelManager:
 
             reported, _ = await manager._resolve_configured_model_name(manager._client, msg, "thread-1")
 
-            # Replay the manager's run params through the real Gateway merge.
+            # 重放管理器运行的参数通过真网关合并。
             _, run_config, run_context = manager._resolve_run_params(msg, "thread-1")
             gateway_config = build_run_config("thread-1", run_config, None)
             merge_run_context_overrides(gateway_config, run_context, internal=True)
@@ -4326,7 +4326,7 @@ class TestChannelManager:
             reply = await manager._handle_model_command(msg, "")
 
             assert reply == "Current model: agent-model (from agent configuration)."
-            # Session layer wins over the agent fallback (requested > agent_model_name).
+            # 会期层胜于智能体回退(请求 > agent_model_name ).
             manager._channel_sessions["test"]["context"] = {"model_name": "session-model"}
             reply = await manager._handle_model_command(msg, "")
             assert reply == "Current model: session-model (from session configuration)."
@@ -4366,7 +4366,7 @@ class TestChannelManager:
 
             assert reply == "Current model: server default. Use /models to list available models."
 
-            # An unloadable agent config (deleted agent) degrades the same way.
+            # 可卸取的智能体相接器(已删除智能体)会同样地降解。
             def _raise(name, *, user_id=None):
                 raise FileNotFoundError(name)
 
@@ -4410,12 +4410,12 @@ class TestChannelManager:
 
             load_task = asyncio.ensure_future(manager._load_thread_model(mock_client, msg, "thread-1"))
             await get_started.wait()
-            # With the GET outside the pin lock this write completes without
-            # releasing the blocked GET.
+            # 加上针口外的 GET 笔迹完
+            # 成时没有释放被封住的 GET.
             reply = await asyncio.wait_for(manager._handle_model_command(msg, "new-model"), timeout=5)
             assert reply == "Model 'new-model' selected. It applies to this conversation from the next message."
             assert manager._thread_model_names["thread-1"] == "new-model"
-            # The stale snapshot arriving after the write must not overwrite it.
+            # 写完之后到达的被扭曲的快照不能覆盖它。
             release_get.set()
             assert await load_task == "new-model"
             assert manager._thread_model_names["thread-1"] == "new-model"
@@ -4502,7 +4502,7 @@ class TestChannelManager:
             store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
             await store.set_thread_id("test", "chat1", "thread-1")
             manager = ChannelManager(bus=MessageBus(), store=store)
-            # The replacement selection is current; the failed run used gone-model.
+            # 替换选择是当前。 失败的运行使用了去模式。
             manager._remember_thread_model("thread-1", "model-b")
             mock_client = _make_mock_langgraph_client(thread_id="thread-1")
             mock_client.threads.update = AsyncMock(return_value={"thread_id": "thread-1"})
@@ -4552,21 +4552,21 @@ class TestChannelManager:
                 text="hello",
             )
 
-            # Hold the lock like an in-flight /model write does; recovery
-            # reads the stale cache value, then parks on the lock.
+            # 将锁像飞行中 /model 写作一样地保持。
+            # 恢复读取了被扭曲的缓存值，然后将锁上放入公园。
             await manager._model_pin_lock.acquire()
             recovery_task = asyncio.create_task(manager._stale_pin_recovery(msg, _make_allowlist_exc("gone-model"), expected_pin="gone-model", thread_id="thread-1"))
-            # Everything before the lock is synchronous, so one yield parks
-            # recovery on the acquire; the simulated write then publishes its
-            # value under the lock exactly like the real /model path.
+            # 锁前的一切都是同步的，所以一个生成的公园
+            # 恢复在获取上。模拟的写作之后在锁下公布其价
+            # 值与真实的 /model 路径完全一样。
             await asyncio.sleep(0)
             manager._remember_thread_model("thread-1", "new-model")
             manager._model_pin_lock.release()
 
             recovery = await recovery_task
 
-            # The re-check saw the newer pin: recovery persisted nothing, and
-            # the user's fresh selection survives — cache and durable alike.
+            # 重新检查看到更新的"接针":恢复没有坚持什么，
+            # 用户的新选择活了下来——缓存和耐用性都一样。
             assert recovery is not None and recovery.resolved is True
             mock_client.threads.update.assert_not_awaited()
             assert manager._thread_model_names["thread-1"] == "new-model"
@@ -4593,13 +4593,13 @@ class TestChannelManager:
                 text="hello",
             )
 
-            # Unrelated error.
+            # 无关错误。
             assert await manager._stale_pin_recovery(msg, RuntimeError("boom"), expected_pin="gone-model", thread_id="thread-1") is None
-            # Allowlist rejection, but the caller cannot name the run's selection.
+            # 允许列表拒绝， 但调用者无法指定运行选择。
             assert await manager._stale_pin_recovery(msg, _make_allowlist_exc("gone-model"), expected_pin=None, thread_id="thread-1") is None
-            # Allowlist rejection for a selection this thread does not hold
-            # (session-config-caused): nothing to clear, and the reply names
-            # the configuration source instead of claiming a default takeover.
+            # 选择此选项会话的许可列表拒绝。 (session-
+            # config- broaded): 没有需要澄清的，
+            # 且回复中指定了配置源， 而不是声称默认的接管。
             recovery = await manager._stale_pin_recovery(msg, _make_allowlist_exc("cfg-model"), expected_pin="cfg-model", thread_id="thread-1")
             assert recovery is not None and recovery.resolved is False
             text = recovery.text
@@ -4795,7 +4795,7 @@ class TestChannelManager:
             store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
             manager = ChannelManager(bus=bus, store=store)
 
-            # Return a different thread_id for each create call
+            # 返回每个创建呼叫的不同 thread_id
             thread_ids = iter(["thread-1", "thread-2"])
 
             async def create_thread(**kwargs):
@@ -4813,7 +4813,7 @@ class TestChannelManager:
             bus.subscribe_outbound(capture)
             await manager.start()
 
-            # Send two messages with different topic_ids (e.g. group chat, each starts a new topic)
+            # 发送两个不同 topic_ids e.g. 组聊天，每个组开始一个新的话题)
             for i, text in enumerate(["first", "second"]):
                 await bus.publish_inbound(
                     InboundMessage(
@@ -4827,10 +4827,10 @@ class TestChannelManager:
             await _wait_for(lambda: mock_client.runs.wait.call_count >= 2)
             await manager.stop()
 
-            # threads.create should be called twice (different topics)
+            # threads.create 应两次(不同的题目)
             assert mock_client.threads.create.call_count == 2
 
-            # runs.wait should be called twice with different thread_ids
+            # runs.wait 应该两次使用不同的 thread_ids
             assert mock_client.runs.wait.call_count == 2
             wait_thread_ids = [c[0][0] for c in mock_client.runs.wait.call_args_list]
             assert "thread-1" in wait_thread_ids
@@ -4860,7 +4860,7 @@ class TestChannelManager:
             bus.subscribe_outbound(capture)
             await manager.start()
 
-            # Send two messages with the same topic_id (simulates replies in a thread)
+            # 发出两条相同 topic_id 的电文(模拟答复 a会话)
             for text in ["first message", "follow-up"]:
                 msg = InboundMessage(
                     channel_name="test",
@@ -4874,7 +4874,7 @@ class TestChannelManager:
             await _wait_for(lambda: mock_client.runs.wait.call_count >= 2)
             await manager.stop()
 
-            # threads.create should be called only ONCE (second message reuses the thread)
+            # threads.create 只应叫 ONCE (二次电文再用会话)
             mock_client.threads.create.assert_called_once()
             mock_client.threads.update.assert_called_once_with(
                 "topic-thread-1",
@@ -4888,7 +4888,7 @@ class TestChannelManager:
                 },
             )
 
-            # Both runs.wait calls should use the same thread_id
+            # 两次 runs.wait 的通话应使用相同的 thread_id
             assert mock_client.runs.wait.call_count == 2
             for call in mock_client.runs.wait.call_args_list:
                 assert call[0][0] == "topic-thread-1"
@@ -4915,7 +4915,7 @@ class TestChannelManager:
             bus.subscribe_outbound(capture)
             await manager.start()
 
-            # Send two messages with topic_id=None (simulates a private/direct chat)
+            # 发送两条消息， 使用 topic_id = None (模拟一个私人/直接聊天)
             for text in ["hello", "what did I just say?"]:
                 msg = InboundMessage(
                     channel_name="slack",
@@ -4929,10 +4929,10 @@ class TestChannelManager:
             await _wait_for(lambda: mock_client.runs.wait.call_count >= 2)
             await manager.stop()
 
-            # threads.create should be called only ONCE (second message reuses the thread)
+            # threads.create 只应叫 ONCE (二次电文再用会话)
             mock_client.threads.create.assert_called_once()
 
-            # Both runs.wait calls should use the same thread_id
+            # 两次 runs.wait 的通话应使用相同的 thread_id
             assert mock_client.runs.wait.call_count == 2
             for call in mock_client.runs.wait.call_args_list:
                 assert call[0][0] == "private-thread-1"
@@ -4960,7 +4960,7 @@ class TestChannelManager:
             bus.subscribe_outbound(lambda msg: None)
             await manager.start()
 
-            # Send messages with different topic_ids
+            # 发送不同信件 topic_ids
             for topic in ["topic-1", "topic-2"]:
                 msg = InboundMessage(
                     channel_name="test",
@@ -4974,10 +4974,10 @@ class TestChannelManager:
             await _wait_for(lambda: mock_client.runs.wait.call_count >= 2)
             await manager.stop()
 
-            # threads.create called twice (different topics)
+            # threads.create 两次(不同的话题)
             assert mock_client.threads.create.call_count == 2
 
-            # runs.wait used different thread_ids
+            # runs.wait 使用不同的 thread_ids
             wait_thread_ids = [c[0][0] for c in mock_client.runs.wait.call_args_list]
             assert set(wait_thread_ids) == {"thread-A", "thread-B"}
 
@@ -5015,20 +5015,20 @@ class TestChannelManager:
             await _wait_for(lambda: len(outbound_received) >= 1)
             await manager.stop()
 
-            # Should go through the chat path (runs.wait), not the command reply path
+            # 应通过聊天路径 runs.wait,而不是命令回复路径
             mock_client.runs.wait.assert_called_once()
             call_args = mock_client.runs.wait.call_args
 
-            # The text sent to the agent should be the part after /bootstrap
+            # 发至智能体的文字应为 /bootstrap 后的部分。
             assert call_args[1]["input"]["messages"][0]["content"] == "setup my workspace"
 
-            # run_context should contain is_bootstrap=True
+            # run_context 应包含 is_bootstrap = True
             assert call_args[1]["context"]["is_bootstrap"] is True
 
-            # Normal context fields should still be present
+            # 正常上下文字段仍应存在
             assert "thread_id" in call_args[1]["context"]
 
-            # Should get the agent response (not a command reply)
+            # 应获得智能体回复(不是命令回复)
             assert outbound_received[0].text == "Hello from agent!"
 
         _run(go())
@@ -5068,7 +5068,7 @@ class TestChannelManager:
             mock_client.runs.wait.assert_called_once()
             call_args = mock_client.runs.wait.call_args
 
-            # Default text should be used when no text is provided
+            # 未提供文本时， 使用默认文本
             assert call_args[1]["input"]["messages"][0]["content"] == "Initialize workspace"
             assert call_args[1]["context"]["is_bootstrap"] is True
 
@@ -5123,7 +5123,7 @@ class TestChannelManager:
             await _wait_for(lambda: any(m.is_final for m in outbound_received))
             await manager.stop()
 
-            # Should use streaming path (runs.stream, not runs.wait)
+            # 应使用流道 runs.stream,而不是 runs.wait。
             mock_client.runs.stream.assert_called_once()
             call_args = mock_client.runs.stream.call_args
 
@@ -5132,7 +5132,7 @@ class TestChannelManager:
             assert call_args[1]["config"]["configurable"]["thread_id"] == "test-thread-123"
             assert call_args[1]["context"]["is_bootstrap"] is True
 
-            # Final message should be published
+            # 最后信息应公布
             final_msgs = [m for m in outbound_received if m.is_final]
             assert len(final_msgs) == 1
             assert final_msgs[0].text == "Bootstrap done"
@@ -5171,7 +5171,7 @@ class TestChannelManager:
             await _wait_for(lambda: len(outbound_received) >= 1)
             await manager.stop()
 
-            # A thread should be created
+            # A会话应创建
             mock_client.threads.create.assert_called_once()
             assert await store.get_thread_id("test", "chat1") == "bootstrap-thread"
 
@@ -5256,8 +5256,8 @@ class TestResolveRunParamsUserId:
         "kwargs",
         [
             {"user_id": "U-platform", "owner_user_id": "deerflow-user-1"},  # bound
-            {"user_id": "U-platform"},  # unbound auth-enabled
-            {"user_id": "feishu|ou_AbC/123"},  # unbound needing sanitization
+            {"user_id": "U-platform"},  # 未绑定的认证
+            {"user_id": "feishu|ou_AbC/123"},  # 需要无限制地进行消毒
         ],
     )
     def test_run_identity_matches_storage_bucket(self, kwargs, monkeypatch):
@@ -5345,7 +5345,7 @@ class TestResolveRunParamsUserId:
         """
         manager = self._manager()
 
-        # Higher than the channel default — agent gets the bigger ceiling.
+        # 比频道默认值高——智能体得到更大的上限。
         gh_msg = InboundMessage(
             channel_name="github",
             chat_id="zhfeng/llm-gateway",
@@ -5356,7 +5356,7 @@ class TestResolveRunParamsUserId:
         _, gh_config, _ = manager._resolve_run_params(gh_msg, "thread-1")
         assert gh_config["recursion_limit"] == 500
 
-        # Below the channel default — agent gets the lower ceiling.
+        # 频道默认下方——智能体获得下限的上限。
         gh_msg_low = InboundMessage(
             channel_name="github",
             chat_id="zhfeng/llm-gateway",
@@ -5378,9 +5378,9 @@ class TestResolveRunParamsUserId:
         """
         manager = self._manager()
 
-        # 50: well below the 100 floor that the old max() would have applied,
-        # AND below the 250 channel default. Both clamps would silently lose
-        # this setting; the per-agent value must win.
+        # 50: 远远低于旧最大值() 将应用的100
+        # 层， 低于250 频道默认值 AND。 这两个
+        # 夹子都会默默地丢失此设置。 每代理值必须获胜。
         gh_msg = InboundMessage(
             channel_name="github",
             chat_id="zhfeng/llm-gateway",
@@ -5391,8 +5391,8 @@ class TestResolveRunParamsUserId:
         _, gh_config, _ = manager._resolve_run_params(gh_msg, "thread-1")
         assert gh_config["recursion_limit"] == 50
 
-        # Boundary just-below-default to pin the contract: the override
-        # always wins over the channel default, no matter the relative size.
+        # 边界仅仅是低于默认来给合同打上针:
+        # 无论大小大小，超标总是胜过频道默认。
         for value in (1, 25, 99, 100, 249, 250, 251, 1024):
             gh_msg = InboundMessage(
                 channel_name="github",
@@ -5554,8 +5554,8 @@ class TestGithubFireAndForget:
     def test_github_channel_policy_opts_into_fire_and_forget(self):
         """The GitHub channel must register ``fire_and_forget=True``. This is
         the only signal the manager has to skip ``runs.wait`` for github."""
-        # Importing the github subpackage registers the policy as a side
-        # effect (``register_policy()`` runs at module import time).
+        # 导入 github 子包将策略登记为副作用
+        # ``register_policy()``,运行时间为模块导入时间。
         import app.gateway.github.run_policy  # noqa: F401
         from app.channels.run_policy import CHANNEL_RUN_POLICY
 
@@ -5573,16 +5573,16 @@ class TestGithubFireAndForget:
         async def go():
             bus = MessageBus()
             store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
-            # GitHub deliveries skip the bound-identity gate (authenticity is
-            # enforced at the webhook route by HMAC), but constructing the
-            # manager with the default require_bound_identity=False keeps the
-            # test focused on the dispatch path rather than the gate.
+            # GitHub 出货跳过定界识别门(在 Webhook
+            # 路由 HMAC 处强制进行),但用默认值
+            # require_bound_identity 来构建管理器=
+            # False 保持了测试焦点在发车道上而不是出站口上。
             manager = ChannelManager(bus=bus, store=store)
 
             mock_client = _make_mock_langgraph_client(thread_id="gh-thread-1")
-            # Wire runs.create as an AsyncMock — _make_mock_langgraph_client
-            # only wires runs.wait. Returning the same {"thread_id": ...} dict
-            # mirrors what the real SDK returns from POST /threads/{id}/runs.
+            # 电线 runs.create 作为 AsyncMock — _make_mock_langgraph_client
+            # 仅指线 runs.wait。返回同样的{'thread_id":"(.)" 道
+            # 克镜出什么是真实的 SDK 返回从 POST /threads/{id} (英语)./runs.
             mock_client.runs.create = AsyncMock(return_value={"run_id": "run-abc", "status": "pending"})
             manager._client = mock_client
 
@@ -5597,20 +5597,20 @@ class TestGithubFireAndForget:
             )
 
             mock_client.runs.create.assert_called_once()
-            # And — crucially — ``runs.wait`` must NOT have been called. Any
-            # regression that keeps the long-poll alive for github would
-            # immediately re-introduce the ``httpx.ReadTimeout`` symptom.
+            # 最重要的是，必须把 ``runs.wait`` ( NOT
+            # 称为“活活的倒影 ”。 任何让长波波为克苏布而活的倒影都会立即
+            # 重新出现 ``httpx.ReadTimeout`` 症状。
             mock_client.runs.wait.assert_not_called()
 
             create_args = mock_client.runs.create.call_args
             assert create_args[0][0] == "gh-thread-1"  # thread_id
             assert create_args[0][1] == "lead_agent"  # assistant_id
-            # multitask_strategy must still be ``reject`` — concurrent runs on
-            # the same GitHub thread are surfaced via ConflictError below.
+            # multitask_strategy 必须仍然是 ``reject`` ——
+            # 同一地上同时跑 GitHub 会话由下面 ConflictError 出水。
             assert create_args[1]["multitask_strategy"] == "reject"
-            # ``runs.create`` returns as soon as the run is pending, so there is
-            # no long-lived request whose disconnect could cancel the run — and
-            # the SDK's ``create`` has no ``on_disconnect`` parameter at all.
+            # ``runs.create`` 一旦运行等待返回，所以没有长
+            # 寿的要求，其断开可以取消运行——而 SDK 的 ``create``
+            # 根本没有 ``on_disconnect`` 参数。
             assert "on_disconnect" not in create_args[1]
 
         _run(go())
@@ -5652,10 +5652,10 @@ class TestGithubFireAndForget:
                         text="please add a test for the empty case",
                     )
                 )
-                # Give the bus a chance to flush anything that might have
-                # been published. Nothing should arrive — but if a future
-                # regression starts publishing again we want this test to see
-                # it, not race against it.
+                # 让巴士有机会冲出任何可能已经出版的东
+                # 西。 没有什么东西应该到达 — —
+                # 但如果未来回归再次开始发表，我们希望这
+                # 个测试能够看到它，而不是与之相对抗。
                 await asyncio.sleep(0.05)
             finally:
                 await manager.stop()
@@ -5741,7 +5741,7 @@ class TestGithubFireAndForget:
             manager = ChannelManager(bus=bus, store=store)
 
             mock_client = _make_mock_langgraph_client(thread_id="slack-thread-1")
-            # runs.create is wired so we can prove it is NOT used for slack.
+            # runs.create 是被接通的，这样我们就可以证明它 NOT 是用来放纵的。
             mock_client.runs.create = AsyncMock(return_value={"run_id": "should-not-be-used"})
             manager._client = mock_client
 
@@ -5878,7 +5878,7 @@ class TestDedupeKeySurvivesAdmittedRun:
     @staticmethod
     def _message(channel: str) -> InboundMessage:
         if channel == "github":
-            # Shaped like app.gateway.github.dispatcher.fanout_event output.
+            # 形状像 app.gateway.github.dispatcher.fanout_event 输出。
             return InboundMessage(
                 channel_name="github",
                 chat_id="zhfeng/llm-gateway",
@@ -5957,8 +5957,8 @@ class TestDedupeKeySurvivesAdmittedRun:
         await manager_a.start()
         await bus_a.publish_inbound(self._message(channel))
         await asyncio.wait_for(blocked.wait(), timeout=5)
-        # Grace period 0: stop() cancels the worker in the middle of the handler,
-        # exactly what a leader hand-off or a shutdown does.
+        # 格蕾丝时期0:停() 取消操作员中间的工
+        # 人，确切的说就是领导者交接或关闭的作为。
         await manager_a.stop()
 
         key = ChannelManager._inbound_dedupe_key(self._message(channel))
@@ -6027,7 +6027,7 @@ class TestDedupeKeySurvivesAdmittedRun:
             client.runs.wait = AsyncMock(side_effect=error)
             manager._client = client
             msg = self._message("slack")
-            assert await manager._is_duplicate_inbound(msg) is False  # recorded on receipt, as the worker does
+            assert await manager._is_duplicate_inbound(msg) is False  # 与工人一样，在收货时记录
 
             await manager._handle_message(msg)
 
@@ -6223,7 +6223,7 @@ class TestGithubFollowupBuffer:
         )
 
         manager._buffer_followup(thread_id, msg)
-        manager._buffer_followup(thread_id, msg)  # redelivery of the same comment
+        manager._buffer_followup(thread_id, msg)  # 同一评论的重新发送
 
         assert len(manager._followup_buffers[thread_id]) == 1
 
@@ -6340,7 +6340,7 @@ class TestGithubFollowupBuffer:
             mock_client = MagicMock()
             mock_client.runs.create = AsyncMock(side_effect=conflict)
 
-            # Must not raise.
+            # 一定不会增加。
             await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
             assert thread_id in manager._followup_buffers
@@ -6402,18 +6402,18 @@ class TestGithubFollowupBuffer:
             with caplog.at_level(logging.INFO):
                 await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
-            # Pin self-cleared, batch requeued for the next cycle. The recovery
-            # is logged, NOT sent: the buffered messages are retried
-            # automatically, so a "please resend" reply would double-process
-            # them (and the only buffering channel, GitHub, is log-only anyway).
+            # Pin 自行清除， 批次重排下个周期。 回收程序
+            # 已被登录， NOT 发送: 缓冲消息是自动重试
+            # 的， 因此“ 请重审” 回复会重复处理( 并且唯
+            # 一的缓冲通道， GitHub, 反正只记录 )。
             assert manager._thread_model_names[thread_id] is None
             assert len(manager._followup_buffers[thread_id]) == 1
             mock_client.threads.update.assert_awaited_once()
             assert mock_client.threads.update.await_args.kwargs["metadata"] == {"channel_model_name": None}
             assert outbounds == []
-            # Anchored to the resolved branch: the WARNING branch prints the
-            # rejected model too, so the model name alone would not prove
-            # which path ran.
+            # 安乔德到已解决分行:分行 WARNING
+            # 也打印被否决的模型，因此单
+            # 是模型名称并不能证明哪个路径运行。
             assert "recovered from stale model" in caplog.text
             assert "could not self-recover" not in caplog.text
 
@@ -6432,7 +6432,7 @@ class TestGithubFollowupBuffer:
             mock_client.threads.update = AsyncMock()
 
             async def reject_after_replacement(*args, **kwargs):
-                # The user pins a working model while the run rejection is in flight.
+                # 用户在跑出拒绝时会给工作模型钉上针。
                 manager._remember_thread_model(thread_id, "new-model")
                 raise _make_allowlist_exc("gone-model")
 
@@ -6441,10 +6441,10 @@ class TestGithubFollowupBuffer:
             with caplog.at_level(logging.INFO):
                 await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
-            # The replacement selection is untouched and no durable write ran…
+            # 替换选择未受影响， 没有持久写入运行...
             assert manager._thread_model_names[thread_id] == "new-model"
             mock_client.threads.update.assert_not_awaited()
-            # …but the batch is still requeued and the log does not claim a clear.
+            # ...但批次仍然在重新排队，日志上没有说清楚。
             assert len(manager._followup_buffers[thread_id]) == 1
             assert "recovered from stale model" in caplog.text
             assert "cleared" not in caplog.text
@@ -6474,8 +6474,8 @@ class TestGithubFollowupBuffer:
 
             await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
-            # Recovery never consults the store: the pin is cleared for the
-            # caller's thread, the batch is requeued, the durable reset ran.
+            # 回收从未咨询商店:接通了接通电话的
+            # 针会话，批次被重新排出，耐用重置跑。
             assert manager._thread_model_names[thread_id] is None
             assert len(manager._followup_buffers[thread_id]) == 1
             mock_client.threads.update.assert_awaited_once()
@@ -6496,7 +6496,7 @@ class TestGithubFollowupBuffer:
             with caplog.at_level(logging.INFO):
                 await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
-            # Nothing cleared: pin and batch both intact, WARNING emitted.
+            # 没有任何被清除的: 针和批发两种都完好无损， WARNING 已放出。
             assert manager._thread_model_names[thread_id] == "gone-model"
             assert len(manager._followup_buffers[thread_id]) == 1
             assert "could not self-recover from stale model" in caplog.text
@@ -6519,7 +6519,7 @@ class TestGithubFollowupBuffer:
             with caplog.at_level(logging.INFO):
                 await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
-            # Nothing to clear (no pin): batch requeued, WARNING emitted, no durable write.
+            # 无可清除(无接针):批次重排， WARNING 出，无耐用文字。
             assert len(manager._followup_buffers[thread_id]) == 1
             mock_client.threads.update.assert_not_awaited()
             assert "could not self-recover from stale model" in caplog.text
@@ -6558,7 +6558,7 @@ class TestGithubFollowupBuffer:
             mock_client = MagicMock()
             mock_client.runs.create = AsyncMock(return_value={"run_id": "should-not-be-created", "status": "pending"})
 
-            # Must not raise -- the failure must be swallowed and requeued.
+            # 决不能提出 -- -- 必须吞下失败并重新排队。
             await manager._drain_followups_for_thread(mock_client, thread_id, carrier_msg)
 
             assert thread_id in manager._followup_buffers
@@ -6638,7 +6638,7 @@ class TestGithubFollowupBuffer:
             )
             manager._client = mock_client
 
-            # First message: no active run yet -> succeeds, watcher spawned for run-1.
+            # 第一消息: 尚未激活运行 - > 成功， 监视器为运行-1 产能。
             await manager._handle_chat(
                 InboundMessage(
                     channel_name="github",
@@ -6649,7 +6649,7 @@ class TestGithubFollowupBuffer:
                     metadata={"github": {"delivery_id": "d1"}},
                 )
             )
-            # Second message: thread is busy -> ConflictError -> buffered.
+            # 第二通信息:会话忙-> ConflictError ->缓冲。
             await manager._handle_chat(
                 InboundMessage(
                     channel_name="github",
@@ -6663,7 +6663,7 @@ class TestGithubFollowupBuffer:
 
             assert len(manager._followup_buffers["gh-thread-watch"]) == 1
 
-            # The busy run completes -> watcher observes END_SENTINEL -> drains.
+            # 繁忙运行完成 - > 监视器观察 END_SENTINEL - > 排水。
             await bridge.publish_end("run-1")
             await _wait_for(lambda: mock_client.runs.create.call_count == 3, timeout=2.0)
 
@@ -6675,8 +6675,8 @@ class TestGithubFollowupBuffer:
 
             await _wait_for(lambda: "gh-thread-watch" not in manager._followup_buffers)
 
-            # The drained run (run-2) also gets watched. Ending it with an
-            # empty buffer must be a clean no-op — no 4th runs.create call.
+            # 被排出跑道(跑道-2)也被监视。 以空缓冲器结束它必须
+            # 是干净的无-不-没有4 runs.create 呼叫。
             await bridge.publish_end("run-2")
             await asyncio.sleep(0.2)
             assert mock_client.runs.create.call_count == 3
@@ -6706,8 +6706,8 @@ class TestGithubFollowupBuffer:
                 text="carrier",
             )
             thread_id = "gh-thread-stop-watcher"
-            # Something buffered, so a slipped-through drain would have a
-            # non-empty batch to (wrongly) fire a run for.
+            # 缓冲一下，这样滑行排水管就会有
+            # 一批非空地(错误地)发射跑道。
             manager._buffer_followup(
                 thread_id,
                 InboundMessage(
@@ -6725,9 +6725,9 @@ class TestGithubFollowupBuffer:
 
             await manager.start()
 
-            # Spawn a watcher for a run whose stream never ends -- it sits
-            # suspended awaiting stream_bridge.subscribe(), exactly like a
-            # real in-flight watcher for a long-running GitHub coding run.
+            # 给一个恒流不尽的跑步手注入了监视器——它坐着等待
+            # stream_bridge. 订阅(),完全像一个真正的飞行
+            # 中监视器，用于一个长期跑步 GitHub 的编码跑道。
             manager._maybe_spawn_followup_watcher(thread_id, {"run_id": "run-being-watched"}, carrier_msg)
             await asyncio.sleep(0.05)
 
@@ -6741,8 +6741,8 @@ class TestGithubFollowupBuffer:
             assert watcher_task.cancelled()
             assert watcher_task not in manager._followup_watcher_tasks
 
-            # A late "run completed" signal for the (cancelled) watched run
-            # must not resurrect a drain -- nothing is subscribed anymore.
+            # 晚“运行完成”的信号， 用于(已取
+            # 消)观看的运行， 绝不能恢复排水管,
             await bridge.publish_end("run-being-watched")
             await asyncio.sleep(0.1)
             mock_client.runs.create.assert_not_called()
@@ -7291,8 +7291,8 @@ class TestChannelManagerBoundIdentityPolicy:
 
         monkeypatch.delenv("DEER_FLOW_AUTH_DISABLED", raising=False)
 
-        # Save+restore so test parallelism / re-import side effects from
-        # app.gateway.github.run_policy don't leak across tests.
+        # 保存+restore so test symphilism / 从
+        # app.gateway.github.run_policy 重新导入副作用不会通过测试泄露。
         original = CHANNEL_RUN_POLICY.get("webhook-fixture")
         CHANNEL_RUN_POLICY["webhook-fixture"] = ChannelRunPolicy(
             is_interactive=False,
@@ -7312,16 +7312,16 @@ class TestChannelManagerBoundIdentityPolicy:
                         channel_name="webhook-fixture",
                         chat_id="repo-owner/repo-name",
                         user_id="commenter-login",
-                        # owner_user_id is set by the dispatcher from the
-                        # agent binding, NOT from a channel-connection row.
+                        # owner_user_id 由调度员从智
+                        # 能体装订， NOT 从一个通道连接行设置。
                         owner_user_id="agent-installer-user",
                         text="hi",
                     )
                 )
 
-                # If the gate fired, threads.create would never be called and
-                # one outbound rejection would be on the bus instead. We
-                # assert the agent path ran.
+                # 如果发射，则不会叫 threads.create,
+                # 而是在公共汽车上出现一个出站
+                # 的拒绝。 我们主张智能体路径已经通车。
                 mock_client.threads.create.assert_called_once()
                 mock_client.runs.wait.assert_called_once()
 
@@ -7421,7 +7421,7 @@ class TestChannelManagerConnectionRouting:
 
 
 # ---------------------------------------------------------------------------
-# ChannelService tests
+# ChannelService 测试
 # ---------------------------------------------------------------------------
 
 
@@ -7487,7 +7487,7 @@ class TestExtractArtifacts:
                 {"type": "tool", "name": "present_files", "content": "ok"},
             ]
         }
-        # Should only return chart.png (from the last turn)
+        # 只能返回 chart.png (从上个回合开始)
         assert _extract_artifacts(result) == ["/mnt/user-data/outputs/chart.png"]
 
     def test_multiple_files_in_single_call(self):
@@ -7556,8 +7556,8 @@ class TestHandleChatWithArtifacts:
 
         paths = Paths(tmp_path)
         monkeypatch.setattr("deerflow.config.paths.get_paths", lambda: paths)
-        # Attachment resolution goes through the shared outputs-confinement
-        # helper, which binds ``get_paths`` at import like the other consumers.
+        # 附件解析通过共享输出-配置辅助器，该辅助器与其他消
+        # 费者一样，在进口时绑定 ``get_paths``.
         monkeypatch.setattr("app.gateway.path_utils.get_paths", lambda: paths)
         outputs_dir = paths.sandbox_outputs_dir("test-thread-123", user_id="owner-1")
         outputs_dir.mkdir(parents=True)
@@ -7694,7 +7694,7 @@ class TestHandleChatWithArtifacts:
             await manager.stop()
 
             assert len(outbound_received) == 1
-            # Should NOT be the "(No response from agent)" fallback
+            # 应否 NOT 改为“(没有来自智能体)" 回退
             assert outbound_received[0].text != "(No response from agent)"
             assert "output.csv" in outbound_received[0].text
             assert outbound_received[0].artifacts == ["/mnt/user-data/outputs/output.csv"]
@@ -7754,7 +7754,7 @@ class TestHandleChatWithArtifacts:
             store = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
             manager = ChannelManager(bus=bus, store=store)
 
-            # Turn 1: produces report.md
+            # 转一:出产 report.md
             turn1_result = {
                 "messages": [
                     {"type": "human", "content": "make report"},
@@ -7768,7 +7768,7 @@ class TestHandleChatWithArtifacts:
                     {"type": "tool", "name": "present_files", "content": "ok"},
                 ],
             }
-            # Turn 2: accumulated messages include turn 1's artifacts, but only chart.png is new
+            # 第2回:累积的信息包括第1回的产物，但只有 chart.png 是新来的。
             turn2_result = {
                 "messages": [
                     {"type": "human", "content": "make report"},
@@ -7806,8 +7806,8 @@ class TestHandleChatWithArtifacts:
             bus.subscribe_outbound(record_outbound)
             await manager.start()
             try:
-                # Model completed turns on one thread; concurrent worker replies
-                # can arrive in either order after off-loop artifact preparation.
+                # 模型完成后，一个会话打开。同时工人的答
+                # 复可在未加工的产物准备后按任一顺序发出。
                 for text in ["make report", "add chart"]:
                     msg = InboundMessage(
                         channel_name="test",
@@ -7823,11 +7823,11 @@ class TestHandleChatWithArtifacts:
 
             assert len(outbound_received) == 2
 
-            # Turn 1: should include report.md
+            # 第1个转弯:应包括 report.md
             assert "report.md" in outbound_received[0].text
             assert outbound_received[0].artifacts == ["/mnt/user-data/outputs/report.md"]
 
-            # Turn 2: should include ONLY chart.png (report.md is from previous turn)
+            # 第2轮:应当包括 ONLY chart.png (report.md 是从上个回合)
             assert "chart.png" in outbound_received[1].text
             assert "report.md" not in outbound_received[1].text
             assert outbound_received[1].artifacts == ["/mnt/user-data/outputs/chart.png"]
@@ -7836,8 +7836,8 @@ class TestHandleChatWithArtifacts:
 
 
 class TestDiscordChannel:
-    # Auto-generated ids for these payloads run 2-36 KB; the 36 KB one exceeds the
-    # 32767-char PYTEST_CURRENT_TEST limit on Windows, so give them short ids.
+    # 这些有效载荷的自动生成的ID运行于2-36 KB;36 KB 一号超过32767-char
+    # PYTEST_CURRENT_TEST 对Windows的限制，所以给他们提供短的ID.
     @pytest.mark.parametrize(
         "text",
         [
@@ -7870,9 +7870,9 @@ class TestDiscordChannel:
             channel._running = True
             typing_target = SimpleNamespace(typing=AsyncMock())
 
-            # Queue the starter without yielding to it.  stop() therefore runs
-            # first and must form a boundary that the delayed starter cannot
-            # cross by installing a fresh infinite typing loop afterwards.
+            # 排出启动器而不向它屈服。 stop() 因此首先
+            # 运行， 并且必须形成一个边界， 而延迟启动器在
+            # 之后安装了一个新的无限输入循环， 从而无法跨越。
             starter = asyncio.create_task(channel._start_typing(typing_target, "chat-1"))
             await channel.stop()
             await starter
@@ -7936,14 +7936,14 @@ class TestDiscordChannel:
             stop_task = None
 
             try:
-                # Pause the Discord loop after _start_typing() has observed
-                # _running=True but before it can create and register the task.
+                # 暂停后 Discord 循环 _start_typing() 观察
+                # 到 _running=True 但在此之前，它可以创建和注册任务。
                 assert await asyncio.to_thread(lookup_started.wait, 5)
 
                 stop_task = asyncio.create_task(channel.stop())
-                # unsubscribe_outbound() runs immediately after stop() flips
-                # _running to False.  Once this fires, release the Discord
-                # loop so any queued cleanup can serialize after registration.
+                # unsubscribe_outbound() 停止后立即运行( )
+                # 翻转 _running 改为: False。一旦这起起起火，则
+                # 释放 Discord 环路，这样任何排队清理都可以在注册后序列化。
                 assert await asyncio.to_thread(stop_started.wait, 5)
                 release_lookup.set()
 
@@ -8012,9 +8012,9 @@ class TestDiscordChannel:
             assert not typing_task.done()
 
             try:
-                # The task belongs to a loop that has already exited.  stop()
-                # must not gather it from the main loop, and must still finish
-                # clearing all channel lifecycle state.
+                # 任务属于一个已经退出的循环。 stop
+                # () 决不能从主循环中收集它， 并
+                # 且必须完成清除所有信道的生命周期状态。
                 await channel.stop()
 
                 assert channel._typing_tasks == {}
@@ -8438,8 +8438,8 @@ class TestFeishuChannel:
             assert store.writes == aliases
             assert channel._api_client.im.v1.message.patch.call_count == 4
 
-            # An alias dropped mid-stream is restored: the final outbound writes
-            # every alias again, as each chunk used to.
+            # 一个掉入中流的别名被恢复:最后的出出
+            # 出处会像每个块一样再写出每一个别名。
             await store.remove("feishu", "chat-1", topic_id="om-parent")
             await channel.send(self._streamed_chunk("Hello world", is_final=True))
             assert store.writes == aliases * 2
@@ -9503,17 +9503,17 @@ class TestChannelService:
             )
             await service.start()
 
-            # Configured + enabled → True.
+            # 配置了 + 启用 → True.
             assert service.is_channel_enabled("github") is True
-            # Configured + disabled → False.
+            # 配置的 + 已禁用 → False.
             assert service.is_channel_enabled("feishu") is False
-            # Not present at all → False (don't fail open).
+            # 完全没有 ~ False (不要失败时允许访问。
             assert service.is_channel_enabled("slack") is False
-            # Non-dict garbage in config → False (defensive).
+            # 配置中的非定案垃圾 → False (防御).
             service._config["broken"] = "not a dict"
             assert service.is_channel_enabled("broken") is False
 
-            # Runtime flip via configure_channel must be visible.
+            # 运行时翻转通过 configure_channel 必须可见。
             await service.configure_channel("github", {"enabled": False})
             assert service.is_channel_enabled("github") is False
 
@@ -9610,14 +9610,14 @@ class TestChannelService:
             ready = await service.ensure_channel_ready("telegram", attempts=2)
 
             assert ready is False
-            assert service._channels.get("telegram") is stale  # retained, not overwritten
-            assert stale.stop_calls == 1  # each retry stops the retained instance again
-            # The listener stays subscribed precisely because the instance is
-            # retained: only a completed stop may unsubscribe it.
+            assert service._channels.get("telegram") is stale  # 保留，不覆盖
+            assert stale.stop_calls == 1  # 每次重试都会再次停止保留实例听众
+            # 会保留订阅， 原因正是保留了实例:
+            # 只有完成的站点才能取消订阅。
             assert any(getattr(listener, "__self__", None) is stale for listener in service.bus._outbound_listeners)
 
-            # Shutdown reports the retained channel's failing stop (ExceptionGroup)
-            # instead of silently orphaning it — expected here by construction.
+            # 关闭报告保留频道的故障停止 ExceptionGroup,
+            # 而不是默默地将它孤儿化——这里预计是建造。
             with pytest.raises(Exception):
                 await service.stop()
 
@@ -9651,8 +9651,8 @@ class TestChannelService:
                     created.append(self)
 
                 async def start(self):
-                    # Subscribe the listener, then report a client thread that
-                    # died before start() returned (the Discord invalid-token
+                    # 订阅收听器， 然后报告一个在启动前已
+                    # 死亡的客户端会话返回( 无效的磁盘)
                     # shape).
                     self.bus.subscribe_outbound(self._on_outbound)
                     self._running = True
@@ -9677,7 +9677,7 @@ class TestChannelService:
             ready = await service.ensure_channel_ready("telegram", attempts=2)
 
             assert ready is False
-            assert len(created) == 1  # attempt 2 never constructed a replacement
+            assert len(created) == 1  # 尝试 2 从未构建替换
             retained = created[0]
             assert service._channels.get("telegram") is retained
             assert retained.stop_calls == 1
@@ -9763,7 +9763,7 @@ class TestChannelService:
                     created.append(self)
 
                 async def start(self):
-                    # Every adapter subscribes outbound before its transport is up.
+                    # 每个适配器在运输开始前都会向外订阅。
                     self.bus.subscribe_outbound(self._on_outbound)
                     self._running = True
 
@@ -9827,7 +9827,7 @@ class TestChannelService:
                     created.append(self)
 
                 async def start(self):
-                    # Every adapter subscribes outbound before its transport is up.
+                    # 每个适配器在运输开始前都会向外订阅。
                     self.bus.subscribe_outbound(self._on_outbound)
                     self._running = True
 
@@ -9848,8 +9848,8 @@ class TestChannelService:
 
             monkeypatch.setattr(reflection_module, "resolve_class", lambda path, base_class=None: SuspendableStopChannel)
 
-            # Phase 1: readiness cancelled while the failed-start cleanup is
-            # suspended inside stop().
+            # 阶段一:在停止内启动清
+            # 理失败时取消准备().
             readiness = asyncio.ensure_future(service.ensure_channel_ready("telegram", attempts=1))
             while not created:
                 await asyncio.sleep(0.01)
@@ -9861,18 +9861,18 @@ class TestChannelService:
                 pass
 
             retained = service._channels.get("telegram")
-            assert retained is created[0]  # retained for retry/shutdown, not orphaned
-            assert retained.stop_calls == 1  # first cleanup was interrupted
-            assert service.bus._outbound_listeners  # listener still registered
+            assert retained is created[0]  # 留作复试/倒置，不成为孤儿
+            assert retained.stop_calls == 1  # 第一次清理被中断
+            assert service.bus._outbound_listeners  # 仍在注册的听众
 
-            # Phase 2: a later readiness retry stops the retained instance
-            # before replacing it — never swaps an uncleaned channel out.
+            # 第二阶段:在更换之前，准备状态重试一次，
+            # 停止保留试验——从不交换不干净的通道。
             release.set()
             ready = await service.ensure_channel_ready("telegram", attempts=1)
             assert ready is False
             assert len(created) == 2
-            assert created[0].stop_calls == 2  # cleanup completed on retry
-            assert created[1].stop_calls == 1  # replacement got its own teardown
+            assert created[0].stop_calls == 2  # 重试完成清理
+            assert created[1].stop_calls == 1  # 替换有自己的破损
             assert service.bus._outbound_listeners == []
             assert "telegram" not in service._channels
 
@@ -10064,7 +10064,7 @@ class TestChannelService:
         service = ChannelService.from_app_config(app_config)
 
         assert service._config["telegram"]["bot_token"] == "telegram-token"
-        # The runtime (UI-entered) value must win over the yaml value.
+        # o 值运行时 UI - 输入) 必须胜出 yaml 值。
         assert service._config["slack"]["app_token"] == "xapp-ui"
         assert service._config["discord"]["bot_token"] == "discord-bot-token"
 
@@ -10251,7 +10251,7 @@ class TestChannelService:
         from app.channels.service import ChannelService
 
         async def go():
-            # Simulate YAML parsing a numeric token/ID as an int
+            # 模拟 YAML 将一个数字符号/ ID 解为一整
             service = ChannelService(
                 channels_config={
                     "telegram": {"enabled": False, "bot_token": 123456789},
@@ -10285,7 +10285,7 @@ class TestChannelService:
         warning_records = [r for r in caplog.records if "telegram" in r.message and r.levelno == logging.WARNING]
         assert not warning_records
 
-    # -- restart_channel config reload tests (issue #3497) --
+    # -- restart_channel 配置重装测试(出#3497) --
 
     def test_restart_channel_reloads_config_from_disk(self, monkeypatch):
         """restart_channel reads the latest config via get_app_config()."""
@@ -10480,7 +10480,7 @@ class TestChannelService:
 
         service._channels["feishu"] = FakeChannel()
 
-        # Simulate config.yaml updated to enabled: false
+        # 模拟 config.yaml 更新为启用: false
         disabled_config = {"feishu": {"enabled": False, "app_id": "x", "app_secret": "y"}}
 
         def mock_get_app_config():
@@ -10498,12 +10498,12 @@ class TestChannelService:
 
         async def go():
             result = await service.restart_channel("feishu")
-            assert result is True  # successfully stopped (no restart needed)
+            assert result is True  # 已成功停止( 不需要重新启动)
 
         _run(go())
 
-        assert stopped  # old channel was stopped
-        assert not started  # _start_channel was NOT called
+        assert stopped  # 旧频道已停止
+        assert not started  # _start_channel被调用 NOT
 
     def test_concurrent_restart_channel_serializes(self):
         """Concurrent restart_channel calls serialize per channel rather than racing stop/start."""
@@ -10564,7 +10564,7 @@ class TestChannelService:
                 self.is_running = True
 
             async def stop(self):
-                # Suspend in stop to yield control to concurrent coroutines
+                # 暂停对同时接通的皮管进行控制
                 await asyncio.sleep(0.02)
                 self.is_running = False
 
@@ -10587,8 +10587,8 @@ class TestChannelService:
         service._start_channel = mock_start
 
         async def go():
-            # restart_channel suspends in stop(), so ensure_channel_ready must wait on
-            # _channel_lock rather than observing is_running=False and racing _start_channel.
+            # restart_channel 停止暂停( ), 因此 ensure_channel_ready 一定要等着
+            # _channel_lock 而不是观察 is_running=False 和赛跑 _start_channel.
             results = await asyncio.gather(
                 service.restart_channel("telegram", reload_config=False),
                 service.ensure_channel_ready("telegram"),
@@ -10629,7 +10629,7 @@ class TestChannelService:
         service._start_channel = mock_start
 
         async def go():
-            # Pass config to ensure_channel_ready (the router pattern) while remove_channel is in flight.
+            # 通向 ensure_channel_ready (路由器图案)的通向 remove_channel 在飞行中。
             results = await asyncio.gather(
                 service.remove_channel("telegram"),
                 service.ensure_channel_ready("telegram", config={"enabled": True, "token": "test"}),
@@ -10637,8 +10637,8 @@ class TestChannelService:
             return results
 
         results = _run(go())
-        # remove_channel succeeds; ensure_channel_ready serialized after it returns False
-        # because the channel was removed and the stale pre-wait config snapshot is discarded.
+        # remove_channel 成功。 ensure_channel_ready
+        # 回回后被连载 False,因为频道被移除了而被废弃了被扭曲的预等待配置快照。
         assert results == [True, False]
         assert starts == 0
         assert "telegram" not in service._channels
@@ -10672,8 +10672,8 @@ class TestChannelService:
         service._start_channel = mock_start
 
         async def go():
-            # configure_channel applies new credentials. A concurrent readiness check
-            # carrying a stale snapshot must not revert self._config to "stale".
+            # configure_channel 应用了新的凭据。 带有被打乱快
+            # 照的并发准备状态检查不得再回"被打乱" self._config.
             results = await asyncio.gather(
                 service.configure_channel("telegram", {"enabled": True, "token": "new"}),
                 service.ensure_channel_ready("telegram", config={"enabled": True, "token": "stale"}),
@@ -10687,7 +10687,7 @@ class TestChannelService:
 
 
 # ---------------------------------------------------------------------------
-# Slack send retry tests
+# Slack 发送重试测试
 # ---------------------------------------------------------------------------
 
 
@@ -10883,7 +10883,7 @@ class TestSlackAllowedUsers:
         return bus.get_inbound_nowait().text
 
     def test_inbound_text_decodes_slack_entity_escapes(self):
-        # Slack delivers a user-typed &, < and > as &amp;, &lt; and &gt;.
+        # Slack 提供用户类型 &, < and > 作为 &amp;, &lt;和 & gt;。
         text = self._inbound_text_for(
             {
                 "type": "app_mention",
@@ -10894,7 +10894,7 @@ class TestSlackAllowedUsers:
         assert text == 'if a < b && c > d: print("R&D")'
 
     def test_inbound_text_decodes_an_escaped_entity_only_once(self):
-        # The user literally typed "&lt;", which Slack sends as "&amp;lt;".
+        # 用户字面上键入了"( &lt;)",Slack发送为"(&amp;lt;)".
         assert self._inbound_text_for({"text": "write &amp;lt; in HTML"}) == "write &lt; in HTML"
 
     def test_inbound_text_keeps_slack_control_sequences(self):
@@ -11113,7 +11113,7 @@ class TestSlackAllowedUsers:
         ):
             channel._handle_message_event(event)
 
-        # A scalar is one entry under the shared allowlist contract, not a misconfiguration.
+        # 平板电脑是共享许可合同下的一个条目，而不是错配置。
         assert caplog.records == []
         channel._loop.call_soon_threadsafe.assert_called_once()
         inbound = bus.get_inbound_nowait()
@@ -11171,9 +11171,9 @@ class TestSlackAllowedUsers:
         ids=["blank-entry", "blank-entries", "null-entry", "bool-entry", "mapping", "empty-mapping", "bool-scalar", "float-scalar"],
     )
     def test_allowlist_without_a_valid_user_id_denies_everyone(self, allowed_users, caplog):
-        # A mapping must not authorize its keys, and a list whose entries are
-        # all blank (e.g. ``[$SLACK_USER_ID]`` with the variable set to an
-        # empty string) must not turn into "allow all".
+        # 映射不能授权其密钥，其条目全部为空白 e.g.
+        # ``[$SLACK_USER_ID]`` 的
+        # 列表，将变量设置为空字符串)不得变成"所有".
         from app.channels.slack import _parse_allowed_users
 
         with caplog.at_level(logging.ERROR, logger="app.channels.slack"):
@@ -11215,7 +11215,7 @@ class TestSlackAllowedUsers:
 
 
 # ---------------------------------------------------------------------------
-# Telegram allowed_users tests
+# 电报 allowed_users 测试
 # ---------------------------------------------------------------------------
 
 
@@ -11252,7 +11252,7 @@ class TestTelegramAllowedUsers:
 
     @pytest.mark.parametrize("allowed_users", ["123456", 123456], ids=["str", "int"])
     def test_scalar_id_is_one_entry_not_its_digits(self, allowed_users):
-        # Iterating the string "123456" used to allow users 1..6 and block 123456.
+        # 使用"123456"的字符串来表示用户的允许度 1.6和123456区块。
         ch = self._channel({"allowed_users": allowed_users})
 
         assert ch._check_user(123456)
@@ -11266,7 +11266,7 @@ class TestTelegramAllowedUsers:
         assert ch._check_user(123456)
         assert not ch._check_user(42)
         assert repr(bad_entry) in caplog.text
-        # 0 and -5 are numeric, so the hint has to say what they are missing.
+        # 0和-5是数字，所以提示必须说明它们缺少什么。
         assert "positive numeric" in caplog.text
 
     def test_frozen_allowlist_drops_invalid_entries_without_blocking_valid_ids(self, caplog):
@@ -11280,7 +11280,7 @@ class TestTelegramAllowedUsers:
 
     @pytest.mark.parametrize(
         "allowed_users",
-        # "123456,789" is what a ``$ENV`` reference to a comma-separated value resolves to.
+        # "123456,789"是a ``$ENV`` 所指的被逗号分隔的值决心的。
         [["@alice", "bob"], "@alice", "123456,789", [True], [4.2], {"id": 42}],
     )
     def test_allowlist_without_a_parseable_entry_denies_everyone(self, allowed_users, caplog):
@@ -11306,7 +11306,7 @@ class TestTelegramAllowedUsers:
 
 
 # ---------------------------------------------------------------------------
-# Telegram send retry tests
+# 电传寄回试
 # ---------------------------------------------------------------------------
 
 
@@ -11486,7 +11486,7 @@ class TestFeishuSendRetry:
 
 
 # ---------------------------------------------------------------------------
-# Telegram private-chat thread context tests
+# 私人聊天电话会话上下文测试
 # ---------------------------------------------------------------------------
 
 
@@ -11553,7 +11553,7 @@ class TestTelegramInboundMessages:
                 reply_to_message_id=15,
                 text=None,
                 caption="  Describe this image  ",
-                # Do not rely on Telegram returning PhotoSize objects in order.
+                # 不要依赖 Telegram 返回 PhotoSize 对象的顺序。
                 photo=[large, small],
             )
 
@@ -11852,8 +11852,8 @@ class TestTelegramInboundMessages:
 
                 assert ch._shutdown_resources_future is None
                 assert caplog.text.count("Telegram loop stopped before its resource cleanup finished") == 1
-                # Dropping an abandoned generation is not evidence that its
-                # loop-owned clients were closed, nor a reason to cancel it.
+                # 放弃被抛弃的一代既不是其循环拥有的客
+                # 户端被关闭的证据，也不是取消它的理由。
                 ch._download_bot.shutdown.assert_not_awaited()
                 assert not cleanup_future.done()
             finally:
@@ -11928,8 +11928,8 @@ class TestTelegramInboundMessages:
                 with pytest.raises(asyncio.CancelledError):
                     await stop_task
 
-                # Cancellation reached the caller only: the loop and the cleanup
-                # it owns stay with the channel so a retry can finish them.
+                # 取消只到达呼叫者:循环和它拥有的清
+                # 理留在频道，这样重试就可以完成它们。
                 assert not cleanup_finished.is_set()
                 assert telegram_loop.is_running()
                 assert loop_thread.is_alive()
@@ -12062,8 +12062,8 @@ class TestTelegramInboundMessages:
                 with pytest.raises(ChannelStopTimeout, match="Telegram loop cleanup is still running"):
                     await ch.stop()
 
-                # The deadline interrupted the wait, not the cleanup: the loop
-                # still owns the unfinished download Bot shutdown.
+                # 截止日期中断了等，不是清理:循环
+                # 仍然拥有未完成的下载Bot关闭。
                 assert await asyncio.to_thread(cleanup_started.wait, 2)
                 assert not cleanup_finished.is_set()
                 assert telegram_loop.is_running()
@@ -12075,8 +12075,8 @@ class TestTelegramInboundMessages:
                 release_cleanup.set()
                 assert await asyncio.to_thread(cleanup_finished.wait, 2)
 
-                # A retried stop joins that same cleanup and only then tears the
-                # channel down.
+                # 重复一遍的停止加入同样的
+                # 清理，然后就把频道撕了。
                 monkeypatch.setattr(telegram_module, "TELEGRAM_SHUTDOWN_TIMEOUT_SECONDS", 5.0)
                 await ch.stop()
 
@@ -12483,8 +12483,8 @@ class TestTelegramInboundMessages:
                     first = await ch._get_download_bot()
                     second = await ch._get_download_bot()
 
-                # One Bot, built with the configured token and initialized on the
-                # Telegram loop; the second call reuses the cached instance.
+                # 一个瓶，用已配置的符号来建造，并初始化于
+                # Telegram回路。第二个调用再使用缓存实例。
                 assert first is second
                 assert first is ch._download_bot
                 assert created_tokens == ["test-token"]
@@ -12505,8 +12505,8 @@ class TestTelegramInboundMessages:
         async def go():
             bus = MessageBus()
             ch = TelegramChannel(bus=bus, config={"bot_token": "test-token"})
-            # The Application's Bot is main-loop-bound; the download must never
-            # route through it.
+            # 应用程序的Bot是主访问范
+            # 围。下载必须永远不能通过它。
             app_bot = SimpleNamespace(get_file=AsyncMock())
             download_bot = SimpleNamespace(
                 get_file=AsyncMock(
@@ -12570,8 +12570,8 @@ class TestTelegramInboundMessages:
                 ch._thread = loop_thread
                 ch._running = True
 
-                # A real, initialized Bot (offline via MockTransport) whose
-                # HTTPX clients are bound to the Telegram loop; both open.
+                # 一个真实的，初始化的Bot(通过 MockTransport 下线)
+                # ,其客户端 HTTPX 被捆绑在Telegram环上。两者都开放。
                 real_bot = Bot(token="test-token", request=HTTPXRequest(httpx_kwargs={"transport": httpx.MockTransport(ok_get_me)}))
                 await ch._run_on_telegram_loop(real_bot.initialize())
                 ch._download_bot = real_bot
@@ -12580,8 +12580,8 @@ class TestTelegramInboundMessages:
 
                 await ch.stop()
 
-                # Shut down on the Telegram loop (before it stops): both HTTPX
-                # clients are closed and the reference is cleared.
+                # 在Telegram回路上关闭(在停止前):
+                # 两个 HTTPX 客户端都关闭，引用被清除。
                 assert ch._download_bot is None
                 assert real_bot._request[0]._client.is_closed is True
                 assert real_bot._request[1]._client.is_closed is True
@@ -12630,8 +12630,8 @@ class TestTelegramInboundMessages:
                     with pytest.raises(TimedOut):
                         await ch._get_download_bot()
 
-                # A bot that failed to initialize is never cached, and its
-                # partially-open HTTPX clients are closed.
+                # 一个未能初始化的机器人永远不会被缓存，
+                # 其部分开放 HTTPX 客户端被关闭。
                 assert ch._download_bot is None
                 assert real_bot._request[0]._client.is_closed is True
                 assert real_bot._request[1]._client.is_closed is True
@@ -12691,13 +12691,13 @@ class TestTelegramInboundMessages:
                 with patch("telegram.Bot", lambda token: real_bot):
                     result = await ch.receive_file(msg, "thread-1")
 
-                # No exception escapes; the caption survives and the attachment
-                # is reported unavailable.
+                # 无例外的逃逸。标题
+                # 存续，附件无法报告。
                 assert result.files == []
                 assert result.text.startswith("caption")
                 assert "report.pdf" in result.text
                 assert "download failed" in result.text
-                # And the partially-initialized bot was cleaned up, not cached.
+                # 而部分初始化的机器人被清理了，而不是被缓存。
                 assert ch._download_bot is None
                 assert real_bot._request[1]._client.is_closed is True
             finally:
@@ -12734,12 +12734,12 @@ class TestTelegramInboundMessages:
 
             assert result.files == []
             assert "report.pdf" in result.text
-            # The cause chain is surfaced for diagnosis...
+            # 病因链被浮出水面用于诊断...
             assert "caused_by=" in caplog.text
             assert "ConnectionResetError" in caplog.text
-            # ...with the token-bearing Bot API file URL masked (host kept for
-            # diagnosis; the exact redaction marker varies by which pass handled
-            # it — our own vs the global UrlRedactionFilter).
+            # ...带着装有标志的瓶子 API 文件 URL 蒙面
+            # (主机用于诊断。准确的编辑标记因处理它而异——我们自己
+            # 的对全局的 UrlRedactionFilter).
             assert "api.telegram.org" in caplog.text
             assert "ABC123" not in caplog.text
             assert "test-token" not in caplog.text
@@ -12773,13 +12773,13 @@ class TestTelegramInboundMessages:
             assert "test-token" not in cause
             assert "bottest-token" not in cause
 
-        # The file URL is fully collapsed; the method URLs keep their method
-        # name for diagnosis with the token redacted.
+        # 文件 URL 已完全崩溃。方法URL保
+        # 留其方法名，用于诊断，并被编辑出符号。
         assert "api.telegram.org/file/[redacted]" in ch._describe_download_cause(file_exc)
         assert "bot[redacted]/getMe" in ch._describe_download_cause(getme_exc)
         assert "bot[redacted]/getFile" in ch._describe_download_cause(getfile_exc)
 
-        # A cause with no URL passes through untouched.
+        # 一项没有 URL 的事业经过了未受破坏的时期。
         assert ch._describe_download_cause(with_cause(TimeoutError("read timed out"))) == " caused_by=TimeoutError:read timed out"
 
 
@@ -12814,7 +12814,7 @@ class TestTelegramProcessingOrder:
 
 
 # ---------------------------------------------------------------------------
-# Slack markdown-to-mrkdwn conversion tests (via markdown_to_mrkdwn library)
+# 黑标记下至mrkdwn转换测试(通过 markdown_to_mrkdwn 库)
 # ---------------------------------------------------------------------------
 
 
@@ -12842,8 +12842,8 @@ class TestSlackMarkdownConversion:
         assert "#" not in result
 
     def test_converter_passes_reserved_characters_through_unchanged(self):
-        # The library itself never escapes Slack's reserved characters -- this
-        # pins that assumption so SlackChannel.send() knows it must do so itself.
+        # 图书馆本身从未逃脱斯拉克保留的角色——这个针头的假设如此
+        # SlackChannel. send()知道它必须自己这样做。
         from app.channels.slack import _slack_md_converter
 
         result = _slack_md_converter.convert("if a < b && b > c:")
@@ -12851,11 +12851,11 @@ class TestSlackMarkdownConversion:
 
 
 # ---------------------------------------------------------------------------
-# Slack outbound text escaping tests (Slack's &/</> HTML-entity requirement)
+# 逃出测试的文本缺失( Slack's &/ </ > HTML - 实体要求)
 #
-# Slack requires callers to replace &, <, and > with their HTML entity
-# equivalents before sending message text, because an unescaped `<...>`
-# triggers Slack's own mention/link syntax (e.g. `<@USERID>`,
+# Slack要求呼叫者在发送消息文本前用其 HTML 实体等同物来替换
+# &, < and >,因为一个未逃脱的 `<...>` 触发了
+# Slack自己的提及/link语法 e.g. `<@USERID>`,
 # `<http://url|label>`). See:
 # https://api.slack.com/reference/surfaces/formatting#escaping
 # ---------------------------------------------------------------------------
@@ -12890,64 +12890,64 @@ class TestSlackTextEscaping:
         return captured["text"]
 
     def test_raw_angle_brackets_and_ampersand_are_escaped(self):
-        # Realistic technical/code content containing all three reserved
-        # characters must arrive escaped, so Slack renders it as literal text
-        # instead of attempting to parse a broken mention/link.
+        # 包含所有三个保留字符的现实技术/代码内容
+        # 必须运抵，因此Slack使它成为文字文本，
+        # 而不是试图分析一个被破损的引用/链接。
         sent = self._sent_text("if a < b && b > c:")
         assert sent == "if a &lt; b &amp;&amp; b &gt; c:"
         assert "<" not in sent
         assert ">" not in sent
 
     def test_bot_mention_syntax_is_neutralized_not_interpreted(self):
-        # Raw text that happens to look like a mention must not survive as
-        # live `<@...>` syntax -- Slack would otherwise try to resolve it.
+        # 恰好看起来是提过的原始文字不能像活字 `<@...>`
+        # 语法那样活下来 -- -- 否则斯拉克会试图解决。
         sent = self._sent_text("please ask <@U12345> for review")
         assert sent == "please ask &lt;@U12345&gt; for review"
 
     def test_real_markdown_link_still_converts_without_double_escaping(self):
-        # Critical non-regression case: escaping must run BEFORE mrkdwn
-        # conversion, not after. The converter's own generated `<url|label>`
-        # syntax for a real markdown link must survive untouched -- if
-        # escaping ran after conversion instead, this would corrupt into
-        # `&lt;url|label&gt;` and Slack would render a dead link.
+        # 关键的不退缩案例:逃跑必须运行 BEFORE Mrkdwn
+        # 转换，而不是之后。转换器自己生成的
+        # `<url|label>` 真正的减速链接的语法必须不受破坏 —
+        # — 如果在转换后逃跑，这将腐败成
+        # `&lt;url|label&gt;`,而Slack将形成一条死锁。
         sent = self._sent_text("See [DeerFlow docs](https://example.com/docs) for more.")
         assert "<https://example.com/docs|DeerFlow docs>" in sent
         assert "&lt;" not in sent
         assert "&gt;" not in sent
 
     def test_ampersand_in_link_url_is_escaped_before_conversion(self):
-        # & must be escaped first (before < and >) so it doesn't double-escape
-        # the &amp;/&lt;/&gt; entities being introduced, and a literal '&' in a
-        # URL must still come through as &amp; per Slack's escaping rule --
-        # even inside the converter's own generated <url|label> syntax.
+        # 先于 < 和 > 转义 &，避免对新引入的 &amp;
+        # 、&lt; 和 &gt; 重复转义。按
+        # Slack 规则，URL 的字面 & 也应转为 &amp;
+        # ，包括生成的 <url|label> 结构内。
         sent = self._sent_text("[Search](https://example.com?a=1&b=2)")
         assert "<https://example.com?a=1&amp;b=2|Search>" in sent
 
     def test_blockquote_marker_at_line_start_is_preserved(self):
-        # A ">" at the very start of a line is Slack's own blockquote marker
-        # (the mrkdwn converter passes it through unchanged), not part of the
-        # <...> mention/link syntax that & and < neutralize. Escaping it would
-        # turn a quoted line into visible "&gt;" text instead of a rendered
+        # 线条开头处的">"是斯拉克自己的块引号(Mrkdwn
+        # 转换器通过它时没有改变),而不是 <.> 提
+        # 及/链接语法中和 < 中和后。它会将引出行变为可
+        # 见的" & gt;" 文本而不是一个已渲染的文本
         # blockquote.
         sent = self._sent_text("> quoted text")
         assert sent == "> quoted text"
 
     def test_blockquote_marker_exemption_is_line_start_only(self):
-        # The line-start exemption must not widen into "never escape '>'":
-        # a "<"/"&" anywhere, and a ">" that is NOT at the start of a line,
-        # still escape -- only the leading marker is restored.
+        # 线起豁免不得被扩大为"永远逃出'":
+        # 任意位置的" <"/"("),以及一个""("),
+        # 即 NOT 线起处，仍然会出逃——只有主标被还原。
         sent = self._sent_text("> a < b & c > d")
         assert sent == "> a &lt; b &amp; c &gt; d"
 
     def test_blockquote_marker_restored_on_every_line(self):
-        # The restoration must apply per-line (re.MULTILINE), not just once
-        # at the start of the whole string.
+        # 恢复必须应用每行 re.MULTILINE,
+        # 而不是在整个字符串开始时一次。
         sent = self._sent_text("intro\n> first quote\nmiddle\n> second quote")
         assert sent == "intro\n> first quote\nmiddle\n> second quote"
 
 
 # ---------------------------------------------------------------------------
-# Telegram streaming tests
+# 电讯流测试
 # ---------------------------------------------------------------------------
 
 
@@ -13009,7 +13009,7 @@ class TestTelegramStreaming:
             update2 = OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="Hello world", is_final=False, thread_ts="42")
             await ch.send(update2)
 
-            assert len(bot.sent) == 1  # only the placeholder
+            assert len(bot.sent) == 1  # 仅占位符
             assert [e["message_id"] for e in bot.edited] == [placeholder_id, placeholder_id]
             assert [e["text"] for e in bot.edited] == ["Hello", "Hello world"]
 
@@ -13025,9 +13025,9 @@ class TestTelegramStreaming:
             await ch._send_running_reply("12345", 42)
 
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="a", is_final=False, thread_ts="42"))
-            clock["now"] += 0.3  # within 1s window -> dropped
+            clock["now"] += 0.3  # 在 1s 窗口中 - > 已丢弃
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="ab", is_final=False, thread_ts="42"))
-            clock["now"] += 1.0  # past window -> edited
+            clock["now"] += 1.0  # 过窗口 - > 已编辑
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="abc", is_final=False, thread_ts="42"))
 
             assert [e["text"] for e in bot.edited] == ["a", "abc"]
@@ -13047,9 +13047,9 @@ class TestTelegramStreaming:
             await ch._send_running_reply("-100123", 42)
 
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="-100123", thread_id="t1", text="a", is_final=False, thread_ts="42"))
-            clock["now"] += 1.2  # past the 1s private window, within the 3s group window -> dropped
+            clock["now"] += 1.2  # 超过 1s 的私用窗口， 在 3s 组窗口内 - " 已丢弃
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="-100123", thread_id="t1", text="ab", is_final=False, thread_ts="42"))
-            clock["now"] += 2.0  # 3.2s since last edit -> edited
+            clock["now"] += 2.0  # 3.2 自上次编辑起 - > 已编辑
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="-100123", thread_id="t1", text="abc", is_final=False, thread_ts="42"))
 
             assert [e["text"] for e in bot.edited] == ["a", "abc"]
@@ -13064,7 +13064,7 @@ class TestTelegramStreaming:
 
             assert len(bot.sent) == 1
             assert bot.sent[0]["text"] == "Hi"
-            # Threads under the user's message that started this turn
+            # 会话由用户发文开始此转弯
             assert bot.sent[0]["reply_to_message_id"] == 42
             assert ch._stream_messages["12345:42"]["message_id"] == 100
 
@@ -13085,7 +13085,7 @@ class TestTelegramStreaming:
             bot.edit_message_text = edit_gone
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="Hi", is_final=False, thread_ts="42"))
 
-            # Fallback message threads under the user's message and becomes the new stream target
+            # 回退消息会话用户消息下并成为新流目标
             assert bot.sent[1]["text"] == "Hi"
             assert bot.sent[1]["reply_to_message_id"] == 42
             assert ch._stream_messages["12345:42"]["message_id"] == 101
@@ -13102,7 +13102,7 @@ class TestTelegramStreaming:
                 ch._register_stream_message(f"chat:{i}", message_id=i, last_text="x", last_edit_at=0.0)
 
             assert len(ch._stream_messages) == MAX_TRACKED_STREAM_MESSAGES
-            assert "chat:0" not in ch._stream_messages  # oldest evicted
+            assert "chat:0" not in ch._stream_messages  # 被拆迁的旧户
             assert f"chat:{MAX_TRACKED_STREAM_MESSAGES}" in ch._stream_messages
 
         _run(go())
@@ -13139,9 +13139,9 @@ class TestTelegramStreaming:
                 raise exc
 
             bot.edit_message_text = edit_rate_limited
-            # Must not raise, must not send a new message
+            # 一定不要提高，一定不要发出新信息
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="Hi", is_final=False, thread_ts="42"))
-            assert len(bot.sent) == 1  # placeholder only
+            assert len(bot.sent) == 1  # 仅占位符
 
         _run(go())
 
@@ -13198,7 +13198,7 @@ class TestTelegramStreaming:
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="full answer", is_final=True, thread_ts="42"))
 
             assert [e["text"] for e in bot.edited] == ["partial", "full answer"]
-            assert len(bot.sent) == 1  # placeholder only — final edited, not re-sent
+            assert len(bot.sent) == 1  # 仅占位符——最后编辑，不重发
             assert "12345:42" not in ch._stream_messages
             assert ch._last_bot_message["12345"] == placeholder_id
 
@@ -13218,9 +13218,9 @@ class TestTelegramStreaming:
 
             assert len(bot.edited) == 1
             assert bot.edited[0]["text"] == "a" * 4096
-            follow_ups = bot.sent[1:]  # bot.sent[0] is the placeholder
+            follow_ups = bot.sent[1:]  # bot.sent [0] 是占位符
             assert [m["text"] for m in follow_ups] == ["b" * 100]
-            # Fake bot assigns ids sequentially: placeholder=100, follow-up chunk=101
+            # 假机器人依次分配ID:占位符=100,后续块=101
             assert ch._last_bot_message["12345"] == 101
             assert "12345:42" not in ch._stream_messages
 
@@ -13240,11 +13240,11 @@ class TestTelegramStreaming:
                 raise Exception("Bad Request: message is not modified")
 
             bot.edit_message_text = edit_not_modified
-            # Same text again as final — skipped via the equal-text guard:
-            # must not raise, must not send a new message
+            # 文本再次与最终文本相同——通过等文本守护跳出:
+            # 千万不要提出，千万不要发出新的信息
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="done", is_final=True, thread_ts="42"))
 
-            assert len(bot.sent) == 1  # placeholder only
+            assert len(bot.sent) == 1  # 仅占位符
             assert "12345:42" not in ch._stream_messages
 
         _run(go())
@@ -13263,11 +13263,11 @@ class TestTelegramStreaming:
                 raise Exception("Bad Request: message is not modified")
 
             bot.edit_message_text = edit_not_modified
-            # Final text differs from last_text, so the edit IS attempted and
-            # raises not-modified — must be swallowed, no fallback send.
+            # 最后文本与 last_text 不同，因此编辑
+            # IS 试图并提起非修改——必须被吞并，号为回退发。
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="done", is_final=True, thread_ts="42"))
 
-            assert len(bot.sent) == 1  # placeholder only
+            assert len(bot.sent) == 1  # 仅占位符
             assert "12345:42" not in ch._stream_messages
             assert ch._last_bot_message["12345"] == placeholder_id
 
@@ -13368,7 +13368,7 @@ class TestTelegramStreaming:
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="Available commands:\n/new — new", is_final=True, thread_ts="42"))
 
             assert bot.rich == []
-            # Final text is applied as a plain edit of the streamed placeholder.
+            # 最后文本作为流式占位符的平面编辑而应用。
             assert [message["text"] for message in bot.edited] == ["Available commands:\n/new — new"]
 
         _run(go())
@@ -13486,7 +13486,7 @@ class TestTelegramStreaming:
 
             assert sleeps == [3.0]
             assert [e["text"] for e in bot.edited] == ["final"]
-            assert len(bot.sent) == 1  # placeholder only
+            assert len(bot.sent) == 1  # 仅占位符
             assert ch._last_bot_message["12345"] == placeholder_id
             assert "12345:42" not in ch._stream_messages
 
@@ -13516,7 +13516,7 @@ class TestTelegramStreaming:
             bot.edit_message_text = edit_rate_limited
             await ch.send(OutboundMessage(channel_name="telegram", chat_id="12345", thread_id="t1", text="final", is_final=True, thread_ts="42"))
 
-            # Fallback delivered the final text as a new message (after the placeholder)
+            # 回退作为新信息(在占位符之后)将最后文本送出。
             assert [m["text"] for m in bot.sent] == ["Working on it...", "final"]
             assert ch._last_bot_message["12345"] == 101
             assert "12345:42" not in ch._stream_messages
@@ -13574,7 +13574,7 @@ class TestHandleGoalCommand:
                     raise httpx.HTTPStatusError("state unavailable", request=request, response=httpx.Response(state_status, request=request))
 
             def json(self):
-                # The Gateway endpoints the status reply reads, routed by path.
+                # 状态回复的网关端点是: 状态回复读取，按路径来行走。
                 if self.url.endswith("/state"):
                     return {"values": dict(state_values or {})}
                 if "/runs/page" in self.url:
@@ -13640,7 +13640,7 @@ class TestHandleGoalCommand:
             manager = self._make_manager(monkeypatch, thread_id=None)
             reply = await manager._handle_goal_command(self._msg("/goal"), "")
             assert reply == "No active goal."
-            assert calls == []  # no thread -> no gateway round-trip
+            assert calls == []  # 否会话 - > 否网关往返旅行
 
         _run(go())
 
@@ -13654,12 +13654,12 @@ class TestHandleGoalCommand:
             assert reply == "Goal: ship it"
             assert calls[0]["method"] == "get"
             assert calls[0]["url"].endswith("/api/threads/t-1/goal")
-            # An active goal also asks whether a run is in flight, never for the met record.
+            # 积极进球还问跑步是否在飞行中，从未达到记录。
             assert [call["url"].removeprefix("http://gateway:8001") for call in calls[1:]] == ["/api/threads/t-1/runs/page?limit=1"]
 
         _run(go())
 
-    # The evaluator's own words: never part of an IM reply (host codes only).
+    # 评估者自己的单词:从不包含 IM 回复(仅包含主机代码).
     _EVALUATOR_NOTE = "The checker says the provider returned 401 for token sk-secret"
 
     @pytest.mark.parametrize(
@@ -13699,7 +13699,7 @@ class TestHandleGoalCommand:
         [(False, "Goal met: ship it"), (True, "Goal met, with an assumption: ship it")],
     )
     def test_status_reports_a_met_goal_from_its_outcome_record(self, monkeypatch, relied_on_assumption, expected):
-        # A met goal is cleared (GET /goal says none) and recorded as goal_outcome.
+        # 一项已实现的目标被清除 GET /goal,没有说，并被记录为 goal_outcome.
         outcome = {
             "status": "achieved",
             "objective": "ship it",
@@ -13735,7 +13735,7 @@ class TestHandleGoalCommand:
 
     @pytest.mark.parametrize(("state_status", "expected"), [(404, "No active goal."), (500, "Failed to fetch goal information.")])
     def test_status_when_the_thread_state_cannot_be_read(self, monkeypatch, state_status, expected):
-        # 404: a bound thread with no checkpoint yet, so nothing was ever met there.
+        # 404: 捆绑会话，没有检查点，所以那里从未遇到过。
         calls = []
         self._install_mock_httpx(monkeypatch, calls, goal_payload=None, state_status=state_status)
 
@@ -13752,7 +13752,7 @@ class TestHandleGoalCommand:
 
         lookups = []
 
-        class _Preferences:  # stands in for the user_preferences table
+        class _Preferences:  # 代表 user_preferences 表
             def __init__(self, sessions):
                 pass
 
@@ -13780,7 +13780,7 @@ class TestHandleGoalCommand:
             assert await reply("clear", "owner-zh") == "目标已清除。"
             assert await reply("clear", "owner-zh", fail_method="delete") == "无法清除目标。"
             assert await reply("do X", "owner-zh", fail_method="put") == "无法设置目标。"
-            # No language preference: the configured default (en-US here).
+            # 无语言偏好: 配置的默认值( en- US )。
             assert await reply("", "owner-en", goal_payload=stopped) == "Goal: 写周报\nStopped: the continuation limit was reached."
             assert set(lookups) == {"owner-zh", "owner-en"}
 
@@ -13886,7 +13886,7 @@ class TestHandleGoalCommand:
         from app.gateway.csrf_middleware import CSRFMiddleware
         from deerflow.runtime.user_context import get_effective_user_id
 
-        # Same order as app.gateway.app: AuthMiddleware inside CSRFMiddleware.
+        # 与 app.gateway.app: AuthMiddleware CSRFMiddleware内部的同序。
         gateway = FastAPI()
         gateway.add_middleware(AuthMiddleware)
         gateway.add_middleware(CSRFMiddleware)
@@ -13925,10 +13925,10 @@ class TestHandleGoalCommand:
 
 
 # ---------------------------------------------------------------------------
-# _merge_stream_text regression: CJK reduplication, repeated tokens, suffix
-# matching tails.  Proves that the fixed function does not drop legitimate
-# deltas that happen to match the accumulated buffer or its suffix.
-# Import is deferred because app.channels.manager pulls in fastapi.
+# _merge_stream_text 回归测试覆盖
+# 中日韩文字叠词、重复 token 及尾部匹配。真实
+# 增量即使碰巧和已累积内容或其后缀相同，也必须保留。
+# 进口被推迟是因为 app.channels.manager 拉入了快取。
 # ---------------------------------------------------------------------------
 
 
@@ -13984,22 +13984,22 @@ def test_merge_stream_text_normal_append():
 
 
 # ---------------------------------------------------------------------------
-# LIVE-TEST FINDING 1 (critical, data disclosure): _accumulate_stream_text
-# decided what streamed payloads become displayable assistant text by REJECTING
-# only payloads whose ``type`` contained "tool".  DeerFlow injects hidden
-# context -- memory facts (DynamicContextMiddleware) and durable context
-# (DurableContextMiddleware) -- as hidden HumanMessages whose ``type`` is
-# "human", and DynamicContextMiddleware also rewrites the user's own turn into
-# a fresh HumanMessage.  All of those are written to the messages channel, so
-# LangGraph fans them out on the ``messages-tuple`` stream and the old denylist
-# accumulated them and published them to the IM channel as the assistant's
-# reply.  Proved live on a Buzz relay: the connector published
-# "<memory>\nFacts:\n- [context | 0.70] ...\n</memory> ▉" and, in another run,
-# a verbatim echo of the user's own inbound message.
+# LIVE-TEST FINDING 1(关键，数据披露): _accumulate_stream_text
+# 决定哪些流出的有效载荷成为可显示的助手文本由 REJECTING 其有效载荷:
+# ``type`` 包含"工具"。 DeerFlow 插入隐藏上下文 -- 记忆事实(
+# DynamicContextMiddleware和持久的环境(第2条)DurableContextMiddleware)
+# -- 如所隐藏 HumanMessages 谁的 ``type`` 实值
+# "人",和 DynamicContextMiddleware 也将用户
+# 自己的转会重写为新鲜 HumanMessage. 所有这些都写给消息频
+# 道，所以 LangGraph 在 ``messages-tuple``
+# 流上被粉丝出道，而旧的否定列表将其累积并发表在 IM 频道上，作为助手
+# 的回信。 Proved live on a Baz中继:已发布的连接器
+# " 记忆\ nFacts:\n-[通文:\ 0.70].\n <
+# /memory > \",在另一跑中，逐字回放用户自己的入站信息。
 #
-# The filter is now an ALLOWLIST of assistant message types.  These tests pin
-# both directions: hidden context never accumulates, and assistant streaming --
-# including multi-chunk merging across one message id -- is untouched.
+# 过滤器现在是助理消息类型的 ALLOWLIST。这
+# 些测试将双向标出:隐藏上下文永远不会累积，而助理流
+# —包括多圆串的合并，跨越一个消息id—则未受影响。
 # ---------------------------------------------------------------------------
 
 
@@ -14182,7 +14182,7 @@ def test_accumulate_stream_text_hidden_context_between_assistant_chunks_never_en
     _, current = _accumulate(buffers, None, [{"id": "ai-1", "content": "Deploy ", "type": "AIMessageChunk"}, {}])
     leaked, current_after = _accumulate(buffers, current, [{"id": "mem-1", "type": "human", "content": _MEMORY_LEAK_TEXT}, {}])
     assert leaked is None
-    assert current_after == "ai-1"  # the assistant message id is preserved
+    assert current_after == "ai-1"  # 助理信件 ID 保存
     text, _ = _accumulate(buffers, current_after, [{"id": "ai-1", "content": "succeeded.", "type": "AIMessageChunk"}, {}])
     assert text == "Deploy succeeded."
     assert buffers == {"ai-1": "Deploy succeeded."}
@@ -14234,7 +14234,7 @@ def test_streaming_chat_never_publishes_hidden_memory_context(monkeypatch):
     _run(go())
 
 
-# _extract_human_input_payload / clarification metadata passthrough tests
+# _extract_human_input_payload/澄清元数据通关试验
 
 
 class TestExtractHumanInputPayload:

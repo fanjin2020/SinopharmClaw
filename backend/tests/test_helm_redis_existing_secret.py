@@ -47,7 +47,7 @@ def _run_command(command: list[str], tmp_path: Path, password: str | None) -> li
     env = {key: value for key, value in os.environ.items() if key != "REDIS_PASSWORD"}
     if password is not None:
         env["REDIS_PASSWORD"] = password
-    # cd accepts native checkout paths in Git Bash, and pwd supplies its PATH form.
+    # cd接受Git Bash的本地取出路径，并pwd提供其 PATH 形式。
     script = 'PATH="$(cd "$1" && pwd):$PATH"; export PATH; ' + command[2]
     result = subprocess.run([require_posix_sh(), "-c", script, "_", tmp_path.as_posix()], env=env, check=True, capture_output=True, text=True, encoding="utf-8")
     return result.stdout.rstrip("\0").split("\0")
@@ -84,8 +84,8 @@ def test_bundled_redis_uses_optional_existing_secret_password(password: str | No
     assert _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL") == {"name": "managed-redis", "key": "redis-url"}
     assert not any(document.get("kind") == "Secret" and document["metadata"]["name"].endswith("-redis") for document in documents)
     if ignored_password:
-        # The stale value must not leak into the manifest: it is the only input
-        # here that a template edit could accidentally start rendering.
+        # 标定值不能漏入出货单:这是在此唯一
+        # 一个模板编辑可以不慎开始渲染的输入。
         assert ignored_password not in yaml.safe_dump(documents)
     expected_auth = ["--requirepass", password] if password else []
     assert _run_command(redis["command"] + redis["args"], tmp_path, password) == ["redis-server", "--appendonly", "yes", *expected_auth]
@@ -103,9 +103,9 @@ def test_bundled_redis_uses_optional_existing_secret_password(password: str | No
     ids=["existing-secret-false", "both-secrets-false"],
 )
 def test_falsy_existing_secret_still_uses_the_chart_managed_secret(settings: tuple[str, ...]) -> None:
-    # `false` is how people spell "not set" in values.yaml. `or` returns its
-    # last operand even when falsy, so it would name the Secret `false` — and
-    # nothing creates a Secret by that name, leaving both refs dangling.
+    # `false` 是人们在 values.yaml 中拼写"不设"的方式。
+    # `or` 即使在发作时，也还原了最后的操作，因此它会取名"秘密" `false`
+    # ——没有什么能用这个名字来创造出一个"秘密",留下了两个回教者都被拖倒。
     documents = _render_chart(*settings, f"redis.auth.password={PASSWORD}")
     gateway_ref = _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL")
     redis_ref = _secret_ref(_container(documents, "redis"), "REDIS_PASSWORD")
@@ -117,7 +117,7 @@ def test_falsy_existing_secret_still_uses_the_chart_managed_secret(settings: tup
 
 @pytest.mark.parametrize("enabled", ["true", "false"])
 def test_external_secret_precedence_is_unchanged(enabled: str) -> None:
-    # The existing helper gives external.existingSecret precedence in both modes.
+    # 现有的帮助者在两种模式中给予 external.existingSecret 优先。
     documents = _render_chart(f"redis.enabled={enabled}", "redis.existingSecret=bundled-secret", "redis.external.existingSecret=external-secret")
     assert _secret_ref(_container(documents, "gateway"), "DEER_FLOW_STREAM_BRIDGE_REDIS_URL") == {"name": "external-secret", "key": "redis-url"}
     if enabled == "true":

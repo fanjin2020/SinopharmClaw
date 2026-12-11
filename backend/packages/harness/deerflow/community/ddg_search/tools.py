@@ -32,8 +32,8 @@ DEFAULT_SAFESEARCH = "moderate"
 DEFAULT_WIKIPEDIA_REGION = "us-en"
 
 WIKIPEDIA_BACKENDS = {"auto", "all", "wikipedia"}
-# ddgs 9.14.1: enabled text engines whose implementations honor ``timelimit``.
-# Google and Bing also implement it but are disabled upstream in this release.
+# ddgs 9.14.1: 启用了执行荣誉的文本引擎 ``timelimit``.
+# Google和Bing也执行，但在本版中被禁用上游。
 TIME_RANGE_CAPABLE_BACKENDS = ("brave", "duckduckgo", "yahoo")
 DEFAULT_TIME_RANGE_BACKEND = ",".join(TIME_RANGE_CAPABLE_BACKENDS)
 WIKIPEDIA_LANGUAGE_ALIASES = {
@@ -150,8 +150,8 @@ def _search_text(
         raise DDGSearchError("ddgs library not installed. Run: pip install ddgs") from e
 
     try:
-        # Constructing the client can already fail (proxy or client setup), so
-        # it stays inside the boundary that maps failures to DDGSearchError.
+        # 构造客户端可能已经失败(代理或客户端设置),因此它会
+        # 留在将失败映射到DDGSearchError的边界内。
         ddgs = DDGS(timeout=30)
 
         backend = _resolve_time_range_backend(backend) if time_range is not None else _normalize_backend(backend)
@@ -169,10 +169,10 @@ def _search_text(
         return list(results) if results else []
 
     except Exception as e:
-        # ddgs signals a genuinely empty result set with the exact message
-        # "No results found."; every other failure (rate limit, timeout,
-        # blocked HTML, SDK error) must surface as an error instead, or the
-        # agent reads an outage as "no matches" and rewrites the query.
+        # ddgs表示一个真正的空结果，与准确的信息"找不到
+        # 结果"相匹配。其他的失败(速率限制，超时，被封禁
+        # HTML, SDK 错误)必须作为错误表面来显示，或
+        # 者智能体读出一个出局时表示"没有匹配"并重写查询。
         if str(e).strip().rstrip(".!").lower() == "no results found":
             return []
         raise DDGSearchError(f"{type(e).__name__}: {e}") from e
@@ -197,7 +197,7 @@ def web_search_tool(
     backend = DEFAULT_BACKEND
 
     if config is not None:
-        # Override tool call defaults from config if set.
+        # 覆盖工具调用设定配置时默认值。
         max_results = config.model_extra.get("max_results", max_results)
         region = config.model_extra.get("region", region)
         safesearch = config.model_extra.get("safesearch", safesearch)

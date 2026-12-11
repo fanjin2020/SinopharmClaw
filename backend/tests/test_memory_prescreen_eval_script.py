@@ -27,7 +27,7 @@ SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "eval_memory_pre
 spec = importlib.util.spec_from_file_location("deerflow_eval_memory_prescreen", SCRIPT_PATH)
 assert spec is not None and spec.loader is not None
 eval_script = importlib.util.module_from_spec(spec)
-# dataclasses resolve ``cls.__module__`` through sys.modules, so register first.
+# 数据类解析 ``cls.__module__`` 至 sys.modules,所以首先登记。
 sys.modules[spec.name] = eval_script
 spec.loader.exec_module(eval_script)
 
@@ -80,7 +80,7 @@ def _population(records, name: str) -> dict[str, Any]:
     return eval_script.summarize_population(records, name)
 
 
-# --- classification -------------------------------------------------------
+# ---分类---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_classify_population_is_mutually_exclusive_across_the_design_populations():
@@ -127,7 +127,7 @@ def test_sensitive_labels_are_read_from_stratum_and_labels_and_normalised():
     assert eval_script.parse_record(1, _payload(stratum="chatter")).sensitive is False
 
 
-# --- saved / miss arithmetic ---------------------------------------------
+# -- --被救出/误入算术。 ) ——
 
 
 def test_saved_and_miss_rates_are_complementary_over_scored_skips():
@@ -199,15 +199,15 @@ def test_missed_digests_are_reported_for_audit():
     assert summary["missed_digests"] == ["lost-1"]
 
 
-# --- heuristic baseline ---------------------------------------------------
+# --- 启发式基线 ---
 
 
 def test_baseline_comparison_scores_both_policies_on_the_same_records():
     records = [
-        _record(trivial_only=True, mutations_accepted=0),  # baseline skip, saved
-        _record(trivial_only=True, mutations_accepted=1),  # baseline skip, missed
-        _record(trivial_only=False, mutations_accepted=0),  # baseline extracts
-        _record(prescreen={"signals": ["preference"]}, trivial_only=True, mutations_accepted=0),  # a signal blocks the baseline
+        _record(trivial_only=True, mutations_accepted=0),  # 基线跳过， 保存
+        _record(trivial_only=True, mutations_accepted=1),  # 基线跳过， 错过
+        _record(trivial_only=False, mutations_accepted=0),  # 基线提取物
+        _record(prescreen={"signals": ["preference"]}, trivial_only=True, mutations_accepted=0),  # 信号会阻挡基线
     ]
     baseline = eval_script.baseline_summary(records)
     assert baseline["evaluated_verdicts"] == 4
@@ -233,9 +233,9 @@ def test_incremental_saving_uses_the_shared_denominator_not_the_conditional_rate
     incremental rate must be (model_saved - baseline_saved) / scored.
     """
     records = (
-        [_record(trivial_only=True, mutations_accepted=0) for _ in range(10)]  # both skip, harmless
-        + [_record(trivial_only=False, mutations_accepted=0) for _ in range(70)]  # model-only skip, harmless
-        + [_record(trivial_only=False, prescreen={"verdict": "extract"}, mutations_accepted=1) for _ in range(20)]  # neither skips
+        [_record(trivial_only=True, mutations_accepted=0) for _ in range(10)]  # 都跳过，无害
+        + [_record(trivial_only=False, mutations_accepted=0) for _ in range(70)]  # 仅限模型跳过，无害
+        + [_record(trivial_only=False, prescreen={"verdict": "extract"}, mutations_accepted=1) for _ in range(20)]  # 既不跳过
     )
     baseline = eval_script.baseline_summary(records)
 
@@ -268,14 +268,14 @@ def test_baseline_reports_coverage_instead_of_shrinking_the_denominator():
     assert empty["saved_call_rate"] is None and empty["miss_rate"] is None
 
 
-# --- confidence bound -----------------------------------------------------
+# ——信心约束 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_clopper_pearson_upper_matches_known_reference_values():
-    # Zero misses: the bound is 1 - alpha ** (1 / n) exactly.
+    # 0 漏出: 绑定为 1 - alpha ** (1 / n) 准确。
     assert math.isclose(eval_script.clopper_pearson_upper(0, 10), 1 - 0.05**0.1, rel_tol=1e-9)
     assert math.isclose(eval_script.clopper_pearson_upper(0, 10), 0.25887, abs_tol=1e-4)
-    # Published table value: the two-sided 95% upper limit of 0/20 is 0.16843.
+    # 已公布的表值:0/20的双侧95%上限为0.16843.
     assert math.isclose(eval_script.clopper_pearson_upper(0, 20, confidence=0.975), 0.16843, abs_tol=1e-4)
     assert eval_script.clopper_pearson_upper(0, 0) is None
     assert eval_script.clopper_pearson_upper(4, 4) == 1.0
@@ -304,7 +304,7 @@ def test_clopper_pearson_upper_rejects_an_impossible_confidence():
         eval_script.clopper_pearson_upper(0, 10, confidence=1.0)
 
 
-# --- gates ----------------------------------------------------------------
+# --- 准入条件 ---
 
 
 def _gates(evidence, coverage) -> dict[str, str]:
@@ -313,8 +313,8 @@ def _gates(evidence, coverage) -> dict[str, str]:
 
 def _evidence(**overrides: Any):
     base = {
-        # 300 skips is the smallest zero-miss sample whose exact upper bound is at or
-        # below the 1% target: 1 - 0.05 ** (1 / 300) = 0.0099.
+        # 300跳跃是最小的零失落样本，其上下完全受限在1%的目标上
+        # 下: 1 - 0.05 ** (1/300)=0.0099.
         "scored_skips": 300,
         "misses": 0,
         "saved_calls": 300,
@@ -326,9 +326,9 @@ def _evidence(**overrides: Any):
         "saved_skips_with_tokens": 300,
         "latency_samples": 300,
         "baseline_computable": 300,
-        # The paired comparison: the heuristic saves nothing here, so the model's 300
-        # saved calls are all incremental (an equal count is a FAIL, and a paired
-        # subset smaller than the scored skips is INSUFFICIENT — see the tests below).
+        # 相对比较: 平心而论的平心而论，在这里没有省下什么，所以模型所保
+        # 存的300个调用都是递增的(等分数是a FAIL,一个相对子集
+        # 比得分的跳出小于 INSUFFICIENT ——见下文的测试).
         "baseline_paired_skips": 300,
         "baseline_model_saved_calls": 300,
         "baseline_heuristic_saved_calls": 0,
@@ -490,7 +490,7 @@ def test_the_baseline_gate_refuses_a_comparison_over_a_subset_of_the_skips():
     assert "1 of 300" in detail
 
 
-# --- report assembly ------------------------------------------------------
+# ——-报告会集------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_build_report_carries_the_gates_the_evidence_and_the_censoring():
@@ -594,7 +594,7 @@ def test_build_report_refuses_enforce_when_the_baseline_covers_only_a_subset():
     assert report["gate_summary"]["enable_recommended"] is False
 
 
-# --- label filtering ------------------------------------------------------
+# --- 标签过滤 ---
 
 
 def test_label_filter_matches_dotted_paths_and_typed_values():

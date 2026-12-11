@@ -137,9 +137,9 @@ test("a connection-list failure does not clear an existing group when saving ano
   await open(page, source, true);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const form = page.getByTestId("scheduled-task-form");
-  // The real connections query retries 503s before exposing its error state.
-  // Wait through that backoff; preserving a selection while merely loading
-  // would not exercise the failed-query behavior this case is meant to pin.
+  // 真实的连接查询在暴露出错误状态前会重复503s。
+  // 等待通过后退。 保留一个选择， 而仅仅加
+  // 载不会锻炼出失败的平滑行为本案意在针入。
   await expect(
     form.getByText(
       "Could not load groups. Your selection is kept; you can save other changes or remove it.",

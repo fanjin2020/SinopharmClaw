@@ -21,10 +21,10 @@ function isSidecarContextRole(value: unknown): value is SidecarContextRole {
 export function buildReferenceMessageMetadata(
   contexts: SidecarContext[],
 ): ReferenceMessageMetadata {
-  // `referenced_message_count`, `referenced_message_ids`, and
-  // `referenced_message_roles` are kept 1:1 parallel with `contexts` so
-  // consumers can safely zip them. Do not dedupe ids here: two fragments of the
-  // same source message would otherwise leave the arrays non-parallel.
+  // `referenced_message_count`,
+  // `referenced_message_ids`,以及 `referenced_message_roles`
+  // 保持1:1与 `contexts` 从而消费者可以安全
+  // 地拉链它们。不要在这里去除ID: 同一源消息的两个片段会让数组失去平行性。
   return {
     referenced_message_count: contexts.length,
     referenced_message_ids: contexts.map((context) => context.messageId ?? ""),

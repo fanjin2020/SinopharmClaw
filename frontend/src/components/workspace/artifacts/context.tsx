@@ -127,7 +127,7 @@ export function ArtifactsProvider({ children }: ArtifactsProviderProps) {
         JSON.stringify({ artifacts, selectedArtifact, open }),
       );
     } catch {
-      // Browser storage can be disabled or full; panel state must keep working.
+      // 浏览器存储器可以被禁用或被完全关闭。面板状态必须持续工作。
     }
   }, [artifacts, open, pathname, selectedArtifact]);
 

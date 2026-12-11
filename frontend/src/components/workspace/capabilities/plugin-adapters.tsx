@@ -115,7 +115,7 @@ function ConfiguredPluginSettings({
 const LarkSettings = dynamic(() =>
   import("./lark-plugin-settings").then((module) => module.LarkPluginSettings),
 );
-/** One registration per integration flow, never one conditional per catalog item. */
+/** 每条集成流程登记一次，每条目录项目不得附加任何条件。 */
 export const pluginSettingsAdapters: Record<
   string,
   ComponentType<PluginSettingsProps>

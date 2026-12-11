@@ -17,17 +17,17 @@ from deerflow.skills.types import SkillCategory
 logger = logging.getLogger(__name__)
 
 _default_skill_storage: SkillStorage | None = None
-_default_skill_storage_config: object | None = None  # AppConfig identity the singleton was built from
+_default_skill_storage_config: object | None = None  # AppConfig 单子身份是建自
 _skill_storage_lock = threading.Lock()
 
-# Maximum number of per-user storage instances to keep in cache.
-# Real-world deployments rarely have more than a few concurrent users per
-# process; 64 is a generous ceiling that prevents unbounded memory growth.
+# 用于缓存的每个用户存储实例的最大数量。
+# 实际世界部署的每个进程很少有少数同时使用的人;
+# 64是一个慷慨的上限，无法实现无限制的增长记忆。
 _MAX_USER_SCOPED_STORAGES = 64
 
-# Per-user skill storage cache with double-check lock for concurrent creation.
-# OrderedDict so that LRU eviction can remove the least-recently-used entry
-# via ``move_to_end`` + ``popitem(last=False)`` when the cache exceeds
+# 用户技能存储缓存，并带有双检查锁，用于同时创建。
+# OrderedDict 这样 LRU 驱逐可通过下列途径去除最近使用最少的入境者:
+# ``move_to_end`` + ``popitem(last=False)`` 当缓存超过时
 # ``_MAX_USER_SCOPED_STORAGES``.
 _user_scoped_storages: OrderedDict[str, tuple[object, UserScopedSkillStorage]] = OrderedDict()
 _user_scoped_storage_lock = threading.Lock()
@@ -73,8 +73,8 @@ def get_or_new_skill_storage(**kwargs) -> SkillStorage:
     if skills_path is not None:
         if app_config is not None:
             return _make_storage(app_config.skills, app_config=app_config, host_path=str(skills_path), **kwargs)
-        # No app_config: use a default SkillsConfig so we never need to read config.yaml
-        # when the caller has already supplied an explicit host path.
+        # 编号 app_config:使用默认值 SkillsConfig,因此当呼
+        # 叫者已经提供了明确的主机路径时，我们就不需要读取 config.yaml.
         from deerflow.config.skills_config import SkillsConfig
 
         return _make_storage(SkillsConfig(), host_path=str(skills_path), **kwargs)
@@ -82,20 +82,20 @@ def get_or_new_skill_storage(**kwargs) -> SkillStorage:
     if app_config is not None:
         return _make_storage(app_config.skills, app_config=app_config, **kwargs)
 
-    # If the singleton was manually injected (e.g. in tests) without a config
-    # identity (_default_skill_storage_config is None), skip get_app_config()
-    # entirely to avoid requiring a config.yaml on disk.
+    # 如果单子是手动注射的(e.g.在测试中),没有配置身份(
+    # ._default_skill_storage_config 实值 None),跳过
+    # get_app_config(a) 完全避免要求 config.yaml 在磁盘上。
     if _default_skill_storage is not None and _default_skill_storage_config is None:
         return _default_skill_storage
 
     app_config_now = get_app_config()
 
-    # Build the singleton under the lock with a double-check so racing cold-start
-    # callers construct exactly one instance, and reset_skill_storage() can't null
-    # the global out from under a concurrent read. We construct *inside* the lock
-    # — mirroring get_memory_storage() rather than sandbox_provider's build-outside-
-    # then-discard-the-loser — because SkillStorage has no teardown hook, so an
-    # orphaned instance from a losing racer could not be cleaned up.
+    # 将单子装入锁下，用双子检查，这样，赛跑冷起动呼叫器就构造了完全一个实
+    # 例， reset_skill_storage 不能在同时读取下 null
+    # 全球的。我们构建*侧锁——镜像 get_memory_storage
+    # ()而不是 sandbox_provider 的外接-后被丢弃
+    # 的-输家，因为 SkillStorage 没有倒扣的钩子，所以是一个
+    # 失去的赛车手的孤儿案例无法清理。
     with _skill_storage_lock:
         if _default_skill_storage is None or _default_skill_storage_config is not app_config_now:
             _default_skill_storage = _make_storage(app_config_now.skills, app_config=app_config_now, **kwargs)
@@ -128,13 +128,13 @@ def get_or_new_user_skill_storage(user_id: str, **kwargs) -> SkillStorage:
     if app_config is None:
         app_config = get_app_config()
     kwargs["app_config"] = app_config
-    # User-scoped storage must mount skills at the same configured root as
-    # public storage; an explicit caller override still wins.
+    # 用户扫描存储器必须安装与公共存储器相
+    # 同的配置根。一个明确的调用器仍然胜出。
     kwargs.setdefault("container_path", app_config.skills.container_path)
 
-    # Always acquire lock so move_to_end is safe — makes this a true LRU
-    # cache instead of FIFO. The overhead is negligible since dict ops are
-    # fast and this function is called once per agent-creation cycle.
+    # 总是获得锁，所以 move_to_end 是安全的——使这个锁成为
+    # true LRU 缓存而不是 FIFO,因为Dict操作速度快，
+    # 而且每个代理创建周期一次就称为这个功能，所以其上层是微不足道的。
     with _user_scoped_storage_lock:
         cached = _user_scoped_storages.get(safe_id)
         if cached is not None and cached[0] is app_config:
@@ -144,10 +144,10 @@ def get_or_new_user_skill_storage(user_id: str, **kwargs) -> SkillStorage:
         storage = UserScopedSkillStorage(safe_id, **kwargs)
         _user_scoped_storages[safe_id] = (app_config, storage)
         _user_scoped_storages.move_to_end(safe_id)
-        # Evict least-recently-used entry if cache exceeds the ceiling.
-        # Since we just moved the current user_id to the end, popitem(last=False)
-        # will evict the oldest/least-recently-accessed entry (never the
-        # one we just created).
+        # 如果缓存超过上限， 则使用最少的条目。
+        # 由于我们刚刚将电流 user_id 移到尾端,
+        # poptime(上接 False )将驱逐最古老
+        # /最近进入的条目(从未有我们刚刚创建的条目).
         while len(_user_scoped_storages) > _MAX_USER_SCOPED_STORAGES:
             evicted_key, _ = _user_scoped_storages.popitem(last=False)
             logger.info("Evicted user-scoped skill storage for safe_id=%s (cache ceiling %d)", evicted_key, _MAX_USER_SCOPED_STORAGES)
@@ -164,8 +164,8 @@ def user_should_see_legacy_skills(user_id: str, **kwargs) -> bool:
     if kwargs:
         from deerflow.config.paths import make_safe_user_id
 
-        # One-off constructions mount at the configured root too, same as the
-        # factory path; an explicit caller override still wins.
+        # 一次性的建筑也挂在所配置的根上，与工厂
+        # 路径相同。一个明确的呼叫器覆盖仍然获胜。
         app_config = kwargs.get("app_config")
         if app_config is None:
             from deerflow.config import get_app_config

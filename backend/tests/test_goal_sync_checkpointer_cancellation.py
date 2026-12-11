@@ -156,7 +156,7 @@ async def test_goal_outcome_round_trips_through_the_sync_fallback(saver_kind) ->
     assert "goal" not in cleared.checkpoint["channel_values"]
     assert replaced.checkpoint["channel_values"]["goal"]["objective"] == "Next goal"
     assert "goal_outcome" not in replaced.checkpoint["channel_values"]
-    # PostgresSaver drops metadata["writes"] on put; the others store it.
+    # PostgresSaver 滴出元数据 ["写"]被放。被其他人储存。
     if saver_kind != "postgres":
         assert cleared.metadata["writes"] == put_writes[2]
         assert replaced.metadata["writes"] == put_writes[3]

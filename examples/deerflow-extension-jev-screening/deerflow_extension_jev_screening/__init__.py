@@ -17,8 +17,8 @@ class _Contributor:
         self._options = options
 
     def contribute_middlewares(self, app_store: ExtensionData, ctx: AgentBuildContext) -> Sequence[MiddlewarePlacement]:
-        # TOOL_VISIBLE is outer of the host's truncation, sanitization, PII
-        # redaction and error wrapping: the excerpt is what the model sees.
+        # TOOL_VISIBLE 是宿主的截取外出，消毒，
+        # PII 被删减和错误包:节选是模型所看到的。
         return (MiddlewarePlacement(ScreeningMiddleware(self._options), Placement.TOOL_VISIBLE, AgentScope.BOTH),)
 
 

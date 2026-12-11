@@ -64,8 +64,8 @@ async def test_interrupt_then_resume_discards_old_thread_delivery(monkeypatch):
             return result
         return original(callback, *args)
 
-    # Pause a real stream action after the worker's cancellation check but
-    # before Textual executes its callback on the UI thread.
+    # 在工人取消检查后暂停真正的流动作， 但在
+    # Textual执行它召回 UI 会话之前。
     monkeypatch.setattr(app, "call_from_thread", paused_delivery)
     async with app.run_test() as pilot:
         try:
@@ -114,7 +114,7 @@ async def test_active_run_rejects_thread_switch_commands(command):
             assert client.calls == [("original question", "thread-a")]
             assert [row.text for row in app.state.rows if row.kind == "assistant"] == ["before after"]
 
-            # The same command must remain available once the run has ended.
+            # 运行结束后，必须保留同样的命令。
             app.query_one("#composer").value = command
             await pilot.press("enter")
             await pilot.pause()
@@ -135,7 +135,7 @@ async def test_picker_callback_rechecks_run_state_before_switching():
         app._open_thread_switcher()
         await pilot.pause()
         assert isinstance(app.screen, SelectScreen)
-        # A pending picker may have been opened before RunStarted reaches the UI.
+        # 等待采取器可能在 RunStarted 到达 UI 之前已经打开。
         app._on_action(RunStarted())
         await pilot.press("enter")
         await pilot.pause()

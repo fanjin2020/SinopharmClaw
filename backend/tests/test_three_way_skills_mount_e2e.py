@@ -95,7 +95,7 @@ def aio_mod():
 
 
 class TestThreeWayMountEndToEnd:
-    # ── LocalSandboxProvider: mount structure ──────────────────────────
+    # ── LocalSandboxProvider: 挂载结构。
 
     def test_local_public_skill_mounted(self, skills_fs):
         cfg = _build_config(skills_fs["root"])
@@ -178,7 +178,7 @@ class TestThreeWayMountEndToEnd:
             idx = _local_mounts(provider, "thread-1", user_id="ghost")
         assert "/mnt/skills/legacy" in idx
 
-    # ── LocalSandboxProvider: read_file on container paths ─────────────
+    # ── LocalSandboxProvider: read_file 容器路径上 QQ
 
     def test_local_read_file_resolves_public_and_custom(self, skills_fs):
         cfg = _build_config(skills_fs["root"])
@@ -270,7 +270,7 @@ class TestThreeWayMountEndToEnd:
                 reset_current_user(token)
                 reset_user_skill_storage()
 
-    # ── Full pipeline: registry → container path → sandbox read ────────
+    # ── 完整流程经过注册表、容器路径和沙箱读取 ──
 
     def test_registry_to_sandbox_full_pipeline(self, skills_fs):
         """Model's exact path: storage category → get_container_file_path → sandbox.read_file."""
@@ -286,7 +286,7 @@ class TestThreeWayMountEndToEnd:
         sandbox_user = provider.get(sid_user)
         sandbox_noob = provider.get(sid_noob)
 
-        # user-1 storage: sees public + custom, no legacy
+        # 用户-1 存储: 查看公共 + 自定义， 没有遗留
         with patch("deerflow.config.paths.get_paths", return_value=paths):
             storage = UserScopedSkillStorage(user_id="user-1", host_path=str(skills_fs["root"]))
             skills = list(storage._iter_skill_files())
@@ -310,7 +310,7 @@ class TestThreeWayMountEndToEnd:
         assert cp == "/mnt/skills/custom/usr-skill/SKILL.md"
         assert "usr-skill" in sandbox_user.read_file(cp)
 
-        # noob storage: sees public + legacy (no per-user custom)
+        # noob 存储: 查看 public + 遗留( 不按用户定制)
         with patch("deerflow.config.paths.get_paths", return_value=paths):
             storage = UserScopedSkillStorage(user_id="noob", host_path=str(skills_fs["root"]))
             skills = list(storage._iter_skill_files())
@@ -403,7 +403,7 @@ class TestThreeWayMountEndToEnd:
                 "deerflow.config.extensions_config.get_extensions_config",
                 return_value=extensions,
             ),
-            # The provider enforces a thread view only while host bash is off.
+            # 提供方只执行一个会话视图，而主机狂欢则关闭。
             patch(_LOCAL_HOST_BASH_ALLOWED, return_value=False),
         ):
             storage = UserScopedSkillStorage(
@@ -479,7 +479,7 @@ class TestThreeWayMountEndToEnd:
                 "deerflow.config.extensions_config.get_extensions_config",
                 return_value=extensions,
             ),
-            # The provider enforces a thread view only while host bash is off.
+            # 提供方只执行一个会话视图，而主机狂欢则关闭。
             patch(_LOCAL_HOST_BASH_ALLOWED, return_value=False),
         ):
             storage = UserScopedSkillStorage(
@@ -574,8 +574,8 @@ class TestThreeWayMountEndToEnd:
             assert all(readable(unrestricted, name) for name in ("allowed-skill", "excluded-skill", "added-skill"))
             assert "/mnt/skills" not in {mapping.container_path for mapping in unrestricted.path_mappings}
 
-            # The view was left in place, so the allowlist is enforced again
-            # as soon as host bash is turned back off.
+            # 原景被保留，所以一旦主机bash
+            # 被关闭，许可列表就再次被执行。
             restricted_again = run({"allowed-skill"}, host_bash=False)
             assert [readable(restricted_again, name) for name in ("allowed-skill", "excluded-skill", "added-skill")] == [True, False, False]
 
@@ -629,7 +629,7 @@ class TestThreeWayMountEndToEnd:
         idx = {m[1]: m for m in mounts}
         assert "/mnt/skills/legacy" in idx
 
-    # ── AIO → Docker --mount translation ───────────────────────────────
+    # ── AIO 到 Docker --mount 的参数转换 ──
 
     def test_aio_extra_mounts_translate_to_docker_bind_mounts(self, skills_fs, aio_mod, monkeypatch):
         """extra_mounts → _format_container_mount → correct Docker --mount args."""
@@ -646,7 +646,7 @@ class TestThreeWayMountEndToEnd:
                 user_id="noob",
             )
 
-        # extra includes thread mounts + skills mounts
+        # 额外包括会话挂载+技能挂载
         docker_args: list[str] = []
         mount_entries: dict[str, str] = {}
         for host, container, ro in extra:
@@ -656,7 +656,7 @@ class TestThreeWayMountEndToEnd:
                 mount_entries[container] = args[1]
 
         assert "--mount" in docker_args
-        # Skills mounts must be present
+        # 技能挂载必须存在
         assert "/mnt/skills/public" in mount_entries
         assert "dst=/mnt/skills/public" in mount_entries["/mnt/skills/public"]
         assert "readonly" in mount_entries["/mnt/skills/public"]
@@ -669,11 +669,11 @@ class TestThreeWayMountEndToEnd:
         assert "dst=/mnt/skills/integrations" in mount_entries["/mnt/skills/integrations"]
         assert "users/noob/skills_view/integrations" in posix_path(mount_entries["/mnt/skills/integrations"])
 
-        # noob has no per-user custom → legacy is mounted
+        # 诺布没有用户习惯 —— 遗产被挂载
         assert "/mnt/skills/legacy" in mount_entries
         assert "dst=/mnt/skills/legacy" in mount_entries["/mnt/skills/legacy"]
 
-    # ── Path alignment ──────────────────────────────────────────────────
+    # 路径对齐 QQ
 
     def test_skill_container_paths_match_expected_mounts(self, skills_fs):
         cr = "/mnt/skills"

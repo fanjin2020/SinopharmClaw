@@ -132,7 +132,7 @@ async function waitForServer(baseUrl, child) {
       const response = await fetch(baseUrl, { redirect: "manual" });
       if (response.status < 500) return;
     } catch {
-      // The server is still starting.
+      // 服务器仍在启动。
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

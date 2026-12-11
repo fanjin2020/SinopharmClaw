@@ -66,8 +66,8 @@ describe("classifyProbe", () => {
   });
 
   it("returns transient for a 2xx response whose body failed to parse", () => {
-    // Defensive: a 200 with malformed JSON / schema mismatch should not be
-    // treated as 'ok' because the caller has no user to apply.
+    // 防御:一个200个有畸形 JSON /schema matchage
+    // 的200个，不应作为"ok"处理，因为呼叫者没有用户可以申请。
     expect(classifyProbe(makeResponse(200), false, null)).toEqual({
       kind: "transient",
     });
@@ -101,7 +101,7 @@ describe("decideProbeAction", () => {
       type: "apply-user",
       user: fakeUser,
     });
-    // Even if we'd accumulated some 401s, a 200 wins immediately.
+    // 即使我们累积了401分， 200分也马上赢
     expect(decideProbeAction(2, { kind: "ok", user: fakeUser })).toEqual({
       type: "apply-user",
       user: fakeUser,
@@ -141,13 +141,13 @@ describe("decideProbeAction", () => {
   });
 
   it("decrements (not resets) the auth-failure streak on a transient outcome", () => {
-    // Was 2 → 1, so a flapping gateway (401↔5xx) still converges on the
-    // threshold instead of indefinitely masking session expiry.
+    // 拍打出2~1分，所以打出一拍网关分(401~5xx)
+    // )仍然会合到门槛上，而不是无限期地遮住会话的到期。
     expect(decideProbeAction(2, { kind: "transient" })).toEqual({
       type: "noop",
       nextFailureCount: 1,
     });
-    // Floored at 0; never goes negative.
+    // 零点下地，永远不要阴性
     expect(decideProbeAction(0, { kind: "transient" })).toEqual({
       type: "noop",
       nextFailureCount: 0,
@@ -159,24 +159,24 @@ describe("decideProbeAction", () => {
   });
 
   it("convergence: alternating 401/transient still triggers session-expired", () => {
-    // Simulate the exact scenario from #3493 CR: flapping gateway alternates
-    // 401 (session gone) and 503 (overloaded). With decrement-by-1, the
-    // counter still nets +1 per 401/transient pair and reaches threshold.
+    // 模拟确切的情景 #3493 CR: 掌声网关备用
+    // 401(会议结束)和503(超载),随着减速一
+    // 分，计数器静网+1分/401/瞬间对并达到阈值。
     let count = 0;
     const seq: Array<"unauthorized" | "transient"> = [
-      "unauthorized", // count -> 1
-      "transient", // count -> 0
-      "unauthorized", // count -> 1
-      "unauthorized", // count -> 2
-      "transient", // count -> 1
-      "unauthorized", // count -> 2
+      "unauthorized", // 计数 - > 1
+      "transient", // 数 - > 0
+      "unauthorized", // 计数 - > 1
+      "unauthorized", // 计数 - > 2
+      "transient", // 计数 - > 1
+      "unauthorized", // 计数 - > 2
     ];
     for (const kind of seq) {
       const action = decideProbeAction(count, { kind });
       expect(action.type).toBe("noop");
       if (action.type === "noop") count = action.nextFailureCount;
     }
-    // Next 401 should trip the wire (2 -> 3 == threshold).
+    // 下一次 401 把计数从 2 提高到 3，达到触发阈值。
     expect(decideProbeAction(count, { kind: "unauthorized" })).toEqual({
       type: "delegate-refresh",
       reason: "session-expired",

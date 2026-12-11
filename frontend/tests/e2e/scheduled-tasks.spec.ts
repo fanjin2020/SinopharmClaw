@@ -10,8 +10,8 @@ import { expectNoRawIdentifiers } from "./utils/readable";
 import { liveMinuteTake } from "./utils/scheduled-fixtures";
 
 test.describe.configure({ mode: "serial" });
-// The live takes were recorded in Asia/Shanghai, and interval tasks read in
-// the viewer's zone; pin it so CI (UTC) renders the recorded times.
+// 现场拍摄记录在亚洲/上海，在收视区读取间隔
+// 任务。将记录的时间定在 CI UTC 后。
 test.use({ timezoneId: "Asia/Shanghai" });
 
 function task(overrides: Partial<MockScheduledTask> = {}): MockScheduledTask {
@@ -36,8 +36,8 @@ function task(overrides: Partial<MockScheduledTask> = {}): MockScheduledTask {
   };
 }
 
-// Recorded live (fixtures/scheduled/live-minute.json): the per-minute
-// checklist task the agent paused after run 2 found the list done.
+// 录音直播(fixtures/cheduled/ live-minute.json:
+// 每分钟的核对表任务智能体在跑后2被暂停，发现名单已完成。
 const live = liveMinuteTake();
 const liveTask = live.task;
 const liveRuns = live.runs;
@@ -244,7 +244,7 @@ for (const via of ["New task", "Duplicate"] as const) {
     await dialog.getByLabel("Instructions").fill("Summarize thread");
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    // A fresh-thread task has no chat, so the chat filter is dropped.
+    // 新鲜的行走任务没有聊天，所以聊天过滤器被丢弃。
     await expect(page).toHaveURL(/task_id=task-created/);
     await expect(page).not.toHaveURL(/thread_id=/);
     await expect(page.getByTestId("scheduled-task-link-missing")).toHaveCount(
@@ -344,7 +344,7 @@ for (const lang of ["en", "zh"] as const) {
     page,
   }) => {
     const copy = PAUSED_BY_AGENT[lang];
-    // The afternoon of the recording (16:48 Asia/Shanghai is 08:48 UTC).
+    // 收录的下午 (16:48 Asia/上海:08:48 UTC.
     await page.clock.setFixedTime(new Date("2026-10-06T09:00:00Z"));
     if (lang === "zh") await useChinese(page);
     await openPage(page, {
@@ -368,7 +368,7 @@ for (const lang of ["en", "zh"] as const) {
     await expect(
       detail(page).getByTestId("scheduled-task-origin-link"),
     ).toHaveAttribute("href", `/workspace/chats/${live.chatThread.thread_id}`);
-    // Run 1's reply led in with "…未完成：" and a list: the row reads the items.
+    // 跑 1 的回执以". . . ."和列表:行读取项目。
     await expect(page.getByTestId("scheduled-run-row").last()).toContainText(
       "清单中还有 2 项未完成：Publish the Docker image — 负责人：Sam Okafor；Post the release notes — 负责人：Nora Lind",
     );
@@ -385,8 +385,8 @@ test("auto-pause notice gives the reason and three ways forward (zh, live varian
   page,
 }) => {
   await useChinese(page);
-  // The live task with a goal whose runs all missed it: a constructed
-  // variant, since the live take reached its stop condition instead.
+  // 以目标为目的的活命，它都错过了:一个被
+  // 构建的变体，因为活命到达了它的停止状态。
   const autoPaused: MockScheduledTask = {
     ...liveTask,
     goal_objective: "列出所有未完成的条目及其负责人",
@@ -483,7 +483,7 @@ test("Resume of an exhausted task opens the renew dialog and sends the new cap",
       }),
     ],
   });
-  // A plain resume (no renewal body) is refused like the backend does.
+  // 平面复发( 没有更新机构) 被拒绝， 如后端。
   await page.route("**/api/scheduled-tasks/limited/resume", (route) => {
     if (route.request().postData()) {
       return route.fallback();
@@ -509,7 +509,7 @@ test("Resume of an exhausted task opens the renew dialog and sends the new cap",
   expect(resumes.at(-1)).toEqual({ max_runs: 70 });
   await expect(page.getByText(/^Resumed/)).toBeVisible();
 
-  // Pause again, then remove the cap instead of raising it.
+  // 暂停，然后取出盖子而不是升起。
   await detail(page).getByRole("button", { name: "Pause" }).click();
   await detail(page).getByRole("button", { name: "Resume" }).click();
   const again = page.getByRole("dialog", { name: "Extend the safety cap" });
@@ -531,8 +531,8 @@ test("raising the run limit leaves an untouched end time out of the renewal", as
         status: "paused",
         max_runs: 5,
         automatic_runs_used: 5,
-        // The second 01:30 of a New York fall-back, with seconds: the
-        // minute-precision field shows 01:30, which alone reads as 05:30Z.
+        // 纽约倒计时第二场01:30,有秒:分分精
+        // 度场显示为01:30,单读为05:30Z.
         timezone: "America/New_York",
         end_at: "2030-11-03T06:30:45+00:00",
       }),
@@ -731,7 +731,7 @@ test("Duplicate prefills the dialog, including goal and caps, without creating",
   await expect(
     dialog.getByRole("spinbutton", { name: "Safety cap: number of runs" }),
   ).toHaveValue("30");
-  // The source's end time has passed, so it is dropped with a hint.
+  // 源的结束时间已经过去，所以被以暗示的方式删除。
   await expect(dialog.getByLabel(/Safety cap: end by/)).toHaveValue("");
   await expect(dialog).toContainText(
     "The original end time has passed; set a new one.",
@@ -805,8 +805,8 @@ test("a stored DST gap shows the scheduled instant and a title edit preserves it
       }),
     ],
   });
-  // The server-provided next_run_at line was already correct on main.
-  // Check the schedule description itself, not any matching date in the panel.
+  // 服务器提供的 next_run_at 线路在主线上已经正确。
+  // 请检查调度描述本身， 而不是面板中的任何匹配日期。
   await expect(
     detail(page).getByText("Once, Sep 6 01:00 (America/Santiago)", {
       exact: true,

@@ -8,31 +8,31 @@ from __future__ import annotations
 
 from pathlib import PurePath, PurePosixPath
 
-#: Filler bytes an executable magic may hide behind: ASCII whitespace (space,
-#: tab, LF, CR, vertical tab, form feed) and NUL padding.
+#:填充符字节一个可执行的魔法可能隐藏在后面: ASCII 白相间(空间,
+#:table, LF, CR,垂直分出，形式活化)和 NUL 活化。
 _EXEC_SNIFF_FILLER = b" \t\n\r\x0b\x0c\x00"
-#: The UTF-8 BOM is filler only as a whole sequence: its last byte ``\xbf``
-#: also opens the Mach-O fat64 little-endian magic, so it cannot be stripped
+#: UTF -8 BOM 充值器只是整个序列: 它的上个字节
+#``\xbf``:也打开了Mach-O fat64 小后端魔法，所以不能剥去。
 #: byte-wise.
 _UTF8_BOM = b"\xef\xbb\xbf"
-#: Exclusive bound on the leading-filler run: at most ``_EXEC_SNIFF_LIMIT - 1``
-#: (63) filler bytes are skipped; a run of 64 or more reports no magic.
+#: 排行榜上排行榜上排行榜: 最多 ``_EXEC_SNIFF_LIMIT - 1``:
+#(63) 填入字节被跳出。 64个或更多个报告没有魔法。
 _EXEC_SNIFF_LIMIT = 64
 
 CODE_SUFFIXES = frozenset({".bash", ".bat", ".cjs", ".cmd", ".hta", ".js", ".jse", ".mjs", ".php", ".pl", ".ps1", ".psm1", ".py", ".rb", ".sct", ".sh", ".ts", ".vbe", ".vbs", ".wsf", ".zsh"})
-# Full magics per variant — a shorter shared prefix would also match
-# non-executable data files.
+# 每个变体的全能魔法——一个更短的共
+# 享前缀也会匹配不可执行的数据文件。
 _EXECUTABLE_MAGIC_PREFIXES = (
     b"\x7fELF",  # ELF
     b"MZ",  # PE/DOS
-    b"\xfe\xed\xfa\xce",  # Mach-O 32-bit big-endian
-    b"\xfe\xed\xfa\xcf",  # Mach-O 64-bit big-endian
-    b"\xce\xfa\xed\xfe",  # Mach-O 32-bit little-endian
-    b"\xcf\xfa\xed\xfe",  # Mach-O 64-bit little-endian
-    b"\xca\xfe\xba\xbe",  # Mach-O fat binary big-endian
-    b"\xbe\xba\xfe\xca",  # Mach-O fat binary little-endian
-    b"\xca\xfe\xba\xbf",  # Mach-O fat64 binary big-endian
-    b"\xbf\xba\xfe\xca",  # Mach-O fat64 binary little-endian
+    b"\xfe\xed\xfa\xce",  # 马克-O 32 位大后方
+    b"\xfe\xed\xfa\xcf",  # 马克-O 64位大调
+    b"\xce\xfa\xed\xfe",  # 3 二位小调奏鸣曲
+    b"\xcf\xfa\xed\xfe",  # 马克-O 64 位小后端
+    b"\xca\xfe\xba\xbe",  # 肥胖的二进制大调
+    b"\xbe\xba\xfe\xca",  # 马克 -O胖二进制小仙人
+    b"\xca\xfe\xba\xbf",  # 马克-O Fat64 二进制大调
+    b"\xbf\xba\xfe\xca",  # 肥胖的一等二等元
 )
 
 
@@ -56,9 +56,9 @@ def is_code_file(path: str | PurePath, head: bytes) -> bool:
     return is_code_path(path) or (not _posix(path).suffix and head.startswith(b"#!"))
 
 
-#: Bytes callers should hand over so a capped filler run plus the longest
-#: magic always fits the sniff window.
-# At most 63 filler bytes are tolerated, so one 4-byte magic fits in 67 bytes.
+#:字节呼叫者应该交出这样一个被封顶的填充
+#器跑出并加上最长的:魔法总是适合嗅取窗口。
+# 最多63个填字节被容忍，所以一个4个字节的魔法在67个字节中相合。
 EXEC_SNIFF_BYTES = (_EXEC_SNIFF_LIMIT - 1) + max(len(magic) for magic in _EXECUTABLE_MAGIC_PREFIXES)
 
 

@@ -26,12 +26,12 @@ SNAPSHOT_SYSTEM_NOTE = (
     "The snapshot does not receive later parent messages."
 )
 
-# Keep media as input blocks so vision/audio-capable child models can still use
-# the retained conversation. Provider reasoning/signature and tool-use blocks
-# are deliberately excluded; tool calls are rendered separately as inert text.
-# A tuple, not a frozenset: block types are probed by equality because
-# `type: []` / `type: {}` are legal JSON from a provider, and hashing an
-# unhashable value would raise TypeError instead of skipping the block.
+# 将媒体作为输入块，这样视觉/音频能力的儿童模型
+# 仍可使用保留的对话。 提供方推理/签名和工具使用
+# 块被故意排除。 工具调用作为惰性文字单独提供。
+# 平分的区块类型是被平等调查的因为 `type: []` /
+# `type: {}` 合法 JSON 调自 a 提供方并挥霍一个
+# 不可挥霍的价值将提高 TypeError 而不是跳过这个街区。
 _MEDIA_BLOCK_TYPES = ("image", "image_url", "audio", "input_audio", "video", "file", "document")
 
 
@@ -82,8 +82,8 @@ def _neutralize_document_text(document: dict[str, Any]) -> dict[str, Any]:
 
 def _is_conversation_message(message: Any) -> bool:
     if isinstance(message, HumanMessage):
-        # Hidden clarification responses are user input; memory/todo reminders
-        # and other framework-injected HumanMessages are not.
+        # 隐藏的澄清回复是用户输入。内存/待办提醒和其他
+        # 被注入的框架 HumanMessages 不是。
         return is_genuine_user_message(message)
     return isinstance(message, (AIMessage, ToolMessage)) and not message.additional_kwargs.get("hide_from_ui")
 
@@ -116,16 +116,16 @@ class ParentContextSnapshot:
             add_text(f"Historical conversation summary:\n{summary}")
         messages = convert_to_messages(state.get("messages") or [])
         retained_positions = {index for index, message in enumerate(messages) if _is_conversation_message(message)}
-        # Providers may reuse call ids across turns. Match each result to the
-        # preceding call, including hidden frames so their results cannot be
-        # reassigned to a visible call. Only retained pairs count as completed.
+        # 提供方可能重复使用调用 ids 横转。 每个结果
+        # 都与前一个调用匹配， 包括隐藏的帧， 使其结果不
+        # 能重新分配给可见调用。 只有保留的对数为已完成。
         call_positions: dict[str, int | None] = {}
         completed_calls: set[tuple[int, str]] = set()
         for index, message in enumerate(messages):
             if isinstance(message, AIMessage):
-                # A result cannot identify one of several calls with the same
-                # id in this message. Claim the id without completing any call,
-                # so it cannot fall back to an earlier occurrence either.
+                # 结果是无法识别此信件中带有相同标识的多
+                # 个电话中的一个。 声称该标识不完成任
+                # 何呼叫， 因此它也不能回到先前的发生。
                 call_positions.update((call_id, index if count == 1 else None) for call_id, count in Counter(call["id"] for call in message.tool_calls).items())
             elif isinstance(message, ToolMessage):
                 call_index = call_positions.pop(message.tool_call_id, None)
@@ -147,19 +147,19 @@ class ParentContextSnapshot:
                     try:
                         json.dumps(media, ensure_ascii=False)
                     except (TypeError, ValueError):
-                        # Do not guess a provider encoding for opaque payloads.
-                        # Omit this block without discarding the conversation.
+                        # 不要猜测一个提供方不透明有效载荷的编码。
+                        # 放弃这个街区，不要放弃对话。
                         history.append({"type": "text", "text": "[Historical media omitted: content could not be serialized. Do not assume its contents.]"})
                     else:
                         history.append(_neutralize_document_text(media) if media["type"] == "document" else media)
                 elif isinstance(block, dict) and not isinstance(block.get("type"), str):
-                    # A non-string type is a malformed block, not one of the
-                    # deliberate exclusions above, so say why it vanished
-                    # instead of degrading the child's history silently.
+                    # 非弦乐类型是一个畸形的块，不是上面
+                    # 故意排除的一面，所以说它为什么消失
+                    # 了，而不是默默地贬低了孩子的历史。
                     logger.warning("skipping content block with non-string type %r", block.get("type"))
             if isinstance(message, AIMessage):
-                # Every tool needs a retained result, including ordinary calls
-                # executing alongside the current delegation.
+                # 每个工具都需要保留结果，包括与
+                # 当前代表团一起执行的普通电话。
                 calls = [call for call in message.tool_calls if (index, call["id"]) in completed_calls]
                 if calls:
                     history.append({"type": "text", "text": neutralize_untrusted_tags("Historical tool calls (not executed by you): " + json.dumps(calls, ensure_ascii=False))})

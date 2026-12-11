@@ -164,7 +164,7 @@ class _SaverAccessor:
 
 
 # ---------------------------------------------------------------------------
-# Normalized storage stats (same shape as bench_channels._normalized_storage_stats)
+# 已正常化存储统计(形状与 bench_channels 相同). _已正常化_存储_stats)
 # ---------------------------------------------------------------------------
 
 _SQLITE_TABLES = (
@@ -369,7 +369,7 @@ def _report(name: str, data: dict[str, Any], backend: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Shared writers
+# 共享作者
 # ---------------------------------------------------------------------------
 
 
@@ -429,11 +429,11 @@ async def test_growth_baseline_full_vs_delta(saver_env: _SaverEnv) -> None:
         rows = [sample["checkpoint_rows"] for sample in series]
         assert rows == sorted(rows), f"{schema_name} checkpoint rows must be non-decreasing: {rows}"
 
-    # storage-shape contract: delta mode carries per-step payloads in the
-    # writes table (snapshotted only every snapshot_frequency), while full
-    # mode re-snapshots everything into the checkpoints payload. Absolute
-    # byte comparisons are cadence- and backend-dependent — the report above
-    # is what feeds the retention design, these assertions pin the shape.
+    # 存储形状合同:三角洲模式在写表(每
+    # snapshot_frequency 被弹出)中携带了每步有效
+    # 载荷，而全模式将所有东西重新弹出检查点请求数据。
+    # 绝对字节的比较是可达的，也是后端的依赖的——上面
+    # 的报告是支撑保留设计的方法，这些断言将形状钉住。
     assert measurements["delta"][-1]["write_rows"] > 0, "delta mode must land per-step payloads in writes"
     _report("growth_baseline", measurements, saver_env.kind)
 
@@ -516,24 +516,24 @@ async def test_leaf_duration_checkpoint_deletion_is_safe(saver_env: _SaverEnv) -
     duration_id = head.checkpoint["id"]
     assert duration_id not in checkpoint_ids
     stats_after_append = await _stats(saver_env, thread_id)
-    # the real clone materializes the parent payload; version-deduped storage
-    # must not grow blob rows when it lands (sqlite has no blob table: 0 == 0)
+    # 真正的克隆实现父请求数据。 版本- deduped starch 一定不能在它
+    # 降落时长出 blob 排( sqlite 没有 blob 表: 0 == 0)
     assert stats_after_append["blob_rows"] == stats_before["blob_rows"]
 
-    # a trailing metadata-only leaf can be dropped (a cleanup that prunes
-    # trailing duration checkpoints) without affecting the run's lineage
+    # 仅可丢出后端元数据叶子( 清理后端持
+    # 续时间检查点 ), 不影响后端的行距。
     await _delete_checkpoint(saver_env, thread_id, duration_id)
 
-    # the run's final checkpoint still resolves its lineage and stays
-    # explicitly addressable
+    # 跑的决赛检查点仍然解决了它
+    # 的分界线，并保持明确的可地址
     base = await _walk(saver_env, _config_thread(thread_id, checkpoint_ids[-1]), "turn-2")
     assert base is not None
     resumed = await saver_env.saver.aget_tuple(_config_thread(thread_id, checkpoint_ids[-1]))
     assert resumed is not None
-    # protected set item 5: the next turn resolves the head without an id
+    # 保护的集项目 5: 下一个回合解决头部时没有编号
     default_head = await saver_env.saver.aget_tuple(_config(thread_id))
     assert default_head.checkpoint["id"] == checkpoint_ids[-1]
-    # shared-version safety: every blob backing the surviving parent survives
+    # 共享版本安全:每个支持幸存父母的blob存活
     stats_after_delete = await _stats(saver_env, thread_id)
     assert stats_after_delete["blob_rows"] == stats_after_append["blob_rows"]
     assert stats_after_delete["checkpoint_rows"] == stats_before["checkpoint_rows"]
@@ -556,23 +556,23 @@ async def test_leaf_sibling_branch_deletion_is_safe(saver_env: _SaverEnv) -> Non
     thread_id, checkpoint_ids, message_ids = await _write_turns(saver_env, FullState, steps=4)
     original_head_id = checkpoint_ids[-1]
 
-    # fork a real branch from turn 1 via the production path (resume + write)
+    # 从一号转弯通过生产路径叉出一个真正的分支( 重置 + 写入)
     graph = _build_graph(FullState, saver_env.saver)
     fork_config = _config_thread(thread_id, checkpoint_ids[1])
     fork_message = HumanMessage(content="fork turn: " + "z" * 256, id="fork-turn")
     await graph.ainvoke({"messages": [fork_message]}, fork_config)
-    # the fork leaf is the newest checkpoint on the thread; querying with the
-    # fork config would return the *source* checkpoint instead
+    # 叉子叶是会话上最新的检查点。用叉子配置的查
+    # 询会返回 * source * 检查点代替
     fork_state = await graph.aget_state(_config(thread_id))
     fork_checkpoint_id = fork_state.config["configurable"]["checkpoint_id"]
     assert fork_checkpoint_id not in (original_head_id, checkpoint_ids[1])
 
     await _delete_checkpoint(saver_env, thread_id, fork_checkpoint_id)
 
-    # the main line is untouched: the lineage walk still resolves (the forked
-    # checkpoint was a leaf), and protected set item 5 holds — default head
-    # resolution stays addressable, landing on the deleted leaf's surviving
-    # parent rather than the deleted id
+    # 主线未被触及:分出行走仍然会解决(被
+    # 分出检查点是一叶),被保护的集项5持有
+    # ——默认头分辨率可以地址，降落在被删
+    # 除的叶子幸存的母上而不是被删除的ID上
     base = await _walk(saver_env, _config_thread(thread_id, original_head_id), message_ids[0])
     assert base is not None
     default_head = await saver_env.saver.aget_tuple(_config(thread_id))

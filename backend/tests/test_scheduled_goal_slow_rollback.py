@@ -147,9 +147,9 @@ async def test_slow_late_rollback_renews_slot_and_cannot_erase_peer_turn(databas
             await entered.wait()
             initial_deadline = datetime.fromisoformat(record.lease_expires_at)
             pending_during_rollback = record.scheduled_goal_cleanup_pending
-            # Events place the operation at the rollback boundary. Time is used
-            # only to pass its original lease deadline; assertions concern the
-            # durable ownership/admission state, never a timing performance SLA.
+            # 事件将操作置于倒转边界上。 时间只用于通
+            # 过最初的租赁期限。 断言涉及永久所有权
+            # /接纳状态， 绝不是时间性表现 SLA。
             await asyncio.sleep(max(0, (initial_deadline - datetime.now(UTC)).total_seconds()) + 0.3)
             row = await store.get(record.run_id, user_id="alice")
             recovered = await peer.reconcile_orphaned_inflight_runs(error="Peer recovery during a live rollback")
@@ -213,10 +213,10 @@ async def test_terminal_commit_heartbeat_distinguishes_owner_outcome_from_takeov
     if writer == "owner":
         await manager.set_status_if_not_cancelled(record.run_id, RunStatus(status), error=error, goal_verdict=verdict)
     else:
-        # Identical fields and preserved owner still cannot prove attribution.
+        # 同一田地和保留地主仍然无法证明归属。
         assert (await store.finalize_if_not_cancelled(record.run_id, status=status, error=error, goal_verdict=verdict)).finalized
-    # The durable terminal write has completed while the worker is still
-    # receiving its acknowledgement; the local finalization barrier is held.
+    # 持久终端写作已经完成，而工人仍在
+    # 接受其确认。当地定稿障碍被设置。
     await manager._renew_leases()
     assert record.ownership_lost is (writer == "peer")
 

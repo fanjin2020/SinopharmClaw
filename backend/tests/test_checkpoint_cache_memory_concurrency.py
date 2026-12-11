@@ -70,7 +70,7 @@ def test_lookup_survives_concurrent_removal(mutation):
         def __exit__(self, exc_type, exc_value, traceback):
             self._lock.release()
 
-    # Pause at the actual lookup -> LRU promotion window, not before get_many.
+    # 暂停实际的取景 - > LRU 晋级窗口，而不是在 get_many 之前。
     cache._data = PausedLookup(cache._data)
     cache._lock = ObservedLock()
 
@@ -92,9 +92,9 @@ def test_lookup_survives_concurrent_removal(mutation):
             assert looked_up.wait(5)
             writer = pool.submit(remove)
             assert writer_started.wait(5)
-            # A serialized writer reports that it is waiting on the reader's
-            # lock. On unfixed main it instead removes the key and reports that,
-            # deterministically reproducing the get -> move_to_end race.
+            # 一位连载作家报告说，它正在等待读者的锁上，在
+            # 未固定的主机上，它取出关键，并报告说，确定性地
+            # 复制“取-” move_to_end 种族。
             assert coordination.get(timeout=5) == "writer_waiting"
         finally:
             release_reader.set()

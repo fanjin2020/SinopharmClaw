@@ -44,7 +44,7 @@ export function I18nProvider({
     document.documentElement.lang = locale;
   }, [locale]);
 
-  // The account's notification language follows the UI language.
+  // 账户的通知语言遵循 UI 语言。
   useSyncLocalePreference(locale);
 
   return (

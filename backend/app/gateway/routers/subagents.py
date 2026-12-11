@@ -205,7 +205,7 @@ async def update_managed_subagent(name: str, request: Request, body: ManagedSuba
         raise HTTPException(status_code=404, detail=f"Managed subagent '{name}' not found")
     changes = body.model_dump(exclude_unset=True)
     updated = existing.model_copy(update=changes)
-    # model_copy does not re-run validation, so round-trip through the model.
+    # model_copy 不重新运行验证，因此通过模型进行回转。
     try:
         updated = ManagedSubagentDefinition.model_validate(updated.model_dump())
     except ValidationError as exc:
@@ -214,9 +214,9 @@ async def update_managed_subagent(name: str, request: Request, body: ManagedSuba
     try:
         await run_drained_write("Update managed subagent", store.update, (FileNotFoundError,), updated)
     except FileNotFoundError:
-        # The definition may be deleted by another administrator after the
-        # read above. Preserve the endpoint's not-found contract instead of
-        # leaking that race as a 500.
+        # 定义在读取以上内容后，可能由另一个管
+        # 理员删除。 保留终点未找到的合同，
+        # 而不是以500分的成绩泄露出该种族。
         raise HTTPException(status_code=404, detail=f"Managed subagent '{name}' not found")
     conflict = updated.name in BUILTIN_SUBAGENTS or updated.name in app_config.subagents.custom_agents
     return SubagentResponse(

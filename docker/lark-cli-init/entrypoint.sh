@@ -1,11 +1,11 @@
 #!/bin/sh
-# DeerFlow lark-cli init container entrypoint (Pattern A).
+# DeerFlow 拉克-克利内特集装箱入站(Pattern A.
 #
-# Copies the staged sandbox runtime layout into the shared emptyDir the
-# provisioner mounts into both this init container and the main sandbox
-# container, then exits. The sandbox container then finds the launcher at
-# ${LARK_CLI_RUNTIME_DEST}/bin/lark-cli — exactly where
-# lark_cli_env_overlay(sandbox_paths=True) points PATH.
+# 复制了舞台剧沙箱运行时排入共享的 emptyDir 供给者既会
+# 进入这个集装箱，又会进入主集装箱沙箱容器，然后退出。 沙箱容器
+# 在 ${LARK_CLI_RUNTIME_DEST}
+# /bin/lark-cli - 确切位置 lark_cli_env_overlay
+# (sandbox_paths=True)点 PATH.
 set -eu
 
 SRC="/opt/lark-cli"
@@ -17,7 +17,7 @@ if [ ! -x "${SRC}/bin/lark-cli" ]; then
 fi
 
 mkdir -p "${DEST}"
-# Copy contents (including the dotfile manifest) into the destination.
+# 复制内容(包括点文件清单)到目的地。
 cp -a "${SRC}/." "${DEST}/"
 
 echo "Provisioned lark-cli runtime into ${DEST}:"

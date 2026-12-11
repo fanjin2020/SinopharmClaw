@@ -125,7 +125,7 @@ class _ActivationStorageStub:
     def validate_skill_file_path(self, skill_file: Path) -> Path:
         resolved = skill_file.resolve()
         root = self._root.resolve()
-        resolved.relative_to(root)  # raises ValueError outside the root
+        resolved.relative_to(root)  # 根外起 ValueError
         return resolved
 
 
@@ -220,11 +220,11 @@ def test_enabled_skills_preserve_deferred_mcp_discovery_and_calling(tmp_path):
         config={"recursion_limit": 20},
     )
 
-    # The slash activation really ran: usage was recorded for the skill.
+    # 斜线活化真的运行: 用于技能。
     assert [usage.get("name") for usage in recorder.skill_usages if isinstance(usage, dict)] == ["example-safe-skill"]
     assert model.bound_tool_names[0] == ["tool_search"]
     assert "calc" in model.bound_tool_names[1]
-    # Still hidden because it was not promoted — not by any skill declaration.
+    # 仍然隐藏起来，因为它没有得到促进——而不是通过任何技能宣言。
     assert "other_lookup" not in model.bound_tool_names[1]
     assert _CALC_CALLS == ["2 + 2"]
     assert result["promoted"] == {

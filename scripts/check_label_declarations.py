@@ -36,9 +36,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 LABELS_FILE = REPO_ROOT / ".github" / "labels.yml"
 TRIAGE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "triage.yml"
 
-# Only workflow JavaScript is inspected; YAML and JavaScript comments are not
-# label sources. Regex literals must be tokens too, so their escaped slashes
-# cannot be mistaken for the start of a comment.
+# 检查的只有工作流程 JavaScript; YAML 和
+# JavaScript 评论不是标签来源。 Regex 字面语
+# 句也必须是符号，所以它们的逃出鞭打不能被误认为是开始评论的。
 SCRIPT = re.compile(r"^(?P<indent> *)script:\s*[|>][-+]?\s*(?:#.*)?$")
 JS_TOKEN = re.compile(
     r"(?P<comment>//[^\n]*|/\*.*?\*/)"
@@ -151,8 +151,8 @@ def literal_values(tokens: list[Token], bindings: dict[str, list[list[Token]]], 
         elif token.value == "." and index + 2 < len(tokens) and tokens[index + 1].value == "map" and tokens[index + 2].value == "(":
             end = group_end(tokens, index + 2)
             callback = tokens[index + 3 : end]
-            # AREA_RULES.map(([label]) => label) preserves the first literal
-            # in each row. Arbitrary transformations need a real JS evaluator.
+            # AREA_RULES.map(([label])QQ标签)
+            # 保留了每行的第一个字元。 任意变换需要真 JS 的评价者。
             shape = [item.value for item in callback]
             if len(shape) != 7 or shape[:2] != ["(", "["] or shape[3:6] != ["]", ")", "=>"] or shape[2] != shape[6]:
                 raise ValueError("Cannot extract labels from a computed map transformation")
@@ -244,8 +244,8 @@ def main() -> int:
     except (ValueError, SyntaxError) as error:
         sys.exit(f"Cannot extract labels from {TRIAGE_WORKFLOW}: {error}")
 
-    # Guard the guards: a change that makes either extraction match nothing would
-    # otherwise turn this check into a no-op that always passes.
+    # 守卫:改变任何一种提取匹配的任何一项，
+    # 否则会把这个支票变成一个总是通过。
     if len(declared) < 20:
         sys.exit(f"Only {len(declared)} labels parsed from {LABELS_FILE} -- the extraction is broken.")
     if not applied:

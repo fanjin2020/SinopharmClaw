@@ -226,7 +226,7 @@ class DatabaseConfig(BaseModel):
     def _reject_boolean_command_timeout(cls, value: object, info: ValidationInfo) -> object:
         return reject_boolean(value, info, kind="a number of seconds or null")
 
-    # -- Legacy key migration (not user-configured) --
+    # -- 遗留密钥迁移(不是用户配置) --
 
     @model_validator(mode="before")
     @classmethod
@@ -254,8 +254,8 @@ class DatabaseConfig(BaseModel):
         elif nested is None:
             data["checkpoint_delta"] = {"snapshot_frequency": legacy_value}
         else:
-            # Programmatically constructed CheckpointDeltaConfig instance: the
-            # explicit object wins over the legacy scalar.
+            # 程序构造 CheckpointDeltaConfig
+            # 实例:显性对象胜过遗留的斯卡尔。
             logger.warning(
                 "Ignoring deprecated database.checkpoint_delta_snapshot_frequency because database.checkpoint_delta is already set.",
             )
@@ -266,7 +266,7 @@ class DatabaseConfig(BaseModel):
         )
         return data
 
-    # -- Derived helpers (not user-configured) --
+    # -- 衍生辅助器(不是用户配置) -- --
 
     @property
     def _resolved_sqlite_dir(self) -> str:
@@ -280,7 +280,7 @@ class DatabaseConfig(BaseModel):
         """Unified SQLite file path shared by checkpointer and app."""
         return os.path.join(self._resolved_sqlite_dir, "deerflow.db")
 
-    # Backward-compatible aliases
+    # 后相容别名
     @property
     def checkpointer_sqlite_path(self) -> str:
         """SQLite file path for the LangGraph checkpointer (alias for sqlite_path)."""
@@ -301,7 +301,7 @@ class DatabaseConfig(BaseModel):
             if url.startswith("postgresql://"):
                 url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
             elif url.startswith("postgres://"):
-                # libpq's short alias: accepted by the psycopg checkpointer, but not a SQLAlchemy dialect.
+                # libpq的短别名:被"神通"检查点存储器所接受，但并非是"SQLAlchemy"方言。
                 url = url.replace("postgres://", "postgresql+asyncpg://", 1)
             return url
         raise ValueError(f"No SQLAlchemy URL for backend={self.backend!r}")
@@ -323,10 +323,10 @@ class DatabaseConfig(BaseModel):
         if self.backend == "postgres":
             url = self.postgres_url
             if self.postgres_schema:
-                # The synchronous agent stores use psycopg via SQLAlchemy,
-                # so they need the same search_path as the async ORM engine
-                # and LangGraph stores.  Keep the option merge in the shared
-                # PostgreSQL helper so existing libpq options are preserved.
+                # 同步智能体商店通过SQLAlchemy使用psycopg,
+                # 所以需要与Aync ORM 引擎和 LangGraph 商
+                # 店相同 search_path. 保留选项合并到共享
+                # PostgreSQL 帮助器中，从而保留了现有的libpq选项。
                 from deerflow.persistence.postgres_schema import dsn_with_search_path
 
                 url = dsn_with_search_path(url, self.postgres_schema)

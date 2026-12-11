@@ -34,8 +34,8 @@ test("preserves missing and legacy doctypes and comments outside the HTML elemen
 
 test("rewrites URLs inside SVG style elements and inline style attributes", async () => {
   request.mockImplementation(async () => new Response("image"));
-  // happy-dom's HTML parser drops SVG children; create the namespace nodes
-  // directly. The real parser is also exercised by the browser regression.
+  // happy-dom's HTML parser drops SVG 子。
+  // 直接创建命名空间节点。 真正的parser 也由浏览器回归来实现。
   const fixture = document.implementation.createHTMLDocument("");
   const svg = fixture.createElementNS("http://www.w3.org/2000/svg", "svg");
   const style = fixture.createElementNS("http://www.w3.org/2000/svg", "style");

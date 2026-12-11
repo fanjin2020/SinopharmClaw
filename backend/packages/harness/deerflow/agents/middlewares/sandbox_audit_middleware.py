@@ -18,123 +18,123 @@ from deerflow.agents.thread_state import ThreadState
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Command classification rules
+# 命令分类规则
 # ---------------------------------------------------------------------------
 
-# Executables whose output is dangerous to *execute*. Used by the command
-# substitution rules below; ``\b`` prevents matching unrelated names that merely
-# start with one of these words (``shellcheck``, ``shasum``, ``pythonic-tool``).
+# 输出对 * 执行* 有危险的可执行文件。 使用下面的命令替换规则。
+# ``\b`` 防止匹配仅从其中之一开始的无关名称 ``shellcheck``,
+# ``shasum``, ``pythonic-tool``。
 _RISKY_SUBSTITUTION_EXECUTABLES = r"(?:curl|wget|bash|sh|python[\d.]*|ruby|perl|base64)\b"
 
-# A substitution opening one of those executables, in any of its spellings:
-# ``$(cmd``, ``<(cmd``, or the backtick form, which has no parenthesis. Sharing
-# one opener is what keeps ``eval `curl u` `` from slipping past a rule written
-# only for ``eval $(curl u)``.
+# 在其拼写中，一个替代的打开其中的可执行文件:
+# ``$(cmd``, ``<(cmd``,或者背反式，没有括
+# 号。共享一个打开器就是保存 ``eval `卷曲 u 调取
+# ` `` 避免通过只为 ``eval $(curl u)``.
 _RISKY_SUBSTITUTION = rf"(?:[$<]\(\s*|`\s*){_RISKY_SUBSTITUTION_EXECUTABLES}"
 
-# Interpreters that execute a *code string* handed to them as an argument, and
-# the flags that receive it: ``-c`` (shells, python), ``-e`` (perl/ruby/node),
-# ``-p`` (perl/node print loop), ``-r`` (php). Whatever the flag receives is
-# executed, so a risky substitution there is executed too -- the same class as
-# ``eval``/``source``, spelled with a flag instead. A here-string (``<<<``)
-# reaches the same place through stdin.
+# 执行 * 代码字符串* 的翻译员们交给他们作为参数， 以及接收它的旗帜 :
+# ``-c`` (贝壳，蟒蛇), ``-e`` (perl/ruby/节
+# 点), ``-p`` (perl/node 打印回路), ``-r`` (
+# php) 无论旗子收到什么，都会被执行，所以也执行一个危险的替代——与
+# ``eval``/``source``,用一面旗帜来拼写。``<<<``)
+# 到达同一个地方，通过 stdin.
 #
-# These are position-blind on purpose: ``bash -c`` is an execution context
-# wherever it appears, including as an argument to something else
-# (``xargs sh -c "$(curl url)"``). The leading-flag repetition is bounded so the
-# alternation cannot backtrack on long input.
+# 这些是立场盲: ``bash -c`` 是一个执行
+# 上下文， 包括作为对其它事物的论据
+# ``xargs sh -c "$(curl url)"``。
+# 头旗重复被限制， 因此交替不能在长输入上倒行逆行。
 _CODE_STRING_INTERPRETERS = r"(?:(?:ba|da|k|z)?sh|python[\d.]*|perl|ruby|node|php)"
 _LEADING_FLAGS = r"(?:-\w+\s+){0,4}"
-# Flags before a stdin redirect or program operand also include the bare `-`
-# ("read the program from stdin") and long forms. A flag taking its value as the
-# next word (`-o pipefail`, `--rcfile f`) can hide either form; its value is
-# indistinguishable from a script argument in this heuristic (a documented gap).
+# a stdin 重定向或程序操作前的旗帜还包括光 `-` ("从
+# stdin 读出程序")和长形式。 以它的值为下个单词 `-o pipefail`,
+# `--rcfile f` 的旗帜可以隐藏出两种形式。其价值与
+# 这个heuristic(一个有文献记载的空白)的脚本参数是无法区分的。
 _STDIN_SCRIPT_FLAGS = r"(?:--?[-\w]*\s+){0,4}"
 
-# A command position is not always the first character: POSIX shell allows leading
-# variable assignments, and exec wrappers keep what follows in command position
-# (``FOO=1 $(curl url)``, ``env FOO=1 $(curl url)``, ``nohup $(curl url)``). The
-# assignment branch cannot match ``x=$(curl url)`` because it requires whitespace
-# between the assignment and the substitution, so value position stays allowed.
-# The repetition is bounded to keep the alternation from backtracking on long input.
+# 命令位置并不总是第一个字符: POSIX shell允许引导可变任务，执
+# 行包装员在命令位置保留所遵循的内容 ``FOO=1 $(curl url)``,
+# ``env FOO=1 $(curl url)``,
+# ``nohup $(curl url)``. 指派分支不能匹配 ``x=$(curl url)``,
+# 因为它需要在任务和替换之间有白空间，所以允许保留值位置。
+# 重复的被限制在长输入上，避免回溯回溯。
 _COMMAND_POSITION_PREFIX = r"(?:(?:env|command|builtin|exec|nohup|time|sudo|doas)\s+|\w+=\S*\s+){0,8}"
 
-# Each pattern is compiled once at import time.
+# 每一种图案在导入时都会编译一次。
 _HIGH_RISK_PATTERNS: list[re.Pattern[str]] = [
-    # --- original rules (retained) ---
+    # -- -- 原规则(保留) -- --
     re.compile(r"rm\s+-[^\s]*r[^\s]*\s+(/\*?|~/?\*?|/home\b|/root\b)\s*$"),
     re.compile(r"dd\s+if="),
     re.compile(r"mkfs"),
     re.compile(r"cat\s+/etc/shadow"),
     re.compile(r">+\s*/etc/"),
-    # --- pipe to sh/bash (generalised, replaces old curl|sh rule) ---
+    # -- -- -- 管子到sh/bash(一般化，取代旧的卷曲----)
     re.compile(r"\|\s*(ba)?sh\b"),
-    # --- eval/source execute a substitution regardless of its position. The `.`
-    # spelling is deliberately *not* here: as a path argument (`du -sh . $(curl u)`)
-    # a dot is value position, so it is matched in command position only, below. ---
+    # --- eval/ source 执行一个替代， 不管它的位置如何。 拼写
+    # `.` 是故意的 * not * 这里: 作为路径参数 `du -sh. $(curl u)`,
+    # 一个点是值位置， 所以它只在命令位置上匹配， 如下。 --
     re.compile(rf"\b(?:eval|source)\s+[\"']?{_RISKY_SUBSTITUTION}"),
-    # `eval . $(curl u)` executes the same fetched content one step removed:
-    # eval re-parses the dot builtin, which sources the substitution's output.
-    # `_COMMAND_POSITION_PREFIX` still admits wrappers (`eval env . $(curl u)`).
+    # `eval. $(curl u)` 执行相同的取出的内容， 移除一个步骤:
+    # eval 重分出所建的点， 从而源取替代的输出。
+    # `_COMMAND_POSITION_PREFIX` 仍然承认包装 `eval env. $(curl u)`.
     re.compile(rf"\b(?:eval|source)\s+{_COMMAND_POSITION_PREFIX}\.\s+[\"']?{_RISKY_SUBSTITUTION}"),
-    # --- an interpreter's code-string flag is an execution context too ---
+    # - 翻译的代码字符串旗也是执行语境 -
     re.compile(rf"\b{_CODE_STRING_INTERPRETERS}\s+{_LEADING_FLAGS}-[cepr]\s+[\"']?{_RISKY_SUBSTITUTION}"),
     re.compile(rf"\b{_CODE_STRING_INTERPRETERS}\s+{_LEADING_FLAGS}<<<\s*[\"']?{_RISKY_SUBSTITUTION}"),
-    # --- base64 decode piped to execution ---
+    # - 基数64 解码管执行 --
     re.compile(r"base64\s+.*-d.*\|"),
-    # --- overwrite system binaries ---
+    # -- -- 覆盖系统二进制 -- --
     re.compile(r">+\s*(/usr/bin/|/bin/|/sbin/)"),
-    # --- overwrite shell startup files ---
+    # -- -- 覆盖 shell 启动文件 -- --
     re.compile(r">+\s*~/?\.(bashrc|profile|zshrc|bash_profile)"),
-    # --- process environment leakage ---
+    # -- -- 处理环境泄漏 -- --
     re.compile(r"/proc/[^/]+/environ"),
-    # --- dynamic linker hijack (one-step escalation) ---
+    # - 动态连线劫持(一步升级) -
     re.compile(r"\b(LD_PRELOAD|LD_LIBRARY_PATH)\s*="),
-    # --- bash built-in networking (bypasses tool allowlists) ---
+    # -- -- -- 击打内置网络( 旁接工具允许列表) -- --
     re.compile(r"/dev/tcp/"),
-    # --- fork bomb: fn(){ ... | fn & } (the function name must recur after the
-    # pipe; kept byte-identical to _FORK_BOMB_PATTERN in skills/skillscan/orchestrator.py) ---
+    # --- 进程递归派生检测规则。与 skills/skillscan/orchestrator.py
+    # 中的 _FORK_BOMB_PATTERN 保持字节一致。 ---
     re.compile(r"(?P<fn>[^\s(){};|&]{1,64})\(\)\s*\{[^{}]{0,2048}\|\s*[^{}\s&]{0,64}(?P=fn)\s*&"),  # :(){ :|:& };:
-    re.compile(r"while\s+true.*&\s*done"),  # while true; do bash & done
+    re.compile(r"while\s+true.*&\s*done"),  # 和 true; 击打和完成
 ]
 
-# Command substitution in *command position*: the substitution result becomes the
-# command that runs, so fetched or interpreted content is executed.
+# *command 位置* 中的命令替换: 替换结
+# 果成为运行的命令， 因此获取或解释的内容被执行。
 #
-# These are matched anchored against a single sub-command, never against the whole
-# compound string, because position is what distinguishes the two shapes:
+# 这些都与一个子命令相匹配， 绝不与整个复合
+# 字符串相匹配， 因为位置是区分两种形状的:
 #
-#   $(curl url)          → executes what was downloaded          → block
-#   x=$(curl url)        → captures the output into a variable   → pass
-#   echo $(curl url)     → passes the output as an argument      → pass
+#   $( curl url) 执行下载的内容 $ (cul)
+#   $ (curl url) 将输出捕获成可变
+#   $ (curl url) 将输出传递为参数 → 通过
 #
-# The previous unanchored rule could not tell them apart and refused everyday
-# output capture (issue #4611).
+# 先前的无忧无虑的规则无法将他们分开，
+# 拒绝日常产出捕获(问题#4611.
 _HIGH_RISK_COMMAND_POSITION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(rf"^{_COMMAND_POSITION_PREFIX}[\"']?\$\(\s*{_RISKY_SUBSTITUTION_EXECUTABLES}"),
     re.compile(rf"^{_COMMAND_POSITION_PREFIX}[\"']?`\s*{_RISKY_SUBSTITUTION_EXECUTABLES}"),
-    # `.` is the POSIX spelling of `source` and executes the substitution it is
-    # handed. Anchoring keeps it in command position: a dot that is an ordinary
-    # path argument (`du -sh . $(curl u)`) stays value position.
+    # `.` 是那个 POSIX 拼写 `source` 并执行
+    # 它所交接的替换。安乔林保持它处于命令位置:一个点，即普通路
+    # 径参数(`du -sh . $(curl u)`保持值位。
     re.compile(rf"^{_COMMAND_POSITION_PREFIX}\.\s+[\"']?{_RISKY_SUBSTITUTION}"),
 ]
 
-# `cmd < <(curl u)` is only an execution when *nothing* else supplies the
-# program: a script operand (`bash < <(curl u) consumer.sh`) or a noexec flag
-# (`bash -n < <(curl u)`) keeps the fetched bytes as data, and `.`/`source`
-# require a filename, so they never read a program from stdin at all. That is
-# more than one anchored pattern can express, so it is decided from the token
-# list instead.
+# `cmd < <(curl u)` 只是当* nothing * 其它提供程
+# 序时执行: 脚本操作 `bash < <(curl u) consumer.sh`
+# 或无执行旗 `bash -n < <(curl u)` 将取取来字节作
+# 为数据保存， `.` / `source` 需要文件名， 因此他们根本不读取
+# stdin 的程序。 这不只是一个固定模式可以表达， 所以它从符号中决定了。
+# 列表中选择。
 _STDIN_SUBSTITUTION_RE = re.compile(rf"<\s*<\s*\(\s*{_RISKY_SUBSTITUTION_EXECUTABLES}[^)]*\)")
 _STDIN_TRAILING_OPERATOR_RE = re.compile(r"^\s*(?:$|[|;&<>)(])")
 _SHELL_NOEXEC_RE = re.compile(r"(?:^|\s)(?:-n|--noexec)(?=\s|$)")
 _SHELL_INTERPRETER_RE = re.compile(r"^(?:ba|da|k|z)?sh$")
 _STDIN_INTERPRETER_HEAD_RE = re.compile(rf"^{_COMMAND_POSITION_PREFIX}({_CODE_STRING_INTERPRETERS})\s+({_STDIN_SCRIPT_FLAGS})(?=<\s*<\s*\()")
 
-# An interpreter handed a process substitution as its *operand* (`bash <(curl u)`)
-# runs the fetched bytes as the program; the substitution is a filename, not a
-# redirect. A script operand in front (`bash script.sh <(curl u)`) keeps it an
-# ordinary argument, and a noexec shell (`bash -n <(curl u)`) only parses it.
+# 翻译者将进程替换作为它的 *operand * `bash <(curl u)`
+# 运行取取的字节作为程序。 替换是文件名，而不是重定向。 前面的脚本操作
+# `bash script.sh <(curl u)` 保留它为普通的参数， 并且一个
+# noexect shell `bash -n <(curl u)` 仅将其解析。
 _PROCESS_SUBSTITUTION_RE = re.compile(rf"<\s*\(\s*{_RISKY_SUBSTITUTION_EXECUTABLES}[^)]*\)")
 _PROCESS_SUBSTITUTION_PROGRAM_RE = re.compile(rf"^{_COMMAND_POSITION_PREFIX}({_CODE_STRING_INTERPRETERS})\s+({_STDIN_SCRIPT_FLAGS})(?=<\s*\()")
 
@@ -180,25 +180,25 @@ _MEDIUM_RISK_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"apt(-get)?\s+install"),
     # sudo/su: no-op under Docker root; warn so LLM is aware
     re.compile(r"\b(sudo|su)\b"),
-    # PATH modification: long attack chain, warn rather than block
+    # PATH 修改:长攻击链，警告而不是封锁
     re.compile(r"\bPATH\s*="),
 ]
 
-# Shell exit markers at the end of the output (mirrors
-# ``sandbox.tools._BASH_EXIT_MARKER_TAIL_RE``, plus a bare ``Exit Code: N``):
-# local ``Exit Code: N`` and remote ``Command exited with code N``. Remote
-# providers emit the latter as the whole output; it is matched after other
-# output too, so the warning never lands after either form.
+# 输出端的外壳出站标记(镜像 ``sandbox.tools._BASH_EXIT_MARKER_TAIL_RE``,
+# 外加一赤色 ``Exit Code: N`` ):
+# 本地 ``Exit Code: N`` 和远程
+# ``Command exited with code N``. 远程提供方将后者作为整个
+# 输出输出。它与其他输出相匹配，因此警告在两种形式之后都永远不会降落。
 _EXIT_MARKER_TAIL_RE = re.compile(r"(?:(?:^|\n)Exit Code: -?\d+|\n?Command exited with code -?\d+)\s*$")
 _SILENT_EXIT_MARKER_RE = re.compile(r"Command exited with code -?\d+")
 
 
-# A heredoc header and its delimiter: ``<<EOF``, ``<< EOF``, ``<<-EOF``,
-# ``<<\EOF``, ``<<'EOF'``, ``<<"EOF"``. Both guards are needed to keep ``<<<``
-# (a here-string, which has no body) from opening one: the lookahead rejects it
-# at its first ``<``, and the lookbehind stops its trailing ``<<`` from matching
-# one character later, where ``<<< "text"`` would otherwise read as a heredoc
-# with delimiter ``text``.
+# 异端文件头及其分界符: ``<<EOF``, ``<< EOF``,
+# ``<<-EOF``, ``<<\EOF``, ``<<'EOF'``,
+# ``<<"EOF"``需要两个警卫来保持 ``<<<`` (此处一弦，无相体) 从开口:
+# 望头人第一次拒绝它 ``<``后方的外观停止了它的后行 ``<<`` 从后
+# 面匹配一个字符， 在哪里 ``<<< "text"`` 否则，将读作一个异端
+# 与分隔符 ``text`` 相通。
 _HEREDOC_HEADER = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(?:\\?([A-Za-z_][\w.-]*)|'([^'\n]*)'|\"([^\"\n]*)\")")
 
 
@@ -295,13 +295,13 @@ def _split_compound_command(command: str, *, split_pipes: bool = False) -> list[
             continue
 
         if not in_single_quote and not in_double_quote:
-            # ``<<`` inside arithmetic is a bit shift, not a redirection, and a
-            # phantom header whose delimiter never appears would swallow the rest
-            # of the command. Both ``$(( ... ))`` and the bare arithmetic command
-            # ``(( ... ))`` are tracked. An unclosed ``((`` leaves the depth
-            # positive, which only disables heredoc detection — newlines keep
-            # splitting, so the failure direction stays towards seeing more
-            # command positions rather than fewer.
+            # 算术内部 ``<<`` 是有点偏移，而不是偏移，一
+            # 个从未出现过分界线的幽灵头头会吞噬其余命令。两者
+            # ``$((... ))`` 和赤算指令
+            # ``((... ))`` 都被跟踪。未关闭的 ``((``
+            # 留下了深度正向，它只禁用异端语检测——新行保留
+            # 分头行动，所以失败方向是看
+            # 到更多的指挥位置而不是更少。
             if char == "(" and command.startswith("((", index):
                 arithmetic_depth += 1
                 current.append("((")
@@ -312,8 +312,8 @@ def _split_compound_command(command: str, *, split_pipes: bool = False) -> list[
                 current.append("))")
                 index += 2
                 continue
-            # A header can only start at ``<``; checking that first keeps the
-            # regex off every other character of a long command.
+            # 头头只能从 ``<`` 开始。 检查后， 才
+            # 会让 regex 远离长命令中的其他每个字符。
             if char == "<" and not arithmetic_depth:
                 heredoc = _HEREDOC_HEADER.match(command, index)
                 if heredoc:
@@ -322,8 +322,8 @@ def _split_compound_command(command: str, *, split_pipes: bool = False) -> list[
                     index = heredoc.end()
                     continue
             if char == "\n":
-                # The newline that follows a heredoc header is the statement
-                # separator, and its body belongs to the statement being closed.
+                # 遵循异端语头的新行是语句分隔
+                # 符，其正文属于被关闭的语句。
                 if pending_heredocs:
                     body_end = _consume_heredoc_bodies(command, index + 1, pending_heredocs)
                     pending_heredocs = []
@@ -343,7 +343,7 @@ def _split_compound_command(command: str, *, split_pipes: bool = False) -> list[
                 current = []
                 index += 2
                 continue
-            # Checked after "||" so a single "|" cannot steal that operator.
+            # 检查后"QQ",所以一个"QQ"不能偷那个操作员。
             if split_pipes and char == "|":
                 part = "".join(current).strip()
                 if part:
@@ -362,7 +362,7 @@ def _split_compound_command(command: str, *, split_pipes: bool = False) -> list[
         current.append(char)
         index += 1
 
-    # Unclosed quote or dangling escape → fail-closed, return whole command
+    # 解密引用或拖放 ~ 已关闭， 返回全部命令 ~
     if in_single_quote or in_double_quote or escaping:
         return [command]
 
@@ -376,7 +376,7 @@ def _matches_high_risk(candidate: str) -> bool:
     """Return True if *candidate* (one sub-command) matches any high-risk rule."""
     if any(pattern.search(candidate) for pattern in _HIGH_RISK_PATTERNS):
         return True
-    # Anchored: only meaningful for a single sub-command, not a compound string.
+    # 安克:只对单个子命令有意义，而不是复合串。
     return any(pattern.match(candidate) for pattern in _HIGH_RISK_COMMAND_POSITION_PATTERNS)
 
 
@@ -393,15 +393,15 @@ def _classify_single_command(command: str) -> str:
     if _process_substitution_program(normalized):
         return "block"
 
-    # Also try shlex-parsed tokens for high-risk detection
+    # 也试试用分解的符号来检测高风险
     try:
         tokens = shlex.split(command)
         joined = " ".join(tokens)
         if _matches_high_risk(joined):
             return "block"
     except ValueError:
-        # Heredocs and other multiline shell forms may be valid bash but
-        # unparseable by shlex. Raw high-risk patterns were already checked.
+        # Heredocs 和其他多行 shell 窗体可能有效但
+        # 无法被 slex 解析。 Raw 高风险模式已经检查过。
         pass
 
     for pattern in _MEDIUM_RISK_PATTERNS:
@@ -422,20 +422,20 @@ def _classify_command(command: str) -> str:
     2. Then split compound commands (e.g. ``cmd1 && cmd2 ; cmd3``) and
        classify each sub-command independently. The most severe verdict wins.
     """
-    # Pass 1: whole-command high-risk scan (catches multi-statement patterns)
+    # 传出1:全能指令高危险扫描(捕获多声明模式)
     normalized = " ".join(command.split())
     for pattern in _HIGH_RISK_PATTERNS:
         if pattern.search(normalized):
             return "block"
 
-    # Pass 2: per-sub-command classification. Pipes split here too, because the
-    # word after a pipe starts a new command position (``echo hi | $(curl ...)``).
+    # 传出2: 每一个子命令分类。 管道在此分割， 因为管道后这个词开始
+    # 一个新的命令位置 ``echo hi | $(curl...)``。
     sub_commands = _split_compound_command(command, split_pipes=True)
     worst = "pass"
     for sub in sub_commands:
         verdict = _classify_single_command(sub)
         if verdict == "block":
-            return "block"  # short-circuit: can't get worse
+            return "block"  # 短路:不会变坏
         if verdict == "warn":
             worst = "warn"
     return worst
@@ -466,11 +466,11 @@ class SandboxAuditMiddleware(AgentMiddleware[ThreadState]):
     state_schema = ThreadState
 
     # ------------------------------------------------------------------
-    # Helpers
+    # 辅助函数
     # ------------------------------------------------------------------
 
     def _get_thread_id(self, request: ToolCallRequest) -> str | None:
-        runtime = request.runtime  # ToolRuntime; may be None-like in tests
+        runtime = request.runtime  # ToolRuntime;在测试中可能与无异
         if runtime is None:
             return None
         ctx = getattr(runtime, "context", None) or {}
@@ -513,25 +513,25 @@ class SandboxAuditMiddleware(AgentMiddleware[ThreadState]):
         else:
             content = str(result.content)
             if _SILENT_EXIT_MARKER_RE.fullmatch(content.strip()):
-                # The whole output IS the exit marker; evidence consumers
-                # fullmatch it, so any added text would erase the failure.
+                # 整个输出 IS 出站标记。证据消费者完
+                # 全匹配，所以任何添加的文本都会去除故障。
                 return result
-            # Keep a trailing exit marker last: evidence consumers anchor on
-            # it to recover the real shell status (see sandbox/tools.py).
+            # 保留一个末端的出站标记: 证明消费者锁定在上以
+            # 恢复真实的外壳状态(见沙盒/ tools.py.
             marker = _EXIT_MARKER_TAIL_RE.search(content)
             cut = marker.start() if marker else len(content)
             new_content = content[:cut] + warning + content[cut:]
-        # model_copy keeps additional_kwargs (deerflow_tool_meta), artifact and id.
+        # model_copy 保存 additional_kwargs deerflow_tool_meta,产物和代号。
         return result.model_copy(update={"content": new_content})
 
     # ------------------------------------------------------------------
-    # Input sanitisation
+    # 输入消毒
     # ------------------------------------------------------------------
 
-    # Normal bash commands rarely exceed a few hundred characters.  10 000 is
-    # well above any legitimate use case yet a tiny fraction of Linux ARG_MAX.
-    # Anything longer is almost certainly a payload injection or base64-encoded
-    # attack string.
+    # 正常的bash命令很少超过几百个字符。 10,000个字远远高于任
+    # 何合法使用大小写， 却只有Linux ARG_MAX 的一小部分。
+    # 任何更长的都是几乎肯定的请求数据
+    # 注射或基码64-被编码的攻击弦。
     _MAX_COMMAND_LENGTH = 10_000
 
     def _validate_input(self, command: str) -> str | None:
@@ -545,7 +545,7 @@ class SandboxAuditMiddleware(AgentMiddleware[ThreadState]):
         return None
 
     # ------------------------------------------------------------------
-    # Core logic (shared between sync and async paths)
+    # 核心逻辑( 同步路径和同步路径共享)
     # ------------------------------------------------------------------
 
     def _pre_process(self, request: ToolCallRequest) -> tuple[str, str | None, str, str | None]:
@@ -559,17 +559,17 @@ class SandboxAuditMiddleware(AgentMiddleware[ThreadState]):
         command = raw_command if isinstance(raw_command, str) else ""
         thread_id = self._get_thread_id(request)
 
-        # ① input sanitisation — reject malformed input before regex analysis
+        # 1个输入消毒——在正则ex分析前拒绝错误输入
         reject_reason = self._validate_input(command)
         if reject_reason:
             self._write_audit(thread_id, command, "block", truncate=True)
             logger.warning("[SandboxAudit] INVALID INPUT thread=%s reason=%s", thread_id, reject_reason)
             return command, thread_id, "block", reject_reason
 
-        # ② classify command
+        # 2个分类命令
         verdict = _classify_command(command)
 
-        # ③ audit log
+        # 3个审计日志
         self._write_audit(thread_id, command, verdict)
 
         if verdict == "block":

@@ -777,7 +777,7 @@ def test_resolve_docker_bind_host_brackets_bare_ipv6_override(monkeypatch):
     monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "[fd00::1]")
     assert _resolve_docker_bind_host() == "[fd00::1]"
 
-    # IPv4 literals pass through unchanged.
+    # IPv4字形经过不变。
     monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "192.168.64.1")
     assert _resolve_docker_bind_host() == "192.168.64.1"
     monkeypatch.setenv("DEER_FLOW_SANDBOX_BIND_HOST", "0.0.0.0")
@@ -991,24 +991,24 @@ def test_start_container_hardens_docker_run_by_default(monkeypatch):
     captured_cmd = _capture_start_container_command(monkeypatch, backend)
 
     assert "--cap-drop=ALL" in captured_cmd
-    # The shipped image's entrypoint starts as root, creates the gem user,
-    # chowns /opt/jupyter, prepares /run/user/1000 with chmod, and drops to
-    # that user via su. CHOWN/FOWNER/SETUID/SETGID must survive the drop or
-    # the container exits before readiness. The root nginx master also writes
-    # gem-owned logs under /var/log/nginx for the container's lifetime, which
-    # needs DAC_OVERRIDE.
+    # 已运出图像的入站点从根开始， 创建宝石用户， 颜色 /opt/jupyter,
+    # 准备 /run/user/1000 与 chmod 连接，然后
+    # 通过 su 向用户下降。 CHOWN/FOWNER/SETUID/SETGID
+    # 必须在投放或容器退出后， 才能准备就绪。 根 nginx 主机
+    # 还写有宝石拥有的日志。 /var/log/nginx 集装箱寿命，其中
+    # 需要 DAC_OVERRIDE。
     cap_adds = [arg.split("=", 1)[1] for arg in captured_cmd if arg.startswith("--cap-add=")]
     assert cap_adds == ["CHOWN", "FOWNER", "SETUID", "SETGID", "DAC_OVERRIDE"]
     security_opts = [captured_cmd[i + 1] for i, arg in enumerate(captured_cmd) if arg == "--security-opt"]
     assert "no-new-privileges" in security_opts
-    # The shipped AIO image needs seccomp=unconfined for its Chromium
-    # browser (upstream FAQ), so that option stays the default; the
-    # hardening that does not break the shipped image is kept.
+    # 已运出 AIO 的图像需要seccomp=未封装
+    # 其Chromium浏览器上游 FAQ ),这样选
+    # 项就保留了默认。不会打碎已运出图像的硬化被保存。
     assert "seccomp=unconfined" in security_opts
     assert captured_cmd[captured_cmd.index("--memory") + 1] == "2g"
     assert captured_cmd[captured_cmd.index("--cpus") + 1] == "2"
     assert captured_cmd[captured_cmd.index("--pids-limit") + 1] == "512"
-    # Opt-in-only knobs stay absent unless explicitly configured.
+    # 仅选取的接头不在场， 除非明确配置。
     assert "--user" not in captured_cmd
     assert "--network" not in captured_cmd
 
@@ -1028,8 +1028,8 @@ def test_start_container_seccomp_can_opt_out_to_default_profile(monkeypatch):
 
     security_opts = [captured_cmd[i + 1] for i, arg in enumerate(captured_cmd) if arg == "--security-opt"]
     assert "seccomp=unconfined" not in security_opts
-    # The opt-out must select the built-in profile explicitly: omitting the
-    # option would inherit the daemon's (possibly unconfined) default.
+    # 选择退出必须明确选择内置配置文件: 省略
+    # 选项会继承守护进程(可能未限制)的默认值。
     assert "seccomp=builtin" in security_opts
     assert "no-new-privileges" in security_opts
 
@@ -1070,9 +1070,9 @@ def test_resolve_sandbox_host_address_formats_and_filters(monkeypatch):
     from deerflow.community.aio_sandbox.local_backend import _resolve_sandbox_host_address
 
     assert _resolve_sandbox_host_address("v4host") == "203.0.113.7"
-    # zone ids are stripped and IPv6 is bracketed for docker -p syntax
+    # 区标识被剥去， IPv6 被括号内用于 Docker -p 语法
     assert _resolve_sandbox_host_address("v6host") == "[fd00::1]"
-    # wildcard resolutions are not bindable choices
+    # 通配符解析不是可绑定的选择
     assert _resolve_sandbox_host_address("wildcard") is None
     assert _resolve_sandbox_host_address("unknown.invalid") is None
 
@@ -1875,8 +1875,8 @@ def test_absence_requires_runtime_confirmation(monkeypatch, runtime):
         "OCI runtime failed for container sandbox-missing: executable file not found in $PATH",
         "Error: No such object: sandbox-other",
         "Error response from daemon: No such container: sandbox-missing-extra",
-        # Docker 29 lowercases the client-side scaffolding; the near-miss and
-        # case-sensitivity rules must survive the normalization.
+        # Docker )29个小写客户端脚手架。
+        # 近失和案件敏感性规则必须活过正常化。
         "error: no such object: sandbox-other",
         "error response from daemon: no such container: sandbox-missing-extra",
         "error: no such object: Sandbox-Missing",
@@ -1908,12 +1908,12 @@ def test_runtime_absence_rejects_errors_not_about_the_requested_container(monkey
     [
         ("docker", "Error: No such object: sandbox-missing"),
         ("docker", "Error response from daemon: No such container: sandbox-missing"),
-        # Docker CLI v29 lowercases the client-side error scaffolding
-        # ("error: no such object: <name>"); the name stays byte-exact.
+        # Docker CLI v29 小写客户端-侧出错脚手架 ("
+        # 错误:没有这样的对象:<name>");名称会保留字节-精确。
         ("docker", "error: no such object: sandbox-missing"),
         ("docker", "error response from daemon: no such container: sandbox-missing"),
-        # ArgumentParser prefers ContainerizationError.errorDescription, so
-        # ContainerInspect's missing-resource message has no type or quotes.
+        # ArgumentParser 更喜欢 ContainerizationError.
+        # errorDescription,因此 ContainerInspect 的"缺失资源"信息没有类型或引文。
         ("container", "Error: container not found: sandbox-missing"),
         ("container", 'Error: notFound: "container not found: sandbox-missing"'),
         ("container", 'notFound: "container not found: sandbox-missing"'),
@@ -1964,8 +1964,8 @@ def test_inspect_runtime_observes_docker_generation_without_health_or_port(monke
 def test_inspect_runtime_keeps_apple_resource_with_unknown_generation(monkeypatch):
     backend = _backend_for_inspect_tests()
     backend._runtime = "container"
-    # ManagedContainer serializes configuration.id, which is the user-selected
-    # logical name rather than an immutable generation; it cannot fence teardown.
+    # ManagedContainer 相继被整理 configuration.id,
+    # 这是用户选择的逻辑名而非一世代相接。不能被栅栏撕裂。
     entry = {"id": "sandbox-existing", "configuration": {"id": "sandbox-existing"}, "status": {"state": "stopped"}}
     monkeypatch.setattr("subprocess.run", lambda *_args, **_kwargs: SimpleNamespace(stdout=json.dumps([entry]), stderr="", returncode=0))
 
@@ -2138,7 +2138,7 @@ def test_confirmed_absent_teardown_releases_a_timed_out_but_removed_generations_
 
     assert backend.inspect_runtime("existing") is None
     assert backend.is_absent("existing") is True
-    assert released == []  # Metadata and presence reads never mutate reservations.
+    assert released == []  # 元数据，存在读来从未改变过保留。
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(backend.complete_absent_teardown, ["existing", "existing"]))
     assert released == [port]
@@ -2197,10 +2197,10 @@ def test_absent_teardown_removes_leftover_networks_and_allows_restricted_creatio
     "stderr, absent",
     [
         ("Error response from daemon: network sandbox-net-x not found", True),
-        ("error: network sandbox-net-x not found", True),  # Docker 29 lowercase
+        ("error: network sandbox-net-x not found", True),  # Docker 29 小写
         ("Error: No such network: sandbox-net-x", True),
-        # A different network's absence, a context failure, or a lookalike
-        # must raise instead of reading as absent.
+        # 不同的网络缺失，上下文失败，或外观
+        # 相似，必须提出，而不是作为缺席阅读。
         ("Error response from daemon: network sandbox-net-x-extra not found", False),
         ('context "sandbox-net-x": context not found', False),
         ("command not found: docker network inspect", False),
@@ -2263,8 +2263,8 @@ def test_absent_teardown_accepts_only_exact_missing_networks(monkeypatch, error_
     monkeypatch.setattr(local_backend_module, "release_port", released.append)
     monkeypatch.setattr(backend, "_stop_container", lambda *_args: None)
     commands = []
-    # Docker CLI v29 lowercases client-side error scaffolding; the daemon-side
-    # wrapper is stable, but both shapes must prove absence identically.
+    # Docker CLI v29 小写客户端-侧出错脚手架。
+    # 守护进程-侧入包是稳定的，但两个形状必须完全证明不存在。
     error_formats = {
         "legacy": ("Error: No such container: {}", "Error response from daemon: network {} not found"),
         "lowercase-scaffolding": ("error: no such object: {}", "error: network {} not found"),
@@ -2318,22 +2318,22 @@ def test_is_no_such_network_error_matches_scaffolding_case_insensitively(message
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
-        # Docker <=28 client-side and daemon-side forms.
+        # Docker QQ28 客户端和守护进程端表格。
         ("Error: No such object: sandbox-x", True),
         ("Error response from daemon: No such container: sandbox-x", True),
         ("No such object: sandbox-x", True),
-        # Docker 29 lowercases the client-side scaffolding.
+        # Docker )29个小写客户端-侧脚手架。
         ("error: no such object: sandbox-x", True),
         ("error response from daemon: no such container: sandbox-x", True),
-        # Scaffolding is normalized; the name stays byte-exact and the whole
-        # message must match.
+        # 脚手架是正常的。名字保持字
+        # 节精确，整个消息必须匹配。
         ("error: no such object: Sandbox-X", False),
         ("error: no such object: sandbox-x-extra", False),
         ("error: no such object", False),
         ("error: no such image: sandbox-x", False),
         ("prefix error: no such object: sandbox-x", False),
         ("error: no such object: sandbox-x suffix", False),
-        # Apple Container forms stay exact-match.
+        # 苹果集装箱表格保持精确匹配。
         ("Error: container not found: sandbox-x", True),
         ('notFound: "container not found: sandbox-x"', True),
         ('Error: not found: "sandbox-x"', True),
@@ -2423,7 +2423,7 @@ def test_successful_unknown_generation_retry_does_not_release_a_reused_port_agai
     original = SandboxInfo("existing", f"http://localhost:{port}", container_name="sandbox-existing")
     with pytest.raises(subprocess.TimeoutExpired):
         backend.destroy(original)
-    # Old Docker metadata can learn its immutable generation on a retry.
+    # 老 Docker 元数据可以重试一次学习其不可变的一代。
     if runtime == "docker":
         original.container_id = "learned-generation"
     backend.destroy(original)
@@ -2675,7 +2675,7 @@ def test_stop_container_propagates_a_timeout_instead_of_reporting_success(monkey
         backend._stop_container("sandbox-wedged")
 
 
-# ── Extended network syntax and IPv6 host normalization ──────────────────────
+# ++扩展网络语法和IPv6主机正常化 +++
 
 
 def test_start_container_rejects_extended_network_syntax_host(monkeypatch):
@@ -2785,7 +2785,7 @@ def test_resolve_sandbox_host_address_accepts_bracketed_ipv6(monkeypatch):
     assert _resolve_sandbox_host_address("[fd00::1]") == "[fd00::1]"
 
 
-# ── Long-syntax fields in any position (Docker opts/network.go semantics) ────
+# 任何位置的长语法字段 Docker 选择/ network.go 语义(X).
 
 
 @pytest.mark.parametrize(
@@ -2842,16 +2842,16 @@ def test_effective_network_target_last_name_field_wins():
 
     assert target("name=host,name=egressnet") == "egressnet"
     assert target("name=egressnet,name=host") == "host"
-    assert target("gw-priority=0") == "gw-priority=0"  # no name= field: Docker errors itself
+    assert target("gw-priority=0") == "gw-priority=0"  # 无名=字段: Docker 错误本身
     assert target("bridge") == "bridge"
-    assert target("1f2a" * 16) == "1f2a" * 16  # network ID passes through
+    assert target("1f2a" * 16) == "1f2a" * 16  # 网络 ID
 
 
-# ── Real-image startup smoke tests (docker-gated) ────────────────────────────
-# Keep the baseline default in sync with aio_sandbox_provider.DEFAULT_IMAGE.
+# QQ真象启动烟雾测试(docker-gated) 保持基准默认与
+# aio_sandbox_provider 同步。 DEFAULT_IMAGE.
 _DEFAULT_AIO_IMAGE = "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest"
-# Dedicated regression target for #5161. The workflow resolves this tag to an
-# immutable digest before pytest runs so the CI result records the exact image.
+# 专为#5161设定的回归目标。 工作流程在pytest运行前
+# 将这个标记解为不可变的文摘，从而 CI 结果记录了准确的图像。
 _FOWNER_REGRESSION_AIO_IMAGE = "enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:1.11.0"
 
 
@@ -2887,25 +2887,25 @@ def _assert_image_starts_under_hardened_capabilities(
 
     info = backend.create(thread_id="smoke", sandbox_id=sandbox_id)
     try:
-        # The production deadline, single-sourced: the sync and async
-        # provider paths destroy the container after exactly this budget, so
-        # a longer one here could pass while every real acquisition fails.
-        # (create() completes docker run — including the image pull — before
-        # this timer starts, so the pull is not part of the budget.)
+        # 制作期限，单一来源:同步和自动同步提供方
+        # 路径在完成这个预算后会摧毁容器，所以在每次
+        # 真正的收购失败时，这里更长的路径会通过。
+        # (create ()) 在此计时器开始前完成多克跑
+        # ——包括图像拉出——,所以拉出不是预算的一部分。 )
         ready = wait_for_sandbox_ready(info.sandbox_url, timeout=SANDBOX_LOCAL_PROVIDER_READY_TIMEOUT)
         if not ready:
-            # Fail diagnosably: the entrypoint's own log tells us whether the
-            # capability set is still incomplete (chown/chmod/useradd/su
-            # errors) or the services are merely slow.
+            # 无法诊断:入口的日志告诉我们，能力设置是否
+            # 仍然不完整(chown/chmod/useradd/su
+            # 错误),或者服务只是缓慢的。
             logs = subprocess.run(
                 ["docker", "logs", info.container_name],
                 capture_output=True,
                 text=True,
                 timeout=30,
             )
-            # supervisord only reports exit codes in the container log; the
-            # failing program's own stderr goes to files inside the container.
-            # Pull the usual suspects so the failure is actionable in CI.
+            # 主管只报告容器日志中的出站代码。失败程序自
+            # 己的 stderr 会转到容器内部的文件。
+            # 找寻一般的疑犯这样失败就可以被起诉 CI.
             prog_logs = subprocess.run(
                 [
                     "docker",
@@ -2926,9 +2926,9 @@ def _assert_image_starts_under_hardened_capabilities(
         backend.destroy(info)
 
 
-# `live`: pulls and runs external images, so the default offline suite
-# (`make test` = `-m "not live"`) never touches the network. The daemon probe
-# happens inside the helper — never at collection time.
+# `live`:拉出并运行外出图像，因此默认的下行套件
+# `make test` = `-m "not live"` )从不触
+# 碰网络。 守护进程探测器发生在帮助者内部——从不在收集时间。
 @pytest.mark.live
 def test_default_image_starts_under_hardened_capabilities(monkeypatch):
     """Preserve real-image coverage for the configured/default AIO image.

@@ -25,7 +25,7 @@ _PATTERNS = (
 
 
 def _tokens(value: str) -> list[str]:
-    # Keep decimal versions intact: 4.1 must not accidentally match 4.10.
+    # 保持小数版本完整:4.1不能意外匹配4.10.
     return [part for part in re.findall(r"[a-z]+|\d+(?:\.\d+)*|[\u4e00-\u9fff]+", value.casefold()) if part != "v"]
 
 
@@ -39,7 +39,7 @@ def _matches(query: str, model: Any) -> bool:
         return False
     for spelling in _spellings(model):
         available = _tokens(spelling)
-        # CamelCase names such as DeepSeek also admit their initials (ds).
+        # CamelCase 等名称 DeepSeek 也承认了它们的首字母(ds).
         for word in re.findall(r"[A-Za-z]+", spelling):
             capitals = "".join(re.findall(r"[A-Z]", word))
             if len(capitals) > 1:
@@ -71,8 +71,8 @@ def resolve_model_control(text: str, models: list[Any], *, model_name: str | Non
             candidates = [model for model in models if _matches(model_name, model)]
     else:
         candidates = [model for model in models if _matches(query, model)]
-    # "Use Python to ..." is an ordinary task. Unknown versioned or explicitly
-    # named models, however, must not fall through to a misleading model reply.
+    # "使用 Python 到."是一件普通的任务，但未
+    # 知的版本或明确命名的模型，决不能落入误导的模型回覆。
     if not candidates and model_name is None and not re.search(r"\bv\d|模型|\bmodel\b", query, re.IGNORECASE):
         return result
     offset = len(text) - len(text.lstrip()) + match.end()

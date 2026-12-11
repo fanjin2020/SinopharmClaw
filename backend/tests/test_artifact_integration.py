@@ -123,7 +123,7 @@ def test_handle_projected_into_model_context():
 
     result = agent.invoke({"messages": [HumanMessage(content="make then read")]}, config, context={"thread_id": THREAD_ID})
 
-    # Round 3 is the request after both capture and consumption happened.
+    # 3轮是捕捉和消耗发生后的请求。
     round3 = model.received[-1]
     durable_blocks = [message.content for message in round3 if getattr(message, "additional_kwargs", {}).get("durable_context_data")]
     handle = next(e["handle"] for e in result["tool_artifacts"] if e["tool_call_id"] == "call_make")
@@ -238,7 +238,7 @@ def test_corner_quoted_artifact_resolves_after_source_message_is_gone(tmp_path, 
     source = ToolMessage(id="corner-report", content=f"已生成{opener}{real_ref}{closer}。", tool_call_id="call_make", name="make_file")
     update = ArtifactCaptureMiddleware().before_model({"messages": [source]}, runtime)
     assert update is not None
-    # Restore only the persisted registry: the tool result may have been compacted away.
+    # 只恢复已存在的登记册:工具结果可能已经收紧。
     registry = json.loads(json.dumps(update["tool_artifacts"]))
     assert len(registry) == 1
     request = ToolCallRequest(

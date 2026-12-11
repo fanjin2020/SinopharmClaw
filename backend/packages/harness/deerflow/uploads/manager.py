@@ -36,8 +36,8 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_STAGING_PREFIX = ".upload-"
 UPLOAD_STAGING_SUFFIX = ".part"
-# Staging files younger than this are treated as in flight by the startup sweep.
-# Mirrors the project-document ``.staging`` orphan guard (``projects/trash.py``).
+# 启动扫描时，将比这更小的存储文件视为飞行中的文件。
+# 镜像项目文件 ``.staging`` 孤儿后卫 ``projects/trash.py``.
 UPLOAD_STAGING_MIN_AGE = timedelta(hours=24)
 
 _MAX_FILENAME_BYTES = 255
@@ -77,8 +77,8 @@ def normalize_filename(filename: str) -> str:
         raise ValueError(f"Filename is unsafe: {filename!r}")
     if "\x00" in safe:
         raise ValueError(f"Filename contains NUL: {filename!r}")
-    # Reject backslashes — on Linux Path.name keeps them as literal chars,
-    # but they indicate a Windows-style path that should be stripped or rejected.
+    # 拒绝回击——在Linux上 Path.name,它们保持为字面
+    # 字符，但它们表示一个Windows风格的路径，应该被剥去或拒绝。
     if "\\" in safe:
         raise ValueError(f"Filename contains backslash: {filename!r}")
     if len(safe.encode("utf-8")) > _MAX_FILENAME_BYTES:
@@ -128,8 +128,8 @@ def claim_unique_filename(name: str, seen: set[str]) -> str:
         tag = f"_{counter}"
         budget = _MAX_FILENAME_BYTES - len(tag.encode("utf-8")) - len(suffix.encode("utf-8"))
         if budget < 1:
-            # Pathological suffix that leaves no room for a stem; keep the
-            # unique tag and fit the rest (stem + suffix tail) around it.
+            # 病理后缀为一干所无。保留了独特的标记并
+            # 适合其周围的其余(stem +后缀尾).
             candidate = _fit_utf8_bytes(stem + suffix, _MAX_FILENAME_BYTES - len(tag.encode("utf-8"))) + tag
         else:
             candidate = f"{_fit_utf8_bytes(stem, budget)}{tag}{suffix}"
@@ -204,8 +204,8 @@ def _iter_upload_dirs(base_dir: Path):
 
 
 def _staging_entry_stat(entry: os.DirEntry[str]) -> os.stat_result:
-    # ``os.lstat`` rather than ``entry.stat``: on Windows a ``DirEntry`` stat leaves
-    # ``st_nlink`` at zero, and the published-alias rule in the sweep depends on it.
+    # ``os.lstat`` 而不是 ``entry.stat``: 在Windows a ``DirEntry``
+    # 上,stat leats ``st_nlink`` 以0为单位，而所被公布的-别名规则在扫荡中则取决于它。
     return os.lstat(entry.path)
 
 
@@ -221,21 +221,21 @@ def _uploads_dir_entry_stats(uploads_dir: Path) -> dict[str, os.stat_result]:
         with os.scandir(uploads_dir) as entries:
             stats: dict[str, os.stat_result] = {}
             for entry in entries:
-                # ``_staging_entry_stat`` uses ``os.lstat`` rather than
-                # ``entry.stat``: on Windows a ``DirEntry`` stat reports zero
-                # for ``st_dev``/``st_ino`` and leaves ``st_nlink`` at zero
-                # (the same limitation the ``st_nlink`` note above records),
-                # so it can never match a real inode there.
+                # ``_staging_entry_stat`` 使用 ``os.lstat``
+                # 而不是 ``entry.stat``:在Windows a
+                # ``DirEntry`` 上,Stat报告为 ``st_dev`` / ``st_ino``
+                # 为零。而出 ``st_nlink`` 为零(与以上记录
+                # ``st_nlink`` 注相同的限制),因此它永远无法与那里真正的inode相匹配。
                 try:
                     stats[entry.name] = _staging_entry_stat(entry)
                 except FileNotFoundError:
-                    continue  # vanished mid-scan; nothing left to clean
+                    continue  # 中扫描消失。 已无清理
                 except OSError:
                     logger.warning("Could not stat upload staging file %s; keeping it", entry.path, exc_info=True)
                     continue
             return stats
     except FileNotFoundError:
-        return {}  # directory vanished during cleanup
+        return {}  # 目录在清理过程中已消失
     except OSError:
         logger.warning("Could not scan uploads directory for stale staging files: %s", uploads_dir, exc_info=True)
         return {}
@@ -300,7 +300,7 @@ def cleanup_stale_upload_staging_files(base_dir: Path | str | None = None, *, mi
             if not is_upload_staging_file(name) or not stat.S_ISREG(st.st_mode):
                 continue
             if not _staging_name_shares_inode_with_sibling(entry_stats, name, st) and st.st_mtime >= cutoff:
-                continue  # a lone, young part may still be in flight on another replica
+                continue  # 孤独的年轻部分可能还在另一起复制品上飞行
             try:
                 os.unlink(uploads_dir / name)
                 removed += 1
@@ -354,9 +354,9 @@ def open_upload_file_no_symlink(base_dir: Path, filename: str, *, exclusive: boo
     has_nofollow = hasattr(os, "O_NOFOLLOW")
 
     if has_nofollow:
-        # POSIX: O_NOFOLLOW makes open() fail with ELOOP if dest is a symlink.
-        # O_EXCL makes open() fail with EEXIST if dest already exists, so an
-        # upload can never open and truncate an earlier file of the same name.
+        # POSIX: O_NOFOLLOW 如果dest是同义词，则会以 ELOOP 失败来开口。
+        # O_EXCL 打开( ) 失败 EEXIST 如果 dest
+        # 已经存在，那么上传就永远无法打开和切换一个同名的更早文件。
         flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_EXCL
         if hasattr(os, "O_NONBLOCK"):
             flags |= os.O_NONBLOCK
@@ -369,10 +369,10 @@ def open_upload_file_no_symlink(base_dir: Path, filename: str, *, exclusive: boo
             except FileExistsError:
                 if exclusive:
                     raise
-                # Regular-file collision: claim the next free ``_N`` suffix
-                # against the directory's current contents and retry. The
-                # existing file is never opened, so its bytes survive intact,
-                # and the O_EXCL retry keeps concurrent uploads off one inode.
+                # 常规文件相撞: 以目录当前内容为条件， 声
+                # 称下一个免费 ``_N`` 后缀并重试。 现
+                # 有文件从未打开， 因此其字节未变， 且重试
+                # O_EXCL 仍会同时上传一个inode。
                 if seen is None:
                     seen = _existing_dir_names(base_dir)
                 seen.add(dest.name)
@@ -393,8 +393,8 @@ def open_upload_file_no_symlink(base_dir: Path, filename: str, *, exclusive: boo
                 os.close(fd)
         return dest, fh
 
-    # Windows: retain pre-open validation and reject an occupied destination
-    # atomically with O_EXCL, then validate the newly claimed descriptor.
+    # Windows:保留了开放前的验证，并在解剖上拒绝一个
+    # 被占用的目的地 O_EXCL,然后验证新声称的描述符。
     if not exclusive and st is not None and _replacement_destination_is_hardlinked(st):
         raise UnsafeUploadPathError(f"Upload destination has multiple links: {safe_name}")
 
@@ -420,9 +420,9 @@ def open_upload_file_no_symlink(base_dir: Path, filename: str, *, exclusive: boo
         except FileExistsError:
             if exclusive:
                 raise
-            # Regular-file collision: same contract as the POSIX branch —
-            # claim the next free ``_N`` suffix and retry under O_EXCL so an
-            # existing file is never opened and truncated (issue #3750).
+            # 常规文件相撞:与 POSIX 分行相同的合同——声称下
+            # 一个免费 ``_N`` 后缀并重试在 O_EXCL 下，
+            # 所以一个已存在的文件永远不打开并被截取(出#3750.
             if seen is None:
                 seen = _existing_dir_names(base_dir)
             seen.add(dest.name)
@@ -434,7 +434,7 @@ def open_upload_file_no_symlink(base_dir: Path, filename: str, *, exclusive: boo
 
     try:
         opened_stat = os.fstat(fd)
-        # Both modes create new files under O_EXCL and require one link.
+        # 这两个模式都在 O_EXCL 下创建了新文件并需要一条链接。
         if not stat.S_ISREG(opened_stat.st_mode) or opened_stat.st_nlink != 1:
             raise UnsafeUploadPathError(f"Upload destination is not an exclusive regular file: {safe_name}")
         fh = os.fdopen(fd, "wb")
@@ -483,8 +483,8 @@ def _open_upload_copy_source(base_dir: Path, filename: str, src: Path, *, snapsh
                 return
             shutil.copyfileobj(src_fh, captured)
             captured.seek(0)
-        # Release the caller's file before publication, so removal during a
-        # collision retry is supported on hosts that cannot unlink open files.
+        # 在发布前释放调用者的文件，因此在碰撞重试
+        # 时被支持去除，在无法解接打开文件的主机上。
         yield captured, src_stat
 
 
@@ -512,8 +512,8 @@ def copy_upload_file_no_symlink(base_dir: Path, filename: str, src: Path, *, sna
     safe_name = normalize_filename(filename)
     with _open_upload_copy_source(base_dir, safe_name, src, snapshot_path=snapshot_path) as (captured, src_stat):
         validate_upload_destination(base_dir, safe_name)
-        # Skip known collisions before staging; the atomic link still decides
-        # whether this candidate is free when concurrent writers publish.
+        # 启动前跳过已知相撞。 当同时的作者发表
+        # 时， 原子链接仍然决定此候选是否自由。
         seen = _existing_dir_names(base_dir)
         candidate = claim_unique_filename(safe_name, seen)
         while True:
@@ -560,8 +560,8 @@ def _publish_upload_copy_source(base_dir: Path, filename: str, source: BinaryIO,
                 except OSError:
                     logger.warning("Failed to remove invalid upload copy: %s", dest, exc_info=True)
                 raise
-            # Keep staging timestamps fresh until publication, so the orphan
-            # sweep cannot remove an in-flight copy of an old source.
+            # 继续重新设置时间戳直到发布， 所以
+            # 孤儿扫描不能移除旧源的飞行中复制件。
             if os.utime in os.supports_fd:
                 os.utime(staged_fh.fileno(), ns=(src_stat.st_atime_ns, src_stat.st_mtime_ns))
     finally:
@@ -631,21 +631,21 @@ def apply_upload_sandbox_permits(file_path: os.PathLike[str] | str, extra_mode_b
     if hasattr(os, "O_NOFOLLOW") and hasattr(os, "fchmod"):
         open_flags = os.O_RDONLY | os.O_NOFOLLOW
         if hasattr(os, "O_NONBLOCK"):
-            # The uploads directory is sandbox-writable, so the sandbox can swap
-            # the just-written file for a FIFO before this open. Without
-            # O_NONBLOCK an O_RDONLY open on a FIFO blocks in the kernel waiting
-            # for a writer (before the fstat regular-file check below), hanging
-            # ingestion and occupying a Gateway file-IO executor thread that
-            # coroutine cancellation cannot interrupt. O_NONBLOCK returns
-            # immediately; the S_ISREG check then skips the non-regular inode.
+            # 上传目录是可被沙盒- writable的，所以沙箱可
+            # 以在打开前将正写文件交换为 FIFO. 没有
+            # O_NONBLOCK a O_RDONLY 打开在 FIFO
+            # 内核上等待写作的块上(下面的fstat正写文件检
+            # 查之前),挂入并占用网关文件 - IO 执行器会话,
+            # 粗体取消不能中断。 O_NONBLOCK 立即返回。
+            # S_ISREG 检查然后跳过非常规的inode。
             open_flags |= os.O_NONBLOCK
         try:
             fd = os.open(file_path, open_flags)
         except OSError as exc:
-            # The path disappeared, stopped resolving, or became a symlink
-            # after lstat. Leave permissions untouched for these expected
-            # replacement races, but surface operational failures such as
-            # EACCES so callers cannot report an unreadable upload as ready.
+            # 路径消失、 停止解析或成为lstat 后的
+            # 共通点。 对这些预期的替换种族保留权限，
+            # 但表面操作失败， 如 EACCES, 因此
+            # 调用者无法报告无法读取的上传内容已准备好。
             if exc.errno in {errno.ENOENT, errno.ENOTDIR, errno.ELOOP}:
                 return
             raise
@@ -658,9 +658,9 @@ def apply_upload_sandbox_permits(file_path: os.PathLike[str] | str, extra_mode_b
             os.close(fd)
         return
 
-    # Windows / platforms without O_NOFOLLOW + fchmod: retain the lstat-guarded
-    # chmod fallback. Expected replacement races are no-ops; permission errors
-    # must still reach the caller.
+    # Windows / 平台不使用 O_NOFOLLOW +
+    # fchmod:保留lstat-guarded chmod 回
+    # 退。 期望替换的比赛是无操作的。许可错误必须仍然到达呼叫者。
     try:
         os.chmod(file_path, stat.S_IMODE(file_stat.st_mode) | extra_mode_bits)
     except OSError as exc:
@@ -698,11 +698,11 @@ def list_files_in_dir(directory: Path) -> dict:
                 try:
                     st = entry.stat(follow_symlinks=False)
                 except OSError as exc:
-                    # The entry can vanish between the scandir sweep and this stat
-                    # (the DELETE endpoint via delete_file_safe, possibly from
-                    # another replica, or a sandbox process removing its own file).
-                    # Same policy as the chmod path above: skip expected races,
-                    # surface operational errors like EACCES.
+                    # 条目可以在扫描器扫描和这个STAT(通过
+                    # delete_file_safe 的 DELETE 端点之间消失，可
+                    # 能来自另一个复制件，或者一个沙箱进程去除自己的文件).
+                    # 与上方chmod路径相同的策略:跳过预
+                    # 期的种族，表面操作错误如 EACCES.
                     if exc.errno in {errno.ENOENT, errno.ENOTDIR, errno.ELOOP}:
                         logger.debug("Skipped upload entry that vanished mid-scan: %s", entry.path)
                         continue
@@ -717,8 +717,8 @@ def list_files_in_dir(directory: Path) -> dict:
                     }
                 )
     except (FileNotFoundError, NotADirectoryError):
-        # Thread deletion or a sandbox process may remove or replace the
-        # directory after the is_dir() check. Keep the collected snapshot.
+        # 会话删除或沙箱进程可以在 is_dir
+        # 检查后删除或替换目录。保存所收集的快照。
         logger.debug("Uploads directory vanished mid-scan, keeping partial snapshot of %d entries: %s", len(files), directory)
     return {"files": files, "count": len(files)}
 

@@ -46,7 +46,7 @@ async def test_0032_remains_in_the_single_migration_chain():
     assert script.get_revision(DOCUMENT_SUMMARIES).down_revision == IDEMPOTENCY
     assert script.get_revision(CHANNEL_BINDINGS).down_revision == DOCUMENT_SUMMARIES
     assert script.get_revision(USER_DISABLED).down_revision == CHANNEL_BINDINGS
-    # alembic_version.version_num is VARCHAR(32).
+    # alembic_version. version_num 为 VARCHAR (32.
     assert len(REVISION) <= 32
 
 
@@ -111,11 +111,11 @@ async def test_0032_upgrade_keeps_runs_and_downgrade_drops_everything(tmp_path, 
             assert names <= shape["indexes"][table], table
         assert shape["uniques"]["uq_scheduled_task_event"] == ["task_id", "anchor", "event"]
         async with engine.connect() as conn:
-            # Never backfilled: legacy runs stay "interactive or unknown".
+            # 从未回填:遗留的运行会保持"互动或未知".
             row = (await conn.execute(sa.text("SELECT origin_kind, change_seq, status FROM runs WHERE run_id='legacy-run'"))).one()
         assert tuple(row) == (None, 7, "success")
 
-        # The unique key deduplicates lifecycle events at the database level.
+        # 独特的密钥在数据库层面对生命周期事件进行分解。
         insert = sa.text(
             "INSERT INTO scheduled_task_events (id,user_id,task_id,thread_id,occurrence_id,anchor,event,reason_code,after_run_id,payload_json,created_at) "
             "VALUES (:id,'owner','task','origin','occ','occ','task_finished','max_runs',NULL,'{}',CURRENT_TIMESTAMP)"
@@ -134,7 +134,7 @@ async def test_0032_upgrade_keeps_runs_and_downgrade_drops_everything(tmp_path, 
         async with engine.connect() as conn:
             assert (await conn.execute(sa.text("SELECT change_seq FROM runs WHERE run_id='legacy-run'"))).scalar_one() == 7
 
-        # Downgrade then upgrade again is clean.
+        # 降级后再升级是干净的。
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         assert TABLES <= (await _shape(engine))["tables"]
     finally:
@@ -168,7 +168,7 @@ async def test_0032_completes_a_partially_applied_upgrade(tmp_path, backend):
             assert (await conn.execute(sa.text("SELECT version FROM thread_read_versions WHERE user_id='owner'"))).scalar_one() == 3
             assert (await conn.execute(sa.text("SELECT version_num FROM alembic_version"))).scalar_one() == REVISION
 
-        # A downgrade that already removed part of the schema still completes.
+        # 已经移除了部分计划的一个降级仍然完成。
         async with engine.begin() as conn:
             await conn.execute(sa.text("DROP TABLE scheduled_task_events"))
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)

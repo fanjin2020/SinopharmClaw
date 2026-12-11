@@ -50,9 +50,9 @@ class _FrozenClock(datetime):
 
 
 def test_timestamped_fallbacks_stay_distinct_on_a_coarse_clock(monkeypatch):
-    # A host clock whose tick is coarser than the microsecond stamp (Windows'
-    # system-time tick is ~15 ms) hands back one value for all five samples in a
-    # burst. The fallback bound must not depend on the clock advancing between
+    # 显示时间比微秒印章更紧的宿主时钟( Windows
+    # 的系统时刻勾选为) ~15 手拿回来一个值，
+    # 所有五个样本在一个爆发。 回退约束不得取决于在
     # yields.
     monkeypatch.setattr(output_names, "MAX_COLLISION_PROBES", 1)
     monkeypatch.setattr(output_names, "datetime", _FrozenClock)
@@ -78,8 +78,8 @@ def test_both_capture_tools_share_the_candidate_sequence():
 
 @pytest.mark.asyncio
 async def test_screenshot_retries_a_held_timestamp_fallback(tmp_path, monkeypatch):
-    # Browserless already retried a held timestamped name; the screenshot tool
-    # now shares that bound instead of giving up after one stamp.
+    # 浏览器无所不在已经重试了一个被持有的时间标记的名
+    # 称。 截图工具现在共享绑定而不是在一面印章后放弃。
     monkeypatch.setattr(output_names, "MAX_COLLISION_PROBES", 1)
     monkeypatch.setattr(_StepClock, "ticks", 0)
     monkeypatch.setattr(output_names, "datetime", _StepClock)

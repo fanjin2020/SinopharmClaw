@@ -1,26 +1,26 @@
-# DeerFlow - Unified Development Environment
+# DeerFlow - 统一发展环境。
 
 .PHONY: help config config-upgrade test-config-version check check-agent-guidance install extension-install extension-upgrade extension-list extension-enable extension-disable extension-remove setup doctor support-bundle detect-thread-boundaries detect-blocking-io dev dev-daemon dev-multi dev-multi-check dev-multi-down start start-daemon nginx stop up down prod-logs clean docker-init docker-start docker-stop docker-logs docker-logs-frontend docker-logs-gateway docker-logs-redis setup-sandbox
 
 BASH ?= bash
 BACKEND_UV_RUN = cd backend && uv run
 
-# Detect OS for Windows compatibility
+# 检测 OS Windows 兼容性
 ifeq ($(OS),Windows_NT)
     SHELL := cmd.exe
     PYTHON ?= python
-    # Run repo shell scripts through Git Bash when Make is launched from cmd.exe / PowerShell.
+    # 由 cmd.exe / PowerShell 出道后跑出仓库贝壳脚本通过Git Bash.
     RUN_SHELL_SCRIPT = call scripts\run-with-git-bash.cmd
 else
     PYTHON ?= python3
-    # Invoke repo shell scripts through an explicit interpreter, so recipes keep
-    # working in checkouts that lost the executable bit (zip download,
+    # 使用明确解释器进行Invoke仓库 shell
+    # 脚本，所以食谱在丢失可执行位的取出(zip下載,
     # core.fileMode=false, non-POSIX filesystem).
     RUN_SHELL_SCRIPT = $(BASH)
 endif
 
 FRONTEND_PNPM = $(PYTHON) ../scripts/pnpm.py
-# What `make clean` deletes; shared by its help line and deletion notice.
+# 何 `make clean` 删除。与其帮助行和删除通知共享。
 RUNTIME_DATA_CONTENTS = database, users, threads, uploads, memory, secrets
 
 help:
@@ -68,7 +68,7 @@ help:
 	@echo "  make docker-logs-gateway - View Docker gateway logs"
 	@echo "  make docker-logs-redis - View Docker Redis logs"
 
-## Setup & Diagnosis
+## 设置和诊断
 setup:
 	@$(BACKEND_UV_RUN) python ../scripts/setup_wizard.py
 
@@ -93,14 +93,14 @@ config-upgrade:
 test-config-version:
 	@$(RUN_SHELL_SCRIPT) ./scripts/test-config-version.sh
 
-# Check required tools
+# 检查所需工具
 check:
 	@$(PYTHON) ./scripts/check.py
 
 check-agent-guidance:
 	@$(PYTHON) ./scripts/check_agent_guidance.py
 
-# Install all dependencies
+# 安装所有依赖关系
 install:
 	@echo "Installing backend dependencies..."
 	@cd backend && uv sync --locked
@@ -147,41 +147,41 @@ extension-remove:
 	$(if $(and $(filter command line,$(origin NAME)),$(strip $(value NAME))),,$(error usage: make extension-remove NAME=<extension>))
 	@cd backend && uv run --frozen --no-group extensions deerflow extensions remove --name-env __deerflow_extension_name__
 
-# Pre-pull sandbox Docker image (optional but recommended)
+# 推前沙箱 Docker 图像(可选但推荐)
 setup-sandbox:
 	@$(RUN_SHELL_SCRIPT) ./scripts/setup-sandbox.sh
 
-# Start all services in development mode (with hot-reloading)
+# 以开发模式启动所有服务( 带有热重装)
 dev:
 	@$(PYTHON) ./scripts/check.py
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --dev
 
-# Start all services in production mode (with optimizations).
+# 以生产模式(并有优化)启动所有服务。
 # SKIP_FRONTEND_BUILD=1 reuses the existing frontend build instead of running
-# `next build`; see scripts/serve.sh --skip-frontend-build.
+# `next build`;参见脚本/ serve.sh -skip-fontend-build.
 start:
 	@$(PYTHON) ./scripts/check.py
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --prod $(if $(filter 1,$(SKIP_FRONTEND_BUILD)),--skip-frontend-build)
 
-# Start all services in daemon mode (background)
+# 以守护进程模式( 背景) 启动所有服务
 dev-daemon:
 	@$(PYTHON) ./scripts/check.py
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --dev --daemon
 
-# Start prod services in daemon mode (background)
+# 以守护进程模式( 背景) 启动 prod 服务
 start-daemon:
 	@$(PYTHON) ./scripts/check.py
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --prod --daemon $(if $(filter 1,$(SKIP_FRONTEND_BUILD)),--skip-frontend-build)
 
-# Start nginx alone in the foreground with the local dev config
+# 以本地 dev 配置在前景中单独启动 nginx
 nginx:
 	@$(RUN_SHELL_SCRIPT) ./scripts/nginx.sh
 
-# Stop all services
+# 停止所有服务
 stop:
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --stop
 
-# Two Gateways on shared Postgres, Redis and DEER_FLOW_HOME (scripts/dev_multi_instance.sh --help)
+# 2 网关关于共享 Postgres, Redis 和 DEER_FLOW_HOME (scripts/ dev_multi_instance.sh -- -- 帮助)
 dev-multi:
 	@$(RUN_SHELL_SCRIPT) ./scripts/dev_multi_instance.sh up
 
@@ -191,8 +191,8 @@ dev-multi-check:
 dev-multi-down:
 	@$(RUN_SHELL_SCRIPT) ./scripts/dev_multi_instance.sh down
 
-# Clean up: deletes local runtime data, not just temporary files. The guard
-# runs before stop, which would otherwise stop a running stack's sandboxes.
+# 清理:删除本地运行时数据， 而不仅仅是临时文件。
+# 守护者在停止前会运行， 否则会停止运行堆栈沙箱。
 clean:
 	@$(RUN_SHELL_SCRIPT) ./scripts/check-data-not-in-use.sh
 	@$(MAKE) --no-print-directory stop
@@ -202,26 +202,26 @@ clean:
 	@echo "✓ Cleanup complete"
 
 # ==========================================
-# Docker Development Commands
+# Docker 发展指挥部。
 # ==========================================
 
-# Initialize Docker containers and install dependencies
+# 初始化 Docker 容器并安装依赖性
 docker-init:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh init
 
-# Start Docker development environment
+# 启动 Docker 发展环境
 docker-start:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh start
 
-# Stop Docker development environment
+# 停止 Docker 开发环境
 docker-stop:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh stop
 
-# View Docker development logs
+# 视图 Docker 开发日志
 docker-logs:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh logs
 
-# View Docker development logs
+# 视图 Docker 开发日志
 docker-logs-frontend:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh logs --frontend
 docker-logs-gateway:
@@ -230,17 +230,17 @@ docker-logs-redis:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh logs --redis
 
 # ==========================================
-# Production Docker Commands
+# 生产 Docker
 # ==========================================
 
-# Build and start production services
+# 建设和启动生产服务
 up:
 	@$(RUN_SHELL_SCRIPT) ./scripts/deploy.sh
 
-# Stop and remove production containers
+# 停止和拆除生产容器
 down:
 	@$(RUN_SHELL_SCRIPT) ./scripts/deploy.sh down
 
-# Follow production container logs (stack started by `make up`)
+# 追踪生产容器记录(从 `make up` 开始)
 prod-logs:
 	@$(RUN_SHELL_SCRIPT) ./scripts/docker.sh logs --prod

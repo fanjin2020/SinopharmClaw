@@ -136,19 +136,19 @@ class TypeSafeGuardrailProvider:
     policy_id = "deerflow.guardrails.typesafe"
     policy_version = "1.1.0"
 
-    #: Prefix of every reason code this provider publishes. A dialect for another endpoint
-    #: overrides it so a denial names the service that actually decided.
+    #: 此提供方发布的每个语序代码的前缀。 用于另一个
+    #终点的方言: 覆盖它， 这样拒绝命名实际决定的服务。
     code_prefix = "typesafe"
 
-    #: Names this service in a message about a response that carried no answer at all.
+    #: 将此项服务命名为关于一个完全没有答案的响应的信息。
     provider_name = "TypeSafe"
 
-    #: The config block whose values reached this provider, for the missing-credential message.
+    #: 其值达到此值提供方的配置块，用于缺失的证书信息。
     configuration_source = _CONFIGURATION_SOURCE
 
-    #: Raised when an evaluation produced no usable verdict. A dialect overrides the class so a
-    #: failure names its own service, while staying inside the same exception family the
-    #: middleware's ``guardrails.fail_closed`` mapping already handles.
+    #: 当评价没有产生可用判断时， 调值会上升。 方言会超越类中， 如
+    #此: 失败命名自己的服务， 而保留在同一例外家族中: 中间软件的
+    #``guardrails.fail_closed`` 映射已经处理。
     error_class = TypeSafeGuardrailError
 
     def __init__(
@@ -203,7 +203,7 @@ class TypeSafeGuardrailProvider:
         self._questions: dict[str, Question] = {_QUESTION_ID: self._question}
         self._cache: OrderedDict[tuple[str, str], _CacheEntry] = OrderedDict()
 
-    # --- dialect hooks ------------------------------------------------------
+    # --方言钩--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _code(self, suffix: str) -> str:
         return f"{self.code_prefix}.{suffix}"
@@ -238,7 +238,7 @@ class TypeSafeGuardrailProvider:
             "cache_ttl_seconds": self._cache_ttl_seconds,
         }
 
-    # --- decision paths ---------------------------------------------------
+    # -- -- -- --决定之路 -- --
 
     def evaluate(self, request: GuardrailRequest) -> GuardrailDecision:
         prepared = self._prepare(request)
@@ -290,7 +290,7 @@ class TypeSafeGuardrailProvider:
     def _state(self, probe: _Probe) -> dict[str, object]:
         return {"tool_call": {"name": probe.tool_name, "arguments": probe.arguments_text}}
 
-    # --- preflight (local, no network) ------------------------------------
+    # --- 飞行前(地上，无网) -- --
 
     def _prepare(self, request: GuardrailRequest) -> _Probe | GuardrailDecision:
         """Build the state to send, or return a decision that needs no network.
@@ -322,18 +322,18 @@ class TypeSafeGuardrailProvider:
         try:
             arguments_text = json.dumps(tool_input, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
             state_text = json.dumps({"tool_call": {"name": tool_name, "arguments": arguments_text}}, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
-            # The UTF-8 encode belongs inside this guard: a lone surrogate is a str
-            # that json.dumps emits verbatim, so it passes both dumps calls and only
-            # fails when the digest is encoded. Letting UnicodeEncodeError escape
-            # would turn a local validation failure into a provider *error*, which
-            # fail_closed=false converts into running the tool unevaluated.
+            # 密码 UTF -8 属于这个守护内部: 孤独的代用是一串字符串，
+            # json.dumps 逐字发出， 因此它通过两次倾覆的呼叫， 并
+            # 且只有在摘要编码后才会失败。 释放 UnicodeEncodeError
+            # 逃出会将本地验证失败变成一个提供方 *error *,
+            # fail_closed = false 转换为未评价的工具运行。
             state_digest = hashlib.sha256(state_text.encode("utf-8")).hexdigest()[:_DIGEST_CHARS]
-        except (TypeError, ValueError) as exc:  # UnicodeEncodeError arrives here through ValueError
+        except (TypeError, ValueError) as exc:  # UnicodeEncodeError 通过 ValueError 到达这里。
             return self._state_unusable("unserializable", reason=type(exc).__name__, digest="unavailable")
-        # Character count of the canonical argument JSON, not its wire size: one
-        # CJK character is three UTF-8 bytes, so a byte limit here would move the
-        # boundary this fallback has always drawn (the shared client counts bytes
-        # when a consumer asks it to; it changes no limit).
+        # 犬形参数的字符计数 JSON,而不是其线条大小:
+        # 1 CJK 字符为3 UTF -8字节，因此此
+        # 处的字节限制会移动这个回退一直所绘制的边界(共享客
+        # 户端当消费者要求时会算出字节。它不会改变限制).
         if len(arguments_text) > self._max_state_chars:
             return self._state_unusable("too_large", limit=self._max_state_chars, length=len(arguments_text), digest=state_digest)
         return _Probe(tool_name=tool_name, arguments_text=arguments_text, state_digest=state_digest, state_text=state_text)
@@ -358,12 +358,12 @@ class TypeSafeGuardrailProvider:
 
     def _model_decision(self, *, allow: bool, probability: float, model: str, state_digest: str, cached: bool) -> GuardrailDecision:
         code = self._code("allowed" if allow else "tool_call_risky")
-        # repr(): the recorded probability and threshold must replay to the same
-        # verdict, so neither is rounded for display. repr() round-trips exactly.
-        # ``model`` is already bounded by recordable_model: it is response
-        # content, so a value outside the recordable shape arrives as a digest and
-        # never as the echoed text this message would otherwise carry into the
-        # ToolMessage, the run journal, the logs and the report.
+        # repr (): 记录的概率和阈值必须重放到同一判断，
+        # 因此没有圆形显示。 repr () 圆通路精确。
+        # ``model`` 已经以 recordable_model
+        # 为界:这是响应内容，所以可记录形状以外的一个
+        # 值会作为摘要而来，从不象回放的文本那样，否则，这个消息
+        # 会带入 ToolMessage,运行日记，日志和报告。
         message = f"{code}: p={probability!r} {'<' if allow else '>='} t={self._threshold!r} model={model} cached={str(cached).lower()} digest={state_digest} policy={self._policy_ref()}"
         return GuardrailDecision(
             allow=allow,
@@ -375,7 +375,7 @@ class TypeSafeGuardrailProvider:
     def _policy_ref(self) -> str:
         return f"{self.policy_id}@{self.policy_version}"
 
-    # --- cache ------------------------------------------------------------
+    # ----缓存-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _cache_get(self, probe: _Probe) -> _CacheEntry | None:
         if self._cache_size <= 0 or self._cache_ttl_seconds <= 0:
@@ -385,11 +385,11 @@ class TypeSafeGuardrailProvider:
         if entry is None:
             return None
         if entry.expires_at <= time.monotonic():
-            # pop(): sync evaluation can run on executor threads when a turn
-            # produces parallel tool calls, so another thread may already have
-            # removed this same expired entry. A bare ``del`` would raise
-            # KeyError, which the middleware reports as a provider error and,
-            # under fail_closed, turns into a spurious denial.
+            # pop (): 当一个转弯产生平行工具调用时，同步
+            # 评价可以运行在执行器上会话，所以另一个会话可能已经删
+            # 除了这个已过期的条目。一个光线 ``del`` 会
+            # 提高 KeyError,中间软件报告错误为提供方，而
+            # 在 fail_closed 下，则变成虚假的否认。
             self._cache.pop(key, None)
             return None
         return entry

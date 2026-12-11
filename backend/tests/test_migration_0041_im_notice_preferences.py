@@ -54,7 +54,7 @@ def _engine(tmp_path, backend):
 
 
 def _schema_diff(connection):
-    # Import only through the production registration module, not the new model.
+    # 仅通过生产注册模块，而不会通过新模式来导入。
     import deerflow.persistence.models  # noqa: F401
 
     context = MigrationContext.configure(
@@ -93,17 +93,17 @@ async def test_im_preferences_upgrade_retry_downgrade_and_schema_parity(tmp_path
             assert await connection.run_sync(lambda conn: sa.inspect(conn).get_pk_constraint(TABLE)["constrained_columns"]) == ["owner_user_id", "provider"]
             assert await connection.run_sync(lambda conn: sa.inspect(conn).get_foreign_keys(TABLE)) == []
             assert await connection.run_sync(_schema_diff) == []
-            # No fake auth row is needed, even when SQLite enforces foreign keys.
+            # 即使 SQLite 执行外钥时，也不需要假的认证行。
             assert (await connection.execute(sa.select(UserRow.id).where(UserRow.id == "default"))).scalar_one_or_none() is None
             await connection.execute(sa.text(f"INSERT INTO {TABLE} (owner_user_id,provider,enabled) VALUES ('default','feishu',false)"))
-            # The durable server default, not an ORM client default, preserves opt-in.
+            # 持久服务器默认，而不是 ORM 客户端默认，保存了选择入内。
             await connection.execute(sa.text(f"INSERT INTO {TABLE} (owner_user_id,provider) VALUES ('default','wecom')"))
 
         with pytest.raises(sa.exc.IntegrityError):
             async with engine.begin() as connection:
                 await connection.execute(sa.text(f"INSERT INTO {TABLE} (owner_user_id,provider) VALUES ('default','feishu')"))
 
-        # Simulate retry after DDL/data committed but revision stamping did not.
+        # 模拟重试 DDL 后/数据已承诺，但修订后盖章没有。
         await asyncio.to_thread(command.stamp, cfg, PREVIOUS)
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
         async with engine.connect() as connection:
@@ -114,7 +114,7 @@ async def test_im_preferences_upgrade_retry_downgrade_and_schema_parity(tmp_path
         async with engine.connect() as connection:
             assert not await connection.run_sync(lambda conn: sa.inspect(conn).has_table(TABLE))
             assert (await connection.execute(sa.select(UserPreferenceRow.value).where(UserPreferenceRow.user_id == "alice"))).scalar_one() is False
-        # Retrying a completed downgrade is also harmless.
+        # 重新试验完成的降级也是无害的。
         await asyncio.to_thread(command.stamp, cfg, REVISION)
         await asyncio.to_thread(command.downgrade, cfg, PREVIOUS)
         await asyncio.to_thread(command.upgrade, cfg, REVISION)
@@ -130,8 +130,8 @@ async def test_im_preferences_upgrade_retry_downgrade_and_schema_parity(tmp_path
 
 
 def test_fresh_bootstrap_registers_preferences_without_an_auth_user(tmp_path):
-    # Fresh interpreter: another collected test must not accidentally register
-    # the model and hide a missing import from persistence.models.
+    # 新鲜翻译:另一个收集的测试不得意外注册模型并隐藏一个缺
+    # 失的从 persistence.models 处导入。
     program = textwrap.dedent("""
         import asyncio, json, sys
         import sqlalchemy as sa

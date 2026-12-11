@@ -101,11 +101,11 @@ def test_cached_crlf_text_round_trips_byte_exactly_into_diffs(tmp_path):
     change = {c.path: c for c in result.files}["/mnt/user-data/workspace/notes.md"]
     assert "-second" in change.diff
     assert "+third" in change.diff
-    # Pin the line counts: a host that translates newlines on the cache write
-    # and re-translates on read rounds the cached text up to "first\n\nsecond\n"
-    # (one spurious blank line per CRLF line), which shows up here as an extra
-    # deletion line. "-second"/"+third" alone stay present under that bug, so
-    # only the counts catch it — on any host, not just native Windows.
+    # 平线计数:一个在缓存写上翻译出新行并重译到已读回回转
+    # 的被缓存文本上到"第一\n\n秒\n"(每行一行
+    # CRLF ),它在这里显示为多行删除。 "-第二"/
+    # ""第三"只在该bug下保持存在，所以只有计数才能
+    # 抓住它——在任何主机上，而不只是本地Windows.
     assert (change.additions, change.deletions) == (1, 1), change.diff
 
 
@@ -114,9 +114,9 @@ def test_cached_crlf_text_round_trips_byte_exactly_into_diffs(tmp_path):
 def test_scan_keeps_other_files_when_a_file_disappears_before_hashing(tmp_path, monkeypatch, include_text, size):
     roots = _roots(tmp_path)
     workspace, outputs = [root.host_path for root in roots]
-    # Byte-pinned fixtures (tests/AGENTS.md): a text-mode write translates the
-    # LF byte into CRLF on native Windows, and the compared snapshot text
-    # would then round-trip as "report\r\n" instead of "report\n".
+    # 字节标注测试夹具(tests/ AGENTS.md:一种文本-模式书写
+    # 将 LF 字节翻译为 CRLF 在本地Windows上，比较的快照文
+    # 本会再作"report\r\n"来回行走而不用"report\n"来。
     (workspace / "a-kept.txt").write_bytes(b"kept\n")
     vanished = workspace / "scratch.txt"
     vanished.write_text("x" * size, encoding="utf-8")
@@ -325,7 +325,7 @@ def test_count_diff_lines_ignores_only_real_headers():
         "@@ -1,2 +1,2 @@",
         "-old",
         "+new",
-        # Content lines that happen to start with +++/--- must still count.
+        # 恰好从 \ /--- 开始的内容行仍然必须计算。
         "+++added",
         "---removed",
     ]
@@ -364,7 +364,7 @@ def test_count_diff_lines_counts_content_starting_with_dashes_or_pluses():
 
 
 def test_scan_workspace_roots_walks_subdirectories_in_sorted_order(tmp_path, monkeypatch):
-    # The truncation boundary must not depend on the filesystem's directory order.
+    # 切换边界不得取决于文件系统的目录顺序。
     roots = _roots(tmp_path)
     workspace = roots[0].host_path
     for name in ("a", "b"):
@@ -408,9 +408,9 @@ def test_scan_workspace_roots_skips_stdio_mcp_temp_files(tmp_path):
     mcp_tmp = workspace / ".mcp" / "tmp"
     mcp_tmp.mkdir(parents=True)
     (mcp_tmp / "debug.json").write_text("internal", encoding="utf-8")
-    # `.mcp` is excluded by directory name at any depth, matching the other
-    # entries in EXCLUDED_DIR_NAMES and staying robust if a server ever
-    # creates a relative `.mcp` from a cwd below the workspace root.
+    # `.mcp` 在任何深度都按目录名称被排除，匹配了
+    # EXCLUDED_DIR_NAMES 中的其他条目，如果一个服务器曾经从工
+    # 作空间根下方的cwd创建出一个相对 `.mcp`,则保持坚固。
     nested_mcp = workspace / "project" / ".mcp"
     nested_mcp.mkdir(parents=True)
     (nested_mcp / "nested.json").write_text("internal", encoding="utf-8")
@@ -528,9 +528,9 @@ def test_compare_snapshots_hides_sensitive_and_binary_file_content(tmp_path):
 
 @pytest.fixture
 def symlink_support(tmp_path):
-    # Real symlink creation needs elevated privilege on stock Windows (no Developer
-    # Mode / admin); skip gracefully there instead of failing the whole run. Linux/CI
-    # and WSL create symlinks natively, so this exercises the real behavior there.
+    # 真正的同音链接创建需要在sock Windows上提高特权(没有开发者
+    # 模式/管理);跳过平滑地那里而不是整个运行失败。 Linux/ CI
+    # 和 WSL 在本土上创建同音链接，因此，这可以在那里演练真正的行为。
     probe_link = tmp_path / "_symlink_probe"
     try:
         probe_link.symlink_to(tmp_path)
@@ -549,7 +549,7 @@ def test_compare_snapshots_classifies_symlink_replacing_file_as_symlink_created(
     before = scan_workspace_roots(roots)
     assert before.files["/mnt/user-data/workspace/config.txt"].symlink is False
 
-    # Simulate an agent run doing: rm config.txt && ln -s <outside path> config.txt
+    # 模拟一个运行智能体: rm config.txt Q- s < side path > config.txt
     (workspace / "config.txt").unlink()
     (workspace / "config.txt").symlink_to(outside_target)
     after = scan_workspace_roots(roots)
@@ -587,9 +587,9 @@ def test_scan_workspace_roots_captures_symlinks_as_metadata_only_stubs(tmp_path,
 
 
 def test_compare_snapshots_reports_removed_symlink_without_replacement_as_deleted(tmp_path, symlink_support):
-    # Scope boundary: a symlink that is genuinely removed with nothing taking its
-    # place is still "deleted" - only a symlink *newly occupying* a path (created or
-    # replacing a prior non-symlink) gets the distinct "symlink_created" status.
+    # 范围边界:真正被移除而无任何内容占据其位置的相接链仍然被"删
+    # 除"——只有相接链 *新占据*一条路径(创建或取代了之前的非相
+    # 接链)获得" symlink_created "的区别状态。
     roots = _roots(tmp_path)
     workspace = roots[0].host_path
     outside_target = tmp_path / "outside-target.txt"
@@ -899,8 +899,8 @@ async def test_workspace_changes_route_forwards_include_files_flag():
 
 
 def test_normalize_symlink_target_strips_extended_length_drive_prefix(monkeypatch):
-    # The strip only applies on Windows hosts, so force the platform here;
-    # this test runs on the ubuntu-only CI too.
+    # 条条仅适用于Windows主机，因此强迫平台在此;
+    # 测试也只运行于ubuntu CI 上。
     monkeypatch.setattr(os, "name", "nt")
     assert _normalize_symlink_target(r"\\?\C:\Users\u1\target.txt") == r"C:\Users\u1\target.txt"
 
@@ -912,11 +912,11 @@ def test_normalize_symlink_target_strips_extended_length_unc_prefix(monkeypatch)
 
 def test_normalize_symlink_target_preserves_volume_guid_and_degenerate_prefixes(monkeypatch):
     monkeypatch.setattr(os, "name", "nt")
-    # Volume-GUID paths are absolute Windows targets in their own namespace;
-    # stripping the prefix would leave a relative-looking path.
+    # 卷- GUID 路径是 Windows 绝对目标， 属于它们自己的命名空间;
+    # 剥去前缀会留下一条相对外观的路径。
     target = r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\folder\target.txt"
     assert _normalize_symlink_target(target) == target
-    # Only a drive letter followed by a colon and a separator is a drive path.
+    # 只有驱动函后有克号与分隔符才是驱动路径。
     for degenerate in (r"\\?\C:", r"\\?\1:\x", r"\\?\:"):
         assert _normalize_symlink_target(degenerate) == degenerate
 
@@ -927,15 +927,15 @@ def test_normalize_symlink_target_leaves_relative_and_plain_posix_targets_verbat
 
 
 def test_normalize_symlink_target_leaves_mid_string_prefix_verbatim():
-    # Backslash is a legal filename byte on POSIX, so only a *leading*
-    # extended-length prefix may ever be stripped.
+    # 后斜拉是 POSIX 上的合法文件名字节，
+    # 因此只有"领头"的扩展前缀才能被剥去。
     for target in (r"/data/\\?\weird-target.txt", r"C:\data\\?\nested.txt"):
         assert _normalize_symlink_target(target) == target
 
 
 def test_normalize_symlink_target_is_identity_off_windows(monkeypatch):
-    # The strip is gated on Windows hosts: readlink(2) on POSIX returns the
-    # literal string the link was created with, so a target that starts with
-    # "\\?\" there must be recorded verbatim.
+    # 条被门封在Windows主机上:读取链接(2)
+    # POSIX 上，返回链接创建时的字串，所
+    # 以一个以"\\?\"开头的目标必须逐字记录。
     monkeypatch.setattr(os, "name", "posix")
     assert _normalize_symlink_target(r"\\?\C:\Users\u1\target.txt") == r"\\?\C:\Users\u1\target.txt"

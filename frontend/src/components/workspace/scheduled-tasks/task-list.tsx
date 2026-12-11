@@ -36,8 +36,8 @@ export type TaskStatusLine = {
 };
 
 /**
- * The one status line under a task in the list: when it runs next, that it is
- * running now, or who stopped it and why. Never an ISO time or enum name.
+ * 列表中任务下的一个状态行: 当它运行时， 它正在运行， 或者是谁
+ * 停止它和为什么。 永远不要使用 ISO 时间或 enum 名称。
  */
 export function taskListStatusLine(
   task: ScheduledTask,

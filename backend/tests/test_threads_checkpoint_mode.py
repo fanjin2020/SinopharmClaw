@@ -54,20 +54,20 @@ async def _run_thread_lifecycle(mode: str, checkpointer: Any) -> dict[str, Any]:
     config: dict[str, Any] = {"configurable": {"thread_id": "thread-parity"}}
     inject_checkpoint_mode(config, mode)
 
-    # Multi-turn writes.
+    # 多转相写。
     for i in range(3):
         await graph.ainvoke({"messages": [HumanMessage(content=f"question-{i}", id=f"h{i}")]}, config)
 
-    # Latest materialized state.
+    # 最新实现状态。
     latest = await accessor.aget(config)
     latest_messages = _normalize_messages(latest.values)
 
-    # Bounded history: limit must hold and the walk must be newest-first.
+    # 被束缚的历史:限制必须坚持，行走必须是最新的第一。
     history = await accessor.ahistory(config, limit=2)
     history_shapes = [_normalize_messages(snapshot.values) for snapshot in history]
 
-    # Branch from the first checkpoint (regenerate flow): the fork inherits
-    # the pre-branch state, then new writes append on top.
+    # 从第一个检查点起分行(再生流):分叉
+    # 继承了分行前状态，再将新写子附加到上。
     first_checkpoint_id = history[-1].config["configurable"]["checkpoint_id"]
     branch_config: dict[str, Any] = {"configurable": {"thread_id": "thread-parity", "checkpoint_ns": "", "checkpoint_id": first_checkpoint_id}}
     inject_checkpoint_mode(branch_config, mode)
@@ -75,8 +75,8 @@ async def _run_thread_lifecycle(mode: str, checkpointer: Any) -> dict[str, Any]:
     branched = await accessor.aget(branch_config)
     branch_messages = _normalize_messages(branched.values)
 
-    # Compaction-style wholesale write through the mutation graph: replace
-    # the message list with an Overwrite, no node scheduling.
+    # 收缩式批发写通过变异图:用一个
+    # 覆盖，节点调度来替换信件列表。
     mutation_graph = build_state_mutation_graph("compact", mode, get_thread_state_schema(mode))
     mutation_accessor = CheckpointStateAccessor.bind(mutation_graph, checkpointer, mode=mode)
     compacted_messages = [HumanMessage(content="summary so far", id="h-summary")]
@@ -84,7 +84,7 @@ async def _run_thread_lifecycle(mode: str, checkpointer: Any) -> dict[str, Any]:
     compacted = await accessor.aget(config)
     compacted_messages_seen = _normalize_messages(compacted.values)
 
-    # The thread keeps working on top of the compacted state.
+    # 会话型机车继续以紧凑型状态为顶部。
     await graph.ainvoke({"messages": [HumanMessage(content="after-compact", id="h3b")]}, config)
     resumed = await accessor.aget(config)
     resumed_messages = _normalize_messages(resumed.values)
@@ -141,8 +141,8 @@ async def test_delta_thread_avoids_per_step_full_message_blobs(tmp_path) -> None
     full_total, full_blobs = await _blob_checkpoint_counts("full", "full.sqlite3")
 
     assert delta_total > 0 and full_total > 0
-    # Delta: at most the periodic snapshot carries a blob; full: every
-    # message-writing checkpoint does.
+    # 三角洲: 最多周期快照带有一个
+    # blob; 满: 每条信件写作检查点。
     assert delta_blobs <= 1, f"delta checkpoints re-serialized messages: {delta_blobs}/{delta_total}"
     assert full_blobs >= 4, f"full mode should blob messages per step: {full_blobs}/{full_total}"
 

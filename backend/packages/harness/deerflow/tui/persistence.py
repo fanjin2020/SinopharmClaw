@@ -42,9 +42,9 @@ class _LoopThread:
         try:
             return future.result(timeout)
         except TimeoutError:
-            # A bridge deadline must not leave pending DB work running after
-            # the caller has given up. A coroutine's own TimeoutError already
-            # completed the future and should propagate unchanged.
+            # 桥梁的最后期限不得在呼叫者放弃后 DB
+            # 等待工程的到来。 皮管 TimeoutError
+            # 已经完成了未来，应该保持不变。
             if not future.done():
                 future.cancel()
             raise

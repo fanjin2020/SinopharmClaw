@@ -72,14 +72,14 @@ async def test_unchanged_window_skips_llm_and_preserves_state(asynchronous):
     snapshot = copy.deepcopy(state)
 
     first = await _compact(mw, state, _runtime(), asynchronous)
-    assert _calls(mw) == 1  # first time the input is seen: LLM is called, proves no-op
+    assert _calls(mw) == 1  # 第一次看到输入时: LLM 是调用，证明没有
     second = await _compact(mw, state, _runtime(), asynchronous)
 
     assert _calls(mw) == 1  # skipped
     assert second.summary_text == "S" and type(second.summary_text) is str
-    assert _ids(second) == _ids(first)  # same compaction outcome as the LLM path
+    assert _ids(second) == _ids(first)  # 与 LLM 路径相同的收缩结果
     assert state["summary_text"] == snapshot["summary_text"]
-    assert [m.id for m in state["messages"]] == [m.id for m in snapshot["messages"]]  # input untouched
+    assert [m.id for m in state["messages"]] == [m.id for m in snapshot["messages"]]  # 未调整输入
     assert mw.summary_skip_count == 1
 
 
@@ -91,10 +91,10 @@ async def test_changed_window_still_calls_llm(asynchronous):
     assert _calls(mw) == 1
 
     await _compact(mw, _state("S", first="different window"), _runtime(), asynchronous)
-    assert _calls(mw) == 2  # new messages -> new prompt
+    assert _calls(mw) == 2  # 新信件 - > 新提示
 
     await _compact(mw, _state("older summary"), _runtime(), asynchronous)
-    assert _calls(mw) == 3  # new previous summary -> new prompt
+    assert _calls(mw) == 3  # 新建上一个摘要 - > 新的提示
 
 
 @pytest.mark.anyio
@@ -171,7 +171,7 @@ async def test_skip_is_visible_in_p0_telemetry(asynchronous):
     events = [e for e in await store.list_events("t1", "r1") if e["event_type"] == "middleware:summarize"]
     changes = [e["content"]["changes"] for e in events]
     assert [c["llm_call_skipped"] for c in changes] == [False, True]
-    assert [c["noop"] for c in changes] == [True, True]  # P0 fields intact
+    assert [c["noop"] for c in changes] == [True, True]  # P0 田地完好无损
     assert [c["call_count"] for c in changes] == [1, 2]
     assert [c["skip_count"] for c in changes] == [0, 1]
     assert [c["noop_count"] for c in changes] == [1, 2]
@@ -219,8 +219,8 @@ def test_cache_failure_falls_back_to_llm(monkeypatch):
     monkeypatch.setattr(mw, "_noop_prompt_cache_lock", broken_lock)
     result = mw.compact_state(_state("S"), _runtime(), force=True)
     assert result is not None and result.summary_text == "S"
-    assert _calls(mw) == 2  # lookup failed -> normal LLM path
-    assert broken_lock.__enter__.call_count == 2  # lookup and store both exercise the injected exception
+    assert _calls(mw) == 2  # 搜索失败 - > 正常 LLM 路径
+    assert broken_lock.__enter__.call_count == 2  # 查找和存储两个操作插入的例外
     broken_lock.__exit__.assert_not_called()
 
     monkeypatch.setattr(mw, "_noop_prompt_cache_lock", cache_lock)

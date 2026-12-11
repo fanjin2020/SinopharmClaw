@@ -42,7 +42,7 @@ from app.gateway.services import (
 from deerflow.runtime.runs.worker import _build_runtime_context, _install_runtime_context
 
 # ---------------------------------------------------------------------------
-# Helpers — real production code paths
+# 帮助者——真实生产代码路径
 # ---------------------------------------------------------------------------
 
 
@@ -57,7 +57,7 @@ def _make_request(
     if user_id_str is None:
         user = None
     else:
-        # User.id is UUID in production; honour that
+        # User.id 是 UUID 生产中的;
         user = SimpleNamespace(
             id=UUID(user_id_str),
             email="alice@local",
@@ -106,7 +106,7 @@ def _make_paths_mock(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# L1-L3: HTTP wire format → start_run → worker._build_runtime_context
+# L1 - L3: HTTP 有线格式 → start_run → worker._build_runtime_context
 # ---------------------------------------------------------------------------
 
 
@@ -239,7 +239,7 @@ class TestConfigAssembly:
 
 
 # ---------------------------------------------------------------------------
-# L4-L7: Real LangGraph create_agent driving the real setup_agent tool
+# L4 - L7:真 LangGraph create_agent 驾驶真 setup_agent 工具
 # ---------------------------------------------------------------------------
 
 
@@ -254,8 +254,8 @@ def _build_real_bootstrap_graph(authenticated_user_id: str):
 
     from deerflow.tools.builtins.setup_agent_tool import setup_agent
 
-    # First model turn: emit a tool_call for setup_agent
-    # Second model turn (after tool result): final answer (terminates the loop)
+    # 第一型号转会:发出 a tool_call 为 setup_agent
+    # 第二型号转会工具结果后): 最终答案 (终止回转)
     fake_model = FakeToolCallingModel(
         responses=[
             AIMessage(
@@ -304,9 +304,9 @@ async def test_real_graph_real_setup_agent_writes_to_authenticated_user_dir(tmp_
         thread_id="thread-e2e-1",
     )
 
-    # Replay worker.run_agent's runtime construction. This is the key step:
-    # it is what makes ToolRuntime.context contain user_id when the tool
-    # actually fires.
+    # 重放 worker.run_agent ' 运行时构造。 这是关键步骤:
+    # 才叫"我"这个名字 ToolRuntime.
+    # 内有 user_id 当工具实际开火时。
     runtime_ctx = _build_runtime_context("thread-e2e-1", "run-1", config.get("context"), None)
     _install_runtime_context(config, runtime_ctx)
     runtime = Runtime(context=runtime_ctx, store=None)
@@ -314,12 +314,12 @@ async def test_real_graph_real_setup_agent_writes_to_authenticated_user_dir(tmp_
 
     graph = _build_real_bootstrap_graph(auth_uid)
 
-    # Patch get_paths only (the file-system rooting); everything else is real
+    # 补丁 get_paths 只使用( 文件系统根入); 其他一切都是真实的
     with patch(
         "deerflow.config.agents_config.get_paths",
         return_value=_make_paths_mock(tmp_path),
     ):
-        # Drive the real graph. This goes through real ToolNode + real Runtime merge.
+        # 驱动真实的图表。 这要经过真实的 ToolNode + 真实的运行时合并。
         final_state = await graph.ainvoke(
             {"messages": [HumanMessage(content="Create an agent named e2e-agent")]},
             config=config,
@@ -328,13 +328,13 @@ async def test_real_graph_real_setup_agent_writes_to_authenticated_user_dir(tmp_
     expected_dir = tmp_path / "users" / auth_uid / "agents" / "e2e-agent"
     default_dir = tmp_path / "users" / "default" / "agents" / "e2e-agent"
 
-    # Load-bearing assertions:
+    # 负载断言:
     assert expected_dir.exists(), f"Agent directory not found at the authenticated user's path. Expected: {expected_dir}. tmp_path tree: {[str(p) for p in tmp_path.rglob('*')]}"
     assert (expected_dir / "SOUL.md").read_text() == "# My E2E Agent\n\nA SOUL written by the model."
     assert (expected_dir / "config.yaml").exists()
     assert not default_dir.exists(), "REGRESSION: agent landed under users/default/. user_id propagation broke somewhere between HTTP layer and ToolRuntime.context."
 
-    # And final state should reflect tool success
+    # 最后状态应该反映工具的成功
     last = final_state["messages"][-1]
     assert "Done" in (last.content if isinstance(last.content, str) else str(last.content))
 
@@ -353,7 +353,7 @@ async def test_inject_failure_falls_back_to_default_proving_test_is_load_bearing
     config = _assemble_config(
         body_config={"recursion_limit": 50},
         body_context={"agent_name": "fallback-agent", "is_bootstrap": True},
-        request_user_id=None,  # no auth — inject is a no-op
+        request_user_id=None,  # 无认证 - 注射是无操作
         thread_id="thread-e2e-2",
     )
 
@@ -378,7 +378,7 @@ async def test_inject_failure_falls_back_to_default_proving_test_is_load_bearing
 
 
 # ---------------------------------------------------------------------------
-# L5: Sub-graph runtime propagation (the task tool case)
+# L5:子图运行时传播 (任务工具箱)
 # ---------------------------------------------------------------------------
 
 
@@ -399,7 +399,7 @@ async def test_subgraph_invocation_preserves_user_id_in_runtime(tmp_path: Path):
 
     auth_uid = "deadbeef-0000-1111-2222-333344445555"
 
-    # Inner graph: same as the bootstrap flow
+    # 内图:与靴子的流相同
     inner_model = FakeToolCallingModel(
         responses=[
             AIMessage(
@@ -437,8 +437,8 @@ async def test_subgraph_invocation_preserves_user_id_in_runtime(tmp_path: Path):
         "deerflow.config.agents_config.get_paths",
         return_value=_make_paths_mock(tmp_path),
     ):
-        # Direct sub-graph invoke (mimics what a subagent invocation looks like
-        # — distinct ainvoke call, but parent config carries the same runtime).
+        # 直接子图引用(模仿一个子智能体引用的外形——明显的
+        # ainvoke call,但父词配置带有相同的运行时.).
         await inner_graph.ainvoke(
             {"messages": [HumanMessage(content="Create subgraph-agent")]},
             config=config,
@@ -451,7 +451,7 @@ async def test_subgraph_invocation_preserves_user_id_in_runtime(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# L6: Sync tool path through ContextThreadPoolExecutor
+# L6:同步工具路径通 ContextThreadPoolExecutor 互联网档案馆的存檔，存档日期2013-12-21.
 # ---------------------------------------------------------------------------
 
 
@@ -501,7 +501,7 @@ def test_sync_tool_dispatch_through_thread_pool_uses_runtime_context(tmp_path: P
         "deerflow.config.agents_config.get_paths",
         return_value=_make_paths_mock(tmp_path),
     ):
-        # Use SYNC invoke to hit the ContextThreadPoolExecutor path
+        # 使用 SYNC 触发以击中 ContextThreadPoolExecutor 路径
         graph.invoke(
             {"messages": [HumanMessage(content="Create sync-agent")]},
             config=config,

@@ -11,18 +11,18 @@ from pydantic_core import PydanticCustomError
 from deerflow.runtime.stream_modes import RunStreamMode, UnsupportedStreamModeError, normalize_stream_modes
 from deerflow.utils.thread_id import validate_thread_id
 
-# Upper bound on explicit conversation references per run; ``/api/features``
-# reports it so a UI can cap its selection to the same number.
+# 每跑一次在明确对话引用上绑定的。 ``/api/features``
+# 报告它这样 UI 可以将其选择限制在同名数字。
 MAX_CONVERSATION_REFERENCES = 3
 
-# One reference as the field accepts it; the conflict guard probes with the
-# same annotation so its acceptance set is exactly the field's, now and after
-# a pydantic upgrade (lax mode also coerces tuples, sets, generators, ...).
+# 一种参比方式是: 球场接受。 冲突后卫探测器使用相同的注释， 所
+# 以它的接受集正是球场的， 现在和在pydantic升级后(lax
+# 模式还强迫tuple, set, generator,...).
 ConversationReference = Annotated[str, Field(strict=True, min_length=1, max_length=2048)]
 _REFERENCES_ADAPTER = TypeAdapter(list[ConversationReference])
-# Inputs the lift never materialises: lists and tuples can be read again, and
-# str, bytes and dict are rejected by the field as a whole (``list_type``), a
-# verdict the field must keep reporting itself.
+# 输入升降机永远不会实现:列表和拖曳可以被再读取，而
+# str,字节和dict被整个字段 ``list_type``
+# 拒绝，这是字段必须不断报告自己的判决。
 _READ_MANY_TIMES = (list, tuple, str, bytes, bytearray, dict)
 
 
@@ -77,10 +77,10 @@ class RunCreateRequest(BaseModel):
         references = context["conversation_references"]
         top_level = data.get("conversation_references")
         if isinstance(top_level, Iterable) and not isinstance(top_level, _READ_MANY_TIMES):
-            # Anything else the field would coerce may be walkable only once
-            # (a generator, or an object whose ``__iter__`` hands out one).
-            # Materialise it so the probe below and the field validate the same
-            # items, instead of the field seeing an exhausted input as [].
+            # 场所胁迫的任何其他东西只能行走一次(一个发电机，或者
+            # 一个 ``__iter__`` 将一个物体伸出来).
+            # 将它实际化，这样下面的探测器和场验证相同的项
+            # 目，而不是看到一个已耗尽的输入作为[]的场。
             top_level = list(top_level)
             data = {**data, "conversation_references": top_level}
         lifted = {**data, "context": {key: value for key, value in context.items() if key != "conversation_references"}}
@@ -90,7 +90,7 @@ class RunCreateRequest(BaseModel):
             try:
                 top_level = _REFERENCES_ADAPTER.validate_python(top_level)
             except ValidationError:
-                # Let the field report its own error instead of a misleading conflict.
+                # 让实地报告自己的错误，而不是误导性冲突。
                 return data
         if top_level:
             raise PydanticCustomError("conversation_references_conflict", "Pass conversation_references at the top level or in context, not both")
@@ -167,9 +167,9 @@ class RunCreateRequest(BaseModel):
     @field_validator("stream_resumable", mode="before")
     @classmethod
     def reject_resumable_streams(cls, value: Any) -> Any:
-        # LangGraph SDK clients always send this field (its default is ``False``, which the
-        # payload's ``None`` filter keeps). ``False`` asks for the non-resumable stream
-        # DeerFlow already serves, so only an explicit ``True`` requests the unsupported feature.
+        # LangGraph SDK 客户端总是发送此字段(默认为 ``False``,是请
+        # 求数据's ``None`` 过滤器保存). ``False`` 要求非可还原的流
+        # DeerFlow 已经服务，所以只有一个明文 ``True`` 请求不支持的特性。
         if value is None or value is False:
             return value
         raise PydanticCustomError(

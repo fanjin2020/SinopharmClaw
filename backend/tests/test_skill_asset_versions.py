@@ -33,7 +33,7 @@ def assets(tmp_path, monkeypatch):
     repository = SkillMutationRepository(sessions)
     runtime = SkillMutationRuntime(repository, owners=frozenset({"owner"}))
     configure_mutation_runtime(runtime)
-    # This suite checks canonical versions; view semantics have their own suite.
+    # 这个套房检查犬形版本。取景语义有他们自己的套房。
     monkeypatch.setattr("deerflow.skills.projection._rebuild_user_locked", lambda *_: None)
     yield storage, runtime, repository
     configure_mutation_runtime(None)
@@ -169,7 +169,7 @@ def test_every_new_asset_acquire_rejects_unresolved_owner(assets, monkeypatch, e
         raise HostCapabilityError("NEEDS_REPAIR")
 
     monkeypatch.setattr(repository, "check_readable", blocked)
-    # Even an otherwise fresh thread projection must honor the DB barrier.
+    # 即使是新鲜的会话投影也必须遵守 DB 屏障。
     monkeypatch.setattr("deerflow.skills.projection._thread_projection_is_fresh", lambda *_: True)
     with pytest.raises(HostCapabilityError, match="NEEDS_REPAIR"):
         if entry == "shared":

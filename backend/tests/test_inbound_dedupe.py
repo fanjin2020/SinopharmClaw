@@ -33,7 +33,7 @@ def isolated_worker_env(monkeypatch):
 
 class _FakeDedupe:
     def __init__(self, backend: str) -> None:
-        self.backend = backend  # plain string, mimics DedupeStorageBackend.value
+        self.backend = backend  # 平面字符串， 相模 DedupeStorageBackend. value
 
 
 class _FakeDb:
@@ -62,20 +62,20 @@ def test_factory_auto_with_sqlite_resolves_memory():
 
 
 def test_factory_auto_with_postgres_and_multi_worker_resolves_postgres_store(monkeypatch):
-    # 'auto' shares Postgres state whenever the DB is Postgres, even with a single
-    # worker: the common K8s case is N pods x 1 worker sharing one DB, and gating on
-    # the in-pod worker count would silently disable cross-pod dedupe there. See the
-    # sibling ..._regardless_of_workers test for the documented behavior.
+    # 'auto' 分享 Postgres 状态， 只要 DB 是 Postgres,
+    # 即使只有一名工人: 一般的 K8s 案例是 N socks x 1
+    # 工人共享 DB, 而粘贴在 pod 工人的计数上会静静地禁用交叉 pod
+    # dedupe。 请参看 sible..._ 不论_ 工人的测试中记录的行为。
     monkeypatch.setenv("GATEWAY_WORKERS", "2")
     app = _FakeApp("auto", "postgres")
     assert isinstance(make_inbound_dedupe_store(app), PostgresInboundDedupeStore)
 
 
 def test_factory_auto_with_postgres_resolves_postgres_store_regardless_of_workers():
-    # 'auto' shares Postgres dedupe state whenever the DB is Postgres, including
-    # the common Kubernetes case of many replicas each running a single worker
-    # (GATEWAY_WORKERS=1) that still share one Postgres DB. Cross-pod dedupe must
-    # not depend on the in-pod worker count (issue #4120).
+    # 数据库为 PostgreSQL 时，auto 模式共享去
+    # 重状态。多个 Kubernetes Pod 即使分别只运
+    # 行一个 worker（GATEWAY_WORKERS=1）
+    # ，也能使用同一数据库做跨 Pod 去重（#4120）。
     app = _FakeApp("auto", "postgres")
     assert isinstance(make_inbound_dedupe_store(app), PostgresInboundDedupeStore)
 
@@ -88,8 +88,8 @@ def test_factory_explicit_postgres_resolves_postgres_store():
 def test_factory_explicit_postgres_without_postgres_db_falls_back_to_memory_and_warns(monkeypatch, caplog):
     import logging
 
-    # Explicit 'postgres' but the application DB is not Postgres: must warn and
-    # fall back to the in-process store rather than silently disabling dedupe.
+    # 明确"postgres",但应用程序 DB 不是postgres:
+    # 必须警告并倒回在程序商店，而不是默默地去除dupe.
     app = _FakeApp("postgres", "sqlite")
     with caplog.at_level(logging.WARNING):
         store = make_inbound_dedupe_store(app)
@@ -145,8 +145,8 @@ def test_factory_warns_when_auto_resolves_memory_under_multi_worker(monkeypatch,
 def test_factory_warns_under_the_uvicorn_worker_fallback(monkeypatch, caplog):
     import logging
 
-    # backend/Dockerfile and scripts/serve.sh start uvicorn with no --workers, so
-    # WEB_CONCURRENCY is what decides how many processes share no dedupe state.
+    # 后端/ Dockerfile和脚本/ serve.sh 以没有 -- -- 工人开始乌
+    # 维克纳，所以 WEB_CONCURRENCY 是决定有多少进程共享没有去dupe状态的。
     monkeypatch.delenv("GATEWAY_WORKERS", raising=False)
     monkeypatch.setenv("WEB_CONCURRENCY", "2")
     app = _FakeApp("memory", "sqlite")
@@ -159,9 +159,9 @@ def test_factory_warns_under_the_uvicorn_worker_fallback(monkeypatch, caplog):
 def test_factory_warns_when_an_unparsable_knob_hides_the_fallback_count(monkeypatch, caplog):
     import logging
 
-    # GATEWAY_WORKERS never reaches uvicorn on the launchers that pass no --workers, so
-    # an unusable value there must not report the deployment as single-worker while
-    # WEB_CONCURRENCY still starts the processes.
+    # GATEWAY_WORKERS 发射装置上通过 " 不 " --
+    # -- 工人 " 的装置上从未达到乌维克纳，因此，在
+    # WEB_CONCURRENCY 仍然开始进程的同时，不能以单工身份报告部署情况。
     monkeypatch.setenv("GATEWAY_WORKERS", "abc")
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
     app = _FakeApp("memory", "sqlite")
@@ -174,7 +174,7 @@ def test_factory_prefers_the_documented_knob_when_both_are_set(monkeypatch, capl
     import logging
 
     # docker-compose forwards GATEWAY_WORKERS as --workers, which outranks the
-    # WEB_CONCURRENCY uvicorn would otherwise read.
+    # WEB_CONCURRENCY 乌维克涅尔本会读出。
     monkeypatch.setenv("GATEWAY_WORKERS", "1")
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
     app = _FakeApp("memory", "sqlite")
@@ -186,8 +186,8 @@ def test_factory_prefers_the_documented_knob_when_both_are_set(monkeypatch, capl
 def test_factory_treats_a_blank_gateway_workers_as_unset(monkeypatch, caplog):
     import logging
 
-    # The compose command spells the fallback ${GATEWAY_WORKERS:-1}, so an exported
-    # empty value means "unset" rather than "no workers".
+    # 命令 Compose 拼写为回退 ${GATEWAY_WORKERS:-1}
+    # ,所以输出出的一个空值表示"被打倒",而不是"没有工人".
     monkeypatch.setenv("GATEWAY_WORKERS", "   ")
     monkeypatch.setenv("WEB_CONCURRENCY", "3")
     app = _FakeApp("auto", "sqlite")
@@ -197,7 +197,7 @@ def test_factory_treats_a_blank_gateway_workers_as_unset(monkeypatch, caplog):
 
 
 # ---------------------------------------------------------------------------
-# PostgresInboundDedupeStore (unit, mocked session factory)
+# PostgresInboundDedupeStore (单位，模拟的会场工厂)
 # ---------------------------------------------------------------------------
 
 
@@ -213,9 +213,9 @@ def _fake_session_factory(*, insert_rowcount: int = 1, execute_raises: BaseExcep
     """
     insert_result = MagicMock()
     insert_result.rowcount = insert_rowcount
-    # A truthy fetchone means the key was admitted (new delivery or an expired row
-    # re-admitted); None means a live conflict (duplicate). Mirrors the RETURNING
-    # channel contract.
+    # 真相取出(feelingone)是指键被接纳(新
+    # 交付或过期行被重新接纳); None 是指活相冲突
+    # (重复). 镜像 RETURNING 频道合同。
     insert_result.fetchone.return_value = ("c",)
     session = AsyncMock()
     if execute_raises is not None:
@@ -223,8 +223,8 @@ def _fake_session_factory(*, insert_rowcount: int = 1, execute_raises: BaseExcep
     else:
         session.execute = AsyncMock(
             side_effect=[
-                insert_result,  # conditional upsert result (fetchone -> row when admitted)
-                MagicMock(),  # lazy cleanup DELETE result (only when admitted)
+                insert_result,  # 有条件的升起结果( 切通 - > 输入时的行)
+                MagicMock(),  # 懒散清理 DELETE 结果(仅在被录取时)
             ]
         )
     begin_cm = AsyncMock()
@@ -245,10 +245,10 @@ async def test_postgres_try_record_new_then_conflict():
     factory, session = _fake_session_factory(insert_rowcount=1)
     store = PostgresInboundDedupeStore(session_factory=factory)
     key = ("github", "repo", "repo", "d1:uA:agentX")
-    # First delivery is inserted -> proceed (not a duplicate).
+    # 第一次交付插入 - > 继续(不是重复)。
     assert await store.try_record(key) is False
-    # Redelivery (same key) on a still-live row: ON CONFLICT -> DO UPDATE WHERE
-    # fails -> no row returned -> duplicate -> drop. Only the upsert runs.
+    # 静态行重放(同键): ON CONFLICT - > DO UPDATE
+    # WHERE 失败 - > 无行返回 - > 重复 - > 下降。只有上升运行。
     session.execute.side_effect = [MagicMock(fetchone=MagicMock(return_value=None))]
     assert await store.try_record(key) is True
 
@@ -258,49 +258,49 @@ async def test_postgres_try_record_uses_atomic_on_conflict_and_lazy_cleanup():
     factory, session = _fake_session_factory()
     store = PostgresInboundDedupeStore(session_factory=factory)
     await store.try_record(("slack", "T1", "C1", "123.456"))
-    # call 0: conditional upsert (INSERT ... ON CONFLICT DO UPDATE ... WHERE TTL);
-    # call 1: lazy cross-table cleanup (only on admit).
+    # 调用 0: 有条件的升降( N)INSERT ... ON CONFLICT DO UPDATE ... WHERE TTL);
+    # 拨打1:懒惰的交叉表清理(只在录取时).
     upsert_sql = session.execute.call_args_list[0].args[0].text
     cleanup_sql = session.execute.call_args_list[1].args[0].text
     assert "ON CONFLICT" in upsert_sql
     assert "DO UPDATE SET first_seen = now()" in upsert_sql
-    assert "first_seen < now()" in upsert_sql  # TTL reclamation condition
+    assert "first_seen < now()" in upsert_sql  # TTL 开垦条件
     assert "RETURNING" in upsert_sql
     assert "make_interval" in cleanup_sql
 
 
 @pytest.mark.asyncio
 async def test_postgres_try_record_reclaims_expired_unreleased_row():
-    # Reproduces the P1 defect: a key's row has passed the TTL but was never
-    # released (e.g. a crashed run). With the conditional upsert, the conflict
-    # fires DO UPDATE (WHERE first_seen < TTL is true), refreshes first_seen and
-    # RETURNS the row, so the redelivery is re-admitted (proceed, not dropped).
+    # 转载 P1 缺陷: 键行已经通过。 TTL 但从未获释(第3条)e.g。随
+    # 着有条件的上升，冲突起火 DO UPDATE (WHERE first_seen
+    # < TTL 实值 true),刷新点 first_seen 财务报告
+    # 和已审计财务报表 RETURNS,所以重送的被重新接收(已收到，没有丢弃).
     factory, session = _fake_session_factory()
     store = PostgresInboundDedupeStore(session_factory=factory)
     key = ("slack", "T1", "C1", "123.456")
-    # The upsert result returns a row, meaning the expired row was re-admitted
-    # (proceed, not a duplicate).
+    # 上行结果返回， 表示已过期行被重
+    # 新接收( 已复制， 而非重复)。
     assert await store.try_record(key) is False
 
     upsert_sql = session.execute.call_args_list[0].args[0].text
-    # The reclaim is part of the atomic upsert: a conditional DO UPDATE gated on
-    # the TTL, not a separate PK-scoped DELETE.
+    # 开垦是原子上升的一部分:一个被门口位于 TTL 上的条件 DO
+    # UPDATE,而不是一个单独的 PK -被扫描 DELETE.
     assert "ON CONFLICT" in upsert_sql
     assert "DO UPDATE SET first_seen = now()" in upsert_sql
     assert "first_seen < now() - make_interval" in upsert_sql
-    # Exactly two executes: the upsert (admitted/refreshed=True) + lazy cleanup.
+    # 完全执行两个:上行(被接受/再活= True )+懒散清理。
     assert len(session.execute.call_args_list) == 2
 
 
 @pytest.mark.asyncio
 async def test_postgres_try_record_alive_row_still_deduped_without_cleanup():
-    # A still-live (not expired) row for this key must remain a duplicate, and
-    # because no row is returned the lazy cleanup is skipped (only 1 execute).
+    # 此密钥的静态行( 未过期) 必须保持重复， 因为没
+    # 有返回行， 懒惰的清理被跳过( 只有 1 执行)。
     factory, session = _fake_session_factory()
     store = PostgresInboundDedupeStore(session_factory=factory)
     key = ("slack", "T1", "C1", "123.456")
     session.execute.side_effect = [
-        MagicMock(fetchone=MagicMock(return_value=None)),  # upsert: live conflict, no row
+        MagicMock(fetchone=MagicMock(return_value=None)),  # 升: 冲突现场， 无行
     ]
     assert await store.try_record(key) is True
     assert len(session.execute.call_args_list) == 1
@@ -310,7 +310,7 @@ async def test_postgres_try_record_alive_row_still_deduped_without_cleanup():
 async def test_postgres_try_record_fail_open_on_exception():
     factory, _ = _fake_session_factory(execute_raises=RuntimeError("db down"))
     store = PostgresInboundDedupeStore(session_factory=factory)
-    # Storage error must NOT drop the webhook: fail open = proceed (return False).
+    # 存储出错必须 NOT 将 Webhook: 失败时允许访问 = 进行(返回 False ).
     assert await store.try_record(("discord", "G1", "C1", "111")) is False
 
 
@@ -326,13 +326,13 @@ async def test_postgres_release_deletes_key():
 
 @pytest.mark.asyncio
 async def test_postgres_try_record_fail_open_when_no_session_factory(monkeypatch):
-    # When Postgres is selected but no session factory is available, the store
-    # must fail open (allow the message) rather than crash startup/handling.
+    # 当Postgres被选中但没有会话工厂可用时，商店必
+    # 须失败时允许访问 (允许消息) 而不是崩溃启动/处理。
     import deerflow.persistence.engine as engine_mod
 
     monkeypatch.setattr(engine_mod, "get_session_factory", lambda: None)
-    store = PostgresInboundDedupeStore()  # no injected factory -> resolved lazily
-    # No DB available must NOT drop the message: fail open = proceed (return False).
+    store = PostgresInboundDedupeStore()  # 任何注入工厂 - > 溶解的懒惰状态，第 DB 号可用 NOT
+    # 必须放弃信息:失败时允许访问=继续(返回 False )。
     assert await store.try_record(("discord", "G1", "C1", "111")) is False
 
 

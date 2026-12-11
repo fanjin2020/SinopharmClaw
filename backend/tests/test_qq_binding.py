@@ -77,7 +77,7 @@ async def test_binding_transfer_rejects_queued_old_owner(repo, tmp_path, monkeyp
         assert fresh.owner_user_id == "owner-b"
         assert await manager._get_bound_identity_rejection(fresh) is None
 
-        # A used browser code cannot transfer the identity back.
+        # 已使用的浏览器代码不能将身份转移回原位。
         await channel._handle_inbound(incoming("replay-a", "/connect code-a"))
         await channel._handle_inbound(incoming("after-replay"))
         assert bus.get_inbound_nowait().owner_user_id == "owner-b"

@@ -91,7 +91,7 @@ def test_exact_fit_preview_stops_before_following_content(tmp_path: Path) -> Non
     document = tmp_path / "report.md"
     original = "Z" * 2000 + "\nACTUAL CONTENT\n"
     document.write_text(original, encoding="utf-8")
-    # Markers describe truncation within an included line. Reaching the total
-    # budget stops the preview, just like reaching its five-line limit.
+    # 标记描述包含的行内的短线。 达到总预算
+    # 会停止预览， 就像达到其五行限制一样。
     assert extract_outline_for_file(document) == ([], ["Z" * 2000])
     assert document.read_text(encoding="utf-8") == original

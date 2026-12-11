@@ -127,7 +127,7 @@ export function writeComposerDraft(
       }),
     );
   } catch {
-    // Browser storage can be disabled or full; drafting must keep working.
+    // 浏览器存储器可以被禁用或被完全禁用。起草必须持续工作。
   }
 }
 
@@ -141,14 +141,14 @@ export function clearComposerDraft(
     }
     storage.removeItem(key);
   } catch {
-    // Browser storage can be disabled; sending must keep working.
+    // 浏览器存储器可以被禁用。发送必须持续工作。
   }
 }
 
 /**
- * Clear a stored draft only while it still holds the text that was sent.
- * A send can be dispatched after its composer is gone, by which time another
- * composer may have saved a different draft under the same key.
+ * 仅在保存已发送文本时清除已存储的草稿。
+ * 发件可以在其作曲家消失后发出，到那时，另一
+ * 位作曲家可能在同一密钥下保存了不同的草稿。
  */
 export function retireSentComposerDraft(
   storage: ComposerDraftStorage | null | undefined,

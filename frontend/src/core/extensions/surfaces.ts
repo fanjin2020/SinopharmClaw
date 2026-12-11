@@ -1,6 +1,6 @@
 import type { PluginSurface, SurfaceContext } from "./contracts";
 
-/** Shadow DOM scopes styles, not privileges: packages are administrator-trusted code. */
+/** Shadow DOM 的瞄准镜样式，不是权限:包是管理员信任的代码。 */
 export function mountSurface(
   container: HTMLElement,
   surface: PluginSurface,
@@ -21,7 +21,7 @@ export function mountSurface(
     try {
       controller?.dispose();
     } catch {
-      /* Contain plugin cleanup failures. */
+      /* 包含插件清理失败。 */
     }
     root.remove();
   };

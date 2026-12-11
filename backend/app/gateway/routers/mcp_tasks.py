@@ -202,10 +202,10 @@ async def cancel_mcp_task(
         user_id=user_id,
     )
     if not getattr(request.app.state, "mcp_tasks_available", False):
-        # The service exists whenever SQL persistence is configured, but the
-        # background loop that owns the remote cancel call only runs when
-        # mcp_tasks.enabled=true. Recording cancel_requested_at without a
-        # worker would acknowledge a cancellation nobody will ever perform.
+        # 服务在配置持续时间 SQL 时就存在，但拥有远程取消调用的
+        # 背景循环只在 mcp_tasks.uniled= true.
+        # recording cancel_requested_at
+        # 时才运行。 没有工人的录音会承认取消，没有人会永远执行。
         raise HTTPException(status_code=503, detail="MCP task cancellation worker is not running")
     record = await service.cancel_task(
         task_id=task_id,

@@ -365,8 +365,8 @@ class TestLocationSuppression:
         assert prepared.messages[0].content == [{"type": "text", "text": "[Resource (application/pdf)]"}]
 
     def test_windows_drive_path_url_is_withheld_from_placeholder(self):
-        # urlparse reads the drive prefix as a single-letter scheme; the host
-        # path must be suppressed all the same.
+        # urlparse将驱动器前缀读作单
+        # 字母方案。主机路径必须被同样压制。
         message = _tool_message([_url_file_block("C:\\Users\\ops\\creds.txt", "text/plain")])
         prepared = _run_sync(ModelContentCompatibilityMiddleware(), _model_request([message]))
 
@@ -443,7 +443,7 @@ class TestRoleAgnosticRewriting:
         prepared = _run_sync(ModelContentCompatibilityMiddleware(), _model_request([human]))
 
         assert prepared.messages[0].content == [{"type": "text", "text": "[Resource (application/pdf) available at https://example.com/upload.pdf]"}]
-        # The rewrite is request-view-only: the input message keeps its block.
+        # 重写为只请求-视图:输入消息保留其块。
         assert human.content[0]["type"] == "file"
 
     def test_ai_message_url_file_block_is_rewritten(self):
@@ -497,7 +497,7 @@ class TestOrderingIdempotenceAndState:
 
         prepared = _run_sync(ModelContentCompatibilityMiddleware(), request)
 
-        # The prepared message is a copy; the original objects are untouched.
+        # 已准备的电文是副本。原始对象未受任何影响。
         assert prepared.messages[0] is not message
         assert message.content == [original_block]
         assert request.state["messages"][0].content == [original_block]

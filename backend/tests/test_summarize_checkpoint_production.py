@@ -73,9 +73,9 @@ def test_failed_rows_counted_per_group(tmp_path) -> None:
         _row("delta", 1, freq=10, success=False),
         _row("delta", 2, freq=10, success=False),
         _row("delta", 1, freq=100, success=False),
-        # Different turns: matches no group below.
+        # 不同的转弯: 匹配下面没有组。
         _row("delta", 0, freq=10, turns=200, success=False),
-        # A failed full row counts toward every group at the same (turns, payload_bytes).
+        # 失败的一行数都数到每个组(转弯， payload_bytes ),
         _row("full", 1, success=False),
     ]
     path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")

@@ -25,14 +25,14 @@ def render_transcript(state: ViewState) -> RenderableType:
     if not state.rows:
         return Text(_EMPTY_HINT, style=f"italic {THEME.dim}")
 
-    # Only the message being generated right now renders as plain text (to avoid
-    # Markdown reflow jumpiness). Every other message — all history — renders as
-    # Markdown, so a follow-up turn never reverts prior answers to raw text.
+    # 只有正在生成的消息才能像纯文本一样(避免马克下回流
+    # 跳动 )。 所有其他消息 — — 所有历史都像马克下
+    # 回回一样，所以后续转折从不恢复原始文本的先前答案。
     blocks: list[RenderableType] = []
     for row in state.rows:
         streaming_now = state.streaming and isinstance(row, AssistantRow) and row.id is not None and row.id == state.streaming_id
         blocks.append(render_row(row, as_markdown=not streaming_now))
-        blocks.append(Text(""))  # one blank line between blocks for breathing room
+        blocks.append(Text(""))  # 呼吸室的隔间有一条空白线
     return Group(*blocks[:-1])
 
 
@@ -66,7 +66,7 @@ def _assistant_markdown(text: str) -> RenderableType:
     """A ``●`` speaker marker aligned to the top of the Markdown-rendered body."""
     grid = Table.grid(padding=(0, 1, 0, 0))
     grid.add_column(width=1, vertical="top")  # marker
-    grid.add_column(ratio=1)  # markdown body
+    grid.add_column(ratio=1)  # 标记下体
     grid.add_row(
         Text(SYMBOLS["assistant"], style=f"bold {THEME.assistant}"),
         Markdown(text),

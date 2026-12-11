@@ -39,7 +39,7 @@ def test_up_walks_back_and_stops_at_oldest():
     assert h.up() == "third"
     assert h.up() == "second"
     assert h.up() == "first"
-    assert h.up() == "first"  # clamped at oldest
+    assert h.up() == "first"  # 被夹住在最老的地方
 
 
 def test_down_walks_forward_then_restores_draft():
@@ -47,7 +47,7 @@ def test_down_walks_forward_then_restores_draft():
     assert h.up(draft="my draft") == "second"
     assert h.up() == "first"
     assert h.down() == "second"
-    assert h.down() == "my draft"  # past newest -> stashed draft
+    assert h.down() == "my draft"  # 以往的最新 - > 已藏匿的草稿
 
 
 @pytest.mark.parametrize("entries", [[], ["previous prompt"]])
@@ -74,5 +74,5 @@ def test_add_resets_navigation_cursor():
     h = InputHistory(["old"])
     h.up()
     h.add("new")
-    # After adding, up() starts again from the newest entry.
+    # 添加后， 上 () 从最新的条目再次开始。
     assert h.up() == "new"

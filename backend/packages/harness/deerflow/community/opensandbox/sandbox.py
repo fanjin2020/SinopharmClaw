@@ -116,8 +116,8 @@ def _is_timeout_execution(execution: Any, exit_code: int | None) -> bool:
 class OpenSandboxSandbox(Sandbox):
     """Wrap one live ``opensandbox.sync.SandboxSync`` instance."""
 
-    #: Every call is a fresh ``run_command`` execution — no shell state
-    #: survives into the next command.
+    #:每一次呼叫都是新鲜的 ``run_command``
+    #执行——没有外壳状态:活到下一个命令。
     persistent_shell_sessions = False
 
     def __init__(
@@ -143,9 +143,9 @@ class OpenSandboxSandbox(Sandbox):
         self._default_command_timeout = float(default_command_timeout)
         self._on_terminal_failure = on_terminal_failure
         self._state_lock = threading.Lock()
-        # renew() sets an absolute expiration instead of taking a maximum. Keep
-        # each renewal and its operation under one lock so a later short file
-        # operation cannot shorten the horizon of a long-running command.
+        # 更新() 设置绝对过期而不是最大。 将每
+        # 次更新及其操作置于一个锁定下， 因此以后
+        # 的短文件操作无法缩短长期运行命令的视野。
         self._operation_lock = threading.Lock()
         self._append_lock = threading.Lock()
         self._closed = False
@@ -168,11 +168,11 @@ class OpenSandboxSandbox(Sandbox):
             error: Exception | None = None
             try:
                 self._sandbox.destroy()
-            except Exception as exc:  # SDK errors are normalized below.
+            except Exception as exc:  # SDK 错误在下文中规范化。
                 error = exc
             finally:
-                # SandboxSync.destroy() closes its transport even when kill fails,
-                # so this client cannot safely be reused after either outcome.
+                # SandboxSync. destroy () 即使杀机失败
+                # 也关闭了运输，因此在任一结果后，此客户端都无法安全地被再利用。
                 with self._state_lock:
                     self._closed = True
             if error is not None and not _is_terminal_failure(error, api_not_found_is_terminal=True):
@@ -221,8 +221,8 @@ class OpenSandboxSandbox(Sandbox):
                 return self._sandbox.commands.run(command, opts=opts)
             except Exception as exc:
                 failure = exc
-        # A command-path 404 means the execd endpoint/sandbox is gone. File APIs
-        # use 404 for an ordinary missing path, so only command operations opt in.
+        # 命令路径 404 表示已执行的端点/散放箱已消失。 文件 API
+        # 使用 404 来进行普通缺失路径， 因此只有命令操作选择使用。
         self._note_failure(failure, api_not_found_is_terminal=True)
         raise failure
 
@@ -275,9 +275,9 @@ class OpenSandboxSandbox(Sandbox):
             logger.error("Failed to execute command in OpenSandbox %s: %s", self.id, exc)
             return f"Error: {exc}"
         exit_code = getattr(execution, "exit_code", None)
-        # Command deadlines arrive as execution error events, not builtin
-        # TimeoutError. Normalize only the explicit deadline result; transport
-        # errors, launch failures and signal-only exits keep their own details.
+        # 命令最后期限作为执行错误事件到达，而不是内置
+        # TimeoutError. 将只规范明确的期限结果。运
+        # 输错误，发射失败和只使用信号的出站保留自己的细节。
         if _is_timeout_execution(execution, exit_code):
             body = execution_body(execution)
             message = "Error: command timed out\nExit Code: 124"
@@ -287,8 +287,8 @@ class OpenSandboxSandbox(Sandbox):
             detail = output or "no completion or error event"
             return f"Error: OpenSandbox command completed without an exit code: {detail}"
         if exit_code != 0:
-            # Mirror LocalSandbox: preserve a nonzero exit in the output text
-            # even when the command produced output (see e2b_sandbox).
+            # 镜像 LocalSandbox:即使命令输出时，在输
+            # 出文本中保留一个非零退出(见 e2b_sandbox.
             output = f"{output}\nExit Code: {exit_code}" if output else f"Command exited with code {exit_code}"
         return output if output else "(no output)"
 
@@ -302,8 +302,8 @@ class OpenSandboxSandbox(Sandbox):
         if start_line is None and end_line is None:
             return content or ""
         lines = split_file_lines(content or "")
-        # Clamp like LocalSandbox.read_file: a negative start would otherwise
-        # wrap around through Python's negative-index slicing.
+        # 类似 LocalSandbox. read_file:
+        # 负起动会被包绕到 Python 的负指数切片上。
         start = max(start_line or 1, 1)
         end = max(end_line, 0) if end_line is not None else len(lines)
         return "\n".join(lines[start - 1 : end])
@@ -383,27 +383,27 @@ class OpenSandboxSandbox(Sandbox):
         types = ("f", "d") if include_dirs else ("f",)
         type_expr = " -o ".join(f"-type {entry_type}" for entry_type in types)
         hard_limit = max(max_results * 4, max_results + 50)
-        # -H follows a symlinked search root, as list_dir does.
+        # -H跟随同义搜索根，如 list_dir.
         search = f"find -H {shlex.quote(resolved)} \\( {type_expr} \\) -print 2>/dev/null"
         execution = self._run(remote_search_command(search, resolved, limit=hard_limit))
-        # A missing root or a failed find must not read as "no files matched" (#5376).
+        # 缺少根或找不到的查找不能读取为"没有匹配的文件"#5376.
         output = parse_remote_search_output(execution_stdout(execution), resolved, tool="find", limit=hard_limit)
 
         matches: list[str] = []
         root = resolved.rstrip("/") or "/"
         root_prefix = root if root == "/" else f"{root}/"
-        # Records are LF-delimited; other splitlines() boundaries can be path characters.
+        # 记录为 LF - 已限定。其他分行()边界可以是路径字符。
         for entry in output.text.split("\n"):
-            # Do NOT strip: trailing whitespace can be part of the filename.
+            # do NOT 条: 后行白空间可以是文件名的一部分。
             if not entry or (entry != root and not entry.startswith(root_prefix)) or should_ignore_path_under_root(entry, root):
                 continue
             relative = entry[len(root) :].lstrip("/")
             if relative and path_matches(pattern, relative):
                 matches.append(entry)
-                # Look one match past the cap before deciding: returning on the
-                # max-th match cannot tell a search that held exactly
-                # ``max_results`` from one that held more, so an exhausted tree
-                # was reported as truncated.
+                # 回到最大值的比赛上， 无法从一个持有
+                # 更多数据的人身上得知究竟有多少
+                # ``max_results``, 因此，
+                # 一条被耗尽的树被报告为被截断了。
                 if len(matches) > max_results:
                     return matches[:max_results], True
         return matches, output.truncated
@@ -437,9 +437,9 @@ class OpenSandboxSandbox(Sandbox):
         arguments = f" -e {shlex.quote(pattern)} {shlex.quote(resolved)} 2>/dev/null"
         primary = "grep " + " ".join(flags) + arguments
         fallback = "grep " + " ".join(portable_flags) + arguments
-        # Retry without --include/-m only when the primary grep errors (BusyBox
-        # lacks them). Keep the primary's status otherwise, so a missing grep
-        # (127) is not reported as "no matches" (#5376).
+        # 重试不包含 -- 包含/- m, 只有当主格雷普错误
+        # BusyBox 缺少时。 保留主格雷普状态， 否则缺失的
+        # 格雷普 (127) 不报告为“ 无匹配” #5376。
         search = f'{primary}; status=$?; if [ "$status" -eq 2 ]; then {fallback}; status=$?; fi; (exit "$status")'
         execution = self._run(remote_search_command(search, resolved, limit=hard_limit))
         output = parse_remote_search_output(execution_stdout(execution), resolved, tool="grep", limit=hard_limit)
@@ -448,7 +448,7 @@ class OpenSandboxSandbox(Sandbox):
         root_prefix = root if root == "/" else f"{root}/"
         matches: list[GrepMatch] = []
         seen_positions: set[tuple[str, int]] = set()
-        # Keep non-LF separators inside filenames and matched text intact.
+        # 将非 LF 分隔器保存在文件名内，匹配的文本完整无缺。
         for raw in output.text.split("\n"):
             try:
                 file_path, line_number_text, line = raw.split(":", 2)
@@ -468,7 +468,7 @@ class OpenSandboxSandbox(Sandbox):
                 continue
             seen_positions.add(position)
             matches.append(GrepMatch(path=file_path, line_number=line_number, line=truncate_line(line)))
-            # Same one-match-past-the-cap rule as glob() above.
+            # 与上面的glob()相同的一相对-后相接-后相接规则。
             if len(matches) > max_results:
                 return matches[:max_results], True
         return matches, output.truncated

@@ -142,12 +142,12 @@ def test_get_patch_delete_foreign_project_returns_404(tmp_path):
     with TestClient(app) as client:
         project = client.post("/api/projects", json={"name": "mine"}).json()
 
-        # Fail closed: a foreign project is indistinguishable from a missing one.
+        # 失败时拒绝访问:一个外国项目与一个缺失的项目是分不开的。
         assert client.get(f"/api/projects/{project['id']}", headers=_as_user("user-b")).status_code == 404
         assert client.patch(f"/api/projects/{project['id']}", json={"name": "x"}, headers=_as_user("user-b")).status_code == 404
         assert client.delete(f"/api/projects/{project['id']}", headers=_as_user("user-b")).status_code == 404
 
-        # Owner is unaffected.
+        # 业主不受影响。
         assert client.get(f"/api/projects/{project['id']}").status_code == 200
         assert client.get("/api/projects", headers=_as_user("user-b")).json()["projects"] == []
 
@@ -197,7 +197,7 @@ def test_delete_unlinks_threads_and_keeps_them(tmp_path):
         assert deleted.status_code == 204
         assert client.get(f"/api/projects/{pid}").status_code == 404
 
-        # Thread row survives with membership cleared.
+        # 会话排队生存下来，成员被清除。
         threads = _search_threads(app, user_id="user-a")
         assert [t["thread_id"] for t in threads] == ["thread-1"]
         assert THREAD_PROJECT_METADATA_KEY not in threads[0]["metadata"]
@@ -217,7 +217,7 @@ def test_project_threads_lists_members_only(tmp_path):
         assert response.status_code == 200
         assert [t["thread_id"] for t in response.json()] == ["thread-p1"]
 
-        # Unknown project -> 404, not an empty list.
+        # 未知工程 - > 404, 而非空列表。
         assert client.get("/api/projects/nope/threads").status_code == 404
 
 
@@ -289,7 +289,7 @@ def test_project_threads_redacts_legacy_auth_token(tmp_path):
         assert metadata["keep"] == "x"
         assert metadata[THREAD_PROJECT_METADATA_KEY] == pid
 
-        # Redaction is response-side only; the stored row keeps the legacy key.
+        # 重排是只反应- 侧。 存储行保留了遗留键。
         stored = _search_threads(app, user_id="user-a", project_id=pid)
         assert stored[0]["metadata"]["auth_token"] == "sk-legacy-secret"
 
@@ -350,13 +350,13 @@ def test_project_threads_excludes_archived_members(tmp_path):
         assert response.status_code == 200
         assert [t["thread_id"] for t in response.json()] == ["active-1"]
 
-        # The archived row still exists in the store (unfiltered search).
+        # 存档行仍然存在于商店( 未过滤搜索)。
         stored = _search_threads(app, user_id="user-a", project_id=pid)
         assert {t["thread_id"] for t in stored} == {"active-1", "archived-1"}
 
 
 # ---------------------------------------------------------------------------
-# instructions byte cap (Projects Phase 2, spec §6.5): 422, never truncated
+# 指令字节上限(项目阶段2, spect § 6.5):422, 从未被截断
 # ---------------------------------------------------------------------------
 
 
@@ -395,14 +395,14 @@ def test_instructions_one_byte_over_cap_rejected_on_create_and_patch(tmp_path, m
         assert created.status_code == 201
         patched = client.patch(f"/api/projects/{created.json()['id']}", json={"instructions": "y" * 257})
         assert patched.status_code == 422
-        # The stored value is untouched — rejection, never truncation.
+        # 所存储的值没有被触及——拒绝，永远不截取。
         assert client.get(f"/api/projects/{created.json()['id']}").json()["instructions"] == "ok"
 
 
 def test_instructions_cap_counts_utf8_bytes_not_characters(tmp_path, monkeypatch):
     """CJK characters cost their UTF-8 length (3 bytes each), so a string well
     under the cap in characters can still exceed it in bytes."""
-    _cap_config(monkeypatch, 256)  # 85 CJK characters fit; 86 do not
+    _cap_config(monkeypatch, 256)  # 85 CJK 字符适合。 86 不适应
     app = _build_projects_app(tmp_path)
     with TestClient(app) as client:
         accepted = client.post("/api/projects", json={"name": "p", "instructions": "汉" * 85})
@@ -426,7 +426,7 @@ def test_instructions_cap_uses_default_when_app_config_unavailable(tmp_path, mon
 
 
 # ---------------------------------------------------------------------------
-# GET /api/projects/config (Projects Phase 2): UI-facing projects knobs
+# GET /api/projects/config (项目第二阶段): UI- 迎来项目
 # ---------------------------------------------------------------------------
 
 

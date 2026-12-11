@@ -29,7 +29,7 @@ def _gateway_command() -> str:
     """Return the gateway service command as a single string."""
     compose = yaml.safe_load(COMPOSE_PATH.read_text(encoding="utf-8"))
     command = compose["services"]["gateway"]["command"]
-    # ``command`` may load as a scalar string or a list depending on YAML style.
+    # ``command`` 可以装入为由 YAML 样式决定的斯卡尔弦或列表。
     if isinstance(command, list):
         command = " ".join(str(part) for part in command)
     return command

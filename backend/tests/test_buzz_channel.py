@@ -21,19 +21,19 @@ from app.channels.service import _CHANNEL_CREDENTIAL_KEYS, _CHANNEL_REGISTRY
 SK3_HEX = "0000000000000000000000000000000000000000000000000000000000000003"
 PK3_HEX = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
 
-# Review FINDING 4 made inbound events signature-verified, so test authors can no
-# longer be arbitrary hex strings ("dd" * 32 has no private key and therefore no
-# signature): every fixture author is now a real keypair whose events are signed
-# exactly the way a relay member's client would sign them.
+# 评论 FINDING )4作入门事件签名验证，因此
+# 测试作者不能再任意六重奏了("dd" * 32没有
+# 私钥，因此没有签名): 现在每个测试夹具作者都是真正
+# 的键盘，其事件签名方式与中继会员的客户端完全相同。
 SK_OWNER = "0000000000000000000000000000000000000000000000000000000000000005"
 SK_OUTSIDER = "0000000000000000000000000000000000000000000000000000000000000007"
 SK_NEWCOMER = "0000000000000000000000000000000000000000000000000000000000000009"
-# The relay's own keypair: it signs kind-39000 channel discovery events and the
-# kind-44100/44101 membership notifications (buzz-relay's `state.relay_keypair`).
+# 接力自有的键盘:它会标出kind-39000频道发现事件和kind-44100/44101
+# 会员通知(buzz-relay's `state.relay_keypair`.
 SK_RELAY = "000000000000000000000000000000000000000000000000000000000000000b"
-OWNER = buzz_nostr.parse_private_key(SK_OWNER).pubkey_hex  # the one allowlisted author
-OUTSIDER = buzz_nostr.parse_private_key(SK_OUTSIDER).pubkey_hex  # relay member, not allowlisted
-NEWCOMER = buzz_nostr.parse_private_key(SK_NEWCOMER).pubkey_hex  # not allowlisted; binds via /connect
+OWNER = buzz_nostr.parse_private_key(SK_OWNER).pubkey_hex  # 允许列表作者的
+OUTSIDER = buzz_nostr.parse_private_key(SK_OUTSIDER).pubkey_hex  # 中继成员， 不允许列入清单
+NEWCOMER = buzz_nostr.parse_private_key(SK_NEWCOMER).pubkey_hex  # 不允许列入清单。 绑定通过 /connect
 CHANNEL = "136852ee-63e1-49c2-8927-413b5ee8e5f7"
 CHANNEL_B = "5e0209b6-2d67-5a2e-894c-9ea597f17202"
 
@@ -143,7 +143,7 @@ def test_config_rejects_non_websocket_relay_url():
 def test_start_and_stop_manage_outbound_subscription():
     async def run():
         ch = _channel()
-        ch._spawn_connection = lambda: None  # skeleton: no real socket in tests
+        ch._spawn_connection = lambda: None  # 骨架: 测试中没有真正的套接字
         await ch.start()
         assert ch.is_running and ch.bus._outbound_listeners == [ch._on_outbound]
         await ch.stop()
@@ -173,7 +173,7 @@ def test_start_is_idempotent_against_double_start():
         ch._spawn_connection = fake_spawn
 
         await ch.start()
-        await ch.start()  # must be a no-op: already running
+        await ch.start()  # 必须是无操作: 已经运行
 
         assert ch.bus._outbound_listeners == [ch._on_outbound]
         assert spawn_calls == 1
@@ -211,18 +211,18 @@ def test_stop_is_safe_after_the_relay_task_already_crashed():
             raise RuntimeError("simulated _run_loop bug")
 
         ch._run_loop = crashing_run_loop
-        await ch.start()  # real _spawn_connection: creates a real asyncio task
+        await ch.start()  # 真实_spawn_connection: 创建真实的 Ayncio 任务
 
-        # Give the event loop a chance to run the (monkeypatched) _run_loop to
-        # completion (it raises on its very first statement, so one or two
-        # scheduling turns are enough).
+        # 让事件循环有机会运行(monkeyplayed)
+        # _run_loop到完成(它在其第一个
+        # 语句上引起，因此一两个调度转会就足够了).
         for _ in range(10):
             if ch._task is not None and ch._task.done():
                 break
             await asyncio.sleep(0)
         assert ch._task is not None and ch._task.done()
 
-        await ch.stop()  # must not raise the task's stored RuntimeError
+        await ch.stop()  # 不可增加存储的任务 RuntimeError
 
         assert not ch.is_running
         assert ch._task is None
@@ -284,7 +284,7 @@ def test_mentioned_allowed_author_is_published():
     assert len(captured) == 1
     msg = captured[0]
     assert msg.channel_name == "buzz" and msg.chat_id == CHANNEL and msg.user_id == OWNER
-    assert msg.text == "hello"  # own leading @mention stripped
+    assert msg.text == "hello"  # 自己领先的 @ mention 剥离
     assert msg.metadata["event_id"] == ev["id"] and msg.workspace_id == "buzz.example.com"
     assert msg.msg_type == InboundMessageType.CHAT
 
@@ -354,12 +354,12 @@ def test_auth_frame_records_challenge_and_meta_defaults_fail_closed():
     ch, captured = _started()
     asyncio.run(ch.handle_relay_frame('["AUTH","challenge-xyz"]'))
     assert ch._pending_auth_challenge == "challenge-xyz"
-    # unknown channel type == not a DM -> unmentioned message still dropped
+    # 未知频道类型: ===不是 DM - > 未提及的消息仍然被删除
     _dispatch(ch, _event(channel="99999999-9999-4999-8999-999999999999", content="x", mentions=()))
     assert captured == []
 
 
-# -- Task 4 review fixes -----------------------------------------------------
+# -- 第四项任务的评审修复 --
 
 
 class FakeConnectionRepo:
@@ -398,7 +398,7 @@ class FakeConnectionRepo:
         return self._connections.get((provider, external_account_id, workspace_id))
 
     async def get_thread_id(self, connection_id, external_conversation_id, external_topic_id=None):
-        return None  # no thread mapped yet; the real-repository round trip is pinned separately
+        return None  # 尚未绘制地图会话。实际存储的往返车次是单独固定的
 
 
 def test_connect_code_binds_and_never_publishes_even_for_unauthorized_author():
@@ -464,7 +464,7 @@ def test_strip_own_mention_leaves_ambiguous_multi_mention_text_untouched():
     assert captured[0].text == "@Alice, @DeerFlow help"
 
 
-# -- Task 5: outbound — placeholder post, streaming edits, final, oversize split ---
+# -- 任务5:出行——占位符帖子，流出编辑，最终分拆，超大小分拆 --
 
 
 class FakeTransport:
@@ -494,10 +494,10 @@ def test_streaming_posts_placeholder_then_edits_then_final():
     events = _events_of(transport)
     assert [e["kind"] for e in events] == [9, 40003, 40003]
     placeholder = events[0]
-    assert ["p", OWNER] in placeholder["tags"]  # requester notified on the initial post
+    assert ["p", OWNER] in placeholder["tags"]  # 初始职位上通知的请求者
     assert all(["e", placeholder["id"]] in e["tags"] for e in events[1:])
     assert events[-1]["content"] == "Final answer"
-    assert (CHANNEL, None) not in ch._stream_targets  # final clears the target
+    assert (CHANNEL, None) not in ch._stream_targets  # 最终清除目标
 
 
 def test_thread_reply_targets_thread_root():
@@ -523,11 +523,11 @@ def test_oversized_final_splits_into_followup_posts():
 
 
 def test_send_without_transport_raises_for_retry(monkeypatch):
-    # Correction vs. the brief's literal snippet: _send_with_retry sleeps 2**attempt
-    # seconds between its 3 attempts on a real failure, which would otherwise burn
-    # ~3s of wall-clock time here for no benefit (this is a pure failure-path test).
-    # Patching the shared retry helper's sleep call keeps it instant without
-    # touching BuzzChannel/_send_with_retry itself.
+    # 校正与书状的文字片断:_send_with_retry 3次尝
+    # 试真实失败之间， 睡了2**个尝试秒， 否则会在这里燃烧~3s
+    # 墙上钟的时间， 没有任何好处(这是一个纯粹的失败路径测试).
+    # 补丁共享重试帮助者睡眠的呼叫，保持了不触动的瞬间
+    # BuzzChannel /_send_with_retry本身。
     monkeypatch.setattr("app.channels.base.asyncio.sleep", AsyncMock())
     ch, _ = _started()
     with pytest.raises(RuntimeError):
@@ -541,15 +541,15 @@ def test_chunk_text_never_splits_a_multibyte_character_across_chunks():
     with a limit that is deliberately NOT a multiple of 4, so a naive
     text.encode()[:limit]-style byte slice would corrupt a character; the
     real chunker must not."""
-    text = "\U0001f600" * 50  # grinning-face emoji: 4 bytes each in UTF-8
+    text = "\U0001f600" * 50  # 笑脸相机: UTF -8)各有4个字节。
     limit = 61
     chunks = _chunk_text(text, limit=limit)
     assert "".join(chunks) == text
     assert all(len(c.encode()) <= limit for c in chunks)
-    # A split-mid-character chunk could never have a byte length that is an
-    # exact multiple of the (uniform) 4-byte character width.
+    # 分形中字符块永远不可能有一个字节长度，这
+    # 个字节长度是(单形)4字节字符宽度的正倍。
     assert all(len(c.encode()) % 4 == 0 for c in chunks)
-    assert chunks[0] == "\U0001f600" * 15  # 15*4=60 <= 61 bytes; a 16th char would make 64 > 61
+    assert chunks[0] == "\U0001f600" * 15  # 15*4=60 = * 61字节。 第16个字符将产生 64 > 61
 
 
 def test_edit_failure_degrades_to_fresh_post_and_retargets_stream(monkeypatch):
@@ -577,12 +577,12 @@ def test_edit_failure_degrades_to_fresh_post_and_retargets_stream(monkeypatch):
     asyncio.run(ch.send(_outbound(ch, "update that fails to edit", is_final=False)))
 
     events = [f[1] for f in transport.sent if f[0] == "EVENT"]
-    assert [e["kind"] for e in events] == [9, 9]  # placeholder + degraded fresh post, no successful edit
+    assert [e["kind"] for e in events] == [9, 9]  # 占位符 + 已退化的新站点， 没有成功编辑
     assert events[1]["content"] == "update that fails to edit"
-    assert ch._stream_targets[(CHANNEL, None)] == events[1]["id"]  # retargeted to the new message
+    assert ch._stream_targets[(CHANNEL, None)] == events[1]["id"]  # 重新针对新消息
 
 
-# -- Review finding: _stream_targets must not leak when a FINAL send() raises -----
+# - 审查结论:_stream_targets 不得在 FINAL 发出() -- -- --
 
 
 def test_stream_target_cleared_even_when_final_send_fails(monkeypatch):
@@ -604,19 +604,19 @@ def test_stream_target_cleared_even_when_final_send_fails(monkeypatch):
 
     ch._transport = AlwaysFailingTransport()
 
-    # Seed an existing placeholder target, as a prior successful non-final
-    # send() would have, so this final call takes the edit (not "first post")
-    # branch -- the exact branch the finding calls out.
+    # 种子一个已存在的占位目标，作为之前成功的非最
+    # 终发送(),所以这个最终调用取了编辑分支(
+    # 不是"第一个后")——即发现呼号的准确分支。
     key = (CHANNEL, None)
     ch._stream_targets[key] = "ff" * 32
 
     with pytest.raises(RuntimeError):
         asyncio.run(ch.send(_outbound(ch, "final answer", is_final=True)))
 
-    assert key not in ch._stream_targets  # no stale/partial target survives a raised final send
+    assert key not in ch._stream_targets  # 升起的终极发送中，没有停滞/部分目标存活
 
-    # Once the relay recovers, the next send() for the same conversation must
-    # start a fresh placeholder, not an edit targeting the abandoned message.
+    # 一旦中继恢复，为同一对话发送的下个发送()必须
+    # 启动新的占位符，而不是针对被丢弃的消息进行编辑。
     transport = FakeTransport()
     ch._transport = transport
     asyncio.run(ch.send(_outbound(ch, "retry after recovery", is_final=True)))
@@ -639,14 +639,14 @@ def test_stream_target_cleared_when_overflow_chunk_send_fails(monkeypatch):
 
         async def send(self, text):
             frame = json.loads(text)
-            if self.sent:  # the first frame succeeds; every one after raises
+            if self.sent:  # 第一个框架成功。 每一个升起后
                 raise RuntimeError("relay dropped mid-stream")
             self.sent.append(frame)
 
     transport = FailsAfterFirstFrame()
     ch._transport = transport
     key = (CHANNEL, None)
-    big = "x" * 130_000  # forces at least one follow-up overflow chunk
+    big = "x" * 130_000  # 强制至少一个后续溢出块
 
     with pytest.raises(RuntimeError):
         asyncio.run(ch.send(_outbound(ch, big, is_final=True)))
@@ -654,8 +654,8 @@ def test_stream_target_cleared_when_overflow_chunk_send_fails(monkeypatch):
     assert key not in ch._stream_targets
 
 
-# -- Task 4 carry-forward: /connect must reply, and a failed reply send must ------
-# -- never be reported as a failed bind -------------------------------------------
+# --任务4 接续: /connect 必须回复，一个失败的回复发送必须 - - - - - - - - - - - - - - 永远不能被报告为失败约束 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 
 def test_connect_success_sends_confirmation_reply():
@@ -669,7 +669,7 @@ def test_connect_success_sends_confirmation_reply():
     assert events[0]["kind"] == 9
     assert events[0]["content"] == "Buzz connected to DeerFlow."
     assert ["p", NEWCOMER] in events[0]["tags"]
-    assert captured == []  # still never published as a chat message
+    assert captured == []  # 仍然从未作为聊天信息发布
 
 
 def test_connect_invalid_code_sends_error_reply():
@@ -701,7 +701,7 @@ def test_connect_repo_error_sends_error_reply_and_does_not_crash():
     ],
 )
 def test_connect_replies_use_the_configured_language(repo_kwargs, expected):
-    # No user_preferences store here, so every reply uses channel_connections.notification_locale.
+    # 号 user_preferences 在这里储存，所以每个回文都使用 channel_connections. notification_locale.
     from app.channels.reply_locale import ReplyLocaleResolver
 
     ch, _ = _started(connection_repo=FakeConnectionRepo(**repo_kwargs), reply_locale=ReplyLocaleResolver(default_locale="zh-CN"))
@@ -724,14 +724,14 @@ def test_connect_success_survives_a_failed_confirmation_send(caplog):
     with caplog.at_level(logging.INFO, logger="app.channels.buzz"):
         _dispatch(ch, _event(sk=SK_NEWCOMER, content="/connect tok-fail-send", mentions=()))
 
-    assert len(repo.upserts) == 1  # the bind itself succeeded despite the failed reply
+    assert len(repo.upserts) == 1  # 约束本身成功，尽管答复失败
     assert repo.upserts[0]["owner_user_id"] == "owner-fail-send"
     assert captured == []
     assert "failed to bind" not in caplog.text
     assert "failed to send" in caplog.text
 
 
-# -- Task 6: relay connection loop -- connect, NIP-42 auth, subscribe, reconnect --
+# -- 任务6:接通连接环 -- -- 连接， NIP - 42 认证， 订阅， 重接 --
 
 
 class ScriptedWS:
@@ -784,7 +784,7 @@ def test_session_authenticates_then_subscribes_per_discovered_channel_with_since
     filters = [f0 for f in req_frames for f0 in f[2:] if isinstance(f0, dict)]
     assert any(39000 in f.get("kinds", []) for f in filters)
     assert any(9 in f.get("kinds", []) and f.get("#h") == [CHANNEL] and f.get("since") == 1700000500 for f in filters)
-    # ... and never the global kind-9 filter the relay silently ignores.
+    # 永远不要让全球的同型9 悄悄地过滤中继器
     assert not [f for f in filters if 9 in f.get("kinds", []) and not f.get("#h")]
 
 
@@ -835,10 +835,10 @@ def test_run_loop_reconnects_after_connection_failure():
     async def run():
         import unittest.mock
 
-        real_sleep = asyncio.sleep  # captured before patching: used by the mock's side_effect
+        real_sleep = asyncio.sleep  # 补丁前被捕获: 被模拟 's side_effect 使用
 
         async def instant_yield(*_args, **_kwargs):
-            await real_sleep(0)  # a genuine, zero-duration event-loop tick -- never real seconds
+            await real_sleep(0)  # 一个真实的零持续事件- 启动 -- -- 永远不要真实秒
 
         with unittest.mock.patch("app.channels.buzz.asyncio.sleep", new=unittest.mock.AsyncMock(side_effect=instant_yield)) as slept:
             task = asyncio.get_running_loop().create_task(ch._run_loop())
@@ -853,7 +853,7 @@ def test_run_loop_reconnects_after_connection_failure():
                 await task
             except asyncio.CancelledError:
                 pass
-            assert slept.await_count >= 1  # backed off after the failure
+            assert slept.await_count >= 1  # 失败后退后
 
     asyncio.run(asyncio.wait_for(run(), timeout=10))
     assert len(attempts) >= 2
@@ -883,13 +883,13 @@ def test_spawn_connection_cannot_fail_start_even_if_connect_immediately_errors()
         ch._connect = immediately_failing_connect
 
         with unittest.mock.patch("app.channels.buzz.asyncio.sleep", new=unittest.mock.AsyncMock()):
-            await ch.start()  # must fully commit even though the spawned relay loop will
-            # immediately hit immediately_failing_connect the first time it gets scheduled
+            await ch.start()  # 一定要全力投入即使产卵接力圈第一次预定时立即撞击
+            # immediately_failing_connect
             assert ch.is_running
             assert ch.bus._outbound_listeners == [ch._on_outbound]
             assert ch._task is not None
 
-            await ch.stop()  # must cleanly unwind: no leaked listener/task either
+            await ch.stop()  # 必须是清空的: 也没有泄露的听众/任务
 
         assert not ch.is_running
         assert ch.bus._outbound_listeners == []
@@ -898,7 +898,7 @@ def test_spawn_connection_cannot_fail_start_even_if_connect_immediately_errors()
     asyncio.run(run())
 
 
-# -- Task 7: channel_connections config + browser provider wiring -----------------
+# -- 第7个任务: channel_connections 配置+浏览器提供方接线 -- --
 
 
 def test_channel_connections_config_knows_buzz():
@@ -928,7 +928,7 @@ def test_browser_provider_wiring_for_buzz():
     assert cc._RUNTIME_REQUIREMENTS["buzz"] == ("relay_url", "private_key")
 
 
-# -- FINAL REVIEW FINDING 1 (Critical): the resubscribe cursor is peer-controlled --
+# -- FINAL REVIEW FINDING 1 (关键): 重新订阅光标为对等控制 --
 
 
 def test_future_dated_event_from_a_dropped_author_never_moves_the_cursor():
@@ -983,12 +983,12 @@ def test_a_handled_connect_advances_the_cursor_but_a_forged_one_does_not():
     assert ch._seen_created_at[CHANNEL] == 1700000250
 
     forged = _event(sk=SK_OUTSIDER, content="/connect tok-cursor", mentions=(), created_at=1700000600)
-    forged["content"] = "/connect tok-cursor-tampered"  # breaks the signature
+    forged["content"] = "/connect tok-cursor-tampered"  # 断开签名
     _dispatch(ch, forged)
     assert ch._seen_created_at[CHANNEL] == 1700000250
 
 
-# -- FINAL REVIEW FINDING 2 (Important): /connect binds were never resolved inbound --
+# -- FINAL REVIEW FINDING 2 (重要): /connect 束缚从未被解决
 
 
 def test_bound_pubkey_inbound_message_carries_the_connection_identity():
@@ -1009,9 +1009,9 @@ def test_bound_pubkey_inbound_message_carries_the_connection_identity():
     assert captured[0].connection_id == "conn-1"
     assert captured[0].owner_user_id == "owner-bound"
     assert captured[0].workspace_id == "buzz.example.com"
-    # Scoped to this relay: a bind written for buzz.example.com must be looked up the
-    # same way, and never through a workspace-less fallback that would resolve a
-    # pubkey bound on some *other* relay.
+    # 范围为此接力:必须同样注意
+    # buzz.example.com 的绑定，绝不通过无工作空
+    # 间回退解决绑在某***接力上的一个金钥匙。
     assert repo.lookups[-1] == {"provider": "buzz", "external_account_id": OWNER, "workspace_id": "buzz.example.com"}
 
 
@@ -1025,7 +1025,7 @@ def test_unbound_pubkey_inbound_message_carries_no_connection_identity():
     assert [lookup["workspace_id"] for lookup in repo.lookups] == ["buzz.example.com"]
 
 
-# -- Thread-follow gate must read the mapping from where the manager wrote it ------
+# 线索跟随门必须读取管理者写到的地图 --
 
 
 @pytest.fixture
@@ -1070,7 +1070,7 @@ async def test_bound_pubkey_unmentioned_reply_follows_a_thread_the_manager_mappe
     connection_id = captured[0].connection_id
     assert connection_id
     await manager._store_thread_id(captured[0], "thread-1")
-    assert await store.get_thread_id("buzz", CHANNEL, topic_id=root) is None  # the manager wrote the repo only
+    assert await store.get_thread_id("buzz", CHANNEL, topic_id=root) is None  # 经理只写了仓库
 
     await dispatch(_event(sk=SK_OWNER, content="follow-up", mentions=(), reply_to=root, created_at=1700000300))
     assert len(captured) == 2
@@ -1101,7 +1101,7 @@ def test_bound_pubkey_thread_follow_ignores_a_json_mapping_the_manager_would_not
     assert f"dropped unmentioned chat event in channel <unnamed> ({CHANNEL}): thread={'aa' * 32} not engaged (bound=True)" in caplog.text
 
 
-# -- FINAL REVIEW FINDING 3 (Important): oversize streaming re-posted the tail ------
+# - FINAL REVIEW FINDING 3 (重要):过大流线重放尾巴 -----
 
 
 def _visible_conversation(transport):
@@ -1128,17 +1128,17 @@ def test_successive_oversize_updates_edit_the_tail_instead_of_reposting_it():
     ch._transport = transport
 
     updates = ["x" * (EDIT_MAX_BYTES + 1_000), "y" * (EDIT_MAX_BYTES + 20_000), "z" * (2 * EDIT_MAX_BYTES + 1_000)]
-    assert [len(_chunk_text(t)) for t in updates] == [2, 2, 3]  # the shape this test is about
+    assert [len(_chunk_text(t)) for t in updates] == [2, 2, 3]  # 测试的形状
     for index, text in enumerate(updates):
         asyncio.run(ch.send(_outbound(ch, text, is_final=index == len(updates) - 1)))
 
     events = _events_of(transport)
     posts = [e for e in events if e["kind"] == 9]
     edits = [e for e in events if e["kind"] == 40003]
-    assert len(posts) == 3  # one per distinct chunk index (was 5: a fresh tail per update)
-    assert len(edits) == 4  # chunk 0 twice, tail 0 twice
+    assert len(posts) == 3  # 每个不同的块指数(5:每次更新一次新鲜尾巴)
+    assert len(edits) == 4  # 零块两只，尾巴一只
     assert "".join(_visible_conversation(transport)) == updates[-1]
-    assert (CHANNEL, None) not in ch._stream_tails  # final clears the tail bookkeeping too
+    assert (CHANNEL, None) not in ch._stream_tails  # 最后也清理了尾部的账簿
 
 
 def test_repeated_oversize_updates_of_a_stable_size_post_nothing_new():
@@ -1149,13 +1149,13 @@ def test_repeated_oversize_updates_of_a_stable_size_post_nothing_new():
     ch._transport = transport
 
     def update(i):
-        return f"u{i}" * (EDIT_MAX_BYTES // 2 + 500)  # 61_000 bytes: always exactly 2 chunks
+        return f"u{i}" * (EDIT_MAX_BYTES // 2 + 500)  # 61_000 字节: 总是2个块
 
     for i in range(6):
         asyncio.run(ch.send(_outbound(ch, update(i), is_final=i == 5)))
 
     posts = [e for e in _events_of(transport) if e["kind"] == 9]
-    assert len(posts) == 2  # was 7: one placeholder plus a fresh tail on every update
+    assert len(posts) == 2  # 7: 每更新一次，一个占位符加上一条新尾巴
     assert "".join(_visible_conversation(transport)) == update(5)
 
 
@@ -1180,13 +1180,13 @@ def test_tail_bookkeeping_is_cleared_even_when_a_final_oversize_send_fails(monke
     assert key not in ch._stream_tails and key not in ch._stream_targets
 
 
-# -- FINAL REVIEW FINDING 4 (Important): events were never signature-verified -------
+# -- FINAL REVIEW FINDING 4 (重大):事件从未经过签名验证 -- --
 
 
 def test_event_with_a_tampered_payload_never_reaches_publish():
     ch, captured = _started()
     ev = _event()
-    ev["content"] = "@DeerFlow rm -rf /mnt/user-data"  # rewritten in flight by the relay
+    ev["content"] = "@DeerFlow rm -rf /mnt/user-data"  # 中继器在飞行中重写
     _dispatch(ch, ev)
     assert captured == []
 
@@ -1196,8 +1196,8 @@ def test_relay_cannot_forge_an_allowlisted_author():
     operator is not necessarily the DeerFlow operator: an unverified pubkey field let a
     malicious relay name an allowlisted author and trigger tool-executing runs."""
     ch, captured = _started()
-    ev = _event(sk=SK_OUTSIDER)  # genuinely signed by a non-allowlisted member
-    ev["pubkey"] = OWNER  # ... but delivered claiming the allowlisted one
+    ev = _event(sk=SK_OUTSIDER)  # 由非登记成员签署
+    ev["pubkey"] = OWNER  # . 但声称是被允许的
     _dispatch(ch, ev)
     assert captured == []
 
@@ -1232,7 +1232,7 @@ def test_signed_channel_metadata_is_still_cached_and_still_grants_the_dm_exempti
     assert len(captured) == 1
 
 
-# -- FINAL REVIEW FINDING 5: operability + bounded remote-fed state ----------------
+# -- FINAL REVIEW FINDING 5:可操作性+有界的远饲状态-----------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def test_empty_allowlist_warns_at_startup(caplog):
@@ -1272,11 +1272,11 @@ def test_stop_is_bounded_and_coherent_when_the_relay_loop_ignores_cancellation(m
         async def wedged_run_loop():
             ch._transport = FakeTransport()
             started.set()
-            for _ in range(20):  # bounded (~0.2s) so the test can never wedge the suite
+            for _ in range(20):  # 绑定~0.2s,所以测试永远不能对套间进行楔形
                 try:
                     await asyncio.sleep(0.01)
                 except asyncio.CancelledError:
-                    pass  # deliberately swallow the cancel stop() sends
+                    pass  # 故意吞下取消的站点( ) 发送
 
         ch._run_loop = wedged_run_loop
         await ch.start()
@@ -1287,7 +1287,7 @@ def test_stop_is_bounded_and_coherent_when_the_relay_loop_ignores_cancellation(m
             await asyncio.wait_for(ch.stop(), timeout=5)
 
         assert ch._task is None and ch._transport is None
-        await asyncio.wait_for(task, timeout=5)  # let the abandoned loop retire cleanly
+        await asyncio.wait_for(task, timeout=5)  # 让废弃的循环干净地退休
 
     asyncio.run(run())
     assert "did not finish" in caplog.text
@@ -1321,23 +1321,23 @@ def test_channel_metadata_cache_is_bounded_against_remote_feeding():
     for i in range(MAX_CACHED_CHANNELS + 25):
         ch._handle_meta_event({"kind": 39000, "tags": [["d", f"chan-{i}"], ["t", "stream"]]})
     assert len(ch._channel_meta) == MAX_CACHED_CHANNELS
-    assert "chan-0" not in ch._channel_meta  # oldest evicted first
+    assert "chan-0" not in ch._channel_meta  # 最早被拆迁的
     assert f"chan-{MAX_CACHED_CHANNELS + 24}" in ch._channel_meta
 
 
-# -- LIVE-TEST FINDING: the relay only fans out to channel-scoped subscriptions ----
+# -- LIVE-TEST FINDING:中继器只向频道扫描订阅的出道 --
 #
-# Proved against a real Buzz relay (wss://buzz.atg.one), with a second identity
-# publishing into a channel the connector is a member of, while both subscription
-# shapes were open on the same authenticated socket:
+# 与真正的巴斯中继(wss: //buzz.atg.one
+# )相对应被证明，第二个身份发布到一个频道中，连接器是
+# 其中的一员，而两个订阅形状在同一经认证的套接字上打开:
 #
-#   REQ {"kinds":[9]}                      -> accepted, EOSE, and ZERO live events
-#   REQ {"kinds":[9], "#h":[uuid]}         -> the event arrives
-#   REQ {"kinds":[9], "#h":[uuid-a,uuid-b]}-> ZERO events (so one REQ per channel)
+#   REQ {"金子":[9]}->被接受， EOSE 和 ZERO 现场活动 REQ
+#   {"金子":[9],"克":[uuid]->事件到达 REQ {"金子":[9],
+#   "h":[uuid-a,uuid-b]]- ZERO 事件(故每频道一次 REQ )
 #
-# The connector therefore has to discover its channels (historical kind-39000 REQ)
-# and open ONE chat subscription per channel, and learn about channels it is added
-# to afterwards from the relay-signed kind-44100/44101 membership notifications.
+# 因此，连接器必须发现其频道(历史型号为-39000
+# REQ )和开放 ONE 每个频道的聊天订阅，并从继发式
+# 的44100/44101会员通知中了解之后加入的频道。
 
 
 def _req_filters(transport):
@@ -1368,7 +1368,7 @@ def test_chat_subscription_is_opened_per_channel_and_never_globally():
     by_sub = _reqs_by_sub(transport)
     assert by_sub[f"buzz-chat-{CHANNEL}"] == [{"kinds": [9], "#h": [CHANNEL]}]
     assert by_sub[f"buzz-chat-{CHANNEL_B}"] == [{"kinds": [9], "#h": [CHANNEL_B]}]
-    # No global kind-9 filter, and no multi-value `#h` (the relay drops both).
+    # 没有全局的同类型-9过滤器，也没有多值 `#h` (中继器同时下降).
     for f in _req_filters(transport):
         if 9 in f.get("kinds", []):
             assert len(f.get("#h", [])) == 1, f
@@ -1384,7 +1384,7 @@ def test_discovery_events_populate_metadata_and_drive_chat_subscriptions():
 
     assert ch._channel_meta[CHANNEL] == {"type": "dm", "name": "Ops DM"}
     assert f"buzz-chat-{CHANNEL}" in _reqs_by_sub(transport)
-    # ... and the cached type still relaxes the mention gate, as before.
+    # ...缓存型号仍然能像以前一样放松提法门。
     _dispatch(ch, _event(content="dm without mention", mentions=()))
     assert len(captured) == 1
 
@@ -1419,7 +1419,7 @@ def test_discovery_eose_resubscribes_any_channel_whose_req_failed():
     transport = DropsFirstSend()
     ch._transport = transport
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", "buzz-discovery", _meta_event(CHANNEL)])))
-    assert _reqs_by_sub(transport) == {}  # the REQ was lost, and must not be remembered as open
+    assert _reqs_by_sub(transport) == {}  # 编号 REQ 被丢弃，不能被记住是开放的
 
     asyncio.run(ch.handle_relay_frame('["EOSE","buzz-discovery"]'))
     assert f"buzz-chat-{CHANNEL}" in _reqs_by_sub(transport)
@@ -1437,8 +1437,8 @@ def test_membership_notification_subscribes_to_a_new_channel_without_a_reconnect
 
     by_sub = _reqs_by_sub(transport)
     assert by_sub[f"buzz-chat-{CHANNEL_B}"] == [{"kinds": [9], "#h": [CHANNEL_B]}]
-    # ... and the discovery subscription is re-issued so the new channel's name/type
-    # (which drives DM detection) is refreshed rather than staying unknown.
+    # ... 和发现订阅被重新发布， 因此新频道的名称/
+    # 类型( 它驱动 DM 检测) 被刷新而不是保持未知。
     assert by_sub["buzz-discovery"] == [{"kinds": [39000]}]
 
 
@@ -1465,9 +1465,9 @@ def test_member_removed_closes_only_that_channels_subscription():
 
     assert _closed_subs(transport) == [f"buzz-chat-{CHANNEL}"]
     assert ch._chat_subscriptions == {CHANNEL_B}
-    assert CHANNEL not in ch._channel_meta  # stale metadata must not survive the removal
+    assert CHANNEL not in ch._channel_meta  # 停止元数据绝对不能在清除中幸存
 
-    # Being re-added later must work on the same connection.
+    # 以后再加电必须同一种连接。
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", "buzz-membership", _membership_event(buzz_nostr.KIND_MEMBER_ADDED, CHANNEL)])))
     assert ch._chat_subscriptions == {CHANNEL, CHANNEL_B}
 
@@ -1500,7 +1500,7 @@ def test_watermark_is_per_channel_so_a_quiet_channel_is_never_skipped():
     assert len(captured) == 2
 
     assert ch._chat_filter(CHANNEL)["since"] == 1700000900
-    assert ch._chat_filter(CHANNEL_B)["since"] == 1700000100  # not dragged forward by the busy channel
+    assert ch._chat_filter(CHANNEL_B)["since"] == 1700000100  # 而不是被繁忙的频道拖走
 
 
 def test_watermark_map_is_bounded_against_remote_feeding():
@@ -1524,7 +1524,7 @@ def test_chat_subscription_count_is_bounded(caplog):
         for i in range(MAX_CHANNEL_SUBSCRIPTIONS + 5):
             asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", "buzz-discovery", _meta_event(f"chan-{i}")])))
     assert len(ch._chat_subscriptions) == MAX_CHANNEL_SUBSCRIPTIONS
-    assert "chan-0" in ch._chat_subscriptions  # a working subscription is never evicted for a new one
+    assert "chan-0" in ch._chat_subscriptions  # 工作订阅者不会因为新的而被逐出
     assert "subscription limit" in caplog.text
 
 
@@ -1583,9 +1583,9 @@ def test_session_reestablishes_auth_discovery_and_per_channel_subscriptions_on_r
         assert [f for f in ws.sent if f[0] == "AUTH"], "expected NIP-42 auth on every connection"
         assert by_sub["buzz-discovery"] == [{"kinds": [39000]}]
         assert by_sub[f"buzz-chat-{CHANNEL}"] == [{"kinds": [9], "#h": [CHANNEL]}]
-        # Membership is LIVE-only: the kinds/#p shape is unchanged, plus a `since`
-        # anchored at this connection so the relay's stored membership history is
-        # never replayed as if it had just happened (resilience FINDING 3).
+        # 会员身份是 LIVE -仅:类型/#p形状不变，加上一个
+        # `since` 固定在这个连接上，所以接力所储存的会员历史从
+        # 不被重放，仿佛刚刚发生一样(应变 FINDING )3).
         (membership_filter,) = by_sub["buzz-membership"]
         assert membership_filter["kinds"] == [44100, 44101] and membership_filter["#p"] == [PK3_HEX]
         assert membership_filter["since"] >= started_at - MEMBERSHIP_LOOKBACK_SECONDS
@@ -1599,28 +1599,28 @@ def test_session_end_drops_chat_subscription_bookkeeping():
     asyncio.run(ch._session(ws))
     assert ch._chat_subscriptions == set()
     assert ch._transport is None
-    # Backlog page cursors are per-socket too: a new socket must not think an
-    # unfinished walk from a dead one is still in flight.
+    # 背面的页面光标也是每个相机:新套接字不能认为
+    # 从一个死神身上走出一段未完成的行走还在飞行中。
     assert ch._backlog_pages == {} and ch._backlog_floor == {}
     assert ch._page_seen == {} and ch._page_oldest == {}
 
 
-# -- RESILIENCE REVIEW: a CLOSED subscription must not deafen the connector --------
+# -- RESILIENCE REVIEW: a CLOSED 订阅不得使连接器耳聋 -- -- -- -- -- -- -- --
 #
-# FINDING 1: a post-auth `CLOSED` for a control subscription (`buzz-discovery` /
-#   `buzz-membership`) was logged at INFO and never re-issued, so the connector
-#   silently stopped learning about channels it is added to or removed from for the
-#   life of that socket.
-# FINDING 2: a `CLOSED` for a chat subscription was forgotten with no retry, so a
-#   transient relay CLOSE deafened exactly one channel for the rest of the
-#   connection -- invisibly. Nothing re-opened it until a 44100 for that channel or
-#   a full reconnect.
-# FINDING 3: the membership filter carried no `since`, so every connection replayed
-#   the entire stored membership history: each historical 44100 logged "added to
-#   channel ...; subscribing" as if it were live and re-ran discovery, producing
-#   M+1 discovery passes per connect (the live log's TWO "channel discovery
-#   complete" lines), re-subscribing channels we have since been removed from, and
-#   letting a historical 44101 transiently drop a channel we ARE still in.
+# FINDING: 1,一个用于控制订阅 `buzz-discovery`
+#   / `buzz-membership` )的后自动
+#   `CLOSED` 被登录到 INFO,再也没有重新发行，因此
+#   连接器默默地停止了对该套接字生命中它被添加或移除的渠道的学习。
+# FINDING: a `CLOSED` 用于聊天
+#   订阅的功能被遗忘，没有重试，因此一个瞬间中继器
+#   CLOSE 在连接的其余部分中完全听不见一个频道，
+#   直到44100台的频道或全重联之前，才重新打开。
+# FINDING:会员过滤器携带了编号 `since`,
+#   所以每个连接重放整个存储会员历史:每个历史44100
+#   登录"加入到频道.;签名"仿佛是活的和再随机的发现，
+#   每个连接产生M+1的发现口(活的日志 TWO "频道
+#   发现完整"行),重新订阅我们从此后被移除的频道，以及
+#   历史的44101 瞬间放下一个频道，我们 ARE 仍然在。
 
 
 def _reqs_for(transport, sub_id):
@@ -1649,7 +1649,7 @@ def test_post_auth_close_of_a_control_subscription_is_reopened(monkeypatch, capl
     (membership_filter,) = by_sub["buzz-membership"]
     assert membership_filter["kinds"] == [buzz_nostr.KIND_MEMBER_ADDED, buzz_nostr.KIND_MEMBER_REMOVED]
     assert membership_filter["#p"] == [PK3_HEX]
-    # A dead control subscription is an outage, not an INFO-level curiosity.
+    # 死亡控制订阅是停用，而不是 INFO - 水平好奇心。
     assert "buzz-membership" in caplog.text and "buzz-discovery" in caplog.text
 
 
@@ -1693,9 +1693,9 @@ def test_transient_close_of_a_chat_subscription_reopens_that_channel(monkeypatch
     with caplog.at_level(logging.WARNING, logger="app.channels.buzz"):
         asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", f"buzz-chat-{CHANNEL}", "error: relay hiccup"])))
 
-    assert ch._chat_subscriptions == {CHANNEL}  # re-opened, not silently dropped
+    assert ch._chat_subscriptions == {CHANNEL}  # 重新打开，不是静静地放下
     assert len(_reqs_for(transport, f"buzz-chat-{CHANNEL}")) == 2
-    assert CHANNEL in caplog.text  # the channel going unlistened is named at WARNING
+    assert CHANNEL in caplog.text  # 正在解开的频道命名为 WARNING
 
 
 @pytest.mark.parametrize(
@@ -1706,8 +1706,8 @@ def test_transient_close_of_a_chat_subscription_reopens_that_channel(monkeypatch
         "auth-required: we can only serve channel members",
         "blocked: pubkey is not allowed here",
         "invalid: unknown channel",
-        # A permanent condition wearing a generic, retryable-looking category: the
-        # NIP-01 prefix is only the category, the actual reason is the remainder.
+        # 永久条件穿戴可重复的通用类别: NIP
+        # -01前缀只是类别，实际原因为所余。
         "error: channel not found",
     ],
 )
@@ -1723,7 +1723,7 @@ def test_a_legitimate_close_of_a_chat_subscription_is_never_retried(monkeypatch,
     asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", f"buzz-chat-{CHANNEL}", reason])))
 
     assert ch._chat_subscriptions == set()
-    assert len(_reqs_for(transport, f"buzz-chat-{CHANNEL}")) == 1  # never re-issued
+    assert len(_reqs_for(transport, f"buzz-chat-{CHANNEL}")) == 1  # 从未重新发行
 
 
 def test_chat_resubscription_is_bounded_per_connection(monkeypatch, caplog):
@@ -1737,7 +1737,7 @@ def test_chat_resubscription_is_bounded_per_connection(monkeypatch, caplog):
         for _ in range(MAX_RESUBSCRIBE_ATTEMPTS + 4):
             asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", f"buzz-chat-{CHANNEL}", "error: flapping"])))
 
-    # 1 original REQ + exactly MAX_RESUBSCRIBE_ATTEMPTS retries, then it stops.
+    # 1个正本 REQ + 准确数 MAX_RESUBSCRIBE_ATTEMPTS 重复，然后它停止。
     assert len(_reqs_for(transport, f"buzz-chat-{CHANNEL}")) == 1 + MAX_RESUBSCRIBE_ATTEMPTS
     assert ch._chat_subscriptions == set()
     assert "gave up" in caplog.text
@@ -1774,15 +1774,15 @@ def test_membership_filter_is_scoped_to_live_events_so_history_is_never_replayed
     assert membership_filter["kinds"] == [buzz_nostr.KIND_MEMBER_ADDED, buzz_nostr.KIND_MEMBER_REMOVED]
     assert membership_filter["#p"] == [PK3_HEX]
     since = membership_filter["since"]
-    # Anchored at connection time (minus a bounded slack for relay clock skew and
-    # the handshake window), never at the epoch.
+    # 连接时间被安打(减去接力钟出击和握手窗
+    # 口的有限度的松懈),从未在时代被打出。
     assert before - MEMBERSHIP_LOOKBACK_SECONDS <= since <= after
-    # ... so nothing stored before this connection -- every fixture event included --
-    # can come back as if it were live.
+    # ...所以在这个连接之前， 任何存储的，
+    # 包括测试夹具事件， 都可以像活的一样回来。
     assert since > 1700000070
 
 
-CHANNEL_STALE = "9f1c4d3a-77b2-4e10-9a55-2c6d8e0b1f34"  # we were added to it once, and removed since
+CHANNEL_STALE = "9f1c4d3a-77b2-4e10-9a55-2c6d8e0b1f34"  # 我们被加进一次， 并被删除了，因为
 
 
 class StoringRelayWS:
@@ -1852,8 +1852,8 @@ def test_one_connect_performs_exactly_one_discovery_pass_and_replays_no_membersh
         [
             _meta_event(CHANNEL, name="general"),
             _meta_event(CHANNEL_B, name="ops"),
-            # Stored membership history: one add for a channel we are still in, one
-            # for a channel we have since been removed from. Both long past.
+            # 成员历史:我们仍在一个频道上，一个频道被
+            # 从这个频道上删除，两个频道都是很久以前的。
             _membership_event(buzz_nostr.KIND_MEMBER_ADDED, CHANNEL, created_at=1600000000),
             _membership_event(buzz_nostr.KIND_MEMBER_ADDED, CHANNEL_STALE, created_at=1600000001),
         ]
@@ -1863,14 +1863,14 @@ def test_one_connect_performs_exactly_one_discovery_pass_and_replays_no_membersh
         asyncio.run(ch._session(ws))
 
     assert caplog.text.count("channel discovery complete") == 1
-    # The pre-auth REQ (which this relay answers with `auth-required:`) and its
-    # post-auth re-issue -- and no third one from a replayed 44100.
+    # 预发 REQ (此接力用 `auth-required:`
+    # )及其后发-再发44100回无第三发。
     assert len(_reqs_for(ws, "buzz-discovery")) == 2
-    # (`_chat_subscriptions` is per-socket and cleared by `_session`'s finally, so the
-    # wire is what proves each discovered channel was subscribed exactly once.)
+    # (`_chat_subscriptions` 由每个口袋清除
+    # `_session`终于，所以电线是证明每个发现的频道被订阅一次。
     for channel_id in (CHANNEL, CHANNEL_B):
         assert _reqs_for(ws, f"buzz-chat-{channel_id}") == [["REQ", f"buzz-chat-{channel_id}", {"kinds": [9], "#h": [channel_id]}]]
-    # A channel we were removed from is never resurrected by its stored add.
+    # 我们被从一个频道中移除的从未被它存储的加法复活过
     assert _reqs_for(ws, f"buzz-chat-{CHANNEL_STALE}") == []
     assert "added to channel" not in caplog.text
     assert "<unnamed>" not in caplog.text
@@ -1892,22 +1892,22 @@ def test_membership_add_for_an_already_known_channel_does_not_re_run_discovery()
     assert ch._chat_subscriptions == {CHANNEL}
 
 
-# -- LIVE-TEST FINDING 2: `auth-required` during bootstrap is not a refusal --------
+# -- LIVE-TEST FINDING 2: `auth-required` 靴子圈不是拒绝...
 #
-# The connector opens its control subscriptions immediately (in case the relay
-# serves unauthenticated reads), the relay CLOSEs them because NIP-42 auth has
-# not happened yet, and the auth branch then legitimately re-opens both. Live:
+# 连接器立即打开其控制订阅(如果中继器服务于未经认证的读取),
+# 中继器CLOSEs它们是因为 NIP -42 auth还没
+# 有发生，而Auth分支随后合法地重新打开了两者。 Live:
 #
-#   WARNING [buzz] relay closed control subscription buzz-discovery: auth-required: not authenticated
-#   WARNING [buzz] not re-opening buzz-discovery: the relay refused it. Channel
-#           discovery/membership tracking is down until the next reconnect or NIP-42 re-auth.
-#   ... discovery then completed, every channel was subscribed, and a live 44100
-#       for a brand-new channel was picked up seconds later.
+#   WARNING [buzz]中继关闭控制订阅 buzz-disovery:
+#   autification-required: 不认证 WARNING [buzz] 不重开
+#           buzz-disovery:接力拒绝。 频道发现/成员追踪直到下一次重联或 NIP - 42再接头。
+#   发现后，每个频道都订阅了全新的频道
+#       的44100直播几秒钟后就被接通了
 #
-# So the operator-facing warning stated an outage that demonstrably was not
-# happening. Pre-auth `auth-required` is now the expected bootstrap case (quiet,
-# and it does not spend the permanent-refusal path or the retry budget); the same
-# close AFTER a completed NIP-42 handshake is a genuine problem and stays loud.
+# 因此操作员警告说，显然没有发生。
+# `auth-required` 即现在的预期拖网(静悄悄地，它
+# 不花永久的阻塞路径或重试预算); AFTER a
+# 已完成 NIP-42握手是个真正的问题，保持大声
 
 
 def test_pre_auth_auth_required_close_is_the_expected_bootstrap_case_not_a_refusal(caplog):
@@ -1929,12 +1929,12 @@ def test_pre_auth_auth_required_close_is_the_expected_bootstrap_case_not_a_refus
     with caplog.at_level(logging.DEBUG, logger="app.channels.buzz"):
         asyncio.run(ch._session(ws))
 
-    # Opened pre-auth, closed by the relay, re-opened wholesale by the auth branch.
+    # 开通前自动，由接力关闭，由认证分公司批发再开。
     assert len(_reqs_for(ws, "buzz-discovery")) == 2
     assert len(_reqs_for(ws, "buzz-membership")) == 2
-    assert len(_reqs_for(ws, f"buzz-chat-{CHANNEL}")) == 1  # discovery ran and the channel was subscribed
-    assert ch._chat_subscriptions == set()  # cleared on session end, but it WAS listening
-    # The lie: nothing was down, so nothing may say it was.
+    assert len(_reqs_for(ws, f"buzz-chat-{CHANNEL}")) == 1  # 发现运行， 频道被订阅
+    assert ch._chat_subscriptions == set()  # 结束会话时就已经清除了，但是它 WAS 听了
+    # 谎言:没有东西下来，所以可能没有东西说它是。
     assert "not re-opening" not in caplog.text
     assert "discovery/membership tracking is down" not in caplog.text
     warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
@@ -1954,7 +1954,7 @@ def test_pre_auth_auth_required_close_does_not_spend_the_resubscribe_budget(monk
         asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", "buzz-discovery", "auth-required: not authenticated"])))
 
     assert ch._resubscribe_attempts == {}
-    assert _reqs_for(transport, "buzz-discovery") == []  # the auth branch re-opens it, not this path
+    assert _reqs_for(transport, "buzz-discovery") == []  # 认证分支重打开它， 不是这个路径
 
 
 def test_post_auth_auth_required_close_is_still_treated_as_serious_and_logged_loudly(caplog):
@@ -1972,7 +1972,7 @@ def test_post_auth_auth_required_close_is_still_treated_as_serious_and_logged_lo
     warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
     assert warnings, "a post-auth auth-required close must be loud"
     assert any("buzz-membership" in message for message in warnings)
-    assert _reqs_for(transport, "buzz-membership") == []  # still not fought over; re-auth is the recovery
+    assert _reqs_for(transport, "buzz-membership") == []  # 还没打完，恢复就是恢复
 
 
 def test_post_auth_permanent_refusal_still_says_tracking_is_down(caplog):
@@ -2002,7 +2002,7 @@ def test_pre_auth_auth_required_close_of_a_chat_subscription_is_forgotten_so_aut
         asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", f"buzz-chat-{CHANNEL}", "auth-required: not authenticated"])))
 
     assert ch._chat_subscriptions == set()
-    assert len(_reqs_for(transport, f"buzz-chat-{CHANNEL}")) == 1  # not retried here; auth/discovery re-opens it
+    assert len(_reqs_for(transport, f"buzz-chat-{CHANNEL}")) == 1  # 这里没有重试。 认证/ 发现重打开它
     assert "UNLISTENED" not in caplog.text
 
 
@@ -2043,8 +2043,8 @@ def test_session_does_not_mark_auth_completed_merely_because_auth_was_sent():
 
     ch._open_control_subscriptions = spy
     asyncio.run(ch._session(ws))
-    assert seen == [False, False]  # pre-auth open, then the post-AUTH-SENT re-open -- still not ack'd
-    assert ch._pending_auth_event_id is None  # cleared by _session's finally on teardown, ack or not
+    assert seen == [False, False]  # 自动前开放，然后后 AUTH - SENT 重新开放 -- 仍然不响起
+    assert ch._pending_auth_event_id is None  # 最终被_session清理， 是否被撕裂
 
 
 def test_auth_required_close_between_auth_sent_and_relay_ok_is_still_bootstrap(caplog):
@@ -2155,13 +2155,13 @@ def test_discovery_eose_without_a_pending_auth_send_does_not_fabricate_confirmat
     assert ch._auth_completed is False
 
 
-# -- FINDING 1 defense in depth: never publish DeerFlow's hidden model context -----
+# - FINDING 1 防御深度:从未发布 DeerFlow 隐藏的模型上下文 ---
 #
-# The manager-side allowlist (`_accumulate_stream_text`) is the fix. This is the
-# second layer, and it lives here rather than in a sibling connector because on
-# Buzz a leak is PERMANENT: every streaming update is an immutable public Nostr
-# event, so a corrective edit only changes what clients render -- the original
-# leaked event stays on the relay forever.
+# 管理方许可列表 `_accumulate_stream_text`
+# 是固定的。这是第二层，它住在这里而不是兄弟间
+# 连接器中，因为巴斯上的一个漏出是 PERMANENT:每一
+# 次流出更新都是一个不可改变的公众诺斯特事件，所以修正编辑
+# 只改变客户端所做的——原始被漏出的事件永远停留在接力上。
 
 
 @pytest.mark.parametrize(
@@ -2207,17 +2207,17 @@ def test_ordinary_replies_that_merely_mention_the_words_are_still_published():
     assert len(_events_of(transport)) == 1
 
 
-# -- BACKLOG PAGING: a saturated history page must not skip the OLDEST messages ----
+# -- BACKLOG PAGING:饱和的历史页不得跳过 OLDEST 消息 -- --
 #
-# buzz-relay serves stored events NEWEST-FIRST and caps a single subscription at
-# RELAY_HISTORY_LIMIT (2000). A channel that banked more than the cap across one
-# disconnect therefore had its OLDEST unread events neither sent nor marked: the
-# live page delivered the newest 2000, the watermark advanced past them, and the
-# rest were silently lost. The fix is additive -- the saturated live page's EOSE
-# drives a descending `until` walk on SEPARATE `buzz-backlog-<channel>` sub ids
-# until a page comes back under the cap or reaches the `since` the live REQ was
-# sent with. The live subscription, its filter, and the watermark are never
-# touched, so a failed walk can only ever leave the pre-existing behaviour.
+# 蜂窝中继服务存储事件 NEWEST - FIRST,并在
+# RELAY_HISTORY_LIMIT (2000)上封住一
+# 个单订阅，因此，一个通过一个断开连接的频道 OLDEST 没
+# 有发送或标记其未读事件:活页发送了最新的2000年，水印提
+# 前过，其余的则默默丢失了。固定是添加剂——饱和活页 EOSE
+# 驾驶一个下行 `until` 走 SEPARATE
+# `buzz-backlog-<channel>` 子代号直到一页回回
+# 封盖下或到达 `since` 现场 REQ,现场订阅，其过滤
+# 器，水印从未被触动过，所以一次失败的行走只能离开原有的行为。
 
 
 def test_saturated_live_page_walks_back_and_delivers_the_previously_skipped_event(monkeypatch):
@@ -2233,32 +2233,32 @@ def test_saturated_live_page_walks_back_and_delivers_the_previously_skipped_even
     ch, captured = _started()
     transport = FakeTransport()
     ch._transport = transport
-    ch._seen_created_at[CHANNEL] = 1700000000  # an established cursor: the walk's `since` floor
+    ch._seen_created_at[CHANNEL] = 1700000000  # 已安装的光标:行走层 `since`
 
     asyncio.run(ch._ensure_chat_subscription(CHANNEL))
     live_sub = f"buzz-chat-{CHANNEL}"
     assert _reqs_by_sub(transport)[live_sub] == [{"kinds": [9], "#h": [CHANNEL], "since": 1700000000}]
 
-    # The live page comes back at exactly the cap, newest-first.
+    # 现场直播的页面完全以最高的封顶出现最新的第一
     newest = _event(created_at=1700000300)
     boundary = _event(created_at=1700000200)
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", live_sub, newest])))
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", live_sub, boundary])))
     asyncio.run(ch.handle_relay_frame(json.dumps(["EOSE", live_sub])))
 
-    # Saturated -> one descending backlog REQ on a SEPARATE sub id, `until`
-    # INCLUSIVE on the boundary second and floored at the live REQ's `since`.
+    # 饱和 - > 递降一个积压 REQ 时间: SEPARATE 子编号，
+    # `until` INCLUSIVE 边界第二层，现场 REQ's `since`.
     backlog_sub = f"buzz-backlog-{CHANNEL}"
     assert _reqs_by_sub(transport)[backlog_sub] == [{"kinds": [9], "#h": [CHANNEL], "until": 1700000200, "since": 1700000000}]
-    # ... and the live REQ was neither re-issued nor rewritten: the walk is additive.
+    # ... 现场直播 REQ 既没有重新发行，也没有重新写:走行走是添加剂。
     assert len(_reqs_by_sub(transport)[live_sub]) == 1
 
-    # The previously-skipped older message arrives on the backlog page.
+    # 先前被滑倒的更老消息会到达积压页面。
     skipped = _event(created_at=1700000100)
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", backlog_sub, skipped])))
     assert [m.metadata["event_id"] for m in captured] == [newest["id"], boundary["id"], skipped["id"]]
 
-    # A page under the cap ends the walk: state cleared, bounded sub closed.
+    # 盖下一页结束行走:状态已清除，被限制子闭塞。
     asyncio.run(ch.handle_relay_frame(json.dumps(["EOSE", backlog_sub])))
     assert CHANNEL not in ch._backlog_pages and CHANNEL not in ch._backlog_floor
     assert backlog_sub in _closed_subs(transport)
@@ -2287,7 +2287,7 @@ def test_backlog_walk_stops_when_the_page_reaches_the_live_since_floor(monkeypat
     ch, _ = _started()
     transport = FakeTransport()
     ch._transport = transport
-    ch._seen_created_at[CHANNEL] = 1700000200  # the floor the walk must stop at
+    ch._seen_created_at[CHANNEL] = 1700000200  # 地板，步行必须停止
 
     asyncio.run(ch._ensure_chat_subscription(CHANNEL))
     live_sub = f"buzz-chat-{CHANNEL}"
@@ -2297,12 +2297,12 @@ def test_backlog_walk_stops_when_the_page_reaches_the_live_since_floor(monkeypat
     backlog_sub = f"buzz-backlog-{CHANNEL}"
     assert len(_reqs_for(transport, backlog_sub)) == 1
 
-    # The backlog page is saturated too, but its oldest lands ON the floor.
+    # 积压的页子也饱和了，但其最古老的地 ON 为地上。
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", backlog_sub, _event(created_at=1700000300)])))
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", backlog_sub, _event(created_at=1700000200)])))
     asyncio.run(ch.handle_relay_frame(json.dumps(["EOSE", backlog_sub])))
 
-    # Reached the floor: no further page, state cleared, bounded sub closed.
+    # 到达了地上:没有再页，状态已清空，有分界线的子关上。
     assert len(_reqs_for(transport, backlog_sub)) == 1
     assert CHANNEL not in ch._backlog_pages and CHANNEL not in ch._backlog_floor
     assert backlog_sub in _closed_subs(transport)
@@ -2323,7 +2323,7 @@ def test_backlog_walk_is_bounded_by_max_pages_and_says_what_it_dropped(monkeypat
     ch, _ = _started()
     transport = FakeTransport()
     ch._transport = transport
-    # A floor exists, but every page stays above it: only MAX_BACKLOG_PAGES stops the walk.
+    # 一层楼存在，但每一页都保留在上:只有 MAX_BACKLOG_PAGES 停止行走。
     ch._seen_created_at[CHANNEL] = 1700000000
 
     asyncio.run(ch._ensure_chat_subscription(CHANNEL))
@@ -2332,11 +2332,11 @@ def test_backlog_walk_is_bounded_by_max_pages_and_says_what_it_dropped(monkeypat
     asyncio.run(ch.handle_relay_frame(json.dumps(["EOSE", live_sub])))
 
     backlog_sub = f"buzz-backlog-{CHANNEL}"
-    for created_at in (1700000400, 1700000300):  # pages 1 and 2, each saturated, never reaching the floor
+    for created_at in (1700000400, 1700000300):  # 第1和2页，每个饱和，从来没有到达地板
         asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", backlog_sub, _event(created_at=created_at)])))
         asyncio.run(ch.handle_relay_frame(json.dumps(["EOSE", backlog_sub])))
 
-    # Exactly two pages were issued; the bound stopped a third.
+    # 总共印发了两页。捆绑停止了三分之一。
     assert len(_reqs_for(transport, backlog_sub)) == 2
     assert any("stopped paging" in r.getMessage() for r in caplog.records)
     assert CHANNEL not in ch._backlog_pages and CHANNEL not in ch._backlog_floor
@@ -2356,7 +2356,7 @@ def test_no_floor_first_connect_never_walks_the_backlog(monkeypatch):
     ch, captured = _started()
     transport = FakeTransport()
     ch._transport = transport
-    # No watermark -> floor is None -> no walk.
+    # 无水印 - > 地板为 None - > 无法行走。
 
     asyncio.run(ch._ensure_chat_subscription(CHANNEL))
     live_sub = f"buzz-chat-{CHANNEL}"
@@ -2364,10 +2364,10 @@ def test_no_floor_first_connect_never_walks_the_backlog(monkeypatch):
     asyncio.run(ch.handle_relay_frame(json.dumps(["EVENT", live_sub, only])))
     asyncio.run(ch.handle_relay_frame(json.dumps(["EOSE", live_sub])))
 
-    # The live page was saturated (it hit the cap), but no backlog page was opened ...
+    # 活页被饱和(它撞上了盖子),但没有打开积压的页。.
     assert not [f for f in transport.sent if f[0] == "REQ" and str(f[1]).startswith("buzz-backlog-")]
     assert CHANNEL not in ch._backlog_pages and CHANNEL not in ch._backlog_floor
-    # ... and its own events still reached publish, so first-connect delivery is unchanged.
+    # ... 并且它自己的事件仍然发布，所以第一次连接的交付是不变的。
     assert [m.metadata["event_id"] for m in captured] == [only["id"]]
 
 
@@ -2378,7 +2378,7 @@ def test_a_closed_backlog_page_only_drops_the_walk_and_never_touches_the_live_su
     ch, _ = _started()
     transport = FakeTransport()
     ch._transport = transport
-    ch._seen_created_at[CHANNEL] = 1700000000  # a floor, so the saturated live page does open a walk
+    ch._seen_created_at[CHANNEL] = 1700000000  # 一层楼，所以饱和活页打开了走
 
     asyncio.run(ch._ensure_chat_subscription(CHANNEL))
     live_sub = f"buzz-chat-{CHANNEL}"
@@ -2389,8 +2389,8 @@ def test_a_closed_backlog_page_only_drops_the_walk_and_never_touches_the_live_su
 
     asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", backlog_sub, reason])))
 
-    # The walk state is dropped, but the channel stays subscribed and is NOT
-    # re-subscribed (a backlog close is not a chat-subscription outage).
+    # 行走状态被放弃，但频道仍保留订阅，并被 NOT
+    # 重新订阅(一个积压的关闭不是聊天订阅的退出).
     assert CHANNEL not in ch._backlog_pages and CHANNEL not in ch._backlog_floor
     assert CHANNEL not in ch._backlog_until
     assert CHANNEL in ch._chat_subscriptions
@@ -2408,7 +2408,7 @@ def test_reopening_the_live_subscription_closes_an_in_flight_backlog_page(monkey
     ch, _ = _started()
     transport = FakeTransport()
     ch._transport = transport
-    ch._seen_created_at[CHANNEL] = 1700000000  # a floor, so the saturated live page does open a walk
+    ch._seen_created_at[CHANNEL] = 1700000000  # 一层楼，所以饱和活页打开了走
 
     asyncio.run(ch._ensure_chat_subscription(CHANNEL))
     live_sub = f"buzz-chat-{CHANNEL}"
@@ -2418,14 +2418,14 @@ def test_reopening_the_live_subscription_closes_an_in_flight_backlog_page(monkey
     assert len(_reqs_for(transport, backlog_sub)) == 1
     assert CHANNEL in ch._backlog_pages
 
-    # The relay transiently closes the live subscription while that page is open.
+    # 中继器在网页打开时会短暂关闭现场订阅。
     asyncio.run(ch.handle_relay_frame(json.dumps(["CLOSED", live_sub, "error: hiccup"])))
 
-    # The live REQ is re-issued, and the superseded backlog page is closed, not left open.
+    # 直播 REQ 重新出炉，被取代的积压页面被关闭，没有被打开。
     assert len(_reqs_for(transport, live_sub)) == 2
     assert backlog_sub in _closed_subs(transport)
     assert CHANNEL not in ch._backlog_pages
-    # ... and the new live REQ starts a fresh window, keyed to the current cursor.
+    # ... 和新直播 REQ 启动一个新窗口， 键入当前光标。
     assert ch._backlog_floor[CHANNEL] == 1700000500
 
 
@@ -2481,8 +2481,8 @@ async def test_backlog_without_timestamp_progress_stops_and_warns(monkeypatch, c
     ch, transport, _ = await _open_backlog_walk(monkeypatch)
     backlog_sub = ch._backlog_sub_id(CHANNEL)
     caplog.set_level(logging.WARNING, logger="app.channels.buzz")
-    # Equal timestamps saturate the inclusive boundary; newer timestamps violate
-    # the requested window. Neither response can advance a descending walk.
+    # 等分时间戳会饱和包容性边界。 更新的时间戳
+    # 会侵犯请求窗口。 任何响应都不会推进下行走。
     for i in range(2):
         event = _event(created_at=created_at, content=f"@DeerFlow tied {i}")
         await ch.handle_relay_frame(json.dumps(["EVENT", backlog_sub, event]))
@@ -2493,7 +2493,7 @@ async def test_backlog_without_timestamp_progress_stops_and_warns(monkeypatch, c
     assert CHANNEL not in ch._backlog_pages and CHANNEL not in ch._backlog_until
     assert "no timestamp progress" in caplog.text
     assert "1700000400" in caplog.text
-    # Late EOSE/events must not restart a finished walk.
+    # 晚会 EOSE /事件不得重启已完成行走。
     await ch.handle_relay_frame(json.dumps(["EVENT", backlog_sub, _event(created_at=1700000300)]))
     await ch.handle_relay_frame(json.dumps(["EOSE", backlog_sub]))
     assert len(_reqs_for(transport, backlog_sub)) == 1

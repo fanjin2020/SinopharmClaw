@@ -222,10 +222,10 @@ async def test_deepseek_effort_contract_maps_generic_effort_values(store, provid
     config = merge_managed_models(_base_config())
     model_config = config.get_model_config(saved.name)
 
-    # The official endpoint rejects the generic "minimal" token (issue #4514),
-    # so the declared contract advertises the provider's real vocabulary and
-    # aliases "minimal" onto "low". Parametrized over every accepted value so
-    # a future rename/drop fails here, not at request time.
+    # 官方端点拒绝通用值 “minimal”（#
+    # 4514），因此声明使用提供方支持的值，并将 “
+    # minimal” 映射到 “low”。测试覆
+    # 盖全部可用值，使重命名或删除能在请求前被发现。
     assert model_config.reasoning is not None
     assert model_config.reasoning.effort is not None
     assert model_config.reasoning.effort.values == ["low", "medium", "high", "max", "xhigh"]

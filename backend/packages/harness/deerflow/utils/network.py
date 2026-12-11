@@ -44,10 +44,10 @@ class PortAllocator:
         if port in self._reserved_ports:
             return False
 
-        # Bind to 0.0.0.0 (wildcard) rather than localhost so that the check
-        # mirrors exactly what Docker does.  Docker binds to 0.0.0.0:PORT;
-        # checking only 127.0.0.1 can falsely report a port as available even
-        # when Docker already occupies it on the wildcard address.
+        # 绑入 0.0. 0 ( wildcard) 而不是 localhost 以便检
+        # 查能准确地反映 Docker 已经 Docker 绑定为 0.0. :PORT;
+        # 检查 127.0.0.1 时，即使 Docker
+        # 已占用通配符地址，仍可谎报可用的端口。
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
                 s.bind(("0.0.0.0", port))
@@ -107,7 +107,7 @@ class PortAllocator:
             self.release(port)
 
 
-# Global port allocator instance for shared use across the application
+# 全球港口分配器，供整个应用程序共享使用
 _global_port_allocator = PortAllocator()
 
 

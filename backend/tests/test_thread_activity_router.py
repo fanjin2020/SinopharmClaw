@@ -77,7 +77,7 @@ async def test_first_poll_only_seeds_at_the_callers_head(tmp_path):
         assert seeded["read_version"] == 0
         latest = await runs.latest_change(user_id=ALICE)
         assert seeded["cursor"] == f"{latest[0]}:{latest[1]}"
-        # Nothing changed since the seed.
+        # 自出种子后无所变化。
         again = await poll(client, seeded["cursor"])
         assert again["threads"] == [] and again["cursor"] == seeded["cursor"]
 
@@ -147,7 +147,7 @@ async def test_other_users_runs_never_appear_even_with_their_cursor(tmp_path):
         async with client_for(runs, reads, user=_BOB) as bob:
             bob_cursor = (await poll(bob))["cursor"]
         await put_run(runs, "run-bob", "bob-thread", user_id=BOB, origin="schedule")
-        # Bob's run in a thread shared with Alice.
+        # 鲍勃在与爱丽丝共享的一会话中跑出。
         await put_run(runs, "run-bob-shared", "shared", user_id=BOB, origin="im_channel")
         async with client_for(runs, reads) as alice:
             assert (await poll(alice, bob_cursor))["threads"] == []

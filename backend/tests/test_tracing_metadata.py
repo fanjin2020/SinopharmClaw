@@ -36,7 +36,7 @@ def _enable_langfuse(monkeypatch):
 
 
 def test_returns_empty_when_langfuse_disabled(monkeypatch):
-    # No env vars set → langfuse not in enabled providers.
+    # 没有嵌入式 vars 设置 ~ langfuse 未启用提供方。
     result = tracing_metadata.build_langfuse_trace_metadata(
         thread_id="t-1",
         user_id="u-1",
@@ -125,8 +125,8 @@ def test_tags_omitted_when_no_tag_inputs(monkeypatch):
 
 
 def test_thread_id_none_still_produces_metadata(monkeypatch):
-    # Stateless run paths may not have a thread_id — we still want
-    # user_id / trace_name to flow through so Users page works.
+    # 无国籍运行路径可能没有 thread_id ——我们仍然想
+    # user_id / trace_name 流出所以用户的页面工作。
     _enable_langfuse(monkeypatch)
 
     result = tracing_metadata.build_langfuse_trace_metadata(

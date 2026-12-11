@@ -184,7 +184,7 @@ def test_asset_root_symlink_is_rejected_before_resolution(package, dangling):
 
 def test_asset_root_retains_normal_parent_symlink_resolution(package):
     declaration, _ = package
-    # Deployment paths can legitimately traverse aliases such as /var -> /private/var.
+    # 部署路径可以合法地穿过别名，例如: /var -> /private/var.
     alias = declaration.root / "parent-alias"
     symlink_or_skip(alias, declaration.root.parent, target_is_directory=True)
     via_alias = alias / declaration.root.name

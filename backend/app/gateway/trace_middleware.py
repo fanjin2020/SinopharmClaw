@@ -62,25 +62,25 @@ class TraceMiddleware:
             try:
                 await self.app(scope, receive, send_with_trace)
             except Exception:
-                # Before the response has started, ship a plain 500 carrying
-                # the header and re-raise: the outer ServerErrorMiddleware sees
-                # the response already started and only re-raises too, so the
-                # server's exception logging is untouched. Mid-stream failures
-                # propagate unchanged -- a second response start cannot be
-                # sent, and the already-written header stands. The id is
-                # printable ASCII by construction (``normalize_trace_id`` /
-                # ``generate_trace_id``), which makes the raw latin-1 header
-                # encoding safe.
+                # 在响应开始前，将一平原500载头并重新加载:
+                # 外层 ServerErrorMiddleware
+                # 看到响应已经开始，只进行再加载，
+                # 所以服务器的例外记录没有被改变。中流故障传
+                # 播到没有改变的状态——第二个响应启动不能是
+                # 已发送，且已写入的页眉已显示。 ID 已打印
+                # ASCII 建筑工程(``normalize_trace_id``
+                # / ``generate_trace_id``)
+                # ,这使得生地的"一号"头编码安全。
                 if not response_started:
                     body = b"Internal Server Error"
                     await send(
                         {
                             "type": "http.response.start",
                             "status": 500,
-                            # content-length keeps the framing byte-identical
-                            # to the ServerErrorMiddleware response this
-                            # replaces; without it the ASGI server picks
-                            # (chunked on HTTP/1.1, close-delimited on 1.0).
+                            # 内容长度保持框架字节-与
+                            # ServerErrorMiddleware 响应的同义，这个响应
+                            # 取代了。没有它， ASGI 服务器选择(被卡入
+                            # HTTP /1.1, 紧接限制在1.0上).
                             "headers": [
                                 (b"content-type", b"text/plain; charset=utf-8"),
                                 (b"content-length", str(len(body)).encode("latin-1")),

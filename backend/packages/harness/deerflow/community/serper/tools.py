@@ -87,8 +87,8 @@ def _unexpected_format_error(query: str) -> str:
 
 def _response_items(data: dict, field: str, query: str) -> tuple[list[dict] | None, str | None]:
     items = data.get(field)
-    # Treat a missing or null field as "no results" (some APIs return
-    # ``{"organic": null}`` to signal that) rather than a malformed payload.
+    # 将缺失或 null 字段视为"无结果"(有的APIs回想
+    # ``{"organic": null}`` 来表示这个),而不是一个畸形请求数据。
     if items is None:
         return [], None
     if not isinstance(items, list):
@@ -96,9 +96,9 @@ def _response_items(data: dict, field: str, query: str) -> tuple[list[dict] | No
         return None, _unexpected_format_error(query)
     usable = [item for item in items if isinstance(item, dict)]
     if items and not usable:
-        # Same containment rule as groundroute/tavily: a populated container
-        # holding nothing usable is malformed, not an empty search. Reporting
-        # "No results found" tells the agent the query matched nothing.
+        # 与地道/ 重要道道相同的封存规则: 携带无用物
+        # 品的载人集装箱是错的， 而不是空搜索。 报告“
+        # 没有结果 ” 时， 查询显示智能体什么都没有。
         logger.error("Serper returned '%s' with no usable result objects", field)
         return None, _unexpected_format_error(query)
     return usable, None
@@ -119,7 +119,7 @@ def _normalize_domain(value: object) -> str:
     domain = value.removesuffix(".").lower()
     try:
         domain = domain.encode("idna").decode("ascii")
-        # Validate existing A-labels too (the encoder otherwise passes them through).
+        # 验证现有的A-标签(编码器否则会通过它们).
         domain.encode("ascii").decode("idna")
     except UnicodeError as exc:
         raise ValueError("invalid IDNA domain") from exc
@@ -158,14 +158,14 @@ def _domain_query(query: str, include: list[str], exclude: list[str]) -> str:
 
 
 def _matches_domain_scope(value: object, include: list[str], exclude: list[str]) -> bool:
-    # This is source selection, not DNS resolution or a fetch permission check.
+    # 这是源选择，而不是 DNS 解析或获取权限检查。
     if not isinstance(value, str) or any(ord(char) <= 32 or ord(char) == 127 for char in value) or "\\" in value:
         return False
     try:
         parsed = urlparse(value)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.username is not None or parsed.password is not None:
             return False
-        _ = parsed.port  # Reject malformed/out-of-range ports.
+        _ = parsed.port  # 拒绝不正确/外端口。
         host = _normalize_domain(parsed.hostname)
     except ValueError:
         return False
@@ -251,8 +251,8 @@ def _retry_after(response: httpx.Response) -> float | None:
     value = value.strip(" \t")
     if value and value.isascii() and value.isdecimal():
         digits = value.lstrip("0") or "0"
-        # Bound integer conversion work. Infinity is a valid, unfit floor, not
-        # a parsing failure that could cause an early fallback retry.
+        # 束线整数转换工作。 无穷是有效、 不合适的地
+        # 板， 不是分析失败， 可能导致早期回退重试。
         if len(digits) > 309:
             return math.inf
         seconds = int(digits)
@@ -267,8 +267,8 @@ def _retry_after(response: httpx.Response) -> float | None:
         date = parsedate_to_datetime(value).replace(tzinfo=UTC)
         now = time.time()
         if "-" in value:
-            # RFC 850 two-digit years: choose the most recent matching year
-            # no more than 50 years in the future (RFC 9110 section 5.6.7).
+            # RFC )850个二位数年:选择最近一个匹配年份，未
+            # 来不超过50年 RFC )9110 第5.6.7节。
             current = datetime.fromtimestamp(now, UTC)
             year = (current.year + 50) // 100 * 100 + date.year % 100
             if (year, date.month, date.day, date.hour, date.minute, date.second) > (current.year + 50, current.month, current.day, current.hour, current.minute, current.second):
@@ -319,7 +319,7 @@ def _serper_post(
         if isinstance(retry_budget_seconds, bool) or not isinstance(retry_budget_seconds, (int, float)) or not 0 < retry_budget_seconds <= 300 or not math.isfinite(retry_budget_seconds):
             raise ValueError("retry_budget_seconds must be a finite number greater than 0 and at most 300")
         deadline = time.monotonic() + retry_budget_seconds
-        # Resolve once before transport setup so retries can reuse this endpoint.
+        # 在运输设置前解决一次， 重试可以重用这个终点。
         if not isinstance(base_url, str) or not base_url.strip():
             base_url = os.getenv("SERPER_BASE_URL") or ""
         base_url = base_url.strip()
@@ -327,7 +327,7 @@ def _serper_post(
             try:
                 parsed_base = urlparse(base_url)
                 valid_base = parsed_base.scheme in {"http", "https"} and bool(parsed_base.netloc and parsed_base.hostname) and "?" not in base_url and "#" not in base_url
-                # Accessing port also rejects invalid and out-of-range ports.
+                # 接入端口也拒绝无效和外出端口。
                 parsed_base.port
             except ValueError:
                 valid_base = False
@@ -357,7 +357,7 @@ def _serper_post(
                             hint = _retry_after(exc.response)
                         if status not in (502, 503, 504) and not (status == 429 and hint is not None):
                             raise
-                    # Equal jitter retains exponential pacing even for Retry-After: 0.
+                    # 等焦距保留了指数相距， 甚至对 Retry-after: 0 而言。
                     backoff = min(0.5 * 2**attempt, 2.0)
                     delay = max(random.uniform(backoff / 2, backoff), hint or 0.0)
                     if delay >= deadline - time.monotonic():
@@ -428,9 +428,9 @@ def web_search_tool(query: str, max_results: int = 5, time_range: SearchTimeRang
     if include or exclude:
         organic = [result for result in organic if _matches_domain_scope(result.get("link"), include, exclude)]
 
-    # Search result links go through _safe_public_url like image URLs, so a
-    # loopback or metadata-service address never reaches the model as a
-    # citation, even though this tool does not fetch it (#7036).
+    # 搜索结果链接通过_safe_public_url像
+    # 图像URL,所以一个回回回或元数据服务地址从没有
+    # 作为引用到达模型，尽管这个工具没有取到#7036.
     normalized_results = [
         {
             "title": r.get("title", ""),
@@ -484,14 +484,14 @@ def image_search_tool(query: str, max_results: int = 5) -> str:
     for r in images:
         raw_image = r.get("imageUrl")
         raw_thumb = r.get("thumbnailUrl")
-        # Evaluate the (non-trivial) SSRF guard once per field instead of twice.
+        # 评估每个战地一次的(非部落) SSRF 警卫，而不是两次。
         safe_image = _safe_public_url(raw_image)
         safe_thumb = _safe_public_url(raw_thumb)
-        # Cross-fall back only when the other field was *absent*. A field that
-        # was present but failed the SSRF filter is left empty rather than
-        # collapsed onto its counterpart, so a dropped high-res URL never
-        # silently masquerades as the preview (and vice versa), preserving the
-        # high-res/preview contract callers rely on.
+        # 相撞倒落回， 只有在另一个字段是 * 缺席 *
+        # 时才出现。 存在但失败的字段 SSRF 过滤器被
+        # 空置， 而不是倒塌到对应的上方， 因此一个被丢弃
+        # 的高分数 URL 从未静默地伪装成预览( 反之亦
+        # 然), 保留高分数/ 预审查合同的呼叫者依赖的。
         image_url = safe_image or (safe_thumb if not _is_url_present(raw_image) else "")
         thumbnail_url = safe_thumb or (safe_image if not _is_url_present(raw_thumb) else "")
         if not image_url and not thumbnail_url:

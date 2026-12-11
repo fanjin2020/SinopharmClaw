@@ -44,7 +44,7 @@ npm-debug.log
 .DS_Store
 Thumbs.db
 
-# Project specific
+# 项目具体
 conf.yaml
 web/
 docs/
@@ -53,9 +53,9 @@ assets/
 tests/
 *.log
 
-# Exclude directories not needed in Docker context
-# Frontend build only needs frontend/
-# Backend build only needs backend/
+# 排除 Docker 上下文
+# 中不需要的目录前端构建仅需要
+# 前端/后端构建仅需要后端/
 scripts/
 logs/
 docker/
@@ -66,11 +66,11 @@ backend/.venv
 backend/htmlcov
 backend/.coverage
 
-# Runtime data written by a running DeerFlow, not build inputs. backend/Dockerfile
-# does `COPY backend ./backend`, so leaving these in the context both bakes the
-# sqlite database, per-user uploads and the JWT secret into the image and breaks
-# the build outright once the app has created directories owned by the container's
-# root that the build client cannot read.
+# 运行时由运行所写的数据 DeerFlow,而不是构建输入.后
+# 端/Dockerfile是 `COPY backend./backend`,
+# 所以在上下文中将这些数据同时将sqlite数据
+# 库，每个用户上传和 JWT 秘密放入图像中，一旦应用程序创建
+# 了由容器根拥有的目录，构建客户端无法读取，则直接打破了构建。
 **/.deer-flow/
 backend/sandbox/
 *.md
@@ -78,9 +78,9 @@ backend/sandbox/
 !frontend/README.md
 !backend/README.md
 
-# Extension manager snapshots must enter the backend builder intact. A Python
-# package may require README metadata, native modules, or package assets that
-# the general image-context exclusions above intentionally omit elsewhere.
+# 扩展管理快照必须完整地输入后端构建器。 A Python
+# 包可能要求 README 元数据), 本地模块， 或
+# 包资产， 上面一般的图像- 文本排除在其他地方故意省略。
 !backend/extensions/
 !backend/extensions/sources/
 !backend/extensions/sources/**

@@ -247,8 +247,8 @@ class TestFileMemoryStorage:
             document = read_document(*args, **kwargs)
             if not raced:
                 raced = True
-                # A background updater commits after reload() has read the
-                # document but before it caches the result.
+                # 背景更新器在重新装入( ) 读取
+                # 了文档后， 但缓存结果之前会执行。
                 assert storage.save(memory_with("new"), agent_name, user_id="alice")
             return document
 
@@ -339,14 +339,14 @@ class TestMarkdownMemoryStorage:
         manifest = create_empty_memory()
         manifest["version"] = version
         if version == "2.0":
-            manifest.pop("facts")  # v2 manifests keep facts in separate files.
+            manifest.pop("facts")  # v2 显示表将事实保存在单独的文件中。
         manifest["revision"] = 7
         manifest["user"]["workContext"] = {"summary": "recovered"}
         fenced = '{"version": 1, "revision": 7, "user": {"lang": "zh"}\n```memory-json\n' + json.dumps(manifest, ensure_ascii=False) + "\n```"
         memory_file.write_text(fenced, encoding="utf-8")
         storage = self._markdown_storage_at(memory_file)
         loaded = storage.load()
-        # Legacy manifests migrate to v2 on load and advance the revision.
+        # 后遗症清单迁移到负载的v2,并推进了修订。
         assert loaded["version"] == "2.0"
         assert loaded["revision"] == expected_revision
         assert loaded["user"]["workContext"]["summary"] == "recovered"
@@ -375,7 +375,7 @@ class TestMarkdownMemoryStorage:
         body = "# DeerFlow Memory\n\n- version: 2\n- revision: 5\n\n## User\n- summary: likes tea\n"
         memory_file.write_text(body, encoding="utf-8")
         storage = self._markdown_storage_at(memory_file)
-        loaded = storage.load()  # must not raise
+        loaded = storage.load()  # 不得举起
         assert isinstance(loaded, dict)
         quarantined = list(tmp_path.glob("memory.json.corrupt-*"))
         assert len(quarantined) == 1, "unreadable file must be preserved via quarantine"

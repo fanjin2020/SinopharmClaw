@@ -26,9 +26,9 @@ async def test_migration_0009_creates_composite_pk_table_and_is_idempotent(tmp_p
     url = f"sqlite+aiosqlite:///{db_path}"
     engine = create_async_engine(url)
     try:
-        # Seed all baseline tables, then drop ONLY webhook_deliveries so the
-        # 0009 upgrade actually exercises its create_table path (not the
-        # idempotent early-return). Stamp at 0004 so bootstrap upgrades to head.
+        # 初始化所有基线表后只删除 webhook_deliveries，
+        # 让 0009 迁移实际走 create_table
+        # 分支。以 0004 为起点，验证启动时能迁移到最新版。
         sync = sa.create_engine(f"sqlite:///{db_path}")
         Base.metadata.create_all(sync)
         with sync.begin() as conn:
@@ -38,16 +38,16 @@ async def test_migration_0009_creates_composite_pk_table_and_is_idempotent(tmp_p
             conn.execute(sa.text("INSERT INTO alembic_version (version_num) VALUES ('0004_run_ownership')"))
 
         await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
-        # Runs upgrade head -> executes 0009.create_table.
+        # 运行升级头 - > 执行 0009. create_table.
         await bootstrap_schema(engine, backend="sqlite")
 
         async with engine.connect() as conn:
             cols = {row["name"] for row in await conn.run_sync(lambda c: sa.inspect(c).get_columns("webhook_deliveries"))}
-        # Composite PK columns only; the old single-column ``dedupe_key`` must
-        # NOT exist (it is illegal in Postgres TEXT and caused schema drift).
+        # 复合 PK 仅列。 旧单列 ``dedupe_key`` 必须 NOT
+        # 已存在( 在 Postgres 中为非法) TEXT 并造成诡计。
         assert cols == {"channel", "workspace_id", "chat_id", "message_id", "first_seen"}
 
-        # Idempotent: re-running bootstrap at head must not raise (table exists).
+        # 幂等:头部重跑的靴子不能起(表已存在).
         await bootstrap_schema(engine, backend="sqlite")
     finally:
         await close_engine()

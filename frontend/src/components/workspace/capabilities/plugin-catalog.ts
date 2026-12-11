@@ -13,7 +13,7 @@ export const pluginCategories = [
 export function catalogText(text: LocalizedText, locale: string) {
   return text[locale] ?? text["en-US"] ?? Object.values(text)[0] ?? "";
 }
-/** Identity is explicit metadata. A display name never claims an official provider. */
+/** 身份是明确的元数据。 显示名称从来不声称是官员提供方。 */
 export function catalogForServer(
   config?: MCPServerConfig,
   catalog: PluginManifest[] = [],

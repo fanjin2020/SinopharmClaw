@@ -292,7 +292,7 @@ async def test_snapshot_fixed_boundaries_and_retention_invalidation(evidence):
     with pytest.raises(FrozenInstanceError):
         snap.owner_id = "bob"
     await events.delete_by_run("t-r", "r", user_id="alice")
-    # Reopen the store to ensure deletion preserved the durable sequence floor.
+    # 重新打开商店以确保删除保留了可持久序列底。
     replacement = await put_event(DbRunEventStore(sf), content="replacement")
     assert replacement[0]["seq"] > late[0]["seq"]
     with pytest.raises(HostCapabilityError, match="NOT_FOUND"):
@@ -829,7 +829,7 @@ async def test_changed_run_page_uses_validated_limit(evidence, monkeypatch):
     def bounded_limits(*, max_events):
         return EvidenceLimits(max_events=min(max_events, 1))
 
-    # Exercise a tighter host policy without changing the public hard limit.
+    # 执行更严格的东道方政策，而不改变公众的硬限制。
     monkeypatch.setattr("deerflow.extensions.completed_run_evidence.EvidenceLimits", bounded_limits)
     first = await reader.list_changed_runs(limit=100)
     assert [row.run_id for row in first.items] == ["a"]

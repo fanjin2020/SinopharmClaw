@@ -277,8 +277,8 @@ def test_non_auth_mutation_rejects_mismatched_double_submit_token():
 
 
 def test_non_auth_mutation_rejects_non_ascii_double_submit_token():
-    # Starlette decodes header bytes as latin-1, so a raw 0xE9 reaches the
-    # comparison as "é"; that must be a 403 mismatch, not a 500.
+    # 星际解码将头字节作为"latin-1",因此一出生的0xE9
+    # 到达比较为"é";这一定是403相错，而不是500相错。
     client = TestClient(_make_app(), base_url="https://deerflow.example")
     client.cookies.set("csrf_token", "cookie-token")
 

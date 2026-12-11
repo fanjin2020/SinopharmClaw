@@ -91,11 +91,11 @@ database:
 
 # Postgres（生产环境和多用户部署）
 # database:
-#   backend: postgres
+#   后端: 后端
 #   postgres_url: $DATABASE_URL
 #
 # run_events:
-#   backend: db
+#   后端: db 调制解调器
 ```
 
 旧的 `checkpointer` 配置仍然兼容，用于 LangGraph 状态持久化；如果配置了它，会优先于 `database` 的检查点设置。新的部署应优先使用 `database`。

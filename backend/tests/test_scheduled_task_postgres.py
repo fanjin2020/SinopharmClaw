@@ -263,7 +263,7 @@ async def test_postgres_once_recovery_uses_occurrence_order_despite_clock_skew(p
         last_error=None,
         increment_run_count=False,
     )
-    # The older worker's clock and descending UUID order both favor its success.
+    # 年长的工人的钟和下行 UUID 都命令他们赞成它的成功。
     with patch("deerflow.persistence.scheduled_task_runs.sql.datetime") as clock:
         clock.now.return_value = now + timedelta(seconds=older_clock_ahead_seconds)
         older = await task_run_repo.create(
@@ -360,8 +360,8 @@ async def test_postgres_per_owner_cap_is_atomic_under_concurrent_claims(global_c
                     next_run_at=None,
                 )
                 await seed.create(run_record_id=row_id, task_id=f"task-{row_id}", thread_id=f"thread-{row_id}", scheduled_for=now, trigger="scheduled", status="queued")
-            # Four contenders on separate engines: both A rows, B's row, and a
-            # second claimer racing for A's first row.
+            # 4名独立引擎上的竞争对手:一行一行,B
+            # 行一行，以及第二名要求者为A一行赛跑。
             targets = [f"a1-{round_index}", f"a2-{round_index}", f"b-{round_index}", f"a1-{round_index}"]
             await asyncio.gather(
                 *(
@@ -382,7 +382,7 @@ async def test_postgres_per_owner_cap_is_atomic_under_concurrent_claims(global_c
                 assert sorted(owners) == ["owner-a", "owner-b"], launching
             else:
                 assert len(owners) == 1, launching
-            # Free the slots before the next round.
+            # 下一轮比赛前放出槽。
             async with factories[0]() as session:
                 await session.execute(update(ScheduledTaskRunRow).where(ScheduledTaskRunRow.status.in_(("queued", "launching"))).values(status="success", lease_owner=None, lease_expires_at=None))
                 await session.commit()

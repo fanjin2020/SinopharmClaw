@@ -1,17 +1,17 @@
 /**
- * Tests for the error-handling behaviour of the MCP config API client.
+ * 对 MCP 配置客户端 API 错误处理行为的测试。
  *
- * Issue #3527: when a non-admin user opens Settings → Tools, the gateway
- * returns 403 `{detail: "Admin privileges required to manage MCP
- * configuration."}` for `GET /api/mcp/config`. The previous client
- * silently treated the 403 body as a valid `MCPConfig`, so the UI then
- * crashed with `Cannot convert undefined or null to object` when it tried
+ * 问题#3527:当非管理员用户打开Sets → Tools时，网关返回403(
+ * `{detail: "Admin privileges required to manage MCP configuration."}`
+ * 为 `GET /api/mcp/config`.
+ * 前客户默默地将403机身视为有效 `MCPConfig`,所以 UI 在尝试时与
+ * `Cannot convert undefined or null to object` 相撞。
  * `Object.entries(config.mcp_servers)`.
  *
- * These tests pin the contract that non-2xx responses are surfaced as
- * `MCPConfigRequestError` carrying the HTTP status and backend `detail`,
- * so the React Query hook's `error` branch can render a friendly empty
- * state (admin-required for 403) instead of crashing.
+ * 这些测试将非-2xx反应的出现定型为 `MCPConfigRequestError`
+ * 携带 HTTP 状态和后端 `detail`,所以，
+ * 我们 React 查询钩子 `error` 分支可以使友好的空状态(
+ * 403年需要的admin-required for 403)而不会崩溃。
  */
 import { beforeEach, describe, expect, test, rs } from "@rstest/core";
 

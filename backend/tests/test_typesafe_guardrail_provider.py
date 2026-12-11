@@ -119,7 +119,7 @@ def _tool_call_request(tool_name: str = "bash", args: dict | None = None, contex
     return request
 
 
-# --- verdicts -------------------------------------------------------------
+# --- 判定结果 ---
 
 
 class TestVerdict:
@@ -140,8 +140,8 @@ class TestVerdict:
         server = _Server(lambda request: httpx.Response(200, json=_noul(0.982147216796875)))
         decision = _provider(server, threshold=0.5).evaluate(_request())
         message = decision.reasons[0].message
-        # repr(): the recorded threshold must replay the recorded probability to
-        # the same verdict, so neither value may be rounded for display.
+        # repr (): 记录的阈值必须重放记录的概
+        # 率到同一判定，所以两个值都无法四舍五入来显示。
         assert message.startswith("typesafe.tool_call_risky: p=0.982147216796875 >= t=0.5 model=jev-1.13.0 cached=false digest=")
         assert message.endswith("policy=deerflow.guardrails.typesafe@1.1.0")
         assert decision.metadata == {"probability": 0.982147216796875, "threshold": 0.5, "model": "jev-1.13.0", "cached": False, "state_digest": decision.metadata["state_digest"]}
@@ -159,7 +159,7 @@ class TestVerdict:
         assert decision.metadata["state_digest"] == _expected_digest("write_file", {"path": "a.txt", "content": "héllo"})
 
 
-# --- local decisions (no network) -----------------------------------------
+# --- 本地决策，无需联网 ---
 
 
 class TestLocalDecisions:
@@ -187,8 +187,8 @@ class TestLocalDecisions:
         assert "cause=too_large" in decision.reasons[0].message
         assert "limit=64" in decision.reasons[0].message
         assert decision.metadata["limit"] == 64 and decision.metadata["length"] > 64
-        # The digest identifies the state that would have been sent, so a replay
-        # can confirm which call was refused even though nothing left the process.
+        # 文摘中确定了本会发送的状态，因此可以重播
+        # 确认哪个呼叫被拒绝，即使没有留下任何程序。
         assert decision.metadata["digest"] == _expected_digest("write_file", arguments)
         assert server.count == 0
 
@@ -299,7 +299,7 @@ class TestLocalDecisions:
         assert server.count == 0
 
 
-# --- response validation --------------------------------------------------
+# --- 响应验证 -- -- – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –。
 
 
 class TestResponseValidation:
@@ -380,8 +380,8 @@ class TestResponseValidation:
         would deny every call the endpoint answers, which is too much to charge for
         an odd version string; the digest keeps the verdict and the provenance.
         """
-        # Built here, not with httpx's ``json=``: that encoder is ensure_ascii=False
-        # and cannot represent the lone surrogate case at all.
+        # 建于此地，不与httpx's ``json=``: 该编码器为
+        # ensure_ascii = False,完全不能代表孤独的代孕案例。
         body = json.dumps({"model": model, "answers": {_QUESTION_ID: {"type": "noul", "noul": 0.9}}})
         server = _Server(lambda request: httpx.Response(200, content=body))
         provider = _provider(server)
@@ -409,7 +409,7 @@ class TestResponseValidation:
         assert "0.9" not in str(excinfo.value)
 
 
-# --- failures -------------------------------------------------------------
+# --- 失败分支 ---
 
 
 class TestFailures:
@@ -467,7 +467,7 @@ class TestFailures:
         assert server.count == 2
 
 
-# --- cache ----------------------------------------------------------------
+# --- 缓存 -- -- – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
 
 
 class _RacingExpiryCache(OrderedDict):
@@ -557,7 +557,7 @@ class TestCache:
         assert server.count == 2
 
 
-# --- deadline -------------------------------------------------------------
+# -- -- 截止时间 -- -- —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— ——
 
 
 class TestDeadline:
@@ -571,7 +571,7 @@ class TestDeadline:
         with pytest.raises(TypeSafeGuardrailError) as excinfo:
             provider.evaluate(_request())
         assert excinfo.value.cause == "deadline"
-        # A late result must not be adopted, and must not be cached either.
+        # 不应采纳迟到的结果，也不应缓存。
         with pytest.raises(TypeSafeGuardrailError):
             provider.evaluate(_request())
 
@@ -594,7 +594,7 @@ class TestDeadline:
         with pytest.raises(TypeSafeGuardrailError) as excinfo:
             await provider.aevaluate(_request())
         assert excinfo.value.cause == "deadline"
-        # The late result is discarded, not cached: the next call must retry.
+        # 后期结果被丢弃，而不是缓存:下一场呼叫必须重试。
         with pytest.raises(TypeSafeGuardrailError):
             await provider.aevaluate(_request())
         assert server.count == 2
@@ -608,7 +608,7 @@ class TestDeadline:
         assert excinfo.value.cause == "deadline"
 
 
-# --- client lifecycle -----------------------------------------------------
+# --- 客户生命周期 -- -- —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— ——
 
 
 class _ClosingTransport(httpx.BaseTransport):
@@ -651,11 +651,11 @@ class TestClientLifecycle:
             return created[-1]
 
         provider = _provider(transport_factory=factory, tools=["bash"], allowed_tools=["bash", "read_file", "write_file"], max_state_chars=64)
-        provider.evaluate(_request("read_file"))  # allowed, not probed
-        provider.evaluate(_request("str_replace"))  # refused by the allowed_tools
-        provider.evaluate(_request("write_file", {"path": "a", "content": "x" * 200}))  # allowed, over limit
+        provider.evaluate(_request("read_file"))  # 允许， 不可探测
+        provider.evaluate(_request("str_replace"))  # 被 allowed_tools 拒绝
+        provider.evaluate(_request("write_file", {"path": "a", "content": "x" * 200}))  # 允许， 超限
         provider.evaluate(_request("bash", {"command": "ls"}))  # network
-        provider.evaluate(_request("bash", {"command": "ls"}))  # cache hit
+        provider.evaluate(_request("bash", {"command": "ls"}))  # 缓存被击中
         assert len(created) == 1
 
     def test_a_closed_transport_rejects_requests(self):
@@ -682,7 +682,7 @@ class TestClientLifecycle:
         assert _provider(_Server(lambda request: httpx.Response(200, json=_noul(0.1)))).evaluate(_request("bash", {"command": "ls"})).allow is True
 
 
-# --- configuration --------------------------------------------------------
+# ---配置---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TestConfiguration:
@@ -747,11 +747,11 @@ class TestConfiguration:
         assert declared["retry_backoff"] == 0.5
         assert declared["max_state_chars"] == 4000
         assert declared["instructions_hash"]
-        # "no allowed_tools configured" and "nothing allowed" are different policies.
+        # ”不 allowed_tools 配置”和“不允许”是不同的政策。
         assert _provider().release_policy_parameters()["allowed_tools"] is None
 
 
-# --- middleware integration ----------------------------------------------
+# ---中相器件集成----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TestMiddlewareIntegration:

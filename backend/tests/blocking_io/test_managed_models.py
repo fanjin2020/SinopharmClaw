@@ -99,8 +99,8 @@ async def test_preset_catalog_registration_and_native_client_stay_off_loop(tmp_p
 
     monkeypatch.setattr(ChatAnthropic, "__init__", initialize)
 
-    # Stop at the wire boundary; constructing the actual native SDK is the
-    # assertion here. The real streaming wire test lives in the offline suite.
+    # 停止在电线边界上。 建造实际的原生电线 SDK
+    # 是这里的主张。 真正的流线测试住在离线套房里。
     async def send(client, outbound, **kwargs):
         assert outbound.headers["x-api-key"] == "test-secret"
         return httpx.Response(401, request=outbound, json={"error": {"type": "authentication_error", "message": "private provider detail"}})

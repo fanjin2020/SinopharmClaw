@@ -675,7 +675,7 @@ def test_merge_tool_artifacts_consumption_update_does_not_grow_count():
     assert len(merged) == 1000
 
 
-# --- delimited sandbox paths (issue #7303) ---------------------------------
+# -- --已划定沙箱道) (问题#7303) -- --
 
 
 @pytest.mark.parametrize("delimiter", ['"', "'", "`"])
@@ -700,11 +700,11 @@ def test_a_bare_sandbox_path_keeps_the_whitespace_boundary():
 @pytest.mark.parametrize(
     "text",
     [
-        # Never closed on this line.
+        # 从来没有关闭在这个线上。
         'Created "/mnt/user-data/outputs/quarterly report.pdf successfully.',
         "Created '/mnt/user-data/outputs/quarterly report.pdf",
         "Created `/mnt/user-data/outputs/quarterly report.pdf",
-        # Closed, but only after the line break: a multi-line value is not one path.
+        # 关闭，但仅在换行后:多行值不是一条路径。
         'Created "/mnt/user-data/outputs/quarterly report.pdf\nsuccessfully."',
     ],
 )

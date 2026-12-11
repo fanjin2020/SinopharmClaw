@@ -56,8 +56,8 @@ const longSubtaskThread = {
   updated_at: "2026-06-18T12:00:00Z",
   messages: [
     {
-      // Reuse the stopped test's message *shape* only: its human text narrates
-      // the stop scenario, which none of the long-title tests exercise.
+      // 重用已停止测试的信息 *shape*只:其人
+      // 文文字叙述已停止的情景，这没有长标题测试练习。
       ...stoppedSubtaskMessages[0],
       id: "msg-human-long-subtask",
       content: [{ type: "text", text: LONG_TASK_USER_TEXT }],
@@ -89,18 +89,18 @@ async function expectSingleLineEllipsis(title: Locator) {
     height: el.getBoundingClientRect().height,
   }));
   expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
-  // A pixel budget instead of `parseFloat(lineHeight)`: the `normal` keyword
-  // parses to NaN and fails with an opaque "Received NaN" rather than pointing
-  // at the layout. One line of `text-sm` is 20px; 32px leaves slack without
-  // admitting a wrapped second line.
+  // 以像素预算代替 `parseFloat(lineHeight)`:
+  // 以 `normal` 关键词向 NaN 解析， 并且以不透明的“
+  // 接收 NaN ” 失败， 而不是指向布局。 1行 `text-sm`
+  // 是 20px; 32px 留了懒惰， 却没有承认被包裹的第二行。
   expect(metrics.height).toBeLessThanOrEqual(32);
 }
 
 /**
- * SSE server that emits one `values` frame carrying an unresolved `task` tool
- * call and then holds the connection open, keeping `thread.isLoading` true so
- * the subtask card renders its running (shimmer) branch. Closed via
- * `closeAllConnections` in test teardown.
+ * SSE 发送一个 `values` 帧， 并带有未解决 `task`
+ * 工具调用的服务器， 然后保持连接打开， 保持 `thread.isLoading`
+ * true 因此子任务卡使其运行( 震荡) 分支。
+ * 关闭通过 `closeAllConnections` 的测试拆解。
  */
 async function startRunningSubtaskStream() {
   const aiMessage = {
@@ -154,10 +154,10 @@ async function startRunningSubtaskStream() {
           data: { messages: [...inputMessages, aiMessage] },
         },
         {
-          // A `task_running` step whose last tool call carries a long
-          // description: the collapsed header's status pill renders it via
-          // `explainLastToolCall`, growing the right-hand cluster past the
-          // width of a narrow card.
+          // A `task_running` 步骤，其最后一步工具调用带有很长的
+          // 描述:倒塌的头片状态药丸使其通过
+          // `explainLastToolCall`,
+          // 使右手集群通过窄卡的宽度。
           event: "custom",
           data: {
             type: "task_running",
@@ -267,9 +267,9 @@ test.describe("Subtask card", () => {
     const title = page.getByTitle(LONG_TASK_PROMPT, { exact: true });
     await expect(title).toBeVisible({ timeout: 15_000 });
 
-    // The status cluster is shrinkable (`min-w-0`, per-item `truncate`), so a
-    // narrow card ellipsizes the cluster instead of collapsing the title to
-    // zero width and overflowing the row.
+    // 状态集群可收缩 `min-w-0`,每件
+    // `truncate`,因此狭长的卡片会将
+    // 集群椭圆，而不是将标题折叠为零宽并排出行。
     const row = title.locator(
       "xpath=ancestor::div[contains(@class,'justify-between')][1]",
     );
@@ -298,10 +298,10 @@ test.describe("Subtask card", () => {
       const title = page.getByTitle(LONG_TASK_PROMPT, { exact: true });
       await expect(title).toBeVisible({ timeout: 15_000 });
 
-      // The shimmer must stay one inline text run inside the truncating span:
-      // `as="span"` avoids nesting the component's default <p>, and
-      // `className="inline"` overrides its `inline-block` so the parent span's
-      // nowrap/ellipsis still apply.
+      // 闪光必须保持一个内线文本运行在切换间距内:
+      // `as="span"` 避免了组件的默认"p"的巢，
+      // `className="inline"` 也超越了它的
+      // `inline-block`,因此母跨的现拉普/椭圆仍然适用。
       const shimmer = title.locator("span").first();
       await expect(shimmer).toHaveCSS("display", "inline");
       await expectSingleLineEllipsis(title);
@@ -325,11 +325,11 @@ test.describe("Subtask card", () => {
       await textarea.fill("Run a subtask with a long status");
       await textarea.press("Enter");
 
-      // The long `task_running` status pushes the right-hand cluster's
-      // max-content past the card width. The cluster must absorb that by
-      // ellipsizing (`min-w-0` on both wrappers + per-item `truncate`), not by
-      // pinning its width with `shrink-0` and overflowing the row; the title's
-      // `min-w-24` floor keeps it visible instead of collapsing to zero.
+      // 长相 `task_running` 状态将右手集群的最
+      // 大内容推过卡宽。集群必须用椭圆来吸收(`min-w-0`
+      // 双打入后加每个项目 `truncate`),而不
+      // 是通过将宽度用 `shrink-0` 并排出行。 标题
+      // `min-w-24` 地板保持可见，而不是倒塌为零。
       const status = page.getByText(LONG_RUNNING_STATUS, { exact: true });
       await expect(status).toBeVisible({ timeout: 15_000 });
       const title = page.getByTitle(LONG_TASK_PROMPT, { exact: true });

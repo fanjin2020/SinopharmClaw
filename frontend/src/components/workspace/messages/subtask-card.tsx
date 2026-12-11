@@ -97,13 +97,13 @@ export function SubtaskCard({
         : t.tokenUsage.unavailableShort
     : undefined;
 
-  // The card shows the subagent's step timeline (#3779): its reasoning turns
-  // (AI text) interleaved with the tools it ran (by name). See stepsForDisplay
-  // for what is kept/dropped.
+  // 该卡显示子智能体的步法时间表#3779:其推理转折
+  // AI 文本)与其所跑出的工具相接(取名). 见
+  // stepsForDisplay 所保存/所放出的内容。
   const displaySteps = stepsForDisplay(task.steps, task.status);
 
-  // Backfill step history on expand for historical runs (#3779). Live runs
-  // already have steps from SSE, so the `steps.length` guard skips the fetch.
+  // 回填历史沿革(#3779。 直播已经有步骤了 SSE,
+  // 所以，我们 `steps.length` 警卫跳过取来。
   const stepsCount = task.steps?.length ?? 0;
   const backfilledRef = useRef(false);
   useEffect(() => {
@@ -121,7 +121,7 @@ export function SubtaskCard({
         }
       })
       .catch(() => {
-        // Allow a retry on the next expand if the fetch failed.
+        // 如果获取失败， 允许在下次扩展时重试。
         backfilledRef.current = false;
       });
   }, [collapsed, stepsCount, threadId, runId, taskId, updateSubtask]);
@@ -280,8 +280,8 @@ export function SubtaskCard({
                 label={
                   task.result ? (
                     <MarkdownContent
-                      // Streamdown caches blocks by text. Re-resolve unchanged
-                      // report text when its validated evidence arrives/changes.
+                      // 将缓存按文本进行平移。当报告的有效证据
+                      // 到达/更改时，重新解析未修改的报告文本。
                       key={reportSources.map((source) => source.id).join(",")}
                       content={task.result}
                       isLoading={false}

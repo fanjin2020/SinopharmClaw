@@ -49,10 +49,10 @@ class _FakeStore:
 
 async def test_discord_constructor_is_io_free_on_async_path(tmp_path: Path) -> None:
     """``__init__`` must not touch the filesystem — ``_start_channel`` constructs inline."""
-    # Direct construction on the event loop, no asyncio.to_thread wrapper —
-    # mirrors the production _start_channel path. __init__ only resolves paths
-    # (Path.home / store.channels_dir); if it regresses to doing exists/read_text
-    # the Blockbuster gate raises BlockingError here.
+    # 在事件循环上直接构建， 不 asyncio.to_thread 包装器——镜
+    # 像制作 _start_channel 路径。 __init__ 仅解析路径(
+    # E)Path.home / store.channels_dir;如果它倒退
+    # 到实际存在/read_text 挡板门升起 BlockingError 这里。
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "t", "channel_store": _FakeStore(tmp_path)})
     assert channel._bot_token == "t"
     assert channel._thread_store_path == tmp_path / "discord_threads.json"
@@ -63,7 +63,7 @@ async def test_discord_record_then_persist_does_not_block_event_loop(tmp_path: P
     writes the thread-mapping JSON through ``asyncio.to_thread``."""
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "test-token", "channel_store": _FakeStore(tmp_path)})
 
-    # _on_message does: _record_thread_mapping(...) then await asyncio.to_thread(_persist_thread_mappings)
+    # _on_message是:_record_thread_mapping(.)然后等待 asyncio.to_thread _persist_thread_mappings
     channel._record_thread_mapping("chan-1", "thread-1")
     assert channel._active_threads == {"chan-1": "thread-1"}
     assert "thread-1" in channel._active_thread_ids
@@ -84,11 +84,11 @@ async def test_discord_record_thread_mapping_visible_before_persist(tmp_path: Pa
     """
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "test-token", "channel_store": _FakeStore(tmp_path)})
 
-    # Record WITHOUT awaiting any persistence — memory must already reflect it.
+    # 记录 WITHOUT 等待任何持久性——记忆必须已经反映。
     channel._record_thread_mapping("chan-1", "thread-1")
     assert "thread-1" in channel._active_thread_ids
     assert channel._active_threads["chan-1"] == "thread-1"
-    # Persistence is a separate offloaded step; the file is not written yet.
+    # 持久性是单独卸载的步。文件尚未被写入。
     assert not await asyncio.to_thread(channel._thread_store_path.exists)
 
 
@@ -115,7 +115,7 @@ async def test_discord_load_active_threads_does_not_block_event_loop(tmp_path: P
 
     channel = DiscordChannel(bus=MessageBus(), config={"bot_token": "test-token", "channel_store": _FakeStore(tmp_path)})
 
-    # start() does: await asyncio.to_thread(self._load_active_threads)
+    # 开始()确实:等待 asyncio.to_thread self._load_active_threads
     await asyncio.to_thread(channel._load_active_threads)
 
     assert channel._active_threads == {"chan-1": "thread-1", "chan-2": "thread-2"}

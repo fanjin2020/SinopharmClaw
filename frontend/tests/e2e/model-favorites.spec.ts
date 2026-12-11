@@ -49,8 +49,8 @@ async function installPageMocks(
   mockLangGraphAPI(page, options);
   let models = MODELS;
 
-  // Register this after the shared mock so every page explicitly supplies the
-  // model catalog exercised by this spec.
+  // 共享模拟后注册，所以每个页面都明
+  // 确提供这个光谱所显示的模型目录。
   await page.route("**/api/models", (route) => {
     if (route.request().method() !== "GET") {
       return route.fallback();

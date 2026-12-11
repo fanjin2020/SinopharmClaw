@@ -10,8 +10,8 @@ import {
 } from "react";
 
 /**
- * Minimal row shape the virtualizer keys on; list items only need a stable
- * ``thread_id`` (sidebar rows, /workspace/chats rows, project page rows).
+ * 最小行会塑造虚拟化键上。列表项目只需要一个稳定 ``thread_id``
+ * (侧边行， /workspace/chats 行，项目页行).
  */
 type ThreadListRow = { thread_id: string };
 
@@ -58,10 +58,10 @@ export function VirtualThreadList<T extends ThreadListRow>({
       );
     };
     measure();
-    // Sidebar sections above the list (project groups, archived section)
-    // resize without changing items.length, shifting the list's offset.
-    // Observe the scroll parent and its children so the margin is
-    // recomputed whenever any of them changes size.
+    // 列表上方的侧栏部分(项目组，存档部分)不作更改地调
+    // 整了大小 items.length,移动列表的相抵。
+    // 观察滚动父子及其子女，因此，每当其中
+    // 任何一个改变大小时，边距都会被重算出。
     const observer = new ResizeObserver(measure);
     observer.observe(scrollParent);
     for (const child of scrollParent.children) {

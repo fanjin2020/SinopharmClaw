@@ -171,7 +171,7 @@ test.each([
 );
 
 test("contract v3 pins the check-failure codes the UI treats as unchecked", () => {
-  // v3 only adds the lifecycle vocabulary; the v2 keys read here are unchanged.
+  // v3只添加了生命周期词汇。这里所读的v2密钥没有变化。
   expect(CONTRACT.version).toBe(3);
   expect([...CHECK_FAILURE_CODES].sort()).toEqual(
     [...CONTRACT.check_failure_codes].sort(),
@@ -269,8 +269,8 @@ test("describeTaskOutcome: agent stop links the run that asked to stop", () => {
     runThreadId: "thread-2",
     at: "2026-10-05T01:00:30+00:00",
   });
-  // The stopping run is on an older page: no link, the task's last launch
-  // time while that launch is the stopping run.
+  // 停止跑在更古老的一页:没有链接，任务的
+  // 最后一次发射时间，而那个发射是停止跑。
   expect(
     describeTaskOutcome(
       outcomeTask({
@@ -289,8 +289,8 @@ test("describeTaskOutcome: agent stop links the run that asked to stop", () => {
 });
 
 test("describeTaskOutcome: an earlier stop on the page shown never stands in for this pause", () => {
-  // Resumed after run-old stopped it, then stopped again by run-current; the
-  // page shown is older and holds only the first stop.
+  // 运行旧后恢复它，然后被运行时态再次
+  // 停止。显示的页面更老，只持有一站。
   const olderPage = [
     historyRun({
       id: "occ-old",
@@ -324,7 +324,7 @@ test("agentStopTime: a trial after the agent paused the task never lends its tim
     last_run_at: "2026-10-04T01:00:00+00:00",
   };
   expect(agentStopTime(stopped)).toBe("2026-10-04T01:00:00+00:00");
-  // "Run once now" on the paused task moves last_run_id / last_run_at.
+  // "跑一次" 关于被暂停的任务移动 last_run_id / last_run_at.
   const afterTrial = {
     ...stopped,
     last_run_id: "run-trial",

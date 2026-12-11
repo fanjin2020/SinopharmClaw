@@ -29,9 +29,9 @@ def _canonical_peer_id(
     if is_safe_peer_id(value) and value != default_peer_id and not value.startswith(GENERATED_PEER_PREFIX):
         return value
 
-    # The generated namespace is reserved, so compatible names, the default
-    # peer, and hashed fallbacks cannot alias one another. The 128-bit digest
-    # also avoids collisions caused by sanitizing or truncating agent names.
+    # 生成的命名空间是保留了，因此相容的名称，默认的
+    # 对等点，和散列倒置不能相取别名。 128位的文
+    # 摘还避免了由消音或切换智能体名称所引发的相撞。
     digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:32]
     return f"{GENERATED_PEER_PREFIX}{digest}"
 

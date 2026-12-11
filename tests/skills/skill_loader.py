@@ -19,11 +19,11 @@ def load(skill_name: str):
     mod_name = skill_name.replace("-", "_") + "_generate"
     spec = importlib.util.spec_from_file_location(mod_name, path)
     module = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = module  # standard pattern; lets the module resolve itself
-    # Bytecode caching would drop a scripts/__pycache__ directory into the
-    # committed skill tree, and the skill review scans the live directory, so
-    # local runs would permanently fail the package review with a
-    # package-undecodable-script finding on the .pyc.
+    sys.modules[mod_name] = module  # 标准模式。 让模块自行解决 Bytecode
+    # 缓存会将一个脚本/_pycache_目
+    # 录放入承诺的技能树， 技能审查扫描活目录，
+    # 因此本地运行会永久地失败包审查， 并在。
+    # pyc 上找到一个不可解码的标记的包。
     previous_dont_write_bytecode = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:

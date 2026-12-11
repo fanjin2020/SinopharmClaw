@@ -12,7 +12,7 @@ rs.mock("@/core/i18n/hooks", () => ({
   useI18n: () => ({ locale: "en-US", t: enUS }),
 }));
 
-// Exercise schedule state with native selects; the page E2E uses real Radix UI.
+// 练习调度状态与本地选择。页面 E2E 使用真实的Radix UI.
 rs.mock("@/components/ui/select", () => ({
   Select: ({
     value,
@@ -63,8 +63,8 @@ test.each([
 });
 
 test("a date-only run_at opens at midnight in the task's zone and is kept as sent", () => {
-  // The server runs a bare date at midnight in the task's zone; reading it as
-  // UTC midnight put the New York field on the previous evening.
+  // 服务器在任务区的午夜运行一个裸出日期。读作
+  // UTC 午夜，使得纽约球场在前一天晚上。
   const initial = once("2026-12-07");
   const onChange = rs.fn();
   const ui = render(
@@ -112,8 +112,8 @@ test("parent feedback and title-only rerenders retain the original instant", () 
     target: { value: "2026-11-01T03:30" },
   });
   expect(ui.getByRole("status").textContent).toBe("2026-11-01T08:30:00+00:00");
-  // Returning to the original fields must use the original snapshot, not the
-  // latest value passed back through initial by the parent.
+  // 返回到原字段必须使用原快照，而不
+  // 是由父程序通过初始返回的最新值。
   fireEvent.change(ui.getByLabelText("Run at"), {
     target: { value: "2026-11-01T01:30" },
   });

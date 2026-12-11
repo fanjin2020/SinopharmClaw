@@ -14,16 +14,16 @@ import type { User } from "@/core/auth/types";
 import { DEFAULT_LOCALE } from "@/core/i18n";
 import { I18nProvider } from "@/core/i18n/context";
 
-// AuthProvider and the panel both reach into next/navigation. Keep it inert
-// under happy-dom (banner-test pattern).
+// AuthProvider 和面板都伸入下一个/导航。保持它惰
+// 性，处于幸福状态(banner-test system)下。
 rs.mock("next/navigation", () => ({
   useRouter: () => ({ push: rs.fn(), replace: rs.fn(), refresh: rs.fn() }),
   usePathname: () => "/workspace",
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The panel's model list is irrelevant to the delete-button gating; keep the
-// react-query machinery out of the way entirely.
+// 面板的模型列表与删除-按钮取出格
+// 无关。使反应-克热机械完全远离。
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({
     models: [],
@@ -46,8 +46,8 @@ function makeUser(permissions: string[] | null | undefined): User {
   } as User;
 }
 
-/** Sets the provider's sidecarThreadId so the panel switches out of its
- * empty state — the delete button only renders for a live sidecar thread. */
+/** 设置提供方's sidecarThreadId,所以面
+ * 板开关脱离了它的空状态——删除按钮只为活取侧车服务会话。 */
 function SidecarThreadProbe() {
   const sidecar = useSidecar();
   useEffect(() => {
@@ -56,7 +56,7 @@ function SidecarThreadProbe() {
   return null;
 }
 
-/** Replaces the authenticated user in place via the auth context. */
+/** 通过认证上下文替换已认证的用户。 */
 function FlipUserProbe({ to }: { to: User }) {
   const { applyUser } = useAuth();
   useEffect(() => {
@@ -118,10 +118,10 @@ describe("SidecarPanel delete-button permission gating", () => {
   });
 
   it("hides the delete button once the resolved list denies threads:delete", async () => {
-    // Anchor on presence first, then flip only the permission list in place —
-    // the disappearance is then provably caused by the gating, not by the
-    // sidecar thread never mounting. The shared queryClient keeps the rerender
-    // a true in-place update rather than a provider remount.
+    // 先在出现时锁定，再翻转仅保存的许可列表——然后
+    // 失踪被证明是由地标导致的，而不是由侧车服务会话
+    // 永不上升。 共享 queryClient 保留
+    // 了重置后更新a true 而不是提供方再上架。
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },

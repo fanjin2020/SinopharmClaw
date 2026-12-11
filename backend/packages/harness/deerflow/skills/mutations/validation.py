@@ -45,7 +45,7 @@ def _metadata(content: str) -> dict:
         metadata = yaml.load(source, Loader=_StrictLoader)
         if not isinstance(metadata, dict):
             raise ValueError("INVALID_FRONTMATTER")
-        # Reject values without stable JSON/type semantics (dates, sets, NaN).
+        # 拒绝值不稳定 JSON /类型语义(日期，套接字,NaN).
         json.dumps(metadata, allow_nan=False)
         return metadata
     except (yaml.YAMLError, ValueError, TypeError, RecursionError, OverflowError) as exc:
@@ -65,8 +65,8 @@ def validate_candidate(baseline: str, candidate: str, name: str) -> None:
     before, after = _metadata(baseline), _metadata(candidate)
     if _typed({k: v for k, v in before.items() if k != "description"}) != _typed({k: v for k, v in after.items() if k != "description"}):
         raise ValueError("FRONTMATTER_CHANGED")
-    # Reuse runtime/install field validation without discarding unknown values
-    # from the actual candidate: comparison above already preserves them.
+    # 重新使用运行时间/安装字段验证而不丢弃实际
+    # 候选者未知的值:上面的比较已经保留了这些值。
     known = {k: v for k, v in after.items() if k in ALLOWED_FRONTMATTER_PROPERTIES}
     valid, _, declared_name = validate_skill_frontmatter_text("---\n" + yaml.safe_dump(known) + "---\n")
     if not valid or declared_name != name:

@@ -109,7 +109,7 @@ def _simulate_rollback_binary(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def _seed_original_forward_schema(engine) -> None:
-    # The rollout predates projects: seeding today's head masks missing columns.
+    # 推出项目前:播种今日头罩缺失栏。
     await asyncio.to_thread(_upgrade, _get_alembic_config(engine), ORIGINAL_INCARNATION_PARENT)
     await _add_forward_columns(engine)
     await _set_database_revision(engine, _FORWARD_COMPATIBLE_REVISION)
@@ -201,8 +201,8 @@ async def test_audited_original_forward_schema_can_upgrade_preserving_incarnatio
                 {"incarnation": "a" * 32},
             )
 
-        # Documented offline operator recovery, only after verifying the exact
-        # 0018 + two nullable columns shape. Bootstrap never re-stamps an unknown DB.
+        # 记录了离线操作员的恢复， 只有在验证了准确的 0018 + 2
+        # 个可失效的列形状之后。 Bootstrap 从未重印未知的 DB。
         await asyncio.to_thread(alembic_command.stamp, _get_alembic_config(engine), ORIGINAL_INCARNATION_PARENT, purge=True)
         await bootstrap_schema(engine, backend="sqlite")
 
@@ -230,8 +230,8 @@ async def test_known_canonical_0019_validates_fixed_floor_then_upgrades_to_futur
     calls: list[str] = []
     try:
         await _seed_canonical_0019(engine)
-        # Model a future binary whose ORM includes schema that only its next
-        # migration can add. Canonical 0019 must not be rejected for lacking it.
+        # 模拟未来的二进制，其 ORM 包括了只有下次迁移才能添加的
+        # 图案。不能因为缺少它而拒绝 Canonical 0019。
         future_table = sa.Table("future_after_0019", Base.metadata, sa.Column("id", sa.String(), primary_key=True))
         current_revisions = bootstrap_mod._get_known_revisions()
         monkeypatch.setattr(
@@ -501,9 +501,9 @@ async def test_rollback_thread_writer_tolerates_forward_nullable_column(tmp_path
     engine = create_async_engine(_url(tmp_path, "thread-repository.db"))
     try:
         await _seed_canonical_0019(engine)
-        # This is the complete 0020 table shape. Keeping it independent from
-        # the current ORM prevents a future model change from silently making
-        # this rollback-writer test aware of the forward column.
+        # 这是完整的0020表形。 保持它独立于
+        # 当前 ORM, 防止未来的模型变化沉默地
+        # 使这个回滚式的刻录机测试意识到了前列。
         old_threads = sa.table(
             "threads_meta",
             sa.column("thread_id"),
@@ -559,8 +559,8 @@ async def test_rollback_shaped_mcp_task_sql_tolerates_forward_nullable_column(tm
     engine = create_async_engine(_url(tmp_path, "mcp-repository.db"))
     try:
         await _seed_canonical_0019(engine)
-        # This is the complete 0020 task table shape, deliberately excluding
-        # only the forward thread_incarnation column.
+        # 这是完整的0020任务表形状，故意只排除了前方
+        # thread_incarnation 一栏。
         old_tasks = sa.table(
             "mcp_tasks",
             sa.column("id"),
@@ -706,8 +706,8 @@ async def test_old_gateway_restarts_against_forward_postgres_revision(
         engine = get_engine()
         assert engine is not None
         assert await _database_revision(engine) == LOCAL_HEAD
-        # The 0020 rollback binary allowlists canonical 0019 only, so model the
-        # audited window by stepping the schema back to that exact revision.
+        # 0020回滚二进制允许列表仅可被修改为0019,
+        # 所以模拟被审计窗口通过将计划重新推回到精确的修订。
         await asyncio.to_thread(alembic_command.downgrade, _get_alembic_config(engine, postgres_schema=schema), CANONICAL_INCARNATION_REVISION)
         assert await _database_revision(engine) == CANONICAL_INCARNATION_REVISION
 

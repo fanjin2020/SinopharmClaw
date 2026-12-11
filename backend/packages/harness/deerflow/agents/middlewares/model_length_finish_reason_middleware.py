@@ -52,7 +52,7 @@ def _tool_call_summary(message: AIMessage, cleaned_content: Any) -> tuple[int, l
     structured_calls: list[Any] = [*(message.tool_calls or []), *(getattr(message, "invalid_tool_calls", None) or [])]
     additional_kwargs = message.additional_kwargs or {}
     if structured_calls:
-        # LangChain commonly keeps both parsed calls and their raw provider copy.
+        # LangChain 通常同时保留解析的通话及其生提供方副本。
         calls = structured_calls
     else:
         calls = list(additional_kwargs.get("tool_calls") or [])
@@ -60,8 +60,8 @@ def _tool_call_summary(message: AIMessage, cleaned_content: Any) -> tuple[int, l
         if not calls and isinstance(function_call, dict):
             calls.append(function_call)
         if not calls and isinstance(message.content, list) and isinstance(cleaned_content, list):
-            # The shared cleanup keeps non-call blocks by identity. Summarize
-            # the removed blocks without duplicating its provider type list.
+            # 共享清理保留了非呼叫区块的身份。 汇总
+            # 已删除的区块而不重复其提供方类型列表。
             kept_blocks = {id(block) for block in cleaned_content}
             calls = [block for block in message.content if id(block) not in kept_blocks]
 
@@ -83,8 +83,8 @@ class ModelLengthFinishReasonMiddleware(AgentMiddleware[AgentState]):
     def __init__(self, detectors: list[ModelLengthTerminationDetector] | None = None) -> None:
         super().__init__()
         self._detectors: list[ModelLengthTerminationDetector] = list(detectors) if detectors else default_detectors()
-        # Consumed by the subagent executor after the run returns; bounded
-        # because the lead chain's shared instance never consumes it.
+        # 运行返回后由子智能体执行器所消耗。
+        # 由于铅链共享实例从未消耗过而被限制。
         self._lock = threading.Lock()
         self._stop_reason: BoundedDict[str | None, str] = BoundedDict(1000)
 
@@ -135,7 +135,7 @@ class ModelLengthFinishReasonMiddleware(AgentMiddleware[AgentState]):
             with self._lock:
                 self._stop_reason[run_id] = MODEL_LENGTH_CAPPED_STOP_REASON
         if isinstance(ctx, dict):
-            # Preserve any earlier cap reason carried across hidden continuation turns.
+            # 保留任何早期的带有隐藏续作转弯的盖子理由。
             if "stop_reason" not in ctx:
                 ctx["stop_reason"] = MODEL_LENGTH_CAPPED_STOP_REASON
                 stamped_stop_reason = True
@@ -152,8 +152,8 @@ class ModelLengthFinishReasonMiddleware(AgentMiddleware[AgentState]):
             },
         )
 
-        # Unlike dangling-call repair, a length stop must also suppress invalid
-        # calls, so clear them before syncing the native provider content.
+        # 与" dangling-call"修复不同,"长度站"还必
+        # 须压制无效的呼叫，因此在同步原生提供方内容之前要清除它们。
         content_source = clone_ai_message_with_tool_calls(last.model_copy(update={"invalid_tool_calls": []}), [])
         contains_tool_call = has_tool_call_intent(last) or content_source.content is not last.content
         contains_visible_content = has_visible_content(content_source)
@@ -163,7 +163,7 @@ class ModelLengthFinishReasonMiddleware(AgentMiddleware[AgentState]):
         additional_kwargs = dict(last.additional_kwargs or {})
         suppressed_count, suppressed_names = _tool_call_summary(last, content_source.content) if contains_tool_call else (0, [])
         if contains_tool_call:
-            # Tool arguments may be incomplete at a max-token boundary.
+            # 在最大键边界上，工具参数可能不完整。
             additional_kwargs.pop("tool_calls", None)
             additional_kwargs.pop("function_call", None)
         additional_kwargs["model_length_termination"] = {
@@ -179,7 +179,7 @@ class ModelLengthFinishReasonMiddleware(AgentMiddleware[AgentState]):
                 "tool_calls": [],
                 "invalid_tool_calls": [],
                 "additional_kwargs": additional_kwargs,
-                # Keep the provider's termination evidence unchanged.
+                # 保留提供方终止证据不变。
                 "response_metadata": last.response_metadata,
             }
         )

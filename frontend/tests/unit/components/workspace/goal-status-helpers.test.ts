@@ -94,7 +94,7 @@ describe("describeGoalBar", () => {
       count: 1,
       max: 8,
     });
-    // A stored satisfied verdict is no reason to continue.
+    // 维持不变的判决是没有理由的。
     const satisfied = makeGoal({
       continuation_count: 1,
       last_evaluation: { satisfied: true, blocker: "none", reason: "Done." },
@@ -167,7 +167,7 @@ describe("describeGoalBar", () => {
     expect(idle(goal, true)).toMatchObject({
       stop: "needsInputCard",
       chip: "waitingForYou",
-      // Host-written, so never shown as the checker's note.
+      // 主持人写，所以从不显示为检查员的笔记。
       note: null,
     });
     expect(
@@ -213,7 +213,7 @@ describe("describeGoalBar", () => {
       reasonKey: null,
       rawCode: "blocked:new_reason",
     });
-    // A known label key that is not a chat stand-down is still unknown.
+    // 一个已知的标签密钥不是聊天站立的，目前仍然未知。
     expect(idle(stoodDown("blocked:goal_not_met_yet"))).toMatchObject({
       stop: "unknown",
       rawCode: "blocked:goal_not_met_yet",
@@ -229,7 +229,7 @@ describe("describeGoalBar", () => {
         reason: "Totals missing.",
       },
     });
-    // No checker note: a skipped clear leaves the earlier unmet verdict.
+    // 没有检查符符符:一个被跳出清晰，留下了先前未完成的判决。
     expect(idle(goal)).toEqual({ kind: "paused", goal, count: 2, max: 8 });
     expect(idle({ ...goal, continuation_count: 0 }).kind).toBe("set");
   });
@@ -418,7 +418,7 @@ describe("goal outcome identity", () => {
   });
 
   it("matches a goal stored without created_at to its '' record", () => {
-    // A status read keeps such a goal; the backend records it with "".
+    // 状态读取保留了这样的目标。后端用".
     const goal = { objective: "ship it" } as GoalState;
     expect(sameGoalInstance(goal, makeOutcome({ goal_created_at: "" }))).toBe(
       true,

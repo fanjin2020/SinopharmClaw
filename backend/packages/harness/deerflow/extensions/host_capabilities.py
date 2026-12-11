@@ -68,7 +68,7 @@ class HostCapabilities:
             if binding.access.evidence.owners:
                 evidence = HostCompletedRunEvidenceReader(self.run_store, self.event_store, plugin_id=binding.plugin_id, owner_ids=binding.access.evidence.owners)
             if source in mutation_bindings:
-                # Refuse a working-looking automatic API on unsupported stores.
+                # 拒绝在无支持商店上安装工作外观自动 API.
                 evidence._supported()
             self.bindings[source] = (evidence, None)
 
@@ -124,7 +124,7 @@ class HostCapabilities:
             try:
                 await self.workers.run(lambda _check: (self.recovery.recover_all(), self.recovery.collect_garbage()))
             except Exception:
-                # No candidate bytes, model diagnostics, DB parameters or paths.
+                # 无候选字节，模型诊断， DB 参数或路径。
                 logger.warning("Skill mutation maintenance unavailable; owner readiness barriers remain active")
 
     async def close(self):

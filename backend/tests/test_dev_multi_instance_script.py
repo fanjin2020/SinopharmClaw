@@ -35,7 +35,7 @@ SHELL_PATH = REPO_ROOT / "scripts" / "dev_multi_instance.sh"
 _spec = importlib.util.spec_from_file_location("deerflow_dev_multi_instance", HELPER_PATH)
 assert _spec is not None and _spec.loader is not None
 mi = importlib.util.module_from_spec(_spec)
-sys.modules[_spec.name] = mi  # dataclasses resolve string annotations through sys.modules
+sys.modules[_spec.name] = mi  # 数据类解析字符串注释通过 sys.modules
 _spec.loader.exec_module(mi)
 
 DATABASE_URL = "postgresql://deerflow:secret@127.0.0.1:55432/deerflow"
@@ -57,7 +57,7 @@ def _overlay(base: dict, **kwargs):
 
 
 # ---------------------------------------------------------------------------
-# Overlay semantics
+# 重叠语义
 # ---------------------------------------------------------------------------
 
 
@@ -70,7 +70,7 @@ def test_overlay_sets_every_multi_instance_prerequisite():
     assert config["run_events"]["backend"] == "db"
     assert config["run_ownership"]["heartbeat_enabled"] is True
     assert config["stream_bridge"] == {"type": "redis", "redis_url": REDIS_URL}
-    # One shared file, a per-process index directory chosen by the environment.
+    # 一个共享文件，由环境选择的每个进程索引目录。
     assert config["memory"]["backend_config"]["retrieval_index_path"] == f"${mi.RETRIEVAL_INDEX_ENV_VAR}"
 
 
@@ -98,7 +98,7 @@ def test_overlay_preserves_unrelated_base_sections_without_mutating_the_base():
     assert config["run_ownership"]["grace_seconds"] == 5
     assert config["run_events"]["max_trace_content"] == 2048
     assert config["memory"]["backend_config"]["debounce_seconds"] == 5
-    # A disabled scheduler is left alone.
+    # 残疾人调度器人)单独一人。
     assert config["scheduler"] == {"enabled": False, "multi_instance": False}
 
 
@@ -177,8 +177,8 @@ def test_overlay_handles_ui_connectable_providers_without_mutating_settings(keep
 
 
 def test_overlay_drops_a_postgres_checkpointer_pointing_at_the_developers_database():
-    # An explicit checkpointer section wins over database.postgres_url for LangGraph
-    # checkpoints and the Store, so keeping it would write into the real database.
+    # 明确检查点存储器部分胜出 database.postgres_url,为
+    # LangGraph 检查点和"存储"部分，从而保持其写入真实的数据库。
     base = {"checkpointer": {"type": "postgres", "connection_string": "postgresql://me@db.internal:5432/prod"}}
 
     config, notes = _overlay(base)
@@ -208,7 +208,7 @@ def test_overlay_gives_local_aio_sandboxes_a_harness_container_prefix():
 
     assert config["sandbox"]["container_prefix"] == SANDBOX_PREFIX
     assert any("container_prefix" in note for note in notes)
-    # Omitted prefix (the provider default) is replaced too.
+    # Oncondition前缀(默认为提供方)也被替换。
     config, _notes = _overlay({"sandbox": {"use": "deerflow.community.aio_sandbox:AioSandboxProvider"}})
     assert config["sandbox"]["container_prefix"] == SANDBOX_PREFIX
 
@@ -234,7 +234,7 @@ def test_sandbox_container_prefix_is_stable_per_state_dir(tmp_path):
     "memory",
     [
         {"backend_config": {"storage_path": "/srv/real-memory"}},
-        {"storage_path": "/srv/real-memory"},  # legacy pre-abstraction spelling, auto-migrated on load
+        {"storage_path": "/srv/real-memory"},  # 遗留的预缩写拼写， 自动移入负载
     ],
 )
 def test_overlay_keeps_deermem_data_inside_the_harness_home(memory):
@@ -267,7 +267,7 @@ def test_overlay_leaves_non_deermem_memory_backends_alone_but_says_so():
 
 
 # ---------------------------------------------------------------------------
-# The generated file against the real loader and startup gate
+# 生成的文件与真正的加载器和启动门相对应
 # ---------------------------------------------------------------------------
 
 
@@ -286,7 +286,7 @@ def test_generated_config_from_the_example_passes_the_real_startup_gate(tmp_path
     config = _load_generated(tmp_path, monkeypatch, REPO_ROOT / "config.example.yaml", index_dir=tmp_path / "index-a")
 
     assert multi_instance_declaration(config) is not None
-    _enforce_postgres_for_multi_worker(config)  # must not raise SystemExit
+    _enforce_postgres_for_multi_worker(config)  # 不得加薪 SystemExit
 
     with caplog.at_level(logging.WARNING, logger="app.gateway.deps"):
         _validate_memory_retrieval_index(config)
@@ -313,7 +313,7 @@ def test_generated_config_from_a_hostile_base_passes_the_real_startup_gate(tmp_p
     )
     monkeypatch.setenv(MULTI_INSTANCE_ENV_VAR, "1")
     with pytest.raises(SystemExit):
-        # Sanity: the base itself is refused under a multi-instance declaration.
+        # 疗养:根据多疗养申报，该基地本身被拒绝。
         _enforce_postgres_for_multi_worker(AppConfig.from_file(str(base_path)))
     monkeypatch.delenv(MULTI_INSTANCE_ENV_VAR)
 
@@ -375,7 +375,7 @@ def test_render_config_writes_a_file_with_a_generated_header(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Shared secrets and nginx front
+# 共享机密和 nginx 前置
 # ---------------------------------------------------------------------------
 
 
@@ -390,7 +390,7 @@ def test_secrets_file_is_complete_and_stable(tmp_path):
     assert all(value for value in first.values())
     assert len(base64.urlsafe_b64decode(first["DEER_FLOW_CREDENTIALS_KEY"])) == 32, "must be a raw Fernet key"
     assert first["AUTH_JWT_SECRET"] != first["DEER_FLOW_INTERNAL_AUTH_TOKEN"]
-    # Shell-sourceable KEY=value lines.
+    # 果壳-可来源 KEY =值行。
     assert sorted(line.split("=", 1)[0] for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")) == sorted(mi.SHARED_SECRET_NAMES)
 
 
@@ -435,7 +435,7 @@ def test_nginx_conf_rejects_paths_nginx_would_interpolate(tmp_path):
 @pytest.mark.parametrize("state_name", ["state", "mi state"])
 def test_nginx_conf_is_accepted_by_nginx(tmp_path, state_name):
     state = tmp_path / state_name
-    for sub in ("run", "logs", "nginx/temp"):  # the shell creates these before nginx starts
+    for sub in ("run", "logs", "nginx/temp"):  # 贝壳在 nginx 开始前创建这些
         (state / sub).mkdir(parents=True)
     conf = state / "nginx" / "nginx.conf"
     conf.write_text(mi.render_nginx_conf(listen_port=2027, gateway_ports=[8001, 8011], frontend_port=3000, state_dir=state), encoding="utf-8")
@@ -446,7 +446,7 @@ def test_nginx_conf_is_accepted_by_nginx(tmp_path, state_name):
 
 
 # ---------------------------------------------------------------------------
-# --out validation
+# --out 验证
 # ---------------------------------------------------------------------------
 
 _OUT_ARGV = {
@@ -504,7 +504,7 @@ def test_cli_still_creates_missing_out_parents(tmp_path, command):
 
 
 # ---------------------------------------------------------------------------
-# Check helpers
+# 检查帮助
 # ---------------------------------------------------------------------------
 
 
@@ -549,7 +549,7 @@ def test_sse_resume_never_starts_a_run_when_model_discovery_failed(tmp_path):
 
     h = _offline_harness(tmp_path, refuse)
     h.thread_id = "t-1"
-    h.models = None  # the internal-token check failed or was skipped
+    h.models = None  # 内键检查失败或跳过
 
     with pytest.raises(mi.CheckSkipped, match="--with-llm"):
         mi._check_sse_resume(h)
@@ -559,7 +559,7 @@ def test_sse_read_enforces_its_budget_while_only_heartbeats_arrive(tmp_path):
     import time as _time
 
     def heartbeats():
-        # A live idle run: comment heartbeats only, for far longer than the budget.
+        # 活活活活活活跑:评论心跳只出，远超预算。
         for _ in range(300):
             _time.sleep(0.01)
             yield b": heartbeat\n\n"
@@ -576,7 +576,7 @@ def test_sse_read_enforces_its_budget_while_only_heartbeats_arrive(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Shell entry point smoke tests (no Docker, no processes)
+# 壳牌入场烟雾测试(无 Docker,无工艺).
 # ---------------------------------------------------------------------------
 
 
@@ -616,7 +616,7 @@ def test_makefile_exposes_harness_targets():
 
 
 # ---------------------------------------------------------------------------
-# Shell lifecycle against stubbed docker / uv / lsof and a fake Gateway
+# 壳活性周期与被打碎的打点机/uv/Isof和假网关
 # ---------------------------------------------------------------------------
 
 _DOCKER_STUB = r"""#!/usr/bin/env bash
@@ -707,8 +707,8 @@ class Handler(BaseHTTPRequestHandler):
 HTTPServer(("127.0.0.1", int(sys.argv[2])), Handler).serve_forever()
 """
 
-# Ports listed in busy-from-<port> report busy from that call number on; every
-# other query falls through to the real lsof (or "free" when it is missing).
+# 忙从- < port> 报告忙从该呼叫号码上列出的端口。 其它查
+# 询都会通过到真实的Isof( 或者在缺失时是“ 免费的 ” )。
 _LSOF_STUB = r"""#!/usr/bin/env bash
 dir="$(cd "$(dirname "$0")" && pwd)"
 port=""
@@ -744,7 +744,7 @@ def stubbed_harness(tmp_path):
         path = stubs / name
         path.write_text(body, encoding="utf-8")
         path.chmod(0o755)
-    state = tmp_path / "mi state"  # whitespace on purpose
+    state = tmp_path / "mi state"  # 故意设置空白
     ports = {"a": _free_port(), "b": _free_port(), "pg": _free_port(), "redis": _free_port()}
     env = {key: value for key, value in os.environ.items() if not key.startswith(("DEERFLOW_MI_", "DEER_FLOW_"))}
     env.update(
@@ -765,7 +765,7 @@ def stubbed_harness(tmp_path):
 
     yield stubs, state, ports, run
 
-    # Never leak a fake Gateway, whatever the script did.
+    # 千万别泄露假的网关，不管剧本做了什么。
     for pid_file in (state / "run").glob("*.pid") if (state / "run").is_dir() else []:
         try:
             os.kill(int(pid_file.read_text().strip()), 9)
@@ -791,7 +791,7 @@ def _container(stubs: Path, name: str, *, state_dir: str) -> Path:
 
 def test_up_tears_everything_down_when_b_loses_its_port_after_preflight(stubbed_harness):
     stubs, state, ports, run = stubbed_harness
-    (stubs / f"busy-from-{ports['b']}").write_text("2", encoding="utf-8")  # free at preflight, taken when B starts
+    (stubs / f"busy-from-{ports['b']}").write_text("2", encoding="utf-8")  # B开始时使用
 
     result = run("up", "--skip-install", "--no-nginx")
 
@@ -826,7 +826,7 @@ def test_up_refuses_containers_owned_by_another_state_dir(stubbed_harness):
 def test_up_replaces_its_own_stale_containers_with_their_volumes(stubbed_harness):
     stubs, state, ports, run = stubbed_harness
     _container(stubs, "deerflow-mi-redis", state_dir=str(state))
-    (stubs / f"busy-from-{ports['b']}").write_text("2", encoding="utf-8")  # stop after A so the test stays short
+    (stubs / f"busy-from-{ports['b']}").write_text("2", encoding="utf-8")  # 等A之后停止，测试时间会很短
 
     run("up", "--skip-install", "--no-nginx")
 

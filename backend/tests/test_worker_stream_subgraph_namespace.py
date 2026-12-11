@@ -34,9 +34,9 @@ from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
 
 SUBAGENT_NS = ("tools:call_subagent_1",)
 
-# Delegated graphs inherit the parent checkpoint namespace (and therefore
-# stream as subgraphs) only on LangGraph >= 1.2.6 — same gate as
-# tests/test_subagent_executor.py::TestSubagentCheckpointLineage.
+# 委托的图表继承父文件检查点名称空间( 因此流为子图) LangGraph
+# 1.2.6——与试验/试验相同的大门
+# test_subagent_executor.py::TestSubagentCheckpointLineage.
 _LANGGRAPH_INHERITS_SUBGRAPH_NAMESPACE = Version(package_version("langgraph")) >= Version("1.2.6")
 
 
@@ -130,8 +130,8 @@ class TestComposeSseEvent:
 class TestPublishStreamItem:
     @pytest.mark.asyncio
     async def test_subagent_values_snapshot_is_never_published_as_bare_values(self):
-        # The #4399 regression: a delegated subagent's values snapshot published
-        # as bare "values" replaces the whole thread view in SDK clients.
+        # #4399回放:一个被委托的子智能体值快照作为光"
+        # 值"发布，取代了 SDK 客户端中的整体会话视图。
         bridge = _FakeBridge()
         await _publish_stream_item(
             bridge=bridge,
@@ -209,7 +209,7 @@ class TestPublishStreamItem:
     async def test_only_root_frames_drive_the_file_tool_batcher(self):
         bridge = _FakeBridge()
         batcher = _SpyBatcher()
-        # A subagent values frame must not finish() a pending root batch...
+        # A子智能体值框不能完成()一个待处理的根批。
         await _publish_stream_item(
             bridge=bridge,
             run_id="run-1",
@@ -221,7 +221,7 @@ class TestPublishStreamItem:
         )
         assert batcher.finish_calls == 0
         assert batcher.pushed == []
-        # ...while a root values frame does.
+        # ...当根值框架存在时。
         await _publish_stream_item(
             bridge=bridge,
             run_id="run-1",
@@ -252,11 +252,11 @@ class TestPublishStreamItem:
 
 
 # ---------------------------------------------------------------------------
-# Production-shaped integration: SubagentExecutor -> astream(subgraphs=...)
-# -> run_agent stream loop -> StreamBridge. The namespace must originate from
-# LangGraph's own delegation routing (checkpoint-namespace inheritance), not
-# be hand-fed to the publishing helper — the #4399 regression lived in that
-# interaction, not in any helper in isolation.
+# 生产-形融合: SubagentExecutor -> astreng
+# (subgraphs=.)- run_agent 流回循
+# 环 StreamBridge 命名空间必须源于 LangGraph
+# 自己的代表团路线(支票点-名位继承),不能亲手喂给出版助手—
+# —#4399回归生活在这种相互作用中，不能在任何孤立的帮助者中。
 # ---------------------------------------------------------------------------
 
 _CHILD_MESSAGE_IDS = frozenset(
@@ -286,7 +286,7 @@ def real_executor_module():
         delattr(subagents_pkg, "executor")
 
     module = importlib.import_module("deerflow.subagents.executor")
-    # Hermetic in CI (no config.yaml) — same defaults as test_subagent_executor.
+    # Hermetic in CI (no config.yaml )——与 test_subagent_executor 相同的默认。
     module.get_app_config = lambda: SimpleNamespace(tool_search=SimpleNamespace(enabled=False))
     module.build_tracing_callbacks = lambda: []
     yield module
@@ -538,22 +538,22 @@ class TestWorkerSubgraphStreamIntegration:
         namespaced_values = [(event, payload) for event, payload in events if event.startswith("values|")]
         namespaced_messages = [(event, payload) for event, payload in events if event.startswith("messages|")]
 
-        # The #4399 takeover: a delegated values snapshot must never be
-        # published as bare "values" (SDK clients replace the thread view).
+        # 收购#4399:授权值快照决不能作为光"
+        # 值" SDK 客户端取代会话视图而发布。
         for payload in bare_values:
             assert not (_collect_ids(payload) & _CHILD_MESSAGE_IDS), f"delegated messages leaked into a bare values frame: {payload}"
         for payload in bare_messages:
             assert not (_collect_ids(payload) & _CHILD_MESSAGE_IDS), f"delegated message chunk leaked into the bare messages stream: {payload}"
 
-        # The delegated frames must actually arrive — namespaced by LangGraph,
-        # not silently dropped (guards against a vacuous pass).
+        # 授权的帧必须实际到达——以 LangGraph 命名，
+        # 而不是默不作声地放下(防止空出出行驶口令的护卫).
         assert any(_collect_ids(payload) & _CHILD_MESSAGE_IDS for _event, payload in namespaced_values), f"expected namespaced delegated values frames, got events: {[event for event, _ in events]}"
         assert any(_collect_ids(payload) & _CHILD_MESSAGE_IDS for _event, payload in namespaced_messages), f"expected namespaced delegated message chunks, got events: {[event for event, _ in events]}"
         for event, _payload in namespaced_values + namespaced_messages:
             segments = event.split("|")[1:]
             assert segments and all(segments), f"namespaced event name has empty namespace segments: {event}"
 
-        # Root frames stay bare and intact.
+        # 根框保持光洁完整。
         assert any(_PARENT_FINAL_ID in _collect_ids(payload) for payload in bare_values)
         custom_types = [payload.get("type") for event, payload in events if event == "custom" and isinstance(payload, dict)]
         assert "task_started" in custom_types and "task_completed" in custom_types
@@ -562,13 +562,13 @@ class TestWorkerSubgraphStreamIntegration:
     async def test_delegated_error_fallback_does_not_mark_the_parent_run_as_error(self, real_executor_module, monkeypatch):
         record, bridge = await _run_delegation_through_worker(real_executor_module, monkeypatch, stream_subgraphs=True, child_emits_error_fallback=True)
 
-        # A delegated subagent's LLM error fallback is the executor's to map
-        # (task_failed); it must not decide the parent run's status.
+        # 委托子智能体' LLM 错误回退是执行者去映射
+        # task_failed;它不得决定母跑的地位。
         assert record.status == RunStatus.success, "delegated error fallback leaked into the parent run status"
         assert not [payload for event, payload in bridge.published if event == "error"]
 
-        # Non-vacuous: the marked child message really rode the stream —
-        # namespaced, where the root-only fallback detector must ignore it.
+        # 非空:被标记的儿童信息真的骑上溪来——
+        # 名行相去，只有根回退的探测器必须忽略它。
         namespaced_payloads = [payload for event, payload in bridge.published if event.startswith(("values|", "messages|"))]
         assert any("child-fallback-sentinel" in _collect_ids(payload) for payload in namespaced_payloads)
 
@@ -578,7 +578,7 @@ class TestWorkerSubgraphStreamIntegration:
         [
             (["values", "messages-tuple", "custom"], True),
             (["values", "messages-tuple", "custom"], False),
-            # A single requested mode takes the worker's single-mode stream loop.
+            # 单一要求的模式取取工人的单模式流回路。
             (["custom"], False),
         ],
     )
@@ -592,12 +592,12 @@ class TestWorkerSubgraphStreamIntegration:
             stream_modes=stream_modes,
         )
 
-        # task_running is a root-level custom frame, but the message it carries is
-        # the subagent's; its fallback marker must not decide the parent run's status.
+        # task_running 是一个根级自定义框架，但所
+        # 携带的信息是子智能体';其回退标记不得决定母跑状态。
         assert record.status == RunStatus.success, "delegated error fallback in a task_running event leaked into the parent run status"
         assert not [payload for event, payload in bridge.published if event == "error"]
 
-        # Non-vacuous: the marked child message really rode a root custom frame.
+        # 非空:标记的儿童信息真的骑着根自定义框架。
         task_running = [payload for event, payload in bridge.published if event == "custom" and isinstance(payload, dict) and payload.get("type") == "task_running"]
         assert any("child-fallback-sentinel" in _collect_ids(payload) for payload in task_running)
 
@@ -607,13 +607,13 @@ class TestWorkerSubgraphStreamIntegration:
         assert record.status == RunStatus.success, f"run failed: {bridge.published}"
 
         events = bridge.published
-        # No delegated frame of any mode reaches the parent stream...
+        # 没有任何模式的授权框架到达母流...
         for event, payload in events:
             assert not (_collect_ids(payload) & _CHILD_MESSAGE_IDS), f"delegated messages leaked into event {event!r}: {payload}"
         assert not [event for event, _payload in events if "|" in event]
 
-        # ...while the parent's own frames and the task_* progress contract
-        # (what the web frontend relies on instead of the flag) still hold.
+        # ... 而母公司自己的框架和任务QQ进度合
+        # 同(网络前端所依赖的而不是旗子)仍然持有。
         bare_values = [payload for event, payload in events if event == "values"]
         assert any(_PARENT_FINAL_ID in _collect_ids(payload) for payload in bare_values)
         custom_types = [payload.get("type") for event, payload in events if event == "custom" and isinstance(payload, dict)]
@@ -932,8 +932,8 @@ class TestMessageSeqStamping:
         await init_engine("sqlite", url=url, sqlite_dir=str(tmp_path))
         try:
             store = DbRunEventStore(get_session_factory())
-            # Written without a user in context, as the worker's own
-            # human_message put does on such a path: the row's user_id is NULL.
+            # 写作时没有用户，如工人自己 human_message
+            # 所写，在这样的路径上:行 user_id 是 NULL.
             await store.put(
                 thread_id="t1",
                 run_id="r1",

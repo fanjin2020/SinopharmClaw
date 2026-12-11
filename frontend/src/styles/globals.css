@@ -18,7 +18,7 @@
 /* List */
 @source inline("list-{disc,decimal,none,inside,outside}");
 
-/* Text */
+/* 文本 */
 @source inline("text-{left,center,right,justify}");
 @source inline("text-{slate,gray,zinc,neutral,stone}-{50,100,200,300,400,500,600,700,800,900,950}");
 @source inline("italic");
@@ -53,7 +53,7 @@
 @source inline("h-auto");
 @source inline("object-cover");
 
-/* Horizontal Rule */
+/* 水平规则 */
 @source inline("border-t");
 @source inline("border-{slate,gray,border}-{200,300}");
 
@@ -409,11 +409,11 @@ html.dark .shiki span {
     text-fill-color: transparent;
   }
 
-  /* KaTeX rendering polish for chat messages.
-     Keep this narrowly scoped to KaTeX classes so normal Markdown text is not
-     affected. Display equations can be wider than the chat column; horizontal
-     scrolling is safer than wrapping/corrupting matrices, aligned equations, or
-     long PGD/DDPM expressions. */
+  /* KaTeX 渲染光泽用于聊天信息。
+     将这个狭义范围保留到 KaTeX 类，这样正常
+     的Markdown文本不会受到影响。 显示等式
+     可以比聊天列宽。 水平滚动比包装/编译矩阵、 等
+     同等式或长 PGD / DDPM 表达式安全。 */
   .katex {
     font-size: 1.02em;
     line-height: 1.35;
@@ -468,32 +468,32 @@ html.dark .shiki span {
     [data-slot="dropdown-menu-sub-trigger"],
     [data-slot="command-item"]
   ):not(:disabled, [aria-disabled="true"], [data-disabled="true"]) {
-    /* Override this registry rule with an important utility, e.g. cursor-default!. */
+    /* 以重要用途 e.g 来取代此登记规则。 光标默认。 */
     cursor: pointer;
   }
 }
 
 /*
- * Nextra's search panel and highlights use its --nextra-bg and primary color
- * variables, which only its <Head> component defines. The app never renders
- * it, so the panel was see-through, the active row's text was unreadable, and
- * matches rendered white on transparent.
- * Use the app's tokens instead.
+ * Nextra 搜索面板和亮点使用它的 --nextra-bg
+ * 和主色调变量， 而只有它的 " Head " 组件定
+ * 义了这些变量。 应用程序从未使它被打开， 因此面板被透视，
+ * 活动行的文本无法读取， 匹配在透明化的情况下变为白色。
+ * 换成是应用的标志
  */
 .nextra-search-results.nextra-scrollbar {
   background-color: var(--popover);
 }
 
 /*
- * Mobile search results live inside the modal sheet's scroll-lock boundary.
- * Lift the panel above the sheet and its other controls.
+ * 移动搜索结果在模式表的滚动-锁边界内进行直播。
+ * 将面板抬起，放在工作表和其他控制上方。
  */
 .nextra-search-results {
   z-index: 60;
   pointer-events: auto;
 }
 
-/* Below `sm` search only lives in the mobile sheet; match its input width. */
+/* 以下 `sm` 搜索只活在移动工作表。匹配其输入宽度。 */
 @media (max-width: 639px) {
   .nextra-search-results {
     width: var(--input-width);

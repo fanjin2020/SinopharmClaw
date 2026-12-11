@@ -16,8 +16,8 @@ from app.channels.qq import QQChannel
 async def test_qq_transport_and_message_path_do_not_block(monkeypatch):
     channel = QQChannel(MessageBus(), {"app_id": "fixture-app", "client_secret": "fixture-secret"})
     try:
-        # Real SSL trust loading and httpx initialization; only network replies
-        # are replaced. This fails if initialization moves onto the event loop.
+        # Real SSL 信任加载和 httpx 初始化。 只有
+        # 网络回复被替换。 如果初始化移动到事件循环上， 则失败。
         await channel._setup_transport()
         monkeypatch.setattr(
             channel._http,

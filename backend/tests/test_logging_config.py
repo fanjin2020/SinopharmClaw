@@ -42,8 +42,8 @@ def test_configure_logging_enhanced_text_includes_trace_id() -> None:
         root.setLevel(old_level)
 
 
-# The installed httpx (0.28.1) emits this exact record from _client.py:
-# logger.info('HTTP Request: %s %s "%s %d %s"', method, url, version, status, reason)
+# 安装的 httpx (0. 28.1) 释放出这个精确的记录来自 _client.py:
+# logger.info (' HTTP ) 请求: %s %s %s %d %s",方法,url,版本，状态，原因)
 _HTTPX_REQUEST_FORMAT = 'HTTP Request: %s %s "%s %d %s"'
 
 
@@ -64,24 +64,24 @@ def test_url_redaction_filter_rewrites_request_records() -> None:
 
     filt = UrlRedactionFilter()
 
-    # Records are built with the real httpx format string and httpx.URL args
-    # (verified against httpx/_client.py on the installed version), so the
-    # unit test pins the production format. Redaction runs on the formatted
-    # message and clears args; path AND query disappear — only scheme + host
-    # may remain (the repo-wide inbound-media log rule).
+    # 记录用真实的httpx格式字符串和 httpx.URL args
+    # (在已安装的版本上对照httpx/_client.py进行验
+    # 证)来构建，因此单位测试将生产格式标出。 Redaction运行
+    # 在格式化的消息上并清除了args;路径 AND 查询消失——可
+    # 能仅保留了stem + hosts(再通的内向媒体日志规则).
     record = _httpx_record("https://host.example/private/BearerSecret?token=QuerySecret")
     assert filt.filter(record) is True
     formatted = record.getMessage()
     assert "host.example/<redacted>" in formatted
     assert "BearerSecret" not in formatted
     assert "token=" not in formatted
-    assert "GET" in formatted and "200" in formatted  # observability preserved
+    assert "GET" in formatted and "200" in formatted  # 保持可观察性
 
-    # Same class of leak, different secret location: the Telegram Bot API
-    # carries the bot token in the PATH (api.telegram.org/bot<token>/method),
-    # and python-telegram-bot's HTTPXRequest rides the same httpx logger —
-    # redacting down to scheme + host is what keeps telegram.py's promise
-    # that the token-bearing URL never reaches the logs.
+    # 同级出泄，不同秘密地点:Telegram Bot API 在 PATH
+    # api.telegram.org /bot <token> /method
+    # 中携带了"活字符号";python-telegram-bot的
+    # HTTPX请求搭乘相同的httpx日志——将重排到计划+主机是所保持的
+    # telegram.py "活字符号" URL 永远不能到达日志"的保证。
     telegram = _httpx_record("https://api.telegram.org/bot123456:AAE-token-secret/sendMessage", method="POST")
     assert filt.filter(telegram) is True
     telegram_formatted = telegram.getMessage()
@@ -89,9 +89,9 @@ def test_url_redaction_filter_rewrites_request_records() -> None:
     assert "AAE-token-secret" not in telegram_formatted
     assert "bot123456" not in telegram_formatted
 
-    # Userinfo credentials in the authority (basic-auth style endpoints that
-    # httpx accepts, e.g. MCP/extension proxies) must be blanked too — the
-    # authority is split so only <redacted>@ survives in front of the host.
+    # 用户信息凭据在权威中(基本-自动样式的终点,httpx
+    # 接受， e.g. MCP/扩展代理)也必须被空白——权威
+    # 被分割，所以只有<redacted}>在主机前活下来。
     userinfo = _httpx_record("https://user:token123@internal-proxy.corp:8080/v1/secret-endpoint")
     assert filt.filter(userinfo) is True
     userinfo_formatted = userinfo.getMessage()
@@ -99,21 +99,21 @@ def test_url_redaction_filter_rewrites_request_records() -> None:
     assert "token123" not in userinfo_formatted
     assert "user:" not in userinfo_formatted
 
-    # Authority-ONLY URL (no path/query): rest is optional in the regex, so a
-    # userinfo credential with nowhere else to hide is still blanked.
+    # 权威- ONLY URL (无路径/平地):休息在regex
+    # 中是可选的，因此一个用户info证书中无处可藏，仍然被空白。
     authority_only = _httpx_record("https://user:tok@internal-proxy.corp")
     assert filt.filter(authority_only) is True
     authority_formatted = authority_only.getMessage()
     assert "https://<redacted>@internal-proxy.corp" in authority_formatted
     assert "tok" not in authority_formatted.replace("<redacted>", "")
 
-    # A bare credential-free origin without path/query is left as-is.
+    # 赤裸无证无生出自道/克来是所为。
     bare = _httpx_record("https://host.example")
     assert filt.filter(bare) is True
     assert "https://host.example" in bare.getMessage()
     assert "<redacted>" not in bare.getMessage()
 
-    # Records without a URL pass through untouched (message + args kept).
+    # 无 a URL 的记录通过未发(消息+ args 保存).
     plain = logging.LogRecord("httpx", logging.INFO, __file__, 1, "keep %s", ("this",), None)
     assert filt.filter(plain) is True
     assert plain.getMessage() == "keep this"
@@ -188,10 +188,10 @@ def test_url_redaction_filter_covers_urllib3_request_line_records() -> None:
             None,
         )
 
-    # The reviewer's repro shape: host:port, then a quoted request line whose
-    # origin-form target carries the signed path+query. The rewrite keeps
-    # scheme + host + method + version for observability and collapses the
-    # target to /<redacted>.
+    # 审查者重写形状: 主机: port, 然后是引
+    # 用请求行， 其原出处- 格式目标带有已签名路
+    # 径+query. 重写方案 + 主机+方法+
+    # 版本用于可观察性， 并崩溃目标为/<已编辑>。
     record = _record("/private/BearerSecret?token=QuerySecret")
     assert filt.filter(record) is True
     formatted = record.getMessage()
@@ -199,15 +199,15 @@ def test_url_redaction_filter_covers_urllib3_request_line_records() -> None:
     assert "BearerSecret" not in formatted
     assert "token=" not in formatted
 
-    # A target with no query still hides the path: the inbound-media rule is
-    # host-only visibility, not query-only.
+    # 没有查询的目标仍然隐藏路径: 输入媒体规
+    # 则是只显示主机的能见度，而不是只显示查询。
     path_only = _record("/private/photo.jpg")
     assert filt.filter(path_only) is True
     assert '"GET /<redacted> HTTP/1.1"' in path_only.getMessage()
     assert "photo.jpg" not in path_only.getMessage()
 
-    # HTTP/2 responses keep version_string in the quoted line; the shape must
-    # still match and rewrite.
+    # HTTP /2回放在所引用行中保留
+    # version_string;形状必须仍然相匹配并重写。
     http2 = _record("/private/BearerSecret?token=QuerySecret", version="HTTP/2")
     assert filt.filter(http2) is True
     assert '"GET /<redacted> HTTP/2"' in http2.getMessage()
@@ -249,7 +249,7 @@ def test_url_redaction_filter_covers_urllib3_request_line_through_real_emit() ->
         assert "BearerSecret" not in out
         assert "QuerySecret" not in out
         assert 'https://cdn.example:443 "GET /<redacted> HTTP/1.1"' in out
-        assert "200" in out  # status observability preserved
+        assert "200" in out  # 保留状态可观察性
     finally:
         root.handlers = old_handlers
         root.setLevel(old_level)
@@ -273,18 +273,18 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     def _record(name: str, fmt: str, args: tuple) -> logging.LogRecord:
         return logging.LogRecord(name, logging.DEBUG, __file__, 1, fmt, args, None)
 
-    # connectionpool.py:954 — bare origin-form target after "Retry: ".
+    # connectionpool.py 第 954 行在 “Retry: ” 后输出原始目标。
     retry_target = _record("urllib3.connectionpool", "Retry: %s", ("/private/BearerSecret?token=QuerySecret",))
     assert filt.filter(retry_target) is True
     assert retry_target.getMessage() == "Retry: /<redacted>"
 
-    # An absolute target on the same line is the generic pass's job.
+    # 同一行的绝对目标就是通用通关的工作。
     retry_absolute = _record("urllib3.connectionpool", "Retry: %s", ("https://cdn.example/private/BearerSecret?token=QuerySecret",))
     assert filt.filter(retry_absolute) is True
     assert retry_absolute.getMessage() == "Retry: https://cdn.example/<redacted>"
 
-    # util/retry.py:545 — origin-form target inside the quoted url slot; the
-    # ``'): `` closer must survive the rewrite byte-for-byte.
+    # util/ retry.py: 545 — 在所引用的url槽内有
+    # 起源-形式目标。 ``'): `` 更接近的必须活过重写字节取字节。
     increment = _record(
         "urllib3.util.retry",
         "Incremented Retry for (url='%s'): %r",
@@ -293,10 +293,10 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     assert filt.filter(increment) is True
     assert increment.getMessage() == "Incremented Retry for (url='/<redacted>'): 'Retry(total=1, connect=2, read=None, redirect=None, status=None, other=None, allowed_methods=None)'"
 
-    # The same line on the redirect path carries an ABSOLUTE target. The
-    # round-8 review repro: the generic pass's ``rest`` swallowed the
-    # ``'): `` closer and mangled the line — ``rest`` now stops at quotes, so
-    # the absolute URL is rewritten in place with the closer intact.
+    # 方向路径的同一条线带有 ABSOLUTE 第八轮审查重
+    # 审:通用通行证 ``rest`` 吞下这个 ``'): ``
+    # 更近，并磨出线来—— ``rest`` 现在停
+    # 止引用，所以绝对 URL 重新写在原地与更接近的完整。
     increment_absolute = _record(
         "urllib3.util.retry",
         "Incremented Retry for (url='%s'): %r",
@@ -305,8 +305,8 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     assert filt.filter(increment_absolute) is True
     assert increment_absolute.getMessage() == "Incremented Retry for (url='https://cdn.example/<redacted>'): 'Retry(total=1, connect=2)'"
 
-    # Userinfo in the absolute increment target is blanked like everywhere
-    # else, with the closing quote intact.
+    # 绝对递增目标中的用户信息与其他所有
+    # 地方一样被空白，而收尾的引号完整。
     increment_userinfo = _record(
         "urllib3.util.retry",
         "Incremented Retry for (url='%s'): %r",
@@ -315,10 +315,10 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     assert filt.filter(increment_userinfo) is True
     assert increment_userinfo.getMessage() == "Incremented Retry for (url='https://<redacted>@internal-proxy.corp:8080/<redacted>'): 'Retry(total=1)'"
 
-    # connectionpool.py:869 — WARNING level, so it passes an INFO root. The
-    # error repr keeps its own quotes; the greedy split still pins the target
-    # to the final ``': `` and the error text survives for observability.
-    # Args are real objects, matching how urlopen calls the site.
+    # connectionpool.py:869 — WARNING 等位，所以
+    # 它会通过一个 INFO 根。 错误 repr 保留了自己的引文。贪婪分取
+    # 的仍然将目标钉入了最终 ``': ``,错误文本活下来了，以保持可观察性。
+    # args是真实的对象，匹配urlopen如何称呼网站。
     import urllib3
 
     retries_obj = urllib3.Retry(total=2, redirect=0)
@@ -329,17 +329,17 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
         (retries_obj, timeout_err, "/private/BearerSecret?token=QuerySecret"),
     )
     assert filt.filter(retrying) is True
-    # Exact line equality: only the target changed; retry state and error
-    # text (observability) survive verbatim.
+    # 精确行平等:只有目标更改。重试状态和
+    # 出错文本(可观察性)在逐字记录中存活。
     assert retrying.getMessage() == f"Retrying ({retries_obj!r}) after connection broken by '{timeout_err!r}': /<redacted>"
     assert "BearerSecret" not in retrying.getMessage()
     assert "Read timed out" in retrying.getMessage()
 
-    # Redirecting (poolmanager.py:500 INFO / connectionpool.py:922 DEBUG):
-    # either slot may be an origin-form target — connectionpool passes the
-    # origin-form request target, and a relative Location header has no
-    # scheme. Origin-form slots collapse; absolute slots are the generic
-    # pass's job.
+    # 重定向 poolmanager.py:500 INFO / connectionpool.py:922 DEBUG:
+    # 任意一个槽都可能是源格式目标 —
+    # — 连接池通过源格式请求目标，
+    # 而相对位置头没有方案。 源格式槽
+    # 崩溃。 绝对槽是通用通关的工作。
     redirect_origin = logging.LogRecord("urllib3.connectionpool", logging.DEBUG, __file__, 1, "Redirecting %s -> %s", ("/private/BearerSecret?token=QuerySecret", "/other/BearerSecret?sig=OtherSecret"), None)
     assert filt.filter(redirect_origin) is True
     assert redirect_origin.getMessage() == "Redirecting /<redacted> -> /<redacted>"
@@ -348,8 +348,8 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     assert filt.filter(redirect_mixed) is True
     assert redirect_mixed.getMessage() == "Redirecting /<redacted> -> https://mirror.example/<redacted>"
 
-    # A raw Location field from a misbehaving server can contain interior
-    # whitespace. It must not disable the source-target redaction.
+    # 服务器上一个原始位置字段可以包含内
+    # 部白空间。 它不能禁用源目标编辑。
     redirect_spaced_location = logging.LogRecord(
         "urllib3.connectionpool",
         logging.DEBUG,
@@ -362,8 +362,8 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     assert filt.filter(redirect_spaced_location) is True
     assert redirect_spaced_location.getMessage() == "Redirecting /<redacted> -> /<redacted>"
 
-    # Lowercase custom methods ride the same request-line shape (methods are
-    # case-sensitive tokens; callers may pass any case).
+    # 小写自定义方法会骑同一种请求行形状(方法是大
+    # 小写敏感的符号。呼叫者可以通过任何大小写).
     lowercase = logging.LogRecord(
         "urllib3.connectionpool",
         logging.DEBUG,
@@ -376,8 +376,8 @@ def test_url_redaction_filter_covers_urllib3_retry_lines() -> None:
     assert filt.filter(lowercase) is True
     assert lowercase.getMessage() == 'https://cdn.example:443 "patch /<redacted> HTTP/1.1" 200 None'
 
-    # Adjacent non-URL lines must pass through untouched: the shapes are
-    # anchored to the exact urllib3 formats, not to the word "Retry".
+    # 相邻的非- URL 行必须经过未受污染:形状被固定在
+    # 精确的urlib3格式上，而不是"Retrich".
     plain_retry = _record("some.other.lib", "Retry: attempt scheduled soon", ())
     assert filt.filter(plain_retry) is True
     assert plain_retry.getMessage() == "Retry: attempt scheduled soon"
@@ -409,8 +409,8 @@ def test_url_redaction_filter_covers_urllib3_retry_lines_through_real_emit() -> 
         root.setLevel(logging.DEBUG)
         configure_logging(SimpleNamespace(log_level="debug", logging=SimpleNamespace(enhance=SimpleNamespace(enabled=False, format="text"))))
 
-        # retry.py:545 via the library's own code path (no-args increment
-        # takes the generic-response branch and logs without raising).
+        # retry.py:545 通过库自有的代码路径
+        # (无弧增量取出通用响应分支和日志而无需加高).
         Retry(total=2).increment(method="GET", url="/private/BearerSecret?token=QuerySecret")
 
         logging.getLogger("urllib3.connectionpool").debug("Retry: %s", "/private/BearerSecret?token=QuerySecret")
@@ -430,8 +430,8 @@ def test_url_redaction_filter_covers_urllib3_retry_lines_through_real_emit() -> 
         assert "BearerSecret" not in out
         assert "QuerySecret" not in out
         assert "OtherSecret" not in out
-        # Redacted, not suppressed: every line still renders with its shape
-        # and the parts that carry no URL (retry state, error text, hosts).
+        # 已编辑，没有被压制:每行仍然会用它的形状和包含有"
+        # URL "(重试状态，错误文本，主机)的部分来制作。
         assert "Incremented Retry for (url='/<redacted>')" in out
         assert "Retry: /<redacted>" in out
         assert "after connection broken by" in out and "Read timed out" in out and "': /<redacted>" in out
@@ -458,8 +458,8 @@ def test_configure_logging_installs_url_redaction_on_httpx_logger_and_root_handl
         assert sum(isinstance(f, UrlRedactionFilter) for f in httpx_logger.filters) == 1
         assert all(_has_url_redaction_filter(h) for h in root.handlers)
 
-        # Handlers added later are covered by the configure_logging loop, not
-        # by the one-shot installer.
+        # 后加的手提箱由 configure_logging
+        # 回路所覆盖，而不是由一发装机所覆盖。
         late = logging.StreamHandler(io.StringIO())
         root.handlers.append(late)
         configure_logging(SimpleNamespace(log_level="info", logging=SimpleNamespace(enhance=SimpleNamespace(enabled=False, format="text"))))
@@ -486,9 +486,9 @@ def test_url_redaction_filter_long_input_stays_linear_time() -> None:
 
     filt = UrlRedactionFilter()
 
-    # Ordinary HTTPX URL whose path is a 256K letter run. httpx.URL rejects
-    # URLs this long, so the record is built directly with the URL as a
-    # plain string arg — the rendered message shape is identical.
+    # 普通 HTTPX URL,其路径为256K个字母运行。
+    # httpx.URL 拒绝如此长的URL,因此记录直接用 URL
+    # 来建立为平通字符串的词格——已成正本的消息形状是相同的。
     record = logging.LogRecord(
         "httpx",
         logging.INFO,
@@ -503,11 +503,11 @@ def test_url_redaction_filter_long_input_stays_linear_time() -> None:
     elapsed_url = time.perf_counter() - started
     assert elapsed_url < 5.0, f"URL-bearing record took {elapsed_url:.2f}s"
     formatted = record.getMessage()
-    assert "cdn.weixin.qq.com/<redacted>" in formatted  # still redacted, and
-    assert "A" * 64 not in formatted  # the long path itself did not survive
+    assert "cdn.weixin.qq.com/<redacted>" in formatted  # 仍然被修改，和
+    assert "A" * 64 not in formatted  # 长道本身没有活下来
 
-    # A URL-free 64K letter error body through the real wiring: the filter
-    # runs in the root handler, and the message must pass through verbatim.
+    # A URL - 通过真接线解开64K字母错误正
+    # 文:过滤器在根接管器中运行，消息必须逐字通过。
     root = logging.getLogger()
     old_handlers = root.handlers[:]
     old_level = root.level
@@ -553,7 +553,7 @@ def test_url_redaction_filter_nested_scheme_in_path_keeps_both_passes() -> None:
     assert "BearerSecret" not in formatted
     assert "token=" not in formatted
     assert "gateway.example/<redacted>" in formatted
-    # The nested request line kept its quoted target redacted too.
+    # 巢求行也保留了被引用的目标被修改。
     assert 'https://evil.example "GET /<redacted> HTTP/1.1"' in formatted
 
 
@@ -573,9 +573,9 @@ def test_url_redaction_filter_scheme_start_skips_non_letter_run_head() -> None:
 
     digits_only = logging.LogRecord("httpx", logging.INFO, __file__, 1, "fetch %s", ("123://host.example/private/x?token=QuerySecret",), None)
     assert filt.filter(digits_only) is True
-    # "123" is not a scheme head, so no scheme starts at this "://" — the
-    # text is left as-is by the scheme passes (no URL rewrite, no signal
-    # loss; the record itself is not a valid URL shape).
+    # "123"不是计划头，所以没有计划开始这个":
+    # // "——文字被计划通过(号: URL 重新写出，
+    # 没有信号丢失。记录本身不是有效的 URL 形状。
     assert digits_only.getMessage() == "fetch 123://host.example/private/x?token=QuerySecret"
 
 
@@ -592,10 +592,10 @@ def test_url_redaction_filter_embedded_quotes_stay_inside_rest() -> None:
 
     filt = UrlRedactionFilter()
 
-    # The review repro, through the real httpx record shape: httpx.URL keeps
-    # an apostrophe raw, so the embedded quote is present verbatim in the
-    # rendered message. rest must consume it — the credential-bearing suffix
-    # does not survive. (The httpx format quotes "version status reason"
+    # 复读，通过真实的 httpx 记录形状: httpx.URL
+    # 保留了 aposrope 原始，所以嵌入式引文在已发
+    # 送的信件中是逐字记录。 休息必须消耗它—— 证书后缀是不
+    # 存在的。 ( httpx 格式引用“ 版本状态理由 ” )
     # together.)
     embedded = _httpx_record("https://host.example/path'quoted'?token=QuerySecret")
     assert filt.filter(embedded) is True
@@ -603,9 +603,9 @@ def test_url_redaction_filter_embedded_quotes_stay_inside_rest() -> None:
     assert "quoted" not in embedded.getMessage()
     assert "token=" not in embedded.getMessage()
 
-    # A raw embedded DOUBLE quote (httpx.URL would percent-encode %22, so
-    # this rides a plain string arg — MCP/extension riders may log
-    # pre-rendered URLs).
+    # 原始嵌入式 DOUBLE 引号 httpx.URL
+    # 将%-encode%22,因此这个乘以平正字符串的
+    # 正格 MCP /扩展的骑手可能登录预先发送的URL.
     embedded_double = logging.LogRecord(
         "httpx",
         logging.INFO,
@@ -619,7 +619,7 @@ def test_url_redaction_filter_embedded_quotes_stay_inside_rest() -> None:
     assert embedded_double.getMessage() == 'HTTP Request: GET https://host.example/<redacted> "HTTP/1.1 200 OK"'
     assert "token=" not in embedded_double.getMessage()
 
-    # Boundary quotes still close rest: prose quoting keeps its punctuation.
+    # 边界引用仍然很贴切地休息:道人引用时保持了它的发音。
     prose_double = logging.LogRecord("some.lib", logging.INFO, __file__, 1, "see %s in the docs", ('"https://host.example/private/x?tok=1"',), None)
     assert filt.filter(prose_double) is True
     assert prose_double.getMessage() == 'see "https://host.example/<redacted>" in the docs'
@@ -627,9 +627,9 @@ def test_url_redaction_filter_embedded_quotes_stay_inside_rest() -> None:
     assert filt.filter(prose_single) is True
     assert prose_single.getMessage() == "see 'https://host.example/<redacted>' please"
 
-    # The increment line's url capture applies the same rule with its fixed
-    # ``')`` closer: an embedded quote inside the target no longer truncates
-    # the capture, so the whole origin-form target collapses.
+    # 递增行的url捕获用它固定 ``')`` 更
+    # 接近的应用同样的规则:目标内部的嵌入引出不再
+    # 会切换捕获，因此整个起源-形式的目标会倒塌。
     increment = logging.LogRecord(
         "urllib3.util.retry",
         logging.DEBUG,
@@ -664,7 +664,7 @@ def test_url_redaction_filter_leaves_arrow_paths_in_other_logs_alone() -> None:
     )
     record = logging.LogRecord("deerflow.sandbox.local.local_sandbox_provider", logging.ERROR, "provider.py", 1, "%s", (sandbox_error,), None)
     assert filt.filter(record) is True
-    assert record.getMessage() == sandbox_error  # byte-for-byte passthrough
+    assert record.getMessage() == sandbox_error  # 字节换字节通过
     assert "/mnt/knowledge" in record.getMessage()
     assert "<redacted>" not in record.getMessage()
 
@@ -681,7 +681,7 @@ def test_url_redaction_filter_redirecting_survives_spacey_location() -> None:
 
     filt = UrlRedactionFilter()
 
-    # The reviewer's repro: both credentials must go, shape kept.
+    # 审者回:两凭据都去，形状保存。
     spacey = logging.LogRecord(
         "urllib3.connectionpool",
         logging.DEBUG,
@@ -695,9 +695,9 @@ def test_url_redaction_filter_redirecting_survives_spacey_location() -> None:
     assert spacey.getMessage() == "Redirecting /<redacted> -> /<redacted>"
     assert "BearerSecret" not in spacey.getMessage()
 
-    # The FIRST slot gets the same grammar treatment: the recursive urlopen
-    # frame passes the previous raw Location as its url, so t1 can carry
-    # interior spaces too.
+    # 槽 FIRST 得到相同的语法处理:递归
+    # urlopen框架通过上一个原始位置作
+    # 为其url,因此t1也可以携带内部空间。
     spacey_t1 = logging.LogRecord(
         "urllib3.connectionpool",
         logging.DEBUG,
@@ -711,11 +711,11 @@ def test_url_redaction_filter_redirecting_survives_spacey_location() -> None:
     assert spacey_t1.getMessage() == "Redirecting /<redacted> -> /<redacted>"
     assert "QuerySecret" not in spacey_t1.getMessage()
 
-    # An absolute Location with an interior space must NOT be handed to the
-    # generic absolute-URL pass: that pass stops its ``rest`` at whitespace,
-    # so the signed tail after the first space used to survive (round 16).
-    # The slot collapses whole instead, like any other non-whole-coverable
-    # slot shape.
+    # 带有内地空间的绝对位置必须 NOT 交给通用的绝对-
+    # URL 通关:该通关会停止在白空空间 ``rest``,所以
+    # 第一个用于生存的空间(16回合)后被签名的尾巴会被接通。
+    # 槽倒塌了，就像其他任何不
+    # 可完全覆盖的槽形状一样。
     spacey_absolute = logging.LogRecord(
         "urllib3.connectionpool",
         logging.DEBUG,
@@ -731,8 +731,8 @@ def test_url_redaction_filter_redirecting_survives_spacey_location() -> None:
     assert "OtherSecret" not in spacey_absolute.getMessage()
     assert "QuerySecret" not in spacey_absolute.getMessage()
 
-    # Same in the first slot, where the recursive urlopen frame carries the
-    # previous raw Location.
+    # 第一个槽相同，其中递归urlopen
+    # 框架搭载了上一个原始位置。
     spacey_absolute_t1 = logging.LogRecord(
         "urllib3.connectionpool",
         logging.DEBUG,
@@ -746,8 +746,8 @@ def test_url_redaction_filter_redirecting_survives_spacey_location() -> None:
     assert spacey_absolute_t1.getMessage() == "Redirecting /<redacted> -> /<redacted>"
     assert "OtherSecret" not in spacey_absolute_t1.getMessage()
 
-    # The sandbox arrow false positive stays excluded: the prefix anchor,
-    # not a strict tail, is what keeps non-Redirecting messages untouched.
+    # 箭头沙箱正数 false 被排除:前缀锚地，
+    # 不是一尾一尾，是使非重定向消息不受影响的原因。
     sandbox = logging.LogRecord("deerflow.sandbox.local.local_sandbox_provider", logging.ERROR, "p.py", 1, "sandbox.mounts entry /srv/knowledge -> /mnt/knowledge ignored: missing", (), None)
     assert filt.filter(sandbox) is True
     assert sandbox.getMessage() == "sandbox.mounts entry /srv/knowledge -> /mnt/knowledge ignored: missing"
@@ -811,7 +811,7 @@ def test_url_redaction_filter_collapses_credentials_in_a_header_parse_dump() -> 
     url = "https://cdn.example.com:443/tenant-42/reports/q1?sig=UrlSecret"
     secrets = ("SignedPathSecret", "CookieSecret", "TokenSecret", "UrlSecret", "session=", "Bearer ")
     blocks = (
-        # Location first: the signed origin-form target leads the payload.
+        # 地点第一: 签名的原产地-形式目标领导请求数据。
         b"bad line\r\nLocation: /tenant-42/reports/q1?sig=SignedPathSecret\r\nSet-Cookie: session=CookieSecret; Path=/\r\nWWW-Authenticate: Bearer TokenSecret\r\nContent-Type: application/json\r\n\r\n",
         # Set-Cookie first: the credentials trail it.
         b"bad line\r\nSet-Cookie: session=CookieSecret; Path=/\r\nWWW-Authenticate: Bearer TokenSecret\r\nLocation: /tenant-42/reports/q1?sig=SignedPathSecret\r\nContent-Type: application/json\r\n\r\n",
@@ -821,7 +821,7 @@ def test_url_redaction_filter_collapses_credentials_in_a_header_parse_dump() -> 
         formatted = _emit_real_header_parse_warning(url, raw)
         for secret in secrets:
             assert secret not in formatted, secret
-        # Field names, the non-sensitive field and the defect itself stay.
+        # 字段名称，非敏感字段和缺陷本身都留下。
         assert "Set-Cookie: <redacted>" in formatted
         assert "WWW-Authenticate: <redacted>" in formatted
         assert "Location: <redacted>" in formatted
@@ -847,12 +847,12 @@ def test_url_redaction_filter_collapses_credentials_behind_escaped_bare_cr_separ
     raw = b"bad line\rSet-Cookie: session=BareCRSecret\rLocation: /p?sig=LocationSecret\r\r"
 
     formatted = _emit_real_header_parse_warning(url, raw)
-    # ``logging.enhance.format=json`` is the Gateway's setting, and its formatter
-    # renders the exception itself rather than the filter's redacted exc_text.
+    # ``logging.enhance.format=json`` 是
+    # 网关的设置，它的前题使例外本身而不是过滤器被修改 exc_text.
     for out in (formatted, _emit_real_header_parse_warning(url, raw, json_format=True)):
         for secret in ("BareCRSecret", "LocationSecret", "session=", "UrlSecret"):
             assert secret not in out, secret
-    # The names survive for operator legibility, and so does the malformed line.
+    # 名字可以识别， 也能够识别错误的行号。
     assert "Set-Cookie: <redacted>" in formatted
     assert "Location: <redacted>" in formatted
     assert "bad line" in formatted
@@ -878,7 +878,7 @@ def test_url_redaction_filter_collapses_folded_continuations_and_proxy_auth_info
         assert secret not in formatted, secret
     assert "Set-Cookie: <redacted>" in formatted
     assert "Proxy-Authentication-Info: <redacted>" in formatted
-    # The continuation is part of the collapsed field, so it goes too.
+    # 续作是倒塌地的一部分，所以也去。
     assert "Set-Cookie: <redacted>\\r\\n<redacted>" in formatted
     assert "Content-Type: application/json" in formatted
     assert "charset=utf-8" in formatted
@@ -900,8 +900,8 @@ def test_url_redaction_filter_collapses_a_credential_folded_under_an_unlisted_fi
     formatted = _emit_real_header_parse_warning(url, raw)
     for secret in ("FoldSecret", "CookieSecret", "Bearer", "UrlSecret"):
         assert secret not in formatted, secret
-    # The fold marker and the name stay for operator legibility, and the
-    # non-sensitive field the credential folded under keeps its own value.
+    # 折叠标记和名称会保留操作员的可识别性，
+    # 而证书折叠后的非敏感字段会保留自己的值。
     assert " Authorization: <redacted>" in formatted
     assert "X-Trace: keep" in formatted
     assert "Set-Cookie: <redacted>" in formatted
@@ -923,9 +923,9 @@ def test_url_redaction_filter_collapses_an_escaped_htab_continuation() -> None:
     for secret in ("AlphaSecret", "BetaSecret", "session=", "UrlSecret"):
         assert secret not in formatted, secret
     assert "Set-Cookie: <redacted>\\r\\n<redacted>" in formatted
-    # The asymmetry holds under the escaped spelling: a continuation that names
-    # no credential field stays, so this pass cannot be replaced by "fold
-    # everything whitespace-led".
+    # 所逃出拼写下的不对称性:是名字无证
+    # 书字段所保留的延续，因此这个通取不
+    # 能被"将所有白相间所取来"所取代。
     assert "Content-Type: application/json" in formatted
     assert "\\tcharset=utf-8" in formatted
 
@@ -964,7 +964,7 @@ def test_url_redaction_filter_collapses_dump_credentials_in_json_logging_too() -
     for secret in ("SignedPathSecret", "CookieSecret", "UrlSecret", "session="):
         assert secret not in formatted, secret
     assert "Set-Cookie: <redacted>" in formatted
-    assert "unparsed data:" in formatted  # the shape stays diagnosable
+    assert "unparsed data:" in formatted  # 形状仍然可诊断
 
 
 def test_url_redaction_filter_collapses_credentials_carried_by_the_traceback() -> None:
@@ -1025,32 +1025,32 @@ def test_url_redaction_filter_anchors_every_repr_form_of_the_payload() -> None:
     from deerflow.logging_config import UrlRedactionFilter
 
     cases = [
-        # First field glued to the repr's opening quote.
+        # 初地胶入回历开口引出。
         (
             """Failed to parse headers (url=https://h/p): [D], unparsed data: 'Set-Cookie: session=CookieSecret\\r\\nContent-Type: text/plain\\r\\n'""",
             "Set-Cookie: <redacted>",
             "Content-Type: text/plain",
         ),
-        # The payload holds an apostrophe, so repr switches to double quotes.
+        # 请求数据持有aposrophe,因此再生开关为双引出。
         (
             '''Failed to parse headers (url=https://h/p): [D], unparsed data: "Set-Cookie: it's-CookieSecret\\r\\n"''',
             "Set-Cookie: <redacted>",
             None,
         ),
-        # Bytes payload.
+        # 字节请求数据。
         (
             """Failed to parse headers (url=https://h/p): [D], unparsed data: b'Set-Cookie: session=CookieSecret\\r\\n'""",
             "Set-Cookie: <redacted>",
             None,
         ),
-        # A later field carries an absolute URL: its secret is the credential
-        # field's own, and the field collapses before the URL pass could need it.
+        # 后场携带绝对 URL:其秘密是证书场自己
+        # 的，在 URL 传出之前，场倒塌可能需要。
         (
             """Failed to parse headers (url=https://h/p): [D], unparsed data: 'bad\\r\\nLocation: https://cdn.example/tenant-42/x?sig=SignedPathSecret\\r\\n'""",
             "Location: <redacted>",
             None,
         ),
-        # Single-character escape break instead of the CRLF pair.
+        # 单字符出逃断取而代之 CRLF 对。
         (
             """Failed to parse headers (url=https://h/p): [D], unparsed data: 'bad\\nWWW-Authenticate: Bearer TokenSecret\\n'""",
             "WWW-Authenticate: <redacted>",
@@ -1113,33 +1113,33 @@ def test_url_redaction_filter_redirecting_covers_all_relative_ref_forms() -> Non
     filt = UrlRedactionFilter()
 
     cases = [
-        # (t1, t2, expected t2 rendering after the generic pass runs)
-        ("/private/BearerSecret?token=QuerySecret", "download?sign=LeakedSig", "Redirecting /<redacted> -> /<redacted>"),  # round-15 repro
+        # (t1,t2,在通关后预期的t2渲染).
+        ("/private/BearerSecret?token=QuerySecret", "download?sign=LeakedSig", "Redirecting /<redacted> -> /<redacted>"),  # 回合15重排
         ("/private/BearerSecret?token=QuerySecret", "?sign=LeakedSig", "Redirecting /<redacted> -> /<redacted>"),  # query-only
         ("/private/x", "#frag", "Redirecting /<redacted> -> /<redacted>"),  # fragment-only
-        ("/private/x", "data:application/json;base64,SECRET", "Redirecting /<redacted> -> /<redacted>"),  # non-hierarchical scheme
+        ("/private/x", "data:application/json;base64,SECRET", "Redirecting /<redacted> -> /<redacted>"),  # 非等级计划
         ("/private/x", "//cdn.example/private/x?sig=OtherSecret", "Redirecting /<redacted> -> /<redacted>"),  # network-path
-        ("/private/x", "//user:tok@cdn.example/private/x?sig=OtherSecret", "Redirecting /<redacted> -> /<redacted>"),  # network-path + userinfo
-        # Absolute URLs are still kept whole for the generic absolute-URL pass.
+        ("/private/x", "//user:tok@cdn.example/private/x?sig=OtherSecret", "Redirecting /<redacted> -> /<redacted>"),  # 网络-路径+用户info 绝对URL 仍然
+        # 保存完整，用于通用的绝对- URL 通关。
         ("/private/BearerSecret?token=QuerySecret", "https://mirror.example/other?sig=OtherSecret", "Redirecting /<redacted> -> https://mirror.example/<redacted>"),
-        # ... but only when the generic pass consumes the slot WHOLE. Its
-        # ``host``/``rest`` groups stop at whitespace, so a space-carrying
-        # absolute slot leaks its signed tail if it is handed over (round 16).
+        # ...但只有在通用通关消耗了槽 WHOLE 后，其
+        # ``host`` / ``rest`` 组会停在白空上，所以一个空
+        # 间所携带的绝对槽会泄露出其被交出(16轮)后被签名的尾巴。
         ("/private/BearerSecret?token=QuerySecret", "https://mirror.example/other page?sig=OtherSecret", "Redirecting /<redacted> -> /<redacted>"),
         ("https://mirror.example/other page?sig=OtherSecret", "/private/x", "Redirecting /<redacted> -> /<redacted>"),
-        ("/private/x", "https://mirror.example/a\tb?sig=OtherSecret", "Redirecting /<redacted> -> /<redacted>"),  # any whitespace, not just a space
-        ("/private/x", "https://mirror.example/a%20b?sig=Ok", "Redirecting /<redacted> -> https://mirror.example/<redacted>"),  # percent-encoded space stays absolute
-        # The pass also stops early INSIDE a whitespace-free absolute slot, so
-        # the "is it absolute" test alone was still not sufficient (review of
-        # #5687): a quote that reads as a closing mark ends ``rest`` there,
-        # and an empty host before the first ``/?#`` matches nowhere at all.
+        ("/private/x", "https://mirror.example/a\tb?sig=OtherSecret", "Redirecting /<redacted> -> /<redacted>"),  # 任何空白， 不只是一个空白
+        ("/private/x", "https://mirror.example/a%20b?sig=Ok", "Redirecting /<redacted> -> https://mirror.example/<redacted>"),  # 百分位编码空间保持绝对传出时间也提前地
+        # INSIDE 年)停止了无白空绝对槽，所以"是绝
+        # 对"测试本身仍然不够(评论#5687):引
+        # 文读作此处的收尾 ``rest``,而第一个
+        # ``/?#`` 之前的空主机完全没有匹配。
         ("/private/x", "https://mirror.example/a')b?sig=LeakedSigQuote", "Redirecting /<redacted> -> /<redacted>"),
         ("https://mirror.example/a')b?sig=LeakedSigQuote", "/private/x", "Redirecting /<redacted> -> /<redacted>"),
         ("/private/x", "https:///path?sig=LeakedSigEmptyHost", "Redirecting /<redacted> -> /<redacted>"),
         ("https:///path?sig=LeakedSigEmptyHost", "/private/x", "Redirecting /<redacted> -> /<redacted>"),
         ("/private/x", 'https://mirror.example/a")b?sig=LeakedSigDQuote', "Redirecting /<redacted> -> /<redacted>"),
-        # A quote embedded mid-path is NOT a closing mark, so that slot is
-        # still consumed whole and keeps its host for debuggability.
+        # 一个嵌入式中路的引号是 NOT 一个收尾标记，
+        # 这样槽仍然被整个消耗并保持其主机的可调试性。
         ("/private/x", "https://mirror.example/a'b?sig=Ok", "Redirecting /<redacted> -> https://mirror.example/<redacted>"),
     ]
     for t1, t2, expected in cases:
@@ -1172,16 +1172,16 @@ def test_url_redaction_filter_collapses_space_carrying_targets_in_every_retry_sh
 
     signed = "/private/a b?sig=LeakedSig"
 
-    # connectionpool.py:954 — bare target after the "Retry: " literal.
+    # connectionpool.py:954 — "重回:"字后赤出目标。
     assert _formatted("Retry: %s", (signed,)) == "Retry: /<redacted>"
 
-    # connectionpool.py:869 — WARNING, so it clears the Gateway's INFO root.
+    # connectionpool.py:869 — WARNING,故能清出网关根 INFO.
     retries_repr = "Retry(total=0, connect=None, read=None, redirect=None, status=None)"
     error_repr = "ProtocolError('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"
     retrying = _formatted("Retrying (%r) after connection broken by '%r': %s", (retries_repr, error_repr, signed))
     assert retrying == f"Retrying ({retries_repr!r}) after connection broken by '{error_repr!r}': /<redacted>"
 
-    # connectionpool.py:545 — the quoted per-request line.
+    # connectionpool.py:545 — 引用的按要求行。
     request_line = _formatted('%s://%s:%s "%s %s %s" %s %s', ("https", "cdn.example", 443, "GET", signed, "HTTP/1.1", 200, None))
     assert request_line == 'https://cdn.example:443 "GET /<redacted> HTTP/1.1" 200 None'
 
@@ -1189,9 +1189,9 @@ def test_url_redaction_filter_collapses_space_carrying_targets_in_every_retry_sh
         assert "LeakedSig" not in formatted
         assert "sig=" not in formatted
 
-    # The looser tails trade reach for one class of prose: a line that opens
-    # with urllib3's own ``Retry: `` literal AND a slash-initial tail collapses
-    # whole even when it is not a request target. Prose after ``Retry: `` that
-    # does not start with ``/`` keeps passing through untouched, which
-    # test_url_redaction_filter_covers_urllib3_retry_lines already pins.
+    # 松散的尾巴贸易达到一种道具:一条用urlib3自己的 ``Retry: ``
+    # 立方 AND 打开的线条，纵使不是请求目标，斜-起步的尾巴会整体倒塌。
+    # propse after ``Retry: ``,没有从 ``/`` 开始
+    # 的后期一直未受波及地穿行，而
+    # test_url_redaction_filter_covers_urllib3_retry_lines 已经被钉入地。
     assert _formatted("Retry: /tmp/build.sock went away", ()) == "Retry: /<redacted>"

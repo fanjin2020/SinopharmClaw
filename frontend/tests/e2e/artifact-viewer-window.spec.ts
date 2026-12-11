@@ -3,11 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockLangGraphAPI } from "./utils/mock-api";
 
 /**
- * Thread endpoints the workspace shell polls that `mockLangGraphAPI` does not
- * cover. Left unmocked they reach a real Gateway when one happens to be
- * running locally, and its 401 bounces the page to /login before the artifact
- * panel ever opens. Answer with the same 5xx a missing backend produces, which
- * these panels already tolerate.
+ * 会话最终点到工作空间的空壳投票
+ * `mockLangGraphAPI` 不被遮住，他们被蒙住网关
+ * 当一个恰好在本地运行时，它的401反弹页面
+ * /login 在工艺版面板打开之前。 用同样的
+ * 5xx 来回答缺失的后端， 这些版面板已经容忍了。
  */
 async function stubUnmockedThreadEndpoints(page: Page, threadId: string) {
   for (const suffix of ["token-usage", "mcp-tasks**"]) {
@@ -65,8 +65,8 @@ test.describe("Artifact viewer window", () => {
       ],
     });
     await stubUnmockedThreadEndpoints(page, MARKDOWN_THREAD_ID);
-    // Registered on the context, not the page: the detached viewer window
-    // fetches the same artifact and page routes do not reach it.
+    // 上下文注册，不是页:已脱去的取景窗
+    // 口取出同一件产物而页面路径无法到达。
     await page
       .context()
       .route(
@@ -106,7 +106,7 @@ test.describe("Artifact viewer window", () => {
       viewer.getByRole("heading", { name: "Quarterly Report" }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(viewer.getByText("测试内容 1")).toBeVisible();
-    // The raw markdown source must not be what the window shows.
+    // 原始的标记下源不能是窗口显示的。
     await expect(viewer.getByText("# Quarterly Report")).toHaveCount(0);
     await expect(viewer).toHaveTitle(/presented-report\.md/);
 
@@ -179,9 +179,9 @@ test.describe("Artifact viewer window", () => {
       ],
     });
     await stubUnmockedThreadEndpoints(page, EXPIRED_THREAD_ID);
-    // The session is valid for the panel and lapsed for the detached window,
-    // keyed off the requesting frame so the panel's own refetches cannot race
-    // for the 401.
+    // 面板的会话对面板有效，并被脱开的
+    // 窗口失效，按下请求框键，这样面板
+    // 自己的回放无法为401进行比赛。
     await page
       .context()
       .route(
@@ -200,10 +200,10 @@ test.describe("Artifact viewer window", () => {
               }),
       );
 
-    // Record the popup's navigation *requests*, not its committed URLs. This
-    // harness runs with DEER_FLOW_AUTH_DISABLED, so `(auth)/layout` treats the
-    // window as signed in and answers /login with a server redirect that never
-    // commits — the request is the only place the redirect target is visible.
+    // 记录弹出弹出式的导航 * 请求 *, 而不是它承诺的 URL。 这个被
+    // 带带与 DEER_FLOW_AUTH_DISABLED 运行， 因此
+    // `(auth)/layout` 将窗口当作一个签名的和答案 /login,
+    // 服务器的重定向从未执行过 —— 请求是重定向目标唯一可见的地方。
     const navigated: string[] = [];
     page.context().on("page", (opened) => {
       opened.on("request", (request) => {
@@ -228,9 +228,9 @@ test.describe("Artifact viewer window", () => {
       .click();
     const viewer = await viewerPromise;
 
-    // `about:blank` can appear here and `new URL` throws on an empty string,
-    // so parse defensively — otherwise the poll predicate errors out instead
-    // of retrying.
+    // `about:blank` 可以出现在这里，
+    // `new URL` 扔入一空弦上，所以从防御角度来
+    // 解释——否则民意测验的上游错误出局，而不是重试。
     const findLogin = () =>
       navigated.find((url) => {
         try {
@@ -245,8 +245,8 @@ test.describe("Artifact viewer window", () => {
     const loginUrl = new URL(findLogin()!);
     const next = loginUrl.searchParams.get("next");
     expect(next).not.toBe(null);
-    // The whole viewer address travels through login — query string included —
-    // so the user comes back to this artifact, not the default workspace.
+    // 整个取景器地址通过登录——包括查询字符串——进行旅
+    // 行，所以用户回到了这个产物，而不是默认的工作空间。
     const returned = new URL(next!, loginUrl.origin);
     expect(returned.pathname).toBe(ARTIFACT_VIEWER_PATH);
     expect(returned.searchParams.get("path")).toBe(MARKDOWN_ARTIFACT_PATH);

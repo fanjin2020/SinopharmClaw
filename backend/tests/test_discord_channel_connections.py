@@ -98,14 +98,14 @@ async def test_discord_connect_command_binds_gateway_identity(repo):
 
 
 # ---------------------------------------------------------------------------
-# Connection repository calls stay on the Gateway loop
+# 连接寄存器调用在网关环上
 # ---------------------------------------------------------------------------
 #
-# discord.py runs ``_on_message`` on a private loop in the client thread, while
-# the repository's SQLAlchemy engine and pool belong to the Gateway loop.
-# Awaiting the repository from the Discord loop fails with asyncpg ("attached to
-# a different loop") and binds the pool's wait queue to the wrong loop under
-# aiosqlite contention, so every repository call must run on ``_main_loop``.
+# discord.py 运行 ``_on_message`` 客户端的
+# 私密环路会话，而存储器的 SQLAlchemy 引擎和池属于网关循环。
+# 从 Discord 循环等待寄存器失败使用 ayncpg ("附在了不
+# 同的循环"), 并将池的等待队列绑入了 aiosqlite 争吵下的
+# 错误循环， 所以每个寄存器调用必须运行 ``_main_loop``.
 
 
 class _LoopRecordingRepo:
@@ -236,7 +236,7 @@ async def test_discord_connect_code_binds_on_gateway_loop_and_replies_on_discord
     assert [name for name, _loop in recording.calls] == ["consume_oauth_state", "upsert_connection"]
     assert all(loop is main_loop for _name, loop in recording.calls)
     assert reply_loops == [discord_loop]
-    # A consumed bind code is a control-plane command, never an agent turn.
+    # 被消耗的绑定代码是控制平面指令，从不转智能体。
     assert bus.inbound_queue.qsize() == 0
 
 
@@ -253,17 +253,17 @@ async def test_discord_stop_cancels_pending_identity_lookup_and_releases_intake(
     discord_loop, thread = _start_discord_loop()
     try:
         channel = _discord_channel_on_loops(bus, _BlockingRepo(), discord_loop)
-        # _on_message waits on the hand-off, so it stays pending with the lookup.
+        # _on_message等取出后再取出，于是留待取取取。
         on_message = asyncio.run_coroutine_threadsafe(channel._on_message(_discord_message("hello")), discord_loop)
         await asyncio.wait_for(lookup_started.wait(), timeout=5)
 
         await channel._close_and_drain_threadsafe_futures()
-        # The drain settles the hand-off, so the Discord-side handler finishes too.
+        # 排水管能解决接接问题，因此Discord-side处理器也完成。
         await asyncio.wait_for(asyncio.wrap_future(on_message), timeout=5)
     finally:
         _stop_discord_loop(discord_loop, thread)
 
-    # The cancelled lookup must hand the intake slot back to the shared bus.
+    # 取消的查询必须将接收槽交回共享总线。
     await bus.publish_inbound(InboundMessage(channel_name="slack", chat_id="C1", user_id="U1", text="capacity was released"))
     assert bus.inbound_queue.qsize() == 1
 
@@ -279,12 +279,12 @@ async def test_discord_unscheduled_bind_is_handled_but_leaves_code_unconsumed(re
     )
     bus = MessageBus()
     channel = DiscordChannel(bus=bus, config={"bot_token": "token", "connection_repo": repo})
-    channel._main_loop = None  # Gateway loop already gone
+    channel._main_loop = None  # 网关循环已经消失
 
     handled = await channel._bind_connection_from_connect_code(_discord_message(f"/connect {state}"), state)
 
-    # The message is swallowed rather than published as a chat turn, but the
-    # one-time code was never consumed, so a retry after restart still binds.
+    # 消息被吞噬而不是作为聊天转折而发布，但一次性
+    # 代码从未被消耗，因此重启后的重试仍然会绑定。
     assert handled is True
     assert bus.inbound_queue.qsize() == 0
     assert await repo.consume_oauth_state(provider="discord", state=state) is not None
@@ -297,7 +297,7 @@ class _FailingIdentityRepo:
 
 def _channel_with_real_typing(bus: MessageBus, repo, discord_loop: asyncio.AbstractEventLoop, reactions: list[int]) -> DiscordChannel:
     channel = _discord_channel_on_loops(bus, repo, discord_loop)
-    del channel._start_typing  # exercise the real typing loop
+    del channel._start_typing  # 练习真正的打字循环
 
     async def _record_reaction(message) -> None:
         reactions.append(message.id)
@@ -319,8 +319,8 @@ def _typing_message(text: str = "hello", *, author_id: int = 987):
 
 @pytest.mark.anyio
 async def test_discord_failed_identity_lookup_stops_typing_and_skips_ack():
-    # A raising lookup drops the message, so nothing may keep reporting that
-    # the bot is working on it: no typing loop left behind, no ack reaction.
+    # 起起起的仰视会掉下消息，因此没有什么可以继续报告
+    # 机器人正在工作:没有留下打字回路，没有ock反应。
     reactions: list[int] = []
     bus = MessageBus(inbound_queue_maxsize=1)
     discord_loop, thread = _start_discord_loop()
@@ -348,7 +348,7 @@ async def test_discord_failed_identity_lookup_keeps_another_messages_typing():
         channel = _channel_with_real_typing(bus, _FailingIdentityRepo(), discord_loop, reactions)
 
         async def _register_in_flight_typing() -> asyncio.Task:
-            # An earlier message to the same target already shows typing.
+            # 早先给同一目标的消息已经显示输入。
             await channel._start_typing(_typing_message().channel, "456")
             return channel._typing_tasks["456"]
 
@@ -365,10 +365,10 @@ async def test_discord_failed_identity_lookup_keeps_another_messages_typing():
 @pytest.mark.anyio
 @pytest.mark.parametrize("follower_settles_first", [True, False], ids=["follower-committed", "follower-pending"])
 async def test_discord_failed_typing_creator_keeps_typing_for_a_follower(follower_settles_first: bool):
-    # A starts typing and waits on its lookup; B, to the same target, reuses
-    # that indicator. When A's lookup then fails, B (committed or still
-    # pending) still depends on the indicator, so A must not stop it.
-    gates = {"1": asyncio.Event(), "2": asyncio.Event()}  # creator, follower
+    # A 开始打入并等待它的检查。 B, 在同一目标上， 重复
+    # 使用该指示数。 当 A 的检查失败时， B( 承诺或尚
+    # 未完成) 仍然取决于该指示数， 因此 A 绝不能停止它。
+    gates = {"1": asyncio.Event(), "2": asyncio.Event()}  # 创建者、 跟踪者
     lookups_started: set[str] = set()
 
     class _PerAuthorRepo:
@@ -424,7 +424,7 @@ async def test_discord_committed_message_keeps_typing_and_acks(repo):
 
         async def _reply_stops_typing() -> None:
             await channel._stop_typing("456")
-            await asyncio.sleep(0)  # let the cancelled loop finish
+            await asyncio.sleep(0)  # 让已取消的循环完成
 
         await _on_discord_loop(_reply_stops_typing(), discord_loop)
         dependents_after_reply = dict(channel._typing_dependents)
@@ -435,16 +435,16 @@ async def test_discord_committed_message_keeps_typing_and_acks(repo):
 
     assert inbound.owner_user_id == "alice"
     assert typing_targets == ["456"]
-    assert held == 1  # the committed message holds the indicator
-    assert dependents_after_reply == {}  # released once a reply stops typing
+    assert held == 1  # 承诺的信息持有该指示器
+    assert dependents_after_reply == {}  # 一旦回复停止打字， 就会释放
     assert reactions == [111]
 
 
 @pytest.mark.anyio
 async def test_discord_reply_stopping_typing_during_handoff_leaves_no_indicator():
-    # A reply can stop typing while the hand-off is still settling. Typing is
-    # registered before the hand-off, so that stop wins; starting it after the
-    # hand-off resolved would leave an indicator nothing ever stops.
+    # 回复可以在交接还算时停止打字。 打字在交
+    # 接前就已经注册，这样就能够获胜。在交接解
+    # 决后开始，将留下一个指标，永远没有停止。
     reactions: list[int] = []
     bus = MessageBus()
     discord_loop, thread = _start_discord_loop()
@@ -472,9 +472,9 @@ async def test_discord_reply_stopping_typing_during_handoff_leaves_no_indicator(
 
 @pytest.mark.anyio
 async def test_discord_cancelled_handler_leaves_the_shared_handoff_to_settle():
-    # discord.py may cancel a handler mid-wait. That must not cancel the shared
-    # completion future, or the submission finalizer fails to settle it and the
-    # already-running commit is reported as an error on the Gateway loop.
+    # discord.py 可能会取消一个中候操作器。
+    # 这不能取消共享的完成未来，否则提交定稿器无法解决，
+    # 而且已经执行的承诺被报告为网关回路上的一个错误。
     main_loop = asyncio.get_running_loop()
     lookup_started = asyncio.Event()
     release = asyncio.Event()
@@ -536,7 +536,7 @@ async def test_discord_stop_closes_and_restart_reopens_threadsafe_submission_int
         return None
 
     await channel.stop()
-    # stop() drains and closes intake, so a late SDK callback cannot start work.
+    # stop() 排水管和关闭收取， 所以迟到 SDK 回调不能开始工作。
     assert channel._submit_threadsafe_coroutine(_probe(), loop, name="probe", msg_id=None) is False
 
     with (
@@ -548,6 +548,6 @@ async def test_discord_stop_closes_and_restart_reopens_threadsafe_submission_int
         await asyncio.to_thread(channel._thread.join, 5)
     run_client.assert_called_once()
 
-    # A restarted channel must accept work again, or every message is dropped.
+    # 一个重新启动的频道必须再次接受工作，否则每条消息都会被丢弃。
     assert channel._submit_threadsafe_coroutine(_probe(), loop, name="probe", msg_id=None) is True
     await channel._close_and_drain_threadsafe_futures()

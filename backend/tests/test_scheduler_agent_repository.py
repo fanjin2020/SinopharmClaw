@@ -168,11 +168,11 @@ async def test_manual_trial_does_not_consume_limit_and_deadline_prevents_admissi
             current = await tasks.get("task", user_id="owner")
             assert current["status"] == ("completed" if suffix == "second" else "enabled")
         assert current["run_count"] == 3
-        # Reactivating a task whose cap is used up is refused at the repository.
+        # 重用封顶被使用的任务在寄存器中被拒绝。
         with pytest.raises(ScheduledTaskLimitsExhausted):
             await tasks.update("task", user_id="owner", updates={"status": "enabled"})
         assert (await tasks.get("task", user_id="owner"))["status"] == "completed"
-        # A row enabled by an older writer is still completed before admission.
+        # 由老作家所启用的一行在录取前仍可完成。
         async with sf() as session:
             (await session.get(ScheduledTaskRow, "task")).status = "enabled"
             await session.commit()
@@ -266,7 +266,7 @@ async def test_success_resets_unmet_streak_and_old_callback_cannot_pause_new_par
             verdict = dict(VERDICT, satisfied=satisfied, relied_on_assumption=satisfied)
             await complete(tasks, occurrence_id, run_id, verdict=verdict)
         assert (await tasks.get("task", user_id="owner"))["status"] == "enabled"
-        # The old result cannot be changed after it first became terminal.
+        # 旧结果在它首次成为终端后无法被改变。
         assert await complete(tasks, "occ-3", "run-3", verdict=VERDICT) is False
         assert (await tasks.get("task", user_id="owner"))["status"] == "enabled"
 
@@ -292,7 +292,7 @@ async def test_notes_bounds_and_tool_quota_excludes_terminal_and_legacy_tasks(tm
             await tasks.append_standing_note("replacement", user_id="owner", origin_thread_id="origin", note="extra")
         with pytest.raises(ValueError, match="500"):
             await tasks.append_standing_note("replacement", user_id="owner", origin_thread_id="origin", note="x" * 501)
-        # Existing REST callers retain their unbounded quota behavior.
+        # 现有 REST 的来电者保留其不受限制的配额行为。
         await tasks.create(
             task_id="legacy",
             user_id="owner",
@@ -404,8 +404,8 @@ async def test_terminal_durable_result_wins_a_failed_takeover_race(tmp_path, dat
 
         class CompletionWinsTakeover(RunRepository):
             async def claim_for_takeover(self, selected_run_id, **kwargs):
-                # Another worker completes between the recovery snapshot and
-                # takeover CAS. The real repository read observes that commit.
+                # 另一工人在抢救快照和抢夺 CAS 之
+                # 间完成。 真正的仓库读到的是这一承诺。
                 async with sf() as session:
                     row = await session.get(RunRow, selected_run_id)
                     row.status = "success"
@@ -507,7 +507,7 @@ async def test_terminal_pause_cannot_race_a_create_out_of_its_quota_slot(tmp_pat
         assert sum(row["status"] in {"enabled", "running", "paused"} for row in await tasks.list_by_origin_thread("owner", "origin")) == 20
 
 
-# --- Lifecycle events (task_stopped / task_paused / task_finished) ----------------------
+# --- 生命周期事件 task_stopped / task_paused / task_finished ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 async def lifecycle_task(sf, tasks, runs, *, once=False, **extra):
@@ -652,7 +652,7 @@ async def test_complete_if_ended_with_queued_manual_row_emits_idle_finish(tmp_pa
         assert observed == [(None, ("task_finished",))]
         rows = await event_rows(sf)
         assert [(row.event, row.anchor, row.occurrence_id) for row in rows] == [("task_finished", f"end:{(NOW + timedelta(seconds=1)).isoformat()}", None)]
-        # The waiting trial is left alone; only scheduled rows are skipped.
+        # 等待审判被单独搁置。只有预定行被跳过。
         assert (await runs.list_by_task("task"))[0]["status"] == "queued"
 
 
@@ -662,7 +662,7 @@ async def test_once_task_end_skip_stays_silent(tmp_path, database_backend):
         observed = await lifecycle_task(sf, tasks, runs, once=True, end_at=NOW + timedelta(seconds=1))
         await runs.create(run_record_id="waiting", task_id="task", thread_id="thread", scheduled_for=NOW, trigger="scheduled", status="queued")
         assert await runs.claim_queued_run("waiting", lease_owner="worker", now=NOW + timedelta(seconds=2), lease_seconds=30, global_max_concurrent_runs=1) is None
-        # As in PR1: skipped -> cancelled, then the end condition marks it completed.
+        # 如 PR1:跳出 - > 被取消，然后结束条件标记它已完成。
         assert (await tasks.get("task", user_id="owner"))["status"] == "completed"
         assert lifecycle_calls(observed) == []
         assert await event_rows(sf) == []
@@ -707,7 +707,7 @@ async def test_manual_trial_that_reaches_end_at_emits_task_finished(tmp_path, da
         observed = await lifecycle_task(sf, tasks, runs, end_at=NOW)
         occurrence_id, run_id = await occurrence(sf, runs, suffix="trial", trigger="manual")
         await complete(tasks, occurrence_id, run_id)
-        # Finalization reports the run event too; the observer drops only that for a trial.
+        # 最后敲定报告运行事件也如此。观察员只放弃了审判。
         assert observed == [(occurrence_id, ("run_completed", "task_finished"))]
         assert [(row.event, row.reason_code, row.anchor) for row in await event_rows(sf)] == [("task_finished", "end_at", occurrence_id)]
         assert (await tasks.get("task", user_id="owner"))["status"] == "completed"
@@ -732,7 +732,7 @@ async def test_agent_stop_after_failed_run_pauses_and_says_run_failed(tmp_path, 
         occurrence_id, run_id = await occurrence(sf, runs, durable_status="running")
         assert await runs.request_stop(occurrence_id, task_id="task", run_id=run_id, user_id="owner")
         await complete(tasks, occurrence_id, run_id, status="failed", error="boom")
-        # The transition is PR1's: a stop request pauses whatever the run outcome.
+        # 过渡是 PR1 's:停止请求会暂停不管运行结果如何。
         stopped = await tasks.get("task", user_id="owner")
         assert stopped["status"] == "paused"
         assert stopped["last_error"] == f"stopped by the agent in run {run_id}"

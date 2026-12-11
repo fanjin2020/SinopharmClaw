@@ -72,13 +72,13 @@ async def _schema_validator(schema_json, content=None):
                             status, _ = process.communicate(data, timeout=0.05)
                             break
                         except subprocess.TimeoutExpired:
-                            data = None  # communicate retains pending input for the next poll.
+                            data = None  # 通信保留了下一轮民意调查的待决投入。
                 finally:
                     if process.poll() is None:
                         process.kill()
                     process.communicate()
         except Exception:
-            pass  # Only fixed validation status crosses the public error boundary.
+            pass  # 只有固定的验证状态会跨越公有错误边界。
         finally:
             loop.call_soon_threadsafe(finished.set_result, status.split())
 
@@ -153,14 +153,14 @@ class HostModelInvoker:
                 call.acquired = True
                 return await self._invoke(request, call)
         except asyncio.CancelledError:
-            # shield also raises when only the provider task is cancelled. A
-            # previously handled caller cancellation must not mask that failure.
+            # 屏蔽在只取消提供方任务时也会提高。
+            # 先前处理的呼叫器取消不能掩盖失败。
             if task.cancelling() > cancellation_count or call.provider is None or not call.provider.cancelled():
                 raise
             failure = ModelInvocationFailed("Model provider cancelled")
         except ModelInvocationError as exc:
-            # Copy only our normalized text. In particular, do not pass a JSON,
-            # schema or provider exception through __context__ to extensions.
+            # 只复制我们已规范的文本。 特别是， 不要通过 _context_ 来通过
+            # extents_ 来通过 a JSON、 schema 或提供方例外。
             failure = type(exc)(str(exc))
         except TimeoutError:
             failure = ModelInvocationFailed("Model invocation timed out" if deadline is not None and deadline.expired() else "Model provider timed out")
@@ -183,8 +183,8 @@ class HostModelInvoker:
         raise failure from None
 
     async def _provider_call(self, name, messages, role, purpose, call):
-        # Neither to_thread construction nor a sync-backed ainvoke is cancellable.
-        # The caller may leave, but the real work keeps its admission/slot until done.
+        # 无论是建造 to_thread 还是同步后置的ainvoke都无法取消。
+        # 打电话者可以离开，但真正的工作在完成之前会保持其录取/排位。
         model = await asyncio.to_thread(create_chat_model, name, app_config=self._app_config)
         if self._closed or call.abandoned:
             raise ModelInvocationUnavailable("Model invocation capability has stopped")
@@ -218,15 +218,15 @@ class HostModelInvoker:
         if request.response_schema is not None:
             if not isinstance(request.response_schema, Mapping):
                 raise ModelInvocationFailed("response_schema must be an object schema")
-            # Snapshot the schema before validation crosses the process boundary.
+            # 在验证跨越进程边界之前快照计划。
             schema_json = json.dumps(dict(request.response_schema), allow_nan=False)
             instruction = "Return only a JSON object matching the supplied response schema (no Markdown)."
             schema_data = "Required response schema (JSON data):\n" + schema_json
             if input_chars + len(instruction) + len(schema_data) > self._grant.max_input_chars:
                 raise ModelInvocationFailed("Model input including schema exceeds host limit")
             messages.insert(0, SystemMessage(content=instruction))
-            # Schema descriptions may contain extension-owned input. Keep them
-            # out of the host's fixed system instruction.
+            # Schema描述可能包含扩展自有
+            # 输入，使其远离主机的固定系统指令。
             messages.append(HumanMessage(content=schema_data))
             await _schema_validator(schema_json)
 

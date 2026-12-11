@@ -35,7 +35,7 @@ test("account notification setting survives clearing browser storage", async ({
           model_name: null,
           mode: null,
           reasoning_effort: null,
-          // The UI language is already saved, so only the toggle is sent.
+          // 已经保存了 UI 语言，所以只发送了topgage.
           locale: "en-US",
         },
       });
@@ -58,8 +58,8 @@ test("account notification setting survives clearing browser storage", async ({
     await dialog
       .getByRole("button", { name: "Notification", exact: true })
       .click();
-    // Opening the dialog also waits for hydration. The mock web server starts
-    // auth-disabled; refresh the real AuthProvider to this session fixture.
+    // 打开对话框还等待水合。 网络服务器模拟启动自认证功能失效。
+    // 刷新真实值 AuthProvider 到此会话测试夹具。
     const hydrated = page.waitForResponse((response) =>
       response.url().endsWith("/api/v1/auth/preferences"),
     );
@@ -67,7 +67,7 @@ test("account notification setting survives clearing browser storage", async ({
       document.dispatchEvent(new Event("visibilitychange")),
     );
     await hydrated;
-    // Account resolution remounts the dialog at its default section.
+    // 账户解析度重挂起对话框默认区域。
     await dialog
       .getByRole("button", { name: "Notification", exact: true })
       .click();

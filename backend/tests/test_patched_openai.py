@@ -13,7 +13,7 @@ from langchain_core.messages import AIMessage
 from deerflow.models.patched_openai import _restore_tool_call_signatures
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 RAW_TC_SIGNED = {
@@ -47,7 +47,7 @@ def _ai_msg_with_raw_tool_calls(raw_tool_calls: list[dict]) -> AIMessage:
 
 
 # ---------------------------------------------------------------------------
-# Core: signed tool-call restoration
+# 核心:签名工具调用恢复
 # ---------------------------------------------------------------------------
 
 
@@ -113,7 +113,7 @@ def test_tool_call_signature_positional_fallback():
 
 
 # ---------------------------------------------------------------------------
-# Edge cases: no-op scenarios for tool-call signatures
+# 边缘情况:不使用工具调用签名的假设情景
 # ---------------------------------------------------------------------------
 
 
@@ -172,5 +172,5 @@ def test_tool_call_multiple_sequential_signatures():
     assert payload_tc_b["thought_signature"] == "SIG_STEP2=="
 
 
-# Integration behavior for PatchedChatOpenAI is validated indirectly via
-# _restore_tool_call_signatures unit coverage above.
+# 综合行为 PatchedChatOpenAI 通过上文
+# _restore_tool_call_signatures的单位覆盖间接验证。

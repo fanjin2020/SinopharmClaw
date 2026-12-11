@@ -198,7 +198,7 @@ describe("ThreadScheduledTasksButton", () => {
   });
 });
 
-/** The chat page's wiring: the header button plus the tool-result refresh. */
+/** 聊天页面的接线:头部按钮外加工具-结果刷新。 */
 function ChatHeader({
   threadId,
   messages,
@@ -211,7 +211,7 @@ function ChatHeader({
 }
 
 describe("a schedule_task result refreshes the header at once", () => {
-  // Live: the per-minute chat, up to and then including its create result.
+  // 活:每分钟聊天，直到并包括其创作结果。
   const live = loadScheduledThread("minute-chat");
   const resultIndex = live.messages.findIndex(
     (message) => message.type === "tool" && message.name === "schedule_task",
@@ -259,8 +259,8 @@ describe("a schedule_task result refreshes the header at once", () => {
     expect(keys).toContainEqual(["scheduled-tasks", "thread", live.thread_id]);
     expect(keys).toContainEqual(["scheduled-tasks", "task", created.id]);
 
-    // The same result seen again (a re-render, the next stream chunk) does
-    // not refetch again.
+    // 同样的结果(重新投放，
+    // 下一流块)不会再次反弹。
     view.rerender(renderHeader([...after], client));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.fetchThreadScheduledTasks).toHaveBeenCalledTimes(2);

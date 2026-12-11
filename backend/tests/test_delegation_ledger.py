@@ -235,7 +235,7 @@ class TestExtractDelegations:
         out = extract_delegations(msgs)
 
         assert out[0]["status"] == "completed"
-        # result_brief wins, so the partial work is what the lead sees.
+        # result_brief 取胜，因此部分活就是主角所看到的。
         assert "investigated 3 of 5 sources" in out[0]["result_brief"]
         assert out[0]["result_sha256"] == "a" * 64
         assert out[0]["stop_reason"] == "turn_capped"
@@ -403,7 +403,7 @@ class TestRenderDelegationLedger:
 
         assert "guardrail cap" in out
         assert "partial result" in out
-        # The clean-completion wording is NOT used for a capped run.
+        # 清空完成语为 NOT 作封顶跑。
         assert "reuse this result" not in out
 
     def test_failed_and_cancelled_entries_are_rendered_as_retryable_attempts_not_reusable_results(self):

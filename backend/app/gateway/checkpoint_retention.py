@@ -84,12 +84,12 @@ class RetentionReport:
     """Outcome of one retention pass over one thread."""
 
     thread_id: str
-    # Resume heads that survived this pass, per namespace (checkpoint_ns -> id).
-    # The root namespace (the "" key) is what an unsaved ``aget_tuple`` resolves
-    # as the thread's latest state; a persistent subgraph contributes its own
-    # child namespace whose head is protected too and would be invisible in a
-    # singular field. Consumers that only care about the thread's latest state
-    # read the root key.
+    # 恢复幸存的首发，每名空间 checkpoint_ns - > id).
+    # 根名空间(""键")是未保存的
+    # ``aget_tuple`` 解决的作为会话最新状
+    # 态的。一个持久的子图贡献了自己的孩子名空
+    # 间，其头部也受到保护，并且会在单数域中隐去。
+    # 仅关心会话最新状态的消费者读取根名。
     protected_head_ids: dict[str, str] = field(default_factory=dict)
     deleted_checkpoint_ids: list[str] = field(default_factory=list)
     stats_before: dict[str, int] = field(default_factory=dict)
@@ -232,8 +232,8 @@ async def _thread_storage_stats(saver: Any, thread_id: str) -> dict[str, int]:
         stats["logical_checkpoint_bytes"] = stats["checkpoint_bytes"]
         stats["logical_write_bytes"] = stats["write_bytes"]
         return stats
-    # Reachable only for the allowlisted Postgres saver (see
-    # ``_ensure_supported_saver``): its checkpoint rows are split into
+    # 仅可被允许的 Postgres 保存器(见
+    # ``_ensure_supported_saver``:其检查点行被拆分为
     # ``checkpoints`` + ``checkpoint_blobs``.
     sqls = (
         ("checkpoint_rows", "checkpoint_bytes", "SELECT COUNT(*) AS rows, COALESCE(SUM(pg_column_size(checkpoint) + pg_column_size(metadata)), 0) AS bytes FROM checkpoints WHERE thread_id = %s"),
@@ -294,7 +294,7 @@ async def _checkpoint_ids_with_writes(saver: Any, thread_id: str) -> set[tuple[s
             (thread_id,),
         ) as cursor:
             rows = await cursor.fetchall()
-        # aiosqlite rows are plain tuples; the Postgres rows below are not.
+        # aiosqlite行为平地拖拉。下方的Postgres行为平地拖拉。
         return {(row[0] or "", row[1]) for row in rows}
     async with saver._cursor() as cursor:
         await cursor.execute(
@@ -328,7 +328,7 @@ async def _delete_checkpoint_rows(saver: Any, thread_id: str, key: tuple[str, st
         )
         await saver.conn.commit()
         return
-    # Reachable only for the allowlisted Postgres saver (see
+    # 只可到达允许列表 Postgres 保存器(参见
     # ``_ensure_supported_saver``).
     async with saver._cursor() as cursor:
         await cursor.execute(
@@ -410,10 +410,10 @@ async def enforce_thread_retention(
     storage_saver = _ensure_supported_saver(saver)
     effective = policy or RetentionPolicy()
     if effective.max_delete_per_run is not None and effective.max_delete_per_run < 0:
-        # Fail closed *before* any store read. ``deletable[:cap]`` with a
-        # negative cap selects every candidate except the last few, so an
-        # invalid value meant to disable the run would instead maximize it —
-        # a batch bound must never widen a destructive pass.
+        # 失败时拒绝访问 * 在* 任何商店读取前
+        # ``deletable[:cap]`` 带有负上限的商店会选择
+        # 除最后几个之外的每一名候选人，所以一个旨在禁用跑道的无
+        # 效值会使其最大化——批量绑定绝不能扩大破坏性的通关。
         raise ValueError(f"max_delete_per_run must be >= 0, got {effective.max_delete_per_run}")
     report = RetentionReport(thread_id=thread_id)
     lock: AbstractAsyncContextManager[None] = thread_lock if thread_lock is not None else nullcontext()
@@ -445,20 +445,20 @@ async def enforce_thread_retention(
                 cp_id=cp_id,
                 parent_ns=parent_ns,
                 parent_id=parent_id,
-                # Pruning is destructive, so the stamp fallback is disabled:
-                # title and goal leaves inherit the writer's stamps, and only
-                # the shape confirmation in
-                # _mark_duration_leaves_without_the_marker may widen the class.
+                # 普鲁宁具有破坏性，因此邮票回退被禁用:
+                # 标题和入球叶会继承写作者的邮票，只有
+                # _mark_duration_leaves_without_the_marker
+                # 中的形状确认才能拓宽分级。
                 duration_only=is_duration_only_checkpoint(tuple_, stamp_fallback=False),
                 metadata_source=metadata.get("source"),
                 carries_run_durations=isinstance(run_durations, dict) and bool(run_durations),
                 versions=frozenset(channel_versions.values()) if isinstance(channel_versions, dict) else frozenset(),
             )
         if not nodes:
-            # Nothing to classify: an empty (or unknown) thread is a no-op, but
-            # the before/after pair is part of the report contract, so it is
-            # mirrored rather than truncated — a caller aggregating measurements
-            # must not have to special-case "thread had no checkpoints".
+            # 没有什么可分类的:空(或未知)会话是无，
+            # 但前后对是报告合同的一部分，因此它是反相
+            # 而不是截取的——一个总称测量的呼叫者不一定
+            # 需要特殊的情况 " 会话没有检查点 "。
             if collect_stats:
                 report.stats_after = dict(report.stats_before)
             return report
@@ -470,18 +470,18 @@ async def enforce_thread_retention(
                 children[(node.parent_ns, node.parent_id)].append(key)
 
         resumable = [key for key, node in nodes.items() if not node.duration_only]
-        # Head = newest by checkpoint id. LangGraph ids are time-ordered (uuid7):
-        # metadata step restarts from the fork point after a branch-resume, so it
-        # is not a thread-global sequence, while max-id matches what an unsaved
-        # ``aget_tuple`` resolves as the thread's latest state.
+        # 头=最新出自检查点 id. LangGraph ids为时间顺序 (uuid7):
+        # 元数据步骤从分行重修后分叉点重新开始，因此它不是一
+        # 个线-全局序列，而最大-d匹配一个未保存的
+        # ``aget_tuple`` 解决的状态为会话最新状态。
         #
-        # Heads are selected *per namespace*. ``alist`` is called with the thread
-        # id alone, so ``nodes`` holds every namespace in the thread — a
-        # persistent subgraph (compiled with ``checkpointer=True``) keeps its own
-        # checkpoints under e.g. ``tools:<task>``. Protecting only one global
-        # head leaves the child namespace's latest checkpoint looking like an
-        # off-chain sibling leaf, which the opt-in E2 shape would then delete,
-        # rolling that graph's saved state back one step.
+        # 头被选中*每个命名空间*. ``alist`` 被单用会话 id 被
+        # 调用，所以 ``nodes`` 中每个命名空间都保留着会话——一个持久
+        # 的子图(被 ``checkpointer=True`` 所编译) 保
+        # 留着自己的检查点被保留在 e.g. ``tools:<task>``
+        # 中。 保护一个全球头只留下了孩子命名空间的最新检查点， 看起来像一个
+        # 脱链的花叶，选择入 E2 形状
+        # 会删除，滚动该图保存了后退一步。
         heads: dict[str, tuple[str, str]] = {}
         for key in resumable:
             current = heads.get(key[0])
@@ -494,10 +494,10 @@ async def enforce_thread_retention(
             cursor: tuple[str, str] | None = head
             while cursor is not None:
                 if cursor not in nodes:
-                    # A head whose ancestor row is missing (partial damage from
-                    # an earlier policy revision or manual cleanup) ends this
-                    # walk instead of crashing the whole pass; the deletable loop
-                    # below already leaves nodes with missing parents alone.
+                    # 祖先行失踪(部分损伤来自先前的政策
+                    # 修订或人工清理)的头部会结束这段行走，
+                    # 而不是撞倒整个通路。下面可删除的
+                    # 回路已经让节点中只有失踪的父母一人。
                     break
                 chain.add(cursor)
                 node = nodes[cursor]
@@ -529,20 +529,20 @@ async def enforce_thread_retention(
         if effective.max_delete_per_run is not None:
             deletable = deletable[: effective.max_delete_per_run]
 
-        # Blob GC, contract deletion mechanics: a blob row is an orphan only if no
-        # SURVIVING checkpoint references its version. A real duration-only leaf
-        # copies its parent's channel_versions verbatim, so its blobs are the
-        # parent's rows — deleting "blobs keyed by the removed checkpoint's own
-        # versions" would corrupt the surviving state.
+        # Blob GC, Contract Election 力学: 只
+        # 有当没有 SURVIVING 检查点引用其版本时,blob行才
+        # 是一个孤儿。 真实的只有持续时间的叶子复制其母的
+        # channel_versions 逐字记录，所以其blob是母的行——删除"
+        # 被被移除的检查点自己的版本所键入的blobs",会腐蚀幸存状态。
         deleted_keys = set(deletable)
         survivor_versions: set[Any] = set()
         for key, node in nodes.items():
             if key not in deleted_keys:
                 survivor_versions.update(node.versions)
 
-        # Invalidate before touching source-of-truth rows. If cache deletion
-        # fails, fail closed with every checkpoint intact; doing this after the
-        # first DELETE could leave a stale wrapper entry for a missing node.
+        # 在触摸真言源行之前无效。 如果缓存删除失败， 失败时拒绝
+        # 访问将每检查点个完整地删除。 在第一个 DELETE 之后
+        # 这样做， 可能会为缺失的节点留下一个 stale 包条。
         invalidate_cache = getattr(saver, "ainvalidate_history_cache", None)
         if deletable and callable(invalidate_cache):
             await invalidate_cache(thread_id)

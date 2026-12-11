@@ -17,16 +17,16 @@ class RunEventRow(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     thread_id: Mapped[str] = mapped_column(String(64), nullable=False)
     run_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    # Owner of the conversation this event belongs to. Nullable for data
-    # created before auth was introduced; populated by auth middleware on
-    # new writes and by the boot-time orphan migration on existing rows.
+    # 对话的拥有者属于此事件。 无法创建在引入 auth
+    # 之前创建的数据。 由 auth 中间软件覆盖在新写作
+    # 上， 以及由 boot-time 孤体迁移到现有行。
     user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     event_type: Mapped[str] = mapped_column(String(RUN_EVENT_TYPE_MAX_LENGTH), nullable=False)
     category: Mapped[str] = mapped_column(String(RUN_EVENT_CATEGORY_MAX_LENGTH), nullable=False)
-    # Category values and semantics are defined by runtime/events/catalog.py
+    # 类别值和语义按运行时间/活动/ catalog.py 定义
     content: Mapped[str] = mapped_column(Text, default="")
-    # Digest of the exact persisted UTF-8 content, after serialization/truncation.
-    # NULL denotes legacy ingestion; event metadata is never trusted as a digest.
+    # 准确内容的文摘 UTF -8内容在序列化/truncation后还持续存在。
+    # NULL 表示遗产摄取。事件元数据从不作为文摘被信任。
     content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     event_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
     seq: Mapped[int] = mapped_column(nullable=False)

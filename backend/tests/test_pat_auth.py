@@ -68,7 +68,7 @@ def _default_route_authorization_config(monkeypatch):
 
 def _make_pat_app(with_pat_repo: bool = True):
     app = FastAPI()
-    # Production order: AuthMiddleware added first (inner), CSRF last (outer).
+    # 生产订单: AuthMiddleware 先增加(内), CSRF 后增加(外).
     app.add_middleware(AuthMiddleware)
     app.add_middleware(CSRFMiddleware)
     app.include_router(auth_router)
@@ -95,9 +95,9 @@ def _make_pat_app(with_pat_repo: bool = True):
     async def thread_delete(request: Request):
         return {"deleted": True}
 
-    # Mirrors the real stateless run entrypoint (routers/runs.py), including
-    # the @require_permission decorator, so scope enforcement is exercised
-    # end-to-end through the middleware's permission intersection.
+    # 镜像真实的无国籍跑入点(routers/ runs.py
+    # ),包括"@ require_permission "
+    # 的装饰者，因此范围执行通过中相器的许可相交处进行端到端。
     from app.gateway.authz import require_permission
 
     @app.post("/api/runs/stream")
@@ -105,9 +105,9 @@ def _make_pat_app(with_pat_repo: bool = True):
     async def stateless_run_stream(request: Request):
         return {"ok": True}
 
-    # Mirrors the real cancel-then-stream entrypoint (thread_runs.py
-    # stream_existing_run): runs:read at the decorator, plus the real
-    # conditional runs:cancel check the handler applies when `action` is set.
+    # 镜像真实的取消- 当时的流入点( E)thread_runs.py
+    # stream_existing_run: 运行:在装饰器上读取，加上真实的
+    # 有条件运行:cancel检查处理器在应用时 `action` 已经设定。
     from app.gateway.routers.thread_runs import require_cancel_permission_when_action
 
     @app.post("/api/threads/{thread_id}/runs/{run_id}/stream")
@@ -116,10 +116,10 @@ def _make_pat_app(with_pat_repo: bool = True):
         require_cancel_permission_when_action(request, action)
         return {"ok": True}
 
-    # Mirrors the real GET-only join surface (thread_runs.py
-    # join_existing_run_stream): registers the production route dependency
-    # that rejects cancel actions before thread ownership or run lookup, so
-    # the guard is exercised through the production middleware order above.
+    # 镜像真实 GET - 只加入表面 thread_runs.py
+    # join_existing_run_stream:
+    # 注册拒绝取消前会话所有权或运行检查动作的
+    # 生产路线依赖，因此守护通过上面的生产中件命令来行使。
     from app.gateway.routers.thread_runs import _reject_get_stream_action
 
     @app.get(
@@ -130,11 +130,11 @@ def _make_pat_app(with_pat_repo: bool = True):
     async def join_stream(thread_id: str, run_id: str, request: Request):
         return {"ok": True}
 
-    # Mirrors the real run-creation entrypoints (thread_runs.py / runs.py):
-    # runs:create at the decorator, plus the cancel-capability gate that
-    # start_run applies to mutating multitask strategies. RunCreateRequest is
-    # imported at module level — FastAPI resolves body annotations against
-    # module globals under postponed annotation evaluation.
+    # 镜像真实的跑出-创造入站点 thread_runs.py / runs.py:
+    # 运行:在装饰器上创建，加上适用于多任务突变策略的
+    # start_run 被取消的可启动门。
+    # RunCreateRequest 是模块级导入的—— FastAPI
+    # 在延迟的注释评价下，针对模块全局解析正文说明。
     @app.post("/api/threads/{thread_id}/runs")
     @require_permission("runs", "create")
     async def create_run(thread_id: str, body: RunCreateRequest, request: Request):
@@ -202,7 +202,7 @@ def _create_pat(client: TestClient, *, name: str = "test-token", scopes: list[st
     return payload
 
 
-# ── Middleware precedence (#4849 point 3) ─────────────────────────────────
+# 中件优先#4849分) 3分 QQ
 
 
 def test_valid_pat_authenticates_without_cookie(client):
@@ -214,7 +214,7 @@ def test_valid_pat_authenticates_without_cookie(client):
 
 
 def test_invalid_bearer_never_falls_back_to_session_cookie(client):
-    _session_cookie(client)  # victim session is present and valid
+    _session_cookie(client)  # 受害者会议出席并有效
     response = client.get("/api/threads/whoami", headers={"Authorization": "Bearer dfp_not-a-real-token"})
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid token"
@@ -227,7 +227,7 @@ def test_non_bearer_authorization_scheme_is_rejected(client):
 
 
 def test_valid_pat_takes_precedence_over_session_cookie(client):
-    created = _create_pat(client)  # sets a session cookie too
+    created = _create_pat(client)  # 设置会话 cookie 也
     response = client.get("/api/threads/whoami", headers={"Authorization": f"Bearer {created['token']}"})
     assert response.status_code == 200
     assert response.json()["auth_source"] == AUTH_SOURCE_PAT
@@ -252,7 +252,7 @@ def test_revoked_pat_is_rejected_immediately(client):
 
 def test_pat_with_unresolvable_user_is_rejected(client, pat_env):
     app, repo, _engine = pat_env
-    # Row owned by a user the provider cannot resolve (deleted user).
+    # 用户拥有的行提供方无法解析(已删除的用户).
     from app.gateway.auth.pat import generate_pat_token, pat_token_digest
 
     token = generate_pat_token()
@@ -277,7 +277,7 @@ def test_pat_without_durable_store_is_rejected():
     assert response.status_code == 401
 
 
-# ── Scope intersection ────────────────────────────────────────────────────
+# 范围相交点
 
 
 def test_pat_scopes_intersect_user_permissions(client):
@@ -291,12 +291,12 @@ def test_pat_scopes_intersect_user_permissions(client):
     assert "threads:read" not in permissions
 
 
-# ── CSRF posture (#4849 point 4) ──────────────────────────────────────────
+# ── CSRF 防护（#4849 第 4 点） ──
 
 
 def test_bearer_request_skips_double_submit(client):
     created = _create_pat(client)
-    client.cookies.clear()  # no csrf_token cookie, no X-CSRF-Token header
+    client.cookies.clear()  # 否 csrf_token cookie, no X- CSRF - 托肯页眉
     response = client.post("/api/threads/t1/runs/stream", headers={"Authorization": f"Bearer {created['token']}"})
     assert response.status_code == 200
 
@@ -304,15 +304,15 @@ def test_bearer_request_skips_double_submit(client):
 def test_garbage_bearer_riding_cookie_dies_at_auth_not_csrf(client):
     _session_cookie(client)
     response = client.post("/api/threads/t1/runs/stream", headers={"Authorization": "Bearer garbage"})
-    # 401 from AuthMiddleware (invalid credential), not 403 from CSRF.
+    # 401 from AuthMiddleware (无效证书),而非403 from CSRF.
     assert response.status_code == 401
 
 
 def test_empty_authorization_header_is_present_and_dies_at_auth_not_csrf(client):
     _session_cookie(client)
     response = client.post("/api/threads/t1/runs/stream", headers={"Authorization": ""})
-    # An explicitly empty header is present-but-invalid: the same 401 from
-    # AuthMiddleware as any other invalid credential, never a CSRF 403.
+    # 明确为空的页眉是当前但无效的: 相同的 401 来源于
+    # AuthMiddleware 永远不要 CSRF 403.
     assert response.status_code == 401
 
 
@@ -346,7 +346,7 @@ def test_session_get_stream_action_dies_at_route_gate_not_csrf(client):
     assert unauthed.status_code == 401
 
 
-# ── Management routes + self-protection (#4849 point 6) ───────────────────
+# ── 管理路由和自我保护（#4849 第 6 点） ──
 
 
 def test_create_returns_show_once_token_and_list_hides_it(client):
@@ -378,7 +378,7 @@ def test_create_rejects_whitespace_only_name(client):
     client.cookies.set(CSRF_COOKIE_NAME, csrf)
     for name in (" ", "\t\n"):
         response = client.post("/api/v1/auth/pats", json={"name": name, "scopes": ["runs:read"]}, headers={CSRF_HEADER_NAME: csrf})
-        # Rejected by request validation (422) before token generation.
+        # 在象征性生成之前被请求验证拒绝(422).
         assert response.status_code == 422, name
         assert "non-whitespace" in response.text
 
@@ -390,7 +390,7 @@ def test_create_trims_surrounding_whitespace_in_name(client):
 
 def test_revoke_is_scoped_to_owner(client):
     created = _create_pat(client, user_id="user-1")
-    # user-2 tries to revoke user-1's token.
+    # 用户-2试图撤销用户-1的令牌。
     _session_cookie(client, user_id="user-2")
     from app.gateway.csrf_middleware import CSRF_HEADER_NAME
 
@@ -416,9 +416,9 @@ def test_pat_cannot_change_password(client):
         headers={"Authorization": f"Bearer {created['token']}"},
     )
     assert response.status_code == 403
-    # The default-deny route policy blocks the request at the middleware,
-    # before the route-level session-only guard gets a chance; the 403 is the
-    # security property either way.
+    # 默认- denty 路由政策在中间软件上
+    # 阻挡请求， 在路由级会话只守护获得机会之前。
+    # 403 无论是哪种方式都是安全属性。
     assert "pat" in response.json()["detail"].lower()
 
 
@@ -459,13 +459,13 @@ def test_create_with_expiry_returns_expires_at(client):
 def test_pat_never_carries_admin_capability_even_for_admin_owner(client):
     created = _create_pat(client, user_id="admin-1", scopes=["runs:read"])
     client.cookies.clear()
-    # The route-level default-deny policy blocks the PAT before the route
-    # runs; the is_admin_user guard inside it remains as defense in depth
-    # for compositions without the middleware.
+    # 路由级别默认-拒绝政策在路由运行前会阻挡
+    # PAT;其内部的 is_admin_user
+    # 警卫仍然作为没有中间软件的成分的深度防御。
     response = client.get("/api/admin-check", headers={"Authorization": f"Bearer {created['token']}"})
     assert response.status_code == 403
 
-    # Control: the same admin over a session cookie keeps admin capability.
+    # 控制:通过会话饼干进行同一管理者保持管理能力。
     _session_cookie(client, user_id="admin-1")
     control = client.get("/api/admin-check")
     assert control.status_code == 200
@@ -544,8 +544,8 @@ def test_pat_runs_policy_admits_exactly_the_mounted_routes():
                 assert admitted, f"{method} {path} is implemented but PAT-denied"
             else:
                 # /messages, /messages/page, /token-usage sit outside the runs
-                # subtree and are PAT-denied pending the polling-surface
-                # decision — pinned here so widening it is a conscious edit.
+                # 树种和现在 PAT被拒于投票表层决
+                # 定之外被封在这里如此扩大是自觉的编辑
                 assert not admitted, f"{method} {path} is outside the PAT policy"
 
     for method, path in [
@@ -585,8 +585,8 @@ def test_pat_projects_policy_admits_exactly_the_mounted_routes():
             for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
                 assert is_pat_allowed_route(method, path), f"{method} {path} is implemented but PAT-denied"
 
-    # ``/config`` is a literal collection route, not a project id: admitted
-    # for PATs holding projects:read, with wrong methods default-denied.
+    # ``/config`` 是一字形的收集路径，不是项目id:
+    # 被PATs持有项目所接纳:被读取，错误的方法默认被否认。
     assert is_pat_allowed_route("GET", "/api/projects/config") is True
     assert is_pat_allowed_route("POST", "/api/projects/config") is False
     assert is_pat_allowed_route("PUT", "/api/projects/config") is False
@@ -597,9 +597,9 @@ def test_pat_projects_policy_admits_exactly_the_mounted_routes():
         ("GET", "/api/projects/p1/archive"),
         ("GET", "/api/projects/p1/restore"),
         ("POST", "/api/projects/p1/threads"),
-        # Document-shelf neighbors that must stay default-denied: the bare
-        # item read, collection deletes, wrong-method variants of the
-        # Slice C routes, and the Slice D trash routes.
+        # 被必须保持默认-拒绝的文档-已存邻居:
+        # 赤子项读取，收藏删除,Slic C路线的
+        # 错误方法变体，和Slic D垃圾路线。
         ("GET", "/api/projects/p1/documents/d1"),
         ("POST", "/api/projects/p1/documents/d1"),
         ("PUT", "/api/projects/p1/documents"),
@@ -608,9 +608,9 @@ def test_pat_projects_policy_admits_exactly_the_mounted_routes():
         ("GET", "/api/projects/p1/documents/from-thread"),
         ("GET", "/api/projects/p1/documents/d1/attach-to-thread/t1"),
         ("POST", "/api/projects/p1/thread-files"),
-        # Trash-tier neighbors that must stay default-denied: collection
-        # mutations on the listing, wrong-method variants of the Slice D
-        # routes, and the bare trash root.
+        # 被必须保持默认-拒绝的倒数级邻居:
+        # 上市时收集变异,Slices
+        # D路线错误的变体，和赤倒倒数根。
         ("POST", "/api/trash/documents"),
         ("DELETE", "/api/trash/documents"),
         ("GET", "/api/trash/documents/d1/restore"),
@@ -622,8 +622,8 @@ def test_pat_projects_policy_admits_exactly_the_mounted_routes():
     ]:
         assert not is_pat_allowed_route(method, path), f"{method} {path} is not implemented and must stay denied"
 
-    # Thread move (POST /api/threads/{id}/move) is admitted for PATs holding
-    # threads:write; other methods on the same path stay denied.
+    # 会话移取 POST /api/threads/ {id} /move )
+    # 被PATs 持有会话: write; 同一路径上的其他方法被拒绝。
     move_path = "/api/threads/6f1c2f0e-3b7a-4d2e-9c1a-2b5f0e8a1d3c/move"
     assert is_pat_allowed_route("POST", move_path) is True
     assert is_pat_allowed_route("GET", move_path) is False
@@ -658,8 +658,8 @@ def test_runs_read_only_pat_cannot_cancel_then_stream(client):
     assert denied.status_code == 403
     assert denied.json()["detail"] == "Permission denied: runs:cancel"
 
-    # The same route without an action is a plain stream join: runs:read is
-    # sufficient there.
+    # 没有动作的同一条路线是平
+    # 流相接: 跑:读就足够了。
     join = client.post(
         "/api/threads/t1/runs/run-1/stream",
         headers={"Authorization": f"Bearer {read_only['token']}"},
@@ -674,8 +674,8 @@ def test_runs_read_only_pat_cannot_cancel_then_stream(client):
     )
     assert allowed.status_code == 200
 
-    # Session callers keep the full permission set (with the CSRF pair their
-    # cookie-authenticated POST requires).
+    # 会话呼叫者保留完整的权限集(配对为
+    # CSRF 其饼干认证 POST 需要).
     from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, generate_csrf_token
 
     _session_cookie(client)
@@ -705,8 +705,8 @@ def test_runs_create_only_pat_cannot_use_mutating_multitask_strategy(client):
         assert denied.status_code == 403, denied.text
         assert denied.json()["detail"] == "Permission denied: runs:cancel"
 
-    # "reject" — explicitly and as the omitted default — does not touch
-    # existing runs and stays available to a create-only credential.
+    # "拒绝"——明确并作为被省略的默认——不会
+    # 触摸已存在的运行，并保留给只用于创建的证书。
     for body in ({"multitask_strategy": "reject"}, {}):
         allowed = client.post(
             "/api/threads/t1/runs",
@@ -724,8 +724,8 @@ def test_runs_create_only_pat_cannot_use_mutating_multitask_strategy(client):
     )
     assert privileged.status_code == 200
 
-    # Session callers keep the full permission set (with the CSRF pair their
-    # cookie-authenticated POST requires).
+    # 会话呼叫者保留完整的权限集(配对为
+    # CSRF 其饼干认证 POST 需要).
     from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, CSRF_HEADER_NAME, generate_csrf_token
 
     _session_cookie(client)
@@ -784,7 +784,7 @@ def test_start_run_gate_denies_create_only_credential_behaviorally():
         except HTTPException as gate_misfire:
             pytest.fail(f"gate misfired on reject: {gate_misfire.status_code} {gate_misfire.detail}")
         except Exception:
-            pass  # expected wiring failure past the gate — the gate let it through
+            pass  # 预期会有电线故障通过大门——大门让其通过
 
     asyncio.run(_allowed_past_gate())
 

@@ -30,7 +30,7 @@ All URLs are configurable via environment variables. **Read these env vars befor
 When making curl calls, always resolve the URL like this:
 
 ```bash
-# Resolve base URLs from env (do this FIRST before any API call)
+# 从嵌入中解析基址( 在任何 API 调用前做此 FIRST )
 DEERFLOW_URL="${DEERFLOW_URL:-http://localhost:2026}"
 DEERFLOW_GATEWAY_URL="${DEERFLOW_GATEWAY_URL:-$DEERFLOW_URL}"
 DEERFLOW_LANGGRAPH_URL="${DEERFLOW_LANGGRAPH_URL:-$DEERFLOW_URL/api/langgraph}"

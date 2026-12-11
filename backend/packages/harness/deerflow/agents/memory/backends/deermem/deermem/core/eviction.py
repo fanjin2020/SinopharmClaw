@@ -85,7 +85,7 @@ def _confirmation_freshness(
     if created_at is None:
         return 0.0
     elapsed = (now - created_at).total_seconds() / 86400
-    # Creation is weaker evidence than an explicit user confirmation.
+    # 创建比明确的用户确认更弱的证据。
     return 0.5 * _decay(elapsed_days=elapsed, half_life_days=half_life_days)
 
 
@@ -179,9 +179,9 @@ def select_facts_for_capacity(
     usage = usage or {}
     indexed_facts = list(enumerate(facts))
     scores: dict[str, FactEvictionScore] = {}
-    # Per-position scores: the input list may repeat a fact_id, and the public
-    # ``scores`` dict keeps only the last write per id, so ranking and the
-    # evicted audit must read each record's own score, not the shared id's.
+    # 平分分:输入列表可能重复 a fact_id,而公众
+    # ``scores`` dict只保留了每个id的最后一写，因此排名
+    # 和被逐审计必须读取每个记录自己的分数，而不是共享的id's.
     scored: list[FactEvictionScore] = []
     for index, fact in indexed_facts:
         fact_id = str(fact.get("id") or f"__missing_{index}")

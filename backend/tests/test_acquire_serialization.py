@@ -43,7 +43,7 @@ class TestSyncMutualExclusion:
 
         def worker(key):
             with serializer.hold(key):
-                barrier.wait()  # raises BrokenBarrierError if serialized
+                barrier.wait()  # 如果序列化，则加价 BrokenBarrierError
 
         t1 = threading.Thread(target=worker, args=("a",))
         t2 = threading.Thread(target=worker, args=("b",))
@@ -65,14 +65,14 @@ class TestAsyncContract:
     @pytest.mark.asyncio
     async def test_cancellation_before_acquire_leaks_nothing(self):
         serializer = AcquireSerializer()
-        with serializer.hold("k"):  # uncontended acquire, safe on the loop
+        with serializer.hold("k"):  # 安全无间断的获取
             waiter = asyncio.create_task(_hold_once(serializer, "k"))
-            await asyncio.sleep(0.05)  # let the waiter start blocking in the worker
+            await asyncio.sleep(0.05)  # 让服务员开始挡住工人
             waiter.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await waiter
-        # The worker acquires the now-free lock in the background; its done
-        # callback must release it and reclaim the entry.
+        # 工人在背景上获得现在的免费锁。其
+        # 已完成的回调必须释放并收回该入门。
         async with serializer.hold_async("k"):
             pass
         await _wait_for_table_empty(serializer)
@@ -97,9 +97,9 @@ class TestAsyncContract:
         with pytest.raises(asyncio.CancelledError):
             await waiter
 
-        # Once cancellation has been observed, cleanup must be completed by
-        # the acquire worker itself. Blocking this loop keeps asyncio Future
-        # callbacks from hiding a lock leak here.
+        # 一旦发现取消，清理工作必须由收购工人自
+        # 己完成。 封锁这一循环会防止Asyncio
+        # Future召回公司隐藏锁漏。
         release_holder.set()
         deadline = time.monotonic() + 2
         while serializer._table and time.monotonic() < deadline:
@@ -121,7 +121,7 @@ class TestAsyncContract:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        async with serializer.hold_async("k"):  # must not hang
+        async with serializer.hold_async("k"):  # 不得绞刑
             pass
         assert len(serializer._table) == 0
 
@@ -147,13 +147,13 @@ class TestAsyncContract:
             h = asyncio.create_task(holder())
             await entered.wait()
             w = asyncio.create_task(_hold_once(serializer, "k"))
-            for _ in range(5):  # loop stays responsive while w waits
+            for _ in range(5):  # 循环在等待时保持响应
                 await asyncio.sleep(0.02)
             assert not w.done()
             await h
             await asyncio.wait_for(w, 2)
         finally:
-            if previous is not None:  # fresh loops have no default executor yet
+            if previous is not None:  # 新鲜回路还没有默认执行器
                 loop.set_default_executor(previous)
 
     @pytest.mark.asyncio
@@ -218,8 +218,8 @@ class TestClose:
     async def test_close_does_not_invalidate_active_critical_section(self):
         serializer = AcquireSerializer()
         async with serializer.hold_async("k"):
-            serializer.close()  # must not raise, must not break exit
-        # New holders rejected afterwards:
+            serializer.close()  # 不得增加，不得突破退
+        # 出事后拒绝的新持有者:
         with pytest.raises(RuntimeError, match="closed") as error:
             async with serializer.hold_async("k"):
                 pass
@@ -228,7 +228,7 @@ class TestClose:
     @pytest.mark.asyncio
     async def test_executor_shutdown_between_checkout_and_schedule_reclaims_entry(self):
         serializer = AcquireSerializer()
-        serializer._executor.shutdown(wait=False, cancel_futures=True)  # simulates close() landing mid-window
+        serializer._executor.shutdown(wait=False, cancel_futures=True)  # 模拟关闭( ) 降落窗口中
         with pytest.raises(RuntimeError, match="closed") as error:
             async with serializer.hold_async("k"):
                 pass
@@ -241,12 +241,12 @@ class TestClose:
         RuntimeError("closed"), not a spurious CancelledError (#4741)."""
         serializer = AcquireSerializer(max_workers=1)
         blocker = threading.Event()
-        with serializer.hold("k"):  # uncontended acquire, safe on the loop
-            # Occupy the single worker so the waiter's acquire future stays
-            # queued (pending) and is cancelled by close()'s cancel_futures.
+        with serializer.hold("k"):  # 获得无中断的，在循环上安全占领单身工人所以
+            # 服务员获得的未来保持队列(等待) 并且被取消
+            # ()'s cancel_futures。
             occupied = asyncio.get_running_loop().run_in_executor(serializer.executor, blocker.wait, 5)
             waiter = asyncio.create_task(_hold_once(serializer, "k"))
-            await asyncio.sleep(0.1)  # let the waiter check out and queue its acquire
+            await asyncio.sleep(0.1)  # 让服务员检查并排队获取
             serializer.close()
             with pytest.raises(RuntimeError, match="closed") as error:
                 await waiter
@@ -266,8 +266,8 @@ class TestClose:
         with pytest.raises(asyncio.CancelledError):
             await waiter
 
-        # The acquire was abandoned by its caller but has not started. close()
-        # must not strand its checkout when cancelling the executor queue.
+        # 获取被其调用者放弃了， 但还没有开始。 关闭(
+        # ) 在取消执行者队列时， 决不能拖住其退出。
         serializer.close()
         blocker.set()
         await occupied

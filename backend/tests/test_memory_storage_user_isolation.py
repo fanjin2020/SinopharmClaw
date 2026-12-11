@@ -99,7 +99,7 @@ class TestUserIsolatedStorage:
         memory["user"]["workContext"]["summary"] = "initial"
         s.save(memory, user_id="alice")
 
-        s.load(user_id="alice")  # prime cache
+        s.load(user_id="alice")  # 质缓存
 
         user_file = base_dir / "users" / "alice" / "memory.json"
         import json

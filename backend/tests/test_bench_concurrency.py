@@ -80,14 +80,14 @@ def test_summarize_percentiles_are_monotonic_and_within_observed_range() -> None
     """p50 <= p95 <= p99 <= max always holds for any nonempty, nonnegative
     latency distribution -- a basic sanity invariant on the aggregation
     math itself, independent of what a real run happens to produce."""
-    latencies = [0.001 * i for i in range(1, 101)]  # 1ms..100ms, evenly spaced
+    latencies = [0.001 * i for i in range(1, 101)]  # 1ms.100ms,平空
     workers = [_worker(0, [_result(True, latency) for latency in latencies])]
     summary = bench.summarize(workers, n_workers=1, ops_per_worker=100)
 
     assert summary["latency_p50_ms"] <= summary["latency_p95_ms"]
     assert summary["latency_p95_ms"] <= summary["latency_p99_ms"]
     assert summary["latency_p99_ms"] <= summary["latency_max_ms"]
-    assert summary["latency_max_ms"] == 100.0  # the largest input, in ms
+    assert summary["latency_max_ms"] == 100.0  # 最大输入， 以毫秒计
 
 
 def test_summarize_percentiles_match_hand_computed_nearest_rank_values() -> None:
@@ -101,7 +101,7 @@ def test_summarize_percentiles_match_hand_computed_nearest_rank_values() -> None
     checkpoint_bench_common.percentile's (n-1)*p/100 nearest-rank
     interpolation, reused here, keeps them distinct from the max.
     """
-    latencies = [0.001 * i for i in range(1, 21)]  # 1ms..20ms
+    latencies = [0.001 * i for i in range(1, 21)]  # 1米20分双层
     workers = [_worker(0, [_result(True, latency) for latency in latencies])]
     summary = bench.summarize(workers, n_workers=1, ops_per_worker=20)
 
@@ -109,14 +109,14 @@ def test_summarize_percentiles_match_hand_computed_nearest_rank_values() -> None
     assert summary["latency_p95_ms"] == 19.05
     assert summary["latency_p99_ms"] == 19.81
     assert summary["latency_max_ms"] == 20.0
-    # the specific bug: p95 and p99 must NOT both equal the max
+    # 特定错误: p95和p99 两者必须 NOT 均等于最大值
     assert summary["latency_p95_ms"] != summary["latency_max_ms"]
     assert summary["latency_p99_ms"] != summary["latency_max_ms"]
 
 
 def test_summarize_percentiles_match_hand_computed_values_at_documented_sample_size() -> None:
     """Same shape of check at the documented default sample size (100 ops)."""
-    latencies = [0.001 * i for i in range(1, 101)]  # 1ms..100ms
+    latencies = [0.001 * i for i in range(1, 101)]  # 耗时范围 1 毫秒至 100 毫秒
     workers = [_worker(0, [_result(True, latency) for latency in latencies])]
     summary = bench.summarize(workers, n_workers=1, ops_per_worker=100)
 
@@ -212,4 +212,4 @@ def test_summarize_throughput_uses_slowest_worker_operation_window() -> None:
     ]
     summary = bench.summarize(workers, n_workers=2, ops_per_worker=25)
     assert summary["ops_window_s"] == 5.0
-    assert summary["throughput_ops_per_s"] == 10.0  # 50 ops / 5s
+    assert summary["throughput_ops_per_s"] == 10.0  # 50 行动 / 5s

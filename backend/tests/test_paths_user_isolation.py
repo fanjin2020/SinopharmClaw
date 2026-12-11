@@ -47,7 +47,7 @@ class TestMakeSafeUserId:
         from deerflow.config.paths import make_safe_user_id
 
         result = make_safe_user_id("user@example.com")
-        # Sanitized prefix plus a stable digest of the original.
+        # 被卫生化的前缀外加原作的稳定消化。
         assert result.startswith("user-example-com-")
         assert len(result.rsplit("-", 1)[1]) == 16
         assert result == "user-example-com-b4c9a289323b21a0"
@@ -57,7 +57,7 @@ class TestMakeSafeUserId:
         from deerflow.config.paths import make_safe_user_id
 
         safe = make_safe_user_id("用户/../etc")
-        # Must be usable as a filesystem-scoped bucket without raising.
+        # 必须是可以用作文件系统扫描桶而不升起的。
         assert paths.user_dir(safe) == paths.base_dir / "users" / safe
 
     def test_distinct_unsafe_ids_do_not_collide(self):
@@ -265,7 +265,7 @@ class TestEnsureAndDeleteWithUserId:
         assert not paths.thread_dir("t1", user_id="u1").exists()
 
     def test_delete_thread_dir_idempotent(self, paths: Paths):
-        paths.delete_thread_dir("nonexistent", user_id="u1")  # should not raise
+        paths.delete_thread_dir("nonexistent", user_id="u1")  # 不应该提高
 
     def test_delete_thread_dir_retries_read_only_files(self, paths: Paths, monkeypatch):
         """Windows refuses a read-only file even though the parent is writable."""
@@ -276,8 +276,8 @@ class TestEnsureAndDeleteWithUserId:
         real_unlink = os.unlink
 
         def windows_unlink(path, *args, **kwargs):
-            # POSIX deletes through ``os.unlink(name, dir_fd=...)``, so the refusal
-            # has to key on that call shape to fire anywhere but Windows.
+            # POSIX 删除通过 ``os.unlink(name, dir_fd=...)``,
+            # 所以拒绝必须在那个调用形状上按键，以在除Windows以外的任何地方开火。
             dir_fd = kwargs.get("dir_fd")
             try:
                 if dir_fd is not None:
@@ -314,10 +314,10 @@ class TestEnsureAndDeleteWithUserId:
     def test_user_scoped_and_legacy_are_independent(self, paths: Paths):
         paths.ensure_thread_dirs("t1", user_id="u1")
         paths.ensure_thread_dirs("t1")
-        # Both exist independently
+        # 两者独立存在
         assert paths.thread_dir("t1", user_id="u1").exists()
         assert paths.thread_dir("t1").exists()
-        # Delete one doesn't affect the other
+        # 删掉一个不影响另一个
         paths.delete_thread_dir("t1", user_id="u1")
         assert not paths.thread_dir("t1", user_id="u1").exists()
         assert paths.thread_dir("t1").exists()

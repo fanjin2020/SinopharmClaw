@@ -127,8 +127,8 @@ test("updates rendered thread state without receiving a values frame", async () 
           artifacts: ["report.md"],
           tool_artifacts: toolArtifacts,
           goal,
-          // The same message also arrives through messages-tuple. The update
-          // path must not apply it a second time.
+          // 同一消息也通过消息图普到达。
+          // 更新路径不能第二次应用。
           messages: [existingMessage],
           title: "After",
           todos,

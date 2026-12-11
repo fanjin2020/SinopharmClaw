@@ -65,7 +65,7 @@ def provider(isolated_paths, tmp_path):
 
 
 # ──────────────────────────────────────────────────────────────────────────
-# 1. Direct Sandbox API accepts the virtual path contract for ``acquire(tid)``
+# 1. 直接沙箱 API 接受 ``acquire(tid)`` 的虚拟路径合同
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -99,7 +99,7 @@ def test_list_dir_via_public_api_with_virtual_path(provider):
     sbx = provider.get(sandbox_id)
     sbx.write_file("/mnt/user-data/workspace/foo.txt", "x")
     entries = sbx.list_dir("/mnt/user-data/workspace")
-    # entries should be reverse-resolved back to the virtual prefix
+    # 条目应倒转解回虚拟前缀
     assert any("/mnt/user-data/workspace/foo.txt" in e for e in entries)
 
 
@@ -133,7 +133,7 @@ def test_execute_command_lists_aggregate_user_data_root(provider):
     subdirs — matching the AIO container's natural filesystem view."""
     sandbox_id = provider.acquire("alpha")
     sbx = provider.get(sandbox_id)
-    # Touch all three subdirs so they materialise on disk
+    # 触摸所有三个子目录， 使其在磁盘上实现
     sbx.write_file("/mnt/user-data/workspace/.keep", "")
     sbx.write_file("/mnt/user-data/uploads/.keep", "")
     sbx.write_file("/mnt/user-data/outputs/.keep", "")
@@ -192,8 +192,8 @@ def test_list_dir_on_user_data_root_does_not_duplicate_subdir_mounts(provider):
     """
     sandbox_id = provider.acquire("alpha")
     sbx = provider.get(sandbox_id)
-    # Touch all three subdirs so they materialise on disk and are found by the
-    # underlying (non-overlay) directory scan.
+    # 触摸所有三个子目录，使其在磁盘上被实际
+    # 化，并被基础(非重叠)目录扫描所发现。
     sbx.write_file("/mnt/user-data/workspace/.keep", "")
     sbx.write_file("/mnt/user-data/uploads/.keep", "")
     sbx.write_file("/mnt/user-data/outputs/.keep", "")
@@ -217,7 +217,7 @@ def test_list_dir_on_skills_root_lists_category_mounts(provider):
     sandbox_id = provider.acquire("alpha")
     sbx = provider.get(sandbox_id)
 
-    # Pin the scenario: the default category layout, no aggregate root mapping.
+    # 平线方案:默认类别布局，不绘制集合根图。
     mounted = {m.container_path for m in sbx.path_mappings}
     assert "/mnt/skills" not in mounted
     assert mounted >= {"/mnt/skills/public", "/mnt/skills/custom", "/mnt/skills/legacy", "/mnt/skills/integrations"}
@@ -246,7 +246,7 @@ def test_update_file_with_virtual_path_for_remote_sync_scenario(provider):
 
 
 # ──────────────────────────────────────────────────────────────────────────
-# 2. Per-thread isolation (no cross-thread state leaks)
+# 2. 被逐行隔离( 无交叉行走状态泄漏)
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -268,7 +268,7 @@ def test_per_thread_user_data_mapping_isolated(provider, isolated_paths):
     sbx_b = provider.get(sid_b)
 
     sbx_a.write_file("/mnt/user-data/workspace/secret.txt", "alpha-only")
-    # The same virtual path resolves to a different host path in thread "beta"
+    # 相同的虚拟路径解析到不同的主机路径会话 “β” 中
     with pytest.raises(FileNotFoundError):
         sbx_b.read_file("/mnt/user-data/workspace/secret.txt")
 
@@ -301,7 +301,7 @@ def test_agent_written_paths_per_thread_isolation(provider):
 
 
 # ──────────────────────────────────────────────────────────────────────────
-# 3. Lifecycle: get / release / reset
+# 3. 生命周期: 获取/ 发布/ 重置
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -325,8 +325,8 @@ def test_release_is_noop_keeps_instance_available(provider):
 
 
 def test_reset_clears_both_generic_and_per_thread_caches(provider):
-    provider.acquire()  # populate generic
-    provider.acquire("alpha")  # populate per-thread
+    provider.acquire()  # 通用填充
+    provider.acquire("alpha")  # 按行数填充
     assert provider._generic_sandbox is not None
     assert provider._thread_sandboxes
 
@@ -336,7 +336,7 @@ def test_reset_clears_both_generic_and_per_thread_caches(provider):
 
 
 # ──────────────────────────────────────────────────────────────────────────
-# 4. is_local_sandbox detects both generic and per-thread ids
+# 4. is_local_sandbox 检测到通用和每行道的ID
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -355,7 +355,7 @@ def test_is_local_sandbox_accepts_generic_and_per_thread_id_formats():
 
 
 # ──────────────────────────────────────────────────────────────────────────
-# 5. Concurrency safety (Copilot review feedback)
+# 5. 并发安全(飞行员审查反馈)
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -372,7 +372,7 @@ def test_concurrent_acquire_same_thread_yields_single_instance(provider):
 
     from deerflow.sandbox.local import local_sandbox as local_sandbox_module
 
-    # Force a wide race window by slowing the LocalSandbox constructor down.
+    # 通过减速 LocalSandbox 构造器来强制宽跑出一个赛道窗口。
     original_init = local_sandbox_module.LocalSandbox.__init__
 
     def slow_init(self, *args, **kwargs):
@@ -396,9 +396,9 @@ def test_concurrent_acquire_same_thread_yields_single_instance(provider):
         for t in threads:
             t.join()
 
-    # Every racer must observe the same ``sandbox_id``…
+    # 每个赛车手都必须遵守同样的 ``sandbox_id``..
     assert len(set(results)) == 1, f"Racers saw different ids: {results}"
-    # …and the cache must hold exactly one instance for ``alpha``.
+    # ...缓存必须有一个实例， 用于 ``alpha``.
     assert len(provider._thread_sandboxes) == 1
     assert ("default", "alpha") in provider._thread_sandboxes
 
@@ -428,7 +428,7 @@ def test_concurrent_acquire_distinct_threads_yields_distinct_instances(provider)
 
 
 # ──────────────────────────────────────────────────────────────────────────
-# 6. Bounded memory growth (Copilot review feedback)
+# 6. 增长记忆
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -446,7 +446,7 @@ def test_thread_sandbox_cache_is_bounded(isolated_paths, tmp_path):
     for i in range(5):
         provider.acquire(f"t{i}", user_id="default")
 
-    # Only the 3 most-recent thread_ids should be retained.
+    # 仅保留最晚的3个 thread_ids.
     assert set(provider._thread_sandboxes.keys()) == {("default", "t2"), ("default", "t3"), ("default", "t4")}
     assert provider.get("local:default:t0") is None
     assert provider.get("local:default:t4") is not None
@@ -464,9 +464,9 @@ def test_lru_promotes_recently_used_thread(isolated_paths, tmp_path):
 
     for name in ["a", "b", "c"]:
         provider.acquire(name, user_id="default")
-    # Touch "a" via ``get`` so it becomes most-recently used.
+    # 触取"a"通过 ``get``,因此它成为了最被使用的最新。
     provider.get("local:default:a")
-    # Adding a fourth thread should evict "b" (the new LRU), not "a".
+    # 加上第四个会话，应该驱逐"b"(新" LRU "),而不是"a".
     provider.acquire("d", user_id="default")
 
     assert ("default", "a") in provider._thread_sandboxes

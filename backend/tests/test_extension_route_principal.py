@@ -128,12 +128,12 @@ def test_the_installed_resolver_suppresses_admin_for_pat_callers(_stub_app_confi
     assert pat_principal.is_admin is False
     assert "admin" not in pat_principal.roles
 
-    # Control: the same admin over a session cookie still projects admin.
+    # 控制: 同一管理员通过会话 cookie 仍然在管理中进行。
     session_request = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(id="u1", system_role="admin"), auth_source=AUTH_SOURCE_SESSION))
     session_principal = resolver(session_request)
     assert session_principal.is_admin is True
     assert session_principal.roles == ("admin",)
 
-    # A non-admin PAT keeps its plain role: only admin signals are suppressed.
+    # 非admin PAT 保持了平庸的作用:只有admin信号被压制。
     plain_pat_request = SimpleNamespace(state=SimpleNamespace(user=SimpleNamespace(id="u2", system_role="user"), auth_source=AUTH_SOURCE_PAT))
     assert resolver(plain_pat_request).roles == ("user",)

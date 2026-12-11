@@ -110,7 +110,7 @@ class TestAttributes:
         attrs = {"team": "platform"}
         p = build_principal_from_context({"authz_attributes": attrs}, default_role="user")
         assert p.attributes == {"team": "platform"}
-        # Mutating input after build must not affect Principal
+        # 建构后调换输入不得影响主
         attrs["team"] = "changed"
         assert p.attributes["team"] == "platform"
 
@@ -121,7 +121,7 @@ class TestAttributes:
     @pytest.mark.parametrize(
         "invalid",
         [
-            [("key", "value")],  # list of tuples (not a Mapping at runtime)
+            [("key", "value")],  # 拖拉机列表(不是绘图运行时)
             "not a mapping",
             42,
             [1, 2, 3],

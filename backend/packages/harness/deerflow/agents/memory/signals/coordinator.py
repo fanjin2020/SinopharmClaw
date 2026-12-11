@@ -193,7 +193,7 @@ class MemorySignalCoordinator:
             )
         self._cache = AnswerCache(size=self._cache_size(), ttl_seconds=self._cache_ttl()) if self._combined else None
 
-    # --- construction helpers --------------------------------------------
+    # -- -- 建筑助行者 -- -- —— 建康。
 
     def _both_combinable(self) -> bool:
         return isinstance(self._prescreen, CombinablePrescreen) and isinstance(self._classifier, CombinableClassifier) and self._combine != COMBINE_NEVER
@@ -215,7 +215,7 @@ class MemorySignalCoordinator:
         assert isinstance(self._classifier, CombinableClassifier)
         return self._sharing_key(self._prescreen) == self._sharing_key(self._classifier)
 
-    # --- the judge -------------------------------------------------------
+    # —— 法官 -- -- —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— --
 
     def __call__(self, context: Mapping[str, object]) -> MemoryBatchVerdict:
         """Hook entry point: DeerMem hands over a plain mapping, not a host type.
@@ -283,8 +283,8 @@ class MemorySignalCoordinator:
         try:
             return _SideOutcome(decision=self._prescreen.decide(_prescreen_request(context)))
         except TypeSafeError:
-            # The provider propagates a request-level failure (see its contract) so
-            # this round can record it; the caller still extracts as usual (L2).
+            # 电话提供方宣传请求级失败(参见合同),所以
+            # 本轮可以录入。呼叫者仍然照常取出(L2).
             return _request_failure(self._prescreen.name)
 
     def _decide_classifier(self, context: MemoryBatchContext) -> _SideOutcome:
@@ -320,28 +320,28 @@ class MemorySignalCoordinator:
         cache_key = (self._sharing_key(self._prescreen), logical_set, context.digest)
         held = self._cache.get(cache_key)
         answers: dict[str, Answer] = dict(held.answers) if held is not None else {}
-        # Per-answer model provenance: merging a later partial response must not
-        # re-attribute answers already held (served by a different model) to the new
-        # one, or a later full cache hit reports the wrong model for the verdict.
+        # 偶答模式出处:合并后部分响应不得将已经
+        # 持有(由不同模式服务)的答案重新归属于新
+        # 答案，或后全缓存命中报告判断错误模式。
         models: dict[str, str] = dict(held.models) if held is not None else {}
         missing = {question_id: question for question_id, question in wanted.items() if question_id not in answers}
-        # Question ids answered by the network this round. A side is a cache hit only
-        # when it consumed none of them, so its ``cached`` flag — and the shadow
-        # evaluation's network-sample count — tracks the answers it actually used,
-        # not what the round as a whole did (S18 / per-question cache contract).
+        # 网络本轮回答的问题ID. 一方只是当它没有消耗它们时
+        # 的缓存被击中，所以它的 ``cached`` 旗—
+        # —和影子评价的网络样本计数——追踪它实际使用的答案，
+        # 而不是整个回合所做的 S18 /每个问题缓存合同).
         fetched: set[str] = set()
         fetched_model: str | None = None
 
         if missing:
-            # Either client can carry the request: a combined deployment guarantees
-            # every effective setting matches, so the eligible side asks.
+            # 任一客户端都可以携带请求:一个组合部署保证
+            # 每个有效的设置匹配，所以符合条件的一方会问。
             asker = self._prescreen if prescreen_eligibility.eligible else self._classifier
             try:
                 answer_set = asker.ask(context.batch_text, missing)
             except TypeSafeError:
-                # A whole-request failure writes no bucket and leaves every eligible
-                # side without a result: they fall back and the round records why
-                # (S2/S7). An ineligible side keeps its own reason.
+                # 整个要求失败不会写出桶子，而让每个符合条件的一方
+                # 都无果而终:它们倒回了，圆形记录了为什么 S2
+                # / S7 )。 不合格的一方保留了自己的理由。
                 failed = _request_failure("prescreen+signal_classification" if prescreen_eligibility.eligible and classifier_eligibility.eligible else asker.name)
                 return (
                     failed if prescreen_eligibility.eligible else _SideOutcome(),
@@ -354,8 +354,8 @@ class MemorySignalCoordinator:
             if answer_set.answers:
                 self._cache.put(cache_key, CachedVerdict(answers=dict(answers), models=dict(models)))
 
-        # ``_interpret_side`` answers ``None`` for a question-level failure: the request
-        # was usable, this side's verdict was not (which is not a request failure).
+        # ``_interpret_side`` 回答一个问题级失败
+        # ``None``:请求是可用的，这一方的判决不是(这并非请求失败).
         return (
             _SideOutcome(decision=self._interpret_side(self._prescreen, answers, fetched=fetched, fetched_model=fetched_model, bucket=held)) if prescreen_eligibility.eligible else _SideOutcome(),
             _SideOutcome(decision=self._interpret_side(self._classifier, answers, fetched=fetched, fetched_model=fetched_model, bucket=held)) if classifier_eligibility.eligible else _SideOutcome(),
@@ -381,7 +381,7 @@ class MemorySignalCoordinator:
             return side.interpret(answers, model=fetched_model or "", cached=False)
         return side.interpret(answers, model=bucket.model_for(side.questions()) if bucket is not None else "", cached=True)
 
-    # --- phase A ---------------------------------------------------------
+    # ---甲级联赛------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _prescreen_eligibility(self, context: MemoryBatchContext, batch_length: int) -> _Eligibility:
         if self._prescreen is None or self._prescreen_mode == PRESCREEN_OFF:
@@ -391,10 +391,10 @@ class MemorySignalCoordinator:
         if context.bypass_watermark:
             return _Eligibility(False, REASON_EMERGENCY)
         if context.signals:
-            # L3: deterministic positive evidence outranks a model negative verdict.
+            # L3:定型正证据胜过模式负面判断。
             return _Eligibility(False, REASON_SIGNALS)
         if context.staleness_review_enabled or context.consolidation_enabled:
-            # L8: a skip would also skip that batch's maintenance review.
+            # L8:跳过也会跳过这批的维护检讨。
             return _Eligibility(False, REASON_MAINTENANCE)
         if self._over_limit(self._prescreen, batch_length):
             return _Eligibility(False, REASON_OVER_LIMIT)
@@ -423,7 +423,7 @@ class MemorySignalCoordinator:
         limit = getattr(side, "max_state_chars", None)
         return isinstance(limit, int) and batch_length > limit
 
-    # --- phase C ---------------------------------------------------------
+    # --- 阶段 C ---
 
     def _consume(
         self,
@@ -446,7 +446,7 @@ class MemorySignalCoordinator:
         hints = classifier_decision.labels if (classifier_eligibility.eligible and isinstance(classifier_decision, MemorySignalDecision) and self._classifier_mode == MODE_HINTS) else frozenset()
         vetoed = False
         if skip and hints:
-            # §2.2.7: the only way a model verdict changes the extraction decision.
+            # §2.2.7:模型判决改变取出决定的唯一方式。
             skip = False
             vetoed = True
             payload["skip_vetoed_by_model_signal"] = True
@@ -482,14 +482,14 @@ class MemorySignalCoordinator:
             "model": decision.model if decision is not None else None,
             "cached": decision.cached if decision is not None else None,
             "digest": context.digest,
-            # The deterministic set is recorded on both sides' records: the two
-            # channels must stay separately auditable even when only one side is on.
+            # 定型套接字记录在双方的记录上:即使只有
+            # 一方在，两个频道也必须保持可单独审计。
             "signals": sorted(context.signals),
             "duration_ms": duration_ms,
             "fallback_reason": None if decision is not None else _fallback_reason(eligibility, outcome),
         }
 
-    # --- identity --------------------------------------------------------
+    # --- 身份 ---
 
     def release_policy_parameters(self) -> dict[str, object]:
         """Both sides' policy identities plus the combination policy (never a credential)."""

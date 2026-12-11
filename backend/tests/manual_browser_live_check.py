@@ -35,7 +35,7 @@ def _welcome_page(username: str) -> str:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    def log_message(self, *args):  # silence server logs
+    def log_message(self, *args):  # 静默服务器日志
         pass
 
     def do_GET(self):
@@ -130,9 +130,9 @@ def main() -> int:
         from deerflow.client import DeerFlowClient
 
         config_path = _write_config(tmpdir)
-        # Make config resolution deterministic: get_available_tools() re-resolves
-        # via get_app_config(), which would otherwise pick up a project-root
-        # config.yaml. DEER_FLOW_CONFIG_PATH is resolution priority #2.
+        # 使配置分辨率确定性: get_available_tools ()通过
+        # get_app_config ()重新解决，否则将取出项目根子
+        # config.yaml. DEER_FLOW_CONFIG_PATH 是决议优先级2.
         os.environ["DEER_FLOW_CONFIG_PATH"] = str(config_path)
         client = DeerFlowClient(config_path=str(config_path))
 

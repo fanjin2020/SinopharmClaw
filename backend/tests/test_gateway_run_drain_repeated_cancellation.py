@@ -27,15 +27,15 @@ async def test_run_drain_waits_for_shutdown_across_repeated_cancellation():
     await asyncio.wait_for(shutdown_started.wait(), timeout=1.0)
 
     drain_task.cancel("first shutdown cancellation")
-    # Let the helper observe and remember the first cancellation, then suspend
-    # again while the still-blocked RunManager.shutdown() task remains alive.
+    # 让帮助者观察并记住第一次取消，然后在被仍然封锁
+    # RunManager.shutdown()任务还活着时再次暂停。
     await asyncio.sleep(0)
     assert not drain_task.done()
 
-    # A second SIGINT / graceful-shutdown cancellation arrives while the helper
-    # is already draining after the first one. It must keep owning that wait so
-    # the surrounding AsyncExitStack cannot close the checkpointer underneath
-    # still-running run tasks.
+    # 第二次 SIGINT /优雅地被取消，而帮助
+    # 者在第一次取消之后已经排水。它必须保持自己在等
+    # 待，这样周围 AsyncExitStack
+    # 就不能关闭仍在运行的运行任务检查点存储器之下。
     drain_task.cancel("second shutdown cancellation")
     await asyncio.sleep(0)
     escaped_before_shutdown_finished = drain_task.done()

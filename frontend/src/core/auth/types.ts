@@ -1,31 +1,31 @@
 import { z } from "zod";
 
-// ── User schema (single source of truth) ──────────────────────────
+// QQ 用户计划( 唯一的真理来源) @ @ info
 
 export const userSchema = z.object({
   id: z.string(),
-  // Plain string: the backend owns address validation (pydantic EmailStr at
-  // registration, the IdP for OIDC) and accepts forms zod's email() rejects,
-  // such as `a&b@example.com`, `a@b.c` and Unicode addresses. Re-checking them
-  // here turned those accounts' sessions into gateway_unavailable and failed
-  // the admin user list. Empty is invalid backend-side.
+  // 平面字符串:后端拥有地址验证(pydantic EmailStr 在注册
+  // 时， IDP for OIDC ), 并接受 Zod 的电子邮件() 拒
+  // 绝表， 如 `a&b@example.com`, `a@b.c` 和
+  // Unicode 地址。 在此重新检查后， 这些账户的会话变为
+  // gateway_unavailable, 并且失败了管理用户列表。 空是无效的后端侧。
   email: z.string().min(1),
-  // Plain string, kept in lockstep with the backend User model (RFC #4063
-  // gap 2): custom roles configured in the authorization provider are
-  // assignable via the admin API and arrive here verbatim. Empty is invalid
-  // backend-side (min_length=1); admin checks compare === "admin" so any
-  // other value is simply non-admin.
+  // 平面字符串，与后端用户模式 RFC #4063相
+  // 锁:授权中配置的自定义角色提供方可以通过管理员
+  // API 指定，并逐字到达此处。 空是无效后端侧
+  // min_length =1); 管理员检查比
+  // 较"admin",所以其他任何值都只是非管理员。
   system_role: z.string().min(1),
   needs_setup: z.boolean().optional().default(false),
-  // Account lifecycle (RFC #4063 gap 3): true when the account is
-  // operator-suspended. Optional so pre-gap-3 backends (and test literals)
-  // parse unchanged — absent means not disabled.
+  // 账户生命周期 RFC #4063相差3:
+  // true 当账户为操作员-被暂停时，可选的预加-3
+  // 后端(和测试字)不作修改——缺位表示不禁用。
   disabled: z.boolean().optional(),
   oauth_provider: z.string().nullable().optional().default(null),
-  // Effective route permissions (RFC #4063 Phase 4). Optional + nullable:
-  // absent = pre-Phase-4 backend, null = credential-creation response that
-  // never resolved them — both are consumed as "permissive, unresolved", see
-  // hasPermission() in ./permissions.
+  // 有效路由权限 RFC #4063阶段4)可选+可作废:
+  // 缺 = 前4阶段后端， null = 从未解决过这些问题的
+  // 证书创建反应—— 两者都作为“允许性，未解决”,见
+  // hasPermission (). /permissions.
   permissions: z.array(z.string()).nullable().optional(),
 });
 
@@ -33,7 +33,7 @@ export type User = Omit<z.infer<typeof userSchema>, "oauth_provider"> & {
   oauth_provider?: string | null;
 };
 
-// ── SSR auth result (tagged union) ────────────────────────────────
+// ── SSR 校正结果( 标记的结合) QQ
 
 export type AuthResult =
   | { tag: "authenticated"; user: User }
@@ -53,14 +53,14 @@ export function buildLoginUrl(returnPath: string): string {
 }
 
 /**
- * The page the browser is on, query string and fragment included, as a
- * `next` target.
+ * 浏览器的页面，查询字符串和碎
+ * 片，作为 `next` 目标。
  *
- * Every client-side bounce for an expired session uses this, so they agree:
- * pages that carry their target in the query (a `?task_id=` deep link, the
- * artifact viewer) are otherwise unrecoverable after login, which lands on the
- * default workspace instead. Browser-only; the server cannot see the URL from
- * a layout, and never sees the fragment at all.
+ * 每个客户端的反弹都用这个，所以他们同意:
+ * 查询中载有目标(a `?task_id=` 深链接，
+ * 产物查看器)的页面在登录后无法恢复， 输入后会降
+ * 落在默认的工作空间上。 浏览器只使用浏览器。 服务
+ * 器无法从布局中看到 URL, 并且根本不能看到碎片。
  */
 export function currentReturnPath(): string {
   const { pathname, search, hash } = window.location;
@@ -68,13 +68,13 @@ export function currentReturnPath(): string {
 }
 
 /**
- * Login-page URL that surfaces the account-disabled reason (#4063 gap 3).
- * A disabled account cannot sign back in, so unlike buildLoginUrl there is
- * no `next` target to preserve.
+ * 登录页 URL,该页会显示账户失效的原因#4063相通3.
+ * 已停用账户不能重新登录，因此与 buildLoginUrl
+ * 不同，没有 `next` 目标可以保存。
  */
 export const ACCOUNT_DISABLED_LOGIN_URL = "/login?error=account_disabled";
 
-// ── Backend error response parsing ────────────────────────────────
+// 后端错误反应解析 QQ
 
 const AUTH_ERROR_CODES = [
   "invalid_credentials",
@@ -107,20 +107,20 @@ const ErrorDetailSchema = z.object({
 });
 
 export function parseAuthError(data: unknown): AuthErrorResponse {
-  // Try top-level {code, message} first
+  // 尝试顶级 {code, message} 第一位
   const parsed = AuthErrorSchema.safeParse(data);
   if (parsed.success) return parsed.data;
 
-  // Unwrap FastAPI's {detail: {code, message}} envelope
+  // 取消行 FastAPI {详细内容: {code, messages}\ 信封
   if (typeof data === "object" && data !== null && "detail" in data) {
     const detail = (data as Record<string, unknown>).detail;
     const nested = AuthErrorSchema.safeParse(detail);
     if (nested.success) return nested.data;
-    // Legacy string-detail responses
+    // 遗留字符串-细节响应
     if (typeof detail === "string") {
       return { code: "invalid_credentials", message: detail };
     } else if (Array.isArray(detail)) {
-      // Handle list of error details (e.g. from Pydantic validation)
+      // 处理错误细节列表 e.g. from Pydantic 验证。
       const firstDetail = detail[0];
       if (typeof firstDetail === "object" && firstDetail !== null) {
         const errorDetail = ErrorDetailSchema.safeParse(firstDetail);

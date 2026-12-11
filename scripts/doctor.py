@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Literal
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 Status = Literal["ok", "warn", "fail", "skip"]
@@ -119,12 +119,12 @@ def _has_non_empty_token(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-# Acceptance rules mirror backend/packages/harness/deerflow/models/credential_loader.py
-# (``load_codex_cli_credential``, ``_extract_claude_code_credential`` + ``is_expired``), which
-# stays the source of truth; keep the two in lockstep when the loader changes. The mirror is
-# deliberate: importing the loader could consume the one-shot
-# CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR handoff. Both sides treat a whitespace-only token
-# as absent in every layout, so doctor accepts exactly the files the loader accepts.
+# 接受规则镜像后端/包/发条/发条/出行/型号/ credential_loader.py
+# ``load_codex_cli_credential``, ``_extract_claude_code_credential``
+# + ``is_expired`` ),这款规则保留了真理的来源。
+# 在装货机改变时，将两者锁入锁中。 镜像是故意的:导入装货机可以消耗一发
+# CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR 的接发。 双方处理的是只白空的表示物。
+# 医生接受装入器接受的文件
 def _codex_auth_file_has_access_token(path: Path) -> bool:
     data = _load_json_object(path)
     if data is None:
@@ -146,7 +146,7 @@ def _claude_credentials_file_has_access_token(path: Path) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Check result container
+# 检查结果容器
 # ---------------------------------------------------------------------------
 
 
@@ -173,7 +173,7 @@ class CheckResult:
 
 
 # ---------------------------------------------------------------------------
-# Individual checks
+# 个人检查
 # ---------------------------------------------------------------------------
 
 
@@ -275,7 +275,7 @@ def check_nginx() -> CheckResult:
     )
 
 
-# Environment variables that choose which config file the Gateway loads.
+# 选择配置文件网关载重的环境变量。
 CONFIG_LOCATION_ENV_VARS = ("DEER_FLOW_CONFIG_PATH", "DEER_FLOW_PROJECT_ROOT")
 
 
@@ -302,9 +302,9 @@ def resolve_config_path() -> tuple[Path, CheckResult | None]:
     try:
         from deerflow.config.app_config import AppConfig
     except Exception as exc:
-        # Keep diagnosing a broken backend environment instead of crashing
-        # (any import-time failure, as in check_config_loadable); the
-        # YAML-only checks still run against the most likely path.
+        # 继续诊断一个破碎的后端环境，而不是崩溃(任何导入时间
+        # 失败，如 check_config_loadable )
+        # ; YAML - 只有检查仍然运行在最可能路径上。
         return Path(config_env) if config_env else default_path, CheckResult(
             "config.yaml found",
             "fail",
@@ -316,7 +316,7 @@ def resolve_config_path() -> tuple[Path, CheckResult | None]:
         return AppConfig.resolve_config_path(), None
     except FileNotFoundError as exc:
         if not config_env:
-            # Nothing at the default locations: a plain missing config.
+            # 默认位置上无任何信息: 一个普通缺失的配置。
             return default_path, None
         return Path(config_env), CheckResult(
             "config.yaml found",
@@ -431,7 +431,7 @@ def check_llm_api_key(config_path: Path) -> list[CheckResult]:
             data = yaml.safe_load(f) or {}
 
         for model in data.get("models") or []:
-            # Collect all values that look like $ENV_VAR references
+            # 收集所有看起来像 $ENV_VAR 引用的值
             def _collect_env_refs(obj: object) -> list[str]:
                 refs: list[str] = []
                 if isinstance(obj, str) and obj.startswith("$"):
@@ -481,7 +481,7 @@ def check_llm_package(config_path: Path) -> list[CheckResult]:
             use = model.get("use", "")
             if ":" in use:
                 package_path = use.split(":")[0]
-                # e.g. langchain_openai → langchain-openai
+                # e.g. langchain_openai —— 朗链-开通。
                 top_level = package_path.split(".")[0]
                 pip_name = top_level.replace("_", "-")
                 if pip_name in seen_packages:
@@ -642,8 +642,8 @@ def check_web_tool(config_path: Path, *, tool_name: str, label: str) -> CheckRes
                     val = os.environ.get(env_name)
                     if val and val.strip():
                         return ("ok", f"{env_name} set from config")
-                    # The referenced var is unset; fall through to the default
-                    # env var below, which tools use as a runtime fallback.
+                    # 引用的 var 是不设。 倒入下面的默认
+                    # env var, 工具使用为 a 运行时回退。
                 else:
                     return ("warn", f"literal {key_field} set in config")
 
@@ -673,14 +673,14 @@ def check_web_tool(config_path: Path, *, tool_name: str, label: str) -> CheckRes
                 from deerflow.community.url_safety import validate_delegated_backend_url
                 from deerflow.config.app_config import AppConfig
 
-                # Resolve only backend settings: credential diagnostics below
-                # still need the literal values and environment references.
+                # 解析仅后端设置:下面的证书诊
+                # 断仍然需要字面值和环境参考。
                 cfg = AppConfig.resolve_env_variables({key: tool[key] for key in ("base_url", "network_isolation_confirmed") if key in tool})
                 base_url = cfg.get("base_url", default_url)
                 if provider == "fastcrw" and cfg.get("base_url") is None:
                     base_url = os.environ.get("CRW_API_URL", default_url)
                 if provider == "firecrawl" and base_url is None:
-                    # The SDK uses its public cloud endpoint when unset.
+                    # SDK 未定时会使用其公用云端。
                     return None
                 confirmed = cfg.get("network_isolation_confirmed")
                 confirmed = confirmed if isinstance(confirmed, bool) else isinstance(confirmed, str) and confirmed.strip().lower() in {"1", "true", "yes", "on"}
@@ -688,8 +688,8 @@ def check_web_tool(config_path: Path, *, tool_name: str, label: str) -> CheckRes
                 return (provider_label, error) if error else None
             return None
 
-        # Check every delegated backend before any provider's early success.
-        # allow_private_addresses permits targets, not backend delegation.
+        # 在任何提供方早期成功之前， 请检查每个授权的后端。
+        # allow_private_addresses 允许目标，而不是后端授权。
         for tool in tool_entries:
             backend_error = _delegated_backend_error(tool)
             if backend_error:
@@ -870,32 +870,32 @@ def check_env_file(project_root: Path) -> CheckResult:
 
 
 def main() -> int:
-    # Keep reporting usable on terminals and pipes with legacy encodings.
+    # 继续报告可使用具有遗留编码的终端和管道。
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
     project_root = Path(__file__).resolve().parents[1]
 
-    # Load .env early so key checks work
+    # 提早装入.env 键检查工作
     try:
         from dotenv import dotenv_values, load_dotenv
 
         env_path = project_root / ".env"
         if env_path.exists():
             load_dotenv(env_path, override=False)
-            # `make dev` (scripts/serve.sh) sources .env over the shell, so
-            # for the variables that choose the config file, .env wins.
+            # `make dev` (scripts/ serve.sh )出自
+            # :.env 凌驾于外壳之上，因此对于选择配置文件的变量,.env 获胜。
             unquoted = _unquoted_dotenv_keys(env_path)
             for name, value in dotenv_values(env_path).items():
                 if name in CONFIG_LOCATION_ENV_VARS and value is not None:
-                    # `source` expands an unquoted leading `~`, not a quoted one.
+                    # `source` 扩展出一个未引用的引领 `~`,而不是被引用。
                     os.environ[name] = os.path.expanduser(value) if name in unquoted else value
     except ImportError:
         pass
 
-    # serve.sh then replaces an unset or empty runtime root with the
-    # checkout, so config resolution and the loadable check see what the
-    # Gateway sees.
+    # serve.sh 然后用出局来替换一
+    # 个未设置或空运行时根，因此配置解析
+    # 和可加载的检查可以看到网关所看到的。
     if not os.environ.get("DEER_FLOW_PROJECT_ROOT"):
         os.environ["DEER_FLOW_PROJECT_ROOT"] = str(project_root)
     config_path, config_failure = resolve_config_path()
@@ -906,7 +906,7 @@ def main() -> int:
 
     sections: list[tuple[str, list[CheckResult]]] = []
 
-    # ── System Requirements ────────────────────────────────────────────────────
+    # 系统要求
     sys_checks = [
         check_python(),
         check_node(),
@@ -916,7 +916,7 @@ def main() -> int:
     ]
     sections.append(("System Requirements", sys_checks))
 
-    # ── Configuration ─────────────────────────────────────────────────────────
+    # 配置 QQ 配置 QQ
     cfg_checks: list[CheckResult] = [
         check_env_file(project_root),
         check_frontend_env(project_root),
@@ -927,7 +927,7 @@ def main() -> int:
     ]
     sections.append(("Configuration", cfg_checks))
 
-    # ── LLM Provider ──────────────────────────────────────────────────────────
+    # ── LLM 提供方 ──────────────────────────────────────────────────────────
     llm_checks: list[CheckResult] = [
         *check_llm_api_key(config_path),
         *check_llm_auth(config_path),
@@ -935,7 +935,7 @@ def main() -> int:
     ]
     sections.append(("LLM Provider", llm_checks))
 
-    # ── Web Capabilities ─────────────────────────────────────────────────────
+    # 网络能力
     search_checks = [
         check_web_search(config_path),
         check_web_fetch(config_path),
@@ -944,11 +944,11 @@ def main() -> int:
     ]
     sections.append(("Web Capabilities", search_checks))
 
-    # ── Sandbox ──────────────────────────────────────────────────────────────
+    # ── 沙箱 ──────────────────────────────────────────────────────────────
     sandbox_checks = check_sandbox(config_path)
     sections.append(("Sandbox", sandbox_checks))
 
-    # ── Render ────────────────────────────────────────────────────────────────
+    # ── 渲染 ──
     total_fails = 0
     total_warns = 0
 
@@ -962,7 +962,7 @@ def main() -> int:
             elif cr.status == "warn":
                 total_warns += 1
 
-    # ── Summary ───────────────────────────────────────────────────────────────
+    # ── 汇总 ──
     print()
     print("═" * 40)
     if total_fails == 0 and total_warns == 0:
@@ -980,8 +980,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    # Parsed here rather than inside main(): the unit tests call main() in-process
-    # under pytest, whose argv must not reach argparse.
+    # 分析此处而非主( ): 单元测试称为主( ) 在 pytest
+    # 下的进程， 其 argv 绝不能到达 argparse。
     parser = argparse.ArgumentParser(
         prog="python scripts/doctor.py",
         description=("DeerFlow Health Check (make doctor): checks system requirements, configuration, LLM provider, and optional components, then prints an actionable report."),

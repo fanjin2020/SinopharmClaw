@@ -20,7 +20,7 @@ __all__ = [
     "AuthConfig",
     "get_auth_config",
     "set_auth_config",
-    # Errors
+    # 错误
     "AuthErrorCode",
     "AuthErrorResponse",
     "TokenError",
@@ -31,10 +31,10 @@ __all__ = [
     # Password
     "hash_password",
     "verify_password",
-    # Models
+    # 模型
     "User",
     "UserResponse",
-    # Providers
+    # 提供方
     "AuthProvider",
     "LocalAuthProvider",
     # Repository

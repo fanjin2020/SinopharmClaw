@@ -114,7 +114,7 @@ describe("project documents api", () => {
     expect(body).toBeInstanceOf(FormData);
     expect((body.get("file") as File).name).toBe("notes.txt");
     expect(body.get("name")).toBe("renamed.txt");
-    // JSON content type must not be set; the browser sets the multipart boundary.
+    // JSON 内容类型不得设置。浏览器设置多段边界。
     expect(
       (init.headers as Record<string, string> | undefined)?.["Content-Type"],
     ).toBeUndefined();
@@ -131,7 +131,7 @@ describe("project documents api", () => {
 
     const body = lastCall().init.body as FormData;
     expect(body.get("name")).toBeNull();
-    // A 200 dedup hit is success, not an error.
+    // 200分的命中是成功，而不是错误。
     expect(result.deduplicated).toBe(true);
   });
 
@@ -275,9 +275,9 @@ describe("fetchProjectDocumentPreview", () => {
   });
 
   it("marks an untruncated 200 with an oversized Content-Length truncated", async () => {
-    // The content endpoint normally honors Range (Starlette FileResponse);
-    // if a proxy strips it, the advertised length still forces the
-    // truncation UI instead of rendering a prefix as the whole file.
+    // 内容终点通常为Range(Starlette FileResponse );
+    // 如果代理剥去它，则所公布的长度仍然强制缩
+    // 短 UI,而不是将前缀作为整个文件来做。
     mockedFetch.mockResolvedValueOnce(
       new Response("plain body", {
         status: 200,
@@ -355,11 +355,11 @@ describe("fetchProjectDocumentPreview", () => {
   it.each(["image/svg+xml", "application/xhtml+xml", "application/rss+xml"])(
     "keeps active content (%s) out of the iframe branch",
     async (contentType) => {
-      // The endpoint serves the XML family as an attachment; the sandboxed
-      // iframe would block that download and render a blank frame, so these
-      // must land in the unsupported fallback with its download action.
-      // (``text/*`` members of the family — html/xml/xsl — take the safe
-      // text-decode branch instead, exactly like artifact text previews.)
+      // 端点作为附件服务 XML 家族。沙盒式
+      // 的iframe会阻挡下载并制成空白框，因
+      // 此这些必须用下载动作降落在无支持回退。
+      // ``text/*`` 家族成员-html/xml/xsl-
+      // 取取出安全的文本解码分支，完全如产物文本预览。 )
       const response = new Response("<svg xmlns='x'><script/></svg>", {
         status: 200,
         headers: { "Content-Type": contentType },

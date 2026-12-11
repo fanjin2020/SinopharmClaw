@@ -83,10 +83,10 @@ export type ThreadStreamOptions = {
   threadId?: string | null | undefined;
   displayThreadId?: string | null | undefined;
   /**
-   * Assistant identity sent to the Gateway for run admission and execution.
-   * Default-chat and sidecar callers use the lead agent; custom-agent pages
-   * pass their stable agent name so server-side capability checks see the same
-   * assistant that the runtime loads from the request context.
+   * 助理身份被送至网关进行跑入和行刑。
+   * 默认聊天和侧车服务呼叫者使用主机智能体。自定义代
+   * 理页面通过它们的稳定智能体名称，因此服务器侧能
+   * 力检查看到运行时从请求上下文中装入的同一位助手。
    */
   assistantId?: string;
   context: LocalSettings["context"];
@@ -100,22 +100,22 @@ type SendMessageOptions = {
   additionalKwargs?: Record<string, unknown>;
   additionalInputMessages?: Message[];
   /**
-   * Thread IDs of conversations the user attached for this run. They ride in
-   * `context.conversation_references`, which the Gateway consumes at admission;
-   * the LangGraph SDK drops unknown top-level body fields, so the top-level
-   * request field is not reachable from here. Display metadata for the
-   * transcript travels separately in `additionalKwargs`.
+   * 用户为这次访问所附带的谈话身份会话，他们乘坐
+   * `context.conversation_references`,网关在入境时使用;
+   * 编号 LangGraph SDK 将未知的顶级实体字段
+   * 放下， 因此顶级请求字段无法从这里到达。 显示元数据
+   * 记录单单独输入 `additionalKwargs`.
    */
   conversationReferences?: string[];
   /**
-   * Invoked exactly once when the send is genuinely dispatched: after the
-   * in-flight guard and after any attachments upload, right before the run is
-   * submitted. It never fires for a dropped send or one whose attachments fail
-   * to prepare or upload, so callers can safely perform one-time cleanup (e.g.
-   * clearing quoted references) without losing state a retry still needs.
-   * The guarantee ends at dispatch: a run that fails afterwards does not
-   * reject `thread.submit` (the SDK reports it through the stream's
-   * `onError`), so the send resolves and the composer is cleared as a whole.
+   * 发送时被发射一次: 在飞行中守卫和任何附
+   * 件上传后， 运行前即已发射。 它从不发射
+   * 投放的发送或附件未准备或上传的发送， 因此
+   * 呼叫者可以安全地进行一次性清理 e.g。
+   * 清除引用的引用),而不丢失状态重试仍然需要。
+   * 保证会以发件结束:一次失败后不拒绝
+   * `thread.submit` SDK 通过流 `onError`
+   * 报告),因此发件决心和作曲者整体被清除。
    */
   onSent?: () => void;
 };
@@ -195,13 +195,13 @@ export function hasToolResult(messages: Message[], toolName: string): boolean {
 }
 
 /**
- * `additional_kwargs` of this turn's visible human message. The optimistic
- * display copy (before and after the upload) and the submitted message all
- * build it here, so caller metadata such as quotes and conversation
- * references stays on the bubble through the upload. Files staged out-of-band
- * (e.g. a project document attached to this thread and carried in
- * ``additionalKwargs.files``) ride alongside ``files`` instead of being
- * overwritten by them.
+ * `additional_kwargs`
+ * 显示副本(上传前后)和提交的信息都在
+ * 这里建立，所以调用者元数据引用和谈话参考
+ * 等内容通过上传在泡沫上保留。文件会排出
+ * 带外(e.g所附项目文件会话并随身携带
+ * ``additionalKwargs.files``
+ * 骑行相伴 ``files`` 而不是被他们覆盖。
  */
 export function buildHumanMessageAdditionalKwargs(
   additionalKwargs: Record<string, unknown> | undefined,
@@ -229,9 +229,9 @@ export function buildThreadSubmitMessages({
   additionalInputMessages?: Message[];
   filesForSubmit?: FileInMessage[];
   /**
-   * Client-generated id for the visible human message. The optimistic display
-   * copy and the actual submit share it, so the server echo (`<id>__user`)
-   * confirms the exact message the user already sees.
+   * 客户端为可见的人类消息生成了ID. 乐观显示副
+   * 本和实际提交信息共享，因此服务器回声
+   * `<id>__user` 确认了用户已经看到的确切消息。
    */
   humanMessageId?: string;
 }): Message[] {
@@ -255,14 +255,14 @@ export function buildThreadSubmitMessages({
 }
 
 /**
- * Run context sent with `thread.submit`. Both submit paths (send, and the
- * regenerate/edit replay) build it here so the client half of the Gateway
- * contract stays in one place: conversation references travel only as a plain
- * `string[]` under `context.conversation_references`, only when the caller
- * attached them, and never from local settings. A stray key in settings is
- * dropped rather than forwarded, so a stale value can never grant access.
- * `client_timezone` carries the browser's zone (scheduled-task default only).
- * `locale` carries the live UI language and overrides any saved value.
+ * 运行以 `thread.submit` 发送的上下文。 两种提交路径(
+ * 发送后， 以及再生成/ 编辑重放) 都在此构建它， 因此客户端将网关合
+ * 同的一半留在一个地方: 对话引用只作为
+ * `context.conversation_references` 下的平面 `string[]`,
+ * 只有呼叫者附下它们时， 并且从不从本地设置。 设置中一个偏差的密钥是。
+ * 放弃而不是转发，因此一个陈旧的值永远不能允许访问。
+ * `client_timezone` 携带浏览器的区域(仅计划任务默认).
+ * `locale` 携带活字 UI 语言并覆盖所保存的任何值。
  */
 export function buildRunContext({
   settings,
@@ -310,9 +310,9 @@ export function buildRunContext({
 }
 
 /**
- * The browser's IANA zone as `context.client_timezone`. The Gateway reads it
- * only to offer a default zone when a chat creates a scheduled task; it never
- * reaches the model's context. Omitted when the browser cannot tell.
+ * 浏览器的 IANA 区为 `context.client_timezone`.
+ * 网关读取它时，只有在聊天时创建了预定任务时才会提供默认区。它从
+ * 未到达模型的上下文。 Oincent when the 浏览器无法分辨。
  */
 function clientTimezoneContext(): { client_timezone?: string } {
   try {
@@ -325,8 +325,8 @@ function clientTimezoneContext(): { client_timezone?: string } {
   }
 }
 
-// Stable identity for "no optimistic messages" so the merged-messages memo
-// below is not invalidated by a fresh empty array on every render.
+// 稳定身份表示"没有乐观消息",所以下面的合并
+// 消息备忘录不会被每个渲染上的新空阵列所失效。
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_RUN_MESSAGES: RunMessage[] = [];
 const EMPTY_MESSAGE_IDENTITIES: readonly string[] = [];
@@ -371,8 +371,8 @@ function rememberReconnectRun(threadId: string, runId: string): void {
   try {
     window.sessionStorage.setItem(`lg:stream:${threadId}`, runId);
   } catch {
-    // The stream can still be joined, but SDK stop cannot cancel it without
-    // the tab-local run pointer.
+    // 溪流仍然可以被加入，但是 SDK 停
+    // 止不能取消它，没有标签本地运行指针。
   }
 }
 
@@ -383,30 +383,30 @@ function clearReconnectRun(threadId: string, runId: string): void {
       window.sessionStorage.removeItem(key);
     }
   } catch {
-    // Storage access is best-effort and must never block stream cleanup.
+    // 存储访问是最佳的，决不能阻挡溪流清理。
   }
 }
 /**
- * The turn this client submitted, recorded at dispatch time. The visible human
- * input gets one client-generated identity shared by the optimistic display
- * copy and the submitted message, so the turn anchor is a *known* identity
- * instead of a guess derived from the pre-submit baseline. `humanIdentity` is
- * the normalized identity (`message:<id>`) of that human, or null when the
- * turn has no visible human (hidden human-input reply, regenerate replay) —
- * such turns must never borrow an older visible human as their anchor.
+ * 提交并记录在发送时间的这个客户端。 可见的人类输入获得一个
+ * 客户端生成的身份， 由乐观的显示副本和提交的信息共享，
+ * 因此该主机是一个* 已知* 身份， 而不是从提交前基线中得
+ * 出的猜测。 `humanIdentity` 是该人类的正
+ * 常身份 `message:<id>`, 或者当 null。
+ * 转弯没有可见人(隐藏的人类输入回放，再生回放)
+ * ——这种转弯决不能借用一个更年长的可见人来做锚。
  */
 export type LocalTurnAnchor = {
   threadId: string;
   humanIdentity: string | null;
   baselineIdentities: ReadonlySet<string>;
-  /** Canonical REST-history identities already loaded when this turn began. */
+  /** 冠名词 REST - 开始这个转弯时已经装入历史身份。 */
   preSubmitHistoryIdentities: ReadonlySet<string>;
-  /** Transient-bridge identities already established before this turn began. */
+  /** 转弯前已经建立了过渡桥身份 */
   preSubmitBridgeIdentities: ReadonlySet<string>;
   /**
-   * Highest authoritative feed position known before submit. Older pages that
-   * arrive later may still be confirmed as pre-submit history through this
-   * boundary; messages from later external turns may not.
+   * 提交前已知的最高权威种子位置。 稍后到
+   * 达的旧页可能仍然被确认为通过此边界提交前
+   * 的历史。 后期外部转折的消息可能不会。
    */
   preSubmitMaxSeq?: number;
 };
@@ -515,12 +515,12 @@ export function buildVisibleHistoryMessages(
   const visibleRows = messageRows.filter(
     (message) => !supersededRunIds.has(message.run_id),
   );
-  // Content and position converge separately for a repeated identity: the
-  // newest visible row supplies the content, but the position stays the
-  // earliest trusted feed row — mirroring the backend `get_message_seqs`
-  // earliest-seq-wins rule, so a re-persisted update cannot push the message
-  // towards the tail. Hidden control copies never contribute a visible
-  // position (they only serve as a fallback when no visible row carries the
+  // 内容和位置分别汇合到重复身份:最新的可见行提供
+  // 内容，但位置保留最早的可信赖的种子行——镜像
+  // 后端 `get_message_seqs` 最
+  // 先的seq-wins规则，因此再被复制更新无
+  // 法将消息向后推。 隐藏控制副本从未贡献可见的。
+  // 职位(仅作为回退当没有可见行带
   // identity).
   const earliestSeqByIdentity = new Map<string, number>();
   const earliestVisibleSeqByIdentity = new Map<string, number>();
@@ -541,12 +541,12 @@ export function buildVisibleHistoryMessages(
     }
   }
   const deduped = dedupeMessagesByIdentity([
-    // Carry the owning run_id onto the content message so historical subtask
-    // cards can fetch their persisted step history on expand (#3779). run_id
-    // lives on the RunMessage wrapper and would otherwise be dropped here.
-    // seq rides along for the same reason: it is the thread-global position
-    // this feed is ordered by, and merging needs it on the message itself to
-    // place a checkpoint copy that falls outside the loaded window (#4666).
+    // 携带自有 run_id 写入内容信息，这样历史的子任务卡就
+    // 可以在扩展时获取其坚持的步历史( )#3779). run_id
+    // 生活状况 RunMessage 包装，否则就丢在这里
+    // 之后的运行也出于同样的原因:这是这个种子所
+    // 命令的线程-全局位置，合并后需要它来将一
+    // 个检查点副本放入被装入的窗口外#4666.
     ...visibleRows.map((message) => ({
       ...message.content,
       run_id: message.run_id,
@@ -587,9 +587,9 @@ export type ThreadMessagesPageResponse = {
 };
 
 /**
- * Validate the sequence fields that history reconciliation and pagination use
- * as runtime identities. The static RunMessage type cannot protect this JSON
- * boundary from version skew or malformed responses.
+ * 验证历史调和和 pagination 使用的序列字段为
+ * 运行时身份。 静态 RunMessage 类型无法保
+ * 护此 JSON 边界免受版本 skew 或错误的响应。
  */
 export function parseThreadMessagesPageResponse(
   value: unknown,
@@ -680,7 +680,7 @@ export function flattenThreadHistoryPages(
   );
 }
 
-/** Read persisted history independently of the loaded UI and compacted state. */
+/** 阅读历史独立于装入 UI 和收缩状态。 */
 export async function fetchThreadExportMessages(threadId: string) {
   const pages: ThreadMessagesPageResponse[] = [];
   let beforeSeq: number | undefined;
@@ -715,14 +715,14 @@ export async function fetchThreadExportMessages(threadId: string) {
 }
 
 /**
- * Preserve rows that this client has already loaded while newest-first cursor
- * pages move forward during a long run.
+ * 保留此客户端已经加载的行， 而最
+ * 新的光标页则在长时期内向前移动。
  *
- * A background refetch recalculates every loaded page from the refreshed first
- * page. When older pages have not all been loaded yet, that can displace rows
- * which were visible a moment ago even though they still exist on the server.
- * Thread-global seq is the authoritative order; refreshed copies win without
- * moving their established position.
+ * 背景重排会从已刷新的第一个页面中重新计算每个已装
+ * 入的页面。 当旧页面尚未全部被装入时， 它可以
+ * 取代刚才可见的行， 尽管它们仍然存在于服务器上。
+ * 线条-global except是权威命
+ * 令。刷新后复制取胜而无需移动其既定位置。
  */
 export function reconcileThreadHistoryRows(
   previousRows: RunMessage[],
@@ -736,9 +736,9 @@ export function reconcileThreadHistoryRows(
     console.error(
       "Thread history reconciliation received an invalid sequence value.",
     );
-    // Never skip an invalid row or feed it into Map/Array.sort: either choice
-    // can silently lose or misorder messages. A failed refresh keeps the last
-    // known-good snapshot; an invalid first snapshot degrades to server order.
+    // 切勿跳过无效行或输入到 Map/ Array.sort:
+    // 任意选择都可能默默丢失或错误命令信件。 失败的刷新会保
+    // 留最后已知的好快照。 无效的第一快照会降级到服务器命令。
     return previousRows.length > 0 ? previousRows : currentRows;
   }
 
@@ -751,13 +751,13 @@ export function reconcileThreadHistoryRows(
     (left, right) => left.seq - right.seq,
   );
   const reconciled = dedupeRunMessagesByIdentity(sortedRows);
-  // Deduping collapses a re-persisted identity to its newest copy, but per
-  // the backend `get_message_seqs` earliest-seq-wins rule the message keeps
-  // the position it first occupied (see buildVisibleHistoryMessages).
-  // Re-anchor the surviving row to the earliest seq the identity held in
-  // this window, otherwise a re-persisted update pushes the message towards
-  // the tail. Prefer visible rows so a hidden control copy cannot move its
-  // visible twin; hidden rows provide a fallback only when no visible copy exists.
+  // 分出平平会崩溃一个被重置的身份来取回其最新的副本，但按后端
+  // `get_message_seqs` 最先的seq-wins来统治消息保持它最初占
+  // 据的位置(参见 buildVisibleHistoryMessages.
+  // 将幸存的行重排到此窗口中的身份的后早期， 否
+  // 则重排更新会将消息推向尾部。 优先选择可见行，
+  // 以便隐藏的控制副本无法移动其可见的双胞胎。
+  // 隐藏行仅在不存在可见副本时提供一个回退。
   const earliestSeqByRunIdentity = new Map<string, number>();
   const earliestVisibleSeqByRunIdentity = new Map<string, number>();
   for (const row of sortedRows) {
@@ -791,8 +791,8 @@ export function reconcileThreadHistoryRows(
     }
     return { ...row, seq: earliestSeq };
   });
-  // Re-anchoring can change row order. Sort before comparing with the retained
-  // snapshot so unchanged reconciliations can still reuse the previous array.
+  // 重排可以更改行顺序。 在与保留快照进行比较之前
+  // 排序， 这样不变的调和仍然可以重用以前的数组。
   anchored.sort((left, right) => left.seq - right.seq);
   if (
     anchored.length === previousRows.length &&
@@ -801,9 +801,9 @@ export function reconcileThreadHistoryRows(
       if (!previous) {
         return false;
       }
-      // Re-anchoring rebuilds the row object on every pass; treat a row whose
-      // run_id, seq and content reference all match as unchanged so the
-      // retained-history state can stay referentially stable.
+      // 重新安放每道道上所重建的行对象。 将一行
+      // run_id, 后及内容参考的都对应不变，
+      // 这样保留的历史状态可以保持优等的稳定。
       return (
         row === previous ||
         (row.run_id === previous.run_id &&
@@ -817,16 +817,16 @@ export function reconcileThreadHistoryRows(
   return anchored;
 }
 
-// mergeMessages now lives in ./message-order (pure, unit-testable ordering
-// module); it is imported above and re-exported here so existing consumers of
-// this module keep working unchanged.
+// mergeMessages 现在住在。
+// /message-order (纯度，单位可测试订购模块);它从上面
+// 进口，再出口到这里，因此这个模块的现有消费者工作不变。
 export { mergeMessages };
 
 /**
- * Collect live run ids that were not part of the pre-submit checkpoint.
- * An empty result is safe because restoreLocalTurnMessageOrder independently
- * anchors the current turn from the pending human's run_id when interrupt/stop
- * has already flushed the live steps into canonical history.
+ * 收集未加入预投检查点的活跑身份。
+ * 空出的结果是安全的，因为 restoreLocalTurnMessageOrder
+ * 独立地将当前从待决人类的 run_id
+ * 转弯从被中断/停止的状态中冲入了活台阶而入到犬科历史。
  */
 export function getCurrentTurnRunIds(
   messages: Message[],
@@ -860,15 +860,15 @@ export function getCurrentTurnRunIds(
 }
 
 /**
- * Keep messages from a locally submitted turn behind that turn's user input.
- * LangGraph `messages-tuple` events can publish the first AI/tool steps before
- * canonical history contains the user message. Those steps are not part of the
- * pre-submit baseline, so move only that visible pending segment behind the
- * latest new human message. Conversely, a baseline or history-confirmed message
- * from an established turn can be woven after that human before a live
- * checkpoint tail; move those established messages back before the input. The
- * caller keeps the baseline after stream completion because the SDK may retain
- * its transient event order until the next submit.
+ * 保留本地提交的消息， 将转出到该转出用户输入的后方。
+ * LangGraph `messages-tuple`
+ * 事件可以发布第一个 AI /工具步骤，在犬科历史中包含
+ * 用户信息。这些步骤不是提交前基线的一部分，因此只能将可
+ * 见的待发部分移到最新的人类信息后面。 相反，一个基准或
+ * 历史确认的由既定转弯发出的信息可以在人后编织到生命前。
+ * 检查点尾。在输入前将已建立的消息移回。
+ * 呼叫者在流完成后保留基线，因为 SDK
+ * 可能保留其瞬态事件顺序直到下次提交。
  */
 export function restoreLocalTurnMessageOrder(
   messages: Message[],
@@ -878,14 +878,14 @@ export function restoreLocalTurnMessageOrder(
   anchorHumanIdentity?: string | null,
   canonicalHistoryIdentities: ReadonlySet<string> = confirmedHistoryIdentities,
 ): Message[] {
-  // When the caller recorded the exact human identity this turn submitted
-  // (LocalTurnAnchor), only that message may anchor the repair. `null` means
-  // the turn has no visible human at all (hidden human-input reply,
-  // regenerate replay): no human may be borrowed from history. An identity
-  // that has not reached the render snapshot yet means the display is a frame
-  // behind — keep the established order instead of re-anchoring on an older
-  // history-only human (absence from the checkpoint baseline is not proof
-  // that a message belongs to this turn).
+  // 当呼叫者记录了这个提交 LocalTurnAnchor
+  // 的准确的人身份时，只有信息可以锁定修
+  // 复。 `null` 表示转弯根本没有可见的人(隐
+  // 藏的人输入回复，再生回放): 历史中不能借取人。
+  // 尚未到达渲染快照的身份意味着显示是一个框架。
+  // 背后——保持既定的秩序，而不是重新纠
+  // 缠一个历史悠久的人类(与检查点基线的
+  // 缺失不能证明一个消息属于这一转折).
   if (anchorHumanIdentity === null) {
     return messages;
   }
@@ -903,12 +903,12 @@ export function restoreLocalTurnMessageOrder(
       }
     }
   } else {
-    // Compat path for callers without a local-turn anchor. Context compaction
-    // can omit an older human from the checkpoint while the REST history page
-    // still supplies it, so anchor on the LATEST visible human that is not in
-    // the baseline; an old history-only turn then cannot claim the current
-    // stream. A freshly submitted human may not have a server id yet, and
-    // identity-less messages are necessarily absent from the baseline.
+    // 将没有本地转弯主锚的呼叫者路径相配合。背景收缩可
+    // 以省略一个老人在检查点中的位置，而 REST 历
+    // 史页仍然提供它，因此，锚在 LATEST 基线中
+    // 没有的可见人类上。那么一个仅由历史转弯的老去不能
+    // 要求当前流。刚刚提交的人类可能还没有服务器ID,
+    // 基线中必然没有无身份信息。
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]!;
       const identity = messageIdentity(message);
@@ -926,20 +926,20 @@ export function restoreLocalTurnMessageOrder(
     return messages;
   }
 
-  // The fixed confirmed set decides which suffix messages may move back across
-  // this turn's human. The wider canonical set has a different job in the
-  // prefix: a REST-history message is not speculative current-turn output just
-  // because the latest-page window advanced after submit.
+  // 固定确认的套件决定了哪些后缀消息可能移动回这个
+  // 转折的人间。 更大的条形套件在前缀中有一个不同
+  // 的工作: a REST - 历史信息不是猜测当
+  // 前转折输出， 只是因为提交后最新页窗口提前了。
   const isConfirmedHistoryMessage = (identity: string | undefined) =>
     identity !== undefined && confirmedHistoryIdentities.has(identity);
   const isCanonicalHistoryMessage = (identity: string | undefined) =>
     identity !== undefined && canonicalHistoryIdentities.has(identity);
-  // Steps of the CURRENT run must never be treated as displaced history: after
-  // an interrupt/stop the current turn's already-executed steps are persisted
-  // into canonical history, but they still belong AFTER the new human input.
-  // The pending human message itself carries the current run_id, so it is the
-  // most reliable anchor even when the live checkpoint no longer holds the
-  // current turn's steps (stop/interrupt can flush them to history).
+  // 绝对不能将 CURRENT 运行的步子视为被转移的历史:
+  // 在中断/停止了当前已经执行的步子后，它们一直被持续地变
+  // 成犬科历史，但它们仍然属于 AFTER 新的人类投入。
+  // 等待的人类信息本身携带了电流 run_id,所
+  // 以即使直播检查点不再掌握当前转弯的步子(截站
+  // /中断可以将其冲入历史),它也是最可靠的锚地。
   const effectiveCurrentTurnRunIds = new Set(currentTurnRunIds);
   const pendingHumanRunId = getMessageRunId(messages[pendingHumanIndex]!);
   if (pendingHumanRunId) {
@@ -999,34 +999,34 @@ export function restoreLocalTurnMessageOrder(
 }
 
 /**
- * Reconnect/reload counterpart of {@link restoreLocalTurnMessageOrder}.
+ * 重接/重装QQlink restoreLocalTurnMessageOrder }.
  *
- * After a mid-run page reload the local-turn baseline is empty, so the local
- * restore never runs — yet the same ordering race still applies: replayed
- * `messages-tuple` steps can reach the merged list before the turn's human
- * message (the retained replay buffer may even have dropped it), and the
- * live-only human is then woven in before the next shared history anchor,
- * leaving steps of the SAME run above the user message they belong to.
+ * 在中跑页重新装入了本地转折基线后，本地回旋基线是空的，
+ * 因此本地回旋永远不运行——然而同样的顺序种族仍然适用:重
+ * 放 `messages-tuple` 步骤可以在转折的
+ * 人类信息(所保留的回旋缓冲器甚至可能已经丢掉)之前到达合
+ * 并列表，然后将仅活的人类编织入下一个共享历史锚地之前,
+ * 离开 SAME 的阶梯，运行在他们所属的用户消息上方。
  *
- * Canonical history is seq-sorted, so a visible AI/tool step sitting above
- * the last visible human while another message of the same run sits below it
- * (a "same-run sandwich") is provably misplaced. Run_id-less steps are
- * live-only (history rows always carry run_id) and are attributable to the
- * reconnected run only when a run_id-less step also follows the human.
+ * 坎尼克历史分出后几行，因此一个可见 AI /工具步坐
+ * 落在上一个可见的人类上下而同跑的另一个消息("同跑的三
+ * 明治")则被证明是错的。 Run_id -无走的台阶
+ * 是活的(历史行总是携带 run_id ),只有在一
+ * run_id -无走的台阶也跟随人类时才归于再接的跑。
  *
- * Only steps after the last terminal assistant answer (visible content, no
- * tool calls) in the segment are candidates: such an answer completes the
- * turn that owns it, so everything up to it belongs to a finished turn and
- * must keep its position even when run_ids are absent or uniform across
- * turns (branch-seeded history, mocked feeds). A still-streaming text step
- * can look like a terminal answer before its tool call arrives (#4304); it
- * then stays above the human until canonical history heals the order — an
- * accepted transient, far safer than pulling a completed turn's answer
- * below the next user message. A resent turn after an interrupted run and
- * pagination orphans from older turns (#4399) fail the checks as well and
- * are left untouched. When an interrupted turn and the next turn share one
- * synthetic run_id, the previous human anchor plus the missing terminal
- * answer makes step ownership ambiguous, so that layout is also preserved.
+ * 片段中最后一个终端助理回答(可见内容，号为工
+ * 具调用)后只有步骤是候选:这样的答案完成拥有
+ * 它的转弯，所以它的所有直到它属于一个完成的转弯，
+ * 即使 run_ids 没有或跨转弯统一(分
+ * 支种子历史， 模拟的),也必须保持它的位置。
+ * 它可以看起来像一个终端答案，在它工具调用到达#4304
+ * 之前。然后它会停留在人类之上，直到犬科历史愈合命令
+ * ——一个公认的短暂，远比在下一个用户信息下拉出一个
+ * 完成的转弯的答案安全。 在运行中断和从更老转弯#4399
+ * 中将孤儿放入坑里后，它就会转弯，但检查也失败了。
+ * 当一个中断的转弯和下一个转弯共享一个合成
+ * run_id 时，前一个人类锚加上缺失的终端答案
+ * 使步号所有权变得模糊不清，因此布局也得以保留。
  */
 export function restoreReconnectedTurnMessageOrder(
   messages: Message[],
@@ -1043,8 +1043,8 @@ export function restoreReconnectedTurnMessageOrder(
     return messages;
   }
 
-  // Only the segment since the previous visible human can belong to the
-  // active turn; older turns are anchored by their own human message.
+  // 只有自上一个可见的人类的分会属于活转。
+  // 更古老的转会被他们自己的人类信息所固定。
   let segmentStart = 0;
   for (let index = humanIndex - 1; index >= 0; index--) {
     const message = messages[index];
@@ -1057,16 +1057,16 @@ export function restoreReconnectedTurnMessageOrder(
     return messages;
   }
 
-  // A terminal assistant answer completes the turn that owns it. Only steps
-  // after the last such boundary can belong to the active turn.
+  // 终端助手的回答完成拥有它的转弯。只有最
+  // 后一个这样的边界之后的步数才能属于活转。
   let candidateStart = segmentStart;
   for (let index = segmentStart; index < humanIndex; index++) {
     const message = messages[index]!;
     if (
       message.type === "ai" &&
       !isHiddenFromUIMessage(message) &&
-      // Thinking-only blocks (Anthropic) are not completed answers: require
-      // extractable text/image content to close the turn.
+      // 仅思考的块(Anthropic)不是完成的
+      // 答案:需要可提取的文本/图像内容来关闭转弯。
       extractContentFromMessage(message).length > 0 &&
       !hasToolCalls(message)
     ) {
@@ -1133,15 +1133,15 @@ export function restoreReconnectedTurnMessageOrder(
 }
 
 /**
- * Keep a run-scoped ledger of every visible message that reached a committed
- * UI frame. Live checkpoint windows can roll forward between two
- * summarization events; replacing this ledger with only the newest window
- * would make the intervening steps impossible to rescue at the next
+ * 保存一个显示每个可见消息的运行范围分类账，这些消
+ * 息达到了一个承诺 UI 框。 Live检查点窗口
+ * 可以在两个归纳事件之间滚动。 仅用最新的窗口替换
+ * 这个分类账， 将无法在下一个窗口中拯救干预步骤。
  * RemoveMessage(ALL).
  *
- * The newest visible copy wins by identity without moving its established
- * position. Explicitly superseded messages are removed so regeneration cannot
- * revive an answer that the UI intentionally hid.
+ * 最新的可见副本通过身份赢得，而不移动其
+ * 既定位置。 明确被取代的信息被删除，所
+ * 以再生无法恢复 UI 有意隐藏的答案。
  */
 export function mergeRenderedMessageLedger(
   previouslyRenderedMessages: Message[],
@@ -1165,15 +1165,15 @@ export function mergeRenderedMessageLedger(
 }
 
 /**
- * Derive the live turns that context summarization is about to drop and that
- * therefore need a short-lived visual bridge until run-event history catches up.
+ * 由此产生一个活的转弯， 来总结背景， 即将下降，
+ * 因此需要一个短寿命的视觉桥， 直到运行的历史赶上。
  *
- * Summarization emits `RemoveMessage(ALL)` + a hidden summary + the retained
- * tail. Everything in the current live thread that is absent from the retained
- * visible window is being removed; we keep those (minus the summary control
- * messages already tracked) so the UI can still show the full conversation
- * (#3825). Comparing identities instead of slicing at the first retained
- * message also handles a protected early input followed by a recent tail.
+ * 简表 `RemoveMessage(ALL)` +
+ * 隐藏摘要+ 保留尾巴。 当前直播会话中所有未从保留可
+ * 见窗口中删除的都正在被删除。 我们保留这些(减去已跟
+ * 踪的简要控制消息), 因此 UI 仍然可以显示完整的
+ * 对话#3825。 比较身份而不是在第一个保留时切换。
+ * 信件还处理受保护的早期输入， 并随后处理最近的尾声。
  */
 export function computeSummarizationTransientMessages(
   currentMessages: Message[],
@@ -1189,12 +1189,12 @@ export function computeSummarizationTransientMessages(
       .filter(isNonEmptyString),
   );
 
-  // Updates can outrun React while the SDK applies RemoveMessage(ALL). In that
-  // case currentMessages may already be the retained post-compaction window
-  // even though the previous committed UI frame still showed the removed
-  // processing steps. Use that frame as the chronological base, then overlay
-  // fresher live copies. This rescues only messages the user actually saw and
-  // preserves the unloaded-history-gap protection in the bridge resolver.
+  // 更新可以超过 React, 而 SDK 则适用
+  // RemoveMessage ALL。 在这种情况下 currentMessages
+  // 可能已经是保留了的后协议窗口， 尽管先前承诺
+  // UI 的框架仍然显示已删除的处理步骤。 使用这个框架作为时间基
+  // 数， 然后覆盖更新鲜的活版。 这只拯救了用户实际看到的信息。
+  // 保留了桥墩解析器中已卸下的历史-gap保护。
   const captureMessages =
     previouslyRenderedMessages.length > 0
       ? mergeMessages(previouslyRenderedMessages, currentMessages, [])
@@ -1213,20 +1213,20 @@ export function computeSummarizationTransientMessages(
 }
 
 /**
- * Overlay messages rescued from context summarization on top of the
- * (possibly stale) visible history so the merged view never drops them.
+ * 从上下文的汇总中取出的信息重叠到可见历史的上方
+ * (可能已经变质),所以合并的视图永远不会掉入。
  *
- * Background (#3825): after summarization the backend removes every live
- * message (`RemoveMessage(ALL)`) while canonical run events can still be
- * waiting for the journal flush/refetch lifecycle. Reading the captured turns
- * from a synchronous transient buffer keeps the merge correct during that gap.
+ * 背景 #3825:在汇总后，后端删除了每条活口信
+ * `RemoveMessage(ALL)`,而canonial
+ * 运行事件仍然可以等待日记冲出/回放生命周期。 读取从
+ * 同步瞬变缓冲中捕获的转折，使合并在该间隔期间保持了正确。
  *
- * Canonical history is cursor-paginated from newest to oldest. A rescued turn
- * can therefore be older than the first row in the currently loaded page even
- * though both came from the same pre-compression checkpoint. ``bridgeOrder``
- * retains identities that canonical history has already confirmed so missing
- * rescued turns can be inserted next to an overlapping anchor instead of being
- * blindly appended after the newest page. Canonical copies always win.
+ * 光标历史是用光标从最新的到最古老的。 因此，
+ * 被救出转弯可能比当前被收发的页面中的第一行要长，
+ * 尽管两者来自相同的前压检查点。
+ * ``bridgeOrder`` 保留了已经确认的被救出过的身
+ * 份， 因此可以插入到重叠锚上， 而不是被救出。
+ * 盲目地附加在最新一页之后， 经典的拷贝总是赢的。
  */
 export function resolveTransientHistoryBridge(
   visibleHistory: Message[],
@@ -1244,21 +1244,21 @@ export function resolveTransientHistoryBridge(
   );
   const missing = transientMessages.filter((message) => {
     const identity = messageIdentity(message);
-    // Identity-less messages are intentionally skipped: without a stable
-    // identity they cannot be matched against history to drain or dedupe, so
-    // overlaying them would risk a permanent duplicate. Canonical history will
-    // surface them after the run journal is flushed and the page refetches.
+    // 身份不明的信息被故意跳过:如果没有稳定的
+    // 特征，它们就不能与历史相匹配来排出或去除，
+    // 所以叠加它们就有可能永久重复。 扫描历史
+    // 会在运行日志被冲出并翻出页面后浮出水面。
     return identity !== undefined && !presentIdentities.has(identity);
   });
   if (missing.length === 0) {
     return visibleHistory;
   }
 
-  // Trusted seq outranks identity anchors — the same position priority
-  // mergeMessages applies. A rescued message whose seq is known lands exactly
-  // where the feed places it, even when no bridge identity overlaps the
-  // loaded window; anchor weaving below remains the fallback for entries
-  // without a trustworthy position.
+  // 信任的以下各行各业的定位主干线——相同位置的
+  // 优先级 mergeMessages 被拯救的
+  // 信息，其后继信息是已知的，确切地位于饲料所
+  // 在的地方，即使没有桥面身份与装入的窗口相重叠。
+  // 锚地下接接仍然回退用于没有可信位置的条目。
   const seqPositioned: Message[] = [];
   const unpositioned: Message[] = [];
   for (const message of missing) {
@@ -1268,8 +1268,8 @@ export function resolveTransientHistoryBridge(
       unpositioned.push(message);
     }
   }
-  // Place rescued seq rows first so weaving can anchor unsequenced
-  // neighbors to them without a later insertion reversing their order.
+  // 将救援的后行放在第一位这样编织就可以在不按顺
+  // 序排列的邻居上锚时避免后期插入会改变他们的顺序
   const positionedHistory = insertByTrustedSeq(visibleHistory, seqPositioned);
   const anchorIdentities = new Set(
     positionedHistory.map(messageIdentity).filter(isNonEmptyString),
@@ -1280,9 +1280,9 @@ export function resolveTransientHistoryBridge(
       return identity ? [[identity, message] as const] : [];
     }),
   );
-  // This mirrors mergeMessages' identity-anchor weaving shape, but transient
-  // messages never replace canonical copies and identity-less entries are
-  // intentionally excluded to avoid permanent duplicates.
+  // 这种镜像 mergeMessages 的身份-
+  // 指针编织形状，但瞬间信息从未取代过犬形复制件，
+  // 并且为了避免永久重复，故意排除了无身份条目。
   const beforeAnchor = new Map<string, Message[]>();
   const emittedMissingIdentities = new Set<string>();
   const previouslyRenderedIndex = new Map(
@@ -1294,9 +1294,9 @@ export function resolveTransientHistoryBridge(
   for (const identity of bridgeOrder) {
     if (anchorIdentities.has(identity)) {
       if (pending.length > 0) {
-        // A rescued seq anchor preserves its captured prefix even if React
-        // has not rendered it yet. Only a leading prefix anchored to loaded
-        // history needs proof that it does not span an unloaded cursor gap.
+        // 被救出的后继锚即使 React 尚未将其制
+        // 取，仍保留了所俘取的前缀。 只有被装入历史的
+        // 后继锚需要证明它没有跨越已卸载光标的空隙。
         if (
           lastAnchorIdentity !== undefined ||
           !presentIdentities.has(identity)
@@ -1344,16 +1344,16 @@ export function resolveTransientHistoryBridge(
     }
   }
 
-  // No bridge identity overlaps a positioned row. This is the original
-  // persistence-gap case: loaded history is older and the rescued live turns
-  // belong after it.
+  // 没有桥名与位置行相重叠。 这是初
+  // 始的持久- 差距案: 载入历史更
+  // 古老， 且被救活的活转在它之后。
   if (!lastAnchorIdentity) {
     return [...positionedHistory, ...unpositioned];
   }
 
-  // A candidate added before its ordering snapshot (or carrying an identity
-  // absent from that snapshot) cannot be anchored. Keep it in capture order at
-  // the trailing edge of the anchored bridge rather than dropping it.
+  // 选手在订购快照(或带有该快照中缺失的
+  // 身份)之前添加的快照无法被锁定。
+  // 保留在被锁定的桥后边缘，而不是丢弃。
   for (const message of unpositioned) {
     const identity = messageIdentity(message);
     if (identity && !emittedMissingIdentities.has(identity)) {
@@ -1405,11 +1405,11 @@ export function mergeTransientHistoryBridge(
       existing &&
       (!isHiddenFromUIMessage(captured) || isHiddenFromUIMessage(existing))
     ) {
-      // Refresh the buffered snapshot without moving its first-known
-      // chronological position — and without dropping a trusted position the
-      // earlier copy already carried. Repeated compression can recapture
-      // protected prefix messages before a newer tail; a refresh without seq
-      // must not reset the position the bridge resolver relies on.
+      // 刷新缓冲快照而不移动其已知的最早时间顺
+      // 序位置 – 并且不丢弃先前所携带的复
+      // 制件的可信位置。 重复压缩可以重取被保
+      // 护的前缀消息， 然后再更新尾巴。 刷
+      // 新后缀不能重置桥站解析器所依赖的位置。
       const existingSeq = trustedMessageSeq(existing);
       const capturedSeq = trustedMessageSeq(captured);
       const keptSeq =
@@ -1433,9 +1433,9 @@ export function mergeTransientHistoryBridge(
 }
 
 /**
- * Preserve the complete checkpoint-relative identity order independently from
- * bridge candidates. Confirmed candidates are pruned from the render buffer,
- * but their identities remain useful as non-rendering pagination anchors.
+ * 独立于桥接候选人保留完整的检查站-相对
+ * 身份令。 被确认的候选人从缓冲处被拖走，
+ * 但他们的身份作为不投降的标杆仍然有用。
  */
 export function mergeTransientHistoryBridgeOrder(
   currentOrder: readonly string[],
@@ -1444,9 +1444,9 @@ export function mergeTransientHistoryBridgeOrder(
   const capturedOrder = dedupeMessagesByIdentity(capturedMessages)
     .map(messageIdentity)
     .filter(isNonEmptyString);
-  // Clone lazily and return the input when nothing is appended: this runs per
-  // render while the bridge is active, and a fresh array would invalidate the
-  // coalesced render memo on every chunk (#4409 Phase 1).
+  // 克隆懒散地返回输入， 当没有附加时: 桥在运行时，
+  // 每个渲染器都会运行， 并且一个新阵列将使被连接的块
+  // 失效， 使每个块#4409 的备忘( 第1阶段)。
   let merged: string[] | null = null;
   const seen = new Set(currentOrder);
   for (const identity of capturedOrder) {
@@ -1478,11 +1478,11 @@ export function resolveThreadTransientHistoryBridge(
 }
 
 /**
- * Drop transient-buffer entries that canonical history has already
- * absorbed. This keeps the buffer a transient bridge across the async gap
- * rather than a second long-lived source of truth — otherwise a stale copy
- * could resurrect a message that history later filtered out (e.g. a superseded
- * or regenerated run).
+ * 丢弃已吸收了的瞬间缓冲器条目。 这样缓冲
+ * 器就能够成为跨越星际缝隙的瞬间桥， 而不
+ * 是第二个长生的真理源 — 否则， 一份陈
+ * 旧的复制件可以重现一段历史过滤出来的讯息
+ * e.g。 这是一种被取代或重生的运行。
  */
 export function pruneConfirmedTransientMessages(
   transientMessages: Message[],
@@ -1511,14 +1511,14 @@ function getMessagesAfterBaseline(
 }
 
 /**
- * Human-message baseline for a prepared replay (regenerate / edit).
+ * 准备的重播(再现/编辑)的人类信息基线。
  *
- * A replay masks the turn it supersedes, so those messages leave the live
- * message list the moment the mask is applied. Baselining on the pre-mask count
- * means the replacement only ever restores the count instead of exceeding it,
- * and the optimistic copy is never recognised as confirmed. That matters for
- * the first turn of a thread, where the runtime re-keys the replacement message
- * so identity comparison cannot stand in for the count either.
+ * 重放它取代的转折， 因此这些信件会在应用了面
+ * 具时留下活口信列表。 底线在任务前计数上表示
+ * 替换只恢复了计数， 而不是超过计数， 而乐观
+ * 的复制件从未被确认为确认。 这对 a 会话的
+ * 第一个转折很重要， 此处运行时重键替换消息。
+ * 所以身份比较也无法支持这个计算
  */
 export function countHumanMessagesExcludingSuperseded(
   messages: Message[],
@@ -1595,11 +1595,11 @@ export type CoalesceDecision =
   | { action: "wait" };
 
 /**
- * Decide how an incoming stream update reaches the rendered snapshot: flush
- * immediately once a full interval has elapsed (leading edge), otherwise
- * schedule exactly one trailing flush for the interval remainder. Unlike a
- * debounce, the delay never extends past the interval, so a dense stream can
- * never starve rendering.
+ * 决定一个流的更新如何到达已显示的快照:
+ * 一旦一个完整的间隔( 领先边缘) 结束，
+ * 立即冲出， 否则会为剩余间隔排出一个精确
+ * 的后冲。 与 a 防抖不同， 延迟永远不
+ * 会延长间隔， 因此密流永远不会饿死渲染。
  */
 export function decideCoalesce(
   nowMs: number,
@@ -1617,11 +1617,11 @@ export function decideCoalesce(
 }
 
 /**
- * While a run is streaming, expose the messages array as a snapshot that
- * updates at most once per interval instead of once per SSE chunk, so the
- * merge/group/render pipeline runs per frame budget rather than per token
- * (#4409 Phase 1). When the stream is idle the latest array passes straight
- * through, keeping non-stream updates immediate.
+ * 当运行在流出时，将消息阵列暴露为一个快照，每段
+ * 间隔最多更新一次，而不是每块 SSE 次)一次，
+ * 因此合并/组/发管线会按帧预算运行，而不是按
+ * 令牌运行#4409 阶段 1). 当流出闲置时，
+ * 最新的阵列会直接通过，使非流出更新保持即时。
  */
 function sameMessageArray(a: Message[], b: Message[]): boolean {
   return (
@@ -1635,24 +1635,24 @@ export function useCoalescedStreamMessages(
   isStreaming: boolean,
   intervalMs: number = STREAM_RENDER_COALESCE_MS,
 ): Message[] {
-  // `null` means "no snapshot belongs to the current stream": the live array is
-  // returned until the leading-edge flush lands, so a snapshot left over from an
-  // earlier stream can never be painted. This hook outlives thread switches (the
-  // chat page deliberately avoids re-mounting, see its `onStart` comment), so a
-  // retained snapshot would otherwise be another thread's messages.
+  // `null` 表示"没有快照属于当前流":活的
+  // 阵列被还原到最前沿的冲出地，所以从更早流留下的
+  // 快照永远无法被刷取。 这个悬钩活会话开关(聊天
+  // 页故意避免再挂载，参见其 `onStart`
+  // 评论),所以保留快照否则会是另一个会话的信息。
   const [snapshot, setSnapshot] = useState<Message[] | null>(null);
   const latestRef = useRef(messages);
   latestRef.current = messages;
-  // Monotonic clock: a wall-clock step (NTP, sleep/wake) between two reads
-  // would otherwise be added to the remaining interval and stall the flush for
-  // the length of the jump. -Infinity means "never flushed", so the first
-  // update of a stream always takes the leading edge.
+  // 钟表:一时钟步(NTP, 睡眠/ 醒悟)
+  // 之间， 否则会被添加到所剩的间隔中， 并拖
+  // 住跳跃长度的冲出。 - 无穷表示"从未被冲
+  // 出", 因此溪流的第一次更新总是取出前锋。
   const lastFlushRef = useRef(Number.NEGATIVE_INFINITY);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Every publication goes through the shallow-equality guard: inputs whose
-  // identity churns without content change (the SDK getter mints fresh arrays)
-  // must not re-trigger renders, or this effect would setState-loop.
+  // 每一份出版物都经过浅平等卫士:其身份变化不改变(
+  // 即 SDK 得到薄荷的新鲜数组)的输入不得再被触
+  // 发，否则这种效果 setState -loop.
   const publish = useCallback(() => {
     setSnapshot((previous) =>
       previous !== null && sameMessageArray(previous, latestRef.current)
@@ -1671,11 +1671,11 @@ export function useCoalescedStreamMessages(
   useEffect(() => {
     if (!isStreaming) {
       clearPendingFlush();
-      // Drop the flush baseline so the leading edge is per stream rather than
-      // per hook instance: a run starting within one interval of the previous
-      // one must not have its first frame deferred. Dropping the snapshot with
-      // it costs one render per stream end, versus one per idle message change
-      // if the snapshot were instead kept in sync while nothing reads it.
+      // 放下冲出基线， 使主边线是每条流而不
+      // 是每条钩子实例: 在前一条线的间隔内
+      // 开始的跑不能推迟。 丢出快照会花费每条
+      // 流尾一个渲染， 如果快照被同步而无内
+      // 容读取， 则每条闲置消息会改变一条。
       lastFlushRef.current = Number.NEGATIVE_INFINITY;
       setSnapshot((previous) => (previous === null ? previous : null));
       return;
@@ -1688,17 +1688,17 @@ export function useCoalescedStreamMessages(
       timerRef.current !== null,
     );
     if (decision.action === "flush-now") {
-      // A trailing timer can still be armed here: timers fire late under
-      // main-thread load, which is exactly when a chunk overtakes one. Leaving
-      // it would publish a second time and slip the next interval forward.
+      // 后面的计时器仍然可以在这里武装:计时器在主线负
+      // 载下晚点起火，这正是一个块超过一个时起火。离开
+      // 它就会发布第二次，然后向前滑走下一个间隔时间。
       clearPendingFlush();
       lastFlushRef.current = now;
       publish();
     } else if (decision.action === "schedule") {
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
-        // Read the clock again: timers fire late under load, and the next
-        // interval must start from the real flush.
+        // 重读时钟:计时器在负载下迟发火，
+        // 下个间隔必须从真正的冲出开始。
         lastFlushRef.current = performance.now();
         publish();
       }, decision.delayMs);
@@ -1763,8 +1763,8 @@ export function upsertThreadInInfiniteCache(
   queryClient: QueryClient,
   thread: AgentThread,
 ) {
-  // Run-created snapshots do not carry archive metadata. Let the server
-  // decide membership instead of injecting a running chat into both views.
+  // 运行创建的快照不会携带存档元数据。 让服务器决
+  // 定成员，而不是将运行中的聊天插入到两个视图中。
   const hasArchiveFilter = ({ queryKey }: { queryKey: readonly unknown[] }) =>
     typeof (queryKey[2] as InfiniteThreadsParams | undefined)?.archived ===
     "boolean";
@@ -1836,8 +1836,8 @@ export function invalidateStoppedThreadCaches(
   void queryClient.invalidateQueries({
     queryKey: INFINITE_THREADS_QUERY_KEY_PREFIX,
   });
-  // A finished run updates the title/recency the project page thread list
-  // shows ([...PROJECTS_QUERY_KEY, "threads", id, ...]).
+  // 完成运行更新了项目页面会话中显示的标题/频率(.
+  // PROJECTS_QUERY_KEY、 " 会话 "、id、.)。
   void queryClient.invalidateQueries({
     queryKey: [...PROJECTS_QUERY_KEY, "threads"],
   });
@@ -1920,7 +1920,7 @@ async function readResponseErrorMessage(
       return data.detail;
     }
   } catch {
-    // Use the fallback below when the response body is not JSON.
+    // 当反应体不是 JSON 时，使用下面的回退。
   }
   return response.statusText || fallback;
 }
@@ -1948,8 +1948,8 @@ function getHttpStatus(error: unknown): number | undefined {
 
 function isThreadMissingError(error: unknown): boolean {
   const status = getHttpStatus(error);
-  // Treat 403 like 404 here to avoid disclosing whether an inaccessible thread
-  // exists; callers redirect stale/inaccessible URLs back to a blank chat.
+  // 在这里处理403 类似 404, 以避免透露是否存在无法访问会话。
+  // 呼叫者将 stale/ 无法访问的 URL 重定向为空白聊天。
   return status === 403 || status === 404;
 }
 
@@ -1967,7 +1967,7 @@ export function useThreadStream({
   const currentViewThreadId = displayThreadId ?? threadId ?? null;
   const currentViewThreadIdRef = useRef(currentViewThreadId);
   currentViewThreadIdRef.current = currentViewThreadId;
-  // Optimistic messages shown before the server stream responds.
+  // 在服务器流响应前显示的优化消息。
   const [optimisticMessages, setOptimisticMessages] = useState<Message[]>([]);
   const [optimisticThreadId, setOptimisticThreadId] = useState<string | null>(
     null,
@@ -1981,10 +1981,10 @@ export function useThreadStream({
   const [pendingSupersededMessageIds, setPendingSupersededMessageIds] =
     useState<ReadonlySet<string>>(() => new Set());
   const [isUploading, setIsUploading] = useState(false);
-  // Track the thread ID that is currently streaming to handle thread changes during streaming
+  // 跟踪会话 ID 正在流出处理会话流出时的变化
   const [onStreamThreadId, setOnStreamThreadId] = useState(() => threadId);
-  // Ref to track current thread ID across async callbacks without causing re-renders,
-  // and to allow access to the current thread id in onUpdateEvent
+  // 参考跟踪电流会话 ID 跨音调回，而不会引起再调回，并
+  // 允许访问电流会话 id in onUpdateEvent
   const threadIdRef = useRef<string | null>(threadId ?? null);
   const startedRef = useRef(false);
   const pendingUsageBaselineMessageIdsRef = useRef<Set<string>>(new Set());
@@ -2019,15 +2019,15 @@ export function useThreadStream({
     createActiveRunRejoinState(),
   );
   const [activeRunRejoinRetry, setActiveRunRejoinRetry] = useState(0);
-  // Runs reads can lag behind SDK completion, including the initial read.
-  // Keep completed IDs across recovery-state resets so stale "running" data
-  // cannot restart a submitted or natively reconnected stream.
+  // 运行读取可滞后 SDK 完成，包括初始读取。
+  // 保存完成的ID 跨越恢复状态重置， 因此 stale "
+  // running" 数据无法重新启动一个已提交或本土重联的流。
   const completedRunIdsRef = useRef(new Set<string>());
-  // onCreated fires only for runs this hook submitted. A failed submit stays
-  // with the submit flow; only SDK reconnects are handed to recovery.
+  // 仅针对此挂钩运行的 onCreated 起火。 失败的提
+  // 交会停留在提交流量中。 只有 SDK 重新连接被移交回收。
   const submittedRunIdRef = useRef<string | null>(null);
 
-  // Keep listeners ref updated with latest callbacks
+  // 保持听众对最新回调更新
   useEffect(() => {
     listeners.current = { onSend, onStart, onFinish };
   }, [onSend, onStart, onFinish]);
@@ -2035,7 +2035,7 @@ export function useThreadStream({
   useEffect(() => {
     const normalizedThreadId = threadId ?? null;
     if (!normalizedThreadId) {
-      // Reset when the UI moves back to a brand new unsaved thread.
+      // 重置后 UI 再回一款全新的未保存会话。
       startedRef.current = false;
       setOnStreamThreadId(normalizedThreadId);
     } else {
@@ -2082,17 +2082,17 @@ export function useThreadStream({
   const scheduleActiveRunRejoinRetry = useCallback(
     (run: Pick<Run, "thread_id" | "run_id"> | undefined) => {
       const rejoin = activeRunRejoinRef.current;
-      // SDK 1.6.0 LGP joinStream errors include { thread_id, run_id }; history
-      // errors omit it. Re-verify this callback contract when upgrading the SDK.
+      // SDK 1.6.0 LGP joinStream 错误包括{ thread_id,
+      // run_id };历史错误省略。升级时重新验证这个召回合同 SDK.
       if (
         run &&
         !rejoin.inFlight &&
         run.run_id !== submittedRunIdRef.current &&
         readReconnectRun(run.thread_id) === run.run_id
       ) {
-        // The SDK's same-tab reconnect tries once and keeps its pointer on
-        // error, so the recovery effect would keep deferring to a stream that
-        // no longer exists. Release the pointer and let recovery take over.
+        // 重接 SDK 的同位调重接尝试一次， 并保留
+        // 其指向器的错误， 因此恢复效果会一直延后到一个
+        // 已不存在的流。 释放指向器， 让恢复器接管。
         clearReconnectRun(run.thread_id, run.run_id);
         setActiveRunRejoinRetry((current) => current + 1);
         return;
@@ -2159,12 +2159,12 @@ export function useThreadStream({
     threadId: onStreamThreadId,
     reconnectOnMount: true,
     fetchStateHistory: { limit: 1 },
-    // Batch stream updates received in the same macrotask without adding a
-    // fixed debounce interval that could delay a continuously active stream.
-    // Coalesce same-tick stream events into one React notification. Only the
-    // boolean tier is safe: the SDK's numeric tier is a trailing debounce that
-    // starves UI updates while chunks keep arriving faster than the window.
-    // Keep explicit: SDK types claim @default true, but runtime uses throttle ?? false.
+    // 在同一宏任务中收到的批次流更新，没有添加一
+    // 个固定防抖间隔，从而会延迟一个持续活动的流。
+    // Coalesce 同调相通的流事件为1 React 通知。
+    // 只有布尔级是安全的: SDK 的数值级是后继的防抖，
+    // 它在更新时会饿死 UI, 而块的到达速度却比窗口快。
+    // 明确: SDK 类型索赔@默认 true,但运行时使用限流? false
     throttle: true,
     onCreated(meta) {
       submittedRunIdRef.current = meta.run_id;
@@ -2212,9 +2212,9 @@ export function useThreadStream({
       const _messages = getSummarizationMiddlewareMessages(data);
       if (_messages && _messages.length >= 2) {
         for (const m of _messages) {
-          // Backward-compat shim: pre-PR2 threads may still carry a synthetic
-          // HumanMessage(name="summary") from the old summarization path. New
-          // threads keep the summary in ThreadState.summary_text instead.
+          // 后相相接的shim: 预 --PR2 会话可能还携带着合成器
+          // HumanMessage(名="摘要")出自"旧有的总结"路径。 New 会
+          // 话保留摘要 ThreadState.summary_text 换成是
           if (m.name === "summary" && m.type === "human") {
             summarizedRef.current?.add(m.id ?? "");
           }
@@ -2252,9 +2252,9 @@ export function useThreadStream({
       }
     },
     onCustomEvent(event: unknown) {
-      // Narrow `event.type` once; taskEventToSubtaskUpdate already validated the
-      // task_* events, so the per-branch re-narrowing below reads this single
-      // source of truth instead of re-checking the object shape each time.
+      // 窄 `event.type` 一次。
+      // taskEventToSubtaskUpdate 已经验证了任务QQ事件，所以下面的每
+      // 个分支再缩入读取这个单一的真理源，而不是每次重新检查对象形状。
       const eventType =
         typeof event === "object" && event !== null && "type" in event
           ? (event as { type: unknown }).type
@@ -2292,9 +2292,9 @@ export function useThreadStream({
           message: AIMessage;
           message_index?: number;
         };
-        // Accumulate the full step history instead of overwriting (#3779): keep
-        // latestMessage for the collapsed-header tool-call hint, and append the
-        // normalized step (assistant turn or tool output) to the timeline.
+        // 累积完整步骤历史而不是覆盖#3779:保留
+        // latestMessage 倒塌头的工具呼叫提示，并将
+        // 已规范步骤(协助转弯或工具输出)附加到时间表上。
         updateSubtask({
           id: e.task_id,
           latestMessage: e.message,
@@ -2350,9 +2350,9 @@ export function useThreadStream({
   });
   const { isLoading: isThreadLoading, joinStream } = thread;
 
-  // reconnectOnMount only knows the run id stored in this tab's
-  // sessionStorage. A reopened browser or a new tab has no pointer, so recover
-  // the newest active run from the server and join its resumable SSE stream.
+  // reconnectOnMount 只知道存储在本标签
+  // sessionStorage 中的运行id. 重新打开的浏览器或新的标签没有
+  // 指针，因此从服务器上恢复最新的活性运行并加入其可续作 SSE 流。
   useEffect(() => {
     const resolvedThreadId = onStreamThreadId ?? null;
     const resolvedRunId = activeRunId ?? null;
@@ -2385,9 +2385,9 @@ export function useThreadStream({
       return;
     }
 
-    // A matching pointer means the SDK's native same-tab reconnect owns this
-    // run. Do not create a second SSE consumer; if that reconnect fails,
-    // scheduleActiveRunRejoinRetry releases the pointer.
+    // 匹配指针是指 SDK 的本地同塔布重接拥有此运行。 不要
+    // 创建秒 SSE 消费者。 如果重接失败，
+    // scheduleActiveRunRejoinRetry 释放指针。
     if (readReconnectRun(resolvedThreadId) === resolvedRunId) {
       return;
     }
@@ -2454,21 +2454,21 @@ export function useThreadStream({
     const filtered = thread.messages.filter(
       (message) => !message.id || !pendingSupersededMessageIds.has(message.id),
     );
-    // The SDK getter mints a fresh [] on every read while the stream has no
-    // values; normalize to a stable identity so downstream effects keyed on
-    // this array cannot re-fire (and setState-loop) on idle renders.
+    // 得到的 SDK 薄荷在每读一次时，当流没有值时，就会有新鲜
+    // [; 恢复正常化为稳定的身份，因此下游键入到这个阵列上的效
+    // 果不能再起火(和 setState -loop)于闲置出。
     return filtered.length === 0 ? EMPTY_MESSAGES : filtered;
   }, [hasVisibleStreamState, pendingSupersededMessageIds, thread.messages]);
   const visibleHistory = useMemo(
     () => (threadId ? history : []),
     [history, threadId],
   );
-  // Render-facing coalesced snapshot. Optimistic-input confirmation and the
-  // turn anchor observe THIS snapshot — the same frames the user sees — so a
-  // human echo landing in the per-chunk SDK array one coalesce interval early
-  // can no longer withdraw the local input before the snapshot shows it.
-  // Refs, summarization capture, and token-usage tracking keep consuming the
-  // per-chunk `persistedMessages` array above, unchanged.
+  // 显示显示的图像， 优化输入确认和转站 THIS
+  // 即时反应——用户看到的相同框架——所以
+  // 人回声在每圆柱内着陆 SDK 阵列 1 提
+  // 前连接间隔， 无法在快照显示前撤回本地输入。
+  // 参考文献、总和捕获和信使使用追踪持续消耗上面的每吨
+  // `persistedMessages` 阵列，没有变化。
   const renderMessages = useCoalescedStreamMessages(
     persistedMessages,
     thread.isLoading,
@@ -2479,25 +2479,25 @@ export function useThreadStream({
   const latestMessageCountsRef = useRef({ humanMessageCount });
   const sendInFlightRef = useRef(false);
   const messagesRef = useRef<Message[]>([]);
-  // Non-null only after a turn submitted by this mounted client. Keep it after
-  // finish/stop/error because the SDK can retain its transient event order in
-  // the settled frame. The next local submit replaces it and a thread switch or
-  // replay gap clears it. An empty set is meaningful for a new thread and must
-  // not be confused with a reconnect that has no local turn anchor.
+  // 只有在挂载客户端提交转折后才能取消。 完成/ 停止
+  // / 错误后保留它， 因为 SDK 可以在固定的框
+  // 架中保留其瞬态事件顺序。 下一次本地提交将替换它，
+  // 并重放会话切换或重放空隙来清除它。 空集对新会
+  // 话有意义， 并且不能与没有本地转折锚的重联相混淆。
   const localTurnAnchorRef = useRef<LocalTurnAnchor | null>(null);
-  // Current-stream lifecycle bridge for messages removed from the checkpoint
-  // tail before the canonical run-event page refetch observes the journal
-  // flush. It is never appended into useThreadHistory's persisted pages.
+  // 用于从该平台删除信息的现有流生命周期桥检查点尾巴在犬科运
+  // 行事件页面 retract 之前观察到日记冲出。 它从
+  // 未被附加到 useThreadHistory坚持了几页。
   const transientHistoryBridgeRef = useRef<Message[]>([]);
-  // Full identity order of each captured checkpoint. Confirmed bridge entries
-  // are pruned from the message buffer, but remain here as non-rendering
-  // anchors so an older rescue can be placed before a newest-first page.
+  // 每一个被捕获检查点的完整身份顺序。 确认的桥
+  // 口条目被从消息缓冲被刷出，但作为不降锚留在此
+  // 处，这样可以将更古老的救援放在最新的第一页。
   const transientHistoryOrderRef = useRef<readonly string[]>([]);
   const transientHistoryThreadIdRef = useRef<string | null>(null);
-  // The run-scoped committed display ledger supplies message objects when a
-  // compaction replacement outruns React or several rolling checkpoint windows
-  // pass between compactions. The merged order separately anchors those
-  // objects against canonical history.
+  // 运行扫描的显示分类账在压缩器
+  // React 或若干滚动检查点窗口之间
+  // 通过时会提供消息对象。 合并的指
+  // 令会根据犬科历史分别锁定这些对象。
   const renderedMessageSnapshotRef = useRef<{
     threadId: string | null;
     messages: Message[];
@@ -2508,17 +2508,17 @@ export function useThreadStream({
     order: EMPTY_MESSAGE_IDENTITIES,
   });
   const summarizedRef = useRef<Set<string>>(null);
-  // Track human message count before sending to prevent clearing optimistic
-  // messages before the server's human message arrives (e.g. when AI messages
-  // from "messages-tuple" events arrive before the input human message from
-  // "values" events).
+  // 追踪人类信息数在发送前，防止在服务器
+  // 的人类信息到来前清除乐观信息 e.g.
+  // 当"消息-tuple"事件的信息到
+  // 来前 AI,"价值"事件输入人类信息。
   const prevHumanMsgCountRef = useRef(humanMessageCount);
 
   latestMessageCountsRef.current = { humanMessageCount };
   summarizedRef.current ??= new Set<string>();
 
-  // Reset thread-local pending UI state when switching between threads so
-  // optimistic messages and in-flight guards do not leak across chat views.
+  // 重置线程本地待处理 UI,在线程之间切换时会说明，
+  // 因此乐观的信息和飞行中卫不会在聊天视图中泄露出。
   useEffect(() => {
     startedRef.current = false;
     sendInFlightRef.current = false;
@@ -2540,15 +2540,15 @@ export function useThreadStream({
       latestMessageCountsRef.current.humanMessageCount;
   }, [threadId]);
 
-  // Confirming a new thread only assigns its SDK id; the displayed
-  // conversation and its submitted human anchor have not changed.
+  // 确认新会话只指定了它的 SDK id;
+  // 显示的谈话及其提交的人类主播没有改变。
   useEffect(() => {
     localTurnAnchorRef.current = null;
   }, [currentViewThreadId]);
 
-  // Release entries individually once canonical history confirms their stable
-  // identities. Keep unconfirmed entries across failure/refetch within this
-  // page lifecycle so a temporary persistence gap cannot hide a turn.
+  // 单个发布条目一旦犬科历史证实了它们的
+  // 稳定身份。 在本页周期内保留未经证
+  // 实的条目， 以隐藏暂时的持久性缺口。
   useEffect(() => {
     transientHistoryBridgeRef.current = pruneConfirmedTransientMessages(
       transientHistoryBridgeRef.current,
@@ -2570,9 +2570,9 @@ export function useThreadStream({
     }
   }, [currentViewThreadId, liveMessagesThreadId, optimisticThreadId]);
 
-  // When streaming starts without a baseline (e.g. reconnection, run started
-  // from another client, or page reload mid-stream), snapshot the current
-  // messages so only *new* messages are treated as "pending" for token usage.
+  // 当流出开始时没有基线 e.g. 重接，从另一个客
+  // 户端开始运行，或者在中流重新装入页面时，快取当前消
+  // 息，这样只有*新*消息才被视为"待发"表示使用。
   useEffect(() => {
     if (
       thread.isLoading &&
@@ -2586,13 +2586,13 @@ export function useThreadStream({
     }
   }, [persistedMessages, thread.isLoading]);
 
-  // Clear optimistic when server messages arrive.
-  // For messages with a human optimistic message, wait until the server's
-  // human message has arrived in the RENDER SNAPSHOT — identity match first,
-  // human-count growth of the rendered frames as fallback for runtime-re-keyed
-  // first turns — never in the unthrottled per-chunk array, which would
-  // withdraw the local input one coalesce interval before the user can see
-  // its confirmed copy.
+  // 服务器消息到时清晰乐观。
+  // 对于带有人类乐观信息的信息，请等待服务器的人
+  // 类信息到达 RENDER SNAPSHOT —
+  // —身份匹配第一，给定帧的人数增长为回退运行时
+  // 再按键先转动——从不在未按键的每平方阵列中，它
+  // 会撤回本地输入的一连串间隔，然后用户才能看到
+  // 其确认副本。
   const optimisticMessageCount = optimisticMessages.length;
   const hasHumanOptimistic = optimisticMessages.some((m) => m.type === "human");
   useEffect(() => {
@@ -2630,20 +2630,20 @@ export function useThreadStream({
 
       const text = message.text.trim();
 
-      // Capture the current human message count before showing optimistic
-      // messages so we can wait for the server's copy of the user input.
+      // 在显示乐观消息之前抓取当前人类消息数，
+      // 这样我们就可以等待服务器的用户输入副本。
       prevHumanMsgCountRef.current = humanMessageCount;
       pendingUsageBaselineMessageIdsRef.current = new Set(
         persistedMessages
           .map(messageIdentity)
           .filter((id): id is string => Boolean(id)),
       );
-      // One client-generated id for this turn's human input: the optimistic
-      // display copy and the submitted message share it, so the render
-      // snapshot confirms the exact identity it already shows instead of the
-      // ordering repair guessing from the baseline (a compaction-trimmed
-      // checkpoint must never promote an older history-only human into this
-      // turn's anchor).
+      // 由客户端生成的用于此转弯的人工输入的ID:
+      // 乐观显示副本和提交的信息共享，因此渲染
+      // 快照证实了它已经显示的确切身份，而不是从
+      // 基线(收缩-刻度检查点)中订购修复猜测，
+      // 决不能将一个历史悠久的人类推向这个过程。
+      // 转弯的锚。
       const hideFromUI = options?.additionalKwargs?.hide_from_ui === true;
       const humanMessageId = `local-human-${uuid()}`;
       localTurnAnchorRef.current = {
@@ -2666,7 +2666,7 @@ export function useThreadStream({
         ]),
       };
 
-      // Build optimistic files list with uploading status
+      // 建立带有上传状态的乐观文件列表
       const optimisticFiles: FileInMessage[] = (message.files ?? []).map(
         (f) => ({
           filename: f.filename ?? "",
@@ -2689,7 +2689,7 @@ export function useThreadStream({
       }
 
       if (optimisticFiles.length > 0 && !hideFromUI) {
-        // Mock AI message while files are being uploaded
+        // 模拟 AI 文件上传时的消息
         newOptimistic.push({
           type: "ai",
           id: `opt-ai-${Date.now()}`,
@@ -2703,12 +2703,12 @@ export function useThreadStream({
 
       listeners.current.onSend?.(threadId);
 
-      // Shared by the optimistic bubble and the submit, so the files the
-      // user sees are exactly the files that are sent.
+      // 由乐观的泡沫和提交共享，因此用
+      // 户所看到的文件正是发送的文件。
       let uploadedFiles: FileInMessage[] = [];
 
       try {
-        // Upload files first if any
+        // 如果有， 先上传文件
         if (message.files && message.files.length > 0) {
           setIsUploading(true);
           try {
@@ -2741,7 +2741,7 @@ export function useThreadStream({
                 status: "uploaded" as const,
               }));
 
-              // Update optimistic human message with uploaded status + paths
+              // 更新乐观的人类信息， 并上载状态+路径
               setOptimisticMessages((messages) => {
                 if (messages.length > 1 && messages[0]) {
                   const humanMessage: Message = messages[0];
@@ -2774,9 +2774,9 @@ export function useThreadStream({
           }
         }
 
-        // Attachments are uploaded, so the send is genuinely dispatched and
-        // callers can drop one-time state. A failed upload rejected above
-        // without reaching here, leaving that state for a retry.
+        // 附件被上传， 因此发送是真实的， 呼叫
+        // 者可以一次性退出状态。 上面拒绝的上传失
+        // 败， 无法到达这里， 将状态留作重试。
         options?.onSent?.();
         await thread.submit(
           {
@@ -2790,9 +2790,9 @@ export function useThreadStream({
           },
           {
             threadId: threadId,
-            // No streamSubgraphs: subtask progress arrives via root-namespace
-            // custom events, while subgraph frames would leak a delegated
-            // subagent's values/messages into the thread view (#4399).
+            // 编号 streamSubgraphs:子任务进度
+            // 通过根名空间自定义事件到达，而子图框会将一个被授
+            // 权的子智能体值/消息泄露到会话视图#4399中。
             streamResumable: true,
             config: {
               recursion_limit: 1000,
@@ -2857,8 +2857,8 @@ export function useThreadStream({
       );
       localTurnAnchorRef.current = {
         threadId,
-        // Replay turns submit no new visible human; an edit replay adopts the
-        // prepare response's replacement identity once it lands below.
+        // 重放转弯不会提交新的可见人。一旦在下方
+        // 降落，编辑回放会采用准备反应的替换身份。
         humanIdentity: null,
         baselineIdentities: new Set(pendingUsageBaselineMessageIdsRef.current),
         preSubmitHistoryIdentities: new Set(
@@ -2896,8 +2896,8 @@ export function useThreadStream({
             : undefined;
         const replayAnchor = localTurnAnchorRef.current;
         if (replayAnchor?.threadId === threadId && replacementHumanMessageId) {
-          // The edit replay reuses the server-prepared replacement identity;
-          // supersede semantics stay with the prepare response.
+          // 编辑重放服务器准备的替换身份;
+          // 替换语义保留在准备响应中。
           localTurnAnchorRef.current = {
             ...replayAnchor,
             humanIdentity: `message:${replacementHumanMessageId}`,
@@ -2933,14 +2933,14 @@ export function useThreadStream({
           threadId,
           checkpoint: prepared.checkpoint,
           metadata: prepared.metadata,
-          // No streamSubgraphs — same contract as the main submit path (#4399).
+          // 编号 streamSubgraphs -与主提交路径#4399的合同相同。
           streamResumable: true,
           config: {
             recursion_limit: 1000,
           },
-          // Replaying a turn never carries conversation references: the grant
-          // is per send, so a regenerate or edit runs without them unless the
-          // user attaches them again.
+          // 重放转盘从不带对话引用:赠款是每
+          // 个发送，所以一个再生成或编辑运
+          // 行时没有它们，除非用户再次附赠。
           context: buildRunContext({ settings: context, threadId, locale }),
         });
         void queryClient.invalidateQueries({ queryKey: ["thread", threadId] });
@@ -3082,8 +3082,8 @@ export function useThreadStream({
     [submitPreparedReplay],
   );
 
-  // Cache the latest thread messages in a ref to compare against incoming history messages for deduplication,
-  // and to allow access to the full message list in onUpdateEvent without causing re-renders.
+  // 将最新消息会话缓存到一个回放中，以比较来往消息的去向，并允许在
+  // onUpdateEvent 中访问完整消息列表而不会引起回放。
   if (persistedMessages.length >= messagesRef.current.length) {
     messagesRef.current = persistedMessages;
   }
@@ -3111,9 +3111,9 @@ export function useThreadStream({
       ? renderedMessageSnapshotRef.current.order
       : EMPTY_MESSAGE_IDENTITIES;
 
-  // Commit the extended non-rendering order skeleton after React commits this
-  // render. The local value above keeps this render correctly anchored without
-  // mutating a ref during render.
+  // 执行此渲染后 React 提交扩展的
+  // 不提交命令骨架。 上方值保持此渲染正确
+  // 锁定， 且在渲染过程中不会变换参考。
   useEffect(() => {
     if (
       transientHistoryBridgeRef.current.length > 0 &&
@@ -3126,10 +3126,10 @@ export function useThreadStream({
     }
   }, [persistedMessages, threadId]);
 
-  // The transient-bridge refs mutate in lockstep with stream/history updates
-  // already captured by these deps, and resolveTransientHistoryBridge is
-  // idempotent for entries canonical history has absorbed, so memoizing on the
-  // coalesced snapshot cannot pin a stale bridge.
+  // 瞬间桥回想在锁起的路口中随这些道口已经捕捉到的溪
+  // 流/历史更新而突变，
+  // resolveTransientHistoryBridge 是幂等入道犬史所
+  // 吸收，因此在相接快照上回忆不能把一通悬索桥钉住。
   const mergedMessages = useMemo(() => {
     const effectiveHistory = resolveThreadTransientHistoryBridge(
       visibleHistory,
@@ -3151,28 +3151,28 @@ export function useThreadStream({
     const canonicalHistoryIdentities = new Set(
       visibleHistory.map(messageIdentity).filter(isNonEmptyString),
     );
-    // Only established history known to predate this local submit may be moved
-    // across its human anchor. The fixed identity snapshots cover messages
-    // already loaded from REST and pre-existing transient-bridge rescue; the
-    // authoritative seq boundary also admits older pages that finish loading
-    // after submit. Post-submit rescue and later external turns stay outside.
+    // 只有已知的本地提交之前的历史才能移动到它的人
+    // 类锚地上。 固定身份快照覆盖了已经从 REST
+    // 上载的信息和先前存在的瞬间桥救援。 权
+    // 威的后继边界也允许在提交后完成装入的更旧的页
+    // 面。 提交后救援和后来的外部转弯会留在外侧。
     const confirmedHistoryIdentities = getConfirmedPreSubmitHistoryIdentities(
       visibleHistory,
       localTurnAnchor,
     );
-    // The current turn's run(s): visible ai/tool steps that appear in the live
-    // checkpoint but are neither part of the pre-submit baseline nor already
-    // canonical REST history. These are output from the in-flight submit and
-    // must never be moved before their human.
+    // 当前转弯的跑步:在直播检查点中出现但既不
+    // 是前报基线的一部分，也不是已经是条子
+    // REST 历史的可见的活动/工具步数，这些都
+    // 是飞行中报到的输出，绝不能在人类之前移动。
     const currentTurnRunIds = getCurrentTurnRunIds(
       renderMessages,
       localTurnAnchor ? localTurnAnchor.baselineIdentities : null,
       canonicalHistoryIdentities,
     );
     if (localTurnAnchor?.humanIdentity) {
-      // The surviving merged copy of the submitted human can be the run_id-less
-      // optimistic one; recover the run from any rendered or canonical copy so
-      // an interrupt-flushed current-run step is still recognised as ours.
+      // 幸存下来的人类的合并副本可以是 run_id
+      // -不乐观的。从任何被渲染出或虚构的复制中取回跑
+      // 道，因此中断流传的步子仍然被确认为我们的走道。
       const anchorRunId =
         findMessageRunIdByIdentity(
           renderMessages,
@@ -3206,10 +3206,10 @@ export function useThreadStream({
     visibleOptimisticMessages,
   ]);
   useEffect(() => {
-    // The committed render ledger excludes hidden control copies and the
-    // still-unconfirmed optimistic ones (keyed by identity, since the local
-    // input now shares its id with the submit instead of an `opt-` prefix):
-    // a failed send must never pin a message the server never saw.
+    // 承诺的渲染分类账不包括隐藏的控制副本和仍未确
+    // 认的乐观副本(按身份键，因为当地输入现在与提交
+    // 件共享其ID,而不是 `opt-` 前缀):
+    // 失败的发送必须永远不给服务器从未看到的信息插上针头。
     const pendingOptimisticIdentities = new Set(
       (optimisticThreadId === currentViewThreadId
         ? optimisticMessages
@@ -3260,8 +3260,8 @@ export function useThreadStream({
       )
     : [];
 
-  // Merge history, live stream, and optimistic messages for display
-  // History messages may overlap with thread.messages; thread.messages take precedence
+  // 合并历史、活流和显示的乐观信息可能与 thread.messages
+  // 历史信息相重叠。 thread.messages 优先
   const mergedThread = {
     ...thread,
     stop: stopThread,
@@ -3421,15 +3421,15 @@ type InfiniteThreadsSearchClient = {
 };
 
 /**
- * One loaded page of an infinite thread list. `threads` holds the rows the
- * list shows; `hiddenCount` counts the server rows the page consumed but the
- * client filtered out (sidecar threads). Both live in the page data itself so
- * cache writes and structural sharing, which rebuild pages, keep them.
+ * 无限会话列表中一个已装入的页面。 `threads` 持有
+ * 列表显示的行。 `hiddenCount` 计算服务器所消
+ * 耗的页面行， 但客户端过滤出侧车服务会话。 两者都生活在页
+ * 面数据本身中，所以缓存写和结构共享， 重建页面，保存它们。
  */
 export type InfiniteThreadsPage = {
   threads: AgentThread[];
   hiddenCount: number;
-  /** False once the server returned fewer rows than requested. */
+  /** False,一旦服务器返回的行数少于请求。 */
   hasMore: boolean;
 };
 
@@ -3485,15 +3485,15 @@ export function getInfiniteThreadsNextPageParam(
   if (!lastPage.hasMore) {
     return undefined;
   }
-  // Count visible rows from the cache instead of freezing the fetch-time
-  // offset: a local delete or insert changes the server list the same way.
+  // 从缓存中计出可见行，而不是冻结取取时间的
+  // 偏移:本地删除或插入同样修改服务器列表。
   return allPages.reduce(
     (offset, page) => offset + page.threads.length + page.hiddenCount,
     0,
   );
 }
 
-/** List components read plain thread pages; pagination state stays cached. */
+/** 列出组件读取平原会话页。页形状态保留缓存。 */
 function selectInfiniteThreads(
   data: InfiniteThreadsData,
 ): InfiniteData<AgentThread[], number> {
@@ -3725,8 +3725,8 @@ export function useThreadTokenUsage(
     enabled: enabled && Boolean(threadId),
     retry: false,
     refetchOnWindowFocus: false,
-    // Keep same-thread data visible during refetches without carrying usage
-    // from the previous route into a newly selected thread.
+    // 在反射时保持同一线段数据可见，而不
+    // 将上一条路由的用法带入新选择的会话。
     placeholderData: (previous) =>
       retainThreadTokenUsagePlaceholder(previous, threadId),
   });
@@ -3784,10 +3784,10 @@ export function usePinThread() {
       void queryClient.invalidateQueries({
         queryKey: INFINITE_THREADS_QUERY_KEY_PREFIX,
       });
-      // Pin changes the ordering the project page thread list shows
-      // ([...PROJECTS_QUERY_KEY, "threads", id, ...]); without this, cached
-      // pages keep the old order and pagination can duplicate or skip
-      // entries across the refetch boundary.
+      // Pin 更改工程的顺序页会话列表显示([.
+      // PROJECTS_QUERY_KEY, " 会
+      // 话", id,.]);没有此选项，缓存的页会保
+      // 留旧的顺序并页码可以复制或跳过再切边界的条目。
       void queryClient.invalidateQueries({
         queryKey: [...PROJECTS_QUERY_KEY, "threads"],
       });
@@ -3810,12 +3810,12 @@ export function useMoveThreadToProject(options?: {
       threadId: string;
       projectId: string | null;
     }) => moveThreadToProject(threadId, projectId),
-    // Hook-level error handler: survives the caller's dropdown unmounting,
-    // unlike a per-mutate `onError` passed from inside a closing menu.
+    // Hook-level 错误处理器:在呼叫者倒挂后幸存，
+    // 不同于从关闭菜单内传出的一个自平移 `onError`.
     onError: options?.onError,
     async onSuccess(_response, { threadId, projectId }) {
-      // An older GET must not overwrite the confirmed affiliation. Match all
-      // metadata variants, including an initial read with no cached snapshot.
+      // 年龄较大的 GET 不能覆盖确认的隶属关系。匹
+      // 配所有元数据变体，包括初始读取时没有缓存快照。
       await queryClient.cancelQueries({
         queryKey: ["thread", "metadata", threadId],
       });
@@ -3831,8 +3831,8 @@ export function useMoveThreadToProject(options?: {
       void queryClient.invalidateQueries({
         queryKey: INFINITE_THREADS_QUERY_KEY_PREFIX,
       });
-      // Moving a thread changes membership of project thread lists
-      // ([...PROJECTS_QUERY_KEY, "threads", id, ...]).
+      // 移动 a会话改变项目会话名单的成员(.
+      // PROJECTS_QUERY_KEY, " 会话 ",id,.)。
       void queryClient.invalidateQueries({
         queryKey: [...PROJECTS_QUERY_KEY, "threads"],
       });
@@ -3860,11 +3860,11 @@ async function deleteLocalThreadData(threadId: string) {
     },
   );
 
-  // A 404 means the thread is already gone — the desired end state. The prior
-  // `apiClient.threads.delete` call hits the same gateway handler (nginx
-  // rewrites /api/langgraph/threads/* to /api/threads/*) and removes the
-  // thread_meta row, so this second delete's ownership guard 404s. Treat it as
-  // success to keep the delete idempotent.
+  // 404表示已经去掉了会话-理想的结束状态。 前作
+  // `apiClient.threads.delete` 的调用击中了相同的网关处理器(
+  // nginx重写 /api/langgraph/threads/ *至
+  // /api/threads/ *)并去掉 thread_meta 行，因
+  // 此这第二处删除了所有权的守护器404s. 把它当作成功保留删除幂等。
   if (!response.ok && response.status !== 404) {
     const error = await response
       .json()
@@ -3880,8 +3880,8 @@ async function deleteThreadEverywhere(
   try {
     await apiClient.threads.delete(threadId);
   } catch (error) {
-    // A previous attempt may have deleted the remote thread before local
-    // cleanup failed. Only 404 is success here; authorization failures are not.
+    // 本地清理失败前， 以前尝试可能删除了远程会
+    // 话。 这里只有 404 成功。 授权失败。
     if (getHttpStatus(error) !== 404) throw error;
   }
   await deleteLocalThreadData(threadId);
@@ -4023,8 +4023,8 @@ export function useDeleteThread() {
       void queryClient.invalidateQueries({
         queryKey: INFINITE_THREADS_QUERY_KEY_PREFIX,
       });
-      // Deleting a thread changes membership of project thread lists
-      // ([...PROJECTS_QUERY_KEY, "threads", id, ...]).
+      // 删除 a会话更改项目名单会话的成员(.
+      // PROJECTS_QUERY_KEY, " 会话 ", id,.])。
       void queryClient.invalidateQueries({
         queryKey: [...PROJECTS_QUERY_KEY, "threads"],
       });
@@ -4052,7 +4052,7 @@ export function useRenameThread() {
         getThreadSnapshotCacheFilters(threadId),
       );
 
-      // Prevent pre-rename snapshot requests from restoring the stale title.
+      // 防止重命名前的快照请求恢复已过时的标题。
       await Promise.all(
         filters.map((filter) => queryClient.cancelQueries(filter)),
       );
@@ -4060,8 +4060,8 @@ export function useRenameThread() {
       for (const filter of filters) {
         void queryClient.invalidateQueries(filter);
       }
-      // The project page thread list is REST-shaped, not covered by
-      // setThreadTitleInCaches; invalidate it so renamed titles refresh.
+      // 项目页会话列表为 REST -形状，不包含在
+      // setThreadTitleInCaches;其被如此更名为标题的无效更新。
       void queryClient.invalidateQueries({
         queryKey: [...PROJECTS_QUERY_KEY, "threads"],
       });

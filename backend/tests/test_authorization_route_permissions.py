@@ -73,7 +73,7 @@ def _enable_authorization(monkeypatch, provider, *, fail_closed: bool = True) ->
         default_role="user",
     )
     monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: config)
-    # Bypass the provider cache so each test gets its own provider instance.
+    # 绕过提供方缓存，所以每个测试都得到自己的提供方实例。
     monkeypatch.setattr("app.gateway.authz._get_cached_route_provider", lambda c: provider)
 
 
@@ -81,7 +81,7 @@ def _enable_authorization(monkeypatch, provider, *, fail_closed: bool = True) ->
 async def test_route_permissions_disabled_preserves_all_permissions(monkeypatch):
     config = AuthorizationConfig(enabled=False)
     monkeypatch.setattr("app.gateway.authz._get_route_authorization_config", lambda: config)
-    # Bypass cache + ensure provider is never resolved when disabled.
+    # 副通道缓存+保证提供方禁用时永远不会解决。
     cached = AsyncMock(side_effect=AssertionError("disabled authorization must not resolve a provider"))
     monkeypatch.setattr("app.gateway.authz._get_cached_route_provider", cached)
 
@@ -453,7 +453,7 @@ def test_scheduled_run_creation_requires_thread_write_and_runs_create(monkeypatc
     assert response.json() == {"detail": f"Permission denied: {denied_permission}"}
 
 
-# ── Provider cache tests ────────────────────────────────────────────────
+# QQ提供方缓存测试QQ
 
 
 class TestRouteProviderCache:
@@ -464,7 +464,7 @@ class TestRouteProviderCache:
         """Calling twice with the same config object returns the same instance."""
         import app.gateway.authz as authz_module
 
-        # Reset cache
+        # 重置缓存
         authz_module._route_provider_cache.clear()
         authz_module._route_provider_config_id = None
         authz_module._route_provider_config_sig = None
@@ -526,7 +526,7 @@ class TestRouteProviderCache:
                 config={"roles": {"user": {"routes": {"allow": "*"}}}},
             ),
         )
-        # Same content, different object
+        # 内容相同， 对象不同
         config2 = AuthorizationConfig(
             enabled=True,
             provider=AuthorizationProviderConfig(

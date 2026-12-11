@@ -38,8 +38,8 @@ async def infrastructure(request, tmp_path):
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     try:
-        # Separate ORM/saver connections to the same file expose writer-lock
-        # deadlocks that an in-memory checkpoint double cannot reveal.
+        # 分离 ORM /saver连接到同一份文件，暴露
+        # 出一个内相检查点双相无法揭示的写入-锁入的僵局。
         async with AsyncSqliteSaver.from_conn_string(str(path)) as saver:
             yield RunRepository(async_sessionmaker(engine, expire_on_commit=False)), saver
     finally:
@@ -69,8 +69,8 @@ async def test_preflight_resolution_failure_blocks_execution_and_preserves_exist
     if failure == "unsupported_store":
         monkeypatch.setattr(store, "list_by_thread_created_at", AsyncMock(side_effect=NotImplementedError))
     else:
-        # Matching history is not proof that this goal belongs to one occurrence:
-        # duplicate identities and malformed candidates must preserve the goal.
+        # 匹配历史并不能证明这个目标属于一个事件:
+        # 重复身份和不良候选人必须保持目标。
         metadata = {"scheduled_task_id": "task", "scheduled_task_run_id": "occurrence", "scheduled_goal_objective": existing["objective"] if failure == "ambiguous" else " "}
         for index in range(2 if failure == "ambiguous" else 1):
             await store.put(f"source-{index}", thread_id="result", user_id="alice", status="error", created_at=timestamp, metadata=metadata)
@@ -254,8 +254,8 @@ async def test_restart_worker_clears_exact_terminal_scheduled_goal_before_ordina
     installed = goal.build_goal_state(metadata["scheduled_goal_objective"], now=canonical_run_created_at(original.created_at))
     await goal.write_thread_goal(checkpointer, "result", installed, create_if_missing=True)
     await store.update_status(original.run_id, "error", error="Recovered after process loss")
-    # A restart loses every process-local goal flag; exact durable matching must
-    # still work after this occurrence falls out of a 100-row history page.
+    # 重启会丢失每个进程- 局部目标旗。 确切的持久匹
+    # 配必须在此事件从100 个历史页中脱出后仍然有效。
     for index in range(105):
         timestamp = (datetime.fromisoformat(original.created_at) + timedelta(seconds=index + 1)).isoformat()
         await store.put(f"ordinary-{index}", thread_id="result", user_id="alice", status="success", created_at=timestamp)
@@ -475,10 +475,10 @@ async def test_scheduled_cleanup_barrier_keeps_lease_renewal_and_remote_cancel_a
     record = await manager.create_or_reject("result", user_id="alice")
     record.scheduled_goal_cleanup_pending = True
     await manager.set_status(record.run_id, RunStatus.success, persist=False)
-    # Keep the confirmed deadline well inside the 30-second lease window.
-    # Renewal computes a fresh now+lease value; Windows' coarse clock can
-    # otherwise make two immediate samples identical and defeat a strict >
-    # assertion without changing the behavior under test.
+    # 将确认的最后期限保留在30秒的租赁窗口内。
+    # 更新计算出一个新鲜的现在+租赁值;Windows
+    # 粗糙的时钟否则可以使两个即时样品完全相同并击
+    # 败一个严格的 > 断言而无需改变被测试的行为。
     record.lease_expires_at = (datetime.now(UTC) + timedelta(seconds=10)).isoformat()
     original_deadline = record.lease_expires_at
     await store.request_cancel(record.run_id, action="rollback")
@@ -588,9 +588,9 @@ async def test_cancel_accepted_at_terminal_cas_wins_after_worker_abort_check(inf
 
     async def cancel_before_status_cas(run_id, **kwargs):
         if run_id == record.run_id and kwargs["status"] == "success" and not accepted:
-            # This is beyond the worker's abort_event branch, directly before
-            # the actual database compare-and-set. Moving a Python check
-            # earlier cannot satisfy this contract.
+            # 这超出了工人的分支 abort_event,
+            # 直接在实际数据库比较和设置之前。 提前移动
+            # a Python 检查无法满足合同要求。
             assert not record.abort_event.is_set()
             assert await goal.read_thread_goal(checkpointer, "result") is None
             if origin == "remote":

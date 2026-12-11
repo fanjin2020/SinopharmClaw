@@ -32,9 +32,9 @@ def test_clean_rewritten_text_removes_think_and_fence():
 
 
 def test_clean_rewritten_text_keeps_literal_think_tag():
-    # A polished draft may legitimately mention the <think> tag. The cleaner
-    # must not truncate at the dangling open tag (which would drop the rest of
-    # the rewrite and can surface as a spurious 503).
+    # 被打磨过的草稿可以合法地提到"想"标记。
+    # 清除器不得在被撕开的标记上划出(它会把其
+    # 余的重写掉，并可以表面装作假的503)。
     text = "Explain what the <think> tag does in reasoning models."
     assert input_polish._clean_rewritten_text(text) == "Explain what the <think> tag does in reasoning models."
 
@@ -155,8 +155,8 @@ def test_polish_input_returns_503_on_model_error(monkeypatch):
 
 
 def test_polish_input_rejects_whitespace_only_draft(monkeypatch):
-    # A padded draft that is empty after normalization is rejected as empty,
-    # matching the normalized view used for the model input.
+    # 正常化后空出的一个加法草案被拒为空出，
+    # 与模型输入所用的已规范的视图相匹配。
     fake_model = MagicMock()
     monkeypatch.setattr(oneshot_llm, "create_chat_model", fake_model)
 
@@ -174,10 +174,10 @@ def test_polish_input_rejects_whitespace_only_draft(monkeypatch):
 
 
 def test_polish_input_validates_and_sends_normalized_text(monkeypatch):
-    # The length boundary and the model input must agree on one normalized view:
-    # a draft whose raw length exceeds max_chars only due to padding is accepted
-    # (strip fits), and the model receives the stripped text, not the padding.
-    raw_draft = "   summarize report   "  # 22 chars raw, 16 chars stripped
+    # 长度边界和模型输入必须商定一个正常化的视图:
+    # 仅因垫装而活取出 max_chars 的草案被
+    # 接受(字符串),模型接收去除的文本，而不是垫装。
+    raw_draft = "   summarize report   "  # 22个未加工的,16个已剥去的
     fake_model = MagicMock()
     fake_model.ainvoke = AsyncMock(return_value=MagicMock(content="Please summarize the report clearly."))
     monkeypatch.setattr(oneshot_llm, "create_chat_model", MagicMock(return_value=fake_model))

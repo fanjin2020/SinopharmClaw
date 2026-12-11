@@ -116,8 +116,8 @@ async def test_run_input_rejects_overwrite_before_mutating_existing_goal(mode, i
     builder.set_finish_point("finish")
     graph = builder.compile(checkpointer=checkpointer)
     config = {"configurable": {"thread_id": "goal-overwrite-input", "checkpoint_ns": ""}}
-    # An initialized goal channel is required to exercise LangGraph's sentinel
-    # unpacking; the first write into an unset channel keeps the outer mapping.
+    # 需要初始化的入球通道来进行 LangGraph 的
+    # 哨子解开。第一个写入未设格通道的则会保持外出映射。
     await graph.ainvoke({"goal": initial_goal}, config)
     before = await checkpointer.aget_tuple(config)
     assert before is not None
@@ -204,8 +204,8 @@ def test_state_route_rejects_invalid_goal_without_changing_checkpoint(monkeypatc
     app.state.run_manager = manager = _StateRunManager()
     config = {"configurable": {"thread_id": "goal-input-http", "checkpoint_ns": ""}}
 
-    # Keep the real state mutation graph and saver; assistant-schema resolution
-    # is unrelated to goal admission, so use the base schema here.
+    # 保留真实状态的突变图和保存器。助手-schema
+    # 分辨率与入球无关，所以在这里使用基子的计数。
     async def build_accessor(request, *, thread_id, as_node, checkpoint_id=None):
         return services.build_checkpoint_state_mutation_accessor(request, thread_id=thread_id, as_node=as_node, checkpoint_id=checkpoint_id)
 

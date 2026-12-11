@@ -80,7 +80,7 @@ def _parse_docker_timestamp(raw: str) -> float:
             tz_start = dot_pos + 1
             while tz_start < len(s) and s[tz_start].isdigit():
                 tz_start += 1
-            frac = s[dot_pos + 1 : tz_start][:6]  # truncate to microseconds
+            frac = s[dot_pos + 1 : tz_start][:6]  # 切入微秒数
             tz_suffix = s[tz_start:]
             s = s[: dot_pos + 1] + frac + tz_suffix
         if s.endswith("Z"):
@@ -228,15 +228,15 @@ def _normalize_docker_bind_spec(value: str) -> str:
     return candidate
 
 
-# Fallback gateway of Docker's default bridge network (docker0). Used when the
-# daemon cannot be queried (see _docker_bridge_gateway_ip) so non-loopback
-# sandbox deployments still get a host-only bind instead of 0.0.0.0.
+# 回退网关联合国 Docker默认桥网( docker0) 无法查询守
+# 护进程时使用( 见 _docker_bridge_gateway_ip
+# 如此无所退缩沙箱部署仍然得到只包含主机的绑定，而不是0.0.0.0。
 _DOCKER_BRIDGE_GATEWAY_FALLBACK = "172.17.0.1"
 
-# Hardening defaults for sandbox containers. The sandbox executes untrusted,
-# model-authored code, so containers get bounded resources by default; every
-# value can be tuned or disabled through the corresponding DEER_FLOW_SANDBOX_*
-# environment variable (see _start_container).
+# 硬化默认沙箱容器。 沙箱执行不可信、 模式授权代码，
+# 因此容器默认会获得限定的资源。 每个值可以通过相应
+# 的 DEER_FLOW_SANDBOX_ * 环境变量
+# (见_start_container)来调制或禁用。
 _DEFAULT_SANDBOX_MEMORY = "2g"
 _DEFAULT_SANDBOX_CPUS = "2"
 _DEFAULT_SANDBOX_PIDS_LIMIT = "512"
@@ -362,10 +362,10 @@ def _resolve_docker_bind_host(sandbox_host: str | None = None, bind_host: str | 
     if explicit_bind:
         explicit_bind = _normalize_docker_bind_spec(explicit_bind)
         if explicit_bind and not _is_ip_bind_spec(explicit_bind):
-            # -p requires an IP literal as the host part; Docker rejects a
-            # hostname there, which would prevent every sandbox from
-            # starting. Resolve hostname overrides to the address the daemon
-            # actually maps (e.g. host.docker.internal -> host-gateway-ip).
+            # -p 需要 IP 字元作为主机部分。 Docker 拒绝
+            # 一个主机名， 从而阻止每个沙箱开始。 解决主机名对地址守
+            # 护进程实际地图( e.g. host.docker.internal
+            # - > 主机- 出入口- ip) 的覆盖。
             resolved = _resolve_sandbox_host_address(explicit_bind)
             if resolved is None:
                 raise RuntimeError(
@@ -406,10 +406,10 @@ def _resolve_docker_bind_host(sandbox_host: str | None = None, bind_host: str | 
         )
         return resolved
 
-    # Resolution failed (unusual — e.g. a custom hostname with no DNS entry
-    # yet). Fall back to the default bridge gateway so non-loopback setups
-    # still get a host-only bind, and tell the operator to set the explicit
-    # override when their host-gateway-ip is customized or IPv6.
+    # 解析失败( 不寻常 —— e.g。 一个自定义主机名，
+    # 编号为 DNS 条目尚未实现 )。 退回默认桥口网关，
+    # 因此非启动后设置仍然只获得主机绑定， 并告诉操作员在主
+    # 机门口- ip 被定制或IPv6 时设置明确的覆置功能。
     gateway = _docker_bridge_gateway_ip() or _DOCKER_BRIDGE_GATEWAY_FALLBACK
     logger.warning(
         "Could not resolve sandbox host %r for the Docker bind; falling back to the default bridge gateway %s. If the daemon's host-gateway-ip is customized or IPv6, set DEER_FLOW_SANDBOX_BIND_HOST to that address explicitly.",
@@ -471,9 +471,9 @@ def _resolve_sandbox_host_address(host: str) -> str | None:
     IPv4. IPv6 results are bracketed for Docker's ``-p`` syntax. Returns
     None when the name cannot be resolved.
     """
-    # getaddrinfo takes the bare form; a bracketed IPv6 literal (legal in
-    # DEER_FLOW_SANDBOX_HOST) would fail to resolve and silently fall back
-    # to the IPv4 bridge gateway, splitting the bind from the URL address.
+    # getaddrinfo采取裸体形式。一个括号内的IPv6 literal
+    # (legal in DEER_FLOW_SANDBOX_HOST
+    # )将无法解决并悄悄地倒回IPv4桥网关，从 URL 地址中分出绑定。
     lookup = _strip_ipv6_brackets(host)
     try:
         infos = socket.getaddrinfo(lookup, None)
@@ -483,7 +483,7 @@ def _resolve_sandbox_host_address(host: str) -> str | None:
     for family, _, _, _, sockaddr in infos:
         ip = sockaddr[0]
         if family == socket.AF_INET6:
-            # Drop any zone id (%eth0) — Docker bind specs do not accept it.
+            # 丢弃任意区 id (%eth0) — Docker 绑定的规格不接受它。
             ip = ip.split("%", 1)[0]
             if ip in ("::",):
                 continue
@@ -518,9 +518,9 @@ def _effective_docker_network_target(raw: str) -> str:
     for field in next(csv.reader([value])):
         key, _, val = field.partition("=")
         key = key.strip().lower()
-        val = val.strip().lower()  # Docker lowercases the whole field as well
+        val = val.strip().lower()  # Docker 整个字段也都小写
         if key == "name":
-            target = val  # last name= wins, mirroring the loop in network.go
+            target = val  # 姓=胜出， 镜像循环在 network.go
     return target or value.lower()
 
 
@@ -540,13 +540,13 @@ def _docker_resource_limit(env_name: str, default: str) -> str | None:
     return value
 
 
-# Docker's missing-resource scaffolding drifted in case across CLI releases:
-# v28 printed "Error: No such object: <name>" while v29 lowercases the
-# client-side form to "error: no such object: <name>". The daemon-side wrapper
-# ("Error response from daemon: ") is stable but normalized here as well.
-# Match the fixed scaffolding case-insensitively while capturing the resource
-# name for a byte-exact comparison, so Docker context names and unrelated
-# runtime failures containing "container"/"not found" can never pass.
+# Docker 资源缺失的脚手架漂移，以防出现跨度 CLI 释放:
+# v28 打印出“ 错误: 没有这样的对象: < name> ” 而 v29 将
+# 客户端的侧式小写为“ 错误: 没有这样的对象: < name> ”。 守护进
+# 程- 侧式包装器( “ 错误的响应 : ” ) 稳定， 但也在这里实现正常化。
+# 在捕获资源名进行字节精确比较的同时，以不敏感方式匹配
+# 固定脚手架大小写，因此 Docker 上下文名和包
+# 含"容器"/"找不到"的无关运行时故障永远无法通过。
 _DOCKER_NO_SUCH_CONTAINER_RE = re.compile(
     r"(?:error(?: response from daemon)?: )?no such (?:object|container): (?P<name>.+)",
     re.IGNORECASE,
@@ -575,7 +575,7 @@ def _is_no_such_container_error(stderr: str, container_name: str) -> bool:
         f"Error: container not found: {container_name}",
         f'Error: notFound: "container not found: {container_name}"',
         f'notFound: "container not found: {container_name}"',
-        # Preserve the older generic response only for the exact quoted target.
+        # 仅为准确引用的目标保留更古老的通用响应。
         f'Error: not found: "{container_name}"',
     }
     return message in apple_errors
@@ -608,9 +608,9 @@ class LocalContainerBackend(SandboxBackend):
     - Support for volume mounts and environment variables
     """
 
-    # Wall clock for a single `stop`. Comfortably above the runtime's own default
-    # SIGKILL escalation (10s for docker/podman), so this only fires when the
-    # daemon itself is wedged rather than truncating a slow-but-progressing stop.
+    # 单人墙钟 `stop`。舒适地高于运行时默认的 SIGKILL
+    # 等相加(10s for Dicker/podman),因此这
+    # 仅仅是当守护进程本身被楔出而不是被绕出慢但进步的一站时的起火。
     _STOP_TIMEOUT_SECONDS = 120.0
 
     def __init__(
@@ -643,14 +643,14 @@ class LocalContainerBackend(SandboxBackend):
         self._network_config = network_config or {"mode": "open"}
         self._network_mode = str(self._network_config.get("mode", "open"))
         self._allow_synthetic_dns = False
-        # Teardown reservations serialize each generation. Different sandbox
-        # generations have independent entries; process restart also resets
-        # the process-local PortAllocator, so these need no durable storage.
+        # 拆卸保留按序列排列每代。 不同的沙箱代有独立的
+        # 条目。 进程重新启动还重新设置进程本地化
+        # PortAllocator, 因此不需要永久存储。
         self._pending_cleanup_ports: dict[str, tuple[str, int]] = {}
-        # Native Apple / legacy metadata may lack a runtime generation. This
-        # ledger tracks only our local reservations, never container identity;
-        # present-resource inspection must not inherit it. Name vacancy under
-        # the provider's teardown fences is its sole fallback release proof.
+        # 原生苹果/遗产元数据可能缺乏一代运行时，这个分
+        # 类账只追踪我们本地的预定，从来不是容器的身份;
+        # 不可继承当前资源检查。请将提供方拆卸
+        # 围栏下的空缺点命名为唯一空缺点回退。
         self._unknown_cleanup_ports: dict[str, set[int]] = {}
         self._pending_cleanup_ports_lock = threading.Lock()
         self._runtime = self._detect_runtime()
@@ -760,9 +760,9 @@ class LocalContainerBackend(SandboxBackend):
         identity_keys_present = any(key in labels for key in ("deerflow.role", "deerflow.sandbox_id", "deerflow.network_mode"))
 
         if role == "sandbox" and labelled_id == sandbox_id:
-            # A missing/unknown value still proves DeerFlow ownership, but it
-            # cannot be adopted under any current policy. Returning a sentinel
-            # routes it through the fenced replacement path.
+            # 缺失/ 未知值仍然证明拥有 DeerFlow,
+            # 但无法在任何现行政策下被采
+            # 用。 返回一个监视器通过栅栏替换路径。
             return labelled_mode or "unknown"
         if identity_keys_present:
             return None
@@ -936,7 +936,7 @@ class LocalContainerBackend(SandboxBackend):
 
         return "docker"
 
-    # ── SandboxBackend interface ──────────────────────────────────────────
+    # ++ SandboxBackend 接口 ++
 
     def create(
         self,
@@ -975,11 +975,11 @@ class LocalContainerBackend(SandboxBackend):
         del user_id, provision_lark_cli_runtime, provision_lark_cli_broker
         container_name = f"{self._container_prefix}-{sandbox_id}"
 
-        # Retry loop: if Docker rejects the port (e.g. a stale container still
-        # holds the binding after a process restart), skip that port and try the
-        # next one.  The socket-bind check in get_free_port mirrors Docker's
-        # 0.0.0.0 bind, but Docker's port-release can be slightly asynchronous,
-        # so a reactive fallback here ensures we always make progress.
+        # 重试回环: 如果 Docker 拒绝端口( N)e.g。
+        # 一个已死容器在进程重新启动后仍然保留着绑定，跳过端口并尝
+        # 试下一个。套接字连接检查 get_free_port 镜像
+        # Docker0.0.0 绑定，但是 Docker端口放
+        # 出可以稍微同步，所以反应性回退这里确保我们总是取得进展。
         _next_start = self._base_port
         container_id: str | None = None
         relay_token: str | None = None
@@ -1013,14 +1013,14 @@ class LocalContainerBackend(SandboxBackend):
                 release_port(port)
                 err = str(exc)
                 err_lower = err.lower()
-                # Port already bound: skip this port and retry with the next one.
+                # 已绑定的端口: 跳过此端口， 并用下个端口重试。
                 if "port is already allocated" in err or "address already in use" in err_lower:
                     logger.warning(f"Port {port} rejected by Docker (already allocated), retrying with next port")
                     _next_start = port + 1
                     continue
-                # Container-name conflict: another process may have already started
-                # the deterministic sandbox container for this sandbox_id. Try to
-                # discover and adopt the existing container instead of failing.
+                # 容器名称冲突:另一个进程可能已经开始了确
+                # 定性沙箱用于此的容器 sandbox_id。
+                # 尝试发现并采用现有的容器，而不是失败。
                 if "is already in use by container" in err_lower or "conflict. the container name" in err_lower:
                     logger.warning(f"Container name {container_name} already in use, attempting to discover existing sandbox instance")
                     existing = self.discover(sandbox_id)
@@ -1030,8 +1030,8 @@ class LocalContainerBackend(SandboxBackend):
         else:
             raise RuntimeError("Could not start sandbox container: all candidate ports are already allocated by Docker")
 
-        # When running inside Docker (DooD), sandbox containers are reachable via
-        # host.docker.internal rather than localhost (they run on the host daemon).
+        # 当在内部运行 Docker (DooD),沙箱等容器时，可以通过
+        # host.docker.internal 而不是 localhost (它们运行在主机守护进程上)到达。
         sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("DEER_FLOW_SANDBOX_HOST", "localhost"))
         return SandboxInfo(
             sandbox_id=sandbox_id,
@@ -1055,10 +1055,10 @@ class LocalContainerBackend(SandboxBackend):
         egress_network_name = self._egress_network_name(sandbox_id)
         resource_status = self._restricted_resources_status(sandbox_id)
         if resource_status == "mismatch":
-            # Enumeration/provisioning is deliberately non-destructive. A
-            # mismatched set can still belong to a live Gateway from an older
-            # rolling-deployment revision, so only the provider may replace it
-            # after acquiring both teardown fences.
+            # 编号/提供是故意无损的。 错误
+            # 的集仍然可以属于旧式滚动部署修改
+            # 的活网关， 因此只有提供方才能
+            # 在获得两个被撕裂的栅栏后替换它。
             raise RuntimeError(f"Restricted sandbox {sandbox_id} requires ownership-fenced replacement")
         if resource_status == "compatible":
             existing = self.discover(sandbox_id)
@@ -1087,8 +1087,8 @@ class LocalContainerBackend(SandboxBackend):
                     "all_proxy": proxy_url,
                     "NO_PROXY": "localhost,127.0.0.1,::1",
                     "no_proxy": "localhost,127.0.0.1,::1",
-                    # The upstream AIO image uses these to configure Chromium;
-                    # Chromium does not consistently consume shell proxy vars.
+                    # 上游 AIO 图像使用这些来配置铬;
+                    # 铬并非一贯地消耗外壳代理 var.
                     "PROXY_SERVER": f"{proxy_name}:3128",
                     "PROXY_EXCLUDE": "localhost,127.0.0.1,::1",
                 },
@@ -1100,9 +1100,9 @@ class LocalContainerBackend(SandboxBackend):
                 existing = self.discover(sandbox_id)
                 if existing is not None and not existing.requires_replacement:
                     raise _ExistingRestrictedSandbox(existing) from exc
-                # A peer may still be provisioning the deterministic resource
+                # 同伴可能仍在提供决定性资源
                 # set. Never roll it back just because its readiness check has
-                # not completed yet.
+                # 尚未完成。
                 if self._restricted_resources_status(sandbox_id) != "missing":
                     raise
             self._cleanup_restricted_resources(sandbox_id)
@@ -1223,8 +1223,8 @@ class LocalContainerBackend(SandboxBackend):
             "-c",
             f"while [ ! -f {_NETWORK_PROXY_CONTAINER_SCRIPT} ]; do sleep 0.05; done; exec python {_NETWORK_PROXY_CONTAINER_SCRIPT} serve",
         ]
-        # First use may pull the sidecar image. Match the sandbox create path's
-        # tolerance for an image download instead of killing Docker mid-pull.
+        # 第一用法可能拉取侧车服务图像。 匹配沙箱创建路径的可
+        # 容忍性，用于图像下载而不是杀死 Docker 中推。
         created = subprocess.run(
             cmd,
             capture_output=True,
@@ -1292,19 +1292,19 @@ class LocalContainerBackend(SandboxBackend):
             with self._pending_cleanup_ports_lock:
                 self._unknown_cleanup_ports.setdefault(info.sandbox_id, set()).add(port)
         restricted_cleanup = self._runtime == "docker" and (self._network_mode != "open" or info.requires_replacement)
-        # Keep the main generation inspectable if proxy teardown fails. Once
-        # its proxy is removed, a failed main stop retains the known reservation
-        # above for a subsequent generation-fenced retry.
+        # 如果代理删除失败， 则保留主生成器可检查。
+        # 一旦其代理删除， 失败的主站会保留上
+        # 面已知的保留， 用于后续的生成栅栏重试。
         if restricted_cleanup:
             self._remove_restricted_proxy(info.sandbox_id)
-        # Prefer Docker's generation ID; names also support older metadata and
-        # Apple Container's caller-selected identity.
+        # 更受欢迎的 Docker 一代 ID;名字也支持
+        # 了更老的元数据和苹果集装箱的来电者所选择的身份。
         stop_target = info.container_id or info.container_name
         if stop_target:
             self._stop_container(stop_target)
-        # The proxy has been removed and the main stop succeeded. Network
-        # cleanup cannot retain this host port, and a timeout there must not
-        # strand its reservation after the main generation disappears.
+        # 代理已删除， 主站成功。 网络清
+        # 理无法保留此主机端口， 并且不
+        # 能在主生成消失后将保留时间拖放。
         if generation:
             with self._pending_cleanup_ports_lock:
                 pending = self._pending_cleanup_ports.get(generation)
@@ -1335,18 +1335,18 @@ class LocalContainerBackend(SandboxBackend):
         retires quarantine records. Metadata inspection stays read-only.
         """
         if self._runtime == "docker":
-            # A timeout can remove the main container before its deterministic
-            # sidecar/networks are cleaned. Retry even after a process restart,
-            # where the local reservation ledger is empty. Unknown cleanup
-            # failures must retain quarantine instead of stranding new creation
-            # behind the existing-resource mismatch guard.
+            # 超时可以清除主容器， 然后再清理其定
+            # 型侧车/ 网络。 即使重启一个进程，
+            # 本地预订分类账为空， 也要重新尝试。
+            # 未知的清理失败必须保留隔离， 而
+            # 不是将新创建拖入现有资源错配的后方。
             self._cleanup_restricted_resources(sandbox_id, stop_sandbox=False, strict=True)
         with self._pending_cleanup_ports_lock:
             ports = {port for owner_id, port in self._pending_cleanup_ports.values() if owner_id == sandbox_id}
             ports.update(self._unknown_cleanup_ports.pop(sandbox_id, set()))
-            # Drop every reservation owned by this logical ID from both ledgers
-            # in one pass. The set union releases each port at most once even if
-            # a reservation ever exists in both ledgers.
+            # 将这两个分类账中这个逻辑 ID 所拥有的每个
+            # 保留点都放在一个通行证中。 即使两个分类账中都
+            # 曾有保留点，设定的联盟最多也释放出每个端口。
             retained = {generation: entry for generation, entry in self._pending_cleanup_ports.items() if entry[0] != sandbox_id}
             self._pending_cleanup_ports.clear()
             self._pending_cleanup_ports.update(retained)
@@ -1387,8 +1387,8 @@ class LocalContainerBackend(SandboxBackend):
             if labels.get("deerflow.network_mode") in {"allowlist", "isolated"} or self._network_mode != "open":
                 proxy_name, _ = self._resource_names(sandbox_id)
                 proxy = self._inspect_container_entries([proxy_name], timeout=5).get(proxy_name)
-                # Missing proxy metadata does not prove the sandbox is absent.
-                # Only an observed binding may release a local reservation.
+                # 缺少代理元数据并不能证明沙箱缺席。
+                # 只有遵守的约束性条款才能解除当地的保留。
                 if host_port is None and proxy is not None:
                     host_port = _extract_host_port(proxy, 8080, include_stopped=True)
         sandbox_host = _normalize_sandbox_host_for_url(os.environ.get("DEER_FLOW_SANDBOX_HOST", "localhost"))
@@ -1506,8 +1506,8 @@ class LocalContainerBackend(SandboxBackend):
         elif sandbox_inspection is not None:
             port = sandbox_inspection.host_port
         else:
-            # Apple Container is supported only in open mode and does not use
-            # Docker labels, so retain its native port-discovery path.
+            # 苹果集装箱只支持开放模式，不使用 Docker
+            # 标签，因此保留了它的本土港-发现路径。
             port = self._get_container_port(container_name)
         if port is None:
             return SandboxInfo(
@@ -1553,7 +1553,7 @@ class LocalContainerBackend(SandboxBackend):
         empty sandbox URL and ``requires_replacement=True`` so startup
         reconciliation can remove them only after ownership fencing.
         """
-        # Step 1: enumerate container names via docker ps
+        # 步骤1:通过点点名点名来列出容器名称
         try:
             result = subprocess.run(
                 [
@@ -1585,15 +1585,15 @@ class LocalContainerBackend(SandboxBackend):
             logger.warning(f"Failed to list running containers: {e}")
             return []
 
-        # Filter to names matching our exact prefix (docker filter is substring-based)
+        # 过滤到匹配我们精确前缀的名称( 拖网过滤器是基于子字符串)
         container_names = [name.strip() for name in result.stdout.strip().splitlines() if name.strip().startswith(self._container_prefix + "-")]
         if not container_names:
             return []
 
-        # Step 2: inspect candidate containers before deriving any paired
-        # resource names. A custom prefix can overlap the fixed sidecar prefix,
-        # and only the inspected role label distinguishes that sidecar from a
-        # real sandbox.
+        # 第二步:在生成任何对称资源名称之前
+        # 检查候选容器。自定义前缀可以与固
+        # 定侧车服务前缀相重叠，只有被检查的
+        # 角色标签才能区分侧车服务与真沙箱。
         try:
             inspections = self._batch_inspect(container_names, strict=True)
         except RuntimeError as e:
@@ -1622,15 +1622,15 @@ class LocalContainerBackend(SandboxBackend):
         for container_name in container_names:
             data = inspections.get(container_name)
             if data is None:
-                # Container disappeared between ps and inspect, or inspect failed
+                # 容器在 ps 和检查之间已消失， 或检查失败
                 continue
             sandbox_id = container_name[len(self._container_prefix) + 1 :]
             persisted_mode = persisted_modes.get(container_name)
             if persisted_mode is None:
-                # A custom prefix such as ``deer-flow`` also matches the fixed
-                # ``deer-flow-netproxy-*`` sidecar names. Inspecting the stable
-                # role/id identity excludes them while still allowing legacy
-                # open sandboxes to be reported for a fenced mode transition.
+                # 类似 ``deer-flow`` 的自定义前缀也与
+                # 固定 ``deer-flow-netproxy-*``
+                # 侧车服务名称相匹配。检查稳定的角色/身份排除了
+                # 这些名称，同时仍然允许为栅栏模式过渡报告遗留沙箱。
                 continue
             created_at, host_port = data.created_at, data.host_port
             request_headers: dict[str, str] = {}
@@ -1651,9 +1651,9 @@ class LocalContainerBackend(SandboxBackend):
                     if proxy_data is not None and proxy_data.relay_token is not None:
                         request_headers = {RELAY_AUTH_HEADER: proxy_data.relay_token}
             elif not requires_replacement and host_port is None:
-                # An open-mode container without its published API port cannot
-                # be adopted. Report it instead of placing an unusable empty URL
-                # in the warm pool.
+                # 无法采用一个未公布的开式集装箱
+                # API, 报告它不是在暖水池中
+                # 放出一个无法使用的空 URL。
                 requires_replacement = True
             if requires_replacement:
                 host_port = None
@@ -1677,10 +1677,10 @@ class LocalContainerBackend(SandboxBackend):
     def _remove_restricted_proxy(self, sandbox_id: str) -> None:
         proxy_name, _ = self._resource_names(sandbox_id)
         self._stop_container(proxy_name)
-        # ``--rm`` removes a container after it has run and then stopped, but
-        # not one left in Docker's Created state by a failure before start.
-        # An explicit remove closes that lifecycle gap and is harmless after a
-        # normal stop (Docker reports the already-removed name as not found).
+        # ``--rm`` 在运行后移除了一个容器，然后停止了，但没
+        # 有一个在 Docker 的创建状态中因启动前的失败而离开。
+        # 明确去除后会缩短寿命间隔，在正常停站后
+        # Docker 会无害地报告已经取出的名称没有找到。
         removed = subprocess.run(
             ["docker", "rm", "-f", proxy_name],
             capture_output=True,
@@ -1825,10 +1825,10 @@ class LocalContainerBackend(SandboxBackend):
         missing: set[str] = set()
         if result.returncode != 0:
             stderr = (result.stderr or "").strip()
-            # Deliberate all-or-nothing: one unrecognized stderr line fails the
-            # whole batch instead of risking a misread error as absence. Callers
-            # like list_running treat this as "reconcile nothing this tick" and
-            # retry; do not weaken this into per-container best effort.
+            # 故意将全或全:一行未识别 stderr 的行会全故
+            # 障整批，而不是冒误读错误作为缺勤的风险。 呼叫者如
+            # list_running 将这当作"调和不匹配此勾
+            # 选"并重试。不要削弱这一点，成为每个容器的最佳努力。
             for line in stderr.splitlines():
                 absent = {name for name in container_names if _is_no_such_container_error(line, name)}
                 if not absent:
@@ -1869,9 +1869,9 @@ class LocalContainerBackend(SandboxBackend):
         parse failures; best-effort enumeration logs them and returns no entries.
         """
         try:
-            # Apple configuration.id establishes raw resource presence, but its
-            # port/policy schema is not Docker's. Preserve the legacy Name-based
-            # batch path rather than misclassifying those entries for teardown.
+            # 苹果公司 configuration.id 建立了原始资
+            # 源存在，但其端口/政策计划并非 Docker 的。 保留
+            # 基于名称的遗留批次路径，而不是将这些条目错误分类以拆分。
             entries = self._inspect_container_entries(container_names, runtime_identity=False)
         except RuntimeError as exc:
             if strict:
@@ -1908,7 +1908,7 @@ class LocalContainerBackend(SandboxBackend):
             )
         return out
 
-    # ── Container operations ─────────────────────────────────────────────
+    # 集装箱业务
 
     def _start_container(
         self,
@@ -1940,41 +1940,41 @@ class LocalContainerBackend(SandboxBackend):
         cmd = [self._runtime, "run"]
 
         # Docker-only security hardening. The sandbox container executes
-        # untrusted, model-authored code, so it must not run with the
-        # daemon's permissive defaults: all Linux capabilities are dropped
-        # except a small compatibility set needed across supported AIO image
-        # startup/runtime paths, privilege escalation (setuid/sudo) is blocked,
-        # and CPU/memory/PID footprints are bounded so one runaway sandbox
-        # cannot exhaust the host or fork-bomb it. Each knob has an env
-        # escape hatch documented in backend/docs/CONFIGURATION.md. Apple
-        # Container's CLI does not support these flags, so they are
+        # 未经信任，由模型授权的代码，所以它不能与守护进程允许
+        # 的默认运行:除了需要跨被支持的图像启动/运行时间路径
+        # AIO 的小型相容集，所有Linux能力被放弃，特权
+        # 升级(setuid/sudo)被屏蔽，和 CPU
+        # /memory/ PID 脚印被绑定，因此一个出行沙箱。
+        # 无法将主机或叉炸弹全部耗尽。每个取号都有后端/docs/
+        # CONFIGURATION.md 所记录的掩体逃生
+        # 舱口。苹果集装箱 CLI 不支持这些旗帜，所以它们都是
         # Docker-only.
         if self._runtime == "docker":
-            # Supported shipped/recommended AIO images start as root, create
-            # the gem account at runtime, chown -R /opt/jupyter, and drop to
-            # that user via su. CHOWN/SETUID/SETGID cover that ownership
-            # handoff. FOWNER is specifically required by the newer 1.11.x
-            # startup path (regression-tested against 1.11.0), which chmods
+            # 支持已运出/推荐的 AIO 图像以根为起始，在运行时,
+            # chown-R /opt/jupyter 创建了宝石账户，
+            # 并通过su. CHOWN / SETUID /
+            # SETGID 覆盖所有权的移交。 FOWNER 是较新的
+            # 1.11.0.x启动路径(逆向测试)特别要求的,chmods
             # /run/user/1000 after capabilities are dropped. Images that do
-            # not perform that chmod do not need FOWNER; DeerFlow deliberately
-            # keeps this compatibility allowlist version-agnostic instead of
-            # guessing from mutable tags/digests or arbitrary custom images.
-            # The root nginx master also writes gem-owned logs under
+            # 不需要执行 chmod 不需要 FOWNER;
+            # DeerFlow 故意保留此兼容性允许列表版本不可知，而不
+            # 是从可变标记/ digest 或任意自定义图像中猜测。
+            # 根 nginx 主机还在下方写出宝石拥有的日志
             # /var/log/nginx, which requires DAC_OVERRIDE — without it nginx
-            # dies with "open() .../access.log failed (13: Permission denied)"
-            # on every start (a runtime need, not just startup). Dropping ALL
-            # of these can make root-initialized images fail before readiness.
-            # no-new-privileges stays: it only blocks *gaining* privileges
-            # through exec, it does not revoke the capabilities added here,
-            # and su from the already-root entrypoint does not need to gain
-            # anything. Everything else (NET_RAW, SYS_PTRACE, ...) stays
-            # dropped, which is the bulk of the attack-surface reduction.
-            # A pre-initialized non-root image that needs none of these
-            # compatibility capabilities should opt out with
-            # DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS=0 (see CONFIGURATION.md).
-            # That switch drops the whole set; it is intentionally not used
-            # to infer or trim individual capabilities for older/custom root-
-            # initialized images that may still need the remaining entries.
+            # 以“ open( ) /access.log 失败 (13: 拒绝
+            # 权限) ” 来死亡， 在每个启动( a运行时 ) 时， 不仅仅是启动
+            # )。 投放 ALL 可使 root- 初始化的图像在准备前失败。
+            # 无新特权者留下:它只阻断*通过执行来争取 *
+            # 特权，它不取消这里增加的能力，并且从已经根基
+            # 的入门点中获取的su不需要获得任何东西。其他
+            # 一切 NET_RAW, SYS_PTRACE,
+            # (.)都留下来，这是减少攻击-地表的大部分。
+            # 一种初始化前的非根相片不需要这些相容能力，就应该选择与
+            # DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS
+            # =0相通(参见 CONFIGURATION.md.
+            # 该切换器会降低整个集。它无意被用来推
+            # 断或裁剪个人的能力，以获取可能仍然
+            # 需要剩余条目的老/海关根初始化图像。
             if _env_flag_disabled("DEER_FLOW_SANDBOX_IMAGE_STARTUP_CAPS"):
                 cmd.extend(["--cap-drop=ALL", "--security-opt", "no-new-privileges"])
             else:
@@ -1991,29 +1991,29 @@ class LocalContainerBackend(SandboxBackend):
                     ]
                 )
 
-            # The shipped AIO image runs a Chromium-based browser that does
-            # not start under Docker's default seccomp profile — its upstream
-            # quick-start always passes seccomp=unconfined and the upstream
-            # FAQ documents the browser failing under the default profile
-            # (Chromium needs namespace-related syscalls). Keep that option
-            # as the default so the shipped image keeps working. Two ways to
-            # tighten it for a known image:
+            # 已发送的 AIO 图像运行一个基于铬的浏览器，该浏览器不
+            # 会在 Docker 默认的分集配置文件下启动——它的上游
+            # 快速启动总是通过seccomp=unconfined,而上
+            # 游 FAQ 则在默认配置文件下记录浏览器失败(Chrimium
+            # 需要命名空间相关 syscalls). 保留此选项
+            # 作为默认， 所运出图像继续工作。 两
+            # 种方法可以收紧它， 用于已知图像 :
             #   DEER_FLOW_SANDBOX_SECCOMP_PROFILE=/path/to/profile.json
-            #       → use a restricted, Chromium-compatible profile instead
-            #         (Docker's default profile plus the needed syscalls);
+            #       使用限制的相容铬剖面图
+            #         Docker,加上所需的分页图;
             #   DEER_FLOW_SANDBOX_SECCOMP_UNCONFINED=0
-            #       → fall back to Docker's default profile, only for images
-            #         verified to start and pass their browser checks with it.
+            #       ~ 倒回 Docker 的默认配置， 只
+            #         用于验证的图像开始并用它通过浏览器检查。
             seccomp_profile = os.environ.get("DEER_FLOW_SANDBOX_SECCOMP_PROFILE", "").strip()
             if seccomp_profile:
                 cmd.extend(["--security-opt", f"seccomp={seccomp_profile}"])
             elif not _env_flag_disabled("DEER_FLOW_SANDBOX_SECCOMP_UNCONFINED"):
                 cmd.extend(["--security-opt", "seccomp=unconfined"])
             else:
-                # The documented opt-out must actually enable Docker's
-                # built-in filtering: merely omitting the option would
-                # inherit the daemon's configured default, which can itself
-                # be unconfined or a custom profile.
+                # 所记录的"选择退出"必须实际启用
+                # Docker 内置过滤:仅仅省略
+                # 选项就可以继承守护进程所配置的默
+                # 认，它本身可以不封闭或自定义配置。
                 # https://docs.docker.com/reference/cli/docker/container/run/#optional-security-options---security-opt
                 cmd.extend(["--security-opt", "seccomp=builtin"])
 
@@ -2024,36 +2024,36 @@ class LocalContainerBackend(SandboxBackend):
             if pids_limit := _docker_resource_limit("DEER_FLOW_SANDBOX_PIDS_LIMIT", _DEFAULT_SANDBOX_PIDS_LIMIT):
                 cmd.extend(["--pids-limit", pids_limit])
 
-            # No --user is forced by default: the default AIO sandbox image
-            # is upstream-built and its runtime user is not pinned here, and
-            # a wrong user would break the sandbox server's home-directory
-            # assumptions. Deployments that know their image's user (and the
-            # UID/GID ownership of its mounts) can pass it through.
+            # 默认情况下强制--user:默认 AIO
+            # 沙箱图像由上游构建，其运行时用户不在此被
+            # 固定，错误的用户会打破沙箱服务器的家用指
+            # 令假设。 部署了解其图像用户(和 UID
+            # / GID 其上架的所有权)的可以通过。
             if container_user := os.environ.get("DEER_FLOW_SANDBOX_CONTAINER_USER", "").strip():
                 cmd.extend(["--user", container_user])
 
-            # Default: the daemon's default network (unchanged behavior).
-            # Point this at a dedicated, egress-controlled Docker network so
-            # sandbox traffic can be filtered by that network's policy —
-            # otherwise sandbox code can reach internal networks and cloud
-            # metadata endpoints directly, bypassing the gateway's SSRF
+            # 默认:守护进程默认的网络(未改变的行为).
+            # 将这个点指向一个专用的，由外向控制的
+            # Docker 网络，这样沙箱流量就可以被该网络
+            # 的政策过滤——否则沙箱代码可以直接到达内部
+            # 网络和云端元数据，绕过网关's SSRF.
             # protections.
             network = network_override
             if network is None:
                 network = os.environ.get("DEER_FLOW_SANDBOX_NETWORK", "").strip()
             if network:
-                # Validate the *effective* target: Docker accepts the extended
-                # "name=<network>" long syntax in addition to plain names and
-                # network IDs, and "name=host" / "name=none" attach exactly
-                # like the bare words while dodging a raw-string check.
+                # 验证 * 有效* 目标: Docker 除了平话名
+                # 和网络ID外，接受扩展"name-Qnetwork"
+                # 长语法,"name=host"/"name=noone
+                # "在躲避生字符串检查时，附加与赤话完全相同的字。
                 target = _effective_docker_network_target(network)
                 if target == "host" or target.startswith("container:"):
-                    # Docker discards -p/--publish in host mode and
-                    # container:<name> shares another container's network
-                    # namespace, so either one voids the hardened bind below
-                    # and re-exposes the unauthenticated sandbox exec API on
-                    # the host's interfaces. Refuse instead of silently
-                    # losing the bind.
+                    # Docker 主机模式和容器中的丢弃-p/
+                    # --publish:<name> 共享另一个
+                    # 容器的网络名空间，所以要么将硬化后接的绑定
+                    # 完全无效，再在主机接口上重新曝光未经认证的沙
+                    # 箱exec API. 拒绝而不是默默地拒绝。
+                    # 失去束缚。
                     # https://docs.docker.com/engine/network/drivers/host/
                     raise RuntimeError(
                         f"DEER_FLOW_SANDBOX_NETWORK={network!r} resolves to the {target.split(':', 1)[0]!r} network, "
@@ -2062,12 +2062,12 @@ class LocalContainerBackend(SandboxBackend):
                         "network instead."
                     )
                 if target == "none":
-                    # The none driver gives the container only a loopback
-                    # interface, so the published sandbox HTTP API cannot
-                    # receive traffic: readiness would time out (60s), the
-                    # container would be destroyed, and every acquisition
-                    # would fail. Refuse at start-up with a clear message
-                    # instead of failing opaquely on first use.
+                    # 无驱动程序只给容器一个回回接
+                    # 口，所以已公布沙箱 HTTP
+                    # API 无法接收流量:准
+                    # 备时间会超时(60s),容器
+                    # 会被摧毁，每次购置都会失败。
+                    # 而不是在第一次使用时不透明地失败。
                     # https://docs.docker.com/engine/network/drivers/none/
                     raise RuntimeError(
                         f"DEER_FLOW_SANDBOX_NETWORK={network!r} resolves to the 'none' network, which leaves the "
@@ -2075,8 +2075,8 @@ class LocalContainerBackend(SandboxBackend):
                         "would time out and every acquisition would fail). Use a dedicated egress-controlled bridge "
                         "network instead."
                     )
-                # Pass the raw value through: custom names, network IDs, and
-                # the legit name=<custom-net> long form all keep working.
+                # 将原始值通过: 自定义名称、网络ID和合法名称
+                # -XX-Custom-net > 长窗都继续工作。
                 cmd.extend(["--network", network])
 
         cmd.extend(["--rm", "-d"])
@@ -2092,15 +2092,15 @@ class LocalContainerBackend(SandboxBackend):
             for key, value in labels.items():
                 cmd.extend(["--label", f"{key}={value}"])
 
-        # Environment variables
+        # 环境变量
         for key, value in self._environment.items():
             cmd.extend(["-e", f"{key}={value}"])
         for key, value in (extra_environment or {}).items():
             cmd.extend(["-e", f"{key}={value}"])
 
-        # Config-level volume mounts. A policy-scoped skills view owns its
-        # complete container subtree; keeping a more-specific config mount
-        # would let Docker overlay an excluded skill inside that view.
+        # 配置级别容量上架。 政策范围的技能视图拥有完
+        # 整的容器子树。 保存更具体的配置上架将使
+        # Docker 被排除在外的技能被覆盖在该视图中。
         exclusion_root = None
         if config_mount_exclusion_root is not None:
             exclusion_root = posixpath.normpath(config_mount_exclusion_root.rstrip("/") or "/")
@@ -2122,7 +2122,7 @@ class LocalContainerBackend(SandboxBackend):
                 )
             )
 
-        # Extra mounts (thread-specific, skills, etc.)
+        # 额外挂载( 线条、 技能等)
         if extra_mounts:
             for host_path, container_path, read_only in extra_mounts:
                 cmd.extend(
@@ -2178,8 +2178,8 @@ class LocalContainerBackend(SandboxBackend):
             )
             logger.info(f"Stopped container {container_id} using {self._runtime}")
         except subprocess.TimeoutExpired:
-            # Deliberately not swallowed like a CalledProcessError: the container
-            # may still be running, so the caller must not report a clean stop.
+            # 故意地不像 CalledProcessError 一样
+            # 吞咽:容器可能还在运行，所以呼叫者不得报告干净的停站。
             logger.error(f"Timed out after {self._STOP_TIMEOUT_SECONDS}s stopping container {container_id} using {self._runtime}")
             raise
         except subprocess.CalledProcessError as e:
@@ -2237,7 +2237,7 @@ class LocalContainerBackend(SandboxBackend):
                 timeout=5,
             )
             if result.returncode == 0 and result.stdout.strip():
-                # Output format: "0.0.0.0:PORT" or ":::PORT"
+                # 输出格式: "0.0: PORT "或 ": PORT "
                 port_str = result.stdout.strip().split(":")[-1]
                 return int(port_str)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError):

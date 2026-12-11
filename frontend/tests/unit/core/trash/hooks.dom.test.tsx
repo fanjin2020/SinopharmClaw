@@ -117,7 +117,7 @@ test("useInfiniteTrashDocuments does not fire in static-demo mode", async () => 
   });
   try {
     await act(async () => {
-      // ES2022 lib has no Promise.withResolvers typing; executor form required.
+      // ES2022 lib没有 Promise.withResolvers 打字。需要执行人表。
       await new Promise<void>((resolve) => setTimeout(() => resolve(), 20));
     });
     expect(mocks.fetch).not.toHaveBeenCalled();

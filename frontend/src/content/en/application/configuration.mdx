@@ -84,7 +84,7 @@ models:
   - name: qwen3-local
     use: langchain_ollama:ChatOllama
     model: qwen3:32b
-    base_url: http://localhost:11434  # No /v1 suffix — uses native Ollama API
+    base_url: http://localhost:11434  # 编号 /v1 后缀——使用土生土长 Ollama API
     num_predict: 8192
     temperature: 0.7
     reasoning: true
@@ -155,13 +155,13 @@ models:
     api_key: $ZAI_API_KEY
     supports_vision: true
     reasoning:
-      thinking: required            # unsupported | optional | required
-      dialect: openai_extra_body    # auto | openai_extra_body | anthropic | vllm_chat_template | ollama | none
-      history: clear                # preserve | clear
+      thinking: required            # 不支持的 QQ 选项需要 QQ
+      dialect: openai_extra_body    # 自动 QQ openai_extra_body 人类主义 vllm_chat_template | ollama | none
+      history: clear                # 保持 QQ 清晰
       effort:
-        values: [low, high, max]    # the provider's own vocabulary
-        default: high               # used when the caller does not choose
-        aliases:                    # DeerFlow generic value -> provider value
+        values: [low, high, max]    # 用于提供方自己的词汇
+        default: high               # 调用者不选择时使用
+        aliases:                    # DeerFlow 通用值 - > 提供方价值
           minimal: low
           medium: high
     extra_body:
@@ -185,7 +185,7 @@ Choose the execution environment for agent file and command operations:
 ```yaml
 sandbox:
   use: deerflow.sandbox.local:LocalSandboxProvider
-  allow_host_bash: false  # set true only for trusted single-user workflows
+  allow_host_bash: false  # 仅用于信任的单一用户工作流程的集 true
 ```
   </Tabs.Tab>
   <Tabs.Tab>
@@ -215,18 +215,18 @@ Configure which tools the agent has access to. The defaults use DuckDuckGo (no A
 
 ```yaml
 tools:
-  # Web search (choose one)
-  - use: deerflow.community.ddg_search.tools:web_search_tool # default, no key required
-  # - use: deerflow.community.tavily.tools:web_search_tool
+  # 网络搜索(选择一个)
+  - use: deerflow.community.ddg_search.tools:web_search_tool # 默认，不需要密钥
+  # - 使用: deerflow.community.tavily.tools: web_search_tool
   #   api_key: $TAVILY_API_KEY
 
-  # Web fetch (choose one)
+  # 网络取取( 选择一个)
   - use: deerflow.community.jina_ai.tools:web_fetch_tool
 
-  # Image search
+  # 图像搜索
   - use: deerflow.community.image_search.tools:image_search_tool
 
-  # File operations
+  # 文件操作
   - use: deerflow.sandbox.tools:ls_tool
   - use: deerflow.sandbox.tools:read_file_tool
   - use: deerflow.sandbox.tools:glob_tool
@@ -277,17 +277,17 @@ For Docker or scripted starts, set `UV_EXTRAS=postgres` before installing or bui
 memory:
   enabled: true
   injection_enabled: true
-  manager_class: deermem          # backend selector: deermem | noop | openviking | dotted path
-  mode: middleware                 # middleware (default) | tool (experimental)
-  backend_config:                  # DeerMem-private knobs (the backend self-interprets these)
-    storage_path: ""               # empty = deer-flow base_dir (per-user memory under it)
+  manager_class: deermem          # 后端可选 deermem、noop、openviking 或点分模块路径。
+  mode: middleware                 # 中间软件( 默认) XQ工具( 实验性)
+  backend_config:                  # DeerMem - 私人取号(后端自译自解)
+    storage_path: ""               # 空=鹿流 base_dir (其下为per-user 记忆).
     debounce_seconds: 30
     max_facts: 100
     fact_confidence_threshold: 0.7
     max_injection_tokens: 2000
-    # model:                       # LLM for extraction; omit all fields = use the app default model
-    #   provider: openai
-    #   model: gpt-4o-mini
+    # 模型: # LLM 用于提取。 省略所有
+    #   字段 = 使用应用默认模型提供方:
+    #   openai 模型: gpt-4o-mini
     #   api_key: $OPENAI_API_KEY
 ```
 

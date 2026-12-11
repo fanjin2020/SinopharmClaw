@@ -47,7 +47,7 @@ def _seed_workspace(paths: Paths, thread_id: str, user_id: str) -> Path:
 
 async def test_delete_thread_does_not_block_event_loop(tmp_path: Path) -> None:
     user_id = get_effective_user_id()
-    # test-side setup and seeding (offloaded; not exercised on the loop)
+    # 试验侧设置和种子(已卸载。未在环上锻炼)
     paths = await asyncio.to_thread(Paths, tmp_path)
     thread_dir = await asyncio.to_thread(_seed_workspace, paths, "thread-loop-delete", user_id)
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(run_manager=_RunManager(), checkpointer=None)))

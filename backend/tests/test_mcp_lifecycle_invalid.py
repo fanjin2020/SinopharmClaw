@@ -19,8 +19,8 @@ import pytest
 
 _CONFIG = {"mcpServers": {"A": {"enabled": True, "type": "stdio", "command": "npx"}}, "skills": {}}
 
-# Aborts on an unverifiable ledger before discovery: the fake discovery counter
-# must stay at 0, and a pre-existing durable binding must be retired.
+# 发现前在不可核实的分类账上中止:假发现计数器必
+# 须停留在0,并且必须退役一个已存在的可持久绑定。
 _INVALID_PROGRAM = textwrap.dedent(
     """
     import json
@@ -63,7 +63,7 @@ _INVALID_PROGRAM = textwrap.dedent(
     """
 )
 
-# The same call must recover once the ledger is fixed, without a restart.
+# 同一电话一旦分类账固定，必须恢复，而无需重启。
 _RECOVERY_PROGRAM = textwrap.dedent(
     """
     import json
@@ -141,8 +141,8 @@ def test_invalid_lifecycle_aborts_lazy_initialization_without_discovery(ledger, 
     payload = _run_program(_INVALID_PROGRAM, cfg)
 
     assert payload["result"] == 0
-    assert payload["discovery_calls"] == 0  # discovery is never entered
-    assert payload["old_pool_retired"] is True  # stale bindings are not reused
+    assert payload["discovery_calls"] == 0  # 发现从未输入
+    assert payload["old_pool_retired"] is True  # stale 绑定物不重复使用
     assert payload["pool_singleton_is_none"] is True
 
 
@@ -154,5 +154,5 @@ def test_invalid_lifecycle_recovers_after_the_config_is_fixed(tmp_path):
 
     assert payload["first"] == 0
     assert payload["first_calls"] == 0
-    assert payload["second"] == 1  # valid config initializes normally
+    assert payload["second"] == 1  # 合法配置初始化( L)
     assert payload["total_calls"] == 1

@@ -25,7 +25,7 @@ const LOCALES = [
   },
 ] as const;
 
-/** The goal bar's second line for a goal the host stood down with `code`. */
+/** 球会的第二道球线球会主机以 `code` 站倒。 */
 function detailOf(code: string, t: Translations) {
   const view = describeGoalBar({
     goal: {
@@ -62,8 +62,8 @@ describe.each(LOCALES)(
     });
 
     it("offers /goal clear only for a goal that no longer applies", () => {
-      // Clearing drops the met record, so work that is right would never
-      // show "Goal met".
+      // 清空会放弃满足记录，所以工作是
+      // 正确的永远不会显示"目标满足"。
       for (const text of Object.values(t.inputBox.goalBar.next)) {
         if (text.includes("/goal clear")) {
           expect(text).toContain(noLongerApplies);

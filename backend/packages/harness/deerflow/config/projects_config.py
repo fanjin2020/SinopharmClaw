@@ -134,14 +134,14 @@ class ProjectsConfig(BaseModel):
             value = cleaned[name]
             annotation = field_info.annotation
             if annotation is bool:
-                # Strict bool: no int/str coercion — anything else falls back.
+                # 严格布卢:没有内幕/斯特里胁迫——其他一切倒下。
                 if not isinstance(value, bool):
                     logger.warning("Invalid projects.%s value %r; falling back to %r", name, value, field_info.default)
                     cleaned.pop(name)
                 continue
             if annotation is not int:
-                # Optional-str fields (e.g. summary_model_name): a string or
-                # None passes; anything else falls back to the default.
+                # 可选-str字段 e.g. summary_model_name:
+                # 一串或 None 通过。其他任何内容都回落到默认。
                 if value is not None and not isinstance(value, str):
                     logger.warning("Invalid projects.%s value %r; falling back to %r", name, value, field_info.default)
                     cleaned.pop(name)
@@ -149,12 +149,12 @@ class ProjectsConfig(BaseModel):
             lower = next((m.ge for m in field_info.metadata if isinstance(m, Ge)), None)
             upper = next((m.le for m in field_info.metadata if isinstance(m, Le)), None)
             try:
-                # Integer-compatible only: an int (never a bool) or an
-                # int-valued FINITE float (the ``_get_upload_limit`` idiom
-                # accepts ``8192.0`` the same way). Fractional floats, inf,
-                # nan, non-numeric values, and out-of-bounds numbers all fall
-                # back — and the coerced int is what stays, so Pydantic never
-                # sees the original fractional/overflowing value.
+                # 整数相容性:一整数(从不比比)或一整数 FINITE
+                # 浮点数( ``_get_upload_limit``
+                # idiom 接受( idiom) ``8192.0``
+                # 细小的浮出,inf,nan,非数字值，和出界数都倒回了—
+                # —被胁迫的入入入是留下的，所以 Pydantic 永远
+                # 查看原始分数/相交值。
                 if isinstance(value, bool):
                     raise ValueError
                 if isinstance(value, float) and (not math.isfinite(value) or not value.is_integer()):

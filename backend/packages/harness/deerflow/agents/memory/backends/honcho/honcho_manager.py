@@ -40,7 +40,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import PrivateAttr
 
-# ABC contract -- the ONE allowed `from deerflow` import in this backend folder.
+# ABC 合同 -- -- 合同 ONE 允许 `from deerflow` 导入到此后端文件夹。
 from deerflow.agents.memory.manager import MemoryManager, MemoryManagerError, MemoryReadError
 
 from .client import HonchoClient
@@ -103,12 +103,12 @@ class HonchoMemoryManager(MemoryManager):
     _should_keep_hidden_message: Any = PrivateAttr(default=None)
 
     supports_search: ClassVar[bool] = True
-    # Honcho's server-side deriver extracts facts/representation from add()
-    # writes asynchronously; this backend implements no fact CRUD hooks
-    # (create_fact/delete_fact/update_fact are unsupported), so tool mode
-    # must retain passive writes (MemoryMiddleware -> add()) to keep feeding
-    # the deriver, while search() supplies the query-aware retrieval tool
-    # mode expects. Mirrors mem0_manager.py's identical rationale.
+    # Honcho的服务器侧衍生器从添加()中提取事实/表示。这个后端
+    # 没有执行事实 CRUD 钩子 create_fact /
+    # delete_fact / update_fact 不支持),因此工具模
+    # 式必须保留被动写法 MemoryMiddleware -> 添加()
+    # ,以继续给衍生器提供进取，而搜索()则提供有查询感的检索工具。
+    # 模式预期。镜像 mem0_manager.py 的相同原理。
     requires_passive_writes_in_tool_mode: ClassVar[bool] = True
 
     def model_post_init(self, __context: Any) -> None:
@@ -140,7 +140,7 @@ class HonchoMemoryManager(MemoryManager):
     ) -> bool:
         return HonchoConfig.from_backend_config(backend_config).read_fail_closed
 
-    # ── identity resolution (fail closed) ────────────────────────────────
+    # 身份解析度( Q)失败时拒绝访问) ────────────────────────────────
     def _workspace(self, user_id: str | None) -> str | None:
         if not user_id:
             return None
@@ -152,7 +152,7 @@ class HonchoMemoryManager(MemoryManager):
     def _user_peer(self, user_id: str) -> str:
         return self._config.user_peer_overrides.get(user_id) or _stable_id(user_id)
 
-    # ── recall policy gate (get_context / search / get_memory) ───────────
+    # QQ回想政策门 get_context /搜索 / get_memory QQ
     def _read_or_fallback(self, fallback: Any, fn: Any) -> Any:
         """Single ``failure_policy.read`` gate for every recall path, mirroring
         mem0's helper of the same name: fail-open (default) logs and returns
@@ -169,7 +169,7 @@ class HonchoMemoryManager(MemoryManager):
             logger.warning("honcho memory: recall failed (fail-open): %s", exc)
             return fallback
 
-    # ── Tier 1: write ────────────────────────────────────────────────────
+    # ── 第一层写入 ──
     def add(
         self,
         thread_id: str,
@@ -219,7 +219,7 @@ class HonchoMemoryManager(MemoryManager):
         except Exception as exc:
             logger.warning("honcho memory: write failed for thread %s: %s", thread_id, exc)
 
-    # ── Tier 1: read ─────────────────────────────────────────────────────
+    # ++ 第1级: 改为++
     def get_context(
         self,
         user_id: str | None,
@@ -234,7 +234,7 @@ class HonchoMemoryManager(MemoryManager):
         representation = self._read_or_fallback("", lambda: self._client.working_representation(workspace, self._user_peer(user_id), max_conclusions=25))
         return representation.strip()[: self._config.max_injection_chars]
 
-    # ── Tier 2 ───────────────────────────────────────────────────────────
+    # · 第二级
     def search(
         self,
         query: str,
@@ -288,7 +288,7 @@ class HonchoMemoryManager(MemoryManager):
         if workspace is None or not user_id:
             return empty
         representation = self._read_or_fallback(None, lambda: self._client.working_representation(workspace, self._user_peer(user_id), max_conclusions=25))
-        if representation is None:  # fail-open fallback: keep the noop-shaped doc
+        if representation is None:  # 失败打开回退: 保留无序形状的 doc
             return empty
         now = _now_iso()
         return {
@@ -306,7 +306,7 @@ class HonchoMemoryManager(MemoryManager):
         """Release the HTTP client (gateway shutdown hook)."""
         self._client.close()
 
-    # ── async offload (blocking-io gate: never run httpx on the event loop) ──
+    # QQ 自动卸载( 屏蔽- io 闸门: 永不运行 httpx 在事件循环中) @ @ info
     async def aadd(
         self,
         thread_id: str,

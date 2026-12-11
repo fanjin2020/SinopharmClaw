@@ -87,7 +87,7 @@ def _tool_call() -> GuardrailRequest:
     return GuardrailRequest(tool_name="bash", tool_input={"command": "ls"})
 
 
-# --- per-question partial success -----------------------------------------
+# --- 按问题处理部分成功 ---
 
 
 class TestPartialSuccess:
@@ -174,7 +174,7 @@ class TestPartialSuccess:
             _ask(without_envelope, {_FIRST: _NOUL})
 
 
-# --- the tool gate's mapping of a question-level failure -------------------
+# ---工具门正绘制出一个问题级故障图 -------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TestGateQuestionMapping:
@@ -197,7 +197,7 @@ class TestGateQuestionMapping:
         assert decision.metadata["probability"] == 0.1
 
 
-# --- wire size and the limits it must not move -----------------------------
+# -- -- 有线尺寸和限制，它不能移动 -- -- -- -- --
 
 
 class TestWireSize:
@@ -235,7 +235,7 @@ class TestWireSize:
         assert judged.metadata["probability"] == 0.9
 
 
-# --- the failure chain never carries the credential ------------------------
+# --- 凭据不随失败链传播 ---
 
 
 class TestTransportFailureChain:
@@ -274,7 +274,7 @@ class TestTransportFailureChain:
         assert _API_KEY not in "".join(traceback.format_exception(excinfo.value))
 
 
-# --- the reply is bounded and never decoded --------------------------------
+# ————答复有界限，从未解码。.
 
 
 def _client_for(handler, **settings) -> TypeSafeClient:
@@ -371,7 +371,7 @@ class TestBoundedResponse:
         assert excinfo.value.cause == CAUSE_INVALID_RESPONSE
 
 
-# --- the deadline is a budget on the read too ------------------------------
+# -- -- -- 截止日期是读取版上的预算 -- -- -- -- -- --
 
 
 class _DrippingStream(httpx.SyncByteStream):

@@ -26,9 +26,9 @@ test("APP_VERSION falls back to package.json version when env is unset (local de
 });
 
 test("APP_VERSION treats an empty NEXT_PUBLIC_APP_VERSION as unset (release Docker build)", async () => {
-  // The frontend Dockerfile sets ENV NEXT_PUBLIC_APP_VERSION="" when nightly CI
-  // doesn't pass APP_VERSION; the empty string must fall through to the
-  // package.json version just like an unset var.
+  // 前端多克文件集 ENV NEXT_PUBLIC_APP_VERSION
+  // 晚上的时候 CI ⊿Τ筁 APP_VERSION;空字符
+  // 串必须掉入 package.json 版本就像一个未定 Var.
   process.env.NEXT_PUBLIC_APP_VERSION = "";
   const { APP_VERSION } = await import("@/version");
   expect(APP_VERSION).toBe(pkg.version);

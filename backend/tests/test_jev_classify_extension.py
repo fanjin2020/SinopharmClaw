@@ -117,7 +117,7 @@ async def test_jev_backend_asks_one_choice_question_per_item_and_labels_in_input
         assert question["criteria"] == {"billing": "Payments, invoices and refunds.", "technical": "Product bugs and integration failures."}
         assert "Use the customer's main request." in question["instructions"]
         assert f"id is {index}" in question["instructions"]
-    # Caller ids are reconciled by position; they never become wire ids or question keys.
+    # 呼叫者身份标识按位置进行调和。它们从未成为线上身份标识或问号。
     assert "item-1" not in json.dumps(body)
     assert result == {
         "backend": "jev",
@@ -159,7 +159,7 @@ async def test_requests_are_packed_under_the_size_limit_when_categories_or_texts
     data = {"items": [{"id": str(index), "text": ("invoice " * 250)[:2000]} for index in range(1, 41)], "categories": categories}
     result = await handler(load(batch_size=20, max_text_chars=2000, **config))(data, context())
     assert result["counts"] == {"ok": 40}
-    # Jev repeats the criteria in every question, so the byte limit splits the two 20-item batches further; chat sends them once per request.
+    # Jev在每个问题中重复标准，因此字节限制将两个20个项目批次进一步分拆。聊天每请求一次发送。
     assert len(requests) == 2 if config else len(requests) >= 3
     assert all(len(r.content) <= 256 * 1024 for r in requests)
     assert sum(len(json.loads(r.content)["state"]) if not config else len(json.loads(json.loads(r.content)["messages"][-1]["content"])["items"]) for r in requests) == 40
@@ -168,7 +168,7 @@ async def test_requests_are_packed_under_the_size_limit_when_categories_or_texts
 @pytest.mark.parametrize("config", [{}, LLM], ids=["jev", "llm"])
 @pytest.mark.asyncio
 async def test_packing_uses_compact_utf8_wire_size_for_non_ascii_text(load, monkeypatch, config):
-    # httpx sends compact UTF-8 JSON; CJK text must not be budgeted as Unicode escapes.
+    # httpx发送收缩 UTF -8 JSON; CJK 文本不得作为Unicode逃生而编入预算。
     def jev_billing(request, body):
         return httpx.Response(200, json={"model": "jev", "answers": jev_answers(body, lambda text: "billing")})
 
@@ -182,9 +182,9 @@ async def test_packing_uses_compact_utf8_wire_size_for_non_ascii_text(load, monk
     data = {"items": [{"id": str(index), "text": ("发票 " * 700)[:2000]} for index in range(1, 41)], "categories": categories}
     result = await handler(load(batch_size=10, max_text_chars=2000, **config))(data, context())
     assert result["counts"] == {"ok": 40}
-    # Measured on the bytes the mock transport actually received, not on the estimate.
+    # 测量实际收到的运输模拟字节，而不是估计。
     assert all(len(r.content) <= 256 * 1024 for r in requests)
-    # Jev repeats the criteria per question (four items fit), chat sends them once (all ten fit).
+    # Jev重复每个问题的标准(四个项目合适),聊天发送一次(全部十个合适).
     assert len(requests) == (4 if config else 10)
     assert sum(len(json.loads(r.content)["state"]) if not config else len(json.loads(json.loads(r.content)["messages"][-1]["content"])["items"]) for r in requests) == 40
 
@@ -203,7 +203,7 @@ def test_wire_size_matches_httpx_json_encoding(load, value):
 async def test_chat_packing_counts_embedded_json_escaping(load, monkeypatch, text, count):
     requests = transport(monkeypatch, chat_ok)
     data = {"items": [{"id": str(index), "text": text} for index in range(count)], "categories": CATEGORIES}
-    # This is valid under the host's separate input-byte limit.
+    # 这在主机的单独输入字节限制下是有效的。
     assert len(json.dumps(data, allow_nan=False).encode("utf-8")) <= 256 * 1024
 
     result = await handler(load(batch_size=10, max_text_chars=20000, **LLM))(data, context())
@@ -338,7 +338,7 @@ async def test_the_call_deadline_bounds_in_flight_batches_and_skips_the_rest(loa
     release = asyncio.Event()
 
     async def hang(request, body):
-        # A socket-level timeout never fires on a mock transport, so only an asyncio bound can end this.
+        # 插座级超时时从不向模拟运输系统开火，因此只有Ayncio绑定才能结束这种情况。
         await release.wait()
         return jev_ok(request, body)
 
@@ -348,7 +348,7 @@ async def test_the_call_deadline_bounds_in_flight_batches_and_skips_the_rest(loa
     elapsed = time.monotonic() - started
     assert statuses(result) == [("error", "timeout")] * 20 + [("not_processed", "deadline")] * 20
     assert result["requests"] == 2 and len(requests) == 2
-    # The upstream never answers, so returning at all proves the asyncio bound; the slack only guards tightness on a loaded runner.
+    # 上游型机车从未接通过，所以返回就证明它被绑了起来。而懒惰的机车则只保护着一个装满了跑车的跑车的紧身衣。
     assert elapsed < 3.0
     release.set()
 
@@ -461,7 +461,7 @@ async def test_a_backend_without_credentials_reports_an_explicit_error_without_a
     assert requests == []
 
 
-LONG_KEY = "类" * 21 + "x"  # 64 bytes of UTF-8 but 22 characters
+LONG_KEY = "类" * 21 + "x"  # 64字节 UTF -8 但有22个字符
 
 
 @pytest.mark.parametrize(
@@ -487,7 +487,7 @@ async def test_invalid_requests_are_explicit_errors_without_any_request(load, mo
 @pytest.mark.parametrize("outcome", ["ok", "invalid_response"])
 @pytest.mark.asyncio
 async def test_results_for_the_largest_allowed_call_fit_the_host_output_bound(load, monkeypatch, outcome):
-    names = ["类" * 20 + f"{index:04d}" for index in range(32)]  # 64 bytes each
+    names = ["类" * 20 + f"{index:04d}" for index in range(32)]  # 每个64字节
 
     def respond(request, body):
         if outcome == "ok":
@@ -498,14 +498,14 @@ async def test_results_for_the_largest_allowed_call_fit_the_host_output_bound(lo
     data = {"items": [{"id": "类" * 20 + f"{index:04d}", "text": str(index)} for index in range(300)], "categories": [{"name": name} for name in names]}
     result = await handler(load(max_items=300, batch_size=20, concurrency=8))(data, context())
     assert result["counts"] == ({"ok": 300} if outcome == "ok" else {"error": 300})
-    # The host measures the JSON it returns to the model in UTF-8 bytes.
+    # 主办方衡量 JSON 它返回到模型中 UTF-8字节
     assert len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode()) <= 64 * 1024
 
 
 @pytest.mark.parametrize("field", ["item_id", "category_name"])
 @pytest.mark.asyncio
 async def test_300_item_call_rejects_keys_that_expand_past_the_output_budget(load, monkeypatch, field):
-    escaped = "\x00" * 60 + "0000"  # 64 raw bytes, 364 JSON-encoded bytes.
+    escaped = "\x00" * 60 + "0000"  # 64生字节,364( JSON -编码为字节。
     requests = transport(monkeypatch, lambda request, body: httpx.Response(200, json={"model": "jev", "answers": jev_answers(body, lambda text: escaped)}))
     if field == "item_id":
         data = {"items": [{"id": "\x00" * 60 + f"{index:04d}", "text": ""} for index in range(300)], "categories": CATEGORIES}

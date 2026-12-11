@@ -420,7 +420,7 @@ class TestSlackReceiveFile:
             return body
 
         channel._download_private_file = fake_download  # type: ignore[method-assign]
-        # Shrink aggregate so two tiny files exceed it.
+        # 缩水堆积了两个小文件超过它。
         monkey_limit = 15
         original = slack_mod.SLACK_MAX_INBOUND_MESSAGE_BYTES
         slack_mod.SLACK_MAX_INBOUND_MESSAGE_BYTES = monkey_limit

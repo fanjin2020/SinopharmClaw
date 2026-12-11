@@ -11,8 +11,8 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
-// Recorded live (fixtures/scheduled/live-minute.json): scheduled run 2 of the
-// per-minute checklist task, where the agent found the list done and paused it.
+// 录音直播(fixtures/cheduled/ live-minute.json:
+// 计划运行每分钟核对表任务中的2个，其中智能体发现列表完成并暂停。
 const take = liveMinuteTake();
 const threadPath = `/workspace/chats/${take.runThread.thread_id}`;
 
@@ -66,7 +66,7 @@ for (const lang of LOCALES) {
       take.task.prompt,
     );
     await expectNoRawIdentifiers(prompt);
-    // The agent's recorded final answer is the run's last word.
+    // 跑跑智能体所记录的最后答案是跑跑的最后一个词。
     await expect(conversation(page)).toContainText(
       "已按停止规则暂停该定时任务",
     );
@@ -98,7 +98,7 @@ for (const lang of LOCALES) {
 }
 
 test("a rejoined active run still shows its launch once", async ({ page }) => {
-  // The run is still going: the final answer has not been written yet.
+  // 跑步还走:最终答案尚未写出。
   const messages = (take.runThread.messages ?? []).slice(0, -1);
   const launched = messages.find(
     (message) => (message as { type?: string }).type === "human",
@@ -130,8 +130,8 @@ test("a rejoined active run still shows its launch once", async ({ page }) => {
           })
         : route.fallback(),
   );
-  // The run's input is the launched message under its stable id; the
-  // durable state already holds the hidden copy and the visible `__user` one.
+  // 跑道的输入是在其稳定的id下所发的消息。持久状
+  // 态已经持有隐藏副本和可见 `__user` 一。
   await page.route(
     new RegExp(`/threads/${thread.thread_id}/runs/${runId}(\\?|$)`),
     (route) =>
@@ -169,7 +169,7 @@ test("a rejoined active run still shows its launch once", async ({ page }) => {
   await page.goto(`/workspace/chats/${thread.thread_id}`);
   await expect(page.getByTestId("scheduled-run-prompt")).toHaveCount(1);
   await joined;
-  // Give the rejoin time to hydrate and settle, then check again.
+  // 给重新来港的时间水合水和和解，然后再次检查。
   await page.waitForTimeout(1500);
   await expect(page.getByTestId("scheduled-run-prompt")).toHaveCount(1);
   await expect(conversation(page)).not.toContainText("Stop rule from the user");

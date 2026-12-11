@@ -24,9 +24,9 @@ const OTHER: AttachProjectDocumentResult = {
     "/api/threads/thread-1/artifacts/mnt/user-data/uploads/notes.txt",
 };
 
-// Latest hook state, exposed to assertions without a DOM surface. The probe
-// keeps the setter reachable so tests can drive removal/clear like the
-// composer's chip button and onSent callback do.
+// 最新钩状状态， 暴露在没有 DOM 表面的断言下。
+// 探测器保持了测试夹具可被达到， 这样测试可以像作曲家的
+// 芯片按钮和 onSent 回调时一样驱动清除/清除。
 const observed: {
   current: AttachProjectDocumentResult[];
   set: (value: AttachProjectDocumentResult[]) => void;
@@ -53,9 +53,9 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
-// StrictMode double-invokes mount effects (mount -> cleanup -> re-run). The
-// pending list is loaded without any consume step, so the replay re-applies
-// the same state instead of resetting it.
+// StrictMode 双进取挂载效果( mount - >
+// cleanup - > re- run)。 尚未完成的列表会被载入，
+// 没有任何消耗步骤， 因此重放会重新应用相同的状态， 而不是重置它。
 test("a Strict-Mode effect replay keeps the pending attachment", () => {
   stageProjectAttachment("thread-1", ATTACHMENT);
 
@@ -78,8 +78,8 @@ test("a remount (navigation or reload) re-reads every pending attachment", () =>
   );
   expect(observed.current).toEqual([ATTACHMENT]);
 
-  // Navigating away unmounts the composer; staging a second document from
-  // the project page appends to the same pending list.
+  // 导航移出作曲家。从工程页面中将
+  // 第二个文档附加到同一待决列表。
   first.unmount();
   stageProjectAttachment("thread-1", OTHER);
 
@@ -101,7 +101,7 @@ test("switching threads shows that thread's own pending list", () => {
   );
   expect(observed.current).toEqual([ATTACHMENT]);
 
-  // No pending entry for the new thread: the old chip must not leak across.
+  // 新会话没有待入:旧芯片不得漏出横出。
   rerender(
     <StrictMode>
       <ComposerProbe threadId="thread-2" />
@@ -109,7 +109,7 @@ test("switching threads shows that thread's own pending list", () => {
   );
   expect(observed.current).toEqual([]);
 
-  // A pending entry for the new thread is picked up on the switch.
+  // 开关上取出新会话的待填入。
   stageProjectAttachment("thread-3", OTHER);
   rerender(
     <StrictMode>

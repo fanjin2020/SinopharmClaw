@@ -11,7 +11,7 @@ from langchain_core.messages import ToolMessage
 from deerflow.client import DeerFlowClient
 
 # ---------------------------------------------------------------------------
-# _serialize_message
+# _serialize_message (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -33,7 +33,7 @@ class TestSerializeToolMessageContent:
         )
         result = DeerFlowClient._serialize_message(msg)
         assert result["content"] == "hello world"
-        # Must NOT contain Python repr artifacts
+        # 须 NOT 包含 Python 再生产物
         assert "[" not in result["content"]
         assert "{" not in result["content"]
 
@@ -102,12 +102,12 @@ class TestSerializeToolMessageContent:
         """Unexpected types should not crash — return str()."""
         msg = ToolMessage(content=42, tool_call_id="tc1", name="calc")
         result = DeerFlowClient._serialize_message(msg)
-        # int → not str, not list → falls to str()
+        # int 既非 str 也非 list，因此走 str() 分支
         assert result["content"] == "42"
 
 
 # ---------------------------------------------------------------------------
-# _extract_text (already existed, but verify it also covers ToolMessage paths)
+# _extract_text (已经存在，但也要验证它覆盖 ToolMessage 路径)
 # ---------------------------------------------------------------------------
 
 

@@ -112,7 +112,7 @@ class TypeSafeMemoryPrescreen:
         }
         self._cache = AnswerCache(size=self.cache_size, ttl_seconds=self.cache_ttl_seconds)
 
-    # --- dialect hooks ------------------------------------------------------
+    # --方言钩--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _resolve_connection(self, settings: dict[str, object]) -> TypeSafeConnection:
         """Resolve this provider's effective connection: consumer config, then its own defaults."""
@@ -125,7 +125,7 @@ class TypeSafeMemoryPrescreen:
         """What the provider judges. A dialect whose endpoint takes plain input text overrides it."""
         return conversation_tail_state(batch_text)
 
-    # --- side interface (shared with the coordinator) ---------------------
+    # --- 侧接(与协调员共用) -- --.
 
     def questions(self) -> Mapping[str, Question]:
         """The questions this side asks. The batch is added by :meth:`ask`/the coordinator."""
@@ -168,7 +168,7 @@ class TypeSafeMemoryPrescreen:
             "cache_ttl_seconds": self.cache_ttl_seconds,
         }
 
-    # --- the contract's standalone entry point ----------------------------
+    # --- 合同独立入关-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def decide(self, request: MemoryPrescreenRequest) -> MemoryPrescreenDecision | None:
         """Judge one batch with this side's own cache (the single-side path).
@@ -183,8 +183,8 @@ class TypeSafeMemoryPrescreen:
         cached = self._cache.get(request.digest)
         if cached is not None:
             return self.interpret(cached.answers, model=cached.model_for(self._questions), cached=True)
-        # No try/except: the transport failure is the coordinator's to record, and it
-        # writes no bucket here either way (a failure must not be remembered).
+        # 运输失败是协调员的， 这里也写
+        # 不出桶子( 失败不能被记住)。
         answer_set = self._client.ask(self._judge_state(request.batch_text), self._questions)
         decision = self.interpret(answer_set.answers, model=answer_set.model, cached=False)
         if decision is not None:

@@ -24,9 +24,9 @@ A full messages snapshot is stored every N per-step writes (higher = smaller che
 
 ```yaml
 database:
-  checkpoint_channel_mode: delta   # snapshot_frequency only means anything here
+  checkpoint_channel_mode: delta   # snapshot_frequency 这里只意味着什么
   checkpoint_delta:
-    snapshot_frequency: 10         # every 10 per-step writes, one _DeltaSnapshot blob
+    snapshot_frequency: 10         # 每一步写出10个字，一个_DeltaSnapshot个)blob
 ```
 
 ## The tradeoff
@@ -85,7 +85,7 @@ The cadence used to live at the flat key `database.checkpoint_delta_snapshot_fre
 ```yaml
 database:
   checkpoint_delta:
-    snapshot_frequency: 1000   # the pre-rename default cadence
+    snapshot_frequency: 1000   # 重命名前默认空腔
 ```
 
 Three migration warnings can appear while the old flat key is still present. All three are logged, not errors, and the nested key always wins:

@@ -39,8 +39,8 @@ export function isSystemAlreadyInitializedError(data: unknown): boolean {
 }
 
 export function canCreateRegularAccount(check: SetupStatusCheck): boolean {
-  // registration_enabled is absent on older Gateways; treat that as allowed so
-  // the signup entry only disappears when the backend actively closes it.
+  // 旧的 registration_enabled 没
+  // 有网关，视此为允许，所以只有在后端积极关闭时才消失。
   return (
     check.checked &&
     check.status?.needs_setup !== true &&

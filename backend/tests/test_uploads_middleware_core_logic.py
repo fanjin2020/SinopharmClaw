@@ -25,7 +25,7 @@ CONTEXT_SECTION_LIMIT = 10
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 
@@ -66,7 +66,7 @@ def _current_uploads_block(content) -> str:
 
 
 # ---------------------------------------------------------------------------
-# _files_from_kwargs
+# _files_from_kwargs (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -110,7 +110,7 @@ class TestFilesFromKwargs:
     def test_skips_file_that_does_not_exist_on_disk(self, tmp_path):
         mw = _middleware(tmp_path)
         uploads_dir = _uploads_dir(tmp_path)
-        # file is NOT written to disk
+        # 文件是 NOT 写入磁盘
         msg = _human("hi", files=[{"filename": "missing.txt", "size": 50, "path": "/mnt/user-data/uploads/missing.txt"}])
         assert mw._files_from_kwargs(msg, uploads_dir) is None
 
@@ -193,7 +193,7 @@ class TestFilesFromKwargs:
 
 
 # ---------------------------------------------------------------------------
-# _create_files_message
+# _create_files_message (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -294,7 +294,7 @@ class TestBeforeAgent:
 
     def test_clears_uploaded_files_when_all_files_missing_from_disk(self, tmp_path):
         mw = _middleware(tmp_path)
-        _uploads_dir(tmp_path)  # directory exists but is empty
+        _uploads_dir(tmp_path)  # 目录已存在但为空
         msg = _human("hi", files=[{"filename": "ghost.txt", "size": 10, "path": "/mnt/user-data/uploads/ghost.txt"}])
         state = self._state(msg)
         result = mw.before_agent(state, _runtime())
@@ -400,9 +400,9 @@ class TestBeforeAgent:
         assert result is not None
         updated_msg = result["messages"][-1]
         content = updated_msg.content if isinstance(updated_msg.content, str) else "\n".join(block.get("text", "") for block in updated_msg.content if isinstance(block, dict))
-        # The <current_uploads> wrapper must survive untouched
+        # < current_uploads > 包装必须不受影响
         assert content.count("<current_uploads>") == 1
-        # The blocked tag in the heading must be neutralized
+        # 标题被封住的标签必须被中和
         assert "&lt;system&gt;" in content
         assert "<system>" not in content
 
@@ -649,7 +649,7 @@ class TestBeforeAgent:
         msg = _human("go")
         result = mw.before_agent(self._state(msg), _runtime())
 
-        # No new files → no block injected, but state is cleared
+        # 没有新文件 ~ 没有注入块， 但状态已清除
         assert result == {"uploaded_files": []}
 
     def test_no_historical_section_for_large_uploads_dir(self, tmp_path):
@@ -661,7 +661,7 @@ class TestBeforeAgent:
             file_path = uploads_dir / f"history_{i:02}.txt"
             file_path.write_text(f"old upload {i}", encoding="utf-8")
 
-        # Only one new file this turn
+        # 轮到这个回合， 只有一个新文件
         (uploads_dir / "current.txt").write_bytes(b"new")
         msg = _human("go", files=[{"filename": "current.txt", "size": 3, "path": "/mnt/user-data/uploads/current.txt"}])
         result = mw.before_agent(self._state(msg), _runtime())
@@ -724,7 +724,7 @@ class TestBeforeAgent:
         mw = _middleware(tmp_path)
         uploads_dir = _uploads_dir(tmp_path)
         (uploads_dir / "report.pdf").write_bytes(b"%PDF fake")
-        # Simulate the .md produced by the conversion pipeline
+        # 模拟转换管道产生的.md
         (uploads_dir / "report.md").write_text(
             "# PART I\n\n## ITEM 1. BUSINESS\n\nBody text.\n\n## ITEM 2. RISK\n",
             encoding="utf-8",
@@ -762,7 +762,7 @@ class TestBeforeAgent:
         mw = _middleware(tmp_path)
         uploads_dir = _uploads_dir(tmp_path)
         (uploads_dir / "big.pdf").write_bytes(b"%PDF fake")
-        # Write MAX_OUTLINE_ENTRIES + 5 headings so truncation is triggered
+        # 写入 MAX_OUTLINE_ENTRIES + 5 个标题， 从而触发了
         headings = "\n".join(f"# Heading {i}" for i in range(MAX_OUTLINE_ENTRIES + 5))
         (uploads_dir / "big.md").write_text(headings, encoding="utf-8")
         register_companion(uploads_dir / "big.pdf", uploads_dir / "big.md")
@@ -794,7 +794,7 @@ class TestBeforeAgent:
         mw = _middleware(tmp_path)
         uploads_dir = _uploads_dir(tmp_path)
         (uploads_dir / "report.pdf").write_bytes(b"%PDF fake")
-        # .md with no # headings — plain prose only
+        # .md 没有标题——只说普通话
         (uploads_dir / "report.md").write_text(
             "Annual Financial Report 2024\n\nThis document summarises key findings.\n\nRevenue grew by 12%.\n",
             encoding="utf-8",
@@ -806,12 +806,12 @@ class TestBeforeAgent:
 
         assert result is not None
         content = result["messages"][-1].content
-        # Outline section must NOT appear
+        # 大纲部分必须 NOT 出现
         assert "Document outline" not in content
-        # Preview lines must appear
+        # 预览行必须显示
         assert "Annual Financial Report 2024" in content
         assert "No structural headings detected" in content
-        # grep hint must appear
+        # grep 提示必须显示
         assert "grep" in content
 
     def test_fallback_grep_hint_shown_when_no_md_file(self, tmp_path):

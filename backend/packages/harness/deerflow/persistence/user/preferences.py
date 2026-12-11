@@ -19,7 +19,7 @@ class UserPreferencesRepository:
     async def patch(self, user_id: str, values: dict) -> None:
         async with self.sessions() as session, session.begin():
             insert = pg_insert if session.bind.dialect.name == "postgresql" else sqlite_insert
-            # Consistent key order also avoids opposite-order row-lock cycles.
+            # 相接的密钥顺序也避免了相向的行-锁周期。
             for key, value in sorted(values.items()):
                 statement = insert(UserPreferenceRow).values(user_id=user_id, key=key, value=value)
                 await session.execute(statement.on_conflict_do_update(index_elements=["user_id", "key"], set_={"value": statement.excluded.value}))

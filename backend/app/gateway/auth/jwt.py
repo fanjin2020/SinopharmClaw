@@ -15,7 +15,7 @@ class TokenPayload(BaseModel):
     sub: str  # user_id
     exp: datetime
     iat: datetime | None = None
-    ver: int = 0  # token_version — must match User.token_version
+    ver: int = 0  # token_version ——必须相配 User.token_version.
 
 
 def create_access_token(user_id: str, expires_delta: timedelta | None = None, token_version: int = 0) -> str:
@@ -52,7 +52,7 @@ def decode_token(token: str) -> TokenPayload | TokenError:
     except jwt.InvalidSignatureError:
         return TokenError.INVALID_SIGNATURE
     except (jwt.PyJWTError, ValidationError):
-        # A correctly signed token with the wrong claims (e.g. the OIDC state
-        # cookie, which shares jwt_secret but has no sub/exp) is malformed, not
-        # a server error.
+        # 一个与错误的主张 e.g 正确签名的代号。
+        # OIDC 状态饼干，它共享 jwt_secret
+        # 但没有子/exp)是错的，而不是服务器错误。
         return TokenError.MALFORMED

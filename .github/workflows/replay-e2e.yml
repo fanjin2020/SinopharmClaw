@@ -1,12 +1,12 @@
 name: Replay E2E (front-back contract)
 
-# Guards the front-back contract via record/replay (no API key in CI):
-#   Layer 1 — backend golden: replay a recorded trace through the real gateway,
-#             assert the SSE event sequence matches the committed golden.
-#   Layer 2 — full-stack render: real Next.js frontend + real gateway (replay
-#             model) + Chromium; assert the replayed turns render in the browser.
-# Triggered by changes on EITHER side of the contract so a backend change can no
-# longer pass without the frontend-facing checks running.
+# 透过记录/回放(无 API 键入 CI )守护前后方合约:
+#   第1层——后端金:通过真网关重放被记录的痕
+#             迹，断言 SSE 事件序列与承诺的金相匹配。
+#   第2层——全高成像:真 Next.js 前端+真网
+#             关(重放模型)+克米。断言重放的转折在浏览器中渲染。
+# 由合同 EITHER 一面的更改所触发，所以
+# 后端更改没有前端-外接检查运行，就无法再通过。
 
 on:
   push:
@@ -58,7 +58,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Must match backend/Dockerfile's UV_IMAGE tag; pinned by backend/tests/test_ci_uv_version_pin.py
+          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
           version: "0.11.1"
       - name: Install backend dependencies
         working-directory: backend
@@ -81,7 +81,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Must match backend/Dockerfile's UV_IMAGE tag; pinned by backend/tests/test_ci_uv_version_pin.py
+          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
           version: "0.11.1"
       - name: Install backend dependencies (replay gateway)
         working-directory: backend

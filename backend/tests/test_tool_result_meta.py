@@ -34,7 +34,7 @@ def _meta(msg: ToolMessage) -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# Already-stamped messages are not overwritten
+# 已加盖的邮件不是覆盖的
 
 
 def test_existing_meta_is_preserved():
@@ -124,7 +124,7 @@ def test_native_bash_exit_is_stamped_before_receipt(monkeypatch, command, output
 
 
 # ---------------------------------------------------------------------------
-# Error prefix (tool_return path)
+# 错误前缀 tool_return 路径
 
 
 @pytest.mark.parametrize(
@@ -160,12 +160,12 @@ def test_auth_error_is_unrecoverable_and_stop():
 
 
 def test_no_api_key_is_config_not_auth():
-    # Distinguish "missing key" (config) from "wrong key" (auth):
-    # - auth rule keyword: "invalid api key"  (key provided but rejected)
-    # - config rule keyword: "no api key"      (key not set at all)
-    # The two phrases do not overlap, so rule order does not affect this particular
-    # case.  This test documents the semantic distinction — a missing API key is a
-    # configuration issue, not an authentication failure.
+    # 区分"缺""错""键"(配置)与"错"键"(自动):
+    # - 认证规则关键字 : “ 无效的 api 密钥 ” (提供但被拒绝的密钥)
+    # - 配置规则关键词:"没有api键"(键完全没有设置)
+    # 这两个短语并不相重叠，所以规则顺序不影响这个特
+    # 定的情况。 这个测试文件记录了语义区分——一个缺
+    # 失 API 的密钥是一个配置问题，而不是认证失败。
     msg = _make_msg("Error: no api key configured", status="error")
     result = normalize_tool_message(msg)
     m = _meta(result)
@@ -191,12 +191,12 @@ def test_no_results_suggests_rewrite_query():
 
 
 # ---------------------------------------------------------------------------
-# Non-standard error path (status="error", no "Error:" prefix)
+# 非标准错误路径( 状态=" error", 无" 错误:" 前缀)
 
 
 def test_nonstd_error_status_classifies_from_content():
-    # Tools that return status="error" without the "Error:" prefix are tool_return, not exception.
-    # Actual exceptions are pre-stamped by stamp_exception_meta and exit normalize_tool_message early.
+    # 返回状态="error"的工具，没有"Error:"前缀为 tool_return,并非例外。
+    # 实际例外预先被标记为 stamp_exception_meta 并提前出站 normalize_tool_message。
     msg = _make_msg("ConnectionError: connection refused", status="error")
     result = normalize_tool_message(msg)
     m = _meta(result)
@@ -214,23 +214,23 @@ def test_nonstd_error_status_timeout_content():
 
 
 def test_nonstd_error_status_json_classifies_from_error_field():
-    # When status="error" and content is JSON, classification must use only the "error"
-    # field value — not keywords that appear in other fields like "query".
+    # 当状态="error"和内容为 JSON 时，分类必须只使用"
+    # error"字段值——而不是"query"等其它字段中出现的关键词。
     content = '{"error": "api limit exceeded", "query": "connection test timeout"}'
     msg = _make_msg(content, status="error")
     result = normalize_tool_message(msg)
     m = _meta(result)
     assert m["status"] == "error"
     assert m["source"] == "tool_return"
-    # "connection" and "timeout" in query must not trigger transient; the error field
-    # "api limit exceeded" doesn't match any rule → unknown.
+    # 查询中的"连接"和"超时"不得触发瞬间。出错字段"
+    # api limit"与任何规则相去甚远 ~ 未知。
     assert m["error_type"] == "unknown"
 
 
 def test_nonstd_error_status_json_no_error_key_is_unknown():
-    # JSON with no 'error' key must NOT be classified from other field values.
-    # Previously, {"message": "connection refused"} would be passed to _classify_error_text
-    # and match the transient rule via "connection"; now the full JSON is treated as unknown.
+    # JSON,没有"error"密钥的 NOT 必须从其他字段值中分类。
+    # 之前,{"消息":"连接拒绝"}会被传递到_classify_error_text,
+    # 并通过"连接"与瞬间规则相匹配。现在的完整 JSON 被视作未知。
     content = '{"message": "connection refused"}'
     msg = _make_msg(content, status="error")
     result = normalize_tool_message(msg)
@@ -240,7 +240,7 @@ def test_nonstd_error_status_json_no_error_key_is_unknown():
 
 
 def test_nonstd_error_status_json_no_error_key_with_dangerous_field_is_unknown():
-    # {"user_id": 401} previously triggered auth stop; must now be unknown.
+    # {' user_id ":401}以前触发的认证站。现在必须未知。
     content = '{"user_id": 401, "action": "login"}'
     msg = _make_msg(content, status="error")
     result = normalize_tool_message(msg)
@@ -251,7 +251,7 @@ def test_nonstd_error_status_json_no_error_key_with_dangerous_field_is_unknown()
 
 
 def test_nonstd_error_status_non_json_content_still_classified():
-    # Plain text (not JSON) with status="error" must still be classified from content.
+    # 具有"error"状态的平正文字(不是 JSON ),仍须从内容中分类。
     content = "connection refused: remote host unreachable"
     msg = _make_msg(content, status="error")
     result = normalize_tool_message(msg)
@@ -261,9 +261,9 @@ def test_nonstd_error_status_non_json_content_still_classified():
 
 
 def test_json_error_field_dict_is_serialized_not_repr():
-    # FastAPI-style: {"error": [{"loc": ["body"], "msg": "missing required field"}]}
-    # str() would produce Python repr containing 'missing required' → config → stop.
-    # json.dumps produces a clean JSON string that should not spuriously match.
+    # FastAPI-tyle:{"error": [{"loc":["body"],"msg":"缺少需要的
+    # 字段"}}})' (")"(")会产生 Python repr 包含"缺少需要" → 配置 ~ stop.
+    # json.dumps 出产一款不应出自虚假相配的清真 JSON 弦。
     import json as _json
 
     error_val = [{"loc": ["body"], "msg": "missing required field"}]
@@ -272,15 +272,15 @@ def test_json_error_field_dict_is_serialized_not_repr():
     result = normalize_tool_message(msg)
     m = _meta(result)
     assert m["status"] == "error"
-    # The JSON-serialized error list contains "missing required field" which IS in the config rule.
-    # This is correct classification (the validation error IS a config-class problem).
-    # The key requirement is that we're classifying from the error field value, not repr noise.
+    # JSON - 串行化错误列表包含"缺少需要的字段",这是配置规则中的 IS.
+    # 这是正确的分类(验证错误 IS 是一个配置类问题).
+    # 关键要求是，我们是从错误字段值中进行分类，而不是再生噪声。
     assert m["error_type"] == "config"
 
 
 def test_no_results_success_response_is_partial_success():
-    # Tools that return status="success" with "no results found" content must be treated as
-    # partial_success so ToolProgressMiddleware can detect stagnation.
+    # 返回状态="成功"且"未发现结果"内容的工具必须作为 partial_success
+    # 处理，所以 ToolProgressMiddleware 可以检测停滞。
     for phrase in ("no results found", "No Content Found here", "no images found for query"):
         msg = _make_msg(phrase, status="success")
         result = normalize_tool_message(msg)
@@ -290,7 +290,7 @@ def test_no_results_success_response_is_partial_success():
 
 
 # ---------------------------------------------------------------------------
-# Partial success detection
+# 部分成功检测
 
 
 def test_partial_markers_detected():
@@ -303,8 +303,8 @@ def test_partial_markers_detected():
 
 
 def test_short_terse_success_is_not_partial():
-    # "Ok." is a valid, complete success response from mutation tools like write_file/str_replace.
-    # partial_success is now gated only on _PARTIAL_MARKERS, not content length.
+    # "Ok"是 write_file / str_replace 等突变工具的有效而完全的成功响应。
+    # partial_success 现在只被封入_PARTIAL_MARKERS上，而不是内容长度。
     msg = _make_msg("Ok.", status="success")
     result = normalize_tool_message(msg)
     m = _meta(result)
@@ -313,16 +313,16 @@ def test_short_terse_success_is_not_partial():
 
 
 def test_empty_content_is_not_partial():
-    # Empty content has no partial markers, so it falls through to success.
+    # 空内容没有部分标记，因此它会成功。
     msg = _make_msg("", status="success")
     result = normalize_tool_message(msg)
     m = _meta(result)
-    # Empty content falls through to success (no partial markers)
+    # 空内容成功( 没有部分标记)
     assert m["status"] == "success"
 
 
 # ---------------------------------------------------------------------------
-# Success path
+# 成功路径
 
 
 def test_substantial_content_is_success():
@@ -337,7 +337,7 @@ def test_substantial_content_is_success():
 
 
 # ---------------------------------------------------------------------------
-# ToolResultMeta dataclass round-trip
+# ToolResultMeta 数据级往返
 
 
 def test_tool_result_meta_from_dict():
@@ -355,8 +355,8 @@ def test_tool_result_meta_from_dict():
 
 
 def test_stamp_exception_meta_classifies_from_exc_info_not_content():
-    # Content says "no results" but exc_info says "connection refused" —
-    # stamp_exception_meta must use exc_info, producing transient, not no_results.
+    # 内容说"没有结果",但 exc_info 说"连接被拒绝"—— stamp_exception_meta
+    # 必须使用 exc_info,产生瞬态，而不是 no_results.
     msg = _make_msg("Error: no results found", status="error")
     result = stamp_exception_meta(msg, "ConnectionError: connection refused")
     m = _meta(result)
@@ -381,7 +381,7 @@ def test_stamp_exception_meta_preserves_other_additional_kwargs():
 
 
 # ---------------------------------------------------------------------------
-# normalize_tool_result handles Command wrappers
+# normalize_tool_result 处理命令包装
 
 
 def test_normalize_tool_result_passthrough_command():
@@ -398,7 +398,7 @@ def test_normalize_tool_result_stamps_tool_message():
 
 
 # ---------------------------------------------------------------------------
-# JSON-wrapped error detection
+# JSON - 被包装出错的检测
 
 
 def test_normalize_json_error_config_classified_as_error():
@@ -490,13 +490,13 @@ def test_normalize_json_boolean_true_error_classified_as_unknown():
     result = normalize_tool_message(msg)
     m = _meta(result)
     assert m["status"] == "error"
-    assert m["error_type"] == "unknown"  # str(True)="True" matches no keyword rule
+    assert m["error_type"] == "unknown"  # str ( True )=" True " 无关键词规则匹配
     assert m["recoverable_by_model"] is True
     assert m["recommended_next_action"] == "try_alternative"
 
 
 # ---------------------------------------------------------------------------
-# M2 regression: semantic-zero error strings must NOT be treated as errors
+# M2 回归:语义-零出错字符串必须被作为出错处理 NOT.
 
 
 @pytest.mark.parametrize(
@@ -522,20 +522,20 @@ def test_normalize_json_semantic_zero_error_string_not_treated_as_error(error_va
 
 
 # ---------------------------------------------------------------------------
-# Numeric keyword word-boundary matching (_match_keyword)
+# 数字关键词字边界匹配 _match_keyword.
 
 
 @pytest.mark.parametrize(
     "content, expected_error_type",
     [
-        # Positive: numeric code at a word boundary → correct classification
+        # 正:字边界上的数字编码 → 正确的分类
         ("Error: HTTP 500 Internal Server Error", "internal"),
         ("Error: returned status 500", "internal"),
         ("Error: 401 Unauthorized", "auth"),
         ("Error: 404 Not Found", "not_found"),
-        # Negative: numeric code embedded inside a longer token → must resolve to "unknown".
-        # Use exact "unknown" assertions so any future rule additions that accidentally
-        # absorb these strings are caught (a broad exclusion list would miss new matches).
+        # 负:嵌入于更长的符文中的数值代码 → 必须决心去"未知".
+        # 使用准确的"未知"断言，这样任何意外吸收这些字符串的未来
+        # 规则添加都会被捕获(一个广义的排除列表会错过新的匹配).
         ("Error: took 500ms to respond", "unknown"),
         ("Error: query returned 4010 rows", "unknown"),
         ("Error: batch 401A failed", "unknown"),
@@ -557,7 +557,7 @@ def test_numeric_keyword_word_boundary(content: str, expected_error_type: str):
 
 
 # ---------------------------------------------------------------------------
-# Structured subagent_status failures (delegated task Command results)
+# 结构化故障 subagent_status 起) (委托任务命令结果)
 #
 
 

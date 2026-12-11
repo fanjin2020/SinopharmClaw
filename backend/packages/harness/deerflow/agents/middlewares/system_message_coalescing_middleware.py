@@ -80,29 +80,29 @@ def _coalesce_request(request: ModelRequest) -> ModelRequest | None:
     if not in_msg_systems:
         return None
 
-    # Merge system_message (if any) + all in-messages SystemMessages.
+    # 合并 system_message (如果有)+所有内涵 SystemMessages.
     parts: list[SystemMessage] = []
     if request.system_message is not None:
         parts.append(request.system_message)
     parts.extend(in_msg_systems)
 
-    # Deduplicate dynamic_context_reminder SystemMessages: only keep the last
-    # one (most recent date), drop earlier reminders. On midnight crossings
-    # the merged content would otherwise contain two adjacent contradictory
-    # <current_date> blocks with no temporal anchor — the intervening turns
-    # that originally separated them are gone after coalescing. The model
-    # should see only the latest date, not a stale one it must guess to
+    # 重复 dynamic_context_reminder
+    # SystemMessages:只保留上一个(最近的
+    # 日期),删除先前的提醒。午夜过境时，合并的内容将包含
+    # 两个相邻的相矛盾的 < current_date >
+    # 块，没有时间锚-原先分离它们的中间转弯在接合后消失。
+    # 只能看最新日期而不是它必须猜到的呆板日期
     # ignore.
     reminder_indices = [i for i, p in enumerate(parts) if is_dynamic_context_reminder(p)]
     if len(reminder_indices) > 1:
         keep_last = reminder_indices[-1]
         parts = [p for i, p in enumerate(parts) if i not in reminder_indices[:-1] or i == keep_last]
 
-    # Preserve the id of the first SystemMessage (typically the static
-    # system_prompt) so downstream consumers that key off the leading system
-    # message id are unaffected. Merge additional_kwargs from all parts so
-    # markers like hide_from_ui / dynamic_context_reminder from reminders are
-    # retained on the coalesced block.
+    # 保留第一个 SystemMessage 的id(典型的为静态
+    # system_prompt ),因此下游消费者在主系统消息id上按键时不
+    # 会受到影响。 合并 additional_kwargs 来自所有部
+    # 分的counters hide_from_ui /
+    # dynamic_context_reminder 等标记，从提醒中保留到接合块上。
     first = parts[0]
     merged_kwargs: dict = {}
     for p in parts:
@@ -129,8 +129,8 @@ class SystemMessageCoalescingMiddleware(AgentMiddleware[AgentState]):
     """
 
     def release_policy_parameters(self) -> dict[str, object]:
-        # No constructor parameters: the merge strategy and reminder-dedup rule
-        # below are the middleware's entire behaviour, so they are the policy.
+        # 没有构造参数:下面的合并策略和提醒-dedup
+        # 规则是中件的全部行为，所以它们就是政策。
         return {
             "strategy": "merge_leading_system_message",
             "dynamic_context_reminder_dedup": "keep_last",

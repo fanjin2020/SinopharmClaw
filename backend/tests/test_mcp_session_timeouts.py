@@ -86,9 +86,9 @@ async def test_discovery_timeout_skips_hung_server_without_blocking_healthy_serv
 
         async def get_tools(self, *, server_name=None):
             if server_name == "slow_server":
-                await asyncio.sleep(60)  # hung discovery
-            # The real adapter returns server-prefixed tool names when
-            # tool_name_prefix=True.
+                await asyncio.sleep(60)  # 挂起的发现真正的适配器返回服务器前
+            # 缀的工具名， 当 tool_name_prefix
+            # = True 时。
             return [_tool("fast_server_fast_search")]
 
     with (
@@ -100,8 +100,8 @@ async def test_discovery_timeout_skips_hung_server_without_blocking_healthy_serv
         patch("langchain_mcp_adapters.tools.load_mcp_tools", new_callable=AsyncMock),
         patch("deerflow.mcp.tools._make_session_pool_tool", side_effect=lambda tool, *_args, **_kwargs: tool),
     ):
-        # Without the discovery timeout the slow server would hang the call past
-        # the 5s bound and this test would fail with TimeoutError.
+        # 如果没有发现超时， 慢服务器会挂起5s绑定的电话，
+        # 这次测试会以 TimeoutError 失败。
         tools = await asyncio.wait_for(get_mcp_tools(), timeout=5)
 
     assert [tool.name for tool in tools] == ["fast_server_fast_search"]
@@ -139,8 +139,8 @@ async def test_session_init_timeout_raises_when_session_creation_hangs(tmp_path,
         start = loop.time()
         with pytest.raises(TimeoutError):
             await wrapped.coroutine(query="repositories")
-        # Bounds the regression: the timeout must fire promptly, not wait on the
-        # hung session.
+        # 突破了回归:超时必须迅速
+        # 开火，而不是等待悬断会话。
         assert loop.time() - start < 1.0
 
     timeout_warnings = [record for record in caplog.records if record.levelno == logging.WARNING and "timed out" in record.getMessage()]
@@ -199,8 +199,8 @@ async def test_discovery_timeout_from_sdk_with_opt_out_is_reported_without_loggi
         tools = await get_mcp_tools()
 
     assert tools == []
-    # getMessage() on every captured record must not raise: pre-fix, the only
-    # record for this server was the broken "timed out (%.1fs)" % None format.
+    # getMessage ()在所捕获的每个记录上，都不得加高:前缀，这个
+    # 服务器的唯一记录是被破损的"超时 (%.1fs)"% None 格式。
     assert any("tool discovery failed" in record.getMessage() for record in caplog.records)
     assert not any("timed out" in record.getMessage() for record in caplog.records)
 
@@ -212,7 +212,7 @@ def test_gateway_response_model_session_init_timeout_default_matches_runtime_con
     from app.gateway.routers.mcp import McpServerConfigResponse
 
     assert McpServerConfigResponse.model_validate({}).session_init_timeout == DEFAULT_MCP_SESSION_INIT_TIMEOUT
-    # An explicit null stays an explicit opt-out (no timeout).
+    # 明确 null 仍为明确选择退出(不超时).
     assert McpServerConfigResponse.model_validate({"session_init_timeout": None}).session_init_timeout is None
 
 

@@ -103,8 +103,8 @@ export function handOffSkillDownload(blob: Blob, name: string): void {
     link.click();
   } finally {
     link.remove();
-    // Allow the browser to consume the URL before releasing it, even if the
-    // dialog unmounts as soon as download is handed off.
+    // 允许浏览器在发布前先先消耗 URL,
+    // 即使对话框在下载后被移交后立即解载。
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 }

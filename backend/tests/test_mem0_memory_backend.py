@@ -11,7 +11,7 @@ import pytest
 from deerflow.agents.memory.backends.mem0.client import Mem0APIError, Mem0AuthError, Mem0Client
 from deerflow.agents.memory.backends.mem0.config import Mem0Config
 
-#: What each numeric knob holds when the operator does not set it.
+#: 操作员未设置时， 每个数字键所持有的值。
 _NUMERIC_DEFAULTS: dict[str, float] = {
     "top_k": 8,
     "score_threshold": 0.1,
@@ -49,7 +49,7 @@ class TestMem0Config:
             }
         )
         assert cfg.api_key_env == "MY_MEM0_KEY"
-        assert cfg.base_url == "http://mem0.local:8888"  # trailing slash stripped
+        assert cfg.base_url == "http://mem0.local:8888"  # 被剥去后
         assert cfg.allow_insecure_http is True
         assert cfg.top_k == 5
         assert cfg.score_threshold == 0.3
@@ -62,8 +62,8 @@ class TestMem0Config:
     def test_unknown_keys_rejected_except_host_injected(self) -> None:
         with pytest.raises(ValueError, match="unknown"):
             Mem0Config.from_backend_config({"typo_knob": 1})
-        # Host-injected keys must be tolerated (factory injects storage_path
-        # into every backend's backend_config).
+        # 被主机注入的密钥必须被容忍(由出厂注入 storage_path
+        # 到每个后端的 backend_config.
         cfg = Mem0Config.from_backend_config({"storage_path": "/tmp/x", "should_keep_hidden_message": None})
         assert cfg.base_url == "https://api.mem0.ai"
 
@@ -150,7 +150,7 @@ class TestMem0Client:
         def handler(request: httpx.Request) -> httpx.Response:
             seen["path"] = request.url.path
             seen["auth"] = request.headers["authorization"]
-            seen["body"] = httpx.QueryParams  # placeholder, replaced below
+            seen["body"] = httpx.QueryParams  # 占位符，在下方替换
             import json
 
             seen["body"] = json.loads(request.content)
@@ -445,7 +445,7 @@ class TestMem0ManagerAdd:
     def test_add_write_error_log_and_drop(self, caplog: pytest.LogCaptureFixture) -> None:
         mgr, fake = _manager()
         fake.error = Mem0APIError("server down")
-        mgr.add("thread-1", [HumanMessage(content="hi")], user_id="u1")  # must not raise
+        mgr.add("thread-1", [HumanMessage(content="hi")], user_id="u1")  # 不得举起
         assert any("mem0" in r.message for r in caplog.records)
 
     def test_add_write_error_raise_policy(self) -> None:
@@ -493,8 +493,8 @@ class TestMem0ManagerGetContext:
         mgr, fake = _manager()
         fake.list_results = [
             {"id": "m1", "memory": "likes cricket"},
-            {"id": "m1", "memory": "likes cricket"},  # dup by id
-            {"id": "m2", "memory": ""},  # empty dropped
+            {"id": "m1", "memory": "likes cricket"},  # 由 id 编辑。
+            {"id": "m2", "memory": ""},  # 空投弃
             {"id": "m3", "memory": "lives in Austin"},
         ]
         ctx = mgr.get_context("u1", agent_name="lead_agent", thread_id="t-1")
@@ -532,8 +532,8 @@ class TestMem0ManagerGetContext:
         mid-line and leave a dangling partial entry in the prompt."""
         mgr, fake = _manager({"max_injection_chars": 20})
         fake.list_results = [
-            {"id": "m1", "memory": "a" * 10},  # "- aaaaaaaaaa" = 12 chars, fits
-            {"id": "m2", "memory": "b" * 10},  # + "\n" + 12 = 25 > 20, must be dropped whole
+            {"id": "m1", "memory": "a" * 10},  # "-aaaaaaaa"=12个字符，相配
+            {"id": "m2", "memory": "b" * 10},  # + “\n”+12 = 25 > 20,必须全部放弃
         ]
         ctx = mgr.get_context("u1")
         assert ctx == "- " + "a" * 10
@@ -543,8 +543,8 @@ class TestMem0ManagerGetContext:
         may still fit within the remaining budget."""
         mgr, fake = _manager({"max_injection_chars": 20})
         fake.list_results = [
-            {"id": "m1", "memory": "x" * 30},  # 32-char line, does not fit whole
-            {"id": "m2", "memory": "short"},  # "- short" = 7 chars, fits
+            {"id": "m1", "memory": "x" * 30},  # 32Char线，不全装
+            {"id": "m2", "memory": "short"},  # "-短"=7个字符，符合
         ]
         ctx = mgr.get_context("u1")
         assert ctx == "- short"
@@ -634,7 +634,7 @@ class TestMem0ManagerManage:
         doc = mgr.get_memory(user_id="u1")
         assert doc["facts"][0]["id"] == "m1"
         assert doc["facts"][0]["content"] == "likes cricket"
-        assert fake.list_calls[0].get("max_items") is None  # full listing
+        assert fake.list_calls[0].get("max_items") is None  # 全部列名
 
     def test_get_memory_no_identity_returns_empty_doc(self) -> None:
         mgr, _fake = _manager()

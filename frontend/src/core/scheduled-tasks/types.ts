@@ -6,7 +6,7 @@ export type ScheduledTaskStatus =
   | "failed"
   | "cancelled";
 
-/** Status of an occurrence that is waiting, starting or running right now. */
+/** 正在等待、开始或运行的事件发生状态。 */
 export type ScheduledTaskActiveRunStatus = "queued" | "launching" | "running";
 
 export type ScheduledTask = {
@@ -15,7 +15,7 @@ export type ScheduledTask = {
   context_mode: "fresh_thread_per_run" | "reuse_thread";
   assistant_id: string | null;
   title: string;
-  /** The user's task instructions exactly as stored; never contains the stop rule. */
+  /** 用户的任务指令与存储的完全相同。 从未包含停止规则。 */
   prompt: string;
   schedule_type: "once" | "cron" | "interval";
   schedule_spec: Record<string, unknown>;
@@ -30,19 +30,19 @@ export type ScheduledTask = {
   goal_objective?: string | null;
   max_runs?: number | null;
   end_at?: string | null;
-  /** The chat that created the task; null for tasks created on the page. */
+  /** 创建任务的对话。 null 用于页面上创建的任务。 */
   origin_thread_id?: string | null;
   standing_notes?: string[] | null;
-  /** The user's "stop when …" rule, stored in its own column. */
+  /** 用户的"停止当."规则，存储在自己的一栏。 */
   stop_condition?: string | null;
-  /** One additional owner-bound Feishu group; personal notifications are unchanged. */
+  /** 另有一自有的飞舒集团。个人通知不变。 */
   notification_group_connection_id?: string | null;
-  /** Launched scheduled runs counted against `max_runs` (trial runs excluded). */
+  /** 启动的预定运行数计为 `max_runs` (不包括审判运行数)。 */
   automatic_runs_used?: number;
   /**
-   * The task's waiting/starting/running occurrence. A recurring task keeps
-   * `status: "enabled"` while its occurrence runs, so "is something active?"
-   * must read this field too (see `isTaskBusy` / `hasActiveRun`).
+   * 任务是等待/ 启动/ 运行的发生。 重复的任务在持续发生时会保留
+   * `status: "enabled"`, 所以“ 活动的东西吗 ” 也必须读取此字
+   * 段( 见 `isTaskBusy` / `hasActiveRun` )。
    */
   active_run_status?: ScheduledTaskActiveRunStatus | null;
   created_at: string;
@@ -51,26 +51,26 @@ export type ScheduledTask = {
 
 type ActiveRunFields = Pick<ScheduledTask, "status" | "active_run_status">;
 
-/** A run is starting or running (not merely queued). */
+/** 跑步是开始或运行(不仅仅是排队). */
 export const isTaskBusy = (task: ActiveRunFields): boolean =>
   task.status === "running" ||
   task.active_run_status === "launching" ||
   task.active_run_status === "running";
 
-/** Any run is queued, starting or running. */
+/** 任何运行都会被排队，开始或运行。 */
 export const hasActiveRun = (task: ActiveRunFields): boolean =>
   task.status === "running" || task.active_run_status != null;
 
-// The verdict an occurrence finished with: from the goal evaluator, or from
-// the host when it stood the goal down (see `stand_down_reason`).
+// 判断结果最后是:目标评价员，或主机在目标被击倒时
+// (见 `stand_down_reason` ).
 export type ScheduledGoalVerdict = {
   satisfied?: boolean;
   blocker?: string;
   relied_on_assumption?: boolean;
   stand_down_reason?: string;
-  /** The evaluator's free-text reason; shown only behind "Details". */
+  /** 评估者的自由文本理由。仅显示在"细节"后。 */
   reason?: string;
-  /** Extra turns the agent took in this run to reach the goal. */
+  /** 额外转弯智能体在这次跑步中，达到目标。 */
   continuations?: number;
 };
 
@@ -98,10 +98,10 @@ export type ScheduledTaskRun = {
   started_at: string | null;
   finished_at: string | null;
   created_at: string;
-  /** Number of a launched scheduled run, counted like the safety cap; null for trials and never-launched rows. */
+  /** 发射的预定运行次数，计为安全盖。 null 用于试验和从未发射的行。 */
   run_number?: number | null;
   total_tokens?: number | null;
-  /** First line of the agent's final reply; a lead-in line ending in a colon carries the list after it. */
+  /** 智能体最后回覆的一行。以克号结尾的一行铅入行会随后附列表。 */
   summary?: string | null;
 };
 
@@ -119,18 +119,18 @@ export type ScheduledTaskTriggerResult = {
   id: string;
   triggered: boolean;
   outcome?: "launched" | "queued";
-  /** True when a run was already waiting, so no trial was added. */
+  /** True,当跑道已经等待，所以没有增加审判。 */
   existing?: boolean;
   thread_id?: string | null;
 };
 
-/** Optional body of a resume: new safety caps; `null` clears that cap. */
+/** 履历的可选正文:新的安全盖。 `null` 清除了该封。 */
 export type ScheduledTaskRenewal = {
   max_runs?: number | null;
   end_at?: string | null;
 };
 
-/** User-language parts of a scheduled launch, carried on the run's human message. */
+/** 预定发射的用户语言部分，在跑跑的人文信息上进行。 */
 export type ScheduledOrigin = {
   task_id: string;
   task_run_id: string;
@@ -138,7 +138,7 @@ export type ScheduledOrigin = {
   run_number: number | null;
   scheduled_for: string;
   timezone: string;
-  /** Absent on launches recorded before this field existed. */
+  /** 发射时间在本领域存在之前没有记录。 */
   schedule_type: ScheduledTask["schedule_type"] | null;
   task_title: string;
   instructions: string;

@@ -177,17 +177,17 @@ def test_upload_files_deduplicates_case_variants_across_requests(tmp_path):
     assert (thread_uploads_dir / first.json()["files"][0]["filename"]).read_bytes() == b"first"
     assert (thread_uploads_dir / second.json()["files"][0]["filename"]).read_bytes() == b"second"
     assert {path.name for path in thread_uploads_dir.iterdir()} == {"Report.txt", "report_1.txt"}
-    # On case-insensitive hosts the link retry can hide a missing disk seed.
-    # Observe the real claim inputs so this invariant is checked on every host.
+    # 在大小写不敏感主机上，链接重试可以隐藏缺失的磁盘种子。
+    # 观察真实的债权输入，这样每个主机都会检查这个不常态。
     assert claims == [("Report.txt", set()), ("report.txt", {"Report.txt"})]
 
 
 def test_upload_files_deduplicates_max_length_filenames_without_failing_the_batch(tmp_path):
-    # A 255-byte filename is the longest normalize_filename accepts. Before
-    # the byte-budget truncation in claim_unique_filename, deduplicating a
-    # duplicate at that length produced a 257-byte name that the write path
-    # rejected, failing the whole request with a 500 and rolling back files
-    # that had already been written.
+    # 255字节文件名是接受时间最长的
+    # normalize_filename. 在 claim_unique_filename
+    # 字节预算截取之前，以该长度去除
+    # 一个重复生成了257字节的名称，而写道拒绝了这个名称，
+    # 用500个并滚动回已写出的文件来使整个请求失败。
     thread_uploads_dir = tmp_path / "uploads"
     thread_uploads_dir.mkdir(parents=True)
 
@@ -460,7 +460,7 @@ def test_upload_files_removes_the_staged_part_when_the_platform_blocks_an_open_u
         try:
             real_copy_fd_to_path(fd, dest)
         finally:
-            # The descriptor is gone: the staged inode is removable again.
+            # 下标已去:已上相接的出道道再可回取。
             pinned.clear()
 
     def unlink(path, *args, **kwargs):
@@ -514,8 +514,8 @@ def test_upload_files_preserves_link_error_and_cleans_staging_after_closing_conv
         conversion_fds.discard(fd)
 
     def unlink(path, *args, **kwargs):
-        # Simulate Windows sharing violations on every platform, while keeping
-        # the real conversion descriptor and the production abort path.
+        # 模拟Windows在每个平台上的共享违规，
+        # 同时保留真实的转换描述符和生产中止路径。
         if simulate_sharing_violation and conversion_fds and str(path).endswith(uploads.UPLOAD_STAGING_SUFFIX):
             blocked_unlinks.append(str(path))
             raise PermissionError("conversion descriptor is still open")
@@ -537,7 +537,7 @@ def test_upload_files_preserves_link_error_and_cleans_staging_after_closing_conv
 
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == f"Failed to upload {filename}."
-    # The logged cause is the link failure, not a later cleanup error.
+    # 已登录的原因是链接失败，而不是后来的清理出错。
     assert "original link failure" in caplog.text
     assert not blocked_unlinks
     assert not conversion_fds
@@ -567,8 +567,8 @@ def test_upload_files_succeeds_when_published_staging_cleanup_fails(tmp_path, mo
 
     assert result.success
     assert (thread_uploads_dir / "notes.txt").read_bytes() == b"published bytes"
-    # The hidden staging name is left for the startup sweep, not reported as a
-    # failed upload after the destination has already been published.
+    # 隐藏的中继名称留给启动扫描，
+    # 目标发布后未报告为失败上传。
     staged_paths = list(thread_uploads_dir.glob(".upload-*.part"))
     assert len(staged_paths) == 1
     assert "Failed to remove staged upload file" in caplog.text
@@ -630,7 +630,7 @@ def test_upload_files_does_not_adjust_permissions_for_local_sandbox(tmp_path):
 
     assert result.success is True
     make_writable.assert_not_called()
-    # Readable adjustment is now always applied regardless of sandbox type
+    # 可读调整现在无论类型沙箱都一直适用
     make_readable.assert_called_once()
     called_path = make_readable.call_args[0][0]
     assert called_path.name == "notes.txt"
@@ -775,8 +775,8 @@ def test_upload_files_in_flight_upload_is_invisible_to_listings(tmp_path):
         upload_thread = threading.Thread(target=run_upload)
         upload_thread.start()
         assert write_started.wait(timeout=10)
-        # Mid-upload: the final name is absent and listings expose nothing —
-        # only the hidden staging part is on disk.
+        # 中上载:没有最终名称，列表没有暴露任
+        # 何内容——只有隐藏的中转部分在磁盘上。
         assert not (thread_uploads_dir / "notes.txt").exists()
         assert uploads.list_files_in_dir(thread_uploads_dir)["files"] == []
         staged = [p.name for p in thread_uploads_dir.iterdir()]
@@ -787,7 +787,7 @@ def test_upload_files_in_flight_upload_is_invisible_to_listings(tmp_path):
     assert not upload_thread.is_alive()
     assert results[0].success is True
     assert (thread_uploads_dir / "notes.txt").read_bytes() == b"hello"
-    # Commit consumed the staged part; nothing transient remains.
+    # 承诺消耗了舞台部分，没有暂时性。
     assert [p.name for p in thread_uploads_dir.iterdir()] == ["notes.txt"]
 
 
@@ -826,7 +826,7 @@ def test_startup_cleanup_reclaims_a_published_staging_alias_immediately(tmp_path
         patch.object(uploads, "get_uploads_dir", return_value=thread_uploads_dir),
         patch.object(uploads, "ensure_uploads_dir", return_value=thread_uploads_dir),
         patch.object(uploads, "get_sandbox_provider", return_value=provider),
-        # The crash: the staged name is never removed after the link publishes the bytes.
+        # 崩溃:在链接发布字节后，舞台名称永远不会被去掉。
         patch.object(uploads, "_remove_staged_file"),
     ):
         file = ChunkedUpload("notes.txt", [b"hello"])
@@ -836,9 +836,9 @@ def test_startup_cleanup_reclaims_a_published_staging_alias_immediately(tmp_path
     names = sorted(p.name for p in thread_uploads_dir.iterdir())
     assert names[-1] == "notes.txt" and len(names) == 2 and names[0].startswith(".upload-") and names[0].endswith(".part")
     if os.name != "nt":
-        # ``st_nlink`` is authoritative only where the OS decrements it; Windows
-        # keeps a published-then-unlinked upload at 2, so the multi-link rejection
-        # is asserted on POSIX and the sweep below covers the Windows path.
+        # ``st_nlink`` 只有在 OS 减速时才具有权威性;
+        # Windows将一个已发布-当时不链接的上传保存在2上，所以多链接
+        # 拒绝在 POSIX 上断言，下面的扫描覆盖了Windows路径。
         assert os.lstat(thread_uploads_dir / "notes.txt").st_nlink == 2
         with pytest.raises(ValueError, match="multiple links"):
             validate_upload_destination(thread_uploads_dir, "notes.txt")
@@ -888,7 +888,7 @@ def test_startup_cleanup_keeps_an_in_flight_upload_on_a_shared_volume(tmp_path):
         staged = [p.name for p in thread_uploads_dir.iterdir()]
         assert len(staged) == 1 and staged[0].startswith(".upload-") and staged[0].endswith(".part")
 
-        # Another replica starts up mid-upload and runs its staging sweep.
+        # 另一部复制作开始中速上架并进行中程扫瞄
         assert cleanup_stale_upload_staging_files(tmp_path) == 0
         assert [p.name for p in thread_uploads_dir.iterdir()] == staged
 
@@ -1111,7 +1111,7 @@ def test_make_file_sandbox_writable_skips_symlinks(tmp_path):
 def test_make_file_sandbox_readable_adds_read_bits_for_regular_files(tmp_path):
     file_path = tmp_path / "data.csv"
     file_path.write_bytes(b"csv-data")
-    # Simulate the 0o600 permissions set by open_upload_file_no_symlink
+    # 模拟 open_upload_file_no_symlink 设定的 0o600 权限
     file_path.chmod(0o600)
 
     uploads._make_file_sandbox_readable(file_path)
@@ -1140,8 +1140,8 @@ def test_upload_files_adjusts_read_permissions_for_mounted_non_local_sandbox(tmp
     thread_uploads_dir = tmp_path / "uploads"
     thread_uploads_dir.mkdir(parents=True)
 
-    # AIO sandbox with LocalContainerBackend: uses_thread_data_mounts=True
-    # but needs_upload_permission_adjustment=True (default)
+    # AIO 沙箱，有 LocalContainerBackend: uses_thread_data_mounts
+    # = True 但是 needs_upload_permission_adjustment = True (默认)
     provider = MagicMock()
     provider.uses_thread_data_mounts = True
     provider.needs_upload_permission_adjustment = True
@@ -1194,8 +1194,8 @@ def test_upload_files_rejects_reserved_names_before_starting_batch(tmp_path, fil
 @pytest.mark.parametrize("filename", [r"folder\.upload-notes.part", r"C:\users\.upload-notes.part"])
 @pytest.mark.parametrize("batch", ["single", "reserved_first", "reserved_last"])
 def test_upload_files_rejects_windows_reserved_names_with_posix_basename_rules(tmp_path, monkeypatch, filename, batch):
-    # Emulate Linux basename parsing only for the multipart filename; keep
-    # native filesystem paths for ingestion and the test fixtures.
+    # 模拟 Linux 基准名只为多部分文件名解析。
+    # 保留本地文件系统路径供摄取并测试测试夹具。
     monkeypatch.setattr(uploads, "Path", lambda value: PurePosixPath(value) if value == filename else Path(value))
     thread_uploads_dir = tmp_path / "uploads"
     thread_uploads_dir.mkdir()
@@ -1256,13 +1256,13 @@ def test_upload_files_rejects_dotdot_and_dot_filenames(tmp_path):
         patch.object(uploads, "ensure_uploads_dir", return_value=thread_uploads_dir),
         patch.object(uploads, "get_sandbox_provider", return_value=provider),
     ):
-        # These filenames must be rejected outright
+        # 必须彻底拒绝这些文件名
         for bad_name in ["..", "."]:
             file = UploadFile(filename=bad_name, file=BytesIO(b"data"))
             result = asyncio.run(call_unwrapped(uploads.upload_files, "thread-local", request=MagicMock(), files=[file], config=SimpleNamespace()))
-            # Nothing was stored, so the batch must not report success: the
-            # #7122 frontend gate keys on it, and a silent success let a chat
-            # send proceed without the attachment (#7160).
+            # 没有任何东西被存储，因此批次不得报告成功:
+            # 上面的#7122前端门键，默默的成功让聊
+            # 天发送在不附加附件#7160的情况下进行。
             assert result.success is False
             assert result.files == [], f"Expected no files for unsafe filename {bad_name!r}"
             assert result.skipped_files == [bad_name]
@@ -1274,7 +1274,7 @@ def test_upload_files_rejects_dotdot_and_dot_filenames(tmp_path):
         assert len(result.files) == 1
         assert result.files[0].filename == "passwd"
 
-    # Only the safely normalised file should exist
+    # 只有安全正常化的文件才应该存在
     assert [f.name for f in thread_uploads_dir.iterdir()] == ["passwd"]
 
 
@@ -1461,7 +1461,7 @@ def test_upload_files_converts_the_bytes_it_wrote_not_the_committed_name(tmp_pat
     provider.uses_thread_data_mounts = True
 
     async def racing_convert(file_path: Path, output_path: Path | None = None) -> Path:
-        # The sandbox wins the race: the committed name now points outside uploads.
+        # 沙箱胜出赛事:承诺名现在指外上传。
         landed = thread_uploads_dir / "report.pdf"
         if landed.exists() and not landed.is_symlink():
             landed.unlink()
@@ -1497,7 +1497,7 @@ def test_upload_files_conversion_source_survives_a_swap_before_it_is_read(tmp_pa
     real_mkdtemp = upload_ingestion.tempfile.mkdtemp
 
     def swap_then_mkdtemp(*args, **kwargs):
-        # Runs between the link-commit and the read of the staged bytes.
+        # 运行在链接承诺和读取已上演的字节之间。
         landed = thread_uploads_dir / "report.pdf"
         if landed.exists() and not landed.is_symlink():
             landed.unlink()
@@ -1601,8 +1601,8 @@ def test_upload_files_closes_conversion_descriptor_when_ingestion_is_cancelled(t
     real_dup, real_close = os.dup, os.close
 
     def slow_dup(fd: int) -> int:
-        # Allocate first, then stall: the descriptor exists while the caller
-        # is cancelled, which is exactly what must not be abandoned.
+        # 先分配，然后是停顿:在呼叫者被取消
+        # 时，描述符存在，这正是不能放弃的。
         new_fd = real_dup(fd)
         duplicated.append(new_fd)
         started.set()
@@ -1625,7 +1625,7 @@ def test_upload_files_closes_conversion_descriptor_when_ingestion_is_cancelled(t
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        # The worker cannot be interrupted; it finishes after the cancellation.
+        # 工人不能中断。取消后结束。
         release.set()
         for _ in range(100):
             if duplicated and duplicated[0] in closed:
@@ -1738,10 +1738,10 @@ def test_upload_files_closes_conversion_descriptor_when_cancelled_while_copy_is_
     async def queueing_run_file_io(func, *args, **kwargs):
         if func is not upload_ingestion._copy_fd_to_path:
             return await real_run_file_io(func, *args, **kwargs)
-        # The pool is busy: the job is queued, not running.
+        # 池子繁忙:工作被排队，而不是运行。
         state["queued"].set()
         await state["release"].wait()
-        # Only a job that was never cancelled reaches its worker.
+        # 只有一份从未被取消的工作才能到达工人手中。
         return func(*args, **kwargs)
 
     async def scenario() -> None:
@@ -1795,7 +1795,7 @@ def test_delete_uploaded_file_keeps_the_converted_markdown(tmp_path):
 
     assert result == {"success": True, "message": "Deleted report.pdf"}
     assert not (thread_uploads_dir / "report.pdf").exists()
-    # report.md belongs to report.docx; deleting report.pdf used to remove it.
+    # report.md 属于 report.docx;删除 report.pdf 用来去除。
     assert (thread_uploads_dir / "report.md").read_text(encoding="utf-8") == "converted from the docx"
     assert (thread_uploads_dir / "report_1.md").read_text(encoding="utf-8") == "converted from the pdf"
 
@@ -2004,9 +2004,9 @@ def test_upload_files_converted_markdown_does_not_overwrite_user_markdown(tmp_pa
 
     assert result.success is True
     assert [f.filename for f in result.files] == ["notes.md", "notes.docx"]
-    # User upload preserved
+    # 用户上传已保存
     assert (thread_uploads_dir / "notes.md").read_bytes() == b"USER_MARKDOWN"
-    # Converted companion got a unique name instead of overwriting
+    # 转换的同伴有一个独有的名称， 而不是覆盖
     assert result.files[1].markdown_file == "notes_1.md"
     assert (thread_uploads_dir / "notes_1.md").read_text(encoding="utf-8") == "FROM_DOCX"
     assert not (thread_uploads_dir / "notes.md").read_text(encoding="utf-8") == "FROM_DOCX"
@@ -2046,7 +2046,7 @@ def test_upload_files_two_convertibles_get_distinct_markdown_companions(tmp_path
     assert result.files[1].markdown_file == "a_1.md"
     assert (thread_uploads_dir / "a.md").read_text(encoding="utf-8") == "FROM_DOCX"
     assert (thread_uploads_dir / "a_1.md").read_text(encoding="utf-8") == "FROM_PDF"
-    # Each response entry points at content that belongs to that source
+    # 属于该来源的内容的每个响应切入点
     assert (thread_uploads_dir / result.files[0].markdown_file).read_text(encoding="utf-8") == "FROM_DOCX"
     assert (thread_uploads_dir / result.files[1].markdown_file).read_text(encoding="utf-8") == "FROM_PDF"
 

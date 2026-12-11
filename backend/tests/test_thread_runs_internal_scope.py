@@ -40,9 +40,9 @@ from deerflow.workspace_changes.types import WORKSPACE_CHANGES_EVENT_TYPE
 
 THREAD_ID = "thread-scope"
 BROWSER_USER_ID = UUID("00000000-0000-0000-0000-00000000000a")
-# A lossy trusted-owner value: make_safe_user_id normalizes it to
-# "feishu-owner-777-<digest>", which can never equal the raw value stamped on
-# the run row — the exact mismatch class reported in #5437.
+# 一个损失的可信赖的-所有者价值: make_safe_user_id 将
+# 其正常化为"feishu-worthers-777-"digest"",
+# 这永远不能等同于跑行所盖的原始价值——#5437所报道的准确的不匹配类。
 OWNER_RAW = "feishu:owner-777"
 RUN_BROWSER = "run-browser-row"
 RUN_OWNER = "run-owner-row"
@@ -135,8 +135,8 @@ def _browser_user() -> User:
 
 
 def _internal_user(owner_raw: str | None):
-    # Mirrors AuthMiddleware + get_internal_user: the synthetic internal user
-    # carries the safe-spelled owner id, or "default" without an owner header.
+    # 镜 AuthMiddleware + get_internal_user:
+    # 合成内部用户携带安全拼写出的所有者身份号，或"默认",而无所有者头。
     return get_internal_user(owner_user_id=owner_raw)
 
 
@@ -344,7 +344,7 @@ def test_browser_session_messages_keep_per_user_filter(mixed_owner_store: Memory
 
 
 # ---------------------------------------------------------------------------
-# owner isolation on threads without established metadata (#5448 review P1)
+# 未经确认元数据#5448审查 P1 的会话上所有者隔离
 # ---------------------------------------------------------------------------
 
 
@@ -355,7 +355,7 @@ def test_missing_thread_meta_keeps_owner_isolation_for_internal_callers() -> Non
     acting owner's internal caller, so the raw trusted owner stays the filter
     — the exact value ``start_run`` stamps on run rows (#5448 review P1).
     """
-    thread_store = MemoryThreadMetaStore(InMemoryStore())  # no metadata row at all
+    thread_store = MemoryThreadMetaStore(InMemoryStore())  # 零行元数据
     run_store = _RecordingRunStore()
     _seed_run(run_store, "run-other-user", user_id=str(BROWSER_USER_ID), status="success")
 
@@ -385,8 +385,8 @@ def test_missing_thread_meta_keeps_owner_isolation_for_internal_callers() -> Non
     assert page.status_code == 200
     assert page.json()["data"] == []
     assert single.status_code == 404
-    # The acting owner's own raw-stamped runs remain visible: seed one and
-    # confirm it comes back through the same endpoints.
+    # 代理主人公自生的活活活泼活活跑仍然可
+    # 见:种子一并证实它通过同个终点返回。
     owned_store = _RecordingRunStore()
     _seed_run(owned_store, "run-own-owner-stamp", user_id=OWNER_RAW, status="success")
     client = _make_app(
@@ -411,7 +411,7 @@ def test_null_owner_thread_meta_keeps_owner_isolation_for_internal_callers() -> 
         thread_store.create(
             THREAD_ID,
             assistant_id=None,
-            user_id=None,  # shared / pre-auth: meta row exists with NULL owner
+            user_id=None,  # 共享 / 预自动: 元行存在， 拥有者 NULL
         )
     )
     run_store = _RecordingRunStore()
@@ -470,7 +470,7 @@ def test_ownerless_internal_caller_default_filter_on_missing_meta() -> None:
     Pins the owner-less fallback branch of ``_run_scope_user_id``: a run
     stamped with another owner's raw id stays hidden on missing-meta threads.
     """
-    thread_store = MemoryThreadMetaStore(InMemoryStore())  # no meta row
+    thread_store = MemoryThreadMetaStore(InMemoryStore())  # 无元行
     run_store = _RecordingRunStore()
     _seed_run(run_store, "run-owner-777", user_id=OWNER_RAW, status="success")
 
@@ -496,7 +496,7 @@ def test_subresource_reads_stay_owner_isolated_without_meta() -> None:
     could otherwise read owner B's run content by id (#5448 review P1
     follow-up).
     """
-    thread_store = MemoryThreadMetaStore(InMemoryStore())  # no meta row
+    thread_store = MemoryThreadMetaStore(InMemoryStore())  # 无元行
     run_store = _RecordingRunStore()
     _seed_run(run_store, "run-owner-777", user_id=OWNER_RAW, status="success")
     event_store = MemoryRunEventStore()
@@ -615,12 +615,12 @@ def test_null_owner_thread_matching_owner_cancels_and_reads_manifest() -> None:
 
     assert manifest.status_code == 200
     assert manifest.json() == {"file_count": 2}
-    # A terminal run cannot be cancelled again: the acting owner reaches the
-    # real conflict path instead of a 404 anti-enumeration answer.
+    # 终端运行无法被再次取消:代理所有者到达了
+    # 真正的冲突路径，而不是404反编号的答案。
     assert cancel.status_code == 409
 
 
-# edit/regenerate helper fallback paths (#5482)
+# 编辑/再生帮助器回退路径#5482.
 # ---------------------------------------------------------------------------
 
 
@@ -648,22 +648,22 @@ def test_helper_fallback_paths_resolve_internal_caller_runs() -> None:
         owner_header=OWNER_RAW,
     )
 
-    # The owner-stamped interrupted run resolves through the raw owner stamp.
+    # 被打住的主人会通过原始的主人章来决定
     interrupted = asyncio.run(thread_runs._find_interrupted_target_run_id(THREAD_ID, {"additional_kwargs": {"run_id": RUN_OWNER}}, request))
     assert interrupted == RUN_OWNER
     assert store.get_user_ids[-1] == OWNER_RAW
 
-    # An interrupted run is not an editable source run, but the lookup itself
-    # must have reached it (409 for status, not for a missing record).
+    # 被中断的运行不是可编辑的源运行，但搜索本身必须
+    # 已经达到它(409用于状态，而不是缺失的记录).
     with pytest.raises(HTTPException) as exc:
         asyncio.run(thread_runs._require_successful_source_run(THREAD_ID, RUN_OWNER, request))
     assert exc.value.status_code == 409
     assert "successful" in exc.value.detail
     assert store.get_user_ids[-1] == OWNER_RAW
 
-    # Fallback scan without any event-store or kwargs anchors still scans the
-    # authorized thread through the acting owner's raw-stamp scope (and 409s
-    # on the miss).
+    # 回退没有任何事件存储或克华克锚地的
+    # 扫描仍然通过代理所有者的生平出行范围
+    # (和失事上409s)扫描授权会话。
     with pytest.raises(HTTPException) as exc2:
         asyncio.run(
             thread_runs._find_target_run_id(
@@ -690,11 +690,11 @@ def test_helper_fallback_paths_keep_per_user_filter_for_browser_sessions() -> No
         event_store=MemoryRunEventStore(),
     )
 
-    # The owner-stamped run is invisible under the browser user's filter.
+    # 由所有者标注的运行在浏览器用户过滤器下是看不见的。
     assert asyncio.run(thread_runs._find_interrupted_target_run_id(THREAD_ID, {"additional_kwargs": {"run_id": RUN_OWNER}}, request)) is None
     assert store.get_user_ids[-1] == str(BROWSER_USER_ID)
 
-    # Their own successful run still resolves, and a cross-user one 409s.
+    # 他们自己的成功运行仍然解决，一个交叉用户一409.
     record = asyncio.run(thread_runs._require_successful_source_run(THREAD_ID, RUN_BROWSER, request))
     assert record.run_id == RUN_BROWSER
     with pytest.raises(HTTPException) as exc:
@@ -705,7 +705,7 @@ def test_helper_fallback_paths_keep_per_user_filter_for_browser_sessions() -> No
 
 def test_token_usage_isolated_without_meta_for_internal_callers() -> None:
     """Token-usage aggregate honors the acting owner's raw stamp (#5484 r4)."""
-    thread_store = MemoryThreadMetaStore(InMemoryStore())  # no meta row
+    thread_store = MemoryThreadMetaStore(InMemoryStore())  # 无元行
     run_store = _RecordingRunStore()
     _seed_run(run_store, "run-owner-777", user_id=OWNER_RAW, status="success")
     _seed_run(run_store, "run-other-user", user_id=str(BROWSER_USER_ID), status="success")
@@ -735,7 +735,7 @@ def test_token_usage_isolated_without_meta_for_internal_callers() -> None:
 
 def test_token_usage_narrowed_for_browser_sessions_without_meta() -> None:
     """Browser sessions on shared threads see only their own spend too."""
-    thread_store = MemoryThreadMetaStore(InMemoryStore())  # no meta row
+    thread_store = MemoryThreadMetaStore(InMemoryStore())  # 无元行
     run_store = _RecordingRunStore()
     _seed_run(run_store, "run-owner-777", user_id=OWNER_RAW, status="success")
     _seed_run(run_store, "run-browser", user_id=str(BROWSER_USER_ID), status="success")
@@ -791,17 +791,17 @@ def test_token_usage_unfiltered_on_established_ownership_for_internal_callers() 
 
     assert response.status_code == 200
     body = response.json()
-    assert body["total_tokens"] == 166  # both stamps fold when ownership is established
+    assert body["total_tokens"] == 166  # 所有权成立时， 两种邮票都折叠
 
 
 # ---------------------------------------------------------------------------
-# SQL-backed run-event reads
+# SQL - 备份的运行事件读取
 # ---------------------------------------------------------------------------
 #
-# ``MemoryRunEventStore`` ignores ``user_id``, so the identity mismatch only
-# surfaces on the SQL store: ``start_run`` stamps run-event rows with the raw
-# trusted owner, while an ``AUTO`` read filters by the internal user's
-# ``make_safe_user_id``-normalized id and matches nothing.
+# ``MemoryRunEventStore`` 忽略了 ``user_id``,
+# 因此身份错配只出现在 SQL 商店上: ``start_run`` 与生
+# 信主一起运行的邮票行上。而 ``AUTO`` 则读取由内部用户的过滤器
+# ``make_safe_user_id`` -normalizedid并匹配无。
 
 
 @pytest.fixture()

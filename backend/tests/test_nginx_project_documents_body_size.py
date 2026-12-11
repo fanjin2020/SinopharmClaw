@@ -25,8 +25,8 @@ from app.gateway.routers.uploads import DEFAULT_MAX_FILE_SIZE
 PROJECT_DOCUMENTS_LOCATION = r"~ ^/api/projects/[^/]+/documents"
 UPLOADS_LOCATION = r"~ ^/api/threads/[^/]+/uploads"
 
-# The /api/ catch-all these routes used to land on grants blocking Gateway calls
-# this much; moving them to their own location must not take it away.
+# 电话 /api/ 封锁所有用于捐赠的路线网关如
+# 此多地要求。将他们迁到自己位置，绝不能把它带走。
 _MIN_READ_TIMEOUT_SECONDS = 600
 
 
@@ -72,7 +72,7 @@ def test_project_documents_route_keeps_the_catchall_read_timeout(path):
 def test_project_documents_location_matches_every_router_path_and_nothing_else(path):
     """The regex must cover the whole router (the upload is one of five routes) without swallowing the project routes above it."""
     content = read_config(path)
-    extract_location_block(content, PROJECT_DOCUMENTS_LOCATION)  # the selector under test is really in this file
+    extract_location_block(content, PROJECT_DOCUMENTS_LOCATION)  # 测试中选择者真的在此文件中
     pattern = _location_regex(PROJECT_DOCUMENTS_LOCATION)
 
     for request_path in _router_paths():

@@ -54,10 +54,10 @@ docker compose -f docker/docker-compose-dev.yaml up -d
 ### Verify the deployment
 
 ```bash
-# Check all services are healthy
+# 检查所有服务是否健康
 curl http://localhost:2026/api/models
 
-# Follow logs
+# 跟踪日志
 docker compose -f docker/docker-compose-dev.yaml logs -f
 ```
 

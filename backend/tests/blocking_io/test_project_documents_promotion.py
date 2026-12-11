@@ -133,14 +133,14 @@ async def test_ingestion_open_and_link_commit_dispatch_off_the_loop(tmp_path, mo
 
         calls.clear()
         info = await service.ingest_chunks(_chunks(), display_name="report.txt")
-        # Claimed unique against the seeded name and reserved atomically.
+        # 声称与种子名称相抗衡，在解剖学上保留了独有名称。
         assert info["filename"] == "report_1.txt"
         assert (uploads_dir / "report_1.txt").read_bytes() == b"fresh bytes"
         assert (uploads_dir / "report.txt").read_bytes() == b"existing"
         assert "_commit_upload_temp_no_overwrite" in calls
 
-        # The converted companion is also staged hidden and link-committed
-        # atomically through the offload.
+        # 转换后的伙伴也通过卸载
+        # 进行隐藏和连接式的解剖。
         async def fake_convert(file_path, output_path=None):
             output_path.write_text("md", encoding="utf-8")
             return output_path

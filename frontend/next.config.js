@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 
 /**
- * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially useful
- * for Docker builds.
+ * 运行 `build` 或减减 `dev` 与
+ * `SKIP_ENV_VALIDATION` 以跳过内存验证。这对 Docker 建楼。
  */
 import "./src/env.js";
 import { getAllowedDevOrigins } from "./src/dev-origins.js";
@@ -68,13 +68,13 @@ const config = {
         destination: `${gatewayURL}/api/skills/:path*`,
       });
 
-      // Catch-all for remaining gateway API routes (models, threads, memory,
-      // mcp, artifacts, uploads, suggestions, runs, etc.) that don't have
-      // their own NEXT_PUBLIC_* env var toggle.
+      // 接通所剩网关 API 路线(型号，会话),记忆,mcp,
+      // 产物，上传，建议，跑道等) 其没有自有
+      // NEXT_PUBLIC_ * env var toggle.
       //
-      // NOTE: this must come AFTER the /api/langgraph rewrite above so that
-      // LangGraph-compatible routes keep their public prefix while Gateway
-      // receives its native /api/* paths.
+      // NOTE: 一定要来 AFTER 编号 /api/langgraph
+      // 重写上面，这样 LangGraph- 兼容的路线保持
+      // 其公开前缀，同时网关接收其原生的 /api/* 路径。
       rewrites.push({
         source: "/api/:path*",
         destination: `${gatewayURL}/api/:path*`,

@@ -1,11 +1,11 @@
-# DeerFlow Production Environment
-# Usage: make up
+# DeerFlow 生产环境
+# 用法:补上。
 #
-# Requires Docker Compose >= 2.24. ../.env and ../frontend/.env are gitignored,
-# so a fresh checkout has neither; the env_file entries below use the long-form
+# 要求 Docker Compose + * 2.24. /.env 和。
+# /frontend/.env 均被指定，所以没有新的离职。下面的 env_file 项使用长式。
 # path/required syntax so Compose loads them when present instead of aborting
-# with "env file ... not found". Older clients reject this file with:
-#   services.<name>.env_file.0 must be a string
+# 带有“ env 文件... 找不到”。 老年客户端拒绝此文件时有:
+#   服务。 <name>. env_file.0必须是字符串
 #
 # Services:
 #   - nginx:       Reverse proxy (port 2026, configurable via PORT env var)
@@ -14,25 +14,25 @@
 #   - redis:       Redis Streams backend for cross-worker SSE stream bridge
 #   - provisioner: (optional) Sandbox provisioner for Kubernetes mode
 #
-# Key environment variables (set via environment/.env or scripts/deploy.sh):
-#   DEER_FLOW_PROJECT_ROOT           — project root for relative runtime paths
-#   DEER_FLOW_HOME                   — runtime data dir, default .deer-flow under $DEER_FLOW_PROJECT_ROOT (or cwd)
-#   DEER_FLOW_CONFIG_PATH            — path to config.yaml
-#   DEER_FLOW_EXTENSIONS_CONFIG_PATH — path to extensions_config.json
-#   DEER_FLOW_SKILLS_PATH            — skills dir, default $DEER_FLOW_PROJECT_ROOT/skills
-#   DEER_FLOW_DOCKER_SOCKET          — Docker socket path for aio/DooD mode, default /var/run/docker.sock (used only by the opt-in docker-compose.dood.yaml overlay)
-#   DEER_FLOW_REPO_ROOT              — repo root (used for skills host path in DooD)
-#   BETTER_AUTH_SECRET               — required for frontend auth/session security
-#   DEER_FLOW_INTERNAL_AUTH_TOKEN    — shared internal Gateway auth token for multi-worker IM channels
-#   DEER_FLOW_CREDENTIALS_KEY        — at-rest Fernet key for stored credentials (deploy.sh persists it as $DEER_FLOW_HOME/.credentials_key)
+# 关键环境变量(通过环境/.env或脚本/ deploy.sh 设置):
+#   DEER_FLOW_PROJECT_ROOT -相对的工程根运行时道) DEER_FLOW_HOME -运行
+#   时数据dir,默认.deer-flow under $DEER_FLOW_PROJECT_ROOT (或
+#   cwd) DEER_FLOW_CONFIG_PATH -路径 config.yaml
+#   DEER_FLOW_EXTENSIONS_CONFIG_PATH -路径 extensions_config.json
+#   DEER_FLOW_SKILLS_PATH -技能dir,默认 $DEER_FLOW_PROJECT_ROOT /技能
+#   DEER_FLOW_DOCKER_SOCKET — Docker aio/DooD 模式的套接字路径， 默认
+#   /var/run/docker.sock (仅供选入者使用) docker-compose.dood.yaml 重叠) DEER_FLOW_REPO_ROOT
+#   — 仓库 root( 用于在 DooD 中用于技能主机路径) BETTER_AUTH_SECRET ——前端作
+#   准/会议安全所需的 DEER_FLOW_INTERNAL_AUTH_TOKEN ——内部共享。 网关多工作者的认证符 IM 频道
+#   DEER_FLOW_CREDENTIALS_KEY ——存放在后发的费内特钥匙凭据 deploy.sh 将其维持为 $DEER_FLOW_HOME /. credentials_key.
 #
-# LangSmith tracing is disabled by default (LANGSMITH_TRACING=false).
-# Set LANGSMITH_TRACING=true and LANGSMITH_API_KEY in .env to enable it.
+# LangSmith 默认已禁用 LANGSMITH_TRACING = false.
+# set LANGSMITH_TRACING = true 和 LANGSMITH_API_KEY 在.env中启用。
 #
 # Access: http://localhost:${PORT:-2026}
 
 services:
-  # ── Redis Stream Bridge ────────────────────────────────────────────────────
+  # ── Redis 流桥接 ──
   redis:
     image: redis:7-alpine
     container_name: deer-flow-redis
@@ -48,31 +48,31 @@ services:
       - deer-flow
     restart: unless-stopped
 
-  # ── Reverse Proxy ──────────────────────────────────────────────────────────
+  # +++ 反转代理 +++
   nginx:
-    # Pinned tag, not `nginx:alpine`: from 1.31.3 the alpine builds ship musl
-    # 1.2.6, whose pwrite() issues pwritev2(RWF_NOAPPEND) — seccomp profiles
-    # on older Docker/EOL kernels reject that syscall and the master dies in a
-    # restart loop with `pwrite() "/run/nginx.pid" failed (1: Operation not
-    # permitted)` (#7615, nginx/docker-nginx#1059). 1.31.2 is the last musl
-    # 1.2.5 (pwrite64) alpine build.
+    # 平板标签，而不是 `nginx:alpine`:从1.31.3起高山建造了"船"(musl
+    # 1.2.6, () 由它发行"活字"(writv2( RWF_NOAPPEND ))——分解剖出老多克
+    # 克/ EOL 内核拒绝"活字调",主人死在了与
+    # `pwrite() "/run/nginx.pid" failed (1: Operation not permitted)` (#7615,
+    # nginx/docker-nginx #1059)的重启回路中。 1.31.2是最后一个"活字调".
+    # 1.2.5 (平面64)高山建筑。
     image: nginx:1.31.2-alpine
     container_name: deer-flow-nginx
-    # Loopback-only by default: DeerFlow's agent can execute commands, so the
-    # documented default deployment is a local trusted environment. A bare
-    # "${PORT}:2026" would bind 0.0.0.0 instead, which does not match that.
-    # Set BIND_HOST=0.0.0.0 only behind your own TLS/auth front door, and
-    # complete first-run setup before the host becomes reachable.
+    # 默认情况下，仅循环运行: DeerFlow 's智能体可以执行命
+    # 令，所以所记录的默认部署是一个本地信任的环境。 shreat "
+    # ${PORT}:2026)"将绑定0.0.0.0,这与此不符。
+    # 设定 BIND_HOST =0.0.0.0 只后自有
+    # TLS /Auth前门，在主机到达前完成首跑设置。
     ports:
       - "${BIND_HOST:-127.0.0.1}:${PORT:-2026}:2026"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf.template:ro
-    # Same launcher as the dev compose file and the Helm chart: nginx.conf
-    # listens on [::]:2026 as well, and on a host with IPv6 disabled that
-    # listen makes nginx exit at startup (socket() ... 97: Address family not
-    # supported by protocol), so the container restart-loops and `make up`
-    # never becomes healthy. Strip the IPv6 listen when the kernel has no
-    # IPv6, and exec nginx so it is PID 1 for signal handling.
+    # 和德夫一样的发射装置 Compose 文档和 Helm 图表 :
+    # nginx.conf 监听 [::::: 2026 以及一个有 IPv6
+    # 功能的已禁用主机， 可以在启动时让 nginx 退出( socket
+    # (). 97:地址家族不支持协议), 因此容器重启- loops
+    # 和 `make up` 永远健康。当内核不存在时， IPv6 将听取
+    # IPv6, 执行 nginx 所以它是 PID 1 用于信号处理。
     command:
       - sh
       - -c
@@ -90,7 +90,7 @@ services:
       - deer-flow
     restart: unless-stopped
 
-  # ── Frontend: Next.js Production ───────────────────────────────────────────
+  # 前端: Next.js 生产(X)
   frontend:
     build:
       context: ../
@@ -110,7 +110,7 @@ services:
       - deer-flow
     restart: unless-stopped
 
-  # ── Gateway API ────────────────────────────────────────────────────────────
+  # ── 网关 API ────────────────────────────────────────────────────────────
   gateway:
     build:
       context: ../
@@ -123,52 +123,52 @@ services:
         NPM_REGISTRY: ${NPM_REGISTRY:-}
         LARK_CLI_NPM_VERSION: ${LARK_CLI_NPM_VERSION:-1.0.65}
     container_name: deer-flow-gateway
-    # Gateway hosts the agent runtime (RunManager + StreamBridge) in process.
-    # Default to a single worker: GATEWAY_WORKERS > 1 is supported only with
-    # Postgres (database.backend: postgres, run_events.backend: db,
+    # 网关主持进行中的智能体运行时 RunManager + StreamBridge.
+    # 默认为单工: GATEWAY_WORKERS > 1仅支持Postgres
+    # database.backend: postgres run_events.后端: db,
     # run_ownership.heartbeat_enabled: true) and the Redis stream bridge wired
-    # below -- the Gateway refuses to start otherwise. IM channels, the WeChat
-    # QR login and browser tools stay worker-local, so keep one worker while
-    # they are enabled. --timeout-graceful-shutdown bounds how long open SSE
-    # connections may delay lifespan shutdown after SIGTERM; stop_grace_period
-    # below must cover that bound plus the lifespan's worst case: seven hooks
-    # bounded at 5s each (trash sweep, notification worker, channel service,
-    # scheduled task service, subagent batch service, browser sessions,
-    # MCP session pool), the 1s retrieval-warm wait, the 5s
-    # run drain and the 30s memory flush (memory.shutdown_flush_timeout_seconds)
-    # -- about 71s -- plus slack. backend/tests/_gateway_shutdown_budget.py
-    # pins the arithmetic.
+    # 下 -- -- 年网关拒绝以其他方式开始。 IM 频道， WeChat
+    # QR 登录和浏览器工具保持工人本地化，所以在启用时保留一名工人。
+    # --timeout-graceful-shutdown 限制开放时间
+    # SSE 连接可能会在关闭后延迟寿命 SIGTERM;
+    # stop_grace_period 下面必须包括这个界限加上生命最坏的情况:七个钩子
+    # 限为每组5s(垃圾清理、通知工作人员、频道服务、预定任务服务、子智能
+    # 体批次服务、浏览器会话、 MCP 会话池)、1s检索-暖等、5s运行排
+    # 出和30s记忆冲出( memory.shutdown_flush_timeout_seconds
+    # ) -- -- 约71s -- -- 加
+    # 上后端/测试/_gateway_shutdown_budget.py
+    # 针入算术。
     command: sh -c "cd backend && PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --workers ${GATEWAY_WORKERS:-1} --timeout-graceful-shutdown 10"
-    # Docker's 10s default SIGKILLed the 30s memory queue flush
-    # (memory.shutdown_flush_timeout_seconds) on every restart.
+    # Docker ' 10s默认的SIGKILL在每次重启时都排出30s记忆队列冲
+    # memory.shutdown_flush_timeout_seconds.
     stop_grace_period: 90s
-    # `exec` in the command above lets the stop signal reach uvicorn: a `sh -c`
-    # that forks the server stays PID 1 with no SIGTERM handler, the kernel
-    # drops the signal, and the lifespan shutdown never runs; every stop then
-    # waits out stop_grace_period and ends in SIGKILL (#6835). `init` runs
-    # Docker's tini as PID 1: it forwards the signal to uv, which forwards it
-    # to uvicorn, and it reaps orphaned grandchildren, which `sh` used to do
-    # as a side effect of waiting.
+    # `exec` 命令中允许停止信号到达乌维克: a `sh -c` 服
+    # 务器留下的叉子 PID 1个，无 SIGTERM 处理器，内核会丢掉
+    # 信号，寿命永远不会运行。每站后再等出 stop_grace_period
+    # 结尾于 SIGKILL (#6835). `init` 运行
+    # Docker锡为 PID 1: 它向 uV 转发信号， 由 uv 转发
+    # 以乌维克逊为主，它收割了孤儿孙子孙
+    # 女， `sh` 作为等待的副作用。
     init: true
     volumes:
       - ${DEER_FLOW_CONFIG_PATH}:/app/backend/config.yaml:ro
-      # Writable on purpose: the Gateway edits this file at runtime (MCP
-      # enable/disable, PUT/PATCH /api/mcp/config, skill updates). config.yaml
-      # above stays read-only because no API writes it.
+      # 故意写作: 网关编辑此文件时为运行时 MCP 启用/失效， PUT
+      # / PATCH /api/mcp/config, 技能更新)
+      # config.yaml 上面的只读留下， 因为没有 API 写作。
       - ${DEER_FLOW_EXTENSIONS_CONFIG_PATH}:/app/backend/extensions_config.json
       - ../skills:/app/skills:ro
       - ${DEER_FLOW_HOME}:/app/backend/.deer-flow
       # DooD: the host Docker socket is NOT mounted by default. It is added only
-      # for aio (pure-DooD) sandbox mode via the opt-in docker-compose.dood.yaml
-      # overlay (appended by scripts/deploy.sh). See backend/docs/CONFIGURATION.md
-      # Security Note section for details.
+      # 用于 aio(纯-多奥D)沙箱模式，通过选入 docker-compose.dood.yaml
+      # 的叠加(由脚本/ deploy.sh 所修正). )
+      # 详情请参见后端/docs/ CONFIGURATION.md 安全注释一节。
        
-      # CLI auth dirs (Claude Code / Codex) are NOT mounted by default: they
-      # expose the entire ~/.claude and ~/.codex (history, projects, global
-      # config, credentials) into the container. Mount them only when you use
-      # the Claude/Codex CLI login as a model provider or ACP agent, via the
-      # opt-in docker-compose.cli-auth.yaml overlay. Prefer an env token
-      # (CLAUDE_CODE_OAUTH_TOKEN, see .env.example / backend/docs/CONFIGURATION.md).
+      # CLI auth 二维( R)Claude 代码/代码x)是 NOT 默认挂载:
+      # 它们会暴露全部 ~/.claude 财务报告和已审计财务报表 ~/.codex
+      # (历史、项目、全球布局、 凭据进入容器。只有在使用克洛德/科德克斯时才
+      # 能挂载它们。 CLI 登录为模型提供方或者说 ACP 智能体，通过选入
+      # docker-compose.cli-auth.yaml 覆盖。 优先使用一个嵌入符
+      # CLAUDE_CODE_OAUTH_TOKEN,见。 env.example /后端/docs/ CONFIGURATION.md.
     working_dir: /app
     environment:
       - CI=true
@@ -180,22 +180,22 @@ services:
       - DEER_FLOW_CHANNELS_LANGGRAPH_URL=${DEER_FLOW_CHANNELS_LANGGRAPH_URL:-http://gateway:8001/api}
       - DEER_FLOW_CHANNELS_GATEWAY_URL=${DEER_FLOW_CHANNELS_GATEWAY_URL:-http://gateway:8001}
       - DEER_FLOW_INTERNAL_AUTH_TOKEN=${DEER_FLOW_INTERNAL_AUTH_TOKEN}
-      # At-rest key for stored credentials (scripts/deploy.sh resolves or generates it).
-      # Empty falls back to .credentials_key in the runtime home mounted above.
+      # 存储的重置键凭据(标语/ deploy.sh 解决或生成).
+      # 空倒倒倒地的归来。credentials_key 输入运行时上方装有
       - DEER_FLOW_CREDENTIALS_KEY=${DEER_FLOW_CREDENTIALS_KEY:-}
-      # DooD path/network translation
+      # DooD 路径/网络翻译
       - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_HOME}
       - DEER_FLOW_SANDBOX_HOST=host.docker.internal
-      # The login lockout counts failures per client IP, but every browser
-      # request reaches the Gateway from nginx. Trust nginx's X-Real-IP (it
-      # overwrites the header on every Gateway route) so one client's wrong
-      # passwords cannot lock everyone out. Hostname, re-resolved every 10s.
-      # `:-` on purpose: an empty value also means nginx, because every browser
-      # request arrives through it, so direct mode would only bring back the
-      # shared lockout. Set another list in .env to change whom to trust.
+      # 登录锁定每客户端 IP 计数失败，但每个浏览器请求都从 nginx
+      # 中被取出网关。 Trust nginx's X-Real-
+      # IP (它覆盖了每个网关路由上的标题) 所以一个客户端错
+      # 误的密码不能将每个人锁出。 Hostname, 每10s重解。
+      # `:-`,目的:空值也指nginx,因为每个浏
+      # 览器请求都会通过它到达，所以直接模式只会带回共
+      # 享的锁定.env中设置另一个列表来更改谁信任。
       - AUTH_TRUSTED_PROXIES=${AUTH_TRUSTED_PROXIES:-nginx}
-      # Proxy values (HTTP_PROXY/HTTPS_PROXY/ALL_PROXY) are inherited from the selected root dotenv file.
-      # Only NO_PROXY is declared here so internal service hostnames are always exempt from the proxy.
+      # 代理值 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY 从所选的根多腾v文件中继承。
+      # 这里只宣布 NO_PROXY,所以内部服务主机名总是可以免去代理。
       - NO_PROXY=${NO_PROXY:-}${NO_PROXY:+,}localhost,127.0.0.1,::1,gateway,frontend,nginx,provisioner,openviking,host.docker.internal
       - no_proxy=${no_proxy:-}${no_proxy:+,}localhost,127.0.0.1,::1,gateway,frontend,nginx,provisioner,openviking,host.docker.internal
     env_file:
@@ -208,9 +208,9 @@ services:
         condition: service_healthy
     healthcheck:
       # /health/ready runs its probes (database, checkpointer, Redis stream
-      # bridge, provisioner) concurrently within a 3s endpoint deadline; the
-      # client timeout must stay above that bound. The gateway is unhealthy
-      # while Redis is unreachable; the provisioner verdict is report-only.
+      # 桥， 供给者) 3s 的终点截止时间。 客户端
+      # 超时必须高于该约束。 网关是不健康的， 而
+      # Redis 是无法到达的。 供给者的判决是只报告。
       test: ["CMD", "python", "-c", "import urllib.request; response = urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=5); raise SystemExit(0 if response.status == 200 else 1)"]
       interval: 5s
       timeout: 5s
@@ -220,7 +220,7 @@ services:
       - deer-flow
     restart: unless-stopped
 
-  # ── Sandbox Provisioner (optional, Kubernetes mode) ────────────────────────
+  # \沙箱提供器(可选， Kubernetes 模式) \ (%)
   provisioner:
     build:
       context: ./provisioner
@@ -234,14 +234,14 @@ services:
     environment:
       - K8S_NAMESPACE=deer-flow
       - SANDBOX_IMAGE=enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
-      # Optional lark-cli init image (Pattern A). Empty ⇒ legacy runtime mount.
-      # Set to a published tag (e.g. deer-flow/lark-cli-init:v1.0.65) to provision
-      # the sandbox lark-cli runtime via an init container + emptyDir.
+      # 可选的 lark- cli init 图像( 帕特恩 A)。 空后遗症运行时挂载。
+      # 设定为已公布的标签( S)e.g. 提供下列设备: 沙箱云雀花(
+      # Clark- cli) Name 运行时通过一个内容器+ emptyDir.
       - LARK_CLI_INIT_IMAGE=${LARK_CLI_INIT_IMAGE:-}
-      # Optional lark-cli broker image (Pattern B, issue #4338). When set, the
-      # sandbox gets a shim + broker sidecar that holds the credentials, so the
-      # plaintext config/data are never mounted into the sandbox. Supersedes
-      # LARK_CLI_INIT_IMAGE when both are set. Empty ⇒ broker off.
+      # 可选的lark-cli经纪人图像(Pattern B, 第#4338
+      # 期). 设定时， 沙箱得到一个 shim + 经纪人侧车服务， 持有
+      # 凭据， 因此平话配置/数据从未被挂入沙箱。 当两者被设置时， 替换
+      # LARK_CLI_INIT_IMAGE。 空空的 & > 经纪人关闭。
       - LARK_CLI_BROKER_IMAGE=${LARK_CLI_BROKER_IMAGE:-}
       - THREADS_HOST_PATH=${DEER_FLOW_HOME}/threads
       - DEER_FLOW_HOST_BASE_DIR=${DEER_FLOW_HOME}

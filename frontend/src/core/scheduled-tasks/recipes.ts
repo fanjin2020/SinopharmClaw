@@ -9,12 +9,12 @@ export type Recipe = {
   schedule: ScheduleValue;
 };
 
-// Front-end-only starter recipes. Title, description and instructions live in
-// i18n (`scheduledTasks.recipes.<titleKey>`), so a recipe applied in Chinese
-// stores Chinese instructions. The schedule's timezone is left empty so the
-// ScheduleInput falls back to the browser-detected timezone when applied.
-// `{{repo}}` style placeholders are intentional — the user fills them in the
-// instructions after applying the recipe.
+// 首发式的首发式食谱，标题，描述和指令活用i18n
+// `scheduledTasks.recipes.<titleKey>` 来
+// 进行，因此在中国存储中执行的食谱，时刻表的时区被空出，所以
+// ScheduleInput 在被应用时会倒回被浏览器探测到的时区。
+// `{{repo}}` 风格占位符是故意
+// 的——用户在应用了配方后在说明中填入。
 export const RECIPES: Recipe[] = [
   {
     id: "trending",

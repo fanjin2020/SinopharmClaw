@@ -23,18 +23,18 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-# Mirrors deerflow.config.plugin_settings (host registration rule) byte for byte.
+# 镜像 deerflow.config.plugin_settings (主机注册规则)字节为字节。
 _NAMESPACE_PATTERN = r"[a-z][a-z0-9_.-]{0,95}"
-# Mirrors deerflow.extensions.registry's registered-backend-action rule.
+# 镜相 deerflow.extensions.registry 的注册后端-动作规则。
 _ACTION_PATTERN = r"[a-z][a-z0-9_-]{0,63}"
-# Mirrors the browser module's surface-id rule (frontend/src/core/extensions/registry.ts).
+# 镜像浏览器模块的表面-ID规则(前端/src/core/extensions/ registry.ts.
 _SURFACE_PATTERN = r"[a-z][a-z0-9-]{0,63}"
 
 MANAGEMENT_READ_PART = "permissions.read"
 MANAGEMENT_WRITE_PART = "permissions.write"
 
-#: The only accepted management parts. Read and write are different targets so
-#: the built-in provider can distinguish them (it ignores ``action``).
+#:唯一被接受的管理部分。 读取和写作是不同的目标，所以:
+#内置提供方可以区分它们(它忽略了 ``action``.
 ManagementPart = Literal["permissions.read", "permissions.write"]
 
 _NAMESPACE_RE = re.compile(_NAMESPACE_PATTERN)

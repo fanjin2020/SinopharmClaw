@@ -22,7 +22,7 @@ def _accept_integer_literal_string(value: object) -> object:
     return value
 
 
-# A strict ``int`` (no bool/float coercion) that still honors ``$VAR`` substitution.
+# 严格 ``int`` (无布卢克/浮力胁迫),仍能被尊为" ``$VAR`` "取而代之。
 StrictIntFromEnv = Annotated[int, BeforeValidator(_accept_integer_literal_string)]
 
 
@@ -37,11 +37,11 @@ class RequestAdmissionConfig(BaseModel):
 
 
 _EFFORT_TOKEN_PATTERN = r"^[A-Za-z0-9_.-]{1,32}$"
-# Dotted identifiers only: the factory writes the effort value at this path by
-# creating nested dicts, so it must never be able to address arbitrary keys.
+# 被点缀的标识符:工厂通过创建嵌入式的标识符来写出
+# 此路径的活性值，因此它一定永远不能处理任意的密钥。
 _EFFORT_PATH_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$"
-# Single-segment paths that would replace a whole dict-valued provider setting
-# with the effort string (``path: extra_body`` would clobber ``extra_body``).
+# 将取代整个已忽略的单块路径提供方以工作字符串设置( Q)
+# ``path: extra_body`` 就会出事 ``extra_body``).
 _EFFORT_PATH_RESERVED_ROOTS = frozenset({"extra_body", "thinking", "model_kwargs", "default_headers", "default_query"})
 
 
@@ -233,10 +233,10 @@ class ModelConfig(BaseModel):
         if "supports_reasoning_effort" in self.model_fields_set and self.supports_reasoning_effort != derived_effort:
             raise ValueError(f"supports_reasoning_effort={self.supports_reasoning_effort} contradicts the reasoning.effort contract; drop the legacy flag or fix the contract")
 
-        # Operator-supplied effort values — the profile itself and the thinking
-        # templates — are forwarded when the caller chooses nothing, so they
-        # must satisfy the contract too; otherwise an out-of-vocabulary value
-        # could still reach the provider despite the contract.
+        # 运营商提供的活页价值——剖面图本身和思
+        # 维模板——在呼叫者无所选择时被转发，因
+        # 此它们也必须满足合同要求。否则，尽管有
+        # 合同，一个离站价值仍然可以达到提供方。
         effort_path = contract.effort.path if contract.effort is not None else "reasoning_effort"
         sources: list[tuple[str, object]] = [
             ("profile-level", self.model_extra or {}),
@@ -247,8 +247,8 @@ class ModelConfig(BaseModel):
         for source, mapping in sources:
             if mapping is None:
                 continue
-            # The thinking shortcut becomes the nested ``thinking`` payload;
-            # the other sources are merged at the constructor-settings root.
+            # 思维的快捷方式变为被窝 ``thinking`` 请求数据;
+            # 其他来源在构建器-设置根处合并。
             generic_path = "thinking.reasoning_effort" if source == "thinking" else "reasoning_effort"
             generic_mapping = self.thinking if source == "thinking" else mapping
             if effort_path != generic_path and isinstance(generic_mapping, dict) and "reasoning_effort" in generic_mapping:
@@ -263,8 +263,8 @@ class ModelConfig(BaseModel):
             if value not in contract.effort.values:
                 raise ValueError(f"{source} {effort_path} {value!r} is not one of the contract's accepted values {contract.effort.values}")
 
-        # Deprecation-window projection: readers that still consult the booleans
-        # (wizard, older clients, the /api/models legacy fields) stay correct.
+        # 折旧-窗口预测:仍然查阅布尔语(wizard, older
+        # clients, /api/models 的读者仍然正确。
         self.supports_thinking = derived_thinking
         self.supports_reasoning_effort = derived_effort
         return self

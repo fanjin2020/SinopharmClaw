@@ -149,7 +149,7 @@ def web_search_tool(query: str, max_results: int | None = None, time_range: Sear
     """
     config = get_app_config().get_tool_config("web_search")
     config_extra = (config.model_extra or {}) if config is not None else {}
-    # Honor the caller-supplied max_results; fall back to config only when omitted.
+    # 荣誉呼叫者提供 max_results;只有在省略时才恢复到配置。
     if max_results is None:
         max_results = config_extra.get("max_results")
     max_results = _coerce_max_results(max_results)
@@ -182,8 +182,8 @@ def web_search_tool(query: str, max_results: int | None = None, time_range: Sear
         {
             "title": r.get("title", ""),
             "url": safe_public_result_url(r.get("url")),
-            # Page content when the result was read, the search snippet otherwise.
-            # Capped so a normal search stays inline rather than being written to disk.
+            # 读取结果时的页面内容， 搜索片段另作选择。
+            # 被盖住，正常的搜索会留在内部，而不是被写入磁盘中。
             "content": _clip(r.get("content") or r.get("description") or "", content_limit),
         }
         for r in results[:max_results]

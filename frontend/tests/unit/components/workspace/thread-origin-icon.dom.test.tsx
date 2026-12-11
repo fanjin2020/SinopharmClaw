@@ -17,7 +17,7 @@ afterEach(() => {
   document.cookie = "locale=; max-age=0; path=/";
 });
 
-/** `useI18n` adopts the locale cookie on mount, so set both. */
+/** `useI18n` 采用上架的地产饼干，所以两者都设置。 */
 function renderIn(locale: Locale, node: React.ReactNode) {
   document.cookie = `locale=${locale}; path=/`;
   return render(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);

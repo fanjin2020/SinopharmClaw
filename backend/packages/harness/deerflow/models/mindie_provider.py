@@ -64,7 +64,7 @@ def _fix_messages(messages: list) -> list:
     """
     fixed = []
     for msg in messages:
-        # Flatten content if it's a list of blocks
+        # 如果它是块列表， 内容会平整
         if isinstance(msg.content, list):
             parts = []
             for block in msg.content:
@@ -73,15 +73,15 @@ def _fix_messages(messages: list) -> list:
                 elif isinstance(block, dict) and block.get("type") == "text":
                     parts.append(block.get("text", ""))
                 elif isinstance(msg, ToolMessage) and isinstance(block, dict) and block.get("type") == "json" and "json" in block:
-                    # Structured tool results ride the same text channel; serialize
-                    # them or the model sees an empty <tool_response>. ToolMessage
-                    # only: InputSanitizationMiddleware scans just strings and text
-                    # blocks, so a json block smuggled into a genuine user message
-                    # would reach the model unescaped if it were rendered here.
-                    # Those keep the old drop behavior, as does a block with no
-                    # "json" key (rather than emitting a literal "null"). Circular
-                    # payloads raise ValueError, other non-serializable values
-                    # TypeError; degrade both to str().
+                    # 结构化工具结果会同通文字通道相通。序列化或模型看到一个空
+                    # < tool_response > ToolMessage
+                    # 仅: InputSanitizationMiddleware
+                    # 扫描只是字符串和文本块，所以被偷运到真实用户消
+                    # 息中的json块如果在这里被提供，将到达模型而未被逃脱。
+                    # 保持旧的滴入行为，如没有"json"键(而不是
+                    # 排放出一个字数" null )的块。循环有效载荷
+                    # 会上升 ValueError,其他不可序列值
+                    # TypeError;将两者都降解为str ().
                     try:
                         parts.append(json.dumps(block["json"], ensure_ascii=False))
                     except (TypeError, ValueError):
@@ -90,7 +90,7 @@ def _fix_messages(messages: list) -> list:
         else:
             text = msg.content or ""
 
-        # Convert AIMessage with tool_calls to raw XML text format
+        # 将 AIMessage 转换为 tool_calls 为原始 XML 文本格式
         if isinstance(msg, AIMessage) and getattr(msg, "tool_calls", []):
             xml_parts = []
             for tool in msg.tool_calls:
@@ -100,18 +100,18 @@ def _fix_messages(messages: list) -> list:
             fixed.append(AIMessage(content=full_text.strip() or " "))
             continue
 
-        # Wrap tool execution results in XML tags and convert to HumanMessage.
-        # Escape the tool output so a result containing a literal "</tool_response>"
-        # (e.g. from read_file on an untrusted file, bash output, or an MCP tool the
-        # ToolResultSanitizationMiddleware allowlist does not cover) cannot close the
-        # framing early and inject trailing text into the turn — matching the escaping
-        # already applied to tool-call names/args above.
+        # 包工具执行结果为 XML 标记并转换为 HumanMessage.
+        # 将工具输出从一个不可信文件上移出一个 " < /tool_response
+        # > e.g " 字面文字的结果，即从一个 read_file 字面文字上移出
+        # 一个(shash expution),或一个 MCP 字面文字不包含的
+        # ToolResultSanitizationMiddleware 字面文字工具，
+        # 无法及早关闭框并输入后缀文字，与上面已用于工具调用名称/参数的逃出相匹配。
         if isinstance(msg, ToolMessage):
             tool_result_text = f"<tool_response>\n{html.escape(text, quote=False)}\n</tool_response>"
             fixed.append(HumanMessage(content=tool_result_text))
             continue
 
-        # Fallback to prevent completely empty message content
+        # 回退，用于防止完全空信件内容
         if not text.strip():
             text = " "
 
@@ -145,9 +145,9 @@ def _parse_xml_tool_call_to_dict(content: str) -> tuple[str, list[dict]]:
             continue
         function_name = html.unescape(func_match.group(1).strip())
 
-        # Ignore nested tool blocks when extracting parameters for this call.
-        # Nested `<tool_call>` sections represent separate invocations and
-        # their `<parameter>` tags must not leak into the current call args.
+        # 提取此调用参数时忽略嵌入的工具块。
+        # Nested `<tool_call>` 部分代表了单独的引用，
+        # 它们的 `<parameter>` 标记不得漏入当前调用词格。
         param_source_parts: list[str] = []
         nested_cursor = 0
         for nested_start, nested_end, _ in _iter_tool_call_blocks(inner_content):
@@ -162,8 +162,8 @@ def _parse_xml_tool_call_to_dict(content: str) -> tuple[str, list[dict]]:
             key = html.unescape(param_match.group(1).strip())
             raw_value = html.unescape(param_match.group(2).strip())
 
-            # Attempt to deserialize string values into native Python types
-            # to satisfy downstream Pydantic validation.
+            # 试图将弦值去序列化为原生 Python
+            # 类型以满足下游 Pydantic 验证。
             parsed_value = raw_value
             if raw_value.startswith(("[", "{")) or raw_value in ("true", "false", "null") or _JSON_NUMBER_RE.fullmatch(raw_value):
                 try:
@@ -174,14 +174,14 @@ def _parse_xml_tool_call_to_dict(content: str) -> tuple[str, list[dict]]:
                         if _safe_literal(candidate):
                             parsed_value = candidate
                     except (ValueError, SyntaxError):
-                        # Raw strings retain the gateway's multiline compatibility.
-                        # Structured arguments must be parsed before this decode.
+                        # Raw 字符串保留网关的多行相容性。
+                        # 结构化参数必须在此解码前解析。
                         parsed_value = _decode_escaped_newlines_outside_fences(raw_value).strip()
                 except ValueError:
-                    # Preserve the entire argument when JSON numeric conversion
-                    # rejects overflow, underflow, or the integer digit limit.
-                    # Retrying containers with literal_eval would turn nested
-                    # underflowing numbers into zero and bypass this validation.
+                    # 保留整个参数当 JSON 数字转
+                    # 换拒绝溢出，下流，或整数位限制时。
+                    # 用 literal_eval 重试容器
+                    # 将使嵌入式下流数字变为零并绕过这种验证。
                     pass
             else:
                 parsed_value = _decode_escaped_newlines_outside_fences(raw_value).strip()
@@ -236,9 +236,9 @@ def _decode_escaped_newlines_outside_fences(content: str) -> str:
         start, delimiter = min(candidates)
         end = content.find(delimiter, start + len(delimiter))
         if end < 0:
-            # An unterminated Markdown fence extends to the end of the reply.
-            # Preserve it verbatim, including any complete pair that uses the
-            # other supported delimiter, to match the streaming decoder.
+            # 未终止的Markdown围栏延伸到答复的末尾。
+            # 保留它逐字，包括任何使用被支持的另一
+            # 条分隔符的完整对相，以匹配流解码器。
             parts.append(content[cursor:start].replace("\\n", "\n"))
             parts.append(content[start:])
             break
@@ -275,13 +275,13 @@ class _EscapedNewlineStreamDecoder:
             if self._fence_delimiter is not None:
                 fence = data.find(self._fence_delimiter)
                 if fence == -1:
-                    # The closing delimiter may be split across chunks: emit the
-                    # fenced code verbatim and keep a partial closer pending.
+                    # 关闭的分隔器可能被分割成块:逐字释放
+                    # 被栅栏所隔的代码，并保持部分的等待。
                     hold = len(data) - len(data.rstrip(self._fence_delimiter[0]))
                     out.append(data[: len(data) - hold])
                     self._pending = data[len(data) - hold :]
                     break
-                # Fenced code through its matching closer stays verbatim.
+                # 栅栏密码通过匹配保持逐字记录。
                 delimiter_length = len(self._fence_delimiter)
                 out.append(data[: fence + delimiter_length])
                 data = data[fence + delimiter_length :]
@@ -290,14 +290,14 @@ class _EscapedNewlineStreamDecoder:
 
             candidates = [(position, delimiter) for delimiter in ("```", "~~~") if (position := data.find(delimiter)) >= 0]
             if not candidates:
-                # Outside a fence the tail may still grow into a delimiter or an
-                # escape split across the boundary; hold it back, decode the rest.
+                # 在栅栏外，尾巴仍可长成分界线者或越出
+                # 边界者。将其后拉后，将其余部分解码出。
                 hold = len(data) - len(data.rstrip("`~\\"))
                 out.append(_decode_escaped_newlines_outside_fences(data[: len(data) - hold]))
                 self._pending = data[len(data) - hold :]
                 break
             fence, delimiter = min(candidates)
-            # Prose before the opening delimiter decodes; the fence itself does not.
+            # 打开分界器前的证明解码。栅栏本身不解码。
             out.append(_decode_escaped_newlines_outside_fences(data[:fence]))
             out.append(delimiter)
             data = data[fence + len(delimiter) :]
@@ -345,8 +345,8 @@ class MindIEChatModel(ChatOpenAI):
             msg = gen.message
 
             if isinstance(msg.content, str):
-                # Parse the original payload before display-only newline fixes:
-                # replacing escapes inside JSON can corrupt its syntax or values.
+                # 在仅显示的新行修正前分析原始请求数据:
+                # 替换内部的逃出 JSON 会腐蚀其语法或值。
                 clean_content, extracted_tools = _parse_xml_tool_call_to_dict(msg.content)
 
                 if extracted_tools:
@@ -355,7 +355,7 @@ class MindIEChatModel(ChatOpenAI):
                         msg.tool_calls = []
                     msg.tool_calls.extend(extracted_tools)
                 else:
-                    # Preserve unparseable XML and the existing prose/code behavior.
+                    # 保有不解 XML 和现存的道行/码行为。
                     msg.content = _decode_escaped_newlines_outside_fences(msg.content)
         return result
 
@@ -379,28 +379,28 @@ class MindIEChatModel(ChatOpenAI):
                 yield ChatGenerationChunk(message=AIMessageChunk(content=tail))
             return
 
-        # Tool-enabled MindIE requests cannot use native streaming, even when
-        # the model's default is streaming=True.
+        # 工具启用的MindIE请求不能使用本土流式
+        # 传输，即使模型的默认为流式传输= True.
         result = self._generate(messages, stop=stop, run_manager=run_manager, **{**kwargs, "stream": False})
         yield from self._simulate_stream(result)
 
     async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
-        # Route standard queries to native streaming for lower TTFB
+        # 下行的路由标准查询 TTFB
         if not kwargs.get("tools"):
             decoder = _EscapedNewlineStreamDecoder()
             async for chunk in super()._astream(_fix_messages(messages), stop=stop, run_manager=run_manager, **kwargs):
                 if isinstance(chunk.message.content, str):
                     chunk.message.content = decoder.push(chunk.message.content)
                 yield chunk
-            # A partial ```/`\n` at the very end must still reach the consumer.
+            # 消费者必须仍然得到部分 ```/` \n。
             tail = decoder.flush()
             if tail:
                 yield ChatGenerationChunk(message=AIMessageChunk(content=tail))
             return
 
-        # Fallback for tool-enabled requests:
-        # MindIE currently drops choices when stream=True and tools are present.
-        # We await the full generation and yield chunks to simulate streaming.
+        # 适用于工具化请求的回退:
+        # MindIE目前将选择在流= True 和工具出现时放弃。
+        # 我们等待着全代人，并产生出一整块的来模拟流出。
         result = await self._agenerate(messages, stop=stop, run_manager=run_manager, **{**kwargs, "stream": False})
         for chunk in self._simulate_stream(result):
             yield chunk
@@ -412,16 +412,16 @@ class MindIEChatModel(ChatOpenAI):
             msg = gen.message
             content = msg.content
             standard_tool_calls = getattr(msg, "tool_calls", [])
-            # Attach the full response's terminal usage to the *last* simulated
-            # chunk (OpenAI terminal-frame style) so add_usage() counts it once.
+            # 将全部响应的终端使用量附加在 *last * 模拟块
+            # OpenAI 终端-帧样式上，所以 add_usage 算出一次。
             usage_metadata = getattr(msg, "usage_metadata", None)
 
-            # Yield text in chunks to allow downstream UI/Markdown parsers to render smoothly
+            # 以块表示的 Yield 文本允许下游 UI / Markdown 剖析器平稳地渲染
             if isinstance(content, str) and content:
                 chunk_size = 15
                 for i in range(0, len(content), chunk_size):
                     chunk_text = content[i : i + chunk_size]
-                    # Without tool calls the last text chunk terminates the stream.
+                    # 没有工具调用，最后的文本块会终止流。
                     is_final_chunk = i + chunk_size >= len(content)
                     chunk_msg = AIMessageChunk(
                         content=chunk_text,
@@ -432,7 +432,7 @@ class MindIEChatModel(ChatOpenAI):
                     yield ChatGenerationChunk(message=chunk_msg, generation_info=gen.generation_info if i == 0 else None)
 
                 if standard_tool_calls:
-                    # Tool-call chunk terminates the stream: carry the usage here.
+                    # 工具调用块终止了流: 将用法带入此处。
                     yield ChatGenerationChunk(message=AIMessageChunk(content="", id=msg.id, tool_calls=standard_tool_calls, invalid_tool_calls=getattr(msg, "invalid_tool_calls", []), usage_metadata=usage_metadata))
             else:
                 chunk_msg = AIMessageChunk(content=content, id=msg.id, tool_calls=standard_tool_calls, invalid_tool_calls=getattr(msg, "invalid_tool_calls", []), usage_metadata=usage_metadata)

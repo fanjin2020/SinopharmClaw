@@ -332,14 +332,14 @@ def test_compatible_follows_semver_windows():
     major. Comparisons are numeric (1.10 > 1.9), not lexicographic."""
     from deerflow.extensions.loader import _compatible
 
-    # 0.x window: same major.minor, patch-level growth only.
+    # 0.x窗口:同 major.minor,只增加补丁级。
     assert _compatible("0.1", "0.1")
     assert _compatible("0.1", "0.1.1"), "patch growth stays compatible"
     assert not _compatible("0.1.1", "0.1"), "a newer patch declaration exceeds what the host provides"
     assert not _compatible("0.2", "0.1"), "0.x minors may break: a 0.1 host must refuse 0.2 extensions"
     assert not _compatible("0.1", "0.2"), "0.x minors promise nothing in the other direction either"
 
-    # 1.x+ window: same major, contracts only grow.
+    # 1.x+窗口:相同大项，合同只增长。
     assert _compatible("1.0", "1.0")
     assert _compatible("1.0", "1.1"), "a newer host still provides everything a 1.0 extension declared"
     assert _compatible("1.9", "1.10"), "minor comparison is numeric, not lexicographic"

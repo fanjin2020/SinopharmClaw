@@ -120,8 +120,8 @@ def _projection_lock(root: Path, *, timeout: float | None = None, check=None) ->
         if held is None:
             held = _held_projection_locks.paths = set()
         if key in held:
-            # Opening and flocking a second descriptor deadlocks even though
-            # the in-process RLock is reentrant. Nested readers share the fd.
+            # 打开和挤出第二个描述僵局，尽管在进程里RLock
+            # 是重新出现的。 Nested的读者分享fd。
             yield
             return
         with lock_path.open("a", encoding="utf-8") as lock_file:
@@ -157,10 +157,10 @@ def _projection_lock(root: Path, *, timeout: float | None = None, check=None) ->
 
 
 def _copy_into_view(source: str, target: str, *, follow_symlinks: bool = True) -> str:
-    # Always copy. Hardlinks share the source inode, so a LocalSandbox bash
-    # write through the projected view would mutate the canonical skill file.
-    # Isolation must live in the projection itself; PathMapping.read_only is
-    # only enforced by write_file / update_file, not execute_command.
+    # 总是复制。 硬链接共享源码， 因此 LocalSandbox 的
+    # shack 写入通过预测视图会改变 Cononical 技能文件。
+    # 隔离必须活在投影本身中。 PathMapping. read_only 被执行的只有
+    # write_file / update_file,而不是 execute_command.
     shutil.copy2(source, target, follow_symlinks=follow_symlinks)
     return target
 
@@ -258,10 +258,10 @@ def _remove_projection_relative(root: Path, relative_path: Path) -> None:
         if current.is_symlink():
             current.unlink()
             return
-        # A namespace component that exists as a regular file means the
-        # projection was externally replaced (drifted). Fail closed on every
-        # platform: os.unlink() reports this as ENOTDIR on POSIX but ENOENT
-        # on Windows, where unlink(missing_ok=True) swallows the ENOENT.
+        # 以正则文件形式存在的命名空间组件意味着投影被外部所取代(被漂移). 失
+        # 败时拒绝访问在每个平台上: os.unlink ()报告这个是 ENOTDIR
+        # 在 POSIX 上，而 ENOENT 在Windows上，其中
+        # unlink missing_ok = True 吞入了 ENOENT.
         if index < len(parts) - 1 and current.exists() and not current.is_dir():
             raise NotADirectoryError(errno.ENOTDIR, f"Projection namespace drifted to a file: {current}")
     _remove_projection_entry(current)
@@ -402,9 +402,9 @@ def _source_signature(storage: SkillStorage, scope: str) -> str:
             follow_package_directory_symlinks=True,
         )
         _update_tree_digest(digest, integration_root, "integrations")
-        # CUSTOM/LEGACY/INTEGRATION visibility is the intersection of the
-        # per-user state and the global extensions default, so both belong in
-        # this signature.
+        # CUSTOM / LEGACY /
+        # INTEGRATION 能见度是每个用户状态和全局
+        # 扩展默认的相交点，所以两者都属于这个签名。
         state = {
             "extensions": _extensions_state(),
             "user": storage._read_skill_states(),
@@ -440,7 +440,7 @@ def _write_manifest(scope_root: Path, source_signature: str, view_signature: str
         payload["view_signature"] = view_signature
     try:
         stream = os.fdopen(fd, "w", encoding="utf-8")
-        fd = None  # The file object now owns the descriptor.
+        fd = None  # 文件对象现在拥有描述符。
         with stream:
             json.dump(payload, stream, sort_keys=True)
         temporary.replace(target)
@@ -535,8 +535,8 @@ def _thread_projection_is_fresh(
     source_sig = _thread_source_signature(storage, allowed_skills)
     if manifest_before.get("source_signature") != source_sig:
         return False
-    # Thread view metadata can settle after a rebuild on shared storage. Check
-    # bytes/layout instead, retaining repair of out-of-band edits on any FS.
+    # 会话视图元数据可以在共享存储器上重建后和解。请检查
+    # 字节/显示，保留任何 FS 上对波段外编辑的修复。
     view_sig = _view_signature(paths, "thread")
     manifest_after = _read_manifest(scope_root)
     return manifest_before == manifest_after and manifest_before.get("view_signature") == view_sig
@@ -554,8 +554,8 @@ def _load_public_skills(storage: SkillStorage, *, enabled_only: bool) -> list[Sk
         dir_names[:] = sorted(name for name in dir_names if not name.startswith("."))
         if SKILL_MD_FILE not in file_names:
             continue
-        # Match the runtime loader: nested SKILL.md files inside a package are
-        # support data, not independently configurable skills.
+        # 匹配运行时加载器:一个包内嵌入 SKILL.md
+        # 文件是支持数据，而不是独立的可配置技能。
         dir_names.clear()
         skill_file = Path(current_root) / SKILL_MD_FILE
         skill = parse_skill_file(
@@ -650,17 +650,17 @@ def _rebuild_thread_locked(
     try:
         for _attempt in range(_MAX_REBUILD_ATTEMPTS):
             before = _thread_source_signature(storage, allowed_skills)
-            # User-scoped loading performs the same name-shadow resolution as
-            # prompt discovery. Use that effective catalog for every category;
-            # independently loading public skills would expose both copies when
-            # a custom or integration skill shadows a built-in skill by name.
+            # 用户扫描的加载与快速发现相同的名称阴
+            # 影分辨率。 每个类别使用有效的目录 ;
+            # 当一种习惯或集成技能用名来掩盖一种内在技
+            # 能时，独立地装入公共技能将暴露两种副本。
             all_effective_skills = storage.load_skills(enabled_only=False)
             enabled_skills = [skill for skill in all_effective_skills if skill.enabled]
             if allowed_skills is not None:
                 enabled_skills = [skill for skill in enabled_skills if skill.name in allowed_skills]
 
-            # Revoke the previous policy before exposing any part of the new
-            # one. The enclosing cross-process lock serializes competing runs.
+            # 取消先前的政策后， 才会曝光新政策的
+            # 任何部分。 附带的跨进程锁会串行相竞。
             _clear_projection_scope(scope_root, *category_roots)
             _replace_category(
                 paths.public,
@@ -703,7 +703,7 @@ def ensure_thread_skill_projection(
 ) -> SkillProjectionPaths | None:
     from deerflow.skills.mutations.guard import managed_global_read, managed_read
 
-    # Global -> owner -> thread. No fresh-view fast path bypasses recovery.
+    # Global - > 主人公 - > 会话。 无新视图快路绕过恢复。
     with managed_global_read(storage):
         with managed_read(storage):
             return _ensure_thread_skill_projection(storage, thread_id, allowed_skills)
@@ -808,8 +808,8 @@ def _ensure_skill_projections(storage: SkillStorage) -> SkillProjectionPaths:
     try:
         public_is_fresh = _public_projection_is_fresh(storage, paths)
     except Exception:
-        # Re-check under the mutation lock before failing closed. A concurrent
-        # writer may have exposed a transient source/manifest state.
+        # 在故障关闭前在变异锁下重新检查。 并行的
+        # 写入器可能已经暴露出瞬态源/ 明显状态。
         public_is_fresh = False
     if not public_is_fresh:
         with _projection_lock(paths.public.parent):
@@ -853,9 +853,9 @@ def skill_projection_mutation(
 ) -> Iterator[None]:
     """Hold a projection scope lock across a source/state mutation."""
     if not isinstance(storage.get_skills_root_path(), Path):
-        # Lightweight unit-test doubles sometimes return MagicMock here. The
-        # SkillStorage contract requires a Path; real storage implementations
-        # therefore never take this compatibility branch.
+        # 轻量级单位测试双倍 MagicMock。
+        # SkillStorage 合同需要路径。
+        # 因此真实的存储执行绝不使用此兼容分支。
         yield
         return
     paths = get_skill_projection_paths(storage)

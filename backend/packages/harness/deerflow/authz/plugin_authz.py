@@ -71,7 +71,7 @@ RESOURCE_PLUGIN_ACTION = "plugin_action"
 RESOURCE_PLUGIN_PAGE = "plugin_page"
 RESOURCE_PLUGIN_MANAGEMENT = "plugin_management"
 
-#: A batch question covers the whole candidate list, so it has no single target.
+#:一个批量问题覆盖整个候选名单，因此没有单一的目标。
 _BATCH_TARGET = "*"
 
 
@@ -133,8 +133,8 @@ def _deny_reason_code(decision: AuthzDecision) -> str:
             if isinstance(reason, AuthzReason) and isinstance(reason.code, str) and reason.code:
                 return reason.code
     except Exception:
-        # A generator or custom iterable passes the ``Iterable`` check and can
-        # still raise while iterated; the verdict stays a denial.
+        # 发电机或自定义可移动器通过 ``Iterable``
+        # 检查，在重复时仍可起动。判决仍为拒绝。
         logger.debug("Authorization denial carried unreadable reasons", exc_info=True)
     return "authz.denied"
 
@@ -179,7 +179,7 @@ def _validated_decision(decision: object, *, method_name: str) -> AuthzDecision:
 async def _aresolve_provider(authz_config: Any) -> AuthorizationProvider:
     """Resolve off-loop discovery, then construct on this loop (see module docstring)."""
     if getattr(authz_config, "provider", None) is None:
-        # Nothing to import; preserve the resolver's own "enabled but unconfigured" error.
+        # 无可导入。 保存解析器本身的"启用但未配置"错误。
         provider = resolve_authorization_provider(authz_config)
     else:
         spec = await asyncio.to_thread(resolve_authorization_provider_spec, authz_config)
@@ -253,7 +253,7 @@ async def _afilter(*, principal, app_config, resource, candidates: Iterable[str]
     if authz_config is None:
         return frozenset(candidate_list)
     if not candidate_list:
-        # No candidate means no provider round trip (the projection's cost rule).
+        # 无候选人表示不提供方来回(预测成本规则).
         return frozenset()
     fail_closed = _fail_closed(authz_config)
     if principal is None:
@@ -261,7 +261,7 @@ async def _afilter(*, principal, app_config, resource, candidates: Iterable[str]
         return frozenset(candidate_list)
     try:
         active_provider = provider if provider is not None else await _aresolve_provider(authz_config)
-        # filter_resources is synchronous and may do blocking work; keep it off the loop.
+        # filter_resources 是同步的，可能做阻断活。使其不循环。
         allowed = await asyncio.to_thread(active_provider.filter_resources, principal, resource, candidate_list)
         if not isinstance(allowed, list) or any(not isinstance(name, str) for name in allowed):
             raise TypeError("AuthorizationProvider.filter_resources must return list[str]")

@@ -125,12 +125,12 @@ def test_restore_assistant_payloads_fallback_uses_order_when_signature_is_ambigu
 
 
 def test_restore_assistant_payloads_fallback_uses_next_unused_when_ordinal_taken():
-    # Serialization dropped a leading empty assistant message, so payload ordinals
-    # no longer line up with the original AIMessage indices. The first payload
-    # uniquely matches a non-ordinal index by signature, which leaves the later
-    # ambiguous payload's exact ordinal index already used. It must still fall
-    # back to the remaining unused AIMessage (scanning forward from the ordinal)
-    # instead of silently dropping the field.
+    # 序列化降下一个主空助手消息， 因此请求数据普通话不再与
+    # 原始的 AIMessage 索引排行。 第一个请求数据
+    # 独一无二地与非普通话索引的签名匹配， 这使得后面的模
+    # 糊请求数据准确的正文索引已经使用。 它仍然必须回到剩余
+    # 的未使用的 AIMessage (从正文中向前扫描)。
+    # 而不是默默地放弃球场。
     original_messages = [
         AIMessage(content="", additional_kwargs={"reasoning_content": "dropped-thought"}),
         AIMessage(content="unique", additional_kwargs={"reasoning_content": "unique-thought"}),
@@ -144,8 +144,8 @@ def test_restore_assistant_payloads_fallback_uses_next_unused_when_ordinal_taken
     restore_assistant_payloads(payload_messages, original_messages, _restore_reasoning)
 
     assert payload_messages[0]["reasoning_content"] == "unique-thought"
-    # Forward scan from the taken ordinal picks the trailing message, not the
-    # dropped leading one (which a naive min-unused scan would wrongly select).
+    # 从取取的正文取出后遗症的前遗症扫描，而不是掉入
+    # 的先遗症(一个天真而未用过的扫描会错误选择).
     assert payload_messages[1]["reasoning_content"] == "trailing-thought"
 
 

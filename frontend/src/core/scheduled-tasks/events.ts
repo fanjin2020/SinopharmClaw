@@ -18,13 +18,13 @@ import type {
 } from "./types";
 
 /**
- * Lifecycle events of chat-created schedules, shown as one line each in the
- * chat that created the task ("Paused by agent", "Auto-paused", "Finished").
- * The backend writes them in the transaction that changes the task's state
- * (`GET /api/threads/{thread_id}/scheduled-task-events`); the names are
- * pinned by `lifecycle_events`/`lifecycle_reasons` in
- * `contracts/scheduled_goal_notes_contract.json`. Rows outlive their task:
- * they are chat history and carry a title snapshot.
+ * 聊天-创建时间表的生命周期事件，在创建任务的聊天中各显示为一行("Paused
+ * by 智能体","Auto-Paused","Finnished").
+ * 后端在事务中写下它们，它改变了任务状态
+ * `GET /api/threads/{thread_id}/scheduled-task-events`;名字由 `lifecycle_events`
+ * / `lifecycle_reasons` 来支撑
+ * `contracts/scheduled_goal_notes_contract.json`. 排行活于任务:
+ * 它们是聊天历史并带有标题快照。
  */
 
 export const SCHEDULED_TASK_LIFECYCLE_EVENTS = [
@@ -43,26 +43,26 @@ export const SCHEDULED_TASK_LIFECYCLE_REASONS = {
 } as const satisfies Record<ScheduledTaskLifecycleEvent, readonly string[]>;
 
 export type ScheduledTaskEvent = {
-  /** For `data-*` attributes only; never shown. */
+  /** 仅用于 `data-*` 属性。从未显示。 */
   id: string;
-  /** For the "Open task" link only; never shown. */
+  /** 只用于“ 打开任务” 链接。 从未显示。 */
   task_id: string;
   event: string;
   reason_code: string;
   task_title: string | null;
-  /** The user's own "stop when …" words (pauses by the agent only). */
+  /** 用户自己的"当.停止时."(仅由智能体暂停). */
   stop_condition: string | null;
-  /** The run's chat; null when the occurrence never started (a skip). */
+  /** 运行的聊天。 null 当事件从未开始(一个跳过). */
   run_thread_id: string | null;
   run_number: number | null;
-  /** How the occurrence that caused the event ended. */
+  /** 导致事件发生的过程是如何结束的。 */
   run_status: ScheduledTaskRun["status"] | null;
   max_runs: number | null;
   end_at: string | null;
   schedule_type: ScheduledTask["schedule_type"] | null;
-  /** The newest run of the chat when the event was recorded (placement anchor). */
+  /** 事件录制时最新聊天跑道(位置主播). */
   after_run_id: string | null;
-  /** The agent that ran the run (`run_thread_id`), for its chat's route. */
+  /** 电话智能体运行运行( 运行)`run_thread_id`),作为聊天路线。 */
   run_agent_name?: string | null;
   created_at: string;
 };
@@ -74,9 +74,9 @@ export function scheduledTaskEventsQueryKey(
 }
 
 /**
- * The route's maximum. The chat loads its event lines once, so the default
- * of 50 would silently drop the oldest lines of a chat with many schedules
- * (up to three lifecycle events each).
+ * 路由最大。 聊天会装入它的事件行一次， 因此默
+ * 认的 50 会默默地放下聊天中最古老的行，
+ * 包含许多日程( 每起最多有三起生命周期事件)。
  */
 const SCHEDULED_TASK_EVENTS_LIMIT = 200;
 
@@ -98,7 +98,7 @@ export async function fetchThreadScheduledTaskEvents(
     : [];
 }
 
-/** Changes whenever a task of the chat changes state or finishes a run. */
+/** 聊天任务一旦改变状态或完成运行，即更改。 */
 export function threadTasksFingerprint(
   tasks: readonly Pick<
     ThreadScheduledTask,
@@ -115,13 +115,13 @@ export function threadTasksFingerprint(
 }
 
 /**
- * The lifecycle events of a chat, oldest first. Fetched once when a saved chat
- * opens (`staleTime: Infinity`; most chats get an empty list), and again when
- * one of the chat's tasks changes status or finishes a run, or when activity
- * polling invalidates `["scheduled-tasks"]`. Deliberately **not** gated on the
- * chat's task list: a deleted task's events still render.
+ * 聊天的生命周期事件， 最早是。 当保存的聊天打开
+ * `staleTime: Infinity` 时获取一次。 大多数聊天得到一个空列表，
+ * 当聊天任务之一改变状态或结束运行时， 或者当活动投票无效
+ * `["scheduled-tasks"]` 时再次获取一次。 故意 *
+ * * not** 锁定在聊天任务列表上: 被删除的任务事件仍然渲染。
  *
- * Pass `isNewThread` for a chat the backend has not created yet.
+ * 后端尚未创建用于聊天的 Pass `isNewThread`。
  */
 export function useThreadScheduledTaskEvents(
   threadId: string | null | undefined,
@@ -141,7 +141,7 @@ export function useThreadScheduledTaskEvents(
     retry: false,
   });
 
-  // Same key as the chat header's task list, so this adds no request.
+  // 和聊天头的任务列表相同的密钥， 因此此选项不添加请求。
   const tasks = useThreadScheduledTasks(threadId, { enabled: active });
   const fingerprint = tasks.data ? threadTasksFingerprint(tasks.data) : null;
   const seen = useRef<{
@@ -156,7 +156,7 @@ export function useThreadScheduledTaskEvents(
     }
     const previous = seen.current.fingerprint;
     seen.current.fingerprint = fingerprint;
-    // The first task list is a baseline, not a change.
+    // 第一项任务清单是基线，而不是变化。
     if (active && previous !== null && fingerprint !== previous) {
       void refetch();
     }
@@ -176,7 +176,7 @@ export type TaskEventKind =
   | "onceDone"
   | "onceFailed";
 
-/** A run of the line's text: plain, the task title (bold), or the stop condition (clamped). */
+/** 跑行的文字:平正，任务标题(粗体),或站站条件(被声明). */
 export type TaskEventSegment = {
   kind: "text" | "title" | "condition";
   text: string;
@@ -190,18 +190,18 @@ export type TaskEventAction = {
 
 export type TaskEventDescription = {
   kind: TaskEventKind;
-  /** The main sentence, split so the view can style the title and the condition. */
+  /** 主句，分出后视图可以样式标题和条件。 */
   segments: TaskEventSegment[];
-  /** The last run's outcome, a separate sentence; null when it adds nothing. */
+  /** 最后一场比赛的结果， 一个单独的句子。 null 当它没有增加。 */
   suffix: string | null;
-  /** Main sentence and suffix as plain text. */
+  /** 主句并后缀为正文。 */
   text: string;
-  /** The full stop condition (for a tooltip when the line clamps it); null otherwise. */
+  /** 全站条件(在行夹时用于工具提示); 否则 null. */
   condition: string | null;
   action: TaskEventAction;
 };
 
-/** Deep link to a task on the tasks page (a deleted task shows PR1's deleted state). */
+/** 深链接到任务页面上的任务(一个被删除的任务显示 PR1 被删除的状态). */
 export function taskPagePath(taskId: string): string {
   return `/workspace/scheduled-tasks?task_id=${encodeURIComponent(taskId)}`;
 }
@@ -239,8 +239,8 @@ function segmentsOf(
   pushText(gapAfterTitle(template.slice(last)));
   return segments;
 
-  // CJK templates put no space after the title ("检查发布清单已结束"); a title
-  // ending in a Latin letter or digit keeps the usual one ("Daily report 已结束").
+  // CJK 模板在标题后不放出空格("Q");以拉丁字母或数字结
+  // 尾的标题会保留通常的("Daily report 184").
   function gapAfterTitle(text: string): string {
     return segments.at(-1)?.kind === "title" &&
       /[A-Za-z0-9]$/.test(values.title) &&
@@ -251,11 +251,11 @@ function segmentsOf(
 }
 
 /**
- * What goes between the main sentence and the suffix sentence. The main
- * sentence can end with the user's own stop condition, which usually has no
- * final stop, so one is added in the suffix's script ("… met: report is out.
+ * 主句与后缀句之间有什么关系，主句可以以用户
+ * 自己的站点条件结束，通常没有站点，因此后缀
+ * 的脚本中会加上一个(.满足:报告出站了).
  * The last run failed." / "…已满足：清单已完成。最后一次运行出错了。").
- * Otherwise a space in English and nothing after a full-width stop.
+ * 否则，一个英文空间， 和在全程停留后什么都没有。
  */
 export function sentenceGap(main: string, suffix: string): string {
   const cjkSuffix = /^[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(suffix);
@@ -269,7 +269,7 @@ export function sentenceGap(main: string, suffix: string): string {
   return cjkSuffix ? "。" : ". ";
 }
 
-/** The suffix as a separate sentence after the main one. */
+/** 后结为主后别句。 */
 function joinSentences(main: string, suffix: string | null): string {
   if (!suffix) {
     return main;
@@ -282,9 +282,9 @@ function nonEmpty(value: string | null | undefined): string | null {
 }
 
 /**
- * Readable copy for one event line, or `null` for an event this client does
- * not know (a newer backend). The text never contains IDs, ISO times, enum
- * names or the raw reason code.
+ * 可读的复制到一行事件， 或者 `null` 客户端不知
+ * 道的事件( 一个更新后端)。 文本中从未包含 ID,
+ * ISO 倍， enum names 或原始的理由代码。
  */
 export function describeTaskEvent(
   event: ScheduledTaskEvent,
@@ -399,9 +399,9 @@ export function describeTaskEvent(
 type PlaceableGroup = { type: string; messages: Message[] };
 
 export type PlacedTaskEvents = {
-  /** Events to render right after the group at that index, oldest first. */
+  /** 以指数显示的紧接着组群发生的事情，最古老的 */
   afterGroup: Map<number, ScheduledTaskEvent[]>;
-  /** Events with nowhere to go because there are no groups at all. */
+  /** 根本没有团体, */
   tail: ScheduledTaskEvent[];
 };
 
@@ -418,17 +418,17 @@ function compareEvents(a: ScheduledTaskEvent, b: ScheduledTaskEvent): number {
 }
 
 /**
- * Where each event line goes in the conversation. An event sits at the end of
- * the turn of its `after_run_id` (the chat's newest run when it was recorded):
- * after the last group of that turn, before the next `human` group. When no
- * message carries that run (branched or pruned history, or no anchor) it goes
- * after the last group. Lines at one position are ordered by `created_at`.
+ * 每条事件线在对话中走的地方。活动在结束于其
+ * `after_run_id` 时(记录时聊天的最新跑道):
+ * 返回到最后一个回合， 返回到下一个回合 `human` 之前。 当没
+ * 有信件包含运行( 被断开或被压断的历史， 或没有锚) 时， 它会跟
+ * 踪最后一个回合。 在一个位置的行由 `created_at` 命令。
  *
- * While older history is still unloaded (`hasMoreHistory`), a missing anchor
- * may just sit on a page the user has not scrolled to yet. Such an event is
- * held back instead of being put at the bottom, where it would read as if it
- * had just happened; it appears once its turn loads. Events without an anchor
- * still go after the last group.
+ * 虽然旧历史仍在卸下 `hasMoreHistory`,
+ * 但缺失的锚可能只是坐在用户尚未滚动
+ * 的一页上。这样的事件会被拖回，而不是被放入
+ * 底部，它会读作刚刚发生的。一旦转出后，就出现
+ * 了。没有锚头的事件仍然会发生在最后一组之后。
  */
 export function placeTaskEvents(
   groups: readonly PlaceableGroup[],
@@ -443,7 +443,7 @@ export function placeTaskEvents(
     return { afterGroup, tail: [...placeable].sort(compareEvents) };
   }
 
-  // Last group index containing each run id.
+  // 包含每个运行 ID 的上一组索引。
   const lastGroupOfRun = new Map<string, number>();
   groups.forEach((group, index) => {
     for (const message of group.messages) {

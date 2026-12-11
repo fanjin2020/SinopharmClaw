@@ -86,9 +86,9 @@ def _bind_batch_tool(
             _explicit_batch_app_config.reset(config_token)
             _explicit_batch_submitter.reset(submitter_token)
 
-    # The source tool may carry a sync func around the unbound coroutine (set
-    # in place by _ensure_sync_invocable_tool) or none at all; either way the
-    # copy's sync path must go through the bound coroutine.
+    # 源工具可能携带一个同步真菌绕行无约束的克罗通(由
+    # _ensure_sync_invocable_tool设置),也可能完全没
+    # 有。无论哪一种方式，副本的同步路径都必须通过被约束的克罗通。
     return tool.model_copy(
         update={
             "coroutine": bound_coroutine,
@@ -310,8 +310,8 @@ async def cancel_batch(runtime: Runtime, batch_id: str) -> str:
 
 
 def _batch_result_window(item: dict[str, Any], offset: int, max_chars: int, expected_revision: str | None, response_limit: int) -> str:
-    # Criteria, errors and reports are all untrusted data; bound the entire
-    # document window instead of allowing metadata to bypass the read limit.
+    # 标准、错误和报告都是不可信的数据。将整个文
+    # 档窗口绑定，而不是允许元数据绕过读取限制。
     document = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     revision = hashlib.sha256(document.encode("utf-8")).hexdigest()
     if expected_revision is not None and revision != expected_revision:
@@ -335,8 +335,8 @@ def _batch_result_window(item: dict[str, Any], offset: int, max_chars: int, expe
             ensure_ascii=False,
         ).replace("<", "\\u003c")
 
-    # Account for the complete escaped response, not just the document slice.
-    # Keep continuation inline under the host's externalization/fallback caps.
+    # 说明整个逃出的反应，而不仅仅是文件片段。
+    # 将续作内置在主机的外接/后退封顶下。
     response = render(end)
     if len(response) > response_limit:
         if len(render(min(offset + 1, len(document)))) > response_limit:
@@ -353,9 +353,9 @@ def _batch_result_window(item: dict[str, Any], offset: int, max_chars: int, expe
 
 
 def _batch_result_response_limit(runtime: Runtime) -> int:
-    # Keep this inline cap aligned with tool_output_budget_middleware's
-    # _effective_trigger / _budget_content, consumed by _patch_tool_message.
-    # Changes there must also update this cap and the reader budget regressions.
+    # 保持此内线顶部对齐 tool_output_budget_middleware's
+    # _effective_trigger / _budget_content,消耗 _patch_tool_message.
+    # 那里的改动还必须更新这一上限和读者预算回归。
     config = getattr(_batch_app_config(runtime), "tool_output", None)
     if not isinstance(config, ToolOutputConfig):
         config = ToolOutputConfig()
@@ -390,9 +390,9 @@ async def read_batch_result(runtime: Runtime, batch_id: str, position: StrictInt
         max_chars: Window character limit, between 1 and 8192 (default 4000).
         expected_revision: Previous revision required when offset is nonzero.
     """
-    # 100_000 is SubagentBatchesConfig.max_items_per_batch's schema ceiling.
-    # Keep these bounds in lockstep; use the ceiling rather than today's configured
-    # cap so lowering the submission limit does not hide existing batch items.
+    # 100_000是 SubagentBatchesConfig. max_items_per_batch 的计时上限。
+    # 将这些界限锁定在锁上。使用上限而不是今天所配置
+    # 的上限，这样降低提交限制不会隐藏现有的批次项目。
     if any(type(value) is not int for value in (position, offset, max_chars)) or not 0 <= position < 100_000 or offset < 0 or not 1 <= max_chars <= 8192:
         return json.dumps({"status": "invalid_request"})
     if expected_revision is not None and (not isinstance(expected_revision, str) or re.fullmatch(r"[a-f0-9]{64}", expected_revision) is None):
@@ -410,6 +410,6 @@ async def read_batch_result(runtime: Runtime, batch_id: str, position: StrictInt
     item = await submitter.read_batch_item(batch_id=batch_id, user_id=resolve_runtime_user_id(runtime), thread_id=thread_id, position=position)
     if item is None:
         return json.dumps({"status": "not_found"})
-    # Reports can reach the configured million-character cap; serializing and
-    # hashing the snapshot must not run on the streaming event loop.
+    # 报告可以达到配置的百万字符封顶。序列
+    # 化和散开快照不能运行在流出事件回路上。
     return await asyncio.to_thread(_batch_result_window, item, offset, max_chars, expected_revision, _batch_result_response_limit(runtime))

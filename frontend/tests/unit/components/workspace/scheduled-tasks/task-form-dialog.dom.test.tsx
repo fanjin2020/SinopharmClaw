@@ -667,8 +667,8 @@ describe("TaskFormDialog", () => {
   });
 
   test("a title-only edit leaves a cron the schedule input reorders alone", async () => {
-    // The input shows "0 09 * * 0,6" as weekly Sat+Sun and emits
-    // "0 9 * * 6,0"; re-sending it would re-arm (or refuse) a finished task.
+    // 输入显示"009 * * 0,6"为周刊Sat+Sun并发出"0,
+    // 9 * * 6.0";再发售后会重新装入(或拒绝)完成的任务。
     const source = task({
       status: "completed",
       schedule_spec: { cron: "0 09 * * 0,6" },
@@ -686,8 +686,8 @@ describe("TaskFormDialog", () => {
   });
 
   test("a title-only edit leaves an end time in a repeated hour alone", async () => {
-    // 06:30Z is the second 01:30 of the New York fall-back; the field shows
-    // 01:30, which alone would read as the first one (05:30Z).
+    // 06:30Z是纽约倒计时后卫的第二场01:30;场上
+    // 显示为01:30,单曲会读作第一场(05:30Z).
     const source = task({
       timezone: "America/New_York",
       end_at: "2026-11-01T06:30:00Z",
@@ -757,7 +757,7 @@ describe("TaskFormDialog", () => {
     renderForm({ mode: "edit", task: task({ timezone: "America/New_York" }) });
     fireEvent.change(
       screen.getByLabelText("Safety cap: end by (America/New_York)"),
-      // Spring forward: 02:30 does not exist in New York that morning.
+      // 春前:当天早上2:30在纽约不存在。
       { target: { value: "2099-03-08T02:30" } },
     );
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));

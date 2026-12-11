@@ -6,10 +6,10 @@ test.describe("Agents feature disabled", () => {
   test("shows disabled message and issues no /api/agents requests when feature is off", async ({
     page,
   }) => {
-    // Track any request to the agents API — there should be none. Anchor the
-    // match so it only catches the real agents routes (/api/agents,
+    // 跟踪任何请求到智能体 API 确定比赛结果，只
+    // 抓到真正的智能体路线(/api/agents,
     // /api/agents/check, /api/agents/{name}) and never a future unrelated
-    // path that merely contains the substring.
+    // 路径，仅包含下弦。
     const AGENTS_API = /\/api\/agents(\/|$)/;
     const agentRequests: string[] = [];
     page.on("request", (req) => {
@@ -18,10 +18,10 @@ test.describe("Agents feature disabled", () => {
       }
     });
 
-    // Shell/auth endpoints + the agents API mock (which should never be hit).
+    // 壳/甲等终点+智能体 API 模拟(永远不应该被击中).
     mockLangGraphAPI(page, { agents: [] });
 
-    // Feature flag reports the agents API as disabled.
+    // 地物旗报告智能体 API 为残废。
     await page.route("**/api/features", (route) =>
       route.fulfill({
         status: 200,
@@ -32,14 +32,14 @@ test.describe("Agents feature disabled", () => {
 
     await page.goto("/workspace/agents");
 
-    // The disabled message renders and directs the user to an administrator
-    // (en-US or zh-CN copy) without leaking backend config details.
+    // 被禁用的消息会让用户在不泄露后端配置细节的情况下，给一个管
+    // 理员(en- US 或zh- CN 复制)来制作并引导用户。
     await expect(
       page.getByText(/contact your administrator|联系管理员/i),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/config\.yaml|agents_api/i)).toHaveCount(0);
 
-    // Gate prevented every agents API call, including direct navigation.
+    // 门阻止了每智能体 API 通电，包括直接通航。
     expect(agentRequests).toEqual([]);
   });
 
@@ -57,7 +57,7 @@ test.describe("Agents feature disabled", () => {
     mockLangGraphAPI(page, { agents: [] });
 
     // /api/features first reports disabled, then starts failing — simulating
-    // an outage of the features endpoint after the flag is already known.
+    // 标记后， 特性结束点已知道。
     let featuresUp = true;
     await page.route("**/api/features", (route) =>
       featuresUp
@@ -73,15 +73,15 @@ test.describe("Agents feature disabled", () => {
           }),
     );
 
-    // First visit observes a definitive "disabled" and persists it.
+    // 第一次访问观察到一个明确的"残疾",并坚持下去。
     await page.goto("/workspace/agents");
     await expect(
       page.getByText(/contact your administrator|联系管理员/i),
     ).toBeVisible({ timeout: 15_000 });
 
-    // The features endpoint now fails. A reload must NOT fail open and remount
-    // the agents page (which would re-trigger the 403 storm of #3757); the
-    // last-known "disabled" value is sticky.
+    // 特性端点现在失败了。 重新装入必须 NOT 失败时允许
+    // 访问) 并重载智能体页面( 这将重新触发 #3757 的
+    // 403 风暴); 最后已知的" 残废" 值是粘性的。
     featuresUp = false;
     agentRequests.length = 0;
     await page.goto("/workspace/agents");

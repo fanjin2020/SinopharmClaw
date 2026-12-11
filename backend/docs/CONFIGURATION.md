@@ -162,13 +162,13 @@ Configure the LLM models available to the agent:
 
 ```yaml
 models:
-  - name: gpt-4                    # Internal identifier
-    display_name: GPT-4            # Human-readable name
-    use: langchain_openai:ChatOpenAI  # LangChain class path
-    model: gpt-4                   # Model identifier for API
-    api_key: $OPENAI_API_KEY       # API key (use env var)
-    max_tokens: 4096               # Max tokens per request
-    temperature: 0.7               # Sampling temperature
+  - name: gpt-4                    # 内部标识符
+    display_name: GPT-4            # 人读取的名字
+    use: langchain_openai:ChatOpenAI  # LangChain 类路径
+    model: gpt-4                   # API 的型号标识符
+    api_key: $OPENAI_API_KEY       # API 键 (使用env var)
+    max_tokens: 4096               # 请求中的最大符号
+    temperature: 0.7               # 取样温度
 ```
 
 **Supported Providers**:
@@ -244,7 +244,7 @@ models:
     api_key: $MINIMAX_API_KEY
     base_url: https://api.minimax.io/v1
     max_tokens: 4096
-    temperature: 1.0  # MiniMax requires temperature in (0.0, 1.0]
+    temperature: 1.0  # MiniMax 需要温度(0.0,1.0]
     supports_vision: true
 
   - name: minimax-m2.7
@@ -254,8 +254,8 @@ models:
     api_key: $MINIMAX_API_KEY
     base_url: https://api.minimax.io/v1
     max_tokens: 4096
-    temperature: 1.0  # MiniMax requires temperature in (0.0, 1.0]
-    supports_vision: false  # M2.7 is text-only; M3 supports vision
+    temperature: 1.0  # MiniMax 需要温度(0.0,1.0]
+    supports_vision: false  # M2 7. 仅限文本。 M3 支持视觉
 
   - name: minimax-m2.7-highspeed
     display_name: MiniMax M2.7 Highspeed
@@ -264,8 +264,8 @@ models:
     api_key: $MINIMAX_API_KEY
     base_url: https://api.minimax.io/v1
     max_tokens: 4096
-    temperature: 1.0  # MiniMax requires temperature in (0.0, 1.0]
-    supports_vision: false  # M2.7 is text-only; M3 supports vision
+    temperature: 1.0  # MiniMax 需要温度(0.0,1.0]
+    supports_vision: false  # M2 7. 仅限文本。 M3 支持视觉
   - name: openrouter-gemini-2.5-flash
     display_name: Gemini 2.5 Flash (OpenRouter)
     use: langchain_openai:ChatOpenAI
@@ -704,10 +704,10 @@ Organize tools into logical groups:
 
 ```yaml
 tool_groups:
-  - name: web          # Web browsing and search
-  - name: file:read    # Read-only file operations
-  - name: file:write   # Write file operations
-  - name: bash         # Shell command execution
+  - name: web          # 浏览和搜索
+  - name: file:read    # 只读文件操作
+  - name: file:write   # 写入文件操作
+  - name: bash         # 执行 shell 命令
 ```
 
 ### Scheduler
@@ -810,9 +810,9 @@ Notes:
 - State lives in `.deer-flow/multi-instance/` (gitignored). `down` stops the Gateways and nginx, removes the containers together with their anonymous data volumes and deletes everything there except `logs/`. Each container is labelled with the state dir that created it, and only that state dir removes it: a harness started from another checkout or `DEERFLOW_MI_STATE_DIR` refuses to start rather than remove them (give it its own `DEERFLOW_MI_*_CONTAINER` names and ports). If `up` fails partway, everything it already started is torn down. Do not run `make dev` or `make stop` alongside the harness: both reclaim port 8001 and this checkout's Gateway processes.
 
 ```bash
-scripts/dev_multi_instance.sh up             # containers, config, Gateway A, then B, then nginx
-scripts/dev_multi_instance.sh check          # automated cross-instance checks (below)
-scripts/dev_multi_instance.sh stop b --kill  # SIGKILL B to simulate a crash; `start b` brings it back
+scripts/dev_multi_instance.sh up             # 容器，配置，网关A,再取B,再取正辛克
+scripts/dev_multi_instance.sh check          # 自动跨账户检查(下)
+scripts/dev_multi_instance.sh stop b --kill  # SIGKILL B) 模拟坠机。 `start b` 把它带回来
 scripts/dev_multi_instance.sh logs a -f
 scripts/dev_multi_instance.sh down
 ```
@@ -839,7 +839,7 @@ These still need a manual pass:
 ```yaml
 channels:
   leader_lease:
-    enabled: auto      # auto | true | false
+    enabled: auto      # 自动 QQ true QQ false
     lease_seconds: 30
     grace_seconds: 10
 ```
@@ -862,7 +862,7 @@ Every IM channel except GitHub connects outbound to its platform (Telegram long 
 DeerFlow encrypts credentials it stores at rest (today: per-connection IM channel credentials in the `channel_credentials` table, the IM bot credentials an admin enters in the web UI, in `channel_runtime_configs`, and the rotating tokens of MCP servers using the OAuth `refresh_token` grant, in `mcp_oauth_tokens` — see [MCP_SERVER.md](MCP_SERVER.md#refresh-token-rotation-across-restarts-and-replicas)) with a deployment key read **only** from the environment — there is no `config.yaml` key, and it is never derived from `AUTH_JWT_SECRET`.
 
 ```bash
-# Generate a key (urlsafe base64 of 32 random bytes, a Fernet key):
+# 生成密钥。将 32 个随机字节编码为 URL 安全的 Base64，即得 Fernet 密钥。
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 export DEER_FLOW_CREDENTIALS_KEY=<key>
 ```
@@ -883,7 +883,7 @@ run/thread/event data) and from agent memory.
 
 ```yaml
 agent_storage:
-  backend: file   # file (default) | db
+  backend: file   # 文件 (默认) QQ db
 ```
 
 - `backend: file` — the historical layout under `{base_dir}/users/{user_id}/agents/`. Single-node by construction: an agent created on one node is not visible to other nodes without a shared mount.
@@ -904,8 +904,8 @@ environment without changing the working directory, so relative paths keep
 their meaning; `--no-sync` preserves installed extras.
 
 ```bash
-uv run --no-sync --project backend python backend/scripts/migrate_agents_to_db.py --dry-run  # preview without writing
-uv run --no-sync --project backend python backend/scripts/migrate_agents_to_db.py            # copy on-disk agents into the db
+uv run --no-sync --project backend python backend/scripts/migrate_agents_to_db.py --dry-run  # 不写入预览
+uv run --no-sync --project backend python backend/scripts/migrate_agents_to_db.py            # 复制到 db 的磁盘智能体
 ```
 
 The importer is idempotent (already-present agents are skipped) and leaves the source files untouched, so reverting `agent_storage.backend` to `file` is a clean rollback. Agent *memory* (`memory.json`) is unaffected by this switch.
@@ -924,11 +924,11 @@ tools:
     group: web
     use: deerflow.community.tavily.tools:web_search_tool
     max_results: 5
-    include_domains:             # Optional: limit search sources to these domains
+    include_domains:             # 可选: 将搜索源限制在这些域
       - docs.python.org
       - developer.mozilla.org
-    exclude_domains: []         # Optional: domains to exclude from search results
-    # api_key: $TAVILY_API_KEY  # Optional
+    exclude_domains: []         # 可选: 排除搜索结果的域 api_key:
+    # $TAVILY_API_KEY # 可选
 ```
 
 For Tavily, `include_domains` and `exclude_domains` are deployment-only options
@@ -953,8 +953,8 @@ tools:
     group: web
     use: deerflow.community.jina_ai.tools:web_fetch_tool
     timeout: 10
-    max_retries: 2              # Additional attempts; default 0 (disabled)
-    retry_budget_seconds: 30   # Total request + backoff budget; default 30
+    max_retries: 2              # 附加尝试。 默认 0( 损坏)
+    retry_budget_seconds: 30   # 请求总额+预算后退。默认30
 ```
 
 `max_retries` must be a non-negative integer and `retry_budget_seconds` a finite,
@@ -1100,8 +1100,8 @@ Both Serper `web_search` and `image_search` accept these operator-only settings
 in their respective `tools` entries (the model-facing arguments are unchanged):
 
 ```yaml
-max_retries: 0             # Default off; integer 0–3 extra requests
-retry_budget_seconds: 30   # Default 30; finite number >0 and <=300
+max_retries: 0             # 默认关闭。 整数 0-3 额外请求
+retry_budget_seconds: 30   # 默认 30; 有限数目 > 0和%% 300
 ```
 
 Set `max_retries: 1` to enable recovery. Booleans, strings, nulls, out-of-range
@@ -1315,12 +1315,12 @@ tools:
     use: deerflow.community.browserless.tools:web_capture_tool
     base_url: http://localhost:3032
     # token: $BROWSERLESS_TOKEN
-    network_isolation_confirmed: true  # Only after isolating Browserless egress
+    network_isolation_confirmed: true  # 仅在孤立浏览器后进行
     output_format: png
     full_page: true
     viewport_width: 1280
     viewport_height: 720
-    # allow_private_addresses: false  # SSRF guard; keep false in production
+    # allow_private_addresses: false # SSRF 守备。 保持 false 生产
 ```
 
 `web_capture` writes screenshots to the current thread's `/mnt/user-data/outputs`
@@ -1335,10 +1335,10 @@ Browserless instance. You can point `base_url` at [Browserless Cloud](https://ww
 (set `BROWSERLESS_TOKEN`) or run one locally with Docker:
 
 ```bash
-# Browserless listens on port 3000 inside the container; map it to 3032 to
-# match the default base_url (http://localhost:3032). Recent Browserless
-# images always require a token — if you don't pass one, a random token is
-# generated and requests without it are rejected — so set it explicitly.
+# 无浏览器在容器内的3000端口上收听。将其映射到3032以匹配默
+# 认值 base_url http://localhost:3032.
+# 最近的无浏览器图像总是需要一个符号——如果你不通过一个，就会
+# 产生一个随机的符号，没有它的请求就会被拒绝——所以要明确地设定。
 docker run -d --name browserless -p 127.0.0.1:3032:3000 -e "TOKEN=local-dev-token" ghcr.io/browserless/chromium
 ```
 
@@ -1359,7 +1359,7 @@ Verify the instance is reachable before enabling the tool:
 curl -sS "http://localhost:3032/screenshot?token=local-dev-token" \
   -H "Content-Type: application/json" \
   -d '{"url": "https://example.com", "options": {"type": "png"}}' \
-  -o /tmp/browserless-check.png  # writes a PNG on success
+  -o /tmp/browserless-check.png  # 写关于成功 PNG 的一则文章
 ```
 
 For Docker Compose deployments, run Browserless as a service and point `base_url`
@@ -1402,16 +1402,16 @@ DeerFlow supports multiple sandbox execution modes. Configure your preferred mod
 **Local Execution** (runs sandbox code directly on the host machine):
 ```yaml
 sandbox:
-   use: deerflow.sandbox.local:LocalSandboxProvider # Local execution
-   allow_host_bash: false # default; host bash is disabled unless explicitly re-enabled
+   use: deerflow.sandbox.local:LocalSandboxProvider # 当地执行
+   allow_host_bash: false # 默认。 除非明确重新启用， 否则主机崩溃被禁用
 ```
 
 **Docker Execution** (runs sandbox code in isolated Docker containers):
 ```yaml
 sandbox:
    use: deerflow.community.aio_sandbox:AioSandboxProvider # Docker-based sandbox
-   prewarm: true # optional: overlap likely sandbox work with the first model call
-   prewarm_max_concurrent: 1 # pending or ready-but-unused prewarms per process/provider
+   prewarm: true # 选项: 可能重叠沙箱与第一个模式调用工作
+   prewarm_max_concurrent: 1 # 每个进程/提供者的预温待处理或待用但未予使用的
 ```
 
 For AIO images on the supported semver line (`1.9.3` through the recommended
@@ -1464,10 +1464,10 @@ to measure first-tool wait, unused speculation, and resource pressure on your ho
 sandbox:
    use: deerflow.community.boxlite:BoxliteProvider
    image: python:3.12-slim
-   memory_mib: 1024                 # optional per-box memory cap
-   cpus: 2                          # optional per-box vCPUs
-   replicas: 3                      # max active + warm VMs per gateway process
-   idle_timeout: 600                # warm VM idle seconds before stop; 0 disables idle reaping
+   memory_mib: 1024                 # 选项/ 每盒记忆上限
+   cpus: 2                          # 选项/ 每盒 vCPUs
+   replicas: 3                      # 最大活性+每网关个活性VMs工艺
+   idle_timeout: 600                # 温暖 VM 停机前秒闲置。 0 禁用闲置收割
    environment:
       PYTHONUNBUFFERED: "1"
 ```
@@ -1523,14 +1523,14 @@ See [Provisioner Setup Guide](../../docker/provisioner/README.md) for detailed c
 ```yaml
 sandbox:
    use: deerflow.community.e2b_sandbox:E2BSandboxProvider
-   api_key: $E2B_API_KEY            # required; or set the E2B_API_KEY env var
-   template: code-interpreter-v1     # e2b sandbox template id
-   # domain: e2b.dev                # optional; for self-hosted e2b deployments
+   api_key: $E2B_API_KEY            # 需要。或设置 E2B_API_KEY 内侧 var
+   template: code-interpreter-v1     # e2b沙箱模板id域名: e2b.dev
+   # #可选。用于自办的e2b部署
    home_dir: /home/user             # /mnt/user-data is remapped under this directory
-   idle_timeout: 600                # forwarded to e2b's server-side set_timeout()
-   replicas: 3                      # max concurrent sandboxes per gateway process
-   mount_upload_deadline_seconds: 120  # per-sandbox time budget for mount uploads (seconds)
-   ownership:                       # use Redis when more than one gateway shares E2B
+   idle_timeout: 600                # 转发到 e2b 的服务器侧 set_timeout ()
+   replicas: 3                      # 每网关个流程最大并行沙箱
+   mount_upload_deadline_seconds: 120  # 每盒上传时间预算( 秒)
+   ownership:                       # 使用 Redis 超过一个时网关份额 E2B
      type: redis
      redis_url: $REDIS_URL
    reconciliation_interval_seconds: 60
@@ -1539,11 +1539,11 @@ sandbox:
    reconciliation_max_pages: 10
    reconciliation_max_items: 200
    reconciliation_max_seconds: 15
-   mounts:                          # one-shot upload of host files at sandbox start
+   mounts:                          # 开始时对主机文件进行一发上传沙箱
      - host_path: /path/on/host
        container_path: /home/user/shared
        read_only: false
-   environment:                     # forwarded to the sandbox at create time
+   environment:                     # 创建时转发到沙箱
      OPENAI_API_KEY: $OPENAI_API_KEY
 ```
 
@@ -1590,16 +1590,16 @@ Notes specific to `E2BSandboxProvider`:
 sandbox:
    use: deerflow.community.opensandbox:OpenSandboxProvider
    image: python:3.11
-   api_key: $OPEN_SANDBOX_API_KEY     # optional when the SDK env var is set
-   domain: localhost:8080             # OPEN_SANDBOX_DOMAIN fallback
+   api_key: $OPEN_SANDBOX_API_KEY     # 设置 SDK var 时可选
+   domain: localhost:8080             # OPEN_SANDBOX_DOMAIN 回退
    protocol: http
-   request_timeout: 30                # management request timeout seconds
-   ready_timeout: 30                  # create/readiness timeout seconds
-   use_server_proxy: false            # proxy execd/file traffic through server
-   sandbox_timeout: 14400             # remote lifetime; 0 = explicit cleanup
-   bash_command_timeout: 600          # default remote command timeout seconds
-   replicas: 3                        # active + warm cap per gateway process
-   idle_timeout: 600                  # warm seconds before destroy; 0 disables
+   request_timeout: 30                # 管理请求超时秒
+   ready_timeout: 30                  # 创建/准备时间退出秒
+   use_server_proxy: false            # 通过服务器执行/ 文件流量
+   sandbox_timeout: 14400             # 远程寿命。 0 = 明确清理
+   bash_command_timeout: 600          # 默认远程命令超时秒
+   replicas: 3                        # 活性+热帽/网关工艺
+   idle_timeout: 600                  # 销毁前的温暖秒。 0 禁用
    environment:
       PYTHONUNBUFFERED: "1"
 ```
@@ -1664,7 +1664,7 @@ sandbox:
   port: 8080
   container_prefix: deer-flow-sandbox
 
-  # Optional: Additional mounts
+  # 可选: 附加挂载
   mounts:
     - host_path: /path/on/host
       container_path: /path/in/container
@@ -1830,15 +1830,15 @@ For persistent system or language dependencies, extend the published image and k
 FROM enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
 
 USER root
-# Example user dependency; not required by DeerFlow itself.
+# 示例用户依赖性。不需要 DeerFlow 本身。
 RUN apt-get update \
     && apt-get install -y --no-install-recommends graphviz \
     && rm -rf /var/lib/apt/lists/*
 
-# Example Python dependency for work done inside the sandbox.
+# 实例 Python,对沙箱范围内所做工作的依赖。
 RUN python -m pip install --no-cache-dir pandas
 
-# Do not override ENTRYPOINT or CMD; keep the upstream sandbox server startup.
+# 不要推翻 ENTRYPOINT 或 CMD;保留上游沙箱服务器启动。
 ```
 
 Use the custom image in local Docker or Apple Container mode with `sandbox.image`:
@@ -1876,10 +1876,10 @@ Configure the skills directory for specialized workflows:
 
 ```yaml
 skills:
-  # Gateway-visible source root (optional; see resolution order below)
+  # 网关- 可见源根( 可选。 见下文解析顺序)
   path: /custom/path/to/skills
 
-  # Agent-facing POSIX path (default: /mnt/skills, including on Windows)
+  # 代理发光 POSIX 路径(默认: /mnt/skills,包括Windows)
   container_path: /mnt/skills
 ```
 
@@ -1999,7 +1999,7 @@ title:
   enabled: true
   max_words: 6
   max_chars: 60
-  model_name: null  # null = fast local fallback; set a model name to use LLM title generation
+  model_name: null  # null = 快速本地回退。 设置使用模式名 LLM 标题生成
 ```
 
 ### GitHub API Token (Optional for GitHub Deep Research Skill)
@@ -2016,7 +2016,7 @@ DeerFlow supports environment variable substitution using the `$` prefix:
 
 ```yaml
 models:
-  - api_key: $OPENAI_API_KEY  # Reads from environment
+  - api_key: $OPENAI_API_KEY  # 从环境读取
 ```
 
 **Common Environment Variables**:

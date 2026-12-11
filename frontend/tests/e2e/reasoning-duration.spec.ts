@@ -62,7 +62,7 @@ for (const encoding of ["provider", "inline", "none"] as const) {
       exact: true,
     });
     if (encoding !== "none") {
-      // Timers are paused: retries cannot hide an initially expanded panel.
+      // 计时器被暂停:回试无法隐藏一个初始扩展的面板。
       expect(await trigger.getAttribute("aria-expanded")).toBe("false");
       await trigger.click();
       await expect(page.getByText(reasoning, { exact: true })).toBeVisible();
@@ -87,8 +87,8 @@ for (const encoding of ["provider", "inline", "none"] as const) {
     }
     await page.mouse.move(0, 0);
     if (encoding !== "none") {
-      // Resolve the theme token in this browser; Chromium versions serialize
-      // the same color differently (e.g. oklch vs lab).
+      // 解析此浏览器中的主题符号。 Chromium 版本序
+      // 列化的颜色不同 e.g. oklch vs lab).
       const mutedColor = await trigger.evaluate((element) => {
         const probe = document.createElement("span");
         probe.style.color = "var(--muted-foreground)";
@@ -211,8 +211,8 @@ test("keeps completed reasoning collapsed when virtualized history remounts", as
       },
     ],
   });
-  // Supply all 80 groups so pagination cannot keep the list below its 60-group
-  // virtualization threshold.
+  // 提供所有80个组，所以 pagination
+  // 无法将列表保持在其60个组虚拟化阈值以下。
   await page.route(/\/api\/threads\/[^/]+\/messages\/page/, (route) =>
     route.fulfill({
       json: {
@@ -270,8 +270,8 @@ test("keeps completed reasoning collapsed when virtualized history remounts", as
   expect(states.every((state) => state.expanded === "false")).toBe(true);
 });
 
-// Keep the history response pending until the client fallback has painted, then
-// release the persisted duration without remounting the chat.
+// 将历史响应保留到客户端回退已刷
+// 出后再释放持续时间而不重挂聊天。
 for (const content of [answer, ""]) {
   test(`hands a completed live ${content ? "answer" : "processing"} header from client time to persisted time`, async ({
     page,

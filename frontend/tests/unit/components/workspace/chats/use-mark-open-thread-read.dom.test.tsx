@@ -131,7 +131,7 @@ describe("useMarkOpenThreadRead", () => {
     await settle();
     expect(readPosts()).toHaveLength(0);
 
-    // A poll refetched the lists: a scheduled run in this thread changed.
+    // 民意调查重新整理名单:此会话计划运行更改。
     act(() => {
       queryClient.setQueryData(SEARCH_KEY, [thread("t-1", true)]);
     });
@@ -147,8 +147,8 @@ describe("useMarkOpenThreadRead", () => {
     expect(readPosts()).toHaveLength(0);
     cleanup();
 
-    // Not in any loaded list: the server may know better, so returning to
-    // the tab posts again.
+    // 任何已装入的列表中都没有: 服务器
+    // 可能知道得更好， 因此返回标签帖。
     setup({ unread: "absent" });
     await settle();
     expect(readPosts()).toHaveLength(1);

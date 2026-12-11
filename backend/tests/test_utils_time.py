@@ -27,7 +27,7 @@ def test_coerce_iso_converts_unix_float_string() -> None:
     legacy = "1777252410.411327"
     out = coerce_iso(legacy)
     assert _ISO_RE.match(out), out
-    # Round-trip: parsed timestamp matches the original epoch.
+    # 圆通:解析出的时间戳与原时代相匹配。
     parsed = datetime.fromisoformat(out)
     assert abs(parsed.timestamp() - 1777252410.411327) < 1e-3
 
@@ -50,8 +50,8 @@ def test_coerce_iso_handles_empty_and_none() -> None:
 
 
 def test_coerce_iso_does_not_misinterpret_short_numeric() -> None:
-    # A 4-digit year should never be parsed as a unix timestamp; only
-    # 10-digit unix-second strings match the legacy pattern.
+    # 4位数的年份绝不应该被解为unix timettamp;
+    # 只有10位数的unix-second字符串符合后遗症模式。
     assert coerce_iso("2026") == "2026"
 
 
@@ -60,13 +60,13 @@ def test_coerce_iso_handles_unparseable_string() -> None:
 
 
 def test_coerce_iso_rejects_bool() -> None:
-    # ``bool`` is a subclass of ``int`` — must not be treated as epoch 0/1.
+    # ``bool`` 是 ``int`` 的子类——决不能作为"时代0/1"对待。
     assert coerce_iso(True) == "True"
     assert coerce_iso(False) == "False"
 
 
 def test_coerce_iso_handles_tz_aware_datetime() -> None:
-    # str(datetime) would emit a space separator; coerce_iso must use ``T``.
+    # str (日期) 将发出空间分隔符。 coerce_iso 必须使用 ``T``。
     dt = datetime(2026, 4, 27, 1, 13, 30, 411327, tzinfo=UTC)
     out = coerce_iso(dt)
     assert out == "2026-04-27T01:13:30.411327+00:00"
@@ -83,7 +83,7 @@ def test_coerce_iso_handles_tz_naive_datetime_as_utc() -> None:
 
 
 def test_coerce_iso_normalises_non_utc_datetime_to_utc() -> None:
-    # +08:00 wall-clock 09:13 == UTC 01:13.
+    # +08:00 本地时间 09:13 对应 UTC 01:13。
     plus_eight = timezone(timedelta(hours=8))
     dt = datetime(2026, 4, 27, 9, 13, 30, 411327, tzinfo=plus_eight)
     out = coerce_iso(dt)

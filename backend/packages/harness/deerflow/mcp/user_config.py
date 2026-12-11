@@ -68,8 +68,8 @@ def _file_signature(path: Path) -> _FileSignature:
         stat = path.stat()
     except FileNotFoundError:
         return None
-    # Include file identity and ctime: atomic replacement can preserve size and
-    # mtime, while an in-place edit can preserve the inode.
+    # 包含文件身份和ctime:原子替换可以保存大小
+    # 和mtime,而一个位内编辑可以保存inode.
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 

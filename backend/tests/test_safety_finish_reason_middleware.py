@@ -79,7 +79,7 @@ class RaisingDetector:
 
 
 # ---------------------------------------------------------------------------
-# Core trigger behaviour
+# 核心触发行为
 # ---------------------------------------------------------------------------
 
 
@@ -132,10 +132,10 @@ class TestTriggerCriteria:
         patched = result["messages"][0]
         assert patched.tool_calls == []
         assert isinstance(patched.content, str)
-        assert patched.content.strip()  # never persisted empty
+        assert patched.content.strip()  # 从未持续空
         assert "safety-related signal" in patched.content
         assert "returned no content" in patched.content
-        # It must not claim tool calls were suppressed — none existed.
+        # 它不能声称工具调用被压制——不存在。
         assert "were suppressed" not in patched.content
         record = patched.additional_kwargs["safety_termination"]
         assert record["suppressed_tool_call_count"] == 0
@@ -163,7 +163,7 @@ class TestTriggerCriteria:
         validation) and must be treated as blank, not stringified to 'None'."""
         mw = SafetyFinishReasonMiddleware()
         none_content = _ai(response_metadata={"finish_reason": "content_filter"}).model_copy(update={"content": None})
-        assert none_content.content is None  # precondition for the regression
+        assert none_content.content is None  # 回归的先决条件
         result = mw._apply({"messages": [none_content]}, _runtime())
         assert result is not None
         patched = result["messages"][0]
@@ -214,7 +214,7 @@ class TestTriggerCriteria:
         assert mw._apply(state, _runtime()) is None
 
     def test_normal_stop_with_tool_calls_pass_through(self):
-        # Some providers report finish_reason='stop' for tool-call messages.
+        # 某些提供方报告 finish_reason ="停止"用于工具呼叫信息。
         mw = SafetyFinishReasonMiddleware()
         state = {
             "messages": [
@@ -265,7 +265,7 @@ class TestTriggerCriteria:
 
 
 # ---------------------------------------------------------------------------
-# Message rewriting
+# 信件重写
 # ---------------------------------------------------------------------------
 
 
@@ -315,8 +315,8 @@ class TestMessageRewrite:
         assert "function_call" not in patched.additional_kwargs
 
     def test_preserves_other_additional_kwargs(self):
-        # vLLM puts reasoning under additional_kwargs.reasoning; Anthropic
-        # may carry other provider-specific keys. They must not be wiped.
+        # vLLM 将推理放在 additional_kwargs. 解释。
+        # Anthropic 可能携带其他提供者特有的密钥， 不得被擦去。
         mw = SafetyFinishReasonMiddleware()
         state = {
             "messages": [
@@ -444,8 +444,8 @@ class TestMessageRewrite:
         assert "safety-related signal" in patched.content[-1]["text"]
 
     def test_idempotent_on_already_cleared_message(self):
-        # Re-running the middleware on a message we already cleared must not
-        # re-trigger (tool_calls is now empty → fast passthrough).
+        # 在我们已经清除的信息上重运行中间软件，不能重
+        # 触发 tool_calls 现在为空 ~快通。
         mw = SafetyFinishReasonMiddleware()
         state = {
             "messages": [
@@ -468,7 +468,7 @@ class TestMessageRewrite:
             tool_calls=[_write_call()],
             response_metadata={"finish_reason": "content_filter"},
         )
-        # AIMessage auto-generates id; capture it
+        # 自动生成的 ID; 抓取它
         original_id = original.id
         state = {"messages": [original]}
         patched = mw._apply(state, _runtime())["messages"][0]
@@ -476,7 +476,7 @@ class TestMessageRewrite:
 
 
 # ---------------------------------------------------------------------------
-# Detector wiring
+# 探测器接线
 # ---------------------------------------------------------------------------
 
 
@@ -540,7 +540,7 @@ class TestFromConfig:
         )
         mw = SafetyFinishReasonMiddleware.from_config(cfg)
         assert len(mw._detectors) == 1
-        # Confirm the kwargs propagated.
+        # 证实这些矮人已经传播出去了
         state = {
             "messages": [
                 _ai(
@@ -550,7 +550,7 @@ class TestFromConfig:
             ]
         }
         assert mw._apply(state, _runtime()) is not None
-        # Default token no longer matches.
+        # 默认的符号不再匹配。
         state2 = {
             "messages": [
                 _ai(
@@ -575,7 +575,7 @@ class TestFromConfig:
 
 
 # ---------------------------------------------------------------------------
-# Stream event
+# 流出事件
 # ---------------------------------------------------------------------------
 
 
@@ -612,7 +612,7 @@ class TestAuditEvent:
 
         journal.record_middleware.assert_called_once()
         call = journal.record_middleware.call_args
-        # tag is positional or kwarg depending on call style; we use kwargs.
+        # 标记是位置或克瓦格，取决于调用样式。我们使用克瓦格。
         assert call.kwargs["tag"] == "safety_termination"
         assert call.kwargs["name"] == "SafetyFinishReasonMiddleware"
         assert call.kwargs["hook"] == "after_model"
@@ -657,7 +657,7 @@ class TestAuditEvent:
         event is skipped."""
         mw = SafetyFinishReasonMiddleware()
         runtime = MagicMock()
-        runtime.context = {"thread_id": "t-noj"}  # no __run_journal
+        runtime.context = {"thread_id": "t-noj"}  # 无 _ 运行_ journal
         state = {
             "messages": [
                 _ai(
@@ -666,7 +666,7 @@ class TestAuditEvent:
                 )
             ]
         }
-        # Should not raise; should still clear tool_calls.
+        # 不应加价。仍应清 tool_calls.
         result = mw._apply(state, runtime)
         assert result is not None
         assert result["messages"][0].tool_calls == []
@@ -684,7 +684,7 @@ class TestAuditEvent:
                 )
             ]
         }
-        # Must not raise.
+        # 一定不会增加。
         with caplog.at_level("WARNING"):
             result = mw._apply(state, self._runtime_with_journal(journal))
 
@@ -720,7 +720,7 @@ class TestStreamEvent:
             writer(payload)
             dispatched.append(payload)
 
-        # Patch get_stream_writer at the symbol-resolution site.
+        # 补丁 get_stream_writer 在符号分辨率站点。
         import langgraph.config
 
         monkeypatch.setattr(langgraph.config, "get_stream_writer", lambda: fake_writer)
@@ -844,6 +844,6 @@ class TestStreamEvent:
                 )
             ]
         }
-        # Should not raise.
+        # 不应该加薪。
         result = mw._apply(state, _runtime())
         assert result is not None

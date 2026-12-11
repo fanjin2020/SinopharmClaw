@@ -26,7 +26,7 @@ _LEGACY_COLLIDING_IDENTITIES = (
     ("user-94361", "thread-94361"),
 )
 
-# ── thread-data mount configuration ─────────────────────────────────────────
+# QQ 线程数据挂载配置 QQ
 
 
 @pytest.mark.parametrize(
@@ -272,7 +272,7 @@ def test_host_thread_dir_rejects_invalid_thread_id(tmp_path):
         paths.host_thread_dir("../escape")
 
 
-# ── _get_thread_mounts ───────────────────────────────────────────────────────
+# __得到_行_挂载__。相关标识为 `_get_thread_mounts`。
 
 
 def _make_provider(tmp_path):
@@ -388,8 +388,8 @@ def test_get_lark_cli_runtime_mounts_uses_user_auth_dirs(tmp_path, monkeypatch):
     locks_dir = config_dir / "locks"
     data_dir = tmp_path / "users" / "alice" / "integrations" / "lark-cli" / "data"
     if os.name == "nt":
-        # NTFS cannot represent POSIX modes; the contract the credential-tree
-        # hardener establishes on Windows is an owner-only inheritable DACL.
+        # NTFS 不能代表 POSIX 模式。证书-树木硬化器在
+        # Windows上建立的合同是只拥有者可以继承的 DACL.
         owner_sid = _windows_acl_owner_sid(config_dir)
         for hardened in (config_dir, locks_dir, data_dir):
             assert _windows_acl_sids(hardened) == {owner_sid}
@@ -1511,10 +1511,10 @@ async def test_acquire_async_cancellation_cancels_queued_reclaim_before_it_runs(
         assert allow_blocker.wait(timeout=2)
 
     def reuse(*_args, **_kwargs):
-        # We are running on the owned-lifecycle executor. Queue the blocker
-        # behind this worker before returning None; with max_workers=1 it starts
-        # immediately after reuse returns and before the event loop can submit
-        # warm reclaim.
+        # 我们正在运行自有寿命周期执行器。 返回前先
+        # 排出这个工人背后的阻塞器 None; 重复使
+        # 用返回后立即启动 max_workers
+        # = 1), 并且事件循环能够提交温暖的回收。
         original_submit(occupy_lifecycle_executor)
         return None
 
@@ -1527,8 +1527,8 @@ async def test_acquire_async_cancellation_cancels_queued_reclaim_before_it_runs(
         nonlocal submit_count
         submit_count += 1
         future = original_submit(*args, **kwargs)
-        # Submission 1 runs cached reuse; submission 2 is warm reclaim,
-        # now queued behind occupy_lifecycle_executor.
+        # 提交 1 运行缓存再利用。 提交 2 是温暖再生， 现在排
+        # 队后 occupy_lifecycle_executor。
         if submit_count == 2:
             reclaim_submitted.set()
         return future
@@ -1610,8 +1610,8 @@ async def test_acquire_async_lock_waiters_do_not_starve_holder_worker(tmp_path, 
     try:
         assert await asyncio.to_thread(projection_started.wait, 2)
         successors = [asyncio.create_task(provider.acquire_async("thread-holder-deadlock", user_id="default")) for _ in range(2)]
-        # Submission 1 acquired the holder's key. Submissions 2 and 3 are now
-        # both running in the bounded serializer pool, blocked on that same key.
+        # 提交文件1获得了持有者的钥匙，现在提交文件2和
+        # 3都在同一种钥匙上被封住的有界序列器池中运行。
         assert await asyncio.to_thread(waiter_workers_started.wait, 2)
 
         allow_projection.set()
@@ -1857,7 +1857,7 @@ async def test_unknown_broker_probe_stops_creation_before_mounts(tmp_path, monke
     provider.reset()
 
 
-# ── Sandbox client teardown (#2872) ──────────────────────────────────────────
+# QQ沙箱客户端拆解#2872.
 
 
 def _make_provider_with_active_sandbox(tmp_path, sandbox_id: str):
@@ -1965,8 +1965,8 @@ def test_default_shell_outcome_release_reclaim_preserves_isolation(failure_recov
 
     implicit_commands = [call.kwargs["command"] for call in shell.exec_command.call_args_list if call.kwargs.get("id") is None]
     if ambiguous:
-        # Either recycle the container or preserve the fence and use a new
-        # explicit session. Re-entering the old implicit shell is unsafe.
+        # 要么对容器进行循环，要么保留围栏，并使用
+        # 新的明确会话。重新进入旧的隐蔽外壳不安全。
         assert implicit_commands == ["first-command"], "release/reclaim must not erase the implicit-session fence"
     else:
         assert reclaimed_id == info.sandbox_id
@@ -1993,7 +1993,7 @@ def test_failed_dirty_release_cannot_readopt_same_container(failure_recovery_lif
     try:
         acquired_id = provider.acquire("thread-failure-recovery", user_id="alice")
     except RuntimeError as error:
-        # Unrelated acquire failures must not masquerade as a quarantine fix.
+        # 与失败无关的失败不能伪装成隔离装置
         message = str(error).lower()
         assert any(reason in message for reason in ("quarantin", "recycl", "incompatible provisioning policy"))
         return
@@ -2015,7 +2015,7 @@ def test_quarantined_generation_stays_fenced_after_provider_restart(failure_reco
     restarted._ensure_skills_projection = lambda *_args: None
     restarted._thread_skill_projection_active = lambda *_args: False
     restarted._sandbox_id_for_thread = lambda *_args: info.sandbox_id
-    # Fresh metadata intentionally drops all in-memory flags, as discovery does.
+    # 新鲜元数据像发现一样，故意放下所有记忆中旗帜。
     restarted._backend.discover = MagicMock(return_value=type(info).from_dict(info.to_dict()))
     restarted._backend.destroy.side_effect = RuntimeError("stop still failing")
     restarted._backend.create = MagicMock(side_effect=AssertionError("old generation is still running"))
@@ -2060,7 +2060,7 @@ def test_failed_quarantine_write_keeps_dirty_container_tracked(failure_recovery_
 @pytest.mark.parametrize("new_generation", [None, "replacement-generation"])
 async def test_unknown_generation_can_be_replaced_after_confirmed_absence(failure_recovery_lifecycle, monkeypatch, async_acquire, new_generation):
     provider, sandbox, shell, info = failure_recovery_lifecycle
-    info.container_id = None  # Apple Container discovery / older provisioner.
+    info.container_id = None  # 苹果集装箱发现/更老的提供商。
     shell.exec_command.side_effect = httpx.ReadTimeout("command response timed out")
     sandbox.execute_command("uncertain-command")
     provider.release(info.sandbox_id)
@@ -2209,8 +2209,8 @@ async def test_quarantined_runtime_without_endpoint_is_deleted_before_replacemen
 
     def destroy(info):
         assert info is current
-        # Runtime inspection restores identity, not the original cleanup intent.
-        # Force full replacement cleanup even after the deployment switches open.
+        # 运行时检查恢复身份，而不是原清理意图。
+        # 即使在部署开关后，仍强制进行全部更换清理。
         assert info.requires_replacement is True
         assert provider._ownership.owner(info.sandbox_id) == provider._owner_id
         assert info.sandbox_id in provider._local_teardown
@@ -2317,9 +2317,9 @@ async def test_old_quarantine_does_not_destroy_replacement_when_endpoint_is_miss
     assert acquired == old.sandbox_id
     provider._backend.destroy.assert_not_called()
     assert provider._sandbox_infos[acquired] is replacement
-    # The live replacement proves the fenced old generation is absent, so its
-    # stale record is pruned instead of stranding every future create on the
-    # inspect-and-defer path. The replacement itself stays unfenced.
+    # 现场替换证明，被围住的老一代人没有存在，因此
+    # 其陈旧的记录被扭曲了，而不是将未来创造物都抛
+    # 在检查和拖延的道路上。 替换本身没有被束缚。
     assert not provider._quarantine_store().contains(old)
     assert not provider._quarantine_store().contains(replacement)
     provider._backend.complete_absent_teardown.assert_not_called()
@@ -2702,15 +2702,15 @@ def test_probe_recovery_cannot_readmit_non_broker_generation(failure_recovery_li
         provider.release(info.sandbox_id)
         if source == "discovered":
             provider._warm_pool.clear()
-    # Probe outage: the attested non-broker generation keeps serving. Its own
-    # attestation outranks the unreachable deployment-level probe; execution
-    # never ran, so nothing here weakens the credential-placement guarantee.
+    # 检测出局:经过认证的非经纪人一代不断服役。 其自
+    # 己的证明比无法到达的部署级别探测器要高。 处决从未
+    # 运行过，因此这里没有任何东西削弱证书的放置保证。
     assert provider.acquire("thread-failure-recovery", user_id="alice") == info.sandbox_id
     assert provider.get(info.sandbox_id).lark_cli_broker is False
     shell.exec_command.assert_not_called()
     clock.now += lark_cli.LARK_BROKER_MODE_PROBE_RETRY_SECONDS + 1
-    # Probe recovered and now requires broker: every reuse path must replace the
-    # stale generation instead of readmitting it.
+    # 被回收的探测器现在需要经纪人:每条再利用
+    # 路径必须取代被废弃的生成而不必重新使用。
     assert provider.acquire("thread-failure-recovery", user_id="alice") == info.sandbox_id
     assert provider.get(info.sandbox_id).lark_cli_broker is True
     assert provider._sandbox_infos[info.sandbox_id].container_id == "broker-generation"
@@ -2979,7 +2979,7 @@ def test_release_closes_cached_sandbox_client(tmp_path):
     provider.release("sandbox-rel")
 
     sandbox.close.assert_called_once_with()
-    # And the sandbox is parked in the warm pool (container still running).
+    # 而沙箱号则停放于暖水池(集装箱仍在运行).
     assert "sandbox-rel" in provider._warm_pool
     assert "sandbox-rel" not in provider._sandboxes
 
@@ -3006,8 +3006,8 @@ def test_destroy_reports_false_when_teardown_is_deferred(tmp_path):
 
     provider, sandbox, _ = _make_provider_with_active_sandbox(tmp_path, "sandbox-destroy-defer")
     manager = get_sandbox_lease_manager(provider)
-    # reserve_idle_teardown is re-entrant per worker, so the competing
-    # reservation must come from another thread to force the deferral.
+    # reserve_idle_teardown 是每个工人重
+    # 新进入，所以相竞争的保留必须来自另一个会话，以迫使推迟。
     hold = threading.Event()
     release = threading.Event()
 
@@ -3144,7 +3144,7 @@ def test_release_swallows_close_errors(tmp_path, caplog):
         provider.release("sandbox-rel-err")
 
     assert "Error closing sandbox sandbox-rel-err during release" in caplog.text
-    # Still moved to warm pool: client teardown failure must not block lifecycle.
+    # 仍被移入取暖池:客户拆分失败不得阻挡生命周期。
     assert "sandbox-rel-err" in provider._warm_pool
 
 
@@ -3553,8 +3553,8 @@ def test_destroy_completion_does_not_remove_a_replacement_runtime(tmp_path):
 
     def stop(info):
         assert info is old_info
-        # A replacement published by a stale/external callback must survive the
-        # completion of destruction of the old immutable generation.
+        # 由陈旧/外部召回者公布的替代物必
+        # 须活过对旧的不可改变一代的破坏。
         with provider._lock:
             provider._sandbox_infos["same-id"] = replacement
             provider._sandboxes["same-id"] = new_client
@@ -3818,7 +3818,7 @@ def test_acquire_refuses_once_shutdown_began_even_after_a_failed_teardown(tmp_pa
     with pytest.raises(SandboxCapacityExceededError) as async_exc:
         asyncio.run(provider.acquire_async("thread-late", user_id="alice"))
     assert async_exc.value.reason == "shutdown"
-    # A caller already queued on the per-thread serializer rechecks after its wait.
+    # 等待后， 已排队在每行串行器上重新检查。
     with pytest.raises(SandboxCapacityExceededError):
         provider._acquire_internal("thread-late", user_id="alice")
     with pytest.raises(SandboxCapacityExceededError):
@@ -3876,7 +3876,7 @@ def test_shutdown_starting_during_ownership_publish_blocks_activation(tmp_path, 
 
     assert provider._sandboxes == {} and provider._thread_sandboxes == {}
     if path == "warm-reclaim":
-        # Still warm, so shutdown's warm-pool pass destroys it.
+        # 仍然温暖，所以关闭的温暖池将它摧毁。
         assert provider._warm_pool == {"sandbox-late": (info, 1.0)}
     else:
         sandbox_cls.return_value.close.assert_called_once_with()
@@ -3902,10 +3902,10 @@ def test_cleanup_idle_sandboxes_keeps_active_cleanup_and_delegates_warm_expiry(t
     }
 
     calls = []
-    # The idle path destroys through `_destroy_tracked`, not `destroy()`: its
-    # "still idle?" re-check has to run in the same critical section that
-    # reserves the teardown, so it is passed down as a predicate. Asserting on
-    # `destroy` here would pass vacuously — it is no longer on this path.
+    # 闲散的路段破坏 `_destroy_tracked`,而不是
+    # `destroy()`:它的"还被闲置"? 重新检查必须运
+    # 行在保留倒塌的同一条关键路段，所以它被传递下来作为上游。 沉入
+    # `destroy` 这里会空虚地通过——它不再走这条路了。
     provider._destroy_tracked = MagicMock(side_effect=lambda _sandbox_id, **_kw: calls.append("active"))
     provider._reap_expired_warm = MagicMock(side_effect=lambda _idle_timeout: calls.append("warm"))
 
@@ -3913,7 +3913,7 @@ def test_cleanup_idle_sandboxes_keeps_active_cleanup_and_delegates_warm_expiry(t
 
     assert provider._destroy_tracked.call_count == 1
     assert provider._destroy_tracked.call_args.args == ("active-old",)
-    # The gate must actually be a live predicate, not a constant-true placeholder.
+    # 大门必须是一个活的上方，而不是一个恒定的占位符。
     assert provider._destroy_tracked.call_args.kwargs["still_reapable"]() is True
     provider._reap_expired_warm.assert_called_once_with(1.0)
     assert calls == ["active", "warm"]
@@ -4050,7 +4050,7 @@ def test_aio_forced_collision_never_overwrites_active_tenant(
     assert provider._sandbox_infos[sandbox_id] is info_a
 
 
-# --- #4248 regression: readiness-timeout destroy ownership ---
+# -- --#4248回归:准备就绪摧毁所有权 -- --
 
 
 def _make_unready_destroy_provider(tmp_path, *, sandbox_id, base_url, monkeypatch, aio_mod):
@@ -4100,9 +4100,9 @@ def test_create_sandbox_claims_ownership_before_readiness_timeout_destroy(tmp_pa
     )
     monkeypatch.setattr(aio_mod, "wait_for_sandbox_ready", lambda _url, *, timeout=60: False)
 
-    # The heartbeat releases the teardown lease on exit, so the destroy call is
-    # the only place we can observe the `del:` state. Snapshot the lease at
-    # the instant destroy runs.
+    # 心跳释放出退出时的撕裂租赁，因此，摧
+    # 毁呼叫是唯一能够观测 `del:`
+    # 状态的地方。在瞬间摧毁时快照租赁。
     destroy_snapshots: list = []
 
     def destroy_spy(info):
@@ -4178,7 +4178,7 @@ def test_create_sandbox_skips_destroy_when_unready_sandbox_owned_by_peer(tmp_pat
     )
     monkeypatch.setattr(aio_mod, "wait_for_sandbox_ready", lambda _url, *, timeout=60: False)
 
-    # Every claim refuses: peer holds the lease (or the store cannot answer).
+    # 每一份申请都拒绝:同行持有租约(或商店无法回答).
     provider._ownership.claim = lambda _sid, *, for_destroy=False: False
 
     with pytest.raises(RuntimeError, match="failed to become ready"):
@@ -4213,8 +4213,8 @@ def test_reconcile_does_not_adopt_a_container_whose_unready_teardown_is_reserved
     provider._backend.list_running = MagicMock(return_value=[unready_info])
     monkeypatch.setattr(aio_mod, "wait_for_sandbox_ready", lambda _url, *, timeout=60: False)
 
-    # Park the destroy thread after it has reserved the local teardown but
-    # before the `del:` claim lands — the exact window reconcile would adopt in.
+    # 将破坏会话在保留当地拆解后，但在 `del:`
+    # 号索赔之前——准确的窗口调节将采用。
     at_claim, let_claim = threading.Event(), threading.Event()
     real_claim = provider._claim_ownership
 
@@ -4232,16 +4232,16 @@ def test_reconcile_does_not_adopt_a_container_whose_unready_teardown_is_reserved
     reaper.start()
     try:
         assert at_claim.wait(timeout=5), "the unready destroy never reached its claim"
-        # Reserved locally, still running, untracked, and the `del:` marker is
-        # not written yet — exactly the shape reconcile would have adopted
-        # before the reservation wrapped this path.
+        # 在当地保留，仍在运行，没有跟踪，
+        # `del:` 标记尚未被写入——正是在保
+        # 留包裹这条路径之前，形状调节会通过。
         provider._reconcile_orphans()
         assert "unready-race" not in provider._warm_pool, "reconcile adopted a container this instance is tearing down"
     finally:
         let_claim.set()
         reaper.join(timeout=5)
 
-    # The reservation is released once the stop returns, and the destroy did run.
+    # 保留地一旦停止返回就被解除，而毁灭确实在运行。
     provider._backend.destroy.assert_called_once_with(unready_info)
     assert provider._local_teardown == set(), "a teardown reservation outlived the stop it guarded"
 

@@ -98,7 +98,7 @@ def test_make_subagent_additional_kwargs_stamps_stop_reason_when_present():
     assert kwargs[SUBAGENT_RESULT_BRIEF_KEY] == "investigated 3 of 5 sources"
     assert len(kwargs[SUBAGENT_RESULT_SHA256_KEY]) == 64
     assert kwargs[SUBAGENT_STOP_REASON_KEY] == "token_capped"
-    # A clean completed run (no cap) does not carry the field at all.
+    # 清理完成的运行( 无封顶) 根本不携带球场。
     assert SUBAGENT_STOP_REASON_KEY not in make_subagent_additional_kwargs("completed", result="done")
 
 
@@ -108,7 +108,7 @@ def test_format_subagent_result_message_completed_with_stop_reason_notes_the_cap
     content, metadata_error = format_subagent_result_message("completed", result="investigated 3 of 5 sources", stop_reason="token_capped")
     assert content.startswith("Task Succeeded (capped: token budget)")
     assert "investigated 3 of 5 sources" in content
-    # completed suppresses the error blob; the cap lives on stop_reason only.
+    # 完成后压制出错的blob;盖仅活于 stop_reason.
     assert metadata_error is None
 
 
@@ -198,7 +198,7 @@ def test_read_subagent_result_metadata_normalizes_legacy_max_turns_reached():
     stranding as ``in_progress`` in the durable ledger — partial ``result_brief``
     preserved as ``completed + turn_capped`` (Phase 1 was result-bearing), or
     ``failed + turn_capped`` when no result survived."""
-    # With a recovered partial -> completed + turn_capped, partial preserved.
+    # 已回收的部分 - > 完成 + turn_capped,部分保存。
     parsed = read_subagent_result_metadata(
         {
             SUBAGENT_STATUS_KEY: "max_turns_reached",
@@ -214,7 +214,7 @@ def test_read_subagent_result_metadata_normalizes_legacy_max_turns_reached():
         "stop_reason": "turn_capped",
     }
 
-    # No usable result -> failed + turn_capped (terminal, not in_progress).
+    # 无可用结果 - > 失败 + turn_capped (地上，不是 in_progress )。
     parsed_no_result = read_subagent_result_metadata(
         {
             SUBAGENT_STATUS_KEY: "max_turns_reached",

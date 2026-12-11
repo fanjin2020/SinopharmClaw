@@ -73,7 +73,7 @@ def _consume_empty_response_retry(request: ModelRequest) -> bool:
     runtime = getattr(request, "runtime", None)
     context = getattr(runtime, "context", None)
     if not isinstance(context, dict):
-        # Direct middleware calls without runtime context retain one retry per call.
+        # 直接的中间软件呼叫不包含运行时上下文，保留每通呼叫一次重试。
         return True
     if context.get(_EMPTY_RESPONSE_RETRY_CONTEXT_KEY) is _EMPTY_RESPONSE_RETRY_CONSUMED:
         return False
@@ -119,10 +119,10 @@ _AUTH_PATTERNS = (
     "未授权",
 )
 
-# Provider burst-rate (``limit_burst_rate``) signals. This is a *rate-of-change*
-# limit, not a quota limit: the provider throttles when request RPM ramps up too
-# steeply (e.g. the 08:30 morning peak going 0 -> full throttle in seconds).
-# Matched against both the error message and the error ``code``/``type``.
+# 提供方快爆速 ``limit_burst_rate`` 信号。这是*
+# 变化率* 的限制，而不是配额限制:提供方节流管在请求时会过陡地 RPM
+# 上坡 e.g. 08:30 早晨高峰在0 - > 满限流秒后会升起)。
+# 与错误消息和错误 ``code`` / ``type`` 相匹配。
 _BURST_PATTERNS = (
     "limit_burst_rate",
     "rate increased too quickly",
@@ -131,69 +131,69 @@ _BURST_PATTERNS = (
     "突发速率",
 )
 
-# Per-exception retry budget overrides.
+# 例外重试预算的超额。
 #
-# Some transient errors are retriable in principle but expensive to retry at
-# the default budget. StreamChunkTimeoutError in particular fires after the
-# upstream provider has already stalled for `stream_chunk_timeout` seconds
-# (typically 120-240s); a full 3-attempt loop can therefore stack 6-12 minutes
-# of dead air before surfacing the failure to the user. We keep exactly one
-# retry (cheap reconnect that catches genuine transient TCP blips) and then
-# fail fast — the same buffered payload is overwhelmingly likely to fail
-# again at the upstream provider for the same reason.
+# 一些瞬间错误原则上是可以弥补的，但在默认预算下重试费用却很高。
+# StreamChunkTimeoutError 特别是上游提供方已经
+# 停滞了 `stream_chunk_timeout` 秒(通常为
+# 120-240s) 的火灾。 因此，一个完整的3-尝试环路可以在向
+# 用户显示失败之前堆放6-12分钟的死气。我们保存着一个完全的状态。
+# 重试(廉价重接，可捕获真瞬态 TCP 个blips)
+# 并迅速失败——同样缓冲请求数据的同样原因在
+# 上游提供方)时，绝大多数情况下都可能再次失败。
 #
-# Keys are exception class *names* (not classes) so we don't introduce
-# import-time coupling on optional dependencies like langchain-openai. The
-# value is the absolute max attempt count, NOT additional retries — so a
-# value of 2 means "1 first attempt + 1 retry" (the CR-requested
-# "keep one retry" behavior).
+# 键是例外类 * names * (不是类), 所以我们不
+# 会在 Langchain- openai 等可选依赖性上
+# 引入导入时耦合。 值是绝对最大尝试计数， NOT 附加重
+# 试 —— 因此值为 2 表示“ 1 第一次尝试 + 1
+# 重试 ” CR - 请求“ 保持一次重试 ” 行为 )。
 _RETRY_BUDGET_OVERRIDES: dict[str, int] = {
     "EmptyModelResponseError": 2,
     "StreamChunkTimeoutError": 2,
     "ReadTimeout": 2,
 }
 
-# Per-reason retry budget overrides, applied in addition to the per-exception
-# overrides above; the tightest bound wins (so neither loosens the other) and
-# the user-configured ``retry_max_attempts`` still caps everything.
+# 理性重试预算的超常，除了上面的每个例外的超常外适用。最
+# 紧的束缚胜出(因此两者都不放松),用户配置
+# ``retry_max_attempts`` 仍然封顶了一切。
 #
-# A burst-rate (``limit_burst_rate``) 429 gets a tight budget on purpose:
-# retrying into the burst adds demand to the very request-rate slope being
-# throttled, so we keep at most one retry (with a longer backoff) and then shed
-# load rather than hammering the provider. Keys are ``_classify_error`` reasons.
+# 冲出率 ``limit_burst_rate`` 429 得到的预算是专为:
+# 重入爆破增加了需求，导致请求率坡被扭动，因此我们最多只能进
+# 行一次重试(反弹时间更长),然后卸下负荷而不是敲打提供方。
+# 钥匙是 ``_classify_error`` 理由。
 _REASON_RETRY_BUDGETS: dict[str, int] = {
     "burst_rate": 2,
 }
 
-# Lower-cased message of the ``ValueError`` langchain_core raises when a
-# streamed response (HTTP 200) yields no generation chunk at all.
+# 下案发信件 ``ValueError`` langchain_core
+# 当流式传输反应时会提高( )HTTP 200)完全不产生出出出一代分量。
 _EMPTY_STREAM_MARKER = "no generations found in stream"
 
-# An HTTP status written into the text of an error that carries no status:
-# ``[504]`` - but not an index such as ``messages[502]``, which the bracketed
-# form's lookbehind rejects; ``HTTP 502``, ``(HTTP 502)``, ``HTTP/1.1 502``;
-# ``status 503``, ``status: 503``, ``status_code=503``, ``"status": 503``. The
-# keyword is required and must be separated from the number - by spaces or tabs
-# after ``HTTP``, and also by ``:`` or ``=`` after ``status`` - so a bare number
-# (``130504 tokens``), one on the next line or one run into the keyword
-# (``status503``) never counts. Digits are ASCII only: ``\d`` and ``int()``
-# also accept other scripts' digits. The spaces before and after ``:``/``=``
-# are separate runs, which keeps matching linear in the length of the message.
+# 写入一个没有状态的错误文本的 HTTP 状态:
+# ``[504]`` - 但不是诸如 ``messages[502]`` 这样的指数，括号内的表型外观拒
+# 绝。 ``HTTP 502``, ``(HTTP 502)``, ``HTTP/1.1 502`` 等;
+# ``status 503``, ``status: 503``, ``status_code=503``,
+# ``"status": 503``。关键词需要，必须与数字相分离 - 按空格或标签排列，然后
+# ``HTTP``,以及 ``:`` 或减减 ``=`` 之后 ``status`` - 所以一个空的
+# 号码(``130504 tokens``),下行的一通或一通跑入关键词(.``status503``)
+# 永远不算数。数字是 ASCII 仅限: ``\d`` 财务报告和已审计财务报表 ``int()``
+# 并接受其他脚本的位数。 ``:``/``=``
+# 属于单独的运行，它保持了消息长度的线性匹配。
 _IN_BAND_STATUS_RE = re.compile(r"(?<![\w\]])\[([0-9]{3})\]|\bhttp(?:/[0-9](?:\.[0-9])?)?[ \t]+([0-9]{3})\b|\bstatus(?:[ _]?code)?(?:[\"']?[ \t]*[:=][ \t]*|[\"']?[ \t]+)([0-9]{3})\b")
 
-# Runs of ``_``, ``-`` and whitespace. A status-less error's busy check reads each
-# run as one space, so ``rate-limit`` and ``RATE_LIMIT_...`` match ``rate limit``.
+# 运行情况 ``_``, ``-`` 和白空格。一个无状态错误的忙碌检查会将每个运行读取为一个空格，所以 ``rate-limit``
+# 财务报告和已审计财务报表 ``RATE_LIMIT_...`` 匹配( I) ``rate limit``.
 _SEPARATOR_RUN_RE = re.compile(r"[\s_\-]+")
 
-# Exception class names that indicate the upstream stream-chunk watchdog
-# fired because the model stalled mid-flight. These deserve a more specific
-# user-facing message than the generic "temporarily unavailable" copy,
-# because the typical root cause is a long tool-call serialization stalling
-# the upstream stream — and the most actionable advice we can give the user
-# is "ask for a shorter / split output" rather than "wait and retry".
-# Generic connection drops (httpx RemoteProtocolError / ReadError) are
-# intentionally excluded: they routinely fire on transient network blips
-# with normal payloads, where the "split the work" guidance is misleading.
+# 显示由于模型在飞行中停顿而被发射上游的流
+# -cunk监听的例外类名称，这些名称比通用
+# 的"暂时无法"副本更值得使用更具体的用户信
+# 息，因为典型的根源是工具调用串行会延后上
+# 游流——以及我们能够给用户的最可行的建议。
+# 是要“请求更短的 / 分块输出”, 而不是“ 等待和重试 ”。
+# 通用接通滴(httpx RemoteProtocolError
+# / ReadError )被故意排除:它们经常用正常的
+# 有效载荷向瞬态网络泡点射击，其中"分解活性"的指针会误导人。
 _STREAM_DROP_EXCEPTIONS: frozenset[str] = frozenset(
     {
         "StreamChunkTimeoutError",
@@ -201,31 +201,31 @@ _STREAM_DROP_EXCEPTIONS: frozenset[str] = frozenset(
 )
 
 
-# Process-global LLM call concurrency cap. ONE limiter is shared across every
-# ``LLMErrorHandlingMiddleware`` instance and every call path: the lead agent
-# (main event loop), subagents (the isolated persistent loop in
-# subagents/executor.py), ``asyncio.run`` tests, and the sync graph path. That
-# matters because a provider burst-rate (``limit_burst_rate``) limit fires on
-# the *slope* of the request rate, so the cap must bound aggregate in-flight
-# calls process-wide - a per-loop cap (which is what asyncio.Semaphore would
-# give) is defeated the moment subagent fan-out runs on a second loop.
+# 进程-全球 LLM 调用并发盖子。 ONE 限制器在每架
+# ``LLMErrorHandlingMiddleware`` 实例和每个呼叫路径: 线
+# 索智能体 (主事件循环), 子智能体 (子剂中孤立的持久性循环
+# /executor.py), ``asyncio.run`` 测试和同步图路径。
+# 提供方暴发率( 微弱)``limit_burst_rate``限制火灾
+# 请求率的 * slope *,所以封顶必须绑定整个飞行中
+# 的总和呼叫——每起起落的封顶(即 asyncio.Semaphore
+# 在第二个回旋上被击败子智能体扇出后被击败。
 #
-# Correctness invariants the design below preserves:
-#   * Lossless waiter handoff: a permit handed to a waiter is *reserved* for
-#     that waiter at dequeue time (``granted=True``). If the waiter is
-#     cancelled before it wakes, the reserved permit is re-handed to the next
-#     waiter (or freed) - so a cancellation in the post-dequeue/pre-reacquire
-#     window never strands the next waiter with capacity idle.
-#   * Startup-only cap: the cap is resolved ONCE, at the first middleware
-#     construction (``_apply_configured_cap``), and frozen thereafter. Later
-#     ``__init__`` calls never touch the cap - whether they hold a newer or an
-#     older ``AppConfig`` snapshot. This removes the pseudo-generation path
-#     entirely: with no cap mutation at runtime there is no downscale that
-#     could hand excess permits to queued waiters (keeping ``in_flight`` pegged
-#     at the old cap), and no construction-order race where a stale config
-#     constructed after a fresher one could restore a higher cap. Per-attempt
-#     callers only acquire/release. Changing the cap requires a gateway
-#     restart (see ``LlmCallConfig.max_concurrent_calls``).
+# 以下设计保留了正确性变化:
+#   * 无损失的服务员交接:向服务员发放的许可证是 " 保留
+#     ",用于在节奏时向服务员发放(第1段)。
+#     ``granted=True``如果服务员在醒来前被取消， 保留
+#     许可会被重新交给下一个服务员( 或释放) - 所以在后
+#     退/ 预复窗口中取消， 绝不让下一个服务员闲置能力。
+#   * 启动后只加盖: 盖被解 ONCE, 位于第一个中间件构造
+#     ``_apply_configured_cap``, 并在之后
+#     被冻结。 后来 ``__init__``, 呼叫时绝不触碰
+#     盖子 — 无论是新发还是更老 ``AppConfig`` 的
+#     快照。 这完全消除了伪生成路径: 没有盖突变， 位于运行时。
+#     可以在排队服务员中手持多余的许可证(保持 ``in_flight``,
+#     在旧的盖子上接通),在更新后构造出一个有条理的
+#     配置可以恢复更高的盖子的构造顺序竞赛。普通呼叫员只能获得
+#     /释放。改变盖子需要重启网关(见
+#     ``LlmCallConfig.max_concurrent_calls`` )。
 
 
 class _AsyncWaiter:
@@ -277,9 +277,9 @@ class _ProcessWideLimiter:
         self._cond = threading.Condition(self._lock)
         self._in_flight = 0
         self._limit = max(0, limit)
-        # FIFO of async callers waiting on capacity. Each waiter lives on its
-        # caller's loop; release/handoff wakes one across loops via
-        # call_soon_threadsafe so the wakeup runs on the right loop.
+        # FIFO 等待容量的ASync呼叫者。每个服务员都住在其呼叫
+        # 者的回路。发布/手接通过 call_soon_threadsafe
+        # 的回路会唤醒一个回路，所以唤醒在正确的回路上运行。
         self._async_waiters: deque[_AsyncWaiter] = deque()
 
     @property
@@ -310,8 +310,8 @@ class _ProcessWideLimiter:
                 waiter = self._async_waiters.popleft()
                 waiter.granted = True
                 if not self._wake_locked(waiter):
-                    # Owner loop closed: the transferred permit is stranded;
-                    # hand it to the next waiter or free it.
+                    # 关闭所有者环路:转让的许可证被搁浅;
+                    # 交给下一个服务员，或者放走它。
                     self._handoff_granted_permit_locked()
                 return
             if self._in_flight > 0:
@@ -348,16 +348,16 @@ class _ProcessWideLimiter:
             except asyncio.CancelledError:
                 with self._cond:
                     if waiter.granted:
-                        # A permit was reserved for us but we're cancelling
-                        # before waking. Pass the reservation to the next
-                        # waiter (or free it) so it is not stranded.
+                        # 已经给我们保留了许可，但是我们还没
+                        # 醒就取消，把预定的交给下一个服务
+                        # 员(或释放),这样它就不会被困住。
                         self._handoff_granted_permit_locked()
                     else:
-                        # Still queued, never granted (granted is set only when
-                        # dequeued, under the lock): just unregister.
+                        # 仍入队出场，永不批准(只被设定为去队
+                        # 列后出场，被锁下出场):只是未注册。
                         self._async_waiters.remove(waiter)
                 raise
-            return  # woken => granted => we own a permit (already in _in_flight)
+            return  # 已经获得许可(已使用_in_flight)
 
     def _try_acquire_locked(self) -> bool:
         if self._in_flight < self._limit:
@@ -378,9 +378,9 @@ class _ProcessWideLimiter:
             waiter = self._async_waiters.popleft()
             waiter.granted = True
             if self._wake_locked(waiter):
-                return  # ownership transferred; _in_flight unchanged
-            # dead loop; try the next waiter
-        # No async waiter to take it: free the permit and wake a sync waiter.
+                return  # 所有权已转移。 _in_flight 不变的
+            # 死循环。 尝试下一位服务员 No async
+        # 服务员把它带走: 释放许可并唤醒同步服务员。
         if self._in_flight > 0:
             self._in_flight -= 1
         self._cond.notify()
@@ -391,18 +391,18 @@ class _ProcessWideLimiter:
             waiter.loop.call_soon_threadsafe(waiter.event.set)
             return True
         except RuntimeError:
-            return False  # owner loop closed: the wakeup cannot land
+            return False  # 关闭所有者循环: 醒目无法降落
 
 
 _LIMITER_LOCK = threading.Lock()
 _PROCESS_LIMITER: _ProcessWideLimiter | None = None
 
-# Whether the process-wide cap has been resolved yet. The cap is startup-only:
-# the first ``LLMErrorHandlingMiddleware`` ``__init__`` resolves it (creating a
-# limiter for a positive cap, or leaving it ``None`` for a disabled cap) and
-# every subsequent ``__init__`` is a no-op - regardless of whether its
-# ``AppConfig`` snapshot is newer or older than the first. This is the single
-# owner of the cap; per-attempt callers only acquire/release.
+# 是否解决了全过程的上限。 上限是仅启动 :
+# 第一次 ``LLMErrorHandlingMiddleware``
+# ``__init__`` 解决了它(为正顶而设置了限制器，或为已失效的
+# 顶盖而留下了限制器 ``None`` ),随后的每次 ``__init__``
+# 都是不开放的——不管其 ``AppConfig`` 快照是新
+# 快活还是比第一次长活。这是顶盖的单一所有人。空心呼叫者只能获得/释放。
 _CAP_RESOLVED: bool = False
 
 
@@ -433,7 +433,7 @@ def _apply_configured_cap(limit: int) -> None:
     """
     global _PROCESS_LIMITER, _CAP_RESOLVED
     if _CAP_RESOLVED:
-        return  # cap already frozen at first construction; this instance is a no-op
+        return  # 首建时已冻结了上限。 此实例为无
     with _LIMITER_LOCK:
         if _CAP_RESOLVED:
             return
@@ -448,13 +448,13 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
     retry_max_attempts: int = 3
     retry_base_delay_ms: int = 1000
     retry_cap_delay_ms: int = 8000
-    # Longer backoff base used only for burst-rate (limit_burst_rate) 429s, so
-    # the single burst retry lands after the throttle window subsides.
+    # 更长时间的后退基只用于爆速 limit_burst_rate
+    # )429s,因此单起爆的重试地在限流出窗后被倒下。
     burst_retry_base_delay_ms: int = 5000
-    # Process-wide cap on concurrently in-flight LLM calls. 0 disables the cap
-    # (default) so existing deployments see no behavior change; set to a
-    # positive int to bound aggregate concurrency and smooth provider
-    # burst-rate (limit_burst_rate) spikes. See _get_process_limiter.
+    # 飞行中同时加盖全过程上限 LLM 调用。 0 禁用上限( 默
+    # 认), 因此现有部署不会看到行为变化。 设置为正整数到约束集
+    # 合并发和光滑的， 提供方暴发率( E)limit_burst_rate
+    # 钉子，看 _get_process_limiter.
     max_concurrent_llm_calls: int = 0
 
     def __init__(self, *, app_config: AppConfig, **kwargs: Any) -> None:
@@ -463,9 +463,9 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         self.circuit_failure_threshold = app_config.circuit_breaker.failure_threshold
         self.circuit_recovery_timeout_sec = app_config.circuit_breaker.recovery_timeout_sec
 
-        # Retry / backoff / concurrency knobs are all configured via the
-        # ``llm_call`` section of config.yaml; they override the class defaults
-        # above so operators can tune them without code changes.
+        # 重试 / backoff / 并发 knobs 全部通过
+        # config.yaml ``llm_call`` 的区段配置。
+        # 它们覆盖上面的类默认， 这样操作员可以不修改代码而调取它们。
         llm_call = app_config.llm_call
         self.retry_max_attempts = llm_call.retry_max_attempts
         self.retry_base_delay_ms = llm_call.retry_base_delay_ms
@@ -473,26 +473,26 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         self.burst_retry_base_delay_ms = llm_call.burst_retry_base_delay_ms
         self.max_concurrent_llm_calls = llm_call.max_concurrent_calls
 
-        # Resolve the process-wide cap (startup-only: the first ``__init__`` in
-        # the process wins and freezes it; later instances - newer or older
-        # config - are no-ops). Per-attempt callers only acquire/release, so the
-        # cap can never be mutated at runtime and there is no downscale or
-        # config-freshness race to admit waiters above the live cap.
+        # 解决全过程的上限(仅启动:进程的第一个 ``__init__``
+        # 胜出并被冻结。后起的例子-更新或更老的配置
+        # -是无操作的). per-applected callers
+        # 只获得/释放，因此上限在运行时时永远不能被突变，并
+        # 且没有下限或配置-新鲜的比赛来让服务员在活封上方进入。
         _apply_configured_cap(self.max_concurrent_llm_calls)
 
-        # Circuit Breaker state
+        # 断路器状态
         self._circuit_lock = threading.Lock()
         self._circuit_failure_count = 0
-        # Recovery timing uses a monotonic clock, not wall time: ``_circuit_open_until``
-        # is a *duration* deadline (now + recovery_timeout_sec), and a wall-clock
-        # backward step (NTP correction, VM resume, manual change) while the circuit
-        # is open would hold the fast-fail window open far past the configured
-        # timeout — shedding every LLM call until the clock caught up — while a
-        # forward jump would end it early. ``time.monotonic`` never moves backward
-        # and matches the rest of the harness's timeout/deadline convention. The
-        # reference is instance-held so tests can inject a deterministic clock.
-        # ``0.0`` is below any monotonic reading, so the initial closed state never
-        # reads as a pending open window.
+        # 恢复时间使用单调时钟，而非墙上时间: ``_circuit_open_until``
+        # 是*期限*最后期限(现在+ recovery_timeout_sec
+        # ),以及墙上时钟后退 NTP 纠正， VM 恢
+        # 复，手动改变),而电路开通时会让快故障窗口在所配置的超时时时开出——
+        # 每拨 LLM 来一次电话直到钟被赶上——同时一个时间会一直持续到9:
+        # 跳出会提前结束它。 ``time.monotonic``
+        # 绝不向后移动， 并匹配其余的跳出/ 死线
+        # 常规。 引用为实例控取， 因此测试可以注入定时钟。
+        # ``0.0`` 低于任何单调读取，因此
+        # 初始的闭合状态从不读取为待发开出窗口。
         self._circuit_clock = time.monotonic
         self._circuit_open_until = 0.0
         self._circuit_state = "closed"
@@ -627,12 +627,12 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         lowered = detail.lower()
         error_code = _extract_error_code(exc)
         status_code = _extract_status_code(exc)
-        # A provider that has already answered ``200`` reports a later failure
-        # inside the stream; the openai SDK raises it as a bare ``APIError`` with
-        # no status code and no response. Only such status-less errors take a
-        # status from their own fields and text (``_extract_in_band_status``).
-        # As with a mid-stream ``ReadError``, a retry re-runs the whole call:
-        # tokens the failed attempt already streamed are not taken back.
+        # 已经回答过 ``200`` 的A提供方报告后来在溪流内部出现故障;
+        # Openai SDK 将其提升为赤裸裸 ``APIError``,没有
+        # 状态代码，也没有回应。 只有这种无状态的错误才会从自己的字段和文本
+        # ``_extract_in_band_status`` 中获取状态。
+        # 与中流 ``ReadError`` 一样,
+        # 已流出的失败尝试不收回。
         status_less = status_code is None
 
         if isinstance(exc, EmptyModelResponseError):
@@ -641,11 +641,11 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
             return False, "quota"
         if _matches_any(lowered, _AUTH_PATTERNS):
             return False, "auth"
-        # Burst-rate (limit_burst_rate) 429 is retriable but needs its own
-        # policy: a tight retry budget and a longer backoff base (see
-        # _REASON_RETRY_BUDGETS / _build_retry_delay_ms). Detected before the
-        # generic 429->transient mapping so it isn't lumped in with ordinary
-        # transient errors.
+        # 血压率(limit_burst_rate)429是可收回
+        # 的，但需要自己的政策:严格重审预算和较长的后退基地(见
+        # _REASON_RETRY_BUDGETS /
+        # _build_retry_delay_ms)),在通用429->
+        # 活性映射之前被检测出，所以它不会被混入普通活性瞬间误差。
         if _matches_any(lowered, _BURST_PATTERNS) or _matches_any(str(error_code).lower(), _BURST_PATTERNS):
             return True, "burst_rate"
 
@@ -659,27 +659,27 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
             "WriteTimeout",
             "PoolTimeout",
             "TimeoutException",
-            "ReadError",  # httpx.ReadError: connection dropped mid-stream
-            "RemoteProtocolError",  # httpx: server closed connection unexpectedly
-            "StreamChunkTimeoutError",  # langchain-openai: chunk gap exceeded stream_chunk_timeout
+            "ReadError",  # httpx.ReadError: 中游连接下降
+            "RemoteProtocolError",  # httpx: 服务器意外关闭连接
+            "StreamChunkTimeoutError",  # 朗链-开非:块差距已超过 stream_chunk_timeout
         }:
             return True, "transient"
-        # Upstream sometimes returns ``200 OK`` with an empty
-        # ``generations`` list (observed against Volces "coding" /
+        # 上游有时会以空 ``generations`` 列表(被
+        # 观察与沃尔斯"编码"相对抗)返回 ``200 OK``.
         # ark.cn-beijing.volces.com). ``langchain_core.language_models.
-        # chat_models.ainvoke`` then crashes with
-        # ``IndexError: list index out of range`` at
-        # ``llm_result.generations[0][0].message``. That isn't really a
-        # client bug — it's a transient upstream-payload glitch — so we
-        # route it through the same retry/backoff path as other transient
-        # provider failures rather than failing the whole run.
+        # chat_models.ainvoke `` then crashes with ``
+        # IndexError:列表索引出行范围
+        # `` at `` llm_result. geners [0][0]
+        # .message's. 这其实不是一个客户端错误——是一个瞬间上行负荷的
+        # 故障——所以我们通过与其他瞬间相同的重试/后行路径来进行路径的引导。
+        # 提供方失败了而不是整个运行失败。
         if isinstance(exc, IndexError):
             return True, "transient"
-        # The streaming counterpart of the empty-``generations`` glitch above:
+        # 上方空- ``generations`` 相接的流线:
         # ``langchain_core.language_models.chat_models.generate_from_stream``
-        # raises ``ValueError("No generations found in stream.")`` when the
-        # provider answers ``200 OK`` but the stream carries no chunk at all.
-        # Same upstream-payload glitch, same retry/backoff path.
+        # 当提供方回答 ``200 OK`` 时， 提高
+        # ``ValueError("No generations found in stream.")``, 但溪流完全没有块。
+        # 相同的上游负载故障， 相同的重试/后退路径。
         if isinstance(exc, ValueError) and _EMPTY_STREAM_MARKER in lowered:
             return True, "transient"
         if status_less:
@@ -781,14 +781,14 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         base = self.burst_retry_base_delay_ms if reason == "burst_rate" else self.retry_base_delay_ms
         cap = self.retry_cap_delay_ms
         seed = base if prev_delay_ms is None else prev_delay_ms
-        # Clamp the window to the cap *before* drawing so the jitter spreads
-        # uniformly across [base, min(cap, seed*3)] instead of concentrating at
-        # the cap: with defaults seed*3 (=15000) >> cap (=8000), drawing
-        # randint(base, seed*3) then min(delay, cap) would put ~70% of draws at
-        # exactly cap, re-clustering a fleet that the jitter is meant to spread.
+        # 将窗口粘贴到盖 * 之前， 画出, 使焦点统一横穿 [基，
+        # 分( 盖， 种子 *3)] 而不是集中在盖上: 默认为种子
+        # *3( = 1500) + 盖 ( = 8000), 画出
+        # randint( 基， 种子 *3), 然后将 min(
+        # 延迟， 盖) 放置 ~70% 重新组装一个紧张的舰队以示扩散
         high = min(cap, max(base, seed * 3))
         if high < base:
-            return cap  # base exceeds cap (misconfiguration): the cap wins
+            return cap  # 基准超过上限( 错位): 上限获胜
         return random.randint(base, high)
 
     def _build_retry_message(
@@ -805,11 +805,11 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
             "burst_rate": "provider is throttling request burst rate",
             "empty_response": "provider returned an empty response",
         }.get(reason, "provider request failed temporarily")
-        # ``max_attempts`` is the *effective* budget for this call (from
-        # ``_max_attempts_for``), not the configured ceiling: a burst-rate call
-        # is capped at 2 attempts, so its message must read ``1/2`` not ``1/3``
-        # even when ``retry_max_attempts`` is the default 3 - otherwise the UI
-        # promises a retry that will never happen.
+        # ``max_attempts`` 是这个电话的*有效*预算(来自
+        # ``_max_attempts_for`` ),而不是配置的上限:一
+        # 个突起率的呼叫被封顶到两次尝试，所以它的信息必须读作 ``1/2``
+        # 而不是 ``1/3``,即使 ``retry_max_attempts``
+        # 是默认的3——否则 UI 承诺进行永远不会发生的重试。
         return f"LLM request retry {attempt}/{max_attempts}: {reason_text}. Retrying in {seconds}s."
 
     def _build_circuit_breaker_message(self) -> str:
@@ -853,13 +853,13 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         if reason == "empty_response":
             return "The configured LLM provider returned an empty response after one automatic retry. Please continue the conversation or use a different model."
         if reason in {"busy", "transient"}:
-            # Stream-drop failures (chunk-gap timeout, peer-closed connection,
-            # raw read error) almost always point at a single oversized
-            # tool-call payload — the model spent so long serializing JSON
-            # arguments that the upstream provider buffered and the stream
-            # gap exceeded `stream_chunk_timeout`. Surfacing this distinct
-            # cause lets the user split or shorten their next request
-            # instead of helplessly retrying the same prompt.
+            # 流中断、分块间隔超时、对端断开或底层读取失
+            # 败，通常与单次工具调用的数据过大有关。模型
+            # 序列化 JSON 参数耗时过长，导致提供方缓
+            # 冲，分块间隔超过 stream_chunk_timeout。
+            # 单独呈现该原因便于定位。
+            # cause 允许用户拆分或缩短其下
+            # 一个请求，而不是无助地重试同一提示。
             if type(exc).__name__ in _STREAM_DROP_EXCEPTIONS:
                 return (
                     "The model's streaming response was interrupted before it could "
@@ -890,9 +890,9 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         return {
             "type": "llm_retry",
             "attempt": attempt,
-            # Effective budget for this call (burst-rate == 2), not the
-            # configured ceiling - the frontend renders this and the
-            # ``message`` below, so both must describe the loop that runs.
+            # 有效的预算用于这个呼叫(burst-rate ==
+            # 2),而不是配置的上限——前端使这个和下面的
+            # ``message``,所以两者都必须描述运行的回路。
             "max_attempts": max_attempts,
             "wait_ms": wait_ms,
             "reason": reason,
@@ -965,7 +965,7 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
                 self._record_success(admission=admission)
                 return response
             except GraphBubbleUp:
-                # Preserve LangGraph control-flow signals (interrupt/pause/resume).
+                # 保存 LangGraph 控制-流信号(中断/暂停/再接).
                 self._release_half_open_probe(admission=admission)
                 raise
             except Exception as exc:
@@ -1001,7 +1001,7 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
                 if retriable and reason not in _NON_CIRCUIT_FAILURE_REASONS:
                     self._record_failure(admission=admission)
                 else:
-                    # These outcomes do not show that the provider is broadly unavailable.
+                    # 这些结果并未表明，基本上无法获得提供方这一数额。
                     self._release_half_open_probe(admission=admission)
                 return self._build_user_fallback_message(exc, reason)
 
@@ -1030,7 +1030,7 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
                     self._record_success(admission=admission)
                     return response
                 except GraphBubbleUp:
-                    # Preserve LangGraph control-flow signals (interrupt/pause/resume).
+                    # 保存 LangGraph 控制-流信号(中断/暂停/再接).
                     self._release_half_open_probe(admission=admission)
                     raise
                 except Exception as exc:
@@ -1066,12 +1066,12 @@ class LLMErrorHandlingMiddleware(AgentMiddleware[AgentState]):
                     if retriable and reason not in _NON_CIRCUIT_FAILURE_REASONS:
                         self._record_failure(admission=admission)
                     else:
-                        # These outcomes do not show that the provider is broadly unavailable.
+                        # 这些结果并未表明，基本上无法获得提供方这一数额。
                         self._release_half_open_probe(admission=admission)
                     return self._build_user_fallback_message(exc, reason)
         except asyncio.CancelledError:
-            # Cancellation can arrive during admission, the provider call, retry
-            # event delivery, or backoff. It is not a provider failure.
+            # 取消可以在录取期间到达， 即提供方呼叫、
+            # 重试事件交付或退后。 这不是提供方失败。
             self._release_half_open_probe(admission=admission)
             raise
 

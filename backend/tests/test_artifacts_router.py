@@ -22,8 +22,8 @@ from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME, INTERN
 from deerflow.config.paths import Paths, make_safe_user_id
 from deerflow.sandbox.lease import get_sandbox_lease_manager
 
-# Browsers render any XML MIME type as a document, so an XHTML-namespaced
-# script in a plain .xml file runs in the application origin as well.
+# 浏览器将任意 XML MIME 类型变成文档，因此 XHTML
+# -在平原.xml文件中的命名脚本也在应用程序源头运行。
 XHTML_SCRIPT_XML = '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><script>alert("xss")</script></html>'
 
 ACTIVE_ARTIFACT_CASES = [
@@ -208,7 +208,7 @@ def test_shared_image_blob_requires_existing_thread_access(tmp_path, monkeypatch
         owner = "reader" if record_state == "owned" else None if record_state == "shared" else "owner"
         asyncio.run(thread_store.create("thread-1", user_id=owner))
         if record_state == "deleted":
-            # Checkpoint cleanup can fail independently of metadata deletion.
+            # 检查点清理可以独立于元数据删除而失败。
             asyncio.run(thread_store.delete("thread-1", user_id=owner))
 
     metadata_reads, blob_reads, store_probes = [], [], []
@@ -575,9 +575,9 @@ def _update_artifact_via_handler(path: str, *, current: str, content: str):
 
 
 def test_update_artifact_rejects_dot_dot_escape_from_outputs(tmp_path, monkeypatch) -> None:
-    # The outputs-only guard used to be a string-prefix check on the raw path,
-    # so ``outputs/../uploads/...`` passed it and the resolver only confines to
-    # ``user-data/`` — letting PUT overwrite a sibling upload.
+    # 输出-只管的守护器曾经是生道上的一个字符串-前缀检查，所以
+    # ``outputs/../uploads/...`` 通过，解析器只限制在
+    # ``user-data/`` ——让 PUT 覆盖一个兄弟上传。
     _, uploads = _patch_real_thread_paths(monkeypatch, tmp_path)
     victim = uploads / "victim.txt"
     victim.write_text("before", encoding="utf-8")
@@ -590,8 +590,8 @@ def test_update_artifact_rejects_dot_dot_escape_from_outputs(tmp_path, monkeypat
 
 
 def test_update_artifact_rejects_percent_encoded_dot_dot_over_http(tmp_path, monkeypatch) -> None:
-    # Browsers and HTTP clients collapse a literal ``..`` before sending, but
-    # ``%2e%2e`` reaches the route intact and Starlette decodes it to ``..``.
+    # 浏览器和 HTTP 客户端在发送前会崩溃一字 ``..``,但
+    # ``%2e%2e`` 到达了路线完整，而Starlette将其解码为 ``..``.
     _, uploads = _patch_real_thread_paths(monkeypatch, tmp_path)
     victim = uploads / "victim.txt"
     victim.write_text("before", encoding="utf-8")
@@ -805,9 +805,9 @@ def test_update_artifact_cancellation_drains_remote_sync_before_releasing_write(
 
     asyncio.run(run_cancelled_update())
 
-    # The coherent final remote/host state is the regression oracle. Merely
-    # observing that the task is still pending after one loop turn is not:
-    # the old rollback/release path also needed additional scheduling turns.
+    # 一致的终极远程/主机状态是回归预言。 仅
+    # 是看到任务在循环转弯后仍未完成， 并不:
+    # 旧的回滚/放出路径也需要额外的排程转弯。
     assert provider.sandbox.updates == [("/mnt/user-data/outputs/note.txt", b"after")]
     assert artifact_path.read_text(encoding="utf-8") == "after"
 
@@ -1052,8 +1052,8 @@ def test_artifact_digest_invalidates_when_file_identity_changes(tmp_path, monkey
     def controlled_stat(path, *args, **kwargs):
         return SimpleNamespace(**metadata) if path == artifact_path else original_stat(path, *args, **kwargs)
 
-    # Control the metadata rather than depending on filesystem clock resolution
-    # or treating Windows creation time as a POSIX change time.
+    # 控制元数据，而不是依赖于文件系统时钟分辨率或将
+    # Windows创建时间作为 POSIX 更改时间处理。
     monkeypatch.setattr(Path, "stat", controlled_stat)
     artifacts_router._sha256_of_file_cached.cache_clear()
     assert artifacts_router._sha256_of_file(artifact_path) == hashlib.sha256(b"old report").hexdigest()
@@ -1152,8 +1152,8 @@ def test_get_artifact_forces_download_for_active_content(tmp_path, monkeypatch, 
     assert isinstance(response, FileResponse)
     assert response.headers.get("content-disposition", "").startswith("attachment;")
     assert response.headers.get("x-content-type-options") == "nosniff"
-    # The forced-download branch must carry a real SHA-256 ETag so the
-    # frontend can enable inline editing (see issue #4864 review feedback).
+    # 被强制下載的分行必须携带一个真 SHA -256 ETag,
+    # 这样前端就可以进行内置编辑(参见问题#4864审查反馈).
     assert response.headers.get("etag") == f'"{hashlib.sha256(content.encode()).hexdigest()}"'
 
 
@@ -1174,8 +1174,8 @@ def test_get_artifact_forces_download_for_active_content_in_skill_archive(tmp_pa
 
 @pytest.mark.parametrize("in_skill_archive", [False, True])
 def test_get_artifact_forces_download_for_any_xml_subtype(tmp_path, monkeypatch, in_skill_archive: bool) -> None:
-    # Whether .rss guesses to application/rss+xml depends on the host's
-    # mime.types file, so pin the guess to exercise the +xml rule on both paths.
+    # .rs猜测到应用程序/rss+xml是否取决于主机的文件
+    # mime.types,所以将猜测在两个路径上都固定以锻炼出+xml规则。
     content = '<?xml version="1.0"?><rss><x:script xmlns:x="http://www.w3.org/1999/xhtml">alert("xss")</x:script></rss>'
     monkeypatch.setattr(artifacts_router.mimetypes, "guess_type", lambda *_args, **_kwargs: ("application/rss+xml", None))
     if in_skill_archive:
@@ -1211,8 +1211,8 @@ def test_get_artifact_forces_download_for_any_xml_subtype(tmp_path, monkeypatch,
     ],
 )
 def test_is_active_content_mime_type_covers_html_and_xml_documents(mime_type: str) -> None:
-    # MIME guesses depend on the host database (Windows uses image/svg), so
-    # classification is pinned on MIME types directly.
+    # MIME 猜想依赖于主机数据库(Windows使用图
+    # 像/svg),因此分类直接被固定在 MIME 类型上。
     assert artifacts_router._is_active_content_mime_type(mime_type)
 
 
@@ -1225,8 +1225,8 @@ def test_is_active_content_mime_type_keeps_passive_types_inline(mime_type: str |
 
 
 def test_get_artifact_xml_download_supports_bounded_range_requests(tmp_path, monkeypatch) -> None:
-    # The artifacts panel previews .xml as code through a Range fetch, so
-    # forcing the attachment disposition must keep the bounded preview.
+    # 产物面板通过 Range 获取将.xml 预览
+    # 为代码， 因此强制附加处理必须保留已绑定的预览。
     payload = ('<?xml version="1.0"?><items>' + "<item>0123456789</item>" * 50_000 + "</items>").encode()
     artifact_path = tmp_path / "large.xml"
     artifact_path.write_bytes(payload)
@@ -1266,8 +1266,8 @@ def test_get_artifact_download_false_does_not_force_attachment(tmp_path, monkeyp
 
 
 def test_get_artifact_binary_preview_is_inline_file_response(tmp_path, monkeypatch) -> None:
-    # Binary (non-text, non-active-content) artifacts must go through the
-    # "inline_file" plan so get_artifact serves them via FileResponse.
+    # 二进制(非文本、非活性内容)产物必须经过 " inline_file " 计划，
+    # 这样 get_artifact 通过 FileResponse 服务于这些产物。
     artifact_path = tmp_path / "clip.mp3"
     artifact_path.write_bytes(b"\x00\x01ID3fakeaudiobytes")
 
@@ -1281,18 +1281,18 @@ def test_get_artifact_binary_preview_is_inline_file_response(tmp_path, monkeypat
 
 
 def test_get_artifact_binary_preview_supports_range_requests(tmp_path, monkeypatch) -> None:
-    # Regression test for #3240: dragging an audio/video artifact's seek bar
-    # reset playback to the start because the binary-preview branch used to
-    # buffer the whole file into a plain Response, which ignores byte-Range
-    # requests entirely (always 200 + full body, never 206). Browsers fall
-    # back to restarting playback from byte 0 when a seek's Range request
-    # doesn't come back as 206. FileResponse (used for the "file" plan
-    # already) handles Range/If-Range natively, so switching the binary
-    # branch to FileResponse fixes seeking for free.
-    # Cycle through all 256 byte values (incl. \x00) so is_text_file_by_content
-    # correctly sniffs this as binary, same as a real audio file would be -- an
-    # all-printable-ASCII payload would (correctly) be sniffed as text and miss
-    # the branch this test targets.
+    # 后退测试#3240:将音频/视频产物的求回栏重
+    # 置回放程序拖到开始，因为二进制预览分支用于将整个
+    # 文件缓冲到一个平版响应中，它完全忽略了字节-行
+    # 距请求(总是200+全体，从不206),当一个求
+    # 回行距请求时，浏览器会从字节0中倒回重启回放。
+    # 而不是回到206. FileResponse (已经用于“文
+    # 件”计划) 处理 Range/If-Range 本地， 所以将
+    # 二进制分支切换为 FileResponse 免费求取的修补。
+    # 循环通过所有256字节值(包括\x00),所以
+    # is_text_file_by_content 正确嗅出这个为二进
+    # 制，与真实音频文件一样——一个可全打印的- ASCII
+    # 请求数据会被以文本嗅出(正确)并错过了这个测试目标的分支。
     payload = bytes(i % 256 for i in range(1_000_000))
     artifact_path = tmp_path / "clip.mp3"
     artifact_path.write_bytes(payload)
@@ -1367,8 +1367,8 @@ def _capture_resolved_user_id(monkeypatch, tmp_path) -> dict:
 
 
 def test_get_artifact_scopes_to_trusted_owner_header(tmp_path, monkeypatch) -> None:
-    # An internal caller acting for an owner must resolve the artifact under
-    # that owner's storage, not the synthetic internal user.
+    # 内部打电话者为业主代理，必须解决该业
+    # 主储存下的产物，而不是合成内部用户。
     seen = _capture_resolved_user_id(monkeypatch, tmp_path)
     request = _make_internal_request("owner-123")
 
@@ -1378,10 +1378,10 @@ def test_get_artifact_scopes_to_trusted_owner_header(tmp_path, monkeypatch) -> N
 
 
 def test_get_artifact_normalizes_raw_owner_id_from_trusted_header(tmp_path, monkeypatch) -> None:
-    # The trusted header carries the raw platform owner id (channel workers
-    # send it unsanitized; see ChannelManager._owner_headers), while run files
-    # live under the make_safe_user_id bucket — so a raw id with chars outside
-    # [A-Za-z0-9_-] must resolve to the normalized bucket, not the raw one.
+    # 被信任的"头"搭载了原始平台所有者ID(通道工人发送它未卫生。见
+    # ChannelManager. _owner_headers),同时运行文件活在
+    # make_safe_user_id 桶下——所以一个有外出字符的"生"
+    # ID[A-Za-z0-9_-]必须决心去正版的"活"桶，而不是生"活地".
     seen = _capture_resolved_user_id(monkeypatch, tmp_path)
     raw_owner = "ou_7d8a.6e6d@example:id"
     request = _make_internal_request(raw_owner)
@@ -1393,8 +1393,8 @@ def test_get_artifact_normalizes_raw_owner_id_from_trusted_header(tmp_path, monk
 
 
 def test_get_artifact_without_owner_header_falls_back_to_effective_user(tmp_path, monkeypatch) -> None:
-    # No owner header → no override; resolution falls back to the effective user
-    # (user_id=None lets resolve_thread_virtual_path apply its default).
+    # 没有所有者头-没有覆盖。解析回归有效用户 user_id = None
+    # 让 resolve_thread_virtual_path 应用默认。
     seen = _capture_resolved_user_id(monkeypatch, tmp_path)
     request = _make_internal_request(None)
 
@@ -1404,8 +1404,8 @@ def test_get_artifact_without_owner_header_falls_back_to_effective_user(tmp_path
 
 
 def test_get_artifact_ignores_owner_header_for_non_internal_caller(tmp_path, monkeypatch) -> None:
-    # The owner header is only trusted for internal callers; a normal user
-    # carrying it must not be able to read another user's storage.
+    # 拥有者头头只信任内部呼叫者。携带它的
+    # 普通用户必须不能读取另一个用户的存储。
     seen = _capture_resolved_user_id(monkeypatch, tmp_path)
     request = _make_internal_request("owner-123", system_role="user")
 
@@ -1429,9 +1429,9 @@ def test_skill_archive_preview_rejects_oversized_member_before_decompression(tmp
 
 
 def test_get_artifact_large_text_skips_content_hashing(tmp_path, monkeypatch) -> None:
-    # A text artifact larger than MAX_EDITABLE_ARTIFACT_BYTES must not be hashed
-    # on every GET / Range request (performance P1 from review). The response
-    # still streams with an opaque metadata validator, not an editable digest.
+    # 文本产物大于 MAX_EDITABLE_ARTIFACT_BYTES
+    # 的，不能从审查中将每 GET /范围请求(性能 P1 )进
+    # 行散列。 反应仍然流出不透明元数据的验证器，而不是可编辑的文摘。
     payload = b"a" * (artifacts_router.MAX_EDITABLE_ARTIFACT_BYTES + 1)
     artifact_path = tmp_path / "large.txt"
     artifact_path.write_bytes(payload)
@@ -1454,8 +1454,8 @@ def test_get_artifact_large_text_skips_content_hashing(tmp_path, monkeypatch) ->
 
 
 def test_get_artifact_large_active_content_skips_content_hashing(tmp_path, monkeypatch) -> None:
-    # Active content (e.g. .html) is force-downloaded. A large active file must
-    # still force a download but skip the full-file SHA-256 pass (performance P1).
+    # 活性内容 e.g.html) 被强制下載。 大型活性文件仍需要强制下载，但跳
+    # 过完整文件 SHA - 256 pass (performance P1 ).
     payload = "<html>" + ("a" * (artifacts_router.MAX_EDITABLE_ARTIFACT_BYTES + 1)) + "</html>"
     artifact_path = tmp_path / "large.html"
     artifact_path.write_text(payload, encoding="utf-8")

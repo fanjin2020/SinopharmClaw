@@ -175,7 +175,7 @@ async def test_self_update_removing_knowledge_keeps_next_turn_admissible(self_up
     assert store.get_soul("researcher", user_id="alice") == "Research soul"
     assert canonicalize_knowledge_scope(store.get("researcher", user_id="bob").knowledge_scope) == scope
 
-    # Clearing a default must not admit an explicit scope without tool access.
+    # 清除缺省不得承认没有工具访问的明确范围。
     with pytest.raises(HTTPException) as error:
         admit_message_knowledge_scope({"messages": [HumanMessage(content="Search", additional_kwargs={"knowledge_scope": scope})]}, assistant_id="researcher", app_config=app, agent_config=updated)
     assert error.value.status_code == 422

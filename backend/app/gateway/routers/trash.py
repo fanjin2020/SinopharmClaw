@@ -33,14 +33,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/trash", tags=["trash"])
 
-# The reconciliation half of the retention sweep walks every row and every
-# file of the caller (``list_all_for_sweep`` + a stat per row + a walk of
-# ``projects/**``), while the expiry purge is an indexed candidate scan. Since
-# reconciliation only bounds external interference and orphaned staging — both
-# already behind the 24-hour guard — the lazy listing trigger throttles it to
-# one run per user per interval. The retention guarantee is unaffected: expiry
-# purging still runs on every trigger, and the startup sweep reconciles
-# unconditionally.
+# 保存的调节半部分将每个行和每个文件都扫描到呼叫者
+# ``list_all_for_sweep`` +每行一个统计数据+走
+# ``projects/**`` ),而到期后清理则是一个
+# 索引化的候选人扫描。 由于调节只限制外部干涉和孤儿的中场——
+# 两者都已经放在24小时警卫之后，懒惰的上市触发它被推倒在了
+# 每个用户每间隔运行一次。 保留保证不
+# 会受到影响: 过期清理仍然在每一个触发
+# 器上运行， 而启动扫描会无条件调节。
 _RECONCILIATION_MIN_INTERVAL_SECONDS = 900
 _LAST_RECONCILIATION: dict[str, float] = {}
 
@@ -113,7 +113,7 @@ def _projects_config() -> ProjectsConfig:
 
 
 def _not_found() -> HTTPException:
-    # Fail closed: foreign documents/projects are indistinguishable from missing.
+    # 失败时拒绝访问:外国文件/项目与失踪是分不开的。
     return HTTPException(status_code=404, detail="Trash document not found")
 
 
@@ -184,8 +184,8 @@ async def restore_trash_document(document_id: str, request: Request, body: Resto
     user_id = get_effective_user_id()
     target = body.project_id if body is not None else None
     if not target:
-        # Read-only probe for the origin hint; restore revalidates everything
-        # under its locks, so this decides nothing (§15.5).
+        # 只读探针取出出出源提示。恢复其锁下的一切功
+        # 能，因此这决定了什么也没有(§15.5).
         row = await repo.get(document_id, include_trashed=True)
         if row is None:
             raise _not_found()

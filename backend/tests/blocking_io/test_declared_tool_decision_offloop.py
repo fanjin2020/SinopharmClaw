@@ -19,9 +19,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Same cycle-breaking parent mocks as tests/test_subagent_executor.py: the real
-# executor must be imported behind them (conftest.py keeps a mock in
-# sys.modules["deerflow.subagents.executor"] for collection).
+# 与测试/ test_subagent_executor.py 相同的是破循环母体模拟对象:
+# 真正的执行器必须在其后方被导入 conftest.py,保存有 sys.modules
+# [" deerflow.subagents.executor ")的一模拟")来收集。
 _MOCKED_MODULE_NAMES = [
     "deerflow.agents",
     "deerflow.agents.thread_state",
@@ -40,8 +40,8 @@ def _import_real_executor():
     that must not run inside a gated test item), then restore sys.modules."""
     original_modules = {name: sys.modules.get(name) for name in _MOCKED_MODULE_NAMES}
     original_executor = sys.modules.get("deerflow.subagents.executor")
-    # Preload the real leafs the executor imports at runtime so no import IO
-    # happens inside the gated test either.
+    # 预装真叶会使执行器进口到运行时，因此
+    # 在入门测试中也不会发生 IO 进口。
     tool_declarations_module = importlib.import_module("deerflow.agents.middlewares.tool_declarations")
     audit_context_module = importlib.import_module("deerflow.agents.middlewares.audit_context")
 
@@ -106,7 +106,7 @@ def _blocking_probe_provider(probe_file, observed_threads: list):
 
         def filter_resources(self, principal, resource_type, candidates):
             observed_threads.append(threading.current_thread())
-            body = probe_file.read_text(encoding="utf-8")  # trips the gate on the loop
+            body = probe_file.read_text(encoding="utf-8")  # 环绕时的大门
             return [candidate for candidate in candidates if candidate in body]
 
     return _Provider()
@@ -134,9 +134,9 @@ def _executor_with_declaration(monkeypatch, declaring):
         ),
     )
 
-    # Phase 3's skill-authorization resolution requires a real
-    # AuthorizationConfig; the SimpleNamespace app_config above is scoped to
-    # the declaration pass, which uses the explicitly-set provider.
+    # 第三阶段的技巧授权解析需要真实 AuthorizationConfig;
+    # 上面的 SimpleNamespace
+    # app_config 被限定为声明证，它使用明文设定提供方。
     monkeypatch.setattr(SubagentExecutor, "_resolve_skill_authorization", lambda self: None)
 
     executor = SubagentExecutor(
@@ -221,5 +221,5 @@ async def test_inline_decision_trips_the_gate(tmp_path):
         authorization_provider=_Provider(),
     )
 
-    assert len(caught) == 1  # the gate fired through the deerflow decision frame
-    assert authorized == frozenset()  # … and fail_closed converted it to a denial
+    assert len(caught) == 1  # 门从流出的决定框中被发射
+    assert authorized == frozenset()  # ...和 fail_closed 转换为否认

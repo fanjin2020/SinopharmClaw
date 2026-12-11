@@ -29,7 +29,7 @@ class _FakeAgent:
 
     def stream(self, state, *, config, context, stream_mode):
         self.captured_config = config
-        return iter(())  # empty stream
+        return iter(())  # 空流
 
 
 @pytest.fixture(autouse=True)
@@ -111,7 +111,7 @@ def test_stream_injects_langfuse_metadata_when_enabled(monkeypatch):
     assert metadata.get("langfuse_session_id") == "thread-client-1"
     assert metadata.get("langfuse_trace_name") == "lead-agent"
     assert metadata.get(DEERFLOW_TRACE_METADATA_KEY)
-    # Default no-auth context falls back to ``"default"`` user.
+    # 默认无自动上下文会回落到 ``"default"`` 用户。
     assert metadata.get("langfuse_user_id") in {"default", "test-user-autouse"}
     callbacks = config.get("callbacks") or []
     assert sentinel in callbacks
@@ -168,8 +168,8 @@ def test_stream_preserves_caller_metadata_overrides(monkeypatch):
     captured = _stub_agent_creation(monkeypatch, fake_agent)
     client = _make_client(monkeypatch)
 
-    # Drive stream with a pre-populated metadata so the worker-equivalent
-    # ``setdefault`` semantics are exercised.
+    # 驱动流有先行人流元数据，因此能行使工人等
+    # 同的语义 ``setdefault``.
     original_get_config = DeerFlowClient._get_runnable_config
 
     def patched_get_runnable_config(self, thread_id, **overrides):
@@ -189,7 +189,7 @@ def test_stream_preserves_caller_metadata_overrides(monkeypatch):
     assert metadata["langfuse_session_id"] == "explicit-session-override"
     assert metadata["langfuse_user_id"] == "explicit-user"
     assert metadata[DEERFLOW_TRACE_METADATA_KEY] == "explicit-client-trace"
-    # ``trace_name`` was not supplied by caller so the worker still fills it.
+    # 电话员没有提供 ``trace_name``,所以工人仍然填满。
     assert metadata["langfuse_trace_name"] == "lead-agent"
 
 
@@ -215,8 +215,8 @@ def test_stream_always_binds_a_trace_id(monkeypatch):
     metadata = captured["config"].get("metadata") or {}
     assert metadata.get("langfuse_session_id") == "thread-client-bound"
     assert metadata[DEERFLOW_TRACE_METADATA_KEY]
-    # The same id reaches the runtime context, which is what carries it across
-    # the boundaries the ContextVar does not survive.
+    # 同样的id到达了运行时上下文，这就是它所携带
+    # 的跨越边界 ContextVar 无法生存的。
     assert captured["context"][DEERFLOW_TRACE_METADATA_KEY] == metadata[DEERFLOW_TRACE_METADATA_KEY]
 
 
@@ -270,18 +270,18 @@ def test_stream_does_not_leak_trace_id_to_caller_context_between_yields(monkeypa
 
     from deerflow.trace_context import get_current_trace_id
 
-    # Caller's context starts with no trace id bound.
+    # 呼叫者的背景开始于没有痕量的ID绑定。
     assert get_current_trace_id() is None
 
     observations: list[str | None] = []
     for _event in client.stream("hi", thread_id="thread-no-leak"):
         observations.append(get_current_trace_id())
 
-    # Between every yield the caller sees their own (unbound) trace state,
-    # never the stream's minted id.
+    # 每一个收益之间，呼叫者都看到自己的(无
+    # 约束)痕量状态，从不显示溪流的薄荷标识。
     assert observations, "expected at least one event"
     assert all(obs is None for obs in observations), observations
-    # After iteration completes, still no leak.
+    # 重复完成后，仍不漏出。
     assert get_current_trace_id() is None
 
 
@@ -311,16 +311,16 @@ def test_stream_abandoned_generator_close_does_not_raise_cross_context(monkeypat
     client = _make_client(monkeypatch)
 
     gen = client.stream("hi", thread_id="thread-cross-ctx")
-    # Pull one event in the current Context — a buggy implementation would
-    # bind a Token here that only this Context could reset.
+    # 在当前背景下拉出一个事件——一个错误执
+    # 行将绑定一个只有这个背景才能重置的托肯。
     next(gen)
 
     import contextvars
 
     isolated_ctx = contextvars.copy_context()
-    # Invoke ``gen.close()`` inside a distinct Context; the outer Context's
-    # Tokens (if any) cannot be reset from here. Reaching this line without
-    # a ``ValueError`` is the assertion.
+    # 在一个不同的上下文中输入 ``gen.close()``;
+    # 外部上下文的托肯(如果有的话)不能从这里重置。在没有
+    # ``ValueError`` 的情况下到达这条线就是断言。
     isolated_ctx.run(gen.close)
 
 
@@ -360,5 +360,5 @@ def test_stream_abandoned_generator_cleanup_stays_inside_trace_binding(monkeypat
 
     assert observed["body"] is not None
     assert observed["cleanup"] == observed["body"]
-    # The close-time binding is local set/reset: nothing leaks to the caller.
+    # 近时装订是局部设置/重置:不向呼叫者泄露。
     assert get_current_trace_id() is None

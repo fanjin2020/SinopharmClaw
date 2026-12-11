@@ -148,7 +148,7 @@ class TestWebSearchTool:
                 sent.update(data or {})
                 return {"results": [], "requestId": "req"}
 
-            # The real SDK does the type check, so only its HTTP layer is replaced.
+            # 真相 SDK 进行类型检查，因此只有它的 HTTP 层被替换。
             with patch.object(Exa, "request", fake_request):
                 from deerflow.community.exa.tools import web_search_tool
 
@@ -301,7 +301,7 @@ class TestWebFetchTool:
 
         result = web_fetch_tool.invoke({"url": "https://example.com"})
 
-        # "# Long Page\n\n" is 14 chars, content truncated to 4096
+        # # 长页\ n"是14个字符，内容被切到4096
         content_after_header = result.split("\n\n", 1)[1]
         assert len(content_after_header) == 4096
 

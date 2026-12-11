@@ -29,7 +29,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 F = TypeVar("F", bound=Callable[..., Any])
 
 
-# --- Host projections -------------------------------------------------------
+# -- -- -- 主持人预测 -- -- —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— —— ——
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class HostPolicySnapshot:
     max_subagents_per_run: int | None = None
 
 
-# --- Task lifecycle ---------------------------------------------------------
+# ---任务生命周期--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class TaskOutcome(StrEnum):
@@ -91,7 +91,7 @@ class TaskLifecycleContributor(Protocol):
         return None
 
 
-# --- System model calls not wrapped by middleware model-call hooks ----------
+# - - - - - 系统模型呼叫并非由中件模型-呼叫钩包 --
 
 
 class SystemOperationKind(StrEnum):
@@ -147,7 +147,7 @@ class SystemModelCallObserver(Protocol):
         return None
 
 
-# --- Middleware -------------------------------------------------------------
+# ---中相器-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 class MiddlewareContributor(Protocol):
@@ -159,7 +159,7 @@ class MiddlewareContributor(Protocol):
         return ()
 
 
-# --- Extension services ----------------------------------------------------
+# --- 推广服务-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -183,7 +183,7 @@ class ExtensionService(Protocol):
         return None
 
 
-# --- Registration surface ---------------------------------------------------
+# -- --注册地表-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 @runtime_checkable
@@ -238,11 +238,11 @@ class ExtensionRegistry(Protocol):
         return None
 
 
-#: The install() entry point signature every extension exposes.
+#:安装()每个扩展的入口签名。
 ExtensionInstall = Callable[[ExtensionRegistry, Mapping[str, Any]], None]
 
 
-# --- Declaration decorator --------------------------------------------------
+# ——申报装饰 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def extension(*, api: str, name: str | None = None) -> Callable[[F], F]:

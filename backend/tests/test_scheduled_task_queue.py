@@ -328,22 +328,22 @@ async def test_global_launch_budget_holds_when_distinct_rows_are_claimed_concurr
                 status="queued",
             )
 
-        # Open every connection the claimers need up front. On a cold pool the
-        # per-connection PRAGMA setup staggers them enough to hide the race.
+        # 打开所有要求者需要的连接，在冷水池上，每条连
+        # 接 PRAGMA 设置了足够遮住比赛的错位。
         await asyncio.gather(*(run_repo.count_active_runs() for _ in range(claimants)))
 
-        # That warm-up is load-bearing, and it only works because the SQLite
-        # engine keeps pooled connections (init_engine_from_config builds it on
-        # SQLAlchemy's default AsyncAdaptedQueuePool, so `pool_size` of them
-        # survive this gather while the overflow is discarded). Under a
-        # non-pooling class such as NullPool every claimer would open its own
-        # connection, the PRAGMA setup would serialize them, and this test
-        # would pass against an unserialized claim instead of failing. Assert
-        # the reuse so that a pool change breaks this test loudly rather than
-        # quietly draining it of guard strength.
+        # 暖和是负载的，它之所以有效，是因为 SQLite 引擎保持集合连接
+        # init_engine_from_config 是在SQLAlchemy
+        # 的默认 AsyncAdaptedQueuePool 基础上建造的，
+        # 所以 `pool_size` 这些引擎在溢出物被丢弃时幸存了下来。 在
+        # NullPool 这样的非集合类下，每个索赔者都会打开自己的管道。
+        # 连接， 设置 PRAGMA 将串行化它们，
+        # 而这个测试将会通过一个无序列化的主张而不是
+        # 失败。 启动再利用， 以便池子改变会响亮地打
+        # 破这个测试， 而不是悄悄地耗尽它的警戒力量。
         pool = sf.kw["bind"].sync_engine.pool
-        # A non-pooling class does not implement checkedin() at all, so treat a
-        # missing counter as "nothing was reused" and report it the same way.
+        # 非集合类完全不执行检查in(),所以将缺失
+        # 的计数器当作"没有被再利用",并同样报告。
         pooled = pool.checkedin() if hasattr(pool, "checkedin") else 0
         assert pooled >= 2, f"{type(pool).__name__} left {pooled} connections pooled after the warm-up; the claimers cannot overlap, so this test would pass against an unserialized claim"
 
@@ -456,8 +456,8 @@ async def test_queue_drain_rotates_busy_thread_heads_without_breaking_fifo(tmp_p
 
         candidates = await run_repo.list_queued_runs(limit=10)
 
-        # The untouched ready thread gets the next bounded-drain slot, and the
-        # newer row for the busy thread stays hidden behind its FIFO head.
+        # 未被开发的准备会话得到下个被约束的排行槽，为繁忙
+        # 会话而更新的排行会被隐藏在它的 FIFO 头后。
         assert [row["id"] for row in candidates] == [
             "task-run-ready",
             "task-run-busy-old",
@@ -1049,8 +1049,8 @@ async def test_expired_launch_claim_attaches_existing_run_instead_of_relaunching
         assert task["last_run_id"] == "run-attached"
         assert task["run_count"] == 1
 
-        # If the original launch coroutine resumes after recovery, its normal
-        # parent update must be idempotent for the same durable run id.
+        # 如果原发射管在恢复后恢复，其正常母体更
+        # 新必须幂等，以表示相同的耐用跑道id.
         await task_repo.update_after_launch(
             "task-attached",
             status="enabled",
@@ -1066,7 +1066,7 @@ async def test_expired_launch_claim_attaches_existing_run_instead_of_relaunching
         await close_engine()
 
 
-# --- PR2 M1: per-owner run cap and fair queue selection ------------------------------------
+# --- PR2 M1:由每个业主跑出上限并公平排队选择-------------------------------------------------------------------------------------------------------------------------------------------------------
 
 _QUEUE_CONTRACT = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "scheduled_goal_notes_contract.json").read_text(encoding="utf-8"))
 _OWNER_A = User(id=UUID("aaaaaaaa-0000-4000-8000-000000000001"), email="owner-a@example.com", password_hash="unused", system_role="user")
@@ -1159,7 +1159,7 @@ async def test_fair_batch_includes_other_owner_when_one_owner_is_at_cap(sqlite_r
 
     batch = await run_repo.list_queued_runs(limit=16, per_user_max_concurrent_runs=2)
 
-    # A is at its cap, so its 50 waiting rows drop out before the limit.
+    # A在它的封顶，所以它的50个等待行在限制之前就已经退出了。
     assert [row["id"] for row in batch] == ["b-queued"]
 
 
@@ -1171,12 +1171,12 @@ async def test_fair_batch_interleaves_owners_without_cap(sqlite_repos):
 
     batch = [row["id"] for row in await run_repo.list_queued_runs(limit=16)]
 
-    # Without a cap the batch is still fair: B's only row, created last,
-    # comes right after A's head instead of after 50 older A rows.
+    # 没有帽子，批量仍然是公平的:B唯一的一行，最后
+    # 创造，紧接A的头后，而不是50个更老的A行后。
     assert len(batch) == 16
     assert batch.index("b-queued") <= 1
     assert batch[0] == "a-queued-00"
-    # Within an owner the order is unchanged (attempt_count, created_at, id).
+    # 在业主内部，订单不变 attempt_count, created_at,id.
     assert [row_id for row_id in batch if row_id.startswith("a-")] == [f"a-queued-{index:02d}" for index in range(15)]
 
 
@@ -1207,7 +1207,7 @@ async def test_fair_batch_keeps_same_thread_fifo(sqlite_repos, cap):
 async def test_orphan_queued_row_is_still_drained(sqlite_repos):
     _sf, task_repo, run_repo = sqlite_repos
     await _owned_occurrence(task_repo, run_repo, "a-running", user_id=OWNER_A, status="running")
-    # The parent task is gone (deleted while the row waited): no owner.
+    # 父任务已去( 列等待时删除): 无所有者。
     await run_repo.create(run_record_id="orphan", task_id="task-deleted", thread_id="thread-orphan", scheduled_for=datetime.now(UTC), trigger="scheduled", status="queued")
 
     assert [row["id"] for row in await run_repo.list_queued_runs(limit=16, per_user_max_concurrent_runs=1)] == ["orphan"]
@@ -1236,7 +1236,7 @@ async def test_claim_rejects_owner_at_cap_but_admits_other_owner(sqlite_repos):
     claimed = await run_repo.claim_queued_run("b-queued", lease_owner="worker", **claim)
     assert claimed is not None and claimed["status"] == "launching"
 
-    # Cap 0 keeps today's behavior: only the global budget applies.
+    # Cap 0保持了今天的行为:只有全球预算适用。
     assert await run_repo.claim_queued_run("a-queued", lease_owner="worker", **{**claim, "per_user_max_concurrent_runs": 0}) is not None
 
 
@@ -1253,7 +1253,7 @@ async def test_effective_owner_cap_is_bounded_by_global_cap(sqlite_repos):
     assert len(launches) == 1
     assert await run_repo.count_active_runs() == 1
     assert await _executing_by_owner(sf, OWNER_A) == 1
-    # The drain asks only for as many A rows as A may still start.
+    # 排水沟只要求A排的排出最多，可能还要A排起。
     assert await run_repo.list_queued_runs(limit=16, per_user_max_concurrent_runs=service._max_concurrent_runs_per_user) == []
 
 
@@ -1264,7 +1264,7 @@ async def test_capped_owner_queue_expiry_writes_contract_queue_timeout_note(sqli
     launches: list[dict] = []
     service = _capped_service(task_repo, run_repo, launches, max_concurrent_runs=3, max_concurrent_runs_per_user=1, queue_timeout_seconds=60)
 
-    # While A holds its only slot, the waiting row is not launched.
+    # A虽然只保留了自己的槽，但等待行没有被启动。
     await service.run_once(now=datetime.now(UTC))
     assert launches == []
     assert (await run_repo.list_by_task("task-a-waiting"))[0]["status"] == "queued"
@@ -1276,8 +1276,8 @@ async def test_capped_owner_queue_expiry_writes_contract_queue_timeout_note(sqli
     assert expired["error"] == _QUEUE_CONTRACT["host_run_errors"]["queue_timeout"]
     assert launches == []
 
-    # The runs route hands that note to the page unchanged, so PR1's
-    # runErrors.queueTimeout mapping ("waited too long") applies.
+    # 运行路线将注释指向页面的记号不变，所以 PR1 " runErrors
+    # ". queueTimeout "地图绘制("等待太长")适用。
     app = make_authed_test_app(user_factory=lambda: _OWNER_A, bind_current_user=True)
 
     @app.middleware("http")
@@ -1339,8 +1339,8 @@ async def test_service_drain_launches_other_owner_from_a_seeded_queue(sqlite_rep
 
     await service.run_once(now=datetime.now(UTC))
 
-    # The batch limit is max(16, 3 * 4) = 16 < 20 A rows: an unfair batch
-    # would hold only A rows. The fair one starts A's head and B's row.
+    # 批量限制为最大(16,3 * 4) = 16 < 20 A
+    # 行:不公平的批量只会保持A行。 博览会的起步是A头和B行。
     assert (await run_repo.list_by_task("task-b-queued"))[0]["status"] == "running"
     assert (await run_repo.list_by_task("task-a-queued-00"))[0]["status"] == "running"
     assert await _executing_by_owner(sf, OWNER_A) == 1

@@ -37,10 +37,10 @@ export type BranchThreadFromTurnInput = {
 export type ThreadMetadataPatch = Record<string, unknown>;
 
 /**
- * The subset of thread fields the Gateway ``PATCH /api/threads/{id}`` handler
- * returns with meaningful values. The endpoint's ``ThreadResponse`` model also
- * serializes default ``values`` and ``interrupts``, but PATCH leaves those empty;
- * callers that need state should read it via a full thread fetch instead.
+ * 子集会话字段网关 ``PATCH /api/threads/{id}`` 处理器返
+ * 回时带有有意义的值。端点 ``ThreadResponse`` 模型还将默认值
+ * ``values`` 和 ``interrupts`` 序列化，但 PATCH 留空;
+ * 需要状态的呼叫者应通过一个完整会话的取回读取。
  */
 export type ThreadMetadataPatchResponse = Pick<
   AgentThread,
@@ -57,7 +57,7 @@ async function readThreadAPIError(
       return body.detail;
     }
   } catch {
-    // Fall through to the caller-provided message.
+    // 呼叫者提供的信息。
   }
   return fallback;
 }
@@ -211,7 +211,7 @@ export async function compactThreadContext(
   return (await response.json()) as ThreadCompactResponse;
 }
 
-/** Gateway extension not forwarded by the LangGraph SDK's search method. */
+/** 网关扩展未由 LangGraph SDK 搜索方法转发。 */
 export async function searchThreadsByArchive({
   archived,
   metadata,

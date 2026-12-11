@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# nginx.sh — Start nginx alone in the foreground with the local dev config.
+# nginx.sh -在前地与本地的dev配置中单独开始nginx.
 #
-# Mirrors how scripts/serve.sh launches nginx (same prefix, config, and
-# pre-created directories) — keep the two in sync.
+# 镜像脚本/ serve.sh 如何发射 nginx(
+# 相同的前缀，配置，和预创建的目录)——保持两者同步。
 #
-# Usage: make nginx  (or ./scripts/nginx.sh from anywhere)
+# 用法:从任何地方出产nginx(或。 /scripts/nginx.sh ).
 
 set -e
 

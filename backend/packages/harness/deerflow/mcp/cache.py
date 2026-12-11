@@ -64,10 +64,10 @@ class _AppliedMcpRevision:
     server_snapshots: Mapping[str, str] = field(repr=False)
 
 
-# Reconciliation kinds produced by ``_plan_mcp_reconciliation_locked``. The
-# "effective MCP configuration unchanged" case has no plan at all: it only
-# adopts the new path/signature, matching the long-standing ``_is_cache_stale``
-# contract for skills-only edits and equivalent path switches.
+# 由 ``_plan_mcp_reconciliation_locked``
+# 所出调和种类。 "有效 MCP 配置不变"案例根本
+# 没有计划:它只采用新的路径/签名，匹配了长期存在的
+# ``_is_cache_stale`` 只用于技能编辑和等同路径开关的合同。
 _RECONCILE_SELECTIVE = "selective"
 _RECONCILE_FULL = "full"
 
@@ -115,71 +115,71 @@ class _ServerToolCacheEntry:
 
 
 _mcp_tools_cache: list[BaseTool] | None = None
-# Per-server published discovery results, keyed by server name. Deliberately
-# separate from the flattened ``_mcp_tools_cache`` so an unchanged server's exact
-# ``BaseTool`` objects can be reused without re-running discovery. The
-# reconciliation and initialization paths populate and selectively evict it.
+# 服务器公布的发现结果， 由服务器名键入。 故意与平分
+# ``_mcp_tools_cache`` 所以服务器的精确性没
+# 有变化 ``BaseTool`` 对象可以在不重运行发现的
+# 情况下被再利用。调节和初始化路径会充斥并有选择地将其驱逐。
 _server_tool_cache: dict[str, _ServerToolCacheEntry] = {}
 _cache_initialized = False
-_init_lock = threading.RLock()  # Guards cache state transitions.
+_init_lock = threading.RLock()  # 守护者缓存状态过渡。
 _init_condition = threading.Condition(_init_lock)
 _initializing_generation: int | None = None
 _cache_generation = 0
 
-# Cache-invalidation key for the resolved extensions config file. We track the
-# resolved path *and* a ``(mtime, size, sha256)`` content signature — via the
-# shared ``deerflow.config.file_signature`` helper also used by
-# ``deerflow.config.app_config`` for the sibling runtime-editable config file —
-# rather than only the mtime. A strict mtime ``>`` comparison misses same-second
-# edits and mtime that stays put or moves backward (object-store / network
-# mounts, ``git checkout``, ``cp -p`` / backup restore, ``tar`` / ``rsync`` that
-# preserve timestamps), and tracking no path at all makes a switch to a
-# different config file with an equal-or-older mtime structurally invisible.
-_config_path: Path | None = None  # Resolved extensions config path at init time
-_config_signature: _ConfigSignature | None = None  # (mtime, size, sha256) at init time
+# 已解析的扩展配置文件缓存- 无效密钥。 我们跟踪已解析路径 *并 * a
+# ``(mtime, size, sha256)`` 内容签名——通过共享
+# ``deerflow.config.file_signature`` 帮助器也用于
+# ``deerflow.config.app_config`` 用于兄弟会运行的可编辑
+# 配置文件——而不是只用于 mtime。严格 mtime ``>`` 比较错失同秒
+# 保留放出或向后移动的编辑和 m时间(object-store / network
+# mangs, ``git checkout``, ``cp -p``
+# / 备份还原， ``tar`` / ``rsync`` 保存时间戳),
+# 跟踪任何路径都无法使一个配置文件切换到一个具有等长或等长结构隐形的配置文件。
+_config_path: Path | None = None  # 在 init 时间解析扩展配置路径
+_config_signature: _ConfigSignature | None = None  # (时间，大小,sha256)
 
-# JSON snapshot of the effective MCP slice (enabled servers in declaration
-# order + mcpInterceptors) that the currently published tools were built from.
-# May contain resolved credentials: never log or persist it.
+# JSON 有效 MCP 切片(以声明顺序为启用服务器+
+# mcpInterceptors )的快照，目前所出版的工具是从中被构建出来的。
+# 可能包含已解决凭据:永远不要日志或坚持。
 _mcp_config_snapshot: str | None = None
 
-# True when the published cache came from an initialization with no resolvable
-# extensions config. Distinguishes "never configured" (a later config must be
-# picked up) from "config deleted after a successful load" (fail-soft: keep
-# serving the last-known-good tools).
+# True,当已发布的缓存来自初始化，没有
+# 可解的扩展配置。 区分出"从未配置"(后期
+# 配置必须被取出)从"成功负载后删除的配置
+# "(失败软:继续服务于最后已知好的工具).
 _initialized_without_config = False
 
-# Signature of the shared-config reset marker observed by the published
-# cache.  ``POST /api/mcp/cache/reset`` advances this marker even when
-# ``extensions_config.json`` itself is unchanged (the important case is a
-# remote MCP server changing its ``tools/list`` response).  Every worker reads
-# the marker from the same writable config directory before returning cached
-# tools, so a reset initiated in one process retires sessions in the others on
-# their next lookup.
+# 签名共享- 配置重置标记， 由已公布的缓存。
+# ``POST /api/mcp/cache/reset`` 推进此标记， 即使
+# ``extensions_config.json`` 本身没有变化( 重要的案
+# 例是远程 MCP 服务器更改其 ``tools/list`` 响应 )
+# 。 每个工人在返回缓存之前都会从同一可写入的配置目录中读取该标记。
+# 工具，所以在一个程序中启动的重置会
+# 让其他程序中的会话在下次查询时退出。
 _cache_reset_marker_signature: _ConfigSignature | None = None
 
-# Process-local reconciliation baseline: the effective MCP revision whose stdio
-# bindings this process has already installed into the *current* pool singleton.
-# It is deliberately separate from ``_mcp_config_snapshot`` (which records the
-# revision the *published* tools were built from). The tool cache can be empty
-# or have an in-flight discovery while the binding epoch is already advanced:
+# 进程-局部调节基线:有效的 MCP 修订，其
+# 约束此进程的Stdio已安装入*当前*池单子。
+# 它与 ``_mcp_config_snapshot`` 故
+# 意分离(它记录了从“已公布的*工具”中创建的修订)。工具缓
+# 存可以是空的，也可以是飞行中发现的，而装订时代已经提前了:
 #
-#   A(v1) tools published, applied = v1
-#     -> A(v2) observed: install the v2 epoch, drop the v1 tools
-#     -> A(v2) discovery still running
-#     -> A(v3) observed: reconciliation must continue from *applied v2*, not
-#        from the now-empty published baseline, or the second change is lost.
+#   已发布，应用=v1 - > A(v2) 工具已观察
+#     到:安装 v2 时段， 放下 v1 工具 - >
+#     A(v2) 发现仍在运行 - > A(v3) 已观
+#     察到: 和解必须从 * 已应用 v2* 继续， 而
+#        不是从现在空出已公布的基准， 或丢失了第二个更改。
 #
-# A claim *installs* the revision it records (see
-# ``_install_claimed_revision_locked``) rather than merely recording one handed
-# to discovery, so this baseline means "these deployment epochs are in place".
-# It is recorded when discovery starts, so a discovery that fails after seeding
-# a binding still leaves a baseline that can retire the residual server.
+# 一项权利主张* 安装 * 其记录的修订(见
+# ``_install_claimed_revision_locked`` ), 而不是仅仅
+# 记录一个交给发现的， 因此这个基准意味着“这些部署时代已经存在”。
+# 它在发现开始时被记录，因此在播种后失败的发
+# 现仍然留下一个可以让剩余服务器退役的基线。
 _applied_mcp_revision: _AppliedMcpRevision | None = None
 
-#: ``.<extensions config name>.mcp-cache-reset.json`` beside the resolved config.
-#: The generic marker/tracker contract lives in ``deerflow.config.shared_reset_marker``
-#: and is shared with the skills prompt-cache reset.
+#: ``.<extensions config name>.mcp-cache-reset.json``,在解析后配置旁。
+#:通用标记/跟踪器合同活于 ``deerflow.config.shared_reset_marker``:
+#并与技能即时-缓存重置共享。
 MCP_CACHE_RESET_MARKER = SharedResetMarker("mcp-cache-reset")
 
 
@@ -350,9 +350,9 @@ def _load_stable_mcp_config(config_path: Path, expected_signature: _ConfigSignat
     try:
         config = ExtensionsConfig.from_file(str(config_path))
     except Exception as exc:
-        # Do NOT pass exc_info/message: ExtensionsConfig.from_file resolves
-        # ``$VAR`` values before validation, so a ValidationError can embed
-        # resolved credentials in its input. Only the exception type is safe.
+        # do NOT sass exc_info /message: ExtensionsConfig.
+        # from_file 在验证前解决了 ``$VAR`` 值，所以一个
+        # ValidationError 可以在输入中嵌入已解决凭据。 只有例外类型是安全的。
         logger.warning(
             "Could not parse extensions config while checking MCP cache staleness (%s); treating the cache as stale",
             type(exc).__name__,
@@ -462,7 +462,7 @@ def _binding_matches(
     ``_init_condition``; ``_binding_is_current`` then acquires the pool lock,
     preserving the established ``_init_condition -> pool._lock`` order.
     """
-    if fingerprint is None:  # HTTP/SSE: no pooled stdio binding may be attached.
+    if fingerprint is None:  # HTTP / SSE:不得附加集合自带约束。
         return result.pool is None and result.binding is None
 
     binding = result.binding
@@ -578,24 +578,24 @@ def _plan_mcp_reconciliation_locked() -> _McpReconciliation | None:
 
     current_path, current_signature = _current_config_state()
 
-    # A reset marker is independent of configuration bytes.  It exists so an
-    # administrator can refresh a remote server's changed ``tools/list`` in
-    # every Gateway worker without fabricating a config edit.  Missing current
-    # config keeps the existing last-known-good behavior below: there is no
-    # reliable shared directory to consult in that state.
+    # 重置标记独立于配置字节。 它的存在使管理员可以
+    # 刷新每个网关工人中一个远程服务器已更改的
+    # ``tools/list``,而不编造一个配置编辑。
+    # 缺少当前配置将当前已知的最近好的行为保留在
+    # 下面: 没有可靠的共享目录可以在此状态中查询。
     if current_path is not None:
         current_reset_signature = _current_cache_reset_marker_signature(current_path)
         if current_reset_signature != _cache_reset_marker_signature:
             logger.info("Shared MCP cache reset generation changed; cache is stale")
             return _McpReconciliation(_RECONCILE_FULL)
 
-    # Fail-soft: a config that disappears after a successful load keeps serving
-    # its last-known-good MCP tools instead of tearing MCP down into an
-    # unconfigured state (matching the pre-fix mtime-only contract). This is a
-    # deliberate choice — a future change that wants "config deleted" to tear
-    # down MCP servers needs its own explicit signal. A config that *appears*
-    # after an unconfigured initialization has a readable signature, so it
-    # skips this branch and is still picked up by the comparison below.
+    # 失败软: 一个在成功负载继续服务其最后已知的好 MCP
+    # 工具而不是撕裂 MCP 而消失的配置， 变成一个不配
+    # 置状态(匹配前缀的只时合同)。 这是一个刻意的选择 —
+    # 未来的改变， 想要" 配置被删除" 以拆卸 MCP
+    # 服务器需要它自己的明确信号。 一个配置， * 出现 *
+    # 在未配置初始化后有一个可读签名，所以
+    # 它跳过这个分支，仍然被下面的比较取出。
     if current_signature is None or current_path is None:
         return None
 
@@ -606,10 +606,10 @@ def _plan_mcp_reconciliation_locked() -> _McpReconciliation | None:
     if current_path == _config_path and current_signature == _config_signature:
         return None
 
-    # The resolved path and/or the file content changed. Both are only signals
-    # to re-read the effective MCP slice: the file also carries skills and
-    # middleware settings, and a path switch can land on a file with the same
-    # MCP configuration, so neither is an invalidation reason on its own.
+    # 解析路径和/或文件内容已更改。 这两个选项都只是
+    # 重新读取有效切片 MCP 的信号:文件还包含技能
+    # 和中间软件设置，一个路径开关可以降落在配置相同的
+    # MCP 文件上，因此，两者都不是自己无效的理由。
     if current_path != _config_path:
         logger.info("MCP config path changed (%s -> %s); re-checking the effective MCP configuration", _config_path, current_path)
 
@@ -623,9 +623,9 @@ def _plan_mcp_reconciliation_locked() -> _McpReconciliation | None:
     force_rebind = lifecycle_delta(applied.lifecycle_tokens, revision.lifecycle_tokens, revision.stdio_connections) if applied is not None else frozenset()
     if applied is not None and revision.effective_snapshot == applied.effective_snapshot and not force_rebind:
         logger.info("Extensions config changed but the effective MCP configuration and active lifecycle generations did not; keeping cached MCP tools and sessions")
-        # Snapshot equality implies equal stdio_connections, so no active epoch
-        # changes; but a tombstone-only history advance must still be recorded.
-        # The published tool cache is deliberately left untouched.
+        # 即刻的平面意味着平等 stdio_connections,所
+        # 以没有活跃的时代变化。但是，仍然必须记录到只有墓碑的历史进步。
+        # 已公布的工具缓存被故意置之不理。
         _applied_mcp_revision = revision
         _config_path, _config_signature = current_path, current_signature
         return None
@@ -636,9 +636,9 @@ def _plan_mcp_reconciliation_locked() -> _McpReconciliation | None:
 
     rejection = _frozen_task_snapshot_rejects(candidate_config)
     if rejection is not None:
-        # Installing this revision's epochs would strand the durable callers
-        # that still run against the frozen startup configuration, so keep
-        # the conservative fallback and never install the rejected epoch.
+        # 安装这个修改的时代会拖住那些仍然运行在
+        # 被冻结的起动配置上的持久呼叫者，所以保
+        # 持保守回退，永远不要安装被否决的时代。
         logger.info(
             "MCP configuration revision is rejected by the frozen durable-task snapshot (%s); resetting instead of installing binding epochs",
             type(rejection).__name__,
@@ -647,15 +647,15 @@ def _plan_mcp_reconciliation_locked() -> _McpReconciliation | None:
 
     if applied is None:
         if _server_tool_cache:
-            # Retained entries do not record the global interceptor chain they
-            # were built under, and there is no applied baseline to compare it
-            # against, so they are unverifiable. Fall back to the conservative
-            # full reset rather than risk serving a stale interceptor chain.
+            # 保留条目不会记录它们所建的全球拦
+            # 截器链条，也没有应用基准来比较，因
+            # 此无法核实。 回到保守的全重置中
+            # 而不是冒险为被扭曲的拦截器链服务。
             logger.info("MCP configuration changed with no applicable baseline but retained server entries; resetting conservatively")
             return _McpReconciliation(_RECONCILE_FULL)
-        # No trusted baseline: conservatively re-epoch every active deployment
-        # binding (same fingerprint included) and tombstone unlisted deployment
-        # state, without replacing the pool or touching personal state.
+        # 没有可信赖的基准:保守地重新设定每个主
+        # 动部署绑定(包含相同的指纹)和墓碑未列
+        # 出部署状态，而不替换池或触摸个人状态。
         logger.info("MCP configuration changed without an applicable selective baseline; conservatively rebinding deployment state")
         return _McpReconciliation(
             _RECONCILE_SELECTIVE,
@@ -726,9 +726,9 @@ def _apply_mcp_reconciliation_locked(plan: _McpReconciliation):
             force_rebind=plan.force_rebind,
         )
 
-        # Evict only after the new epoch is installed: a lifecycle-token rotation
-        # keeps the fingerprint but replaces the binding object, so evaluating
-        # reuse against the pre-transition pool would wrongly retain the entry.
+        # 只在新纪元被安装后才进行Evict:一个生命周
+        # 期的切入旋转保留了指纹但取代了绑定对象，因此，
+        # 对过渡前池的再利用进行评价会错误地保留条目。
         _evict_server_tool_entries_locked(revision, pool)
 
         _applied_mcp_revision = revision
@@ -764,11 +764,11 @@ def _plan_committed_mcp_reconciliation_locked(
     pool = get_session_pool()
     has_local_state = _cache_initialized or _applied_mcp_revision is not None or _initializing_generation is not None or bool(_server_tool_cache) or bool(pool.retained_server_names(domain="deployment"))
     if not has_local_state:
-        # No visible local state, but a durable-task caller can bind between this
-        # observation and the record below (``ensure_binding`` takes only the pool
-        # lock). Install this revision's deployment epochs under the pool lock
-        # first, so an insertion in that window is re-epoched or tombstoned rather
-        # than recorded as applied without ever being fenced.
+        # 没有可见的本地状态， 但持久任务调用器可以绑定此
+        # 观察和下面的记录 ``ensure_binding``
+        # 只取出池锁。 首先在池锁下安装此修订部
+        # 署的时代， 因此插入该窗口会被重新挖出或刻出墓
+        # 碑， 而不是记录为应用时， 而永远没有被围起来。
         _install_claimed_revision_locked(pool, revision, previous=None)
         _applied_mcp_revision = revision
         _config_path, _config_signature = path, signature
@@ -778,9 +778,9 @@ def _plan_committed_mcp_reconciliation_locked(
     applied = _applied_mcp_revision
     force_rebind = lifecycle_delta(applied.lifecycle_tokens, revision.lifecycle_tokens, revision.stdio_connections) if applied is not None else frozenset()
     if applied is not None and revision.effective_snapshot == applied.effective_snapshot and not force_rebind:
-        # Equal snapshot implies equal active connections, so only the consumed
-        # token map (e.g. tombstones) can have moved; record it without touching
-        # the pool or the published cache.
+        # 等快照意味着等同活性连接，因此只有被
+        # 消耗的活性符号图 e.g. 墓碑)才能
+        # 移动。不接触池或已公布的缓存而记录。
         _applied_mcp_revision = revision
         _config_path, _config_signature = path, signature
         _initialized_without_config = path is None
@@ -791,12 +791,12 @@ def _plan_committed_mcp_reconciliation_locked(
 
     if applied is None:
         if _server_tool_cache:
-            # Mirrors the reader's no-baseline rule: retained entries do not
-            # record the global interceptor chain they were built under, so
-            # without a baseline they are unverifiable and force a full reset.
+            # 镜像读者无底线规则:所保留的条目不
+            # 记录它们所建的全球截取链，因此没有基
+            # 线，它们无法验证，并强制完全重置。
             return _McpReconciliation(_RECONCILE_FULL)
-        # Conservatively re-epoch active deployment bindings and tombstone
-        # unlisted ones, personal untouched.
+        # 保守地重新划出主动部署的束
+        # 缚和墓碑未列出，个人未触及。
         return _McpReconciliation(
             _RECONCILE_SELECTIVE,
             revision=revision,
@@ -940,16 +940,16 @@ async def initialize_mcp_tools() -> list[BaseTool]:
         from deerflow.mcp.tools import _flatten_server_tool_groups, get_mcp_tools_by_server
 
         logger.info("Initializing MCP tools...")
-        # Read the exact revision we hand to discovery. Comparing pre/post file
-        # snapshots alone cannot prove which revision produced the tools, because
-        # get_mcp_tools() would otherwise read the file itself.
+        # 读取我们手头的精确的版本来发现。 仅比较文件前
+        # / 后提示无法证明哪个版本产生了工具， 因为
+        # get_mcp_tools 否则会读取文件本身。
         try:
             loaded_config = ExtensionsConfig.from_file()
         except Exception as exc:
-            # Never let a resolved-credential ValidationError reach a caller's
-            # logger: from_file() resolves $VAR values before validation, so the
-            # exception message can embed secrets. Re-raise a sanitized error;
-            # other MCP failures keep their original traceback.
+            # 绝不让一个确定性的证书 ValidationError 到达一
+            # 个呼叫者的日志: from_file ()在验证前就解决
+            # $VAR 数值，因此例外信息可以嵌入秘密。重提一个已消毒的错误;
+            # 其他 MCP 失败则保持原有的回溯。
             logger.warning(
                 "Could not load extensions config before MCP tool discovery (%s); aborting initialization",
                 type(exc).__name__,
@@ -960,9 +960,9 @@ async def initialize_mcp_tools() -> list[BaseTool]:
         try:
             loaded_lifecycle = effective_tokens(loaded_config, parse_mcp_lifecycle(loaded_config.model_extra or {}))
         except InvalidMcpLifecycle:
-            # An unverifiable ledger can never be published. Returning an empty
-            # result would make the lazy caller retry forever and respawn stdio
-            # servers, so retire any local state and abort discovery instead.
+            # 无法核实的分类账永远无法公布。 返回空结果
+            # 将使懒惰的呼叫者永远重试并重发 Stdio
+            # 服务器， 因此退出任何本地状态并中止发现。
             with _init_condition:
                 retired_for_invalid = _reset_mcp_tools_cache_state_and_retire_pool_locked()
             if retired_for_invalid is not None:
@@ -970,17 +970,17 @@ async def initialize_mcp_tools() -> list[BaseTool]:
             logger.warning("Extensions config mcpLifecycle is invalid; aborting MCP tool discovery")
             raise RuntimeError("Extensions config contains an invalid mcpLifecycle; fix or remove it before using MCP tools") from None
         loaded_reset_signature = _current_cache_reset_marker_signature(_resolve_config_path())
-        # Claim the exact pool this generation owns under the same lock the
-        # reset path takes, so verify-generation + capture-pool is one atomic
-        # ownership handoff. A superseded initializer must never resolve the
-        # singleton after the reset: that would install its stale fingerprint
-        # into the replacement pool the successor initializer runs on.
+        # 声称这一代拥有的池在同一锁下重置路径，
+        # 因此验证生成+捕获-池是原子所有权的一
+        # 次交接。 替换后，一个被取代的初始化器
+        # 绝不能解决单子:它会将其已失效的指纹安
+        # 装到替换池中，而后继初始化器正在运行。
         retired_before_claim = None
-        # The retired pool is always torn down, even when the validation further
-        # down fails: reset_session_pool() only fences and unlinks the singleton,
-        # so skipping close_all_sync() would leave that pool's owners running
-        # without ever receiving a close signal. The teardown itself stays
-        # outside every lock.
+        # 退休的游泳池总是被拆掉， 即使进一步倒塌的验证失败:
+        # reset_session_pool ()
+        # 只能用栅栏来拆开单子， 所以跳过 close_all_sync
+        # () 就会让游泳池的主人跑去， 永
+        # 远得不到近距离的信号。 撕开本身会停留在每个锁外。
         try:
             with _init_condition:
                 if _cache_generation != claim_generation:
@@ -989,32 +989,32 @@ async def initialize_mcp_tools() -> list[BaseTool]:
 
                 claimed_pool = get_session_pool()
                 if loaded_reset_signature != _cache_reset_marker_signature and _shared_reset_has_local_state_locked(claimed_pool):
-                    # A shared reset published after the last staleness check but
-                    # before this claim must retire local MCP state: adopting its
-                    # marker here would swallow the reset and keep serving pooled
-                    # sessions created before it. Retire first, then re-own this
-                    # claim under the new generation on the replacement pool. A
-                    # process with no local MCP state — not even a durable-task
-                    # caller's deployment binding — has nothing to retire, so it
-                    # adopts the current generation instead: that is how a restart
-                    # picks up an existing marker without a needless reset, and why
-                    # personal-domain-only state keeps its domain boundary.
+                    # 在最后一次固态检查之后，但在此索赔要
+                    # 求必须在当地退休之前 MCP 公布的共
+                    # 享重置:在此采用其标记将吞噬重置并持
+                    # 续服务于之前创建的集合会话。退役后，再
+                    # 在替换池上重新拥有新一代的索赔要求。
+                    # 进程没有本地状态 MCP ——甚至连持久
+                    # 任务调用者的部署约束都没有——可以退出，
+                    # 因此它采用了当前一代:这就是重启如何在不
+                    # 必要重置的情况下取出一个已存在的标记，以
+                    # 及为什么只限个人域名状态保持其域名边界。
                     logger.info("Shared MCP cache reset generation changed before this claim; retiring local MCP state")
                     retired_before_claim = _reset_mcp_tools_cache_state_and_retire_pool_locked()
                     claim_generation = _cache_generation
                     _initializing_generation = claim_generation
                     claimed_pool = get_session_pool()
-                # Claim the revision by *installing* it, not merely recording it, and
-                # do so before discovery runs: the applied baseline then really means
-                # "these deployment epochs are in place". A later observation must be
-                # classifiable against this revision even when nothing was ever
-                # published (failed/cancelled discovery), so a residual stdio binding
-                # from this revision can still be retired. An unbuildable revision
-                # clears the baseline instead, keeping the next change conservative
-                # rather than diffing against state we cannot trust.
-                # Record the marker this claim observed before anything can fail
-                # below: if it differed, the reset above already retired the state
-                # that generation required, so it must not be re-applied on retry.
+                # 使用“总和”来声称修改，而不仅仅是记录，
+                # 并且在发现之前这样做:应用的基准意味着“
+                # 这些部署时代已经存在 ”。 以后的观察必
+                # 须可以对修改进行分类，即使没有发表任何内
+                # 容(失败/无效发现),因此残余的定时约束
+                # 无法构建的修订可以让基准线清晰
+                # 化，而保持下一次的改变是保守的，
+                # 而不是针对我们无法信任的国家。
+                # 记录在下文中任何内容无法发生之前观察到的这一
+                # 索赔要求:如果它不同，上面的重置已经使该代
+                # 人需要的状态失效，因此不得在重试时重新应用。
                 _cache_reset_marker_signature = loaded_reset_signature
                 previous_revision = _applied_mcp_revision
                 loaded_revision = _derived_applied_revision(loaded_config)
@@ -1023,9 +1023,9 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                 else:
                     rejection = _frozen_task_snapshot_rejects(loaded_config)
                     if rejection is not None:
-                        # Fail exactly as get_mcp_tools() would, but before any epoch
-                        # is installed, so the durable callers that still use the
-                        # frozen startup configuration keep working.
+                        # 失败的精确是 get_mcp_tools,
+                        # 但在任何时代安装之前，所以仍然使用
+                        # 被冻结的启动配置的持久呼叫者继续工作。
                         logger.warning(
                             "MCP configuration revision is rejected by the frozen durable-task snapshot (%s); no binding epoch installed",
                             type(rejection).__name__,
@@ -1033,13 +1033,13 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                         raise rejection
                     _install_claimed_revision_locked(claimed_pool, loaded_revision, previous=previous_revision)
                     _applied_mcp_revision = loaded_revision
-                # Select the entries this exact revision may reuse. The revision
-                # and the pool are both fixed under this lock, and ``_binding_matches``
-                # proves the entry still owns the pool's current binding. An
-                # untrusted revision (``loaded_revision is None``) reuses nothing.
-                # Compare each entry's wrapper chain, not the applied baseline:
-                # a claim can observe an interceptor edit after reconciliation,
-                # and a failed claim already advanced that baseline on retry.
+                # 选择该精确修订可能重新使用的项目。 修订和池都固定在这个
+                # 锁下， ``_binding_matches`` 证明该
+                # 条目仍然拥有该池当前装订。 未经信任的修订
+                # ``loaded_revision is None`` 将不重复使用。
+                # 比较每个条目的包接链，而不是应用的基准 :
+                # 索赔可在核对后看到截取器编辑，而一项
+                # 未通过的索赔已在重试时提出这一基线。
                 if loaded_revision is not None:
                     for name in loaded_config.get_enabled_mcp_servers():
                         entry = _server_tool_cache.get(name)
@@ -1059,19 +1059,19 @@ async def initialize_mcp_tools() -> list[BaseTool]:
         discovered_groups: dict[str, ServerDiscoveryResult] = {}
         try:
             if missing_names:
-                # Only the missing servers are re-discovered; ``get_mcp_tools_by_server``
-                # already isolates per-server failures (a failed server is absent
-                # from the mapping, a zero-tool success is present with tools=()).
+                # 只有缺失的服务器被重新发现。 ``get_mcp_tools_by_server``
+                # 已经隔离了每个服务器的故障(一个失
+                # 败的服务器在映射中缺失，一个零工具的成功存在工具= ()).
                 discovered_groups = await get_mcp_tools_by_server(
                     extensions_config=loaded_config,
                     server_names=missing_names,
                     session_pool=claimed_pool,
                 )
         except StaleMCPBindingError:
-            # The pool this claim owns was retired while discovery was running.
-            # That is the same cache race as a generation change, so keep the
-            # existing "discard stale initialization" semantics; a stale binding
-            # on a pool this claim still owns stays a real error.
+            # 索赔的这一池子在发现时已退役。
+            # 与一代人变化的缓存种族相同，所以保留现有的"丢弃
+            # stale 初始化"语义。这个权利主张所拥有集合
+            # 上的一个 stale 绑定仍然是一个真正的错误。
             with _init_condition:
                 superseded = _cache_generation != claim_generation
 
@@ -1079,8 +1079,8 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                 logger.info("MCP cache was reset during binding installation; discarding superseded initialization")
                 return []
             raise
-        # Local candidate: reused results plus the successful discoveries. A
-        # failed server is simply absent, so it is neither flattened nor cached.
+        # 本地候选: 重复使用的结果加上成功的发现。 服务器
+        # 失败完全不存在， 因此它既不被平整， 也不被缓存。
         candidate_groups = {name: entry.result for name, entry in reusable_entries.items()}
         candidate_groups.update(discovered_groups)
         pending_entries = dict(reusable_entries)
@@ -1090,12 +1090,12 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                 if snapshot is not None:
                     pending_entries[name] = _ServerToolCacheEntry(snapshot=snapshot, interceptors=loaded_revision.interceptors, result=result)
         if enabled_names and not candidate_groups:
-            # No enabled server produced a successful discovery result: this is
-            # a total discovery failure, not a legitimately empty configuration
-            # (a build-invalid connection is never even attempted), so refuse to
-            # publish a false-success empty cache.
-            # Raising aborts this attempt (the ``finally`` below releases the
-            # claim) without spinning inside a single ``get_cached_mcp_tools``.
+            # 没有启用服务器产生了一个成功的发现结果:
+            # 这是完全的发现失败，而不是一个合法的
+            # 空配置(一个建立无效的连接甚至从未尝试)
+            # ,因此拒绝发布一个虚假的成功空缓存。
+            # 取消这一尝试(下文 ``finally`` 释放索赔),而不在
+            # 单项 ``get_cached_mcp_tools`` 内旋转。
             raise RuntimeError("MCP discovery produced no results for any enabled server")
         loaded_tools = _flatten_server_tool_groups(enabled_names, candidate_groups)
         post_path, post_sig = _current_config_state()
@@ -1107,14 +1107,14 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                 post_snapshot = post_revision.effective_snapshot
                 post_lifecycle = post_revision.lifecycle_tokens
         elif post_path is not None:
-            # The path resolved but its signature could not be read. Publishing
-            # here would record an unpinned cache that later checks could never
-            # invalidate, so discard instead.
+            # 路径解决了， 但无法读取其签名。
+            # 在此发布会记录一个未锁定的缓存， 以
+            # 后的检查永远不会失效， 因此放弃。
             post_snapshot = None
         else:
-            # No resolvable config now. Re-resolve after the fallback read so a
-            # config that appeared mid-flight is not published as an unpinned
-            # cache; the snapshot comparison still rejects a different revision.
+            # 现在没有可解析的配置。 在回退之后的复解读到，
+            # 显示在飞行中段的配置不会作为无标的缓存发布。
+            # shaptrisk 比较仍然拒绝不同的修改。
             try:
                 fallback_snapshot = _effective_mcp_config_snapshot(ExtensionsConfig.from_file())
             except Exception as exc:
@@ -1143,11 +1143,11 @@ async def initialize_mcp_tools() -> list[BaseTool]:
 
             publish = loaded_snapshot is not None and post_snapshot is not None and loaded_snapshot == post_snapshot and loaded_lifecycle == post_lifecycle and loaded_reset_signature == post_reset_signature
             if publish:
-                # Re-validate every published result -- reused or freshly
-                # discovered -- against the pool's *current* binding. Selection
-                # and publication share ``_binding_matches``, so a binding
-                # rotation racing the lock-free discovery makes the whole
-                # candidate stale: no sibling is published either.
+                # 重新验证每个公布的结果——再利用或新发现—
+                # —与游泳池的*当前* 绑定。选择和出版份
+                # 额 ``_binding_matches``
+                # 相匹配，因此，一个绑定的旋转赛无锁发
+                # 现使得整个候选者僵持:同样没有发表兄弟会。
                 stale_binding = next(
                     (name for name, result in candidate_groups.items() if not _binding_matches(result, name, loaded_fingerprints.get(name), claimed_pool)),
                     None,
@@ -1157,9 +1157,9 @@ async def initialize_mcp_tools() -> list[BaseTool]:
                     publish = False
             if not publish:
                 logger.warning("MCP config or shared reset generation changed during initialization; discarding stale result")
-                # Reconcile against the revision observed now instead of forcing
-                # a whole-pool replacement: only servers whose connection
-                # identity changed (or that disappeared) lose their session.
+                # 与现在观察到的修改调和，而不是
+                # 强迫一个全库替换:只有其连接身份
+                # 改变(或消失)的服务器会断会。
                 plan = _plan_mcp_reconciliation_locked()
                 if plan is None:
                     _invalidate_published_tools_locked()
@@ -1210,32 +1210,32 @@ def get_cached_mcp_tools() -> list[BaseTool]:
                     logger.info("MCP cache is stale, resetting for re-initialization...")
                 retired_pool = _apply_mcp_reconciliation_locked(plan)
 
-            # Applying a plan always clears the published cache, so this return
-            # cannot skip a retirement produced above.
+            # 应用一个计划总是清除已公布的缓存，
+            # 因此这个回放不能跳过上面产生的退休。
             if _cache_initialized:
                 return _mcp_tools_cache or []
 
             if _initializing_generation is not None:
                 waiting_generation = _initializing_generation
 
-        # Deliver the retirement before every wait/retry path. `reset_session_pool()`
-        # only fences and unlinks the pool, so waiting for another initializer here
-        # would otherwise strand the retired pool's owners without a close signal.
+        # 等待/重试前， 完成退休。 `reset_session_pool()`
+        # 只能设置围栏， 并且解开游泳池的连接， 所以在这里等
+        # 待另一个初始化器， 否则退休游泳池的主人们就会没有近距离的信号。
         if retired_pool is not None:
             retired_pool.close_all_sync()
 
         if waiting_generation is not None:
-            # Re-acquire the condition before waiting so the predicate cannot miss
-            # a wakeup, and wait on the exact generation that was observed.
+            # 在等待之前重新获得条件，这样上游人不能错
+            # 过一出醒悟，并等待被观察到的确切的一代。
             with _init_condition:
                 _init_condition.wait_for(lambda: _cache_initialized or _initializing_generation != waiting_generation)
             continue
 
         logger.info("MCP tools not initialized, performing lazy initialization...")
-        # Only ``get_event_loop()`` may fall back to ``asyncio.run``: a
-        # ``RuntimeError`` raised *by* ``initialize_mcp_tools()`` (for example
-        # ``McpTaskConfigurationError``) must not trigger a second discovery
-        # pass that respawns every stdio server and re-fetches OAuth tokens.
+        # 只有 ``get_event_loop()`` 可能回落到 ``asyncio.run``:
+        # a ``RuntimeError`` 由* ``initialize_mcp_tools()``
+        # 所起(例如 ``McpTaskConfigurationError``
+        # ),决不能触发第二次发现口令，重新喷出每个stdio服务器和再发 OAuth 的活字。
         try:
             loop: asyncio.AbstractEventLoop | None = asyncio.get_event_loop()
         except RuntimeError:
@@ -1252,11 +1252,11 @@ def get_cached_mcp_tools() -> list[BaseTool]:
             else:
                 loop.run_until_complete(initialize_mcp_tools())
         except Exception as exc:
-            # Never emit the raw exception message or traceback here. Config
-            # parsing resolves ``$VAR`` values before validation and discovery
-            # failures can embed request URLs, so an exception's text may carry
-            # resolved credentials. The sanitized origins (config load, invalid
-            # ledger) already log their own bounded detail.
+            # 在此绝不放出原始例外消息或回溯。 配置解析
+            # ``$VAR`` 值后， 验证和发现失败后
+            # 才能嵌入请求 URL, 因此例外的文本可能随
+            # 附解析凭据。 已解析的源头( 配置负载，
+            # 无效分类账) 已经登录了它们自己的限定细节。
             logger.error("Failed to lazy-initialize MCP tools (%s)", type(exc).__name__)
             return []
 
@@ -1315,8 +1315,8 @@ def _reset_mcp_tools_cache_state() -> None:
     _mcp_config_snapshot = None
     _initialized_without_config = False
     _cache_reset_marker_signature = None
-    # The replacement pool starts with no bindings, so there is no applied
-    # reconciliation baseline to diff against until the next discovery runs.
+    # 替换池开始没有绑定，因此在下一次发现运
+    # 行之前没有应用调节基准来对抗diff.
     _applied_mcp_revision = None
     _cache_generation += 1
     _init_condition.notify_all()
@@ -1344,26 +1344,26 @@ def reset_mcp_tools_cache() -> None:
     Also closes all persistent MCP sessions so they are recreated on
     the next tool load.
     """
-    # Close persistent sessions – they will be recreated by the next
-    # get_mcp_tools() call with the (possibly updated) connection config.
+    # 关闭持续会话 – 它们会由下一个 get_mcp_tools
+    # () 调用(可能更新) 连接配置重现。
     #
-    # close_all_sync() already picks the correct strategy per owning loop:
-    #   * sessions owned by the *current* running loop are only *signalled*
-    #     (their owner task runs __aexit__ once the loop regains control –
-    #     this is correct and leak-free, since the loop keeps the task alive),
-    #   * sessions on other threads' loops are torn down deterministically,
-    #   * idle/closed loops are handled or skipped.
-    # We deliberately do NOT try to synchronously wait for the current running
-    # loop to finish teardown here: that is a self-deadlock (the loop can only
-    # run the teardown after this synchronous call returns control to it).
+    # close_all_sync () 已经选择了正确的策略:
+    #   * * 当前* 运行的循环所拥有会话只是 * signaled
+    #     * (一旦循环恢复控制，其所有者的任务将出_aexit_)
+    #     — 这是正确和无漏的，因为循环使任务保持了活性),
+    #   * 其它会话的循环被彻底撕裂,
+    #   * 处理或跳过闲置/闭合循环。
+    # 我们故意 NOT 尝试同步等待当前运行
+    # 的回路完成这里的倒地:这是一个自死锁(回
+    # 路只能在这个同步调回控制后运行倒地).
     try:
         from deerflow.mcp.session_pool import reset_session_pool
 
         with _init_condition:
-            # Retire the session-pool singleton before cache waiters can start a
-            # fresh initialization. Otherwise a concurrent initializer can build
-            # tool wrappers against the soon-to-be-detached pool and publish
-            # them after this reset replaces the singleton.
+            # 在缓存服务员开始新初始化之前，
+            # 取消会话池单子。 否则同时初始化
+            # 器可以针对即将被分离的池来构建工
+            # 具包装并在此重置替换单子后发布。
             retired_pool = reset_session_pool()
             _reset_mcp_tools_cache_state()
 
@@ -1394,14 +1394,14 @@ def publish_mcp_tools_cache_reset() -> str | None:
         reset_mcp_tools_cache()
         return None
 
-    # The marker is replaced atomically under ``extensions_config_write_lock``
-    # and the cross-process ``extensions_config_file_lock``, the same discipline
-    # every ``extensions_config.json`` writer follows.
+    # 标记在 ``extensions_config_write_lock`` 和跨过程
+    # ``extensions_config_file_lock`` 下被原子取代，
+    # 每 ``extensions_config.json`` 写作者都遵循同样的纪律。
     generation = MCP_CACHE_RESET_MARKER.publish(config_path)
 
-    # Publish-before-retire is intentional.  A successful API response must
-    # never mean only the handling worker was refreshed; if publication fails,
-    # the exception propagates and the local cache remains intact for a safe,
-    # idempotent retry.
+    # 发布前退休是有意的。 成功 API
+    # 的反应绝不意味着只刷新了处理人员。如
+    # 果发布失败，例外会传播，当地缓存不会
+    # 被保存下来，以作为保险箱，幂等重试。
     reset_mcp_tools_cache()
     return generation

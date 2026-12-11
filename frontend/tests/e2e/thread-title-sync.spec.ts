@@ -172,8 +172,8 @@ test("a stale metadata response cannot restore the old title after rename", asyn
       }),
   );
 
-  // The stale response has completed while the fresh refetch is still blocked.
-  // The title must remain renamed without relying on the refetch to repair it.
+  // 已停止反应，而新的回放仍然被屏蔽。
+  // 头衔必须保持重新命名，而不依赖于回溯器来修复。
   await expect(threadItem).toContainText(RENAMED_TITLE);
   await expect(page.locator("header").getByText(RENAMED_TITLE)).toBeVisible();
   await expect(page).toHaveTitle(`${RENAMED_TITLE} - DeerFlow`);

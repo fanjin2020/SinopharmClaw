@@ -68,9 +68,9 @@ Select a backend via `memory.manager_class` in `config.yaml`; backend-private se
 ```yaml
 memory:
   enabled: true
-  mode: middleware          # middleware (default) | tool (model calls memory_* tools directly)
-  manager_class: deermem    # backend selector: deermem | mem0 | honcho | openviking | noop
-  backend_config: {}        # this backend's own knobs, interpreted by the backend
+  mode: middleware          # 中件( 默认) QQ 工具( 模型直接调用内存QQ 工具)
+  manager_class: deermem    # 后端选择项包括 deermem、mem0、honcho、openviking 和 noop。
+  backend_config: {}        # 这个后端的自取取取自后端
 ```
 
 Built-in backends compared:
@@ -105,13 +105,13 @@ memory:
   enabled: true
   injection_enabled: true
   manager_class: openviking
-  mode: middleware           # required: openviking supports middleware mode only
+  mode: middleware           # 需要: 只支持中间软件模式的打开
   backend_config:
     base_url: http://openviking:1933
-    owner_user_id: default   # use default when auth is disabled
+    owner_user_id: default   # 禁用 Auth 时使用默认值
     api_key_env: OPENVIKING_API_KEY
     failure_policy:
-      read: fail_open        # read failure returns empty results (raise aborts the turn)
+      read: fail_open        # 读取失败返回空结果( 提醒中止转弯)
       write: log_and_drop
     retrieval:
       top_k: 8
@@ -142,15 +142,15 @@ from deerflow.agents.memory.manager import MemoryManager
 
 
 class MyMemoryManager(MemoryManager):
-    # Declare search support (True only if you actually override search();
-    # a mismatch between the flag and the implementation fails at
-    # instantiation, so the two can never drift apart)
+    # 声明搜索支持 True,前提是您实际覆盖搜索();
+    # 旗子与执行之间的不匹配在即时失
+    # 效，所以两者永远无法分道扬镳).
     supports_search = True
 
     @classmethod
     def from_config(cls, backend_config, *, mode="middleware", **host_hooks):
-        # backend_config: the dict from memory.backend_config, yours to interpret
-        # host_hooks: optional host-provided capabilities (see below); ignore if unused
+        # backend_config:来自 memory.backend_config 的诏
+        # 令，您要解释 host_hooks:可选的宿主提供的能力(见下文);如果未使用，则忽略
         return cls(backend_config=backend_config, mode=mode)
 
     def add(self, thread_id, messages, *, agent_name=None, user_id=None, trace_id=None):
@@ -186,7 +186,7 @@ Only `from_config` + `add` + `get_context` are mandatory. Everything else is opt
 
 ```yaml
 memory:
-  manager_class: mybackend   # i.e. backends/<folder name>
+  manager_class: mybackend   # i.e. 后端/ <文件夹名>
 ```
 
 You can also skip the `backends/` directory and use a dotted path directly: `manager_class: mypackage.mymodule:MyMemoryManager`. Either way, a resolution failure raises `ValueError` at startup — no silent fallback.
@@ -216,47 +216,47 @@ memory:
   enabled: true
   injection_enabled: true
 
-  # Backend selector: deermem (default) | noop | openviking | a dotted path to a custom
-  # MemoryManager subclass. Swap backend = drop a backends/<name>/ folder and
-  # set this (see backend/.../agents/memory/backends/).
+  # 后端选择器: 鹿( 默认) QQ noop 打开QQ 一条自定义的被点路径
+  # MemoryManager 子类。 交换后端 = 放下后端/ <name>/文件夹并
+  # 设置此功能( 见后端/. /agents/memory/backends/ )。
   manager_class: deermem
 
-  # Operation mode:
-  #   middleware - default; passive background extraction after each turn
-  #   tool - experimental; model calls memory_* tools directly
+  # 操作模式 :
+  #   中件 - 默认。 被动背景提取在每个回合工具
+  #   后 - 实验。 模型直接调用内存 *%% 工具
   mode: middleware
 
-  # DeerMem-private knobs. These live under backend_config (NOT at the top
-  # level) because they are DeerMem-specific -- a different backend
-  # self-interprets its own backend_config. Unknown keys are ignored.
+  # DeerMem- 私人小把手，他们住在下面 backend_config
+  # (NOT 因为他们在顶级) DeerMem- 特定 - 不同
+  # 的后端自译自解 backend_config。未知的密钥会被忽略。
   backend_config:
-    # Data root. Empty = deer-flow base_dir; per-user memory at
-    # {root}/users/{user_id}/memory.json. Absolute path = that root.
+    # 数据根。 空出=鹿流 base_dir; 在{root} /users/ {
+    # user_id }} /memory.json. 绝对路径=该根上，每个用户记忆。
     storage_path: ""
 
-    # Storage class (empty = FileMemoryStorage, the portable default; no importlib).
+    # 存储类(空取= FileMemoryStorage,可移植默认。没有导入lib).
     storage_class: ""
 
-    # Seconds to wait before processing queued memory updates (debounce)
+    # 等待秒数后处理队列记忆更新防抖 )
     debounce_seconds: 30
 
-    # LLM for memory extraction. Omit all fields = the host factory injects the
-    # app default model (mirrors the old model_name: null). Set explicitly to
-    # use a different/cheaper model.
+    # LLM 对于记忆提取。 Omit all field =
+    # 主机厂注入应用默认模式(模仿旧的 model_name:
+    # null ). Set 明确使用不同的/便宜模式。
     model:
-      # provider: openai
-      # model: gpt-4o-mini
+      # 提供方:开平型号:gpt-4o-mini
+      # 出道后，可使用"取出".
       # api_key: $OPENAI_API_KEY
-      # base_url:               # optional, for OpenAI-compatible gateways
-      # temperature:            # optional
+      # base_url:#可选，适用于
+      # OpenAI相容网关温度:#可选
 
-    # Maximum number of facts to store
+    # 存储最多的事实数
     max_facts: 100
 
-    # Minimum confidence score required to store a fact (0.0–1.0)
+    # 存储一个事实所需的最低信任分(0.0-1.0)
     fact_confidence_threshold: 0.7
 
-    # Maximum tokens to use for memory injection into system prompt
+    # 用于记忆系统快速注入的最大符号
     max_injection_tokens: 2000
 ```
 

@@ -6,7 +6,7 @@ function node(tag, text = "", attrs = {}) {
   Object.assign(element, attrs);
   return element;
 }
-// getRandomValues is available on the HTTP test deployments too.
+// getRandomValues 也可以在 HTTP 试验部署上找到。
 function requestId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -177,8 +177,8 @@ function mount(root, context) {
     );
     navigation.append(tip);
   }
-  // The installed asset URL supplies the Gateway origin and any deployment prefix.
-  // Use its existing authenticated public API; never import host application internals.
+  // 已安装的资产 URL 提供网关原产地和任何部署前缀。
+  // 使用其现有的认证公开 API; 绝不导入主机应用程序内部。
   async function catalog(version) {
     const url = new URL(import.meta.url);
     const marker = url.pathname.lastIndexOf("/api/plugins/");
@@ -205,7 +205,7 @@ function mount(root, context) {
         ),
       );
     const data = await response.json();
-    // Recheck the host-bound viewer after the independent read, before displaying it.
+    // 在独立阅读后重新检查寄存的取景器，然后显示。
     await call("list", {});
     if (!alive(version)) return [];
     if (!Array.isArray(data.agents))
@@ -561,7 +561,7 @@ function mount(root, context) {
         }
         sending = true;
         try {
-          // Stable per-recipient keys make partial network failures safe to retry.
+          // 稳定的受试键使部分网络故障安全地进行重试。
           const outcomes = await Promise.allSettled(
             ids.map((id) =>
               call("send", {

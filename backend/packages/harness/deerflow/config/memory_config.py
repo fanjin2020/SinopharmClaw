@@ -18,14 +18,14 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
 
-# Host-shared MemoryConfig fields (read by every backend / call site / factory).
+# 主机共享 MemoryConfig 字段(由每个后端/呼叫站点/工厂阅读).
 _SHARED_FIELDS = frozenset({"enabled", "mode", "injection_enabled", "shutdown_flush_timeout_seconds", "manager_class", "backend_config", "prescreen", "signal_classification"})
 
-# DeerMem-private fields that used to live at the top level of `memory:` in
-# config.yaml (pre-abstraction). On load they are auto-migrated into
-# `backend_config` so an upgrade does NOT silently revert customized settings
-# to defaults. `model_name` maps to `backend_config.model.model` (the new nested
-# model sub-config); the rest are 1:1.
+# DeerMem - 过去生活在 config.yaml 顶级的私人田地
+# `memory:` (前作缩写). ) 在装载时，它们被自动迁移到
+# `backend_config`,所以升级时 NOT 会默默地将定制设置恢复
+# 到默认状态。 `model_name` 地图到
+# `backend_config.model.model` (新的嵌入模型子配置);其余是1:1.
 _LEGACY_DEERMEM_FIELDS = frozenset(
     {
         "storage_path",
@@ -196,7 +196,7 @@ def should_use_memory_tools(config: MemoryConfig) -> bool:
     return config.enabled and config.mode == "tool"
 
 
-# Global configuration instance
+# 全球配置实例
 _memory_config: MemoryConfig = MemoryConfig()
 
 
@@ -217,16 +217,16 @@ def get_memory_config() -> MemoryConfig:
     as a side effect of the first access to ``get_memory_config()``, which would
     break callers that expect module-level defaults (e.g. unit tests).
     """
-    # Lazy import: app_config imports this module, so a top-level import cycles.
+    # 懒惰导入: app_config 导入此模块，因此是顶级的导入周期。
     from .app_config import _app_config, get_app_config
 
     if _app_config is not None:
         try:
             get_app_config()
         except Exception:
-            # If the config file is transiently broken (invalid YAML, schema
-            # violation, missing env var, etc.), keep the last-good singleton
-            # so an in-flight turn completes normally instead of crashing.
+            # 如果配置文件被短暂地打破(无效 YAML,违
+            # 反计划，缺少env var等),则保留最后
+            # 的好单子，这样飞行中转动正常完成而不是崩溃。
             logger.warning(
                 "Failed to reload app config from get_memory_config(); falling back to cached memory config.",
                 exc_info=True,
@@ -263,23 +263,23 @@ def load_memory_config_from_dict(config_dict: dict) -> None:
         if key in _LEGACY_DEERMEM_FIELDS:
             value = config_dict.pop(key)
             if value is None or value == "":
-                continue  # default / empty value, no migration needed
+                continue  # 默认/ 空值， 不需要迁移
             if key == "model_name":
-                # old top-level model_name -> backend_config.model.model
+                # 旧顶级 model_name -> backend_config. model.model.
                 model_cfg = dict(backend_config.get("model") or {})
                 if "model" not in model_cfg:
                     model_cfg["model"] = value
                     backend_config["model"] = model_cfg
                     migrated.append(f"{key} -> backend_config.model.model")
             elif key == "storage_path" and str(value).endswith(".json"):
-                # Pre-abstraction storage_path was a FILE path (absolute = shared
-                # file opting out of per-user; a relative value like the old default
-                # "memory.json" was ignored for per-user). DeerMem now treats it as a
-                # root DIRECTORY. Carrying a file-style value verbatim would be
-                # resolved as a dir and either orphan per-user memory or hit
-                # NotADirectoryError on save. Drop it so the factory's zero-config
-                # runtime_home kicks in (per-user location unchanged:
-                # {base_dir}/users/{uid}/memory.json) and warn the operator.
+                # 预取 storage_path 是一个 FILE 路径(绝对=
+                # 共享文件选择退出每个用户。像旧的默认值 " memory.json
+                # " 这样的相对值被忽略给每个用户)。 DeerMem
+                # 现在把它当作根 DIRECTORY 处理。携带一个文件风格的值
+                # 将作为一个目录解决，或者作为孤儿解决每个用户记忆，或者被击中。
+                # 保存时不是 ADirectoryError。 放下它， 厂家
+                # 的零配置 runtime_home 启动( 用户位置不变 ):
+                # {base_dir}/users/{uid}/memory.json),并警告操作员。
                 logger.warning(
                     "Legacy memory.storage_path=%r looks like a file path; DeerMem now "
                     "treats storage_path as a root DIRECTORY (per-user memory under "
@@ -290,7 +290,7 @@ def load_memory_config_from_dict(config_dict: dict) -> None:
                     value,
                 )
             elif key not in backend_config:
-                # don't override an explicit backend_config value
+                # 切勿覆盖一个明确值 backend_config
                 backend_config[key] = value
                 migrated.append(f"{key} -> backend_config.{key}")
         else:

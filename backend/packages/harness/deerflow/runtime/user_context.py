@@ -92,7 +92,7 @@ def require_current_user() -> CurrentUser:
 
 
 # ---------------------------------------------------------------------------
-# Effective user_id helpers (filesystem isolation)
+# 有效的 user_id 助手( 文件系统隔离)
 # ---------------------------------------------------------------------------
 
 DEFAULT_USER_ID: Final[str] = "default"
@@ -115,10 +115,10 @@ def _storage_user_id_from_auth_identity(identity: object | None) -> str | None:
     if not isinstance(identity, str) or not identity:
         return None
 
-    # LangGraph permits arbitrary strings (commonly email addresses) for
-    # BaseUser.identity, while DeerFlow's user directories require a narrower
-    # charset. Keep the normalization at the auth boundary so graph
-    # construction and runtime middleware always select the same bucket.
+    # LangGraph 允许任意字符串(常见的电子邮件地址)
+    # 用于 BaseUser.identity,而
+    # DeerFlow 的用户目录需要更窄的字符集。在正边界上保持常
+    # 态，这样可以图解构造，运行时中间软件总是选择同一个桶。
     from deerflow.config.paths import make_safe_user_id
 
     return make_safe_user_id(identity)
@@ -238,12 +238,12 @@ def _user_id_from_langgraph_auth() -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Sentinel-based user_id resolution
+# 基于哨兵 user_id 的分辨率
 # ---------------------------------------------------------------------------
 #
-# Repository methods accept a ``user_id`` keyword-only argument that
-# defaults to ``AUTO``. The three possible values drive distinct
-# behaviours; see the docstring on :func:`resolve_user_id`.
+# 存储器方法接受一个 ``user_id`` 关键字唯一参数，默认
+# 为 ``AUTO``. 三种可能的值驱动不同的行为。参见:func
+# 上的docstring: `resolve_user_id`.
 
 
 class _AutoSentinel:
@@ -285,11 +285,11 @@ def resolve_user_id(
         user = _current_user.get()
         if user is None:
             raise RuntimeError(f"{method_name} called with user_id=AUTO but no user context is set; pass an explicit user_id, set the contextvar via auth middleware, or opt out with user_id=None for migration/CLI paths.")
-        # Coerce to ``str`` at the boundary: ``User.id`` is typed as
-        # ``UUID`` for the API surface, but the persistence layer
-        # stores ``user_id`` as ``String(64)`` and aiosqlite cannot
-        # bind a raw UUID object to a VARCHAR column ("type 'UUID' is
-        # not supported"). Honour the documented return type here
-        # rather than ripple a type change through every caller.
+        # 强制至 ``str`` 边界: ``User.id`` 输入为
+        # ``UUID`` 财务报告和审定财务报表以及 API 表面，但持久
+        # 性层存储 ``user_id`` 作为 ``String(64)``
+        # 和无线胶带无法捆绑生物质 UUID 对 a 的反对 VARCHAR
+        # 列 (“类型”)UUID”不支持”)。此处为文档返回类型。
+        # 而不是把一个类型改变贯穿每个呼叫者。
         return str(user.id)
     return value

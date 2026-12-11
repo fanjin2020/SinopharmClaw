@@ -87,7 +87,7 @@ class TestResolveProjectContext:
         thread_store, project_repo = repos
         project = await project_repo.create(name="P")
         await thread_store.create("t1", project_id=project["id"])
-        await project_repo.delete(project["id"])  # clears membership; re-point by hand to simulate a dangling row
+        await project_repo.delete(project["id"])  # 清除成员。 手取重指来模拟一行被拖动的行
 
         async with thread_store._sf() as session:
             from sqlalchemy import update

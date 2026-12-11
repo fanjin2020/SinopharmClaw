@@ -89,8 +89,8 @@ def test_local_dev_gateway_reload_excludes_runtime_state_with_absolute_dirs():
     assert 'export DEER_FLOW_PROJECT_ROOT="$REPO_ROOT"' in serve_sh
     assert 'BACKEND_RUNTIME_HOME="$REPO_ROOT/backend/.deer-flow"' in serve_sh
     assert 'export DEER_FLOW_HOME="$BACKEND_RUNTIME_HOME"' in serve_sh
-    # Every absolute reload-exclude must be pre-created, including backend/sandbox
-    # (#3459 / #3454) — see test_uvicorn_reload_exclude.py for the mechanism.
+    # 每一次绝对重载被排除者必须预先被创建，包括后端/后箱#3459/#3454——
+    # 关于机制，参见 test_uvicorn_reload_exclude.py.
     assert 'mkdir -p "$DEER_FLOW_HOME" "$BACKEND_RUNTIME_HOME" "$REPO_ROOT/backend/sandbox"' in serve_sh
     assert "--reload-exclude='$DEER_FLOW_HOME'" in serve_sh
     assert "--reload-exclude='$BACKEND_RUNTIME_HOME'" in serve_sh
@@ -105,9 +105,9 @@ def test_backend_make_dev_gateway_reload_excludes_runtime_state_with_absolute_di
     assert "DEER_FLOW_HOME := $(abspath $(DEER_FLOW_HOME))" in makefile
     assert "BACKEND_SANDBOX_HOME := $(abspath $(CURDIR)/sandbox)" in makefile
     assert 'mkdir -p "$(DEER_FLOW_HOME)" "$(BACKEND_SANDBOX_HOME)"' in makefile
-    # The launch line may carry runtime-only uv flags (`--locked` pins the
-    # extension lock); what this guards is that DEER_FLOW_HOME is exported on it,
-    # so the reload-excludes below resolve to the same absolute directories.
+    # 发射线可能携带运行时仅限UV旗 `--locked` 将扩
+    # 展锁接上。这道卫士的就是 DEER_FLOW_HOME 被
+    # 输出在上面，因此将重载-排除到下方的解析到同一种绝对目录。
     assert re.search(r'DEER_FLOW_HOME="\$\(DEER_FLOW_HOME\)" uv run(?: --(?:locked|no-sync))? uvicorn', makefile)
     assert '--reload-exclude="$(DEER_FLOW_HOME)"' in makefile
     assert '--reload-exclude="$(BACKEND_SANDBOX_HOME)"' in makefile

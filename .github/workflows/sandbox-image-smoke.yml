@@ -1,14 +1,14 @@
 name: Sandbox Image Smoke
 
-# Real-image validation of the Docker sandbox hardening. The job preserves
-# baseline coverage for the repository-configured/default AIO image and also
-# exercises the 1.11.0 startup path that requires FOWNER for chmod on
+# 真实图像验证 Docker 沙箱硬化。 该任务保留了
+# 寄存器配置/默认 AIO 图像的基准覆盖度，并行使了
+# chmod所需的1.11.0起算路径 FOWNER.
 # /run/user/1000. The offline unit suite (-m "not live") never runs these.
 #
 # Reproducibility: SANDBOX_SMOKE_IMAGE can pin the baseline image. Both that
-# image (or the :latest fallback) and the explicit 1.11.0 regression image are
-# pulled first and converted to immutable repo@sha256 references; the exact
-# digests are printed to the job summary before either live test runs.
+# 图像(或:latest 回退)和明确1.11.0回
+# 归图像被先被拉出并转换为不可变的仓库@sha256
+# 参考。准确摘要被打印到工作摘要中，然后进行活测试。
 
 on:
   workflow_dispatch:
@@ -39,9 +39,9 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Resolve immutable image references for this run
-        # Pull on the runner's platform, then pass only immutable repo@sha256
-        # references to pytest. This keeps both the baseline and the 1.11.0
-        # regression run reproducible even if either source tag moves later.
+        # 拖入跑者平台， 然后只通过不可改变的仓库 @sha256
+        # 引用 pytest。 这样既保持基线， 也保
+        # 持1.11.0回向可复制， 即使两个源标记移动较后。
         run: |
           set -euo pipefail
 
@@ -68,7 +68,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Must match backend/Dockerfile's UV_IMAGE tag; pinned by backend/tests/test_ci_uv_version_pin.py
+          # 必须与后端/ Dockerfile 的 UV_IMAGE 标签相匹配。 由后端/ 测试/ test_ci_uv_version_pin.py 粘接
           version: "0.11.1"
 
       - name: Install backend dependencies

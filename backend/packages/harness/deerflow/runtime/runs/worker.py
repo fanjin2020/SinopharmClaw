@@ -146,12 +146,12 @@ def _log_cancelled_stream_close_failure(
 
 _checkpoint_locks = AsyncKeyedLockTable[str]()
 
-# Completed LangGraph runs can leave callback Contexts and AsyncPregelLoop
-# instances in unreachable reference cycles. They are collectable, but a busy
-# Gateway may promote those cycles into older GC generations faster than the
-# automatic collector revisits them, producing a rising post-GC heap floor.
-# Coalesce terminal full collections so the cycles have a bounded lifetime
-# without paying for a stop-the-world collection on every run.
+# 完成 LangGraph 运行后，可以将回调背景和
+# AsyncPregelLoop 实例留在无法到达的参考周期中。 这些
+# 实例是可以收集的，但繁忙网关可能会比自动采集器重访这些循环的一
+# 代 GC 更快地推动这些循环，从而产生上升后 GC 堆积层。
+# 科阿莱斯终端的完整收藏所以循环有无限
+# 的寿命而不支付停止世界的收藏每次运行。
 _TERMINAL_CYCLE_COLLECTION_INTERVAL_SECONDS = 10.0
 _TERMINAL_CYCLE_COLLECTION_INFO_THRESHOLD_SECONDS = 0.1
 _terminal_cycle_collection_guard = threading.Lock()
@@ -185,9 +185,9 @@ def _schedule_terminal_cycle_collection() -> None:
                 _terminal_cycle_collection_last_at = now
 
             started_at = time.perf_counter()
-            # Do not run a heap walk synchronously from the event-loop timer.
-            # CPython's collector can still contend for the GIL, so surface slow
-            # passes below rather than claiming this removes every pause.
+            # 不要同步运行一个堆积行走从事件-慢跑计时器。
+            # CPython的收藏家仍然可以争夺 GIL,所以地
+            # 表缓慢地经过下方，而不是声称这可以消除每一个停顿。
             collected = await loop.run_in_executor(None, gc.collect)
             duration = time.perf_counter() - started_at
             if duration >= _TERMINAL_CYCLE_COLLECTION_INFO_THRESHOLD_SECONDS:
@@ -209,9 +209,9 @@ def _schedule_terminal_cycle_collection() -> None:
     def _start_collection() -> None:
         _create_contextless_task(_collect())
 
-    # A blank Context prevents the timer itself from retaining the completed
-    # run. The loop owns the TimerHandle; the WeakSet never keeps a test or
-    # short-lived embedded-client event loop alive.
+    # 空白上下文使计时器本身无法保留已完成的运行。 循环
+    # 拥有 TimerHandle; 编号 WeakSet
+    # 永远不要让测试或短寿命的嵌入客户端事件循环存在。
     loop.call_later(delay, _start_collection, context=Context())
 
 
@@ -453,7 +453,7 @@ async def _produced_output_paths(
         return []
 
 
-# Keep this streaming policy separate from middleware write-authorization sets.
+# 保持此流政策与中件写授权集相分离。
 _LARGE_FILE_TOOL_NAMES = frozenset({"str_replace", "write_file"})
 _LARGE_FILE_TOOL_BATCH_SIZE = 32
 
@@ -535,8 +535,8 @@ class _LargeFileToolChunkBatcher:
                 self.tool_names[identity] = tool_name
             else:
                 self.tool_names.pop(identity, None)
-        # Batching starts only after the accumulated name matches; split or
-        # incomplete name fragments stream per-chunk until then.
+        # 接击只从累积名称匹配后开始。 分出或不
+        # 完整的名称片段会被每圆块切入到此为止。
         if tool_name not in _LARGE_FILE_TOOL_NAMES:
             return [*self.flush(), chunk]
 
@@ -602,11 +602,11 @@ class _LargeFileToolChunkBatcher:
         return chunks
 
 
-# Runtime-context keys the worker owns outright. A same-named key in the
-# caller's ``config['context']`` is dropped rather than merged: the Gateway
-# strips ``__``-prefixed keys in build_run_config, but embedded harness callers
-# have no such filter and ``deerflow_trace_id`` carries no prefix to be caught
-# by it anyway.
+# 运行时的密钥是工人直接拥有的。 调用者
+# ``config['context']`` 中一个同名密钥被丢弃而不是合并:网关
+# 条 ``__`` -prefixed密钥是
+# build_run_config,但嵌入式的调用者没有这种过滤器，
+# ``deerflow_trace_id`` 也没有它要抓住的前缀。
 _SERVER_OWNED_RUNTIME_CONTEXT_KEYS: Final[frozenset[str]] = (
     frozenset(
         {
@@ -622,9 +622,9 @@ _SERVER_OWNED_RUNTIME_CONTEXT_KEYS: Final[frozenset[str]] = (
             "__run_loop_detection_recorder",
             "__run_tool_promotion_recorder",
             "__run_tool_progress_recorder",
-            # The Gateway pins the run's project snapshot under this key at
-            # admission (spec §7.1); a caller-supplied value in
-            # ``config['context']`` must never be merged (§12).
+            # 网关号机在录取时将跑道的项目快照钉在这个键下(Spec
+            # §7.1);在 ``config['context']``
+            # 中，一个呼叫器提供值绝对不能被合并(§12).
             PROJECT_CONTEXT_KEY,
             KNOWLEDGE_SCOPE_RUNTIME_KEY,
         }
@@ -678,11 +678,11 @@ def _build_runtime_context(
         from deerflow_extension_api import EXTENSION_TASK_STORE_KEY
 
         runtime_ctx[EXTENSION_TASK_STORE_KEY] = task_store
-    # Publish the run's extension snapshot so work dispatched during graph
-    # execution (task delegation) binds the same generation the lead agent was
-    # built with, instead of re-reading a singleton that may have been replaced
-    # mid-run. Written after the caller merge and popped when absent, because a
-    # caller-supplied value for this host-internal key is never authoritative.
+    # 发布运行的扩展快照， 因此在图执行( 任务代表
+    # 团) 期间发送的工作会绑定同一代的线索智能体，
+    # 而不是重读一个可能已被中跑替换的单通。 在
+    # 调用器合并后写出， 当缺席时会跳出， 因为这个
+    # 主机内部密钥的调用器提供值永远不会具有权威性。
     from deerflow.extensions import EXTENSION_SNAPSHOT_CONTEXT_KEY
 
     if extensions is not None:
@@ -727,24 +727,24 @@ class RunContext:
     app_config: AppConfig | None = field(default=None)
     extensions: Any | None = field(default=None)
     checkpoint_channel_mode: CheckpointChannelMode = "full"
-    # Delta snapshot cadence frozen at startup; ``None`` means "not frozen in
-    # this process" (embedded/tests) and resolves to the config default.
+    # 三角洲快照在启动时被冻结。 ``None`` 表示"在
+    # 这个过程中没有被冻结"(嵌入/测试)并解析了配置默认。
     checkpoint_snapshot_frequency: int | None = None
-    # Called after durable same-thread admission is active and before the first
-    # checkpoint read. Failures are isolated from the run outcome.
+    # 持久同线录取后调用是活动， 在第一个
+    # 检查点读取前。 失败与运行结果隔离。
     on_run_admitted: Any | None = field(default=None)
     on_run_completed: Any | None = field(default=None)
-    # The host binds this capability to one run's authenticated reader and references.
+    # 主机将这种能力绑定在一个运行的认证读取器和参考文献上。
     conversation_reader: Any | None = field(default=None)
     agent_runs: Any | None = field(default=None)
     scheduler_capability: SchedulerRunCapability | None = field(default=None)
-    # Server-selected occurrence identity. Metadata alone never activates a goal.
+    # 服务器选择的发生身份。 元数据单是从未激活过目标。
     scheduled_task_runtime: Mapping[str, Any] | None = field(default=None)
 
 
 def _install_runtime_context(config: dict, runtime_context: dict[str, Any]) -> None:
-    # Configurable participates in lead-agent option merging and checkpoint
-    # persistence; the reader capability belongs only to host-owned context.
+    # 可配置参与铅代理选项合并和检查点持
+    # 续。阅读能力只属于主机拥有的上下文。
     configurable = config.get("configurable")
     if isinstance(configurable, dict):
         configurable.pop(CONVERSATION_READER_CONTEXT_KEY, None)
@@ -754,10 +754,10 @@ def _install_runtime_context(config: dict, runtime_context: dict[str, Any]) -> N
     if isinstance(existing_context, dict):
         existing_context.setdefault("thread_id", runtime_context["thread_id"])
         existing_context.setdefault("run_id", runtime_context["run_id"])
-        # Keep both context views authoritative. A server-owned value is
-        # assigned from the runtime context when present and removed otherwise,
-        # so an embedded caller cannot preserve a forged lifecycle identity in
-        # ``config['context']`` after it was rejected by _build_runtime_context.
+        # 保持上下文视图的权威。从运行时上下文中，如果存在或删除
+        # 其它内容，则嵌入式呼叫器无法在其中保存伪造的生命周期
+        # 身份 ``config['context']`` 被拒
+        # 绝之后 _build_runtime_context.
         for key in _SERVER_OWNED_RUNTIME_CONTEXT_KEYS:
             if key in runtime_context:
                 existing_context[key] = runtime_context[key]
@@ -786,7 +786,7 @@ def _agent_factory_supports_app_config(agent_factory: Any) -> bool:
     try:
         return _cached_agent_factory_supports_app_config(agent_factory)
     except TypeError:
-        # Some callable instances are unhashable; fall back to a direct check.
+        # 一些可调用的情况是无法查取的。要回到直接检查。
         return _compute_agent_factory_supports_app_config(agent_factory)
 
 
@@ -795,8 +795,8 @@ def _agent_graph(agent_result: Any) -> Any:
     try:
         from deerflow.agents.lead_agent.agent import unwrap_agent_graph
     except Exception:
-        # A custom factory must keep working even if importing the lead
-        # assembly type fails.
+        # 定制工厂必须保持工作，
+        # 即使进口铅组装类型失败。
         return agent_result
     return unwrap_agent_graph(agent_result)
 
@@ -832,8 +832,8 @@ class _SubagentEventBuffer:
     subagent's step history is durable promptly rather than only at run end.
     """
 
-    #: Flush once this many events are buffered, bounding memory and reload lag on
-    #: a single deep subagent without paying a per-step lock.
+    #:Flush)一旦这多起事件被缓冲，被捆绑记忆并
+    #重载后后缀:一出一出深子智能体而无需支付每步锁。
     FLUSH_THRESHOLD = 25
 
     def __init__(self, event_store: Any | None, thread_id: str, run_id: str) -> None:
@@ -846,10 +846,10 @@ class _SubagentEventBuffer:
         """Buffer one custom stream chunk; flush on a terminal event or threshold."""
         if self._event_store is None:
             return
-        # Lazy import: importing deerflow.subagents at module load triggers its
-        # package __init__ (executor → agents → tools → task_tool), which imports
-        # back from deerflow.subagents and deadlocks at gateway startup. Deferring
-        # it to call time (after all modules are loaded) breaks that cycle.
+        # 懒惰导入:在模块负载时导入 deerflow.subagents
+        # 会触发其包件-init_(executor-智能体- task_tool
+        # ),从 deerflow.subagents 和网关启动时会
+        # 返回并陷入僵局。推迟到调用时间(在所有模块被装入之后)会打破该周期。
         from deerflow.subagents.step_events import subagent_run_event
 
         record = subagent_run_event(chunk)
@@ -875,8 +875,8 @@ class _SubagentEventBuffer:
             except asyncio.CancelledError as exc:
                 host_task = asyncio.current_task()
                 if host_task is None or not host_task.cancelling():
-                    # The store task itself was cancelled. It did not confirm
-                    # durability, so retain the batch for a later flush.
+                    # 商店任务本身被取消， 它没有确认耐
+                    # 用性， 因此保留批次作为后期冲洗。
                     self._pending = batch + self._pending
                     raise
                 if cancellation is None:
@@ -888,8 +888,8 @@ class _SubagentEventBuffer:
                 break
 
         if failure is not None:
-            # Re-buffer the failed batch (ahead of any events queued since) so a
-            # transient store error does not silently drop subagent step events.
+            # 重缓存已失败的批次( 之前的任何事件排队), 因
+            # 此一个瞬态存储错误不会默默地跳出子智能体步骤事件。
             self._pending = batch + self._pending
             logger.warning(
                 "Run %s: failed to persist %d subagent step event(s)",
@@ -919,8 +919,8 @@ def _bind_trace_id(config: dict[str, Any], runtime_ctx: dict[str, Any]) -> str:
     trace_id = ensure_trace_id()
     runtime_ctx[DEERFLOW_TRACE_METADATA_KEY] = trace_id
     incoming_metadata = config.get("metadata")
-    # Replaced rather than mutated through: this mapping can be shared with the
-    # caller's request body.
+    # 取而代之的是变异通过: 这种映
+    # 射可以和呼叫者的请求机构共享。
     merged_metadata = dict(incoming_metadata) if isinstance(incoming_metadata, dict) else {}
     merged_metadata[DEERFLOW_TRACE_METADATA_KEY] = trace_id
     config["metadata"] = merged_metadata
@@ -952,7 +952,7 @@ async def _await_task_stop_after_host_cancellation(
         except asyncio.CancelledError as exc:
             host = asyncio.current_task()
             if host is None or not host.cancelling():
-                # The fan-out task itself was cancelled rather than the host.
+                # 粉丝出局任务本身被取消，而不是主机。
                 raise
             deferred = _defer_finalization_interrupt(deferred, exc)
 
@@ -1004,15 +1004,15 @@ async def run_agent(
 ) -> None:
     """Execute an agent in the background, publishing events to *bridge*."""
 
-    # Unpack infrastructure dependencies from RunContext.
+    # 由 RunContext 提供的非包装基础设施依赖性。
     checkpointer = ctx.checkpointer
     store = ctx.store
     event_store = ctx.event_store
     run_events_config = ctx.run_events_config
     thread_store = ctx.thread_store
     terminal_status_kwargs = {"persist": False} if event_store is not None else {}
-    # Staged terminal statuses commit only after receipt and duration writes;
-    # keep the still-active durable row's lease renewed until then.
+    # 分阶段终端状态只有在收到和写完之后才承诺;
+    # 保持持续有效持久行的租约续约
     record.terminal_commit_pending = event_store is not None
 
     run_id = record.run_id
@@ -1036,22 +1036,22 @@ async def run_agent(
     pre_run_workspace_snapshot: WorkspaceSnapshot | None = None
     workspace_changes_user_id: str | None = None
     workspace_excluded_dir_names: frozenset[str] | None = None
-    # Fail closed until a pre-run capture completes: a cancellation delivered
-    # before or during capture leaves no rollback point, and treating that as
-    # "the thread had no pre-run checkpoint" would delete a live thread's
-    # checkpoints on a rollback cancel.
+    # 失败时拒绝访问直到一个预运行的抓取完成:在
+    # 抓取之前或抓取期间提交的取消文件不会留下回
+    # 滚点，并将其作为“the 会话没有预跑检查点
+    # " 将删除一个活字会话's 检查点取消回滚
     snapshot_capture_failed = True
     llm_error_fallback_message: str | None = None
     checkpoint_rollback_completed = False
-    # Message ids checkpointed *before* this run started. The stream loop uses
-    # this set to mask out ``deerflow_error_fallback`` markers that belong to
-    # earlier runs on the same thread — without it, one stale fallback in
-    # history would mark every subsequent run on this thread as ``error``.
+    # 信件 ID 检查 * 之前， * 此运行开始。 流循环使用此
+    # 设置来掩盖 ``deerflow_error_fallback``
+    # 属于先前的标记运行在同一条上会话没有它，一个 stale
+    # 回退历史上的每一次比赛都会是会话作为 ``error``.
     pre_existing_message_ids: set[str] = set()
 
-    # Bound agent graph accessor + captured pre-run rollback point; assigned
-    # inside the try block so the finally rollback path can fork the pre-run
-    # checkpoint lineage (see below).
+    # 被接入智能体图取取出器+被俘取了预跑
+    # 回转点。被分配在试行块内，使最终回转
+    # 道能将预跑检查点分叉出行(见下文).
     accessor: CheckpointStateAccessor | None = None
     rollback_point: RollbackPoint | None = None
     checkpoint_resume_rejected = False
@@ -1069,17 +1069,17 @@ async def run_agent(
     final_goal_verdict: dict[str, Any] | None = None
     produced_output_paths: list[str] | None = None
     terminal_error_frame: dict[str, str] | None = None
-    # Journal construction moved ahead of preflight so every terminal run can
-    # emit a receipt. Completion persistence keeps its prior boundary: before
-    # #4272 the journal did not exist until preflight had succeeded, so early
-    # checkpoint failures / cancellation while waiting did not write an empty
-    # completion snapshot into RunStore.
+    # 日记建造提前了飞行前，所以每一次终端运行都
+    # 可以发出收据。 完成持续维持其先前的边界:
+    # 在#4272之前，日记一直存在，直到飞行
+    # 前成功，因此在等待时的早期检查点失败/取
+    # 消没有将空完成快照写入 RunStore.
     persist_completion = False
     evidence_execution_started = False
     completion_data: dict[str, Any] | None = None
-    # Buffers subagent step events for batched persistence (#3779); assigned once
-    # streaming starts and flushed in the finally block. Pre-bound to None so the
-    # finally is safe even if an exception fires before streaming begins.
+    # 缓冲子智能体步骤事件，用于分批的持久性#3779;一
+    # 旦流出开始并在最后被冲入块中就分配。预先被绑入 None,
+    # 所以即使流出开始前发生特例火灾，最终还是安全的。
     subagent_events: _SubagentEventBuffer | None = None
     started = False
     stream_producer_lease_started = False
@@ -1096,8 +1096,8 @@ async def run_agent(
             return
         tracked = await start_producer_lease(run_id)
         if not tracked:
-            # A registration failure whose marker rollback was confirmed keeps
-            # the historical conservative recovery behavior.
+            # 注册失败，其标志倒转被确
+            # 认保持历史保守的恢复行为。
             return
         stream_producer_lease_started = True
 
@@ -1157,11 +1157,11 @@ async def run_agent(
         normalized_stream_modes = normalize_stream_modes(stream_modes)
         requested_modes: set[str] = set(normalized_stream_modes)
         lg_modes = to_langgraph_stream_modes(normalized_stream_modes)
-        # Initialize the run-scoped journal before any fallible or cancellable
-        # preflight work. Every terminal run with an event store must reach the
-        # shared finally block with a journal available for its run.delivery
-        # receipt, including checkpoint validation failures and cancellation
-        # while waiting for an earlier run to finish finalizing.
+        # 在任何可谬误或可取消的飞行前工作之前初始化已
+        # 运行的日记。 每一次带有事件存储的终端运行
+        # 都必须到达共享的终端，最终用一份日记
+        # run.delivery 接收，包括检查点验证失
+        # 败和注销，同时等待更早的运行完成最终的完成。
         if event_store is not None:
             from deerflow.runtime.journal import RunJournal
 
@@ -1176,9 +1176,9 @@ async def run_agent(
             if "messages-tuple" in requested_modes:
                 partial_assistant_response = _PartialAssistantResponseAccumulator()
 
-        # Keep cancellable preflight work under the worker's terminal guard so
-        # cancellation cannot strand a pending RunRecord or stream subscriber.
-        # Continuations keep their checkpointed projection and control input.
+        # 将可取消的飞行前工作保留在工人的终端警卫之下，因此取
+        # 消不能拖住一个待处理 RunRecord 或溪口用户。
+        # 继续保留检查站投影和控制输入。
         if isinstance(graph_input, dict) and ctx.mcp_task_repo is not None and record.user_id is not None:
             try:
                 if thread_incarnation is _THREAD_INCARNATION_UNSET:
@@ -1280,9 +1280,9 @@ async def run_agent(
 
         if event_store is not None:
             workspace_changes_user_id = get_effective_user_id()
-            # Resolved once per run so the pre-run snapshot, the post-run
-            # delivery scan, and the workspace-changes scan all agree on the
-            # same exclusion set.
+            # 一次解决一次每跑，所以预跑快
+            # 照，后跑快递扫描，和工作空间-
+            # 更改扫描都同意相同的排除集。
             workspace_excluded_dir_names = _workspace_excluded_dir_names(ctx.app_config)
             try:
                 pre_run_workspace_snapshot = await capture_workspace_snapshot(
@@ -1293,7 +1293,7 @@ async def run_agent(
             except Exception:
                 logger.warning("Could not capture pre-run workspace snapshot for run %s", run_id, exc_info=True)
 
-        # 2. Publish metadata — useStream needs both run_id AND thread_id
+        # 2. 出版元数据- useStream 两者都需要 run_id AND thread_id
         await bridge.publish(
             run_id,
             "metadata",
@@ -1303,14 +1303,14 @@ async def run_agent(
             },
         )
 
-        # 3. Build the agent
+        # 3. 建造智能体
         from langchain_core.runnables import RunnableConfig
         from langgraph.runtime import Runtime
 
-        # Inject runtime context so middlewares and tools (via ToolRuntime.context) can
-        # access thread-level data. langgraph-cli does this automatically; we must do it
-        # manually here because we drive the graph through ``agent.astream(config=...)``
-        # without passing the official ``context=`` parameter.
+        # 插图运行时上下文，所以中间的软件和工具(通过 ToolRuntime.context)
+        # 可以访问线程级数据。 langgraph-cli自动这样做。
+        # 我们必须在这里手工这样做，因为我们通过图 ``agent.astream(config=...)``
+        # 而不通过正 ``context=`` 参数。
         runtime_ctx = _build_runtime_context(
             thread_id,
             run_id,
@@ -1324,11 +1324,11 @@ async def run_agent(
             scheduler_capability=ctx.scheduler_capability,
         )
         register_sandbox_prewarm_cleanup(runtime_ctx)
-        # Bind every checkpoint produced by this run to the effective agent
-        # identity that produced its state. Manual compaction uses only this
-        # server-overwritten value for memory policy; request metadata cannot
-        # forge it, and an explicit default sentinel distinguishes new default
-        # checkpoints from unbound legacy state.
+        # 将运行生成的每个检查点绑定到有效智
+        # 能体的状态。 手动收缩只使用此服务
+        # 器覆盖的值来表示记忆政策。请求元数据
+        # 不能伪造，明确的默认发送器可以区分
+        # 新的默认检查点和未约束的遗留状态。
         if "agent_name" in runtime_ctx:
             checkpoint_agent_name = runtime_ctx["agent_name"]
         else:
@@ -1343,23 +1343,23 @@ async def run_agent(
         if knowledge_scope is not None:
             runtime_ctx[KNOWLEDGE_SCOPE_RUNTIME_KEY] = execution_scope(knowledge_scope)
         deerflow_trace_id = _bind_trace_id(config, runtime_ctx)
-        # Expose the run-scoped journal under a sentinel key so middleware can
-        # write audit events (e.g. SafetyFinishReasonMiddleware recording
-        # suppressed tool calls). Double-underscore prefix marks it as a
-        # runtime-internal channel; user code must not depend on the key name.
+        # 以哨子键显示已运行的日记，使中件可以写入审计事件
+        # e.g. SafetyFinishReasonMiddleware
+        # 被压制的录制工具调用。 双下分数前
+        # 缀标记为运行时-内部通道。用户代码不得依赖密钥名。
         if journal is not None:
             runtime_ctx["__run_journal"] = journal
         _install_runtime_context(config, runtime_ctx)
         runtime = Runtime(context=cast(Any, runtime_ctx), store=store)
         config.setdefault("configurable", {})["__pregel_runtime"] = runtime
 
-        # Inject RunJournal as a LangChain callback handler.
-        # on_llm_end captures token usage; on_chain_start/end captures lifecycle.
+        # 注射 RunJournal 作为 LangChain 回调处理器。
+        # on_llm_end 捕捉到符用。 on_chain_start /末捕捉到生命周期。
         if journal is not None:
             config.setdefault("callbacks", []).append(journal)
 
-        # Resolve after runtime context installation so context/configurable reflect
-        # the agent name that this run will actually execute.
+        # 在运行时上下文安装后解决，这样上下文/
+        # 可配置反映此运行实际执行的智能体名称。
         config.setdefault("run_name", resolve_root_run_name(config, record.assistant_id))
         initial_runnable_config = RunnableConfig(**config)
         runnable_configs.append(initial_runnable_config)
@@ -1382,10 +1382,10 @@ async def run_agent(
         from deerflow.runtime.assembly_evidence import capture_assembly, project_assembly_evidence
 
         with bind_agent_build_extensions(extensions), capture_assembly():
-            # Assemble off-loop: agent construction re-enters
-            # get_available_tools(), which may block on MCP cache
-            # initialization — it must not stall the calling event loop
-            # (issue #5172).
+            # 集合出舱: 智能体建筑再入
+            # get_available_tools() 可能阻
+            # 断 MCP 缓存初始化 —— 它不能拖
+            # 住调用事件循环( 出 ) #5172).
             agent_result = await run_assembly(agent_factory, **agent_factory_kwargs)
             agent = _agent_graph(agent_result)
         from deerflow.agents.lead_agent.agent import LeadAgentAssembly
@@ -1395,8 +1395,8 @@ async def run_agent(
             if evidence is not None:
                 await run_manager.record_assembly_evidence(run_id, evidence)
 
-        # Assembly resolves request, agent, and authorization fallbacks. Trace the
-        # model that will run, rather than the model name originally requested.
+        # 解析请求智能体和授权回落。 追踪运行
+        # 的模型， 而不是最初要求的模型名称。
         effective_model = _assembled_model_name(agent_result) or record.model_name
         for trace_config in (config, initial_runnable_config):
             inject_langfuse_metadata(
@@ -1416,37 +1416,37 @@ async def run_agent(
             mode=mode,
         )
 
-        # Capture the pre-run rollback point (materialized state + raw pending
-        # writes) before this run mutates the thread. Raw checkpoint blobs
-        # cannot reconstruct Delta-channel messages (their checkpoints omit
-        # channel_values), so rollback forks the pre-run lineage through the
-        # graph and needs the materialized messages up front. Any capture
-        # failure disables rollback: restoring an empty or partial message
-        # history would silently truncate the thread.
+        # 抓取运行前的回滚点( 实相状态 + 原始待发写), 在
+        # 此之前， 运行后变换出会话。 Raw检查点 blobs
+        # 无法重建 Delta- channel 消息检查点，
+        # 省略 channel_values ), 因此， 滚
+        # 动后叉通过图将运行前的行迹推到前面， 需要实现的信息。
+        # 失败会禁用回滚: 恢复空或部
+        # 分信件历史会默默地切换会话。
         if checkpointer is not None:
-            # A previous successful run may still be persisting duration
-            # metadata after its active admission slot is released. Share its
-            # checkpoint lock so the rollback snapshot and any resume rewrite
-            # are one uninterrupted read/write sequence against the head.
+            # 先前的成功运行可能在其有效录入槽被放出
+            # 后仍然持续持续时间元数据。 共享其检
+            # 查点锁， 因此回滚快照和任何复写都是一
+            # 个连续读取/ 写取序列， 相对于头部。
             async with _checkpoint_thread_lock(thread_id):
                 try:
                     rollback_point = await _capture_rollback_point(accessor, checkpointer, checkpoint_config)
                 except Exception:
                     logger.warning("Could not capture pre-run checkpoint snapshot for run %s", run_id, exc_info=True)
                 else:
-                    # Only a completed capture proves what the pre-run state was.
-                    # ``None`` now unambiguously means the thread had no
-                    # checkpoint, so rollback may safely reset it to empty.
+                    # 只有完成的捕获才能证明预运行状态是什么
+                    # ``None`` 现在明确表示会话没
+                    # 有检查点，因此回滚可能安全地重置为空。
                     snapshot_capture_failed = False
                 if rollback_point is not None:
                     pre_run_checkpoint_id = rollback_point.config.get("configurable", {}).get("checkpoint_id")
                     pre_existing_message_ids = _collect_pre_existing_message_ids({"messages": list(rollback_point.messages)})
 
-                # Resuming from an older checkpoint is a fork, and a delta fork
-                # materializes the abandoned sibling's writes back into state
-                # (#4458). Rewrite it as a linear head write *after* the rollback
-                # point is captured, so cancel-with-rollback still restores the
-                # real pre-run head rather than the rolled-back one.
+                # 从更古老的检查点恢复为分叉，三角地叉
+                # 实现被废弃的兄弟姐妹的写作回状态#
+                # 4458. 重写为线性头写 * 在*
+                # 回滚点被捕获后，所以取消-回滚仍然恢
+                # 复了真正的前跑出的头而不是回滚出头。
                 resumed_messages = await _linearize_delta_checkpoint_resume(
                     accessor=accessor,
                     checkpointer=checkpointer,
@@ -1456,9 +1456,9 @@ async def run_agent(
                     resume_command=graph_input is None or _is_resume_command_input(graph_input),
                 )
             if resumed_messages is not None:
-                # The graph now starts from the selected state, so the
-                # current-run message boundary is that state, not the head we
-                # captured for rollback.
+                # 现在的图从选定的状态开始，所
+                # 以当前运行的信息边界是该状
+                # 态，而不是我们抓取的回滚头。
                 pre_existing_message_ids = _collect_pre_existing_message_ids({"messages": list(resumed_messages)})
                 initial_runnable_config = RunnableConfig(**config)
                 runnable_configs.append(initial_runnable_config)
@@ -1468,16 +1468,16 @@ async def run_agent(
 
         scheduled_objective = _scheduled_goal_objective(record, ctx.scheduled_task_runtime)
         if scheduled_objective is not None:
-            # Track the instance before admitting the write: synchronous saver
-            # commits are drained even if host cancellation arrives mid-write.
+            # 承认写入前跟踪实例: 即使主机取消
+            # 到中写，同步保存器的输入也会被耗尽。
             scheduled_goal = build_goal_state(scheduled_objective, now=canonical_run_created_at(record.created_at))
             record.scheduled_goal_cleanup_pending = True
             terminal_status_kwargs["persist"] = False
             try:
                 await _install_scheduled_goal(checkpointer=checkpointer, accessor=accessor, thread_id=thread_id, goal=scheduled_goal)
             except GoalWriteConflict:
-                # Rejected before the write was admitted. Even an equal goal
-                # snapshot belongs to its original writer, never this run.
+                # 在写入之前被拒绝。 即使一个平等的入球快
+                # 照属于它的原作者， 也从未有过这样的跑步。
                 scheduled_goal = None
                 record.scheduled_goal_cleanup_pending = False
                 if event_store is None:
@@ -1487,9 +1487,9 @@ async def run_agent(
         if scheduled_goal is None:
             await _clear_stale_scheduled_goal(record=record, run_manager=run_manager, bridge=bridge, checkpointer=checkpointer)
 
-        # Full-mode replay keeps its historical message fork, but the owner's
-        # current goal and budget must win. Read after scheduled-goal preflight
-        # so a cleaned-up occurrence goal cannot be reintroduced by the input.
+        # 完整模式重放会保留其历史信息分叉， 但所有者当
+        # 前的目标和预算必须获胜。 在预定目标飞行前阅读后，
+        # 无法重新使用输入来重现一个清理的发生目标。
         configurable = config.get("configurable", {})
         selected_checkpoint_id = configurable.get("checkpoint_id")
         if checkpointer is not None and mode == "full" and isinstance(graph_input, dict) and isinstance(selected_checkpoint_id, str) and selected_checkpoint_id and not configurable.get("checkpoint_ns"):
@@ -1499,24 +1499,24 @@ async def run_agent(
                     current_values = getattr(current, "values", None) or {}
                     graph_input = dict(graph_input)
                     if graph_input.get("goal") is None:
-                        # merge_goal ignores plain None, including a goal that
-                        # the user cleared or completed after the selected turn.
+                        # merge_goal 忽略平原 None,包
+                        # 括一个目标，即用户在被选中的转弯后清除或完成。
                         graph_input["goal"] = Overwrite(copy.deepcopy(current_values.get("goal")))
                     graph_input["goal_outcome"] = None
 
-        # Persist the model assembly resolved — the default when the request
-        # named none, or a fallback when the requested model is unavailable —
-        # so the stored model_name reflects the actual model used (#3109).
+        # 坚持模型组装解决——当请求命名为无时默认，或者当请
+        # 求的模型无法使用时默认为回退——所以所存储的
+        # model_name 反映了实际使用的模型#3109.
         if effective_model and effective_model != record.model_name:
             await run_manager.update_model_name(record.run_id, effective_model)
 
-        # 4. Attach checkpointer and store
+        # 4. 附检查点存储器和存储
         if checkpointer is not None:
             agent.checkpointer = checkpointer
         if store is not None:
             agent.store = store
 
-        # 5. Set interrupt nodes
+        # 5. 设置中断节点
         if interrupt_before:
             agent.interrupt_before_nodes = interrupt_before
         if interrupt_after:
@@ -1524,9 +1524,9 @@ async def run_agent(
 
         logger.info("Run %s: streaming with modes %s (requested: %s)", run_id, lg_modes, requested_modes)
 
-        # Buffer subagent step events and persist them in batches (#3779) instead
-        # of one low-frequency put() per step on the hot stream loop. Flushed in
-        # the finally block so buffered steps survive abort/exception paths too.
+        # 缓冲子智能体步骤事件，并分批地#3779持续，而不
+        # 是在热流回路上每步一个低频放出(). 被缓冲的步
+        # 子在最后的块中流出，因此也能够活过流产/例外路径。
         subagent_events = _SubagentEventBuffer(event_store, thread_id, run_id)
 
         def _get_goal_evaluator_model() -> Any:
@@ -1538,8 +1538,8 @@ async def run_agent(
                 )
             return goal_evaluator_model
 
-        # Built once per run, not per _stream_once call: goal continuations
-        # re-enter the stream and would otherwise discard the resolved seqs.
+        # 每跑一次就建成，而不是每_stream_once
+        # 呼叫:目标继续再入溪流，否则将丢弃已解决的下游。
         seq_stamper = _build_seq_stamper(event_store, thread_id, journal) if "values" in requested_modes else None
 
         async def _stream_once(input_payload: Any, stream_config: RunnableConfig) -> None:
@@ -1548,7 +1548,7 @@ async def run_agent(
             try:
                 async with _checkpoint_thread_lock(thread_id):
                     if len(lg_modes) == 1 and not stream_subgraphs:
-                        # Single mode, no subgraphs: astream yields raw chunks
+                        # 单一模式， 无子图: 流出生块
                         single_mode = lg_modes[0]
                         stream = agent.astream(input_payload, config=stream_config, stream_mode=single_mode)
                         broke_on_abort = False
@@ -1559,8 +1559,8 @@ async def run_agent(
                                     logger.info("Run %s abort requested — stopping", run_id)
                                     break
                                 if single_mode != "custom":
-                                    # Custom frames carry task_* events whose payload can hold a delegated
-                                    # subagent's messages; see the multi-mode branch below.
+                                    # 自定义帧包含任务QQ事件，其请求数据可以持
+                                    # 有授权子智能体的信息。参见下方多模式分支。
                                     llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
                                 sse_event = _lg_mode_to_sse_event(single_mode)
                                 single_payload = serialize(chunk, mode=single_mode)
@@ -1591,7 +1591,7 @@ async def run_agent(
                                 else:
                                     logger.debug("Could not close agent stream for run %s", run_id, exc_info=True)
                         return
-                    # Multiple modes or subgraphs: astream yields tuples
+                    # 多种模式或子图:流出拖曳
                     stream = agent.astream(
                         input_payload,
                         config=stream_config,
@@ -1611,11 +1611,11 @@ async def run_agent(
                                 continue
 
                             if not namespace and mode != "custom":
-                                # Only root-graph frames may decide the parent run's error
-                                # fallback: a delegated subagent's marked fallback is the
-                                # executor's to map (task_failed), not this run's. That
-                                # includes the child messages task_running custom events
-                                # carry, which are root frames too.
+                                # 只有根图框可以决定母运行的错误回退:一个
+                                # 被授权子智能体的被标记回退是执行者来映射
+                                # task_failed,而不是这个运行',
+                                # 这包括了孩子消息 task_running
+                                # 自定义事件所携带的，这也是根子框架。
                                 llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
                             await _publish_stream_item(
                                 bridge=bridge,
@@ -1659,11 +1659,11 @@ async def run_agent(
                             raise
                         logger.debug("Could not flush pending file-tool chunks for run %s", run_id, exc_info=True)
 
-        # 7. Stream the requested turn, then optionally continue hidden goal turns.
-        # Clear any stale stop_reason before the first (user-visible) turn only.
-        # Continuation turns preserve a cap reason from the user turn: a run that
-        # hits a cap during the user turn IS capped even if hidden goal-evaluator
-        # turns complete cleanly afterward (#4176 review).
+        # 7. 流出请求的转弯，然后可选择继续隐藏入球转弯。
+        # 清除任何 stale stop_reason 在第一个(用户可见) 转弯前。
+        # 继续转弯保留了用户转弯时的出站原因:在用户转弯
+        # 期间 IS 打出出出站上限的出站跑，即使隐藏入
+        # 球评价员在后半行完全彻底地转弯#4176审查。
         if isinstance(runtime.context, dict):
             runtime.context.pop("stop_reason", None)
 
@@ -1673,7 +1673,7 @@ async def run_agent(
                 return
             final_goal_verdict = dict(evaluation)
             final_goal_verdict["relied_on_assumption"] = bool(evaluation.get("relied_on_assumption", False)) if evaluation["satisfied"] else False
-            # Hidden goal turns this run took; the task page shows the count.
+            # 隐藏入球会让这次运行转弯。任务页显示计数。
             final_goal_verdict["continuations"] = int(evaluated_goal.get("continuation_count", 0))
             if stand_down_reason:
                 final_goal_verdict["stand_down_reason"] = stand_down_reason
@@ -1712,7 +1712,7 @@ async def run_agent(
 
         record.goal_verdict = final_goal_verdict
 
-        # 8. Final status
+        # 8. 最后状况
         await _ensure_stream_producer_lease()
         if record.abort_event.is_set():
             await _finish_cancellation(record.abort_action)
@@ -1732,20 +1732,20 @@ async def run_agent(
                 await _finish_cancellation(cancel_action)
         else:
             runtime_context = runtime.context if isinstance(runtime.context, dict) else None
-            # Guard middlewares that hard-stop a run by stripping tool_calls
-            # stamp stop_reason into runtime.context so the worker can surface
-            # it on the run record:
+            # 看守中间的器件，通过剥取 tool_calls 邮票
+            # 来硬地阻止跑步 stop_reason,以至
+            # runtime.context 工人可以在跑步记录上露出:.
             #   loop_detection      -> "loop_capped"
             #   token_budget        -> "token_capped"
             #   safety_finish_reason -> "safety_capped"
             #   subagent_limit       -> "subagent_limit_capped"
             #   model_length_finish_reason -> "model_length_capped"
             #
-            # If more guards grow stop_reason semantics, consider a publish/
-            # collect pattern (e.g. each guard middleware publishes its cap
-            # reason to a dedicated runtime.context channel, and the worker
-            # collects the most severe / first / all reasons) instead of each
-            # guard writing directly to the same key.
+            # 如果更多的卫士增长 stop_reason 语
+            # 义，考虑一种出版/收集模式 e.g. 每个卫士
+            # 中枢器件发布其封顶原因到专用
+            # runtime.context 频道，而工人收集最重的/先/
+            # 所有原因)而不是每个卫士直接给同一把钥匙写作。
             stop_reason = runtime_context.get("stop_reason") if runtime_context is not None else None
             produced_output_paths = await _produced_output_paths(
                 pre_run_workspace_snapshot,
@@ -1778,9 +1778,9 @@ async def run_agent(
         error_msg = f"{exc}"
         stop_status_kwargs: dict[str, Any] = {}
         if isinstance(exc, GraphRecursionError) and evidence_execution_started:
-            # The run used up its step budget: an expected stop, not a crash.
-            # Report it plainly with the outputs it never presented, and stand
-            # the goal down without an evaluator call.
+            # 跑步耗尽了步入预算:预期停站，不是坠机。
+            # 报告内容明确，说明从未提出的产出，在
+            # 没有评价人员呼吁的情况下将目标搁置。
             logger.warning("Run %s stopped at its step limit: %s", run_id, error_msg)
             produced_output_paths = await _produced_output_paths(
                 pre_run_workspace_snapshot,
@@ -1867,8 +1867,8 @@ async def run_agent(
                         run_id,
                     )
 
-                # A rejected resume has not written state; compensating it through
-                # the state-only graph would itself discard the pending Sends.
+                # 被否决的回执没有写入状态。 通过只包含
+                # 状态的图表进行补偿本身会丢弃待发的发件。
                 if not record.ownership_lost and _is_edit_replay_run(record) and record.status != RunStatus.success and not checkpoint_resume_rejected:
                     if not record.finalizing:
                         await run_manager.set_finalizing(run_id, True)
@@ -1893,8 +1893,8 @@ async def run_agent(
                     except Exception:
                         logger.warning("Run %s edit replay rollback failed", run_id, exc_info=True)
 
-                # Persist any subagent step events still buffered (#3779) — including on
-                # abort/exception paths, where the stream loop broke before its own flush.
+                # 坚持任何子智能体步骤事件仍然被缓冲#3779—
+                # —包括中止/例外路径，即流回环在自冲前已破裂。
                 if not record.ownership_lost and subagent_events is not None:
                     await subagent_events.flush()
 
@@ -1911,11 +1911,11 @@ async def run_agent(
                     except Exception:
                         logger.warning("Failed to record workspace changes for run %s", run_id, exc_info=True)
 
-                # Flush buffered journal events before the terminal receipt. The
-                # receipt uses a run-scoped idempotent write shared with recovery, then
-                # the staged terminal status is persisted. This ordering closes the
-                # crash window where a terminal run could otherwise outlive its receipt.
-                # A fenced worker leaves receipt recovery to the peer that claimed it.
+                # 终端收件前的 Flush 缓冲日记事件。
+                # 接收使用一个与回收共享的运行扫描幂等，
+                # 然后该阶段的终端状态会持续。 这命令关闭
+                # 崩溃窗口， 否则终端运行会超过接收时间。
+                # 被围的工人把收据交给声称收货的同伴。
                 if not record.ownership_lost and journal is not None:
                     if record.status == RunStatus.interrupted and partial_assistant_response is not None:
                         journal.record_interrupted_ai_responses(partial_assistant_response.messages())
@@ -1934,25 +1934,25 @@ async def run_agent(
 
                 if not record.ownership_lost and journal is not None and persist_completion:
                     try:
-                        # Advance the final completion fields and timestamp without
-                        # terminalizing the durable row. That active row continues to
-                        # fence peer checkpoint writers through the duration write.
+                        # 在不终止持久行的情况下推进最后的完
+                        # 成字段和时间戳。该活动行继续通过
+                        # 持续时间写入来围起对等检查点写作。
                         completion_data = journal.get_completion_data()
                         await run_manager.update_finalizing_progress(run_id, **completion_data)
                     except Exception:
                         logger.warning("Failed to persist finalizing run progress for %s (non-fatal)", run_id, exc_info=True)
 
-                # Keep the durable run row active through its final duration checkpoint
-                # write. A peer Gateway admits history migration from the durable row,
-                # not this worker's staged terminal status; terminalizing first would
-                # let that migration read an unfinished lifetime and race this write.
+                # 永久运行行一直持续到其最终持续时间检查点年)。
+                # 对应的网关承认历史迁移来自永久行，而不
+                # 是这个工人的已上演的终端状态。最终结束将让该
+                # 迁移读取一段未完成的一生，并以此来竞争此作。
                 if started and not record.ownership_lost and checkpointer is not None and record.status == RunStatus.success:
                     try:
                         created = datetime.fromisoformat(record.created_at.replace("Z", "+00:00"))
                         updated = datetime.fromisoformat(record.updated_at.replace("Z", "+00:00"))
-                        # Match legacy history semantics: turn_duration is the whole
-                        # RunRecord lifetime in integer seconds, including admission
-                        # delay. Persist zero for sub-second successful turns.
+                        # 匹配后传历史语义: turn_duration
+                        # 是整数秒 RunRecord 的全寿命，包括
+                        # 入会延迟。 Persist 0为次秒成功转会。
                         duration = max(0, int((updated - created).total_seconds()))
                         await _persist_run_duration(checkpointer=checkpointer, thread_id=thread_id, run_id=run_id, duration_seconds=duration)
                     except Exception:
@@ -1961,9 +1961,9 @@ async def run_agent(
                 if scheduled_goal is not None and not record.ownership_lost and checkpointer is not None:
                     if record.abort_event.is_set() and record.abort_action == "rollback" and not checkpoint_rollback_completed:
                         await _finish_cancellation("rollback")
-                    # Scheduled goals are occurrence-scoped. Keep the real run slot
-                    # active through cleanup so a peer's next user turn cannot
-                    # inherit this goal. Ordinary goals retain terminal-first cleanup.
+                    # 已排定的目标是发生范围。 通过清理保持实际
+                    # 运行的插槽活动， 以便同伴的下一个用户无法
+                    # 继承此目标。 普通目标保留终端第一个清理。
                     cleanup_task = asyncio.create_task(
                         _clear_scheduled_goal(goal=scheduled_goal, record=record, run_manager=run_manager, bridge=bridge, checkpointer=checkpointer, owned_admission=True),
                         name=f"scheduled-goal-cleanup-{run_id}",
@@ -1976,16 +1976,16 @@ async def run_agent(
 
                 if not record.ownership_lost and (event_store is not None or scheduled_goal is not None or record.rollback_finalization_pending):
                     try:
-                        # Even after bounded receipt retries are exhausted, persist the
-                        # real worker outcome. Leaving a successful row inflight would
-                        # let lease recovery rewrite it as an error with a synthetic
-                        # zero receipt.
+                        # 即便在限值收件回盘已用完之后，
+                        # 仍要坚持真正的工人结果。
+                        # 离开一行成功飞行会让租赁回
+                        # 收被改写为合成零收件的错误。
                         if record.abort_event.is_set():
                             if scheduled_goal is not None or record.status == RunStatus.success:
-                                # A cancel may arrive while receipt or scheduled
-                                # cleanup is awaiting I/O. Apply the accepted action
-                                # to a still-staged success, including
-                                # rollback, before committing any terminal outcome.
+                                # 在收到或预定清理等待一等/一等
+                                # 时，取消可能到达。 在作出任何
+                                # 最终结果之前，将接受的行动应用
+                                # 于仍处于阶段的成功，包括回滚。
                                 await _finish_cancellation(record.abort_action, restore_checkpoint=not checkpoint_rollback_completed)
                             await run_manager.persist_current_status(run_id)
                         else:
@@ -1995,15 +1995,15 @@ async def run_agent(
                                 await run_manager.persist_current_status(run_id)
                     except Exception:
                         logger.warning("Failed to persist terminal status for run %s after delivery receipt attempts", run_id, exc_info=True)
-                # Only a confirmed terminal write or ownership loss releases the
-                # renewal barrier in multi-worker mode. A returned/aborted call is
-                # not evidence that this worker committed its terminal outcome.
+                # 只有确认的终端写作或所有权损失才以
+                # 多工模式释放更新障碍，回通/取消的呼
+                # 叫不能证明该工人已承诺其终端结果。
                 if record.terminal_commit_pending and run_manager.can_release_terminal_barrier(record):
                     record.terminal_commit_pending = False
 
                 if not record.ownership_lost and journal is not None and persist_completion:
                     try:
-                        # Persist token usage + convenience fields to RunStore
+                        # 持久符号使用量+便利字段为 RunStore
                         completion_data = completion_data or journal.get_completion_data()
                         await run_manager.update_run_completion(run_id, status=record.status.value, **completion_data)
                     except Exception:
@@ -2013,15 +2013,15 @@ async def run_agent(
                     status_confirmed = await run_manager.persist_current_status(run_id)
                     if not status_confirmed:
                         await run_manager._mark_ownership_lost(record, reason="Scheduled run terminal status could not be confirmed after goal cleanup.", require_active=False)
-                    # Late cancellation can still drain a rollback after goal
-                    # cleanup. Retain admission/heartbeat protection through that
-                    # rollback and the actual durable terminal acknowledgement.
+                    # 晚取消仍能耗尽在清场后退场的
+                    # 回放。 通过回放和真正的持久终
+                    # 端确认，保留入场/心跳保护。
                     record.scheduled_goal_cleanup_pending = False
 
-                # A satisfied evaluator is only a candidate until artifact delivery,
-                # receipt persistence and durable cancellation arbitration have ended.
-                # Status writes are best-effort in single-worker mode: confirm the
-                # existing outcome before deleting recoverable goal state.
+                # 在产物交付、收据的坚持和持久的注销仲
+                # 裁结束之前，满意的评估员只是候选人。
+                # 状态写入是单工模式下的最佳效果:在
+                # 删除可回收目标状态前确认已有结果。
                 if scheduled_goal is None and goal_completion is not None and record.status == RunStatus.success and not record.abort_event.is_set() and not record.ownership_lost:
                     try:
                         status_confirmed = await run_manager.persist_current_status(run_id)
@@ -2045,7 +2045,7 @@ async def run_agent(
                     except Exception:
                         logger.debug("Failed to generate interrupted title for thread %s (non-fatal)", thread_id)
 
-                # Sync title from checkpoint to threads_meta.display_name
+                # 将标题从检查点同步到 threads_meta. display_name
                 if started and not record.ownership_lost and checkpointer is not None and thread_store is not None:
                     try:
                         ckpt_config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
@@ -2058,7 +2058,7 @@ async def run_agent(
                     except Exception:
                         logger.debug("Failed to sync title for thread %s (non-fatal)", thread_id)
 
-                # Update threads_meta status based on run outcome
+                # 根据运行结果更新 threads_meta 状况
                 if started and not record.ownership_lost and thread_store is not None:
                     try:
                         final_status = "idle" if record.status == RunStatus.success else record.status.value
@@ -2082,8 +2082,8 @@ async def run_agent(
 
                 if not record.ownership_lost and getattr(record, "terminal_status_persisted", True) and ctx.on_run_completed is not None:
                     try:
-                        # Preserve hook liveness without forwarding cancellation
-                        # to the finalizer's durable writes or resource cleanup.
+                        # 保存钩活性，而不将取消转发给最
+                        # 终确定者的持久写作或资源清理。
                         async def invoke_completion_hook() -> None:
                             await ctx.on_run_completed(record)
 
@@ -2095,8 +2095,8 @@ async def run_agent(
                     except Exception:
                         logger.warning("Run completion hook failed for %s (non-fatal)", run_id, exc_info=True)
                     except BaseException as exc:
-                        # A terminal hook must not leave replacement runs blocked or
-                        # stream consumers waiting indefinitely.
+                        # 终端钩子不得让替换运行被阻
+                        # 断或流出消费者无限期地等待。
                         deferred_finalization_interrupt = _defer_finalization_interrupt(
                             deferred_finalization_interrupt,
                             exc,
@@ -2109,8 +2109,8 @@ async def run_agent(
                         completion_hook_task = None
 
                 if task_info is not None and task_store is not None:
-                    # Keep the finalizing barrier held until stop observers finish, so
-                    # a same-thread replacement cannot overlap this task's lifecycle.
+                    # 将最终的屏障保持到停止观察完成，因此同
+                    # 线替换不能与这项任务的生命周期相重叠。
                     task_stop = asyncio.create_task(
                         notify_task_stop(
                             extensions,
@@ -2136,8 +2136,8 @@ async def run_agent(
                             exc_info=True,
                         )
                     except BaseException as exc:
-                        # Cancellation here must not strand the finalizing barrier or
-                        # leave stream consumers waiting for the end frame.
+                        # 取消这里不能拖住最后的屏障，
+                        # 或让溪流消费者等待终点。
                         deferred_finalization_interrupt = _defer_finalization_interrupt(
                             deferred_finalization_interrupt,
                             exc,
@@ -2235,9 +2235,9 @@ async def run_agent(
                     except Exception:
                         logger.warning("Failed to release sandbox execution lease for run %s", run_id, exc_info=True)
                     except BaseException as exc:
-                        # release_async completes the underlying cleanup before it
-                        # re-raises cancellation. Defer that interruption until the
-                        # worker has dropped all other run-scoped references too.
+                        # release_async 在重新提出
+                        # 取消之前完成基础清理。 将中断时间推
+                        # 迟至工人也放弃了所有其他运行范围参考。
                         lease_cleanup_interrupt = exc
                         logger.warning(
                             "Sandbox execution lease cleanup was interrupted for run %s; completing local cleanup first",
@@ -2249,10 +2249,10 @@ async def run_agent(
                             runtime_ctx,
                             journal,
                         )
-                    # Drop graph and per-run payload references before the terminal
-                    # worker task itself becomes collectable.
-                    # Diagnostic tracebacks can retain this frame. Release both
-                    # the journal and the stamper callback that closes over it.
+                    # 在终端工人任务本身可以收集之前，将图
+                    # 表和每台请求数据的参考文献都放入其中。
+                    # 诊断回溯可以保留这个帧。 既释
+                    # 放日记， 也释放关闭的印章回调。
                     seq_stamper = None
                     journal = None
                     agent = None
@@ -2271,22 +2271,22 @@ async def run_agent(
                     produced_output_paths = None
                     graph_input = {}
 
-                    # Durable finalization and terminal publication may depend on
-                    # external backends, but local housekeeping must always run.
+                    # 能否持久地完成和最终出版可能取决于外
+                    # 部后端，但当地内部管理必须始终运作。
                     record.scheduled_goal_cleanup_pending = False
                     _create_contextless_task(bridge.cleanup(run_id, delay=60))
-                    # Preserve the existing five-minute grace period for local
-                    # join/status paths, then release the terminal record, completed
-                    # task, and request payload. Durable run history remains available
-                    # through RunStore.
+                    # 保留本地加入/状态路径现有的5分
+                    # 钟宽限期，然后发布终端记录，完
+                    # 成任务并请求请求数据。 持久运行
+                    # 历史仍然通过 RunStore.
                     _create_contextless_task(run_manager.cleanup(run_id))
                     _schedule_terminal_cycle_collection()
 
                     if lease_cleanup_interrupt is not None:
                         raise lease_cleanup_interrupt
 
-        # The registered worker remains the owner until every terminal and
-        # resource-cleanup await settles. Never cancel or detach this task.
+        # 注册工人仍然是业主，直到每个终端和资源
+        # 清理都得到解决。绝不取消或解除这项任务。
         finalizer = asyncio.create_task(finalize(), name=f"run-finalization-{run_id}")
         if stream_producer_lease_started:
             transfer_producer_lease = _declared_bridge_method(
@@ -2299,12 +2299,12 @@ async def run_agent(
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# 辅助函数
 # ---------------------------------------------------------------------------
 
 _GOAL_RUN_HARD_STOP_REASONS = frozenset({"token_capped", "loop_capped"})
-# Stops that end the run with an error before the turn has a final reply: the
-# goal stands down without an evaluator call, since there is nothing to judge.
+# 以错误结束运行， 然后再进行最后的回复: 目标没
+# 有评估者呼叫就站了下来， 因为没有什么可判断的。
 _GOAL_RUN_ERROR_STOP_REASONS = frozenset({_RECURSION_CAPPED_STOP_REASON})
 
 
@@ -2391,14 +2391,14 @@ async def _clear_stale_scheduled_goal(*, record: RunRecord, run_manager: RunMana
         except (TypeError, ValueError):
             return
         if current.get("created_at") != created_at:
-            # Only this canonical representation is emitted by the scheduled
-            # installer; equivalent user timestamps are not provenance.
+            # 只有这种犬科代表由预定安装器发
+            # 射。等效的用户时间戳不是出处。
             return
         try:
             source = await run_manager.scheduled_goal_source(record.thread_id, user_id=record.user_id, created_at=created_at, objective=current["objective"])
         except Exception as exc:
-            # Idle recovery can defer cleanup, but a new run must not inherit
-            # an unverified goal. Keep cancellation and the checkpoint intact.
+            # 闲置恢复可以推迟清理，但新运行不能继承一个
+            # 未经验证的目标。 保留取消和检查点保持完整。
             raise RuntimeError("Scheduled goal recovery could not verify the existing goal's ownership. Agent execution did not start; the goal was preserved.") from exc
         if source is None or not await run_manager.owns_active_admission(record):
             return
@@ -2420,9 +2420,9 @@ async def _clear_completed_goal(
 ) -> None:
     """Clear only the evaluated goal after the run has successfully finalized."""
     try:
-        # Terminal status has released the run's admission. Use the same durable
-        # reservation as other out-of-run checkpoint writers; a peer that already
-        # admitted a new run wins, even before it has written any checkpoint.
+        # 终端状态已释放了运行的允许。 使用与其他运行
+        # 外的作者检查点相同的持久保留。 已经承认新运行
+        # 的对等方获胜， 即使它还没有写出任何检查点。
         async with (
             goal_thread_lock(record.thread_id),
             run_manager.reserve_thread_operation(record.thread_id, kind=ThreadOperationKind.checkpoint_write, user_id=record.user_id),
@@ -2436,7 +2436,7 @@ async def _clear_completed_goal(
             if checkpoint_tuple is None:
                 logger.debug("Skipping goal completion for run %s: checkpoint is unavailable", record.run_id)
                 return
-            # Full equality is intentional: even same-instance goal updates must win over clearing.
+            # 完全平等是有意的:即使相同目标更新也必须赢得清理。
             if _read_checkpoint_goal(checkpoint_tuple) != candidate.goal:
                 logger.debug("Skipping goal completion for run %s: goal snapshot changed", record.run_id)
                 return
@@ -2453,9 +2453,9 @@ async def _clear_completed_goal(
                     record.ownership_lost,
                 )
                 return
-            # Duration bookkeeping may advance the checkpoint after evaluation.
-            # Compare goal/conversation above, then guard against stale writes.
-            # The record lands in the same checkpoint as the clear, or not at all.
+            # 时间簿记可在评估后提前检查点。
+            # 比较上面的入球/对话，然后警惕被打得呆呆地写作。
+            # 所录入地同检查点为相分明，或有不相分。
             values = await write_thread_goal(
                 checkpointer,
                 record.thread_id,
@@ -2556,8 +2556,8 @@ def _stand_down_reason(goal: GoalState, evaluation: GoalEvaluation, no_progress_
         return None
     if evaluation["blocker"] != "goal_not_met_yet":
         return f"blocked:{evaluation['blocker']}"
-    # Default caps mirror should_continue_goal so the two gate functions agree on
-    # a goal dict that is missing these fields.
+    # 默认的盖子镜像 should_continue_goal
+    # 因此两个出入口功能就一个没有这些字段的入球令达成一致。
     if int(goal.get("continuation_count", 0)) >= int(goal.get("max_continuations", DEFAULT_MAX_GOAL_CONTINUATIONS)):
         return "max_continuations_reached"
     if no_progress_count >= int(goal.get("max_no_progress_continuations", DEFAULT_MAX_NO_PROGRESS_CONTINUATIONS)):
@@ -2592,9 +2592,9 @@ async def _persist_goal_evaluation(
             current_goal = _read_checkpoint_goal(checkpoint_tuple)
             if current_goal is None or not _goal_instance_matches(goal, current_goal):
                 return None
-            # Defensive: compute continuation_count from the fresh current_goal
-            # inside the lock.  The caller computed it from a possibly-stale goal
-            # snapshot; a racing continuation may have already bumped the count.
+            # 防御: 从锁内新鲜的 current_goal 计算出
+            # continuation_count。呼叫者从可能悬
+            # 空的球门快照中计算出来。 赛车续作可能已经撞倒了计数。
             if continuation_count is not None:
                 current_count = int(current_goal.get("continuation_count", 0))
                 continuation_count = max(continuation_count, current_count + 1)
@@ -2722,10 +2722,10 @@ async def _prepare_goal_continuation_input(
         operation_progress = observe_goal_operations(goal, messages)
 
         if run_stop_reason in _GOAL_RUN_ERROR_STOP_REASONS:
-            # Checked first: otherwise the stop would read as a missing receipt
-            # or cost an evaluator call, depending on the last message's text.
-            # Keep it ahead of the evaluator section: the step-limit caller in
-            # run_agent passes no evaluator_model_factory or usage_callback.
+            # 检查了第一:否则该站会读作缺失收据或花费
+            # 评估员的电话，视最后一条消息的文本而定。
+            # 保持领先于评估部门: run_agent 的分级限用呼叫员通过
+            # evaluator_model_factory 或 usage_callback.
             evaluation = GoalEvaluation(
                 satisfied=False,
                 blocker="run_failed",
@@ -2737,8 +2737,8 @@ async def _prepare_goal_continuation_input(
             return None
 
         if _ends_on_human_input_request(messages):
-            # The agent asked the user something. Continuing would tell it to keep
-            # going while the question is still open on screen.
+            # 电话智能体询问用户。继续会让它
+            # 继续运行，而问题仍在屏幕上打开。
             evaluation = GoalEvaluation(
                 satisfied=False,
                 blocker="needs_user_input",
@@ -2802,9 +2802,9 @@ async def _prepare_goal_continuation_input(
         logger.warning("Goal evaluator failed for thread %s after run %s", thread_id, run_id, exc_info=True)
         if abort_event is not None and abort_event.is_set():
             return None
-        # Record the failure like the other stand-downs; otherwise the goal keeps the
-        # previous run's verdict, or none. Only the exception type is stored: a provider's
-        # error message can carry request details, and the traceback is logged above.
+        # 记录失败， 如其它站点一样。 否则目标会保留先前运行
+        # 的判断， 或者没有。 只有例外类型被存储: a 提
+        # 供方错误消息可以携带请求细节， 并且追踪记录在上方。
         evaluation = GoalEvaluation(
             satisfied=False,
             blocker="run_failed",
@@ -2819,8 +2819,8 @@ async def _prepare_goal_continuation_input(
 
     no_progress_count = compute_no_progress_count(goal, evaluation, evidence_signature=evidence_signature, operation_progress=operation_progress)
 
-    # Re-check that neither the goal nor the visible conversation changed while the
-    # evaluator ran — a user message or /goal clear racing the evaluation must win.
+    # 重新检查评价员运行时，目标或可见的对话都没有改变—
+    # —用户信息或 /goal 明确的赛跑评价必须获胜。
     try:
         current_goal, current_checkpoint_tuple = await _reread_goal_and_checkpoint(checkpointer, thread_id)
     except Exception:
@@ -2843,21 +2843,21 @@ async def _prepare_goal_continuation_input(
 
     stand_down_reason = _stand_down_reason(goal, evaluation, no_progress_count)
     if stand_down_reason is None and run_stop_reason in _GOAL_RUN_HARD_STOP_REASONS:
-        # Both guards keep their safety state across hidden turns in this run.
-        # Respect the hard stop instead of re-entering the same run budget.
+        # 两名警卫都保持安全状态穿过隐藏的弯道
+        # 尊重硬站而不是重新进入同样的运行预算。
         stand_down_reason = run_stop_reason
     if stand_down_reason is not None or not should_continue_goal(goal, evaluation, no_progress_count=no_progress_count):
         await _persist(goal, evaluation, no_progress_count, stand_down_reason=stand_down_reason)
         return None
 
-    # Built before the continuation is counted: the message is redacted under the run's
-    # pii_redaction, and a redaction error fails the check as an evaluator redaction error
-    # does, so the raw objective and reason are never sent and the budget is not spent.
+    # 被计算续作前已建:消息被重编为运行 pii_redaction
+    # 下，而一个编辑错误会像评估员的重编错误那样
+    # 失败检查，因此原始目标和理由从未发送，预算也没有用完。
     try:
         continuation_message = make_goal_continuation_message(goal, evaluation, pii_redaction=getattr(app_config, "pii_redaction", None))
     except Exception as exc:
         logger.warning("Could not redact the goal continuation for thread %s after run %s", thread_id, run_id, exc_info=True)
-        # Only the exception type is stored: the error message could quote the text.
+        # 只有例外类型被存储:错误消息可以引用文本。
         evaluation = GoalEvaluation(
             satisfied=False,
             blocker="run_failed",
@@ -2872,8 +2872,8 @@ async def _prepare_goal_continuation_input(
     if updated_goal is None:
         return None
 
-    # Final guard: the persist above bumped the checkpoint id, so only the visible
-    # conversation signature is meaningful for detecting a racing user turn here.
+    # 最终的后卫:上面的坚持于检查点id上被撞倒了，所以
+    # 只有可见的对话签名才有意义地检测出赛车用户在此转弯。
     try:
         latest_goal, latest_checkpoint_tuple = await _reread_goal_and_checkpoint(checkpointer, thread_id)
     except Exception:
@@ -2882,14 +2882,14 @@ async def _prepare_goal_continuation_input(
     if not _goal_instance_matches(updated_goal, latest_goal) or latest_checkpoint_tuple is None:
         return None
     if visible_conversation_signature(await _materialized_checkpoint_messages(accessor, thread_id)) != conversation_signature_before:
-        # Do not pass continuation_count here: the persist above already
-        # committed it (as next_count). Re-passing next_count would make
-        # _persist_goal_evaluation's race guard (#4088) see that same write as
-        # a "current_count" bump and add another +1 on top of it, silently
-        # double-counting this single continuation attempt against the
-        # continuation budget even though it is being stood down, not
-        # delivered. Omitting it leaves the already-committed count untouched,
-        # matching every other stand-down call site in this function.
+        # 不许通过 continuation_count 此处:上面已写
+        # 明， next_count. 重新通过 next_count
+        # 将会使 _persist_goal_evaluation赛事警
+        # 卫#4088将这一写作视为 "current_count" 撞
+        # 倒后再加一个+1,默不作声地重复计算这一单一的继续尝试，以对抗
+        # 继续预算，即使它被搁置，但仍未交付。
+        # 它使已经承诺的数没有受到影响，与这
+        # 个功能中所有其他的站点呼叫站点匹配。
         await _persist(
             latest_goal,
             evaluation,
@@ -3003,9 +3003,9 @@ def _complete_state_replacement_values(
         if field_name in selected_values:
             replacement = copy.deepcopy(selected_values[field_name])
         elif field_name in current_values:
-            # LangGraph has no public "unset channel" update. A fresh channel
-            # exposes its schema default when one exists (for example [] / {});
-            # optional and otherwise-unconstructible channels reset to None.
+            # LangGraph 没有公开的"未设置频道"更新。 新鲜
+            # 频道在存在时会暴露其默认的策略(例如 [] / QQ);
+            # 任择和无法构造的频道重设为 None.
             channel = mutation_graph.channels.get(field_name)
             replacement = copy.deepcopy(channel.get()) if channel is not None and channel.is_available() else None
         else:
@@ -3077,14 +3077,14 @@ async def _linearize_delta_checkpoint_resume(
     if not isinstance(checkpoint_id, str) or not checkpoint_id:
         return None
     if configurable.get("checkpoint_ns"):
-        # Subgraph namespaces have their own lineage; the Gateway only selects
-        # root checkpoints, so leave anything else untouched.
+        # 子图名空间有自己的行系。 网关只选择
+        # 根检查点，所以留下其他任何未被触及。
         return None
 
     head_config: dict[str, Any] = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
     head = await accessor.aget(head_config)
     if _checkpoint_id(head) == checkpoint_id:
-        # Selecting the head is already linear — no sibling can exist yet.
+        # 选择头部已经是线性的——还没有兄弟会存在。
         return None
 
     source_config: dict[str, Any] = {"configurable": {"thread_id": thread_id, "checkpoint_ns": "", "checkpoint_id": checkpoint_id}}
@@ -3093,10 +3093,10 @@ async def _linearize_delta_checkpoint_resume(
     messages = values.get("messages") if isinstance(values, dict) else None
     if not isinstance(messages, list):
         raise RuntimeError(f"Run {run_id} could not materialize resume checkpoint {checkpoint_id}")
-    # Pending Sends cannot survive the state-only rewrite for any input shape.
-    # Resume commands also need branch-triggered execution positions preserved;
-    # fresh input may regenerate those nodes. Check both the selected state and
-    # the head that would be overwritten. The synthetic input entry is not work.
+    # 等待发送无法在仅重写状态时幸存到任何输入形状。
+    # 恢复命令还需要保留分支触发执行位置;
+    # 新的输入可能重新生成这些节点。 请检查所选
+    # 状态和将覆盖的头部。 合成输入项没有工作。
     for location, checkpoint_config, inspected_snapshot in (("selected", source_config, snapshot), ("head", head.config, head)):
         inspected_id = checkpoint_config["configurable"]["checkpoint_id"]
         checkpoint_tuple = await accessor.aget_tuple(checkpoint_config)
@@ -3111,9 +3111,9 @@ async def _linearize_delta_checkpoint_resume(
             )
     head_config["metadata"] = checkpoint_agent_binding_metadata(getattr(snapshot, "metadata", None))
 
-    # Write through the thread's effective schema so every application and
-    # middleware channel can be restored. Reducer channels need Overwrite to
-    # replace their already-aggregated value instead of merging it again.
+    # 通过会话的有效计划写入， 这样每个应用程序和
+    # 中间软件通道都可以被恢复。 缩小通道需要覆盖，
+    # 以取代它们已经合并的值， 而不是再次合并。
     mutation_graph = build_state_mutation_graph("checkpoint_resume", accessor.mode, graph_state_schema(getattr(accessor, "graph", None)))
     selected_values = dict(values)
     head_values = getattr(head, "values", None) or {}
@@ -3173,20 +3173,20 @@ async def _rollback_to_pre_run_checkpoint(
         return False
 
     if accessor is None:
-        # Unreachable in practice: a rollback point can only be captured
-        # through the bound accessor. Stay fail-closed.
+        # 实际无法达到:一个回滚点只能通过绑
+        # 定的接取器来捕捉。 保持故障关闭。
         logger.warning("Run %s rollback skipped: agent accessor unavailable", run_id)
         return False
 
-    # Compile with the thread's effective schema so middleware-contributed
-    # channels survive (the base ThreadState fallback would silently drop
+    # 编译会话有效的计划，使中间由软件分解的通道能够生存
+    # (基数 ThreadState 回退将静静地下降)
     # them).
     mutation_graph = build_state_mutation_graph("rollback_restore", accessor.mode, graph_state_schema(getattr(accessor, "graph", None)))
     mutation_accessor = CheckpointStateAccessor.bind(mutation_graph, checkpointer, mode=accessor.mode)
     if accessor.mode == "delta":
-        # A delta rollback fork has the same write-ownership problem as a
-        # checkpoint resume: the captured parent now carries writes from the
-        # cancelled sibling. Restore linearly on the current head instead.
+        # 三角洲回滚叉与检查点恢复一样有写自有问题:
+        # 被捕获的父方现在从被取消的兄弟姐妹那里
+        # 携带写自。 将当前头部的线性恢复到此位置。
         restore_config: dict[str, Any] = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
         current = await accessor.aget(restore_config)
         raw_current_values = getattr(current, "values", None) or {}
@@ -3273,17 +3273,17 @@ def _bump_channel_version(checkpointer: Any, current_version: Any) -> Any:
             next_version = None
         if next_version is not None and next_version != current_version:
             return next_version
-        # fall through to defensive bump
+        # 掉到防守的起伏处
 
     if isinstance(current_version, bool):
-        # ``bool`` is a subclass of ``int``; treat True/False as 1/0 instead of
-        # adding to the boolean itself, which would produce an int anyway but
-        # via a path that surprises readers.
+        # ``bool`` 是 ``int`` 的子类。将
+        # True/False 当作1/0,而不是加入布尔本身，它
+        # 无论如何都会产生一整分，但通过一条让读者惊讶的路径。
         return int(current_version) + 1
     if isinstance(current_version, int):
         return current_version + 1
     if isinstance(current_version, float):
-        # Match LangGraph's default float versioning (monotonic increment).
+        # 匹配 LangGraph默认浮点数版本( monotonic grace)。
         return current_version + 1.0
     if isinstance(current_version, str):
         try:
@@ -3487,8 +3487,8 @@ async def _ensure_interrupted_title(*, checkpointer: Any, thread_id: str, app_co
         if not title:
             return None
 
-        # ``empty_checkpoint()`` creates a fresh id every time; only real tuples
-        # carry an identity stable enough for the stale-snapshot comparison.
+        # ``empty_checkpoint()`` 每次都会创造出新鲜的id;只有真
+        # 正的tuple携带一个足够稳定的身份来进行 Stale-snapshot 比较。
         base_identity = _checkpoint_identity(ckpt_tuple, checkpoint) if ckpt_tuple is not None else None
         latest_tuple = await _call_checkpointer_method(checkpointer, "aget_tuple", "get_tuple", ckpt_config)
         latest_checkpoint = copy.deepcopy(getattr(latest_tuple, "checkpoint", {}) or {}) if latest_tuple is not None else empty_checkpoint()
@@ -3509,13 +3509,13 @@ async def _ensure_interrupted_title(*, checkpointer: Any, thread_id: str, app_co
         marker = _new_checkpoint_marker()
         checkpoint.update({"id": marker["id"], "ts": marker["ts"], "channel_values": channel_values})
 
-        # Bump ``channel_versions["title"]`` and declare the bump in ``new_versions``
-        # so DB-backed savers (SqliteSaver v4 / PostgresSaver) actually persist the
-        # new blob — those savers strip inline ``channel_values`` from ``put`` and
-        # only write blobs for channels listed in ``new_versions``. The legacy
-        # single-table sqlite saver ignores ``new_versions`` and inlines the
-        # snapshot, so this path is correct for both layouts. Mirrors
-        # ``_rollback_to_pre_run_checkpoint`` in the same file.
+        # 弹出 ``channel_versions["title"]`` 并宣布这个凸起
+        # ``new_versions`` 这么说 DB- 后援储蓄者(SqliteSaver v4 /
+        # PostgresSaver)实际上坚持新的blob——那些被保护者所包围的地道 ``channel_values``
+        # 从 ``put`` 并只为列表中的频道写入 blobs ``new_versions``。
+        # 遗留的单表 sqlite 保护程序忽略了 ``new_versions`` 并插入
+        # 快照使该路径适用两种存储布局。逻辑与同一文件的
+        # _rollback_to_pre_run_checkpoint 对应。
         channel_versions = dict(checkpoint.get("channel_versions", {}) or {})
         next_title_version = _bump_channel_version(checkpointer, channel_versions.get("title"))
         channel_versions["title"] = next_title_version
@@ -3528,9 +3528,9 @@ async def _ensure_interrupted_title(*, checkpointer: Any, thread_id: str, app_co
         metadata["writes"] = {"runtime_interrupt_title": {"title": title}}
 
         checkpoint_ns = _checkpoint_namespace(latest_tuple)
-        # Parent to the checkpoint this write was derived from - a parentless
-        # raw write would sever Delta-channel replay ancestry (and truncate
-        # full-mode history walks).
+        # 父为检查点，此作由-无父为生
+        # 的活字会断绝德尔塔-频道回放
+        # 祖先(并截断全模历史行走).
         write_config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": checkpoint_ns, "checkpoint_id": latest_identity}}
         await _call_checkpointer_method(
             checkpointer,
@@ -3554,7 +3554,7 @@ def _lg_mode_to_sse_event(mode: str) -> str:
     client explicitly requests it, but the default SSE event name used
     by LangGraph Platform is simply ``"messages"``.
     """
-    # All LG modes map 1:1 to SSE event names — "messages" stays "messages"
+    # 所有 LG 模式映射 1:1至 SSE 事件名称——"消息"保留"消息".
     return mode
 
 
@@ -3619,9 +3619,9 @@ def _extract_llm_error_fallback_message(value: Any, pre_existing_ids: set[str] |
     messages channel in ``stream_mode="values"`` chunks), and any error
     fallback in that history was already resolved when its run finished.
     """
-    # Fast path: large state chunks produced by stream_mode="values" have a
-    # top-level "messages" list. Scanning only that list avoids expensive deep
-    # recursion into large state dicts.
+    # 快道:由 stream_mode ="值"所
+    # 出出出的巨大状态块具有顶级"消息"列表，只扫描
+    # 该列表避免了昂贵的深度重现为大型状态地道克。
     if isinstance(value, dict):
         messages = value.get("messages")
         if isinstance(messages, (list, tuple)):
@@ -3629,15 +3629,15 @@ def _extract_llm_error_fallback_message(value: Any, pre_existing_ids: set[str] |
                 result = _try_extract_from_message(msg, pre_existing_ids)
                 if result is not None:
                     return result
-            # Fallback marker is attached to an AI message in the messages
-            # channel; it will never appear elsewhere in a values chunk.
+            # 回退标记附在消息通道 AI 的一条消息
+            # 上。它永远不会出现在其它地方的值块中。
             return None
-        # No top-level "messages" — this is likely an "updates" chunk (small
-        # dict keyed by node name). Fall through to deep walk, which is cheap
-        # for these payloads.
+        # 没有顶级"消息"——这很可能是一个"更
+        # 新"块(由节点名键入的小字节). 倒入
+        # 深行走，对于这些有效载荷来说是便宜的。
 
-    # Deep walk for updates / messages / tuple / list modes. Payloads are
-    # small, so full recursion is acceptable here.
+    # 深行更新 / 消息 / tuple / 列表模式。
+    # 有效载荷很小， 因此在此可以接受完全的重现。
     seen: set[int] = set()
 
     def walk(obj: Any) -> str | None:
@@ -3706,7 +3706,7 @@ def _unpack_stream_item(
         mode, chunk = item
         return str(mode), chunk, ()
 
-    # Fallback: single-element output from first mode
+    # 回退: 第一种模式的单元输出
     return lg_modes[0] if lg_modes else None, item, ()
 
 
@@ -3723,8 +3723,8 @@ def _compose_sse_event(sse_event: str, namespace: tuple[str, ...]) -> str:
     return "|".join((sse_event, *namespace))
 
 
-#: Sentinel generation for an identity no lookup has missed at yet. Below every
-#: real generation, so it never reads as "already asked at this generation".
+#: 哨兵一代寻找身份还没有错过任何搜索。 在每一代人下面:
+#真实一代，所以它从来没有读作“已经在这个一代人那里要求”的。
 _NEVER_LOOKED_UP = -1
 
 
@@ -3766,19 +3766,19 @@ class _MessageSeqStamper:
     def __init__(self, event_store: Any, thread_id: str, *, feed_generation: Callable[[], int] | None = None) -> None:
         self._store = event_store
         self._thread_id = thread_id
-        # Without a generation source (no journal on this path) nothing can
-        # report a feed write, so a miss stays cached rather than being re-asked
-        # on every frame: a constant reads as "the feed has not moved".
+        # 没有一代源(此路径上没有日记),没有任何信息可以
+        # 报告一个种子写入，所以一个错失会被缓存而不再在
+        # 每个帧被重新请求:一个常数读作"种子没有移动".
         self._feed_generation = feed_generation if feed_generation is not None else _NO_FEED_WRITES
-        # Soft-resolved once at build time, like the worker's write paths: a
-        # launch path that never inherits the auth contextvar (e.g. a
-        # null-owner scheduled task) writes rows with no user_id, so the
-        # lookup filters by the same id the writes stamped — or not at all —
-        # instead of the db store's strict AUTO default raising per frame.
+        # 软解一次于构建时间，如工人的写道:一个从未继承过
+        # auth上下文var e.g. ). 一个无主
+        # 的预定任务)写行，编号为 user_id,因此由
+        # 同名的ID来进行搜索过滤，被盖有-或根本不用-
+        # 而不是由db商店严格的 AUTO 默认每帧提高。
         user = get_current_user()
         self._user_id: str | None = str(user.id) if user is not None else None
         self._seqs: dict[str, int] = {}
-        # identity -> the feed generation its last lookup missed at.
+        # 身份 - > 种子生成器其最后一次浏览缺失。
         self._missing: dict[str, int] = {}
 
     async def stamp(self, payload: Any) -> Any:
@@ -3789,17 +3789,17 @@ class _MessageSeqStamper:
             return payload
 
         identities = [message_identity(m) if isinstance(m, Mapping) else None for m in messages]
-        # Read before the lookup, never after: a write landing mid-query then
-        # advances past the generation the miss is recorded under, so the next
-        # frame re-asks. The reverse order could bury such a write.
+        # 在搜索前读取， 永远不要读取: 写入中
+        # 后， 就会通过错误记录的生成， 从而
+        # 重新显示。 反向命令可以隐藏这样的写。
         generation = self._feed_generation()
         unresolved = {i for i in identities if i is not None and i not in self._seqs and self._missing.get(i, _NEVER_LOOKED_UP) != generation}
         if unresolved:
             try:
                 found = await self._store.get_message_seqs(self._thread_id, sorted(unresolved), user_id=self._user_id)
             except Exception:
-                # Placement is an enhancement: a client without seq falls back
-                # to its own ordering rule. Never fail the frame over it.
+                # 定位是一种增强:一个没有后续的客户返
+                # 回到自己的命令规则。 绝不会失败它。
                 logger.warning("Failed to resolve message seqs for thread %s", self._thread_id, exc_info=True)
                 found = {}
             self._seqs.update(found)
@@ -3856,8 +3856,8 @@ async def _publish_stream_item(
     for publish_chunk in chunks_to_publish:
         payload = serialize(publish_chunk, mode=mode)
         if mode == "values" and seq_stamper is not None:
-            # Root frames only: a subagent's snapshot is not part of this
-            # thread's feed ordering (the namespaced branch returned above).
+            # 根帧仅: a 子智能体' s快照不属于此
+            # 会话的种子命令(上面的命名空间分支返回)。
             payload = await seq_stamper.stamp(payload)
         await bridge.publish(run_id, sse_event, payload)
     if mode == "custom":

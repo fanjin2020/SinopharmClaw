@@ -3,8 +3,8 @@ import weakref
 
 from deerflow.sandbox.sandbox import Sandbox
 
-# Use WeakValueDictionary to prevent memory leak in long-running processes.
-# Locks are automatically removed when no longer referenced by any thread.
+# 使用 WeakValueDictionary 来防止记忆长跑过程中的出漏。
+# 不再被任何会话引用时，会自动去除锁。
 _LockKey = tuple[str, str]
 _FILE_OPERATION_LOCKS: weakref.WeakValueDictionary[_LockKey, threading.Lock] = weakref.WeakValueDictionary()
 _FILE_OPERATION_LOCKS_GUARD = threading.Lock()

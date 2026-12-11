@@ -70,7 +70,7 @@ def _runtime_store(runtime_sessions, *, cipher: CredentialsCipher | None = CIPHE
     return SqlChannelRuntimeConfigStore(SqlChannelRuntimeConfigRepository(runtime_sessions), cipher=cipher)
 
 
-# -- router ----------------------------------------------------------------
+# -- 路由器 --
 
 
 def _admin() -> User:
@@ -105,7 +105,7 @@ def test_credentials_saved_on_one_replica_are_served_by_the_other(tmp_path, runt
     replica_b = _replica(connection_repo, _runtime_store(runtime_sessions))
 
     with TestClient(replica_a) as client_a, TestClient(replica_b) as client_b:
-        # B has served the provider list before A saves anything.
+        # B在A省下任何东西之前就已经服务了提供方名单。
         assert _provider(client_b, "slack")["configured"] is False
 
         saved = client_a.post("/api/channels/slack/runtime-config", json={"values": {"bot_token": "xoxb-ui", "app_token": "xapp-ui"}})
@@ -115,7 +115,7 @@ def test_credentials_saved_on_one_replica_are_served_by_the_other(tmp_path, runt
         assert slack_on_b["configured"] is True
         assert slack_on_b["credential_values"] == {"bot_token": "********", "app_token": "********"}
 
-        # The telegram deep-link username follows the same path.
+        # 电报深链接用户名也遵循了同样的路径。
         assert client_b.post("/api/channels/telegram/runtime-config", json={"values": {"bot_token": "123:abc", "bot_username": "ui_bot"}}).status_code == 200
         assert _provider(client_a, "telegram")["credential_values"]["bot_username"] == "ui_bot"
 
@@ -139,12 +139,12 @@ def test_saving_credentials_without_an_encryption_key_is_refused(tmp_path, runti
     anyio.run(connection_repo.close)
 
 
-# -- ChannelService under the leader lease --------------------------------
+# - ChannelService ),首领租入下 ---.
 
 
 class FakeTransport:
     started: list[FakeTransport] = []
-    #: Credentials the platform rejects: a transport started on one of them never comes up.
+    #: 凭据平台拒绝:在其中一地开始的运输从未出现。
     rejected_tokens: set[str] = set()
 
     def __init__(self, *, bus: object, config: dict) -> None:
@@ -182,7 +182,7 @@ async def lease_engine(tmp_path) -> AsyncIterator[AsyncEngine]:
 
 def _service(lease_engine, owner: str, tmp_path: Path, runtime_store: SqlChannelRuntimeConfigStore) -> ChannelService:
     leadership = ChannelLeadership(SqlChannelLeaseRepository(async_sessionmaker(lease_engine, expire_on_commit=False)), owner_id=owner, lease_seconds=30, grace_seconds=10, clock=time.monotonic)
-    # What from_app_config hands over: config.yaml has no channels, the runtime table has the rest.
+    # 何 from_app_config 所交: config.yaml 所收无道，所收运行时所收有。
     channels = {name: dict(config) for name, config in runtime_store.load_all().items() if config.get("enabled")}
     service = ChannelService(channels_config=channels, store=JsonChannelStore(tmp_path / owner / "store.json"), leadership=leadership, runtime_config_store=runtime_store)
 
@@ -222,10 +222,10 @@ async def test_the_holder_reconnects_with_credentials_saved_on_a_peer(lease_engi
         assert holder._channels["telegram"].config["bot_token"] == "t-1"
         assert "telegram" not in peer._channels
         for service in (holder, peer):
-            await _round(service)  # first rounds only record the versions they started from
+            await _round(service)  # 首发子弹只记录其开始的版本
         starts = len(FakeTransport.started)
 
-        # The peer's router saved new credentials (it cannot restart the holder's transport itself).
+        # 同行的路由器保存了新的凭据(它不能自己重新启动持有人的运输).
         assert await peer.configure_channel("telegram", {"enabled": True, "bot_token": "t-2"}) is True
         shared.set_provider_config("telegram", {"enabled": True, "bot_token": "t-2"})
         await _round(holder)
@@ -235,7 +235,7 @@ async def test_the_holder_reconnects_with_credentials_saved_on_a_peer(lease_engi
         assert len(FakeTransport.started) == starts + 1
         await _round(holder)
         await _round(peer)
-        assert len(FakeTransport.started) == starts + 1  # applied once, on the holder only
+        assert len(FakeTransport.started) == starts + 1  # 仅对持有人适用一次
         assert "telegram" not in peer._channels
     finally:
         await holder.stop()
@@ -252,13 +252,13 @@ async def test_a_holder_whose_transport_is_down_connects_on_new_credentials_in_t
     await holder.start()
     await peer.start()
     try:
-        # The holder took the lease but its transport cannot start on the old credentials.
+        # 持单人承接了租约，但不能从旧的凭据开始运输。
         await _round(holder)
         assert holder.get_status()["channels"]["telegram"]["leader_here"] is True
         assert not holder._transport_running("telegram")
 
         shared.set_provider_config("telegram", {"enabled": True, "bot_token": "t-2"})
-        await _round(holder)  # one renewal interval, not one to apply the config and another to start
+        await _round(holder)  # 一个更新间隔， 一个不能应用配置， 另一个要启动
 
         assert holder._channels["telegram"].is_running
         assert holder._channels["telegram"].config["bot_token"] == "t-2"
@@ -278,13 +278,13 @@ async def test_a_disconnect_saved_on_a_peer_stops_the_holder_and_nobody_takes_ov
     await holder.start()
     await peer.start()
     try:
-        # The peer's router: stop locally (nothing runs here), then persist the tombstone.
+        # 等同族的路由器:停止本地(这里没有运行),然后坚持墓碑。
         assert await peer.remove_channel("telegram") is True
         shared.set_provider_disconnected("telegram")
         await _round(holder)
 
         assert "telegram" not in holder._channels
-        assert (await _lease(lease_engine, "telegram")).lease_expires_at == 0.0  # handed back
+        assert (await _lease(lease_engine, "telegram")).lease_expires_at == 0.0  # 交还
         for _ in range(2):
             await _round(peer)
             await _round(holder)
@@ -304,7 +304,7 @@ async def test_the_instance_that_saved_the_config_does_not_restart_twice(lease_e
     await holder.start()
     try:
         await _round(holder)
-        # The holder's own router: restart with the new config first, then persist it.
+        # 持有者自己的路由器:先用新配置重启，再坚持。
         assert await holder.configure_channel("telegram", {"enabled": True, "bot_token": "t-2"}) is True
         shared.set_provider_config("telegram", {"enabled": True, "bot_token": "t-2"})
         starts = len(FakeTransport.started)
@@ -332,7 +332,7 @@ async def test_a_peer_learns_a_provider_connected_elsewhere_and_takes_it_over(le
         assert peer.get_channel_config("discord") == discord
         assert "discord" not in peer._channels
 
-        await holder.stop()  # releases the lease
+        await holder.stop()  # 租赁
         await _round(peer)
 
         assert peer._channels["discord"].is_running
@@ -351,12 +351,12 @@ async def test_a_takeover_reads_a_disconnect_instead_of_reviving_cached_credenti
     await holder.start()
     await peer.start()
     try:
-        await holder.stop()  # releases the lease
+        await holder.stop()  # 租赁
         shared.set_provider_disconnected("telegram")
 
-        # The peer has not reconciled yet: its cached config still says enabled.
-        # A takeover (what its next lease round would run) must read the
-        # disconnect, not fall back to the cached credentials.
+        # 端点尚未对齐: 它的缓存配置仍然表示已启用。
+        # 收购(其下一轮租赁将如何进行)必
+        # 须读取断开，而不是回到被缓存凭据。
         await peer._take_over_channel("telegram")
 
         assert "telegram" not in peer._channels
@@ -388,8 +388,8 @@ def test_startup_imports_the_legacy_file_before_overlaying_runtime_config(runtim
 
     service = ChannelService.from_app_config(app_config, credentials_cipher=CIPHER)
 
-    # The very first start after the upgrade already runs on the imported config.
+    # 升级后的首个开始已经在导入的配置上运行。
     assert service._config["slack"] == {"enabled": True, "bot_token": "xoxb-ui", "app_token": "xapp-ui"}
-    assert "feishu" not in service._config  # the imported disconnect still suppresses config.yaml
+    assert "feishu" not in service._config  # 导入的断开仍可抑制 config.yaml
     assert not legacy.exists()
     assert service._runtime_config_store is store

@@ -134,7 +134,7 @@ def test_assembly_keeps_ordinary_and_unaffected_plugin_tools_on_collision(instal
     monkeypatch.setattr("deerflow.tools.builtins.invoke_acp_agent_tool.build_invoke_acp_agent_tool", lambda agents: ordinary)
 
     result = assembly.get_available_tools(app_config=config, extensions=registry.build(), include_mcp=source == "mcp", include_upload_tool=False)
-    # Model-bound built-ins are assembled independently of BUILTIN_TOOLS.
+    # 模型捆绑的内置装置是独立于 BUILTIN_TOOLS 之外组装的。
     expected_ordinary = [name, "inspect_run_status"] if source in {"config", "builtin"} else ["inspect_run_status", name]
     assert [tool.name for tool in result] == [*expected_ordinary, plugin_tool_name(healthy.namespace, "search")]
     retained = next(tool for tool in result if tool.name == name)
@@ -142,7 +142,7 @@ def test_assembly_keeps_ordinary_and_unaffected_plugin_tools_on_collision(instal
     assert retained.invoke("hello") == "ordinary result"
     assert "Duplicate tool name" in caplog.text
 
-    # A host collision must not weaken the strict plugin-vs-plugin check.
+    # 主机相撞不得削弱严格的插件-vs-插件检查。
     duplicate_snapshot = replace(loaded, plugins=loaded.plugins + loaded.plugins)
     with pytest.raises(ValueError, match="collision"):
         assembly.get_available_tools(app_config=config, extensions=duplicate_snapshot, include_mcp=False, include_upload_tool=False)
@@ -192,8 +192,8 @@ async def _call_tool(graph, tool, **context):
 
 @pytest.mark.asyncio
 async def test_opt_in_mode_rejects_legacy_tuple_through_real_tool_node(installed):
-    # A trusted package can subclass the old declaration. This drives ToolNode
-    # even on a pre-feature host, exposing ignored response-format declarations.
+    # 一个可信任的软件包可以对旧的声明进行子分类。这驱动器 ToolNode
+    # 甚至可以在一个预时空主机上进行，暴露出被忽略的响应格式声明。
     @dataclass(frozen=True)
     class ArtifactTool(ModelTool):
         response_format: str = "content_and_artifact"
@@ -327,7 +327,7 @@ async def test_default_mode_cannot_serialize_typed_artifact_result(installed):
 
     _, plugin, _ = installed
     result = PluginToolResult("visible", {"sensitive": "secret"})
-    # This is also what the old host's unchanged JSON path does.
+    # 这也是旧主机不变 JSON 路径的功能。
     with pytest.raises(TypeError):
         json.dumps(result)
 

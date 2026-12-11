@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
 import { GithubIcon } from "./github-icon";
 import { Tooltip } from "./tooltip";
 import { WorkspaceSidebarTrigger } from "./workspace-sidebar-trigger";
-// Workspace sections that have an index route (/workspace/<section>/page.tsx)
-// and can therefore be linked to from the breadcrumb.
+// 工作空间部分具有索引路径 /workspace/ <
+// section> /page.tsx,因此可以从面包屑上连接。
 const LINKABLE_SECTIONS: Record<string, true> = {
   agents: true,
   chats: true,

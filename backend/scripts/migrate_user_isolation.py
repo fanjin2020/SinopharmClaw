@@ -74,7 +74,7 @@ def migrate_thread_dirs(
 
         report.append(entry)
 
-    # Clean up empty legacy threads dir
+    # 清理空后遗存会话 dir)
     if not dry_run and legacy_threads.exists() and not any(legacy_threads.iterdir()):
         legacy_threads.rmdir()
 
@@ -135,7 +135,7 @@ def migrate_agents(
 
         report.append(entry)
 
-    # Clean up empty legacy agents dir
+    # 清理空后遗存智能体 dir)
     if not dry_run and legacy_agents.exists() and not any(legacy_agents.iterdir()):
         legacy_agents.rmdir()
 
@@ -174,7 +174,7 @@ def migrate_skills(
 
     dest_root = paths.user_custom_skills_dir(user_id)
 
-    # Migrate .history directory first (skill operation logs)
+    # .历史目录(技能操作日志)
     legacy_history = legacy_custom / ".history"
     if legacy_history.exists() and legacy_history.is_dir():
         dest_history = dest_root / ".history"
@@ -193,7 +193,7 @@ def migrate_skills(
     for skill_dir in sorted(legacy_custom.iterdir()):
         if not skill_dir.is_dir():
             continue
-        # Skip internal directories (.history is managed per-user now)
+        # 跳过内部目录(. 历史现在按用户管理)
         if skill_dir.name.startswith("."):
             continue
         skill_name = skill_dir.name
@@ -217,7 +217,7 @@ def migrate_skills(
 
         report.append(entry)
 
-    # Clean up empty legacy custom dir (keep skills/ parent — public/ is still in use)
+    # 清理空的自定义目录( 保留技能/ 父/ 公用/ 仍在使用)
     if not dry_run and legacy_custom.exists() and not any(legacy_custom.iterdir()):
         legacy_custom.rmdir()
 
@@ -314,7 +314,7 @@ def _build_owner_map_from_db(database: DatabaseConfig) -> dict[str, str]:
     """
     if database.backend not in ("sqlite", "postgres"):
         raise OwnerMapUnavailable(f"database.backend is {database.backend!r}, which does not persist thread owners")
-    # Connecting would create an empty SQLite file, hiding a wrong path.
+    # 连接会创建一个空 SQLite 文件， 隐藏错误的路径。
     if database.backend == "sqlite" and not Path(database.sqlite_path).is_file():
         raise OwnerMapUnavailable(f"no SQLite database at {database.sqlite_path}")
 
@@ -326,7 +326,7 @@ def _build_owner_map_from_db(database: DatabaseConfig) -> dict[str, str]:
     except ImportError as e:
         raise OwnerMapUnavailable(f"database driver is not installed ({e})") from e
     except SQLAlchemyError as e:
-        # e.g. an empty postgres_url when $DATABASE_URL is unset.
+        # e.g空的。 postgres_url 当 $DATABASE_URL 已取消设置。
         raise OwnerMapUnavailable(f"cannot open the configured database ({e.__class__.__name__}: {e})") from e
     try:
         with engine.connect() as conn:

@@ -187,7 +187,7 @@ class _FakeCommands:
         return _execution(stdout=tuple(rows))
 
     def _search(self, command: str) -> _Execution:
-        # remote_search_command: a root-existence check, then the wrapped search and its status marker.
+        # remote_search_command: 根存在检查，再用被包的搜索及其状态标记。
         root = shlex.split(re.search(r"\[ ! -e (.+?) \]; then", command).group(1))[0].rstrip("/") or "/"
         paths = set(self._owner.file_data) | set(self._owner.directories)
         if not any(path == root or path.startswith(f"{root}/") for path in paths):
@@ -328,8 +328,8 @@ def test_create_passes_connection_lifetime_scope_and_environment(monkeypatch: py
             "ready_timeout": 18,
             "sandbox_timeout": 7200,
             "use_server_proxy": True,
-            # Already resolved by AppConfig at load time; a value that starts
-            # with $ is the secret itself, not another reference.
+            # 已经于 AppConfig 载出时间解决。
+            # 从美元开始的值是秘密本身，而不是另一个参考。
             "environment": {"BASE": "1", "TOKEN": "$2b$12$resolved-secret"},
         },
     )
@@ -827,8 +827,8 @@ def output_sync_shell(output_sync_provider, monkeypatch, tmp_path):
         stdout = proc.stdout
         if proc.returncode == 0 and "\n__DF_OUTPUT_SYNC__:" in stdout:
             payload, marker = stdout.rstrip("\n").rsplit("\n", 1)
-            # The host's native temporary path replaces the remote mount only
-            # at this SDK transport boundary; status and filename bytes survive.
+            # 主机的本土临时路径仅在此 SDK 运输边界
+            # 上替换了远程挂载。 状态和文件名字节存活。
             try:
                 listing = base64.b64decode("".join(payload.split()), validate=True)
                 listing = listing.replace(native_root.encode(), b"/mnt/user-data/outputs")
@@ -1084,8 +1084,8 @@ def test_reset_parks_with_monotonic_timestamp_and_reaper_expires_it(monkeypatch:
     provider.reset()
     assert provider._warm_pool[sandbox_id][1] == 100.0
 
-    # This reset path was omitted by #6996. A backwards wall-clock step must not
-    # prevent the shared reaper from observing ten elapsed monotonic seconds.
+    # 重设路径被#6996省略。 倒墙时钟
+    # 步骤不能阻止共享收割者观察十秒的单曲。
     monkeypatch.setattr(time, "monotonic", lambda: 110.0)
     monkeypatch.setattr(time, "time", lambda: -1_000_000.0)
     provider._reap_expired_warm(idle_timeout=5)
@@ -1107,8 +1107,8 @@ def test_shutdown_stops_idle_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_execute_forwards_env_timeout_and_combines_streams() -> None:
     remote = _FakeRemote("remote")
     box = _box(remote, default_env={"BASE": "1"})
-    # A nonzero exit with non-empty output keeps the authoritative marker
-    # (LocalSandbox parity) instead of losing the failure.
+    # 带有非空输出的非零退出保持了权威标记
+    # LocalSandbox 的等值，而不是输掉失败。
     assert box.execute_command("mixed-output", env={"EXTRA": "2"}, timeout=5) == "out-1\nout-2\nerr-1\nExit Code: 7"
     _, opts = remote.commands.calls[-1]
     assert opts is not None
@@ -1133,8 +1133,8 @@ def _command_error_execution(*, error_value: str, exit_code: int | None = None, 
     ],
 )
 def test_execute_command_server_side_deadline_appends_exit_marker(stdout: tuple[str, ...], stderr: tuple[str, ...], result: tuple[str, ...], expected_body: str) -> None:
-    # The SDK cannot parse this deadline error value as an integer, so it
-    # returns an Execution with exit_code=None rather than raising TimeoutError.
+    # SDK 不能将这个截止错误值分析为整数，所以它返回一个以 exit_code
+    # = None 而不是加高 TimeoutError 来执行的去。
     remote = _FakeRemote("remote")
     remote.commands.run = lambda command, opts=None: _command_error_execution(error_value="context deadline exceeded", stdout=stdout, stderr=stderr, result=result)  # type: ignore[method-assign]
     box = _box(remote, sandbox_timeout=timedelta(seconds=60), default_command_timeout=120)
@@ -1153,8 +1153,8 @@ def test_execute_command_other_missing_exit_codes_are_not_timeouts(error_value: 
 
 @pytest.mark.parametrize("exit_code", [-1, 7, 124])
 def test_execute_command_numeric_error_events_keep_their_exit_code(exit_code: int) -> None:
-    # execd sends ordinary nonzero exits through CommandExecError too. In
-    # particular, -1 only proves signal termination, not a command deadline.
+    # 执行器也会通过 CommandExecError 发送普通的非
+    # 零出口，特别是， -1 只能证明信号终止，而不是命令的最后期限。
     remote = _FakeRemote("remote")
     remote.commands.run = lambda command, opts=None: _command_error_execution(error_value=str(exit_code), exit_code=exit_code, stdout=("partial output",))  # type: ignore[method-assign]
     box = _box(remote, sandbox_timeout=timedelta(seconds=60), default_command_timeout=120)
@@ -1180,8 +1180,8 @@ def test_execute_command_transport_exception_is_not_a_shell_timeout(message: str
     remote.command_error = TimeoutError(message)
     box = _box(remote, sandbox_timeout=timedelta(seconds=60), default_command_timeout=120)
 
-    # Even an injected builtin TimeoutError must not turn a provider/renewal
-    # failure into an authoritative shell exit. The real SDK wraps this error.
+    # 即使一个被注入的内建 TimeoutError 也不得将提供者/更新
+    # 失败变成权威的 shell 退出。 真实的 SDK 包住了这个错误。
     assert box.execute_command("true", timeout=5) == f"Error: {message}"
 
 
@@ -1284,8 +1284,8 @@ def test_text_binary_append_and_line_ranges() -> None:
     assert box.read_file(path, 2, 3) == "two\nthree"
     box.write_file(path, "\nfour", append=True)
     assert box.read_file(path) == "one\ntwo\nthree\nfour"
-    # A start past EOF comes back empty rather than raising, and a negative
-    # start reads from the first line instead of wrapping around.
+    # 一个起步过去 EOF 是空而来而不是
+    # 起步，负起步从一行读取而不是被包入。
     assert box.read_file(path, 99) == ""
     assert box.read_file(path, -1) == "one\ntwo\nthree\nfour"
     assert box.read_file(path, end_line=-1) == ""
@@ -1335,8 +1335,8 @@ def test_list_glob_and_grep_return_virtual_paths() -> None:
     unsafe_glob_tokens = shlex.split(remote.commands.calls[-1][0])
     assert "--include=*.py; echo injected" in unsafe_glob_tokens
     assert unsafe_glob_tokens.count("grep") == 2
-    # The fallback runs only on the primary's status 2, and the primary's
-    # status is kept otherwise so a missing grep (127) is not "no matches".
+    # 回退号只运行在初级的状态2上，初级的状态在其他情况下被保
+    # 留了下来，因此缺失的grep(127)不是"没有匹配".
     assert 'status=$?; if [ "$status" -eq 2 ]; then' in remote.commands.calls[-1][0]
     assert '(exit "$status")' in remote.commands.calls[-1][0]
     fallback_tokens = unsafe_glob_tokens[unsafe_glob_tokens.index("grep", unsafe_glob_tokens.index("grep") + 1) :]
@@ -1454,16 +1454,16 @@ async def test_cancelled_acquire_async_serializes_retry_behind_abandoned_body(mo
     sdk.create = blocking_create  # type: ignore[method-assign]
 
     first = asyncio.create_task(provider.acquire_async("thread", user_id="user"))
-    assert await asyncio.to_thread(started.wait, 10)  # body is blocked inside create()
+    assert await asyncio.to_thread(started.wait, 10)  # 创建内被屏蔽( )
     first.cancel()
     with pytest.raises(asyncio.CancelledError):
         await first
 
-    release.set()  # abandoned body runs to completion and registers
+    release.set()  # 废弃尸体完成并登记
     second = await provider.acquire_async("thread", user_id="user")
 
     expected_id = provider._sandbox_id("thread", "user")
-    assert len(sdk.create_calls) == 1  # no duplicate remote sandbox
+    assert len(sdk.create_calls) == 1  # 无重复远程沙箱
     assert second == expected_id
     assert provider._thread_sandboxes[provider._thread_key("thread", "user")] == expected_id
     provider.shutdown()
@@ -1485,7 +1485,7 @@ def test_list_dir_raises_when_find_returns_no_entries() -> None:
 
 
 def test_list_dir_raises_oserror_when_find_exit_is_not_missing_path() -> None:
-    # find exit 1 is "start point absent"; 127 (no binary) must not look missing.
+    # 查找出处 1 是“ 缺少起始点 ”; 127 (没有二进制) 绝不能看起来缺少。
     box = _box(_FakeRemote("remote"))
     box._run = lambda *args, **kwargs: _execution(exit_code=127)
 
@@ -1494,8 +1494,8 @@ def test_list_dir_raises_oserror_when_find_exit_is_not_missing_path() -> None:
 
 
 def test_list_dir_and_glob_preserve_trailing_space_in_filename() -> None:
-    # "notes.txt " (trailing space) is a legal Linux filename; find prints it
-    # verbatim, one entry per line, so a per-line strip() corrupts the name.
+    # " notes.txt "(training space)是一个合法的
+    # Linux文件名。查找打印它逐字，每行一个条目，所以每行条()会腐蚀名称。
     remote = _FakeRemote("remote")
     box = _box(remote)
     box.write_file("/mnt/user-data/workspace/notes.txt ", "payload")
@@ -1507,7 +1507,7 @@ def test_list_dir_and_glob_preserve_trailing_space_in_filename() -> None:
     assert truncated is False
 
 
-# ── Remote grep/glob failure contract against a real POSIX sh (#5376) ─────────
+# 远地grep/glob 失败合同对真假 POSIX sh( 简洁的)#5376) ─────────
 
 _RS_POSIX = pytest.mark.skipif(
     os.name == "nt" or any(shutil.which(tool) is None for tool in ("sh", "head", "grep", "find")),
@@ -1532,7 +1532,7 @@ def _rs_box(tmp_path, monkeypatch, failing: str | None = None) -> OpenSandboxSan
     shell_env = _rs_env(tmp_path, failing)
 
     def run(command: str, *, env=None, timeout=None) -> _Execution:
-        # ``sh -c`` (not ``-lc``) keeps a login profile from overriding the fake PATH.
+        # ``sh -c`` (不是 ``-lc`` )保持登录配置，防止凌驾于假人 PATH.
         proc = subprocess.run(["sh", "-c", command], capture_output=True, text=True, env=shell_env, check=False)
         return _execution(stdout=(proc.stdout,), stderr=(proc.stderr,) if proc.stderr else (), exit_code=proc.returncode)
 
@@ -1575,10 +1575,10 @@ def test_remote_search_keeps_real_matches_and_genuine_no_match(tmp_path, monkeyp
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 51, False), ("grep", 52, True), ("glob", 51, False), ("glob", 52, True)])
 def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tmp_path, monkeypatch, op, entries, truncated) -> None:
-    # max_results=1 caps the raw stream at 51 lines, and every line falls outside
-    # the glob, so nothing survives the Python-side filter. Only the cap decides
-    # whether that empty result is complete; reporting it as such reads as "no
-    # matches" while an in-scope file may sit past the cap.
+    # max_results =1 将生流封入51
+    # 行，每行都掉入克格布外，因此没有活出平通
+    # 侧滤波器。 只有盖来决定空出结果是否完整。报
+    # 告时这样读作"无相"而镜内文件可能坐过盖。
     (tmp_path / "other").mkdir()
     for index in range(entries):
         (tmp_path / "other" / f"f{index}.js").write_text("needle\n", encoding="utf-8")
@@ -1595,10 +1595,10 @@ def test_remote_search_reports_truncation_when_the_cap_hides_filtered_results(tm
 @_RS_POSIX
 @pytest.mark.parametrize(("op", "entries", "truncated"), [("grep", 1, False), ("grep", 2, True), ("glob", 1, False), ("glob", 2, True)])
 def test_remote_search_exactly_full_is_not_truncated(tmp_path, monkeypatch, op, entries, truncated) -> None:
-    # max_results=1 over a tree holding one in-scope match is a complete result:
-    # the Python-side loop used to return on the max-th match without looking for
-    # one more, so an exhausted search over a one-match tree read as cut off. A
-    # second match keeps that report honest.
+    # max_results =1 过一棵树持有一相机在镜中匹配是完全的结果:
+    # Python- side 循环用于返回最大匹配，
+    # 而无需再寻找一个， 因此对一对被读取为被切除
+    # 的树进行疲惫的搜索。 第二对匹配保持了报告诚实。
     (tmp_path / "src").mkdir()
     for index in range(entries):
         (tmp_path / "src" / f"f{index}.js").write_text("needle\n", encoding="utf-8")
@@ -1616,9 +1616,9 @@ def test_remote_search_exactly_full_is_not_truncated(tmp_path, monkeypatch, op, 
 @_RS_POSIX
 @pytest.mark.parametrize(("entries", "truncated"), [(50, False), (51, True)])
 def test_remote_grep_reports_single_file_overflow(tmp_path, monkeypatch, entries, truncated) -> None:
-    # The shell command must retain one more match per file than the caller's
-    # cap. Otherwise 51 matches in this single file look complete at a cap of
-    # 50 because the raw-output cap is not reached.
+    # shell 命令必须保留一个比调用者的上限多一
+    # 个匹配符。 否则， 此单文件中的51个匹配符会完
+    # 全使用50个上限符， 因为未达到原始输出上限。
     source = tmp_path / "src.py"
     source.write_text("needle\n" * entries, encoding="utf-8")
 

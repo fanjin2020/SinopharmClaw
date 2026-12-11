@@ -23,7 +23,7 @@ export function useFrontendExtensions() {
     retry: false,
   });
 }
-/** Eagerly capture the page's plugin set, even before its first chat is opened. */
+/** 以aagerly 抓取页面插件集，甚至在其第一次聊天打开之前。 */
 export function ExtensionPageBootstrap() {
   useFrontendExtensions();
   return null;

@@ -81,9 +81,9 @@ export function sanitizeRunStreamOptions<T>(options: T): T {
 }
 
 /**
- * Keep chat streams on incremental events only. Without an explicit mode list,
- * the SDK's lazy message tracking also requests `values`, retransmitting the
- * full thread state (including message history) after graph steps.
+ * 仅保留递增事件的聊天流。 没有明确的模式列表，
+ * SDK 懒散的信息跟踪也会请求 `values`,
+ * 在图步骤后重发完整的会话状态(包括消息历史)。
  */
 export function forceChatRunStreamOptions<T>(options: T): T {
   const sanitizedOptions = sanitizeRunStreamOptions(options);

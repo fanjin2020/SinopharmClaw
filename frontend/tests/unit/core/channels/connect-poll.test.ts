@@ -53,7 +53,7 @@ describe("startConnectionPoll", () => {
     expect(fetchConnections).toHaveBeenCalledTimes(2);
     expect(onConnected).toHaveBeenCalledTimes(1);
 
-    // No further polling after the connection resolves.
+    // 联系解决后不再进行投票。
     await rs.advanceTimersByTimeAsync(5000);
     expect(fetchConnections).toHaveBeenCalledTimes(2);
   });
@@ -96,8 +96,8 @@ describe("startConnectionPoll", () => {
     await rs.advanceTimersByTimeAsync(1000);
     expect(fetchConnections).toHaveBeenCalledTimes(1);
 
-    // Jump past the fallback expiry window: the loop must stop instead of
-    // running forever (Date.now() >= NaN would otherwise never be true).
+    // 跳过回退过期窗口:循环必须停止而不是永远运行
+    // Date.now (QQ NaN 否则永远不会是 true.
     nowValue = 10_000_000;
     await rs.advanceTimersByTimeAsync(1000);
     expect(fetchConnections).toHaveBeenCalledTimes(2);

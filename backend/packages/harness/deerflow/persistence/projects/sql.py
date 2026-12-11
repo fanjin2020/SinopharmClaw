@@ -161,23 +161,23 @@ class ProjectRepository:
         resolved_user_id = resolve_user_id(user_id, method_name="ProjectRepository.delete")
         async with self._sf() as session:
             async with session.begin():
-                # Lock the project row before touching it (FOR UPDATE on
-                # Postgres; the clause renders nothing on SQLite). Membership
-                # assignment (ThreadMetaRepository.set_project/create) takes
-                # the same row lock before writing ``project_id``, so an
-                # assigner either commits first and has its membership cleared
-                # below, or blocks until this transaction commits and then
-                # re-reads the row as gone — no dangling ``threads_meta.project_id``
-                # (RFC v2 §14.14). Missing/foreign rows keep the False result.
+                # 在触摸前锁定工程行( R)FOR UPDATE 后置设
+                # 备。该句没有打开 SQLite成员分配(
+                # ThreadMetaRepository.set_project/create)
+                # 在写入前取同行锁 ``project_id``
+                # 因此，一个分配者要么先承诺，要么其成员资格被清除
+                # 下方，或块到此为止事务执行，然后重新读行已去——没有被拖动
+                # ``threads_meta.project_id`` (RFC
+                # v2 第14.14节。 失踪/外国行保留 False 结果。
                 lock_stmt = select(ProjectRow).where(ProjectRow.id == project_id)
                 if resolved_user_id is not None:
                     lock_stmt = lock_stmt.where(ProjectRow.user_id == resolved_user_id)
                 locked = (await session.execute(lock_stmt.with_for_update())).scalar_one_or_none()
                 if locked is None:
                     return False
-                # §8.1 statement 2: every active shelf row moves to trash in
-                # the same transaction and lock — never an active row pointing
-                # at a deleted project. No filesystem work.
+                # §8.1 语句 2: 每个活动架行移动到
+                # 相同的事务和锁定中的倒数。 绝不是活动
+                # 行指向被删除的工程。 没有文件系统工作。
                 await ProjectDocumentRepository.trash_all_for_project(session, project_id, project_name=locked.name, user_id=resolved_user_id)
                 if resolved_user_id is not None:
                     await session.execute(update(ThreadMetaRow).where(ThreadMetaRow.project_id == project_id, ThreadMetaRow.user_id == resolved_user_id).values(project_id=None, updated_at=ThreadMetaRow.__table__.c.updated_at))
@@ -215,9 +215,9 @@ class ProjectDocumentRepository:
     @staticmethod
     async def _begin_immediate_if_sqlite(session: AsyncSession) -> None:
         if session.get_bind().dialect.name == "sqlite":
-            # Read-then-write transaction: take the write lock up front
-            # (ThreadMetaRepository precedent) so a concurrent writer cannot
-            # interleave between the project lock and the mutation.
+            # 读取-then-write 事务:取出笔记锁前
+            # ThreadMetaRepository 先例)
+            # ,所以同时行写者不能在项目锁和突变之间互出。
             await session.execute(text("BEGIN IMMEDIATE"))
 
     @staticmethod
@@ -273,8 +273,8 @@ class ProjectDocumentRepository:
                 await session.commit()
                 return self._row_to_dict(existing)
             if place_file is not None:
-                # Drained: cancellation waits for the placement worker instead of
-                # releasing the project lock over in-flight filesystem work.
+                # 排水:取消等待安置工人，而不是在
+                # 飞行中文件系统工作上释放项目锁。
                 await await_drained(place_file())
             now = datetime.now(UTC)
             row = ProjectDocumentRow(
@@ -405,8 +405,8 @@ class ProjectDocumentRepository:
         resolved_user_id = resolve_user_id(user_id, method_name="ProjectDocumentRepository.trash")
         async with self._sf() as session:
             await self._begin_immediate_if_sqlite(session)
-            # Route to the owning project: the authoritative validation is the
-            # locked re-read below, so this unlocked probe leaks nothing.
+            # 通往自有项目的路线:权威验证是下面被锁入的再
+            # 读，因此这个被解锁的探测器没有泄露出任何东西。
             probe = await session.get(ProjectDocumentRow, document_id)
             if probe is None or (project_id is not None and probe.project_id != project_id) or (resolved_user_id is not None and probe.user_id != resolved_user_id):
                 await session.rollback()
@@ -493,7 +493,7 @@ class ProjectDocumentRepository:
                 await session.rollback()
                 return None
             row = self._row_to_dict(locked)
-            # Drained: the lock is never released over an in-flight staging copy.
+            # 排水: 锁从不通过飞行中转副本释放。
             staged = await await_drained(stage(row))
             await session.commit()
             return row, staged
@@ -536,8 +536,8 @@ class ProjectDocumentRepository:
                 await session.rollback()
                 return None
             row = self._row_to_dict(locked)
-            # Drained: a cancelled publish finishes its worker before the
-            # document lock unwinds (§6.3).
+            # 排水:取消的发布在文档锁定
+            # 出风前完成工人(§6.3).
             result = await await_drained(publish(row))
             await session.commit()
             return row, result
@@ -625,9 +625,9 @@ class ProjectDocumentRepository:
             if locked_project is None:
                 await session.rollback()
                 return "no_target", None
-            # Identify the source and any merge candidates before locking.
-            # This unlocked probe only chooses WHICH rows to lock; every
-            # validation below re-reads the locked rows.
+            # 锁定前确定源和合并候选人。
+            # 这个被解锁的探针只选择了 WHICH 行来
+            # 锁定。下面的每一个验证都重新读取被锁定的行。
             probe = (await session.execute(select(ProjectDocumentRow.id, ProjectDocumentRow.sha256, ProjectDocumentRow.trashed_at).where(ProjectDocumentRow.id == document_id))).first()
             if probe is None:
                 await session.rollback()
@@ -646,12 +646,12 @@ class ProjectDocumentRepository:
             locked_rows = (await session.execute(select(ProjectDocumentRow).where(ProjectDocumentRow.id.in_(lock_ids)).order_by(ProjectDocumentRow.id.asc()).with_for_update())).scalars().all()
             by_id = {row.id: row for row in locked_rows}
             source = by_id.get(document_id)
-            # Revalidate under the lock: ownership + still trashed.
+            # 锁下重活:所有权+还被废。
             if source is None or source.trashed_at is None or (resolved_user_id is not None and source.user_id != resolved_user_id):
                 await session.rollback()
                 return "not_found", None
             if check_content is not None and not await await_drained(check_content(self._row_to_dict(source))):
-                # Missing/size-mismatched bytes: leave the row trashed (§8.3).
+                # 缺少/大小匹配字节:将行丢弃(第8.3节)。
                 await session.rollback()
                 return "content_missing", None
             surviving = next(
@@ -662,17 +662,17 @@ class ProjectDocumentRepository:
                 if check_content is not None and not await await_drained(check_content(self._row_to_dict(surviving))):
                     await session.rollback()
                     return "content_missing", None
-                # Merge: the target already serves these bytes; delete the
-                # trash row (guarded) and report the surviving row. No file
-                # mutation inside the transaction — the discarded namespace
-                # cleanup follows commit (§8.2).
+                # 合并: 目标已经为这些字节服务。 删
+                # 除垃圾行( 守护) 并报告幸存行。
+                # 在事务内没有文件突变—— 丢弃的命名空
+                # 间清理后会执行( 第8. 2 节)。
                 result = await session.execute(sa_delete(ProjectDocumentRow).where(ProjectDocumentRow.id == document_id, ProjectDocumentRow.trashed_at.is_not(None)))
                 await session.commit()
                 if result.rowcount == 0:
                     return "not_found", None
                 return "merged", self._row_to_dict(surviving)
-            # Re-point: no file moves (§10.6). The document row lock held
-            # since the revalidation above serializes this against purge.
+            # 重点: 不移动文件( 第10. 6节), 上
+            # 方重排时所持的文档行锁定会将此内容反向清洗。
             source.project_id = target_project_id
             source.trashed_at = None
             source.trash_origin = None
@@ -735,8 +735,8 @@ class ProjectDocumentRepository:
                 await session.rollback()
                 return False
             if expected_trashed_at is not None and coerce_iso(locked.trashed_at) != coerce_iso(expected_trashed_at):
-                # Restored and re-trashed since candidate selection: the
-                # former expiry no longer applies (§6.1).
+                # 自候选人甄选以来，恢复和重新征
+                # 聘:前者已失效(第6.1节)。
                 await session.rollback()
                 return False
             if retention_cutoff is not None:
@@ -748,12 +748,12 @@ class ProjectDocumentRepository:
                     return False
             if remove_files is not None:
                 try:
-                    # Drained: cancellation waits for the unlink worker, so the
-                    # row lock is released only after the filesystem work finished.
+                    # 排水:取消等待出行工人，因此行锁
+                    # 只有在文件系统工作完成后才被放出。
                     await await_drained(remove_files(self._row_to_dict(locked)))
                 except Exception:
-                    # Filesystem work is not rollbackable, but the row is:
-                    # keep the trashed row so the purge stays retryable (§8.3).
+                    # 文件系统的工作不能回滚，但行是:
+                    # 保留被倒置的行，以便清洗可以继续重试(第8.3节)。
                     await session.rollback()
                     raise
             result = await session.execute(sa_delete(ProjectDocumentRow).where(ProjectDocumentRow.id == document_id, ProjectDocumentRow.trashed_at.is_not(None)))

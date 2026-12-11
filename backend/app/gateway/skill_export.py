@@ -15,7 +15,7 @@ from starlette.responses import StreamingResponse
 from deerflow.skills.export import SkillExportArchive, SkillExportError
 from deerflow.utils.file_io import run_file_io
 
-# Slots are shared across all users in this Gateway process.
+# 在这个网关过程中，所有用户都共享槽。
 _slots = threading.BoundedSemaphore(2)
 TRANSFER_IDLE_TIMEOUT_SECONDS = 120.0
 
@@ -78,8 +78,8 @@ class ExportLease:
 
 
 async def _drain(task: asyncio.Task) -> None:
-    # Cancelling an asyncio future never stops its file-I/O worker. Repeated
-    # cancellations must not release the slot or close a file still in use.
+    # 取消 Asyncio 未来永远不会停止其文件- I/
+    # O 工作。 重复取消时不能释放槽或关闭仍在使用的文件。
     while not task.done():
         try:
             await asyncio.shield(task)
@@ -165,14 +165,14 @@ class SkillExportResponse(StreamingResponse):
 
                     async def send_with_progress(message):
                         await send(message)
-                        # Reset only after transport acceptance, not merely after
-                        # reading another chunk. Healthy slow clients can finish.
+                        # 仅在接受运输后重置， 而不仅仅是读取
+                        # 另一个块后。 健康的慢客户端可以完成。
                         idle_timeout.reschedule(asyncio.get_running_loop().time() + TRANSFER_IDLE_TIMEOUT_SECONDS)
 
                     await super().__call__(scope, receive, send_with_progress)
             except TimeoutError:
-                # Headers may already be sent. Abort the incomplete transfer;
-                # never report success or append JSON to a partial ZIP.
+                # 可能已经发送信头。 中止不完整的传输 ;
+                # 永远不要报告成功或附加 JSON 到部分 ZIP.
                 raise ClientDisconnect from None
         finally:
             try:

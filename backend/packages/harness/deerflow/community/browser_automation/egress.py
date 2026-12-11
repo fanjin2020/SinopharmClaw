@@ -24,9 +24,9 @@ from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
-# Resolves a destination host (DNS name or IP literal) to the addresses the
-# browser may connect to. Raises ``ValueError`` when the host must be refused;
-# any other exception is logged as a resolver fault and the connection fails.
+# 决定浏览器可能连接的地址的目的地主机 DNS 名称或 IP
+# 字节。当必须拒绝主机时，将升起 ``ValueError``;
+# 任何其他例外都记录为解析器故障，连接失败。
 EgressResolver = Callable[[str], list[str]]
 
 _SOCKS_VERSION = 5
@@ -75,18 +75,18 @@ class BrowserEgressProxy:
         if server is None:
             return
         server.close()
-        # Server.wait_closed() waits for every open connection, so close the
-        # tunnels the browser left behind instead of waiting on them.
+        # Server.wait_closed ()等待每条
+        # 开通的连接，因此关闭浏览器所留下的地道，而不是等待。
         for writer in list(self._client_writers):
             writer.close()
-        # A handler still resolving, or accepted just before close, can outlive
-        # the sweep; it must not hold up session close or eviction.
+        # 仍在解决或接近前被接受的操作人员能够
+        # 活过扫荡。它不能挡住会议结束或驱逐。
         with contextlib.suppress(Exception):
             await asyncio.wait_for(server.wait_closed(), timeout=_CLOSE_TIMEOUT_S)
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         if self._server is None:
-            # Accepted just before close(); never open a tunnel after it.
+            # 关闭前接受( T) ; 之后再不打开隧道。
             writer.close()
             return
         self._client_writers.add(writer)
@@ -107,8 +107,8 @@ class BrowserEgressProxy:
                 await _reply(writer, _REPLY_HOST_UNREACHABLE)
                 return
             except Exception:
-                # A resolver fault is not a policy refusal; keep the two
-                # distinguishable in the log and in the browser's error.
+                # 解析器的过错不是政策拒绝。在日
+                # 志和浏览器错误中保留两个可区分。
                 logger.exception("browser egress resolver failed for %s:%d", host, port)
                 await _reply(writer, _REPLY_GENERAL_FAILURE)
                 return
@@ -171,7 +171,7 @@ async def _read_connect_request(reader: asyncio.StreamReader, writer: asyncio.St
 
 
 async def _reply(writer: asyncio.StreamWriter, reply: int) -> None:
-    # The bound address is unused by Chromium, so always report 0.0.0.0:0.
+    # 绑定地址被Chrimium所使用，所以总是报告0.0:0.
     writer.write(bytes([_SOCKS_VERSION, reply, 0x00, _ADDRESS_IPV4, 0, 0, 0, 0, 0, 0]))
     await writer.drain()
 
@@ -184,8 +184,8 @@ async def _open_first(addresses: list[str], port: int) -> tuple[asyncio.StreamRe
         remaining = deadline - loop.time()
         if remaining <= 0:
             break
-        # Leave every later address an equal share of the remaining budget so a
-        # black-holed first answer cannot strand reachable candidates.
+        # 以后的每个地址在剩余预算中都留下同等的份额，因此，
+        # 一个黑洞的第一个答案不能牵扯到可以接触到的候选人。
         try:
             return await asyncio.wait_for(asyncio.open_connection(address, port), timeout=remaining / (len(addresses) - index))
         except (OSError, TimeoutError):

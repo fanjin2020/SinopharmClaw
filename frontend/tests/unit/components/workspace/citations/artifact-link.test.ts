@@ -4,9 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { ArtifactLink } from "@/components/workspace/citations/artifact-link";
 
-// Render-level coverage for the .md artifact preview link renderer: a
-// prompt-injected javascript:/data: href must never reach a real anchor in
-// the main document (mirrors the MarkdownLink guard).
+// .md 产物预览链接渲染器的渲染层覆盖:被迅速注入的
+// javascript: /data:href在主文档中永远不
+// 能到达真正的锚(模仿 MarkdownLink 后卫).
 describe("ArtifactLink rendering", () => {
   it("renders an unsafe href as a disabled span, never an anchor", () => {
     const html = renderToStaticMarkup(

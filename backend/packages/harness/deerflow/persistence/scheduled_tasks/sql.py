@@ -63,8 +63,8 @@ def _lease_is_alive(lease_expires_at: datetime | None, *, now: datetime, grace_s
     return lease_expires_at >= now - timedelta(seconds=grace_seconds)
 
 
-# Task columns that ``_row_to_dict`` serializes as ISO strings and that every
-# write path must coerce back (``_coerce_datetime``) before binding.
+# 任务列， ``_row_to_dict`` 序列化为 ISO 字符串，并且
+# 每个写道必须被强制回 ``_coerce_datetime`` 后方绑定。
 _TIMESTAMP_KEYS = frozenset({"created_at", "updated_at", "next_run_at", "last_run_at", "lease_expires_at", "end_at"})
 
 
@@ -112,8 +112,8 @@ class ScheduledTaskRepository:
 
     @staticmethod
     async def _lock_task(session: AsyncSession, task_id: str) -> ScheduledTaskRow | None:
-        # Match scheduled-run admission on SQLite, where FOR UPDATE is ignored:
-        # acquire the database writer before checking the child occurrence.
+        # 匹配预定的入学程序 SQLite,在其中 FOR UPDATE 被忽略 :
+        # 在检查儿童发生之前先获取数据库写入器。
         if session.get_bind().dialect.name == "sqlite":
             await session.execute(update(ScheduledTaskRow).where(ScheduledTaskRow.id == task_id).values(updated_at=ScheduledTaskRow.updated_at))
         return await session.get(ScheduledTaskRow, task_id, with_for_update=True)
@@ -363,9 +363,9 @@ class ScheduledTaskRepository:
         async with self._sf() as session:
             quota_transition = False
             if updates.get("status") in LIVE_TASK_STATUSES:
-                # Read only the provenance first, without an ORM identity-map
-                # snapshot. Acquire the owner mutex before the parent lock so
-                # create and terminal reactivation share one admission order.
+                # 只读出处， 没有 ORM 身份图快照。
+                # 在母锁之前先获取所有者 mutex,
+                # 从而创建并终止激活共享一个录取命令。
                 origin = await session.scalar(select(ScheduledTaskRow.origin_thread_id).where(ScheduledTaskRow.id == task_id, ScheduledTaskRow.user_id == user_id))
                 if origin is not None:
                     await self._serialize_owner_quota(session, user_id)
@@ -376,9 +376,9 @@ class ScheduledTaskRepository:
             if row is None or row.user_id != user_id:
                 return None
             reactivating = reactivation_requested and row.status != "enabled"
-            # A goal, instruction or stop-rule change starts a new unmet count:
-            # every occurrence so far was judged against the old definition
-            # (edits require no active occurrence). Resume does not move it.
+            # 目标、指示或停止规则的更改开始一个新的未实现的计数:
+            # 重复的状态
+            # 不会移动它。
             moves_boundary = any(key in updates and updates[key] != getattr(row, key) for key in ("goal_objective", "prompt", "stop_condition"))
             effective_goal = updates.get("goal_objective", row.goal_objective)
             effective_context = updates.get("context_mode", row.context_mode)
@@ -403,17 +403,17 @@ class ScheduledTaskRepository:
                     raise ActiveScheduledTaskMutationConflict(active_status)
             for key, value in updates.items():
                 if hasattr(row, key):
-                    # Callers pass timestamps back in the serialized form
-                    # ``_row_to_dict`` returned (the PATCH route reuses an
-                    # interval task's ``next_run_at`` unchanged); bind datetimes.
+                    # 呼叫者以序列式 ``_row_to_dict`` 回
+                    # 传时间戳 PATCH 路由回传),再用一个间隔任务
+                    # ' ``next_run_at``,不变。绑定日期。
                     setattr(row, key, _coerce_datetime(value) if key in _TIMESTAMP_KEYS else value)
             if moves_boundary:
                 row.unmet_streak_after_seq = row.last_occurrence_seq
             if reactivating:
-                # Single choke point for every reactivation (REST resume, PATCH
-                # re-arm, chat update/resume). Renewal fields were applied
-                # above, so raising max_runs or moving end_at in the same
-                # request passes; history and run_count stay untouched.
+                # 每次重启 REST 恢复、 PATCH 重新武
+                # 装、聊天更新/恢复时，都使用更新字段，因此在同
+                # 一请求号中提高 max_runs 或移动
+                # end_at;历史和 run_count 保持不变。
                 now = datetime.now(UTC)
                 if await end_condition_reached(session, row, now=now):
                     used = await automatic_runs_used(session, row.id)
@@ -423,8 +423,8 @@ class ScheduledTaskRepository:
                     await session.rollback()
                     raise ScheduledTaskLimitsExhausted(limit=limit, used=used, max_runs=max_runs, end_at=coerce_iso(utc(end_at)) if end_at is not None else None)
                 if is_host_pause_marker(row.last_error):
-                    # As on resume: a later manual pause must not read as
-                    # "Paused by agent" or "Auto-paused".
+                    # 如回回:后期的人工暂停不得读作
+                    # "被智能体停止"或"自动停止".
                     row.last_error = None
             row.updated_at = datetime.now(UTC)
             await session.commit()
@@ -472,9 +472,9 @@ class ScheduledTaskRepository:
                                 ScheduledTaskRow.lease_expires_at < now,
                             ),
                         ),
-                        # A task stuck in "running" with an expired lease means the
-                        # claiming process died between claim and dispatch; it must
-                        # stay reclaimable or the task is dead forever.
+                        # 一项被困在"跑步"中且租赁期已过的任务，
+                        # 意味着索赔过程在索赔和发件之间死亡。
+                        # 它必须保持可收回或者任务永远被终结。
                         and_(
                             ScheduledTaskRow.status == "running",
                             ScheduledTaskRow.lease_expires_at.is_not(None),
@@ -589,8 +589,8 @@ class ScheduledTaskRepository:
                     await session.rollback()
                     return False
             elif last_run_id is not None:
-                # Preserve direct repository callers that identify the launch
-                # by its durable run id rather than its occurrence id.
+                # 保存直接寄存器呼叫器，以永久运行的
+                # id识别发射，而不是其发生地id.
                 occurrence = await session.scalar(select(ScheduledTaskRunRow).where(ScheduledTaskRunRow.task_id == task_id, ScheduledTaskRunRow.run_id == last_run_id).with_for_update())
             should_increment_run_count = increment_run_count and (last_run_id is None or row.last_run_id != last_run_id)
             if occurrence is not None:
@@ -601,13 +601,13 @@ class ScheduledTaskRepository:
                     await session.commit()
                     return True
             if protect_terminal and (row.status in TERMINAL_TASK_STATUSES or (occurrence is not None and occurrence.status in TERMINAL_RUN_STATUSES)):
-                # A fast-failing run can reach handle_run_completion (which
-                # finalizes a `once` task) before this launch-path write
-                # commits. Cron parents stay enabled even after completion,
-                # so also protect the terminal occurrence's status/error.
+                # 快速运行可以在启动路径写入之前
+                # handle_run_completion 完成 `once`
+                # 任务。 Cron 父母即使在完成后仍然
+                # 可以继续运行，因此也保护终端发生状态/反应。
                 pass
             else:
-                # A trial on a task the host paused keeps its pause reason.
+                # 一次关于任务的审判主持人暂停了， 保持暂停的理由。
                 keep_pause_marker = occurrence is not None and occurrence.trigger == "manual" and row.status == "paused" and status == "paused" and is_host_pause_marker(row.last_error)
                 row.status = status
                 if not keep_pause_marker:
@@ -621,12 +621,12 @@ class ScheduledTaskRepository:
             if occurrence is None:
                 row.lease_owner = None
                 row.lease_expires_at = None
-            # else: a launch write never owns the parent lease. Scheduled
-            # admission released the due-task claim with the queue insert and a
-            # manual trial never took one, so a lease here is a newer claim
-            # (e.g. the poller claiming a once task an early trial left due,
-            # before this late write); clearing it would make that claim's
-            # admission fail as stale and strand the task in "running".
+            # 其它: 发射书写从未拥有母租。 排队式输
+            # 入程序公布任务要求， 人工试验从未使用过，
+            # 因此这里的租赁是较新的要求 e.g。
+            # 传票人声称一项任务已经到期， 在此之前将提
+            # 前进行。 清除它将会使该要求成为要求的。
+            # 被录取失败了只能"运行"
             row.updated_at = datetime.now(UTC)
             await session.commit()
             return True
@@ -833,7 +833,7 @@ class ScheduledTaskRepository:
             if len(notes) >= 10:
                 raise ValueError("at most 10 standing notes per scheduled task")
             task.standing_notes = notes + [note]
-            # New notes change what later runs are told; restart the unmet count.
+            # 新笔记更改了后一行所被告知的内容。 重新启动未实现的计数。
             task.unmet_streak_after_seq = task.last_occurrence_seq
             task.updated_at = datetime.now(UTC)
             await session.commit()
@@ -855,13 +855,13 @@ class ScheduledTaskRepository:
                 return False
             active = await session.scalar(select(ScheduledTaskRunRow).where(ScheduledTaskRunRow.task_id == task_id, ScheduledTaskRunRow.status.in_(ACTIVE_RUN_STATUSES)).with_for_update())
             if active is not None and active.status in {"launching", "running"}:
-                # Completion owns the lifecycle while work is already executing.
+                # 完成时拥有生命周期，而工作已经执行。
                 return True
             if active is not None and active.trigger == "scheduled":
-                # Skipping the waiting row finishes the task and emits there;
-                # the helper below then only clears the lease.
+                # 跳过等待行完成任务并在那里出动;
+                # 下方的帮手，只负责清租
                 await finalize_occurrence(session, task, active, status="skipped", error=RUN_ERROR_END_REACHED, finished_at=now, run_id=None, observer=self._finalization_observer)
-            # No queued row (or a queued manual trial): an idle finish.
+            # 无队列行(或队列的手动试验):闲置完成。
             await finish_task_at_end_condition(session, task, occurrence=None, now=now, observer=self._finalization_observer)
             await session.commit()
             return True
@@ -948,10 +948,10 @@ class ScheduledTaskRepository:
             task_row.updated_at = now
             return True
         if run_row is not None and run_row.status in ACTIVE_RUN_STATUSES:
-            # Active occurrence — leave the parent unchanged.  A concurrent
-            # completion or a later recovery pass will finalize it.
+            # 现行情况——父母不变，同时完成
+            # 或随后领取恢复证，才能最终确定。
             return False
-        # No run row, or an unrecognised legacy status — generic cancel.
+        # 无跑行，或未识别出后遗症——通例取消。
         task_row.status = "cancelled"
         task_row.last_error = error
         task_row.updated_at = now
@@ -989,23 +989,23 @@ class ScheduledTaskRepository:
             now = datetime.now(UTC)
             reconciled = 0
             for task_id in task_ids:
-                # Row lock (no SQLite writer emulation, so the race regressions
-                # can still commit concurrently): on Postgres this serialises
-                # against admission, which locks the parent before inserting a
-                # queued occurrence, so no live row can appear between the
-                # probe below and this commit.
+                # 行锁(不是 SQLite 编剧模拟，所
+                # 以种族回归仍然可以同时执行): 在
+                # Postgres上，此序列与录入相对应，
+                # 在插入队列发生前锁定了母体，因此在下
+                # 面的探测器和这个承诺之间不能出现活行。
                 task_row = await session.get(ScheduledTaskRow, task_id, with_for_update=True)
                 if task_row is None or task_row.status != "running" or task_row.lease_expires_at is not None:
                     continue
                 run_row = await self._fetch_latest_run(session, task_id)
                 if await self._has_active_occurrence(session, task_id):
-                    # The live row is the newest admission whatever its clock or
-                    # sequence; its own completion, or a later pass once it is
-                    # terminal, owns the parent.
+                    # 活行是最新的招生，无论时间或顺序如
+                    # 何。它自己完成，或者在它成为终点
+                    # 站后，一个后期的通行证，拥有父母。
                     continue
                 if run_row is not None and not can_project(task_row, run_row):
-                    # Same eligibility rule as every other parent write: a row
-                    # that cannot project leaves the parent untouched.
+                    # 与其它每个父作者相同的资格规则:
+                    # 不能投影的一行让父作者不受影响。
                     continue
                 if self._finalise_once_task_from_run(task_row, run_row, error=error, now=now):
                     reconciled += 1
@@ -1070,10 +1070,10 @@ class ScheduledTaskRepository:
                 if candidate is not None and candidate.status in {"pending", "running"}:
                     if _lease_is_alive(candidate.lease_expires_at, now=now, grace_seconds=lease_grace_seconds):
                         continue
-                    # Run takeover commits the durable RunRow in its own short
-                    # transaction.  Its occurrence projection may remain active
-                    # until reconcile_active_runs runs, so this pass can defer the
-                    # parent and let the next poll finish task bookkeeping.
+                    # 运行接管将持续 RunRow 进行自身短数事务的
+                    # 预测。它的发生预测可能一直持续到
+                    # reconcile_active_runs 运行，因此，这一
+                    # 传票可以推迟家长，让下一次民意测验完成任务记账。
                     claimed = await self._run_repository.claim_for_takeover(
                         candidate.run_id,
                         grace_seconds=lease_grace_seconds,
@@ -1094,17 +1094,17 @@ class ScheduledTaskRepository:
                         refreshed = await self._run_repository.get(candidate.run_id, user_id=None)
                         if refreshed is not None and refreshed.get("status") in {"pending", "running"}:
                             continue
-                # Finalise from the latest scheduled_task_run (unconditional lookup).
-                # Filtering by terminal status only could exclude a newer skipped
-                # or active row, causing us to finalise based on an older run.
+                # 最终从最新 scheduled_task_run (无条件取景).
+                # 按终端状态过滤只能排除更新跳出或活行，
+                # 导致我们基于更旧的运行进行最终的筛选。
                 run_row = await self._fetch_latest_run(session, task.id)
                 if await self._has_active_occurrence(session, task.id):
-                    # Any live occurrence, sequenced or not, is the newest
-                    # admission; reconcile_active_runs terminalises it once its
-                    # durable run is gone and the next pass finalises the parent.
+                    # 任何现场发生，无论是否顺序发生，都是最新入场
+                    # reconcile_active_runs,一旦其
+                    # 耐久跑道消失，下一通通过就结束了，父母就将结束。
                     continue
                 if run_row is not None and not can_project(task, run_row):
-                    # Same eligibility rule as every other parent write.
+                    # 与其它父母写作时相同的资格规则。
                     continue
                 if self._finalise_once_task_from_run(task, run_row, error=error, now=now):
                     cancelled += 1

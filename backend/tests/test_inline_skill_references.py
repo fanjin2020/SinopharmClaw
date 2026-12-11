@@ -86,7 +86,7 @@ def test_inline_batch_activates_once_with_owner_scoped_secrets_and_usage(catalog
     assert [entry["name"] for entry in usages] == names
     assert journal.record_skill_usage.call_count == count
     assert context[_SLASH_SKILL_ACTIVATION_RUN_KEY]
-    # The tool loop's next call sees the answered slash message in state.
+    # 工具环的下个呼叫在状态下看到被解答的斜线消息。
     follow_up = original.override(messages=[*original.messages, response])
     invoke(follow_up)
     assert seen[1].messages == follow_up.messages
@@ -215,8 +215,8 @@ def test_each_inline_activation_excludes_its_stale_entry_secret_snapshot(catalog
 
     async def authorize(value):
         calls.append(value.target)
-        # The prepass already captured OLD_KEY; activation and binding must use
-        # the new declaration, including for the second explicit selection.
+        # 已经捕获的预通 OLD_KEY;活化和装
+        # 订必须使用新的声明，包括第二次明确选择。
         skills[1] = old
         return AuthzDecision(allow=True)
 

@@ -12,7 +12,7 @@ rs.mock("@/env", () => ({
 rs.mock("@/core/i18n/server", () => ({
   detectLocaleServer: async () => "en",
 }));
-// Keep the actual layout and AuthProvider; unrelated UI wrappers are inert.
+// 保持实际布局并 AuthProvider;无关 UI 包装是惰性。
 rs.mock("@/core/i18n/context", () => ({
   I18nProvider: ({ children }: { children: ReactNode }) => children,
 }));

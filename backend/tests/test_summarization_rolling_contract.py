@@ -167,8 +167,8 @@ async def test_async_observer_counts_actual_attempts_and_telemetry_counts_whole_
     assert journal.record_middleware.call_args.kwargs["changes"]["call_count"] == 1
     assert journal.record_middleware.call_args.kwargs["changes"]["summarized_message_count"] == 2
 
-    # The failed primary's fallback no-op was not cached. Prefix and suffix
-    # cache hits must still allow that primary candidate to recover next time.
+    # 失败的初选回退无操作没有被缓存。 前缀
+    # 和后缀缓存点击必须允许该初选者下次恢复。
     second = await _compact(middleware, state, True, runtime)
     assert second is not None
     assert len(observations) == attempts + 1

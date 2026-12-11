@@ -47,7 +47,7 @@ def test_secret_creation_survives_a_failing_temporary_removal(tmp_path: Path, mo
 
 def test_secret_creation_keeps_the_replace_error_when_cleanup_also_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / ".secret"
-    path.write_text("", encoding="utf-8")  # an abandoned empty file takes the claim path
+    path.write_text("", encoding="utf-8")  # 废弃的空文件选择索赔路径
 
     def no_hard_links(*_args, **_kwargs):
         raise OSError(95, "Operation not supported")

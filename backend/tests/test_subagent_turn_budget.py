@@ -218,17 +218,17 @@ class TestFormulaMatchesCompiledGraph:
     @pytest.mark.parametrize(
         ("hook", "destination", "count_model_calls", "jump_cost"),
         [
-            # Re-enters the model without traversing ``tools``: another
-            # before_model + model + after_model pass, here model + after_model.
+            # 重新入住型号时不经过转弯 ``tools``:又一个 before_model
+            # +型号+ after_model 通过，这里是型号+ after_model.
             pytest.param("after_model", "model", False, 2, id="after_model-to-model"),
-            # Re-enters the loop after it finished: a model pass, then the
-            # after_agent node again on the way out.
+            # 完成后再入回转:一个模型通关，再出道
+            # 后再入 after_agent 节点。
             pytest.param("after_agent", "model", False, 2, id="after_agent-to-model"),
-            # ``end`` routes back to the head of the after_agent chain, so even
-            # the exit is not free — why detection ignores destinations.
+            # ``end`` 回向 after_agent 链条头的
+            # 路线，所以连出站都不是免费的——为什么检测忽略了目的地。
             pytest.param("after_agent", "end", False, 1, id="after_agent-to-end"),
-            # Once per invocation, but the staged tool call runs a ``tools``
-            # step outside any model turn.
+            # 每次引用一次，但舞台上工具调用在任何模型转
+            # 弯之外运行一个 ``tools`` 步骤。
             pytest.param("before_agent", "tools", True, 1, id="before_agent-to-tools"),
         ],
     )
@@ -267,7 +267,7 @@ class TestFormulaMatchesCompiledGraph:
         )
 
         tool_turns = 3
-        budget_turns = tool_turns + 1  # the tool turns plus the turn that answers
+        budget_turns = tool_turns + 1  # 工具转动加答题的转动
 
         def run(limit):
             model = _ScriptedModel(turns=budget_turns) if count_model_calls else _ToolProgressModel(turns=tool_turns)

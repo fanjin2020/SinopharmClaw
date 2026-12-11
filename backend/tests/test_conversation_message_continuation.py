@@ -64,8 +64,8 @@ def test_cut_message_is_read_to_the_end_through_continuations(tool_output, unit)
 
 
 def test_budget_too_small_for_any_text_stops_instead_of_looping():
-    # Below the envelope size no text fits; a continuation at the same offset
-    # would make the agent repeat an identical, progress-free call forever.
+    # 在信封尺寸以下，文字没有合适之处。在同一相
+    # 抵后，智能体将永远重复同样的、无进展的呼叫。
     async def exercise():
         prepare, events, threads, _, _ = _setup(tool_output={"tool_overrides": {"read_conversation": 500}})
         await threads.create("source", user_id="alice")
@@ -199,7 +199,7 @@ def test_offsets_follow_the_current_text_of_a_live_source():
             return json.loads(await reader(thread_id="source", message_seq=row["seq"], offset=offset))
 
         at_end, beyond = await read(6000), await read(6001)
-        events._events["source"][row["seq"] - 1]["content"]["content"] = "b" * 5000  # model a store-side edit; receipts are detached
+        events._events["source"][row["seq"] - 1]["content"]["content"] = "b" * 5000  # 模式化存储端编辑。 收据已解开
         return at_end, beyond, await read(4000), await read(5500)
 
     at_end, beyond, edited, shrunk = asyncio.run(exercise())

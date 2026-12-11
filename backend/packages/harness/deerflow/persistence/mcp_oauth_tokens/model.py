@@ -37,10 +37,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from deerflow.persistence.base import Base
 
-#: ``'deployment'`` or ``'personal'``; plain text so a new scope needs no migration.
+#: ``'deployment'`` 或 ``'personal'``; 纯文本，所以新范围不需要迁移。
 MCP_OAUTH_TOKEN_SCOPE_LENGTH = 16
 MCP_OAUTH_TOKEN_OWNER_LENGTH = 64
-#: Deployment server names are operator-chosen; personal runtime names are 41 characters.
+#:部署服务器名是操作员选择。个人运行时名是41个字符。
 MCP_OAUTH_TOKEN_SERVER_KEY_LENGTH = 255
 MCP_OAUTH_TOKEN_FINGERPRINT_LENGTH = 64
 MCP_OAUTH_TOKEN_LEASE_OWNER_LENGTH = 36

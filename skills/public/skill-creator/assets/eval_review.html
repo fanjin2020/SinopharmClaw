@@ -68,7 +68,7 @@
       const tbody = document.getElementById('eval-body');
       tbody.innerHTML = '';
 
-      // Sort: should-trigger first, then should-not-trigger
+      // 排序: 应先触发， 然后不应触发
       const sorted = evalItems
         .map((item, origIdx) => ({ ...item, origIdx }))
         .sort((a, b) => (b.should_trigger ? 1 : 0) - (a.should_trigger ? 1 : 0));

@@ -21,7 +21,7 @@ class ActionContext:
     principal: ExtensionPrincipal
     settings: Mapping[str, SettingValue]
     agent_runs: AgentRuns | None = field(default=None, kw_only=True)
-    # Host-stamped browser session; model tools and other callers default closed.
+    # 主机被打出浏览器会话。模型工具和其他呼叫者默认关闭。
     interaction: Literal["session", "other"] = field(default="other", kw_only=True)
 
 

@@ -46,10 +46,10 @@ interface AgentCardProps {
 }
 
 /**
- * Reveals the full text in a tooltip ONLY when its trigger is actually clipped.
- * Clipping is measured on pointer enter against the trigger's own box, covering
- * both single-line `truncate` (width) and multi-line `line-clamp` (height), so
- * untruncated content never pops a redundant tooltip.
+ * 在实际剪接时，以工具提示 ONLY 揭示全文。
+ * 克扣被用指针在扳机自取的相框上输入来测量，既覆盖单行
+ * `truncate` (宽)又覆盖多行 `line-clamp`
+ * (高),因此未被压缩的内容从不出出出多余的工具提示。
  */
 function TruncatedTooltip({
   text,
@@ -83,9 +83,9 @@ function TruncatedTooltip({
 }
 
 /**
- * Long, user-controlled labels (agent model, skills, tool groups) that must
- * never break the card layout: width is capped to the parent and the text is
- * truncated with an ellipsis, with the full value revealed on hover.
+ * 长，由用户控制的标签智能体模型，技能，工具
+ * 组，绝不能打碎卡片布局:宽度被封入到父版上
+ * 并用椭圆来截取文本，在悬浮上显示出全部值。
  */
 function TruncatedBadge({
   label,
@@ -252,8 +252,8 @@ export function AgentCard({ agent }: AgentCardProps) {
         </CardFooter>
       </Card>
 
-      {/* Agent settings — mounted only while open so its form state always
-          re-seeds from the latest agent props (avoids stale values on reopen). */}
+      {/* 智能体设置——只在打开时挂载，所以其形态状态总是从最
+          新的智能体道具(避免重开时的 stale 值)再播。 */}
       {settingsOpen && (
         <AgentSettingsDialog
           agent={agent}
@@ -262,7 +262,7 @@ export function AgentCard({ agent }: AgentCardProps) {
         />
       )}
 
-      {/* Delete Confirm */}
+      {/* 删除确认 */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>
           <DialogHeader>

@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import re
 
-# Lowercase-only on purpose. The schema is created *quoted*
-# (``CREATE SCHEMA IF NOT EXISTS "<schema>"``, case-preserved) but pinned via an
-# *unquoted* ``search_path`` token, which PostgreSQL folds to lowercase. Allowing
-# uppercase here would let the two diverge so tables silently land in ``public``.
-# No anchors: validation uses ``re.fullmatch`` so the whole value must match.
-# A ``$``-anchored ``re.match`` would accept a trailing newline (``"deerflow\n"``):
-# Python's ``$`` matches just before a single trailing ``\n``, which then
-# creates a *quoted* schema literally named ``deerflow\n`` while the *unquoted*
-# ``search_path`` folds to ``deerflow`` and misses it, silently landing tables
-# in ``public``.
+# 仅按目的小写。 计划创建 * 引用 * (
+# ``CREATE SCHEMA IF NOT EXISTS "<schema>"``,但通过未引用的*被
+# 钉住 ``search_path`` 符号，该 PostgreSQL 折叠
+# 到小写。 允许大写在此让两个相差的桌子静静地降落在 ``public``.
+# 无锚:验证使用 ``re.fullmatch``,所以整个值必须相匹配。
+# A ``$``-anchored ``re.match`` 将接受一条后继的新线(``"deerflow\n"``):
+# Python 's ``$`` 相匹配就在一行后行前 ``\n``,这
+# 之后创造了一个*引用*的计数符，字面上命名为 ``deerflow\n``
+# 而"被引用*" ``search_path`` 折叠为
+# ``deerflow`` 并错过了它，默默地在 ``public`` 中着陆。
 POSTGRES_SCHEMA_PATTERN = r"[a-z_][a-z0-9_]{0,62}"
 _POSTGRES_SCHEMA_RE = re.compile(POSTGRES_SCHEMA_PATTERN)
 

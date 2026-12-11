@@ -12,7 +12,7 @@ export class PluginIconError extends Error {
   }
 }
 
-/** Only bounded, inlined PNGs are displayed. Never fetch a config-supplied URL. */
+/** 仅显示有边框、 有内线的 PNG。 绝不获取配置 URL。 */
 export function safePluginIcon(value: unknown): string | undefined {
   return typeof value === "string" &&
     value.length <= MAX_PLUGIN_ICON_DATA_LENGTH &&
@@ -32,7 +32,7 @@ export function readPluginIcon(config: MCPServerConfig): string | undefined {
   return safePluginIcon(presentationOf(config).icon);
 }
 
-/** Preserve all connection fields and unrelated presentation keys on save/reset. */
+/** 保存/重置时保留所有连接字段和不相关的演示文稿密钥。 */
 export function withPluginIcon(
   config: MCPServerConfig,
   icon: string | null | undefined,
@@ -51,7 +51,7 @@ export function withPluginIcon(
   return result;
 }
 
-/** Decode a local raster image and persist a small, square PNG without metadata. */
+/** 解码出一幅局部光栅图像，并持续着一个小的平方 PNG 而无元数据。 */
 export async function preparePluginIcon(file: File): Promise<string> {
   if (!ALLOWED_TYPES.has(file.type)) throw new PluginIconError("type");
   if (file.size > MAX_PLUGIN_ICON_FILE_BYTES) throw new PluginIconError("size");

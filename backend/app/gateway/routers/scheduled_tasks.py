@@ -45,7 +45,7 @@ router = APIRouter(prefix="/api", tags=["scheduled-tasks"])
 
 _DEFAULT_ASSISTANT_ID = "lead_agent"
 
-# Kept under its historical name; the coded wrapper is active_occurrence_error.
+# 以历史名号为平地。编码包装为 active_occurrence_error.
 _active_occurrence_conflict_detail = active_occurrence_message
 
 
@@ -82,7 +82,7 @@ async def resolve_scheduled_task_assistant_id(raw: str | None, *, user_id: str) 
     except FileNotFoundError as exc:
         raise scheduler_error(422, "unknown_assistant", f"Unknown assistant_id {raw!r}") from exc
     except ValueError as exc:
-        # The store's parse error names the config file's host path.
+        # 商店的解析错误命名了配置文件的主机路径。
         logger.warning("Failed to load agent config for assistant_id %r: %s", raw, exc)
         raise scheduler_error(422, "invalid_assistant", f"Agent config for assistant_id {raw!r} could not be loaded") from exc
     if config is None:
@@ -118,8 +118,8 @@ async def _validate_notification_group(request: Request, connection_id: str | No
     if not connection_id.strip() or len(connection_id) > 64:
         raise scheduler_error(422, "invalid_notification_group", "Select a connected notification group belonging to this user")
 
-    # Reuse the connection UI's current config and owner-scoped repository.
-    # Keep this REST-only: the conversation scheduling tools have no group field.
+    # 重用连接 UI 目前的配置和所有者范围寄存器。
+    # 保留此 REST - 只保留: 对话调度工具没有组字段。
     from app.gateway.routers import channel_connections
 
     try:
@@ -148,8 +148,8 @@ async def _validate_notification_group(request: Request, connection_id: str | No
 
 
 class ScheduledTaskCreateRequest(BaseModel):
-    # Types only: value rules (max_runs >= 1, lengths, end-time rules) raise
-    # coded errors from the shared validation, never a FastAPI list detail.
+    # 只类型:值规则 max_runs QQ 1,长度，末端规则)
+    # 从共享验证中提出编码错误，从不出现 FastAPI 列表细节。
     thread_id: ThreadId | None = None
     context_mode: str = "fresh_thread_per_run"
     assistant_id: str | None = Field(default=None, min_length=1)
@@ -159,11 +159,11 @@ class ScheduledTaskCreateRequest(BaseModel):
     schedule_spec: dict[str, Any]
     timezone: str
     goal_objective: str | None = None
-    # ``bool`` stays a bool here (not 1) so validation can reject it.
+    # ``bool`` 在这里留了个""(不是"一"),所以验证可以拒绝。
     max_runs: int | bool | None = None
-    # Naive = wall-clock time in the task's timezone.
+    # 直径=任务时区中行站点时间。
     end_at: datetime | None = None
-    # The user's "stop when ..." rule, stored in its own column.
+    # 用户的"停止当."规则，存储在自己的一栏。
     stop_condition: str | None = None
     notification_group_connection_id: str | None = None
 
@@ -174,11 +174,11 @@ class ScheduledTaskUpdateRequest(BaseModel):
     assistant_id: str | None = Field(default=None, min_length=1)
     title: str | None = Field(default=None, min_length=1)
     prompt: str | None = Field(default=None, min_length=1)
-    # Allowed; when it changes, schedule_spec is required.
+    # 允许。当变化时，需要 schedule_spec。
     schedule_type: str | None = None
     schedule_spec: dict[str, Any] | None = None
     timezone: str | None = None
-    # Sent as null, these four clear the field (model_fields_set).
+    # 发作为 null,这四起清场 model_fields_set.
     goal_objective: str | None = None
     max_runs: int | bool | None = None
     end_at: datetime | None = None
@@ -272,8 +272,8 @@ async def create_scheduled_task(request: Request, body: ScheduledTaskCreateReque
         now=datetime.now(UTC),
     )
     definition["notification_group_connection_id"] = await _validate_notification_group(request, body.notification_group_connection_id, user_id=str(user.id))
-    # After validation, so a bad request still reports what to fix: a task
-    # created while this process's poller is off would silently never run.
+    # 验证后，一个糟糕的要求仍然报告需要解决什么:当这个
+    # 过程的传票员关闭时，一个任务就将默默地永远无法运行。
     if not is_scheduler_running(request):
         raise scheduler_error(
             409,
@@ -325,9 +325,9 @@ async def update_scheduled_task(task_id: str, request: Request, body: ScheduledT
     await _ensure_task_mutable(existing, repo)
     used = (await repo.automatic_runs_used_for([task_id])).get(task_id, 0)
     fields = body.model_dump(exclude_unset=True)
-    # Group destination edits are independent of schedule/goal lifecycle rules.
+    # 组目的编辑独立于时间表/目标生命周期规则。
     fields.pop("notification_group_connection_id", None)
-    # Only a reused conversation needs the thread store (access check).
+    # 只有再利用的对话需要会话商店(访问检查).
     reuses_thread = (fields.get("context_mode") or existing["context_mode"]) == "reuse_thread"
     updates = await validate_scheduled_task_update(
         existing,

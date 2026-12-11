@@ -120,8 +120,8 @@ class Cluster:
         (self.root / "empty.env").touch()
         self.start("a")
         self.start("b")
-        # Linux host networking keeps both Gateway listeners loopback-only.
-        # OrbStack/Docker Desktop exposes host loopback via host.docker.internal.
+        # Linux主机网络同时保留了两个网关的收听者回回回放。
+        # OrbStack/ Docker 桌面通过 locast 显示主机回回路 host.docker.internal.
         linux = sys.platform == "linux"
         upstream = "127.0.0.1" if linux else "host.docker.internal"
         listen = f"127.0.0.1:{self.ports['proxy']}" if linux else "80"
@@ -246,7 +246,7 @@ def cluster(tmp_path_factory):
 
 
 def final_gateway_port(response):
-    # nginx records all attempts, including failed IPv6 -> IPv4 retries.
+    # nginx记录所有尝试，包括失败的IPv6 - > IPv4重试。
     destination = response.headers["x-acceptance-upstream"].rsplit(",", 1)[-1].strip()
     return int(destination.rsplit(":", 1)[-1])
 
@@ -283,7 +283,7 @@ def test_sigkill_at_persistence_boundaries(cluster, boundary):
     if boundary == "approval":
         c.decide(run)
     c.reached()
-    # Confirm the real boundary before killing, then inspect the shared host DB.
+    # 杀前确认真实边界，然后检查共享主机 DB.
     before = c.get(run)
     thread = before["steps"][0]["thread_id"]
     assert c.sql("SELECT count(*) FROM runs WHERE thread_id=%s", (thread,))[0][0] == 1
@@ -334,7 +334,7 @@ def test_file_approval_survives_owner_death_and_source_mutation(cluster):
         c.decide(run)
         record = c.wait(run, "completed")
         reader = record["result"]
-        # The real model echoes the downstream human input; verify exact captured bytes.
+        # 真实模型回放出下游人类输入。验证准确被捕获的字节。
         payload = json.loads(reader["output"]["echo"])
         assert base64.b64decode(payload["content_base64"]) == EVIDENCE.encode()
         assert payload["version"] == version
@@ -379,7 +379,7 @@ def test_distinct_runtime_rollout_drains_old_and_rejects_incompatible_takeover(c
     run = c.launch("await pause({stepId:'p'}); return 17;")
     c.wait(run, "paused")
     assert c.sql("SELECT data::jsonb->>'runtime_version' FROM workflows WHERE id=%s", (run,)) != c.sql("SELECT data::jsonb->>'runtime_version' FROM workflows WHERE id=%s", (new_run,))
-    c.resume(run)  # New replica can control the old live runtime; owner A drains it.
+    c.resume(run)  # 新的复制品可以控制旧的活地运行时。主人A排出。
     assert c.wait(run, "completed")["result"] == 17
     run = c.launch("await pause({stepId:'p'}); return 19;")
     c.wait(run, "paused")
@@ -542,8 +542,8 @@ def test_peer_cancel_reaches_real_active_child(cluster):
         thread = c.get(run)["steps"][0]["thread_id"]
         c.action("b", "cancel", {"run_id": run})
         until(lambda: c.sql("SELECT status FROM runs WHERE thread_id=%s", (thread,))[0][0] == "interrupted", 30)
-        # The extension has a bounded child-observation window; if the host's
-        # heartbeat consumes cancellation later, uncertainty must stay explicit.
+        # 扩展有有被限制的子观测窗口。如果主机的心
+        # 跳在后期消耗了取消，不确定性必须保持清晰。
         until(lambda: c.get(run)["status"] in ("cancelled", "needs_reconciliation"))
         assert c.sql("SELECT count(*) FROM runs WHERE thread_id=%s", (thread,))[0][0] == 1
     finally:
@@ -569,7 +569,7 @@ def test_sigkill_during_cancel_takeover_can_finish_and_delete(cluster):
                 request.result(timeout=10)
         c.start("a")
         c.wait(run, "recoverable", "a")
-        # A pending cancellation must never replay the workflow body.
+        # 等待取消的不得重放工作流程正文。
         c.action("a", "recover", {"run_id": run}, expected=422)
         assert c.action("a", "cancel", {"run_id": run})["status"] == "cancelled"
         c.action("a", "delete", {"run_id": run})

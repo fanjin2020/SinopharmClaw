@@ -43,7 +43,7 @@ from deerflow.tools.mcp_metadata import tag_mcp_tool
 from deerflow.uploads.manager import PathTraversalError
 
 # ---------------------------------------------------------------------------
-# Fixtures
+# 测试夹具
 # ---------------------------------------------------------------------------
 
 
@@ -127,8 +127,8 @@ class TestClientInit:
 
     def test_agent_name_with_trailing_newline_rejected(self, mock_app_config):
         with patch("deerflow.client.get_app_config", return_value=mock_app_config):
-            # The client's own guard must reject this at construction; the
-            # memory store's later fullmatch check uses different phrasing.
+            # 客户端的自卫队必须在构建时拒绝这一点。
+            # 记忆商店后期的全相对检查使用不同的用词。
             with pytest.raises(ValueError, match="Must match pattern"):
                 DeerFlowClient(agent_name="reviewer\n")
 
@@ -204,11 +204,11 @@ class TestConfigQueries:
         assert result["token_usage"] == {"enabled": False}
         assert len(result["models"]) == 1
         assert result["models"][0]["name"] == "test-model"
-        # Verify Gateway-aligned fields are present
+        # 验证网关对齐字段
         assert "model" in result["models"][0]
         assert "display_name" in result["models"][0]
         assert "supports_thinking" in result["models"][0]
-        # The normalized reasoning contract is projected beside the legacy booleans.
+        # 常规推理合同是除了遗迹外的
         assert result["models"][0]["reasoning"] == {
             "thinking": "unsupported",
             "effort": None,
@@ -241,8 +241,8 @@ class TestConfigQueries:
     def test_list_skills_enabled_only(self, client):
         with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[]) as mock_load:
             client.list_skills(enabled_only=True)
-            # UserScopedSkillStorage.load_skills calls super().load_skills(enabled_only=False)
-            # then filters enabled-only itself, so the parent call always uses enabled_only=False.
+            # UserScopedSkillStorage. load_skills 接通了超级 load_skills
+            # enabled_only = False 然后过滤了只允许使用本身，所以母调总是使用 enabled_only = False.
             mock_load.assert_called_once_with(enabled_only=False)
 
     def test_get_memory(self, client):
@@ -265,7 +265,7 @@ class TestConfigQueries:
 
 
 # ---------------------------------------------------------------------------
-# stream / chat
+# 流/聊天
 # ---------------------------------------------------------------------------
 
 
@@ -333,8 +333,8 @@ class TestStream:
 
         agent.stream.assert_called_once()
         call_kwargs = agent.stream.call_args.kwargs
-        # ``messages`` enables token-level streaming of AI text deltas;
-        # see DeerFlowClient.stream() docstring and GitHub issue #1969.
+        # ``messages`` 允许以 AI 文本三角洲的符号级流;
+        # 看见了 DeerFlowClient流 () 剂量弦和 GitHub 问题 #1969.
         assert call_kwargs["stream_mode"] == ["values", "messages", "custom"]
 
         assert events[0].type == "custom"
@@ -354,7 +354,7 @@ class TestStream:
         ):
             list(client.stream("hi", thread_id="t1"))
 
-        # Verify context passed to agent.stream
+        # 验证上下文为 agent.stream
         agent.stream.assert_called_once()
         call_kwargs = agent.stream.call_args.kwargs
         assert call_kwargs["context"]["thread_id"] == "t1"
@@ -611,7 +611,7 @@ class TestStream:
         ):
             events = list(client.stream("hi"))
 
-        # Should not raise; end event proves it completed
+        # 不应加高。 结束事件证明已完成
         assert events[-1].type == "end"
 
     def test_messages_mode_emits_token_deltas(self, client):
@@ -622,10 +622,10 @@ class TestStream:
         a single cumulative dump after each graph node finished instead of
         token-by-token deltas as the model generated them.
         """
-        # Three AI chunks sharing the same id, followed by a terminal
-        # values snapshot with the fully assembled message — this matches
-        # the shape LangGraph emits when ``stream_mode`` includes both
-        # ``messages`` and ``values``.
+        # 三个 AI 块共用同一ID,然后是终端值快照，与完全
+        # 组装的电文相匹配——这与形状 LangGraph 在
+        # ``stream_mode`` 包括 ``messages``
+        # 和 ``values`` 时的出相匹配。
         assembled = AIMessage(content="Hel lo world!", id="ai-1", usage_metadata={"input_tokens": 3, "output_tokens": 4, "total_tokens": 7})
         agent = MagicMock()
         agent.stream.return_value = iter(
@@ -653,20 +653,20 @@ class TestStream:
         ):
             events = list(client.stream("hi", thread_id="t-stream"))
 
-        # Three delta messages-tuple events, all with the same id, each
-        # carrying only its own delta (not cumulative).
+        # 三德克塔信息-tuple事件，都带有相同的id,
+        # 每个都只携带自己的delta(不是累积).
         ai_text_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and e.data.get("content")]
         assert [e.data["content"] for e in ai_text_events] == ["Hel", " lo ", "world!"]
         assert all(e.data["id"] == "ai-1" for e in ai_text_events)
 
-        # The values snapshot MUST NOT re-synthesize an AI text event for
-        # the already-streamed id (otherwise consumers see duplicated text).
+        # 值快照 MUST NOT 重合成已流出 id
+        # AI 的文本事件(否则消费者见重复文本)。
         assert len(ai_text_events) == 3
 
-        # Usage metadata attached only to the chunk that actually carried
-        # it, and counted into cumulative usage exactly once (the values
-        # snapshot's duplicate usage on the assembled AIMessage must not
-        # be double-counted).
+        # 使用元数据只附在实际携带的块上，
+        # 并算入了精确一次的累积使用(数
+        # 值快照在组装的AIMessage
+        # 上的重复使用不得被重复计算).
         events_with_usage = [e for e in ai_text_events if "usage_metadata" in e.data]
         assert len(events_with_usage) == 1
         assert events_with_usage[0].data["usage_metadata"] == {"input_tokens": 3, "output_tokens": 4, "total_tokens": 7}
@@ -674,10 +674,10 @@ class TestStream:
         assert end_event.type == "end"
         assert end_event.data["usage"] == {"input_tokens": 3, "output_tokens": 4, "total_tokens": 7}
 
-        # The values snapshot itself is still emitted.
+        # 值快照本身仍然被释放出。
         assert any(e.type == "values" for e in events)
 
-        # stream_mode includes ``messages`` — the whole point of this fix.
+        # stream_mode 包括 ``messages`` ——这个固定的全点。
         call_kwargs = agent.stream.call_args.kwargs
         assert "messages" in call_kwargs["stream_mode"]
 
@@ -963,8 +963,8 @@ class TestStream:
             events = list(client.stream("ls", thread_id="t-tool-stream"))
 
         tool_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "tool"]
-        # The tool result must be delivered exactly once (from messages
-        # mode), not duplicated by the values-snapshot synthesis path.
+        # 工具结果必须完全发送一次(从消息模式),而
+        # 不是被数值-snapshot合成路径所复制。
         assert len(tool_events) == 1
         assert tool_events[0].data["content"] == "file.txt"
         assert tool_events[0].data["name"] == "bash"
@@ -1034,12 +1034,12 @@ class TestStream:
         assert msg_events[0].data["content"] == "result"
 
     # ------------------------------------------------------------------
-    # Refactor regression guards (PR #1974 follow-up safety)
+    # 退后卫 PR #1974后续安全
     #
-    # The three tests below are not bug-fix tests — they exist to lock
-    # the *exact* contract of stream() so a future refactor (e.g. moving
-    # to ``agent.astream()``, sharing a core with Gateway's run_agent,
-    # changing the dedup strategy) cannot silently change behavior.
+    # 以下三个测试都不是bug-fix测试——它们的存在是为了锁
+    # 定流()的*精确*合同，所以未来的重因 e.g. 移到
+    # ``agent.astream()``,与网关's run_agent
+    # 共享一个核心，改变去德克特策略不能默默地改变行为。
     # ------------------------------------------------------------------
 
     def test_dedup_requires_messages_before_values_invariant(self, client):
@@ -1065,9 +1065,9 @@ class TestStream:
         agent = MagicMock()
         agent.stream.return_value = iter(
             [
-                # values arrives FIRST — streamed_ids still empty.
+                # 值到达 FIRST —— streamed_ids 仍然为空。
                 ("values", {"messages": [HumanMessage(content="hi", id="h-1"), AIMessage(content="Hello", id="ai-1")]}),
-                # messages chunk for the same id arrives SECOND.
+                # 相同 id 的消息块 SECOND 到达。
                 ("messages", (AIMessageChunk(content="Hello", id="ai-1"), {})),
             ]
         )
@@ -1079,10 +1079,10 @@ class TestStream:
             events = list(client.stream("hi", thread_id="t-order-canary"))
 
         ai_text_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and e.data.get("content")]
-        # Current behavior: 2 events (values synthesis + messages delta).
-        # If a refactor makes dedup order-independent, this becomes 1 —
-        # update the assertion AND the docstring above to record the
-        # new contract, do not silently fix this number.
+        # 当前行为:2起事件(值合成+消息三角洲).
+        # 如果一个重构者使去掉订单独立，这变为
+        # 1——更新上面的" AND "的断言
+        # 来记录新合同，不要默地固定这个号码。
         assert len(ai_text_events) == 2
         assert all(e.data["id"] == "ai-1" for e in ai_text_events)
         assert [e.data["content"] for e in ai_text_events] == ["Hello", "Hello"]
@@ -1112,11 +1112,11 @@ class TestStream:
             * ``end`` event carries cumulative usage counted exactly
               once across both modes.
         """
-        # Inline the usage literal at construction sites so Pyright can
-        # narrow ``dict[str, int]`` to ``UsageMetadata`` (TypedDict
-        # narrowing only works on literals, not on bound variables).
-        # The local ``usage`` is reused only for assertion comparisons
-        # below, where structural dict equality is sufficient.
+        # 将建筑工地的用字线化，使Pyright可以缩小
+        # ``dict[str, int]`` 到 ``UsageMetadata``
+        # TypedDict,只缩小了用字线上的工程，而不是受约束的变量。
+        # 本地 ``usage`` 仅用于下
+        # 文的断言比较，在结构上平等就足够了。
         usage = {"input_tokens": 3, "output_tokens": 2, "total_tokens": 5}
         agent = MagicMock()
         agent.stream.return_value = iter(
@@ -1246,9 +1246,9 @@ class TestStream:
         agent = MagicMock()
         agent.stream.return_value = iter(
             [
-                # Realistic shape: chunk has no id (provider didn't set one),
-                # values snapshot's reassembled AIMessage has a fresh id
-                # assigned somewhere downstream (langgraph or middleware).
+                # 现实化形状:块没有id 提供方没有设置一个),
+                # 值快照的再组装 AIMessage 在某个地方有
+                # 新的id被指定下游(langraph或中件).
                 ("messages", (AIMessageChunk(content="Hello", id=None), {})),
                 (
                     "values",
@@ -1269,13 +1269,13 @@ class TestStream:
             events = list(client.stream("hi", thread_id="t-none-id-limitation"))
 
         ai_text_events = [e for e in events if e.type == "messages-tuple" and e.data.get("type") == "ai" and e.data.get("content")]
-        # KNOWN LIMITATION: 2 events for the same logical message.
-        #   1) from messages chunk (id=None, NOT added to streamed_ids
-        #      because of ``if msg_id:`` guard at client.py line ~522)
-        #   2) from values-snapshot synthesis (ai-1 not in streamed_ids,
-        #      so the skip-branch at line ~549 doesn't trigger)
-        # If this becomes 1, someone fixed the limitation — update this
-        # test to a positive assertion and document the fix.
+        # KNOWN LIMITATION:为同理通訊而出出2个事件。
+        #   1) 从信件块 (id=)None, NOT 添加到 streamed_ids 因
+        #      为 ``if msg_id:`` 警卫 client.py 线条 ~522)
+        #   2) 从值-snapshot合成(ai-1 not
+        #      in streamed_ids ),所以行~
+        # 549的跳行会不触发。 如果这变为1,有人固定了
+        # 限制——将这个测试更新为正态断言并记录了固定。
         assert len(ai_text_events) == 2
         assert ai_text_events[0].data["id"] is None
         assert ai_text_events[1].data["id"] == "ai-1"
@@ -1296,8 +1296,8 @@ class TestChat:
                 message = response.result[0]
                 return ModelResponse(result=[message.model_copy(update={"content": message.content + suffix})])
 
-        # A stable ID connects streamed text to the first committed snapshot;
-        # id-less responses would bypass reconciliation and mask a regression.
+        # 稳定 ID 将流出文本与第一个承诺的快照相连接;
+        # id-le-unse反应将绕过调节，并掩盖倒退。
         model = FakeMessagesListChatModel(responses=[AIMessage(content="Hello", id="ai-1")])
         graph = create_agent(model=model, middleware=[AppendTextMiddleware()], state_schema=ThreadState)
         with patch.object(client, "_ensure_agent"), patch.object(client, "_agent", graph):
@@ -1418,7 +1418,7 @@ class TestChat:
 
 
 # ---------------------------------------------------------------------------
-# _extract_text
+# _extract_text (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -1445,7 +1445,7 @@ class TestExtractText:
 
 
 # ---------------------------------------------------------------------------
-# _ensure_agent
+# _ensure_agent (中文(简体) ).
 # ---------------------------------------------------------------------------
 
 
@@ -1531,7 +1531,7 @@ class TestClientMcpSelection:
             keys.append(client._agent_config_key)
             assert config["metadata"] == {"existing": "preserved", "mcp_plugins": selection}
 
-            # Changing the saved config takes effect only after reset_agent().
+            # 更改已保存的配置只在 reset_agent () 之后生效。
             mcp_client.load_config.return_value = AgentConfig(name="researcher", mcp_plugins=["installation-B"])
             cached_config = client._get_runnable_config("t2")
             client._ensure_agent(cached_config)
@@ -1691,9 +1691,9 @@ class TestEnsureAgent:
                 return [name for name in candidates if name in {"safe_tool", "history_read"}]
 
             def authorize(self, request):
-                # Phase 3: model:use is now checked during assembly; allow it so
-                # the model name passes through. Tool-level authorize is still
-                # not invoked here (filter_resources drives tool assembly).
+                # 阶段3: 模型: 使用在组装过程中被检查。 允许它
+                # 通过模型名称。 工具级的授权在这里仍然不被引用(
+                # filter_resources 驱动工具组装)。
                 return AuthzDecision(allow=True, reasons=[AuthzReason(code="authz.allowed")])
 
             async def aauthorize(self, request):
@@ -1862,7 +1862,7 @@ class TestEnsureAgent:
             client._ensure_agent(config)
 
         assert client._agent is mock_agent
-        # Verify agent_name propagation
+        # 核查 agent_name 传播
         mock_build_middlewares.assert_called_once()
         assert mock_build_middlewares.call_args.kwargs.get("agent_name") == "custom-agent"
         assert mock_build_middlewares.call_args.kwargs.get("memory_enabled") is True
@@ -1985,7 +1985,7 @@ class TestEnsureAgent:
         config = client._get_runnable_config("t1")
         client._ensure_agent(config)
 
-        # Should still be the same mock — no recreation
+        # 仍应同为模拟——不作娱乐。
         assert client._agent is mock_agent
 
     def test_recreates_agent_when_subagent_limits_change(self, client):
@@ -2217,7 +2217,7 @@ class TestGetModel:
 
 
 # ---------------------------------------------------------------------------
-# Thread Queries (list_threads / get_thread)
+# 会话问讯 list_threads / get_thread.
 # ---------------------------------------------------------------------------
 
 
@@ -2278,7 +2278,7 @@ class TestThreadQueries:
     def test_list_threads_limit_counts_threads_not_checkpoints(self, client, saver):
         client._checkpointer = saver
         put_thread(saver, "t-old", ["2023-01-01T10:00:00Z", "2023-01-01T10:01:00Z"])
-        # A long conversation writes far more checkpoints than the limit.
+        # 长篇对话写得远比极限检查点多。
         put_thread(saver, "t-busy", [f"2023-01-02T10:{minute:02d}:00Z" for minute in range(30)])
 
         threads = client.list_threads(limit=2)["thread_list"]
@@ -2304,7 +2304,7 @@ class TestThreadQueries:
         put_thread(saver, "t-first", ["2023-01-01T10:00:00Z"])
         put_thread(saver, "t-second", ["2023-01-02T10:00:00Z"])
         put_thread(saver, "t-third", ["2023-01-03T10:00:00Z"])
-        put_thread(saver, "t-first", ["2023-01-05T10:00:00Z"])  # later activity does not change creation order
+        put_thread(saver, "t-first", ["2023-01-05T10:00:00Z"])  # 后期活动不会改变创建顺序
 
         threads = client.list_threads(limit=2)["thread_list"]
 
@@ -2324,7 +2324,7 @@ class TestThreadQueries:
     def test_list_threads_includes_threads_seeded_without_an_input_checkpoint(self, client, saver):
         client._checkpointer = saver
         put_thread(saver, "t-run", ["2023-01-01T10:00:00Z", "2023-01-01T10:01:00Z"])
-        # The Gateway seeds a branch through update_state, so its first checkpoint is step 0.
+        # 其网关种子为一分枝通 update_state,因此其第一名检查点为0.
         put_thread(saver, "t-branch", ["2023-01-02T10:00:00Z", "2023-01-02T10:00:01Z"], title="My branch", first_step=0, first_source="branch")
 
         threads = client.list_threads()["thread_list"]
@@ -2335,7 +2335,7 @@ class TestThreadQueries:
         client._checkpointer = saver
         put_thread(saver, "t-a", ["2023-01-01T10:00:00Z"])
         put_thread(saver, "t-b", ["2023-01-02T10:00:00Z"])
-        # A goal write keeps the copied checkpoint's ts but is the newest write.
+        # 目标写法保留了复制的检查点 ts,但是最新的写法。
         goal_checkpoint_id = put_goal_write(saver, "t-a")
 
         (thread,) = client.list_threads(limit=1, sort_by="updated_at")["thread_list"]
@@ -2346,7 +2346,7 @@ class TestThreadQueries:
 
     def test_list_threads_ignores_subgraph_namespaces(self, client, saver):
         client._checkpointer = saver
-        # Subgraph checkpoints are written both before and after the thread's own.
+        # 子图检查点是会话自有的前后所写。
         put_thread(saver, "t1", ["2023-01-01T09:00:00Z"], checkpoint_ns="subgraph-a")
         checkpoint_ids = put_thread(saver, "t1", ["2023-01-01T10:00:00Z", "2023-01-01T10:05:00Z"])
         put_thread(saver, "t1", ["2023-01-01T10:09:00Z"], checkpoint_ns="subgraph-b")
@@ -2385,11 +2385,11 @@ class TestThreadQueries:
         put_goal_write(saver, "t-old")
         session = Session(client=client)
 
-        # --resume <title> finds threads whose checkpoints fall outside the newest 100,
-        # including a branch that never had an input checkpoint.
+        # --resume 查找标题会话其亲亲
+        # 检查点包括一个从未投入过的分支检查点。
         assert session.resolve_ref("Old chat #0") == "t-old"
         assert session.resolve_ref("My branch #0") == "t-branch"
-        # --continue resumes the thread written most recently, even by a goal write.
+        # --continue恢复了最近写的会话，甚至用一个目标写。
         assert session.resolve_thread(LaunchPlan(mode="tui", continue_recent=True)) == "t-old"
 
     def test_list_threads_fallback_checkpointer(self, client):
@@ -2397,7 +2397,7 @@ class TestThreadQueries:
         mock_checkpointer.list.return_value = []
 
         with patch("deerflow.runtime.checkpointer.provider.get_checkpointer", return_value=mock_checkpointer):
-            # No internal checkpointer, should fetch from provider
+            # 无内部检查点存储器，应当从提供方
             result = client.list_threads()
 
         assert result == {"thread_list": []}
@@ -2426,8 +2426,8 @@ class TestThreadQueries:
             self._make_mock_snapshot(cp1),
             self._make_mock_snapshot(cp3_no_ts),
         ]
-        # get_thread collects pending_writes via one checkpointer.list walk
-        # instead of a get_tuple round-trip per checkpoint.
+        # get_thread 取道一 pending_writes 行走而来取道一
+        # checkpointer.list 行走一 get_tuple 行走一回检查点行走一回。
         mock_checkpointer.list.return_value = [cp1, cp2, cp3_no_ts]
         accessor = MagicMock()
         accessor.history.return_value = snapshots
@@ -2516,13 +2516,13 @@ class TestThreadQueries:
 
 
 # ---------------------------------------------------------------------------
-# Goal management
+# 目标管理
 # ---------------------------------------------------------------------------
 
 
 class TestGoalManagement:
-    # ``sqlite`` and ``cached-sqlite`` are the TUI/embedded defaults: sync-only
-    # savers whose async methods exist but raise NotImplementedError.
+    # ``sqlite`` 和 ``cached-sqlite`` 是 TUI /嵌入式
+    # 默认:只同步保存器，其同位素方法虽有但能起 NotImplementedError.
     @pytest.mark.parametrize("saver_kind", SAVER_KINDS)
     def test_goal_round_trip_uses_checkpoint(self, client, saver_kind):
         with make_saver(saver_kind) as saver:
@@ -2566,8 +2566,8 @@ async def test_update_mcp_config_installs_the_local_committed_fence(
     await harness._initialize(monkeypatch, cfg, servers, log)
     binding_before = harness._binding(pool, "A")
 
-    # Delete A, then identically re-add it through the client writer. The
-    # committing process must install the new epochs under the same lock.
+    # 删除 A, 然后通过客户端写入器重新同样添
+    # 加它。 承诺进程必须在同一个锁下安装新时代。
     client.update_mcp_config({})
     client.update_mcp_config({"A": {"enabled": True, "type": "stdio", "command": "cmd-A"}})
 
@@ -2605,9 +2605,9 @@ async def test_update_mcp_config_post_commit_failure_still_resets_agent(
     with pytest.raises(RuntimeError, match="saved, but local cache reconciliation failed"):
         client.update_mcp_config({"A": {"enabled": True, "type": "stdio", "command": "cmd-A2"}})
 
-    # The config was committed...
+    # 情报是被证实的...
     assert json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"]["A"]["command"] == "cmd-A2"
-    # ...so the old agent must not be reusable, and the local pool is retired.
+    # ...所以旧的智能体不能重新使用，当地的游泳池也退休了。
     assert client._agent is None
     assert session_pool_module.get_session_pool() is not pool
 
@@ -2627,7 +2627,7 @@ class TestMcpConfig:
         assert result["mcp_servers"]["github"]["enabled"] is True
 
     def test_update_mcp_config(self, client):
-        # Set up current config with skills
+        # 设置当前配置的技巧
         current_config = ExtensionsConfig()
 
         reloaded_config = ExtensionsConfig(mcp_servers={"new-server": McpServerConfig(enabled=True, type="sse")})
@@ -2637,7 +2637,7 @@ class TestMcpConfig:
             tmp_path = Path(f.name)
 
         try:
-            # Pre-set agent to verify it gets invalidated
+            # 预设智能体以验证其无效
             client._agent = MagicMock()
 
             with (
@@ -2649,9 +2649,9 @@ class TestMcpConfig:
 
             assert "mcp_servers" in result
             assert "new-server" in result["mcp_servers"]
-            assert client._agent is None  # M2: agent invalidated
+            assert client._agent is None  # M2: 智能体作废d
 
-            # Verify file was actually written
+            # 校验文件已实际写入
             with open(tmp_path) as f:
                 saved = json.load(f)
             assert "mcpServers" in saved
@@ -2683,13 +2683,13 @@ class TestMcpConfig:
         assert written["mcpServers"] == {"new": {"type": "stdio", "command": "uvx", "env": {"TOKEN": "$DEERFLOW_TEST_GH_TOKEN"}}}
         assert written["mcpInterceptors"] == {"auth": "$DEERFLOW_TEST_GH_TOKEN"}
         assert written["skills"] == {"kept": {"enabled": False}}
-        # The controlled writer also commits the shared lifecycle ledger: "old"
-        # was removed (tombstone) and "new" was added, both with fresh tokens.
+        # 被控制编剧还承担了共享生命周期分类账:"旧"被去
+        # 掉(通宝石)并添加了"新",两者都带有新鲜的活字。
         lifecycle = written["mcpLifecycle"]
         assert lifecycle["version"] == 1
         assert set(lifecycle["servers"]) == {"old", "new"}
         assert all(len(token) == 32 and all(c in "0123456789abcdef" for c in token) for token in lifecycle["servers"].values())
-        # Raw $VAR placeholders are never expanded into the file.
+        # Raw $VAR 占位符从未被扩展到文件。
         assert "ghp_live_secret_value" not in config_file.read_text(encoding="utf-8")
 
     def test_update_mcp_config_delete_then_identical_readd_advances_generation(self, client, reconciler, tmp_path, monkeypatch):  # noqa: F811 - imported fixture
@@ -2729,7 +2729,7 @@ class TestMcpConfig:
 
 
 # ---------------------------------------------------------------------------
-# Skills management
+# 技能管理
 # ---------------------------------------------------------------------------
 
 
@@ -2764,13 +2764,13 @@ class TestSkillsManagement:
             tmp_path = Path(f.name)
 
         try:
-            # Pre-set agent to verify it gets invalidated
+            # 预设智能体以验证其无效
             client._agent = MagicMock()
 
-            # ``update_skill`` reads the skill list twice (find + reload) and
-            # ``UserScopedSkillStorage.load_skills`` internally calls
-            # ``super().load_skills()`` once per outer call, so the patched
-            # method is invoked 4 times: provide 4 return values.
+            # ``update_skill`` 读取技能列表两次(find +
+            # reload)和 ``UserScopedSkillStorage.load_skills``
+            # 内部调用 ``super().load_skills()``,
+            # 每次外调一次，所以补丁方法被引用了4次:提供4个回取值。
             with (
                 patch(
                     "deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills",
@@ -2781,7 +2781,7 @@ class TestSkillsManagement:
             ):
                 result = client.update_skill("test-skill", enabled=False)
             assert result["enabled"] is False
-            assert client._agent is None  # M2: agent invalidated
+            assert client._agent is None  # M2: 智能体作废d
             persisted = json.loads(tmp_path.read_text(encoding="utf-8"))
             assert persisted["skills"]["untouched-skill"] == {"enabled": False}
         finally:
@@ -2899,7 +2899,7 @@ class TestSkillsManagement:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
 
-            # Create a valid .skill archive
+            # 创建有效的.skill 归档
             skill_dir = tmp_path / "my-skill"
             skill_dir.mkdir()
             (skill_dir / "SKILL.md").write_text("---\nname: my-skill\ndescription: A skill\n---\nContent")
@@ -2939,7 +2939,7 @@ class TestSkillsManagement:
 
 
 # ---------------------------------------------------------------------------
-# Memory management
+# 记忆管理
 # ---------------------------------------------------------------------------
 
 
@@ -3096,7 +3096,7 @@ class TestUploads:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
 
-            # Create a source file
+            # 创建源文件
             src_file = tmp_path / "test.txt"
             src_file.write_text("hello")
 
@@ -3230,7 +3230,7 @@ class TestUploads:
 
             authored = tmp_path / "replacement" / "a_1.md"
             authored.parent.mkdir()
-            authored.write_text("# My notes", encoding="utf-8")  # same byte length as FROM:a.pdf
+            authored.write_text("# My notes", encoding="utf-8")  # 与 FROM 相同的字节长度: a.pdf
             with (
                 patch("deerflow.client.get_uploads_dir", return_value=uploads_dir),
                 patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir),
@@ -3239,10 +3239,10 @@ class TestUploads:
 
             from deerflow.utils.file_outline import extract_outline_for_file
 
-            # Same-name uploads can no longer clobber an earlier file in place
-            # (issue #3750): the authored copy lands under the next free
-            # suffix, and the a.pdf companion record stays valid because its
-            # markdown was never destroyed.
+            # 同名上传无法再对已到位的更早文件进行
+            # 批判(出#3750:作者复制后缀下方
+            # 为下个自由后缀，而 a.pdf 的同名
+            # 记录因其被打分从未被销毁而仍然有效。
             assert result["files"][0]["filename"] == "a_1_1.md"
             assert resolve_companion(uploads_dir / "a.pdf") == uploads_dir / "a_1.md"
             assert (uploads_dir / "a_1.md").read_text(encoding="utf-8") == "FROM:a.pdf"
@@ -3300,7 +3300,7 @@ class TestUploads:
             pdf.write_bytes(b"pdf-bytes")
 
             async def racing_convert(path: Path, output_path: Path | None = None) -> Path:
-                # The sandbox wins the race: the landed upload now points outside uploads.
+                # 跑道沙箱取胜:上传上地现在在外上传指向。
                 landed = uploads_dir / "report.pdf"
                 if landed.exists() and not landed.is_symlink():
                     landed.unlink()
@@ -3425,7 +3425,7 @@ class TestUploads:
             assert names == {"a.txt", "b.txt"}
             sizes = {f["filename"]: f["size"] for f in result["files"]}
             assert sizes == {"a.txt": 1, "b.txt": 2}
-            # Verify artifact_url is present
+            # 校验 artifact_url 存在
             for f in result["files"]:
                 assert "artifact_url" in f
 
@@ -3522,10 +3522,10 @@ class TestArtifacts:
 
 
 # ===========================================================================
-# Scenario-based integration tests
+# 基于设想的一体化测试
 # ===========================================================================
-# These tests simulate realistic user workflows end-to-end, exercising
-# multiple methods in sequence to verify they compose correctly.
+# 这些测试模拟现实的用户工作流程端到端，按顺序
+# 行使多种方法进行校验 Compose 正确。
 
 
 class TestScenarioMultiTurnConversation:
@@ -3579,28 +3579,28 @@ class TestScenarioMultiTurnConversation:
         ):
             events = list(client.stream("search", thread_id="t-full"))
 
-        # Verify expected event types
+        # 校验预期事件类型
         types = set(e.type for e in events)
         assert types == {"messages-tuple", "values", "end"}
         assert events[-1].type == "end"
 
-        # Verify tool_call data
+        # 核实 tool_call 数据
         tc_events = _tool_call_events(events)
         assert len(tc_events) == 1
         assert tc_events[0].data["tool_calls"][0]["name"] == "web_search"
         assert tc_events[0].data["tool_calls"][0]["args"] == {"query": "LangGraph"}
 
-        # Verify tool_result data
+        # 核实 tool_result 数据
         tr_events = _tool_result_events(events)
         assert len(tr_events) == 1
         assert tr_events[0].data["tool_call_id"] == "tc-1"
         assert "LangGraph" in tr_events[0].data["content"]
 
-        # Verify AI text
+        # 校验 AI 文本
         msg_events = _ai_events(events)
         assert any("framework" in e.data["content"] for e in msg_events)
 
-        # Verify values event contains title
+        # 校验值事件包含标题
         values_events = [e for e in events if e.type == "values"]
         assert any(e.data.get("title") == "LangGraph Search" for e in values_events)
 
@@ -3665,12 +3665,12 @@ class TestScenarioFileLifecycle:
             uploads_dir = tmp_path / "uploads"
             uploads_dir.mkdir()
 
-            # Create source files
+            # 创建源文件
             (tmp_path / "report.txt").write_text("quarterly report data")
             (tmp_path / "data.csv").write_text("a,b,c\n1,2,3")
 
             with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
-                # Step 1: Upload
+                # 步骤1:上传
                 result = client.upload_files(
                     "t-lifecycle",
                     [
@@ -3682,16 +3682,16 @@ class TestScenarioFileLifecycle:
                 assert len(result["files"]) == 2
                 assert {f["filename"] for f in result["files"]} == {"report.txt", "data.csv"}
 
-                # Step 2: List
+                # 步骤2:清单
                 listed = client.list_uploads("t-lifecycle")
                 assert listed["count"] == 2
                 assert all("virtual_path" in f for f in listed["files"])
 
-                # Step 3: Delete one
+                # 步骤3:删除一个
                 del_result = client.delete_upload("t-lifecycle", "report.txt")
                 assert del_result["success"] is True
 
-                # Step 4: Verify deletion
+                # 第4步: 验证删除
                 listed = client.list_uploads("t-lifecycle")
                 assert listed["count"] == 1
                 assert listed["files"][0]["filename"] == "data.csv"
@@ -3710,7 +3710,7 @@ class TestScenarioFileLifecycle:
             outputs_dir = paths.sandbox_outputs_dir("t-artifact", user_id=user_id)
             outputs_dir.mkdir(parents=True)
 
-            # Upload phase
+            # 上传相位
             src_file = tmp_path / "input.txt"
             src_file.write_text("raw data to process")
 
@@ -3718,10 +3718,10 @@ class TestScenarioFileLifecycle:
                 uploaded = client.upload_files("t-artifact", [src_file])
                 assert len(uploaded["files"]) == 1
 
-            # Simulate agent writing an artifact
+            # 模拟智能体写出一件产物
             (outputs_dir / "analysis.json").write_text('{"result": "processed"}')
 
-            # Retrieve artifact
+            # 获取产物
             with patch("deerflow.client.get_paths", return_value=paths):
                 content, mime = client.get_artifact("t-artifact", "mnt/user-data/outputs/analysis.json")
 
@@ -3734,12 +3734,12 @@ class TestScenarioConfigManagement:
 
     def test_model_and_skill_discovery(self, client):
         """List models → get specific model → list skills → get specific skill."""
-        # List models
+        # 列表模型
         result = client.list_models()
         assert len(result["models"]) >= 1
         model_name = result["models"][0]["name"]
 
-        # Get specific model
+        # 获取特定模式
         model_cfg = MagicMock()
         model_cfg.name = model_name
         model_cfg.model = model_name
@@ -3751,7 +3751,7 @@ class TestScenarioConfigManagement:
         detail = client.get_model(model_name)
         assert detail["name"] == model_name
 
-        # List skills
+        # 列表技能
         skill = MagicMock()
         skill.name = "web-search"
         skill.description = "Search the web"
@@ -3763,7 +3763,7 @@ class TestScenarioConfigManagement:
             skills_result = client.list_skills()
         assert len(skills_result["skills"]) == 1
 
-        # Get specific skill
+        # 掌握特定技能
         with patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]):
             detail = client.get_skill("web-search")
         assert detail is not None
@@ -3775,12 +3775,12 @@ class TestScenarioConfigManagement:
             config_file = Path(tmp) / "extensions_config.json"
             config_file.write_text("{}")
 
-            # --- MCP update ---
+            # -- -- MCP 更新 -- --
             current_config = ExtensionsConfig()
 
             reloaded_config = ExtensionsConfig(mcp_servers={"my-mcp": McpServerConfig(enabled=True, type="sse")})
 
-            client._agent = MagicMock()  # Simulate existing agent
+            client._agent = MagicMock()  # 模拟现有智能体
             with (
                 patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
                 patch("deerflow.client.get_extensions_config", return_value=current_config),
@@ -3788,9 +3788,9 @@ class TestScenarioConfigManagement:
             ):
                 mcp_result = client.update_mcp_config({"my-mcp": {"enabled": True}})
             assert "my-mcp" in mcp_result["mcp_servers"]
-            assert client._agent is None  # Agent invalidated
+            assert client._agent is None  # 智能体无效d
 
-            # --- Skill toggle ---
+            # - 技能切换 -
             skill = MagicMock()
             skill.name = "code-gen"
             skill.description = "Generate code"
@@ -3807,7 +3807,7 @@ class TestScenarioConfigManagement:
 
             ext_config = ExtensionsConfig()
 
-            client._agent = MagicMock()  # Simulate re-created agent
+            client._agent = MagicMock()  # 模拟再创建智能体
             with (
                 patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", side_effect=[[skill], [toggled]]),
                 patch("deerflow.client.ExtensionsConfig.resolve_config_path", return_value=config_file),
@@ -3816,7 +3816,7 @@ class TestScenarioConfigManagement:
             ):
                 skill_result = client.update_skill("code-gen", enabled=False)
             assert skill_result["enabled"] is False
-            assert client._agent is None  # Agent invalidated again
+            assert client._agent is None  # 智能体再次作废
 
 
 class TestScenarioAgentRecreation:
@@ -3920,7 +3920,7 @@ class TestScenarioAgentRecreation:
             list(client.stream("hi", thread_id="t1"))
             list(client.stream("hi", thread_id="t1", model_name="other-model"))
 
-        # Two different config keys should have been created
+        # 创建两个不同的配置密钥
         assert len(agents_created) == 2
         assert agents_created[0] != agents_created[1]
 
@@ -4084,7 +4084,7 @@ class TestScenarioSkillInstallAndUse:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
 
-            # Create .skill archive
+            # 创建.skill 归档
             skill_src = tmp_path / "my-analyzer"
             skill_src.mkdir()
             (skill_src / "SKILL.md").write_text("---\nname: my-analyzer\ndescription: Analyze code\nlicense: MIT\n---\nAnalysis skill")
@@ -4095,7 +4095,7 @@ class TestScenarioSkillInstallAndUse:
             skills_root = tmp_path / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            # Step 1: Install
+            # 第1步:安装
             from deerflow.skills.storage.local_skill_storage import LocalSkillStorage
 
             local_storage = LocalSkillStorage(host_path=str(skills_root))
@@ -4107,7 +4107,7 @@ class TestScenarioSkillInstallAndUse:
             assert result["success"] is True
             assert (skills_root / "custom" / "my-analyzer" / "SKILL.md").exists()
 
-            # Step 2: List and find it
+            # 步骤2:列出并找到它
             installed_skill = MagicMock()
             installed_skill.name = "my-analyzer"
             installed_skill.description = "Analyze code"
@@ -4119,7 +4119,7 @@ class TestScenarioSkillInstallAndUse:
                 skills_result = client.list_skills()
             assert any(s["name"] == "my-analyzer" for s in skills_result["skills"])
 
-            # Step 3: Disable it
+            # 第3步: 禁用它( main)
             disabled_skill = MagicMock()
             disabled_skill.name = "my-analyzer"
             disabled_skill.description = "Analyze code"
@@ -4157,7 +4157,7 @@ class TestScenarioEdgeCases:
         ):
             events = list(client.stream("hi", thread_id="t-empty"))
 
-        # values event (empty messages) + end
+        # 值事件(空信件)+ 结束
         assert len(events) == 2
         assert events[0].type == "values"
         assert events[-1].type == "end"
@@ -4179,8 +4179,8 @@ class TestScenarioEdgeCases:
         ai = AIMessage(content="ok", id="ai-1")
         chunks = [
             {"messages": [ai], "title": "First Title"},
-            {"messages": [], "title": "First Title"},  # same title repeated
-            {"messages": [], "title": "Second Title"},  # different title
+            {"messages": [], "title": "First Title"},  # 重复相同的标题
+            {"messages": [], "title": "Second Title"},  # 不同标题
         ]
         agent = _make_agent_mock(chunks)
 
@@ -4190,7 +4190,7 @@ class TestScenarioEdgeCases:
         ):
             events = list(client.stream("hi", thread_id="t-titles"))
 
-        # Every chunk produces a values event with the title
+        # 每个块都会生成一个带有标题的值事件
         values_events = [e for e in events if e.type == "values"]
         assert len(values_events) == 3
         assert values_events[0].data["title"] == "First Title"
@@ -4218,7 +4218,7 @@ class TestScenarioEdgeCases:
             events = list(client.stream("do things", thread_id="t-parallel"))
 
         tc_events = _tool_call_events(events)
-        assert len(tc_events) == 1  # One messages-tuple event for the AIMessage
+        assert len(tc_events) == 1  # 图像图像的一通信息图集事件
         tool_calls = tc_events[0].data["tool_calls"]
         assert len(tool_calls) == 3
         assert {tc["id"] for tc in tool_calls} == {"tc-1", "tc-2", "tc-3"}
@@ -4244,12 +4244,12 @@ class TestScenarioEdgeCases:
             assert result["success"] is True
             assert len(result["files"]) == 1
             assert result["files"][0]["filename"] == "doc.pdf"
-            assert "markdown_file" not in result["files"][0]  # Conversion failed gracefully
-            assert (uploads_dir / "doc.pdf").exists()  # File still uploaded
+            assert "markdown_file" not in result["files"][0]  # 转换失败平滑地
+            assert (uploads_dir / "doc.pdf").exists()  # 文件仍在上传
 
 
 # ---------------------------------------------------------------------------
-# Gateway conformance — validate client output against Gateway Pydantic models
+# 网关符合——验证客户产出与网关 Pydantic 型号的对比
 # ---------------------------------------------------------------------------
 
 
@@ -4481,7 +4481,7 @@ class TestGatewayConformance:
 
 
 # ===========================================================================
-# Hardening — install_skill security gates
+# 硬化—— install_skill 安全门
 # ===========================================================================
 
 
@@ -4492,8 +4492,8 @@ class TestInstallSkillSecurity:
         """Archives whose extracted size exceeds the limit are rejected."""
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "bomb.skill"
-            # Create a small archive that claims huge uncompressed size.
-            # Write 200 bytes but the safe_extract checks cumulative file_size.
+            # 创建一个小档案，声称其大小庞大而未压缩。
+            # 写出200字节但 safe_extract 的累计检查 file_size.
             data = b"\x00" * 200
             with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 zf.writestr("big.bin", data)
@@ -4501,7 +4501,7 @@ class TestInstallSkillSecurity:
             skills_root = Path(tmp) / "skills"
             (skills_root / "custom").mkdir(parents=True)
 
-            # Patch max_total_size to a small value to trigger the bomb check.
+            # 补丁 max_total_size 为小值来触发炸弹检查。
             from deerflow.skills import installer as _installer
 
             orig = _installer.safe_extract_skill_archive
@@ -4560,7 +4560,7 @@ class TestInstallSkillSecurity:
             archive = tmp_path / "sym-skill.skill"
             with zipfile.ZipFile(archive, "w") as zf:
                 zf.writestr("sym-skill/SKILL.md", "---\nname: sym-skill\ndescription: test\n---\nBody")
-                # Inject a symlink entry via ZipInfo with Unix symlink mode.
+                # 通过 ZipInfo 注入一个同义链接条目，并使用Unix同义链接模式。
                 link_info = zipfile.ZipInfo("sym-skill/sneaky_link")
                 link_info.external_attr = (stat_mod.S_IFLNK | 0o777) << 16
                 zf.writestr(link_info, "/etc/passwd")
@@ -4638,7 +4638,7 @@ class TestInstallSkillSecurity:
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "empty.skill"
             with zipfile.ZipFile(archive, "w"):
-                pass  # empty archive
+                pass  # 空归档
 
             skills_root = Path(tmp) / "skills"
             (skills_root / "custom").mkdir(parents=True)
@@ -4690,7 +4690,7 @@ class TestInstallSkillSecurity:
 
 
 # ===========================================================================
-# Hardening — _atomic_write_json error paths
+# 硬化——_atomic_write_json出错路径
 # ===========================================================================
 
 
@@ -4700,15 +4700,15 @@ class TestAtomicWriteJson:
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "config.json"
 
-            # An object that cannot be serialized to JSON.
+            # 无法序列化为 JSON 的物体。
             bad_data = {"key": object()}
 
             with pytest.raises(TypeError):
                 DeerFlowClient._atomic_write_json(target, bad_data)
 
-            # Target should not have been created.
+            # 不应该设定目标。
             assert not target.exists()
-            # No stray .tmp files should remain.
+            # 不应留下任何流出.tmp文件。
             tmp_files = list(Path(tmp).glob("*.tmp"))
             assert tmp_files == []
 
@@ -4724,7 +4724,7 @@ class TestAtomicWriteJson:
             with open(target) as f:
                 loaded = json.load(f)
             assert loaded == data
-            # No temp files left behind.
+            # 没有临时文件留下。
             assert list(Path(tmp).glob("*.tmp")) == []
 
     def test_original_preserved_on_failure(self):
@@ -4737,13 +4737,13 @@ class TestAtomicWriteJson:
             with pytest.raises(TypeError):
                 DeerFlowClient._atomic_write_json(target, bad_data)
 
-            # Original content must survive.
+            # 原始内容必须活下来。
             with open(target) as f:
                 assert json.load(f) == {"original": True}
 
 
 # ===========================================================================
-# Hardening — config update error paths
+# 硬化——配置更新出错路径
 # ===========================================================================
 
 
@@ -4758,7 +4758,7 @@ class TestConfigUpdateErrors:
         """FileNotFoundError when extensions_config.json cannot be located."""
         skill = MagicMock()
         skill.name = "some-skill"
-        skill.category = SkillCategory.PUBLIC  # Only PUBLIC skills need extensions_config.json
+        skill.category = SkillCategory.PUBLIC  # 仅 PUBLIC 所需技能 extensions_config.json
 
         with (
             patch("deerflow.skills.storage.local_skill_storage.LocalSkillStorage.load_skills", return_value=[skill]),
@@ -4791,7 +4791,7 @@ class TestConfigUpdateErrors:
 
 
 # ===========================================================================
-# Hardening — stream / chat edge cases
+# 硬化- 流/ 聊天边框
 # ===========================================================================
 
 
@@ -4890,7 +4890,7 @@ class TestStreamHardening:
     def test_messages_without_id(self, client):
         """Messages without id attribute are emitted without crashing."""
         ai = AIMessage(content="no id here")
-        # Forcibly remove the id attribute to simulate edge case.
+        # 强制去除id属性来模拟边缘大小写。
         object.__setattr__(ai, "id", None)
         chunks = [{"messages": [ai]}]
         agent = _make_agent_mock(chunks)
@@ -4901,7 +4901,7 @@ class TestStreamHardening:
         ):
             events = list(client.stream("hi", thread_id="t-noid"))
 
-        # Should produce events without error.
+        # 应产生没有出错的事件。
         assert events[-1].type == "end"
         ai_events = _ai_events(events)
         assert len(ai_events) == 1
@@ -4953,7 +4953,7 @@ class TestStreamHardening:
 
 
 # ===========================================================================
-# Hardening — _serialize_message coverage
+# 硬化——_serialize_message
 # ===========================================================================
 
 
@@ -4970,7 +4970,7 @@ class TestSerializeMessage:
         msg = MagicMock()
         msg.id = "unk-1"
         msg.content = "something"
-        # Not an instance of AIMessage/ToolMessage/HumanMessage/SystemMessage
+        # 并非AIMessage/ ToolMessage / HumanMessage / SystemMessage 的例
         type(msg).__name__ = "CustomMessage"
         result = DeerFlowClient._serialize_message(msg)
         assert result["type"] == "unknown"
@@ -5024,7 +5024,7 @@ class TestSerializeMessage:
 
 
 # ===========================================================================
-# Hardening — upload / delete symlink attack
+# 硬化 — 上传/ 删除同义链接攻击
 # ===========================================================================
 
 
@@ -5035,11 +5035,11 @@ class TestUploadDeleteSymlink:
             uploads_dir = Path(tmp) / "uploads"
             uploads_dir.mkdir()
 
-            # Create a target file outside uploads dir.
+            # 在外上传目录创建目标文件。
             outside = Path(tmp) / "secret.txt"
             outside.write_text("sensitive data")
 
-            # Create a symlink inside uploads dir pointing to outside file.
+            # 创建内部的同义链接， 上传指向外部文件的目录。
             link = uploads_dir / "harmless.txt"
             try:
                 link.symlink_to(outside)
@@ -5049,12 +5049,12 @@ class TestUploadDeleteSymlink:
                 raise
 
             with patch("deerflow.client.get_uploads_dir", return_value=uploads_dir), patch("deerflow.client.ensure_uploads_dir", return_value=uploads_dir):
-                # The resolved path of the symlink escapes uploads_dir,
-                # so path traversal check should catch it.
+                # 共通道的解析道出 uploads_dir,
+                # 所以道道道道道检查应该能接住。
                 with pytest.raises(PathTraversalError):
                     client.delete_upload("thread-1", "harmless.txt")
 
-            # The outside file must NOT have been deleted.
+            # 外部文件必须删除 NOT.
             assert outside.exists()
 
     def test_delete_upload_symlink_to_sibling_upload(self, client):
@@ -5175,7 +5175,7 @@ class TestUploadDeleteSymlink:
 
 
 # ===========================================================================
-# Hardening — artifact edge cases
+# 硬化-产物边缘箱
 # ===========================================================================
 
 
@@ -5212,7 +5212,7 @@ class TestArtifactHardening:
 
 
 # ===========================================================================
-# BUG DETECTION — tests that expose real bugs in client.py
+# BUG DETECTION ——出自出道真虫的试验 client.py.
 # ===========================================================================
 
 
@@ -5245,7 +5245,7 @@ class TestUploadDuplicateFilenames:
             real_copy(src, dst)
             staging = next(uploads.glob(".upload-*.part"), None)
             if staging is None:
-                # Source capture happens outside uploads, before staging.
+                # 源头捕捉发生在上传之外，在上传之前。
                 return
             copy_count += 1
             if copy_count == (2 if companion else 1):
@@ -5313,7 +5313,7 @@ class TestUploadDuplicateFilenames:
                         opened_sources.add(Path(file))
                         wait = True
             if wait:
-                # All callers reach the real copy before any publishes its name.
+                # 所有打电话者在公布姓名之前都会收到真实副本。
                 try:
                     all_ready.wait(timeout=15)
                 except BaseException:
@@ -5428,18 +5428,18 @@ class TestUploadDuplicateFilenames:
             assert result["success"] is True
             assert len(result["files"]) == 2
 
-            # Both files exist on disk with distinct names.
+            # 这两个文件都存在于有不同名称的磁盘上。
             disk_files = sorted(p.name for p in uploads_dir.iterdir())
             assert disk_files == ["data.txt", "data_1.txt"]
 
-            # First keeps original name, second is renamed.
+            # 初为保留原名，后为更名。
             assert result["files"][0]["filename"] == "data.txt"
             assert "original_filename" not in result["files"][0]
 
             assert result["files"][1]["filename"] == "data_1.txt"
             assert result["files"][1]["original_filename"] == "data.txt"
 
-            # Content preserved correctly.
+            # 内容保存正确。
             assert (uploads_dir / "data.txt").read_text() == "version A"
             assert (uploads_dir / "data_1.txt").read_text() == "version B"
 
@@ -5506,7 +5506,7 @@ class TestBugArtifactPrefixMatchTooLoose:
             paths.sandbox_outputs_dir("t1", user_id=user_id).mkdir(parents=True)
 
             with patch("deerflow.client.get_paths", return_value=paths):
-                # Accepted at prefix check, but fails because it's a directory.
+                # 在前缀检查时接受，但因是目录而失败。
                 with pytest.raises(ValueError, match="not a file"):
                     client.get_artifact("t1", "mnt/user-data")
 
@@ -5528,7 +5528,7 @@ class TestBugListUploadsDeadCode:
             with patch("deerflow.uploads.manager.get_paths", return_value=mock_paths):
                 result = client.list_uploads("thread-fresh")
 
-            # Read path should NOT create the directory
+            # 读取路径应 NOT 创建目录
             assert not non_existent.exists()
             assert result == {"files": [], "count": 0}
 

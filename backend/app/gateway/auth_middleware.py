@@ -33,7 +33,7 @@ from deerflow.runtime.user_context import reset_current_user, set_current_user
 
 logger = logging.getLogger(__name__)
 
-# Paths that never require authentication.
+# 永远不需要认证的路径。
 _PUBLIC_PATH_PREFIXES: tuple[str, ...] = (
     "/health",
     "/docs",
@@ -41,12 +41,12 @@ _PUBLIC_PATH_PREFIXES: tuple[str, ...] = (
     "/openapi.json",
     "/api/v1/auth/oauth/",
     "/api/v1/auth/callback/",
-    # Inbound webhooks authenticate themselves via provider-specific signatures
-    # (e.g. GitHub's X-Hub-Signature-256), not session cookies.
+    # 入站 Webhook 通过特定供应商签名 e.g 自我认证。
+    # GitHub 的X-Hub-Signature-256),而不是会话饼干。
     "/api/webhooks/",
 )
 
-# Exact auth paths that are public (login/register/status check).
+# 准确的公用认证路径( 登录/ 注册/ 状态检查)。
 # /api/v1/auth/me, /api/v1/auth/change-password etc. are NOT public.
 _PUBLIC_EXACT_PATHS: frozenset[str] = frozenset(
     {
@@ -96,11 +96,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         internal_user = None
         if is_valid_internal_auth_token(request.headers.get(INTERNAL_AUTH_HEADER_NAME)):
-            # Extract the channel owner user ID from the trusted header.
-            # When present, the synthetic internal user carries the actual
-            # owner identity so that get_effective_user_id() and per-user
-            # filesystem paths (custom skills, memory, thread data) resolve
-            # to the IM channel user instead of falling back to "default".
+            # 从信任的标题中提取频道所有者用户 ID。
+            # 现时，合成内部用户携带实际所有者身份，以便
+            # get_effective_user_id ()和
+            # 每个用户的文件系统路径(海关技能，记忆，会话数
+            # 据)解决到 IM 频道用户，而不是倒回"默认".
             from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME
 
             owner_user_id = request.headers.get(INTERNAL_OWNER_USER_ID_HEADER_NAME)
@@ -108,17 +108,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 owner_user_id = owner_user_id.strip()
             internal_user = get_internal_user(owner_user_id=owner_user_id or None)
             if owner_user_id and not is_auth_disabled():
-                # The internal principal is synthesized from trusted headers
-                # without a users-row lookup, so suspension has no other chance
-                # to bite on this surface (#3462 gap 3): enforce it here, the
-                # one gate every owner-bound internal HTTP call (IM channel
-                # dispatch above all) passes through. Auth-disabled mode is
-                # exempt — its owner header carries the synthetic
-                # auth-disabled identity and no suspendable account exists.
-                # Owner ids without a users row stay allowed (a nonexistent
-                # account cannot be suspended), and a store that cannot be
-                # read cannot hold a suspension verdict either; run admission
-                # re-asserts the check when the row is readable.
+                # 内部主机由信任的抬头合成，没有用户-浏览器的搜索，因
+                # 此悬浮没有其他机会咬到这个表面(L.#3462 3号
+                # 缺口:在这里执行，每个所有者都有一个门，内部 HTTP
+                # 呼叫( 呼叫( 呼叫)IM 频道发送( 最重要的
+                # 是) 是通过。 Auth- disabled 模式为
+                # 免责——其所有者头部带有合成的
+                # 认证无效身份，不存在可中止账户。
+                # 用户行没有用户行的所有人ID允许停
+                # 留(一个不存在的账户不能被中止),
+                # 无法读取的商店也不能持有暂停判决。运
+                # 行录入时会重新刷回该行的可读检查。
                 from app.gateway.deps import get_local_provider
 
                 try:
@@ -142,30 +142,30 @@ class AuthMiddleware(BaseHTTPMiddleware):
         authorization = request.headers.get("authorization")
         pat_scopes: frozenset[str] = frozenset()
 
-        # Non-public path: require session cookie
+        # 非公用路径: 需要会话 cookie
         if internal_user is not None:
             user = internal_user
             auth_source = AUTH_SOURCE_INTERNAL
         elif authorization is not None and not is_auth_disabled():
-            # Bearer (PAT) credential precedence (#4849): a present-but-invalid
-            # Authorization header is a hard 401 and never silently falls back
-            # to the session cookie. This is also what makes the CSRF
-            # middleware's Bearer skip safe — a cross-site attacker cannot ride
-            # a victim's cookie by padding the request with a garbage Bearer
-            # header, because the request dies here before any route runs.
-            # Auth-disabled mode is an operator override of all authentication,
-            # so it stays ahead of the Bearer check (a stray Authorization
-            # header from a proxy must not 401 an E2E sandbox).
+            # 接力器 PAT 证书优先级 #4849: 一个
+            # 当前但无效的授权头是硬的 401, 并且永远不
+            # 会默地回到会话饼干上。 这也使得 CSRF 中间
+            # 软件接力器安全跳过—— 一个跨地点攻击者不能通
+            # 过用垃圾接力器来支撑受害者的请求来骑取接力器。
+            # 头条因为请求在任何路线运行前都会在这里被否决
+            # Auth-disababled模式是所有认证的操作员
+            # 的覆盖，因此它会停留在Bearer检查(代理中一个偏
+            # 移的授权头不能是401 a E2E 沙箱)) 之前。
             from app.gateway.auth.pat import authenticate_pat, is_pat_allowed_route
 
             try:
                 user, pat_scopes = await authenticate_pat(request.app, authorization)
             except HTTPException as exc:
                 return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
-            # Default-deny route boundary (#5041 review P1-1): scopes only
-            # constrain @require_permission routes, so any route outside the
-            # explicit PAT policy is closed to PAT callers outright — an
-            # all-scopes token must not reach undecorated mutation routes.
+            # 默认- 密度路由边界( E)#5041 审查 P1-1)
+            # :范围只限制 @require_permission
+            # 路线，所以任何在明确路线之外 PAT 关闭策略 PAT
+            # 直截了当地——一个全能的符号不能到达无装饰的变异路线。
             if not is_pat_allowed_route(request.method, get_request_route_path(request)):
                 return JSONResponse(
                     status_code=403,
@@ -173,17 +173,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 )
             auth_source = AUTH_SOURCE_PAT
         elif access_token:
-            # Strict JWT validation: reject junk/expired tokens with 401
-            # right here instead of silently passing through. This closes
-            # the "junk cookie bypass" gap (AUTH_TEST_PLAN test 7.5.8):
-            # without this, non-isolation routes like /api/models would
-            # accept any cookie-shaped string as authentication.
+            # 严格 JWT 验证:用401号牌在这里拒绝废品/过期的代币，而
+            # 不是默默地通过。这关闭了"junk cookie byprotect
+            # " AUTH_TEST_PLAN 的缺口，测试7.5.8:
+            # 如果没有这个，像 /api/models 这样
+            # 的非同化路线会接受任何饼干形状的字符串作为认证。
             #
-            # We call the *strict* resolver so that fine-grained error
-            # codes (token_expired, token_invalid, user_not_found, …)
-            # propagate from AuthErrorCode, not get flattened into one
-            # generic code. BaseHTTPMiddleware doesn't let HTTPException
-            # bubble up, so we catch and render it as JSONResponse here.
+            # 我们称其为“严格”解析器，以便精确地确定错误代码(
+            # token_expired, token_invalid, user_not_found,
+            # .)从宣传 AuthErrorCode,不要被平
+            # 整成一个通用代码。BaseHTTPMIDERMEP不让HTTP
+            # 排除泡升起，所以我们捕捉到并把它变成JSONResponse。
             from app.gateway.deps import get_current_user_from_request
 
             try:
@@ -207,10 +207,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 },
             )
 
-        # Stamp both request.state.user (for the contextvar pattern)
-        # and request.state.auth (so @require_permission's "auth is
-        # None" branch short-circuits instead of running the entire
-        # JWT-decode + DB-lookup pipeline a second time per request).
+        # 印出 request.state.user (为上下文图案)和
+        # request.state.auth (因此为@ require_permission
+        # 's "Auth is None " 分支短路，而不是运
+        # 行整个 JWT - decode + DB - 期待管道第二次请求).
         request.state.user = user
         request.state.auth_source = auth_source
         permissions = await resolve_route_permissions(
@@ -218,10 +218,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
             is_internal=auth_source == AUTH_SOURCE_INTERNAL,
         )
         if auth_source == AUTH_SOURCE_PAT:
-            # A PAT can only narrow its owning user's permissions: the stored
-            # scopes intersect the resolved route permissions, never widen
-            # them, and role changes / authorization policy stay authoritative
-            # because they were resolved fresh from the owning user above.
+            # A PAT 只能缩小其自有用户权限:所存
+            # 储的瞄准镜会交叉已解析的路由权限，从不
+            # 拓宽，角色更改/授权政策会保持权威，因为
+            # 它们是从上面的自有用户处被解析出新鲜的。
             permissions = [permission for permission in permissions if permission in pat_scopes]
         request.state.auth = AuthContext(user=user, permissions=permissions)
         token = set_current_user(user)

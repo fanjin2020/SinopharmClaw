@@ -132,8 +132,8 @@ async def test_schedule_without_goal_can_patch_to_reused_thread(quota_routes):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("live_count", [19, 20])
 async def test_pause_route_never_reactivates_a_finished_task(quota_routes, live_count):
-    # A finished task has no schedule left to pause; Resume reactivates it.
-    # Pause therefore never moves a terminal task into a live (quota) state.
+    # 已完成的任务没有可用的时间表可暂停。 恢复它。
+    # 因此，暂停绝不将一个终端任务移动到活态(quota)状态。
     client, repo, owner = quota_routes
     await create_task(repo, owner, "terminal")
     await repo.update("terminal", user_id=owner, updates={"status": "completed"})

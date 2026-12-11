@@ -68,7 +68,7 @@ describe("HumanInputCard form validation (DOM)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 
-    // Both required fields flagged; the error node exists and is referenced.
+    // 需要标记的字段。错误节点存在并被引用。
     const amount = screen.getByLabelText(/Amount/);
     const category = screen.getByLabelText(/Category/);
     expect(amount.getAttribute("aria-invalid")).toBe("true");
@@ -76,8 +76,8 @@ describe("HumanInputCard form validation (DOM)", () => {
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("required fields");
 
-    // Fixing ONE field must not unmount the error node the other field's
-    // aria-describedby still points at.
+    // 修补 ONE 字段不能卸载错误节点， 则另一个字
+    // 段的 aria- delacedby 仍然在点上。
     fireEvent.change(amount, { target: { value: "300" } });
     expect(amount.getAttribute("aria-invalid")).toBeNull();
     expect(category.getAttribute("aria-invalid")).toBe("true");
@@ -85,7 +85,7 @@ describe("HumanInputCard form validation (DOM)", () => {
     expect(describedBy).not.toBeNull();
     expect(document.getElementById(describedBy!)).not.toBeNull();
 
-    // Fixing the last invalid field clears the error entirely.
+    // 修复最后一个无效字段可以完全清除错误。
     fireEvent.change(category, { target: { value: "travel" } });
     expect(screen.queryByRole("alert")).toBeNull();
   });

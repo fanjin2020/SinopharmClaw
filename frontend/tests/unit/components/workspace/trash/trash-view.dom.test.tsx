@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 
-// Hoisted doubles for the trash/projects hooks the view reads through.
+// 垃圾/项目双人夹住风景
 const mocks = rs.hoisted(() => {
   class MockTrashNotFoundError extends Error {
     constructor(message: string) {
@@ -42,7 +42,7 @@ const mocks = rs.hoisted(() => {
 });
 
 rs.mock("@/core/trash", () => {
-  // Stable identity across renders: the view flattens ``data.pages``.
+  // 平地的特征平地的风景 ``data.pages``
   const trashResult = {
     data: {
       pages: [
@@ -230,7 +230,7 @@ describe("TrashView", () => {
     await waitFor(() => {
       expect(mocks.restoreMutate).toHaveBeenCalled();
     });
-    // No picker for a conflict — the row simply stays in trash.
+    // 没有冲突挑剔者——排行只是停留在垃圾堆中。
     expect(screen.queryByText("Choose a project")).toBeNull();
     expect(screen.getByText("q3-report.pdf")).toBeDefined();
   });
@@ -300,7 +300,7 @@ describe("TrashView", () => {
   });
 
   it("computes the remaining retention from the configured window", () => {
-    // Trashed 10 days ago with a 7-day window: already past expiry.
+    // 10天前被撞了7天的窗户已经过期了
     mocks.retentionDays = 7;
     mocks.documents = [makeTrashDocument()];
     render(<TrashView />, { wrapper: Wrapper });

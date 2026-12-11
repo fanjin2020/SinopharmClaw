@@ -69,7 +69,7 @@ for (const destination of ["agent-thread", "normal-chat"] as const) {
     await input.press("Enter");
     const createRequest = await intercepted;
     const previousModel = await page.evaluate(
-      // No override and an explicit model-a both select the configured default.
+      // 没有覆盖， 并且一个明确的模型 - a 都选择了配置的默认。
       (id) => localStorage.getItem(`deerflow.thread-model.${id}`) ?? "model-a",
       createdId,
     );
@@ -92,7 +92,7 @@ for (const destination of ["agent-thread", "normal-chat"] as const) {
       expect(response).not.toBeNull();
       expect(response!.ok()).toBe(true);
       await response!.finished();
-      // The response body and its submit continuation settle before the next paint.
+      // 反应机体及其提交延续在下一张油漆之前就已结算。
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>

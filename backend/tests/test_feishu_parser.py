@@ -134,22 +134,22 @@ def test_feishu_on_message_plain_text():
     config = {"app_id": "test", "app_secret": "test"}
     channel = FeishuChannel(bus, config)
 
-    # Create mock event
+    # 创建模拟事件
     event = MagicMock()
     event.event.message.chat_id = "chat_1"
     event.event.message.message_id = "msg_1"
     event.event.message.root_id = None
     event.event.sender.sender_id.open_id = "user_1"
 
-    # Plain text content
+    # 纯文本内容
     content_dict = {"text": "Hello world"}
     event.event.message.content = json.dumps(content_dict)
 
-    # Call _on_message
+    # 电话_on_message
     channel._on_message(event)
 
-    # Since main_loop isn't running in this synchronous test, we can't easily assert on bus,
-    # but we can intercept _make_inbound to check the parsed text.
+    # 由于 main_loop 在本次同步测试中并不运行，所以我们无法轻易地
+    # 在公交车上断言，但可以截取_make_inbound来检查解析出的案文。
     with pytest.MonkeyPatch.context() as m:
         mock_make_inbound = MagicMock()
         m.setattr(channel, "_make_inbound", mock_make_inbound)
@@ -173,10 +173,10 @@ def test_feishu_stop_joins_ws_thread_off_the_event_loop():
     async def go():
         channel = FeishuChannel(MessageBus(), {"app_id": "test", "app_secret": "test"})
         release = threading.Event()
-        # lark's ws client never returns from start(), so the join in stop()
-        # waits out its timeout; this thread blocks the same way, bounded so a
-        # join run on the event loop fails the assertion below instead of
-        # hanging the test.
+        # lark的 ws客户端从头到尾都永远不会
+        # 返回，所以站()中的加盟会等待其超时。
+        # 这个会话挡住同样的方式，因此事件回路上的
+        # 加盟运行会失败下面的断言而不是挂起测试。
         ws_thread = threading.Thread(target=release.wait, args=(2,), daemon=True)
         ws_thread.start()
         channel._thread = ws_thread
@@ -416,7 +416,7 @@ def test_feishu_stop_aborts_transport_when_peer_never_acks_close(monkeypatch, ca
             await channel.start()
             thread = channel._thread
             await asyncio.wait_for(peer.accepted.wait(), 5)
-            # Wait for lark to finish its dial (it assigns _conn under _lock).
+            # 等云雀完成拨号(它分配到_conn在_lock下).
             connection = await wait_until(lambda: channel._ws_client is not None and not channel._ws_client._lock.locked() and channel._ws_client._conn)
             sock = transport_socket(connection)
             assert sock.fileno() != -1
@@ -428,7 +428,7 @@ def test_feishu_stop_aborts_transport_when_peer_never_acks_close(monkeypatch, ca
             assert elapsed < 5, f"stop() took {elapsed:.2f}s"
             assert not thread.is_alive()
             assert channel._thread is None
-            # The socket is released by stop() itself, not by a later GC pass.
+            # 套接字由站()本身释放，而不是由后 GC 通过。
             assert sock.fileno() == -1
             assert "transport aborted" in caplog.text
             await asyncio.wait_for(peer.closed.wait(), 5)
@@ -466,14 +466,14 @@ def test_feishu_on_message_rich_text():
     config = {"app_id": "test", "app_secret": "test"}
     channel = FeishuChannel(bus, config)
 
-    # Create mock event
+    # 创建模拟事件
     event = MagicMock()
     event.event.message.chat_id = "chat_1"
     event.event.message.message_id = "msg_1"
     event.event.message.root_id = None
     event.event.sender.sender_id.open_id = "user_1"
 
-    # Rich text content (topic group / post)
+    # 内容丰富的文本( 主题组/ 邮箱)
     content_dict = {"content": [[{"tag": "text", "text": "Paragraph 1, part 1."}, {"tag": "text", "text": "Paragraph 1, part 2."}], [{"tag": "at", "text": "@bot"}, {"tag": "text", "text": " Paragraph 2."}]]}
     event.event.message.content = json.dumps(content_dict)
 
@@ -485,8 +485,8 @@ def test_feishu_on_message_rich_text():
         mock_make_inbound.assert_called_once()
         parsed_text = mock_make_inbound.call_args[1]["text"]
 
-        # Expected text:
-        # Paragraph 1, part 1. Paragraph 1, part 2.
+        # 预期案文:
+        # 第1部分，第1部分，第2部分。
         #
         # @bot  Paragraph 2.
         assert "Paragraph 1, part 1. Paragraph 1, part 2." in parsed_text
@@ -787,7 +787,7 @@ def test_feishu_on_message_extracts_image_and_file_keys():
     event.event.message.root_id = None
     event.event.sender.sender_id.open_id = "user_1"
 
-    # Rich text with one image and one file element.
+    # 富文本， 包含一个图像和一个文件元素。
     event.event.message.content = json.dumps(
         {
             "content": [
@@ -845,8 +845,8 @@ async def _on_message_from_sdk_loop(channel: FeishuChannel, event) -> float:
             async def frame_handler() -> float:
                 assert asyncio.get_running_loop() is sdk_loop
                 started = time.monotonic()
-                channel._on_message(event)  # synchronous call from inside the SDK's running loop
-                return time.monotonic() - started  # how long the SDK's loop was blocked
+                channel._on_message(event)  # 从 SDK 运行的回路内同步调用
+                return time.monotonic() - started  # 封存 SDK 环路的长度
 
             return sdk_loop.run_until_complete(frame_handler())
         finally:
@@ -946,7 +946,7 @@ def test_feishu_on_message_drops_a_store_backed_message_without_a_running_gatewa
     batch.assert_not_called()
     assert "main loop not running, cannot resolve_topic_mapping" in caplog.text
     assert "dropping message msg_reply" in caplog.text
-    assert len(bus._inbound_reservations) == 0  # the intake slot taken before routing came back
+    assert len(bus._inbound_reservations) == 0  # 路由返回前的收取槽
 
 
 def test_feishu_slow_store_defers_the_reply_until_it_resolves_to_the_mapped_parent_thread(monkeypatch, caplog):
@@ -968,18 +968,18 @@ def test_feishu_slow_store_defers_the_reply_until_it_resolves_to_the_mapped_pare
 
         with caplog.at_level("WARNING", logger="app.channels.feishu"):
             blocked_for = await _on_message_from_sdk_loop(channel, event)
-            assert blocked_for < feishu_module.FEISHU_STORE_BRIDGE_TIMEOUT_SECONDS + 0.5  # the lark loop is released at the short bound
-            assert dispatched == []  # unresolved: not routed as a miss
+            assert blocked_for < feishu_module.FEISHU_STORE_BRIDGE_TIMEOUT_SECONDS + 0.5  # 云雀环被放出在短边
+            assert dispatched == []  # 未解决:未作为错失路由
             await asyncio.sleep(0.3)
-            assert dispatched == []  # still waiting for the database, retrying on the Gateway loop
+            assert dispatched == []  # 仍在等待数据库，在网关回路上重试
 
             gate.set()
             await _eventually(lambda: len(dispatched) == 1)
 
         inbound = dispatched[0]
-        assert inbound.topic_id == "om_card" and inbound.metadata["topic_id"] == "om_card"  # thread A, not the unknown root
+        assert inbound.topic_id == "om_card" and inbound.metadata["topic_id"] == "om_card"  # 会话 A,不是未知的根，是根头
         assert inbound.thread_ts == "msg_reply"
-        assert await inner.get_thread_id("feishu", "chat_1", topic_id="om_card") == "thread-a"  # no alias overwrite
+        assert await inner.get_thread_id("feishu", "chat_1", topic_id="om_card") == "thread-a"  # 无别名覆盖
         assert "dropping message" not in caplog.text
         assert "Gateway loop itself" not in caplog.text
 
@@ -991,7 +991,7 @@ def test_feishu_store_that_never_answers_drops_the_message_instead_of_opening_a_
         _fast_store_budgets(monkeypatch, total=0.6)
         inner = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
         await inner.set_thread_id("feishu", "chat_1", "thread-a", topic_id="om_card", user_id="user_1")
-        store = _GatedStore(inner, asyncio.Event())  # never set
+        store = _GatedStore(inner, asyncio.Event())  # 从未设置
         channel = FeishuChannel(MessageBus(), {"app_id": "test", "app_secret": "test", "channel_store": store})
         dispatched: list = []
         monkeypatch.setattr(channel, "_schedule_prepare_inbound", lambda msg_id, inbound, **kwargs: dispatched.append(inbound))
@@ -1002,9 +1002,9 @@ def test_feishu_store_that_never_answers_drops_the_message_instead_of_opening_a_
             await _eventually(lambda: "dropping message msg_reply" in caplog.text)
             await asyncio.sleep(0.2)
 
-        assert dispatched == []  # never routed as a miss
+        assert dispatched == []  # 从未被选中
         assert await inner.get_thread_id("feishu", "chat_1", topic_id="om_card") == "thread-a"
-        assert store.lookups >= 2  # it kept retrying up to the total budget before giving up
+        assert store.lookups >= 2  # 继续尝试到预算总额之后，才放弃
 
     _run(go())
 
@@ -1034,19 +1034,19 @@ def test_feishu_deferred_burst_is_bounded_by_inbound_queue_maxsize(monkeypatch, 
             for i in range(6):
                 await _on_message_from_sdk_loop(channel, _reply_event(f"msg_{i}"))
             await asyncio.sleep(0.3)
-            assert bus.inbound_queue.qsize() == 0  # nothing routed as a miss
+            assert bus.inbound_queue.qsize() == 0  # 无线索
             retained = len(bus._inbound_reservations)
-            assert retained == 3  # exactly the configured bound is retained (one slot per deferred message)
+            assert retained == 3  # 保留精确配置的绑定值( 每个被推迟的信件一个插槽)
             dropped = [line for line in caplog.text.splitlines() if "dropping message" in line]
             assert len(dropped) == 3 and all("intake capacity" in line for line in dropped)
 
             gate.set()
             delivered = [await asyncio.wait_for(bus.get_inbound(), timeout=5) for _ in range(3)]
-        assert [m.thread_ts for m in delivered] == ["msg_0", "msg_1", "msg_2"]  # FIFO, the oldest survivors
+        assert [m.thread_ts for m in delivered] == ["msg_0", "msg_1", "msg_2"]  # FIFO,最年长的幸存者
         assert all(m.topic_id == "om_card" for m in delivered)
         await _eventually(lambda: len(bus._inbound_reservations) == 0)
         assert bus.inbound_queue.qsize() == 0
-        # Capacity is back: the bound can be reserved again in full.
+        # 容量回放:约束可以再次被完全保留。
         probes = [bus.reserve_inbound(delivered[0]) for _ in range(3)]
         for probe in probes:
             probe.release()
@@ -1062,7 +1062,7 @@ def test_feishu_deferred_message_budget_runs_from_arrival_and_releases_capacity_
     async def go():
         _fast_store_budgets(monkeypatch, total=0.5)
         inner = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
-        store = _GatedStore(inner, asyncio.Event())  # never answers
+        store = _GatedStore(inner, asyncio.Event())  # 永远不回答
         bus = MessageBus(inbound_queue_maxsize=4)
         channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test", "channel_store": store})
         channel._main_loop = asyncio.get_running_loop()
@@ -1076,9 +1076,9 @@ def test_feishu_deferred_message_budget_runs_from_arrival_and_releases_capacity_
         with caplog.at_level("WARNING", logger="app.channels.feishu"):
             await channel._drain_deferred_routing("chat_1", queue, None)
 
-        assert store.lookups == lookups_before  # expired at the head: no retry spent on it
+        assert store.lookups == lookups_before  # 头部过期: 没有重试用过
         assert "dropping message msg_expired" in caplog.text
-        assert len(bus._inbound_reservations) == 0  # the slot came back
+        assert len(bus._inbound_reservations) == 0  # 插槽又回来了
         assert "chat_1" not in channel._deferred_routing
 
     _run(go())
@@ -1088,7 +1088,7 @@ def test_feishu_stop_releases_deferred_intake_reservations(monkeypatch, caplog):
     async def go():
         _fast_store_budgets(monkeypatch, total=30.0)
         inner = JsonChannelStore(path=Path(tempfile.mkdtemp()) / "store.json")
-        store = _GatedStore(inner, asyncio.Event())  # never answers
+        store = _GatedStore(inner, asyncio.Event())  # 永远不回答
         bus = MessageBus(inbound_queue_maxsize=4)
         channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test", "channel_store": store})
         await _on_message_from_sdk_loop(channel, _reply_event("msg_0"))
@@ -1096,7 +1096,7 @@ def test_feishu_stop_releases_deferred_intake_reservations(monkeypatch, caplog):
         assert len(bus._inbound_reservations) == 2
 
         with caplog.at_level("WARNING", logger="app.channels.feishu"):
-            await channel._close_and_drain_threadsafe_futures()  # what stop() does to in-flight work
+            await channel._close_and_drain_threadsafe_futures()  # 飞行中的工作所遭遇的()停留
         assert len(bus._inbound_reservations) == 0
         assert channel._deferred_routing == {}
         assert "dropping 2 deferred messages for chat chat_1" in caplog.text or "dropping 1 deferred messages for chat chat_1" in caplog.text
@@ -1118,7 +1118,7 @@ def test_feishu_deferred_messages_keep_per_chat_fifo_order(monkeypatch):
         monkeypatch.setattr(channel, "_schedule_prepare_inbound", lambda msg_id, inbound, **kwargs: dispatched.append(inbound))
 
         await _on_message_from_sdk_loop(channel, _make_text_event("first", message_id="msg_first", root_id="om_unknown_root", parent_id="om_card"))
-        # Needs no store answer itself (no root/parent/thread), but queues behind the deferred predecessor.
+        # 不需要存储自答( 没有 root/ crowd/ thread), 但排入被推迟的前身后面。
         blocked_for = await _on_message_from_sdk_loop(channel, _make_text_event("second", message_id="msg_second"))
         assert blocked_for < 0.2
         await asyncio.sleep(0.3)
@@ -1155,9 +1155,9 @@ def test_feishu_sdk_loop_callback_still_consults_the_stored_parent_mapping(caplo
                 await _on_message_from_sdk_loop(channel, event)
 
         metadata = mock_make_inbound.call_args.kwargs["metadata"]
-        assert metadata["topic_id"] == "om_card"  # the persisted parent mapping won, via the bridge
+        assert metadata["topic_id"] == "om_card"  # 坚持的父地图通过桥赢得
         assert metadata[RESOLVED_FROM_PENDING_CLARIFICATION_METADATA_KEY] is False
-        assert key in channel._pending_clarifications  # the unrelated clarification was not consumed
+        assert key in channel._pending_clarifications  # 未作任何澄清
         assert "event-loop thread" not in caplog.text
         assert "Gateway loop" not in caplog.text
         assert "main loop not running" not in caplog.text
@@ -1264,7 +1264,7 @@ def _make_file_event(
 def test_feishu_batches_top_level_file_messages_from_same_user(monkeypatch):
     async def go():
         monkeypatch.setattr("app.channels.feishu.FEISHU_INBOUND_BATCH_WINDOW_SECONDS", 0.01)
-        # Keep both callbacks inside the batch window even on a busy CI runner.
+        # 将两个回调都保留在批量窗口内，甚至一个忙碌 CI 跑道)的跑道上。
         monkeypatch.setattr("app.channels.feishu.time.time", lambda: 1_000.0)
         bus = MessageBus()
         channel = FeishuChannel(bus, {"app_id": "test", "app_secret": "test"})
@@ -1439,7 +1439,7 @@ def test_feishu_plain_reply_consumes_pending_clarification_topic():
             assert metadata["topic_id"] == "om_original"
             assert metadata[RESOLVED_FROM_PENDING_CLARIFICATION_METADATA_KEY] is True
             assert channel._pending_key("chat_1", "user_1") not in channel._pending_clarifications
-            # The pending clarification's mapping was restored through the store on the Gateway loop.
+            # 有待澄清的地平线通过商店在网关回路被恢复。
             assert await store.get_thread_id("feishu", "chat_1", topic_id="om_original") == "deer-thread-1"
 
     _run(go())

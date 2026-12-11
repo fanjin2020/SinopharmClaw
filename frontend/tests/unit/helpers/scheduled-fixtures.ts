@@ -9,12 +9,12 @@ import type {
 } from "@/core/scheduled-tasks/types";
 
 /**
- * Live-recorded chat / run-thread fixtures shared with the Playwright specs
- * (`tests/e2e/fixtures/scheduled/live-*.json`, recorded on DeepSeek Flash
- * during the PR1 acceptance run; demo data, fictional names):
- * - `weekday-chat`: create (after a read_file), trial, edit, pause, resume;
- * - `minute-chat`: create a per-minute task (after a read_file);
- * - `minute-run`: scheduled run 2, which reads the file and stops the task.
+ * 现场录制聊天/运行行走测试夹具与《京都议定书》 Playwright 规格( N)
+ * `tests/e2e/fixtures/scheduled/live-*.json`,
+ * 记录在 DeepSeek 闪光在 PR1 接受运行。 演示数据， 虚构名称 :
+ * - `weekday-chat`:创建(在a read_file 后),试运行，编辑，暂停，恢复;
+ * - `minute-chat`: 创建每分钟任务(a后 read_file );
+ * - `minute-run`:预定运行2,读取文件并停止任务。
  */
 export type ScheduledThreadFixture = {
   thread_id: string;
@@ -38,7 +38,7 @@ function liveBundle(file: string): Record<string, unknown> {
   ) as Record<string, unknown>;
 }
 
-/** The live per-minute task (paused by its agent in run 2) and its runs, newest first. */
+/** 每分钟一次的现场任务(由跑道2跑道智能体停放),以及跑道，最先更新。 */
 export function loadLiveMinuteTask(): {
   task: ScheduledTask;
   runs: ScheduledTaskRun[];
@@ -68,8 +68,8 @@ export const SCHEDULED_GOAL_NOTES_CONTRACT = JSON.parse(
 ) as { scheduled_origin_key: string };
 
 /**
- * The same thread with the scheduled launch turned into an ordinary user
- * message, for "behaves like a normal turn" comparisons.
+ * 同样的会话随着预定的发布而变成了普通的
+ * 用户信息，因为"行为像正常的转会"比较。
  */
 export function withOrdinaryHumanTurn(messages: Message[]): Message[] {
   return messages.map((message) =>

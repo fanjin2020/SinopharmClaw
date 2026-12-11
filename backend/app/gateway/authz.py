@@ -59,7 +59,7 @@ T = TypeVar("T")
 logger = logging.getLogger(__name__)
 
 
-# Permission constants
+# 允许常数
 class Permissions:
     """Permission constants for resource:action format."""
 
@@ -77,11 +77,11 @@ class Permissions:
     PROJECTS_WRITE = "projects:write"
     PROJECTS_DELETE = "projects:delete"
 
-    # Memory (per-user memory data surfaced by /api/memory*)
+    # 记忆 (用户数) 记忆数据显示于 /api/memory*)
     MEMORY_READ = "memory:read"
     MEMORY_WRITE = "memory:write"
 
-    # Custom agents and the per-user USER.md profile (/api/agents*, /api/user-profile)
+    # 自定义智能体和每个用户 USER.md 的配置文件 /api/agents *, /api/user-profile
     AGENTS_READ = "agents:read"
     AGENTS_WRITE = "agents:write"
 
@@ -206,9 +206,9 @@ async def _route_authorization_config_async() -> AuthorizationConfig:
     return await asyncio.to_thread(_get_route_authorization_config)
 
 
-# --- Provider cache (W1/F1) ---
-# Keyed by config object identity (id) so the expensive model_dump() signature
-# is only recomputed when get_app_config() returns a new object (hot-reload).
+# ---提供方缓存 W1 / F1 --由配置对象身份(id)
+# 键入，所以昂贵 model_dump 的签名只在
+# get_app_config ()返回新对象(热重载)时才重制。
 _route_provider_cache: dict[str, AuthorizationProvider] = {}
 _route_provider_config_id: int | None = None
 _route_provider_config_sig: str | None = None
@@ -251,20 +251,20 @@ def _get_cached_route_provider(config: AuthorizationConfig) -> AuthorizationProv
 
     config_id = id(config)
 
-    # Fast path: same config object as last time → return cached provider.
+    # 快路:与上回所保存的相容对象相同 ~ 提供方。
     if config_id == _route_provider_config_id and _route_provider_cache:
         return _route_provider_cache.get("provider")
 
-    # Config object changed (hot-reload): compute signature to check if
-    # content actually changed or just the wrapper object identity.
+    # 配置对象已更改( 热- 重装): 计算签名以检
+    # 查内容是否实际更改， 或者仅仅是包装对象身份。
     sig = repr(sorted(config.model_dump().items()))
     if sig == _route_provider_config_sig and _route_provider_cache:
-        # Same content, different object — update id, reuse provider.
+        # 内容相同，对象不同——更新代号，再用提供方。
         _route_provider_config_id = config_id
         return _route_provider_cache.get("provider")
 
-    # Content changed (or first call): re-resolve into a local first,
-    # then publish id + sig + provider together to avoid a race window.
+    # 内容被更改(或先调出):重新解为本地先发，再将id
+    # + sig + 提供方一起发布，以避开赛事窗口。
     _route_provider_cache.clear()
 
     provider = resolve_authorization_provider(config)
@@ -297,10 +297,10 @@ async def resolve_route_permissions(user: User, *, is_internal: bool) -> list[st
         logger.warning("Failed to resolve authorization provider for Gateway routes", exc_info=True)
         return [] if config.fail_closed else list(_ALL_PERMISSIONS)
 
-    # Align with Phase 1B's tool path: internal callers (IM channel workers,
-    # scheduler) have system_role="internal", which is not a real RBAC role.
-    # Omit it so default_role applies, mirroring inject_authenticated_user_context
-    # which pops user_role for internal callers without a resolved owner.
+    # 与阶段一B的工具路径相适应:内部呼叫者 IM 频道工作人员调度器
+    # 有 system_role ="内部",这并非真实角色 RBAC.
+    # 照着 default_role,照出 inject_authenticated_user_context,
+    # 即为没有确定主人的内部呼叫者提供 user_role。
     from app.gateway.internal_auth import INTERNAL_SYSTEM_ROLE
 
     user_role = getattr(user, "system_role", None)
@@ -318,7 +318,7 @@ async def resolve_route_permissions(user: User, *, is_internal: bool) -> list[st
         default_role=config.default_role,
     )
 
-    # Evaluate all permissions in parallel (W2).
+    # 以平行方式评价所有权限 W2。
     async def _evaluate(permission: str) -> str | None:
         _, action = permission.split(":", maxsplit=1)
         request = AuthzRequest(
@@ -418,7 +418,7 @@ def authorize_model_use(user: User, model_name: str | None, *, is_internal: bool
     """
     if model_name is None:
         if not app_config.models:
-            return  # The caller's existing no-model handling remains authoritative.
+            return  # 呼叫者现有的无型号处理方式仍然具有权威性。
         model_name = app_config.models[0].name
     detail = f"Model '{model_name}' is not available for your role"
     try:
@@ -511,29 +511,29 @@ def authorize_sandbox_for_request(
     except SandboxAuthorizationError:
         raise
     except Exception:
-        # Defense-in-depth: provider resolution and authorize() errors are
-        # already converted to SandboxAuthorizationError (or allowed under
-        # fail-open) one layer down inside authorize_sandbox_execution, so this
-        # normally only catches config-read failures here (e.g. get_config()
-        # raising in a config-less environment). Those must not 500 the
-        # upload/artifact route — degrade per fail_closed instead.
+        # 防御深度:提供方分辨率和授权() 错误已经转换为
+        # SandboxAuthorizationError (或允许在故障打开下)
+        # 内部一层 authorize_sandbox_execution,
+        # 所以通常这里只发现配置读出故障 e.g. get_config
+        # ()) 在无配置的环境中升起。 这些不能是500。
+        # 上传/艺术路线——按 fail_closed 降解。
         logger.warning("Failed to resolve authorization provider for sandbox:execute", exc_info=True)
         if config.fail_closed:
             raise SandboxAuthorizationError(role=context.get("user_role")) from None
 
 
-# --- Plugin resource authorization -------------------------------------------
+# -- --插件资源授权 -- -- —— —— —— —— —— —— —— —— —— —— —— ——
 #
-# The plugin request paths deliberately do NOT reuse the route provider cache
-# above: that cache is synchronous, constructs inline on the calling thread and
-# keys on config identity alone, so a hit cannot prove the instance belongs to
-# the caller's event loop. A plugin provider may be loop-affine (its
-# ``__init__`` may create an asyncio client), so this cache keys on
-# ``(config signature, loop key)`` and never hands a loop-built instance to a
-# sync caller or to a different loop.
+# 插件请求路径故意做到 NOT 重新使用路径提供方
+# 上面缓存: 缓存是同步的， 构造在调用时内置会话
+# 和仅在配置身份上的密钥，所以一个命中无法证明实
+# 例属于呼叫者的事件循环。 提供方可能是环亚基(它
+# 的) ``__init__``,所以此缓存密钥在
+# ``(config signature, loop key)``,
+# 并且从不将一个循环所建的实例交给同步调用器或不同的循环。
 
 _PLUGIN_PROVIDER_SYNC_SLOT = object()
-#: loop_key → (config signature, provider, owning loop or None for the sync slot).
+#: loop_key → (配置签名， 提供方， 拥有回路或 None 同步槽。
 _plugin_provider_cache: dict[object, tuple[str, AuthorizationProvider, asyncio.AbstractEventLoop | None]] = {}
 
 
@@ -651,12 +651,12 @@ async def _aget_cached_plugin_provider(config: AuthorizationConfig) -> Authoriza
         return cached[1]
 
     if getattr(config, "provider", None) is None:
-        # Nothing to import; preserve the resolver's own "enabled but unconfigured" error.
+        # 无可导入。 保存解析器本身的"启用但未配置"错误。
         provider = resolve_authorization_provider(config)
     else:
         spec = await asyncio.to_thread(resolve_authorization_provider_spec, config)
-        # Construction stays on the calling loop: async providers may create
-        # loop-affine clients in ``__init__``.
+        # 建筑仍停留在调用回路:async 提供方可能在
+        # ``__init__`` 中创建回路-affine客户端。
         provider = construct_authorization_provider(spec, config)
     if provider is None:
         raise ValueError("authorization is enabled but provider resolution returned None")
@@ -746,7 +746,7 @@ async def authorize_plugin_action_for_request(request: Request, *, namespace: st
             raise _plugin_action_denied() from None
         return
     if provider is None:
-        # Authorization is disabled: today's behavior.
+        # 授权被禁:今天的行为。
         return
     try:
         await aenforce_plugin_action(
@@ -842,9 +842,9 @@ async def try_acquire_sandbox_for_request(
             release_on_last=release_on_last,
         )
     except SandboxClientUnavailableError as error:
-        # The manager already reconciled this acquire without binding our
-        # holder. Preserve the callers' missing-client error path and avoid
-        # requesting a second release.
+        # 管理器已经调和了此获取， 但没有绑定
+        # 我们的持有人。 请保存呼叫者的缺失客户
+        # 端错误路径， 并避免请求第二次发布。
         return SandboxRequestLease(
             sandbox=None,
             sandbox_id=error.sandbox_id,
@@ -893,7 +893,7 @@ def _is_internal_caller(request: Request, user: Any) -> bool:
         return True
     if getattr(user, "system_role", None) == INTERNAL_SYSTEM_ROLE:
         return True
-    # Decorator-only path: check the internal token header directly.
+    # 装饰者- 只使用路径: 直接检查内部的符号头。
     internal_token = request.headers.get(INTERNAL_AUTH_HEADER_NAME) if hasattr(request, "headers") else None
     if internal_token and is_valid_internal_auth_token(internal_token):
         return True
@@ -926,9 +926,9 @@ def require_auth[**P, T](func: Callable[P, T]) -> Callable[P, T]:
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
         request = kwargs.get("request")
         if request is None:
-            # Unit tests may call decorated handlers directly without a
-            # FastAPI Request object. Inject a minimal request stub when
-            # the wrapped function declares `request`.
+            # 单元测试可以直接调用装饰处理器， 而无需一个
+            # FastAPI 请求对象。 当被包裹的函数声
+            # 明 `request` 时， 插入最小请求根。
             if "request" in inspect.signature(func).parameters:
                 kwargs["request"] = _make_test_request_stub()
             else:
@@ -938,7 +938,7 @@ def require_auth[**P, T](func: Callable[P, T]) -> Callable[P, T]:
         if getattr(request, "_deerflow_test_bypass_auth", False):
             return await func(*args, **kwargs)
 
-        # Authenticate and set context
+        # 认证和设置上下文
         auth_context = await _authenticate(request)
         request.state.auth = auth_context
 
@@ -993,9 +993,9 @@ def require_permission(
     def decorator(func: Callable[P, T]) -> Callable[P, T]:
         @functools.wraps(func)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            # Bind the wrapped signature so a request passed positionally
-            # (direct calls in unit tests, non-FastAPI callers) is honored
-            # instead of colliding with an injected keyword stub.
+            # 将包裹的签名捆绑起来，因此一个请求以位
+            # 置通过(单位测试中直接呼叫，非快取API
+            # 呼叫),而不是与被注入的关键字根相撞。
             signature = inspect.signature(func)
             try:
                 bound = signature.bind(*args, **kwargs)
@@ -1005,12 +1005,12 @@ def require_permission(
             if request is None and bound is not None:
                 request = bound.arguments.get("request")
             if request is None:
-                # Unit tests may call decorated route handlers directly — with
-                # or without constructing a FastAPI Request object — and may
-                # pass ``request`` positionally. The full-signature bind at
-                # the top of this wrapper already recovered a positional
-                # request, so only the stub injection for handlers that
-                # declare ``request`` but received none remains here.
+                # 单元测试可以直接调用装饰的路由处理器——无论
+                # 是否构造 FastAPI 请求对象——也可以
+                # 通过 ``request`` 位置。 完全签
+                # 名装入这个包装器顶端已经恢复了位置请求，所以
+                # 只有处理器的接发器注射器才能得到这样的信号。
+                # 声明 ``request``,但没有收到任何保留。
                 if "request" in signature.parameters:
                     kwargs["request"] = _make_test_request_stub()
                     request = kwargs["request"]
@@ -1028,22 +1028,22 @@ def require_permission(
             if not auth.is_authenticated:
                 raise HTTPException(status_code=401, detail="Authentication required")
 
-            # Check permission
+            # 检查权限
             if not auth.has_permission(resource, action):
                 raise HTTPException(
                     status_code=403,
                     detail=f"Permission denied: {resource}:{action}",
                 )
 
-            # Owner check for thread-specific resources.
+            # 所有者检查特定线索资源。
             #
-            # 2.0-rc moved thread metadata into the SQL persistence layer
-            # (``threads_meta`` table). We verify ownership via
-            # ``ThreadMetaStore.check_access``: it returns True for
-            # missing rows (untracked legacy thread) and for rows whose
-            # ``user_id`` is NULL (shared / pre-auth data), so this is
-            # strict-deny rather than strict-allow — only an *existing*
-            # row with a *different* user_id triggers 404.
+            # 已移动 2. 0 弧会话元数据输入 SQL 持久性层(
+            # ``threads_meta`` 表格中。我们通过“表格”来核实所有权。
+            # ``ThreadMetaStore.check_access``:
+            # 它返回 True 丢失行(未跟踪遗留) 会话)和对行
+            # ``user_id`` 实值 NULL (共享/ 预生数据),所以这是
+            # 严格地说，而不是严格地说，只有一条* 存在的* 排，
+            # 有一个* 不同的* user_id 触发404。
             if owner_check:
                 from app.gateway.internal_auth import INTERNAL_OWNER_USER_ID_HEADER_NAME, INTERNAL_SYSTEM_ROLE
 
@@ -1062,14 +1062,14 @@ def require_permission(
                     require_existing=require_existing,
                 )
                 if not allowed and getattr(auth.user, "system_role", None) == INTERNAL_SYSTEM_ROLE:
-                    # Trusted internal callers (channel workers) also act for
-                    # the connection owner carried in X-DeerFlow-Owner-User-Id.
-                    # Scope the check to that owner instead of bypassing it; a
-                    # leaked internal token must not grant cross-user thread
-                    # access. The header is honored only after ``auth`` proved
-                    # the caller holds the internal token (mirrors
-                    # get_trusted_internal_owner_user_id, which keys off the
-                    # middleware-stamped ``request.state.user``).
+                    # 受信任的内部呼叫者(频道工作人员)也为X- DeerFlow
+                    # -Owner-User-Id所携带的连接所有人行事。
+                    # 检查范围是该所有者，而不是绕过它。泄露的内部
+                    # 信使不能允许交叉用户会话进入。只有在
+                    # ``auth`` 证明呼叫者持有内部信使(镜像
+                    # get_trusted_internal_owner_user_id
+                    # )之后，才尊重信使。
+                    # 中相相器被打出 ``request.state.user``.
                     header_owner = (request.headers.get(INTERNAL_OWNER_USER_ID_HEADER_NAME) or "").strip()
                     if header_owner:
                         allowed = await thread_store.check_access(

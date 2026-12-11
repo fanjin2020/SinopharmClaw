@@ -74,8 +74,8 @@ class _FakeRunManager:
         pass
 
     async def shutdown(self, *, timeout: float = 5.0) -> None:
-        # No in-flight tasks in these startup-recovery tests; langgraph_runtime
-        # drains the manager on teardown, so the double must accept the call.
+        # 在这些起动恢复测试中，没有飞行中的任务。
+        # langgraph_runtime 在拆卸时排出经理，所以替身必须接受呼叫。
         self.shutdown_calls += 1
 
 
@@ -346,8 +346,8 @@ async def test_sql_runtime_shares_run_repository_with_scheduler(monkeypatch):
     async def noop(*_args, **_kwargs):
         return None
 
-    # This test asserts repository identity, not SQL startup/recovery. Its
-    # session factory is intentionally an opaque sentinel, not a usable DB.
+    # 测试中声称仓库身份，而不是 SQL 启动/恢复。它
+    # 的会话工厂是有意的不透明哨兵，而不是可用的 DB。
     monkeypatch.setattr("deerflow.extensions.host_capabilities.HostCapabilities.start", noop)
     monkeypatch.setattr(engine_module, "init_engine_from_config", noop)
     monkeypatch.setattr(engine_module, "get_session_factory", lambda: session_factory)

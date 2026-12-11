@@ -38,7 +38,7 @@ def extract_location_block(content: str, location_selector: str) -> str:
     match = marker.search(content)
     assert match, f"could not find `location {location_selector}` block"
 
-    start = match.end() - 1  # index of the opening brace
+    start = match.end() - 1  # 打开的括号索引
     depth = 0
     for i, ch in enumerate(content[start:], start=start):
         if ch == "{":
@@ -59,7 +59,7 @@ def parse_body_size_bytes(block: str) -> int:
 
 
 def parse_read_timeout_seconds(block: str) -> int:
-    # Anchored to the start of a line so a commented-out directive does not count.
+    # 被困在一行的起步处，所以一个评论出出局指令不算数。
     match = re.search(r"^\s*proxy_read_timeout\s+(\d+)([smh]?)\s*;", block, re.M)
     assert match, "no active proxy_read_timeout directive"
     value, unit = match.groups()

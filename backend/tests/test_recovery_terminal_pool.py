@@ -42,7 +42,7 @@ async def pooled_database(request, tmp_path):
             if schema:
                 await connection.execute(text(f'CREATE SCHEMA "{schema}"'))
             await connection.run_sync(lambda c: RunRow.metadata.create_all(c, tables=[RunRow.__table__, RunChangeClockRow.__table__, RunEventRow.__table__, RunEventThreadSeqRow.__table__]))
-        # Separate factories sharing an engine are still the same connection pool.
+        # 分离的工厂共用一款发动机仍然是同一个接通池。
         run_store = RunRepository(async_sessionmaker(engine, expire_on_commit=False))
         events = DbRunEventStore(async_sessionmaker(engine, expire_on_commit=False))
         yield SimpleNamespace(engine=engine, runs=run_store, events=events)
@@ -94,8 +94,8 @@ async def test_transaction_guard_keeps_differently_bound_run_store(pooled_databa
     db = pooled_database
     await db.runs.put("run", thread_id="thread", user_id="alice", status="error")
     guard = RecoveryTerminalPublisher(db.events, db.runs).lifecycle_guard(thread_id="thread", run_id="run", user_id="alice")
-    # No tables: using the caller's unrelated database would fail or read the
-    # wrong Run. Compatibility is engine identity, not session-factory identity.
+    # 没有表格: 使用调用者无关的数据库会失败或读取错误
+    # 的 Run。 兼容性是引擎身份， 不是会话因素身份。
     unrelated_engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     try:
         async with async_sessionmaker(unrelated_engine)() as session:

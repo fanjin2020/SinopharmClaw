@@ -31,8 +31,8 @@ def _local_runtime(tmp_path: Path) -> SimpleNamespace:
 
 def test_read_file_tool_binary_file_returns_actionable_hint(tmp_path, monkeypatch) -> None:
     runtime = _local_runtime(tmp_path)
-    # .xlsx is a zip container: header bytes PK\x03\x04 plus a non-UTF-8 byte 0x82
-    # that makes strict UTF-8 decoding fail (the exact byte seen in the field logs).
+    # .xlsx是一个拉链容器:头字节 PK \x03\x04加上一个非- UTF
+    # -8字节0x82,使得严格 UTF -8解码失败(字段日志中看到的精确字节).
     (tmp_path / "uploads" / "data.xlsx").write_bytes(b"PK\x03\x04\x14\x00\x00\x00\x08\x00\x82\x6a\xb1\x55")
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_sandbox_initialized", lambda runtime: LocalSandbox("t1"))
     monkeypatch.setattr("deerflow.sandbox.tools.ensure_thread_directories_exist", lambda runtime: None)
@@ -45,7 +45,7 @@ def test_read_file_tool_binary_file_returns_actionable_hint(tmp_path, monkeypatc
 
     assert "Unexpected error" not in result, result
     assert "binary" in result.lower(), result
-    # The model must be steered to bash + pandas/openpyxl, not another read_file.
+    # 模型必须被引导去击打+熊猫/openpyxl,而不是另一个 read_file.
     assert "bash" in result.lower(), result
 
 

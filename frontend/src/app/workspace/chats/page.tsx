@@ -68,11 +68,11 @@ export default function ChatsPage() {
     });
   }, [threads, search, t.pages.untitled]);
 
-  // Sentinel-based auto load-more for the unfiltered list (issue #3482).
-  // In search mode we deliberately do NOT auto-paginate, otherwise an empty
-  // filtered view would keep the sentinel in the viewport and drain the
-  // entire backend list one page at a time.  Searching falls back to an
-  // explicit button so users can still reach older conversations on demand.
+  // 以哨兵为主的汽车加载-更多为未过滤列表(出 #3482.
+  // 在搜索模式中，我们故意进行 NOT 自动贴图，
+  // 否则一个空的过滤视图会将监控器保存在取景口，并
+  // 一次排出整个后端列表一页。 搜索会回到一个明确
+  // 的按钮，这样用户仍可以根据要求到达更旧的对讲。
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const element = sentinelRef.current;
@@ -151,8 +151,8 @@ export default function ChatsPage() {
                       const title = titleOfThread(thread, t.pages.untitled);
                       const unread = thread.unread === true;
                       const origin = threadOriginOf(thread);
-                      // The unread label replaces the row's name; the time
-                      // stays announced as its description.
+                      // 未读标签取代行名。时
+                      // 间保留为被宣布的描述。
                       const timeId = `thread-time-${thread.thread_id}`;
                       return (
                         <div

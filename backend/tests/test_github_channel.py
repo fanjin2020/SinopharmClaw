@@ -27,14 +27,14 @@ def test_github_channel_registered() -> None:
 
 
 def test_github_channel_capabilities_non_streaming() -> None:
-    # GitHub comments are single-shot; no in-place editing (yet).
+    # GitHub 评论为一发。没有就地编辑(yet).
     assert CHANNEL_CAPABILITIES["github"]["supports_streaming"] is False
 
 
 def test_github_channel_does_not_import_writeback() -> None:
     """The ``writeback`` module has been deleted — confirm the channel does
     not re-import it under any name."""
-    # Check both the old module path and any httpx usage inside the channel
+    # 检查频道内旧模块路径和任何 httpx 用途
     assert "app.gateway.github.writeback" not in dir(github_channel_module)
 
 
@@ -130,13 +130,13 @@ async def test_send_tolerates_missing_metadata(monkeypatch: pytest.MonkeyPatch, 
         chat_id="a/b",
         thread_id="t",
         text="hi",
-        metadata={},  # no github block at all
+        metadata={},  # 完全没有基图布区块
     )
     with caplog.at_level(logging.INFO, logger="app.channels.github"):
         await channel.send(out)
 
     tripwire.assert_not_awaited()
-    # ``chat_id`` falls in as the repo when metadata is absent.
+    # ``chat_id`` 与元数据缺席时的仓库一样。
     assert any("a/b" in rec.message for rec in caplog.records)
 
 

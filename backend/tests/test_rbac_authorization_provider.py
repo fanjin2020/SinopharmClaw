@@ -9,7 +9,7 @@ import pytest
 from deerflow.authz.provider import AuthzRequest, Principal
 from deerflow.authz.rbac import RbacAuthorizationProvider
 
-# --- Helpers ---
+# - 帮手 - -
 
 
 def _make_request(
@@ -31,7 +31,7 @@ def _provider(roles: dict) -> RbacAuthorizationProvider:
     return RbacAuthorizationProvider(roles=roles)
 
 
-# --- Allow semantics ---
+# -- -- 允许语义 -- --
 
 
 class TestAllowSemantics:
@@ -68,7 +68,7 @@ class TestAllowSemantics:
         assert p.authorize(_make_request(target="web_search")).allow is True
 
 
-# --- Deny semantics ---
+# - 否定语义 - -
 
 
 class TestDenySemantics:
@@ -89,7 +89,7 @@ class TestDenySemantics:
         assert p.authorize(_make_request(target="bash")).allow is False
 
 
-# --- Resource mapping ---
+# -- -- 资源绘图 -- --
 
 
 class TestResourceMapping:
@@ -141,7 +141,7 @@ class TestResourceMapping:
     def test_resource_config_missing_means_unrestricted(self):
         """If a role has no policy for a resource type, it's unrestricted."""
         p = _provider({"user": {"tools": {"allow": ["web_search"]}}})
-        # No model policy configured → unrestricted
+        # 没有配置示范政策 + 无限制
         assert p.authorize(_make_request(resource="model", target="any")).allow is True
 
     def test_plugin_action_maps_to_plugin_actions(self):
@@ -174,12 +174,12 @@ class TestResourceMapping:
         p = _provider({"user": {"plugin_management": {"allow": [read_target]}}})
 
         assert p.authorize(_make_request(resource="plugin_management", action="read", target=read_target)).allow is True
-        # The same call under the write action is still denied: the target carries the authority.
+        # 写作动作下的同一项呼吁仍然被拒绝:目标带有权威。
         assert p.authorize(_make_request(resource="plugin_management", action="write", target=write_target)).allow is False
         assert p.authorize(_make_request(resource="plugin_management", action="write", target=read_target)).allow is True
 
 
-# --- Role resolution ---
+# -- -- 角色解决 -- --
 
 
 class TestRoleResolution:
@@ -289,7 +289,7 @@ class TestFilterResources:
             p.filter_resources(Principal(role="user"), "tool", candidates)
 
 
-# --- Request validation ---
+# -- -- 请求验证 -- --
 
 
 class TestRequestValidation:
@@ -323,7 +323,7 @@ class TestRequestValidation:
             asyncio.run(p.aauthorize(_make_request(target=target)))
 
 
-# --- Sync / async parity ---
+# -- -- 同步/ 同步对等 -- --
 
 
 class TestSyncAsyncParity:
@@ -336,7 +336,7 @@ class TestSyncAsyncParity:
         assert sync.reasons[0].code == async_.reasons[0].code
 
 
-# --- Construction validation ---
+# -- -- 建筑验证 -- --
 
 
 class TestConstructionValidation:
@@ -421,7 +421,7 @@ class TestConstructionValidation:
             RbacAuthorizationProvider(roles={"user": {"tools": {1: "bad", "other": "bad"}}})
 
 
-# --- Config immutability ---
+# - -- 配置可移 -- --
 
 
 class TestConfigImmutability:
@@ -430,18 +430,18 @@ class TestConfigImmutability:
     def test_mutating_config_after_construction_does_not_change_behavior(self):
         roles_config = {"user": {"tools": {"allow": ["bash"]}}}
         p = RbacAuthorizationProvider(roles=roles_config)
-        # Mutate the original config
+        # 更改原始配置
         roles_config["user"]["tools"]["allow"] = ["web_search"]
         roles_config["admin"] = {"tools": {"allow": "*"}}
-        # Provider should still use the original compiled policy
+        # 提供方仍应使用最初汇编的政策
         assert p.authorize(_make_request(target="bash")).allow is True
         assert p.authorize(_make_request(target="web_search")).allow is False
-        # Unknown role added to config should not be known to provider
+        # 配置中添加的未知角色不应为提供方。
         with pytest.raises(ValueError, match="Unknown role"):
             p.authorize(_make_request(role="admin", target="bash"))
 
 
-# --- Protocol conformance ---
+# -- -- 协议遵守 -- --
 
 
 class TestProtocolConformance:

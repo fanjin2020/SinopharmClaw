@@ -129,16 +129,16 @@ class ArtifactCaptureMiddleware(AgentMiddleware[AgentState]):
 
     @staticmethod
     def _occurrence_key(kind: str, thread_id: str, message_id: str | None, tool_call_id: str, index: int) -> str:
-        # Graph message reducers assign durable IDs, including to imported
-        # history. The index fallback supports standalone ID-less hook callers.
+        # 图形信件减少器会指定耐用ID, 包括导入历史。
+        # 索引回退支持独立 ID - 无钩呼叫器。
         seed = [thread_id, message_id, tool_call_id, index if message_id is None or kind == "call" else 0]
         return kind + ":" + hashlib.sha256(json.dumps(seed).encode("utf-8")).hexdigest()
 
     def _track_consumption(self, state: AgentState, thread_id: str = "", pending_entries: list[ArtifactEntry] | None = None) -> dict | None:
-        # The effective registry includes entries being captured in this very
-        # before_model call: an AIMessage may already reference a handle whose
-        # registration rides along in the same update, and settling the scan as
-        # "quiet" on a transient miss would lose the consumption mark forever.
+        # 有效的注册包括在这个 before_model
+        # 呼叫中被捕获的条目: AIMessage可能已
+        # 经引用一个在同一个更新中同时进行注册的手柄，将
+        # 扫描作为"静音"放入瞬间误入会永远失去消耗标记。
         registry_items: list[Any] = [*(state.get("tool_artifacts") or []), *(pending_entries or [])]
         handle_map: dict[str, ArtifactEntry] = {entry["handle"]: cast(ArtifactEntry, entry) for entry in registry_items if isinstance(entry, dict)}
 
@@ -155,9 +155,9 @@ class ArtifactCaptureMiddleware(AgentMiddleware[AgentState]):
                 args = tool_call.get("args")
                 if not tool_call_id or not isinstance(args, dict):
                     continue
-                # Args are immutable once in state. Settle the call only when
-                # every referenced handle resolved against the effective
-                # registry; a transient miss retries next round.
+                # 参数在状态下一次是不可改变的。 只有在每个引
+                # 用的手柄都与有效注册程序相悖的情况下才能解
+                # 决调用问题。 下一轮会重复一次。 时间不灵。
                 fallback_index = occurrences.get(tool_call_id, 0)
                 occurrences[tool_call_id] = fallback_index + 1
                 quiet_key = self._occurrence_key("call", thread_id, message.id, tool_call_id, tool_index if message.id is not None else fallback_index)
@@ -175,9 +175,9 @@ class ArtifactCaptureMiddleware(AgentMiddleware[AgentState]):
                     updated: dict[str, Any] = {**entry, "consumed_by": [*consumed, tool_call_id]}
                     consumed_updates.append(cast(ArtifactEntry, updated))
                     handle_map[handle] = consumed_updates[-1]
-                # A missing entry may arrive in the next capture round. Retry
-                # once, then settle permanently missing/evicted handles. Both
-                # attempts are checkpointed, so restarts cannot reset the bound.
+                # 缺少的条目可能在下一个抓取回合中到达。 重复一
+                # 次， 然后永久地解决丢失/ 已验证的控点。
+                # 两次尝试都经过检查， 因此重启无法重设绑定值。
                 retry_key = "retry:" + quiet_key
                 settled_key = quiet_key if not had_unresolved or retry_key in processed else retry_key
                 processed.add(settled_key)

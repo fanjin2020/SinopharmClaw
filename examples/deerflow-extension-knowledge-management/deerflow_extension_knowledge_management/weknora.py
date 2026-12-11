@@ -115,7 +115,7 @@ class WeKnoraManagement:
                         raw.extend(part)
                     payload = json.loads(raw)
         except (httpx.HTTPError, ValueError) as exc:
-            # Never log exception text, request URLs, response bodies or chains.
+            # 永不日志例外文本，请求 URL,响应机构或链条。
             logger.warning("Knowledge management provider request failed: %s", type(exc).__name__)
             raise RuntimeError("Provider response unavailable; reconcile state before retrying a write") from None
         if not isinstance(payload, dict) or payload.get("success") is not True or not isinstance(payload.get("data"), dict):
@@ -165,8 +165,8 @@ class WeKnoraManagement:
                 raise RuntimeError("Invalid provider chunking configuration")
             if existing.get("enable_parent_child") is True:
                 raise NotImplementedError("Chunk overrides are unsupported in parent-child mode")
-            # v0.8.3 merges nonzero integers but treats enable_parent_child as
-            # authoritative even when omitted. Preserve its full base snapshot.
+            # v0.8.3 合并了非零整数， 但即使省略， 也视
+            # enable_parent_child 为权威。 保留其完整的底片快照。
             if options.chunk_overlap == 0 and existing.get("chunk_overlap") != 0:
                 raise NotImplementedError("This provider cannot override nonzero overlap with zero")
             result["chunking_config"] = {**existing, "chunk_size": options.chunk_size, "chunk_overlap": options.chunk_overlap}
@@ -227,7 +227,7 @@ class WeKnoraManagement:
         config = self._options(options, await self._base(conn, base))
         await self._document(conn, base, document)
         suffix = "reparse" if action == "reprocess" else "cancel-parse"
-        # Omit empty overrides: upstream retains the original processing policy.
+        # Omit 空置覆盖:上游保留了原始处理策略。
         kwargs = {"json": {"process_config": config}} if config else {}
         data = await self._request(conn, "POST", f"/api/v1/knowledge/{document}/{suffix}", **kwargs)
         return self._result(conn, base, data, document)

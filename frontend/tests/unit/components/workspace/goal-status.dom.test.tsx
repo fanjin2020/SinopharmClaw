@@ -87,7 +87,7 @@ function liveRegion() {
   return section().querySelector('[role="status"]')!;
 }
 
-/** The row text a sighted user reads, without the screen-reader-only parts. */
+/** 视取用户所读取的行文本， 而不包含屏幕阅读器的仅部分。 */
 function visibleRowText() {
   const row = section().firstElementChild!;
   return [
@@ -313,7 +313,7 @@ describe("GoalStatus details", () => {
   });
 
   it("shows no checker note for a paused goal", () => {
-    // A skipped clear leaves the earlier unmet verdict in last_evaluation.
+    // 先前的判决 last_evaluation 没有执行,
     render(
       bar({
         goal: makeGoal({
@@ -343,7 +343,7 @@ describe("GoalStatus details", () => {
     fireEvent.click(toggle());
     expect(expanded()).toBe("true");
 
-    // A language switch keeps it open; a counter-free re-render too.
+    // 一个语言开关保持开口。一个反放还原器也。
     rerender(bar({ goal: { ...limit } }, "zh-CN"));
     expect(screen.getByRole("button", { name: "收起详情" })).toBeTruthy();
     rerender(bar({ goal: limit }));
@@ -360,7 +360,7 @@ describe("GoalStatus details", () => {
     rerender(bar({ goal: limit }));
     fireEvent.click(toggle());
     expect(expanded()).toBe("true");
-    // The same state of another goal, as after a thread switch.
+    // 目标状态与目标状态相同会话开关。
     rerender(
       bar({
         goal: stoodDown("max_continuations_reached", {
@@ -598,7 +598,7 @@ describe("GoalStatus visuals", () => {
     expect(leading().querySelector(".lucide-target")).toBeNull();
     expect(leading().querySelector(".lucide-circle-check")).not.toBeNull();
     expect(leading().className).toContain("text-emerald-600");
-    // The color change follows the reduced-motion setting.
+    // 颜色变化遵循了减动设置。
     expect(leading().className.split(" ")).toContain(
       "motion-safe:transition-colors",
     );

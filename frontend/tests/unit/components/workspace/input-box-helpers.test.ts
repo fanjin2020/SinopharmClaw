@@ -32,8 +32,8 @@ function makeSkill(name: string, enabled = true): Skill {
   } as Skill;
 }
 
-// Builtin command names are bare (no leading slash); the composer renders them
-// as `/${name}`. Mirror that shape here.
+// 已建命令名称是空的( 没有主斜线); 作曲者将
+// 它们变成 `/${name}`。 镜像在此形状。
 const builtins: SlashCommandSuggestion[] = [
   {
     name: "goal",
@@ -139,8 +139,8 @@ describe("getGoalObjectiveCounter", () => {
       overLimit: true,
     });
 
-    // Interior whitespace is preserved in the request body, so it must count
-    // toward the same raw max_length enforced by the backend binding.
+    // 请求体中保留了内部白空间，因此它必须算向由后
+    // 端绑定所执行的同一种生 max_length.
     const padded = `${"a".repeat(2000)}    ${"a".repeat(1999)}`;
     expect(getGoalObjectiveCounter(`/goal ${padded}`)).toEqual({
       length: MAX_GOAL_OBJECTIVE_CHARS + 3,
@@ -267,8 +267,8 @@ describe("canPolishInput", () => {
     expect(canPolishInput("/web-dev build a polished page")).toBe(true);
     expect(canPolishInput("/goalkeeper do thing")).toBe(true);
     expect(canPolishInput("/helper explain this")).toBe(true);
-    // `/help` is not a real builtin command in the composer, so it stays
-    // eligible like any other slash skill prompt.
+    // `/help` 并不是作曲家中真正的内置命令，
+    // 因此它像其他任何斜线技能的快取一样保留了资格。
     expect(canPolishInput("/help")).toBe(true);
     expect(canPolishInput("/help me")).toBe(true);
   });

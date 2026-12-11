@@ -86,7 +86,7 @@ def test_provider_preserves_reference_image_mime(monkeypatch, tmp_path, provider
             assert reference["image"]["mimeType"] == expected_mime
             assert base64.b64decode(reference["image"]["bytesBase64Encoded"]) == image_bytes
     else:
-        # MiniMax uses only the first reference, as documented by the skill.
+        # MiniMax 只使用第一种参考，由技能所记载。
         prefix, encoded = request["first_frame_image"].split(",", 1)
         assert prefix == f"data:{images[0][2]};base64"
         assert base64.b64decode(encoded) == images[0][1]

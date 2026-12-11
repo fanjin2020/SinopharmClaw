@@ -29,8 +29,8 @@ def test_knowledge_base_config_is_provider_agnostic() -> None:
     assert config.model_dump() == {"enabled": True, "scope_selection_enabled": True}
 
 
-# Only the upgrade-script test shells out; it needs Git Bash on Windows (the
-# WSL launcher and Store alias stubs cannot run the repo scripts).
+# 只有升级的标注测试壳出局。它需要Git Bash在Windows上
+# (即 WSL 的出局器和Store别名的活字根)不能运行仓库脚本。
 SCRIPT_BASH = find_script_bash()
 
 
@@ -39,7 +39,7 @@ def _make_config_files(tmpdir: Path, user_config: dict, example_config: dict) ->
     config_path = tmpdir / "config.yaml"
     example_path = tmpdir / "config.example.yaml"
 
-    # Minimal valid config needs sandbox
+    # 最小有效配置需求沙箱
     defaults = {
         "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
     }
@@ -113,7 +113,7 @@ def test_no_example_file_no_warning(caplog):
         config_path = Path(tmpdir) / "config.yaml"
         with open(config_path, "w", encoding="utf-8") as f:
             yaml.dump({"sandbox": {"use": "test"}}, f)
-        # No config.example.yaml created
+        # 编号 config.example.yaml 已创建
 
         with caplog.at_level(logging.WARNING, logger="deerflow.config.app_config"):
             AppConfig._check_config_version({}, config_path)
@@ -125,10 +125,10 @@ def test_string_config_version_does_not_raise_type_error(caplog):
     with tempfile.TemporaryDirectory() as tmpdir:
         config_path = _make_config_files(
             Path(tmpdir),
-            user_config={"config_version": "1"},  # string, as YAML can produce
+            user_config={"config_version": "1"},  # 字符串， 如 YAML 可以生成
             example_config={"config_version": 2},
         )
-        # Must not raise TypeError: '<' not supported between instances of 'str' and 'int'
+        # 不得加高 TypeError: '' 无法在 “ str” 和 “ int” 的实例之间支持。
         AppConfig._check_config_version({"config_version": "1"}, config_path)
 
 
@@ -226,7 +226,7 @@ def test_version_41_config_moves_legacy_ragflow_settings_to_tool(tmp_path):
                 "name": "knowledge_search",
                 "group": "knowledge",
                 "use": "deerflow.community.ragflow.tools:knowledge_search_tool",
-                # Explicit tool values win over the legacy global value.
+                # 明确的工具价值战胜了遗留的全球价值。
                 "api_key": "$CURRENT_RAGFLOW_API_KEY",
             }
         ],
@@ -269,7 +269,7 @@ def test_version_41_tools_only_ragflow_config_enables_knowledge_capability(tmp_p
     legacy = {
         "config_version": 41,
         "sandbox": {"use": "deerflow.sandbox.local:LocalSandboxProvider"},
-        # This was the documented enablement path before knowledge_base existed.
+        # 这是在 knowledge_base 存在之前有文献记载的赋能路径。
         "tools": [
             {
                 "name": "knowledge_search",
@@ -504,7 +504,7 @@ def test_version_26_config_reported_outdated_against_example(caplog):
 def test_config_upgrade_adds_security_fail_closed_preserving_user_values():
     """config-upgrade merges security_fail_closed: true without touching existing skill_evolution values."""
     example = _load_repo_example()
-    # A version-26 user who customized skill_evolution but predates the new field.
+    # 一个定制 skill_evolution 但比新字段更早的26版本用户。
     user = {
         "config_version": 26,
         "skill_evolution": {
@@ -516,9 +516,9 @@ def test_config_upgrade_adds_security_fail_closed_preserving_user_values():
     _merge_missing(user, example)
     user["config_version"] = example["config_version"]
 
-    # New persisted field is merged in with the example's fail-closed default.
+    # 新的持久字段被合并到示例的失败关闭默认值中。
     assert user["skill_evolution"]["security_fail_closed"] is True
-    # The user's existing skill_evolution values are preserved unchanged.
+    # 用户现有的 skill_evolution 值保持不变地保留。
     assert user["skill_evolution"]["enabled"] is True
     assert user["skill_evolution"]["moderation_model_name"] == "custom-moderation-model"
     assert user["config_version"] == example["config_version"]
@@ -586,7 +586,7 @@ def test_version_46_pii_enabled_config_upgrade_generates_token_secret(tmp_path):
     secret = upgraded["pii_redaction"]["token_secret"]
     assert isinstance(secret, str) and len(secret) >= 16
 
-    # The upgraded deployment passes the now-mandatory validation.
+    # 升级部署通过现在的强制性验证。
     app_config = AppConfig.model_validate(upgraded)
     assert app_config.pii_redaction.token_secret == secret
 

@@ -85,8 +85,8 @@ def test_public_result_urls_are_kept(field):
 
 
 def test_screened_value_is_the_one_returned():
-    # Returning the raw string after screening only the decision would hand the
-    # model a URL the owner never vetted.
+    # 筛选后返回原始字符串， 只有决定会
+    # 把车主从未审查过的车型交给 URL。
     organic = InfoQuestClient.clean_results(_envelope(organic=[{"url": "  https://example.com/p  ", "title": "Row"}]))
     images = InfoQuestClient.clean_results_with_image_search(_envelope(images_results=[{"original": "  https://example.com/p  ", "title": "Row"}]))
     news = InfoQuestClient.clean_results(_envelope(top_stories={"items": [{"url": "  https://example.com/p  ", "title": "Row"}]}))

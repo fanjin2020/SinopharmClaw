@@ -27,7 +27,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-# Pre-import so lazy imports inside the service are cached no-ops under the gate.
+# 服务内部的进口如此懒惰的预进口品在门下被缓存出"无".
 import deerflow.persistence.models  # noqa: F401
 from app.channels.leadership import ChannelLeadership, RenewOutcome
 from app.channels.runtime_config_store import SqlChannelRuntimeConfigStore
@@ -77,7 +77,7 @@ async def test_lease_round_trip_does_not_block_loop(repo) -> None:
     holder = ChannelLeadership(repo, owner_id="A", lease_seconds=30, grace_seconds=10)
     peer = ChannelLeadership(repo, owner_id="B", lease_seconds=30, grace_seconds=10)
     assert await holder.acquire("telegram") is True
-    assert await peer.acquire("telegram") is False  # refusal plus the observation read
+    assert await peer.acquire("telegram") is False  # 拒绝加观察改为
     assert await holder.renew("telegram", transport_running=True) is RenewOutcome.RENEWED
     await holder.release("telegram")
     assert await peer.acquire("telegram") is True

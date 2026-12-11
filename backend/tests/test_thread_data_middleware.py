@@ -65,8 +65,8 @@ class TestThreadDataMiddleware:
         assert runtime.context == {}
 
     def test_before_agent_handles_none_context_with_trailing_human_message(self, tmp_path, monkeypatch):
-        # Regression: run_id was read via the unguarded `runtime.context`, so a None context plus a
-        # trailing HumanMessage raised AttributeError (thread_id still resolves from config.configurable).
+        # 后退: run_id 通过无人看守 `runtime.context` 读取，因此上下文 None 加上后继
+        # HumanMessage 提出 AttributeError thread_id,仍由 config.configurable 解去。
         middleware = ThreadDataMiddleware(base_dir=str(tmp_path), lazy_init=True)
         runtime = Runtime(context=None)
         monkeypatch.setattr(

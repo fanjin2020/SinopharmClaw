@@ -21,8 +21,8 @@ import type { User } from "@/core/auth/types";
 import { DEFAULT_LOCALE } from "@/core/i18n";
 import { I18nProvider } from "@/core/i18n/context";
 
-// PromptInput clears the composer only when onSubmit resolves, so these tests
-// drive the real panel and composer and control just the send outcome.
+// PromptInput 只有在 onSubmit 解决后才能清除作
+// 曲家，因此这些测试驱动了真正的面板和作曲家，并控制了仅仅发送结果。
 
 const mocks = rs.hoisted(() => ({
   createSidecarThread: rs.fn(),
@@ -88,7 +88,7 @@ function Setup({ threadId }: { threadId: string | null }) {
       role: "assistant",
       content: "Earlier answer",
     });
-    // Run once: the setters are stable for the provider's lifetime.
+    // 跑一次:定点器在提供方的一生中稳定。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;

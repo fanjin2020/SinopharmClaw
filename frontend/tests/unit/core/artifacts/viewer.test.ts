@@ -170,8 +170,8 @@ describe("artifactViewerTitle", () => {
 
 describe("buildArtifactViewerURL", () => {
   test("addresses the viewer route for any target, markdown or not", () => {
-    // resolveArtifactOpenURL sends non-markdown to the Gateway; rebuilding the
-    // window's own address must not follow that branch.
+    // resolveArtifactOpenURL 将非
+    // 马克下发到网关。重建窗口自己的地址不得跟随该分行。
     const params = viewerParams(
       buildArtifactViewerURL({
         filepath: "/mnt/user-data/outputs/diagram.png",
@@ -197,15 +197,15 @@ describe("returning to the viewer after re-authentication", () => {
       loginUrl.slice(loginUrl.indexOf("?") + 1),
     ).get("next");
 
-    // The login page drops a `next` it considers unsafe — notably anything
-    // containing a raw colon — which would strand the window on /workspace.
+    // 登录页会减少一个 `next`,它认为不安全，特别是含有
+    // 生结肠的任何东西，它会把窗口拉上 /workspace.
     expect(validateAuthNextPath(nextPath)).toBe(nextPath);
     expect(parseArtifactViewerParams(viewerParams(nextPath!))).toEqual(target);
   });
 });
 
 describe("requiresAuthenticatedViewer", () => {
-  // A real allowlisted showcase artifact — see STATIC_DEMO_ARTIFACTS.
+  // 真正允许的上市展示产物——见 STATIC_DEMO_ARTIFACTS.
   const demoThreadId = "3823e443-4e2b-4679-b496-a9506eae462b";
   const demoFilepath = "/mnt/user-data/outputs/fei-fei-li-podcast-timeline.md";
 
@@ -220,7 +220,7 @@ describe("requiresAuthenticatedViewer", () => {
   });
 
   test("gates a mock target the public demo route does not serve", () => {
-    // `mock=true` is caller-supplied, so the allowlist has to be the authority.
+    // `mock=true` 是呼叫者提供，所以许可者必须是权威。
     expect(
       requiresAuthenticatedViewer({
         filepath: "/mnt/user-data/outputs/private-notes.md",

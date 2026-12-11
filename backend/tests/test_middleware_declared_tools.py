@@ -144,7 +144,7 @@ class TestCollectAndDecide:
 
         assert [tool.name for tool in declared] == ["real_decl"]
         assert "cannot be authorized" in caplog.text
-        # The middleware itself is untouched — the entry was never a decision input.
+        # 中间软件本身没有被触及——条目从来就不是决定输入。
         assert len(middleware.tools) == 2
 
     @pytest.mark.parametrize(
@@ -163,8 +163,8 @@ class TestCollectAndDecide:
 
         with pytest.raises(DeclaredToolViewError, match="not a list/tuple"):
             collect_declared_tools([middleware])
-        # Same refusal through the narrowing view and the post-chain verify:
-        # no path re-admits the shape.
+        # 通过缩小视图和链后验证的同样拒绝:
+        # 没有路径可以重新确认形状。
         with pytest.raises(DeclaredToolViewError, match="not a list/tuple"):
             _narrow([middleware], provider=_FilterProvider(["decl"]), outcome=_outcome([], []))
         with pytest.raises(DeclaredToolViewError, match="not a list/tuple"):
@@ -211,7 +211,7 @@ class TestCollectAndDecide:
         second_principal, _, second_candidates = provider.calls[1]
         assert first_candidates == ["regular"]
         assert second_candidates == ["allowed_decl", "denied_decl"]
-        assert second_principal == first_principal  # one principal across both passes
+        assert second_principal == first_principal  # 两名通行证上各有一名校长
         assert second_principal.role == "reviewer"
 
     def test_same_named_new_declarations_reach_the_provider_once(self):
@@ -245,7 +245,7 @@ class TestNarrowingView:
         narrowed = view[0]
         assert narrowed is not original
         assert narrowed.tools == (allowed,)
-        # The caller-owned instance is fully intact.
+        # 呼叫者拥有的个案完全完好无损。
         assert original.tools == [allowed, denied]
 
     def test_fully_authorized_middlewares_keep_identity_and_position(self):
@@ -264,8 +264,8 @@ class TestNarrowingView:
         view, names = _narrow([_DeclaringMiddleware([declared])], provider=_FilterProvider(["decl"]), outcome=_outcome([], []))
 
         assert "decl" in names
-        # Binding convention: declarations are never added to final_tools; the
-        # bound set is LangChain's middleware_tools + regular_tools merge.
+        # 具有约束力的公约:声明从未加入 final_tools;约束的集合是 LangChain
+        # - middleware_tools + regular_tools -合并。
         bound_names = [tool.name for middleware in view for tool in getattr(middleware, "tools", [])]
         assert bound_names == ["decl"]
 
@@ -283,7 +283,7 @@ class TestNarrowingView:
         narrowed = view[0]
         assert narrowed is not original
         assert narrowed.tools == (allowed,)
-        assert len(original.tools) == 2  # caller-owned instance untouched
+        assert len(original.tools) == 2  # 呼叫者拥有的未受影响实例
 
     def test_middleware_with_only_non_collectable_declarations_binds_none(self):
         original = _DeclaringMiddleware([lambda: "not a tool"])
@@ -326,14 +326,14 @@ class TestSeed:
             app_config=app_config,
             authorization_provider=provider,
         )
-        assert authorized_tools == []  # fail_closed denied every candidate
+        assert authorized_tools == []  # fail_closed 拒绝每个候选人
         outcome = layer_one_outcome(candidates, authorized_tools)
 
         view, names = _narrow([_DeclaringMiddleware([_tool("decl")])], provider=resolved, outcome=outcome, app_config=app_config)
 
         assert names == frozenset()
         assert view[0].tools == ()
-        # The recovered provider was never consulted again for the seeded name.
+        # 所收取的提供方从此再也没有被咨询过种子名称。
         assert len(provider.calls) == 1
 
     def test_ordinary_allow_is_never_re_decided_for_a_same_named_declaration(self):
@@ -347,12 +347,12 @@ class TestSeed:
             authorization_provider=provider,
         )
         outcome = layer_one_outcome(candidates, authorized_tools)
-        declared = _tool("decl")  # a *different* object with the same name
+        declared = _tool("decl")  # a * 不同 * 同名对象
 
         view, names = _narrow([_DeclaringMiddleware([declared])], provider=resolved, outcome=outcome, app_config=app_config)
 
         assert "decl" in names
-        assert len(provider.calls) == 1  # verdict reused, never re-submitted
+        assert len(provider.calls) == 1  # 重新使用判决， 永远不再提交
 
     def test_same_named_declaration_cannot_shadow_an_authorized_regular_tool(self):
         """Under the name-keyed merge the regular tools= entry binds; the declared
@@ -365,8 +365,8 @@ class TestSeed:
         view, names = _narrow([_DeclaringMiddleware([declared])], provider=provider, outcome=outcome)
 
         assert names == frozenset({"shared"})
-        assert provider.calls == []  # seeded name: no second decision
-        # LangChain merges middleware_tools + regular_tools, later entry wins.
+        assert provider.calls == []  # 种子名:无第二次裁判 LangChain 合并
+        # middleware_tools + regular_tools 后入胜。
         middleware_tools = [tool for middleware in view for tool in getattr(middleware, "tools", [])]
         merged = {tool.name: tool for tool in [*middleware_tools, regular]}
         assert merged["shared"] is regular
@@ -396,7 +396,7 @@ class TestCopyFailureModes:
         assert [tool.name for tool in original.tools] == ["denied"]
 
         class _Rebuilding(AgentMiddleware):
-            state_schema = object  # non-None so delta normalization copies it
+            state_schema = object  # 无人照样照搬
 
             def __init__(self, tools):
                 super().__init__()
@@ -417,7 +417,7 @@ class TestCopyFailureModes:
 
     def test_state_preserving_copy_passes_the_whole_chain(self):
         class _StatePreserving(AgentMiddleware):
-            state_schema = object  # non-None so delta normalization copies it
+            state_schema = object  # 无人照样照搬
 
             def __init__(self, tools):
                 super().__init__()
@@ -460,10 +460,10 @@ class TestSafeAssignmentPrecondition:
         with pytest.raises(DeclaredToolViewError, match="data descriptor"):
             apply_declared_tool_view([original], authorized_names=frozenset({"kept"}))
 
-        assert setter_calls == []  # the setter was never invoked
+        assert setter_calls == []  # 设置器从未被引用
         assert [tool.name for tool in original.tools] == ["denied", "kept"]
 
-        # A later allowing build on the same instance still binds the tool.
+        # 稍后允许在同一实例的基础上发展，仍会约束这一工具。
         view = apply_declared_tool_view([original], authorized_names=frozenset({"denied", "kept"}))
         assert view[0] is original
         assert [tool.name for tool in view[0].tools] == ["denied", "kept"]
@@ -525,7 +525,7 @@ class TestIsolatedMiddlewareCopyChain:
         recopied = copy.copy(delta[0])
         assert [tool.name for tool in recopied.tools] == ["allowed_decl"]
 
-        # Neither the wrapper nor the contributor's inner was mutated.
+        # 包装器和贡献者的内在都没有变异。
         assert [tool.name for tool in wrapper.tools] == ["allowed_decl", "denied_decl"]
         assert [tool.name for tool in inner.tools] == ["allowed_decl", "denied_decl"]
 
@@ -573,7 +573,7 @@ class TestCrossBuildIsolation:
 
         denying_view, _ = _narrow([original], provider=_FilterProvider(["allowed_decl"]), outcome=_outcome([], []))
         assert [tool.name for tool in denying_view[0].tools] == ["allowed_decl"]
-        assert original.__dict__ == before  # byte-identical after the denying build
+        assert original.__dict__ == before  # 拒绝建设后的同名字节
 
         allowing_view, _ = _narrow([original], provider=_FilterProvider(["allowed_decl", "denied_decl"]), outcome=_outcome([], []))
         assert allowing_view[0] is original
@@ -601,7 +601,7 @@ class TestCrossBuildIsolation:
 
 class TestPlanModeWriteTodos:
     def test_denied_write_todos_is_removed_from_the_bound_name_set(self):
-        provider = _FilterProvider(["bash"])  # policy covers tools, write_todos not allowed
+        provider = _FilterProvider(["bash"])  # 政策涵盖工具， write_todos 不允许
         todo = TodoMiddleware()
         outcome = _outcome(["bash"], ["bash"])
 
@@ -610,7 +610,7 @@ class TestPlanModeWriteTodos:
         bound_names = {tool.name for middleware in view for tool in getattr(middleware, "tools", [])} | {"bash"}
         assert "write_todos" not in bound_names
         assert view[0] is not todo
-        assert [tool.name for tool in todo.tools] == ["write_todos"]  # original untouched
+        assert [tool.name for tool in todo.tools] == ["write_todos"]  # 原始未触及
 
     def test_unrestricted_policy_still_binds_write_todos(self):
         provider = _FilterProvider(["bash", "write_todos"])
@@ -660,7 +660,7 @@ class TestTodoDegradation:
 
         narrowed.wrap_model_call(request, lambda req: seen.append(req) or MagicMock())
 
-        assert seen == [request]  # untouched request: no todo system prompt
+        assert seen == [request]  # 未更改请求: 没有待办系统提示
         assert seen[0].system_message is None
 
     def test_system_prompt_injection_preserved_when_allowed(self):
@@ -770,10 +770,10 @@ class TestLeadAgentWiring:
             runtime_context["is_bootstrap"] = True
         result = lead_agent_module._make_lead_agent({"context": runtime_context}, app_config=config)
 
-        # Binding convention: declarations never enter final_tools ...
+        # 具有约束力的公约:声明从未入 final_tools.
         assert "allowed_decl" not in [tool.name for tool in result["tools"]]
         assert "denied_decl" not in [tool.name for tool in result["tools"]]
-        # ... and the bound middleware stack carries only the authorized declaration.
+        # ... 绑定的中件堆栈只包含授权的宣告。
         (bound,) = result["middleware"]
         assert bound is not declaring
         assert [tool.name for tool in bound.tools] == ["allowed_decl"]
@@ -823,9 +823,9 @@ class TestClientWiring:
             patch.object(client, "_get_tools", return_value=[safe_tool]),
             patch("deerflow.authz.tool_filter.resolve_authorization_provider", return_value=provider),
             patch("deerflow.agents.lead_agent.agent.resolve_authorization_provider", return_value=provider),
-            # Phase 3 resolves a skill-authorization provider through
-            # skill_filter's own import; a separate double keeps the tool-path
-            # call assertions below exact.
+            # 第三阶段解决了技能授权提供方到
+            # skill_filter 的自导入。单独的双
+            # 倍将工具路径呼叫断言维持在准确度以下。
             patch("deerflow.authz.skill_filter.resolve_authorization_provider", return_value=_FilterProvider([])),
             patch("deerflow.runtime.checkpointer.get_checkpointer", return_value=None),
         ):
@@ -836,7 +836,7 @@ class TestClientWiring:
         assert [tool.name for tool in bound.tools] == ["allowed_decl"]
         assert [tool.name for tool in declaring.tools] == ["allowed_decl", "denied_decl"]
         assert [tool.name for tool in mock_create_agent.call_args.kwargs["tools"]] == ["safe_tool"]
-        # One provider instance, two passes: the declared names were the second call.
+        # 一次提供方，两次出道:申报姓名为第二次通话。
         assert [call[2] for call in provider.calls] == [["safe_tool"], ["allowed_decl", "denied_decl"]]
 
 

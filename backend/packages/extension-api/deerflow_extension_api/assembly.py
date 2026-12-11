@@ -36,10 +36,10 @@ class MiddlewareDescriptor:
     name: str
     module: str
     policy_parameters: dict[str, Any] = field(default_factory=dict)
-    #: Extension this middleware was contributed by, or ``None`` for a host
-    #: middleware. Contributed middlewares reach the stack inside a wrapper
-    #: whose class name is shared by all of them, so without this two
-    #: extensions' middlewares would be indistinguishable here.
+    #: 扩展此中件是由主机( 或 ``None``
+    #) 贡献的: 中间件。 贡献的中件到达了
+    #包装器内的堆栈: 其类名由它们共享， 所以如果
+    #没有这两个: 扩展的中件在这里是无法区分的。
     extension: str | None = None
 
 
@@ -58,9 +58,9 @@ class AgentAssemblyDescriptor:
     deferred_tool_names: tuple[str, ...]
     enabled_skills: tuple[str, ...]
     effective_policies: dict[str, Any]
-    #: Which host build produced this assembly (package version, image digest,
-    #: git commit). Reported, but deliberately outside ``fingerprint`` — see
-    #: the note there.
+    #: 哪个主机构建产生了这个集合( 包装版本， 图像摘要，
+    #: git content)。 报告， 但故意在外
+    #``fingerprint`` —— 见: 上面的注释。
     build: dict[str, Any] = field(default_factory=dict)
 
     @cached_property

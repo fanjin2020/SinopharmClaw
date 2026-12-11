@@ -150,18 +150,18 @@ def memory_add_tool(
         content_key = _memory_content_key(normalized_content)
         manager = get_memory_manager()
         existing_facts = manager.get_memory(agent_name=agent_name, user_id=user_id).get("facts", [])
-        # Fast-path duplicate rejection to spare a write attempt in the common
-        # case. The authoritative check lives in the backend's create critical
-        # section (DeerMem re-checks against a fresh snapshot on every
-        # revision-conflict retry in create_memory_fact), so concurrent tool
-        # calls for the same user cannot both store the same content.
+        # Fast-path 重复拒绝， 以在普通情况下省
+        # 去写尝试。 权威检查存在于后端创建的关键部分(
+        # DeerMem ), 重复检查每一次修订冲突重试
+        # create_memory_fact 的新鲜快照，
+        # 因此同一用户不能同时存储相同的内容工具调用。
         if any(_memory_content_key(str(fact.get("content", ""))) == content_key for fact in existing_facts):
             return json.dumps({"error": "Duplicate fact"})
 
-        # create_fact returns (memory_data, fact_id) -- use the id directly rather
-        # than re-deriving it by content matching (which would couple the tool to
-        # the backend's content normalization and could misreport a storage cap).
-        # Unsupported backends raise NotImplementedError (tier-3 default) -> JSON error.
+        # create_fact 回 memory_data, fact_id
+        # ) -- 直接使用id而不是通过内容匹配来重新定义(
+        # 它会将工具与后端的内容正常化相配，并可能错误地报告存储封顶).
+        # 不支持后端加高 NotImplementedError (第三级默认) - > JSON 错误。
         try:
             _memory_data, fact_id = manager.create_fact(
                 normalized_content,
@@ -173,8 +173,8 @@ def memory_add_tool(
         except NotImplementedError:
             return json.dumps({"error": f"memory backend {type(manager).__name__} does not support create_fact"})
         if fact_id is None:
-            # The configured max_facts policy evicted the new fact; report the
-            # capacity result instead of a dangling id.
+            # 配置的 max_facts 政策驱逐了新事
+            # 实。报告能力结果而不是一个正在折叠的标识。
             return json.dumps({"error": "Fact was not stored because the configured memory.max_facts capacity policy evicted it"})
         return json.dumps({"fact_id": fact_id, "status": "added"})
     except ValueError as exc:
@@ -184,10 +184,10 @@ def memory_add_tool(
         return json.dumps({"error": str(exc)})
 
 
-# Tool mode exposes explicit CRUD, not the passive staleness-review path.
-# The staleness age/category/removal-count guardrails protect automatic
-# middleware cleanup; tool-mode operators opt into model-directed updates
-# and deletes. The docs call out this difference for configuration review.
+# 工具模式暴露出清晰 CRUD,而不是被动的沉闷-审查路径。
+# 分级/ 类别/ 运出计数的守护栏保护自动中件
+# 清理。 工具模式操作员选择使用模型定向的更新并
+# 删除。 文件要求进行配置审查时要检查此差异。
 
 
 @tool("memory_update", parse_docstring=True)

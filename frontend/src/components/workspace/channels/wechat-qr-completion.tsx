@@ -17,7 +17,7 @@ import { useI18n } from "@/core/i18n/hooks";
 
 export type PendingWechatBinding = PendingBindingCode;
 
-/** Keep credential setup and user identity binding visible as separate steps. */
+/** 保持认证设置和用户身份绑定作为单独的步骤。 */
 export function WechatQRCompletion({
   provider,
   onDone,
@@ -31,8 +31,8 @@ export function WechatQRCompletion({
 }) {
   const { t } = useI18n();
   const text = t.channels.wechatQr;
-  // Rescanning hands back the command already copied to the phone, so the
-  // user is not sent through another copy/switch-app loop.
+  // 手重新扫描已经复制到手机的命令，所以用户不会
+  // 通过另一个副本/switch-app循环发送。
   const { stage, binding, command, copied, copyFailed, reportCopy, retry } =
     useBindingCode({
       provider: "wechat",

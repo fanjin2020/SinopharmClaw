@@ -2,7 +2,7 @@
 
 const fs = require("fs");
 
-// Chart type mapping, consistent with src/utils/callTool.ts
+// 与 src/utils/ callTool.ts 一致的图型绘图
 const CHART_TYPE_MAP = {
   generate_area_chart: "area",
   generate_bar_chart: "bar",
@@ -178,5 +178,5 @@ if (require.main === module) {
   });
 }
 
-// Export functions for testing
+// 用于测试的导出功能
 module.exports = { generateChartUrl, generateMap, httpPost, CHART_TYPE_MAP };

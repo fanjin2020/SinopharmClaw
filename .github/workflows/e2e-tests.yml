@@ -51,7 +51,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # The bookmark browser test starts the real Python action/router fixture.
+      # 书签浏览器测试开始真实 Python 动作/路由测试夹具。
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
@@ -60,7 +60,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Keep aligned with backend/Dockerfile and other backend workflows.
+          # 保持与后端/Dockerfile和其他后端工作流程的对齐。
           version: "0.11.1"
 
       - name: Install backend dependencies (bookmark plugin gateway)
@@ -99,7 +99,7 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/e2e
 
       - name: Run auth recovery E2E tests
-        # Keep auth coverage unsharded and run it even if the first shard fails.
+        # 保持有效覆盖不受限制运行它，即使第一个硬度失败。
         if: ${{ !cancelled() && matrix.shard == 1 }}
         working-directory: frontend
         run: >-

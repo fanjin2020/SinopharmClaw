@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from deerflow.persistence.scheduled_task_events.model import ScheduledTaskEventRow
 from deerflow.utils.time import coerce_iso
 
-# Payload keys the events route returns next to the row columns.
+# 请求数据键键， 事件路由返回行列旁边。
 _PAYLOAD_FIELDS = ("task_title", "stop_condition", "run_thread_id", "run_agent_name", "run_number", "run_status", "max_runs", "end_at", "schedule_type")
 
 

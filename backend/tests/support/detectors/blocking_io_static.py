@@ -354,16 +354,16 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
         self.path_like_name_stack: list[set[str]] = []
         self.local_receiver_alias_stack: list[set[str]] = []
         self.potential_findings: list[_PotentialFinding] = []
-        # True only while walking ANOTHER function's own decorators,
-        # parameter defaults/annotations, or return annotation (see
-        # `_visit_function`) -- expressions that run at definition time, in
-        # the enclosing scope, before the function being defined has ever
-        # been called. `visit_Lambda`/`visit_GeneratorExp` apply their
-        # defaults-only/outermost-iterable-only lazy traversal only while
-        # this is set; it is always restored to `False` before `_visit_function`
-        # returns, and no definition-time expression can itself contain a
-        # nested `def`/`class` statement (only expressions), so this never
-        # needs to be a stack.
+        # True 只在行走时 ANOTHER 函数自己的装饰器，
+        # 参数默认/注释，或回注(见 `_visit_function`
+        # )——在定义时间，附加范围中运行的表达，在被定
+        # 义的函数被称作之前。 `visit_Lambda` /
+        # `visit_GeneratorExp` 应用它们的。
+        # 默认只/最外可插入的只懒惰的 traversal
+        # 仅在设定时。它总是在 `_visit_function`
+        # 返回前被还原为 `False`,没有定义时表
+        # 达式本身可以包含一个被嵌入 `def` /
+        # `class` 语句(只表达出),因此这从不需要是堆栈。
         self._in_definition_time_expression = False
 
     @property
@@ -388,13 +388,13 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
         if node.module is None:
             return
         if node.module == "__future__" and any(alias.name == "annotations" for alias in node.names):
-            # `from __future__ import annotations` (PEP 563) makes CPython skip
-            # evaluating parameter/return annotations at runtime entirely --
-            # they are kept as unevaluated strings -- so a call written in one
-            # never actually runs at definition time in this module, in either
-            # scope. This is always visited before any function def that could
-            # use it: the statement is required to appear before any other
-            # code in the file (`ast.parse` itself rejects it elsewhere).
+            # `from __future__ import annotations`
+            # PEP 563)使CPython跳过评
+            # 价参数/返回注释在运行时完全被保留为未经评价的字符串，所
+            # 以一个字写在定义时间上，在这个模块中，无论是在哪个范围，
+            # 都从未实际运行过。在任何函数解开之前，总是访问这个字段。
+            # 使用它:声明必须在文件 `ast.parse`
+            # 本身拒绝其它文件的任何其他代码之前出现。
             self.postponed_annotations = True
         for alias in node.names:
             local_name = alias.asname or alias.name
@@ -414,13 +414,13 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
         self._visit_function(node, is_async=True)
 
     def visit_Assign(self, node: ast.Assign) -> None:
-        # Visit the RHS before recording anything about the assignment's own
-        # target(s): Python evaluates the value before binding it, so a call
-        # in the RHS (e.g. `client = client.flush()`) must see the receiver-
-        # alias state as it stood immediately BEFORE this assignment, not
-        # after. Updating/killing the target's alias first would make the
-        # target's own old alias disappear before the RHS that still runs
-        # under it gets a chance to be resolved.
+        # 访问 RHS 后，再记录有关任务本身目标的任何内容:
+        # Python 先评估其价值，然后再将其绑定，所以 RHS e.g.
+        # `client = client.flush()` )中
+        # 的呼叫必须看到接收者-化名状态，即时 BEFORE 这一任
+        # 务，而不是之后。更新/杀死目标化名首先会使目标化名成为目标。
+        # 目标自己的旧名消失之前，仍然运行在
+        # 它的下方的 RHS 获得解决的机会。
         self.visit(node.value)
         self._record_sync_http_client_targets(node.value, node.targets)
         self._record_local_receiver_alias_targets(node.value, node.targets)
@@ -430,7 +430,7 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         self._record_path_like_annotation(node.annotation, [node.target])
         if node.value is not None:
-            # Same RHS-before-target-update ordering as visit_Assign above.
+            # 一样 RHS- 目标更新前订购，为 visit_Assign 上节。
             self.visit(node.value)
             self._record_sync_http_client_targets(node.value, [node.target])
             self._record_local_receiver_alias_targets(node.value, [node.target])
@@ -460,15 +460,15 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
                     current_clients[name] = previous
 
     def visit_If(self, node: ast.If) -> None:
-        # `ast.If` is the only branching construct given isolated, merged alias
-        # state: `body` and `orelse` are mutually exclusive at runtime, so an
-        # alias added in one must not leak into the other, but a name aliased in
-        # either branch might still be aliased after the `if` (a conservative
-        # may-alias join) -- and the result must not depend on which branch is
-        # textually `body` vs `orelse`. `ast.Try`/`ast.Match` have different,
-        # more complex control-flow semantics (exception edges, multiple
-        # mutually exclusive case bodies) and are deliberately out of scope
-        # here; they keep the prior unisolated `generic_visit` behavior.
+        # `ast.If` 是唯一一个被赋予孤立，合并的别名状态的分枝
+        # 构造: `body` 和 `orelse` 是相互排斥的运行
+        # 时，因此一个中添加的别名不得泄露到另一个中去，但是在两个分支
+        # 中均被别名的名称在 `if` 后仍可能被同名(一个保守的可能
+        # 化名加入) -- -- 其结果不能取决于哪个分支是哪个分支。
+        # 文字上 `body` 相 `orelse`. `ast.Try`
+        # / `ast.Match` 有不同，更复杂的控制-流语
+        # 体(例外边缘，多个相互排斥的病例体),并故意在此被排除。它们
+        # 保持了之前的未同化 `generic_visit` 的行为。
         self.visit(node.test)
         if not self.local_receiver_alias_stack:
             for statement in node.body:
@@ -495,24 +495,24 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_Lambda(self, node: ast.Lambda) -> None:
-        # A lambda's parameter defaults run eagerly when the lambda object
-        # itself is created (same timing as a regular function's defaults),
-        # but its body only runs later, whenever/if the lambda is actually
-        # called -- possibly in a completely different scope, possibly
-        # never. That distinction is only meaningful while walking ANOTHER
-        # function's definition-time expressions (see `_visit_function`):
-        # there, we know structurally that the enclosing `def` statement is
-        # executing right now, and a nested lambda's body is categorically
-        # not part of that execution, no matter how (or whether) the lambda
-        # is later used. Everywhere else -- module level, class bodies, and
-        # ordinary function-body statements -- a lambda is scanned
-        # unconditionally, like any other expression: this file does not
-        # attempt to prove whether/when a lambda sitting in a variable,
-        # passed as a callback, invoked immediately, or invoked later through
-        # a stored name is actually called. That is the same conservative,
-        # over-report-rather-than-infer stance this file already takes for
-        # reachability elsewhere (e.g. `visit_If`'s may-alias union, or the
-        # bare-name call-graph resolution in `_record_call_ref`).
+        # 当羊肉的参数默认值是创建的(与常规函数的默
+        # 认值相同)时，羊肉的参数默认值会急切地运行，
+        # 但其活体只在以后运行，只要/如果羊肉实际上
+        # 被叫——可能范围完全不同，也可能永远不会。这
+        # 种区分只有在行走时才有意义 ANOTHER
+        # 函数的定义-时间表达式(见 `_visit_function` ):
+        # 在那里，我们从结构上知道，附着的 `def` 语
+        # 句正在执行中，一个被窝住的羊肉的身体绝对不是执
+        # 行的一部分，无论羊肉是如何(或是否)后来使用的。
+        # 其他任何地方 -- -- 模块级别、阶级身体和
+        # 普通函数身体的语句 -- -- 一个羊肉被扫描。
+        # 无条件， 和其他表达式一样: 此文件并
+        # 不想证明/ 当一个坐在变量中的羊肉在被
+        # 调回、立即引用或稍后通过被存储的名称引用
+        # 时， 是否实际被调用。 该文件已经采取
+        # 了保守的、 超报的、 而非推断的姿态。
+        # 可在其他地方达到 e.g. `visit_If` 可能别名联合，
+        # 或 `_record_call_ref` 中的赤名书法解析。
         if not self._in_definition_time_expression:
             self.generic_visit(node)
             return
@@ -523,22 +523,22 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
                 self.visit(default)
 
     def visit_GeneratorExp(self, node: ast.GeneratorExp) -> None:
-        # Same principle as `visit_Lambda` above: only the outermost `for`'s
-        # iterable is evaluated eagerly, to build the generator object; the
-        # element expression, any `if` filters, and any additional `for`
-        # clauses live inside the generator's own frame and only run once/if
-        # it is iterated -- which may never happen. This is only meaningful
-        # while walking another function's definition-time expressions;
-        # everywhere else a generator expression is scanned unconditionally,
-        # regardless of what (if anything) it is later passed to. This file
-        # does not distinguish a builtin that consumes its argument eagerly
-        # (`list(...)`, `sum(...)`) from one that wraps it in another lazy
-        # iterator (`map(...)`) or leaves it unconsumed in a variable --
-        # telling those apart in general means inferring evaluation order
-        # across arbitrary code, not reading a fixed, structural fact. List/
+        # 与上文 `visit_Lambda` 相同的原理:只有最外
+        # 层的 `for` 可移动性才能被急切地评价，以构建生成对象。
+        # 元素表达式，任何 `if` 过滤器，以及任何附加
+        # `for` 条款都活在生成者自己的框架内，并且只运行一次/如果
+        # 是被反复运行的话——这也许永远不会发生。这仅仅是有意义的。
+        # 正在走另一个函数的定义-时间表达式;
+        # 其它任何地方，一个生成器表达式都会被无条件扫描，不管它后
+        # 来传递到什么(如果有的话). 该文件没有区分一个内建的
+        # 刻录了它急切地消耗了它的论点 `list(...)`,
+        # `sum(...)`,和一个将它包裹在另一个懒惰的惯用
+        # 器 `map(...)` 或让它不消耗在一个可变的 --
+        # 将两者分开，一般意味着从任意代码中推
+        # 断评价顺序，而不是读取固定的结构事实。
         # set/dict comprehensions always run their implicit scope immediately
-        # as part of building the result, regardless of context, so they are
-        # left fully eager unconditionally and are not given a matching
+        # 因此，他们完全被无条
+        # 件地渴望，没有获得匹配
         # override.
         if not self._in_definition_time_expression:
             self.generic_visit(node)
@@ -555,25 +555,25 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
         if class_name is not None:
             self.class_methods[class_name].add(node.name)
 
-        # Decorators and parameter defaults run at definition time in the
-        # ENCLOSING scope, not inside the function body -- visit them before
-        # pushing this function's own context. Otherwise a call/receiver there
-        # (e.g. a default value referencing an outer variable that happens to
-        # share a parameter's name) gets misattributed to the function being
-        # defined instead of to whatever actually executes it. Parameter and
-        # return annotations get the same enclosing-scope treatment unless
-        # this module postpones annotation evaluation (`from __future__
-        # import annotations`), in which case they never execute at runtime at
-        # all, in either scope, so they are skipped entirely. PEP 695
-        # type-parameter bounds (`node.type_params`) are not visited at all,
-        # in either scope: CPython evaluates each one lazily, in its own
-        # hidden function, only when something like `T.__bound__` is actually
-        # accessed -- never as part of running this `def` statement.
-        # `_in_definition_time_expression` marks this whole traversal so
-        # `visit_Lambda`/`visit_GeneratorExp` know a lambda body or generator
-        # element reached here is not eager either -- purely because of
-        # where it sits, not because of its own shape. It is always restored
-        # to `False` below before this function's own body is visited.
+        # 装饰者和参数默认在定义时间运行于 ENCLOSING
+        # 范围，而不是在函数体内部 --
+        # 在推出此函数本身上下文之前访问它们。 否则，
+        # 调用/接收器会错误地被分配到函数 e.g。
+        # 默认值引用一个偶然共享参数名的外在变量。
+        # 定义而不是实际执行的。参数和返回说明得到相同
+        # 的附加镜处理，除非本模块推迟注释评估
+        # `from __future__ import annotations`,
+        # 在这种情况下，它们从
+        # 不执行运行时，因此完全跳过。 PEP 695
+        # 类型参数 `node.type_params` 根本没有被访问，
+        # 无论是在哪个范围:CPython以自己的隐藏功能对每个物体进
+        # 行懒散的评价，只有在实际访问到类似 `T.__bound__`
+        # 的东西时才进行——从不作为运行此 `def` 语句的一部分。
+        # `_in_definition_time_expression`
+        # 标记了整个转折，因此 `visit_Lambda` /
+        # `visit_GeneratorExp` 知道这里到达的羊肉体或发电机元
+        # 件也不急 -- -- 纯粹因为它坐在哪里，而不是它自己的形状。在
+        # 检查这个函数自己的体型之前，它总是恢复到 `False` 下面。
         self._in_definition_time_expression = True
         for decorator in node.decorator_list:
             self.visit(decorator)
@@ -626,25 +626,25 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
             self.call_refs[current.qualname].append(_CallRef(node.func.attr, current.class_name, self_method=True))
             return
         if self._is_traceable_same_function_receiver(receiver):
-            # Multi-hop self./cls. attribute chains (self.store.flush()) and local
-            # variables/parameters traced back -- within this same function only --
-            # to a self./cls. attribute or a parameter (store = self.store;
-            # store.flush()) cannot be resolved to a specific class without full
-            # type inference. Fall back to the same conservative same-file,
-            # bare-method-name resolution already used below for receivers that
-            # cannot be resolved to a name at all, rather than dropping the edge.
+            # 多跳自 /cls. 属性链 self.store.flush
+            # ())和局部变量/参数可追溯到一个自 /cls.
+            # 属性或参数(商店= self.store );
+            # store.flush () 无法解决到一个特
+            # 定的类， 没有完整的类型推论。 返回到同一保守的
+            # 同名文件， 光调名称分辨率， 已经用于下面的接
+            # 收器， 完全不能解决到一个名称， 而不是放下边。
             self.call_refs[current.qualname].append(_CallRef(node.func.attr, current.class_name, self_method=False))
             return
-        # Keep same-module direct calls through canonical aliases out of the call graph.
-        # External calls are handled as blocking candidates instead.
+        # 保持同单元直接调用，通过调用图中的canonic化名。
+        # 外部电话被作为阻塞候选人处理。
         if "." not in call_name:
             self.call_refs[current.qualname].append(_CallRef(call_name, current.class_name, self_method=False))
 
     def _is_traceable_same_function_receiver(self, receiver: str | None) -> bool:
-        # True when `receiver` is a self./cls.-rooted attribute chain, or a name
-        # traced -- within the current function only -- back to one of those or
-        # to a parameter. Deliberately no cross-function/cross-module alias or
-        # type inference; see `local_receiver_alias_stack` and
+        # True 当 `receiver` 是个自我/cls.-rooted
+        # 属性链，或只在当前函数范围内追溯到其中之一或参数的名称。
+        # 故意没有交叉函数/跨模块别名或类型推论。见
+        # `local_receiver_alias_stack` 财务报告和已审计财务报表
         # `_record_local_receiver_alias_targets`.
         if receiver is None:
             return False
@@ -736,13 +736,13 @@ class BlockingIOStaticVisitor(ast.NodeVisitor):
                 current_clients[name] = client_base
 
     def _record_local_receiver_alias_targets(self, value: ast.AST, targets: Iterable[ast.AST]) -> None:
-        # Every assignment to a name previously in `current_local_receiver_aliases`
-        # must resolve that name's traceability from scratch -- not only add new
-        # traceable names -- or a stale alias from an earlier, unrelated value
-        # would keep exposing same-named blocking methods (dead code below this
-        # point) forever. A non-traceable value (an unrecognized shape, or a
-        # Call/Subscript result -- see `_simple_receiver_name`) therefore kills
-        # the name instead of leaving it untouched.
+        # 先前 `current_local_receiver_aliases`
+        # 中的每一次命名任务都必须从
+        # 头解决该名称的可追溯性问题——不仅添加了新的可追
+        # 溯名称——或者一个来自先前的、无关的名词的名词，将
+        # 永远暴露出同名的阻断方法(在此点以下的死代码)。
+        # 因此，呼叫/下标结果(见 `_simple_receiver_name`
+        # )将名字杀死，而不是不动。
         if not self.local_receiver_alias_stack:
             return
         current_aliases = self.current_local_receiver_aliases
@@ -821,10 +821,10 @@ def _path_like_argument_names(arguments: ast.arguments, canonical_name: Callable
 
 
 def _all_argument_names(arguments: ast.arguments) -> Iterable[str]:
-    # Every parameter name of a function, unfiltered by annotation -- used to
-    # seed same-function receiver-alias tracing (see
-    # `local_receiver_alias_stack`) so a parameter used directly as a call
-    # receiver (e.g. a constructor-injected dependency) is traceable too.
+    # 函数的每个参数名称，未经注释过滤——用于种子同功能的
+    # 接收器-异名追踪(见 `local_receiver_alias_stack`
+    # ),所以直接用作调用接收器
+    # 的参数 e.g. 构造器-注入的依赖)也是可追踪的。
     for argument in _iter_arguments(arguments):
         yield argument.arg
 

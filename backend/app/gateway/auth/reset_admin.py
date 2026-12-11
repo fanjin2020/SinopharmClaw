@@ -45,9 +45,9 @@ async def _run(email: str | None) -> int:
         if email:
             user = await repo.get_user_by_email(email)
         else:
-            # Find first admin via direct SELECT — repository does not
-            # expose a "first admin" helper and we do not want to add
-            # one just for this CLI.
+            # 通过直接 SELECT 找到第一个管理员
+            # ——寄存器不会暴露出"第一个管理员"的助手，
+            # 我们不想仅仅为此 CLI 而添加一个。
             async with sf() as session:
                 stmt = select(UserRow).where(UserRow.system_role == "admin").limit(1)
                 row = (await session.execute(stmt)).scalar_one_or_none()

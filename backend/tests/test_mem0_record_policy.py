@@ -84,7 +84,7 @@ def _read(manager: mem0_manager.Mem0Manager, operation: str) -> list[dict[str, A
     ],
 )
 def test_invalid_record_fields_follow_read_policy(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, operation: str, policy: str, field: str, value: Any) -> None:
-    # A valid earlier record must not escape as partial success when a later one is invalid.
+    # 有效的早期记录不得在后期记录无效时作为部分成功而逃脱。
     records = [_record(id="valid"), _record(id="invalid", **{field: value})]
     with _manager(monkeypatch, records, policy) as (manager, requests):
         if policy == "fail_open":
@@ -98,7 +98,7 @@ def test_invalid_record_fields_follow_read_policy(monkeypatch: pytest.MonkeyPatc
             assert "record id=invalid" in str(error.value)
             assert PRIVATE_CONTENT not in str(error.value)
             assert "private-" not in str(error.value)
-        assert len(requests) == 1  # Read errors do not introduce a retry.
+        assert len(requests) == 1  # 读取错误时不会引入重试。
     assert PRIVATE_CONTENT not in caplog.text
     assert "private-" not in caplog.text
 
@@ -150,8 +150,8 @@ def test_local_conversion_errors_are_not_treated_as_remote_data_errors(monkeypat
 @pytest.mark.parametrize("policy", POLICIES)
 @pytest.mark.parametrize("invalid", [False, True])
 def test_record_policy_through_memory_routes(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, path: str, policy: str, invalid: bool) -> None:
-    # Stub authentication only; keep the permission decorator, user-context
-    # propagation, router, response model, manager and HTTP client real.
+    # 仅 Stub 认证。 保留权限装饰器， 用户- 文本传播器，
+    # 路由器， 响应模式， 管理器和 HTTP 客户端真实。
     user = User(id=UUID("00000000-0000-0000-0000-000000000123"), email="memory-test@example.com")
     app = make_authed_test_app(user_factory=lambda: user, bind_current_user=True)
     app.include_router(memory.router)
@@ -161,8 +161,8 @@ def test_record_policy_through_memory_routes(monkeypatch: pytest.MonkeyPatch, ca
         with TestClient(app, raise_server_exceptions=False) as client:
             response = client.get(path, params={"agent_name": "Research-Agent", "user_id": "untrusted-user"})
         if invalid and policy == "fail_closed":
-            # The existing router leaves MemoryReadError unhandled. Preserve
-            # its generic 500 rather than inventing a new HTTP error contract.
+            # 已存在的路由器 MemoryReadError 未处理出，
+            # 保留其通用500,而不是发明出新的 HTTP 出错合同。
             assert response.status_code == 500
             assert response.text == "Internal Server Error"
         else:

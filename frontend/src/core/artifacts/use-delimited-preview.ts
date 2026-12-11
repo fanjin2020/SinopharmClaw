@@ -30,7 +30,7 @@ export function useDelimitedPreview({
 }: DelimitedPreviewInput & { active: boolean; identity: string }) {
   const prefix = useMemo(() => {
     let end = Math.min(content.length, DELIMITED_INPUT_LIMIT);
-    // Don't send half a Unicode character when the character budget cuts a pair.
+    // 当字符预算切一对时，不要发送半个Unicode字符。
     if (end < content.length) {
       const last = content.charCodeAt(end - 1);
       if (last >= 0xd800 && last <= 0xdbff) end--;
@@ -95,7 +95,7 @@ export function useDelimitedPreview({
     };
   }, [active, key, attempt, prefix, delimiter, isPrefix]);
 
-  // Guard during render, before effects run, so another file never flashes here.
+  // 渲染时的警卫，在效果运行前，所以另一个文件从不在此闪出。
   const current =
     state?.key === key && state.attempt === attempt ? state : undefined;
   return {

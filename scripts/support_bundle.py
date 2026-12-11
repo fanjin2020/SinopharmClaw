@@ -28,29 +28,29 @@ SECRET_KEY_RE = re.compile(
     r"|authorization|cookie|credential|(?<![a-zA-Z])dsn(?![a-zA-Z]))",
     re.IGNORECASE,
 )
-# Bare-word coverage above mirrors env_policy.py's *KEY*/*SECRET*/*TOKEN*/*PASS*/
-# *CREDENTIAL*/*DSN* sandbox-env denylist (backend/packages/harness/deerflow/sandbox/env_policy.py):
-# a fixed keyword allowlist misses a secret stored under an unanticipated key name
-# inside an open-ended config dict (e.g. guardrails.provider.config, which is an
-# arbitrary dict of provider-specific kwargs). The api_key/access_key/private_key/
-# password/passwd/pwd forms predate this and stay for their glued-compound coverage
-# (e.g. "apikey" with no separator); the new bare key/pass/dsn alternatives are
-# boundary-guarded so they match only their own delimited token and not an
-# unrelated word that merely starts with the same letters (keywords, keyboard).
-# `pass` only excludes a trailing "port" (passport) rather than any trailing
-# letter: excluding any trailing letter also missed genuine secret-bearing
-# names like passphrase/passcode, which env_policy.py's *PASS* substring match
-# does catch -- `compass`/`bypass` stay excluded via the leading-letter
-# lookbehind regardless of the lookahead.
+# 镜上裸字覆盖 env_policy.py * KEY * SECRET * TOKEN * PASS * CREDENTIAL * * DSN *沙盒-env 否定列表(后端/包装
+# /发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作/发作) env_policy.py ):
+# 固定关键字允许列表错过了在不公开的密钥名下存储的密钥 e.g.
+# guardrails.provider.config,这是提供者特有的 kwargs 任
+# 意的密钥。 api_key / access_key / private_key
+# /密码/passwd/pwd表在此之前，并保留其胶合覆盖 e.g. "
+# apikey", 但没有分隔符。 新的光键/pass/dsn 替代选项是:
+# 边框保护，所以它们只匹配它们自己被划定的符号，而不
+# 是一个仅从同个字母(键字，键盘)开始的不相干单词。
+# `pass` 仅排除了后端的"口"(口),而不是任何后端
+# 的字母: 排除任何后端的字母，也漏掉了真有秘密的名字，
+# 如密码/密码。 env_policy.py's *PASS
+# * 下弦匹配确实捕获到 -- `compass`/
+# `bypass` 不论看头，通过前字母的外观，将保留在外。
 #
-# Case-insensitive exact key names that carry a bare credential with no
-# distinguishing keyword substring, mirroring env_policy.py's no-flag credential
-# sources (GH_PAT/GITHUB_PAT/REDIS_AUTH/REDISCLI_AUTH/PGSERVICEFILE). Matched as a
-# full key name, not a substring: a bare "pat"/"auth" wildcard would false-positive
-# on unrelated fields (author, authenticated, compatible, pattern, ...). Connection
-# strings (DATABASE_URL, REDIS_URL, ...) are deliberately not in this set -- their
-# embedded credentials are already stripped in place by URL_USERINFO_RE, which
-# preserves the host/port/db-name diagnostic value instead of blanking the field.
+# 带有赤裸的证书的不敏感精确的密钥名称，没有区分出关键词的子字符串，镜像
+# env_policy.py 的无旗证书来源 GH_PAT /
+# GITHUB_PAT / REDIS_AUTH / REDISCLI_AUTH /
+# PGSERVICEFILE. 相匹配为全名密钥，而不是下字符串:赤裸"
+# 平"/"上"通配"字会假阳性地出现在无关字段(作者，认证，兼容，图案,.
+# 字符串( R)DATABASE_URL, REDIS_URL,.)被刻
+# 意地不在这套中 -- -- 它们的嵌入式凭据已经剥离由 URL_USERINFO_RE,
+# 它保存了主机/端口/db-名诊断值，而不是将字段空白。
 NO_FLAG_CREDENTIAL_KEY_NAMES = frozenset({"gh_pat", "github_pat", "redis_auth", "rediscli_auth", "pgservicefile"})
 ENV_KEY_RE = re.compile(r"(?i)^env$")
 VAR_REFERENCE_RE = re.compile(r"^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$")
@@ -65,10 +65,10 @@ SECRET_FLAG_RE = re.compile(r"(?i)^--?[\w.-]*(?:api[_-]?key|token|secret|passwor
 HEADER_KEY_RE = re.compile(r"(?i)header")
 POSIX_HOME_RE = re.compile(r"(?<![\w.-])(/Users|/home)/([^/\s:]+)")
 WINDOWS_HOME_RE = re.compile(r"(?i)([A-Z]:\\Users\\)([^\\\s:]+)")
-# Must stay byte-identical to deerflow.utils.thread_id.THREAD_ID_PATTERN
-# (canonical thread ID contract); pinned by a parity test in backend/tests.
-# Kept as a local copy because this script must run even in environments
-# where the backend venv is broken.
+# 必须与 deerflow.utils.thread_id.THREAD_ID_PATTERN
+# (canonial会话 ID 合同)保持字节一致。以后端/测试中的等同测试为支撑。
+# 被保留为本地副本，因为即使后端venv
+# 被打破，这个脚本也必须运行在环境中。
 SAFE_THREAD_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 DOCTOR_STATUS_RE = re.compile(r"Status:\s*(\d+)\s+error\(s\),\s*(\d+)\s+warning\(s\)", re.IGNORECASE)
 ATTENTION_SIGNAL_NAMES = {
@@ -184,9 +184,9 @@ def _run_command(args: list[str], cwd: Path, timeout_s: int = 10) -> dict[str, A
             text=True,
             encoding="utf-8",
             errors="replace",
-            # Python helpers (doctor, pnpm) must emit the encoding we capture,
-            # even when the host or inherited stdio setting is not UTF-8.
-            # Escape surrogate characters rather than aborting diagnostics.
+            # Python 帮助者(医生,pnpm)必须释放我们所捕获的
+            # 编码，即使主机或所继承的stdio设置不是 UTF -8.
+            # 逃出代名词而不是中止诊断。
             env={**os.environ, "PYTHONIOENCODING": "utf-8:backslashreplace"},
             timeout=timeout_s,
             check=False,
@@ -270,7 +270,7 @@ def _expand_launcher_variables(value: str, environment: dict[str, str]) -> str:
         if match[0] == "\\$":
             return "$"
         if match[0] == "$$":
-            # One token, as in the shell: its second `$` never starts a reference.
+            # 一个标志，如外壳:它的第二个 `$` 从不开始引用。
             return "$$"
         name = match[1] or match[3]
         resolved = environment.get(name, "")
@@ -290,11 +290,11 @@ def _thread_data_roots(project_root: Path) -> list[tuple[Path, str]]:
 
             contents = env_file.read_text(encoding="utf-8-sig")
         except (ImportError, OSError, UnicodeError):
-            # Diagnostics must still work with a broken environment or unreadable .env.
+            # 诊断仍必须在破损的环境或无法读取的情况下进行.env.
             pass
         else:
-            # serve.sh changes to the checkout before sourcing .env. Keep its
-            # assignment order in a private mapping; never export parsed secrets.
+            # serve.sh 购出。 env. 保留私人
+            # 绘图中的任务顺序。 永远不要输出解密的密件。
             environment = {**os.environ, "PWD": str(project_root.resolve())}
             with StringIO(contents) as stream:
                 for binding in parse_stream(stream):
@@ -308,15 +308,15 @@ def _thread_data_roots(project_root: Path) -> list[tuple[Path, str]]:
                         value = _expand_launcher_variables(value, environment)
                     environment[binding.key] = value
                     if binding.key in names:
-                        # Even an empty .env assignment overrides inherited exports.
+                        # 即使空的.env任务也超越了继承的出口。
                         values[binding.key] = value
     home = values["DEER_FLOW_HOME"]
     runtime_project = values["DEER_FLOW_PROJECT_ROOT"]
     if home:
         return [((project_root / home).resolve(), "{DEER_FLOW_HOME}")]
     if runtime_project:
-        # The local launcher pins this home independently of the project root.
-        # Keep the standalone harness location as a second candidate.
+        # 本地发射机将这里与项目根分开接入了这个家。
+        # 保持独立的吊带位置作为第二个候选人。
         return [
             (project_root / "backend" / ".deer-flow", ""),
             (
@@ -902,8 +902,8 @@ def create_support_bundle(
     config_path = (config_path or project_root / "config.yaml").resolve()
     extensions_config_path = (extensions_config_path or project_root / "extensions_config.json").resolve()
     out_path = (out_path or _default_out_path(project_root)).resolve()
-    # `--out` names the zip, so a directory there would only fail inside
-    # zipfile with a raw PermissionError/IsADirectoryError.
+    # `--out` 命名了拉链，所以那里的目录只会在拉链文件内部以生
+    # PermissionError /IsA DirectyError失败。
     if out_path.is_dir():
         raise ValueError(f"--out must be a file path, not a directory: {out_path}")
     out_path.parent.mkdir(parents=True, exist_ok=True)

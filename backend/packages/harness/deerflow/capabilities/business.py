@@ -76,7 +76,7 @@ class BusinessClient:
                         raise ValueError("Provider returned an invalid response")
                     return data
             except httpx.RequestError:
-                # Request exceptions contain token-bearing webhook URLs.
+                # 请求例外包含有符号 Webhook URL.
                 raise ValueError(f"{self.provider}: network request failed; delivery may be unknown, check before retrying") from None
 
         if self.http is not None:

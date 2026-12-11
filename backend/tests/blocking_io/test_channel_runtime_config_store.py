@@ -46,8 +46,8 @@ from deerflow.config.credentials_key import CredentialsCipher
 from deerflow.persistence.base import Base
 from deerflow.persistence.channel_runtime_configs import ChannelRuntimeConfigRow, SqlChannelRuntimeConfigRepository
 
-# Pre-import: the handlers import this module lazily; the import's file IO
-# must happen at collection time, not on the event loop under the gate.
+# 预导入:处理器会懒然地导入此模块。导入的文件 IO
+# 必须在收集时间发生，而不是在门下的事件回路上。
 importlib.import_module("app.channels.service")
 
 pytestmark = pytest.mark.asyncio
@@ -68,10 +68,10 @@ def _make_request(tmp_path, store=None) -> Request:
             "slack": {"enabled": True},
         }
     )
-    # No channel_connection_repo is set: _get_repository's isinstance gate then
-    # falls through to get_session_factory() (None in tests) and the handlers
-    # take the repo-less 503 path. These tests only assert the store's file IO
-    # is offloaded off the event loop, so the DB repo is intentionally absent.
+    # 没有 channel_connection_repo 设置为:
+    # _get_repository接通了门 get_session_factory
+    # () (None )和操作者走无回放的503路径。这些测试
+    # 只断言商店的文件 IO 从事件循环中卸下，所以 DB 仓库故意缺席。
     if store is None:
         store = ChannelRuntimeConfigStore(tmp_path / "channels" / "runtime-config.json")
     app.state.channel_runtime_config_store = store
@@ -180,7 +180,7 @@ async def test_runtime_config_store_chmod_failure_is_logged_not_fatal(tmp_path, 
     await asyncio.to_thread(_save_with_failing_temp_chmod)
 
     assert any("Unable to chmod temporary channel runtime config store" in record.getMessage() for record in caplog.records)
-    if os.name != "nt":  # chmod cannot express owner-only modes on Windows
+    if os.name != "nt":  # chmod 无法在 Windows 上表达只包含所有者的模式
         mode = await asyncio.to_thread(lambda: path.stat().st_mode & 0o777)
         assert mode == 0o600
     assert await asyncio.to_thread(store.get_provider_config, "slack") == {"enabled": True, "bot_token": "xoxb-ui"}

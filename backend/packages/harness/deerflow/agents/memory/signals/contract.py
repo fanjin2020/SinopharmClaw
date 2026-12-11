@@ -29,13 +29,13 @@ MODE_SHADOW = "shadow"
 MODE_HINTS = "hints"
 MODES: tuple[str, ...] = (MODE_OFF, MODE_SHADOW, MODE_HINTS)
 
-#: How this side's requests relate to the pre-screen's (§2.2.5).
+#: 这边的要求与预屏的关系如何(§2.2.5.
 COMBINE_AUTO = "auto"
 COMBINE_ALWAYS = "always"
 COMBINE_NEVER = "never"
 COMBINES: tuple[str, ...] = (COMBINE_AUTO, COMBINE_ALWAYS, COMBINE_NEVER)
 
-#: Label names aligned with the deterministic signal classes (`SIGNAL_NAMES`).
+#: 与定型信号类 `SIGNAL_NAMES` 相适应的标签名。
 LABEL_REINFORCEMENT = "reinforcement"
 LABEL_CORRECTION = "correction"
 LABELS: tuple[str, ...] = (LABEL_REINFORCEMENT, LABEL_CORRECTION)

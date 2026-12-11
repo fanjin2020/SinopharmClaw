@@ -25,7 +25,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from deerflow.runtime.checkpointer.cached_saver import CachedHistorySaver
 
-try:  # optional extra: deerflow-harness[postgres]
+try:  # 任择额外: 衰竭- 痛苦[后
     from langgraph.checkpoint.postgres import PostgresSaver
 except ImportError:  # pragma: no cover - exercised only without the extra
     PostgresSaver = None
@@ -58,7 +58,7 @@ def list_thread_spans(checkpointer: Any, *, order_by: ThreadSpanOrder, limit: in
         raise ValueError(f"order_by must be 'first' or 'latest', got {order_by!r}")
     if limit is not None and limit <= 0:
         return []
-    # The delta-history cache wraps the saver but never owns which threads exist.
+    # 三角洲历史缓存包住保存者，但从未拥有存在会话的。
     saver = checkpointer._inner if isinstance(checkpointer, CachedHistorySaver) else checkpointer
     sql = _SPANS_SQL.format(order_column=_ORDER_COLUMNS[order_by])
     if isinstance(saver, SqliteSaver):
@@ -86,7 +86,7 @@ def _scan_thread_spans(checkpointer: Any, *, order_by: ThreadSpanOrder, limit: i
         cfg = cp.config.get("configurable", {})
         thread_id = cfg.get("thread_id")
         checkpoint_id = cfg.get("checkpoint_id")
-        # Subgraph namespaces keep their own checkpoints; only the root namespace describes the thread.
+        # 子图名空间保存自己的检查点。只有根名空间描述的会话。
         if not thread_id or not checkpoint_id or cfg.get("checkpoint_ns"):
             continue
         first, latest = bounds.get(thread_id, (checkpoint_id, checkpoint_id))

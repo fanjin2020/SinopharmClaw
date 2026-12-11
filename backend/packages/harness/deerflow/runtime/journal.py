@@ -55,10 +55,10 @@ from deerflow.utils.messages import message_to_text, restore_original_human_mess
 logger = logging.getLogger(__name__)
 
 _LEGACY_SUMMARY_MESSAGE_NAME = "summary"
-# A cancelled owned write may not stop a store that ignores cancellation.
-# The wrapper waits this long for the inner call to end before returning, so
-# lease-loss close cannot hang forever on an uncooperative backend. This is a
-# bound on waiting, not proof the underlying I/O stopped.
+# 被取消的自有写作可能不会停止忽略取消的商店。
+# 包装员等待了这么长的时间， 内线呼叫在返回前结束，
+# 所以租借损失的接近不能永远地挂在不合作的后端上。
+# 这是等待的束缚， 而不是证明基础的 I/ O 停止。
 _WRITE_SETTLE_TIMEOUT_SECONDS = 5.0
 _PERSISTED_HIDDEN_HUMAN_INPUT_RESPONSE_SOURCES = frozenset({"ask_clarification", "sandbox_network"})
 _MAX_RUN_SKILL_SNAPSHOTS = 64
@@ -218,7 +218,7 @@ def _build_history_seed_events(
     """
     events: list[dict] = []
     created_at = datetime.now(UTC).isoformat()
-    # Messages ahead of the first human turn (none in practice) stay in turn 0.
+    # 信息在人类第一个转弯前(实际上没有)会停留在0转。
     turn_index = 0
     for raw_message in messages:
         message = _coerce_seed_message(raw_message)
@@ -240,7 +240,7 @@ def _build_history_seed_events(
             content = message.model_dump()
             metadata = dict(seed_metadata)
         else:
-            # System / remove / summary artifacts never enter the thread feed.
+            # 系统/去除/简略产物从未入会话饲料。
             continue
         events.append(
             {
@@ -298,16 +298,16 @@ def build_checkpoint_history_seed_events(
 class RunJournal(BaseCallbackHandler):
     """LangChain callback handler that captures events to RunEventStore."""
 
-    # Subagents may execute on a persistent event loop in another thread. This
-    # handler owns loop-local tasks and a store/pool created for the parent run,
-    # so the isolated-loop context copier must not inherit it. LangGraph's own
-    # stream callbacks remain inheritable and keep child token frames flowing.
+    # 子智能体可以在另一个会话的持久事件回路上执行。 此处理器
+    # 拥有循环本地任务， 并为父运行创建了商店/ 池， 因此孤
+    # 立的- loop 上下文复制器不能继承它。 LangGraph
+    # 自己的流回调仍然可以继承， 并保持子符号框的流畅。
     deerflow_loop_bound = True
 
-    # Every callback only updates in-memory run state or schedules async IO.
-    # Keeping callbacks on the run's event-loop thread serializes mutations
-    # from parallel tool calls and prevents cancelled executor callbacks from
-    # racing terminal delivery recording and flush.
+    # 每个回调只更新在记忆运行状态或调度时的aync IO.
+    # 将回调保留在跑跑出的事件-loop会话上，
+    # 将变异从平行工具调用进行序列化，并阻止被
+    # 取消的执行者回调在赛跑终端快递记录和冲出。
     run_inline = True
 
     def __init__(
@@ -342,54 +342,54 @@ class RunJournal(BaseCallbackHandler):
         except RuntimeError:
             self._owner_loop = None
 
-        # Write buffer
+        # 写入缓冲
         self._buffer: list[dict] = []
         self._pending_llm_response: _PendingLlmResponse | None = None
-        # Journal-owned in-flight writes: task -> original batch. A live drain
-        # classifies and re-raises; the done callback only handles a write that
-        # settles with no drain waiting (so its exception is never unretrieved).
+        # 机上杂志拥有的写道: 任务 - > 原批量。 现场
+        # 排水管分类和重新加分。 已完成的回调只处理一个没有
+        # 排水管等待的写法( 因此它的例外永远不会被取回)。
         self._owned_writes: dict[asyncio.Task[None], list[dict]] = {}
         self._draining_tasks: set[asyncio.Task[None]] = set()
-        # Serialises explicit persistence operations (flush and
-        # close(flush=True)) for this journal instance. close(flush=False) never
-        # queues on it.
+        # 串行操作( flush and close(
+        # flush= True )), 对于此日记实例。 close
+        # ( flush= False ) 从来不排队。
         self._operation_lock = asyncio.Lock()
-        # Set by close(flush=False) before its first await. It revokes write
-        # ownership so no flush/callback may start or revive a write.
+        # 在它第一次等待前， 设置为 close( flush= False
+        # )。 它取消了所有者身份， 因此无法启动或恢复一个写入。
         self._abandoned = False
-        # Inner store tasks that outlived a bounded writer teardown (a backend
-        # that ignored cancellation). Held strongly until they settle so their
-        # late result is retrieved and logged rather than dropped. This is not a
-        # termination guarantee: it only keeps settlement responsibility.
+        # 内存任务会活过一个被限制的作家倒闭(一
+        # 个忽略取消的后端)。 坚守到他们和解时，
+        # 才会找到并记录其晚期结果， 而不是丢
+        # 弃。 这不是终止保证: 它只负责结算。
         self._abandoned_store_tasks: dict[asyncio.Task[None], int] = {}
-        # Progress persistence is best-effort, but a cancellation-resistant
-        # reporter must not block lease-loss close. Keep any task that outlives
-        # bounded teardown strongly referenced until its result is retrieved.
+        # 进步的持久性是最佳的，但耐取消的记者
+        # 不能阻止租赁损失的收尾。 任何超过极
+        # 限的倒扣任务都要保留到回收结果为止。
         self._abandoned_progress_tasks: set[asyncio.Task[None]] = set()
-        # Batches whose outcome is UNKNOWN (a generic store failure) must never
-        # be replayed: the store may have committed before losing its ACK.
-        # Keeping them here also fences every successor write for this run.
+        # 其结果为 UNKNOWN (通用商店故障)的蝙蝠机
+        # 绝不能被重放:商店可能在其 ACK 被输前已经承诺。
+        # 把他们留在这也让每个继任者都为这次行动写作
         self._quarantined_batches: list[tuple[list[dict], BaseException]] = []
         self._pending_progress_task: asyncio.Task[None] | None = None
         self._pending_progress_delayed = False
         self._progress_dirty = False
         self._last_progress_flush = 0.0
 
-        # Token accumulators
+        # 托肯累积器
         self._total_input_tokens = 0
         self._total_output_tokens = 0
         self._total_tokens = 0
         self._llm_call_count = 0
 
-        # Caller-bucketed token accumulators
+        # 调用器- 吸取的符号累积器
         self._lead_agent_tokens = 0
         self._subagent_tokens = 0
         self._middleware_tokens = 0
 
-        # Per-model token accumulator
+        # 名牌累积器
         self._tokens_by_model: dict[str, dict[str, int]] = {}
 
-        # Dedup: LangChain may fire on_llm_end multiple times for the same run_id
+        # 地德普: LangChain 可能为同型 run_id 多次起火 on_llm_end
         self._counted_llm_run_ids: set[str] = set()
         self._counted_external_source_ids: set[str] = set()
         self._counted_message_llm_run_ids: set[str] = set()
@@ -397,12 +397,12 @@ class RunJournal(BaseCallbackHandler):
         self._memory_context_recorded = False
         self._tool_promotion_claim_lock = threading.Lock()
         self._claimed_tool_promotions: set[str] = set()
-        # Only lead producers receive this journal in runtime.context. Keep
-        # display snapshots separate from tool/secret authorization state.
+        # 只有主要制作人才能在 runtime.context
+        # 中接收此日记。 保持显示快照与工具/ 秘密授权状态分开。
         self._skill_usage_lock = threading.Lock()
         self._skill_usages: dict[str, dict[str, Any]] = {}
 
-        # Convenience fields
+        # 方便领域
         self._last_ai_msg: str | None = None
         self._first_human_msg: str | None = None
         self._first_human_message_captured = False
@@ -410,32 +410,32 @@ class RunJournal(BaseCallbackHandler):
         self._had_llm_error_fallback = False
         self._llm_error_fallback_message: str | None = None
 
-        # Latency tracking
-        self._llm_start_times: dict[str, float] = {}  # langchain run_id -> start time
-        # P0 telemetry: per-call request measurement captured at start, merged into
-        # the llm.ai.response / llm.error metadata at end. Observation only.
+        # 紧急追踪
+        self._llm_start_times: dict[str, float] = {}  # 长链 run_id - > 开始时间 P0 遥测:在开
+        # 始时捕获到的每呼叫请求测量，合并到 llm.ai.response
+        # / llm.error 元数据仅观察。
         self._llm_start_telemetry: dict[str, dict[str, Any]] = {}
 
-        # LLM request/response tracking
+        # LLM 请求/答复跟踪
         self._llm_call_index = 0
-        self._seen_llm_starts: set[str] = set()  # langchain run_ids that fired on_chat_model_start
+        self._seen_llm_starts: set[str] = set()  # 长链 run_ids 发射的 on_chat_model_start
         self._current_run_tool_call_names: dict[str, str] = {}
         self._active_tool_names: dict[str, str] = {}
         self._persisted_ai_message_identities: set[str] = set()
         self._persisted_tool_message_identities: set[str] = set()
 
-        # Bumped once per successful event-store write. A reader that cached a
-        # "the feed does not hold this message" answer compares this between
-        # reads to learn whether retrying could produce a different one,
-        # without polling the store (#4696 review).
+        # 跳出一次每个成功的事件存储写出。 一个缓
+        # 存“ 种子不持有此信件” 的读者将这个
+        # 答案比作读取， 以学习重试是否可以产生一
+        # 个不同的， 而无需投票的存储#4696。
         self._feed_generation = 0
 
-        # Artifact-production tracking for the terminal run.delivery event
-        # (#4272 slice 1). Deduped by (path, tool_name); insertion order kept.
+        # 终端的人工活性-生产跟踪 run.delivery 活动(#
+        # 4272 切片1 (路径， tool_name); 插入顺序保留。
         self._produced_artifacts: list[tuple[str, str | None]] = []
         self._produced_artifact_keys: set[tuple[str, str | None]] = set()
 
-    # -- Lifecycle callbacks --
+    # - 生命周期召回 --
 
     @staticmethod
     def _message_text(message: BaseMessage) -> str:
@@ -454,9 +454,9 @@ class RunJournal(BaseCallbackHandler):
         """Update run-level convenience fields for persisted run rows."""
         self._msg_count += 1
 
-        # ``last_ai_message`` should represent the lead agent's user-facing
-        # answer. Middleware/subagent model calls and empty tool-call-only
-        # AI messages must not overwrite the last useful assistant text.
+        # ``last_ai_message`` 应该代表主角智能体的用户
+        # -facecing 答案。 Middleware/subagent 模型
+        # 调用和空的只用工具调用 AI 的信息不能覆盖最后一个有用的助手文本。
         summary_text = self._message_summary_text(message, caller=caller)
         if summary_text is not None:
             self._last_ai_msg = summary_text
@@ -474,7 +474,7 @@ class RunJournal(BaseCallbackHandler):
     ) -> None:
         caller = self._identify_caller(tags)
         if parent_run_id is None:
-            # Root graph invocation — emit a single trace event for the run start.
+            # 根图引用——为跑步启动放出一单个跟踪事件。
             chain_name = (serialized or {}).get("name", "unknown")
             self._put(
                 event_type=RUN_START_EVENT.event_type,
@@ -491,8 +491,8 @@ class RunJournal(BaseCallbackHandler):
         parent_run_id: UUID | None = None,
         **kwargs: Any,
     ) -> None:
-        # Nested chain ends fire for internal graph nodes; only the root chain
-        # represents the user-visible run lifecycle.
+        # 巢链为内部图节点止火。只有根链
+        # 代表用户可被忽略的运行生命周期。
         if parent_run_id is not None:
             return
         self._reconcile_final_tool_messages(outputs)
@@ -513,7 +513,7 @@ class RunJournal(BaseCallbackHandler):
         )
         self._flush_sync()
 
-    # -- LLM callbacks --
+    # - LLM 回调...
 
     def on_chat_model_start(
         self,
@@ -544,7 +544,7 @@ class RunJournal(BaseCallbackHandler):
             [len(batch) for batch in messages],
         )
 
-        # Capture the first user message sent to the lead agent in this run.
+        # 在此运行中抓取发送到线索智能体的第一个用户消息。
         caller = self._identify_caller(tags)
         if caller == "lead_agent":
             for batch in messages:
@@ -567,7 +567,7 @@ class RunJournal(BaseCallbackHandler):
                     break
 
     def on_llm_start(self, serialized: dict, prompts: list[str], *, run_id: UUID, parent_run_id: UUID | None = None, tags: list[str] | None = None, metadata: dict[str, Any] | None = None, **kwargs: Any) -> None:
-        # Fallback: on_chat_model_start is preferred. This just tracks latency.
+        # 回退: on_chat_model_start 是首选，这仅仅是跟踪延迟。
         self._llm_start_times[str(run_id)] = time.monotonic()
 
     def on_llm_end(
@@ -605,10 +605,10 @@ class RunJournal(BaseCallbackHandler):
             start = self._llm_start_times.pop(rid, None)
             latency_ms = int((time.monotonic() - start) * 1000) if start else None
 
-            # Token usage from message
+            # 信件中的调用
             usage = getattr(message, "usage_metadata", None)
-            # Providers may mutate and reuse the same response object after the
-            # callback returns, including nested token-detail mappings.
+            # 提供方在回调后，可能变异并再用同一种
+            # 响应对象，包括被巢式的令牌-细节映射。
             usage_dict = deepcopy(dict(usage)) if usage else {}
             additional_kwargs = getattr(message, "additional_kwargs", None) or {}
             if is_canonical_callback and isinstance(additional_kwargs, dict) and additional_kwargs.get("deerflow_error_fallback"):
@@ -623,10 +623,10 @@ class RunJournal(BaseCallbackHandler):
                 elif fallback_text:
                     self._llm_error_fallback_message = fallback_text[:2000]
 
-            # Resolve call index
+            # 解析调用索引
             call_index = self._llm_call_index
             if rid not in self._seen_llm_starts:
-                # Fallback: on_chat_model_start was not called
+                # 回退: on_chat_model_start 没有被叫作"九一".
                 self._llm_call_index += 1
                 call_index = self._llm_call_index
                 self._seen_llm_starts.add(rid)
@@ -653,8 +653,8 @@ class RunJournal(BaseCallbackHandler):
                 )
             )
 
-            # Token accumulation (dedup by langchain run_id to avoid double-counting
-            # when the callback fires more than once for the same response)
+            # 托肯堆积(由朗链接通 run_id 来避免
+            # 重复计算，因为重复点火不止一次，同一反应)
             if self._track_tokens:
                 input_tk = usage_dict.get("input_tokens", 0) or 0
                 output_tk = usage_dict.get("output_tokens", 0) or 0
@@ -675,7 +675,7 @@ class RunJournal(BaseCallbackHandler):
                     else:
                         self._lead_agent_tokens += total_tk
 
-                    # Per-model bucket
+                    # 模具桶
                     response_metadata = getattr(message, "response_metadata", None) or {}
                     per_call_model: str | None = None
                     if isinstance(response_metadata, Mapping):
@@ -710,7 +710,7 @@ class RunJournal(BaseCallbackHandler):
             metadata=error_metadata or None,
         )
 
-    # -- P0 per-call telemetry (observation only; every helper fails soft) --
+    # - P0 每声调遥测(只观察。每个助推器都软地失效) -
 
     def _capture_start_telemetry(self, rid: str, serialized: Any, messages: list[list[BaseMessage]], kwargs: dict[str, Any]) -> None:
         try:
@@ -787,10 +787,10 @@ class RunJournal(BaseCallbackHandler):
             elif isinstance(output, Command):
                 cmd = cast(Command, output)
                 messages = cmd.update.get("messages", [])
-                # A non-empty ``artifacts`` update is only produced on the
-                # success path (e.g. present_files returns an error ToolMessage
-                # without touching state when validation fails), so its
-                # presence is the artifact-production signal (#4272 slice 1).
+                # 非空 ``artifacts`` 更新只被生成于成功路径
+                # 上 e.g. present_files 返回一个错误
+                # ToolMessage,当验证失败时没有触摸到状态),
+                # 所以其存在是出产产物的信号#4272 splex 1).
                 artifacts = cmd.update.get("artifacts")
                 artifact_tool_names: set[str] = set()
                 for message in messages:
@@ -814,7 +814,7 @@ class RunJournal(BaseCallbackHandler):
         finally:
             logger.debug("Tool end for node %s", run_id)
 
-    # -- Internal methods --
+    # 内部方法
 
     def record_skill_usage(self, usage: Mapping[str, Any]) -> None:
         """Capture first-load display evidence from a successful lead producer.
@@ -954,9 +954,9 @@ class RunJournal(BaseCallbackHandler):
         tool_call_id = getattr(message, "tool_call_id", None)
         if not isinstance(tool_call_id, str) or not tool_call_id:
             return False
-        # The call must belong to this run: a retained ToolMessage from an
-        # earlier run is already persisted under its own run and must not be
-        # re-attributed here.
+        # 呼叫必须属于这一跑道:从更早的跑道中
+        # 保留的 ToolMessage 已经
+        # 坚持在自己的跑道下，这里不得再分配。
         if self._current_run_tool_call_names.get(tool_call_id) is None:
             return False
         identity = self._message_identity(message)
@@ -988,9 +988,9 @@ class RunJournal(BaseCallbackHandler):
                 boundary = index
         if boundary is not None:
             return batch[boundary + 1 :]
-        # Some callback fixtures provide only the tool result. Preserve that
-        # fallback, but never scan a history containing AI messages without a
-        # current-run boundary.
+        # 一些回调测试夹具只提供工具结果。
+        # 保有回退，但绝对不会扫描包含 AI
+        # 没有当前运行边界的信息的历史。
         return batch if not has_ai_message else None
 
     def _reconcile_final_tool_messages(self, outputs: Any) -> None:
@@ -1083,9 +1083,9 @@ class RunJournal(BaseCallbackHandler):
         pending = self._pending_llm_response
         if pending is not None and pending.llm_run_id == llm_run_id:
             if has_usage:
-                # The first callback's generation set, immutable summary,
-                # caller, and non-usage payload are canonical. A provider's
-                # immediate replay may enrich only corresponding usage fields.
+                # 第一个回调的一代集，不可改变的总结，调用者，
+                # 和不使用请求数据是可口可乐的。 A 提
+                # 供方的即时回放可能只能丰富相应的使用字段。
                 self._merge_response_event_usage(pending.events, events)
                 self._commit_pending_llm_response()
                 self._flush_if_threshold_reached()
@@ -1093,8 +1093,8 @@ class RunJournal(BaseCallbackHandler):
         if llm_run_id in self._counted_message_llm_run_ids:
             return
 
-        # A different event is the ordering boundary for an earlier no-usage
-        # callback. Commit it before accepting this response.
+        # 不同的事件是命令边界， 用于更早的禁用
+        # 回调。 在接受此响应之前， 请先提交。
         self._commit_pending_llm_response()
         self._flush_if_threshold_reached()
 
@@ -1111,8 +1111,8 @@ class RunJournal(BaseCallbackHandler):
         if has_usage:
             self._commit_pending_llm_response()
         self._flush_if_threshold_reached()
-        # Some providers immediately re-fire on_llm_end with usage filled in.
-        # Defer an incomplete copy until the next event or flush.
+        # 有的提供方立即再起火 on_llm_end 并用填入的使用。
+        # 将不完整的副本拖至下一个事件或冲出。
 
     def _put(self, *, event_type: str, category: str, content: str | dict = "", metadata: dict | None = None, _admitted: bool = False) -> None:
         if self._closed or (not self._accepting_evidence and not _admitted):
@@ -1133,10 +1133,10 @@ class RunJournal(BaseCallbackHandler):
         self._commit_pending_llm_response()
         if not self._buffer:
             return
-        # Skip while another owned write is in flight, a normal persistence
-        # operation holds the operation lock, a batch is quarantined, or the
-        # journal has been force-closed. This keeps the batch in the buffer
-        # instead of starting an overlapping write.
+        # 当另一个自有写入正在飞行时跳过，正常
+        # 的持久性操作会持有操作锁，一个批次
+        # 被隔离，或者日记已被强制关闭。这让批
+        # 次留在缓冲器中而不是开始重叠的写入。
         if self._owned_writes or self._operation_lock.locked() or self._quarantined_batches or self._abandoned:
             return
         batch = self._buffer.copy()
@@ -1175,12 +1175,12 @@ class RunJournal(BaseCallbackHandler):
         try:
             await asyncio.shield(store_task)
         except asyncio.CancelledError:
-            # The waiter (or an explicit lease-loss close) abandoned durability.
-            # Ask the inner store task to stop, but bound the wait: Task.cancelled()
-            # only reflects the Python task, not whether the underlying I/O stopped,
-            # and a backend may swallow cancellation. We never claim the I/O was
-            # force-terminated; when the store outlives the bound we hand it to an
-            # explicit supervisor so its late result is still observed.
+            # 侍者(或有明租-失相相近相接相接取相接而去)所弃之久。
+            # 问内店的任务停止，但绑定等值: Task.cancelled
+            # ()只反映 Python 任务，而不
+            # 是基础的I/O是否停止，而后端可能吞并取消。 我
+            # 们从未声称I/O被强制终止。当店里过期时，我们把它
+            # 交给一个明确的主管，所以仍然观察到它的后期结果。
             store_task.cancel()
             try:
                 await asyncio.wait_for(
@@ -1225,10 +1225,10 @@ class RunJournal(BaseCallbackHandler):
                 exc,
             )
         else:
-            # Observability only: a late successful return is reported but does
-            # NOT clear quarantine, replay events, release successor writes, or
-            # make close(flush=False) report durability. "completed successfully"
-            # describes put_batch() returning, not an independent commit proof.
+            # 仅可观察性:报告延迟成功返回，但 NOT 明确隔
+            # 离，重放事件，释放后继者会写作，或使(flush=
+            # False )关闭报告耐久性。 "完成"描述
+            # put_batch ()返回，而不是独立承诺证明。
             logger.warning(
                 "Journal store write for run %s completed successfully after writer abandonment (%d event(s)); quarantine policy remains unchanged",
                 self.run_id,
@@ -1314,8 +1314,8 @@ class RunJournal(BaseCallbackHandler):
             self._draining_tasks.discard(task)
             self._owned_writes.pop(task, None)
             if self._abandoned:
-                # Ownership was revoked by a force close: never re-buffer,
-                # quarantine, or count a successor. Report non-success instead.
+                # 所有权被部队关闭所取消:永远不要再缓
+                # 冲、隔离或算作接班人。报告没有成功。
                 failures.append(RuntimeError(f"RunJournal for run {self.run_id} was force-closed during flush"))
                 continue
             if isinstance(outcome, asyncio.CancelledError):
@@ -1323,8 +1323,8 @@ class RunJournal(BaseCallbackHandler):
                     self._quarantined_batches.append((batch, RuntimeError("journal write outcome is unknown after cancellation")))
                     failures.append(outcome)
                 else:
-                    # The caller's cancellation is still propagating; put the
-                    # task back so the done callback settles it later.
+                    # 呼叫者取消的仍然在宣传。将任务
+                    # 放回，这样完成的回调会稍后解决。
                     self._owned_writes[task] = batch
             elif isinstance(outcome, RunEventStoreNotCommittedError):
                 self._buffer = batch + self._buffer
@@ -1398,8 +1398,8 @@ class RunJournal(BaseCallbackHandler):
         for tag in _tags:
             if isinstance(tag, str) and (tag.startswith("subagent:") or tag.startswith("middleware:") or tag == "lead_agent"):
                 return tag
-        # Default to lead_agent: the main agent graph does not inject
-        # callback tags, while subagents and middleware explicitly tag
+        # 默认为 lead_agent:主智能体图
+        # 不注入回调标签，而子智能体和中件明确标记
         # themselves.
         return "lead_agent"
 
@@ -1445,7 +1445,7 @@ class RunJournal(BaseCallbackHandler):
         except (TypeError, ValueError):
             return 0
 
-    # -- Public methods (called by worker) --
+    # - 公共方法(工人称之为) -- --
 
     def record_external_llm_usage_records(
         self,
@@ -1513,7 +1513,7 @@ class RunJournal(BaseCallbackHandler):
 
     def set_first_human_message(self, content: str) -> None:
         """Record the first human message for convenience fields."""
-        # Media-only input is still captured even when it has no display text.
+        # 即使没有显示文本，仍然可以捕捉到仅媒体输入。
         self._first_human_message_captured = True
         self._first_human_msg = content[:2000] if content else None
 
@@ -1678,14 +1678,14 @@ class RunJournal(BaseCallbackHandler):
         """
         if self._abandoned:
             raise RuntimeError(f"RunJournal for run {self.run_id} was force-closed; flush cannot report success")
-        # Events recorded from worker threads reach this loop through
-        # call_soon_threadsafe (see record_middleware). Since Python 3.13 an
-        # awaited run_in_executor()/to_thread() may complete without yielding to
-        # the loop when the worker finished before its future was chained, so
-        # such callbacks can still be queued when the flush starts. Yield once
-        # so they land in the buffer instead of being dropped after detach. This
-        # lives here so close(flush=True), which calls this directly under the
-        # operation lock, gets the same guarantee.
+        # 工人所记录的事件会话起)通过 call_soon_threadsafe
+        # 起)达到这个循环(见 record_middleware 起)),
+        # 由于 Python 起)等待 run_in_executor 起)
+        # 的 /to_thread 起)3.13起，当工人在前途被锁起来之前
+        # 完成时，可能完成而不向循环屈服，所以当冲出时，这种回调仍然可以排队。
+        # 由此，它们降落在缓冲器中，而不是在拆卸后被扔
+        # 入。它住在这里如此近(flush= True
+        # ),它直接在操作锁下使用，得到同样的保证。
         await asyncio.sleep(0)
         if self._abandoned:
             raise RuntimeError(f"RunJournal for run {self.run_id} was force-closed; flush cannot report success")
@@ -1696,12 +1696,12 @@ class RunJournal(BaseCallbackHandler):
         try:
             await self._drain_pending_writes()
         except asyncio.CancelledError:
-            # A caller cancelled a flush that already started a durable write.
-            # Let the journal-owned write settle before propagating the
-            # cancellation so the batch can never be lost between the task and
-            # the buffer. Do NOT call uncancel(): we are propagating the
-            # cancellation, not suppressing it, and touching the task's cancel
-            # count would corrupt the caller's cancellation accounting.
+            # 一个呼叫者取消了一个已经开始持久写作的冲浪。
+            # 让日记所有者在宣传取消之前就解决， 这样
+            # 批次就不会在任务和缓冲之间丢失。 Do
+            # NOT call uncancel():
+            # 我们正在宣传取消，而不是压制它， 触
+            # 摸任务取消的计数会破坏呼叫者的取消会计。
             try:
                 await self._drain_pending_writes()
             except asyncio.CancelledError:
@@ -1731,10 +1731,10 @@ class RunJournal(BaseCallbackHandler):
             if self._pending_progress_task is pending_progress_task:
                 self._pending_progress_task = None
 
-        # Only batches already accepted before this flush are attempted; a
-        # NOT_COMMITTED batch re-buffered by the drain waits for a later explicit
-        # flush instead of being retried in a tight loop. A force close revokes
-        # ownership, so no further batch may start.
+        # 只有已经接受的批次才尝试使用这种冲洗。 a
+        # NOT_COMMITTED 批次被排水管所再缓冲，
+        # 等待后一明确冲取，而不是在紧接的回旋中再进行重
+        # 试。 强制关闭会取消所有权，所以不再开始再批次。
         while self._buffer:
             if self._abandoned or self._quarantined_batches:
                 break
@@ -1745,7 +1745,7 @@ class RunJournal(BaseCallbackHandler):
                 break
             task = self._start_write(batch)
             if task is None:
-                # No running loop (or write ownership was revoked): keep the batch.
+                # 没有运行回路(或写入所有权被取消):保留批次。
                 self._buffer = batch + self._buffer
                 break
             await self._drain_pending_writes()
@@ -1810,8 +1810,8 @@ class RunJournal(BaseCallbackHandler):
         self._pending_llm_response = None
         self._owned_writes = {}
         self._draining_tasks = set()
-        # Intentionally NOT cleared: abandoned store/progress tasks stay strongly
-        # referenced by their supervisor collections until they settle.
+        # 有意 NOT 清理:废弃的商店/进度任务
+        # 在结算前一直由其主管收集的文献作有力参考。
         self._pending_progress_task = None
         self._pending_progress_delayed = False
         self._progress_dirty = False
@@ -1834,17 +1834,17 @@ class RunJournal(BaseCallbackHandler):
     async def close(self, *, flush: bool = True) -> None:
         """Release run-scoped references, optionally flushing buffered events."""
         if flush:
-            # A normal close is one protected operation: it serialises with every
-            # other flush / close(True) and detaches only after the whole buffer
-            # has settled, so no concurrent waiter can observe a
-            # settled-but-detached journal or start a successor batch that nobody
+            # 一个正常的关闭是受保护的操作:它与每一个其他的
+            # 冲出/关闭 True 并只在缓冲器解决后进行串行
+            # 并解析，所以没有同时进行的服务员可以观察到一个
+            # 已解决但被分割的日记或启动一个无人完成的接续批次
             # drains.
             if self._abandoned:
                 raise RuntimeError(f"RunJournal for run {self.run_id} was force-closed; close cannot report success")
             async with self._operation_lock:
-                # ABORT is checked before the closed flag: a force close sets
-                # both, so a normal close that queued behind the lock must fail
-                # rather than observe `_closed` and report a false success.
+                # ABORT 在被关闭的旗帜前被检查:一股力量关闭既设
+                # 置了两个，所以在锁后排队的正常关闭必须失败而不是被观察
+                # `_closed` 并报告一个 false 成功。
                 if self._abandoned:
                     raise RuntimeError(f"RunJournal for run {self.run_id} was force-closed; close cannot report success")
                 if self._closed:
@@ -1854,14 +1854,14 @@ class RunJournal(BaseCallbackHandler):
                 self._detach_runtime_dependencies()
             return
 
-        # Force / lease-loss close. It must NOT queue behind a possibly-stuck
-        # normal operation, so it does not take the operation lock. It marks
-        # ABORT before its first await, then cancels and reaps every owned write
-        # (bounded, with late-result supervision) before detaching.
-        # Terminal-state monotonicity: a journal that already closed durably must
-        # not be re-marked ABORT (which would flip flush() from a no-op to an
-        # error). A force close still preempts an in-flight normal close, where
-        # `_closed` is not yet set.
+        # 强制/ 租赁损失关闭。 它必须 NOT 排队于可能
+        # 固定的正常操作， 所以它不会扣住操作锁。 它在等待
+        # 之前标记 ABORT, 然后取消并收获每一份自有的
+        # 文字( 绑定， 并接受晚结果监督), 然后再解禁。
+        # 终端状态单调性: 已经关闭的日记必须不能重标
+        # ABORT (它会把冲出( ) 从不向错
+        # 误翻转 )。 部队关闭仍然预示着飞行中正常关
+        # 闭， 此时 `_closed` 还没有设置。
         if self._closed:
             return
         self._abandoned = True
@@ -1875,8 +1875,8 @@ class RunJournal(BaseCallbackHandler):
             pending_progress_task = self._pending_progress_task
             cleanup_tasks = list(pending_owned)
             if pending_progress_task is not None:
-                # Revoke both write classes before the first await. Progress
-                # teardown must not queue behind an unrelated event write.
+                # 在第一个等待之前撤消两个写课。 进
+                # 度拆卸不能排队于不相关的事件写入后。
                 pending_progress_task.cancel()
                 cleanup_tasks.append(
                     asyncio.create_task(

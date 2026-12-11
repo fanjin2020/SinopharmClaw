@@ -86,7 +86,7 @@ from deerflow.tools.mcp_metadata import is_mcp_tool
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Checksum validators — the deterministic gate for numeric identifiers.
+# 校验和验证器——数字识别器的定型门。
 # ---------------------------------------------------------------------------
 
 
@@ -146,7 +146,7 @@ def _national_id_valid(value: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Detectors. Order is load-bearing: see module docstring.
+# 探测器。 命令包含载荷: 请见模块多弦。
 # ---------------------------------------------------------------------------
 
 
@@ -162,30 +162,30 @@ _EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)
 _API_KEY_PATTERN = re.compile(
     r"\b(?:"
     r"sk-[A-Za-z0-9_-]{20,}"  # OpenAI-style
-    r"|AKIA[0-9A-Z]{16}"  # AWS access key id
+    r"|AKIA[0-9A-Z]{16}"  # AWS 访问密钥 id
     r"|gh[pousr]_[A-Za-z0-9]{30,}"  # GitHub token
-    r"|github_pat_[A-Za-z0-9_]{20,}"  # GitHub fine-grained token
-    r"|xox[baprs]-[A-Za-z0-9-]{10,}"  # Slack token
-    r"|AIza[0-9A-Za-z_-]{35}"  # Google API key
+    r"|github_pat_[A-Za-z0-9_]{20,}"  # GitHub 精细的装饰品
+    r"|xox[baprs]-[A-Za-z0-9-]{10,}"  # 黑信使( 暗指)
+    r"|AIza[0-9A-Za-z_-]{35}"  # 谷歌 API 密钥
     r")\b"
 )
 
-# Digit-anchored patterns use digit-aware lookarounds instead of Unicode \b:
-# CJK characters are word characters, so \b fails between a Chinese label and
-# the identifier and the match is lost entirely ("身份证110105…").
+# 数字化的安居模式使用数字化的外观来代替 Unicode \b :
+# CJK 字符是单词字符，因此\b在中文标签和标识符之
+# 间失败，匹配完全丢失("133110105...").
 _CREDIT_CARD_PATTERN = re.compile(r"(?<!\d)(?:\d{4}[ -]){3}\d{1,7}(?!\d)|(?<!\d)\d{13,19}(?!\d)")
 
 _PHONE_PATTERN = re.compile(
-    r"(?<!\d)\+\d{1,3}(?:[ \-]?\d{1,4}){3,6}(?!\d)"  # international +CC form; single-char separators so a candidate cannot run across a newline
+    r"(?<!\d)\+\d{1,3}(?:[ \-]?\d{1,4}){3,6}(?!\d)"  # 国际+ CC 表。单图分隔符，所以候选人不能跨出新线
     r"|(?<!\d)1[3-9]\d{9}(?!\d)"  # CN mobile
     r"|\(\d{3}\) ?\d{3}[-.]?\d{4}(?!\d)"  # US formatted
 )
 
 _NATIONAL_ID_PATTERN = re.compile(
-    r"(?<![\dXx])\d{17}[\dXx](?![\dXx])"  # CN resident ID (checksum-validated)
+    r"(?<![\dXx])\d{17}[\dXx](?![\dXx])"  # CN 居民 ID (核对和核实)
     r"|(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)"  # CPF (checksum-validated)
-    r"|(?<!\d)\d{2}-\d{8}-\d(?!\d)"  # CUIT, 2+8+1 digits (format-only)
-    r"|(?<![A-Z0-9Ñ&])[A-ZÑ&]{4}\d{6}[0-9A-Z]{3}(?![A-Z0-9Ñ&])"  # RFC with homoclave (format-only)
+    r"|(?<!\d)\d{2}-\d{8}-\d(?!\d)"  # CUIT, 2+8+1 位数(仅格式)
+    r"|(?<![A-Z0-9Ñ&])[A-ZÑ&]{4}\d{6}[0-9A-Z]{3}(?![A-Z0-9Ñ&])"  # RFC,带有同位素(仅格式)
 )
 
 _DETECTORS: tuple[_Detector, ...] = (
@@ -413,7 +413,7 @@ class PiiRedactionMiddleware(AgentMiddleware[AgentState]):
             "detectors": sorted(detector.name for detector in self._detectors),
         }
 
-    # -- model-call boundary: genuine user messages ---------------------------
+    # --模式调用边界:真实用户信息---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     def _process_request(self, request: ModelRequest) -> ModelRequest:
         redactor = _Redactor(self._detectors, self._token_key)
@@ -442,8 +442,8 @@ class PiiRedactionMiddleware(AgentMiddleware[AgentState]):
                 update={
                     "content": _independent_copy(content, what="message content"),
                     "additional_kwargs": dict(msg.additional_kwargs or {}),
-                    # model_copy is shallow, so the preserved metadata would
-                    # otherwise be the same dict as the original message's.
+                    # model_copy 是浅薄的，所以所
+                    # 保存的元数据否则会同原电文一样的地道。
                     "response_metadata": _independent_copy(dict(msg.response_metadata or {}), what="response_metadata"),
                 },
             )
@@ -452,8 +452,8 @@ class PiiRedactionMiddleware(AgentMiddleware[AgentState]):
         if changed:
             updates["messages"] = messages
         if redacted_summary != summary:
-            # Request-local copy only: the inner durable-context wrapper must
-            # use the same allocation as the retained user messages.
+            # 只请求本地副本:内置耐用文本包必须
+            # 使用与所保留的用户信件相同的分配。
             updates["state"] = {**state, "summary_text": redacted_summary}
         return request.override(**updates) if updates else request
 
@@ -482,7 +482,7 @@ class PiiRedactionMiddleware(AgentMiddleware[AgentState]):
     ) -> ModelCallResult:
         return await handler(self._try_process(request))
 
-    # -- tool boundary: remote-content tool results ---------------------------
+    # --工具边界:远程内容工具结果 -- -- -- -- --
 
     def _should_redact(self, request: ToolCallRequest) -> bool:
         if request.tool_call.get("name") in _REMOTE_CONTENT_TOOL_NAMES:
@@ -516,8 +516,8 @@ class PiiRedactionMiddleware(AgentMiddleware[AgentState]):
             return message
         additional_kwargs = dict(message.additional_kwargs or {})
         append_tool_transform(additional_kwargs, "pii_redaction", by="PiiRedactionMiddleware")
-        # model_copy preserves artifact / response_metadata that a hand-built
-        # constructor call would silently drop.
+        # model_copy 保存了产物 /
+        # response_metadata,手建构器的呼叫会默默地下降。
         return message.model_copy(update={"content": content, "additional_kwargs": additional_kwargs})
 
     @override

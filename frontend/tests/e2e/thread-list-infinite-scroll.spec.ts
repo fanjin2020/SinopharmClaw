@@ -2,18 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { mockLangGraphAPI } from "./utils/mock-api";
 
-// Issue #3482: the sidebar's "Recent chats" and the /workspace/chats list
-// page used to stop at the first 50 threads with no way to load more.
-// `useInfiniteThreads()` + a sentinel near the bottom of each list now
-// pages through the backend.
+// 问题 #3482:侧栏"最近聊天"和 /workspace/chats
+// 列表页曾于前50回会话停放而无道再加载。
+// `useInfiniteThreads()`
+// +每个列表底部附近的一个哨兵现在通过后端页面。
 
 const TOTAL_THREADS = 120;
 const PAGE_SIZE = 50;
 
 const THREADS = Array.from({ length: TOTAL_THREADS }, (_, i) => {
-  // Pad index so titles sort deterministically as strings. Keep updated_at
-  // monotonically descending to match the backend's updated_at-desc search
-  // order, so paging boundaries are stable across runs.
+  // 父索引这样标题会按字符串排序。 保持 updated_at
+  // 单调下移， 以匹配后端的 updated_at -
+  // desc 搜索顺序， 因此 page 边界是稳定的横跑。
   const index = String(i + 1).padStart(3, "0");
   return {
     thread_id: `00000000-0000-0000-0000-0000000${index.padStart(5, "0")}`,
@@ -27,9 +27,9 @@ const THREADS = Array.from({ length: TOTAL_THREADS }, (_, i) => {
 const FIRST_PAGE_LAST = `Conversation ${String(PAGE_SIZE).padStart(3, "0")}`;
 const SECOND_PAGE_FIRST = `Conversation ${String(PAGE_SIZE + 1).padStart(3, "0")}`;
 
-// Side chats are hidden from the primary lists, so a page of 50 visible
-// chats spans more server rows. Three side chats in the first 50 rows push
-// the second page to server offset 53.
+// 侧式聊天从主列表中被隐藏，因此50个可见聊
+// 天的一页跨出更多的服务器行。 前50行的3
+// 个侧式聊天将第二页推向服务器以抵消 53.
 const SIDECAR_INDEXES = new Set([4, 21, 38]);
 const THREADS_WITH_SIDE_CHATS = THREADS.map((thread, i) =>
   SIDECAR_INDEXES.has(i)
@@ -71,21 +71,21 @@ test.describe("Thread list infinite scroll (issue #3482)", () => {
 
     const main = page.locator("main");
 
-    // First page renders.
+    // 第一页就绪了
     await expect(main.getByText(FIRST_PAGE_LAST)).toBeVisible({
       timeout: 15_000,
     });
-    // Items past the first page have not been fetched yet.
+    // 尚未获取第一页上的项目。
     await expect(main.getByText(SECOND_PAGE_FIRST)).toHaveCount(0);
 
-    // Scrolling the sentinel into view triggers the next page.
+    // 将哨兵卷入视图会触发下页。
     const sentinel = page.getByTestId("chats-page-sentinel");
     await sentinel.scrollIntoViewIfNeeded();
     await expect.poll(() => offsets).toContain(PAGE_SIZE);
 
-    // Crossing the virtualization threshold can unmount Conversation 051
-    // while the scroll anchor stays near the bottom of the expanded list.
-    // Filter the fetched rows to verify the next page reached the UI.
+    // 跨越虚拟化阈值可以解载Conversation
+    // 051,而滚动锚则会停留在扩展列表的下方。
+    // 过滤取来行以验证下一页到达 UI。
     await page.getByPlaceholder("Search chats").fill(SECOND_PAGE_FIRST);
     await expect(main.getByText(SECOND_PAGE_FIRST)).toBeVisible({
       timeout: 15_000,
@@ -99,14 +99,14 @@ test.describe("Thread list infinite scroll (issue #3482)", () => {
 
     await page.goto("/workspace/chats/new");
 
-    // The 50th thread (end of first page) appears in the sidebar.
+    // 第50回会话(第一页的结尾)出现在侧边栏。
     await expect(page.getByText(FIRST_PAGE_LAST).first()).toBeVisible({
       timeout: 15_000,
     });
-    // The 51st has not been fetched yet.
+    // 51号还没有找到
     await expect(page.getByText(SECOND_PAGE_FIRST)).toHaveCount(0);
 
-    // Scroll the sidebar sentinel into view to trigger the next page.
+    // 将侧边栏的监视器滚动到视图中以触发下一页。
     const sentinel = page.getByTestId("recent-chat-list-sentinel");
     await sentinel.scrollIntoViewIfNeeded();
 
@@ -118,15 +118,15 @@ test.describe("Thread list infinite scroll (issue #3482)", () => {
   test("chats list page does NOT auto-paginate while a search filter is active", async ({
     page,
   }) => {
-    // Count search requests via a passive request observer.  Using
-    // page.route() here would race with mockLangGraphAPI's fulfill route
-    // (Playwright matches routes in reverse registration order), so the
-    // counter could miss real requests.  page.on('request') is a pure
-    // observer and never interferes with routing.
+    // 通过被动请求观察者进行数取搜索请求。 使用
+    // page.route ( ) 这里会与 mockLangGraphAPI
+    // 的实现路由 Playwright 相匹配，
+    // 因此计数器可能错过真实请求。 page.on (“
+    // 请求”) 是一个纯粹的观察者， 并且永远不会干扰路由。
     let searchRequestCount = 0;
     page.on("request", (request) => {
-      // Archive-filtered lists use the Gateway directly; SDK callers keep
-      // the LangGraph proxy path. Observe both search transports.
+      // 存档-过滤列表直接使用网关。 SDK 呼叫者保留
+      // LangGraph 代理路径。 观察两个搜索传输。
       if (
         request.method() === "POST" &&
         /^\/api\/(?:langgraph\/)?threads\/search$/.test(
@@ -141,29 +141,29 @@ test.describe("Thread list infinite scroll (issue #3482)", () => {
 
     await page.goto("/workspace/chats");
 
-    // Wait for the first page to render so we have a baseline count.
+    // 等待第一页的制作所以我们有基线数
     await expect(page.locator("main").getByText(FIRST_PAGE_LAST)).toBeVisible({
       timeout: 15_000,
     });
     const baselineRequests = searchRequestCount;
     expect(baselineRequests).toBeGreaterThan(0);
 
-    // Type a query that matches nothing in the first page (and nothing at
-    // all, since titles are deterministic).
+    // 输入一个查询，该查询与第一页的无相匹配
+    // (而且完全没有，因为标题是决定性的)。
     await page
       .getByPlaceholder("Search chats")
       .fill("zzz-no-such-conversation");
 
-    // The auto-sentinel must be gone; an explicit button takes its place.
+    // 自动感应器必须消失。一个明确按钮取而代之。
     await expect(page.getByTestId("chats-page-sentinel")).toHaveCount(0);
     await expect(page.getByTestId("chats-page-load-more")).toBeVisible();
 
-    // Give the IntersectionObserver a couple of frames to misbehave if the
-    // guard regresses.  No additional /threads/search calls should fire.
+    // 给 IntersectionObserver 几帧，如果警卫退后，就会
+    // 出现不端行为。没有额外的 /threads/search 电话应该开火。
     await page.waitForTimeout(500);
     expect(searchRequestCount).toBe(baselineRequests);
 
-    // The explicit button still works as an escape hatch.
+    // 明确按钮仍然作为出逃舱门发挥作用。
     await page.getByTestId("chats-page-load-more").click();
     await expect
       .poll(() => searchRequestCount, { timeout: 10_000 })
@@ -184,8 +184,8 @@ test.describe("Thread list infinite scroll (issue #3482)", () => {
       timeout: 15_000,
     });
 
-    // Renaming rewrites the cached pages; the next page must still start
-    // after the side chats the first page skipped.
+    // 重命名重写缓存页面。 下一页必
+    // 须在侧面聊天后开始， 首页跳过。
     const firstItem = page
       .locator(
         `a[data-sidebar="menu-button"][href="/workspace/chats/${THREADS[0]!.thread_id}"]`,

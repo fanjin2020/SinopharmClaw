@@ -51,7 +51,7 @@ rs.mock("@/core/api/fetcher", () => ({
   fetch: rs.fn(),
 }));
 
-// Exercise real React/provider state and editor callbacks without CodeMirror.
+// 练习真正的 React/produc state 和编辑回调，不使用 CodeMirror.
 rs.mock("@/components/workspace/code-editor", () => ({
   CodeEditor: ({
     value,
@@ -108,8 +108,8 @@ function detail() {
 }
 
 function renderDetail() {
-  // Let the provider restore thread state before the loaded detail mounts,
-  // just as the real asynchronous artifact request does.
+  // 让提供方在装入的细节上架前恢复会
+  // 话，就像真正的同步产物请求一样。
   const result = render(<div />, { wrapper: Wrapper });
   result.rerender(detail());
   return result;
@@ -267,7 +267,7 @@ describe("ArtifactFileDetail complete editing baseline", () => {
     fireEvent.click(save());
     await waitFor(() => expect(mockedFetch).toHaveBeenCalledOnce());
 
-    // Leaving the chat unmounts the detail while the original PUT is pending.
+    // 在正版 PUT 等待时， 将聊天内容卸载到细节上。
     rerender(<div />);
     rerender(detail());
     fireEvent.change(source(), { target: { value: "newer edit" } });
@@ -395,7 +395,7 @@ describe("ArtifactFileDetail complete editing baseline", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(source(), { target: { value: "my draft" } });
 
-    // Switching panels remounts the detail while its provider retains the draft.
+    // 切换面板会重新挂载细节，而其提供方保留了草稿。
     rerender(<div />);
     Object.assign(mocks.artifactContent, { content: prefix, truncated: true });
     rerender(detail());

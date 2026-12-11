@@ -177,7 +177,7 @@ describe("auth setup helpers", () => {
         status: { needs_setup: false, registration_enabled: true },
       }),
     ).toBe(true);
-    // Older Gateways omit the field; absent must not hide the signup entry.
+    // 旧网关省略字段。缺席不得隐藏注册条目。
     expect(
       canCreateRegularAccount({
         checked: true,

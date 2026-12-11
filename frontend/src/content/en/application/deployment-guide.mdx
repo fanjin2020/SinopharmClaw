@@ -66,7 +66,7 @@ Docker Compose runs all services in containers. Use this for a more production-l
 ### Development compose
 
 ```bash
-# Set the absolute path to your deer-flow repo root
+# 设置您的鹿流的绝对路径仓库根
 export DEER_FLOW_ROOT=/path/to/deer-flow
 
 docker compose -f docker/docker-compose-dev.yaml up --build
@@ -188,7 +188,7 @@ sandbox:
 For production, use PVCs instead of hostPath volumes:
 
 ```bash
-# In .env or compose environment
+# 在.env或 Compose 环境中
 USERDATA_PVC_NAME=deer-flow-userdata-pvc
 SKILLS_PVC_NAME=deer-flow-skills-pvc
 ```
@@ -209,7 +209,7 @@ DeerFlow App uses [Better Auth](https://www.better-auth.com/) for session manage
 2. Set `BETTER_AUTH_URL` to your public-facing URL (e.g., `https://your-domain.com`).
 
 ```bash
-# Generate a secret
+# 生成一个秘密
 openssl rand -base64 32
 ```
 
@@ -226,10 +226,10 @@ openssl rand -base64 32
 After starting, verify the deployment:
 
 ```bash
-# Check Gateway health
+# 检查网关健康
 curl http://localhost:8001/health
 
-# List configured models (through nginx)
+# 列出已配置的模型( 通过 nginx)
 curl http://localhost:2026/api/models
 ```
 

@@ -38,9 +38,9 @@ describe("isSafeHref", () => {
   });
 });
 
-// Render-level coverage: these tests exercise the component itself, so
-// removing (or inverting) the isSafeHref guard inside MarkdownLink fails
-// them even though isSafeHref stays untouched.
+// 分层覆盖:这些测试会锻炼组件本身，因此，将内部 MarkdownLink
+// 的 isSafeHref 警卫(或倒置)移走(或
+// 倒置),即使 isSafeHref 没有被触及，它们也会失效。
 describe("MarkdownLink rendering", () => {
   const MarkdownLink = createMarkdownLinkComponent();
 
@@ -106,9 +106,9 @@ describe("MarkdownLink rendering", () => {
   });
 });
 
-// Inside the message list a relative link must open the thread artifact it
-// names. Left as a relative href, the browser resolves it against the chat
-// route (/workspace/chats/<file>), which then loads the file name as a thread.
+// 在信件列表中， 相对链接必须打开它命名的会话产物。 左起相对的
+// href, 浏览器会根据聊天路径 /workspace/chats/
+// < file> 解决它， 然后将文件名称加载为 a 会话。
 describe("MarkdownLink relative artifact links", () => {
   const artifacts = [
     "/mnt/user-data/outputs/final report.md",
@@ -136,7 +136,7 @@ describe("MarkdownLink relative artifact links", () => {
   }
 
   it("rewrites a uniquely matching relative link to the artifact URL", () => {
-    // Markdown destinations reach the renderer percent-encoded.
+    // 标记目的地到达了成像器%-编码。
     const html = render("final%20report.md");
     expect(html).toContain(`href="${reportURL}"`);
     expect(html).toContain('target="_blank"');
@@ -160,7 +160,7 @@ describe("MarkdownLink relative artifact links", () => {
       expect(html).toContain("<span");
       expect(html).toContain("doc");
     }
-    // The artifact list is empty until the thread state loads.
+    // 产物列表为空，直到会话状态负载。
     expect(render("notes.md", [])).not.toContain("href=");
   });
 

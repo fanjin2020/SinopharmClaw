@@ -45,9 +45,9 @@ class ImNotificationPreferencesRepository:
         lock_owner: bool = False,
         include_events: bool = False,
     ) -> dict[str, bool]:
-        # Serialize enqueue with opt-out on Postgres and SQLite. Materializing
-        # provider defaults acquires SQLite's writer lock (or row locks on
-        # Postgres) in deterministic key order before reading preferences.
+        # 以 Postgres 上的选择退出和 SQLite 进行序列化。
+        # sublicizing 提供方默认获得 SQLite 的写入锁
+        # (或 Postgres 上的行锁) 在读取偏好前按定键顺序进行。
         statement = select(ImNotificationPreferenceRow.provider, ImNotificationPreferenceRow.enabled).where(
             ImNotificationPreferenceRow.owner_user_id == user_id,
             ImNotificationPreferenceRow.provider.in_(IM_NOTIFICATION_PREFERENCE_KEYS),
@@ -104,8 +104,8 @@ class ImNotificationPreferencesRepository:
             now = datetime.now(UTC)
             disabled_providers = [key for key, value in values.items() if key in IM_NOTIFICATION_PROVIDERS and value is False]
             if disabled_providers:
-                # Do not merely defer: reopening must never release old notices.
-                # Clear tokens so a late worker cannot overwrite the opt-out.
+                # 不可只拖延:重新开放绝不能发布旧的通知。
+                # 清除符号， 以便已故工人不能覆盖选择退出。
                 await session.execute(
                     update(NotificationDeliveryRow)
                     .where(

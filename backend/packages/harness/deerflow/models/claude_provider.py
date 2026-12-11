@@ -38,14 +38,14 @@ MAX_RETRIES = 3
 THINKING_BUDGET_RATIO = 0.8
 MIN_THINKING_BUDGET_TOKENS = 1024
 INTERLEAVED_THINKING_BETA = "interleaved-thinking-2025-05-14"
-# Manual interleaving is supported by Sonnet 4/4.5/4.6 and Opus 4/4.1/4.5,
-# including the 4-0 aliases and dated model IDs. Haiku 4.5 and Opus 4.6
-# accept the beta header but do not interleave in manual thinking mode.
+# 手动互接由Sonnet 4/4.5/4.6和Opus 4/4.1/4.5
+# 支持，包括4-0同名别名和日期为代号的ID. Haiku
+# 4.5和Opus 4.6接受β头并不会在手动思维模式下互接。
 _MANUAL_INTERLEAVED_MODEL = re.compile(r"claude-(?:sonnet-4(?:-[056])?|opus-4(?:-[015])?)(?:-\d{8})?")
 
-# Billing header required by Anthropic API for OAuth token access.
-# Must be the first system prompt block. Format mirrors Claude Code CLI.
-# Override with ANTHROPIC_BILLING_HEADER env var if the hardcoded version drifts.
+# 使用Anthropic API 要求的计费头 OAuth 符号访问。
+# 必须是第一个系统快取块。 Format memors Claude Code CLI.
+# 由 ANTHROPIC_BILLING_HEADER env var 所覆盖，如果硬码版本漂移。
 _DEFAULT_BILLING_HEADER = "x-anthropic-billing-header: cc_version=2.1.85.351; cc_entrypoint=cli; cch=6c6d5;"
 OAUTH_BILLING_HEADER = os.environ.get("ANTHROPIC_BILLING_HEADER", _DEFAULT_BILLING_HEADER)
 
@@ -61,7 +61,7 @@ class ClaudeChatModel(ChatAnthropic):
           enable_prompt_caching: true
     """
 
-    # Custom fields
+    # 自定义字段
     enable_prompt_caching: bool = True
     prompt_cache_size: int = 3
     auto_thinking_budget: bool = True
@@ -88,13 +88,13 @@ class ClaudeChatModel(ChatAnthropic):
 
         self._validate_retry_config()
         if isinstance(self.rate_limiter, RequestAdmission):
-            # These wrapper retries, like SDK retries, bypass BaseChatModel's
-            # admission hook. Leave paced retries to the LLM middleware.
+            # 这些包装回放，如 SDK 回放，绕行 BaseChatModel
+            # 的入门钩。 将节奏回放到 LLM 中件上。
             if self.retry_max_attempts != 1:
                 logger.warning("Request admission enabled; ignoring configured retry_max_attempts=%d; provider retries are handled by middleware", self.retry_max_attempts)
             self.retry_max_attempts = 1
 
-        # Extract actual key value (SecretStr.str() returns '**********')
+        # 提取实际密钥值 SecretStr.str () 返回 “%%% ”
         current_key = ""
         if self.anthropic_api_key:
             if hasattr(self.anthropic_api_key, "get_secret_value"):
@@ -102,7 +102,7 @@ class ClaudeChatModel(ChatAnthropic):
             else:
                 current_key = str(self.anthropic_api_key)
 
-        # Try the explicit Claude Code OAuth handoff sources if no valid key.
+        # 如果没有有效的密钥，请尝试明确 Claude 代码 OAuth 的交接源。
         if not current_key or current_key in ("your-anthropic-api-key",):
             cred = load_claude_code_credential()
             if cred:
@@ -111,32 +111,32 @@ class ClaudeChatModel(ChatAnthropic):
             else:
                 logger.warning("No Anthropic API key or explicit Claude Code OAuth credential found.")
 
-        # Detect OAuth token and configure Bearer auth
+        # 检测 OAuth 符号并配置 Bearer 认证
         if is_oauth_token(current_key):
             self._is_oauth = True
             self._oauth_access_token = current_key
-            # Set the token as api_key temporarily (will be swapped to auth_token on client)
+            # 将令牌暂时设定为 api_key (将在客户端上被交换为 auth_token )
             self.anthropic_api_key = SecretStr(current_key)
-            # Add required beta headers for OAuth
+            # 添加 OAuth 所需的β信头
             self.default_headers = {
                 **(self.default_headers or {}),
                 "anthropic-beta": OAUTH_ANTHROPIC_BETAS,
             }
-            # OAuth tokens have a limit of 4 cache_control blocks — disable prompt caching
+            # OAuth 指使符的限值为 4 cache_control 个块—— 禁用快缓存
             self.enable_prompt_caching = False
             logger.info("OAuth token detected — will use Authorization: Bearer header")
         else:
             if current_key:
                 self.anthropic_api_key = SecretStr(current_key)
 
-        # Ensure api_key is SecretStr
+        # 确保 api_key 为 SecretStr
         if isinstance(self.anthropic_api_key, str):
             self.anthropic_api_key = SecretStr(self.anthropic_api_key)
 
         super().model_post_init(__context)
 
-        # Patch clients immediately after creation for OAuth Bearer auth.
-        # This must happen after super() because clients are lazily created.
+        # 创建后立即为 OAuth Bearer auuth 提供补丁客户端。
+        # 必须在超级()之后发生，因为客户端是懒惰地创建的。
         if self._is_oauth:
             self._patch_client_oauth(self._client)
             self._patch_client_oauth(self._async_client)
@@ -163,9 +163,9 @@ class ClaudeChatModel(ChatAnthropic):
         if self.enable_prompt_caching:
             self._apply_prompt_caching(payload)
         else:
-            # Checkpoints written before breakpoints were placed on copies can
-            # carry markers on old blocks; a thread with more than four of them
-            # must not stay broken just because caching was switched off.
+            # 在分叉被放入复制品之前写的检查点可以
+            # 将标记放在旧的地块上;a会话，其中超过
+            # 四个不能仅仅因为被切开而一直被打破。
             self._strip_cache_control(payload)
 
         if self.auto_thinking_budget:
@@ -183,7 +183,7 @@ class ClaudeChatModel(ChatAnthropic):
 
         system = payload.get("system")
         if isinstance(system, list):
-            # Remove any existing billing blocks, then insert a single one at index 0.
+            # 删除任何现有的计费块，然后在索引 0 插入一个单块。
             filtered = [b for b in system if not (isinstance(b, dict) and OAUTH_BILLING_HEADER in b.get("text", ""))]
             payload["system"] = [billing_block] + filtered
         elif isinstance(system, str):
@@ -194,11 +194,11 @@ class ClaudeChatModel(ChatAnthropic):
         else:
             payload["system"] = [billing_block]
 
-        # Add metadata.user_id required by the API for OAuth billing validation
+        # 增加 API ) OAuth 账单审定所需 metadata.user_id
         if not isinstance(payload.get("metadata"), dict):
             payload["metadata"] = {}
         if "user_id" not in payload["metadata"]:
-            # Generate a stable device_id from the machine's hostname
+            # 从机器主机名生成一个稳定 device_id
             hostname = socket.gethostname()
             device_id = hashlib.sha256(f"deerflow-{hostname}".encode()).hexdigest()
             session_id = str(uuid.uuid4())
@@ -233,18 +233,18 @@ class ClaudeChatModel(ChatAnthropic):
         """
         MAX_CACHE_BREAKPOINTS = 4
 
-        # Must run first: stripping leaves every list and message dict below
-        # owned by this payload, which is what makes replacing a candidate
-        # slot (and writing msg["content"]) safe for any payload.
+        # 必须在前面运行: 剥去所有列表和信件的下方为此所
+        # 有请求数据，因此替换一个候选槽(并写 msg [
+        # "内容"])对任何人来说都是安全的。 请求数据。
         self._strip_cache_control(payload)
 
-        # Collect candidate slots (list, index) in document order:
-        #   1. system text blocks
-        #   2. content blocks of the last prompt_cache_size messages
-        #   3. the last tool definition
+        # 按文件顺序收集候选槽(列表，索引):
+        #   1. 系统文本块
+        #   2. 最后一个 prompt_cache_size 信件的内容块
+        #   3. 最后一个工具定义
         candidates: list[tuple[list, int]] = []
 
-        # 1. System blocks
+        # 1. 系统块
         system = payload.get("system")
         if system and isinstance(system, list):
             for index, block in enumerate(system):
@@ -254,7 +254,7 @@ class ClaudeChatModel(ChatAnthropic):
             payload["system"] = [{"type": "text", "text": system}]
             candidates.append((payload["system"], 0))
 
-        # 2. Recent message blocks
+        # 2. 最近的消息块
         messages = payload.get("messages", [])
         cache_start = max(0, len(messages) - self.prompt_cache_size)
         for i in range(cache_start, len(messages)):
@@ -270,13 +270,13 @@ class ClaudeChatModel(ChatAnthropic):
                 msg["content"] = [{"type": "text", "text": content}]
                 candidates.append((msg["content"], 0))
 
-        # 3. Last tool definition
+        # 3. 上一个工具定义
         tools = payload.get("tools", [])
         if tools and isinstance(tools[-1], dict):
             candidates.append((tools, len(tools) - 1))
 
-        # Apply cache_control only to the last MAX_CACHE_BREAKPOINTS candidates
-        # to stay within the API limit.
+        # 仅对最后一名候选人 MAX_CACHE_BREAKPOINTS
+        # 人)适用 cache_control,以在 API 人限额内。
         for container, index in candidates[-MAX_CACHE_BREAKPOINTS:]:
             container[index] = {**container[index], "cache_control": {"type": "ephemeral"}}
 

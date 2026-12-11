@@ -21,9 +21,9 @@ from deerflow.runtime.checkpoint_cache.redis import RedisCheckpointHistoryCache
     ],
 )
 async def test_purge_escapes_namespace_and_filters_results(prefix, thread_id, sibling_thread_id, pattern):
-    # Exercise the actual purge method without needing a running Redis server.
-    # The expected SCAN pattern is a wire-level Redis glob contract; returned
-    # keys also include a foreign namespace to pin the final deletion fence.
+    # 实际操作清洗方法而不需要运行 Redis 服务器。
+    # 预期 SCAN 模式为线层 Redis glob)合
+    # 同。还原密钥还包括一个外名空间来将最终的删除栅栏钉上。
     cache = RedisCheckpointHistoryCache.__new__(RedisCheckpointHistoryCache)
     client = AsyncMock()
     cache._client = client
@@ -36,8 +36,8 @@ async def test_purge_escapes_namespace_and_filters_results(prefix, thread_id, si
     async def scan(*, cursor, match, count):
         assert match == pattern
         assert count == 500
-        # Mixed byte/string results and multiple pages exercise redis clients
-        # with either response mode and preserve the scan cursor protocol.
+        # 混合字节/字符串结果和多页练习重分客户
+        # 端使用任一响应模式并保存扫描光标协议。
         if cursor == 0:
             return 7, [owned, foreign, sibling]
         assert cursor == 7

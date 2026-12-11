@@ -41,9 +41,9 @@ def test_filter_includes_deerflow_tables() -> None:
 
 
 def test_filter_excludes_indexes_on_langgraph_tables() -> None:
-    # An Index whose parent table is LangGraph-owned must also be filtered out;
-    # otherwise autogenerate would emit drop_index against tables alembic does
-    # not own.
+    # 父母的表 LangGraph 为自有指数也必须被过滤出;
+    # 自动生成会从表 alembic 中
+    # drop_index 释放出来。
     md = sa.MetaData()
     parent = sa.Table("checkpoints", md, sa.Column("id", sa.Integer, primary_key=True))
     idx = sa.Index("ix_checkpoints_anything", parent.c.id)
@@ -58,8 +58,8 @@ def test_filter_includes_indexes_on_deerflow_tables() -> None:
 
 
 def test_langgraph_owned_tables_set_is_complete() -> None:
-    # Pin the explicit set so an inadvertent removal -- e.g. someone simplifying
-    # the filter -- requires a test diff that surfaces the change.
+    # 将显式套件绑入到一个不小心的去除器-- e.g。
+    # 简化过滤器的人需要测试的diff来显示变化。
     assert LANGGRAPH_OWNED_TABLES == frozenset(
         {
             "checkpoints",
@@ -138,9 +138,9 @@ class TestExtensionOwnedTables:
         assert include_object(index, "ix_ext_events_seq", "index", True, None) is False
 
     def test_a_constraint_on_an_excluded_table_is_excluded_too(self):
-        # A filter that drops the table but keeps its constraints still emits
-        # broken DDL (e.g. a dangling unique_constraint against a table
-        # alembic no longer believes exists).
+        # 只过滤表而保留其约束，会生成引用缺失表的
+        # DDL，例如 Alembic 无法匹配其
+        # 表的 unique_constraint。
         from types import SimpleNamespace
 
         from deerflow.persistence.migrations._env_filters import include_object, register_extension_table_prefix
@@ -277,8 +277,8 @@ class TestPrefixesReachTheAlembicProcess:
         result = self._probe(tmp_path, 'plugins:\n  - use: acme_ext:install\n    table_prefix: ""\n')
 
         assert result["registered"] == []
-        # And it degrades to the no-prefix behaviour rather than to
-        # "" matching every table name.
+        # 它降解为无前缀行为，而不
+        # 是匹配每个表格名的"".
         assert "acme_events" in result["dropped"]
 
     def test_a_non_string_prefix_does_not_take_the_alembic_process_down(self, tmp_path):

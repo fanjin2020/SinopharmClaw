@@ -49,7 +49,7 @@ class DeerMemConfig(BaseModel):
     prompt_prepend: str = Field(default="", strict=True, description="Literal operator instructions prepended to the memory-update system message")
     prompt_append: str = Field(default="", strict=True, description="Literal operator instructions appended to the memory-update system message")
 
-    # ── Storage ──────────────────────────────────────────────────────────
+    # ── 存储 ──
     storage_path: str = Field(
         default="",
         description=("DeerMem data root. Empty = default (``$DEERMEM_DATA_DIR`` or ``~/.deermem/``); per-user memory at ``{root}/users/{user_id}/memory.json``. Any value (absolute or relative) is used as the root directory."),
@@ -138,7 +138,7 @@ class DeerMemConfig(BaseModel):
         le=1.0,
         description="Greedy MMR similarity penalty that demotes near-duplicate facts during relevance-aware ranking. 0.0 (default) = no diversification. Used only when retrieval_relevance_enabled is true.",
     )
-    # ── Queue ────────────────────────────────────────────────────────────
+    # QQ 队列QQ
     debounce_seconds: int = Field(
         default=30,
         ge=1,
@@ -157,7 +157,7 @@ class DeerMemConfig(BaseModel):
         ge=0,
         description=("Backpressure cap on pending items. 0 = unlimited. When the cap is reached, new non-signal updates are rejected (QueueFull); signal updates are always admitted so important memories are never shed."),
     )
-    # ── Facts ────────────────────────────────────────────────────────────
+    # 事实
     max_facts: int = Field(default=100, ge=10, le=500, description="Maximum number of facts to store.")
     fact_eviction_policy: Literal["confidence", "hybrid-v1"] = Field(
         default="confidence",
@@ -186,7 +186,7 @@ class DeerMemConfig(BaseModel):
         le=1.0,
         description="Minimum confidence threshold for storing facts.",
     )
-    # ── Injection ────────────────────────────────────────────────────────
+    # 注射量注射量
     max_injection_tokens: int = Field(
         default=2000,
         ge=100,
@@ -207,7 +207,7 @@ class DeerMemConfig(BaseModel):
         le=2000,
         description="Token ceiling for guaranteed-category facts.",
     )
-    # ── Staleness review ─────────────────────────────────────────────────
+    # 静态审查
     staleness_review_enabled: bool = Field(
         default=True,
         description="Enable staleness review for aged facts.",
@@ -267,7 +267,7 @@ class DeerMemConfig(BaseModel):
             "candidate-selection pass. Default 3650 (10 years)."
         ),
     )
-    # ── Memory consolidation ────────────────────────────────────────────
+    # ── 记忆合并
     consolidation_enabled: bool = Field(
         default=False,
         description=(
@@ -298,7 +298,7 @@ class DeerMemConfig(BaseModel):
         le=20,
         description=("Maximum number of source facts per consolidation group. Prevents the LLM from merging too many facts into one and losing important details."),
     )
-    # ── Extraction quality callback (post-invoke observability) ─────────
+    # 采掘质量回调(后吸取可观察性)
     extraction_callback: Any = Field(
         default=None,
         description=(
@@ -309,7 +309,7 @@ class DeerMemConfig(BaseModel):
             "post-invoke observability. Set programmatically (not from YAML)."
         ),
     )
-    # ── Memory judge (pre-screen + signal classification) ────────────────
+    # ── 记忆法官(预屏幕+信号分类)
     judge: Any = Field(
         default=None,
         description=(
@@ -320,7 +320,7 @@ class DeerMemConfig(BaseModel):
             "Set programmatically by the host factory (not from YAML)."
         ),
     )
-    # ── Watermark (in-memory LRU + persisted per-agent sidecar) ──────────
+    # ── Watermark (in-memory LRU + 持续按物剂计侧车服务) ──────────
     watermark_max_keys: int = Field(
         default=4096,
         ge=0,
@@ -333,7 +333,7 @@ class DeerMemConfig(BaseModel):
             "re-extracts one batch on its next turn. 0 = unbounded."
         ),
     )
-    # ── Message processing (externalized patterns / prompts) ──
+    # QQ 信件处理( 外部化模式/ 提示) QQ
     patterns_dir: str | None = Field(
         default=None,
         description=("Directory with correction.yaml / reinforcement.yaml overriding the bundled signal-detection patterns. None (default) = bundled core/message_patterns/. When set explicitly, both files must exist."),
@@ -342,7 +342,7 @@ class DeerMemConfig(BaseModel):
         default=None,
         description=("Directory with custom memory-extraction prompt templates (memory_update.chat.yaml, staleness_review.yaml, consolidation.yaml, fact_extraction.yaml). None (default) = bundled core/prompts/."),
     )
-    # ── LLM (structured model sub-config consumed by core/llm.py build_llm) ──
+    # ++ LLM (由核心所消耗的结构化型子配置/ llm.py build_llm ) ++
     model: DeerMemModelConfig = Field(
         default_factory=DeerMemModelConfig,
         description=(
@@ -353,9 +353,9 @@ class DeerMemConfig(BaseModel):
             "but non-LLM ops still work."
         ),
     )
-    # ── Hooks (optional host-injected callables; None = DeerMem defaults) ──
-    # Tracing is via the base ``MemoryManager.callbacks`` field
-    # (``on_memory_llm_call`` before the LLM call), not a DeerMemConfig slot.
+    # · 虎克(可选的主机注入可调用。 None = DeerMem \\\ 追踪通过底部
+    # ``MemoryManager.callbacks`` 字段( 字段)``on_memory_llm_call``
+    # 之前， LLM 电话),不是a DeerMemConfig 插槽。
     should_keep_hidden_message: Any = Field(
         default=None,
         description=("Optional ``hook(additional_kwargs) -> bool``; when set, ``hide_from_ui`` messages are kept if it returns True. None = skip all ``hide_from_ui`` (host-agnostic safe default). Set programmatically."),

@@ -59,7 +59,7 @@ def test_restart_sweeps_crash_orphans_without_touching_other_state(tmp_path, mon
             raise PermissionError("cleanup interrupted")
         return real_unlink(path, *args, **kwargs)
 
-    # Leave the same files a hard crash would leave, using the actual writers.
+    # 留下同样的文件硬坠将离开，使用实际的写作。
     with monkeypatch.context() as patch:
         patch.setattr(Path, "replace", fail_publish)
         patch.setattr(Path, "unlink", fail_cleanup)
@@ -79,7 +79,7 @@ def test_restart_sweeps_crash_orphans_without_touching_other_state(tmp_path, mon
     recent = time.time() - 23 * 60 * 60
     os.utime(fresh, (recent, recent))
 
-    # Even old generic tempfile names cannot be attributed to this store.
+    # 甚至连旧的通俗的通俗名也不能归结于这个商店。
     retained = [tmp_path / name for name in ("backup.tmp", "tmpabcdefgh.tmp", ".other.json.deerflow-old.tmp")]
     for path in retained:
         path.write_text("unrelated", encoding="utf-8")

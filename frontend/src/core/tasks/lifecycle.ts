@@ -15,7 +15,7 @@ type TaskRunningEvent = {
   usage?: unknown;
 };
 
-/** Convert an additive task lifecycle event into a task-state update. */
+/** 将添加任务生命周期事件转换为任务状态更新。 */
 export function taskEventToSubtaskUpdate(
   event: unknown,
 ): (Partial<Subtask> & { id: string }) | null {

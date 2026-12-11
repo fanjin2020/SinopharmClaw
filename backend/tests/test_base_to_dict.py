@@ -15,9 +15,9 @@ from deerflow.persistence.base import Base, _column_keys
 
 class _Widget(Base):
     __tablename__ = "_widget_to_dict_test"
-    # Keep this test-only model out of the application metadata. Pytest imports
-    # test modules during collection, so registering it on ``Base.metadata``
-    # would leak the table into unrelated create_all/schema-parity tests.
+    # 将这个只测试的模型从应用程序中保留元数据。 Pytest在收集过程中导
+    # 入测试模块，因此在 ``Base.metadata`` 上注册会将表格
+    # 泄露到无关的 create_all /schema-parity测试。
     metadata = MetaData()
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -33,12 +33,12 @@ def test_to_dict_returns_all_columns():
 def test_to_dict_exclude():
     w = _Widget(id=2, name="cog", color="blue")
     assert w.to_dict(exclude={"color"}) == {"id": 2, "name": "cog"}
-    # Empty exclude behaves like no exclude.
+    # 空排除行为无所排除。
     assert w.to_dict(exclude=set()) == {"id": 2, "name": "cog", "color": "blue"}
 
 
 def test_column_keys_are_cached_per_class():
-    # Same tuple object returned across calls -> reflection ran once.
+    # 同一个Tuple对象在呼叫中返回 - > 反射一次。
     assert _column_keys(_Widget) is _column_keys(_Widget)
     assert _column_keys(_Widget) == ("id", "name", "color")
 

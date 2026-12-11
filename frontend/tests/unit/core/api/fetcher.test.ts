@@ -62,7 +62,7 @@ describe("api fetcher Request inputs", () => {
   );
 
   it("does not inject CSRF for TRACE in init", async () => {
-    // Native Request rejects TRACE, so inspect options before that boundary.
+    // 土著请求拒绝 TRACE,所以在边界之前检查选项。
     const nativeFetch = rs.fn().mockResolvedValue(new Response("ok"));
     rs.stubGlobal("fetch", nativeFetch);
 

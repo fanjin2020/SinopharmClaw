@@ -117,14 +117,14 @@ def collect_docker_sample(prefix: str, *, command_timeout: float = 5.0) -> dict[
         sample["total_cpu_percent"] = 0.0
         return finish()
 
-    # An empty argument list means "all containers" to docker stats. Never call it
-    # until exact local selection has produced at least one validated ID.
+    # 空引号列表表示“ 所有容器” 来标记数据。 在本地选
+    # 择至少产生一个验证的 ID 之前， 永远不要调用它。
     stats, error = _docker(["stats", "--no-stream", "--format", "{{json .}}", "--", *selected], command_timeout)
     if stats is None:
         sample["errors"].append(error)
         stats = []
     for container_id, name in selected.items():
-        # Docker stats normally abbreviates ID even though inventory is no-trunc.
+        # Docker 统计通常简称为 ID,即使库存是无通量的。
         matching = [row for row in stats if isinstance(row.get("ID"), str) and re.fullmatch(r"[a-f0-9]{12,64}", row["ID"]) and container_id.startswith(row["ID"])]
         stat = matching[0] if len(matching) == 1 else {}
         usage = str(stat.get("MemUsage", "")).split("/")
@@ -220,8 +220,8 @@ class DockerResourceSampler:
         if self._thread is None or self._file is None:
             return self.summary
         self._stop.set()
-        # Each subprocess has a timeout. Drain the in-flight sample before closing
-        # its output; a stop must not leave the writer or a Docker client running.
+        # 每个子进程都有超时。 在关闭输出前排出飞行样本。
+        # 停止不能让写入器或 Docker 客户端运行。
         self._thread.join()
         try:
             self.summary["timestamp_utc"] = datetime.now(UTC).isoformat()

@@ -104,7 +104,7 @@ function FeedbackButtons({
           setFeedback(result);
         }
       } catch {
-        // Revert on error — feedback state unchanged on catch
+        // 错误后恢复——反馈状态在捕获时保持不变
       } finally {
         setIsSubmitting(false);
       }
@@ -173,7 +173,7 @@ export function MessageListItem({
   showWorkspaceChanges?: boolean;
   durationSeconds?: number;
   canEdit?: boolean;
-  /** Edit would be allowed but for an active goal: show the pencil locked. */
+  /** 编辑将被允许， 但用于活动目标: 显示锁定的铅笔。 */
   editLockedByGoal?: boolean;
   isEditPending?: boolean;
   onEditAndRegenerate?: (replacementText: string) => void | Promise<boolean>;
@@ -181,11 +181,11 @@ export function MessageListItem({
   const { t } = useI18n();
   const editLockedId = useId();
   const isHuman = message.type === "human";
-  // One derivation serves both editing and the toolbar, and only runs when
-  // either consumer can use it: assistant rows never render this toolbar
-  // (the sole call site passes showCopyButton only for non-assistant rows)
-  // and the toolbar stays unrendered while loading — matching the guard the
-  // pre-memo call sat behind instead of deriving for every settled row.
+  // 一个衍生工具既提供编辑服务，也提供工具栏，只有在消费
+  // 者任何一方都能使用时才能运行:助理行从来不制作这个工
+  // 具栏(仅供非助理行使用的唯一呼叫站点
+  // showCopyButton ),工具栏在加载时不卸载——与警卫
+  // 匹配的是坐后方的预忆呼叫，而不是为每一已定居行生成。
   const copyData = useMemo(
     () =>
       isHuman || (!isLoading && showCopyButton)
@@ -262,7 +262,7 @@ export function MessageListItem({
             isHuman
               ? "absolute right-0 -bottom-9 left-0 justify-end"
               : "absolute right-0 bottom-0 left-0",
-            // focus-within: a keyboard user tabbing to a button sees it.
+            // 焦点内:键盘用户按键时看到它。
             "z-20 opacity-0 transition-opacity delay-200 duration-300 group-hover/conversation-message:opacity-100 focus-within:opacity-100",
           )}
           data-testid="message-toolbar"
@@ -300,7 +300,7 @@ export function MessageListItem({
                       variant="ghost"
                       data-testid="message-edit-locked"
                     >
-                      {/* Dim only the icon so the focus ring stays at full strength. */}
+                      {/* 只能暗地里装上图标所以焦点圈保持全能 */}
                       <PencilIcon className="size-4 opacity-50" />
                     </Button>
                   </Tooltip>
@@ -324,7 +324,7 @@ export function MessageListItem({
 }
 
 /**
- * Custom image component that handles artifact URLs
+ * 自定义处理产物 URL 的图像组件
  */
 function MessageImage({
   src,
@@ -340,9 +340,9 @@ function MessageImage({
 }) {
   if (!src) return null;
 
-  // `maxWidth` is applied inline rather than through a `max-w-[${maxWidth}]`
-  // class: Tailwind's JIT only generates utilities it can find as literal
-  // source tokens, so an interpolated arbitrary value would never be emitted.
+  // `maxWidth` 被内置而不是通过一个 `max-w-[${maxWidth}]`
+  // 类: Tailwind's JIT 只生成
+  // 它能作为字源符而找到的公用设施，所以一个插入任意值永远不会被放出。
   const imgClassName = cn("overflow-hidden rounded-lg", props.className);
   const imgStyle: React.CSSProperties = { maxWidth, ...props.style };
 
@@ -378,12 +378,12 @@ function MessageImage({
 }
 
 function HumanMessageText({ content }: { content: string }) {
-  // `parseSlashSkillReference` is a pure regex gate (no data subscription), so
-  // the overwhelmingly common plain-text human message never subscribes to the
-  // skills query. Only a message that literally looks like a `/skill …`
-  // activation mounts `HumanSlashSkillText`, which owns the `useSkills()`
-  // lookup. This keeps a skill-enabled toggle from re-rendering every human
-  // turn — only the few slash-candidate turns react to catalog changes.
+  // `parseSlashSkillReference` 是一个纯正的
+  // regex门(没有数据订阅),因此绝大多数通用的平文本人类信息从不订阅技
+  // 能查询。只有一个字面上看起来像一个 `/skill …` 激活站
+  // `HumanSlashSkillText`,它拥有 `useSkills()`
+  // 的浏览器。这让一个技能驱动的切换器不再重新给每个人带来机会。
+  // 转会——只有少数斜-candidate会转会对目录变化作出反应。
   const reference = useMemo(() => parseSlashSkillReference(content), [content]);
 
   if (!reference) {
@@ -470,12 +470,12 @@ function MessageContent_({
         rawContent.includes("<current_uploads>") ||
         rawContent.includes("<uploaded_files>")
       ) {
-        // If the content contains an upload context tag, we return the parsed files from the content for backward compatibility.
-        // <uploaded_files> is display-only compat for pre-#4174 history (#4212).
-        // Accepted tradeoff (review): a live user typing the legacy spelling can
-        // fabricate chips / hide their own message text — display-only and
-        // self-inflicted, no backend semantics. Age-gating the legacy spelling
-        // is a possible follow-up if this ever matters.
+        // 如果内容包含上传上下文标签， 我们从内容中返回解析后的文件以获取后向兼容性。
+        // < uploaded_files > 是对前作#4174历史#4212的只显示相比。
+        // 接受权衡(review):一个输入后遗音
+        // 拼写的活用户可以编造芯片/隐藏他们自己的
+        // 消息文本——只显示和自发，没有后遗音。 年
+        // 龄分解后遗音拼写如果有关系，可能是后续。
         return parseUploadedFiles(rawContent);
       }
       return null;
@@ -514,7 +514,7 @@ function MessageContent_({
       <RichFilesList files={files} threadId={threadId} />
     ) : null;
 
-  // Uploading state: mock AI message shown while files upload
+  // 上传状态:模拟 AI 文件上传时显示的消息
   if (message.additional_kwargs?.element === "task") {
     return (
       <AIElementMessageContent className={className}>
@@ -530,7 +530,7 @@ function MessageContent_({
     );
   }
 
-  // Reasoning-only AI message (no main response content yet)
+  // 仅说明理由 AI 消息(尚未主要回应内容)
   if (!isHuman && reasoningContent && !rawContent) {
     return (
       <AIElementMessageContent className={className}>
@@ -545,10 +545,10 @@ function MessageContent_({
   }
 
   if (isHuman) {
-    // Composer input is plain text, not authored Markdown. Parsing it as
-    // Markdown mangles pasted code/logs (indented lines become code blocks,
-    // "$...$" spans become math) and lets pathological input crash the page
-    // through marked's recursive blockquote lexer, so render it verbatim.
+    // 作曲者输入是纯文本，而不是由Markdown编写。将其分析
+    // 为Markdown mangles贴出代码/日志(缩入行
+    // 成为代码块,"$...$"跨度变为数学),并让病理学输入通
+    // 过标记的递归性块引用语法崩溃页面，从而使其具有逐字记录性。
     return (
       <div
         className={cn(
@@ -676,7 +676,7 @@ function MessageContent_({
 }
 
 /**
- * Get file extension and check helpers
+ * 获取文件扩展名并检查帮助
  */
 const getFileExt = (filename: string) =>
   filename.split(".").pop()?.toLowerCase() ?? "";
@@ -719,7 +719,7 @@ function isImageFile(filename: string): boolean {
 }
 
 /**
- * Format bytes to human-readable size string
+ * 将字节格式化为可读大小字符串
  */
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "—";
@@ -729,7 +729,7 @@ function formatBytes(bytes: number): string {
 }
 
 /**
- * List of files from additional_kwargs.files (with optional upload status)
+ * 来自 additional_kwargs. files (带有可选上传状态)的文件列表
  */
 function RichFilesList({
   files,
@@ -753,7 +753,7 @@ function RichFilesList({
 }
 
 /**
- * Single file card that handles FileInMessage (supports uploading state)
+ * 处理 FileInMessage 的单张文件卡(支持上传状态)
  */
 function RichFileCard({
   file,

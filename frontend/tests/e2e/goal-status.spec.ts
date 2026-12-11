@@ -18,15 +18,15 @@ import {
 import { expectNoRawIdentifiers } from "./utils/readable";
 
 /**
- * A Gateway-like run stream. The response names the created run
- * (`Content-Location`, which moves a new chat to its own URL), and each
- * `values` frame is written `gapMs` after the previous one, so the goal bar
- * renders every state a live goal run passes through. As elsewhere in these
- * mocks, messages ride the `values` frames. The Gateway streams a chat run's
- * messages as message events and sends `values` only for goal writes, so a
- * frame that adds messages and leaves the goal as it was stands in for those
- * events. `saved` runs before the last frame: by then the backend has stored
- * the run's final state for the post-run history refetch.
+ * 类似 Gateway 的运行流。 响应名称为创建的运行
+ * `Content-Location`, 将一个新的聊天移动到自己的运行 URL, 而每个
+ * 运行 `values` 框则在上一个运行后写出 `gapMs`, 因此，
+ * 目标栏让每个状态都成为运行中的活目标。 和这些运行模拟对象的其他地方一样，
+ * 消息会运行在 `values` 框上。 网关流出一个聊天运行的运行。
+ * 消息作为消息事件和发送 `values` 只用于
+ * 目标写作，因此一个框会添加消息，并留下那些事件
+ * 所表现的入球。 `saved` 在上个框之前运行:
+ * 到那时后端已经存储了运行后历史回溯的运行状态。
  */
 async function startRunStream(gapMs: number) {
   let run: {
@@ -69,7 +69,7 @@ async function startRunStream(gapMs: number) {
   });
   const { port } = server.address() as AddressInfo;
   return {
-    /** Answer the run `route` starts with these `values` frames. */
+    /** 答出跑道 `route` 起于这些 `values` 帧。 */
     serve(route: Route, steps: Record<string, unknown>[], saved: () => void) {
       run = { threadId: runStreamThreadId(route), steps, saved };
       return route.continue({ url: `http://127.0.0.1:${port}/runs/stream` });
@@ -83,8 +83,8 @@ async function startRunStream(gapMs: number) {
   };
 }
 
-// Both chat pages wire the goal bar and the edit lock themselves, so every
-// case runs on each of them.
+// 聊天页都给入球栏和编辑自锁了，
+// 所以每个案件都在他们身上运行。
 const CHAT_PAGES: {
   name: string;
   path: string;
@@ -119,7 +119,7 @@ function composer(page: Page) {
   return page.getByPlaceholder(/how can i assist you/i);
 }
 
-/** A question card the agent left open (`ask_clarification`). */
+/** 一张问卡，即智能体，留有 `ask_clarification`. */
 const OPEN_QUESTION = [
   {
     type: "ai",
@@ -192,7 +192,7 @@ const STOOD_DOWN = [
     objective: "Write the report in six parts",
     goal: {
       continuation_count: 0,
-      // The host writes this reason itself; it is not the checker's note.
+      // 主持人自己写下这个理由。这不是检查员的笔记。
       last_evaluation: {
         satisfied: false,
         blocker: "run_failed",
@@ -254,7 +254,7 @@ const STOOD_DOWN = [
     name: "a goal waiting on an open question",
     objective: "Book a meeting room for Friday",
     goal: {
-      // The host writes this reason itself; it is not the checker's note.
+      // 主持人自己写下这个理由。这不是检查员的笔记。
       last_evaluation: {
         satisfied: false,
         blocker: "needs_user_input",
@@ -281,7 +281,7 @@ const STOOD_DOWN = [
 for (const chatPage of CHAT_PAGES) {
   const threadUrl = `${chatPage.path}/${THREAD_ID}`;
 
-  /** A chat with one finished turn, optionally under a stood-down goal. */
+  /** 与一个完成回合的聊天，可选择在站立式入球下进行。 */
   function chatThread({
     objective = "Summarize the README",
     goal,
@@ -362,7 +362,7 @@ for (const chatPage of CHAT_PAGES) {
         { timeout: 15_000 },
       );
 
-      // No pointer over the message: only keyboard focus can show its toolbar.
+      // 信件上没有指针:只有键盘焦点才能显示其工具栏。
       await page.mouse.move(0, 0);
       const toolbar = page
         .getByTestId("message-toolbar")
@@ -386,8 +386,8 @@ for (const chatPage of CHAT_PAGES) {
         page.getByRole("button", { name: "Update and rerun" }),
       ).toBeHidden();
 
-      // No turn can be edited while a file uploads, so no pencil shows, not
-      // even the goal's locked one.
+      // 在一个文件上传时无法编辑转弯，所以
+      // 没有铅笔显示，甚至连入球都锁了一。
       let releaseUpload!: () => void;
       const uploadHeld = new Promise<void>((resolve) => {
         releaseUpload = resolve;
@@ -430,7 +430,7 @@ for (const chatPage of CHAT_PAGES) {
           ];
 
           if (runs > 1) {
-            // A later turn: the backend keeps the record and adds the turn.
+            // 后回转:后端保留了记录并增加了转会。
             const messages = [
               ...turn,
               { type: "ai", id: "goal-ai-3", content: "Glad it helps." },
@@ -476,7 +476,7 @@ for (const chatPage of CHAT_PAGES) {
             reason: "The summary has three lines.",
           });
           const messages = [...turn, draft, continuation, reply];
-          // The checkpoint has the submitted turn while the run goes on.
+          // 运行时检查点有报出转弯。
           api.upsertThread({ ...thread, messages: turn });
           return stream.serve(
             route,
@@ -484,7 +484,7 @@ for (const chatPage of CHAT_PAGES) {
               { messages: [...turn, draft], goal },
               { messages: [...turn, draft, continuation], goal: continuing },
               { messages, goal: continuing },
-              // The clear of the met goal: the record, and no `goal` key.
+              // 已实现目标的清晰:记录，和否 `goal` 关键。
               { messages, goal_outcome: record },
             ],
             () =>
@@ -517,7 +517,7 @@ for (const chatPage of CHAT_PAGES) {
         await expect(
           page.getByText("Done: the summary now has three lines."),
         ).toBeVisible();
-        // The goal is no longer active, so edit-and-rerun is back.
+        // 目标不再活动，因此编辑再运行回放。
         await expect(
           page.getByRole("button", { name: "Edit and rerun" }),
         ).toBeEnabled();
@@ -554,10 +554,10 @@ for (const chatPage of CHAT_PAGES) {
       let lastRecord: ThreadGoalOutcome | undefined;
       const api = mockLangGraphAPI(page, {
         ...chatPage.options,
-        // The goal PUT and the run share the chat's own id, as on the Gateway.
+        // 目标 PUT 和跑步者分享聊天自己的id,如上网关。
         honorRequestedThreadId: true,
         createdThreadMessages: [],
-        // Each goal is met on its own first run.
+        // 每个目标都是通过自己的第一跑步实现的。
         runStreamHandler: async (route) => {
           runs += 1;
           const thread = api.getThread(runStreamThreadId(route))!;
@@ -578,10 +578,10 @@ for (const chatPage of CHAT_PAGES) {
           return stream.serve(
             route,
             [
-              // The turn's message events: the tab keeps the values it had,
-              // an earlier goal's record included.
+              // 转弯消息事件:分页保留它拥有
+              // 的值，包含一个更早的目标记录。
               { messages: turn, ...(earlier ? { goal_outcome: earlier } : {}) },
-              // The clear of the met goal: the record, and no `goal` key at all.
+              // 实现的目标清晰:记录，和完全没有 `goal` 关键。
               { messages, goal_outcome: record },
             ],
             () =>
@@ -620,7 +620,7 @@ for (const chatPage of CHAT_PAGES) {
         });
         await expect(bar).toContainText(`Goal met${objective}`);
 
-        // A new goal replaces Goal met at once, and its own run meets it.
+        // 一个新目标取代了目标，它立即实现，而且它自己的运行也满足了这一目标。
         await textarea.fill(`/goal ${next}`);
         await textarea.press("Enter");
         await expect(bar).toHaveAttribute("data-goal-state", "inProgress");
@@ -668,7 +668,7 @@ for (const chatPage of CHAT_PAGES) {
         timeout: 15_000,
       });
 
-      // Setting the goal: the Gateway's 409 keeps the draft for a retry.
+      // 设定目标:网关的409保留了草稿进行重试。
       api.setGoalWritesBusy(true);
       await textarea.fill(`/goal ${objective}`);
       await textarea.press("Enter");
@@ -684,8 +684,8 @@ for (const chatPage of CHAT_PAGES) {
       await expect(page.getByText("Hello from DeerFlow!")).toBeVisible();
       expect(runStreams).toBe(1);
 
-      // Clearing it: the same. The set half's toast closes first, so the busy
-      // toast below can only be the clear's own.
+      // 清:同，所放出的一半土司先收后，
+      // 所以下面的繁忙土司只能是清的自己。
       await expect(page.getByText(BUSY)).toHaveCount(0, { timeout: 10_000 });
       api.setGoalWritesBusy(true);
       await textarea.fill("/goal clear");

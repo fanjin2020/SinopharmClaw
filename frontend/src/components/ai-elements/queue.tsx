@@ -193,7 +193,7 @@ export const QueueList = ({
   </ScrollArea>
 );
 
-// QueueSection - collapsible section container
+// QueueSection -可相撞的区段容器
 export type QueueSectionProps = ComponentProps<typeof Collapsible>;
 
 export const QueueSection = ({
@@ -204,7 +204,7 @@ export const QueueSection = ({
   <Collapsible className={cn(className)} defaultOpen={defaultOpen} {...props} />
 );
 
-// QueueSectionTrigger - section header/trigger
+// QueueSectionTrigger - 区头/触发
 export type QueueSectionTriggerProps = ComponentProps<"button">;
 
 export const QueueSectionTrigger = ({
@@ -226,7 +226,7 @@ export const QueueSectionTrigger = ({
   </CollapsibleTrigger>
 );
 
-// QueueSectionLabel - label content with icon and count
+// QueueSectionLabel - 有图标和计数的标签内容
 export type QueueSectionLabelProps = ComponentProps<"span"> & {
   count?: number;
   label: string;
@@ -249,7 +249,7 @@ export const QueueSectionLabel = ({
   </span>
 );
 
-// QueueSectionContent - collapsible content area
+// QueueSectionContent - 可折叠的内容区域
 export type QueueSectionContentProps = ComponentProps<
   typeof CollapsibleContent
 >;

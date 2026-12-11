@@ -3,14 +3,14 @@ from abc import ABC, abstractmethod
 
 from deerflow.sandbox.search import GrepMatch
 
-# POSIX env-var name rule: letter or underscore, then letters/digits/underscores.
-# Used to validate ``env`` keys before they reach a sandbox implementation.
-# No current implementation splices a key into a shell string — the local
-# sandbox passes the dict to ``subprocess.run(env=...)`` (no shell), the AIO
-# sandbox forwards it via the ``bash.exec`` structured ``env`` field, and e2b
-# forwards it as the SDK's ``envs``. The check is defense-in-depth for the
-# contract: a future shell-splicing implementation must not have to re-derive
-# its own rule.
+# POSIX env-var名法:字母或下划线，再用字母/数字/下分数。
+# 用于验证 ``env`` 密钥，然后才达到沙箱执行。
+# 目前没有执行将一个键切入壳串——本地沙箱将密令传递到
+# ``subprocess.run(env=...)`` (无壳), AIO
+# 沙箱通过结构化的 ``bash.exec`` 字段
+# ``env`` 转发,e2b将其转发到 SDK 's ``envs``.
+# 支票是合同的防御性深层:未来的壳喷执行决不能再被重新衍生。
+# 自己的规则。
 _ENV_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -46,35 +46,35 @@ class Sandbox(ABC):
 
     _id: str
 
-    #: Whether ``execute_command`` reuses one persistent shell session across
-    #: calls (shell state — exports, cwd, functions — survives from one call
-    #: into the next). When True, a recorded command's environment cannot be
-    #: proven clean from the command text alone, so evidence consumers (the
-    #: acceptance checklist's ``tests_passed`` matcher) must treat recorded
-    #: bash evidence as untrusted and degrade to UNVERIFIED.
+    #: 是否 ``execute_command`` 重复使用一个持续 shell
+    #会话: 呼叫( shell state- democracy, cwd, 函数)
+    #从一个呼叫( existers) 中存活下来: 进入下一个呼叫。 当
+    #True 时， 记录的命令环境不能: 仅从命令文本中证明是干净的， 因此， 证据消
+    #费者(: 接受清单的 ``tests_passed`` 匹配者) 必须处理记录
+    #: 击打证据为无信被贬为 UNVERIFIED.
     #:
-    #: Tri-state, failing closed: ``None`` (the default) means the
-    #: implementation has NOT declared its session semantics — custom
-    #: providers are loaded by class path and may reuse a persistent
-    #: session, so silence cannot be read as fresh-shell. Consumers must
-    #: trust only an explicit ``False`` and degrade to UNVERIFIED on
-    #: ``None`` exactly as on ``True``. Every shipped implementation
-    #: declares explicitly (AIO: ``True``; the per-call exec providers:
+    #: 三态， 失败已关闭 : ``None`` (缺省)
+    #系指: NOT 宣布其会话语义——自定义 : 提供方以
+    #类路径加载， 并可能重复使用持久性: 会话， 所以沉默
+    #不能读作新鲜的贝壳。 消费者必须: 只信任一个明确
+    #``False`` 并降解为 UNVERIFIED 打开
+    #: ``None`` 准确如上 ``True`` 每一项运出的
+    #执行:明确宣布 AIO: ``True``; 逐名执行提供方:
     #: ``False``).
     persistent_shell_sessions: bool | None = None
 
-    #: Whether sandbox ``lark-cli`` runs through a credential-owning broker
-    #: sidecar (Pattern B, issue #4338): ``True`` once the provider has
-    #: attested broker mode for this sandbox, ``False`` for the plaintext
-    #: config/data overlay. Tri-state, failing closed: ``None`` means the
-    #: mode is unverified and ``lark-cli`` execution must refuse to run until
-    #: the mode is attested. The default is ``False`` rather than ``None``
-    #: because most providers have no broker sidecar, no credential mounts,
-    #: and no provisioner to attest a mode — the non-broker overlay is the
-    #: only mode that exists for them. Only the AIO sandbox overrides the
-    #: default with ``None``: its mode is attested per Pod by the
-    #: provisioner, and an unattested Pod must fail closed instead of
-    #: silently mounting credentials.
+    #: 是否沙箱 ``lark-cli`` 通过持有证书的经纪人:侧车服务(
+    #Pattern B, issue #4338): ``True`` 一旦提供方有:
+    #证明的经纪人模式， 这一点沙箱， ``False`` 的平话: config/data
+    #overlay. Trimate, failation: ``None``
+    #表示: 模式未经验证， ``lark-cli`` 执行必须拒绝运行直到
+    #: 模式已被验证。 默认是 ``False`` 而不是
+    #``None`` : 因为大多数提供方没有经纪人侧车服
+    #务，没有证书挂载， 并且没有提供文件证明模式 —— 非
+    #经纪人的上覆是: 仅为它们存在的模式。 AIO 沙箱覆盖
+    #: 默认 ``None``: 其模式由 Pod 验证
+    #:提供者，和未经检验的波德必须失
+    #败时拒绝访问而不是:静地起凭据。
     lark_cli_broker: bool | None = False
 
     def __init__(self, id: str):

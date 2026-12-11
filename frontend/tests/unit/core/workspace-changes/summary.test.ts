@@ -57,11 +57,11 @@ describe("workspace change summary helpers", () => {
   });
 
   test("counts a symlink replacing a file (the only change in a symlink-only run)", () => {
-    // Regression: getChangedFileCount previously summed only
-    // created + modified + deleted, so a run whose sole change was a
-    // symlink replacing a file (reported as `symlink_created`, not
-    // `deleted`) produced a count of 0 and the workspace-changes badge
-    // was hidden entirely -- the opposite of surfacing the change.
+    // 后退: getChangedFileCount 先前的总
+    // 结只创建了+修改后+被删除，所以唯一变化的跑是一串同名链接
+    // 来替换一个文件(报告为 `symlink_created`,
+    // 而不是 `deleted` ) 产生了一个0的倒数，工
+    // 作空间的更改徽章被完全隐藏起来 -- 与表面的更改相反。
     expect(
       getChangedFileCount({
         created: 0,
@@ -96,10 +96,10 @@ describe("workspace change summary helpers", () => {
   });
 
   test("ranks a symlink-created entry with modified files, not before created or after deleted", () => {
-    // Regression: statusRank previously had no "symlink_created" entry, so
-    // `statusRank[left.status] - statusRank[right.status]` was NaN for any
-    // comparison involving a symlink-created file -- violating Array#sort's
-    // consistency contract instead of producing a deterministic order.
+    // 退缩: statusRank 以前没有 " symlink_created
+    // " 条目，因此 `statusRank[left.status] - statusRank[right.status]`
+    // NaN是涉及同义链接创建
+    // 的文件的比较——违反Array#sort的一致合同，而不是产生确定性命令。
     const files = [
       makeFileChange({ path: "z-deleted.txt", status: "deleted" }),
       makeFileChange({ path: "m-symlink.txt", status: "symlink_created" }),

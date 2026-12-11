@@ -6,7 +6,7 @@ DeerFlow supports configurable MCP servers and skills to extend its capabilities
 
 1. Copy `extensions_config.example.json` to `extensions_config.json` in the project root directory.
    ```bash
-   # Copy example configuration
+   # 复制示例配置
    cp extensions_config.example.json extensions_config.json
    ```
    

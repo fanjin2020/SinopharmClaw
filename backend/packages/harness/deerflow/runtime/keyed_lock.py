@@ -18,7 +18,7 @@ from dataclasses import dataclass
 @dataclass(slots=True)
 class _Entry:
     lock: asyncio.Lock
-    participants: int = 0  # current holder plus queued waiters
+    participants: int = 0  # 当前持有者加队列服务员
 
 
 class AsyncKeyedLockTable[KeyT: Hashable]:
@@ -95,7 +95,7 @@ class AsyncKeyedLockTable[KeyT: Hashable]:
 @dataclass(slots=True)
 class _ThreadEntry:
     lock: threading.Lock
-    participants: int = 0  # current holder plus queued waiters
+    participants: int = 0  # 当前持有者加队列服务员
 
 
 class KeyedLockTable[KeyT: Hashable]:

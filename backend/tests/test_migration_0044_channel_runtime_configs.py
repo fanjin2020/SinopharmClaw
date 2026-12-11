@@ -32,7 +32,7 @@ async def test_0044_remains_in_the_single_migration_chain():
     script = ScriptDirectory(str(bootstrap._MIGRATIONS_DIR))
     assert script.get_heads() == [CURRENT_HEAD]
     assert script.get_revision(REVISION).down_revision == PREVIOUS
-    # alembic_version.version_num is VARCHAR(32).
+    # alembic_version. version_num 为 VARCHAR (32.
     assert len(REVISION) <= 32
 
 
@@ -101,10 +101,10 @@ async def test_0044_creates_the_table_matching_the_orm_and_downgrades_cleanly(tm
         shape = await _shape(engine)
         assert set(shape["columns"]) == COLUMNS
         assert shape["pk"]["constrained_columns"] == ["provider"]
-        assert shape["pk"]["name"] in ("pk_channel_runtime_configs", None)  # SQLite does not report constraint names
-        # Only the ciphertext may be NULL: a disconnect tombstone carries no secret.
+        assert shape["pk"]["name"] in ("pk_channel_runtime_configs", None)  # SQLite 没有报告约束名只有密码可
+        # 能是 NULL: 断开的墓碑上没有秘密。
         assert {name for name, column in shape["columns"].items() if column["nullable"]} == {"config_ciphertext"}
-        # ``make migrate-rev`` would propose nothing: the revision matches the ORM model.
+        # ``make migrate-rev`` 将无动于衷:修订与 ORM 模式一致。
         assert await _orm_diff(engine) == []
 
         async with engine.begin() as conn:

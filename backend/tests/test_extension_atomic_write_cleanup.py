@@ -37,7 +37,7 @@ def test_snapshot_restore_preserves_publish_error_when_cleanup_fails(tmp_path, m
 
     monkeypatch.setattr(os, "replace", replace)
     if failure in {"unlink", "logging"}:
-        # The staged path is known only once replace runs; patch unlink lazily.
+        # 所上演的路径仅可被知一次替换运行。补丁会懒散地解接。
         def unlink(path, *args, **kwargs):
             if staged and path == staged[0]:
                 raise OSError("temporary unlink failed")

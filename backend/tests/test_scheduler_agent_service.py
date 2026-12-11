@@ -160,8 +160,8 @@ async def test_end_reached_at_atomic_admission_reports_completed(scheduler, monk
     now = datetime.now(UTC)
     claimed = await tasks.claim_due_tasks(now=now, lease_owner=service._lease_owner, lease_seconds=120, limit=1)
     assert len(claimed) == 1
-    # The preliminary check observed a live task; its deadline changes before
-    # occurrence admission takes the authoritative parent lock.
+    # 初步检查观察到一项活的任务。在接受发生
+    # 前，其最后期限有所变化，取了权威的母锁。
     await tasks.update("task-a", user_id="owner", updates={"end_at": now - timedelta(seconds=1)})
 
     async def preliminary_check(*_args, **_kwargs):
@@ -207,7 +207,7 @@ def test_known_host_stand_down_reasons_are_reported_readably(reason, readable):
 
 def test_unknown_reason_code_is_not_forwarded():
     text = render_notification_text({"event": "run_unmet", "task_id": "task-a", "payload": {"reason_code": "provider said: secret"}})
-    # An unrecognized code adds nothing: the reason-less sentence.
+    # 未识别代码添加了无:无理性句。
     assert "Ran, but the goal wasn't met." in text.splitlines()
     assert "secret" not in text
 
@@ -441,7 +441,7 @@ async def test_stop_rule_phrasing_follows_the_live_tool_setting(scheduler, monke
     await service.dispatch_task(task, now=datetime.now(UTC), trigger="manual")
     assert launches[0]["prompt"].endswith(f"\n\n{STOP_RULE_PREFIX}the release shipped")
     await finish(sf, service, launches[0], {"run_id": "run-1"})
-    # A config reload turns the tool off: the next launch must not mention it.
+    # 一个配置重新装入工具关机:下一次发射时不得提及。
     live.scheduler.tool_enabled = False
     await service.dispatch_task(await tasks.get("task-a", user_id="owner"), now=datetime.now(UTC), trigger="manual")
     assert launches[1]["prompt"].endswith(f"\n\n{STOP_RULE_NO_TOOL_PREFIX}the release shipped")

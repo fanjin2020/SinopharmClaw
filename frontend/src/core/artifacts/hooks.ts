@@ -47,8 +47,8 @@ export function useArtifactContent({
     refetchOnWindowFocus: true,
   });
 
-  // Refetch once when the run settles so edits made during the run are
-  // visible without a manual reload.
+  // 当运行中和解后， 运行中所做的编
+  // 辑可以显示， 无需手动重新装入。
   const wasLoadingRef = useRef(thread.isLoading);
   useEffect(() => {
     const wasLoading = wasLoadingRef.current;
@@ -77,12 +77,12 @@ export function useArtifactContent({
 }
 
 /**
- * Artifact content for the standalone viewer route.
+ * 独立取景器路由的人工内容。
  *
- * Deliberately separate from ``useArtifactContent``: that hook reads the live
- * thread stream through ``useThread`` so it can refetch when a run settles,
- * and the viewer window has no thread context to read. The query key matches
- * so both share the cache when they happen to run in the same document.
+ * 故意与 ``useArtifactContent`` 分
+ * 开: 钩子读取活会话流通 ``useThread``,
+ * 以便当运行结束时可以重新绘制， 并且查看器窗口没有会话上下
+ * 文可读。 查询键匹配， 因此在相同文档中运行时共享缓存。
  */
 export function useStandaloneArtifactContent({
   filepath,

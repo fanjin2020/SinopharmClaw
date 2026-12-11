@@ -2,7 +2,7 @@ import { inlineReferences } from "./inline-references";
 
 export type MentionQuery = { start: number; end: number; query: string };
 
-/** Only a standalone @ at the caret opens the picker, never an email or URL. */
+/** 只有独立 @ 在护身符打开取取器， 从来没有电子邮件或 URL. */
 export function getMentionQuery(
   text: string,
   caret: number,

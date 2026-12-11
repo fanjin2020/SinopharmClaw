@@ -1,28 +1,28 @@
-<!-- Reference a related issue with #123. Use Fixes / Closes / Resolves to
-     auto-close it on merge. Delete this line if the PR doesn't reference an issue. -->
+<!-- 引用一个相关的问题与 #123。 使用 Fixes / Closers
+     / 解决合并时自动关闭它。 如果 PR 不提及问题， 删去此行。 -->
 Fixes #
 
 ## Why
 
-<!-- Why are you opening this PR? Cover two things:
-       - The trigger — what made you write this? A bug you hit, a feature you need,
-         tech debt, or a prod issue?
-       - The pain being addressed — user-facing problem, or what it unblocks.
-     For non-trivial features, please open an issue/discussion first to align on
-     scope before writing code. -->
+<!-- 为什么要打开这个 PR?
+       - 触发器——是什么让你写这个的?你撞到的缺陷，
+         你需要的特征，技术债务，还是一个活字问题?
+       - 正在处理的痛苦——用户的遭遇问题，或者是什么解开障碍。
+     对于非三角特性，请先打开一个问题/讨
+     论，在写出代码之前，先对范围进行对齐。 -->
 
 
 ## What changed
 
-<!-- Describe the change from a user's / caller's perspective, not as a code diff. e.g.:
-       - "Settings now has a 'Custom endpoint' field, off by default"
-       - "Backend /api/chat gains a `stream` flag, defaults to false"
-       - "Default model changed from X to Y — existing users notice on first run" -->
+<!-- 从用户/呼叫者的角度描述变化，而不是作为代码diff. e.g:
+       - 和解现在有一个"海关端点"字段，默认关闭"
+       - "后起 /api/chat 增一 `stream` 旗，默认为 false ".
+       - "默认模式由X改为Y——现有用户在首跑时通知". -->
 
 
 ## Surface area
 
-<!-- Check every box that applies. Reviewers use this to scope the review. -->
+<!-- 检查每个应用的框。审查者使用这个来进行审查范围。 -->
 
 - [ ] **Frontend UI** — page / component / setting / interaction under `frontend/`
 - [ ] **Backend API** — endpoint / SSE event / request-response shape under `backend/app`
@@ -37,40 +37,40 @@ Fixes #
 
 ## Screenshots / Recording
 
-<!-- If you checked "Frontend UI", attach screenshots showing the entry point —
-     where users discover the change — not just the feature in isolation.
-     Before/after is best for behavior changes. Short GIFs welcome. -->
+<!-- 如果您检查了"Frontend UI ",请附上显示入
+     口的截图——用户发现变化的地方——而不仅仅是孤立的特性。
+     行为改变最好在前后进行。 短的 GIF 欢迎。 -->
 
 
 ## Bug fix verification
 
-<!-- Skip (delete) this section if this PR is not a bug fix.
+<!-- 如果此 PR 不是错误修复， 请跳过( 删除) 此区域。
 
-     Bugs should be encoded as a failing test that goes red before the fix.
+     虫子应该编码为失败测试，在修复前会红去。
      Confirm:
-       - Test path that reproduces the bug:
-       - Did it go red on `main` and green on this branch? (yes / no)
-       - If a red test wasn't cheap to write, explain why and what you did instead. -->
+       - 复制错误的测试路径 :
+       - 红了 `main`,绿了这枝? (是/否)
+       - 如果红色测试不便宜写， 解释为什么和你做了什么代替。 -->
 
 
 ## Validation
 
-<!-- What you actually ran. Run at least the checks for the area you changed:
-       Backend:   cd backend  && make lint && make test
-       Frontend:  cd frontend && pnpm format && pnpm lint && pnpm typecheck && BETTER_AUTH_SECRET=local-dev-secret pnpm build && make test
-       Frontend E2E (if you touched frontend/): cd frontend && make test-e2e -->
+<!-- 你跑的路程，至少是检查你改变过的地方
+       后端执行 make lint 和 make test。前端执行 pnpm format、
+       pnpm lint、pnpm typecheck、pnpm build 和
+       make test。修改 frontend/ 后额外运行 make test-e2e。 -->
 
 
 ## AI assistance
 
-<!-- DeerFlow is an AI project — most PRs here use AI coding tools, and that's
-     welcome. Disclosing it just helps reviewers calibrate how closely to read the
-     diff. Please fill all three; don't delete the section. -->
+<!-- DeerFlow 是一个 AI 项目——这里的大多数PR
+     使用 AI 编码工具，这是受欢迎的。 解开它只会帮助审查人
+     员校正读取diff的多近。请填入全部三个。不要删除该节。 -->
 
-**Tool(s) used:** <!-- e.g. Claude Code, Cursor, GitHub Copilot, Codex, Windsurf, or "none" -->
+**Tool(s) used:** <!-- e.g. Claude 密码，光标， GitHub 副驾驶，代码，风起云起，或"无" -->
 
-**How you used it:** <!-- e.g. "generated the module from a spec", "autocomplete only",
-     "AI wrote tests, I wrote the impl". A prompt or conversation link is great too. -->
+**How you used it:** <!-- e.g. "从一个谱中生成模块","自动完成","
+     AI 写了测试，我写了"杂音". 即时或对话链接也很好。 -->
 
 - [ ] I've read and understand every line of this change and take responsibility for it — it's not unreviewed AI output.
 

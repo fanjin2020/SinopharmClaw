@@ -186,9 +186,9 @@ def test_env_dump_keeps_launcher_line_number(tmp_path: Path) -> None:
     assert lines == [3]
 
 
-# The chains reach 52 KB, so the parametrize ids are set explicitly: pytest writes
-# the id into PYTEST_CURRENT_TEST, and Windows rejects environment variables longer
-# than 32767 characters.
+# 链子达到52 KB,因此将参数化的ids明确设置:
+# pytest将id写入 PYTEST_CURRENT_TEST,
+# 而Windows拒绝的环境变量长于32767字符。
 LONG_ENV_CHAINS: dict[str, str] = {
     "short-flags-400": "curl https://host/x | env " + ("-i " * 400) + "cat\n",
     "unset-400": "curl https://host/x | env " + ("-u deploy " * 400) + "cat\n",
@@ -198,9 +198,9 @@ LONG_ENV_CHAINS: dict[str, str] = {
     "assignment-4000": "env " + ("A=1 " * 4000) + "cat\n",
 }
 
-# A child pays the interpreter start plus the import of the whole skills stack before
-# the first scan (measured 9-18 s on a loaded host), so the import is paid once and the
-# bound is placed on the scan itself (measured 4-168 ms for the chains above).
+# 儿童支付解释器的起步加上第一次扫描前整个技能堆栈的导入(
+# 在装入的宿主上测量了9-18 s),因此导入一次付费，并将
+# 绑定放入扫描本身上(上面的链子测量了4-168 ms).
 _SCAN_BUDGET_SECONDS = 5.0
 _CHILD_TIMEOUT_SECONDS = 60.0
 
