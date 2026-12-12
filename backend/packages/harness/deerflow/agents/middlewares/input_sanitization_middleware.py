@@ -436,11 +436,6 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
                     type(original_user_content).__name__,
                 )
             preserved_kwargs[ORIGINAL_USER_CONTENT_KEY] = message_content_to_text(content)
-        logger.debug(
-            "InputSanitizationMiddleware: original=%r -> processed=%r",
-            content if isinstance(content, str) else "[content-blocks]",
-            processed,
-        )
         return msg.model_copy(
             update={
                 "content": deepcopy(new_content),
@@ -470,19 +465,11 @@ class InputSanitizationMiddleware(AgentMiddleware[AgentState]):
         for index, msg in enumerate(messages):
             if not requires_input_sanitization(msg):
                 if isinstance(msg, HumanMessage):
-                    logger.debug(
-                        "_process_request: skipping non-genuine HumanMessage at pos=%d name=%s hide_from_ui=%s content_preview=%.80r",
-                        index,
-                        msg.name,
-                        msg.additional_kwargs.get("hide_from_ui"),
-                        msg.content,
-                    )
+                    logger.debug("跳过框架消息，位置=%d", index)
                 continue
-            logger.debug("_process_request: found genuine user message at pos=%d content=%.120r", index, msg.content)
-            # 每条消息的回收而不是每条请求。 意外错误失败时允许访
-            # 问， 和无法处理的历史行， 绝不能扩大这个范围， 变
-            # 成“ 不消毒这一转弯 ” —— 一个能够降落这样一个一
-            # 行的攻击者， 否则会为自己购买一个没有逃脱的新转弯。
+            # 只记录位置。此时正文尚未脱敏，调试日志也不能包含内容。
+            logger.debug("处理用户消息，位置=%d", index)
+            # 每条消息单独处理，避免一条异常的历史消息影响后续输入。
             try:
                 sanitized = self._sanitize_message(msg)
             except GraphBubbleUp:

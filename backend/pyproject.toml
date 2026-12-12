@@ -34,6 +34,11 @@ dependencies = [
     "python-telegram-bot>=21.0",
     "langgraph-sdk>=0.1.51",
     "markdown-to-mrkdwn>=0.3.1",
+    # 单条回答在网关内存中排版，不依赖办公软件或沙箱执行。
+    "markdown-it-py>=3.0",
+    "openpyxl>=3.1.5",
+    "python-docx>=1.2.0,<2",
+    "reportlab>=4.4,<6",
     "wecom-aibot-python-sdk>=0.1.6",
     "dingtalk-stream>=0.24.3",
     "bcrypt>=4.0.0",

@@ -484,7 +484,7 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             f'{{ head -c {self._MAX_SYNC_LISTING_BYTES + 1}; echo $? > "$_st/head"; }} | base64; _enc=$?; '
             '_find=$(cat "$_st/find" 2>/dev/null); _head=$(cat "$_st/head" 2>/dev/null); '
             'rm -f "$_st/find" "$_st/head"; rmdir "$_st"; '
-            'printf "\\n__DF_OUTPUT_SYNC__:%s:%s:%s\\n" "$_find" "$_head" "$_enc"; exit 0 )'
+            'printf "\\n__SC_OUTPUT_SYNC__:%s:%s:%s\\n" "$_find" "$_head" "$_enc"; exit 0 )'
         )
         execution = sandbox._run(command, timeout=self._SYNC_DEADLINE_SECONDS)
         if getattr(execution, "exit_code", None) != 0 or getattr(execution, "error", None) is not None:
@@ -492,17 +492,17 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
         # SSE stdout 是面向行的。 Base64使事件边界不
         # 能够将新行插入到文件名 NUL 中，单是帧本身不能做到这一点。
         payload, marker = execution_stdout(execution).rsplit("\n", 1)
-        if marker not in {"__DF_OUTPUT_SYNC__:0:0:0", "__DF_OUTPUT_SYNC__:1:0:0", "__DF_OUTPUT_SYNC__:141:0:0"}:
+        if marker not in {"__SC_OUTPUT_SYNC__:0:0:0", "__SC_OUTPUT_SYNC__:1:0:0", "__SC_OUTPUT_SYNC__:141:0:0"}:
             raise OSError(f"OpenSandbox output listing failed: {marker}")
         raw_listing = base64.b64decode("".join(payload.split()), validate=True)
-        if marker == "__DF_OUTPUT_SYNC__:141:0:0" and len(raw_listing) <= self._MAX_SYNC_LISTING_BYTES:
+        if marker == "__SC_OUTPUT_SYNC__:141:0:0" and len(raw_listing) <= self._MAX_SYNC_LISTING_BYTES:
             raise OSError("OpenSandbox output listing failed: unexpected SIGPIPE")
         if len(raw_listing) > self._MAX_SYNC_LISTING_BYTES:
             logger.warning("OpenSandbox output listing exceeded %d bytes; skipping synchronization", self._MAX_SYNC_LISTING_BYTES)
             return
         if raw_listing and not raw_listing.endswith(b"\0"):
             raise OSError("OpenSandbox output listing was incomplete")
-        if marker == "__DF_OUTPUT_SYNC__:1:0:0":
+        if marker == "__SC_OUTPUT_SYNC__:1:0:0":
             logger.warning("OpenSandbox output listing had traversal errors; synchronizing complete records")
         remote_paths: list[str | None] = []
         for remote_record in filter(None, raw_listing.split(b"\0")):

@@ -236,7 +236,7 @@ class MessageBus:
         self._inbound_claim: InboundClaim | None = None
         self._inbound_claim_release: InboundClaimRelease | None = None
 
-    # --入-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出
+    # 将收到的消息发布到总线。
 
     async def publish_inbound(self, msg: InboundMessage) -> None:
         """Admit a message immediately or raise instead of waiting for space.

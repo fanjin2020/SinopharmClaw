@@ -1,25 +1,12 @@
-"""Lead agent factory.
+"""主智能体工厂。
 
-INVARIANT — tracing callback placement
-======================================
+Langfuse 和 LangSmith 的回调在图调用根节点加入 ``config["callbacks"]``。
+图内创建模型时必须传入 ``attach_tracing=False``，以免产生重复追踪，
+也让 Langfuse 在根节点传递 ``session_id`` 和 ``user_id``。
 
-Tracing callbacks (Langfuse, LangSmith) are attached at the **graph
-invocation root** in :func:`_make_lead_agent` (see the
-``build_tracing_callbacks()`` block that appends to ``config["callbacks"]``).
-Every ``create_chat_model(...)`` call inside this module — and inside any
-middleware reachable from this graph (e.g. ``TitleMiddleware``) — MUST pass
-``attach_tracing=False``.
-
-Forgetting that flag emits duplicate spans (one rooted at the graph, one at
-the model) AND prevents the Langfuse handler's ``propagate_attributes``
-path from firing, so ``session_id`` / ``user_id`` never reach the trace.
-The five current sites are: bootstrap agent, default agent, summarization
-middleware, the async path inside ``TitleMiddleware``, and the skill security
-scanner reached from the ``skill_manage`` tool (``skills/security_scanner.py``'s
-``scan_skill_content``, which is dual-use: ``_scan_or_raise`` in
-``tools/skill_manage_tool.py`` is the in-graph choke point and passes the flag,
-while its standalone callers keep the default). Any new in-graph
-``create_chat_model`` call must add to this list and pass the flag.
+适用位置包括网页草稿、引导创建、普通主智能体、摘要中间件、
+``TitleMiddleware`` 的异步路径，以及 ``skill_manage`` 工具调用技能扫描的路径。
+独立运行的扫描继续使用默认行为。新增图内模型调用时一并更新此处。
 """
 
 from __future__ import annotations
@@ -35,7 +22,8 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.runnables import RunnableConfig
 
 from deerflow.agents.interaction_policy import resolve_run_interaction_policy
-from deerflow.agents.lead_agent.prompt import apply_prompt_template, has_bash_tool
+from deerflow.agents.lead_agent.draft_prompt import AGENT_DRAFT_PROMPT
+from deerflow.agents.lead_agent.prompt import apply_lead_prompt_overlay, apply_prompt_template, has_bash_tool
 from deerflow.agents.middlewares.clarification_middleware import ClarificationMiddleware
 from deerflow.agents.middlewares.configured_extensions import load_configured_extension_middlewares
 from deerflow.agents.middlewares.loop_detection_middleware import LoopDetectionMiddleware
@@ -50,7 +38,7 @@ from deerflow.agents.middlewares.title_middleware import TitleMiddleware
 from deerflow.agents.middlewares.todo_middleware import TodoMiddleware
 from deerflow.agents.middlewares.token_usage_middleware import CompletedSubagentUsageMiddleware, TokenUsageMiddleware
 from deerflow.agents.middlewares.tool_declarations import layer_one_outcome, narrow_declared_tools, verify_declared_tool_view
-from deerflow.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares
+from deerflow.agents.middlewares.tool_error_handling_middleware import build_lead_runtime_middlewares, build_restricted_runtime_middlewares
 from deerflow.agents.middlewares.view_image_middleware import ViewImageMiddleware
 from deerflow.agents.task_continuity.tools import append_task_continuity_tools
 from deerflow.agents.thread_state import get_thread_state_schema, normalize_middleware_state_schemas
@@ -58,8 +46,10 @@ from deerflow.authz.principal import build_principal_from_context
 from deerflow.authz.provider import AuthzDecision, AuthzRequest
 from deerflow.authz.runtime import resolve_authorization_provider
 from deerflow.authz.tool_filter import apply_tool_authorization
-from deerflow.config.agents_config import load_agent_config, validate_agent_name
+from deerflow.config.agents_config import agent_memory_allowed, load_runnable_agent_soul, validate_agent_name
+from deerflow.config.agents_config import load_runnable_agent_config as load_agent_config
 from deerflow.config.app_config import AppConfig, get_app_config
+from deerflow.config.browser_run_preferences import browser_run_preferences
 from deerflow.config.memory_config import should_use_memory_tools
 from deerflow.config.subagents_config import (
     effective_subagent_concurrency,
@@ -77,6 +67,7 @@ from deerflow.runtime.checkpoint_mode import (
 from deerflow.scheduler.runtime import SCHEDULER_CAPABILITY_CONTEXT_KEY, is_scheduler_capability
 from deerflow.skills.types import Skill
 from deerflow.subagents.capacity import configured_subagent_max_running
+from deerflow.tools.hr_database import HR_DATABASE_PROMPT, HRDatabaseHistoryMiddleware, hr_database_reader, query_hr_database
 from deerflow.tracing import build_tracing_callbacks
 
 logger = logging.getLogger(__name__)
@@ -202,7 +193,7 @@ def _append_project_document_tools_if_pinned(tools: list, cfg: dict) -> None:
     """Append the project shelf tools only for runs with a pinned project context.
 
     Registration follows the admission-pinned ``PROJECT_CONTEXT_KEY`` and
-    nothing else (§10.11): a non-project run never pays the tools' schema
+    nothing else (`10.11): a non-project run never pays the tools' schema
     tokens and never sees them, while a project run keeps them even when
     instructions and shelf are both empty. The tools themselves read the same
     pinned key at call time and fail closed without it.
@@ -254,7 +245,7 @@ def _authorize_model_name(
     runtime path and the Gateway ``get_model`` route enforce the same
     action-scoped contract (matters for custom providers that distinguish
     ``list`` from ``use``). On deny, a graceful fallback to the first
-    ``filter_resources``-allowed model is attempted (RFC §9: "fall back to an
+    ``filter_resources``-allowed model is attempted (RFC `9: "fall back to an
     allowed default, not error, to avoid breaking runs"). If no model is
     allowed and ``fail_closed`` is true, ``ValueError`` is raised (matching
     the existing "no models configured" contract); fail-open returns the
@@ -482,6 +473,18 @@ Being proactive with task management demonstrates thoroughness and ensures all r
 # ClarificationMiddleware 前，将工具例外转换为 ToolMessages 后，即应注入图像细节。
 # ModelContentCompatibilityMiddleware 在请求视图中将模型-兼容 URL 内容块进行消毒。
 # 在结尾附近注册，以便看到近最后的电文清单 ClarificationMiddleware 在模型调用后最后应截取澄清请求
+def _run_limit_middlewares(app_config: AppConfig) -> list[AgentMiddleware]:
+    """普通运行、草稿和人力查询共用部署方配置的重复调用与令牌预算限制。"""
+    limits: list[AgentMiddleware] = []
+    if app_config.loop_detection.enabled:
+        limits.append(LoopDetectionMiddleware.from_config(app_config.loop_detection))
+    if app_config.token_budget.enabled:
+        from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
+
+        limits.append(TokenBudgetMiddleware.from_config(app_config.token_budget))
+    return limits
+
+
 def build_middlewares(
     config: RunnableConfig,
     model_name: str | None,
@@ -565,6 +568,11 @@ def build_middlewares(
     if authorization_provider is not None and deferred_setup is not None:
         runtime_middleware_kwargs["deferred_setup"] = deferred_setup
     middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)
+    preferences = browser_run_preferences(config.get("context"))
+    if preferences is not None and preferences.chat_history_turns is not None:
+        from deerflow.agents.middlewares.chat_history_window_middleware import ChatHistoryWindowMiddleware
+
+        middlewares.insert(0, ChatHistoryWindowMiddleware(preferences.chat_history_turns))
 
     # 总是将当前日期(和可选的记忆)作为"系统重现器"注入到第一个
     # HumanMessage,使系统能及时被完全静态地用于前缀-切换再利用。
@@ -719,17 +727,8 @@ def build_middlewares(
         effective_max_subagents_per_run = max_total_subagents
         middlewares.append(SubagentLimitMiddleware(max_concurrent=max_concurrent_subagents, max_total=max_total_subagents))
 
-    # LoopDetectionMiddleware ——检测并破除重复工具调用回路。
-    loop_detection_config = resolved_app_config.loop_detection
-    if loop_detection_config.enabled:
-        middlewares.append(LoopDetectionMiddleware.from_config(loop_detection_config))
-
-    # TokenBudgetMiddleware - 执行每跑符限值
+    middlewares.extend(_run_limit_middlewares(resolved_app_config))
     token_budget_config = resolved_app_config.token_budget
-    if token_budget_config.enabled:
-        from deerflow.agents.middlewares.token_budget_middleware import TokenBudgetMiddleware
-
-        middlewares.append(TokenBudgetMiddleware.from_config(token_budget_config))
 
     # https://docs.langchain.com/oss/python/langchain/middleware/custom#execution-order
     # 预算执行前回填只完成儿童使用。在可改变
@@ -975,7 +974,9 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     resolved_user_id = resolve_config_user_id(config)
 
     requested_model_name: str | None = cfg.get("model_name") or cfg.get("model")
-    is_plan_mode = cfg.get("is_plan_mode", False)
+    is_bootstrap = cfg.get("is_bootstrap", False)
+    is_bootstrap_draft = is_bootstrap is True and cfg.get("bootstrap_draft") is True
+    is_plan_mode = not is_bootstrap_draft and cfg.get("is_plan_mode", False)
     requested_subagent_enabled = cfg.get("subagent_enabled", False)
     subagent_execution_capacity = configured_subagent_max_running()
     max_concurrent_subagents = effective_subagent_concurrency(
@@ -984,7 +985,6 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         execution_capacity=subagent_execution_capacity,
     )
     max_total_subagents = effective_total_subagents_per_run(cfg.get("max_total_subagents"), resolved_app_config)
-    is_bootstrap = cfg.get("is_bootstrap", False)
     interaction_policy = resolve_run_interaction_policy(config)
     non_interactive = not interaction_policy.allows_clarification
     # 现场主机能力从来不来自检查站的可配置数据。
@@ -995,17 +995,24 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     agent_name = validate_agent_name(cfg.get("agent_name"))
 
     agent_config = load_agent_config(agent_name, user_id=resolved_user_id) if not is_bootstrap else None
-    memory_enabled = getattr(agent_config, "memory_enabled", True) is not False
+    is_database_agent = bool(getattr(agent_config, "database_source_ids", []))
+    is_restricted_run = is_bootstrap_draft or is_database_agent
+    is_plan_mode = is_plan_mode and not is_database_agent
+    memory_enabled = not is_bootstrap_draft and agent_memory_allowed(agent_config)
     # 与轻量级 AgentConfig -由调用器-级别
     # 子智能体前所限制的集成体所使用形状物体保持相容性。
     allowed_subagents = getattr(agent_config, "allowed_subagents", None) if agent_config is not None else None
     # 请求切换可能禁用授权， 但绝对不能扩大服务器
     # 侧自定义代理政策。 明确的空列表是难以否认的。
-    subagent_enabled = bool(requested_subagent_enabled and allowed_subagents != [])
+    subagent_enabled = bool(not is_restricted_run and requested_subagent_enabled and allowed_subagents != [])
     config.setdefault("configurable", {})["subagent_enabled"] = subagent_enabled
     if isinstance(config.get("context"), dict):
         config["context"]["subagent_enabled"] = subagent_enabled
-    available_skills = _available_skill_names(agent_config, is_bootstrap)
+    if is_database_agent:
+        # 数据库智能体只采用创建者明确选择的技能。
+        available_skills = set(agent_config.skills or [])
+    else:
+        available_skills = set() if is_bootstrap_draft else _available_skill_names(agent_config, is_bootstrap)
 
     # 阶段3:执行技能授权(Layer 1) 过滤技能授权列表，通过提供方的
     # "技能"政策，所以被拒绝的技能永远不会出现在 < skill_index
@@ -1018,7 +1025,7 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
     # 因此明确激活将额外执行
     # ``skill:activate`` 行动范围的决定(可见!=激活用于定制)
     # 提供方 ).
-    from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization
+    from deerflow.authz.skill_filter import filter_available_skills_by_authorization, resolve_skill_authorization, skill_activation_allowed
 
     skill_authorization = resolve_skill_authorization(cfg, resolved_app_config)
     # 通过缓存目录加载器解决过滤器的候选名称，而不是让过滤器重
@@ -1145,6 +1152,94 @@ def _assemble_lead_agent(config: RunnableConfig, *, app_config: AppConfig) -> Le
         if not isinstance(existing, list):
             existing = list(existing)
         config["callbacks"] = [*existing, *tracing_callbacks]
+
+    if is_restricted_run:
+        # 草稿对话只生成文本；人力查询只使用宿主绑定的授权工具。
+        chat_model = create_chat_model(
+            name=model_name,
+            thinking_enabled=thinking_enabled,
+            reasoning_effort=reasoning_effort,
+            app_config=resolved_app_config,
+            attach_tracing=False,
+            **({"model_overrides": agent_model_overrides} if is_database_agent and agent_model_overrides else {}),
+        )
+        middlewares: list[AgentMiddleware] = []
+        scoped_tools = []
+        authorization_provider = None
+        enabled_skills: list[Skill] = []
+        system_prompt = AGENT_DRAFT_PROMPT
+        if is_database_agent:
+            preferences = browser_run_preferences(runtime_context)
+            db_options = getattr(agent_config, "database_capabilities", None)
+            if hr_database_reader(runtime_context) is not None and (db_options is None or db_options.data_query):
+                scoped_tools, authorization_provider = apply_tool_authorization([query_hr_database], context=cfg, app_config=resolved_app_config)
+            soul = load_runnable_agent_soul(agent_name, user_id=resolved_user_id) or ""
+            guidance = ""
+            if scoped_tools and available_skills and (db_options is None or db_options.skill_guidance):
+                from deerflow.agents.lead_agent.prompt import load_hr_skill_guidance
+
+                allowed_skills = {name for name in available_skills if skill_activation_allowed(skill_authorization, name)}
+                enabled_skills, guidance = load_hr_skill_guidance(
+                    allowed_skills,
+                    app_config=resolved_app_config,
+                    user_id=agent_config._assigned_owner_id or resolved_user_id,
+                    max_context_bytes=preferences.skill_context_bytes if preferences is not None else None,
+                )
+            system_prompt = HR_DATABASE_PROMPT
+            middlewares.append(
+                HRDatabaseHistoryMiddleware(
+                    guidance="\n\n".join(part for part in (soul, guidance) if part),
+                    capabilities=db_options,
+                    thread_id=(runtime_context or {}).get("thread_id", ""),
+                    follow_up_context=agent_config.database_follow_up_context,
+                    history_turns=preferences.chat_history_turns if preferences is not None else None,
+                )
+            )
+            if not scoped_tools:
+                system_prompt += "\n当前运行没有数据查询权限。不得声称查询过数据库。"
+        # 先构造包含本轮业务资料的视图，再统一处理输入与授权。系统提示仅允许框架和部署方提供。
+        system_prompt = apply_lead_prompt_overlay(system_prompt, resolved_app_config)
+        middlewares.extend(build_restricted_runtime_middlewares(app_config=resolved_app_config, authorization_provider=authorization_provider, has_tools=bool(scoped_tools)))
+        middlewares.extend(_run_limit_middlewares(resolved_app_config))
+        if resolved_app_config.token_usage.enabled:
+            middlewares.append(TokenUsageMiddleware())
+        middlewares.extend(
+            [
+                TitleMiddleware(app_config=resolved_app_config),
+                ModelContentCompatibilityMiddleware(),
+                TerminalResponseMiddleware(),
+                ModelLengthFinishReasonMiddleware(),
+            ]
+        )
+        if resolved_app_config.safety_finish_reason.enabled:
+            middlewares.append(SafetyFinishReasonMiddleware.from_config(resolved_app_config.safety_finish_reason))
+        bound_middlewares = normalize_middleware_state_schemas(middlewares, mode)
+        graph = create_agent(
+            model=chat_model,
+            tools=scoped_tools,
+            middleware=bound_middlewares,
+            system_prompt=system_prompt,
+            state_schema=get_thread_state_schema(mode),
+            context_schema=dict,
+        )
+        return _complete_assembly(
+            config=config,
+            graph=graph,
+            namespace="deerflow",
+            agent_name="bootstrap" if is_bootstrap_draft else agent_name,
+            requested_model=requested_model_name or agent_model_name,
+            effective_model=model_name,
+            model_overrides=agent_model_overrides if is_database_agent else None,
+            model_config=model_config,
+            thinking_enabled=thinking_enabled,
+            reasoning_effort=reasoning_effort,
+            rendered_base_prompt=system_prompt,
+            tools=scoped_tools,
+            middlewares=bound_middlewares,
+            deferred_names=frozenset(),
+            enabled_skills=enabled_skills,
+            effective_policies={"bootstrap": True, "bootstrap_draft": True} if is_bootstrap_draft else {"hr_database": True},
+        )
 
     enabled_skills = _load_enabled_available_skills(available_skills, app_config=resolved_app_config, user_id=resolved_user_id)
 

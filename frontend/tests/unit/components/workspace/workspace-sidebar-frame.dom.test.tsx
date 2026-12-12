@@ -86,6 +86,18 @@ afterEach(() => {
 });
 
 describe("workspace mobile sidebar", () => {
+  it("折叠桌面侧栏时显示产品缩写 SC", () => {
+    mobile.value = false;
+    render(
+      <SidebarProvider defaultOpen={false}>
+        <WorkspaceSidebarFrame>
+          <WorkspaceHeader />
+        </WorkspaceSidebarFrame>
+      </SidebarProvider>,
+    );
+    expect(screen.getByText("SC")).toBeDefined();
+  });
+
   it("shows the drawer state in the sidebar header icon", async () => {
     render(
       <SidebarProvider defaultOpen={false}>

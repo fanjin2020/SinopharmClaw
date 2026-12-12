@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 from dotenv import dotenv_values
-from support.shell import require_script_bash
+from support.shell import launcher_dotenv_block, require_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO_ROOT / "scripts"
@@ -31,21 +31,16 @@ SCRIPTS = REPO_ROOT / "scripts"
 _DUMP_ENVIRONMENT = "\"$TEST_PYTHON\" -c 'import json, os, sys; sys.stdout.write(json.dumps(dict(os.environ)))'"
 
 
-def _dotenv_block() -> str:
-    serve = (SCRIPTS / "serve.sh").read_text(encoding="utf-8")
-    pick_python = serve[serve.index("_pick_python() {") :].split("\n}\n", 1)[0] + "\n}\n"
-    block = serve.split("# ── Load .env", 1)[1].split("\n\n", 1)[1].split("# ── Argument parsing", 1)[0]
-    return pick_python + block
-
-
 def _run_dotenv_block(project: Path, dotenv: bytes, **environment: str) -> subprocess.CompletedProcess[str]:
+    block = launcher_dotenv_block((SCRIPTS / "serve.sh").read_text(encoding="utf-8"))
     (project / "scripts").mkdir(parents=True, exist_ok=True)
     shutil.copy2(SCRIPTS / "dotenv_exports.py", project / "scripts" / "dotenv_exports.py")
     (project / ".env").write_bytes(dotenv)
-    env = {key: value for key, value in os.environ.items() if key not in {"BASH_ENV", "ENV"}}
+    # 测试会取回子进程环境，只传运行解析器所需的系统变量和当前用例的样本。
+    env = {key: value for key, value in os.environ.items() if key.upper() in {"PATH", "SYSTEMROOT", "TEMP", "TMP", "LANG", "PYTHONUTF8"}}
     env.update(environment, REPO_ROOT=str(project), TEST_PYTHON=Path(sys.executable).as_posix())
     return subprocess.run(
-        [require_script_bash(), "-c", 'set -e\ncd "$REPO_ROOT"\n' + _dotenv_block() + _DUMP_ENVIRONMENT],
+        [require_script_bash(), "-c", 'set -e\ncd "$REPO_ROOT"\n' + block + _DUMP_ENVIRONMENT],
         cwd=project,
         env=env,
         capture_output=True,

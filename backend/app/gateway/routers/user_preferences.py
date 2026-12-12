@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
 from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.deps import get_current_user_from_request
+from deerflow.config.browser_run_preferences import MAX_CHAT_HISTORY_TURNS, MAX_RUN_TIMEOUT_SECONDS, MAX_SKILL_CONTEXT_KIB, BrowserRunPreferences
 from deerflow.config.channel_connections_config import NotificationLocale
 from deerflow.persistence.engine import get_session_factory
 from deerflow.persistence.user.preferences import UserPreferencesRepository
@@ -29,6 +30,11 @@ class Preferences(BaseModel):
     # 和 /goal 都写在其中。没有这些答复，它们就使用
     # ``channel_connections.notification_locale``.
     locale: NotificationLocale | None = None
+
+
+class RuntimePreferencesResponse(BaseModel):
+    settings: BrowserRunPreferences
+    limits: dict[str, int]
 
 
 async def _owner(request: Request, expected_user: str) -> str:
@@ -66,5 +72,36 @@ async def get_preferences(request: Request, x_expected_user_id: str = Header(...
 @router.patch("", status_code=204, response_class=Response)
 async def patch_preferences(body: Preferences, request: Request, x_expected_user_id: str = Header(...)) -> Response:
     owner = await _owner(request, x_expected_user_id)
+    await _repository().patch(owner, body.model_dump(exclude_unset=True))
+    return Response(status_code=204)
+
+
+@router.get("/runtime", response_model=RuntimePreferencesResponse)
+async def get_runtime_preferences(request: Request, x_expected_user_id: str = Header(...)) -> RuntimePreferencesResponse:
+    from app.gateway.services import WORKSPACE_DEFAULT_RECURSION_LIMIT, _resolve_max_recursion_limit
+
+    owner = await _owner(request, x_expected_user_id)
+    settings = BrowserRunPreferences.from_stored(await _repository().get(owner))
+    max_steps = _resolve_max_recursion_limit()
+    return RuntimePreferencesResponse(
+        settings=settings,
+        limits={
+            "max_steps": max_steps,
+            "default_steps": min(WORKSPACE_DEFAULT_RECURSION_LIMIT, max_steps),
+            "max_timeout_seconds": MAX_RUN_TIMEOUT_SECONDS,
+            "max_skill_context_kib": MAX_SKILL_CONTEXT_KIB,
+            "max_history_turns": MAX_CHAT_HISTORY_TURNS,
+        },
+    )
+
+
+@router.patch("/runtime", status_code=204, response_class=Response)
+async def patch_runtime_preferences(body: BrowserRunPreferences, request: Request, x_expected_user_id: str = Header(...)) -> Response:
+    from app.gateway.services import _resolve_max_recursion_limit
+
+    owner = await _owner(request, x_expected_user_id)
+    max_steps = _resolve_max_recursion_limit()
+    if body.run_max_steps is not None and body.run_max_steps > max_steps:
+        raise HTTPException(422, f"最大执行步数须在 1 至 {max_steps} 之间。")
     await _repository().patch(owner, body.model_dump(exclude_unset=True))
     return Response(status_code=204)

@@ -2031,6 +2031,11 @@ class TestStreamTaskLifecycle:
 
 
 class TestStop:
+    @pytest.fixture(autouse=True)
+    def _local_ticket_server(self, monkeypatch):
+        # 断开连接的断言依赖本机服务端直接观察客户端关闭，不能经过桌面代理转发。
+        monkeypatch.setenv("NO_PROXY", "127.0.0.1", prepend=",")
+
     def test_stop_retains_live_stream_thread_after_join_timeout(self):
         async def go():
             channel = DingTalkChannel(MessageBus(), config={})
@@ -2264,13 +2269,13 @@ def _make_file_message(*, download_code: str = "dc_file", file_name: str | None 
     """Build a mock DingTalk ``file`` (document) message.
 
     dingtalk_stream does not parse ``file`` messages, so the descriptor lives on
-    the raw callback payload the handler stashes as ``_df_raw_data``.
+    the raw callback payload the handler stashes as ``_sc_raw_data``.
     """
     msg = _make_chatbot_message(text="", message_type="file", **kwargs)
     content: dict = {"downloadCode": download_code}
     if file_name is not None:
         content["fileName"] = file_name
-    msg._df_raw_data = {"msgtype": "file", "content": content}
+    msg._sc_raw_data = {"msgtype": "file", "content": content}
     return msg
 
 
@@ -3183,7 +3188,7 @@ class TestHandlerStashesRawData:
             await handler.process(cb)
 
             msg = captured["msg"]
-            assert getattr(msg, "_df_raw_data", None) == cb.data
+            assert getattr(msg, "_sc_raw_data", None) == cb.data
             # _extract_files 现在可以从隐藏处读取文档描述符。
             assert DingTalkChannel._extract_files(msg) == [{"type": "file", "download_code": "dc_doc", "filename": "a.xlsx"}]
 

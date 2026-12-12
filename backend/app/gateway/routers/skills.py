@@ -829,19 +829,12 @@ async def delete_custom_skill(skill_name: str, request: Request, config: AppConf
     await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
     try:
         skill_name = skill_name.replace("\r\n", "").replace("\n", "")
-        # 在被排出尾巴之前拒绝一个错误的名称(下面400个):
-        # 失败首先取出主人的突变锁并记录一个呼叫器错误。
+        # 先验证技能名称，再取得当前管理员的自定义技能存储。
         SkillStorage.validate_skill_name(skill_name)
-        # 冷的用户扫描存储可以解决工程根并构建
-        # 构造的绝对路径:屏蔽文件系统 IO.
         storage = await asyncio.to_thread(_get_user_skill_storage, config)
 
         async def _persist_delete() -> None:
-            # 与编辑和回滚尾巴相同的取消合同:删除及其
-            # 历史记录在被取消的呼叫器解风之前就已解决，
-            # 而即时缓存则反映了删除。删除内容会加
-            # 入用户的突变锁，因此无法与同时编辑或回滚
-            # 的读取 ~ 写入 ~ 附加序列进行互通。
+            # 删除和写入历史共用修改锁。即使请求取消，也要完成缓存失效通知。
             def _delete_and_record() -> None:
                 with _custom_skill_mutation(storage):
                     storage.delete_custom_skill(

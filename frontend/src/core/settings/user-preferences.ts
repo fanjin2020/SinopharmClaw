@@ -14,7 +14,7 @@ import { activatePreferences } from "./store";
 
 const PREFIX = "deerflow.preferences.";
 
-// 使用者所读的 UI 语言 DeerFlow,由 I18nProvider 报告。
+// 使用者所读的 UI 语言 SinopharmClaw,由 I18nProvider 报告。
 // 电话网关已排定任务的单词 IM 账户中的通知 `locale`
 // 优先级，因此运行中的优先级保持该优先级与该值相等
 // (参见 `startUserPreferences`).

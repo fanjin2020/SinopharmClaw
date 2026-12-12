@@ -1,0 +1,151 @@
+import { afterEach, expect, rs, test } from "@rstest/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+
+import {
+  canDeleteSkill,
+  SkillDeleteDialog,
+} from "@/components/workspace/capabilities/skill-delete-dialog";
+import { SkillGallery } from "@/components/workspace/capabilities/skill-gallery";
+import { zhCN } from "@/core/i18n/locales/zh-CN";
+
+const api = rs.hoisted(() => ({
+  fetch: rs.fn(),
+  error: rs.fn(),
+  success: rs.fn(),
+}));
+rs.mock("@/env", () => ({ env: { NEXT_PUBLIC_STATIC_WEBSITE_ONLY: "false" } }));
+rs.mock("next/navigation", () => ({ useRouter: () => ({ push: rs.fn() }) }));
+rs.mock("@/core/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: "admin", system_role: "admin" } }),
+}));
+rs.mock("@/components/workspace/settings/runtime-preferences", () => ({
+  RuntimePreferencesDialog: () => <button>Skill 上下文</button>,
+}));
+rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: zhCN }) }));
+rs.mock("@/core/api/fetcher", () => ({ fetch: api.fetch }));
+rs.mock("@/core/config", () => ({ getBackendBaseURL: () => "" }));
+rs.mock("sonner", () => ({
+  toast: { error: api.error, success: api.success },
+}));
+afterEach(() => {
+  cleanup();
+  rs.clearAllMocks();
+});
+
+test("仅管理员在可写环境能删除可编辑的自定义技能", () => {
+  const skill = { category: "custom", editable: true };
+  expect(canDeleteSkill(skill, true, false)).toBe(true);
+  expect(canDeleteSkill(skill, false, false)).toBe(false);
+  expect(canDeleteSkill(skill, true, true)).toBe(false);
+  expect(canDeleteSkill({ ...skill, editable: false }, true, false)).toBe(
+    false,
+  );
+  expect(canDeleteSkill({ ...skill, category: "public" }, true, false)).toBe(
+    false,
+  );
+});
+function setup() {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  });
+  const invalidate = rs.spyOn(client, "invalidateQueries");
+  const close = rs.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <SkillDeleteDialog userId="admin" name="test-hr" onClose={close} />
+    </QueryClientProvider>,
+  );
+  return { invalidate, close };
+}
+test("取消删除不会请求接口", async () => {
+  const { close } = setup();
+  expect(await screen.findByText(/test-hr/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(api.fetch).not.toHaveBeenCalled();
+});
+test("确认删除后刷新列表和诊断信息", async () => {
+  api.fetch.mockResolvedValue(Response.json({ success: true }));
+  const { invalidate, close } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "确认删除" }));
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(api.fetch).toHaveBeenCalledWith("/api/skills/custom/test-hr", {
+    method: "DELETE",
+  });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["skills"] });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: ["skill-diagnostics", "admin"],
+  });
+  expect(api.success).toHaveBeenCalledTimes(1);
+});
+test("权限撤销时保留确认框并提示失败", async () => {
+  api.fetch.mockResolvedValue(
+    Response.json({ detail: "denied" }, { status: 403 }),
+  );
+  const { close } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "确认删除" }));
+  await waitFor(() => expect(api.error).toHaveBeenCalledTimes(1));
+  expect(close).not.toHaveBeenCalled();
+  expect(api.success).not.toHaveBeenCalled();
+});
+
+test("技能已由其他窗口删除时关闭对话框并重新加载", async () => {
+  api.fetch.mockResolvedValue(
+    Response.json({ detail: "missing" }, { status: 404 }),
+  );
+  const { invalidate, close } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "确认删除" }));
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(api.error).toHaveBeenCalledWith(zhCN.settings.skills.deleteMissing);
+  expect(invalidate).toHaveBeenCalledTimes(2);
+});
+
+test("能力中心仅在自定义技能卡片和详情提供删除入口", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  const sample = {
+    description: "人力汇总",
+    enabled: true,
+    license: "",
+    editable: true,
+  };
+  client.setQueryData(
+    ["skills"],
+    [
+      { ...sample, name: "builtin", category: "public", editable: false },
+      { ...sample, name: "test-hr", category: "custom" },
+    ],
+  );
+  client.setQueryData(["skill-diagnostics", "admin"], []);
+  render(
+    <QueryClientProvider client={client}>
+      <SkillGallery />
+    </QueryClientProvider>,
+  );
+  const actions = screen.getByTestId("skill-actions").textContent;
+  expect(actions).toContain("Skill 上下文");
+  expect(actions).toContain(zhCN.settings.skills.diagnosticsRefresh);
+  expect(actions).toContain(zhCN.settings.skills.installFromFile);
+  expect(screen.queryByRole("button", { name: "删除 builtin" })).toBeNull();
+  const tab = screen.getByRole("tab", { name: zhCN.capabilities.custom });
+  fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
+  const remove = await screen.findByRole("button", { name: "删除 test-hr" });
+  fireEvent.click(remove);
+  fireEvent.click(await screen.findByRole("button", { name: "取消" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: zhCN.capabilities.details }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    dialog.querySelector('button[aria-label="删除 test-hr"]'),
+  ).toBeTruthy();
+  expect(api.fetch).not.toHaveBeenCalled();
+});

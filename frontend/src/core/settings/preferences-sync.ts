@@ -12,7 +12,7 @@ const fields = {
     .regex(/^[A-Za-z0-9_.-]+$/)
     .nullable(),
   // 网络 UI 语言。不是本地设置: 网关读取用户
-  // 所读语言中的 DeerFlow 计划任务 IM。
+  // 所读语言中的 SinopharmClaw 计划任务 IM。
   locale: z.enum(["en-US", "zh-CN"]).nullable(),
 };
 const schema = z.object(fields).partial();

@@ -25,7 +25,7 @@ from sqlalchemy import Engine, create_engine, delete, event, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from deerflow.config.agents_config import AgentConfig
+from deerflow.config.agents_config import AgentConfig, assigned_agent_id
 from deerflow.config.paths import get_paths
 from deerflow.persistence.agents.base import (
     AgentDeleteOutcome,
@@ -33,6 +33,7 @@ from deerflow.persistence.agents.base import (
     AgentStore,
     parse_agent_config,
 )
+from deerflow.persistence.agents.grants import AgentGrantStore
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.runtime.user_context import get_effective_user_id
 
@@ -101,6 +102,7 @@ def _config_document(config: dict) -> dict:
 class SqlAgentStore(AgentStore):
     def __init__(self, url: str) -> None:
         self._Session = get_sync_sessionmaker(url)
+        self.grants = AgentGrantStore(self._Session)
 
     def _row(self, session: Session, name: str, user_id: str) -> AgentRow | None:
         stmt = select(AgentRow).where(AgentRow.user_id == user_id, AgentRow.name == name.lower())
@@ -141,6 +143,8 @@ class SqlAgentStore(AgentStore):
         return [(r.user_id, parse_agent_config(r.config or {}, r.name)) for r in rows]
 
     def create(self, name: str, config: dict, soul: str, *, user_id: str | None = None) -> None:
+        if assigned_agent_id(name):
+            raise ValueError("该名称用于已分配智能体，请使用其他名称")
         effective_user = user_id or get_effective_user_id()
         now = datetime.now(UTC)
         row = AgentRow(
@@ -161,6 +165,8 @@ class SqlAgentStore(AgentStore):
             raise AgentExistsError(f"Agent '{name}' already exists for user '{effective_user}'") from e
 
     def update(self, name: str, config: dict | None, soul: str | None, *, user_id: str | None = None) -> None:
+        if assigned_agent_id(name):
+            raise ValueError("已分配的智能体由创建者维护")
         effective_user = user_id or get_effective_user_id()
         with self._Session() as session:
             row = self._row(session, name, effective_user)

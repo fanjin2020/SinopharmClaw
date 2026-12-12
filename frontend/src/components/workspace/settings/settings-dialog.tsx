@@ -7,12 +7,11 @@ import {
   InfoIcon,
   BrainIcon,
   PaletteIcon,
-  UserCogIcon,
   UsersRoundIcon,
-  UserIcon,
+  TimerIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Dialog,
@@ -21,9 +20,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
+
+import { RuntimePreferencesForm } from "./runtime-preferences";
+import { SettingsSection as SettingsPageSection } from "./settings-section";
 
 function SettingsPageLoading() {
   return (
@@ -33,13 +34,6 @@ function SettingsPageLoading() {
   );
 }
 
-const AccountSettingsPage = dynamic(
-  () =>
-    import("./account-settings-page").then(
-      (module) => module.AccountSettingsPage,
-    ),
-  { loading: SettingsPageLoading },
-);
 const AppearanceSettingsPage = dynamic(
   () =>
     import("./appearance-settings-page").then(
@@ -80,11 +74,6 @@ const ModelSettingsPage = dynamic(
     import("./model-settings-page").then((module) => module.ModelSettingsPage),
   { loading: SettingsPageLoading },
 );
-const UserSettingsPage = dynamic(
-  () =>
-    import("./user-settings-page").then((module) => module.UserSettingsPage),
-  { loading: SettingsPageLoading },
-);
 const AboutSettingsPage = dynamic(
   () =>
     import("./about-settings-page").then((module) => module.AboutSettingsPage),
@@ -93,8 +82,7 @@ const AboutSettingsPage = dynamic(
 
 export type SettingsSection =
   | "models"
-  | "users"
-  | "account"
+  | "runtime"
   | "appearance"
   | "channels"
   | "memory"
@@ -109,8 +97,6 @@ type SettingsDialogProps = React.ComponentProps<typeof Dialog> & {
 export function SettingsDialog(props: SettingsDialogProps) {
   const { defaultSection = "appearance", ...dialogProps } = props;
   const { t } = useI18n();
-  const { user } = useAuth();
-  const isAdmin = user?.system_role === "admin";
   const [activeSection, setActiveSection] =
     useState<SettingsSection>(defaultSection);
 
@@ -122,76 +108,40 @@ export function SettingsDialog(props: SettingsDialogProps) {
     }
   }, [defaultSection, dialogProps.open]);
 
-  const sections = useMemo(() => {
-    const items: {
-      id: SettingsSection;
-      label: string;
-      icon: typeof BotIcon;
-    }[] = [
-      { id: "models", label: t.settings.sections.models, icon: BotIcon },
-      {
-        id: "account",
-        label: t.settings.sections.account,
-        icon: UserIcon,
-      },
-      {
-        id: "appearance",
-        label: t.settings.sections.appearance,
-        icon: PaletteIcon,
-      },
-      {
-        id: "notification",
-        label: t.settings.sections.notification,
-        icon: BellIcon,
-      },
-      {
-        id: "channels",
-        label: t.settings.sections.channels,
-        icon: CableIcon,
-      },
-      {
-        id: "memory",
-        label: t.settings.sections.memory,
-        icon: BrainIcon,
-      },
-      {
-        id: "subagents",
-        label: t.settings.sections.subagents,
-        icon: UsersRoundIcon,
-      },
-      { id: "about", label: t.settings.sections.about, icon: InfoIcon },
-    ];
-    // 用户管理对于非管理员来说是毫无意义(并令人困惑)
-    // 的，所以入口本身被隐藏。页面仍然独立地守护，以防
-    // 一个 stale 对话框商店曾经激活过这个区域。
-    if (isAdmin) {
-      items.splice(1, 0, {
-        id: "users",
-        label: t.settings.sections.users,
-        icon: UserCogIcon,
-      });
-    }
-    return items;
-  }, [
-    isAdmin,
-    t.settings.sections.models,
-    t.settings.sections.users,
-    t.settings.sections.account,
-    t.settings.sections.appearance,
-    t.settings.sections.channels,
-    t.settings.sections.memory,
-    t.settings.sections.subagents,
-    t.settings.sections.notification,
-    t.settings.sections.about,
-  ]);
-  // A `?settings=<section>` 深链接
-  // (或 stale 对话框商店) 可以激活此用户的导航不
-  // 提供的一款—— e.g. 非管理员用户管理—— 因此回到
-  // 第一个可用的一款，而不是渲染出一个没有突出显示的条目的
-  // 面板。 上面的基数列表是非空的，所以回退本身总是解决。
-  const activeId = sections.some((section) => section.id === activeSection)
-    ? activeSection
-    : sections[0]!.id;
+  const sections: {
+    id: SettingsSection;
+    label: string;
+    icon: typeof BotIcon;
+  }[] = [
+    { id: "models", label: t.settings.sections.models, icon: BotIcon },
+    { id: "runtime", label: t.runtimePreferences.run.title, icon: TimerIcon },
+    {
+      id: "appearance",
+      label: t.settings.sections.appearance,
+      icon: PaletteIcon,
+    },
+    {
+      id: "notification",
+      label: t.settings.sections.notification,
+      icon: BellIcon,
+    },
+    {
+      id: "channels",
+      label: t.settings.sections.channels,
+      icon: CableIcon,
+    },
+    {
+      id: "memory",
+      label: t.settings.sections.memory,
+      icon: BrainIcon,
+    },
+    {
+      id: "subagents",
+      label: t.settings.sections.subagents,
+      icon: UsersRoundIcon,
+    },
+    { id: "about", label: t.settings.sections.about, icon: InfoIcon },
+  ];
   return (
     <Dialog
       {...dialogProps}
@@ -211,7 +161,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
           <nav className="bg-sidebar min-h-0 overflow-y-auto rounded-lg border p-2">
             <ul className="space-y-1 pr-1">
               {sections.map(({ id, label, icon: Icon }) => {
-                const active = activeId === id;
+                const active = activeSection === id;
                 return (
                   <li key={id}>
                     <button
@@ -234,15 +184,21 @@ export function SettingsDialog(props: SettingsDialogProps) {
           </nav>
           <ScrollArea className="h-full min-h-0 rounded-lg border">
             <div className="space-y-8 p-6">
-              {activeId === "models" && <ModelSettingsPage />}
-              {activeId === "users" && <UserSettingsPage />}
-              {activeId === "account" && <AccountSettingsPage />}
-              {activeId === "appearance" && <AppearanceSettingsPage />}
-              {activeId === "memory" && <MemorySettingsPage />}
-              {activeId === "subagents" && <SubagentSettingsPage />}
-              {activeId === "notification" && <NotificationSettingsPage />}
-              {activeId === "channels" && <ChannelsSettingsPage />}
-              {activeId === "about" && <AboutSettingsPage />}
+              {activeSection === "models" && <ModelSettingsPage />}
+              {activeSection === "runtime" && (
+                <SettingsPageSection
+                  title={t.runtimePreferences.run.title}
+                  description={t.runtimePreferences.run.description}
+                >
+                  <RuntimePreferencesForm section="run" />
+                </SettingsPageSection>
+              )}
+              {activeSection === "appearance" && <AppearanceSettingsPage />}
+              {activeSection === "memory" && <MemorySettingsPage />}
+              {activeSection === "subagents" && <SubagentSettingsPage />}
+              {activeSection === "notification" && <NotificationSettingsPage />}
+              {activeSection === "channels" && <ChannelsSettingsPage />}
+              {activeSection === "about" && <AboutSettingsPage />}
             </div>
           </ScrollArea>
         </div>

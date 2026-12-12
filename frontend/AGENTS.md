@@ -4,6 +4,10 @@ DeerFlow frontend guidance source of truth; `CLAUDE.md` imports `@AGENTS.md`.
 
 ## Project Overview
 
+公开首页固定使用中文导航，文档语言由路由决定。中文产品手册以 `src/content/zh/index.mdx` 和 `src/content/zh/application` 为正文来源，图和 Word 下载文件放在 `public/handbook`。修改章节时同步核对两种版本，保持中英文文档的同名路由可切换。
+
+组织批量导入保留原始 JSON 字符串，避免 JavaScript 数字精度影响来源标识。组织详情重新打开时读取最新记录。智能体设置以打开时的绑定为比较基准，避免后台刷新覆盖其他管理员的修改。升级 Nextra 后，复核主题的 `children` 校验和 `pnpm-workspace.yaml` 中的兼容补丁。
+
 DeerFlow's Next.js 16 frontend provides thread-based AI conversations with streaming responses, artifacts, skills, and tools through a LangGraph backend.
 
 **Stack**: Next.js 16, React 19, TypeScript 5.8, Tailwind CSS 4, pnpm 10.26.2. Requires Node.js 22+ and pnpm 10.26.2+.
@@ -149,7 +153,7 @@ previewing the proposed local name; the Gateway is authoritative for schema,
 name, model, and conflict validation. Export downloads must never synthesize
 runtime state from browser caches.
 
-New-Agent saves need the latest `setup_agent` success and API read-back.
+网页新建智能体用现有会话生成草稿。仅在完整草稿通过预览并获用户确认后调用现有创建接口，以接口返回的已保存配置显示成功。
 Failed/exhausted saves restore Save. Fence superseded or unmounted callbacks.
 DOM regression: `new-agent-save.dom.test.tsx`.
 
@@ -274,6 +278,8 @@ invalidate the whole preview, including LF-first files with later CRLF records.
 The terminal record remains incomplete and is discarded; complete CR-only files
 and malformed quotes retain their existing behavior.
 
+技能管理沿用 `SkillGallery` 及管理员接口，静态站点和内置技能不提供删除。技能删除需确认并刷新技能与诊断缓存。`AnswerExportActions` 下载时只传会话、消息和格式，勿传模型原文或账户身份。绑定数据源后，`AgentDatabaseCapabilities` 与原智能体设置一起保存。
+
 Custom skill export is admin-only and disabled in static demos. The lazy
 `skill-export-dialog.tsx` must abort requests and ignore stale callbacks on close
 or user/skill changes. `core/skills/export.ts` owns the revision-bound Blob download;
@@ -361,16 +367,17 @@ callbacks. Static demos and non-admin users must not query the management API.
 
 ### Admin user management
 
-Settings → Users (admin-only nav entry; `?settings=users`) suspends and restores
-accounts through `core/auth/admin-users.ts` → `/api/v1/admin/users`. The page
-reuses `userSchema` for rows — both endpoints parse against it, so a
+Administration → User management (`/workspace/admin/users`) suspends and restores
+accounts through `core/auth/admin-users.ts` → `/api/v1/admin/users`. The add
+user dialog posts the email and initial password through the same authenticated
+fetcher. The Gateway assigns the ordinary user role and the viewer's user list
+refreshes after creation. The page reuses `userSchema` for response rows, so a
 malformed payload fails the load instead of rendering a phantom row
 (`disabled` optional — absent means not disabled) — and PATCHes only
-`{disabled}`; role stays a read-only column. Like model management, the page
-also gates on `isStaticWebsiteOnly()` (the demo user is nominally an admin,
-but there is no Gateway to query), and the settings dialog falls back to the
-first nav section when a deep link or stale store activates a section the
-current user's nav does not offer. The Gateway's rejection detail
+`{disabled}`; role stays a read-only column. The administration layout and the
+sidebar entry share the system-admin and static-mode gate. Legacy
+`?settings=users` and `?settings=account` links navigate to the dedicated
+user-management and account pages. The Gateway's rejection detail
 (last-active-admin 409) renders verbatim. A session
 that turns out to be disabled maps `account_disabled` (see `AUTH_ERROR_CODES`)
 to a login redirect with a stated reason (login surface only — sign-up keeps

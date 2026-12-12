@@ -1,3 +1,4 @@
+import { throwGatewayApiError } from "@/core/api/errors";
 import { fetch } from "@/core/api/fetcher";
 import { getBackendBaseURL } from "@/core/config";
 export { fetchAgentsApiEnabled } from "@/core/features/api";
@@ -150,6 +151,31 @@ export async function deleteAgent(name: string): Promise<void> {
   if (!res.ok) throw new Error(`Failed to delete agent: ${res.statusText}`);
 }
 
+async function requestAgentAssignments(
+  name: string,
+  init: RequestInit,
+): Promise<string[]> {
+  const res = await fetch(
+    `${getBackendBaseURL()}/api/agents/${encodeURIComponent(name)}/assignments`,
+    init,
+  );
+  if (!res.ok) await throwGatewayApiError(res, "智能体分配请求失败");
+  const result = (await res.json()) as { user_ids: string[] };
+  return result.user_ids;
+}
+
+export function loadAgentAssignments(name: string, signal?: AbortSignal) {
+  return requestAgentAssignments(name, { signal });
+}
+
+export function saveAgentAssignments(name: string, userIds: string[]) {
+  return requestAgentAssignments(name, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_ids: userIds }),
+  });
+}
+
 export async function checkAgentName(
   name: string,
 ): Promise<{ available: boolean; name: string }> {
@@ -160,7 +186,7 @@ export async function checkAgentName(
     );
   } catch {
     throw new AgentNameCheckError(
-      "Could not reach the DeerFlow backend.",
+      "Could not reach the SinopharmClaw backend.",
       "backend_unreachable",
     );
   }
@@ -172,7 +198,7 @@ export async function checkAgentName(
     }
     if (BACKEND_UNAVAILABLE_STATUSES.has(res.status)) {
       throw new AgentNameCheckError(
-        "Could not reach the DeerFlow backend.",
+        "Could not reach the SinopharmClaw backend.",
         "backend_unreachable",
       );
     }

@@ -21,7 +21,21 @@ from app.gateway.authz import (
     require_permission,
 )
 
-# 密码哈兴
+
+def test_invalid_register_body_preserves_field_error_without_credentials():
+    from app.gateway.routers.auth import router
+
+    app = FastAPI()
+    app.include_router(router)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/auth/register", json={"email": "test@example.com", "password": "短口令"})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "password"]
+    assert "短口令" not in response.text
+    assert "input" not in response.json()["detail"][0]
+
+
+# 密码哈希校验
 
 
 def test_hash_password_and_verify():

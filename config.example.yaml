@@ -423,13 +423,9 @@ models:
   #   context_window: 1048576
   #   supports_vision: true
 
-  # 示例 Gemini 模式通过 Google 的官方 OpenAI 兼容端
-  # 点使用 PatchedChatOpenAI 以便工具调用
-  # thought_signature 数值 tool_calls 由“多回合”的呼叫工具对
-  # 话加以保存，这是需要的。 Gemini API 当思维被启用时。请参见:
+  # Gemini 使用 OpenAI 兼容接口。PatchedChatOpenAI 在多轮工具调用中保留 thought_signature。
   # https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thought-signatures
-  # Google接受 reasoning_effort,而不是 extra_body. Thinking.
-  # Gemini 3.1 Pro不能使思维失去功能。方言:没有一种能避免释放出思维的切换。
+  # 本示例用 reasoning_effort 控制推理强度，dialect 设为 none，避免发送额外的 thinking 参数。
   # https://ai.google.dev/gemini-api/docs/openai#thinking
   # - name: gemini-3.1-pro-preview
   #   display_name: Gemini 3.1 Pro (Thinking)
@@ -2587,6 +2583,7 @@ agents_api:
 skill_evolution:
   enabled: false # 设定为 true 允许代理管理在技能/ 习惯下写作
   moderation_model_name: null # 型号为 LLM - 基于安全扫描 null = 使用默认型号)
+  moderation_model_overrides: null # 技能安全审核专用的模型参数。可指定模型版本和服务端支持的输出格式。
   security_fail_closed: true # 无法使用中度模型 : true 块全部写入。 false 允许带有警告的不可执行内容( 可执行总是被屏蔽)
 
 # ============================================================================

@@ -113,6 +113,50 @@ export const zhCN: Translations = {
     open: (name) => `打开 ${name}`,
   },
 
+  dataSources: {
+    title: "数据源",
+    search: "搜索数据库数据源",
+    adminOnly: "请使用系统管理员账号管理数据库连接和查询权限。",
+    loadFailed: "无法读取数据库数据源或授权信息。",
+    addConnection: "添加数据库连接",
+    connectionType: "数据库类型",
+    verifyConnection: "验证连接",
+    saveConnection: "保存连接",
+    verifyAndAdd: "验证并添加",
+    verifying: "正在验证连接…",
+    addFailed: "数据库连接未能添加，请检查连接配置。",
+    added: "数据库连接已添加",
+    systemConnectionHint:
+      "使用服务器已配置的系统库，直接查询公司、部门和人员数据。",
+    systemConnectionVerified: "系统人力数据库连接验证通过。",
+    systemConnectionSaved: "系统人力数据库连接已保存，可在智能体设置中绑定。",
+    verificationFailed: "系统人力数据库连接未通过验证。",
+    noSavedConnections: "暂无已保存的数据库连接。",
+    name: "显示名称",
+    host: "主机",
+    port: "端口",
+    database: "数据库名",
+    schema: "模式",
+    organizationView: "组织视图",
+    personnelView: "人员视图",
+    username: "只读用户名",
+    password: "密码",
+    transportEncryption: "使用 TLS 校验服务器证书",
+    system: "系统人力数据库",
+    settingsHint:
+      "勾选可查询的数据源。启用后，此智能体使用专用人力查询工具，按登录账号校验公司范围。",
+    accountPermissions: "账号数据权限",
+    selectAccount: "选择账号",
+    searchCompanies: "按公司名称或编码搜索",
+    includeDescendants: "包含下级公司",
+    noCompanyResults: "没有匹配的公司",
+    inactive: "已停用",
+    grantsHint:
+      "选中公司后可独立设置是否包含下级。保存会替换该账号现有的公司查询范围。",
+    grantsSaved: "账号数据权限已保存",
+    grantsSaveFailed: "账号数据权限未能保存。",
+    chosenCompanies: "已选 {count} 家公司",
+  },
   capabilities: {
     toolsAndIntegrations: "工具与集成",
     icon: {
@@ -155,7 +199,7 @@ export const zhCN: Translations = {
       setup: "接入方式",
       notice: "按工作场景发现插件，需要时再连接账号、配置权限。",
       configured: "已配置",
-      nativeHint: "DeerFlow 已支持 · 需按部署配置",
+      nativeHint: "SinopharmClaw 已支持 · 需按部署配置",
       guideHint: "接入参考 · 尚未连接",
       unknownStatus: "状态不可用",
       notConnected: "未连接",
@@ -163,7 +207,8 @@ export const zhCN: Translations = {
     integrationSkills: "来自插件",
     sharedSkills: "共享技能",
     title: "能力中心",
-    description: "为你的工作添加工具与技能，让 DeerFlow 更懂你的工作方式。",
+    description:
+      "为你的工作添加工具与技能，让 SinopharmClaw 更懂你的工作方式。",
     plugins: "插件",
     skills: "技能",
     searchPlugins: "搜索插件名称或用途",
@@ -285,6 +330,13 @@ export const zhCN: Translations = {
   home: {
     docs: "文档",
     blog: "博客",
+    openMenu: "打开菜单",
+    starOnGitHub: "在 GitHub 上加星",
+    onThisPage: "本页目录",
+    backToTop: "返回顶部",
+    lastUpdated: "最后更新于",
+    openSource: "源于开源，回馈开源。",
+    license: "采用 MIT 许可证",
     searchDocs: "搜索文档…",
     searchDocsLabel: "搜索文档",
     searchNoResults: "未找到结果，请尝试更少或不同的关键词。",
@@ -296,11 +348,11 @@ export const zhCN: Translations = {
   welcome: {
     greeting: "你好，欢迎回来！",
     description:
-      "欢迎使用 🦌 DeerFlow，一个完全开源的超级智能体。通过内置和自定义的 Skills，\nDeerFlow 可以帮你搜索网络、分析数据，还能为你生成幻灯片、\n图片、视频、播客及网页等，几乎可以做任何事情。",
+      "欢迎使用 SinopharmClaw，一个完全开源的超级智能体。通过内置和自定义的 Skills，\nSinopharmClaw 可以帮你搜索网络、分析数据，还能为你生成幻灯片、\n图片、视频、播客及网页等，几乎可以做任何事情。",
 
     createYourOwnSkill: "创建你自己的 Agent SKill",
     createYourOwnSkillDescription:
-      "创建你的 Agent Skill 来释放 DeerFlow 的潜力。通过自定义技能，DeerFlow\n可以帮你搜索网络、分析数据，还能为你生成幻灯片、\n网页等作品，几乎可以做任何事情。",
+      "创建你的 Agent Skill 来释放 SinopharmClaw 的潜力。通过自定义技能，SinopharmClaw\n可以帮你搜索网络、分析数据，还能为你生成幻灯片、\n网页等作品，几乎可以做任何事情。",
   },
 
   // Clipboard
@@ -459,7 +511,7 @@ export const zhCN: Translations = {
     voiceInputStartLabel: "语音输入",
     voiceInputStopLabel: "停止语音输入",
     voiceInputStart:
-      "语音输入。DeerFlow 只接收转写文本，音频由浏览器或系统语音服务处理。",
+      "语音输入。SinopharmClaw 只接收转写文本，音频由浏览器或系统语音服务处理。",
     voiceInputStop: "停止语音输入",
     voiceInputListening: "正在聆听... 点击停止语音输入。",
     voiceInputUnsupported:
@@ -785,11 +837,11 @@ export const zhCN: Translations = {
     cancelling: "正在取消…",
     cancelFailed: "取消任务失败",
     cancellationRetrying: (attempt) =>
-      `第 ${attempt} 次取消失败；DeerFlow 将继续重试。`,
+      `第 ${attempt} 次取消失败；SinopharmClaw 将继续重试。`,
     notificationRetrying: (attempt) =>
-      `第 ${attempt} 次聊天通知失败；DeerFlow 将退避后重试。`,
+      `第 ${attempt} 次聊天通知失败；SinopharmClaw 将退避后重试。`,
     notificationStopped: "聊天通知因反复失败或永久拒绝，已停止重试。",
-    trackingDegraded: "状态检查有所延迟，DeerFlow 仍在重试。",
+    trackingDegraded: "状态检查有所延迟，SinopharmClaw 仍在重试。",
     viewDetails: "查看详情",
     hideDetails: "收起详情",
     detailsFailed: "无法加载任务详情",
@@ -906,8 +958,8 @@ export const zhCN: Translations = {
     },
     page: {
       description:
-        "DeerFlow 按计划替你运行的任务。也可以直接在任意对话里让它创建。",
-      descriptionNoChat: "DeerFlow 按计划替你运行的任务。",
+        "SinopharmClaw 按计划替你运行的任务。也可以直接在任意对话里让它创建。",
+      descriptionNoChat: "SinopharmClaw 按计划替你运行的任务。",
       newTask: "新建任务",
       tabs: {
         all: "全部",
@@ -920,7 +972,7 @@ export const zhCN: Translations = {
       emptyTitle: "还没有定时任务",
       emptyBody:
         "可以直接在对话里说，例如“每个工作日 9 点汇总我的 GitHub 通知”，也可以在这里新建。",
-      emptyBodyNoChat: "新建一个任务，DeerFlow 会按计划运行它。",
+      emptyBodyNoChat: "新建一个任务，SinopharmClaw 会按计划运行它。",
       threadFilter: "仅显示此对话的任务",
       showAll: "显示全部",
       schedulerOffTitle: "此服务器未开启自动运行",
@@ -995,7 +1047,7 @@ export const zhCN: Translations = {
       trialsDontCount: "试运行不计入。",
       autoPauseRule: "连续 3 次未达成目标会自动暂停",
       goalTooltip:
-        "每次运行结束后，DeerFlow 会对照这个目标检查结果；没达成时，智能体会在这次运行里继续处理。达成目标不会结束定时任务。",
+        "每次运行结束后，SinopharmClaw 会对照这个目标检查结果；没达成时，智能体会在这次运行里继续处理。达成目标不会结束定时任务。",
     },
     notice: {
       pausedByAgentTitle: "已由智能体暂停",
@@ -1197,7 +1249,7 @@ export const zhCN: Translations = {
       },
     },
     runErrors: {
-      restarted: "已中断：运行期间 DeerFlow 重启了",
+      restarted: "已中断：运行期间 SinopharmClaw 重启了",
       leaseLost: "已中断：负责运行的服务器失去响应",
       queueTimeout: "已跳过：等待空闲位置的时间过长",
       pausedWhileQueued: "因任务暂停而取消",
@@ -1329,6 +1381,17 @@ export const zhCN: Translations = {
   agents: {
     title: "智能体",
     description: "创建和管理具有专属 Prompt 与能力的自定义智能体。",
+    assignment: {
+      action: "分配权限",
+      assigned: "已分配",
+      description:
+        "选中的账号可使用「{name}」。取消勾选并保存即可收回使用权限。",
+      search: "按邮箱搜索账号",
+      empty: "没有匹配的账号。",
+      loadFailed: "加载分配名单失败。",
+      saveFailed: "保存分配名单失败。",
+      saved: "分配名单已保存。",
+    },
     newAgent: "新建智能体",
     importAgent: "导入智能体",
     importTitle: "导入自定义智能体",
@@ -1348,38 +1411,56 @@ export const zhCN: Translations = {
     deleteSuccess: "智能体已删除",
     newChat: "新对话",
     createPageTitle: "设计你的智能体",
-    createPageSubtitle: "描述你想要的智能体，我来帮你通过对话创建。",
-    nameStepTitle: "给新智能体起个名字",
-    nameStepHint:
-      "只允许字母、数字和连字符，存储时自动转为小写（例如 code-reviewer）",
+    createPageSubtitle: "描述你希望智能体完成的工作",
     nameStepPlaceholder: "例如 code-reviewer",
-    nameStepContinue: "继续",
-    nameStepInvalidError: "名称无效，只允许字母、数字和连字符",
-    nameStepAlreadyExistsError: "已存在同名智能体",
-    nameStepNetworkError: "网络请求失败，请检查网络或后端连接",
-    nameStepCheckError: "无法验证名称可用性，请稍后重试",
-    nameStepCheckErrorWithDetail: "名称校验失败：{detail}",
-    nameStepApiDisabledError:
-      "服务器未开启自定义智能体管理功能，请联系管理员。",
-    nameStepBootstrapMessage:
-      "新智能体的名称是 {name}。请先帮我设计它的用途、行为方式和 SOUL.md，再保存它。",
-    save: "保存智能体",
-    saving: "正在保存智能体...",
-    saveRequested:
-      "已提交保存请求，DeerFlow 正在根据当前对话生成并保存初版智能体。",
-    saveHint:
-      "你可以在右上角的菜单里随时保存这个智能体，就算目前还只是初稿也可以。",
-    saveCommandMessage:
-      "请现在根据我们目前已经讨论的全部内容保存这个自定义智能体。这就是我明确的保存确认。如果仍有少量细节缺失，请根据上下文做出合理假设，生成一份简洁的英文初始 SOUL.md，并直接调用 setup_agent，不要再向我索要额外确认。",
-    agentSaveFailed: "DeerFlow 未能保存这个智能体。请查看工具错误后重试。",
-    agentCreatedPendingRefresh:
-      "DeerFlow 未能确认智能体已保存，请重新尝试保存。",
-    more: "更多操作",
-    agentCreated: "智能体已创建！",
+    draftOpening:
+      "你希望这个智能体帮谁完成什么工作？例如，给各子公司的人力负责人汇总本公司员工流动情况，按月生成报告。",
+    draftReady: "草稿已准备好，你可以预览或继续告诉我怎么改。",
+    draftRevise: "告诉我希望调整的内容",
+    draftGenerate: "生成草稿",
+    draftGenerateMessage:
+      "请根据当前讨论和最新修改意见，按预览格式整理一份完整草稿。",
+    draftPreview: "预览并创建",
+    draftPreviewHint: "核对名称、简介和工作指令，满意后确认创建。",
+    draftDescription: "简介",
+    draftInstructions: "工作指令",
+    draftKeepEditing: "继续修改",
+    draftConfirm: "确认创建",
+    draftIncomplete: "这次草稿格式不完整，可以点击「生成草稿」重试。",
+    draftReplyFailed: "设计对话发送失败，请重试。",
+    createDisabled: "服务器未开启自定义智能体管理功能，请联系管理员。",
+    creating: "正在创建…",
+    agentSaveFailed: "智能体未能保存，请重试。",
+    agentCreatedForName: "已创建「{name}」",
     startChatting: "开始对话",
-    backToGallery: "返回 Gallery",
+    backToGallery: "返回智能体列表",
     settings: "智能体设置",
     settingsTitle: "智能体设置",
+    databaseCapabilities: {
+      title: "智能调度与报告",
+      auto_route: "智能任务调度",
+      general_chat: "普通问答与改写",
+      data_query: "数据库查询",
+      skill_guidance: "使用已选技能",
+      report_history: "引用历史报告",
+      hint: "问方法、写作和导出已有回答不查库。查询实时指标或生成新报告时，按使用者的账号权限取数。",
+      manualHint:
+        "关闭智能调度后，常规提问沿用数据库模式。导出和改写仍单独处理。",
+      formats: "导出格式",
+      pdf: "PDF",
+      docx: "Word",
+      xlsx: "Excel",
+      historyHint:
+        "引用历史报告受追问设置和历史轮数限制。历史引用关闭后，仍可在原回答下方导出已开放的格式。",
+      denied: "该账号或智能体没有此导出权限。",
+      unavailable: "没有找到已完成的回答，请确认会话和授权后重试。",
+      failed: "导出失败。请核对表格大小或改用其他格式。",
+      filename: "智能体报告",
+    },
+    settingsDatabaseContext: "对话上下文",
+    settingsDatabaseFollowUpContext: "明确追问时参考上一问",
+    settingsDatabaseContextHint:
+      "开启后，仅明确承接上一问时才参考它。关闭后，每题独立处理。你在本轮主动引用的内容仍可使用。",
     settingsDisplayName: "显示名称",
     settingsDisplayNameTooLong: "显示名称不能超过 100 个 Unicode 码点。",
     settingsDisplayNameHint: "支持中文等 Unicode 字符，留空时使用智能体标识",
@@ -1426,7 +1507,7 @@ export const zhCN: Translations = {
 
   // Workspace
   workspace: {
-    githubTooltip: "访问 DeerFlow 的 GitHub 仓库",
+    githubTooltip: "访问 SinopharmClaw 的 GitHub 仓库",
     logout: "退出登录",
     gatewayUnavailable: "网关暂时不可用。",
     gatewayUnavailableRetrying: "正在后台重试…",
@@ -1567,10 +1648,10 @@ export const zhCN: Translations = {
       already_bound:
         "微信提示此机器人已连接。请关闭弹窗检查连接状态，或在手机上选择其他机器人。",
       saved: "Token 已安全保存",
-      savedDescription: "DeerFlow 已在服务器保存 Token 并启动微信渠道。",
+      savedDescription: "SinopharmClaw 已在服务器保存 Token 并启动微信渠道。",
       bindTitle: "最后一步：绑定你的账号",
       bindDescription:
-        "将下方指令发送给微信中的机器人，即可绑定到你的 DeerFlow 账号。",
+        "将下方指令发送给微信中的机器人，即可绑定到你的 SinopharmClaw 账号。",
       bindWaiting: "正在等待微信中的绑定消息…",
       bindLoading: "正在准备账号绑定…",
       bindFailed: "Token 已保存，但账号绑定暂时不可用，请重试。",
@@ -1585,7 +1666,7 @@ export const zhCN: Translations = {
 
       login: "扫码连接",
       manual: "使用 Token",
-      description: "将微信连接到你的 DeerFlow 工作空间。",
+      description: "将微信连接到你的 SinopharmClaw 工作空间。",
       loading: "正在生成二维码…",
       imageTitle: "微信登录二维码",
       scan: "请使用微信扫描二维码，并在手机上确认登录。",
@@ -1610,8 +1691,8 @@ export const zhCN: Translations = {
     bindingCode: {
       description: (provider: string) =>
         /^[A-Za-z0-9]/.test(provider)
-          ? `把下面这条命令发给 ${provider} 机器人，即可绑定到你的 DeerFlow 账号。`
-          : `把下面这条命令发给${provider}机器人，即可绑定到你的 DeerFlow 账号。`,
+          ? `把下面这条命令发给 ${provider} 机器人，即可绑定到你的 SinopharmClaw 账号。`
+          : `把下面这条命令发给${provider}机器人，即可绑定到你的 SinopharmClaw 账号。`,
       loading: "正在生成绑定码…",
       copy: "复制命令",
       copied: "已复制",
@@ -1638,15 +1719,15 @@ export const zhCN: Translations = {
     saveAndConnect: "保存并连接",
     saveChanges: "保存修改",
     descriptions: {
-      buzz: "通过 DeerFlow 智能体接收 Buzz 频道消息和私聊。",
+      buzz: "通过 SinopharmClaw 智能体接收 Buzz 频道消息和私聊。",
       qq: "通过 WebSocket 接收 QQ 私聊和群聊 @机器人消息。",
-      telegram: "通过 DeerFlow Bot 接收 Telegram 私聊消息。",
+      telegram: "通过 SinopharmClaw Bot 接收 Telegram 私聊消息。",
       slack: "接收 Slack 工作区消息和提及。",
-      discord: "通过 DeerFlow Bot 接收 Discord 服务器消息。",
-      feishu: "通过 DeerFlow 应用接收飞书和 Lark 消息。",
-      dingtalk: "通过 DeerFlow Bot 接收钉钉 Stream Push 消息。",
-      wechat: "通过 DeerFlow Bot 接收微信 iLink 消息。",
-      wecom: "通过 DeerFlow AI Bot 接收企业微信消息。",
+      discord: "通过 SinopharmClaw Bot 接收 Discord 服务器消息。",
+      feishu: "通过 SinopharmClaw 应用接收飞书和 Lark 消息。",
+      dingtalk: "通过 SinopharmClaw Bot 接收钉钉 Stream Push 消息。",
+      wechat: "通过 SinopharmClaw Bot 接收微信 iLink 消息。",
+      wecom: "通过 SinopharmClaw AI Bot 接收企业微信消息。",
     },
     connectedAs: (name: string) => `已连接为 ${name}。`,
     scheduledUpdates: {
@@ -1658,7 +1739,7 @@ export const zhCN: Translations = {
 
   // 页面标题(文件标题)
   pages: {
-    appName: "DeerFlow",
+    appName: "SinopharmClaw",
     chats: "对话",
     newChat: "新对话",
     untitled: "未命名",
@@ -1695,7 +1776,7 @@ export const zhCN: Translations = {
     writeFile: "写入文件",
     clickToViewContent: "点击查看文件内容",
     writeTodos: "更新 To-do 列表",
-    skillInstallTooltip: "安装技能并使其可在 DeerFlow 中使用",
+    skillInstallTooltip: "安装技能并使其可在 SinopharmClaw 中使用",
     browserNavigate: (url: string) => `在浏览器中打开 ${url}`,
     browserNavigateGeneric: "在浏览器中打开页面",
     browserClick: "在浏览器中点击元素",
@@ -1801,15 +1882,172 @@ export const zhCN: Translations = {
     noResults: "未找到结果。",
     actions: "操作",
     keyboardShortcuts: "键盘快捷键",
-    keyboardShortcutsDescription: "使用键盘快捷键更快地操作 DeerFlow。",
+    keyboardShortcutsDescription: "使用键盘快捷键更快地操作 SinopharmClaw。",
     openCommandPalette: "打开命令面板",
     toggleSidebar: "切换侧边栏",
   },
 
   // Settings
+  administration: {
+    title: "管理后台",
+    denied: "此页面需要系统管理员权限。",
+    reload: "重新加载",
+    records: {
+      add: "新增",
+      view: "查看",
+      edit: "修改",
+      delete: "删除",
+      search: "查询",
+      actions: "操作",
+      company: "公司",
+      department: "部门",
+      title: "{action}{kind}",
+      sourceFields: "按来源字段定义显示，带 * 的字段为必填项。",
+      basic: "基础信息",
+      detail: "管理信息",
+      source: "来源信息",
+      extension: "预留字段",
+      identity: "已有记录的来源标识不能在此修改。",
+      timestamp: "请输入 ISO 8601 时间，例如 2026-12-11T09:00:00+08:00。",
+      deleteDescription:
+        "确认删除「{name}」？若有下级或相关记录引用此组织，请先处理这些记录。",
+      saved: "组织已保存。",
+      deleted: "组织已删除。",
+      failed: "组织操作失败。",
+    },
+    directory: {
+      companies: "公司管理",
+      departments: "部门管理",
+      search: "按名称或编码搜索",
+      name: "名称",
+      code: "编码",
+      parentCompany: "上级公司",
+      parentDepartment: "上级组织",
+      company: "所属公司",
+      status: "状态",
+      active: "有效",
+      empty: "没有匹配的组织。",
+      previous: "上一页",
+      next: "下一页",
+      page: "第 {page} 页",
+    },
+    importOrganization: {
+      title: "批量导入组织",
+      description:
+        "选择包含 companies 和 departments 的 JSON 文件。请在批次中提供涉及的所属公司和上级组织。",
+      file: "组织 JSON 文件",
+      submit: "校验并导入",
+      submitting: "正在导入…",
+      invalidFile: "请选择包含有效组织数据的 JSON 文件。",
+      failed: "组织导入失败，请检查文件字段和上下级关系。",
+      completed: "已处理 {companies} 家公司和 {departments} 个部门。",
+    },
+    users: {
+      title: "用户管理",
+      description: "新增、启用或停用账号。停用会立即结束该账号的现有会话。",
+      add: "新增用户",
+      createDescription:
+        "创建普通账号，员工可使用下方设置的邮箱和初始密码登录。",
+      initialPassword: "初始密码",
+      passwordHint: "至少 8 个字符，请避开常见弱密码。",
+      created: "用户创建成功。",
+      createFailed: "创建用户失败，请重试。",
+      invalidAccount: "请检查邮箱格式和密码要求。",
+      emailExists: "这个邮箱已被使用。",
+      loading: "正在加载用户…",
+      failed: "用户列表加载失败。",
+      empty: "暂无用户。",
+      role: "角色",
+      active: "正常",
+      disabled: "已停用",
+      disable: "停用",
+      enable: "启用",
+      updateFailed: "账号更新失败。",
+    },
+    organization: {
+      title: "组织架构",
+      loading: "正在加载组织…",
+      failed: "组织列表加载失败。",
+      empty: "暂无组织。导入公司和部门数据后，可在这里查看组织树。",
+      emptyBranch: "暂无下级组织。",
+      loadMore: "加载更多",
+      company: "公司",
+      department: "部门",
+      inactive: "无效",
+    },
+  },
+
+  account: {
+    title: "账号",
+    profileTitle: "个人信息",
+    email: "邮箱",
+    role: "角色",
+    ssoProvider: "SSO",
+    changePasswordTitle: "修改密码",
+    changePasswordDescription: "更新你的账号密码。",
+    ssoPasswordDescription: "密码由你的 SSO 提供商管理。",
+    ssoPasswordMessage:
+      "此账号通过 {provider} 登录，SinopharmClaw 无法在此管理或修改密码。请前往你的 SSO 提供商账号设置中进行操作。",
+    currentPassword: "当前密码",
+    newPassword: "新密码",
+    confirmNewPassword: "确认新密码",
+    passwordMismatch: "两次输入的新密码不一致",
+    passwordTooShort: "密码长度至少为 8 个字符",
+    passwordChangedSuccess: "密码修改成功",
+    networkError: "网络错误，请重试。",
+    updating: "更新中...",
+    updatePassword: "修改密码",
+    signOut: "退出登录",
+  },
+
+  runtimePreferences: {
+    run: {
+      title: "运行限制",
+      description: "控制普通聊天和智能体对话的单轮执行。保存后从下一轮生效。",
+    },
+    skills: {
+      title: "Skill 上下文",
+      description:
+        "控制单轮加载的 Skill 正文总量，适用于所选 Skill 和人力智能体绑定的 Skill。",
+    },
+    chat: {
+      title: "聊天上下文",
+      description:
+        "设置本账号的聊天每轮带入多少轮历史。人力对话带入历史提问，并按本轮权限重新查数。",
+    },
+    defaultValue: "系统默认",
+    resetHint: "清空后保存可恢复默认。配置随账号保存。",
+    signIn: "登录后可保存运行和上下文配置。",
+    loading: "正在读取配置…",
+    loadFailed: "读取配置失败。",
+    retry: "重试",
+    save: "保存配置",
+    saving: "正在保存…",
+    saved: "配置已保存，下一轮生效。",
+    saveFailed: "保存配置失败，请刷新后重试。",
+    range: (min, max) => `请输入 ${min} 至 ${max} 的整数。`,
+    fields: {
+      run_max_steps: {
+        label: "最大执行步数",
+        hint: "模型与工具执行达到该步数后停止。",
+      },
+      run_timeout_seconds: {
+        label: "单轮最长运行时间（秒）",
+        hint: "从开始执行到模型和工具结束的时间上限。",
+      },
+      skill_context_kib: {
+        label: "Skill 正文总上限（KiB）",
+        hint: "超过本轮上限的 Skill 正文暂不加载。",
+      },
+      chat_history_turns: {
+        label: "带入的历史轮数",
+        hint: "填 0 只带入本轮。显式选择的引用仍会随本轮发送。",
+      },
+    },
+  },
   settings: {
     title: "设置",
-    description: "根据你的偏好调整 DeerFlow 的界面和行为。",
+    description: "根据你的偏好调整 SinopharmClaw 的界面和行为。",
     models: {
       title: "模型",
       description: "管理供用户选择的共享模型。服务器配置中的模型为只读。",
@@ -1866,28 +2104,8 @@ export const zhCN: Translations = {
         "请检查 API Key 和能力覆盖配置。清除预设模型密钥前须先停用模型。",
       invalidModel: "模型配置无效，请检查厂商、模型 ID 和高级设置。",
     },
-    users: {
-      title: "用户管理",
-      description:
-        "停用或恢复本部署中的账号登录。被停用的账号在所有认证入口都会被拒绝，其现有会话立即失效。",
-      adminOnly: "只有管理员可以管理用户，演示模式不支持此功能。",
-      loading: "正在加载用户…",
-      failed: "用户列表加载失败。",
-      reload: "重新加载",
-      empty: "暂无用户。",
-      email: "邮箱",
-      role: "角色",
-      status: "状态",
-      active: "正常",
-      disabled: "已停用",
-      disable: "停用",
-      enable: "启用",
-      updateFailed: "账号更新失败。",
-    },
     sections: {
       models: "模型",
-      users: "用户",
-      account: "账号",
       appearance: "外观",
       channels: "渠道",
       memory: "记忆",
@@ -1898,7 +2116,7 @@ export const zhCN: Translations = {
     memory: {
       title: "记忆",
       description:
-        "DeerFlow 会在后台不断从你的对话中自动学习。这些记忆能帮助 DeerFlow 更好地理解你，并提供更个性化的体验。",
+        "SinopharmClaw 会在后台不断从你的对话中自动学习。这些记忆能帮助 SinopharmClaw 更好地理解你，并提供更个性化的体验。",
       empty: "暂无可展示的记忆数据。",
       rawJson: "原始 JSON",
       exportButton: "导出记忆",
@@ -2064,7 +2282,7 @@ export const zhCN: Translations = {
     },
     channels: {
       title: "渠道",
-      description: "连接可在浏览器外向 DeerFlow 发送消息的即时通讯账号。",
+      description: "连接可在浏览器外向 SinopharmClaw 发送消息的即时通讯账号。",
       disabled:
         "当前服务器未启用渠道连接。请联系管理员开启 channel_connections。",
     },
@@ -2115,7 +2333,7 @@ export const zhCN: Translations = {
         changeAppButton: "切换飞书 Bot",
         changeAppTitle: "切换到其他飞书 App",
         changeAppDescription:
-          "把你的 DeerFlow 账号指向另一个 Lark/飞书 App。只影响你自己的账号，不影响其他用户。",
+          "把你的 SinopharmClaw 账号指向另一个 Lark/飞书 App。只影响你自己的账号，不影响其他用户。",
         changeAppIdLabel: "App ID",
         changeAppSecretLabel: "App Secret",
         changeAppAuthResetNote:
@@ -2127,9 +2345,9 @@ export const zhCN: Translations = {
         brandLark: "Lark",
         connectionStarted: "连接链接已打开",
         connectionReady: "连接准备已完成，正在打开授权链接",
-        authStarted: "授权页已打开，DeerFlow 会自动检测授权结果。",
+        authStarted: "授权页已打开，SinopharmClaw 会自动检测授权结果。",
         authorizationStillPending:
-          "还没有检测到授权完成。请在浏览器完成授权；DeerFlow 会继续自动检测。如果页面没有更新，可点击“我已完成授权”。",
+          "还没有检测到授权完成。请在浏览器完成授权；SinopharmClaw 会继续自动检测。如果页面没有更新，可点击“我已完成授权”。",
         permissionTitle: "授权范围",
         permissionDescription:
           "默认只完成基础登录，不会申请任何业务权限。按需在这里勾选要授权的业务域；已连接用户可以重新授权继续追加（scope 会累积）。",
@@ -2233,10 +2451,10 @@ export const zhCN: Translations = {
           "首次连接需要在浏览器里完成一次飞书确认。打开下面的链接按提示完成；完成后回到这里继续授权。",
         openAuthLinkTitle: "在浏览器中完成飞书授权",
         openAuthLinkDescription:
-          "打开下面的链接完成授权。DeerFlow 会持续自动检测，并在授权通过后保存连接状态。",
+          "打开下面的链接完成授权。SinopharmClaw 会持续自动检测，并在授权通过后保存连接状态。",
         waitingAuthTitle: "等待飞书授权完成",
         waitingAuthDescription:
-          "请在刚打开的浏览器页面完成授权。DeerFlow 会自动更新这里的状态；下方按钮只是兜底操作。",
+          "请在刚打开的浏览器页面完成授权。SinopharmClaw 会自动更新这里的状态；下方按钮只是兜底操作。",
         openAuthLink: "打开链接",
         copyAuthLink: "复制链接",
         completeAuth: "我已完成授权",
@@ -2261,7 +2479,7 @@ export const zhCN: Translations = {
           "本次连接流程已向飞书验证当前用户授权。需要刷新授权或追加权限时，可重新连接。",
         authNextTitle: "下一步完成浏览器授权",
         authNextDescription:
-          "点击“连接飞书”后，DeerFlow 会先检查当前状态；未连接或授权过期时会拉起浏览器授权。",
+          "点击“连接飞书”后，SinopharmClaw 会先检查当前状态；未连接或授权过期时会拉起浏览器授权。",
       },
     },
     skills: {
@@ -2295,6 +2513,14 @@ export const zhCN: Translations = {
         skill_export_platform_declarations:
           "请在目标环境重新配置已声明的工具和凭据。",
       },
+      deleteSkill: "删除",
+      deleteTitle: "删除自定义技能",
+      deleteHint:
+        "删除后，使用此技能的智能体将无法再加载它。建议先在详情中导出备份。",
+      deleteConfirm: "确认删除",
+      deleteSuccess: "已删除技能",
+      deleteFailed: "删除失败，请检查管理权限或稍后重试。",
+      deleteMissing: "技能已不存在，列表已刷新。",
       exportSkill: "导出",
       exportTitle: "导出技能",
       exportDescription: "将当前已保存的技能下载为 .skill 文件。",
@@ -2331,7 +2557,7 @@ export const zhCN: Translations = {
       createSkill: "新建技能",
       emptyTitle: "还没有技能",
       emptyDescription:
-        "将你的 Agent Skill 文件夹放在 DeerFlow 根目录下的 `/skills/custom` 文件夹中。",
+        "将你的 Agent Skill 文件夹放在 SinopharmClaw 根目录下的 `/skills/custom` 文件夹中。",
       emptyButton: "创建你的第一个技能",
       adminRequired: "需要管理员权限才能管理 Agent Skill。",
       installAdminRequired: "需要管理员权限才能安装 Agent Skill。",
@@ -2344,12 +2570,12 @@ export const zhCN: Translations = {
     notification: {
       title: "通知",
       description:
-        "DeerFlow 只会在窗口不活跃时发送完成通知，特别适合长时间任务：你可以先去做别的事，完成后会收到提醒。",
+        "SinopharmClaw 只会在窗口不活跃时发送完成通知，特别适合长时间任务：你可以先去做别的事，完成后会收到提醒。",
       requestPermission: "请求通知权限",
       deniedHint:
         "通知权限已被拒绝。可在浏览器的网站设置中重新开启，以接收完成提醒。",
       testButton: "发送测试通知",
-      testTitle: "DeerFlow",
+      testTitle: "SinopharmClaw",
       testBody: "这是一条测试通知。",
       notSupported: "当前浏览器不支持通知功能。",
       disableNotification: "关闭通知",
@@ -2382,27 +2608,6 @@ export const zhCN: Translations = {
         retry: "重试",
       },
     },
-    account: {
-      profileTitle: "个人信息",
-      email: "邮箱",
-      role: "角色",
-      ssoProvider: "SSO",
-      changePasswordTitle: "修改密码",
-      changePasswordDescription: "更新你的账号密码。",
-      ssoPasswordDescription: "密码由你的 SSO 提供商管理。",
-      ssoPasswordMessage:
-        "此账号通过 {provider} 登录，DeerFlow 无法在此管理或修改密码。请前往你的 SSO 提供商账号设置中进行操作。",
-      currentPassword: "当前密码",
-      newPassword: "新密码",
-      confirmNewPassword: "确认新密码",
-      passwordMismatch: "两次输入的新密码不一致",
-      passwordTooShort: "密码长度至少为 8 个字符",
-      passwordChangedSuccess: "密码修改成功",
-      networkError: "网络错误，请重试。",
-      updating: "更新中...",
-      updatePassword: "修改密码",
-      signOut: "退出登录",
-    },
     acknowledge: {
       emptyTitle: "致谢",
       emptyDescription: "相关的致谢信息会展示在这里。",
@@ -2417,14 +2622,14 @@ export const zhCN: Translations = {
     passwordPlaceholder: "•••••••",
     rememberMe: "保持登录",
     rememberMeDescription:
-      "下次打开 DeerFlow 时尽量保持当前会话，仅保存邮箱，不保存密码。",
+      "下次打开 SinopharmClaw 时尽量保持当前会话，仅保存邮箱，不保存密码。",
     pleaseWait: "请稍候...",
     signIn: "登录",
     createAccount: "创建账号",
     createAdminAccount: "创建管理员账号",
     adminSetupRequiredTitle: "需要先完成管理员初始化",
     adminSetupRequiredDescription:
-      "DeerFlow 需要先创建管理员账号，然后才能创建新的普通账号。",
+      "SinopharmClaw 需要先创建管理员账号，然后才能创建新的普通账号。",
     orContinueWith: "或使用以下方式登录",
     ssoHint: "如果你的账号使用单点登录（SSO），请改用下方的选项登录。",
     continueWith: (provider: string) => `使用 ${provider} 登录`,

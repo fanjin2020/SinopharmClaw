@@ -316,7 +316,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
         )
         return stamp_exception_meta(message, f"{exc.__class__.__name__}: {detail}")
 
-    # --锁取 -- --"入"出"入"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"出"
+    # 获取当前文件的读写锁。
 
     def _lock_for(self, request: ToolCallRequest, path: str) -> _GateLock:
         return _get_gate_lock(self._lock_scope(request), _normalize_mark_path(path))
@@ -422,7 +422,7 @@ class ReadBeforeWriteMiddleware(AgentMiddleware):
                 return mark_hash if isinstance(mark_hash, str) else None
         return None
 
-    # --型号为请求数据平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-平面-
+    # 处理模型请求。
 
     @override
     def wrap_model_call(

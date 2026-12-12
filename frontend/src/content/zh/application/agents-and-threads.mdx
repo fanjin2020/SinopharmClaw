@@ -1,129 +1,84 @@
 ---
-title: Agent 与线程
-description: 了解 DeerFlow 中 Agent 与线程的关系，以及如何管理自定义 Agent 和对话线程。
+title: 智能体、技能与运行机制
+description: 通过对话创建和分配智能体，编写并启用技能，理解运行路径、历史消息、步数和时间限制。
 ---
 
-import { Callout, Steps } from "nextra/components";
+# 智能体、技能与运行机制
 
-# Agent 与线程
+## 通过对话创建和分配智能体
 
-<Callout type="info" emoji="🤖">
-  Agent
-  是配置单元——它们定义了一组能力。线程是对话实例，带有持久化状态和历史记录。
-</Callout>
+启用 `agents_api.enabled` 后，从「智能体 → 新建智能体」进入创建对话。先说清服务对象、能处理的问题、数据来源和结果格式，再要求生成草稿。
 
-## 自定义 Agent
+### 示例需求
 
-DeerFlow 允许你创建多个具有不同专业领域的自定义 Agent。每个 Agent 使用 DeerFlow Harness 相同的 Lead Agent 运行时，但具有不同的：
+“请为集团人力负责人和子公司专员创建问答助手。按当前账号范围查数。人员快照用有效主职，入离职按期间统计。遇到同名公司先确认编码。回答先写日期、范围和人数，再给出分布表。取数失败时写明原因。”
 
-- 模型（例如为一个 Agent 使用 GPT-4o，为另一个使用 Claude）
-- 系统提示和指令
-- 技能（例如专注于数据分析的 Agent 只加载数据分析技能）
-- 工具访问（通过工具组）
+1. 点击「生成草稿」，查看名称、简介和工作指令。继续在对话中补充例外情况，用「预览并创建」核对内容，最后「确认创建」。
+2. 在智能体设置中选择模型、工具权限和可用技能。需要人力查询时勾选已登记的数据源，保存并重新打开核对。
+3. 管理员在自己创建的智能体卡片或创建成功页选择「分配权限」。搜索账号、勾选、保存。接收者使用自己的会话和数据权限，取消勾选并保存可收回使用权。
 
-### 创建自定义 Agent
+### 标识、存储与迁移
 
-以下两种方式都要求在 `config.yaml` 中设置 `agents_api.enabled: true`。管理 API 默认关闭，并且只应在可信边界内开放。
+接口创建示例使用 `"name": "data-analyst"`。标识须符合 `^[A-Za-z0-9-]+$`，保存为小写。可另设中文显示名称。创建前可通过 `GET /api/agents/check?name=data-analyst` 检查可用性。
 
-<Steps>
+| 模式 | 保存位置与用途 |
+| --- | --- |
+| `agent_storage.backend: file` | 按账号保存在数据根目录的 `users/{user_id}/agents/{name}/config.yaml`。文件改动会在下一次 Agent 调用时自动加载，无需重启。 |
+| `agent_storage.backend: db` | 保存到应用库，支持账号分配。应用库可选 `database.backend: sqlite` 或 `database.backend: postgres`。 |
 
-#### 通过界面
+旧版共享目录升级前核查 `backend/scripts/migrate_user_isolation.py` 的适用范围。从文件迁入数据库使用 `backend/scripts/migrate_agents_to_db.py`。先备份并在副本核对所有者、名称和数量，切换存储选项本身不能完成搬迁。
 
-1. 打开 DeerFlow 应用。
-2. 点击侧边栏中的 **Agents**（Agent 管理）。
-3. 点击 **New Agent**（新建 Agent）。
-4. 填写名称、描述和配置。
-5. 保存——Agent 立即可用，无需重启。
+## 编写、启用与验证技能
 
-#### 通过 API
+技能用 `SKILL.md` 描述适用条件、业务规则和交付格式。人力场景中，技能可以约定如何计算和呈现指标，查询权限仍由网关决定。技能正文会参与模型输入，切勿写入密码、访问令牌或员工明细。
 
-```bash
-curl -X POST http://localhost:8001/api/agents \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "data-analyst",
-    "description": "专业的数据分析和可视化",
-    "skills": ["data-analysis", "chart-visualization"]
-  }'
+### 删除自定义技能
+
+管理员在「能力中心 → 技能」上方同一行设置 Skill 上下文、重新加载或安装。需要移除技能时进入「自定义」，打开详情并按需先导出备份。点击卡片或详情里的「删除」，核对名称后确认。取消不会删除。删除后，引用该技能的智能体无法再加载它，历史回答保留。内置、共享和只读技能不提供此入口。
+
+### 给数据库智能体配置调度
+
+绑定数据源后，在「智能体设置 → 智能调度与报告」选择普通问答与改写、数据库查询、使用已选技能、引用历史报告及导出格式。默认开启智能调度，仅当问题需要企业实数时提供已授权的人力查询工具。关闭智能调度后，普通问题也进入已启用的数据库模式。导出已有回答始终不会触发查询。
+
+例如“离职率怎么算”走普通问答，“统计本季度离职人数”按授权查库，“把刚才的报告导出 PDF”使用原回答。关闭历史引用后，仍可在原回答下方点击已开放的导出按钮。
+
+### 一份可复用的业务技能
+
+```markdown
+---
+name: workforce-summary
+description: 按授权公司汇总有效主职人数，生成月末人员结构简报。
+---
+
+先确认统计日、公司和是否包含下级。多数据源时确认选用哪一个。
+先查字段，再按公司统计人数，取完所有页，保留零人数公司。
+按学历和性别交叉分组，空值单列。字段不可用时说明缺口。
+总人数从本轮汇总读取。先写口径，再写结果、异常和待核对项。
+查数失败时停止填数，不沿用历史数字。
 ```
 
-</Steps>
+| 环节 | 怎样确认 |
+| --- | --- |
+| 准备 | 在「能力中心 → 技能」使用可用的「新建技能」入口，或由有权限的管理员选择「安装 .skill」。核对名称、描述与正文。 |
+| 安装审核 | 系统检查文件包并提交审核。若审核模型返回无法解析的结果，检查审核模型、服务响应和审核记录，修正后重试。 |
+| 启用与选择 | 创建者先在技能列表启用，再在智能体设置中勾选。人力智能体只加载创建者明确选中、已启用且获准使用的技能。选择为空时不加载。 |
+| 验证 | 用同一统计日试问一次，检查是否确实查了公司、总人数和交叉分布，并核对回答结构。查看技能版本，改动后新开一轮复测。 |
 
-### Agent 名称
+### 正文大小有两处限制
 
-创建 Agent 时，需要提供在每位用户范围内唯一的 ASCII `name`。该名称用于 API、路由和文件路径，必须匹配 `^[A-Za-z0-9-]+$`，后端会以小写形式存储它。
+运行时「Skill 上下文」控制一轮可加载的总字节数，最多 2,048 KiB。受管技能写入校验另设 `MAX_MAIN_BYTES`，当前为 128 KiB。上传包、写入正文、运行时加载是不同环节。某一项通过仍需核对其他限制。
 
-创建 Agent 前，可以调用 `/api/agents/check?name={name}` 验证名称并检查它是否可用。
+## 运行路径与上下文设置
 
-### Agent 存储
+![图 4　创建草稿、人力查询和普通对话的执行路径](/handbook/execution.png)
 
-使用默认的 `agent_storage.backend: file` 时，自定义 Agent 配置按用户存储在 `{base_dir}/users/{user_id}/agents/{name}/config.yaml` 中，其中 `{base_dir}` 是 `DEER_FLOW_HOME`（默认值为 `backend/.deer-flow`）。旧的 `{base_dir}/agents/{name}/` 布局仅作为尚未执行 `backend/scripts/migrate_user_isolation.py` 的安装的只读回退路径。使用 `agent_storage.backend: db` 时，定义会改为存储在共享 SQL 数据库中；它要求 `database.backend: sqlite` 或 `database.backend: postgres`。使用 `backend/scripts/migrate_agents_to_db.py` 迁移已有的文件后端定义。
+创建草稿时只整理需求。绑定数据库的智能体只装配获准的 `query_hr_database` 工具，并把允许使用的技能正文当作业务资料。普通对话才可能使用配置好的文件、沙箱和子智能体等能力。
 
-使用文件后端时，你可以直接编辑这些文件；更改会在下一次 Agent 调用时自动加载，无需重启。
+| 设置位置 | 可调范围与效果 |
+| --- | --- |
+| 设置 → 运行限制 | 单轮最长运行时间 1 至 14,400 秒，即最多 4 小时。最大步数从 1 开始，服务端 `max_recursion_limit` 决定上限。网页默认步数取 1,000 和服务端上限的较小值。 |
+| 能力中心 → 技能 → Skill 上下文 | 1 至 2,048 KiB，多项技能共用额度。人力路径遇到超出剩余额度的正文时跳过该项并给出提示。 |
+| 聊天页 → 聊天上下文 | 可设置 0 至 50 轮。0 表示不自动带入先前轮次，已保存的会话仍在。 |
+| 智能体设置 → 对话上下文 | 「明确追问时参考上一问」关闭后，人力问答按本轮处理。用户主动引用的内容仍可使用。 |
 
-## 线程生命周期
-
-线程是对话及其所有相关状态的完整封装：消息历史、产出物、待办列表和检查点数据。
-
-### 创建
-
-线程在你发送第一条消息时创建。线程 ID 是自动生成的 UUID（由前端生成），用于标识所有后续请求中的对话。
-
-### 执行
-
-每次你发送消息，LangGraph 从最新检查点恢复线程状态，运行 Lead Agent，并更新状态。流式事件在 Agent 工作时发送到浏览器。
-
-### 线程持久化配置
-
-DeerFlow 在每次 Agent 轮次后自动保存线程状态。使用持久化后端时，这允许：
-
-- 在服务器重启后恢复线程。
-- 在长时间间隔后继续对话。
-- 在出现问题时重放或从特定时间点恢复。
-
-`database` 配置控制线程状态和应用数据的默认持久化后端：
-
-```yaml
-# SQLite（本地开发和单用户部署）
-database:
-  backend: sqlite
-  sqlite_dir: .deer-flow/data
-
-# Postgres（生产环境和多用户部署）
-# database:
-#   后端: 后端
-#   postgres_url: $DATABASE_URL
-#
-# run_events:
-#   后端: db 调制解调器
-```
-
-旧的 `checkpointer` 配置仍然兼容，用于 LangGraph 状态持久化；如果配置了它，会优先于 `database` 的检查点设置。新的部署应优先使用 `database`。
-
-线程状态在该后端中以何种形式存储——整份快照，还是 LangGraph 的 `DeltaChannel` 增量——由另一个开关 `database.checkpoint_channel_mode` 控制，见[检查点与增量通道](/docs/harness/checkpoints)。
-
-### 线程数据目录
-
-每个线程在 `.deer-flow/threads/{thread_id}/` 下有一个专用目录：
-
-```
-.deer-flow/threads/{thread_id}/
-  user-data/
-    uploads/     ← 用户上传的文件
-    outputs/     ← Agent 生成的产出物
-    workspace/   ← 会话工作文件
-```
-
-删除线程会移除其检查点数据，但用户数据目录会单独管理（取决于删除配置）。
-
-### 恢复线程
-
-线程以其持久化状态自动恢复。从侧边栏选择任何过往线程即可从停止处继续——Agent 会记住所有消息和产出物。
-
-<Cards num={2}>
-  <Cards.Card title="工作区使用" href="/docs/application/workspace-usage" />
-  <Cards.Card
-    title="运维与排障"
-    href="/docs/application/operations-and-troubleshooting"
-  />
-</Cards>
+账号偏好保存后下一轮生效，清空并保存可恢复默认。人力追问开启时，显式设置的历史轮数决定带入多少条先前提问。未设置时才按“其中”“上一问”等承接词识别追问。主动引用优先，旧的工具结果不能作为本轮数据。

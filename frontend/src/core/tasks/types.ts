@@ -9,7 +9,7 @@ export interface Subtask {
   status: "in_progress" | "completed" | "failed";
   subagent_type: string;
   description: string;
-  /** 有效 DeerFlow 模式选择此子智能体运行。 */
+  /** 有效 SinopharmClaw 模式选择此子智能体运行。 */
   modelName?: string;
   /** 最新累计快照报道，同时运行子智能体。 */
   usage?: TokenUsage;

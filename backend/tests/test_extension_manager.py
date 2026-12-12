@@ -148,9 +148,11 @@ def test_commit_local_extension_ignores_inherited_git_hooks(tmp_path: Path, monk
     commit_hook = inherited_hooks / "commit-msg"
     commit_hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     commit_hook.chmod(0o755)
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
-    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.hooksPath")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", str(inherited_hooks))
+    # 追加测试配置，避免 Windows 在还原原有空值时删除变量，影响后续 Git 子进程。
+    index = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+    monkeypatch.setenv("GIT_CONFIG_COUNT", str(index + 1))
+    monkeypatch.setenv(f"GIT_CONFIG_KEY_{index}", "core.hooksPath")
+    monkeypatch.setenv(f"GIT_CONFIG_VALUE_{index}", str(inherited_hooks))
 
     revision = _commit_local_extension(source)
 

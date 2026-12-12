@@ -5,7 +5,7 @@ export interface ModelReasoningEffortCapabilities {
   values: string[];
   /** 努力网关适用于打电话者不选择一个。 */
   default: string | null;
-  /** DeerFlow 通用值(最小/低/中/高)-> 提供方。 */
+  /** SinopharmClaw 通用值(最小/低/中/高)-> 提供方。 */
   aliases: Record<string, string>;
 }
 

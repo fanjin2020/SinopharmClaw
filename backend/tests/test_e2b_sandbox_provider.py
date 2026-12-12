@@ -4489,7 +4489,7 @@ def test_sync_outputs_to_host_skips_oversize_files(monkeypatch, tmp_path):
 
 def _search_stdout(raw: str, *, status: int = 0) -> str:
     """Stdout of ``remote_search_command``: the results, then the search's status marker."""
-    return f"{raw}\n__DF_SEARCH_STATUS__:{status}\n"
+    return f"{raw}\n__SC_SEARCH_STATUS__:{status}\n"
 
 
 def test_grep_scoped_glob_excludes_unrelated_directory_matches():
@@ -6195,7 +6195,7 @@ def test_list_dir_preserves_trailing_space_in_filename():
     # " notes.txt "(training space)是一个合法
     # 的Linux文件名。查找其逐字打印，每行一个条目，因此每行条()会
     # 腐蚀名称和每个后续文件 API 在所列出的路径上呼叫错过了真实文件。
-    listing = SimpleNamespace(stdout="/home/user/notes.txt \n/home/user/sub\n\n__DF_FIND_STATUS__:0\n", stderr="", exit_code=0)
+    listing = SimpleNamespace(stdout="/home/user/notes.txt \n/home/user/sub\n\n__SC_FIND_STATUS__:0\n", stderr="", exit_code=0)
     client = FakeClient(commands=FakeCommandsAPI([listing]))
     sb = _make_sandbox(client)
 
@@ -6222,7 +6222,7 @@ def test_list_dir_raises_when_client_closed():
 def test_list_dir_classifies_empty_failure(marker, error):
     # 上市脚本出口1,两者均出。 SDK 起 CommandExitException,
     # 其 stdout 仍然带有由解析器分类的状态标记。
-    client = FakeClient(commands=FakeCommandsAPI([_raise_exit(f"\n__DF_FIND_STATUS__:{marker}\n", "", 1)]))
+    client = FakeClient(commands=FakeCommandsAPI([_raise_exit(f"\n__SC_FIND_STATUS__:{marker}\n", "", 1)]))
     sb = _make_sandbox(client)
 
     with pytest.raises(error) as exc:
@@ -6234,7 +6234,7 @@ def test_list_dir_returns_entries_when_head_truncation_exits_141():
     """``head`` closing the pipe on a large listing kills ``find`` with SIGPIPE
     (141), a successful truncation. The SDK raises for the nonzero exit; the
     listing must still be returned, not surface as ``OSError``."""
-    stdout = "/home/user\n/home/user/a\n/home/user/b\n\n__DF_FIND_STATUS__:141\n"
+    stdout = "/home/user\n/home/user/a\n/home/user/b\n\n__SC_FIND_STATUS__:141\n"
     client = FakeClient(commands=FakeCommandsAPI([_raise_exit(stdout, "", 141)]))
     sb = _make_sandbox(client)
 
@@ -6252,7 +6252,7 @@ def test_list_dir_raises_oserror_when_find_exit_is_not_missing_path():
 def test_list_dir_uses_find_H_to_dereference_start_point():
     # 查找默认为-P,因此一个同义链接起站点 E2B /mnt/acp-workspace
     # )会产生空 stdout 并加高 FileNotFoundError 而无-H.
-    listing = SimpleNamespace(stdout="/mnt/acp-workspace\n\n__DF_FIND_STATUS__:0\n", stderr="", exit_code=0)
+    listing = SimpleNamespace(stdout="/mnt/acp-workspace\n\n__SC_FIND_STATUS__:0\n", stderr="", exit_code=0)
     commands = FakeCommandsAPI([listing])
     sb = _make_sandbox(FakeClient(commands=commands))
 

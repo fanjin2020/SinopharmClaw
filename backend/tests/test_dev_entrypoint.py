@@ -230,22 +230,12 @@ def test_underscores_and_hyphens_in_name_are_allowed():
     assert proc.stdout.strip() == "--extra post_gres --extra post-gres"
 
 
-# 依赖-同步失败分支 {}
-#
-# 自愈重试再用 `--locked`,所以一个真正对环境有
-# 分歧的锁就两次失败了。 `set -e` 已经停止了脚本
-# 在那里——这些测试针，向乌维克纳的交接是永远无法到达的，
-# 并且告诉操作员该做什么，而不是读出一个赤裸裸的倒数回溯。
-#
-# `/app/backend` 只存在于容器内，所以同
-# 步块被从真实的脚本中切出并跑向一个分块 `uv`.
-# 块是从文件读取而不是复制到这里:编辑脚本改变运行的。
-
-_SYNC_BLOCK_START = "# ── Sync dependencies (with self-heal) ──"
-_SYNC_BLOCK_END = "# ── Hand off to uvicorn ──"
+# 按真实执行语句截取依赖同步逻辑，注释翻译或排版变化不应影响回归测试。
+_SYNC_BLOCK_START = "\ncd /app/backend\n"
+_SYNC_BLOCK_END = "\nPYTHONPATH=. exec uv run --no-sync uvicorn "
 
 _STUB_UV_ALWAYS_FAILS_SYNC = """#!/bin/sh
-# `uv venv` succeeds so the retry is actually reached; every sync fails.
+# 创建环境成功，每次同步都失败，以验证第二次失败会中断启动。
 case "$1" in
   sync) exit 1 ;;
   *) exit 0 ;;
@@ -271,7 +261,7 @@ esac
 def _sync_block() -> str:
     content = ENTRYPOINT.read_text(encoding="utf-8")
     start = content.index(_SYNC_BLOCK_START)
-    end = content.index(_SYNC_BLOCK_END)
+    end = content.index(_SYNC_BLOCK_END, start)
     return content[start:end]
 
 
@@ -280,15 +270,14 @@ def _run_sync_block(tmp_path: Path, stub_uv: str) -> subprocess.CompletedProcess
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     uv_stub = bin_dir / "uv"
-    # 新行="\n":保持站台 POSIX -sh 在Windows上清除(没有出轨\r).
+    # Windows 下也使用 LF 换行，保证脚本能被 POSIX shell 解析。
     uv_stub.write_text(stub_uv, encoding="utf-8", newline="\n")
     uv_stub.chmod(0o755)
 
     state_dir = tmp_path / "state"
     state_dir.mkdir()
 
-    # `cd` 被阴影地显示，因为 /app/backend
-    # 在容器外不存在。街区内的其他一切都是逐字运行。
+    # 容器外没有 /app/backend，只替代 cd，使用临时目录中的 uv 测试脚本。
     script = f'set -e\ncd() {{ :; }}\nEXTRAS_FLAGS=""\n{_sync_block()}\necho "REACHED_HANDOFF"\n'
 
     env = os.environ.copy()

@@ -151,6 +151,49 @@ async def test_preferences_read_discards_only_malformed_fields(api, preference_r
     assert (await client.get("/api/v1/auth/preferences")).json() == {"notification_enabled": False, "model_name": None, "mode": None, "reasoning_effort": None, "locale": None}
 
 
+@pytest.mark.anyio
+async def test_browser_run_preferences_round_trip_and_owner_isolation(api, monkeypatch):
+    from app.gateway import services
+
+    monkeypatch.setattr(services, "_resolve_max_recursion_limit", lambda: 2000)
+    client, identity = api
+    path = "/api/v1/auth/preferences/runtime"
+    assert (await client.get(path)).json()["limits"]["max_steps"] == 2000
+    assert (await client.patch(path, json={"run_max_steps": 1350, "run_timeout_seconds": 120})).status_code == 204
+    assert (await client.patch(path, json={"skill_context_kib": 32, "chat_history_turns": 0})).status_code == 204
+    assert (await client.get(path)).json()["settings"] == {
+        "run_max_steps": 1350,
+        "run_timeout_seconds": 120,
+        "skill_context_kib": 32,
+        "chat_history_turns": 0,
+    }
+    assert (await client.patch(path, json={"run_max_steps": 2001})).status_code == 422
+    assert (await client.patch(path, json={"chat_history_turns": True})).status_code == 422
+    assert (await client.patch(path, json={"chat_history_turns": None})).status_code == 204
+    assert (await client.get(path)).json()["settings"]["chat_history_turns"] is None
+    identity.id = "bob"
+    assert (await client.get(path)).status_code == 409
+    client.headers["X-Expected-User-Id"] = "bob"
+    assert all(value is None for value in (await client.get(path)).json()["settings"].values())
+    identity.source = "pat"
+    assert (await client.patch(path, json={"run_timeout_seconds": 15})).status_code == 403
+
+
+@pytest.mark.anyio
+async def test_browser_run_preferences_accept_four_hours_and_two_mib(api):
+    client, _ = api
+    path = "/api/v1/auth/preferences/runtime"
+    limits = (await client.get(path)).json()["limits"]
+    assert limits["max_timeout_seconds"] == 14_400
+    assert limits["max_skill_context_kib"] == 2048
+    settings = {"run_timeout_seconds": 14_400, "skill_context_kib": 2048}
+    assert (await client.patch(path, json=settings)).status_code == 204
+    saved = (await client.get(path)).json()["settings"]
+    assert {name: saved[name] for name in settings} == settings
+    for name, maximum in settings.items():
+        assert (await client.patch(path, json={name: maximum + 1})).status_code == 422
+
+
 def test_preferences_migration_preserves_existing_users_and_downgrades(tmp_path):
     import importlib
 

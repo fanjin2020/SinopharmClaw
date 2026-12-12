@@ -26,7 +26,7 @@ import threading
 import time
 import weakref
 from collections.abc import Callable, Coroutine, Mapping
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from contextvars import Context
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -43,8 +43,9 @@ from deerflow.agents.goal_state import GoalEvaluation, GoalState
 from deerflow.agents.interaction_policy import RunInteractionPolicy, resolve_run_interaction_policy
 from deerflow.agents.middlewares.input_sanitization_middleware import neutralize_untrusted_tags
 from deerflow.config.app_config import AppConfig
+from deerflow.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
 from deerflow.config.database_config import CheckpointChannelMode
-from deerflow.constants import CONVERSATION_READER_CONTEXT_KEY, TOOL_RESULTS_DIRNAME
+from deerflow.constants import CONVERSATION_READER_CONTEXT_KEY, HR_DATABASE_READER_KEY, TOOL_RESULTS_DIRNAME
 from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_RUNTIME_KEY, execution_scope
 from deerflow.mcp_scope import (
     THREAD_INCARNATION_CONTEXT_KEY,
@@ -238,6 +239,8 @@ def _release_run_scoped_references(
         "__run_journal",
         CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY,
         CONVERSATION_READER_CONTEXT_KEY,
+        HR_DATABASE_READER_KEY,
+        BROWSER_RUN_PREFERENCES_KEY,
         SCHEDULER_CAPABILITY_CONTEXT_KEY,
         AGENT_RUNS_CONTEXT_KEY,
     }
@@ -264,6 +267,8 @@ def _release_run_scoped_references(
         if isinstance(configurable, dict):
             configurable.pop("__pregel_runtime", None)
             configurable.pop(CONVERSATION_READER_CONTEXT_KEY, None)
+            configurable.pop(HR_DATABASE_READER_KEY, None)
+            configurable.pop(BROWSER_RUN_PREFERENCES_KEY, None)
             configurable.pop(SCHEDULER_CAPABILITY_CONTEXT_KEY, None)
             configurable.pop(AGENT_RUNS_CONTEXT_KEY, None)
         context = runnable_config.get("context")
@@ -354,17 +359,43 @@ _RECURSION_CAPPED_STOP_REASON = "recursion_capped"
 _RECURSION_CAPPED_LISTED_OUTPUTS = 5
 
 
-def _recursion_capped_message(recursion_limit: object, delivery_content: dict[str, Any] | None) -> str:
+class RunTimeLimitReached(TimeoutError):
+    def __init__(self, seconds: int):
+        self.seconds = seconds
+        super().__init__(f"The run reached its {seconds}-second time limit.")
+
+
+@asynccontextmanager
+async def _run_time_budget(seconds: int | None):
+    deadline = asyncio.timeout(seconds)
+    try:
+        async with deadline:
+            yield
+    except TimeoutError as exc:
+        if seconds is not None and deadline.expired():
+            raise RunTimeLimitReached(seconds) from exc
+        raise
+
+
+def _recursion_capped_message(recursion_limit: object, delivery_content: dict[str, Any] | None, *, locale: str | None = None) -> str:
     """Say a run hit its step budget, listing outputs it created but never presented.
 
     LangGraph's own text points at a config key and a troubleshooting URL; users
     see it as an unexplained failure and assume the files they waited for are lost.
     """
-    limit = f" (recursion_limit={recursion_limit})" if isinstance(recursion_limit, int) and not isinstance(recursion_limit, bool) else ""
-    message = f"The run stopped at its step limit{limit} before finishing."
+    has_limit = isinstance(recursion_limit, int) and not isinstance(recursion_limit, bool)
     content = delivery_content or {}
     presented = set(content.get("matched_paths") or [])
     unpresented = [path for path in content.get("produced_paths") or [] if path not in presented]
+    if locale == "zh-CN":
+        limit = f"（{recursion_limit} 步）" if has_limit else ""
+        message = f"已达到最大执行步数{limit}，本轮提前结束。"
+        if unpresented:
+            listed = "、".join(unpresented[:_RECURSION_CAPPED_LISTED_OUTPUTS])
+            message += f"已生成但尚未展示的文件：{listed}。"
+        return f"{message}可在「设置 → 运行限制」调整后继续。"
+    limit = f" (recursion_limit={recursion_limit})" if has_limit else ""
+    message = f"The run stopped at its step limit{limit} before finishing."
     if unpresented:
         listed = ", ".join(unpresented[:_RECURSION_CAPPED_LISTED_OUTPUTS])
         more = len(unpresented) - _RECURSION_CAPPED_LISTED_OUTPUTS
@@ -613,6 +644,8 @@ _SERVER_OWNED_RUNTIME_CONTEXT_KEYS: Final[frozenset[str]] = (
             CURRENT_RUN_PRE_EXISTING_MESSAGE_IDS_KEY,
             DEERFLOW_TRACE_METADATA_KEY,
             CONVERSATION_READER_CONTEXT_KEY,
+            HR_DATABASE_READER_KEY,
+            BROWSER_RUN_PREFERENCES_KEY,
             SCHEDULER_CAPABILITY_CONTEXT_KEY,
             AGENT_RUNS_CONTEXT_KEY,
             THREAD_INCARNATION_CONTEXT_KEY,
@@ -645,6 +678,8 @@ def _build_runtime_context(
     *,
     thread_incarnation: str | None | object = _THREAD_INCARNATION_UNSET,
     scheduler_capability: SchedulerRunCapability | None = None,
+    hr_database_reader: Any | None = None,
+    browser_preferences: BrowserRunPreferences | None = None,
 ) -> dict[str, Any]:
     """Build the dict that becomes ``ToolRuntime.context`` for the run.
 
@@ -672,6 +707,10 @@ def _build_runtime_context(
         runtime_ctx[AGENT_RUNS_CONTEXT_KEY] = agent_runs
     if conversation_reader is not None:
         runtime_ctx[CONVERSATION_READER_CONTEXT_KEY] = conversation_reader
+    if hr_database_reader is not None:
+        runtime_ctx[HR_DATABASE_READER_KEY] = hr_database_reader
+    if browser_preferences is not None:
+        runtime_ctx[BROWSER_RUN_PREFERENCES_KEY] = browser_preferences
     if scheduler_capability is not None:
         runtime_ctx[SCHEDULER_CAPABILITY_CONTEXT_KEY] = scheduler_capability
     if task_store is not None:
@@ -740,6 +779,8 @@ class RunContext:
     scheduler_capability: SchedulerRunCapability | None = field(default=None)
     # 服务器选择的发生身份。 元数据单是从未激活过目标。
     scheduled_task_runtime: Mapping[str, Any] | None = field(default=None)
+    hr_database_reader: Any | None = field(default=None)
+    browser_preferences: BrowserRunPreferences | None = field(default=None)
 
 
 def _install_runtime_context(config: dict, runtime_context: dict[str, Any]) -> None:
@@ -748,6 +789,8 @@ def _install_runtime_context(config: dict, runtime_context: dict[str, Any]) -> N
     configurable = config.get("configurable")
     if isinstance(configurable, dict):
         configurable.pop(CONVERSATION_READER_CONTEXT_KEY, None)
+        configurable.pop(HR_DATABASE_READER_KEY, None)
+        configurable.pop(BROWSER_RUN_PREFERENCES_KEY, None)
         configurable.pop(SCHEDULER_CAPABILITY_CONTEXT_KEY, None)
         configurable.pop(AGENT_RUNS_CONTEXT_KEY, None)
     existing_context = config.get("context")
@@ -833,7 +876,7 @@ class _SubagentEventBuffer:
     """
 
     #:Flush)一旦这多起事件被缓冲，被捆绑记忆并
-    #重载后后缀:一出一出深子智能体而无需支付每步锁。
+    # 重载后后缀:一出一出深子智能体而无需支付每步锁。
     FLUSH_THRESHOLD = 25
 
     def __init__(self, event_store: Any | None, thread_id: str, run_id: str) -> None:
@@ -1322,6 +1365,8 @@ async def run_agent(
             ctx.agent_runs,
             thread_incarnation=thread_incarnation,
             scheduler_capability=ctx.scheduler_capability,
+            hr_database_reader=ctx.hr_database_reader,
+            browser_preferences=ctx.browser_preferences,
         )
         register_sandbox_prewarm_cleanup(runtime_ctx)
         # 将运行生成的每个检查点绑定到有效智
@@ -1680,35 +1725,37 @@ async def run_agent(
                 if stand_down_reason.startswith("thread_changed"):
                     final_goal_verdict.update(satisfied=False, blocker="missing_evidence", relied_on_assumption=False)
 
-        evidence_execution_started = True
-        await _stream_once(graph_input, initial_runnable_config)
-        while not record.abort_event.is_set() and not llm_error_fallback_message and (journal is None or not journal.had_llm_error_fallback):
-            continuation_input = await _prepare_goal_continuation_input(
-                bridge=bridge,
-                accessor=accessor,
-                checkpointer=checkpointer,
-                thread_id=thread_id,
-                run_id=run_id,
-                model_name=record.model_name,
-                app_config=ctx.app_config,
-                evaluator_model_factory=_get_goal_evaluator_model,
-                abort_event=record.abort_event,
-                user_id=resolve_runtime_user_id(runtime),
-                deerflow_trace_id=deerflow_trace_id,
-                task_store=task_store,
-                extensions=extensions,
-                run_stop_reason=runtime.context.get("stop_reason") if isinstance(runtime.context, dict) else None,
-                interaction_policy=resolve_run_interaction_policy(config),
-                expected_goal=scheduled_goal,
-                verdict_callback=capture_goal_verdict,
-                usage_callback=journal.record_external_llm_usage_records if journal is not None else None,
-            )
-            if isinstance(continuation_input, _GoalCompletionCandidate):
-                goal_completion = continuation_input
-                break
-            if continuation_input is None or record.abort_event.is_set():
-                break
-            await _stream_once(continuation_input, _continuation_runnable_config())
+        timeout_seconds = ctx.browser_preferences.run_timeout_seconds if ctx.browser_preferences is not None else None
+        async with _run_time_budget(timeout_seconds):
+            evidence_execution_started = True
+            await _stream_once(graph_input, initial_runnable_config)
+            while not record.abort_event.is_set() and not llm_error_fallback_message and (journal is None or not journal.had_llm_error_fallback):
+                continuation_input = await _prepare_goal_continuation_input(
+                    bridge=bridge,
+                    accessor=accessor,
+                    checkpointer=checkpointer,
+                    thread_id=thread_id,
+                    run_id=run_id,
+                    model_name=record.model_name,
+                    app_config=ctx.app_config,
+                    evaluator_model_factory=_get_goal_evaluator_model,
+                    abort_event=record.abort_event,
+                    user_id=resolve_runtime_user_id(runtime),
+                    deerflow_trace_id=deerflow_trace_id,
+                    task_store=task_store,
+                    extensions=extensions,
+                    run_stop_reason=runtime.context.get("stop_reason") if isinstance(runtime.context, dict) else None,
+                    interaction_policy=resolve_run_interaction_policy(config),
+                    expected_goal=scheduled_goal,
+                    verdict_callback=capture_goal_verdict,
+                    usage_callback=journal.record_external_llm_usage_records if journal is not None else None,
+                )
+                if isinstance(continuation_input, _GoalCompletionCandidate):
+                    goal_completion = continuation_input
+                    break
+                if continuation_input is None or record.abort_event.is_set():
+                    break
+                await _stream_once(continuation_input, _continuation_runnable_config())
 
         record.goal_verdict = final_goal_verdict
 
@@ -1793,7 +1840,7 @@ async def run_agent(
                 produced_output_paths,
                 pre_run_snapshot=pre_run_workspace_snapshot,
             )
-            error_msg = _recursion_capped_message(config.get("recursion_limit"), delivery_content)
+            error_msg = _recursion_capped_message(config.get("recursion_limit"), delivery_content, locale=runtime.context.get("locale"))
             if not record.abort_event.is_set():
                 await _prepare_goal_continuation_input(
                     bridge=bridge,
@@ -1815,6 +1862,13 @@ async def run_agent(
                 )
                 record.goal_verdict = final_goal_verdict
             stop_status_kwargs = {"stop_reason": _RECURSION_CAPPED_STOP_REASON, "goal_verdict": record.goal_verdict}
+        elif isinstance(exc, RunTimeLimitReached):
+            if runtime.context.get("locale") == "zh-CN":
+                error_msg = f"已达到单轮最长运行时间（{exc.seconds} 秒）。可在「设置 → 运行限制」调整后继续。"
+            else:
+                error_msg += " Adjust the limit in Settings → Run limits, then send a message to continue."
+            logger.info("Run %s stopped after %d seconds", run_id, exc.seconds)
+            stop_status_kwargs = {"stop_reason": "run_time_capped"}
         else:
             logger.exception("Run %s failed: %s", run_id, error_msg)
         await _ensure_stream_producer_lease()
@@ -3724,7 +3778,7 @@ def _compose_sse_event(sse_event: str, namespace: tuple[str, ...]) -> str:
 
 
 #: 哨兵一代寻找身份还没有错过任何搜索。 在每一代人下面:
-#真实一代，所以它从来没有读作“已经在这个一代人那里要求”的。
+# 真实一代，所以它从来没有读作“已经在这个一代人那里要求”的。
 _NEVER_LOOKED_UP = -1
 
 

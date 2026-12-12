@@ -39,6 +39,7 @@ import type { Agent } from "@/core/agents";
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
+import { AgentAssignmentDialog } from "./agent-assignment-dialog";
 import { AgentSettingsDialog } from "./agent-settings-dialog";
 
 interface AgentCardProps {
@@ -117,6 +118,7 @@ export function AgentCard({ agent }: AgentCardProps) {
   const deleteAgent = useDeleteAgent();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [assignmentOpen, setAssignmentOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   function handleChat() {
@@ -180,6 +182,18 @@ export function AgentCard({ agent }: AgentCardProps) {
                 )}
               </div>
             </div>
+            {agent.is_assigned && (
+              <Badge variant="secondary">{t.agents.assignment.assigned}</Badge>
+            )}
+            {agent.can_assign && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAssignmentOpen(true)}
+              >
+                {t.agents.assignment.action}
+              </Button>
+            )}
           </div>
           {agent.description && (
             <TruncatedTooltip text={agent.description}>
@@ -219,38 +233,47 @@ export function AgentCard({ agent }: AgentCardProps) {
             <MessageSquareIcon className="mr-1.5 h-3.5 w-3.5" />
             {t.agents.chat}
           </Button>
-          <div className="flex gap-1">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 shrink-0"
-              onClick={handleExport}
-              disabled={exporting}
-              title={t.agents.exportAgent}
-            >
-              <DownloadIcon className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 shrink-0"
-              onClick={() => setSettingsOpen(true)}
-              title={t.agents.settings}
-            >
-              <Settings2Icon className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="text-destructive hover:text-destructive h-8 w-8 shrink-0"
-              onClick={() => setDeleteOpen(true)}
-              title={t.agents.delete}
-            >
-              <Trash2Icon className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+          {!agent.is_assigned && (
+            <div className="flex gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 shrink-0"
+                onClick={handleExport}
+                disabled={exporting}
+                title={t.agents.exportAgent}
+              >
+                <DownloadIcon className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 shrink-0"
+                onClick={() => setSettingsOpen(true)}
+                title={t.agents.settings}
+              >
+                <Settings2Icon className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="text-destructive hover:text-destructive h-8 w-8 shrink-0"
+                onClick={() => setDeleteOpen(true)}
+                title={t.agents.delete}
+              >
+                <Trash2Icon className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
         </CardFooter>
       </Card>
+
+      {assignmentOpen && agent.can_assign && (
+        <AgentAssignmentDialog
+          agent={agent}
+          onClose={() => setAssignmentOpen(false)}
+        />
+      )}
 
       {/* 智能体设置——只在打开时挂载，所以其形态状态总是从最
           新的智能体道具(避免重开时的 stale 值)再播。 */}

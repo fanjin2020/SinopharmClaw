@@ -21,6 +21,7 @@ from deerflow.persistence.agents.model import AgentRow
 
 if TYPE_CHECKING:
     from deerflow.config.app_config import AppConfig
+    from deerflow.persistence.agents.grants import AgentGrantStore
 
 __all__ = [
     "AgentDeleteOutcome",
@@ -104,3 +105,11 @@ def _file_store() -> AgentStore:
 
         _file_store_singleton = FileAgentStore()
     return _file_store_singleton
+
+
+def get_agent_grant_store() -> AgentGrantStore | None:
+    """数据库模式使用智能体记录 ID 关联授权和账号。"""
+    from deerflow.persistence.agents.sql import SqlAgentStore
+
+    store = get_agent_store()
+    return store.grants if isinstance(store, SqlAgentStore) else None

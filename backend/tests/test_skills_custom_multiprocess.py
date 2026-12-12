@@ -80,7 +80,8 @@ def test_custom_skill_history_serializes_independent_processes(tmp_path, action,
     skill_file = custom_root / "demo-skill" / "SKILL.md"
     skill_file.parent.mkdir(parents=True)
     initial, restored, edited, concurrent = (_content(label) for label in ("Initial", "Restored", "Edited", "Concurrent"))
-    skill_file.write_text(initial, encoding="utf-8")
+    # 回滚历史保留原始换行符，样本也要逐字节对应预期内容。
+    skill_file.write_text(initial, encoding="utf-8", newline="")
     history_file = custom_root / ".history" / "demo-skill.jsonl"
     history_file.parent.mkdir()
     prior = [{"action": "human_edit", "prev_content": restored, "new_content": initial}] if action == "rollback" else []

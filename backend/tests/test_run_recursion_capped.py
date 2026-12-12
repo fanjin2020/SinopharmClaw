@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+import pytest_asyncio
 from langchain.agents import create_agent
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
@@ -19,6 +20,7 @@ from pydantic import ConfigDict
 
 from deerflow.agents.thread_state import ThreadState
 from deerflow.config.app_config import AppConfig
+from deerflow.config.browser_run_preferences import BrowserRunPreferences
 from deerflow.config.paths import Paths
 from deerflow.config.sandbox_config import SandboxConfig
 from deerflow.runtime.events.store.memory import MemoryRunEventStore
@@ -50,7 +52,7 @@ class _ToolLoopModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=message)])
 
 
-async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool) -> dict[str, Any]:
+async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool, with_timeout: bool = False) -> dict[str, Any]:
     evaluator_calls: list[Any] = []
     published: list[tuple[str, Any]] = []
 
@@ -74,8 +76,10 @@ async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool) -> dict[s
             outputs.mkdir(parents=True, exist_ok=True)
 
             @tool
-            def write_part(n: int) -> str:
+            async def write_part(n: int) -> str:
                 """Write one part of the report."""
+                if with_timeout:
+                    await asyncio.Event().wait()
                 (outputs / f"part-{n}.md").write_text(f"part {n}\n", encoding="utf-8")
                 return f"wrote part-{n}.md"
 
@@ -89,10 +93,15 @@ async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool) -> dict[s
                 bridge,
                 manager,
                 record,
-                ctx=worker.RunContext(checkpointer=saver, event_store=events, app_config=app_config),
+                ctx=worker.RunContext(
+                    checkpointer=saver,
+                    event_store=events,
+                    app_config=app_config,
+                    browser_preferences=BrowserRunPreferences(run_timeout_seconds=1) if with_timeout else None,
+                ),
                 agent_factory=lambda config: graph,
                 graph_input={"messages": [HumanMessage(content="Write the report in parts.")]},
-                config={"configurable": {"thread_id": record.thread_id}, "recursion_limit": 6},
+                config={"configurable": {"thread_id": record.thread_id}, "recursion_limit": 6, "context": {"locale": "zh-CN"} if with_timeout else {}},
                 stream_modes=["values"],
             )
             goal = await read_thread_goal(saver, record.thread_id)
@@ -109,8 +118,9 @@ async def _run_until_recursion_cap(tmp_path: Path, *, with_goal: bool) -> dict[s
     }
 
 
-@pytest.fixture(autouse=True)
-def _no_network(monkeypatch):
+@pytest_asyncio.fixture(autouse=True)
+async def _no_network(monkeypatch):
+    # 在事件循环就绪后屏蔽套接字连接，使 Windows 可以创建自己的唤醒管道。
     def deny(*args, **kwargs):
         raise AssertionError("this regression must not use the network")
 
@@ -133,6 +143,17 @@ async def test_recursion_cap_reports_a_plain_stop_with_unpresented_outputs(tmp_p
     assert len(result["deliveries"]) == 1
     assert result["deliveries"][0]["produced_paths"] == produced
     assert result["deliveries"][0]["satisfied"] is False
+
+
+@pytest.mark.asyncio
+async def test_configured_time_limit_stops_a_waiting_tool(tmp_path):
+    result = await asyncio.wait_for(_run_until_recursion_cap(tmp_path, with_goal=False, with_timeout=True), timeout=15)
+    record = result["record"]
+    assert result["model_calls"] >= 1
+    assert record.status == RunStatus.error
+    assert record.stop_reason == "run_time_capped"
+    assert "1 秒" in record.error
+    assert result["error_frames"] == [{"message": record.error, "name": "RunTimeLimitReached"}]
 
 
 @pytest.mark.asyncio

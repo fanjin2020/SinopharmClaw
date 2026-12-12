@@ -2,10 +2,29 @@
 
 from __future__ import annotations
 
+import logging
+
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from deerflow.trace_context import TRACE_ID_HEADER, request_trace_context
+
+_admin_log = logging.getLogger("app.gateway.admin_audit")
+
+
+def _record_admin_write(scope: Scope, status: int, trace_id: str) -> None:
+    """管理操作只记录身份、路由模板、目标和结果，避免将密码或整批人员信息写入日志。"""
+    method = scope.get("method")
+    if method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return
+    route = getattr(scope.get("route"), "path", "")
+    if not route.startswith("/api/v1/admin/") and route not in {"/api/agents/{name}/assignments", "/api/agents/{name}", "/api/managed-models"}:
+        return
+    actor = getattr(scope.get("state", {}).get("user"), "id", None)
+    params = scope.get("path_params", {})
+    target = params.get("user_id") or params.get("unit_id") or params.get("name")
+    # 参数来自请求路径，限制长度并转义控制字符。请求标识可关联同一次操作的错误日志。
+    _admin_log.info("管理操作 账号=%s 方法=%s 路由=%s 目标=%r 状态码=%d 请求=%s", actor, method, route, str(target or "")[:128], status, trace_id)
 
 
 class TraceMiddleware:
@@ -57,6 +76,7 @@ class TraceMiddleware:
                 if message["type"] == "http.response.start":
                     response_started = True
                     MutableHeaders(scope=message)[TRACE_ID_HEADER] = trace_id
+                    _record_admin_write(scope, message["status"], trace_id)
                 await send(message)
 
             try:
@@ -72,6 +92,7 @@ class TraceMiddleware:
                 # / ``generate_trace_id``)
                 # ,这使得生地的"一号"头编码安全。
                 if not response_started:
+                    _record_admin_write(scope, 500, trace_id)
                     body = b"Internal Server Error"
                     await send(
                         {

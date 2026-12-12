@@ -6,62 +6,59 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import type { ButtonHTMLAttributes, PropsWithChildren } from "react";
 
 import NewAgentPage from "@/app/workspace/agents/new/page";
 import type { Agent } from "@/core/agents";
+import { readAgentDraftMessage } from "@/core/agents/draft";
 import { I18nContext } from "@/core/i18n/context";
-import { enUS } from "@/core/i18n/locales/en-US";
+import { zhCN } from "@/core/i18n/locales/zh-CN";
 
 const mocks = rs.hoisted(() => ({
+  createAgent: rs.fn(),
   getAgent: rs.fn(),
-  checkAgentName: rs.fn(),
   sendMessage: rs.fn(),
   toastError: rs.fn(),
-  toastSuccess: rs.fn(),
-  onFinish: undefined as ((state: { messages: Message[] }) => void) | undefined,
+  push: rs.fn(),
+  context: undefined as unknown,
+  thread: { isLoading: false, messages: [] as Message[], values: {} },
 }));
 
-rs.mock("next/navigation", () => ({ useRouter: () => ({ push: rs.fn() }) }));
-rs.mock("sonner", () => ({
-  toast: { error: mocks.toastError, success: mocks.toastSuccess },
+rs.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+rs.mock("@/core/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: "author" } }),
 }));
+rs.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 rs.mock("@/core/agents/api", () => ({
   ...rs.requireActual("@/core/agents/api"),
   getAgent: mocks.getAgent,
-  checkAgentName: mocks.checkAgentName,
+}));
+rs.mock("@/core/agents/hooks", () => ({
+  useCreateAgent: () => ({ mutateAsync: mocks.createAgent }),
 }));
 rs.mock("@/core/threads/hooks", () => ({
-  ...rs.requireActual("@/core/threads/hooks"),
-  useThreadStream: (options: { onFinish: typeof mocks.onFinish }) => {
-    mocks.onFinish = options.onFinish;
-    return {
-      thread: { isLoading: false, messages: [], values: {} },
-      sendMessage: mocks.sendMessage,
-    };
+  useThreadStream: (options: { context: unknown }) => {
+    mocks.context = options.context;
+    return { thread: mocks.thread, sendMessage: mocks.sendMessage };
   },
 }));
 rs.mock("@/components/workspace/artifacts", () => ({
   ArtifactsProvider: ({ children }: PropsWithChildren) => <>{children}</>,
 }));
-rs.mock("@/components/workspace/messages", () => ({ MessageList: () => null }));
-// 保持可访问的保存交互，而不取决于菜单位置。
-rs.mock("@/components/ui/dropdown-menu", () => ({
-  DropdownMenu: ({ children }: PropsWithChildren) => <>{children}</>,
-  DropdownMenuContent: ({ children }: PropsWithChildren) => <>{children}</>,
-  DropdownMenuTrigger: ({ children }: PropsWithChildren) => <>{children}</>,
-  DropdownMenuItem: ({
-    children,
-    disabled,
-    onSelect,
-  }: PropsWithChildren<{
-    disabled?: boolean;
-    onSelect: () => void;
-  }>) => (
-    <button disabled={disabled} onClick={onSelect}>
-      {children}
-    </button>
+rs.mock("@/components/workspace/agents/agent-assignment-dialog", () => ({
+  AgentAssignmentDialog: ({ agent }: { agent: Agent }) => (
+    <div role="dialog" aria-label={`分配 ${agent.display_name}`} />
+  ),
+}));
+rs.mock("@/components/workspace/messages", () => ({
+  MessageList: ({ messages }: { messages: Message[] }) => (
+    <div>
+      {messages.map(({ content }, index) => (
+        <p key={index}>{typeof content === "string" ? content : null}</p>
+      ))}
+    </div>
   ),
 }));
 rs.mock("@/components/ai-elements/prompt-input", () => ({
@@ -72,270 +69,261 @@ rs.mock("@/components/ai-elements/prompt-input", () => ({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit({ text: "Please adjust the agent" });
+        onSubmit({ text: "我想做一个人力报告助手" });
       }}
     >
       {children}
     </form>
   ),
-  PromptInputTextarea: () => <textarea aria-label="Agent setup chat" />,
+  PromptInputTextarea: () => <textarea aria-label="设计对话" />,
   PromptInputFooter: ({ children }: PropsWithChildren) => <>{children}</>,
-  PromptInputSubmit: (props: ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button {...props} type="submit">
-      Send
+  PromptInputSubmit: ({
+    disabled,
+  }: ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button disabled={disabled} type="submit">
+      发送
     </button>
   ),
 }));
 
-const savedAgent: Agent = {
-  name: "researcher",
-  description: "Research assistant",
+const t = zhCN.agents;
+const draft = {
+  display_name: "人员分析助手",
+  description: "分析人员流动",
+  soul: "# 工作指令\n只分析获准查看的人员数据。",
+};
+const revised = {
+  ...draft,
+  display_name: "人员月报助手",
+  soul: `${draft.soul}\n按月提供明细表。`,
+};
+const agent: Agent = {
+  ...revised,
+  name: "agent-saved",
   model: null,
   tool_groups: null,
   skills: null,
 };
-let messages: Message[];
+const human: Message = { type: "human", content: "设计人力助手" };
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: Error) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
+function reply(
+  content: object,
+  language = "agent-draft",
+): Message & { content: string } {
+  return {
+    type: "ai",
+    content: `已更新。\n\n\`\`\`${language}\n${JSON.stringify(content)}\n\`\`\``,
+  };
 }
 
-async function openSetup() {
-  const view = render(
+function page() {
+  return (
     <I18nContext.Provider
-      value={{ locale: "en-US", setLocale: () => undefined, t: enUS }}
+      value={{ locale: "zh-CN", setLocale: () => undefined, t: zhCN }}
     >
       <NewAgentPage />
-    </I18nContext.Provider>,
+    </I18nContext.Provider>
   );
-  fireEvent.change(
-    screen.getByPlaceholderText(enUS.agents.nameStepPlaceholder),
-    {
-      target: { value: savedAgent.name },
-    },
-  );
-  await act(async () => {
-    fireEvent.click(
-      screen.getByRole("button", { name: enUS.agents.nameStepContinue }),
-    );
-  });
-  return view;
 }
 
-async function save() {
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: enUS.agents.save }));
-  });
-}
-
-async function finish(status: "success" | "error" | "pending") {
-  const id = `setup-${messages.length}`;
-  messages.push({
-    type: "ai",
-    content: "",
-    tool_calls: [{ id, name: "setup_agent", args: {} }],
-  } as Message);
-  if (status !== "pending") {
-    messages.push({
-      type: "tool",
-      content: status,
-      name: "setup_agent",
-      tool_call_id: id,
-      status,
-    } as Message);
-  }
-  await act(async () => {
-    mocks.onFinish!({ messages: [...messages] });
-  });
-}
-
-async function subsequentSetupError() {
-  await act(async () => {
-    fireEvent.submit(
-      screen
-        .getByRole("textbox", { name: "Agent setup chat" })
-        .closest("form")!,
-    );
-  });
-  await finish("error");
-}
-
-async function exhaustRead(read: ReturnType<typeof deferred<Agent>>) {
-  await act(async () => {
-    read.reject(new Error("not visible yet"));
-  });
-  await act(() => rs.advanceTimersByTimeAsync(4_000));
+async function preview() {
+  fireEvent.click(screen.getByRole("button", { name: t.draftPreview }));
+  return within(await screen.findByRole("dialog", { name: t.draftPreview }));
 }
 
 beforeEach(() => {
-  rs.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  mocks.getAgent.mockReset().mockRejectedValue(new Error("not visible yet"));
-  mocks.checkAgentName.mockReset().mockResolvedValue({ available: true });
+  mocks.createAgent.mockReset().mockResolvedValue(agent);
+  mocks.getAgent.mockReset().mockRejectedValue(new Error("找不到智能体"));
   mocks.sendMessage.mockReset().mockResolvedValue(undefined);
-  mocks.toastError.mockReset();
-  mocks.toastSuccess.mockReset();
-  mocks.onFinish = undefined;
-  messages = [];
+  mocks.toastError.mockClear();
+  mocks.push.mockClear();
+  mocks.thread = { isLoading: false, messages: [], values: {} };
 });
 
-afterEach(() => {
-  cleanup();
-  rs.useRealTimers();
-});
+afterEach(cleanup);
 
-describe("New-Agent Save read-back ownership", () => {
-  it.each(["missing", "found"] as const)(
-    "ignores an older %s read-back while a newer Save is requested",
-    async (outcome) => {
-      const oldRead = deferred<Agent>();
-      mocks.getAgent.mockReturnValueOnce(oldRead.promise);
-      await openSetup();
-      await save();
-      await finish("success");
-      expect(mocks.getAgent).toHaveBeenCalledTimes(1);
-      await subsequentSetupError();
-      await save();
-      mocks.toastError.mockClear();
-
-      if (outcome === "found") {
-        await act(async () => {
-          oldRead.resolve(savedAgent);
-        });
-      } else {
-        await exhaustRead(oldRead);
-      }
-
-      expect(screen.queryByText(enUS.agents.agentCreated)).toBeNull();
-      expect(
-        screen
-          .getByRole("button", { name: enUS.agents.saving })
-          .hasAttribute("disabled"),
-      ).toBe(true);
-      expect(mocks.toastError).not.toHaveBeenCalled();
-      const readsBeforeLatestFinish = mocks.getAgent.mock.calls.length;
-      mocks.getAgent.mockResolvedValueOnce(savedAgent);
-      await finish("success");
-      expect(mocks.getAgent).toHaveBeenCalledTimes(readsBeforeLatestFinish + 1);
-      expect(screen.getByText(enUS.agents.agentCreated)).toBeTruthy();
-    },
-  );
-
-  it("does not confirm an old read after a newer setup error restores Save", async () => {
-    const oldRead = deferred<Agent>();
-    mocks.getAgent.mockReturnValueOnce(oldRead.promise);
-    await openSetup();
-    await save();
-    await finish("success");
-    await subsequentSetupError();
-    await act(async () => {
-      oldRead.resolve(savedAgent);
-    });
-    expect(screen.queryByText(enUS.agents.agentCreated)).toBeNull();
-    expect(
-      screen
-        .getByRole("button", { name: enUS.agents.save })
-        .hasAttribute("disabled"),
-    ).toBe(false);
-  });
-
-  it("ignores an older read failure after a newer read confirms creation", async () => {
-    const oldRead = deferred<Agent>();
-    mocks.getAgent.mockReturnValueOnce(oldRead.promise);
-    await openSetup();
-    await save();
-    await finish("success");
-    // 另一聊天完成开始第二个读取， 而 Save 仍然被请求。
-    mocks.getAgent.mockResolvedValueOnce(savedAgent);
-    await finish("success");
-    expect(screen.getByText(enUS.agents.agentCreated)).toBeTruthy();
-    mocks.toastError.mockClear();
-    await exhaustRead(oldRead);
-    expect(screen.getByText(enUS.agents.agentCreated)).toBeTruthy();
-    expect(mocks.toastError).not.toHaveBeenCalled();
-  });
-
-  it("ignores read-back exhaustion after the page unmounts", async () => {
-    const oldRead = deferred<Agent>();
-    mocks.getAgent.mockReturnValueOnce(oldRead.promise);
-    const view = await openSetup();
-    await save();
-    await finish("success");
+describe("网页智能体对话创建", () => {
+  it("退出创建页后不再读取旧智能体或显示过期提示", async () => {
+    mocks.thread.messages = [human, reply(draft)];
+    let rejectSave!: (reason: Error) => void;
+    mocks.createAgent.mockReturnValueOnce(
+      new Promise<Agent>((_, reject) => {
+        rejectSave = reject;
+      }),
+    );
+    const view = render(page());
+    const review = await preview();
+    fireEvent.click(review.getByRole("button", { name: t.draftConfirm }));
     view.unmount();
-    await exhaustRead(oldRead);
+    await act(async () => rejectSave(new Error("旧请求已结束")));
+    expect(mocks.getAgent).not.toHaveBeenCalled();
     expect(mocks.toastError).not.toHaveBeenCalled();
   });
 
-  it("restores Save after current read-back exhaustion and confirms a retry", async () => {
-    await openSetup();
-    await save();
-    await finish("success");
-    await act(() => rs.advanceTimersByTimeAsync(4_000));
-    expect(mocks.getAgent).toHaveBeenCalledTimes(5);
-    expect(mocks.toastError).toHaveBeenCalledWith(
-      enUS.agents.agentCreatedPendingRefresh,
+  it("直接询问用途并把用户的回答发给现有会话", async () => {
+    render(page());
+    expect(screen.getByText(t.draftOpening)).toBeTruthy();
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
+    expect(mocks.context).toEqual({
+      mode: "flash",
+      is_bootstrap: true,
+      bootstrap_draft: true,
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "发送" })),
+    );
+    expect(mocks.sendMessage).toHaveBeenCalledWith(expect.any(String), {
+      text: "我想做一个人力报告助手",
+      files: [],
+    });
+    expect(screen.getByRole("button", { name: t.draftPreview })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(mocks.createAgent).not.toHaveBeenCalled();
+  });
+
+  it("对话回复缺少可预览配置时，可以请求整理当前草稿", async () => {
+    mocks.thread.messages = [
+      human,
+      { type: "ai", content: "月报会包含统计口径。" },
+    ];
+    render(page());
+    expect(screen.getByRole("button", { name: t.draftPreview })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: t.draftGenerate })),
+    );
+    expect(mocks.sendMessage).toHaveBeenCalledWith(expect.any(String), {
+      text: t.draftGenerateMessage,
+      files: [],
+    });
+    expect(mocks.createAgent).not.toHaveBeenCalled();
+  });
+
+  it("只在用户确认时创建最新草稿，并阻止双击产生重复请求", async () => {
+    mocks.thread.messages = [human, reply(draft)];
+    const view = render(page());
+    const first = await preview();
+    expect(first.getByText(draft.display_name)).toBeTruthy();
+    expect(screen.queryByText(/"display_name"/)).toBeNull();
+    expect(mocks.createAgent).not.toHaveBeenCalled();
+    fireEvent.click(first.getByRole("button", { name: t.draftKeepEditing }));
+
+    const revision: Message = { type: "human", content: "请改为每月提供明细" };
+    mocks.thread.messages = [human, reply(draft), revision];
+    view.rerender(page());
+    expect(screen.getByRole("button", { name: t.draftPreview })).toHaveProperty(
+      "disabled",
+      true,
+    );
+
+    mocks.thread.messages = [human, reply(draft), revision, reply(revised)];
+    mocks.thread.isLoading = true;
+    view.rerender(page());
+    expect(screen.getByRole("button", { name: t.draftPreview })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    mocks.thread.isLoading = false;
+    view.rerender(page());
+    const review = await preview();
+    expect(review.getByText(revised.display_name)).toBeTruthy();
+    expect(review.getByText(/按月提供明细表/)).toBeTruthy();
+
+    let finishSave!: (value: Agent) => void;
+    mocks.createAgent.mockReturnValueOnce(
+      new Promise<Agent>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const confirm = review.getByRole("button", { name: t.draftConfirm });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(mocks.createAgent).toHaveBeenCalledExactlyOnceWith({
+      name: expect.stringMatching(/^agent-/),
+      ...revised,
+    });
+    expect(
+      screen.queryByText(
+        t.agentCreatedForName.replace("{name}", agent.display_name!),
+      ),
+    ).toBeNull();
+    await act(async () => finishSave({ ...agent, can_assign: true }));
+    expect(
+      screen.getByText(
+        t.agentCreatedForName.replace("{name}", agent.display_name!),
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t.startChatting }));
+    expect(mocks.push).toHaveBeenCalledWith(
+      `/workspace/agents/${agent.name}/chats/new`,
+    );
+    fireEvent.click(screen.getByRole("button", { name: t.assignment.action }));
+    expect(
+      screen.getByRole("dialog", { name: `分配 ${agent.display_name}` }),
+    ).toBeTruthy();
+  });
+
+  it("提交响应丢失时核对已保存的配置，并且失败时可原样重试", async () => {
+    mocks.thread.messages = [human, reply(revised, "json")];
+    mocks.createAgent.mockRejectedValue(new Error("连接中断"));
+    mocks.getAgent.mockResolvedValueOnce({ ...agent, soul: "不同的指令" });
+    render(page());
+    const review = await preview();
+    await act(async () =>
+      fireEvent.click(review.getByRole("button", { name: t.draftConfirm })),
+    );
+    expect(mocks.toastError).toHaveBeenCalledWith(t.agentSaveFailed);
+    const request = mocks.createAgent.mock.calls[0]?.[0];
+    mocks.getAgent.mockResolvedValueOnce({ ...agent, name: request.name });
+    await act(async () =>
+      fireEvent.click(review.getByRole("button", { name: t.draftConfirm })),
+    );
+    expect(mocks.createAgent).toHaveBeenNthCalledWith(2, request);
+    expect(mocks.getAgent).toHaveBeenLastCalledWith(request.name);
+    expect(screen.getByRole("status").textContent).toContain(
+      revised.display_name,
     );
     expect(
-      screen
-        .getByRole("button", { name: enUS.agents.save })
-        .hasAttribute("disabled"),
-    ).toBe(false);
-    mocks.getAgent.mockResolvedValueOnce(savedAgent);
-    await save();
-    await finish("success");
-    expect(screen.getByText(enUS.agents.agentCreated)).toBeTruthy();
+      screen.queryByRole("button", { name: t.assignment.action }),
+    ).toBeNull();
   });
+});
 
-  it.each(["rejected", "resolved"] as const)(
-    "ignores a superseded Save send that later %s",
-    async (outcome) => {
-      const oldSend = deferred<void>();
-      const oldRead = deferred<Agent>();
-      await openSetup();
-      mocks.sendMessage.mockReturnValueOnce(oldSend.promise);
-      mocks.getAgent.mockReturnValueOnce(oldRead.promise);
-      await save();
-      await finish("success");
-      await subsequentSetupError();
-      await save();
-      mocks.toastError.mockClear();
-      mocks.toastSuccess.mockClear();
-      await act(async () => {
-        if (outcome === "rejected")
-          oldSend.reject(new Error("old send failed"));
-        else oldSend.resolve();
+describe("智能体草稿解析", () => {
+  it("保留正常对话，拒绝不完整、有越权字段或不可见名称的草稿", () => {
+    for (const content of [
+      "正在起草\n```agent-draft\n{",
+      reply({ ...draft, tool_groups: [] }).content,
+      reply({ ...draft, display_name: "\u200b" }).content,
+    ]) {
+      expect(readAgentDraftMessage(content)).toMatchObject({
+        draft: null,
+        hasDraftBlock: true,
       });
-      expect(
-        screen
-          .getByRole("button", { name: enUS.agents.saving })
-          .hasAttribute("disabled"),
-      ).toBe(true);
-      expect(mocks.toastError).not.toHaveBeenCalled();
-      expect(mocks.toastSuccess).not.toHaveBeenCalled();
-      mocks.getAgent.mockResolvedValueOnce(savedAgent);
-      await finish("success");
-      expect(screen.getByText(enUS.agents.agentCreated)).toBeTruthy();
-      await act(async () => {
-        oldRead.resolve(savedAgent);
-      });
-    },
-  );
-
-  it("restores Save and reports a current send failure", async () => {
-    await openSetup();
-    mocks.sendMessage.mockRejectedValueOnce(new Error("save send failed"));
-    await save();
-    expect(mocks.toastError).toHaveBeenCalledWith("save send failed");
-    expect(
-      screen
-        .getByRole("button", { name: enUS.agents.save })
-        .hasAttribute("disabled"),
-    ).toBe(false);
-    expect(mocks.getAgent).not.toHaveBeenCalled();
+    }
+    const normal = '示例\n```json\n{"month":12}\n```';
+    expect(readAgentDraftMessage(normal)).toEqual({
+      text: normal,
+      draft: null,
+      hasDraftBlock: false,
+    });
+    expect(readAgentDraftMessage(reply(revised).content)).toEqual({
+      text: "已更新。",
+      draft: revised,
+      hasDraftBlock: true,
+    });
+    expect(readAgentDraftMessage(JSON.stringify(revised))).toEqual({
+      text: "",
+      draft: revised,
+      hasDraftBlock: true,
+    });
+    const multiline = JSON.stringify(revised)
+      .replaceAll("\\n", "\n")
+      .replace(/}$/, ",\n}");
+    expect(readAgentDraftMessage(multiline).draft).toEqual(revised);
   });
 });

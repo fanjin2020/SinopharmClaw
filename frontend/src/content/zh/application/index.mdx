@@ -1,64 +1,44 @@
 ---
-title: DeerFlow 应用
-description: DeerFlow 应用是 DeerFlow 生产体验的参考实现。它将 Harness 运行时、基于 Web 的对话工作区、API Gateway 和反向代理组合成一个可部署的完整系统。
+title: 系统架构与数据模型
+description: 了解前端、网关、运行时和持久化如何配合，查找账号、智能体、组织、人员和数据源的表关系。
 ---
 
-import { Callout } from "nextra/components";
+# 系统架构与数据模型
 
-# DeerFlow 应用
+## 一次提问经过哪些组件
 
-<Callout type="info" emoji="🚀">
-  DeerFlow 应用是构建在 DeerFlow Harness 之上的完整 Super Agent
-  应用。它将运行时能力打包成一个可部署的产品，包含 Web 界面、API Gateway
-  和运维工具。
-</Callout>
+员工提问“东区各部门有多少人？”时，先由模型识别意图并选择可用工具。人力工具将公司、日期和分组转成结构化条件，网关用当前登录身份核验范围、查询数据库，再把统计结果送回模型组织回答。
 
-DeerFlow 应用是 DeerFlow 生产体验的参考实现。它将 Harness 运行时、基于 Web 的对话工作区、API Gateway 和反向代理组合成一个可部署的完整系统。
+![图 1　从浏览器到业务数据的系统架构](/handbook/architecture.png)
 
-## 应用提供什么
+| 组件 | 主要职责 | 从源码定位 |
+| --- | --- | --- |
+| 统一入口 | 按路径转发页面、接口和流式响应 | `docker` 下的代理配置 |
+| 网页前端 | 展示工作区、管理后台、能力中心与文档，发起请求并订阅结果 | `frontend/src/app` 与 `frontend/src/core` |
+| 网关 | 解析身份，检查资源权限，管理组织、连接、会话与运行 | `backend/app/gateway` |
+| 运行时 | 装配模型、提示、技能和工具，执行步骤并产生事件 | `backend/packages/harness/deerflow` |
+| 持久化 | 保存账号、组织、智能体配置和运行状态，关联文件与产物 | 运行时的 `persistence` 目录 |
 
-| 能力             | 描述                                                  |
-| ---------------- | ----------------------------------------------------- |
-| **Web 工作区**   | 浏览器对话界面，支持线程、产出物、文件上传和技能选择  |
-| **自定义 Agent** | 创建和管理具有不同模型、技能和工具集的命名 Agent      |
-| **线程管理**     | 带检查点和历史记录的持久化对话线程                    |
-| **流式响应**     | 实时 token 流式传输，带思考步骤和工具调用可见性       |
-| **产出物查看器** | Agent 生成文件和输出的浏览器内预览和下载              |
-| **扩展界面**     | 无需编辑配置文件即可启用/禁用 MCP 服务器和技能        |
-| **Gateway API**  | 基于 FastAPI 的 REST API，并内置 LangGraph-compatible Agent 运行时 |
+### 怎样追踪一次请求
 
-## 架构
+沿前端功能目录找到对应的 `api.ts`，再查网关 `routers` 下的路由。对话按线程标识串起历史，每次执行另有运行标识。若工具拿到的数字正确而答案错误，重点核对工具返回与最终文本。若工具报错，先排查连接、授权与数据。
 
-DeerFlow 应用通过单个 nginx 反向代理提供：
+## 账号、组织和人员如何关联
 
-```
-                ┌──────────────────┐
-     浏览器 → │  nginx :2026      │
-                └──────────────────┘
-                  │          │
-         ┌────────┘          └────────┐
-         ▼                            ▼
-┌──────────────────┐       ┌──────────────────────┐
-│  前端 :3000      │       │  Gateway API :8001    │
-│  (Next.js)       │       │  (FastAPI)            │
-└──────────────────┘       └──────────────────────┘
-```
+一个账号可以使用多个智能体，也可以获得多家公司的查询权。这两组多对多关系分别保存。下图箭头从被引用的记录指向使用该标识的记录。
 
-- **nginx**：路由请求——`/api/*` 和 `/api/langgraph/*` 到 Gateway，其余到前端。
-- **前端**（Next.js + React）：浏览器界面，与 Gateway 通信。
-- **Gateway**（FastAPI）：处理 API 操作，并通过内置 LangGraph-compatible 运行时管理线程状态、Agent 执行和流式传输。
+![图 2　智能体分配、公司授权与任职记录的关联](/handbook/relations.png)
 
-## 技术栈
+| 表名 | 关键标识与作用 |
+| --- | --- |
+| `users`、`agents` | 应用账号和数据库模式的智能体各有独立标识。账号邮箱用于登录或查找。 |
+| `agent_account_grants` | 联合主键为 `agent_id`、`user_id`，记录智能体的分配名单。 |
+| `organization_units` | `id` 为节点主键。`kind` 区分公司和部门，`parent_id` 指向上级，`company_id` 表示所属公司。 |
+| `organization_company_details`、`organization_department_details` | 两张详情表通过 `unit_id` 对应节点，分别保存公司、部门的来源字段。 |
+| `organization_user_grants` | `user_id` 与 `company_unit_id` 构成联合主键。`include_descendants` 决定是否展开下级公司。 |
+| `personnel_records` | `record_id` 唯一标识任职记录。同一个 `psncode` 可以有多条记录，公司和部门标识均要匹配。 |
+| `hr_database_sources` | 保存外部连接登记。智能体配置中的 `database_source_ids` 选择可用连接，系统库使用标识 `system-hr`。 |
 
-| 层次         | 技术                                                    |
-| ------------ | ------------------------------------------------------- |
-| 前端         | Next.js 16、React 19、TypeScript、pnpm                  |
-| Gateway      | FastAPI、Python 3.12、uvicorn                           |
-| Agent 运行时 | LangGraph、LangChain、DeerFlow Harness                  |
-| 反向代理     | nginx                                                   |
-| 状态持久化   | Gateway 运行时 + 可选 SQLite/PostgreSQL 检查点 |
+### 身份与归属如何区分
 
-<Cards num={2}>
-  <Cards.Card title="快速上手" href="/docs/application/quick-start" />
-  <Cards.Card title="部署指南" href="/docs/application/deployment-guide" />
-</Cards>
+给账号授权东区，表示它能查询东区数据。若要回答“我在哪家公司任职”，还需要可验证的账号与人员编码对应关系。仅凭授权公司、姓名或邮箱推测任职单位，会把兼管范围误当成人事归属。

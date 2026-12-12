@@ -78,6 +78,19 @@ afterEach(() => {
 });
 
 describe("mobile docs search", () => {
+  it("中文菜单提供中文产品文档入口", () => {
+    render(
+      <MobileNav
+        menuLabel="打开菜单"
+        links={[{ href: "/zh/docs", label: "文档" }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "打开菜单" }));
+    expect(
+      screen.getByRole("link", { name: "文档" }).getAttribute("href"),
+    ).toBe("/zh/docs");
+  });
+
   it("closes on a route change and can reopen after navigating back", async () => {
     const { rerender } = render(menu());
     fireEvent.click(screen.getByRole("button", { name: "Open menu" }));

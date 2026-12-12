@@ -17,7 +17,9 @@ from pydantic import BaseModel, Field, ValidationError
 from app.gateway.auth.config import get_auth_config
 from app.gateway.csrf_middleware import is_secure_request
 
-OIDC_STATE_COOKIE_PREFIX = "df_oidc_state_"
+OIDC_STATE_COOKIE_PREFIX = "sc_oidc_state_"
+# 兼容升级前已跳转至单点登录页面的用户，旧状态仍受原有五分钟时限约束。
+_LEGACY_STATE_COOKIE_PREFIX = "df_oidc_state_"
 OIDC_STATE_MAX_AGE = 300  # 5 minutes
 OIDC_STATE_BYTES = 32
 OIDC_NONCE_BYTES = 16
@@ -32,7 +34,7 @@ class OIDCStatePayload(BaseModel):
     nonce: str | None = Field(default=None, description="OIDC nonce, verified against the ID token nonce claim")
     code_verifier: str | None = Field(default=None, description="PKCE code verifier, sent during token exchange")
     next_path: str = Field(default="/workspace", description="Redirect target after successful auth")
-    remember_me: bool = Field(default=True, description="Whether the resulting DeerFlow session should be persistent")
+    remember_me: bool = Field(default=True, description="Whether the resulting SinopharmClaw session should be persistent")
     issued_at: float = Field(default_factory=time.time, description="Unix timestamp of cookie creation")
 
 
@@ -107,7 +109,7 @@ def set_state_cookie(response: Response, request: Request, payload: OIDCStatePay
 
 def get_state_cookie(request: Request, provider: str) -> OIDCStatePayload | None:
     """Read and verify the signed OIDC state cookie for the given provider."""
-    signed = request.cookies.get(_cookie_name(provider))
+    signed = request.cookies.get(_cookie_name(provider), request.cookies.get(_LEGACY_STATE_COOKIE_PREFIX + provider))
     if not signed:
         return None
     return _verify_state_signed(signed)
@@ -116,9 +118,9 @@ def get_state_cookie(request: Request, provider: str) -> OIDCStatePayload | None
 def delete_state_cookie(response: Response, request: Request, provider: str) -> None:
     """Delete the OIDC state cookie."""
     is_https = is_secure_request(request)
-    response.delete_cookie(
-        key=_cookie_name(provider),
-        secure=is_https,
-        samesite="lax",
-        path=f"/api/v1/auth/callback/{provider}",
-    )
+    names = [_cookie_name(provider)]
+    legacy = _LEGACY_STATE_COOKIE_PREFIX + provider
+    if legacy in request.cookies:
+        names.append(legacy)
+    for name in names:
+        response.delete_cookie(key=name, secure=is_https, httponly=True, samesite="lax", path=f"/api/v1/auth/callback/{provider}")

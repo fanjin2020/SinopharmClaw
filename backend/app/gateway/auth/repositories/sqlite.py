@@ -303,45 +303,32 @@ class SQLiteUserRepository(UserRepository):
             return self._row_to_user(row) if row is not None else None
 
     async def update_system_role(self, user_id: str, system_role: str) -> User:
-        """Serialized single-column role write (see base class contract)."""
-        async with self._sf() as session:
-            # 相同的读取-when-write序列化 idom
-            # create_first_admin 使用: SQLite 取
-            # 出前置的写锁 BEGIN IMMEDIATE,
-            # Postgres取出一个单独的密钥上的交易范围咨询锁。锁必须先
-            # 于其他的每个语句，所以管理员和列写共享一个序列化事务 —
-            # 两名同时降职的管理人
-            # 员不能同时通过计数。
-            await self._serialize_account_role_mutation(session)
-            row = await session.get(UserRow, user_id)
-            if row is None:
-                raise UserNotFoundError(f"User {user_id} no longer exists")
-            if row.system_role == "admin" and system_role != "admin":
-                # 计数 ACTIVE 管理员: 已停用管
-                # 理员不能认证， 因此计数后会让“ 残
-                # 疾B, 然后降级自我”(或合并角色+残
-                # 疾请求) 用零可用管理凭据来固定部署。
-                active_admins = await session.scalar(select(func.count()).select_from(UserRow).where(UserRow.system_role == "admin", UserRow.disabled.is_(False)))
-                if active_admins is None or active_admins <= 1:
-                    raise LastAdminRemainsError("cannot demote the last remaining admin")
-            row.system_role = system_role
-            await session.commit()
-            return self._row_to_user(row)
+        return await self.update_account_access(user_id, system_role=system_role, disabled=None)
 
     async def set_disabled(self, user_id: str, disabled: bool) -> User:
-        """Serialized single-column account enable/disable (see base contract)."""
+        return await self.update_account_access(user_id, system_role=None, disabled=disabled)
+
+    async def update_account_access(self, user_id: str, *, system_role: str | None, disabled: bool | None) -> User:
+        """角色、启停状态和最后一名在用管理员的校验共用一次事务。"""
         async with self._sf() as session:
-            # 与 update_system_role 相同的
-            # 序列化平分:活生生的阿敏计数和一栏写出共享一事务。
             await self._serialize_account_role_mutation(session)
             row = await session.get(UserRow, user_id)
             if row is None:
                 raise UserNotFoundError(f"User {user_id} no longer exists")
-            if disabled and not row.disabled and row.system_role == "admin":
-                active_admins = await session.scalar(select(func.count()).select_from(UserRow).where(UserRow.system_role == "admin", UserRow.disabled.is_(False)))
-                if active_admins is None or active_admins <= 1:
+
+            demoting = system_role is not None and system_role != "admin"
+            if row.system_role == "admin" and not row.disabled and (demoting or disabled):
+                # 只需确认还有另一名在用管理员。已停用账号的角色变化不影响此条件。
+                other_admin = select(UserRow.id).where(UserRow.id != user_id, UserRow.system_role == "admin", UserRow.disabled.is_(False))
+                if not await session.scalar(select(other_admin.exists())):
+                    if demoting:
+                        raise LastAdminRemainsError("cannot demote the last remaining admin")
                     raise LastActiveAdminError("cannot disable the last remaining active admin")
-            row.disabled = disabled
+
+            if system_role is not None:
+                row.system_role = system_role
+            if disabled is not None:
+                row.disabled = disabled
             await session.commit()
             return self._row_to_user(row)
 

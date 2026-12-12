@@ -50,7 +50,7 @@ function injectCsrfHeader(_url: URL, init: RequestInit): RequestInit {
 // 保留一个停止按钮，重装后的第一个消息从不发送。短路下方的
 // ``joinStream`` 包裹器会把这些* 连接到* 之前。
 //
-// ``interrupted`` 是包含在内，因为在 DeerFlow 中，它只有
+// ``interrupted`` 是包含在内，因为在 SinopharmClaw 中，它只有
 // ``RunManager.cancel()`` 的写法(用户发起的停站);可重复的人工环
 // 路使用 ``Command(goto=END)`` ``ClarificationMiddleware``,
 // 它以 ``success`` 而不是 ``interrupted``
@@ -393,7 +393,7 @@ async function* recoverStreamReplayGaps({
     recoveryAttempts += 1;
 
     // SDK 将忽略未知事件 `gap`,并报告正常完
-    // 成。 表面显示自定义控制事件到 DeerFlow
+    // 成。 表面显示自定义控制事件到 SinopharmClaw
     // 的钩子， 重新装入耐用值， 并在保留尾巴存在后恢
     // 复( 或者如果缓冲器为空则重新返回而不带光标)。
     clearReconnectRun(threadId, runId);

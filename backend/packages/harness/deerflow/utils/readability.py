@@ -205,9 +205,7 @@ class ReadabilityExtractor:
             try:
                 article = simple_json_from_html_string(html, use_readability=True)
             except (subprocess.CalledProcessError, FileNotFoundError) as exc:
-                # 缺少可执行文件是环境级的失败。非零退
-                # 出可以是文档专用 OOM,堆栈深度，
-                # 输入错误),因此只禁用前者的节点。
+                # 仅在缺少可执行文件时停用 Node。单个文档解析失败不影响下一次提取。
                 if isinstance(exc, FileNotFoundError):
                     _readability_js_launch_failed = True
                 stderr = getattr(exc, "stderr", None)
@@ -227,13 +225,9 @@ class ReadabilityExtractor:
         if not html_content or not str(html_content).strip():
             html_content = "No content could be extracted from this page"
 
-        # 检测到无声 Readability.js 降解: 成功的提取总是从
-        # 内容中剥去 < body > 和 < title>。 它们的存在
-        # 意味着子进程返回了Windows上的原始文档 e.g, 而其中节点
-        # 桥可能无法产生真实输出。 当检测到时， 使用已解析的 HTML
-        # ' s <body > 内容， 以使 < a > 目的地存活下来。
-        if url and html and _UNEXTRACTED_DOC_RE.search(html_content):
-            logger.info("Readability.js returned the unextracted document; using resolved HTML body")
+        # 提取器返回整页文档时，回退到正文。没有基准 URL 时也要保留原始相对链接。
+        if html and _UNEXTRACTED_DOC_RE.search(html_content):
+            logger.info("Readability.js returned the unextracted document; using HTML body")
             body_match = _BODY_INNER_RE.search(html)
             html_content = body_match.group(1) if body_match else html
 

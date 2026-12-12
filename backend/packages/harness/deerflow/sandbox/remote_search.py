@@ -24,7 +24,7 @@ from typing import Literal, NamedTuple
 
 SearchTool = Literal["grep", "find"]
 
-_STATUS_PREFIX = "__DF_SEARCH_STATUS__:"
+_STATUS_PREFIX = "__SC_SEARCH_STATUS__:"
 _MISSING_ROOT = "missing"
 # 限制后头关闭管子会以 SIGPIPE
 # 杀死搜索:成功切换，而不是出错。
@@ -61,7 +61,7 @@ def remote_search_command(search: str, root: str, *, limit: int) -> str:
     # 只会杀死子壳，所以会话存活了下来，退出代码传播没有改变。
     return (
         f"set +e; ( if [ ! -e {quoted} ]; then printf '%s\\n' {_STATUS_PREFIX}{_MISSING_ROOT}; exit 0; fi; "
-        f'_st=/tmp/df_search_$$; {{ {search}; echo $? > "$_st"; }} | head -n {n}; '
+        f'_st=/tmp/sc_search_$$; {{ {search}; echo $? > "$_st"; }} | head -n {n}; '
         f'st=$(cat "$_st" 2>/dev/null); rm -f "$_st"; '
         f"printf '\\n%s\\n' {_STATUS_PREFIX}\"$st\"; exit 0 )"
     )

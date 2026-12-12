@@ -1,0 +1,601 @@
+"""核对前台授权写入、公司范围和人力明细的隔离。"""
+
+import json
+import threading
+from contextlib import asynccontextmanager
+from datetime import date
+from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+from cryptography.fernet import Fernet
+from fastapi import FastAPI, Request
+from httpx import ASGITransport, AsyncClient
+from langchain.agents.middleware.types import ModelRequest, ModelResponse
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from sqlalchemy import delete, insert, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from app.gateway.auth.models import User
+from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
+from app.gateway.data_sources import database
+from app.gateway.data_sources import query as database_query
+from app.gateway.data_sources.grants import AccountGrants, CompanyGrant, save_account_grants
+from app.gateway.data_sources.query import query_hr_database
+from app.gateway.routers import database_sources
+from deerflow.config.credentials_key import CredentialsCipher
+from deerflow.persistence.base import Base
+from deerflow.persistence.organization.access import organization_user_grants
+from deerflow.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
+from deerflow.persistence.organization.details import company_details, department_details
+from deerflow.persistence.organization.model import OrganizationUnitRow
+from deerflow.persistence.organization.personnel import personnel_records
+from deerflow.persistence.user.model import UserRow
+from deerflow.tools.hr_database import HRDatabaseHistoryMiddleware, HRDatabaseQuery
+from deerflow.tools.hr_database import query_hr_database as hr_tool
+
+PREFIX = "/api/v1/admin/database-sources"
+SYSTEM = database.SYSTEM_HR_SOURCE_ID
+
+
+@pytest.mark.parametrize("question", ["按性别统计全体员工人数", "今年入职的研究生有多少人？"])
+def test_new_hr_question_keeps_only_its_own_tool_exchange(question):
+    current = HumanMessage(content=question)
+    tool_call = AIMessage(content="", tool_calls=[{"name": "query_hr_database", "args": {"action": "headcount"}, "id": "current-query"}])
+    tool_result = ToolMessage('{"summary":{"headcount":100}}', name="query_hr_database", tool_call_id="current-query")
+    history = [
+        HumanMessage(content="只查 61003 的学历分布"),
+        ToolMessage('{"summary":{"headcount":5}}', name="query_hr_database", tool_call_id="old-query"),
+        AIMessage(content="统计了 5 人"),
+        HumanMessage(content="旧会话摘要", name="summary", additional_kwargs={"hide_from_ui": True}),
+        current,
+        tool_call,
+        tool_result,
+    ]
+    request = ModelRequest(model=FakeListChatModel(responses=["总人数为100人"]), messages=history, tools=[hr_tool])
+
+    def respond(checked_request):
+        assert checked_request.messages == [current, tool_call, tool_result]
+        return ModelResponse(result=[AIMessage(content="总人数为100人")])
+
+    answer = HRDatabaseHistoryMiddleware().wrap_model_call(request, respond)
+    assert answer.result[0].content == "总人数为100人"
+    assert request.messages == history
+
+
+@pytest.mark.parametrize("question", ["其中研究生有多少？", "那女生呢？", "刚才统计的人按部门拆一下"])
+def test_explicit_follow_up_uses_previous_question_as_reference(question):
+    current = HumanMessage(content=[{"type": "text", "text": question}])
+    request = ModelRequest(
+        model=FakeListChatModel(responses=["已查询"]),
+        messages=[
+            HumanMessage(content="之前查过 61001"),
+            HumanMessage(content="统计 61003 公司的有效主职人数"),
+            AIMessage(content="上轮得到 9 人"),
+            HumanMessage(content="旧框架提醒", additional_kwargs={"hide_from_ui": True}),
+            current,
+        ],
+        tools=[hr_tool],
+    )
+
+    checked = HRDatabaseHistoryMiddleware()._current_data_view(request)
+    assert len(checked.messages) == 1
+    assert "统计 61003 公司的有效主职人数" in checked.messages[0].text
+    assert question in checked.messages[0].text
+    assert "61001" not in checked.messages[0].text
+    assert "9 人" not in checked.messages[0].text
+    assert current.text == question
+    independent = HRDatabaseHistoryMiddleware(follow_up_context=False)._current_data_view(request)
+    assert independent.messages == [current]
+
+
+def test_configured_hr_history_keeps_questions_and_reads_fresh_results():
+    current = HumanMessage("按人员要求出报告")
+    request = ModelRequest(
+        model=FakeListChatModel(responses=["已查询"]),
+        messages=[
+            HumanMessage("更早的组织"),
+            HumanMessage("前一轮提问所指的组织"),
+            AIMessage("前一轮的旧结果"),
+            current,
+        ],
+        tools=[hr_tool],
+    )
+    (message,) = HRDatabaseHistoryMiddleware(history_turns=1)._current_data_view(request).messages
+    assert "前一轮提问所指的组织" in message.text
+    assert "前一轮的旧结果" not in message.text
+    assert "更早的组织" not in message.text
+    assert HRDatabaseHistoryMiddleware(history_turns=0)._current_data_view(request).messages == [current]
+    assert HRDatabaseHistoryMiddleware(follow_up_context=False, history_turns=3)._current_data_view(request).messages == [current]
+
+
+def test_current_goal_continuation_is_not_discarded():
+    continuation = HumanMessage("继续本轮目标", additional_kwargs={"hide_from_ui": True, "deerflow_goal_continuation": True})
+    question = HumanMessage("当前问题")
+    request = ModelRequest(model=object(), messages=[HumanMessage("上轮问题"), continuation, question, continuation])
+    assert HRDatabaseHistoryMiddleware(history_turns=0)._current_data_view(request).messages == [question, continuation]
+
+
+def test_explicit_quote_in_current_question_is_preserved():
+    request = ModelRequest(
+        model=FakeListChatModel(responses=["已查询"]),
+        messages=[
+            HumanMessage(content="历史问题 61001"),
+            HumanMessage(content="自动附带的会话内容", additional_kwargs={"hide_from_ui": True}),
+            HumanMessage(
+                content="按引用的公司查部门人数",
+                additional_kwargs={"referenced_message_contexts": [{"role": "user", "content": "公司 61003"}]},
+            ),
+        ],
+        tools=[hr_tool],
+    )
+    checked = HRDatabaseHistoryMiddleware(follow_up_context=False)._current_data_view(request)
+    assert len(checked.messages) == 1
+    assert "公司 61003" in checked.messages[0].text
+    assert "61001" not in checked.messages[0].text
+    assert "自动附带" not in checked.messages[0].text
+
+
+@pytest.mark.parametrize(
+    ("reported", "matches"),
+    [
+        ("总人数为92,000人。", True),
+        ("总人数为42,143人。", False),
+        ("原始统计是 92,000。总人数为42,143人。", False),
+    ],
+)
+def test_reply_uses_database_total(reported, matches):
+    result = {
+        "summary": {"headcount": 92000},
+        "as_of": "2026-12-11",
+        "population": "统计日生效的有效主职人员",
+        "group_labels": {"education": "最高学历"},
+        "rows": [{"education": "本科", "headcount": 78137}, {"education": "研究生", "headcount": 13863}],
+        "total": 2,
+    }
+    request = ModelRequest(
+        model=FakeListChatModel(responses=[reported]),
+        messages=[HumanMessage(content="按最高学历统计人数"), ToolMessage(json.dumps(result), name="query_hr_database", tool_call_id="stat-1")],
+        tools=[hr_tool],
+    )
+
+    def respond(checked_request):
+        assert checked_request.model.disable_streaming is True
+        return ModelResponse(result=[AIMessage(content=reported)])
+
+    text = HRDatabaseHistoryMiddleware().wrap_model_call(request, respond).result[0].content
+    if matches:
+        assert text == reported
+    else:
+        assert "42,143" not in text
+        assert "总人数 **92,000** 人" in text
+        assert "| 最高学历 | 人数 |" in text
+        assert "| 研究生 | 13,863 |" in text
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_movement_totals_are_bound_to_their_own_metric_and_require_success(failed):
+    summary = {"summary": {"hires": 10, "departures": 3}, "start_date": "2026-01-01", "end_date": "2026-01-31"}
+    messages = [HumanMessage("本月入离职"), ToolMessage(json.dumps(summary), name="query_hr_database", tool_call_id="ok")]
+    if failed:
+        messages.append(ToolMessage('{"error":"查询超时"}', name="query_hr_database", tool_call_id="last"))
+    answer = "第二次查询超时" if failed else "入职3人，离职10人"
+    request = ModelRequest(model=object(), messages=messages, tools=[hr_tool])
+    result = HRDatabaseHistoryMiddleware().wrap_model_call(request, lambda _: ModelResponse(result=[AIMessage(answer)]))
+    text = result.result[0].content
+    if failed:
+        assert text == answer
+    else:
+        assert "入职人数 **10** 人" in text
+        assert "离职人数 **3** 人" in text
+
+
+@pytest_asyncio.fixture
+async def hr_data(tmp_path, monkeypatch):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'hr.db'}")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(database, "get_session_factory", lambda: sessions)
+    tables = [
+        UserRow.__table__,
+        OrganizationUnitRow.__table__,
+        company_details,
+        department_details,
+        organization_user_grants,
+        hr_database_sources,
+        hr_system_database_sources,
+        personnel_records,
+    ]
+    async with engine.begin() as connection:
+        await connection.run_sync(lambda sync: Base.metadata.create_all(sync, tables=tables))
+
+    users = {key: User(id=uuid4(), email=f"{key}@example.com", system_role="admin" if key == "admin" else "user") for key in ("admin", "branch", "ungranted")}
+    company_ids = {code: str(uuid4()) for code in ("61001", "61003", "61004", "62001")}
+    dept_ids = {code: str(uuid4()) for code in company_ids}
+
+    def person(code, name, company, start=date(2026, 1, 1), *, state="有效", event="1", education="研究生", sex="女"):
+        return {
+            "psncode": code,
+            "psnname": name,
+            "begindate": start,
+            "company_unit_id": company_ids[company],
+            "department_unit_id": dept_ids[company],
+            "ismainjob": "主职",
+            "effstatus": state,
+            "trnsevent": event,
+            "birthdate": date(1990, 1, 1),
+            "education": education,
+            "sex": sex,
+            "isjw": 0,
+        }
+
+    try:
+        async with sessions() as session, session.begin():
+            await session.execute(
+                insert(UserRow),
+                [{"id": str(user.id), "email": user.email, "system_role": user.system_role} for user in users.values()],
+            )
+            await session.execute(
+                insert(OrganizationUnitRow),
+                [
+                    {
+                        "id": company_ids[code],
+                        "kind": "company",
+                        "code": code,
+                        "name": f"公司 {code}",
+                        "parent_id": company_ids.get(parent),
+                        "active": True,
+                    }
+                    for code, parent in (("61001", None), ("61003", "61001"), ("61004", "61003"), ("62001", None))
+                ],
+            )
+            await session.execute(
+                insert(OrganizationUnitRow),
+                [{"id": dept_ids[code], "kind": "department", "code": "HR", "name": "人力部", "company_id": unit_id, "parent_id": unit_id, "active": True} for code, unit_id in company_ids.items()],
+            )
+            await session.execute(insert(company_details), [{"unit_id": unit_id} for unit_id in company_ids.values()])
+            await session.execute(insert(department_details), [{"unit_id": unit_id} for unit_id in dept_ids.values()])
+            await session.execute(
+                insert(personnel_records),
+                [
+                    person("A", "甲", "61003"),
+                    person("B", "下级人员", "61004", education="本科", sex="男"),
+                    person("C", "集团外人员", "62001"),
+                    person("D", "调动前人员", "61003"),
+                    person("D", "调动后人员", "62001", date(2026, 9, 1), event="3"),
+                    person("E", "离职前人员", "61003"),
+                    person("E", "离职后人员", "61003", date(2026, 9, 4), state="无效", event="4"),
+                ],
+            )
+        for user, code, include in (("admin", "61001", True), ("branch", "61003", False)):
+            await save_account_grants(
+                str(users[user].id),
+                AccountGrants(grants=[CompanyGrant(company_unit_id=company_ids[code], include_descendants=include)]),
+            )
+        await database.save_system_database_source()
+        yield users, company_ids, sessions
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_external_company_mapping_must_be_complete_and_active(hr_data):
+    _, _, sessions = hr_data
+    async with sessions.begin() as connection:
+        await database_query._check_company_mapping(connection, database.ORGANIZATION_UNITS, {"61001", "61003"})
+        with pytest.raises(database.DatabaseSourceError, match="缺少"):
+            await database_query._check_company_mapping(connection, database.ORGANIZATION_UNITS, {"61001", "未映射"})
+        await connection.execute(insert(OrganizationUnitRow).values(id=str(uuid4()), kind="company", code="61009", name="停用单位", active=False))
+        with pytest.raises(database.DatabaseSourceError, match="缺少"):
+            await database_query._check_company_mapping(connection, database.ORGANIZATION_UNITS, {"61001", "61009"})
+        await connection.execute(insert(OrganizationUnitRow).values(id=str(uuid4()), kind="company", code="61003", name="重复映射", active=True))
+        with pytest.raises(database.DatabaseSourceError, match="重复"):
+            await database_query._check_company_mapping(connection, database.ORGANIZATION_UNITS, {"61003"})
+
+
+@pytest.mark.asyncio
+async def test_same_department_code_can_be_resolved_by_scope_checked_id(hr_data):
+    users, company_ids, sessions = hr_data
+    branch = str(users["branch"].id)
+    empty_department = str(uuid4())
+    async with sessions.begin() as session:
+        await session.execute(insert(OrganizationUnitRow).values(id=empty_department, kind="department", code="HR", set_id="S02", company_id=company_ids["61003"], parent_id=company_ids["61003"], name="第二人力部", active=True))
+
+    async def read(user, action, **options):
+        return await query_hr_database(user, [SYSTEM], HRDatabaseQuery(action=action, **options))
+
+    directory = await read(branch, "departments")
+    assert directory["total"] == 2
+    assert "department_unit_id" in (await read(branch, "headcount", department_code="HR"))["error"]
+    assert (await read(branch, "headcount", department_unit_id=empty_department, as_of="2026-12-11"))["summary"]["headcount"] == 0
+    original = next(row["department_unit_id"] for row in directory["rows"] if row["department_unit_id"] != empty_department)
+    assert (await read(branch, "headcount", department_unit_id=original, as_of="2026-12-11"))["summary"]["headcount"] == 1
+    outside = (await read(str(users["admin"].id), "departments", company_code="61004"))["rows"][0]
+    assert "error" in await read(branch, "people", department_unit_id=outside["department_unit_id"])
+
+
+@pytest.mark.asyncio
+async def test_directory_people_movement_and_revocation_share_scope(hr_data):
+    users, company_ids, _ = hr_data
+    group, branch, ungranted = (str(users[key].id) for key in ("admin", "branch", "ungranted"))
+
+    async def read(user, action, **options):
+        return await query_hr_database(user, [SYSTEM], HRDatabaseQuery(action=action, **options))
+
+    assert [row["code"] for row in (await read(group, "companies"))["rows"]] == ["61001", "61003", "61004"]
+    assert [row["code"] for row in (await read(branch, "companies"))["rows"]] == ["61003"]
+    assert (await read(group, "companies", company_code="61003", include_subcompanies=True))["total"] == 2
+    assert (await read(branch, "departments", company_code="61004"))["error"]
+    assert (await read(group, "departments", department_code="HR"))["error"]
+    assert (await read(ungranted, "headcount"))["error"]
+
+    detail = await read(branch, "people", as_of="2026-12-11")
+    assert [row["psnname"] for row in detail["rows"]] == ["甲"]
+    row = detail["rows"][0]
+    assert len(row) == 29
+    assert list(row) == list(personnel_records.c.keys())
+    assert row["birthdate"] == date(1990, 1, 1)
+    assert row["un2name"] is None
+    assert row["company_unit_id"] == company_ids["61003"]
+    assert (await read(branch, "people", company_code="62001", as_of="2026-12-11"))["error"]
+    assert (await read(branch, "headcount", as_of="2026-08-30"))["summary"] == {"headcount": 3}
+    summary = await read(group, "headcount", group_by="company", as_of="2026-12-11")
+    assert summary["summary"] == {"headcount": 2}
+    assert [(row["code"], row["headcount"]) for row in summary["rows"]] == [("61001", 0), ("61003", 1), ("61004", 1)]
+    movement = await read(branch, "movement", start_date="2026-09-01", end_date="2026-09-30")
+    assert movement["summary"] == {"hires": 0, "departures": 1}
+
+    await save_account_grants(branch, AccountGrants(grants=[CompanyGrant(company_unit_id=company_ids["61004"])]))
+    assert [row["psnname"] for row in (await read(branch, "people", as_of="2026-12-11"))["rows"]] == ["下级人员"]
+    await save_account_grants(branch, AccountGrants(grants=[]))
+    assert (await read(branch, "companies"))["error"]
+
+
+@pytest.mark.asyncio
+async def test_generic_statistics_keep_current_assignment_and_company_scope(hr_data):
+    users, _, _ = hr_data
+    group, branch, ungranted = (str(users[key].id) for key in ("admin", "branch", "ungranted"))
+
+    async def read(user, action="headcount", **options):
+        query = HRDatabaseQuery(action=action, as_of="2026-12-11", **options)
+        return await query_hr_database(user, [SYSTEM], query)
+
+    education = {"field": "education", "op": "in", "value": ["研究生", "本科"]}
+    schema = await read(branch, "schema")
+    fields = {field["name"]: field for field in schema["fields"]}
+    assert fields["education"]["label"] == "最高学历"
+    assert fields["birthdate"]["type"] == "date"
+    assert "gte" in fields["birthdate"]["operators"]
+    assert (await read(ungranted, "schema"))["error"]
+
+    scoped = await read(branch, group_by=["education", "sex"], filters=[education])
+    assert scoped["summary"] == {"headcount": 1}
+    assert scoped["rows"] == [{"education": "研究生", "sex": "女", "headcount": 1}]
+
+    subsequent_group = await read(group, group_by=["education", "sex"], filters=[education], limit=1, offset=1)
+    assert subsequent_group["summary"] == {"headcount": 2}
+    assert subsequent_group["total"] == 2
+    assert subsequent_group["rows"] == scoped["rows"]
+
+    filters = [
+        {"field": "birthdate", "op": "gte", "value": "1990-01-01"},
+        {"field": "isjw", "value": 0},
+        {"field": "school", "op": "is_null"},
+        {"field": "company_code", "value": "61004"},
+    ]
+    assert (await read(branch, filters=filters))["summary"] == {"headcount": 0}
+    assert (await read(branch, company_code="61004", filters=filters))["error"]
+    assert (await read(group, "people", filters=filters))["rows"][0]["psncode"] == "B"
+    assert (await read(group, group_by=["school"], filters=filters))["rows"] == [{"school": None, "headcount": 1}]
+    assert (await read(group, group_by="company", filters=filters))["rows"][-1]["headcount"] == 1
+    assert (await read(branch, filters=[{"field": "psnname", "op": "contains", "value": "%"}]))["summary"] == {"headcount": 0}
+    assert (await read(branch, group_by=["unpublished_field"]))["error"]
+    assert (await read(branch, filters=[{"field": "isjw", "value": "0"}]))["error"]
+    assert (await read(branch, filters=[{"field": "birthdate", "value": "2026-02-30"}]))["error"]
+    assert (await read(branch, filters=[{"field": "birthdate", "op": "contains", "value": "1990"}]))["error"]
+    movement = await read(branch, "movement", group_by=["education"], start_date="2026-09-01", end_date="2026-09-30")
+    assert movement["rows"] == [{"education": "研究生", "hires": 0, "departures": 1}]
+
+
+@pytest.mark.asyncio
+async def test_system_query_selects_latest_primary_record_at_cutoff(hr_data):
+    users, _, sessions = hr_data
+    as_of = date(2026, 12, 12)
+    async with sessions() as session, session.begin():
+        template = dict((await session.execute(select(personnel_records).where(personnel_records.c.psncode == "A"))).mappings().one())
+        template.pop("record_id")
+        await session.execute(
+            insert(personnel_records),
+            [
+                {**template, "begindate": date(2026, 12, 1), "education": "本科"},
+                {**template, "begindate": date(2026, 12, 1), "education": "大专"},
+                {**template, "begindate": date(2026, 12, 2), "education": "硕士", "ismainjob": "兼职"},
+                {**template, "begindate": date(2027, 1, 1), "education": "博士"},
+                {**template, "psncode": "EXPIRED", "enddate": as_of},
+            ],
+        )
+
+    actor = str(users["branch"].id)
+    grouped = await query_hr_database(actor, [SYSTEM], HRDatabaseQuery(action="headcount", group_by=["education"], as_of=as_of))
+    assert grouped["summary"] == {"headcount": 1}
+    assert grouped["rows"] == [{"education": "大专", "headcount": 1}]
+    details = await query_hr_database(actor, [SYSTEM], HRDatabaseQuery(action="people", as_of=as_of))
+    assert [(row["psncode"], row["education"]) for row in details["rows"]] == [("A", "大专")]
+
+
+@pytest.mark.asyncio
+async def test_timeout_reports_the_query_failure_reason(monkeypatch):
+    monkeypatch.setattr(database_query, "_read", AsyncMock(side_effect=TimeoutError))
+    result = await query_hr_database("account", [SYSTEM], HRDatabaseQuery(action="headcount", group_by=["sex"]))
+    assert result == {"error": "本次数据库查询超时（20 秒）", "error_code": "query_timeout"}
+
+
+@pytest.mark.asyncio
+async def test_frontend_grant_endpoint_is_admin_only(hr_data):
+    users, company_ids, sessions = hr_data
+    async with sessions.begin() as session:
+        await session.execute(delete(hr_system_database_sources))
+    result = await query_hr_database(str(users["branch"].id), [SYSTEM], HRDatabaseQuery(action="companies"))
+    assert "error" in result
+    app = FastAPI()
+    app.include_router(database_sources.router)
+
+    @app.middleware("http")
+    async def accept_test_session(request: Request, call_next):
+        request.state.user = users[request.headers["x-test-role"]]
+        request.state.auth_source = AUTH_SOURCE_SESSION
+        return await call_next(request)
+
+    target = f"{PREFIX}/authorization/users/{users['branch'].id}"
+    data = {"grants": [{"company_unit_id": company_ids["61004"], "include_descendants": False}]}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        branch = {"x-test-role": "branch"}
+        admin = {"x-test-role": "admin"}
+        invalid = {"name": "测试库", "host": "db.example.test", "username": "reader", "database": "hr", "password": "仅用于校验的占位符" * 120}
+        failure = await client.post(PREFIX, headers=admin, json=invalid)
+        assert failure.status_code == 422
+        assert "占位符" not in failure.text
+        save_target = f"{PREFIX}/{SYSTEM}"
+        verify_target = f"{save_target}/verify"
+        assert (await client.get(PREFIX, headers=branch)).status_code == 403
+        assert (await client.get(verify_target, headers=branch)).status_code == 403
+        assert (await client.put(save_target, headers=branch)).status_code == 403
+        sources = await client.get(PREFIX, headers=admin)
+        assert sources.status_code == 200
+        [system_source] = sources.json()
+        assert system_source["id"] == SYSTEM
+        assert system_source["engine"] == "sqlite"
+        assert system_source["registered"] is False
+        assert system_source["host"] is None and system_source["database"] is None
+        verified = await client.get(verify_target, headers=admin)
+        assert verified.status_code == 200
+        assert verified.json() == system_source
+        with pytest.raises(database.DatabaseSourceError, match="先在能力中心保存"):
+            await database.check_database_sources([SYSTEM])
+        saved = await client.put(save_target, headers=admin)
+        assert saved.status_code == 200
+        assert saved.json() == {**system_source, "registered": True}
+        assert (await client.put(save_target, headers=admin)).json() == saved.json()
+        assert (await client.get(PREFIX, headers=admin)).json() == [saved.json()]
+        await database.check_database_sources([SYSTEM])
+        async with sessions() as session:
+            assert (await session.scalars(select(hr_system_database_sources.c.id))).all() == [SYSTEM]
+        assert (await client.put(target, headers=branch, json=data)).status_code == 403
+        assert len((await client.get(f"{PREFIX}/authorization/companies", headers=admin)).json()) == 4
+        assert (await client.put(target, headers=admin, json=data)).json() == data
+        assert (await client.get(target, headers=admin)).json() == data
+        assert (await client.put(target, headers=admin, json={"grants": data["grants"] * 2})).status_code == 422
+        assert (await client.put(target, headers=admin, json={"grants": [{"company_unit_id": str(uuid4())}]})).status_code == 422
+        assert (await client.get(target, headers=admin)).json() == data
+
+
+@pytest.mark.asyncio
+async def test_company_grant_batches_validate_before_replacing_existing_grants(hr_data):
+    users, _, sessions = hr_data
+    owner = str(users["branch"].id)
+    companies = [str(uuid4()) for _ in range(1001)]
+    async with sessions.begin() as session:
+        await session.execute(insert(OrganizationUnitRow), [{"id": key, "kind": "company", "code": str(i), "name": f"公司{i}", "active": True} for i, key in enumerate(companies)])
+        await session.execute(insert(company_details), [{"unit_id": key} for key in companies])
+    selection = AccountGrants(grants=[CompanyGrant(company_unit_id=key) for key in companies])
+    await save_account_grants(owner, selection)
+    selection.grants.append(CompanyGrant(company_unit_id="ffffffff-ffff-ffff-ffff-ffffffffffff"))
+    with pytest.raises(ValueError, match="公司已不存在"):
+        await save_account_grants(owner, selection)
+    async with sessions() as session:
+        remaining = await session.scalars(select(organization_user_grants.c.company_unit_id).where(organization_user_grants.c.user_id == owner))
+        assert set(remaining) == set(companies)
+
+
+@pytest.mark.asyncio
+async def test_hr_paging_counts_short_pages_and_empty_offsets(hr_data):
+    users, _, _ = hr_data
+    for offset, count in [(0, 2), (2, 1), (6, 0)]:
+        page = await query_hr_database(str(users["admin"].id), [SYSTEM], HRDatabaseQuery(action="companies", limit=2, offset=offset))
+        assert (page["total"], len(page["rows"])) == (3, count)
+
+
+@pytest.mark.parametrize("options", [{"search": "张三"}, {"company_code": " "}, {"department_code": ""}, {"start_date": "2026-01-01"}])
+def test_statistics_reject_conditions_that_would_be_ignored(options):
+    with pytest.raises(ValueError):
+        HRDatabaseQuery(action="headcount", **options)
+
+
+@pytest.mark.asyncio
+async def test_external_connection_prepares_tls_off_loop_and_uses_one_read_snapshot(monkeypatch):
+    """证书加载不能阻塞事件循环，查询失败也要释放连接池。"""
+    event_thread = threading.get_ident()
+    ctx = object()
+    connection = AsyncMock()
+    engine = MagicMock()
+    engine.begin.return_value.__aenter__.return_value = connection
+    engine.dispose = AsyncMock()
+    create_engine = MagicMock(return_value=engine)
+
+    def load_tls():
+        assert threading.get_ident() != event_thread
+        return ctx
+
+    monkeypatch.setattr(database.ssl, "create_default_context", load_tls)
+    monkeypatch.setattr(database, "create_async_engine", create_engine)
+    profile = database.DatabaseConnection(name="人力库", host="db.example.test", username="reader", database="hr", password="test-only", tls=True)
+    with pytest.raises(TimeoutError):
+        async with database.external_read_connection(profile) as opened:
+            assert opened is connection
+            assert create_engine.call_args.kwargs["connect_args"]["ssl"] is ctx
+            assert str(connection.execute.await_args.args[0]) == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+            raise TimeoutError
+    engine.dispose.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_external_credentials_are_encrypted_and_query_requires_binding(hr_data, monkeypatch):
+    users, _, sessions = hr_data
+    checked_views = []
+
+    class Connection:
+        async def execute(self, statement):
+            checked_views.append(str(statement))
+
+    @asynccontextmanager
+    async def validated_connection(profile):
+        assert profile.host == "db.example.test"
+        yield Connection()
+
+    cipher = CredentialsCipher.from_keys([Fernet.generate_key()])
+    monkeypatch.setattr(database, "get_credentials_cipher", lambda: cipher)
+    monkeypatch.setattr(database, "external_read_connection", validated_connection)
+    password = "测试连接密码"
+    source = await database.register_database_source(database.DatabaseConnection(name="外部人力库", host="db.example.test", username="reader", database="hr", password=password))
+    assert "hr_organization_units" in checked_views[0] and "hr_personnel_records" in checked_views[1]
+    async with sessions() as session:
+        encrypted = await session.scalar(select(hr_database_sources.c.encrypted_password))
+    assert encrypted != password and cipher.decrypt_text(encrypted) == password
+    public = (await database.list_database_sources())[1]
+    assert password not in public.model_dump_json()
+    assert (await database.load_external_source(source.id))[1].password.get_secret_value() == password
+    result = await query_hr_database(str(users["branch"].id), [SYSTEM], HRDatabaseQuery(action="companies", source=source.id))
+    assert result.get("error")
+
+@pytest.mark.asyncio
+async def test_hr_profile_is_scoped_deduplicated_and_aggregate_only(hr_data):
+    users, company_ids, _ = hr_data
+
+    async def read(key, **opts):
+        return await query_hr_database(str(users[key].id), [SYSTEM], HRDatabaseQuery(action="profile", as_of="2026-12-11", **opts))
+
+    assert "error" in await read("ungranted")
+    assert "error" in await read("branch", company_code="61004")
+    data = await read("branch")
+    assert data["summary"] == {"headcount": 1}
+    assert "rows" not in data
+    profile = data["profile"]
+    assert profile["companies"] == profile["departments"] == profile["names"] == 1
+    assert profile["groups"]["sex"] == [["女", 1]]
+    assert profile["groups"]["un2name"] == [["未填报", 1]]
+    assert profile["groups"]["age"] == [["35–44 岁", 1]]
+    assert "甲" not in str(profile) and company_ids["61003"] not in str(profile)
+    assert "1990-01-01" not in str(profile)
+    assert (await read("admin"))["summary"] == {"headcount": 2}
+    assert (await read("branch", filters=[{"field": "sex", "value": "男"}]))["summary"] == {"headcount": 0}

@@ -44,6 +44,15 @@ def _make_request(messages):
     return _FakeRequest(messages)
 
 
+def test_debug_log_excludes_unredacted_message_content(caplog):
+    """无论用户输入还是隐藏的框架消息，都不应在脱敏前记录正文。"""
+    caplog.set_level("DEBUG", logger=InputSanitizationMiddleware.__module__)
+    request = _make_request([HumanMessage("测试正文甲"), HumanMessage("测试正文乙", additional_kwargs={"hide_from_ui": True})])
+    _make_middleware()._process_request(request)
+    assert "位置=0" in caplog.text
+    assert "测试正文" not in caplog.text
+
+
 # ---------------------------------------------------------------------------
 # _check_user_content——清规投入。
 # ---------------------------------------------------------------------------

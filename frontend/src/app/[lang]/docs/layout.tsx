@@ -2,7 +2,7 @@ import "katex/dist/katex.min.css";
 
 import { Search } from "nextra/components";
 import { getPageMap } from "nextra/page-map";
-import { Layout } from "nextra-theme-docs";
+import { LastUpdated, Layout } from "nextra-theme-docs";
 
 import { DocsHtmlLang } from "@/components/docs/docs-html-lang";
 import { DocsLanguageProvider } from "@/components/docs/docs-language-context";
@@ -12,6 +12,7 @@ import { Header } from "@/components/landing/header";
 import { getLocaleByLang } from "@/core/i18n/locale";
 import { getI18n } from "@/core/i18n/server";
 import "nextra-theme-docs/style.css";
+import "./docs.css";
 
 const i18n = [
   { locale: "en", name: "English" },
@@ -24,8 +25,8 @@ export default async function DocLayout({ children, params }) {
   const pages = await getPageMap(`/${lang}`);
   const pageMap = buildLocalizedDocsPageMap(`/${lang}/docs`, pages);
   const { t } = await getI18n(locale);
-  // 页面查找每个语言都保留一个索引(见脚本/ build-search-index.mjs );
-  // lang 过滤器还显示如果 <html lang> 尚未同步的查询。
+  const { dark, light, system } = t.settings.appearance;
+  // 按路由语言限定搜索范围，切换语言时无需等待页面属性同步。
   const search = (
     <Search
       className="[&_input]:border-border [&_input]:bg-secondary/60 [&_input]:border"
@@ -50,13 +51,19 @@ export default async function DocLayout({ children, params }) {
           />
         }
         pageMap={pageMap}
-        // 搜索自定义头条中的活。 Nextra 自己的移动菜单
-        // 从未显示， 二例会盗取 Cmd/Ctrl+K 快捷键。
+        // 桌面与移动菜单共用页头搜索，避免主题重复注册快捷键。
         search={null}
-        docsRepositoryBase="https://github.com/bytedance/deer-flow/tree/main/frontend"
-        footer={<Footer className="mt-0" />}
+        docsRepositoryBase="https://github.com/fanjin2020/SinopharmClaw/tree/sinopharm/frontend"
+        editLink={null}
+        feedback={{ content: null }}
+        copyPageButton={lang !== "zh"}
+        toc={{ title: t.home.onThisPage, backToTop: t.home.backToTop }}
+        themeSwitch={{ dark, light, system }}
+        lastUpdated={
+          <LastUpdated locale={locale}>{t.home.lastUpdated}</LastUpdated>
+        }
+        footer={<Footer locale={locale} className="mt-0" />}
         i18n={i18n}
-        // ... 您的额外布局选项
       >
         <DocsHtmlLang lang={lang} />
         <span hidden data-pagefind-filter={`lang:${lang}`} />

@@ -14,6 +14,7 @@ WRITE_ELISION_PLACEHOLDER_TEMPLATE = "[content elided: {chars} chars; this write
 # 仅主机/ 每运行的能力。 保持此依赖性: 运行时
 # 工人在导入此密钥时， 不得初始化工具/ 洗手包。
 CONVERSATION_READER_CONTEXT_KEY = "__conversation_reader"
+HR_DATABASE_READER_KEY = "__hr_database_reader"
 CONVERSATION_TOOL_USE = "deerflow.tools.conversation:read_conversation"
 # 由此工具的工具输出预算条目网关来表示读者页面的大小。
 CONVERSATION_TOOL_NAME = "read_conversation"

@@ -359,11 +359,27 @@ async def test_installed_store_is_used_by_managers_built_without_one(session_fac
 
 
 @pytest.mark.asyncio
+async def test_token_client_setup_does_not_block_lease_renewal(endpoint, monkeypatch):
+    # 记录线程即可判断客户端初始化是否占用续租所在的事件循环，避免依赖本机证书加载速度。
+    loop_thread = threading.get_ident()
+    init_threads = []
+    offline_client = httpx.AsyncClient
+
+    def build_client(*args, **kwargs):
+        init_threads.append(threading.get_ident())
+        return offline_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", build_client)
+    manager = OAuthTokenManager.from_extensions_config(_config())
+    assert await manager.get_authorization_header(SERVER) == "Bearer access-1"
+    assert len(init_threads) == 1 and init_threads[0] != loop_thread
+
+
+@pytest.mark.asyncio
 async def test_without_a_store_tokens_stay_in_process(endpoint):
     assert await OAuthTokenManager.from_extensions_config(_config()).get_authorization_header(SERVER) == "Bearer access-1"
     _expire_access_tokens()
-    # 今天的行为:从所配置的种子开始一个新的管理者，
-    # 拒绝者将补救命名为"光" HTTP )400.
+    # 新实例只能拿到已经失效的初始令牌，应明确提示重新授权。
     with pytest.raises(McpOAuthReauthorizationRequired, match="configuring a new refresh token") as rejected:
         await OAuthTokenManager.from_extensions_config(_config()).get_authorization_header(SERVER)
     assert "DEER_FLOW_CREDENTIALS_KEY" not in str(rejected.value)
@@ -540,7 +556,7 @@ def test_a_slow_token_response_keeps_its_lease_until_the_token_lands(session_fac
     monkeypatch.setattr(oauth_store, "REFRESH_LEASE_SECONDS", 0.6)
     monkeypatch.setattr(oauth_store, "REFRESH_POLL_SECONDS", 0.05)
 
-    # 流出约1.8 s:为租借地的3倍。
+    # 服务端分块响应约 1.8 秒，跨越三个租期，另一个实例应等待刷新结果。
     with _SlowStreamingTokenServer(chunks=6, chunk_delay=0.3) as server:
         config = _config(token_url=server.url)
         a = _replica(session_factory, cipher, config)

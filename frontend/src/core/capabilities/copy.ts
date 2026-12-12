@@ -30,6 +30,8 @@ const en = {
   selected: "Choose capabilities",
   unavailable: "Unavailable",
   hint: "Choose the plugins and skills this agent can use. Changes apply on the next run, including delegated tasks.",
+  databaseSkillsHint:
+    "Select skills that define business rules and report formats. Assigned users run these rules with their own data permissions.",
   version: "Catalog version",
   noPlugins: "No configured plugins",
   invalidUrl: "Enter an HTTP or HTTPS server URL.",
@@ -65,6 +67,8 @@ const zh: typeof en = {
   selected: "选择能力",
   unavailable: "当前不可用",
   hint: "选择此 Agent 使用的插件与技能，下次运行时生效，委派任务也会沿用。",
+  databaseSkillsHint:
+    "勾选用于定义统计口径和报告格式的技能。分配给其他账号后，仍按各账号自身的数据权限查询。",
   version: "目录版本",
   noPlugins: "暂无已配置插件",
   invalidUrl: "请输入 HTTP 或 HTTPS 服务地址。",

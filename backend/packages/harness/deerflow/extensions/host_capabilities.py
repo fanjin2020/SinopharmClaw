@@ -63,16 +63,19 @@ class HostCapabilities:
         for binding in mutation_bindings.values():
             owners.update(binding.access.skill_mutations.owners)
 
+        # 先在局部准备，等全部检查和服务初始化成功后再统一发布，避免失败时留下部分绑定。
+        pending = {}
         for source, binding in access.items():
             evidence = None
             if binding.access.evidence.owners:
                 evidence = HostCompletedRunEvidenceReader(self.run_store, self.event_store, plugin_id=binding.plugin_id, owner_ids=binding.access.evidence.owners)
             if source in mutation_bindings:
-                # 拒绝在无支持商店上安装工作外观自动 API.
+                # 自动发布需要来自受支持存储的运行证据。
                 evidence._supported()
-            self.bindings[source] = (evidence, None)
+            pending[source] = (evidence, None)
 
         if not owners:
+            self.bindings = pending
             return
         if self.config.database.backend not in {"sqlite", "postgres"}:
             raise HostCapabilityError("UNSUPPORTED_TOPOLOGY")
@@ -112,11 +115,12 @@ class HostCapabilities:
                 factory = HostSkillMutationService
             scanner = CandidateScanner(get_app_config)
             for source, binding in mutation_bindings.items():
-                evidence, _ = self.bindings[source]
+                evidence, _ = pending[source]
                 service = factory(binding, runtime=self.runtime, evidence=evidence, storage_factory=self.storage_factory, scanner=scanner, workers=self.workers, recovery=self.recovery)
                 self._services.append(service)
-                self.bindings[source] = (evidence, service)
+                pending[source] = (evidence, service)
         self._maintenance = asyncio.create_task(self._maintain(), name="skill-mutation-recovery")
+        self.bindings = pending
 
     async def _maintain(self):
         while True:
@@ -129,6 +133,7 @@ class HostCapabilities:
 
     async def close(self):
         async def drain():
+            self.bindings.clear()
             if self._maintenance is not None:
                 self._maintenance.cancel()
                 await asyncio.gather(self._maintenance, return_exceptions=True)

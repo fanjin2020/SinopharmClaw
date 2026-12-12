@@ -38,13 +38,14 @@ from app.gateway.auth.session_cookie_state import SKIP_AUTH_CSRF_COOKIE_STATE_AT
 from app.gateway.auth.user_provisioning import get_or_provision_oidc_user
 from app.gateway.csrf_middleware import CSRF_COOKIE_NAME, _request_origin, auth_csrf_cookie_settings, generate_csrf_token, is_secure_request
 from app.gateway.deps import get_current_user_from_request, get_local_provider
+from app.gateway.sensitive_input import SensitiveInputRoute
 from app.gateway.utils import constant_time_equals
 from deerflow.config.auth_config import OIDCAuthConfig, OIDCProviderConfig
 from deerflow.persistence.login_throttle import LoginThrottleStore
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"], route_class=SensitiveInputRoute)
 
 
 # 请求/答复模式
@@ -127,21 +128,26 @@ def _validate_strong_password(value: str) -> str:
     return value
 
 
-class RegisterRequest(BaseModel):
-    """Request model for user registration."""
+class NewLocalAccount(BaseModel):
+    """邮箱账号的统一开户凭据。"""
 
     email: EmailStr
-    password: str = Field(..., min_length=8)
-    remember_me: bool = True
+    password: str = Field(..., min_length=8, repr=False)
 
     _strong_password = field_validator("password")(classmethod(lambda cls, v: _validate_strong_password(v)))
+
+
+class RegisterRequest(NewLocalAccount):
+    """Request model for user registration."""
+
+    remember_me: bool = True
 
 
 class ChangePasswordRequest(BaseModel):
     """Request model for password change (also handles setup flow)."""
 
-    current_password: str
-    new_password: str = Field(..., min_length=8)
+    current_password: str = Field(repr=False)
+    new_password: str = Field(..., min_length=8, repr=False)
     new_email: EmailStr | None = None
     remember_me: bool | None = None
 

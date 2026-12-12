@@ -48,7 +48,7 @@ def _load_or_create_secret() -> str:
     try:
         return read_or_create_secret_file(secret_file, lambda: secrets.token_urlsafe(32))
     except OSError as exc:
-        raise RuntimeError(f"Failed to read or persist the JWT secret at {secret_file}. Set AUTH_JWT_SECRET explicitly or fix DEER_FLOW_HOME/base directory permissions so DeerFlow can keep a stable auth secret.") from exc
+        raise RuntimeError(f"Failed to read or persist the JWT secret at {secret_file}. Set AUTH_JWT_SECRET explicitly or fix DEER_FLOW_HOME/base directory permissions so SinopharmClaw can keep a stable auth secret.") from exc
 
 
 def get_auth_config() -> AuthConfig:

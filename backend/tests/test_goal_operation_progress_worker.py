@@ -11,6 +11,7 @@ import socket
 from types import SimpleNamespace
 
 import pytest
+import pytest_asyncio
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -71,23 +72,25 @@ def _operations(indices, *, prefix="call", text="Work remains", status="success"
     return messages
 
 
-@pytest.fixture(autouse=True)
-def _no_models_or_network(monkeypatch):
+@pytest_asyncio.fixture(autouse=True)
+async def _no_models_or_network(monkeypatch):
+    # Windows 在创建事件循环时先建立内部唤醒通道。循环就绪后再禁止测试代码连接网络。
     def denied(*_args, **_kwargs):
         raise AssertionError("Goal worker regression attempted a provider/network call")
 
     from deerflow import models
     from deerflow.runtime import goal
 
-    monkeypatch.setattr(socket.socket, "connect", denied)
-    monkeypatch.setattr(socket.socket, "connect_ex", denied)
-    monkeypatch.setattr(models, "create_chat_model", denied)
-    monkeypatch.setattr(goal, "create_chat_model", denied)
-
     async def unresolved(_goal, _messages, **_kwargs):
         return GoalEvaluation(satisfied=False, blocker="goal_not_met_yet", reason="Fixed unresolved control", evidence_summary="")
 
-    monkeypatch.setattr(worker, "evaluate_goal_completion", unresolved)
+    with monkeypatch.context() as guard:
+        guard.setattr(socket.socket, "connect", denied)
+        guard.setattr(socket.socket, "connect_ex", denied)
+        guard.setattr(models, "create_chat_model", denied)
+        guard.setattr(goal, "create_chat_model", denied)
+        guard.setattr(worker, "evaluate_goal_completion", unresolved)
+        yield
 
 
 async def _seed(saver, mode, thread_id, messages):

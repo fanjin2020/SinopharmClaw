@@ -166,3 +166,32 @@ it("does not display a colon hint for generic YAML failures", async () => {
   expect(screen.getByText("Invalid YAML")).toBeTruthy();
   expect(screen.queryByText("Quote colon values")).toBeNull();
 });
+
+it("让上下文、重载与安装共用操作行并保留诊断说明", async () => {
+  api.load.mockResolvedValue([]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SkillDiagnostics
+        userId="owner"
+        renderToolbar={(reload) => (
+          <header>
+            <button>Skill 上下文</button>
+            {reload}
+            <button>安装 .skill</button>
+          </header>
+        )}
+      />
+    </QueryClientProvider>,
+  );
+  const bar = screen.getByRole("banner");
+  expect([...bar.querySelectorAll("button")].map((b) => b.textContent)).toEqual(
+    ["Skill 上下文", "Reload skills", "安装 .skill"],
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Reload skills" })
+        .disabled,
+    ).toBe(false),
+  );
+  expect(screen.getByText(/Only YAML syntax errors/)).toBeTruthy();
+});

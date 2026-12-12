@@ -31,13 +31,14 @@ Architecture (docker-compose-dev):
 from __future__ import annotations
 
 import logging
+import ntpath
 import os
 import posixpath
 import re
 import secrets
 import time
 from contextlib import asynccontextmanager
-from pathlib import PurePosixPath
+from pathlib import PurePosixPath, PureWindowsPath
 
 import urllib3
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -151,35 +152,30 @@ PROVISIONER_API_KEY = os.environ.get("PROVISIONER_API_KEY", "")
 NODE_HOST = os.environ.get("NODE_HOST", "host.docker.internal")
 
 
+def _host_paths(base: str):
+    """由部署方配置的根目录决定目标主机的路径规则，不依赖当前进程所在操作系统。"""
+    return ntpath if re.match(r"^[A-Za-z]:[\\/]", base) or "\\" in base else posixpath
+
+
 def join_host_path(base: str, *parts: str) -> str:
-    """Join host filesystem path segments while preserving native style."""
+    """按目标主机的根路径格式拼接挂载目录。"""
     if not parts:
         return base
 
-    if re.match(r"^[A-Za-z]:[\\/]", base) or base.startswith("\\\\") or "\\" in base:
-        from pathlib import PureWindowsPath
-
-        result = PureWindowsPath(base)
-        for part in parts:
-            result /= part
-        return str(result)
-
-    from pathlib import Path
-
-    result = Path(base)
-    for part in parts:
-        result /= part
-    return str(result)
+    if _host_paths(base) is ntpath:
+        return str(PureWindowsPath(base, *parts))
+    return str(PurePosixPath(base, *parts))
 
 
 def _host_base_dir_for_extra_mounts() -> str:
-    """Return the host-visible DeerFlow state root used for controlled mounts."""
+    """返回用于校验附加挂载路径的状态目录。"""
     if DEER_FLOW_HOST_BASE_DIR:
-        return os.path.normpath(DEER_FLOW_HOST_BASE_DIR)
+        return _host_paths(DEER_FLOW_HOST_BASE_DIR).normpath(DEER_FLOW_HOST_BASE_DIR)
 
-    normalized_threads = os.path.normpath(THREADS_HOST_PATH)
-    if os.path.basename(normalized_threads) == "threads":
-        return os.path.dirname(normalized_threads)
+    paths = _host_paths(THREADS_HOST_PATH)
+    normalized_threads = paths.normpath(THREADS_HOST_PATH)
+    if paths.basename(normalized_threads) == "threads":
+        return paths.dirname(normalized_threads)
     return ""
 
 
@@ -188,7 +184,9 @@ def _is_path_under_base(path: str, base: str) -> bool:
     if not base:
         return False
     try:
-        return os.path.commonpath([os.path.normpath(path), os.path.normpath(base)]) == os.path.normpath(base)
+        paths = _host_paths(base)
+        root = paths.normpath(base)
+        return paths.commonpath([root, paths.normpath(path)]) == root
     except ValueError:
         return False
 
@@ -251,11 +249,12 @@ def _validated_extra_mounts(
         raise HTTPException(status_code=400, detail=f"Too many extra mounts; max is {MAX_EXTRA_MOUNTS}")
 
     host_base_dir = _host_base_dir_for_extra_mounts()
+    paths = _host_paths(host_base_dir)
     seen_container_paths: set[str] = set()
     validated: list[ExtraMount] = []
     for mount in extra_mounts:
-        host_path = os.path.normpath(mount.host_path)
-        if not os.path.isabs(host_path):
+        host_path = paths.normpath(mount.host_path)
+        if not paths.isabs(host_path):
             raise HTTPException(status_code=400, detail=f"Extra mount host path must be absolute: {mount.host_path}")
         if not _is_path_under_base(host_path, host_base_dir):
             raise HTTPException(status_code=400, detail=f"Extra mount host path is outside DeerFlow state: {mount.host_path}")
@@ -374,8 +373,9 @@ def _extra_mount_pvc_sub_path(host_path: str) -> str:
     if not _is_path_under_base(host_path, host_base_dir):
         raise HTTPException(status_code=400, detail=f"Extra mount host path is outside DeerFlow state: {host_path}")
 
-    rel_path = os.path.relpath(os.path.normpath(host_path), host_base_dir)
-    rel_parts = [part for part in rel_path.replace(os.sep, "/").split("/") if part and part != "."]
+    paths = _host_paths(host_base_dir)
+    rel_path = paths.relpath(paths.normpath(host_path), host_base_dir)
+    rel_parts = [part for part in rel_path.split(paths.sep) if part and part != "."]
     if not rel_parts or any(part == ".." for part in rel_parts):
         raise HTTPException(status_code=400, detail=f"Invalid extra mount host path: {host_path}")
     return posixpath.join("deer-flow", *rel_parts)

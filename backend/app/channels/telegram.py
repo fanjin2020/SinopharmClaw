@@ -1073,7 +1073,7 @@ class TelegramChannel(Channel):
             },
             status="connected",
         )
-        logger.info("[Telegram] bound chat=%s user=%s to DeerFlow user=%s connection=%s", chat_id, user_id, owner_user_id, connection["id"])
+        logger.info("[Telegram] bound chat=%s user=%s to SinopharmClaw user=%s connection=%s", chat_id, user_id, owner_user_id, connection["id"])
         text = await self._connect_reply_text("connected", owner_user_id=owner_user_id)
         await self._run_on_telegram_loop(update.message.reply_text(text))
         return True
@@ -1145,7 +1145,7 @@ class TelegramChannel(Channel):
                 return
         if not self._check_user(update.effective_user.id):
             return
-        await update.message.reply_text("Welcome to DeerFlow! Send me a message to start a conversation.\nType /help for available commands.")
+        await update.message.reply_text("Welcome to SinopharmClaw! Send me a message to start a conversation.\nType /help for available commands.")
 
     async def _process_incoming_with_reply(
         self,
@@ -1259,7 +1259,7 @@ class TelegramChannel(Channel):
         user_id = str(update.effective_user.id)
         msg_id = str(update.message.message_id)
 
-        # topic_id 确定信息地图到哪个 DeerFlow 会话。
+        # topic_id 确定信息地图到哪个 SinopharmClaw 会话。
         # 在私人聊天中，使用 None,使所有消息共享一单
         # 会话(商店密钥变为"通道: chat_id ").
         # 在分组聊天中，使用回信id或当

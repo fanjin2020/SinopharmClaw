@@ -31,6 +31,7 @@ from app.gateway.routers import (
     channel_connections,
     channels,
     console,
+    database_sources,
     features,
     feedback,
     github_webhooks,
@@ -174,7 +175,7 @@ async def _ensure_admin_user(app: FastAPI) -> None:
 
     After admin creation, migrate orphan threads from the LangGraph
     store (metadata.user_id unset) to the admin account. This is the
-    "no-auth → with-auth" upgrade path: users who ran DeerFlow without
+    "no-auth → with-auth" upgrade path: users who ran SinopharmClaw without
     authentication have existing LangGraph thread data that needs an
     owner assigned.
         First boot (no admin exists):
@@ -1098,11 +1099,11 @@ def create_app() -> FastAPI:
     openapi_url = "/openapi.json" if config.enable_docs else None
 
     app = FastAPI(
-        title="DeerFlow API Gateway",
+        title="SinopharmClaw API Gateway",
         description="""
-## DeerFlow API Gateway
+## SinopharmClaw API Gateway
 
-API Gateway for DeerFlow - A LangGraph-based AI agent backend with sandbox execution capabilities.
+API Gateway for SinopharmClaw - A LangGraph-based AI agent backend with sandbox execution capabilities.
 
 ### Features
 
@@ -1150,7 +1151,7 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
             },
             {
                 "name": "threads",
-                "description": "Manage DeerFlow thread-local filesystem data",
+                "description": "Manage SinopharmClaw thread-local filesystem data",
             },
             {
                 "name": "agents",
@@ -1336,9 +1337,11 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 行政用户管理(名单+角色分配。 RFC )#4063/#3462)2个缺口。
     # 只有在启用了认证时才注册——表面没有意义
     # (而守卫无法到达),没有经过认证的呼叫者。
-    from app.gateway.routers import admin_users
+    from app.gateway.routers import admin_users, organization
 
     app.include_router(admin_users.router)
+    app.include_router(organization.router)
+    app.include_router(database_sources.router)
 
     # MCP API 安装在 /api/mcp
     app.include_router(capabilities.router)

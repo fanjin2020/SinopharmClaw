@@ -141,7 +141,7 @@ async def test_oidc_login_redirect_preserves_configured_endpoint_query(monkeypat
     assert query["response_type"] == ["code"]
     assert query["client_id"] == [provider.client_id]
     assert query["code_challenge_method"] == ["S256"]
-    state = oidc_state._verify_state_signed(response.cookies["df_oidc_state_keycloak"])
+    state = oidc_state._verify_state_signed(response.cookies["sc_oidc_state_keycloak"])
     assert state is not None
     assert query["state"] == [state.state]
     assert query["nonce"] == [state.nonce]
@@ -166,7 +166,7 @@ async def test_oidc_login_stores_only_a_safe_next_path(monkeypatch, next_query, 
     response = await _start_oidc_login(monkeypatch, _provider_config(), path=f"/api/v1/auth/oauth/keycloak?next={next_query}")
 
     assert response.status_code == 302
-    state = oidc_state._verify_state_signed(response.cookies["df_oidc_state_keycloak"])
+    state = oidc_state._verify_state_signed(response.cookies["sc_oidc_state_keycloak"])
     assert state is not None
     assert state.next_path == expected
 
@@ -545,6 +545,20 @@ def test_oidc_redirect_uri_fallback_plain_host_when_no_proxy_headers():
     result = _resolve_oidc_redirect_uri(req, "keycloak", cfg)
 
     assert result == "http://localhost:8001/api/v1/auth/callback/keycloak"
+
+
+def test_oidc_state_accepts_in_flight_login_and_clears_both_names():
+    from fastapi import Request, Response
+
+    from app.gateway.auth import oidc_state
+
+    payload = oidc_state.OIDCStatePayload(provider="keycloak", state="old")
+    signed = oidc_state._sign_state_payload(payload)
+    request = Request({"type": "http", "scheme": "https", "path": "/api/v1/auth/callback/keycloak", "headers": [(b"cookie", f"df_oidc_state_keycloak={signed}".encode())]})
+    assert oidc_state.get_state_cookie(request, "keycloak") == payload
+    response = Response()
+    oidc_state.delete_state_cookie(response, request, "keycloak")
+    assert {cookie.split("=")[0] for cookie in response.headers.getlist("set-cookie")} == {"sc_oidc_state_keycloak", "df_oidc_state_keycloak"}
 
 
 def test_oidc_callback_rejects_non_ascii_state_as_mismatch(monkeypatch):

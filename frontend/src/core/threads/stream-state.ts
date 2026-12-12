@@ -147,7 +147,7 @@ export function reduceThreadStateUpdates(
       }
     }
 
-    // DeerFlow ' merge_todos 将"这个节点没有触摸到todo" null 视为""""""""""""""""""""""""""""""""""""""""""""""""
+    // SinopharmClaw ' merge_todos 将"这个节点没有触摸到todo" null 视为""""""""""""""""""""""""""""""""""""""""""""""""
     // """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
     if (
       Object.hasOwn(update, "todos") &&

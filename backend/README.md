@@ -2,6 +2,13 @@
 
 后端提供 FastAPI 网关和智能体运行时。网关负责认证、账号管理、会话和模型接口，并提供扩展入口。智能体在共享运行时内读取会话状态，按权限调用工具并回传运行事件。
 
+## 人力查询和文件导出
+
+- 数据库智能体在 `database_capabilities` 下保存 `auto_route`、`general_chat`、`data_query`、`skill_guidance`、`report_history` 和 `export_formats`。已绑定的连接和当前账号组织授权仍由网关核验。
+- 综合报告使用 `query_hr_database(action="profile")`。查询在同一个有效主职快照中分批汇总。需要完整的 29 列，调用方不能直接指定 SQL。期间变动另用 `movement`。
+- `GET /api/threads/{thread_id}/report?message_id=...&format=pdf` 支持 `pdf`、`docx`、`xlsx`。只处理当前会话中可见、成功完成的回答，复核智能体授权和导出格式。图表仅来自该运行在回答前已取得的单份完整汇总，找不到可核对的快照时只导出正文。
+- 安装依赖后重启网关。Docker 镜像已包含文泉驿中文字体。其他环境可将 `SC_REPORT_FONT` 指向可读的中文 TrueType 字体。历史回答导出保留原统计日期，不对业务库重新取数。
+
 ## 目录
 
 | 目录 | 职责 |
@@ -34,3 +41,5 @@ make lint
 网关的账号、会话和运行记录可保存在 SQLite 或 PostgreSQL。单机 SQLite 文件名为 `deerflow.db`。登录账号由 `users` 保存，用户偏好通过 `user_preferences` 按账号关联。角色用于资源和工具授权，业务接口仍应按当前用户核验数据范围。
 
 数据库结构通过 Alembic 迁移管理。接口、配置和认证方式见[后端文档](docs/README.md)及[开发约定](AGENTS.md)。
+
+人力查询使用当前登录账号的公司授权和智能体已保存的数据源。外部 PostgreSQL 视图必须为授权范围内的每个公司编码提供唯一有效映射。一次查询中的映射校验、明细和统计共用同一个只读快照。遇到缺失或重复映射时，先核对视图里的公司编码、类型和有效状态，再重新查询。

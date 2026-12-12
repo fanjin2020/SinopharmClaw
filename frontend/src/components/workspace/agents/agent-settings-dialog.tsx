@@ -21,8 +21,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AgentDatabaseCapabilities } from "@/components/workspace/agents/agent-database-capabilities";
+import { AgentDatabaseSources } from "@/components/workspace/agents/agent-database-sources";
 import { useUpdateAgent } from "@/core/agents";
 import type { Agent, ReasoningEffort } from "@/core/agents";
+import { defaultDatabaseCapabilities } from "@/core/agents/types";
 import { useKnowledgeBaseEnabled } from "@/core/features";
 import { useI18n } from "@/core/i18n/hooks";
 import {
@@ -99,6 +102,7 @@ export function AgentSettingsDialog({
   const modelStatusId = useId();
   const thinkingHintId = useId();
   const effortHintId = useId();
+  const databaseContextHintId = useId();
   const updateAgent = useUpdateAgent();
   // 即使背景回溯更新智能体道具),仍保留开口快照。
   const [initialSelections] = useState(() => ({
@@ -108,11 +112,23 @@ export function AgentSettingsDialog({
     model: agent.model ?? DEFAULT_MODEL_VALUE,
     thinking: thinkingEnabledToSelection(agent.thinking_enabled),
     reasoningEffort: agent.reasoning_effort ?? INHERIT_VALUE,
+    databaseSources: agent.database_source_ids ?? [],
+    capabilities: agent.database_capabilities ?? defaultDatabaseCapabilities,
+    databaseFollowUpContext: agent.database_follow_up_context ?? true,
   }));
   const [plugins, setPlugins] = useState<string[] | null>(
     agent.mcp_plugins ?? null,
   );
   const [skills, setSkills] = useState<string[] | null>(agent.skills ?? null);
+  const [databaseSources, setDatabaseSources] = useState(
+    initialSelections.databaseSources,
+  );
+  const [capabilities, setCapabilities] = useState(
+    initialSelections.capabilities,
+  );
+  const [databaseFollowUpContext, setDatabaseFollowUpContext] = useState(
+    initialSelections.databaseFollowUpContext,
+  );
   const [toolGroups, setToolGroups] = useState<string[] | null>(
     agent.tool_groups ?? null,
   );
@@ -245,6 +261,22 @@ export function AgentSettingsDialog({
             mcp_plugins: plugins,
           }),
           ...(!sameSelection(skills, initialSelections.skills) && { skills }),
+          ...(!sameSelection(
+            databaseSources,
+            initialSelections.databaseSources,
+          ) && {
+            database_source_ids: databaseSources,
+          }),
+          ...(databaseSources.length > 0 &&
+            (initialSelections.databaseSources.length === 0 ||
+              databaseFollowUpContext !==
+                initialSelections.databaseFollowUpContext) && {
+              database_follow_up_context: databaseFollowUpContext,
+            }),
+          ...(databaseSources.length > 0 &&
+            capabilities !== initialSelections.capabilities && {
+              database_capabilities: capabilities,
+            }),
           ...(toolGroupsChanged && {
             tool_groups: toolGroups,
           }),
@@ -293,7 +325,42 @@ export function AgentSettingsDialog({
         </DialogHeader>
 
         <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain px-1 py-1">
+          <AgentDatabaseSources
+            value={databaseSources}
+            onChange={setDatabaseSources}
+          />
+          {databaseSources.length > 0 && (
+            <fieldset className="space-y-2 rounded-md border p-3">
+              <legend className="px-1 text-sm font-medium">
+                {t.agents.settingsDatabaseContext}
+              </legend>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={databaseFollowUpContext}
+                  aria-describedby={databaseContextHintId}
+                  onChange={(event) =>
+                    setDatabaseFollowUpContext(event.target.checked)
+                  }
+                />
+                {t.agents.settingsDatabaseFollowUpContext}
+              </label>
+              <p
+                id={databaseContextHintId}
+                className="text-muted-foreground text-xs"
+              >
+                {t.agents.settingsDatabaseContextHint}
+              </p>
+            </fieldset>
+          )}
+          {databaseSources.length > 0 && (
+            <AgentDatabaseCapabilities
+              value={capabilities}
+              onChange={setCapabilities}
+            />
+          )}
           <AgentCapabilitySelection
+            databaseBound={databaseSources.length > 0}
             plugins={plugins}
             skills={skills}
             toolGroups={toolGroups}

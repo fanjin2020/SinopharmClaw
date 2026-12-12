@@ -16,8 +16,9 @@ from deerflow.models.factory import create_chat_model
 @pytest.mark.parametrize("thinking_enabled,effort", [(True, None), (True, "medium"), (True, "high"), (False, "minimal")])
 def test_gemini_example_request(thinking_enabled, effort):
     example = (Path(__file__).resolve().parents[2] / "config.example.yaml").read_text(encoding="utf-8")
-    block = example.split("  # Example: Gemini model via ", 1)[1].split("\n\n", 1)[0]
-    lines = block[block.index("  # - name:") :].splitlines()
+    # 以模型标识定位示例，避免依赖说明文字的语言。
+    start = example.index("  # - name: gemini-3.1-pro-preview\n")
+    lines = example[start:].split("\n\n", 1)[0].splitlines()
     settings = yaml.safe_load("\n".join(line.removeprefix("  # ") for line in lines))[0]
     settings["api_key"] = "test-key"
     config = AppConfig(models=[ModelConfig(**settings)], sandbox=SandboxConfig(use="deerflow.sandbox.local:LocalSandboxProvider"))

@@ -90,7 +90,7 @@ def validate_mcp_task_config_snapshot(extensions_config: ExtensionsConfig) -> No
     if current_interceptors != startup_interceptors:
         changed.append("mcpInterceptors")
     names = ", ".join(changed) or "<unknown>"
-    raise McpTaskConfigurationError(f"MCP task-enabled server configuration changed after Gateway startup ({names}); restart DeerFlow before using durable task tools")
+    raise McpTaskConfigurationError(f"MCP task-enabled server configuration changed after Gateway startup ({names}); restart SinopharmClaw before using durable task tools")
 
 
 def get_mcp_task_oauth_token_manager(extensions_config: ExtensionsConfig) -> OAuthTokenManager:

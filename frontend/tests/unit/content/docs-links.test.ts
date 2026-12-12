@@ -56,6 +56,26 @@ function resolveDocsPath(
 }
 
 describe("documentation content links", () => {
+  it("中文手册首页覆盖全部产品章节，图和下载文件可随站点发布", () => {
+    const directory = join(CONTENT_ROOT, "zh", "application");
+    const home = readFileSync(join(CONTENT_ROOT, "zh", "index.mdx"), "utf8");
+    const links = extractLinks(home).map(({ href }) => href);
+    expect(links).toContain("/handbook/SinopharmClaw-zh.docx");
+    const pages = findMdxFiles(directory);
+    expect(pages.length).toBeGreaterThan(0);
+    for (const path of pages) {
+      const route = routeForMdx(path, "zh").replace(/^\/zh/, "");
+      expect(links).toContain(route);
+    }
+    const content = [home, ...pages.map((path) => readFileSync(path, "utf8"))];
+    const files = new Set(content.join("\n").match(/\/handbook\/[\w.-]+/g));
+    for (const path of files) {
+      const file = readFileSync(join(process.cwd(), "public", path));
+      const signature = path.endsWith(".docx") ? "504b0304" : "89504e47";
+      expect(file.subarray(0, 4).toString("hex"), path).toBe(signature);
+    }
+  });
+
   it("only links to documentation routes backed by MDX pages", () => {
     const mdxFiles = DOC_LANGUAGES.flatMap((lang) =>
       findMdxFiles(join(CONTENT_ROOT, lang)),

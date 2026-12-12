@@ -116,7 +116,7 @@ Tests: `html-assets.dom.test.ts`, `artifact-file-preview.dom.test.tsx`,
    prompt/error, never permission to overwrite the existing Agent.
    Import errors join FastAPI 422 validation messages into readable text while
    preserving string conflict details; unusable error bodies use a status fallback.
-   New-Agent saves require the latest `setup_agent` success and read-back.
+   网页新建智能体预览最新轮次的完整草稿，用户点击确认后调用现有创建接口。
    ToolMessage/`deerflow_tool_meta.status` errors or exhausted retries restore Save.
 6. Components subscribe to thread state and render updates
 

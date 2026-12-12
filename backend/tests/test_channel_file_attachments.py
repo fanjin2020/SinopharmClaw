@@ -283,6 +283,8 @@ class TestResolveAttachments:
 
 class TestInboundFileIngestion:
     def test_concurrent_same_name_downloads_preserve_both_payloads(self, tmp_path):
+        import threading
+
         from app.channels import manager
 
         uploads_dir = tmp_path / "uploads"
@@ -290,10 +292,20 @@ class TestInboundFileIngestion:
         payloads = [b"first attachment" * 127, b"second attachment" * 91]
 
         async def scenario():
-            # 每个读取器在调用目录快照之后开始。 将两个下载
-            # 都停在那里， 这样两个快照都无法看到另一个文件。
+            # 两个下载都在目录快照后等待，确保二者最初选中同一文件名。
             downloads_ready = asyncio.Event()
             arrivals = 0
+            event_thread = threading.get_ident()
+            original_client = manager.httpx.AsyncClient
+            created = []
+
+            def make_client(**kwargs):
+                # 不连接外部网络，仍检查证书加载所处的线程和上下文关闭情况。
+                assert threading.get_ident() != event_thread
+                transport = manager.httpx.MockTransport(lambda _: pytest.fail("测试读取器不应发起网络请求"))
+                client = original_client(transport=transport, trust_env=False, **kwargs)
+                created.append(client)
+                return client
 
             async def reader(file_info, client):
                 nonlocal arrivals
@@ -304,10 +316,17 @@ class TestInboundFileIngestion:
                 return payloads[file_info["index"]]
 
             messages = [InboundMessage(channel_name="test-channel", chat_id="chat-1", user_id="user-1", text="attachment", files=[{"filename": "report.txt", "index": index}]) for index in range(2)]
-            with patch("deerflow.uploads.manager.ensure_uploads_dir", return_value=uploads_dir), patch.dict(manager.INBOUND_FILE_READERS, {"test-channel": reader}):
+            with (
+                patch("deerflow.uploads.manager.ensure_uploads_dir", return_value=uploads_dir),
+                patch.dict(manager.INBOUND_FILE_READERS, {"test-channel": reader}),
+                patch.object(manager.httpx, "AsyncClient", side_effect=make_client) as clients,
+            ):
                 tasks = [asyncio.create_task(manager._ingest_inbound_files("thread-1", msg)) for msg in messages]
                 try:
-                    return await asyncio.wait_for(asyncio.gather(*tasks), timeout=10)
+                    results = await asyncio.wait_for(asyncio.gather(*tasks), timeout=10)
+                    assert clients.call_count == 2
+                    assert len(created) == 2 and all(client.is_closed for client in created)
+                    return results
                 finally:
                     downloads_ready.set()
                     for task in tasks:
@@ -397,9 +416,10 @@ class TestInboundFileIngestion:
             ],
         )
 
-        with patch("deerflow.uploads.manager.ensure_uploads_dir", return_value=uploads_dir):
+        with patch("deerflow.uploads.manager.ensure_uploads_dir", return_value=uploads_dir), patch.object(manager.httpx, "AsyncClient") as create_client:
             result = _run(manager._ingest_inbound_files("thread-1", msg))
 
+        create_client.assert_not_called()
         assert [item["filename"] for item in result] == ["Report.txt", "report_1.txt"]
         assert (uploads_dir / "Report.txt").read_bytes() == b"first"
         assert (uploads_dir / "report_1.txt").read_bytes() == b"second"
@@ -946,7 +966,7 @@ class TestBaseChannelOnOutbound:
         feedback = ch.sent_messages[-1]
         assert "1/2" in feedback.text
         assert "fail.txt" in feedback.text and "ok.txt" not in feedback.text
-        assert "DeerFlow" in feedback.text
+        assert "SinopharmClaw" in feedback.text
         assert "private upload details" not in feedback.text
         assert feedback.attachments == []
         assert f1.exists() and f2.exists()
@@ -994,7 +1014,7 @@ class TestBaseChannelOnOutbound:
         assert channel.sent_messages[0].text.index(expected) < channel.sent_messages[0].text.index(text)
         assert all(a.filename in channel.sent_messages[0].text for a in msg.attachments)
         assert all(channel.sent_messages[0].text.count(a.filename) == 1 for a in msg.attachments)
-        assert "DeerFlow" in channel.sent_messages[0].text
+        assert "SinopharmClaw" in channel.sent_messages[0].text
         assert not channel.sent_files
         assert msg.text == original_text and len(msg.attachments) == 2
 

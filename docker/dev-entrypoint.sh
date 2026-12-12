@@ -115,7 +115,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 if [ "$PRINT_EXTRAS_ONLY" = "1" ]; then
-    # 拖动后输出 tim 引导空间， 然后退出。
+    # 去掉参数开头的空格后输出并退出。
     printf '%s\n' "${EXTRAS_FLAGS# }"
     exit 0
 fi
@@ -124,33 +124,22 @@ if [ -n "$EXTRAS_FLAGS" ]; then
     echo "[startup] uv extras:$EXTRAS_FLAGS"
 fi
 
-# 保留运行时拥有的文件， 退出乌维克纳的重装监视器。 每个被排除的路径必须在乌
-# 维克纳开始前存在， 因此监视文件将它视为一个被排除的目录， 而不是一个平面
-# 的光彩图案。 Python 3.12, 炫耀绝对模式上升
-# NotImplementedError 并启动崩溃( E)#3459 / #3454。这意味
-# 着 `sandbox` 一定要在这里创造，不只是 `.deer-flow`.
+# 提前创建运行目录，便于 Uvicorn 将它们识别为热重载排除目录。
+# 缺失的绝对路径可能被当成通配符，导致 Python 3.12 启动失败。
 : "${DEER_FLOW_HOME:=/app/backend/.deer-flow}"
 export DEER_FLOW_HOME
 mkdir -p "$DEER_FLOW_HOME" /app/backend/.deer-flow /app/backend/sandbox
 
-# QQ 同步依赖( 与自愈) QQ
+# 按锁文件同步工作区依赖，首次失败时重建环境并重试一次。
 
 cd /app/backend
 
-# `--all-packages` 向工作空间成员宣传外聘 PR #2584.
-# docker-compose-dev's default DEER_FLOW_STREAM_BRIDGE_REDIS_URL is translated
-# 改为 `--extra redis` 由共享探测器进行配置，并 UV_EXTRAS.
-# `$EXTRAS_FLAGS` 故意不引用，所以每个 `--extra X` 成为自己的地格。
-# shellcheck disable=SC2086 # word-splitting is intentional here
+# 已校验的附加依赖参数按空格拆分，确保共享探测器生成的每个 --extra 单独传入。
+# shellcheck disable=SC2086
 if ! uv sync --locked --all-packages $EXTRAS_FLAGS; then
     echo "[startup] uv sync failed; recreating .venv and retrying once"
     uv venv --clear .venv
-    # 重试保留 `--locked` 是故意的:它修复了一个腐败或
-    # 部分的.venv,而不是一个不同意 pyproject.toml
-    # 的锁。 Startup决不能默默地解决依赖性，因此第二次
-    # 失败是致命的，而不是乌维克逊人跛倒过去，后来报告为导入错误。
-    # `set -e` 已经在这里停下来了。 明确中止，
-    # 使操作员得到固定而不是一个赤裸的 uv 退出代码。
+    # 重试仍须遵守锁文件。若再次失败，明确报告恢复步骤并停止启动。
     # shellcheck disable=SC2086
     if ! uv sync --locked --all-packages $EXTRAS_FLAGS; then
         echo "[startup] uv sync --locked failed again after recreating .venv." >&2
@@ -160,12 +149,7 @@ if ! uv sync --locked --all-packages $EXTRAS_FLAGS; then
     fi
 fi
 
-# 手拿开乌维克纳
-
-# --timeout-graceful-shutdown 限制
-# 在 SIGTERM 之后的开放时间 SSE 连接可能延迟寿命
-# 的关闭记忆。 Compose 服务 stop_grace_period
-# 覆盖这一界限，加上寿命最差的排水工作~61s)。
+# 启动 Uvicorn。限制收到 SIGTERM 后等待流式连接关闭的时间，给服务清理任务留出余量。
 PYTHONPATH=. exec uv run --no-sync uvicorn app.gateway.app:app \
     --host 0.0.0.0 --port 8001 \
     --timeout-graceful-shutdown 10 \

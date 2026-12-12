@@ -72,7 +72,8 @@ def probe_layout() -> tuple[str, str]:
     """The per-user manifest and per-agent facts paths, as the runtime resolves them."""
     memory_path = memory_file_path(DeerMemConfig(storage_path=PROBE_ROOT), user_id=PROBE_USER_ID)
     facts_path = agent_facts_directory(memory_path, PROBE_AGENT_NAME)
-    return str(memory_path.relative_to(PROBE_ROOT)), str(facts_path.relative_to(PROBE_ROOT))
+    # 中英文指南统一使用正斜杠，保留运行时解析出的全部目录层级。
+    return memory_path.relative_to(PROBE_ROOT).as_posix(), facts_path.relative_to(PROBE_ROOT).as_posix()
 
 
 @pytest.mark.parametrize("path", MEMORY_GUIDES, ids=str)
@@ -80,9 +81,7 @@ def test_guide_documents_the_scoped_manifest_and_facts_paths(path: Path, probe_l
     content = _guide_text(path)
     memory_rel, facts_rel = probe_layout
 
-    # 指南用占位符拼写解析的布局，因此在比较前重新以同样的方式播
-    # 放真实路径。 ``agent_facts_directory``
-    # 已经将混合大小写探测器名称折叠，从而替换了小写。
+    # 将样本账号和已规范为小写的智能体名称替换为文档占位符。
     def spelled(rel: str) -> str:
         return rel.replace(PROBE_USER_ID, "{user_id}").replace(PROBE_AGENT_NAME.lower(), "{agent_name}")
 

@@ -114,7 +114,7 @@ class _FakeFS:
 
 def _search_inner(script: str) -> str:
     """The grep/find command inside ``remote_search_command``, or ``script`` itself."""
-    if "__DF_SEARCH_STATUS__:" not in script:
+    if "__SC_SEARCH_STATUS__:" not in script:
         return script
     return script[script.index("{ ") + 2 : script.index('; echo $? > "$_st"; }')]
 
@@ -166,17 +166,17 @@ class _FakeSandbox:
             return _FakeResult(exit_code=1, stdout=b"5 passed, 1 error\n")
         if "BOOTSTRAP_OK" in script:  # 提供方创建时的靴子脚本
             return _FakeResult(stdout=b"BOOTSTRAP_OK\n")
-        if "__DF_SEARCH_STATUS__:" in script:
+        if "__SC_SEARCH_STATUS__:" in script:
             return self._search(script)
         if script.startswith("find ") or "find -H " in script:
             match = re.search(r"(?:^|[\s;{])find(?:\s+-[HLP])*\s+(\S+)", script)
             root = match.group(1).strip("'\"") if match else ""
             hits = [p for p in self.files if p == root or p.startswith(f"{root.rstrip('/')}/")]
             listing = ("\n".join(hits) + "\n") if hits else ""
-            if "__DF_FIND_STATUS__:" in script:
+            if "__SC_FIND_STATUS__:" in script:
                 status = 0 if hits else 1
                 marker = "0" if hits else "missing"
-                return _FakeResult(stdout=f"{listing}\n__DF_FIND_STATUS__:{marker}\n".encode(), exit_code=status)
+                return _FakeResult(stdout=f"{listing}\n__SC_FIND_STATUS__:{marker}\n".encode(), exit_code=status)
             return _FakeResult(stdout=listing.encode())
         if script.startswith("grep "):
             # 腺体 < flags > -e <pattern > <root > 2>/dev/null 头-头-恩
@@ -196,11 +196,11 @@ class _FakeSandbox:
         # remote_search_command: 根存在检查，再用被包的搜索及其状态标记。
         root = shlex.split(re.search(r"\[ ! -e (.+?) \]; then", script).group(1))[0].rstrip("/") or "/"
         if not any(p == root or p.startswith(f"{root}/") for p in (*self.files, *self.dirs)):
-            return _FakeResult(stdout=b"__DF_SEARCH_STATUS__:missing\n")
+            return _FakeResult(stdout=b"__SC_SEARCH_STATUS__:missing\n")
         inner = _search_inner(script)
         listing = self._run_script(inner).stdout_text
         status = 0 if listing or inner.startswith("find ") else 1
-        return _FakeResult(stdout=f"{listing}\n__DF_SEARCH_STATUS__:{status}\n".encode())
+        return _FakeResult(stdout=f"{listing}\n__SC_SEARCH_STATUS__:{status}\n".encode())
 
     def close(self):
         self.closed = True

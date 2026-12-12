@@ -239,7 +239,7 @@ class DeerFlowTUI(App):
         yield Static(id="status")
         yield Static(id="palette")
         yield ComposerInput(
-            placeholder="Message DeerFlow…   ( / for commands )",
+            placeholder="Message SinopharmClaw…   ( / for commands )",
             id="composer",
             compact=True,
             highlight_cursor_line=False,

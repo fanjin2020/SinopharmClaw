@@ -19,30 +19,30 @@ _POSIX_SH = pytest.mark.skipif(
 
 
 def test_parse_marker_127_is_command_failure_not_missing_path() -> None:
-    stdout = "\n__DF_FIND_STATUS__:127\n"
+    stdout = "\n__SC_FIND_STATUS__:127\n"
     with pytest.raises(OSError, match="exited with code 127"):
         parse_remote_list_dir_output(stdout, "/dir", pipeline_exit_code=0)
 
 
 def test_parse_missing_marker_is_missing_path() -> None:
-    stdout = "__DF_FIND_STATUS__:missing\n"
+    stdout = "__SC_FIND_STATUS__:missing\n"
     with pytest.raises(FileNotFoundError):
         parse_remote_list_dir_output(stdout, "/dir", pipeline_exit_code=0)
 
 
 def test_parse_marker_1_empty_is_incomplete_failure() -> None:
     with pytest.raises(OSError, match="results would be incomplete"):
-        parse_remote_list_dir_output("\n__DF_FIND_STATUS__:1\n", "/dir", pipeline_exit_code=1)
+        parse_remote_list_dir_output("\n__SC_FIND_STATUS__:1\n", "/dir", pipeline_exit_code=1)
 
 
 def test_parse_marker_1_with_entries_is_incomplete_failure() -> None:
-    stdout = "/dir/visible.txt\n\n__DF_FIND_STATUS__:1\n"
+    stdout = "/dir/visible.txt\n\n__SC_FIND_STATUS__:1\n"
     with pytest.raises(OSError, match="results would be incomplete"):
         parse_remote_list_dir_output(stdout, "/dir", pipeline_exit_code=1)
 
 
 def test_parse_marker_0_returns_listing_and_keeps_trailing_space() -> None:
-    stdout = "/dir/notes.txt \n/dir/sub\n\n__DF_FIND_STATUS__:0\n"
+    stdout = "/dir/notes.txt \n/dir/sub\n\n__SC_FIND_STATUS__:0\n"
     assert parse_remote_list_dir_output(stdout, "/dir", pipeline_exit_code=0) == [
         "/dir/notes.txt ",
         "/dir/sub",
@@ -51,7 +51,7 @@ def test_parse_marker_0_returns_listing_and_keeps_trailing_space() -> None:
 
 def test_parse_sigpipe_truncated_listing_is_success() -> None:
     lines = "\n".join(f"/dir/f{i}" for i in range(500))
-    stdout = f"{lines}\n\n__DF_FIND_STATUS__:141\n"
+    stdout = f"{lines}\n\n__SC_FIND_STATUS__:141\n"
     entries = parse_remote_list_dir_output(stdout, "/dir", pipeline_exit_code=0)
     assert len(entries) == 500
     assert entries[0] == "/dir/f0"
@@ -86,9 +86,9 @@ def test_command_records_find_status_after_head() -> None:
     assert "find -H " in command
     assert "\\( -type f -o -type d \\)" in command
     assert "head -n 500" in command
-    assert "__DF_FIND_STATUS__:" in command
+    assert "__SC_FIND_STATUS__:" in command
     assert command.index("find -H ") < command.index("head -n")
-    assert command.index("head -n") < command.rindex("__DF_FIND_STATUS__:")
+    assert command.index("head -n") < command.rindex("__SC_FIND_STATUS__:")
     assert 'exit "${st:-126}"' in command
     # 镜花针(回顾 PR #5546): 出站必须保
     # 持子壳被包住——一个赤裸的上层出站会让隐性的持
@@ -179,7 +179,7 @@ def test_list_dir_command_records_find_127_under_set_e(tmp_path) -> None:
 def test_list_dir_command_missing_path_is_file_not_found(tmp_path) -> None:
     missing = tmp_path / "no-such-dir"
     proc = _run_list_dir_script(remote_list_dir_command(str(missing), 2))
-    assert proc.stdout.strip() == "__DF_FIND_STATUS__:missing"
+    assert proc.stdout.strip() == "__SC_FIND_STATUS__:missing"
     with pytest.raises(FileNotFoundError):
         parse_remote_list_dir_output(proc.stdout, str(missing), pipeline_exit_code=proc.returncode)
 
@@ -230,7 +230,7 @@ def test_list_dir_existing_root_with_no_output_is_incomplete_failure(tmp_path) -
 
 def test_parse_drops_entries_under_ignored_directories() -> None:
     """A remote listing must skip the same directories remote glob/grep already skip."""
-    stdout = "/root\n/root/.git\n/root/.git/config\n/root/node_modules/pkg/index.js\n/root/src\n/root/src/app.py\n\n__DF_FIND_STATUS__:0\n"
+    stdout = "/root\n/root/.git\n/root/.git/config\n/root/node_modules/pkg/index.js\n/root/src\n/root/src/app.py\n\n__SC_FIND_STATUS__:0\n"
     assert parse_remote_list_dir_output(stdout, "/root", pipeline_exit_code=0) == [
         "/root",
         "/root/src",
@@ -239,7 +239,7 @@ def test_parse_drops_entries_under_ignored_directories() -> None:
 
 
 def test_parse_keeps_names_that_only_resemble_ignore_patterns() -> None:
-    stdout = "/root/node_modules_backup/keep.txt\n/root/builds/keep.txt\n/root/src/environment.py\n\n__DF_FIND_STATUS__:0\n"
+    stdout = "/root/node_modules_backup/keep.txt\n/root/builds/keep.txt\n/root/src/environment.py\n\n__SC_FIND_STATUS__:0\n"
     assert parse_remote_list_dir_output(stdout, "/root", pipeline_exit_code=0) == [
         "/root/node_modules_backup/keep.txt",
         "/root/builds/keep.txt",
@@ -249,13 +249,13 @@ def test_parse_keeps_names_that_only_resemble_ignore_patterns() -> None:
 
 def test_parse_all_entries_ignored_returns_empty_list_not_missing_path() -> None:
     """An existing directory whose entries are all ignored is empty, not missing."""
-    stdout = "/data/node_modules\n/data/node_modules/pkg/index.js\n\n__DF_FIND_STATUS__:0\n"
+    stdout = "/data/node_modules\n/data/node_modules/pkg/index.js\n\n__SC_FIND_STATUS__:0\n"
     assert parse_remote_list_dir_output(stdout, "/data", pipeline_exit_code=0) == []
 
 
 def test_parse_keeps_contents_of_an_explicitly_requested_ignored_root() -> None:
     """Explicitly listing a directory whose own name is ignored must not come back empty."""
-    stdout = "/data/node_modules\n/data/node_modules/pkg\n/data/node_modules/pkg/index.js\n\n__DF_FIND_STATUS__:0\n"
+    stdout = "/data/node_modules\n/data/node_modules/pkg\n/data/node_modules/pkg/index.js\n\n__SC_FIND_STATUS__:0\n"
     assert parse_remote_list_dir_output(stdout, "/data/node_modules", pipeline_exit_code=0) == [
         "/data/node_modules",
         "/data/node_modules/pkg",
@@ -265,12 +265,12 @@ def test_parse_keeps_contents_of_an_explicitly_requested_ignored_root() -> None:
 
 def test_parse_ignores_only_descendants_of_the_listing_root() -> None:
     """An ignored name *outside* the root hides nothing; an ignored name inside it still does."""
-    stdout = "/tmp/build/workspace\n/tmp/build/workspace/report.txt\n/tmp/build/workspace/nested/node_modules/dep.js\n\n__DF_FIND_STATUS__:0\n"
+    stdout = "/tmp/build/workspace\n/tmp/build/workspace/report.txt\n/tmp/build/workspace/nested/node_modules/dep.js\n\n__SC_FIND_STATUS__:0\n"
     assert parse_remote_list_dir_output(stdout, "/tmp/build/workspace", pipeline_exit_code=0) == [
         "/tmp/build/workspace",
         "/tmp/build/workspace/report.txt",
     ]
-    stdout_env = "/srv/env/project\n/srv/env/project/src/main.py\n\n__DF_FIND_STATUS__:0\n"
+    stdout_env = "/srv/env/project\n/srv/env/project/src/main.py\n\n__SC_FIND_STATUS__:0\n"
     assert parse_remote_list_dir_output(stdout_env, "/srv/env/project", pipeline_exit_code=0) == [
         "/srv/env/project",
         "/srv/env/project/src/main.py",

@@ -6,6 +6,8 @@ The LangGraph backend provides sandbox execution, persistent memory, subagent de
 
 Service roles and ports: [root service topology](../AGENTS.md#service-topology).
 
+**人力调度与报告**  `deerflow/tools/hr_routing.py` 只根据当前原始提问分类，权限仍由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
+
 **Runtime**:
 - `make dev`, Docker dev, and production all run the agent runtime in Gateway via `RunManager` + `run_agent()` + `StreamBridge` (`packages/harness/deerflow/runtime/`). Nginx exposes that runtime at `/api/langgraph/*` and rewrites it to Gateway's native `/api/*` routers.
 - Gateway streams `write_file` and `str_replace` argument deltas in bounded batches for multi-mode `messages-tuple` consumers; single-mode message consumers retain the original per-chunk contract. Non-message frames flush pending batches, and `values` remains an optional complete-state snapshot rather than a prerequisite for batching.
@@ -35,6 +37,12 @@ live in `tests/`, `docs/`, and `scripts/benchmark/` respectively. Module-local
 Every code change must keep docs accurate and current: update `README.md` for
 user-facing behavior and the relevant `AGENTS.md` for development changes.
 `CLAUDE.md` imports `AGENTS.md`; do not edit the shim.
+
+### 账号授权与数据库智能体
+
+- 账号角色和启停状态的组合变更通过 `update_account_access` 一次提交。在同一事务内检查是否还有其他在用管理员。
+- 草稿和数据库智能体沿用受限工具列表。修改运行中间件时，同步核对授权、输入清理、可选脱敏、令牌预算及手动压缩。创建者可编辑的技能正文只放入当次请求视图。
+- 数据源绑定、账号公司范围和查询条件由网关分别校验。修改外部组织映射或人员口径后，运行 `test_hr_database_sources.py`、`test_lead_agent_model_resolution.py` 和 `test_context_compaction.py`。
 
 Image result URL policy: [image search guide](packages/harness/deerflow/community/image_search/AGENTS.md).
 

@@ -305,21 +305,8 @@ async def fanout_event(
         #   4. ``agent.name`` ——最后的回
         #      路回退，所以链条总是解决一些可以使用的东西。
         #
-        # 设置" channels.github.default_mention_login "的操作员:
-        # 鹿花-相 `` reasonably expects every `` @deerflow-相 `` mention to gate on that handle by default. The previous version of this expression skipped step 3 entirely, so an agent named `` 编码器 `` with `` require_mention: true `` and no per-trigger or per-agent override silently required `` @coder\\倒相提及)
-        #
-        #
-        #
-        #
-        # ,第 ``@deerflow-bot`` 号)
-        #
-        # ``github.bot_login`` 由 ``GitHubAgentConfig``
-        # 的字段验证器来规范(白空-> None ),因此
-        # 这个 ``or`` 链正确地掉入了被错配置 ``bot_login: " "``
-        # 的字段来代替比对引用的字段白空字符串。
-        # ``operator_default_mention_login`` 是一个平通函数。
-        # 参数(不是有效的模型字段),因此此处已规范化
-        # explicitly.
+        # 未指定机器人账号时，优先使用运营方配置的全局提及账号，最后才回退到智能体名称。
+        # 代理配置已经清除空白值，函数参数中的全局默认值仍须在此处规范化。
         #
         # 计算这里的这个(而不是在它自己的门前的旧位置)
         # ,让下面的冗余审查-评论门也参考判决，以更精

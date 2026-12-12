@@ -29,8 +29,8 @@ class Remote:
     def run(self, command, **kwargs):
         if self.command_error:
             raise RuntimeError("offline command failure")
-        if "__DF_OUTPUT_SYNC__" in command:
-            output = "\n__DF_OUTPUT_SYNC__:0:0:0"
+        if "__SC_OUTPUT_SYNC__" in command:
+            output = "\n__SC_OUTPUT_SYNC__:0:0:0"
         elif 'write_text("benchmark-state-42")' in command:
             self.state = "benchmark-state-42"
             output = "written"

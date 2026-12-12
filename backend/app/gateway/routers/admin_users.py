@@ -1,4 +1,4 @@
-"""Admin user-management surface: list users and assign system roles.
+"""Admin user-management surface: provision, list and update user accounts.
 
 RFC #4063 / issue #3462 gap 2: the RBAC provider accepts arbitrary configured
 role names (``guest``, ...), but no surface could assign them to real users —
@@ -19,27 +19,37 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.gateway.auth.errors import AuthErrorCode, AuthErrorResponse
+from app.gateway.auth.local_provider import LocalAuthProvider
+from app.gateway.auth.models import UserResponse
 from app.gateway.auth.repositories.base import LastActiveAdminError, LastAdminRemainsError, UserNotFoundError
 from app.gateway.authz import assignable_role_names
 from app.gateway.deps import get_user_repository, require_admin_user
+from app.gateway.routers.auth import NewLocalAccount, require_session_source
+from app.gateway.sensitive_input import SensitiveInputRoute
 
 if TYPE_CHECKING:
     from app.gateway.auth.repositories.sqlite import SQLiteUserRepository
 
-from app.gateway.auth.models import UserResponse
-
 router = APIRouter(prefix="/api/v1/admin/users", tags=["admin-users"])
 
 
-class UserAccountUpdate(BaseModel):
-    """Partial account update: role and/or enable-disable.
+class CreateUserAccount(NewLocalAccount):
+    """管理员为员工设置邮箱和初始密码。"""
 
-    Omitted fields are unchanged; each present field routes to its
-    field-scoped writer (update_system_role / set_disabled) so role,
-    credentials, and lifecycle state can never clobber one another.
-    """
+    model_config = ConfigDict(extra="forbid")
+
+
+class AccountCreationRoute(SensitiveInputRoute):
+    validation_detail = "Check the email address and password requirements."
+
+
+class UserAccountUpdate(BaseModel):
+    """只更新本次提交的角色和启停状态，不接受凭据字段。"""
+
+    model_config = ConfigDict(extra="forbid")
 
     system_role: str | None = Field(None, min_length=1, max_length=16, description="Built-in (admin/user) or a role configured in the authorization provider's roles mapping")
     disabled: bool | None = Field(None, description="Suspend (true) or restore (false) the account; every authentication surface rejects a disabled account")
@@ -54,6 +64,23 @@ def _to_response(user) -> UserResponse:
         oauth_provider=getattr(user, "oauth_provider", None),
         disabled=bool(getattr(user, "disabled", False)),
     )
+
+
+async def create_user_account(request: Request, body: CreateUserAccount, repository: SQLiteUserRepository = Depends(get_user_repository)) -> UserResponse:
+    """使用管理员会话创建普通本地账号。"""
+    await require_admin_user(request, detail="account creation requires an admin credential")
+    require_session_source(request)
+    try:
+        user = await LocalAuthProvider(repository).create_user(email=body.email, password=body.password)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=AuthErrorResponse(code=AuthErrorCode.EMAIL_ALREADY_EXISTS, message="Email already registered").model_dump(),
+        ) from None
+    return _to_response(user)
+
+
+router.add_api_route("", create_user_account, methods=["POST"], status_code=status.HTTP_201_CREATED, route_class_override=AccountCreationRoute)
 
 
 @router.get("")
@@ -78,10 +105,7 @@ async def update_user_account(
     the user's principal fall through to ``default_role`` on every decision,
     which is never what an operator intended. Demoting the last remaining
     admin, and disabling the last remaining ACTIVE admin, are both rejected
-    so a deployment cannot lock itself out of management. Each present field
-    routes to its field-scoped, serialized writer; enforcement of the
-    disabled state happens at every authentication surface (password login,
-    JWT sessions, PATs, OAuth provisioning), not here.
+    so a deployment cannot lock itself out of management.
     """
     await require_admin_user(request, detail="account updates require an admin credential")
 
@@ -96,18 +120,8 @@ async def update_user_account(
                 detail=f"unknown role '{update.system_role}'; assignable roles: {sorted(assignable)}",
             )
 
-    user: object | None = None
     try:
-        if update.system_role is not None:
-            # 单行串行写:最后的admin计数和写作共
-            # 享 1 事务(两个同时降级都无法通过),
-            # 而证书写作者永远无法进行这种比赛——见
-            # SQLiteUserRepository.update_system_role / update_user.
-            user = await repository.update_system_role(str(user_id), update.system_role)
-        if update.disabled is not None:
-            # 现役守军的同名序列化。
-            # 再配制始终是允许的。
-            user = await repository.set_disabled(str(user_id), update.disabled)
+        user = await repository.update_account_access(str(user_id), system_role=update.system_role, disabled=update.disabled)
     except UserNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="user not found") from None
     except LastAdminRemainsError:
@@ -115,5 +129,4 @@ async def update_user_account(
     except LastActiveAdminError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="cannot disable the last remaining active admin") from None
 
-    assert user is not None
     return _to_response(user)

@@ -3,6 +3,7 @@ import copy
 import json
 import logging
 import threading
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -263,6 +264,10 @@ def test_parse_memory_update_response_normalizes_reinforcement_entries() -> None
 
 
 def test_automatic_update_uses_hybrid_capacity_policy() -> None:
+    # 混合策略会按时间衰减确认权重。用相对日期表达近期确认和长期未确认两类样本。
+    now = datetime.now(UTC)
+    recent = (now - timedelta(days=1)).isoformat()
+    stale = (now - timedelta(days=588)).isoformat()
     updater = _make_updater(
         config=_memory_config(
             fact_eviction_policy="hybrid-v1",
@@ -278,7 +283,7 @@ def test_automatic_update_uses_hybrid_capacity_policy() -> None:
                     "content": f"high {index}",
                     "category": "preference",
                     "confidence": 0.99,
-                    "createdAt": "2026-08-12T00:00:00Z",
+                    "createdAt": recent,
                 }
                 for index in range(8)
             ],
@@ -287,15 +292,15 @@ def test_automatic_update_uses_hybrid_capacity_policy() -> None:
                 "content": "stale high confidence",
                 "category": "preference",
                 "confidence": 0.9,
-                "createdAt": "2025-01-01T00:00:00Z",
+                "createdAt": stale,
             },
             {
                 "id": "confirmed_recently",
                 "content": "recently confirmed preference",
                 "category": "preference",
                 "confidence": 0.7,
-                "createdAt": "2025-01-01T00:00:00Z",
-                "lastConfirmedAt": "2026-08-12T00:00:00Z",
+                "createdAt": stale,
+                "lastConfirmedAt": recent,
             },
         ]
     )

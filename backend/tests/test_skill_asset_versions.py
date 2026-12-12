@@ -1,5 +1,6 @@
 """Existing storage writers participate in the same version chain as plugins."""
 
+import os
 import threading
 from contextlib import contextmanager
 
@@ -14,6 +15,7 @@ from deerflow.skills.mutations.repository import SkillMutationRepository
 from deerflow.skills.storage.user_scoped_skill_storage import UserScopedSkillStorage
 
 CONTENT = "---\nname: example\ndescription: Before\n---\nA\n"
+requires_package_digest = pytest.mark.skipif(os.name != "posix", reason="技能包稳定摘要需要 POSIX 目录描述符和 O_NOFOLLOW")
 
 
 @pytest.fixture
@@ -33,13 +35,26 @@ def assets(tmp_path, monkeypatch):
     repository = SkillMutationRepository(sessions)
     runtime = SkillMutationRuntime(repository, owners=frozenset({"owner"}))
     configure_mutation_runtime(runtime)
-    # 这个套房检查犬形版本。取景语义有他们自己的套房。
+    # 这里只测试资产版本，目录投影的行为由独立用例验证。
     monkeypatch.setattr("deerflow.skills.projection._rebuild_user_locked", lambda *_: None)
     yield storage, runtime, repository
     configure_mutation_runtime(None)
     engine.dispose()
 
 
+@pytest.mark.skipif(os.name == "posix", reason="只验证不支持安全目录读取的平台")
+def test_unsupported_capture_never_reuses_a_revision(assets):
+    # 无法安全读取整个技能包时，连续观察也不能产生可用于自动发布的稳定版本。
+    storage, runtime, _ = assets
+    first = runtime.read_revision(storage, "example")
+    second = runtime.read_revision(storage, "example")
+    assert first.content_digest.startswith("unsupported-")
+    assert second.content_digest.startswith("unsupported-")
+    assert first.content_digest != second.content_digest
+    assert second.mutation_seq > first.mutation_seq
+
+
+@requires_package_digest
 def test_managed_aba_conflicts_even_when_digest_matches(assets):
     storage, runtime, _ = assets
     first = runtime.read_revision(storage, "example")
@@ -51,6 +66,7 @@ def test_managed_aba_conflicts_even_when_digest_matches(assets):
     assert last.mutation_seq == first.mutation_seq + 2
 
 
+@requires_package_digest
 def test_no_change_does_not_increment_revision(assets):
     storage, runtime, _ = assets
     first = runtime.read_revision(storage, "example")
@@ -68,6 +84,7 @@ def test_delete_recreate_changes_incarnation_and_retains_sequence(assets):
     assert last.mutation_seq > first.mutation_seq
 
 
+@requires_package_digest
 def test_support_file_and_toggle_changes_invalidate_prior_revision(assets):
     storage, runtime, _ = assets
     first = runtime.read_revision(storage, "example")
@@ -80,6 +97,7 @@ def test_support_file_and_toggle_changes_invalidate_prior_revision(assets):
     assert third.content_digest == second.content_digest
 
 
+@requires_package_digest
 def test_other_skill_does_not_conflict(assets):
     storage, runtime, _ = assets
     first = runtime.read_revision(storage, "example")
@@ -195,6 +213,7 @@ def test_uncertain_owner_blocks_other_managed_writer_before_touching_source(asse
     assert not storage.get_custom_skill_file("other").exists()
 
 
+@requires_package_digest
 def test_global_toggle_aba_invalidates_same_named_custom_asset(assets, monkeypatch, tmp_path):
     from app.gateway.routers.skills import _write_extensions_skill_state
     from deerflow.config.extensions_config import reload_extensions_config, reset_extensions_config

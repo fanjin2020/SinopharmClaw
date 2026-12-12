@@ -29,6 +29,7 @@ import {
 } from "@/components/workspace/messages";
 import { ThreadContext } from "@/components/workspace/messages/context";
 import { HumanInputCard } from "@/components/workspace/messages/human-input-card";
+import { RuntimePreferencesDialog } from "@/components/workspace/settings/runtime-preferences";
 import {
   SidecarProvider,
   SidecarTrigger,
@@ -44,6 +45,7 @@ import { Tooltip } from "@/components/workspace/tooltip";
 import { useActiveGoal } from "@/components/workspace/use-active-goal";
 import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
 import { useAgent } from "@/core/agents";
+import { reportFormats } from "@/core/agents/types";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { hasPermission, PERMISSIONS } from "@/core/auth/permissions";
 import {
@@ -536,6 +538,7 @@ export default function AgentChatPage() {
                     <span className="hidden sm:inline">{t.agents.newChat}</span>
                   </Button>
                 </Tooltip>
+                {!isMock && <RuntimePreferencesDialog section="chat" />}
                 {tokenUsageEnabled ? (
                   <TokenUsageIndicator
                     threadId={isNewThread ? undefined : threadId}
@@ -563,6 +566,12 @@ export default function AgentChatPage() {
             <main className="flex min-h-0 max-w-full grow flex-col">
               <div className="flex min-h-0 flex-1 justify-center">
                 <MessageList
+                  answerExportFormats={
+                    isMock || env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true"
+                      ? undefined
+                      : (agent?.database_capabilities?.export_formats ??
+                        reportFormats)
+                  }
                   archiveDownloadsEnabled={
                     isNewThread || isMock || threadMetadata.data != null
                   }

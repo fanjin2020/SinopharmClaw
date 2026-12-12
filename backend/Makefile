@@ -19,7 +19,7 @@ dev:
 gateway:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run --locked uvicorn app.gateway.app:app --host 127.0.0.1 --port 8001
 
-# 在当地运行所有四个持续平衡的硬盘。 等待每一个失败的硬盘。
+# 本地按历史耗时分成四组。单组失败后继续执行其余组，最后汇总退出状态。
 TEST_JOBS ?= 4
 TEST_SHARD_TARGETS := test-shard-1 test-shard-2 test-shard-3 test-shard-4
 .PHONY: test test-shard $(TEST_SHARD_TARGETS)
@@ -35,14 +35,8 @@ test-live:
 test-blocking-io:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest tests/blocking_io -q --tb=short
 
-# 运行后端单元测试套件，作为平行 CI 分出的一个硬体。
-#   SPLITS = total number of shards; GROUP = 1-based shard index.
-# Duration-aware: `least_duration` balances the shards by real wall-clock cost
-# 读取。 test_durations。 沙德只读取文件 READ (没有 -- --
-# 商店- 期限), 所以并行 CI 的工作不能在其中写作。 在对测试集进行有意义的
-# 修改后， 用 `make test-shard-durations` 重新刷新它。
-# `make test-shard SPLITS=4 GROUP=2` 运行于4个硬体的2;一头赤
-# `make test-shard` 运行于整个下行套房作为单分。 `make test` 运行于所有四个硬体。
+# SPLITS 是总组数，GROUP 从 1 开始。各组只读历史耗时，避免并行任务相互覆盖。
+# 不传参数时运行全部常规离线测试。只跑第二组可用 make test-shard SPLITS=4 GROUP=2。
 SPLITS ?= 1
 GROUP ?= 1
 DURATIONS_FILE ?= .test_durations
@@ -51,9 +45,7 @@ test-shard:
 		(echo "error: $(DURATIONS_FILE) is missing; run 'make test-shard-durations' to regenerate the duration baseline" >&2; exit 1)
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest -m "not live" --ignore=tests/blocking_io --splits $(SPLITS) --group $(GROUP) --splitting-algorithm least_duration --durations-path=$(DURATIONS_FILE) tests/ -q
 
-# 重生。 test_durations 从全线下( 非活， 非屏
-# 蔽- I/ O) 套件中复制。 如此长的感知到的硬化反映了真
-# 实的墙上小时成本。 本地运行或定期运行， 然后输入更新的文件。
+# 测试集有较大变化时，单独执行此目标刷新 .test_durations，并移除失效的旧记录。
 test-shard-durations:
 	PYTHONPATH=. PYTHONIOENCODING=utf-8 PYTHONUTF8=1 uv run pytest -m "not live" --ignore=tests/blocking_io --store-durations --clean-durations --durations-path=$(DURATIONS_FILE) tests/ -q
 

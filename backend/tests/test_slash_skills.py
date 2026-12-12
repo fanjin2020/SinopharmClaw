@@ -15,6 +15,7 @@ from pydantic import Field, PrivateAttr
 from app.channels.commands import KNOWN_CHANNEL_COMMANDS
 from deerflow.agents.middlewares import skill_activation_middleware as middleware_module
 from deerflow.agents.middlewares.skill_activation_middleware import SkillActivationMiddleware, is_slash_skill_activation_reminder
+from deerflow.config.browser_run_preferences import BROWSER_RUN_PREFERENCES_KEY, BrowserRunPreferences
 from deerflow.config.extensions_config import ExtensionsConfig
 from deerflow.config.paths import Paths
 from deerflow.skills.slash import RESERVED_SLASH_SKILL_NAMES, parse_slash_skill_reference, resolve_slash_skill
@@ -134,6 +135,48 @@ def test_resolve_slash_skill_rejects_disabled_skills(tmp_path):
     skill = dataclasses.replace(_make_skill(tmp_path, "data-analysis"), enabled=False)
 
     assert resolve_slash_skill("/data-analysis run", [skill]) is None
+
+
+def test_single_two_mib_skill_loads_with_configured_budget(monkeypatch, tmp_path):
+    from deerflow.agents.lead_agent import prompt
+
+    body = "x" * (2 * 1024 * 1024 - 3) + "末"
+    skill = _make_skill(tmp_path, "large-analysis", content=body)
+    storage = _make_storage(tmp_path, [skill])
+    monkeypatch.setattr(middleware_module, "get_or_new_skill_storage", lambda **kwargs: storage)
+    monkeypatch.setattr(prompt, "get_or_new_skill_storage", lambda **kwargs: storage)
+    preferences = BrowserRunPreferences(skill_context_kib=2048)
+
+    selected, guidance = prompt.load_hr_skill_guidance({skill.name}, app_config=None, user_id=None, max_context_bytes=preferences.skill_context_bytes)
+    assert selected == [skill]
+    assert len(guidance.split("\n", 1)[1].encode("utf-8")) == 2 * 1024 * 1024
+    assert guidance.endswith("末")
+
+    middleware = SkillActivationMiddleware(slash_source_owner_token=_SLASH_SOURCE_OWNER_TOKEN)
+    message = HumanMessage(f"/{skill.name} 执行分析")
+    resolution = middleware._find_activation_target([message], run_context={BROWSER_RUN_PREFERENCES_KEY: preferences})[2]
+    assert resolution.activation is not None
+    assert resolution.activation.skill_content.endswith("末")
+
+    smaller = BrowserRunPreferences(skill_context_kib=2047)
+    selected, _ = prompt.load_hr_skill_guidance({skill.name}, app_config=None, user_id=None, max_context_bytes=smaller.skill_context_bytes)
+    assert selected == []
+
+
+def test_skill_context_limit_checks_total_of_selected_skills(monkeypatch, tmp_path):
+    skills = [_make_skill(tmp_path, name, content="正文" * 100) for name in ("analysis-a", "analysis-b")]
+    monkeypatch.setattr(middleware_module, "get_or_new_skill_storage", lambda **kwargs: _make_storage(tmp_path, skills))
+    middleware = SkillActivationMiddleware(slash_source_owner_token=_SLASH_SOURCE_OWNER_TOKEN)
+    message = HumanMessage("生成摘要", additional_kwargs={"skill_references": ["analysis-a", "analysis-b"]})
+    context = {BROWSER_RUN_PREFERENCES_KEY: BrowserRunPreferences(skill_context_kib=1)}
+    blocked = middleware._find_activation_target([message], run_context=context)
+    assert blocked[2].activation is None
+    assert "1 KiB" in blocked[2].failure_message
+
+    context[BROWSER_RUN_PREFERENCES_KEY] = BrowserRunPreferences(skill_context_kib=2)
+    allowed = middleware._find_activation_target([message], run_context=context)
+    assert allowed[2].activation.skill_name == "analysis-a"
+    assert allowed[2].activation.additional_activations[0].skill_name == "analysis-b"
 
 
 def test_skill_activation_middleware_injects_hidden_human_context_for_model_call(monkeypatch, tmp_path):

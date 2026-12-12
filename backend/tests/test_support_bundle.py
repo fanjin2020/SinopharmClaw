@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 import support_bundle
-from support.shell import require_script_bash
+from support.shell import launcher_dotenv_block, require_script_bash
 
 
 @pytest.fixture(autouse=True)
@@ -999,12 +999,12 @@ def _local_launcher_home(project):
     bash = require_script_bash()
     scripts = Path(support_bundle.__file__).parent
     serve = (scripts / "serve.sh").read_text(encoding="utf-8")
-    pick_python = serve[serve.index("_pick_python() {") :].split("\n}\n", 1)[0] + "\n}\n"
-    dotenv_block = serve.split("# ── Load .env", 1)[1].split("\n\n", 1)[1].split("# ── Argument parsing", 1)[0]
-    # 块手握.env到旁边的解析器在退出的脚本/.
+    # 与启动器测试共用真实解析代码，只在临时目录内加载配置。
+    dotenv_block = launcher_dotenv_block(serve)
     (project / "scripts").mkdir(exist_ok=True)
     shutil.copy2(scripts / "dotenv_exports.py", project / "scripts" / "dotenv_exports.py")
-    defaults = serve[serve.index("# Runtime path defaults.") :].split("# Extra flags", 1)[0]
+    start = serve.index('if [ -z "$DEER_FLOW_PROJECT_ROOT" ]; then')
+    defaults = serve[start : serve.index("\nexport DEER_FLOW_HOME\n", start) + len("\nexport DEER_FLOW_HOME\n")]
     result = subprocess.run(
         [
             bash,
@@ -1012,7 +1012,7 @@ def _local_launcher_home(project):
             # Git Bash 回答时有 POSIX 路径， 而它的挂载表(例如 Windows
             # TEMP at /tmp ) 则无法从 Python 复制， 因此在 shell
             # 内部转换。 通过 argv 传递值会让 MSYS 重写 shell 语法。
-            'set -e\ncd "$REPO_ROOT"\n' + pick_python + dotenv_block + defaults + '\nif command -v cygpath >/dev/null 2>&1; then cygpath -w "$DEER_FLOW_HOME"; else printf "%s" "$DEER_FLOW_HOME"; fi',
+            'set -e\ncd "$REPO_ROOT"\n' + dotenv_block + defaults + '\nif command -v cygpath >/dev/null 2>&1; then cygpath -w "$DEER_FLOW_HOME"; else printf "%s" "$DEER_FLOW_HOME"; fi',
         ],
         cwd=project,
         env={**os.environ, "REPO_ROOT": str(project)},

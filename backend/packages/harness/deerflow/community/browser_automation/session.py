@@ -36,18 +36,12 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 ScreenshotType = Literal["png", "jpeg", "webp"]
 
-# 元素角色/ 标记在构建一页快照时被视为交互。 模型通过
-# ``data-df-ref`` 索引来处理元素， 以此快照邮票， 因
-# 此它从不需要猜测 CSS 选择器或持有 Stale 元素控件。
+# 每次快照只为可见的交互元素生成编号，后续操作使用同一编号定位。
 _SNAPSHOT_JS = r"""
 () => {
-  // Clear ref stamps from any previous snapshot first. GitHub-style SPAs keep
-  // stale (now-hidden) nodes in the DOM carrying old data-df-ref values; if we
-  // don't strip them, a later click selector like [data-df-ref="5"] can match
-  // the hidden leftover ahead of the current visible element in DOM order and
-  // time out waiting for it to become actionable.
-  for (const stale of document.querySelectorAll("[data-df-ref]")) {
-    stale.removeAttribute("data-df-ref");
+  // 单页应用会保留已隐藏的旧节点，先清除旧编号，避免操作命中不可见元素。
+  for (const stale of document.querySelectorAll("[data-sc-ref]")) {
+    stale.removeAttribute("data-sc-ref");
   }
   const INTERACTIVE = new Set(["A", "BUTTON", "INPUT", "TEXTAREA", "SELECT"]);
   const results = [];
@@ -62,7 +56,7 @@ _SNAPSHOT_JS = r"""
       window.getComputedStyle(el).display !== "none";
     if (!visible) continue;
     ref += 1;
-    el.setAttribute("data-df-ref", String(ref));
+    el.setAttribute("data-sc-ref", String(ref));
     const tag = el.tagName.toLowerCase();
     const role = el.getAttribute("role") || "";
     const type = el.getAttribute("type") || "";
@@ -552,7 +546,7 @@ class BrowserSession:
 
     async def _click(self, ref: int) -> PageSnapshot:
         page = await self._ensure_page()
-        selector = f'[data-df-ref="{ref}"]'
+        selector = f'[data-sc-ref="{ref}"]'
         base = page.locator(selector)
 
         # 快速失败的悬疑裁判而不是阻断30s会话
@@ -589,7 +583,7 @@ class BrowserSession:
 
     async def _type(self, ref: int, text: str, submit: bool) -> PageSnapshot:
         page = await self._ensure_page()
-        selector = f'[data-df-ref="{ref}"]'
+        selector = f'[data-sc-ref="{ref}"]'
         await page.fill(selector, text)
         if submit:
             await page.press(selector, "Enter")

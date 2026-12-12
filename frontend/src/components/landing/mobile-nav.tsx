@@ -22,9 +22,11 @@ export type MobileNavLink = {
 
 export function MobileNav({
   links,
+  menuLabel = "Open menu",
   search,
 }: {
   links: MobileNavLink[];
+  menuLabel?: string;
   search?: ReactNode;
 }) {
   const pathname = usePathname();
@@ -50,7 +52,7 @@ export function MobileNav({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild className="sm:hidden">
-        <Button variant="ghost" size="icon" aria-label="Open menu">
+        <Button variant="ghost" size="icon" aria-label={menuLabel}>
           <MenuIcon className="size-5" />
         </Button>
       </SheetTrigger>
@@ -91,7 +93,7 @@ export function MobileNav({
         }}
       >
         <SheetHeader>
-          <SheetTitle className="font-serif text-xl">DeerFlow</SheetTitle>
+          <SheetTitle className="font-serif text-xl">SinopharmClaw</SheetTitle>
         </SheetHeader>
         {search && (
           // 拉迪克斯的模式卷轴锁只允许其内容的后人。

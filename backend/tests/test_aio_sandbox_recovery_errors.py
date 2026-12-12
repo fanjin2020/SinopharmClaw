@@ -16,7 +16,7 @@ def sandbox():
         yield AioSandbox(id="recovery-test", base_url="http://localhost:8080")
 
 
-def completed(output="/test\n/test/file\n\n__DF_FIND_STATUS__:0\n"):
+def completed(output="/test\n/test/file\n\n__SC_FIND_STATUS__:0\n"):
     return SimpleNamespace(data=SimpleNamespace(output=output, exit_code=0, status="completed"))
 
 

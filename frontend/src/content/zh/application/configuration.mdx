@@ -1,324 +1,129 @@
 ---
-title: 配置
-description: 本页面涵盖 DeerFlow 应用的所有配置层——`config.yaml`、前端环境变量、`extensions_config.json` 和运行时环境变量。
+title: 人力数据源与统计报表
+description: 接入系统库和外部 PostgreSQL 视图，核对人员字段、主职快照、入离职和报告口径。
 ---
 
-import { Callout, Tabs } from "nextra/components";
+# 人力数据源与统计报表
 
-# 配置
+## 选择系统库或外部 PostgreSQL
 
-本页面涵盖 DeerFlow 应用的所有配置层——`config.yaml`、前端环境变量、`extensions_config.json` 和运行时环境变量。
+在「能力中心 → 数据源」使用系统管理员账号操作。系统人力库复用应用的连接。外部数据库读取专门发布的组织和人员视图。两种方式都要保存连接、绑定智能体和设置账号公司权限。
 
-## config.yaml
+| 项目 | 系统人力数据库 | 外部 PostgreSQL |
+| --- | --- | --- |
+| 连接 | 使用应用配置的 SQLite 或 PostgreSQL。SQLite 无需另填数据库用户名和密码。 | 填名称、主机、端口、库名、模式、两个视图名和只读账号。端口默认 5432，模式默认 `public`，默认校验证书。 |
+| 登记 | 「验证连接」只检查表和列。还要点「保存连接」，写入 `hr_system_database_sources`。 | 保存时验证两张视图能否读取所需列。密码经凭据加密组件处理后保存，需妥善保管密钥。 |
+| 公司匹配 | 通过系统内部节点标识关联授权、部门和任职记录。 | 按应用授权的公司编码匹配外部有效公司。每个编码必须恰好对应一家，缺失或重复即停止查询。 |
+| 人员明细 | `people` 每条返回系统人员表全部 29 列。 | `people` 每条返回 9 项。可筛选字段以该连接的 `schema` 为准。 |
 
-`config.yaml` 是 DeerFlow 的主要配置文件。所有 Agent 行为、模型选择、工具加载和运行时功能都由它控制。
+### 外部视图的字段约定
 
-参见[配置](/docs/harness/configuration)参考页面了解文件格式和每个章节的详细说明。
+默认组织视图 `hr_organization_units` 提供 `id`、`kind`、`code`、`name`、`parent_id`、`company_id`、`active`。公司类型为 `company`，部门类型为 `department`，部门的所属公司标识应指向相应公司。
 
-### 模型提供商
+默认人员视图 `hr_personnel_records` 提供 `record_id`、`psncode`、`psnname`、`begindate`、`enddate`、`postname`、`ismainjob`、`effstatus`、`trnsevent`、`statename`、`jobname`、`company_unit_id`、`department_unit_id`。日期、主职和状态值应与工具口径一致。
 
-<Tabs items={["OpenAI", "Claude", "Gemini", "DeepSeek", "Ollama（本地）", "llama.cpp（本地）"]}>
-  <Tabs.Tab>
-```yaml
-models:
-  - name: gpt-4o
-    use: langchain_openai:ChatOpenAI
-    model: gpt-4o
-    api_key: $OPENAI_API_KEY
-    request_timeout: 600.0
-    max_retries: 2
-    supports_vision: true
-    thinking_enabled: false
-```
-  </Tabs.Tab>
-  <Tabs.Tab>
-```yaml
-models:
-  - name: claude-sonnet
-    use: langchain_anthropic:ChatAnthropic
-    model: claude-sonnet-4-5
-    api_key: $ANTHROPIC_API_KEY
-    max_tokens: 16000
-    supports_vision: true
-    thinking_enabled: false
-```
+外部查询在同一只读事务快照中核对公司、读取明细与总数。视图登记成功只说明必要列可读。还须用真实的授权组合核验映射和业务结果。
 
-启用扩展思考：
+## 系统人员表的 29 列
 
-```yaml
-- name: claude-extended-thinking
-  use: langchain_anthropic:ChatAnthropic
-  model: claude-sonnet-4-5
-  api_key: $ANTHROPIC_API_KEY
-  max_tokens: 16000
-  thinking_enabled: true
-  extra_body:
-    thinking:
-      type: enabled
-      budget_tokens: 10000
-```
+表内有 26 个来源字段、1 个记录主键和 2 个组织关联字段。`psncode` 用来区分员工，`record_id` 用来区分同一员工的不同记录。
 
-  </Tabs.Tab>
-  <Tabs.Tab>
-```yaml
-models:
-  - name: gemini
-    use: langchain_google_genai:ChatGoogleGenerativeAI
-    model: gemini-2.5-pro-preview-03-25
-    api_key: $GEMINI_API_KEY
-    request_timeout: 600.0
-    max_retries: 2
-    supports_vision: true
-    thinking_enabled: false
-```
-  </Tabs.Tab>
-  <Tabs.Tab>
-```yaml
-models:
-  - name: deepseek-v4
-    use: langchain_openai:ChatOpenAI
-    model: deepseek-v4-pro
-    api_key: $DEEPSEEK_API_KEY
-    base_url: https://api.deepseek.com
-    request_timeout: 600.0
-    max_retries: 2
-    supports_vision: false
-    thinking_enabled: true
-```
-  </Tabs.Tab>
-  <Tabs.Tab>
-```yaml
-models:
-  - name: ollama-llama
-    use: langchain_ollama:ChatOllama
-    model: llama3.3
-    base_url: http://localhost:11434
-    request_timeout: 600.0
-    max_retries: 2
-    supports_vision: false
-    thinking_enabled: false
-```
+| 字段 | 中文含义与使用说明 |
+| --- | --- |
+| `record_id`、`psncode`、`psnname` | 记录编号、人员编码、姓名。同名员工应按人员编码区分。 |
+| `company_unit_id`、`department_unit_id` | 公司和部门节点标识。两项必须与当前目录的归属一致。 |
+| `finorgname`、`un2name`、`deptname` | 所属法人公司、二级公司名称、来源部门名称。名称用于展示或分组，授权使用节点和编码。 |
+| `begindate`、`enddate` | 记录开始日和失效日。开始日计入，失效日当天不再计入快照。 |
+| `ismainjob`、`effstatus`、`statename` | 主职或兼职、有效或无效、在岗状态。“有效主职”和“在岗职工”是不同条件。 |
+| `trnsevent`、`reasonname` | 变动事件和详细原因。1 入职、2 转正、3 调动、4 离职。事件值按文本处理。 |
+| `postname`、`jobname`、`jobadress` | 岗位、职级、任职地点。保留原字段拼写，地区汇总前需规范地名。 |
+| `birthdate`、`joinworkdate` | 出生日期、首次参加工作日期。计算年龄和工龄时需明确基准日及满周年算法。 |
+| `sex`、`political`、`nationality` | 性别、政治面貌、国籍。只在有业务需要且获准时使用。 |
+| `isjw`、`origin` | 是否境外员工，1 是、0 否。籍贯与任职地点分开处理。 |
+| `degree`、`education`、`school`、`major` | 最高学位、最高学历、学校和专业。学位与学历应分别统计。 |
 
-确保 Ollama 已运行并已拉取所需模型：
+### 为什么字段清单和明细列数不同
 
-```bash
-ollama pull llama3.3
-```
+`schema` 还会列出组织目录关联的 `company_code`、`company_name`、`department_code`、`department_name`，供筛选与分组。外部明细返回这四项加上 `psncode`、`psnname`、`postname`、`jobname`、`statename`。系统明细则直接返回上表 29 列。
 
-  </Tabs.Tab>
-  <Tabs.Tab>
-```bash
-llama-server -m /path/to/model.gguf --host 0.0.0.0 --port 8080 --alias qwen-local
-```
+## 工具支持怎样的提问
 
-```yaml
-models:
-  - name: qwen-llamacpp
-    use: langchain_openai:ChatOpenAI
-    model: qwen-local
-    api_key: no-key
-    base_url: http://localhost:8080/v1
-    request_timeout: 600.0
-    max_retries: 2
-    supports_vision: false
-```
+`query_hr_database` 接收约定的操作和参数。模型把自然语言转换成这些参数，查询语句由后端构造。用户无需输入 SQL，也不能在技能中指定任意 SQL 交给这个工具执行。
 
-`llama-server` 提供 OpenAI 兼容的 `/v1/chat/completions` 接口，因此 `base_url` 应指向它的 `/v1` 根路径。`ChatOpenAI` 需要一个非空 API key；当 llama.cpp 未启用鉴权时，`no-key` 只是占位值。如果启动服务时使用了 `--api-key`，请改为对应的真实密钥。
+| 操作 | 可以怎样问 | 主要参数或返回值 |
+| --- | --- | --- |
+| `sources` | 这个智能体可以用哪些库？ | 返回已绑定且已登记的连接。多库时用 `source` 指定名称或标识。 |
+| `schema` | 能否按学历和性别交叉统计？ | 查看字段、类型和可用运算符。 |
+| `companies` | 查找名称含“东区”的公司。 | 用 `search` 查名称或编码，取得准确公司编码。 |
+| `departments` | 东区有哪些运营部？ | 先查部门目录，取唯一的 `department_unit_id`。 |
+| `people` | 查 6 月底仍有效的主职人员。 | `as_of` 指定统计日，`search` 可以查人员姓名或编码。 |
+| `headcount` | 按公司统计有效主职人数。 | `summary.headcount` 是去重总人数。 |
+| `profile` | 生成覆盖 29 列的综合人力报告。 | 返回同一统计日的有效主职人数、分组和完整性指标，无需分页。 |
+| `movement` | 二季度有多少人入职、离职？ | 必填 `start_date` 和 `end_date`，读取 `hires` 和 `departures`。 |
 
-Docker 部署时，`localhost` 指向 DeerFlow 容器本身。请改用容器能够访问的宿主机地址；例如 Docker Desktop 通常可使用 `http://host.docker.internal:8080/v1`。
+### 工具参数示例
 
-<Callout type="warning">
-  DeerFlow 依赖工具调用。请确认 GGUF 模型的 chat template 支持 function/tool calls。
-  当前 llama.cpp 默认启用 Jinja chat-template 引擎；如果自定义模板，也必须保留工具调用支持。
-</Callout>
-  </Tabs.Tab>
-</Tabs>
-
-#### 推理能力契约
-
-`supports_thinking` 和 `supports_reasoning_effort` 只能表示"有没有这个开关"。当 provider 的约定与 DeerFlow 的通用假设不同——例如 thinking 无法关闭，或 effort 取值不是 `minimal/low/medium/high`——可以改为声明映射形式的 `reasoning` 块。此时这两个布尔值会由契约推导，聊天界面只提供模型接受的取值，并且所有模型调用（对话、总结、标题生成、子代理）都遵循同一套策略。已有的 Ollama `reasoning: true` / `false`，以及 gpt-oss 一类模型使用的 `low` / `medium` / `high` 档位字符串，仍是 ChatOllama 原生参数，不会启用此契约。
-
-```yaml
-models:
-  - name: glm-5.3-flash
-    use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
-    model: glm-5.3-flash
-    api_base: https://api.z.ai/api/paas/v4
-    api_key: $ZAI_API_KEY
-    supports_vision: true
-    reasoning:
-      thinking: required            # 不支持的 QQ 选项需要 QQ
-      dialect: openai_extra_body    # 自动 QQ openai_extra_body 人类主义 vllm_chat_template | ollama | none
-      history: clear                # 保持 QQ 清晰
-      effort:
-        values: [low, high, max]    # provider 自己的取值
-        default: high               # 调用方未指定时使用
-        aliases:                    # DeerFlow 通用取值 -> provider 取值
-          minimal: low
-          medium: high
-    extra_body:
-      tool_stream: true
-```
-
-- `thinking: required` 会在后台调用请求关闭 thinking 时仍保持开启；设置 `on_disable_request: reject` 则改为让这类调用直接失败。
-- 不在 `values` 中的 effort 取值会先经 `aliases` 映射，否则回退到 `default`，绝不会原样发给 provider。出于同样的原因，写在 profile 或 `when_thinking_enabled` / `when_thinking_disabled` 模板里的 effort 取值也会在启动时对照 `values` 校验。
-- 修改 `effort.path` 时，请移除 profile 和 thinking 模板中旧的 `reasoning_effort` 字段；契约会在启动时拒绝这类冲突配置。切换到未声明该取值的旧模型时，聊天界面也会丢弃记住的 provider 专属 effort 档位。
-- `default` 同样作用于从不指定 effort 的调用方——总结、标题生成和子代理——所以请选一个你愿意为每次后台调用付费的档位（上例用 `high`，`max` 仍可在输入框里手动选择）。
-- `dialect: auto`（默认值）会根据 `when_thinking_enabled` 推断开关 payload，因此已有配置可以直接加上 `reasoning` 而无需改写模板。未声明 `reasoning` 块的配置行为完全不变。
-- `when_thinking_enabled` 与 `when_thinking_disabled` 会深度合并到 profile 的设置中：模板只能新增或覆盖键，不能删除键，因此 profile 里其他的 `extra_body` 键（例如 `tool_stream`）在开关两个方向都会保留。像 `extra_body.thinking.budget_tokens` 这类仅在开启时有意义的键请放进 `when_thinking_enabled`，不要放在 profile 的基础 `extra_body` 里——禁用模板无法清除它们，而 Anthropic 风格的 API 会拒绝与 `type: disabled` 并列的这些键。
-- 自相矛盾的配置（例如 `required` 同时配置了 `when_thinking_disabled`）会在启动时报错。
-
-### 沙箱
-
-```yaml
-# 本地开发（默认）
-sandbox:
-  use: deerflow.sandbox.local:LocalSandboxProvider
-  allow_host_bash: false
-
-# 基于容器（推荐用于多用户）
-sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
-  replicas: 3
-  idle_timeout: 600
-```
-
-### 工具
-
-参见[工具](/docs/harness/tools)页面了解完整的工具配置参考。快速参考：
-
-```yaml
-tools:
-  - use: deerflow.community.ddg_search.tools:web_search_tool
-  - use: deerflow.community.jina_ai.tools:web_fetch_tool
-  - use: deerflow.sandbox.tools:ls_tool
-  - use: deerflow.sandbox.tools:read_file_tool
-  - use: deerflow.sandbox.tools:write_file_tool
-  - use: deerflow.sandbox.tools:bash_tool
-```
-
-### 技能
-
-```yaml
-skills:
-  container_path: /mnt/skills
-  # path: /custom/path/to/skills  # 可选；默认为仓库 skills/ 目录
-```
-
-技能可用性在 `extensions_config.json` 中管理（参见下方）。
-
-### 数据库后端
-
-DeerFlow 使用 `database` 配置同时管理 LangGraph 检查点数据和应用数据，例如运行记录、反馈和线程元数据。
-
-默认使用 SQLite，适合本地开发和单节点单用户持久化：
-
-```yaml
-database:
-  backend: sqlite
-  sqlite_dir: .deer-flow/data
-```
-
-SQLite 模式会把数据写入同一个 `deerflow.db` 文件。它适合开发或单用户部署，但生产并发流量可能触发 SQLite 的单写者限制，出现 `sqlite3.OperationalError: database is locked`。
-
-生产环境或多用户部署请使用 Postgres：
-
-```yaml
-database:
-  backend: postgres
-  postgres_url: $DATABASE_URL
-
-run_events:
-  backend: db
-```
-
-在环境变量中设置 `DATABASE_URL`，例如 `postgresql://user:password@localhost:5432/deerflow`。
-
-本地运行时安装 PostgreSQL 支持：
-
-```bash
-cd backend && uv sync --all-packages --extra postgres
-```
-
-Docker 或脚本启动场景，在安装或构建前设置 `UV_EXTRAS=postgres`。旧的独立 `checkpointer` 配置仍然兼容，但新的部署应优先使用 `database`。
-
-## 前端环境变量
-
-前端通过 `.env.local`（本地开发）或 Docker Compose 环境中的环境变量配置。
-
-| 变量                  | 必需       | 描述                                               |
-| --------------------- | ---------- | -------------------------------------------------- |
-| `BETTER_AUTH_SECRET`  | 是（生产） | 会话管理的密钥（最少 32 个字符）                   |
-| `BETTER_AUTH_URL`     | 推荐       | 你的应用公开 URL（例如 `https://your-domain.com`） |
-| `SKIP_ENV_VALIDATION` | 否         | 设为 `1` 跳过构建时环境变量验证                    |
-
-本地开发：
-
-```bash
-# frontend/.env.local
-BETTER_AUTH_SECRET=local-dev-secret-at-least-32-chars
-```
-
-<Callout type="warning">
-  不要在生产中使用 <code>SKIP_ENV_VALIDATION=1</code>。为{" "}
-  <code>BETTER_AUTH_SECRET</code> 设置一个真实值。
-</Callout>
-
-## extensions_config.json
-
-`extensions_config.json` 控制 MCP 服务器和技能的运行时启用状态，独立于 `config.yaml`。
-
-默认位置：项目根目录（与 `config.yaml` 同一目录）。
-
-### MCP 服务器
+以下是系统库按学历、性别统计在岗职工的参数。网页使用者可以直接说出同样的条件。
 
 ```json
 {
-  "mcpServers": {
-    "my-server": {
-      "command": "npx",
-      "args": ["-y", "@my-org/my-mcp-server"],
-      "enabled": true
-    }
-  }
+  "action": "headcount",
+  "source": "system-hr",
+  "as_of": "2026-06-30",
+  "group_by": ["education", "sex"],
+  "filters": [{"field": "statename", "op": "eq", "value": "在岗职工"}]
 }
 ```
 
-<Callout type="warning">
-  不要为 DeerFlow 工作区文件引入 MCP filesystem server。它会与 DeerFlow
-  内置文件工具形成路径语义不同的重复能力，让 LLM 行为不稳定。DeerFlow
-  当前没有为 filesystem server 适配 MCP Roots 模式，也不会把{" "}
-  <code>/mnt/user-data/...</code> 这类沙箱路径映射成{" "}
-  <code>@modelcontextprotocol/server-filesystem</code> 可接受的路径。
-</Callout>
+最多同时使用 12 条筛选条件，条件间取交集。通用运算有 `eq`、`ne`、`in`、`is_null`、`not_null`。文本另支持 `contains`，日期与整数支持 `gt`、`gte`、`lt`、`lte`。`in` 最多 50 个值。日期使用 `YYYY-MM-DD`。
 
-### 技能启用状态
+## 人员快照和期间变动怎样计算
 
-技能启用状态会反映在 `extensions_config.json` 中。你可以直接编辑它，或通过 DeerFlow 应用界面进行管理。
+**快照回答某一天有多少人。** 未指定日期时，采用上海时区的当天。计算按人员编码去重，先确定该员工当时的最新主职，再判断状态与授权归属。
 
-## 运行时环境变量
+1. 取开始日期不晚于统计日、`ismainjob` 为“主职”的历史记录。按开始日期倒序，同日再按记录编号倒序，选第一条。
+2. 该记录必须满足 `effstatus` 为“有效”，且结束日为空或晚于统计日。若最新记录无效，不回退到以前的有效记录。
+3. 核对有效部门和所属公司，限制到发起人的公司授权范围，再应用人员筛选条件。只看在岗职工时需额外指定 `statename`。
 
-这些变量由 DeerFlow 进程自身读取（通过 `.env`、Docker 环境或 shell）。
+![图 5　同一员工从入职、调动到离职的快照变化](/handbook/timeline.png)
 
-这些路径变量中，只有 `DEER_FLOW_SKILLS_PATH` 会把相对值基于 `DEER_FLOW_PROJECT_ROOT` 解析；
-`DEER_FLOW_HOME` 和 `DEER_FLOW_CONFIG_PATH` 都按原值直接使用，相对值会基于进程工作目录解析。
-请为这两个变量设置绝对路径，确保可写状态与加载的配置文件落在预期的位置。
+**期间变动回答一段时间内发生过哪些事件。** `movement` 选取开始日期落在起止日之内的主职记录，首尾两日都算。按事件 1 和 4 分别对人员编码去重。同一人在期间内入职又离职，会分别进入两个指标。
 
-| 变量                     | 默认值                 | 描述                                                   |
-| ------------------------ | ---------------------- | ------------------------------------------------------ |
-| `DEER_FLOW_PROJECT_ROOT` | 当前工作目录           | 解析项目相对默认值（含 `skills` 查找）的根目录         |
-| `DEER_FLOW_HOME`         | `<项目根>/.deer-flow`  | 运行状态的可写目录（线程、上传文件）；建议使用绝对路径 |
-| `DEER_FLOW_CONFIG_PATH`  | 在项目根目录下自动发现 | `config.yaml` 的绝对路径                               |
-| `DEER_FLOW_SKILLS_PATH`  | `<项目根>/skills`      | 技能定义所在目录（相对值基于项目根解析）               |
-| `AUTH_JWT_SECRET`        | 自动生成               | Gateway 的 JWT 签名密钥                                |
+### 容易误判的结果
 
-日志级别不是环境变量——请在 `config.yaml` 中设置 `log_level`（`debug`、`info`、`warning` 或 `error`，默认 `info`）。模块参考见 [Harness 配置](/docs/harness/configuration)。
+| 现象 | 核对办法 |
+| --- | --- |
+| 员工调出后仍在原公司历史表里 | 查看调动后的最新主职。不能先把历史限定在原公司，再从旧记录中选最新一条。 |
+| 离职记录已经无效 | 期间离职按事件统计。套用期末有效条件会漏掉离职人员。 |
+| 各组人数相加与总数不同 | 同一人在期间内可能跨组出现。使用 `summary` 的独立去重结果。 |
+| 期初加净入职与期末不符 | 检查调入调出、重复入职、状态变更和组织范围变化，逐项解释差异。 |
 
-`DEER_FLOW_ROOT` 仅是 Docker Compose 开发栈使用的主机侧变量，DeerFlow 进程不会读取它，详见[部署指南](/docs/application/deployment-guide)。
+## 从统计问题到可复核的报告
 
-当 `AUTH_JWT_SECRET` 未设置时，DeerFlow 会在首次启动时生成一个密钥并持久化到 `.jwt_secret`，重启后会话仍然有效；生产环境请显式设置一个稳定的随机值。
+建议先用一句话固定口径，再逐项查数。下面的范例只定义要查什么，数字应由本轮工具返回。
 
-<Cards num={2}>
-  <Cards.Card title="Harness 配置" href="/docs/harness/configuration" />
-  <Cards.Card title="部署指南" href="/docs/application/deployment-guide" />
-</Cards>
+### 可直接使用的提问
+
+“请按我有权查询的公司，出一份 2026 年第二季度人员简报。先列出数据源和组织范围，再列 6 月 30 日有效主职总人数、各公司人数、学历与性别交叉分布、4 月 1 日到 6 月 30 日的入职和离职人数。保留零人数公司，未填报项单列。字段缺失时注明未统计。不要输出员工姓名。”
+
+| 报告部分 | 数据与表达方式 | 核对标准 |
+| --- | --- | --- |
+| 范围和概况 | 列数据源、公司范围、统计日和期间 | 不把账号可见范围描述成集团全量。 |
+| 公司分布 | 用 `group_by="company"`，按人数画条形图或列明细表 | 目录分组保留零人数公司。按部门时用 `department`。 |
+| 二级公司 | 按 `un2name` 汇总有记录的单位，并与获准查看的二级公司名录核对 | 缺少名录映射时标注待核实。只按人员字段分组无法发现未出现在人员表的公司。 |
+| 结构分析 | 最多按 3 个不同字段交叉分组，列出未填报项 | 按各自分母计算占比。分母为 0 时注明无法计算。 |
+| 期间变动 | 分列入职和离职，说明日期与去重方法 | 不把离职人数直接当作离职率。计算比率前约定分母。 |
+
+### 分页和文件交付
+
+目录、明细和分组分页默认每页 30 项，最多 100 项。`rows` 仅包含当前页，`total` 表示匹配的记录数或分组数。使用 `offset` 翻页直到读完，超过可用分页范围时应披露覆盖范围。总人数从 `summary` 读取。
+
+在「智能体设置 → 智能调度与报告」勾选允许的文件格式。等回答生成完毕，在原回答下方选择 PDF、Word 或 Excel。下载保留原文和原统计日期，导出旧回答不会重查人力库。Word 和 Excel 用于正文、段落及表格。PDF 支持最多 12 列的正文表格，宽表可改用 Excel。
+
+### 生成 29 列图表报告
+
+可以直接问“请按当前授权范围生成完整人力资源报告，覆盖 29 列，使用饼图、环图和柱状图，导出 PDF”。
+
+工具应执行 `profile`，查询当前快照并核对 `summary.headcount`。图表按组织、岗位、工龄、学历、地域和任职状态汇总。姓名只计填写情况。人员编码和记录编号用于去重及同日排序，组织标识用于校验归属。二级公司简称逐项列出，空值单列。公司与部门数只计有符合条件人员的单位。其他高基数分类单列前八项和其余合计。
+
+当同次回答前有一份可核验的完整快照时，PDF 会在正文前添加图表。多个口径冲突、人数为零、数据源缺列或旧回答没有快照时仅导出正文。需要补齐时请明确新建一份综合报告。期间流动仍需另查 `movement`。

@@ -111,6 +111,10 @@ class UserRepository(ABC):
         """
         raise NotImplementedError
 
+    async def update_account_access(self, user_id: str, *, system_role: str | None, disabled: bool | None) -> User:
+        """在一次写事务中更新账号权限，传入 None 的字段保持原值。"""
+        raise NotImplementedError
+
     async def update_system_role(self, user_id: str, system_role: str) -> User:
         """Assign a user's system role as a single-column, serialized write.
 

@@ -14,6 +14,7 @@ its storage implementation lives in ``deerflow.runtime.events.store.db`` and
 there is no matching entity directory.
 """
 
+from deerflow.persistence.agents.access_model import agent_account_grants
 from deerflow.persistence.agents.model import AgentRow
 from deerflow.persistence.channel_connections.model import (
     ChannelConnectionRow,
@@ -32,6 +33,11 @@ from deerflow.persistence.mcp_oauth_tokens.model import McpOAuthTokenRow
 from deerflow.persistence.mcp_tasks.model import McpTaskRow
 from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
 from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
+from deerflow.persistence.organization.access import organization_user_grants
+from deerflow.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
+from deerflow.persistence.organization.details import company_details, department_details
+from deerflow.persistence.organization.model import OrganizationUnitRow
+from deerflow.persistence.organization.personnel import personnel_records
 from deerflow.persistence.personal_access_tokens.model import PersonalAccessTokenRow
 from deerflow.persistence.projects.model import ProjectDocumentRow, ProjectRow
 from deerflow.persistence.run.model import RunChangeClockRow, RunRow
@@ -49,6 +55,7 @@ from deerflow.persistence.webhook_delivery.model import WebhookDeliveryRow
 __all__ = [
     "ExtensionExecutionLeaseRow",
     "AgentRow",
+    "agent_account_grants",
     "ChannelConnectionRow",
     "ChannelConversationRow",
     "ChannelCredentialRow",
@@ -62,6 +69,13 @@ __all__ = [
     "McpTaskRow",
     "ManagedSubagentRow",
     "NotificationDeliveryRow",
+    "OrganizationUnitRow",
+    "organization_user_grants",
+    "hr_database_sources",
+    "hr_system_database_sources",
+    "company_details",
+    "department_details",
+    "personnel_records",
     "PersonalAccessTokenRow",
     "ProjectDocumentRow",
     "ProjectRow",

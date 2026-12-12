@@ -148,6 +148,20 @@ export async function reloadSkills(): Promise<void> {
   }
 }
 
+export async function deleteCustomSkill(name: string): Promise<void> {
+  const response = await fetch(
+    `${getBackendBaseURL()}/api/skills/custom/${encodeURIComponent(name)}`,
+    { method: "DELETE" },
+  );
+  if (!response.ok) {
+    const detail = await readErrorDetail(response);
+    throw new SkillRequestError(response.status, detail.message, detail);
+  }
+  const result = (await response.json()) as { success?: boolean };
+  if (!result.success)
+    throw new SkillRequestError(response.status, "删除技能失败");
+}
+
 export async function loadSkills() {
   const skills = await fetch(`${getBackendBaseURL()}/api/skills`);
   if (!skills.ok) {

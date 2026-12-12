@@ -21,6 +21,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from deerflow.agents.middlewares.skill_usage import SKILL_USAGE_KEY, SKILL_USAGES_KEY, build_skill_usage, record_skill_usage
 from deerflow.authz.activation_decisions import ActivationDecisions
+from deerflow.config.browser_run_preferences import browser_run_preferences
 from deerflow.runtime.events.catalog import (
     MIDDLEWARE_SKILL_ACTIVATION_TAG,
     MIDDLEWARE_SKILL_SECRETS_TAG,
@@ -513,6 +514,14 @@ Follow this skill before choosing a general workflow. Load supporting resources 
             resolution = self._resolve_activation(content, activation_decisions=activation_decisions)
         if resolution is None:
             return None
+        preferences = browser_run_preferences(run_context)
+        if preferences is not None and preferences.skill_context_bytes is not None and resolution.activation is not None:
+            files = (resolution.activation, *resolution.activation.additional_activations)
+            if sum(len(item.skill_content.encode("utf-8")) for item in files) > preferences.skill_context_bytes:
+                failure = f"The selected Skill content exceeds the {preferences.skill_context_kib} KiB limit. Increase the limit under Capability Center → Skills."
+                if (run_context or {}).get("locale") == "zh-CN":
+                    failure = f"所选 Skill 正文合计超过 {preferences.skill_context_kib} KiB。可在「能力中心 → 技能」调高上下文上限。"
+                resolution = _ActivationResolution(failure_message=failure)
         return target_index, target, resolution, run_key
 
     @staticmethod

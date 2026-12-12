@@ -19,7 +19,7 @@ import shlex
 
 from deerflow.sandbox.search import IGNORE_PATTERNS, should_ignore_path
 
-_STATUS_PREFIX = "__DF_FIND_STATUS__:"
+_STATUS_PREFIX = "__SC_FIND_STATUS__:"
 _MISSING_ROOT = "missing"
 _LIST_LIMIT = 500
 # 0=OK,141= SIGPIPE 头部截取出一大笔上市。
@@ -51,7 +51,7 @@ def remote_list_dir_command(path: str, max_depth: int, *, limit: int = _LIST_LIM
     # 并保持原有的产量。
     return (
         f"set +e; ( if [ ! -e {quoted} ]; then printf '%s\\n' {_STATUS_PREFIX}{_MISSING_ROOT}; exit 1; fi; "
-        f"_st=/tmp/df_find_$$; "
+        f"_st=/tmp/sc_find_$$; "
         # 单独打印显根，只过滤其后人。
         # 与-path根豁免不同，这处理根中的光子
         # 元特征，并且仍然允许列出被忽略的根本身。

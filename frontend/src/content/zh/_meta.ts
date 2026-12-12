@@ -2,22 +2,22 @@ import type { MetaRecord } from "nextra";
 
 const meta: MetaRecord = {
   index: {
-    title: "概览",
-  },
-  introduction: {
-    title: "简介",
-  },
-  harness: {
-    title: "DeerFlow Harness",
+    title: "产品文档",
   },
   application: {
-    title: "DeerFlow 应用",
+    title: "功能设计与使用指南",
+  },
+  introduction: {
+    title: "上游框架简介",
+  },
+  harness: {
+    title: "运行时开发参考",
   },
   tutorials: {
-    title: "教程",
+    title: "开发教程",
   },
   reference: {
-    title: "参考",
+    title: "框架参考",
   },
   workspace: {
     type: "page",

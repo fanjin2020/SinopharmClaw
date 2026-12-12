@@ -41,6 +41,9 @@ def _run_pnpm(
 ) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["PATH"] = str(path)
+    if os.name == "nt" and os.environ.get("SystemRoot"):
+        # 保留命令解释器依赖的系统工具，不把开发机安装的 pnpm 或 Corepack 引入测试。
+        env["PATH"] += os.pathsep + str(Path(os.environ["SystemRoot"]) / "System32")
     return subprocess.run(
         [sys.executable, str(PNPM_SCRIPT), *args],
         cwd=cwd,

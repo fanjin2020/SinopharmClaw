@@ -116,7 +116,7 @@ export function parseArtifactViewerQuery(
  * 标题元素，并在任何写出效果的事物上重新应用了布局元数据。
  */
 export function artifactViewerTitle(filepath: string | undefined) {
-  return filepath ? `${getFileName(filepath)} - DeerFlow` : "DeerFlow";
+  return filepath ? `${getFileName(filepath)} - SinopharmClaw` : "SinopharmClaw";
 }
 
 /**

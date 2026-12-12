@@ -1,4 +1,4 @@
-"""ChannelManager — consumes inbound messages and dispatches them to the DeerFlow agent via Gateway."""
+"""ChannelManager — consumes inbound messages and dispatches them to the SinopharmClaw agent via Gateway."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import AsyncExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from html import escape
@@ -135,7 +135,7 @@ _HUMAN_MESSAGE_ID_NAMESPACE = uuid.UUID("5b7c1e0e-8f5a-4d43-9a63-0c5b2f1d7e21")
 # 而不是另一个活动运行: 重送输入的不同( 重新摄入的附件获得新
 # 名称), 或者运行在 sele 上直播， 而该消息的流不能读取。
 _ADMITTED_RUN_CONFLICT_DETAILS = ("Idempotency-Key already used", "is not active on this worker and cannot be streamed")
-ALREADY_ADMITTED_MESSAGE = "This message is already being processed. Its answer will appear in this conversation in DeerFlow."
+ALREADY_ADMITTED_MESSAGE = "This message is already being processed. Its answer will appear in this conversation in SinopharmClaw."
 _LIVE_RUN_STATUSES = frozenset({"pending", "running"})
 
 
@@ -215,8 +215,8 @@ class StalePinRecovery(NamedTuple):
     resolved: bool
 
 
-BOUND_IDENTITY_REQUIRED_MESSAGE = "Connect this channel from DeerFlow Settings, complete the in-channel connect step, then send your message again."
-BOUND_IDENTITY_UNAVAILABLE_MESSAGE = "Channel connection verification is temporarily unavailable. Please try again later or contact the DeerFlow operator."
+BOUND_IDENTITY_REQUIRED_MESSAGE = "Connect this channel from SinopharmClaw Settings, complete the in-channel connect step, then send your message again."
+BOUND_IDENTITY_UNAVAILABLE_MESSAGE = "Channel connection verification is temporarily unavailable. Please try again later or contact the SinopharmClaw operator."
 # 入境再递解出窗口。 dupe状态活于
 # ``self._inbound_dedupe_store``:默认的入境过程记忆商店
 # 是本地的这个过程网关 (一个被记录的密钥仅能活出商店的 TTL
@@ -320,12 +320,7 @@ async def _read_http_inbound_file(file_info: dict[str, Any], client: httpx.Async
 
     chunks: list[bytes] = []
     total = 0
-    # 传输必须保持未编码: aiter_bytes
-    # 透明地解码内容编码， 解码器在生成一个块之前分
-    # 配整个已解压缩的正文 —— 一个被接受的主机
-    # 的压缩响应会像未绑定读取的读取器一样在封顶上吹
-    # 过来防止。 请在前面找到身份， 任何剩余部分。
-    # 读取前拒绝编码， aiter_raw () 永不解码。
+    # 请求原始字节并拒绝压缩响应，避免自动解压在检查大小前分配过多内存。
     async with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response:
         response.raise_for_status()
         encoding = (response.headers.get("content-encoding") or "").strip().lower()
@@ -1040,7 +1035,7 @@ def _stream_payload_type(payload: Mapping[str, Any]) -> str:
     Two payload shapes reach this function and they name the message type in
     different places:
 
-    * The shape DeerFlow's own gateway emits (``runtime/serialization.py``
+    * The shape SinopharmClaw's own gateway emits (``runtime/serialization.py``
       calls ``model_dump()``): ``type`` is the LangChain literal directly --
       ``"ai"`` / ``"AIMessageChunk"`` / ``"human"`` / ``"tool"`` / ``"system"``.
     * LangChain's ``to_json()`` constructor shape, which
@@ -1075,7 +1070,7 @@ def _is_assistant_stream_type(payload_type: str) -> bool:
     """Is this message type assistant output, i.e. displayable in an IM channel?
 
     An ALLOWLIST, deliberately.  The previous denylist ("reject anything whose
-    type contains 'tool'") published every other message type, and DeerFlow
+    type contains 'tool'") published every other message type, and SinopharmClaw
     writes hidden model context into the ``messages`` channel as ordinary
     messages: ``DynamicContextMiddleware`` injects the ``<memory>`` block as a
     hidden ``HumanMessage`` (``type == "human"``) and rewrites the user's own
@@ -1114,7 +1109,7 @@ def _accumulate_stream_text(
 
     A bare ``str`` payload -- previously accepted here and buffered under the
     current message id -- carries no type information at all, so it cannot be
-    attributed to the assistant.  Nothing in DeerFlow produces it (the gateway
+    attributed to the assistant.  Nothing in SinopharmClaw produces it (the gateway
     always serializes a ``messages-tuple`` chunk as ``[message_dict, metadata]``
     via ``runtime/serialization.py::serialize_messages_tuple``), and a runtime
     that did emit raw text deltas would emit hidden context the same way, with
@@ -1313,13 +1308,13 @@ def _safe_user_id_for_run(raw_user_id: str) -> str:
 
 
 def _channel_storage_user_id(msg: InboundMessage) -> str | None:
-    """Resolve the canonical DeerFlow user id for a channel-triggered message.
+    """Resolve the canonical SinopharmClaw user id for a channel-triggered message.
 
     Single source of truth for both the agent **run identity**
     (``_resolve_run_params`` → ``run_context["user_id"]``) and the **file/artifact
     storage bucket** (``receive_file`` / ``_ingest_inbound_files`` /
     ``_prepare_artifact_delivery``), so the bucket the agent reads/writes always
-    matches where channel files are staged. Prefer the bound DeerFlow owner,
+    matches where channel files are staged. Prefer the bound SinopharmClaw owner,
     otherwise fall back to the sanitized raw platform user id. Without that
     fallback, an unbound auth-enabled channel would run under ``safe(msg.user_id)``
     but stage files under ``get_effective_user_id()`` (the dispatcher task's unset
@@ -1475,8 +1470,7 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
     )
 
     def _prepare_uploads_dir() -> tuple[Path, set[str]]:
-        # 工人线程: ensure_uploads_dir mkdir
-        # 和terdir的分数正在屏蔽必须远离事件循环的文件系统 IO。
+        # 建目录和读取已有文件列表都在工作线程完成。
         target = ensure_uploads_dir(thread_id, user_id=user_id)
         existing = {entry.name for entry in target.iterdir() if entry.is_file()}
         return target, existing
@@ -1484,8 +1478,11 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
     uploads_dir, seen_names = await asyncio.to_thread(_prepare_uploads_dir)
 
     created: list[dict[str, Any]] = []
-    file_reader = INBOUND_FILE_READERS.get(msg.channel_name, _read_http_inbound_file)
-    async with httpx.AsyncClient(timeout=httpx.Timeout(20.0)) as client:
+    channel_reader = INBOUND_FILE_READERS.get(msg.channel_name)
+    file_reader = channel_reader if channel_reader is not None else _read_http_inbound_file
+    # 仅在需要下载时创建客户端。同一消息复用连接，提前退出时也会关闭。
+    client = None
+    async with AsyncExitStack() as stack:
         for idx, f in enumerate(msg.files):
             if not isinstance(f, dict):
                 continue
@@ -1499,12 +1496,17 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
             elif isinstance(inline_content, (bytearray, memoryview)):
                 data = bytes(inline_content)
             else:
+                # 默认下载需要 URL，专用读取器可以仅凭渠道内的附件标识取数。
+                if channel_reader is None and not f.get("url"):
+                    continue
+                if client is None:
+                    # 客户端构造会同步读取证书，避免阻塞同一事件循环的其他附件任务。
+                    http = await asyncio.to_thread(httpx.AsyncClient, timeout=httpx.Timeout(20.0))
+                    client = await stack.enter_async_context(http)
                 try:
                     data = await file_reader(f, client)
                 except Exception as exc:
-                    # 故意进行卫生:含有例外信息和追踪信息
-                    # 的 URL 不得到达日志(见
-                    # _reader_error_summary.
+                    # 异常正文或回溯可能带有签名下载地址，日志只记录脱敏后的错误摘要。
                     logger.warning(
                         "[Manager] failed to read inbound file: channel=%s, file=%s, error=%s",
                         msg.channel_name,
@@ -1544,11 +1546,9 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
                         dest = await asyncio.to_thread(write_upload_file_no_symlink, uploads_dir, safe_name, data, exclusive=True)
                         break
                     except FileExistsError:
-                        # 另一个上传可以在目录快照后声
-                        # 称名称，包括在此附件下载时。
+                        # 下载期间其他上传可能抢先使用该名称，重新分配后仍需排他写入。
                         safe_name = claim_unique_filename(safe_name, seen_names)
-                # root-write 0o600文件无法读取到非root沙
-                # 箱;Grant group/其他读取如 HTTP 上传路径。
+                # 与网页上传保持一致，让沙箱用户可以读取已写入的附件。
                 await asyncio.to_thread(_make_inbound_file_sandbox_readable, dest)
             except UnsafeUploadPathError:
                 logger.warning("[Manager] skipping inbound file with unsafe destination: %s", safe_name)
@@ -1559,7 +1559,7 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
 
             created.append(
                 {
-                    # 报告返回的路径， 而不是扫描前的索赔。
+                    # 返回排他写入最终确定的文件名。
                     "filename": dest.name,
                     "size": len(data),
                     "path": f"/mnt/user-data/uploads/{dest.name}",
@@ -1571,7 +1571,7 @@ async def _ingest_inbound_files_impl(thread_id: str, msg: InboundMessage, *, use
 
 
 class ChannelManager:
-    """Core dispatcher that bridges IM channels to the DeerFlow agent.
+    """Core dispatcher that bridges IM channels to the SinopharmClaw agent.
 
     It reads from the MessageBus inbound queue, creates/reuses threads on
     Gateway's LangGraph-compatible API, sends messages via ``runs.wait``, and publishes
@@ -2148,9 +2148,9 @@ class ChannelManager:
         configurable["checkpoint_ns"] = ""
         configurable["thread_id"] = thread_id
 
-        # ``user_id`` 驱动器 DeerFlow - 拥有记忆，文档，和会话桶。
+        # ``user_id`` 驱动器 SinopharmClaw - 拥有记忆，文档，和会话桶。
         # 对于浏览器连接的 IM 频道，更喜欢拥有连接的
-        # DeerFlow 账户。 预留 ``channel_user_id``
+        # SinopharmClaw 账户。 预留 ``channel_user_id``
         # 下的原始平台用户，用于平台的造型取景和审计。
         run_context_identity: dict[str, Any] = {"thread_id": thread_id}
         # ``channel_name`` 让出内出代码 e.g.
@@ -2751,7 +2751,7 @@ class ChannelManager:
         # 网络验证频道(GitHub)选择退出
         # ChannelRunPolicy.requires_bound_identity
         # =False。验证在 Webhook 路由从 HMAC,和"
-        # 发音" DeerFlow 用户“绑定”在智能体's
+        # 发音" SinopharmClaw 用户“绑定”在智能体's
         # config.yaml 所有权，不在频道连接表内——没有每个投标人
         # /connect handshake to perform.
         policy = CHANNEL_RUN_POLICY.get(msg.channel_name)
@@ -2769,7 +2769,7 @@ class ChannelManager:
 
         # 管理器是运行创建安全边界， 因此它自己不会信
         # 任可变 InboundMessage 身份字
-        # 段。 在创建 DeerFlow 会话或运行前，
+        # 段。 在创建 SinopharmClaw 会话或运行前，
         # 重读提供方身份。 如果所宣称的身份不匹配，
         # 仅保留服务器侧连接字段作为出行路由提示。
         connection = await self._connection_repo.find_connection_by_external_identity(
@@ -3238,7 +3238,7 @@ class ChannelManager:
         client = self._get_client()
         storage_user_id = _channel_storage_user_id(msg)
 
-        # 查取现有的 DeerFlow 会话，如果这是聊天的第
+        # 查取现有的 SinopharmClaw 会话，如果这是聊天的第
         # 一个消息，则创建一个。 topic_id 可能是
         # None e.g. Telegram私人聊天——商店通过
         # 使用"通道: chat_id "键处理，没有话题后缀。
@@ -4032,7 +4032,8 @@ class ChannelManager:
         headers: dict[str, str],
         json: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        async with httpx.AsyncClient() as http:
+        client = await asyncio.to_thread(httpx.AsyncClient)
+        async with client as http:
             request = getattr(http, method.lower())
             kwargs: dict[str, Any] = {"timeout": 10, "headers": {**headers, **self._csrf_headers()}}
             if json is not None:
@@ -4124,7 +4125,8 @@ class ChannelManager:
         replies should catch and degrade (see ``_fetch_gateway``).
         """
         headers = _owner_headers(msg) if msg is not None else None
-        async with httpx.AsyncClient() as http:
+        client = await asyncio.to_thread(httpx.AsyncClient)
+        async with client as http:
             resp = await http.get(
                 f"{self._gateway_url}{path}",
                 timeout=10,

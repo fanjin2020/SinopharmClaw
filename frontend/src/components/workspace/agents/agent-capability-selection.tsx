@@ -9,10 +9,12 @@ function Selection({
   adapter,
   value,
   onChange,
+  explicitSelectionHint,
 }: {
   adapter: "mcp" | "skills";
   value: string[] | null;
   onChange: (value: string[] | null) => void;
+  explicitSelectionHint?: string;
 }) {
   const { locale, t } = useI18n();
   const copy = capabilityCopy(locale);
@@ -26,21 +28,28 @@ function Selection({
       item.name,
     ]),
   );
-  for (const id of value ?? [])
+  const selected = value ?? [];
+  for (const id of selected)
     if (!options.has(id)) options.set(id, `${id} (${copy.unavailable})`);
   return (
     <fieldset className="space-y-2 rounded-lg border p-3">
       <legend className="px-1 text-sm font-medium">
         {adapter === "mcp" ? copy.plugins : copy.skills}
       </legend>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={value === null}
-          onChange={(event) => onChange(event.target.checked ? null : [])}
-        />
-        {copy.all}
-      </label>
+      {explicitSelectionHint ? (
+        <p className="text-muted-foreground text-xs leading-5">
+          {explicitSelectionHint}
+        </p>
+      ) : (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={value === null}
+            onChange={(event) => onChange(event.target.checked ? null : [])}
+          />
+          {copy.all}
+        </label>
+      )}
       {query.isLoading && (
         <p className="text-muted-foreground text-xs">{t.common.loading}</p>
       )}
@@ -49,18 +58,18 @@ function Selection({
           {copy.adapterError}
         </p>
       )}
-      {value !== null && (
+      {(value !== null || explicitSelectionHint) && (
         <div className="max-h-44 space-y-2 overflow-y-auto">
           {[...options].map(([id, name]) => (
             <label key={id} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={value.includes(id)}
+                checked={selected.includes(id)}
                 onChange={(event) =>
                   onChange(
                     event.target.checked
-                      ? [...value, id]
-                      : value.filter((item) => item !== id),
+                      ? [...selected, id]
+                      : selected.filter((item) => item !== id),
                   )
                 }
               />
@@ -148,6 +157,7 @@ export function AgentCapabilitySelection({
   onPluginsChange,
   onSkillsChange,
   onToolGroupsChange,
+  databaseBound = false,
 }: {
   plugins: string[] | null;
   skills: string[] | null;
@@ -155,9 +165,21 @@ export function AgentCapabilitySelection({
   onPluginsChange: (value: string[] | null) => void;
   onSkillsChange: (value: string[] | null) => void;
   onToolGroupsChange: (value: string[] | null) => void;
+  databaseBound?: boolean;
 }) {
   const { locale } = useI18n();
   const copy = capabilityCopy(locale);
+  if (databaseBound) {
+    return (
+      <Selection
+        adapter="skills"
+        value={skills}
+        onChange={onSkillsChange}
+        explicitSelectionHint={copy.databaseSkillsHint}
+      />
+    );
+  }
+
   return (
     <details className="space-y-3 rounded-lg border p-3">
       <summary className="cursor-pointer text-sm font-medium">

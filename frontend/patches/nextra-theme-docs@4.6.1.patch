@@ -1,0 +1,8 @@
+diff --git a/dist/schemas.js b/dist/schemas.js
+--- a/dist/schemas.js
++++ b/dist/schemas.js
+@@ -67,3 +67,3 @@
+   }),
+-  children: reactNode,
++  children: reactNode.optional(),
+   copyPageButton: z.boolean().default(true).meta({

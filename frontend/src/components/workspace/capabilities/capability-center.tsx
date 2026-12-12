@@ -1,6 +1,11 @@
 "use client";
 
-import { BlocksIcon, SearchIcon, SparklesIcon } from "lucide-react";
+import {
+  BlocksIcon,
+  DatabaseIcon,
+  SearchIcon,
+  SparklesIcon,
+} from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
@@ -8,6 +13,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
+import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 
 const PluginGallery = dynamic(() =>
@@ -18,6 +24,11 @@ const ExtensionGallery = dynamic(() =>
 );
 const SkillGallery = dynamic(() =>
   import("./skill-gallery").then((module) => module.SkillGallery),
+);
+const DatabaseSourceGallery = dynamic(() =>
+  import("./database-source-gallery").then(
+    (module) => module.DatabaseSourceGallery,
+  ),
 );
 
 // 在 React 更新目录之前，不要接受搜索输入。模
@@ -33,17 +44,27 @@ export function CapabilityCenter() {
     serverHydrated,
   );
   const { t } = useI18n();
+  const { user } = useAuth();
+  const canManageSources = user?.system_role === "admin";
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const requestedTab = params.get("tab");
   const tab =
-    requestedTab === "skills"
-      ? "skills"
-      : requestedTab === "extensions"
-        ? "extensions"
-        : "plugins";
+    requestedTab === "database-sources" && canManageSources
+      ? "database-sources"
+      : requestedTab === "skills"
+        ? "skills"
+        : requestedTab === "extensions"
+          ? "extensions"
+          : "plugins";
   const [query, setQuery] = useState("");
+  const searchLabel = {
+    extensions: t.extensions.search,
+    skills: t.capabilities.searchSkills,
+    plugins: t.capabilities.searchPlugins,
+    "database-sources": t.dataSources.search,
+  }[tab];
   function changeTab(value: string) {
     setQuery("");
     router.replace(`${pathname}?tab=${value}`, { scroll: false });
@@ -72,20 +93,8 @@ export function CapabilityCenter() {
               <Input
                 disabled={!hydrated}
                 className="bg-muted/30 h-10 rounded-xl pl-9 shadow-none"
-                aria-label={
-                  tab === "extensions"
-                    ? t.extensions.search
-                    : tab === "skills"
-                      ? t.capabilities.searchSkills
-                      : t.capabilities.searchPlugins
-                }
-                placeholder={
-                  tab === "extensions"
-                    ? t.extensions.search
-                    : tab === "skills"
-                      ? t.capabilities.searchSkills
-                      : t.capabilities.searchPlugins
-                }
+                aria-label={searchLabel}
+                placeholder={searchLabel}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -107,9 +116,20 @@ export function CapabilityCenter() {
               >
                 {t.extensions.title}
               </TabsTrigger>
+              {canManageSources && (
+                <TabsTrigger
+                  value="database-sources"
+                  className="gap-2 px-1 pb-4 text-sm"
+                >
+                  <DatabaseIcon className="size-4" />
+                  {t.dataSources.title}
+                </TabsTrigger>
+              )}
             </TabsList>
           </Tabs>
-          {tab === "extensions" ? (
+          {tab === "database-sources" ? (
+            <DatabaseSourceGallery query={query} />
+          ) : tab === "extensions" ? (
             <ExtensionGallery query={query} />
           ) : tab !== "skills" ? (
             <PluginGallery query={query} />

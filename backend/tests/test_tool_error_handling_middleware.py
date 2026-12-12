@@ -1288,11 +1288,7 @@ def test_lead_runtime_chain_finds_historical_uploads_under_lazy_init_false(tmp_p
     um_input = {**state, "messages": td_result["messages"]}
     um_result = um.before_agent(um_input, runtime)
 
-    # 历史档案为 NO LONGER 被注入——只有新的(当前运行的)上传。
-    # 之前的... ... ..report.txt 文件存在于上传目录中，
-    # 所以 UploadsMiddleware 必须 NOT 把它注射到电源里
-    # 来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，
-    # 来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来，来 MUST 不论如何明确 uploaded_files 这么说 list_uploaded_files 并没有错误地排除那些刚刚成为历史的文件。
+    # 历史文件仍在上传目录中，但本轮没有新上传。清空状态，避免下一轮漏列这些文件。
     assert um_result == {"uploaded_files": []}, "UploadsMiddleware must NOT inject context for historical files, but MUST clear uploaded_files to prevent cross-turn state leakage into list_uploaded_files"
 
 

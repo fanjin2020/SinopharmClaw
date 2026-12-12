@@ -1,6 +1,6 @@
 import type { Model, ModelReasoningCapabilities } from "./types";
 
-/** 词汇 DeerFlow 模式预设和遗留描述文件的使用。 */
+/** 词汇 SinopharmClaw 模式预设和遗留描述文件的使用。 */
 export const GENERIC_REASONING_EFFORTS = [
   "minimal",
   "low",

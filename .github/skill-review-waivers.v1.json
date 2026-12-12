@@ -8,7 +8,7 @@
       "path": "scripts/improve_description.py",
       "line": 35,
       "evidence": "subprocess.run",
-      "file_sha256": "sha256:87d864570220b699fac52da309d2d6efdb060647bfebc74f768128e646accf80",
+      "file_sha256": "sha256:9e5d1e44919ccb0a06b42e267dabd139d303aa51eb39a5eef7772d1861b82f77",
       "preapproved_file_sha256s": [
         "sha256:2877bde08bf3f437b9dae3d57585a0840b9b1024736d2e5c6c657b71899269d0",
         "sha256:83e82d6049147a1d8b28a5155b35eed270e9053e9bde8f99893b597a2e7c3974"
@@ -23,7 +23,7 @@
       "path": "scripts/run_eval.py",
       "line": 85,
       "evidence": "subprocess.Popen",
-      "file_sha256": "sha256:43e3b8f80dbf69c343967ba77e268fae991d9fa3ed68b32a0ff02532cd48657f",
+      "file_sha256": "sha256:66fc29f1ba406bf3024182ce707b4f6783f3552d1019cc6223a8303157b5051b",
       "preapproved_file_sha256s": [
         "sha256:ea2521ba41c8fd16b2900758c890bb6c6d2b4b01da10b4a860facb8587ed0bde",
         "sha256:f86a5c9a3339ae90ffd59635201d09f2c8019dc35b72e517228d31d6b3e1912c",

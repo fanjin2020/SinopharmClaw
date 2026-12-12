@@ -62,7 +62,7 @@ class BoxliteBox(Sandbox):
     """
 
     #:每一次呼叫都是新出 ``sh -lc`` 的"
-    #快取"("快取")——没有外壳状态:活入下个指令。
+    # 快取"("快取")——没有外壳状态:活入下个指令。
     persistent_shell_sessions = False
 
     TERMINAL_ERROR_MARKERS = (
@@ -287,7 +287,7 @@ class BoxliteBox(Sandbox):
         # 限制遥控读取本身，包括一字节外溢探测器。
         # sh缺乏管故障:编码头的状态与请求数据，所以
         # Base64 成功无法隐藏一个缺失的文件或部分读取失败。
-        script = f"{{ head -c {limit + 1} {shlex.quote(normalized)}; printf '\\n__DF_READ_STATUS__:%s\\n' \"$?\"; }} | base64"
+        script = f"{{ head -c {limit + 1} {shlex.quote(normalized)}; printf '\\n__SC_READ_STATUS__:%s\\n' \"$?\"; }} | base64"
         r = self._sh(script)
         if r.exit_code not in (0, None):
             raise OSError(f"cannot read '{path}' from box: {(r.stderr or '').strip()}")
@@ -295,7 +295,7 @@ class BoxliteBox(Sandbox):
             decoded = base64.b64decode("".join((r.stdout or "").split()), validate=True)
         except Exception as e:
             raise OSError(f"failed to decode '{path}' from box: {e}") from e
-        data, marker, status = decoded.rpartition(b"\n__DF_READ_STATUS__:")
+        data, marker, status = decoded.rpartition(b"\n__SC_READ_STATUS__:")
         if not marker or status != b"0\n":
             raise OSError(f"cannot read '{path}' from box: {(r.stderr or '').strip() or 'incomplete read'}")
         if len(data) > limit:

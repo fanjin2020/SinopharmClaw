@@ -469,15 +469,16 @@ async def test_compact_thread_context_threads_selected_model_to_factory(monkeypa
 
 
 @pytest.mark.asyncio
-async def test_manual_compaction_skips_memory_flush_for_opted_out_agent(monkeypatch):
-    """The /compact path must honor the Custom Agent's complete memory opt-out."""
+@pytest.mark.parametrize(("memory_enabled", "database_source_ids"), [(False, []), (True, ["hr"])])
+async def test_manual_compaction_skips_memory_flush_for_opted_out_agent(monkeypatch, memory_enabled, database_source_ids):
+    """禁用记忆或绑定人力数据源后，手动压缩也不能将内容写入长期记忆。"""
     import deerflow.config.agents_config as agents_config
 
     config_reads: list[tuple[str, str | None]] = []
 
     def _load_agent_config(name, *, user_id=None):
         config_reads.append((name, user_id))
-        return SimpleNamespace(model="agent-model", memory_enabled=False)
+        return SimpleNamespace(model="agent-model", memory_enabled=memory_enabled, database_source_ids=database_source_ids)
 
     monkeypatch.setattr(
         agents_config,

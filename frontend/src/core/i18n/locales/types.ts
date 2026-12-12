@@ -52,6 +52,47 @@ export interface Translations {
     open: (name: string) => string;
   };
 
+  dataSources: {
+    title: string;
+    search: string;
+    adminOnly: string;
+    loadFailed: string;
+    addConnection: string;
+    connectionType: string;
+    verifyConnection: string;
+    saveConnection: string;
+    verifyAndAdd: string;
+    verifying: string;
+    addFailed: string;
+    added: string;
+    systemConnectionHint: string;
+    systemConnectionVerified: string;
+    systemConnectionSaved: string;
+    verificationFailed: string;
+    noSavedConnections: string;
+    name: string;
+    host: string;
+    port: string;
+    database: string;
+    schema: string;
+    organizationView: string;
+    personnelView: string;
+    username: string;
+    password: string;
+    transportEncryption: string;
+    system: string;
+    settingsHint: string;
+    accountPermissions: string;
+    selectAccount: string;
+    searchCompanies: string;
+    includeDescendants: string;
+    noCompanyResults: string;
+    inactive: string;
+    grantsHint: string;
+    grantsSaved: string;
+    grantsSaveFailed: string;
+    chosenCompanies: string;
+  };
   capabilities: {
     toolsAndIntegrations: string;
     icon: {
@@ -215,6 +256,13 @@ export interface Translations {
   home: {
     docs: string;
     blog: string;
+    openMenu: string;
+    starOnGitHub: string;
+    onThisPage: string;
+    backToTop: string;
+    lastUpdated: string;
+    openSource: string;
+    license: string;
     searchDocs: string;
     searchDocsLabel: string;
     searchNoResults: string;
@@ -1143,6 +1191,16 @@ export interface Translations {
   agents: {
     title: string;
     description: string;
+    assignment: {
+      action: string;
+      assigned: string;
+      description: string;
+      search: string;
+      empty: string;
+      loadFailed: string;
+      saveFailed: string;
+      saved: string;
+    };
     newAgent: string;
     importAgent: string;
     importTitle: string;
@@ -1163,26 +1221,24 @@ export interface Translations {
     newChat: string;
     createPageTitle: string;
     createPageSubtitle: string;
-    nameStepTitle: string;
-    nameStepHint: string;
     nameStepPlaceholder: string;
-    nameStepContinue: string;
-    nameStepInvalidError: string;
-    nameStepAlreadyExistsError: string;
-    nameStepNetworkError: string;
-    nameStepCheckError: string;
-    nameStepCheckErrorWithDetail: string;
-    nameStepApiDisabledError: string;
-    nameStepBootstrapMessage: string;
-    save: string;
-    saving: string;
-    saveRequested: string;
-    saveHint: string;
-    saveCommandMessage: string;
+    draftOpening: string;
+    draftReady: string;
+    draftRevise: string;
+    draftGenerate: string;
+    draftGenerateMessage: string;
+    draftPreview: string;
+    draftPreviewHint: string;
+    draftDescription: string;
+    draftInstructions: string;
+    draftKeepEditing: string;
+    draftConfirm: string;
+    draftIncomplete: string;
+    draftReplyFailed: string;
+    createDisabled: string;
+    creating: string;
     agentSaveFailed: string;
-    agentCreatedPendingRefresh: string;
-    more: string;
-    agentCreated: string;
+    agentCreatedForName: string;
     startChatting: string;
     backToGallery: string;
     settings: string;
@@ -1196,6 +1252,28 @@ export interface Translations {
     settingsToolGroupsLoadFailed: string;
     settingsToolGroupUnavailable: string;
     settingsDescription: string;
+    databaseCapabilities: {
+      title: string;
+      auto_route: string;
+      general_chat: string;
+      data_query: string;
+      skill_guidance: string;
+      report_history: string;
+      hint: string;
+      manualHint: string;
+      formats: string;
+      pdf: string;
+      docx: string;
+      xlsx: string;
+      historyHint: string;
+      denied: string;
+      unavailable: string;
+      failed: string;
+      filename: string;
+    };
+    settingsDatabaseContext: string;
+    settingsDatabaseFollowUpContext: string;
+    settingsDatabaseContextHint: string;
     settingsKnowledge: string;
     settingsKnowledgeHint: string;
     settingsKnowledgeReset: string;
@@ -1586,6 +1664,137 @@ export interface Translations {
   };
 
   // Settings
+  administration: {
+    title: string;
+    denied: string;
+    reload: string;
+    records: {
+      add: string;
+      view: string;
+      edit: string;
+      delete: string;
+      search: string;
+      actions: string;
+      company: string;
+      department: string;
+      title: string;
+      sourceFields: string;
+      basic: string;
+      detail: string;
+      source: string;
+      extension: string;
+      identity: string;
+      timestamp: string;
+      deleteDescription: string;
+      saved: string;
+      deleted: string;
+      failed: string;
+    };
+    directory: {
+      companies: string;
+      departments: string;
+      search: string;
+      name: string;
+      code: string;
+      parentCompany: string;
+      parentDepartment: string;
+      company: string;
+      status: string;
+      active: string;
+      empty: string;
+      previous: string;
+      next: string;
+      page: string;
+    };
+    importOrganization: {
+      title: string;
+      description: string;
+      file: string;
+      submit: string;
+      submitting: string;
+      invalidFile: string;
+      failed: string;
+      completed: string;
+    };
+    users: {
+      title: string;
+      description: string;
+      add: string;
+      createDescription: string;
+      initialPassword: string;
+      passwordHint: string;
+      created: string;
+      createFailed: string;
+      invalidAccount: string;
+      emailExists: string;
+      loading: string;
+      failed: string;
+      empty: string;
+      role: string;
+      active: string;
+      disabled: string;
+      disable: string;
+      enable: string;
+      updateFailed: string;
+    };
+    organization: {
+      title: string;
+      loading: string;
+      failed: string;
+      empty: string;
+      emptyBranch: string;
+      loadMore: string;
+      company: string;
+      department: string;
+      inactive: string;
+    };
+  };
+
+  account: {
+    title: string;
+    profileTitle: string;
+    email: string;
+    role: string;
+    changePasswordTitle: string;
+    changePasswordDescription: string;
+    ssoProvider: string;
+    ssoPasswordDescription: string;
+    ssoPasswordMessage: string;
+    currentPassword: string;
+    newPassword: string;
+    confirmNewPassword: string;
+    passwordMismatch: string;
+    passwordTooShort: string;
+    passwordChangedSuccess: string;
+    networkError: string;
+    updating: string;
+    updatePassword: string;
+    signOut: string;
+  };
+
+  runtimePreferences: {
+    run: { title: string; description: string };
+    skills: { title: string; description: string };
+    chat: { title: string; description: string };
+    defaultValue: string;
+    resetHint: string;
+    signIn: string;
+    loading: string;
+    loadFailed: string;
+    retry: string;
+    save: string;
+    saving: string;
+    saved: string;
+    saveFailed: string;
+    range: (min: number, max: number) => string;
+    fields: Record<
+      | "run_max_steps"
+      | "run_timeout_seconds"
+      | "skill_context_kib"
+      | "chat_history_turns",
+      { label: string; hint: string }
+    >;
+  };
   settings: {
     title: string;
     description: string;
@@ -1638,27 +1847,8 @@ export interface Translations {
       keyOrCapabilities: string;
       invalidModel: string;
     };
-    users: {
-      title: string;
-      description: string;
-      adminOnly: string;
-      loading: string;
-      failed: string;
-      reload: string;
-      empty: string;
-      email: string;
-      role: string;
-      status: string;
-      active: string;
-      disabled: string;
-      disable: string;
-      enable: string;
-      updateFailed: string;
-    };
     sections: {
       models: string;
-      users: string;
-      account: string;
       appearance: string;
       channels: string;
       memory: string;
@@ -1941,6 +2131,13 @@ export interface Translations {
       diagnosticsReloadFailed: string;
       exportPrevious: string;
       exportNotices: Record<string, string>;
+      deleteSkill: string;
+      deleteTitle: string;
+      deleteHint: string;
+      deleteConfirm: string;
+      deleteSuccess: string;
+      deleteFailed: string;
+      deleteMissing: string;
       exportSkill: string;
       exportTitle: string;
       exportDescription: string;
@@ -2020,26 +2217,6 @@ export interface Translations {
         empty: string;
         retry: string;
       };
-    };
-    account: {
-      profileTitle: string;
-      email: string;
-      role: string;
-      changePasswordTitle: string;
-      changePasswordDescription: string;
-      ssoProvider: string;
-      ssoPasswordDescription: string;
-      ssoPasswordMessage: string;
-      currentPassword: string;
-      newPassword: string;
-      confirmNewPassword: string;
-      passwordMismatch: string;
-      passwordTooShort: string;
-      passwordChangedSuccess: string;
-      networkError: string;
-      updating: string;
-      updatePassword: string;
-      signOut: string;
     };
     acknowledge: {
       emptyTitle: string;

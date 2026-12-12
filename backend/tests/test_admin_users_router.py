@@ -12,10 +12,11 @@ from __future__ import annotations
 from uuid import uuid4
 
 from _router_auth_helpers import make_authed_test_app
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from app.gateway.auth.models import User
+from app.gateway.auth_disabled import AUTH_SOURCE_AUTH_DISABLED, AUTH_SOURCE_PAT, AUTH_SOURCE_SESSION
 from app.gateway.authz import assignable_role_names
 from app.gateway.deps import get_user_repository
 from app.gateway.routers import admin_users
@@ -50,6 +51,13 @@ class _FakeRepo:
         self.users[str(user.id)] = user
         return user
 
+    async def update_account_access(self, user_id: str, *, system_role: str | None, disabled: bool | None) -> User:
+        if system_role is not None:
+            await self.update_system_role(user_id, system_role)
+        if disabled is not None:
+            await self.set_disabled(user_id, disabled)
+        return self.users[user_id]
+
     async def set_disabled(self, user_id: str, disabled: bool) -> User:
         from app.gateway.auth.repositories.base import LastActiveAdminError, UserNotFoundError
 
@@ -79,8 +87,14 @@ class _FakeRepo:
         return user
 
 
-def _make_client(monkeypatch, *, caller: User, repo: _FakeRepo, roles: set[str] | None = None) -> TestClient:
+def _make_client(monkeypatch, *, caller: User, repo: _FakeRepo, roles: set[str] | None = None, auth_source: str = AUTH_SOURCE_SESSION) -> TestClient:
     app: FastAPI = make_authed_test_app(user_factory=lambda: caller)
+
+    @app.middleware("http")
+    async def stamp_auth_source(request: Request, call_next):
+        request.state.auth_source = auth_source
+        return await call_next(request)
+
     app.include_router(admin_users.router)
     app.dependency_overrides[get_user_repository] = lambda: repo
     if roles is not None:
@@ -100,6 +114,51 @@ def test_non_admin_cannot_list_or_assign(monkeypatch):
     assert client.get("/api/v1/admin/users").status_code == 403
     assert _patch(client, _make_user(), "guest").status_code == 403
     assert repo.updates == []
+
+
+def test_create_user_requires_admin_session(monkeypatch):
+    account = {"email": "new@example.com", "password": "Study-birch-bridge-72"}
+    for role, source in (("user", AUTH_SOURCE_SESSION), ("admin", AUTH_SOURCE_PAT), ("admin", AUTH_SOURCE_AUTH_DISABLED)):
+        repo = _FakeRepo([])
+        client = _make_client(monkeypatch, caller=_make_user(system_role=role), repo=repo, auth_source=source)
+        assert client.post("/api/v1/admin/users", json=account).status_code == 403
+
+
+def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_path):
+    import asyncio
+
+    from app.gateway.auth.local_provider import LocalAuthProvider
+
+    repo = _make_sqlite_repo(tmp_path)
+    admin = _make_user(system_role="admin", email="admin@example.com")
+    client = _make_client(monkeypatch, caller=admin, repo=repo)
+    body = {"email": "New.Employee@Example.com", "password": "Study-birch-bridge-72"}
+    response = client.post("/api/v1/admin/users", json=body)
+
+    assert response.status_code == 201
+    assert response.json()["email"] == "new.employee@example.com"
+    assert response.json()["system_role"] == "user"
+    assert not response.json()["disabled"]
+    assert "set-cookie" not in response.headers
+    assert body["password"] not in response.text
+    assert "password_hash" not in response.json()
+    new_user = asyncio.run(LocalAuthProvider(repo).authenticate({"email": body["email"], "password": body["password"]}))
+    assert new_user is not None and str(new_user.id) == response.json()["id"]
+    duplicate = client.post("/api/v1/admin/users", json=body)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"]["code"] == "email_already_exists"
+
+
+def test_admin_create_user_rejects_bad_input_without_echoing_password(monkeypatch):
+    client = _make_client(monkeypatch, caller=_make_user(system_role="admin"), repo=_FakeRepo([]))
+    for body in (
+        {"email": "new@example.com", "password": "password123"},
+        {"password": "Study-birch-bridge-72"},
+        {"email": "new@example.com", "password": "Study-birch-bridge-72", "system_role": "admin"},
+    ):
+        response = client.post("/api/v1/admin/users", json=body)
+        assert response.status_code == 422
+        assert body["password"] not in response.text
 
 
 def test_admin_lists_users_with_roles(monkeypatch):
@@ -245,6 +304,36 @@ def _make_sqlite_repo(tmpdir):
     return asyncio.run(_setup())
 
 
+def test_role_and_disabled_change_in_one_transaction(tmp_path):
+    import asyncio
+
+    import pytest
+
+    from app.gateway.auth.repositories.base import LastAdminRemainsError
+    from deerflow.persistence.engine import close_engine
+
+    repo = _make_sqlite_repo(str(tmp_path))
+
+    async def run():
+        admin = await repo.create_user(User(email="admin@example.com", system_role="admin"))
+        other = await repo.create_user(User(email="other@example.com", system_role="user", password_hash="unchanged"))
+        with pytest.raises(LastAdminRemainsError):
+            await repo.update_account_access(str(admin.id), system_role="user", disabled=True)
+        original = await repo.get_user_by_id(str(admin.id))
+        assert original.system_role == "admin" and not original.disabled
+        updated = await repo.update_account_access(str(other.id), system_role="admin", disabled=True)
+        assert updated.system_role == "admin" and updated.disabled
+        # 降级一个停用的管理员不会减少在用管理员数量。
+        updated = await repo.update_account_access(str(other.id), system_role="user", disabled=False)
+        assert updated.system_role == "user" and not updated.disabled
+        assert updated.password_hash == "unchanged"
+
+    try:
+        asyncio.run(run())
+    finally:
+        asyncio.run(close_engine())
+
+
 def test_stale_credential_snapshot_cannot_restore_revoked_role(tmp_path):
     """[P1 regression] A password change holding a stale account snapshot
     (role=admin read before the demotion) must not restore the revoked role:
@@ -379,16 +468,15 @@ def test_disable_then_demote_self_strands_no_admin(monkeypatch):
     repo = _FakeRepo([admin, other])
     client = _make_client(monkeypatch, caller=admin, repo=repo, roles={"admin", "user"})
 
-    # 先禁用B型车
+    # 先停用另一名管理员。
     assert client.patch(f"/api/v1/admin/users/{other.id}", json={"disabled": True}).status_code == 200
 
-    # 自我解禁现在连线:只有A仍然活跃。
+    # 当前用户是最后一名在用管理员，不能再降低自己的角色权限。
     demote = client.patch(f"/api/v1/admin/users/{admin.id}", json={"system_role": "user"})
     assert demote.status_code == 409
     assert repo.users[str(admin.id)].system_role == "admin"
 
-    # 综合自降+残疾产生相同的结
-    # 果(作用先写，活计后守火).
+    # 同时申请降级和停用也必须整体拒绝。
     combined = client.patch(f"/api/v1/admin/users/{admin.id}", json={"system_role": "user", "disabled": True})
     assert combined.status_code == 409
     assert repo.users[str(admin.id)].system_role == "admin"

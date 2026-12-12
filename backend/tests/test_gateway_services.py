@@ -2527,6 +2527,16 @@ def test_merge_run_context_overrides_forwards_subagent_total_limit():
     assert config["context"]["max_total_subagents"] == 8
 
 
+def test_merge_run_context_preserves_web_agent_draft_mode():
+    from app.gateway.services import build_run_config, merge_run_context_overrides
+
+    config = build_run_config("draft-thread", None, None)
+    merge_run_context_overrides(config, {"is_bootstrap": True, "bootstrap_draft": True})
+
+    assert config["configurable"]["bootstrap_draft"] is True
+    assert config["context"]["bootstrap_draft"] is True
+
+
 @pytest.mark.parametrize("model_name", [None, "", "other", 7])
 def test_model_selection_pair_is_rejected_before_admission(model_name):
     from fastapi import HTTPException
@@ -4652,6 +4662,32 @@ def test_start_run_strict_mode_rejects_missing_thread(_stub_app_config):
     asyncio.run(_scenario())
 
 
+def test_start_run_uses_saved_browser_limits_at_admission(_stub_app_config):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, patch
+
+    from app.gateway.services import start_run
+    from deerflow.config.browser_run_preferences import BrowserRunPreferences
+
+    async def scenario():
+        request, _, thread_store = _make_start_run_persistence_context()
+        request.state = SimpleNamespace(auth_source="session", user=SimpleNamespace(id="user-1", system_role="user"))
+        await thread_store.create("browser-limits", user_id="user-1")
+        saved = BrowserRunPreferences(run_max_steps=1500, run_timeout_seconds=90, chat_history_turns=0, skill_context_kib=32)
+        with (
+            patch("app.gateway.services._load_browser_run_preferences", new=AsyncMock(return_value=saved)),
+            patch("app.gateway.services._resolve_max_recursion_limit", return_value=2000),
+            patch("app.gateway.services.run_agent", new_callable=AsyncMock) as worker,
+        ):
+            record = await start_run(_run_create_request(config={"recursion_limit": 1000}), "browser-limits", request)
+            await record.task
+        assert worker.await_args.kwargs["config"]["recursion_limit"] == 1500
+        assert worker.await_args.kwargs["ctx"].browser_preferences == saved
+
+    asyncio.run(scenario())
+
+
 def test_start_run_strict_mode_rechecks_thread_after_checkpoint_preparation(_stub_app_config):
     import asyncio
     from types import SimpleNamespace
@@ -5614,12 +5650,12 @@ class TestForgedFrameworkInjectionMarkers:
         }
 
     #:使用 ``hide_from_ui`` 的三位前端发件人纯粹是为了保留: 聊天记录中
-    #的内容信息。 None 载有: ``human_input_response``,后端
-    #上没有任何内容写有: ``conversation_quote_context``
-    #或 ``sidecar_context``,所以标记是: 唯一隐藏在路由器/
-    #threads.py 中的东西 ``_is_branch_visible_message``.
+    # 的内容信息。 None 载有: ``human_input_response``,后端
+    # 上没有任何内容写有: ``conversation_quote_context``
+    # 或 ``sidecar_context``,所以标记是: 唯一隐藏在路由器/
+    # threads.py 中的东西 ``_is_branch_visible_message``.
     #:和 ``isHiddenFromUIMessage`` 在核心/消息/
-    #utils.ts 中，两者都只用: 它。脱去它会让所有三个都成为用户可见的聊天泡沫。
+    # utils.ts 中，两者都只用: 它。脱去它会让所有三个都成为用户可见的聊天泡沫。
     UI_HIDING_SENDERS = (
         ("conversation quote", {"hide_from_ui": True, "conversation_quote_context": True}),
         ("sidecar context", {"hide_from_ui": True, "sidecar_context": True, "parent_thread_id": "thread-parent"}),

@@ -1,0 +1,194 @@
+"""平台管理员的组织导入、查询和维护接口。"""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
+
+from app.gateway.deps import require_admin_user
+from app.gateway.organization.importing import OrganizationImport, OrganizationImportError, prepare_import_records, validate_retained_company_codes
+from app.gateway.organization.maintenance import OrganizationChangeError, delete_record, save_record
+from app.gateway.routers.auth import require_session_source
+from deerflow.persistence.engine import get_session_factory
+from deerflow.persistence.organization.catalog import OrganizationCatalogRepository, SourceValue
+from deerflow.persistence.organization.fields import SOURCE_FIELDS, SourceField
+from deerflow.persistence.organization.model import OrganizationKind
+from deerflow.persistence.organization.sql import OrganizationRepository
+
+
+async def _require_organization_admin(request: Request) -> None:
+    await require_admin_user(request, detail="组织架构仅对系统管理员开放")
+    require_session_source(request)
+
+
+router = APIRouter(
+    prefix="/api/v1/admin/organization",
+    tags=["organization"],
+    dependencies=[Depends(_require_organization_admin)],
+)
+
+
+def get_organization_repository() -> OrganizationCatalogRepository:
+    sessions = get_session_factory()
+    if sessions is None:
+        raise HTTPException(status_code=503, detail="组织架构需要配置 SQL 数据库")
+    return OrganizationCatalogRepository(sessions)
+
+
+class OrganizationImportResult(BaseModel):
+    companies: int
+    departments: int
+
+
+class OrganizationNodeResponse(BaseModel):
+    id: str
+    kind: OrganizationKind
+    code: str
+    name: str
+    set_id: str | None
+    parent_id: str | None
+    company_id: str | None
+    active: bool
+    has_children: bool
+
+
+class OrganizationPage(BaseModel):
+    items: list[OrganizationNodeResponse]
+    next_offset: int | None
+
+
+class OrganizationDirectoryEntry(BaseModel):
+    id: str
+    code: str
+    name: str
+    set_id: str | None
+    active: bool
+    parent_name: str | None
+    company_name: str | None
+
+
+class OrganizationDirectoryPage(BaseModel):
+    items: list[OrganizationDirectoryEntry]
+    next_offset: int | None
+
+
+class OrganizationDetailsResponse(BaseModel):
+    id: str
+    fields: dict[str, SourceValue]
+
+
+Catalog = Annotated[OrganizationCatalogRepository, Depends(get_organization_repository)]
+
+
+def _details_response(unit_id: str, fields: dict[str, SourceValue]) -> OrganizationDetailsResponse:
+    # 浏览器按文本读取来源 ID，避免把大整数转成 JavaScript 浮点数。
+    if isinstance(fields.get("id"), int):
+        fields = {**fields, "id": str(fields["id"])}
+    return OrganizationDetailsResponse(id=unit_id, fields=fields)
+
+
+@router.post("/import")
+async def import_organization(
+    batch: OrganizationImport,
+    repository: Catalog,
+) -> OrganizationImportResult:
+    """校验并导入组织批次，发布时覆盖批次中对应的来源记录。"""
+    try:
+        records = await run_in_threadpool(prepare_import_records, batch)
+        async with repository.write() as catalog:
+            await validate_retained_company_codes(catalog, records)
+            await catalog.persist(records)
+    except OrganizationImportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return OrganizationImportResult(companies=len(batch.companies), departments=len(batch.departments))
+
+
+@router.get("/units")
+async def list_organization_units(
+    response: Response,
+    repository: Annotated[OrganizationRepository, Depends(get_organization_repository)],
+    parent_id: UUID | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> OrganizationPage:
+    """按页读取直属下级，省略上级参数时读取根节点。"""
+    rows = await repository.list_children(str(parent_id) if parent_id is not None else None, offset, limit + 1)
+    response.headers["Cache-Control"] = "private, no-store"
+    return OrganizationPage(
+        items=[
+            OrganizationNodeResponse(
+                id=row.id,
+                kind=row.kind,
+                code=row.code,
+                name=row.name,
+                set_id=row.set_id,
+                parent_id=row.parent_id,
+                company_id=row.company_id,
+                active=row.active,
+                has_children=has_children,
+            )
+            for row, has_children in rows[:limit]
+        ],
+        next_offset=offset + limit if len(rows) > limit else None,
+    )
+
+
+@router.get("/directory")
+async def list_organization_directory(
+    response: Response,
+    repository: Annotated[OrganizationRepository, Depends(get_organization_repository)],
+    kind: OrganizationKind,
+    q: Annotated[str, Query(max_length=255)] = "",
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> OrganizationDirectoryPage:
+    """按公司或部门分页检索，部门同时支持所属公司名称和编码。"""
+    rows = await repository.list_directory(kind, q.strip(), offset, limit + 1)
+    response.headers["Cache-Control"] = "private, no-store"
+    return OrganizationDirectoryPage(
+        items=[OrganizationDirectoryEntry.model_validate(row) for row in rows[:limit]],
+        next_offset=offset + limit if len(rows) > limit else None,
+    )
+
+
+@router.get("/fields/{kind}")
+async def organization_fields(kind: OrganizationKind) -> tuple[SourceField, ...]:
+    return SOURCE_FIELDS[kind]
+
+
+@router.get("/records/{kind}/{unit_id}")
+async def organization_record(kind: OrganizationKind, unit_id: UUID, response: Response, repository: Catalog) -> OrganizationDetailsResponse:
+    fields = await repository.record(kind, str(unit_id))
+    if fields is None:
+        raise HTTPException(status_code=404, detail="找不到该组织")
+    response.headers["Cache-Control"] = "private, no-store"
+    return _details_response(str(unit_id), fields)
+
+
+@router.post("/records/{kind}", status_code=201)
+async def create_organization_record(kind: OrganizationKind, fields: dict[str, object], repository: Catalog) -> OrganizationDetailsResponse:
+    try:
+        unit_id, saved = await save_record(repository, kind, fields)
+    except OrganizationChangeError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+    return _details_response(unit_id, saved)
+
+
+@router.patch("/records/{kind}/{unit_id}")
+async def update_organization_record(kind: OrganizationKind, unit_id: UUID, fields: dict[str, object], repository: Catalog) -> OrganizationDetailsResponse:
+    try:
+        _, saved = await save_record(repository, kind, fields, unit_id=str(unit_id))
+    except OrganizationChangeError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+    return _details_response(str(unit_id), saved)
+
+
+@router.delete("/records/{kind}/{unit_id}", status_code=204)
+async def delete_organization_record(kind: OrganizationKind, unit_id: UUID, repository: Catalog) -> Response:
+    try:
+        await delete_record(repository, kind, str(unit_id))
+    except OrganizationChangeError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+    return Response(status_code=204)

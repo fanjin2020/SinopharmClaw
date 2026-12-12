@@ -1516,7 +1516,7 @@ class DeerFlowClient:
 
         if committed_failure is not None:
             _failed_pending, failure = committed_failure
-            raise RuntimeError("MCP configuration was saved, but local cache reconciliation failed; retry or restart DeerFlow before relying on the changed server.") from failure
+            raise RuntimeError("MCP configuration was saved, but local cache reconciliation failed; retry or restart SinopharmClaw before relying on the changed server.") from failure
         return {"mcp_servers": {name: server.model_dump() for name, server in reloaded.mcp_servers.items()}}
 
     # ------------------------------------------------------------------

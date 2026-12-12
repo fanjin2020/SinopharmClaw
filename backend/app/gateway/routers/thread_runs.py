@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import uuid
@@ -68,6 +69,7 @@ from app.gateway.utils import sanitize_log_param
 from deerflow.agents.human_input import read_human_input_response
 from deerflow.agents.middlewares.dynamic_context_middleware import strip_injected_user_message_id_suffix
 from deerflow.authz.sandbox_authz import safe_app_config_async
+from deerflow.config.database_capabilities import ReportFormat
 from deerflow.config.paths import get_paths, make_safe_user_id
 from deerflow.runtime import CancelOutcome, ConflictError, RunRecord, RunStatus, ThreadOperationKind, serialize_channel_values_for_api
 from deerflow.runtime.goal import is_active_goal
@@ -1475,6 +1477,104 @@ async def join_existing_run_stream(thread_id: ThreadId, run_id: str, request: Re
 # ---------------------------------------------------------------------------
 # 信件/ 事件/ 托肯用法终点
 # ---------------------------------------------------------------------------
+
+
+async def _answer_profile(event_store, thread_id, row, user_id, source_ids):
+    """图表只取同次运行、选中回答之前已可见的统计结果。多份不同的快照不能拼接。"""
+    events = await event_store.list_messages_by_run(thread_id, row["run_id"], limit=65, before_seq=row["seq"], user_id=user_id)
+    if len(events) > 64:
+        return None
+    selected = None
+    for event in reversed(events):
+        message = event.get("content")
+        caller = str((event.get("metadata") or {}).get("caller", ""))
+        if caller.startswith(("middleware:", "subagent:")) or _is_hidden_or_control_message(message):
+            continue
+        if _is_visible_human_message(message) or _is_terminal_assistant_text_message(message):
+            break
+        if event.get("event_type") != "llm.tool.result" or _message_type(message) != "tool" or _message_name(message) != "query_hr_database":
+            continue
+        text = _message_content(message)
+        if not isinstance(text, str) or len(text) > 500_000:
+            return None
+        try:
+            result = json.loads(text)
+        except (ValueError, RecursionError):
+            return None
+        if not isinstance(result, dict) or "profile" not in result:
+            continue
+        if not isinstance(result.get("source"), dict) or result["source"].get("id") not in source_ids:
+            return None
+        snapshot = result["profile"]
+        if not isinstance(snapshot, dict) or result.get("summary") != {"headcount": snapshot.get("total")} or result.get("as_of") != snapshot.get("as_of"):
+            return None
+        if selected is not None and selected != result:
+            return None
+        selected = result
+    return selected["profile"] if selected else None
+
+
+@router.get("/{thread_id}/report")
+@require_permission("runs", "read", owner_check=True)
+async def export_answer_report(thread_id: ThreadId, request: Request, message_id: Annotated[str, Query(min_length=1, max_length=512)], format: ReportFormat) -> Response:
+    """只从已授权会话读取指定的最终答复，不接受客户端传入正文、账号或文件路径。"""
+    from app.gateway.report_export import MEDIA_TYPES, render_report
+    from app.gateway.services import _load_scope_agent_config
+    from deerflow.tools.hr_routing import visible_text
+
+    user_id = await _run_scope_user_id(request, thread_id)
+    manager = get_run_manager(request)
+    hidden = await _default_history_hidden_run_ids(manager, thread_id, user_id=user_id)
+    # 沿用历史分页的账号、编辑和重新生成可见性。命中目标后立即停止。
+    matches, _ = await _scan_visible_thread_messages(
+        thread_id,
+        limit=1,
+        before_seq=None,
+        after_seq=None,
+        event_store=get_run_event_store(request),
+        user_id=user_id,
+        hidden_run_ids=hidden,
+        include_middleware=False,
+        include_extra=False,
+        batch_size=THREAD_MESSAGE_PAGE_SCAN_BATCH,
+        message_filter=lambda row: _event_message_id(row) == message_id and _is_terminal_assistant_text_message(row["content"]),
+    )
+    if not matches:
+        raise HTTPException(status_code=404, detail="未找到可导出的回答")
+    row = matches[0]
+    run_id = row["run_id"]
+    await _require_run_visible_to_scope(run_id, thread_id, request)
+    record = await manager.get(run_id, user_id=user_id)
+    if not record or record.thread_id != thread_id or (user_id and record.user_id and record.user_id != user_id):
+        raise HTTPException(status_code=404, detail="未找到该回答对应的会话")
+    if record.status != RunStatus.success:
+        raise HTTPException(status_code=409, detail="仅支持导出已完成的回答")
+    # 分享的智能体需要按使用者身份重新解析，撤销分配或关闭格式后，旧链接也应失效。
+    agent = await _load_scope_agent_config(assistant_id=record.assistant_id, user_id=user_id or record.user_id)
+    if agent and agent.database_source_ids and format not in agent.database_capabilities.export_formats:
+        raise HTTPException(status_code=403, detail="智能体未开放此格式")
+    content = visible_text(_message_content(row["content"]))
+    if not content or _message_additional_kwargs(row["content"]).get("report_download"):
+        raise HTTPException(status_code=422, detail="此回答没有可导出正文")
+    profile = None
+    if format == "pdf" and agent and agent.database_source_ids and agent.database_capabilities.data_query:
+        profile = await _answer_profile(get_run_event_store(request), thread_id, row, user_id, agent.database_source_ids)
+    try:
+        payload = await asyncio.to_thread(render_report, content, format, profile=profile)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="正文或表格超出导出限制，请缩短内容或选择其他格式") from exc
+    except Exception as exc:
+        logger.warning("报告生成失败，格式=%s，异常类型=%s", format, type(exc).__name__)
+        raise HTTPException(status_code=500, detail="文件生成失败，请检查字体和文件组件") from exc
+    return Response(
+        content=payload,
+        media_type=MEDIA_TYPES[format],
+        headers={
+            "Content-Disposition": f'attachment; filename="report.{format}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/{thread_id}/messages")

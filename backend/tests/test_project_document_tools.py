@@ -336,7 +336,7 @@ class TestInsertFailureNamespacePreservation:
         assert len(survivors) == 1
         assert survivors[0].read_bytes() == b"recoverable bytes"
         assert await env.docs.count_active(env.project["id"], user_id=_USER) == 0
-        # 取出"出自""出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出自"出
+        # 检查并发写入后回收站中的文档。
         trashed = await env.docs.list_trashed(limit=10, offset=0, user_id=_USER)
         row = next(r for r in trashed if r["name"] == "raced.txt")
         outcome, _restored = await restore_document(env.docs, env.paths, user_id=_USER, document_id=row["id"], target_project_id=env.project["id"])

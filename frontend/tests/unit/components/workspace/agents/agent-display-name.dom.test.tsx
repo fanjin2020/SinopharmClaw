@@ -16,6 +16,10 @@ import { enUS } from "@/core/i18n/locales/en-US";
 const { mutateAsync } = rs.hoisted(() => ({
   mutateAsync: rs.fn().mockResolvedValue({}),
 }));
+// 名称和推理设置用例不依赖登录态。实际绑定与调度由数据源设置用例覆盖。
+rs.mock("@/components/workspace/agents/agent-database-sources", () => ({
+  AgentDatabaseSources: () => null,
+}));
 rs.mock("@/core/agents", () => ({
   useAgentToolGroups: () => ({
     toolGroups: ["web", "file:read"],

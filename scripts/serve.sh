@@ -34,12 +34,7 @@ cd "$REPO_ROOT"
 _pick_python() {
     local candidate
     for candidate in python3 python py; do
-        # 探测通过 `env` 也: 前端作为
-        # `env PORT=3000 "$DEERFLOW_PNPM_PYTHON" ...` (
-        # FRONTEND_CMD 微软商店的蟒蛇化名 WindowsApps
-        # 被巴什自己跳过 PATH 内部的搜索尚未解决( 且未能执行)
-        # /usr/bin/env. 赤裸 "$candidate探测器在
-        # 真实发射的终止方式为: env: “ python3” : 没有这样的文件或目录
+        # 同时验证直接调用和通过 env 启动的结果，防止 Windows 应用别名被误认为可用解释器。
         if command -v "$candidate" >/dev/null 2>&1 \
             && "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info.major >= 3 else 1)' >/dev/null 2>&1 \
             && env "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info.major >= 3 else 1)' >/dev/null 2>&1; then
@@ -50,13 +45,7 @@ _pick_python() {
     return 1
 }
 
-# 装入.env ==
-
-# .env是数据，不是脚本: 来源:将其 `$$` 变成这个外壳 PID,
-# 跑回了"回想"和 `$(...)`,并用一个空格作为命令运行了第二个未引用
-# 值的字。 dotenv_exports.py 将其描述为"活字-多腾夫",
-# 保持了发射机的 `$NAME` / `${NAME:-default}`
-# /引领 `~` 扩展，并优先于所继承的变量，并打印出外壳被引用的输出。
+# 将 .env 按配置数据解析，保留变量和用户目录展开。由解析器负责转义，避免把值当成命令执行。
 if [ -f "$REPO_ROOT/.env" ]; then
     if ! DOTENV_PYTHON="$(_pick_python)"; then
         echo "✗ Python 3 is required to read .env." >&2
@@ -361,9 +350,7 @@ else
     FRONTEND_CMD="env PORT=3000 BETTER_AUTH_SECRET=$($DEERFLOW_PNPM_PYTHON -c 'import secrets; print(secrets.token_hex(16))') \"\$DEERFLOW_PNPM_PYTHON\" \"\$DEERFLOW_PNPM_RUNNER\" run preview --hostname 127.0.0.1"
 fi
 
-# 运行时路径默认。 本地 `make dev` 从 `backend/`
-# 发射网关，因此pin DeerFlow - 拥有状态到
-# 预期后端运行时目录，并在乌维克星建造再装入排除过滤器之前创建。
+# 网关从 backend 启动。未显式指定时，将运行时状态放在该目录下。
 if [ -z "$DEER_FLOW_PROJECT_ROOT" ]; then
     export DEER_FLOW_PROJECT_ROOT="$REPO_ROOT"
 fi
@@ -373,11 +360,7 @@ if [ -z "$DEER_FLOW_HOME" ]; then
     export DEER_FLOW_HOME="$BACKEND_RUNTIME_HOME"
 fi
 
-# `backend/sandbox` 被从乌维克纳下面的重装监视器中排除。 乌维
-# 克纳只在一个绝对路径已经作为目录存在时直接排除。 被排除的绝对路径是被排除的。
-# 否则它会掩盖模式， Python 3.12的路径lib拒绝绝对的光彩图案，使用
-# NotImplementedError,崩溃 `make dev` 重新检出( E)
-# #3459 / #3454。在这里创建它，使每一个绝对排除 is_dir 路径。
+# 先创建热重载排除目录，防止新检出的项目把绝对路径误作通配符。
 mkdir -p "$DEER_FLOW_HOME" "$BACKEND_RUNTIME_HOME" "$REPO_ROOT/backend/sandbox"
 DEER_FLOW_HOME="$(cd "$DEER_FLOW_HOME" && pwd -P)"
 BACKEND_RUNTIME_HOME="$(cd "$BACKEND_RUNTIME_HOME" && pwd -P)"

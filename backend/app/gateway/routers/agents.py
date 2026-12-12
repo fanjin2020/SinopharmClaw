@@ -5,29 +5,36 @@ import logging
 import re
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.gateway.auth_disabled import AUTH_SOURCE_SESSION
 from app.gateway.authz import require_permission
-from app.gateway.deps import get_config
+from app.gateway.deps import get_config, is_admin_user, require_admin_user
 from app.gateway.persistent_writes import run_drained_write
+from app.gateway.routers.auth import require_session_source
 from deerflow.agents.memory.manager import get_memory_manager
 from deerflow.config.agents_api_config import get_agents_api_config
 from deerflow.config.agents_config import (
     AgentConfig,
     AgentDisplayName,
     AgentModelSettings,
+    assigned_agent_id,
     list_custom_agents,
     load_agent_config,
     load_agent_soul,
+    load_runnable_agent_config,
     preserve_non_managed_fields,
 )
 from deerflow.config.app_config import AppConfig, get_app_config
+from deerflow.config.database_capabilities import DatabaseCapabilities
 from deerflow.config.paths import get_paths
 from deerflow.knowledge_scope import KnowledgeScope, canonicalize_knowledge_scope
-from deerflow.persistence.agents import AgentDeleteOutcome, AgentExistsError, get_agent_store
+from deerflow.persistence.agents import AgentDeleteOutcome, AgentExistsError, get_agent_grant_store, get_agent_store
 from deerflow.persistence.agents.file import FileAgentStore
+from deerflow.persistence.agents.grants import AgentGrantStore, InvalidGrantAccounts
 from deerflow.runtime.user_context import get_effective_user_id
 
 logger = logging.getLogger(__name__)
@@ -60,6 +67,11 @@ class AgentResponse(BaseModel):
     thinking_enabled: bool | None = Field(default=None, description="Per-agent thinking-mode default (None = runtime default)")
     reasoning_effort: ReasoningEffort | None = Field(default=None, description="Per-agent reasoning-effort default (None = runtime default)")
     soul: str | None = Field(default=None, description="SOUL.md content")
+    is_assigned: bool = False
+    can_assign: bool = False
+    database_source_ids: list[str] = Field(default_factory=list)
+    database_capabilities: DatabaseCapabilities | None = Field(default=None, exclude_if=lambda value: value is None)
+    database_follow_up_context: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AgentsListResponse(BaseModel):
@@ -72,6 +84,14 @@ class ToolGroupsResponse(BaseModel):
     """Configured tool groups safe to present in Agent settings."""
 
     tool_groups: list[str]
+
+
+class AgentAccountSelection(BaseModel):
+    """智能体使用授权名单。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_ids: list[UUID]
 
 
 class AgentCreateRequest(BaseModel):
@@ -99,6 +119,9 @@ class AgentUpdateRequest(BaseModel):
     description: str | None = Field(default=None, description="Updated description")
     model: str | None = Field(default=None, description="Updated model override")
     tool_groups: list[str] | None = Field(default=None, description="Updated tool group whitelist")
+    database_source_ids: list[str] | None = Field(default=None, description="替换智能体绑定的数据库数据源")
+    database_capabilities: DatabaseCapabilities = Field(default_factory=DatabaseCapabilities)
+    database_follow_up_context: bool = Field(default=True, description="明确追问时参考上一条用户提问")
     mcp_plugins: list[str] | None = Field(default=None, description="MCP installation selection (None=all, []=none)")
     knowledge_scope: KnowledgeScope | None = Field(default=None, description="Default RAGFlow scope for new turns; null inherits operator scope")
     skills: list[str] | None = Field(default=None, description="Updated skill whitelist (None=all, []=none)")
@@ -152,6 +175,12 @@ def _validate_agent_name(name: str) -> None:
 def _normalize_agent_name(name: str) -> str:
     """Normalize agent name to lowercase for filesystem storage."""
     return name.lower()
+
+
+def _require_owned_agent_name(name: str) -> None:
+    _validate_agent_name(name)
+    if assigned_agent_id(name):
+        raise HTTPException(status_code=403, detail="已分配的智能体由创建者维护")
 
 
 def _require_agents_api_enabled() -> None:
@@ -228,7 +257,7 @@ def _apply_model_behavior(config_data: dict, source: BaseModel, existing: AgentC
         config_data[field] = value.model_dump(exclude_none=True) if isinstance(value, BaseModel) else value
 
 
-def _agent_config_to_response(agent_cfg: AgentConfig, include_soul: bool = False, *, user_id: str | None = None) -> AgentResponse:
+def _agent_config_to_response(agent_cfg: AgentConfig, include_soul: bool = False, *, user_id: str | None = None, is_assigned: bool = False, can_assign: bool = False) -> AgentResponse:
     """Convert AgentConfig to AgentResponse."""
     soul: str | None = None
     if include_soul:
@@ -248,6 +277,11 @@ def _agent_config_to_response(agent_cfg: AgentConfig, include_soul: bool = False
         thinking_enabled=agent_cfg.thinking_enabled,
         reasoning_effort=agent_cfg.reasoning_effort,
         soul=soul,
+        is_assigned=is_assigned,
+        can_assign=can_assign,
+        database_source_ids=[] if is_assigned else agent_cfg.database_source_ids,
+        database_capabilities=agent_cfg.database_capabilities if agent_cfg.database_source_ids else None,
+        database_follow_up_context=agent_cfg.database_follow_up_context if agent_cfg.database_source_ids and not is_assigned else None,
     )
 
 
@@ -279,16 +313,21 @@ def _configured_tool_group_names(config: AppConfig) -> list[str]:
     return list(dict.fromkeys(group.name for group in config.tool_groups))
 
 
-async def _persist_new_agent(body: AgentCreateRequest, normalized_name: str, user_id: str, *, memory_enabled: bool = True) -> AgentResponse:
-    """Atomically create and reload one user-scoped agent."""
+async def _is_assignment_admin(request: Request) -> bool:
+    return getattr(request.state, "auth_source", None) == AUTH_SOURCE_SESSION and await is_admin_user(request)
+
+
+async def _persist_new_agent(body: AgentCreateRequest, normalized_name: str, user_id: str, *, memory_enabled: bool = True, can_manage: bool = False) -> AgentResponse:
+    """保存当前账号的智能体并重新读出已保存的配置。"""
     config_data = _build_agent_config(body, normalized_name, memory_enabled=memory_enabled)
 
     def _create_agent() -> AgentResponse:
         store = get_agent_store()
+        can_assign = can_manage and get_agent_grant_store() is not None
         store.create(normalized_name, config_data, body.soul, user_id=user_id)
         logger.info("Created agent '%s'", normalized_name)
         agent_cfg = load_agent_config(normalized_name, user_id=user_id)
-        return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id)
+        return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id, can_assign=can_assign)
 
     return await run_drained_write("Create agent", _create_agent, (AgentExistsError,))
 
@@ -297,25 +336,24 @@ async def _persist_new_agent(body: AgentCreateRequest, normalized_name: str, use
     "/agents",
     response_model=AgentsListResponse,
     summary="List Custom Agents",
-    description="List all custom agents available in the agents directory, including their soul content.",
+    description="列出当前账号创建和获分配的智能体。",
 )
 @require_permission("agents", "read")
 async def list_agents(request: Request) -> AgentsListResponse:
-    """List all custom agents.
-
-    Returns:
-        List of all custom agents with their metadata and soul content.
-    """
+    """列出本账号创建的智能体和已获授权的智能体。"""
     _require_agents_api_enabled()
 
     user_id = get_effective_user_id()
+    can_manage = await _is_assignment_admin(request)
 
     def _list() -> AgentsListResponse:
-        # 工人线程:商店读取外加正代理 SOUL 读取在
-        # _agent_config_to_response IO (文件后端)
-        # 的文件系统或 DB 回行(db后端),必须远离事件回行。
+        # 文件和数据库读取放到工作线程，避免阻塞网关。
         agents = list_custom_agents(user_id=user_id)
-        return AgentsListResponse(agents=[_agent_config_to_response(a, include_soul=True, user_id=user_id) for a in agents])
+        grants = get_agent_grant_store()
+        responses = [_agent_config_to_response(agent, include_soul=True, user_id=user_id, can_assign=can_manage and grants is not None) for agent in agents]
+        if grants is not None:
+            responses.extend(_agent_config_to_response(agent, is_assigned=True) for agent in grants.list_assigned(user_id))
+        return AgentsListResponse(agents=responses)
 
     try:
         return await asyncio.to_thread(_list)
@@ -362,6 +400,8 @@ async def check_agent_name(name: str, request: Request) -> dict:
     _validate_agent_name(name)
     normalized = _normalize_agent_name(name)
     user_id = get_effective_user_id()
+    if assigned_agent_id(normalized):
+        return {"available": False, "name": normalized}
 
     # 可用性由活动后端定义，并保持与创建()冲突规则(文件:per-user
     # 或legs dir;db: a rain)一致。 存在
@@ -373,19 +413,67 @@ async def check_agent_name(name: str, request: Request) -> dict:
     return {"available": not exists, "name": normalized}
 
 
+async def _require_grant_manager(request: Request, name: str) -> None:
+    _require_agents_api_enabled()
+    await require_admin_user(request, detail="只有系统管理员可以分配智能体")
+    require_session_source(request)
+    _require_owned_agent_name(name)
+
+
+def _grant_store() -> AgentGrantStore:
+    store = get_agent_grant_store()
+    if store is None:
+        raise HTTPException(status_code=409, detail="分配账号需要使用数据库存储智能体")
+    return store
+
+
+@router.get("/agents/{name}/assignments", response_model=AgentAccountSelection, summary="查看智能体分配名单")
+@require_permission("agents", "read")
+async def get_agent_assignments(name: str, request: Request) -> AgentAccountSelection:
+    await _require_grant_manager(request, name)
+    owner_id = get_effective_user_id()
+
+    def _read() -> list[str]:
+        return _grant_store().recipients(owner_id, name)
+
+    try:
+        accounts = await asyncio.to_thread(_read)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    return AgentAccountSelection(user_ids=accounts)
+
+
+@router.put("/agents/{name}/assignments", response_model=AgentAccountSelection, summary="保存智能体分配名单")
+@require_permission("agents", "write")
+async def set_agent_assignments(name: str, body: AgentAccountSelection, request: Request) -> AgentAccountSelection:
+    await _require_grant_manager(request, name)
+    owner_id = get_effective_user_id()
+
+    def _save() -> list[str]:
+        return _grant_store().replace_recipients(owner_id, name, {str(user_id) for user_id in body.user_ids})
+
+    try:
+        accounts = await run_drained_write("保存智能体分配名单", _save, (FileNotFoundError, InvalidGrantAccounts, HTTPException))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except InvalidGrantAccounts as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return AgentAccountSelection(user_ids=accounts)
+
+
 @router.post(
     "/agents/import",
     response_model=AgentResponse,
     status_code=201,
     summary="Import Custom Agent",
-    description="Create a user-scoped custom agent from a versioned DeerFlow agent package without importing runtime state.",
+    description="Create a user-scoped custom agent from a versioned SinopharmClaw agent package without importing runtime state.",
 )
 @require_permission("agents", "write")
 async def import_agent_package(body: AgentPackage, request: Request, name: str | None = None) -> AgentResponse:
     """Import a portable definition, optionally under a different name."""
     _require_agents_api_enabled()
     target_name = name or body.agent.name
-    _validate_agent_name(target_name)
+    _require_owned_agent_name(target_name)
     _validate_model_exists(body.agent.model)
     normalized_name = _normalize_agent_name(target_name)
     user_id = get_effective_user_id()
@@ -396,6 +484,7 @@ async def import_agent_package(body: AgentPackage, request: Request, name: str |
             normalized_name,
             user_id,
             memory_enabled=body.agent.memory_enabled,
+            can_manage=await _is_assignment_admin(request),
         )
     except AgentExistsError:
         raise HTTPException(status_code=409, detail=f"Agent '{normalized_name}' already exists")
@@ -415,7 +504,7 @@ async def import_agent_package(body: AgentPackage, request: Request, name: str |
 async def export_agent_package(name: str, request: Request, response: Response) -> AgentPackage:
     """Export the portable portion of a caller-owned custom agent."""
     _require_agents_api_enabled()
-    _validate_agent_name(name)
+    _require_owned_agent_name(name)
     normalized_name = _normalize_agent_name(name)
     user_id = get_effective_user_id()
 
@@ -478,11 +567,16 @@ async def get_agent(name: str, request: Request) -> AgentResponse:
     _validate_agent_name(name)
     name = _normalize_agent_name(name)
     user_id = get_effective_user_id()
+    can_manage = await _is_assignment_admin(request)
 
     def _get() -> AgentResponse:
         # 工人线程:配置读取+ SOUL 读取必须远离事件循环。
+        if assigned_agent_id(name):
+            agent_cfg = load_runnable_agent_config(name, user_id=user_id)
+            return _agent_config_to_response(agent_cfg, is_assigned=True)
         agent_cfg = load_agent_config(name, user_id=user_id)
-        return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id)
+        can_assign = can_manage and get_agent_grant_store() is not None
+        return _agent_config_to_response(agent_cfg, include_soul=True, user_id=user_id, can_assign=can_assign)
 
     try:
         return await asyncio.to_thread(_get)
@@ -515,13 +609,13 @@ async def create_agent_endpoint(body: AgentCreateRequest, request: Request) -> A
         HTTPException: 409 if agent already exists, 422 if name is invalid.
     """
     _require_agents_api_enabled()
-    _validate_agent_name(body.name)
+    _require_owned_agent_name(body.name)
     _validate_model_exists(body.model)
     normalized_name = _normalize_agent_name(body.name)
     user_id = get_effective_user_id()
 
     try:
-        return await _persist_new_agent(body, normalized_name, user_id)
+        return await _persist_new_agent(body, normalized_name, user_id, can_manage=await _is_assignment_admin(request))
     except AgentExistsError:
         raise HTTPException(status_code=409, detail=f"Agent '{normalized_name}' already exists")
     except Exception as e:
@@ -551,9 +645,18 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
         HTTPException: 404 if agent not found.
     """
     _require_agents_api_enabled()
-    _validate_agent_name(name)
+    _require_owned_agent_name(name)
     name = _normalize_agent_name(name)
     user_id = get_effective_user_id()
+    if "database_source_ids" in body.model_fields_set:
+        from app.gateway.data_sources.database import DatabaseSourceError, check_database_sources
+        from app.gateway.routers.database_sources import require_database_source_admin
+
+        await require_database_source_admin(request)
+        try:
+            await check_database_sources(body.database_source_ids or [])
+        except DatabaseSourceError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
 
     try:
         agent_cfg = await asyncio.to_thread(load_agent_config, name, user_id=user_id)
@@ -595,7 +698,10 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
         # 则更新配置，以区分"字段省略"和"明确设置为 null ".
         # 这对技能至关重要，因为 None 意味着"继承全部"(不是"不改变").
         fields_set = body.model_fields_set
-        config_changed = bool(fields_set & ({"display_name", "description", "tool_groups", "skills", "mcp_plugins", "knowledge_scope", "allowed_subagents"} | set(_MODEL_BEHAVIOR_FIELDS)))
+        config_changed = bool(
+            fields_set
+            & ({"display_name", "description", "tool_groups", "skills", "mcp_plugins", "knowledge_scope", "allowed_subagents", "database_source_ids", "database_follow_up_context", "database_capabilities"} | set(_MODEL_BEHAVIOR_FIELDS))
+        )
 
         updated: dict | None = None
         if config_changed:
@@ -615,6 +721,12 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
 
             if "mcp_plugins" in fields_set:
                 updated["mcp_plugins"] = body.mcp_plugins
+            if "database_source_ids" in fields_set:
+                updated["database_source_ids"] = list(dict.fromkeys(body.database_source_ids or []))
+            if "database_capabilities" in fields_set:
+                updated["database_capabilities"] = body.database_capabilities.model_dump()
+            if "database_follow_up_context" in fields_set:
+                updated["database_follow_up_context"] = body.database_follow_up_context
 
             # 技能: None =继承所有， []=无技能， ["a""b"]=白名单
             if "skills" in fields_set:
@@ -654,12 +766,13 @@ async def update_agent(name: str, body: AgentUpdateRequest, request: Request) ->
 
             await run_drained_write("Update agent", _update_agent)
 
-        logger.info(f"Updated agent '{name}'")
+        logger.info("已更新智能体 %s", name)
+        can_manage = await _is_assignment_admin(request)
 
         def _refresh() -> AgentResponse:
-            # 工人线程:从事件回路中再读出配置+ SOUL.
+            # 与创建和详情接口保持一致，避免保存后丢失分配入口。
             refreshed_cfg = load_agent_config(name, user_id=user_id)
-            return _agent_config_to_response(refreshed_cfg, include_soul=True, user_id=user_id)
+            return _agent_config_to_response(refreshed_cfg, include_soul=True, user_id=user_id, can_assign=can_manage and get_agent_grant_store() is not None)
 
         return await asyncio.to_thread(_refresh)
 
@@ -780,7 +893,7 @@ async def delete_agent(name: str, request: Request) -> None:
             shared copy exists (suggesting the migration script).
     """
     _require_agents_api_enabled()
-    _validate_agent_name(name)
+    _require_owned_agent_name(name)
     name = _normalize_agent_name(name)
     user_id = get_effective_user_id()
 

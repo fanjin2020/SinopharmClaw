@@ -1,0 +1,33 @@
+/* 小屏保留表格的横向滚动，避免长接口地址把中文列挤成单字竖排。 */
+@media (max-width: 48rem) {
+  html[lang="zh-CN"] article main[data-pagefind-body] {
+    & h1 {
+      font-size: clamp(1.4rem, 6.5vw, 2rem);
+      line-height: 1.35;
+    }
+
+    & h2 {
+      font-size: clamp(1.25rem, 5.5vw, 1.625rem);
+      line-height: 1.4;
+    }
+
+    & table {
+      font-size: 0.875rem;
+      line-height: 1.6;
+    }
+
+    & :is(th, td) {
+      min-width: 8em;
+      padding: 0.5rem 0.625rem;
+      overflow-wrap: anywhere;
+    }
+
+    & :is(th, td):first-child {
+      min-width: 6em;
+    }
+
+    & td code {
+      white-space: normal;
+    }
+  }
+}

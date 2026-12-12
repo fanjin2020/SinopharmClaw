@@ -4,6 +4,19 @@ import pytest
 from _host_path_helpers import posix_path
 
 
+@pytest.mark.parametrize(
+    ("base", "expected"),
+    [
+        ("/state", "/state/users/alice"),
+        ("D:/state", r"D:\state\users\alice"),
+        (r"\\storage\state", r"\\storage\state\users\alice"),
+    ],
+)
+def test_mount_paths_follow_target_host_style(provisioner_module, base, expected):
+    # 测试主机和目标节点可能使用不同的路径分隔符。
+    assert provisioner_module.join_host_path(base, "users", "alice") == expected
+
+
 def _thread_skill_mounts(
     provisioner_module,
     skills_container_path="/mnt/skills",

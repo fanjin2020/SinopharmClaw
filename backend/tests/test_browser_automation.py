@@ -522,7 +522,7 @@ async def test_click_fast_fails_on_stale_ref_without_blocking():
     with pytest.raises(RuntimeError, match="no longer on the page"):
         await session._click(7)
 
-    page.locator.assert_called_once_with('[data-df-ref="7"]')
+    page.locator.assert_called_once_with('[data-sc-ref="7"]')
 
 
 @pytest.mark.asyncio

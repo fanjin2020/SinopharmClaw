@@ -733,7 +733,7 @@ class DingTalkChannel(Channel):
         inline images inside a ``richText`` message. Documents arrive as ``file``
         messages, which ``dingtalk_stream.ChatbotMessage.from_dict`` does not
         parse — the descriptor (``downloadCode`` / ``fileName``) is read from the
-        raw callback payload stashed on the message as ``_df_raw_data`` by
+        raw callback payload stashed on the message as ``_sc_raw_data`` by
         ``_DingTalkMessageHandler.process``.
         """
         msg_type = getattr(message, "message_type", None)
@@ -757,7 +757,7 @@ class DingTalkChannel(Channel):
                 if code:
                     files.append({"type": "image", "download_code": code, "filename": f"image_{idx}.png"})
         elif msg_type == "file":
-            raw = getattr(message, "_df_raw_data", None)
+            raw = getattr(message, "_sc_raw_data", None)
             content = raw.get("content") if isinstance(raw, dict) else None
             if isinstance(content, dict):
                 code = content.get("downloadCode")
@@ -1180,7 +1180,7 @@ class DingTalkChannel(Channel):
                 headers=self._api_headers(token),
                 json={
                     "msgKey": "sampleMarkdown",
-                    "msgParam": json.dumps({"title": "DeerFlow", "text": text}),
+                    "msgParam": json.dumps({"title": "SinopharmClaw", "text": text}),
                     "robotCode": robot_code,
                     "userIds": [user_id],
                 },
@@ -1211,7 +1211,7 @@ class DingTalkChannel(Channel):
                 headers=self._api_headers(token),
                 json={
                     "msgKey": "sampleMarkdown",
-                    "msgParam": json.dumps({"title": "DeerFlow", "text": text}),
+                    "msgParam": json.dumps({"title": "SinopharmClaw", "text": text}),
                     "robotCode": robot_code,
                     "openConversationId": conversation_id,
                 },
@@ -1367,6 +1367,6 @@ class _DingTalkMessageHandler:
         # 将原始回调请求数据: dingtalk_stream 不解析 ``file``
         # (文件)消息，所以 DingTalkChannel. _extract_files
         # 读取了从中取出的文件描述符 downloadCode / fileName ).
-        incoming_message._df_raw_data = callback.data
+        incoming_message._sc_raw_data = callback.data
         self._channel._on_chatbot_message(incoming_message)
         return dingtalk_stream.AckMessage.STATUS_OK, "OK"

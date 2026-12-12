@@ -29,6 +29,7 @@ RUN if [ -n "${APT_MIRROR}" ]; then \
 RUN apt-get update && apt-get install -y \
     curl \
     git \
+    fonts-wqy-zenhei \
     build-essential \
     gnupg \
     ca-certificates \
@@ -99,6 +100,9 @@ FROM python:3.12-slim-bookworm
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 ENV PYTHONIOENCODING=utf-8
+
+# PDF 内嵌中文字体，下载后无需依赖阅读器字体。
+COPY --from=builder /usr/share/fonts/truetype/wqy/ /usr/share/fonts/truetype/wqy/
 
 # 复制 Node.js 运行时从构建器复制(为 MCP 服务器提供npx)
 COPY --from=builder /usr/bin/node /usr/bin/node

@@ -344,6 +344,76 @@ class ToolErrorHandlingMiddleware(AgentMiddleware[AgentState]):
         )
 
 
+def _execution_guards(app_config: AppConfig, authorization_provider, authorization_infrastructure_tools: Iterable[object] = ()) -> list[AgentMiddleware]:
+    """先执行工具授权，再应用独立的策略检查。两者与普通运行共用相同配置。"""
+    guards: list[AgentMiddleware] = []
+    authorization_config = app_config.authorization
+    if authorization_config.enabled is True:
+        if authorization_provider is None:
+            from deerflow.authz.runtime import resolve_authorization_provider
+
+            authorization_provider = resolve_authorization_provider(authorization_config)
+        if authorization_provider is not None:
+            from deerflow.authz.adapter import GuardrailAuthorizationAdapter
+            from deerflow.guardrails.middleware import GuardrailMiddleware
+
+            guards.append(
+                GuardrailMiddleware(
+                    GuardrailAuthorizationAdapter(
+                        authorization_provider,
+                        default_role=authorization_config.default_role,
+                        infrastructure_tools=authorization_infrastructure_tools,
+                    ),
+                    fail_closed=authorization_config.fail_closed,
+                )
+            )
+
+    # 部署方配置的独立策略与账号授权均需生效。
+    guardrails_config = app_config.guardrails
+    if guardrails_config.enabled and guardrails_config.provider:
+        import inspect
+
+        from deerflow.guardrails.middleware import GuardrailMiddleware
+        from deerflow.reflection import resolve_variable
+
+        provider_cls = resolve_variable(guardrails_config.provider.use)
+        provider_kwargs = dict(guardrails_config.provider.config) if guardrails_config.provider.config else {}
+        # 仅向支持 framework 参数的提供方传递框架标识，保留已有的配置发现协议。
+        if "framework" not in provider_kwargs:
+            try:
+                sig = inspect.signature(provider_cls.__init__)
+                if "framework" in sig.parameters or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+                    provider_kwargs["framework"] = "deerflow"
+            except (ValueError, TypeError):
+                pass
+        provider = provider_cls(**provider_kwargs)
+        guards.append(GuardrailMiddleware(provider, fail_closed=guardrails_config.fail_closed, passport=guardrails_config.passport))
+
+    return guards
+
+
+def build_restricted_runtime_middlewares(*, app_config: AppConfig, authorization_provider=None, has_tools: bool) -> list[AgentMiddleware]:
+    """沿用输入保护与执行审计，不向草稿和数据库智能体添加文件、沙箱或其他工具。"""
+    from deerflow.agents.middlewares.input_sanitization_middleware import InputSanitizationMiddleware
+
+    middlewares: list[AgentMiddleware] = [InputSanitizationMiddleware()]
+    if app_config.pii_redaction.enabled:
+        from deerflow.agents.middlewares.pii_redaction_middleware import PiiRedactionMiddleware
+
+        middlewares.append(PiiRedactionMiddleware(app_config.pii_redaction))
+    if has_tools:
+        from deerflow.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
+
+        if app_config.verification.receipts_enabled:
+            from deerflow.agents.middlewares.tool_receipt_middleware import ToolReceiptMiddleware
+
+            middlewares.append(ToolReceiptMiddleware(render_mode=app_config.verification.receipts_render_mode))
+        middlewares.extend(_execution_guards(app_config, authorization_provider))
+        middlewares.append(SandboxAuditMiddleware())
+        middlewares.append(ToolErrorHandlingMiddleware(app_config=app_config))
+    return middlewares
+
+
 def _build_runtime_middlewares(
     *,
     app_config: AppConfig,
@@ -437,54 +507,7 @@ def _build_runtime_middlewares(
 
         tail.append(ArtifactResolutionMiddleware(config=app_config.tool_artifacts))
 
-    # 授权使用现有的 GuardrailMiddleware,因
-    # 此执行时间拒绝、审计和故障关闭处理暂停在一个已证明的执行中。
-    # 后面是一条明快的护栏提供方
-    # 授权外卫避免不必要的外部政策
-    # 要求一个已经被拒绝的工具。
-    authorization_config = app_config.authorization
-    if authorization_config.enabled is True:
-        if authorization_provider is None:
-            from deerflow.authz.runtime import resolve_authorization_provider
-
-            authorization_provider = resolve_authorization_provider(authorization_config)
-        if authorization_provider is not None:
-            from deerflow.authz.adapter import GuardrailAuthorizationAdapter
-            from deerflow.guardrails.middleware import GuardrailMiddleware
-
-            tail.append(
-                GuardrailMiddleware(
-                    GuardrailAuthorizationAdapter(
-                        authorization_provider,
-                        default_role=authorization_config.default_role,
-                        infrastructure_tools=authorization_infrastructure_tools,
-                    ),
-                    fail_closed=authorization_config.fail_closed,
-                )
-            )
-
-    # 明确护栏中件在配置时仍然独立活动。
-    guardrails_config = app_config.guardrails
-    if guardrails_config.enabled and guardrails_config.provider:
-        import inspect
-
-        from deerflow.guardrails.middleware import GuardrailMiddleware
-        from deerflow.reflection import resolve_variable
-
-        provider_cls = resolve_variable(guardrails_config.provider.use)
-        provider_kwargs = dict(guardrails_config.provider.config) if guardrails_config.provider.config else {}
-        # 如果提供方接受它 e.g,则通过框架提示(为配置发现).
-        # 所建提供方类似 AllowlistProvider 不需要，所
-        # 以只有在构造者接受"框架"或"**kwargs"时才进行注射。
-        if "framework" not in provider_kwargs:
-            try:
-                sig = inspect.signature(provider_cls.__init__)
-                if "framework" in sig.parameters or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
-                    provider_kwargs["framework"] = "deerflow"
-            except (ValueError, TypeError):
-                pass
-        provider = provider_cls(**provider_kwargs)
-        tail.append(GuardrailMiddleware(provider, fail_closed=guardrails_config.fail_closed, passport=guardrails_config.passport))
+    tail.extend(_execution_guards(app_config, authorization_provider, authorization_infrastructure_tools))
 
     from deerflow.agents.middlewares.sandbox_audit_middleware import SandboxAuditMiddleware
 

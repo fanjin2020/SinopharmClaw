@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from langgraph.types import Overwrite
 
 from deerflow.agents.middlewares.summarization_middleware import DeerFlowSummarizationMiddleware, SummaryGenerationError, create_summarization_middleware
-from deerflow.config.agents_config import validate_agent_name
+from deerflow.config.agents_config import agent_memory_allowed, validate_agent_name
 from deerflow.config.app_config import AppConfig, get_app_config
 from deerflow.runtime.checkpoint_state import CheckpointStateAccessor
 from deerflow.runtime.context_keys import CHECKPOINT_AGENT_NAME_METADATA_KEY, DEFAULT_AGENT_NAME_METADATA_VALUE
@@ -102,7 +102,7 @@ def _safe_load_agent_config(agent_name: str, user_id: str | None):
     not flag the filesystem read and the broad ``except`` here cannot mask a
     ``BlockingError`` raised on the loop.
     """
-    from deerflow.config.agents_config import load_agent_config
+    from deerflow.config.agents_config import load_runnable_agent_config as load_agent_config
 
     try:
         return load_agent_config(agent_name, user_id=user_id)
@@ -181,7 +181,7 @@ async def compact_thread_context(
         resolved_app_config,
         agent_config=agent_config,
     )
-    memory_enabled = binding_known and (checkpoint_agent_name is None or (agent_config is not None and getattr(agent_config, "memory_enabled", True) is not False))
+    memory_enabled = binding_known and (checkpoint_agent_name is None or (agent_config is not None and agent_memory_allowed(agent_config)))
     middleware = _create_compaction_middleware(
         app_config=resolved_app_config,
         keep=keep,

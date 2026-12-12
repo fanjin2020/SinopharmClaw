@@ -231,6 +231,10 @@ def test_falls_back_when_extraction_returns_unextracted_document(monkeypatch):
     assert "[Next](https://example.com/next)" in md
     assert "[Reference](https://example.com/reference)" in md
 
+    # 模拟无基准地址且提取器仍返回完整文档的情况，链接必须保持相对路径。
+    relative = R.ReadabilityExtractor().extract_article(_article('<a href="../next">Next</a>'))
+    assert "[Next](../next)" in relative.to_markdown()
+
 
 def test_link_free_article_with_link_bearing_chrome_does_not_fall_back(monkeypatch):
     """A legitimately link-free article whose page chrome has links must NOT

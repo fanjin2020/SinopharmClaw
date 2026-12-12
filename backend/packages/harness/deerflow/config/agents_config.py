@@ -13,8 +13,9 @@ import unicodedata
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PrivateAttr, StringConstraints, field_validator, model_validator
 
+from deerflow.config.database_capabilities import DatabaseCapabilities
 from deerflow.config.paths import get_paths
 from deerflow.knowledge_scope import KnowledgeScope
 from deerflow.runtime.user_context import get_effective_user_id
@@ -23,7 +24,23 @@ logger = logging.getLogger(__name__)
 
 SOUL_FILENAME = "SOUL.md"
 AGENT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
+ASSIGNED_AGENT_PREFIX = "assigned-agent-"
+_ASSIGNED_AGENT_PATTERN = re.compile(r"assigned-agent-([0-9a-f]{32})")
 MAX_AGENT_OUTPUT_TOKENS = 200_000
+
+
+class AssignedAgentUnavailable(FileNotFoundError):
+    """账号无法使用该分配标识对应的智能体。"""
+
+
+def agent_memory_allowed(config: object | None) -> bool:
+    """普通运行和手动压缩共用同一记忆策略，数据库智能体禁止写入长期记忆。"""
+    return not getattr(config, "database_source_ids", None) and getattr(config, "memory_enabled", True) is not False
+
+
+def assigned_agent_id(name: str | None) -> str | None:
+    match = _ASSIGNED_AGENT_PATTERN.fullmatch(name.lower()) if isinstance(name, str) else None
+    return match[1] if match else None
 
 
 def _validate_display_name(value: object) -> object:
@@ -207,11 +224,18 @@ class AgentModelSettings(BaseModel):
 class AgentConfig(BaseModel):
     """Configuration for a custom agent."""
 
+    # 由分配授权查询填入，用于定位智能体创建者选定的技能，不参与配置序列化。
+    _assigned_owner_id: str | None = PrivateAttr(default=None)
+
     name: str
     display_name: AgentDisplayName | None = None
     description: str = ""
     model: str | None = None
     tool_groups: list[str] | None = None
+    # 连接绑定由管理员在部署环境内设置，随已授权的智能体配置执行。
+    database_source_ids: list[str] = Field(default_factory=list)
+    database_follow_up_context: bool = True
+    database_capabilities: DatabaseCapabilities = Field(default_factory=DatabaseCapabilities)
     # 技能控制，这些技能是可以发现的，并且可以被智能
     # 体激活。 允许的工具是兼容性的元数据，从不限制
     # tools:
@@ -387,6 +411,34 @@ def load_agent_soul(agent_name: str | None, *, user_id: str | None = None) -> st
     from deerflow.persistence.agents import get_agent_store
 
     return get_agent_store().get_soul(agent_name, user_id=user_id)
+
+
+def _load_assigned_definition(agent_id: str, user_id: str | None) -> tuple[AgentConfig, str | None]:
+    from deerflow.persistence.agents import get_agent_grant_store
+
+    store = get_agent_grant_store()
+    definition = store.definition(agent_id, user_id or get_effective_user_id()) if store else None
+    if definition is None:
+        raise AssignedAgentUnavailable("找不到可使用的智能体")
+    return definition
+
+
+def load_runnable_agent_config(name: str | None, *, user_id: str | None = None) -> AgentConfig | None:
+    """运行时按当前账号核对分配授权。"""
+    agent_id = assigned_agent_id(name)
+    if agent_id:
+        config, _ = _load_assigned_definition(agent_id, user_id)
+        return config
+    return load_agent_config(name, user_id=user_id)
+
+
+def load_runnable_agent_soul(name: str | None, *, user_id: str | None = None) -> str | None:
+    """读取当前账号可以运行的智能体指令。"""
+    agent_id = assigned_agent_id(name)
+    if agent_id:
+        _, soul = _load_assigned_definition(agent_id, user_id)
+        return soul
+    return load_agent_soul(name, user_id=user_id)
 
 
 def list_custom_agents(*, user_id: str | None = None) -> list[AgentConfig]:

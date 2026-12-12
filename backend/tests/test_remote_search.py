@@ -54,7 +54,7 @@ def _env_with_fake(tmp_path, name: str, script: str) -> dict[str, str]:
 
 def test_parse_missing_root_marker_is_file_not_found() -> None:
     with pytest.raises(FileNotFoundError):
-        parse_remote_search_output("__DF_SEARCH_STATUS__:missing\n", "/dir", tool="grep", limit=450)
+        parse_remote_search_output("__SC_SEARCH_STATUS__:missing\n", "/dir", tool="grep", limit=450)
 
 
 @pytest.mark.parametrize("stdout", ["", "/dir/a.py:1:needle\n"])
@@ -65,19 +65,19 @@ def test_parse_without_marker_is_a_failure_not_a_result(stdout: str) -> None:
 
 @pytest.mark.parametrize(("tool", "status"), [("grep", 0), ("grep", 141), ("find", 0), ("find", 141)])
 def test_parse_success_keeps_output_and_trailing_space(tool: str, status: int) -> None:
-    stdout = f"/dir/notes.txt \n\n__DF_SEARCH_STATUS__:{status}\n"
+    stdout = f"/dir/notes.txt \n\n__SC_SEARCH_STATUS__:{status}\n"
     assert parse_remote_search_output(stdout, "/dir", tool=tool, limit=450) == ("/dir/notes.txt ", False)
 
 
 def test_parse_genuine_no_match_is_empty() -> None:
-    assert parse_remote_search_output("\n__DF_SEARCH_STATUS__:1\n", "/dir", tool="grep", limit=450) == ("", False)
-    assert parse_remote_search_output("\n__DF_SEARCH_STATUS__:0\n", "/dir", tool="find", limit=850) == ("", False)
+    assert parse_remote_search_output("\n__SC_SEARCH_STATUS__:1\n", "/dir", tool="grep", limit=450) == ("", False)
+    assert parse_remote_search_output("\n__SC_SEARCH_STATUS__:0\n", "/dir", tool="find", limit=850) == ("", False)
 
 
 @pytest.mark.parametrize(("tool", "status"), [("grep", 2), ("grep", 126), ("grep", 127), ("find", 1), ("find", 127)])
 def test_parse_failure_without_output_raises(tool: str, status: int) -> None:
     with pytest.raises(OSError, match=f"exited with code {status}"):
-        parse_remote_search_output(f"\n__DF_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
+        parse_remote_search_output(f"\n__SC_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
 
 
 @pytest.mark.parametrize(("tool", "status"), [("grep", 2), ("find", 1)])
@@ -86,7 +86,7 @@ def test_parse_error_after_partial_output_still_raises(tool: str, status: int) -
     # 而呼叫者没有部分结果的通道:它不能作为完
     # 整的搜索通过，错误必须告诉智能体如何恢复。
     with pytest.raises(OSError, match=f"exited with code {status}") as info:
-        parse_remote_search_output(f"/dir/a.py\n\n__DF_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
+        parse_remote_search_output(f"/dir/a.py\n\n__SC_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
     assert "could not be read" in str(info.value)
     assert "narrower path" in str(info.value)
 
@@ -94,13 +94,13 @@ def test_parse_error_after_partial_output_still_raises(tool: str, status: int) -
 @pytest.mark.parametrize(("tool", "status"), [("grep", 126), ("grep", 127), ("find", 127)])
 def test_parse_other_failures_do_not_blame_unreadable_paths(tool: str, status: int) -> None:
     with pytest.raises(OSError, match=f"exited with code {status}") as info:
-        parse_remote_search_output(f"\n__DF_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
+        parse_remote_search_output(f"\n__SC_SEARCH_STATUS__:{status}\n", "/dir", tool=tool, limit=450)
     assert "could not be read" not in str(info.value)
 
 
 def test_parse_unparseable_status_is_a_failure() -> None:
     with pytest.raises(OSError, match="status unavailable"):
-        parse_remote_search_output("\n__DF_SEARCH_STATUS__:\n", "/dir", tool="find", limit=850)
+        parse_remote_search_output("\n__SC_SEARCH_STATUS__:\n", "/dir", tool="find", limit=850)
 
 
 @pytest.mark.parametrize(("lines", "truncated"), [(0, False), (3, False), (4, True)])
@@ -109,7 +109,7 @@ def test_parse_reports_truncation_only_when_output_passes_the_limit(lines: int, 
     no longer proves the search was complete; only the extra line does. Exactly
     ``limit`` lines is a complete result, not a truncated one."""
     body = "".join(f"/dir/f{index}.py\n" for index in range(lines))
-    result = parse_remote_search_output(f"{body}\n__DF_SEARCH_STATUS__:0\n", "/dir", tool="find", limit=3)
+    result = parse_remote_search_output(f"{body}\n__SC_SEARCH_STATUS__:0\n", "/dir", tool="find", limit=3)
     assert result.text == "\n".join(f"/dir/f{index}.py" for index in range(min(lines, 3)))
     assert result.truncated is truncated
 
@@ -120,7 +120,7 @@ def test_command_checks_root_first_and_records_status_after_head() -> None:
     assert "[ ! -e '/mnt/data dir' ]" in command
     # 超过极限的一行是让解析器给出一个切出的全部结果。
     assert command.index("[ ! -e ") < command.index("grep ") < command.index("head -n 451")
-    assert command.index("head -n 451") < command.rindex("__DF_SEARCH_STATUS__:")
+    assert command.index("head -n 451") < command.rindex("__SC_SEARCH_STATUS__:")
     # 命令以子壳包出站结束:一个光顶级出站会
     # 杀死隐含的持久性会话的外壳并给请求(已
     # 核实)的服务器响应 AIO 进行楔接。子

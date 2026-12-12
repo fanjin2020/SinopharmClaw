@@ -53,11 +53,11 @@ _RS_POSIX = pytest.mark.skipif(
 
 def _find_stdout(*entries: str) -> str:
     """A ``find`` result in the framing ``parse_remote_search_output`` expects."""
-    return "".join(f"{entry}\n" for entry in entries) + "\n__DF_SEARCH_STATUS__:0\n"
+    return "".join(f"{entry}\n" for entry in entries) + "\n__SC_SEARCH_STATUS__:0\n"
 
 
 def _grep_stdout(*records: str) -> str:
-    return "".join(f"{record}\n" for record in records) + "\n__DF_SEARCH_STATUS__:0\n"
+    return "".join(f"{record}\n" for record in records) + "\n__SC_SEARCH_STATUS__:0\n"
 
 
 class _BoxliteTransport:

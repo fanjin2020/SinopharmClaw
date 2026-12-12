@@ -142,10 +142,10 @@ class _FakeCommands:
             return _execution(exit_code=9)
         if command == "missing-complete":
             return _execution(stderr=("stream ended",), exit_code=None)
-        if "__DF_OUTPUT_SYNC__" in command:
+        if "__SC_OUTPUT_SYNC__" in command:
             listing = "\0".join(self._owner.file_data) + "\0" if self._owner.file_data else ""
-            return _execution(stdout=(base64.b64encode(listing.encode()).decode(), "__DF_OUTPUT_SYNC__:0:0:0"))
-        if "__DF_SEARCH_STATUS__:" in command:
+            return _execution(stdout=(base64.b64encode(listing.encode()).decode(), "__SC_OUTPUT_SYNC__:0:0:0"))
+        if "__SC_SEARCH_STATUS__:" in command:
             return self._search(command)
         if command.startswith("find ") or "find -H " in command:
             return self._find(command)
@@ -161,9 +161,9 @@ class _FakeCommands:
         if include_dirs:
             paths.extend(self._owner.directories)
         matches = sorted(path for path in set(paths) if path == root or path.startswith(f"{root}/"))
-        if "__DF_FIND_STATUS__:" in command:
+        if "__SC_FIND_STATUS__:" in command:
             status = 0 if matches else 1
-            marker = "__DF_FIND_STATUS__:0" if matches else "__DF_FIND_STATUS__:missing"
+            marker = "__SC_FIND_STATUS__:0" if matches else "__SC_FIND_STATUS__:missing"
             stdout = (*matches, "", marker) if matches else ("", marker)
             return _execution(stdout=stdout, exit_code=status)
         return _execution(stdout=tuple(matches))
@@ -191,14 +191,14 @@ class _FakeCommands:
         root = shlex.split(re.search(r"\[ ! -e (.+?) \]; then", command).group(1))[0].rstrip("/") or "/"
         paths = set(self._owner.file_data) | set(self._owner.directories)
         if not any(path == root or path.startswith(f"{root}/") for path in paths):
-            return _execution(stdout=("__DF_SEARCH_STATUS__:missing",))
+            return _execution(stdout=("__SC_SEARCH_STATUS__:missing",))
         inner = command[command.index("{ ") + 2 : command.index('; echo $? > "$_st"; }')]
         if inner.startswith("find "):
             rows, status = [message.text for message in self._find(inner).logs.stdout], 0
         else:
             rows = [message.text for message in self._grep(inner).logs.stdout]
             status = 0 if rows else 1
-        return _execution(stdout=(*rows, "", f"__DF_SEARCH_STATUS__:{status}"))
+        return _execution(stdout=(*rows, "", f"__SC_SEARCH_STATUS__:{status}"))
 
 
 class _FakeRemote:
@@ -526,7 +526,7 @@ def test_output_sync_skips_invalid_utf8_record_within_file_budget(output_sync_pr
     remote.file_data["/mnt/user-data/outputs/report.txt"] = b"valid report"
     listing = b"/mnt/user-data/outputs/\xff\0/mnt/user-data/outputs/report.txt\0"
     monkeypatch.setattr(provider, "_MAX_SYNC_FILES", file_limit)
-    monkeypatch.setattr(remote.commands, "run", lambda *args, **kwargs: _execution(stdout=(base64.b64encode(listing).decode(), "__DF_OUTPUT_SYNC__:0:0:0")))
+    monkeypatch.setattr(remote.commands, "run", lambda *args, **kwargs: _execution(stdout=(base64.b64encode(listing).decode(), "__SC_OUTPUT_SYNC__:0:0:0")))
     provider.release(sandbox_id)
     if file_limit == 2:
         assert (outputs / "report.txt").read_bytes() == b"valid report"
@@ -825,7 +825,7 @@ def output_sync_shell(output_sync_provider, monkeypatch, tmp_path):
         command = f"PATH={shlex.quote(posix_path(fake_bin))}:$PATH; " + command
         proc = subprocess.run([shell, "-c", command], capture_output=True, text=True, encoding="utf-8", check=False, timeout=10)
         stdout = proc.stdout
-        if proc.returncode == 0 and "\n__DF_OUTPUT_SYNC__:" in stdout:
+        if proc.returncode == 0 and "\n__SC_OUTPUT_SYNC__:" in stdout:
             payload, marker = stdout.rstrip("\n").rsplit("\n", 1)
             # 主机的本土临时路径仅在此 SDK 运输边界
             # 上替换了远程挂载。 状态和文件名字节存活。

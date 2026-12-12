@@ -5,13 +5,12 @@ import logging
 from contextlib import aclosing
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.gateway.deps import require_admin_user
 from app.gateway.persistent_writes import run_drained_write
+from app.gateway.sensitive_input import SensitiveInputRoute
 from deerflow.config.app_config import AppConfig, get_app_config
 from deerflow.config.managed_model_providers import PROVIDERS
 from deerflow.config.managed_models import ManagedModel, ManagedModelInputError, ManagedModelStore, retained_api_key
@@ -21,19 +20,8 @@ from deerflow.models.reasoning import resolve_reasoning_contract
 logger = logging.getLogger(__name__)
 
 
-class RedactedModelRoute(APIRoute):
-    """Pydantic model-level errors can echo an entire draft, including its key."""
-
-    def get_route_handler(self):
-        original = super().get_route_handler()
-
-        async def handler(request: Request):
-            try:
-                return await original(request)
-            except RequestValidationError:
-                raise HTTPException(422, {"code": "invalid_model", "message": "Invalid model configuration; check provider, model ID and capability fields"}) from None
-
-        return handler
+class RedactedModelRoute(SensitiveInputRoute):
+    validation_detail = {"code": "invalid_model", "message": "Invalid model configuration; check provider, model ID and capability fields"}
 
 
 router = APIRouter(prefix="/api/managed-models", tags=["models"], route_class=RedactedModelRoute)

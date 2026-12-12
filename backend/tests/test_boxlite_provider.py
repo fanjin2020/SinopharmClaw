@@ -53,9 +53,9 @@ class _FakeBox:
         # 健康检查: box.execute_command("Echo OK") ——执行("sh","-lc","Echo OK").
         if len(argv) >= 3 and argv[0] == "sh" and argv[1] == "-lc" and argv[2] == "echo ok":
             return type("_FakeResult", (), {"stdout": "ok\n", "stderr": "", "exit_code": 0})()
-        if len(argv) >= 3 and argv[0] == "sh" and argv[1] == "-lc" and "__DF_SEARCH_STATUS__:" in argv[2]:
+        if len(argv) >= 3 and argv[0] == "sh" and argv[1] == "-lc" and "__SC_SEARCH_STATUS__:" in argv[2]:
             # 搜索运行后发现一无所获(参见沙盒/ remote_search.py.
-            return type("_FakeResult", (), {"stdout": "\n__DF_SEARCH_STATUS__:1\n", "stderr": "", "exit_code": 0})()
+            return type("_FakeResult", (), {"stdout": "\n__SC_SEARCH_STATUS__:1\n", "stderr": "", "exit_code": 0})()
         return _FakeResult()
 
     async def stop(self):
@@ -1558,7 +1558,7 @@ def test_list_dir_and_glob_preserve_trailing_space_in_filename() -> None:
     # Linux文件名。查找打印它逐字，每行一个条目，所以每行条()会腐蚀名称。
     class _FindBox:
         async def exec(self, *argv, env=None, timeout=None):
-            marker = "__DF_SEARCH_STATUS__" if "__DF_SEARCH_STATUS__:" in argv[2] else "__DF_FIND_STATUS__"
+            marker = "__SC_SEARCH_STATUS__" if "__SC_SEARCH_STATUS__:" in argv[2] else "__SC_FIND_STATUS__"
             return types.SimpleNamespace(stdout=f"/mnt/user-data/workspace/notes.txt \n\n{marker}:0\n", stderr="", exit_code=0)
 
     box = BoxliteBox("box-id", box=_FindBox(), run=_fake_run)
@@ -1574,7 +1574,7 @@ def test_list_dir_and_glob_preserve_trailing_space_in_filename() -> None:
 def test_list_dir_classifies_empty_failure(marker, error) -> None:
     class _EmptyBox:
         async def exec(self, *argv, env=None, timeout=None):
-            return types.SimpleNamespace(stdout=f"\n__DF_FIND_STATUS__:{marker}\n", stderr="", exit_code=1)
+            return types.SimpleNamespace(stdout=f"\n__SC_FIND_STATUS__:{marker}\n", stderr="", exit_code=1)
 
     box = BoxliteBox("box-id", box=_EmptyBox(), run=_fake_run)
 
@@ -1601,7 +1601,7 @@ def test_list_dir_uses_find_H_to_dereference_start_point() -> None:
     class _FindBox:
         async def exec(self, *argv, env=None, timeout=None):
             captured.append(argv)
-            return types.SimpleNamespace(stdout="/mnt/user-data/workspace\n\n__DF_FIND_STATUS__:0\n", stderr="", exit_code=0)
+            return types.SimpleNamespace(stdout="/mnt/user-data/workspace\n\n__SC_FIND_STATUS__:0\n", stderr="", exit_code=0)
 
     box = BoxliteBox("box-id", box=_FindBox(), run=_fake_run)
 

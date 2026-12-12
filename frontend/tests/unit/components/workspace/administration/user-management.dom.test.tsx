@@ -9,10 +9,11 @@ import {
   within,
 } from "@testing-library/react";
 
-import { UserSettingsPage } from "@/components/workspace/settings/user-settings-page";
+import { UserManagement } from "@/components/workspace/administration/user-management";
 import { GatewayApiError } from "@/core/api/errors";
 import type * as AdminUsers from "@/core/auth/admin-users";
 import {
+  createUserAccount,
   loadAdminUsers,
   updateUserAccount,
   type AdminUser,
@@ -25,6 +26,7 @@ rs.mock("@/core/auth/AuthProvider", () => ({ useAuth: rs.fn() }));
 rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: enUS }) }));
 rs.mock("@/core/auth/admin-users", () => ({
   ...(rs.requireActual<typeof AdminUsers>("@/core/auth/admin-users") as object),
+  createUserAccount: rs.fn(),
   loadAdminUsers: rs.fn(),
   updateUserAccount: rs.fn(),
 }));
@@ -84,25 +86,29 @@ function mount() {
   });
   render(
     <QueryClientProvider client={client}>
-      <UserSettingsPage />
+      <UserManagement />
     </QueryClientProvider>,
   );
   return client;
 }
 
-test("non-admin sees the admin-only note and loads nothing", () => {
+test("non-admin does not load the user directory", () => {
   rs.mocked(useAuth).mockReturnValue(auth("user"));
   mount();
-  expect(screen.getByText(enUS.settings.users.adminOnly)).toBeTruthy();
+  expect(
+    screen.queryByRole("heading", { name: enUS.administration.users.title }),
+  ).toBeNull();
   expect(loadAdminUsers).not.toHaveBeenCalled();
 });
 
-test("static-website demo shows the admin-only note and loads nothing", () => {
+test("static demo does not load the user directory", () => {
   // 静态演示用户名义上是一个管理员。只有模式门停止了已注
   // 定的 /api/v1/admin/users 查询。
   rs.mocked(isStaticWebsiteOnly).mockReturnValue(true);
   mount();
-  expect(screen.getByText(enUS.settings.users.adminOnly)).toBeTruthy();
+  expect(
+    screen.queryByRole("heading", { name: enUS.administration.users.title }),
+  ).toBeNull();
   expect(loadAdminUsers).not.toHaveBeenCalled();
 });
 
@@ -112,18 +118,76 @@ test("lists email, read-only role, and disabled state per account", async () => 
 
   const activeRow = rowFor("admin@example.com");
   expect(
-    within(activeRow).getByText(`Role: admin · ${enUS.settings.users.active}`),
+    within(activeRow).getByText(
+      `Role: admin · ${enUS.administration.users.active}`,
+    ),
   ).toBeTruthy();
   const disabledRow = rowFor("user@example.com");
   expect(
     within(disabledRow).getByText(
-      `Role: user · ${enUS.settings.users.disabled}`,
+      `Role: user · ${enUS.administration.users.disabled}`,
     ),
   ).toBeTruthy();
   const legacy = rowFor("legacy@example.com");
   expect(
-    within(legacy).getByText(`Role: user · ${enUS.settings.users.active}`),
+    within(legacy).getByText(
+      `Role: user · ${enUS.administration.users.active}`,
+    ),
   ).toBeTruthy();
+});
+
+test("the admin creates a local account and the directory refreshes", async () => {
+  const created = { ...legacyRow, id: "u-new", email: "new@example.com" };
+  const password = "Cedar-Maple-10 ";
+  rs.mocked(createUserAccount).mockResolvedValue(created);
+  mount();
+  await screen.findByText(admin.email);
+  rs.mocked(loadAdminUsers).mockResolvedValueOnce([
+    admin,
+    suspended,
+    legacyRow,
+    created,
+  ]);
+  const text = enUS.administration.users;
+  fireEvent.click(screen.getByRole("button", { name: text.add }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText(enUS.account.email), {
+    target: { value: created.email },
+  });
+  fireEvent.change(dialog.getByLabelText(text.initialPassword), {
+    target: { value: password },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: text.add }));
+  await screen.findByText(created.email);
+  expect(createUserAccount).toHaveBeenCalledWith({
+    email: created.email,
+    password,
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a duplicate email keeps the form open and shows the translated error", async () => {
+  rs.mocked(createUserAccount).mockRejectedValueOnce(
+    new GatewayApiError({
+      message: "Email already registered",
+      status: 409,
+      code: "email_already_exists",
+      params: {},
+      rawMessage: "Email already registered",
+    }),
+  );
+  mount();
+  const text = enUS.administration.users;
+  fireEvent.click(screen.getByRole("button", { name: text.add }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText(enUS.account.email), {
+    target: { value: admin.email },
+  });
+  fireEvent.change(dialog.getByLabelText(text.initialPassword), {
+    target: { value: "Cedar-Maple-10" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: text.add }));
+  expect((await dialog.findByRole("alert")).textContent).toBe(text.emailExists);
 });
 
 test("disable toggle PATCHes only the disabled field and refreshes", async () => {
@@ -133,7 +197,7 @@ test("disable toggle PATCHes only the disabled field and refreshes", async () =>
 
   fireEvent.click(
     within(rowFor("admin@example.com")).getByRole("button", {
-      name: enUS.settings.users.disable,
+      name: enUS.administration.users.disable,
     }),
   );
 
@@ -157,7 +221,7 @@ test("enable toggle targets the suspended account", async () => {
 
   fireEvent.click(
     within(rowFor("user@example.com")).getByRole("button", {
-      name: enUS.settings.users.enable,
+      name: enUS.administration.users.enable,
     }),
   );
 
@@ -183,7 +247,7 @@ test("a 409 rejection surfaces the gateway detail verbatim", async () => {
 
   fireEvent.click(
     within(rowFor("admin@example.com")).getByRole("button", {
-      name: enUS.settings.users.disable,
+      name: enUS.administration.users.disable,
     }),
   );
 
@@ -199,12 +263,12 @@ test("a non-gateway failure falls back to the localized copy", async () => {
 
   fireEvent.click(
     within(rowFor("admin@example.com")).getByRole("button", {
-      name: enUS.settings.users.disable,
+      name: enUS.administration.users.disable,
     }),
   );
 
   expect(
-    await screen.findByText(enUS.settings.users.updateFailed),
+    await screen.findByText(enUS.administration.users.updateFailed),
   ).toBeTruthy();
   expect(screen.queryByText("boom")).toBeNull();
 });
@@ -215,6 +279,6 @@ test("a failed load shows one alert with the localized copy", async () => {
   mount();
 
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.getByText(enUS.settings.users.failed)).toBeTruthy();
+  expect(screen.getByText(enUS.administration.users.failed)).toBeTruthy();
   expect(screen.queryByText("gateway down")).toBeNull();
 });

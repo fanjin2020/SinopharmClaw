@@ -29,29 +29,31 @@ pytestmark = pytest.mark.asyncio
 
 async def test_ingest_inbound_files_does_not_block_event_loop(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("DEER_FLOW_HOME", str(tmp_path))
-    # 重建缓存路径以对抗 tmp 家， 这样上传在其下方解析。
+    # 重建缓存路径，确保本次上传写到测试的临时目录。
     import deerflow.config.paths as paths_mod
 
     monkeypatch.setattr(paths_mod, "_paths", None)
 
-    # 将网络阅读器换成一款内幕:没有真实性 HTTP,
-    # 所以这个主播唯一留下的 IO 是文件系统的工作。
+    # 模拟带下载地址的附件，保留客户端初始化和完整写入路径，不发送网络请求。
+    url = "https://files.example.test/report.txt"
+
     async def _fake_reader(f, client):
+        assert f["url"] == url
         return b"payload-bytes"
 
     monkeypatch.setattr(mgr, "_read_http_inbound_file", _fake_reader)
 
     msg = InboundMessage(
-        channel_name="unit-test-channel",  # 缺省 INBOUND_FILE_READERS - > 默认阅读器
+        channel_name="unit-test-channel",  # 未注册专用读取器，使用默认下载流程。
         chat_id="c1",
         user_id="u1",
         text="hi",
-        files=[{"type": "file", "filename": "report.txt"}],
+        files=[{"type": "file", "filename": "report.txt", "url": url}],
     )
 
     created = await mgr._ingest_inbound_files("t1", msg)
 
     assert len(created) == 1
     assert created[0]["filename"] == "report.txt"
-    written = await asyncio.to_thread(lambda: (get_uploads_dir("t1") / "report.txt").exists())
-    assert written, "inbound file should be written under the tmp uploads dir"
+    written = await asyncio.to_thread(lambda: (get_uploads_dir("t1") / "report.txt").read_bytes())
+    assert written == b"payload-bytes"

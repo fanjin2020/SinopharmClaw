@@ -2,12 +2,19 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangleIcon, RefreshCwIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
 import { loadSkillDiagnostics, reloadSkills } from "@/core/skills/api";
 
-export function SkillDiagnostics({ userId }: { userId: string }) {
+export function SkillDiagnostics({
+  userId,
+  renderToolbar,
+}: {
+  userId: string;
+  renderToolbar?: (reload: ReactNode) => ReactNode;
+}) {
   const { t } = useI18n();
   const text = t.settings.skills;
   const client = useQueryClient();
@@ -27,24 +34,27 @@ export function SkillDiagnostics({ userId }: { userId: string }) {
     },
   });
   const failures = diagnostics.data ?? [];
+  const reloadButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={reload.isPending || diagnostics.isFetching}
+      onClick={() => reload.mutate()}
+    >
+      <RefreshCwIcon
+        className={reload.isPending ? "size-4 animate-spin" : "size-4"}
+      />
+      {reload.isPending ? text.diagnosticsRefreshing : text.diagnosticsRefresh}
+    </Button>
+  );
   return (
-    <div className="mb-4 space-y-3">
-      <div className="flex justify-end">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={reload.isPending || diagnostics.isFetching}
-          onClick={() => reload.mutate()}
-        >
-          <RefreshCwIcon
-            className={reload.isPending ? "size-4 animate-spin" : "size-4"}
-          />
-          {reload.isPending
-            ? text.diagnosticsRefreshing
-            : text.diagnosticsRefresh}
-        </Button>
-      </div>
-      <p className="text-muted-foreground text-sm">{text.diagnosticsScope}</p>
+    <div className="space-y-3">
+      {renderToolbar ? (
+        renderToolbar(reloadButton)
+      ) : (
+        <div className="flex justify-end">{reloadButton}</div>
+      )}
+      <p className="text-muted-foreground text-xs">{text.diagnosticsScope}</p>
       {(diagnostics.isError || reload.isError) && (
         <p role="alert" className="text-destructive text-sm">
           {reload.isError

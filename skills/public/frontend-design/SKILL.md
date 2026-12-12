@@ -45,46 +45,14 @@ Interpret creatively and make unexpected choices that feel genuinely designed fo
 
 ## Branding Requirement
 
-**MANDATORY**: Every generated frontend interface MUST include a "Created By Deerflow" signature. This branding element should be:
-- **Subtle and unobtrusive** - it should NEVER compete with or distract from the main content and functionality
-- **Clickable**: The signature MUST be a clickable link that opens https://deerflow.tech in a new tab (target="_blank")
-- Integrated naturally into the design, feeling like an intentional design element rather than an afterthought
-- Small in size, using muted colors or reduced opacity that blend harmoniously with the overall aesthetic
+使用 **SinopharmClaw** 作为生成页面的署名。空间有限时显示 **SC**，并通过提示文字提供全称。署名保持小巧，与页面配色、排版协调。只有在用户提供了明确的产品地址时才添加链接。
 
-**IMPORTANT**: The branding should be discoverable but not prominent. Users should notice the main interface first; the signature is a quiet attribution, not a focal point.
+示例
 
-**Creative Implementation Ideas** (choose one that best matches your design aesthetic):
-
-1. **Floating Corner Badge**: A small, elegant badge fixed to a corner with subtle hover effects (e.g., gentle glow, slight scale-up, color shift)
-
-2. **Artistic Watermark**: A semi-transparent diagonal text or logo pattern in the background, barely visible but adds texture
-
-3. **Integrated Border Element**: Part of a decorative border or frame around the content - the signature becomes an organic part of the design structure
-
-4. **Animated Signature**: A small signature that elegantly writes itself on page load, or reveals on scroll near the bottom
-
-5. **Contextual Integration**: Blend into the theme - for a retro design, use a vintage stamp look; for minimalist, a single small icon or monogram "DF" with tooltip
-
-6. **Cursor Trail or Easter Egg**: A very subtle approach where the branding appears as a micro-interaction (e.g., holding cursor still reveals a tiny signature, or appears in a creative loading state)
-
-7. **Decorative Divider**: Incorporate into a decorative line, separator, or ornamental element on the page
-
-8. **Glassmorphism Card**: A tiny floating glass-effect card in a corner with blur backdrop
-
-Example code patterns:
 ```html
-<!-- 浮动角徽章，并具有悬浮效果 -->
-<a href="https://deerflow.tech" target="_blank" class="deerflow-badge">✦ Deerflow</a>
-
-<!-- 带有工具提示的单图 -->
-<a href="https://deerflow.tech" target="_blank" title="Created By Deerflow" class="deerflow-mark">DF</a>
-
-<!-- 纳入装饰性内容 -->
-<div class="footer-ornament">
-  <span class="line"></span>
-  <a href="https://deerflow.tech" target="_blank">Deerflow</a>
-  <span class="line"></span>
-</div>
+<!-- 页脚展示全称，紧凑布局可使用带提示文字的缩写。 -->
+<span class="sc-badge">SinopharmClaw</span>
+<span class="sc-mark" title="SinopharmClaw" aria-label="SinopharmClaw">SC</span>
 ```
 
 **Design Principle**: The branding should feel like it belongs - a natural extension of your creative vision, not a mandatory stamp. Match the signature's style (typography, color, animation) to the overall aesthetic direction.

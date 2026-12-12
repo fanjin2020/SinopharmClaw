@@ -13,8 +13,7 @@ from support.shell import require_script_bash
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# 分解过程发射和准备/时间，保留 serve.sh 的
-# 收录，超时转发，故障诊断和清理，外加真实的等回回回回。
+# 模拟进程启动、端口就绪和时钟，实际执行启动入口、超时判断和清理逻辑。
 _PRELUDE = r"""
 git() { return 1; }
 pgrep() { return 1; }
@@ -25,7 +24,7 @@ powershell.exe() { return 1; }
 lsof() {
     case "$*" in
         *-iTCP:8001*)
-            if [ -f "$TEST_STARTED" ] && [ "$(cat "$TEST_CLOCK")" -ge "$TEST_READY_AT" ]; then
+            if [ -f "$TEST_STARTED" ] && [ "$TEST_TICKS" -ge "$TEST_READY_AT" ]; then
                 echo 12345
                 return 0
             fi
@@ -33,7 +32,8 @@ lsof() {
     esac
     return 1
 }
-sleep() { printf '%s\n' "$(( $(cat "$TEST_CLOCK") + 1 ))" > "$TEST_CLOCK"; }
+TEST_TICKS=0
+sleep() { TEST_TICKS=$((TEST_TICKS + $1)); }
 python3() { "$TEST_PYTHON" "$@"; }
 env() {
     if [ "$1" = python3 ]; then shift; python3 "$@"; else command env "$@"; fi
@@ -48,10 +48,15 @@ sh() {
 }
 nohup() { sh "$@"; }
 bash() {
-    if [ "$1" = ./scripts/wait-for-port.sh ] && [ "$2" != 8001 ]; then return 0; fi
+    if [ "$1" = ./scripts/wait-for-port.sh ]; then
+        [ "$2" = 8001 ] || return 0
+        # 先等模拟启动命令写完标记，再用内存时钟推进真实轮询，只提供模拟的端口查询。
+        wait "$!"
+        (unset -f ss netstat powershell.exe; PATH=; source "$@")
+        return $?
+    fi
     command "$TEST_BASH" "$@"
 }
-export -f lsof sleep ss netstat powershell.exe
 source "$@"
 """
 
@@ -67,13 +72,11 @@ def _run_launcher(tmp_path: Path, *, timeout: str | None, ready_at: int = 145, a
     (scripts / "config-upgrade.sh").write_text("exit 0\n", encoding="utf-8", newline="\n")
     (scripts / "cleanup-containers.sh").write_text('printf "cleanup\\n" >> "$TEST_CLEANUP"\n', encoding="utf-8", newline="\n")
     (checkout / "config.yaml").write_text("models: []\n", encoding="utf-8", newline="\n")
-    (tmp_path / "clock").write_text("0\n", encoding="utf-8", newline="\n")
     bash = require_script_bash()
     env = {key: value for key, value in os.environ.items() if key not in {"BASH_ENV", "ENV", "DEER_FLOW_GATEWAY_STARTUP_TIMEOUT", "DEER_FLOW_ENV_FILE"}}
     env.update(
         TEST_BASH=bash,
         TEST_PYTHON=Path(sys.executable).as_posix(),
-        TEST_CLOCK=(tmp_path / "clock").as_posix(),
         TEST_STARTED=(tmp_path / "started").as_posix(),
         TEST_CLEANUP=(tmp_path / "cleanup").as_posix(),
         TEST_READY_AT=str(ready_at),

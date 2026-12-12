@@ -1,3 +1,5 @@
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -11,6 +13,10 @@ class SkillEvolutionConfig(BaseModel):
     moderation_model_name: str | None = Field(
         default=None,
         description="Optional model name for skill security moderation. Defaults to the primary chat model.",
+    )
+    moderation_model_overrides: dict[str, Any] | None = Field(
+        default=None,
+        description="技能安全审核专用的模型参数，按字段覆盖所选模型的配置。",
     )
     security_fail_closed: bool = Field(
         default=True,

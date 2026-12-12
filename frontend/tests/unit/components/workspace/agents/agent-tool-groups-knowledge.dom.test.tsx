@@ -11,6 +11,7 @@ import type { PropsWithChildren } from "react";
 
 import { AgentSettingsDialog } from "@/components/workspace/agents/agent-settings-dialog";
 import type { Agent } from "@/core/agents";
+import { useAuth } from "@/core/auth/AuthProvider";
 import { enUS } from "@/core/i18n/locales/en-US";
 import type { KnowledgeScopeSnapshot } from "@/core/knowledge";
 
@@ -27,6 +28,14 @@ rs.mock("@/core/agents", () => ({
 }));
 rs.mock("@/core/features", () => ({
   useKnowledgeBaseEnabled: () => ({ scopeSelectionEnabled: true }),
+}));
+rs.mock("@/core/auth/AuthProvider", () => ({
+  useAuth: rs.fn(() => ({ user: null })),
+}));
+rs.mock("@/core/data-sources/api", () => ({
+  DATABASE_SOURCE_QUERY_KEY: ["database-sources"],
+  loadDatabaseSources: async () => [{ id: "system-hr", registered: true }],
+  formatDatabaseSourceName: () => "人力数据库",
 }));
 rs.mock("@/core/models/hooks", () => ({ useModels: () => ({ models: [] }) }));
 rs.mock("@/core/subagents", () => ({
@@ -60,6 +69,9 @@ afterEach(() => {
   cleanup();
   mutateAsync.mockClear();
   rs.restoreAllMocks();
+  rs.mocked(useAuth).mockReturnValue({ user: null } as ReturnType<
+    typeof useAuth
+  >);
 });
 
 function renderSettings(value: Agent) {
@@ -86,6 +98,69 @@ async function saveRequest() {
     }
   ).request;
 }
+
+describe("数据库智能体的对话上下文", () => {
+  it("重新绑定数据源时同步提交当前显示的追问选项", async () => {
+    rs.mocked(useAuth).mockReturnValue({
+      user: { id: "admin", system_role: "admin" },
+    } as ReturnType<typeof useAuth>);
+    renderSettings({ ...agent, database_source_ids: [] });
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "人力数据库" }),
+    );
+    expect(await saveRequest()).toMatchObject({
+      database_source_ids: ["system-hr"],
+      database_follow_up_context: true,
+    });
+  });
+
+  it("按智能体保存调度与导出选项，不改动现有绑定", async () => {
+    renderSettings({ ...agent, database_source_ids: ["system-hr"] });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Word" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: enUS.agents.databaseCapabilities.auto_route,
+      }),
+    );
+    const request = await saveRequest();
+    expect(request).toMatchObject({
+      database_capabilities: {
+        auto_route: false,
+        data_query: true,
+        skill_guidance: true,
+        general_chat: true,
+        report_history: true,
+        export_formats: ["pdf", "xlsx"],
+      },
+    });
+    expect(request).not.toHaveProperty("database_source_ids");
+  });
+
+  it("可关闭上一问参考并保存", async () => {
+    renderSettings({ ...agent, database_source_ids: ["system-hr"] });
+    const option = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: enUS.agents.settingsDatabaseFollowUpContext,
+    });
+    expect(option.checked).toBe(true);
+    fireEvent.click(option);
+    expect(await saveRequest()).toMatchObject({
+      database_follow_up_context: false,
+    });
+  });
+
+  it("显示已保存的独立问答设置", () => {
+    renderSettings({
+      ...agent,
+      database_source_ids: ["system-hr"],
+      database_follow_up_context: false,
+    });
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: enUS.agents.settingsDatabaseFollowUpContext,
+      }).checked,
+    ).toBe(false);
+  });
+});
 
 describe("tool access and default knowledge", () => {
   it.each([
@@ -133,6 +208,8 @@ describe("tool access and default knowledge", () => {
       <AgentSettingsDialog
         agent={{
           ...agent,
+          database_source_ids: ["system-hr"],
+          database_follow_up_context: false,
           tool_groups: ["web"],
           knowledge_scope: { version: 1, mode: "disabled" },
         }}
@@ -147,6 +224,8 @@ describe("tool access and default knowledge", () => {
     const request = await saveRequest();
     expect(request).not.toHaveProperty("tool_groups");
     expect(request).not.toHaveProperty("knowledge_scope");
+    expect(request).not.toHaveProperty("database_source_ids");
+    expect(request).not.toHaveProperty("database_follow_up_context");
   });
 
   it("preserves an untouched default when other groups change", async () => {

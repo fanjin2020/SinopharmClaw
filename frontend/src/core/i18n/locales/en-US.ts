@@ -121,6 +121,54 @@ export const enUS: Translations = {
     open: (name) => `Open ${name}`,
   },
 
+  dataSources: {
+    title: "Data sources",
+    search: "Search database sources",
+    adminOnly:
+      "Sign in as a system administrator to manage database connections and access.",
+    loadFailed: "Could not load database sources or access settings.",
+    addConnection: "Add database connection",
+    connectionType: "Database type",
+    verifyConnection: "Verify connection",
+    saveConnection: "Save connection",
+    verifyAndAdd: "Verify and add",
+    verifying: "Verifying connection…",
+    addFailed: "Could not add the database connection. Check the settings.",
+    added: "Database connection added",
+    systemConnectionHint:
+      "Use the configured system database for company, department, and personnel queries.",
+    systemConnectionVerified:
+      "The system HR database connection passed verification.",
+    systemConnectionSaved:
+      "The system HR database is saved and ready to bind in agent settings.",
+    verificationFailed:
+      "The system HR database connection could not be verified.",
+    noSavedConnections: "No saved database connections.",
+    name: "Display name",
+    host: "Host",
+    port: "Port",
+    database: "Database",
+    schema: "Schema",
+    organizationView: "Organization view",
+    personnelView: "Personnel view",
+    username: "Read-only username",
+    password: "Password",
+    transportEncryption: "Use TLS and verify the server certificate",
+    system: "System HR database",
+    settingsHint:
+      "Select data sources to enable the dedicated HR query tool. Results are limited by the signed-in account's company access.",
+    accountPermissions: "Account data access",
+    selectAccount: "Select an account",
+    searchCompanies: "Search by company name or code",
+    includeDescendants: "Include subsidiaries",
+    noCompanyResults: "No matching companies",
+    inactive: "Inactive",
+    grantsHint:
+      "Select companies and set subsidiary access for each. Saving replaces the account's current company access.",
+    grantsSaved: "Account data access saved",
+    grantsSaveFailed: "Could not save account data access.",
+    chosenCompanies: "{count} companies selected",
+  },
   capabilities: {
     toolsAndIntegrations: "Tools & integrations",
     icon: {
@@ -165,7 +213,8 @@ export const enUS: Translations = {
       notice:
         "Discover integrations for your team. Connect accounts and configure access when you need them.",
       configured: "Configured",
-      nativeHint: "Supported by DeerFlow · requires deployment configuration",
+      nativeHint:
+        "Supported by SinopharmClaw · requires deployment configuration",
       guideHint: "Setup reference · not connected",
       unknownStatus: "Status unavailable",
       notConnected: "Not connected",
@@ -173,7 +222,7 @@ export const enUS: Translations = {
     integrationSkills: "From plugins",
     sharedSkills: "Shared skills",
     title: "Capability Center",
-    description: "Add tools and skills that help DeerFlow work your way.",
+    description: "Add tools and skills that help SinopharmClaw work your way.",
     plugins: "Plugins",
     skills: "Skills",
     searchPlugins: "Search plugins by name or purpose",
@@ -300,6 +349,13 @@ export const enUS: Translations = {
   home: {
     docs: "Docs",
     blog: "Blog",
+    openMenu: "Open menu",
+    starOnGitHub: "Star on GitHub",
+    onThisPage: "On This Page",
+    backToTop: "Scroll to top",
+    lastUpdated: "Last updated on",
+    openSource: '"Originated from Open Source, give back to Open Source."',
+    license: "Licensed under MIT License",
     searchDocs: "Search docs…",
     searchDocsLabel: "Search documentation",
     searchNoResults: "No results. Try fewer or different words.",
@@ -311,11 +367,11 @@ export const enUS: Translations = {
   welcome: {
     greeting: "Hello, again!",
     description:
-      "Welcome to 🦌 DeerFlow, an open source super agent. With built-in and custom skills, DeerFlow helps you search on the web, analyze data, and generate artifacts like slides, web pages and do almost anything.",
+      "Welcome to SinopharmClaw, an open source super agent. With built-in and custom skills, SinopharmClaw helps you search on the web, analyze data, and generate artifacts like slides, web pages and do almost anything.",
 
     createYourOwnSkill: "Create Your Own Skill",
     createYourOwnSkillDescription:
-      "Create your own skill to release the power of DeerFlow. With customized skills,\nDeerFlow can help you search on the web, analyze data, and generate\n artifacts like slides, web pages and do almost anything.",
+      "Create your own skill to release the power of SinopharmClaw. With customized skills,\nSinopharmClaw can help you search on the web, analyze data, and generate\n artifacts like slides, web pages and do almost anything.",
   },
 
   // Clipboard
@@ -462,7 +518,7 @@ export const enUS: Translations = {
     mentionClose: "Close references",
 
     placeholder: "How can I assist you today?",
-    disclaimer: "DeerFlow is AI and can make mistakes",
+    disclaimer: "SinopharmClaw is AI and can make mistakes",
     createSkillPrompt:
       "We're going to build a new skill step by step with `skill-creator`. To start, what do you want this skill to do?",
     addAttachments: "Add attachments",
@@ -484,7 +540,7 @@ export const enUS: Translations = {
     voiceInputStartLabel: "Dictate with voice",
     voiceInputStopLabel: "Stop voice input",
     voiceInputStart:
-      "Dictate with voice. DeerFlow receives only transcribed text; audio is handled by your browser or system speech service.",
+      "Dictate with voice. SinopharmClaw receives only transcribed text; audio is handled by your browser or system speech service.",
     voiceInputStop: "Stop voice input",
     voiceInputListening: "Listening... Click to stop voice input.",
     voiceInputUnsupported:
@@ -845,12 +901,13 @@ export const enUS: Translations = {
     cancelling: "Cancelling…",
     cancelFailed: "Failed to cancel task",
     cancellationRetrying: (attempt) =>
-      `Cancellation attempt ${attempt} failed; DeerFlow will keep retrying.`,
+      `Cancellation attempt ${attempt} failed; SinopharmClaw will keep retrying.`,
     notificationRetrying: (attempt) =>
-      `Chat notification attempt ${attempt} failed; DeerFlow will retry with backoff.`,
+      `Chat notification attempt ${attempt} failed; SinopharmClaw will retry with backoff.`,
     notificationStopped:
       "Chat notification delivery stopped after repeated or permanent failures.",
-    trackingDegraded: "Status checks are delayed; DeerFlow is still retrying.",
+    trackingDegraded:
+      "Status checks are delayed; SinopharmClaw is still retrying.",
     viewDetails: "View details",
     hideDetails: "Hide details",
     detailsFailed: "Couldn't load task details",
@@ -969,8 +1026,8 @@ export const enUS: Translations = {
     },
     page: {
       description:
-        "Tasks DeerFlow runs for you on a schedule. You can also just ask in any chat.",
-      descriptionNoChat: "Tasks DeerFlow runs for you on a schedule.",
+        "Tasks SinopharmClaw runs for you on a schedule. You can also just ask in any chat.",
+      descriptionNoChat: "Tasks SinopharmClaw runs for you on a schedule.",
       newTask: "New task",
       tabs: {
         all: "All",
@@ -983,7 +1040,8 @@ export const enUS: Translations = {
       emptyTitle: "No scheduled tasks yet",
       emptyBody:
         "Ask in any chat, for example “Every weekday at 9:00, summarize my GitHub notifications”, or create one here.",
-      emptyBodyNoChat: "Create a task and DeerFlow will run it on schedule.",
+      emptyBodyNoChat:
+        "Create a task and SinopharmClaw will run it on schedule.",
       threadFilter: "Showing tasks from this chat",
       showAll: "Show all",
       schedulerOffTitle: "Automatic runs are off on this server",
@@ -1058,7 +1116,7 @@ export const enUS: Translations = {
       trialsDontCount: "Trial runs don't count.",
       autoPauseRule: "Pauses after 3 runs in a row miss the goal",
       goalTooltip:
-        "After each run DeerFlow checks the result against this goal. If it isn't met, the agent keeps working in that run. Meeting it doesn't end the schedule.",
+        "After each run SinopharmClaw checks the result against this goal. If it isn't met, the agent keeps working in that run. Meeting it doesn't end the schedule.",
     },
     notice: {
       pausedByAgentTitle: "Paused by agent",
@@ -1272,7 +1330,7 @@ export const enUS: Translations = {
       },
     },
     runErrors: {
-      restarted: "Interrupted: DeerFlow restarted during this run",
+      restarted: "Interrupted: SinopharmClaw restarted during this run",
       leaseLost: "Interrupted: the server running it stopped responding",
       queueTimeout: "Skipped: it waited too long for a free slot",
       pausedWhileQueued: "Cancelled because the task was paused",
@@ -1413,6 +1471,17 @@ export const enUS: Translations = {
     title: "Agents",
     description:
       "Create and manage custom agents with specialized prompts and capabilities.",
+    assignment: {
+      action: "Assign accounts",
+      assigned: "Assigned",
+      description:
+        "Selected accounts can use {name}. Clear an account and save to revoke access.",
+      search: "Search accounts by email",
+      empty: "No matching accounts.",
+      loadFailed: "Could not load assignments.",
+      saveFailed: "Could not save assignments.",
+      saved: "Assignments saved.",
+    },
     newAgent: "New Agent",
     importAgent: "Import Agent",
     importTitle: "Import custom agent",
@@ -1436,42 +1505,62 @@ export const enUS: Translations = {
     deleteSuccess: "Agent deleted",
     newChat: "New chat",
     createPageTitle: "Design your Agent",
-    createPageSubtitle:
-      "Describe the agent you want — I'll help you create it through conversation.",
-    nameStepTitle: "Name your new Agent",
-    nameStepHint:
-      "Letters, digits, and hyphens only — stored lowercase (e.g. code-reviewer)",
+    createPageSubtitle: "Describe the work this agent should do",
     nameStepPlaceholder: "e.g. code-reviewer",
-    nameStepContinue: "Continue",
-    nameStepInvalidError:
-      "Invalid name — use only letters, digits, and hyphens",
-    nameStepAlreadyExistsError: "An agent with this name already exists",
-    nameStepNetworkError:
-      "Network request failed — check your network or backend connection",
-    nameStepCheckError: "Could not verify name availability — please try again",
-    nameStepCheckErrorWithDetail: "Name check failed: {detail}",
-    nameStepApiDisabledError:
+    draftOpening:
+      "Who should this agent help, and what work should it do? For example, it could prepare a monthly employee turnover report for each subsidiary's HR team.",
+    draftReady:
+      "The draft is ready to preview. You can also ask me to revise it.",
+    draftRevise: "Describe what you want to change",
+    draftGenerate: "Generate draft",
+    draftGenerateMessage:
+      "Prepare a complete draft for review using our discussion and the latest revisions.",
+    draftPreview: "Preview draft",
+    draftPreviewHint:
+      "Review the name, description, and instructions before creating the agent.",
+    draftDescription: "Description",
+    draftInstructions: "Instructions",
+    draftKeepEditing: "Keep editing",
+    draftConfirm: "Create agent",
+    draftIncomplete:
+      "This draft is incomplete. Use Generate draft to try again.",
+    draftReplyFailed: "Could not send your message. Try again.",
+    createDisabled:
       "Custom agent management is not enabled on this server. Please contact your administrator.",
-    nameStepBootstrapMessage:
-      "The new custom agent name is {name}. Help me design its purpose, behavior, and SOUL.md before saving it.",
-    save: "Save agent",
-    saving: "Saving agent...",
-    saveRequested:
-      "Save requested. DeerFlow is generating and saving an initial version now.",
-    saveHint:
-      "You can save this agent at any time from the top-right menu, even if this is only a first draft.",
-    saveCommandMessage:
-      "Please save this custom agent now based on everything we have discussed so far. Treat this as my explicit confirmation to save. If some details are still missing, make reasonable assumptions, generate a concise first SOUL.md in English, and call setup_agent immediately without asking me for more confirmation.",
-    agentSaveFailed:
-      "DeerFlow could not save this agent. Review the tool error and try again.",
-    agentCreatedPendingRefresh:
-      "DeerFlow could not confirm the saved agent. Please try saving it again.",
-    more: "More actions",
-    agentCreated: "Agent created!",
+    creating: "Creating…",
+    agentSaveFailed: "Could not save the agent. Try again.",
+    agentCreatedForName: "Created {name}",
     startChatting: "Start chatting",
     backToGallery: "Back to Gallery",
     settings: "Agent settings",
     settingsTitle: "Agent settings",
+    databaseCapabilities: {
+      title: "Task routing and reports",
+      auto_route: "Automatic routing",
+      general_chat: "Chat and rewrite",
+      data_query: "Database queries",
+      skill_guidance: "Use selected skills",
+      report_history: "Reuse previous reports",
+      hint: "Chat, writing and exporting existing replies do not query the database. Live metrics and new reports use the viewer’s data access.",
+      manualHint:
+        "Regular messages use database mode. Export and rewriting remain separate.",
+      formats: "Export formats",
+      pdf: "PDF",
+      docx: "Word",
+      xlsx: "Excel",
+      historyHint:
+        "Reusing a prior report respects follow-up and history settings. Enabled formats remain available under the original answer.",
+      denied: "This export is not enabled for the account or agent.",
+      unavailable:
+        "The completed answer is unavailable. Check conversation access and try again.",
+      failed: "Export failed. Check table size or try another format.",
+      filename: "Agent report",
+    },
+    settingsDatabaseContext: "Conversation context",
+    settingsDatabaseFollowUpContext:
+      "Use the previous question for explicit follow-ups",
+    settingsDatabaseContextHint:
+      "Enable this to use the previous question for explicit follow-ups. Disable it to handle each question independently. Quotes you add to the current question are available in both modes.",
     settingsDisplayName: "Display name",
     settingsDisplayNameTooLong:
       "Display name must be at most 100 Unicode code points.",
@@ -1523,7 +1612,7 @@ export const enUS: Translations = {
 
   // Workspace
   workspace: {
-    githubTooltip: "DeerFlow on GitHub",
+    githubTooltip: "SinopharmClaw on GitHub",
     logout: "Log out",
     gatewayUnavailable: "Gateway is temporarily unavailable.",
     gatewayUnavailableRetrying: "Retrying in the background…",
@@ -1668,10 +1757,10 @@ export const enUS: Translations = {
         "WeChat says this bot is already linked. Close this dialog and check its connection, or choose a different bot on your phone.",
       saved: "Token saved securely",
       savedDescription:
-        "DeerFlow has saved your token on the server and started the WeChat channel.",
+        "SinopharmClaw has saved your token on the server and started the WeChat channel.",
       bindTitle: "One more step: link your account",
       bindDescription:
-        "Send this command to the bot in WeChat to link it to your DeerFlow account.",
+        "Send this command to the bot in WeChat to link it to your SinopharmClaw account.",
       bindWaiting: "Waiting for your message in WeChat…",
       bindLoading: "Preparing your account connection…",
       bindFailed:
@@ -1688,7 +1777,7 @@ export const enUS: Translations = {
 
       login: "Scan QR code",
       manual: "Use token",
-      description: "Connect WeChat to your DeerFlow workspace.",
+      description: "Connect WeChat to your SinopharmClaw workspace.",
       loading: "Generating QR code…",
       imageTitle: "WeChat login QR code",
       scan: "Scan this code with WeChat, then confirm on your phone.",
@@ -1712,7 +1801,7 @@ export const enUS: Translations = {
     },
     bindingCode: {
       description: (provider: string) =>
-        `Send this command to the ${provider} bot to link it to your DeerFlow account.`,
+        `Send this command to the ${provider} bot to link it to your SinopharmClaw account.`,
       loading: "Generating a binding code…",
       copy: "Copy command",
       copied: "Copied",
@@ -1733,15 +1822,15 @@ export const enUS: Translations = {
     saveAndConnect: "Save and connect",
     saveChanges: "Save changes",
     descriptions: {
-      buzz: "Buzz channels and direct messages through your DeerFlow agent.",
+      buzz: "Buzz channels and direct messages through your SinopharmClaw agent.",
       qq: "QQ direct messages and group @mentions over WebSocket.",
-      telegram: "Telegram direct messages through your DeerFlow bot.",
+      telegram: "Telegram direct messages through your SinopharmClaw bot.",
       slack: "Slack workspace messages and mentions.",
-      discord: "Discord server messages through your DeerFlow bot.",
-      feishu: "Feishu and Lark messages through your DeerFlow app.",
-      dingtalk: "DingTalk Stream Push messages through your DeerFlow bot.",
-      wechat: "WeChat iLink messages through your DeerFlow bot.",
-      wecom: "WeCom messages through your DeerFlow AI bot.",
+      discord: "Discord server messages through your SinopharmClaw bot.",
+      feishu: "Feishu and Lark messages through your SinopharmClaw app.",
+      dingtalk: "DingTalk Stream Push messages through your SinopharmClaw bot.",
+      wechat: "WeChat iLink messages through your SinopharmClaw bot.",
+      wecom: "WeCom messages through your SinopharmClaw AI bot.",
     },
     connectedAs: (name: string) => `Connected as ${name}.`,
     scheduledUpdates: {
@@ -1755,7 +1844,7 @@ export const enUS: Translations = {
 
   // 页面标题(文件标题)
   pages: {
-    appName: "DeerFlow",
+    appName: "SinopharmClaw",
     chats: "Chats",
     newChat: "New chat",
     untitled: "Untitled",
@@ -1794,7 +1883,7 @@ export const enUS: Translations = {
     writeFile: "Write file",
     clickToViewContent: "Click to view file content",
     writeTodos: "Update to-do list",
-    skillInstallTooltip: "Install skill and make it available to DeerFlow",
+    skillInstallTooltip: "Install skill and make it available to SinopharmClaw",
     browserNavigate: (url: string) => `Open ${url} in browser`,
     browserNavigateGeneric: "Open page in browser",
     browserClick: "Click element in browser",
@@ -1905,15 +1994,178 @@ export const enUS: Translations = {
     actions: "Actions",
     keyboardShortcuts: "Keyboard Shortcuts",
     keyboardShortcutsDescription:
-      "Navigate DeerFlow faster with keyboard shortcuts.",
+      "Navigate SinopharmClaw faster with keyboard shortcuts.",
     openCommandPalette: "Open Command Palette",
     toggleSidebar: "Toggle Sidebar",
   },
 
   // Settings
+  administration: {
+    title: "Administration",
+    denied: "This page requires system administrator access.",
+    reload: "Reload",
+    records: {
+      add: "Add",
+      view: "View",
+      edit: "Edit",
+      delete: "Delete",
+      search: "Search",
+      actions: "Actions",
+      company: "company",
+      department: "department",
+      title: "{action} {kind}",
+      sourceFields:
+        "Fields follow the source schema. An asterisk marks required fields.",
+      basic: "Basic information",
+      detail: "Management information",
+      source: "Source information",
+      extension: "Reserved fields",
+      identity: "Source identifiers are fixed for existing records.",
+      timestamp: "Use ISO 8601, for example 2026-12-11T09:00:00+08:00.",
+      deleteDescription:
+        "Delete {name}? Resolve any subordinate units or references first.",
+      saved: "Organization saved.",
+      deleted: "Organization deleted.",
+      failed: "Organization operation failed.",
+    },
+    directory: {
+      companies: "Company management",
+      departments: "Department management",
+      search: "Search by name or code",
+      name: "Name",
+      code: "Code",
+      parentCompany: "Parent company",
+      parentDepartment: "Parent unit",
+      company: "Company",
+      status: "Status",
+      active: "Active",
+      empty: "No matching organization units.",
+      previous: "Previous page",
+      next: "Next page",
+      page: "Page {page}",
+    },
+    importOrganization: {
+      title: "Import organization",
+      description:
+        "Select a JSON file with companies and departments. Include referenced companies and parent units in the batch.",
+      file: "Organization JSON file",
+      submit: "Validate and import",
+      submitting: "Importing…",
+      invalidFile: "Select a JSON file with valid organization data.",
+      failed: "Organization import failed. Check the fields and hierarchy.",
+      completed:
+        "Processed {companies} companies and {departments} departments.",
+    },
+    users: {
+      title: "User management",
+      description:
+        "Create, enable, or disable accounts. Disabling an account ends its active sessions immediately.",
+      add: "Add user",
+      createDescription:
+        "Create a regular account. The user can sign in with the email and initial password entered below.",
+      initialPassword: "Initial password",
+      passwordHint: "Use at least 8 characters and avoid common passwords.",
+      created: "User created.",
+      createFailed: "Could not create the user. Try again.",
+      invalidAccount: "Check the email address and password requirements.",
+      emailExists: "This email is already in use.",
+      loading: "Loading users…",
+      failed: "Failed to load users.",
+      empty: "No users yet.",
+      role: "Role",
+      active: "Active",
+      disabled: "Disabled",
+      disable: "Disable",
+      enable: "Enable",
+      updateFailed: "Failed to update the account.",
+    },
+    organization: {
+      title: "Organization",
+      loading: "Loading organizations…",
+      failed: "Failed to load organizations.",
+      empty:
+        "The organization tree appears after company and department data is imported.",
+      emptyBranch: "No subordinate units.",
+      loadMore: "Load more",
+      company: "Company",
+      department: "Department",
+      inactive: "Inactive",
+    },
+  },
+
+  account: {
+    title: "Account",
+    profileTitle: "Profile",
+    email: "Email",
+    role: "Role",
+    ssoProvider: "SSO",
+    changePasswordTitle: "Change Password",
+    changePasswordDescription: "Update your account password.",
+    ssoPasswordDescription: "Password is managed by your SSO provider.",
+    ssoPasswordMessage:
+      "This account signs in with {provider}, so SinopharmClaw cannot manage or change its password here. Use your SSO provider's account settings instead.",
+    currentPassword: "Current password",
+    newPassword: "New password",
+    confirmNewPassword: "Confirm new password",
+    passwordMismatch: "New passwords do not match",
+    passwordTooShort: "Password must be at least 8 characters",
+    passwordChangedSuccess: "Password changed successfully",
+    networkError: "Network error. Please try again.",
+    updating: "Updating...",
+    updatePassword: "Update Password",
+    signOut: "Sign Out",
+  },
+
+  runtimePreferences: {
+    run: {
+      title: "Run limits",
+      description:
+        "Set limits for each turn in chats and agents. Saved changes apply to the next turn.",
+    },
+    skills: {
+      title: "Skill context",
+      description:
+        "Limit the total Skill content loaded for a turn, including selected Skills and Skills attached to HR agents.",
+    },
+    chat: {
+      title: "Chat context",
+      description:
+        "Choose the history your chats include. HR agents can refer to earlier questions and query fresh data under your current permissions.",
+    },
+    defaultValue: "Default",
+    resetHint:
+      "Clear a value and save to restore the default. Settings are saved to your account.",
+    signIn: "Sign in to save run and context settings.",
+    loading: "Loading settings…",
+    loadFailed: "Could not load settings.",
+    retry: "Retry",
+    save: "Save settings",
+    saving: "Saving…",
+    saved: "Settings saved for the next turn.",
+    saveFailed: "Could not save settings. Refresh and try again.",
+    range: (min, max) => `Enter a whole number from ${min} to ${max}.`,
+    fields: {
+      run_max_steps: {
+        label: "Maximum execution steps",
+        hint: "Execution stops when the model and tools reach this step limit.",
+      },
+      run_timeout_seconds: {
+        label: "Maximum run time per turn (seconds)",
+        hint: "Time available for model and tool execution after the run starts.",
+      },
+      skill_context_kib: {
+        label: "Maximum Skill content (KiB)",
+        hint: "Skill content beyond this limit is skipped for the turn.",
+      },
+      chat_history_turns: {
+        label: "Previous turns to include",
+        hint: "Use 0 for the current turn. Explicit references are included with the current message.",
+      },
+    },
+  },
   settings: {
     title: "Settings",
-    description: "Adjust how DeerFlow looks and behaves for you.",
+    description: "Adjust how SinopharmClaw looks and behaves for you.",
     models: {
       title: "Models",
       description:
@@ -1974,29 +2226,8 @@ export const enUS: Translations = {
       invalidModel:
         "Invalid model configuration. Check the provider, model ID and advanced settings.",
     },
-    users: {
-      title: "User management",
-      description:
-        "Suspend or restore sign-in for accounts on this deployment. A disabled account is rejected by every authentication surface; its active sessions end immediately.",
-      adminOnly:
-        "Only administrators can manage users. This feature is unavailable in demos.",
-      loading: "Loading users…",
-      failed: "Failed to load users.",
-      reload: "Reload",
-      empty: "No users yet.",
-      email: "Email",
-      role: "Role",
-      status: "Status",
-      active: "Active",
-      disabled: "Disabled",
-      disable: "Disable",
-      enable: "Enable",
-      updateFailed: "Failed to update the account.",
-    },
     sections: {
       models: "Models",
-      users: "Users",
-      account: "Account",
       appearance: "Appearance",
       channels: "Channels",
       memory: "Memory",
@@ -2007,7 +2238,7 @@ export const enUS: Translations = {
     memory: {
       title: "Memory",
       description:
-        "DeerFlow automatically learns from your conversations in the background. These memories help DeerFlow understand you better and deliver a more personalized experience.",
+        "SinopharmClaw automatically learns from your conversations in the background. These memories help SinopharmClaw understand you better and deliver a more personalized experience.",
       empty: "No memory data to display.",
       rawJson: "Raw JSON",
       exportButton: "Export memory",
@@ -2182,7 +2413,7 @@ export const enUS: Translations = {
     channels: {
       title: "Channels",
       description:
-        "Connect IM accounts that can send messages to DeerFlow from outside the browser.",
+        "Connect IM accounts that can send messages to SinopharmClaw from outside the browser.",
       disabled:
         "Channel connections are not enabled on this server. Ask an administrator to enable channel_connections.",
     },
@@ -2236,7 +2467,7 @@ export const enUS: Translations = {
         changeAppButton: "Change Lark app",
         changeAppTitle: "Switch to a different Lark app",
         changeAppDescription:
-          "Point your DeerFlow account at a different Lark/Feishu app. This only affects your account; other users are not changed.",
+          "Point your SinopharmClaw account at a different Lark/Feishu app. This only affects your account; other users are not changed.",
         changeAppIdLabel: "App ID",
         changeAppSecretLabel: "App Secret",
         changeAppAuthResetNote:
@@ -2250,12 +2481,12 @@ export const enUS: Translations = {
         connectionStarted: "Connection link opened",
         connectionReady: "Connection is ready. Opening authorization...",
         authStarted:
-          "Authorization page opened. DeerFlow will detect completion automatically.",
+          "Authorization page opened. SinopharmClaw will detect completion automatically.",
         authorizationStillPending:
-          'Authorization is not complete yet. Finish it in the browser; DeerFlow keeps checking automatically. You can click "I completed authorization" if the page does not update.',
+          'Authorization is not complete yet. Finish it in the browser; SinopharmClaw keeps checking automatically. You can click "I completed authorization" if the page does not update.',
         permissionTitle: "Authorization scope",
         permissionDescription:
-          "By default, DeerFlow only completes the base sign-in and does not request any business permissions. Select the domains you need here; connected users can re-authorize to add more (scopes accumulate).",
+          "By default, SinopharmClaw only completes the base sign-in and does not request any business permissions. Select the domains you need here; connected users can re-authorize to add more (scopes accumulate).",
         authDomains: {
           calendar: {
             label: "Calendar",
@@ -2366,10 +2597,10 @@ export const enUS: Translations = {
           "The first connection needs one browser confirmation from Lark. Open the link below and finish the prompt, then return here to continue authorization.",
         openAuthLinkTitle: "Authorize Lark in your browser",
         openAuthLinkDescription:
-          "Open the link below to authorize. DeerFlow keeps checking automatically and will save the connection after approval.",
+          "Open the link below to authorize. SinopharmClaw keeps checking automatically and will save the connection after approval.",
         waitingAuthTitle: "Waiting for Lark authorization",
         waitingAuthDescription:
-          "Finish authorization in the browser page that just opened. DeerFlow will update this panel automatically; the button below is only a fallback.",
+          "Finish authorization in the browser page that just opened. SinopharmClaw will update this panel automatically; the button below is only a fallback.",
         openAuthLink: "Open link",
         copyAuthLink: "Copy link",
         completeAuth: "I completed authorization",
@@ -2395,7 +2626,7 @@ export const enUS: Translations = {
           "The current user's authorization was verified with Lark during this connection flow. Reconnect whenever you need to refresh it or add permissions.",
         authNextTitle: "Complete browser authorization next",
         authNextDescription:
-          "Click “Connect Lark”; DeerFlow checks the current status first and opens browser authorization only when disconnected or expired.",
+          "Click “Connect Lark”; SinopharmClaw checks the current status first and opens browser authorization only when disconnected or expired.",
       },
     },
     skills: {
@@ -2433,6 +2664,16 @@ export const enUS: Translations = {
         skill_export_platform_declarations:
           "Configure the declared tools and credentials in the destination environment.",
       },
+      deleteSkill: "Delete",
+      deleteTitle: "Delete custom skill",
+      deleteHint:
+        "Agents using this skill will no longer be able to load it. You can export a backup from its details first.",
+      deleteConfirm: "Confirm deletion",
+      deleteSuccess: "Skill deleted",
+      deleteFailed:
+        "Unable to delete the skill. Check your permissions or try again later.",
+      deleteMissing:
+        "This skill no longer exists. The list has been refreshed.",
       exportSkill: "Export",
       exportTitle: "Export skill",
       exportDescription: "Download the currently saved skill as a .skill file.",
@@ -2471,7 +2712,7 @@ export const enUS: Translations = {
       createSkill: "Create skill",
       emptyTitle: "No agent skill yet",
       emptyDescription:
-        "Put your agent skill folders under the `/skills/custom` folder under the root folder of DeerFlow.",
+        "Put your agent skill folders under the `/skills/custom` folder under the root folder of SinopharmClaw.",
       emptyButton: "Create Your First Skill",
       adminRequired: "Admin privileges are required to manage agent skills.",
       installAdminRequired:
@@ -2485,12 +2726,12 @@ export const enUS: Translations = {
     notification: {
       title: "Notification",
       description:
-        "DeerFlow only sends a completion notification when the window is not active. This is especially useful for long-running tasks so you can switch to other work and get notified when done.",
+        "SinopharmClaw only sends a completion notification when the window is not active. This is especially useful for long-running tasks so you can switch to other work and get notified when done.",
       requestPermission: "Request notification permission",
       deniedHint:
         "Notification permission was denied. You can enable it in your browser's site settings to receive completion alerts.",
       testButton: "Send test notification",
-      testTitle: "DeerFlow",
+      testTitle: "SinopharmClaw",
       testBody: "This is a test notification.",
       notSupported: "Your browser does not support notifications.",
       disableNotification: "Disable notification",
@@ -2528,27 +2769,6 @@ export const enUS: Translations = {
         retry: "Retry",
       },
     },
-    account: {
-      profileTitle: "Profile",
-      email: "Email",
-      role: "Role",
-      ssoProvider: "SSO",
-      changePasswordTitle: "Change Password",
-      changePasswordDescription: "Update your account password.",
-      ssoPasswordDescription: "Password is managed by your SSO provider.",
-      ssoPasswordMessage:
-        "This account signs in with {provider}, so DeerFlow cannot manage or change its password here. Use your SSO provider's account settings instead.",
-      currentPassword: "Current password",
-      newPassword: "New password",
-      confirmNewPassword: "Confirm new password",
-      passwordMismatch: "New passwords do not match",
-      passwordTooShort: "Password must be at least 8 characters",
-      passwordChangedSuccess: "Password changed successfully",
-      networkError: "Network error. Please try again.",
-      updating: "Updating...",
-      updatePassword: "Update Password",
-      signOut: "Sign Out",
-    },
     acknowledge: {
       emptyTitle: "Acknowledgements",
       emptyDescription: "Credits and acknowledgements will show here.",
@@ -2563,14 +2783,14 @@ export const enUS: Translations = {
     passwordPlaceholder: "•••••••",
     rememberMe: "Keep me signed in",
     rememberMeDescription:
-      "Keep this browser session when possible. DeerFlow stores only your email, never your password.",
+      "Keep this browser session when possible. SinopharmClaw stores only your email, never your password.",
     pleaseWait: "Please wait...",
     signIn: "Sign In",
     createAccount: "Create Account",
     createAdminAccount: "Create admin account",
     adminSetupRequiredTitle: "Administrator setup is required",
     adminSetupRequiredDescription:
-      "DeerFlow needs an administrator account before new regular accounts can be created.",
+      "SinopharmClaw needs an administrator account before new regular accounts can be created.",
     orContinueWith: "Or continue with",
     ssoHint:
       "If your account uses single sign-on, sign in with the option below instead.",

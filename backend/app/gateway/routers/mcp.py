@@ -369,7 +369,7 @@ class McpUserScopedAuthConfigResponse(BaseModel):
 
     enabled: bool = Field(default=True, description="Whether user-scoped credential injection is enabled")
     header: str = Field(default="Authorization", description="HTTP header to set with the resolved user credential")
-    users: dict[str, str] = Field(default_factory=dict, description="Map of DeerFlow user id to credential header value")
+    users: dict[str, str] = Field(default_factory=dict, description="Map of SinopharmClaw user id to credential header value")
     on_missing: Literal["deny", "passthrough"] = Field(default="deny", description="Behavior when the calling user has no mapped credential")
     # 镜像被套侧 McpUserScopedAuthConfig (外接"
     # ALL"):没有这个，一个操作员在 user_auth 内部未知的
@@ -1283,7 +1283,7 @@ async def _run_drained_mcp_apply[**P, T](action: str, apply: Callable[P, T], /, 
             await asyncio.to_thread(finish_mcp_reconciliation, exc.pending)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=("MCP configuration was saved, but local cache reconciliation failed; retry or restart DeerFlow before relying on the changed server."),
+                detail=("MCP configuration was saved, but local cache reconciliation failed; retry or restart SinopharmClaw before relying on the changed server."),
             ) from exc
 
     return await await_drained(_apply_and_finish())

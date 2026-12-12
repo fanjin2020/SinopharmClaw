@@ -178,32 +178,13 @@ class OAuthTokenManager:
             return self._authorization_value(token, server_name)
 
         lock = state.lock
-        # 获取 OS - 关上锁， 所以屏蔽等待不会阻断此事件
-        # 循环， 然后同步释放( 释放( ) )。 这样会保持旧
-        # 的 `async with lock:` 的去重复行
-        # 为( 每个服务器只有一位同时呼叫者实际获取一个令牌),
-        # 而当呼叫者在不同的事件循环/ 线程上时则保持安全。
-        #
-        # 收购本身是一个明确的任务，不受这道克罗提纳自己取消的阻碍。
-        # 裸 `await asyncio.to_thread(lock.acquire)`
-        # 无法安全取消:一旦执行者会话
-        # 开始运行 lock.acquire (), Python
-        # 无法阻止它，那么在等待时交付的取消仍然让会话继续获得锁。
-        # (当当前持有者释放它时),只要这个管管管已经
-        # 消失，没有人可以呼叫解锁()——锁将永远被锁
-        # 住，而以后每一次为这个服务器发出的呼叫都会永久
-        # 地阻断在同一行。屏蔽收购任务意味着一个被取消
-        # 的呼叫者可以等待(不可阻止)获取到实际着陆,
-        # 立即释放锁，而不是泄露其所有权。
+        # 同一服务器的多个线程共用一把锁。在线程池等待，避免阻塞事件循环。
+        # 取消协程无法停止正在等待的工作线程。单独保存加锁任务，确保取消时也能收回锁。
         acquire_task = asyncio.create_task(asyncio.to_thread(lock.acquire), name=f"oauth-lock-acquire:{server_name}")
         try:
             await asyncio.shield(acquire_task)
         except asyncio.CancelledError:
-            # 继续等待-- 屏蔽在每次重试上-- 直
-            # 到收购实际上完成， 即使这道接合曲在清
-            # 理时再次被取消: 基础会话不能被打断，
-            # 所以这是唯一可以学习的方法当锁变成我
-            # 们的，并立即释放它而不是永远将其锁住。
+            # 重复取消时仍要等到工作线程获得锁，随后立即释放。
             while not acquire_task.done():
                 try:
                     await asyncio.shield(acquire_task)
@@ -253,23 +234,20 @@ class OAuthTokenManager:
         """
         key, fingerprint, request_fingerprint, oauth = state.store_key, state.fingerprint, state.request_fingerprint, state.config
         assert key is not None and fingerprint is not None and request_fingerprint is not None
-        # 服务员必须超过现场服务员，现场服务员可以延长其租约，最多可达
-        # REFRESH_MAX_SECONDS;死亡服务员的租约提前到期。
+        # 等待时间覆盖一次完整请求和最后一个租期。实例失联后，其他实例可在租约到期时接管。
         deadline = time.monotonic() + oauth_store.REFRESH_MAX_SECONDS + oauth_store.REFRESH_LEASE_SECONDS
         while True:
             version, stored, unreadable = await asyncio.to_thread(store.load, key, fingerprint=fingerprint, request_fingerprint=request_fingerprint)
             if state.unsaved_base_version is not None and version != state.unsaved_base_version:
-                # 同行在此进程旋转后存储了更新的链条。
+                # 其他实例已经写入更新的令牌。
                 state.unsaved_base_version = None
             if state.unsaved_base_version is not None:
-                # 排行仍然持有这个过程所消耗的新鲜的代号;
-                # 存储活的先，然后从行中继续。
+                # 必须先补写本进程已轮换的令牌，防止再次提交旧令牌。
                 if await self._store_unsaved_rotation(state, store, version):
                     continue
             else:
                 if stored is not None:
-                    # 行延续了这个链条。没有一条(或另一条
-                    # 指印下)所配置的种子就是刷新的符号。
+                    # 沿用共享记录中轮换后的令牌。
                     oauth.refresh_token = stored.refresh_token
                     if stored.access_token and stored.expires_at is not None:
                         token = _OAuthToken(access_token=stored.access_token, token_type=stored.token_type or oauth.default_token_type, expires_at=stored.expires_at)
@@ -279,10 +257,10 @@ class OAuthTokenManager:
                 if lease_owner is not None:
                     break
             if time.monotonic() >= deadline:
-                raise McpOAuthTokenStoreUnavailable(f"Timed out waiting for another DeerFlow process to refresh the OAuth token for MCP server '{server_name}'")
+                raise McpOAuthTokenStoreUnavailable(f"Timed out waiting for another SinopharmClaw process to refresh the OAuth token for MCP server '{server_name}'")
             await asyncio.sleep(oauth_store.REFRESH_POLL_SECONDS)
 
-        # 缺行的索赔在0版被插入。
+        # 首次取得租约时，新记录版本从 0 开始。
         base_version = 0 if version is None else version
         used_refresh_token = oauth.refresh_token
         renewal = asyncio.create_task(self._renew_lease(store, key, lease_owner, server_name), name=f"oauth-lease-renewal:{server_name}")
@@ -290,8 +268,7 @@ class OAuthTokenManager:
             async with asyncio.timeout(oauth_store.REFRESH_MAX_SECONDS):
                 fresh = await self._fetch_token(oauth)
         except asyncio.CancelledError:
-            # 被取消的电话商不能等待释放。把它交给工
-            # 人，而不是让每个同伴都等待租约的签发。
+            # 调用已取消，交给工作线程释放租约，减少其他实例的等待。
             asyncio.get_running_loop().run_in_executor(None, self._release_quietly, store, key, lease_owner)
             raise
         except Exception as exc:
@@ -318,8 +295,7 @@ class OAuthTokenManager:
                 rotated=oauth.refresh_token != used_refresh_token,
             )
         except McpOAuthTokenStoreUnavailable:
-            # 由商店登录。 解禁此请求， 以便待决的旋转(
-            # 或对等) 不需要等待租借， 一旦数据库再次回复。
+            # 主动释放租约，方便数据库恢复后补写轮换结果。
             saved = False
             await asyncio.to_thread(self._release_quietly, store, key, lease_owner)
         if saved:
@@ -380,7 +356,7 @@ class OAuthTokenManager:
                 return
             await self._store_unsaved_rotation(state, store, version)
         except McpOAuthTokenStoreUnavailable:
-            pass  # 记录在商店。
+            pass  # 存储层已记录异常。
 
     async def _renew_lease(self, store: McpOAuthTokenStore, key: McpOAuthTokenKey, lease_owner: str, server_name: str) -> None:
         """Keep the claim's lease alive while its token request runs (cancelled when it ends)."""
@@ -389,7 +365,7 @@ class OAuthTokenManager:
             try:
                 renewed = await asyncio.to_thread(store.renew, key, lease_owner)
             except McpOAuthTokenStoreUnavailable:
-                continue  # 登录在商店。 下一次勾选重试。
+                continue  # 存储层已记录异常，下一次续租时重试。
             if not renewed:
                 logger.warning("The refresh lease for MCP server '%s' expired while its token request was running; another process may refresh too", server_name)
                 return
@@ -399,7 +375,7 @@ class OAuthTokenManager:
         try:
             store.release(key, lease_owner)
         except McpOAuthTokenStoreUnavailable:
-            pass  # 由商店登录。租赁期自行到期。
+            pass  # 存储层已记录异常，等待租约自然到期。
 
     @staticmethod
     def _authorization_value(token: _OAuthToken, server_name: str) -> str:
@@ -426,8 +402,7 @@ class OAuthTokenManager:
         value = f"{token.token_type} {token.access_token}"
         reason = illegal_header_value_reason(value)
         if reason is not None:
-            # 命名服务器和原因，从不表示:此
-            # 消息会前往截取器路径上的模型。
+            # 错误会传给模型，只说明服务器和原因，不能回显令牌。
             raise ValueError(f"OAuth token for MCP server '{server_name}' cannot be sent as an HTTP header value: the Authorization value {reason}. Check what the token endpoint returned for this server.")
         return value
 
@@ -439,11 +414,7 @@ class OAuthTokenManager:
     async def _fetch_token(self, oauth: McpOAuthConfig) -> _OAuthToken:
         import httpx  # pyright: ignore[reportMissingImports]
 
-        # extra_token_params 先被分散，所以下
-        # 面的预留字段 grant_type,范围，受众，
-        # client_id,.)不能被一个操作员提供的密钥默默地所压
-        # 倒——否则下面的分支逻辑(它关闭了 oauth.grant_type
-        # ),以及实际发送到符号端点的值会有分歧。
+        # 先复制附加参数，再写入授权类型和凭据，保证提交的保留字段与当前授权流程一致。
         data: dict[str, str] = dict(oauth.extra_token_params)
         data["grant_type"] = oauth.grant_type
 
@@ -468,7 +439,9 @@ class OAuthTokenManager:
         else:
             raise ValueError(f"Unsupported OAuth grant type: {oauth.grant_type}")
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        # 初始化客户端会同步读取证书。此时刷新租约已经生效，必须让事件循环继续按时续租。
+        http = await asyncio.to_thread(httpx.AsyncClient, timeout=15.0)
+        async with http as client:
             response = await client.post(oauth.token_url, data=data)
             if oauth.grant_type == "refresh_token" and _is_invalid_grant(response):
                 try:
@@ -482,12 +455,7 @@ class OAuthTokenManager:
         if not access_token:
             raise ValueError(f"OAuth token response missing '{oauth.token_field}'")
 
-        # 坚持旋转 refresh_token, 因此后续刷新使用最新的值。 这只更
-        # 新了我们的私人运行时复制件 — 既不是解析的扩展配置， 也不是
-        # extensions_config.json; 共享的代币店安装后， 接收自
-        # ``_refresh_shared``。 提供方， 即旋转刷新代币( Auth0,
-        # Okta, Google等) 返回一个新的 refresh_token。
-        # 每一次刷新。 丢弃它， 下一次刷新会以 invalid_grant 失败。
+        # 保留服务端轮换后的刷新令牌，仅更新运行时副本。共享存储由 _refresh_shared 负责写入。
         if oauth.grant_type == "refresh_token":
             rotated = payload.get("refresh_token")
             if isinstance(rotated, str) and rotated:

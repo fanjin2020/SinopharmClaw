@@ -26,6 +26,7 @@ import {
 } from "@/components/ai-elements/conversation";
 import { Button } from "@/components/ui/button";
 import { KnowledgeSourcesProvider } from "@/components/workspace/citations/knowledge-source";
+import type { ReportFormat } from "@/core/agents/types";
 import {
   areStringArraysEqual,
   collectThreadArtifactPaths,
@@ -110,6 +111,7 @@ import { useMaybeSidecar } from "../sidecar/context";
 import { SkillUsageMenu } from "../skill-usage/skill-usage-menu";
 import { Tooltip } from "../tooltip";
 
+import { AnswerExportActions } from "./answer-export-actions";
 import { ConversationOutline } from "./conversation-outline";
 import {
   HumanInputCard,
@@ -322,10 +324,12 @@ function LoadMoreHistoryIndicator({
 
 export function MessageList({
   archiveDownloadsEnabled = true,
+  answerExportFormats,
   className,
   testId,
   threadId,
   thread,
+  messages = thread.messages,
   paddingBottom = MESSAGE_LIST_DEFAULT_PADDING_BOTTOM,
   tokenUsageInlineMode = "off",
   hasMoreHistory,
@@ -347,10 +351,12 @@ export function MessageList({
   scheduledTaskEvents,
 }: {
   archiveDownloadsEnabled?: boolean;
+  answerExportFormats?: readonly ReportFormat[];
   className?: string;
   testId?: string;
   threadId: string;
   thread: BaseStream<AgentThreadState>;
+  messages?: Message[];
   paddingBottom?: number;
   tokenUsageInlineMode?: TokenUsageInlineMode;
   hasMoreHistory?: boolean;
@@ -389,7 +395,6 @@ export function MessageList({
   const sidecar = useMaybeSidecar();
   const [selectionToolbar, setSelectionToolbar] =
     useState<SelectionToolbarState | null>(null);
-  const messages = thread.messages;
   const previousKnowledgeSnapshotsRef = useRef(
     new Map<string | Message, RetrievalSource[]>(),
   );
@@ -1005,6 +1010,20 @@ export function MessageList({
       return (
         <div className="mt-2 flex justify-start gap-1 opacity-100 transition-opacity delay-200 duration-300 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 sm:opacity-0 sm:group-hover/assistant-turn:opacity-100">
           {clipboardData && <CopyButton clipboardData={clipboardData} />}
+          {!isStreaming &&
+          answerExportFormats?.length &&
+          actionTarget?.id &&
+          actionTarget.type === "ai" &&
+          !actionTarget.tool_calls?.length &&
+          !actionTarget.additional_kwargs?.report_download &&
+          !isHiddenFromUIMessage(actionTarget) &&
+          extractContentFromMessage(actionTarget).trim() ? (
+            <AnswerExportActions
+              threadId={threadId}
+              messageId={actionTarget.id}
+              formats={answerExportFormats}
+            />
+          ) : null}
           {!isStreaming && skills && <SkillUsageMenu skills={skills} />}
           {enableBranchForTurn &&
             !isStreaming &&
@@ -1084,6 +1103,8 @@ export function MessageList({
       );
     },
     [
+      answerExportFormats,
+      threadId,
       branchingMessageId,
       canBranch,
       canRegenerate,
@@ -1224,7 +1245,7 @@ export function MessageList({
       </div>
     ) : null;
   return (
-    <KnowledgeSourcesProvider messages={thread.messages}>
+    <KnowledgeSourcesProvider messages={messages}>
       <Conversation
         className={cn("flex size-full flex-col justify-center", className)}
         data-testid={testId}

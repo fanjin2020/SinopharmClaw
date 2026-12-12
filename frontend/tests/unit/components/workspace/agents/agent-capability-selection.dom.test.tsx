@@ -10,7 +10,9 @@ const { useAgentToolGroups } = rs.hoisted(() => ({
 rs.mock("@/core/agents", () => ({ useAgentToolGroups }));
 rs.mock("@/core/capabilities/hooks", () => ({
   useCapabilityInstallations: () => ({
-    data: { items: [] },
+    data: {
+      items: [{ id: "stats", name: "HR estimates", reference: "stats", installed: true }],
+    },
     isLoading: false,
     isError: false,
   }),
@@ -36,6 +38,25 @@ function selection(onToolGroupsChange = rs.fn()) {
     />
   );
 }
+
+it("requires an explicit skill selection for a database agent", () => {
+  const onSkillsChange = rs.fn();
+  render(
+    <AgentCapabilitySelection
+      databaseBound
+      plugins={null}
+      skills={null}
+      toolGroups={null}
+      onPluginsChange={rs.fn()}
+      onSkillsChange={onSkillsChange}
+      onToolGroupsChange={rs.fn()}
+    />,
+  );
+  expect(screen.queryByText("Use all enabled")).toBeNull();
+  expect(screen.queryByText("MCP plugins")).toBeNull();
+  fireEvent.click(screen.getByLabelText("HR estimates"));
+  expect(onSkillsChange).toHaveBeenCalledWith(["stats"]);
+});
 
 describe("tool-group catalog availability", () => {
   it.each([

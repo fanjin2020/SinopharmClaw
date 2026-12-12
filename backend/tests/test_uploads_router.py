@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from _host_path_helpers import long_test_path
 from _router_auth_helpers import call_unwrapped, make_authed_test_app
 from fastapi import HTTPException, UploadFile
 from fastapi.testclient import TestClient
@@ -183,12 +184,8 @@ def test_upload_files_deduplicates_case_variants_across_requests(tmp_path):
 
 
 def test_upload_files_deduplicates_max_length_filenames_without_failing_the_batch(tmp_path):
-    # 255字节文件名是接受时间最长的
-    # normalize_filename. 在 claim_unique_filename
-    # 字节预算截取之前，以该长度去除
-    # 一个重复生成了257字节的名称，而写道拒绝了这个名称，
-    # 用500个并滚动回已写出的文件来使整个请求失败。
-    thread_uploads_dir = tmp_path / "uploads"
+    # 同名去重需为后缀保留字节，确保最长 255 字节的文件也能一起上传。
+    thread_uploads_dir = long_test_path(tmp_path) / "uploads"
     thread_uploads_dir.mkdir(parents=True)
 
     provider = MagicMock()
@@ -1583,7 +1580,8 @@ def test_upload_files_keeps_os_error_text_out_of_500(tmp_path, caplog):
 
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == "Failed to upload report.txt."
-    assert str(staged_path) in caplog.text
+    # 操作系统异常会转义路径分隔符，按日志实际记录的完整错误验证。
+    assert str(disk_full) in caplog.text
 
 
 def test_upload_files_closes_conversion_descriptor_when_ingestion_is_cancelled(tmp_path):
@@ -1834,7 +1832,7 @@ def test_delete_uploaded_file_keeps_os_error_text_out_of_500(tmp_path, caplog):
 
     assert exc_info.value.status_code == 500
     assert exc_info.value.detail == "Failed to delete report.pdf."
-    assert str(file_path) in caplog.text
+    assert str(denied) in caplog.text
 
 
 def test_auto_convert_documents_enabled_defaults_to_false_on_config_errors():

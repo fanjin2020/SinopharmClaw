@@ -130,17 +130,15 @@ class FileAgentStore(AgentStore):
         paths = _ac.get_paths()
         effective_user = user_id or _ac.get_effective_user_id()
         agent_dir = paths.user_agent_dir(effective_user, name)
-        # 如果一个每个用户目录 OR 的遗留共享目录已经拥有了这个名
-        # 称——智能体路由器的409个语义(一个遗留智能体决不能被阴
-        # 影。一个每个用户目录可能是只包含内存但仍然是块),则拒绝。
+        # 用户目录和旧共享目录中的同名智能体均不可覆盖。
         if agent_dir.exists() or paths.agent_dir(name).exists():
             raise AgentExistsError(f"Agent '{name}' already exists for user '{effective_user}'")
+        # 父目录若被普通文件占用，属于存储故障。只把目标目录的创建冲突映射为重名。
+        agent_dir.parent.mkdir(parents=True, exist_ok=True)
         try:
-            agent_dir.mkdir(parents=True, exist_ok=False)
+            agent_dir.mkdir()
         except FileExistsError as e:
-            # 一个同时生成的通过上面的存在检查并先到达mkdir. Surface the 路
-            # 由器的409 (通过 AgentExistsError )而不是一个通用的500
-            # ——镜像 SqlAgentStore 's IntegrityError 路径。
+            # 另一个请求可能在检查与创建之间取得同名目录。
             raise AgentExistsError(f"Agent '{name}' already exists for user '{effective_user}'") from e
         try:
             self._write(agent_dir, config, soul)

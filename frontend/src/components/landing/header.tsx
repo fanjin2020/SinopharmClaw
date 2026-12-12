@@ -15,7 +15,7 @@ export type HeaderProps = {
   className?: string;
   homeURL?: string;
   locale?: Locale;
-  /** 选择搜索控制， e.g. Docs布局的Pagefind搜索。 */
+  /** 文档页传入当前语言的搜索框，首页和博客可省略。 */
   search?: ReactNode;
 };
 
@@ -37,12 +37,12 @@ export async function Header({
     >
       <div className="flex min-w-0 items-center gap-6">
         <a
-          href={homeURL ?? "https://github.com/bytedance/deer-flow"}
+          href={homeURL ?? "https://github.com/fanjin2020/SinopharmClaw"}
           target={isExternalHome ? "_blank" : "_self"}
           rel={isExternalHome ? "noopener noreferrer" : undefined}
           className="font-serif text-xl whitespace-nowrap"
         >
-          DeerFlow
+          SinopharmClaw
         </a>
       </div>
       <nav className="ml-auto hidden items-center gap-5 text-sm font-medium sm:flex md:mr-8 md:gap-8">
@@ -75,17 +75,18 @@ export async function Header({
           className="group relative z-10"
         >
           <a
-            href="https://github.com/bytedance/deer-flow"
+            href="https://github.com/fanjin2020/SinopharmClaw"
             target="_blank"
             rel="noopener noreferrer"
           >
             <GitHubLogoIcon className="size-4" />
-            <span className="hidden sm:inline">Star on GitHub</span>
+            <span className="hidden sm:inline">{t.home.starOnGitHub}</span>
             {env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" && <StarCounter />}
           </a>
         </Button>
       </div>
       <MobileNav
+        menuLabel={t.home.openMenu}
         links={[
           { href: `/${lang}/docs`, label: t.home.docs },
           { href: "/blog/posts", label: t.home.blog },

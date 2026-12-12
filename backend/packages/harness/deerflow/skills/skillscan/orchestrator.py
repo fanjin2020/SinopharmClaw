@@ -1446,9 +1446,12 @@ def _http_host(url: str) -> str | None:
     if not url[:8].lower().startswith(("http://", "https://")):
         return None
     try:
-        # 解析权限， 因此 IPv6 括号和 userinfo 无法误认为主机。
-        # 错误的 URL 仍然在 _is_outbound_url 中存在。
-        host = urlsplit(url).hostname
+        # 各版本 Python 对用户信息中的裸方括号处理不同。仅允许主机段使用 IPv6 方括号。
+        parsed = urlsplit(url)
+        userinfo = parsed.netloc.rpartition("@")[0]
+        if "[" in userinfo or "]" in userinfo:
+            return None
+        host = parsed.hostname
     except ValueError:
         return None
     return host.lower() if host else None

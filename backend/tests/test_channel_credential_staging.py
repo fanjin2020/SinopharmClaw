@@ -18,7 +18,11 @@ from app.channels.wechat import WechatChannel
 
 def _age(path: Path) -> None:
     old = time.time() - 2 * 24 * 60 * 60
-    os.utime(path, (old, old), follow_symlinks=False)
+    # Windows 的普通文件不支持 follow_symlinks=False。只有符号链接用例需要单独修改链接时间。
+    if path.is_symlink():
+        os.utime(path, (old, old), follow_symlinks=False)
+    else:
+        os.utime(path, (old, old))
 
 
 def _load(kind: str, target: Path):
@@ -59,7 +63,7 @@ def test_restart_sweeps_crash_orphans_without_touching_other_state(tmp_path, mon
             raise PermissionError("cleanup interrupted")
         return real_unlink(path, *args, **kwargs)
 
-    # 留下同样的文件硬坠将离开，使用实际的写作。
+    # 用真实写入流程模拟发布中断后残留的临时文件。
     with monkeypatch.context() as patch:
         patch.setattr(Path, "replace", fail_publish)
         patch.setattr(Path, "unlink", fail_cleanup)
@@ -79,7 +83,7 @@ def test_restart_sweeps_crash_orphans_without_touching_other_state(tmp_path, mon
     recent = time.time() - 23 * 60 * 60
     os.utime(fresh, (recent, recent))
 
-    # 甚至连旧的通俗的通俗名也不能归结于这个商店。
+    # 不符合本存储命名规则的文件，即便过期也必须保留。
     retained = [tmp_path / name for name in ("backup.tmp", "tmpabcdefgh.tmp", ".other.json.deerflow-old.tmp")]
     for path in retained:
         path.write_text("unrelated", encoding="utf-8")

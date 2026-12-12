@@ -28,10 +28,15 @@ export interface UserAccountUpdate {
   disabled?: boolean;
 }
 
+export interface NewUserAccount {
+  email: string;
+  password: string;
+}
+
 async function request(
   suffix: string,
-  method: "GET" | "PATCH",
-  body?: UserAccountUpdate,
+  method: "GET" | "POST" | "PATCH",
+  body?: NewUserAccount | UserAccountUpdate,
   signal?: AbortSignal,
 ): Promise<unknown> {
   const response = await fetch(
@@ -56,6 +61,11 @@ export const loadAdminUsers = (signal?: AbortSignal): Promise<AdminUser[]> =>
   request("", "GET", undefined, signal).then((data) =>
     adminUserArraySchema.parse(data),
   );
+
+export const createUserAccount = (
+  account: NewUserAccount,
+): Promise<AdminUser> =>
+  request("", "POST", account).then((data) => userSchema.parse(data));
 
 export const updateUserAccount = (
   userId: string,

@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import Response, StreamingResponse
 from starlette.testclient import TestClient
 
@@ -30,6 +30,26 @@ def _make_app() -> FastAPI:
         return Response("ok", headers={TRACE_ID_HEADER: "downstream"})
 
     return app
+
+
+def test_admin_audit_uses_route_template_and_never_copies_body_or_query(caplog):
+    import logging
+    from types import SimpleNamespace
+
+    app = FastAPI()
+    app.add_middleware(TraceMiddleware)
+
+    @app.put("/api/v1/admin/users/{user_id}")
+    async def change(request: Request, user_id: str):
+        request.state.user = SimpleNamespace(id="operator")
+        return Response(status_code=403)
+
+    with caplog.at_level(logging.INFO, logger="app.gateway.admin_audit"), TestClient(app) as client:
+        client.put("/api/v1/admin/users/recipient?token=hidden-query", json={"password": "hidden-body"})
+    messages = [entry.getMessage() for entry in caplog.records if entry.name == "app.gateway.admin_audit"]
+    assert len(messages) == 1
+    assert all(part in messages[0] for part in ("operator", "recipient", "403", "/api/v1/admin/users/{user_id}"))
+    assert "hidden" not in messages[0]
 
 
 def test_every_response_carries_a_trace_id() -> None:

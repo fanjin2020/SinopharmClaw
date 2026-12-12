@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from _host_path_helpers import long_test_path
 
 from deerflow.sandbox.local import local_sandbox as local
 from deerflow.utils import atomic_write, file_revision_metadata
@@ -287,7 +288,9 @@ def test_symlink_write_updates_target_not_link(tmp_path, sandbox, mapped):
     assert alias.read_bytes() == b"new\n"
 
 
-def test_max_length_filename_can_be_overwritten(tmp_path, sandbox):
+def test_max_length_filename_can_be_overwritten(tmp_path):
+    tmp_path = long_test_path(tmp_path)
+    sandbox = local.LocalSandbox("local:atomic-write", [local.PathMapping("/mnt/user-data/outputs", str(tmp_path))])
     name = "r" * 240 + ".md"
     target = tmp_path / name
     target.write_bytes(b"old\n")

@@ -1,239 +1,104 @@
 ---
-title: 部署指南
-description: 本指南涵盖 DeerFlow 应用所有支持的部署方式：本地开发、Docker Compose 以及使用 Kubernetes 管理沙箱的生产环境。
+title: 部署、配置与接口
+description: 按部署方式准备运行环境，配置数据存储、认证与模型，对照前端路由与网关接口完成联调。
 ---
 
-import { Callout, Steps, Tabs } from "nextra/components";
+# 部署、配置与接口
 
-# 部署指南
+## 从空环境启动服务
 
-本指南涵盖 DeerFlow 应用所有支持的部署方式：本地开发、Docker Compose 以及使用 Kubernetes 管理沙箱的生产环境。
+统一入口默认监听 2026 端口，实际端口按部署配置和启动日志确定。浏览器通常访问 `http://127.0.0.1:2026`。首页「文档」进入 `/zh/docs`，英文资料保留在 `/en/docs`。
 
-## 本地开发部署
+| 方式 | 准备 | 启动与停止 |
+| --- | --- | --- |
+| 容器部署 | Git、Docker Compose、Make。首次运行 `make setup`，按向导填写模型和运行选项。 | `make doctor` 检查环境，`make up` 启动，`make down` 停止。 |
+| 源码开发 | Python 3.12 及以上、uv、Node.js 22 及以上、pnpm 10.26.2。另需本地开发所用的代理和构建工具。 | 在仓库根目录依次执行 `make config`、`make install`，填写模型配置后运行 `make dev`。 |
 
-本地工作流是运行 DeerFlow 最快的方式，所有服务作为原生进程在你的机器上运行。
+### 配置从哪里读
 
-<Tabs items={["启动", "停止", "日志"]}>
-  <Tabs.Tab>
-```bash
-make dev
-```
+| 文件或配置段 | 重点核对 |
+| --- | --- |
+| `config.yaml` | 参考 `config.example.yaml` 配置 `models`、`tools`、`sandbox`、`skills`、`memory`，核验模型是否支持工具调用。 |
+| `auth`、`agents_api` | 分别控制认证来源、注册方式和自定义智能体管理。示例配置中 `agents_api.enabled` 默认关闭。 |
+| `database`、`agent_storage` | 应用库与智能体存储分开配置。示例使用 SQLite 和文件模式，需要账号分配时切换智能体为数据库存储。 |
+| `extensions_config.json` 与 `.env` | 核对扩展启用状态、运行环境和配置引用。实际凭据由部署环境提供，不应写入手册或提交仓库。 |
+| `docker/nginx` | 核对网页、网关、上传和流式响应的代理规则。统一入口与网关直连端口应分开确认。 |
 
-启动的服务：
+### 启动后的第一轮验证
 
-| 服务        | 端口 | 描述                    |
-| ----------- | ---- | ----------------------- |
-| Gateway API | 8001 | FastAPI 后端 + 嵌入式 Agent 运行时 |
-| 前端        | 3000 | Next.js 界面            |
-| nginx       | 2026 | 统一反向代理            |
+先检查 `GET /health` 和 `GET /health/ready`，再用普通账号登录并完成一次基础对话。最后用有明确授权的测试账号查一次公司目录和人员总数。健康接口通过只证明相应服务检查成功，模型和业务查询还要单独验证。
 
-访问地址：**http://localhost:2026**
+## 存储、扩展与版本升级
 
-  </Tabs.Tab>
-  <Tabs.Tab>
-```bash
-make stop
-```
+### 按数据类型规划持久化
 
-停止所有服务。即使某个服务没有运行也可以安全执行。
+| 资料 | 保存与恢复要点 |
+| --- | --- |
+| 应用数据库 | 示例 `sqlite_dir` 为 `.deer-flow/data`，相对网关工作目录解析，主库名为 `deerflow.db`。容器中应核对实际挂载。PostgreSQL 部署需确认数据库、模式和迁移版本。 |
+| 智能体与技能 | 查清使用文件存储还是数据库存储。备份时覆盖用户目录、工作指令和自定义技能，保留所有者与版本信息。 |
+| 会话、检查点和产物 | 会话元数据、执行状态与文件可能使用不同存储。恢复后既要能看历史，也要能打开关联文件。 |
+| 配置与凭据 | 记录配置版本和密钥引用，按部署规范单独保护密钥。只恢复已加密的外部库连接记录，仍可能无法解密。 |
+| 外部人力库 | 应用只读取发布视图。视图定义、源数据备份与同步质量由源系统维护。 |
 
-  </Tabs.Tab>
-  <Tabs.Tab>
-```
-logs/gateway.log     # API Gateway 和 Agent 运行时日志
-logs/frontend.log    # Next.js 开发服务器日志
-logs/nginx.log       # nginx 访问/错误日志
-```
+### 变更顺序
 
-实时追踪日志：
+1. 记录当前应用版本、迁移版本、连接绑定和账号授权。先在测试副本检查升级差异，保留可恢复的数据库和文件备份。
+2. 按部署方式升级网关和前端，确认 Alembic 迁移结果。涉及人员查询时检查组织、授权、人员和数据源表是否齐全。
+3. 更新前端时一并发布 `public/handbook`。生产构建通过 `scripts/build-search-index.mjs` 生成 Pagefind 索引，需同时发布搜索资源。
+4. 用非管理员账号回归。若需要回滚，先评估新旧数据库结构是否兼容，按同一时间点恢复版本、配置和数据，避免只替换前端文件。
 
-```bash
-tail -f logs/gateway.log
-```
+### 二次开发从哪里开始
 
-  </Tabs.Tab>
-</Tabs>
+页面放在 `frontend/src/app`，可复用界面放在 `components`，请求与类型集中于 `core`。后端沿用网关路由、业务服务和运行时持久化的分层。新增人力字段时，同步核对来源类型、视图声明、授权、查询输出与测试数据。
 
-## Docker Compose 部署
+## 页面路由与管理接口
 
-Docker Compose 在容器中运行所有服务。适用于更接近生产的本地设置或团队环境。
+工作区页面的前缀为 `/workspace`。管理接口由网关执行身份和角色检查，浏览器写请求沿用当前会话与防跨站请求校验。花括号中的参数应替换为实际资源标识。
 
-### 前置条件
+| 页面路径 | 功能 |
+| --- | --- |
+| `/workspace/account`、`/workspace/admin/users` | 个人账号、管理后台用户管理 |
+| `/workspace/admin/organization` | 组织树与批量导入 |
+| `/workspace/admin/companies`、`/workspace/admin/departments` | 公司名录、部门名录与来源字段维护 |
+| `/workspace/capabilities`、`/workspace/agents` | 能力中心、智能体列表与创建入口 |
+| `/workspace/chats`、`/workspace/projects/{id}` | 对话与项目资料 |
+| `/workspace/scheduled-tasks`、`/workspace/trash` | 定时任务与回收站 |
 
-- Docker（macOS 上的 Docker Desktop 或 OrbStack）
-- 在仓库根目录中已配置的 `config.yaml`
+### 身份、组织和数据源
 
-### 开发 Compose
+下表路径统一加上前缀 `/api/v1`。公司和部门的 `kind` 分别使用 `company`、`department`。
 
-```bash
-# 设置 deer-flow 仓库根目录的绝对路径
-export DEER_FLOW_ROOT=/path/to/deer-flow
+| 方法与相对路径 | 用途 |
+| --- | --- |
+| `GET /auth/me`、`GET /auth/providers` | 当前账号与可用登录方式 |
+| `GET /auth/preferences/runtime`、`PATCH /auth/preferences/runtime` | 读取限制与偏好、保存账号设置 |
+| `GET /admin/users`、`POST /admin/users`、`PATCH /admin/users/{user_id}` | 查账号、开户、调整角色或启停 |
+| `POST /admin/organization/import` | 提交公司和部门 JSON |
+| `GET /admin/organization/units`、`GET /admin/organization/directory` | 按 `parent_id` 展开组织，或按 `kind` 和 `q` 查名录。支持 `offset` 和 `limit`。 |
+| `GET /admin/organization/fields/{kind}` | 获取表单字段定义 |
+| `POST /admin/organization/records/{kind}` | 新增记录。路径后附 `/{unit_id}` 即可用 GET、PATCH、DELETE 查看、修改或删除。 |
+| `GET /admin/database-sources`、`POST /admin/database-sources` | 获取连接列表、登记外部库 |
 
-docker compose -f docker/docker-compose-dev.yaml up --build
-```
+## 连接授权与智能体运行接口
 
-访问地址：**http://localhost:2026**
+下表列出完整路径。系统库验证与保存为两个独立请求。授权接口提交的是目标账号的完整公司列表，调用方保存前应先读取并核对。
 
-### 环境变量
+| 请求方法与路径 | 功能 |
+| --- | --- |
+| `GET /api/v1/admin/database-sources/system-hr/verify` | 检查内置库表结构 |
+| `PUT /api/v1/admin/database-sources/system-hr` | 登记系统连接 |
+| `GET /api/v1/admin/database-sources/authorization/companies` | 查询可供授权的公司 |
+| `GET /api/v1/admin/database-sources/authorization/users/{user_id}` | 读取该账号的公司范围。用 PUT 提交 `grants` 列表，每项含公司标识和是否包含下级。 |
+| `GET /api/agents`、`POST /api/agents` | 查看可用智能体、创建智能体 |
+| `GET /api/agents/{name}`、`PUT /api/agents/{name}` | 读取或更新设置，含连接绑定 |
+| `GET /api/agents/{name}/assignments`、`PUT /api/agents/{name}/assignments` | 查看和保存账号分配名单 |
+| `GET /api/skills`、`POST /api/skills/install/upload` | 查看技能、提交安装包 |
+| `POST /api/threads`、`POST /api/threads/{thread_id}/runs/stream` | 创建会话，发起流式执行 |
+| `POST /api/threads/{thread_id}/runs/{run_id}/cancel` | 取消指定运行 |
+| `GET /api/projects`、`GET /api/scheduled-tasks` | 查询项目和定时任务列表 |
 
-在仓库根目录创建 `.env` 文件用于存放密钥和运行时配置：
+### 如何理解网关返回
 
-```bash
-# .env
-OPENAI_API_KEY=sk-...
-DEER_FLOW_ROOT=/absolute/path/to/deer-flow
-BETTER_AUTH_SECRET=your-secret-here-min-32-chars
-```
+会话标识对应一段持续对话，运行标识对应某一次执行。排查时同时保留两者。网页收到流式事件后更新消息和产物。工具 `query_hr_database` 在受控运行中调用，不能把工具名称直接拼接为公共 HTTP 路径。
 
-`docker-compose*.yaml` 文件包含 `env_file: ../.env` 指令，会自动加载该文件。
-
-<Callout type="warning">
-  在部署前始终将 <code>BETTER_AUTH_SECRET</code>{" "}
-  设置为强随机字符串。没有它，前端构建会使用一个公开已知的默认值。
-</Callout>
-
-### 数据持久化
-
-线程数据存储在 `backend/.deer-flow/threads/`。在 Docker 部署中，此目录会绑定挂载到 gateway 容器中。
-
-为避免容器重建时数据丢失：
-
-1. 将 `DEER_FLOW_ROOT` 设置为仓库根目录的绝对路径。
-2. 验证 `threads/` 和 `skills/` 目录挂载正确。
-
-对于生产环境，使用命名卷或持久化卷声明（PVC）代替主机绑定挂载。
-
-## 生产部署注意事项
-
-### 沙箱模式选择
-
-| 沙箱                                   | 使用场景                   |
-| -------------------------------------- | -------------------------- |
-| `LocalSandboxProvider`                 | 单用户、受信任的本地工作流 |
-| `AioSandboxProvider`（Docker）         | 多用户、中等隔离需求       |
-| `E2BSandboxProvider`（e2b 云）         | 托管/Serverless、无需运维 Docker/K8s、开箱即用 Jupyter |
-| `AioSandboxProvider` + K8s Provisioner | 生产环境、强隔离、多用户   |
-
-对于有多个并发用户的任何部署，使用基于容器的沙箱，防止用户之间的执行环境相互干扰。
-
-### 数据库后端
-
-SQLite 适合本地开发和单用户部署，但不适合作为多用户生产环境的数据库后端。
-
-在 SQLite 模式下，DeerFlow 会把 LangGraph 检查点数据和应用数据写入同一个 `deerflow.db` 文件。WAL 模式可以支持并发读取，但 SQLite 同一时间仍然只有一个写入者。多个用户同时运行 Agent 时，检查点写入和应用写入会竞争同一个文件锁，可能触发 `sqlite3.OperationalError: database is locked`。
-
-生产环境或任何多用户部署请使用 Postgres：
-
-```bash
-# .env
-DATABASE_URL=postgresql://user:password@postgres:5432/deerflow
-UV_EXTRAS=postgres
-```
-
-```yaml
-# config.yaml
-database:
-  backend: postgres
-  postgres_url: $DATABASE_URL
-
-run_events:
-  backend: db
-```
-
-SQLite 部署应限制在本地、单节点或短期评估场景。
-
-### 运行多个 Gateway 副本
-
-Helm chart 默认 `gateway.replicas: 1`。当所有副本共享同一个 Postgres 与 Redis 时，Web 与 API 路径支持调高副本数。chart 默认的 `config` 已经设置了 Gateway 启动检查所要求的项：
-
-- `database.backend: postgres`，且 `checkpointer` 段指向同一个数据库
-- `run_events.backend: db`，消息历史与投递回执跨 Pod 共享
-- `run_ownership.heartbeat_enabled: true`，新启动的 Pod 只回收属主确实已死的 run
-- `stream_bridge.type: redis`，SSE 流与断线重连在任意 Pod 上都可用（沙箱所有权租约由此推断）
-
-当 `gateway.replicas > 1` 时，chart 会导出 `DEER_FLOW_MULTI_INSTANCE=true`，缺少上述任一项时 Gateway 会拒绝启动。如果你通过 `kubectl scale` 或 HPA 而不是 `gateway.replicas` 扩容，请先设置 `gateway.multiInstance: true`：它们在不执行 Helm upgrade 的情况下改变副本数，否则该声明、PodDisruptionBudget 和必需的共享 `AUTH_JWT_SECRET` 都会停留在单副本的渲染结果上（在真正扩容之前，PodDisruptionBudget 会阻止驱逐唯一的 Pod 和排空节点；如有需要，可在此期间设置 `gateway.podDisruptionBudget.enabled: false`）。多节点集群还需要把 `persistence.home.accessMode` 设为 `ReadWriteMany`（上传、产物、记忆与 `extensions_config.json` 都在该卷上；在一个 Pod 上修改的 MCP 与技能配置会在其他 Pod 的下一次请求中生效），并设置 `agent_storage.backend: db` 让自定义 agent 在每个 Pod 上可见。
-
-IM 通道可以通过 `config` 中的 `channels.leader_lease`（默认 `auto`）在多副本下运行：每个平台的连接只由一个 Pod 持有，该 Pod 宕机后，另一个 Pod 会在 `lease_seconds + grace_seconds` 再加一个续约周期内接管（默认 50 秒）。启用通道时启动门禁会拒绝 `enabled: false`。在任一 Pod 的 Web UI 中保存的通道凭据会加密存入数据库，并在一个续约周期内传到持有该平台的 Pod；接管会丢失旧 Pod 上仍在投递的 IM 回复，但运行本身会继续完成，其对话线程仍可在 Web UI 中查看。仍然只能单实例运行的部分：WeChat 扫码登录、浏览器工具。启用这些功能时请保持 1 个副本。
-
-### K8s Provisioner 配置
-
-<Steps>
-
-#### 配置 Provisioner
-
-在你的 `.env` 或 compose 覆盖文件中设置必需的环境变量：
-
-```bash
-K8S_NAMESPACE=deer-flow
-SANDBOX_IMAGE=enterprise-public-cn-beijing.cr.volces.com/vefaas-public/all-in-one-sandbox:latest
-DEER_FLOW_ROOT=/absolute/path/to/deer-flow
-```
-
-#### 配置沙箱提供者
-
-```yaml
-# config.yaml
-sandbox:
-  use: deerflow.community.aio_sandbox:AioSandboxProvider
-  provisioner_url: http://provisioner:8002
-```
-
-#### 配置数据持久化
-
-对于生产环境，使用 PVC 代替 hostPath 卷：
-
-```bash
-# 在 .env 或 compose 环境中
-USERDATA_PVC_NAME=deer-flow-userdata-pvc
-SKILLS_PVC_NAME=deer-flow-skills-pvc
-```
-
-当设置 `USERDATA_PVC_NAME` 时，Provisioner 自动使用子路径（`deer-flow/users/{user_id}/threads/{thread_id}/user-data`），每个用户的每个线程在 PVC 中获得自己的目录。
-
-</Steps>
-
-### nginx 配置
-
-nginx 将流量路由到前端或 Gateway。`/api/langgraph/*` 会被重写到 Gateway 的 LangGraph-compatible `/api/*` 路由，因此不需要单独的 LangGraph upstream。
-
-### 认证配置
-
-DeerFlow 应用使用 [Better Auth](https://www.better-auth.com/) 进行会话管理。在生产环境中：
-
-1. 将 `BETTER_AUTH_SECRET` 设置为强随机字符串（最少 32 个字符）。
-2. 将 `BETTER_AUTH_URL` 设置为你的公开 URL（例如 `https://your-domain.com`）。
-
-```bash
-# 生成密钥
-openssl rand -base64 32
-```
-
-### 资源建议
-
-| 服务                      | 最低配置         | 推荐配置         |
-| ------------------------- | ---------------- | ---------------- |
-| Gateway + Agent 运行时    | 2 vCPU、4 GB RAM | 4 vCPU、8 GB RAM |
-| 前端                      | 0.5 vCPU、512 MB | 1 vCPU、1 GB     |
-| 沙箱容器（每会话）        | 1 vCPU、1 GB     | 2 vCPU、2 GB     |
-
-## 部署后验证
-
-启动后验证部署：
-
-```bash
-# 检查 Gateway 健康状态
-curl http://localhost:8001/health
-
-# 通过 nginx 列出配置的模型（验证完整代理链）
-curl http://localhost:2026/api/models
-```
-
-正常工作的部署会从每个端点返回 `200` 响应。`/api/models` 调用会返回你 `config.yaml` 中的模型列表。
-
-<Cards num={2}>
-  <Cards.Card title="配置" href="/docs/application/configuration" />
-  <Cards.Card
-    title="运维与排障"
-    href="/docs/application/operations-and-troubleshooting"
-  />
-</Cards>
+网关启用接口文档时可查看 `/docs` 与 `/openapi.json`。产品中文手册使用 `/zh/docs`，这两个入口用途不同。完整请求结构以当前网关接口定义为准。

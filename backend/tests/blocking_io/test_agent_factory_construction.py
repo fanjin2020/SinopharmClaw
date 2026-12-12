@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import threading
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -26,44 +27,45 @@ def _bridge() -> SimpleNamespace:
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _prepare_thread_inspection() -> None:
+    # BlockBuster 首次检查 Thread.start 的栈帧时，inspect 会解析所有已导入模块的真实路径。
+    # 在同步准备阶段建立这份索引，避免把测试探针自身的开销算入一秒的心跳窗口。
+    inspect.getmodule(threading.Thread.start.__code__)
+
+
 async def _assert_factory_runs_off_the_event_loop(invoke) -> None:
-    """The release waits for an event-loop heartbeat while assembly is blocked."""
+    """从工厂开始执行时计时，验证阻塞的这一秒内事件循环仍可调度。"""
     factory_started = threading.Event()
-    release_factory = threading.Event()
-    heartbeat_during_factory = threading.Event()
+    heartbeat = threading.Event()
     factory_thread_ids: list[int] = []
+    observed: list[bool] = []
     stop_heartbeat = asyncio.Event()
 
     def agent_factory(*, config):
         factory_thread_ids.append(threading.get_ident())
         factory_started.set()
-        release_factory.wait(timeout=1)
+        # 只接受工厂返回之前的心跳。预加载再久也不能提前释放这道检查。
+        observed.append(heartbeat.wait(timeout=1))
         return _Agent()
-
-    def release_after_factory_starts() -> None:
-        factory_started.wait(timeout=1)
-        heartbeat_during_factory.wait(timeout=1)
-        release_factory.set()
 
     async def ticker() -> None:
         while not stop_heartbeat.is_set():
-            if factory_started.is_set() and not release_factory.is_set():
-                heartbeat_during_factory.set()
+            if factory_started.is_set():
+                heartbeat.set()
+                return
             await asyncio.sleep(0.01)
 
-    releaser = threading.Thread(target=release_after_factory_starts, daemon=True)
-    releaser.start()
     ticker_task = asyncio.create_task(ticker())
     try:
         await invoke(agent_factory)
     finally:
         stop_heartbeat.set()
         await ticker_task
-        await asyncio.to_thread(releaser.join, 1)
 
     assert len(factory_thread_ids) == 1
     assert factory_thread_ids[0] != threading.get_ident()
-    assert heartbeat_during_factory.is_set()
+    assert observed == [True]
 
 
 async def test_gateway_agent_factory_runs_off_the_event_loop() -> None:

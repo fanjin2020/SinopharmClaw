@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock, MagicMock, create_autospec
 
@@ -26,7 +27,9 @@ from deerflow.config.model_config import ModelConfig
 from deerflow.config.sandbox_config import SandboxConfig
 from deerflow.config.subagents_config import SubagentsAppConfig
 from deerflow.config.summarization_config import SummarizationConfig
+from deerflow.constants import HR_DATABASE_READER_KEY
 from deerflow.runtime.checkpoint_mode import INTERNAL_CHECKPOINT_MODE_KEY
+from deerflow.skills.types import Skill, SkillCategory
 
 
 def _make_app_config(models: list[ModelConfig], loop_detection: LoopDetectionConfig | None = None) -> AppConfig:
@@ -290,6 +293,26 @@ def test_make_lead_agent_scopes_bootstrap_middlewares_to_custom_agent(monkeypatc
     assert middleware_calls[0]["available_skills"] == {"bootstrap"}
     assert middleware_calls[0]["owns_agent_skill_projection"] is False
     assert len(prompt_calls) == 1
+
+
+@pytest.mark.parametrize(("bootstrap", "draft"), [(True, True), (True, False), (False, True)])
+def test_web_agent_draft_has_no_tools_and_preserves_legacy_bootstrap(model_control_assembly, bootstrap, draft):
+    app_config, _, _, model_factory = model_control_assembly
+    graph = lead_agent_module._make_lead_agent(
+        {"context": {"is_bootstrap": bootstrap, "bootstrap_draft": draft}},
+        app_config=app_config,
+    )
+
+    assert model_factory.call_args.kwargs["attach_tracing"] is False
+    if bootstrap and draft:
+        assert graph["system_prompt"] == lead_agent_module.AGENT_DRAFT_PROMPT
+        assert graph["state_schema"] is ThreadState
+        assert graph["tools"] == []
+        assert any(type(item).__name__ == "InputSanitizationMiddleware" for item in graph["middleware"])
+        assert all(not getattr(middleware, "tools", []) for middleware in graph["middleware"])
+    else:
+        assert graph["system_prompt"] == "system prompt"
+        assert [tool.name for tool in graph["tools"]] == (["setup_agent"] if bootstrap else [])
 
 
 def test_make_lead_agent_attaches_tracing_callbacks_at_graph_root(monkeypatch):
@@ -1414,6 +1437,94 @@ def _make_agent_config(**kwargs):
     from deerflow.config.agents_config import AgentConfig
 
     return AgentConfig(name="researcher", **kwargs)
+
+
+def test_database_agent_reuses_runtime_controls_without_adding_tools(model_control_assembly, monkeypatch):
+    """检查实际装配顺序，避免受限分支只在公布工具列表时校验一次授权。"""
+    from deerflow.authz import skill_filter
+    from deerflow.guardrails.middleware import GuardrailMiddleware
+
+    app_config, _, _, _ = model_control_assembly
+    app_config.pii_redaction.token_secret = "local-test-only-key"
+    app_config.pii_redaction.enabled = True
+    app_config.loop_detection.enabled = True
+    app_config.token_budget.enabled = True
+    app_config.lead_prompt_overlay.prepend = "部署方要求"
+    app_config.authorization.enabled = True
+    provider = MagicMock()
+    agent_config = _make_agent_config(database_source_ids=["system-hr"], skills=[])
+    monkeypatch.setattr(skill_filter, "resolve_skill_authorization", lambda *args, **kwargs: None)
+    monkeypatch.setattr(lead_agent_module, "apply_tool_authorization", lambda tools, **kwargs: (tools, provider))
+    monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda *args, **kwargs: agent_config)
+    monkeypatch.setattr(lead_agent_module, "load_runnable_agent_soul", lambda *args, **kwargs: "")
+    config = {"context": {"agent_name": "researcher", "user_id": "recipient", HR_DATABASE_READER_KEY: AsyncMock()}}
+    graph = lead_agent_module._make_lead_agent(config, app_config=app_config)
+    assert graph["system_prompt"].startswith("部署方要求\n\n")
+    assert [tool.name for tool in graph["tools"]] == ["query_hr_database"]
+    assert all(not getattr(item, "tools", []) for item in graph["middleware"])
+    names = [type(item).__name__ for item in graph["middleware"]]
+    assert names.index("HRDatabaseHistoryMiddleware") < names.index("InputSanitizationMiddleware") < names.index("PiiRedactionMiddleware")
+    assert names.index("GuardrailMiddleware") < names.index("ToolErrorHandlingMiddleware")
+    assert "TokenBudgetMiddleware" in names and "LoopDetectionMiddleware" in names
+    guard = next(item for item in graph["middleware"] if isinstance(item, GuardrailMiddleware))
+    assert guard.provider._provider is provider
+
+
+def test_assigned_database_agent_reads_selected_owner_skill_only(model_control_assembly, monkeypatch, tmp_path):
+    from langchain.agents.middleware.types import ModelRequest
+
+    from deerflow.agents.lead_agent import prompt
+    from deerflow.authz import skill_filter
+    from deerflow.skills.mutations import guard
+
+    app_config, _, _, _ = model_control_assembly
+    agent_config = _make_agent_config(database_source_ids=["system-hr"], skills=["statistics", "denied", "disabled"])
+    agent_config._assigned_owner_id = "owner"
+
+    def saved_skill(name, guidance):
+        parent = tmp_path / name
+        parent.mkdir()
+        path = parent / "SKILL.md"
+        path.write_text(guidance, encoding="utf-8")
+        return Skill(name, name, None, parent, path, parent.relative_to(tmp_path), SkillCategory.CUSTOM, enabled=True)
+
+    storage = MagicMock()
+    storage.load_skills.return_value = [
+        saved_skill("denied", "无激活权限的口径"),
+        saved_skill("statistics", "按最高学历和性别交叉统计"),
+        saved_skill("unselected", "未勾选的口径"),
+    ]
+    storage.validate_skill_file_path.side_effect = lambda path: path
+    owner_storage = MagicMock(return_value=storage)
+    monkeypatch.setattr(prompt, "get_or_new_user_skill_storage", owner_storage)
+    monkeypatch.setattr(guard, "managed_read", lambda _: nullcontext())
+    monkeypatch.setattr(skill_filter, "skill_activation_allowed", lambda authorization, name: name != "denied")
+    monkeypatch.setattr(lead_agent_module, "load_agent_config", lambda *args, **kwargs: agent_config)
+    monkeypatch.setattr(lead_agent_module, "load_runnable_agent_soul", lambda *args, **kwargs: "人力系统指令")
+
+    config = {"context": {"agent_name": "researcher", "user_id": "recipient", HR_DATABASE_READER_KEY: AsyncMock()}}
+    graph = lead_agent_module._make_lead_agent(config, app_config=app_config)
+    assert [tool.name for tool in graph["tools"]] == ["query_hr_database"]
+    owner_storage.assert_called_once_with("owner", app_config=app_config)
+    storage.load_skills.assert_called_once_with(enabled_only=True)
+    storage.validate_skill_file_path.assert_called_once_with(tmp_path / "statistics" / "SKILL.md")
+    assert "按最高学历和性别交叉统计" not in graph["system_prompt"]
+    assert "人力系统指令" not in graph["system_prompt"]
+    middleware = next(item for item in graph["middleware"] if isinstance(item, lead_agent_module.HRDatabaseHistoryMiddleware))
+    request = ModelRequest(model=object(), messages=[HumanMessage("本轮问题")])
+    projected = middleware._current_data_view(request).messages[0].content
+    assert "按最高学历和性别交叉统计" in projected and "人力系统指令" in projected
+    assert "无激活权限的口径" not in projected
+    assert "未勾选的口径" not in projected
+    assert request.messages[0].content == "本轮问题"
+
+    owner_storage.reset_mock()
+    agent_config.skills = None
+    without_skill = lead_agent_module._make_lead_agent(config, app_config=app_config)
+    assert "按最高学历和性别交叉统计" not in without_skill["system_prompt"]
+    no_skill_view = next(item for item in without_skill["middleware"] if isinstance(item, lead_agent_module.HRDatabaseHistoryMiddleware))
+    assert "按最高学历和性别交叉统计" not in no_skill_view._current_data_view(request).messages[0].content
+    owner_storage.assert_not_called()
 
 
 def test_make_lead_agent_applies_agent_model_settings(monkeypatch):

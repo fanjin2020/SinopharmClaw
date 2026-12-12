@@ -34,7 +34,8 @@ The empty-DB path keeps using `create_all` because `Base.metadata` is the only a
 `0039_user_disabled` → `0040_scheduled_group_notice` →
 `0041_im_notice_preferences` → `0042_channel_leases` →
 `0043_runtime_im_notices` → `0044_channel_runtime_configs` →
-`0045_completed_run_evidence` → `0046_skill_mutations` → `0047_mcp_oauth_tokens` → `0048_extension_execution_leases` (current head). The preference
+`0045_completed_run_evidence` → `0046_skill_mutations` → `0047_mcp_oauth_tokens` →
+`0048_extension_execution_leases` → `0049_organization_units` → `0050_organization_details` → `0051_personnel_records` → `0052_org_user_grants` → `0053_agent_account_grants` (current head). The preference
 revision adds a separate owner/key table with a cascading users foreign key and
 does not alter users; the project-documents revision adds a new owner-scoped
 shelf table, and the MCP lease-token revision adds two nullable token columns to
@@ -207,3 +208,9 @@ Tests: `test_migration_0041_im_notice_preferences.py`.
 
 - `0048_extension_execution_leases` adds generic extension execution fences after
   the shipped OAuth revision; test upgrade/downgrade in `test_extension_execution_fence.py`.
+
+- `0051_personnel_records` creates the personnel history table after the organization source tables. It retains 26 source columns, indexes `(psncode, begindate)` for employee history and links rows to company and department details with restrictive foreign keys. The migration only adds schema. `tests/test_organization.py` covers upgrades and deletion of a referenced department.
+
+- `0052_org_user_grants` adds one assignment per account and company, with a descendants flag that defaults to false. The user foreign key cascades on account deletion, while the company foreign key protects assigned organizations. The revision adds schema only. Deployment-specific assignments are initialized separately.
+
+- `0053_agent_account_grants` 以智能体 ID 和账号 ID 保存使用授权。删除智能体或接收账号时级联删除对应授权。迁移只添加权限表，保留已有定义和会话。权限回归见 `tests/test_agent_account_grants.py`。

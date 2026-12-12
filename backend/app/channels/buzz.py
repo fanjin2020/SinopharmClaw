@@ -1169,7 +1169,7 @@ class BuzzChannel(Channel):
             delay = min(60, 2**attempt) + random.uniform(0, 1)
             await asyncio.sleep(delay)
 
-    # --入-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出-出
+    # 接收并解析中继消息。
 
     async def handle_relay_frame(self, raw: str) -> None:
         """Route one raw relay WebSocket frame (Task 6 calls this per frame received).
@@ -1617,7 +1617,7 @@ class BuzzChannel(Channel):
         self._advance_watermark(channel_id, created_at)
         await self._seen_events.arecord(channel_id, event_id)
 
-    # --出行-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去-相去
+    # 向中继服务发送事件。
 
     async def _post_event(self, event: dict) -> None:
         """Sign-and-post is already done by the caller; this only delivers the frame.

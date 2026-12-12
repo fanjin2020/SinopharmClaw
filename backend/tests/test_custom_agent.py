@@ -638,6 +638,21 @@ def disabled_agent_client(tmp_path):
 
 
 class TestAgentsAPI:
+    def test_database_capabilities_round_trip_and_preservation(self, agent_client):
+        from deerflow.persistence.agents.file import FileAgentStore
+
+        FileAgentStore().create("hr-reports", {"description": "人力报告", "database_source_ids": ["system-hr"]}, "统计摘要")
+        url = "/api/agents/hr-reports"
+        options = agent_client.get(url).json()["database_capabilities"]
+        assert options["auto_route"] and options["export_formats"] == ["pdf", "docx", "xlsx"]
+        options.update(export_formats=["pdf"], skill_guidance=False, data_query=False)
+        assert agent_client.put(url, json={"database_capabilities": options}).json()["database_capabilities"] == options
+        assert agent_client.put(url, json={"description": "变更名称以外的资料"}).status_code == 200
+        saved = agent_client.get(url).json()
+        assert saved["database_capabilities"] == options
+        assert saved["database_source_ids"] == ["system-hr"]
+        assert agent_client.put(url, json={"database_capabilities": {"export_formats": ["csv"]}}).status_code == 422
+
     def test_agent_package_round_trip_preserves_portable_behavior(self, agent_client):
         payload = {
             "name": "research-lead",
@@ -672,7 +687,14 @@ class TestAgentsAPI:
             json=package,
         )
         assert imported.status_code == 201
-        assert imported.json() == {**payload, "name": "research-lead-copy", "knowledge_scope": None}
+        assert imported.json() == {
+            **payload,
+            "name": "research-lead-copy",
+            "knowledge_scope": None,
+            "is_assigned": False,
+            "can_assign": False,
+            "database_source_ids": [],
+        }
 
     def test_agent_package_excludes_runtime_state_and_operator_github_binding(self, agent_client, tmp_path):
         assert agent_client.post("/api/agents", json={"name": "portable", "soul": "Portable soul"}).status_code == 201
@@ -1143,6 +1165,11 @@ class TestAgentsAPIErrorDetail:
     def _user_dir(self, tmp_path: Path) -> Path:
         return tmp_path / "users" / "test-user-autouse"
 
+    @staticmethod
+    def _assert_logged_os_error(caplog, path: Path) -> None:
+        # Windows 的异常文本会转义反斜杠，直接核对日志异常中的实际文件名。
+        assert any(record.exc_info and isinstance(record.exc_info[1], OSError) and record.exc_info[1].filename == str(path) for record in caplog.records)
+
     def _break_agent_config(self, agent_client, tmp_path: Path) -> Path:
         assert agent_client.post("/api/agents", json={"name": "broken", "soul": "x"}).status_code == 201
         config_file = self._user_dir(tmp_path) / "agents" / "broken" / "config.yaml"
@@ -1176,7 +1203,7 @@ class TestAgentsAPIErrorDetail:
 
         assert response.status_code == 500
         assert response.json() == {"detail": "Failed to list agents"}
-        assert str(agents_root) in caplog.text
+        self._assert_logged_os_error(caplog, agents_root)
 
     def test_create_agent_os_error_returns_fixed_500(self, agent_client, tmp_path, caplog):
         agents_root = self._user_dir(tmp_path) / "agents"
@@ -1187,7 +1214,7 @@ class TestAgentsAPIErrorDetail:
 
         assert response.status_code == 500
         assert response.json() == {"detail": "Failed to create agent"}
-        assert str(agents_root) in caplog.text
+        self._assert_logged_os_error(caplog, agents_root)
 
     def test_delete_agent_os_error_returns_fixed_500(self, agent_client, tmp_path, caplog):
         from deerflow.persistence.agents.file import FileAgentStore
@@ -1201,7 +1228,7 @@ class TestAgentsAPIErrorDetail:
 
         assert response.status_code == 500
         assert response.json() == {"detail": "Failed to delete agent"}
-        assert str(agent_dir) in caplog.text
+        self._assert_logged_os_error(caplog, agent_dir)
 
     @pytest.mark.parametrize(
         ("method", "kwargs", "detail"),
@@ -1218,7 +1245,7 @@ class TestAgentsAPIErrorDetail:
 
         assert response.status_code == 500
         assert response.json() == {"detail": detail}
-        assert str(user_md) in caplog.text
+        self._assert_logged_os_error(caplog, user_md)
 
 
 class TestAgentsApiDisabled:

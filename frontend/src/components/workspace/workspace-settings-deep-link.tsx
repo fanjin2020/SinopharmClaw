@@ -4,7 +4,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import {
+  ADMIN_PAGES,
+  WORKSPACE_ACCOUNT,
+} from "@/core/auth/workspace-administration";
+
+import {
   openSettingsDialog,
+  setSettingsDialogOpen,
   type SettingsSection,
   useSettingsDialog,
 } from "./settings";
@@ -13,8 +19,7 @@ import {
 // 新一节不能默默地从 `?settings=` 深链接中保持无法到达。
 const SETTINGS_SECTIONS: Record<SettingsSection, true> = {
   models: true,
-  users: true,
-  account: true,
+  runtime: true,
   appearance: true,
   channels: true,
   memory: true,
@@ -46,12 +51,21 @@ export function WorkspaceSettingsDeepLink() {
   const openedFromDeepLinkRef = useRef(false);
 
   useEffect(() => {
-    const nextSection = asSettingsSection(searchParams.get("settings"));
+    const requested = searchParams.get("settings");
+    if (requested === "account" || requested === "users") {
+      openedFromDeepLinkRef.current = false;
+      setSettingsDialogOpen(false);
+      router.replace(
+        requested === "account" ? WORKSPACE_ACCOUNT : ADMIN_PAGES.users,
+      );
+      return;
+    }
+    const nextSection = asSettingsSection(requested);
     if (nextSection) {
       openedFromDeepLinkRef.current = true;
       openSettingsDialog(nextSection);
     }
-  }, [searchParams]);
+  }, [router, searchParams]);
 
   useEffect(() => {
     if (open || !openedFromDeepLinkRef.current) {

@@ -28,7 +28,7 @@ from langchain_core.messages import BaseMessage, ChatMessage, HumanMessage, Syst
 from langchain_core.messages.utils import convert_to_messages
 from langgraph.types import Command
 
-from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID, AUTH_SOURCE_INTERNAL, get_auth_disabled_user, is_auth_disabled
+from app.gateway.auth_disabled import AUTH_DISABLED_USER_ID, AUTH_SOURCE_INTERNAL, AUTH_SOURCE_SESSION, get_auth_disabled_user, is_auth_disabled
 from app.gateway.authz import require_cancel_permission_if, resolve_route_permissions
 from app.gateway.deps import get_checkpointer, get_local_provider, get_run_context, get_run_manager, get_stream_bridge
 from app.gateway.internal_auth import (
@@ -53,9 +53,12 @@ from deerflow.agents.middlewares.tool_output_budget_middleware import TOOL_OUTPU
 from deerflow.agents.middlewares.tool_receipt import TOOL_RECEIPT_KEY, TOOL_RECEIPT_LEDGER_KEY
 from deerflow.agents.middlewares.tool_transform_meta import TOOL_TRANSFORMS_KEY
 from deerflow.agents.middlewares.view_image_middleware import _IMAGE_CONTEXT_MESSAGE_MARKER_KEY
-from deerflow.config.agents_config import load_agent_config
+from deerflow.config.agents_config import AssignedAgentUnavailable, assigned_agent_id
+from deerflow.config.agents_config import load_runnable_agent_config as load_agent_config
 from deerflow.config.app_config import get_app_config
+from deerflow.config.browser_run_preferences import BrowserRunPreferences
 from deerflow.config.database_config import resolve_checkpoint_graph_cache_max
+from deerflow.constants import HR_DATABASE_READER_KEY
 from deerflow.knowledge_scope import KNOWLEDGE_SCOPE_KEY, KNOWLEDGE_SCOPE_RUNTIME_KEY
 from deerflow.mcp_scope import (
     THREAD_INCARNATION_METADATA_GUARD_KEY,
@@ -192,7 +195,7 @@ _SERVER_OWNED_MESSAGE_METADATA_KEYS = (
             # 背着它再播放的电文会将一个线程镜后刻入
             # 检查点，叉子再再播种并再发#4380.
             MESSAGE_SEQ_KEY,
-            # 瞬态工程-文本请求信件标记( spec §12) :
+            # 瞬态工程-文本请求信件标记( spec `12) :
             # 由客户端提供的副本绝不能活到运行中，
             # 因为制作者会将信息当作自己的信息。
             PROJECT_CONTEXT_MESSAGE_MARKER,
@@ -563,8 +566,8 @@ def _strip_external_metadata_from_message_like(item: Any) -> Any:
 
 
 #:服务器拥有的由代表团领导的条目上的判定键:运
-#行时被标记:执行证据(引用判决 PR2,接受
-#核对表 PR4 ),一个:呼叫者绝对不能提供。
+# 行时被标记:执行证据(引用判决 PR2,接受
+# 核对表 PR4 ),一个:呼叫者绝对不能提供。
 _SERVER_OWNED_DELEGATION_VERDICT_KEYS = frozenset({"receipt_verdict", "acceptance_verdict"})
 
 
@@ -620,7 +623,7 @@ def _normalize_input_messages(
 
 
 #:只有国家频道的服务器写作。 ``goal_outcome``
-#是“目标达到”:记录清除满意目标写作。一个呼叫者副本会伪造一个。
+# 是“目标达到”:记录清除满意目标写作。一个呼叫者副本会伪造一个。
 SERVER_OWNED_STATE_CHANNELS = frozenset({"sandbox", "thread_data", "viewed_images", "goal_outcome"})
 
 
@@ -889,6 +892,7 @@ _CONTEXT_CONFIGURABLE_KEYS: frozenset[str] = frozenset(
         "max_total_subagents",
         "agent_name",
         "is_bootstrap",
+        "bootstrap_draft",
     }
 )
 
@@ -921,12 +925,13 @@ _SERVER_OWNED_RUNTIME_CONTEXT_KEYS: frozenset[str] = (
             "langgraph_auth_user",
             "langgraph_auth_user_id",
             THREAD_INCARNATION_METADATA_GUARD_KEY,
-            # 服务器自控被绑定的项目快照(spec §7.1):
+            # 服务器自控被绑定的项目快照(spec `7.1):
             # 从 threads_meta 入站时解决一次。
             # 客户端提供的值在任一运行配置区段都决不能活下来。
             PROJECT_CONTEXT_KEY,
             KNOWLEDGE_SCOPE_KEY,
             KNOWLEDGE_SCOPE_RUNTIME_KEY,
+            HR_DATABASE_READER_KEY,
         }
     )
     | SANDBOX_SERVER_OWNED_CONTEXT_KEYS
@@ -1221,6 +1226,7 @@ def resolve_agent_factory(assistant_id: str | None):
 # ``AppConfig.max_recursion_limit``.
 _DEFAULT_RECURSION_LIMIT = 100
 _DEFAULT_MAX_RECURSION_LIMIT = 1000
+WORKSPACE_DEFAULT_RECURSION_LIMIT = 1000
 
 
 def _resolve_gateway_recursion_limits() -> tuple[int, int]:
@@ -1257,6 +1263,21 @@ def _resolve_max_recursion_limit() -> int:
         return get_app_config().max_recursion_limit
     except Exception:
         return _DEFAULT_MAX_RECURSION_LIMIT
+
+
+async def _load_browser_run_preferences(request: Request, user) -> BrowserRunPreferences | None:
+    """使用网关已经验证的网页账号读取偏好。"""
+    if user is None or getattr(request.state, "auth_source", None) != AUTH_SOURCE_SESSION:
+        return None
+
+    from deerflow.persistence.engine import get_session_factory
+    from deerflow.persistence.user.preferences import UserPreferencesRepository
+
+    sessions = get_session_factory()
+    if sessions is None:
+        return None
+    stored = await UserPreferencesRepository(sessions).get(str(user.id))
+    return BrowserRunPreferences.from_stored(stored)
 
 
 def _resolve_scheduler_recursion_limit() -> int:
@@ -2058,11 +2079,33 @@ async def _load_scope_agent_config(
             normalized,
             user_id=user_id,
         )
+    except AssignedAgentUnavailable:
+        raise HTTPException(status_code=404, detail="找不到可使用的智能体") from None
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(
             status_code=422,
             detail="knowledge_scope assistant configuration could not be resolved",
         ) from exc
+
+
+def _prepare_hr_database_reader(agent_reference: str, user_id: str):
+    """为实际使用账号绑定查询，并在每次取数前复核账号和智能体。"""
+    from app.gateway.data_sources.query import query_hr_database
+
+    async def read(query):
+        account = await get_local_provider().get_user(user_id)
+        if account is None or account.disabled:
+            return {"error": "当前账号无法查询人力数据"}
+        try:
+            agent = await _load_scope_agent_config(assistant_id=agent_reference, user_id=user_id)
+        except HTTPException:
+            return {"error": "当前账号已无权使用该智能体"}
+        options = getattr(agent, "database_capabilities", None)
+        if options is not None and not options.data_query:
+            return {"error": "当前智能体已关闭数据查询"}
+        return await query_hr_database(user_id, getattr(agent, "database_source_ids", []), query)
+
+    return read
 
 
 async def _validate_scope_thread_binding(
@@ -2345,6 +2388,11 @@ async def start_run(
         if isinstance(config.get("context"), dict):
             scope_runtime_config.update(config["context"])
         scope_assistant_id = scope_runtime_config.get("agent_name") or _DEFAULT_ASSISTANT_ID
+        requested_assignment = assigned_agent_id(custom_agent_name(body.assistant_id))
+        if requested_assignment and requested_assignment != assigned_agent_id(scope_assistant_id):
+            raise HTTPException(status_code=422, detail="分配的智能体与会话配置不一致")
+        if scope_runtime_config.get("is_bootstrap") and assigned_agent_id(scope_assistant_id):
+            raise HTTPException(status_code=422, detail="已分配的智能体应通过正常会话启动")
         # 靴子装配故意不装入智能体配置:新智能体可能还不
         # 存在并 setup_agent 创建了它的定义。
         agent_config = (
@@ -2398,6 +2446,17 @@ async def start_run(
             internal_owner_user=internal_owner_user,
             request_context=getattr(body, "context", None),
         )
+
+        preferences = await _load_browser_run_preferences(request, user)
+        if preferences is not None:
+            if preferences.run_max_steps is not None:
+                config["recursion_limit"] = min(preferences.run_max_steps, _resolve_max_recursion_limit())
+            run_ctx = replace(run_ctx, browser_preferences=preferences)
+
+        if getattr(agent_config, "database_source_ids", None):
+            data_actor = internal_owner_user or user
+            if data_actor is not None and str(data_actor.id) != AUTH_DISABLED_USER_ID:
+                run_ctx = replace(run_ctx, hr_database_reader=_prepare_hr_database_reader(scope_assistant_id, str(data_actor.id)))
 
         if scheduled_task_runtime is not None:
             run_ctx = replace(run_ctx, scheduled_task_runtime=dict(scheduled_task_runtime))
@@ -2460,9 +2519,9 @@ async def start_run(
                             "messages": [*(graph_input.get("messages") or []), HumanMessage(content="Read-only conversation references for this run: " + json.dumps(source_ids), additional_kwargs={"hide_from_ui": True})],
                         }
         # 解决并固定会话的项目上下文，每次运行(Spec
-        # §7.1):中间的软件和工具只读这个服务器拥
+        # `7.1):中间的软件和工具只读这个服务器拥
         # 有的快照——没有重新解决成员中跑问题，而接纳从来
-        # 不写成员(§10.7)。 解答失败会降为未分配，
+        # 不写成员(`10.7)。 解答失败会降为未分配，
         # 并在解答者内部发出警告。它永远不会失败运行。
         project_context = await resolve_project_context(
             run_ctx.thread_store,

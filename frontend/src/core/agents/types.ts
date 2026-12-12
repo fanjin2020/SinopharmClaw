@@ -21,6 +21,11 @@ export interface Agent {
   thinking_enabled?: boolean | null;
   reasoning_effort?: ReasoningEffort | null;
   soul?: string | null;
+  is_assigned?: boolean;
+  can_assign?: boolean;
+  database_source_ids?: string[];
+  database_follow_up_context?: boolean;
+  database_capabilities?: DatabaseCapabilities;
 }
 
 export interface CreateAgentRequest {
@@ -51,6 +56,9 @@ export interface AgentPackage {
 }
 
 export interface UpdateAgentRequest {
+  database_source_ids?: string[];
+  database_follow_up_context?: boolean;
+  database_capabilities?: DatabaseCapabilities;
   display_name?: string | null;
   description?: string | null;
   model?: string | null;
@@ -64,3 +72,22 @@ export interface UpdateAgentRequest {
   reasoning_effort?: ReasoningEffort | null;
   soul?: string | null;
 }
+
+export const reportFormats = ["pdf", "docx", "xlsx"] as const;
+export type ReportFormat = (typeof reportFormats)[number];
+export interface DatabaseCapabilities {
+  auto_route: boolean;
+  general_chat: boolean;
+  data_query: boolean;
+  skill_guidance: boolean;
+  report_history: boolean;
+  export_formats: ReportFormat[];
+}
+export const defaultDatabaseCapabilities: DatabaseCapabilities = {
+  auto_route: true,
+  general_chat: true,
+  data_query: true,
+  skill_guidance: true,
+  report_history: true,
+  export_formats: [...reportFormats],
+};

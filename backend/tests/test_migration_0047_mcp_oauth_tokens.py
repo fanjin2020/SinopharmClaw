@@ -44,9 +44,10 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_0047_remains_in_the_single_migration_chain():
-    assert bootstrap._get_head_revision() == "0048_extension_execution_leases"
     script = ScriptDirectory(str(bootstrap._MIGRATIONS_DIR))
-    assert script.get_heads() == ["0048_extension_execution_leases"]
+    # 这里只验证 0047 保持在唯一的迁移链上，最新版本号由组织迁移测试统一核对。
+    assert script.get_heads() == [bootstrap._get_head_revision()]
+    assert REVISION in {migration.revision for migration in script.walk_revisions()}
     assert script.get_revision("0048_extension_execution_leases").down_revision == REVISION
     assert script.get_revision(REVISION).down_revision == PREVIOUS
     assert script.get_revision(PREVIOUS).down_revision == "0045_completed_run_evidence"

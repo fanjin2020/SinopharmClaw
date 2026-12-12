@@ -1,11 +1,13 @@
 """Real SQLite, host assembly, evidence, projection and public-only consumer."""
 
 import importlib.util
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from deerflow_extension_api import ExtensionData, ExtensionRuntimeDeps, HostPolicySnapshot
+from deerflow_extension_api.host_capabilities import HostCapabilityError
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -62,6 +64,13 @@ async def test_public_consumer_end_to_end_and_plugin_removed_restart(tmp_path, m
     config = SimpleNamespace(database=database, plugins=[spec])
     host = HostCapabilities(config, RunRepository(sf), DbRunEventStore(sf), root=tmp_path, storage_factory=lambda _: storage)
     try:
+        # 非 POSIX 主机必须明确拒绝自动发布，不能修改原文件或把能力授予插件。
+        if os.name != "posix":
+            with pytest.raises(HostCapabilityError, match="UNSUPPORTED_TOPOLOGY"):
+                await host.start()
+            assert not host.bindings
+            assert (root / "SKILL.md").read_text(encoding="utf-8") == content
+            return
         await host.start()
         evidence, mutations = host.bindings[spec.use]
         deps = ExtensionRuntimeDeps(app_store=ExtensionData("fixture"), policy=HostPolicySnapshot(), completed_run_evidence=evidence, skill_mutations=mutations)
@@ -72,6 +81,7 @@ async def test_public_consumer_end_to_end_and_plugin_removed_restart(tmp_path, m
         assert (operation.views, reverted.views) == ("READY", "READY")
         assert (root / "SKILL.md").read_text(encoding="utf-8") == content
         await host.close()
+        assert not host.bindings
         config.plugins = []
         host = HostCapabilities(config, RunRepository(sf), DbRunEventStore(sf), root=tmp_path, storage_factory=lambda _: storage)
         await host.start()

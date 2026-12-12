@@ -19,6 +19,13 @@ from pathlib import Path
 import pytest
 
 
+def launcher_dotenv_block(serve: str) -> str:
+    """只提取启动脚本的解释器选择和配置加载代码，边界与注释语言无关。"""
+    pick = serve.index("_pick_python() {")
+    start = serve.index('if [ -f "$REPO_ROOT/.env" ]; then')
+    return serve[pick : serve.index("\n}\n", pick) + 3] + serve[start : serve.index("\nfi\n", start) + 4]
+
+
 def _git_roots(git: str) -> list[Path]:
     """Return the two directories the Makefile wrapper probes for the Git root.
 

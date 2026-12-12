@@ -4,11 +4,18 @@ import {
   DownloadIcon,
   LoaderIcon,
   SparklesIcon,
+  Trash2Icon,
   UploadIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { type ChangeEvent, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -29,6 +36,7 @@ import {
 } from "@/components/ui/empty";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RuntimePreferencesDialog } from "@/components/workspace/settings/runtime-preferences";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 import {
@@ -45,6 +53,7 @@ import type { Skill } from "@/core/skills/type";
 import { env } from "@/env";
 
 import { CapabilityCard, CapabilityIcon } from "./capability-card";
+import { canDeleteSkill, SkillDeleteDialog } from "./skill-delete-dialog";
 import { SkillDiagnostics } from "./skill-diagnostics";
 import { presentSkill } from "./skill-presentation";
 
@@ -60,7 +69,8 @@ export function SkillGallery({ query = "" }: { query?: string } = {}) {
     error instanceof SkillRequestError && error.isAdminRequired;
   return (
     <div>
-      {user?.system_role === "admin" &&
+      {(isLoading || error) &&
+        user?.system_role === "admin" &&
         env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
           <SkillDiagnostics key={user.id} userId={user.id} />
         )}
@@ -75,7 +85,7 @@ export function SkillGallery({ query = "" }: { query?: string } = {}) {
           {t.common.error} {error.message}
         </div>
       ) : (
-        <SkillList skills={skills} query={query} />
+        <SkillList key={user?.id} skills={skills} query={query} />
       )}
     </div>
   );
@@ -94,6 +104,7 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
 
   const { user } = useAuth();
   const isAdmin = user?.system_role === "admin";
+  const [deleteName, setDeleteName] = useState<string | null>(null);
   const [exportName, setExportName] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("public");
   const { mutate: enableSkill, isPending: isEnabling } = useEnableSkill();
@@ -169,8 +180,99 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
       }
     }
   };
+  function deleteButton(skill: Skill) {
+    if (
+      !canDeleteSkill(
+        skill,
+        isAdmin,
+        env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true",
+      )
+    )
+      return null;
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-destructive hover:text-destructive h-8 text-xs"
+        disabled={isEnabling || isUploading}
+        aria-label={`${t.settings.skills.deleteSkill} ${skill.name}`}
+        onClick={() => {
+          setSelectedSkill(null);
+          setDeleteName(skill.name);
+        }}
+      >
+        <Trash2Icon className="size-3.5" />
+        {t.settings.skills.deleteSkill}
+      </Button>
+    );
+  }
+  const toolbar = (reload: ReactNode) => (
+    <header className="mt-2 flex flex-wrap items-center justify-between gap-3">
+      <Tabs value={filter} onValueChange={setFilter}>
+        <TabsList className="bg-muted/50 h-9 rounded-lg">
+          <TabsTrigger value="public" className="rounded-md px-3 text-xs">
+            {t.capabilities.builtin}
+          </TabsTrigger>
+          <TabsTrigger value="community" className="rounded-md px-3 text-xs">
+            {t.capabilities.community}
+          </TabsTrigger>
+          <TabsTrigger value="custom" className="rounded-md px-3 text-xs">
+            {t.capabilities.custom}
+          </TabsTrigger>
+          <TabsTrigger value="all" className="rounded-md px-3 text-xs">
+            {t.capabilities.allSkills}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <div
+        className="flex max-w-full flex-wrap items-center gap-2"
+        data-testid="skill-actions"
+      >
+        <RuntimePreferencesDialog section="skills" />
+        {reload}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".skill"
+          disabled={isArchiveUploadDisabled}
+          className="sr-only"
+          onChange={handleSkillArchive}
+        />
+        {isAdmin && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isArchiveUploadDisabled}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {isUploading ? (
+              <LoaderIcon className="size-4 animate-spin" />
+            ) : (
+              <UploadIcon className="size-4" />
+            )}
+            {isUploading
+              ? t.settings.skills.installingArchive
+              : t.settings.skills.installFromFile}
+          </Button>
+        )}
+        <Button size="sm" onClick={handleCreateSkill}>
+          <SparklesIcon className="size-4" />
+          {t.settings.skills.createSkill}
+        </Button>
+      </div>
+    </header>
+  );
   return (
     <div className="flex w-full flex-col gap-4">
+      {deleteName &&
+        isAdmin &&
+        env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
+          <SkillDeleteDialog
+            name={deleteName}
+            userId={user.id}
+            onClose={() => setDeleteName(null)}
+          />
+        )}
       {exportName &&
         isAdmin &&
         env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
@@ -188,55 +290,15 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
           {t.capabilities.skillHint}
         </p>
       </div>
-      <header className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={filter} onValueChange={setFilter}>
-          <TabsList className="bg-muted/50 h-9 rounded-lg">
-            <TabsTrigger value="public" className="rounded-md px-3 text-xs">
-              {t.capabilities.builtin}
-            </TabsTrigger>
-            <TabsTrigger value="community" className="rounded-md px-3 text-xs">
-              {t.capabilities.community}
-            </TabsTrigger>
-            <TabsTrigger value="custom" className="rounded-md px-3 text-xs">
-              {t.capabilities.custom}
-            </TabsTrigger>
-            <TabsTrigger value="all" className="rounded-md px-3 text-xs">
-              {t.capabilities.allSkills}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="flex gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".skill"
-            disabled={isArchiveUploadDisabled}
-            className="sr-only"
-            onChange={handleSkillArchive}
-          />
-          {isAdmin && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={isArchiveUploadDisabled}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {isUploading ? (
-                <LoaderIcon className="size-4 animate-spin" />
-              ) : (
-                <UploadIcon className="size-4" />
-              )}
-              {isUploading
-                ? t.settings.skills.installingArchive
-                : t.settings.skills.installFromFile}
-            </Button>
-          )}
-          <Button size="sm" onClick={handleCreateSkill}>
-            <SparklesIcon className="size-4" />
-            {t.settings.skills.createSkill}
-          </Button>
-        </div>
-      </header>
+      {isAdmin && env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" ? (
+        <SkillDiagnostics
+          key={user.id}
+          userId={user.id}
+          renderToolbar={toolbar}
+        />
+      ) : (
+        toolbar(null)
+      )}
       {query.trim() &&
       (filter === "community" || filteredSkills.length === 0) ? (
         <div className="text-muted-foreground py-20 text-center text-sm">
@@ -310,6 +372,7 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
                 >
                   {t.capabilities.details}
                 </Button>
+                {deleteButton(skill)}
                 <Switch
                   aria-label={`${t.capabilities.skillEnabled} ${skill.name}`}
                   checked={skill.enabled}
@@ -358,6 +421,7 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
                   {selectedSkill.license || sourceLabel(selectedSkill)}
                 </span>
                 <div className="flex gap-2">
+                  {deleteButton(selectedSkill)}
                   {isAdmin && selectedSkill.category === "custom" && (
                     <Button
                       size="sm"

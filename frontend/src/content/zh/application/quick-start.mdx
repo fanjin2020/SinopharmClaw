@@ -1,127 +1,106 @@
 ---
-title: 快速上手
-description: 本指南引导你使用 `make dev` 工作流在本地机器上启动 DeerFlow 应用。Gateway、前端和 nginx 会一起启动，通过单个 URL 访问。
+title: 组织接入与账号授权
+description: 从账号初始化、公司和部门导入开始，配置智能体使用权与公司数据范围，再用两个账号验收。
 ---
 
-import { Callout, Steps } from "nextra/components";
+# 组织接入与账号授权
 
-# 快速上手
+## 管理员怎样为集团开通服务
 
-<Callout type="info" emoji="⚡">
-  大约 10 分钟即可在本地运行 DeerFlow 应用。你需要一台安装了 Python
-  3.12+、Node.js 22+ 的机器，以及至少一个 LLM API Key。
-</Callout>
+建议先选一个上级公司、一家子公司和两个测试账号跑通问答，再扩大范围。使用者即使能看到智能体，也要单独获得公司数据权限。
 
-本指南引导你使用 `make dev` 工作流在本地机器上启动 DeerFlow 应用。Gateway、前端和 nginx 会一起启动，通过单个 URL 访问。
+| 顺序 | 入口与操作 | 完成后怎么检查 |
+| --- | --- | --- |
+| 1　建账号 | 初始部署按设置页完成管理员初始化。进入「管理后台 → 用户管理 → 新增用户」，填写邮箱和初始密码。 | 列表出现普通账号，账号处于启用状态。 |
+| 2　建组织 | 在「公司管理」录入上级、下级公司，在「部门管理」选择所属公司。已有来源数据可批量导入。 | 「组织架构」能逐级展开到部门，编码与来源一致。 |
+| 3　备数据 | 选择已有人员记录的系统库，或准备满足字段要求的外部视图。 | 能按同一公司编码对齐组织与任职。 |
+| 4　存连接 | 在「能力中心 → 数据源」添加并保存连接。 | 刷新页面后仍能看到连接，智能体设置中可以选择。 |
+| 5　设范围 | 在「账号数据权限」选择使用者、勾选公司，逐家决定是否包含下级，保存。 | 重新选择该账号，核验整份授权名单。 |
+| 6　分配 | 通过对话创建智能体并绑定数据源，在「分配权限」中选择使用者。 | 用接收者账号进入智能体列表，发起新对话查询公司。 |
 
-## 前置条件
+### 登录方式与管理边界
 
-检查所有必需工具是否已安装：
+本地注册受 `auth.local.allow_registration` 控制。企业单点登录需配置 OIDC 身份提供方。无论采用哪种方式，授权时都应选中实际登录产生的应用账号。员工在独立「账号」页处理个人信息，管理员在「用户管理」调整角色和启停状态。系统保护最后一名在用管理员。
 
-```bash
-make check
+当前公司授权用于限定数据查询范围。若集团希望让子公司管理员只维护本单位员工，还要单独确认管理接口支持的权限范围。给员工勾选公司不会自动授予开户权。
+
+## 公司和部门如何接入
+
+维护少量记录时，在名录中搜索、查看、新增或修改。详情较长时可在弹窗内滚动。已有记录的来源标识固定，调整上级前先检查所属公司和循环关系。删除有下级或仍被引用的节点时，先核对关联记录。
+
+### 一次最小导入
+
+下面的 JSON 在同一批次中提供上级、下级和一个部门。使用「批量导入组织」或 `POST /api/v1/admin/organization/import` 提交。示例会写入组织，验证时应使用测试环境。
+
+```json
+{
+  "companies": [
+    {"spg_org_num": "10000", "descr": "集团", "eff_status": "A"},
+    {"spg_org_num": "11000", "descr": "东区",
+     "spg_org_parent": "10000", "eff_status": "A"}
+  ],
+  "departments": [
+    {"spg_org_num": "11000", "setid": "S01", "deptid": "001",
+     "descr": "运营部", "eff_status": "A"}
+  ]
+}
 ```
 
-必需工具：
+| 需要检查 | 处理规则 |
+| --- | --- |
+| 标识与精度 | 公司以 `spg_org_num` 识别。部门使用所属公司五字码、`setid` 和 `deptid` 的组合。编码用字符串保留前导零。 |
+| 上下级关系 | 批次应包含引用的公司和各级上级。公司未填上级时成为根节点，部门未填上级时直接挂到所属公司。 |
+| 生效状态 | 公司 `eff_status` 为 `A` 时有效。部门使用 `A` 表示有效、`L` 表示无效。 |
+| 重复同步 | 按来源标识新增或更新本批记录。批次缺少某条旧记录不会触发删除。重复键、缺少上级或形成循环应先修正。 |
 
-| 工具    | 最低版本     |
-| ------- | ------------ |
-| Python  | 3.12         |
-| uv      | 最新版       |
-| Node.js | 22           |
-| pnpm    | 10           |
-| nginx   | 任何近期版本 |
+组织导入只处理公司和部门。人员任职数据需通过既有数据装载流程或外部视图提供，不能用组织导入接口写入人员。
 
-在 macOS 上，使用 `brew install python uv node pnpm nginx` 安装。在 Linux 上，使用你的发行版包管理器。
+## 公司与部门来源字段字典
 
-## 步骤
+公司表单有 29 个来源字段，部门表单有 28 个。下表按用途合并同类字段，区间表示连续编号。字段长度、必填项和标识属性由 `persistence/organization/fields.py` 定义，前端按网关返回的字典生成表单。
 
-<Steps>
+### 公司字段
 
-### 克隆仓库
+| 字段 | 业务含义 |
+| --- | --- |
+| `spg_org_num`、`company`、`setid` | 公司五字码、三字码和集合编码。授权映射使用五字码。 |
+| `descr`、`descrshort`、`eff_status` | 公司全称、简称和生效状态。 |
+| `spg_org_parent`、`spg_comp_sort`、`sp_ifc_field01` | 上级公司五字码、集团内排序、公司层级。 |
+| `country`、`location`、`postal`、`spg_reg_addr` | 国家、地区、邮编和注册地址。 |
+| `phone`、`phone1`、`spg_legal`、`sp_ifc_field02` | 办公电话、传真、法定代表人、统一社会信用代码。 |
+| `sp_ifc_field03` 至 `sp_ifc_field10` | 8 个预留字段。接入前与来源系统约定含义。 |
 
-```bash
-git clone https://github.com/bytedance/deer-flow.git
-cd deer-flow
-```
+### 部门字段
 
-### 安装依赖
+| 字段 | 业务含义 |
+| --- | --- |
+| `spg_org_num`、`setid`、`deptid`、`company` | 所属公司五字码、集合、部门编码和公司三字码。 |
+| `descr`、`eff_status`、`spg_dept_class`、`location` | 名称、生效状态、部门类别和地区。 |
+| `parent_node_name`、`descr2`、`sp_ifc_field01` | 上级部门编码、部门排序、部门层级。 |
+| `manager_id`、`hps_chrg_ldr_id` | 部门负责人和分管领导。 |
+| `spg_dept_flag`、`descr100` | 确认标记和来源系统的更新时间文本。 |
+| `sp_ifc_field02` 至 `sp_ifc_field10` | 9 个预留字段。 |
 
-```bash
-make install
-```
+两类记录还各有 4 个来源字段。`id` 是来源记录编号，`lastupddttm` 是来源更新时间，`action_type` 是来源处理状态，`pubts` 是来源时间戳。来源编号与系统内部的节点标识分开保存。
 
-这会安装后端 Python 依赖（通过 `uv`）和前端 Node.js 依赖（通过 `pnpm`）。
+## 同一智能体如何按账号返回数据
 
-### 创建配置文件
+假设四家公司都有效。甲获得集团及所有下级的查询权。乙获得东区本级的查询权。两人都已获分配同一智能体，使用相同的数据源。
 
-```bash
-cp config.example.yaml config.yaml
-```
+![图 3　集团与子公司账号对同一问题的可见范围](/handbook/scope.png)
 
-然后编辑 `config.yaml` 至少添加一个模型：
+| 使用者的操作 | 甲的预期结果 | 乙的预期结果 |
+| --- | --- | --- |
+| 查全部授权公司 | 集团、东区、西区、东区一厂 | 仅东区 |
+| 查东区本级人数 | 统计东区直属部门 | 统计东区直属部门 |
+| 查东区及其下级 | 含东区一厂 | 仍仅东区 |
+| 单独指定西区 | 可查询 | 无权查询该公司 |
 
-```yaml
-models:
-  - name: gpt-4o
-    use: langchain_openai:ChatOpenAI
-    model: gpt-4o
-    api_key: $OPENAI_API_KEY
-    request_timeout: 600.0
-    max_retries: 2
-    supports_vision: true
-```
+### 从授权名单到查询范围
 
-启动前设置对应的环境变量：
+1. 网关读取发起人的公司授权，从有效公司开始，按每条授权的「包含下级公司」选项展开，合并重叠公司。
+2. 取授权范围与提问指定范围的交集。只指定公司时默认查本级，明确要求下级才扩展目标。指定的起点也必须在授权内。
+3. 公司范围覆盖所属有效部门。若同一部门编码匹配多项，先查目录，再用唯一的 `department_unit_id` 选定部门。
+4. 保存账号范围会替换原名单。多家公司分批校验后统一提交，校验失败保留原授权。收回智能体使用权和收回公司查询权需分别操作。
 
-```bash
-export OPENAI_API_KEY=sk-...
-```
-
-查看[配置](/docs/application/configuration)页面了解其他模型提供商的示例。
-
-### 启动所有服务
-
-```bash
-make dev
-```
-
-这会启动：
-
-- Gateway API 和嵌入式 Agent 运行时，端口 `8001`
-- 前端，端口 `3000`
-- nginx 反向代理，端口 `2026`
-
-在浏览器中打开 [http://localhost:2026](http://localhost:2026)。
-
-### 停止所有服务
-
-```bash
-make stop
-```
-
-</Steps>
-
-## `make dev` 做了什么
-
-- 首先停止已有的服务进程（在启动被中断后安全运行）。
-- 每个服务在后台启动，日志写入 `logs/` 目录。
-- nginx 通过端口 `2026` 代理所有流量，所以你只需要一个 URL。
-
-日志文件：
-
-| 服务      | 日志文件             |
-| --------- | -------------------- |
-| Gateway   | `logs/gateway.log`   |
-| 前端      | `logs/frontend.log`  |
-| nginx     | `logs/nginx.log`     |
-
-<Callout type="tip">
-  如果有问题，先检查日志文件。大多数启动错误（缺失 API
-  Key、配置解析失败）会出现在 <code>logs/gateway.log</code> 中。
-</Callout>
-
-<Cards num={2}>
-  <Cards.Card title="部署指南" href="/docs/application/deployment-guide" />
-  <Cards.Card title="配置" href="/docs/application/configuration" />
-</Cards>
+账号的公司范围由系统统一管理。多个数据源共用这份授权，外部库需逐家核对公司编码。更换数据源后应重新验收。
