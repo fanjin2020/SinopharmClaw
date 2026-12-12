@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageSquarePlus } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -38,7 +39,14 @@ export function WorkspaceHeader({ className }: { className?: string }) {
                 isMobile && "hidden",
               )}
             >
-              SC
+              <Image
+                src="/images/gorilla.svg"
+                alt=""
+                unoptimized
+                width={28}
+                height={28}
+                className="inline-block"
+              />
             </div>
             <WorkspaceSidebarTrigger
               className={cn(
@@ -51,10 +59,26 @@ export function WorkspaceHeader({ className }: { className?: string }) {
           <div className="flex items-center justify-between gap-2">
             {env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ? (
               <Link href="/" className="text-primary ml-2 font-serif">
+                <Image
+                  src="/images/gorilla.svg"
+                  alt=""
+                  unoptimized
+                  width={28}
+                  height={28}
+                  className="inline-block"
+                />{" "}
                 SinopharmClaw
               </Link>
             ) : (
               <div className="text-primary ml-2 cursor-default font-serif">
+                <Image
+                  src="/images/gorilla.svg"
+                  alt=""
+                  unoptimized
+                  width={28}
+                  height={28}
+                  className="inline-block"
+                />{" "}
                 SinopharmClaw
               </div>
             )}

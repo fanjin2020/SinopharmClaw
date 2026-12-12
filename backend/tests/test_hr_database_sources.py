@@ -197,7 +197,14 @@ async def hr_data(tmp_path, monkeypatch):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'hr.db'}")
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(database, "get_session_factory", lambda: sessions)
+    from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
+    from deerflow.persistence.organization.payroll import payroll_records
+
     tables = [
+        business_roles,
+        employee_accounts,
+        user_business_roles,
+        payroll_records,
         UserRow.__table__,
         OrganizationUnitRow.__table__,
         company_details,
@@ -268,6 +275,10 @@ async def hr_data(tmp_path, monkeypatch):
                     person("E", "离职后人员", "61003", date(2026, 9, 4), state="无效", event="4"),
                 ],
             )
+            for name, code in (("admin", "B"), ("branch", "A")):
+                rid = await session.scalar(select(personnel_records.c.record_id).where(personnel_records.c.psncode == code))
+                await session.execute(employee_accounts.insert().values(user_id=str(users[name].id), record_id=rid, psncode=code))
+                await session.execute(user_business_roles.insert().values(user_id=str(users[name].id), role_id="hr"))
         for user, code, include in (("admin", "61001", True), ("branch", "61003", False)):
             await save_account_grants(
                 str(users[user].id),
@@ -578,6 +589,7 @@ async def test_external_credentials_are_encrypted_and_query_requires_binding(hr_
     result = await query_hr_database(str(users["branch"].id), [SYSTEM], HRDatabaseQuery(action="companies", source=source.id))
     assert result.get("error")
 
+
 @pytest.mark.asyncio
 async def test_hr_profile_is_scoped_deduplicated_and_aggregate_only(hr_data):
     users, company_ids, _ = hr_data
@@ -599,3 +611,54 @@ async def test_hr_profile_is_scoped_deduplicated_and_aggregate_only(hr_data):
     assert "1990-01-01" not in str(profile)
     assert (await read("admin"))["summary"] == {"headcount": 2}
     assert (await read("branch", filters=[{"field": "sex", "value": "男"}]))["summary"] == {"headcount": 0}
+
+
+@pytest.mark.asyncio
+async def test_business_scope_salary_and_employee_binding(hr_data):
+    from app.gateway.organization.accounts import EmployeeAssignment, bind_employee
+    from deerflow.persistence.organization.business import user_business_roles
+    from deerflow.persistence.organization.payroll import payroll_records, simulate_salary
+
+    users, companies, sessions = hr_data
+    branch = str(users["branch"].id)
+    other = str(users["ungranted"].id)
+
+    async def report(**args):
+        return await query_hr_database(branch, [SYSTEM], HRDatabaseQuery(action="payroll", **args))
+
+    assert "error" in await report()
+    async with sessions.begin() as session:
+        await session.execute(user_business_roles.insert().values(user_id=branch, role_id="payroll"))
+        for rid in (1, 2, 3):
+            await session.execute(payroll_records.insert(), [dict(zip(payroll_records.c.keys(), x, strict=True)) for x in simulate_salary(rid, "主管")])
+        with pytest.raises(ValueError):
+            await bind_employee(session, other, EmployeeAssignment(company_id=companies["61003"], record_id=1, role_ids=["hr"]))
+        with pytest.raises(ValueError):
+            await bind_employee(session, other, EmployeeAssignment(company_id=companies["61003"], record_id=3, role_ids=["hr"]))
+    assert (await report())["totals"]["records"] == 13
+    assert "error" in await report(company_code="62001")
+    await save_account_grants(branch, AccountGrants(grants=[CompanyGrant(company_unit_id=companies["61003"], include_descendants=True)]))
+    assert (await report())["totals"]["records"] == 26
+    async with sessions.begin() as session:
+        await session.execute(user_business_roles.delete().where(user_business_roles.c.role_id == "payroll"))
+    assert "error" in await report()
+
+
+@pytest.mark.asyncio
+async def test_existing_accounts_pending_employee(hr_data):
+    from app.gateway.data_sources.payroll import business_access
+    from app.gateway.organization.accounts import directory
+    from deerflow.persistence.organization.business import employee_accounts, user_business_roles
+
+    users, _, sessions = hr_data
+    admin, branch = (str(users[k].id) for k in ("admin", "branch"))
+    async with sessions.begin() as session:
+        await session.execute(employee_accounts.delete())
+        for uid in (admin, branch):
+            await session.execute(user_business_roles.insert().values(user_id=uid, role_id="payroll"))
+        assert await business_access(session, admin, payroll=True)
+        assert await business_access(session, branch)
+        assert not await business_access(session, branch, payroll=True)
+        info = await directory(session)
+        assert info["accounts"][branch]["record_id"] is None
+        assert info["accounts"][branch]["role_ids"]

@@ -49,7 +49,7 @@ def decide_turn(question: str) -> Turn:
         if formats and not editing:
             return Turn("export", formats)
         return Turn("rewrite" if reference or editing else "chat", formats)
-    if _METHOD.search(text) and not re.search(r"(?:帮我|请|再|并|实际)(?:查|统计|计算|生成)|查询.+(?:人数|名单)|我属于|我在哪", text):
+    if _METHOD.search(text) and not re.search(r"(?:帮我|请|再|并|实际)(?:查|统计|计算|生成)|查询.+(?:人数|名单)|我属于|我在哪|发了多少|实发多少|应发多少", text):
         return Turn("chat")
     if _REFRESH.search(text):
         return Turn("report" if report else "data", formats)
@@ -61,6 +61,8 @@ def decide_turn(question: str) -> Turn:
         return Turn("rewrite", formats)
     if formats and reference and re.search(r"导出|转成|转为|转换|保存|输出|export", text):
         return Turn("export", formats)
+    if re.search(r"工资|薪资|薪酬|年终奖|实发收入|应发收入|五险二金|payroll", text):
+        return Turn("report" if report else "data", formats)
     if formats and not _READ.search(text) and (reference or not report or not _TOPIC.search(text) and re.search(r"导出|转成|转为|转换|保存|输出|export", text)):
         return Turn("export", formats)
     if report and re.search(r"人力|员工|人员|组织|部门|公司|统计|入职|离职|hr\b|personnel|月报|年报|季报|周报", text):

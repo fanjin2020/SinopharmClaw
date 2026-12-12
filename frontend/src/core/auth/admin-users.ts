@@ -3,6 +3,7 @@ import { z } from "zod";
 import { throwGatewayApiError } from "@/core/api/errors";
 import { fetch } from "@/core/api/fetcher";
 import { getBackendBaseURL } from "@/core/config";
+import type { Assignment } from "@/core/organization/directory";
 
 import { type User, userSchema } from "./types";
 
@@ -31,6 +32,7 @@ export interface UserAccountUpdate {
 export interface NewUserAccount {
   email: string;
   password: string;
+  assignment?: Assignment;
 }
 
 async function request(

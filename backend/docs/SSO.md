@@ -1,6 +1,6 @@
 # SSO / OIDC Authentication
 
-DeerFlow supports single sign-on (SSO) via any OpenID Connect (OIDC) 2.0 compliant provider. This includes Keycloak, Google Workspace, Azure AD, Okta, and many others.
+SinopharmClaw supports single sign-on (SSO) via any OpenID Connect (OIDC) 2.0 compliant provider. This includes Keycloak, Google Workspace, Azure AD, Okta, and many others.
 
 ## Architecture
 
@@ -49,7 +49,7 @@ Browser                      Gateway                    OIDC Provider
 - **State via signed cookie** — No server-side session store or Redis needed. The OIDC state (provider, nonce, code_verifier, next path) is signed with the JWT secret and stored in an HttpOnly cookie.
 - **PKCE + nonce enabled by default** — Even though confidential clients could use `client_secret`, PKCE provides an extra layer of security.
 - **No email auto-linking** — a pre-existing local (email/password) account is never auto-linked to an SSO identity. If the IdP-reported email collides with an existing local account, the SSO login is blocked with a 409 so an SSO login can never seize a password account.
-- **Existing DeerFlow JWT** — After successful OIDC authentication, DeerFlow creates its own JWT session cookie. The OIDC provider's tokens are never exposed to the browser.
+- **Existing SinopharmClaw JWT** — After successful OIDC authentication, SinopharmClaw creates its own JWT session cookie. The OIDC provider's tokens are never exposed to the browser.
 
 ## Configuration
 
@@ -109,7 +109,7 @@ providers:
     token_endpoint_auth_method: "client_secret_post"  # client_secret_post, client_secret_basic, 或无
 
     # 用户提供
-    auto_create_users: true         # 自动创建 DeerFlow 账户在第一个 SSO 登录(默认: true )
+    auto_create_users: true         # 自动创建 SinopharmClaw 账户在第一个 SSO 登录(默认: true )
     require_verified_email: true    # 拒绝未核实的电子邮件登录( 默认: true )
     allowed_email_domains: []       # 限于特定域( 默认: 无限制)
     admin_emails: []                # 自动授予这些邮件的管理员角色( 默认: 无)
@@ -144,7 +144,7 @@ providers:
 ```
 
 Authorization endpoints may include provider query parameters, such as
-`prompt=login` in the example above. DeerFlow preserves existing encoded query
+`prompt=login` in the example above. SinopharmClaw preserves existing encoded query
 values, blank values and repeated parameters when appending the login request
 parameters. This applies to both discovered endpoints and configured overrides.
 
@@ -206,7 +206,7 @@ docker run -d \
 6. Set a password (e.g. `testpass123`)
 7. Set **Temporary**: Off
 
-### 4. Configure DeerFlow
+### 4. Configure SinopharmClaw
 
 Add to `config.yaml`:
 
@@ -244,7 +244,7 @@ cd backend && make dev
 2. On the login page, click **Login with Keycloak**
 3. You'll be redirected to Keycloak's login page
 4. Log in with `testuser` / `testpass123`
-5. After successful authentication, you'll be redirected back to the DeerFlow workspace
+5. After successful authentication, you'll be redirected back to the SinopharmClaw workspace
 
 ## Account Settings for SSO Users
 
@@ -252,7 +252,7 @@ When a user logs in via SSO, the account settings page detects this (via the `oa
 
 - Displays the SSO provider name (e.g. "Keycloak") in the profile section
 - Replaces the password change form with an informational message
-- Password changes must be done through the SSO provider, not DeerFlow
+- Password changes must be done through the SSO provider, not SinopharmClaw
 
 The backend also rejects password change requests for OAuth users:
 

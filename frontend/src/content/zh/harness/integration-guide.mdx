@@ -1,6 +1,6 @@
 ---
 title: 集成指南
-description: DeerFlow Harness 不仅仅是一个独立应用程序——它是一个可以导入并在你自己的后端、API 服务器、自动化系统或多 Agent 协调器中使用的 Python 库。
+description: SinopharmClaw Harness 不仅仅是一个独立应用程序——它是一个可以导入并在你自己的后端、API 服务器、自动化系统或多 Agent 协调器中使用的 Python 库。
 ---
 
 import { Callout } from "nextra/components";
@@ -8,11 +8,11 @@ import { Callout } from "nextra/components";
 # 集成指南
 
 <Callout type="info" emoji="🔌">
-  DeerFlow Harness 可以嵌入任何 Python 应用程序。本指南涵盖在你自己的系统中将
-  DeerFlow 作为库使用的集成模式。
+  SinopharmClaw Harness 可以嵌入任何 Python 应用程序。本指南涵盖在你自己的系统中将
+  SinopharmClaw 作为库使用的集成模式。
 </Callout>
 
-DeerFlow Harness 不仅仅是一个独立应用程序——它是一个可以导入并在你自己的后端、API 服务器、自动化系统或多 Agent 协调器中使用的 Python 库。
+SinopharmClaw Harness 不仅仅是一个独立应用程序——它是一个可以导入并在你自己的后端、API 服务器、自动化系统或多 Agent 协调器中使用的 Python 库。
 
 ## 嵌入 DeerFlowClient
 
@@ -99,14 +99,14 @@ result = research_client.chat(
 
 ## 与 FastAPI 集成
 
-DeerFlow Gateway 本身是一个 FastAPI 应用程序。你可以将其作为子应用程序挂载：
+SinopharmClaw Gateway 本身是一个 FastAPI 应用程序。你可以将其作为子应用程序挂载：
 
 ```python
 from fastapi import FastAPI
 
 app = FastAPI()
 
-# 挂载 DeerFlow Gateway
+# 挂载 SinopharmClaw Gateway
 from app.gateway.app import app as gateway_app
 app.mount("/deerflow", gateway_app)
 ```

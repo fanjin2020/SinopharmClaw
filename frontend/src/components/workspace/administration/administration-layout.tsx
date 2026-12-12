@@ -1,6 +1,12 @@
 "use client";
 
-import { Building2, Network, UsersRound, Workflow } from "lucide-react";
+import {
+  Building2,
+  Network,
+  UsersRound,
+  Workflow,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -40,6 +46,7 @@ export function AdministrationLayout({
       icon: Network,
     },
     { href: ADMIN_PAGES.users, label: text.users.title, icon: UsersRound },
+    { href: ADMIN_PAGES.roles, label: "角色管理", icon: ShieldCheck },
   ];
   return (
     <WorkspaceSectionFrame title={text.title}>

@@ -10,6 +10,7 @@ export const ADMIN_PAGES = {
   companies: "/workspace/admin/companies",
   departments: "/workspace/admin/departments",
   users: "/workspace/admin/users",
+  roles: "/workspace/admin/roles",
 } as const;
 
 export function canManageWorkspace(user: User | null | undefined) {

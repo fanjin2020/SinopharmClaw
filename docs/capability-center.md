@@ -1,6 +1,6 @@
 # Capability Center integration contract
 
-Capability Center is a discovery and configuration layer over DeerFlow's existing
+Capability Center is a discovery and configuration layer over SinopharmClaw's existing
 MCP, Lark CLI, and skill services. It uses the existing administrator/user roles.
 Agent selections configure the tools and skills assembled for a run; they are not
 an authorization boundary. Customer-specific authorization can remain in the
@@ -48,7 +48,7 @@ HubSpot needs `crm.objects.companies.read` for company queries and
 `crm.objects.contacts.write` for contact creation. A read-only token can be used
 when only company lookup is needed; the provider rejects unauthorized writes.
 Notifications do not read chats, documents, or calendars and do not configure
-DeerFlow's incoming IM channels. Existing manually configured CLI connections
+SinopharmClaw's incoming IM channels. Existing manually configured CLI connections
 are not rewritten when the catalog entry changes.
 
 Configuration saves credentials without sending a message or creating a CRM

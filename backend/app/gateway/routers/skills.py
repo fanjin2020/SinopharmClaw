@@ -1002,6 +1002,116 @@ async def rollback_custom_skill(skill_name: str, body: SkillRollbackRequest, req
         raise HTTPException(status_code=500, detail=f"Failed to roll back custom skill: {str(e)}")
 
 
+async def _session_storage(request: Request, config: AppConfig):
+    from app.gateway.routers.auth import require_session_source
+    from deerflow.config.paths import make_safe_user_id
+
+    require_session_source(request)
+    user = await get_optional_user_from_request(request)
+    storage = await asyncio.to_thread(_get_user_skill_storage, config)
+    if not user or getattr(storage, "user_id", None) != make_safe_user_id(str(user.id)):
+        raise HTTPException(403, "请使用本人的登录会话")
+    return storage
+
+
+@router.get("/skills/library", summary="查看内置技能库与个人加密清单")
+async def skill_library(request: Request, response: Response, config: AppConfig = Depends(get_config)):
+    from deerflow.skills.projection import _load_public_skills
+    from deerflow.skills.storage.vault import locked_names
+
+    response.headers["Cache-Control"] = "private, no-store"
+    storage = await _session_storage(request, config)
+
+    def inventory():
+        entries = _load_public_skills(storage, enabled_only=False)
+        states = ExtensionsConfig.from_file()
+        return entries, states, locked_names(storage)
+
+    entries, states, locked = await asyncio.to_thread(inventory)
+    visible = await _filter_visible_skills(request, config, entries)
+    return {
+        "builtins": [{"name": s.name, "description": s.description, "removed": getattr(states.skills.get(s.name), "removed", False), "enabled": states.is_skill_enabled(s.name, "public")} for s in sorted(visible, key=lambda v: v.name)],
+        "locked": locked,
+    }
+
+
+@router.get("/skills/document/{skill_name}", summary="查看当前用户可见的技能说明文件")
+async def skill_document(skill_name: str, category: Literal["public", "custom"], request: Request, response: Response, config: AppConfig = Depends(get_config)):
+    from deerflow.skills.storage.vault import read_document
+
+    response.headers["Cache-Control"] = "private, no-store"
+    storage = await _session_storage(request, config)
+    matches = [s for s in await asyncio.to_thread(storage.load_skills, enabled_only=False) if s.name == skill_name and s.category == category]
+    if not matches or not await _filter_visible_skills(request, config, matches):
+        raise HTTPException(404, "技能不可用")
+    try:
+        return {"content": await asyncio.to_thread(read_document, storage, skill_name, category)}
+    except (ValueError, OSError) as exc:
+        raise HTTPException(404, "技能文档不可用") from exc
+
+
+@router.delete("/skills/library/{skill_name}", summary="从工作区移除内置技能")
+@router.post("/skills/library/{skill_name}", summary="恢复内置技能")
+async def change_builtin(skill_name: str, request: Request, config: AppConfig = Depends(get_config)):
+    from deerflow.skills.projection import _load_public_skills
+
+    await require_admin_user(request, detail=_ADMIN_REQUIRED_DETAIL)
+    storage = await _session_storage(request, config)
+    entries = await asyncio.to_thread(_load_public_skills, storage, enabled_only=False)
+    if not await _filter_visible_skills(request, config, [s for s in entries if s.name == skill_name]):
+        raise HTTPException(404, "内置技能不存在")
+    removed = request.method == "DELETE"
+
+    async def persist():
+        await asyncio.to_thread(_write_extensions_skill_state, storage, skill_name, not removed, rebuild_public_projection=True, removed=removed)
+        await asyncio.to_thread(clear_skills_system_prompt_cache)
+        await _publish_skills_cache_reset(None)
+
+    await await_drained(_drain_skill_mutation("library", persist))
+    return {"removed": removed}
+
+
+@router.post("/skills/vault/{skill_name}/{action}", summary="加密、私密查看或恢复本人创建的技能")
+async def private_skill(skill_name: str, action: Literal["lock", "view", "restore"], request: Request, response: Response, config: AppConfig = Depends(get_config)):
+    from deerflow.skills.storage.vault import lock_skill, unlock_skill
+
+    response.headers["Cache-Control"] = "private, no-store"
+    storage = await _session_storage(request, config)
+    # 手动验证请求体，防止框架在校验错误中回显口令。
+    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        raise HTTPException(415, "请使用 JSON 提交口令")
+    try:
+        payload = await request.json()
+        password = payload.get("password") if isinstance(payload, dict) else None
+        if not isinstance(password, str):
+            raise ValueError("请输入加密口令")
+        SkillStorage.validate_skill_name(skill_name)
+    except ValueError as exc:
+        raise HTTPException(400, "请检查技能名称与口令") from exc
+
+    def perform():
+        with _custom_skill_mutation(storage):
+            if action == "lock":
+                lock_skill(storage, skill_name, password)
+                return ""
+            return unlock_skill(storage, skill_name, password, view_only=action == "view")
+
+    async def persist():
+        content = await asyncio.to_thread(perform)
+        if action != "view":
+            # 共享智能体的使用者也可能缓存了技能提示词。
+            await asyncio.to_thread(clear_skills_system_prompt_cache)
+            await _publish_skills_cache_reset(None)
+        return {"content": content}
+
+    try:
+        return await await_drained(_drain_skill_mutation("vault", persist))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "本人空间中没有该技能") from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.get(
     "/skills/{skill_name}",
     response_model=SkillResponse,
@@ -1040,6 +1150,7 @@ def _write_extensions_skill_state(
     enabled: bool,
     *,
     rebuild_public_projection: bool,
+    removed: bool | None = None,
 ) -> None:
     """Read-modify-write a skill's enabled state in the shared extensions_config.json.
 
@@ -1077,6 +1188,8 @@ def _write_extensions_skill_state(
             else:
                 raw_config = {"skills": {name: {"enabled": state.enabled} for name, state in get_extensions_config().skills.items()}}
             set_raw_skill_enabled(raw_config, skill_name, enabled)
+            if removed is not None:
+                raw_config["skills"][skill_name]["removed"] = removed
 
             validate_raw_extensions_config(raw_config)
             atomic_write_extensions_config(config_path, raw_config)

@@ -52,6 +52,7 @@ description: 接入系统库和外部 PostgreSQL 视图，核对人员字段、�
 
 | 操作 | 可以怎样问 | 主要参数或返回值 |
 | --- | --- | --- |
+| `payroll` | 我权限内每月工资、年终奖与实发是多少？ | 系统人力库按公司与薪资角色核验，使用 pay_start 和 pay_end 指定 202601 至 202612，pay_group 选 period、secondary、company、department 或 level。所有金额按人民币元返回。 |
 | `sources` | 这个智能体可以用哪些库？ | 返回已绑定且已登记的连接。多库时用 `source` 指定名称或标识。 |
 | `schema` | 能否按学历和性别交叉统计？ | 查看字段、类型和可用运算符。 |
 | `companies` | 查找名称含“东区”的公司。 | 用 `search` 查名称或编码，取得准确公司编码。 |

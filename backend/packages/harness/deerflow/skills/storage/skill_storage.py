@@ -375,7 +375,11 @@ class SkillStorage(ABC):
             from deerflow.config.extensions_config import ExtensionsConfig
 
             extensions_config = ExtensionsConfig.from_file()
-            skills = [dataclasses.replace(s, enabled=extensions_config.is_skill_enabled(s.name, s.category)) for s in skills]
+            skills = [
+                dataclasses.replace(s, enabled=extensions_config.is_skill_enabled(s.name, s.category))
+                for s in skills
+                if not (s.category == SkillCategory.PUBLIC and getattr(getattr(extensions_config, "skills", {}).get(s.name), "removed", False) is True)
+            ]
         except Exception as e:
             logger.warning("Failed to load extensions config: %s", e)
 

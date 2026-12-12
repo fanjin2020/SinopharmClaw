@@ -34,9 +34,11 @@ from deerflow.persistence.mcp_tasks.model import McpTaskRow
 from deerflow.persistence.models.run_event import RunEventRow, RunEventThreadSeqRow
 from deerflow.persistence.notification_deliveries.model import NotificationDeliveryRow
 from deerflow.persistence.organization.access import organization_user_grants
+from deerflow.persistence.organization.business import business_roles, employee_accounts, user_business_roles
 from deerflow.persistence.organization.database_sources import hr_database_sources, hr_system_database_sources
 from deerflow.persistence.organization.details import company_details, department_details
 from deerflow.persistence.organization.model import OrganizationUnitRow
+from deerflow.persistence.organization.payroll import payroll_records
 from deerflow.persistence.organization.personnel import personnel_records
 from deerflow.persistence.personal_access_tokens.model import PersonalAccessTokenRow
 from deerflow.persistence.projects.model import ProjectDocumentRow, ProjectRow
@@ -76,6 +78,10 @@ __all__ = [
     "company_details",
     "department_details",
     "personnel_records",
+    "business_roles",
+    "employee_accounts",
+    "user_business_roles",
+    "payroll_records",
     "PersonalAccessTokenRow",
     "ProjectDocumentRow",
     "ProjectRow",

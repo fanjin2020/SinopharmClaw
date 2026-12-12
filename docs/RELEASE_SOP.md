@@ -1,6 +1,6 @@
-# DeerFlow Release SOP
+# SinopharmClaw Release SOP
 
-Standard operating procedure for cutting a DeerFlow release. The goal is a
+Standard operating procedure for cutting a SinopharmClaw release. The goal is a
 self-consistent release: **every merged milestone PR is documented in English
 *and* Chinese**, a curated release-notes file ships, and the tree is bumped to
 the next development version.

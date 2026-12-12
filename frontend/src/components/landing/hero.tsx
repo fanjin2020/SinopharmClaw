@@ -3,6 +3,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -58,7 +59,7 @@ export function Hero({ className }: { className?: string }) {
         )}
       </div>
       <FlickeringGrid
-        className="absolute inset-0 z-0 mask-[url(/images/deer.svg)] mask-size-[100vw] mask-center mask-no-repeat md:mask-size-[72vh]"
+        className="absolute inset-0 z-0 mask-[url(/images/gorilla.svg)] mask-size-[100vw] mask-center mask-no-repeat md:mask-size-[72vh]"
         squareSize={4}
         gridGap={4}
         color={"white"}
@@ -66,6 +67,14 @@ export function Hero({ className }: { className?: string }) {
         flickerChance={0.25}
       />
       <div className="container-md relative z-10 mx-auto flex min-h-[92svh] flex-col items-center justify-center px-4 pt-20 pb-14">
+        <Image
+          src="/images/gorilla.svg"
+          unoptimized
+          alt=""
+          width={68}
+          height={68}
+          className="mx-auto mb-2"
+        />
         <h1 className="text-center text-5xl leading-tight font-bold break-words md:text-6xl">
           SinopharmClaw
         </h1>

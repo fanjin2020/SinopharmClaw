@@ -1,6 +1,6 @@
 ---
 name: image-generation
-description: Use this skill when the user requests to generate, create, imagine, or visualize images including characters, scenes, products, or any visual content. Supports structured prompts and reference images for guided generation.
+description: 根据描述和参考资料生成图片，支持插画、海报及多种视觉风格。
 ---
 
 # Image Generation Skill

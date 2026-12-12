@@ -22,6 +22,28 @@ import { useAuth } from "@/core/auth/AuthProvider";
 import { enUS } from "@/core/i18n/locales/en-US";
 import { isStaticWebsiteOnly } from "@/core/static-mode";
 
+rs.mock("@/core/organization/directory", () => ({
+  useDirectory: () => ({
+    data: {
+      units: [
+        {
+          id: "c1",
+          name: "华北公司",
+          code: "61001",
+          kind: "company",
+          active: true,
+        },
+      ],
+      roles: [{ id: "hr", name: "人事" }],
+      accounts: {},
+    },
+  }),
+  directoryApi: async () => [
+    { record_id: 8, psncode: "P008", psnname: "王明", deptname: "人力部" },
+  ],
+  refreshDirectory: (client: QueryClient) =>
+    client.invalidateQueries({ queryKey: ["admin-users"] }),
+}));
 rs.mock("@/core/auth/AuthProvider", () => ({ useAuth: rs.fn() }));
 rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: enUS }) }));
 rs.mock("@/core/auth/admin-users", () => ({
@@ -157,11 +179,25 @@ test("the admin creates a local account and the directory refreshes", async () =
   fireEvent.change(dialog.getByLabelText(text.initialPassword), {
     target: { value: password },
   });
+  fireEvent.change(dialog.getByLabelText(/所属公司/), {
+    target: { value: "c1" },
+  });
+  await dialog.findByRole("option", { name: /王明/ });
+  fireEvent.change(dialog.getByLabelText(/绑定员工/), {
+    target: { value: "8" },
+  });
+  fireEvent.click(dialog.getByLabelText("人事"));
   fireEvent.click(dialog.getByRole("button", { name: text.add }));
   await screen.findByText(created.email);
   expect(createUserAccount).toHaveBeenCalledWith({
     email: created.email,
     password,
+    assignment: {
+      company_id: "c1",
+      record_id: 8,
+      include_descendants: false,
+      role_ids: ["hr"],
+    },
   });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
@@ -186,6 +222,14 @@ test("a duplicate email keeps the form open and shows the translated error", asy
   fireEvent.change(dialog.getByLabelText(text.initialPassword), {
     target: { value: "Cedar-Maple-10" },
   });
+  fireEvent.change(dialog.getByLabelText(/所属公司/), {
+    target: { value: "c1" },
+  });
+  await dialog.findByRole("option", { name: /王明/ });
+  fireEvent.change(dialog.getByLabelText(/绑定员工/), {
+    target: { value: "8" },
+  });
+  fireEvent.click(dialog.getByLabelText("人事"));
   fireEvent.click(dialog.getByRole("button", { name: text.add }));
   expect((await dialog.findByRole("alert")).textContent).toBe(text.emailExists);
 });

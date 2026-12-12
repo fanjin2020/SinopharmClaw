@@ -14,12 +14,22 @@ import {
 import { Input } from "@/components/ui/input";
 import { GatewayApiError } from "@/core/api/errors";
 import { createUserAccount } from "@/core/auth/admin-users";
+import type { AdminUser } from "@/core/auth/admin-users";
 import { useI18n } from "@/core/i18n/hooks";
+import { directoryApi, type Directory } from "@/core/organization/directory";
+
+import { EmployeePicker } from "./employee-picker";
 
 export function CreateUserDialog({
   onClose,
   onCreated,
+  target,
+  directory,
+  companyId,
 }: {
+  target?: AdminUser;
+  directory: Directory;
+  companyId: string;
   onClose: () => void;
   onCreated: () => void;
 }) {
@@ -35,7 +45,7 @@ export function CreateUserDialog({
     if (pending) return;
     const form = new FormData(event.currentTarget);
     const email = form.get("email");
-    const password = form.get("password");
+    const password = target ? "" : form.get("password");
     if (typeof email !== "string" || typeof password !== "string") {
       setError(text.invalidAccount);
       return;
@@ -43,7 +53,30 @@ export function CreateUserDialog({
     setError("");
     setPending(true);
     try {
-      await createUserAccount({ email: email.trim(), password });
+      const company = form.get("company_id");
+      const assignment = {
+        company_id: typeof company === "string" ? company : "",
+        record_id: Number(form.get("record_id")),
+        include_descendants: form.has("include_descendants"),
+        role_ids: form
+          .getAll("role_ids")
+          .filter((item): item is string => typeof item === "string"),
+      };
+      if (
+        !assignment.company_id ||
+        !assignment.record_id ||
+        !assignment.role_ids.length
+      ) {
+        setError("请选择公司、员工和业务角色");
+        return;
+      }
+      if (target)
+        await directoryApi("directory/accounts/" + target.id, "PUT", {
+          email: email.trim(),
+          ...assignment,
+        });
+      else
+        await createUserAccount({ email: email.trim(), password, assignment });
       onCreated();
     } catch (failure) {
       if (
@@ -51,8 +84,8 @@ export function CreateUserDialog({
         failure.code === "email_already_exists"
       ) {
         setError(text.emailExists);
-      } else if (failure instanceof GatewayApiError && failure.status === 422) {
-        setError(text.invalidAccount);
+      } else if (failure instanceof GatewayApiError) {
+        setError(failure.message || text.invalidAccount);
       } else {
         setError(text.createFailed);
       }
@@ -68,10 +101,15 @@ export function CreateUserDialog({
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent showCloseButton={!pending}>
+      <DialogContent
+        className="max-h-[88vh] overflow-y-auto"
+        showCloseButton={!pending}
+      >
         <DialogHeader>
-          <DialogTitle>{text.add}</DialogTitle>
-          <DialogDescription>{text.createDescription}</DialogDescription>
+          <DialogTitle>{target ? "修改账号" : text.add}</DialogTitle>
+          <DialogDescription>
+            账号必须绑定一名有效员工。系统角色与业务角色分别管理。
+          </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={submit}>
           <fieldset className="space-y-4" disabled={pending}>
@@ -82,31 +120,40 @@ export function CreateUserDialog({
               <Input
                 id={emailId}
                 name="email"
+                defaultValue={target?.email}
+                readOnly={!!target?.oauth_provider}
                 type="email"
                 autoComplete="off"
                 required
               />
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor={passwordId} className="text-sm font-medium">
-                {text.initialPassword}
-              </label>
-              <Input
-                id={passwordId}
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                aria-describedby={`${passwordId}-hint`}
-                required
-                minLength={8}
-              />
-              <p
-                id={`${passwordId}-hint`}
-                className="text-muted-foreground text-sm"
-              >
-                {text.passwordHint}
-              </p>
-            </div>
+            {!target && (
+              <div className="space-y-1.5">
+                <label htmlFor={passwordId} className="text-sm font-medium">
+                  {text.initialPassword}
+                </label>
+                <Input
+                  id={passwordId}
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  aria-describedby={`${passwordId}-hint`}
+                  required
+                  minLength={8}
+                />
+                <p
+                  id={`${passwordId}-hint`}
+                  className="text-muted-foreground text-sm"
+                >
+                  {text.passwordHint}
+                </p>
+              </div>
+            )}
+            <EmployeePicker
+              directory={directory}
+              initial={target ? directory.accounts[target.id] : undefined}
+              companyId={companyId}
+            />
           </fieldset>
           {error && (
             <p role="alert" className="text-destructive text-sm">
@@ -123,7 +170,7 @@ export function CreateUserDialog({
               {t.common.cancel}
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? t.common.loading : text.add}
+              {pending ? t.common.loading : target ? "保存修改" : text.add}
             </Button>
           </DialogFooter>
         </form>

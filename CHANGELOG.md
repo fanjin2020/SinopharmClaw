@@ -1,11 +1,13 @@
 # Changelog
 
-All notable changes to DeerFlow are documented in this file.
+此处记录 SinopharmClaw 和上游版本的重要变化。
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+- 增加公司与部门树、员工绑定、业务角色、模拟薪酬汇总工具和薪酬报告技能。内置技能支持恢复，个人技能支持加密。修复连续追问，更新文档和品牌图标。
 
 - 修复智能体分配后自定义技能不能随智能体使用的问题。能力中心展示共享来源，聊天按当次授权读取技能，并沿用使用者的数据权限。
 

@@ -1558,10 +1558,9 @@ export const enUS: Translations = {
       filename: "Agent report",
     },
     settingsDatabaseContext: "Conversation context",
-    settingsDatabaseFollowUpContext:
-      "Use the previous question for explicit follow-ups",
+    settingsDatabaseFollowUpContext: "Conversation and follow-up context",
     settingsDatabaseContextHint:
-      "Enable this to use the previous question for explicit follow-ups. Disable it to handle each question independently. Quotes you add to the current question are available in both modes.",
+      "Use up to six recent turns by default. Follow-ups reuse relevant filters and check current permissions. When disabled, only the current question and its explicit quotes are used.",
     settingsDisplayName: "Display name",
     settingsDisplayNameTooLong:
       "Display name must be at most 100 Unicode code points.",

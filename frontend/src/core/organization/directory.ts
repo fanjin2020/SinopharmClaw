@@ -1,0 +1,86 @@
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+
+import { throwGatewayApiError } from "@/core/api/errors";
+import { fetch } from "@/core/api/fetcher";
+import { getBackendBaseURL } from "@/core/config";
+
+import { ORGANIZATION_QUERY_KEY } from "./api";
+
+export type Unit = {
+  id: string;
+  kind: "company" | "department";
+  name: string;
+  code: string;
+  parent_id: string | null;
+  company_id: string | null;
+  active: boolean;
+  set_id: string | null;
+};
+export type Role = {
+  id: string;
+  name: string;
+  people_access: boolean;
+  payroll_access: boolean;
+};
+export type Employee = {
+  record_id: number;
+  psncode: string;
+  psnname: string;
+  deptname: string;
+  postname?: string | null;
+};
+export type Assignment = {
+  company_id: string;
+  record_id: number;
+  include_descendants: boolean;
+  role_ids: string[];
+};
+export type Directory = {
+  units: Unit[];
+  roles: Role[];
+  accounts: Record<
+    string,
+    | (Assignment & Employee)
+    | (Omit<Assignment, "record_id"> & { record_id: null })
+  >;
+};
+
+export async function directoryApi<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  const res = await fetch(getBackendBaseURL() + "/api/v1/admin/" + path, {
+    method,
+    signal,
+    ...(body
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
+  if (!res.ok) await throwGatewayApiError(res, "操作失败，请核对输入及权限");
+  return (await res.json()) as T;
+}
+export function useDirectory(viewerId: string) {
+  return useQuery({
+    queryKey: [ORGANIZATION_QUERY_KEY, viewerId, "business-directory"],
+    queryFn: ({ signal }) =>
+      directoryApi<Directory>("directory", "GET", undefined, signal),
+    enabled: !!viewerId,
+    retry: false,
+  });
+}
+export async function refreshDirectory(client: QueryClient, viewerId: string) {
+  await Promise.all(
+    [
+      ["admin-users"],
+      [ORGANIZATION_QUERY_KEY, viewerId],
+      ["agents"],
+      ["employee-search"],
+      ["data-sources"],
+    ].map((queryKey) => client.invalidateQueries({ queryKey })),
+  );
+}

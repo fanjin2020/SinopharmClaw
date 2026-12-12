@@ -95,7 +95,10 @@ def _make_client(monkeypatch, *, caller: User, repo: _FakeRepo, roles: set[str] 
         request.state.auth_source = auth_source
         return await call_next(request)
 
+    from app.gateway.routers import business_roles
+
     app.include_router(admin_users.router)
+    app.include_router(business_roles.router)
     app.dependency_overrides[get_user_repository] = lambda: repo
     if roles is not None:
         # 活取全试:线路按要求时间拨打助攻。
@@ -133,6 +136,25 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
     admin = _make_user(system_role="admin", email="admin@example.com")
     client = _make_client(monkeypatch, caller=admin, repo=repo)
     body = {"email": "New.Employee@Example.com", "password": "Study-birch-bridge-72"}
+    assert client.post("/api/v1/admin/users", json=body).status_code == 422
+    from uuid import uuid4
+
+    import sqlalchemy as sa
+
+    company, department = str(uuid4()), str(uuid4())
+
+    async def prepare():
+        async with repo._sf.begin() as session:
+            for key, kind in ((company, "company"), (department, "department")):
+                await session.execute(sa.text("insert into organization_units (id,kind,code,name,active,company_id) values (:id,:kind,:id,:kind,1,:org)"), dict(id=key, kind=kind, org=company if kind == "department" else None))
+                await session.execute(sa.text(f"insert into organization_{kind}_details(unit_id) values (:id)"), dict(id=key))
+            await session.execute(
+                sa.text("insert into personnel_records(record_id,psncode,psnname,ismainjob,effstatus,begindate,company_unit_id,department_unit_id) values (91,'TEST91','员工甲','主职','有效','2020-01-01',:c,:d)"),
+                dict(c=company, d=department),
+            )
+
+    asyncio.run(prepare())
+    body["assignment"] = {"company_id": company, "record_id": 91, "include_descendants": True, "role_ids": ["hr"]}
     response = client.post("/api/v1/admin/users", json=body)
 
     assert response.status_code == 201
@@ -147,6 +169,22 @@ def test_admin_creates_local_user_without_switching_session(monkeypatch, tmp_pat
     duplicate = client.post("/api/v1/admin/users", json=body)
     assert duplicate.status_code == 409
     assert duplicate.json()["detail"]["code"] == "email_already_exists"
+    prefix = "/api/v1/admin/directory"
+    assert client.get(prefix).json()["accounts"][str(new_user.id)]["role_ids"] == ["hr"]
+    assert client.get(prefix + "/employees", params={"company_id": company, "q": "TEST"}).json()[0]["psncode"] == "TEST91"
+    role = {"name": "薪资复核", "payroll_access": True}
+    key = client.post(prefix + "/roles", json=role).json()["id"]
+    assert client.put(prefix + "/roles/" + key, json={**role, "name": "薪资审阅"}).status_code == 200
+    edit = {"email": "changed@example.com", **body["assignment"], "role_ids": [key]}
+    assert client.put(prefix + f"/accounts/{new_user.id}", json=edit).status_code == 200
+    assert client.delete(prefix + "/roles/" + key).status_code == 409
+    assert client.get(prefix).json()["accounts"][str(new_user.id)]["role_ids"] == [key]
+    target = f"/api/v1/admin/users/{new_user.id}"
+    assert client.delete(target).status_code == 409
+    assert client.patch(target, json={"disabled": True}).status_code == 200
+    assert client.delete(target).status_code == 200
+    assert asyncio.run(repo.get_user_by_id(str(new_user.id))) is None
+    assert client.delete(prefix + "/roles/" + key).status_code == 200
 
 
 def test_admin_create_user_rejects_bad_input_without_echoing_password(monkeypatch):

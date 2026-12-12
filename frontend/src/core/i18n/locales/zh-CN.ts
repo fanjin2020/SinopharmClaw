@@ -1459,9 +1459,9 @@ export const zhCN: Translations = {
       filename: "智能体报告",
     },
     settingsDatabaseContext: "对话上下文",
-    settingsDatabaseFollowUpContext: "明确追问时参考上一问",
+    settingsDatabaseFollowUpContext: "连续对话与追问",
     settingsDatabaseContextHint:
-      "开启后，仅明确承接上一问时才参考它。关闭后，每题独立处理。你在本轮主动引用的内容仍可使用。",
+      "开启后，默认最多参考本会话最近 6 轮。追问沿用相关条件，统计数据按当前权限重新查询。关闭后只使用本轮问题及主动引用。",
     settingsDisplayName: "显示名称",
     settingsDisplayNameTooLong: "显示名称不能超过 100 个 Unicode 码点。",
     settingsDisplayNameHint: "支持中文等 Unicode 字符，留空时使用智能体标识",

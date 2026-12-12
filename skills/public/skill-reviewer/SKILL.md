@@ -1,6 +1,6 @@
 ---
 name: skill-reviewer
-description: Reviews DeerFlow skill packages for readiness, triggers, safety boundaries, resources, and evidence. Invoke when users ask to audit, grade, or production-check an existing skill.
+description: 检查技能包的触发条件、执行流程、风险和可用性，并给出修改建议。
 allowed-tools:
   - review_skill_package
 ---

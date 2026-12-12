@@ -214,9 +214,14 @@ class LocalSkillStorage(SkillStorage):
 
     def _commit_skill_install(self, skill_dir: Path, skill_name: str, custom_dir: Path, target: Path) -> None:
         """Stage and move the validated skill into place (blocking; runs off the event loop)."""
-        from deerflow.skills.installer import _move_staged_skill_into_reserved_target
+        from deerflow.skills.installer import SkillAlreadyExistsError, _move_staged_skill_into_reserved_target
 
         with self._skill_projection_mutation(names=(skill_name,)):
+            if getattr(self, "user_id", None):
+                from deerflow.skills.storage.vault import vault_file
+
+                if vault_file(self, skill_name).exists():
+                    raise SkillAlreadyExistsError("同名技能已加密，请先解密恢复")
             with tempfile.TemporaryDirectory(prefix=f".installing-{skill_name}-", dir=custom_dir) as staging_root:
                 staging_target = Path(staging_root) / skill_name
                 shutil.copytree(skill_dir, staging_target)

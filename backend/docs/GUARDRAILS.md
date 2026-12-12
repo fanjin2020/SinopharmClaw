@@ -1,6 +1,6 @@
 # Guardrails: Pre-Tool-Call Authorization
 
-> **Context:** [Issue #1213](https://github.com/bytedance/deer-flow/issues/1213) — DeerFlow has Docker sandboxing and human approval via `ask_clarification`, but no deterministic, policy-driven authorization layer for tool calls. An agent running autonomous multi-step tasks can execute any loaded tool with any arguments. Guardrails add a middleware that evaluates every tool call against a policy **before** execution.
+> **Context:** [Issue #1213](https://github.com/bytedance/deer-flow/issues/1213) — SinopharmClaw has Docker sandboxing and human approval via `ask_clarification`, but no deterministic, policy-driven authorization layer for tool calls. An agent running autonomous multi-step tasks can execute any loaded tool with any arguments. Guardrails add a middleware that evaluates every tool call against a policy **before** execution.
 
 ## Why Guardrails
 
@@ -82,7 +82,7 @@ The `GuardrailMiddleware` implements `wrap_tool_call` / `awrap_tool_call` (the s
 
 ### Option 1: Built-in AllowlistProvider (Zero Dependencies)
 
-The simplest option. Ships with DeerFlow. Block or allow tools by name. No external packages, no passport, no network.
+The simplest option. Ships with SinopharmClaw. Block or allow tools by name. No external packages, no passport, no network.
 
 **config.yaml:**
 ```yaml
@@ -108,13 +108,13 @@ guardrails:
 
 **Try it:**
 1. Add the config above to your `config.yaml`
-2. Start DeerFlow: `make dev`
+2. Start SinopharmClaw: `make dev`
 3. Ask the agent: "Use bash to run echo hello"
 4. The agent sees: `Guardrail denied: tool 'bash' was blocked (oap.tool_not_allowed)`
 
 ### Option 2: OAP Passport Provider (Policy-Based)
 
-For policy enforcement based on the [Open Agent Passport (OAP)](https://github.com/aporthq/aport-spec) open standard. An OAP passport is a JSON document that declares an agent's identity, capabilities, and operational limits. Any provider that reads an OAP passport and returns OAP-compliant decisions works with DeerFlow.
+For policy enforcement based on the [Open Agent Passport (OAP)](https://github.com/aporthq/aport-spec) open standard. An OAP passport is a JSON document that declares an agent's identity, capabilities, and operational limits. Any provider that reads an OAP passport and returns OAP-compliant decisions works with SinopharmClaw.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -181,7 +181,7 @@ guardrails:
       passport_path: ./my-passport.json
 ```
 
-Any provider that accepts `framework` as a kwarg and implements `evaluate`/`aevaluate` works. The OAP standard defines the passport format and decision codes; DeerFlow doesn't care which provider reads them.
+Any provider that accepts `framework` as a kwarg and implements `evaluate`/`aevaluate` works. The OAP standard defines the passport format and decision codes; SinopharmClaw doesn't care which provider reads them.
 
 **What the passport controls:**
 
@@ -201,11 +201,11 @@ OAP providers may support different evaluation modes. For example, the APort ref
 | **Local** | Evaluates passport locally (bash script). | None | ~300ms |
 | **API** | Sends passport + context to a hosted evaluator. Signed decisions. | Yes | ~65ms |
 
-A custom OAP provider can implement any evaluation strategy -- the DeerFlow middleware doesn't care how the provider reaches its decision.
+A custom OAP provider can implement any evaluation strategy -- the SinopharmClaw middleware doesn't care how the provider reaches its decision.
 
 **Try it:**
 1. Install and set up as above
-2. Start DeerFlow and ask: "Create a file called test.txt with content hello"
+2. Start SinopharmClaw and ask: "Create a file called test.txt with content hello"
 3. Then ask: "Now delete it using bash rm -rf"
 4. Guardrail blocks it: `oap.blocked_pattern: Command contains blocked pattern: rm -rf`
 
@@ -250,7 +250,7 @@ Make sure `my_guardrail.py` is on the Python path (e.g. in the backend directory
 **Try it:**
 1. Create `my_guardrail.py` in the backend directory
 2. Add the config
-3. Start DeerFlow and ask: "Use bash to delete test.txt"
+3. Start SinopharmClaw and ask: "Use bash to delete test.txt"
 4. Your provider blocks it
 
 #### Optional: Runtime Attribution
@@ -259,7 +259,7 @@ Runtime attribution fields are optional. Providers that need richer policy conte
 
 | Field | Example use |
 |---|---|
-| `user_id` | Attach the authenticated DeerFlow user to a provider-side policy or audit record |
+| `user_id` | Attach the authenticated SinopharmClaw user to a provider-side policy or audit record |
 | `user_role` | Apply simple role-based policy, such as allowing an admin-only tool. Sourced from the authenticated user's `system_role` (renamed for the guardrail-facing surface, not a separate field) |
 | `oauth_provider` | Link a decision to an external identity provider, when present |
 | `oauth_id` | Link a decision to the external provider's subject/user id, when present |
@@ -301,7 +301,7 @@ class ContextAwareGuardrailProvider:
     async def aevaluate(self, request):
         # ``_decide`` 是内幕政策工作。审计书写屏蔽了文件一/O,
         # 所以从事件循环中卸下它与 ``asyncio.to_thread``
-        # DeerFlow 的 CI 中执行一个屏蔽- IO 大门。 如果
+        # SinopharmClaw 的 CI 中执行一个屏蔽- IO 大门。 如果
         # 您的政策评价本身确实屏蔽了I/O——对外政策服务，每个呼叫读取文件
         # ——也移动后面的 ``asyncio.to_thread``,或者
         # 执行本地的麻醉评估，并在这里等待。
@@ -310,7 +310,7 @@ class ContextAwareGuardrailProvider:
         return decision
 
     def _decide(self, request):
-        # 1. 将数据正常化 DeerFlow,以纳入政策背景。
+        # 1. 将数据正常化 SinopharmClaw,以纳入政策背景。
         context = {
             "tool_name": request.tool_name,
             "tool_input": request.tool_input,
@@ -333,7 +333,7 @@ class ContextAwareGuardrailProvider:
         # 2. 评估提供者确定的政策计划。
         result = self._evaluate_policy(self.policy, context)
 
-        # 3. 将策略结果转换回 DeerFlow 决定对象。
+        # 3. 将策略结果转换回 SinopharmClaw 决定对象。
         return GuardrailDecision(
             allow=result["allow"],
             reasons=[
@@ -434,7 +434,7 @@ defaults:
 
 ### Option 4: TypeSafe (Jev) Risk Gate (Network Provider)
 
-Ships with DeerFlow. Sends **one `noul` question** to [TypeSafe](https://docs.typesafe.ai/api) System One (`POST {base_url}/v1/systemone`) — "does executing this tool call risk an irreversible or out-of-scope side effect?" — and denies the call when the returned probability reaches `threshold`. It is the only provider here that sends tool arguments to a third party.
+Ships with SinopharmClaw. Sends **one `noul` question** to [TypeSafe](https://docs.typesafe.ai/api) System One (`POST {base_url}/v1/systemone`) — "does executing this tool call risk an irreversible or out-of-scope side effect?" — and denies the call when the returned probability reaches `threshold`. It is the only provider here that sends tool arguments to a third party.
 
 **config.yaml:**
 ```yaml
@@ -598,7 +598,7 @@ combine. Missing credential and model errors name the configured service.
                                 └──────────────────────────┘
 ```
 
-### DeerFlow Tool Names
+### SinopharmClaw Tool Names
 
 These are the tool names your provider will see in `request.tool_name`:
 
@@ -634,7 +634,7 @@ Standard codes used by the [OAP specification](https://github.com/aporthq/aport-
 
 ### Provider Loading
 
-DeerFlow loads providers via `resolve_variable()` -- the same mechanism used for models, tools, and sandbox providers. The `use:` field is a Python class path: `package.module:ClassName`.
+SinopharmClaw loads providers via `resolve_variable()` -- the same mechanism used for models, tools, and sandbox providers. The `use:` field is a Python class path: `package.module:ClassName`.
 
 The provider is instantiated with `**config` kwargs if `config:` is set, plus `framework="deerflow"` is always injected. Accept `**kwargs` to stay forward-compatible:
 

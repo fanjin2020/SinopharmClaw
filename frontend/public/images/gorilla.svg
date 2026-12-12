@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="戴眼镜的圆脸大猩猩">
+ <g stroke="#171d31" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#414965" d="M24 66C20 20 59 8 79 8c37 0 58 23 58 58 20-8 25 30 1 33 3 36-29 51-58 51S18 136 22 99C-2 96 3 58 24 66Z"/>
+  <path fill="#757e9c" stroke="none" d="M31 58C35 9 112-3 127 53 102 39 84 52 79 55 66 44 46 45 31 58Z"/>
+  <path d="M48 31q10-9 25-11M85 20l2 .3" stroke="#d7dff5" stroke-width="6" fill="none"/>
+  <path fill="#e9a67b" d="M31 85C28 60 49 45 78 62c15-17 55-14 51 23l-5 12c20 33-13 52-44 52s-63-19-44-52Z"/>
+  <path fill="#ffcf9f" stroke="none" d="M37 112q8-22 42-19t44 17c10 18-15 32-43 32s-50-13-43-30Z"/>
+  <path d="M15 77q-3 7 4 11m126-11q3 7-4 11" stroke="#d28a70" fill="none"/>
+  <path d="M23 72l9 3m97-4 8-4m-59 9q3-5 9-1" fill="none"/>
+  <g fill="#fff7ea" stroke-width="6"><circle cx="54" cy="78" r="23"/><circle cx="107" cy="74" r="22"/></g>
+  <g fill="#1b2237" stroke="none">
+   <ellipse cx="61" cy="80" rx="6" ry="9"/><ellipse cx="101" cy="76" rx="6" ry="9"/>
+   <circle cx="63" cy="76" r="2" fill="#fff"/><circle cx="103" cy="72" r="2" fill="#fff"/>
+  </g>
+  <path fill="#515870" d="M65 103c-6-11 2-16 15-16s21 5 15 16q-15 13-30 0Z" stroke-width="3"/>
+  <path d="m72 98 3 3m13-3-3 3M45 49q7-4 15-2m37-6q11-5 18 0"/>
+  <path d="M56 118q27 10 51-6c-9 25-38 27-51 6Z" fill="#a74751" stroke-width="4"/>
+  <path d="m86 120 2 7 10-3-1-7" fill="#fff" stroke-width="2"/>
+  <path d="m38 104 9 2m67-3 8-3" stroke="#ea876c" stroke-width="6"/>
+ </g>
+</svg>

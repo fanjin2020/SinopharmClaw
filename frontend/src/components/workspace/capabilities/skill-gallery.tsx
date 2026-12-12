@@ -56,6 +56,7 @@ import { env } from "@/env";
 import { CapabilityCard, CapabilityIcon } from "./capability-card";
 import { canDeleteSkill, SkillDeleteDialog } from "./skill-delete-dialog";
 import { SkillDiagnostics } from "./skill-diagnostics";
+import { SkillLibrary, SkillContent, BuiltinAction } from "./skill-library";
 import { presentSkill } from "./skill-presentation";
 
 const SkillExportDialog = dynamic(() => import("./skill-export-dialog"), {
@@ -235,6 +236,17 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
   };
   function deleteButton(skill: Skill) {
     if (
+      skill.category === "public" &&
+      isAdmin &&
+      env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true"
+    )
+      return (
+        <BuiltinAction
+          name={skill.name}
+          onChanged={() => setSelectedSkill(null)}
+        />
+      );
+    if (
       !canDeleteSkill(
         skill,
         isAdmin,
@@ -283,6 +295,9 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
       >
         <RuntimePreferencesDialog section="skills" />
         {reload}
+        {env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
+          <SkillLibrary admin={isAdmin} />
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -472,6 +487,16 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
               <div className="text-muted-foreground text-sm leading-7 whitespace-pre-wrap">
                 {selectedSkill.description}
               </div>
+              {env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" &&
+                (selectedSkill.category === "custom" ||
+                  selectedSkill.category === "public") && (
+                  <SkillContent
+                    key={selectedSkill.name}
+                    name={selectedSkill.name}
+                    category={selectedSkill.category}
+                    onChanged={() => setSelectedSkill(null)}
+                  />
+                )}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <span className="text-muted-foreground text-xs">
                   {selectedSkill.license || sourceLabel(selectedSkill)}

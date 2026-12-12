@@ -8,7 +8,7 @@ const meta: MetaRecord = {
     title: "功能设计与使用指南",
   },
   introduction: {
-    title: "上游框架简介",
+    title: "产品与运行框架",
   },
   harness: {
     title: "运行时开发参考",

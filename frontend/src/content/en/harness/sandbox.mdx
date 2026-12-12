@@ -9,7 +9,7 @@ import { Callout, Tabs } from "nextra/components";
 
 <Callout type="info" emoji="📦">
   The sandbox is the isolated workspace where the agent does file and
-  command-based work. It is what makes DeerFlow capable of real action, not just
+  command-based work. It is what makes SinopharmClaw capable of real action, not just
   conversation.
 </Callout>
 
@@ -17,7 +17,7 @@ The sandbox gives the Lead Agent a controlled environment where it can read file
 
 ## Sandbox modes
 
-DeerFlow supports four sandbox modes. Choose the one that fits your deployment:
+SinopharmClaw supports four sandbox modes. Choose the one that fits your deployment:
 
 ### LocalSandbox (default)
 
@@ -69,7 +69,7 @@ Install: `agent-sandbox` is already a core dependency of `deerflow-harness`, so 
 
 ### E2B Cloud Sandbox
 
-Commands run in an [E2B](https://e2b.dev) cloud micro-VM. Each thread is bound to its own sandbox via metadata, so the same DeerFlow thread keeps reaching the same e2b sandbox even across gateway restarts and across processes. The cloud VM is reaped automatically by e2b once the configured idle timeout elapses.
+Commands run in an [E2B](https://e2b.dev) cloud micro-VM. Each thread is bound to its own sandbox via metadata, so the same SinopharmClaw thread keeps reaching the same e2b sandbox even across gateway restarts and across processes. The cloud VM is reaped automatically by e2b once the configured idle timeout elapses.
 
 - **Best for**: hosted/serverless deployments, teams that do not want to operate Docker or Kubernetes themselves, workloads that need a real Jupyter kernel out of the box.
 - **Trade-off**: requires network access to the e2b control plane and an API key. Mounts are **one-shot uploads** at sandbox start (host bind-mounts are not possible because the sandbox lives in the cloud).
@@ -117,7 +117,7 @@ Install: `e2b-code-interpreter` is already a core dependency of `deerflow-harnes
 Get an API key at [e2b.dev/dashboard](https://e2b.dev/dashboard) and either set `sandbox.api_key` directly in `config.yaml` or export `E2B_API_KEY` in your `.env`.
 
 <Callout type="info">
-  Because e2b is a remote sandbox, DeerFlow's `/mnt/user-data` virtual prefix is
+  Because e2b is a remote sandbox, SinopharmClaw's `/mnt/user-data` virtual prefix is
   remapped onto `home_dir` (default `/home/user`) inside the cloud VM. Tools
   that read or write under `/mnt/user-data/...` continue to work transparently.
 </Callout>
@@ -186,7 +186,7 @@ sandbox:
       read_only: true
 ```
 
-If the configured `host_path` is not visible to the gateway process, DeerFlow
+If the configured `host_path` is not visible to the gateway process, SinopharmClaw
 logs an error and ignores that mount.
 
 ## Output truncation

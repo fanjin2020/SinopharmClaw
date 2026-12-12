@@ -14,8 +14,14 @@ import {
 import { useAuth } from "@/core/auth/AuthProvider";
 import { canManageWorkspace } from "@/core/auth/workspace-administration";
 import { useI18n } from "@/core/i18n/hooks";
+import {
+  useDirectory,
+  refreshDirectory,
+  directoryApi,
+} from "@/core/organization/directory";
 
 import { AdministrationHeading } from "./administration-heading";
+import { CompanyTree } from "./company-tree";
 import { CreateUserDialog } from "./create-user-dialog";
 
 export function UserManagement() {
@@ -44,9 +50,31 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
     queryFn: ({ signal }) => loadAdminUsers(signal),
   });
   const [pending, setPending] = useState(false);
+  const directory = useDirectory(viewerId);
+  const [company, setCompany] = useState("");
+  const [target, setTarget] = useState<AdminUser>();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  async function remove(row: AdminUser) {
+    if (
+      !window.confirm(
+        "确认删除已禁用账号 " + row.email + "？员工及薪酬记录将保留。",
+      )
+    )
+      return;
+    setPending(true);
+    setError(null);
+    try {
+      await directoryApi("users/" + row.id, "DELETE");
+      await refreshDirectory(client, viewerId);
+      toast.success("已删除账号");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "无法删除该账号");
+    } finally {
+      setPending(false);
+    }
+  }
   async function toggleDisabled(target: AdminUser) {
     setPending(true);
     setError(null);
@@ -69,62 +97,169 @@ function UserAccountList({ viewerId }: { viewerId: string }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2">
-        <Button onClick={() => setCreating(true)}>{text.add}</Button>
-        <Button
-          variant="outline"
-          disabled={users.isFetching}
-          onClick={() => void users.refetch()}
-        >
-          {t.administration.reload}
-        </Button>
+    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(230px,30%)_1fr]">
+      <div>
+        {directory.isError ? (
+          <p role="alert">无法加载组织，请刷新重试</p>
+        ) : (
+          <CompanyTree
+            units={directory.data?.units ?? []}
+            selected={company}
+            onSelect={setCompany}
+          />
+        )}
       </div>
-      {users.isLoading && <p role="status">{text.loading}</p>}
-      {(users.error ?? error) && (
-        // 一个区域，一个判定:一个失败的列表加载比一个 stale
-        // togging 错误要高。在一次成功的回放上反应
-        // -平分 `users.error`,因此横幅无法堆叠。
-        <div role="alert" className="text-sm text-red-500">
-          <p>{users.error ? text.failed : error}</p>
-        </div>
-      )}
-      {users.data?.length === 0 && <p>{text.empty}</p>}
-      <ul className="space-y-3">
-        {users.data?.map((row) => (
-          <li
-            key={row.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+      <div className="min-w-0 space-y-4">
+        {company && (
+          <h3 className="font-semibold">
+            {directory.data?.units.find((x) => x.id === company)?.name}
+          </h3>
+        )}
+        <div className="flex gap-2">
+          <Button
+            onClick={() => {
+              setTarget(undefined);
+              setCreating(true);
+            }}
           >
-            <div>
-              <p className="font-medium">{row.email}</p>
-              <p className="text-muted-foreground text-sm">
-                {text.role}: {row.system_role} ·{" "}
-                {row.disabled ? text.disabled : text.active}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              disabled={pending}
-              onClick={() => void toggleDisabled(row)}
-            >
-              {row.disabled ? text.enable : text.disable}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {creating && (
-        <CreateUserDialog
-          onClose={() => setCreating(false)}
-          onCreated={() => {
-            setCreating(false);
-            void client.invalidateQueries({
-              queryKey: ["admin-users", viewerId],
-            });
-            toast.success(text.created);
-          }}
-        />
-      )}
+            {text.add}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={users.isFetching}
+            onClick={() => {
+              void users.refetch();
+              void directory.refetch();
+            }}
+          >
+            {t.administration.reload}
+          </Button>
+        </div>
+        {users.isLoading && <p role="status">{text.loading}</p>}
+        {(users.error ?? error) && (
+          // 一个区域，一个判定:一个失败的列表加载比一个 stale
+          // togging 错误要高。在一次成功的回放上反应
+          // -平分 `users.error`,因此横幅无法堆叠。
+          <div role="alert" className="text-sm text-red-500">
+            <p>{users.error ? text.failed : error}</p>
+          </div>
+        )}
+        {users.data?.length === 0 && <p>{text.empty}</p>}
+        <ul className="space-y-3">
+          {users.data
+            ?.filter(
+              (row) =>
+                !company ||
+                directory.data?.accounts[row.id]?.company_id === company,
+            )
+            .map((row) => {
+              const account = directory.data?.accounts[row.id];
+              return (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+                >
+                  <div>
+                    <p className="font-medium">{row.email}</p>
+                    <p className="text-muted-foreground text-sm">
+                      {text.role}: {row.system_role} ·{" "}
+                      {row.disabled ? text.disabled : text.active}
+                    </p>
+                    {account ? (
+                      <div className="mt-2 text-sm">
+                        <p>
+                          {account.record_id
+                            ? [
+                                account.psnname,
+                                account.psncode,
+                                account.deptname,
+                              ].join(" · ")
+                            : "待绑定员工"}
+                        </p>
+                        <p>
+                          {
+                            directory.data?.units.find(
+                              (unit) => unit.id === account.company_id,
+                            )?.name
+                          }{" "}
+                          ·{" "}
+                          {account.include_descendants == null
+                            ? "未授予本公司权限"
+                            : account.include_descendants
+                              ? "包含下级"
+                              : "仅本公司"}
+                        </p>
+                        <p className="text-primary mt-1">
+                          {account.role_ids.length
+                            ? directory.data?.roles
+                                .filter((r) => account.role_ids.includes(r.id))
+                                .map((r) => r.name)
+                                .join(" / ")
+                            : "无业务角色"}
+                        </p>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground text-xs">
+                        待绑定员工
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={pending || !directory.data}
+                      onClick={() => {
+                        setTarget(row);
+                        setCreating(true);
+                      }}
+                    >
+                      修改
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => void toggleDisabled(row)}
+                    >
+                      {row.disabled ? text.enable : text.disable}
+                    </Button>
+                    {row.id !== viewerId &&
+                      row.system_role !== "admin" &&
+                      !row.oauth_provider && (
+                        <Button
+                          className="text-destructive"
+                          variant="ghost"
+                          title={row.disabled ? "删除账号" : "请先禁用账号"}
+                          disabled={pending || !row.disabled}
+                          onClick={() => void remove(row)}
+                        >
+                          删除
+                        </Button>
+                      )}
+                  </div>
+                </li>
+              );
+            })}
+        </ul>
+        {company &&
+          !users.data?.some(
+            (row) => directory.data?.accounts[row.id]?.company_id === company,
+          ) && (
+            <p className="text-muted-foreground text-sm">该公司还没有账号。</p>
+          )}
+        {creating && directory.data && (
+          <CreateUserDialog
+            target={target}
+            directory={directory.data}
+            companyId={company}
+            onClose={() => setCreating(false)}
+            onCreated={() => {
+              setCreating(false);
+              void refreshDirectory(client, viewerId);
+              toast.success(target ? "已修改账号" : text.created);
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -69,6 +69,81 @@ export const builtinSkillPresentation: Readonly<
     description: "系统检索和整理研究文献，梳理主题、证据与尚待解决的问题。",
     icon: FileSearchIcon,
   },
+  bootstrap: {
+    title: "首次使用引导",
+    description:
+      "通过对话了解工作目标、表达偏好和协作方式，生成个性化的 SOUL.md 文件。",
+    icon: SparklesIcon,
+  },
+  "chart-visualization": {
+    title: "统计图表",
+    description:
+      "根据汇总数据选择柱状图、折线图或饼图，核对标签、数值和单位后呈现结果。",
+    icon: ChartNoAxesCombinedIcon,
+  },
+  "claude-to-deerflow": {
+    title: "平台接口协作",
+    description:
+      "通过 SinopharmClaw 的 HTTP 接口处理会话、提交任务并查看执行结果。",
+    icon: SparklesIcon,
+  },
+  "code-documentation": {
+    title: "代码文档",
+    description: "阅读项目代码，编写接口说明、架构文档和开发使用指南。",
+    icon: SparklesIcon,
+  },
+  "consulting-analysis": {
+    title: "咨询分析",
+    description: "拆解业务问题、比较可行方案并形成有依据的咨询分析报告。",
+    icon: SparklesIcon,
+  },
+  "find-skills": {
+    title: "查找技能",
+    description: "按需要完成的任务检索可用技能，比较适用范围并提供安装指引。",
+    icon: SparklesIcon,
+  },
+  "github-deep-research": {
+    title: "代码仓库研究",
+    description: "对 GitHub 仓库开展多轮研究，梳理架构、重要实现和项目演变。",
+    icon: SparklesIcon,
+  },
+  "music-generation": {
+    title: "音乐创作",
+    description: "根据主题、风格和情绪要求创作歌曲或纯音乐。",
+    icon: SparklesIcon,
+  },
+  "newsletter-generation": {
+    title: "简报制作",
+    description: "围绕指定主题筛选信息、提炼要点，整理成适合定期阅读的简报。",
+    icon: SparklesIcon,
+  },
+  "payroll-report": {
+    title: "薪酬统计报告",
+    description:
+      "汇总授权公司与部门的月薪和年终奖，核对个人五险二金、个税、应发及实发。",
+    icon: ChartNoAxesCombinedIcon,
+  },
+  "surprise-me": {
+    title: "创意惊喜",
+    description: "根据对话中的兴趣和偏好，设计新颖、有趣的个性化作品。",
+    icon: SparklesIcon,
+  },
+  "vercel-deploy": {
+    title: "网站部署",
+    description: "把网站或应用部署到 Vercel，查看预览地址和发布状态。",
+    icon: SparklesIcon,
+  },
+  "video-generation": {
+    title: "视频生成",
+    description: "根据文字或参考素材制作视频，组织镜头、动作与画面风格。",
+    icon: SparklesIcon,
+  },
+  "web-design-guidelines": {
+    title: "网页规范检查",
+    description:
+      "按网页设计规范检查界面的一致性、易用性和无障碍支持，并给出修正建议。",
+    icon: SparklesIcon,
+  },
 };
 
 export function presentSkill(skill: Skill, locale: string) {

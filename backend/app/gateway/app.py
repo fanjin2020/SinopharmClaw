@@ -1337,9 +1337,10 @@ This gateway provides runtime endpoints for agent runs plus custom endpoints for
     # 行政用户管理(名单+角色分配。 RFC )#4063/#3462)2个缺口。
     # 只有在启用了认证时才注册——表面没有意义
     # (而守卫无法到达),没有经过认证的呼叫者。
-    from app.gateway.routers import admin_users, organization
+    from app.gateway.routers import admin_users, business_roles, organization
 
     app.include_router(admin_users.router)
+    app.include_router(business_roles.router)
     app.include_router(organization.router)
     app.include_router(database_sources.router)
 

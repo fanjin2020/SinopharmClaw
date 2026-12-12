@@ -20,13 +20,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import IntegrityError
 
 from app.gateway.auth.errors import AuthErrorCode, AuthErrorResponse
-from app.gateway.auth.local_provider import LocalAuthProvider
-from app.gateway.auth.models import UserResponse
+from app.gateway.auth.models import User, UserResponse
+from app.gateway.auth.password import hash_password_async
 from app.gateway.auth.repositories.base import LastActiveAdminError, LastAdminRemainsError, UserNotFoundError
 from app.gateway.authz import assignable_role_names
 from app.gateway.deps import get_user_repository, require_admin_user
+from app.gateway.organization.accounts import EmployeeAssignment, bind_employee, remove_account
 from app.gateway.routers.auth import NewLocalAccount, require_session_source
 from app.gateway.sensitive_input import SensitiveInputRoute
 
@@ -38,6 +40,8 @@ router = APIRouter(prefix="/api/v1/admin/users", tags=["admin-users"])
 
 class CreateUserAccount(NewLocalAccount):
     """管理员为员工设置邮箱和初始密码。"""
+
+    assignment: EmployeeAssignment | None = None
 
     model_config = ConfigDict(extra="forbid")
 
@@ -70,8 +74,19 @@ async def create_user_account(request: Request, body: CreateUserAccount, reposit
     """使用管理员会话创建普通本地账号。"""
     await require_admin_user(request, detail="account creation requires an admin credential")
     require_session_source(request)
+    if not body.assignment:
+        raise HTTPException(422, "请选择公司、员工和业务角色")
+    user = User(email=body.email, password_hash=await hash_password_async(body.password), system_role="user", needs_setup=False)
     try:
-        user = await LocalAuthProvider(repository).create_user(email=body.email, password=body.password)
+        async with repository._sf.begin() as session:
+            await repository._serialize_account_role_mutation(session)
+            await repository._insert_user(session, user)
+            try:
+                await bind_employee(session, str(user.id), body.assignment)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+    except IntegrityError:
+        raise HTTPException(409, "员工或账号已被绑定") from None
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -130,3 +145,20 @@ async def update_user_account(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="cannot disable the last remaining active admin") from None
 
     return _to_response(user)
+
+
+@router.delete("/{user_id}")
+async def delete_user_account(request: Request, user_id: UUID, repository: SQLiteUserRepository = Depends(get_user_repository)):
+    await require_admin_user(request, detail="删除账号需要管理员权限")
+    require_session_source(request)
+    if str(request.state.user.id) == str(user_id):
+        raise HTTPException(409, "无法删除自己的账号")
+    try:
+        async with repository._sf.begin() as session:
+            await repository._serialize_account_role_mutation(session)
+            await remove_account(session, str(user_id))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    except IntegrityError:
+        raise HTTPException(409, "账号仍有关联数据，请保留禁用状态") from None
+    return {"success": True}

@@ -1,4 +1,4 @@
-# DeerFlow 项目 MVP —— Phase 2 设计（项目说明、文档、提升、回收站）
+# SinopharmClaw 项目 MVP —— Phase 2 设计（项目说明、文档、提升、回收站）
 
 **日期**: 2026-09-12
 **状态**: 评审草案（RFC v2，[issue #5160](https://github.com/bytedance/deer-flow/issues/5160)）

@@ -29,6 +29,9 @@ from deerflow.tools.hr_routing import decide_turn
         ("给我一份人力资源报告模板", "chat"),
         ("员工离职需要办理哪些手续", "chat"),
         ("人力资源报告如何导出 PDF？", "chat"),
+        ("请把这份薪酬报告导出 PDF", "export"),
+        ("我权限内12月工资发了多少钱，和11月相比怎样", "data"),
+        ("与上月相比，实发收入如何计算？", "chat"),
         ("帮我写一封通知", "chat"),
         ("请给我出一份本月人力资源报告", "report"),
         ("我们公司有多少人？", "data"),
@@ -122,3 +125,28 @@ def test_reference_window_does_not_cross_failed_turns():
     handler = Mock()
     response = mid.wrap_model_call(req, handler)
     assert "message_id=old" not in response.result[-1].text and not handler.called
+
+
+def test_connected_history_and_new_topic():
+    mid = HRDatabaseHistoryMiddleware()
+    turns = [HumanMessage("请查询61003公司薪酬情况"), AIMessage("上轮汇总结果"), HumanMessage("按部门拆一下"), AIMessage("部门汇总结果")]
+
+    def project(messages, current, middleware=mid):
+        request = ModelRequest(model=object(), messages=[*messages, HumanMessage(current)], tools=[query_hr_database])
+        view, _, _ = middleware._prepare(request)
+        return view.messages[0].text, view.tools
+
+    for follow in ("那12月呢", "只看主管", "再对比一下", "第二个呢"):
+        text, tools = project(turns, follow)
+        assert tools and "61003" in text and "按部门拆一下" in text
+    text, tools = project(turns, "为什么？")
+    assert not tools and "部门汇总结果" in text
+    text, tools = project(turns, "占比是多少？")
+    assert tools and "61003" in text
+    text, tools = project(turns, "换个话题，如何撰写工作计划")
+    assert not tools and "61003" not in text
+    chat = [HumanMessage("请把项目起名为梧桐"), AIMessage("梧桐计划，分为两阶段"), AIMessage("隐藏推理", additional_kwargs={"hide_from_ui": True})]
+    text, tools = project(chat, "展开第二阶段")
+    assert not tools and "梧桐计划" in text and "隐藏推理" not in text
+    assert "梧桐" not in project(chat, "继续", HRDatabaseHistoryMiddleware(history_turns=0))[0]
+    assert "梧桐" not in project(chat, "继续", HRDatabaseHistoryMiddleware(follow_up_context=False))[0]

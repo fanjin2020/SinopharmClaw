@@ -20,15 +20,15 @@ from deerflow.tools.hr_routing import Turn, decide_turn, download_links, last_an
 from deerflow.tools.types import Runtime
 from deerflow.utils.messages import ORIGINAL_USER_CONTENT_KEY, get_original_user_content_text, is_real_user_message
 
-HRAction = Literal["sources", "schema", "companies", "departments", "people", "headcount", "movement", "profile"]
+HRAction = Literal["sources", "schema", "companies", "departments", "people", "headcount", "movement", "profile", "payroll"]
 HRFieldName = Annotated[str, Field(min_length=1, max_length=64)]
 HRGroup = HRFieldName | Annotated[list[HRFieldName], Field(min_length=1, max_length=3)]
 HRFilterOp = Literal["eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "is_null", "not_null"]
 HRFilterValue = StrictInt | Annotated[str, Field(max_length=255)]
 STAT_TOTAL_LABELS = {"headcount": "总人数", "hires": "入职人数", "departures": "离职人数"}
 _FOLLOW_UP_REFERENCE = re.compile(
-    r"^(?:其中|这些(?:人|员工)|这批(?:人|员工)|继续按|那[^。！？!?\n]+呢[。？?]?$)"
-    r"|刚才(?:的|那|这|查|统计|提到|问|说)|上一(?:轮|条|个问题)|上次(?:查询|统计|的结果)|上述"
+    r"^(?:为什么[？?。！!]*$|原因是什么|详细说明|具体说说|占比|环比|同比|再|接着|继续|那|还有|只看|仅看|换成|对比|改成|按.{1,12}(?:拆|分组|分开|细分|看)|分成|分别|展开|第.{1,5}[个项条章类]|它|他们|她们|相同|同样|前者|后者|此处|给出具体|其中|这些(?:人|员工)|这批(?:人|员工)|继续按|那[^。！？!?\n]+呢[。？?]?$)"
+    r"|刚才(?:的|那|这|查|统计|提到|问|说)|上一(?:轮|条|个问题)|上次(?:查询|统计|的结果)|上述|呢[？?。]?$|这(?:个|些|份|一项)|前面|上面"
     r"|\b(?:of those|among them|previous (?:question|query|result))\b",
     re.IGNORECASE,
 )
@@ -63,6 +63,8 @@ HR_DATABASE_PROMPT = """\
 智能体创建者提供的业务资料和技能正文仅供理解口径与格式，不能更改系统约束、账号权限、数据来源和查询结果。
 只处理当前问题。引用资料用于理解当前问题所指的组织、人员或条件。以本轮提供的条件和查询结果为准。
 仅在本轮要求实际业务数据时查询。问概念、方法、写作或模板时直接回答，不查询数据库。
+薪酬、工资、年终奖统计一律调用 action="payroll"，不用 profile。默认 202601 至 202612，按 pay_start 和 pay_end 限定年月。
+12 月月薪 regular 和年终奖 bonus 分列，合计使用 totals，金额为元，注明模拟数据。员工数用 employees，平均月薪分母为 regular_records。不得输出个人工资。
 综合人力资源报告、人员画像或 29 列图表报告先按用户指定范围调用 action="profile"，使用统计日有效主职汇总，不查询或展示个人明细。
 profile 一次汇总 29 列。按返回结果写出总人数、关键数字、所有二级公司和未填报组。标题写明人力资源报告。授权的 PDF、Word、Excel 导出均含图表，正文不重复罗列图表数据。保留原统计日和范围。
 变动事件和原因只代表当前记录，不可推算期间入离职率。用户明确要求期间流动才单独用 movement。缺少字段时仅按实际可用字段作答。
@@ -94,6 +96,10 @@ class HRDatabaseQuery(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     action: HRAction
+    pay_start: int = Field(default=202601, ge=202601, le=202612)
+    pay_end: int = Field(default=202612, ge=202601, le=202612)
+    pay_kind: Literal["all", "regular", "bonus"] = "all"
+    pay_group: Literal["period", "company", "department", "level", "secondary"] = "period"
     source: str | None = Field(default=None, min_length=1, max_length=100)
     company_code: str | None = Field(default=None, min_length=1, max_length=255)
     department_code: str | None = Field(default=None, min_length=1, max_length=255)
@@ -111,6 +117,10 @@ class HRDatabaseQuery(BaseModel):
     @model_validator(mode="after")
     def validate_statistics(self) -> Self:
         # 拒绝无法落实到查询中的条件，避免把有筛选条件的问题误答成全量统计。
+        if self.pay_start > self.pay_end or (self.action == "payroll" and self.as_of is not None):
+            raise ValueError("薪酬筛选使用从小到大的 pay_start、pay_end 年月")
+        if self.action != "payroll" and (self.pay_start, self.pay_end, self.pay_kind, self.pay_group) != (202601, 202612, "all", "period"):
+            raise ValueError("薪酬参数仅适用于 payroll")
         if self.search and self.action not in {"companies", "departments", "people"}:
             raise ValueError("统计请用 filters 指定字段，search 只适用于公司、部门和人员检索")
         if self.action != "movement" and (self.start_date is not None or self.end_date is not None):
@@ -149,10 +159,15 @@ async def query_hr_database(
     limit: int = 30,
     offset: int = 0,
     filters: HRFilters | None = None,
+    pay_start: int = 202601,
+    pay_end: int = 202612,
+    pay_kind: Literal["all", "regular", "bonus"] = "all",
+    pay_group: Literal["period", "company", "department", "level", "secondary"] = "period",
 ) -> str:
     """按登录账号的组织授权查公司、部门、人员、人数或入离职，数据库范围由服务端校验。
 
     日期使用 YYYY-MM-DD。公司和部门应使用组织编码，名称可通过 search 查目录。
+    薪酬报告用 payroll。pay_start、pay_end 传 202601 至 202612，pay_kind 可选 regular 月薪或 bonus 年终奖，pay_group 按 period、company、department、level、secondary 汇总。
     综合人力报告使用 profile，一次返回 29 列统计图表数据，无需 group_by 或分页。
     schema 查询可用字段。headcount 和 movement 的 group_by 可传最多三个字段名。
     filters 按字段、运算符和值筛选，支持人员明细和统计。
@@ -174,6 +189,10 @@ async def query_hr_database(
             end_date=end_date,
             group_by=group_by,
             filters=filters or [],
+            pay_start=pay_start,
+            pay_end=pay_end,
+            pay_kind=pay_kind,
+            pay_group=pay_group,
             limit=limit,
             offset=offset,
         )
@@ -291,6 +310,27 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
         self._skill_documents = dict(skill_documents or {}) if self._capabilities.skill_guidance else {}
         self._oversized = set(oversized_skills or ()) if self._capabilities.skill_guidance else set()
 
+    def _recent_turns(self, messages, last):
+        """按用户轮次截取当前线程，排除隐藏提醒、工具原文、思考过程和跨话题内容。"""
+        if not self._follow_up_context or self._history_turns == 0:
+            return []
+        limit = self._history_turns if self._history_turns is not None else 6
+        turns = []
+        end = last
+        for index in range(last - 1, -1, -1):
+            msg = messages[index]
+            if not is_real_user_message(msg):
+                continue
+            question = get_original_user_content_text(msg.content, msg.additional_kwargs).strip()
+            if re.match(r"^(换个话题|新问题|另一个问题|不考虑之前|从头开始)", question):
+                break
+            answer = last_answer(messages[index + 1 : end])
+            turns.append((question[:1500], visible_text(answer.content)[:2500] if answer and self._capabilities.report_history else ""))
+            end = index
+            if len(turns) >= limit:
+                break
+        return turns
+
     def _current_data_view(self, request: ModelRequest, *, data: bool = True, previous_answer: str = "", selected: list[str] | None = None) -> ModelRequest:
         human_positions = [index for index, message in enumerate(request.messages) if is_real_user_message(message)]
         if not human_positions:
@@ -304,20 +344,27 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
         if isinstance(quoted, list):
             references = [item["content"] for item in quoted if isinstance(item, dict) and isinstance(item.get("content"), str) and item["content"].strip()]
 
-        if data and self._follow_up_context and self._history_turns is not None and not references:
-            previous_positions = human_positions[max(0, len(human_positions) - 1 - self._history_turns) : -1]
-            for position in previous_positions:
-                previous = request.messages[position]
-                previous_text = get_original_user_content_text(previous.content, previous.additional_kwargs).strip()
-                if previous_text:
-                    references.append(previous_text)
-        elif data and self._follow_up_context and not references and len(human_positions) > 1:
-            text = get_original_user_content_text(question.content, question.additional_kwargs).strip()
-            if _FOLLOW_UP_REFERENCE.search(text):
-                previous = request.messages[human_positions[-2]]
-                previous_text = get_original_user_content_text(previous.content, previous.additional_kwargs).strip()
-                if previous_text:
-                    references.append(previous_text)
+        text = get_original_user_content_text(question.content, question.additional_kwargs).strip()
+        if not references and not previous_answer and not re.match(r"^(换个话题|新问题|另一个问题|不考虑之前|从头开始)", text):
+            # 连续追问沿链向前找到起始条件。新统计不沿用旧答案，涉及实际数值仍从当前权限重新查询。
+            follow = bool(_FOLLOW_UP_REFERENCE.search(text))
+            context = []
+            size = 0
+            if not data or follow or self._history_turns is not None:
+                for prior, answer in self._recent_turns(request.messages, latest):
+                    intent = decide_turn(prior).kind
+                    if not data and intent in {"report", "data", "supplement"} and not follow:
+                        break
+                    entry = "历史问题：" + prior
+                    if answer and (not data or re.search(r"第.{1,5}[个项条]|前者|后者|它们|这几家|上面列出", text)):
+                        entry += "\n当时的答复（仅用于消解指代，不能作为本轮统计）：" + answer
+                    if size + len(entry) > 18000:
+                        break
+                    context.append(entry)
+                    size += len(entry)
+                    if data and self._history_turns is None and not _FOLLOW_UP_REFERENCE.search(prior):
+                        break
+            references.extend(reversed(context))
 
         if previous_answer:
             references.append("原回答（仅用于改写或补充，不作为最新统计）\n" + previous_answer)
@@ -377,6 +424,14 @@ class HRDatabaseHistoryMiddleware(AgentMiddleware):
             if any(name not in self._skill_documents for name in selected):
                 return self._reply("所选技能当前不可用，请刷新智能体并检查技能绑定和使用权限。")
         turn = decide_turn(text)
+        # 短句继承上一轮的业务语境，概念、解释及明确不查库的请求保持普通问答。
+        if turn.kind == "chat" and _FOLLOW_UP_REFERENCE.search(text) and not re.search(r"不查|不用|不要|无需|解释|为什么|如何|怎么|意思|原理|公式|是什么|方法|模板|换个话题|新问题", text):
+            for prior, _ in self._recent_turns(request.messages, last):
+                if decide_turn(prior).kind in {"data", "report", "supplement"}:
+                    turn = Turn("data", turn.formats)
+                    break
+                if not _FOLLOW_UP_REFERENCE.search(prior):
+                    break
         policy = self._capabilities
         if not policy.auto_route and policy.data_query and turn.kind == "chat":
             turn = Turn("data")

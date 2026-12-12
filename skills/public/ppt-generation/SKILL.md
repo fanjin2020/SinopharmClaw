@@ -1,6 +1,6 @@
 ---
 name: ppt-generation
-description: Use this skill when the user requests to generate, create, or make presentations (PPT/PPTX). Creates visually rich slides by generating images for each slide and composing them into a PowerPoint file.
+description: 按受众和场景组织资料，制作结构清晰、可演示的幻灯片。
 ---
 
 # PPT Generation Skill

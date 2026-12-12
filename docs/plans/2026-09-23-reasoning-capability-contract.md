@@ -14,7 +14,7 @@ delivers, the compatibility boundary, and the validation rules.
 
 ## Problem
 
-DeerFlow modeled reasoning support with two independent booleans and then
+SinopharmClaw modeled reasoning support with two independent booleans and then
 applied generic runtime values (`thinking_enabled`, `reasoning_effort`)
 uniformly across providers. Three things could not be expressed:
 
@@ -51,7 +51,7 @@ models:
       effort:
         values: [low, high, max]    # 提供方词汇，按显示顺序排列
         default: high               # 调用者不选择时使用( 也使用背景调用)
-        aliases:                    # DeerFlow 通用值 - > 提供方价值
+        aliases:                    # SinopharmClaw 通用值 - > 提供方价值
           minimal: low
           medium: high
         path: reasoning_effort      # 以序列方式排列值( 已点入标识符路径)

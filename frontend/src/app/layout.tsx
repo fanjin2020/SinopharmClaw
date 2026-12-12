@@ -8,7 +8,9 @@ import { DEFAULT_LOCALE } from "@/core/i18n/locale";
 
 export const metadata: Metadata = {
   title: "SinopharmClaw",
-  description: "A LangChain-based framework for building super agents.",
+  description:
+    "SinopharmClaw 企业智能体工作区，支持组织授权、数据问答和统计报告。",
+  icons: { icon: "/images/gorilla.svg", shortcut: "/favicon.ico?v=20261212" },
 };
 
 export default function RootLayout({

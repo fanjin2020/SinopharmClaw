@@ -1,6 +1,6 @@
 # Skill evolution host API (P0)
 
-DeerFlow supplies evidence, versioned candidate staging, checking, publication,
+SinopharmClaw supplies evidence, versioned candidate staging, checking, publication,
 and recovery. The learning strategy, candidate generation, quality evaluation,
 and product UI belong to the extension and are not included in this feature.
 
@@ -133,7 +133,7 @@ file. Recovery compares the exact package with those snapshots:
 - Neither: `NEEDS_REPAIR`; do not overwrite possible human work.
 
 Affected owner reads remain gated while publication is unresolved. Other owners
-remain usable. Recovery belongs to DeerFlow, so disabling or uninstalling the
+remain usable. Recovery belongs to SinopharmClaw, so disabling or uninstalling the
 originating plugin does not disable coordination or recovery.
 
 Administrators using session authentication can discover unresolved publication

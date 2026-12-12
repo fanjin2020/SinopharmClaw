@@ -1,4 +1,4 @@
-# DeerFlow Projects MVP — Phase 2 Design (Instructions, Documents, Promotion, Trash)
+# SinopharmClaw Projects MVP — Phase 2 Design (Instructions, Documents, Promotion, Trash)
 
 **Date**: 2026-09-12
 **Status**: Draft for review (RFC v2, [issue #5160](https://github.com/bytedance/deer-flow/issues/5160))

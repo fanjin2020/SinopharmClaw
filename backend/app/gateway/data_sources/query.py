@@ -22,6 +22,7 @@ from app.gateway.data_sources.database import (
     load_external_source,
     source_tables,
 )
+from app.gateway.data_sources.payroll import business_access, payroll_summary
 from app.gateway.data_sources.profile import personnel_profile
 from deerflow.persistence.organization.access import organization_user_grants
 from deerflow.persistence.organization.personnel import personnel_records
@@ -278,6 +279,11 @@ async def _query(connection, org, people, scope, request: HRDatabaseQuery) -> di
         if matching > 1:
             raise DataScopeError("同一部门编码匹配多个组织，请先用 departments 查目录，再传入唯一的 department_unit_id")
 
+    if request.action == "payroll":
+        if people is not personnel_records:
+            raise DataScopeError("薪酬报告仅支持已授权的系统人力数据库")
+        return await payroll_summary(connection, departments, request)
+
     if request.action == "companies":
         statement = select(companies.c.code, companies.c.name)
         if request.department_code or request.department_unit_id:
@@ -375,6 +381,8 @@ async def _read(user_id: str, source_ids: list[str], request: HRDatabaseQuery) -
     source = matches[0]
     limits = _authorized_companies(user_id, request)
     async with _session_factory()() as session, session.begin():
+        if request.action not in {"companies", "departments", "schema"} and not await business_access(session, user_id, payroll=request.action == "payroll"):
+            raise DataScopeError("当前账号没有薪资查询权限" if request.action == "payroll" else "当前业务角色无人员查询权限")
         if source.id == SYSTEM_HR_SOURCE_ID:
             if not await session.scalar(select(limits.exists())):
                 raise DataScopeError("当前账号没有该公司范围的人力数据查询权限")

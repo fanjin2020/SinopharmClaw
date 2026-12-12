@@ -1,8 +1,8 @@
-# DeerFlow TUI - Product and Engineering Spec
+# SinopharmClaw TUI - Product and Engineering Spec
 
 **Date**: 2026-06-13
 **Status**: Draft, ready for RFC discussion
-**Scope**: Hermes-like terminal UI for the DeerFlow 2.0 harness
+**Scope**: Hermes-like terminal UI for the SinopharmClaw harness
 
 **Revision 2026-06-24**: Reworked runtime ownership and session persistence after RFC #3540 feedback. The TUI runs embedded but reuses the same session/persistence layer (`ThreadMetaStore`) so terminal sessions are visible in the Web UI without running the Gateway. See [Runtime and Session Persistence](#runtime-and-session-persistence).
 
@@ -10,11 +10,11 @@
 
 ## Problem Statement
 
-DeerFlow has a capable embedded Python client and a full Gateway/Web UI, but no first-class terminal workbench. A plain command set would help scripts, but it would not cover the interactive developer experience we actually want: a persistent, keyboard-driven TUI where users can chat, switch threads, inspect tools, manage files, view live execution, trigger slash commands, and keep context without opening the browser.
+SinopharmClaw has a capable embedded Python client and a full Gateway/Web UI, but no first-class terminal workbench. A plain command set would help scripts, but it would not cover the interactive developer experience we actually want: a persistent, keyboard-driven TUI where users can chat, switch threads, inspect tools, manage files, view live execution, trigger slash commands, and keep context without opening the browser.
 
 Hermes Agent's TUI is a useful reference point: the terminal UI is a modern interactive surface backed by the same runtime as the classic CLI, shares sessions and slash commands, supports modal overlays, non-blocking input, live session switching, status indicators, and a TTY-aware fallback path.
 
-DeerFlow needs the same product shape:
+SinopharmClaw needs the same product shape:
 
 1. A terminal-native primary interface for users who live in the shell.
 2. The same agent behavior, memory, skills, MCP tools, sandbox behavior, and thread persistence as the web app and embedded client, converging on one shared session/persistence layer rather than a per-surface copy.
@@ -43,7 +43,7 @@ deerflow models list --json
 deerflow threads list --json
 ```
 
-The v1 TUI should run in embedded mode only. It should not require Gateway, frontend, nginx, or Docker services to be running, though it must honor the same `config.yaml`, `extensions_config.json`, runtime paths, sandbox configuration, tracing configuration, skills, memory, and checkpointer settings used by the rest of DeerFlow.
+The v1 TUI should run in embedded mode only. It should not require Gateway, frontend, nginx, or Docker services to be running, though it must honor the same `config.yaml`, `extensions_config.json`, runtime paths, sandbox configuration, tracing configuration, skills, memory, and checkpointer settings used by the rest of SinopharmClaw.
 
 Remote HTTP/Gateway mode can be added later as a transport option. The first implementation should ship a dependable local terminal workbench.
 
@@ -65,7 +65,7 @@ The TUI stays **embedded** (no Gateway, frontend, nginx, or Docker dependency) b
 
 ## Reference Behavior From Hermes
 
-The DeerFlow TUI should borrow product ideas, not implementation details, from Hermes:
+The SinopharmClaw TUI should borrow product ideas, not implementation details, from Hermes:
 
 1. Bare command launches an interactive terminal interface.
 2. TUI is backed by the same runtime as non-interactive commands.
@@ -80,23 +80,23 @@ The DeerFlow TUI should borrow product ideas, not implementation details, from H
 
 ## User Stories
 
-1. As a DeerFlow user, I want `deerflow` to open an interactive terminal UI, so that I can work without a browser.
-2. As a DeerFlow user, I want to continue the most recent thread, so that I can resume work quickly.
-3. As a DeerFlow user, I want to resume a specific thread by id or title, so that I can return to older work.
-4. As a DeerFlow user, I want a fixed composer with multiline editing, so that long prompts are comfortable to write.
-5. As a DeerFlow user, I want slash-command autocomplete, so that skills and commands are discoverable.
-6. As a DeerFlow user, I want `/model` to open a model picker, so that model switching is not a fragile text-only workflow.
-7. As a DeerFlow user, I want `/threads` or `/switch` to open a live thread switcher, so that I can move between active conversations.
-8. As a DeerFlow user, I want `/skills` to browse enabled and available skills, so that I can understand what the agent can do.
-9. As a DeerFlow user, I want tool calls and results to stream into a collapsible activity panel, so that I can inspect execution without losing the main answer.
-10. As a DeerFlow user, I want uploads and generated artifacts visible in a side panel, so that file-heavy workflows stay manageable.
-11. As a DeerFlow user, I want memory status and relevant injected facts visible on demand, so that persistent context is not mysterious.
-12. As a DeerFlow user, I want MCP servers and built-in tools visible on demand, so that tool availability is clear.
-13. As a DeerFlow user, I want status-line indicators for model, thread, token usage, run state, and sandbox mode, so that I know what environment I am driving.
-14. As a DeerFlow user, I want to interrupt a running agent with `Ctrl+C` or a new message, so that I can redirect work without restarting the TUI.
-15. As a DeerFlow user, I want clarification prompts to appear as focused overlays, so that I can answer them quickly.
-16. As a DeerFlow user, I want file path paste handling, so that pasted paths can become uploads or prompt text intentionally.
-17. As a DeerFlow user, I want command history and prompt drafts to survive transient UI redraws, so that I do not lose work.
+1. As a SinopharmClaw user, I want `deerflow` to open an interactive terminal UI, so that I can work without a browser.
+2. As a SinopharmClaw user, I want to continue the most recent thread, so that I can resume work quickly.
+3. As a SinopharmClaw user, I want to resume a specific thread by id or title, so that I can return to older work.
+4. As a SinopharmClaw user, I want a fixed composer with multiline editing, so that long prompts are comfortable to write.
+5. As a SinopharmClaw user, I want slash-command autocomplete, so that skills and commands are discoverable.
+6. As a SinopharmClaw user, I want `/model` to open a model picker, so that model switching is not a fragile text-only workflow.
+7. As a SinopharmClaw user, I want `/threads` or `/switch` to open a live thread switcher, so that I can move between active conversations.
+8. As a SinopharmClaw user, I want `/skills` to browse enabled and available skills, so that I can understand what the agent can do.
+9. As a SinopharmClaw user, I want tool calls and results to stream into a collapsible activity panel, so that I can inspect execution without losing the main answer.
+10. As a SinopharmClaw user, I want uploads and generated artifacts visible in a side panel, so that file-heavy workflows stay manageable.
+11. As a SinopharmClaw user, I want memory status and relevant injected facts visible on demand, so that persistent context is not mysterious.
+12. As a SinopharmClaw user, I want MCP servers and built-in tools visible on demand, so that tool availability is clear.
+13. As a SinopharmClaw user, I want status-line indicators for model, thread, token usage, run state, and sandbox mode, so that I know what environment I am driving.
+14. As a SinopharmClaw user, I want to interrupt a running agent with `Ctrl+C` or a new message, so that I can redirect work without restarting the TUI.
+15. As a SinopharmClaw user, I want clarification prompts to appear as focused overlays, so that I can answer them quickly.
+16. As a SinopharmClaw user, I want file path paste handling, so that pasted paths can become uploads or prompt text intentionally.
+17. As a SinopharmClaw user, I want command history and prompt drafts to survive transient UI redraws, so that I do not lose work.
 18. As an automation author, I want headless `--print` and `--json` modes, so that TUI work does not remove scriptability.
 19. As a maintainer, I want TUI tests at the UI-driver boundary, so that layout refactors do not silently break command behavior.
 20. As a package consumer, I want an installed `deerflow` binary to launch the TUI, so that the harness feels like a product, not only a library.
@@ -131,7 +131,7 @@ The TUI should use a predictable terminal workbench layout:
 
 ### Slash Commands
 
-Slash commands should be TUI-owned affordances over existing DeerFlow capabilities:
+Slash commands should be TUI-owned affordances over existing SinopharmClaw capabilities:
 
 | Command | TUI behavior |
 |---|---|
@@ -194,7 +194,7 @@ Headless JSON streaming should preserve `StreamEvent` semantics as newline-delim
 2. The TUI is the default interactive surface for TTY sessions.
 3. The TUI is backed by the embedded `DeerFlowClient` run path, not a new third runtime. Today `DeerFlowClient` and the Gateway's `run_agent()` share only the agent factory; v1 converges them on a shared session/persistence layer (see [Runtime and Session Persistence](#runtime-and-session-persistence)) instead of adding another divergent copy.
 4. Thread persistence, streaming semantics, uploads, artifacts, skills, MCP, memory, and cache invalidation remain owned by `DeerFlowClient` and existing harness modules. Session indexing (`thread_meta`) plus token-usage and title bookkeeping move into one shared module so the embedded TUI writes the same session records the Web UI reads, attributed to a single local default `user_id`. Web UI visibility therefore needs the shared store, not the Gateway process.
-5. The first TUI should prefer a Python-native TUI stack unless a prototype proves a Node/React terminal stack is materially better for DeerFlow. Python-native keeps packaging and runtime closer to the harness.
+5. The first TUI should prefer a Python-native TUI stack unless a prototype proves a Node/React terminal stack is materially better for SinopharmClaw. Python-native keeps packaging and runtime closer to the harness.
 6. If a Node TUI is chosen, it must be launched by the Python `deerflow` command and communicate through a narrow local protocol so `DeerFlowClient` remains the runtime owner.
 7. The TUI should support alternate-screen rendering, but headless mode and non-TTY fallback must remain available.
 8. The TUI should render tool activity as first-class UI state rather than mixing every event into the transcript.
@@ -232,7 +232,7 @@ Optional live tests:
 
 1. Replacing the web UI.
 2. Running or supervising Gateway/frontend/nginx services.
-3. Remote HTTP transport to an already-running DeerFlow server.
+3. Remote HTTP transport to an already-running SinopharmClaw server.
 4. Full desktop app.
 5. Voice mode.
 6. Shell completion generation.
@@ -252,6 +252,6 @@ When implementation lands, update:
 
 ## Further Notes
 
-The core product decision is TUI-first, CLI-second. `deerflow` should feel like a terminal workbench for the DeerFlow harness. Headless commands still matter, but they support automation rather than define the interactive product.
+The core product decision is TUI-first, CLI-second. `deerflow` should feel like a terminal workbench for the SinopharmClaw harness. Headless commands still matter, but they support automation rather than define the interactive product.
 
 The most important technical decision is runtime ownership. The TUI should be a UI shell over the existing embedded harness. It should not fork agent behavior away from `DeerFlowClient`, because that would split tests, persistence, streaming semantics, and tool behavior across surfaces. Concretely, v1 closes the existing split by moving session indexing and run bookkeeping into a layer shared by both `run_agent()` and `DeerFlowClient`, so terminal and web sessions stay consistent (see [Runtime and Session Persistence](#runtime-and-session-persistence)).
