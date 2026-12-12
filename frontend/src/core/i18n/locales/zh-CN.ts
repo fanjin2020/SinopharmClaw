@@ -1455,6 +1455,7 @@ export const zhCN: Translations = {
       denied: "该账号或智能体没有此导出权限。",
       unavailable: "没有找到已完成的回答，请确认会话和授权后重试。",
       failed: "导出失败。请核对表格大小或改用其他格式。",
+      preview: "预览报告",
       filename: "智能体报告",
     },
     settingsDatabaseContext: "对话上下文",

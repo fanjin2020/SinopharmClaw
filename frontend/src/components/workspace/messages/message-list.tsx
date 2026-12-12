@@ -999,6 +999,18 @@ export function MessageList({
       const actionTarget = [...messages]
         .reverse()
         .find((message) => message.type === "ai" && message.id);
+      // 标题只决定预览入口是否常驻。快照、可见性和导出权限均由网关复核。
+      const showPreview = Boolean(
+        !isStreaming &&
+        answerExportFormats?.includes("pdf") &&
+        actionTarget?.type === "ai" &&
+        !actionTarget.tool_calls?.length &&
+        !actionTarget.additional_kwargs?.report_download &&
+        !isHiddenFromUIMessage(actionTarget) &&
+        /报告|人员画像|人力分析|月报|年报|季报|周报|\breport\b/i.test(
+          extractContentFromMessage(actionTarget),
+        ),
+      );
       const assistantMessageIds = messages
         .filter((message) => message.type === "ai" && message.id)
         .map((message) => message.id)
@@ -1008,7 +1020,12 @@ export function MessageList({
       }
 
       return (
-        <div className="mt-2 flex justify-start gap-1 opacity-100 transition-opacity delay-200 duration-300 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 sm:opacity-0 sm:group-hover/assistant-turn:opacity-100">
+        <div
+          className={cn(
+            "mt-2 flex flex-wrap justify-start gap-1 opacity-100 transition-opacity delay-200 duration-300 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 sm:group-hover/assistant-turn:opacity-100",
+            !showPreview && "sm:opacity-0",
+          )}
+        >
           {clipboardData && <CopyButton clipboardData={clipboardData} />}
           {!isStreaming &&
           answerExportFormats?.length &&
@@ -1019,6 +1036,8 @@ export function MessageList({
           !isHiddenFromUIMessage(actionTarget) &&
           extractContentFromMessage(actionTarget).trim() ? (
             <AnswerExportActions
+              key={JSON.stringify([threadId, actionTarget.id, showPreview])}
+              showPreview={showPreview}
               threadId={threadId}
               messageId={actionTarget.id}
               formats={answerExportFormats}

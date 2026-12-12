@@ -77,3 +77,41 @@ test("服务端撤销权限后拒绝下载并提示", async () => {
     ),
   );
 });
+
+test("预览只显示已授权的 PDF，关闭后释放对象地址", async () => {
+  calls.fetch.mockResolvedValue(
+    new Response("pdf", {
+      headers: {
+        "content-disposition": "attachment; filename=report.pdf",
+        "content-type": "application/pdf",
+      },
+    }),
+  );
+  rs.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
+  const revoke = rs
+    .spyOn(URL, "revokeObjectURL")
+    .mockImplementation(() => undefined);
+  const view = render(
+    <AnswerExportActions
+      threadId="th"
+      messageId="a"
+      formats={["xlsx"]}
+      showPreview
+    />,
+  );
+  expect(screen.queryByRole("button", { name: "预览报告" })).toBeNull();
+  view.rerender(
+    <AnswerExportActions
+      threadId="th"
+      messageId="a"
+      formats={["pdf"]}
+      showPreview
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "预览报告" }));
+  const frame = await screen.findByTitle("预览报告");
+  expect(frame.getAttribute("src")).toBe("blob:preview");
+  expect(calls.fetch).toHaveBeenCalledTimes(1);
+  view.unmount();
+  expect(revoke).toHaveBeenCalledWith("blob:preview");
+});

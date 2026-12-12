@@ -6,7 +6,7 @@ The LangGraph backend provides sandbox execution, persistent memory, subagent de
 
 Service roles and ports: [root service topology](../AGENTS.md#service-topology).
 
-**人力调度与报告**  `deerflow/tools/hr_routing.py` 只根据当前原始提问分类，权限仍由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
+**人力调度与报告**  `deerflow/tools/hr_routing.py` 只根据当前原始提问分类，权限仍由网关控制。`data_sources/profile.py` 只接收已限定范围的有效主职快照。`report_export.py` 仅渲染可见答复，`report_charts.py` 核验所有图表的合计。三种导出复用同一条已授权的统计快照。`report_office.py` 生成 Word 内嵌工作簿及 Excel 原生图表，修改后需检查数据引用与缓存一致。接口改动需复测 `test_hr_routing.py`、`test_hr_database_sources.py` 和 `test_report_export.py`。
 
 **Runtime**:
 - `make dev`, Docker dev, and production all run the agent runtime in Gateway via `RunManager` + `run_agent()` + `StreamBridge` (`packages/harness/deerflow/runtime/`). Nginx exposes that runtime at `/api/langgraph/*` and rewrites it to Gateway's native `/api/*` routers.

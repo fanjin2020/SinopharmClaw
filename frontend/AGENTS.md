@@ -1,5 +1,7 @@
 # AGENTS.md
 
+报告预览复用单条回答的 PDF 下载接口。展示条件不代替网关鉴权，关闭或切换回答时释放临时地址。改动后运行 `answer-export-actions.dom.test.tsx`。
+
 DeerFlow frontend guidance source of truth; `CLAUDE.md` imports `@AGENTS.md`.
 
 ## Project Overview

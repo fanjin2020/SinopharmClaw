@@ -1557,7 +1557,8 @@ async def export_answer_report(thread_id: ThreadId, request: Request, message_id
     if not content or _message_additional_kwargs(row["content"]).get("report_download"):
         raise HTTPException(status_code=422, detail="此回答没有可导出正文")
     profile = None
-    if format == "pdf" and agent and agent.database_source_ids and agent.database_capabilities.data_query:
+    # 三种导出共用已授权回答的同一份快照，不因切换文件格式而重新查库。
+    if agent and agent.database_source_ids and agent.database_capabilities.data_query:
         profile = await _answer_profile(get_run_event_store(request), thread_id, row, user_id, agent.database_source_ids)
     try:
         payload = await asyncio.to_thread(render_report, content, format, profile=profile)

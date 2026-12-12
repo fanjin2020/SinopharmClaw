@@ -109,11 +109,19 @@ def test_export_only_visible_answer_from_selected_thread(monkeypatch):
             return len(re.findall(rb"/Type\s*/Page\b", pdf.content))
 
         assert pages() == 8
+
+        def charts(fmt):
+            with zipfile.ZipFile(io.BytesIO(get("target", fmt).content)) as archive:
+                return any("/charts/" in name for name in archive.namelist())
+
+        assert charts("docx") and charts("xlsx")
         scoped.database_source_ids = ["other"]
         assert pages() == 1
+        assert not charts("docx") and not charts("xlsx")
         scoped.database_source_ids = ["system-hr"]
         scoped.database_capabilities.data_query = False
         assert pages() == 1
+        assert not charts("docx") and not charts("xlsx")
         assert get("target", "bogus").status_code == 422
         scoped.database_capabilities.export_formats = []
         assert get("target").status_code == 403
@@ -165,3 +173,50 @@ def test_profile_pdf_paginates_every_secondary_company_once(monkeypatch):
     monkeypatch.setattr(ProfilePages, "bars", capture)
     assert render_report(SAMPLE, "pdf", profile=stats.finish()).startswith(b"%PDF-")
     assert rendered == units
+
+
+def _office_profile():
+    from datetime import date
+
+    from app.gateway.data_sources.profile import GROUP_FIELDS, PersonnelProfile
+
+    stats = PersonnelProfile(date(2026, 12, 12))
+    for i in range(25):
+        fields = {"sex": "男" if i < 18 else "女", "un2name": f"公司{i:02d}", "school": "=1+2", "degree": "学士" if i < 20 else "硕士"}
+        stats.add([tuple([fields.get(key, "分类") for key in GROUP_FIELDS] + [date(1981 + i, 1, 1), date(2020, 1, 1), date(2022, 2, 2), str(i), "d" + str(i), 1, 0])])
+    return stats.finish()
+
+
+@pytest.mark.parametrize("fmt", ["docx", "xlsx"])
+def test_office_charts_are_bound_to_verified_counts(fmt):
+    from xml.etree.ElementTree import fromstring
+
+    profile = _office_profile()
+    raw = render_report(SAMPLE, fmt, profile=profile)
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        assert archive.testzip() is None
+        charts = [n for n in archive.namelist() if "/charts/chart" in n and n.endswith(".xml")]
+        assert len(charts) >= 8
+        for name in charts:
+            tree = fromstring(archive.read(name))
+            values = tree.findall(".//{*}val/{*}numRef/{*}numCache/{*}pt/{*}v")
+            assert sum(int(v.text) for v in values) == 25
+            assert tree.find(".//{*}cat/{*}strRef/{*}f") is not None
+        if fmt == "docx":
+            books = [n for n in archive.namelist() if n.endswith(".xlsx")]
+            assert len(books) == len(charts)
+            assert len(fromstring(archive.read("word/document.xml")).findall(".//{*}chart")) == len(charts)
+            assert "公司24" in archive.read("word/document.xml").decode()
+        else:
+            from openpyxl import load_workbook
+
+            book = load_workbook(io.BytesIO(raw))
+            assert book.active.title == "人力图表"
+            assert len(book.active._charts) == len(charts)
+            cells = [c for row in book["汇总数据"] for c in row]
+            assert any(c.value == "公司24" for c in cells)
+            assert any(c.value == "=1+2" and c.data_type == "s" for c in cells)
+            assert all(c.data_type != "f" for c in cells)
+    profile["total"] += 1
+    with zipfile.ZipFile(io.BytesIO(render_report(SAMPLE, fmt, profile=profile))) as invalid:
+        assert not any("/charts/" in name for name in invalid.namelist())

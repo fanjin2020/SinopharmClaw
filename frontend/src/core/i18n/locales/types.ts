@@ -1269,6 +1269,7 @@ export interface Translations {
       denied: string;
       unavailable: string;
       failed: string;
+      preview: string;
       filename: string;
     };
     settingsDatabaseContext: string;

@@ -1554,6 +1554,7 @@ export const enUS: Translations = {
       unavailable:
         "The completed answer is unavailable. Check conversation access and try again.",
       failed: "Export failed. Check table size or try another format.",
+      preview: "Preview report",
       filename: "Agent report",
     },
     settingsDatabaseContext: "Conversation context",

@@ -12,7 +12,7 @@ SinopharmClaw 是基于 DeerFlow v2.2.0 的企业智能体工作台。使用者�
 
 在智能体设置中绑定人力数据源后，可单独设置普通问答、数据查询、技能、历史引用和 PDF、Word、Excel 导出。默认按本轮问题调度，解释公式、改写及导出原回答无需重查人力库。管理员可在「能力中心 → 技能 → 自定义」导出备份并删除可编辑的技能。
 
-[人力报告技能 V3](examples/hr-organization-personnel-report-v3/SKILL.md) 提供统计口径与图表说明。试问“请按我的授权范围生成一份涵盖 29 列的人力资源图表报告”。回答完成后，在下方选择 PDF。完整快照包含组织、职级、工龄、教育、地域、任职和字段核对等图表，直接附在回答正文之前。参阅[统计与导出说明](frontend/src/content/zh/application/configuration.mdx)。
+[人力报告技能 V3](examples/hr-organization-personnel-report-v3/SKILL.md) 提供统计口径与图表说明。试问“请按我的授权范围生成一份涵盖 29 列的人力资源图表报告”。回答完成后，可在下方预览报告并下载已开放的格式。完整统计快照可生成含专题图表的 PDF、含 12 张可编辑图表的 Word，以及带图表和汇总数据工作表的 Excel。无快照时保留原文。参阅[统计与导出说明](frontend/src/content/zh/application/configuration.mdx)。
 
 <a id="quick-start"></a>
 

@@ -10,14 +10,14 @@ from app.gateway.data_sources.profile import BANDS, GROUP_FIELDS
 
 W, H = A4
 INK = "#122D45"
-DARK = "#10364B"
+DARK = "#0C2B46"
 TEAL = "#007E77"
 JADE = "#39D0B2"
-BLUE = "#3466BC"
-AMBER = "#E7A24F"
-GRAY = "#4E687B"
+BLUE = "#3E6ADB"
+AMBER = "#E79536"
+GRAY = "#425D73"
 LINE = "#DBE5EB"
-PAPER = "#F3F7F9"
+PAPER = "#EEF3F7"
 WHITE = "#FFFFFF"
 PALETTE = (TEAL, BLUE, AMBER, "#8064AD", "#C77967", "#58A4AA")
 # 记录编号用于同日排序，姓名只计完整性。一个字段只列一次，便于与表结构比对。
@@ -55,7 +55,7 @@ def valid_profile(item) -> bool:
         for key, rows in groups.items():
             if not isinstance(rows, list) or len(rows) > (3000 if key == "un2name" else 9):
                 return False
-            if any(not isinstance(text, str) or len(text) > 512 or type(n) is not int or n <= 0 for text, n in rows):
+            if any(not isinstance(text, str) or not text.strip() or len(text) > 512 or any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF or ch in "\ufffe\uffff" for ch in text) or type(n) is not int or n <= 0 for text, n in rows):
                 return False
             if sum(n for _, n in rows) != total:
                 return False
@@ -94,7 +94,11 @@ class ProfilePages:
                 label += "…"
         self.c.setFillColor(HexColor(color))
         self.c.setFont(face, size)
-        {"left": self.c.drawString, "right": self.c.drawRightString, "center": self.c.drawCentredString}[align](x, H - y, label)
+        draw = {"left": self.c.drawString, "right": self.c.drawRightString, "center": self.c.drawCentredString}[align]
+        draw(x, H - y, label)
+        if bold and not label.isascii():
+            # 中文字体在精简服务器上可能只有常规字重，轻微叠印提升标题辨识度。
+            draw(x + min(0.48, size * 0.023), H - y, label)
 
     def box(self, x, y, w, h, color=WHITE, r=8):
         self.c.setFillColor(HexColor(color))
@@ -120,24 +124,26 @@ class ProfilePages:
         self.pages[index]()
         self.line(797)
         self.text(36, 817, "人力资源分析报告     /     " + (self.source or "有效主职人员") + "     /     单位为人", 8.5, GRAY)
-        self.text(559, 817, f"{index + 1:02d}   /   {len(self.pages):02d}", 10, TEAL, "right", bold=True)
+        self.text(559, 817, f"{index + 1:02d}", 10, TEAL, "right", bold=True)
         canvas.restoreState()
 
     def heading(self, title, note):
-        self.text(36, 94, title, 24)
+        self.box(36, 73, 4, 24, TEAL, 1)
+        self.text(50, 94, title, 23, bold=True)
+        self.text(559, 94, f"{self.index + 1:02d}", 26, "#7590A4", "right", bold=True)
         self.text(36, 119, note, 10, GRAY, limit=523)
 
     def title(self, x, y, title, aside="", w=523):
-        self.text(x + 16, y + 26, title, 13)
+        self.text(x + 16, y + 26, title, 13, bold=True)
         self.text(x + w - 16, y + 25, aside, 8.5, GRAY, "right", w * 0.54)
 
     def insight(self, y, title, body):
         self.box(36, y, 523, 65, "#E1F1EF")
         self.box(36, y, 4, 65, TEAL, 2)
-        self.text(52, y + 24, title, 11, TEAL, limit=490)
+        self.text(52, y + 24, title, 11.5, "#00605C", limit=490, bold=True)
         self.text(52, y + 45, body, 9.5, INK, limit=490)
 
-    def bars(self, rows, x, y, w, h, labelw, *, color=TEAL, percent=True):
+    def bars(self, rows, x, y, w, h, labelw, *, color=TEAL, percent=True, segmented=False):
         """每组条形按本图最大值缩放，右侧同时列出人数和占比。"""
         peak = max(n for _, n in rows)
         step = min(41, h / len(rows))
@@ -146,7 +152,9 @@ class ProfilePages:
         for i, (label, n) in enumerate(rows):
             yy = y + i * step + step / 2
             shade = "#97AABA" if label in ("其余类别合计", "未填报", "日期待核") else color
-            self.text(x, yy + 3, label, 9.4, INK, limit=labelw - 8)
+            if segmented:
+                shade = self._tone(i, label)
+            self.text(x, yy + 3, label, 10.2, INK, limit=labelw - 8)
             self.box(x + labelw, yy - 3.7, bw, 7.4, "#E8EFF2", 3)
             self.box(x + labelw, yy - 3.7, bw * n / peak, 7.4, shade, 3)
             self.text(x + w - (51 if percent else 0), yy + 3, f"{n:,}", 10, INK, "right", 49, bold=True)
@@ -158,6 +166,8 @@ class ProfilePages:
         step = w / len(rows)
         peak = max(n for _, n in rows)
         base = y + h - 25
+        for fraction in (0.5, 1.0):
+            self.line(base - (h - 55) * fraction, x, w)
         for i, (label, n) in enumerate(rows):
             center = x + (i + 0.5) * step
             height = (h - 55) * n / peak
@@ -172,13 +182,13 @@ class ProfilePages:
         if len(rows) > 4:
             self.bars(rows, x, y, w, h, 66, percent=False)
             return
-        radius = min(49, h * 0.4, w * 0.205)
+        radius = min(56, h * 0.405, w * 0.224)
         center = x + radius + 1
         top = y + h / 2
         angle = 90
         for i, (_, n) in enumerate(rows):
             fraction = n / self.total * 360
-            self.c.setFillColor(HexColor(PALETTE[i]))
+            self.c.setFillColor(HexColor(self._tone(i, rows[i][0])))
             self.c.wedge(center - radius, H - top - radius, center + radius, H - top + radius, angle - fraction, fraction, stroke=0, fill=1)
             angle -= fraction
         if hole:
@@ -189,41 +199,67 @@ class ProfilePages:
         step = min(36, h / len(rows))
         for i, (label, n) in enumerate(rows):
             ty = top + (i - (len(rows) - 1) / 2) * step
-            self.box(lx, ty - 9, 6, 6, PALETTE[i], 2)
+            self.box(lx, ty - 9, 6, 6, self._tone(i, label), 2)
             self.text(lx + 11, ty - 2, label, 9.5, INK, limit=x + w - lx - 11)
-            self.text(lx + 11, ty + 11, f"{n:,}   {self.pct(n)}", 9, GRAY, limit=x + w - lx - 11)
+            self.text(lx + 11, ty + 11, f"{n:,}   {self.pct(n)}", 9.4, INK, limit=x + w - lx - 11, bold=True)
 
     def overview(self):
-        self.box(36, 74, 523, 192, DARK, 12)
-        self.text(55, 111, "人力资源分析报告", 24, WHITE)
-        self.text(538, 109, "人员结构概览", 10, JADE, "right")
-        self.text(55, 145, "有效主职总人数", 10, JADE)
-        self.text(55, 198, f"{self.total:,}", 43, WHITE, limit=214, bold=True)
-        for x, label, val in [(304, "有人员的公司", self.p["companies"]), (433, "有人员的部门", self.p["departments"])]:
-            self.text(x, 145, label, 10, JADE)
-            self.text(x, 193, f"{val:,}", 29, WHITE, limit=95, bold=True)
-        self.text(55, 239, "按人员编码去重。统计日已失效的记录和兼职不计入总人数。各项占比独立四舍五入。", 10, WHITE)
-        self.box(36, 282, 249, 216)
-        self.title(36, 282, "性别构成", w=249)
-        self.pie("sex", 49, 326, 224, 144)
-        self.box(297, 282, 262, 216)
-        self.title(297, 282, "年龄分布", "按周岁", 262)
-        self.columns("age", 305, 328, 246, 150)
-        self.box(36, 514, 523, 175)
-        self.title(36, 514, "主要群体", "每个维度按人数列出首位类别")
+        """首页把规模、年龄、性别和三个核心占比放在同一视野内。"""
+        c = self.c
+        self.box(0, 0, W, 268, DARK, 0)
+        # 页眉曲线为纯矢量装饰，留在标题与数字之外，不代表历史趋势。
+        c.saveState()
+        c.setLineWidth(0.65)
+        for i in range(24):
+            c.setStrokeColor(HexColor("#156278" if i % 4 else "#228984"))
+            c.bezier(305 + i * 6, H + 12, 448, H - 24 - i * 2, 450 + i * 3, H - 137, W + 12, H - 60 - i * 5)
+        c.restoreState()
+        self.box(36, 29, 6, 14, JADE, 1)
+        self.box(45, 34, 5, 9, "#78ABFF", 1)
+        self.text(58, 41, "SinopharmClaw", 12, WHITE, bold=True)
+        self.text(36, 97, "人力资源分析报告", 30, WHITE, bold=True)
+        self.text(37, 124, f"统计日  {self.p['as_of']}      {self.source or '授权范围内的有效主职人员'}", 11, "#BBE1EE", limit=365)
+        self.box(36, 148, 523, 0.65, "#347187", 0)
+        for x, title, value, size in [(36, "有效主职人数", self.total, 40), (289, "覆盖公司", self.p["companies"], 32), (435, "覆盖部门", self.p["departments"], 32)]:
+            self.text(x, 177, title, 11, JADE)
+            self.text(x, 226, f"{value:,}", size, WHITE, limit=218 if x == 36 else 120, bold=True)
+        self.box(36, 283, 245, 229)
+        self.title(36, 283, "性别构成", "人数与占比", 245)
+        self.pie("sex", 50, 323, 219, 171)
+        self.box(293, 283, 266, 229)
+        self.title(293, 283, "年龄分布", "按周岁", 266)
+        self.columns("age", 304, 337, 244, 150)
+        self.box(36, 527, 523, 164)
+        self.title(36, 527, "主要群体", "每个维度中人数最多的类别")
         for i, (label, key) in enumerate([("职级", "jobname"), ("学历", "education"), ("工龄", "years")]):
             category, n = max(self.g[key], key=lambda r: r[1])
-            y = 574 + i * 42
-            self.text(52, y, label, 10, GRAY)
-            self.text(109, y, category, 11, INK, limit=130)
-            self.box(248, y - 7, 137, 7, LINE, 2)
-            self.box(248, y - 7, 137 * n / self.total, 7, PALETTE[i], 2)
-            self.text(465, y, f"{n:,}", 12, INK, "right", 68, bold=True)
+            y = 582 + i * 40
+            self.text(52, y, label, 10.5, GRAY)
+            self.text(104, y, category, 11, INK, limit=123, bold=True)
+            self.box(231, y - 8, 150, 9, LINE, 4)
+            self.box(231, y - 8, 150 * n / self.total, 9, PALETTE[i], 4)
+            self.text(464, y, f"{n:,}", 12, INK, "right", 70, bold=True)
             self.text(541, y, self.pct(n), 11, TEAL, "right", bold=True)
         if self.highlight:
             self.insight(709, *self.highlight)
         else:
-            self.insight(709, "统计范围", "各页均沿用本轮查询的组织范围和筛选条件。人口结构、岗位、学历等维度分别统计，不可跨图相加。")
+            age, n = max(self.g["age"], key=lambda row: row[1])
+            self.insight(709, f"年龄分组中，{age}共 {n:,} 人，占 {self.pct(n)}", "按人员编码去重。统计日已失效的记录和兼职不计入总数。各项占比分别四舍五入。")
+
+    def composition(self, key, x, y, w, *, limit=6):
+        """按总人数绘制组成条。长列表仅显示原始明细条形图，不把未显示项并入其他公司。"""
+        rows = self.g[key]
+        if len(rows) > limit:
+            return
+        left = x
+        for i, (name, n) in enumerate(rows):
+            width = w * n / self.total
+            self.box(left, y, width, 11, self._tone(i, name), 0)
+            left += width
+
+    @staticmethod
+    def _tone(i, label):
+        return "#859BAD" if label in ("其余类别合计", "未填报", "日期待核") else PALETTE[i % len(PALETTE)]
 
     def organizations(self):
         self.heading("组织与人员分布", "公司、部门按唯一标识计数。下图按二级公司简称和部门名称汇总人数。")
@@ -239,7 +275,8 @@ class ProfilePages:
             self.text(539, yy, f"均为 {low:,} 人" if low == high else f"{low:,} 至 {high:,} 人", 11, TEAL, "right")
         self.box(36, 294, 523, 201)
         self.title(36, 294, "二级公司分布", "后续单位见下页" if self.more else "所有填报类别及空值")
-        self.bars(self.g["un2name"][:6], 52, 336, 490, 141, 172)
+        self.composition("un2name", 52, 339, 490)
+        self.bars(self.g["un2name"][:6], 52, 360, 490, 121, 172, segmented=not self.more)
         self.box(36, 509, 523, 185)
         self.title(36, 509, "部门职能分布", f"按部门名称汇总，共 {self.p['distinct']['deptname']} 类")
         self.bars(self.g["deptname"], 52, 548, 490, 133, 125, color=BLUE)
@@ -319,7 +356,8 @@ class ProfilePages:
             self.text(x + 91, 236, self.pct(n), 10, TEAL)
         self.box(36, 291, 523, 172)
         self.title(36, 291, "当前记录的变动原因", "事件分布   " + "   ".join(f"{label} {n:,}" for label, n in self.g["trnsevent"]))
-        self.bars(self.g["reasonname"], 52, 333, 490, 116, 136)
+        self.composition("reasonname", 52, 331, 490)
+        self.bars(self.g["reasonname"], 52, 348, 490, 103, 136, segmented=True)
         self.box(36, 478, 523, 216)
         self.title(36, 478, "当前记录已生效时长", f"已填结束日期 {self.p['end_dated']:,} 人")
         self.columns("start", 55, 516, 483, 157)
