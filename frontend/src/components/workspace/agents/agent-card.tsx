@@ -34,8 +34,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { skillTitle } from "@/components/workspace/capabilities/skill-presentation";
 import { exportAgentPackage, useDeleteAgent } from "@/core/agents";
 import type { Agent } from "@/core/agents";
+import { agentSkillScope } from "@/core/agents/skill-scope";
 import { useI18n } from "@/core/i18n/hooks";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +115,16 @@ export function AgentCard({ agent }: AgentCardProps) {
   const displayName = agent.display_name?.length
     ? agent.display_name
     : agent.name;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { names, assigned } = agentSkillScope(agent);
+  const skillNames = agent.is_assigned ? names : agent.skills;
+  const skillLabel = agent.is_assigned
+    ? locale === "en-US"
+      ? "Shared skills"
+      : "共享技能"
+    : locale === "en-US"
+      ? "Bound skills"
+      : "已绑定技能";
   const router = useRouter();
   const deleteAgent = useDeleteAgent();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -204,8 +215,7 @@ export function AgentCard({ agent }: AgentCardProps) {
           )}
         </CardHeader>
 
-        {((agent.tool_groups?.length ?? 0) > 0 ||
-          (agent.skills?.length ?? 0) > 0) && (
+        {((agent.tool_groups?.length ?? 0) > 0 || skillNames != null) && (
           <CardContent className="pt-0 pb-3">
             <div className="flex flex-wrap gap-1">
               {agent.tool_groups?.map((group) => (
@@ -216,10 +226,19 @@ export function AgentCard({ agent }: AgentCardProps) {
                   className="text-xs"
                 />
               ))}
-              {agent.skills?.map((skill) => (
+              {skillNames != null && (
+                <p className="text-muted-foreground w-full pt-1 text-xs">
+                  {skillLabel} · {skillNames.length}
+                </p>
+              )}
+              {skillNames?.map((skill) => (
                 <TruncatedBadge
                   key={`sk:${skill}`}
-                  label={skill}
+                  label={skillTitle(
+                    skill,
+                    locale,
+                    assigned?.find((item) => item.name === skill)?.category,
+                  )}
                   variant="secondary"
                   className="text-xs"
                 />

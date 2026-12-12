@@ -45,6 +45,7 @@ import { Tooltip } from "@/components/workspace/tooltip";
 import { useActiveGoal } from "@/components/workspace/use-active-goal";
 import { WorkspaceSidebarTrigger } from "@/components/workspace/workspace-sidebar-trigger";
 import { useAgent } from "@/core/agents";
+import { agentSkillScope } from "@/core/agents/skill-scope";
 import { reportFormats } from "@/core/agents/types";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { hasPermission, PERMISSIONS } from "@/core/auth/permissions";
@@ -99,9 +100,16 @@ export default function AgentChatPage() {
     agent_name: string;
   }>();
 
-  const { agent, isLoading: agentSkillsLoading } = useAgent(agent_name);
+  const {
+    agent,
+    isLoading: agentSkillsLoading,
+    error: agentError,
+  } = useAgent(agent_name);
   // 授权读取失败时不展示旧数据，也不回退到个人技能库。
-  const assignedSkills = agent ? agent.assigned_skills : [];
+  const { assigned: assignedSkills, names: agentSkillNames } = useMemo(
+    () => agentSkillScope(agent),
+    [agent],
+  );
 
   const { threadId, setThreadId, isNewThread, setIsNewThread, isMock } =
     useThreadChat();
@@ -661,6 +669,13 @@ export default function AgentChatPage() {
                       />
                     </div>
                   )}
+                  {agentError && (
+                    <p role="alert" className="text-destructive mb-6 text-sm">
+                      {locale === "en-US"
+                        ? "Agent unavailable. Check access and reload."
+                        : "智能体加载失败，请确认授权并刷新页面。"}
+                    </p>
+                  )}
                   <InputBox
                     className={cn(
                       "bg-background/5 w-full",
@@ -675,7 +690,7 @@ export default function AgentChatPage() {
                     }
                     draftThreadId={isNewThread ? "new" : threadId}
                     draftAgentName={agent_name}
-                    agentSkillNames={agent?.skills}
+                    agentSkillNames={agentSkillNames}
                     agentSkillsLoading={agentSkillsLoading}
                     defaultModelName={agent?.model}
                     knowledgeScopeControl={

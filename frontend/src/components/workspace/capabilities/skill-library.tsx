@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { throwGatewayApiError } from "@/core/api/errors";
 import { fetch } from "@/core/api/fetcher";
 import { getBackendBaseURL } from "@/core/config";
+import { refreshSkillViews } from "@/core/skills/refresh";
 import type { Skill } from "@/core/skills/type";
 
 import { builtinSkillPresentation } from "./skill-presentation";
@@ -54,12 +55,7 @@ function showError(err: unknown) {
 
 function useRefreshSkills() {
   const client = useQueryClient();
-  return async () =>
-    Promise.all(
-      ["skills", "agents", "capabilities"].map((key) =>
-        client.invalidateQueries({ queryKey: [key] }),
-      ),
-    );
+  return () => refreshSkillViews(client);
 }
 
 export function BuiltinAction({

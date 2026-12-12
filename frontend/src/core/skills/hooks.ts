@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { enableSkill, SkillRequestError, uploadSkillArchive } from "./api";
+import { refreshSkillViews } from "./refresh";
 
 import { loadSkills } from ".";
 
@@ -33,7 +34,7 @@ export function useEnableSkill() {
       await enableSkill(skillName, enabled);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["skills"] });
+      return refreshSkillViews(queryClient);
     },
   });
 }
@@ -44,7 +45,7 @@ export function useUploadSkillArchive() {
     mutationFn: uploadSkillArchive,
     onSuccess: (result) => {
       if (result.success) {
-        void queryClient.invalidateQueries({ queryKey: ["skills"] });
+        return refreshSkillViews(queryClient);
       }
     },
   });

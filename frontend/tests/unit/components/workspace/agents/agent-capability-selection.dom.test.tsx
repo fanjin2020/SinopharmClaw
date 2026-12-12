@@ -11,7 +11,39 @@ rs.mock("@/core/agents", () => ({ useAgentToolGroups }));
 rs.mock("@/core/capabilities/hooks", () => ({
   useCapabilityInstallations: () => ({
     data: {
-      items: [{ id: "stats", name: "HR estimates", reference: "stats", installed: true }],
+      items: [
+        {
+          id: "stats",
+          name: "HR estimates",
+          reference: "stats",
+          installed: true,
+        },
+        {
+          id: "p",
+          name: "payroll-report",
+          reference: "payroll-report",
+          category: "public",
+          description: "薪酬统计",
+          installed: true,
+          enabled: true,
+        },
+        {
+          id: "v3",
+          name: "hr-v3",
+          reference: "hr-v3",
+          category: "custom",
+          description: "人力报告",
+          installed: true,
+          enabled: true,
+        },
+        {
+          id: "off",
+          name: "stopped",
+          reference: "stopped",
+          installed: true,
+          enabled: false,
+        },
+      ],
     },
     isLoading: false,
     isError: false,
@@ -127,4 +159,30 @@ describe("tool-group catalog availability", () => {
     ).toBe(true);
     expect(onChange).not.toHaveBeenCalled();
   });
+});
+
+it("按说明定位个人和内置技能，筛选后勾选不丢失已有绑定", () => {
+  const change = rs.fn();
+  render(
+    <AgentCapabilitySelection
+      databaseBound
+      plugins={null}
+      skills={["stats", "hr-v3"]}
+      toolGroups={null}
+      onPluginsChange={rs.fn()}
+      onSkillsChange={change}
+      onToolGroupsChange={rs.fn()}
+    />,
+  );
+  const search = screen.getByRole("searchbox", { name: "Search skills" });
+  expect(screen.getAllByRole("checkbox")[0]?.getAttribute("aria-label")).toBe(
+    "hr-v3",
+  );
+  expect(screen.getByLabelText<HTMLInputElement>(/stopped/).disabled).toBe(
+    true,
+  );
+  fireEvent.change(search, { target: { value: "薪酬" } });
+  expect(screen.queryByLabelText("hr-v3")).toBeNull();
+  fireEvent.click(screen.getByLabelText("payroll-report"));
+  expect(change).toHaveBeenCalledWith(["stats", "hr-v3", "payroll-report"]);
 });

@@ -146,6 +146,26 @@ export const builtinSkillPresentation: Readonly<
   },
 };
 
+// 展示名只用于界面和搜索，绑定、权限校验、会话引用始终使用技能标识。
+export function skillTitle(
+  name: string,
+  locale: string,
+  category?: string | null,
+) {
+  if (locale !== "zh-CN") return name;
+  if (
+    name === "hr-organization-personnel-report-v3" &&
+    (!category || category === "custom")
+  )
+    return "人力资源报告 V3";
+  if (
+    (!category || category === "public") &&
+    Object.hasOwn(builtinSkillPresentation, name)
+  )
+    return builtinSkillPresentation[name]?.title ?? name;
+  return name;
+}
+
 export function presentSkill(skill: Skill, locale: string) {
   const presentation =
     skill.category === "public" &&
@@ -153,7 +173,7 @@ export function presentSkill(skill: Skill, locale: string) {
       ? builtinSkillPresentation[skill.name]
       : undefined;
   return {
-    title: locale === "zh-CN" && presentation ? presentation.title : skill.name,
+    title: skillTitle(skill.name, locale, skill.category),
     description:
       locale === "zh-CN" && presentation
         ? presentation.description

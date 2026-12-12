@@ -86,11 +86,13 @@ export function CapabilityCard({
       <p className="text-muted-foreground mt-2 line-clamp-2 min-h-10 text-[13px] leading-5">
         {description}
       </p>
-      <div className="mt-6 flex min-h-8 items-center justify-between gap-2 border-t pt-4">
+      <div className="mt-6 flex min-h-8 flex-wrap items-center justify-between gap-2 border-t pt-4">
         <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
           {status}
         </div>
-        <div className="flex shrink-0 items-center gap-1">{children}</div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          {children}
+        </div>
       </div>
     </article>
   );

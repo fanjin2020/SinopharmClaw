@@ -3235,10 +3235,20 @@ export function InputBox({
               <PromptInputButton
                 aria-label={t.inputBox.mentionPicker}
                 data-testid="mention-button"
+                className={
+                  agentSkillNames != null
+                    ? "sm:w-auto sm:gap-1 sm:px-2"
+                    : undefined
+                }
                 disabled={composerLocked}
                 onClick={openMentions}
               >
                 <AtSignIcon className="size-4" />
+                {agentSkillNames != null && (
+                  <span className="hidden text-xs sm:inline">
+                    {t.inputBox.mentionSkills}
+                  </span>
+                )}
               </PromptInputButton>
             </Tooltip>
             <AddAttachmentsButton

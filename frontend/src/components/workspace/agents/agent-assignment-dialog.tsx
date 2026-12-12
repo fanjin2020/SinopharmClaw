@@ -69,6 +69,7 @@ export function AgentAssignmentDialog({
     try {
       const saved = await saveAgentAssignments(agent.name, draft);
       client.setQueryData(queryKey, saved);
+      void client.invalidateQueries({ queryKey: ["agents"] });
       toast.success(text.saved);
       onClose();
     } catch (failure) {

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { useI18n } from "@/core/i18n/hooks";
 import { deleteCustomSkill, SkillRequestError } from "@/core/skills/api";
+import { refreshSkillViews } from "@/core/skills/refresh";
 import type { Skill } from "@/core/skills/type";
 
 export function canDeleteSkill(
@@ -50,7 +51,7 @@ export function SkillDeleteDialog({
     // 也处理其他窗口已删除、提交成功但响应丢失等场景。
     onSettled: () =>
       Promise.all([
-        client.invalidateQueries({ queryKey: ["skills"] }),
+        refreshSkillViews(client),
         client.invalidateQueries({ queryKey: ["skill-diagnostics", userId] }),
       ]),
   });

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/core/i18n/hooks";
 import { loadSkillDiagnostics, reloadSkills } from "@/core/skills/api";
+import { refreshSkillViews } from "@/core/skills/refresh";
 
 export function SkillDiagnostics({
   userId,
@@ -28,7 +29,7 @@ export function SkillDiagnostics({
     mutationFn: reloadSkills,
     onSuccess: async () => {
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["skills"] }),
+        refreshSkillViews(client),
         client.invalidateQueries({ queryKey }),
       ]);
     },

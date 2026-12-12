@@ -19,6 +19,7 @@ import {
   type Ref,
 } from "react";
 
+import { skillTitle } from "@/components/workspace/capabilities/skill-presentation";
 import type { ConversationReference } from "@/core/conversation-references";
 import type { ExtensionMention } from "@/core/extensions/contracts";
 import {
@@ -102,7 +103,7 @@ export function MentionPicker({
   onClose: () => void;
   listId: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const labels = t.inputBox;
   const untitled = t.pages.untitled;
   const documents = useInfiniteProjectDocuments(projectId ?? "", {
@@ -125,7 +126,7 @@ export function MentionPicker({
       .filter((skill) => skill.enabled)
       .map((skill) => ({
         id: `skill:${skill.name}`,
-        label: skill.name,
+        label: skillTitle(skill.name, locale, skill.category),
         description: skill.description,
         selection: { kind: "skill", skill },
         selected: selectedSkills?.includes(skill.name),
@@ -172,7 +173,7 @@ export function MentionPicker({
       }
     }
     const filtered = result.filter((option) =>
-      `${option.label} ${option.description ?? ""}`
+      `${option.selection.kind === "skill" ? option.selection.skill.name : ""} ${option.label} ${option.description ?? ""}`
         .toLocaleLowerCase()
         .includes(filter),
     );
@@ -208,6 +209,7 @@ export function MentionPicker({
     references,
     filter,
     labels,
+    locale,
     untitled,
   ]);
   const available = options.filter((option) => !option.disabled);

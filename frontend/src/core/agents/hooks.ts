@@ -57,12 +57,20 @@ export function useAgentsApiEnabled() {
   };
 }
 
-export function useAgents() {
-  const { data, isLoading, error } = useQuery({
+export function useAgents(enabled = true) {
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["agents"],
     queryFn: () => listAgents(),
+    enabled,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
-  return { agents: error ? [] : (data ?? []), isLoading, error };
+  return {
+    agents: error || !enabled ? [] : (data ?? []),
+    isLoading,
+    error,
+    refetch,
+  };
 }
 
 export function useAgentToolGroups() {
@@ -78,6 +86,11 @@ export function useAgent(name: string | null | undefined) {
     queryKey: ["agents", name],
     queryFn: () => getAgent(name!),
     enabled: !!name,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+    // 共享智能体的创建者可在其他账号中增删技能，已打开的会话也要跟进。
+    refetchInterval: (query) =>
+      query.state.data?.is_assigned ? 30_000 : false,
   });
   return { agent: error ? null : (data ?? null), isLoading, error };
 }
@@ -118,9 +131,13 @@ export function useUpdateAgent() {
       name: string;
       request: UpdateAgentRequest;
     }) => updateAgent(name, request),
-    onSuccess: (_data, { name }) => {
-      void queryClient.invalidateQueries({ queryKey: ["agents"] });
-      void queryClient.invalidateQueries({ queryKey: ["agents", name] });
+    onSuccess: async (agent, { name }) => {
+      await queryClient.cancelQueries({ queryKey: ["agents", name] });
+      queryClient.setQueryData(["agents", name], agent);
+      await queryClient.invalidateQueries({
+        queryKey: ["agents"],
+        exact: true,
+      });
     },
   });
 }

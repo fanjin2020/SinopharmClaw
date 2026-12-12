@@ -1,5 +1,9 @@
 "use client";
 
+import { useState } from "react";
+
+import { Input } from "@/components/ui/input";
+import { skillTitle } from "@/components/workspace/capabilities/skill-presentation";
 import { useAgentToolGroups } from "@/core/agents";
 import { capabilityCopy } from "@/core/capabilities/copy";
 import { useCapabilityInstallations } from "@/core/capabilities/hooks";
@@ -19,20 +23,50 @@ function Selection({
   const { locale, t } = useI18n();
   const copy = capabilityCopy(locale);
   const query = useCapabilityInstallations(adapter);
+  const [search, setSearch] = useState("");
+  const isSkill = adapter === "skills";
+  const selected = value ?? [];
   const items = (query.data?.items ?? []).filter(
     (item) => item.installed && item.selectable !== false,
   );
   const options = new Map(
-    items.map((item) => [
-      adapter === "skills" ? item.reference : item.id,
-      adapter === "skills" && item.enabled === false
-        ? item.name + " (" + copy.disabledSkill + ")"
-        : item.name,
-    ]),
+    items.map((item) => [isSkill ? item.reference : item.id, item] as const),
   );
-  const selected = value ?? [];
-  for (const id of selected)
-    if (!options.has(id)) options.set(id, `${id} (${copy.unavailable})`);
+  // 只过滤显示项，保留搜索之外以及暂时不可用的历史绑定，避免保存时静默丢失。
+  const ids = Array.from(new Set([...options.keys(), ...selected]));
+  const searchLabel = locale === "en-US" ? "Search skills" : "搜索技能";
+  if (isSkill)
+    ids.sort(
+      (a, b) =>
+        Number(options.get(b)?.category === "custom") -
+        Number(options.get(a)?.category === "custom"),
+    );
+  const rows = ids.flatMap((id) => {
+    const item = options.get(id);
+    const title = isSkill ? skillTitle(id, locale, item?.category) : id;
+    const name = title === id ? (item?.name ?? id) : title;
+    if (
+      isSkill &&
+      ![id, name, item?.description]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase())
+    )
+      return [];
+    const disabled = isSkill && item?.enabled === false;
+    const label = disabled
+      ? name + " (" + copy.disabledSkill + ")"
+      : !item && !query.isLoading && !query.isError
+        ? name + " (" + copy.unavailable + ")"
+        : name;
+    const source =
+      isSkill && item?.category === "custom"
+        ? t.capabilities.custom
+        : isSkill && item?.category === "public"
+          ? t.capabilities.builtin
+          : null;
+    return [{ id, label, disabled, source }];
+  });
   return (
     <fieldset className="space-y-2 rounded-lg border p-3">
       <legend className="px-1 text-sm font-medium">
@@ -61,24 +95,60 @@ function Selection({
         </p>
       )}
       {(value !== null || explicitSelectionHint) && (
-        <div className="max-h-44 space-y-2 overflow-y-auto">
-          {[...options].map(([id, name]) => (
-            <label key={id} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={selected.includes(id)}
-                onChange={(event) =>
-                  onChange(
-                    event.target.checked
-                      ? [...selected, id]
-                      : selected.filter((item) => item !== id),
-                  )
-                }
+        <>
+          {isSkill && (
+            <div className="flex items-center gap-2">
+              <Input
+                type="search"
+                value={search}
+                placeholder={t.capabilities.searchSkills}
+                aria-label={searchLabel}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+                className="h-8 min-w-0 text-sm"
               />
-              {name}
-            </label>
-          ))}
-        </div>
+              <span className="text-muted-foreground shrink-0 text-xs">
+                {locale === "en-US" ? "Selected" : "已选"} {selected.length}
+              </span>
+            </div>
+          )}
+          <div className="max-h-60 space-y-2 overflow-y-auto overscroll-contain">
+            {isSkill && !rows.length && !query.isLoading && !query.isError && (
+              <p className="text-muted-foreground text-xs">
+                {t.capabilities.noResults}
+              </p>
+            )}
+            {rows.map(({ id, label, disabled, source }) => (
+              <label
+                key={id}
+                title={id}
+                className="flex items-center gap-2 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  aria-label={label}
+                  disabled={disabled && !selected.includes(id)}
+                  checked={selected.includes(id)}
+                  onChange={(event) =>
+                    onChange(
+                      event.target.checked
+                        ? [...selected, id]
+                        : selected.filter((item) => item !== id),
+                    )
+                  }
+                />
+                <span className="min-w-0 break-all">{label}</span>
+                {source && (
+                  <span className="text-muted-foreground ml-auto shrink-0 text-xs">
+                    {source}
+                  </span>
+                )}
+              </label>
+            ))}
+          </div>
+        </>
       )}
     </fieldset>
   );

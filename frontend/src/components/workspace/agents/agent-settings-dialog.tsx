@@ -85,7 +85,7 @@ export function AgentSettingsDialog({
   open,
   onOpenChange,
 }: AgentSettingsDialogProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const {
     models,
     isFetching: modelsFetching,
@@ -359,6 +359,14 @@ export function AgentSettingsDialog({
               onChange={setCapabilities}
             />
           )}
+          {databaseSources.length > 0 &&
+            (!capabilities.data_query || !capabilities.skill_guidance) && (
+              <p className="text-muted-foreground text-sm">
+                {locale === "en-US"
+                  ? "Bindings are retained. Enable data queries and skill guidance to use and share them."
+                  : "已保存的技能会保留。启用数据查询和技能指引后，获分配账号才能看到并使用这些技能。"}
+              </p>
+            )}
           <AgentCapabilitySelection
             databaseBound={databaseSources.length > 0}
             plugins={plugins}

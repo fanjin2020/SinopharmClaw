@@ -150,8 +150,18 @@ async def test_assign_use_and_revoke_agent(tmp_path: Path, monkeypatch):
         assert (await client.put("/api/agents/hr", headers=owner, json={"database_capabilities": {"skill_guidance": False}})).status_code == 200
         assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []
         assert (await client.put("/api/agents/hr", headers=owner, json={"database_capabilities": {"skill_guidance": True}})).status_code == 200
+        # 同一份授权同时继承个人和内置技能，更新其他设置不能清空绑定。
+        mixed = ["monthly", "payroll-report"]
+        assert (await client.put("/api/agents/hr", headers=owner, json={"skills": mixed})).json()["skills"] == mixed
+        assert (await client.put("/api/agents/hr", headers=owner, json={"description": "月报"})).json()["skills"] == mixed
+        inherited = (await client.get(shared_url, headers=reader)).json()
+        assert inherited["skills"] == mixed
+        assert [(item["name"], item["category"], item["editable"]) for item in inherited["assigned_skills"]] == [
+            ("monthly", "custom", False),
+            ("payroll-report", "public", False),
+        ]
         owner_storage.set_skill_enabled_state("monthly", False)
-        assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []
+        assert (await client.get(shared_url, headers=reader)).json()["skills"] == ["payroll-report"]
         owner_storage.set_skill_enabled_state("monthly", True)
         assert (await client.put("/api/agents/hr", headers=owner, json={"skills": []})).status_code == 200
         assert (await client.get(shared_url, headers=reader)).json()["assigned_skills"] == []

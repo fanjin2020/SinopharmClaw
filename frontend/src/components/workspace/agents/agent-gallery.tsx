@@ -22,7 +22,7 @@ import { AgentCard } from "./agent-card";
 
 export function AgentGallery() {
   const { t } = useI18n();
-  const { agents, isLoading } = useAgents();
+  const { agents, isLoading, error, refetch } = useAgents();
   const router = useRouter();
   const importAgent = useImportAgentPackage();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -112,6 +112,13 @@ export function AgentGallery() {
         {isLoading ? (
           <div className="text-muted-foreground flex h-40 items-center justify-center text-sm">
             {t.common.loading}
+          </div>
+        ) : error ? (
+          <div role="alert" className="flex items-center gap-2 text-sm">
+            {t.common.error}
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              {t.extensions.retry}
+            </Button>
           </div>
         ) : agents.length === 0 ? (
           <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">

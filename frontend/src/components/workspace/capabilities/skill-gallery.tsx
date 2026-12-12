@@ -38,6 +38,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RuntimePreferencesDialog } from "@/components/workspace/settings/runtime-preferences";
 import { useAgents } from "@/core/agents/hooks";
+import type { Agent } from "@/core/agents/types";
 import { useAuth } from "@/core/auth/AuthProvider";
 import { useI18n } from "@/core/i18n/hooks";
 import {
@@ -54,71 +55,122 @@ import type { Skill } from "@/core/skills/type";
 import { env } from "@/env";
 
 import { CapabilityCard, CapabilityIcon } from "./capability-card";
+import { SkillAgentAccess } from "./skill-agent-access";
 import { canDeleteSkill, SkillDeleteDialog } from "./skill-delete-dialog";
 import { SkillDiagnostics } from "./skill-diagnostics";
 import { SkillLibrary, SkillContent, BuiltinAction } from "./skill-library";
-import { presentSkill } from "./skill-presentation";
+import { presentSkill, skillTitle } from "./skill-presentation";
 
 const SkillExportDialog = dynamic(() => import("./skill-export-dialog"), {
   ssr: false,
 });
 
-function AssignedSkillGroups({ query }: { query: string }) {
-  const { agents, error } = useAgents();
-  const { locale } = useI18n();
+// 共享技能独立加载。个人目录失败、没有安装技能时，仍应能打开获分配的智能体。
+function useSharedSkills(query: string, enabled: boolean) {
+  const { agents, error, refetch, isLoading } = useAgents(enabled);
+  const { locale, t } = useI18n();
   const search = query.trim().toLowerCase();
   const groups = agents
     .filter((agent) => agent.is_assigned)
     .map((agent) => ({
       agent,
       skills: (agent.assigned_skills ?? []).filter((skill) =>
-        [agent.display_name, skill.name, skill.description]
+        [
+          agent.display_name,
+          skill.name,
+          skillTitle(skill.name, locale, skill.category),
+          skill.description,
+        ]
           .join(" ")
           .toLowerCase()
           .includes(search),
       ),
     }))
-    .filter(({ skills }) => skills.length > 0);
-  if (error || !groups.length) return null;
-  return (
-    <section className="bg-muted/25 space-y-3 rounded-xl border p-4">
-      <h3 className="text-sm font-semibold">
-        {locale === "en-US" ? "Skills shared through agents" : "智能体共享技能"}
-      </h3>
-      <p className="text-muted-foreground text-xs">
-        {locale === "en-US"
-          ? "Open an agent to use its read-only skills. Your own data permissions apply."
-          : "点击智能体名称即可使用。技能由创建者维护，查询仍按你的数据权限执行。"}
-      </p>
-      {groups.map(({ agent, skills }) => (
-        <div key={agent.name} className="space-y-2">
-          <a
-            href={`/workspace/agents/${encodeURIComponent(agent.name)}/chats/new`}
-            className="text-primary text-sm font-medium underline underline-offset-4"
-          >
-            {agent.display_name ?? agent.name}
-          </a>
-          <div className="flex flex-wrap gap-1.5">
-            {skills.map((skill) => (
-              <span
-                key={skill.name}
-                title={skill.description}
-                className="bg-background rounded-md border px-2 py-1 text-xs break-all"
-              >
-                {skill.name}
-              </span>
-            ))}
-          </div>
+    .filter(
+      ({ skills, agent }) =>
+        skills.length > 0 || (!search && agent.assigned_skills !== undefined),
+    );
+  if (!enabled) return { agents, shared: null };
+  if (error)
+    return {
+      agents,
+      shared: (
+        <div role="alert" className="flex items-center gap-2 text-sm">
+          {locale === "en-US"
+            ? "Could not load agent skills."
+            : "智能体技能加载失败。"}
+          <Button size="sm" variant="outline" onClick={() => void refetch()}>
+            {t.extensions.retry}
+          </Button>
         </div>
-      ))}
-    </section>
-  );
+      ),
+    };
+  if (isLoading)
+    return {
+      agents,
+      shared: (
+        <p className="text-muted-foreground text-sm">{t.common.loading}</p>
+      ),
+    };
+  if (!groups.length) return { agents, shared: null };
+  return {
+    agents,
+    shared: (
+      <section className="bg-muted/25 space-y-3 rounded-xl border p-4">
+        <h3 className="text-sm font-semibold">
+          {locale === "en-US"
+            ? "Skills shared through agents"
+            : "智能体共享技能"}
+        </h3>
+        <p className="text-muted-foreground text-xs">
+          {locale === "en-US"
+            ? "Open an agent to use its read-only skills. Your own data permissions apply."
+            : "点击智能体名称即可使用。技能由创建者维护，查询仍按你的数据权限执行。"}
+        </p>
+        {groups.map(({ agent, skills }) => (
+          <div key={agent.name} className="space-y-2">
+            <a
+              href={`/workspace/agents/${encodeURIComponent(agent.name)}/chats/new`}
+              className="text-primary text-sm font-medium underline underline-offset-4"
+            >
+              {agent.display_name ?? agent.name}
+            </a>
+            <span className="text-muted-foreground ml-2 text-xs">
+              {skills.length} {locale === "en-US" ? "skills" : "项技能"}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {!skills.length && (
+                <p className="text-muted-foreground text-xs">
+                  {locale === "en-US"
+                    ? "No shared skills available."
+                    : "当前没有可用的共享技能，请联系创建者核对绑定及启用状态。"}
+                </p>
+              )}
+              {skills.map((skill) => (
+                <span
+                  key={skill.name}
+                  title={skill.name + " · " + skill.description}
+                  className="bg-background rounded-md border px-2 py-1 text-xs break-all"
+                >
+                  {skillTitle(skill.name, locale, skill.category)}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+    ),
+  };
 }
 
 export function SkillGallery({ query = "" }: { query?: string } = {}) {
   const { t } = useI18n();
   const { user } = useAuth();
-  const { skills, isLoading, error } = useSkills();
+  const { skills, isLoading, error, refetch } = useSkills();
+  const { agents, shared } = useSharedSkills(
+    query,
+    !!user && env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true",
+  );
   const adminRequired =
     error instanceof SkillRequestError && error.isAdminRequired;
   return (
@@ -128,6 +180,7 @@ export function SkillGallery({ query = "" }: { query?: string } = {}) {
         env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
           <SkillDiagnostics key={user.id} userId={user.id} />
         )}
+      {(isLoading || error) && shared}
       {isLoading ? (
         <div className="text-muted-foreground text-sm">{t.common.loading}</div>
       ) : adminRequired ? (
@@ -137,15 +190,34 @@ export function SkillGallery({ query = "" }: { query?: string } = {}) {
       ) : error ? (
         <div>
           {t.common.error} {error.message}
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            {t.extensions.retry}
+          </Button>
         </div>
       ) : (
-        <SkillList key={user?.id} skills={skills} query={query} />
+        <SkillList
+          key={user?.id}
+          skills={skills}
+          query={query}
+          agents={agents}
+          shared={shared}
+        />
       )}
     </div>
   );
 }
 
-function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
+function SkillList({
+  skills,
+  query,
+  agents,
+  shared,
+}: {
+  skills: Skill[];
+  query: string;
+  agents: Agent[];
+  shared: ReactNode;
+}) {
   const { t, locale } = useI18n();
   const router = useRouter();
   function sourceLabel(skill: Skill) {
@@ -160,7 +232,9 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
   const isAdmin = user?.system_role === "admin";
   const [deleteName, setDeleteName] = useState<string | null>(null);
   const [exportName, setExportName] = useState<string | null>(null);
-  const [filter, setFilter] = useState<string>("public");
+  const [filter, setFilter] = useState<string>("custom");
+  const [accessName, setAccessName] = useState<string | null>(null);
+  const accessSkill = skills.find((item) => item.name === accessName);
   const { mutate: enableSkill, isPending: isEnabling } = useEnableSkill();
   const [selectedSkill, setSelectedSkill] = useState<Skill | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -170,15 +244,25 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
     isUploading || !isAdmin || env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true";
   const filteredSkills = useMemo(
     () =>
-      skills.filter((skill) => {
-        const presented = presentSkill(skill, locale);
-        return (
-          (filter === "all" || skill.category === filter) &&
-          `${skill.name} ${skill.description} ${presented.title} ${presented.description}`
-            .toLowerCase()
-            .includes(query.trim().toLowerCase())
-        );
-      }),
+      skills
+        .filter((skill) => {
+          const presented = presentSkill(skill, locale);
+          return (
+            (filter === "all" ||
+              skill.category === filter ||
+              (filter === "custom" &&
+                skill.category === "public" &&
+                skill.enabled)) &&
+            `${skill.name} ${skill.description} ${presented.title} ${presented.description}`
+              .toLowerCase()
+              .includes(query.trim().toLowerCase())
+          );
+        })
+        .sort((a, b) =>
+          filter === "custom"
+            ? Number(b.category === "custom") - Number(a.category === "custom")
+            : 0,
+        ),
     [skills, filter, query, locale],
   );
   const handleCreateSkill = () => {
@@ -332,6 +416,14 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
   );
   return (
     <div className="flex w-full flex-col gap-4">
+      {accessSkill && (
+        <SkillAgentAccess
+          key={accessSkill.name}
+          skill={accessSkill}
+          agents={agents}
+          onClose={() => setAccessName(null)}
+        />
+      )}
       {deleteName &&
         isAdmin &&
         env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
@@ -367,14 +459,14 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
       ) : (
         toolbar(null)
       )}
-      {user && env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" && (
-        <AssignedSkillGroups query={query} />
-      )}
+      {shared}
       {query.trim() &&
       (filter === "community" || filteredSkills.length === 0) ? (
-        <div className="text-muted-foreground py-20 text-center text-sm">
-          {t.capabilities.noResults}
-        </div>
+        shared ? null : (
+          <div className="text-muted-foreground py-20 text-center text-sm">
+            {t.capabilities.noResults}
+          </div>
+        )
       ) : filter === "community" ? (
         <Empty className="mt-5 rounded-2xl border border-dashed py-20">
           <EmptyHeader>
@@ -400,7 +492,9 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
           )}
         </Empty>
       ) : filteredSkills.length === 0 ? (
-        <EmptySkill onCreateSkill={handleCreateSkill} />
+        shared ? null : (
+          <EmptySkill onCreateSkill={handleCreateSkill} />
+        )
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredSkills.map((skill) => {
@@ -443,6 +537,34 @@ function SkillList({ skills, query }: { skills: Skill[]; query: string }) {
                 >
                   {t.capabilities.details}
                 </Button>
+                {user &&
+                  env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY !== "true" &&
+                  (skill.category === "public" ||
+                    (skill.category === "custom" && skill.editable)) &&
+                  (isAdmin || agents.some((agent) => !agent.is_assigned)) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs"
+                      aria-label={
+                        (locale === "en-US"
+                          ? "Configure access "
+                          : "配置权限 ") + presentation.title
+                      }
+                      onClick={() => setAccessName(skill.name)}
+                      disabled={
+                        isEnabling ||
+                        (!skill.enabled &&
+                          !agents.some(
+                            (agent) =>
+                              !agent.is_assigned &&
+                              agent.skills?.includes(skill.name),
+                          ))
+                      }
+                    >
+                      {locale === "en-US" ? "Configure access" : "配置权限"}
+                    </Button>
+                  )}
                 {deleteButton(skill)}
                 <Switch
                   aria-label={`${t.capabilities.skillEnabled} ${skill.name}`}

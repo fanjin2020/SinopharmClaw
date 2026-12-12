@@ -28,7 +28,9 @@ rs.mock("@/core/auth/AuthProvider", () => ({
 rs.mock("@/components/workspace/settings/runtime-preferences", () => ({
   RuntimePreferencesDialog: () => <button>Skill 上下文</button>,
 }));
-rs.mock("@/core/i18n/hooks", () => ({ useI18n: () => ({ t: zhCN }) }));
+rs.mock("@/core/i18n/hooks", () => ({
+  useI18n: () => ({ t: zhCN, locale: "zh-CN" }),
+}));
 rs.mock("@/core/api/fetcher", () => ({ fetch: api.fetch }));
 rs.mock("@/core/config", () => ({ getBackendBaseURL: () => "" }));
 rs.mock("sonner", () => ({
@@ -104,7 +106,10 @@ test("技能已由其他窗口删除时关闭对话框并重新加载", async ()
   fireEvent.click(await screen.findByRole("button", { name: "确认删除" }));
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
   expect(api.error).toHaveBeenCalledWith(zhCN.settings.skills.deleteMissing);
-  expect(invalidate).toHaveBeenCalledTimes(2);
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["agents"] });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: ["capabilities", "installations", "skills"],
+  });
 });
 
 test("能力中心仅在自定义技能卡片和详情提供删除入口", async () => {
@@ -160,11 +165,101 @@ test("能力中心仅在自定义技能卡片和详情提供删除入口", async
   fireEvent.click(remove);
   fireEvent.click(await screen.findByRole("button", { name: "取消" }));
   fireEvent.click(
-    screen.getByRole("button", { name: zhCN.capabilities.details }),
+    screen.getAllByRole("button", { name: zhCN.capabilities.details })[0]!,
   );
   const dialog = await screen.findByRole("dialog");
   expect(
     dialog.querySelector('button[aria-label="删除 test-hr"]'),
   ).toBeTruthy();
   expect(api.fetch).not.toHaveBeenCalled();
+});
+
+function galleryClient() {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: Infinity, retry: false },
+      mutations: { retry: false },
+    },
+  });
+  client.setQueryData(["skill-diagnostics", "admin"], []);
+  return client;
+}
+const payroll = {
+  name: "payroll-report",
+  category: "public",
+  description: "按月汇总",
+  enabled: true,
+  editable: false,
+};
+const shared = {
+  name: "assigned-agent-a",
+  display_name: "共享顾问",
+  is_assigned: true,
+  assigned_skills: [payroll],
+};
+test("我的技能能配置已启用的内置报告，仅追加到自己智能体的最新清单", async () => {
+  const client = galleryClient();
+  const agent = {
+    name: "hr",
+    display_name: "人力助手",
+    skills: ["data-analysis"],
+    database_source_ids: ["hr"],
+  };
+  client.setQueryData(
+    ["skills"],
+    [payroll, { ...payroll, name: "stopped", enabled: false }],
+  );
+  client.setQueryData(["agents"], [agent, shared]);
+  const current = { ...agent, skills: ["data-analysis", "hr-v3"] };
+  const updated = { ...agent, skills: [...current.skills, "payroll-report"] };
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    Response.json(
+      url === "/api/agents"
+        ? { agents: [updated, shared] }
+        : init?.method === "PUT"
+          ? updated
+          : current,
+    ),
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <SkillGallery />
+    </QueryClientProvider>,
+  );
+  fireEvent.mouseDown(
+    screen.getByRole("tab", { name: zhCN.capabilities.custom }),
+    { button: 0, ctrlKey: false },
+  );
+  expect(screen.queryByText("stopped")).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "配置权限 薪酬统计报告" }),
+  );
+  expect(screen.queryByRole("option", { name: "共享顾问" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "绑定技能" }));
+  await waitFor(() =>
+    expect(api.fetch).toHaveBeenCalledWith(
+      "/api/agents/hr",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ skills: updated.skills }),
+      }),
+    ),
+  );
+  await waitFor(() => expect(api.success).toHaveBeenCalledTimes(1));
+  expect(client.getQueryData(["agents", "hr"])).toEqual(updated);
+});
+test("个人目录读取失败也能看到获分配智能体的只读技能", async () => {
+  const client = galleryClient();
+  client.setQueryData(["agents"], [shared]);
+  api.fetch.mockImplementation(async () =>
+    Response.json({ detail: "denied" }, { status: 403 }),
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <SkillGallery query="薪酬统计报告" />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("薪酬统计报告")).toBeTruthy();
+  expect(screen.getByRole("link", { name: /共享顾问/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /配置权限/ })).toBeNull();
 });
